@@ -1,0 +1,52 @@
+REGEDIT4
+
+; DelayOS: Windows font names that Wine asks for but that are not installed, answered with the
+; Noto CJK fonts of the system (docs/reports/wine-korean.md).
+;
+; Wine's own fonts (Tahoma ...) have no Hangul/Han/Kana glyphs. In a Korean prefix "MS Shell Dlg"
+; is "Gulim" and Tahoma's font link list is Gulim, MS UI Gothic, PMingLiU, SimSun, Malgun Gothic ...:
+; none of those exist on Linux, so menus and dialogs show empty boxes. A "Replacements" entry makes
+; Wine offer an installed font under the missing name (it is ignored when a font of that name is
+; really installed, e.g. copied into the prefix).
+;
+; Used twice:
+;   - /usr/lib/delayos/delay-wine-fonts writes these lines into /usr/share/wine/wine.inf, so every
+;     prefix of the system Wine gets them (new ones when created, existing ones at their next start);
+;   - by hand for a Wine build that brings its own wine.inf (Lutris/Bottles runners):
+;       WINEPREFIX=... wine regedit /usr/share/delayos/wine/cjk-fonts.reg
+; Proton (the Windows engine, Steam) ships these fonts itself and needs none of this.
+;
+; Format: one "Windows name"="installed font" per line, ASCII only (the helper converts them).
+
+[HKEY_CURRENT_USER\Software\Wine\Fonts\Replacements]
+; Korean
+"Gulim"="Noto Sans CJK KR"
+"Dotum"="Noto Sans CJK KR"
+"Malgun Gothic"="Noto Sans CJK KR"
+"Malgun Gothic Semilight"="Noto Sans CJK KR"
+"Batang"="Noto Serif CJK KR"
+"Gungsuh"="Noto Serif CJK KR"
+"GulimChe"="Noto Sans Mono CJK KR"
+"DotumChe"="Noto Sans Mono CJK KR"
+"BatangChe"="Noto Sans Mono CJK KR"
+"GungsuhChe"="Noto Sans Mono CJK KR"
+; Japanese
+"MS UI Gothic"="Noto Sans CJK JP"
+"MS PGothic"="Noto Sans CJK JP"
+"Meiryo"="Noto Sans CJK JP"
+"Meiryo UI"="Noto Sans CJK JP"
+"Yu Gothic"="Noto Sans CJK JP"
+"Yu Gothic UI"="Noto Sans CJK JP"
+"MS Gothic"="Noto Sans Mono CJK JP"
+"MS Mincho"="Noto Serif CJK JP"
+"MS PMincho"="Noto Serif CJK JP"
+; Chinese (simplified)
+"SimSun"="Noto Sans CJK SC"
+"NSimSun"="Noto Sans Mono CJK SC"
+"SimHei"="Noto Sans CJK SC"
+"Microsoft YaHei UI"="Noto Sans CJK SC"
+; Chinese (traditional)
+"PMingLiU"="Noto Sans CJK TC"
+"MingLiU"="Noto Sans Mono CJK TC"
+"Microsoft JhengHei"="Noto Sans CJK TC"
+"Microsoft JhengHei UI"="Noto Sans CJK TC"

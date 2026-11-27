@@ -72,3 +72,7 @@ usr/share/delayos/render-software/
 usr/lib/initcpio/install/delay-boot
 usr/lib/delayos/delay-boot-tune
 usr/share/delayos/initrd/
+# Wine: Korean/CJK font replacements in wine.inf (docs/reports/wine-korean.md)
+usr/lib/delayos/delay-wine-fonts
+etc/pacman.d/hooks/75-delay-wine-fonts.hook
+usr/share/delayos/wine/

@@ -171,6 +171,9 @@ if [[ ${DELAYOS_SOFTWARE:-} == minimal ]]; then
 else
   /usr/lib/delayos/delay-medium install || true
 fi
+# Korean text in Wine: font replacements in wine.inf (docs/reports/wine-korean.md). The pacman hook
+# 75-delay-wine-fonts.hook already did this when Wine came from the medium; idempotent.
+[[ -x /usr/lib/delayos/delay-wine-fonts ]] && /usr/lib/delayos/delay-wine-fonts || true
 
 # ---- Diet, part 2: the packages that just came from the medium ----
 # delay-medium installs them with a pacman configuration of its own, so the NoExtract rules did not

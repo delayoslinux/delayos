@@ -34,8 +34,18 @@ _tmp_fstab() {
     printf '%s\n' 'tmpfs /tmp tmpfs mode=1777,strictatime,nosuid,nodev,size=50%,nr_inodes=1m,x-systemd.graceful-option=usrquota,x-initrd.mount 0 0' >> /etc/fstab
 }
 
+# Korean text in Wine (docs/reports/wine-korean.md): font replacements in /usr/share/wine/wine.inf.
+# 75-delay-wine-fonts.hook does the same after this package and after Wine updates; this call only
+# covers the transaction that brings the hook itself. Does nothing without Wine, changes nothing
+# when the block is already there.
+_wine_fonts() {
+    [ -x /usr/lib/delayos/delay-wine-fonts ] && /usr/lib/delayos/delay-wine-fonts >/dev/null 2>&1
+    return 0
+}
+
 post_install() {
     _diet
+    _wine_fonts
 }
 
 post_upgrade() {
@@ -51,6 +61,7 @@ post_upgrade() {
         /usr/lib/delayos/delay-boot-tune migrate || true
     fi
     _diet
+    _wine_fonts
     _tmp_fstab || true
     # new in diet round 2 (they start at the next boot anyway): the watch that removes unused
     # Flatpak runtimes, and the CUPS socket (cupsd itself only runs while it is used)

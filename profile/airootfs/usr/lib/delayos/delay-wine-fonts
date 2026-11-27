@@ -1,0 +1,78 @@
+#!/bin/bash
+# delay-wine-fonts: Korean (and Japanese/Chinese) text in Wine programs (docs/reports/wine-korean.md).
+#
+#   delay-wine-fonts            (root) idempotent; run by the pacman hook 75-delay-wine-fonts.hook
+#                               whenever a package installs or updates /usr/share/wine/wine.inf,
+#                               and when delayos-settings-base itself is installed or updated
+#   delay-wine-fonts --check    exit 0 when wine.inf carries the current block, 1 when not
+#   delay-wine-fonts --remove   take the block out again
+#
+# Wine sets up every prefix from /usr/share/wine/wine.inf and has no drop-in folder for it. The
+# font replacements of /usr/share/delayos/wine/cjk-fonts.reg are written into its [Fonts] section
+# (between two marker lines) as HKCU\Software\Wine\Fonts\Replacements values that never overwrite
+# a value the user set (flag 2). Wine compares the time stamp of wine.inf with the one stored in a
+# prefix, so existing prefixes take the block over at their next start ("Wine 설정을 업데이트하는
+# 중" for a few seconds), new prefixes have it from the beginning.
+# The package file is patched in place and patched again after updates (like delay-grub-ko);
+# "pacman -Qkk wine-staging" reports wine.inf as modified, which is expected. The file is only
+# written when its content would change. Never fails a pacman transaction (always exit 0 as hook).
+set -u
+export LC_ALL=C
+
+INF=${DELAY_WINE_INF:-/usr/share/wine/wine.inf}
+REG=${DELAY_WINE_REG:-/usr/share/delayos/wine/cjk-fonts.reg}
+BEGIN=';; DelayOS fonts: begin (delay-wine-fonts, from cjk-fonts.reg)'
+END=';; DelayOS fonts: end'
+mode=${1:-apply}
+
+[[ -f $INF ]] || exit 0                     # Wine is not installed: nothing to do
+say() { echo "delay-wine-fonts: $*" >&2; }
+
+# the block: one AddReg line per "name"="font" of the .reg file
+block() {
+  [[ $mode == --remove ]] && return 0
+  [[ -r $REG ]] || return 0
+  printf '%s\n' "$BEGIN"
+  sed -n 's/\r$//; s/^"\([^"\\]*\)"="\([^"\\]*\)"$/HKCU,Software\\Wine\\Fonts\\Replacements,"\1",2,"\2"/p' "$REG"
+  printf '%s\n' "$END"
+}
+
+# wine.inf without an old block, the new one right after the "[Fonts]" line
+render() {
+  local blk
+  blk=$(block)
+  BLK=$blk B=$BEGIN E=$END awk '
+    { line = $0; sub(/\r$/, "", line) }
+    line == ENVIRON["B"] { skip = 1; next }
+    skip { if (line == ENVIRON["E"]) skip = 0; next }
+    { print }
+    line == "[Fonts]" && !done { if (ENVIRON["BLK"] != "") print ENVIRON["BLK"]; done = 1 }
+    END { exit !done }
+  ' "$INF"
+}
+
+tmp=$(mktemp "${INF%/*}/.wine.inf.XXXXXX" 2>/dev/null) || tmp=$(mktemp)
+trap 'rm -f "$tmp"' EXIT
+if ! render > "$tmp" || [[ ! -s $tmp ]]; then
+  say "no [Fonts] section in $INF: left as it is (Korean text in Wine may show as boxes)"
+  [[ $mode == --check ]] && exit 1
+  exit 0
+fi
+if cmp -s "$tmp" "$INF"; then
+  exit 0
+fi
+[[ $mode == --check ]] && exit 1
+if [[ ! -w $INF ]]; then
+  say "cannot write $INF (run as root)"
+  exit 0
+fi
+chmod --reference="$INF" "$tmp" 2>/dev/null || chmod 644 "$tmp"
+chown --reference="$INF" "$tmp" 2>/dev/null
+if mv -f "$tmp" "$INF"; then
+  trap - EXIT
+  case $mode in
+    --remove) say "font replacements removed from $INF" ;;
+    *)        say "font replacements written to $INF" ;;
+  esac
+fi
+exit 0
