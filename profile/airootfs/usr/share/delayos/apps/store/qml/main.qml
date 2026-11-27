@@ -184,9 +184,30 @@ Window {
             id: pageLoader
             anchors.fill: parent
             anchors.topMargin: 62
-            sourceComponent: win.view === "home" ? homePage : win.view === "browse" ? browsePage : win.view === "installed" ? installedPage
-                           : win.view === "games" ? gamesPage
+            sourceComponent: win.view === "home" || win.view === "games" ? null : win.view === "browse" ? browsePage : win.view === "installed" ? installedPage
                            : win.view === "wingames" ? winPage : win.view === "macapps" ? macPage : win.view === "search" ? searchPage : appPage
+        }
+        // 홈 and 게임 are the two heavy pages (about 33 and 26 ms to build) and were rebuilt at every return.
+        // Each is built at its first visit and then only hidden. The other pages load their data when they
+        // are created (설치됨, search, an app's page) and are still built anew every time.
+        Loader {
+            anchors.fill: parent
+            anchors.topMargin: 62
+            active: false
+            visible: win.view === "home"
+            sourceComponent: homePage
+            onVisibleChanged: if (visible) active = true
+            Component.onCompleted: if (visible) active = true
+        }
+        Loader {
+            anchors.fill: parent
+            anchors.topMargin: 62
+            active: false
+            visible: win.view === "games"
+            sourceComponent: gamesPage
+            // the page asks for the catalog when it is created; a kept page asks again whenever it is shown
+            onVisibleChanged: if (visible) { if (active) gstore.reload(); else active = true }
+            Component.onCompleted: if (visible) active = true
         }
         // install banner (§9.8 state 3)
         Rectangle {

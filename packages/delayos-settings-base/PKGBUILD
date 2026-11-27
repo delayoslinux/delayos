@@ -3,7 +3,8 @@
 pkgname=delayos-settings-base
 pkgdesc='DelayOS system tuning (sysctl, udev, zram, systemd limits) and gaming tools (delay-cpu-opt, delay-gamemode, delay-gpu-setup)'
 . "${DELAYOS_REPO_ROOT:-$(realpath "${startdir:-$PWD}/../..")}/packages/delayos-common.sh"
-depends=('bash' 'python' 'systemd' 'pacman' 'curl' 'sudo' 'delayos-mirrorlist')
+# hdparm: usr/lib/udev/rules.d/69-hdparm.rules (hard disks: no head parking, no spin-down)
+depends=('bash' 'python' 'systemd' 'pacman' 'curl' 'sudo' 'delayos-mirrorlist' 'hdparm')
 optdepends=('zram-generator: compressed swap in RAM'
             'ananicy-cpp: process priorities'
             'scx-scheds: sched-ext schedulers (LAVD gaming mode)'

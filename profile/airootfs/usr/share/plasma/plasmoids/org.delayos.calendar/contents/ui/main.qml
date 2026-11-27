@@ -41,5 +41,6 @@ PlasmoidItem {
         onHideRequested: if (lazy.item) lazy.item.close()
     }
 
-    LazyPopup { id: lazy; sourceComponent: CalendarPopover {} }   // built on first use
+    // built on first use; with 8 GB or more it is built and shown once invisibly after login
+    LazyPopup { id: lazy; warmBig: true; sourceComponent: CalendarPopover {} }
 }

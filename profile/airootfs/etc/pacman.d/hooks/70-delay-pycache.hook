@@ -1,10 +1,24 @@
+# Precompiled Python and QML next to the DelayOS sources (see /usr/share/delayos/apps/common/delay-cache-build):
+# rebuilt when the interpreter or Qt's QML compiler changes, and when the apps or the shell modules do.
 [Trigger]
 Operation = Install
 Operation = Upgrade
 Type = Package
 Target = python
+Target = qt6-declarative
+
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Path
+Target = usr/share/delayos/apps/*
+Target = usr/lib/qt6/qml/DelayUI/*
+Target = usr/lib/qt6/qml/DelayShell/*
+Target = usr/lib/qt6/qml/org/delayos/*
+Target = usr/share/plasma/plasmoids/org.delayos.*
 
 [Action]
-Description = Compiling DelayOS app bytecode...
+Description = Compiling DelayOS app bytecode (Python, QML)...
 When = PostTransaction
-Exec = /usr/bin/python3 -m compileall -q --invalidation-mode checked-hash /usr/share/delayos
+Exec = /bin/sh /usr/share/delayos/apps/common/delay-cache-build

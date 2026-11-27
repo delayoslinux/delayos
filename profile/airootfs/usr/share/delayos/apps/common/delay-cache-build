@@ -1,0 +1,22 @@
+#!/bin/sh
+# Rebuilds what DelayOS keeps precompiled next to its sources. Run as root by the pacman hook
+# 70-delay-pycache.hook (after Python, Qt or the DelayOS apps and shell were installed or updated) and once
+# when the image is built:   /bin/sh /usr/share/delayos/apps/common/delay-cache-build
+#
+# 1. Python bytecode of the apps (/usr is not writable for users, so nothing would ever be cached).
+# 2. QML bytecode: a .qmlc / .jsc file next to the .qml / .js files of the apps, the shell modules and the
+#    DelayOS plasmoids (qmlcache.py). Without them Qt compiles every file at its first use and keeps the
+#    result per user and per app in ~/.cache: the first start of each app after an installation, for every
+#    new user and after every update took 40 to 65 ms longer, the first start of plasmashell about 70 ms
+#    (measured). The files have to be made here, on the installed system, by the installed Qt; a file that
+#    does not match its source or the Qt version any more is ignored by Qt (checked), never run.
+PATH=/usr/bin:/bin
+python3 -m compileall -q --invalidation-mode checked-hash /usr/share/delayos >/dev/null 2>&1
+
+set -- /usr/share/delayos/apps /usr/lib/qt6/qml/DelayUI /usr/lib/qt6/qml/DelayShell /usr/lib/qt6/qml/org/delayos \
+       /usr/share/plasma/plasmoids/org.delayos.*
+for d in "$@"; do
+  [ -d "$d" ] && find "$d" -type f \( -name '*.qmlc' -o -name '*.jsc' -o -name '*.mjsc' -o -name '*.aotstats' \) -delete
+done
+HOME=/root python3 /usr/share/delayos/apps/common/qmlcache.py "$@" >/dev/null 2>&1
+exit 0

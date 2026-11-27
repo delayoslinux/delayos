@@ -1,3 +1,43 @@
+# Diet (docs/reports/diet.md): what the installer does in delay-postinstall, for systems that were
+# installed before it did. Every step is idempotent.
+_diet() {
+    # pacman obeys the NoExtract rules of this package (no manual pages and package documentation,
+    # Korean and English only, no plain "Sway" session file): the same line delay-postinstall writes
+    rules=/etc/pacman.d/delayos-noextract.conf
+    if [ -f "$rules" ] && [ -f /etc/pacman.conf ] && grep -q '^\[options\]' /etc/pacman.conf \
+       && ! grep -q "^Include *= *$rules" /etc/pacman.conf; then
+        sed -i "0,/^\[options\]/s||[options]\nInclude = $rules|" /etc/pacman.conf
+    fi
+    # SDDM offered a bare "Sway" session next to "DelayOS" and "DelayOS Lite"; the rule above keeps
+    # the file away when the sway package is updated
+    rm -f /usr/share/wayland-sessions/sway.desktop
+}
+
+# Boot time (docs/reports/diet.md, round 2): /tmp is mounted by the initramfs like the btrfs
+# subvolumes (x-initrd.mount). Without an fstab line systemd's own tmp.mount does it, and that job
+# sits out the second in which PID 1 starts no mount jobs (optimize-rounds.md, round 2):
+# local-fs.target, and with it the login screen, came 0.6 s later. Only on systems that already
+# have the DelayOS boot set-up (delay-boot-tune: btrfs root, systemd initramfs), only when /tmp is
+# the stock tmpfs and /etc/fstab does not mention it; the line carries the options of tmp.mount.
+_tmp_fstab() {
+    [ -e /etc/mkinitcpio.conf.d/delayos-boot.conf ] || return 0
+    [ -s /etc/fstab ] || return 0
+    [ -d /run/archiso ] && return 0
+    awk '$1 !~ /^#/ && $2 == "/" && $3 == "btrfs" { f = 1 } END { exit !f }' /etc/fstab || return 0
+    awk '$1 !~ /^#/ && $2 == "/tmp" { f = 1 } END { exit !f }' /etc/fstab && return 0
+    [ -L /tmp ] && return 0
+    [ -e /etc/systemd/system/tmp.mount ] && return 0     # masked or replaced by the owner
+    if [ -d /run/systemd/system ]; then
+        [ "$(findmnt -no FSTYPE /tmp 2>/dev/null)" = tmpfs ] || return 0
+    fi
+    [ -e /etc/fstab.delay-pre-tmp ] || cp -a /etc/fstab /etc/fstab.delay-pre-tmp || return 0
+    printf '%s\n' 'tmpfs /tmp tmpfs mode=1777,strictatime,nosuid,nodev,size=50%,nr_inodes=1m,x-systemd.graceful-option=usrquota,x-initrd.mount 0 0' >> /etc/fstab
+}
+
+post_install() {
+    _diet
+}
+
 post_upgrade() {
     # units under /etc/systemd/system are not covered by pacman's systemd hooks
     if [ -d /run/systemd/system ]; then
@@ -9,5 +49,12 @@ post_upgrade() {
     # the layout the DelayOS installer creates. Rebuilds the initramfs images (about a minute).
     if [ -x /usr/lib/delayos/delay-boot-tune ] && [ ! -e /var/lib/delay/boot-tune.migrated ]; then
         /usr/lib/delayos/delay-boot-tune migrate || true
+    fi
+    _diet
+    _tmp_fstab || true
+    # new in diet round 2 (they start at the next boot anyway): the watch that removes unused
+    # Flatpak runtimes, and the CUPS socket (cupsd itself only runs while it is used)
+    if [ -d /run/systemd/system ]; then
+        systemctl start --no-block delay-flatpak-prune.path cups.socket cups.path >/dev/null 2>&1 || true
     fi
 }

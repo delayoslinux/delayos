@@ -14,7 +14,8 @@ streams, process name, command line and systemd scope (cgroup).
 handoff() returns False whenever anything is not as expected (no server, old server after a Qt or
 Python update, unusable standard streams): the launcher then starts the app the normal way, and asks
 systemd to start the server (transient user unit delayos-prefork, 3 s later) for the next start.
-Nothing is started on PCs with less than about 3 GB of RAM, and DELAY_PREFORK=0 turns it off.
+Nothing is started on PCs with less than about 3 GB of RAM, and DELAY_PREFORK=0 turns it off. A launcher
+that is the main process of a plain systemd service also starts the app itself (see handoff).
 
 The server:  python3 prefork.py --serve <padding>     (the padding is room for the child's command line)
 """
@@ -38,6 +39,18 @@ def handoff(script):
     path = _path()
     if not path:
         return False
+    try:
+        with open("/proc/self/cgroup") as f:
+            cg = f.read().strip().rpartition("::")[2]
+    except OSError:
+        cg = ""
+    # Started as the main process of a plain systemd service (systemd-run --user --collect delay-notepad,
+    # a unit somebody wrote): that service ends, and systemd clears its cgroup, the moment this launcher
+    # exits, and it would take the app we moved into it along. Plasma's own app units (app-*.service,
+    # which live as long as any process is in them) and scopes are fine. So: start normally there.
+    unit = cg.rpartition("/")[2]
+    if unit.endswith(".service") and not unit.startswith("app-") and os.environ.get("DELAY_PREFORK") != "force":
+        return False
     import _socket              # the C module is all a launcher needs (socket.py costs 1 ms of imports)
     s = _socket.socket(_socket.AF_UNIX, _socket.SOCK_STREAM)
     try:
@@ -48,11 +61,6 @@ def handoff(script):
         _start_server()
         return False
     try:
-        try:
-            with open("/proc/self/cgroup") as f:
-                cg = f.read().strip().rpartition("::")[2]
-        except OSError:
-            cg = ""
         parts = [script, os.getcwd(), cg, str(len(sys.argv))] + sys.argv + ["%s=%s" % kv for kv in os.environ.items()]
         data = "\0".join(parts).encode("utf-8", "surrogateescape")
         fds = b"".join(i.to_bytes(4, sys.byteorder) for i in (0, 1, 2))       # our standard streams go along

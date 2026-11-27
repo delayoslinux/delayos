@@ -21,16 +21,44 @@ for a in $(< /proc/cmdline); do
   [[ $a == delay.render=* ]] && mode=${a#delay.render=}
 done
 
+S=${DELAY_SYSFS:-/sys}          # another root for tests of the logic below
+
+# A graphics card whose driver has not come up yet. This runs in parallel with udev loading the modules;
+# before the real driver (amdgpu, i915, nouveau, ...) takes over, the only DRM device is the firmware
+# framebuffer (simpledrm), and deciding then gave "software" on PCs with a perfectly good GPU.
+# So: PCI display devices (class 0x03) are looked at directly. One that has no driver yet, but for which
+# this kernel has a module, is waited for (5 s at most; nothing waits with nomodeset, or when no such
+# device exists, e.g. a PC without any GPU driver: that still decides at once and lands in the light mode).
+pending_gpu() {
+  local d
+  for d in "$S"/bus/pci/devices/*; do
+    [[ -r $d/class && $(< "$d/class") == 0x03* ]] || continue
+    [[ -e $d/driver ]] && continue
+    [[ -r $d/modalias ]] && modprobe -qR "$(< "$d/modalias")" >/dev/null 2>&1 && return 0
+  done
+  return 1
+}
+
 detect() {
-  local c drv hw=0 ask=0 i
+  local c d drv hw=0 ask=0 i
+  if [[ " $(< /proc/cmdline) " != *" nomodeset "* ]]; then
+    for i in {1..40}; do
+      pending_gpu || break
+      sleep 0.1
+    done
+  fi
   # graphics drivers load in parallel with us: give a card up to 4 s to show up
   for i in {1..40}; do
-    compgen -G '/sys/class/drm/card[0-9]' >/dev/null && break
+    compgen -G "$S/class/drm/card[0-9]" >/dev/null && break
     sleep 0.1
   done
-  for c in /sys/class/drm/card[0-9] /sys/class/drm/card[0-9][0-9]; do
-    [[ -e $c/device/driver ]] || continue
-    drv=$(basename "$(readlink -f "$c/device/driver")")
+  # the drivers of the PCI display devices and of the DRM cards (a card of the real driver may still be
+  # registering while its driver is bound already; the firmware framebuffer's card says nothing)
+  for d in "$S"/bus/pci/devices/*/driver "$S"/class/drm/card[0-9]/device/driver "$S"/class/drm/card[0-9][0-9]/device/driver; do
+    [[ -e $d ]] || continue
+    c=${d%/driver}
+    [[ $d == */bus/pci/devices/* ]] && { [[ -r $c/class && $(< "$c/class") == 0x03* ]] || continue; }
+    drv=$(basename "$(readlink -f "$d")")
     case $drv in
       i915|xe|amdgpu|radeon|nouveau|nvidia|nvidia-drm|nvidia_drm) hw=1 ;;
       # firmware framebuffers and display-only chips: no 3D at all
@@ -42,6 +70,14 @@ detect() {
   if (( hw )); then echo hardware; return; fi
   if (( ask )) && command -v eglinfo >/dev/null; then
     local r
+    # the card of such a driver has to be there for Mesa: wait for one that is not the firmware framebuffer
+    for i in {1..30}; do
+      for c in "$S"/class/drm/card[0-9]/device/driver; do
+        [[ -e $c ]] || continue
+        case $(basename "$(readlink -f "$c")") in simple-framebuffer|simpledrm|efi-framebuffer|vesa-framebuffer) ;; *) break 2 ;; esac
+      done
+      sleep 0.1
+    done
     r=$(timeout 8 eglinfo -B -p gbm 2>/dev/null | grep -m1 -i 'renderer')
     [[ -z $r ]] && r=$(timeout 8 eglinfo -B -p surfaceless 2>/dev/null | grep -m1 -i 'renderer')
     if [[ -n $r && ! $r =~ llvmpipe|softpipe|swrast|[Ss]oftware ]]; then echo hardware; return; fi
@@ -50,7 +86,6 @@ detect() {
   (( ask )) && { echo hardware; return; }     # cannot tell without eglinfo: keep the normal look
   echo software
 }
-
 case $mode in
   software|hardware) result=$mode ;;
   *) result=$(detect) ;;

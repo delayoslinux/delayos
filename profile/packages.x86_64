@@ -158,6 +158,11 @@ plasma-workspace
 polkit-kde-agent
 powerdevil
 print-manager
+# print-manager is the printer page of Settings ("프린터 및 스캐너"); it needs CUPS, and
+# system-config-printer picks the driver. Nothing runs at idle: cupsd is socket-activated and
+# leaves after a minute (usr/lib/systemd/system/sockets.target.d/10-delay-cups.conf, diet round 2).
+cups
+system-config-printer
 systemsettings
 union
 sddm
@@ -258,6 +263,8 @@ wl-clipboard
 ## AUR packages are listed in ../aur-packages.txt — build.sh builds them into
 ## the delayos-local repo and appends whatever built successfully below.
 pciutils
+# usr/lib/udev/rules.d/69-hdparm.rules (hard disks: no head parking, no spin-down) calls it
+hdparm
 scx-scheds
 scx-tools
 rtkit

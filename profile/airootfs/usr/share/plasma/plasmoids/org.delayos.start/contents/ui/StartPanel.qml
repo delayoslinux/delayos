@@ -74,7 +74,8 @@ PopupWindow {
     SearchModel {
         id: sm
         query: panel.searching ? search.text : ""
-        maxRows: 7
+        maxRows: 6           // + the web row = 7 rows of 60 px: what fits between the heading and the user row
+                             // (with 7 + 1 the last row lay over the user row)
         onRowsChanged: results.currentIndex = 0
         onDone: panel.close()
     }

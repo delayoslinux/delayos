@@ -3,7 +3,10 @@
 pkgname=delayos-apps
 pkgdesc='DelayOS apps (PySide6 + QML): Settings, Store, Task Manager, Files, Notepad, Calculator, Snip, Terminal, Welcome, Drivers'
 . "${DELAYOS_REPO_ROOT:-$(realpath "${startdir:-$PWD}/../..")}/packages/delayos-common.sh"
-depends=('delayos-shell' 'delayos-settings-base' 'python' 'pyside6' 'python-psutil' 'kirigami' 'qt6-declarative' 'polkit')
+# print-manager, cups, system-config-printer: Settings > 프린터 및 스캐너 (kcm_printer_manager). cupsd is
+# socket-activated and idle-exits (delayos-settings-base: sockets.target.d/10-delay-cups.conf).
+depends=('delayos-shell' 'delayos-settings-base' 'python' 'pyside6' 'python-psutil' 'kirigami' 'qt6-declarative' 'polkit'
+         'print-manager' 'cups' 'system-config-printer')
 optdepends=('flatpak: app store' 'python-gobject: store and settings back ends' 'pacman-contrib: update checks'
             'waydroid: Android apps' 'wine-staging: Windows app engine')
 backup=($(delayos_backup))

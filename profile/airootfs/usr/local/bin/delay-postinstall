@@ -46,6 +46,9 @@ DIET_RULES=/etc/pacman.d/delayos-noextract.conf
 if [[ -f $DIET_RULES ]] && ! grep -q "^Include *= *$DIET_RULES" /etc/pacman.conf; then
   sed -i "0,/^\[options\]/s||[options]\nInclude = $DIET_RULES|" /etc/pacman.conf
 fi
+# The login screen lists the DelayOS sessions only: the sway package's own session file ("Sway")
+# goes; "DelayOS Lite" (delay-lite.desktop) starts sway itself. The rules above keep it away on updates.
+rm -f /usr/share/wayland-sessions/sway.desktop
 # Boot loader and initramfs parts of the live medium (BIOS boot of the ISO, PXE boot hooks) and the
 # installer's keyboard helper. One by one: a package another one still needs simply stays.
 for p in syslinux mkinitcpio-nfs-utils nbd ckbcomp; do
@@ -138,6 +141,14 @@ echo 'GRUB_TOP_LEVEL="/boot/vmlinuz-linux-delayos"' >> /etc/default/grub
 # /usr/lib/delayos/delay-boot-tune, which delay-deploy and the package update of older
 # installations use as well. Calamares builds the initramfs after this script (initcpio module),
 # with the systemd hook (initcpiocfg.conf: useSystemdHook).
+# /tmp (docs/reports/diet.md, round 2): Calamares writes no line for it, so systemd's own tmp.mount
+# mounted it, and that job waited out the rate-limited second: local-fs.target and the login
+# screen came 0.6 s later (measured: SDDM starts 2.8 s after the kernel without this line, 2.2 s
+# with it). The line carries the options of tmp.mount; delay-boot-tune adds x-initrd.mount on a
+# btrfs root. Left alone when the fstab already names /tmp.
+if [[ -s /etc/fstab ]] && ! awk '$1 !~ /^#/ && $2 == "/tmp" { f = 1 } END { exit !f }' /etc/fstab; then
+  printf '%s\n' 'tmpfs /tmp tmpfs mode=1777,strictatime,nosuid,nodev,size=50%,nr_inodes=1m,x-systemd.graceful-option=usrquota 0 0' >> /etc/fstab
+fi
 /usr/lib/delayos/delay-boot-tune install / || true
 mkdir -p /var/lib/delay && echo "installed with it" > /var/lib/delay/boot-tune.migrated
 

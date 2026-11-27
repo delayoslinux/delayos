@@ -518,6 +518,28 @@ if [[ ${DELAYOS_DIET:-1} == 1 && -f $DIET_RULES ]]; then
   rm -f "$WORK/diet-noextract.conf"
 fi
 
+# ------------------------------------------------- precompiled QML / Python of the DelayOS apps
+# docs/reports/optimize-apps.md (round 5): .qmlc/.jsc files next to the QML sources of the apps, the
+# shell modules and the plasmoids, made by the Qt that is in the image, so that the first start of
+# every app (and of plasmashell) does not compile them. They have to be made inside the image root
+# after all packages are installed and before the squashfs is written: mkarchiso runs
+# /root/customize_airootfs.sh in the image chroot exactly there (and removes the script). The files
+# are generated, they belong to no package and are never in the repository; on installed systems
+# the pacman hook 70-delay-pycache.hook rebuilds them after updates.
+if grep -q 'customize_airootfs.sh' "$(command -v mkarchiso)"; then
+  install -d -m750 "$PROFILE/airootfs/root"
+  cat > "$PROFILE/airootfs/root/customize_airootfs.sh" <<'CUSTOMIZE'
+#!/bin/sh
+if [ -f /usr/share/delayos/apps/common/delay-cache-build ]; then
+  /bin/sh /usr/share/delayos/apps/common/delay-cache-build
+  echo "delay-cache-build: $(find /usr/share/delayos /usr/lib/qt6/qml/DelayUI /usr/lib/qt6/qml/DelayShell /usr/share/plasma/plasmoids -name '*.qmlc' 2>/dev/null | wc -l) .qmlc files"
+fi
+exit 0
+CUSTOMIZE
+else
+  warn "this mkarchiso has no customize_airootfs.sh step any more: the QML cache is not prebuilt (apps compile their QML at first start)"
+fi
+
 # ------------------------------------------------------------------- build
 # mkarchiso's work directory: an interrupted run leaves /proc, /sys, /dev of this machine mounted
 # inside (see --clean above), and a stale one would make mkarchiso skip steps

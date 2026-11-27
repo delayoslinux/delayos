@@ -41,6 +41,7 @@ usr/local/bin/kcmshell6
 usr/local/bin/systemsettings
 usr/local/share/applications/kcm_*.desktop
 usr/local/share/applications/systemsettings.desktop
+usr/local/share/dbus-1/services/org.kde.krunner.service
 usr/share/applications/delay-*.desktop
 !usr/share/applications/delay-android.desktop
 usr/share/aurorae/themes/

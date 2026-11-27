@@ -1,0 +1,6 @@
+# DelayOS: the name KRunner is started by (Plasma's desktop sends typed keys to it) goes to a small program
+# that opens the DelayOS command bar with the text instead. /usr/local/share comes before /usr/share in
+# the session bus's search order, so this file wins over KRunner's own without touching it.
+[D-BUS Service]
+Name=org.kde.krunner
+Exec=/usr/bin/python3 /usr/share/delayos/shell/krunner-shim.py

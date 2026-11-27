@@ -11,11 +11,15 @@ import QtQuick
 Loader {
     id: ld
     property bool warm: false
+    // warmBig: the same, but only on PCs with 8 GB of RAM or more and a moment after the others (for popups
+    // that are opened less often: each pre-shown window keeps 15 to 20 MB)
+    property bool warmBig: false
+    readonly property int bigMemoryKb: 7600000
 
     active: false
     asynchronous: false
     visible: false
-    // pre-built popups also get their first (slow) show out of the way, off-screen: PopupWindow.warmUp()
+    // pre-built popups also get their first (slow) show out of the way, invisibly: PopupWindow.warmUp()
     property bool _pre: false
     onLoaded: if (_pre && item && item.warmUp) item.warmUp()
 
@@ -28,14 +32,21 @@ Loader {
         return item
     }
 
+    function _prebuild() {
+        if (!ld.active) {
+            ld._pre = true
+            ld.asynchronous = true
+            ld.active = true
+        }
+    }
+    Timer { id: later; interval: 1500; onTriggered: ld._prebuild() }
     Connections {
-        target: ld.warm ? ShellBus : null
+        target: (ld.warm || ld.warmBig) ? ShellBus : null
         function onPrewarm() {
-            if (!ld.active) {
-                ld._pre = true
-                ld.asynchronous = true
-                ld.active = true
-            }
+            if (ld.warm)
+                ld._prebuild()
+            else if (ShellBus.memoryKb >= ld.bigMemoryKb)
+                later.start()
         }
     }
 }

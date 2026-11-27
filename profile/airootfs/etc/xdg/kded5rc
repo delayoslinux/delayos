@@ -6,3 +6,12 @@ autoload=false
 
 [Module-donationmessage]
 autoload=false
+
+# Printing is on demand (docs/reports/diet.md, round 2): cupsd is started through cups.socket when
+# the printer page of Settings, a print dialog or lp talks to it, and it leaves again after a
+# minute without clients. This module connects to CUPS at every login and keeps the connection
+# open (it listens for "new printer" events), so cupsd would run all the time. Without it printers
+# are set up and used as before; only KDE's "new printer found" notification is not shown.
+# Back on: 고급 설정 (KDE) > 세션 > 백그라운드 서비스 > "인쇄 관리자", or autoload=true here.
+[Module-printmanager]
+autoload=false

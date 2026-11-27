@@ -160,6 +160,9 @@ gen_fstab() { # $1 root dir  $2 btrfs device  $3 ESP device (may be empty)
       o=$(uuid_of "$3")
       printf 'UUID=%-36s %-14s vfat   defaults,umask=0077 0 2\n' "$o" /boot/efi
     fi
+    # /tmp: the line the installer writes (delay-postinstall; without it systemd's own tmp.mount waits out
+    # the rate-limited second at boot). boot_tune adds x-initrd.mount to it on a btrfs root.
+    printf '%s\n' 'tmpfs /tmp tmpfs mode=1777,strictatime,nosuid,nodev,size=50%,nr_inodes=1m,x-systemd.graceful-option=usrquota 0 0'
   } > "$r/etc/fstab"
   boot_tune "$r"
 }

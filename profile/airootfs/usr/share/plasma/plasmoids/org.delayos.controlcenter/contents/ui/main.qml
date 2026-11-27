@@ -71,6 +71,7 @@ PlasmoidItem {
     // the notification banner below is always there
     LazyPopup {
         id: lazy
+        warmBig: true        // with 8 GB or more: built and shown once invisibly after login (first open 61 to 139 ms otherwise)
         sourceComponent: ControlCenter {
             dndOn: root.dndOn
             onToggleDnd: root.toggleDnd()

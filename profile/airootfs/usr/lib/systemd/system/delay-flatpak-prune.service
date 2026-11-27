@@ -1,0 +1,31 @@
+# DelayOS: "flatpak uninstall --unused" after the set of installed Flatpak apps changed
+# (delay-flatpak-prune.path). Runs as root on the system-wide installation, which is where the Store
+# installs.
+#
+# It must not run while an installation is under way: a runtime that was just downloaded for an app
+# that is not deployed yet counts as unused. So it waits until Flatpak is idle:
+#   - no "flatpak" command runs, and
+#   - flatpak-system-helper is gone. Every change a user makes to the system-wide installation
+#     (Store, Discover, flatpak CLI) goes through that helper; it stays while a transaction runs
+#     and leaves after ten idle minutes.
+# In practice the runtime disappears ten to eleven minutes after the app; if Flatpak is still busy
+# after an hour nothing is done until the next change.
+# Not touched: runtimes installed by hand (Flatpak pins them), per-user installations. If a user
+# has apps in a per-user installation (flatpak install --user) nothing is removed at all, because
+# such an app may run on a system-wide runtime that root cannot see as "used".
+[Unit]
+Description=DelayOS: remove Flatpak runtimes no app uses
+ConditionPathExists=/usr/bin/flatpak
+ConditionPathIsDirectory=/var/lib/flatpak/runtime
+
+[Service]
+Type=oneshot
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=90min
+ExecStart=/bin/sh -c '\
+  busy() { pgrep -x flatpak >/dev/null || pgrep -f "flatpak-system-helpe[r]" >/dev/null; }; \
+  n=0; sleep 20; \
+  while busy; do n=$$((n+1)); [ $$n -gt 120 ] && exit 0; sleep 30; done; \
+  for d in /home/*/.local/share/flatpak/app/*/; do [ -d "$$d" ] && exit 0; done; \
+  exec /usr/bin/flatpak uninstall --system --unused -y --noninteractive'
