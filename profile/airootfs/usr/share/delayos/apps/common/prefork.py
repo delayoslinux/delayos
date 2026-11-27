@@ -277,6 +277,11 @@ def serve():
     import socket
     import time
     import ctypes
+    if os.environ.get("DELAY_ARENAS") != "0":
+        try:                                    # two malloc arenas instead of one per thread, up to 8 x cores:
+            ctypes.CDLL(None).mallopt(-8, 2)    # M_ARENA_MAX; every app started from here inherits it
+        except Exception:
+            pass
     import json  # noqa: F401
     # the point of this process: what every DelayOS app imports before its window
     from PySide6 import QtCore, QtGui, QtQml, QtQuick  # noqa: F401

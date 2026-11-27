@@ -485,6 +485,7 @@ class Backend(QObject):
     totalsChanged = Signal()
     perfChanged = Signal()
     activeChanged = Signal()
+    exposedChanged = Signal()
     intervalChanged = Signal()
     listChanged = Signal()
     servicesChanged = Signal()
@@ -502,6 +503,7 @@ class Backend(QObject):
         self.db = None
         self._db_loading = False
         self._active = False
+        self._exposed = True        # False while the window is minimised or on another desktop (lean.py)
         self._interval = 1000
         self._page = "processes"
         self._filter = ""
@@ -581,6 +583,14 @@ class Backend(QObject):
             self.timer.stop()
         self.activeChanged.emit()
     active = Property(bool, _get_active, _set_active, notify=activeChanged)
+
+    def windowExposed(self, exposed):
+        # Called by lean.py. QML binds `active` to this, so sampling stops while nobody can see the window
+        # and starts again, with a sample at once, before the first frame after it is back.
+        if exposed != self._exposed:
+            self._exposed = exposed
+            self.exposedChanged.emit()
+    exposed = Property(bool, lambda self: self._exposed, notify=exposedChanged)
 
     def _get_interval(self):
         return self._interval

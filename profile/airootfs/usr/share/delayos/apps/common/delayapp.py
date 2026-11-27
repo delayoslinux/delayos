@@ -316,6 +316,12 @@ def run(app_id, qml_path, context=None, widgets=False, single_instance=False, na
         return 1
     app._delay_engine = engine
     _quit_on_signals(app)
+    try:
+        import lean
+        # objects handed to QML that want to know when the window cannot be seen (see lean.py)
+        lean.attach(app, engine, [o.windowExposed for o in (context or {}).values() if hasattr(o, "windowExposed")])
+    except Exception:
+        pass
     if lazy._all:
         def _warm():
             import _thread

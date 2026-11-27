@@ -221,6 +221,7 @@ def main():
     args = sys.argv[1:]
     mode = "app" if "--app" in args else ("full" if "--full" in args else "snip")
     backend = Backend(mode)
+    os.environ["DELAY_LEAN"] = "0"      # this app hides and shows its window around every capture (see lean.py)
 
     def setup(engine, app):
         pass

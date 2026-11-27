@@ -377,6 +377,12 @@ def run_app(app_id, title, qml_file, modules=None, icon=None, extra_ctx=None, ar
     if not engine.rootObjects():
         return 1
     app._bridge = bridge  # keep alive
+    try:
+        sys.path.append("/usr/share/delayos/apps/common")
+        import lean
+        lean.attach(app, engine)          # memory back while minimised
+    except Exception:
+        pass
     rc = app.exec()
     # tear the QML tree down before the context objects (bridge, extra_ctx) go away,
     # otherwise bindings re-evaluate against null and print TypeErrors at exit

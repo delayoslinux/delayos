@@ -16,7 +16,7 @@ TWindow {
     readonly property bool live: page === "processes" || page === "performance" || page === "details" || page === "users" || page === "apphistory"
 
     // refresh only while visible and on a live page
-    Binding { target: backend; property: "active"; value: win.visible && win.visibility !== Window.Minimized && win.live }
+    Binding { target: backend; property: "active"; value: win.visible && backend.exposed && win.live }
     // The page the Loader holds. On a switch the old page goes first: its table would otherwise follow the
     // list of the new page row by row (other rows, other order) only to be destroyed a moment later.
     property string shown: ""
