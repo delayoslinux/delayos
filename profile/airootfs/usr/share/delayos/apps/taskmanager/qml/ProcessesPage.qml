@@ -20,7 +20,7 @@ Item {
         anchors.rightMargin: 10
         y: 8
         spacing: 2
-        TButton { variant: "ghost"; iconName: "run"; text: "새 작업 실행"; font.weight: Font.Normal; fontSize: 12; onClicked: runDlg.open() }
+        TButton { variant: "ghost"; iconName: "run"; text: "새 작업 실행"; font.weight: Font.Normal; fontSize: 12; onClicked: page.popup(runDlgL).open() }
         TButton { variant: "ghost"; iconName: "ban"; text: "작업 끝내기"; font.weight: Font.Normal; fontSize: 12; enabled: page.canAct; onClicked: backend.endTask(page.sel) }
         TButton {
             variant: "ghost"; iconName: "leaf"; text: "효율성 모드"; font.weight: Font.Normal; fontSize: 12
@@ -29,7 +29,7 @@ Item {
             checked: page.efficient
             onClicked: page.efficient = backend.toggleEfficiency(page.sel)
         }
-        TButton { id: viewBtn; variant: "ghost"; iconName: "eye"; text: "보기"; chevron: true; font.weight: Font.Normal; fontSize: 12; onClicked: viewMenu.popup(viewBtn, 0, viewBtn.height + 2) }
+        TButton { id: viewBtn; variant: "ghost"; iconName: "eye"; text: "보기"; chevron: true; font.weight: Font.Normal; fontSize: 12; onClicked: page.popup(viewMenuL).popup(viewBtn, 0, viewBtn.height + 2) }
     }
 
     ProcTable {
@@ -50,10 +50,12 @@ Item {
         totals: ({ cpu: Math.round(backend.totals.cpu * 10) / 10 + "%", mem: Math.round(backend.totals.mem) + "%",
                    disk: Math.round(backend.totals.disk) + "%", net: Math.round(backend.totals.net) + "%" })
         onSortRequested: (k) => { backend.sortBy(k); sortKey = backend.sortKey() }
-        onContextMenu: (key, x, y) => ctx.popup()
+        onContextMenu: (key, x, y) => page.popup(ctxL).popup()
     }
 
-    TMenu {
+    // the two menus and the dialog are built when first opened, not with every visit of the page
+    function popup(loader) { loader.active = true; return loader.item }
+    Loader { id: ctxL; active: false; sourceComponent: TMenu {
         id: ctx
         TMenuItem { text: "작업 끝내기"; iconName: "ban"; shortcut: "Delete"; onTriggered: backend.endTask(page.sel) }
         TMenuItem { text: page.efficient ? "효율성 모드 끄기" : "효율성 모드"; iconName: "leaf"; onTriggered: page.efficient = backend.toggleEfficiency(page.sel) }
@@ -62,8 +64,8 @@ Item {
             text: "PID 복사"; iconName: "copy"
             onTriggered: delayApp.copyText(JSON.parse(backend.rowInfo(page.sel)).pids.join(" "))
         }
-    }
-    TMenu {
+    } }
+    Loader { id: viewMenuL; active: false; sourceComponent: TMenu {
         id: viewMenu
         TMenuItem { text: "지금 새로 고침"; iconName: "refresh"; shortcut: "F5"; onTriggered: backend.tick() }
         TMenuSeparator {}
@@ -71,9 +73,9 @@ Item {
         TMenuItem { text: "업데이트 속도: 보통"; checkable: true; checked: backend.interval === 1000; onTriggered: backend.interval = 1000 }
         TMenuItem { text: "업데이트 속도: 낮음"; checkable: true; checked: backend.interval === 4000; onTriggered: backend.interval = 4000 }
         TMenuItem { text: "일시 중지"; checkable: true; checked: backend.interval === 0; onTriggered: backend.interval = 0 }
-    }
+    } }
 
-    TDialog {
+    Loader { id: runDlgL; active: false; sourceComponent: TDialog {
         id: runDlg
         title: "새 작업 만들기"
         text: "열 프로그램, 폴더, 문서 또는 인터넷 리소스의 이름을 입력하세요."
@@ -81,5 +83,5 @@ Item {
         TField { id: cmd; width: parent.width; placeholderText: "예: konsole"; Keys.onReturnPressed: { runDlg.buttonClicked(0); runDlg.close() } }
         onOpened: { cmd.text = ""; cmd.forceActiveFocus() }
         onButtonClicked: (i) => { if (i === 0 && !backend.runTask(cmd.text)) win.toast.show("“" + cmd.text + "”을(를) 찾을 수 없어요.", "info") }
-    }
+    } }
 }

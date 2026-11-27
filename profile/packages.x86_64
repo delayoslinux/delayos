@@ -19,10 +19,10 @@ grub
 os-prober
 sudo
 nano
-vim
 bash-completion
+# zsh stays: it is the login shell of root in the releng /etc/passwd the image is built on
 zsh
-man-db
+# no vim, no man-db: nano is the editor, and manual pages are not unpacked (pacman.d/delayos-noextract.conf)
 less
 which
 
@@ -58,15 +58,15 @@ ananicy-cpp
 cpupower
 power-profiles-daemon
 thermald
-earlyoom
+# (no earlyoom: systemd-oomd is the one in use)
 
 ## ───────── Network ─────────
 networkmanager
 network-manager-applet
-iwd
+# Wi-Fi backend and DHCP client of NetworkManager: wpa_supplicant and its built-in client
+# (iwd and dhcpcd were installed but never used)
 wpa_supplicant
 modemmanager
-dhcpcd
 openssh
 wget
 curl
@@ -106,13 +106,60 @@ xf86-video-nouveau
 xf86-input-libinput
 nvidia-open-dkms
 nvidia-utils
-lib32-nvidia-utils
 nvidia-settings
 nvidia-prime
 mesa-utils
 
 ## ───────── Desktop: KDE Plasma (Wayland) ─────────
-plasma-meta
+## The members of plasma-meta by name instead of the meta package (docs/reports/diet.md). Left out,
+## because nothing in the DelayOS shell, apps or settings reaches them: drkonqi (crash reports to KDE,
+## runs a daemon in every session), kwrited, oxygen (+ oxygen-icons, -cursors, -sounds: 160 MiB of
+## themes DelayOS does not use), plasma-browser-integration, plasma-login-manager (SDDM is the
+## display manager), plasma-vault, plasma-welcome (DelayOS has its own "시작하기").
+## A new Plasma release may add members to plasma-meta: add what DelayOS needs here.
+aurorae
+bluedevil
+breeze
+flatpak-kcm
+kactivitymanagerd
+kde-cli-tools
+kdecoration
+kdeplasma-addons
+kglobalacceld
+kinfocenter
+knighttime
+kpipewire
+krdp
+kscreen
+kscreenlocker
+ksshaskpass
+ksystemstats
+kup
+kwallet-pam
+kwayland
+kwin
+layer-shell-qt
+libkscreen
+libksysguard
+libplasma
+milou
+ocean-sound-theme
+plasma-activities
+plasma-activities-stats
+plasma-desktop
+plasma-disks
+plasma-firewall
+plasma-integration
+plasma-keyboard
+plasma-nm
+plasma-pa
+plasma-thunderbolt
+plasma-workspace
+polkit-kde-agent
+powerdevil
+print-manager
+systemsettings
+union
 sddm
 sddm-kcm
 plasma-wayland-protocols
@@ -154,7 +201,6 @@ inter-font
 noto-fonts
 noto-fonts-cjk
 noto-fonts-emoji
-noto-fonts-extra
 ttf-liberation
 ttf-dejavu
 ttf-jetbrains-mono
@@ -174,11 +220,6 @@ lib32-gamemode
 gamescope
 mangohud
 lib32-mangohud
-lutris
-wine-staging
-wine-mono
-wine-gecko
-winetricks
 lib32-gnutls
 lib32-libpulse
 lib32-sdl3
@@ -193,30 +234,26 @@ fuse-overlayfs
 # "Windows Engine" (WinBoat: Windows VM in a container, apps as native windows)
 docker
 docker-compose
-freerdp
-qemu-desktop
 libnotify
 
 ## ───────── Everyday apps ─────────
 google-chrome
 vlc
-libreoffice-fresh
-libreoffice-fresh-ko
-gimp
 
 ## ───────── Low-memory session (≤512 MB RAM) ─────────
 sway
 swaybg
 swayidle
 foot
-greetd
-greetd-tuigreet
 waybar
 fuzzel
 swaylock
 grim
 slurp
 wl-clipboard
+
+## Wine, Lutris, Bottles, LibreOffice, GIMP, WinBoat and the extra Noto fonts are NOT in the live image:
+## they ride on the medium as packages and the installer installs them (packages-medium.x86_64).
 
 ## AUR packages are listed in ../aur-packages.txt — build.sh builds them into
 ## the delayos-local repo and appends whatever built successfully below.
@@ -237,7 +274,7 @@ papirus-icon-theme
 mokutil
 sbsigntools
 tpm2-tools
-## DelayOS apps (Settings, Store, Task Manager, Files): explicit so they never depend on what plasma-meta pulls in
+## DelayOS apps (Settings, Store, Task Manager, Files): explicit so they never depend on what the Plasma packages pull in
 kirigami
 python-gobject
 pacman-contrib

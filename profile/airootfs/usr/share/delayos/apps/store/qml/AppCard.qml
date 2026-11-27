@@ -10,7 +10,7 @@ Rectangle {
     readonly property bool installing: job !== undefined
     readonly property bool installed: store.isInstalled(app)
     signal open()
-    width: 215; height: 188
+    width: 215; height: showDev ? 200 : 188     // with the 제작 line a two-line description ran into the button
     radius: 10
     color: ma.containsMouse ? (Theme.dark ? "#1E222C" : "#F4F5F8") : Theme.card
     border.width: installing ? 1 : (Theme.dark ? 0 : 1)

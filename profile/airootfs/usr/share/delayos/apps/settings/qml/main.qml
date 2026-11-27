@@ -70,6 +70,26 @@ Window {
         function onActivated(a) { win.handleArgs(a); win.raise(); win.requestActivate() }
     }
 
+    // A page is read from disk and its types are loaded when it is first opened: 10 to 90 ms once per page
+    // and start, against 6 ms for every later visit. Shortly after the window is up the page files are loaded
+    // in the background (asynchronous components: the QML loader thread does it), so a first visit only has
+    // to build the page.
+    property var warmPages: []
+    Timer {
+        interval: 600; running: true
+        onTriggered: {
+            // not on PCs with less than about 4 GB: the loaded pages are 3 MB that may never be looked at
+            var m = /MemTotal:\s+(\d+)/.exec(sys.readFile("/proc/meminfo"))
+            if (m && parseInt(m[1]) < 3900000) return
+            var seen = {}, list = []
+            for (var id in Reg.pages) {
+                var f = Reg.pages[id].file
+                if (f && !seen[f]) { seen[f] = true; list.push(Qt.createComponent("pages/" + f + ".qml", Component.Asynchronous)) }
+            }
+            win.warmPages = list
+        }
+    }
+
     // ---- sidebar (§8.1): same colour as the body, no divider ---------------
     Item {
         id: sidebar

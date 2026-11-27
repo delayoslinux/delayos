@@ -1,49 +1,101 @@
-"""작업 관리자 (DelayOS Task Manager) — PySide6 backend (psutil).
+"""작업 관리자 (DelayOS Task Manager) — PySide6 backend.
 
 Refreshes only while the window is visible (QML sets `active`); 1 s by default.
 Apps vs. background processes: windows are reported by a small KWin script that calls back over D-Bus.
+
+Where the time goes, and what keeps it off the GUI thread:
+- /proc is read by a worker thread (Sampler.sweep), one sweep at a time; the GUI thread only groups, sorts
+  and formats the result and tells the view which cells changed. Pointer, scrolling and typing therefore
+  never wait for a refresh.
+- The first sweep starts before Qt is loaded (Backend.__init__), so the process list is there when the
+  window is built instead of being collected while the user waits for the first frame.
+- Everything comes straight from /proc and /sys (stat, statm, io, meminfo, diskstats, net/dev). psutil is
+  only imported for 효율성 모드 (I/O priority); importing it and building its per-process objects cost more
+  than the whole sweep.
+- Kernel threads (most entries of /proc on an idle desktop) are recognised by pid + inode from the second
+  sweep on and skipped without being opened.
 """
-import difflib
-import json
+import _thread
 import os
-import shlex
-import signal
-import subprocess
 import sys
-import threading
 import time
 
 sys.path.insert(0, "/usr/share/delayos/apps/common")
-from delayapp import run  # noqa: E402
+from delayapp import run, lazy  # noqa: E402
 from desktopdb import DesktopDB, parse_desktop, name_of  # noqa: E402
 
-import psutil  # noqa: E402
 from PySide6.QtCore import (QObject, Slot, Signal, Property, QTimer, QAbstractListModel, QModelIndex, Qt,  # noqa: E402
                             QByteArray, ClassInfo)
 
+# needed for single actions only (end task, run, start-up apps, services), not for showing the window
+json = lazy("json")
+shlex = lazy("shlex")
+signal = lazy("signal")
+subprocess = lazy("subprocess")
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONF = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")), "delayos-taskmanager.json")
-NCPU = psutil.cpu_count() or 1
+NCPU = os.cpu_count() or 1
 MYUID = os.getuid()
 HZ = os.sysconf("SC_CLK_TCK")
 PAGE = os.sysconf("SC_PAGE_SIZE")
-# /proc/<pid>/stat state letter -> the names psutil uses
+# /proc/<pid>/stat state letter -> status name
 PROC_STATE = {b"R": "running", b"S": "sleeping", b"D": "disk-sleep", b"T": "stopped", b"t": "tracing-stop",
               b"Z": "zombie", b"X": "dead", b"x": "dead", b"I": "idle", b"P": "parked", b"W": "waking", b"K": "wake-kill"}
-import re  # noqa: E402
-DISK_RE = re.compile(r"^(sd[a-z]+|vd[a-z]+|hd[a-z]+|xvd[a-z]+|nvme\d+n\d+|mmcblk\d+)$")
 
 ROLES = ["key", "kind", "depth", "name", "icon", "count", "expanded", "status", "cpu", "mem", "disk", "net",
          "pid", "user", "cmd", "threads", "hcpu", "hmem", "hdisk"]
 
+_open, _osread, _close = os.open, os.read, os.close
+
+
+def _read(path, size=4096):
+    """One read() of a small /proc or /sys file (bytes). Unbuffered: no file object, no decoding."""
+    fd = _open(path, 0)
+    try:
+        return _osread(fd, size)
+    finally:
+        _close(fd)
+
+
+def _readall(path):
+    fd = _open(path, 0)
+    try:
+        parts = []
+        while True:
+            b = _osread(fd, 65536)
+            if not b:
+                break
+            parts.append(b)
+        return b"".join(parts)
+    finally:
+        _close(fd)
+
+
+def _is_disk(n):
+    """Whole physical disks: sda, vdb, hdc, xvda, nvme0n1, mmcblk0 (no partitions, loop, zram, dm)."""
+    for p in ("sd", "vd", "hd", "xvd"):
+        if n.startswith(p):
+            r = n[len(p):]
+            return bool(r) and r.isascii() and r.isalpha() and r.islower()
+    if n.startswith("nvme"):
+        a, sep, b = n[4:].partition("n")
+        return bool(sep) and a.isascii() and a.isdigit() and b.isascii() and b.isdigit()
+    if n.startswith("mmcblk"):
+        r = n[6:]
+        return r.isascii() and r.isdigit()
+    return False
+
 
 class RowModel(QAbstractListModel):
-    """List model updated with minimal inserts/removes so the view keeps its scroll position."""
+    """List model that tells the view exactly what changed, so it keeps its delegates and its scroll position."""
 
     def __init__(self):
         super().__init__()
         self._rows = []
+        self._base = Qt.UserRole + 0
         self._roles = {Qt.UserRole + i: QByteArray(r.encode()) for i, r in enumerate(ROLES)}
+        self._rid = {r: Qt.UserRole + i for i, r in enumerate(ROLES)}
 
     def roleNames(self):
         return self._roles
@@ -54,56 +106,96 @@ class RowModel(QAbstractListModel):
     def data(self, index, role):
         if not index.isValid():
             return None
-        r = self._rows[index.row()]
-        return r.get(ROLES[role - Qt.UserRole])
+        try:
+            return self._rows[index.row()].get(ROLES[role - self._base])
+        except IndexError:
+            return None
 
     def _emit_changed(self, before, rows):
-        """dataChanged only for the runs of rows whose content differs (same keys, same order). On an idle
-        system most rows read the same from one second to the next; telling the view that everything
-        changed made it re-read every role of every visible row through Python at each refresh."""
+        """dataChanged for the runs of rows whose content differs, naming the roles that differ.
+        On an idle system most rows read the same from one second to the next, and in a row that did change
+        it is the CPU or memory cell: the view then re-reads those two values through Python, not all 19
+        roles of every visible row."""
+        rid = self._rid
         start = -1
+        roles = set()
         for i, r in enumerate(rows):
             b = before[i]
-            if r is not b and any(r.get(k) != b.get(k) for k in ROLES):
+            ch = None
+            if r is not b and r != b:
+                ch = [rid[k] for k in ROLES if r.get(k) != b.get(k)]
+            if ch:
                 if start < 0:
                     start = i
+                roles.update(ch)
             elif start >= 0:
-                self.dataChanged.emit(self.index(start), self.index(i - 1))
+                self.dataChanged.emit(self.index(start), self.index(i - 1), sorted(roles))
                 start = -1
+                roles = set()
         if start >= 0:
-            self.dataChanged.emit(self.index(start), self.index(len(rows) - 1))
+            self.dataChanged.emit(self.index(start), self.index(len(rows) - 1), sorted(roles))
 
     def update(self, rows):
-        old = [r["key"] for r in self._rows]
+        cur = self._rows
+        old = [r["key"] for r in cur]
         new = [r["key"] for r in rows]
-        if old == new:
-            before, self._rows = self._rows, rows
-            self._emit_changed(before, rows)
-            return
-        sm = difflib.SequenceMatcher(a=old, b=new, autojunk=False)
-        ops = sm.get_opcodes()
-        offset = 0
-        cur = list(self._rows)
-        for tag, i1, i2, j1, j2 in ops:
-            if tag == "equal":
-                continue
-            a1, a2 = i1 + offset, i2 + offset
-            if a2 > a1:
-                self.beginRemoveRows(QModelIndex(), a1, a2 - 1)
-                del cur[a1:a2]
+        if old != new:
+            cur = self._restructure(cur, old, new, rows)
+        self._rows = rows
+        self._emit_changed(cur, rows)
+
+    def _restructure(self, cur, old, new, rows):
+        """Make the model as long as `rows`, with as few structural changes as possible. Returns the rows the
+        view now shows at each position (same length as `rows`), for _emit_changed.
+
+        - Processes came and went but the rest kept its order (the usual case with the list sorted by name):
+          exactly those rows are removed and inserted, in one linear pass.
+        - The order changed (sorted by CPU or memory, another sort column, another page): every row keeps its
+          place and gets its new content; only the tail grows or shrinks. A reordered list looks the same
+          either way, and the view keeps all its delegates instead of destroying and rebuilding rows.
+        (This replaced difflib.SequenceMatcher, which is quadratic on a reordered list and ran on the GUI
+        thread at every refresh while the list was sorted by CPU.)"""
+        so, sn = set(old), set(new)
+        if len(so) == len(old) and len(sn) == len(new) and \
+                [k for k in old if k in sn] == [k for k in new if k in so]:
+            cur = list(cur)
+            i = len(old)
+            while i > 0:                                  # removals, last run first: earlier indexes stay valid
+                if old[i - 1] in sn:
+                    i -= 1
+                    continue
+                j = i
+                while i > 0 and old[i - 1] not in sn:
+                    i -= 1
+                self.beginRemoveRows(QModelIndex(), i, j - 1)
+                del cur[i:j]
                 self._rows = cur
                 self.endRemoveRows()
-            if j2 > j1:
-                self.beginInsertRows(QModelIndex(), a1, a1 + (j2 - j1) - 1)
-                cur[a1:a1] = rows[j1:j2]
+            j, n = 0, len(new)
+            while j < n:                                  # insertions, first run first: cur matches new up to j
+                if new[j] in so:
+                    j += 1
+                    continue
+                a = j
+                while j < n and new[j] not in so:
+                    j += 1
+                self.beginInsertRows(QModelIndex(), a, j - 1)
+                cur[a:a] = rows[a:j]
                 self._rows = cur
                 self.endInsertRows()
-            offset += (j2 - j1) - (i2 - i1)
-        before, self._rows = cur, rows       # cur now has the new keys in the new order
-        if len(before) == len(rows):
-            self._emit_changed(before, rows)
-        elif rows:
-            self.dataChanged.emit(self.index(0), self.index(len(rows) - 1))
+            return cur
+        n0, n1 = len(cur), len(rows)
+        if n1 < n0:
+            self.beginRemoveRows(QModelIndex(), n1, n0 - 1)
+            cur = cur[:n1]
+            self._rows = cur
+            self.endRemoveRows()
+        elif n1 > n0:
+            self.beginInsertRows(QModelIndex(), n0, n1 - 1)
+            cur = cur + rows[n0:]
+            self._rows = cur
+            self.endInsertRows()
+        return cur
 
 
 @ClassInfo({"D-Bus Interface": "org.delayos.TaskManager"})
@@ -141,114 +233,236 @@ workspace.windowRemoved.connect(function (w) {
 
 
 class Sampler:
-    """One sweep over /proc; keeps the previous counters to compute rates."""
+    """One sweep over /proc; keeps the previous counters to compute rates. Runs on the worker thread."""
 
     def __init__(self):
         self.prev = {}            # pid -> (cpu_time, io_bytes)
         self.prev_t = None
-        self.prev_disk = None
-        self.prev_net = None
-        self.efficiency = set()
+        self.prev_cpu = None      # (busy, total) jiffies of all CPUs
+        self.prev_disk = None     # summed busy ms of all block devices
+        self.prev_net = None      # summed bytes of all interfaces
+        self.efficiency = set()   # pids put into 효율성 모드 (GUI thread)
         self.static = {}          # pid -> (start time, name, user, exe, cmd, is_mine, times_read): cached per process
+        self.kthreads = {}        # pid -> inode of /proc/<pid>, for kernel threads
+        self.users = {}           # uid -> user name
+        self.mem = {}             # /proc/meminfo of the last sweep (bytes)
+        self.disks = {}           # device -> (read bytes, written bytes, busy ms)
+        self.nets = {}            # interface -> (bytes sent, bytes received)
+        self.nic = {}             # interface -> (running, speed in Mbit/s or 0)
+        self._nic_key = None
+        self._nic_t = 0.0
+        self._whole = set()       # block devices that are whole disks (/sys/block)
+        self._disk_names = None
+
+    def _user(self, uid):
+        u = self.users.get(uid)
+        if u is None:
+            try:
+                import pwd
+                u = pwd.getpwuid(uid).pw_name
+            except (KeyError, OSError, ImportError):
+                u = str(uid)
+            self.users[uid] = u
+        return u
+
+    def _static(self, base, comm, start, st):
+        """Name, user and command line of a process: read when it is first seen and once more at the next
+        sweep (a fresh fork may still exec), then cached until the pid goes away."""
+        try:
+            raw = _readall(base + "/cmdline")
+        except OSError:
+            raw = b""
+        cmdl = []
+        if raw:
+            data = raw.decode("utf-8", "replace")
+            sep = "\x00" if data.endswith("\x00") else " "
+            if data.endswith(sep):
+                data = data[:-1]
+            cmdl = data.split(sep)
+            if sep == "\x00" and len(cmdl) == 1 and " " in data:
+                cmdl = data.split(" ")       # some programs rewrite their arguments separated by spaces
+        name = comm
+        if len(name) >= 15 and cmdl:         # the kernel cuts the name at 15 characters
+            ext = os.path.basename(cmdl[0])
+            if ext.startswith(name):
+                name = ext
+        user, mine = "", False
+        try:
+            for line in _read(base + "/status", 2048).split(b"\n"):
+                if line.startswith(b"Uid:"):
+                    uid = int(line.split()[1])       # real uid
+                    user, mine = self._user(uid), uid == MYUID
+                    break
+        except (OSError, ValueError, IndexError):
+            pass
+        seen = st[6] + 1 if (st and st[0] == start) else 1
+        return (start, name or "?", user, "", " ".join(cmdl)[:400], mine, seen)
 
     def sweep(self):
         now = time.monotonic()
         dt = (now - self.prev_t) if self.prev_t else None
         procs = []
         cur = {}
-        # The changing fields come straight from /proc/<pid>/stat and statm (two small reads per process, plus
-        # io for our own processes): building psutil's per-process objects for the same numbers cost several
-        # times as much at every refresh. psutil still supplies what is cached per process (name, user, exe,
-        # command line) and the system totals.
         static = {}
-        for ent in os.listdir("/proc"):
-            if not ent.isdigit():
-                continue
-            base = "/proc/" + ent
-            try:
-                with open(base + "/stat", "rb") as f:
-                    raw = f.read()
-                fs = raw[raw.rindex(b")") + 2:].split()      # fs[0] = state, the field after "(comm)"
-                pid, ppid = int(ent), int(fs[1])
-                if pid == 2 or ppid == 2:                   # kernel threads
+        kth, nkth = self.kthreads, {}
+        prev, old_static = self.prev, self.static
+        state_of = PROC_STATE.get
+        with os.scandir("/proc") as it:
+            for ent in it:
+                name = ent.name
+                if not name.isdigit():
                     continue
-                with open(base + "/statm", "rb") as f:
-                    sm = f.read().split()
-                start = fs[19]                              # start time: tells a reused pid from the old process
-                cpu_t = (int(fs[11]) + int(fs[12])) / HZ
-                mem = max(0, (int(sm[1]) - int(sm[2])) * PAGE)
-                nice, threads = int(fs[16]), int(fs[17])
-            except (OSError, ValueError, IndexError):
-                continue
-            st = self.static.get(pid)
-            if st is None or st[0] != start or st[6] < 2:     # re-read once: a fresh fork may exec()
-                try:
-                    p = psutil.Process(pid)
-                    with p.oneshot():
-                        name = p.name()
-                        try:
-                            user = p.username()
-                        except (psutil.Error, KeyError):
-                            user = ""
-                        try:
-                            exe = p.exe()
-                        except (psutil.Error, OSError):
-                            exe = ""
-                        try:
-                            cmdl = p.cmdline()
-                        except (psutil.Error, OSError):
-                            cmdl = []
-                        try:
-                            mine = p.uids().real == MYUID
-                        except psutil.Error:
-                            mine = False
-                except psutil.Error:
+                pid = int(name)
+                ino = ent.inode()
+                if kth.get(pid) == ino:                   # known kernel thread (the inode is per process)
+                    nkth[pid] = ino
                     continue
-                seen = st[6] + 1 if (st and st[0] == start) else 1
-                st = (start, name or "?", user, exe or "", " ".join(cmdl)[:400], mine, seen)
-            static[pid] = st
-            io_b = 0
-            if st[5]:
+                base = "/proc/" + name
                 try:
-                    with open(base + "/io", "rb") as f:
-                        for line in f:
+                    fd = _open(base + "/stat", 0)
+                    try:
+                        raw = _osread(fd, 2048)
+                    finally:
+                        _close(fd)
+                    rp = raw.rindex(b")")
+                    fs = raw[rp + 2:].split()             # fs[0] = state, the field after "(comm)"
+                    ppid = int(fs[1])
+                    if pid == 2 or ppid == 2:             # kernel threads
+                        nkth[pid] = ino
+                        continue
+                    fd = _open(base + "/statm", 0)
+                    try:
+                        sm = _osread(fd, 256).split()
+                    finally:
+                        _close(fd)
+                    start = fs[19]                        # start time: tells a reused pid from the old process
+                    cpu_t = (int(fs[11]) + int(fs[12])) / HZ
+                    mem = (int(sm[1]) - int(sm[2])) * PAGE
+                    if mem < 0:
+                        mem = 0
+                    nice, threads = int(fs[16]), int(fs[17])
+                except (OSError, ValueError, IndexError):
+                    continue
+                st = old_static.get(pid)
+                if st is None or st[0] != start or st[6] < 2:
+                    comm = raw[raw.index(b"(") + 1:rp].decode("utf-8", "replace")
+                    st = self._static(base, comm, start, st)
+                static[pid] = st
+                io_b = 0
+                if st[5]:
+                    try:
+                        fd = _open(base + "/io", 0)
+                        try:
+                            io = _osread(fd, 512)
+                        finally:
+                            _close(fd)
+                        for line in io.split(b"\n"):
                             if line.startswith((b"read_bytes", b"write_bytes")):
                                 io_b += int(line.split()[1])
-                except (OSError, ValueError, IndexError):
-                    io_b = 0
-            cur[pid] = (cpu_t, io_b)
-            cpu = disk = 0.0
-            if dt and pid in self.prev:
-                pc, pio = self.prev[pid]
-                cpu = max(0.0, (cpu_t - pc) / dt / NCPU * 100.0)
-                disk = max(0.0, (io_b - pio) / dt)
-            procs.append({"pid": pid, "ppid": ppid, "name": st[1], "user": st[2] or "",
-                          "status": PROC_STATE.get(fs[0], "sleeping"), "cpu": cpu, "mem": mem, "disk": disk,
-                          "threads": threads, "nice": nice, "exe": st[3], "cmd": st[4],
-                          "cputime": cpu_t})
+                    except (OSError, ValueError, IndexError):
+                        io_b = 0
+                cur[pid] = (cpu_t, io_b)
+                cpu = disk = 0.0
+                if dt:
+                    pv = prev.get(pid)
+                    if pv is not None:
+                        cpu = (cpu_t - pv[0]) / dt / NCPU * 100.0
+                        if cpu < 0.0:
+                            cpu = 0.0
+                        disk = (io_b - pv[1]) / dt
+                        if disk < 0.0:
+                            disk = 0.0
+                procs.append({"pid": pid, "ppid": ppid, "name": st[1], "user": st[2],
+                              "status": state_of(fs[0], "sleeping"), "cpu": cpu, "mem": mem, "disk": disk,
+                              "threads": threads, "nice": nice, "exe": st[3], "cmd": st[4],
+                              "cputime": cpu_t})
         self.prev = cur
         self.prev_t = now
         self.static = static
-        # totals
-        tot = {"cpu": psutil.cpu_percent(None), "mem": psutil.virtual_memory().percent, "disk": 0.0, "net": 0.0}
+        self.kthreads = nkth
+        return procs, self._totals(now, dt)
+
+    # ---------- system totals (the same sources and arithmetic psutil uses) ----------
+    def _totals(self, now, dt):
+        tot = {"cpu": 0.0, "mem": 0.0, "disk": 0.0, "net": 0.0}
         try:
-            d = psutil.disk_io_counters()
-            if d and self.prev_disk and dt:
-                busy = getattr(d, "busy_time", 0) - getattr(self.prev_disk, "busy_time", 0)
-                tot["disk"] = min(100.0, max(0.0, busy / (dt * 1000.0) * 100.0))
-            self.prev_disk = d
-        except Exception:
+            v = [int(x) for x in _read("/proc/stat", 512).split(b"\n", 1)[0].split()[1:9]]
+            total = sum(v)
+            busy = total - v[3] - v[4]                    # all but idle and iowait
+            if self.prev_cpu:
+                db, dtot = busy - self.prev_cpu[0], total - self.prev_cpu[1]
+                if dtot > 0:
+                    tot["cpu"] = round(min(100.0, max(0.0, db / dtot * 100.0)), 1)
+            self.prev_cpu = (busy, total)
+        except (OSError, ValueError, IndexError):
             pass
         try:
-            n = psutil.net_io_counters()
-            if n and self.prev_net and dt:
-                bps = ((n.bytes_sent + n.bytes_recv) - (self.prev_net.bytes_sent + self.prev_net.bytes_recv)) * 8 / dt
-                speed = max([s.speed for k, s in psutil.net_if_stats().items() if s.isup and k != "lo" and s.speed > 0] or [1000])
-                tot["net"] = min(100.0, bps / (speed * 1e6) * 100.0)
-            self.prev_net = n
-        except Exception:
+            m = {}
+            for line in _read("/proc/meminfo", 16384).split(b"\n"):
+                k, sep, val = line.partition(b":")
+                if sep:
+                    m[k.decode()] = int(val.split()[0]) * 1024
+            self.mem = m
+            total = m.get("MemTotal", 0)
+            if total:
+                tot["mem"] = round((total - m.get("MemAvailable", m.get("MemFree", 0))) / total * 100.0, 1)
+        except (OSError, ValueError, IndexError):
             pass
-        return procs, tot
+        try:
+            disks = {}
+            for line in _readall("/proc/diskstats").split(b"\n"):
+                f = line.split()
+                if len(f) >= 14:
+                    disks[f[2].decode()] = (int(f[5]) * 512, int(f[9]) * 512, int(f[12]))
+            self.disks = disks
+            names = frozenset(disks)
+            if names != self._disk_names:                 # a disk appeared or went away: which are whole disks?
+                self._disk_names = names
+                try:
+                    self._whole = {n.replace("!", "/") for n in os.listdir("/sys/block")}
+                except OSError:
+                    self._whole = set(n for n in disks if _is_disk(n))
+            whole = self._whole
+            busy = sum(d[2] for n, d in disks.items() if n in whole)
+            if self.prev_disk is not None and dt:
+                tot["disk"] = min(100.0, max(0.0, (busy - self.prev_disk) / (dt * 1000.0) * 100.0))
+            self.prev_disk = busy
+        except (OSError, ValueError, IndexError):
+            pass
+        try:
+            nets = {}
+            for line in _readall("/proc/net/dev").split(b"\n")[2:]:
+                name, sep, rest = line.rpartition(b":")
+                if sep:
+                    f = rest.split()
+                    nets[name.strip().decode()] = (int(f[8]), int(f[0]))
+            self.nets = nets
+            key = tuple(sorted(nets))
+            if key != self._nic_key or now - self._nic_t > 5.0:      # link state and speed: every 5 s
+                nic = {}
+                for n in key:
+                    try:
+                        # "running" as ifconfig shows it: administratively up and the link not known to be
+                        # down (sysfs does not show IFF_RUNNING itself; the kernel derives it from operstate)
+                        flags = int(_read("/sys/class/net/%s/flags" % n, 64), 16)
+                        oper = _read("/sys/class/net/%s/operstate" % n, 64).strip()
+                    except (OSError, ValueError):
+                        continue
+                    try:
+                        speed = int(_read("/sys/class/net/%s/speed" % n, 64))
+                    except (OSError, ValueError):
+                        speed = 0
+                    nic[n] = (bool(flags & 1) and oper in (b"up", b"unknown"), speed if speed > 0 else 0)
+                self.nic, self._nic_key, self._nic_t = nic, key, now
+            nbytes = sum(a + b for a, b in nets.values())
+            if self.prev_net is not None and dt:
+                bps = (nbytes - self.prev_net) * 8 / dt
+                speed = max([s for k, (up, s) in self.nic.items() if up and k != "lo" and s > 0] or [1000])
+                tot["net"] = min(100.0, max(0.0, bps / (speed * 1e6) * 100.0))
+            self.prev_net = nbytes
+        except (OSError, ValueError, IndexError):
+            pass
+        return tot
 
 
 def fmt_mem(b):
@@ -273,7 +487,11 @@ class Backend(QObject):
     activeChanged = Signal()
     intervalChanged = Signal()
     listChanged = Signal()
+    servicesChanged = Signal()
     toast = Signal(str)
+    _sampled = Signal()           # worker thread -> GUI thread: a sweep is ready in _pending
+    _svc_done = Signal()
+    _db_ready = Signal()
 
     def __init__(self):
         super().__init__()
@@ -282,6 +500,7 @@ class Backend(QObject):
         self.windows = WindowSink()
         self.windows.changed.connect(self._schedule)
         self.db = None
+        self._db_loading = False
         self._active = False
         self._interval = 1000
         self._page = "processes"
@@ -290,19 +509,34 @@ class Backend(QObject):
         self._desc = False
         self._expanded = set()
         self._procs = []
+        self._have = False        # a sweep has been shown
         self._totals = {"cpu": 0, "mem": 0, "disk": 0, "net": 0}
-        self._hist = {}           # perf key -> list of last 60 values
+        self._hist = {}           # perf key -> list of last 60 values (worker thread)
         self._perf = []
+        self._perf_built = False  # worker thread
+        self._prevd = None        # (time, per-disk counters) of the last performance sample (worker thread)
+        self._prevn = None
         self._details = {}
         self._apps_hist = {}
+        self._wcache = {}         # window class -> desktop entry
+        self._services = []
         self._kwin_loaded = False
+        self._closing = False
+        self._lock = _thread.allocate_lock()
+        self._busy = False        # a sweep is running
+        self._pending = None      # (procs, totals, perf) from the worker
+        self._sampled.connect(self._ingest, Qt.QueuedConnection)
+        self._svc_done.connect(self.servicesChanged, Qt.QueuedConnection)
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.tick)
         self._soon = QTimer(self)
         self._soon.setSingleShot(True)
-        self._soon.setInterval(120)
+        self._soon.setInterval(40)
         self._soon.timeout.connect(self.rebuild)
+        self._db_ready.connect(self._schedule, Qt.QueuedConnection)
         self._load_conf()
+        self._page = self.startPage if isinstance(self.startPage, str) else "processes"
+        self.tick()               # first sweep now, in the background, while Qt and the window are being set up
 
     # ---------- config ----------
     def _load_conf(self):
@@ -339,6 +573,7 @@ class Backend(QObject):
             return
         self._active = v
         if v:
+            self._ingest()        # the sweep made during start-up, if it is ready: no waiting for the event loop
             self.tick()
             if self._interval > 0:
                 self.timer.start(self._interval)
@@ -374,10 +609,11 @@ class Backend(QObject):
     # ---------- KWin window tracking ----------
     @Slot()
     def startWindowTracking(self):
+        """Asked for by the window once its first frame is on screen (three D-Bus round trips to KWin)."""
         if self._kwin_loaded:
             return
         try:
-            from PySide6.QtDBus import QDBusConnection, QDBusInterface
+            from PySide6.QtDBus import QDBusConnection
             bus = QDBusConnection.sessionBus()
             if not bus.registerService("org.delayos.TaskManager"):
                 return
@@ -385,36 +621,102 @@ class Backend(QObject):
             path = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "delay-taskmanager-kwin.js")
             with open(path, "w") as f:
                 f.write(KWIN_SCRIPT)
-            scr = QDBusInterface("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", bus)
-            scr.call("unloadScript", "delay-taskmanager")
-            reply = scr.call("loadScript", path, "delay-taskmanager")
-            args = reply.arguments()
-            if args:
-                sid = args[0]
-                QDBusInterface("org.kde.KWin", "/Scripting/Script%d" % sid, "org.kde.kwin.Script", bus).call("run")
+            self._kwin("/Scripting", "org.kde.kwin.Scripting", "unloadScript", "delay-taskmanager")
+            args = self._kwin("/Scripting", "org.kde.kwin.Scripting", "loadScript", path, "delay-taskmanager")
+            if args and isinstance(args[0], int) and not isinstance(args[0], bool):
+                self._kwin("/Scripting/Script%d" % args[0], "org.kde.kwin.Script", "run")
                 self._kwin_loaded = True
         except Exception as e:  # pragma: no cover
             print("window tracking unavailable:", e, file=sys.stderr)
 
+    @staticmethod
+    def _kwin(path, iface, method, *args):
+        """One blocking call to KWin; returns the reply arguments. A plain message where possible: a
+        QDBusInterface first introspects the object, which is a second round trip per object."""
+        from PySide6.QtDBus import QDBusConnection
+        bus = QDBusConnection.sessionBus()
+        try:
+            from PySide6.QtDBus import QDBusMessage
+            msg = QDBusMessage.createMethodCall("org.kde.KWin", path, iface, method)
+            if args:
+                msg.setArguments(list(args))
+            return bus.call(msg).arguments()
+        except (AttributeError, TypeError):
+            from PySide6.QtDBus import QDBusInterface
+            return QDBusInterface("org.kde.KWin", path, iface, bus).call(method, *args).arguments()
+
     @Slot()
     def shutdown(self):
+        self._closing = True
         self.timer.stop()
         if self._kwin_loaded:
             try:
-                from PySide6.QtDBus import QDBusConnection, QDBusInterface
-                QDBusInterface("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting",
-                               QDBusConnection.sessionBus()).call("unloadScript", "delay-taskmanager")
+                self._kwin("/Scripting", "org.kde.kwin.Scripting", "unloadScript", "delay-taskmanager")
             except Exception:
                 pass
 
     # ---------- sampling ----------
     @Slot()
     def tick(self):
-        self._procs, self._totals = self.sampler.sweep()
+        """Ask for a fresh sweep. It is made by a worker thread and shown by _ingest; while one is running
+        the request is dropped (its result is as fresh as a second one would be)."""
+        with self._lock:
+            if self._busy or self._closing:
+                return
+            self._busy = True
+        try:
+            _thread.start_new_thread(self._work, ())
+        except RuntimeError:                      # no thread to be had: sample here
+            self._work()
+
+    def _work(self):
+        res = None
+        try:
+            procs, totals = self.sampler.sweep()
+            res = (procs, totals, self._sample_perf(procs, totals))
+        except Exception as e:  # pragma: no cover
+            print("task manager: sampling failed:", repr(e), file=sys.stderr)
+        with self._lock:
+            if res is not None:
+                self._pending = res
+            self._busy = False
+            load_db = self.db is None and not self._db_loading
+            if load_db:
+                self._db_loading = True
+        if res is not None and not self._closing:
+            try:
+                self._sampled.emit()
+            except RuntimeError:                  # the application object is gone (quitting)
+                pass
+        if load_db:
+            # .desktop index for the "앱" group (names and icons of the apps that have a window): about a
+            # hundred files, read once, here instead of on the GUI thread while the window is being built
+            try:
+                self.db = DesktopDB()
+            except Exception as e:  # pragma: no cover
+                print("task manager: desktop index failed:", repr(e), file=sys.stderr)
+            self._db_loading = False
+            if not self._closing:
+                try:
+                    self._db_ready.emit()
+                except RuntimeError:
+                    pass
+
+    @Slot()
+    def _ingest(self):
+        with self._lock:
+            res, self._pending = self._pending, None
+        if res is None:
+            return
+        self._procs, self._totals, perf = res
+        self._have = True
         self.totalsChanged.emit()
-        self._sample_perf()
+        if perf is not None:
+            self._perf = perf
+            self.perfChanged.emit()
         self.rebuild()
 
+    @Slot()
     def _schedule(self):
         self._soon.start()
 
@@ -422,6 +724,8 @@ class Backend(QObject):
     def setPage(self, p):
         self._page = p
         self.rebuild()
+        if p == "performance" and self._active:
+            self.tick()           # the graphs of the page that was just opened: now, not at the next interval
 
     @Slot(str)
     def setFilter(self, f):
@@ -450,13 +754,19 @@ class Backend(QObject):
 
     def _app_of(self):
         """pid -> (desktop entry or None, window caption) for processes with a window (plus their children)."""
-        if self.db is None:
-            self.db = DesktopDB()
         roots = {}
-        for pid, rclass, cap in self.windows.windows.values():
+        wins = self.windows.windows
+        db = self.db
+        if not wins or db is None:        # index still being read by the worker: _db_ready rebuilds the list
+            return roots
+        cache = self._wcache
+        for pid, rclass, cap in wins.values():
             if pid <= 0:
                 continue
-            e = self.db.for_window(rclass)
+            if rclass in cache:
+                e = cache[rclass]
+            else:
+                e = cache[rclass] = db.for_window(rclass)
             roots.setdefault(pid, (e, rclass, cap))
         return roots
 
@@ -466,23 +776,32 @@ class Backend(QObject):
         return r["_" + self._sort]
 
     def rebuild(self):
+        if not self._have:
+            return                # nothing sampled yet: the first sweep fills the list
         if self._page in ("processes", "details", "apphistory", "users"):
             getattr(self, "_build_" + self._page)()
 
     def _row(self, key, kind, depth, name, icon, procs, count=0, expanded=False, status=""):
-        cpu = sum(p["cpu"] for p in procs)
-        mem = sum(p["mem"] for p in procs)
-        disk = sum(p["disk"] for p in procs)
-        if not status and procs and all(p["pid"] in self.sampler.efficiency or (p["nice"] or 0) >= 19 for p in procs) and \
-                any(p["pid"] in self.sampler.efficiency for p in procs):
-            status = "효율성 모드"
-        if not status and procs and all(p["status"] == psutil.STATUS_STOPPED for p in procs):
-            status = "일시 중단됨"
+        cpu = mem = disk = 0.0
+        threads = 0
+        for p in procs:
+            cpu += p["cpu"]
+            mem += p["mem"]
+            disk += p["disk"]
+            threads += p["threads"]
+        if not status and procs:
+            eff = self.sampler.efficiency
+            if eff and all(p["pid"] in eff or (p["nice"] or 0) >= 19 for p in procs) and \
+                    any(p["pid"] in eff for p in procs):
+                status = "효율성 모드"
+            elif all(p["status"] == "stopped" for p in procs):
+                status = "일시 중단됨"
+        one = len(procs) == 1
         return {"key": key, "kind": kind, "depth": depth, "name": name, "icon": icon, "count": count,
                 "expanded": expanded, "status": status,
                 "cpu": "%.1f%%" % cpu if cpu >= 0.05 else "0%", "mem": fmt_mem(mem), "disk": fmt_rate(disk), "net": "0 Mbps",
-                "pid": procs[0]["pid"] if len(procs) == 1 else 0, "user": procs[0]["user"] if procs else "",
-                "cmd": procs[0]["cmd"] if len(procs) == 1 else "", "threads": sum(p["threads"] for p in procs),
+                "pid": procs[0]["pid"] if one else 0, "user": procs[0]["user"] if procs else "",
+                "cmd": procs[0]["cmd"] if one else "", "threads": threads,
                 "_cpu": cpu, "_mem": mem, "_disk": disk, "_pids": [p["pid"] for p in procs],
                 "hcpu": round(min(1.0, cpu / 30.0), 2), "hmem": round(min(1.0, mem / (1024 ** 3)), 2),
                 "hdisk": round(min(1.0, disk / (20 * 1048576)), 2)}
@@ -490,29 +809,30 @@ class Backend(QObject):
     def _build_processes(self):
         procs = self._procs
         byp = {p["pid"]: p for p in procs}
-        children = {}
-        for p in procs:
-            children.setdefault(p["ppid"], []).append(p)
         roots = self._app_of()
         claimed = set()
         apps = []
         # group by desktop entry (one row per app, all its window processes + descendants)
         groups = {}
-        for pid, (e, rclass, cap) in roots.items():
-            if pid not in byp:
-                continue
-            gid = e["_id"] if e else rclass or str(pid)
-            name = e["_name"] if e else (rclass or byp[pid]["name"])
-            icon = e.get("Icon", "") if e else ""
-            g = groups.setdefault(gid, {"name": name, "icon": icon, "procs": []})
-            stack = [byp[pid]]
-            while stack:
-                q = stack.pop()
-                if q["pid"] in claimed:
+        if roots:
+            children = {}
+            for p in procs:
+                children.setdefault(p["ppid"], []).append(p)
+            for pid, (e, rclass, cap) in roots.items():
+                if pid not in byp:
                     continue
-                claimed.add(q["pid"])
-                g["procs"].append(q)
-                stack.extend(children.get(q["pid"], []))
+                gid = e["_id"] if e else rclass or str(pid)
+                name = e["_name"] if e else (rclass or byp[pid]["name"])
+                icon = e.get("Icon", "") if e else ""
+                g = groups.setdefault(gid, {"name": name, "icon": icon, "procs": []})
+                stack = [byp[pid]]
+                while stack:
+                    q = stack.pop()
+                    if q["pid"] in claimed:
+                        continue
+                    claimed.add(q["pid"])
+                    g["procs"].append(q)
+                    stack.extend(children.get(q["pid"], []))
         f = self._filter
 
         def match(name, ps):
@@ -562,10 +882,11 @@ class Backend(QObject):
                 out.extend(r.pop("_children"))
         for r in out:
             r.pop("_children", None)
-            for k in ("icon", "status", "cpu", "mem", "disk", "net", "user", "cmd"):
-                r.setdefault(k, "")
-            for k in ("pid", "threads", "count", "hcpu", "hmem", "hdisk"):
-                r.setdefault(k, 0)
+            if r["kind"] == "header":
+                for k in ("icon", "status", "cpu", "mem", "disk", "net", "user", "cmd"):
+                    r.setdefault(k, "")
+                for k in ("pid", "threads", "count", "hcpu", "hmem", "hdisk"):
+                    r.setdefault(k, 0)
         self._last_rows = {r["key"]: r for r in out}
         self.model.update(out)
 
@@ -636,6 +957,7 @@ class Backend(QObject):
         pids = self._pids(key)
         if not pids:
             return False
+        import psutil             # only here: nice + I/O priority class
         on = not all(p in self.sampler.efficiency for p in pids)
         for pid in pids:
             try:
@@ -685,86 +1007,87 @@ class Backend(QObject):
             return "{}"
         return json.dumps({"pids": r.get("_pids", []), "name": r["name"]})
 
-    # ---------- performance ----------
+    # ---------- performance (worker thread; returns the new list for the page, or None when it is not shown) ----------
     def _push(self, k, v):
         h = self._hist.setdefault(k, [0.0] * 60)
         h.append(float(v))
         del h[0:len(h) - 60]
         return list(h)
 
-    def _sample_perf(self):
-        if self._page != "performance" and self._perf:
+    def _sample_perf(self, procs, totals):
+        s = self.sampler
+        m = s.mem
+        total = m.get("MemTotal", 0)
+        avail = m.get("MemAvailable", m.get("MemFree", 0))
+        if self._page != "performance" and self._perf_built:
             # keep histories warm cheaply (totals only)
-            self._push("cpu", self._totals["cpu"])
-            self._push("mem", self._totals["mem"])
-            return
+            self._push("cpu", totals["cpu"])
+            self._push("mem", totals["mem"])
+            return None
+        self._perf_built = True
+        now = time.monotonic()
         out = []
-        vm = psutil.virtual_memory()
-        freq = psutil.cpu_freq()
-        nthreads = sum(p["threads"] for p in self._procs)
-        up = time.time() - psutil.boot_time()
-        out.append({"key": "cpu", "title": "CPU", "icon": "cpu", "value": "%d%%" % self._totals["cpu"],
-                    "sub": ("%d%%  %.2f GHz" % (self._totals["cpu"], freq.current / 1000.0)) if freq else "%d%%" % self._totals["cpu"],
-                    "hist": self._push("cpu", self._totals["cpu"]), "max": 100, "model": self._cpu_model(),
-                    "kv": [["사용률", "%d%%" % self._totals["cpu"]], ["속도", "%.2f GHz" % (freq.current / 1000.0) if freq else "—"],
-                           ["프로세스", str(len(self._procs))], ["스레드", str(nthreads)],
+        freq = self._cpu_freq()
+        nthreads = sum(p["threads"] for p in procs)
+        up = time.time() - self._boot_time()
+        out.append({"key": "cpu", "title": "CPU", "icon": "cpu", "value": "%d%%" % totals["cpu"],
+                    "sub": ("%d%%  %.2f GHz" % (totals["cpu"], freq / 1000.0)) if freq else "%d%%" % totals["cpu"],
+                    "hist": self._push("cpu", totals["cpu"]), "max": 100, "model": self._cpu_model(),
+                    "kv": [["사용률", "%d%%" % totals["cpu"]], ["속도", "%.2f GHz" % (freq / 1000.0) if freq else "—"],
+                           ["프로세스", str(len(procs))], ["스레드", str(nthreads)],
                            ["작동 시간", "%d:%02d:%02d:%02d" % (up // 86400, up % 86400 // 3600, up % 3600 // 60, up % 60)],
-                           ["코어", str(psutil.cpu_count(False) or NCPU)], ["논리 프로세서", str(NCPU)]]})
-        used = vm.total - vm.available
-        out.append({"key": "mem", "title": "메모리", "icon": "memory", "value": "%d%%" % vm.percent,
-                    "sub": "%.1f/%.1f GB (%d%%)" % (used / 1073741824, vm.total / 1073741824, vm.percent),
-                    "hist": self._push("mem", vm.percent), "max": 100, "model": "%.1f GB" % (vm.total / 1073741824),
-                    "kv": [["사용 중", "%.1f GB" % (used / 1073741824)], ["사용 가능", "%.1f GB" % (vm.available / 1073741824)],
-                           ["캐시됨", "%.1f GB" % (getattr(vm, "cached", 0) / 1073741824)],
-                           ["버퍼", "%.1f GB" % (getattr(vm, "buffers", 0) / 1073741824)],
-                           ["스왑", "%.1f/%.1f GB" % (psutil.swap_memory().used / 1073741824, psutil.swap_memory().total / 1073741824)]]})
-        try:
-            per = psutil.disk_io_counters(perdisk=True)
-        except Exception:
-            per = {}
-        prevd = getattr(self, "_prevd", {})
-        dt = max(0.2, self._interval / 1000.0)
-        for i, (name, d) in enumerate(sorted((k, v) for k, v in per.items() if DISK_RE.match(k))):
+                           ["코어", str(self._cores())], ["논리 프로세서", str(NCPU)]]})
+        used = total - avail
+        pct = totals["mem"]
+        gb = 1073741824
+        out.append({"key": "mem", "title": "메모리", "icon": "memory", "value": "%d%%" % pct,
+                    "sub": "%.1f/%.1f GB (%d%%)" % (used / gb, total / gb, pct),
+                    "hist": self._push("mem", pct), "max": 100, "model": "%.1f GB" % (total / gb),
+                    "kv": [["사용 중", "%.1f GB" % (used / gb)], ["사용 가능", "%.1f GB" % (avail / gb)],
+                           ["캐시됨", "%.1f GB" % ((m.get("Cached", 0) + m.get("SReclaimable", 0)) / gb)],
+                           ["버퍼", "%.1f GB" % (m.get("Buffers", 0) / gb)],
+                           ["스왑", "%.1f/%.1f GB" % ((m.get("SwapTotal", 0) - m.get("SwapFree", 0)) / gb,
+                                                    m.get("SwapTotal", 0) / gb)]]})
+        per = s.disks
+        pt, prevd = self._prevd or (None, {})
+        dt = max(0.2, now - pt) if pt is not None else 1.0
+        for i, (name, d) in enumerate(sorted((k, v) for k, v in per.items() if _is_disk(k))):
             pd = prevd.get(name)
             busy = rd = wr = 0.0
             if pd:
-                busy = min(100.0, (getattr(d, "busy_time", 0) - getattr(pd, "busy_time", 0)) / (dt * 10.0))
-                rd = (d.read_bytes - pd.read_bytes) / dt
-                wr = (d.write_bytes - pd.write_bytes) / dt
+                busy = max(0.0, min(100.0, (d[2] - pd[2]) / (dt * 10.0)))
+                rd = max(0.0, (d[0] - pd[0]) / dt)
+                wr = max(0.0, (d[1] - pd[1]) / dt)
             out.append({"key": "disk:" + name, "title": "디스크 %d (%s)" % (i, name), "icon": "drive", "value": "%d%%" % busy,
                         "sub": "%d%%" % busy, "hist": self._push("disk:" + name, busy), "max": 100, "model": name,
                         "kv": [["활성 시간", "%d%%" % busy], ["읽기 속도", fmt_rate(rd)], ["쓰기 속도", fmt_rate(wr)]]})
-        self._prevd = per
-        try:
-            nets = psutil.net_io_counters(pernic=True)
-            stats = psutil.net_if_stats()
-        except Exception:
-            nets, stats = {}, {}
-        prevn = getattr(self, "_prevn", {})
+        self._prevd = (now, per)
+        nets, stats = s.nets, s.nic
+        pt, prevn = self._prevn or (None, {})
+        dt = max(0.2, now - pt) if pt is not None else 1.0
         for name, n in sorted(nets.items()):
             st = stats.get(name)
-            if name == "lo" or not st or not st.isup or name.startswith(("veth", "docker", "br-", "virbr")):
+            if name == "lo" or not st or not st[0] or name.startswith(("veth", "docker", "br-", "virbr")):
                 continue
             pn = prevn.get(name)
             tx = rx = 0.0
             if pn:
-                tx = (n.bytes_sent - pn.bytes_sent) * 8 / dt
-                rx = (n.bytes_recv - pn.bytes_recv) * 8 / dt
+                tx = max(0.0, (n[0] - pn[0]) * 8 / dt)
+                rx = max(0.0, (n[1] - pn[1]) * 8 / dt)
             kind = "Wi-Fi" if name.startswith(("wl", "wlan")) else "이더넷"
             kb = (tx + rx) / 1000.0
             out.append({"key": "net:" + name, "title": kind, "icon": "wifi" if kind == "Wi-Fi" else "network",
                         "value": "%.0f Kbps" % kb, "sub": "보냄: %.0f 받음: %.0f Kbps" % (tx / 1000, rx / 1000),
                         "hist": self._push("net:" + name, kb), "max": 0, "model": name,
                         "kv": [["보냄", "%.0f Kbps" % (tx / 1000)], ["받음", "%.0f Kbps" % (rx / 1000)],
-                               ["어댑터", name], ["속도", ("%d Mbps" % st.speed) if st.speed > 0 else "—"]]})
-        self._prevn = nets
+                               ["어댑터", name], ["속도", ("%d Mbps" % st[1]) if st[1] > 0 else "—"]]})
+        self._prevn = (now, nets)
         gpu = self._gpu()
         if gpu is not None:
             out.append({"key": "gpu", "title": "GPU 0", "icon": "gpu", "value": "%d%%" % gpu[0], "sub": "%d%%" % gpu[0],
                         "hist": self._push("gpu", gpu[0]), "max": 100, "model": gpu[1],
                         "kv": [["사용률", "%d%%" % gpu[0]], ["GPU 메모리", gpu[2]]]})
-        self._perf = out
-        self.perfChanged.emit()
+        return out
 
     def _cpu_model(self):
         if not hasattr(self, "_cpum"):
@@ -778,6 +1101,65 @@ class Backend(QObject):
             except OSError:
                 pass
         return self._cpum
+
+    def _cpu_freq(self):
+        """Current frequency in MHz, averaged over the CPUs (0 when unknown)."""
+        paths = getattr(self, "_freq_paths", None)
+        if paths is None:
+            paths = []
+            base = "/sys/devices/system/cpu/cpufreq"
+            try:
+                paths = [os.path.join(base, d, "scaling_cur_freq") for d in os.listdir(base) if d.startswith("policy")]
+            except OSError:
+                pass
+            self._freq_paths = paths
+        vals = []
+        for p in paths:
+            try:
+                vals.append(int(_read(p, 64)) / 1000.0)
+            except (OSError, ValueError):
+                pass
+        if not vals:                              # no cpufreq driver (virtual machines): what /proc/cpuinfo says
+            try:
+                for line in _readall("/proc/cpuinfo").split(b"\n"):
+                    if line.startswith(b"cpu MHz"):
+                        vals.append(float(line.split(b":", 1)[1]))
+            except (OSError, ValueError, IndexError):
+                pass
+        return sum(vals) / len(vals) if vals else 0
+
+    def _boot_time(self):
+        if not hasattr(self, "_btime"):
+            self._btime = 0.0
+            try:
+                for line in _readall("/proc/stat").split(b"\n"):
+                    if line.startswith(b"btime"):
+                        self._btime = float(line.split()[1])
+                        break
+            except (OSError, ValueError, IndexError):
+                pass
+            if not self._btime:
+                self._btime = time.time() - time.monotonic()
+        return self._btime
+
+    def _cores(self):
+        """Physical cores (hyper-threads counted once)."""
+        if not hasattr(self, "_ncores"):
+            seen = set()
+            base = "/sys/devices/system/cpu"
+            try:
+                for d in os.listdir(base):
+                    if d.startswith("cpu") and d[3:].isdigit():
+                        for fn in ("core_cpus_list", "thread_siblings_list"):
+                            try:
+                                seen.add(_read("%s/%s/topology/%s" % (base, d, fn), 256).strip())
+                                break
+                            except OSError:
+                                continue
+            except OSError:
+                pass
+            self._ncores = len(seen) or NCPU
+        return self._ncores
 
     def _gpu(self):
         base = "/sys/class/drm"
@@ -799,7 +1181,7 @@ class Backend(QObject):
                     except (OSError, ValueError):
                         pass
                     return busy, c, mem
-        except OSError:
+        except (OSError, ValueError):
             pass
         return None
 
@@ -853,7 +1235,7 @@ class Backend(QObject):
         out.sort(key=lambda r: r["name"].lower())
         if not getattr(self, "_pub_started", False):
             self._pub_started = True
-            threading.Thread(target=self._fill_publishers, args=(entries,), daemon=True).start()
+            _thread.start_new_thread(self._fill_publishers, (entries,))
         pubs = getattr(self, "_pubs", {})
         for r in out:
             if not r["publisher"] and r["id"] in pubs:
@@ -941,11 +1323,33 @@ class Backend(QObject):
     # ---------- services ----------
     @Slot(result="QVariant")
     def services(self):
+        """The list read last by loadServices() (empty until the first answer)."""
+        return self._services
+
+    @Slot()
+    def loadServices(self):
+        """Read the unit list in the background (systemctl takes 30 to 200 ms; the page used to wait for it
+        on the GUI thread, with the click on "서비스" frozen meanwhile). `servicesChanged` when it is there."""
+        def work():
+            rows = self._list_services()
+            if rows is not None:
+                self._services = rows
+            if not self._closing:
+                try:
+                    self._svc_done.emit()
+                except RuntimeError:
+                    pass
+        try:
+            _thread.start_new_thread(work, ())
+        except RuntimeError:
+            work()
+
+    def _list_services(self):
         try:
             out = subprocess.run(["systemctl", "list-units", "--type=service", "--all", "--no-pager", "--plain", "--no-legend"],
                                  capture_output=True, text=True, timeout=5).stdout
         except (OSError, subprocess.SubprocessError):
-            return []
+            return None
         rows = []
         for line in out.splitlines():
             parts = line.split(None, 4)

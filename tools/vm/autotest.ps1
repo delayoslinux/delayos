@@ -1,0 +1,77 @@
+# Drives one DelayOS test VM through the live boot and (optionally) a default installation, headless.
+#   autotest.ps1 -Name dd -Port 5924 -Stage mok       first start with Secure Boot on: MokManager > Enroll key from disk
+#                                                     (-CerIndex: position of delayos-general-ca.cer in the file list, 0-based)
+#   autotest.ps1 -Name dd -Port 5924 -Stage live      wait for the desktop, start the agent, print facts about the live system
+#   autotest.ps1 -Name dd -Port 5924 -Stage install   Calamares with the defaults: erase the disk, user "test", no Windows
+#   autotest.ps1 -Name dd -Port 5924 -Stage verify -Firmware efi [-SecureBoot]   boot the installed system without the medium
+# The click positions are those of the 1280x800 installer window. Screenshots go to -Shots.
+# -TestPass: password of the throwaway user "test" that the installation creates in the test VM (default $env:DELAYOS_TEST_PASS).
+param([string]$Name, [int]$Port, [ValidateSet('mok','live','install','verify')][string]$Stage, [int]$CerIndex = 4,
+      [string]$Firmware = 'efi', [switch]$SecureBoot, [int]$MemMB = 6144, [string]$TestPass = $env:DELAYOS_TEST_PASS,
+      [string]$Root = "$env:USERPROFILE\BrookOS-vm", [string]$Shots = "$env:TEMP\delayos-shots", [string]$VncPass = $env:DELAYOS_VNC_PASS)
+$vnc = "$PSScriptRoot\vnc.exe"; $vmx = "$Root\test\$Name\$Name.vmx"
+New-Item -ItemType Directory -Force $Shots | Out-Null
+function Shot($n) { & $vnc shot $Port "$Shots\$Name-$n.png" $VncPass | Out-Null; "$Shots\$Name-$n.png" }
+function Find-Agent {
+  for ($t = 0; $t -lt 20; $t++) {
+    foreach ($i in 128..160) {
+      try { $r = Invoke-WebRequest "http://192.168.42.$($i):8000/" -Method Post -Body 'cat /sys/class/dmi/id/product_uuid' -UseBasicParsing -TimeoutSec 1
+            $u = [Text.Encoding]::UTF8.GetString($r.Content).Split("`n")[0].Trim().ToLower()
+            if ($script:uuid -and $u.Replace('-', '') -ne $script:uuid) { continue }
+            return "192.168.42.$i" } catch {}
+    }
+    Start-Sleep 3
+  }
+  throw 'agent not found'
+}
+# the VM's BIOS UUID, to tell its agent from those of other running test VMs
+$script:uuid = ''
+$m = Select-String -Path $vmx -Pattern '^uuid\.bios = "(.+)"' | Select-Object -First 1
+if ($m) { $b = ($m.Matches[0].Groups[1].Value -replace '[ -]', '').ToLower()
+          # SMBIOS shows the first three fields little-endian
+          $script:uuid = ($b.Substring(6,2)+$b.Substring(4,2)+$b.Substring(2,2)+$b.Substring(0,2)+$b.Substring(10,2)+$b.Substring(8,2)+$b.Substring(14,2)+$b.Substring(12,2)+$b.Substring(16)) }
+function Sh($ip, $cmd) { & "$PSScriptRoot\vm.ps1" sh -Ip $ip -Cmd $cmd }
+
+switch ($Stage) {
+  'mok' {
+    $downs = '{down}{wait250}' * $CerIndex
+    & $vnc type $Port "{enter}{wait1500}{enter}{wait2500}{down}{wait300}{enter}{wait2000}{enter}{wait2000}$downs{enter}{wait2000}{down}{wait300}{enter}{wait2000}{down}{wait300}{enter}{wait2500}" $VncPass
+    Shot 'mok-before-reboot'
+    & $vnc type $Port '{enter}' $VncPass
+  }
+  'live' {
+    & "$PSScriptRoot\vm.ps1" boot -Port $Port -VncPass $VncPass
+    Start-Sleep 5
+    $ip = Find-Agent; "agent: $ip"
+    Sh $ip 'cat /proc/cmdline | cut -c1-170; [ -d /sys/firmware/efi ] && mokutil --sb-state || echo BIOS; findmnt -no SOURCE,FSTYPE /run/archiso/bootmnt; lsblk -o NAME,SIZE,TYPE,RM,TRAN,FSTYPE,LABEL | grep -v "loop\|zram\|fd0"; ls /run/archiso/bootmnt/delayos/pkgs | wc -l; ls /usr/share/delayos/recovery/image/delayos-re/x86_64/; ls /run/archiso/bootmnt/windows 2>/dev/null'
+    Shot 'live'
+  }
+  'install' {
+    $ip = Find-Agent
+    & "$PSScriptRoot\vm.ps1" put -Ip $ip -Src "$PSScriptRoot\asuser" -Dst /usr/local/bin/asuser | Out-Null
+    Sh $ip 'sed -i "s/\r$//" /usr/local/bin/asuser; chmod +x /usr/local/bin/asuser; pkill konsole; asuser "$(grep -m1 ^Exec= /usr/local/share/applications/calamares.desktop | cut -d= -f2-) >/tmp/cala.out 2>&1 &"; sleep 12; pgrep calamares' | Out-Null
+    & $vnc click $Port 640 493 $VncPass; Start-Sleep 7
+    & $vnc click $Port 140 191 $VncPass; Start-Sleep 3; Shot 'inst-disk'
+    & $vnc click $Port 1082 735 $VncPass; Start-Sleep 4
+    & $vnc click $Port 230 173 $VncPass
+    & $vnc type $Port "test{wait800}{tab}{wait300}{tab}{wait300}{tab}{wait300}$TestPass{tab}{wait300}$TestPass{wait800}" $VncPass
+    foreach ($i in 1..4) { & $vnc click $Port 1082 735 $VncPass; Start-Sleep 4 }
+    Shot 'inst-wingames'
+    & $vnc click $Port 1082 735 $VncPass; Start-Sleep 4; Shot 'inst-summary'
+    & $vnc click $Port 1067 735 $VncPass
+    for ($t = 0; $t -lt 120; $t++) {
+      Start-Sleep 15
+      $l = Sh $ip 'tail -n 3 /root/.cache/calamares/session.log | cut -c1-120'
+      if ($l -match 'Sleep was never inhibited|uninhibitSleep') { break }
+    }
+    Shot 'inst-done'
+    Sh $ip 'grep -a "delay-medium\|sb-install" /root/.cache/calamares/session.log /var/log/delayos-winsetup.log | cut -c1-200 | tail -4; grep -aci "installation failed" /root/.cache/calamares/session.log; sync; systemctl poweroff'
+  }
+  'verify' {
+    Start-Sleep 12
+    & "$PSScriptRoot\testvm.ps1" -Name $Name -Firmware $Firmware -SecureBoot:$SecureBoot -NoMedia -Port $Port -MemMB $MemMB -VncPass $VncPass
+    Start-Sleep 70; Shot 'installed-login'
+    & $vnc type $Port "$TestPass{enter}" $VncPass; Start-Sleep 25; Shot 'installed-desktop'
+    & "$PSScriptRoot\guest.ps1" sh -Vmx $vmx -User test -Pass $TestPass -Cmd '[ -d /sys/firmware/efi ] && mokutil --sb-state || echo BIOS; uname -r; pacman -Q wine-staging libreoffice-fresh gimp lutris bottles winboat-bin qemu-desktop noto-fonts-extra 2>&1 | tr "\n" ";"; echo; ls /usr/share/delayos/recovery/image/delayos-re/x86_64/ 2>&1; lsblk -o NAME,SIZE,FSTYPE,LABEL | grep -v "fd0\|zram"; ls /var/lib/delay | tr "\n" " "; systemctl --failed --no-pager | tail -2'
+  }
+}

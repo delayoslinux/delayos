@@ -28,6 +28,11 @@ if not mac and "--force" not in args:
             os.execv("/usr/bin/delay-winboot", ["delay-winboot", "--offer", _gid, "--file", path])
     except Exception:
         pass
+sys.path.append("/usr/share/delayos/apps/common")
+# the pre-started interpreter (apps/common/prefork.py) forks and runs this script with PySide6 already loaded
+import prefork
+if prefork.handoff("/usr/bin/delay-winengine"):
+    sys.exit(0)
 from syskit import run_app
 
 

@@ -16,7 +16,8 @@
 #     /EFI/DelayOS/grub.cfg      tools/iso-secureboot/grub.cfg: finds the live volume, boots it, no menu
 #     /delayos-general-ca.cer    DelayOS general CA (public) for MokManager's "Enroll key from disk"
 #   ISO 9660: the same /EFI tree and /delayos-general-ca.cer (USB sticks made by copying the files,
-#     and firmware that hands GRUB the whole DVD), /boot/grub/fonts/unicode.pf2 (Korean menu),
+#     and firmware that hands GRUB the whole DVD), /boot/grub/fonts/unicode.pf2 (Korean menu), /boot/grub/grub.cfg (a plain entry
+#     for Ventoy and GRUB loopback boot, which start the ISO file with their own GRUB),
 #     /<install dir>/boot/x86_64/vmlinuz-linux-delayos replaced by the signed image of
 #     delayos-sb-general (the installer copies it to the new system; BIOS boot ignores the signature),
 #     systemd-boot's /loader removed.
@@ -94,7 +95,7 @@ signed="$(sha256sum "$G/vmlinuz-linux-delayos.signed" | awk '{print $1}')"
 install -m644 "$SH/shimx64.efi" "$WORK/tree/EFI/BOOT/BOOTx64.EFI"
 install -m644 "$SH/mmx64.efi"   "$WORK/tree/EFI/BOOT/mmx64.efi"
 install -m644 "$G/grubx64.efi"  "$WORK/tree/EFI/BOOT/grubx64.efi"
-sed -e "s|@SEARCH_FILE@|$SEARCH_FILE|g" -e "s|@INSTALL_DIR@|$INSTALL_DIR|g" -e "s|@ARCH@|$ARCH|g" \
+sed -e "s|@SEARCH_FILE@|$SEARCH_FILE|g" -e "s|@ISO_UUID@|$UUID|g" -e "s|@INSTALL_DIR@|$INSTALL_DIR|g" -e "s|@ARCH@|$ARCH|g" \
     -e "s|@LIVE_OPTS@|${OPTS//|/ }|g" -e 's/\r$//' "$HERE/iso-secureboot/grub.cfg" > "$WORK/tree/EFI/DelayOS/grub.cfg"
 grep -q '@[A-Z_]*@' "$WORK/tree/EFI/DelayOS/grub.cfg" && die "grub.cfg still has placeholders"
 if command -v grub-script-check >/dev/null; then
@@ -114,6 +115,25 @@ if command -v grub-mkimage >/dev/null && [[ -d /usr/lib/grub/i386-efi ]]; then
 fi
 install -m644 "$G/delayos-general-ca.cer" "$WORK/delayos-general-ca.cer"
 
+# ---------------------------------------------------------------- /boot/grub/grub.cfg (Ventoy, loopback)
+# Boot managers that start the ISO as a FILE bring their own GRUB and look for the kernel and the
+# initramfs in a boot configuration at a well-known place. Ventoy patches the initramfs it finds
+# there (that is how the live system reaches an ISO that lies inside another file system) and uses
+# the file itself in its "grub2 mode". mkarchiso's systemd-boot entries (/loader) served that
+# purpose and are removed below, so the ISO gets this plain GRUB configuration instead. DelayOS's
+# own signed GRUB never reads it (its configuration is /EFI/DelayOS/grub.cfg).
+cat > "$WORK/loopback-grub.cfg" <<EOF
+# DelayOS live/install medium: for boot managers that start the ISO file with their own GRUB
+# (Ventoy, GRUB loopback). The DelayOS boot path itself is /EFI/DelayOS/grub.cfg (UEFI) and
+# /boot/syslinux (BIOS). Written by tools/iso-secureboot.sh.
+set default=0
+set timeout=3
+menuentry "DelayOS (live / install)" --class delayos --class gnu-linux --class os {
+    linux /$INSTALL_DIR/boot/$ARCH/vmlinuz-linux-delayos archisobasedir=$INSTALL_DIR archisosearchuuid=$UUID ${OPTS//|/ }
+    initrd /$INSTALL_DIR/boot/$ARCH/initramfs-linux-delayos.img
+}
+EOF
+
 # ---------------------------------------------------------------- EFI partition image
 kib=$(( ( $(du -bcs "$WORK/tree" "$WORK/delayos-general-ca.cer" | awk 'END{print $1}') / 1024 / 1024 + 5 ) * 1024 ))
 ESP="$WORK/efiboot.img"
@@ -125,7 +145,8 @@ mcopy -i "$ESP" "$WORK/delayos-general-ca.cer" ::/
 # ---------------------------------------------------------------- write the new ISO
 maps=(-map "$WORK/tree/EFI" /EFI
       -map "$WORK/delayos-general-ca.cer" /delayos-general-ca.cer
-      -map "$G/vmlinuz-linux-delayos.signed" "$K")
+      -map "$G/vmlinuz-linux-delayos.signed" "$K"
+      -map "$WORK/loopback-grub.cfg" /boot/grub/grub.cfg)
 if [[ -s $FONT ]]; then
   maps+=(-map "$FONT" /boot/grub/fonts/unicode.pf2)
 else

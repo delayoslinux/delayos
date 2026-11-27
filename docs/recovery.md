@@ -147,7 +147,7 @@ Ctrl+Alt+F2에는 root 셸이 따로 있습니다.
 
 ### 복구 파티션
 
-- Calamares 모듈 `delayos_recoverypart`가 `partition` 다음, `delayos_winparts`와 `mount` 전에 만듭니다(숨겨진 Windows를 함께 설치하면 임시 설치 파티션이 시스템 파티션 바로 뒤에 놓여, Windows 설치가 끝난 뒤 그 10 GB가 시스템 파티션으로 돌아옵니다). 방금 만든 빈 시스템 파티션의 끝에서 2 GiB를 떼어 ext4(`DELAYOS-RE`)로 포맷하고 `/usr/share/delayos/recovery/image`의 복구 환경을 복사합니다. 실제 작업은 `delay-deploy recovery create`.
+- Calamares 모듈 `delayos_recoverypart`가 `partition` 다음, `delayos_winparts`와 `mount` 전에 만듭니다(숨겨진 Windows를 함께 설치하면 임시 설치 파티션이 시스템 파티션 바로 뒤에 놓여, Windows 설치가 끝난 뒤 그 10 GB가 시스템 파티션으로 돌아옵니다). 방금 만든 빈 시스템 파티션의 끝에서 2 GiB를 떼어 ext4(`DELAYOS-RE`)로 포맷하고 `/usr/share/delayos/recovery/image`의 복구 환경을 복사합니다(라이브 시스템에서 이 경로는 설치 USB의 `/delayos/recovery`를 가리키는 링크입니다). 실제 작업은 `delay-deploy recovery create`.
 - 만들지 않는 경우(설치는 계속됩니다): 디스크가 64 GB 미만, 시스템이 btrfs가 아님, LVM/RAID, 주 파티션 자리가 없는 MBR 디스크, 복구 환경 없이 빌드한 ISO.
 - GPT에서는 파티션 이름 `DELAYOS-RE`와 "필수 파티션" 속성을 붙입니다. udev 규칙 `62-delayos-recovery.rules`(`UDISKS_IGNORE`)로 파일 관리자에 보이지 않습니다.
 - 나중에 만들거나 고치기: 설정 › 시스템 › 복구 › 복구 파티션의 "만들기/업데이트" 또는
@@ -203,7 +203,7 @@ sudo delay-deploy apply delayos.dimg /dev/nvme0n1p2 --replace-system   # @만 �
 
 ## 빌드
 
-`build.sh`가 `recovery/build-recovery.sh`를 불러 복구 환경을 만듭니다. `recovery/profile`은 작은 archiso 프로필이고 mkarchiso의 netboot 모드로 커널, initramfs, `airootfs.sfs`만 만듭니다(ISO 없음). 커널은 본 ISO와 같은 `linux-delayos` 패키지입니다. 결과는 ISO의 `/usr/share/delayos/recovery/image/delayos-re/`에 들어가 설치된 시스템에도 남으므로 복구 파티션을 나중에 다시 만들 수 있습니다.
+`build.sh`가 `recovery/build-recovery.sh`를 불러 복구 환경을 만듭니다. `recovery/profile`은 작은 archiso 프로필이고 mkarchiso의 netboot 모드로 커널, initramfs, `airootfs.sfs`만 만듭니다(ISO 없음). 커널은 본 ISO와 같은 `linux-delayos` 패키지입니다. 결과는 ISO의 `/delayos/recovery/delayos-re/`에 실립니다. 라이브 이미지(`airootfs.sfs`) 안이 아니라 그 옆인 이유는 이미지를 4GiB 미만으로 유지하기 위해서입니다([secure-boot.md](secure-boot.md)의 "파일 하나는 4GiB 미만"). 라이브 시스템에서는 `/usr/share/delayos/recovery/image`가 그 폴더를 가리키는 링크이고, 설치 프로그램이 설치된 시스템의 같은 경로에 파일을 복사해 넣으므로(`/usr/lib/delayos/delay-medium stage`) 복구 파티션을 나중에 다시 만들 수 있습니다.
 
 - 소스(`recovery/`, 도구 세 개)와 커널 패키지가 그대로면 다시 만들지 않습니다. 새로 만들 때 3~5분.
 - `DELAYOS_RECOVERY=0 ./build.sh`: 복구 환경 없이 빌드. `DELAYOS_RE_REBUILD=1`: 강제로 다시.

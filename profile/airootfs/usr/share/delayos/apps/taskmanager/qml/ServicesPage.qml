@@ -7,8 +7,11 @@ Item {
     id: page
     property var rows: []
     property string sel: ""
-    function reload() { rows = backend.services() }
-    Component.onCompleted: reload()
+    // systemctl is asked in the background (30 to 200 ms): the page shows the list read last at once and
+    // swaps in the fresh one when it arrives, instead of holding the click on "서비스" until systemctl answers
+    function reload() { backend.loadServices() }
+    Connections { target: backend; function onServicesChanged() { page.rows = backend.services() } }
+    Component.onCompleted: { rows = backend.services(); reload() }
 
     Text { x: 14; y: 14; text: "서비스"; font.family: Theme.font; font.pixelSize: 16; font.weight: Font.DemiBold; color: Theme.text1 }
     Row {

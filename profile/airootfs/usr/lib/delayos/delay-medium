@@ -1,0 +1,202 @@
+#!/usr/bin/env bash
+# What the DelayOS install medium carries NEXT TO the live image, in /delayos on the medium:
+#
+#   /delayos/pkgs/       packages that are installed onto the PC but are not part of the live image
+#                        (profile/packages-medium.x86_64: Wine, LibreOffice, GIMP, ...), as a small
+#                        pacman repository: *.pkg.tar.zst, delayos-medium.db, install.list
+#   /delayos/recovery/   the recovery environment "DelayOS 복구" (docs/recovery.md); the live system
+#                        reaches it through the link /usr/share/delayos/recovery/image
+#
+# They are outside airootfs.sfs so that no file of the medium reaches 4 GiB: only then can an ISO
+# tool that copies the files (Rufus "ISO mode") make a FAT32 stick, which every UEFI firmware
+# starts, with Secure Boot on as well (docs/secure-boot.md). Nothing is downloaded at install time.
+#
+#   delay-medium dir                  path of /delayos on the mounted medium (exit 1: none)
+#   delay-medium stage <root>         installer, outside the chroot, after the image was copied:
+#                                     bind /delayos/pkgs to <root>/run/delayos-medium/pkgs and copy
+#                                     the recovery environment into <root> (replaces the link)
+#   delay-medium unstage <root>       undo the bind mount
+#   delay-medium install [minimal]    inside the new system (delay-postinstall): install the packages
+#                                     of install.list from the staged repository; "minimal" leaves
+#                                     out the ones marked optional ("nvidia": only with an NVIDIA GPU). What cannot be installed is
+#                                     written to /var/lib/delay/medium-pending and
+#                                     delay-medium-apps.service installs it from the network later.
+#   delay-medium apply-pending        that service: wait for a network, install, tell the user
+#
+# stage/unstage never fail the installation (exit 0, the reason is printed).
+set -u
+
+STAGE_REL=run/delayos-medium
+PENDING=/var/lib/delay/medium-pending
+LOG=/var/log/delayos-medium.log
+REPO_NAME=delayos-medium
+
+say() { printf 'delay-medium: %s\n' "$*"; }
+
+medium_dir() {
+  local d
+  for d in "${DELAYOS_MEDIUM_DIR:-}" /run/archiso/bootmnt/delayos /run/delayos-winsetup/medium/delayos; do
+    [[ -n $d && -d $d ]] && { printf '%s\n' "$d"; return 0; }
+  done
+  return 1
+}
+
+cmd_stage() {
+  local root=${1:?root} d link
+  link="$root/usr/share/delayos/recovery/image"
+  if ! d=$(medium_dir); then
+    say "the install medium has no /delayos folder (not mounted?): the extra apps are installed from the network later"
+    [[ -L $link ]] && rm -f "$link"
+    return 0
+  fi
+  if [[ -s $d/pkgs/install.list ]]; then
+    mkdir -p "$root/$STAGE_REL/pkgs"
+    if mountpoint -q "$root/$STAGE_REL/pkgs" || mount --bind "$d/pkgs" "$root/$STAGE_REL/pkgs"; then
+      mount -o remount,bind,ro "$root/$STAGE_REL/pkgs" 2>/dev/null || true
+      say "packages of the medium: $d/pkgs"
+    else
+      say "could not bind $d/pkgs into the new system"
+    fi
+  fi
+  # the live image has a link to the medium here; the installed system gets the files themselves
+  # (delay-deploy recovery create/refresh and "복구 파티션 다시 만들기" use them later)
+  if [[ -L $link ]]; then
+    rm -f "$link"
+    if [[ -s $d/recovery/delayos-re/x86_64/airootfs.sfs ]]; then
+      if cp -r --no-preserve=mode,ownership "$d/recovery" "$link"; then
+        chown -R 0:0 "$link"; find "$link" -type d -exec chmod 755 {} +; find "$link" -type f -exec chmod 644 {} +
+        say "recovery environment copied ($(du -sh "$link" 2>/dev/null | cut -f1))"
+      else
+        rm -rf "$link"; say "the recovery environment could not be copied"
+      fi
+    fi
+  fi
+  return 0
+}
+
+cmd_unstage() {
+  local root=${1:?root}
+  mountpoint -q "$root/$STAGE_REL/pkgs" && { umount "$root/$STAGE_REL/pkgs" 2>/dev/null || umount -l "$root/$STAGE_REL/pkgs" 2>/dev/null; }
+  rmdir "$root/$STAGE_REL/pkgs" "$root/$STAGE_REL" 2>/dev/null
+  return 0
+}
+
+has_nvidia() { lspci -nn 2>/dev/null | grep -Eq '\[03[0-9a-f]{2}\]:.*\[10de:[0-9a-f]{4}\]'; }
+
+# names of install.list for this installation ($2 = minimal: without the optional ones; the ones
+# marked nvidia only on a PC with an NVIDIA GPU)
+wanted() { # $1 = list file, $2 = minimal|""
+  local n tag
+  while read -r n tag _; do
+    n=${n%$'\r'}; tag=${tag%$'\r'}
+    [[ -z $n || $n == \#* ]] && continue
+    [[ $tag == optional && $2 == minimal ]] && continue
+    [[ $tag == nvidia ]] && ! has_nvidia && continue
+    printf '%s\n' "$n"
+  done < "$1"
+}
+
+queue() { # names...
+  mkdir -p "${PENDING%/*}"
+  printf '%s\n' "$@" > "$PENDING"
+  systemctl enable delay-medium-apps.service >/dev/null 2>&1
+  say "queued for the first start with a network: $*"
+}
+
+cmd_install() {
+  local mode=${1:-} dir="/$STAGE_REL/pkgs" conf rc want=() miss=() n
+  mkdir -p /var/lib/delay
+  if [[ ! -s $dir/install.list ]]; then
+    # no medium packages reachable: an ISO without them has nothing to do; otherwise the image names them
+    if [[ -s /usr/share/delayos/medium-packages.list ]]; then
+      mapfile -t want < <(wanted /usr/share/delayos/medium-packages.list "$mode")
+      for n in "${want[@]}"; do pacman -Qq "$n" >/dev/null 2>&1 || miss+=("$n"); done
+      (( ${#miss[@]} )) && queue "${miss[@]}"
+    fi
+    return 0
+  fi
+  mapfile -t want < <(wanted "$dir/install.list" "$mode")
+  (( ${#want[@]} )) || return 0
+  conf=$(mktemp)
+  cat > "$conf" <<EOF
+[options]
+Architecture = auto
+SigLevel = Never
+$( [[ -s /etc/pacman.d/delayos-noextract.conf ]] && echo 'Include = /etc/pacman.d/delayos-noextract.conf' )
+[$REPO_NAME]
+Server = file://$dir
+EOF
+  say "installing from the medium: ${want[*]}"
+  pacman --config "$conf" --noconfirm --noprogressbar --color never -Sy --needed "${want[@]}" >> "$LOG" 2>&1
+  rc=$?
+  rm -f "$conf" /var/lib/pacman/sync/$REPO_NAME.db /var/lib/pacman/sync/$REPO_NAME.db.sig
+  # the medium is not a download cache of the installed system
+  for n in "${want[@]}"; do pacman -Qq "$n" >/dev/null 2>&1 || miss+=("$n"); done
+  if (( ${#miss[@]} )); then
+    say "pacman could not install everything from the medium (rc=$rc, $LOG)"
+    queue "${miss[@]}"
+  else
+    rm -f "$PENDING"
+    say "done (${#want[@]} packages and what they need)"
+  fi
+  return 0
+}
+
+online() {
+  local u
+  for u in https://archlinux.org/ https://github.com/; do
+    curl -fsI --connect-timeout 6 --max-time 12 -o /dev/null "$u" 2>/dev/null && return 0
+  done
+  return 1
+}
+
+# tell the people at the desktop (the service runs without a terminal)
+notify_users() { # $1 title  $2 text
+  local d uid user
+  for d in /run/user/*; do
+    [[ -S $d/bus ]] || continue
+    uid=${d##*/}; (( uid >= 1000 )) || continue
+    user=$(id -nu "$uid" 2>/dev/null) || continue
+    runuser -u "$user" -- env XDG_RUNTIME_DIR="$d" DBUS_SESSION_BUS_ADDRESS="unix:path=$d/bus" \
+      notify-send -a "DelayOS" -i system-software-install "$1" "$2" 2>/dev/null
+  done
+}
+
+cmd_apply_pending() {
+  local want=() miss=() n i
+  [[ -s $PENDING ]] || { systemctl disable delay-medium-apps.service >/dev/null 2>&1; return 0; }
+  mapfile -t want < <(sed -e 's/\r$//' -e '/^$/d' "$PENDING")
+  for n in "${want[@]}"; do pacman -Qq "$n" >/dev/null 2>&1 || miss+=("$n"); done
+  if (( ! ${#miss[@]} )); then rm -f "$PENDING"; systemctl disable delay-medium-apps.service >/dev/null 2>&1; return 0; fi
+  for i in $(seq 60); do online && break; sleep 10; done
+  online || { say "no network: trying again at the next start"; return 0; }
+  # give the desktop time to come up, so that the message is seen
+  sleep 20
+  notify_users "기본 앱 설치 중" "설치할 때 넣지 못한 앱(${miss[*]})을 인터넷에서 받아 설치하고 있습니다. 끝날 때까지 PC를 끄지 마세요."
+  for i in $(seq 90); do [[ -e /var/lib/pacman/db.lck ]] || break; sleep 2; done
+  # only what the repositories have (AUR builds of the medium, e.g. bottles, cannot come from there:
+  # the app store offers them as Flatpak)
+  pacman --noprogressbar --color never -Sy >> "$LOG" 2>&1
+  want=("${miss[@]}"); miss=()
+  for n in "${want[@]}"; do
+    if pacman -Si "$n" >/dev/null 2>&1; then miss+=("$n"); else echo "not in the repositories, skipped: $n" >> "$LOG"; fi
+  done
+  if (( ! ${#miss[@]} )); then rm -f "$PENDING"; systemctl disable delay-medium-apps.service >/dev/null 2>&1; return 0; fi
+  # a full upgrade with it: installing into an older system without one is a partial upgrade
+  if pacman --noconfirm --noprogressbar --color never -Su --needed "${miss[@]}" >> "$LOG" 2>&1; then
+    rm -f "$PENDING"; systemctl disable delay-medium-apps.service >/dev/null 2>&1
+    notify_users "기본 앱 설치 완료" "${miss[*]} 설치가 끝났습니다."
+  else
+    notify_users "기본 앱을 설치하지 못했습니다" "다음에 PC를 켤 때 다시 시도합니다. 기록: $LOG"
+  fi
+  return 0
+}
+
+case "${1:-}" in
+  dir) medium_dir ;;
+  stage) cmd_stage "${2:-}" ;;
+  unstage) cmd_unstage "${2:-}" ;;
+  install) cmd_install "${2:-}" ;;
+  apply-pending) cmd_apply_pending ;;
+  *) sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

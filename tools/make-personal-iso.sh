@@ -65,6 +65,15 @@ WNAME="$(basename "$WIN")"
 wtype="$(blkid -o value -s TYPE "$WIN" 2>/dev/null || true)"
 [[ $wtype == udf || $wtype == iso9660 ]] || warn "$WNAME does not look like a disc image (blkid: '${wtype:-unknown}'). It is added as it is."
 
+# FAT32 holds files up to 4 GiB - 1. A tool that copies the files of the ISO to a stick (Rufus "ISO
+# mode") makes an NTFS stick with a chain loader for anything larger, and that does not start on
+# many PCs (docs/secure-boot.md). The DelayOS ISO itself keeps every file below that limit.
+BIG_WIN=0
+if (( $(stat -c %s "$WIN") > 4294967295 )); then
+  BIG_WIN=1
+  warn "$WNAME is 4 GiB or larger: write the personal ISO to the stick as an image (Rufus \"DD mode\", balenaEtcher, dd), not in Rufus \"ISO mode\"."
+fi
+
 UUID="$(blkid -o value -s UUID "$IN")"
 LABEL="$(blkid -o value -s LABEL "$IN")"
 [[ $UUID =~ ^[0-9]{4}(-[0-9]{2}){6}$ ]] || die "cannot read the ISO 9660 UUID of $IN (got '$UUID')"
@@ -128,6 +137,11 @@ got="$(xorriso -no_rc -report_about SORRY -indev "$OUT" -find "/windows/$WNAME" 
 trap - EXIT
 log "Done: $OUT"
 log "sha256: $(awk '{print $1}' "$OUT.sha256")"
+if (( BIG_WIN )); then
+  warn "USB: image mode only (Rufus \"DD mode\", balenaEtcher, dd). /windows/$WNAME is too large for a FAT32 stick made in Rufus \"ISO mode\"."
+else
+  log "USB: Rufus \"ISO mode\" (FAT32) and image mode (Rufus \"DD mode\", balenaEtcher, dd) both work: every file is under 4 GiB"
+fi
 printf '\e[1;31m%s\e[0m\n' \
   "======================================================================================" \
   " PERSONAL ISO: DO NOT PUBLISH" \

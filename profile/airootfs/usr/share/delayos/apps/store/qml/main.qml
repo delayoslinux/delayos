@@ -38,6 +38,7 @@ Window {
     function back() { view = prevView === "app" ? "home" : prevView }
     function handleArgs(a) {
         if (!a || !a.length) return
+        if (a[0] !== "--search") search.text = ""       // a second launch can arrive while a search is shown
         if (a[0] === "--installed" || a[0] === "--updates") view = "installed"
         else if (a[0] === "--windows") view = "wingames"
         else if (a[0] === "--games") { gameId = a.length > 1 ? a[1] : ""; view = "games" }
@@ -53,6 +54,7 @@ Window {
         property var inst: ({ flatpak: [], repo: [] })
         property var override: ({})        // id -> bool after install/remove
         property var keySrc: ({})          // id -> app (for finished handling)
+        property var removing: ({})        // id -> true while its job is a removal (the job text changes with progress)
         function isInstalled(a) {
             if (!a || !a.id) return false
             if (override[a.id] !== undefined) return override[a.id]
@@ -61,11 +63,13 @@ Window {
         }
         function install(a) {
             keySrc[a.id] = a
+            delete removing[a.id]
             var j = Object.assign({}, jobs); j[a.id] = { frac: 0, text: "대기 중" }; jobs = j
             installer.install(a.id, a.source, a.pkg)
         }
         function remove(a) {
             keySrc[a.id] = a
+            removing[a.id] = true
             var j = Object.assign({}, jobs); j[a.id] = { frac: 0, text: "제거 중" }; jobs = j
             installer.remove(a.id, a.source, a.pkg)
         }
@@ -78,11 +82,15 @@ Window {
     }
     Connections {
         target: installer
-        function onProgress(key, frac, text) { var j = Object.assign({}, store.jobs); j[key] = { frac: frac, text: text }; store.jobs = j }
+        function onProgress(key, frac, text) { var j = Object.assign({}, store.jobs); j[key] = { frac: frac, text: store.removing[key] ? "제거 중" : text }; store.jobs = j }
         function onFinished(key, ok, msg) {
             var j = Object.assign({}, store.jobs)
-            var wasRemove = j[key] && j[key].text === "제거 중"
+            // not the job text: the installer's own "대기 중" replaced "제거 중" at once, so every removal
+            // ended as "설치 완료" and the app stayed marked as installed
+            var wasRemove = store.removing[key] === true
+            delete store.removing[key]
             delete j[key]; store.jobs = j
+            store.refreshInstalled()       // removeAny() picks Flathub or the repository package from this list
             if (key === "__update__") { toast.show(ok ? "앱을 모두 업데이트했습니다" : "업데이트하지 못했습니다", ok ? "g:check" : "g:cross"); return }
             var a = store.keySrc[key]
             if (ok) {

@@ -1,22 +1,28 @@
 """파일 탐색기 (DelayOS Files) — PySide6 backend: directory model, selection, thumbnails, file operations, trash, undo."""
 import datetime
-import hashlib
 import json
 import os
 import pwd
 import re
-import shlex
-import subprocess
 import sys
 import threading
 import time
-import urllib.parse
 
 sys.path.insert(0, "/usr/share/delayos/apps/common")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from delayapp import run  # noqa: E402
-import fileops  # noqa: E402
-import transfer  # noqa: E402
+from delayapp import run, lazy  # noqa: E402
+
+# Not needed to show a folder, so imported at their first use instead of before the window is up:
+# fileops and transfer pull in shutil and zipfile (zlib, bz2, lzma), subprocess pulls in selectors and signal.
+fileops = lazy("fileops")
+transfer = lazy("transfer")
+hashlib = lazy("hashlib")
+shlex = lazy("shlex")
+subprocess = lazy("subprocess")
+
+
+class urllib:  # noqa: N801  (stands in for the package: urllib.parse.quote / unquote)
+    parse = lazy("urllib.parse")
 
 from PySide6.QtCore import (QObject, Slot, Signal, Property, QAbstractListModel, QModelIndex, Qt, QByteArray,  # noqa: E402
                             QFileSystemWatcher, QTimer, QUrl, QMimeDatabase, QMimeData, QSize)
@@ -1314,7 +1320,8 @@ def main():
         engine.addImageProvider("thumb", _make_thumb_provider())
     return run("org.delayos.Files", os.path.join(HERE, "qml", "Main.qml"),
                context=context,
-               widgets=False, name="파일 탐색기", setup=setup)
+               widgets=False, name="파일 탐색기", setup=setup,
+               light_theme=True)     # no native dialog, own icons: Qt's built-in platform theme (13 ms sooner)
 
 
 if __name__ == "__main__":

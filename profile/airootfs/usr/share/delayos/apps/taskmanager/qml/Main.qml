@@ -17,8 +17,17 @@ TWindow {
 
     // refresh only while visible and on a live page
     Binding { target: backend; property: "active"; value: win.visible && win.visibility !== Window.Minimized && win.live }
-    onPageChanged: backend.setPage(page)
-    Component.onCompleted: { backend.setPage(page); backend.startWindowTracking() }
+    // The page the Loader holds. On a switch the old page goes first: its table would otherwise follow the
+    // list of the new page row by row (other rows, other order) only to be destroyed a moment later.
+    property string shown: ""
+    function showPage() { shown = ""; backend.setPage(page); shown = page }
+    onPageChanged: showPage()
+    Component.onCompleted: showPage()    // The window list comes from KWin (a script loaded over D-Bus, three round trips): asked for when the
+    // first frame is on screen instead of before it. The timer covers a window that never gets a frame.
+    property bool tracked: false
+    function track() { if (!tracked) { tracked = true; backend.startWindowTracking() } }
+    Connections { target: win; enabled: !win.tracked; function onFrameSwapped() { win.track() } }
+    Timer { interval: 1500; running: !win.tracked; onTriggered: win.track() }
     onClosing: backend.shutdown()
     Connections { target: delayApp; function onActivated(args) { win.raise(); win.requestActivate() } }
     Connections { target: backend; function onToast(msg) { win.toast.show(msg, "info") } }
@@ -98,7 +107,7 @@ TWindow {
             anchors.fill: parent
             anchors.bottomMargin: pane.radius
             sourceComponent: ({ processes: procPage, performance: perfPage, apphistory: histPage, startup: startupPage,
-                                users: usersPage, details: detailsPage, services: servicesPage, settings: settingsPage })[win.page]
+                                users: usersPage, details: detailsPage, services: servicesPage, settings: settingsPage })[win.shown]
         }
     }
 

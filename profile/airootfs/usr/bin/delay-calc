@@ -1,7 +1,15 @@
-#!/usr/bin/python3
+#!/usr/bin/python3 -IS
 # import (not runpy): main.py is then loaded from its precompiled __pycache__ instead of being compiled at every start
 import sys
+sys.path[:0] = ["/usr/share/delayos/apps/calc", "/usr/share/delayos/apps/common"]
+# The pre-started interpreter (prefork.py) forks and runs this script with PySide6 already loaded;
+# without it the app starts here as before.
+import prefork
+if prefork.handoff("/usr/bin/delay-calc"):
+    sys.exit(0)
+if "site" not in sys.modules:     # started with -S (the hand-over above needs no site-packages): set the paths up now
+    import site
+    site.main()
 sys.argv[0] = "delay-calc"
-sys.path.insert(0, "/usr/share/delayos/apps/calc")
 import main
 sys.exit(main.main())

@@ -1,8 +1,18 @@
-#!/usr/bin/python3
+#!/usr/bin/python3 -IS
 # Android game controls overlay (§10.3). Bound through /usr/local/bin/delay-game-key: Meta+G / F12 -> `delay-gamecontrols --toggle` (while Android runs), Meta+Shift+G -> `delay-gamecontrols --edit`.
 # Optional last argument: Android package name (default: the game that has a layout / Free Fire MAX).
 import sys
 sys.path[:0] = ["/usr/share/delayos/apps/syskit", "/usr/share/delayos/apps/android"]
+sys.path.append("/usr/share/delayos/apps/common")
+# Before PySide6 is imported (syskit does that): an open instance takes the arguments, or the pre-started
+# interpreter (apps/common/prefork.py) forks and runs this script with Qt already loaded.
+import instance
+import prefork
+if instance.forward_syskit("org.delayos.GameControls", sys.argv[1:]) or prefork.handoff("/usr/bin/delay-gamecontrols"):
+    sys.exit(0)
+if "site" not in sys.modules:     # started with -S (the hand-over above needs no site-packages): set the paths up now
+    import site
+    site.main()
 from syskit import run_app, single_instance
 if single_instance("org.delayos.GameControls", sys.argv[1:]):
     sys.exit(0)

@@ -22,6 +22,7 @@ from syskit import sh, out, HELPER
 CACHE = os.path.expanduser("~/.cache/delayos/store")
 LANG = "ko"
 SWCAT = "/usr/share/swcatalog"
+INDEX_V = 4          # format of the cached index; raise it when _parse() changes what it stores
 _lock = threading.Lock()
 _index = {"apps": {}, "ready": False, "built": 0}
 
@@ -49,7 +50,7 @@ POPULAR_BY_CAT = {
     "Graphics": ["org.gimp.GIMP", "org.kde.krita", "org.inkscape.Inkscape", "org.blender.Blender", "com.github.PintaProject.Pinta"],
     "AudioVideo": ["org.videolan.VLC", "com.spotify.Client", "com.obsproject.Studio", "org.kde.kdenlive", "org.audacityteam.Audacity",
                    "io.mpv.Mpv", "com.github.wwmm.easyeffects"],
-    "Office": ["org.libreoffice.LibreOffice", "org.onlyoffice.desktopeditors", "md.obsidian.Obsidian", "org.mozilla.Thunderbird"],
+    "Office": ["org.libreoffice.LibreOffice", "org.onlyoffice.desktopeditors", "md.obsidian.Obsidian", "org.mozilla.thunderbird"],
     "Network": ["com.google.Chrome", "org.mozilla.firefox", "com.discordapp.Discord", "org.telegram.desktop", "com.brave.Browser",
                 "org.qbittorrent.qBittorrent"],
     "Development": ["com.visualstudio.code", "com.jetbrains.IntelliJ-IDEA-Community", "org.gnome.Builder", "io.podman_desktop.PodmanDesktop"],
@@ -98,16 +99,17 @@ def _desc(el):
         # translated paragraphs inside one <description>
         return ""
     parts = []
+    text = lambda e: " ".join("".join(e.itertext()).split())    # the XML's own line breaks and indentation are not layout
     for c in d:
         lang = c.get("{http://www.w3.org/XML/1998/namespace}lang")
         if lang not in (None, LANG):
             continue
         if c.tag == "p":
-            parts.append("".join(c.itertext()).strip())
+            parts.append(text(c))
         elif c.tag in ("ul", "ol"):
             for li in c:
                 if li.get("{http://www.w3.org/XML/1998/namespace}lang") in (None, LANG):
-                    parts.append("• " + "".join(li.itertext()).strip())
+                    parts.append("• " + text(li))
     return "\n".join(p for p in parts if p)
 
 
@@ -154,7 +156,9 @@ def _parse(path, source, icon_dirs):
                 el.clear()
                 continue
             _, summary = _loc(el, "summary")
-            dev = el.findtext("developer/name") or el.findtext("developer_name") or ""
+            # the name is translated too; the first <name> is not always the untranslated one ("Команда GIMP")
+            dev_el = el.find("developer")
+            dev = (_loc(dev_el, "name")[1] if dev_el is not None else "") or _loc(el, "developer_name")[1]
             cats = [c.text for c in el.findall("categories/category") if c.text]
             icon = ""
             for ic in el.findall("icon"):
@@ -179,7 +183,16 @@ def _parse(path, source, icon_dirs):
             pkg = el.findtext("pkgname") or ""
             urls = {u.get("type"): (u.text or "").strip() for u in el.findall("url")}
             rel = el.find("releases/release")
+            # what "열기" starts for the repository package: its desktop file is often not named like the
+            # AppStream id (org.videolan.vlc -> vlc.desktop, com.valvesoftware.Steam -> steam.desktop)
+            desk = ""
+            for la in el.findall("launchable"):
+                if la.get("type") == "desktop-id" and la.text:
+                    desk = la.text.strip()
+                    desk = desk[:-8] if desk.endswith(".desktop") else desk
+                    break
             app = {
+                "desktop": desk, "bin": (el.findtext("provides/binary") or "").strip() if typ == "console-application" else "",
                 "id": cid, "name": name, "summary": summary, "dev": dev.strip(), "cats": cats,
                 "icon": icon, "kw": kw, "source": source,
                 "pkg": pkg if source == "repo" else (ref.split("/")[1] if ref.count("/") >= 2 else cid),
@@ -222,6 +235,22 @@ def _sources_sig():
     return [(f, int(os.path.getmtime(f))) for f in sorted(files)]
 
 
+def _refresh_later():
+    """The cached index is in use. Without this the Flathub catalog was never fetched again: a first start
+    without network left the Store without Flathub for good, and a fetched catalog never got newer.
+    Once per run, in the background: fetch it when missing or older than three days, rebuild if it changed."""
+    if _index.get("refreshing"):
+        return
+    _index["refreshing"] = True
+
+    def work():
+        sig = _sources_sig()
+        refresh_appstream()
+        if _sources_sig() != sig:
+            build_index(force=True)
+    threading.Thread(target=work, daemon=True).start()
+
+
 def build_index(force=False):
     with _lock:
         if _index["ready"] and not force:
@@ -233,9 +262,10 @@ def build_index(force=False):
             try:
                 with open(cache, encoding="utf-8") as f:
                     c = json.load(f)
-                if c.get("sig") == [list(x) for x in sig] and c.get("v") == 3:
+                if c.get("sig") == [list(x) for x in sig] and c.get("v") == INDEX_V:
                     _index["apps"] = c["apps"]
                     _index["ready"] = True
+                    _refresh_later()
                     return status()
             except Exception:
                 pass
@@ -252,7 +282,7 @@ def build_index(force=False):
                 fl = _parse(fx[0], "flathub", [d + "/icons"])
                 for k, a in fl.items():
                     if k in apps:
-                        a["alt"] = {"source": "repo", "pkg": apps[k]["pkg"]}
+                        a["alt"] = {"source": "repo", "pkg": apps[k]["pkg"], "desktop": apps[k]["desktop"], "bin": apps[k]["bin"]}
                         if not a["icon"].startswith("/") and apps[k]["icon"].startswith("/"):
                             a["icon"] = apps[k]["icon"]
                     apps[k] = a
@@ -260,7 +290,7 @@ def build_index(force=False):
         _index["ready"] = True
         try:
             with open(cache + ".tmp", "w", encoding="utf-8") as f:
-                json.dump({"v": 3, "sig": [list(x) for x in _sources_sig()], "apps": apps}, f, ensure_ascii=False)
+                json.dump({"v": INDEX_V, "sig": [list(x) for x in _sources_sig()], "apps": apps}, f, ensure_ascii=False)
             os.replace(cache + ".tmp", cache)
         except Exception:
             pass
@@ -286,8 +316,12 @@ def _get(app_id):
     a = _index["apps"].get(app_id.lower())
     if a:
         return a
+    q = app_id.lower()
     for x in _index["apps"].values():  # by package name (repo) or flatpak ref name
-        if x["pkg"].lower() == app_id.lower():
+        if x["pkg"].lower() == q:
+            return x
+    for x in _index["apps"].values():  # the repository package of an app whose Flathub entry replaced it ("steam")
+        if (x.get("alt") or {}).get("pkg", "").lower() == q:
             return x
     return None
 
@@ -372,11 +406,13 @@ def category(cid, limit=400):
     if cid == "popular":
         ids = [e[0] for e in ESSENTIALS] + [i for v in POPULAR_BY_CAT.values() for i in v]
         lst = [_get(i) for i in dict.fromkeys(ids)]
+        lst = list({a["id"]: a for a in lst if a}.values())     # "steam" and com.valvesoftware.Steam are one app
     elif cid == "trending":
         lst = [_get(i) for i in TRENDING]
     else:
         cats = dict((c[0], c[2]) for c in CATEGORIES).get(cid) or [cid]
-        pop = POPULAR_BY_CAT.get(cid, [])
+        # ids as the index spells them (AppStream drops a trailing ".desktop": org.telegram.desktop -> org.telegram)
+        pop = [a["id"] for a in (_get(i) for i in POPULAR_BY_CAT.get(cid, [])) if a]
         lst = [a for a in _index["apps"].values() if any(c in a["cats"] for c in cats)]
         lst.sort(key=lambda a: (a["id"] not in pop, pop.index(a["id"]) if a["id"] in pop else 0,
                                 not a.get("verified"), a["source"] != "flathub", a["name"].lower()))
@@ -456,7 +492,12 @@ def launch_argv(app_id, source, pkg):
         return ["flatpak", "run", pkg]
     a = _get(app_id)
     did = (a["id"] if a else app_id)
-    nat = NATIVE.get(did.lower())
+    if a:   # the installed copy is the repository package: start its own desktop file (see _parse)
+        rep = a if a["source"] == "repo" else (a.get("alt") or {})
+        if not rep.get("desktop") and rep.get("bin"):
+            return ["konsole", "--hold", "-e", rep["bin"]]      # command-line program
+        did = rep.get("desktop") or did
+    nat = NATIVE.get((a["id"] if a else app_id).lower())
     if nat and nat[0] in inst["repo"]:
         did = nat[1]
     return ["gtk-launch", did]

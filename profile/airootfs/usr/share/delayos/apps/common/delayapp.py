@@ -15,6 +15,41 @@ import sys
 os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "Basic")
 
 
+class lazy:
+    """A module that is imported at its first use instead of at start-up.
+
+        subprocess = lazy("subprocess")        # in place of `import subprocess`
+        subprocess.Popen(...)                  # imported here
+
+    For modules an app needs only after its window is up (subprocess, json, hashlib, shlex, ...): every
+    import on the way to the first frame is time the user waits for the window. run() imports whatever is
+    still pending in a background thread half a second after the window is up (lazy.warm), so the first
+    click that needs one of them does not pay for the import either."""
+    __slots__ = ("_n", "_m")
+    _all = []
+
+    def __init__(self, name):
+        self._n = name
+        self._m = None
+        lazy._all.append(self)
+
+    def __getattr__(self, attr):
+        m = self._m
+        if m is None:
+            import importlib
+            m = self._m = importlib.import_module(self._n)
+        return getattr(m, attr)
+
+    @staticmethod
+    def warm():
+        for mod in list(lazy._all):
+            if mod._m is None:
+                try:
+                    mod.__getattr__("__name__")
+                except Exception:
+                    pass
+
+
 def software_render():
     """True when the CPU draws everything (no usable GPU); decided at boot by delay-render-detect."""
     v = os.environ.get("DELAY_SOFTWARE_RENDER")
@@ -183,31 +218,27 @@ class _ThemeSync(QObject):
 
 
 def _single_instance(app_id, bridge):
-    """Return True if another instance took the request (caller should exit)."""
-    from PySide6.QtNetwork import QLocalServer, QLocalSocket
-    name = "%s-%s" % (app_id, os.getuid())
-    sock = QLocalSocket()
-    sock.connectToServer(name)
-    if sock.waitForConnected(150):
-        sock.write(("\x1f".join(sys.argv[1:]) + "\n").encode("utf-8"))
-        sock.flush()
-        sock.waitForBytesWritten(300)
-        sock.disconnectFromServer()
+    """Return True if another instance took the request (caller should exit).
+
+    The socket work is in instance.py (plain Python, no Qt): the launchers ask it before PySide6 is
+    imported, so a second start hands over its arguments in a few ms. Here the listening socket only gets
+    its notifier. (This replaced QLocalServer/QLocalSocket, whose QtNetwork binding was imported at every
+    start of a single-instance app.)"""
+    import instance
+    if instance.server() is None and instance.acquire(app_id, sys.argv[1:]):
         return True
-    QLocalServer.removeServer(name)
-    server = QLocalServer(bridge)
-    server.listen(name)
+    srv = instance.server()
+    if srv is None:
+        return False
+    from PySide6.QtCore import QSocketNotifier
 
-    def on_conn():
-        c = server.nextPendingConnection()
-
-        def read():
-            data = bytes(c.readAll()).decode("utf-8", "replace").rstrip("\n")
-            args = [a for a in data.split("\x1f") if a]
+    def ready(*_):
+        args = instance.receive()
+        if args is not None:
             bridge.activated.emit(args)
-        c.readyRead.connect(read)
-    server.newConnection.connect(on_conn)
-    bridge._server = server
+    notifier = QSocketNotifier(srv.fileno(), QSocketNotifier.Type.Read, bridge)
+    notifier.activated.connect(ready)
+    bridge._server = (srv, notifier)
     return False
 
 
@@ -285,6 +316,11 @@ def run(app_id, qml_path, context=None, widgets=False, single_instance=False, na
         return 1
     app._delay_engine = engine
     _quit_on_signals(app)
+    if lazy._all:
+        def _warm():
+            import _thread
+            _thread.start_new_thread(lazy.warm, ())
+        QTimer.singleShot(500, _warm)
     rc = app.exec()
     app._delay_sig[2].setEnabled(False)
     # destroy the QML tree first, while the context objects (backends) are still alive; otherwise every

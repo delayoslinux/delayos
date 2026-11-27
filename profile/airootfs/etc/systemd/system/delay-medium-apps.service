@@ -1,0 +1,18 @@
+[Unit]
+Description=DelayOS: install the apps that could not be installed from the install medium
+Documentation=file:///usr/lib/delayos/delay-medium
+# only while something is waiting; delay-postinstall (delay-medium install) enables the unit then
+ConditionPathExists=/var/lib/delay/medium-pending
+After=network.target NetworkManager.service delay-firstboot.service delay-cpu-opt.service
+
+[Service]
+# exec, not oneshot: the boot must not wait for a download
+Type=exec
+ExecStart=/usr/lib/delayos/delay-medium apply-pending
+TimeoutStopSec=15min
+Nice=5
+IOSchedulingClass=best-effort
+IOSchedulingPriority=6
+
+[Install]
+WantedBy=multi-user.target

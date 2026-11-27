@@ -16,26 +16,33 @@ Item {
 
     visible: false
 
-    Milou.ResultsModel {
-        id: milou
-        queryString: sm.query.trim().length > 0 ? sm.query : ""
-        limit: 12
-        onRowsInserted: rebuildTimer.restart()
-        onRowsRemoved: rebuildTimer.restart()
-        onModelReset: rebuildTimer.restart()
-        onDataChanged: rebuildTimer.restart()
+    // the KRunner model is shared (SearchCore): this one listens to it while its own query is the current one
+    readonly property bool mine: SearchCore.owner === sm
+    Connections {
+        target: SearchCore
+        enabled: sm.mine
+        function onRowsInserted() { rebuildTimer.restart() }
+        function onRowsRemoved() { rebuildTimer.restart() }
+        function onModelReset() { rebuildTimer.restart() }
+        function onDataChanged() { rebuildTimer.restart() }
     }
-    onQueryChanged: rebuild()
+    onQueryChanged: {
+        const q = sm.query.trim().length > 0 ? sm.query : ""
+        if (q !== "") SearchCore.owner = sm
+        if (SearchCore.owner === sm) SearchCore.queryString = q
+        rebuild()
+    }
+    Component.onDestruction: if (SearchCore.owner === sm) { SearchCore.queryString = ""; SearchCore.owner = null }
     Timer { id: rebuildTimer; interval: 15; onTriggered: sm.rebuild() }
 
     TextEdit { id: clip; visible: false }
 
-    function role(i, r) { return milou.data(milou.index(i, 0), r) }
+    function role(i, r) { return SearchCore.data(SearchCore.index(i, 0), r) }
 
     function rebuild() {
         const q = query.trim()
-        if (q.length === 0) { rows = []; return }
-        const n = milou.rowCount()
+        if (q.length === 0 || !mine) { rows = []; return }
+        const n = SearchCore.rowCount()
         let answers = [], others = []
         for (let i = 0; i < n; i++) {
             const kind = Logic.kindOf(role(i, Milou.ResultsModel.IdRole), role(i, Milou.ResultsModel.CategoryRole))
@@ -69,7 +76,7 @@ Item {
         } else if (row.src < 0) {
             Qt.openUrlExternally(Logic.webSearchUrl(query.trim()))
         } else {
-            milou.run(milou.index(row.src, 0))
+            SearchCore.run(SearchCore.index(row.src, 0))
         }
         done()
         return true

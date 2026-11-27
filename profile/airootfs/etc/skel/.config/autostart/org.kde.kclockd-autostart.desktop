@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Clock
+# The alarm daemon of the Clock app (kclockd, 8 MB) is started at login only when an alarm or a
+# timer was ever set: it writes ~/.config/kclockdrc the first time one is added. Opening the Clock
+# app starts it over D-Bus anyway (org.kde.kclockd), so the first alarm works without a new login.
+Exec=sh -c '[ -s ~/.config/kclockdrc ] || exit 0; exec kclockd'
+Icon=kclock
+Terminal=false
+NoDisplay=true
+X-KDE-StartupNotify=false

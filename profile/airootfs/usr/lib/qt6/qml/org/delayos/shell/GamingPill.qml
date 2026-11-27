@@ -47,7 +47,12 @@ Item {
     Connections {
         target: allTasks
         function onCountChanged() { pill.recountSteam(); settle.restart() }
-        function onDataChanged() { pill.recountSteam() }
+        // window titles change all the time (browser tabs, terminals, players); which program a window
+        // belongs to almost never does: only then is the task list walked again
+        function onDataChanged(topLeft, bottomRight, roles) {
+            if (!roles || roles.length === 0 || roles.indexOf(TaskManager.AbstractTasksModel.AppId) >= 0)
+                pill.recountSteam()
+        }
     }
     // a window appeared or went away: Steam may have started or quit (re-checked once things settled)
     Timer { id: settle; interval: 3000; onTriggered: pill.refresh() }

@@ -38,6 +38,37 @@ userdel -rf live 2>/dev/null || true
 rm -f /etc/systemd/system/getty@tty1.service.d/autologin.conf
 pacman -Rns --noconfirm calamares mkinitcpio-archiso 2>/dev/null || true
 rm -f /usr/local/share/applications/calamares.desktop
+
+# ---- Diet, part 1 (docs/reports/diet.md): what only the live medium needs ----
+# The same NoExtract rules the image was built with, for every later pacman run on this PC
+# (updates, new packages): no manual pages and package documentation, Korean and English only.
+DIET_RULES=/etc/pacman.d/delayos-noextract.conf
+if [[ -f $DIET_RULES ]] && ! grep -q "^Include *= *$DIET_RULES" /etc/pacman.conf; then
+  sed -i "0,/^\[options\]/s||[options]\nInclude = $DIET_RULES|" /etc/pacman.conf
+fi
+# Boot loader and initramfs parts of the live medium (BIOS boot of the ISO, PXE boot hooks) and the
+# installer's keyboard helper. One by one: a package another one still needs simply stays.
+for p in syslinux mkinitcpio-nfs-utils nbd ckbcomp; do
+  pacman -Rns --noconfirm "$p" >/dev/null 2>&1 || true
+done
+# Guest tools of the hypervisors this PC is NOT running under. The image carries all of them so
+# that the live session works in any VM; on real hardware none is needed, and each one adds a
+# program to every login (vmware-user, VBoxClient, spice-vdagent) besides its services.
+virt=$(systemd-detect-virt --vm 2>/dev/null || true)
+guest_rm=()
+[[ $virt == vmware ]] || guest_rm+=(open-vm-tools)
+[[ $virt == oracle ]] || guest_rm+=(virtualbox-guest-utils)
+case "$virt" in kvm|qemu) ;; *) guest_rm+=(qemu-guest-agent spice-vdagent) ;; esac
+for p in "${guest_rm[@]}"; do
+  case "$p" in
+    open-vm-tools) rm -f /etc/systemd/system/multi-user.target.wants/{vmtoolsd,vmware-vmblock-fuse}.service ;;
+    virtualbox-guest-utils) rm -f /etc/systemd/system/multi-user.target.wants/vboxservice.service ;;
+  esac
+  pacman -Rns --noconfirm "$p" >/dev/null 2>&1 || true
+done
+# unit links of the Arch live medium for packages that are not installed (older images)
+rm -rf /etc/systemd/system/cloud-init.target.wants
+rm -f /etc/systemd/system/multi-user.target.wants/hv_{fcopy,kvp,vss}_daemon.service
 # Arch live-medium units and files that came along in the image copy
 S=/etc/systemd/system
 rm -f "$S"/multi-user.target.wants/{pacman-init,choose-mirror,livecd-talk,sshd}.service \
@@ -117,9 +148,74 @@ systemctl enable thermald 2>/dev/null || true
 systemctl disable earlyoom 2>/dev/null || true   # systemd-oomd is used instead
 rm -f /var/lib/delay/firstboot.done
 
-# Installer "Minimal" choice: drop the big optional app set
+# ---- Apps that ride on the install medium as packages (profile/packages-medium.x86_64) ----
+# Wine, Lutris, Bottles, LibreOffice, GIMP ... are not in the live image (it has to stay under 4 GiB,
+# docs/secure-boot.md): the installer bound the medium's package folder to /run/delayos-medium/pkgs
+# (delay-medium stage) and they are installed from there, without a network. Installer "Minimal"
+# choice: the ones marked optional are left out. Whatever cannot be installed now is installed by
+# delay-medium-apps.service on the first start with a network.
 if [[ ${DELAYOS_SOFTWARE:-} == minimal ]]; then
-  pacman -Rns --noconfirm libreoffice-fresh libreoffice-fresh-ko gimp vlc lutris bottles 2>/dev/null || true
+  /usr/lib/delayos/delay-medium install minimal || true
+  pacman -Rns --noconfirm vlc 2>/dev/null || true
+else
+  /usr/lib/delayos/delay-medium install || true
+fi
+
+# ---- Diet, part 2: the packages that just came from the medium ----
+# delay-medium installs them with a pacman configuration of its own, so the NoExtract rules did not
+# apply: remove the files those rules name (documentation, other languages, Wine import libraries;
+# about 1.3 GiB with the full software set). pacman sees them as "not extracted" from then on, and
+# updates leave them out through the Include line written above. Idempotent.
+if [[ -f $DIET_RULES ]] && command -v python3 >/dev/null; then
+  python3 - "$DIET_RULES" <<'DIET_PY' || true
+import fnmatch, glob, os, re, sys
+pats = []
+for line in open(sys.argv[1], encoding="utf-8"):
+    line = line.split("#", 1)[0].strip()
+    if line.startswith("NoExtract") and "=" in line:
+        pats += line.split("=", 1)[1].split()
+if not pats:
+    sys.exit(0)
+rules = [(p.startswith("!"), re.compile(fnmatch.translate(p.lstrip("!")))) for p in pats]
+rules.reverse()                      # pacman: the last pattern that matches decides
+heads = tuple({re.split(r"[*?\[]", p, maxsplit=1)[0] for p in pats if not p.startswith("!")})
+def dropped(path):
+    if not path.startswith(heads):
+        return False
+    for keep, rx in rules:
+        if rx.match(path):
+            return not keep
+    return False
+files = dirs = size = 0
+gone = []
+for db in glob.glob("/var/lib/pacman/local/*/files"):
+    infiles = False
+    for path in open(db, encoding="utf-8", errors="surrogateescape"):
+        path = path.rstrip("\n")
+        if path.startswith("%"):
+            infiles = path == "%FILES%"
+            continue
+        if not infiles or not path or not dropped(path):
+            continue
+        full = "/" + path
+        if path.endswith("/"):
+            gone.append(full)
+        elif os.path.lexists(full) and not os.path.isdir(full):
+            try:
+                size += os.lstat(full).st_size
+                os.unlink(full)
+                files += 1
+            except OSError:
+                pass
+for d in sorted(set(gone), key=len, reverse=True):
+    try:
+        if not os.path.islink(d.rstrip("/")):
+            os.rmdir(d)
+            dirs += 1
+    except OSError:
+        pass
+print("delay-postinstall diet: %d files (%.0f MiB) and %d empty folders removed" % (files, size / 1048576, dirs))
+DIET_PY
 fi
 
 # ---- pacman: Steam and the 32-bit drivers come from multilib (commented out in the stock pacman.conf) ----
@@ -160,6 +256,12 @@ case "$cpuopt" in
     /usr/local/bin/delay-cpu-opt enable "${cpuflags[@]}" || true
     ;;
 esac
+
+# ---- Diet, part 3: nothing left over from the installation ----
+# pacman copied every package it installed above into its cache (the medium packages alone are
+# about 700 MiB): a new system starts with an empty cache. /var/cache/delayos (anti-cheat and
+# x86-64-v3 kernel packages that are installed on demand) is not touched.
+find /var/cache/pacman/pkg -mindepth 1 -delete 2>/dev/null || true
 
 # ---- Snapshots and recovery (docs/recovery.md) ----
 # snapper configuration "root" for @ (snap-pac: a snapshot before/after every pacman transaction;

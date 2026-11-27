@@ -8,6 +8,25 @@ BIOS 설정에 들어가 Secure Boot를 껐다 켰다 할 필요가 없습니다
 
 > Secure Boot가 꺼져 있는 PC, 옛 BIOS(레거시) 방식 PC에서는 이 문서의 등록 과정이 나오지 않고 예전처럼 바로 부팅됩니다.
 
+## USB 만들기
+
+DelayOS ISO는 아래 어느 방법으로 만든 USB에서도 부팅됩니다(UEFI Secure Boot 켬/끔, BIOS 모두).
+
+| 도구 | 설정 | 만들어지는 USB |
+|---|---|---|
+| **Rufus** | "ISO 이미지 모드로 쓰기(권장)" | FAT32 파티션 하나에 ISO의 파일을 복사. 파티션 방식은 GPT·MBR 모두 됩니다 |
+| **Rufus** | "DD 이미지 모드로 쓰기" | ISO를 그대로 기록 |
+| balenaEtcher, `dd`, GNOME 디스크 등 | (설정 없음) | ISO를 그대로 기록 |
+| Ventoy | ISO 파일을 Ventoy USB에 복사 | 아래 "자주 묻는 것"의 Ventoy 항목 참고 |
+
+Rufus가 ISO 모드와 DD 모드 중 무엇으로 쓸지 물으면 **어느 쪽을 골라도 됩니다.**
+
+> 이전 ISO(라이브 이미지 파일 `airootfs.sfs`가 5.5GB)는 Rufus의 **ISO 모드로 만든 USB가 실제 PC에서 부팅되지 않았습니다.**
+> FAT32는 파일 하나에 4GB까지만 담으므로 Rufus가 대신 NTFS 파티션과 `UEFI:NTFS`라는 작은 연결 부트로더로 USB를 만드는데,
+> 펌웨어의 부팅 메뉴에 그 USB가 "Partition 1", "Partition 2" 두 개로 나오고 둘 다 시작되지 않았습니다.
+> 지금 ISO는 **모든 파일이 4GB 미만**이라 Rufus가 평범한 FAT32 USB(파티션 하나)를 만들고, 펌웨어가 `\EFI\BOOT\BOOTx64.EFI`(shim)를 바로 실행합니다.
+> Rufus 화면의 "파일 시스템"이 **FAT32**로 표시되는지 확인하세요(NTFS로 바꾸지 마세요).
+
 ## 처음 부팅할 때: DelayOS 키 등록 (PC마다 한 번)
 
 Secure Boot가 켜진 PC에 DelayOS USB를 꽂고 USB로 부팅하면 DelayOS 대신 아래 화면이 나옵니다. 고장이 아니라,
@@ -59,7 +78,8 @@ PC가 다시 시작되고, 이번에는 DelayOS가 부팅됩니다. 암호는 �
 | 4번에서 USB가 목록에 여러 개 보임 | `ARCHISO_EFI`라고 적힌 것(또는 USB 장치 경로)을 고릅니다. 맨 위 폴더에 `delayos-general-ca.cer`가 보이면 맞습니다. Rufus의 "ISO 모드"나 파일 복사로 만든 USB는 USB 이름(`DELAYOS_…`) 아래 맨 위 폴더에 있습니다. |
 | 실수로 `Continue boot`를 눌렀음 | 등록되지 않은 채로 다시 "Verification failed"가 나옵니다. 1번부터 다시 하면 됩니다. |
 | 등록했는데도 "Verification failed"가 계속 나옴 | BIOS 업데이트나 "키 초기화(Restore factory keys)"를 하면 등록이 지워질 수 있습니다. 다시 등록하세요. 그래도 안 되면 아래 "SBAT" 항목을 보세요. |
-| Ventoy로 만든 USB | Ventoy 자체의 Secure Boot 등록(Ventoy 문서의 "Enroll Key")을 먼저 해야 하고, 그 뒤 DelayOS는 Ventoy의 방식으로 부팅됩니다. Secure Boot를 켠 채로 쓰려면 Rufus(DD 모드)·balenaEtcher·`dd`로 만든 USB를 권장합니다. |
+| Ventoy로 만든 USB | 부팅됩니다(Ventoy 1.1.18로 가상 머신에서 확인: BIOS, UEFI, UEFI + Secure Boot). Secure Boot를 켠 PC에서는 Ventoy 자체의 키 등록(Ventoy 문서의 "Enroll Key": `ENROLL_THIS_KEY_IN_MOKMANAGER.cer`)을 먼저 하고, 그 뒤 DelayOS는 Ventoy의 방식으로 시작됩니다. 이 경로에서는 DelayOS 키 등록 화면이 나오지 않으므로, Secure Boot를 켠 채로 **설치까지** 할 때는 Rufus(ISO 모드·DD 모드)·balenaEtcher·`dd`로 만든 USB를 권장합니다(Ventoy로 설치하면 설치된 DelayOS의 첫 부팅 때 `Enroll MOK` → `Continue` → `Yes` → 암호 `delayos` 화면이 나옵니다. 이 조합은 확인하지 못했습니다). |
+| Rufus가 "NTFS"로 만들었거나 USB가 "Partition 1 / Partition 2"로 보이고 `grub>` 프롬프트에서 멈춤 | 4GB가 넘는 파일이 든 ISO(이전 DelayOS ISO, 또는 4GB 이상의 Windows ISO를 넣은 개인용 ISO)를 ISO 모드로 쓴 경우입니다. Rufus가 NTFS + `UEFI:NTFS`로 만들고, 그 경로에서는 서명된 GRUB이 자기 설정 파일을 찾지 못합니다. 새 ISO로 다시 만들거나 DD 모드로 쓰세요. |
 | EAC Linux v2(안티치트 모드)를 쓰려는 경우 | Epic의 규칙상 일반 키가 등록되어 있으면 조건을 채울 수 없습니다. [windows-switch.md](windows-switch.md)의 "Secure Boot" 절을 보세요. |
 
 ## 어떻게 동작하나
@@ -100,6 +120,9 @@ Secure Boot가 켜진 채로 설치하면 설치 프로그램(Calamares의 `dela
    - `delayos-sb-general` 패키지를 만듭니다(서명된 GRUB과 커널, 공개 인증서). 개인 키는 이때만, 빌드 사용자의 임시 폴더에 복사되었다가 지워집니다.
    - `mkarchiso`가 만든 ISO를 `tools/iso-secureboot.sh`가 다시 씁니다: EFI 파티션 이미지를 shim + MokManager + 서명된 GRUB + `grub.cfg` + 인증서로 새로 만들고,
      ISO의 커널을 서명된 이미지로 바꾸고, `/delayos-general-ca.cer`를 넣습니다. BIOS 부팅(syslinux)과 볼륨 UUID·레이블은 그대로입니다. 이 단계에는 개인 키가 필요 없습니다.
+     Ventoy처럼 ISO 파일을 자기 GRUB으로 시작하는 도구를 위해 평범한 `/boot/grub/grub.cfg`(커널과 initramfs 한 항목)도 넣습니다. mkarchiso의 systemd-boot 항목(`/loader`)을 지우기 때문에,
+     이 파일이 없으면 Ventoy가 고쳐 넣을 initramfs를 찾지 못합니다. DelayOS의 서명된 GRUB은 이 파일을 읽지 않습니다(`/EFI/DelayOS/grub.cfg`만 읽음).
+   - 게시된 `[delayos]` 저장소에 지금 커널로 만든 `delayos-sb-general`이 있으면 키가 없어도 그 패키지를 받아 같은 일을 합니다([packaging.md](packaging.md)의 "새 빌드 장비에서 ISO 다시 만들기").
    - 키가 없으면 경고를 내고 예전과 같은 ISO(Secure Boot를 꺼야 부팅)를 만듭니다. `shim-signed`(AUR)가 빌드되지 않았을 때도 같습니다.
 3. 이미 만든 ISO에 나중에 적용할 수도 있습니다(그 ISO의 커널로 만든 `delayos-sb-general` 패키지가 있을 때):
    ```bash
@@ -109,6 +132,29 @@ Secure Boot가 켜진 채로 설치하면 설치 프로그램(Calamares의 `dela
    ```
 4. 확인: `sbverify --list` / `sbverify --cert delayos-general-ca.crt`로 `grubx64.efi`와 커널을, 가상 머신(Secure Boot 켬)에서 실제 부팅을 확인합니다.
    `delayos-sb-general`을 다시 만든 뒤에는 가상 머신(Secure Boot 켬)에서 (1) 키를 누르지 않았을 때 바로 부팅되는지(`grub>` 프롬프트에서 멈추면 memdisk의 `grub.cfg`가 빠진 것입니다), (2) Esc로 연 부팅 메뉴가 한글인지 꼭 확인합니다.
+
+### 파일 하나는 4GiB 미만 (Rufus ISO 모드, FAT32)
+
+Rufus의 "ISO 모드"처럼 ISO의 파일을 USB에 **복사**하는 도구는 FAT32 파티션을 만듭니다. FAT32는 파일 하나에 4GiB − 1바이트까지만 담습니다.
+그보다 큰 파일이 있으면 Rufus는 NTFS 파티션 + `UEFI:NTFS` 연결 부트로더로 바꾸는데, 그 USB는 많은 PC에서(특히 Secure Boot를 켠 상태에서) 시작되지 않습니다.
+그래서 ISO의 모든 파일을 4GiB 미만으로 유지합니다.
+
+- **라이브 이미지(`arch/x86_64/airootfs.sfs`)에서 뺀 것은 USB의 `/delayos` 폴더에 따로 실립니다.**
+  - `/delayos/pkgs/`: 설치된 시스템에는 들어가지만 라이브 세션에는 필요 없는 패키지(Wine, Lutris, Bottles, LibreOffice, GIMP, WinBoat, 추가 Noto 글꼴)와
+    그 의존성. 작은 pacman 저장소 형태(`*.pkg.tar.zst`, `delayos-medium.db`, `install.list`)이고 목록은 `profile/packages-medium.x86_64`입니다.
+    설치 프로그램이 이미지 복사 직후 여기서 설치합니다(`delay-postinstall` → `/usr/lib/delayos/delay-medium install`). **인터넷이 필요 없고**, 버전은 이미지와 같은 시점의 것입니다.
+    설치 프로그램에서 "최소 설치"를 고르면 `optional`로 표시한 패키지를 건너뜁니다. USB를 읽지 못해 설치하지 못한 패키지는 인터넷에 연결된 첫 부팅 때
+    `delay-medium-apps.service`가 받아서 설치하고 알림을 띄웁니다.
+  - `/delayos/recovery/`: 복구 환경 "DelayOS 복구"(약 400MB, 압축되지 않음). 라이브 시스템에서는 `/usr/share/delayos/recovery/image`가 이 폴더를 가리키는 링크이고,
+    설치 프로그램이 설치된 시스템에는 파일 자체를 복사해 넣습니다.
+- 이미지 압축은 zstd 19단계(1MiB 블록)입니다. 푸는 속도는 9단계와 같고 약 8% 작습니다.
+- `build.sh`는 마지막에 `tools/iso-medium.sh --check`로 ISO의 모든 파일 크기를 확인합니다. 4GiB 이상인 파일이 있으면 **빌드가 실패**하고, `airootfs.sfs`가 3.9GiB를 넘으면 경고합니다.
+  그때는 패키지를 `profile/packages-medium.x86_64`로 더 옮기세요(라이브 세션과 설치 프로그램이 쓰는 것, 라이브 사용자가 속하는 그룹을 만드는 `docker`, 커널과 드라이버는 옮기지 않습니다).
+- 라이브 부팅 옵션은 `copytoram=n`입니다. archiso는 이미지가 4GiB 미만이고 메모리가 넉넉하면 이미지를 통째로 RAM에 복사한 뒤 USB를 분리하는데(`copytoram=auto`),
+  그러면 부팅이 몇 분 늦어지고 설치 프로그램이 USB의 이미지·커널·`/delayos`를 읽지 못합니다.
+- 파일 복사로 만든 USB에서 미디어를 찾는 방법: GRUB은 표식 파일 `/boot/<ISO UUID>.uuid`가 있는 볼륨을 찾고(`search --file`), 그 볼륨의 파일 시스템 UUID(FAT32는 볼륨 일련번호)를
+  `archisosearchuuid=`로, 표식 파일을 `archisosearchfilename=`으로 커널에 넘깁니다. archiso는 UUID로 못 찾으면 모든 파티션에서 표식 파일을 찾습니다. BIOS(syslinux) 부팅도 같은 방식으로 찾습니다.
+  ISO 9660 레이블이나 UUID에 기대지 않으므로 Rufus가 레이블을 11자로 자르거나 대문자로 바꾸어도 상관없습니다.
 
 ### SBAT (부트로더 폐기 목록)
 

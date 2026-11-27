@@ -15,7 +15,9 @@ arch="x86_64"
 pacman_conf="pacman.conf"
 airootfs_image_type="squashfs"
 # zstd: much faster live boot/decompression than xz on old CPUs
-airootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '9' '-b' '1M')
+# level 19: unpacks as fast as level 9 and is about 8 % smaller. The image must stay under 4 GiB
+# (FAT32 file size limit, Rufus "ISO mode": build.sh checks it and docs/secure-boot.md explains).
+airootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '19' '-b' '1M')
 bootstrap_tarball_compression=('zstd' '-c' '-T0' '--auto-threads=logical' '--long' '-19')
 file_permissions=(
   ["/etc/shadow"]="0:0:400"
@@ -70,6 +72,7 @@ file_permissions=(
   ["/usr/local/bin/delay-deploy"]="0:0:755"
   ["/usr/local/bin/delay-recovery-ctl"]="0:0:755"
   ["/usr/lib/delayos/delay-recovery-info"]="0:0:755"
+  ["/usr/lib/delayos/delay-medium"]="0:0:755"
   ["/etc/grub.d/45_delayos-recovery"]="0:0:755"
   # Korean boot menu (10_delayos replaces grub's 10_linux, 30_delayos-firmware its 30_uefi-firmware)
   ["/etc/grub.d/10_delayos"]="0:0:755"

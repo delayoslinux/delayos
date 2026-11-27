@@ -20,7 +20,7 @@ powershell -ExecutionPolicy Bypass -File .\build-windows.ps1
 ```bash
 sudo ./build.sh
 ```
-결과물은 `out/delayos-YYYY.MM.DD-x86_64.iso`입니다. USB에는 Rufus나 Ventoy로 굽습니다. 빌드할 때 약 4GB를 받고, 1~2시간 걸립니다.
+결과물은 `out/delayos-YYYY.MM.DD-x86_64.iso`입니다. USB에는 Rufus(ISO 모드와 DD 모드 모두 됩니다), balenaEtcher, `dd`로 굽습니다([docs/secure-boot.md](docs/secure-boot.md)의 "USB 만들기"). 빌드할 때 약 4GB를 받고, 1~2시간 걸립니다.
 
 ## Secure Boot
 
@@ -30,7 +30,7 @@ PC마다 처음 한 번만, USB로 부팅했을 때 나오는 파란 화면에�
 1. `Verification failed: (0x1A) Security Violation` → **Enter**
 2. `Shim UEFI key management` → 10초 안에 **아무 키**
 3. **`Enroll key from disk`** 선택
-4. DelayOS USB(`ARCHISO_EFI`) → **`delayos-general-ca.cer`** 선택
+4. DelayOS USB(`ARCHISO_EFI`, Rufus ISO 모드로 만든 USB는 `DELAYOS_…`) → **`delayos-general-ca.cer`** 선택
 5. **`Continue` → `Yes` → `Reboot`**
 
 다시 시작하면 DelayOS가 부팅되고, 이 USB로 설치한 DelayOS도 같은 키로 Secure Boot에서 부팅됩니다(다시 묻지 않음).
@@ -81,10 +81,13 @@ aur-packages.txt      AUR 패키지 (?로 표시한 것은 선택)
 kernel/               linux-delayos, linux-delayos-eac
 packages/             pahole, delayos-sb-signed, delayos-* (airootfs를 패키지로 묶는 PKGBUILD와 files.list),
                       proton-delayos, repo/curated.list (CPU 수준별 재빌드 목록)
-tools/                저장소 빌드·게시(repo-build.sh, repo-publish.sh, repo-update.sh), 키 생성,
-                      iso-secureboot.sh (ISO를 Secure Boot에서 부팅되게: shim + 서명된 GRUB/커널)
+tools/                저장소 빌드·게시(repo-build.sh, repo-publish.sh, repo-update.sh, repo-fetch.sh), 키 생성,
+                      iso-secureboot.sh (ISO를 Secure Boot에서 부팅되게: shim + 서명된 GRUB/커널),
+                      iso-medium.sh (ISO의 /delayos: 설치 때 쓰는 패키지와 복구 환경, 4GiB 파일 크기 검사),
+                      vm/ (Windows + VMware에서 창 없이 빌드·테스트하는 스크립트)
 profile/              archiso 프로필
-  packages.x86_64     공식 저장소 패키지
+  packages.x86_64     공식 저장소 패키지 (라이브 이미지)
+  packages-medium.x86_64  이미지 밖, USB의 /delayos/pkgs에 실려 설치 때 들어가는 패키지
   airootfs/           시스템 설정, 셸 위젯, 앱, 테마
 ```
 

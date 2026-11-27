@@ -15,6 +15,9 @@ Loader {
     active: false
     asynchronous: false
     visible: false
+    // pre-built popups also get their first (slow) show out of the way, off-screen: PopupWindow.warmUp()
+    property bool _pre: false
+    onLoaded: if (_pre && item && item.warmUp) item.warmUp()
 
     // the popup, created now if needed
     function get() {
@@ -29,6 +32,7 @@ Loader {
         target: ld.warm ? ShellBus : null
         function onPrewarm() {
             if (!ld.active) {
+                ld._pre = true
                 ld.asynchronous = true
                 ld.active = true
             }

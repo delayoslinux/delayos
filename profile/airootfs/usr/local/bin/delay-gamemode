@@ -17,61 +17,88 @@ KWIN_EFFECTS=(blur contrast backgroundcontrast slidingpopups kwin4_effect_transl
 
 qdbus_cmd() { command -v qdbus6 >/dev/null && echo qdbus6 || echo qdbus; }
 
-kwin_effects() { # $1 = load|unload
-  local q; q=$(qdbus_cmd)
-  for e in "${KWIN_EFFECTS[@]}"; do
-    if [[ $1 == unload ]]; then
-      # remember which effects were really loaded: only those come back
+# One KWin effect call ($1 = loadEffect|unloadEffect, $2 = effect). busctl is a few ms per call;
+# qdbus6 (a Qt program, 20 to 30 ms each) is only the fallback.
+kwin_fx() {
+  busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects "$1" s "$2" >/dev/null 2>&1 ||
+    $(qdbus_cmd) org.kde.KWin /Effects "org.kde.kwin.Effects.$1" "$2" >/dev/null 2>&1
+}
+
+# Unload the desktop effects and remember which ones were really loaded: only those come back.
+# One call fetches the list of loaded effects and the unloads run side by side (this was two qdbus6
+# processes per effect, one after the other: 18 process starts for one click).
+kwin_effects_unload() {
+  local e loaded q
+  if loaded=$(busctl --user get-property org.kde.KWin /Effects org.kde.kwin.Effects loadedEffects 2>/dev/null); then
+    for e in "${KWIN_EFFECTS[@]}"; do
+      [[ $loaded == *"\"$e\""* ]] || continue
+      echo "$e" >> "$STATE"
+      kwin_fx unloadEffect "$e" &
+    done
+  else
+    q=$(qdbus_cmd)
+    for e in "${KWIN_EFFECTS[@]}"; do
       if [[ $($q org.kde.KWin /Effects org.kde.kwin.Effects.isEffectLoaded "$e" 2>/dev/null) == true ]]; then
         echo "$e" >> "$STATE"
-        $q org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect "$e" >/dev/null 2>&1
+        $q org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect "$e" >/dev/null 2>&1 &
       fi
-    else
-      $q org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect "$e" >/dev/null 2>&1
-    fi
-  done
+    done
+  fi
+}
+
+# the file indexer: asked only when it runs at all (balooctl6 is a Qt program; DelayOS ships with indexing off)
+baloo_pause() {
+  pgrep -x -u "$UID" baloo_file >/dev/null 2>&1 || return 0
+  local bs; bs=$(LC_ALL=C LANGUAGE=C balooctl6 status 2>/dev/null)
+  if grep -qi 'is running' <<<"$bs" && ! grep -qi suspended <<<"$bs"; then
+    echo baloo >> "$STATE"; balooctl6 suspend >/dev/null 2>&1
+  fi
 }
 
 # the top-bar pill (org.delayos.gamingtoggle) re-reads the state at once
 pill_refresh() { /usr/local/bin/delay-shell-activate gaming-changed >/dev/null 2>&1 & }
 
+# on / off: the state file changes first and the pill is told at once, so the button answers a key press
+# (Meta+G) as fast as a click. The slow parts (root helper, KWin effects, indexer) do not depend on each
+# other and run side by side; the switch takes as long as the slowest of them, not their sum.
 on() {
   [[ -e $STATE ]] && return 0
   : > "$STATE"
-  # privileged helper: power profile, governor/EPP, scheduler, GPU power state, background jobs
-  # (it saves every value it changes). Without sudo rights only the power profile is switched.
-  if ! sudo -n /usr/local/bin/delay-gamemode-root on 2>/dev/null; then
-    echo "profile=$(powerprofilesctl get 2>/dev/null)" >> "$STATE"
-    powerprofilesctl set performance 2>/dev/null
-  fi
-  kwin_effects unload
-  local bs; bs=$(LC_ALL=C LANGUAGE=C balooctl6 status 2>/dev/null)
-  if grep -qi 'is running' <<<"$bs" && ! grep -qi suspended <<<"$bs"; then
-    echo baloo >> "$STATE"; balooctl6 suspend >/dev/null 2>&1
-  fi
-  pkill -STOP -x DiscoverNotifier 2>/dev/null
   pill_refresh
-  notify-send -a "게이밍" -i input-gaming "게이밍 모드 켜짐" "CPU와 GPU를 최고 성능으로 두고, 화면 효과와 백그라운드 작업을 잠시 멈췄어요." 2>/dev/null
+  {
+    # privileged helper: power profile, governor/EPP, scheduler, GPU power state, background jobs
+    # (it saves every value it changes). Without sudo rights only the power profile is switched.
+    if ! sudo -n /usr/local/bin/delay-gamemode-root on 2>/dev/null; then
+      echo "profile=$(powerprofilesctl get 2>/dev/null)" >> "$STATE"
+      powerprofilesctl set performance 2>/dev/null
+    fi
+  } &
+  kwin_effects_unload
+  baloo_pause &
+  pkill -STOP -x DiscoverNotifier 2>/dev/null
+  wait
+  notify-send -a "게이밍" -i input-gaming "게이밍 모드 켜짐" "CPU와 GPU를 최고 성능으로 두고, 화면 효과와 백그라운드 작업을 잠시 멈췄어요." >/dev/null 2>&1 &
 }
 
 off() {
   [[ -e $STATE ]] || return 0
-  local saved; saved=$(cat "$STATE" 2>/dev/null)
+  local saved e; saved=$(cat "$STATE" 2>/dev/null)
   rm -f "$STATE"
-  if ! sudo -n /usr/local/bin/delay-gamemode-root off 2>/dev/null; then
-    local p; p=$(sed -n 's/^profile=//p' <<<"$saved")
-    powerprofilesctl set "${p:-balanced}" 2>/dev/null
-  fi
-  local q e; q=$(qdbus_cmd)
-  for e in "${KWIN_EFFECTS[@]}"; do
-    grep -qx "$e" <<<"$saved" && $q org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect "$e" >/dev/null 2>&1
-  done
-  grep -qx baloo <<<"$saved" && balooctl6 resume >/dev/null 2>&1
-  pkill -CONT -x DiscoverNotifier 2>/dev/null
   pill_refresh
-  notify-send -a "게이밍" -i input-gaming "게이밍 모드 꺼짐" "전원 모드와 화면 효과를 원래대로 되돌렸어요." 2>/dev/null
+  {
+    if ! sudo -n /usr/local/bin/delay-gamemode-root off 2>/dev/null; then
+      p=$(sed -n 's/^profile=//p' <<<"$saved")
+      powerprofilesctl set "${p:-balanced}" 2>/dev/null
+    fi
+  } &
+  for e in "${KWIN_EFFECTS[@]}"; do
+    [[ $'\n'$saved$'\n' == *$'\n'"$e"$'\n'* ]] && kwin_fx loadEffect "$e" &
+  done
+  if [[ $'\n'$saved$'\n' == *$'\n'baloo$'\n'* ]]; then balooctl6 resume >/dev/null 2>&1 & fi
+  pkill -CONT -x DiscoverNotifier 2>/dev/null
+  wait
+  notify-send -a "게이밍" -i input-gaming "게이밍 모드 꺼짐" "전원 모드와 화면 효과를 원래대로 되돌렸어요." >/dev/null 2>&1 &
 }
-
 opt_get() { sed -n "s/^$1=//p" "$OPTS" 2>/dev/null | tail -n1; }
 opt_set() {
   mkdir -p "$(dirname "$OPTS")"; touch "$OPTS"

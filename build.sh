@@ -35,6 +35,18 @@ mkdir -p "$WORK" "$OUT" "$LOCALREPO"
 # Build AUR packages with the same CachyOS-style flags the ISO ships for users
 install -Dm644 "$HERE/profile/airootfs/etc/makepkg.conf.d/delayos.conf" /etc/makepkg.conf.d/delayos.conf
 
+# ------------------------- packages that ride on the medium, not in the live image
+# profile/packages-medium.x86_64: "name [optional]" per line. They are put on the ISO as a pacman
+# repository in /delayos/pkgs after mkarchiso (below) and installed by the installer.
+MEDIUM_PKGS=(); MEDIUM_LIST=""
+if [[ -f $HERE/profile/packages-medium.x86_64 ]]; then
+  while read -r n tag _; do
+    [[ -z $n ]] && continue
+    MEDIUM_PKGS+=("$n"); MEDIUM_LIST+="$n${tag:+ $tag}"$'\n'
+  done < <(sed -e 's/\r$//' -e 's/#.*//' "$HERE/profile/packages-medium.x86_64")
+fi
+in_medium() { local x; for x in "${MEDIUM_PKGS[@]}"; do [[ $x == "$1" ]] && return 0; done; return 1; }
+
 # --------------------------------------------------------- AUR -> local repo
 id "$BUILDER" >/dev/null 2>&1 || useradd -m "$BUILDER"
 echo "$BUILDER ALL=(ALL) NOPASSWD: /usr/bin/pacman" > /etc/sudoers.d/90-delaybuilder
@@ -63,9 +75,49 @@ while read -r line; do
 done < "$HERE/aur-packages.txt"
 
 # ------------------------------------------- DelayOS kernel (CachyOS-based)
-# CachyOS pahole 1:1.32-2 (BTF fix for Rust modules in Clang-LTO kernels) - the kernel needs it
+KDIR="/home/$BUILDER/linux-delayos"
+# A build machine without a kernel package (new VM, wiped work disk) takes linux-delayos and its
+# headers from the published [delayos] repository instead of compiling for an hour: sha256 and the
+# signature of the DelayOS repository key are checked (tools/repo-fetch.sh).
+#   DELAYOS_KERNEL_FROM_REPO=auto (default)  only when the repository has the version of kernel/linux-delayos/PKGBUILD
+#   DELAYOS_KERNEL_FROM_REPO=1               whatever version is published (the PKGBUILD may be ahead of it)
+#   DELAYOS_KERNEL_FROM_REPO=0               never: always compile
+KERNEL_FETCHED=0
+if ! ls "$KDIR"/linux-delayos-[0-9]*.pkg.tar.zst >/dev/null 2>&1 && [[ ${DELAYOS_KERNEL_FROM_REPO:-auto} != 0 ]]; then
+  kwant=$( _major=; _minor=; pkgrel=; eval "$(sed 's/\r$//' "$HERE/kernel/linux-delayos/PKGBUILD" | grep -E '^(_major|_minor|pkgrel)=')"; echo "$_major.$_minor-$pkgrel" )
+  khave=$(bash "$HERE/tools/repo-fetch.sh" --version linux-delayos 2>/dev/null || true)
+  if [[ -n $khave && ( $khave == "$kwant" || ${DELAYOS_KERNEL_FROM_REPO:-auto} == 1 ) ]]; then
+    [[ $khave == "$kwant" ]] || warn "kernel/linux-delayos/PKGBUILD is $kwant, the repository has $khave: this ISO gets $khave (DELAYOS_KERNEL_FROM_REPO=1)"
+    log "Taking linux-delayos $khave from the published [delayos] repository"
+    mkdir -p "$KDIR.fetch"
+    if bash "$HERE/tools/repo-fetch.sh" --dest "$KDIR.fetch" linux-delayos linux-delayos-headers >/dev/null; then
+      mkdir -p "$KDIR"; mv -f "$KDIR.fetch"/linux-delayos-*.pkg.tar.zst "$KDIR/"; rm -rf "$KDIR.fetch"
+      chown -R "$BUILDER:$BUILDER" "$KDIR"
+      KERNEL_FETCHED=1
+    else
+      rm -rf "$KDIR.fetch"
+      warn "The published kernel could not be downloaded or verified: compiling it here"
+    fi
+  elif [[ -n $khave ]]; then
+    log "The repository has linux-delayos $khave, the PKGBUILD is $kwant: compiling (DELAYOS_KERNEL_FROM_REPO=1 takes the published one)"
+  fi
+fi
+
+# CachyOS pahole 1:1.32-2 (BTF fix for Rust modules in Clang-LTO kernels): the kernel is compiled
+# with it and linux-delayos-headers depends on it, so it is installed in the image as well. Taken
+# from the published repository like the kernel (there the file is called pahole-1.1.32-2: GitHub
+# has no ":" in names), otherwise built here.
 PDIR="/home/$BUILDER/pahole"
-if ! ls "$PDIR"/pahole-1:*.pkg.tar.zst >/dev/null 2>&1; then
+have_pahole() { ls "$PDIR"/pahole-1[:.]*.pkg.tar.zst >/dev/null 2>&1; }
+if ! have_pahole && [[ ${DELAYOS_KERNEL_FROM_REPO:-auto} != 0 ]]; then
+  rm -rf "$PDIR.fetch"; mkdir -p "$PDIR.fetch"
+  if bash "$HERE/tools/repo-fetch.sh" --dest "$PDIR.fetch" pahole >/dev/null; then
+    log "Taking pahole from the published [delayos] repository"
+    mkdir -p "$PDIR"; mv -f "$PDIR.fetch"/pahole-*.pkg.tar.zst "$PDIR/"; chown -R "$BUILDER:$BUILDER" "$PDIR"
+  fi
+  rm -rf "$PDIR.fetch"
+fi
+if ! have_pahole; then
   log "Building pahole (CachyOS patched)"
   pacman -S --noconfirm --needed cmake git ninja python python-matplotlib
   rm -rf "$PDIR"; cp -r "$HERE/packages/pahole" "$PDIR"
@@ -73,10 +125,9 @@ if ! ls "$PDIR"/pahole-1:*.pkg.tar.zst >/dev/null 2>&1; then
   chown -R "$BUILDER:$BUILDER" "$PDIR"
   as_builder "cd ~/pahole && makepkg --noconfirm --skippgpcheck --nocheck" || die "pahole failed to build"
 fi
-pacman -U --noconfirm --needed "$PDIR"/pahole-1:*.pkg.tar.zst
-cp -u "$PDIR"/pahole-1:*.pkg.tar.zst "$LOCALREPO/"
+pacman -U --noconfirm --needed "$PDIR"/pahole-1[:.]*.pkg.tar.zst
+cp -u "$PDIR"/pahole-1[:.]*.pkg.tar.zst "$LOCALREPO/"
 
-KDIR="/home/$BUILDER/linux-delayos"
 if ! ls "$KDIR"/linux-delayos-[0-9]*.pkg.tar.zst >/dev/null 2>&1; then
   log "Building linux-delayos kernel (CachyOS sources, BORE, ThinLTO, -O3) - this takes a while"
   pacman -S --noconfirm --needed clang llvm lld rust rust-bindgen rust-src bc cpio xmlto   # pahole: CachyOS build above
@@ -168,7 +219,36 @@ fi
 # (tools/make-delayos-general-key.sh), never with the anti-cheat key above. Skipped without the keys:
 # the installer then says "Secure Boot 미지원 빌드".
 SBG_BUILT=0
-if [[ -f $KEYS/delayos-general-signing.key && -f $KEYS/delayos-general-signing.crt && -f $KEYS/delayos-general-ca.crt ]]; then
+# The published delayos-sb-general is used as it is when it was made from exactly the kernel image
+# of this build (same linux-delayos version AND same SHA-256 of the unsigned image, e.g. the kernel
+# came out of the repository above): the ISO then carries the very files installed PCs get from
+# the repository, and this machine does not need the private signing key at all.
+# DELAYOS_SBG_FROM_REPO=0 always signs here (new GRUB modules in packages/delayos-sb-general, ...).
+if [[ ${DELAYOS_SBG_FROM_REPO:-auto} != 0 ]]; then
+  KPKG=$(ls "$KDIR"/linux-delayos-[0-9]*.pkg.tar.zst | head -n1)
+  kv=$(bsdtar -xOf "$KPKG" .PKGINFO | sed -n 's/^pkgver = //p')
+  if bash "$HERE/tools/repo-fetch.sh" --depends delayos-sb-general 2>/dev/null | grep -qx "linux-delayos=$kv"; then
+    rm -rf "$WORK/sbg-fetch"
+    if f=$(bash "$HERE/tools/repo-fetch.sh" --dest "$WORK/sbg-fetch" delayos-sb-general); then
+      want=$(bsdtar -xOf "$f" usr/share/delayos/secureboot/general/vmlinuz-linux-delayos.sha256 | awk '{print $1; exit}')
+      have=$(bsdtar -xOf "$KPKG" 'usr/lib/modules/*/vmlinuz' | sha256sum | cut -d' ' -f1)
+      if [[ -n $want && $want == "$have" ]]; then
+        log "Secure Boot: using the published $(basename "$f") (signed for this very kernel image)"
+        rm -f "$LOCALREPO"/delayos-sb-general-*.pkg.tar.zst
+        cp "$f" "$LOCALREPO/"
+        # tools/iso-secureboot.sh checks the signatures of what it puts on the ISO with sbverify
+        pacman -S --noconfirm --needed sbsigntools >/dev/null
+        SBG_BUILT=1
+      else
+        log "The published delayos-sb-general was made from another build of linux-delayos $kv: not used"
+      fi
+    fi
+    rm -rf "$WORK/sbg-fetch"
+  fi
+fi
+if (( SBG_BUILT )); then
+  :
+elif [[ -f $KEYS/delayos-general-signing.key && -f $KEYS/delayos-general-signing.crt && -f $KEYS/delayos-general-ca.crt ]]; then
   GKEYS="/home/$BUILDER/.delayos-general-keys"
   GDIR="/home/$BUILDER/delayos-sb-general"
   cleanup_gkeys() { rm -rf "$GKEYS"; }
@@ -205,11 +285,23 @@ log "Building the DelayOS content packages (delayos-shell, delayos-apps, ...)"
 # publish after every ISO build (the last lines of this script say so).
 REPO_STATE="${DELAYOS_REPO_STATE:-/var/lib/delayos-repo}"
 CPOOL="$REPO_STATE/pool/delayos"
+# A machine without a pool (new build VM, wiped work disk) starts from what is published: the
+# databases and the content hash list (tools/repo-publish.sh --pull, no key or token needed).
+# Without this every content package would get a new version although nothing changed, and a later
+# tools/repo-publish.sh from this pool would drop the kernel from the repository.
+if [[ ! -s $CPOOL/delayos.db.tar.gz || -z "$(bsdtar -tf "$CPOOL/delayos.db.tar.gz" 2>/dev/null | head -n1)" ]]; then
+  log "Empty package pool: starting from the published repositories (repo-publish.sh --pull)"
+  rm -f "$CPOOL"/delayos.db* "$CPOOL"/delayos.files*
+  DELAYOS_REPO_STATE="$REPO_STATE" bash "$HERE/tools/repo-publish.sh" --pull \
+    || warn "The published repositories could not be read: every DelayOS content package gets a new version"
+fi
 DELAYOS_REPO_STATE="$REPO_STATE" bash "$HERE/tools/repo-build.sh" --no-chroot content \
   || die "The DelayOS content packages failed to build"
 CONTENT_NAMES=(delayos-settings-base delayos-branding delayos-shell delayos-apps delayos-winboot delayos-mirrorlist)
 HAVE_KEYRING=0
-if ls "$CPOOL"/delayos-keyring-[0-9]*.pkg.tar.zst >/dev/null 2>&1; then
+# (in the pool as a file, or only in its database when the pool was pulled from the published repository)
+if ls "$CPOOL"/delayos-keyring-[0-9]*.pkg.tar.zst >/dev/null 2>&1 \
+   || bsdtar -tf "$CPOOL/delayos.db.tar.gz" 2>/dev/null | grep -q '^delayos-keyring-[0-9]'; then
   HAVE_KEYRING=1; CONTENT_NAMES+=(delayos-keyring delayos-desktop)
 else
   warn "No DelayOS repository key (tools/make-delayos-repo-key.sh): the ISO is built without delayos-keyring,"
@@ -218,7 +310,12 @@ fi
 CONTENT_FILES=()
 for n in "${CONTENT_NAMES[@]}"; do
   rm -f "$LOCALREPO/$n"-[0-9]*.pkg.tar.zst
-  f=$(ls "$CPOOL/$n"-[0-9]*.pkg.tar.zst 2>/dev/null | head -n1)
+  f=$(ls "$CPOOL/$n"-[0-9]*.pkg.tar.zst 2>/dev/null | head -n1 || true)
+  if [[ ! -f $f ]]; then
+    # unchanged since it was published and this pool only has the database (pulled above): the file
+    # comes from the repository (sha256 + repository key checked)
+    f=$(bash "$HERE/tools/repo-fetch.sh" --dest "$CPOOL" "$n" | tail -n1) || f=""
+  fi
   [[ -f $f ]] || die "$n was not built"
   cp "$f" "$LOCALREPO/"; CONTENT_FILES+=("$f")
 done
@@ -265,14 +362,19 @@ fi
 # linux-delayos package. It rides in the image under /usr/share/delayos/recovery/image; the
 # installer copies it to the hidden recovery partition. Rebuilt only when recovery/, the three
 # tools it carries or the kernel package changed (a few minutes). DELAYOS_RECOVERY=0 skips it.
+RECOVERY_BUILT=0
 if [[ ${DELAYOS_RECOVERY:-1} == 1 ]]; then
   log "Building the recovery environment (DelayOS 복구)"
   sed "s|@LOCALREPO@|$LOCALREPO|" "$HERE/profile/pacman.conf" > "$WORK/recovery-pacman.conf"
   if RE_WORK="$WORK/recovery" RE_PACMAN_CONF="$WORK/recovery-pacman.conf" \
      bash "$HERE/recovery/build-recovery.sh" "$WORK/recovery/image"; then
+    # About 400 MB that do not compress: on the medium next to the live image (/delayos/recovery,
+    # put there after mkarchiso), not inside airootfs.sfs, which must stay under 4 GiB. The live
+    # system reaches it through this link; the installer replaces the link in the new system with
+    # the files themselves (/usr/lib/delayos/delay-medium stage).
     install -d "$PROFILE/airootfs/usr/share/delayos/recovery"
-    cp -a "$WORK/recovery/image" "$PROFILE/airootfs/usr/share/delayos/recovery/image"
-    rm -f "$PROFILE/airootfs/usr/share/delayos/recovery/image/delayos-re/.stamp"
+    ln -sfn /run/archiso/bootmnt/delayos/recovery "$PROFILE/airootfs/usr/share/delayos/recovery/image"
+    RECOVERY_BUILT=1
   else
     warn "The recovery environment failed to build: this ISO installs DelayOS without the recovery partition"
   fi
@@ -304,7 +406,21 @@ git clone -q --depth 1 https://github.com/CachyOS/ananicy-rules.git "$WORK/anani
 mkdir -p "$PROFILE/airootfs/etc/ananicy.d"
 cp -r "$WORK/ananicy-rules/." "$PROFILE/airootfs/etc/ananicy.d/"
 rm -rf "$PROFILE/airootfs/etc/ananicy.d/.git" "$PROFILE/airootfs/etc/ananicy.d/.github"
-printf '%s\n' "${BUILT[@]}" >> "$PROFILE/packages.x86_64"
+for p in "${BUILT[@]}"; do
+  in_medium "$p" || printf '%s\n' "$p" >> "$PROFILE/packages.x86_64"
+done
+# a package of packages-medium.x86_64 must not be in the image as well
+for p in "${MEDIUM_PKGS[@]}"; do
+  grep -qxF "$p" <(sed -e 's/\r$//' -e 's/#.*//' -e 's/[[:space:]]//g' "$PROFILE/packages.x86_64") \
+    && die "$p is in profile/packages.x86_64 and in profile/packages-medium.x86_64: take it out of one"
+done
+# what the installer installs from the medium; also the fallback list when the medium cannot be read
+# (delay-medium install then queues them for the first start with a network)
+if (( ${#MEDIUM_PKGS[@]} )); then
+  install -d "$PROFILE/airootfs/usr/share/delayos"
+  printf '%s' "$MEDIUM_LIST" > "$PROFILE/airootfs/usr/share/delayos/medium-packages.list"
+fi
+rm -f "$PROFILE/packages-medium.x86_64"
 
 # Boot entries: releng boots "linux"; we boot linux-delayos (+ an LTS fallback entry)
 log "Patching boot loaders for linux-delayos"
@@ -318,7 +434,10 @@ done
 # Plymouth otherwise waits for one before it shows anything: splash on the firmware framebuffer
 # at once. show_status=false: no "[ OK ] ..." console lines flashing between splash and desktop.
 # The same options go into the GRUB entry of the Secure Boot path (tools/iso-secureboot.sh below).
-LIVE_OPTS='quiet splash plymouth.use-simpledrm systemd.show_status=false rd.systemd.show_status=false loglevel=3 rd.udev.log_level=3 vt.global_cursor_default=0 nowatchdog split_lock_detect=off module_blacklist=pcspkr i915.modeset=1 amdgpu.modeset=1 nvme_load=yes copytoram=auto cow_spacesize=10G'
+# copytoram=n: archiso's default (auto) copies an image under 4 GiB into RAM on PCs with enough
+# memory and then unmounts the medium. That costs minutes on a USB 2 stick, and the installer needs
+# the medium: the image itself (unpackfs), the kernels and /delayos (packages, recovery environment).
+LIVE_OPTS='quiet splash plymouth.use-simpledrm systemd.show_status=false rd.systemd.show_status=false loglevel=3 rd.udev.log_level=3 vt.global_cursor_default=0 nowatchdog split_lock_detect=off module_blacklist=pcspkr i915.modeset=1 amdgpu.modeset=1 nvme_load=yes copytoram=n cow_spacesize=10G'
 for f in $(grep -rl 'archisobasedir' "$PROFILE/efiboot" "$PROFILE/syslinux" "$PROFILE/grub"); do
   sed -i "s/archisosearchuuid=%ARCHISO_UUID%/& $LIVE_OPTS/" "$f"
 done
@@ -330,6 +449,10 @@ rm -f "$W/multi-user.target.wants/"{systemd-networkd,systemd-resolved,iwd}.servi
       "$W/network-online.target.wants/systemd-networkd-wait-online.service" \
       "$W/systemd-networkd-wait-online.service.wants/"* 2>/dev/null || true
 rm -rf "$W/getty@tty1.service.d" "$PROFILE/airootfs/etc/systemd/network" 2>/dev/null || true
+# releng also enables units of packages DelayOS does not install (cloud-init, the Hyper-V daemons):
+# links to nothing in every image and every installed system
+rm -rf "$W/cloud-init.target.wants" 2>/dev/null || true
+rm -f "$W/multi-user.target.wants/"hv_{fcopy,kvp,vss}_daemon.service 2>/dev/null || true
 mkdir -p "$W/multi-user.target.wants" "$W/bluetooth.target.wants" "$W/timers.target.wants"
 ln -sf /usr/lib/systemd/system/sddm.service            "$W/display-manager.service"
 for s in NetworkManager bluetooth power-profiles-daemon ananicy-cpp irqbalance; do
@@ -377,12 +500,90 @@ done
 # Calamares desktop shortcut name
 mkdir -p "$PROFILE/airootfs/etc/skel/Desktop"
 
+# -------------------------------------------------------------------- diet
+# docs/reports/diet.md. The image is installed with the NoExtract rules of
+# profile/airootfs/etc/pacman.d/delayos-noextract.conf: no manual/info pages, no package
+# documentation, only the Korean and English translations, no unused static libraries
+# (/usr/share/licenses stays). The same file is in the image (delayos-settings-base) and the
+# installed system includes it from /etc/pacman.conf (delay-postinstall), so there is one list.
+# Only the pacman.conf of the live image gets the rules: the recovery environment and the packages
+# on the medium are built as before (delay-postinstall prunes the medium packages after installing).
+DIET_RULES="$HERE/profile/airootfs/etc/pacman.d/delayos-noextract.conf"
+if [[ ${DELAYOS_DIET:-1} == 1 && -f $DIET_RULES ]]; then
+  log "Diet: NoExtract rules for the live image"
+  sed -e 's/\r$//' -e '/^NoExtract[[:space:]]*=/!d' "$DIET_RULES" > "$WORK/diet-noextract.conf"
+  [[ -s $WORK/diet-noextract.conf ]] || die "no NoExtract lines in $DIET_RULES"
+  sed -i "/^\[options\]/r $WORK/diet-noextract.conf" "$PROFILE/pacman.conf"
+  grep -q '^NoExtract' "$PROFILE/pacman.conf" || die "the NoExtract rules did not reach $PROFILE/pacman.conf"
+  rm -f "$WORK/diet-noextract.conf"
+fi
+
 # ------------------------------------------------------------------- build
+# mkarchiso's work directory: an interrupted run leaves /proc, /sys, /dev of this machine mounted
+# inside (see --clean above), and a stale one would make mkarchiso skip steps
+clean_archiso_tmp() {
+  [[ -e $WORK/archiso-tmp ]] || return 0
+  findmnt -rno TARGET | awk -v p="$WORK/archiso-tmp/" 'index($0, p) == 1' | sort -r | while read -r m; do umount -R "$m" 2>/dev/null || umount -R -l "$m" || true; done
+  findmnt -rno TARGET | awk -v p="$WORK/archiso-tmp/" 'index($0, p) == 1 { f = 1 } END { exit !f }' \
+    && die "$WORK/archiso-tmp still has mounted file systems inside (findmnt -R). Unmount them or reboot, then run again."
+  rm -rf --one-file-system "$WORK/archiso-tmp"
+}
+clean_archiso_tmp
 log "Building ISO (this takes a while)"
-mkarchiso -v -r -w "$WORK/archiso-tmp" -o "$OUT" "$PROFILE"
+# no -r: the package database of the image is needed below (clean_archiso_tmp removes the directory)
+mkarchiso -v -w "$WORK/archiso-tmp" -o "$OUT" "$PROFILE"
 
 # never a personal ISO (tools/make-personal-iso.sh: carries third-party software, not for publishing)
 ISO=$(ls -t "$OUT"/delayos-*.iso | grep -vi personal | head -1)
+
+# ------------------------------------------- /delayos: what rides next to the live image
+# Packages of profile/packages-medium.x86_64 with everything they need that the image does not
+# have (resolved against the package database of the image that was just built), as a pacman
+# repository the installer installs from, and the recovery environment. Reason and use:
+# profile/airootfs/usr/lib/delayos/delay-medium, docs/secure-boot.md ("4 GiB").
+MEDIUM="$WORK/medium"
+rm -rf "$MEDIUM" "$WORK/medium-db"; mkdir -p "$MEDIUM"
+if (( ${#MEDIUM_PKGS[@]} )); then
+  log "Collecting the packages that ride on the medium (${MEDIUM_PKGS[*]})"
+  IMGDB="$WORK/archiso-tmp/x86_64/airootfs/var/lib/pacman/local"
+  [[ -d $IMGDB ]] || die "mkarchiso left no package database ($IMGDB)"
+  mkdir -p "$WORK/medium-db" "$MEDIUM/pkgs"
+  cp -a "$IMGDB" "$WORK/medium-db/local"
+  mpac=(pacman --config "$PROFILE/pacman.conf" --dbpath "$WORK/medium-db" --noconfirm --noprogressbar)
+  "${mpac[@]}" -Sy >/dev/null
+  # AUR packages that did not build (optional ones) cannot be installed: leave them out
+  want=()
+  for p in "${MEDIUM_PKGS[@]}"; do
+    if "${mpac[@]}" -Si "$p" >/dev/null 2>&1; then want+=("$p"); else warn "$p (packages-medium.x86_64) is in no repository: left out"; MEDIUM_LIST=$(grep -v "^$p\( \|$\)" <<<"$MEDIUM_LIST" || true)$'\n'; fi
+  done
+  "${mpac[@]}" -Sw "${want[@]}" >/dev/null || die "could not download the packages for the medium"
+  # %l: where pacman takes the file from, a file:// URL once it is in the cache or in the local repo
+  while read -r loc; do
+    [[ $loc == file://* ]] || die "not downloaded: $loc"
+    f=${loc#file://}
+    # ":" (epoch) cannot be stored on FAT32: the same name rule as the GitHub repository
+    n=$(basename "$f"); cp "$f" "$MEDIUM/pkgs/${n//[^A-Za-z0-9._+-]/.}"
+  done < <("${mpac[@]}" -Sp --print-format '%l' "${want[@]}")
+  # a database under the plain name pacman asks for: no symbolic links, FAT32 has none
+  repo-add -q "$MEDIUM/pkgs/delayos-medium.db.tar.gz" "$MEDIUM/pkgs"/*.pkg.tar.zst
+  rm -f "$MEDIUM/pkgs/delayos-medium.db" "$MEDIUM/pkgs"/delayos-medium.files* "$MEDIUM/pkgs"/*.old
+  mv "$MEDIUM/pkgs/delayos-medium.db.tar.gz" "$MEDIUM/pkgs/delayos-medium.db"
+  sed '/^$/d' <<<"$MEDIUM_LIST" > "$MEDIUM/pkgs/install.list"
+  rm -rf "$WORK/medium-db"
+  log "Medium packages: $(ls "$MEDIUM/pkgs"/*.pkg.tar.zst | wc -l) files, $(du -sh "$MEDIUM/pkgs" | cut -f1)"
+fi
+if (( RECOVERY_BUILT )); then
+  mkdir -p "$MEDIUM/recovery"
+  cp -a "$WORK/recovery/image/delayos-re" "$MEDIUM/recovery/"
+  rm -f "$MEDIUM/recovery/delayos-re/.stamp"
+fi
+clean_archiso_tmp
+if [[ -n $(ls -A "$MEDIUM") ]]; then
+  bash "$HERE/tools/iso-medium.sh" --iso "$ISO" --out "$ISO.medium" --dir "$MEDIUM" \
+    || { rm -f "$ISO.medium"; die "/delayos could not be added to the ISO"; }
+  mv -f "$ISO.medium" "$ISO"
+fi
+rm -rf "$MEDIUM"
 
 # ------------------------------------------- Secure Boot for the live/install medium itself
 # docs/secure-boot.md. mkarchiso wrote an ISO that starts through the unsigned systemd-boot (UEFI
@@ -409,6 +610,14 @@ if (( SBG_BUILT )); then
   fi
 else
   warn "No general Secure Boot keys: the ISO is not signed and starts with Secure Boot OFF only (docs/secure-boot.md)"
+fi
+
+# A file of 4 GiB or more (airootfs.sfs grew): a stick made by copying the files (Rufus "ISO mode")
+# would be NTFS with a chain loader instead of FAT32 and not start on many PCs. Stop here rather
+# than ship that: move packages to profile/packages-medium.x86_64. DELAYOS_ALLOW_BIG=1 builds it anyway.
+if ! bash "$HERE/tools/iso-medium.sh" --check "$ISO"; then
+  [[ ${DELAYOS_ALLOW_BIG:-0} == 1 ]] || die "$ISO is left where it is but must not be released (see above; DELAYOS_ALLOW_BIG=1 to accept)"
+  warn "DELAYOS_ALLOW_BIG=1: this ISO only works written as an image (dd, Rufus DD mode, balenaEtcher)"
 fi
 
 ( cd "$OUT" && sha256sum "$(basename "$ISO")" > "$(basename "$ISO").sha256" )

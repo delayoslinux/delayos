@@ -1,0 +1,46 @@
+## Packages that the installed system gets but the live image does not carry.
+##
+## Why: every file on the install medium must stay under 4 GiB (FAT32). Rufus in "ISO mode" and
+## similar tools copy the files of the ISO to a FAT32 stick; with a larger airootfs.sfs they fall
+## back to NTFS and a chain loader, and the stick no longer starts on many PCs (docs/secure-boot.md).
+##
+## How: build.sh downloads these packages and everything they need that the live image does not
+## have, and puts them on the medium as a small pacman repository (/delayos/pkgs). The installer
+## installs them from there (delay-postinstall -> /usr/lib/delayos/delay-medium install): no
+## network is needed and the versions match the image. An AUR package of ../aur-packages.txt that is
+## named here goes the same way instead of into the image.
+##
+## One package per line. A word after the name:
+##   optional   left out when the user picks "Minimal" on the installer's Software page
+##   nvidia     installed only on a PC with an NVIDIA GPU
+##
+## Do not move here: anything the live session or the installer itself needs, packages that create
+## users/groups the live user is put into (docker), kernels and drivers.
+
+## ───────── Windows apps (Wine) ─────────
+wine-staging
+wine-mono
+wine-gecko
+winetricks
+# "Windows Engine" (WinBoat, AUR) and what only it uses. docker stays in the image: the live user
+# is a member of its group.
+winboat-bin
+freerdp
+qemu-desktop
+
+## ───────── Game launchers ─────────
+lutris optional
+# AUR
+bottles optional
+
+## ───────── Everyday apps ─────────
+libreoffice-fresh optional
+libreoffice-fresh-ko optional
+gimp optional
+
+## ───────── 32-bit NVIDIA libraries (32-bit games; the live desktop is 64-bit) ─────────
+## delay-gpu-setup expects them next to nvidia-utils on NVIDIA PCs and removes them elsewhere.
+lib32-nvidia-utils nvidia
+
+## ───────── Fonts for scripts beyond Latin/CJK ─────────
+noto-fonts-extra

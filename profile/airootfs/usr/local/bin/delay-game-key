@@ -11,9 +11,9 @@ set -u
 
 android_running() {
   # the overlay itself, or a Waydroid session of this user
-  pgrep -u "$UID" -f 'delay-gamecontrols' >/dev/null 2>&1 && return 0
-  pgrep -u "$UID" -f 'waydroid (session|show-full-ui|app )' >/dev/null 2>&1 && return 0
-  return 1
+  # one look at the process names (the overlay's is cut to 15 characters) instead of two searches through
+  # every command line: this runs before every Meta+G
+  pgrep -u "$UID" -x 'delay-gamecontr|waydroid' >/dev/null 2>&1
 }
 
 if android_running && command -v delay-gamecontrols >/dev/null; then

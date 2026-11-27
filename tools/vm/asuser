@@ -1,0 +1,6 @@
+#!/bin/bash
+# Run a command inside the live user's Plasma (Wayland) session.
+U=$(id -nu 1000); R=/run/user/1000
+W=$(ls $R 2>/dev/null | grep -E '^wayland-[0-9]+$' | head -1)
+exec runuser -u "$U" -- env XDG_RUNTIME_DIR=$R WAYLAND_DISPLAY=${W:-wayland-0} QT_QPA_PLATFORM=wayland \
+  DBUS_SESSION_BUS_ADDRESS=unix:path=$R/bus DISPLAY=:0 HOME=/home/$U LANG=ko_KR.UTF-8 bash -c "$*"

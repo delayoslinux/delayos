@@ -544,6 +544,9 @@ cmd_apply() {
     enter_root
     mkdir -p "$r/tmp/delay-boot" && cp -a "$top/.delay-boot/." "$r/tmp/delay-boot/"; rm -rf "$top/.delay-boot"
     [[ -s $r/etc/machine-id ]] || in_root systemd-machine-id-setup >/dev/null 2>&1
+    # packages and recovery environment that the medium carries next to the live image
+    [[ -x /usr/lib/delayos/delay-medium ]] && /usr/lib/delayos/delay-medium stage "$r"
+    CLEAN+=("/usr/lib/delayos/delay-medium unstage '$r'")
     if [[ -x $r/usr/local/bin/delay-postinstall ]]; then
       in_root /usr/bin/env DELAYOS_SOFTWARE=recommended DELAYOS_WINGAMES=0 DELAYOS_CPUOPT=off /usr/local/bin/delay-postinstall \
         || warn "delay-postinstall이 오류를 보고했습니다"

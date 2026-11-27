@@ -26,6 +26,20 @@ remember() { # $1 = path: keep the value from before the boost (only the first t
 }
 put() { echo "$2" > "$1" 2>/dev/null; }
 
+# Power profile over D-Bus directly: powerprofilesctl is a Python program (60 ms per call, two calls per
+# switch); busctl does the same property read/write in 2 ms. powerprofilesctl stays as the fallback.
+PPD=(net.hadess.PowerProfiles /net/hadess/PowerProfiles net.hadess.PowerProfiles ActiveProfile)
+ppd_get() {
+  local v; v=$(busctl get-property "${PPD[@]}" 2>/dev/null) && [[ $v == 's "'*'"' ]] && { v=${v#s \"}; printf '%s\n' "${v%\"}"; return 0; }
+  command -v powerprofilesctl >/dev/null && powerprofilesctl get 2>/dev/null
+}
+ppd_set() {
+  busctl set-property "${PPD[@]}" s "$1" 2>/dev/null && return 0
+  # the daemon answers but refuses (this PC has no such profile): powerprofilesctl would get the same answer
+  busctl get-property "${PPD[@]}" >/dev/null 2>&1 && return 1
+  command -v powerprofilesctl >/dev/null && powerprofilesctl set "$1" 2>/dev/null
+}
+
 boost_on() {
   [[ -e $RUN/boost ]] && return 0
   : > "$SAVE"; touch "$RUN/boost"
@@ -37,9 +51,10 @@ boost_on() {
   for f in /sys/devices/system/cpu/cpufreq/policy*/energy_performance_preference; do remember "$f"; done
   for f in /sys/devices/system/cpu/cpufreq/policy*/scaling_governor; do remember "$f"; done
   # power-profiles-daemon owns governor and EPP on most machines: let it switch first
-  if command -v powerprofilesctl >/dev/null; then
-    powerprofilesctl get > "$RUN/profile" 2>/dev/null || rm -f "$RUN/profile"
-    powerprofilesctl set performance 2>/dev/null
+  if ppd_get > "$RUN/profile" && [[ -s $RUN/profile ]]; then
+    ppd_set performance
+  else
+    rm -f "$RUN/profile"
   fi
   for f in /sys/devices/system/cpu/cpufreq/policy*/scaling_governor; do
     grep -qsw performance "${f%/*}/scaling_available_governors" && put "$f" performance
@@ -68,8 +83,8 @@ boost_on() {
 boost_off() {
   [[ -e $RUN/boost ]] || return 0
   local f v prof name mode
-  if [[ -s $RUN/profile ]] && command -v powerprofilesctl >/dev/null; then
-    prof=$(<"$RUN/profile"); powerprofilesctl set "$prof" 2>/dev/null
+  if [[ -s $RUN/profile ]]; then
+    prof=$(<"$RUN/profile"); ppd_set "$prof"
   fi
   # governors first: EPP cannot be changed while the governor is "performance"
   while IFS=$'\t' read -r f v; do [[ $f == */scaling_governor ]] && put "$f" "$v"; done < "$SAVE"
@@ -92,11 +107,16 @@ case "${1:-}" in
   on)
     touch "$RUN/toggle"
     : > "$RUN/services"
-    for s in "${SERVICES[@]}"; do
-      systemctl is-active -q "$s" && { echo "$s" >> "$RUN/services"; systemctl stop "$s" 2>/dev/null; }
+    # one systemctl for all the states (it prints one line per unit, in order), one for the stops
+    mapfile -t states < <(systemctl is-active "${SERVICES[@]}" 2>/dev/null)
+    active=()
+    for i in "${!SERVICES[@]}"; do
+      [[ ${states[i]:-} == active ]] && { active+=("${SERVICES[i]}"); echo "${SERVICES[i]}" >> "$RUN/services"; }
     done
+    (( ${#active[@]} )) && systemctl stop "${active[@]}" 2>/dev/null
     boost_on
-    sync    # write back dirty pages now, so the game never waits on them
+    # write back dirty pages now, so the game never waits on them; the switch itself does not wait for it
+    sync </dev/null >/dev/null 2>&1 &
     ;;
   off)
     rm -f "$RUN/toggle"

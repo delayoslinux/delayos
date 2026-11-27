@@ -133,6 +133,20 @@ def _cand(c, inst, build=False, default=""):
     return r
 
 
+_repo_names = None
+
+
+def _offerable(c):
+    """A repository package that is neither installed nor in a configured repository cannot be installed:
+    google-chrome comes with the install medium only, so after its removal only the Flathub Chrome is offered."""
+    global _repo_names
+    if c["source"] != "repo" or c["installed"]:
+        return True
+    if _repo_names is None:
+        _repo_names = set(sh(["pacman", "-Slq"], 20)[1].split())
+    return not _repo_names or c["pkg"] in _repo_names
+
+
 def resolve(e, inst=None, build=False):
     """Table entry -> verdict + candidates with their installed state."""
     inst = inst or _installed()
@@ -140,6 +154,8 @@ def resolve(e, inst=None, build=False):
          "web": e.get("web", ""), "link": e.get("link", ""), "builtin": e.get("builtin"),
          "linux": [_cand(c, inst, build, e["name"]) for c in e.get("linux", [])],
          "alt": [_cand(c, inst, build) for c in e.get("alt", [])]}
+    r["linux"] = [c for c in r["linux"] if _offerable(c)]
+    r["alt"] = [c for c in r["alt"] if _offerable(c)]
     # an installed candidate goes first (e.g. Chrome is preinstalled from the DelayOS repo)
     r["linux"].sort(key=lambda c: not c["installed"])
     if r["linux"]:

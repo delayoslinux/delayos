@@ -1,6 +1,5 @@
 """Tiny .desktop index (names in Korean when available, icons, exec, StartupWMClass, MIME types)."""
 import os
-import shlex
 
 DIRS = [os.path.expanduser("~/.local/share/applications"), "/usr/local/share/applications",
         "/usr/share/applications", "/var/lib/flatpak/exports/share/applications",
@@ -33,6 +32,7 @@ def name_of(e):
 
 
 def exec_base(e):
+    import shlex               # here, not at import: the apps load this module before their window is up
     ex = e.get("Exec", "")
     try:
         parts = [p for p in shlex.split(ex) if not p.startswith("%")]

@@ -458,7 +458,11 @@ sudo tools/make-personal-iso.sh --iso out/delayos-YYYY.MM.DD-x86_64.iso \
   원래 ISO와 똑같습니다. 4GB가 넘는 ISO도 넣을 수 있습니다.
 - 스크립트는 결과를 **저장소 안에 쓰는 것을 거부**하고, 파일 이름에 `personal`이 들어가야 합니다. `.gitignore`와 `build.sh`는 그 이름을 건너뜁니다.
   끝나면 SHA-256과 배포 금지 경고를 출력합니다.
-- USB에 쓸 때는 ISO 이미지를 그대로 기록하세요(`dd`, Rufus의 DD 모드). 파일을 복사하는 방식(FAT32)은 4GB가 넘는 파일을 담지 못합니다.
+- USB에 쓰기: 넣은 Windows ISO가 **4GB보다 작으면** Rufus의 "ISO 이미지 모드"(FAT32로 파일 복사)와 "DD 이미지 모드"·balenaEtcher·`dd` 모두 됩니다.
+  DelayOS ISO 자체의 파일은 모두 4GB 미만이기 때문입니다([secure-boot.md](secure-boot.md)의 "USB 만들기").
+  **4GB 이상인 Windows ISO**(Microsoft의 원본 Windows 11 ISO 등)를 넣었다면 FAT32에 담을 수 없으므로 반드시 이미지 그대로 기록하세요(Rufus의 DD 모드, balenaEtcher, `dd`).
+  스크립트가 끝날 때 어느 쪽인지 알려 줍니다.
+- 파일 복사 방식(FAT32)으로 만든 USB에서도 설치 프로그램은 USB의 `\windows\*.iso`를 똑같이 찾습니다.
 
 설치할 때:
 

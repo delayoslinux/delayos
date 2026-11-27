@@ -1,0 +1,110 @@
+"""Single instance for the DelayOS apps, decided before Qt is imported.
+
+    import instance
+    if instance.acquire("org.delayos.TaskManager", sys.argv[1:]):
+        sys.exit(0)            # a running instance took the arguments and raises its window
+
+The launchers call this as their first step: a second start (a click on the dock icon of an app that is
+already open) then costs the interpreter start plus one connect() instead of importing PySide6 and
+creating a QGuiApplication just to find out. delayapp.run(single_instance=True) hooks the listening
+socket into the event loop (signal `activated` of `delayApp`).
+"""
+import os
+import _socket          # the C module: a second start only connects and sends (socket.py is 1 ms of imports)
+
+_srv = None
+
+
+def _path(app_id):
+    return os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "delayos-%s-%d.sock" % (app_id, os.getuid()))
+
+
+def server():
+    """The listening socket of this process, or None when acquire() has not bound one."""
+    return _srv
+
+
+def _send(path, data):
+    s = _socket.socket(_socket.AF_UNIX, _socket.SOCK_STREAM)
+    try:
+        s.settimeout(0.3)
+        s.connect(path)
+        s.sendall(data)
+        return True
+    except OSError:
+        return False
+    finally:
+        s.close()
+
+
+def forward(app_id, args):
+    """True: another instance runs and has been handed `args` (the caller exits). Binds nothing."""
+    return _send(_path(app_id), ("\x1f".join(args) + "\n").encode("utf-8", "surrogateescape"))
+
+
+def forward_syskit(app_id, args):
+    """The same for the apps built on syskit (설정, Store, 드라이버, ...), which listen on their own socket
+    and take the arguments as JSON (syskit.single_instance). Their launchers ask here first, because
+    importing syskit means importing PySide6."""
+    def esc(a):
+        out = []
+        for ch in a:
+            if ch in '"\\':
+                out.append("\\" + ch)
+            elif ch < " ":
+                out.append("\\u%04x" % ord(ch))
+            else:
+                out.append(ch)
+        return '"' + "".join(out) + '"'
+    path = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "delayos-%s.sock" % app_id)
+    if not os.path.exists(path):
+        return False
+    return _send(path, ("[" + ", ".join(esc(a) for a in args) + "]").encode("utf-8", "replace"))
+
+
+def acquire(app_id, args):
+    """True: another instance runs and has been handed `args` (the caller exits).
+    False: this process is the instance now and listens for later starts."""
+    global _srv
+    if _srv is not None:
+        return False
+    path = _path(app_id)
+    if forward(app_id, args):
+        return True
+    try:
+        os.unlink(path)            # left behind by an instance that was killed
+    except OSError:
+        pass
+    try:
+        import socket
+        srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        srv.bind(path)
+        srv.listen(4)
+        srv.setblocking(False)
+        _srv = srv
+    except OSError:
+        _srv = None                # no runtime directory: the app simply is not single-instance
+    return False
+
+
+def receive():
+    """Arguments of one pending second start (call when the socket is readable); None if there is none."""
+    if _srv is None:
+        return None
+    try:
+        c, _ = _srv.accept()
+    except OSError:
+        return None
+    data = b""
+    try:
+        c.settimeout(0.3)
+        while not data.endswith(b"\n") and len(data) < 1 << 20:
+            chunk = c.recv(65536)
+            if not chunk:
+                break
+            data += chunk
+    except OSError:
+        pass
+    finally:
+        c.close()
+    return [a for a in data.decode("utf-8", "replace").rstrip("\n").split("\x1f") if a]

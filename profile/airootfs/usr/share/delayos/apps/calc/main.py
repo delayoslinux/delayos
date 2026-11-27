@@ -1,10 +1,11 @@
 """계산기 (DelayOS Calculator) — PySide6 backend (programmer-mode integer maths, settings)."""
-import json
 import os
 import sys
 
 sys.path.insert(0, "/usr/share/delayos/apps/common")
-from delayapp import run  # noqa: E402
+from delayapp import run, lazy  # noqa: E402
+
+json = lazy("json")                 # programmer mode only
 
 from PySide6.QtCore import QObject, Slot  # noqa: E402
 

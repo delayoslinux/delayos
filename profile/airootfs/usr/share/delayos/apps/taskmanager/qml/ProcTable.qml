@@ -84,7 +84,7 @@ Item {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         reuseItems: true
-        cacheBuffer: 200
+        cacheBuffer: 96
         T.ScrollBar.vertical: TScrollBar {}
 
         delegate: Item {
@@ -122,80 +122,66 @@ Item {
                 color: Theme.text1
             }
 
+            // Usage cells: a fixed row of cells (a table has eight columns at most), not a Repeater per row.
+            // A Repeater brings a delegate model of its own for every row, and the name column used to be
+            // built inside every cell and hidden in all but the first; a row is now a third of the objects,
+            // which is what a page switch and fast scrolling pay for.
             Row {
                 visible: !row.isHeader
                 height: parent.height
-                Repeater {
-                    model: tbl.columns
-                    delegate: Item {
-                        id: cell
-                        required property var modelData
-                        required property int index
-                        width: tbl.colW(modelData)
-                        height: row.height
-                        Rectangle {           // heat tint
-                            visible: !!cell.modelData.heat
-                            anchors.fill: parent
-                            anchors.topMargin: 1
-                            anchors.bottomMargin: 1
-                            color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, cell.modelData.heat ? 0.35 * (row.model[cell.modelData.heat] || 0) : 0)
-                        }
-                        Row {
-                            visible: cell.index === 0
-                            x: 6 + row.depth * 22
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: 6
-                            Item {
-                                width: 16; height: 16
-                                anchors.verticalCenter: parent.verticalCenter
-                                TIcon {
-                                    anchors.centerIn: parent
-                                    visible: row.kind === "group"
-                                    name: row.expanded ? "chevron-down" : "chevron-right"
-                                    size: 12
-                                    color: Theme.text2
-                                }
-                                MouseArea { anchors.fill: parent; enabled: row.kind === "group"; onClicked: backend.toggle(row.key) }
-                            }
-                            Image {
-                                visible: row.icon !== ""
-                                width: 16; height: 16
-                                anchors.verticalCenter: parent.verticalCenter
-                                source: row.icon !== "" ? "image://icon/" + row.icon : ""
-                                sourceSize: Qt.size(32, 32)
-                                asynchronous: true
-                                cache: true
-                            }
-                            TIcon {
-                                visible: row.icon === ""
-                                anchors.verticalCenter: parent.verticalCenter
-                                name: "window"
-                                size: 15
-                                color: Theme.text2
-                            }
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: cell.width - 60 - row.depth * 22
-                                text: row.name
-                                font.family: Theme.font; font.pixelSize: 13
-                                color: Theme.text1
-                                elide: Text.ElideRight
-                            }
-                        }
-                        Text {
-                            visible: cell.index > 0
-                            anchors.verticalCenter: parent.verticalCenter
-                            x: cell.modelData.align === "right" ? cell.width - width - 10 : 10
-                            width: Math.min(implicitWidth, cell.width - 20)
-                            text: row.model[cell.modelData.role] !== undefined ? String(row.model[cell.modelData.role]) : ""
-                            font.family: Theme.font; font.pixelSize: 12
-                            color: cell.modelData.role === "status" ? Theme.text2 : Theme.text1
-                            elide: Text.ElideRight
-                        }
+                Item { width: nameRow.colWidth; height: 1 }          // the name column, drawn below
+                ProcCell { col: tbl.columns[1] || null; rowModel: row.model; width: col ? tbl.colW(col) : 0 }
+                ProcCell { col: tbl.columns[2] || null; rowModel: row.model; width: col ? tbl.colW(col) : 0 }
+                ProcCell { col: tbl.columns[3] || null; rowModel: row.model; width: col ? tbl.colW(col) : 0 }
+                ProcCell { col: tbl.columns[4] || null; rowModel: row.model; width: col ? tbl.colW(col) : 0 }
+                ProcCell { col: tbl.columns[5] || null; rowModel: row.model; width: col ? tbl.colW(col) : 0 }
+                ProcCell { col: tbl.columns[6] || null; rowModel: row.model; width: col ? tbl.colW(col) : 0 }
+                ProcCell { col: tbl.columns[7] || null; rowModel: row.model; width: col ? tbl.colW(col) : 0 }
+            }
+            Row {                         // name column: chevron, icon, name
+                id: nameRow
+                readonly property real colWidth: tbl.columns.length > 0 ? tbl.colW(tbl.columns[0]) : 0
+                visible: !row.isHeader
+                x: 6 + row.depth * 22
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 6
+                Item {
+                    width: 16; height: 16
+                    anchors.verticalCenter: parent.verticalCenter
+                    TIcon {
+                        anchors.centerIn: parent
+                        visible: row.kind === "group"
+                        name: row.kind === "group" ? (row.expanded ? "chevron-down" : "chevron-right") : ""
+                        size: 12
+                        color: Theme.text2
                     }
+                    MouseArea { anchors.fill: parent; enabled: row.kind === "group"; onClicked: backend.toggle(row.key) }
+                }
+                Image {
+                    visible: row.icon !== ""
+                    width: 16; height: 16
+                    anchors.verticalCenter: parent.verticalCenter
+                    source: row.icon !== "" ? "image://icon/" + row.icon : ""
+                    sourceSize: Qt.size(32, 32)
+                    asynchronous: true
+                    cache: true
+                }
+                TIcon {
+                    visible: row.icon === ""
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: row.icon === "" ? "window" : ""
+                    size: 15
+                    color: Theme.text2
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: nameRow.colWidth - 60 - row.depth * 22
+                    text: row.name
+                    font.family: Theme.font; font.pixelSize: 13
+                    color: Theme.text1
+                    elide: Text.ElideRight
                 }
             }
-
             MouseArea {
                 id: rma
                 anchors.fill: parent

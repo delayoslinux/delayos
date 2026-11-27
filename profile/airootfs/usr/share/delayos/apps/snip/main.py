@@ -7,14 +7,15 @@ delay-snip --full     → capture the whole screen straight away
 The frozen screen comes from Spectacle's CLI (`spectacle -b -n -f -o FILE`), which is authorised for KWin's
 ScreenShot2 interface; window rectangles come from a one-shot KWin script that calls back over D-Bus.
 """
-import json
 import os
-import subprocess
 import sys
 import time
 
 sys.path.insert(0, "/usr/share/delayos/apps/common")
-from delayapp import run  # noqa: E402
+from delayapp import run, lazy  # noqa: E402
+
+json = lazy("json")                 # strokes and crop of a finished snip: not needed to put the overlay up
+subprocess = lazy("subprocess")     # "폴더 열기" only
 
 from PySide6.QtCore import QObject, Slot, Signal, QProcess, QTimer, QRectF, QPointF, Qt, QUrl, ClassInfo  # noqa: E402
 from PySide6.QtGui import QImage, QPainter, QPainterPath, QPen, QColor, QGuiApplication, QPolygonF  # noqa: E402

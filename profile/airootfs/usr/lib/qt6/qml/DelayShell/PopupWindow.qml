@@ -22,7 +22,7 @@ PlasmaCore.Dialog {
     // "pop" (0.4 Motion), "island" (banner/OSD), "slide" (clipboard/emoji), "fade" (all apps)
     property string animation: "pop"
     property bool autoClose: takeFocus
-    readonly property bool shown: visible && !_closing
+    readonly property bool shown: visible && !_closing && !_warming
     default property alias contentData: body.data
     readonly property Item body: body
 
@@ -33,17 +33,45 @@ PlasmaCore.Dialog {
     signal closed()
 
     property int windowType: takeFocus ? PlasmaCore.Dialog.Normal : PlasmaCore.Dialog.Notification
-    type: windowType
-    flags: Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | (takeFocus ? 0 : Qt.WindowDoesNotAcceptFocus)
+    type: _warming ? PlasmaCore.Dialog.Notification : windowType
+    flags: Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | ((takeFocus && !_warming) ? 0 : Qt.WindowDoesNotAcceptFocus)
     location: PlasmaCore.Types.Floating
-    hideOnWindowDeactivate: autoClose
-    outputOnly: !takeFocus
-    backgroundHints: themeFrame ? PlasmaCore.Dialog.StandardBackground : PlasmaCore.Dialog.NoBackground
+    hideOnWindowDeactivate: autoClose && !_warming
+    outputOnly: !takeFocus || _warming
+    backgroundHints: (themeFrame && !_warming) ? PlasmaCore.Dialog.StandardBackground : PlasmaCore.Dialog.NoBackground
     visible: false
     x: posX
     y: posY
 
+    // The first show of a window is the expensive one (35 to 140 ms measured: surface, scene graph, shaders,
+    // glyphs; every later show takes 2 to 3 ms). warmUp() does it ahead of the first real open: the window is
+    // shown once without its frame (no blur, no shadow) and with its content at 1 % opacity, which is enough
+    // for everything to be rendered and too little to be seen; it takes no focus and no input and is hidden
+    // again a moment later. (Moving it off the screen instead does not work: KWin keeps a strip of it on
+    // screen.) LazyPopup calls it for the popups that are pre-built after login.
+    property bool _warming: false
+    property bool _warmed: false
+    property int warmHoldMs: 150
+    function warmUp() {
+        if (visible || _warming || _warmed)
+            return
+        _warming = true
+        x = posX
+        y = posY
+        frame.opacity = 0.01
+        visible = true
+        warmDone.restart()
+    }
+    property Timer warmDone: Timer {
+        interval: win.warmHoldMs
+        onTriggered: if (win._warming) win.visible = false
+    }
+
     function open() {
+        if (_warming) {                 // asked for while warming up: end that first
+            warmDone.stop()
+            visible = false
+        }
         if (visible && !_closing)
             return
         closeAnim.stop()
@@ -65,8 +93,8 @@ PlasmaCore.Dialog {
     // real size is committed again. The glass frame is drawn at panelWidth x panelHeight, so the
     // extra pixel is never visible.
     // open() assigns x/y (which ends the bindings above): follow later position changes by hand
-    onPosXChanged: if (visible) x = posX
-    onPosYChanged: if (visible) y = posY
+    onPosXChanged: if (visible && !_warming) x = posX
+    onPosYChanged: if (visible && !_warming) y = posY
 
     property double _shownAt: 0
     property int _nudge: 0
@@ -101,6 +129,12 @@ PlasmaCore.Dialog {
     }
 
     onVisibleChanged: {
+        if (!visible && _warming) {
+            _warming = false
+            _warmed = true
+            frame.opacity = 0
+            return
+        }
         if (!visible) {
             if (!_closing)
                 _autoHiddenAt = Date.now()

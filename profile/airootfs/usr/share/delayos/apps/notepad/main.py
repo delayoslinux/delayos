@@ -1,5 +1,4 @@
 """메모장 (DelayOS Notepad) — PySide6 backend."""
-import json
 import os
 import sys
 

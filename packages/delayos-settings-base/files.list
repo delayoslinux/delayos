@@ -4,6 +4,7 @@ etc/environment.d/90-delayos.conf
 etc/gamemode.ini
 etc/makepkg.conf.d/delayos.conf
 etc/modprobe.d/delay.conf
+etc/pacman.d/delayos-noextract.conf
 etc/pacman.d/hooks/zz-delay-locale-gen.hook
 etc/scx_loader.toml
 etc/security/limits.d/
@@ -14,6 +15,7 @@ etc/systemd/system.conf.d/10-delay.conf
 etc/systemd/system/delay-cpu-opt.service
 etc/systemd/system/delay-eac-facts.service
 etc/systemd/system/delay-firstboot.service
+etc/systemd/system/delay-medium-apps.service
 etc/systemd/system/sddm.service.d/delay-splash.conf
 etc/tmpfiles.d/delay-mglru.conf
 etc/tmpfiles.d/delay-performance.conf
@@ -56,6 +58,8 @@ usr/local/bin/delay-recovery-ctl
 usr/local/bin/delay-snapshot
 etc/xdg/autostart/org.delayos.SnapshotBoot.desktop
 usr/lib/delayos/delay-recovery-info
+# what the install medium carries next to the live image (packages, recovery environment)
+usr/lib/delayos/delay-medium
 usr/lib/delayos/delay-grub-ko
 usr/lib/delayos/delay-splash-handoff
 etc/pacman.d/hooks/65-delay-grub-ko.hook
