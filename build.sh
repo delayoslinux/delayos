@@ -576,7 +576,18 @@ if (( ${#MEDIUM_PKGS[@]} )); then
   # AUR packages that did not build (optional ones) cannot be installed: leave them out
   want=()
   for p in "${MEDIUM_PKGS[@]}"; do
-    if "${mpac[@]}" -Si "$p" >/dev/null 2>&1; then want+=("$p"); else warn "$p (packages-medium.x86_64) is in no repository: left out"; MEDIUM_LIST=$(grep -v "^$p\( \|$\)" <<<"$MEDIUM_LIST" || true)$'\n'; fi
+    if "${mpac[@]}" -Si "$p" >/dev/null 2>&1; then want+=("$p"); else warn "$p (packages-medium.x86_64) is in no repository: left out"; MEDIUM_LIST=$(grep -v "^$p\( \|$\)" <<<"$MEDIUM_LIST" || true)$'\n'; continue; fi
+    # kernel headers (linux-lts-headers: DKMS modules for the fallback kernel) must be those of the
+    # kernel in the image; the mirror may have moved on since mkarchiso ran. DKMS would otherwise
+    # build for a kernel that is not installed.
+    if [[ $p == *-headers ]]; then
+      kv=$("${mpac[@]}" -Q "${p%-headers}" 2>/dev/null | awk '{print $2}')
+      hv=$(LC_ALL=C "${mpac[@]}" -Si "$p" 2>/dev/null | awk -F': ' '/^Version/ {print $2; exit}')
+      if [[ -z $kv || $kv != "$hv" ]]; then
+        warn "$p $hv does not match ${p%-headers} ${kv:-(not in the image)}: left out"
+        unset 'want[-1]'; MEDIUM_LIST=$(grep -v "^$p\( \|$\)" <<<"$MEDIUM_LIST" || true)$'\n'
+      fi
+    fi
   done
   "${mpac[@]}" -Sw "${want[@]}" >/dev/null || die "could not download the packages for the medium"
   # %l: where pacman takes the file from, a file:// URL once it is in the cache or in the local repo

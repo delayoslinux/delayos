@@ -119,7 +119,12 @@ ISO에는 모든 제조사 드라이버가 들어 있고, 설치된 시스템은
 | NVIDIA Kepler 이하 | nouveau(470xx/390xx 드라이버는 Wayland를 지원하지 않음) |
 | NVIDIA 없음 | NVIDIA 패키지 제거(커널 업데이트마다 DKMS 빌드하지 않음) |
 
-- CachyOS와 달리 `linux-cachyos-nvidia-open`(미리 빌드된 모듈)을 쓰지 않고 DKMS를 유지합니다. `linux-delayos`, `linux-lts`, `linux-cachyos` 세 커널 모두에 모듈이 필요하기 때문입니다.
+- CachyOS와 달리 `linux-cachyos-nvidia-open`(미리 빌드된 모듈)을 쓰지 않고 DKMS를 유지합니다. 모듈은 헤더가 설치된 커널마다 만들어집니다:
+  `linux-delayos`(`linux-delayos-headers`는 기본 설치)와, NVIDIA PC에서는 예비 커널 `linux-lts`(설치할 때 USB의 `linux-lts-headers`,
+  이미 설치된 PC는 `delay-gpu-setup`이 같은 버전의 헤더를 설치). 다른 커널도 그 헤더가 있어야 모듈이 만들어집니다.
+  미리 빌드된 모듈은 Arch의 `nvidia-utils`가 올라갈 때마다 다시 만들어야 해서(그 전에는 업데이트가 막힘) 쓰지 않습니다.
+- Secure Boot를 켜도 DKMS 모듈은 로드됩니다(`linux-delayos`는 모듈 서명을 강제하지 않음, 커널에 "서명 없는 모듈" 표시만 남음). 안티치트 모드 커널은 미리 빌드된 서명 모듈을 씁니다.
+- NVIDIA Turing 노트북 GPU(GTX 16xx·RTX 20xx 모바일)는 `delay-gpu-setup`이 쓰지 않을 때 전원을 끄는 설정(`NVreg_DynamicPowerManagement=0x02`와 udev 규칙)을 넣습니다. Ampere 이후는 드라이버가 기본으로 합니다.
 - CPU 맞춤 패키지를 켜면 Mesa와 NVIDIA 패키지도 CachyOS 저장소 것으로 바뀝니다(저장소 순서가 Arch보다 위).
 - NVIDIA 설정은 그대로입니다: `nvidia_drm modeset=1 fbdev=1`, 셰이더 디스크 캐시 10GiB와 정리 안 함. 그 밖의 `__GL_*` 조정은 게임마다 결과가 달라 넣지 않았습니다.
 

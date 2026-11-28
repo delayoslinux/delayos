@@ -41,6 +41,11 @@ gimp optional
 ## ───────── 32-bit NVIDIA libraries (32-bit games; the live desktop is 64-bit) ─────────
 ## delay-gpu-setup expects them next to nvidia-utils on NVIDIA PCs and removes them elsewhere.
 lib32-nvidia-utils nvidia
+# Headers of the fallback kernel linux-lts: with them DKMS builds the NVIDIA module (and xpadneo) for
+# it as well, so linux-lts (Secure Boot off) starts with the NVIDIA driver instead of a bare
+# framebuffer (nvidia-utils blacklists nouveau). Not the kernel itself, which stays in the image.
+# build.sh leaves it out when its version is not the one of linux-lts in the image.
+linux-lts-headers nvidia
 
 ## ───────── Fonts for scripts beyond Latin/CJK ─────────
 noto-fonts-extra

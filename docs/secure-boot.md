@@ -109,7 +109,9 @@ Secure Boot가 켜진 채로 설치하면 설치 프로그램(Calamares의 `dela
 펌웨어 부팅 항목 "DelayOS"가 shim을 가리키게 합니다. 이 PC에 키가 이미 등록되어 있으면(`mokutil --test-key`) 등록 요청을 다시 넣지 않습니다.
 
 - 커널이 업데이트되면 pacman 훅(`95-delay-sb-kernel.hook`)이 서명된 이미지를 다시 `/boot`에 놓습니다.
-- 서명된 것은 `linux-delayos`뿐입니다. 예비 커널 `linux-lts`와 직접 설치한 커널은 Secure Boot를 켠 상태에서는 부팅되지 않습니다.
+- 서명된 것은 `linux-delayos`뿐입니다. 예비 커널 `linux-lts`와 직접 설치한 커널은 Secure Boot를 켠 상태에서는 부팅되지 않으므로,
+  Secure Boot가 켜져 있으면 부팅 메뉴("DelayOS 고급 옵션"과 "이전 상태로 부팅")에 나오지 않습니다. GRUB이 부팅할 때 판단하므로(`shim_lock`)
+  Secure Boot를 끄면 다시 나옵니다. Secure Boot를 켠 채로 쓸 예비 부팅은 "이전 상태로 부팅"의 `linux-delayos` 항목입니다.
 - Secure Boot를 **끈 채로** 설치한 PC는 예전처럼 서명 없는 GRUB으로 설치됩니다. 나중에 켜고 싶으면 `sudo delay-winsetup sb-setup`을 한 번 실행하세요
   (키가 등록되어 있지 않으면 다음 시작 때 파란 화면에서 `Enroll MOK` → `Continue` → `Yes` → 암호 `delayos` → `Reboot`).
 

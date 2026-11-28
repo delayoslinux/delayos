@@ -14,6 +14,7 @@
 #       - per snapshot one entry per kernel "이 상태로 부팅 (커널 …)" with the normal initramfs
 #         first and the fallback image after it; microcode images of the other CPU vendor dropped
 #       - "Loading ..." lines replaced by one Korean line
+#       - entries of an unsigned kernel image (linux-lts) only when Secure Boot is not verifying
 # Package files are never replaced: they are patched in place and patched again after updates.
 set -u
 export LC_ALL=C.UTF-8
@@ -61,8 +62,24 @@ snapshots() {
     AuthenticAMD|HygonGenuine) vendor=amd ;;
     GenuineIntel) vendor=intel ;;
   esac
+  # Secure Boot (the same rule as 10_delayos): GRUB started through shim only loads signed kernel
+  # images, so the snapshot entries of a kernel whose image in /boot carries no signature (Arch's
+  # linux-lts) are only shown when GRUB is not verifying (variable shim_lock unset). Without
+  # sbverify nothing is hidden.
+  local signed="" guard=0 k
+  if command -v sbverify >/dev/null 2>&1; then
+    guard=1
+    for k in /boot/vmlinuz-*; do
+      [[ -f $k ]] || continue
+      LC_ALL=C sbverify --list "$k" 2>/dev/null | grep -q '^signature [0-9]' && signed+=" ${k#/boot/vmlinuz-}"
+    done
+  fi
   tmp=$(mktemp "${file}.XXXXXX") || return 0
-  if awk -v vendor="$vendor" '
+  if awk -v vendor="$vendor" -v guard="$guard" -v signed="$signed " '
+    function kname(t,   k) {
+      k = t; sub(/^[ ]+/, "", k); sub(/ &.*$/, "", k); sub(/^vmlinuz-/, "", k)
+      return k
+    }
     function title(t,   k, fb) {
       # "  vmlinuz-linux-delayos & initramfs-linux-delayos-fallback.img & amd-ucode.img"
       k = t; sub(/^[ ]+/, "", k); sub(/ &.*$/, "", k); sub(/^vmlinuz-/, "", k)
@@ -72,6 +89,7 @@ snapshots() {
     function flush_entry() {
       if (!in_entry) return
       in_entry = 0
+      if (e_guard) ebuf = "\n    if [ \"x${shim_lock}\" != xy ]; then" ebuf "    fi\n"
       if (e_other) { n_other++; other[n_other] = ebuf }
       else if (e_fb) { n_fb++; fb[n_fb] = ebuf }
       else { n_norm++; norm[n_norm] = ebuf }
@@ -99,6 +117,7 @@ snapshots() {
       if (vendor == "amd" && $0 ~ /intel-ucode/) e_other = 1
       if (vendor == "intel" && $0 ~ /amd-ucode/) e_other = 1
       q1 = index($0, "\x27"); rest = substr($0, q1 + 1); q2 = index(rest, "\x27")
+      e_guard = (guard == 1 && index(signed, " " kname(substr(rest, 1, q2 - 1)) " ") == 0)
       ebuf = "\n" substr($0, 1, q1) title(substr(rest, 1, q2 - 1)) substr(rest, q2) "\n"
       next
     }
