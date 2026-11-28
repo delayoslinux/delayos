@@ -19,7 +19,7 @@
 param([ValidateSet('Agent', 'Launch', 'Return', 'Inventory', 'Probe', 'Cleanup')][string]$Mode = 'Agent')
 
 $ErrorActionPreference = 'Continue'
-$Version = '1.1'
+$Version = '1.2'
 $Base = Join-Path $env:ProgramData 'DelayOS\winboot'
 $EspRel = 'EFI\DelayOS\winboot'
 $TaskPath = '\DelayOS\'

@@ -151,6 +151,13 @@ class WinBoot(QObject):
         if self._action == "setup" or not st["helper"].get("installed"):
             self._helper(["install-helper"], self._on_installer)
             return
+        if wb.helper_outdated(st["helper"]) and self._action != "setup":
+            # helper 1.1 and older: its logon task often did not start the agent (the game never
+            # opened); the new installer goes to the ESP and the user runs it once in Windows
+            self._update = True
+            self._outdated = True
+            self._helper(["install-helper"], self._on_installer)
+            return
         need_ack = any(w["code"] == "bitlocker" for w in st.get("warnings", [])) and not self._cfg["bitlockerAck"]
         if self._plan:
             if not st["helper"].get("canInstall"):
@@ -192,6 +199,14 @@ class WinBoot(QObject):
             steps = ("Windows에서 할 일 (한 번만):\n1. 시작 버튼을 마우스 오른쪽 버튼으로 눌러 '터미널(관리자)'을 엽니다.\n"
                      "2. 다음 두 줄을 차례로 입력합니다.\n     mountvol S: /S\n     S:\\EFI\\DelayOS\\winboot\\setup.cmd")
         self._steps = steps
+        if self._update and getattr(self, "_outdated", False):
+            self._steps = steps.replace("(한 번만)", "(업데이트)")
+            self._set("firstuse", "Windows 연동 도우미를 업데이트해야 합니다",
+                      "Windows에 설치된 연동 도우미가 오래되어 Windows가 켜진 뒤 게임이 자동으로 시작되지 않을 수 있습니다. "
+                      "새 설치 파일을 준비해 두었습니다. 아래 버튼으로 Windows로 전환한 뒤 Windows에서 한 번 실행해 '다시 설치/업데이트'를 고르고, "
+                      "DelayOS로 돌아와 게임을 다시 누르세요.",
+                      self._warnings())
+            return
         if self._update:
             self._steps = steps.replace("(한 번만)", "(업데이트)")
             self._set("firstuse", "Windows 연동 도우미를 업데이트해야 합니다",

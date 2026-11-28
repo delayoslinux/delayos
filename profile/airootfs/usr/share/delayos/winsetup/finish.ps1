@@ -63,6 +63,18 @@ try {
 } catch { Write-Log "autologon: $_" }
 [void](Invoke-Quiet 'powercfg.exe /hibernate off')
 [void](Invoke-Quiet 'reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Power" /v HiberbootEnabled /t REG_DWORD /d 0 /f')
+# Boot options a custom image's own SetupComplete.cmd may have set (it runs just before this script):
+# "vsmlaunchtype auto" / "disableelamdrivers yes" made every later start of the hidden Windows stop at
+# "이 항목은 다시 부팅할 때까지 차단되는 시스템 기능이 필요하기 때문에 시작할 수 없습니다" (0xc0000189)
+# when started from DelayOS (VM test 2026.11.28, personal ISO; Secure Boot on and off). VBS/HVCI stay
+# on through the registry (specialize.cmd), the way Windows itself starts them; ELAM is what
+# anti-cheats expect anyway.
+foreach ($opt in 'vsmlaunchtype', 'disableelamdrivers') {
+    if ((Invoke-Quiet "bcdedit /enum {current} | findstr /i /c:$opt") -eq 0) {
+        $rc = Invoke-Quiet "bcdedit /deletevalue {current} $opt"
+        Write-Log "boot option $opt from the image removed (rc=$rc)"
+    }
+}
 
 # ---- 2. activation -----------------------------------------------------------------------------
 try {

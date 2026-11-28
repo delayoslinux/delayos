@@ -43,6 +43,10 @@ _CTRL = re.compile(r"[\x00-\x1f\x7f]")
 # data ever becomes an install request: the Windows helper downloads and starts installers.
 LAUNCHER_IDS = ("steam", "epic", "riot", "battlenet", "ea", "ubisoft")
 INSTALL_MIN_HELPER = (1, 1)             # agent.ps1 version that understands "type": "install"
+# helper 1.2: logon task starts PowerShell directly (1.1 used "conhost --headless", which the logon
+# trigger ended with 0x80070003 before the agent ran: the game never started). Older helpers are
+# asked to update before a switch.
+CURRENT_HELPER = (1, 2)
 URL_RE = re.compile(r"^https://[A-Za-z0-9.-]{4,100}/[A-Za-z0-9/_.~%?=&+-]{0,300}$")
 FILE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ._-]{0,60}\.(exe|msi)$")
 ARGS_RE = re.compile(r"^[A-Za-z0-9 /=_.:-]{0,100}$")
@@ -319,6 +323,10 @@ def helper_version(helper):
 
 def helper_can_install(helper):
     return helper_version(helper) >= INSTALL_MIN_HELPER
+
+
+def helper_outdated(helper):
+    return helper_version(helper) < CURRENT_HELPER
 
 
 def install_plan(kind, ident, home=None):

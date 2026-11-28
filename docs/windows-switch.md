@@ -187,6 +187,10 @@ Store의 Windows 게임 화면과 설치 확인 창은 이 PC의 **TPM 2.0 / Sec
 "Windows 연동 도우미를 업데이트해야 합니다" 안내를 띄웁니다. Windows에서 `DelayOS-Windows-연동.cmd`(또는 `setup.cmd`)를 다시 실행해
 `1`(다시 설치/업데이트)을 고르면 됩니다. 1.0 도우미는 설치 요청을 무시합니다(요청에 `launch` 항목이 없기 때문).
 
+현재 도우미는 **1.2**입니다. 1.1 이하의 로그온 작업(`conhost.exe --headless`로 시작)은 Windows가 켜진 직후 0x80070003으로 끝나
+게임이 자동으로 시작되지 않는 일이 있었습니다(2026.11.28 VM 테스트에서 매번). 1.2는 PowerShell을 숨긴 창으로 직접 시작하고(작업 폴더 지정),
+로그온 3초 뒤와 40초 뒤(안전망) 두 번 시도합니다. 1.1 이하가 설치된 PC에서 게임을 누르면 위와 같은 업데이트 안내가 먼저 나옵니다.
+
 ## 설정
 
 설정 › 앱 지원 › Windows 전환:
@@ -453,7 +457,7 @@ Microsoft 공식 Windows 11 이미지는 게임과 상관없는 앱과 백그라
 | 첫 실행 화면(OOBE)을 빼거나 바꾼 이미지 | 모든 이미지(Microsoft 공식 이미지 포함)에 응답 파일의 `SkipMachineOOBE`/`SkipUserOOBE`로 첫 실행 화면을 통째로 건너뜁니다(빠진 OOBE에서 "왜 PC가 다시 시작되었나요?"로 멈추는 일도 없음, 첫 설정 중 "업데이트 확인 중" 화면도 없음). 계정은 응답 파일이 만듭니다 |
 | Windows PE에 한국어 콘솔 글꼴(굴림체, `gulim.ttc`)이 없는 ISO | 설치 중 검은 화면의 진행 문구가 영어로 나옵니다(한글이 빈 네모로 보이는 것을 피함). 맑은 고딕만 들어 있는 설치 환경도 여기에 해당합니다(콘솔 창은 굴림체로 그립니다) |
 | 이미지 **안에** 들어 있는 응답 파일 (`Windows\Panther\Unattend\`, `Windows\Panther\unattend.xml`, `Windows\System32\Sysprep\unattend.xml`, `C:\unattend.xml`, 레지스트리의 `Setup\UnattendFile`) | Windows가 DelayOS의 응답 파일보다 먼저 읽을 수 있으므로 `*.iso-bak`으로 이름을 바꿔 **옆에 보관**하고 DelayOS의 응답 파일(계정 `DelayOS`, 자동 로그인, 연동 도우미)이 쓰이게 합니다 |
-| 이미지의 `SetupComplete.cmd`, `OOBE.cmd`, 레지스트리에 미리 넣어 둔 설정, 미리 설치된 프로그램 | **그대로 동작합니다.** 이미지 고유의 설정과 DelayOS의 설정이 함께 적용됩니다 |
+| 이미지의 `SetupComplete.cmd`, `OOBE.cmd`, 레지스트리에 미리 넣어 둔 설정, 미리 설치된 프로그램 | **그대로 동작합니다.** 이미지 고유의 설정과 DelayOS의 설정이 함께 적용됩니다. 예외: 부팅 옵션 `vsmlaunchtype`과 `disableelamdrivers`는 첫 로그인 때 `finish.ps1`이 지웁니다. 이 옵션이 있으면 DelayOS에서 Windows로 전환할 때마다 "다시 부팅할 때까지 차단되는 시스템 기능이 필요" (0xc0000189)로 멈췄습니다(2026.11.28 VM 테스트, Secure Boot 켬/끔 모두). VBS/메모리 무결성은 레지스트리 설정으로 그대로 켜집니다 |
 | PowerShell 모듈, Defender, 정품 인증 WMI 등이 빠진 이미지 | `finish.ps1`과 연동 도우미는 단계마다 따로 실패를 넘깁니다(예: 작업 등록은 `schtasks.exe`로 대체). 건너뛴 단계는 `done.json`의 `skipped`와 `delay-winsetup status`에 나옵니다. 연동 도우미만 설치되면 성공으로 봅니다 |
 | PowerShell 자체가 없는 이미지, 64비트가 아닌 이미지 | 준비 단계에서 거부합니다 |
 | 한국어가 아닌 이미지 | 설치는 됩니다. 부팅 파일 언어와 표시 언어는 이미지의 것을 따릅니다 |
