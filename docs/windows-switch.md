@@ -282,9 +282,12 @@ Windows로 가는 길은 시작 메뉴의 Windows 게임(= 위의 Windows 전환
 ## 솔직한 설명
 
 - 가상 머신이 아니라 **진짜 Windows 11**을 별도 파티션에 설치합니다. 그래서 커널 안티치트 게임이 실행됩니다.
-- 디스크 공간을 씁니다: Windows 파티션(기본 100GB, 최소 64GB) + 설치하는 동안만 쓰는 임시 파티션 10GB(끝나면 DelayOS로 되돌림).
-- Windows 설치 파일(약 6~7GB)은 **Microsoft 공식 서버에서만** 내려받습니다(microsoft.com의 소프트웨어 다운로드 API, 한국어 64비트).
-  Microsoft가 공개한 SHA-256과 일치하는지 확인하고, 다르면 버립니다. 비공식 미러는 쓰지 않습니다.
+- 디스크 공간을 씁니다: Windows 파티션(기본 100GB, 최소 64GB) + 설치하는 동안만 쓰는 임시 파티션 2GB(끝나면 DelayOS로 되돌림).
+- Windows 설치 파일(약 8GB)은 **Microsoft 공식 서버에서만** 내려받습니다(microsoft.com의 소프트웨어 다운로드 API, 한국어 64비트 ISO,
+  `software.download.prss.microsoft.com`). Microsoft가 공개한 SHA-256과 일치하는지 확인하고, 다르면 버립니다. 비공식 미러는 쓰지 않고,
+  공개 ISO에는 Windows가 들어 있지 않습니다.
+- Windows는 **DelayOS를 설치하는 동안 함께 설치**됩니다. 다운로드는 설치 프로그램에서 옵션을 켜는 순간 시작되고, Windows 이미지는
+  DelayOS 파일이 복사되는 동안 Linux에서 바로 Windows 파티션에 풀립니다(wimlib). 다시 시작한 뒤에는 Windows 첫 설정만 한 번 자동으로 진행됩니다.
 - 전환은 여전히 재시작입니다(갈 때 한 번, 올 때 한 번). 메인보드 로고는 숨길 수 없습니다.
 - Windows 라이선스는 DelayOS가 주지 않습니다. 아래 "정품 인증"을 읽어 주세요.
 
@@ -294,7 +297,7 @@ Windows로 가는 길은 시작 메뉴의 Windows 게임(= 위의 Windows 전환
 |---|---|
 | UEFI 부팅 | 레거시 BIOS에서는 설치하지 않습니다 |
 | TPM 2.0 (`/sys/class/tpm/tpm0`, `tpm_version_major` = 2) | Windows 11과 Vanguard(발로란트)의 요구 사항. 없으면 옵션을 켤 수 없습니다. BIOS에서 fTPM/PTT를 켜세요 |
-| GPT 디스크, Windows + 10GB + DelayOS 20GB 이상의 공간 | |
+| GPT 디스크, Windows + 2GB + DelayOS 20GB 이상의 공간 (설치 페이지는 EFI·복구 파티션 몫으로 4GB를 더 뺍니다. 고른 크기가 들어가지 않으면 들어가는 만큼으로 줄입니다) | |
 | 인터넷 (또는 직접 가지고 있는 Windows ISO, 아래 "직접 가지고 있는 Windows ISO 쓰기") | 설치 파일 다운로드 |
 | 디스크 암호화(LUKS)를 쓰지 않는 설치 | 암호화된 설치에서는 이 옵션을 건너뜁니다 |
 | **Secure Boot** | 발로란트(Vanguard)는 Windows 11에서 Secure Boot가 **켜져 있어야** 실행됩니다. 아래 "Secure Boot" 참고 |
@@ -324,16 +327,41 @@ DelayOS는 KMS 에뮬레이터나 인증 우회 도구를 쓰지 않으며 앞�
 
 1. 설치 프로그램 › 소프트웨어 단계 다음의 **"Windows 게임도 하시나요?"** 에서 스위치를 켭니다(기본은 끔).
    Windows에 줄 공간, 에디션(Home/Pro, 한국어), 선택 사항인 제품 키, 게이밍 정리(기본 켬), 직접 가지고 있는 ISO 경로를 정합니다.
-2. "지금 설치"를 누르면 DelayOS가 평소처럼 설치되고, 그 과정에서
-   - 새로 만든(아직 비어 있는) DelayOS 파티션의 **끝부분**을 줄여 `DelayOS-WinSetup`(FAT32, 10GB)과 `DelayOS-Windows` 파티션을 만들고,
-   - Windows 11 ISO를 내려받아 임시 파티션에 풀고(4GB가 넘는 `install.wim`은 wimlib으로 나눔), 자동 설치 스크립트를 넣고,
-   - 다음 한 번만 Windows 설치 환경으로 부팅하도록 지정합니다(펌웨어 항목 "DelayOS Windows Setup" + `BootNext`).
-3. 마지막 화면: "다시 시작하면 Windows 게임 지원을 자동으로 준비합니다 (약 20~40분, 컴퓨터를 끄지 마세요)".
-4. 다시 시작하면 검은 화면에 진행 상황이 나옵니다(Windows PE). 묻는 것은 없습니다. 이미지 적용 → 재시작 →
-   (DelayOS가 잠깐 켜졌다가 스스로 Windows로 넘김) → Windows가 장치를 준비하고 재시작 → `DelayOS` 계정으로 자동 로그인 →
-   연동 도우미 설치 → DelayOS로 재시작. 중간에 DelayOS 시작 화면이 한두 번 잠깐 보이는 것은 정상입니다.
+   스위치를 켜는 순간 **Windows 11 ISO 다운로드가 시작됩니다**(`delay-winsetup prefetchd`, 설치 프로그램과 함께 시작되어 127.0.0.1에서만 듣는
+   작은 도우미). 페이지에 "미리 받는 중… x / y GB"가 보이고, 사용자가 나머지 단계를 고르는 동안 계속 받습니다. 아직 디스크가 준비되지 않았으므로
+   처음 일부(메모리에 여유가 있는 만큼, 최대 4GB)는 메모리에 받고, 설치가 시작되어 새 DelayOS 파티션이 마운트되면 그 안
+   (`/var/cache/delayos/winsetup`)으로 옮겨 이어 받습니다. 스위치를 다시 끄면 받던 것을 버립니다. 인터넷이 없으면 페이지가 그렇게 알려 줍니다.
+2. "지금 설치"를 누르면 DelayOS가 평소처럼 설치되고, 그와 **동시에**
+   - 새로 만든(아직 비어 있는) DelayOS 파티션의 **끝부분**을 줄여 `DelayOS-WinSetup`(FAT32, 2GB)과 `DelayOS-Windows` 파티션을 만들고,
+   - 다운로드가 끝나면 SHA-256을 확인하고, 고른 에디션의 이미지를 **Linux에서 바로** Windows 파티션에 적용합니다
+     (`mkntfs` + `wimlib-imagex apply`, NTFS-3G 방식, 낮은 I/O 우선순위). Windows 설치 프로그램의 복사 단계(DISM)를 거치지 않습니다.
+   - 임시 파티션에는 Windows 부팅 파일과 짧은 Windows PE 단계(부팅 파일 쓰기만)를 위한 `boot.wim`만 넣고, 자동 설치 파일을 넣고,
+   - 다음 한 번만 그 Windows PE로 부팅하도록 지정합니다(펌웨어 항목 "DelayOS Windows Setup" + `BootNext`).
+   설치 진행 화면에는 "Windows 11 다운로드 중… (약 n분 남음)", "Windows를 설치하는 중… x / y GB"가 나옵니다. 다운로드가 DelayOS보다 먼저 끝나면
+   설치 시간은 Windows를 켜지 않았을 때와 거의 같습니다(아래 측정).
+   **인터넷이 느릴 때**: DelayOS 설치가 끝났는데 남은 다운로드가 15분보다 오래 걸릴 것 같으면 기다리지 않습니다. 받던 파일은 새 시스템에
+   남고, 설치된 DelayOS가 `delay-winsetup-bg.service`(가장 낮은 CPU/디스크 우선순위)로 이어 받아 Windows를 적용하고, 끝나면 알림을 띄웁니다.
+   그다음 다시 시작할 때 아래 4번의 첫 설정이 진행됩니다.
+3. 마지막 화면: "Windows는 이미 설치되었습니다. 다시 시작하면 Windows 첫 설정이 자동으로 한 번 진행되고(몇 분, 아무것도 누르지 않아도 됩니다) DelayOS가 시작됩니다."
+4. 다시 시작하면 한 번만 자동으로: Windows PE(부팅 파일 쓰기, 1초) → DelayOS가 잠깐 켜졌다가 스스로 Windows로 넘김 →
+   Windows 로고와 "장치를 준비하는 중"(Windows 첫 설정, 첫 실행 화면은 모두 건너뜀) → `DelayOS` 계정으로 자동 로그인 →
+   연동 도우미 설치와 게이밍 정리(약 20초, 이때 Windows 바탕 화면이 잠깐 보입니다) → DelayOS로 재시작. 묻는 것은 없습니다.
 5. DelayOS가 켜질 때 `delay-winsetup-finalize.service`가 임시 파티션을 지워 DelayOS에 돌려주고, 설치용 부팅 항목을 지우고,
    GRUB/systemd-boot 메뉴에서 Windows를 숨깁니다. "Windows Boot Manager" 펌웨어 항목은 Windows 전환이 쓰므로 남깁니다.
+   그 뒤 첫 게임 전환부터는 바로 Windows로 갑니다(첫 설정이 이미 끝남).
+
+측정 (VM, 2026.11.28 공개 ISO + 이 변경, Secure Boot 켬, 4 vCPU, 6GB, SATA SSD, 다운로드 약 60MB/s):
+
+| 단계 | 시간 | 사용자가 기다리는가 |
+|---|---|---|
+| 옵션을 켠 뒤 다운로드 8.1GB + SHA-256 | 2분 33초 (페이지를 고르는 동안 시작, DelayOS 복사와 겹침) | 아니요 (설치와 동시에) |
+| Windows 이미지 적용(wimlib) + 부팅 파일 준비 | 1분 6초 (DelayOS 설치 작업과 겹침) | 아니요 |
+| "지금 설치" → 설치 완료, Windows 켬 | 3분 19초 | 예 |
+| "지금 설치" → 설치 완료, Windows 끔 | (아래 보고서 참고) | 예 |
+| 다시 시작 → Windows 첫 설정 → DelayOS 로그인 화면 | 4분 16초 (그중 Windows 쪽 약 2분 40초) | 예, 한 번만 |
+| 이전 방식(ISO를 설치 끝에 받음, Windows PE에서 DISM, OOBE 페이지) | 설치 +4분 20초, 다시 시작 뒤 9분 | |
+| 게임 전환(클릭 → Windows에서 게임 창) | 약 30초 | 예 |
+| 게임 종료 → DelayOS | 약 40초(카운트다운 포함) | 예 |
 
 설치되는 Windows의 설정:
 
@@ -417,12 +445,12 @@ Microsoft 공식 Windows 11 이미지는 게임과 상관없는 앱과 백그라
 
 | 상황 | 처리 |
 |---|---|
-| `install.wim` / `install.esd` / 이미 나뉜 `install.swm` | 모두 지원. 4GB가 넘는 `install.wim`은 나누고, 4GB가 넘는 `install.esd`(나눌 수 없음)나 준비 파티션에 다 들어가지 않는 ISO는 설치할 이미지 하나만 임시로 내보내서 씁니다 |
+| `install.wim` / `install.esd` / 이미 나뉜 `install.swm` | 모두 지원. 고른 이미지를 ISO에서 바로 Windows 파티션에 적용하므로(wimlib, 나뉜 파일은 `--ref`) 파일 크기 제한이나 임시 복사가 없습니다 |
 | 이미지가 하나뿐이거나 에디션 이름이 다른 ISO | 고른 에디션(Home/Pro)의 `EDITIONID`가 있으면 그것, 없고 이미지가 하나뿐이면 그 이미지, 그다음 이미지 이름으로 고릅니다. 직접 고르려면 `--index <번호>` 또는 `--image-name <이름>`. 고르지 못하면 들어 있는 이미지 목록을 보여 주고 멈춥니다 |
 | 에디션이 Home/Pro가 아닌 이미지 | 자동 설치 파일에 설치용 일반 키를 넣지 않습니다(다른 에디션의 키를 넣으면 Windows 설치가 실패하므로). 이미지에 들어 있는 키/에디션 그대로 설치됩니다 |
 | ISO에 들어 있는 `autounattend.xml`, `sources\$OEM$` | 쓰지 않습니다. DelayOS는 Windows 설치 프로그램(setup.exe)을 실행하지 않고 이미지를 직접 적용하기 때문입니다 |
 | ISO의 설치 환경(Windows PE)이 **자체 설치 프로그램**을 띄우도록 바뀐 경우 (`winpeshl.exe`를 바꿔치기했거나 레지스트리의 `Setup\CmdLine`을 바꾼 ISO) | 그대로 두면 DelayOS 스크립트 대신 그 설치 프로그램이 실행되어 디스크를 직접 나누려고 할 수 있습니다. DelayOS는 준비 단계에서 부팅 이미지를 검사해, 표준 셸(1MB 미만의 `winpeshl.exe`)이 아니면 부팅 이미지 레지스트리의 `Setup\CmdLine`을 제자리에서 `cmd /c d.cmd`(DelayOS 스크립트)로 바꿉니다. 바꿀 수 없으면 그 ISO를 **거부**합니다(디스크는 건드리지 않음) |
-| 첫 실행 화면(OOBE)을 빼거나 바꾼 이미지 | 확인되지 않은 이미지에는 응답 파일에 `SkipMachineOOBE`/`SkipUserOOBE`를 넣어 첫 실행 화면을 통째로 건너뜁니다(없으면 "왜 PC가 다시 시작되었나요?" 화면에서 멈춤). 계정은 응답 파일이 만듭니다. Microsoft 공식 이미지에는 넣지 않습니다 |
+| 첫 실행 화면(OOBE)을 빼거나 바꾼 이미지 | 모든 이미지(Microsoft 공식 이미지 포함)에 응답 파일의 `SkipMachineOOBE`/`SkipUserOOBE`로 첫 실행 화면을 통째로 건너뜁니다(빠진 OOBE에서 "왜 PC가 다시 시작되었나요?"로 멈추는 일도 없음, 첫 설정 중 "업데이트 확인 중" 화면도 없음). 계정은 응답 파일이 만듭니다 |
 | Windows PE에 한국어 콘솔 글꼴(굴림체, `gulim.ttc`)이 없는 ISO | 설치 중 검은 화면의 진행 문구가 영어로 나옵니다(한글이 빈 네모로 보이는 것을 피함). 맑은 고딕만 들어 있는 설치 환경도 여기에 해당합니다(콘솔 창은 굴림체로 그립니다) |
 | 이미지 **안에** 들어 있는 응답 파일 (`Windows\Panther\Unattend\`, `Windows\Panther\unattend.xml`, `Windows\System32\Sysprep\unattend.xml`, `C:\unattend.xml`, 레지스트리의 `Setup\UnattendFile`) | Windows가 DelayOS의 응답 파일보다 먼저 읽을 수 있으므로 `*.iso-bak`으로 이름을 바꿔 **옆에 보관**하고 DelayOS의 응답 파일(계정 `DelayOS`, 자동 로그인, 연동 도우미)이 쓰이게 합니다 |
 | 이미지의 `SetupComplete.cmd`, `OOBE.cmd`, 레지스트리에 미리 넣어 둔 설정, 미리 설치된 프로그램 | **그대로 동작합니다.** 이미지 고유의 설정과 DelayOS의 설정이 함께 적용됩니다 |
@@ -486,7 +514,7 @@ Secure Boot는 PC 전체에 하나뿐인 펌웨어 설정입니다. 발로란트
   `Enroll MOK` → `Continue` → `Yes` → 암호 **`delayos`** 입력 → `Reboot`. (10초 안에 아무 키나 눌러야 합니다. 놓쳤으면
   `sudo delay-winsetup sb-setup` 후 다시 시작.) 그다음 BIOS에서 Secure Boot를 켜세요. 등록 전에 Secure Boot를 켜면 DelayOS가
   시작되지 않습니다. 켠 뒤에는:
-  - `linux-delayos`만 부팅됩니다. 예비 커널 `linux-lts`와 직접 설치한 커널은 서명이 없어 부팅되지 않습니다.
+  - `linux-delayos`만 부팅됩니다. 예비 커널 `linux-lts`와 직접 설치한 커널은 서명이 없어 부팅되지 않으므로 부팅 메뉴에서 숨겨집니다(Secure Boot를 끄면 다시 나옴).
   - 서명되지 않은 모듈(NVIDIA DKMS 등)은 그대로 로드됩니다(일반 커널은 잠금 모드를 강제하지 않음).
 - **Secure Boot 미지원 빌드**: 설치 프로그램에 "Secure Boot 미지원 빌드"라고 나옵니다. 설치는 되지만 Secure Boot를 켜면 DelayOS가
   부팅되지 않으므로 꺼 둔 채 써야 하고, 그러면 **발로란트는 Windows 11에서 실행을 거부합니다**(Vanguard 오류 VAN9001/9003 등).
@@ -504,7 +532,8 @@ Linux에서 EAC v2 게임을 하려면 `sudo mokutil --delete /usr/share/delayos
 - DelayOS 루트 파티션이 있는 디스크만, 그 파티션에서 방금 떼어 낸 공간만 사용합니다. 다른 디스크와 기존 파티션은 건드리지 않습니다.
   이후 단계는 파티션 GUID와 이름(`DelayOS-WinSetup`, `DelayOS-Windows`)이 모두 맞을 때만 진행합니다.
 - Windows PE 쪽 스크립트는 이번 설치의 무작위 ID가 적힌 표식 파일이 있는 볼륨 하나만 포맷하고, 같은 ID가 있는 EFI 파티션에만 부팅 파일을 씁니다.
-  Windows 설치 프로그램의 디스크 선택 기능은 쓰지 않습니다(DISM으로 이미지를 적용).
+  이미지가 이미 적용되어 있으면(보통: DelayOS 설치 중에 wimlib으로 적용) 포맷하지 않고 응답 파일과 부팅 파일만 씁니다.
+  Windows 설치 프로그램의 디스크 선택 기능은 쓰지 않습니다.
 - DelayOS는 부팅 순서의 첫 번째로 남습니다(Windows 부팅 항목은 DelayOS가 맨 뒤에 추가). 설치 중에 PC가 다시 시작될 때마다 DelayOS의
   `delay-winsetup-finalize.service`가 로그인 화면이 뜨기 전에 "다음 한 번만 Windows로"(`BootNext`, Windows 전환과 같은 방식)를 지정하고
   바로 다시 시작합니다. 이 넘겨주기는 최대 6번까지만 하므로, Windows가 끝내지 못하면 **DelayOS가 켜진 채로 멈춥니다.**
@@ -521,7 +550,7 @@ Linux에서 EAC v2 게임을 하려면 `sudo mokutil --delete /usr/share/delayos
 
 | 경로 | 역할 |
 |---|---|
-| `/usr/local/bin/delay-winsetup` | 전체 로직(Python 표준 라이브러리). `probe`, `parts`, `stage`, `finalize`, `retry`, `remove`, `status`, `sb-setup`, `--dry-run` |
+| `/usr/local/bin/delay-winsetup` | 전체 로직(Python 표준 라이브러리). `probe`, `parts`, `prefetchd`(설치 중 다운로드·적용), `stage`, `finalize`, `background`, `retry`, `remove`, `status`, `sb-setup`, `--dry-run` |
 | `/etc/calamares/branding/delayos/wingames.qml`, `modules/wingames.conf` | 설치 프로그램 페이지 (`notesqml@wingames`) |
 | `/usr/lib/calamares/modules/delayos_winparts`, `delayos_winsetup` | 설치 단계(파티션 직후 / 부트로더 직후) |
 | `/usr/share/delayos/winsetup/` | Windows 쪽 파일: `install.cmd.in`(Windows PE), `unattend.xml.in`, `specialize.cmd`, `finish.ps1`, `cleanup.ps1`(게이밍 정리), `cleanup-undo.cmd`, `winpeshl.ini` 등 |

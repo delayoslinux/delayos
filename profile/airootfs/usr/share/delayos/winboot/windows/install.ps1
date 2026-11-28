@@ -60,14 +60,25 @@ function New-TaskXml([string]$mode, [bool]$elevated, [bool]$triggers, [string]$u
     # full paths: at the first seconds of a logon the task must not depend on the search path
     # (VM test: one logon in ten ended with 0x80070003 "path not found" before agent.ps1 ran)
     $sys = Join-Path $env:SystemRoot 'System32'
-    $arguments = '--headless {0} -NoProfile -ExecutionPolicy Bypass -File "{1}" -Mode {2}' -f (Join-Path $sys 'WindowsPowerShell\v1.0\powershell.exe'), (Join-Path $Base 'agent.ps1'), $mode
+    # PowerShell directly (hidden window) with an explicit working folder. "conhost.exe --headless"
+    # as the program ended within 20 ms with 0x80070003 when started by the logon trigger, on every
+    # switch in the VM test of 2026.11.28 (Task Scheduler event 201); the same task started by hand
+    # a minute later worked.
+    $arguments = '-NoLogo -NonInteractive -WindowStyle Hidden -NoProfile -ExecutionPolicy Bypass -File "{0}" -Mode {1}' -f (Join-Path $Base 'agent.ps1'), $mode
+    $program = Join-Path $sys 'WindowsPowerShell\v1.0\powershell.exe'
     # the logon task is started again (after a minute, up to three times) if it could not start
     $restart = ''
     if ($triggers) { $restart = '<RestartOnFailure><Interval>PT1M</Interval><Count>3</Count></RestartOnFailure>' }
     $query = "<QueryList><Query Id=`"0`" Path=`"System`"><Select Path=`"System`">*[System[Provider[@Name='Microsoft-Windows-Power-Troubleshooter'] and (EventID=1)]]</Select></Query></QueryList>"
     $trig = '<Triggers />'
     if ($triggers) {
-        $trig = '<Triggers><LogonTrigger><Enabled>true</Enabled><UserId>' + (& $e $user) + '</UserId></LogonTrigger>' +
+        # Two logon triggers: after 3 s and, as a safety net, after 40 s (IgnoreNew: the second one
+        # does nothing while the first still runs; with no request the agent ends at once). VM test
+        # 2026.11.28: the start right at the logon ended with 0x80070003 before agent.ps1 ran, on the
+        # first switch after the installation (the game did not start; a manual start of the same
+        # task worked at once).
+        $lt = '<LogonTrigger><Enabled>true</Enabled><UserId>' + (& $e $user) + '</UserId><Delay>'
+        $trig = '<Triggers>' + $lt + 'PT3S</Delay></LogonTrigger>' + $lt + 'PT40S</Delay></LogonTrigger>' +
                 '<EventTrigger><Enabled>true</Enabled><Subscription>' + (& $e $query) + '</Subscription></EventTrigger></Triggers>'
     }
     $level = 'LeastPrivilege'
@@ -94,7 +105,7 @@ function New-TaskXml([string]$mode, [bool]$elevated, [bool]$triggers, [string]$u
         '<ExecutionTimeLimit>PT0S</ExecutionTimeLimit>'
         '<Priority>4</Priority>'
         '</Settings>'
-        '<Actions Context="Author"><Exec><Command>' + (& $e (Join-Path $sys 'conhost.exe')) + '</Command><Arguments>' + (& $e $arguments) + '</Arguments></Exec></Actions>'
+        '<Actions Context="Author"><Exec><Command>' + (& $e $program) + '</Command><Arguments>' + (& $e $arguments) + '</Arguments><WorkingDirectory>' + (& $e $Base) + '</WorkingDirectory></Exec></Actions>'
         '</Task>'
     ) -join "`n"
 }

@@ -48,14 +48,85 @@ Rectangle {
         if (known) for (var i = 0; i < f.disks.length; i++) if (!f.disks[i].removable && f.disks[i].size_gb > best) best = f.disks[i].size_gb
         return best
     }
-    readonly property int maxGb: known && bestDisk > 0 ? Math.max(64, Math.min(500, Math.floor(bestDisk - stageGb - minRootGb - 2))) : 500
+    // other partitions on the disk: EFI (0.5 GB) + "DelayOS 복구" (2 GB) + alignment
+    readonly property int otherGb: 4
+    readonly property int maxGb: known && bestDisk > 0 ? Math.max(64, Math.min(500, Math.floor(bestDisk - stageGb - minRootGb - otherGb))) : 500
     // reasons that make the option impossible on this PC
     readonly property string blocker: {
         if (!known) return ""
         if (!f.uefi) return "이 PC는 UEFI 방식으로 부팅되지 않아 이 기능을 설치할 수 없습니다."
         if (!f.tpm_ok) return "TPM 2.0을 찾지 못했습니다. Windows 11과 Vanguard(발로란트)에 필요합니다. BIOS에서 TPM(fTPM 또는 PTT)을 켠 뒤 다시 설치를 시작하세요."
-        if (bestDisk > 0 && bestDisk < 64 + stageGb + minRootGb + 2) return "디스크가 너무 작습니다. Windows 64GB + 설치 파일 " + stageGb + "GB + DelayOS " + minRootGb + "GB 이상이 필요합니다."
+        if (bestDisk > 0 && bestDisk < 64 + stageGb + minRootGb + otherGb) return "디스크가 너무 작습니다. Windows 64GB + 설치 파일 " + stageGb + "GB + DelayOS " + minRootGb + "GB + 부팅·복구 파티션 " + otherGb + "GB, 모두 " + (64 + stageGb + minRootGb + otherGb) + "GB 이상인 디스크가 필요합니다(가장 큰 디스크: " + bestDisk + "GB)."
         if (!f.tools["wimlib-imagex"] || !f.tools["sgdisk"]) return "이 설치 미디어에는 Windows 설치 도구가 들어 있지 않습니다."
+        return ""
+    }
+
+    // Internet reachability for the automatic download (no ISO given): -1 unknown, 0 offline, 1 online.
+    // Only a hint on this page; delay-winsetup decides (and says "no internet" itself) at install time.
+    property int net: -1
+    property var netReq: null
+    function checkNet() {
+        if (netReq) return
+        var x = new XMLHttpRequest()
+        netReq = x
+        x.onreadystatechange = function() {
+            if (x.readyState !== XMLHttpRequest.DONE || page.netReq !== x) return
+            netTimeout.stop()
+            page.net = x.status > 0 ? 1 : 0
+            page.netReq = null
+        }
+        x.open("HEAD", "https://www.microsoft.com/")
+        x.send()
+        netTimeout.restart()
+    }
+    Timer {
+        id: netTimeout; interval: 8000
+        onTriggered: { var x = page.netReq; page.netReq = null; page.net = 0; if (x) x.abort() }
+    }
+    Timer { interval: 10000; repeat: true; running: page.enable && isoField.text.trim() === ""; onTriggered: page.checkNet() }
+
+    // The official download starts as soon as the option is on (delay-winsetup prefetchd, started
+    // next to Calamares on 127.0.0.1:47811): it runs while the user is still on the next pages and
+    // while DelayOS is copied. No daemon = nothing shown; the installation then downloads at the end.
+    readonly property string pfUrl: "http://127.0.0.1:47811"
+    property var pf: null
+    function pfPost(path) {
+        var x = new XMLHttpRequest()
+        x.onreadystatechange = function() {
+            if (x.readyState === XMLHttpRequest.DONE && x.status === 200) {
+                try { page.pf = JSON.parse(x.responseText) } catch (e) {}
+            }
+        }
+        x.open("POST", pfUrl + path)
+        x.send("{}")
+    }
+    function pfPoll() {
+        var x = new XMLHttpRequest()
+        x.onreadystatechange = function() {
+            if (x.readyState !== XMLHttpRequest.DONE) return
+            if (x.status === 200) { try { page.pf = JSON.parse(x.responseText) } catch (e) {} }
+            else page.pf = null
+        }
+        x.open("GET", pfUrl + "/status")
+        x.send()
+    }
+    function pfSync() {
+        if (enable && blocker === "" && isoField.text.trim() === "") pfPost("/download")
+        else if (!enable) pfPost("/cancel")
+    }
+    Timer { interval: 2000; repeat: true; running: page.enable; triggeredOnStart: true; onTriggered: page.pfPoll() }
+    readonly property string pfText: {
+        if (!enable || isoField.text.trim() !== "") return ""
+        if (page.net === 0 && !(pf && (pf.state === "verifying" || pf.state === "downloaded")))
+            return "인터넷에 연결되어 있지 않아 Windows 11 설치 파일을 받을 수 없습니다. 인터넷에 연결하면 이어서 받습니다. 연결할 수 없으면 아래에 Windows ISO 경로를 적거나, 이 옵션을 끄고 설치한 뒤 나중에 설치하세요."
+        if (!pf) return ""
+        var gb = function(b) { return (b / 1073741824).toFixed(1) }
+        if (pf.state === "downloading" || pf.state === "waiting")
+            return "Windows 11 설치 파일을 Microsoft에서 미리 받는 중입니다: " + gb(pf.done) + " / " + gb(pf.total) + " GB. 받는 동안 다음 단계로 진행하세요. 설치하는 동안 계속 받고, 받은 대로 DelayOS와 함께 설치합니다."
+        if (pf.state === "resolving") return "Microsoft에서 Windows 11 다운로드 주소를 확인하는 중…"
+        if (pf.state === "retrying") return "인터넷 연결을 기다리는 중입니다. 연결되면 Windows 11 설치 파일을 이어서 받습니다."
+        if (pf.state === "verifying" || pf.state === "downloaded") return "Windows 11 설치 파일을 모두 받았습니다(Microsoft 공식 파일, SHA-256 확인)."
+        if (pf.state === "error") return pf.error || ""
         return ""
     }
 
@@ -70,7 +141,7 @@ Rectangle {
         Global.insert("delayos_win_cleanup", !cleanup ? "off" : ((cleanupCustom && isoField.text.trim() !== "") ? "on" : "auto"))
     }
     Component.onCompleted: { applyBundled(); publish() }
-    onEnableChanged: publish()
+    onEnableChanged: { publish(); if (enable) checkNet(); pfSync() }
     onSizeGbChanged: publish()
     onEditionChanged: publish()
     onCleanupChanged: publish()
@@ -110,7 +181,7 @@ Rectangle {
                 Column {
                     x: 16; anchors.verticalCenter: parent.verticalCenter; spacing: 3
                     Text { text: "Windows 게임 지원 설치"; color: ts.text1; font.family: ts.font; font.pixelSize: 14; font.weight: Font.DemiBold }
-                    Text { text: page.bundledIso !== "" ? "이 USB에 들어 있는 Windows ISO를 씁니다(다운로드 없음). 다시 시작한 뒤 20~40분 더 걸립니다." : "Windows 11을 Microsoft에서 받거나(약 6~9GB) 가진 ISO를 씁니다. 다시 시작한 뒤 20~40분 더 걸립니다."; color: ts.text2; font.family: ts.font; font.pixelSize: 12 }
+                    Text { text: page.bundledIso !== "" ? "이 USB의 Windows ISO로 DelayOS와 함께 설치합니다(다운로드 없음)." : "Windows 11을 Microsoft에서 받아(약 6~9GB) DelayOS와 함께 설치합니다."; color: ts.text2; font.family: ts.font; font.pixelSize: 12 }
                 }
                 Rectangle {
                     id: tog
@@ -137,6 +208,11 @@ Rectangle {
                 visible: page.blocker !== ""
                 width: parent.width; wrapMode: Text.WordWrap
                 text: page.blocker; color: "#F2A65A"; font.family: ts.font; font.pixelSize: 13
+            }
+            Text {
+                visible: page.pfText !== ""
+                width: parent.width; wrapMode: Text.WordWrap
+                text: page.pfText; color: (page.pf && page.pf.state === "error") || page.net === 0 ? "#F2A65A" : ts.text2; font.family: ts.font; font.pixelSize: 12
             }
             Text {
                 visible: page.known && f.existing_windows && page.blocker === ""
@@ -370,6 +446,8 @@ Rectangle {
             return c
         }
         c.push({ ok: true, text: "UEFI 부팅, TPM 2.0" + (f.tpm_bypass ? " (테스트: TPM 확인 생략)" : "") + " 확인됨." })
+        if (page.net === 0 && isoField.text.trim() === "")
+            c.push({ ok: false, text: "인터넷에 연결되어 있지 않습니다. Windows 설치 파일(약 6~9GB)은 설치하는 동안 Microsoft에서 받으므로 지금 인터넷에 연결하세요. 연결할 수 없으면 아래에 Windows ISO 파일 경로를 적으세요. 이대로 설치하면 DelayOS만 설치되고, Windows 게임 지원은 나중에 인터넷에 연결한 뒤 터미널에서 sudo delay-winsetup retry 로 설치할 수 있습니다." })
         if (f.secure_boot === true && f.sb_build && f.sb_enrolled === true)
             c.push({ ok: true, text: "Secure Boot가 켜져 있고 DelayOS 키가 이 PC에 등록되어 있습니다. DelayOS와 Windows 모두 Secure Boot를 켠 채로 부팅됩니다. 따로 할 일은 없습니다." })
         else if (f.secure_boot === true && f.sb_build)
@@ -386,5 +464,10 @@ Rectangle {
     }
 
     function onActivate() {}
-    function onLeave() { publish() }
+    function onLeave() {
+        publish()
+        // an own ISO was given after all: the automatic download is not needed
+        if (enable && isoField.text.trim() !== "") pfPost("/cancel")
+        else pfSync()
+    }
 }

@@ -1,0 +1,19 @@
+[Unit]
+Description=DelayOS hidden Windows: finish the Windows download the installer handed over (slow network)
+ConditionPathExists=/etc/delayos/winsetup.conf
+ConditionPathExists=/sys/firmware/efi
+After=network-online.target delay-winsetup-finalize.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/delay-winsetup background
+# the PC stays fully usable while it runs
+Nice=19
+IOSchedulingClass=idle
+CPUSchedulingPolicy=batch
+Restart=on-failure
+RestartSec=300
+
+[Install]
+WantedBy=multi-user.target

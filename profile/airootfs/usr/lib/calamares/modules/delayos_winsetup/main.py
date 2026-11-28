@@ -90,7 +90,11 @@ def run():
                 os.unlink(keyfile)
             except OSError:
                 pass
-    if res.get("ok"):
+    if res.get("ok") and res.get("background"):
+        # slow network: the installed DelayOS finishes the download in the background
+        gs.insert("delayos_win_result", "background")
+        gs.insert("delayos_win_sb", "0")
+    elif res.get("ok"):
         gs.insert("delayos_win_result", "ok")
         # "1": the finished page announces the blue MOK screen. Not when the DelayOS key is this PC's
         # MOK already (installed from the Secure Boot live medium): nothing is left to do then.

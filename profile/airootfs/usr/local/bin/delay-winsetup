@@ -27,6 +27,10 @@
 #   sb-install --root DIR [--force] installer (Calamares, every installation): when the PC runs with
 #                                   Secure Boot ON, boot the new system through the same chain
 #                                   (docs/secure-boot.md); does nothing with Secure Boot off
+#   prefetchd                       installer helper (root, next to Calamares, 127.0.0.1 only): starts
+#                                   the official download when the option is switched on and applies
+#                                   Windows to its partition while DelayOS is copied (see cmd_prefetchd)
+#   background                      installed system: finish a download the installer handed over
 #   iso-url                         only resolve the Microsoft download link (test)
 #
 # Safety rules: only the disk that holds the DelayOS root is touched; only space taken from the
@@ -63,7 +67,7 @@ WIN_NAME = "DelayOS-Windows"
 STG_NAME = "DelayOS-WinSetup"
 SETUP_LABEL = "DelayOS Windows Setup"
 UDEV_RULE = "/etc/udev/rules.d/61-delayos-winsetup-local.rules"
-STAGE_GB = 10
+STAGE_GB = 2            # boot files + boot.wim for the short Windows PE step (the image is applied from Linux)
 MIN_WIN_GB = 64
 MIN_ROOT_GB = 20
 GIB = 1024 ** 3
@@ -94,7 +98,8 @@ MSG = {
     "esp_full": "EFI 시스템 파티션에 남은 공간이 부족합니다 (80MB 필요).",
     "has_windows": "이 PC의 EFI 시스템 파티션에 이미 Windows 부팅 파일이 있습니다. 기존 Windows를 건드리지 않기 위해 중단했습니다. 기존 Windows는 'Windows 전환'으로 그대로 사용할 수 있습니다.",
     "download": "Microsoft에서 Windows 설치 파일을 받지 못했습니다. 인터넷 연결을 확인하거나, 직접 받은 Windows 11 ISO 파일을 지정해 다시 시도하세요.",
-    "download_api": "Microsoft 다운로드 서버가 요청을 거부했습니다. 잠시 후 다시 시도하거나, microsoft.com/software-download/windows11 에서 직접 받은 ISO 파일을 지정하세요.",
+    "offline": "인터넷에 연결되어 있지 않아 Microsoft에서 Windows 설치 파일을 받지 못했습니다. 인터넷에 연결한 뒤 다시 시도하거나, 직접 받은 Windows 11 ISO 파일을 지정하세요.",
+    "download_api":"Microsoft 다운로드 서버가 요청을 거부했습니다. 잠시 후 다시 시도하거나, microsoft.com/software-download/windows11 에서 직접 받은 ISO 파일을 지정하세요.",
     "sha": "받은 Windows 설치 파일의 SHA-256이 Microsoft가 공개한 값과 다릅니다. 파일을 버렸습니다.",
     "iso": "Windows 설치 ISO가 아니거나 읽을 수 없는 파일입니다.",
     "iso_arch": "이 ISO의 Windows 이미지는 64비트(x64)가 아니어서 설치할 수 없습니다.",
@@ -137,6 +142,9 @@ def log(msg):
 
 
 def progress(frac, msg):
+    if PROGRESS_HOOK:
+        PROGRESS_HOOK(max(0.0, min(1.0, frac)), msg)
+        return
     print("PROGRESS %.4f %s" % (max(0.0, min(1.0, frac)), msg), flush=True)
 
 
@@ -518,6 +526,13 @@ def cmd_parts(a):
         raise Fail("root_dev", detail="not in table")
     n_root, start, size = partnum(entry["node"]), int(entry["start"]), int(entry["size"])
     old_end = start + size                                  # exclusive
+    # The installer page only knows the size of the whole disk (the EFI and recovery partitions and,
+    # in an "alongside" installation, the other system take space too): a size that would leave the
+    # DelayOS root below its minimum is reduced to what fits instead of dropping the option.
+    fit_gb = (size * ss - (MIN_ROOT_GB + STAGE_GB) * GIB - 2 * MIB) // GIB
+    if win_gb > fit_gb >= MIN_WIN_GB:
+        log("parts: %d GiB for Windows do not fit next to %d GiB for DelayOS, using %d GiB" % (win_gb, MIN_ROOT_GB, fit_gb))
+        win_gb = int(fit_gb)
     stage_s, win_s = STAGE_GB * GIB // ss, win_gb * GIB // ss
     new_size = ((size - stage_s - win_s) // al) * al
     if new_size * ss < MIN_ROOT_GB * GIB:
@@ -600,13 +615,20 @@ class MsDownload:
     def __init__(self):
         self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
         self.sha = ""
+        self.reached = False        # any answer from a Microsoft server at all (else: no internet)
 
     def get(self, url, referer=None, timeout=40):
         req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "*/*", "Accept-Language": "en-US,en;q=0.8"})
         if referer:
             req.add_header("Referer", referer)
-        with self.opener.open(req, timeout=timeout) as r:
-            return r.read().decode("utf-8", "replace")
+        try:
+            with self.opener.open(req, timeout=timeout) as r:
+                data = r.read().decode("utf-8", "replace")
+        except urllib.error.HTTPError:
+            self.reached = True         # the server answered (with an error)
+            raise
+        self.reached = True
+        return data
 
     @staticmethod
     def allowed(url):
@@ -663,7 +685,9 @@ class MsDownload:
             except Exception as e:  # noqa
                 last = "edition %s: %s" % (ed, e)
             log("download api: " + last)
-        raise Fail("download_api", detail=last)
+            if not self.reached:
+                break           # no answer from any Microsoft server: no internet, not a refusal
+        raise Fail("download_api" if self.reached else "offline", detail=last)
 
     def download(self, url, dest, cb):
         """Resumable download; returns the size."""
@@ -1431,8 +1455,55 @@ def run_progress(cmd, watch, total, cb):
         raise Fail("internal", detail="%s: %s" % (" ".join(cmd[:2]), tail))
 
 
+def ntfs_type():
+    """Kernel NTFS driver when there is one, else NTFS-3G (FUSE)."""
+    if os.path.isdir("/sys/module/ntfs3") or run(["modprobe", "ntfs3"], quiet=True)[0] == 0:
+        return "ntfs3"
+    return "ntfs-3g"
+
+
+def apply_image(parts, index, win_dev, cb):
+    """Apply one image of install.wim/esd/swm straight from the Windows medium to the hidden Windows
+    partition, from Linux (wimlib in NTFS-3G mode: the partition is formatted NTFS first). This
+    replaces Windows Setup's copy phase (DISM in Windows PE) and needs no install image on the
+    staging partition. cb(done_bytes, total_bytes) while it runs."""
+    run(["wipefs", "-a", win_dev], mutate=True)
+    run(["mkntfs", "-Q", "-F", "-L", "DelayOS-Win", win_dev], mutate=True, check=True, timeout=900)
+    cmd = ["wimlib-imagex", "apply", parts[0], str(index), win_dev]
+    if len(parts) > 1:
+        cmd.append("--ref=" + os.path.join(os.path.dirname(parts[0]), "install*.swm"))
+    # lowest best-effort I/O priority: the DelayOS files being copied at the same time come first
+    if have("ionice") and not os.environ.get("INVOCATION_ID"):     # (a systemd service sets its own)
+        cmd = ["ionice", "-c2", "-n7", "nice", "-n", "5"] + cmd
+    if DRY:
+        log("would run: " + " ".join(cmd))
+        return
+    t0 = time.time()
+    log("apply: " + " ".join(cmd))
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    tail, buf = b"", b""
+    while True:
+        b = proc.stdout.read1(4096) if hasattr(proc.stdout, "read1") else proc.stdout.read(4096)
+        if not b:
+            break
+        buf = (buf + b)[-4096:]
+        tail = (tail + b)[-2000:]
+        m = re.findall(rb"(\d+) MiB of (\d+) MiB", buf)
+        if m:
+            try:
+                cb(int(m[-1][0]) * MIB, int(m[-1][1]) * MIB)
+            except Exception:  # noqa
+                pass
+    proc.wait()
+    if proc.returncode != 0:
+        raise Fail("internal", detail="wimlib apply: %s" % tail.decode("utf-8", "replace").strip()[-400:])
+    log("apply: image %s applied to %s in %d s" % (index, win_dev, time.time() - t0))
+
+
 def fill_staging(iso, stg_dev, win_dev, st, edition, key, opts, p0, p1):
-    """Windows medium -> staging partition (boot files, boot.wim, install image) + unattended payload.
+    """Windows medium -> Windows partition (image applied from Linux, apply_image) and staging partition
+    (boot files and boot.wim for the short Windows PE step that only writes the boot files) +
+    unattended payload.
     opts: index, image_name (explicit image choice), cleanup ("auto"/"on"/"off"), verified (the medium
     is an unmodified Microsoft ISO), cache (folder on the DelayOS root for temporary files).
     Returns {image, edition, cleanup, notes}."""
@@ -1451,7 +1522,6 @@ def fill_staging(iso, stg_dev, win_dev, st, edition, key, opts, p0, p1):
     run(["mkfs.vfat", "-F", "32", "-n", "DELAYWINSET", stg_dev], mutate=True, check=True)
     medium = IsoSource(iso)
     im = medium.__enter__()
-    tmp_wim = ""
     try:
         boot_wim = find_ci(im, "sources/boot.wim")
         sdir = find_ci(im, "sources")
@@ -1481,19 +1551,25 @@ def fill_staging(iso, stg_dev, win_dev, st, edition, key, opts, p0, p1):
         info["edition"] = {v: k for k, v in EDITION_IDS.items()}.get(real, real or "custom")
         if info["edition"] != edition:
             log("the image is edition '%s', not the requested '%s'" % (info["edition"], edition))
+        # 1. the image, applied from Linux straight into the Windows partition (no install image on
+        #    the staging partition, no DISM in Windows PE: that phase took minutes after the restart)
+        img_msg = lambda a_, b_: progress(p0 + span * (0.02 + 0.85 * (a_ / b_ if b_ else 0)),
+                                          "Windows를 설치하는 중… %.1f / %.1f GB" % (a_ / GIB, b_ / GIB))
+        progress(p0, "Windows를 설치하는 중…")
+        apply_image(parts, index, win_dev, img_msg)
+        # the marker that Windows PE looks for (same id as the staging and EFI partitions)
+        with Mount(win_dev, ntfs_type(), "rw") as wm:
+            if not os.path.isfile(os.path.join(wm, "Windows", "System32", "config", "SYSTEM")) and not find_ci(wm, "Windows/System32/config/SYSTEM"):
+                raise Fail("iso", detail="the applied image has no Windows\\System32\\config\\SYSTEM")
+            write_file(os.path.join(wm, "DelayOS-WinTarget.tag"), nonce + "\r\n")
+        # 2. staging partition: only what Windows PE needs to start (it then writes the boot files)
         with Mount(stg_dev, "vfat", "rw,utf8") as sm:
             fs = os.statvfs(sm)
             free = fs.f_bavail * fs.f_frsize
-            isize = sum(os.path.getsize(p) for p in parts)
-            need = os.path.getsize(boot_wim) + isize + 300 * MIB
-            if free < need and kind != "swm" and len(images) > 1:
-                need = os.path.getsize(boot_wim) + isize // 2 + 300 * MIB      # only one image will be exported
-                kind_export = True
-            else:
-                kind_export = False
+            need = os.path.getsize(boot_wim) + 300 * MIB
             if free < need:
                 raise Fail("stage_small", detail="need %d MiB, have %d MiB" % (need // MIB, free // MIB))
-            progress(p0, "Windows 설치 파일을 준비하는 중…")
+            progress(p0 + span * 0.88, "Windows 부팅 파일을 준비하는 중…")
             for d in ("efi", "boot"):
                 src = find_ci(im, d)
                 if src:
@@ -1504,42 +1580,9 @@ def fill_staging(iso, stg_dev, win_dev, st, edition, key, opts, p0, p1):
                     shutil.copyfile(src, os.path.join(sm, f))
             os.makedirs(os.path.join(sm, "sources"), exist_ok=True)
             bw = os.path.join(sm, "sources", "boot.wim")
-            copy_progress(boot_wim, bw, lambda a_, b_: progress(p0 + span * 0.12 * a_ / b_, "Windows 설치 파일을 준비하는 중…"))
-            ssrc = os.path.join(sm, "sources")
-            img_msg = lambda a_, b_: progress(p0 + span * (0.12 + 0.75 * (a_ / b_ if b_ else 0)),
-                                              "Windows 이미지를 복사하는 중… %.1f / %.1f GB" % (a_ / GIB, b_ / GIB))
-            swm_size = lambda: sum(os.path.getsize(os.path.join(ssrc, f)) for f in os.listdir(ssrc) if f.lower().endswith(".swm"))
-            # FAT32 holds files below 4 GiB only. A big install.wim is split; a big install.esd (solid
-            # compression, cannot be split) or a medium that does not fit is first reduced to the one
-            # image that is installed (temporary file on the DelayOS root).
-            if kind != "swm" and (kind_export or (kind == "esd" and isize > 3800 * MIB)):
-                cache = opts.get("cache") or RUN
-                os.makedirs(cache, exist_ok=True)
-                cs = os.statvfs(cache)
-                if cs.f_bavail * cs.f_frsize < isize * (2 if kind == "esd" else 1) + GIB:
-                    raise Fail("space", detail="temporary export of the image")
-                tmp_wim = os.path.join(cache, "install-export.wim")
-                remove_file(tmp_wim)
-                log("exporting image %d of %s to a temporary WIM" % (index, os.path.basename(inst)))
-                cmd = ["wimlib-imagex", "export", inst, str(index), tmp_wim] + (["--compress=LZX"] if kind == "esd" else [])
-                run_progress(cmd, lambda: os.path.getsize(tmp_wim) if os.path.exists(tmp_wim) else 0, isize,
-                             lambda a_, b_: progress(p0 + span * (0.12 + 0.35 * a_ / b_), "Windows 이미지를 변환하는 중… (몇 분 걸릴 수 있습니다)"))
-                inst, kind, index, isize, parts = tmp_wim, "wim", 1, os.path.getsize(tmp_wim), [tmp_wim]
-                if os.path.getsize(boot_wim) + isize + 300 * MIB > free:
-                    raise Fail("stage_small", detail="exported image %d MiB" % (isize // MIB))
-            if kind == "swm":
-                wimfile, swm = "install.swm", "/SWMFile:%STG%:\\sources\\install*.swm"
-                done = 0
-                for p in parts:
-                    copy_progress(p, os.path.join(ssrc, os.path.basename(p).lower()), lambda a_, b_, d=done: img_msg(d + a_, isize))
-                    done += os.path.getsize(p)
-            elif kind == "wim" and isize > 3800 * MIB:
-                wimfile, swm = "install.swm", "/SWMFile:%STG%:\\sources\\install*.swm"
-                run_progress(["wimlib-imagex", "split", inst, os.path.join(ssrc, "install.swm"), "3800"], swm_size, isize, img_msg)
-            else:
-                wimfile, swm = "install." + kind, ""
-                copy_progress(inst, os.path.join(ssrc, wimfile), img_msg)
-            progress(p0 + span * 0.88, "자동 설치를 구성하는 중…")
+            copy_progress(boot_wim, bw, lambda a_, b_: progress(p0 + span * (0.88 + 0.05 * a_ / b_), "Windows 부팅 파일을 준비하는 중…"))
+            wimfile, swm = "applied", ""
+            progress(p0 + span * 0.94, "자동 설치를 구성하는 중…")
             # payload that WinPE copies to C:\ProgramData\DelayOS\winsetup
             dd = os.path.join(sm, "delayos")
             pay = os.path.join(dd, "payload")
@@ -1551,12 +1594,12 @@ def fill_staging(iso, stg_dev, win_dev, st, edition, key, opts, p0, p1):
             # An image whose metadata has no EDITIONID (rebuilt image) gets no key either.
             gkey = GENERIC_KEYS.get(info["edition"], "") if image["edition"] else ""
             log("answer file: " + ("generic installation key for edition " + info["edition"] if gkey else "no product key (the image keeps its own)"))
-            # A custom image often has the first-run experience (OOBE) taken out or changed; Windows
-            # then stops at "Why did my PC restart?" when it tries to show it (seen in the VM test).
-            # For every image that is not an unmodified Microsoft one the answer file therefore skips
-            # the first-run screens altogether: the account comes from the answer file anyway.
-            skip_oobe = not verified
-            log("answer file: first-run experience (OOBE) %s" % ("skipped (custom image)" if skip_oobe else "hidden pages, Microsoft default"))
+            # The first-run experience (OOBE) is skipped altogether for every image: the account comes
+            # from the answer file anyway, the one-time first start of Windows right after the DelayOS
+            # installation shows no Windows screens (not even "checking for updates"), and a custom
+            # image whose OOBE was taken out does not stop at "Why did my PC restart?" (VM tests).
+            skip_oobe = True
+            log("answer file: first-run experience (OOBE) skipped")
             # Korean progress text in Windows PE needs a Korean CONSOLE font: the console window of
             # code page 949 draws with GulimChe (gulim.ttc; the "TrueTypeFont" list of the console).
             # Microsoft's Korean medium has it; a custom boot image may not, and the text then shows
@@ -1567,7 +1610,7 @@ def fill_staging(iso, stg_dev, win_dev, st, edition, key, opts, p0, p1):
                         if wim_has(bw, bidx0, "/Windows/Fonts/" + f)]
             kofont = verified or bool(ko_fonts)
             log("boot image: Korean console font %s -> %s messages" % (ko_fonts or "not found", "Korean" if kofont else "English"))
-            sub = {"NONCE": nonce, "INDEX": index, "WIMFILE": wimfile, "SWM": swm, "KOFONT": "1" if kofont else "",
+            sub = {"NONCE": nonce, "INDEX": index, "WIMFILE": wimfile, "SWM": swm, "PREAPPLIED": "1", "KOFONT": "1" if kofont else "",
                    "PRODUCT_KEY": "<ProductKey>%s</ProductKey>" % gkey if gkey else "<!-- no generic key for this edition -->",
                    "OOBE_SKIP": "<SkipMachineOOBE>true</SkipMachineOOBE>\r\n        <SkipUserOOBE>true</SkipUserOOBE>" if skip_oobe
                                 else "<!-- first-run pages hidden one by one above -->"}
@@ -1606,14 +1649,6 @@ def fill_staging(iso, stg_dev, win_dev, st, edition, key, opts, p0, p1):
             progress(p0 + span * 0.95, "자동 설치를 구성하는 중…")
     finally:
         medium.__exit__()
-        if tmp_wim:
-            remove_file(tmp_wim)
-    # the Windows partition: an empty FAT32 volume that only carries our marker, so WinPE finds exactly
-    # this volume; WinPE then formats it as NTFS itself (no NTFS tools needed on the DelayOS side)
-    run(["wipefs", "-a", win_dev], mutate=True)
-    run(["mkfs.vfat", "-F", "32", "-n", "DELAYOSWIN", win_dev], mutate=True, check=True, timeout=900)
-    with Mount(win_dev, "vfat", "rw") as wm:
-        write_file(os.path.join(wm, "DelayOS-WinTarget.tag"), nonce + "\r\n")
     return info
 
 
@@ -1648,8 +1683,11 @@ def copy_log(esp_dir):
         pass
 
 
-def do_stage(root, st, edition, key, iso_arg, win_gb, opts=None):
-    """opts: index / image_name (which image of the medium), cleanup "auto" (default) / "on" / "off"."""
+def do_stage(root, st, edition, key, iso_arg, win_gb, opts=None, prefetch=False):
+    """opts: index / image_name (which image of the medium), cleanup "auto" (default) / "on" / "off".
+    prefetch: the installer's prefetch daemon (cmd_prefetchd) downloads and applies Windows while
+    DelayOS is being installed; wait for it instead of doing that work here. Returns the conf, or
+    None when the download was handed over to the installed system (slow network)."""
     opts = dict(opts or {})
     need_tools("wimlib-imagex", "mkfs.vfat", "efibootmgr")
     disk = st["disk"]
@@ -1669,13 +1707,26 @@ def do_stage(root, st, edition, key, iso_arg, win_gb, opts=None):
                 STAGE_GB=str(STAGE_GB), RECLAIM=conf.get("RECLAIM", "grow-root"), CREATED=str(int(time.time())),
                 SB=conf.get("SB", "0"), USER_KEY="1" if key else "0")
     save_conf(conf, root)
-    iso, downloaded, verified = obtain_iso(root, iso_arg, 0.02, 0.62)
-    opts.update(verified=verified, cache=os.path.join(root, "var/cache/delayos/winsetup"))
-    try:
-        info = fill_staging(iso, stg_dev, win_dev, st, edition, key, opts, 0.62, 0.93)
-    finally:
+    pre = prefetch_wait(root, conf) if prefetch else None
+    if pre == "handover":
+        conf["CLEANUP_WANTED"] = opts.get("cleanup") or "auto"
+        handover_to_installed(root, conf)
+        return None
+    if pre:
+        iso, downloaded, verified, info = pre
         if downloaded and not DRY:
             remove_file(iso)
+        if key:     # the daemon never sees the product key
+            with Mount(stg_dev, "vfat", "rw,utf8") as sm:
+                write_file(os.path.join(sm, "delayos", "payload", "productkey.txt"), key + "\r\n")
+    else:
+        iso, downloaded, verified = obtain_iso(root, iso_arg, 0.02, 0.50)
+        opts.update(verified=verified)
+        try:
+            info = fill_staging(iso, stg_dev, win_dev, st, edition, key, opts, 0.50, 0.93)
+        finally:
+            if downloaded and not DRY:
+                remove_file(iso)
     image = info.get("image") or {}
     edition = info.get("edition") or edition
     conf.update(EDITION=edition, ISO_SOURCE="download" if downloaded else ("local-official" if verified else "local-unverified"),
@@ -1726,6 +1777,466 @@ def do_stage(root, st, edition, key, iso_arg, win_gb, opts=None):
     return conf
 
 
+# ---- installer prefetch daemon -------------------------------------------------------------------
+# Windows is installed DURING the DelayOS installation. "delay-winsetup prefetchd" is started next to
+# Calamares (calamares.desktop) and listens on 127.0.0.1 only:
+#   POST /download   the installer page: the option was switched on (no own ISO) -> start the official
+#                    download at once, while the user is still on the remaining pages. Until the new
+#                    DelayOS root is mounted, the first part goes to RAM (a capped amount); then it moves
+#                    to <root>/var/cache/delayos/winsetup and continues there.
+#   POST /cancel     the option was switched off again: stop and forget the download
+#   POST /go         delayos_winparts (partitions made, choices final): {"edition", "iso", "cleanup",
+#                    "index", "image_name"} -> as soon as the medium is there and verified, apply the
+#                    Windows image to the hidden partition (wimlib) and prepare the staging partition,
+#                    in parallel with the DelayOS file copy
+#   POST /stop       hand-over: stop the download, keep the partial file (the installed system resumes it)
+#   GET  /status     JSON for the page and for "delay-winsetup stage" (delayos_winsetup job)
+# The daemon exits when Calamares is gone, or after "stage" fetched the result (POST /done).
+PREFETCH_PORT = 47811
+PREFETCH_URL = "http://127.0.0.1:%d" % PREFETCH_PORT
+DL_REL = "var/cache/delayos/winsetup"
+HANDOVER_SEC = 15 * 60         # longer than this still to download when DelayOS is done: continue later
+PROGRESS_HOOK = None
+
+
+def prefetch_call(path, data=None, timeout=5):
+    """JSON from the prefetch daemon, or None when it does not run."""
+    try:
+        body = None if data is None else json.dumps(data).encode("utf-8")
+        req = urllib.request.Request(PREFETCH_URL + path, data=body, method="GET" if data is None else "POST")
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read().decode("utf-8"))
+    except Exception:  # noqa
+        return None
+
+
+def install_root_mount():
+    """Mount point of the new DelayOS root while Calamares installs (/tmp/calamares-root-*), or ''."""
+    try:
+        st = json.loads(read_text(STATE) or "{}")
+    except ValueError:
+        return ""
+    if not st.get("root_dev"):
+        return ""
+    rc, out = run(["findmnt", "-rn", "-o", "TARGET", "-S", st["root_dev"]], quiet=True)
+    for t in out.split():
+        if re.match(r"^/tmp/calamares-root-[^/]+$", t):
+            return t
+    return ""
+
+
+def mem_available():
+    m = re.search(r"^MemAvailable:\s+(\d+) kB", read_text("/proc/meminfo"), re.M)
+    return int(m.group(1)) * 1024 if m else 0
+
+
+class Prefetcher:
+    def __init__(self):
+        import threading
+        self.lock = threading.Lock()
+        self.s = {"state": "idle", "done": 0, "total": 0, "rate": 0.0, "frac": 0.0, "msg": "", "code": "",
+                  "error": "", "go": False, "where": "", "t_start": 0, "t_downloaded": 0, "t_ready": 0}
+        self.cfg = {}
+        self.result = None
+        self.stop_ev = threading.Event()
+        self.dl_thread = self.go_thread = None
+        self.iso = ""           # finished, verified download
+        self.sha = ""
+        self.last_contact = time.time()
+
+    def set(self, **kw):
+        with self.lock:
+            self.s.update(kw)
+
+    def status(self):
+        with self.lock:
+            return dict(self.s)
+
+    # -- download --
+    def start_download(self):
+        import threading
+        if self.dl_thread and self.dl_thread.is_alive():
+            return
+        if self.iso:
+            return
+        self.stop_ev.clear()
+        self.dl_thread = threading.Thread(target=self._download, daemon=True)
+        self.dl_thread.start()
+
+    def _download(self):
+        try:
+            self._download_inner()
+        except Fail as e:
+            log("prefetch: download failed: %s %s" % (e.code, e.detail))
+            self.set(state="error", code=e.code, error=e.message)
+        except Exception as e:  # noqa
+            log("prefetch: download failed: %s: %s" % (type(e).__name__, e))
+            self.set(state="error", code="download", error=MSG["download"])
+
+    def _download_inner(self):
+        self.set(state="resolving", msg="Microsoft에서 Windows 11 다운로드 주소를 확인하는 중…", t_start=time.time())
+        d = MsDownload()
+        url, self.sha = d.resolve()
+        ram_dir = os.path.join(RUN, "dl")
+        os.makedirs(ram_dir, 0o700, exist_ok=True)
+        cap = max(0, min(4 * GIB, mem_available() - 3 * GIB))
+        log("prefetch: download starts (up to %d MiB in RAM until the new DelayOS root is mounted)" % (cap // MIB))
+        path = os.path.join(ram_dir, "windows.iso.part")
+        remove_file(path)
+        in_ram = True
+        have_, total, attempt = 0, 0, 0
+        t_rate, b_rate = time.time(), 0
+        while not self.stop_ev.is_set():
+            root = install_root_mount()
+            if in_ram and root:
+                dst_dir = os.path.join(root, DL_REL)
+                os.makedirs(dst_dir, exist_ok=True)
+                dst = os.path.join(dst_dir, "windows.iso.part")
+                if os.path.exists(path):
+                    shutil.copyfile(path, dst)
+                    remove_file(path)
+                else:
+                    remove_file(dst)
+                path, in_ram = dst, False
+                self.set(where=dst_dir)
+                log("prefetch: download continues on the new DelayOS root (%d MiB so far)" % (have_ // MIB))
+            if in_ram and have_ >= cap:
+                self.set(state="waiting", msg="Windows 11 설치 파일을 받는 중… (설치를 시작하면 이어서 받습니다)")
+                time.sleep(1)
+                continue
+            req = urllib.request.Request(url, headers={"User-Agent": UA})
+            if have_:
+                req.add_header("Range", "bytes=%d-" % have_)
+            try:
+                with d.opener.open(req, timeout=60) as r:
+                    if not d.allowed(r.geturl()):
+                        raise Fail("download", detail="redirected outside microsoft.com")
+                    if have_ and r.status != 206:
+                        have_ = 0
+                    total = have_ + int(r.headers.get("Content-Length") or 0)
+                    self.set(state="downloading", total=total)
+                    with open(path, "ab" if have_ else "wb") as f:
+                        t_chk = 0
+                        while not self.stop_ev.is_set():
+                            if in_ram and (have_ >= cap or (time.time() - t_chk > 2 and install_root_mount())):
+                                break           # move to disk / wait for the disk
+                            if in_ram and time.time() - t_chk > 2:
+                                t_chk = time.time()
+                            b = r.read(MIB)
+                            if not b:
+                                break
+                            f.write(b)
+                            have_ += len(b)
+                            b_rate += len(b)
+                            now = time.time()
+                            if now - t_rate >= 2:
+                                rate = b_rate / (now - t_rate)
+                                t_rate, b_rate = now, 0
+                                self.set(done=have_, rate=rate,
+                                         msg="Windows 11 다운로드 중… %.1f / %.1f GB" % (have_ / GIB, total / GIB))
+                attempt = 0
+                if total and have_ >= total:
+                    break
+            except Fail:
+                raise
+            except urllib.error.HTTPError as e:
+                attempt += 1
+                log("prefetch: HTTP %s (attempt %d)" % (e.code, attempt))
+                if e.code == 416:
+                    remove_file(path)
+                    have_ = 0
+                elif e.code in (403, 404, 410):
+                    url, self.sha = MsDownload().resolve()       # the link expired: a fresh one
+                if attempt > 8:
+                    raise Fail("download", detail="HTTP %s" % e.code)
+                time.sleep(3)
+            except Exception as e:  # noqa
+                attempt += 1
+                log("prefetch: %s (attempt %d)" % (e, attempt))
+                self.set(state="retrying", msg="인터넷 연결을 기다리는 중… (Windows 11 %.1f / %.1f GB)" % (have_ / GIB, (total or 1) / GIB))
+                if attempt > 40:
+                    raise Fail("download", detail=str(e))
+                time.sleep(min(30, 3 + attempt * 2))
+        if self.stop_ev.is_set():
+            self.set(state="stopped", done=have_)
+            return
+        # complete: it must be on the disk (wait for the root if it all fit into RAM)
+        while in_ram and not self.stop_ev.is_set():
+            root = install_root_mount()
+            if root:
+                dst_dir = os.path.join(root, DL_REL)
+                os.makedirs(dst_dir, exist_ok=True)
+                dst = os.path.join(dst_dir, "windows.iso.part")
+                shutil.copyfile(path, dst)
+                remove_file(path)
+                path, in_ram = dst, False
+            else:
+                time.sleep(1)
+        if self.stop_ev.is_set():
+            return
+        final = path[:-len(".part")]
+        os.replace(path, final)
+        log("prefetch: downloaded %d bytes in %d s" % (have_, time.time() - self.s["t_start"]))
+        if self.sha:
+            self.set(state="verifying", msg="받은 파일을 확인하는 중 (SHA-256)…")
+            got = sha256_file(final)
+            if got != self.sha:
+                remove_file(final)
+                raise Fail("sha", detail="got %s want %s" % (got, self.sha))
+            log("prefetch: SHA-256 matches the value Microsoft publishes: " + got)
+        self.iso = final
+        self.set(state="downloaded", done=have_, msg="Windows 11 설치 파일 준비됨", t_downloaded=time.time())
+
+    # -- apply --
+    def go(self, cfg):
+        import threading
+        if self.go_thread:
+            return
+        self.cfg = dict(cfg or {})
+        self.set(go=True)
+        if not self.cfg.get("iso"):
+            self.start_download()
+        self.go_thread = threading.Thread(target=self._go, daemon=True)
+        self.go_thread.start()
+
+    def _go(self):
+        global PROGRESS_HOOK
+        try:
+            iso, downloaded, verified = self.cfg.get("iso") or "", True, True
+            if iso:
+                downloaded = False
+                iso = os.path.realpath(iso)
+                if not (os.path.isdir(iso) or os.path.isfile(iso) or iso.startswith("/dev/")):
+                    raise Fail("iso", detail=iso)
+                self.set(state="verifying", msg="지정한 ISO 파일을 확인하는 중…")
+                verified = local_iso_verified(iso, 0, 1)
+            else:
+                while not self.iso:
+                    if self.stop_ev.is_set():
+                        return
+                    s = self.status()
+                    if s["state"] == "error":
+                        return
+                    if not (self.dl_thread and self.dl_thread.is_alive()) and s["state"] not in ("downloaded",):
+                        self.start_download()
+                    time.sleep(1)
+                iso = self.iso
+            st = json.loads(read_text(STATE) or "{}")
+            disk = st["disk"]
+            stg_dev = verify_part(st.get("stage_partuuid"), STG_NAME, disk)
+            win_dev = verify_part(st.get("win_partuuid"), WIN_NAME, disk)
+            self.set(state="applying", frac=0.0, msg="Windows를 설치하는 중…")
+            PROGRESS_HOOK = lambda fr, m: self.set(frac=fr, msg=m)
+            edition = self.cfg.get("edition") if self.cfg.get("edition") in EDITION_IDS else "home"
+            opts = {"index": int(self.cfg.get("index") or 0), "image_name": self.cfg.get("image_name") or "",
+                    "cleanup": self.cfg.get("cleanup") or "auto", "verified": verified}
+            t0 = time.time()
+            info = fill_staging(iso, stg_dev, win_dev, st, edition, "", opts, 0.0, 1.0)
+            PROGRESS_HOOK = None
+            log("prefetch: Windows applied and staged in %d s" % (time.time() - t0))
+            self.result = {"iso": iso, "downloaded": downloaded, "verified": verified, "info": info}
+            self.set(state="ready", frac=1.0, msg="Windows 준비 완료", t_ready=time.time())
+        except Fail as e:
+            PROGRESS_HOOK = None
+            log("prefetch: FAILED %s %s" % (e.code, e.detail))
+            self.set(state="error", code=e.code, error=e.message)
+        except Exception as e:  # noqa
+            PROGRESS_HOOK = None
+            log("prefetch: FAILED %s: %s" % (type(e).__name__, e))
+            self.set(state="error", code="internal", error=MSG["internal"])
+
+    def stop(self):
+        self.stop_ev.set()
+        if self.dl_thread:
+            self.dl_thread.join(30)
+        self.set(state="stopped")
+
+
+def cmd_prefetchd(a):
+    import http.server
+    import threading
+    if prefetch_call("/status", timeout=1) is not None:
+        return 0            # already running
+    pf = Prefetcher()
+    done_ev = threading.Event()
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def _send(self, obj, code=200):
+            data = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.end_headers()
+            self.wfile.write(data)
+
+        def do_GET(self):
+            pf.last_contact = time.time()
+            if self.path == "/status":
+                s = pf.status()
+                if self.headers.get("X-Result") == "1" and pf.result:
+                    s["result"] = pf.result
+                return self._send(s)
+            self._send({"ok": False}, 404)
+
+        def do_POST(self):
+            pf.last_contact = time.time()
+            n = int(self.headers.get("Content-Length") or 0)
+            try:
+                body = json.loads(self.rfile.read(n).decode("utf-8") or "{}") if n else {}
+            except ValueError:
+                body = {}
+            if self.path == "/download":
+                if not pf.status()["go"]:
+                    pf.start_download()
+            elif self.path == "/cancel":
+                if not pf.status()["go"]:
+                    pf.stop()
+                    shutil.rmtree(os.path.join(RUN, "dl"), ignore_errors=True)
+                    pf.iso = ""
+                    pf.set(state="idle", done=0, total=0, msg="")
+            elif self.path == "/go":
+                pf.go(body)
+            elif self.path == "/stop":
+                pf.stop()
+                done_ev.set()
+            elif self.path == "/done":
+                done_ev.set()
+            else:
+                return self._send({"ok": False}, 404)
+            self._send(dict(pf.status(), ok=True))
+
+        def log_message(self, *a_):
+            pass
+
+    try:
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", PREFETCH_PORT), H)
+    except OSError as e:
+        log("prefetchd: cannot listen: %s" % e)
+        return 1
+    srv.daemon_threads = True
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    log("prefetchd: listening on 127.0.0.1:%d" % PREFETCH_PORT)
+    gone_since = None
+    while not done_ev.wait(5):
+        alive = run(["pgrep", "-x", "calamares"], quiet=True)[0] == 0
+        if alive:
+            gone_since = None
+        else:
+            gone_since = gone_since or time.time()
+            if time.time() - gone_since > 60:
+                log("prefetchd: the installer is gone, stopping")
+                pf.stop()
+                break
+    time.sleep(1)
+    srv.shutdown()
+    shutil.rmtree(os.path.join(RUN, "dl"), ignore_errors=True)
+    return 0
+
+
+def prefetch_wait(root, conf):
+    """delayos_winsetup job: wait for the prefetch daemon (progress for Calamares). Returns
+    (iso, downloaded, verified, info), "handover" (slow network: the installed system continues), or
+    None when there is no daemon working on it (the caller then does everything itself)."""
+    s = prefetch_call("/status")
+    if not s or not s.get("go"):
+        return None
+    t0 = time.time()
+    log("stage: waiting for the prefetch daemon (state %s)" % s.get("state"))
+    last = None
+    while True:
+        s = prefetch_call("/status", timeout=10)
+        if s is None:
+            raise Fail("internal", detail="prefetch daemon gone")
+        state = s.get("state")
+        if state == "ready":
+            req = urllib.request.Request(PREFETCH_URL + "/status", headers={"X-Result": "1"})
+            with urllib.request.urlopen(req, timeout=10) as r:
+                s = json.loads(r.read().decode("utf-8"))
+            res = s.get("result") or {}
+            prefetch_call("/done", {})
+            log("stage: Windows was ready %d s after the DelayOS files (download %s, applied %s)"
+                % (time.time() - t0, "%d s" % (s["t_downloaded"] - s["t_start"]) if s.get("t_downloaded") and s.get("t_start") else "-",
+                   "%d s before" % (t0 - s["t_ready"]) if s.get("t_ready") and s["t_ready"] < t0 else "now"))
+            return res["iso"], res["downloaded"], res["verified"], res["info"]
+        if state == "error":
+            prefetch_call("/stop", {})
+            raise Fail(s.get("code") or "internal", detail="prefetch: " + (s.get("error") or ""))
+        if state in ("downloading", "retrying", "waiting", "resolving"):
+            total, done, rate = s.get("total") or 0, s.get("done") or 0, s.get("rate") or 0
+            eta = (total - done) / rate if rate > 0 and total else None
+            if (eta is not None and eta > HANDOVER_SEC and time.time() - t0 > 20) or (state == "retrying" and time.time() - t0 > 120):
+                log("stage: download too slow (%s left), handing over to the installed system" % ("%d s" % eta if eta else "?"))
+                prefetch_call("/stop", {}, timeout=40)
+                return "handover"
+            frac = 0.05 + 0.55 * (done / total if total else 0)
+            msg = s.get("msg") or "Windows 11 다운로드 중…"
+            if eta:
+                msg += " (약 %d분 남음)" % max(1, round(eta / 60))
+        elif state == "verifying":
+            frac, msg = 0.62, s.get("msg") or "받은 파일을 확인하는 중…"
+        elif state == "applying":
+            frac, msg = 0.65 + 0.3 * float(s.get("frac") or 0), s.get("msg") or "Windows를 설치하는 중…"
+        else:
+            frac, msg = 0.05, s.get("msg") or "Windows를 준비하는 중…"
+        if (frac, msg) != last:
+            progress(frac, msg)
+            last = (frac, msg)
+        time.sleep(1)
+
+
+def handover_to_installed(root, conf):
+    """The download continues on the installed system (delay-winsetup-bg.service, low priority)."""
+    conf.update(STATE="background", REASON="")
+    save_conf(conf, root)
+    wants = os.path.join(root, "etc/systemd/system/multi-user.target.wants")
+    os.makedirs(wants, exist_ok=True)
+    link = os.path.join(wants, "delay-winsetup-bg.service")
+    if not os.path.lexists(link):
+        os.symlink("/etc/systemd/system/delay-winsetup-bg.service", link)
+
+
+def notify_users(title, body):
+    """A desktop notification for everyone logged in graphically (root service context)."""
+    rc, out = run(["loginctl", "list-sessions", "--no-legend"], quiet=True)
+    for line in out.splitlines():
+        f = line.split()
+        if len(f) < 3 or not f[1].isdigit():
+            continue
+        uid, user = f[1], f[2]
+        bus = "/run/user/%s/bus" % uid
+        if os.path.exists(bus) and have("notify-send"):
+            run(["runuser", "-u", user, "--", "env", "DBUS_SESSION_BUS_ADDRESS=unix:path=" + bus,
+                 "notify-send", "-a", "DelayOS", title, body], quiet=True)
+
+
+def cmd_background(a):
+    """Installed system (delay-winsetup-bg.service, Nice/IOSchedulingClass idle): finish the download
+    that the installer handed over, apply Windows, and select the one-time Windows first start for the
+    next restart."""
+    conf = load_conf()
+    if conf.get("ENABLED") != "1" or conf.get("STATE") != "background":
+        return 0
+    st = state_from_conf(conf)
+    os.makedirs(RUN, 0o755, exist_ok=True)
+    try:
+        conf = do_stage("/", st, conf.get("EDITION", "home"), "", "", st["win_gb"], {"cleanup": conf.get("CLEANUP_WANTED", "auto")})
+    except Fail as e:
+        if e.code in ("offline", "download", "download_api"):
+            c = load_conf()
+            c.update(STATE="background")
+            save_conf(c)
+            log("background: %s, trying again later" % e.code)
+            return 1
+        mark_failed("/", e)
+        raise
+    conf["FROM_BG"] = "1"
+    save_conf(conf)
+    notify_users("Windows 게임 지원", "Windows 준비가 끝났습니다. 다음에 컴퓨터를 다시 시작할 때 Windows 첫 설정이 자동으로 한 번 진행되고(몇 분), DelayOS로 돌아옵니다.")
+    run(["systemctl", "disable", "delay-winsetup-bg.service"], mutate=True)
+    return 0
+
+
 def grub_mkconfig(root):
     cmd = ["grub-mkconfig", "-o", "/boot/grub/grub.cfg"]
     if not os.path.exists(os.path.join(root, "boot/grub/grub.cfg")):
@@ -1768,10 +2279,13 @@ def cmd_stage(a):
             log("the product key has the wrong format and is ignored")
             key = ""
     try:
-        conf = do_stage(root, st, edition, key, a.iso or "", st.get("win_gb", MIN_WIN_GB), image_opts(a))
+        conf = do_stage(root, st, edition, key, a.iso or "", st.get("win_gb", MIN_WIN_GB), image_opts(a), prefetch=root != "/")
     except Exception as e:  # noqa
         mark_failed(root, e)
         raise
+    if conf is None:        # slow download: handed over to the installed system
+        print(json.dumps({"ok": True, "background": True, "secure_boot": secure_boot()}, ensure_ascii=False))
+        return 0
     unverified = conf.get("ISO_SOURCE") == "local-unverified"
     print(json.dumps({"ok": True, "sb": conf.get("SB") == "1", "sb_mok": conf.get("SB_MOK", ""), "secure_boot": secure_boot(), "iso_source": conf.get("ISO_SOURCE", ""),
                       "cleanup": conf.get("CLEANUP") == "1", "edition": conf.get("EDITION", ""), "image": conf.get("IMAGE_NAME", ""),
@@ -2068,7 +2582,7 @@ def drop_unfinished_windows_boot(conf):
 
 def cmd_retry(a):
     conf = load_conf()
-    if conf.get("ENABLED") != "1" or conf.get("STATE") not in ("failed", "pending", "preparing"):
+    if conf.get("ENABLED") != "1" or conf.get("STATE") not in ("failed", "pending", "preparing", "background"):
         raise Fail("not_pending")
     drop_unfinished_windows_boot(conf)
     st = state_from_conf(conf)
@@ -2084,7 +2598,7 @@ def cmd_retry(a):
     print("설치할 Windows: %s (%s), 게이밍 정리: %s" % (conf.get("IMAGE_NAME") or conf.get("EDITION", ""),
           {"download": "Microsoft에서 받음", "local-official": "직접 지정한 ISO, Microsoft 공식 파일로 확인됨",
            "local-unverified": "직접 지정한 ISO, 확인하지 않음"}.get(conf.get("ISO_SOURCE"), ""), "적용" if conf.get("CLEANUP") == "1" else "건너뜀"))
-    print("준비가 끝났습니다. 컴퓨터를 다시 시작하면 Windows 게임 지원 설치가 자동으로 진행됩니다 (약 20~40분).")
+    print("준비가 끝났습니다. 컴퓨터를 다시 시작하면 Windows 첫 설정이 자동으로 한 번 진행되고(몇 분) DelayOS로 돌아옵니다.")
     return 0
 
 
@@ -2196,7 +2710,10 @@ def cmd_session_notify(a):
             f.write(stamp)
     except OSError:
         pass
+    why = MSG.get(st["reason"], "") if st["reason"] not in ("internal", "") else ""
+    why = re.sub(r"\{\d\}", "", why)
     body = ("Windows 게임 지원 설치가 끝나지 않았습니다. DelayOS는 정상입니다.\n"
+            + (why + "\n" if why else "") +
             "다시 시도: 터미널에서 sudo delay-winsetup retry\n제거(공간 되돌리기): sudo delay-winsetup remove\n"
             "기록: /var/log/delayos-winsetup.log")
     if have("kdialog"):
@@ -2229,6 +2746,8 @@ def main(argv):
     p = sub.add_parser("sb-setup"); p.set_defaults(fn=cmd_sb_setup, need_root=True)
     p = sub.add_parser("sb-kernel"); p.set_defaults(fn=cmd_sb_kernel, need_root=True)
     p = sub.add_parser("sb-install"); p.add_argument("--root", required=True); p.add_argument("--force", action="store_true"); p.set_defaults(fn=cmd_sb_install, need_root=True)
+    p = sub.add_parser("prefetchd"); p.set_defaults(fn=cmd_prefetchd, need_root=True)
+    p = sub.add_parser("background"); p.set_defaults(fn=cmd_background, need_root=True)
     p = sub.add_parser("iso-url"); p.add_argument("--language", default="Korean"); p.set_defaults(fn=cmd_iso_url, need_root=False)
     a = ap.parse_args(argv)
     DRY = a.dry_run

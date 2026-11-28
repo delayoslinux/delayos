@@ -59,8 +59,16 @@ Rectangle {
             visible: page.winResult === "ok"
             anchors.horizontalCenter: parent.horizontalCenter
             width: 620; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter; lineHeight: 1.2
-            text: "다시 시작하면 Windows 게임 지원을 자동으로 준비합니다 (약 20~40분, 컴퓨터를 끄지 마세요). 화면이 몇 번 꺼졌다 켜지고, 끝나면 DelayOS가 시작됩니다."
+            text: "Windows는 이미 설치되었습니다. 다시 시작하면 Windows 첫 설정이 자동으로 한 번 진행되고(몇 분, 아무것도 누르지 않아도 됩니다) DelayOS가 시작됩니다. 컴퓨터를 끄지 마세요."
                   + (page.winSb ? "\nSecure Boot(발로란트에 필요)는 그 뒤에 켭니다. DelayOS에 로그인하면 안내가 나오고, 그다음에 다시 시작할 때 나오는 파란 화면(MOK 관리)에서 Enroll MOK → Continue → Yes → 암호 delayos 입력 → Reboot." : "")
+            color: ts.text1
+            font.family: ts.font; font.pixelSize: 13
+        }
+        Text {
+            visible: page.winResult === "background"
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: 620; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter; lineHeight: 1.2
+            text: "Windows 설치 파일을 아직 받는 중입니다(인터넷이 느립니다). DelayOS를 쓰는 동안 뒤에서 계속 받아 Windows를 준비하고, 끝나면 알려 드립니다. 그다음 다시 시작할 때 Windows 첫 설정이 자동으로 한 번 진행됩니다(몇 분)."
             color: ts.text1
             font.family: ts.font; font.pixelSize: 13
         }
