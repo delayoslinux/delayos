@@ -191,9 +191,29 @@ if [ "x${GRUB_DISABLE_SUBMENU}" = xyes ] || [ "x${GRUB_DISABLE_SUBMENU}" = xy ];
   GRUB_DISABLE_SUBMENU="true"
 fi
 
+# Secure Boot (docs/secure-boot.md): started through shim with Secure Boot on, GRUB only loads a
+# kernel image that carries a signature of an enrolled key ("shim_lock" verifier; GRUB then sets the
+# variable shim_lock=y). linux-delayos is signed (delayos-sb-general); Arch's linux-lts and kernels
+# installed by hand are not, and their entries end in "bad shim signature". Entries of a kernel
+# image without any signature are therefore only put into the menu when GRUB is not verifying
+# (Secure Boot off, BIOS): decided at boot time, so switching Secure Boot on or off later needs no
+# new grub.cfg. Never the everyday kernel (first in the list). A kernel image someone signed
+# himself (sbsign, own MOK) carries a signature and stays in the menu.
+kernel_unsigned ()
+{
+  command -v sbverify > /dev/null 2>&1 || return 1
+  LC_ALL=C sbverify --list "$1" 2> /dev/null | grep -q '^signature [0-9]' && return 1
+  return 0
+}
+
 is_top_level=true
 for linux in ${reverse_sorted_list}; do
   echo "DelayOS 커널: $linux" >&2
+  sb_guard=false
+  if [ "x$is_top_level" != xtrue ] && kernel_unsigned "$linux"; then
+    sb_guard=true
+    echo "DelayOS 커널: $linux 은 서명되지 않았습니다 (Secure Boot를 켠 부팅 메뉴에는 나오지 않습니다)" >&2
+  fi
   basename=`basename $linux`
   dirname=`dirname $linux`
   rel_dirname=`make_system_path_relative_to_its_root $dirname`
@@ -255,6 +275,10 @@ for linux in ${reverse_sorted_list}; do
     is_top_level=false
   fi
 
+  if [ "x$sb_guard" = xtrue ]; then
+    echo "${submenu_indentation}if [ \"x\${shim_lock}\" != xy ]; then"
+  fi
+
   linux_entry "${version}" advanced \
               "${GRUB_CMDLINE_LINUX} ${GRUB_CMDLINE_LINUX_DEFAULT}"
 
@@ -268,6 +292,10 @@ for linux in ${reverse_sorted_list}; do
     initrd="${initrd_early} ${initrd_real}"
     linux_entry "${version}" recovery \
                 "${GRUB_CMDLINE_LINUX_RECOVERY} ${GRUB_CMDLINE_LINUX}"
+  fi
+
+  if [ "x$sb_guard" = xtrue ]; then
+    echo "${submenu_indentation}fi"
   fi
 done
 

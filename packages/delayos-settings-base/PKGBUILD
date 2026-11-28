@@ -4,7 +4,10 @@ pkgname=delayos-settings-base
 pkgdesc='DelayOS system tuning (sysctl, udev, zram, systemd limits) and gaming tools (delay-cpu-opt, delay-gamemode, delay-gpu-setup)'
 . "${DELAYOS_REPO_ROOT:-$(realpath "${startdir:-$PWD}/../..")}/packages/delayos-common.sh"
 # hdparm: usr/lib/udev/rules.d/69-hdparm.rules (hard disks: no head parking, no spin-down)
-depends=('bash' 'python' 'systemd' 'pacman' 'curl' 'sudo' 'delayos-mirrorlist' 'hdparm')
+# iw, wireless-regdb: usr/lib/iw-set-regdomain (85-iw-regulatory.rules) runs "iw reg set <country>",
+#   and the kernel needs /usr/lib/firmware/regulatory.db to know any country's Wi-Fi channels
+#   (without it cfg80211 stays in the world domain "00")
+depends=('bash' 'python' 'systemd' 'pacman' 'curl' 'sudo' 'delayos-mirrorlist' 'hdparm' 'iw' 'wireless-regdb')
 optdepends=('zram-generator: compressed swap in RAM'
             'ananicy-cpp: process priorities'
             'scx-scheds: sched-ext schedulers (LAVD gaming mode)'

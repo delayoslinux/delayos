@@ -11,6 +11,13 @@ _diet() {
     # SDDM offered a bare "Sway" session next to "DelayOS" and "DelayOS Lite"; the rule above keeps
     # the file away when the sway package is updated
     rm -f /usr/share/wayland-sessions/sway.desktop
+    # One owner of the D-Bus name org.kde.krunner (delayos-noextract.conf, "command bar"): the
+    # DelayOS command bar answers it from /usr/local/share; plasma-workspace's file for the same
+    # name made the session bus log "Ignoring duplicate name" at every login. Only when the DelayOS
+    # file is there; the NoExtract rule keeps the stock one away on plasma-workspace updates.
+    if [ -e /usr/local/share/dbus-1/services/org.kde.krunner.service ]; then
+        rm -f /usr/share/dbus-1/services/org.kde.krunner.service
+    fi
 }
 
 # Boot time (docs/reports/diet.md, round 2): /tmp is mounted by the initramfs like the btrfs

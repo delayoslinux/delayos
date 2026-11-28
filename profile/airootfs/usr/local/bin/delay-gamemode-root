@@ -83,11 +83,13 @@ boost_on() {
 boost_off() {
   [[ -e $RUN/boost ]] || return 0
   local f v prof name mode
+  # governors first: EPP cannot be changed while the governor is "performance" (EBUSY). That holds
+  # for power-profiles-daemon too: its intel_pstate driver only writes EPP, so switching it back
+  # while the governor was still "performance" failed and left the profile at "performance".
+  while IFS=$'\t' read -r f v; do [[ $f == */scaling_governor ]] && put "$f" "$v"; done < "$SAVE"
   if [[ -s $RUN/profile ]]; then
     prof=$(<"$RUN/profile"); ppd_set "$prof"
   fi
-  # governors first: EPP cannot be changed while the governor is "performance"
-  while IFS=$'\t' read -r f v; do [[ $f == */scaling_governor ]] && put "$f" "$v"; done < "$SAVE"
   while IFS=$'\t' read -r f v; do [[ $f == */scaling_governor ]] || put "$f" "$v"; done < "$SAVE"
   if command -v scxctl >/dev/null && [[ -e $RUN/scx ]]; then
     # "running Lavd in Auto mode" -> lavd / auto

@@ -49,6 +49,12 @@ fi
 # The login screen lists the DelayOS sessions only: the sway package's own session file ("Sway")
 # goes; "DelayOS Lite" (delay-lite.desktop) starts sway itself. The rules above keep it away on updates.
 rm -f /usr/share/wayland-sessions/sway.desktop
+# One owner of the D-Bus name org.kde.krunner: the DelayOS command bar (delayos-shell,
+# /usr/local/share/dbus-1/services). The image is built without plasma-workspace's file for the same
+# name (same rules); this covers images built before that.
+if [[ -e /usr/local/share/dbus-1/services/org.kde.krunner.service ]]; then
+  rm -f /usr/share/dbus-1/services/org.kde.krunner.service
+fi
 # Boot loader and initramfs parts of the live medium (BIOS boot of the ISO, PXE boot hooks) and the
 # installer's keyboard helper. One by one: a package another one still needs simply stays.
 for p in syslinux mkinitcpio-nfs-utils nbd ckbcomp; do

@@ -29,10 +29,10 @@ PACMAN=(pacman --noconfirm --noprogressbar --color never)
 NV_OPEN_MIN=$((0x1E00))   # Turing: TU1xx device ids start at 0x1e00
 NV_580_MIN=$((0x1300))    # Maxwell (GM10x) and newer up to Volta
 
-has_amd=0; has_intel=0; nv_open=0; nv_580=0; nv_old=0
+has_amd=0; has_intel=0; nv_open=0; nv_580=0; nv_old=0; n_gpu=0
 while read -r line; do
   [[ $line =~ \[03[0-9a-f]{2}\]:.*\[([0-9a-f]{4}):([0-9a-f]{4})\] ]] || continue
-  ven=${BASH_REMATCH[1]}; dev=$((16#${BASH_REMATCH[2]}))
+  ven=${BASH_REMATCH[1]}; dev=$((16#${BASH_REMATCH[2]})); n_gpu=$((n_gpu + 1))
   case "$ven" in
     1002) has_amd=1 ;;
     8086) has_intel=1 ;;
@@ -86,5 +86,29 @@ elif (( nv_old )); then
   want vulkan-nouveau
 else
   drop_nvidia "NVIDIA GPU 없음"
+fi
+
+# ---- Two GPUs (laptop with integrated + discrete graphics, desktop with iGPU + card) ----
+# switcheroo-control tells the desktop which GPU is the discrete one and which environment selects
+# it (NVIDIA: __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia __VK_LAYER_NV_optimus=NVIDIA_only,
+# Mesa: DRI_PRIME=<pci id>). KDE's launcher code (kioclient exec, which delay-shell uses; desktop
+# files with X-KDE-RunOnDiscreteGpu / PrefersNonDefaultGPU such as Steam's) and Lutris ask it over
+# D-Bus; without it KDE falls back to DRI_PRIME=1, which does nothing for the NVIDIA driver.
+# The service has no hardware condition of its own, so it is enabled only where there are two GPUs
+# and switched off again elsewhere (no idle process on a PC with one card).
+if installed switcheroo-control || (( n_gpu >= 2 )); then
+  if (( n_gpu >= 2 )); then
+    want switcheroo-control
+    if installed switcheroo-control; then
+      say "GPU ${n_gpu}개: 외장 GPU 선택 서비스(switcheroo-control) 켬"
+      if (( ! DRY )); then
+        systemctl enable switcheroo-control.service >/dev/null 2>&1
+        (( INSTALL )) || [[ ! -d /run/systemd/system ]] || systemctl start switcheroo-control.service >/dev/null 2>&1
+      fi
+    fi
+  elif (( ! DRY )) && systemctl is-enabled switcheroo-control.service >/dev/null 2>&1; then
+    systemctl disable switcheroo-control.service >/dev/null 2>&1
+    (( INSTALL )) || [[ ! -d /run/systemd/system ]] || systemctl stop switcheroo-control.service >/dev/null 2>&1
+  fi
 fi
 exit 0
