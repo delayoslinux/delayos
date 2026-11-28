@@ -17,28 +17,33 @@ TWindow {
     property bool wrap: true
     property bool statusBar: true
     property int untitledSeq: 0
-    readonly property var ed: edRep.count > cur ? edRep.itemAt(cur) : null
+    // each tab's editor sits in a Loader: Editor.qml, or LargeEditor.qml for a large file (see openLarge)
+    readonly property var ed: edRep.count > cur && edRep.itemAt(cur) ? edRep.itemAt(cur).item : null
+    function edAt(i) { const l = edRep.itemAt(i); return l ? l.item : null }
 
-    ListModel { id: tabs }   // title, path, dirty, eol, encoding, initText
+    ListModel { id: tabs }   // title, path, dirty, eol, encoding, initText, pending, large, uid
 
     // ---------- tab management ----------
-    function newTab(title, path, text, eol, enc, dirty) {
+    function newUid() { return Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36) }
+    function newTab(title, path, text, eol, enc, dirty, uid) {
         tabs.append({ title: title || "제목 없음", path: path || "", dirty: !!dirty,
-                      eol: eol || "LF", encoding: enc || "UTF-8", initText: text || "", pending: false,
-                      uid: Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36) })
+                      eol: eol || "LF", encoding: enc || "UTF-8", initText: text || "", pending: false, large: false,
+                      uid: uid || newUid() })
         cur = tabs.count - 1
         Qt.callLater(() => { if (ed) ed.focusEditor() })
     }
     function openPath(p) {
         for (let i = 0; i < tabs.count; ++i)
             if (tabs.get(i).path === p) { cur = i; return }
-        if (backend.fileSize(p) > win.bigFile) { openLater(p, null); return }
+        const size = backend.fileSize(p)
+        if (size > win.largeFile) { openLarge(p, null, ""); return }
+        if (size > win.bigFile) { openLater(p, null); return }
         const r = backend.readFile(p)
         if (!r.ok) { win.toast.show("파일을 열 수 없어요: " + r.error, "x-circle"); return }
         // reuse a single empty untitled tab
-        if (tabs.count === 1 && !tabs.get(0).path && !tabs.get(0).dirty && edRep.itemAt(0) && edRep.itemAt(0).text.length === 0) {
+        if (tabs.count === 1 && !tabs.get(0).path && !tabs.get(0).dirty && !tabs.get(0).large && edAt(0) && edAt(0).text.length === 0) {
             tabs.set(0, { title: r.name, path: r.path, dirty: false, eol: r.eol, encoding: r.encoding, initText: "", pending: false, uid: tabs.get(0).uid })
-            edRep.itemAt(0).load(r.text)
+            edAt(0).load(r.text)
             cur = 0
             return
         }
@@ -54,14 +59,39 @@ TWindow {
         win.toast.show("파일을 여는 중이에요…", "file-text")
         backend.readFileAsync(path)
     }
+    // A large file (above `largeFile` bytes): Qt Quick's TextEdit lays out the whole document, which froze
+    // the window for seconds at 50 MB and cost 30 to 100 ms per key. Such a file gets LargeEditor.qml: the
+    // text stays in the backend (bigdoc.py) and only the rows on screen are laid out. Up to `largeFile`
+    // everything is as before. Measured in the test VM: TextEdit answers a key in 1 to 8 ms at 1 MB, 2 to
+    // 11 ms at 2 MB and 5 to 18 ms at 5 MB (16 ms is one frame).
+    readonly property int largeFile: 2000000
+    // t: a tab of the saved session (title, eol, encoding, dirty); stashKey: its unsaved text is in that stash file
+    function openLarge(p, t, stashKey) {
+        const path = p ? backend.localPath(p) : ""
+        tabs.append({ title: t ? t.title : backend.baseName(path), path: path, dirty: t ? !!t.dirty : false,
+                      eol: (t && t.eol) || "LF", encoding: (t && t.encoding) || "UTF-8", initText: "", pending: true,
+                      large: true, uid: stashKey || newUid() })
+        cur = tabs.count - 1
+        const e = edAt(cur)
+        if (!e) {       // LargeEditor.qml did not load
+            tabs.remove(cur)
+            cur = Math.max(0, tabs.count - 1)
+            win.toast.show("파일을 열 수 없어요.", "x-circle")
+            return
+        }
+        e.fromStash = stashKey || ""
+        win.toast.show("파일을 여는 중이에요…", "file-text")
+        e.openFile(stashKey ? backend.stashPath(stashKey) : path)
+        Qt.callLater(() => { if (ed) ed.focusEditor() })
+    }
     Connections {
         target: backend
         function onFileRead(path, r) {
             for (let i = 0; i < tabs.count; ++i) {
-                if (tabs.get(i).path !== path || !tabs.get(i).pending) continue
+                if (tabs.get(i).path !== path || !tabs.get(i).pending || tabs.get(i).large) continue
                 if (!r.ok) { win.toast.show("파일을 열 수 없어요: " + r.error, "x-circle"); tabs.setProperty(i, "pending", false); closeTab(i, true); return }
                 tabs.set(i, { title: r.name, path: r.path, dirty: false, eol: r.eol, encoding: r.encoding, initText: "", pending: false, uid: tabs.get(i).uid })
-                if (edRep.itemAt(i)) edRep.itemAt(i).load(r.text)
+                if (edAt(i)) edAt(i).load(r.text)
                 return
             }
         }
@@ -69,7 +99,7 @@ TWindow {
     function closeTab(i, force) {
         if (i < 0 || i >= tabs.count) return
         const t = tabs.get(i)
-        if (!force && t.dirty && edRep.itemAt(i) && edRep.itemAt(i).text.length > 0) {
+        if (!force && t.dirty && edAt(i) && (t.large ? edAt(i).area.length : edAt(i).text.length) > 0) {
             cur = i
             askSave.tabIndex = i
             askSave.text = "“" + t.title + "”의 변경 내용을 저장할까요?"
@@ -85,7 +115,22 @@ TWindow {
     function save(i, then) {
         const t = tabs.get(i)
         if (!t.path) { saveAs(i, then); return }
-        const r = backend.writeFile(t.path, edRep.itemAt(i).text, t.eol, t.encoding)
+        if (t.large) {
+            // written in a thread from a snapshot of the rows; typing may go on meanwhile
+            const uid = t.uid
+            win.toast.show("저장하는 중이에요…", "save")
+            edAt(i).saveTo(t.path, t.eol, t.encoding, (res) => {
+                let k = -1
+                for (let j = 0; j < tabs.count; ++j) if (tabs.get(j).uid === uid) k = j
+                if (!res.ok) { win.toast.show("저장하지 못했어요: " + res.error, "x-circle"); return }
+                if (k < 0) return
+                if (res.clean) tabs.setProperty(k, "dirty", false)
+                win.toast.show("저장했어요.", "check")
+                if (then) then()
+            })
+            return
+        }
+        const r = backend.writeFile(t.path, edAt(i).text, t.eol, t.encoding)
         if (!r.ok) { win.toast.show("저장하지 못했어요: " + r.error, "x-circle"); return }
         tabs.setProperty(i, "dirty", false)
         if (then) then()
@@ -100,6 +145,7 @@ TWindow {
     function insertTimeDate() {
         if (!ed) return
         const s = Qt.formatDateTime(new Date(), "AP h:mm yyyy-MM-dd").replace("AM", "오전").replace("PM", "오후")
+        if (ed.large) { ed.insertText(s); return }
         ed.area.remove(ed.area.selectionStart, ed.area.selectionEnd)
         ed.area.insert(ed.area.cursorPosition, s)
     }
@@ -114,24 +160,28 @@ TWindow {
         const keep = []
         for (let i = 0; i < tabs.count; ++i) {
             const t = tabs.get(i)
-            const e = edRep.itemAt(i)
+            const e = edAt(i)
             const unsaved = (t.dirty || !t.path) && !t.pending
             let text = null, stash = ""
-            if (unsaved && e && e.area.length > win.bigFile) {
+            if (t.pending && e && e.large && e.fromStash) {
+                stash = e.fromStash             // still being read from its stash file: keep the file
+                keep.push(stash)
+            } else if (unsaved && e && e.area.length > win.bigFile) {
                 stash = t.uid
                 keep.push(stash)
                 if (e.stashedRev !== e.rev && (force === true || Date.now() - e.stashedAt > 30000)) {
-                    backend.stashText(stash, e.area.textDocument, force === true)
+                    if (e.large) backend.stashDoc(stash, e.doc, force === true)
+                    else backend.stashText(stash, e.area.textDocument, force === true)
                     e.stashedRev = e.rev
                     e.stashedAt = Date.now()
                 } else if (e.stashedRev !== e.rev) {
                     sessionSoon.restart()
                 }
             } else if (unsaved) {
-                text = e ? e.text : ""
+                text = e ? (e.large ? e.doc.allText() : e.text) : ""
             }
             out.tabs.push({ title: t.title, path: t.path, dirty: t.dirty, eol: t.eol, encoding: t.encoding,
-                            text: text, stash: stash, cursor: e ? e.area.cursorPosition : 0 })
+                            text: text, stash: stash, cursor: e && !e.large ? e.area.cursorPosition : 0 })
         }
         backend.saveSession(JSON.stringify(out))
         backend.pruneStash(keep)
@@ -146,9 +196,20 @@ TWindow {
         statusBar = s.statusBar !== false
         for (const t of (s.tabs || [])) {
             let text = t.text
+            let uid = ""
+            if (t.stash && backend.fileSize(backend.stashPath(t.stash)) > win.largeFile) {
+                openLarge(t.path, t, t.stash)
+                continue
+            }
             if (t.stash) {
                 const st = backend.readStash(t.stash)
-                if (st.ok) text = st.text
+                // the tab keeps the stash's name: the file is only written again after an edit, and a
+                // new name would have it removed as unused at the next session save
+                if (st.ok) { text = st.text; uid = t.stash }
+            }
+            if ((text === null || text === undefined) && t.path && backend.fileSize(t.path) > win.largeFile) {
+                openLarge(t.path, t, "")
+                continue
             }
             if ((text === null || text === undefined) && t.path && backend.fileSize(t.path) > win.bigFile) {
                 openLater(t.path, t)
@@ -160,7 +221,7 @@ TWindow {
                 text = r.text
             }
             if (!t.path && !text) continue
-            newTab(t.title, t.path, text, t.eol, t.encoding, t.dirty)
+            newTab(t.title, t.path, text, t.eol, t.encoding, t.dirty, uid)
         }
         if (tabs.count) cur = Math.min(s.cur || 0, tabs.count - 1)
         return tabs.count > 0
@@ -232,24 +293,60 @@ TWindow {
         Repeater {
             id: edRep
             model: tabs
-            delegate: Editor {
-                id: edi
+            delegate: Loader {
+                id: slot
                 required property int index
                 required property var model
                 anchors.fill: parent
                 visible: index === win.cur
-                zoom: win.zoom
-                wrap: win.wrap
-                property bool loading: false
-                property int rev: 0                 // counts the edits (see saveSession)
-                property int stashedRev: 0
-                property double stashedAt: 0
-                Binding { target: edi.area; property: "readOnly"; value: true; when: edi.model.pending === true }
-                function load(t) { loading = true; text = t; loading = false; area.cursorPosition = 0 }
-                Component.onCompleted: { load(model.initText); tabs.setProperty(index, "initText", "") }
-                onEdited: if (!loading) { rev += 1; if (!model.dirty) tabs.setProperty(index, "dirty", true); sessionSoon.restart() }
-                onZoomBy: (d) => win.zoom = Math.max(0.5, Math.min(4, Math.round((win.zoom + d) * 10) / 10))
-                onZoomReset: win.zoom = 1.0
+                // LargeEditor.qml (and bigdoc.py behind it) is only loaded when a large file is opened;
+                // newDoc() registers the QML type it imports
+                Component.onCompleted: {
+                    if (model.large) setSource("LargeEditor.qml", { doc: backend.newDoc() })
+                    else sourceComponent = smallEd
+                }
+                onLoaded: if (model.large) {
+                    item.zoom = Qt.binding(() => win.zoom)
+                    item.wrap = Qt.binding(() => win.wrap)
+                }
+                Connections {
+                    target: slot.model.large ? slot.item : null
+                    function onEdited() {
+                        slot.item.rev += 1
+                        if (!slot.model.dirty) tabs.setProperty(slot.index, "dirty", true)
+                        sessionSoon.restart()
+                    }
+                    function onZoomBy(d) { win.zoom = Math.max(0.5, Math.min(4, Math.round((win.zoom + d) * 10) / 10)) }
+                    function onZoomReset() { win.zoom = 1.0 }
+                    function onOpened(ok, error) {
+                        const i = slot.index
+                        tabs.setProperty(i, "pending", false)
+                        if (!ok) { win.toast.show("파일을 열 수 없어요: " + error, "x-circle"); win.closeTab(i, true); return }
+                        if (!slot.item.fromStash) {     // a stash file is always UTF-8 with LF: the tab keeps what the session says
+                            tabs.setProperty(i, "eol", slot.item.doc.eol)
+                            tabs.setProperty(i, "encoding", slot.item.doc.encoding)
+                        }
+                        slot.item.fromStash = ""
+                    }
+                }
+                Component {
+                    id: smallEd
+                    Editor {
+                        id: edi
+                        zoom: win.zoom
+                        wrap: win.wrap
+                        property bool loading: false
+                        property int rev: 0                 // counts the edits (see saveSession)
+                        property int stashedRev: 0
+                        property double stashedAt: 0
+                        Binding { target: edi.area; property: "readOnly"; value: true; when: slot.model.pending === true }
+                        function load(t) { loading = true; text = t; loading = false; area.cursorPosition = 0 }
+                        Component.onCompleted: { load(slot.model.initText); tabs.setProperty(slot.index, "initText", "") }
+                        onEdited: if (!loading) { rev += 1; if (!slot.model.dirty) tabs.setProperty(slot.index, "dirty", true); sessionSoon.restart() }
+                        onZoomBy: (d) => win.zoom = Math.max(0.5, Math.min(4, Math.round((win.zoom + d) * 10) / 10))
+                        onZoomReset: win.zoom = 1.0
+                    }
+                }
             }
         }
     }
@@ -261,6 +358,7 @@ TWindow {
         anchors.rightMargin: 14
         y: editors.y + 6
         z: 10
+        onReplacedAll: (n) => win.toast.show(n > 0 ? n + "개를 바꿨어요." : (n === 0 ? "바꿀 내용이 없어요." : "바꾸지 못했어요."), n > 0 ? "check" : "x-circle")
     }
 
     // status bar: "줄 2, 열 9 | 44자 중 8자" ... "100% | Unix (LF) | UTF-8"
@@ -274,12 +372,15 @@ TWindow {
         Rectangle { width: parent.width; height: 1; color: Theme.divider }
         readonly property var lc: win.ed ? (win.ed.area.cursorPosition, win.ed.lineCol()) : ({ line: 1, col: 1 })
         readonly property int total: win.ed ? win.ed.area.length : 0
-        readonly property int sel: win.ed ? win.ed.area.selectedText.length : 0
+        readonly property bool large: !!win.ed && win.ed.large === true
+        readonly property int sel: win.ed ? (large ? win.ed.selLength : win.ed.area.selectedText.length) : 0
         Row {
             x: 14
             height: parent.height
             StatusField { text: "줄 " + status.lc.line + ", 열 " + status.lc.col; minW: 110 }
-            StatusField { text: status.sel > 0 ? status.total + "자 중 " + status.sel + "자" : status.total + "자"; rule: false }
+            StatusField { text: status.sel > 0 ? status.total + "자 중 " + status.sel + "자" : status.total + "자"; rule: status.large }
+            // a large file: says so, and what works differently there (LargeEditor.qml `note`)
+            StatusField { visible: status.large; text: status.large ? win.ed.note : ""; rule: false }
         }
         Row {
             anchors.right: parent.right
@@ -334,6 +435,7 @@ TWindow {
         TMenuItem { text: "다음 찾기"; shortcut: "F3"; onTriggered: find.visible ? find.next() : find.open(false) }
         TMenuItem { text: "이전 찾기"; shortcut: "Shift+F3"; onTriggered: find.visible ? find.prev() : find.open(false) }
         TMenuItem { text: "바꾸기"; shortcut: "Ctrl+H"; onTriggered: find.open(true) }
+        TMenuItem { text: "줄 이동…"; shortcut: "Ctrl+G"; onTriggered: gotoDlg.ask() }
         TMenuSeparator {}
         TMenuItem { text: "모두 선택"; shortcut: "Ctrl+A"; onTriggered: win.ed.area.selectAll() }
         TMenuItem { text: "시간/날짜"; shortcut: "F5"; iconName: "clock"; onTriggered: win.insertTimeDate() }
@@ -383,6 +485,7 @@ TWindow {
     Shortcut { sequence: "Shift+F3"; onActivated: find.visible ? find.prev() : find.open(false) }
     Shortcut { sequence: "Escape"; enabled: find.visible; onActivated: find.close() }
     Shortcut { sequence: "Ctrl+Y"; onActivated: win.ed && win.ed.area.redo() }
+    Shortcut { sequence: "Ctrl+G"; onActivated: gotoDlg.ask() }
 
     // ---------- dialogs ----------
     FileDialog {
@@ -407,6 +510,36 @@ TWindow {
             tabs.setProperty(tabIndex, "title", backend.baseName(p))
             win.save(tabIndex, then)
         }
+    }
+    TDialog {
+        id: gotoDlg
+        property int lines: 1
+        title: "줄 이동"
+        text: "이동할 줄 번호를 입력하세요. (1~" + lines + ")"
+        buttons: ["이동", "취소"]
+        dialogWidth: 340
+        function ask() {
+            if (!win.ed || (tabs.count && tabs.get(win.cur).pending)) return
+            lines = win.ed.large ? win.ed.doc.lineCount() : backend.lineCol(win.ed.area.textDocument, win.ed.area.length)[0]
+            gotoField.text = String(win.ed.lineCol().line)
+            open()
+            gotoField.forceActiveFocus()
+            gotoField.selectAll()
+        }
+        function go() {
+            const n = Math.max(1, Math.min(lines, parseInt(gotoField.text) || 1))
+            if (win.ed.large) win.ed.goToLine(n)
+            else win.ed.area.cursorPosition = backend.linePos(win.ed.area.textDocument, n)
+        }
+        TField {
+            id: gotoField
+            width: parent.width
+            inputMethodHints: Qt.ImhDigitsOnly
+            validator: IntValidator { bottom: 1 }
+            Keys.onReturnPressed: { gotoDlg.go(); gotoDlg.close(); win.ed.focusEditor() }
+            Keys.onEnterPressed: { gotoDlg.go(); gotoDlg.close(); win.ed.focusEditor() }
+        }
+        onButtonClicked: (i) => { if (i === 0) go(); if (win.ed) win.ed.focusEditor() }
     }
     TDialog {
         id: askSave

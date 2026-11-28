@@ -92,6 +92,36 @@ class Backend(QObject):
         except OSError:
             return {"ok": False, "text": ""}
 
+    # ---- large files (bigdoc.py, qml/LargeEditor.qml): the text stays in Python, the view asks for rows ----
+    @Slot(result=QObject)
+    def newDoc(self):
+        """A document for the large-file editor. The module is imported at the first large file only."""
+        if HERE not in sys.path:
+            sys.path.insert(0, HERE)        # started by the pre-start server: the script's folder is not on the path
+        import bigdoc
+        bigdoc.register()
+        return bigdoc.LargeDoc(self)
+
+    @Slot(QObject)
+    def dropDoc(self, doc):
+        try:
+            doc.close()
+            doc.setParent(None)
+            doc.deleteLater()
+        except Exception:
+            pass
+
+    @Slot(str, QObject, bool)
+    def stashDoc(self, key, doc, wait):
+        try:
+            doc.stash(self._stash(key), wait)
+        except Exception:
+            pass
+
+    @Slot(str, result=str)
+    def stashPath(self, key):
+        return self._stash(key)
+
     @Slot("QVariantList")
     def pruneStash(self, keep):
         keep = {os.path.basename(self._stash(str(k))) for k in keep}
@@ -134,6 +164,16 @@ class Backend(QObject):
         except Exception:
             pass
         return [1, pos + 1]
+
+    @Slot(QObject, int, result=int)
+    def linePos(self, qdoc, line):
+        """Cursor position of the start of a line (1-based); for "go to line" in the small editor."""
+        try:
+            doc = qdoc.textDocument()
+            block = doc.findBlockByNumber(max(0, min(line, doc.blockCount()) - 1))
+            return block.position() if block.isValid() else 0
+        except Exception:
+            return 0
 
     @Slot(str, result=str)
     def baseName(self, path):

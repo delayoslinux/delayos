@@ -11,6 +11,14 @@ Rectangle {
     property var matches: []
     property int current: -1
     property alias findText: findField.text
+    // a large document (LargeEditor.qml): the search runs in the backend, over the document's rows, in a
+    // thread; there is no list of all matches here, only their number and the ordinal of the selected one
+    readonly property bool big: !!editor && editor.large === true
+    property int bigCount: 0
+    property int bigIndex: 0
+    readonly property bool hasMatch: big ? bigCount > 0 : matches.length > 0
+    signal replacedAll(int count)
+    onBigChanged: if (visible) { matches = []; current = -1; bigCount = 0; bigIndex = 0; recompute(false) }
 
     width: 360
     height: replaceMode ? 84 : 48
@@ -23,7 +31,10 @@ Rectangle {
     function open(withReplace) {
         replaceMode = withReplace
         visible = true
-        if (editor && editor.area.selectedText.length > 0 && editor.area.selectedText.indexOf("\n") < 0)
+        if (big) {
+            const s = editor.doc.selectedText(200)
+            if (s.length > 0 && s.indexOf("\n") < 0) findField.text = s
+        } else if (editor && editor.area.selectedText.length > 0 && editor.area.selectedText.indexOf("\n") < 0)
             findField.text = editor.area.selectedText
         findField.forceActiveFocus()
         findField.selectAll()
@@ -33,7 +44,10 @@ Rectangle {
         visible = false
         matches = []
         current = -1
-        if (editor) { editor.matches = []; editor.focusEditor() }
+        bigCount = 0
+        bigIndex = 0
+        if (big) { editor.doc.setFind("", false, false); editor.regexNote = false; editor.focusEditor() }
+        else if (editor) { editor.matches = []; editor.focusEditor() }
     }
     function _re() {
         if (findField.text.length === 0) return null
@@ -44,6 +58,15 @@ Rectangle {
     }
     function recompute(selectNearest) {
         if (!editor) return
+        if (big) {
+            const ok = editor.doc.setFind(findField.text, matchCase, useRegex)
+            editor.regexNote = useRegex
+            bigIndex = 0
+            if (!ok || findField.text.length === 0) { bigCount = 0; return }
+            if (selectNearest) editor.doc.findNext(true, true)      // found() -> the count follows
+            else editor.doc.countMatches()
+            return
+        }
         const re = _re()
         const out = []
         if (re) {
@@ -70,9 +93,10 @@ Rectangle {
         editor.currentMatch = current
         if (current >= 0) editor.area.select(matches[current].s, matches[current].e)
     }
-    function next() { if (!matches.length) return; current = (current + 1) % matches.length; _select() }
-    function prev() { if (!matches.length) return; current = (current - 1 + matches.length) % matches.length; _select() }
+    function next() { if (big) { editor.doc.findNext(true, false); return } if (!matches.length) return; current = (current + 1) % matches.length; _select() }
+    function prev() { if (big) { editor.doc.findNext(false, false); return } if (!matches.length) return; current = (current - 1 + matches.length) % matches.length; _select() }
     function replaceOne() {
+        if (big) { editor.doc.replaceCurrent(replaceField.text); editor.doc.findNext(true, false); return }
         if (current < 0 || !matches.length) return
         const m = matches[current]
         let rep = replaceField.text
@@ -86,6 +110,7 @@ Rectangle {
         recompute(true)
     }
     function replaceAll() {
+        if (big) { editor.doc.replaceAll(replaceField.text); return }
         const re = _re()
         if (!re || !editor) return
         const pos = editor.area.cursorPosition
@@ -103,6 +128,13 @@ Rectangle {
         function onEdited() { refresh.restart() }
     }
     Timer { id: refresh; interval: 150; onTriggered: root.recompute(false) }
+    Connections {
+        target: root.big ? root.editor.doc : null
+        enabled: root.visible
+        function onFound(ok) { if (ok) root.editor.doc.countMatches(); else { root.bigCount = 0; root.bigIndex = 0 } }
+        function onFindStats(total, index) { root.bigCount = total; root.bigIndex = index }
+        function onReplaced(count) { root.replacedAll(count); root.recompute(false) }
+    }
 
     Keys.onEscapePressed: close()
 
@@ -128,8 +160,8 @@ Rectangle {
                 Keys.onReturnPressed: (e) => (e.modifiers & Qt.ShiftModifier) ? root.prev() : root.next()
                 Keys.onEscapePressed: root.close()
             }
-            TIconButton { box: 28; iconSize: 14; iconName: "arrow-up"; tip: "이전 찾기 (Shift+F3)"; enabled: root.matches.length > 0; onClicked: root.prev() }
-            TIconButton { box: 28; iconSize: 14; iconName: "arrow-down"; tip: "다음 찾기 (F3)"; enabled: root.matches.length > 0; onClicked: root.next() }
+            TIconButton { box: 28; iconSize: 14; iconName: "arrow-up"; tip: "이전 찾기 (Shift+F3)"; enabled: root.hasMatch; onClicked: root.prev() }
+            TIconButton { box: 28; iconSize: 14; iconName: "arrow-down"; tip: "다음 찾기 (F3)"; enabled: root.hasMatch; onClicked: root.next() }
             TIconButton {
                 box: 28; iconSize: 14; iconName: "sliders"; tip: "찾기 옵션"
                 checked: root.matchCase || root.useRegex
@@ -148,8 +180,8 @@ Rectangle {
                 Keys.onReturnPressed: root.replaceOne()
                 Keys.onEscapePressed: root.close()
             }
-            TButton { variant: "ghost"; text: "바꾸기"; implicitHeight: 30; enabled: root.matches.length > 0; onClicked: root.replaceOne() }
-            TButton { variant: "ghost"; text: "모두 바꾸기"; implicitHeight: 30; enabled: root.matches.length > 0; onClicked: root.replaceAll() }
+            TButton { variant: "ghost"; text: "바꾸기"; implicitHeight: 30; enabled: root.hasMatch; onClicked: root.replaceOne() }
+            TButton { variant: "ghost"; text: "모두 바꾸기"; implicitHeight: 30; enabled: root.hasMatch; onClicked: root.replaceAll() }
         }
     }
 
@@ -158,7 +190,8 @@ Rectangle {
         anchors.right: parent.right
         anchors.rightMargin: 8 + 28 * 4 + 16 + 6
         y: 8 + 7
-        text: root.matches.length ? (root.current + 1) + "/" + root.matches.length : "결과 없음"
+        text: root.big ? (root.bigCount ? (root.bigIndex > 0 ? root.bigIndex + "/" + root.bigCount : root.bigCount + "개") : "결과 없음")
+                      : root.matches.length ? (root.current + 1) + "/" + root.matches.length : "결과 없음"
         font.family: Theme.font
         font.pixelSize: 11
         color: Theme.text3
