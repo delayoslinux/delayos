@@ -17,9 +17,20 @@ import sys
 import time
 
 from PySide6.QtCore import QCoreApplication, QObject, QProcess, QTimer, Slot, ClassInfo
-from PySide6.QtDBus import QDBusConnection
+from PySide6.QtDBus import QDBus, QDBusConnection, QDBusMessage
 
 SHELL = "/usr/bin/delay-shell"
+
+
+def hangul_on():
+    try:
+        call = QDBusMessage.createMethodCall("org.fcitx.Fcitx5", "/controller", "org.fcitx.Fcitx.Controller1",
+                                             "CurrentInputMethod")
+        reply = QDBusConnection.sessionBus().call(call, QDBus.CallMode.Block, 150)
+        args = reply.arguments()
+        return bool(args) and args[0] == "hangul"
+    except Exception:
+        return False
 
 
 class Bar(QObject):
@@ -28,13 +39,37 @@ class Bar(QObject):
         self._idle = idle
         self._text = ""
         self._last = 0.0
+        self._proc = None
+        self._next = None
 
     def send(self, *args):
+        # One delay-shell at a time, and of the calls that come in meanwhile only the last one: the
+        # desktop sends "1", "12", "123" within a few ms, and two programs started together may finish
+        # in either order (the bar then showed the older text).
         self._idle.start()
-        QProcess.startDetached(SHELL, list(args))
+        if self._proc is not None:
+            self._next = args
+            return
+        self._proc = QProcess(self)
+        self._proc.finished.connect(self._done)
+        self._proc.errorOccurred.connect(self._done)
+        self._proc.start(SHELL, list(args))
+
+    def _done(self, *_):
+        if self._proc is None:
+            return
+        self._proc.deleteLater()
+        self._proc = None
+        if self._next is not None:
+            args, self._next = self._next, None
+            self.send(*args)
 
     def text(self, text):
         if text:
+            # The desktop's keys are Latin letters even while the Hangul input method is on. Say so, and
+            # the bar turns them into Hangul (CommandBar.qml, hangul.js).
+            if any("a" <= c.lower() <= "z" for c in text) and hangul_on():
+                text = "\x1e" + text
             self.send("query", "commandbar", text)
         else:
             self.send("show", "commandbar")

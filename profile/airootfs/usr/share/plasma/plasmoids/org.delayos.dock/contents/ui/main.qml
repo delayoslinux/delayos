@@ -49,7 +49,7 @@ PlasmoidItem {
         filterByScreen: false
         filterByActivity: true
         filterNotMinimized: false
-        filterHidden: true
+        filterHidden: false          // "hidden" includes minimised: with true a minimised app lost its dock entry
         groupMode: TaskManager.TasksModel.GroupApplications
         groupInline: false
         separateLaunchers: true      // + launchInPlace: running pinned apps stay in their pin slot

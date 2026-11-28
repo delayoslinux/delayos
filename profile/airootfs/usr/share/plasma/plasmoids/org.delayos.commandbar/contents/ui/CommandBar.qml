@@ -2,6 +2,7 @@ import QtQuick
 import org.kde.plasma.private.kicker as Kicker
 import DelayUI
 import DelayShell
+import "hangul.js" as Hangul
 
 // §5: 644 px wide glass bar, 48 px field with an "Enter" chip, 52 px rows.
 // No query: suggested (recently used) apps. ">cmd": run cmd in the terminal.
@@ -17,10 +18,61 @@ PopupWindow {
     readonly property string command: isCommand ? q.substring(1).trim() : ""
     property int current: 0
 
-    onAboutToShow: { field.clear(); current = 0 }
+    onAboutToShow: { field.clear(); current = 0; _lastQuery = ""; _own = false; _ownKeys = "" }
     onShownChanged: if (shown) field.focusInput()
-    function setQuery(t) { field.text = t; field.input.cursorPosition = t.length }
-
+    // What is typed on the empty desktop arrives as a growing text ("1", then "12"), one D-Bus call each,
+    // and once the bar has the focus the next keys go straight into the field. A call that is still on
+    // its way then must not wipe those keys out ("12*3" came out as "123"): they are kept behind it.
+    //
+    // With the Hangul input method on, the desktop's keys are Latin letters all the same (krunner-shim.py
+    // marks such a text with a leading U+001E), and the keys that follow would go through the input
+    // method, which knows nothing of the first ones: "안녕" (d k s s u d) came out as "dk" + "ㄴ녕".
+    // So for that first word the bar does the input method's work itself (hangul.js): the field is
+    // read-only, which keeps the input method out, the letter keys are collected and the field shows the
+    // Hangul they make. The first other key (space, Backspace, an arrow, the Hangul key, ...)
+    // ends it, and the input method has the field again.
+    property string _lastQuery: ""      // the last text received from outside
+    property bool _own: false           // composing Hangul here
+    property string _ownKeys: ""        // letter keys typed into the bar meanwhile
+    function setQuery(t) {
+        const hangul = t.charCodeAt(0) === 0x1e
+        if (hangul)
+            t = t.slice(1)
+        let typed = ""
+        if (_lastQuery !== "" && t.indexOf(_lastQuery) === 0) {
+            if (_own && hangul)
+                typed = _ownKeys
+            else if (!_own && !hangul && field.text.indexOf(_lastQuery) === 0)
+                typed = field.text.slice(_lastQuery.length)
+        }
+        _lastQuery = t
+        _own = hangul
+        _ownKeys = hangul ? typed : ""
+        field.text = hangul ? Hangul.compose(Hangul.fromKeys(t + typed)) : t + typed
+        field.input.cursorPosition = field.text.length
+    }
+    function ownKey(event) {
+        if (!_own)
+            return
+        const c = event.text
+        if (c.length === 1 && ((c >= "a" && c <= "z") || (c >= "A" && c <= "Z"))
+                && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
+            _ownKeys += c
+            field.text = Hangul.compose(Hangul.fromKeys(_lastQuery + _ownKeys))
+            field.input.cursorPosition = field.text.length
+            event.accepted = true
+        } else if (event.key !== Qt.Key_Shift) {
+            _own = false                // this key and all later ones are the field's (and the input method's)
+        }
+    }
+    Binding { target: field.input; property: "readOnly"; value: bar._own }
+    // back to the input method: it is attached to a field when the field gets the focus
+    on_OwnChanged: if (!_own) Qt.callLater(() => { if (bar.shown) { field.input.focus = false; field.focusInput(); Qt.inputMethod.update(Qt.ImQueryAll) } })
+    Binding { target: field.input; property: "cursorVisible"; value: true; when: bar._own }
+    Connections {
+        target: field.input
+        function onActiveFocusChanged() { if (!field.input.activeFocus) bar._own = false }
+    }
     Runner { id: runner }
     SearchModel {
         id: sm
@@ -89,6 +141,7 @@ PopupWindow {
             focus: true
             onTextChanged: bar.current = 0
             onAccepted: bar.activate(bar.current)
+            input.Keys.onPressed: (event) => bar.ownKey(event)
             input.Keys.onDownPressed: list.move(1)
             input.Keys.onUpPressed: list.move(-1)
             input.Keys.onTabPressed: list.move(1)

@@ -302,12 +302,24 @@ def single_instance(app_id, args):
     path = _sock_path(app_id)
     s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     try:
+        s.settimeout(0.3)
         s.connect(path)
         s.sendall(json.dumps(list(args)).encode())
+        # The instance answers with one byte when it has read this. One that is quitting or was killed
+        # still takes the connection for a moment but never answers: then this process is the app.
+        # (Same rule as apps/common/instance.py, which the launchers ask first.)
+        try:
+            s.settimeout(1.0)
+            alive = s.recv(1) != b""
+        except TimeoutError:
+            alive = True            # busy, but it has the request
+        except OSError:
+            alive = False
         s.close()
-        return True
+        if alive:
+            return True
     except OSError:
-        pass
+        s.close()
     try:
         os.unlink(path)
     except OSError:
@@ -317,6 +329,7 @@ def single_instance(app_id, args):
     srv.listen(4)
     srv.setblocking(False)
     _SOCK["srv"] = srv
+    _SOCK["path"] = path
     return False
 
 
@@ -331,6 +344,10 @@ def _hook_instance(bridge):
             c, _ = srv.accept()
             c.settimeout(1)
             data = c.recv(65536)
+            try:
+                c.sendall(b"\x06")      # the second start waits for this (single_instance above)
+            except OSError:
+                pass
             c.close()
             bridge.activated.emit(json.loads(data.decode() or "[]"))
         except Exception:
@@ -338,6 +355,15 @@ def _hook_instance(bridge):
     n = QSocketNotifier(srv.fileno(), QSocketNotifier.Read, bridge)
     n.activated.connect(ready)
     bridge._notifier = n
+
+    def closing():                  # quitting: later starts must not be handed to this process
+        n.setEnabled(False)
+        try:
+            srv.close()
+            os.unlink(_SOCK.pop("path", ""))
+        except OSError:
+            pass
+    QCoreApplication.instance().aboutToQuit.connect(closing)
 
 
 def run_app(app_id, title, qml_file, modules=None, icon=None, extra_ctx=None, argv=None):

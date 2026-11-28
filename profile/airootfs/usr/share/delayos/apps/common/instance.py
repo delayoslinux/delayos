@@ -13,6 +13,8 @@ import os
 import _socket          # the C module: a second start only connects and sends (socket.py is 1 ms of imports)
 
 _srv = None
+_bound = None
+ACK = b"\x06"
 
 
 def _path(app_id):
@@ -25,16 +27,44 @@ def server():
 
 
 def _send(path, data):
+    """True when a live instance has the data. It answers with one byte once it has read them. An
+    instance that is on its way out (killed, quitting) still has the socket open for a moment and takes
+    the connection, but never answers: the connection then ends without the byte and the caller starts
+    the app itself. No answer and no end within a second is an instance that is busy: it has the data."""
     s = _socket.socket(_socket.AF_UNIX, _socket.SOCK_STREAM)
     try:
         s.settimeout(0.3)
         s.connect(path)
         s.sendall(data)
+    except OSError:
+        s.close()
+        return False
+    try:
+        s.settimeout(1.0)
+        return s.recv(1) != b""
+    except TimeoutError:
         return True
     except OSError:
         return False
     finally:
         s.close()
+
+
+def release():
+    """Stop listening (the app is quitting): later starts must not be handed to this process."""
+    global _srv, _bound
+    if _srv is not None:
+        try:
+            _srv.close()
+        except OSError:
+            pass
+        _srv = None
+    if _bound:
+        try:
+            os.unlink(_bound)
+        except OSError:
+            pass
+        _bound = None
 
 
 def forward(app_id, args):
@@ -65,7 +95,7 @@ def forward_syskit(app_id, args):
 def acquire(app_id, args):
     """True: another instance runs and has been handed `args` (the caller exits).
     False: this process is the instance now and listens for later starts."""
-    global _srv
+    global _srv, _bound
     if _srv is not None:
         return False
     path = _path(app_id)
@@ -82,6 +112,7 @@ def acquire(app_id, args):
         srv.listen(4)
         srv.setblocking(False)
         _srv = srv
+        _bound = path
     except OSError:
         _srv = None                # no runtime directory: the app simply is not single-instance
     return False
@@ -103,6 +134,7 @@ def receive():
             if not chunk:
                 break
             data += chunk
+        c.sendall(ACK)             # the launcher waits for this (see _send)
     except OSError:
         pass
     finally:

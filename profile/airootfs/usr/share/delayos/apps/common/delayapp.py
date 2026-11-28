@@ -239,6 +239,11 @@ def _single_instance(app_id, bridge):
     notifier = QSocketNotifier(srv.fileno(), QSocketNotifier.Type.Read, bridge)
     notifier.activated.connect(ready)
     bridge._server = (srv, notifier)
+
+    def closing():
+        notifier.setEnabled(False)
+        instance.release()
+    QGuiApplication.instance().aboutToQuit.connect(closing)
     return False
 
 
