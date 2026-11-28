@@ -1,0 +1,26 @@
+From: DelayOS developers
+Subject: [PATCH] drm/gud: build gud_connector.c with -O2
+
+DelayOS builds the kernel with -O3 (KCFLAGS) and Clang ThinLTO. With -O3,
+clang unrolls the TV mode name loop of gud_connector_add_tv_mode() and the
+FORTIFY_SOURCE check of memchr() then fails the link of gud.o:
+
+  ld.lld: error: call to __read_overflow marked "dontcall-error":
+  detected read beyond size of object (1st parameter)
+
+The loop is bounded by the size of the buffer at run time, so this is a
+false positive of the compile-time check on the unrolled copy. Build this
+one file with -O2 (per-file CFLAGS come after KCFLAGS) instead of
+reverting the validation of the TV mode names, as CachyOS does.
+
+SPDX-License-Identifier: GPL-2.0-only
+---
+--- a/drivers/gpu/drm/gud/Makefile
++++ b/drivers/gpu/drm/gud/Makefile
+@@ -2,3 +2,6 @@
+ 
+ gud-y				:= gud_drv.o gud_pipe.o gud_connector.o
+ obj-$(CONFIG_DRM_GUD)		+= gud.o
++
++# -O3 makes the FORTIFY memchr() check in gud_connector_add_tv_mode() fail
++CFLAGS_gud_connector.o		:= -O2

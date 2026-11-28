@@ -74,8 +74,19 @@ while read -r line; do
   fi
 done < "$HERE/aur-packages.txt"
 
-# ------------------------------------------- DelayOS kernel (CachyOS-based)
+# ------------------------------------------- DelayOS kernel (kernel.org Linux + BORE etc.)
 KDIR="/home/$BUILDER/linux-delayos"
+# Copies the kernel PKGBUILD, config and local patches into $1 (the EAC kernel shares the patches
+# of kernel/linux-delayos) and imports the kernel.org signing keys, so makepkg checks the PGP
+# signature of the kernel tarball (validpgpkeys) instead of skipping it.
+kernel_srcdir() { # $1 = build dir, $2 = kernel/<name> with PKGBUILD + config
+  mkdir -p "$1"; cp "$HERE/kernel/$2/"{PKGBUILD,config} "$1/"
+  cp "$HERE/kernel/linux-delayos/"*.patch "$1/"
+  mkdir -p "$1/keys/pgp"; cp "$HERE/kernel/pgp-keys/"*.asc "$1/keys/pgp/"
+  sed -i 's/\r$//' "$1/PKGBUILD"
+  chown -R "$BUILDER:$BUILDER" "$1"
+  as_builder "gpg --batch --quiet --import '$1'/keys/pgp/*.asc" || die "cannot import the kernel.org PGP keys"
+}
 # A build machine without a kernel package (new VM, wiped work disk) takes linux-delayos and its
 # headers from the published [delayos] repository instead of compiling for an hour: sha256 and the
 # signature of the DelayOS repository key are checked (tools/repo-fetch.sh).
@@ -129,20 +140,18 @@ pacman -U --noconfirm --needed "$PDIR"/pahole-1[:.]*.pkg.tar.zst
 cp -u "$PDIR"/pahole-1[:.]*.pkg.tar.zst "$LOCALREPO/"
 
 if ! ls "$KDIR"/linux-delayos-[0-9]*.pkg.tar.zst >/dev/null 2>&1; then
-  log "Building linux-delayos kernel (CachyOS sources, BORE, ThinLTO, -O3) - this takes a while"
+  log "Building linux-delayos kernel (kernel.org Linux + BORE, ThinLTO, -O3) - this takes a while"
   pacman -S --noconfirm --needed clang llvm lld rust rust-bindgen rust-src bc cpio xmlto   # pahole: CachyOS build above
-  if [[ -f "$KDIR/src/version" || -f $(ls -d "$KDIR"/src/cachyos-*/version 2>/dev/null | head -1) ]] \
-     && ls -d "$KDIR"/src/cachyos-*/.config >/dev/null 2>&1; then
+  if ls -d "$KDIR"/src/linux-[0-9]*/version >/dev/null 2>&1 \
+     && ls -d "$KDIR"/src/linux-[0-9]*/.config >/dev/null 2>&1; then
     # An earlier run already extracted + configured the tree: continue the compile where it stopped
     log "Resuming the interrupted linux-delayos compile"
     KFLAGS="-e"
   else
     rm -rf "$KDIR"; KFLAGS=""
   fi
-  mkdir -p "$KDIR"; cp "$HERE/kernel/linux-delayos/"{PKGBUILD,config} "$KDIR/"
-  sed -i 's/\r$//' "$KDIR/PKGBUILD"
-  chown -R "$BUILDER:$BUILDER" "$KDIR"
-  as_builder "cd ~/linux-delayos && MAKEFLAGS=-j$(nproc) makepkg -s $KFLAGS --noconfirm --skippgpcheck" \
+  kernel_srcdir "$KDIR" linux-delayos
+  as_builder "cd ~/linux-delayos && MAKEFLAGS=-j$(nproc) makepkg -s $KFLAGS --noconfirm" \
     || die "linux-delayos kernel failed to build"
 fi
 cp -u "$KDIR"/linux-delayos-*.pkg.tar.zst "$LOCALREPO/"
@@ -158,13 +167,13 @@ if [[ ${DELAYOS_KERNEL_V3:-0} == 1 ]]; then
   K3DIR="/home/$BUILDER/linux-delayos-v3"
   if ! ls "$K3DIR"/linux-delayos-v3-[0-9]*.pkg.tar.zst >/dev/null 2>&1; then
     log "Building linux-delayos-v3 kernel (x86-64-v3) - this takes a while"
-    rm -rf "$K3DIR"; mkdir -p "$K3DIR"; cp "$HERE/kernel/linux-delayos/"{PKGBUILD,config} "$K3DIR/"
-    sed -i -e 's/\r$//' -e 's/^_pkgsuffix=delayos$/_pkgsuffix=delayos-v3/' \
+    rm -rf "$K3DIR"; kernel_srcdir "$K3DIR" linux-delayos
+    sed -i -e 's/^_pkgsuffix=delayos$/_pkgsuffix=delayos-v3/' \
            -e 's/^: "${_processor_opt:=generic_v1}"/: "${_processor_opt:=generic_v3}"/' "$K3DIR/PKGBUILD"
     grep -q '^_pkgsuffix=delayos-v3$' "$K3DIR/PKGBUILD" && grep -q '_processor_opt:=generic_v3' "$K3DIR/PKGBUILD" \
       || die "linux-delayos-v3: could not derive the PKGBUILD from kernel/linux-delayos/PKGBUILD"
     chown -R "$BUILDER:$BUILDER" "$K3DIR"
-    as_builder "cd ~/linux-delayos-v3 && MAKEFLAGS=-j$(nproc) makepkg -s --noconfirm --skippgpcheck" \
+    as_builder "cd ~/linux-delayos-v3 && MAKEFLAGS=-j$(nproc) makepkg -s --noconfirm" \
       || die "linux-delayos-v3 kernel failed to build"
   fi
   V3_FILES=("$K3DIR"/linux-delayos-v3-*.pkg.tar.zst)
@@ -174,10 +183,13 @@ fi
 # Needs the DelayOS Secure Boot keys (tools/make-delayos-sb-key.sh). Skipped without them.
 KEYS="${DELAYOS_KEYS:-/root/delayos-keys}"
 EAC_FILES=()
+EDIR="/home/$BUILDER/linux-delayos-eac"
+SDIR="/home/$BUILDER/delayos-sb-signed"
+# version of kernel/linux-delayos-eac/PKGBUILD, and the version of the package built in $EDIR (if any)
+eac_want=$( _major=; _minor=; pkgrel=; eval "$(sed 's/\r$//' "$HERE/kernel/linux-delayos-eac/PKGBUILD" | grep -E '^(_major|_minor|pkgrel)=')"; echo "$_major.$_minor-$pkgrel" )
+eac_have() { local f; f=$(ls "$EDIR"/linux-delayos-eac-[0-9]*.pkg.tar.zst 2>/dev/null | head -n1); [[ -n $f ]] && bsdtar -xOf "$f" .PKGINFO | sed -n 's/^pkgver = //p'; }
 if [[ -f $KEYS/delayos-sb-signing.key && -f $KEYS/delayos-sb-signing.crt && -f $KEYS/delayos-sb-ca.crt ]]; then
   BKEYS="/home/$BUILDER/.delayos-keys"
-  EDIR="/home/$BUILDER/linux-delayos-eac"
-  SDIR="/home/$BUILDER/delayos-sb-signed"
   # the builder user cannot read /root: give it a private copy, always removed again
   cleanup_keys() { rm -rf "$BKEYS"; rm -f "$EDIR/src/delayos-module-signing.pem"; }
   trap cleanup_keys EXIT
@@ -198,14 +210,28 @@ if [[ -f $KEYS/delayos-sb-signing.key && -f $KEYS/delayos-sb-signing.crt && -f $
     log "nvidia-utils changed to $NVV: rebuilding linux-delayos-eac"
     rm -rf "$EDIR"
   fi
+  if [[ -n $(eac_have) && $(eac_have) != "$eac_want" ]]; then
+    log "linux-delayos-eac $(eac_have) is older than kernel/linux-delayos-eac/PKGBUILD ($eac_want): rebuilding"
+    rm -rf "$EDIR"
+  fi
   if ! ls "$EDIR"/linux-delayos-eac-[0-9]*.pkg.tar.zst >/dev/null 2>&1; then
     log "Building linux-delayos-eac (anti-cheat kernel, NVIDIA $NVV) - this takes a while"
-    rm -rf "$EDIR"; mkdir -p "$EDIR"; cp "$HERE/kernel/linux-delayos-eac/"{PKGBUILD,config} "$EDIR/"
-    sed -i 's/\r$//' "$EDIR/PKGBUILD"; chown -R "$BUILDER:$BUILDER" "$EDIR"
-    as_builder "cd ~/linux-delayos-eac && $SBENV MAKEFLAGS=-j$(nproc) makepkg -s --noconfirm --skippgpcheck" \
+    rm -rf "$EDIR"; kernel_srcdir "$EDIR" linux-delayos-eac
+    as_builder "cd ~/linux-delayos-eac && $SBENV MAKEFLAGS=-j$(nproc) makepkg -s --noconfirm" \
       || die "linux-delayos-eac kernel failed to build"
   fi
   cleanup_keys
+  for p in "$EDIR"/linux-delayos-eac-*.pkg.tar.zst; do
+    case "$p" in *-headers-*) continue ;; esac
+    EAC_FILES+=("$p")
+  done
+elif [[ $(eac_have) == "$eac_want" ]] && ls "$SDIR"/delayos-sb-signed-*.pkg.tar.zst >/dev/null 2>&1 && \
+     bsdtar -xOf "$(ls "$EDIR"/linux-delayos-eac-nvidia-open-*.pkg.tar.zst 2>/dev/null | head -1)" .PKGINFO 2>/dev/null \
+       | grep -q "nvidia-utils=$(pacman -Si nvidia-utils | sed -n 's/^Version *: *//p' | head -n1 | sed 's/-[^-]*$//')"; then
+  # Signed earlier on this machine with the same commands as above, the keys were removed again
+  # afterwards (the keys only need to be here for the signing step itself)
+  log "Using linux-delayos-eac $eac_want and delayos-sb-signed built earlier on this machine (no keys in $KEYS)"
+  cp -u "$SDIR"/delayos-sb-signed-*.pkg.tar.zst "$LOCALREPO/"
   for p in "$EDIR"/linux-delayos-eac-*.pkg.tar.zst; do
     case "$p" in *-headers-*) continue ;; esac
     EAC_FILES+=("$p")
@@ -244,6 +270,22 @@ if [[ ${DELAYOS_SBG_FROM_REPO:-auto} != 0 ]]; then
       fi
     fi
     rm -rf "$WORK/sbg-fetch"
+  fi
+fi
+# The same check for a delayos-sb-general signed earlier on this machine (keys removed afterwards)
+if (( ! SBG_BUILT )) && [[ ${DELAYOS_SBG_FROM_REPO:-auto} != 0 ]]; then
+  KPKG=$(ls "$KDIR"/linux-delayos-[0-9]*.pkg.tar.zst | head -n1)
+  f=$(ls -t "/home/$BUILDER/delayos-sb-general"/delayos-sb-general-*.pkg.tar.zst 2>/dev/null | head -n1)
+  if [[ -n $f ]]; then
+    want=$(bsdtar -xOf "$f" usr/share/delayos/secureboot/general/vmlinuz-linux-delayos.sha256 | awk '{print $1; exit}')
+    have=$(bsdtar -xOf "$KPKG" 'usr/lib/modules/*/vmlinuz' | sha256sum | cut -d' ' -f1)
+    if [[ -n $want && $want == "$have" ]]; then
+      log "Secure Boot: using $(basename "$f") built earlier on this machine (signed for this very kernel image)"
+      rm -f "$LOCALREPO"/delayos-sb-general-*.pkg.tar.zst
+      cp "$f" "$LOCALREPO/"
+      pacman -S --noconfirm --needed sbsigntools >/dev/null
+      SBG_BUILT=1
+    fi
   fi
 fi
 if (( SBG_BUILT )); then
@@ -581,8 +623,10 @@ if (( ${#MEDIUM_PKGS[@]} )); then
     # kernel in the image; the mirror may have moved on since mkarchiso ran. DKMS would otherwise
     # build for a kernel that is not installed.
     if [[ $p == *-headers ]]; then
-      kv=$("${mpac[@]}" -Q "${p%-headers}" 2>/dev/null | awk '{print $2}')
-      hv=$(LC_ALL=C "${mpac[@]}" -Si "$p" 2>/dev/null | awk -F': ' '/^Version/ {print $2; exit}')
+      # -Q does not take --noprogressbar (the mpac options): it failed, and with set -e + pipefail the build ended silently
+      kv=$(pacman --dbpath "$WORK/medium-db" -Q "${p%-headers}" 2>/dev/null | awk '{print $2}' || true)
+      # no early "exit" in awk: pacman would die of SIGPIPE and pipefail + set -e end the build silently
+      hv=$(LC_ALL=C "${mpac[@]}" -Si "$p" 2>/dev/null | awk -F': ' '/^Version/ && !v {v=$2} END {print v}' || true)
       if [[ -z $kv || $kv != "$hv" ]]; then
         warn "$p $hv does not match ${p%-headers} ${kv:-(not in the image)}: left out"
         unset 'want[-1]'; MEDIUM_LIST=$(grep -v "^$p\( \|$\)" <<<"$MEDIUM_LIST" || true)$'\n'

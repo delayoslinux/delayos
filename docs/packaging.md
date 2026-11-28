@@ -107,9 +107,41 @@ sudo pacman -Sy --overwrite '*' delayos-desktop
 
 이름이 다르므로 `linux-delayos`(모든 x86-64용)는 항상 설치된 채로 GRUB의 대체 항목으로 남습니다. 수준별 커널은 `delay-cpu-opt kernel install`로 고릅니다. 커널을 CPU 수준에 맞춰 얻는 프레임 차이는 보통 1% 안팎이므로 v4와 znver4 커널은 빌드 시간이 남을 때만 만들어도 됩니다.
 
+**소스와 패치 (7.3.6-3부터):** DelayOS 커널은 kernel.org의 공식 안정판(`linux-7.3.6.tar.xz`)을 받아 kernel.org PGP 서명(`.tar.sign`, Linus Torvalds·Greg Kroah-Hartman 키, `kernel/pgp-keys/`)으로 확인한 뒤 아래 패치만 얹습니다. 7.3.6-1까지는 CachyOS가 패치를 미리 적용한 소스 묶음을 썼습니다. 빌드 옵션과 PKGBUILD 구조는 원래 CachyOS의 `linux-cachyos` PKGBUILD에서 가져왔습니다(GPL-2.0, PKGBUILD 머리말에 출처 표기). 패치는 모두 원 저작자의 머리말(저작자·서명)을 그대로 둡니다.
+
+| 패치 | 출처(고정) | 하는 일 |
+|---|---|---|
+| `0001-more-ISA-levels-and-uarches-for-kernel-7.3.patch` | graysky2/kernel_compiler_patch `a814e64f` (6.16+ 패치를 7.3에 맞춰 옮김. 32비트에만 쓰이는 옵션 5개는 7.3 그대로 두어 Kconfig 순환 의존을 피함) | x86-64-v2/v3 수준, Zen 4 등 CPU 계열 선택 (`X86_64_VERSION`, `MZEN4`) |
+| `0002-x86-Kconfig.cpu-allow-x86-64-v4.patch` | DelayOS | `X86_64_VERSION=4` 허용 (`linux-delayos-v4`용) |
+| BORE `0001-linux7.3-rc2-bore-7.0.0.patch` | firelzrd/bore-scheduler `575c13bd`, stable | BORE 스케줄러 7.0.0 (`CONFIG_SCHED_BORE`, `/proc/sys/kernel/sched_bore`) |
+| `0003-tcp-bbr3-google-bbr-v3-2026-09-16-01.patch` | google/bbr 브랜치 `bbr-v3-2026-09-16-01` (커밋 14개, `git format-patch`) | TCP BBRv3 (`tcp_bbr3`, 이름 `bbr3`) |
+| `0004-tcp-DEFAULT_BBR3-sets-DEFAULT_TCP_CONG.patch` | DelayOS | `CONFIG_DEFAULT_BBR3`가 기본값을 `"bbr3"`로 만들게 함 (Google 패치에 빠진 한 줄) |
+| `dkms-clang.patch` | CachyOS/kernel-patches `0551280a` | Clang으로 빌드한 커널에 DKMS 모듈(nvidia-open 등)이 빌드되도록 경고-오류 몇 개를 끔 |
+| `0005-drm-gud-build-gud_connector-with-O2.patch` | DelayOS | -O3에서 `gud_connector.c`의 FORTIFY 검사가 거짓 양성으로 링크를 멈추게 해 이 파일만 -O2로 빌드 (CachyOS는 해당 안정판 커밋을 되돌림) |
+| `0006-rust-Allow-BTF-generation-with-Rust-LTO.patch` | CachyOS/linux `962bee17` (Peter Jung, 원 저작자) | ThinLTO + BTF 커널에서도 `CONFIG_RUST`를 켤 수 있게 함 (패치한 pahole 1:1.32-2 필요). 없으면 Rust 드라이버(Waydroid용 binder, nova-core)와 DRM 패닉 QR 코드가 빠집니다 |
+
+-O3는 패치 없이 `KCFLAGS=-O3 KRUSTFLAGS=-Copt-level=3`로 줍니다(커널의 -O2 뒤에 붙음). sched-ext, ntsync, futex2(Wine/Proton), MGLRU, amd-pstate는 7.3 본선에 있어 패치가 필요 없습니다. `prepare()`는 설정을 다시 쓴 뒤 DelayOS가 기대하는 옵션(BORE, sched-ext, 1000Hz, 완전 선점, ThinLTO, BBRv3 기본, zstd 모듈, 모듈 서명, 잠금 강제 안 함, `uname -r` 끝 `-delayos`, 기본 호스트 이름 `delayos`)을 확인하고 하나라도 빠지면 빌드를 멈춥니다.
+
+CachyOS 소스 묶음(`cachyos-7.3.6-1`)에 들어 있던 것과 DelayOS의 선택:
+
+| CachyOS 브랜치/패치 | 선택 | 이유 |
+|---|---|---|
+| BORE (`0001-bore-cachy.patch`) | 유지 (원본: firelzrd) | DelayOS 기본 스케줄러 |
+| BBRv3 (`7.3/bbr3`, Natalenko 이식본) | 유지 (원본: google/bbr) | 기본 혼잡 제어. CachyOS 이식본은 `bbr3`라는 별도 모듈이라 이전 설정의 `DEFAULT_TCP_CONG="bbr"`은 실제로 BBRv1이었습니다. 이제 `bbr3`가 기본이고 sysctl도 `bbr3`입니다 |
+| x86-64 ISA/Zen 4 옵션 (`arch/x86: Add x86_64 ISA and Zen4…`) | 유지 (원본: graysky) | v3/v4/znver4 패키지 |
+| `-O3` Kconfig (`Restore CONFIG_OPTIMIZE_FOR_PERFORMANCE_O3`) | 대체 | `KCFLAGS`/`KRUSTFLAGS`로 같은 결과 |
+| `dkms-clang.patch` | 유지 | nvidia-open DKMS |
+| `CONFIG_CACHY` 묶음 (EEVDF 조정, swappiness 100, readahead 256K, 압축·워터마크 부스트 끔, THP 백그라운드 회수, lru-gen 작업 집합 보호, 분할 잠금 완화 끔, BFQ/mq-deadline 기본) | 제외 | BORE가 EEVDF 조정을 대신하고, 대부분은 DelayOS의 sysctl·tmpfiles·udev 규칙이 이미 같은 값을 줍니다(`vm.swappiness`, `vm.compaction_proactiveness=0`, `vm.watermark_boost_factor=0`, `lru_gen/min_ttl_ms=1000`, `kernel.split_lock_mitigate=0`, `60-ioschedulers.rules`). readahead 크기와 THP 백그라운드 회수는 본선 기본값입니다 |
+| ADIOS I/O 스케줄러 | 제외 | DelayOS udev 규칙은 bfq/mq-deadline/kyber만 씁니다 |
+| ACS override | 제외 | VFIO 패스스루를 쓰지 않고, EAC 커널은 원래 끕니다 |
+| v4l2loopback, VHBA 내장 | 제외 | 필요하면 Arch의 `v4l2loopback-dkms`, `vhba-module-dkms` (헤더 패키지로 빌드됨) |
+| 비특권 user namespace sysctl, PREEMPT_RT EXPERT 의존 제거, Kconfig.hz 추가 주파수, GCC SMS, LLVM machine pipeliner, 분기 힌트, `list` always_inline, evdev call_rcu, TSC directsync, AMD bus master 검사, Intel 리매핑 NVMe, swap readahead 끔 | 제외 | 본선 기본 동작으로 충분하거나 DelayOS가 쓰지 않는 옵션 |
+| `7.3/sched`, `7.3/fixes`, `7.3/zram`, `7.3/amd-iommu`, `7.3/hdmi`, `7.3/vesa-dsc-bpp`, `7.3/snd-codecs`, `7.3/t2` | 제외 | 본선 안정판으로 들어올 수정·하드웨어 지원(T2 Mac, 갤럭시 북 사운드, HDMI 2.1 VRR 등). DelayOS 대상 하드웨어에 꼭 필요한 것이 생기면 원래 메일링 리스트 패치에서 따로 가져옵니다 |
+| `misc/nvidia/*`, `misc/r8125/0001-Remove-rtltool.patch` | 유지 (`linux-delayos-eac`만) | 패키지 안에서 빌드하는 nvidia-open·r8125 모듈용 |
+
 **Secure Boot:** `delayos-sb-general`에는 특정 `linux-delayos` 빌드를 서명한 이미지가 들어 있습니다. 그래서 이 패키지는 `linux-delayos=<그 버전>`에 의존하고, `repo-build.sh kernel`은 일반 Secure Boot 키(`$DELAYOS_KEYS`)가 있으면 둘을 함께 빌드합니다. `repo-publish.sh`는 풀의 두 버전이 맞지 않으면 게시하지 않습니다. 키 없이 커널만 게시하면 `delayos-sb-general`이 설치된 PC는 pacman이 커널 업그레이드를 거부합니다(부팅 불가보다 안전한 쪽).
 
-수준별 커널 세 개(7.3.6-1)는 이미 빌드되어 있습니다(`BrookOS-vm/out/kernels/`). 다시 컴파일하지 말고 `repo-build.sh import`로 풀에 넣으세요. 이름으로 저장소를 찾습니다. 일반 `linux-delayos`와 `pahole`도 ISO 빌드가 만든 파일(`/home/delaybuilder/linux-delayos/`, `/home/delaybuilder/pahole/`)을 같은 방법으로 넣습니다. chroot 없이 호스트에서 바로 빌드하려면(이전 `kbuild.sh`와 같은 방식) `repo-build.sh --no-chroot --level v3,v4,znver4 kernel`입니다.
+이미 빌드한 커널 패키지(`BrookOS-vm/out/kernels/`)는 다시 컴파일하지 말고 `repo-build.sh import`로 풀에 넣으세요. 이름으로 저장소를 찾습니다. 일반 `linux-delayos`와 `pahole`도 ISO 빌드가 만든 파일(`/home/delaybuilder/linux-delayos/`, `/home/delaybuilder/pahole/`)을 같은 방법으로 넣습니다. chroot 없이 호스트에서 바로 빌드하려면(이전 `kbuild.sh`와 같은 방식) `repo-build.sh --no-chroot --level v3,v4,znver4 kernel`입니다.
 
 **새 빌드 장비에서 ISO 다시 만들기:** 커널 패키지가 없는 장비(새 VM, 지운 작업 디스크)에서 `build.sh`는 커널을 다시 컴파일하지 않고 게시된 `[delayos]` 저장소에서 `linux-delayos`, `linux-delayos-headers`, `pahole`을 받아 씁니다(`tools/repo-fetch.sh`: 저장소 DB의 SHA-256과 저장소 키 서명을 확인). `delayos-sb-general`도 게시된 것이 바로 그 커널 이미지로 만든 것이면(버전과 서명 전 이미지의 SHA-256이 같으면) 그대로 쓰므로, **Secure Boot 서명 키 없이** Secure Boot에서 부팅되는 ISO를 다시 만들 수 있습니다. 기본값(`DELAYOS_KERNEL_FROM_REPO=auto`)은 저장소의 버전이 `kernel/linux-delayos/PKGBUILD`와 같을 때만 받고, `=1`이면 PKGBUILD가 앞서 있어도 게시된 버전을 쓰고, `=0`이면 항상 컴파일합니다. `DELAYOS_SBG_FROM_REPO=0`은 항상 이 장비의 키로 다시 서명합니다.
 

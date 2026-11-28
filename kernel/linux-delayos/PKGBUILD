@@ -1,36 +1,51 @@
 # DelayOS kernel (linux-delayos)
-# Based on CachyOS linux-cachyos (https://github.com/CachyOS/linux-cachyos), GPL-2.0.
-# Same sources, patches and options as CachyOS's default kernel. Changes vs upstream PKGBUILD:
-#   - package name linux-delayos (no -gcc/-lto suffix logic)
-#   - _processor_opt=generic_v1 so the ISO kernel runs on every x86-64 CPU (CachyOS default is -march=native)
-#   - _cpusched=bore (BORE is the scheduler when sched-ext is off; CachyOS default is EEVDF)
-#   - _tcp_bbr3=yes (BBRv3 + fq default)
-#   - KBUILD_BUILD_HOST=delayos
-# Build:  makepkg -s --skippgpcheck   (sources are pinned by b2sums)
-# Maintainer: Peter Jung ptr1337 <admin@ptr1337.dev>
-# Maintainer: Vasiliy Stelmachenok <ventureo@cachyos.org>
-# Contributor: Piotr Gorski <piotrgorski@cachyos.org>
-# Contributor: Jan Alexander Steffens (heftig) <jan.steffens@gmail.com>
-# Contributor: Tobias Powalowski <tpowa@archlinux.org>
-# Contributor: Thomas Baechler <thomas@archlinux.org>
+#
+# Source: the official Linux stable release from kernel.org, verified with the
+# kernel.org PGP signature (.tar.sign over the uncompressed tar). On top of it
+# DelayOS applies a small set of patches, each taken from its original upstream
+# and pinned by commit and checksum:
+#   0001  graysky2/kernel_compiler_patch   x86-64 ISA levels + CPU families (rebased onto 7.3, local file)
+#   0002  DelayOS                          allow x86-64-v4 for the -v4 package (local file)
+#   BORE  firelzrd/bore-scheduler          Burst-Oriented Response Enhancer 7.0.0 (stable, for 7.3)
+#   0003  google/bbr                       TCP BBRv3 (branch bbr-v3-2026-09-16-01, local export)
+#   0004  DelayOS                          make CONFIG_DEFAULT_BBR3 select "bbr3" (local file)
+#   0005  DelayOS                          drm/gud: one file with -O2 (FORTIFY false positive at -O3)
+#   0006  CachyOS/linux 962bee17 (P. Jung)  rust: allow BTF with Rust + LTO (keeps CONFIG_RUST on)
+#   dkms-clang  CachyOS/kernel-patches     lets DKMS build modules for this Clang-built kernel
+# Everything else is mainline 7.3: sched-ext, ntsync, futex2, MGLRU, amd-pstate.
+# The list of patches CachyOS applies and why each one is kept or dropped is in
+# docs/packaging.md ("2. 커널").
+#
+# Credit: the build options and this PKGBUILD's structure were originally derived
+# from CachyOS's linux-cachyos PKGBUILD (https://github.com/CachyOS/linux-cachyos,
+# GPL-2.0), which in turn builds on Arch Linux's linux PKGBUILD.
+#
+# One PKGBUILD builds every CPU level; tools/repo-build.sh (and build.sh) change only
+# _pkgsuffix and _processor_opt:
+#   linux-delayos         generic_v1   (ISO kernel, runs on every x86-64 CPU)
+#   linux-delayos-v3      generic_v3
+#   linux-delayos-v4      generic_v4
+#   linux-delayos-znver4  zen4
+#
+# Build: makepkg -s   (import the kernel.org keys first: gpg --import ../pgp-keys/*.asc)
+#
+# Maintainer: DelayOS
+# Contributor: Peter Jung ptr1337 <admin@ptr1337.dev>             (linux-cachyos)
+# Contributor: Vasiliy Stelmachenok <ventureo@cachyos.org>        (linux-cachyos)
+# Contributor: Piotr Gorski <piotrgorski@cachyos.org>             (linux-cachyos)
+# Contributor: Jan Alexander Steffens (heftig) <jan.steffens@gmail.com>  (Arch linux)
+# Contributor: Tobias Powalowski <tpowa@archlinux.org>            (Arch linux)
+# Contributor: Thomas Baechler <thomas@archlinux.org>             (Arch linux)
 
 ### BUILD OPTIONS
 # Set these variables to ANYTHING that is not null or choose proper variable to enable them
 
-### Selecting CachyOS config
-: "${_cachy_config:=yes}"
-
 ### Selecting the CPU scheduler
-# ATTENTION - only one of the following values can be selected:
-# 'bore' - select 'Burst-Oriented Response Enhancer'
-# 'bmq' - select 'BMQ Scheduler'
-# 'hardened' - select 'BORE Scheduler hardened' ## kernel with hardened config and hardening patches with the bore scheduler
-# 'cachyos' - select 'CachyOS Default Scheduler (EEVDF)'
-# 'eevdf' - select 'EEVDF Scheduler'
-# 'rt' - select EEVDF, but includes a series of realtime patches
-# 'rt-bore' - select Burst-Oriented Response Enhancer, but includes a series of realtime patches
-# DelayOS: bore. "cachyos" is plain EEVDF since CachyOS made that its default (it enables the
-# SCHED_BORE symbol below, but the patch that defines it is only fetched for bore/rt-bore/hardened).
+# 'bore'    - Burst-Oriented Response Enhancer on top of EEVDF (DelayOS default)
+# 'eevdf'   - plain mainline EEVDF
+# 'rt'      - EEVDF with mainline PREEMPT_RT
+# 'rt-bore' - BORE with mainline PREEMPT_RT
+# sched-ext (scx_lavd etc.) works with every choice; it is mainline since 6.12.
 : "${_cpusched:=bore}"
 
 ### Tweak kernel options prior to a build via nconfig
@@ -39,139 +54,70 @@
 ### Tweak kernel options prior to a build via xconfig
 : "${_makexconfig:=no}"
 
-# Compile ONLY used modules to VASTLYreduce the number of modules built
-# and the build time.
-#
-# To keep track of which modules are needed for your specific system/hardware,
-# give module_db script a try: https://aur.archlinux.org/packages/modprobed-db
-# This PKGBUILD read the database kept if it exists
-#
-# More at this wiki page ---> https://wiki.archlinux.org/index.php/Modprobed-db
+# Compile ONLY used modules to VASTLY reduce the number of modules built
+# and the build time (https://wiki.archlinux.org/index.php/Modprobed-db)
 : "${_localmodcfg:=no}"
 
 # Path to the list of used modules
 : "${_localmodcfg_path:="$XDG_DATA_HOME/modprobed-db/modprobed.db"}"
 
-
-# Use the current kernel's .config file
-# Enabling this option will use the .config of the RUNNING kernel rather than
-# the ARCH defaults. Useful when the package gets updated and you already went
-# through the trouble of customizing your config options.  NOT recommended when
-# a new kernel is released, but again, convenient for package bumps.
+# Use the current kernel's .config file instead of ./config
 : "${_use_current:=no}"
 
-### Enable KBUILD_CFLAGS -O3
+### Build with -O3 (KCFLAGS=-O3 KRUSTFLAGS=-Copt-level=3, appended after kbuild's -O2)
 : "${_cc_harder:=yes}"
 
 ### Set performance governor as default
 : "${_per_gov:=no}"
 
-### Enable TCP_CONG_BBR3
+### TCP BBRv3 (google/bbr) built in and default, with the fq qdisc
 : "${_tcp_bbr3:=yes}"
 
-### Running with a 1000HZ, 750Hz, 600 Hz, 500Hz, 300Hz, 250Hz and 100Hz tick rate
+### Tick rate: 1000, 500, 300, 250 or 100 Hz (mainline values)
 : "${_HZ_ticks:=1000}"
 
 ## Choose between periodic, idle or full
-### Full tickless can give higher performances in various cases but, depending on hardware, lower consistency.
 : "${_tickrate:=full}"
 
-## Choose between full, lazy or dynamic
-# Full: Makes all non-critical kernel code preemptible to reduce latency
-# Lazy: Same as full but instead of preempting immediately it waits for signals from the scheduler
-#       in an attempt to boost throughput.
-#       In practice, this doesn't seem to perform well as both throughput and latency suffer
-#       compared to full.
+## Choose between full or lazy preemption
 : "${_preempt:=full}"
 
-### Transparent Hugepages
-# ATTENTION - one of two predefined values should be selected!
-# 'always' - always enable THP
-# 'madvise' - madvise, prevent applications from allocating more memory resources than necessary
-# More infos here:
-# https://access.redhat.com/documentation/en-us/red_hat_enterprise_linux/7/html/performance_tuning_guide/sect-red_hat_enterprise_linux-performance_tuning_guide-configuring_transparent_huge_pages
+### Transparent Hugepages: 'always' or 'madvise'
 : "${_hugepage:=always}"
 
-# CPU compiler optimizations - Defaults to native if left empty
-# - "native" (use compiler autodetection)
-# - "zen4" (Use znver4 compiler optimizations)
-# - "generic" (kernel's default - to share the package between machines with different CPU µarch as long as they are x86-64)
+# CPU compiler optimizations
+# - "generic_v1".."generic_v4" (x86-64 ISA level, the package runs on every CPU of that level)
+# - "zen4" (-march=znver4)
+# - "native" (-march=native, only for a kernel that stays on the build machine)
+# DelayOS: generic_v1 so the ISO kernel runs on every x86-64 CPU
 : "${_processor_opt:=generic_v1}"
 
-# Clang LTO mode, only available with the "llvm" compiler - options are "none", "full" or "thin".
-# ATTENTION - one of three predefined values should be selected!
-# "full: uses 1 thread for Linking, slow and uses more memory, theoretically with the highest performance gains."
-# "thin: uses multiple threads, faster and uses less memory, may have a lower runtime performance than Full."
-# "thin-dist: Similar to thin, but uses a distributed model rather than in-process: https://discourse.llvm.org/t/rfc-distributed-thinlto-build-for-kernel/85934"
-# "none: disable LTO
+# Clang LTO mode: "none", "full", "thin" or "thin-dist"
 : "${_use_llvm_lto:=thin}"
 
-# Use suffix -lto only when requested by the user
-# yes - enable -lto suffix
-# no - disable -lto suffix
-# https://github.com/CachyOS/linux-cachyos/issues/36
-: "${_use_lto_suffix:=no}"
-
-# Use suffix -gcc when requested by the user
-# Enabled by default to show the difference between LTO kernels and GCC kernels
-: "${_use_gcc_suffix:=yes}"
-
-# KCFI is a proposed forward-edge control-flow integrity scheme for
-# Clang, which is more suitable for kernel use than the existing CFI
-# scheme used by CONFIG_CFI_CLANG. kCFI doesn't require LTO, doesn't
-# alter function references to point to a jump table, and won't break
-# function address equality.
+# Clang kCFI (forward-edge control-flow integrity)
 : "${_use_kcfi:=no}"
 
-# Build the zfs module in to the kernel
-# WARNING: The ZFS module doesn't build with selected RT sched due to licensing issues.
-# If you use ZFS, refrain from building the RT kernel
-: "${_build_zfs:=no}"
-
 # Builds the open nvidia module and package it into a own base
-# This does replace the requirement of nvidia-open-dkms
-# Use this only if you have Turing+ GPU
+# (replaces nvidia-open-dkms; linux-delayos-eac needs it, linux-delayos uses DKMS)
 : "${_build_nvidia_open:=no}"
 
-# Builds the closed nvidia module of the 580xx legacy driver and package it into a own base
-# This does replace the requirement of nvidia-580xx-dkms
-# Use this for Maxwell, Pascal and Volta GPUs
-: "${_build_nvidia_580xx:=no}"
-
 # Builds the r8125 module and package it into its own package
-# Replaces requirement for r8125-dkms
 : "${_build_r8125:=no}"
 
 # Build a debug package with non-stripped vmlinux
 : "${_build_debug:=no}"
 
-# Enable AUTOFDO_CLANG for the first compilation to create a kernel, which can be used for profiling
-# Workflow:
-# https://cachyos.org/blog/2411-kernel-autofdo/
-# 1. Compile Kernel with _autofdo=yes and _build_debug=yes
-# 2. Boot the kernel in QEMU or on your system, see Workload
-# 3. Profile the kernel and convert the profile, see Generating the Profile for AutoFDO
-# 4. Put the profile into the sourcedir
-# 5. Run kernel build again with the _autofdo_profile_name path to profile specified
+# Clang AutoFDO / Propeller (mainline AUTOFDO_CLANG / PROPELLER_CLANG), see
+# https://docs.kernel.org/dev-tools/autofdo.html
 : "${_autofdo:=no}"
-
-# Name for the AutoFDO profile
 : "${_autofdo_profile_name:=}"
-
-# Propeller should be applied, after the kernel is optimized with AutoFDO
-# Workflow:
-# 1. Proceed with above AutoFDO Optimization, but enable at the final compilation also _propeller
-# 2. Boot into the AutoFDO Kernel and profile it
-# 3. Convert the profile into the propeller profile, example:
-# create_llvm_prof --binary=/usr/src/debug/linux-cachyos-rc/vmlinux --profile=propeller.data --format=propeller --propeller_output_module_name --out=propeller_cc_profile.txt --propeller_symorder=propeller_ld_profile.txt
-# 4. Place the propeller_cc_profile.txt and propeller_ld_profile.txt into the srcdir
-# 5. Enable _propeller_prefix
 : "${_propeller:=no}"
-
-# Enable this after the profiles have been generated
 : "${_propeller_profiles:=no}"
 
 # ATTENTION: Do not modify after this line
+_die() { error "$@" ; exit 1; }
+
 _is_lto_kernel() {
     [[ "$_use_llvm_lto" = "thin" || "$_use_llvm_lto" = "full"  || "$_use_llvm_lto" = "thin-dist" ]]
     return $?
@@ -184,21 +130,27 @@ _is_ci_build() {
 
 _pkgsuffix=delayos
 
-
 pkgbase="linux-$_pkgsuffix"
 _major=7.3
 _minor=6
-#_minorc=$((_minor+1))
-#_rcver=rc8
 pkgver=${_major}.${_minor}
-_tagrel=1
-pkgrel=2
-_srcname=cachyos-${_major}.${_minor}-${_tagrel}
-pkgdesc='DelayOS gaming kernel: CachyOS sources + BORE + ThinLTO + O3 + 1000Hz + BBRv3'
+# 7.3.6-1 was built from CachyOS's patched tree, 7.3.6-2 was never published;
+# 7.3.6-3 is the first build from the kernel.org release
+pkgrel=3
+_srcname=linux-${pkgver}
+case "$_processor_opt" in
+    generic_v1|"") _cpudesc="" ;;
+    generic_v[2-4]) _cpudesc=" (x86-64-v${_processor_opt#generic_v})" ;;
+    zen4) _cpudesc=" (AMD Zen 4)" ;;
+    native) _cpudesc=" (native)" ;;
+    *) _cpudesc=" (${_processor_opt})" ;;
+esac
+pkgdesc="DelayOS kernel${_cpudesc}"
 _kernver="$pkgver-$pkgrel"
-_kernuname="${pkgver}-${_pkgsuffix}"
+# uname -r: 7.3.6-3-delayos (pkgrel from localversion.10-pkgrel, the suffix from CONFIG_LOCALVERSION)
+_kernuname="${pkgver}-${pkgrel}-${_pkgsuffix}"
 arch=('x86_64')
-url="https://github.com/CachyOS/linux-cachyos"  # based on
+url="https://www.kernel.org"
 license=('GPL-2.0-only')
 options=('!strip' '!debug' '!lto')
 makedepends=(
@@ -223,28 +175,60 @@ makedepends=(
   zstd
 )
 
-_patchsource="https://raw.githubusercontent.com/cachyos/kernel-patches/master/${_major}"
+# Pinned upstream sources of the remote patches
+_bore_commit=575c13bd2d8a0d96a2d445a87d5a71d20890b631            # firelzrd/bore-scheduler, 2026-11-23
+_bore_patch=0001-linux7.3-rc2-bore-7.0.0.patch
+_cachy_patches_commit=0551280ade71e606d7df08ca56e4af83c0daf9e5   # CachyOS/kernel-patches (dkms-clang, driver patches)
+_patchsource="https://raw.githubusercontent.com/CachyOS/kernel-patches/${_cachy_patches_commit}/${_major}"
 _nv_ver=620.73.04
-_nv_pkg="NVIDIA-Linux-x86_64-${_nv_ver}"
 _nv_open_pkg="NVIDIA-kernel-module-source-${_nv_ver}"
-_nv_580xx_ver=580.196.07
-_nv_580xx_pkg="NVIDIA-Linux-x86_64-${_nv_580xx_ver}"
+_r8125_commit=7ae458895545f023fc27d8f3d1385e21b6b581cf
+
+# source and b2sums are built together, so that they stay in the same order
+# whatever options are set
 source=(
-    "https://github.com/CachyOS/linux/releases/download/${_srcname}/${_srcname}.tar.gz"{,.asc}
+    "https://cdn.kernel.org/pub/linux/kernel/v${pkgver%%.*}.x/${_srcname}.tar.xz"
+    "https://cdn.kernel.org/pub/linux/kernel/v${pkgver%%.*}.x/${_srcname}.tar.sign"
     "config"
+    "0001-more-ISA-levels-and-uarches-for-kernel-7.3.patch"
+    "0002-x86-Kconfig.cpu-allow-x86-64-v4.patch"
+    "0003-tcp-bbr3-google-bbr-v3-2026-09-16-01.patch"
+    "0004-tcp-DEFAULT_BBR3-sets-DEFAULT_TCP_CONG.patch"
+    "0005-drm-gud-build-gud_connector-with-O2.patch"
+    "0006-rust-Allow-BTF-generation-with-Rust-LTO.patch"
 )
+b2sums=('78da05b71d4fb975d759e7e9f74917531fc06b0740cdf9eab69b1d7b838d6a0cc19a087a629bb41eb4ae77f9ca745cd309e4d90911e4b74347016a059b3fac02'
+        'SKIP'
+        '557218e39bc29e59bb4730a5214d9b59b1f84a276aa6d640806873b69a9a9e339e6fabad809bb00e815b6fc5a4a6b8af3e9af8bb74af2808cb359cd0a1315ab2'
+        '881dd404d7004c96c935785b6e648531515825b490e190a2b1a1ee9a0ba7071d0a1fc1724e95e61e6df3be05c6e4166e615dc1bfb24103b74af8b2692ca353aa'
+        'ea8744b83bd4f711e41730a81a7fadb5b299a88f17d6b64f662c2fb8f7e07c9cd1af55284119783627926e169ebd987befdade79809f3d11b8fb20176461fbd2'
+        '570cbd065ddef2a3ed92812bd676fa16a51f97d6aad05adb1e89dc7d1e815d41c8ad1c1f57d5941e11cafc08333b290c61a248e80ff04cb8580c5317ebaabe14'
+        '7f33f036add74b563d1be9557fc5fcdaa4d29f3774911492202aed01470b867f39c42c89300be4b365a423efcc944d42cbac6b369cc2c921203fe076c204f729'
+        '53c2b80d18dcf725bb1bb632f4b0921800a4f0a0bc6f977f2227e9c47f37a1de3c95bc2e8f5a7afdcfad3b158506498e6e351001321501287a14abbb41cb8a5d'
+        '2d477c99e2e3f1f4702f4699ec1c2cdb6674960dd203bc9c434d42f51e00b803b96c9809e80192691e0a469fc56a378060b4f68badeb887d040053a65464e1da')
 validpgpkeys=(
-  E18447AC260021D31F3FF6C4C8A2A4774B8B63C4  # Eric Naim <dnaim@cachyos.org>
-  E8B9AA39F054E30E8290D492C3C4820857F654FE  # Peter Jung <admin@ptr1337.dev>
+  ABAF11C65A2970B130ABE3C479BE3E4300411886  # Linus Torvalds
+  647F28654894E3BD457199BE38DBBDC86092693E  # Greg Kroah-Hartman
 )
 
+## Scheduler patch
+case "$_cpusched" in
+    bore|rt-bore)
+        source+=("${_bore_patch}::https://raw.githubusercontent.com/firelzrd/bore-scheduler/${_bore_commit}/patches/stable/${_bore_patch}")
+        b2sums+=('cdff5790d6698313cf3e007257a13fd575b3e5c0d6a9661a69ccb66908b5aada4c1e18afecdea38fdf4ff0d0a0b00d9c42fac44443be43170f41ea332bbcbe8e');;
+    eevdf|rt) ;;
+    *) _die "The value $_cpusched is invalid. Choose bore, eevdf, rt or rt-bore.";;
+esac
+
+BUILD_FLAGS=()
 # LLVM makedepends
 if _is_lto_kernel; then
     # pahole needs the --lang_exclude fix for merged LTO CUs to generate
     # BTF for Rust modules
     makedepends+=(clang llvm lld 'pahole>=1:1.32-2')
     source+=("${_patchsource}/misc/dkms-clang.patch")
-    BUILD_FLAGS=(
+    b2sums+=('c992567bd7dd8553432be496ffa1c17e2f5ebe9c7edb51945cf977e1b742dd6517c210d8843bb82744ca705efd07f8027cd7dde41b50215ebd707a34aa81462e')
+    BUILD_FLAGS+=(
         CC=clang
         LD=ld.lld
         LLVM=1
@@ -252,35 +236,28 @@ if _is_lto_kernel; then
     )
 fi
 
-# WARNING The ZFS module doesn't build with selected RT sched due to licensing issues.
-if [[ "$_cpusched" = "rt" || "$_cpusched" = "rt-bore" ]]; then
-    unset _build_zfs
+# -O3: kbuild appends KCFLAGS / KRUSTFLAGS after its own -O2 / -Copt-level=2 (mainline
+# has no O3 Kconfig option; CachyOS patched one in, these flags give the same result)
+if [ "$_cc_harder" = "yes" ] && ! _is_ci_build; then
+    BUILD_FLAGS+=(KCFLAGS=-O3 KRUSTFLAGS=-Copt-level=3)
 fi
-
-# ZFS support
-if [ "$_build_zfs" = "yes" ]; then
-    makedepends+=(git)
-    source+=("git+https://github.com/cachyos/zfs.git#commit=fb48c76e17d3e0092fbba430a9eec1960e1b9961")
-fi
-
 
 if [ "$_build_nvidia_open" = "yes" ]; then
     source+=("https://download.nvidia.com/XFree86/${_nv_open_pkg%"-$_nv_ver"}/${_nv_open_pkg}.tar.xz"
              "${_patchsource}/misc/nvidia/0001-fix-dsc-correct-RC-parameter-tables-to-match-VESA-DS.patch"
              "${_patchsource}/misc/nvidia/0002-fix-dp-add-Bigscreen-Beyond-VR-headset-to-WAR-databa.patch"
              "${_patchsource}/misc/nvidia/0004-Open-sysfs-config-from-the-userspace-root-on-7.3.patch")
-fi
-
-if [ "$_build_nvidia_580xx" = "yes" ]; then
-    source+=("https://us.download.nvidia.com/XFree86/Linux-x86_64/${_nv_580xx_ver}/${_nv_580xx_pkg}.run"
-             "${_patchsource}/misc/nvidia-580xx/0001-Enable-atomic-kernel-modesetting-by-default.patch"
-             "${_patchsource}/misc/nvidia-580xx/0002-fix-hw-cursor-kde.patch")
+    b2sums+=('390d1761b0ac3db00db8c8de4fa249aded45f67dcd7ff55d995910862fc968761bedae1f9f0191471c4cbc6bbae76b371c99847c4bbf8789a50fce8e56f49d5a'
+             '43386fb36a975bd5215d477bd2e11d91adbdc20393b9898788ee5734834aaeb6af83e8e493a0d20f6bd7fd6ecbff124f7877ede44c3beafb007b9c7effa44fe6'
+             '8106fe252012ca17f32c56877a98e047befe15c71adc0e6c97927760e08bfe7f78a8b71721470564514328c470f26345ec81796bd9dedd47a6c330d57205fae8'
+             '4731aa2e4bff627c27f61e9ef31a01bf33611b85085a35859b3ed5c903e9e3457ce78b1a7f471f7253b3c4f51ce8914dc299b36c552067ebbc77db091c90c502')
 fi
 
 # Use generated AutoFDO Profile
 if [ "$_autofdo" = "yes" ] && [ -n "$_autofdo_profile_name" ]; then
     if [ -e "$_autofdo_profile_name" ]; then
         source+=("$_autofdo_profile_name")
+        b2sums+=('SKIP')
     else
         _die "Failed to find file ${_autofdo_profile_name}"
     fi
@@ -290,40 +267,26 @@ fi
 if [ "$_propeller" = "yes" ] && [ "$_propeller_profiles" = "yes" ]; then
     source+=(propeller_cc_profile.txt
              propeller_ld_profile.txt)
+    b2sums+=('SKIP' 'SKIP')
 fi
 
 if [ "$_build_r8125" = "yes" ]; then
-    source+=("git+https://github.com/aravance/r8125.git")
+    makedepends+=(git)
+    source+=("git+https://github.com/aravance/r8125.git#commit=${_r8125_commit}"
+             "${_patchsource}/misc/r8125/0001-Remove-rtltool.patch")
+    b2sums+=('150f8afcf4fc62b5078ecd29c56debe561ec7294525e187b6102a6b2fa98c4aaee9df4e9ae8e62805f4dfc149266e568fc226cd0bfcb2bec5072f980a478ca07'
+             '9fc1c5b6a1ebc8ef1f3ae67beae3b1f3d19aae3775486659ef55574de77db5026a9c0832c137f30292609c98178458bc00e1a976993f1dd7075a0e163ab03c91')
 fi
-
-## List of CachyOS schedulers
-case "$_cpusched" in
-    bore|rt-bore|hardened) # CachyOS Scheduler (BORE)
-        source+=("${_patchsource}/sched/0001-bore-cachy.patch");;&
-    bmq) ## Project C Scheduler
-        source+=("${_patchsource}/sched/0001-prjc-cachy.patch");;
-    hardened) ## Hardened Patches
-        source+=("${_patchsource}/misc/0001-hardened.patch");;
-    rt|rt-bore) ## RT patches
-        source+=("${_patchsource}/misc/0001-rt-i915.patch");;
-esac
 
 export KBUILD_BUILD_HOST=delayos
 export KBUILD_BUILD_USER="$pkgbase"
 export KBUILD_BUILD_TIMESTAMP="$(date -Ru${SOURCE_DATE_EPOCH:+d @$SOURCE_DATE_EPOCH})"
 
-_die() { error "$@" ; exit 1; }
-
 prepare() {
-    if [ "$_build_nvidia_580xx" = "yes" ]; then
-        sh "${_nv_580xx_pkg}.run" --extract-only
-    fi
-
     cd "$_srcname"
 
     echo "Setting version..."
     echo "-$pkgrel" > localversion.10-pkgrel
-    echo "${pkgbase#linux}" > localversion.20-pkgname
 
     local src
     for patch in "${source[@]}"; do
@@ -334,8 +297,8 @@ prepare() {
         echo "Applying patch $src..."
         if [[ "$patch" == "${_patchsource}"/misc/nvidia/* ]]; then
             patch -Np1 < "../$src" -d "${srcdir}/${_nv_open_pkg}"
-        elif [[ "$patch" == "${_patchsource}"/misc/nvidia-580xx/* ]]; then
-            patch -Np1 < "../$src" -d "${srcdir}/${_nv_580xx_pkg}/kernel"
+        elif [[ "$patch" == "${_patchsource}"/misc/r8125/* ]]; then
+            patch -Np1 < "../$src" -d "${srcdir}/r8125"
         else
             patch -Np1 < "../$src"
         fi
@@ -344,35 +307,29 @@ prepare() {
     echo "Setting config..."
     cp ../config .config
 
+    ### DelayOS identity: uname -r 7.3.6-<pkgrel>-delayos, default hostname
+    scripts/config --set-str LOCALVERSION "${pkgbase#linux}" \
+        -e LOCALVERSION_AUTO \
+        --set-str DEFAULT_HOSTNAME delayos
+
     ### Select CPU optimization
-    if [ -n "$_processor_opt" ]; then
-        MARCH="${_processor_opt^^}"
-
-        case "$MARCH" in
-            GENERIC_V[1-4]) scripts/config -e GENERIC_CPU -d MZEN4 -d X86_NATIVE_CPU \
-                --set-val X86_64_VERSION "${MARCH//GENERIC_V}";;
-            ZEN4) scripts/config -d GENERIC_CPU -e MZEN4 -d X86_NATIVE_CPU;;
-            NATIVE) scripts/config -d GENERIC_CPU -d MZEN4 -e X86_NATIVE_CPU;;
-        esac
-    else
-        scripts/config -d GENERIC_CPU -d MZEN4 -e X86_NATIVE_CPU
-    fi
-
-    ### Selecting CachyOS config
-    if [ "$_cachy_config" = "yes" ]; then
-        echo "Enabling CachyOS config..."
-        scripts/config -e CACHY
-    fi
+    MARCH="${_processor_opt^^}"
+    case "$MARCH" in
+        GENERIC_V[1-4]) scripts/config -e GENERIC_CPU -d MZEN4 -d X86_NATIVE_CPU \
+            --set-val X86_64_VERSION "${MARCH//GENERIC_V}";;
+        ZEN4) scripts/config -d GENERIC_CPU -e MZEN4 -d X86_NATIVE_CPU;;
+        NATIVE) scripts/config -d GENERIC_CPU -d MZEN4 -e X86_NATIVE_CPU;;
+        *) _die "The value '$_processor_opt' is invalid.";;
+    esac
 
     ### Selecting the CPU scheduler
     case "$_cpusched" in
-        cachyos|bore|hardened) scripts/config -e SCHED_BORE;;
-        bmq) scripts/config -e SCHED_ALT -e SCHED_BMQ;;
+        bore) scripts/config -e SCHED_BORE;;
         eevdf) ;;
         rt) scripts/config -e PREEMPT_RT;;
         rt-bore) scripts/config -e SCHED_BORE -e PREEMPT_RT;;
-        *) _die "The value $_cpusched is invalid. Choose the correct one again.";;
     esac
+    scripts/config -e SCHED_CLASS_EXT
 
     echo "Selecting ${_cpusched^^} CPU scheduler..."
 
@@ -400,12 +357,11 @@ prepare() {
 
     ### Select tick rate
     case "$_HZ_ticks" in
-        100|250|500|600|750|1000)
-            scripts/config -d HZ_300 -e "HZ_${_HZ_ticks}" --set-val HZ "${_HZ_ticks}";;
-        300)
-            scripts/config -e HZ_300 --set-val HZ 300;;
+        100|250|300|1000)
+            scripts/config -d HZ_100 -d HZ_250 -d HZ_300 -d HZ_1000 \
+                -e "HZ_${_HZ_ticks}" --set-val HZ "${_HZ_ticks}";;
         *)
-            _die "The value $_HZ_ticks is invalid. Choose the correct one again."
+            _die "The value $_HZ_ticks is invalid. Choose 100, 250, 300 or 1000."
     esac
 
     echo "Setting tick rate to ${_HZ_ticks}Hz..."
@@ -427,9 +383,7 @@ prepare() {
 
     echo "Selecting '$_tickrate' tick type..."
 
-    ### Select preempt type
-
-    # We should not set up the PREEMPT for RT kernels
+    ### Select preempt type (not for RT kernels)
     if [[ "$_cpusched" != "rt" && "$_cpusched" != "rt-bore" ]]; then
         case "$_preempt" in
             full) scripts/config -e PREEMPT -d PREEMPT_LAZY;;
@@ -440,36 +394,30 @@ prepare() {
         echo "Selecting '$_preempt' preempt type..."
     fi
 
-    ### Enable O3
-    if [ "$_cc_harder" = "yes" ]; then
-        echo "Enabling KBUILD_CFLAGS -O3..."
-        scripts/config -d CC_OPTIMIZE_FOR_PERFORMANCE \
-            -e CC_OPTIMIZE_FOR_PERFORMANCE_O3
-    fi
+    ### -O2 in the config, -O3 comes from KCFLAGS (see BUILD_FLAGS)
+    scripts/config -e CC_OPTIMIZE_FOR_PERFORMANCE -d CC_OPTIMIZE_FOR_SIZE
 
     ### CI-only stuff
     if _is_ci_build; then
         echo "Detected build inside CI"
-
         scripts/config \
-            -d CC_OPTIMIZE_FOR_PERFORMANCE_O3 \
             -e CC_OPTIMIZE_FOR_SIZE \
             -d DEBUG_KERNEL \
             -e DEBUG_INFO_REDUCED
     fi
 
-    ### Enable bbr3
+    ### TCP BBRv3 (google/bbr) built in and default; BBRv1 and CUBIC stay as modules
     if [ "$_tcp_bbr3" = "yes" ]; then
-        echo "Disabling TCP_CONG_CUBIC..."
+        echo "Making BBRv3 the default TCP congestion control..."
         scripts/config -m TCP_CONG_CUBIC \
             -d DEFAULT_CUBIC \
-            -e TCP_CONG_BBR \
-            -e DEFAULT_BBR \
-            --set-str DEFAULT_TCP_CONG bbr \
+            -m TCP_CONG_BBR \
+            -e TCP_CONG_BBR3 \
+            -e DEFAULT_BBR3 \
             -m NET_SCH_FQ_CODEL \
             -e NET_SCH_FQ \
-            -d CONFIG_DEFAULT_FQ_CODEL \
-            -e CONFIG_DEFAULT_FQ
+            -d DEFAULT_FQ_CODEL \
+            -e DEFAULT_FQ
     fi
 
     ### Select THP
@@ -482,7 +430,6 @@ prepare() {
     echo "Selecting '$_hugepage' TRANSPARENT_HUGEPAGE config..."
 
     # Enable Clang AutoFDO
-    # Add additonal check if Thin or Full LTO is enabled otherwise die
     if [ "$_autofdo" = "yes" ]; then
         scripts/config -e AUTOFDO_CLANG
     fi
@@ -503,22 +450,16 @@ prepare() {
     fi
 
     ### Optionally use running kernel's config
-    # code originally by nous; http://aur.archlinux.org/packages.php?ID=40191
     if [ "$_use_current" = "yes" ]; then
         if [[ -s /proc/config.gz ]]; then
             echo "Extracting config from /proc/config.gz..."
-            # modprobe configs
             zcat /proc/config.gz > ./.config
         else
-            warning "Your kernel was not compiled with IKPROC!"
-            warning "You cannot read the current config!"
-            warning "Aborting!"
-            exit
+            _die "Your kernel was not compiled with IKPROC, cannot read the current config"
         fi
     fi
 
     ### Optionally load needed modules for the make localmodconfig
-    # See https://aur.archlinux.org/packages/modprobed-db
     if [ "$_localmodcfg" = "yes" ]; then
         if [ -e "$_localmodcfg_path" ]; then
             echo "Running Steven Rostedt's make localmodconfig now"
@@ -537,6 +478,8 @@ prepare() {
     ### Prepared version
     make -s kernelrelease > version
     echo "Prepared $pkgbase version $(<version)"
+    [ "$(<version)" = "${pkgver}-${pkgrel}${pkgbase#linux}" ] \
+        || _die "kernelrelease is '$(<version)', expected '${pkgver}-${pkgrel}${pkgbase#linux}'"
 
     ### Running make nconfig
     [ "$_makenconfig" = "yes" ] && make "${BUILD_FLAGS[@]}" nconfig
@@ -544,10 +487,48 @@ prepare() {
     ### Running make xconfig
     [ "$_makexconfig" = "yes" ] &&  make "${BUILD_FLAGS[@]}" xconfig
 
+    ### Check that the options DelayOS depends on survived the config rewrite
+    _check_config
+
     ### Save configuration for later reuse
     echo "Save configuration for later reuse..."
     local basedir="$(dirname "$(readlink "${srcdir}/config")")"
     cat .config > "${basedir}/config-${pkgver}-${pkgrel}${pkgbase#linux}"
+}
+
+# Fails the build when an option DelayOS relies on is missing from the final .config
+_check_config() {
+    local opt want=(
+        "CONFIG_LOCALVERSION=\"${pkgbase#linux}\""
+        'CONFIG_DEFAULT_HOSTNAME="delayos"'
+        'CONFIG_SCHED_CLASS_EXT=y'
+        'CONFIG_NTSYNC=m'
+        'CONFIG_FUTEX=y'
+        'CONFIG_LRU_GEN=y'
+        'CONFIG_X86_AMD_PSTATE=y'
+        'CONFIG_MODULE_SIG=y'
+        'CONFIG_MODULE_SIG_ALL=y'
+        'CONFIG_MODULE_COMPRESS_ZSTD=y'
+        'CONFIG_SECURITY_LOCKDOWN_LSM=y'
+        'CONFIG_BPF_LSM=y'
+        'CONFIG_DEBUG_INFO_BTF=y'
+        'CONFIG_RUST=y'
+        'CONFIG_DRM_PANIC_SCREEN_QR_CODE=y'
+    )
+    # linux-delayos: lockdown not forced and unsigned (DKMS) modules allowed, as before
+    [ "${_eac:-no}" != yes ] && want+=('CONFIG_LOCK_DOWN_KERNEL_FORCE_NONE=y' '# CONFIG_MODULE_SIG_FORCE is not set')
+    case "$_cpusched" in bore|rt-bore) want+=('CONFIG_SCHED_BORE=y');; esac
+    [ "$_tcp_bbr3" = "yes" ] && want+=('CONFIG_TCP_CONG_BBR3=y' 'CONFIG_DEFAULT_TCP_CONG="bbr3"' 'CONFIG_DEFAULT_NET_SCH="fq"')
+    [ "$_HZ_ticks" = 1000 ] && want+=('CONFIG_HZ_1000=y')
+    [ "$_preempt" = full ] && [[ "$_cpusched" != rt* ]] && want+=('CONFIG_PREEMPT=y')
+    case "$_use_llvm_lto" in thin) want+=('CONFIG_LTO_CLANG_THIN=y');; full) want+=('CONFIG_LTO_CLANG_FULL=y');; esac
+    case "${_processor_opt^^}" in
+        GENERIC_V[1-4]) want+=('CONFIG_GENERIC_CPU=y' "CONFIG_X86_64_VERSION=${_processor_opt#generic_v}");;
+        ZEN4) want+=('CONFIG_MZEN4=y');;
+    esac
+    for opt in "${want[@]}"; do
+        grep -qxF -- "$opt" .config || _die "Kernel config: '$opt' is missing"
+    done
 }
 
 _sign_modules() {
@@ -559,7 +540,6 @@ _sign_modules() {
     fi
     local sign_cert="${srcdir}/${_srcname}/certs/signing_key.x509"
     local hash_algo="$(grep -Po 'CONFIG_MODULE_SIG_HASH="\K[^"]*' "${srcdir}/${_srcname}/.config")"
-
     if [ "$_use_llvm_lto" != "none" ]; then
         local strip_bin="llvm-strip"
     else
@@ -574,7 +554,6 @@ _sign_modules() {
 build() {
     cd "$_srcname"
     make "${BUILD_FLAGS[@]}" -j"$(nproc)" all
-
     if ! _is_ci_build; then
         make -C tools/bpf/bpftool vmlinux.h feature-clang-bpf-co-re=1
     fi
@@ -585,53 +564,26 @@ build() {
        SYSSRC="${srcdir}/${_srcname}"
        SYSOUT="${srcdir}/${_srcname}"
     )
-
     if [ "$_build_nvidia_open" = "yes" ]; then
         cd "${srcdir}/${_nv_open_pkg}"
         MODULE_FLAGS+=(IGNORE_CC_MISMATCH=yes)
         CFLAGS= CXXFLAGS= LDFLAGS= make "${BUILD_FLAGS[@]}" "${MODULE_FLAGS[@]}" -j"$(nproc)" modules
     fi
 
-    if [ "$_build_nvidia_580xx" = "yes" ]; then
-        cd "${srcdir}/${_nv_580xx_pkg}/kernel"
-        CFLAGS= CXXFLAGS= LDFLAGS= make "${BUILD_FLAGS[@]}" "${MODULE_FLAGS[@]}" -j"$(nproc)" modules
-    fi
-
-    if [ "$_build_zfs" = "yes" ]; then
-        cd ${srcdir}/"zfs"
-
-        local CONFIGURE_FLAGS=()
-        [ "$_use_llvm_lto" != "none" ] && CONFIGURE_FLAGS+=("KERNEL_LLVM=1")
-
-        ./autogen.sh
-        sed -i "s|\$(uname -r)|${_kernuname}|g" configure
-        ./configure "${CONFIGURE_FLAGS[@]}" --prefix=/usr --sysconfdir=/etc --sbindir=/usr/bin \
-            --libdir=/usr/lib --datadir=/usr/share --includedir=/usr/include \
-            --with-udevdir=/lib/udev --libexecdir=/usr/lib/zfs --with-config=kernel \
-            --with-linux="${srcdir}/$_srcname"
-        make "${BUILD_FLAGS[@]}"
-    fi
-
     if [ "$_build_r8125" = "yes" ]; then
         cd "${srcdir}/r8125"
         make "${BUILD_FLAGS[@]}" KERNELDIR="$srcdir/$_srcname" modules
     fi
-
 }
 
 _package() {
-    pkgdesc="The $pkgdesc kernel and modules"
+    pkgdesc="$pkgdesc"
     depends=('coreutils' 'kmod' 'initramfs')
     optdepends=('wireless-regdb: to set the correct wireless channels of your country'
                 'linux-firmware: firmware images needed for some devices'
                 'modprobed-db: Keeps track of EVERY kernel module that has ever been probed - useful for those of us who make localmodconfig'
                 'scx-scheds: to use sched-ext schedulers')
-    provides=(VIRTUALBOX-GUEST-MODULES WIREGUARD-MODULE KSMBD-MODULE V4L2LOOPBACK-MODULE NTSYNC-MODULE VHBA-MODULE ADIOS-MODULE)
-    # Replace LTO kernel with the default kernel
-    if _is_lto_kernel; then
-        :
-        :
-    fi
+    provides=(VIRTUALBOX-GUEST-MODULES WIREGUARD-MODULE KSMBD-MODULE NTSYNC-MODULE)
 
     cd "$_srcname"
 
@@ -654,7 +606,7 @@ _package() {
 }
 
 _package-headers() {
-    pkgdesc="Headers and scripts for building modules for the $pkgdesc kernel"
+    pkgdesc="Headers and scripts for building modules for the ${pkgdesc}"
     depends=(binutils
       glibc
       libelf
@@ -664,12 +616,11 @@ _package-headers() {
       xxhash
       zlib
       zstd
-     "${pkgbase}")
+     "${pkgbase}=${_kernver}")
     provides=(LINUX-HEADERS)
 
     if _is_lto_kernel; then
-        :
-        :
+        # DKMS builds modules for this kernel with LLVM (dkms-clang.patch)
         depends+=(clang llvm lld 'pahole>=1:1.32-2')
     fi
 
@@ -679,11 +630,9 @@ _package-headers() {
     echo "Installing build files..."
     install -Dt "$builddir" -m644 .config Makefile Module.symvers System.map \
         localversion.* version vmlinux
-
     if ! _is_ci_build; then
         install -Dt "$builddir" -m644 tools/bpf/bpftool/vmlinux.h
     fi
-
     install -Dt "$builddir/kernel" -m644 kernel/Makefile
     install -Dt "$builddir/arch/x86" -m644 arch/x86/Makefile
     cp -t "$builddir" -a scripts
@@ -781,7 +730,7 @@ _package-headers() {
 }
 
 _package-dbg(){
-    pkgdesc="Non-stripped vmlinux file for the $pkgdesc kernel"
+    pkgdesc="Non-stripped vmlinux file for the ${pkgdesc}"
     depends=("${pkgbase}-headers")
 
     cd "${_srcname}"
@@ -789,29 +738,11 @@ _package-dbg(){
     install -Dt "$pkgdir/usr/src/debug/${pkgbase}" -m644 vmlinux
 }
 
-_package-zfs(){
-    pkgdesc="zfs module for the $pkgdesc kernel"
-    depends=('pahole' "${pkgbase}=${_kernver}")
-    provides=('ZFS-MODULE')
-    license=('CDDL')
-
-    cd "$_srcname"
-    local modulesdir="$pkgdir/usr/lib/modules/$(<version)/extramodules"
-
-    cd "${srcdir}/zfs"
-    install -dm755 "${modulesdir}"
-    install -m644 module/*.ko "${modulesdir}"
-
-    _sign_modules "${modulesdir}"
-    find "$pkgdir" -name '*.ko' -exec zstd --rm -19 -T0 {} +
-    #  sed -i -e "s/EXTRAMODULES='.*'/EXTRAMODULES='${pkgver}-${pkgbase}'/" "$startdir/zfs.install"
-}
-
 _package-nvidia-open(){
-    pkgdesc="nvidia open modules of ${_nv_ver} driver for the ${pkgbase} kernel"
+    pkgdesc="nvidia open modules of ${_nv_ver} driver for the ${pkgdesc}"
     depends=("$pkgbase=$_kernver" "nvidia-utils=${_nv_ver}" "libglvnd")
     provides=('NVIDIA-MODULE')
-    conflicts=("$pkgbase-nvidia" "$pkgbase-nvidia-580xx")
+    conflicts=("$pkgbase-nvidia")
     license=('MIT AND GPL-2.0-only')
 
     cd "$_srcname"
@@ -821,32 +752,12 @@ _package-nvidia-open(){
     install -dm755 "${modulesdir}"
     install -m644 kernel-open/*.ko "${modulesdir}"
     install -Dt "$pkgdir/usr/share/licenses/${pkgname}" -m644 COPYING
-
-    _sign_modules "${modulesdir}"
-    find "$pkgdir" -name '*.ko' -exec zstd --rm -19 -T0 {} +
-}
-
-_package-nvidia-580xx(){
-    pkgdesc="nvidia module of ${_nv_580xx_ver} driver for the ${pkgbase} kernel"
-    depends=("$pkgbase=$_kernver" "nvidia-580xx-utils=${_nv_580xx_ver}" "libglvnd")
-    provides=('NVIDIA-MODULE')
-    conflicts=("$pkgbase-nvidia-open")
-    license=('custom')
-
-    cd "$_srcname"
-    local modulesdir="$pkgdir/usr/lib/modules/$(<version)/extramodules"
-
-    cd "${srcdir}/${_nv_580xx_pkg}"
-    install -dm755 "${modulesdir}"
-    install -m644 kernel/*.ko "${modulesdir}"
-    install -Dt "$pkgdir/usr/share/licenses/${pkgname}" -m644 LICENSE
-
     _sign_modules "${modulesdir}"
     find "$pkgdir" -name '*.ko' -exec zstd --rm -19 -T0 {} +
 }
 
 _package-r8125() {
-    pkgdesc="r8125 modules for the $pkgbase kernel"
+    pkgdesc="r8125 modules for the ${pkgdesc}"
     depends=("$pkgbase=$_kernver")
     license=('GPL-2.0-only')
 
@@ -856,11 +767,10 @@ _package-r8125() {
     cd "${srcdir}/r8125"
     install -dm755 "${modulesdir}"
     install -m644 src/*.ko "${modulesdir}"
-
     _sign_modules "${modulesdir}"
     find "$pkgdir" -name '*.ko' -exec zstd --rm -19 -T0 {} +
 
-    # Blacklist r8169 so that r8125 is used instead
+    # Prefer r8125 over r8169 (falls back to r8169 on kernels without r8125)
     install -dm755 "${pkgdir}/usr/lib/modprobe.d"
     echo "install r8169 /usr/bin/modprobe r8125 || /usr/bin/modprobe --ignore-install r8169" > "${pkgdir}/usr/lib/modprobe.d/${pkgname}.conf"
 }
@@ -868,9 +778,7 @@ _package-r8125() {
 pkgname=("$pkgbase")
 [ "$_build_debug" = "yes" ] && pkgname+=("$pkgbase-dbg")
 pkgname+=("$pkgbase-headers")
-[ "$_build_zfs" = "yes" ] && pkgname+=("$pkgbase-zfs")
 [ "$_build_nvidia_open" = "yes" ] && pkgname+=("$pkgbase-nvidia-open")
-[ "$_build_nvidia_580xx" = "yes" ] && pkgname+=("$pkgbase-nvidia-580xx")
 [ "$_build_r8125" = "yes" ] && pkgname+=("$pkgbase-r8125")
 for _p in "${pkgname[@]}"; do
     eval "package_$_p() {
@@ -878,12 +786,3 @@ for _p in "${pkgname[@]}"; do
     _package${_p#$pkgbase}
     }"
 done
-
-b2sums=('67e2a98ad5df5469afae493c34a3f2155932abb94b16c016a8782790bf3a305f91c03b126555294bd4f88d74952bb997f4839b5769980dafbcad08d0579ac7ea'
-        'SKIP'
-        '87c4aeb535c2d5d8997834cd2f6e7f53ad729f895c972757f4d310079a3828f9711fe73e83cebf32a694f46d1be2718967d704a08a19c288de4c4b5399a4e1a7'
-        'c992567bd7dd8553432be496ffa1c17e2f5ebe9c7edb51945cf977e1b742dd6517c210d8843bb82744ca705efd07f8027cd7dde41b50215ebd707a34aa81462e')
-# the BORE patch is appended to source by the scheduler case above (last entry)
-case "$_cpusched" in
-    bore|rt-bore|hardened) b2sums+=('355a279dea4edf0148cc6499b770bb6d07c55623ea334e6b0db52eba746454d5afafe58bbcf357c9bc53aaa1319a610cd167dba77f6c866835077aed85a2d45c');;
-esac

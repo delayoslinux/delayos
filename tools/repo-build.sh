@@ -227,7 +227,10 @@ build_kernel() { # $1 = level
   [[ -n $(pool_version generic pahole) ]] || build_pahole || die "the kernel needs the patched pahole"
   dir="$WORK/linux-$suffix"
   rm -rf "$dir"; mkdir -p "$dir"
-  cp "$SRC/kernel/linux-delayos/"{PKGBUILD,config} "$dir/"
+  cp "$SRC/kernel/linux-delayos/"{PKGBUILD,config} "$SRC/kernel/linux-delayos/"*.patch "$dir/"
+  # makepkg checks the kernel.org PGP signature of the tarball (validpgpkeys): the builder needs the keys
+  mkdir -p "$dir/keys/pgp"; cp "$SRC/kernel/pgp-keys/"*.asc "$dir/keys/pgp/"; chown -R "$BUILDER:$BUILDER" "$dir"
+  as_builder "gpg --batch --quiet --import '$dir'/keys/pgp/*.asc" || die "cannot import the kernel.org PGP keys"
   # one PKGBUILD for every level: only the package suffix and the compiler target differ
   sed -i -e "s/^_pkgsuffix=delayos\$/_pkgsuffix=$suffix/" \
          -e "s/^: \"\${_processor_opt:=generic_v1}\"/: \"\${_processor_opt:=$kopt}\"/" "$dir/PKGBUILD"
@@ -236,7 +239,7 @@ build_kernel() { # $1 = level
   log "linux-$suffix $want (_processor_opt=$kopt) -> [$(repo_name "$level")]   this takes a while"
   # the kernel is compiled with clang by its own flags; the generic makepkg.conf is used for every
   # level so the package architecture stays x86_64 (the level is in the package name)
-  run_makepkg generic "$dir" --skippgpcheck || { FAILED+=("linux-$suffix"); warn "linux-$suffix failed to build"; return 1; }
+  run_makepkg generic "$dir" || { FAILED+=("linux-$suffix"); warn "linux-$suffix failed to build"; return 1; }
   mapfile -t files < <(built_files "$dir")
   pool_add "$level" "${files[@]}"
   [[ $level == generic ]] && build_sb_general "$dir"
