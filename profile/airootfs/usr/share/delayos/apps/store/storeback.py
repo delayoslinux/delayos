@@ -377,6 +377,27 @@ def installed_ids():
 
 
 # ---- queries ------------------------------------------------------------------------------
+def online():
+    """{"online": bool}: is there a default route (IPv4 or IPv6)? Reads /proc, sends nothing."""
+    try:
+        with open("/proc/net/route") as f:
+            for line in f.readlines()[1:]:
+                p = line.split()
+                if len(p) > 3 and p[1] == "00000000" and int(p[3], 16) & 1:
+                    return {"online": True}
+    except (OSError, ValueError):
+        pass
+    try:
+        with open("/proc/net/ipv6_route") as f:
+            for line in f:
+                p = line.split()
+                if len(p) > 9 and p[0] == "0" * 32 and p[1] == "00" and p[9] != "lo" and int(p[8], 16) & 1:
+                    return {"online": True}
+    except (OSError, ValueError):
+        pass
+    return {"online": False}
+
+
 def home():
     build_index()
     inst = installed_set()

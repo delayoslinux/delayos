@@ -5,7 +5,7 @@ import sys
 sys.path.insert(0, "/usr/share/delayos/apps/common")
 from delayapp import run  # noqa: E402
 
-from PySide6.QtCore import QObject, Slot, QUrl  # noqa: E402
+from PySide6.QtCore import QObject, Signal, Slot, QUrl  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(os.environ.get("XDG_DATA_HOME", os.path.expanduser("~/.local/share")), "delayos", "notepad")
@@ -40,6 +40,67 @@ class Backend(QObject):
         text = text.replace("\r\n", "\n").replace("\r", "\n")
         return {"ok": True, "text": text, "eol": eol, "encoding": enc, "path": path,
                 "name": os.path.basename(path)}
+
+    fileRead = Signal(str, "QVariant")      # readFileAsync(): path, the same dict readFile() returns
+
+    @Slot(str, result=float)
+    def fileSize(self, path):
+        try:
+            return float(os.path.getsize(self._local(path)))
+        except OSError:
+            return 0.0
+
+    @Slot(str)
+    def readFileAsync(self, path):
+        """readFile() in a thread, for big files: the window stays free while the file is read and decoded."""
+        import threading
+        path = self._local(path)
+        threading.Thread(target=lambda: self.fileRead.emit(path, self.readFile(path)), daemon=True).start()
+
+    # ---- unsaved text of big documents: one file each next to the session file (see Main.qml saveSession) ----
+    @staticmethod
+    def _stash(key):
+        return os.path.join(DATA, "stash-%s.txt" % "".join(c for c in key if c.isalnum())[:40])
+
+    @Slot(str, QObject, bool)
+    def stashText(self, key, qdoc, wait):
+        import threading
+        try:
+            text = qdoc.textDocument().toPlainText()
+        except Exception:
+            return
+        path = self._stash(key)
+
+        def work():
+            try:
+                os.makedirs(DATA, exist_ok=True)
+                with open(path + ".tmp", "w", encoding="utf-8", newline="") as f:
+                    f.write(text)
+                os.replace(path + ".tmp", path)
+            except OSError:
+                pass
+        if wait:
+            work()                      # the app is closing
+        else:
+            threading.Thread(target=work, daemon=True).start()
+
+    @Slot(str, result="QVariant")
+    def readStash(self, key):
+        try:
+            with open(self._stash(key), encoding="utf-8", newline="") as f:
+                return {"ok": True, "text": f.read()}
+        except OSError:
+            return {"ok": False, "text": ""}
+
+    @Slot("QVariantList")
+    def pruneStash(self, keep):
+        keep = {os.path.basename(self._stash(str(k))) for k in keep}
+        try:
+            for n in os.listdir(DATA):
+                if n.startswith("stash-") and n.endswith(".txt") and n not in keep:
+                    os.remove(os.path.join(DATA, n))
+        except OSError:
+            pass
 
     @Slot(str, str, str, str, result="QVariant")
     def writeFile(self, path, text, eol, encoding):

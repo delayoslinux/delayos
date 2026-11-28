@@ -475,6 +475,27 @@ FocusScope {
             const i = backend.files.firstSelected(); if (i >= 0) fv.activated(i); e.accepted = true
         } else if (keyMods.shift && (e.key === Qt.Key_Left || e.key === Qt.Key_Right || e.key === Qt.Key_Up || e.key === Qt.Key_Down)) {
             Qt.callLater(() => { if (fv.view.currentIndex >= 0) backend.files.select(fv.view.currentIndex, "range") })
+        } else if (fv.renaming === "" && !(e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
+                   && (e.key === Qt.Key_Home || e.key === Qt.Key_End || e.key === Qt.Key_PageUp || e.key === Qt.Key_PageDown)) {
+            // Home / End: first and last item. Page Up / Down: one window height, staying in the column.
+            // The views move the current item themselves for the arrow keys only.
+            const v = fv.view, n = v.count
+            if (n > 0) {
+                const cols = fv.mode === "grid" ? grid.cols : 1
+                const rows = Math.ceil(n / cols)
+                const rowH = fv.mode === "grid" ? grid.cellHeight : Math.max(1, v.contentHeight / rows)
+                const page = Math.max(1, Math.floor(v.height / rowH)) * cols
+                let i = Math.max(0, v.currentIndex)
+                if (e.key === Qt.Key_Home) i = 0
+                else if (e.key === Qt.Key_End) i = n - 1
+                else if (e.key === Qt.Key_PageUp) i = i - page >= 0 ? i - page : i % cols
+                else if (i + page < n) i += page
+                else { const last = (rows - 1) * cols + i % cols; i = last < n ? last : n - 1 }
+                v.currentIndex = i
+                v.positionViewAtIndex(i, GridView.Contain)
+                if (keyMods.shift) Qt.callLater(() => { if (fv.view.currentIndex >= 0) backend.files.select(fv.view.currentIndex, "range") })
+                e.accepted = true
+            }
         }
     }
     Keys.onReleased: (e) => { keyMods.shift = (e.modifiers & Qt.ShiftModifier) !== 0 }

@@ -25,6 +25,12 @@ Window {
     property var winData: null           // storeback.wingames(): Windows games page (only with a Windows install + helper)
     readonly property bool hasWin: !!winData && winData.available === true
     function loadWin() { call("storeback.wingames", [], function(r) { if (r && r.games) win.winData = r }) }
+    // No route to the internet: the catalog on disk is shown as always, and the note at the bottom left says so.
+    // Asked at start, when the window gets the focus and when the page changes (reads /proc, no traffic).
+    property bool offline: false
+    function checkNet() { call("storeback.online", [], function(r) { win.offline = !!r && r.online === false }) }
+    onActiveChanged: if (active) checkNet()
+    Connections { target: win; function onViewChanged() { win.checkNet() } }
 
     function call(name, args, cb) {
         sys.call(name, args || [], function(s) {
@@ -104,6 +110,7 @@ Window {
         var _ac = sys.accent(); if (_ac) Theme.accent = _ac; Theme.dark = sys.dark()
         store.refreshInstalled()
         loadWin()
+        checkNet()
         call("storeback.home", [], function(r) { if (r && r.essentials) win.homeData = r })
         handleArgs(appArgs)
     }
@@ -158,7 +165,7 @@ Window {
             x: 14; width: 202
             anchors.bottom: parent.bottom; anchors.bottomMargin: 14
             height: footTxt.implicitHeight + 24; radius: 10; color: Theme.card
-            SText { id: footTxt; x: 12; y: 12; width: parent.width - 24; text: "Flathub와 앱 제작자가 제공하는 앱입니다."; role: "sub"; font.pixelSize: 12; wrapMode: Text.Wrap }
+            SText { id: footTxt; x: 12; y: 12; width: parent.width - 24; text: win.offline ? "인터넷에 연결되어 있지 않아요. 저장된 목록을 보여 드리고, 설치와 업데이트는 연결한 뒤에 할 수 있어요." : "Flathub와 앱 제작자가 제공하는 앱입니다."; role: "sub"; font.pixelSize: 12; wrapMode: Text.Wrap }
         }
     }
 

@@ -24,23 +24,47 @@ TWindow {
     // ---------- tab management ----------
     function newTab(title, path, text, eol, enc, dirty) {
         tabs.append({ title: title || "제목 없음", path: path || "", dirty: !!dirty,
-                      eol: eol || "LF", encoding: enc || "UTF-8", initText: text || "" })
+                      eol: eol || "LF", encoding: enc || "UTF-8", initText: text || "", pending: false,
+                      uid: Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36) })
         cur = tabs.count - 1
         Qt.callLater(() => { if (ed) ed.focusEditor() })
     }
     function openPath(p) {
         for (let i = 0; i < tabs.count; ++i)
             if (tabs.get(i).path === p) { cur = i; return }
+        if (backend.fileSize(p) > win.bigFile) { openLater(p, null); return }
         const r = backend.readFile(p)
         if (!r.ok) { win.toast.show("파일을 열 수 없어요: " + r.error, "x-circle"); return }
         // reuse a single empty untitled tab
         if (tabs.count === 1 && !tabs.get(0).path && !tabs.get(0).dirty && edRep.itemAt(0) && edRep.itemAt(0).text.length === 0) {
-            tabs.set(0, { title: r.name, path: r.path, dirty: false, eol: r.eol, encoding: r.encoding, initText: "" })
+            tabs.set(0, { title: r.name, path: r.path, dirty: false, eol: r.eol, encoding: r.encoding, initText: "", pending: false, uid: tabs.get(0).uid })
             edRep.itemAt(0).load(r.text)
             cur = 0
             return
         }
         newTab(r.name, r.path, r.text, r.eol, r.encoding, false)
+    }
+    // A big file: its tab is there at once (the window does not wait for the file), the file is read in a
+    // thread, and the editor takes the text when it has arrived. Until then the tab cannot be typed into.
+    readonly property int bigFile: 1000000          // bytes; also: unsaved text above this goes to a file of its own
+    function openLater(p, t) {
+        const path = backend.localPath(p)
+        newTab(t ? t.title : backend.baseName(path), path, "", t ? t.eol : "LF", t ? t.encoding : "UTF-8", false)
+        tabs.setProperty(tabs.count - 1, "pending", true)
+        win.toast.show("파일을 여는 중이에요…", "file-text")
+        backend.readFileAsync(path)
+    }
+    Connections {
+        target: backend
+        function onFileRead(path, r) {
+            for (let i = 0; i < tabs.count; ++i) {
+                if (tabs.get(i).path !== path || !tabs.get(i).pending) continue
+                if (!r.ok) { win.toast.show("파일을 열 수 없어요: " + r.error, "x-circle"); tabs.setProperty(i, "pending", false); closeTab(i, true); return }
+                tabs.set(i, { title: r.name, path: r.path, dirty: false, eol: r.eol, encoding: r.encoding, initText: "", pending: false, uid: tabs.get(i).uid })
+                if (edRep.itemAt(i)) edRep.itemAt(i).load(r.text)
+                return
+            }
+        }
     }
     function closeTab(i, force) {
         if (i < 0 || i >= tabs.count) return
@@ -81,16 +105,36 @@ TWindow {
     }
 
     // ---------- session ----------
-    function saveSession() {
+    // Unsaved text is part of the session. Up to `bigFile` characters it is written into the session file as
+    // before. Above that it goes into a file of its own (stash), written by the backend in a thread and only
+    // when the text has changed since the last time, at most every 30 s while typing goes on: the session
+    // file used to take a copy of the whole document (50 MB and a second of frozen window) 3 s after every edit.
+    function saveSession(force) {
         const out = { cur: cur, zoom: zoom, wrap: wrap, statusBar: statusBar, tabs: [] }
+        const keep = []
         for (let i = 0; i < tabs.count; ++i) {
             const t = tabs.get(i)
             const e = edRep.itemAt(i)
+            const unsaved = (t.dirty || !t.path) && !t.pending
+            let text = null, stash = ""
+            if (unsaved && e && e.area.length > win.bigFile) {
+                stash = t.uid
+                keep.push(stash)
+                if (e.stashedRev !== e.rev && (force === true || Date.now() - e.stashedAt > 30000)) {
+                    backend.stashText(stash, e.area.textDocument, force === true)
+                    e.stashedRev = e.rev
+                    e.stashedAt = Date.now()
+                } else if (e.stashedRev !== e.rev) {
+                    sessionSoon.restart()
+                }
+            } else if (unsaved) {
+                text = e ? e.text : ""
+            }
             out.tabs.push({ title: t.title, path: t.path, dirty: t.dirty, eol: t.eol, encoding: t.encoding,
-                            text: (t.dirty || !t.path) ? (e ? e.text : "") : null,
-                            cursor: e ? e.area.cursorPosition : 0 })
+                            text: text, stash: stash, cursor: e ? e.area.cursorPosition : 0 })
         }
         backend.saveSession(JSON.stringify(out))
+        backend.pruneStash(keep)
     }
     function restoreSession() {
         const raw = backend.loadSession()
@@ -102,6 +146,14 @@ TWindow {
         statusBar = s.statusBar !== false
         for (const t of (s.tabs || [])) {
             let text = t.text
+            if (t.stash) {
+                const st = backend.readStash(t.stash)
+                if (st.ok) text = st.text
+            }
+            if ((text === null || text === undefined) && t.path && backend.fileSize(t.path) > win.bigFile) {
+                openLater(t.path, t)
+                continue
+            }
             if (text === null || text === undefined) {
                 const r = backend.readFile(t.path)
                 if (!r.ok) continue
@@ -114,10 +166,10 @@ TWindow {
         return tabs.count > 0
     }
 
-    onClosing: saveSession()
+    onClosing: saveSession(true)
     // save a few seconds after the last edit (no periodic timer: idle CPU stays at 0) and when the app quits
     Timer { id: sessionSoon; interval: 3000; onTriggered: win.saveSession() }
-    Connections { target: Qt.application; function onAboutToQuit() { win.saveSession() } }
+    Connections { target: Qt.application; function onAboutToQuit() { win.saveSession(true) } }
 
     Component.onCompleted: {
         restoreSession()
@@ -189,9 +241,13 @@ TWindow {
                 zoom: win.zoom
                 wrap: win.wrap
                 property bool loading: false
+                property int rev: 0                 // counts the edits (see saveSession)
+                property int stashedRev: 0
+                property double stashedAt: 0
+                Binding { target: edi.area; property: "readOnly"; value: true; when: edi.model.pending === true }
                 function load(t) { loading = true; text = t; loading = false; area.cursorPosition = 0 }
                 Component.onCompleted: { load(model.initText); tabs.setProperty(index, "initText", "") }
-                onEdited: if (!loading) { if (!model.dirty) tabs.setProperty(index, "dirty", true); sessionSoon.restart() }
+                onEdited: if (!loading) { rev += 1; if (!model.dirty) tabs.setProperty(index, "dirty", true); sessionSoon.restart() }
                 onZoomBy: (d) => win.zoom = Math.max(0.5, Math.min(4, Math.round((win.zoom + d) * 10) / 10))
                 onZoomReset: win.zoom = 1.0
             }

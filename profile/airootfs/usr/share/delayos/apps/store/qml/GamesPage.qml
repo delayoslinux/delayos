@@ -96,11 +96,36 @@ Item {
                     text: page.d ? "게임 " + page.shown.length + "개 · 전체 " + page.d.games.length + "개 (바로 " + page.d.counts.native + " · Windows " + page.d.counts.windows + ")" : "" }
             }
             SSpinner { visible: !page.d; size: 28; anchors.horizontalCenter: parent.horizontalCenter }
-            Flow {
+            // The cards sit where the Flow put them (12 px apart, left to right, 252 px high), but only the
+            // rows near the visible part of the page exist: a fixed set of cards is handed along while the
+            // page scrolls, so 117 games cost what three screenfuls cost.
+            Item {
                 id: grid
-                width: parent.width; spacing: 12
+                width: parent.width
                 readonly property int cols: Math.max(2, Math.floor((width + 12) / 222))
-                Repeater { model: page.shown; GameCard { game: modelData; near: col.y + grid.y + y < flick.contentY + flick.height * 2; width: Math.floor((grid.width - (grid.cols - 1) * 12 - 6) / grid.cols); onOpen: win.gameId = modelData.id } }
+                readonly property int cardW: Math.floor((width - (cols - 1) * 12 - 6) / cols)
+                readonly property int rowH: 252 + 12
+                readonly property int rows: Math.ceil(page.shown.length / cols)
+                height: rows > 0 ? rows * rowH - 12 : 0
+                readonly property real pageY: col.y + y               // in the page's scroll coordinates
+                readonly property int firstRow: Math.max(0, Math.floor((flick.contentY - pageY) / rowH) - 1)
+                readonly property int pool: (Math.ceil(flick.height / rowH) + 3) * cols
+                readonly property int base: firstRow * cols
+                Repeater {
+                    model: grid.pool
+                    GameCard {
+                        required property int index
+                        // each card keeps its game while that game is in the window of rows
+                        readonly property int at: grid.base + ((index - grid.base) % grid.pool + grid.pool) % grid.pool
+                        readonly property bool used: at < page.shown.length
+                        visible: used
+                        game: used ? page.shown[at] : ({})
+                        x: (at % grid.cols) * (grid.cardW + 12)
+                        y: Math.floor(at / grid.cols) * grid.rowH
+                        width: grid.cardW
+                        onOpen: win.gameId = game.id
+                    }
+                }
             }
             SText { visible: !!page.d && page.shown.length === 0; text: "이 조건에 맞는 게임이 없습니다."; role: "sub"; font.pixelSize: 13 }
             SText { width: parent.width; visible: !!page.d; role: "sub"; font.pixelSize: 11; wrapMode: Text.Wrap; elide: Text.ElideNone; lineHeight: 1.25
