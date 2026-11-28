@@ -128,8 +128,12 @@ case "${1:-toggle}" in
   toggle) [[ -e $STATE ]] && off || on ;;
   status) [[ -e $STATE ]] && echo on || echo off ;;
   mangohud|gamescope) option "$1" "${2:-status}" ;;
-  # gamemoded hooks: games always get full power, even without the toggle
-  hook-start) sudo -n /usr/local/bin/delay-gamemode-root game-start 2>/dev/null || powerprofilesctl set performance 2>/dev/null ;;
-  hook-end)   sudo -n /usr/local/bin/delay-gamemode-root game-end 2>/dev/null || { [[ -e $STATE ]] || powerprofilesctl set balanced 2>/dev/null; } ;;
+  # gamemoded hooks: games always get full power, even without the toggle.
+  # gamemoded runs the start hook inside the game's registration call (libgamemodeauto, before the
+  # game's main()) and waits for it, so the hook only starts the work and returns: the game no longer
+  # waits for sudo and the root helper (70 ms in the test VM, more on a busy PC). The root helper
+  # takes a lock, so an end hook that comes early still runs after the start hook.
+  hook-start) { sudo -n /usr/local/bin/delay-gamemode-root game-start || powerprofilesctl set performance; } </dev/null >/dev/null 2>&1 & ;;
+  hook-end)   { sudo -n /usr/local/bin/delay-gamemode-root game-end || { [[ -e $STATE ]] || powerprofilesctl set balanced; }; } </dev/null >/dev/null 2>&1 & ;;
   *) echo "usage: $0 on|off|toggle|status | mangohud|gamescope on|off|toggle|status"; exit 1 ;;
 esac

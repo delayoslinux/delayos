@@ -9,8 +9,14 @@ else
     exit 1
 fi
 
-# Don't fail if the CPU driver doesn't support performance power profile
-if ! "$PROFILE_CMD" list | grep -q 'performance:'; then
+# Don't fail if the CPU driver doesn't support performance power profile.
+# power-profiles-daemon is asked over D-Bus with busctl (a few ms); "powerprofilesctl list" is a
+# Python start (about 60 ms) in front of every game. tlpctl, or no answer from busctl: as before.
+if [ "$PROFILE_CMD" = powerprofilesctl ] &&
+   profiles=$(busctl get-property net.hadess.PowerProfiles /net/hadess/PowerProfiles \
+              net.hadess.PowerProfiles Profiles 2>/dev/null); then
+    case $profiles in *'"performance"'*) ;; *) exec "$@" ;; esac
+elif ! "$PROFILE_CMD" list | grep -q 'performance:'; then
     exec "$@"
 fi
 

@@ -4,25 +4,37 @@
 #   Lutris / terminal:               delay-game ./game
 #
 # What it adds around the game:
-#   - performance power profile and no screen blanking while the game runs (game-performance)
-#   - GameMode (gamemoderun): renice, I/O priority, pins the game to the V-Cache cores on Ryzen X3D
-#     and to the P-cores on Intel hybrid CPUs (/etc/gamemode.ini pin_cores=yes)
+#   - GameMode (gamemoderun): performance power profile, governor/EPP and LAVD gaming mode (its start
+#     hook, delay-gamemode-root), no screen blanking, renice, I/O priority, pins the game to the
+#     V-Cache cores on Ryzen X3D and to the P-cores on Intel hybrid CPUs (/etc/gamemode.ini)
+#   - without GameMode: performance power profile and no screen blanking (game-performance)
 #   - MangoHud overlay when it is switched on   (delay-gamemode mangohud on,  or DELAY_MANGOHUD=1)
 #   - gamescope when it is switched on          (delay-gamemode gamescope on, or DELAY_GAMESCOPE=1)
 #       extra gamescope arguments: DELAY_GAMESCOPE_ARGS="-w 1920 -h 1080 -F fsr"
 #       (or gamescope_args=... in ~/.config/delayos/gaming.conf)
 # Per-game off switches: DELAY_MANGOHUD=0 DELAY_GAMESCOPE=0 DELAY_GAMEMODE=0
 set -u
-[[ $# -gt 0 ]] || { sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+[[ $# -gt 0 ]] || { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 OPTS="${XDG_CONFIG_HOME:-$HOME/.config}/delayos/gaming.conf"
-opt() { sed -n "s/^$1=//p" "$OPTS" 2>/dev/null | tail -n1; }
-
-mangohud=${DELAY_MANGOHUD:-$(opt mangohud)}
-gamescope=${DELAY_GAMESCOPE:-$(opt gamescope)}
-gs_args=${DELAY_GAMESCOPE_ARGS:-$(opt gamescope_args)}
+# gaming.conf is read once, in the shell (was three "sed | tail" pipelines: six processes per launch);
+# the last line for a key wins, as before
+o_mangohud='' o_gamescope='' o_gamescope_args=''
+if [[ -r $OPTS ]]; then
+  while IFS='=' read -r k v || [[ -n $k ]]; do
+    case $k in
+      mangohud) o_mangohud=$v ;; gamescope) o_gamescope=$v ;; gamescope_args) o_gamescope_args=$v ;;
+    esac
+  done < "$OPTS"
+fi
+mangohud=${DELAY_MANGOHUD:-$o_mangohud}
+gamescope=${DELAY_GAMESCOPE:-$o_gamescope}
+gs_args=${DELAY_GAMESCOPE_ARGS:-$o_gamescope_args}
 
 cmd=("$@")
-[[ ${DELAY_GAMEMODE:-1} == 1 ]] && command -v gamemoderun >/dev/null && cmd=(gamemoderun "${cmd[@]}")
+gamemode=0
+if [[ ${DELAY_GAMEMODE:-1} == 1 ]] && command -v gamemoderun >/dev/null; then
+  gamemode=1; cmd=(gamemoderun "${cmd[@]}")
+fi
 
 # already inside gamescope (Steam Big Picture session, nested launch): do not nest another one
 if [[ $gamescope == 1 && -z ${GAMESCOPE_WAYLAND_DISPLAY:-} ]] && command -v gamescope >/dev/null; then
@@ -44,11 +56,15 @@ elif [[ $mangohud == 1 ]] && command -v mangohud >/dev/null; then
   cmd=(mangohud "${cmd[@]}")
 fi
 
+# game-performance only without GameMode. With GameMode its hooks already switch the power profile
+# (delay-gamemode-root saves the old one and puts it back) and inhibit_screensaver=1 keeps the screen
+# on. Both together cost two Python starts before the game (powerprofilesctl list, then launch, which
+# stays as the game's parent) and could leave the PC in "performance" after the game: the hook's
+# ActiveProfile write drops powerprofilesctl's hold and saves "performance" as the profile to restore.
+[[ $gamemode == 0 ]] && command -v game-performance >/dev/null && cmd=(game-performance "${cmd[@]}")
+
 # DELAY_GAME_DRYRUN=1 prints the final command instead of running it
 if [[ ${DELAY_GAME_DRYRUN:-0} == 1 ]]; then
-  command -v game-performance >/dev/null && printf 'game-performance '
   printf '%q ' "${cmd[@]}"; echo; exit 0
 fi
-
-if command -v game-performance >/dev/null; then exec game-performance "${cmd[@]}"; fi
 exec "${cmd[@]}"

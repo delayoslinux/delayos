@@ -13,16 +13,25 @@ SAVE=$RUN/saved          # "path<TAB>old value", one line per changed sysfs file
 SERVICES=(packagekit.service fwupd.service snapper-timeline.timer snapper-cleanup.timer
           man-db.timer updatedb.timer)
 mkdir -p "$RUN"
+# one change at a time: the GameMode hooks run in the background, and the toggle can come at any moment
+[[ ${1:-} == status ]] || { exec 9>"$RUN/lock"; flock 9; }
 
 cur() { # current value of a sysfs file; selector files print "a [b] c"
-  local v; v=$(cat "$1" 2>/dev/null) || return 1
-  [[ $v == *\[*\]* ]] && v=$(sed 's/.*\[\(.*\)\].*/\1/' <<<"$v")
-  printf '%s' "$v"
+  # read builtin, no cat/sed: boost_on reads two files per CPU policy (64 on a 32-thread CPU)
+  local v; { read -r v < "$1"; } 2>/dev/null || [[ -n ${v:-} ]] || return 1
+  [[ $v =~ \[([^]]*)\] ]] && v=${BASH_REMATCH[1]}
+  CUR=$v
 }
-remember() { # $1 = path: keep the value from before the boost (only the first time)
-  local old; [[ -w $1 ]] || return 1
-  old=$(cur "$1") || return 1
-  grep -qsF "$1"$'\t' "$SAVE" || printf '%s\t%s\n' "$1" "$old" >> "$SAVE"
+declare -A SAVED=()
+remember() { # $1 = path, $2 = value the boost sets: keep the value from before the boost
+  # Only what the boost really changes is recorded (and so restored). GameMode runs our start hook
+  # after it has set the governor (performance), the AMD GPU level (high) and the platform profile
+  # itself, and runs the end hook after it has put its own saved values back. Recording "performance"
+  # and "high" here as the old values wrote them back after every game: the CPU and GPU stayed boosted.
+  [[ -w $1 ]] || return 1
+  cur "$1" || return 1
+  [[ $CUR == "$2" ]] && return 1
+  [[ -n ${SAVED[$1]:-} ]] || { SAVED[$1]=1; printf '%s\t%s\n' "$1" "$CUR" >> "$SAVE"; }
 }
 put() { echo "$2" > "$1" 2>/dev/null; }
 
@@ -48,28 +57,32 @@ boost_on() {
   # ---- CPU: performance governor + EPP "performance" (amd-pstate-epp / intel_pstate) ----
   # EPP has to be read before the governor changes: with the performance governor the kernel
   # reports (and forces) EPP=performance.
-  for f in /sys/devices/system/cpu/cpufreq/policy*/energy_performance_preference; do remember "$f"; done
-  for f in /sys/devices/system/cpu/cpufreq/policy*/scaling_governor; do remember "$f"; done
-  # power-profiles-daemon owns governor and EPP on most machines: let it switch first
-  if ppd_get > "$RUN/profile" && [[ -s $RUN/profile ]]; then
+  for f in /sys/devices/system/cpu/cpufreq/policy*/energy_performance_preference; do remember "$f" performance; done
+  for f in /sys/devices/system/cpu/cpufreq/policy*/scaling_governor; do remember "$f" performance; done
+  # power-profiles-daemon owns governor and EPP on most machines: let it switch first. Already
+  # "performance" (chosen by the user, or GameMode set the platform profile before our hook): left
+  # alone and not restored, like the sysfs values above.
+  if ppd_get > "$RUN/profile" && [[ -s $RUN/profile && $(<"$RUN/profile") != performance ]]; then
     ppd_set performance
   else
     rm -f "$RUN/profile"
   fi
+  local g
   for f in /sys/devices/system/cpu/cpufreq/policy*/scaling_governor; do
-    grep -qsw performance "${f%/*}/scaling_available_governors" && put "$f" performance
+    { read -r g < "${f%/*}/scaling_available_governors"; } 2>/dev/null
+    [[ " ${g:-} " == *" performance "* ]] && put "$f" performance
   done
   for f in /sys/devices/system/cpu/cpufreq/policy*/energy_performance_preference; do [[ -w $f ]] && put "$f" performance; done
 
   # ---- AMD X3D (two CCDs, one with V-Cache): rank the V-Cache cores first ----
-  for f in /sys/bus/platform/drivers/amd_x3d_vcache/*/amd_x3d_mode; do remember "$f" && put "$f" cache; done
+  for f in /sys/bus/platform/drivers/amd_x3d_vcache/*/amd_x3d_mode; do remember "$f" cache && put "$f" cache; done
 
   # ---- AMD GPU: highest power state while gaming (auto -> high). A dGPU that is asleep stays asleep. ----
   for f in /sys/class/drm/card[0-9]*/device/power_dpm_force_performance_level; do
     [[ -e $f ]] || continue
     [[ $(basename "$(readlink -f "${f%/*}/driver")") == amdgpu ]] || continue
     [[ $(cat "${f%/*}/power/runtime_status" 2>/dev/null) == suspended ]] && continue
-    remember "$f" && put "$f" high
+    remember "$f" high && put "$f" high
   done
 
   # ---- sched-ext: LAVD performance mode (all cores, no core compaction); Intel P/E cores and
@@ -118,7 +131,7 @@ case "${1:-}" in
     (( ${#active[@]} )) && systemctl stop "${active[@]}" 2>/dev/null
     boost_on
     # write back dirty pages now, so the game never waits on them; the switch itself does not wait for it
-    sync </dev/null >/dev/null 2>&1 &
+    sync </dev/null >/dev/null 2>&1 9>&- &   # without the lock fd
     ;;
   off)
     rm -f "$RUN/toggle"
