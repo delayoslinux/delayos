@@ -11,6 +11,12 @@ Rectangle {
     readonly property var job: gstore.job(game)
     readonly property bool working: job !== undefined
     signal open()
+    // The header picture is fetched when the card comes near the visible part of the page (GamesPage sets
+    // `near`), and then kept: 117 cards no longer fetch and decode 117 pictures at once.
+    property bool near: true
+    property bool wanted: false
+    onNearChanged: if (near) wanted = true
+    Component.onCompleted: if (near) wanted = true
     width: 225; height: 252
     radius: 10
     color: ma.containsMouse ? (Theme.dark ? "#1E222C" : "#F4F5F8") : Theme.card
@@ -52,7 +58,7 @@ Rectangle {
             id: pic
             anchors.fill: parent
             visible: status === Image.Ready
-            source: card.game.image || ""
+            source: card.wanted ? (card.game.image || "") : ""
             sourceSize: Qt.size(460, 215)
             asynchronous: true
             fillMode: Image.PreserveAspectCrop

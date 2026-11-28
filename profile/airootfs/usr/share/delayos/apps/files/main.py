@@ -84,24 +84,93 @@ def human_size(n):
 def human_time(ts, long=False):
     if not ts:
         return ""
-    dt = datetime.datetime.fromtimestamp(ts)
-    now = datetime.datetime.now()
-    hm = dt.strftime("%H:%M")
     if long:
+        dt = datetime.datetime.fromtimestamp(ts)
         ap = "오전" if dt.hour < 12 else "오후"
         h = dt.hour % 12 or 12
         return "%d년 %d월 %d일 %s %s %d:%02d" % (dt.year, dt.month, dt.day, WEEK[dt.weekday()], ap, h, dt.minute)
-    if dt.date() == now.date():
-        return "오늘, " + hm
-    if dt.date() == (now - datetime.timedelta(days=1)).date():
-        return "어제, " + hm
-    if dt.year == now.year:
-        return "%d월 %d일, %s" % (dt.month, dt.day, hm)
-    return "%d. %d. %d." % (dt.year, dt.month, dt.day)
+    # called once per file of a listing: today and yesterday are worked out once a second, not per file
+    now = time.time()
+    if now - _DAYS[0] > 1.0:
+        n = datetime.datetime.now()
+        y = n - datetime.timedelta(days=1)
+        _DAYS[:] = [now, (n.year, n.month, n.day), (y.year, y.month, y.day)]
+    lt = time.localtime(ts)
+    day = (lt.tm_year, lt.tm_mon, lt.tm_mday)
+    if day == _DAYS[1]:
+        return "오늘, %02d:%02d" % (lt.tm_hour, lt.tm_min)
+    if day == _DAYS[2]:
+        return "어제, %02d:%02d" % (lt.tm_hour, lt.tm_min)
+    if lt.tm_year == _DAYS[1][0]:
+        return "%d월 %d일, %02d:%02d" % (lt.tm_mon, lt.tm_mday, lt.tm_hour, lt.tm_min)
+    return "%d. %d. %d." % day
+
+
+_DAYS = [0.0, None, None]
 
 
 def natural_key(s):
     return [int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)", s)]
+
+
+def _sort_name(item):
+    k = item.get("_nk")
+    if k is None:
+        k = item["_nk"] = natural_key(item["name"])
+    return k
+
+
+# Kind and icon of a file come from its name (QMimeDatabase, by extension). In a big folder most names end
+# alike, so the answer is kept per ending: everything from the first dot on, which is all that patterns
+# like *.jpg or *.tar.gz look at. Names that one of the other patterns matches (README*, makefile, *~, ...)
+# and names without a dot are looked up one by one as before.
+_MIME_CACHE = {}
+_MIME_ODD = None
+
+
+def _odd_names():
+    import fnmatch
+    pats = set()
+    for mt in MIMEDB.allMimeTypes():
+        for g in mt.globPatterns():
+            if not (g.startswith("*.") and not any(c in g[2:] for c in "*?[")):
+                pats.add(g)
+    return re.compile("|".join(fnmatch.translate(g) for g in sorted(pats)) or r"(?!)", re.IGNORECASE)
+
+
+def mime_info(path, name):
+    """(kind, icon) of a file, as kind_of() and icon_of() give them. Only for listings of many files."""
+    global _MIME_ODD
+    if _MIME_ODD is None:
+        _MIME_ODD = _odd_names()
+    dot = name.find(".", 1)
+    key = name[dot:] if dot > 0 and not _MIME_ODD.match(name) else None
+    if key is not None:
+        hit = _MIME_CACHE.get(key)
+        if hit is not None:
+            return hit
+    mt = MIMEDB.mimeTypeForFile(path, QMimeDatabase.MatchMode.MatchExtension)
+    info = (mt.comment() or mt.name(), mt.iconName() or mt.genericIconName() or "text-x-generic")
+    if key is not None:
+        if len(_MIME_CACHE) > 4000:
+            _MIME_CACHE.clear()
+        _MIME_CACHE[key] = info
+    return info
+
+
+class _Scan:
+    """One reading of a folder, done in a thread of its own (see Backend.reload)."""
+    def __init__(self, path, hidden, opening):
+        self.path = path
+        self.hidden = hidden
+        self.opening = opening
+        self.done = threading.Event()
+        self.isdir = True
+        self.items = []
+        self.err = None
+        self.took = 0.0
+        self.order = None           # (sort key, descending) and the items in that order, when the thread had the time
+        self.sorted = None
 
 
 def kind_of(path, is_dir, mime=None):
@@ -135,6 +204,7 @@ class FileModel(QAbstractListModel):
         self._items = []
         self._roles = {Qt.UserRole + i: QByteArray(r.encode()) for i, r in enumerate(ROLES)}
         self._anchor = -1
+        self._sel = None
         self._stats = None            # (count, bytes, first index) of the selection, computed on demand
         self._band_base = None
         self._band_prev = set()
@@ -154,6 +224,7 @@ class FileModel(QAbstractListModel):
         self.beginResetModel()
         self._items = items
         self._anchor = -1
+        self._sel = None
         self._stats = None
         self._band_base = None
         self._band_prev = set()
@@ -170,21 +241,37 @@ class FileModel(QAbstractListModel):
         if n:
             a = 0 if lo is None else max(0, lo)
             b = n - 1 if hi is None else min(n - 1, hi)
-            self.dataChanged.emit(self.index(a), self.index(b), [SEL_ROLE])
+            if b >= a:
+                self.dataChanged.emit(self.index(a), self.index(b), [SEL_ROLE])
         self._stats = None
         self.selectionChanged.emit()
 
+    # The rows that are selected, as a set next to the "selected" entry of each item: a click in a folder
+    # of 50 000 files then touches the rows that change, not every row (it took 10 ms per key press).
+    # None: not known (the items were replaced), built on the next use.
+    def _selset(self):
+        if self._sel is None:
+            self._sel = {k for k, it in enumerate(self._items) if it["selected"]}
+        return self._sel
+
+    def _unselect_all(self):
+        """Clears the selection; returns the rows that were selected."""
+        s = self._selset()
+        was = set(s)
+        for k in s:
+            self._items[k]["selected"] = False
+        s.clear()
+        return was
+
     def _sel_stats(self):
         if self._stats is None:
-            cnt, size, first = 0, 0, -1
-            for k, it in enumerate(self._items):
-                if it["selected"]:
-                    if first < 0:
-                        first = k
-                    cnt += 1
-                    if not it["isDir"]:
-                        size += it["size"]
-            self._stats = (cnt, size, first)
+            s = self._selset()
+            size = 0
+            for k in s:
+                it = self._items[k]
+                if not it["isDir"]:
+                    size += it["size"]
+            self._stats = (len(s), size, min(s) if s else -1)
         return self._stats
 
     # ---- rubber band: only the rows whose state changes are touched (large folders stay smooth) ----
@@ -214,9 +301,15 @@ class FileModel(QAbstractListModel):
         if not changed:
             return
         base = self._band_base
+        s = self._selset()
         for i in changed:
             was = bool(base[i]) if base and i < len(base) else False
-            self._items[i]["selected"] = (i in new) != was
+            on = (i in new) != was
+            self._items[i]["selected"] = on
+            if on:
+                s.add(i)
+            else:
+                s.discard(i)
         self._band_prev = new
         if new:
             self._anchor = min(new)
@@ -229,55 +322,82 @@ class FileModel(QAbstractListModel):
             if mode == "single":
                 self.clearSelection()
             return
+        s = self._selset()
+        touched = {i}
         if mode == "single":
-            for it in self._items:
-                it["selected"] = False
+            touched |= self._unselect_all()
             self._items[i]["selected"] = True
+            s.add(i)
             self._anchor = i
         elif mode == "toggle":
-            self._items[i]["selected"] = not self._items[i]["selected"]
+            on = not self._items[i]["selected"]
+            self._items[i]["selected"] = on
+            if on:
+                s.add(i)
+            else:
+                s.discard(i)
             self._anchor = i
         elif mode == "add":
             self._items[i]["selected"] = True
+            s.add(i)
         elif mode == "range":
             a = self._anchor if self._anchor >= 0 else i
-            for it in self._items:
-                it["selected"] = False
+            touched |= self._unselect_all()
             for k in range(min(a, i), max(a, i) + 1):
                 self._items[k]["selected"] = True
-        self._changed_sel()
+            s.update(range(min(a, i), max(a, i) + 1))
+            touched.add(min(a, i))
+            touched.add(max(a, i))
+        self._changed_sel(min(touched), max(touched))
 
     @Slot("QVariantList", bool)
     def selectIndexes(self, idx, additive):
-        s = set(int(i) for i in idx)
-        for k, it in enumerate(self._items):
-            it["selected"] = (k in s) or (additive and it["selected"])
-        self._changed_sel()
+        n = len(self._items)
+        want = set(int(i) for i in idx)
+        want = {k for k in want if 0 <= k < n}
+        s = self._selset()
+        touched = set(want)
+        if not additive:
+            touched |= self._unselect_all()
+        for k in want:
+            self._items[k]["selected"] = True
+        s.update(want)
+        if touched:
+            self._changed_sel(min(touched), max(touched))
+        else:
+            self._changed_sel(0, -1)
 
     @Slot()
     def selectAll(self):
         for it in self._items:
             it["selected"] = True
+        self._sel = set(range(len(self._items)))
         self._changed_sel()
 
     @Slot()
     def clearSelection(self):
-        if any(it["selected"] for it in self._items):
-            for it in self._items:
-                it["selected"] = False
-            self._changed_sel()
+        was = self._unselect_all()
+        if was:
+            self._changed_sel(min(was), max(was))
 
     @Slot(str)
     def selectPath(self, path):
+        touched = self._unselect_all()
+        s = self._selset()
         for k, it in enumerate(self._items):
-            it["selected"] = it["path"] == path
-            if it["selected"]:
+            if it["path"] == path:
+                it["selected"] = True
+                s.add(k)
+                touched.add(k)
                 self._anchor = k
-        self._changed_sel()
+        if touched:
+            self._changed_sel(min(touched), max(touched))
+        else:
+            self._changed_sel(0, -1)
 
     @Slot(result="QVariantList")
     def selectedPaths(self):
-        return [it["path"] for it in self._items if it["selected"]]
+        return [self._items[k]["path"] for k in sorted(self._selset())]
 
     @Slot(result=int)
     def selectedCount(self):
@@ -325,6 +445,7 @@ class Backend(QObject):
     _opFinished = Signal()
     _jobTick = Signal()
     _searchFinished = Signal()
+    _scanFinished = Signal()
 
     def __init__(self):
         super().__init__()
@@ -355,6 +476,9 @@ class Backend(QObject):
         self.opDone.connect(self._after_op)
         self._opFinished.connect(self._finish)
         self._searchFinished.connect(self._search_done)
+        self._scanFinished.connect(self._scan_done)
+        self._scan = None                 # the folder as it was read last
+        self._pending = None              # a reading that is taking long
         self._jobTick.connect(self._job_tick)
         self._card = None
         self._job = None
@@ -407,11 +531,19 @@ class Backend(QObject):
     def open(self, path):
         if path.startswith("file:"):
             path = QUrl(path).toLocalFile()
+        job = None
         if path not in ("home:", TRASH_URL) and not path.startswith("search:"):
             path = os.path.abspath(os.path.expanduser(path))
-            if not os.path.isdir(path):
+            # The folder is read in a thread, and this one waits for it only briefly: a folder on a
+            # network drive that does not answer, or one with tens of thousands of files, must not
+            # freeze the window. Nearly every folder is done within the wait and nothing changes for it.
+            job = self._start_scan(path, True)
+            job.waited = True
+            if job.done.wait(self.OPEN_WAIT) and not job.isdir:
                 self.error.emit("“%s” 폴더를 찾을 수 없어요" % path)
                 return
+        if not self._path.startswith("search:") and self._path != path:
+            self._before = self._path
         self._path = path
         self._filter = ""
         for d in self.watcher.directories():
@@ -419,16 +551,70 @@ class Backend(QObject):
         if path == TRASH_URL:
             if os.path.isdir(fileops.TRASH_FILES):
                 self.watcher.addPath(fileops.TRASH_FILES)
-        elif not path.startswith(("home:", "search:")):
-            self.watcher.addPath(path)
         self.pathChanged.emit()
-        self.reload()
+        self.reload(job)
+
+    OPEN_WAIT = 0.03            # s the window waits for a folder it opens
+    RELOAD_WAIT = 0.25          # ... and for one it reads again (after a file operation the new entry is selected)
+
+    def _start_scan(self, path, opening=False):
+        job = _Scan(path, self._showHidden, opening)
+        threading.Thread(target=self._scan_run, args=(job,), daemon=True).start()
+        return job
+
+    def _scan_run(self, job):
+        items = job.items
+        t0 = time.monotonic()
+        try:
+            job.isdir = os.path.isdir(job.path)
+            with os.scandir(job.path) as it:
+                entries = [e for e in it if job.hidden or not e.name.startswith(".")]
+            fast = len(entries) > 300
+            for e in entries:
+                try:
+                    st = e.stat(follow_symlinks=True)
+                    is_dir = e.is_dir(follow_symlinks=True)
+                except OSError:
+                    try:
+                        st = e.stat(follow_symlinks=False)
+                    except OSError:
+                        continue
+                    is_dir = False
+                items.append(self._item(e.path, e.name, st, is_dir, fast))
+        except PermissionError:
+            job.err = "이 폴더를 열 수 있는 권한이 없어요"
+        except OSError as ex:
+            job.err = str(ex)
+        finally:
+            if len(items) > 300:        # a big folder: put it in order here, not in the window's thread
+                try:
+                    order = (self._sort, self._desc)
+                    job.sorted = self._sorted(items)
+                    job.order = order
+                except Exception:
+                    pass
+            job.took = time.monotonic() - t0
+            job.done.set()
+            self._scanFinished.emit()
+
+    def _scan_done(self):
+        job = self._pending
+        if job is None or not job.done.is_set():
+            return
+        self._pending = None
+        self._set_busy(False)
+        if job.path != self._path:
+            return
+        if job.opening and not job.isdir:
+            self.error.emit("“%s” 폴더를 찾을 수 없어요" % job.path)
+            self.open(getattr(self, "_before", "home:"))
+            return
+        self.reload(job)
 
     @Slot()
-    def reload(self):
+    def reload(self, job=None, rescan=True):
         p = self._path
         same = getattr(self, "_listed", None) == p
-        keep = set(self.model.selectedPaths()) if same else set()
         if p == "home:":
             items = []
         elif p == TRASH_URL:
@@ -436,13 +622,47 @@ class Backend(QObject):
         elif p.startswith("search:"):
             return
         else:
-            items = self._list(p)
+            scan = self._scan
+            if job is not None or rescan or scan is None or scan.path != p or scan.hidden != self._showHidden:
+                if job is None:
+                    if self._pending is not None and self._pending.path == p and self._pending.hidden == self._showHidden:
+                        return                      # being read right now
+                    job = self._start_scan(p)
+                wait = self.OPEN_WAIT if job.opening else self.RELOAD_WAIT
+                if getattr(job, "waited", False):
+                    wait = 0            # open() has waited for it already
+                if not job.opening and scan is not None and scan.path == p and scan.took > wait / 2:
+                    wait = 0            # it took long the last time: do not wait for it at all
+                if not job.done.wait(wait):
+                    self._pending = job             # _scan_done() comes back here with it
+                    if not same:
+                        self.model.set_items([])
+                        self._listed = None
+                        self.listingChanged.emit()
+                        self.statusChanged.emit()
+                    self._set_busy(True)
+                    return
+                if self._pending is not None:
+                    self._pending = None
+                    self._set_busy(False)
+                scan = self._scan = job
+                if scan.err:
+                    self.error.emit(scan.err)
+                if p not in self.watcher.directories() and scan.isdir:
+                    self.watcher.addPath(p)
+            f = self._filter.lower()
+            if not f and scan.order == (self._sort, self._desc):
+                items = list(scan.sorted)
+            else:
+                items = self._sorted([i for i in scan.items if f in i["name"].lower()] if f else scan.items)
+        keep = set(self.model.selectedPaths()) if same else set()
         for it in items:
             it["selected"] = it["path"] in keep
         old = self.model._items
         if same and [i["path"] for i in old] == [i["path"] for i in items]:
             # same entries: update in place (keeps scroll position and selection)
             self.model._items = items
+            self.model._sel = None
             self.model._stats = None
             if items:
                 self.model.dataChanged.emit(self.model.index(0), self.model.index(len(items) - 1))
@@ -453,43 +673,23 @@ class Backend(QObject):
         self.listingChanged.emit()
         self.statusChanged.emit()
 
-    def _item(self, full, name, st, is_dir):
+    def _item(self, full, name, st, is_dir, fast=False):
         ext = os.path.splitext(name)[1].lower()
-        mime = None if is_dir else MIMEDB.mimeTypeForFile(full, QMimeDatabase.MatchMode.MatchExtension)
+        if is_dir:
+            kind, icon = "폴더", "folder"
+        elif fast:
+            kind, icon = mime_info(full, name)
+        else:
+            mime = MIMEDB.mimeTypeForFile(full, QMimeDatabase.MatchMode.MatchExtension)
+            kind, icon = kind_of(full, False, mime), icon_of(full, False, mime)
         return {"name": name, "path": full, "isDir": is_dir, "size": 0 if is_dir else st.st_size,
                 "sizeText": "" if is_dir else human_size(st.st_size), "mtime": st.st_mtime,
-                "mtimeText": human_time(st.st_mtime), "kind": kind_of(full, is_dir, mime), "icon": icon_of(full, is_dir, mime),
+                "mtimeText": human_time(st.st_mtime), "kind": kind, "icon": icon,
                 "isImage": ext in IMAGE_EXT, "selected": False, "hidden": name.startswith("."), "orig": "", "ext": ext}
 
-    def _list(self, path):
-        items = []
-        f = self._filter.lower()
-        try:
-            with os.scandir(path) as it:
-                for e in it:
-                    if not self._showHidden and e.name.startswith("."):
-                        continue
-                    if f and f not in e.name.lower():
-                        continue
-                    try:
-                        st = e.stat(follow_symlinks=True)
-                        is_dir = e.is_dir(follow_symlinks=True)
-                    except OSError:
-                        try:
-                            st = e.stat(follow_symlinks=False)
-                        except OSError:
-                            continue
-                        is_dir = False
-                    items.append(self._item(e.path, e.name, st, is_dir))
-        except PermissionError:
-            self.error.emit("이 폴더를 열 수 있는 권한이 없어요")
-        except OSError as ex:
-            self.error.emit(str(ex))
-        return self._sorted(items)
-
     def _sorted(self, items):
-        key = {"name": lambda x: natural_key(x["name"]), "date": lambda x: x["mtime"], "size": lambda x: x["size"],
-               "type": lambda x: (x["kind"], natural_key(x["name"]))}[self._sort]
+        key = {"name": _sort_name, "date": lambda x: x["mtime"], "size": lambda x: x["size"],
+               "type": lambda x: (x["kind"], _sort_name(x))}[self._sort]
         dirs = sorted([i for i in items if i["isDir"]], key=key, reverse=self._desc)
         files = sorted([i for i in items if not i["isDir"]], key=key, reverse=self._desc)
         return dirs + files
@@ -519,7 +719,7 @@ class Backend(QObject):
     def setFilter(self, text):
         self._filter = text
         if not self._path.startswith(("home:", "search:")):
-            self.reload()
+            self.reload(rescan=False)       # from the entries read last; a change in the folder reads it again anyway
 
     @Slot(str)
     def search(self, text):
@@ -563,7 +763,7 @@ class Backend(QObject):
         self._sort, self._desc = key, desc
         self._conf["sort"], self._conf["desc"] = key, desc
         self._save_conf()
-        self.reload()
+        self.reload(rescan=False)
 
     @Slot(result=str)
     def sortKey(self):

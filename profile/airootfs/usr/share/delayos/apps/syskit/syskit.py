@@ -366,6 +366,28 @@ def _hook_instance(bridge):
     QCoreApplication.instance().aboutToQuit.connect(closing)
 
 
+def _disk_cached_network(app_id):
+    """Pictures a page loads from the network (the Store's game headers) are kept on disk, by the rules
+    of HTTP: the next start shows them without fetching them again, and without a network while they
+    are fresh. Nothing is created until QML asks for something from the network."""
+    from PySide6.QtQml import QQmlNetworkAccessManagerFactory
+
+    class Factory(QQmlNetworkAccessManagerFactory):
+        def create(self, parent):
+            from PySide6.QtNetwork import QNetworkAccessManager, QNetworkDiskCache
+            nam = QNetworkAccessManager(parent)
+            try:
+                cache = QNetworkDiskCache(nam)
+                base = os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")
+                cache.setCacheDirectory(os.path.join(base, "delayos", app_id.split(".")[-1].lower(), "http"))
+                cache.setMaximumCacheSize(48 << 20)
+                nam.setCache(cache)
+            except Exception:
+                pass
+            return nam
+    return Factory()
+
+
 def run_app(app_id, title, qml_file, modules=None, icon=None, extra_ctx=None, argv=None):
     """Create the app, expose `sys`, load qml_file and exec."""
     QCoreApplication.setAttribute(Qt.AA_ShareOpenGLContexts)
@@ -389,6 +411,8 @@ def run_app(app_id, title, qml_file, modules=None, icon=None, extra_ctx=None, ar
     app.setFont(f)
     engine = QQmlApplicationEngine()
     engine.addImportPath(os.path.join(KIT_DIR, "qml"))
+    app._namf = _disk_cached_network(app_id)
+    engine.setNetworkAccessManagerFactory(app._namf)
     bridge = Bridge(engine, modules or {})
     _hook_instance(bridge)
     ctx = engine.rootContext()

@@ -100,7 +100,7 @@ Item {
                 id: grid
                 width: parent.width; spacing: 12
                 readonly property int cols: Math.max(2, Math.floor((width + 12) / 222))
-                Repeater { model: page.shown; GameCard { game: modelData; width: Math.floor((grid.width - (grid.cols - 1) * 12 - 6) / grid.cols); onOpen: win.gameId = modelData.id } }
+                Repeater { model: page.shown; GameCard { game: modelData; near: col.y + grid.y + y < flick.contentY + flick.height * 2; width: Math.floor((grid.width - (grid.cols - 1) * 12 - 6) / grid.cols); onOpen: win.gameId = modelData.id } }
             }
             SText { visible: !!page.d && page.shown.length === 0; text: "이 조건에 맞는 게임이 없습니다."; role: "sub"; font.pixelSize: 13 }
             SText { width: parent.width; visible: !!page.d; role: "sub"; font.pixelSize: 11; wrapMode: Text.Wrap; elide: Text.ElideNone; lineHeight: 1.25
