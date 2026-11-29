@@ -1,0 +1,297 @@
+import QtQuick
+import QtQuick.Layouts
+import DelayUI
+import DelaySys
+import "../controls"
+
+// 시스템 › 도구: service options, DNS server, package repair, app shortcuts (like CachyOS Hello's tweaks
+// and apps tabs). State comes from one asynchronous call (sb.tools.status: no privileges needed, nothing
+// runs on the GUI thread while the page opens); every change is `pkexec delay-sys-helper tools-... `
+// (install / clean-cache), spawned so its output can be shown. One job at a time.
+SPage {
+    id: pg
+    property var st: ({ ok: false, opts: {} })
+    property var det: null           // sb.tools.details: orphans, bpftune in a repository (the slow part)
+    property bool loading: true
+    property var pending: ({})        // option id -> wanted state while its job runs
+    property string job: ""           // running job: "opt-<id>", "dns", "rep-<id>"
+    property string jobLine: ""
+    property string outFor: ""        // repair whose output card is shown
+    property string outTitle: ""
+    property string outText: ""
+    property int outCode: -1          // -1 running
+    property var dlg: null            // repair the confirmation is about
+    property var preview: null        // reinstall dry run (sb.tools.reinstall_preview)
+    property var orphList: null       // orphans listed in the dialog
+
+    readonly property var dnsIds: ["auto", "cloudflare", "google", "quad9", "adguard"]
+    readonly property var dnsNames: ["자동 (DHCP)", "Cloudflare (1.1.1.1)", "Google (8.8.8.8)", "Quad9 (9.9.9.9)", "AdGuard (94.140.14.14)"]
+    readonly property var units: ({ oomd: "systemd-oomd", bpftune: "bpftune", bluetooth: "bluetooth", ananicy: "ananicy-cpp" })
+
+    // two calls side by side: the switches get their state from the fast one (about 8 ms)
+    function load() {
+        win.call("sb.tools.status", [], function(r) { pg.loading = false; if (r && !r.error) pg.st = r })
+        win.call("sb.tools.details", [], function(r) { if (r && !r.error) pg.det = r })
+    }
+    Component.onCompleted: load()
+
+    function opt(id) {
+        var o = (st.opts && st.opts[id]) || { installed: false, enabled: false, active: false, available: false }
+        if (id === "bpftune" && !o.installed && det) o = Object.assign({}, o, { available: !!det.bpftuneAvailable })
+        return o
+    }
+    function shown(id) { return pending[id] !== undefined ? pending[id] : id === "gaming" ? !!st.gaming : opt(id).enabled }
+    function setPending(id, v) { var p = Object.assign({}, pending); if (v === undefined) delete p[id]; else p[id] = v; pending = p }
+    function dnsIndex() { var i = dnsIds.indexOf(st.dns || "auto"); return i < 0 ? 0 : i }
+    function spawn(id, argv) { job = id; jobLine = ""; sys.spawn("tools-" + id, argv) }
+    function helper(args) { return ["pkexec", sys.helper()].concat(args) }
+
+    function toggle(id, on) {
+        if (job !== "") return
+        setPending(id, on)
+        if (id === "psd") {
+            if (on && !opt("psd").installed) spawn("opt-psd-install", helper(["install", "profile-sync-daemon"]))
+            else spawn("opt-psd", ["systemctl", "--user", on ? "enable" : "disable", "--now", "psd.service"])
+        } else if (id === "gaming") spawn("opt-gaming", ["/usr/local/bin/delay-gamemode", on ? "on" : "off"])
+        else spawn("opt-" + id, helper(["tools-service", units[id], on ? "on" : "off"]))
+    }
+    function setDns(i) { if (job !== "" || dnsIds[i] === (st.dns || "auto")) return; spawn("dns", helper(["tools-dns", dnsIds[i]])) }
+    function repair(r) {
+        outFor = r.id; outTitle = r.title; outText = ""; outCode = -1
+        spawn("rep-" + r.id, helper(r.id === "orphans" ? ["tools-orphans"].concat(orphList ? orphList.map(function(o) { return o.name }) : []) : r.cmd))
+    }
+    function ask(r) {
+        if (job !== "") return
+        dlg = r
+        if (r.id === "reinstall") { preview = null; win.call("sb.tools.reinstall_preview", [], function(p) { if (p && !p.error) pg.preview = p }) }
+        if (r.id === "orphans") { orphList = null; win.call("sb.tools.orphans", [], function(p) { if (p && !p.error) pg.orphList = p.orphans }) }
+        dlgLoader.active = true; dlgLoader.item.open()
+    }
+
+    Connections {
+        target: sys
+        function onProcLine(id, l) {
+            if (id.indexOf("tools-") !== 0) return
+            pg.jobLine = l
+            if (id.indexOf("tools-rep-") === 0) {
+                var t = pg.outText + (pg.outText ? "\n" : "") + l
+                if (t.length > 20000) t = t.substr(t.length - 16000)
+                pg.outText = t
+            }
+        }
+        function onProcDone(id, code) {
+            if (id.indexOf("tools-") !== 0) return
+            var j = pg.job; pg.job = ""
+            var cancelled = code === 126 || code === 127            // pkexec: authentication cancelled
+            if (j === "opt-psd-install" && code === 0) { pg.load(); pg.spawn("opt-psd", ["systemctl", "--user", "enable", "--now", "psd.service"]); return }
+            if (j.indexOf("rep-") === 0) pg.outCode = code
+            if (j.indexOf("opt-") === 0) {
+                var oid = j.substr(4).replace("-install", "")
+                if (code !== 0 && !cancelled) win.toast("설정을 바꾸지 못했습니다", "g:cross")
+                win.call("sb.tools.status", [], function(r) { if (r && !r.error) pg.st = r; pg.setPending(oid, undefined) })
+                return
+            }
+            if (j === "dns") {
+                if (code === 0) win.toast("DNS 서버를 바꿨습니다")
+                else if (!cancelled) win.toast("DNS 서버를 바꾸지 못했습니다", "g:cross")
+                win.call("sb.tools.status", [], function(r) { if (r && !r.error) pg.st = r; dnsDrop.currentIndex = Qt.binding(pg.dnsIndex) })
+                return
+            }
+            if (cancelled) { pg.outFor = ""; pg.load(); return }
+            win.toast(code === 0 ? "완료했습니다" : "작업을 완료하지 못했습니다", code === 0 ? "g:check" : "g:cross")
+            pg.load()
+        }
+    }
+
+    // ---- options --------------------------------------------------------------
+    SHeader { text: "시스템 옵션" }
+    Repeater {
+        model: [
+            { id: "psd", icon: "g:web", title: "브라우저 프로필을 메모리에서 사용 (psd)",
+              sub: "브라우저 프로필과 캐시를 RAM에 두고 주기적으로 디스크에 저장합니다. 디스크 쓰기가 줄고 브라우저가 빨라집니다." },
+            { id: "oomd", icon: "g:shield", title: "메모리 부족 시 자동 정리 (systemd-oomd)",
+              sub: "메모리가 바닥나 PC가 멈추기 전에 가장 많이 쓰는 앱을 종료합니다. DelayOS 기본값: 켬" },
+            { id: "bpftune", icon: "speedometer", title: "네트워크 자동 튜닝 (bpftune)",
+              sub: "연결 상태에 맞춰 TCP 버퍼와 혼잡 제어를 자동으로 조정합니다" },
+            { id: "bluetooth", icon: "network-bluetooth", title: "Bluetooth 서비스",
+              sub: "Bluetooth 장치를 쓰지 않으면 꺼서 메모리를 아낄 수 있습니다. DelayOS 기본값: 켬" },
+            { id: "ananicy", icon: "system-run", title: "프로세스 우선순위 자동 조정 (ananicy-cpp)",
+              sub: "게임과 앞에 있는 앱에 CPU와 디스크를 먼저 줍니다 (CachyOS 규칙). DelayOS 기본값: 켬" }
+        ]
+        SRow {
+            readonly property var o: pg.opt(modelData.id)
+            readonly property bool busyNow: pg.job.indexOf("opt-" + modelData.id) === 0
+            key: "t-" + modelData.id; icon: modelData.icon; title: modelData.title
+            subtitle: busyNow ? (pg.jobLine || "바꾸는 중…")
+                    : pg.loading ? modelData.sub
+                    : modelData.id === "bpftune" && !o.installed && !pg.det ? "설치할 수 있는지 확인하는 중…"
+                    : !o.installed && !o.available ? (modelData.id === "bpftune" ? "설정된 저장소에 없습니다 (CachyOS 저장소를 켜면 설치할 수 있습니다)" : "설치되어 있지 않습니다")
+                    : !o.installed ? modelData.sub + " · 켜면 설치합니다"
+                    : modelData.id === "bluetooth" && o.enabled && !o.active ? modelData.sub + " · 지금은 어댑터가 없습니다"
+                    : modelData.sub
+            SToggle {
+                id: tg
+                enabled: !pg.loading && pg.job === "" && (o.installed || o.available)
+                checked: pg.shown(modelData.id)
+                // the switch sets `checked` itself: bind it again so it follows the real state afterwards
+                onToggled: (on) => { pg.toggle(modelData.id, on); tg.checked = Qt.binding(function() { return pg.shown(modelData.id) }) }
+            }
+        }
+    }
+    SRow {
+        key: "t-dns"; icon: "delayos-sym-globe"; title: "DNS 서버"
+        subtitle: pg.job === "dns" ? (pg.jobLine || "바꾸는 중…") : "모든 네트워크 연결에 쓸 DNS 서버. 자동은 공유기(DHCP)가 알려 주는 서버를 씁니다."
+        SDropdown {
+            id: dnsDrop
+            implicitWidth: 200
+            enabled: !pg.loading && pg.job === ""
+            model: pg.dnsNames
+            currentIndex: pg.dnsIndex()
+            onActivated: (i) => pg.setDns(i)
+        }
+    }
+
+    // ---- repair ---------------------------------------------------------------
+    SHeader { text: "문제 해결" }
+    Repeater {
+        model: [
+            { id: "unlock", icon: "object-unlocked", title: "패키지 데이터베이스 잠금 해제", cmd: ["tools-unlock"], btn: "해제",
+              ask: "업데이트가 강제로 중단되어 남은 잠금 파일(/var/lib/pacman/db.lck)을 지웁니다. 패키지 관리자가 실행 중이면 지우지 않습니다." },
+            { id: "keyring", icon: "delayos-sym-key", title: "패키지 서명 키 다시 설정", cmd: ["tools-keyring"], btn: "다시 설정",
+              ask: "pacman 키링을 새로 만들고 설치된 키링(Arch, DelayOS, CachyOS)의 키를 다시 넣은 뒤 최신 키링 패키지를 설치합니다. 실패하면 이전 키링으로 되돌립니다." },
+            { id: "mirrors", icon: "g:swap", title: "다운로드 미러 순위 다시 매기기", cmd: ["tools-mirrors"], btn: "실행",
+              ask: "Arch 미러의 속도를 재서 가장 빠른 순서로 미러 목록을 다시 씁니다. 이전 목록은 mirrorlist.delay-bak으로 남습니다." },
+            { id: "cache", icon: "drive-harddisk", title: "패키지 캐시 정리", cmd: ["clean-cache"], btn: "정리",
+              ask: "설치된 패키지마다 최신 파일 하나만 남기고, 제거된 패키지의 파일은 모두 지웁니다." },
+            { id: "orphans", icon: "edit-delete", title: "필요 없는 패키지 제거", cmd: ["tools-orphans"], btn: "제거",
+              ask: "다른 패키지를 위해 설치되었지만 이제 아무것도 쓰지 않는 패키지를 제거합니다." },
+            { id: "reinstall", icon: "view-refresh", title: "모든 패키지 다시 설치", cmd: ["tools-reinstall"], btn: "다시 설치",
+              ask: "저장소에서 설치한 모든 패키지를 내려받아 다시 설치합니다(최신 업데이트 포함). 손상된 시스템 파일을 고칠 때만 쓰세요." }
+        ]
+        SRow {
+            id: rr
+            readonly property bool running: pg.job === "rep-" + modelData.id
+            key: "t-" + modelData.id; icon: modelData.icon; title: modelData.title
+            subtitle: running ? (pg.jobLine || "실행하는 중…") : pg.repSub(modelData.id)
+            SButton {
+                text: modelData.btn
+                busy: rr.running; enabled: pg.job === "" && pg.repOk(modelData.id)
+                onClicked: pg.ask(modelData)
+            }
+        }
+    }
+    // live output of the running (or last) repair: one card under the section, built only when needed
+    Loader {
+        Layout.fillWidth: true
+        active: pg.outFor !== ""
+        visible: active
+        sourceComponent: Rectangle {
+            implicitHeight: oc.implicitHeight + 28
+            radius: 8; color: Theme.card; border.width: 1; border.color: Theme.dark ? Qt.rgba(1, 1, 1, 0.035) : "#E6E7EB"
+            ColumnLayout {
+                id: oc
+                x: 18; y: 14; width: parent.width - 32; spacing: 8
+                RowLayout {
+                    Layout.fillWidth: true; spacing: 8
+                    SText { Layout.fillWidth: true; font.weight: Font.DemiBold; font.pixelSize: 12
+                        color: pg.outCode > 0 ? Theme.dangerText : Theme.text1
+                        text: pg.outTitle + " · " + (pg.outCode < 0 ? "실행 중" : pg.outCode === 0 ? "완료" : "실패 (종료 코드 " + pg.outCode + ")") }
+                    SButton { visible: pg.outCode >= 0; text: "닫기"; kind: "link"; onClicked: pg.outFor = "" }
+                }
+                Flickable {
+                    id: of
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Math.min(ot.implicitHeight, 180)
+                    contentHeight: ot.implicitHeight; clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+                    TextEdit {
+                        id: ot
+                        width: of.width
+                        readOnly: true; selectByMouse: true; wrapMode: TextEdit.WrapAnywhere
+                        font.family: "monospace"; font.pixelSize: 12; color: Theme.text2
+                        selectionColor: Theme.accent; selectedTextColor: Theme.textOnAccentDark
+                        text: pg.outText || "…"
+                        onTextChanged: of.contentY = Math.max(0, of.contentHeight - of.height)
+                    }
+                }
+            }
+        }
+    }
+
+    function repOk(id) {
+        if (loading || !st.ok) return false
+        if (id === "unlock") return !!st.lock && !st.pacmanRunning
+        if (id === "orphans") return !!det && det.orphans.length > 0
+        if (id === "cache") return st.cacheBytes > 0
+        return true
+    }
+    function repSub(id) {
+        if (loading) return "확인하는 중…"
+        switch (id) {
+        case "unlock": return !st.lock ? "잠금 파일 없음 · 정상" : st.pacmanRunning ? "패키지 관리자가 실행 중입니다. 끝날 때까지 기다리세요." : "잠금 파일이 남아 있습니다. 업데이트나 설치가 '데이터베이스를 잠글 수 없음' 오류로 실패하면 해제하세요."
+        case "keyring": return "'서명이 올바르지 않음' 오류로 업데이트가 안 될 때 · 키링: " + (st.keyrings || []).join(", ")
+        case "mirrors": return "업데이트 내려받기가 느릴 때 · " + (st.mirrorTool ? st.mirrorTool + " 사용" : "rate-mirrors(약 6 MB)를 설치해서 사용")
+        case "cache": return "내려받은 패키지 파일 " + st.cache + " · 최신 파일 하나만 남깁니다"
+        case "orphans": return !det ? "확인하는 중…" : det.orphans.length ? "아무것도 쓰지 않는 패키지 " + det.orphans.length + "개" : "필요 없는 패키지가 없습니다"
+        case "reinstall": return "시스템 파일이 손상되었을 때만 · 설치된 패키지 " + st.packages + "개 · 시간이 오래 걸립니다"
+        }
+        return ""
+    }
+
+    // ---- apps -----------------------------------------------------------------
+    SHeader { text: "앱" }
+    SRow { visible: pg.st.store !== false; key: "t-store"; icon: "g:bag"; title: "DelayOS Store"; subtitle: "앱 찾기, 설치, 업데이트"; chevron: true; onClicked: sys.detach(["delay-store"]) }
+    SRow { key: "t-update"; icon: "g:package"; title: "업데이트 및 드라이버"; subtitle: "시스템 업데이트, 커널, 그래픽 드라이버"; chevron: true; onClicked: pg.navigate("update") }
+    SRow {
+        visible: pg.st.gamingCli !== false
+        key: "t-gaming"; icon: "g:gamepad"; title: "게이밍 모드"
+        subtitle: pg.job === "opt-gaming" ? "바꾸는 중…" : "최고 성능 전원 모드, 게임용 스케줄러, 효과와 백그라운드 작업 멈춤 (상단 바에서도 켤 수 있음)"
+        SToggle {
+            id: gtg
+            enabled: !pg.loading && pg.job === ""
+            checked: pg.shown("gaming")
+            onToggled: (on) => { pg.toggle("gaming", on); gtg.checked = Qt.binding(function() { return pg.shown("gaming") }) }
+        }
+    }
+
+    // ---- confirmation (built at the first use, not when the page opens) ---------
+    Loader { id: dlgLoader; active: false; visible: false; sourceComponent: dlgComp }
+    Component {
+        id: dlgComp
+        SDialog {
+            id: confirmDlg; parent: pg; cardWidth: 460
+            title: pg.dlg ? pg.dlg.title + (pg.dlg.id === "reinstall" ? "?" : "") : ""
+            text: pg.dlg ? pg.dlg.ask + (pg.dlg.id === "mirrors" && !pg.st.mirrorTool ? " 먼저 rate-mirrors(약 6 MB)를 설치합니다." : "") : ""
+            acceptText: pg.dlg ? pg.dlg.btn : "확인"
+            acceptKind: pg.dlg && pg.dlg.id === "reinstall" ? "danger" : "accent"
+            busy: !!pg.dlg && ((pg.dlg.id === "orphans" && pg.orphList === null) || (pg.dlg.id === "reinstall" && pg.preview === null))
+            // reinstall: strong warning + what a dry run says
+            Rectangle {
+                visible: !!pg.dlg && pg.dlg.id === "reinstall"
+                Layout.fillWidth: true; implicitHeight: wc.implicitHeight + 20; radius: 8
+                color: Qt.rgba(0.77, 0.17, 0.11, Theme.dark ? 0.20 : 0.10)
+                ColumnLayout { id: wc; x: 12; y: 10; width: parent.width - 24; spacing: 4
+                    SText { text: "주의"; font.weight: Font.DemiBold; color: Theme.dangerText }
+                    SText { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12
+                        text: "· 끝날 때까지 PC를 끄거나 네트워크를 끊지 마세요. 중간에 끊기면 시스템이 시작되지 않을 수 있습니다.\n· 노트북은 전원을 연결하세요.\n· 시스템 스냅샷이 켜져 있으면 시작 전 상태가 자동으로 저장됩니다(복구 › 시스템 스냅샷)." }
+                    SText { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; role: "sub"
+                        text: pg.preview === null ? "미리 확인하는 중…" : "다시 설치할 패키지 " + pg.preview.count + "개 · 내려받을 크기 최대 " + (pg.preview.size || "알 수 없음")
+                              + (pg.preview.foreign ? " · 저장소에 없거나 버전이 다른 패키지 " + pg.preview.foreign + "개는 그대로 둡니다(낮은 버전으로 바꾸지 않음)" : "") }
+                }
+            }
+            // orphans: the list first
+            SText {
+                visible: !!pg.dlg && pg.dlg.id === "orphans"
+                Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12
+                text: pg.orphList === null ? "목록을 읽는 중…" : pg.orphList.length === 0 ? "필요 없는 패키지가 없습니다."
+                      : pg.orphList.length + "개: " + pg.orphList.slice(0, 40).map(function(o) { return o.name }).join(", ") + (pg.orphList.length > 40 ? " 외 " + (pg.orphList.length - 40) + "개" : "")
+            }
+            onAccepted: {
+                if (busy) return
+                confirmDlg.close()
+                if (pg.dlg.id === "orphans" && (!pg.orphList || pg.orphList.length === 0)) return
+                pg.repair(pg.dlg)
+            }
+        }
+    }
+}

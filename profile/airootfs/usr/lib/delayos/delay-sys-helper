@@ -6,7 +6,7 @@
 #   flatpak-lang        flatpak config (system): languages = ko;en, so installs pull the Korean locale
 #   remove PKG...       pacman -Rns
 #   upgrade             pacman -Syu
-#   clean-cache         paccache -rk1 (or pacman -Sc)
+#   clean-cache         paccache -rk1 + -ruk0 (or pacman -Sc)
 #   android-init        waydroid init -s GAPPS -f + enable waydroid-container
 #   enable-service UNIT systemctl enable --now (whitelisted units only)
 #   cpu-opt enable|disable|kernel-install|kernel-remove   delay-cpu-opt (CPU-optimized packages)
@@ -14,6 +14,16 @@
 #   recovery SUB ...    snapshots (delay-snapshot) and restart into the recovery environment (delay-recovery-ctl)
 #   snapshot-create|snapshot-delete|snapshot-rollback|snapshots-enable|recovery-reboot|recovery-reset|
 #   firmware-setup|recovery-install   the same as "recovery SUB", one polkit action (prompt text) each
+#   설정 > 시스템 > 도구 (one polkit action each):
+#   tools-service UNIT on|off   systemctl enable|disable --now; UNIT: systemd-oomd|bpftune|bluetooth|ananicy-cpp
+#                               (bpftune is installed first when it is missing)
+#   tools-dns auto|cloudflare|google|quad9|adguard   systemd-resolved drop-in 50-delayos-dns.conf
+#   tools-unlock                remove a stale /var/lib/pacman/db.lck (refused while pacman runs)
+#   tools-keyring               new pacman keyring from the installed keyrings + latest keyring packages
+#   tools-mirrors               rank the Arch mirrors (cachyos-rate-mirrors, rate-mirrors or reflector;
+#                               rate-mirrors is installed when there is none)
+#   tools-orphans [PKG...]      pacman -Rns of the orphans (pacman -Qdtq); with PKG only those of them
+#   tools-reinstall             pacman -Syu with every native package as target (reinstalls all)
 set -u
 export LC_ALL=C
 cmd="${1:-}"; shift || true
@@ -85,7 +95,126 @@ case "$cmd" in
     exec "${PACMAN[@]}" -Syu
     ;;
   clean-cache)
-    if command -v paccache >/dev/null; then exec paccache -rk1; else exec "${PACMAN[@]}" -Sc; fi
+    # the newest copy of each installed package stays (a downgrade needs it); nothing of removed ones
+    if command -v paccache >/dev/null; then paccache -rk1 || exit $?; exec paccache -ruk0; else exec "${PACMAN[@]}" -Sc; fi
+    ;;
+  tools-service)
+    unit="${1:-}"; act="${2:-}"
+    case "$unit" in systemd-oomd|bpftune|bluetooth|ananicy-cpp) ;; *) echo "service not allowed" >&2; exit 2 ;; esac
+    case "$act" in on|off) ;; *) echo "usage: delay-sys-helper tools-service UNIT on|off" >&2; exit 2 ;; esac
+    units=("$unit.service")
+    [[ $unit == systemd-oomd ]] && units+=(systemd-oomd.socket)
+    if [[ $act == off ]]; then exec systemctl disable --now "${units[@]}"; fi
+    if [[ $unit == bpftune ]] && ! pacman -Qq bpftune >/dev/null 2>&1; then
+      wait_lock
+      echo ":: installing bpftune"
+      "${PACMAN[@]}" -S --needed bpftune || exit $?
+    fi
+    [[ -e /usr/lib/systemd/system/$unit.service || -e /etc/systemd/system/$unit.service ]] || { echo "$unit is not installed" >&2; exit 3; }
+    exec systemctl enable --now "${units[@]}"
+    ;;
+  tools-dns)
+    # Global DNS servers for every connection: Domains=~. makes them the servers for all names, the
+    # ones from DHCP only answer the local domain. "auto" removes the drop-in (DHCP servers again).
+    D=/etc/systemd/resolved.conf.d; F=$D/50-delayos-dns.conf
+    case "${1:-}" in
+      auto)       servers="" ;;
+      cloudflare) servers="1.1.1.1#cloudflare-dns.com 1.0.0.1#cloudflare-dns.com 2606:4700:4700::1111#cloudflare-dns.com 2606:4700:4700::1001#cloudflare-dns.com" ;;
+      google)     servers="8.8.8.8#dns.google 8.8.4.4#dns.google 2001:4860:4860::8888#dns.google 2001:4860:4860::8844#dns.google" ;;
+      quad9)      servers="9.9.9.9#dns.quad9.net 149.112.112.112#dns.quad9.net 2620:fe::fe#dns.quad9.net 2620:fe::9#dns.quad9.net" ;;
+      adguard)    servers="94.140.14.14#dns.adguard-dns.com 94.140.15.15#dns.adguard-dns.com 2a10:50c0::ad1:ff#dns.adguard-dns.com 2a10:50c0::ad2:ff#dns.adguard-dns.com" ;;
+      *) echo "usage: delay-sys-helper tools-dns auto|cloudflare|google|quad9|adguard" >&2; exit 2 ;;
+    esac
+    if [[ -z $servers ]]; then
+      rm -f "$F"; rmdir "$D" 2>/dev/null
+    else
+      install -d -m 755 "$D"
+      printf '# DelayOS 설정 > 시스템 > 도구: DNS 서버 "%s" (delay-sys-helper tools-dns). Remove for DHCP.\n[Resolve]\nDNS=%s\nDomains=~.\n' \
+        "$1" "$servers" > "$F.new" && chmod 644 "$F.new" && mv -f "$F.new" "$F" || exit 1
+    fi
+    systemctl restart systemd-resolved.service || exit $?
+    resolvectl flush-caches 2>/dev/null
+    echo "DNS: $1"
+    exit 0
+    ;;
+  tools-unlock)
+    L=/var/lib/pacman/db.lck
+    [[ -e $L ]] || { echo "no lock file"; exit 0; }
+    # in use: a pacman process, or any process with the lock file open (libalpm keeps it open for the
+    # whole transaction: PackageKit, pamac, ... An idle packagekitd does not hold it.)
+    if pgrep -x pacman >/dev/null || [[ -n $(find /proc/[0-9]*/fd -lname "$L" 2>/dev/null | head -1) ]]; then
+      echo "a package manager is running: the lock is in use" >&2; exit 4
+    fi
+    rm -f "$L" && echo "removed $L"
+    exit $?
+    ;;
+  tools-keyring)
+    # what "invalid or corrupted package (PGP signature)" needs: a new keyring with the keys of every
+    # installed keyring package, then their latest versions. The old keyring stays until that worked.
+    wait_lock
+    G=/etc/pacman.d/gnupg; B=/etc/pacman.d/gnupg.delay-bak
+    rings=(); for k in archlinux cachyos delayos; do [[ -s /usr/share/pacman/keyrings/$k.gpg ]] && rings+=("$k"); done
+    pkgs=(); for k in archlinux-keyring cachyos-keyring delayos-keyring; do pacman -Qq "$k" >/dev/null 2>&1 && pkgs+=("$k"); done
+    rm -rf "$B"; [[ -d $G ]] && { mv "$G" "$B" || exit 1; }
+    restore() { echo ":: failed, the previous keyring is restored" >&2; rm -rf "$G"; [[ -d $B ]] && mv "$B" "$G"; exit 1; }
+    echo ":: pacman-key --init"; pacman-key --init || restore
+    echo ":: pacman-key --populate ${rings[*]}"; pacman-key --populate "${rings[@]}" || restore
+    rm -rf "$B"
+    if [[ ${#pkgs[@]} -gt 0 ]]; then
+      echo ":: updating ${pkgs[*]}"
+      "${PACMAN[@]}" -Sy --needed "${pkgs[@]}" || { echo ":: keyring packages not updated (offline?); the keyring was rebuilt from the installed ones"; exit 0; }
+    fi
+    exit 0
+    ;;
+  tools-mirrors)
+    if command -v cachyos-rate-mirrors >/dev/null && pacman -Qq cachyos-mirrorlist >/dev/null 2>&1; then
+      exec cachyos-rate-mirrors        # CachyOS's tool: ranks the Arch and the CachyOS mirrors
+    fi
+    if ! command -v rate-mirrors >/dev/null && ! command -v reflector >/dev/null; then
+      wait_lock
+      echo ":: installing rate-mirrors"
+      "${PACMAN[@]}" -S --needed rate-mirrors || exit $?
+    fi
+    M=/etc/pacman.d/mirrorlist; N=$M.delay-new
+    rm -f "$N"
+    if command -v rate-mirrors >/dev/null; then
+      cc=(); [[ $(readlink /etc/localtime) == */Asia/Seoul ]] && cc=(--entry-country KR)
+      rate-mirrors --allow-root --protocol https "${cc[@]}" --save "$N" arch || { rm -f "$N"; exit 1; }
+    else
+      reflector --protocol https --latest 30 --sort rate --number 15 --save "$N" || { rm -f "$N"; exit 1; }
+    fi
+    grep -qE '^Server *= *https://' "$N" || { echo "no mirrors found, the list was not changed" >&2; rm -f "$N"; exit 1; }
+    cp -a "$M" "$M.delay-bak" 2>/dev/null; chmod 644 "$N"; mv -f "$N" "$M" || exit 1
+    echo ":: $(grep -cE '^Server' "$M") mirrors written to $M (old list: $M.delay-bak)"
+    grep -m3 -E '^Server' "$M"
+    exit 0
+    ;;
+  tools-orphans)
+    [[ $# -eq 0 ]] || valid_pkgs "$@"
+    mapfile -t orph < <(pacman -Qdtq 2>/dev/null)
+    [[ ${#orph[@]} -gt 0 ]] || { echo "no orphan packages"; exit 0; }
+    sel=("${orph[@]}")
+    if [[ $# -gt 0 ]]; then
+      sel=()     # only names that are orphans now: nothing else can reach pacman -Rns
+      for p in "$@"; do printf '%s\n' "${orph[@]}" | grep -qxF -- "$p" && sel+=("$p"); done
+      [[ ${#sel[@]} -gt 0 ]] || { echo "none of these is an orphan any more"; exit 0; }
+    fi
+    wait_lock
+    exec "${PACMAN[@]}" -Rns "${sel[@]}"
+    ;;
+  tools-reinstall)
+    # Every installed package whose version is the one its repository has now, with a full upgrade in the
+    # same transaction (newer repository versions are upgraded by -u). A package given as a target is
+    # installed at the repository's version even when that is OLDER (pacman downgrades it): seen in a
+    # test, where DelayOS's own packages from a newer local build went back to older published ones.
+    # So only "[installed]" lines of pacman -Sl (same version), from the first repository that has the
+    # name (the one pacman -S takes); AUR/local packages are in no repository and stay as they are.
+    wait_lock
+    "${PACMAN[@]}" -Sy || exit $?
+    mapfile -t all < <(pacman -Sl | awk '!seen[$2]++ && $4 == "[installed]" { print $2 }')
+    [[ ${#all[@]} -gt 0 ]] || { echo "no packages" >&2; exit 1; }
+    echo ":: reinstalling ${#all[@]} packages"
+    exec "${PACMAN[@]}" -Su "${all[@]}"
     ;;
   android-init)
     # download Android (LineageOS + Google Play) for Waydroid and start its container
@@ -145,5 +274,5 @@ case "$cmd" in
     esac
     ;;
   *)
-    echo "usage: delay-sys-helper install|remove|upgrade|clean-cache|flatpak-lang|enable-service|cpu-opt|gpu-setup|recovery ..." >&2; exit 2 ;;
+    echo "usage: delay-sys-helper install|remove|upgrade|clean-cache|flatpak-lang|enable-service|cpu-opt|gpu-setup|recovery|tools-* ..." >&2; exit 2 ;;
 esac

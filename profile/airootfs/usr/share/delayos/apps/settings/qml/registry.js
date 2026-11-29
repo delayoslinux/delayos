@@ -22,6 +22,7 @@ var pages = {
     power:           { file: "Power", title: "전원 및 배터리", parent: "system", icon: "g:power" },
     storage:         { file: "Storage", title: "저장소", parent: "system", icon: "drive-harddisk" },
     recovery:        { file: "Recovery", title: "복구", parent: "system", icon: "view-refresh" },
+    tools:           { file: "Tools", title: "도구", parent: "system", icon: "configure" },
     about:           { file: "About", title: "정보", parent: "system", icon: "help-about" },
     bluetooth:       { file: "Bluetooth", title: "Bluetooth 및 장치" },
     mouse:           { file: "Mouse", title: "마우스 및 터치패드", parent: "bluetooth", icon: "input-mouse" },
@@ -45,7 +46,7 @@ var alias = {
     "personalization": "personalisation", "wallpaper": "background", "colors": "colours", "theme": "colours",
     "dock": "personalisation", "taskbar": "personalisation", "touchpad": "mouse", "wifi": "network",
     "drivers": "update", "updates": "update", "language": "time", "keymap": "keymapping", "gamecontrols": "keymapping",
-    "battery": "power", "reset": "recovery", "snapshots": "recovery", "snapshot": "recovery", "restore": "recovery", "users": "accounts", "windows": "appsupport", "android": "appsupport", "anticheat": "appsupport"
+    "battery": "power", "reset": "recovery", "snapshots": "recovery", "snapshot": "recovery", "restore": "recovery", "tweaks": "tools", "fix": "tools", "repair": "tools", "dns": "tools", "users": "accounts", "windows": "appsupport", "android": "appsupport", "anticheat": "appsupport"
 }
 
 function crumbOf(id) {
@@ -89,6 +90,20 @@ var rows = [
     ["고급 시작 옵션", "recovery", "advanced", "advanced startup recovery environment uefi firmware bios 고급 시작 복구 환경 펌웨어 바이오스"],
     ["시스템 스냅샷", "recovery", "snapshots", "snapshot rollback restore point 스냅샷 되돌리기 복원 지점 이전 상태"],
     ["복구 파티션", "recovery", "partition", "recovery partition 복구 파티션"],
+    ["도구", "tools", "", "tools tweaks fix repair 도구 문제 해결 수리 고치기 최적화 서비스"],
+    ["브라우저 프로필 메모리 동기화 (psd)", "tools", "t-psd", "psd profile sync daemon browser ram 브라우저 프로필 메모리"],
+    ["systemd-oomd", "tools", "t-oomd", "oomd out of memory oom 메모리 부족 멈춤"],
+    ["bpftune", "tools", "t-bpftune", "bpftune network tcp tuning 네트워크 튜닝"],
+    ["Bluetooth 서비스", "tools", "t-bluetooth", "bluetooth service 블루투스 서비스"],
+    ["ananicy-cpp", "tools", "t-ananicy", "ananicy nice priority process 우선순위 프로세스"],
+    ["DNS 서버", "tools", "t-dns", "dns cloudflare google quad9 adguard 1.1.1.1 8.8.8.8 resolved 네임 서버"],
+    ["패키지 데이터베이스 잠금 해제", "tools", "t-unlock", "pacman db.lck lock unlock database 잠금 해제 데이터베이스"],
+    ["패키지 서명 키 다시 설정", "tools", "t-keyring", "keyring gpg pgp signature key pacman-key 키링 서명 키"],
+    ["다운로드 미러 순위 다시 매기기", "tools", "t-mirrors", "mirror mirrorlist rate-mirrors reflector 미러 속도 느림"],
+    ["패키지 캐시 정리", "tools", "t-cache", "package cache paccache clean 캐시 정리"],
+    ["필요 없는 패키지 제거", "tools", "t-orphans", "orphans orphan unused packages 고아 패키지 불필요"],
+    ["모든 패키지 다시 설치", "tools", "t-reinstall", "reinstall all packages repair broken 재설치 손상 복구"],
+    ["게이밍 모드", "tools", "t-gaming", "gaming mode game performance 게임 게이밍 성능"],
     ["정보", "about", "", "about system info pc specs 사양 정보 cpu ram"],
     ["PC 이름 바꾸기", "system", "rename", "rename pc hostname 이름"],
     ["Wi-Fi", "network", "wifi", "wifi wireless 무선 네트워크"],
