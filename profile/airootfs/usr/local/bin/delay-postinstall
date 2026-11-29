@@ -1,3 +1,13 @@
+# pacman keyring: on the live medium it is a tmpfs rebuilt on every boot. The installer copied it
+# to gnupg.live (shellprocess_copyboot.conf): same keys as a new "--init" + "--populate" would give,
+# without the 3 to 7 s that takes. A new one is made when the copy is missing or does not work.
+rm -rf /etc/pacman.d/gnupg
+if [[ -d /etc/pacman.d/gnupg.live ]] && mv /etc/pacman.d/gnupg.live /etc/pacman.d/gnupg \n   && pacman-key --list-secret-keys 2>/dev/null | grep -q . \n   && pacman-key --list-keys 2>/dev/null | grep -qi delayos; then
+  :
+else
+  rm -rf /etc/pacman.d/gnupg /etc/pacman.d/gnupg.live
+  pacman-key --init >/dev/null 2>&1 && pacman-key --populate >/dev/null 2>&1 || true
+fi
 #!/usr/bin/env bash
 # Run by Calamares (shellprocess, chroot) after the live image is copied to disk.
 # Turns the live system into a normal installed DelayOS.
@@ -39,9 +49,9 @@ rm -f /etc/systemd/system/getty@tty1.service.d/autologin.conf
 # Packages that only the live medium needs are collected in rm_pkgs and removed in ONE pacman
 # transaction further down: every transaction runs the package hooks again (systemd reload, desktop
 # and icon caches, depmod ...). rm_try keeps a package that another one still needs, as the
-# removals one by one did before (pacman -Rns --print changes nothing).
+# removals one by one did before (pacman -Rs --print changes nothing; --print refuses -n).
 rm_pkgs=()
-rm_try() { local p; for p; do pacman -Rns --print "$p" >/dev/null 2>&1 && rm_pkgs+=("$p"); done; return 0; }
+rm_try() { local p; for p; do pacman -Rs --print "$p" >/dev/null 2>&1 && rm_pkgs+=("$p"); done; return 0; }
 rm_try calamares mkinitcpio-archiso
 rm -f /usr/local/share/applications/calamares.desktop
 
@@ -99,9 +109,19 @@ rm -f /etc/systemd/journald.conf.d/volatile-storage.conf /etc/systemd/logind.con
       /etc/motd /usr/local/bin/Installation_guide /usr/local/bin/choose-mirror /usr/local/bin/livecd-sound
 rm -rf /usr/local/share/livecd-sound /etc/calamares
 rmdir /etc/systemd/logind.conf.d /etc/systemd/resolved.conf.d /etc/systemd/networkd.conf.d 2>/dev/null || true
-# pacman keyring: on the live medium it is a tmpfs rebuilt on every boot; make a real one
+# pacman keyring: on the live medium it is a tmpfs rebuilt on every boot. The installer copied it
+# to gnupg.live (shellprocess_copyboot.conf): the same keys a new "--init" + "--populate" gives
+# (its own local key, every keyring of /usr/share/pacman/keyrings), without the 3 to 7 s that
+# takes. A new keyring is made when the copy is missing or incomplete.
 rm -rf /etc/pacman.d/gnupg
-pacman-key --init >/dev/null 2>&1 && pacman-key --populate >/dev/null 2>&1 || true
+if [[ -d /etc/pacman.d/gnupg.live ]] && mv /etc/pacman.d/gnupg.live /etc/pacman.d/gnupg \
+   && pacman-key --list-secret-keys 2>/dev/null | grep -q . \
+   && pacman-key --list-keys 2>/dev/null | grep -qi delayos; then
+  :
+else
+  rm -rf /etc/pacman.d/gnupg /etc/pacman.d/gnupg.live
+  pacman-key --init >/dev/null 2>&1 && pacman-key --populate >/dev/null 2>&1 || true
+fi
 # There is no Korean console keymap: Calamares writes KEYMAP=ko/kr, systemd-vconsole-setup fails
 km=$(sed -n 's/^KEYMAP=//p' /etc/vconsole.conf 2>/dev/null | head -n1)
 if [[ -n $km ]] && ! find /usr/share/kbd/keymaps -name "$km.map*" 2>/dev/null | grep -q .; then
@@ -303,3 +323,7 @@ find /var/cache/pacman/pkg -mindepth 1 -delete 2>/dev/null || true
 /usr/local/bin/delay-snapshot setup --install-time || true
 # Boot-failure counter for the automatic start of "DelayOS 복구" (etc/grub.d/45_delayos-recovery)
 systemctl enable delay-boot-ok.service delay-boot-ok.timer 2>/dev/null || true
+# pacman-key and pacman's signature checks above started gpg-agent (and keyboxd) inside the new
+# system; left running, they keep its file system busy, so the installer's unmount was only lazy
+# and the disk could not be partitioned again without a restart
+gpgconf --homedir /etc/pacman.d/gnupg --kill all >/dev/null 2>&1 || true
