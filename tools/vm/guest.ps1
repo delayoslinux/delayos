@@ -21,10 +21,13 @@ if (-not $Pass) { throw "no guest password: -Pass, `$env:DELAYOS_VM_PASS or vm-p
 $auth = @('-T', 'ws', '-gu', $User, '-gp', $Pass)
 $tmp = Join-Path $env:TEMP ("guest-" + [guid]::NewGuid().ToString('N'))
 $home_ = if ($User -eq 'root') { '/root' } else { "/home/$User" }
+# per-call file names in the guest: two calls at the same time must not overwrite each other's script or output
+$gid = [guid]::NewGuid().ToString('N').Substring(0, 12)
+$gsh = "$home_/.guest-cmd-$gid.sh"; $gout = "$home_/.guest-cmd-$gid.out"
 
 function Send-Script([string]$text) {
   [IO.File]::WriteAllText("$tmp.sh", ($text -replace "`r", '') + "`n", (New-Object Text.UTF8Encoding $false))
-  & $vmrun @auth CopyFileFromHostToGuest $Vmx "$tmp.sh" "$home_/.guest-cmd.sh" | Out-Null
+  & $vmrun @auth CopyFileFromHostToGuest $Vmx "$tmp.sh" "$gsh" | Out-Null
   Remove-Item "$tmp.sh" -Force
   if ($LASTEXITCODE -ne 0) { throw "cannot copy the script into the guest (rc=$LASTEXITCODE)" }
 }
@@ -42,14 +45,15 @@ switch ($Action) {
   'sh' {
     if ($File) { $Cmd = [IO.File]::ReadAllText($File) }
     Send-Script $Cmd
-    & $vmrun @auth runProgramInGuest $Vmx /bin/bash -c "bash $home_/.guest-cmd.sh > $home_/.guest-cmd.out 2>&1; echo `"[rc=`$?]`" >> $home_/.guest-cmd.out" | Out-Null
-    & $vmrun @auth CopyFileFromGuestToHost $Vmx "$home_/.guest-cmd.out" "$tmp.out" | Out-Null
+    & $vmrun @auth runProgramInGuest $Vmx /bin/bash -c "bash $gsh > $gout 2>&1; echo `"[rc=`$?]`" >> $gout" | Out-Null
+    & $vmrun @auth CopyFileFromGuestToHost $Vmx "$gout" "$tmp.out" | Out-Null
+    & $vmrun @auth runProgramInGuest $Vmx /bin/rm -f $gsh $gout 2>$null | Out-Null
     if (Test-Path "$tmp.out") { [IO.File]::ReadAllText("$tmp.out", [Text.Encoding]::UTF8); Remove-Item "$tmp.out" -Force } else { '[no output file]' }
   }
   'bg' {
     if ($File) { $Cmd = [IO.File]::ReadAllText($File) }
     Send-Script $Cmd
-    & $vmrun @auth runProgramInGuest $Vmx /bin/bash -c "cp $home_/.guest-cmd.sh $home_/.guest-$Unit.sh; systemctl reset-failed $Unit 2>/dev/null; systemd-run --unit=$Unit --collect bash $home_/.guest-$Unit.sh"
+    & $vmrun @auth runProgramInGuest $Vmx /bin/bash -c "mv $gsh $home_/.guest-$Unit.sh; systemctl reset-failed $Unit 2>/dev/null; systemd-run --unit=$Unit --collect bash $home_/.guest-$Unit.sh"
     "started unit $Unit rc=$LASTEXITCODE"
   }
   'put' {

@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# DelayOS kernel profile for AutoFDO / Propeller (docs/packaging.md, "커널 프로파일").
+#
+# Records where the kernel spends its time on a real PC, with branch stacks (AMD LBRv2 on Zen 4/5,
+# AMD BRS on Zen 3, Intel LBR), while the user uses the PC normally and plays games. The result
+# goes back to the DelayOS developers, who turn it into an AutoFDO/Propeller profile and build an
+# optimized linux-delayos from it. Works on the live USB and on an installed DelayOS.
+#
+#   sudo delay-kprofile [-m MINUTES] [-o DIR] [--check]
+#     -m MINUTES   recording time, 10..20 (default 15)
+#     -o DIR       where the result goes (default: ~/delay-kprofile-<date>, on the live USB a
+#                  writable USB stick is offered first)
+#     --check      only check that this PC can record branch stacks, record nothing
+#
+# Only kernel samples are recorded (":k"): no user-space addresses, file names or keystrokes of
+# programs end up in the profile. The folder holds perf.data.zst, the kernel version and build ID,
+# and the commands that were used.
+set -euo pipefail
+
+MIN=15; OUT=""; CHECK=0
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    -m) MIN=${2:?}; shift 2 ;;
+    -o) OUT=${2:?}; shift 2 ;;
+    --check) CHECK=1; shift ;;
+    -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
+    *) echo "알 수 없는 옵션: $1 (도움말: delay-kprofile --help)" >&2; exit 2 ;;
+  esac
+done
+[[ $MIN =~ ^[0-9]+$ ]] && (( MIN >= 10 && MIN <= 20 )) || { echo "녹화 시간은 10~20분으로 정해 주세요 (-m 15)." >&2; exit 2; }
+
+say()  { printf '\e[1;36m==>\e[0m %s\n' "$*"; }
+fail() { printf '\e[1;31m오류:\e[0m %s\n' "$*" >&2; exit 1; }
+
+[[ $EUID -eq 0 ]] || fail "관리자 권한이 필요합니다. 'sudo delay-kprofile' 로 실행하세요."
+
+# ---- perf
+if ! command -v perf >/dev/null; then
+  say "perf 가 없어 설치합니다 (인터넷 연결 필요)."
+  pacman -Sy --noconfirm --needed perf >/dev/null 2>&1 || fail "perf 를 설치하지 못했습니다. 인터넷에 연결한 뒤 다시 실행하세요."
+fi
+sysctl -q kernel.perf_event_paranoid=-1 kernel.kptr_restrict=0 || true
+
+# ---- which branch-stack event works on this CPU
+VENDOR=$(awk -F': ' '/^vendor_id/{print $2; exit}' /proc/cpuinfo)
+MODEL=$(awk -F': ' '/^model name/{print $2; exit}' /proc/cpuinfo)
+try() { perf record -q -o /tmp/delay-kprofile-probe.data -a "$@" -- sleep 1 >/dev/null 2>&1 && \
+        perf script -i /tmp/delay-kprofile-probe.data -F brstack 2>/dev/null | grep -q '0x[0-9a-f]*/0x'; }
+EVENT=()
+case $VENDOR in
+  AuthenticAMD)
+    # Zen 4/5: LBRv2 (amd_lbr_v2); Zen 3: BRS. The kernel docs use RETIRED_TAKEN_BRANCH_INSTRUCTIONS.
+    for e in "--pfm-events RETIRED_TAKEN_BRANCH_INSTRUCTIONS:k" "-e cpu/event=0xc4/k" "-e cycles:k"; do
+      # shellcheck disable=SC2206
+      cand=($e -N -b -c 500009)
+      if try "${cand[@]}"; then EVENT=("${cand[@]}"); break; fi
+    done ;;
+  GenuineIntel)
+    for e in "-e BR_INST_RETIRED.NEAR_TAKEN:k" "-e cpu/event=0xc4,umask=0x20/k" "-e cycles:k"; do
+      # shellcheck disable=SC2206
+      cand=($e -N -b -c 500009)
+      if try "${cand[@]}"; then EVENT=("${cand[@]}"); break; fi
+    done ;;
+esac
+rm -f /tmp/delay-kprofile-probe.data
+if [[ ${#EVENT[@]} -eq 0 ]]; then
+  if grep -qi hypervisor /proc/cpuinfo; then
+    fail "가상 머신에서는 분기 기록(LBR)을 쓸 수 없습니다. 실제 PC에서 실행해 주세요."
+  fi
+  fail "이 CPU($MODEL)에서는 분기 기록(LBR/BRS)을 쓸 수 없습니다. AMD Zen 3 이상 또는 Intel Haswell 이상이 필요합니다. BIOS에서 '성능 카운터'가 꺼져 있지 않은지 확인하세요."
+fi
+say "이 PC는 분기 기록을 지원합니다: $MODEL (${EVENT[*]})"
+(( CHECK )) && exit 0
+
+# ---- output folder
+STAMP=$(date +%Y%m%d-%H%M)
+if [[ -z $OUT ]]; then
+  HOMEDIR=$(getent passwd "${SUDO_USER:-root}" | cut -d: -f6)
+  OUT="$HOMEDIR/delay-kprofile-$STAMP"
+  if [[ -d /run/archiso ]]; then
+    # live USB: the boot medium is read-only; offer another writable USB stick
+    for m in $(findmnt -rno TARGET -t vfat,exfat,ntfs3,ext4 | grep -E '^/run/media/|^/media/' || true); do
+      if [[ -w $m ]]; then OUT="$m/delay-kprofile-$STAMP"; break; fi
+    done
+  fi
+fi
+mkdir -p "$OUT"
+[[ -n ${SUDO_USER:-} ]] && chown "$SUDO_USER" "$OUT" 2>/dev/null || true
+
+cat <<EOF
+
+────────────────────────────────────────────────────────────
+ DelayOS 커널 프로파일 녹화 (${MIN}분)
+────────────────────────────────────────────────────────────
+ 지금부터 ${MIN}분 동안 평소처럼 PC를 쓰세요:
+   • 게임을 1~2개 실행해서 실제로 플레이하세요 (가장 중요합니다).
+   • 웹 브라우저, 파일 복사, 동영상 재생도 섞어 주세요.
+   • 이 창은 닫지 마세요. 끝나면 자동으로 저장됩니다.
+ 저장 위치: $OUT
+ 개인 정보: 커널(운영체제 내부) 동작만 기록하고, 프로그램 내용이나
+           입력한 글자는 기록하지 않습니다.
+────────────────────────────────────────────────────────────
+
+EOF
+say "녹화를 시작합니다..."
+uname -r > "$OUT/kernel-release.txt"
+cat /proc/version > "$OUT/proc-version.txt"
+{ echo "cpu: $MODEL"; echo "vendor: $VENDOR"; echo "event: ${EVENT[*]}"; echo "minutes: $MIN"; date -Is; } > "$OUT/info.txt"
+perf record -o "$OUT/perf.data" -a "${EVENT[@]}" -- sleep $((MIN * 60)) 2> "$OUT/perf-record.log" \
+  || fail "녹화 중 오류가 났습니다 ($OUT/perf-record.log)."
+say "녹화가 끝났습니다. 정리하는 중..."
+perf buildid-list -i "$OUT/perf.data" --with-hits 2>/dev/null | grep -E 'kernel\.kallsyms|vmlinux' > "$OUT/kernel-buildid.txt" || true
+perf buildid-list -k > "$OUT/running-kernel-buildid.txt" 2>/dev/null || true
+zstd -q -T0 -19 --rm "$OUT/perf.data" -o "$OUT/perf.data.zst"
+[[ -n ${SUDO_USER:-} ]] && chown -R "$SUDO_USER" "$OUT" 2>/dev/null || true
+sync
+cat <<EOF
+
+ 완료! 다음 폴더를 DelayOS 개발자에게 보내 주세요:
+   $OUT
+   (perf.data.zst, kernel-release.txt, kernel-buildid.txt, info.txt)
+ 커널 버전: $(cat "$OUT/kernel-release.txt")
+ 크기: $(du -sh "$OUT" | cut -f1)
+
+EOF

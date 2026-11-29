@@ -27,6 +27,7 @@ file_permissions=(
   ["/etc/sudoers.d/20-delay-gamemode"]="0:0:440"
   ["/usr/local/bin/delay-gamemode"]="0:0:755"
   ["/usr/local/bin/delay-gamemode-root"]="0:0:755"
+  ["/usr/local/bin/delay-kprofile"]="0:0:755"
   ["/usr/local/bin/delay-open"]="0:0:755"
   ["/usr/local/bin/delay-android"]="0:0:755"
   ["/usr/local/bin/delay-winx"]="0:0:755"

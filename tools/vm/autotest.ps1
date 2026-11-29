@@ -1,12 +1,12 @@
 # Drives one DelayOS test VM through the live boot and (optionally) a default installation, headless.
 #   autotest.ps1 -Name dd -Port 5924 -Stage mok       first start with Secure Boot on: MokManager > Enroll key from disk
-#                                                     (-CerIndex: position of delayos-general-ca.cer in the file list, 0-based)
+#                                                     (-CerIndex: position of delayos-general-ca.cer in the file list, 0-based: arch/ boot/ delayos/ come first)
 #   autotest.ps1 -Name dd -Port 5924 -Stage live      wait for the desktop, start the agent, print facts about the live system
 #   autotest.ps1 -Name dd -Port 5924 -Stage install   Calamares with the defaults: erase the disk, user "test", no Windows
 #   autotest.ps1 -Name dd -Port 5924 -Stage verify -Firmware efi [-SecureBoot]   boot the installed system without the medium
 # The click positions are those of the 1280x800 installer window. Screenshots go to -Shots.
 # -TestPass: password of the throwaway user "test" that the installation creates in the test VM (default $env:DELAYOS_TEST_PASS).
-param([string]$Name, [int]$Port, [ValidateSet('mok','live','install','verify')][string]$Stage, [int]$CerIndex = 4,
+param([string]$Name, [int]$Port, [ValidateSet('mok','live','install','verify')][string]$Stage, [int]$CerIndex = 3,
       [string]$Firmware = 'efi', [switch]$SecureBoot, [int]$MemMB = 6144, [string]$TestPass = $env:DELAYOS_TEST_PASS,
       [string]$Root = "$env:USERPROFILE\BrookOS-vm", [string]$Shots = "$env:TEMP\delayos-shots", [string]$VncPass = $env:DELAYOS_VNC_PASS)
 $vnc = "$PSScriptRoot\vnc.exe"; $vmx = "$Root\test\$Name\$Name.vmx"

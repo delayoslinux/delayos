@@ -139,6 +139,25 @@ CachyOS 소스 묶음(`cachyos-7.3.6-1`)에 들어 있던 것과 DelayOS의 선�
 | `7.3/sched`, `7.3/fixes`, `7.3/zram`, `7.3/amd-iommu`, `7.3/hdmi`, `7.3/vesa-dsc-bpp`, `7.3/snd-codecs`, `7.3/t2` | 제외 | 본선 안정판으로 들어올 수정·하드웨어 지원(T2 Mac, 갤럭시 북 사운드, HDMI 2.1 VRR 등). DelayOS 대상 하드웨어에 꼭 필요한 것이 생기면 원래 메일링 리스트 패치에서 따로 가져옵니다 |
 | `misc/nvidia/*`, `misc/r8125/0001-Remove-rtltool.patch` | 유지 (`linux-delayos-eac`만) | 패키지 안에서 빌드하는 nvidia-open·r8125 모듈용 |
 
+**커널 프로파일 (AutoFDO / Propeller):** Clang이 실제 실행 경로에 맞춰 커널 코드를 배치·인라인하게 하는 프로파일 기반 빌드입니다(CachyOS 방식, https://docs.kernel.org/dev-tools/autofdo.html).
+
+1. **프로파일 수집 (실제 PC):** `sudo tools/profile/delay-kprofile [-m 10..20]`. 분기 기록(AMD Zen 4/5 LBRv2, Zen 3 BRS, Intel LBR)이 되는지 먼저 확인하고(`--check`), 평소 사용과 게임을 하는 동안 커널 샘플만(`:k`) 시스템 전체에서 녹화합니다. 결과 폴더(`~/delay-kprofile-<날짜>`, 라이브 USB에서는 꽂혀 있는 쓰기 가능한 USB)에는 `perf.data.zst`, 커널 버전(`kernel-release.txt`), 빌드 ID, 사용한 이벤트가 들어갑니다. 가상 머신에서는 분기 기록이 없어 쓸 수 없습니다(VMware vPMU 확인: 사이클 샘플은 되지만 `perf record -b` 실패).
+2. **vmlinux 보관:** 프로파일은 **그 PC가 실행한 바로 그 커널의 디버그 정보 있는 vmlinux**로만 변환됩니다. 릴리스 빌드는 `_build_debug=yes`로 만들어 `linux-delayos-dbg`(`/usr/src/debug/linux-delayos/vmlinux`)를 저장소에 올리지 않고 빌드 장비에 보관하세요. 7.3.6-3은 보관되지 않았습니다(헤더 패키지의 vmlinux는 strip되어 있고 `src/`는 빌드 뒤 지웠습니다). 7.3.6-3 프로파일을 쓰려면 같은 PKGBUILD·같은 툴체인(clang 23.1.5, rust 1.100, pahole 1:1.32-2)으로 `_build_debug=yes` 빌드를 한 번 더 해서 vmlinux를 다시 만드세요(코드 주소가 같아야 하므로 `perf buildid-list`의 빌드 ID 대신 주소로 확인).
+3. **AutoFDO 프로파일 만들기 (빌드 장비):**
+   ```
+   zstd -d perf.data.zst
+   llvm-profgen --kernel --binary=vmlinux --perfdata=perf.data -o kernel.afdo
+   ```
+   `llvm-profgen`(llvm 패키지)은 분기 기록(`-b`)이 있는 perf.data만 받습니다. 분기 기록 없는 샘플(가상 머신)은 "Invalid perf script input"으로 거부됩니다.
+4. **AutoFDO 커널 빌드:** `kernel/linux-delayos/`에 `kernel.afdo`를 두고 `_autofdo=yes _autofdo_profile_name=kernel.afdo makepkg -s` (`CONFIG_AUTOFDO_CLANG`, `CLANG_AUTOFDO_PROFILE`). 다음 프로파일은 이 AutoFDO 커널에서 다시 수집하면 더 정확합니다.
+5. **Propeller (선택, AutoFDO 다음 단계):** AutoFDO 커널에 `_propeller=yes`로 빌드해 부팅·수집한 perf.data를 Google의 `create_llvm_prof`(https://github.com/google/autofdo, Arch 공식 패키지 없음: 소스 빌드)로 변환합니다.
+   ```
+   create_llvm_prof --binary=vmlinux --profile=perf.data --format=propeller \
+     --propeller_output_module_name --out=propeller_cc_profile.txt --propeller_symorder=propeller_ld_profile.txt
+   ```
+   두 파일을 PKGBUILD 옆에 두고 `_autofdo=yes _autofdo_profile_name=kernel.afdo _propeller=yes _propeller_profiles=yes makepkg -s`.
+6. 이득은 같은 PC에서 프로파일 전/후 커널을 A/B로 재어 확인하고(측정 오차보다 클 때만 채택), 모든 수준(v3/v4/znver4)과 `delayos-sb-general`을 함께 다시 빌드합니다.
+
 **Secure Boot:** `delayos-sb-general`에는 특정 `linux-delayos` 빌드를 서명한 이미지가 들어 있습니다. 그래서 이 패키지는 `linux-delayos=<그 버전>`에 의존하고, `repo-build.sh kernel`은 일반 Secure Boot 키(`$DELAYOS_KEYS`)가 있으면 둘을 함께 빌드합니다. `repo-publish.sh`는 풀의 두 버전이 맞지 않으면 게시하지 않습니다. 키 없이 커널만 게시하면 `delayos-sb-general`이 설치된 PC는 pacman이 커널 업그레이드를 거부합니다(부팅 불가보다 안전한 쪽).
 
 이미 빌드한 커널 패키지(`BrookOS-vm/out/kernels/`)는 다시 컴파일하지 말고 `repo-build.sh import`로 풀에 넣으세요. 이름으로 저장소를 찾습니다. 일반 `linux-delayos`와 `pahole`도 ISO 빌드가 만든 파일(`/home/delaybuilder/linux-delayos/`, `/home/delaybuilder/pahole/`)을 같은 방법으로 넣습니다. chroot 없이 호스트에서 바로 빌드하려면(이전 `kbuild.sh`와 같은 방식) `repo-build.sh --no-chroot --level v3,v4,znver4 kernel`입니다.
