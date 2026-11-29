@@ -13,7 +13,9 @@ set -u
 STATE="${XDG_RUNTIME_DIR:-/tmp}/delay-gaming"
 OPTS="${XDG_CONFIG_HOME:-$HOME/.config}/delayos/gaming.conf"   # mangohud=0|1, gamescope=0|1, gamescope_args=...
 KWIN_EFFECTS=(blur contrast backgroundcontrast slidingpopups kwin4_effect_translucency
-              wobblywindows magiclamp overview windowview)
+              wobblywindows magiclamp)
+# overview and windowview (Task View, Meta+Tab, the dock button) stay loaded: an effect that is not
+# showing costs nothing per frame, and unloading them broke Task View while gaming mode was on.
 
 qdbus_cmd() { command -v qdbus6 >/dev/null && echo qdbus6 || echo qdbus; }
 
