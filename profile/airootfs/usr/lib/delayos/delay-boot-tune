@@ -145,7 +145,9 @@ do_migrate() {
   do_initcpio ""
   echo "delay-boot-tune: faster boot set-up applied (previous fstab: $BACKUP), rebuilding the initramfs"
   mkdir -p "${MARK%/*}"
-  if mkinitcpio -P >/dev/null 2>&1 || mkinitcpio -P; then
+  # all images at once (delay-initramfs-all); on an error once more one by one, for the messages
+  local all=(mkinitcpio -P); [[ -x /usr/lib/delayos/delay-initramfs-all ]] && all=(/usr/lib/delayos/delay-initramfs-all)
+  if "${all[@]}" >/dev/null 2>&1 || mkinitcpio -P; then
     echo "done $(date -u +%F)" > "$MARK"
   else
     # The fstab options are harmless without the hook; take the drop-in back so the next

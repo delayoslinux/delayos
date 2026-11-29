@@ -1,0 +1,25 @@
+#!/bin/sh
+# Wi-Fi power saving follows the power source (docs/reports/optimize-system.md, network):
+# off while on mains power (desktops, laptops plugged in), on while on battery.
+# With power saving on, the card sleeps between beacons and buffers incoming packets for up
+# to one beacon interval or more: 20 to 200 ms of extra, irregular delay per packet in games
+# and voice calls. On battery it stays on (it saves roughly 0.5 to 1 W).
+# NetworkManager leaves the setting alone (usr/lib/NetworkManager/conf.d/20-delay-network.conf:
+# wifi.powersave=1 "ignore"); the kernel keeps it per interface across reconnects.
+# Called by usr/lib/udev/rules.d/62-delay-wifi-pm.rules: with an interface name when a Wi-Fi
+# interface appears, without one when a mains supply goes online or offline.
+mode=off
+for t in /sys/class/power_supply/*/type; do
+  [ -r "$t" ] || continue
+  read -r type < "$t" || continue
+  [ "$type" = Mains ] || continue
+  online=0; read -r online < "${t%/type}/online" 2>/dev/null
+  if [ "$online" = 1 ]; then mode=off; break; fi
+  mode=on
+done
+if [ -n "$1" ]; then set -- "/sys/class/net/$1"; else set -- /sys/class/net/*; fi
+for d in "$@"; do
+  [ -d "$d/wireless" ] || [ -e "$d/phy80211" ] || continue
+  /usr/bin/iw dev "${d##*/}" set power_save "$mode" 2>/dev/null
+done
+exit 0

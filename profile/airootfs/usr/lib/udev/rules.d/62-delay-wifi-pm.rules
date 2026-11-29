@@ -1,0 +1,3 @@
+# Wi-Fi power saving off on mains power, on on battery (/usr/lib/delayos/delay-wifi-pm).
+ACTION=="add", SUBSYSTEM=="net", ENV{DEVTYPE}=="wlan", TEST=="/usr/bin/iw", RUN+="/usr/lib/delayos/delay-wifi-pm %k"
+ACTION=="change", SUBSYSTEM=="power_supply", ENV{POWER_SUPPLY_TYPE}=="Mains", TEST=="/usr/bin/iw", RUN+="/usr/lib/delayos/delay-wifi-pm"

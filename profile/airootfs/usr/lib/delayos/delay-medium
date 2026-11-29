@@ -122,6 +122,10 @@ cmd_install() {
 [options]
 Architecture = auto
 SigLevel = Never
+# The packages are read where they are: with the medium folder as the first cache, pacman does
+# not copy them (about 700 MiB) into /var/cache/pacman/pkg before installing them.
+CacheDir = $dir/
+CacheDir = /var/cache/pacman/pkg/
 $( [[ -s /etc/pacman.d/delayos-noextract.conf ]] && echo 'Include = /etc/pacman.d/delayos-noextract.conf' )
 [$REPO_NAME]
 Server = file://$dir

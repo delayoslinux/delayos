@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# The same as "mkinitcpio -P", but every image of every preset is built at the same time:
+# mkinitcpio runs one image after the other, and most of its work (collecting and compressing
+# the files of one image) uses one CPU. Each image gets its own copy of its preset with only
+# that one entry in PRESETS, so mkinitcpio itself still reads every setting of the preset
+# (kernel, config, options, UKI). Used by the installer instead of Calamares' initcpio module
+# (docs/reports/optimize-system.md, installer: 65 s -> 32 s for the four images) and by
+# delay-boot-tune.
+#   delay-initramfs-all [mkinitcpio options...]     exit status: that of the first image that failed
+set -u
+shopt -s nullglob
+tmp=$(mktemp -d /tmp/delay-initramfs.XXXXXX) || exec mkinitcpio -P "$@"
+trap 'rm -rf "$tmp"' EXIT
+pids=() names=()
+for p in /etc/mkinitcpio.d/*.preset; do
+  n=${p##*/}; n=${n%.preset}
+  # PRESETS of this preset file (it is a bash fragment, as for mkinitcpio itself)
+  mapfile -t entries < <(unset PRESETS; . "$p" >/dev/null 2>&1; printf '%s\n' "${PRESETS[@]}")
+  for e in "${entries[@]}"; do
+    [[ -n $e ]] || continue
+    f="$tmp/$n-$e.preset"
+    { cat "$p"; printf "\nPRESETS=('%s')\n" "$e"; } > "$f"
+    mkinitcpio -p "$f" "$@" > "$tmp/$n-$e.log" 2>&1 &
+    pids+=($!); names+=("$n-$e")
+  done
+done
+rc=0
+for i in "${!pids[@]}"; do
+  wait "${pids[$i]}"; r=$?
+  cat "$tmp/${names[$i]}.log"
+  (( r != 0 && rc == 0 )) && rc=$r
+done
+exit $rc

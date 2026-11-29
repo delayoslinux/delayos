@@ -36,7 +36,13 @@ rm -f /etc/sddm.conf.d/00-live-autologin.conf
 rm -f /etc/sudoers.d/10-live
 userdel -rf live 2>/dev/null || true
 rm -f /etc/systemd/system/getty@tty1.service.d/autologin.conf
-pacman -Rns --noconfirm calamares mkinitcpio-archiso 2>/dev/null || true
+# Packages that only the live medium needs are collected in rm_pkgs and removed in ONE pacman
+# transaction further down: every transaction runs the package hooks again (systemd reload, desktop
+# and icon caches, depmod ...). rm_try keeps a package that another one still needs, as the
+# removals one by one did before (pacman -Rns --print changes nothing).
+rm_pkgs=()
+rm_try() { local p; for p; do pacman -Rns --print "$p" >/dev/null 2>&1 && rm_pkgs+=("$p"); done; return 0; }
+rm_try calamares mkinitcpio-archiso
 rm -f /usr/local/share/applications/calamares.desktop
 
 # ---- Diet, part 1 (docs/reports/diet.md): what only the live medium needs ----
@@ -56,10 +62,8 @@ if [[ -e /usr/local/share/dbus-1/services/org.kde.krunner.service ]]; then
   rm -f /usr/share/dbus-1/services/org.kde.krunner.service
 fi
 # Boot loader and initramfs parts of the live medium (BIOS boot of the ISO, PXE boot hooks) and the
-# installer's keyboard helper. One by one: a package another one still needs simply stays.
-for p in syslinux mkinitcpio-nfs-utils nbd ckbcomp; do
-  pacman -Rns --noconfirm "$p" >/dev/null 2>&1 || true
-done
+# installer's keyboard helper (a package another one still needs simply stays: rm_try).
+rm_try syslinux mkinitcpio-nfs-utils nbd ckbcomp
 # Guest tools of the hypervisors this PC is NOT running under. The image carries all of them so
 # that the live session works in any VM; on real hardware none is needed, and each one adds a
 # program to every login (vmware-user, VBoxClient, spice-vdagent) besides its services.
@@ -73,8 +77,9 @@ for p in "${guest_rm[@]}"; do
     open-vm-tools) rm -f /etc/systemd/system/multi-user.target.wants/{vmtoolsd,vmware-vmblock-fuse}.service ;;
     virtualbox-guest-utils) rm -f /etc/systemd/system/multi-user.target.wants/vboxservice.service ;;
   esac
-  pacman -Rns --noconfirm "$p" >/dev/null 2>&1 || true
 done
+rm_try "${guest_rm[@]}"
+(( ${#rm_pkgs[@]} )) && { pacman -Rns --noconfirm "${rm_pkgs[@]}" >/dev/null 2>&1 || true; }
 # unit links of the Arch live medium for packages that are not installed (older images)
 rm -rf /etc/systemd/system/cloud-init.target.wants
 rm -f /etc/systemd/system/multi-user.target.wants/hv_{fcopy,kvp,vss}_daemon.service
@@ -241,6 +246,13 @@ fi
 # ---- pacman: Steam and the 32-bit drivers come from multilib (commented out in the stock pacman.conf) ----
 if ! grep -q '^\[multilib\]' /etc/pacman.conf; then
   sed -i '/^#\[multilib\]/,/^#Include/ s/^#//' /etc/pacman.conf
+fi
+# 10 downloads at a time instead of pacman's 5: an update is mostly many small packages, where
+# each connection spends more time on its start than on the transfer (the image is built with 10)
+if grep -q '^#\?ParallelDownloads' /etc/pacman.conf; then
+  sed -i 's/^#\?ParallelDownloads.*/ParallelDownloads = 10/' /etc/pacman.conf
+else
+  sed -i '0,/^\[options\]/s//[options]\nParallelDownloads = 10/' /etc/pacman.conf
 fi
 
 # ---- DelayOS package repository (docs/packaging.md) ----
