@@ -56,6 +56,10 @@ def installed_apps():
             seen.add(a["id"])
             a["source"] = "flatpak" if "/flatpak/" in f else ("user" if f.startswith(os.path.expanduser("~")) else "pacman")
             apps.append(a)
+    # the flatpak list runs beside the two pacman calls below (neither needs the other's answer)
+    from concurrent.futures import ThreadPoolExecutor
+    ex = ThreadPoolExecutor(max_workers=1)
+    flist = ex.submit(out, ["flatpak", "list", "--app", "--columns=application,size,version,installation"], 20)
     # owners for pacman apps (one call)
     sysfiles = [a["file"] for a in apps if a["source"] == "pacman"]
     owners = {}
@@ -76,10 +80,11 @@ def installed_apps():
             elif l.startswith("Installed Size") and name:
                 sizes[name] = _size_to_bytes(l.split(":", 1)[1])
     fsz = {}
-    for l in out(["flatpak", "list", "--app", "--columns=application,size,version,installation"], 20).splitlines():
+    for l in flist.result().splitlines():
         p = l.split("\t")
         if len(p) >= 2:
             fsz[p[0]] = (_size_to_bytes(p[1].replace("\xa0", " ")), p[2] if len(p) > 2 else "", p[3] if len(p) > 3 else "system")
+    ex.shutdown(wait=False)
     for a in apps:
         if a["source"] == "flatpak":
             s = fsz.get(a["id"], (0, "", "system"))

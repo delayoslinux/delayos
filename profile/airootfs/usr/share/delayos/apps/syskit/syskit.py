@@ -48,11 +48,66 @@ def out(cmd, timeout=20):
     return sh(cmd, timeout)[1].strip()
 
 
+def parallel(*calls):
+    """Run zero-argument callables side by side and return their results in order. For page data made of
+    several independent helper programs (nmcli, pactl ...): the page waits for the slowest, not the sum."""
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=max(1, min(8, len(calls)))) as ex:
+        futs = [ex.submit(c) for c in calls]
+        return [f.result() for f in futs]
+
+
 def have(binary):
     for d in os.environ.get("PATH", "/usr/bin").split(":"):
         if os.access(os.path.join(d, binary), os.X_OK):
             return True
     return False
+
+
+def pacman_names():
+    """Names of the installed pacman packages (what `pacman -Qq` prints), read from pacman's local database:
+    one directory "name-version-release" per package. A directory listing instead of a pacman process
+    (about 1 ms against 20 to 40). Falls back to pacman when the database cannot be read."""
+    try:
+        names = set()
+        for d in os.listdir("/var/lib/pacman/local"):
+            n, s1, _ = d.rpartition("-")         # release (pkgver and pkgrel never contain "-")
+            n, s2, _ = n.rpartition("-")         # version
+            if s1 and s2 and n:
+                names.add(n)
+        if names:
+            return names
+    except OSError:
+        pass
+    return set(l.strip() for l in out(["pacman", "-Qq"], 20).splitlines() if l.strip())
+
+
+def flatpak_apps():
+    """Ids of the installed Flatpak apps (what `flatpak list --app --columns=application` prints), read from
+    the system and the user installation: an app is deployed when <dir>/app/<id>/current/active exists.
+    The flatpak command takes 50 to 150 ms; it is still asked when other installations are configured."""
+    if os.environ.get("FLATPAK_SYSTEM_DIR") or os.environ.get("FLATPAK_USER_DIR"):
+        return _flatpak_cli()
+    try:
+        if os.listdir("/etc/flatpak/installations.d"):
+            return _flatpak_cli()
+    except OSError:
+        pass
+    data = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+    ids = set()
+    for base in ("/var/lib/flatpak/app", os.path.join(data, "flatpak", "app")):
+        try:
+            names = os.listdir(base)
+        except OSError:
+            continue
+        for n in names:
+            if os.path.exists(os.path.join(base, n, "current", "active")):
+                ids.add(n)
+    return ids
+
+
+def _flatpak_cli():
+    return set(l.strip() for l in out(["flatpak", "list", "--app", "--columns=application"], 20).splitlines() if l.strip())
 
 
 def kread(file, group, key, default=""):
@@ -171,14 +226,16 @@ class Bridge(QObject):
     def call(self, name, args, cb):
         fid = next(self._ids)
         self._cbs[fid] = (cb, name)
-        try:
-            fn = self._resolve(name)
-        except Exception as e:  # noqa
-            self._done.emit(fid, json.dumps({"error": str(e)}))
-            return
         args = list(args or [])
 
         def work():
+            # The backend module is imported here, in the pool: the first calls are made from
+            # Component.onCompleted, before the first frame, and storeback alone took milliseconds to import.
+            try:
+                fn = self._resolve(name)
+            except Exception as e:  # noqa
+                self._done.emit(fid, json.dumps({"error": str(e)}))
+                return
             try:
                 res = fn(*args)
             except Exception as e:  # noqa

@@ -1,7 +1,7 @@
 """Display: kscreen-doctor (outputs, modes, scale, rotation), KWin night light, brightness."""
 import json
 import re
-from syskit import sh, out, kread, kwrite
+from syskit import sh, out, kread, kwrite, parallel
 
 ROT = {1: "normal", 2: "left", 4: "inverted", 8: "right"}
 
@@ -88,8 +88,7 @@ def _bright_path():
 
 def brightness():
     p = _bright_path()
-    mx = out(p + ["brightnessMax"])
-    cur = out(p + ["brightness"])
+    mx, cur = parallel(lambda: out(p + ["brightnessMax"]), lambda: out(p + ["brightness"]))
     try:
         return {"available": int(mx) > 0, "value": int(cur) / int(mx)}
     except Exception:

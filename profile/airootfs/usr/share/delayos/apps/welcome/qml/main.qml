@@ -31,6 +31,12 @@ Window {
     property int stepIdx: -1
     property real stepFrac: 0
 
+    // Only the first page is built before the window appears. Pages 1 to 4 are built one after the other
+    // once it is up (one per tick, so a click never waits for more than one of them), or at once when
+    // they are reached first.
+    property int warmed: 0
+    Timer { interval: 250; running: true; repeat: true; onTriggered: { win.warmed += 1; if (win.warmed >= 4) stop() } }
+
     function call(name, args, cb) { sys.call(name, args || [], function(s) { var r = null; try { r = JSON.parse(s) } catch (e) {} if (cb) cb(r) }) }
     function has(b) { return (b.repo && installedPk.indexOf(b.repo) >= 0) || installedFp.indexOf(b.id.toLowerCase()) >= 0 }
     Component.onCompleted: {
@@ -133,7 +139,11 @@ Window {
         }
 
         // 1: browser
-        ColumnLayout {
+        Loader {
+            anchors.fill: parent
+            active: win.pageIdx === 1 || win.warmed >= 1
+            visible: win.pageIdx === 1
+            sourceComponent: Item { ColumnLayout {
             visible: win.pageIdx === 1
             width: parent.width
             spacing: 12
@@ -160,10 +170,15 @@ Window {
                     MouseArea { id: bma; anchors.fill: parent; hoverEnabled: true; onClicked: win.browser = index }
                 }
             }
+        } }
         }
 
         // 2: app support
-        ColumnLayout {
+        Loader {
+            anchors.fill: parent
+            active: win.pageIdx === 2 || win.warmed >= 2
+            visible: win.pageIdx === 2
+            sourceComponent: Item { ColumnLayout {
             visible: win.pageIdx === 2
             width: parent.width
             spacing: 12
@@ -197,10 +212,15 @@ Window {
                     MouseArea { anchors.fill: parent; z: -1; onClicked: { if (modelData.key === "win") win.wantWindows = !win.wantWindows; else win.wantAndroid = !win.wantAndroid } }
                 }
             }
+        } }
         }
 
         // 3: applying
-        ColumnLayout {
+        Loader {
+            anchors.fill: parent
+            active: win.pageIdx === 3 || win.warmed >= 3
+            visible: win.pageIdx === 3
+            sourceComponent: Item { ColumnLayout {
             visible: win.pageIdx === 3
             anchors.centerIn: parent
             width: parent.width
@@ -237,10 +257,15 @@ Window {
                     }
                 }
             }
+        } }
         }
 
         // 4: done + quick tour
-        ColumnLayout {
+        Loader {
+            anchors.fill: parent
+            active: win.pageIdx === 4 || win.warmed >= 4
+            visible: win.pageIdx === 4
+            sourceComponent: Item { ColumnLayout {
             visible: win.pageIdx === 4
             anchors.centerIn: parent
             width: parent.width
@@ -269,6 +294,7 @@ Window {
                 SButton { text: "설정 열기"; icon: "configure"; implicitHeight: 36; onClicked: sys.detach(["delay-settings", "personalisation"]) }
                 SButton { text: "DelayOS Store 열기"; icon: "g:bag"; implicitHeight: 36; onClicked: sys.detach(["delay-store"]) }
             }
+        } }
         }
     }
 

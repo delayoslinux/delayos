@@ -2,7 +2,7 @@
 import json
 import os
 import shutil
-from syskit import sh, out
+from syskit import sh, out, parallel
 
 GC_FILE = os.path.expanduser("~/.config/delayos/gamecontrols.json")
 GC_DEFAULT = {"enabled": True, "autoOn": True, "showKeys": True, "aimSpeed": 0.45,
@@ -44,11 +44,12 @@ def _boxes():
 
 
 def status():
-    wine = out(["wine", "--version"]) if _which("wine") else ""
+    # wine and waydroid (a Python program, the slow one) side by side
+    wine, wd_state = parallel(lambda: out(["wine", "--version"]) if _which("wine") else "",
+                              lambda: out(["waydroid", "status"], 8) if _which("waydroid") and os.path.exists("/var/lib/waydroid/waydroid.cfg") else "")   # not initialized: no session, no need to ask
     prefix = os.path.expanduser("~/.local/share/delay/windows")
     winboat = _which("winboat") and os.path.isfile(os.path.expanduser("~/.winboat/docker-compose.yml"))
     wd_img = os.path.isdir("/var/lib/waydroid/images") and bool(os.listdir("/var/lib/waydroid/images")) if os.path.isdir("/var/lib/waydroid/images") else False
-    wd_state = out(["waydroid", "status"], 8) if _which("waydroid") else ""
     return {
         "windows": {"wine": wine, "umu": _which("umu-run"), "proton": _which("umu-run"),
                     "prefix": os.path.isdir(prefix + "/drive_c"), "winboatInstalled": _which("winboat"), "winboat": winboat},

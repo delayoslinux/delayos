@@ -5,7 +5,7 @@ import os
 import re
 import time
 
-from syskit import sh, out
+from syskit import sh, out, have as have_bin
 
 ICON_DIR = os.path.expanduser("~/.local/share/waydroid/data/icons")
 LAYOUT_DIR = os.path.expanduser("~/.config/delayos/gamecontrols")
@@ -13,9 +13,11 @@ GC_FILE = os.path.expanduser("~/.config/delayos/gamecontrols.json")
 
 
 def status():
-    have = bool(out(["sh", "-c", "command -v waydroid"]))
+    have = have_bin("waydroid")       # PATH looked up in-process (was a shell process)
     imgs = os.path.isdir("/var/lib/waydroid/images") and bool(os.listdir("/var/lib/waydroid/images"))
-    st = out(["waydroid", "status"], 8) if have else ""
+    # `waydroid status` (a Python program, 1 to 2 s) only prints "not initialized" until `waydroid init` wrote its
+    # configuration: no session can run then, and the answer is the same without starting it
+    st = out(["waydroid", "status"], 8) if have and os.path.exists("/var/lib/waydroid/waydroid.cfg") else ""
     session = re.search(r"Session:\s*(\w+)", st)
     container = re.search(r"Container:\s*(\w+)", st)
     return {"installed": have, "initialized": imgs,

@@ -131,7 +131,8 @@ Window {
                         SAppIcon { anchors.horizontalCenter: parent.horizontalCenter; y: 16; size: 48; source: modelData.icon; fallback: "android" }
                         SText { anchors.horizontalCenter: parent.horizontalCenter; y: 74; width: parent.width - 16; horizontalAlignment: Text.AlignHCenter; text: modelData.name; font.pixelSize: 12 }
                         SText { visible: modelData.layout; anchors.horizontalCenter: parent.horizontalCenter; y: 92; text: "게임 컨트롤"; color: Theme.accent; font.pixelSize: 10 }
-                        SSpinner { visible: win.launching === modelData.pkg; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 8; size: 14 }
+                        Loader { active: win.launching === modelData.pkg; visible: active; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 8
+                                 sourceComponent: SSpinner { size: 14 } }      // built only while this app starts
                         MouseArea {
                             id: ama; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                             onClicked: { win.launching = modelData.pkg; win.call("androidback.launch", [modelData.pkg], function() { win.launching = "" }) }

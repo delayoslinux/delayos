@@ -1,5 +1,5 @@
 """Network through nmcli (terse mode)."""
-from syskit import sh, out
+from syskit import sh, out, parallel
 
 
 def _split(line):
@@ -21,15 +21,19 @@ def _split(line):
 
 
 def state():
-    wifi_on = out(["nmcli", "radio", "wifi"]) == "enabled"
-    wwan = out(["nmcli", "radio", "all"])
+    # the five independent nmcli calls run side by side (each is its own process and D-Bus round trip)
+    wifi, wwan, devlist, connected, conns = parallel(
+        lambda: out(["nmcli", "radio", "wifi"]), lambda: out(["nmcli", "radio", "all"]),
+        lambda: out(["nmcli", "-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device"]),
+        lambda: out(["nmcli", "-t", "-f", "CONNECTIVITY", "general"]),
+        lambda: out(["nmcli", "-t", "-f", "NAME,TYPE,ACTIVE", "connection"]))
+    wifi_on = wifi == "enabled"
     devs = []
-    for line in out(["nmcli", "-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device"]).splitlines():
+    for line in devlist.splitlines():
         p = _split(line)
         if len(p) >= 4 and p[1] in ("ethernet", "wifi"):
             devs.append({"dev": p[0], "type": p[1], "state": p[2], "conn": p[3]})
     has_wifi = any(d["type"] == "wifi" for d in devs)
-    connected = out(["nmcli", "-t", "-f", "CONNECTIVITY", "general"])
     ip = ""
     active = next((d for d in devs if d["state"].startswith("connected")), None)
     if active:
@@ -38,7 +42,7 @@ def state():
             break
     airplane = "disabled" in wwan and not wifi_on
     vpns = []
-    for line in out(["nmcli", "-t", "-f", "NAME,TYPE,ACTIVE", "connection"]).splitlines():
+    for line in conns.splitlines():
         p = _split(line)
         if len(p) >= 3 and p[1] in ("vpn", "wireguard"):
             vpns.append({"name": p[0], "active": p[2] == "yes"})

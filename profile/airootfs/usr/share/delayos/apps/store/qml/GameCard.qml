@@ -92,13 +92,16 @@ Rectangle {
             text: card.act.label || ""
             onClicked: gstore.act(card.game)
         }
-        Column {
+        Loader {            // progress, built only while this game's install runs
+            active: card.working
             visible: card.working
             anchors.left: parent.left; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+            sourceComponent: Column {
             spacing: 6
             SText { width: parent.width; role: "sub"; font.pixelSize: 12
                 text: (card.act.kind === "dep" ? card.act.dep.name + " " : "") + (card.job && card.job.frac > 0 ? "설치 중 " + Math.round(card.job.frac * 100) + "%" : (card.job ? card.job.text : "")) }
             SProgress { width: parent.width; thickness: 2; value: card.job ? card.job.frac : 0; indeterminate: !card.job || card.job.frac <= 0 }
+            }
         }
     }
 }

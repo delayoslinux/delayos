@@ -1,6 +1,7 @@
 """Time & language: timedatectl, localectl (system) + plasma-localerc / kxkbrc (session)."""
 import datetime
-from syskit import sh, out, kread, kwrite
+import os
+from syskit import sh, out, kread, kwrite, have
 
 LANGS = [  # (locale, label)
     ("ko_KR.UTF-8", "한국어"), ("en_US.UTF-8", "English (United States)"), ("ja_JP.UTF-8", "日本語"),
@@ -15,7 +16,7 @@ def state():
         if "=" in l:
             k, v = l.split("=", 1)
             d[k] = v
-    lang = kread("plasma-localerc", "Formats", "LANG", "") or out(["sh", "-c", "echo $LANG"]) or "ko_KR.UTF-8"
+    lang = kread("plasma-localerc", "Formats", "LANG", "") or os.environ.get("LANG", "").strip() or "ko_KR.UTF-8"
     layouts = kread("kxkbrc", "Layout", "LayoutList", "kr,us")
     now = datetime.datetime.now()
     return {
@@ -25,7 +26,7 @@ def state():
         "layouts": [x for x in layouts.split(",") if x],
         "layoutChoices": [{"id": a, "label": b} for a, b in LAYOUTS],
         "use24h": kread("plasma-localerc", "Formats", "LC_TIME", "ko_KR.UTF-8") != "en_US.UTF-8",
-        "ime": "kime" if out(["sh", "-c", "command -v kime"]) else ("fcitx5" if out(["sh", "-c", "command -v fcitx5"]) else ""),
+        "ime": "kime" if have("kime") else ("fcitx5" if have("fcitx5") else ""),       # PATH lookups in-process (were shells)
     }
 
 

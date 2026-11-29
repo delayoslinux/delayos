@@ -17,7 +17,7 @@ import threading
 import time
 import xml.etree.ElementTree as ET
 
-from syskit import sh, out, HELPER
+from syskit import sh, out, HELPER, flatpak_apps, pacman_names
 
 CACHE = os.path.expanduser("~/.cache/delayos/store")
 LANG = "ko"
@@ -340,11 +340,9 @@ def installed_set():
         if _inst_last["value"] is not None and time.monotonic() - _inst_last["started"] < 0.25:
             return _inst_last["value"]
         started = time.monotonic()
-        fl = set()
-        for l in out(["flatpak", "list", "--app", "--columns=application"], 20).splitlines():
-            if l.strip():
-                fl.add(l.strip().lower())
-        pk = set(l.strip() for l in out(["pacman", "-Qq"], 20).splitlines())
+        # read from the two package databases on disk (syskit), no flatpak or pacman process: 1 to 2 ms
+        fl = {a.lower() for a in flatpak_apps()}
+        pk = pacman_names()
         res = {"flatpak": fl, "repo": pk}
         _inst_last.update(started=started, value=res)
         return res

@@ -16,12 +16,15 @@ SPage {
     property var confirmApp: null
     function load() { loading = true; win.call("pkgs.installed_apps", [], function(r) { pg.loading = false; if (Array.isArray(r)) pg.apps = r }) }
     Component.onCompleted: load()
-    readonly property var shown: {
-        var f = filter.toLowerCase()
-        var a = apps.filter(function(x) { return !f || x.name.toLowerCase().indexOf(f) >= 0 || (x.pkg || "").toLowerCase().indexOf(f) >= 0 })
+    // The rows are built for the sorted list once; typing in the search field only hides rows (it used to
+    // hand the Repeater a new filtered list per key, which built every row again).
+    readonly property var sorted: {
+        var a = apps.slice()
         if (sortMode === 1) a.sort(function(x, y) { return y.bytes - x.bytes })
         return a
     }
+    function match(x) { var f = filter.toLowerCase(); return !f || x.name.toLowerCase().indexOf(f) >= 0 || (x.pkg || "").toLowerCase().indexOf(f) >= 0 }
+    readonly property int shownCount: { var n = 0; for (var i = 0; i < apps.length; i++) if (match(apps[i])) n++; return n }
     Connections {
         target: sys
         function onProcLine(id, line) { if (id === "uninstall") pg.log = line }
@@ -39,10 +42,11 @@ SPage {
         SText { text: "정렬 기준:"; role: "sub"; font.pixelSize: 12 }
         SDropdown { implicitWidth: 120; model: ["이름", "크기"]; onActivated: (i) => pg.sortMode = i }
     }
-    SText { text: pg.loading ? "앱 목록을 불러오는 중…" : pg.shown.length + "개 앱"; role: "sub"; Layout.bottomMargin: 4 }
+    SText { text: pg.loading ? "앱 목록을 불러오는 중…" : pg.shownCount + "개 앱"; role: "sub"; Layout.bottomMargin: 4 }
     Repeater {
-        model: pg.shown
+        model: pg.sorted
         SRow {
+            visible: pg.match(modelData)
             appIcon: modelData.icon || "application-x-executable"
             title: modelData.name
             subtitle: [modelData.source === "flatpak" ? "Flathub" : modelData.source === "pacman" ? "DelayOS 저장소" : "사용자", modelData.version, modelData.size].filter(function(x) { return x }).join("  ·  ")

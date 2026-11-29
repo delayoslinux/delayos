@@ -1,4 +1,4 @@
-#!/usr/bin/python3
+#!/usr/bin/python3 -IS
 # Mac 앱 (org.delayos.MacApps): delay-macapps FILE.dmg | FILE.pkg | DIR.app | FILE.zip | mach-o-binary
 # Tells which Mac app the file is and offers the Linux version, a Windows version, a web version or
 # (command-line programs only) Darling. It never runs macOS code itself. Without a file: the Store page "Mac 앱".
@@ -17,6 +17,9 @@ if path.startswith("file://"):
 path = os.path.abspath(path)
 if "--json" in args:
     import json
+    if "site" not in sys.modules:     # -S: PySide6 (through syskit) needs site-packages
+        import site
+        site.main()
     import macback
     print(json.dumps(macback.analyze(path), ensure_ascii=False, indent=1))
     sys.exit(0)
@@ -25,6 +28,9 @@ sys.path.append("/usr/share/delayos/apps/common")
 import prefork
 if prefork.handoff("/usr/bin/delay-macapps"):
     sys.exit(0)
+if "site" not in sys.modules:     # started with -S (the hand-over above needs no site-packages): set the paths up now
+    import site
+    site.main()
 from syskit import run_app
 
 

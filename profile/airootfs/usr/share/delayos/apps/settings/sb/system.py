@@ -41,6 +41,22 @@ def gpus():
     return res
 
 
+def _plasma_version():
+    """What `plasmashell --version` prints after the name, from pacman's database entry of plasma-workspace
+    (the package that ships plasmashell): a directory name instead of starting plasmashell, which loads
+    Qt and Plasma's libraries just to print it. plasmashell itself is asked when the entry is not there."""
+    try:
+        for d in os.listdir("/var/lib/pacman/local"):
+            if d.startswith("plasma-workspace-"):
+                n, _, rel = d.rpartition("-")
+                n, _, ver = n.rpartition("-")
+                if n == "plasma-workspace" and ver and rel:
+                    return ver.rpartition(":")[2]          # without the epoch
+    except OSError:
+        pass
+    return out(["plasmashell", "--version"]).replace("plasmashell", "").strip()
+
+
 def _qt():
     try:
         from PySide6.QtCore import qVersion
@@ -90,7 +106,7 @@ def summary():
         if l.startswith("MemTotal"):
             mem = int(l.split()[1]) * 1024
     o = osrel()
-    plasma = _once("plasma", lambda: out(["plasmashell", "--version"]).replace("plasmashell", "").strip())
+    plasma = _once("plasma", _plasma_version)
     kernel = os.uname().release
     st = shutil.disk_usage("/")
     up = float(_read("/proc/uptime", "0").split()[0] or 0)

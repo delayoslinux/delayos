@@ -1,7 +1,7 @@
 """Bluetooth through bluetoothctl."""
 import os
 import re
-from syskit import sh, out
+from syskit import sh, out, parallel
 
 ICONS = {"audio-headset": "audio-headset", "audio-headphones": "audio-headphones", "input-mouse": "input-mouse",
          "input-keyboard": "input-keyboard", "input-gaming": "input-gaming", "phone": "phone",
@@ -39,11 +39,12 @@ def state():
     if rc != 0 or "Controller" not in show:
         return {"available": False, "powered": False, "devices": []}
     powered = "Powered: yes" in show
-    devs = []
+    macs = []
     for line in out(["bluetoothctl", "devices"], 5).splitlines():
         m = re.match(r"Device ([0-9A-F:]{17}) (.*)", line.strip())
         if m:
-            devs.append(_info(m.group(1)))
+            macs.append(m.group(1))
+    devs = parallel(*[(lambda mac=mac: _info(mac)) for mac in macs])     # one bluetoothctl per device, side by side
     devs.sort(key=lambda d: (not d["connected"], not d["paired"], d["name"].lower()))
     return {"available": True, "powered": powered, "devices": devs}
 

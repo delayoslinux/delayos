@@ -38,16 +38,19 @@ TWindow {
         image = url
         strokes = []; redoStack = []; cropRect = null
         zoom = 1.0
-        const probe = Qt.createQmlObject('import QtQuick; Image { visible: false; asynchronous: false }', win)
-        probe.source = url
-        imgW = probe.sourceSize.width; imgH = probe.sourceSize.height
-        probe.destroy()
+        const sz = backend.imageSize(url)          // from the file header, no decode
+        imgW = sz[0]; imgH = sz[1]
         fitZoom()
         win.show(); win.raise(); win.requestActivate()
-        const saved = backend.autoSave(image, "[]", "null")
-        backend.copy(image, "[]", "null")
-        lastSaved = saved
-        win.toast.show(saved ? "클립보드에 복사하고 " + backend.screenshotsFolderLabel() + "에 저장했어요" : "클립보드에 복사했어요", "check")
+        // clipboard + 사진 › 스크린샷 in a thread: the window does not wait for the PNG to be written
+        backend.publish(image)
+    }
+    Connections {
+        target: backend
+        function onAutoSaved(saved) {
+            win.lastSaved = saved
+            win.toast.show(saved ? "클립보드에 복사하고 " + backend.screenshotsFolderLabel() + "에 저장했어요" : "클립보드에 복사했어요", "check")
+        }
     }
     property string lastSaved: ""
     function fitZoom() {

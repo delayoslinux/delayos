@@ -17,8 +17,10 @@ Flickable {
     clip: true
     boundsBehavior: Flickable.StopAtBounds
     C.ScrollBar.vertical: C.ScrollBar { contentItem: Rectangle { implicitWidth: 4; radius: 2; color: Qt.rgba(0.5,0.5,0.5,0.4) } }
-    function load() { win.call("macback.store_view", [], function(r) { if (r && r.cats) page.d = r }) }
+    function load() { win.call("macback.store_view", [], function(r) { if (r && r.cats && !win.same(r, page.d)) page.d = r }) }
     Component.onCompleted: load()
+    // kept by the Store once built (KeptPage in main.qml): shown again, it starts as a new page would
+    function reshow() { contentY = 0; filterField.text = ""; open = ""; load() }
     function match(a) {
         var q = page.filter.trim().toLowerCase()
         if (!q) return true
@@ -69,11 +71,15 @@ Flickable {
             onClicked: act.inst ? store.launch(act.c) : page.installCand(act.c)
         }
         SText { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; visible: !act.job && act.inst && !!act.c && !!act.c.nogui; text: "설치됨 · 터미널용"; role: "sub"; font.pixelSize: 12 }
-        Column {
+        Loader {            // progress, built only while this one installs
+            active: !!act.job
             visible: !!act.job
-            anchors.left: parent.left; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 5
-            SText { text: act.job && act.job.frac > 0 ? "설치 중 " + Math.round(act.job.frac * 100) + "%" : (act.job ? act.job.text : ""); role: "sub"; font.pixelSize: 12; width: parent.width }
-            SProgress { width: parent.width; thickness: 2; value: act.job ? act.job.frac : 0; indeterminate: !act.job || act.job.frac <= 0 }
+            anchors.left: parent.left; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+            sourceComponent: Column {
+                spacing: 5
+                SText { text: act.job && act.job.frac > 0 ? "설치 중 " + Math.round(act.job.frac * 100) + "%" : (act.job ? act.job.text : ""); role: "sub"; font.pixelSize: 12; width: parent.width }
+                SProgress { width: parent.width; thickness: 2; value: act.job ? act.job.frac : 0; indeterminate: !act.job || act.job.frac <= 0 }
+            }
         }
     }
 
@@ -95,22 +101,25 @@ Flickable {
             SButton { anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter
                 width: 170; implicitHeight: 32; radius: 8; icon: "document-open"; text: "Mac 앱 파일 확인…"; onClicked: picker.open() }
         }
-        SField { width: parent.width; implicitHeight: 34; radius: 8; placeholder: "Mac 앱 이름으로 찾기 (예: Photoshop, 카카오톡)"; onTextChanged: page.filter = text }
+        SField { id: filterField; width: parent.width; implicitHeight: 34; radius: 8; placeholder: "Mac 앱 이름으로 찾기 (예: Photoshop, 카카오톡)"; onTextChanged: page.filter = text }
         SSpinner { visible: !page.d; size: 28; anchors.horizontalCenter: parent.horizontalCenter }
 
+        // Every row is built once; the filter only hides rows (a hidden row takes no room in the Column).
+        // It used to hand each category a new filtered list per key, which built all its rows again.
         Repeater {
             model: page.d ? page.d.cats : []
             Column {
                 id: catCol
-                readonly property var apps: modelData.apps.filter(page.match)
-                visible: apps.length > 0
+                readonly property bool any: page.filter.trim() === "" || modelData.apps.some(page.match)
+                visible: any
                 width: col.width; spacing: 6
                 SText { text: modelData.label; font.pixelSize: 17; font.weight: Font.DemiBold; topPadding: 8; bottomPadding: 2 }
                 Repeater {
-                    model: catCol.apps
+                    model: modelData.apps
                     Rectangle {
                         id: row
                         readonly property var a: modelData
+                        visible: page.filter.trim() === "" || page.match(a)
                         readonly property var p: page.primary(a)
                         readonly property bool expanded: page.open === a.name
                         width: catCol.width; radius: 8
@@ -133,11 +142,14 @@ Flickable {
                             SButton { anchors.fill: parent; radius: 8; visible: !row.p && row.a.verdict === "win"; icon: "download"; text: "Windows 버전"; onClicked: sys.openUrl(row.a.win) }
                             SButton { anchors.fill: parent; radius: 8; visible: !row.p && row.a.verdict === "web"; icon: "g:web"; text: "웹 버전 열기"; onClicked: sys.openUrl(row.a.web) }
                         }
-                        // details: note, further candidates, Windows / web links
-                        Column {
+                        // details: note, further candidates, Windows / web links (built when the row is opened)
+                        Loader {
                             id: extra
+                            active: row.expanded
                             visible: row.expanded
-                            x: 62; y: 64; width: parent.width - 62 - 16; spacing: 8
+                            x: 62; y: 64; width: parent.width - 62 - 16
+                            sourceComponent: Column {
+                            width: extra.width; spacing: 8
                             SText { width: parent.width; visible: text !== ""; role: "sub"; font.pixelSize: 12; wrapMode: Text.Wrap; elide: Text.ElideNone; lineHeight: 1.25
                                 text: row.a.note || (row.a.verdict === "linux" ? "Mac용 파일 대신 Linux 버전을 설치하세요. 계정과 동기화된 자료는 로그인하면 그대로 쓸 수 있습니다." : "") }
                             Repeater {
@@ -154,6 +166,7 @@ Flickable {
                                 SButton { visible: !!row.p && row.a.verdict === "builtin" && !!row.a.builtin.label; implicitHeight: 30; radius: 8; text: visible ? row.a.builtin.label : ""; onClicked: sys.detach(row.a.builtin.argv) } }
                             SText { width: parent.width; visible: !!row.a.win; role: "muted"; font.pixelSize: 12; wrapMode: Text.Wrap; elide: Text.ElideNone
                                 text: "Windows용 설치 파일(.exe)을 내려받아 두 번 클릭하면 Windows 앱 엔진에서 실행됩니다. 모든 프로그램이 동작하는 것은 아닙니다." }
+                            }
                         }
                     }
                 }

@@ -1,4 +1,4 @@
-#!/usr/bin/python3
+#!/usr/bin/python3 -IS
 # Windows Engine launcher UI (§10.1): delay-winengine FILE.exe | delay-winengine --mac FILE.dmg
 # Default handler for .exe/.msi/.bat/.lnk/.dmg (org.delayos.WinEngine.desktop); the real work is /usr/local/bin/delay-open.
 import os
@@ -33,6 +33,9 @@ sys.path.append("/usr/share/delayos/apps/common")
 import prefork
 if prefork.handoff("/usr/bin/delay-winengine"):
     sys.exit(0)
+if "site" not in sys.modules:     # started with -S (the hand-over above needs no site-packages): set the paths up now
+    import site
+    site.main()
 from syskit import run_app
 
 

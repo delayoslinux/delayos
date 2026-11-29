@@ -19,8 +19,14 @@ Canvas {
         if (grid) {
             ctx.strokeStyle = Theme.dark ? Qt.rgba(1, 1, 1, 0.06) : Qt.rgba(0, 0, 0, 0.06)
             ctx.lineWidth = 1
-            for (let i = 1; i < 10; ++i) { const x = Math.round(w * i / 10) + 0.5; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke() }
-            for (let j = 1; j < 10; ++j) { const y = Math.round(h * j / 10) + 0.5; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke() }
+            // one stroke for the vertical lines and one for the horizontal ones (they were 18 strokes): lines of
+            // one direction never overlap, and a crossing still gets both strokes, so the pixels are the same
+            ctx.beginPath()
+            for (let i = 1; i < 10; ++i) { const x = Math.round(w * i / 10) + 0.5; ctx.moveTo(x, 0); ctx.lineTo(x, h) }
+            ctx.stroke()
+            ctx.beginPath()
+            for (let j = 1; j < 10; ++j) { const y = Math.round(h * j / 10) + 0.5; ctx.moveTo(0, y); ctx.lineTo(w, y) }
+            ctx.stroke()
         }
         const v = values || []
         if (v.length < 2) return

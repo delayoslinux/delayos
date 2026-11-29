@@ -1458,50 +1458,105 @@ class Backend(QObject):
         return QUrl(url).toLocalFile() if url.startswith("file:") else url
 
 
-# ---------- thumbnails (freedesktop cache, generated in Qt Quick's loader thread) ----------
+# ---------- thumbnails (freedesktop cache) ----------
+# Made on a pool of up to four threads (an asynchronous image provider): Qt Quick's image loader is a single
+# thread, so a folder of camera photos (12 MP JPEGs, decoded at 1/8 size) filled in one picture after the
+# other. QImageReader and the PNG writer run with the GIL released, so the threads really decode side by side.
 def _make_thumb_provider():
     from PySide6.QtQuick import QQuickImageProvider
     cache = os.path.join(os.environ.get("XDG_CACHE_HOME", os.path.join(HOME, ".cache")), "thumbnails")
+
+    def make(ident, requested):
+        path = urllib.parse.unquote(ident.split("?")[0])
+        want = max(requested.width(), requested.height(), 128)
+        flavor, px = ("large", 256) if want > 128 else ("normal", 128)
+        uri = QUrl.fromLocalFile(path).toString(QUrl.ComponentFormattingOption.FullyEncoded)
+        name = hashlib.md5(uri.encode()).hexdigest() + ".png"
+        tp = os.path.join(cache, flavor, name)
+        img = QImage()
+        try:
+            mtime = int(os.stat(path).st_mtime)
+        except OSError:
+            mtime = 0
+        if os.path.exists(tp):
+            img = QImage(tp)
+            if not img.isNull() and img.text("Thumb::MTime") not in ("", str(mtime)):
+                img = QImage()
+        if img.isNull():
+            r = QImageReader(path)
+            r.setAutoTransform(True)
+            s = r.size()
+            if s.isValid() and (s.width() > px or s.height() > px):
+                s.scale(px, px, Qt.AspectRatioMode.KeepAspectRatio)
+                r.setScaledSize(s)
+            img = r.read()
+            if not img.isNull() and not path.startswith(cache):
+                try:
+                    os.makedirs(os.path.join(cache, flavor), exist_ok=True)
+                    img.setText("Thumb::URI", uri)
+                    img.setText("Thumb::MTime", str(mtime))
+                    img.save(tp, "PNG")
+                except OSError:
+                    pass
+        if img.isNull():
+            img = QImage(1, 1, QImage.Format.Format_ARGB32_Premultiplied)
+            img.fill(Qt.GlobalColor.transparent)
+        return img
+
+    try:
+        from PySide6.QtQuick import QQuickAsyncImageProvider, QQuickImageResponse, QQuickTextureFactory
+        from PySide6.QtCore import QRunnable, QThreadPool
+    except ImportError:
+        QQuickAsyncImageProvider = None
+
+    if QQuickAsyncImageProvider is not None:
+        class Response(QQuickImageResponse):
+            def __init__(self):
+                super().__init__()
+                self.img = QImage()
+
+            def textureFactory(self):
+                return QQuickTextureFactory.textureFactoryForImage(self.img)
+
+        class Job(QRunnable):
+            def __init__(self, provider, resp, ident, requested):
+                super().__init__()
+                self.provider, self.resp, self.ident, self.requested = provider, resp, ident, requested
+
+            def run(self):
+                img = QImage()
+                try:
+                    img = make(self.ident, self.requested)
+                except Exception:
+                    pass
+                try:
+                    self.resp.img = img
+                    self.resp.finished.emit()
+                except RuntimeError:        # Qt dropped the request (the item went away) and deleted it
+                    pass
+                self.provider._live.discard(self.resp)
+
+        class AsyncThumbProvider(QQuickAsyncImageProvider):
+            def __init__(self):
+                super().__init__()
+                self._live = set()          # keep the Python side of the responses until they are answered
+                self.pool = QThreadPool()
+                self.pool.setMaxThreadCount(max(2, min(4, os.cpu_count() or 2)))
+                self.pool.setExpiryTimeout(5000)        # idle threads leave after 5 s
+
+            def requestImageResponse(self, ident, requested):
+                resp = Response()
+                self._live.add(resp)
+                self.pool.start(Job(self, resp, ident, requested))
+                return resp
+        return AsyncThumbProvider()
 
     class ThumbProvider(QQuickImageProvider):
         def __init__(self):
             super().__init__(QQuickImageProvider.ImageType.Image)
 
         def requestImage(self, ident, size, requested):
-            path = urllib.parse.unquote(ident.split("?")[0])
-            want = max(requested.width(), requested.height(), 128)
-            flavor, px = ("large", 256) if want > 128 else ("normal", 128)
-            uri = QUrl.fromLocalFile(path).toString(QUrl.ComponentFormattingOption.FullyEncoded)
-            name = hashlib.md5(uri.encode()).hexdigest() + ".png"
-            tp = os.path.join(cache, flavor, name)
-            img = QImage()
-            try:
-                mtime = int(os.stat(path).st_mtime)
-            except OSError:
-                mtime = 0
-            if os.path.exists(tp):
-                img = QImage(tp)
-                if not img.isNull() and img.text("Thumb::MTime") not in ("", str(mtime)):
-                    img = QImage()
-            if img.isNull():
-                r = QImageReader(path)
-                r.setAutoTransform(True)
-                s = r.size()
-                if s.isValid() and (s.width() > px or s.height() > px):
-                    s.scale(px, px, Qt.AspectRatioMode.KeepAspectRatio)
-                    r.setScaledSize(s)
-                img = r.read()
-                if not img.isNull() and not path.startswith(cache):
-                    try:
-                        os.makedirs(os.path.join(cache, flavor), exist_ok=True)
-                        img.setText("Thumb::URI", uri)
-                        img.setText("Thumb::MTime", str(mtime))
-                        img.save(tp, "PNG")
-                    except OSError:
-                        pass
-            if img.isNull():
-                img = QImage(1, 1, QImage.Format.Format_ARGB32_Premultiplied)
-                img.fill(Qt.GlobalColor.transparent)
+            img = make(ident, requested)
             size.setWidth(img.width())
             size.setHeight(img.height())
             return img

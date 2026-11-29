@@ -4,6 +4,7 @@ Read-only here; changes go through `pkexec delay-sys-helper cpu-opt ...` (delay-
 `delay-sys-helper install proton-delayos` (proton-cachyos-slr with the CachyOS repositories).
 See docs/gaming-performance.md and docs/packaging.md.
 """
+import glob
 import json
 from syskit import sh, out
 
@@ -23,6 +24,11 @@ def _proton():
 
 
 def status():
+    # delay-cpu-opt (shell) and delay-steam-compat (Python) run side by side, so the page
+    # waits for the slowest instead of their sum.
+    from concurrent.futures import ThreadPoolExecutor
+    ex = ThreadPoolExecutor(max_workers=2)
+    proton = ex.submit(_proton)
     rc, o = sh(["/usr/local/bin/delay-cpu-opt", "status", "--json"], 15)
     try:
         s = json.loads(o)
@@ -32,7 +38,6 @@ def status():
     s["levelName"] = LEVELS.get(s.get("level", ""), s.get("level", ""))
     s["enabledName"] = LEVELS.get(s.get("enabled", ""), "")
     s["supported"] = s.get("level") in ("v3", "v4", "znver4")
-    s["proton"] = _proton()
     # the Proton package the enabled repositories offer: DelayOS's own build from [delayos] when it is
     # published there, Proton-CachyOS with the CachyOS repositories, otherwise none (ProtonUp-Qt)
     if s.get("baseRepo") and sh(["pacman", "-Si", "proton-delayos"], 10)[0] == 0:
@@ -41,6 +46,14 @@ def status():
         s["protonPkg"] = "proton-cachyos-slr"
     else:
         s["protonPkg"] = ""
-    x3d = out("ls /sys/bus/platform/drivers/amd_x3d_vcache/*/amd_x3d_mode 2>/dev/null | head -n1 | xargs -r cat", 5)
+    s["proton"] = proton.result()
+    ex.shutdown(wait=False)
+    x3d = ""
+    for p in sorted(glob.glob("/sys/bus/platform/drivers/amd_x3d_vcache/*/amd_x3d_mode"))[:1]:   # was ls | head | cat
+        try:
+            with open(p) as f:
+                x3d = f.read().strip()
+        except OSError:
+            pass
     s["x3dMode"] = x3d          # "" = no dual-CCD X3D CPU (or the BIOS does not expose it)
     return s

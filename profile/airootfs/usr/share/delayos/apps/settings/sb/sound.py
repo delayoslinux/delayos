@@ -1,6 +1,6 @@
 """Sound: PipeWire through pactl (JSON output)."""
 import json
-from syskit import sh, out
+from syskit import sh, out, parallel
 
 
 def _list(kind):
@@ -20,14 +20,15 @@ def _vol(d):
 
 
 def devices():
-    dsink = out(["pactl", "get-default-sink"])
-    dsrc = out(["pactl", "get-default-source"])
+    # four pactl processes, side by side
+    dsink, dsrc, lsinks, lsrcs = parallel(lambda: out(["pactl", "get-default-sink"]), lambda: out(["pactl", "get-default-source"]),
+                                          lambda: _list("sinks"), lambda: _list("sources"))
     sinks = [{"name": s["name"], "desc": s.get("description", s["name"]), "volume": _vol(s),
               "mute": s.get("mute", False), "default": s["name"] == dsink}
-             for s in _list("sinks")]
+             for s in lsinks]
     srcs = [{"name": s["name"], "desc": s.get("description", s["name"]), "volume": _vol(s),
              "mute": s.get("mute", False), "default": s["name"] == dsrc}
-            for s in _list("sources") if not s["name"].endswith(".monitor")]
+            for s in lsrcs if not s["name"].endswith(".monitor")]
     return {"sinks": sinks, "sources": srcs}
 
 

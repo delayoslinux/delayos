@@ -57,15 +57,19 @@ class Backend(QObject):
     captureFailed = Signal(str)
     windowsReady = Signal(str)              # JSON list of {x,y,w,h,caption} (logical px), topmost first
     startOverlay = Signal()                 # second launch asked for a new snip
+    autoSaved = Signal(str)                 # publish(): path of the copy under 사진 › 스크린샷, "" if it failed
+    _toClipboard = Signal(QImage)           # from the publish thread to the window's thread
 
     def __init__(self, mode):
         super().__init__()
         self.mode = mode
         self._proc = None
         self._n = 0
+        self._temps = []                    # our pictures in $XDG_RUNTIME_DIR (screen grabs, crops), oldest first
         self.sink = WindowSink()
         self.sink.got.connect(self.windowsReady)
         self._dbus = False
+        self._toClipboard.connect(self._setClipboard)
 
     @Slot(result=str)
     def startMode(self):
@@ -80,6 +84,7 @@ class Backend(QObject):
         self._n += 1
         path = os.path.join(RUN, "delay-snip-full-%d.png" % self._n)
         self._out = path
+        self._temps.append(path)
         p = QProcess(self)
         p.finished.connect(lambda code, st: self._grabbed(path, code))
         p.start("spectacle", ["-b", "-n", "-f", "-o", path])
@@ -140,8 +145,45 @@ class Backend(QObject):
             out = masked
         self._n += 1
         path = os.path.join(RUN, "delay-snip-%d.png" % self._n)
-        out.save(path)
+        # This file only carries the crop to the editor window (the user's copy is written by publish()):
+        # stored without compression (quality 100 = zlib level 0), same pixels, a fraction of the time of a
+        # compressed PNG while the mouse button has just been released.
+        out.save(path, "PNG", 100)
+        # the editor shows this crop from now on: earlier grabs and crops are not needed any more (they
+        # piled up in $XDG_RUNTIME_DIR, which is memory, until the session ended)
+        for p in self._temps:
+            try:
+                os.unlink(p)
+            except OSError:
+                pass
+        self._temps = [path]
         return QUrl.fromLocalFile(path).toString()
+
+    @Slot(str, result="QVariantList")
+    def imageSize(self, url):
+        """Pixel size of a picture from its header (the editor used to decode the whole picture for it)."""
+        from PySide6.QtGui import QImageReader
+        s = QImageReader(QUrl(url).toLocalFile()).size()
+        return [s.width(), s.height()] if s.isValid() else [0, 0]
+
+    @Slot(str)
+    def publish(self, url):
+        """A new snip: to the clipboard and saved under 사진 › 스크린샷, as autoSave() + copy() did, but read and
+        written in a thread, so the editor window is on screen before the PNG is encoded. autoSaved(path)
+        follows; the clipboard is set in the window's thread."""
+        import threading
+
+        def work():
+            img = self._compose(url, "[]", "null")
+            if not img.isNull():
+                self._toClipboard.emit(img)
+            path = self._auto_path()
+            self.autoSaved.emit(path if not img.isNull() and img.save(path) else "")
+        threading.Thread(target=work, name="snip-publish").start()
+
+    @Slot(QImage)
+    def _setClipboard(self, img):
+        QGuiApplication.clipboard().setImage(img)
 
     # ---------- export ----------
     def _compose(self, url, strokes_json, crop_json):
@@ -184,14 +226,17 @@ class Backend(QObject):
         QGuiApplication.clipboard().setImage(img)
         return True
 
-    @Slot(str, str, str, result=str)
-    def autoSave(self, url, strokes, crop):
+    def _auto_path(self):
         d = os.path.join(pictures_dir(), "Screenshots")
         if os.path.basename(pictures_dir()) in ("사진", "그림"):
             d = os.path.join(pictures_dir(), "스크린샷")
         os.makedirs(d, exist_ok=True)
         name = time.strftime("스크린샷 %Y-%m-%d %H%M%S.png")
-        path = os.path.join(d, name)
+        return os.path.join(d, name)
+
+    @Slot(str, str, str, result=str)
+    def autoSave(self, url, strokes, crop):
+        path = self._auto_path()
         img = self._compose(url, strokes, crop)
         return path if img.save(path) else ""
 

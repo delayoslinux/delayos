@@ -19,9 +19,17 @@ Flickable {
     clip: true
     boundsBehavior: Flickable.StopAtBounds
     C.ScrollBar.vertical: C.ScrollBar { contentItem: Rectangle { implicitWidth: 4; radius: 2; color: Qt.rgba(0.5,0.5,0.5,0.4) } }
-    function load() { loading = true; win.call("storeback.details", [appId], function(r) { page.loading = false; page.a = (r && !r.error) ? r : null }) }
+    function load() { loading = true; var id = appId; win.call("storeback.details", [id], function(r) { if (id !== page.appId) return; page.loading = false; page.a = (r && !r.error) ? r : null }) }
     Component.onCompleted: load()
-    onAppIdChanged: load()
+    // The Store keeps this page once built (KeptPage in main.qml). A hidden page that gets another app starts
+    // empty, as a new page would; shown again for the same app it starts at the top and refreshes quietly.
+    onAppIdChanged: { if (!visible) { a = null; srcIdx = 0 } load() }
+    function reshow() {
+        contentY = 0; srcIdx = 0; shots.positionViewAtBeginning()
+        if (loading) return
+        var id = appId
+        win.call("storeback.details", [id], function(r) { if (id !== page.appId) return; var v = (r && !r.error) ? r : null; if (!win.same(v, page.a)) page.a = v })
+    }
 
     Column {
         id: col
@@ -73,6 +81,7 @@ Flickable {
         }
         // screenshots
         ListView {
+            id: shots
             visible: !!page.a && page.a.shots.length > 0
             width: parent.width; height: 260
             orientation: ListView.Horizontal

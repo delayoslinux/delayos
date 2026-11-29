@@ -1,4 +1,4 @@
-#!/usr/bin/python3
+#!/usr/bin/python3 -IS
 # DelayOS "Windows 전환": run a game in the real Windows install (dual boot) and come back.
 # See docs/windows-switch.md.
 #
@@ -94,6 +94,15 @@ def main(args):
         from urllib.parse import unquote
         file = unquote(file[7:])
 
+    # A window follows: the pre-started interpreter (apps/common/prefork.py) forks and runs this script with
+    # PySide6 already loaded, as for the other DelayOS apps; without it the window starts here.
+    sys.path.append("/usr/share/delayos/apps/common")
+    import prefork
+    if prefork.handoff("/usr/bin/delay-winboot"):
+        return 0
+    if "site" not in sys.modules:     # started with -S: PySide6 (through syskit) needs site-packages
+        import site
+        site.main()
     from syskit import run_app
 
     def ctx():

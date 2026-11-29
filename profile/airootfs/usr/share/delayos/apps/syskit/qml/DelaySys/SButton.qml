@@ -23,7 +23,13 @@ Rectangle {
         id: row
         anchors.centerIn: parent
         spacing: 6
-        SSpinner { visible: root.busy; size: 12; color: root.fg; anchors.verticalCenter: parent.verticalCenter; running: root.busy }
+        // built only while busy: a spinner (Canvas + animation) per button was most of a button's cost, and
+        // the Store builds one button per card
+        Loader {
+            active: root.busy; visible: root.busy
+            anchors.verticalCenter: parent.verticalCenter
+            sourceComponent: SSpinner { size: 12; color: root.fg; running: root.busy }
+        }
         SIcon { visible: root.icon !== "" && !root.busy; name: root.icon; size: 13; tint: root.fg; anchors.verticalCenter: parent.verticalCenter }
         SText { text: root.text; color: root.fg; font.pixelSize: root.fontSize; font.weight: root.kind === "accent" ? Font.DemiBold : Font.Medium; anchors.verticalCenter: parent.verticalCenter }
     }

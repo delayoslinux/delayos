@@ -42,12 +42,16 @@ Rectangle {
             text: card.installed ? "열기" : "설치"
             onClicked: card.installed ? store.launch(card.app) : store.install(card.app)
         }
-        Column {
+        // progress: built only while this app installs (cards are many, installs are few)
+        Loader {
+            active: card.installing
             visible: card.installing
             anchors.left: parent.left; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-            spacing: 6
-            SText { text: card.job && card.job.frac > 0 ? "설치 중 " + Math.round(card.job.frac * 100) + "%" : (card.job ? card.job.text : ""); role: "sub"; font.pixelSize: 12 }
-            SProgress { width: parent.width; thickness: 2; value: card.job ? card.job.frac : 0; indeterminate: !card.job || card.job.frac <= 0 }
+            sourceComponent: Column {
+                spacing: 6
+                SText { text: card.job && card.job.frac > 0 ? "설치 중 " + Math.round(card.job.frac * 100) + "%" : (card.job ? card.job.text : ""); role: "sub"; font.pixelSize: 12 }
+                SProgress { width: parent.width; thickness: 2; value: card.job ? card.job.frac : 0; indeterminate: !card.job || card.job.frac <= 0 }
+            }
         }
     }
 }

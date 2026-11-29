@@ -85,6 +85,10 @@ Item {
                 Timer { id: blink; property bool on: true; interval: 530; running: area.activeFocus; repeat: true; onTriggered: on = !on }
                 Connections { target: area; function onCursorPositionChanged() { blink.on = true; blink.restart() } }
             }
+            // Qt's own caret blink keeps running under a cursorDelegate: it repainted the window every 500 ms
+            // with nothing changed, on top of the delegate's own blink (4 to 5 frames a second while the editor
+            // had the focus, instead of 2). The delegate does not depend on it; switch it off once focused.
+            onActiveFocusChanged: if (activeFocus) Qt.callLater(function() { area.cursorVisible = false })
             onCursorRectangleChanged: flick.ensureVisible(cursorRectangle)
             onTextChanged: root.edited()
             Keys.onPressed: (e) => {

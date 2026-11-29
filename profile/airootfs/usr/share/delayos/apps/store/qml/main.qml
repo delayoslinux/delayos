@@ -24,7 +24,7 @@ Window {
     property string gameId: ""          // 게임 page: game whose detail panel is open (GamesPage.qml)
     property var winData: null           // storeback.wingames(): Windows games page (only with a Windows install + helper)
     readonly property bool hasWin: !!winData && winData.available === true
-    function loadWin() { call("storeback.wingames", [], function(r) { if (r && r.games) win.winData = r }) }
+    function loadWin() { call("storeback.wingames", [], function(r) { if (r && r.games && !win.same(r, win.winData)) win.winData = r }) }
     // No route to the internet: the catalog on disk is shown as always, and the note at the bottom left says so.
     // Asked at start, when the window gets the focus and when the page changes (reads /proc, no traffic).
     property bool offline: false
@@ -187,16 +187,17 @@ Window {
             onTextChanged: searchTimer.restart()
             Timer { id: searchTimer; interval: 250; onTriggered: { if (search.text.trim().length) { win.query = search.text.trim(); win.view = "search" } else if (win.view === "search") win.view = "home" } }
         }
-        Loader {
-            id: pageLoader
-            anchors.fill: parent
-            anchors.topMargin: 62
-            sourceComponent: win.view === "home" || win.view === "games" ? null : win.view === "browse" ? browsePage : win.view === "installed" ? installedPage
-                           : win.view === "wingames" ? winPage : win.view === "macapps" ? macPage : win.view === "search" ? searchPage : appPage
-        }
+        // Every page is built at its first visit and then only hidden (홈 and 게임 since round 5, the others
+        // since the app round). A page that is shown again starts as a new one would (scrolled to the top,
+        // filters cleared) and asks for its data again; the answer only replaces what is shown when it
+        // differs, so an unchanged list is not built again.
+        KeptPage { view: "browse"; sourceComponent: browsePage }
+        KeptPage { view: "installed"; sourceComponent: installedPage }
+        KeptPage { view: "wingames"; sourceComponent: winPage }
+        KeptPage { view: "macapps"; sourceComponent: macPage }
+        KeptPage { view: "search"; sourceComponent: searchPage }
+        KeptPage { view: "app"; sourceComponent: appPage }
         // 홈 and 게임 are the two heavy pages (about 33 and 26 ms to build) and were rebuilt at every return.
-        // Each is built at its first visit and then only hidden. The other pages load their data when they
-        // are created (설치됨, search, an app's page) and are still built anew every time.
         Loader {
             anchors.fill: parent
             anchors.topMargin: 62
@@ -238,6 +239,35 @@ Window {
         spacing: 12
         Repeater { model: cg.apps; AppCard { app: modelData; showDev: cg.showDev; width: Math.floor((cg.width - 36 - 6) / 4); onOpen: win.openApp(modelData) } }
     }
+    // 둘러보기 grows by 40 cards while scrolling. One grid fed with apps.slice(0, shown) built every card
+    // again at each step (40, 80, 120 ... cards); here the cards sit in blocks of 40 (ten full rows of
+    // four, so the rows line up as in one grid) and a step only builds the new block.
+    component ChunkGrid: Column {
+        id: chg
+        property var apps: []
+        property int shown: 40
+        property bool showDev: false
+        spacing: 12
+        Repeater {
+            model: Math.ceil(chg.apps.length / 40)
+            CardGrid {
+                readonly property bool on: index * 40 < chg.shown
+                width: chg.width; showDev: chg.showDev
+                visible: on
+                apps: on ? chg.apps.slice(index * 40, index * 40 + 40) : []
+            }
+        }
+    }
+    component KeptPage: Loader {
+        property string view
+        anchors.fill: parent
+        anchors.topMargin: 62
+        active: false
+        visible: win.view === view
+        onVisibleChanged: if (visible) { if (active) { if (item && item.reshow) item.reshow() } else active = true }
+        Component.onCompleted: if (visible) active = true
+    }
+    function same(a, b) { return JSON.stringify(a) === JSON.stringify(b) }
     component Chips: Flow {
         property string current: ""
         signal picked(string id)
@@ -304,14 +334,27 @@ Window {
             property var apps: []
             property bool loading: true
             property int shown: 40
-            function load() { loading = true; shown = 40; win.call("storeback.category", [win.category], function(r) { bp.loading = false; if (r && r.apps) bp.apps = r.apps }) }
+            property string loaded: ""
+            function load() {
+                loading = true; shown = 40
+                var c = win.category
+                win.call("storeback.category", [c], function(r) { bp.loading = false; bp.loaded = c; if (r && r.apps && !win.same(r.apps, bp.apps)) bp.apps = r.apps })
+            }
+            function reshow() {
+                contentY = 0; shown = 40
+                if (loading) return
+                var c = win.category
+                if (c !== loaded) { load(); return }
+                win.call("storeback.category", [c], function(r) { if (c === win.category && r && r.apps && !win.same(r.apps, bp.apps)) bp.apps = r.apps })
+            }
             Component.onCompleted: load()
-            Connections { target: win; function onCategoryChanged() { bp.load() } }
+            // hidden: the page is shown next with the new category, as a new page would be (spinner, no old cards)
+            Connections { target: win; function onCategoryChanged() { if (!bp.visible) bp.apps = []; bp.load() } }
             onContentYChanged: if (contentY + height > contentHeight - 400 && shown < apps.length) shown += 40
             SText { text: "둘러보기"; font.pixelSize: 28; font.weight: Font.DemiBold }
             Chips { width: content.width; current: win.category; onPicked: (id) => win.category = id }
             SSpinner { visible: bp.loading; size: 28; anchors.horizontalCenter: parent.horizontalCenter }
-            CardGrid { width: content.width; showDev: true; apps: bp.apps.slice(0, bp.shown) }
+            ChunkGrid { width: content.width; showDev: true; apps: bp.apps; shown: bp.shown }
         }
     }
     Component {
@@ -320,9 +363,15 @@ Window {
             id: sp
             property var res: []
             property bool loading: true
-            function load() { loading = true; win.call("storeback.search", [win.query], function(r) { sp.loading = false; sp.res = Array.isArray(r) ? r : [] }) }
+            function load() {
+                loading = true
+                var q = win.query
+                win.call("storeback.search", [q], function(r) { if (q !== win.query) return; sp.loading = false; var v = Array.isArray(r) ? r : []; if (!win.same(v, sp.res)) sp.res = v })
+            }
+            function reshow() { contentY = 0 }
             Component.onCompleted: load()
-            Connections { target: win; function onQueryChanged() { sp.load() } }
+            // hidden: shown next with the new query, as a new page would be (no old results meanwhile)
+            Connections { target: win; function onQueryChanged() { if (!sp.visible) { sp.res = []; gres.res = [] } sp.load() } }
             SText { text: "“" + win.query + "” 검색 결과"; font.pixelSize: 22; font.weight: Font.DemiBold }
             // games first: 발로란트, 배그, 롤 ... are not in AppStream (storegames.search)
             GameResults { id: gres; width: content.width; query: win.query }
@@ -339,11 +388,12 @@ Window {
             property var apps: []
             property var upd: []
             property bool loading: true
-            function load() {
-                loading = true
-                win.call("storeback.installed_apps", [], function(r) { ip.loading = false; if (Array.isArray(r)) ip.apps = r })
-                win.call("storeback.updates", [], function(r) { if (Array.isArray(r)) ip.upd = r })
+            function load(quiet) {
+                if (!quiet) loading = true
+                win.call("storeback.installed_apps", [], function(r) { ip.loading = false; if (Array.isArray(r) && !win.same(r, ip.apps)) ip.apps = r })
+                win.call("storeback.updates", [], function(r) { if (Array.isArray(r) && !win.same(r, ip.upd)) ip.upd = r })
             }
+            function reshow() { contentY = 0; load(true) }
             Component.onCompleted: load()
             Connections { target: installer; function onFinished() { ip.load() } }
             Item { width: content.width; height: 40
@@ -384,6 +434,7 @@ Window {
             function run(flag, id) { clicked = id; unlock.restart(); sys.detach(["delay-winboot", flag, id]) }
             Timer { id: unlock; interval: 6000; onTriggered: wp.clicked = "" }
             Component.onCompleted: win.loadWin()
+            function reshow() { contentY = 0; unlock.stop(); clicked = ""; win.loadWin() }
 
             SText { text: "Windows 게임"; font.pixelSize: 28; font.weight: Font.DemiBold }
             SText { width: content.width; visible: wp.d.available !== true; role: "sub"; font.pixelSize: 13; wrapMode: Text.Wrap; elide: Text.ElideNone

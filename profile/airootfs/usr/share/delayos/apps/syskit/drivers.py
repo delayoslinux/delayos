@@ -4,7 +4,7 @@ lspci -nnk gives vendor:device ids and the kernel driver in use. For each device
 packages a gaming install wants; `installed` is checked with pacman -Q.
 """
 import re
-from syskit import sh, out
+from syskit import out, pacman_names
 
 NV_OPEN_MIN = 0x1E00   # Turing and newer -> nvidia-open (device ids >= 0x1e00 are TU1xx+)
 NV_580_MIN = 0x1300    # Maxwell/Pascal/Volta -> legacy 580xx branch
@@ -13,8 +13,7 @@ NV_580_MIN = 0x1300    # Maxwell/Pascal/Volta -> legacy 580xx branch
 def _installed(pkgs):
     if not pkgs:
         return {}
-    rc, o = sh(["pacman", "-Q"] + pkgs, 10)
-    have = {l.split()[0] for l in o.splitlines() if l.strip()}
+    have = pacman_names()              # pacman's database read in-process (syskit), no pacman -Q
     return {p: p in have for p in pkgs}
 
 
