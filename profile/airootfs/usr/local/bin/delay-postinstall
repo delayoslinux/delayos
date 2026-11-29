@@ -1,13 +1,3 @@
-# pacman keyring: on the live medium it is a tmpfs rebuilt on every boot. The installer copied it
-# to gnupg.live (shellprocess_copyboot.conf): same keys as a new "--init" + "--populate" would give,
-# without the 3 to 7 s that takes. A new one is made when the copy is missing or does not work.
-rm -rf /etc/pacman.d/gnupg
-if [[ -d /etc/pacman.d/gnupg.live ]] && mv /etc/pacman.d/gnupg.live /etc/pacman.d/gnupg \n   && pacman-key --list-secret-keys 2>/dev/null | grep -q . \n   && pacman-key --list-keys 2>/dev/null | grep -qi delayos; then
-  :
-else
-  rm -rf /etc/pacman.d/gnupg /etc/pacman.d/gnupg.live
-  pacman-key --init >/dev/null 2>&1 && pacman-key --populate >/dev/null 2>&1 || true
-fi
 #!/usr/bin/env bash
 # Run by Calamares (shellprocess, chroot) after the live image is copied to disk.
 # Turns the live system into a normal installed DelayOS.
