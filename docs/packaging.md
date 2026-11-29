@@ -134,7 +134,7 @@ CachyOS 소스 묶음(`cachyos-7.3.6-1`)에 들어 있던 것과 DelayOS의 선�
 | `CONFIG_CACHY` 묶음 (EEVDF 조정, swappiness 100, readahead 256K, 압축·워터마크 부스트 끔, THP 백그라운드 회수, lru-gen 작업 집합 보호, 분할 잠금 완화 끔, BFQ/mq-deadline 기본) | 제외 | BORE가 EEVDF 조정을 대신하고, 대부분은 DelayOS의 sysctl·tmpfiles·udev 규칙이 이미 같은 값을 줍니다(`vm.swappiness`, `vm.compaction_proactiveness=0`, `vm.watermark_boost_factor=0`, `lru_gen/min_ttl_ms=1000`, `kernel.split_lock_mitigate=0`, `60-ioschedulers.rules`). readahead 크기와 THP 백그라운드 회수는 본선 기본값입니다 |
 | ADIOS I/O 스케줄러 | 제외 | DelayOS udev 규칙은 bfq/mq-deadline/kyber만 씁니다 |
 | ACS override | 제외 | VFIO 패스스루를 쓰지 않고, EAC 커널은 원래 끕니다 |
-| v4l2loopback, VHBA 내장 | 제외 | 필요하면 Arch의 `v4l2loopback-dkms`, `vhba-module-dkms` (헤더 패키지로 빌드됨) |
+| v4l2loopback, VHBA 내장 | 대체 / 제외 | v4l2loopback은 이미지에 `v4l2loopback-dkms`로 들어갑니다(OBS 가상 카메라, nvidia-open처럼 DKMS로 빌드). VHBA는 필요하면 `vhba-module-dkms` |
 | 비특권 user namespace sysctl, PREEMPT_RT EXPERT 의존 제거, Kconfig.hz 추가 주파수, GCC SMS, LLVM machine pipeliner, 분기 힌트, `list` always_inline, evdev call_rcu, TSC directsync, AMD bus master 검사, Intel 리매핑 NVMe, swap readahead 끔 | 제외 | 본선 기본 동작으로 충분하거나 DelayOS가 쓰지 않는 옵션 |
 | `7.3/sched`, `7.3/fixes`, `7.3/zram`, `7.3/amd-iommu`, `7.3/hdmi`, `7.3/vesa-dsc-bpp`, `7.3/snd-codecs`, `7.3/t2` | 제외 | 본선 안정판으로 들어올 수정·하드웨어 지원(T2 Mac, 갤럭시 북 사운드, HDMI 2.1 VRR 등). DelayOS 대상 하드웨어에 꼭 필요한 것이 생기면 원래 메일링 리스트 패치에서 따로 가져옵니다 |
 | `misc/nvidia/*`, `misc/r8125/0001-Remove-rtltool.patch` | 유지 (`linux-delayos-eac`만) | 패키지 안에서 빌드하는 nvidia-open·r8125 모듈용 |

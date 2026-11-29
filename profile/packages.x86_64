@@ -112,6 +112,8 @@ xf86-video-ati
 xf86-video-nouveau
 xf86-input-libinput
 nvidia-open-dkms
+# OBS virtual camera (linux-delayos has no built-in v4l2loopback since 7.3.6-3, see docs/packaging.md)
+v4l2loopback-dkms
 nvidia-utils
 nvidia-settings
 nvidia-prime
