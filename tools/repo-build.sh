@@ -232,14 +232,23 @@ build_kernel() { # $1 = level
   mkdir -p "$dir/keys/pgp"; cp "$SRC/kernel/pgp-keys/"*.asc "$dir/keys/pgp/"; chown -R "$BUILDER:$BUILDER" "$dir"
   as_builder "gpg --batch --quiet --import '$dir'/keys/pgp/*.asc" || die "cannot import the kernel.org PGP keys"
   # one PKGBUILD for every level: only the package suffix and the compiler target differ
+  # _build_debug=yes: the -dbg package keeps the unstripped vmlinux of this exact build for AutoFDO
+  # profiles (tools/profile/delay-kprofile); it is archived in $STATE/kernel-dbg, never published
   sed -i -e "s/^_pkgsuffix=delayos\$/_pkgsuffix=$suffix/" \
-         -e "s/^: \"\${_processor_opt:=generic_v1}\"/: \"\${_processor_opt:=$kopt}\"/" "$dir/PKGBUILD"
+         -e "s/^: \"\${_processor_opt:=generic_v1}\"/: \"\${_processor_opt:=$kopt}\"/" \
+         -e "s/^: \"\${_build_debug:=no}\"/: \"\${_build_debug:=yes}\"/" "$dir/PKGBUILD"
   grep -q "^_pkgsuffix=$suffix\$" "$dir/PKGBUILD" && grep -q "_processor_opt:=$kopt}" "$dir/PKGBUILD" \
+    && grep -q '_build_debug:=yes}' "$dir/PKGBUILD" \
     || die "linux-$suffix: could not derive the PKGBUILD from kernel/linux-delayos/PKGBUILD"
   log "linux-$suffix $want (_processor_opt=$kopt) -> [$(repo_name "$level")]   this takes a while"
   # the kernel is compiled with clang by its own flags; the generic makepkg.conf is used for every
   # level so the package architecture stays x86_64 (the level is in the package name)
   run_makepkg generic "$dir" || { FAILED+=("linux-$suffix"); warn "linux-$suffix failed to build"; return 1; }
+  local d
+  for d in "$dir"/linux-"$suffix"-dbg-[0-9]*.pkg.tar.zst; do
+    [[ -e $d ]] || continue
+    mkdir -p "$STATE/kernel-dbg"; mv -f "$d" "$STATE/kernel-dbg/"; log "kept $(basename "$d") in $STATE/kernel-dbg"
+  done
   mapfile -t files < <(built_files "$dir")
   pool_add "$level" "${files[@]}"
   [[ $level == generic ]] && build_sb_general "$dir"

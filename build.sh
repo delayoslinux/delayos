@@ -79,6 +79,16 @@ KDIR="/home/$BUILDER/linux-delayos"
 # Copies the kernel PKGBUILD, config and local patches into $1 (the EAC kernel shares the patches
 # of kernel/linux-delayos) and imports the kernel.org signing keys, so makepkg checks the PGP
 # signature of the kernel tarball (validpgpkeys) instead of skipping it.
+# The -dbg package (unstripped vmlinux) of every kernel build is archived next to the work dir and
+# taken out of the build dir, so it never reaches the local repository or the ISO.
+KDBG="${DELAYOS_KERNEL_DBG:-$(dirname "$WORK")/kernel-dbg}"
+kept_dbg() { # $1 = build dir
+  local f
+  for f in "$1"/*-dbg-[0-9]*.pkg.tar.zst; do
+    [[ -e $f ]] || continue
+    mkdir -p "$KDBG"; mv -f "$f" "$KDBG/"; log "Kept $(basename "$f") in $KDBG (vmlinux for AutoFDO profiles)"
+  done
+}
 kernel_srcdir() { # $1 = build dir, $2 = kernel/<name> with PKGBUILD + config
   mkdir -p "$1"; cp "$HERE/kernel/$2/"{PKGBUILD,config} "$1/"
   cp "$HERE/kernel/linux-delayos/"*.patch "$1/"
@@ -151,9 +161,13 @@ if ! ls "$KDIR"/linux-delayos-[0-9]*.pkg.tar.zst >/dev/null 2>&1; then
     rm -rf "$KDIR"; KFLAGS=""
   fi
   kernel_srcdir "$KDIR" linux-delayos
-  as_builder "cd ~/linux-delayos && MAKEFLAGS=-j$(nproc) makepkg -s $KFLAGS --noconfirm" \
+  # _build_debug=yes: linux-delayos-dbg keeps the unstripped vmlinux of exactly this build, which
+  # AutoFDO/Propeller profiles from users' PCs (tools/profile/delay-kprofile) need. It never goes
+  # into the ISO or the repository: kept_dbg() moves it to $WORK/../kernel-dbg (docs/packaging.md).
+  as_builder "cd ~/linux-delayos && _build_debug=yes MAKEFLAGS=-j$(nproc) makepkg -s $KFLAGS --noconfirm" \
     || die "linux-delayos kernel failed to build"
 fi
+kept_dbg "$KDIR"
 cp -u "$KDIR"/linux-delayos-*.pkg.tar.zst "$LOCALREPO/"
 
 # ------------------- linux-delayos-v3: the same kernel built for x86-64-v3 (optional)
@@ -173,8 +187,9 @@ if [[ ${DELAYOS_KERNEL_V3:-0} == 1 ]]; then
     grep -q '^_pkgsuffix=delayos-v3$' "$K3DIR/PKGBUILD" && grep -q '_processor_opt:=generic_v3' "$K3DIR/PKGBUILD" \
       || die "linux-delayos-v3: could not derive the PKGBUILD from kernel/linux-delayos/PKGBUILD"
     chown -R "$BUILDER:$BUILDER" "$K3DIR"
-    as_builder "cd ~/linux-delayos-v3 && MAKEFLAGS=-j$(nproc) makepkg -s --noconfirm" \
+    as_builder "cd ~/linux-delayos-v3 && _build_debug=yes MAKEFLAGS=-j$(nproc) makepkg -s --noconfirm" \
       || die "linux-delayos-v3 kernel failed to build"
+    kept_dbg "$K3DIR"
   fi
   V3_FILES=("$K3DIR"/linux-delayos-v3-*.pkg.tar.zst)
 fi
@@ -217,8 +232,9 @@ if [[ -f $KEYS/delayos-sb-signing.key && -f $KEYS/delayos-sb-signing.crt && -f $
   if ! ls "$EDIR"/linux-delayos-eac-[0-9]*.pkg.tar.zst >/dev/null 2>&1; then
     log "Building linux-delayos-eac (anti-cheat kernel, NVIDIA $NVV) - this takes a while"
     rm -rf "$EDIR"; kernel_srcdir "$EDIR" linux-delayos-eac
-    as_builder "cd ~/linux-delayos-eac && $SBENV MAKEFLAGS=-j$(nproc) makepkg -s --noconfirm" \
+    as_builder "cd ~/linux-delayos-eac && $SBENV _build_debug=yes MAKEFLAGS=-j$(nproc) makepkg -s --noconfirm" \
       || die "linux-delayos-eac kernel failed to build"
+    kept_dbg "$EDIR"
   fi
   cleanup_keys
   for p in "$EDIR"/linux-delayos-eac-*.pkg.tar.zst; do

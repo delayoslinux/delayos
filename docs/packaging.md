@@ -119,6 +119,7 @@ sudo pacman -Sy --overwrite '*' delayos-desktop
 | `dkms-clang.patch` | CachyOS/kernel-patches `0551280a` | Clang으로 빌드한 커널에 DKMS 모듈(nvidia-open 등)이 빌드되도록 경고-오류 몇 개를 끔 |
 | `0005-drm-gud-build-gud_connector-with-O2.patch` | DelayOS | -O3에서 `gud_connector.c`의 FORTIFY 검사가 거짓 양성으로 링크를 멈추게 해 이 파일만 -O2로 빌드 (CachyOS는 해당 안정판 커밋을 되돌림) |
 | `0006-rust-Allow-BTF-generation-with-Rust-LTO.patch` | CachyOS/linux `962bee17` (Peter Jung, 원 저작자) | ThinLTO + BTF 커널에서도 `CONFIG_RUST`를 켤 수 있게 함 (패치한 pahole 1:1.32-2 필요). 없으면 Rust 드라이버(Waydroid용 binder, nova-core)와 DRM 패닉 QR 코드가 빠집니다 |
+| `0007-kbuild-rust-support-stabilized-Cprofile-sample-use.patch` | 본선 `1178120c3bed` (Miguel Ojeda, 7.3.x 안정판 대상, 7.3.6에는 아직 없음) | rustc 1.100부터 `-Zprofile-sample-use`가 `-Cprofile-sample-use`로 바뀌어 AutoFDO 프로파일 빌드가 Rust 단계에서 멈추는 문제 수정 |
 
 -O3는 패치 없이 `KCFLAGS=-O3 KRUSTFLAGS=-Copt-level=3`로 줍니다(커널의 -O2 뒤에 붙음). sched-ext, ntsync, futex2(Wine/Proton), MGLRU, amd-pstate는 7.3 본선에 있어 패치가 필요 없습니다. `prepare()`는 설정을 다시 쓴 뒤 DelayOS가 기대하는 옵션(BORE, sched-ext, 1000Hz, 완전 선점, ThinLTO, BBRv3 기본, zstd 모듈, 모듈 서명, 잠금 강제 안 함, `uname -r` 끝 `-delayos`, 기본 호스트 이름 `delayos`)을 확인하고 하나라도 빠지면 빌드를 멈춥니다.
 
@@ -142,7 +143,7 @@ CachyOS 소스 묶음(`cachyos-7.3.6-1`)에 들어 있던 것과 DelayOS의 선�
 **커널 프로파일 (AutoFDO / Propeller):** Clang이 실제 실행 경로에 맞춰 커널 코드를 배치·인라인하게 하는 프로파일 기반 빌드입니다(CachyOS 방식, https://docs.kernel.org/dev-tools/autofdo.html).
 
 1. **프로파일 수집 (실제 PC):** `sudo tools/profile/delay-kprofile [-m 10..20]`. 분기 기록(AMD Zen 4/5 LBRv2, Zen 3 BRS, Intel LBR)이 되는지 먼저 확인하고(`--check`), 평소 사용과 게임을 하는 동안 커널 샘플만(`:k`) 시스템 전체에서 녹화합니다. 결과 폴더(`~/delay-kprofile-<날짜>`, 라이브 USB에서는 꽂혀 있는 쓰기 가능한 USB)에는 `perf.data.zst`, 커널 버전(`kernel-release.txt`), 빌드 ID, 사용한 이벤트가 들어갑니다. 가상 머신에서는 분기 기록이 없어 쓸 수 없습니다(VMware vPMU 확인: 사이클 샘플은 되지만 `perf record -b` 실패).
-2. **vmlinux 보관:** 프로파일은 **그 PC가 실행한 바로 그 커널의 디버그 정보 있는 vmlinux**로만 변환됩니다. 릴리스 빌드는 `_build_debug=yes`로 만들어 `linux-delayos-dbg`(`/usr/src/debug/linux-delayos/vmlinux`)를 저장소에 올리지 않고 빌드 장비에 보관하세요. 7.3.6-3은 보관되지 않았습니다(헤더 패키지의 vmlinux는 strip되어 있고 `src/`는 빌드 뒤 지웠습니다). 7.3.6-3 프로파일을 쓰려면 같은 PKGBUILD·같은 툴체인(clang 23.1.5, rust 1.100, pahole 1:1.32-2)으로 `_build_debug=yes` 빌드를 한 번 더 해서 vmlinux를 다시 만드세요(코드 주소가 같아야 하므로 `perf buildid-list`의 빌드 ID 대신 주소로 확인).
+2. **vmlinux 보관:** 프로파일은 **그 PC가 실행한 바로 그 커널의 디버그 정보 있는 vmlinux**로만 변환됩니다. `build.sh`와 `repo-build.sh kernel`은 모든 커널(일반, 수준별, EAC)을 `_build_debug=yes`로 빌드하고 `linux-delayos-dbg`(`/usr/src/debug/linux-delayos/vmlinux`)를 ISO/저장소에 넣지 않고 따로 보관합니다: `build.sh`는 `$WORK/../kernel-dbg/`(빌드 VM에서는 `/mnt/work/kernel-dbg/`), `repo-build.sh`는 `$DELAYOS_REPO_STATE/kernel-dbg/`. 이 파일은 지우지 마세요. 7.3.6-3은 보관되지 않았습니다(헤더 패키지의 vmlinux는 strip되어 있고 `src/`는 빌드 뒤 지웠습니다). 7.3.6-3 프로파일을 쓰려면 같은 PKGBUILD·같은 툴체인(clang 23.1.5, rust 1.100, pahole 1:1.32-2)으로 `_build_debug=yes` 빌드를 한 번 더 해서 vmlinux를 다시 만드세요(코드 주소가 같아야 하므로 `perf buildid-list`의 빌드 ID 대신 주소로 확인).
 3. **AutoFDO 프로파일 만들기 (빌드 장비):**
    ```
    zstd -d perf.data.zst

@@ -37,6 +37,7 @@
 #   0004  DelayOS                          make CONFIG_DEFAULT_BBR3 select "bbr3" (local file)
 #   0005  DelayOS                          drm/gud: one file with -O2 (FORTIFY false positive at -O3)
 #   0006  CachyOS/linux 962bee17 (P. Jung)  rust: allow BTF with Rust + LTO (keeps CONFIG_RUST on)
+#   0007  mainline 1178120c3bed (stable)  kbuild: rust: -Cprofile-sample-use for rustc >= 1.100 (AutoFDO builds)
 #   dkms-clang  CachyOS/kernel-patches     lets DKMS build modules for this Clang-built kernel
 # Everything else is mainline 7.3: sched-ext, ntsync, futex2, MGLRU, amd-pstate.
 # The list of patches CachyOS applies and why each one is kept or dropped is in
@@ -268,6 +269,7 @@ source=(
     "0004-tcp-DEFAULT_BBR3-sets-DEFAULT_TCP_CONG.patch"
     "0005-drm-gud-build-gud_connector-with-O2.patch"
     "0006-rust-Allow-BTF-generation-with-Rust-LTO.patch"
+    "0007-kbuild-rust-support-stabilized-Cprofile-sample-use.patch"
 )
 b2sums=('78da05b71d4fb975d759e7e9f74917531fc06b0740cdf9eab69b1d7b838d6a0cc19a087a629bb41eb4ae77f9ca745cd309e4d90911e4b74347016a059b3fac02'
         'SKIP'
@@ -277,7 +279,8 @@ b2sums=('78da05b71d4fb975d759e7e9f74917531fc06b0740cdf9eab69b1d7b838d6a0cc19a087
         '570cbd065ddef2a3ed92812bd676fa16a51f97d6aad05adb1e89dc7d1e815d41c8ad1c1f57d5941e11cafc08333b290c61a248e80ff04cb8580c5317ebaabe14'
         '7f33f036add74b563d1be9557fc5fcdaa4d29f3774911492202aed01470b867f39c42c89300be4b365a423efcc944d42cbac6b369cc2c921203fe076c204f729'
         '53c2b80d18dcf725bb1bb632f4b0921800a4f0a0bc6f977f2227e9c47f37a1de3c95bc2e8f5a7afdcfad3b158506498e6e351001321501287a14abbb41cb8a5d'
-        '2d477c99e2e3f1f4702f4699ec1c2cdb6674960dd203bc9c434d42f51e00b803b96c9809e80192691e0a469fc56a378060b4f68badeb887d040053a65464e1da')
+        '2d477c99e2e3f1f4702f4699ec1c2cdb6674960dd203bc9c434d42f51e00b803b96c9809e80192691e0a469fc56a378060b4f68badeb887d040053a65464e1da'
+        '41770ae4710bab5f282da6288274f825f516ff3df6180c68d386435dd1bef29f327d38ba37f5e6391136354177f977cd0c40b56ddb43548f475530aabbd40663')
 validpgpkeys=(
   ABAF11C65A2970B130ABE3C479BE3E4300411886  # Linus Torvalds
   647F28654894E3BD457199BE38DBBDC86092693E  # Greg Kroah-Hartman
