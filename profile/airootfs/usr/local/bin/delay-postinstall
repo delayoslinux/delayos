@@ -105,7 +105,7 @@ rmdir /etc/systemd/logind.conf.d /etc/systemd/resolved.conf.d /etc/systemd/netwo
 # takes. A new keyring is made when the copy is missing or incomplete.
 rm -rf /etc/pacman.d/gnupg
 if [[ -d /etc/pacman.d/gnupg.live ]] && mv /etc/pacman.d/gnupg.live /etc/pacman.d/gnupg \
-   && pacman-key --list-secret-keys 2>/dev/null | grep -q . \
+   && gpg --homedir /etc/pacman.d/gnupg --batch --list-secret-keys --with-colons 2>/dev/null | grep -q '^sec' \
    && pacman-key --list-keys 2>/dev/null | grep -qi delayos; then
   :
 else
