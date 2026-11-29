@@ -14,6 +14,7 @@
  "return_now": "지금 돌아가기",
  "return_noentry": "DelayOS 부팅 항목을 찾지 못했습니다. PC를 다시 시작한 뒤 부팅 메뉴에서 DelayOS를 선택하세요.",
  "launch_failed": "{0}을(를) 시작하지 못했습니다.\n{1}",
+ "launch_failed_return": "{0}을(를) 시작하지 못했습니다.\n{1}\n\n지금 DelayOS로 돌아갈까요?",
  "err_riot": "Riot Client를 찾지 못했습니다. Windows에 게임이 설치되어 있는지 확인하세요.",
  "err_uri": "이 게임의 런처가 Windows에 설치되어 있지 않습니다 ({0}).",
  "err_exe": "실행 파일을 찾지 못했습니다: {0}",

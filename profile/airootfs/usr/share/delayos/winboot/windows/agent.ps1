@@ -1251,7 +1251,13 @@ switch ($Mode) {
             try { Start-Game $req }
             catch {
                 Add-Type -AssemblyName System.Windows.Forms
-                [void][System.Windows.Forms.MessageBox]::Show(((T 'launch_failed') -f $req.name, $_.Exception.Message), 'DelayOS')
+                # don't strand the user in Windows: offer the way back (the elevated on-demand task runs bcdedit)
+                $ans = [System.Windows.Forms.MessageBox]::Show(((T 'launch_failed_return') -f $req.name, $_.Exception.Message), 'DelayOS',
+                    [System.Windows.Forms.MessageBoxButtons]::YesNo, [System.Windows.Forms.MessageBoxIcon]::Warning)
+                if ($ans -eq [System.Windows.Forms.DialogResult]::Yes) {
+                    try { Start-ScheduledTask -TaskPath $TaskPath -TaskName 'WinBoot-Return' -ErrorAction Stop }
+                    catch { & schtasks.exe /run /tn '\DelayOS\WinBoot-Return' | Out-Null }
+                }
             }
         }
     }
