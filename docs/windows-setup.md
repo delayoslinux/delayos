@@ -244,10 +244,18 @@ EV 인증서가 아니면 SmartScreen 평판이 쌓일 때까지 경고가 계�
   - BitLocker(TPM 없는 VM이라 암호 보호기 + 복구 키로 켬): 감지, "복구 키 보기"(기록 파일에는 남지 않음 확인), "다른 드라이브"(RAW 40 GB → GPT 초기화, Windows가 만든 MSR 뒤로 다시 계획)
     준비에서 `Protection Off (3 reboots left)`, 되돌리기에서 `Protection On`으로 돌아옴. C:가 줄어든 뒤에는 "Windows 옆에"가 공간 부족으로 막히고 이유를 보여 줌.
   - 80 GB 디스크에서 "전체"의 최소 30 GB가 맞지 않아 최소 크기를 20 GB(전체)/15 GB(최소)로 낮춤(설치 직후 실제 사용량 8.5/6.5 GiB).
+- **2026.12.01 ISO로 다시, 손으로 넣은 것 없이 끝까지(2026-12-01)**: 새로 설치한 Windows 11 Enterprise 평가판 26H2 VM(UEFI, Secure Boot 켬, 80 GB), 이 저장소에서 새로 빌드한 `DelayOS-Setup.exe`,
+  "최소" 구성, "Windows 옆에" 21 GB.
+  - 다시 시작 → MokManager(DELAYSETUP → `delayos-general-ca.cer`) → 라이브 세션이 열리자 **`systemd.wants=delay-autoinstall.service`가 서비스와 진행 화면을 저절로 시작함**
+    (아무것도 손으로 넣지 않음). 진행 화면에서 계정을 넣자 설치가 끝났고, 다시 시작하면 DelayOS(Secure Boot 켬, `SB_MOK=enrolled`)로 로그인됨.
+  - "최소" 구성의 결과: `/var/lib/delay/edition` = `minimal`, `/etc/delay/mode.conf` = `MODE=minimal`, `delay-perfmode get` = minimal, 실패한 유닛 0개.
+  - `grub-mkconfig`(os-prober가 Windows를 찾는 경우, `delay-grub-ko`의 `LC_MESSAGES=C.UTF-8`)가 한국어 환경에서 성공하고 GRUB 메뉴에 Windows 항목이 있음.
+    Calamares의 한국어 이중 부팅 설치(같은 Windows VM, "함께 설치")도 성공하고 GRUB 메뉴에 DelayOS와 Windows가 함께 나오며 둘 다 부팅됨.
+  - Windows로 다시 시작하면 도우미가 "DelayOS가 설치되었습니다"를 보여 주고, 확인 뒤 BCD 항목과 예약 작업이 사라짐. 미리 만든 파일 50 MB, `ntoskrnl.exe`, `winload.efi`의
+    sha256이 그대로이고 `Repair-Volume -Scan`은 오류 없음. Calamares 쪽(NTFS를 줄인 뒤)도 같은 sha256.
+  - 시험하면서 본 것: 스냅숏(메모리 포함)으로 되돌린 Windows가 첫 종료에서 "Updates are underway"로 약 85분 걸림(Windows 쪽 문제, DelayOS와 무관). 시험용 VM은 꺼진 상태에서 스냅숏을 찍는 것이 낫습니다.
 - 확인하지 못한 것:
-  - 서비스와 진행 화면이 `systemd.wants=`로 저절로 시작되는 것: 시험한 2026.11.30 ISO에는 이 파일들이 아직 없어 라이브 세션에서 손으로 넣고 시작함. 다음 ISO로 다시 확인해야 함.
   - "다른 드라이브"의 리눅스 쪽(그 디스크에 EFI 파티션을 새로 만드는 경로), 실제 PC 펌웨어, TPM이 있는 BitLocker(이 VM은 vTPM이 없음), 만든 USB로 실제 부팅.
-  - "최소" 구성의 결과(설치 프로그램 쪽 `delay-edition`, 시험한 ISO에는 아직 없음).
 
 ## 시험용 Windows VM
 
