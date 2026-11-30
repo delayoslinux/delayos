@@ -56,23 +56,62 @@ if grep -q archisobasedir /proc/cmdline && (( mem_kb < 2200000 )) \
     && install -m755 /usr/lib/delayos/unsquashfs-lowmem /usr/bin/unsquashfs
 fi
 
-[[ -e $STAMP ]] && exit 0
-
-# ---- Low-memory machines (< 1.5 GB): lightweight session as default ----
-mem_kb=$(awk '/MemTotal/ {print $2}' /proc/meminfo)
-if (( mem_kb < 1500000 )); then
-  mkdir -p /etc/sddm.conf.d
-  printf '[Autologin]\nSession=delay-lite\n' > /etc/sddm.conf.d/20-lite.conf
-  # the greeter preselects the session named in SDDM's state file
-  if [[ -d /var/lib/sddm ]]; then
-    sed -i '/^Session=/d' /var/lib/sddm/state.conf 2>/dev/null
-    grep -q '^\[Last\]' /var/lib/sddm/state.conf 2>/dev/null || echo '[Last]' >> /var/lib/sddm/state.conf
-    sed -i 's|^\[Last\]|[Last]\nSession=/usr/share/wayland-sessions/delay-lite.desktop|' /var/lib/sddm/state.conf
+# ---- Low-memory machines (< 1.5 GB): the light session (DelayOS Lite) is the preselected one ----
+# Decided at every boot, like the tier (docs/hw-tier.md), not only at the first one: a PC that lost RAM
+# (a module removed, a VM made smaller) kept Plasma, and one that got more RAM kept Lite for good.
+# The person's own choice on the login screen wins: SDDM writes the session of every login to its
+# state file, so a session there that is not the one this script chose last was picked by hand, and
+# nothing is changed until they pick the automatic one again.
+LITE=/usr/share/wayland-sessions/delay-lite.desktop
+PLASMA=/usr/share/wayland-sessions/plasma.desktop
+AUTO=/var/lib/delay/session-auto          # what this script chose last: lite | plasma
+SDDM_STATE=/var/lib/sddm/state.conf
+session_auto() {
+  [[ -f $LITE && -d /var/lib/sddm ]] || return 0
+  local want=plasma last="" cur="" line
+  (( mem_kb < 1500000 )) && want=lite
+  [[ -r $AUTO ]] && read -r last < "$AUTO"
+  # a system from before this file existed: Lite was chosen at its first boot when 20-lite.conf is there
+  case $last in lite|plasma) ;; *) [[ -e /etc/sddm.conf.d/20-lite.conf ]] && last=lite || last=plasma ;; esac
+  if [[ -r $SDDM_STATE ]]; then
+    while IFS= read -r line; do [[ $line == Session=* ]] && cur=${line#Session=}; done < "$SDDM_STATE"
   fi
-  # zram up to 2x RAM on tiny machines
-  mkdir -p /etc/systemd
-  printf '[zram0]\ncompression-algorithm = zstd\nzram-size = ram * 2\nswap-priority = 100\nfs-type = swap\n' > /etc/systemd/zram-generator.conf
+  case $cur in "") cur=$last ;; "$LITE") cur=lite ;; "$PLASMA") cur=plasma ;; *) cur=other ;; esac
+  if [[ $cur != "$last" ]]; then
+    echo "delay-firstboot: session chosen on the login screen ($cur) is kept"
+    return 0
+  fi
+  if [[ $want != "$last" || ! -e $AUTO ]]; then
+    if [[ $want == lite ]]; then
+      mkdir -p /etc/sddm.conf.d
+      printf '[Autologin]\nSession=delay-lite\n' > /etc/sddm.conf.d/20-lite.conf
+      line=$LITE
+    else
+      rm -f /etc/sddm.conf.d/20-lite.conf
+      line=$PLASMA
+    fi
+    # the greeter preselects the session named in SDDM's state file
+    if [[ $want != "$last" || $want == lite ]]; then
+      # (/var/lib/sddm belongs to the login screen's user: root never writes through a link placed there)
+      [[ -L $SDDM_STATE ]] && rm -f "$SDDM_STATE"
+      sed -i '/^Session=/d' "$SDDM_STATE" 2>/dev/null
+      grep -q '^\[Last\]' "$SDDM_STATE" 2>/dev/null || echo '[Last]' >> "$SDDM_STATE"
+      sed -i "s|^\[Last\]|[Last]\nSession=$line|" "$SDDM_STATE"
+      echo "delay-firstboot: preselected session: $want (RAM $((mem_kb / 1024)) MB)"
+    fi
+    echo "$want" > "$AUTO"
+  fi
+}
+session_auto
+# The first boot of older versions wrote "zram-size = ram * 2" into /etc on these PCs, which then
+# stayed after a RAM upgrade (32 GB of zram on a 16 GB PC). The packaged default
+# (/usr/lib/systemd/zram-generator.conf) already gives 2x below 1.5 GB and 1x from 3 GB.
+if [[ -f /usr/lib/systemd/zram-generator.conf && -f /etc/systemd/zram-generator.conf ]] \
+   && [[ $(< /etc/systemd/zram-generator.conf) == $'[zram0]\ncompression-algorithm = zstd\nzram-size = ram * 2\nswap-priority = 100\nfs-type = swap' ]]; then
+  rm -f /etc/systemd/zram-generator.conf
 fi
+
+[[ -e $STAMP ]] && exit 0
 
 # ---- Hardware-specific tuning ----
 if lspci | grep -qi 'vga.*nvidia\|3d.*nvidia'; then
