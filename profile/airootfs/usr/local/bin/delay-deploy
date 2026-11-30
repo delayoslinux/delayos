@@ -807,7 +807,12 @@ cmd_recovery() {
       fi ;;
     create)
       need_root
-      re_create "${pos[0]:-/}" "$img" ;;
+      re_create "${pos[0]:-/}" "$img" || return
+      # on the running system the boot menu has to learn about the new partition now,
+      # otherwise "DelayOS 복구" is missing until the next kernel update (installer targets run grub-mkconfig themselves)
+      if [[ ${pos[0]:-/} == / && -f /boot/grub/grub.cfg ]] && command -v grub-mkconfig >/dev/null; then
+        grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1 || warn "grub-mkconfig가 실패했습니다"
+      fi ;;
     loader)
       # the recovery environment's own loader on the EFI partition + firmware entry (UEFI, running system or chroot)
       need_root
