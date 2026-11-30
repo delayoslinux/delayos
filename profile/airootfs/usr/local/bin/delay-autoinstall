@@ -40,6 +40,7 @@ LOG = STATE + "/log.txt"
 BOOTMNT = os.environ.get("DELAY_AUTOINSTALL_BOOTMNT", "/run/archiso/bootmnt")
 PLAN_NAME = "delayos-autoinstall.conf"
 RESULT_NAME = "delayos-autoinstall-result.txt"
+STARTED_NAME = "delayos-autoinstall-started.txt"
 TARGET = "/mnt/delay-autoinstall"
 CONF = "/etc/delayos/autoinstall.conf"
 STAGING_LABEL = "DELAYSETUP"
@@ -103,7 +104,16 @@ def sh(cmd, check=True, input=None, quiet=False, timeout=None):
     if DRY and writes:
         log("  (dry-run)")
         return ""
-    r = subprocess.run(cmd, input=input, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", timeout=timeout)
+    try:
+        r = subprocess.run(cmd, input=input, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", timeout=timeout)
+    except subprocess.TimeoutExpired as e:
+        # check=False means "a failure of this step is not a failure of the installation": a step
+        # that hangs is no different (the exception used to undo a finished installation)
+        log("  %s: %s초 안에 끝나지 않았습니다" % (cmd[0], timeout))
+        if check:
+            raise Fail("%s: 시간 초과 (%s초)" % (cmd[0], timeout))
+        o = e.stdout or ""
+        return o if isinstance(o, str) else o.decode("utf-8", "replace")
     out = r.stdout or ""
     if out.strip() and not quiet:
         log("  " + out.strip().replace("\n", "\n  ")[-3000:])
@@ -290,6 +300,13 @@ class Run:
         if not self.disk:
             raise Refuse("설치 파일 파티션의 디스크를 찾지 못했습니다.")
         table = table_of(self.disk)
+        if os.path.exists(os.path.join(BOOTMNT, STARTED_NAME)):
+            # an earlier start of this installation was cut off (power, reset): what it made inside
+            # the planned space goes, and the installation runs again from the beginning. Without
+            # this the second start refused ("the space is not free") and the half-made DelayOS
+            # partition stayed between C: and DELAYSETUP, where Windows could not take it back.
+            if self.drop_leftover(table, p):
+                table = table_of(self.disk)
         start, end, ss = choose_region(table, self.staging, p)
         self.table, self.region, self.ss = table, (start, end), ss
         log("DelayOS 영역: %s 섹터 %d..%d (%.1f GB)" % (self.disk, start, end, (end - start) * ss / GIB))
@@ -302,6 +319,37 @@ class Run:
             log("EFI 시스템 파티션 %s: 빈 공간 %.1f MB" % (self.esp_dev, free / MIB))
             if free < ESP_FREE_MIN:
                 raise Refuse("EFI 시스템 파티션에 빈 공간이 모자랍니다 (%.0f MB)." % (free / MIB))
+
+    def drop_leftover(self, table, p):
+        """Deletes the partitions an interrupted run created: inside the planned space, with the name
+        and type this tool gives them. Anything else there is left alone (choose_region then refuses)."""
+        pt = table.get("partitiontable") or {}
+        ss = int(pt.get("sectorsize") or 512)
+        try:
+            rs, re_ = int(p.get("ROOT_START", "-1")), int(p.get("ROOT_END", "-1"))
+        except ValueError:
+            return 0
+        if rs < 0 or re_ <= rs or str(pt.get("id", "")).lower() != p.get("DISK_GUID", "").lower():
+            return 0
+        n = 0
+        for x in sorted(pt.get("partitions") or [], key=lambda q: -int(q["start"])):
+            s, e = int(x["start"]) * ss, (int(x["start"]) + int(x["size"])) * ss
+            if s < rs or e > re_ or x.get("node") == self.staging:
+                continue
+            name, typ = x.get("name", ""), x.get("type", "").upper()
+            ours = (typ == ROOT_TYPE and name == "DelayOS") or \
+                   (typ == ESP_TYPE and name == "EFI system partition" and p.get("TARGET") == "other-disk")
+            if not ours:
+                continue
+            if sh(["findmnt", "-rno", "TARGET", "-S", x["node"]], check=False, quiet=True).strip():
+                raise Refuse("이전 설치가 남긴 파티션(%s)이 사용 중입니다." % x["node"])
+            num = partn_from_node(x["node"])
+            sh(["wipefs", "-q", "-a", x["node"]], check=False)
+            sh(["partx", "-d", "--nr", str(num), self.disk], check=False)
+            sh(["sfdisk", "-q", "--no-reread", "--no-tell-kernel", "--force", "--delete", self.disk, str(num)])
+            log("중간에 끊긴 이전 설치가 남긴 파티션 %s (%s)을(를) 지웠습니다" % (x["node"], name))
+            n += 1
+        return n
 
     def esp_free(self, dev):
         m = "/run/delay-autoinstall/esp"
@@ -366,6 +414,8 @@ class Run:
         start, end = self.region
         ss = self.ss
         status(state="running", percent=3, step="DelayOS 파티션을 만드는 중", detail="")
+        if not DRY:
+            mark_started(True)
         if not self.esp_dev:
             # other disk without an EFI partition: its own at the start of the region
             n = ESP_NEW // ss
@@ -385,10 +435,30 @@ class Run:
         status(percent=86, step="설정하는 중", detail="언어, 시간대, 계정")
         self.mount_target()
         self.configure()
-        self.wait_account()
-        self.make_account()
+        # A name the system cannot take (useradd fails) asks again instead of undoing the finished
+        # installation.
+        while True:
+            self.wait_account()
+            try:
+                self.make_account()
+                break
+            except Fail as e:
+                log("계정을 만들지 못했습니다: %s" % e)
+                try:
+                    os.remove(ACCOUNT)
+                except OSError:
+                    pass
+                status(account_ok=False, account_error=str(e))
 
         status(percent=93, step="부팅을 마무리하는 중", detail="Secure Boot, 초기화용 사본")
+        # The firmware entry "DelayOS" and its first place in the boot order come only now, with the
+        # account made (apply ran with --no-nvram): a PC switched off at the account form used to
+        # start a DelayOS without any account from then on, with Windows only in the firmware's own
+        # menu. Until here the next start is still the installer's entry, as for a power cut at any
+        # earlier point.
+        if not DRY:
+            sh(["/usr/local/bin/delay-deploy", "--force", "boot", TARGET, "--esp", self.esp_dev, "--no-initramfs", "--no-fstab"],
+               check=False, timeout=900)
         if os.path.exists("/usr/local/bin/delay-winsetup"):
             sh(["/usr/local/bin/delay-winsetup", "sb-install", "--root", TARGET], check=False, timeout=600)
         self.chroot(["/usr/local/bin/delay-snapshot", "factory", "--refresh"], check=False)
@@ -397,6 +467,8 @@ class Run:
         # the one-time entry of the Windows app is done with
         for n in efi_setup_entries(p.get("STAGING_PARTUUID", "")):
             sh(["efibootmgr", "-q", "-b", n, "-B"], check=False)
+        if not DRY:
+            mark_started(False)
         status(percent=100, state="done", step="설치가 끝났습니다", detail="곧 DelayOS로 다시 시작합니다")
 
     def apply(self, image, env):
@@ -406,7 +478,7 @@ class Run:
             total = max(1, (st.f_blocks - st.f_bfree) * st.f_frsize)
         except OSError:
             pass
-        cmd = ["/usr/local/bin/delay-deploy", "--force", "apply", image, self.root, "--esp", self.esp_dev]
+        cmd = ["/usr/local/bin/delay-deploy", "--force", "apply", image, self.root, "--esp", self.esp_dev, "--no-nvram"]
         # test hook: newer DelayOS files laid over an older image (delay-deploy apply --overlay)
         overlay = os.environ.get("DELAY_AUTOINSTALL_OVERLAY", "")
         if overlay and os.path.isdir(overlay):
@@ -530,7 +602,7 @@ class Run:
         log("계정 정보를 기다립니다")
         while not os.path.exists(ACCOUNT):
             time.sleep(1)
-        status(state="running")
+        status(state="running", account_error="")
 
     def make_account(self):
         with open(ACCOUNT, encoding="utf-8") as f:
@@ -544,8 +616,17 @@ class Run:
         with open(TARGET + "/etc/group", encoding="utf-8") as f:
             have = {l.split(":", 1)[0] for l in f}
         groups = [g for g in GROUPS if g in have]
+        with open(TARGET + "/etc/passwd", encoding="utf-8") as f:
+            users = {l.split(":", 1)[0] for l in f}
+        if user in users or user in have:
+            # "games", "git", "mail", "video" ...: valid by the pattern, but taken by the system
+            raise Fail("'%s'은(는) 시스템이 이미 쓰는 이름입니다. 다른 로그인 이름을 정해 주세요." % user)
         self.chroot(["useradd", "-m", "-c", full, "-G", ",".join(groups), "-s", "/bin/bash", user])
-        self.chroot(["chpasswd", "-e"], input="%s:%s\n" % (user, pw))
+        try:
+            self.chroot(["chpasswd", "-e"], input="%s:%s\n" % (user, pw))
+        except Fail:
+            self.chroot(["userdel", "-rf", user], check=False)     # ours: made two lines above
+            raise
         os.makedirs(TARGET + "/etc/sudoers.d", exist_ok=True)
         with open(TARGET + "/etc/sudoers.d/10-installer", "w") as f:
             f.write("%wheel ALL=(ALL:ALL) ALL\n")
@@ -584,6 +665,25 @@ def partn_from_node(node):
     return int(m.group(1)) if m else 0
 
 
+def mark_started(on):
+    """A note on DELAYSETUP while an installation is under way. A start that finds it knows that the
+    partitions inside the planned space are the leftovers of a run that lost power (Run.drop_leftover)."""
+    path = os.path.join(BOOTMNT, STARTED_NAME)
+    try:
+        sh(["mount", "-o", "remount,rw", BOOTMNT], check=False, quiet=True)
+        if on:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("DelayOS 설치를 시작했습니다: %s\r\n" % time.strftime("%Y-%m-%d %H:%M:%S"))
+                f.flush()
+                os.fsync(f.fileno())
+        elif os.path.exists(path):
+            os.remove(path)
+        sh(["sync"], check=False, quiet=True)
+        sh(["mount", "-o", "remount,ro", BOOTMNT], check=False, quiet=True)
+    except OSError as e:
+        log("시작 표시를 쓰지 못했습니다: %s" % e)
+
+
 def write_result(text):
     """For the Windows app (it reads DELAYSETUP after a failed attempt)."""
     try:
@@ -605,7 +705,9 @@ def cmd_run():
     r = Run()
     try:
         r.check()
-    except Refuse as e:
+    except Exception as e:  # noqa
+        # Refuse, and anything unexpected while only reading (a damaged plan file, an EFI partition
+        # that cannot be mounted): the screen stayed on "확인하는 중 1%" for ever and Windows got no result
         log("거부: %s" % e)
         status(state="failed", error=str(e), step="설치하지 않았습니다", detail="디스크는 바꾸지 않았습니다")
         write_result("오류: %s\n디스크는 바꾸지 않았습니다.\n%s" % (e, time.strftime("%Y-%m-%d %H:%M:%S")))
@@ -620,6 +722,8 @@ def cmd_run():
         log("실패: %s" % e)
         try:
             r.undo()
+            if not DRY:
+                mark_started(False)
         except Exception as x:  # noqa
             log("되돌리기 오류: %s" % x)
         status(state="failed", error=str(e), step="설치하지 못했습니다", detail="만든 파티션은 지웠습니다. 다시 시작하면 Windows로 돌아갑니다.")
@@ -639,12 +743,24 @@ def cmd_set_account():
     if not re.match(r"^[a-z_][a-z0-9_-]{0,30}$", user) or user in ("root", "live"):
         print("bad user name", file=sys.stderr)
         return 2
+    # the live system is the image that is being installed: a name its passwd/group has is taken
+    for db in ("/etc/passwd", "/etc/group"):
+        try:
+            with open(db, encoding="utf-8") as f:
+                if any(l.split(":", 1)[0] == user for l in f):
+                    print("'%s'은(는) 시스템이 이미 쓰는 이름입니다. 다른 로그인 이름을 정해 주세요." % user, file=sys.stderr)
+                    return 2
+        except OSError:
+            pass
     h = str(data.get("hash", ""))
     if not h.startswith("$"):
         pw = str(data.get("password", ""))
         if not pw:
             return 2
         h = subprocess.run(["openssl", "passwd", "-6", "-stdin"], input=pw, capture_output=True, text=True).stdout.strip()
+    if not h.startswith("$"):
+        print("암호를 처리하지 못했습니다.", file=sys.stderr)
+        return 2
     os.makedirs(STATE, exist_ok=True)
     tmp = ACCOUNT + ".tmp"
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)

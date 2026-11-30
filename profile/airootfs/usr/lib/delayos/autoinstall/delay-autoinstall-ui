@@ -50,7 +50,9 @@ class Bridge(QObject):
     detail = Property(str, lambda self: str(self._g("detail")), notify=changed)
     error = Property(str, lambda self: str(self._g("error")), notify=changed)
     rebootIn = Property(int, lambda self: int(self._g("reboot_in", 0) or 0), notify=changed)
-    accountSent = Property(bool, lambda self: self._sent or bool(self._g("account_ok", False)), notify=changed)
+    # account_error: the installer could not make the account that was sent; the form comes back
+    accountError = Property(str, lambda self: str(self._g("account_error")), notify=changed)
+    accountSent = Property(bool, lambda self: (self._sent and not self._g("account_error")) or bool(self._g("account_ok", False)), notify=changed)
 
     @Slot(str, str, str, result=str)
     def sendAccount(self, fullname, user, password):

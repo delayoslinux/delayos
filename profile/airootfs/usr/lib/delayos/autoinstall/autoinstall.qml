@@ -102,7 +102,7 @@ Window {
                                 validator: RegularExpressionValidator { regularExpression: /[a-z_][a-z0-9_-]{0,30}/ } }
                     TextField { id: pw1; Layout.fillWidth: true; placeholderText: "암호"; echoMode: TextInput.Password; font.pixelSize: 15 }
                     TextField { id: pw2; Layout.fillWidth: true; placeholderText: "암호 확인"; echoMode: TextInput.Password; font.pixelSize: 15 }
-                    Label { text: win.formError; color: "#FFB0B8"; visible: text.length > 0; wrapMode: Text.WordWrap; Layout.fillWidth: true; font.pixelSize: 13 }
+                    Label { text: win.formError !== "" ? win.formError : installer.accountError; color: "#FFB0B8"; visible: text.length > 0; wrapMode: Text.WordWrap; Layout.fillWidth: true; font.pixelSize: 13 }
                     Button {
                         text: "계정 만들기"; Layout.alignment: Qt.AlignRight
                         onClicked: {

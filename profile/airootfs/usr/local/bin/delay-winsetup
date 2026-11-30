@@ -1145,6 +1145,21 @@ def sb_setup(root, esp, disk, esp_n, enroll=True):
         return True
     for sub, shim_name in (("EFI/DelayOS", "shimx64.efi"), ("EFI/BOOT", "BOOTX64.EFI")):
         d = find_ci(esp, sub) or os.path.join(esp, sub)
+        if sub == "EFI/BOOT":
+            # The removable-media path is shared: on an EFI partition that Windows uses too, its
+            # BOOTX64.EFI is Windows' own fallback loader (docs/windows-setup.md: it stays as it is;
+            # delay-deploy guards the same file). Only a missing one, a GRUB or a shim is replaced.
+            cur = find_ci(d, "BOOTX64.EFI") if os.path.isdir(d) else None
+            if cur:
+                try:
+                    with open(cur, "rb") as fh:
+                        blob = fh.read()
+                except OSError:
+                    blob = b""
+                if b"GRUB" not in blob and b"UEFI SHIM" not in blob:
+                    log("sb: %s belongs to another system and is left alone" % cur)
+                    continue
+                shim_name = os.path.basename(cur)
         os.makedirs(d, exist_ok=True)
         old = find_ci(d, "grubx64.efi")
         if old and not os.path.exists(os.path.join(d, "grubx64-unsigned.efi")) and sub == "EFI/DelayOS":
@@ -1800,7 +1815,11 @@ def do_stage(root, st, edition, key, iso_arg, win_gb, opts=None, prefetch=False)
     if sb_available(root):
         try:
             # the MOK request is queued by "finalize" when Windows is ready (see sb_setup)
-            if sb_setup(root, esp, disk, partnum(esp_dev), enroll=False):
+            # the firmware entry names the disk of the EFI partition, which need not be the disk of
+            # the system (manual partitioning: EFI partition on another disk)
+            einfo = next((d for d in lsblk(esp_dev) if d.get("path") == esp_dev), {})
+            esp_disk = "/dev/" + einfo["pkname"] if einfo.get("pkname") else disk
+            if sb_setup(root, esp, esp_disk, partnum(esp_dev), enroll=False):
                 conf["SB"] = "1"
                 # installed from the Secure Boot live medium: the CA is this PC's MOK already
                 # (docs/secure-boot.md), so nothing is queued later and no blue screen follows
@@ -1968,7 +1987,18 @@ class Prefetcher:
                             b = r.read(MIB)
                             if not b:
                                 break
-                            f.write(b)
+                            try:
+                                f.write(b)
+                                f.flush()
+                            except OSError:
+                                # part of the block may be in the file (disk full): cut it back to what
+                                # is counted, or the resumed download appends after the extra bytes and
+                                # the finished file fails its checksum
+                                try:
+                                    f.truncate(have_)
+                                except OSError:
+                                    pass
+                                raise
                             have_ += len(b)
                             b_rate += len(b)
                             now = time.time()
