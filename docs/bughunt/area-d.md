@@ -66,7 +66,7 @@ Test bed: VM `aread` (VMware, headless, EFI, SATA SSD, 40 GB), fresh install of
 | # | Result | Notes |
 |---|---|---|
 | D1/D2 | ✅ | fresh install (4 vCPU, 4 GB, 3D): 0 failed units, no ordering cycles; boot 1.2 s kernel + 0.8 s initrd + 4.7 s userspace |
-| D4 | ✅ | `delay-hwtier --print` over 8 RAM sizes × 5 CPU counts × 4 GPUs (fake sysfs + bind-mounted `/proc/meminfo`): every result follows the table in hw-tier.md. Real boots: 447 MB/4 vCPU, 699 MB/1 vCPU, 951 MB/2 vCPU, 3905 MB/4 vCPU → potato (zram zstd 1×–2× RAM, lz4 from the next boot when CPUs ≤ 2, scx off) |
+| D4 | ✅ | real boots also at 1957 MB / 2 vCPU / 3D off (potato: render software, `QT_QUICK_BACKEND=software`, min_ttl 1000) and 7930 MB / 8 vCPU / 3D (low: "RAM, HDD" — VMware's SATA disk reads as rotational; scx_lavd on; timers delayed; 256 MB writeback cap written). `delay-hwtier --print` over 8 RAM sizes × 5 CPU counts × 4 GPUs (fake sysfs + bind-mounted `/proc/meminfo`): every result follows the table in hw-tier.md. Real boots: 447 MB/4 vCPU, 699 MB/1 vCPU, 951 MB/2 vCPU, 3905 MB/4 vCPU → potato (zram zstd 1×–2× RAM, lz4 from the next boot when CPUs ≤ 2, scx off) |
 | D5 | ✅ fixed (D-1, D-15) | 512 MB: login screen, then a usable Plasma session. Graceful fallback for any later login-screen death: D-15 (restart, then a text login on tty2 with a note) |
 | D6 | ✅ | 768 MB / 1 vCPU and 1 GB / 2 vCPU: greeter up, 0 OOM kills, boot userspace 6.5 s / 2.7–3.1 s |
 | D7 | ✅ | 1 GB / 2 vCPU, Plasma session: a user app (`app.slice`) allocating 3× RAM is killed by systemd-oomd after 4.8 s at 90 % swap ("memory used / swap used"); kwin_wayland and plasmashell keep their PIDs; no kernel OOM kill |
@@ -90,3 +90,26 @@ Test bed: VM `aread` (VMware, headless, EFI, SATA SSD, 40 GB), fresh install of
 | D3 | ✅ fixed (D-15) | killed the greeter, a user session, the user's KWin (restarted by Plasma itself), systemd-oomd under load (D7); every DelayOS unit and drop-in passes `systemd-analyze verify` (22 units, no output) |
 | D25 | ⚠️ partly fixed | fixed: D-6, D-11, D-12. Remaining warnings are upstream/VM: vmwgfx `vmw_kms_fb_create … -22` twice a second at the login screen (KWin on vmwgfx, VM only), kwin_vulkan, irqbalance thermal, piix4_smbus, SRSO microcode, D-Bus service-file names of dolphin/plasma, `org.freedesktop.home1` activation (systemd-homed not installed), `shadow.timer` "timestamp in the future" (see "Not fixed") |
 | D27 | ✅ | greeter session PSS, 1 GB VM, reboots interleaved B A B A: 314.3 / 348.9 / 316.1 / 346.9 MB → −33 MB (−9.5 %), 13 → 8 processes; boot userspace 3.07 / 2.70 / 2.80 / 2.73 s (noise) |
+
+## Not fixed (reported)
+
+- **Clock epoch in the future** (D16): `/usr/lib/clock-epoch` = `SOURCE_DATE_EPOCH` of the build, set by hand in
+  `build.env` to 2026-12-01 00:00 UTC while the ISO was built about 9 hours earlier. systemd advances the clock to
+  it at every boot until NTP corrects it (offline: never). Build process: use the real build time.
+- **DNS server down** (D13): every lookup waits ~2 minutes per address family (systemd-resolved; not configurable).
+- **No firewall by default** (D22): nothing listens except resolved's local stub and resolve-only mDNS, so there is
+  nothing to filter today; firewalld is installed but disabled. A decision for the product, not changed here.
+- **`delay-boot-ok`** counts a boot as good after 90 s even when no login screen could be shown (the 512 MB case).
+  With D-15 the login screen comes back or a text login is offered; the recovery counter itself (area A) unchanged.
+- **Potato tier on 512 MB–1.5 GB keeps Plasma** if the PC had more RAM at its first boot: the Lite session is only
+  chosen by `delay-firstboot` once. Plasma did run at 512 MB after D-1 (430 MB in zram), so this was left alone.
+- **Upstream/VM journal noise** (D25): vmwgfx `vmw_kms_fb_create -22` at the login screen, kwin_vulkan, irqbalance
+  thermal, piix4_smbus, SRSO microcode, D-Bus service-file names, `home1` activation, swap-table "page allocation
+  failure" warnings at 512 MB (kernel 7.3 swap clusters; harmless).
+
+## Not verified
+
+- Live ISO at 512 MB with the D-1 fix (needs an ISO build; the same tmpfiles file is in the live image).
+- Package-level effect of D-4 (needs a delayos-apps rebuild; `content-pkgs.sh` is not part of the content hash).
+- Real hardware: Wi-Fi power save with a real card and battery, S3 on a laptop, an HDD/SD card for D-11.
+- `s2idle` resume in VMware (no way to wake a frozen guest through the headless VNC tooling).
