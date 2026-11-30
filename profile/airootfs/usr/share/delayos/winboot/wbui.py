@@ -255,16 +255,54 @@ class WinBoot(QObject):
         self._reboot()
 
     def _reboot(self):
-        """Log out without the confirmation screen and reboot; plain reboot if Plasma does not answer."""
-        if "KDE" in os.environ.get("XDG_CURRENT_DESKTOP", ""):
-            msg = QDBusMessage.createMethodCall("org.kde.Shutdown", "/Shutdown", "org.kde.Shutdown", "logoutAndReboot")
-            if QDBusConnection.sessionBus().send(msg):
-                QTimer.singleShot(20000, self._force_reboot)
-                return
-        self._force_reboot()
+        """Ask Plasma to log out and reboot (no confirmation screen). Plasma reboots by itself once the session has
+        really ended; this process never reboots anything. It used to run "systemctl reboot" 20 s after the request
+        whatever happened: a logout the person cancelled, or an app still asking whether to save, ended in a reboot
+        that lost the unsaved work.
+        Watched here: ksmserver's isShuttingDown. It turns true when the logout starts and false again when it is
+        cancelled (the person pressed 취소 in an app's save question or in Plasma's "앱이 로그아웃을 막고 있습니다").
+        Cancelled -> the Windows boot selection and request are withdrawn and the window says so. While the
+        session ends this process is closed with it and Plasma reboots into Windows."""
+        if self._dry:
+            QTimer.singleShot(4000, self.quitRequested.emit)
+            return
+        bus = QDBusConnection.sessionBus()
+        msg = QDBusMessage.createMethodCall("org.kde.Shutdown", "/Shutdown", "org.kde.Shutdown", "logoutAndReboot")
+        if "KDE" not in os.environ.get("XDG_CURRENT_DESKTOP", "") or not bus.send(msg):
+            self._set("error", "Windows로 전환할 준비가 되었습니다",
+                      "로그아웃을 요청하지 못했습니다. 작업을 저장한 뒤 PC를 직접 다시 시작하면 Windows로 시작합니다.")
+            return
+        # The full-screen splash stays on top of everything: hidden now, so an app's "저장할까요?" question and
+        # Plasma's own logout screen can be seen and answered.
+        self._set("busy")
+        self._logout_seen = False
+        self._logout_polls = 0
+        self._logout_timer = QTimer(self)
+        self._logout_timer.setInterval(500)
+        self._logout_timer.timeout.connect(self._watch_logout)
+        self._logout_timer.start()
 
-    def _force_reboot(self):
-        QProcess.startDetached("systemctl", ["reboot"])
+    def _watch_logout(self):
+        msg = QDBusMessage.createMethodCall("org.kde.ksmserver", "/KSMServer", "org.kde.KSMServerInterface",
+                                            "isShuttingDown")
+        r = QDBusConnection.sessionBus().call(msg, timeout=2000)
+        if r.type() != QDBusMessage.ReplyMessage or not r.arguments():
+            return                       # ksmserver busy or already gone with the session: keep waiting
+        down = bool(r.arguments()[0])
+        self._logout_polls += 1
+        if down:
+            self._logout_seen = True
+            return
+        # not shutting down: either cancelled after it started, or it never started (15 s)
+        if self._logout_seen or self._logout_polls >= 30:
+            self._logout_timer.stop()
+            self._set("busy")
+            self._helper(["disarm"], self._on_logout_cancelled)
+
+    def _on_logout_cancelled(self, r):
+        self._set("error", "Windows로 전환하지 않았습니다",
+                  "로그아웃이 취소되어 DelayOS를 계속 사용합니다. Windows 부팅 예약도 취소했습니다."
+                  + ("" if r.get("ok") else " (예약을 지우지 못했습니다. 다음 로그인 때 다시 지웁니다.)"))
 
     @Slot()
     def cancel(self):

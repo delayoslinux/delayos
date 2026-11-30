@@ -54,6 +54,8 @@ MSG = {
     "bitlocker_chain": "Windows 드라이브가 BitLocker로 암호화되어 있고 이 PC에서는 GRUB/systemd-boot를 거쳐야만 Windows를 시작할 수 있습니다. 이 경우 Windows가 복구 키를 요구하므로 전환을 막았습니다. Windows에서 BitLocker를 일시 중지하거나 끄세요.",
     "bitlocker": "Windows 드라이브가 BitLocker로 암호화되어 있습니다. DelayOS는 Windows 부팅 관리자를 직접 시작하므로 보통은 문제가 없지만, 펌웨어 설정이 바뀐 경우 Windows가 복구 키를 물어볼 수 있습니다. 복구 키(Microsoft 계정)를 미리 확인해 두세요.",
     "hibernated": "Windows가 최대 절전 모드 또는 '빠른 시작' 상태로 꺼져 있습니다. 전환은 되지만, 최대 절전에서 깨어나는 경우 게임이 자동으로 시작되지 않을 수 있습니다.",
+    "hibernated_esp": "Windows가 최대 절전 모드 또는 '빠른 시작' 상태로 꺼져 있어 EFI 시스템 파티션에 안전하게 쓸 수 없습니다(Windows가 깨어나면서 파티션을 망가뜨릴 수 있음). Windows를 켜서 시작 메뉴의 '다시 시작'으로 끄거나, 제어판 › 전원 옵션에서 '빠른 시작 켜기'를 끈 뒤 다시 시도하세요.",
+    "esp_dirty": "EFI 시스템 파티션이 깨끗하게 닫히지 않은 상태입니다(Windows가 쓰는 도중 꺼짐). 전환은 되지만 Windows에서 'chkdsk'로 검사해 두는 것이 좋습니다.",
     "ntfs_hibernated": "Windows가 최대 절전 모드 또는 '빠른 시작' 상태로 꺼져 있어 Windows 드라이브에 안전하게 쓸 수 없습니다. Windows에서 '다시 시작'으로 종료하거나 빠른 시작을 끈 뒤 다시 시도하세요.",
     "ntfs_bitlocker": "Windows 드라이브가 BitLocker로 암호화되어 있어 실행 요청을 전달할 수 없습니다 (레거시 BIOS 부팅).",
     "grub_env": "GRUB이 /boot에 일회성 부팅 정보를 저장할 수 없는 구성(Btrfs/LVM/RAID)입니다. 이 PC에서는 자동 전환을 사용할 수 없습니다.",
@@ -185,21 +187,58 @@ def esp_device(win, parts):
     return None
 
 
+def _hiberfil_magic(dev):
+    """First four bytes of hiberfil.sys on an NTFS volume (read-only mount), lower case; "" when there is none.
+    "hibr" = Windows is hibernated, Fast Startup included (its "shutdown" hibernates the kernel session);
+    "wake", "rstr" or zeros = resumed or a stale file."""
+    try:
+        with Mounted(dev, "ntfs3", False) as m:
+            f = find_ci(m, "hiberfil.sys")
+            if not f:
+                return ""
+            with open(f, "rb") as h:
+                return h.read(4).decode("latin-1").lower()
+    except Exception:
+        return ""
+
+
 def ntfs_state(parts):
-    """(bitlocker?, hibernated?, [ntfs devices that are safe to write])."""
+    """(bitlocker?, hibernated?, [ntfs devices that are safe to write]).
+    hibernated = Windows hibernated or shut down with Fast Startup (ntfs-3g.probe 14, or hiberfil.sys "hibr").
+    A volume that was only not shut down cleanly (15: crash, power cut) is not hibernated, but not written."""
     bitlocker = any(d.get("fstype") == "BitLocker" for d in parts)
     hib, clean = False, []
     for d in parts:
         if d.get("fstype") == "ntfs" and int(d.get("size") or 0) >= 16 * 1024 ** 3:
             if have("ntfs-3g.probe"):
                 rc, _ = run(["ntfs-3g.probe", "--readwrite", d["path"]], 30)
-                if rc in (14, 15):
+                if rc == 14:
                     hib = True
-                    continue
                 if rc != 0:
                     continue
+            elif _hiberfil_magic(d["path"]) == "hibr":
+                hib = True
+                continue
             clean.append(d["path"])
     return bitlocker, hib, clean
+
+
+def esp_dirty(dev):
+    """FAT "volume dirty" flag of the ESP: set while a Windows had it mounted for writing and did not finish
+    (hibernated or crashed in the middle). None when Linux has the ESP mounted read-write itself (the flag is then
+    Linux's own) or the boot sector cannot be read."""
+    rc, out = run(["findmnt", "-rno", "OPTIONS", "-S", os.path.realpath(dev)])
+    if rc == 0 and any("rw" in line.split(",") for line in out.splitlines()):
+        return None
+    try:
+        with open(dev, "rb") as f:
+            bs = f.read(512)
+    except OSError:
+        return None
+    if len(bs) < 512 or bs[510:512] != b"\x55\xaa":
+        return None
+    off = 0x41 if bs[0x52:0x5a] == b"FAT32   " else 0x25       # BS_Reserved1 / "current head" byte: bit 0 = dirty
+    return bool(bs[off] & 1)
 
 
 class WindowsDrive:
@@ -305,11 +344,18 @@ def gather(refresh=True):
                 block("bitlocker_chain")
             else:
                 warn("bitlocker")
+        # A hibernated Windows (Fast Startup is a hibernation too) keeps the ESP mounted in its saved kernel
+        # session: Windows loads its boot configuration (EFI\Microsoft\Boot\BCD) from there, and the DelayOS helper
+        # opens it at every logon. Resuming, it goes on with its own cached view of the FAT; files DelayOS wrote
+        # meanwhile are not seen, and the next write from Windows can allocate their clusters again (a broken
+        # ESP, in the worst case an unbootable Windows). So nothing is written to the ESP then: the request
+        # was a warning before ("the game may not start").
         if hib:
-            if uefi:
-                warn("hibernated")
-            else:
-                block("ntfs_hibernated")
+            block("hibernated_esp" if uefi else "ntfs_hibernated")
+        elif uefi and win:
+            dev = esp_device(win, parts)
+            if dev and esp_dirty(dev):
+                warn("esp_dirty")
     if refresh and st["windows"]["found"]:
         try:
             refresh_cache(st)
@@ -446,6 +492,8 @@ def hidden_windows():
 def install_helper(st):
     """Copy the Windows helper installer where Windows can reach it. Returns what worked."""
     res = {"esp": False, "ntfs": ""}
+    if st["uefi"] and st["hibernated"]:
+        raise Fail("hibernated_esp")     # see gather(): no write to the ESP of a hibernated Windows
     if st["uefi"]:
         dev = esp_device(st["_win"], st["_parts"])
         if dev:
@@ -501,6 +549,8 @@ def build_install_request(kind, ident, delay, st):
 def place_request(st, req):
     data = (json.dumps(req, ensure_ascii=False, indent=1) + "\n").encode("utf-8")
     if st["uefi"]:
+        if st["hibernated"]:
+            raise Fail("hibernated_esp")
         dev = esp_device(st["_win"], st["_parts"])
         if not dev:
             raise Fail("esp")
@@ -519,6 +569,8 @@ def place_request(st, req):
 
 def remove_request(st):
     try:
+        if st["uefi"] and st["hibernated"]:
+            return     # no ESP write while Windows is hibernated (arm refuses then, so no request of ours is there)
         if st["uefi"]:
             dev = esp_device(st["_win"], st["_parts"])
             if dev:

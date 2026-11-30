@@ -167,14 +167,85 @@ if ($Unattended) {
 }
 
 # 1. files (administrators write, users read)
+# agent.ps1 runs elevated at every logon, so nobody but administrators may be able to change it or its folder.
+# %ProgramData% lets every user create folders, and the creator owns what they create: a user who made
+# C:\ProgramData\DelayOS (or ...\winboot) before this setup ran stayed its owner, and an owner can always rewrite
+# the ACL (icacls /inheritance:r /grant:r did not take that away) and then replace agent.ps1. A junction there
+# would also have sent the copy below somewhere else, and a planted hard link would have made it overwrite
+# another file. So: no reparse points, owner Administrators, an ACL of our own on both folders, every file below
+# reset to inherit it, and a folder that someone else owned (or a link) is removed and made again.
+$Admins = New-Object Security.Principal.SecurityIdentifier('S-1-5-32-544')
+$Trusted = @('S-1-5-32-544', 'S-1-5-18', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464')   # Administrators, SYSTEM, TrustedInstaller
+
+function Test-Link([string]$path) {
+    try { return ([bool]((Get-Item -LiteralPath $path -Force -ErrorAction Stop).Attributes -band [IO.FileAttributes]::ReparsePoint)) }
+    catch { return $false }
+}
+
+function Get-OwnerSid([string]$path) {
+    try { return (Get-Acl -LiteralPath $path -ErrorAction Stop).GetOwner([Security.Principal.SecurityIdentifier]).Value }
+    catch { return '' }
+}
+
+# $dir as a real folder owned by Administrators with only our ACL. $recreate: a foreign or linked folder is
+# deleted (rmdir /s does not follow junctions inside it); otherwise (the shared C:\ProgramData\DelayOS, which also
+# holds winsetup) only a link is replaced and the owner and ACL are reset.
+function Reset-Folder([string]$dir, [bool]$recreate) {
+    if (Test-Path -LiteralPath $dir) {
+        if (Test-Link $dir) {
+            [void](Invoke-Quiet ('rmdir "{0}"' -f $dir))                  # removes the link, not its target
+        } elseif ($recreate -and ($Trusted -notcontains (Get-OwnerSid $dir))) {
+            [void](Invoke-Quiet ('rmdir /s /q "{0}"' -f $dir))
+        }
+        if (Test-Path -LiteralPath $dir) {
+            if (Test-Link $dir) { throw "link: $dir" }
+        }
+    }
+    [void][IO.Directory]::CreateDirectory($dir)
+    if (Test-Link $dir) { throw "link: $dir" }
+    # the folder itself only (no /R: that would follow junctions below it): owner Administrators, so that the
+    # ACL can be written even when the previous owner had shut administrators out
+    [void](Invoke-Quiet ('takeown /F "{0}" /A' -f $dir))
+    $acl = New-Object Security.AccessControl.DirectorySecurity
+    $acl.SetOwner($Admins)
+    $acl.SetAccessRuleProtection($true, $false)                     # no inherited entries from %ProgramData%
+    $inh = [Security.AccessControl.InheritanceFlags]'ContainerInherit, ObjectInherit'
+    $none = [Security.AccessControl.PropagationFlags]::None
+    foreach ($r in @(@('S-1-5-32-544', 'FullControl'), @('S-1-5-18', 'FullControl'), @('S-1-5-32-545', 'ReadAndExecute'))) {
+        $sid = New-Object Security.Principal.SecurityIdentifier($r[0])
+        $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($sid, $r[1], $inh, $none, 'Allow')))
+    }
+    Set-Acl -LiteralPath $dir -AclObject $acl -ErrorAction Stop
+    if ($recreate) {
+        # everything inside: owner Administrators, explicit entries dropped (inherits the folder's ACL)
+        [void](Invoke-Quiet ('icacls "{0}\*" /setowner *S-1-5-32-544 /T /C /L /Q' -f $dir))
+        [void](Invoke-Quiet ('icacls "{0}\*" /reset /T /C /L /Q' -f $dir))
+        # what is left must be ours: no link, no file of another owner (a folder that could not be removed)
+        foreach ($i in @(Get-ChildItem -LiteralPath $dir -Force -Recurse -ErrorAction SilentlyContinue)) {   # reads only
+            if ($i.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "link: $($i.FullName)" }
+            if ($Trusted -notcontains (Get-OwnerSid $i.FullName)) { throw "owner: $($i.FullName)" }
+        }
+    }
+    if ((Get-OwnerSid $dir) -ne 'S-1-5-32-544') { throw "owner: $dir" }
+}
+
 Say 'i_copy'
-[void][IO.Directory]::CreateDirectory($Base)
+try {
+    Reset-Folder (Split-Path -Parent $Base) $false
+    Reset-Folder $Base ($Src -ne $Base)      # run from the installed copy: never delete the folder it runs from
+} catch {
+    Say 'i_acl_failed' $_.Exception.Message
+    exit 1
+}
 foreach ($f in 'agent.ps1', 'install.ps1', 'messages.ko.json') {
     $from = Join-Path $Src $f
     $to = Join-Path $Base $f
-    if ($from -ne $to) { Copy-Item -LiteralPath $from -Destination $to -Force }
+    if ($from -ne $to) {
+        # a new file, never written through whatever was there (a hard link or a link to another file)
+        if (Test-Path -LiteralPath $to) { Remove-Item -LiteralPath $to -Force }
+        Copy-Item -LiteralPath $from -Destination $to -Force
+    }
 }
-[void](Invoke-Quiet ('icacls "{0}" /inheritance:r /grant:r *S-1-5-32-544:(OI)(CI)F *S-1-5-18:(OI)(CI)F *S-1-5-32-545:(OI)(CI)RX' -f $Base))
 
 $cfgFile = Join-Path $Base 'config.json'
 $cfg = $null

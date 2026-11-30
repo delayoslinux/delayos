@@ -12,6 +12,9 @@ DelayOS에서 클릭 한 번으로 **이 PC에 설치된 실제 Windows**에서 
 2. DelayOS가 "어떤 게임을 실행할지"를 적은 작은 요청 파일을 EFI 시스템 파티션(ESP)에 쓰고,
    **다음 한 번만** Windows로 부팅하도록 펌웨어에 지정합니다(UEFI `BootNext`). 기본 부팅 순서는 바뀌지 않습니다.
 3. 열려 있는 앱을 닫고 로그아웃한 뒤 PC가 다시 시작됩니다. 종료 화면은 Plymouth(같은 로고)라서 글자가 보이지 않습니다.
+   다시 시작은 Plasma가 세션을 실제로 끝낸 뒤에만 합니다. 저장하지 않은 앱이 "저장할까요?"를 물으면 그 창이 보이고(전환 화면은
+   로그아웃을 요청할 때 내려감), 거기서 취소하면 전환도 취소됩니다: Windows 부팅 예약과 요청 파일을 지우고 "Windows로 전환하지
+   않았습니다"를 보여 줍니다. (예전에는 로그아웃 요청 20초 뒤 무조건 `systemctl reboot`을 해서 저장하지 않은 작업이 사라졌습니다.)
 4. Windows가 시작되고 로그인하면, 한 번 설치해 둔 **Windows 연동 도우미**가 요청 파일을 읽고 지운 뒤 게임을 실행합니다.
 5. 게임이 끝나면 도우미가 10초 카운트다운 창("Windows에 머물기" 버튼 있음)을 보여 주고,
    다음 한 번만 DelayOS로 부팅하도록 지정한 뒤(`bcdedit /set {fwbootmgr} bootsequence {DelayOS 항목}`) 다시 시작합니다.
@@ -59,7 +62,7 @@ DelayOS에서 클릭 한 번으로 **이 PC에 설치된 실제 Windows**에서 
 
 | 항목 | 내용 |
 |---|---|
-| `C:\ProgramData\DelayOS\winboot\` | `agent.ps1`, `messages.ko.json`, 설정/로그, `downloads\`(설치 파일 임시 보관, 설치 후 삭제) (관리자만 쓰기 가능) |
+| `C:\ProgramData\DelayOS\winboot\` | `agent.ps1`, `messages.ko.json`, 설정/로그, `downloads\`(설치 파일 임시 보관, 설치 후 삭제) (관리자만 쓰기 가능: 설치할 때마다 이 폴더와 `C:\ProgramData\DelayOS`의 소유자를 Administrators로, 권한을 Administrators·SYSTEM 모두 / Users 읽기로 다시 정하고, 다른 사용자가 미리 만들어 둔 폴더나 링크(정션)는 지운 뒤 새로 만듦) |
 | 예약된 작업 `\DelayOS\WinBoot-Agent` | 로그온 시/절전 해제 시, 가장 높은 권한. 요청 확인 → 게임 실행 → 종료 대기 → 복귀 |
 | 예약된 작업 `\DelayOS\WinBoot-Launch` | 요청 시, **일반 권한**. 게임은 항상 관리자 권한 없이 실행됩니다 |
 | 예약된 작업 `\DelayOS\WinBoot-Return` | 요청 시, 가장 높은 권한. "DelayOS로 돌아가기" |
@@ -214,8 +217,11 @@ Store의 Windows 게임 화면과 설치 확인 창은 이 PC의 **TPM 2.0 / Sec
 - **BitLocker (UEFI)**: DelayOS는 GRUB을 거치지 않고 펌웨어가 Windows 부팅 관리자를 직접 시작하게 하므로(BootNext)
   TPM 측정값이 평소 Windows 부팅과 같아 보통 복구 키를 묻지 않습니다. 다만 펌웨어 설정/업데이트에 따라 물어볼 수 있으니
   복구 키(Microsoft 계정 › 장치 › BitLocker 복구 키)를 미리 확인해 두세요. 이 안내는 처음 한 번 확인 창으로 보여 줍니다.
-- Windows가 최대 절전/빠른 시작 상태(UEFI): 전환은 되지만, 최대 절전에서 깨어나는 경우 로그온이 일어나지 않을 수 있습니다
-  (도우미는 절전 해제 이벤트에도 반응하도록 등록되어 있습니다).
+- Windows가 최대 절전/빠른 시작 상태(UEFI): **전환을 막습니다**(2026-12-01부터, 전에는 경고만). 최대 절전한 Windows는
+  ESP를 마운트한 채로 잠들어 있고(부팅 구성 BCD가 거기 있고, 도우미도 로그온마다 엶), 깨어나면 자기가 기억하는 FAT 상태로
+  계속 쓰므로 그사이 DelayOS가 쓴 파일과 겹쳐 ESP가 망가질 수 있습니다. 감지: `ntfs-3g.probe`의 "hibernated"(14) 또는
+  `hiberfil.sys`의 `hibr` 머리글. Windows에서 시작 메뉴의 "다시 시작"으로 끄거나(전체 종료) 빠른 시작을 끄면 됩니다.
+  BitLocker 드라이브는 읽을 수 없어 감지하지 못합니다. ESP의 FAT "dirty" 표시가 켜져 있으면(Windows가 쓰는 도중 꺼짐) 경고만 합니다.
 
 그 밖에:
 
@@ -235,7 +241,7 @@ Store의 Windows 게임 화면과 설치 확인 창은 이 PC의 **TPM 2.0 / Sec
 
 - 방식을 강제하려면 `/etc/delayos/winboot.conf` 에 `method=efi|systemd-boot|grub`.
 - 요청 파일 위치: UEFI는 **Windows 부팅 관리자가 있는 ESP**(`\EFI\DelayOS\winboot\request.json`).
-  FAT 파티션이고 Windows가 평소 마운트하지 않으므로 빠른 시작/최대 절전과 충돌하지 않습니다. 디스크가 둘이고 ESP도 둘이어도 됩니다.
+  FAT 파티션입니다. Windows가 최대 절전/빠른 시작 상태이면 쓰지 않습니다(위). 디스크가 둘이고 ESP도 둘이어도 됩니다.
   레거시 BIOS는 ESP가 없으므로 `C:\ProgramData\DelayOS\winboot\request.json` 을 ntfs-3g로 씁니다(Windows가 깨끗하게 종료된 경우만).
 - 레거시 BIOS에서는 돌아올 때 `bcdedit` 지정이 필요 없습니다(GRUB이 MBR에 있어 재시작하면 DelayOS가 기본).
   UEFI에서 DelayOS 펌웨어 항목을 찾지 못해도 DelayOS가 부팅 순서 첫 번째면 그냥 재시작으로 돌아옵니다.
