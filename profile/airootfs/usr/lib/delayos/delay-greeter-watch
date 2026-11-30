@@ -13,6 +13,15 @@ set -u
 export LC_ALL=C
 enable -f /usr/lib/bash/sleep sleep 2>/dev/null
 gpid="" spid="" miss=0 restarts=0
+# For delay-recovery-ctl boot-ok (the counter of failed starts, docs/recovery.md): "watch" = this boot is
+# watched, "seen" = a login screen or a session was up at the last look. A start that never showed one is
+# then not counted as good (it was: 90 s after boot, and at shutdown, whatever was on screen).
+F=/run/delay/login
+[[ -d /run/delay ]] || mkdir -p /run/delay
+rm -f "$F-seen"; : > "$F-watch"
+seen=0
+saw() { (( seen )) || { seen=1; : > "$F-seen"; }; }
+gone() { (( seen )) && { seen=0; rm -f "$F-seen"; }; return 0; }
 greeter() { # sddm-greeter-qt6 (its comm is cut to 15 characters, hence -f)
   [[ -n $gpid ]] && kill -0 "$gpid" 2>/dev/null && return 0
   gpid=$(pgrep -u sddm -o -f '^/usr/bin/sddm-greeter')
@@ -25,12 +34,14 @@ session() { # leader PID of a user session on seat0 (SDDM's helper for that sess
 }
 while sleep 5; do
   if [[ -n $spid ]]; then kill -0 "$spid" 2>/dev/null && continue; spid=""; miss=0; continue; fi
-  if greeter; then miss=0; continue; fi
-  if session; then miss=0 restarts=0; continue; fi
+  if greeter; then miss=0; saw; continue; fi
+  if session; then miss=0 restarts=0; saw; continue; fi
   systemctl -q is-active display-manager.service || exit 0     # stopped on purpose (shutdown, a switch to Lite, ...)
+  [[ $(systemctl is-system-running 2>/dev/null) == stopping ]] && exit 0     # shutting down: the session went first
   miss=$((miss + 1))
   (( miss < 2 )) && continue
   miss=0
+  gone
   if (( restarts < 2 )); then
     restarts=$((restarts + 1))
     echo "login screen gone with nobody logged in: restarting the display manager ($restarts/2)"

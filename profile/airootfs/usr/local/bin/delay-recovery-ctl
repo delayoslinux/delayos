@@ -153,6 +153,13 @@ cmd_boot_ok() {
       say "로그인 화면이 실행 중이 아니어서 정상 부팅으로 기록하지 않습니다"; return 0
     fi
   fi
+  # The display manager can be "active" with a dead login screen (docs/bughunt/area-d.md D-1, D-15: the
+  # 512 MB black screen was counted as a good start, 90 s after boot and again at shutdown). delay-greeter-watch
+  # notes in /run/delay whether a login screen or a session is up; when it watches this boot and saw neither,
+  # the start does not count, so three such starts in a row still open the recovery environment.
+  if [[ -e /run/delay/login-watch && ! -e /run/delay/login-seen ]]; then
+    say "로그인 화면이 뜨지 않아 정상 부팅으로 기록하지 않습니다"; return 0
+  fi
   re_open rw || return 0
   [[ -d $RE_MNT/$RE_DIR ]] && env_set delay_boot_ok=1 delay_boot_tries=0
   sync; re_close
