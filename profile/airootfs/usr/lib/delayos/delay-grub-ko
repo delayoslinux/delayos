@@ -53,12 +53,23 @@ setup() {
     sed -i '/^if "\${bindir}\/\${GRUB_BTRFS_SCRIPT_CHECK/i [ -x '"$SELF"' ] \&\& '"$SELF"' snapshots "$grub_btrfs_directory/grub-btrfs.new" || true # DelayOS' "$f"
   fi
   # --migrate (pacman hook): an installed system whose boot menu was still written by 10_linux gets
-  # the Korean one now. Not in a chroot without a boot menu (ISO build), not on a booted snapshot.
-  if [[ ${1:-} == --migrate && -f /boot/grub/grub.cfg && -x $GRUBD/10_delayos ]] \
-     && grep -q '^### BEGIN /etc/grub.d/10_linux ###' /boot/grub/grub.cfg \
-     && ! grep -q 'systemd.volatile=overlay' /proc/cmdline 2>/dev/null \
-     && command -v grub-mkconfig >/dev/null; then
-    grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1 || true
+  # the Korean one now. Not in a chroot without a boot menu (ISO build), not on the live medium,
+  # not on a booted snapshot.
+  # The same for a boot menu written before the boot-failure counter moved into the DelayOS entries
+  # (45_delayos-recovery, function delay_boot_try): the old menu counted every start of GRUB, so
+  # choosing Windows three times opened "자동 복구". The new scripts arrive with the package, the menu
+  # only when it is written again. grub-mkconfig replaces grub.cfg only when the new file is valid
+  # (it writes grub.cfg.new and checks it), and a menu that is already current is left alone, so
+  # running this again changes nothing.
+  local cfg=/boot/grub/grub.cfg old=0
+  if [[ ${1:-} == --migrate && -f $cfg && -x $GRUBD/10_delayos && ! -d /run/archiso ]]; then
+    grep -q '^### BEGIN /etc/grub.d/10_linux ###' "$cfg" && old=1
+    if grep -q 'delay_boot_tries' "$cfg" && ! grep -q 'function delay_boot_try' "$cfg" \
+       && grep -q 'function delay_boot_try' "$GRUBD/45_delayos-recovery" 2>/dev/null; then old=1; fi
+    if (( old )) && ! grep -q 'systemd.volatile=overlay' /proc/cmdline 2>/dev/null \
+       && command -v grub-mkconfig >/dev/null; then
+      grub-mkconfig -o "$cfg" >/dev/null 2>&1 || true
+    fi
   fi
   return 0
 }

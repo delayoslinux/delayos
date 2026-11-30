@@ -71,6 +71,38 @@ _latency_cmdline() {
     return 0
 }
 
+# Hardware clock next to Windows (docs/bughunt/area-a.md, A12): Windows keeps it in local time, Linux
+# in UTC, so each system showed a clock 9 hours off after the other one had run. New installations
+# are set to local time by delay-postinstall; this does it once for a system installed before.
+#   - only when Windows is on this PC: its boot manager on the EFI partition, a Windows entry in the
+#     boot menu (os-prober), or the hidden Windows of "Windows 게임"
+#   - only when the clock is synchronised over the network right now: the hardware clock is then
+#     rewritten from a time that is known to be right, whichever system wrote it last. Otherwise
+#     nothing is changed and the next package update tries again.
+#   - once: the marker is written when the clock is in local time, so a later
+#     "timedatectl set-local-rtc 0" by the owner stays. Without Windows there is no marker and the
+#     check (three file tests) runs again with later updates, for a Windows that is installed later.
+_rtc_windows() {
+    [ -e /var/lib/delay/rtc-windows.done ] && return 0
+    [ -d /run/archiso ] && return 0
+    [ -d /run/systemd/system ] || return 0
+    command -v timedatectl >/dev/null 2>&1 || return 0
+    win=0
+    for d in /boot/efi /efi /boot; do
+        [ -e "$d/EFI/Microsoft/Boot/bootmgfw.efi" ] && win=1
+    done
+    grep -Eqi "^[[:space:]]*menuentry ['\"]Windows" /boot/grub/grub.cfg 2>/dev/null && win=1
+    grep -Eq "^WIN_PARTUUID=['\"]?[0-9A-Za-z]" /etc/delayos/winsetup.conf 2>/dev/null && win=1
+    [ $win = 1 ] || return 0
+    if [ "$(timedatectl show -p LocalRTC --value 2>/dev/null)" != yes ]; then
+        [ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null)" = yes ] || return 0
+        timedatectl set-local-rtc 1 >/dev/null 2>&1 || return 0
+        [ "$(timedatectl show -p LocalRTC --value 2>/dev/null)" = yes ] || return 0
+    fi
+    mkdir -p /var/lib/delay && : > /var/lib/delay/rtc-windows.done
+    return 0
+}
+
 post_install() {
     _diet
     _wine_fonts
@@ -92,6 +124,7 @@ post_upgrade() {
     _wine_fonts
     _tmp_fstab || true
     _latency_cmdline
+    _rtc_windows || true
     # new in diet round 2 (they start at the next boot anyway): the watch that removes unused
     # Flatpak runtimes, and the CUPS socket (cupsd itself only runs while it is used)
     if [ -d /run/systemd/system ]; then
