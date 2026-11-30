@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=DelayOS 자동 설치
+Comment=DelayOS 설치 도우미가 준비한 자동 설치의 진행 화면 (delay.autoinstall=1로 시작했을 때만)
+Exec=/usr/bin/python3 /usr/lib/delayos/autoinstall/delay-autoinstall-ui
+NoDisplay=true
+X-KDE-autostart-phase=2
+OnlyShowIn=KDE;

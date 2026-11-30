@@ -562,7 +562,8 @@ cmd_apply() {
     [[ -x /usr/lib/delayos/delay-medium ]] && /usr/lib/delayos/delay-medium stage "$r"
     CLEAN+=("/usr/lib/delayos/delay-medium unstage '$r'")
     if [[ -x $r/usr/local/bin/delay-postinstall ]]; then
-      in_root /usr/bin/env DELAYOS_SOFTWARE=recommended DELAYOS_WINGAMES=0 DELAYOS_CPUOPT=off /usr/local/bin/delay-postinstall \
+      # DELAYOS_SOFTWARE from the caller: delay-autoinstall passes the "최소" choice of DelayOS 설치 도우미
+      in_root /usr/bin/env DELAYOS_SOFTWARE="${DELAYOS_SOFTWARE:-recommended}" DELAYOS_WINGAMES=0 DELAYOS_CPUOPT=off /usr/local/bin/delay-postinstall \
         || warn "delay-postinstall이 오류를 보고했습니다"
     fi
     rm -rf "$r/tmp/delay-boot"

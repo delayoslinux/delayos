@@ -1,0 +1,16 @@
+# Installed system, first start after delay-autoinstall: delete the DELAYSETUP staging partition
+# and grow DelayOS into its space (then the hidden recovery partition). Enabled by delay-autoinstall
+# only; removes its own link when done. docs/windows-setup.md
+[Unit]
+Description=DelayOS: remove the setup partition left by the automatic installation
+ConditionPathExists=/etc/delayos/autoinstall.conf
+After=local-fs.target systemd-udev-settle.service
+Before=display-manager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/bin/delay-autoinstall finalize
+TimeoutStartSec=1800
+
+[Install]
+WantedBy=multi-user.target

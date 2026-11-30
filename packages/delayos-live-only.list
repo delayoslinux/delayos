@@ -9,3 +9,11 @@ etc/systemd/system/pacman-init.service.d/
 usr/lib/calamares/
 usr/local/bin/delay-postinstall
 usr/local/share/applications/calamares.desktop
+# Unattended installation from DelayOS 설치 도우미 (windows-setup/, docs/windows-setup.md). The live
+# image carries them into the installed system too, where only "delay-autoinstall finalize" runs once
+# (first start after the installation); unpackaged because nothing there needs updates of them.
+etc/systemd/system/delay-autoinstall.service
+etc/systemd/system/delay-autoinstall-finalize.service
+etc/xdg/autostart/org.delayos.AutoInstall.desktop
+usr/local/bin/delay-autoinstall
+usr/lib/delayos/autoinstall/

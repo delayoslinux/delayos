@@ -1,0 +1,18 @@
+# Live medium: unattended installation prepared by "DelayOS 설치 도우미" (Windows). Not enabled in the
+# image: the boot entry the Windows app makes passes systemd.wants=delay-autoinstall.service.
+# Runs only when the kernel command line has delay.autoinstall=1. docs/windows-setup.md
+[Unit]
+Description=DelayOS automatic installation (DelayOS 설치 도우미)
+ConditionKernelCommandLine=delay.autoinstall=1
+ConditionPathExists=/sys/firmware/efi
+After=local-fs.target systemd-udev-settle.service delay-firstboot.service
+Wants=systemd-udev-settle.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/bin/delay-autoinstall run
+StandardOutput=journal+console
+StandardError=journal+console
+
+[Install]
+WantedBy=multi-user.target
