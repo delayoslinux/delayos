@@ -196,7 +196,11 @@ def _make_icon_provider():
         def requestImage(self, name, size, requested):
             w = requested.width() if requested.width() > 0 else 32
             h = requested.height() if requested.height() > 0 else w
-            path = find_icon(name.split("?")[0]) or find_icon("application-x-executable")
+            # "?strict": no stand-in icon when the name is not found (the caller shows its own fallback)
+            strict = name.endswith("?strict")
+            path = find_icon(name.split("?")[0]) or (None if strict else find_icon("application-x-executable"))
+            if strict and not path:
+                return QImage()
             img = QImage()
             if path:
                 r = QImageReader(path)

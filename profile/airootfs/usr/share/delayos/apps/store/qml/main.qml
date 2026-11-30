@@ -249,6 +249,17 @@ Window {
         property var apps: []
         property bool showDev: false
         spacing: 12
+        // Not drawn while it is outside the scrolled view (plus a screen of margin): the home page holds
+        // 50+ cards and the scene graph drew all of them on every scroll frame (slow frames in the VM).
+        // Opacity 0 keeps the layout (a hidden item would collapse the Column) and the renderer skips it.
+        property Flickable fl: null
+        Component.onCompleted: { var p = parent; while (p && p.contentY === undefined) p = p.parent; fl = p }
+        readonly property bool inView: {
+            if (!fl || !fl.contentItem) return true
+            var top = cg.mapToItem(fl.contentItem, 0, 0).y
+            return top + cg.height > fl.contentY - fl.height && top < fl.contentY + 2 * fl.height
+        }
+        opacity: inView ? 1 : 0
         Repeater { model: cg.apps; AppCard { app: modelData; showDev: cg.showDev; width: Math.floor((cg.width - 36 - 6) / 4); onOpen: win.openApp(modelData) } }
     }
     // 둘러보기 grows by 40 cards while scrolling. One grid fed with apps.slice(0, shown) built every card
