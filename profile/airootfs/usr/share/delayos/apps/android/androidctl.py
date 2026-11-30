@@ -47,6 +47,8 @@ FDROID_API = "https://f-droid.org/api/v1/packages/"
 FDROID_REPO = "https://f-droid.org/repo/"
 FDROID_PKG = "org.fdroid.fdroid"
 FDROID_KEY = "37D2C98789D8311948394E3E41E7044E1DBA2E89"     # F-Droid release key (signs F-Droid.apk.asc)
+# that key, shipped with DelayOS (keys.openpgp.org, fingerprint checked when it was added): no key server at install time
+FDROID_KEYFILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fdroid-release-key.asc")
 
 
 def say(pct, text):
@@ -646,23 +648,34 @@ def _download(url, dest, label, lo=5, hi=55):
 
 
 def _gpg_ok(apk):
-    """Check F-Droid.apk against its detached signature. True = verified, False = failed, None = cannot check."""
-    if not shutil.which("gpg"):
-        return None
+    """Check F-Droid.apk against its detached signature (F-Droid.apk.asc) with the F-Droid release key that
+    ships with DelayOS (FDROID_KEYFILE, no key server). Fails closed: True only for a good signature made by
+    that key; anything else (no gpg, no .asc, a signature by any other key, an error) is False.
+    It used to answer "cannot check" when gpg or the key server could not be reached, and the APK was then
+    installed on the strength of HTTPS alone."""
+    import tempfile
+    sig = apk + ".asc"
     try:
-        urllib.request.urlretrieve(FDROID_APK + ".asc", apk + ".asc")
-        home = os.path.join(CACHE, "gnupg")
-        os.makedirs(home, mode=0o700, exist_ok=True)
-        key = os.path.join(CACHE, "fdroid-release.asc")
-        if not os.path.exists(key):
-            urllib.request.urlretrieve("https://keys.openpgp.org/vks/v1/by-fingerprint/" + FDROID_KEY, key)
-        env = dict(os.environ, GNUPGHOME=home)
-        subprocess.run(["gpg", "--batch", "--quiet", "--import", key], env=env, capture_output=True, timeout=30)
-        p = subprocess.run(["gpg", "--batch", "--status-fd", "1", "--verify", apk + ".asc", apk], env=env, capture_output=True,
-                           text=True, timeout=30)
-        return ("VALIDSIG" in p.stdout and FDROID_KEY in p.stdout)
+        if os.path.exists(sig):
+            os.unlink(sig)
+        _download(FDROID_APK + ".asc", sig, "F-Droid 서명", 56, 58)
+        with tempfile.TemporaryDirectory(prefix="fdroid-gpg-") as home:     # a fresh keyring: only our key in it
+            env = dict(os.environ, GNUPGHOME=home, LC_ALL="C")
+            subprocess.run(["gpg", "--batch", "--quiet", "--import", FDROID_KEYFILE], env=env, capture_output=True,
+                           timeout=30, check=True)
+            p = subprocess.run(["gpg", "--batch", "--status-fd", "1", "--verify", sig, apk], env=env,
+                               capture_output=True, text=True, timeout=60)
+        # [GNUPG:] VALIDSIG <signing key fpr> <date> ... <primary key fpr>: the last field names the key that owns
+        # the signing (sub)key; it must be F-Droid's release key
+        valid = [ln.split() for ln in p.stdout.splitlines() if ln.startswith("[GNUPG:] VALIDSIG ")]
+        return p.returncode == 0 and bool(valid) and all(v[-1].upper() == FDROID_KEY for v in valid)
     except Exception:
-        return None
+        return False
+    finally:
+        try:
+            os.unlink(sig)
+        except OSError:
+            pass
 
 
 def fdroid_install():
@@ -676,10 +689,9 @@ def fdroid_install():
     except Exception as e:
         say(100, "내려받지 못했습니다. 인터넷 연결을 확인하세요. (%s)" % e)
         return 1
-    ok = _gpg_ok(apk)
-    if ok is False:
+    if not _gpg_ok(apk):
         os.unlink(apk)
-        say(100, "F-Droid 파일의 서명이 맞지 않아 설치하지 않았습니다")
+        say(100, "F-Droid 파일의 서명을 확인하지 못해 설치하지 않았습니다. 인터넷 연결을 확인하고 다시 시도하세요.")
         return 1
     return install_files([apk], quiet=False)
 
