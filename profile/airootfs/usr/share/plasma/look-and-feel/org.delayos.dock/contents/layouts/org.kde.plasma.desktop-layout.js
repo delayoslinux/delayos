@@ -7,8 +7,8 @@ for (var i = 0; i < allDesktops.length; i++) {
     var d = allDesktops[i];
     d.wallpaperPlugin = "org.kde.image";
     d.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"];
-    d.writeConfig("Image", fileExists("/usr/share/wallpapers/DelayTide/metadata.json")
-                  ? "file:///usr/share/wallpapers/DelayTide/" : "file:///usr/share/wallpapers/DelayCurrent/");
+    d.writeConfig("Image", fileExists("/usr/share/wallpapers/DelaySilk/metadata.json")
+                  ? "file:///usr/share/wallpapers/DelaySilk/" : fileExists("/usr/share/wallpapers/DelayTide/metadata.json") ? "file:///usr/share/wallpapers/DelayTide/" : "file:///usr/share/wallpapers/DelayCurrent/");
     d.writeConfig("FillMode", 2);               // scaled and cropped
     d.currentConfigGroup = ["General"];
     d.writeConfig("arrangement", 0);            // columns, top-left first

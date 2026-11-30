@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "DelayOS"
+            }
+        ],
+        "Id": "DelaySilk",
+        "License": "CC-BY-SA-4.0",
+        "Name": "DelayOS Silk",
+        "Name[ko]": "DelayOS 실크"
+    }
+}

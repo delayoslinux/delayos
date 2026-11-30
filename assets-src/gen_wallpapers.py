@@ -223,6 +223,98 @@ def wp_tide(c, variant):
     layered_waves(c, TIDE_CURVES, TIDE_DARK if variant == 'dark' else TIDE_DAY)
 
 
+# ===========================================================================
+# FLOW / SILK / HALO — soft ribbons in the DelayOS accent (#4D6BFE). SILK is the default since round 13; FLOW and
+# HALO were the other drafts shown (CANDIDATES, not packaged)
+def ribbon(c, base, amp, freq, phase, thick, blur_r, col_a, col_b, opacity, rim=0.0, rim_col='#FFFFFF'):
+    """A soft horizontal ribbon: two related sine curves, coverage blurred for depth, colour from col_a
+    (left) to col_b (right), optional luminous top edge."""
+    u = c.u[0].astype(np.float64)
+    top = base + amp * np.sin(2 * math.pi * (freq * u + phase)) + amp * 0.35 * np.sin(2 * math.pi * (2.3 * freq * u + phase * 1.7))
+    th = thick * (0.65 + 0.35 * np.sin(2 * math.pi * (0.8 * freq * u + phase + 0.3)))
+    yt = (top * c.H).astype(F)[None, :]
+    yb = ((top + th) * c.H).astype(F)[None, :]
+    d = np.minimum(c.y - yt, yb - c.y)
+    cov = np.clip(d / F(2 * c.k) + 0.5, 0, 1).astype(F)
+    if blur_r:
+        cov = c.blur(cov, blur_r)
+    t = c.u.astype(F)
+    col = (hexc(col_a)[None, None, :] * (1 - t[..., None]) + hexc(col_b)[None, None, :] * t[..., None]).astype(F)
+    c.img += (col - c.img) * (cov * F(opacity))[..., None]
+    if rim:
+        r = np.exp(-np.abs(c.y - yt) / F(3.0 * c.k)) * np.clip((c.y - yt) / F(30 * c.k) + 1, 0, 1)
+        c.add(c.blur(r.astype(F), 2), rim_col, rim)
+
+
+FLOW = {
+    'dark': dict(bg=[(0, '#070B1C'), (0.55, '#0B1434'), (1, '#0E1A48')], glows=[(0.22, 0.18, 0.75, '#4D6BFE', 0.30), (0.86, 0.80, 0.60, '#7C5CFF', 0.22)],
+                 ribbons=[(0.46, 0.05, 0.55, 0.10, 0.16, 26, '#1E2D78', '#2C3E9E', 0.55, 0.00),
+                          (0.56, 0.045, 0.62, 0.42, 0.14, 14, '#2D44B8', '#4D6BFE', 0.60, 0.10),
+                          (0.66, 0.04, 0.48, 0.71, 0.13, 6, '#3F5CE8', '#6E86FF', 0.70, 0.16),
+                          (0.77, 0.035, 0.70, 0.20, 0.14, 2, '#5A75FF', '#8FA4FF', 0.75, 0.22)], vig=0.30),
+    'day': dict(bg=[(0, '#F5F7FF'), (0.55, '#EBEFFF'), (1, '#DEE5FF')], glows=[(0.22, 0.18, 0.75, '#FFFFFF', 0.55), (0.86, 0.80, 0.60, '#C9B8FF', 0.20)],
+                ribbons=[(0.46, 0.05, 0.55, 0.10, 0.16, 26, '#DCE3FF', '#D2DAFF', 0.60, 0.00),
+                         (0.56, 0.045, 0.62, 0.42, 0.14, 14, '#C2CEFF', '#AFC0FF', 0.60, 0.25),
+                         (0.66, 0.04, 0.48, 0.71, 0.13, 6, '#A3B5FF', '#8EA4FF', 0.65, 0.35),
+                         (0.77, 0.035, 0.70, 0.20, 0.14, 2, '#7D96FF', '#4D6BFE', 0.70, 0.45)], vig=0.05),
+}
+
+
+def wp_flow(c, variant):
+    p = FLOW[variant]
+    c.fill_bg(p['bg'])
+    for gx, gy, gr, gc, go in p['glows']:
+        c.glow(gx, gy, gr, gc, go, aspect=1.6)
+    for args in p['ribbons']:
+        ribbon(c, *args[:9], rim=args[9])
+    c.vignette(p['vig'])
+
+
+def wp_silk(c, variant):
+    """Diagonal silk folds: ribbons in a rotated frame with a sheen along their middle."""
+    dark = variant == 'dark'
+    c.fill_bg([(0, '#080C1E'), (1, '#111B4A')] if dark else [(0, '#F6F8FF'), (1, '#E2E8FF')])
+    c.glow(0.78, 0.15, 0.7, '#4D6BFE' if dark else '#FFFFFF', 0.28 if dark else 0.5, aspect=1.4)
+    a = math.radians(-24)
+    W, H = c.W, c.H
+    xs = (c.x - 0.5 * W) / H
+    ys = (c.y - 0.5 * H) / H
+    q = xs * math.cos(a) + ys * math.sin(a)          # along the folds
+    p = -xs * math.sin(a) + ys * math.cos(a)         # across
+    folds = [(0.10, 0.075, 1.1, 0.0, 0.11, 18, '#1F2E7E', '#9BB0FF', 0.55),
+             (0.24, 0.060, 1.4, 0.35, 0.09, 8, '#2F48C4', '#C9D4FF', 0.60),
+             (0.36, 0.050, 1.0, 0.70, 0.08, 3, '#4D6BFE', '#E4EAFF', 0.70)] if dark else \
+            [(0.10, 0.075, 1.1, 0.0, 0.11, 18, '#C9D3FF', '#FFFFFF', 0.60),
+             (0.24, 0.060, 1.4, 0.35, 0.09, 8, '#9FB2FF', '#FFFFFF', 0.60),
+             (0.36, 0.050, 1.0, 0.70, 0.08, 3, '#6F89FF', '#F2F5FF', 0.70)]
+    for off, amp, fr, ph, w, br, base, sheen, op in folds:
+        centre = off + amp * np.sin(2 * math.pi * (fr * q + ph))
+        width = w * (0.7 + 0.3 * np.cos(2 * math.pi * (0.7 * fr * q + ph)))
+        dd = np.abs(p - centre) / width
+        cov = np.clip((1 - dd) * F(width * H / (2 * c.k)), 0, 1).astype(F)
+        cov = c.blur(cov, br)
+        c.paint(cov, base, op)
+        sh = np.clip(1 - dd * 2.2, 0, 1).astype(F) ** 2
+        c.add(c.blur(sh, br + 6) * cov, sheen, 0.22 if dark else 0.35)
+    c.vignette(0.32 if dark else 0.05)
+
+
+def wp_halo(c, variant):
+    """A soft halo of light low on the screen with one luminous arc and a calm wave across the bottom."""
+    dark = variant == 'dark'
+    c.fill_bg([(0, '#05081A'), (0.6, '#0A1233'), (1, '#0D1840')] if dark else [(0, '#F7F8FF'), (0.6, '#ECF0FF'), (1, '#E0E7FF')])
+    c.glow(0.5, 1.05, 0.95, '#4D6BFE' if dark else '#AFC0FF', 0.55 if dark else 0.45, aspect=1.9)
+    c.glow(0.5, 1.0, 0.45, '#8DA2FF' if dark else '#FFFFFF', 0.35 if dark else 0.6, aspect=2.2)
+    # the arc: a thin ring segment, glowing
+    ring = c.sd_circle(0.5, 1.35, 0.92)
+    r = np.exp(-np.abs(ring) / F(2.2 * c.k)).astype(F) * np.clip(1.2 - np.abs(c.u - 0.5) * 2.2, 0, 1)
+    c.add(c.blur(r, 1.5), '#B9C7FF' if dark else '#6F89FF', 0.55 if dark else 0.35)
+    c.add(c.blur(r, 18), '#4D6BFE', 0.35 if dark else 0.15)
+    ribbon(c, 0.80, 0.025, 0.55, 0.15, 0.30, 22, '#13205A' if dark else '#D4DCFF', '#1B2C78' if dark else '#C6D1FF', 0.75)
+    ribbon(c, 0.86, 0.02, 0.70, 0.55, 0.30, 8, '#1A2A70' if dark else '#BFCBFF', '#23389A' if dark else '#AEBEFF', 0.85, rim=0.18 if dark else 0.4)
+    c.vignette(0.30 if dark else 0.05)
+
+
 # 1. PEAKS — pink/crimson mountains (installer background)
 def bell(u, c0, h, w, p=2.0):
     return h * np.exp(-np.abs((u - c0) / w) ** p)
@@ -633,8 +725,11 @@ WALLS = {
     'DelayStreaks': (wp_streaks, ('dark', 'day'), '빛줄기', 'Streaks'),
     'DelayTide': (wp_tide, ('dark', 'day'), '물결', 'Tide'),
     'DelayBloom': (wp_bloom, ('dark', 'day'), '불꽃', 'Bloom'),
+    'DelaySilk': (wp_silk, ('dark', 'day'), '실크', 'Silk'),
 }
 ORDER = list(WALLS)
+WIDE = {'DelaySilk'}     # packages that also ship 16:10 sizes
+CANDIDATES = {'DelayFlow': (wp_flow, ('dark', 'day')), 'DelayHalo': (wp_halo, ('dark', 'day'))}   # round 13 drafts (not shipped)
 PICTURES = {'Aurora': (wp_aurora, 'day'), 'Drift': (wp_drift, 'day'), 'Pebble': (wp_pebble, 'day'), 'Tide': (wp_tide, 'dark')}
 
 
@@ -652,21 +747,28 @@ def save_pkg(root, name, png=False):
                         "Name": "DelayOS %s" % en, "Name[ko]": "DelayOS %s" % ko}}
     with open(os.path.join(pkg, 'metadata.json'), 'w', encoding='utf-8', newline='\n') as f:
         json.dump(meta, f, ensure_ascii=False, indent=4); f.write('\n')
-    sizes = [(3840, 2160), (2560, 1440), (1920, 1080)]
+    # 16:9 and (for the newer packages) 16:10, each family drawn once at 4K and scaled down: Plasma's image
+    # wallpaper picks the size closest to the screen, so the decoded texture is never much larger than it
+    families = [[(3840, 2160), (2560, 1440), (1920, 1080)]]
+    if name in WIDE:
+        # 16:10 and the smaller laptop sizes too (Plasma scales the closest one to the screen)
+        families = [[(3840, 2160), (2560, 1440), (1920, 1080), (1366, 768)],
+                    [(2560, 1600), (1920, 1200), (1280, 800)]]
     for variant in variants:
         # KDE: contents/images = light/default, contents/images_dark = dark-scheme variant
         sub = 'images_dark' if (variant == 'dark' and len(variants) > 1) else 'images'
         d = os.path.join(pkg, 'contents', sub)
         os.makedirs(d, exist_ok=True)
-        cv = Canvas(3840, 2160)
-        fn(cv, variant)
-        for W, H in sizes:
-            im = cv.finish(None if W == 3840 else (W, H))
-            if png:
-                im.save(os.path.join(d, '%dx%d.png' % (W, H)), optimize=True)
-            else:
-                im.save(os.path.join(d, '%dx%d.jpg' % (W, H)), quality=93, subsampling=0, optimize=True)
-        del cv, im
+        for sizes in families:
+            cv = Canvas(*sizes[0])
+            fn(cv, variant)
+            for W, H in sizes:
+                im = cv.finish(None if W == sizes[0][0] else (W, H))
+                if png:
+                    im.save(os.path.join(d, '%dx%d.png' % (W, H)), optimize=True)
+                else:
+                    im.save(os.path.join(d, '%dx%d.jpg' % (W, H)), quality=93, subsampling=0, optimize=True)
+            del cv, im
         # 720p screenshot for the wallpaper chooser
         if variant == 'dark':
             render(fn, variant, 1920, 1080).resize((400, 225), Image.LANCZOS).save(os.path.join(pkg, 'contents', 'screenshot.png'))
@@ -694,7 +796,10 @@ def main():
         return
     names = args or ORDER
     for n in names:
-        save_pkg(root, n, png=(n == 'DelayTide'))
+        # PNG for the default wallpapers: plasmashell already has the PNG decoder loaded for its icons; a JPEG
+        # default loaded libjpeg + the Qt JPEG plugin into it as well (+0.6 MB PSS, measured), for no gain in
+        # memory (the image is decoded at the screen size either way)
+        save_pkg(root, n, png=(n in ('DelayTide', 'DelaySilk')))
 
 
 if __name__ == '__main__':
