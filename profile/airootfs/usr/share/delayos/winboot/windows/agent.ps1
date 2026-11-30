@@ -327,7 +327,7 @@ function Get-SteamLibs {
     $vdf = Join-Path $root 'steamapps\libraryfolders.vdf'
     if (Test-Path -LiteralPath $vdf) {
         foreach ($m in [regex]::Matches([IO.File]::ReadAllText($vdf, $Utf8), '"path"\s+"([^"]+)"')) {
-            $p = $m.Groups[1].Value -replace '\\', '\'
+            $p = $m.Groups[1].Value -replace '\\\\', '\'    # VDF writes one backslash as two ('\\' matched one: a no-op)
             if ($libs -notcontains $p) { $libs += $p }
         }
     }

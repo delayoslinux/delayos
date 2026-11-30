@@ -21,6 +21,8 @@ import os
 import pwd
 import re
 import shutil
+import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -116,7 +118,10 @@ class Mounted:
         for line in out.splitlines() if rc == 0 else []:
             tgt, _, opts = line.partition(" ")
             if not self.rw or "rw" in opts.split(","):
-                self.path = tgt.encode().decode("unicode_escape") if "\\x" in tgt else tgt
+                # findmnt -r writes a space as \x20 and leaves UTF-8 as it is: only the \xNN bytes are decoded
+                # ("unicode_escape" turned a Korean mount point such as "/run/media/u/새 볼륨" into mojibake)
+                self.path = os.fsdecode(re.sub(rb"\\x([0-9a-fA-F]{2})", lambda m: bytes([int(m.group(1), 16)]),
+                                               os.fsencode(tgt)))
                 return self.path
         os.makedirs(RUN, 0o700, exist_ok=True)
         self.tmp = tempfile.mkdtemp(dir=RUN)
@@ -344,8 +349,8 @@ def _copy_inventory(src_dir):
     for n in names:
         s, d = os.path.join(idir, n), os.path.join(wb.ICON_CACHE, n.lower())
         try:
-            sst = os.stat(s)
-            if sst.st_size > 512 * 1024:
+            sst = os.lstat(s)      # a regular file only: NTFS can hold symbolic links, and this runs as root
+            if not stat.S_ISREG(sst.st_mode) or sst.st_size > 512 * 1024:
                 continue
             keep.add(n.lower())
             if not os.path.exists(d) or os.stat(d).st_size != sst.st_size or os.stat(d).st_mtime < sst.st_mtime:
@@ -553,6 +558,16 @@ def main(argv):
         print(json.dumps({"ok": False, "code": "root", "error": "pkexec로 실행해야 합니다."}, ensure_ascii=False))
         return 1
     cmd = argv[0] if argv else ""
+    # One helper at a time. The login check ("disarm", then "status": NTFS probes and mounts, seconds) ran side by
+    # side with an "arm" from a game clicked meanwhile: the late disarm removed the request and BootNext that arm
+    # had just written (the PC then restarted into DelayOS), and status's private read-only mount of the ESP made
+    # arm's read-write mount fail. SIGTERM unwinds through Mounted.__exit__, so no mount stays behind in /run.
+    signal.signal(signal.SIGTERM, lambda *a: sys.exit(143))
+    if cmd in ("status", "install-helper", "arm", "disarm"):
+        import fcntl
+        os.makedirs(RUN, 0o700, exist_ok=True)
+        lock = open(RUN + "/lock", "w")
+        fcntl.flock(lock, fcntl.LOCK_EX)
     try:
         if cmd == "status":
             print(json.dumps(public(gather("--no-refresh" not in argv)), ensure_ascii=False))
