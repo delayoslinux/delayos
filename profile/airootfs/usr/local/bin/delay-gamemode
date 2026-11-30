@@ -68,10 +68,18 @@ anim_get() {
 }
 anim_off() {
   local v; v=$(anim_get)
+  # A saved value that is still there belongs to a gaming session that was never switched off (logged out or
+  # crashed while gaming, then switched on again before `status` put it back): that file holds the person's
+  # own speed, while kdeglobals still holds our 0. Saving the 0 over it left the desktop without animations
+  # for good after the next "off" (gaming -> log out -> log in -> 일반/게이밍 again).
+  if [[ -s $ANIMSAVE ]]; then
+    v=$(<"$ANIMSAVE"); [[ $v == default ]] && v=''
+  else
+    # also outside $XDG_RUNTIME_DIR: a session that ends while gaming (crash, power cut) must not leave
+    # the desktop without animations for good; `status` (asked by the top-bar pill at login) puts it back
+    mkdir -p "${ANIMSAVE%/*}" && echo "${v:-default}" > "$ANIMSAVE"
+  fi
   echo "anim=${v:-default}" >> "$STATE"
-  # also outside $XDG_RUNTIME_DIR: a session that ends while gaming (crash, power cut) must not leave
-  # the desktop without animations for good; `status` (asked by the top-bar pill at login) puts it back
-  mkdir -p "${ANIMSAVE%/*}" && echo "${v:-default}" > "$ANIMSAVE"
   kde_anim_write 0 || kwriteconfig6 --notify --file kdeglobals --group KDE --key AnimationDurationFactor 0 >/dev/null 2>&1
 }
 anim_restore() { # $1 = saved state
@@ -224,7 +232,21 @@ on() {
   mouse_flat &
   pkill -STOP -x DiscoverNotifier 2>/dev/null &
   wait
-  notify-send -a "게이밍" -i input-gaming "게이밍 모드 켜짐" "CPU와 GPU를 최고 성능으로 두고, 화면 효과와 백그라운드 작업을 잠시 멈췄어요." >/dev/null 2>&1 9>&- &
+  notify "게이밍 모드 켜짐" "CPU와 GPU를 최고 성능으로 두고, 화면 효과와 백그라운드 작업을 잠시 멈췄어요."
+}
+
+# One notification for the switch, replaced by the next one: 15 quick presses of Meta+G showed 15 bubbles.
+# notify-send -p prints the id, -r replaces that notification (a new one if it was closed meanwhile). The id is
+# kept next to the state file; the switch lock (fd 9, inherited by this job) orders the writers.
+NOTIFY_ID="$STATE.notify"
+notify() {
+  {
+    local id='' r=()
+    { read -r id < "$NOTIFY_ID"; } 2>/dev/null
+    [[ $id =~ ^[1-9][0-9]*$ ]] && r=(-r "$id")
+    id=$(notify-send -p "${r[@]}" -a "게이밍" -i input-gaming -h string:x-canonical-private-synchronous:delay-gaming "$1" "$2" 2>/dev/null) &&
+      [[ $id =~ ^[0-9]+$ ]] && echo "$id" > "$NOTIFY_ID"
+  } </dev/null >/dev/null 2>&1 &
 }
 
 off() {
@@ -247,7 +269,7 @@ off() {
   mouse_restore "$saved" &
   pkill -CONT -x DiscoverNotifier 2>/dev/null &
   wait
-  notify-send -a "게이밍" -i input-gaming "게이밍 모드 꺼짐" "전원 모드와 화면 효과를 원래대로 되돌렸어요." >/dev/null 2>&1 9>&- &
+  notify "게이밍 모드 꺼짐" "전원 모드와 화면 효과를 원래대로 되돌렸어요."
 }
 opt_get() { sed -n "s/\r$//; s/^$1=//p" "$OPTS" 2>/dev/null | tail -n1; }
 opt_set() {
