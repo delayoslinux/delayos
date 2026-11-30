@@ -32,8 +32,10 @@ class LaunchZoom {
     }
 
     windowAdded(w) {
-        if (this.duration <= 0 || effects.hasActiveFullScreenEffect) return;
-        if (!LaunchZoom.isAppWindow(w) || !w.visible) return;
+        // cheapest tests first: every popup, menu and tooltip of the shell also arrives here (each property
+        // read is a call into KWin), and those are never normal windows
+        if (this.duration <= 0 || !w.normalWindow) return;
+        if (effects.hasActiveFullScreenEffect || !LaunchZoom.isAppWindow(w) || !w.visible) return;
         if (effect.isGrabbed(w, Effect.WindowAddedGrabRole)) return;
         const c = effects.cursorPos;
         const area = effects.clientArea(KWin.FullScreenArea, w.screen, effects.currentDesktop);

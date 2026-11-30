@@ -7,6 +7,19 @@ import "../controls"
 // 시스템 › 디스플레이 (kscreen-doctor, KWin night light, PowerDevil brightness)
 SPage {
     id: pg
+    // brightness while dragging: one backend write at a time, the newest value next (single writer; the slider
+    // itself already sends at most one value per 30 ms)
+    property bool brightBusy: false
+    property var brightNext: null
+    function setBright(v) {
+        if (brightBusy) { brightNext = v; return }
+        brightBusy = true
+        win.call("sb.display.set_brightness", [v], function() {
+            pg.brightBusy = false
+            var n = pg.brightNext; pg.brightNext = null
+            if (n !== null) pg.setBright(n)
+        })
+    }
     property var outs: []
     property int sel: 0
     readonly property var o: outs.length > sel ? outs[sel] : null
@@ -47,7 +60,8 @@ SPage {
         key: "d-bright"; icon: "g:sun"; title: "밝기"; subtitle: pg.bright.available ? "기본 제공 디스플레이의 밝기" : "이 디스플레이는 밝기 조절을 지원하지 않습니다"
         enabled: pg.bright.available
         SSlider { value: pg.bright.value
-            onCommitted: (v) => { pg.bright = Object.assign({}, pg.bright, { value: v }); win.call("sb.display.set_brightness", [v]) } }
+            onMoved: (v) => pg.setBright(v)
+            onCommitted: (v) => { pg.bright = Object.assign({}, pg.bright, { value: v }); pg.setBright(v) } }
     }
     SRow {
         key: "d-night"; icon: "g:moon"; title: "야간 모드"; subtitle: "저녁에 화면 색을 따뜻하게 만들어 잠들기 쉽게 합니다"

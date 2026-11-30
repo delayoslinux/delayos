@@ -19,12 +19,26 @@ Item {
     signal moved(real value)      // while dragging (if live)
     signal committed(real value)  // on release
     function sync() { _hasPend = false }
-    onValueChanged: if (!ma.pressed) _hasPend = false
+    // after a drag: the backend's answers to earlier writes are ignored until it reports the value that was
+    // let go (or 600 ms passed), so the knob does not jump back to a stale position
+    onValueChanged: if (!ma.pressed && _hasPend && Math.abs(value - _pend) <= Math.max(stepSize, Math.abs(to - from) * 0.011)) _hasPend = false
+    Timer { id: settle; interval: 600; onTriggered: if (!ma.pressed) root._hasPend = false }
     implicitWidth: 284
     implicitHeight: 22
     opacity: enabled ? 1 : 0.45
     readonly property real pos: to > from || to < from ? Math.max(0, Math.min(1, (shown - from) / (to - from))) : 0
     readonly property int k: 18
+    // The knob and fill follow the pointer from the local value (`shown`); the page's `moved` handler (a backend
+    // write) gets at most one call per 30 ms with the newest value, the last one always on release: a fast drag
+    // no longer queues dozens of stale writes in the backend pool.
+    property real _lastSent: NaN
+    function _emit() {
+        if (tick.running) return
+        if (root._pend !== root._lastSent) { root._lastSent = root._pend; root.moved(root._pend) }
+        tick.start()
+    }
+    Timer { id: tick; interval: 30; onTriggered: if (root._pend !== root._lastSent) { root._lastSent = root._pend; root.moved(root._pend) } }
+    Timer { id: wheelDone; interval: 200; onTriggered: root.committed(root.shown) }
 
     Rectangle {
         anchors.verticalCenter: parent.verticalCenter
@@ -45,10 +59,10 @@ Item {
             anchors.centerIn: parent
             width: d; height: d; radius: d / 2
             color: Theme.accent
-            Behavior on width { NumberAnimation { duration: (Theme.ms ? Theme.ms(90) : 90) } }
+            Behavior on width { enabled: !ma.pressed; NumberAnimation { duration: (Theme.ms ? Theme.ms(90) : 90) } }
         }
     }
-    // value bubble over the knob while dragging: fades and grows in from the knob (opacity / scale only)
+    // value bubble over the knob while the pointer is down
     property var format: null        // function(value) -> text; default: the value (ranges of 10 or more) or %
     Rectangle {
         id: bubble
@@ -59,12 +73,7 @@ Item {
         y: knob.y - height - 6
         z: 2
         color: Theme.dark ? "#ECEBEE" : "#1E2129"
-        opacity: ma.pressed ? 1 : 0
-        scale: ma.pressed ? 1 : 0.8
-        transformOrigin: Item.Bottom
-        visible: opacity > 0
-        Behavior on opacity { NumberAnimation { duration: Theme.fastMs; easing.type: Easing.OutCubic } }
-        Behavior on scale { NumberAnimation { duration: Theme.fastMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSpring } }
+        visible: ma.pressed               // on and off at once: nothing animates while dragging
         SText {
             id: bubbleText
             anchors.centerIn: parent
@@ -86,17 +95,17 @@ Item {
             var v = root.from + p * (root.to - root.from)
             if (root.stepSize > 0) v = Math.round(v / root.stepSize) * root.stepSize
             root._pend = v; root._hasPend = true
-            if (root.live) root.moved(v)
+            if (root.live) root._emit()
         }
         onPressed: (m) => upd(m.x - 4)
         onPositionChanged: (m) => { if (pressed) upd(m.x - 4) }
-        onReleased: root.committed(root.shown)
+        onReleased: { tick.stop(); root._emit(); root.committed(root.shown); settle.restart() }
         onWheel: (w) => {
             var st = root.stepSize > 0 ? root.stepSize : (root.to - root.from) / 20
             var lo = Math.min(root.from, root.to), hi = Math.max(root.from, root.to)
             var v = Math.max(lo, Math.min(hi, root.shown + (w.angleDelta.y > 0 ? st : -st)))
             root._pend = v; root._hasPend = true
-            root.moved(v); root.committed(v)
+            root._emit(); wheelDone.restart(); settle.restart()
         }
     }
 }

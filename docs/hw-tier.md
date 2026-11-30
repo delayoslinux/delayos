@@ -156,6 +156,12 @@ KWin·Plasma·앱이 바로 따릅니다. 셸의 불투명 유리는 `Theme.perf
 - potato 등급에서는 최소가 이미 그 PC의 기본과 같아 더 줄지 않습니다. 이 구성의 바닥은 약 640–650 MB이고(위 "남은 것과 바닥"),
   남은 큰 몫은 kwin_wayland(llvmpipe 224–232 MB)와 plasmashell(161–163 MB)입니다.
 - 확인 카드의 숫자는 8 GB 측정값(약 620 MB, `DelayUI/PerfModes.js`의 `minimalMb`)입니다.
-- "Lite 세션"(sway, `delay-lite.desktop`)은 최소 모드로 쓸 수 없습니다: 로그아웃이 필요하고 DelayOS 셸(제어 센터, 독, 한국어
-  메뉴)이 없습니다. 게다가 이 potato VM(3D 없음)에서는 세션이 시작 직후 끝나 측정하지 못했습니다(SDDM 로그:
-  `delay-lowmem-session` 시작 → 같은 초에 세션 닫힘). 따로 고칠 문제로 남깁니다.
+- "Lite 세션"(sway, `delay-lite.desktop`)은 최소 모드 대신 쓸 수 없습니다: 로그아웃이 필요하고 DelayOS 셸(제어 센터, 독,
+  한국어 메뉴)이 없습니다. 대신 메모리가 가장 적은 길입니다: potato VM에서 대기 **157 / 163 MB** PSS(sway 18, Xwayland 31,
+  nm-applet 31, fcitx5 22 MB 등).
+- 고친 것: GPU 가속이 없는 PC(`/run/delay/render` = software: 3D 없는 VM, 드라이버 없는 카드)에서 Lite 세션이 시작한 그 초에
+  끝나 로그인 화면으로 돌아갔습니다(wlroots: "EGL_NOT_INITIALIZED … Failed to create renderer"). 3D가 켜진 VM에서만 시험되어
+  있었습니다. `delay-lowmem-session`이 그런 PC에서 `WLR_RENDERER=pixman`(CPU 렌더러)을 쓰고, 그래도 sway가 5초 안에
+  오류로 끝나면 pixman으로 한 번 더 시작합니다. 또 `sway-lite.conf`의 배경 경로가 없는 `.jpg`여서 매번 설정 오류 막대(swaynag,
+  11 MB)가 떴습니다: DelaySilk의 `.png`로.
+

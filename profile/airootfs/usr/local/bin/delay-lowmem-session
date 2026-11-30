@@ -2,4 +2,20 @@
 # Low-memory session: sway + waybar, same colours/wallpaper, ~120 MB idle.
 export XDG_CURRENT_DESKTOP=sway
 export MOZ_ENABLE_WAYLAND=1
-exec sway --config /etc/delay/sway-lite.conf
+# No usable GPU (delay-render-detect wrote "software": a VM without 3D, no driver for the card, a broken
+# driver): wlroots' GL and Vulkan renderers cannot start there ("EGL_NOT_INITIALIZED ... Failed to create
+# renderer") and sway exited in the same second, back to the login screen. Its CPU renderer (pixman) works
+# everywhere; on a PC without a GPU it is also cheaper than llvmpipe.
+if [[ -z ${WLR_RENDERER:-} && $(cat /run/delay/render 2>/dev/null) == software ]]; then
+  export WLR_RENDERER=pixman
+fi
+start=$SECONDS
+sway --config /etc/delay/sway-lite.conf
+rc=$?
+# the render check did not catch it (no /run/delay/render yet, a GPU that fails only in wlroots):
+# sway gave up at start with an error -> once more on the CPU renderer
+if (( rc != 0 && SECONDS - start < 5 )) && [[ ${WLR_RENDERER:-} != pixman ]]; then
+  export WLR_RENDERER=pixman
+  exec sway --config /etc/delay/sway-lite.conf
+fi
+exit $rc

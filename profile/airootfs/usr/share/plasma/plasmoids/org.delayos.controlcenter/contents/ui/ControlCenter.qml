@@ -269,13 +269,39 @@ PopupWindow {
         id: sc
         property string title
         property string valueText
-        property real value: 0          // 0..1
+        property real value: 0          // 0..1, from the backend
         property string glyph
-        signal moved(real v)
+        signal moved(real v)            // backend write: at most one per 30 ms, the last value always
         signal glyphClicked()
         signal titleClicked()
         width: 322
         height: 75
+
+        // Drag, wheel and keys only move a local value: the fill, the bubble and the % follow it in the frame
+        // after the input, 1:1, with no animation. The backend value (a round trip through PowerDevil or
+        // PulseAudio, and its change notices) is ignored while the local value is held, and taken again once
+        // the backend has caught up (or 500 ms after the last input).
+        property real local: 0
+        property bool holding: false
+        readonly property real shown: holding ? local : value
+        readonly property string shownText: holding ? Math.round(local * 100) + "%" : valueText
+        property real _sent: -1
+        function setLocal(v) {
+            local = Math.max(0, Math.min(1, v))
+            holding = true
+            release.stop()
+            if (!writer.running) { _send(); writer.start() }      // leading edge at once, then one per tick
+        }
+        function _send() { if (Math.abs(local - _sent) > 0.0005) { _sent = local; sc.moved(local) } }
+        function finish() { _send(); writer.stop(); release.restart() }
+        // single writer: one backend write per tick with the newest value; nothing is queued
+        Timer { id: writer; interval: 30; repeat: true; onTriggered: { sc._send(); if (!trackMouse.pressed) { stop(); sc.finish() } } }
+        Timer { id: release; interval: 500; onTriggered: { sc.holding = false; sc._sent = -1 } }
+        onValueChanged: if (holding && !trackMouse.pressed && !writer.running && Math.abs(value - local) < 0.011) { release.stop(); holding = false; _sent = -1 }
+        Keys.onLeftPressed: setLocal(shown - 0.05)
+        Keys.onRightPressed: setLocal(shown + 0.05)
+        Keys.onReleased: event => { if (event.key === Qt.Key_Left || event.key === Qt.Key_Right) finish() }
+        Keys.onEscapePressed: { if (cc.pending !== "") cc.pending = ""; else cc.close() }
         Text {
             x: 12; y: 12
             text: sc.title
@@ -289,7 +315,7 @@ PopupWindow {
             anchors.right: parent.right
             anchors.rightMargin: 12
             y: 13
-            text: sc.valueText
+            text: sc.shownText
             font.family: Theme.font
             font.pixelSize: 12
             color: Theme.text2
@@ -306,7 +332,7 @@ PopupWindow {
                 id: fill
                 height: parent.height
                 radius: 14
-                width: Math.max(28, Math.round(sc.value * parent.width))
+                width: Math.max(28, Math.round(sc.shown * parent.width))
                 color: "#ECEBEE"
             }
             Glyph {
@@ -316,26 +342,22 @@ PopupWindow {
                 size: 14
                 color: "#3A3D45"
             }
-            // value bubble over the end of the fill while dragging: fades and grows in (opacity / scale),
-            // follows the finger with x only
+            // value bubble over the end of the fill while the pointer is down: on and off at once (no fade or spring
+            // while dragging), follows the pointer with x only
             Rectangle {
                 id: bubble
-                readonly property real endX: Math.max(28, Math.round(sc.value * track.width))
+                readonly property real endX: Math.max(28, Math.round(sc.shown * track.width))
                 width: Math.max(38, bubbleText.implicitWidth + 16)
                 height: 22
                 radius: height / 2
                 y: -height - 6
                 x: Math.max(-6, Math.min(track.width - width + 6, endX - width / 2))
                 color: Theme.dark ? "#ECEBEE" : "#1E2129"
-                opacity: trackMouse.pressed ? 1 : 0
-                scale: trackMouse.pressed ? 1 : 0.8
-                transformOrigin: Item.Bottom
-                Behavior on opacity { id: inst3; NumberAnimation { duration: inst3.targetValue > 0 ? 0 : Theme.fastMs } }   // on at once, fades out
-                Behavior on scale { NumberAnimation { duration: Theme.fastMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSpring } }
+                visible: trackMouse.pressed
                 Text {
                     id: bubbleText
                     anchors.centerIn: parent
-                    text: Math.round(sc.value * 100)
+                    text: Math.round(sc.shown * 100)
                     font.family: Theme.font
                     font.pixelSize: 12
                     font.weight: Font.DemiBold
@@ -346,13 +368,18 @@ PopupWindow {
                 id: trackMouse
                 anchors.fill: parent
                 preventStealing: true
-                function upd(mx) { sc.moved(Math.max(0, Math.min(1, mx / width))) }
+                property bool glyphPress: false
                 onPressed: mouse => {
-                    if (mouse.x < 28 && sc.value * width <= 28) { sc.glyphClicked(); return }
-                    upd(mouse.x)
+                    glyphPress = mouse.x < 28 && sc.shown * width <= 28
+                    if (glyphPress) { sc.glyphClicked(); return }
+                    sc.forceActiveFocus()
+                    sc.setLocal(mouse.x / width)
                 }
-                onPositionChanged: mouse => { if (pressed) upd(mouse.x) }
-                onWheel: wheel => sc.moved(Math.max(0, Math.min(1, sc.value + (wheel.angleDelta.y > 0 ? 0.05 : -0.05))))
+                onPositionChanged: mouse => { if (pressed && !glyphPress) sc.setLocal(mouse.x / width) }
+                onReleased: if (!glyphPress) sc.finish()
+                onCanceled: if (!glyphPress) sc.finish()
+                // wheel: a notch is 5 %, smooth (touchpad) scrolling moves in proportion
+                onWheel: wheel => sc.setLocal(sc.shown + wheel.angleDelta.y / 120 * 0.05)
             }
         }
     }

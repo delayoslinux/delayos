@@ -95,6 +95,11 @@ Item {
         color: pill.gaming ? (mouse.pressed ? Qt.darker(Theme.accent, 1.12) : (mouse.containsMouse ? Qt.lighter(Theme.accent, 1.08) : Theme.accent))
                            : (pill.dark ? Qt.rgba(1, 1, 1, mouse.pressed ? 0.16 : (mouse.containsMouse ? 0.14 : 0.10))
                                         : Qt.rgba(0, 0, 0, mouse.containsMouse ? 0.10 : 0.07))
+        // off: an outlined, quieter pill; on: the filled accent pill
+        border.width: pill.gaming ? 0 : 1
+        border.color: pill.dark ? Qt.rgba(1, 1, 1, 0.22) : Qt.rgba(0, 0, 0, 0.18)
+        Accessible.role: Accessible.Button
+        Accessible.name: pill.gaming ? "게이밍 모드 켜짐, 누르면 끔" : "게이밍 모드 꺼짐, 누르면 켬"
         // switching on/off cross-fades the fill; a press dips the pill (colour + scale only)
         Behavior on color { ColorAnimation { duration: Theme.ms(180); easing.type: Easing.OutCubic } }
         scale: mouse.pressed ? 0.94 : 1
@@ -111,11 +116,12 @@ Item {
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: "게이밍"
+                // a toggle button: the label says the state, so the pill is never read as "the mode is 게이밍"
+                text: pill.gaming ? "게이밍 켬" : "게이밍 끔"
                 font.family: Theme.font
                 font.pixelSize: Theme.fsBody
                 font.weight: Font.DemiBold
-                color: pill.gaming ? Theme.textOnAccent : (pill.dark ? "#F2F3F5" : "#1B1D22")
+                color: pill.gaming ? Theme.textOnAccent : (pill.dark ? "#B4B8C0" : "#5A606B")
             }
         }
         MouseArea {
