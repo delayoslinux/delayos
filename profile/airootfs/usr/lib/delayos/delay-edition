@@ -154,16 +154,18 @@ cmd_restore() {
   online || { echo "인터넷에 연결되어 있지 않습니다. 연결한 뒤 다시 시도하세요." >&2; return 3; }
   echo ":: 패키지 목록을 받는 중"
   "${PACMAN[@]}" -Sy || return $?
+  # root (pkexec): a private temp file, never a guessable /tmp name (was /tmp/delay-edition.want.$$)
+  local wantf; wantf=$(mktemp) || return 1
   {
     [[ -s $REMOVED ]] && cat "$REMOVED"
     list_remove
     [[ -s $MEDIUM_LIST ]] && sed -e 's/\r$//' -e 's/#.*//' -e '/^[[:space:]]*$/d' "$MEDIUM_LIST" | awk '$2 != "nvidia" { print $1 }'
-  } | sort -u > /tmp/delay-edition.want.$$
+  } | sort -u > "$wantf"
   while read -r n; do
     installed "$n" && continue
     if pacman -Si "$n" >/dev/null 2>&1; then want+=("$n"); else skipped+=("$n"); fi
-  done < /tmp/delay-edition.want.$$
-  rm -f /tmp/delay-edition.want.$$
+  done < "$wantf"
+  rm -f "$wantf"
   (( ${#skipped[@]} )) && echo ":: 저장소에 없어 건너뜀: ${skipped[*]}"
   if (( ${#want[@]} )); then
     echo ":: ${#want[@]}개 패키지를 설치합니다"

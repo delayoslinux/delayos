@@ -97,7 +97,8 @@ cfg_edit() { # file
       if (cur != "") flush(cur)
       for (i = 1; i <= n; i++) { k = order[i]; g = substr(k, 1, index(k, "\t") - 1)
         if (!(g in seen) && val[k] != NONE && !(k in done)) { if (!(g in hdr)) { print ""; print g; hdr[g] = 1 } print substr(k, length(g) + 2) "=" val[k]; done[k] = 1 } }
-    }' /dev/stdin "$f" > "$tmp" && chmod --reference="$f" "$tmp" 2>/dev/null; mv -f "$tmp" "$f"
+    }' /dev/stdin "$f" > "$tmp" || { rm -f "$tmp"; return 1; }   # a failed write (disk full) never replaces the file
+  chmod --reference="$f" "$tmp" 2>/dev/null; mv -f "$tmp" "$f"
 }
 # KConfig's change notice (what kwriteconfig6 --notify sends): org.kde.kconfig.notify ConfigChanged on /<file>
 cfg_notify() { # file group key...

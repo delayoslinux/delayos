@@ -151,6 +151,12 @@ cmd_install() {
   (( n )) || die "$p: files.list matches nothing in $TREE"
   # the directories other packages own with special modes
   [[ -d $dest/etc/sudoers.d ]] && chmod 750 "$dest/etc/sudoers.d"
+  # polkit owns its rules directories as 0750 root:polkitd (fixed GID 102, polkit's sysusers.d): the same
+  # here, or every install/upgrade printed "directory permissions/ownership differ on /etc/polkit-1/rules.d/"
+  local pd
+  for pd in "$dest/etc/polkit-1/rules.d" "$dest/usr/share/polkit-1/rules.d"; do
+    [[ -d $pd ]] && { chmod 750 "$pd"; chown 0:102 "$pd" 2>/dev/null || true; }
+  done
   # ship Python bytecode: /usr is not writable for users, they could never cache it themselves.
   # checked-hash stays valid whatever happens to file times; 70-delay-pycache.hook redoes it
   # when Python itself is upgraded.

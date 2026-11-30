@@ -44,8 +44,9 @@ sysctl -q kernel.perf_event_paranoid=-1 kernel.kptr_restrict=0 || true
 # ---- which branch-stack event works on this CPU
 VENDOR=$(awk -F': ' '/^vendor_id/{print $2; exit}' /proc/cpuinfo)
 MODEL=$(awk -F': ' '/^model name/{print $2; exit}' /proc/cpuinfo)
-try() { perf record -q -o /tmp/delay-kprofile-probe.data -a "$@" -- sleep 1 >/dev/null 2>&1 && \
-        perf script -i /tmp/delay-kprofile-probe.data -F brstack 2>/dev/null | grep -q '0x[0-9a-f]*/0x'; }
+PROBE=$(mktemp /tmp/delay-kprofile.XXXXXX) || fail "임시 파일을 만들지 못했습니다"
+try() { perf record -q -o "$PROBE" -a "$@" -- sleep 1 >/dev/null 2>&1 && \
+        perf script -i "$PROBE" -F brstack 2>/dev/null | grep -q '0x[0-9a-f]*/0x'; }
 EVENT=()
 case $VENDOR in
   AuthenticAMD)
@@ -62,7 +63,7 @@ case $VENDOR in
       if try "${cand[@]}"; then EVENT=("${cand[@]}"); break; fi
     done ;;
 esac
-rm -f /tmp/delay-kprofile-probe.data
+rm -f "$PROBE"
 if [[ ${#EVENT[@]} -eq 0 ]]; then
   if grep -qi hypervisor /proc/cpuinfo; then
     fail "가상 머신에서는 분기 기록(LBR)을 쓸 수 없습니다. 실제 PC에서 실행해 주세요."

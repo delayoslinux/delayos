@@ -46,7 +46,9 @@ esac
 
 valid_pkgs() {
   [[ $# -gt 0 ]] || { echo "no packages" >&2; exit 2; }
-  for p in "$@"; do [[ "$p" =~ ^[a-z0-9@._+-]+$ ]] || { echo "invalid package: $p" >&2; exit 2; }; done
+  # Arch package names never start with "-" or ".": without that rule "-dd", "--asdeps", "--dbonly" or
+  # "--noscriptlet" passed the check and reached pacman as options (they change what the root pacman does)
+  for p in "$@"; do [[ "$p" =~ ^[a-z0-9@_+][a-z0-9@._+-]*$ && ${#p} -le 128 ]] || { echo "invalid package: $p" >&2; exit 2; }; done
 }
 
 PACMAN=(pacman --noconfirm --noprogressbar --color never)

@@ -742,7 +742,10 @@ re_create() { # $1 mount point or device of the system  $2 image dir
     die 3 "시스템 파티션에 빈 공간이 모자라 복구 파티션을 만들지 않습니다"
   fi
   sync
-  sfdisk -d "$disk" > "/tmp/delay-ptable-$(basename "$disk").bak" 2>/dev/null
+  # the table to put back if the change fails, in a private file: a fixed /tmp name can be planted by any
+  # user (with fs.protected_regular root's ">" then fails and the planted table was written to the disk)
+  local ptbak; ptbak=$(mktemp /tmp/delay-ptable.XXXXXX) || die 3 "임시 파일을 만들지 못했습니다"
+  sfdisk -d "$disk" > "$ptbak" 2>/dev/null
   if ! echo ", $(( new_b / ss ))" | sfdisk -q --no-reread --no-tell-kernel "${busy[@]}" -N "$n" "$disk" >/dev/null 2>&1; then
     btrfs filesystem resize max "$mp" >/dev/null 2>&1
     [[ -n $tmpmp ]] && { umount "$tmpmp"; rmdir "$tmpmp"; }
@@ -750,7 +753,7 @@ re_create() { # $1 mount point or device of the system  $2 image dir
   fi
   if ! echo "$(( re_start_b / ss )), $(( re_len_b / ss )), L" | sfdisk -q --no-reread --no-tell-kernel --force --append "$disk" >/dev/null 2>&1; then
     warn "새 파티션을 만들지 못했습니다: 파티션 표를 되돌립니다"
-    sfdisk -q --no-reread --no-tell-kernel --force "$disk" < "/tmp/delay-ptable-$(basename "$disk").bak" >/dev/null 2>&1
+    sfdisk -q --no-reread --no-tell-kernel --force "$disk" < "$ptbak" >/dev/null 2>&1
     partx -u "$disk" 2>/dev/null; btrfs filesystem resize max "$mp" >/dev/null 2>&1
     [[ -n $tmpmp ]] && { umount "$tmpmp"; rmdir "$tmpmp"; }
     die 3 "복구 파티션을 만들지 못했습니다"

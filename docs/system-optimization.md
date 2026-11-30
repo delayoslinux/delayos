@@ -169,7 +169,7 @@ scx_lavd는 nice/SCHED_IDLE을 거의 반영하지 않고(지연 민감도로 �
 | `vm.vfs_cache_pressure` | 50 | |
 | dirty | `dirty_ratio=10`, `dirty_background_ratio=3`, 느린 장치는 장치별 256/16 MB 상한 | 게임 에셋 쓰기(설치·패치)가 한 번에 몰리지 않음. 바이트 기준 값은 NVMe의 쓰기 버스트를 막아 넣지 않음 |
 | THP | always + `defer+madvise` + `max_ptes_none=409` | 라운드 6: 할당이 많은 작업 3–25 % 빠름 |
-| MGLRU | 켜짐, `min_ttl_ms=1000` | 라운드 4 |
+| MGLRU | 켜짐, `min_ttl_ms=1000`(RAM 1.5 GB 이상, 부팅 뒤 `delay-hwtier`가 설정; 그 아래는 0) | 라운드 4. 2026-12-01: tmpfiles로 부팅 초부터 1000이던 것이 512 MB PC에서 부팅 중 OOM(검은 화면)을 일으켜 옮김(docs/bughunt/area-d.md D-1) |
 | compaction | `compaction_proactiveness=0`, `watermark_boost_factor=0` | 게임 중 백그라운드 압축 없음 |
 | KSM | 꺼짐(`run=0`) | 게임 메모리를 훑지 않음 |
 | hugetlbfs | 커널에 있음, 예약 없음 | 쓰는 게임이 없음; 예약은 RAM을 묶어 둠 |
@@ -227,7 +227,7 @@ read-ahead, mq-deadline, 1 GiB 파일, 캐시 비우고 3회 번갈아(VM 디스
 |---|---|---|
 | 동기화 | ntsync 모듈 + `/dev/ntsync` 0666, `PROTON_USE_NTSYNC=1`, 대체로 `WINEFSYNC=1`(futex_waitv) | 유지 |
 | 큰 주소 공간(LAA) | Proton은 기본으로 강제 | **넣지 않음**: `WINE_LARGE_ADDRESS_AWARE`는 Arch `wine-staging` 11.23에 없는 변수(바이너리에서 문자열을 찾지 못함) |
-| fd/메모리 잠금 한도 | nofile 1048576, memlock 무제한 | 유지 |
+| fd/메모리 잠금 한도 | nofile: 시스템 서비스 2048:2097152, 데스크톱에서 시작한 앱 1024:1048576(systemd 사용자 관리자 기본값; Wine/Proton은 시작할 때 소프트 한도를 하드 한도까지 올림(ntdll `set_max_limit`)), TTY 로그인 1048576(`limits.d`). memlock 무제한 | 유지 (2026-12-01 bughunt D: `/etc/systemd/system.conf.d/10-delay.conf`의 `DefaultLimitNOFILE=1048576`은 파일 이름 순서 때문에 한 번도 적용되지 않았던 줄이라 지움, 실제 값은 그대로) |
 | DXVK/VKD3D | Proton 내장 값(GPL), async 포크 없음 | 유지 (안티치트) |
 | X3D 토폴로지 | GameMode `pin_cores` | `WINE_CPU_TOPOLOGY`로 강제하지 않음(게임마다 다름) |
 | Steam | 기본 호환 도구 자동 설정, 셰이더 사전 처리 스레드 | 유지 |

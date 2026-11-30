@@ -96,8 +96,12 @@ elif (( RAM_MB <= 16896 )) || [[ $GPU_KIND != dgpu ]]; then
 fi
 REASON=${REASON%, }    # no subshells: this runs in front of the login screen
 want=""
-if [[ -r /etc/delay/hwtier.conf ]]; then while IFS== read -r k v; do [[ $k == TIER ]] && want=$v; done < /etc/delay/hwtier.conf; fi
-for a in $(</proc/cmdline); do [[ $a == delay.tier=* ]] && want=${a#delay.tier=}; done
+# TIER=low, TIER="low" or TIER=low with trailing blanks or CR (an editor on Windows) all count
+if [[ -r /etc/delay/hwtier.conf ]]; then
+  while IFS='=' read -r k v; do k=${k//[[:space:]]/}; v=${v//[[:space:]]/}; v=${v//\"/}; v=${v//\'/}; [[ $k == TIER ]] && want=$v; done < /etc/delay/hwtier.conf
+fi
+read -ra cmdline < /proc/cmdline    # words without pathname expansion (a "*" on the command line)
+for a in "${cmdline[@]}"; do [[ $a == delay.tier=* ]] && want=${a#delay.tier=}; done
 case $want in potato|low|mid|high) TIER=$want REASON="override ($want)" ;; esac
 
 env_text() {
@@ -183,6 +187,15 @@ Persistent=false"
 done
 # only when a drop-in really changed (a tier change): a reload costs a few hundred ms on a slow PC
 (( CHANGED )) && [[ -d /run/systemd/system ]] && { systemctl daemon-reload >/dev/null 2>&1 & }
+
+# MGLRU working-set protection (min_ttl_ms): with it, kswapd calls the OOM killer as soon as it finds
+# nothing older than that to reclaim. At boot every page is young, so on a PC with little RAM it killed
+# render detection, plymouthd, sddm and finally the login screen's kwin_wayland within 5 s: the 512 MB
+# black screen (docs/bughunt/area-d.md). Measured without effect elsewhere (optimize-rounds.md round 4),
+# so: 1000 ms from 1.5 GB up (as before; set here, after boot, instead of by tmpfiles), off below.
+if [[ -w $S/kernel/mm/lru_gen/min_ttl_ms ]]; then
+  if (( RAM_MB >= 1536 )); then echo 1000; else echo 0; fi > "$S/kernel/mm/lru_gen/min_ttl_ms" 2>/dev/null
+fi
 
 # sched-ext: on potato the kernel's own BORE scheduler (no BPF scheduler next to 2 cores' worth of
 # work); scx_loader then starts nothing (docs/hw-tier.md: measured)
