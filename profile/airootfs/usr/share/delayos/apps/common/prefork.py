@@ -31,10 +31,39 @@ def _path():
     return os.path.join(rt, _NAME) if rt else None
 
 
+def _short_of_memory():
+    """Less than 10 % of the RAM available: the resident server (tens of MB) is worth more as free memory."""
+    total = avail = 0
+    try:
+        with open("/proc/meminfo", "rb") as f:
+            for line in f:
+                if line.startswith(b"MemTotal:"):
+                    total = int(line.split()[1])
+                elif line.startswith(b"MemAvailable:"):
+                    avail = int(line.split()[1])
+                    break
+    except (OSError, ValueError, IndexError):
+        return False
+    return bool(total) and avail < total // 10
+
+
+def _potato():
+    """The potato hardware tier (docs/hw-tier.md: <= 4.5 GB, <= 2 CPUs or software rendering): no resident
+    pre-started interpreter there: on such a PC its resident ~60 MB weigh more than the PySide6 import it
+    saves per app start. DELAY_PREFORK=force still uses one."""
+    try:
+        with open("/run/delay/hwtier", "rb") as f:
+            return f.read(16).strip() == b"potato"
+    except OSError:
+        return False
+
+
 # ---------------------------------------------------------------- launcher side
 def handoff(script):
     """True: the pre-started interpreter forked and runs `script` with our arguments; the caller exits."""
     if getattr(sys, "_delay_forked", False) or os.environ.get("DELAY_PREFORK") == "0":
+        return False
+    if _potato() and os.environ.get("DELAY_PREFORK") != "force":
         return False
     path = _path()
     if not path:
@@ -85,6 +114,8 @@ def _start_server(old=False):
         with open("/proc/meminfo", "rb") as f:
             if int(f.readline().split()[1]) < 3100000:
                 return              # little memory: no resident helper
+        if _short_of_memory() or _potato():
+            return
         if not os.path.exists("/usr/bin/systemd-run"):
             return
         pid = os.fork()
@@ -400,6 +431,16 @@ def serve():
         for fd in fds:
             os.close(fd)
         conn.close()
+        if _short_of_memory():
+            # memory is short right now: this was the last app started from here; the server goes away and
+            # gives its memory back (a later launcher starts the app the normal way and a new server once
+            # memory is available again)
+            srv.close()
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
+            return 0
         if preload and watch is None and script not in learned:
             watch = (pid, script, time.monotonic() + 4.0)
 

@@ -70,7 +70,7 @@ Item {
         TMenuItem { text: "지금 새로 고침"; iconName: "refresh"; shortcut: "F5"; onTriggered: backend.tick() }
         TMenuSeparator {}
         TMenuItem { text: "업데이트 속도: 높음"; checkable: true; checked: backend.interval === 500; onTriggered: backend.interval = 500 }
-        TMenuItem { text: "업데이트 속도: 보통"; checkable: true; checked: backend.interval === 1000; onTriggered: backend.interval = 1000 }
+        TMenuItem { text: "업데이트 속도: 보통"; checkable: true; checked: backend.interval === 1000 || backend.interval === 2000; onTriggered: backend.interval = 1000 }   // 2 s: the potato tier's normal
         TMenuItem { text: "업데이트 속도: 낮음"; checkable: true; checked: backend.interval === 4000; onTriggered: backend.interval = 4000 }
         TMenuItem { text: "일시 중지"; checkable: true; checked: backend.interval === 0; onTriggered: backend.interval = 0 }
     } }

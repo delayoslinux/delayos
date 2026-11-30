@@ -72,6 +72,14 @@ def _readall(path):
         _close(fd)
 
 
+def _tier():
+    """Hardware tier written at boot by delay-hwtier.service (missing: high)."""
+    try:
+        return _read("/run/delay/hwtier", 64).decode().strip() or "high"
+    except OSError:
+        return "high"
+
+
 def _is_disk(n):
     """Whole physical disks: sda, vdb, hdc, xvda, nvme0n1, mmcblk0 (no partitions, loop, zram, dm)."""
     for p in ("sd", "vd", "hd", "xvd"):
@@ -573,10 +581,13 @@ class Backend(QObject):
 
     # ---------- config ----------
     def _load_conf(self):
+        # default refresh: 1 s; 2 s on the potato tier (docs/hw-tier.md: 2 cores or no GPU), where a refresh
+        # and the redraw of the changed cells are a larger share of the machine. A speed the user picked wins.
+        self._interval = 2000 if _tier() == "potato" else 1000
         try:
             with open(CONF) as f:
                 c = json.load(f)
-            self._interval = int(c.get("interval", 1000))
+            self._interval = int(c.get("interval", self._interval))
             self.startPage = c.get("startPage", "processes")
         except (OSError, ValueError):
             self.startPage = "processes"

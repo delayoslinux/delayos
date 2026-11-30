@@ -12,6 +12,19 @@ QtObject {
     // then. Components use it for the cheap look: opaque surfaces instead of glass, no layers or shaders.
     // Motion stays (opacity, a small scale or shift): it is cheap for the CPU scene graph.
     readonly property bool softwareRender: Qt.createComponent("file:///run/delay/SoftwareRender.qml").status === Component.Ready
+    // hardware tier (docs/hw-tier.md): potato | low | mid | high, from /run/delay/HwTier.qml (written at boot by
+    // delay-hwtier.service; missing = high). Motion follows it through KDE's animation speed (the tier's
+    // config layer: low 40 % shorter, potato instant); `lite` gives the cheap look of software rendering
+    // (opaque surfaces, no blur behind them) on potato too.
+    readonly property string tier: {
+        const c = Qt.createComponent("file:///run/delay/HwTier.qml")
+        if (c.status !== Component.Ready) return "high"
+        const o = c.createObject(t)
+        const v = o && o.tier ? String(o.tier) : "high"
+        if (o) o.destroy()
+        return v
+    }
+    readonly property bool lite: softwareRender || tier === "potato"
     property color accent: "#4D6BFE"
     readonly property color accentSoft: Qt.rgba(accent.r, accent.g, accent.b, 0.22)
     // accent used as text/glyph colour on dark surfaces (lightened so the blue stays readable)
@@ -37,8 +50,8 @@ QtObject {
 
     // glass surfaces (the blur itself comes from KWin; these are the tints)
     // without a GPU KWin does not blur what is behind them, so they are almost opaque to stay readable
-    readonly property color glassDark: dark ? Qt.rgba(8/255,16/255,26/255, softwareRender ? 0.96 : 0.78) : Qt.rgba(246/255,247/255,250/255, softwareRender ? 0.97 : 0.78)
-    readonly property color glassBar: dark ? Qt.rgba(6/255,14/255,22/255, softwareRender ? 0.88 : 0.50) : Qt.rgba(240/255,242/255,246/255, softwareRender ? 0.94 : 0.75)
+    readonly property color glassDark: dark ? Qt.rgba(8/255,16/255,26/255, lite ? 0.96 : 0.78) : Qt.rgba(246/255,247/255,250/255, lite ? 0.97 : 0.78)
+    readonly property color glassBar: dark ? Qt.rgba(6/255,14/255,22/255, lite ? 0.88 : 0.50) : Qt.rgba(240/255,242/255,246/255, lite ? 0.94 : 0.75)
     readonly property color glassTile: dark ? Qt.rgba(1,1,1,0.07) : Qt.rgba(1,1,1,0.65)
     readonly property color glassTileHover: dark ? Qt.rgba(1,1,1,0.10) : Qt.rgba(1,1,1,0.80)
     readonly property color rim: dark ? Qt.rgba(1,1,1,0.10) : Qt.rgba(0,0,0,0.08)

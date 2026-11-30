@@ -49,9 +49,10 @@ PlasmoidItem {
     }
 
     // shared notification settings (Focus = do not disturb)
-    // live: re-read plasmanotifyrc when another program changes it (설정 › 알림 › 방해 금지 writes it; without
-    // this the running desktop kept the old Focus state until plasmashell restarted)
     NotificationManager.Settings { id: notifSettings; live: true }
+    // live: re-read plasmanotifyrc when another program changes it with KConfig's change notice (설정 › 알림 ›
+    // 방해 금지). Without it the banner kept showing until plasmashell restarted. The value must be in KConfig's
+    // date format ("2100,1,1,0,0,0"); an ISO date is not read as a date (Focus stays off).
     readonly property bool dndOn: {
         const until = notifSettings.notificationsInhibitedUntil
         return (!isNaN(until) && until > new Date()) || notifSettings.notificationsInhibitedByApplication

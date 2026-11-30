@@ -20,6 +20,7 @@ etc/xdg/plasma-welcomerc
 etc/xdg/plasmarc
 etc/xdg/plasma-workspace/env/delay-aurorae-gtk.sh
 etc/xdg/plasma-workspace/env/delay-desktop-menu.sh
+etc/xdg/plasma-workspace/env/delay-hwtier.sh
 etc/xdg/spectaclerc
 usr/bin/delay-darkmode
 usr/bin/delay-run-in-terminal
@@ -48,6 +49,7 @@ usr/share/applications/delay-*.desktop
 usr/share/aurorae/themes/
 usr/share/color-schemes/
 usr/share/delayos/shell/
+usr/share/delayos/tier/
 usr/share/icons/DelayOS/
 usr/share/kglobalaccel/
 usr/share/kio/servicemenus/

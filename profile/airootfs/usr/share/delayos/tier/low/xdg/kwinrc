@@ -1,0 +1,13 @@
+# DelayOS "low" tier, layered above /etc/xdg/kwinrc (see kdeglobals next to this file).
+# Keeps the glass (blur) at a lighter strength; drops the effects that cost GPU time on every frame of
+# a weak iGPU without changing the look much (contrast behind the glass, translucent moving windows).
+[Plugins]
+contrastEnabled=false
+backgroundcontrastEnabled=false
+kwin4_effect_translucencyEnabled=false
+wobblywindowsEnabled=false
+# effects that are loaded at every login but rarely seen: not loaded at all (memory, start-up)
+shakecursorEnabled=false
+
+[Effect-blur]
+BlurStrength=6

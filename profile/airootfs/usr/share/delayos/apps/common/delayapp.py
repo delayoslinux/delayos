@@ -118,7 +118,13 @@ def _anim_factor(path, cur):
 def read_motion():
     """Theme.motion: KDE's animation speed (user kdeglobals over /etc/xdg) relative to the DelayOS default;
     0 while 게이밍 모드 (delay-gamemode sets the factor to 0) or with "즉시" animations."""
-    f = _anim_factor(KDEGLOBALS, _anim_factor("/etc/xdg/kdeglobals", ANIM_DEFAULT))
+    # KConfig's cascade: $XDG_CONFIG_DIRS from the last (lowest) to the first, then the user's file. The
+    # hardware tier puts its layer first (delay-hwtier.sh: low 0.15, potato 0 = no animation at all).
+    f = ANIM_DEFAULT
+    for d in reversed((os.environ.get("XDG_CONFIG_DIRS") or "/etc/xdg").split(":")):
+        if d:
+            f = _anim_factor(os.path.join(d, "kdeglobals"), f)
+    f = _anim_factor(KDEGLOBALS, f)
     return min(2.0, f / ANIM_DEFAULT)
 
 

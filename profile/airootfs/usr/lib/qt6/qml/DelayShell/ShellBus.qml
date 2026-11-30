@@ -1,6 +1,7 @@
 pragma Singleton
 import QtQuick
 import org.kde.plasma.plasma5support as P5Support
+import DelayUI
 
 // In-process bus between the DelayOS shell plasmoids (they share plasmashell's QML engine).
 // The dock / top bar open a popup with ShellBus.toggle("start") instead of starting a helper
@@ -39,7 +40,9 @@ QtObject {
             if (isNaN(kb) || kb <= 0)
                 return
             bus.memoryKb = kb
-            bus.lowMemory = kb < 3100000
+            // potato tier (docs/hw-tier.md): nothing pre-built either, whatever the RAM (2 cores or no GPU: the
+            // pre-shows would compete with the session start for the CPU)
+            bus.lowMemory = kb < 3100000 || Theme.tier === "potato"
             if (!bus.lowMemory)
                 bus.prewarm()
         }

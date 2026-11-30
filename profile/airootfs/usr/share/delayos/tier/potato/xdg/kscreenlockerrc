@@ -1,0 +1,9 @@
+# DelayOS "potato" tier, layered above /etc/xdg/kscreenlockerrc (see kdeglobals next to this file).
+# The lock screen's wallpaper layer is a plain colour: the DelayOS lock screen draws its own background over
+# it, so nothing changes on screen, but the greeter no longer decodes and keeps the picture (llvmpipe VM:
+# 160-173 -> 151 MB PSS).
+[Greeter]
+WallpaperPlugin=org.kde.color
+
+[Greeter][Wallpaper][org.kde.color][General]
+Color=11,17,46

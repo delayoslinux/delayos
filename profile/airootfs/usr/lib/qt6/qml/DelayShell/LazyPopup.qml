@@ -1,4 +1,5 @@
 import QtQuick
+import DelayUI
 
 // Builds a DelayOS popup (a PopupWindow with its models) on first use instead of at
 // plasmashell start: the popups cost ~35 MB and about a third of the shell's start-up
@@ -13,6 +14,7 @@ Loader {
     property bool warm: false
     // warmBig: the same, but only on PCs with 8 GB of RAM or more and a moment after the others (for popups
     // that are opened less often: each pre-shown window keeps 15 to 20 MB)
+    // (not on the low and potato hardware tiers either: there they are built at their first open)
     property bool warmBig: false
     readonly property int bigMemoryKb: 7600000
 
@@ -45,7 +47,7 @@ Loader {
         function onPrewarm() {
             if (ld.warm)
                 ld._prebuild()
-            else if (ShellBus.memoryKb >= ld.bigMemoryKb)
+            else if (ShellBus.memoryKb >= ld.bigMemoryKb && Theme.tier !== "low" && Theme.tier !== "potato")
                 later.start()
         }
     }
