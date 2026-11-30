@@ -151,8 +151,13 @@ snap_create() { # $1 description  $2 cleanup algorithm ("" = keep until deleted)
     [[ -n $cleanup ]] && printf '  <cleanup>%s</cleanup>\n' "$cleanup"
     [[ $imp == yes ]] && printf '  <userdata>\n    <key>important</key>\n    <value>yes</value>\n  </userdata>\n'
     printf '</snapshot>\n'
-  } > "$d/info.xml"
-  chmod 600 "$d/info.xml" 2>/dev/null
+  } > "$d/info.xml.tmp" && chmod 600 "$d/info.xml.tmp" 2>/dev/null && sync "$d/info.xml.tmp" && mv -f "$d/info.xml.tmp" "$d/info.xml" && sync "$d" || {
+    # disk full: no snapshot without its description. And on disk before "done": btrfs commits every
+    # 120 s (commit=120), so a power cut soon after left empty info.xml files, and snapper (cleanup,
+    # the boot menu) then ignored those snapshots for good (docs/bughunt/area-d.md D-14).
+    btrfs subvolume delete "$d/snapshot" >/dev/null 2>&1; rm -rf --one-file-system "$d"
+    warn "스냅샷 정보를 저장하지 못했습니다 (디스크 공간이 부족한지 확인하세요)"; return 1
+  }
   printf '%s\n' "$n"
 }
 snap_delete() {
@@ -528,11 +533,33 @@ cleanup_old() { # leftovers of a rollback/reset that could not be removed while 
     del_subvol "$b"
   done
 }
+repair_meta() { # snapshots whose info.xml was lost by a power cut (empty or missing): snapper skipped them
+  # (no cleanup, no boot-menu entry, invisible in "snapper list") and they kept their space for good.
+  # They get a description again; a directory without a snapshot inside (cut between mkdir and the
+  # snapshot) is removed.
+  local d when n=0
+  for d in "$TOP/$SNAPS"/[0-9]*; do
+    [[ -d $d && ${d##*/} =~ ^[0-9]+$ ]] || continue
+    if ! is_subvol "$d/snapshot"; then
+      [[ -e $d/snapshot ]] || { rm -f "$d/info.xml" "$d/info.xml.tmp"; rmdir "$d" 2>/dev/null; }
+      continue
+    fi
+    grep -q '</snapshot>' "$d/info.xml" 2>/dev/null && continue
+    when=$(btrfs subvolume show "$d/snapshot" 2>/dev/null | sed -n 's/^[[:space:]]*Creation time:[[:space:]]*//p' | head -n1)
+    when=$(date -u -d "$when" '+%Y-%m-%d %H:%M:%S' 2>/dev/null) || when=$(date -u '+%Y-%m-%d %H:%M:%S')
+    printf '<?xml version="1.0"?>\n<snapshot>\n  <type>single</type>\n  <num>%s</num>\n  <date>%s</date>\n  <description>%s</description>\n</snapshot>\n' \
+      "${d##*/}" "$when" "정보를 잃은 스냅샷 (전원이 꺼져 다시 만듦)" > "$d/info.xml.tmp" \
+      && chmod 600 "$d/info.xml.tmp" && sync "$d/info.xml.tmp" && mv -f "$d/info.xml.tmp" "$d/info.xml" && n=$((n + 1))
+  done
+  (( n )) && say "설명을 잃은 스냅샷 ${n}개의 정보를 다시 만들었습니다"
+  return 0
+}
 cmd_post_boot() { # delay-snapshot-boot.service: once after every start
   need_root
   supported || return 0
   open_top || return 0
   cleanup_old
+  is_subvol "$TOP/$SNAPS" && repair_meta
   if [[ -f /var/lib/delay/snapshot-restored && -z $(booted_snapshot) ]]; then
     # the restored system carries the boot menu of its own time: list today's snapshots again
     command -v grub-mkconfig >/dev/null && grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1
