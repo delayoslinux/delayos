@@ -23,6 +23,8 @@ maximizeEnabled=false
 kwin4_effect_shapecornersEnabled=true
 # apps started from the dock grow out of their icon (usr/share/kwin/effects/delayos_launchzoom)
 delayos_launchzoomEnabled=true
+# Meta+Down as on Windows (usr/share/kwin/scripts/delayos_windowkeys)
+delayos_windowkeysEnabled=true
 wobblywindowsEnabled=false
 # Light/dark that follows the time of day
 nightlightEnabled=false

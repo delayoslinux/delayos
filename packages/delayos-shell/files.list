@@ -21,6 +21,7 @@ etc/xdg/plasmarc
 etc/xdg/plasma-workspace/env/delay-aurorae-gtk.sh
 etc/xdg/plasma-workspace/env/delay-desktop-menu.sh
 etc/xdg/plasma-workspace/env/delay-hwtier.sh
+etc/xdg/plasma-workspace/env/delay-windowkeys.sh
 etc/xdg/spectaclerc
 # performance modes (Control Center chip, 설정 › 시스템 › 전원): the switcher and its login hook
 etc/xdg/autostart/org.delayos.PerfMode.desktop
@@ -59,5 +60,6 @@ usr/share/kglobalaccel/
 usr/share/kio/servicemenus/
 usr/share/konsole/
 usr/share/kwin/effects/delayos_launchzoom/
+usr/share/kwin/scripts/delayos_windowkeys/
 usr/share/plasma/
 usr/share/wayland-sessions/delay-lite.desktop

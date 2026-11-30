@@ -1,0 +1,14 @@
+{
+    "KPackageStructure": "KWin/Script",
+    "KPlugin": {
+        "Category": "Window Management",
+        "Description": "Meta+Down like Windows: a maximised or snapped window is restored first, a restored one is minimised",
+        "Description[ko]": "Meta+↓를 Windows처럼: 최대화하거나 맞춘 창은 먼저 복원하고, 복원된 창은 최소화합니다",
+        "EnabledByDefault": true,
+        "Id": "delayos_windowkeys",
+        "License": "GPL-3.0-or-later",
+        "Name": "DelayOS window keys",
+        "Name[ko]": "DelayOS 창 단축키"
+    },
+    "X-Plasma-API": "javascript"
+}
