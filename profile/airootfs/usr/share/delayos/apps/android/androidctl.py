@@ -17,7 +17,6 @@ Life cycle (docs/android-linux-apps.md)
 """
 import fcntl
 import glob
-import hashlib
 import json
 import os
 import re
@@ -100,8 +99,9 @@ def container_active():
     return run(["systemctl", "is-active", "--quiet", SERVICE], 5)[0] == 0
 
 
-def session_running():
-    """A `waydroid session start` process of this user (looked up in /proc, no process spawned)."""
+def session_pid():
+    """Pid of the `waydroid session start` process of this user, 0 when there is none (looked up in /proc, no
+    process spawned)."""
     me = os.getuid()
     for d in glob.glob("/proc/[0-9]*"):
         try:
@@ -112,8 +112,26 @@ def session_running():
         except OSError:
             continue
         if len(a) > 3 and a[0].endswith((b"python3", b"python")) and a[1].endswith(b"waydroid") and a[2:4] == [b"session", b"start"]:
-            return True
-    return False
+            return int(d[6:])
+    return 0
+
+
+def session_running():
+    return session_pid() != 0
+
+
+# "Android of this session is booted and has the DelayOS properties": the session's pid, written by ensure_up.
+# A launch while Android runs then skips the boot and property checks (each one a `waydroid prop get`, a Python
+# program of about a second) and the fixed 2 s wait: the app starts at once.
+READY = os.path.join(RUN, "delay-android-ready")
+
+
+def _ready_pid():
+    try:
+        with open(READY) as f:
+            return int(f.read().strip() or 0)
+    except (OSError, ValueError):
+        return 0
 
 
 def state():
@@ -170,17 +188,34 @@ def start_container():
 
 
 def start_session(timeout=170):
+    """Start the session when needed and wait until Android has booted. A session we start writes "Android with
+    user 0 is ready" into its log when the user is unlocked: that is watched (a file read every 0.25 s) instead
+    of asking Android with `waydroid prop get` every 1.5 s after a fixed 2 s wait."""
+    logpath = os.path.join(CACHE, "session.log")
+    mark = None
     if not session_running():
         os.makedirs(CACHE, exist_ok=True)
-        log = open(os.path.join(CACHE, "session.log"), "ab")
+        log = open(logpath, "ab")
+        mark = log.tell()
         subprocess.Popen(["waydroid", "session", "start"], stdin=subprocess.DEVNULL, stdout=log, stderr=log,
                          start_new_session=True)
+        log.close()
     end = time.time() + timeout
-    time.sleep(2)
+    ask = time.time() + (5 if mark is not None else 0)     # the slow question: only as a fallback
     while time.time() < end:
-        if session_running() and _booted():
-            return True
-        time.sleep(1.5)
+        if mark is not None:
+            try:
+                with open(logpath, "rb") as f:
+                    f.seek(mark)
+                    if b" is ready" in f.read():
+                        return session_running()
+            except OSError:
+                pass
+        if time.time() >= ask:
+            if session_running() and _booted():
+                return True
+            ask = time.time() + 2
+        time.sleep(0.25)
     return False
 
 
@@ -199,6 +234,10 @@ def ensure_up(progress=True):
         return False
     lk = _lock("delay-android-up.lock")
     try:
+        pid = session_pid()
+        if pid and _ready_pid() == pid and container_active():
+            sync_entries()                  # Android of this session is up and set up already
+            return True
         if progress:
             say(5, "Android를 시작하는 중…")
         if not start_container():
@@ -215,6 +254,11 @@ def ensure_up(progress=True):
             stop_session()
             if not start_session():
                 return False
+        try:
+            with open(READY, "w") as f:
+                f.write(str(session_pid()))
+        except OSError:
+            pass
         sync_entries()
         return True
     finally:
@@ -224,6 +268,10 @@ def ensure_up(progress=True):
 
 def stop_android():
     sync_entries()
+    try:
+        os.unlink(READY)
+    except OSError:
+        pass
     stop_session()
     if container_active() and run(["systemctl", "stop", SERVICE], 60)[0] != 0:
         run(["pkexec", "systemctl", "stop", SERVICE], 120)
@@ -235,69 +283,108 @@ def supervise():
     if lk is None:
         return
     print(time.strftime("%H:%M:%S"), "supervisor started", flush=True)
-    seen, gone, bad, stop = False, None, 0, False
+    seen, gone, bad, stop, job = False, None, 0, False, None
+    last_until, low = None, NO_WINDOW
     while True:
         time.sleep(2)
         job = _lock("delay-android-job.lock", block=False)     # a start, install or removal is running: not idle
         if job is None:
             gone = None
             continue
-        job.close()
         if not session_running():           # stopped by hand, or crashed: take the container down with it
             stop = True
             break
         if config().get("keepRunning"):
+            job.close()
             seen, gone = False, None
             expect_window(FIRST_WINDOW)
             continue
         n = windows()
         if n is None:
+            job.close()
             bad += 1
             if bad > 3:                     # nobody to ask (no KWin): leave Android alone
+                job = None
                 break
             continue
         bad = 0
+        # A launch waits for one more window than were open when it asked (or than were open at the lowest point
+        # since then: the person may close another app meanwhile). Then the wait is over.
+        until, base = _until_info()
+        if until != last_until:
+            last_until, low = until, base
+        low = min(low, n)
         if n > 0:
+            job.close()
+            if until > time.time() and n > low:
+                _clear_until()
             seen, gone = True, None
             continue
         now = time.time()
+        # An app that was opened after the last window closed counts as expected until its window shows
+        # (a cold app start in software rendering can take longer than GRACE).
         if seen:
             gone = gone or now
-            if now - gone >= GRACE:
+            if now - gone >= GRACE and now >= _until():
                 stop = True
                 break
         elif now >= _until():               # started for an install, or the app never showed a window
             stop = True
             break
+        job.close()
     print(time.strftime("%H:%M:%S"), "leaving the loop, stop:", stop, flush=True)
     if stop:
+        # Still holding the job lock: a launch, install or removal that comes now waits for the stop and then
+        # brings Android up again, instead of starting its app in the session that is being taken down (the
+        # app vanished, and its own supervisor had exited at once because this one still held the lock).
         stop_android()
         print(time.strftime("%H:%M:%S"), "Android stopped", flush=True)
-    lk.close()
+    lk.close()                              # first the supervisor lock: the waiting launch spawns the next one
+    if job:
+        job.close()
 
 
-def expect_window(seconds):
-    """Android may stay up without a window until now + seconds (the largest request wins)."""
+NO_WINDOW = 1 << 20     # "no window is expected" (install, removal, keep running): only the time counts
+
+
+def expect_window(seconds, new_window=False):
+    """Android may stay up without a window until now + seconds (the largest request wins). new_window: a launch
+    waits for a window of its own; the file keeps how many windows were open then, and the wait ends early when
+    the supervisor sees more than that."""
     p = os.path.join(RUN, "delay-android-until")
-    try:
-        with open(p) as f:
-            cur = float(f.read())
-    except (OSError, ValueError):
-        cur = 0
+    cur, base = _until_info()
+    if cur <= time.time():          # an old wait that is over says nothing about this one
+        cur, base = 0, NO_WINDOW
+    now_n = windows() if new_window else None
+    base = min(base, now_n if now_n is not None else NO_WINDOW)
     with open(p, "w") as f:
-        f.write(str(max(cur, time.time() + seconds)))
+        f.write("%f %d" % (max(cur, time.time() + seconds), base))
+
+
+def _until_info():
+    """(time until which Android stays up without a window, window count when a launch asked for it)."""
+    try:
+        with open(os.path.join(RUN, "delay-android-until")) as f:
+            v = f.read().split()
+        return float(v[0]), int(v[1]) if len(v) > 1 else NO_WINDOW
+    except (OSError, ValueError, IndexError):
+        return 0, NO_WINDOW
 
 
 def _until():
+    return _until_info()[0]
+
+
+def _clear_until():
     try:
-        with open(os.path.join(RUN, "delay-android-until")) as f:
-            return float(f.read())
-    except (OSError, ValueError):
-        return 0
+        os.unlink(os.path.join(RUN, "delay-android-until"))
+    except OSError:
+        pass
 
 
-def spawn_supervisor(seconds=FIRST_WINDOW):
-    expect_window(seconds)
+def spawn_supervisor(seconds=None):
+    """seconds=None: a launch, Android waits up to FIRST_WINDOW for the app's window; else a job without a window."""
+    expect_window(FIRST_WINDOW if seconds is None else seconds, new_window=seconds is None)
     os.makedirs(CACHE, exist_ok=True)
     log = open(os.path.join(CACHE, "supervisor.log"), "ab")      # a few lines per Android session, errors included
     subprocess.Popen([CLI, "supervise"], stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
@@ -363,7 +450,6 @@ def sync_entries():
         acts = ["app-settings"] + ([] if system else ["uninstall"])
         ml = _setkv(ml, "Actions", ";".join(acts) + ";")
         out = ["[Desktop Entry]"] + ml
-        icon = _get(ml, "Icon") or ""
         out += ["", "[Desktop Action app-settings]", "Name=App settings", "Name[ko]=앱 설정", "Icon=preferences-system",
                 "Exec=%s intent android.settings.APPLICATION_DETAILS_SETTINGS package:%s" % (CLI, pkg)]
         if not system:
@@ -611,8 +697,12 @@ def main(argv):
         return intent(a[0], a[1])
     if c == "full-ui":
         return full_ui()
-    if c == "stop":
-        stop_android()
+    if c == "stop":                 # "지금 끄기": after a launch or install that is running, not in the middle of it
+        job = _lock("delay-android-job.lock")
+        try:
+            stop_android()
+        finally:
+            job.close()
         return 0
     if c == "sync":
         sync_entries()
