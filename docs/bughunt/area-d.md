@@ -113,3 +113,177 @@ Test bed: VM `aread` (VMware, headless, EFI, SATA SSD, 40 GB), fresh install of
 - Package-level effect of D-4 (needs a delayos-apps rebuild; `content-pkgs.sh` is not part of the content hash).
 - Real hardware: Wi-Fi power save with a real card and battery, S3 on a laptop, an HDD/SD card for D-11.
 - `s2idle` resume in VMware (no way to wake a frozen guest through the headless VNC tooling).
+
+---
+
+# 2nd pass (cross-check)
+
+What the first pass missed, found by reading every root-running path and by targeted tests on the same
+VM (`aread`, 2026.12.01 install, 1–2 GB, 2 vCPU). Nothing of the first pass was repeated. Commits:
+`4a2297c` (clock epoch), `b3d4566` (boot-ok), `d398086` (Lite session), `dee89f4` (firewall),
+`5ad9800` (winboot/android helpers), `6e98924` (gaming mode, two users), `1f68099` (temp names).
+
+## Threat model
+
+**Assets.** Root on the PC; the boot chain (ESP, GRUB, recovery loader, firmware boot entries); the
+owner's Windows installation (the Windows helper runs what DelayOS asks for); the package database and
+keyring; other users' sessions and files.
+
+**Who can attack, and what DelayOS assumes about them.**
+
+| Attacker | Starting point | Must not be able to |
+|---|---|---|
+| A. Program in the session of an administrator (wheel) | the user's files, D-Bus session, `sudo -n`, `pkexec` without a prompt where an action says `yes` | become root, change the boot chain or run commands in Windows without the password |
+| B. A second, non-admin account at the same PC | an active local session (polkit `allow_active`) | do any of the above, or change the first user's session state |
+| C. The login screen's user (`sddm`) after a greeter bug | `/var/lib/sddm`, the greeter process | make root write elsewhere |
+| D. Somebody who can write the Windows drive (Windows itself, a mounted NTFS) | NTFS content, incl. links and junctions | make the root helper write outside that drive |
+| E. The network (LAN and internet) | packets to the PC | reach a service the owner did not open |
+
+Out of scope: physical access with the disk unencrypted, a compromised package repository or mirror
+(covered by signatures), the owner running `sudo` on purpose.
+
+**Root entry points, and the rule each one is held to.**
+
+| Entry point | Who may call it | Rule | Checked |
+|---|---|---|---|
+| `pkexec delay-sys-helper <cmd>` (27 polkit actions, `auth_admin_keep`) | admin password, kept ~5 min per action | fixed commands, validated arguments, arrays only, no shell; pkexec resets the environment (PATH, LD_*, PYTHON*) | read in full; D-2 holds. Within the 5 minutes a session program can repeat the same action (e.g. `install` of another signed repository package) without a prompt: accepted, same as every polkit desktop |
+| `pkexec delay-winboot-helper` (`allow_active: yes`) | anybody at the PC | fixed commands, ids by regex, every field of a request normalised, no command started on the Linux side | **D2-1, D2-2 fixed** |
+| `pkexec delay-recovery-info` (`yes`) | anybody at the PC | no arguments used, read-only, own PATH | ok |
+| `pkexec delay-android-helper init/uninit` (`auth_admin_keep`), `migrate` from a pacman hook | admin / pacman | fixed words; `migrate` reads users' files | **D2-3 fixed** |
+| `pkexec delay-eac` (`auth_admin_keep`, any arguments) | admin | argparse, no path arguments from the caller | ok |
+| `sudo -n delay-gamemode-root on/off/game-start/game-end` (wheel, NOPASSWD) | attacker A | fixed words; `secure_path` (checked in the VM: `/usr/local/sbin:/usr/local/bin:/usr/bin`, all root-owned, so `#!/usr/bin/env bash` and the unqualified commands inside cannot be redirected); `env_reset`; state only under root-owned `/run/delay-gamemode` | ok; **D2-4 fixed** (not a privilege issue) |
+| polkit rule: start/stop `waydroid-container.service` | active local user | one unit, two verbs | ok |
+| systemd units (hwtier, render-detect, firstboot, greeter-watch, boot-ok, snapshot-*, flatpak-prune, cups drop-in, grub-btrfs) | boot | read only root-owned files, write only root-owned directories | **D2-5** (firstboot wrote into `/var/lib/sddm` through whatever was there) fixed |
+| udev `RUN` (audio-pm, wifi-pm, zram, usb-hid, writeback, hdparm) | kernel events | kernel-provided names only (`%k`, `%p`) | ok |
+| pacman hooks (os-release, plymouth, grub-ko, lockscreen, pycache, wine-fonts, android, sb-kernel, locale-gen) | pacman | system paths only | ok except D2-3 |
+| root tools run by an admin (`delay-deploy`, `delay-sysfiles`, `delay-snapshot`, `delay-edition`, `delay-kprofile`) | admin | no predictable names in world-writable directories | **D2-6, D2-7 fixed** (first pass D-3 fixed three others) |
+| network | attacker E | nothing listens by default; inbound filter | **firewall added** (below) |
+
+No DelayOS system D-Bus service exists (nothing to check for caller identity); no setuid file is shipped.
+
+**Residual risks, accepted or for a decision.**
+- The first user is in group `docker`. Docker is not running by default; once the owner enables it
+  (`enable-service docker.service`, admin password), every program of that user is root-equivalent. This is
+  Docker's own model; a note in the Store's Docker entry would be honest.
+- `allow_active: yes` for `delay-winboot-helper arm` means any local account can make the next start go to
+  Windows once and start a curated or Windows-reported game there. Kept (it is the feature); custom entries
+  now need an administrator (D2-1).
+- `org.delayos.syshelper.recovery` (the generic `recovery SUB` form) shares one action for harmless and
+  destructive subcommands; the apps use the flat names (`recovery-reset`, …), each with its own action. The
+  generic action could be removed.
+- Secure Boot off in the default install; the recovery loader `recovery.efi` is unsigned (docs/recovery.md).
+
+## Bugs (2nd pass)
+
+| # | Sev. | Bug | Root cause | Fix | Retest |
+|---|---|---|---|---|---|
+| D2-1 | medium, **security** | Any local account (no password, also one without admin rights) could run a command of its choice in the owner's Windows: an entry in its own `~/.config/delayos/winboot-games.json` (`type: exe`, `C:\Windows\System32\cmd.exe`, free arguments), then `pkexec delay-winboot-helper arm <id>`; the Windows helper starts it at the next start, which `arm` also redirects to Windows | the helper treats the caller's own list like the curated one; the polkit action is `yes` for every active user | `arm` of a game with source `custom` needs root or membership of `wheel` (`PKEXEC_UID`); curated and Windows-reported games unchanged; message `custom_admin` | unit level in the VM: `caller_is_admin` root/wheel true, non-wheel false, no `PKEXEC_UID` false. Not end to end: the VM has no Windows (`arm` stops at `no_windows` before the check) |
+| D2-2 | low, **security** | The helper wrote as root through links on the Windows drive: `C:\DelayOS-연동`, `ProgramData\DelayOS\winboot` or `request.json.tmp` as an NTFS link/junction (ntfs-3g shows them as symbolic links, also ones leading out of the volume) sent the installer files or the request to any directory | `os.makedirs` + `shutil.copyfile` + `open()` follow links (the first pass's `lstat` fix covered the icon copy only) | directories made component by component, a link on the way is refused (`link`); link files at the target names are removed, not written through | VM: link at `ProgramData` and at the folder → refused, nothing created in `/etc`; `request.json.tmp` → `/etc/passwd`: file intact, request written |
+| D2-3 | low, **security** (denial of service) | A user could stop every package update: a FIFO at `~/.config/delayos/android.json` made `delay-android-helper migrate` (pacman hook, root) wait in `grep` for ever | root read a user-owned path without checking what it is | regular file only, no link, `timeout 5` | VM: FIFO in place → migrate returns at once (was: hangs) |
+| D2-4 | medium | Two people logged in (user switching): the second person's login ended the first one's gaming mode (CPU boost off, paused timers and irqbalance started again) while their pill still said 켜짐; the first one's "off" did the same to the second; one user's game ending ended the boost under the other user's running game | one `toggle` and one `game` flag for the whole PC in `/run/delay-gamemode`; the status check at login takes a toggle without an own state file for a leftover and sends `off` | flags per user (`toggle.UID`, `game.UID`); a toggle counts while its owner's session has gaming mode on; the boost goes when the last one is gone | VM, two users: old → `boost: off` after the second user's status call; new → on until both are off, and off when the remaining one switches off after the other session vanished |
+| D2-5 | low, **security** (hardening) | `delay-firstboot` (root, every boot) appended to and rewrote `/var/lib/sddm/state.conf`, a directory owned by the login screen's user: a link there made root append to another file | `>>` follows links | a link is removed first | code path exercised in the session tests below |
+| D2-6 | medium, **security** | `delay-deploy` (recovery create/install, `delay-deploy boot`) built the recovery loader from `/tmp/delay-re-grub.cfg`: a file planted there by a user is not overwritten by root (`fs.protected_regular`), the failed write went unnoticed, and `grub-mkstandalone` built the planted GRUB configuration into `EFI/DelayOS/recovery.efi` (kernel and command line of the attacker's choice at the next start of the recovery loader) | fixed name in a world-writable directory (same class as D-3) | `mktemp` | `bash -n`; not run (the VM has no recovery partition) |
+| D2-7 | low, **security** | `delay-sysfiles` (repair) used `/var/tmp/delay-sysfiles-db.<pid>` as the database directory of a root pacman; `mkdir -p` accepts a directory somebody else made. The directory was also left behind whenever the sync failed | predictable name; no clean-up on failure | `mktemp -d` (mode 755: pacman downloads as its own user — a first version with 700 failed with "permission denied", caught in the retest), removed on failure | VM: `delay-sysfiles repair` reinstalled 3 packages, no directory left in `/var/tmp` |
+| D2-8 | low | A PC that lost RAM kept Plasma, one that got more RAM kept the Lite session for good; the first boot also wrote `zram-size = ram * 2` into `/etc`, which stayed after a RAM upgrade (32 GB of zram on a 16 GB PC) | decided once, under the first-boot stamp | every boot (below); the zram file is no longer written (the packaged default already gives 2× below 1.5 GB) and an old one with exactly that content is removed | see "Lite session" |
+| D2-9 | low | Clock epoch in the future (first pass, D16) | `mkarchiso` sets `/usr/lib/clock-epoch` to `SOURCE_DATE_EPOCH` | see "Clock epoch" | order checked in mkarchiso 87; no ISO build in this round |
+| D2-10 | low | A boot whose login screen never appeared counted as a good start (first pass, open item) | `delay-boot-ok` only asked whether `sddm.service` is active | see "delay-boot-ok" | VM, see below |
+
+## Decisions and measurements
+
+**Clock epoch.** `build.sh` adds one line to the `customize_airootfs.sh` step (it runs after mkarchiso's
+`_make_version`, which is where the file is touched; checked in mkarchiso's source): the mtime becomes the
+real time of the build. `SOURCE_DATE_EPOCH` still names the ISO and dates everything else, so the rest is
+as reproducible as before; `DELAYOS_CLOCK_EPOCH=<seconds>` reproduces the file too (never later than now).
+After mkarchiso, `build.sh` stops if the image's epoch is in the future. The recovery image gets the same
+(it has no time synchronisation at all). Installed 2026.12.01 systems heal by themselves once real time
+passes 2026-12-01 00:00 UTC. Clock jumps and snapshots: clock +3 days, snapshot, −3 days, snapshot, −2 days,
+snapshot: all three listed by `delay-snapshot` and snapper with their (odd) dates, `daily` and
+snapper-cleanup run without errors, nothing lost; a forward jump fires the daily snapshot timer once.
+
+**Firewall: on by default, nftables, no daemon** (`delay-firewall.service`, `/usr/lib/delayos/firewall.nft`).
+Not firewalld: it is a resident Python service (memory, start time) for a rule set that never changes.
+One table of its own (`inet delay_fw`), inbound only, pulled in by a NetworkManager drop-in (installed
+systems get it with the package update; no enable link needed).
+- In: loopback, answers (conntrack), ICMP/ICMPv6, DHCP, the PC's own virtual networks (`waydroid0`,
+  `docker0`, `br-*`, `podman*`, `virbr*`, LXC bridges), broadcast/multicast discovery (mDNS, SSDP, LAN game
+  announcements), and TCP/UDP ports ≥ 1024 **when the packet was sent to a private address** (the PC is
+  behind a router, so only the home network or a port the owner forwarded can arrive): LAN games, Steam
+  Remote Play / in-home streaming (27031–27037), Steam LAN transfers (27040), KDE Connect (1714–1764),
+  Sunshine. IPv6: the same ports from link-local and ULA sources.
+- Dropped: every port below 1024 (SSH, SMB, CUPS, web servers) from anywhere; everything sent to a public
+  address of the PC (direct modem, campus network, IPv6 without a router firewall).
+- Open something: `/etc/delay/firewall.d/NAME.nft` (`add rule inet delay_fw input tcp dport 22 accept`),
+  `systemctl reload delay-firewall`. Off: `systemctl mask --now delay-firewall` or `delay.firewall=off`.
+  It does not start when firewalld, ufw or nftables.service is enabled.
+- Not affected: outgoing traffic, UPnP/hole-punched game hosting (answers and private-address ports),
+  Docker's published ports (forwarded, not input), Distrobox (host network).
+
+| Test (VM, network namespace as the peer) | Expected | Result |
+|---|---|---|
+| private destination, tcp 8022 / 27036 / 1716 | open | open |
+| private destination, tcp 22 / 631 | blocked | blocked |
+| public destination (203.0.113.1), tcp 8022 / 22 | blocked | blocked |
+| IPv6 global source, tcp 8022 | blocked | blocked |
+| IPv6 link-local source, tcp 8022 / 22 | open / blocked | open / blocked |
+| bridge named `waydroid0`, tcp 53 and 22 (container → host) | open | open |
+| UDP broadcast to 27036 (Steam discovery) | received | received |
+| outbound HTTPS, DNS | work | work |
+| own rule file for port 22, reload, remove, reload | rule there / gone | 1 / 0 |
+| firewall stopped (control), public destination tcp 22 | open | open |
+
+Cost, interleaved A/B (off, on) ×3: ping to the gateway avg 0.067/0.045/0.048 ms off, 0.057/0.041/0.050 ms on
+(noise); UDP round trip over loopback (2 packets, Python ping-pong, best of 5×60 000) 5.72/5.80/5.69 µs off,
+6.26/6.46/6.41 µs on: **+0.3 µs of CPU per packet**, which is the netfilter hook plus connection tracking
+(at 128 packets/s of a game: 40 µs per second). "notrack" for loopback was measured too and is no cheaper
+(6.69/6.48/6.51 µs), so it is not used. Once at boot: 139 ms for the unit (1 GB, 2 vCPU; loads nf_tables
+and nf_conntrack, in parallel with the rest; active 1.1 s before NetworkManager). Memory: no process.
+Not zero on loopback, so this is the owner's call if every 0.3 µs counts: `delay.firewall=off`.
+
+**delay-boot-ok.** Minimal change in `cmd_boot_ok` (`delay-recovery-ctl`) only; GRUB side untouched.
+`delay-greeter-watch` writes `/run/delay/login-watch` (this boot is watched) and `/run/delay/login-seen`
+(a login screen or a session is up; removed when it has to restart SDDM or gives up). `boot-ok` (the 90 s
+timer and the shutdown hook) skips the boot when the watch is there and saw neither. Without the watch
+(masked, another display manager) nothing changes. VM, with a stand-in recovery partition (loop device):
+greeter up → `delay_boot_ok=1 tries=0`; greeter killed until the watch gives up → both calls print
+"로그인 화면이 뜨지 않아…" and the counter stays `0 / 2`; SDDM restarted by hand → counted again.
+
+**Lite session.** `delay-firstboot` decides at every boot from the same RAM figure as the tier: below
+1.5 GB the Lite session is preselected (SDDM state file + `20-lite.conf`), otherwise Plasma. The person's
+choice wins: SDDM writes the session of every login to its state file, so a session there that is not the
+one the script chose last (`/var/lib/delay/session-auto`) was picked by hand and is kept until they pick
+the automatic one again. Real boots: 951 MB → "preselected session: lite", 1957 MB → "plasma". Cases run by
+hand: user picks Lite on 2 GB → kept; RAM 900 MB → lite; user picks Plasma there → kept (twice); picks Lite
+again, RAM back → plasma; an installation from before (no `session-auto`, old `20-lite.conf`) with 2 GB →
+plasma; the old zram file → removed.
+
+## Robustness (2nd pass)
+
+| Test | Result |
+|---|---|
+| 3 KB of random bytes in `kwinrc`, `kdeglobals`, `plasma-org.kde.plasma.desktop-appletsrc`, `plasmashellrc`, `delayosrc`, `kwinoutputconfig.json`, every file under `~/.config/delayos` and `~/.local/state/delayos`, then a new login | ✅ KWin and plasmashell start, top bar, dock and wallpaper as on a fresh account (screenshot); the Welcome app opens again (its "done" flag was in `delayosrc`). `delay-perfmode get/set saver/minimal/normal`, `delay-gamemode on/off/status`, Settings, Store, Task Manager, Files, Android, Windows 전환, game controls, Drivers: all rc 0, no traceback. Cosmetic: `delay-perfmode set` prints awk "invalid multibyte data" warnings on stderr for the binary `kwinrc` |
+| `/tmp` full (tmpfs at 4 MB, 100 %), new login | ✅ login works, same tool and app list all rc 0; `tools-mirrors` stops with "No space left on device", `tools-verify` and a snapshot work |
+| `/home` on a full disk at login | covered by the first pass (D10/D11: same btrfs) |
+| Locale `en_US.UTF-8` (system + user), new login | ✅ session up with `LANG=en_US.UTF-8`, same tool and app list all rc 0; root tools under `LANG=en_US`/`C` fine (they set `LC_ALL=C` where they parse). The DelayOS UI and the login screen stay Korean (no English strings shipped): by design, not a failure |
+| Two users | D2-4 (fixed). Performance mode is per user (own config and state files); the power profile itself is one for the PC, as on every desktop |
+| Snapshot description with `' " $( ) } < > &` and Hangul | ✅ `info.xml` valid, `grub-btrfs.cfg` passes `grub-script-check`; the GRUB submenu shows `&lt;`/`&amp;` literally (grub-btrfs does not unescape XML; cosmetic) |
+
+One unexplained event: after 1 of 6 `systemctl restart sddm` with a session open (right after `/tmp` had
+been full and was enlarged again), the autologin session ended within one second ("sddm-helper exited
+with 4") and SDDM showed the login screen instead; the next restart logged in normally. Probably the
+restart racing the old user manager's shutdown (a test artefact); not reproduced. The host's RAM settings
+changed recently, so it is noted here.
+
+## Not verified (2nd pass)
+
+- An ISO build with the new clock epoch (no ISO builds in this round); the order in mkarchiso was read, and
+  `build.sh` now fails loudly if the result is wrong.
+- D2-1 end to end and D2-6 (no Windows and no recovery partition in the VM).
+- The firewall on real hardware and with real Steam Remote Play, KDE Connect, a running Waydroid and Docker
+  (tested at the rule level with listeners, a namespace peer and bridges of the same names); IPv6 on a real
+  dual-stack LAN; boot-time effect on a hard disk.
+- Two users with two real graphical sessions (the second user was a lingering session without a
+  compositor; the root helper's state is what was tested).
+- A settings switch for the firewall (설정 › 시스템 › 도구) does not exist yet: `tools-service` knows no
+  firewall entry. Handed to the Settings owner.
+- VM `aread` is left soft-stopped with the firewall files installed by hand, the other changed helpers back
+  at their packaged versions (`delay-sysfiles repair`), and a leftover account `test2`.
