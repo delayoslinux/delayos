@@ -54,9 +54,10 @@ def pick_tool():
     for n in PREFER:
         if n in names:
             return n
-    cachy = sorted(n for n in names if n.lower().startswith("proton-cachyos"))
+    # newest version (was the first in text order, i.e. the oldest of two side by side)
+    cachy = sorted((n for n in names if n.lower().startswith("proton-cachyos")), key=_ver)
     if cachy:
-        return cachy[0]
+        return cachy[-1]
     ge = sorted((n for n in names if n.lower().startswith(("ge-proton", "proton-ge"))), key=_ver)
     return ge[-1] if ge else ""
 
@@ -78,12 +79,13 @@ def steam_running():
 def scan(text):
     """Walk the VDF text. Returns {"steam": offset after the '{' of ...>Steam, "map": same for
     CompatToolMapping, "zero": current name of the "0" entry or None, "ok": balanced}."""
-    res = {"steam": -1, "map": -1, "zero": None, "has_zero": False, "ok": False}
+    res = {"steam": -1, "map": -1, "zero": None, "zero_at": None, "has_zero": False, "ok": False}
     stack, key, i, n = [], None, 0, len(text)
     low = [p.lower() for p in PATH]
     while i < n:
         c = text[i]
         if c == '"':
+            start = i + 1
             j = i + 1
             buf = []
             while j < n and text[j] != '"':
@@ -101,6 +103,7 @@ def scan(text):
                 here = [s.lower() for s in stack]
                 if here == low + ["compattoolmapping", "0"] and key.lower() == "name":
                     res["zero"] = tok
+                    res["zero_at"] = (start, j)     # the value's characters in text
                 key = None
             continue
         if c == "{":
@@ -148,9 +151,9 @@ def new_text(text, tool, force):
     if s["has_zero"]:
         if not force or s["zero"] is None or s["zero"] == tool:
             return None
-        m = re.compile(r'("name"\s*")' + re.escape(s["zero"]) + '"')
-        # the "0" block is the first "name" after the CompatToolMapping brace that carries this value
-        return text[:s["map"]] + m.sub(lambda g: g.group(1) + tool + '"', text[s["map"]:], count=1)
+        # exactly the value of the "0" block (a game's own entry with the same tool before it stays as it is)
+        a, b = s["zero_at"]
+        return text[:a] + tool + text[b:]
     if s["map"] >= 0:
         return text[:s["map"]] + entry(tool, 5) + text[s["map"]:]
     block = '\n\t\t\t\t"CompatToolMapping"\n\t\t\t\t{%s\n\t\t\t\t}' % entry(tool, 5)
