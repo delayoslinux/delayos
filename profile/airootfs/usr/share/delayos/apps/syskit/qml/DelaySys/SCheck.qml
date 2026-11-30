@@ -10,6 +10,13 @@ Item {
     signal toggled(bool on)
     implicitWidth: box.width + (text ? lbl.implicitWidth + 10 : 0)
     implicitHeight: Math.max(18, lbl.implicitHeight)
+    function flip() { if (root.radio && root.checked) return; root.checked = !root.checked; root.toggled(root.checked) }
+    activeFocusOnTab: true
+    onActiveFocusChanged: Theme.focusRing(box, activeFocus)
+    Keys.onPressed: (e) => {
+        if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { root.flip(); e.accepted = true }
+        else if (e.key === Qt.Key_Up || e.key === Qt.Key_Down) { Theme.focusStep(root, e.key === Qt.Key_Down); e.accepted = true }
+    }
     Rectangle {
         id: box
         width: 18; height: 18
@@ -22,5 +29,5 @@ Item {
     }
     SText { id: lbl; text: root.text; x: box.width + 10; anchors.verticalCenter: parent.verticalCenter; visible: text !== "" }
     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-        onClicked: { if (root.radio && root.checked) return; root.checked = !root.checked; root.toggled(root.checked) } }
+        onClicked: root.flip() }
 }

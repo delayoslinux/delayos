@@ -69,7 +69,7 @@ Item {
                             }
                         }
                     }
-                    MouseArea { id: hma; anchors.fill: parent; hoverEnabled: true; enabled: !!hc.modelData.sort; onClicked: tbl.sortRequested(hc.modelData.sort) }
+                    MouseArea { id: hma; activeFocusOnTab: true; onActiveFocusChanged: Theme.focusRing(parent, activeFocus); Keys.onPressed: (e) => Theme.keyClick(e, hma); anchors.fill: parent; hoverEnabled: true; enabled: !!hc.modelData.sort; onClicked: tbl.sortRequested(hc.modelData.sort) }
                 }
             }
         }
@@ -196,6 +196,8 @@ Item {
                 onClicked: (m) => {
                     if (row.isHeader) { backend.toggle(row.key); return }
                     tbl.selectedKey = row.key
+                    tbl.selIndex = row.index
+                    tbl.forceActiveFocus()          // ↑ ↓ / Delete then act on the table
                     if (m.button === Qt.RightButton) tbl.contextMenu(row.key, m.x, m.y)
                 }
                 onDoubleClicked: if (row.kind === "group") backend.toggle(row.key); else tbl.activated(row.key)
@@ -203,7 +205,40 @@ Item {
         }
     }
 
+    // keyboard: the table is a Tab stop (ring around it); ↑ ↓ Page Up/Down Home End move the selection,
+    // Enter opens a group / the details, ← → collapse / expand a group, the Menu key opens the row's menu,
+    // Delete ends the task
+    activeFocusOnTab: true
+    property int selIndex: -1
+    // the page gives the table the focus when it opens: the ring shows only once the keyboard is used
+    // (reached with Tab / Shift+Tab, or a key handled here)
+    onActiveFocusChanged: Theme.focusRing(tbl, activeFocus && (tbl.focusReason === Qt.TabFocusReason || tbl.focusReason === Qt.BacktabFocusReason))   // (Item.focusReason: Qt 6.7+; undefined before)
+    readonly property real focusRadius: Theme.rSm
+    function selectAt(i, d) {
+        const n = list.count
+        if (n === 0) return
+        i = Math.max(0, Math.min(n - 1, i))
+        for (let k = 0; k < n; k++) {             // skip the section headers ("앱 (5)") in the direction of travel
+            list.positionViewAtIndex(i, ListView.Contain)
+            const it = list.itemAtIndex(i)
+            if (it && !it.isHeader) { tbl.selIndex = i; tbl.selectedKey = it.key; return }
+            const j = i + (d || 1)
+            if (j < 0 || j >= n) return
+            i = j
+        }
+    }
+    function current() { return selIndex >= 0 ? list.itemAtIndex(selIndex) : null }
     Keys.onPressed: (e) => {
-        if (e.key === Qt.Key_Delete && tbl.selectedKey) { backend.endTask(tbl.selectedKey); e.accepted = true }
+        const k = e.key, page = Math.max(1, Math.floor(list.height / 32) - 1), it = tbl.current()
+        if (k === Qt.Key_Delete && tbl.selectedKey) backend.endTask(tbl.selectedKey)
+        else if (k === Qt.Key_Down || k === Qt.Key_Up) tbl.selectAt(tbl.selIndex + (k === Qt.Key_Down ? 1 : -1), k === Qt.Key_Down ? 1 : -1)
+        else if (k === Qt.Key_PageDown || k === Qt.Key_PageUp) tbl.selectAt(tbl.selIndex + (k === Qt.Key_PageDown ? page : -page), k === Qt.Key_PageDown ? 1 : -1)
+        else if (k === Qt.Key_Home || k === Qt.Key_End) tbl.selectAt(k === Qt.Key_Home ? 0 : list.count - 1, k === Qt.Key_Home ? 1 : -1)
+        else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && it) { if (it.kind === "group") backend.toggle(it.key); else tbl.activated(it.key) }
+        else if ((k === Qt.Key_Left || k === Qt.Key_Right) && it && it.kind === "group") { if (it.expanded !== (k === Qt.Key_Right)) backend.toggle(it.key) }
+        else if ((k === Qt.Key_Menu || (k === Qt.Key_F10 && (e.modifiers & Qt.ShiftModifier))) && it) { const p = it.mapToItem(tbl, 40, it.height); tbl.contextMenu(it.key, p.x, p.y) }
+        else return
+        e.accepted = true
+        Theme.focusRing(tbl, true)
     }
 }

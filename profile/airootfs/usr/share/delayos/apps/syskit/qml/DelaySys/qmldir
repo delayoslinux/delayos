@@ -5,6 +5,7 @@ SToggle 1.0 SToggle.qml
 SSlider 1.0 SSlider.qml
 SDropdown 1.0 SDropdown.qml
 SButton 1.0 SButton.qml
+SInstallButton 1.0 SInstallButton.qml
 SRow 1.0 SRow.qml
 SHeader 1.0 SHeader.qml
 SField 1.0 SField.qml

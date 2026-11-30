@@ -15,7 +15,19 @@ Item {
     implicitHeight: 20
     opacity: enabled ? 1 : 0.45
     readonly property real pos: to > from ? Math.max(0, Math.min(1, (value - from) / (to - from))) : 0
-
+    // keyboard: Tab / ↑ ↓ reach it, ← → a step (5 % without a step size), Home / End
+    activeFocusOnTab: true
+    readonly property real focusRadius: 10
+    onActiveFocusChanged: Theme.focusRing(root, activeFocus)
+    Keys.onPressed: (e) => {
+        var st = root.stepSize > 0 ? root.stepSize : (root.to - root.from) / 20, k = e.key, v = root.value
+        if (k === Qt.Key_Left || k === Qt.Key_Right) v = Math.max(root.from, Math.min(root.to, v + (k === Qt.Key_Right ? st : -st)))
+        else if (k === Qt.Key_Home || k === Qt.Key_End) v = k === Qt.Key_End ? root.to : root.from
+        else if (k === Qt.Key_Up || k === Qt.Key_Down) { Theme.focusStep(root, k === Qt.Key_Down); e.accepted = true; return }
+        else return
+        e.accepted = true
+        root.value = v; root.moved(v); root.committed(v)
+    }
     Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         x: 6; width: parent.width - 12; height: 3; radius: 1.5

@@ -12,6 +12,7 @@ SearchField 1.0 SearchField.qml
 ResultRow 1.0 ResultRow.qml
 SearchModel 1.0 SearchModel.qml
 MenuItem 1.0 MenuItem.qml
+MenuKeyHighlight 1.0 MenuKeyHighlight.qml
 PowerMenu 1.0 PowerMenu.qml
 Clipper 1.0 Clipper.qml
 ResultLogic 1.0 ResultLogic.js

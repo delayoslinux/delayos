@@ -33,7 +33,7 @@ Rectangle {
     }
     function tone(p) { return p === "native" ? Theme.success : p === "windows" ? "#4C9BFF" : "#9AA0AA" }
 
-    MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: card.open() }
+    MouseArea { id: ma; activeFocusOnTab: true; onActiveFocusChanged: Theme.focusRing(parent, activeFocus); Keys.onPressed: (e) => Theme.keyClick(e, ma); anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: card.open() }
 
     // header: 460x215 picture or the generic tile
     Item {

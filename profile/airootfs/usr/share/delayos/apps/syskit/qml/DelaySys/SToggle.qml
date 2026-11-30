@@ -10,6 +10,14 @@ Item {
     implicitWidth: (showLabel ? lbl.implicitWidth + 10 : 0) + 40
     implicitHeight: 20
     opacity: enabled ? 1 : 0.45
+    // keyboard: Tab / ↑ ↓ reach it, Space / Enter / ← → switch it
+    activeFocusOnTab: true
+    onActiveFocusChanged: Theme.focusRing(track, activeFocus)
+    function flip() { root.checked = !root.checked; root.toggled(root.checked) }
+    Keys.onPressed: (e) => {
+        if (Theme.isActivate(e) || (e.key === Qt.Key_Left && root.checked) || (e.key === Qt.Key_Right && !root.checked)) { root.flip(); e.accepted = true }
+        else if (e.key === Qt.Key_Up || e.key === Qt.Key_Down) { Theme.focusStep(root, e.key === Qt.Key_Down); e.accepted = true }
+    }
 
     SText {
         id: lbl
@@ -45,6 +53,6 @@ Item {
     MouseArea {
         anchors.fill: parent
         cursorShape: Qt.PointingHandCursor
-        onClicked: { root.checked = !root.checked; root.toggled(root.checked) }
+        onClicked: root.flip()
     }
 }

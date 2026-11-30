@@ -39,7 +39,20 @@ Rectangle {
         rotation: root.opened ? 180 : 0; Behavior on rotation { NumberAnimation { duration: (Theme.ms ? Theme.ms(120) : 120); easing.type: Easing.OutCubic } } }
     MouseArea {
         id: ma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-        onClicked: { pop.active = true; if (pop.item.opened) pop.item.close(); else pop.item.open() }
+        onClicked: root.toggleList()
+    }
+    function toggleList() { pop.active = true; if (pop.item.opened) pop.item.close(); else pop.item.open() }
+    function pick(i) { if (i < 0 || !model || i >= model.length) return; root._pend = i; if (pop.item) pop.item.close(); root.activated(i) }
+    // keyboard: Tab / ↑ ↓ reach it; Space / Enter open the list (↑ ↓ move, Enter picks, Esc closes);
+    // ← → pick the previous / next value without opening it
+    activeFocusOnTab: true
+    onActiveFocusChanged: Theme.focusRing(root, activeFocus)
+    Keys.onPressed: (e) => {
+        if (Theme.isActivate(e)) root.toggleList()
+        else if (e.key === Qt.Key_Left || e.key === Qt.Key_Right) root.pick(root.index + (e.key === Qt.Key_Right ? 1 : -1))
+        else if (e.key === Qt.Key_Up || e.key === Qt.Key_Down) Theme.focusStep(root, e.key === Qt.Key_Down)
+        else return
+        e.accepted = true
     }
 
     Loader {
@@ -52,13 +65,18 @@ Rectangle {
             width: Math.max(root.width, 140)
             padding: 4
             height: Math.min(list.contentHeight + 8, 320)
+            focus: true                  // the list takes the keys while it is open; closing gives them back
             background: Rectangle { color: Theme.popupBg; radius: Theme.rMd; border.color: Theme.popupRim; border.width: 1 }
             // visible from the first frame (opacity starts at 0.3), then fades and slides into place
             enter: Transition { ParallelAnimation {
                 NumberAnimation { property: "opacity"; from: 0.3; to: 1; duration: Theme.popMs; easing.type: Easing.OutCubic }
                 NumberAnimation { property: "y"; from: root.height - 2; to: root.height + 4; duration: Theme.popMs; easing.type: Easing.OutCubic } } }
-            exit: Transition { NumberAnimation { property: "opacity"; to: 0; duration: Theme.closeMs } }
-            onOpened: list.positionViewAtIndex(Math.max(0, root.index), ListView.Contain)
+            // closing: fades and lifts back toward the field (opacity and translation)
+            exit: Transition { ParallelAnimation {
+                NumberAnimation { property: "opacity"; to: 0; duration: Theme.closeMs; easing.type: Easing.InCubic }
+                NumberAnimation { property: "y"; to: root.height - 2; duration: Theme.closeMs; easing.type: Easing.InCubic } } }
+            onAboutToShow: { list.currentIndex = Math.max(0, root.index); list.highlightMoveDuration = 0 }
+            onOpened: { list.positionViewAtIndex(Math.max(0, root.index), ListView.Contain); list.highlightMoveDuration = Theme.slideMs; list.forceActiveFocus() }
             ListView {
                 id: list
                 anchors.fill: parent
@@ -66,13 +84,25 @@ Rectangle {
                 model: root.model
                 boundsBehavior: Flickable.StopAtBounds
                 spacing: 2
+                focus: true
+                keyNavigationWraps: false
+                // one highlight that slides to the row under the pointer or the keys (translation only)
+                highlight: Rectangle { radius: Theme.rSm; color: Theme.hoverStrong }
+                highlightFollowsCurrentItem: true
+                highlightMoveVelocity: -1
+                highlightResizeDuration: 0
+                Keys.onPressed: (e) => {
+                    if (Theme.isActivate(e)) { root.pick(list.currentIndex); e.accepted = true }
+                    else if (e.key === Qt.Key_Tab || e.key === Qt.Key_Backtab) { p.close(); e.accepted = true }
+                }
                 delegate: Rectangle {
                     width: list.width; height: 32; radius: Theme.rSm
-                    color: dma.containsMouse ? Theme.hoverStrong : (index === root.index ? Theme.hover : "transparent")
+                    color: index === root.index && index !== list.currentIndex ? Theme.hover : "transparent"
                     Rectangle { visible: index === root.index; width: 3; height: 14; radius: 1.5; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter; x: 0 }
                     SText { anchors.verticalCenter: parent.verticalCenter; x: 11; width: parent.width - 20; text: modelData; font.pixelSize: 13 }
                     MouseArea { id: dma; anchors.fill: parent; hoverEnabled: true
-                        onClicked: { root._pend = index; p.close(); root.activated(index) } }
+                        onContainsMouseChanged: if (containsMouse) list.currentIndex = index
+                        onClicked: root.pick(index) }
                 }
             }
         }

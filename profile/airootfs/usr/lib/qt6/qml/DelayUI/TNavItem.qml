@@ -26,6 +26,14 @@ T.ItemDelegate {
     rightPadding: 10
     hoverEnabled: true
     focusPolicy: Qt.TabFocus
+    // keyboard: accent ring when reached by Tab (visualFocus), Enter as well as Space, ↑ ↓ to the neighbours
+    onVisualFocusChanged: Theme.focusRing(c, visualFocus)
+    Keys.onPressed: (e) => {
+        if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) c.clicked()
+        else if (e.key === Qt.Key_Up || e.key === Qt.Key_Down) Theme.focusStep(c, e.key === Qt.Key_Down)
+        else return
+        e.accepted = true
+    }
     font.family: Theme.font
     font.pixelSize: Theme.fsBody
 

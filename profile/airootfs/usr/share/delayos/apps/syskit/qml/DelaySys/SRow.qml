@@ -25,7 +25,13 @@ Rectangle {
     border.width: Theme.dark ? 0 : (flat ? 0 : 1)
     border.color: "#E6E7EB"
     opacity: enabled ? 1 : 0.5
-
+    // keyboard: a clickable row is a Tab stop (Space / Enter open it, ↑ ↓ go on)
+    activeFocusOnTab: clickable
+    onActiveFocusChanged: Theme.focusRing(root, activeFocus)
+    Keys.onPressed: (e) => {
+        if (Theme.isActivate(e)) { root.clicked(); e.accepted = true }
+        else if (e.key === Qt.Key_Up || e.key === Qt.Key_Down) { Theme.focusStep(root, e.key === Qt.Key_Down); e.accepted = true }
+    }
     // search hit flash
     Rectangle {
         id: flash

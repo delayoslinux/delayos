@@ -131,6 +131,12 @@ Window {
         var pi = pageInfo(id), prev = shownPage, f = pi.file
         var pp = prev ? pageInfo(prev) : null
         var dir = !pp ? 0 : pi.parent === prev ? 1 : pp.parent === id ? -1 : 0
+        // another page of the same category: sideways in the order of the registry (a later page comes in
+        // from the right, an earlier one from the left) instead of rising in place; another category rises
+        if (pp && dir === 0 && topOf(prev) === topOf(id)) {
+            var order = Object.keys(Reg.pages), a = order.indexOf(prev), b = order.indexOf(id)
+            if (a >= 0 && b >= 0 && a !== b) dir = b > a ? 1 : -1
+        }
         if (!pageItems[f] && incubating && incubating.file === f) {      // being built in the background: finish it now
             var job = incubating
             job.inc.forceCompletion()
@@ -250,6 +256,20 @@ Window {
             clip: true
             spacing: 3
             model: win.navItems
+            // keyboard: a Tab stop; ↑ ↓ open the previous / next category, → or Enter go into the page
+            activeFocusOnTab: true
+            readonly property int selIndex: { for (var i = 0; i < win.navItems.length; i++) if (win.navItems[i].id === win.topOf(win.page)) return i; return -1 }
+            onActiveFocusChanged: Theme.focusRing(itemAtIndex(selIndex), activeFocus)
+            onSelIndexChanged: if (activeFocus) { positionViewAtIndex(selIndex, ListView.Contain); Theme.focusRing(itemAtIndex(selIndex), true) }
+            Keys.onPressed: (e) => {
+                var k = e.key
+                if (k === Qt.Key_Up || k === Qt.Key_Down) {
+                    var i = Math.max(0, Math.min(win.navItems.length - 1, selIndex + (k === Qt.Key_Down ? 1 : -1)))
+                    if (i !== selIndex) win.go(win.navItems[i].id)
+                } else if (k === Qt.Key_Right || Theme.isActivate(e)) Theme.focusStep(nav, true)
+                else return
+                e.accepted = true
+            }
             delegate: Rectangle {
                 id: navDel
                 readonly property bool sel: win.topOf(win.page) === modelData.id

@@ -17,6 +17,17 @@ Rectangle {
     border.color: installing ? Theme.accent : "#E6E7EB"
 
     MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: card.open() }
+    // keyboard: the card is a Tab stop (Space / Enter open its page), its 설치 / 열기 button the next one;
+    // the arrows go to the previous / next stop
+    activeFocusOnTab: true
+    onActiveFocusChanged: Theme.focusRing(card, activeFocus)
+    Keys.onPressed: (e) => {
+        if (Theme.isActivate(e)) card.open()
+        else if (e.key === Qt.Key_Up || e.key === Qt.Key_Left || e.key === Qt.Key_Down || e.key === Qt.Key_Right)
+            Theme.focusStep(card, e.key === Qt.Key_Down || e.key === Qt.Key_Right)
+        else return
+        e.accepted = true
+    }
 
     Rectangle { visible: card.installed && !card.installing; width: 8; height: 8; radius: 4; color: Theme.success; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 12 }
     SAppIcon { x: 16; y: 16; size: 48; source: card.app.icon || ""; fallback: "application-x-executable" }
@@ -33,25 +44,14 @@ Rectangle {
     Item {
         x: 16; width: parent.width - 32; height: 32
         anchors.bottom: parent.bottom; anchors.bottomMargin: 14
-        SButton {
+        // 설치 -> progress pill -> 열기 (one morphing control; its progress layer exists only while installing)
+        SInstallButton {
+            id: action
             anchors.fill: parent
-            visible: !card.installing
-            radius: Theme.rSm
-            kind: card.installed ? "ghost" : "accent"
-            icon: card.installed ? "window-new" : "download"
-            text: card.installed ? "열기" : "설치"
-            onClicked: card.installed ? store.launch(card.app) : store.install(card.app)
-        }
-        // progress: built only while this app installs (cards are many, installs are few)
-        Loader {
-            active: card.installing
-            visible: card.installing
-            anchors.left: parent.left; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-            sourceComponent: Column {
-                spacing: 6
-                SText { text: card.job && card.job.frac > 0 ? "설치 중 " + Math.round(card.job.frac * 100) + "%" : (card.job ? card.job.text : ""); role: "sub"; font.pixelSize: 12 }
-                SProgress { width: parent.width; thickness: 2; value: card.job ? card.job.frac : 0; indeterminate: !card.job || card.job.frac <= 0 }
-            }
+            installed: card.installed
+            job: card.job
+            onInstall: store.install(card.app)
+            onOpen: store.launch(card.app)
         }
     }
 }

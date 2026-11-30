@@ -76,7 +76,7 @@ SPage {
                         font.pixelSize: 12; font.weight: Font.DemiBold
                         color: seg.active ? Theme.textOnAccent : Theme.text1
                     }
-                    MouseArea { id: segMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: pg.askMode(seg.modelData.id) }
+                    MouseArea { id: segMa; activeFocusOnTab: true; onActiveFocusChanged: Theme.focusRing(parent, activeFocus); Keys.onPressed: (e) => Theme.keyClick(e, segMa); anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: pg.askMode(seg.modelData.id) }
                 }
             }
         }

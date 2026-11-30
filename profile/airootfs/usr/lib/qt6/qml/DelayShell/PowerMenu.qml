@@ -33,7 +33,7 @@ PopupWindow {
         onTriggered: if (menu._owner && menu._owner.shown && !menu._owner.active) menu._owner.close()
     }
 
-    onAboutToShow: MenuNav.reset(col)
+    onAboutToShow: { MenuNav.reset(col); keyHl.sync() }
     function openAt(rightX, edgeY, above) {
         returnFocus = false
         posX = Math.round(rightX - panelWidth)
@@ -59,11 +59,12 @@ PopupWindow {
         anchors.fill: parent
         focus: true
         Keys.onEscapePressed: { menu.returnFocus = true; menu.close() }
-        Keys.onDownPressed: MenuNav.move(col, 1)
-        Keys.onUpPressed: MenuNav.move(col, -1)
+        Keys.onDownPressed: { MenuNav.move(col, 1); keyHl.sync() }
+        Keys.onUpPressed: { MenuNav.move(col, -1); keyHl.sync() }
         Keys.onReturnPressed: MenuNav.trigger(col)
         Keys.onEnterPressed: MenuNav.trigger(col)
         Keys.onSpacePressed: MenuNav.trigger(col)
+        MenuKeyHighlight { id: keyHl; col: col }
         Column {
             id: col
             y: 6

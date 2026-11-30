@@ -12,12 +12,15 @@ Item {
     implicitHeight: thickness
     clip: true
     Rectangle { anchors.fill: parent; radius: height / 2; color: root.trackColor }
+    // the fill is full width and slides in from the left (translation; root clips): a growing width
+    // re-tessellated the rectangle every frame of the animation
     Rectangle {
         visible: !root.indeterminate
         height: parent.height; radius: height / 2
-        width: parent.width * Math.max(0, Math.min(1, root.value))
+        width: parent.width
+        x: -width * (1 - Math.max(0, Math.min(1, root.value)))
         color: Theme.accent
-        Behavior on width { NumberAnimation { duration: Theme.ms(200) } }
+        Behavior on x { NumberAnimation { duration: Theme.ms(200); easing.type: Easing.OutCubic } }
     }
     Rectangle {
         id: seg

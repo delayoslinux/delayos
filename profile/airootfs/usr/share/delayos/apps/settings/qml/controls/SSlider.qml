@@ -28,7 +28,27 @@ Item {
     opacity: enabled ? 1 : 0.45
     readonly property real pos: to > from || to < from ? Math.max(0, Math.min(1, (shown - from) / (to - from))) : 0
     readonly property int k: 18
-    // The knob and fill follow the pointer from the local value (`shown`); the page's `moved` handler (a backend
+    // keyboard: Tab / ↑ ↓ reach it, ← → a step (5 % without a step size), Page Up/Down 4 steps, Home / End
+    // (the same path as the wheel: local value at once, backend write throttled, commit 200 ms after the last key)
+    activeFocusOnTab: true
+    readonly property real focusRadius: k / 2
+    onActiveFocusChanged: Theme.focusRing(root, activeFocus)
+    function nudge(n, edge) {
+        var st = root.stepSize > 0 ? root.stepSize : (root.to - root.from) / 20
+        var lo = Math.min(root.from, root.to), hi = Math.max(root.from, root.to)
+        var v = edge < 0 ? lo : edge > 0 ? hi : Math.max(lo, Math.min(hi, root.shown + n * st))
+        root._pend = v; root._hasPend = true
+        root._emit(); wheelDone.restart(); settle.restart()
+    }
+    Keys.onPressed: (e) => {
+        var k = e.key
+        if (k === Qt.Key_Left || k === Qt.Key_Right) root.nudge(k === Qt.Key_Right ? 1 : -1, 0)
+        else if (k === Qt.Key_PageUp || k === Qt.Key_PageDown) root.nudge(k === Qt.Key_PageUp ? 4 : -4, 0)
+        else if (k === Qt.Key_Home || k === Qt.Key_End) root.nudge(0, k === Qt.Key_End ? 1 : -1)
+        else if (k === Qt.Key_Up || k === Qt.Key_Down) Theme.focusStep(root, k === Qt.Key_Down)
+        else return
+        e.accepted = true
+    }    // The knob and fill follow the pointer from the local value (`shown`); the page's `moved` handler (a backend
     // write) gets at most one call per 30 ms with the newest value, the last one always on release: a fast drag
     // no longer queues dozens of stale writes in the backend pool.
     property real _lastSent: NaN

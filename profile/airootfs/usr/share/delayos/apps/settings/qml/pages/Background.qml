@@ -53,7 +53,7 @@ SPage {
                     Rectangle { anchors.fill: parent; radius: Theme.rSm; color: "transparent"; border.width: parent.sel ? 2 : 0; border.color: Theme.accent }
                     Rectangle { anchors.fill: parent; radius: Theme.rSm; color: Qt.rgba(1,1,1,0.10); visible: wma.containsMouse && !parent.sel }
                     MouseArea {
-                        id: wma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        id: wma; activeFocusOnTab: true; onActiveFocusChanged: Theme.focusRing(parent, activeFocus); Keys.onPressed: (e) => Theme.keyClick(e, wma); anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                         onClicked: {
                             ap.st = Object.assign({}, ap.st, { wallpaper: modelData.id })
                             win.call("sb.appearance.set_wallpaper", [modelData.id], function(r) {

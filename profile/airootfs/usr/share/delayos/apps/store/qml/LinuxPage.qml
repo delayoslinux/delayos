@@ -140,7 +140,7 @@ Flickable {
                     Row { id: tabRow; anchors.centerIn: parent; spacing: 6
                         SText { text: modelData.label; font.pixelSize: 13; font.weight: sel ? Font.DemiBold : Font.Normal; anchors.verticalCenter: parent.verticalCenter }
                         SText { visible: modelData.apps.length > 0; text: modelData.apps.length; role: "sub"; font.pixelSize: 12; anchors.verticalCenter: parent.verticalCenter } }
-                    MouseArea { id: tma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: page.pick(modelData.id) }
+                    MouseArea { id: tma; activeFocusOnTab: true; onActiveFocusChanged: Theme.focusRing(parent, activeFocus); Keys.onPressed: (e) => Theme.keyClick(e, tma); anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: page.pick(modelData.id) }
                 }
             }
         }

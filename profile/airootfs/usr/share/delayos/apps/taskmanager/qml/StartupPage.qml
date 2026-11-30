@@ -50,7 +50,7 @@ Item {
                     Text { text: modelData.t; font.family: Theme.font; font.pixelSize: 11; color: Theme.text2 }
                     TIcon { visible: index === 0; anchors.verticalCenter: parent.verticalCenter; name: page.desc ? "chevron-down" : "chevron-up"; size: 10; color: Theme.text2 }
                 }
-                MouseArea { anchors.fill: parent; enabled: index === 0; onClicked: { page.desc = !page.desc; page.reload() } }
+                MouseArea { id: sortMa; activeFocusOnTab: true; onActiveFocusChanged: Theme.focusRing(parent, activeFocus); Keys.onPressed: (e) => Theme.keyClick(e, sortMa); anchors.fill: parent; enabled: index === 0; onClicked: { page.desc = !page.desc; page.reload() } }
             }
         }
     }

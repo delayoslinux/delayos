@@ -75,7 +75,7 @@ SPage {
                             Rectangle { visible: parent.cur; anchors.fill: parent; anchors.margins: 2; radius: Theme.rXs; color: "transparent"; border.width: 2; border.color: Theme.card }
                             SIcon { visible: parent.cur; anchors.centerIn: parent; name: "g:check"; size: 16; tint: Qt.color(modelData.color).hslLightness > 0.62 ? "#1A1A1A" : "#FFFFFF" }
                             MouseArea {
-                                id: sma
+                                id: sma; activeFocusOnTab: true; onActiveFocusChanged: Theme.focusRing(parent, activeFocus); Keys.onPressed: (e) => Theme.keyClick(e, sma)
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor

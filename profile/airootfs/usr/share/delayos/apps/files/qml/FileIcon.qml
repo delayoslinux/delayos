@@ -29,9 +29,18 @@ Item {
         stroke: 1.8
         color: "white"
     }
+    // A thumbnail that has to be loaded fades in over the type icon (opacity only, swapMs); one that was
+    // already in the cache (Ready at once, e.g. scrolling back) is shown without motion.
     Image {
         id: thumb
         visible: !fi.isDir && fi.isImage && status === Image.Ready
+        property bool waited: false
+        onStatusChanged: {
+            if (status === Image.Loading) { waited = true; return }
+            if (status === Image.Ready && waited && Theme.motion > 0) { opacity = 0; fadeIn.restart() } else opacity = 1
+            waited = false
+        }
+        NumberAnimation on opacity { id: fadeIn; running: false; to: 1; duration: Theme.swapMs; easing.type: Easing.OutCubic }
         anchors.centerIn: parent
         width: Math.min(fi.size, implicitWidth); height: Math.min(fi.size * 0.8, implicitHeight)
         fillMode: Image.PreserveAspectFit
@@ -43,7 +52,9 @@ Item {
         Rectangle { anchors.fill: parent; color: "transparent"; border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.12); radius: 2 }
     }
     Image {
-        visible: !fi.isDir && !thumb.visible
+        // the type icon stays under a thumbnail that is still fading in
+        visible: !fi.isDir && (!thumb.visible || thumb.opacity < 1)
+        opacity: thumb.visible ? 1 - thumb.opacity : 1
         anchors.fill: parent
         source: !fi.isDir && fi.icon !== "" ? (iconResolver.rev, iconResolver.url(fi.icon)) : ""
         sourceSize: Qt.size(fi.size * 2, fi.size * 2)

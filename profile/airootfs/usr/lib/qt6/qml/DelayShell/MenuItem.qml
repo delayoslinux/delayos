@@ -10,7 +10,10 @@ Item {
     property bool separator: false
     property bool forceHighlight: false
     property bool keyHighlight: false       // MenuNav.js (↑/↓ in the menu)
-    readonly property bool highlighted: mouse.containsMouse || forceHighlight || keyHighlight
+    // the menu draws the keyboard highlight as one pill that slides between rows (MenuKeyHighlight); the
+    // row marks it at once with an accent glyph, so the first frame after the key already shows the target
+    property bool keySlides: true
+    readonly property bool highlighted: mouse.containsMouse || forceHighlight || (keyHighlight && !keySlides)
     signal triggered()
 
     property int rowHeight: 32
@@ -42,7 +45,7 @@ Item {
         visible: !item.separator && item.glyph !== ""
         name: item.glyph
         size: 14
-        color: Theme.text2
+        color: item.keyHighlight ? Theme.accentText : Theme.text2
         anchors.left: parent.left
         anchors.leftMargin: 14
         anchors.verticalCenter: parent.verticalCenter

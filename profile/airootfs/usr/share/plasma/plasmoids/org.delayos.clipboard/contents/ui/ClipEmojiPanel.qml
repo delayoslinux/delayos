@@ -30,8 +30,25 @@ PopupWindow {
         keyScope.forceActiveFocus()
     }
     onShownChanged: if (shown) focusTab()
-    onTabChanged: if (shown) focusTab()
-
+    onTabChanged: {
+        if (!shown) return
+        focusTab()
+        // the tab's page comes in from its side (이모지 is the left tab), drawn at once, settling in swapMs
+        if (Theme.motion <= 0) return
+        tabIn.stop()
+        tabIn.pane = tab === "emoji" ? emojiTabItem : clipTab
+        tabIn.tr = tab === "emoji" ? emojiShift : clipShift
+        tabIn.dx = tab === "emoji" ? -14 : 14
+        tabIn.start()
+    }
+    ParallelAnimation {
+        id: tabIn
+        property Item pane: null
+        property var tr: null
+        property real dx: 0
+        NumberAnimation { target: tabIn.pane; property: "opacity"; from: 0.5; to: 1; duration: Theme.swapMs; easing.type: Easing.OutCubic }
+        NumberAnimation { target: tabIn.tr; property: "x"; from: tabIn.dx; to: 0; duration: Theme.swapMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+    }
     Clipper { id: clipper }
 
     // ------------------------------------------------------------- models
@@ -136,6 +153,7 @@ PopupWindow {
         Item {
             id: clipTab
             visible: panel.tab === "clipboard"
+            transform: Translate { id: clipShift }
             x: 8
             y: 46
             width: parent.width - 16
@@ -184,6 +202,21 @@ PopupWindow {
                 spacing: 8
                 model: history
                 boundsBehavior: Flickable.StopAtBounds
+                // a deleted clip slides out to the right and fades, the ones below move up into its place;
+                // a new clip (copied while the panel is open) settles in at the top (opacity / translation)
+                remove: Transition { enabled: Theme.motion > 0
+                    ParallelAnimation {
+                        NumberAnimation { property: "opacity"; to: 0; duration: Theme.ms(170); easing.type: Easing.OutCubic }
+                        NumberAnimation { property: "x"; to: 48; duration: Theme.ms(170); easing.type: Easing.OutCubic }
+                        NumberAnimation { property: "scale"; to: 0.96; duration: Theme.ms(170); easing.type: Easing.OutCubic } } }
+                removeDisplaced: Transition { enabled: Theme.motion > 0
+                    NumberAnimation { property: "y"; duration: Theme.ms(180); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                add: Transition { enabled: Theme.motion > 0
+                    NumberAnimation { property: "opacity"; from: 0.5; to: 1; duration: Theme.listMs; easing.type: Easing.OutCubic } }
+                addDisplaced: Transition { enabled: Theme.motion > 0
+                    NumberAnimation { property: "y"; duration: Theme.listMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                moveDisplaced: Transition { enabled: Theme.motion > 0
+                    NumberAnimation { property: "y"; duration: Theme.listMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                 delegate: Rectangle {
                     id: card
                     required property var model
@@ -242,6 +275,7 @@ PopupWindow {
         Item {
             id: emojiTabItem
             visible: panel.tab === "emoji"
+            transform: Translate { id: emojiShift }
             x: 8
             y: 46
             width: parent.width - 16

@@ -26,6 +26,17 @@ Rectangle {
     }
     SIcon { id: chev; name: "arrow-down"; size: 12; anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter }
     MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: pop.opened ? pop.close() : pop.open() }
+    function pick(i) { if (i < 0 || !model || i >= model.length) return; root.currentIndex = i; pop.close(); root.activated(i) }
+    // keyboard: Tab / ↑ ↓ reach it; Space / Enter open the list (↑ ↓ move, Enter picks, Esc closes); ← → step the value
+    activeFocusOnTab: true
+    onActiveFocusChanged: Theme.focusRing(root, activeFocus)
+    Keys.onPressed: (e) => {
+        if (Theme.isActivate(e)) { if (pop.opened) pop.close(); else pop.open() }
+        else if (e.key === Qt.Key_Left || e.key === Qt.Key_Right) root.pick(root.currentIndex + (e.key === Qt.Key_Right ? 1 : -1))
+        else if (e.key === Qt.Key_Up || e.key === Qt.Key_Down) Theme.focusStep(root, e.key === Qt.Key_Down)
+        else return
+        e.accepted = true
+    }
 
     C.Popup {
         id: pop
@@ -33,20 +44,40 @@ Rectangle {
         width: Math.max(root.width, 140)
         padding: 4
         height: Math.min(list.contentHeight + 8, 320)
+        focus: true
         background: Rectangle { color: Theme.dark ? "#1A1D25" : "#FFFFFF"; radius: Theme.rMd; border.color: Theme.rim; border.width: 1 }
+        // opens visible from the first frame and drops 6 px into place; closes back up (opacity + translation)
+        enter: Transition { ParallelAnimation {
+            NumberAnimation { property: "opacity"; from: 0.3; to: 1; duration: Theme.popMs; easing.type: Easing.OutCubic }
+            NumberAnimation { property: "y"; from: root.height - 2; to: root.height + 4; duration: Theme.popMs; easing.type: Easing.OutCubic } } }
+        exit: Transition { ParallelAnimation {
+            NumberAnimation { property: "opacity"; to: 0; duration: Theme.closeMs; easing.type: Easing.InCubic }
+            NumberAnimation { property: "y"; to: root.height - 2; duration: Theme.closeMs; easing.type: Easing.InCubic } } }
+        onAboutToShow: { list.currentIndex = Math.max(0, root.currentIndex); list.highlightMoveDuration = 0 }
+        onOpened: { list.positionViewAtIndex(Math.max(0, root.currentIndex), ListView.Contain); list.highlightMoveDuration = Theme.slideMs; list.forceActiveFocus() }
         ListView {
             id: list
             anchors.fill: parent
             clip: true
             model: root.model
             boundsBehavior: Flickable.StopAtBounds
+            focus: true
+            highlight: Rectangle { radius: Theme.rSm; color: Theme.hoverStrong }
+            highlightFollowsCurrentItem: true
+            highlightMoveVelocity: -1
+            highlightResizeDuration: 0
+            Keys.onPressed: (e) => {
+                if (Theme.isActivate(e)) { root.pick(list.currentIndex); e.accepted = true }
+                else if (e.key === Qt.Key_Tab || e.key === Qt.Key_Backtab) { pop.close(); e.accepted = true }
+            }
             delegate: Rectangle {
                 width: list.width; height: 32; radius: Theme.rSm
-                color: dma.containsMouse ? Qt.rgba(1,1,1, Theme.dark ? 0.07 : 0) : (index === root.currentIndex ? Theme.accentSoft : "transparent")
+                color: index === root.currentIndex && index !== list.currentIndex ? Theme.accentSoft : "transparent"
                 Rectangle { visible: index === root.currentIndex; width: 3; height: 14; radius: 1.5; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter; x: 2 }
                 SText { anchors.verticalCenter: parent.verticalCenter; x: 12; width: parent.width - 20; text: modelData; font.pixelSize: 13 }
                 MouseArea { id: dma; anchors.fill: parent; hoverEnabled: true
-                    onClicked: { root.currentIndex = index; pop.close(); root.activated(index) } }
+                    onContainsMouseChanged: if (containsMouse) list.currentIndex = index
+                    onClicked: root.pick(index) }
             }
         }
     }

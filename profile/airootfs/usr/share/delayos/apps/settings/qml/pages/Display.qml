@@ -50,7 +50,7 @@ SPage {
                 Column { anchors.centerIn: parent; spacing: 2
                     SText { anchors.horizontalCenter: parent.horizontalCenter; text: (index + 1); font.pixelSize: 22; font.weight: Font.DemiBold }
                     SText { anchors.horizontalCenter: parent.horizontalCenter; text: modelData.name; role: "sub" } }
-                MouseArea { anchors.fill: parent; onClicked: pg.sel = index }
+                MouseArea { id: screenMa; activeFocusOnTab: true; onActiveFocusChanged: Theme.focusRing(parent, activeFocus); Keys.onPressed: (e) => Theme.keyClick(e, screenMa); anchors.fill: parent; onClicked: pg.sel = index }
             }
         }
     }

@@ -58,7 +58,7 @@ Item {
                 Text { width: Math.max(200, page.width - 360); leftPadding: 10; anchors.verticalCenter: parent.verticalCenter; text: r.modelData.desc; font.family: Theme.font; font.pixelSize: 12; color: Theme.text2; elide: Text.ElideRight }
                 Text { width: 120; leftPadding: 10; anchors.verticalCenter: parent.verticalCenter; text: r.modelData.state; font.family: Theme.font; font.pixelSize: 12; color: r.modelData.running ? Theme.text1 : Theme.text3 }
             }
-            MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; onClicked: page.sel = r.modelData.unit }
+            MouseArea { id: ma; activeFocusOnTab: true; onActiveFocusChanged: Theme.focusRing(parent, activeFocus); Keys.onPressed: (e) => Theme.keyClick(e, ma); anchors.fill: parent; hoverEnabled: true; onClicked: page.sel = r.modelData.unit }
         }
     }
 }

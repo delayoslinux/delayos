@@ -191,7 +191,7 @@ SPage {
                 ColumnLayout { id: oc; x: 12; y: 10; width: parent.width - 24; spacing: 2
                     SText { text: modelData.t; font.weight: Font.DemiBold }
                     SText { Layout.fillWidth: true; role: "sub"; wrapMode: Text.Wrap; text: modelData.s } }
-                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: pg.resetMode = modelData.id }
+                MouseArea { id: resetMa; activeFocusOnTab: true; onActiveFocusChanged: Theme.focusRing(parent, activeFocus); Keys.onPressed: (e) => Theme.keyClick(e, resetMa); anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: pg.resetMode = modelData.id }
             }
         }
         onAccepted: { resetDlg.close(); pg.run("reboot", ["reboot", "reset-" + pg.resetMode]) }

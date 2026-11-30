@@ -33,6 +33,7 @@ Rectangle {
         font.pixelSize: root.fontSize
         clip: true
         echoMode: root.password ? TextInput.Password : TextInput.Normal
+        activeFocusOnTab: true          // a Tab stop; focused = the accent border above
         onAccepted: root.accepted()
         Keys.onEscapePressed: root.escaped()
         Keys.onDownPressed: root.keyDown()

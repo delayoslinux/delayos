@@ -14,6 +14,13 @@ Rectangle {
     implicitWidth: Math.max(60, row.implicitWidth + 24)
     radius: height / 2
     opacity: enabled ? 1 : 0.45
+    // keyboard: Tab / ↑ ↓ reach it, Space / Enter press it (ring: Theme.focusRing)
+    activeFocusOnTab: true             // (hidden and disabled items are skipped by the focus chain)
+    onActiveFocusChanged: Theme.focusRing(root, activeFocus)
+    Keys.onPressed: (e) => {
+        if (Theme.isActivate(e)) { if (!root.busy) root.clicked(); e.accepted = true }
+        else if (e.key === Qt.Key_Up || e.key === Qt.Key_Down) { Theme.focusStep(root, e.key === Qt.Key_Down); e.accepted = true }
+    }
     color: kind === "accent" ? (ma.pressed ? Qt.darker(Theme.accent, 1.15) : ma.containsMouse ? Qt.lighter(Theme.accent, 1.08) : Theme.accent)
          : kind === "danger" ? (ma.containsMouse ? "#D4402F" : Theme.danger)
          : kind === "link" ? "transparent"

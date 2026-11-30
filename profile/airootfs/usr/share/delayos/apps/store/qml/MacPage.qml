@@ -125,7 +125,7 @@ Flickable {
                         width: catCol.width; radius: Theme.rMd
                         height: 64 + (expanded ? extra.implicitHeight + 14 : 0)
                         color: rma.containsMouse && !expanded ? Theme.cardHover : Theme.card
-                        MouseArea { id: rma; width: parent.width; height: 64; hoverEnabled: true; onClicked: page.open = row.expanded ? "" : row.a.name }
+                        MouseArea { id: rma; activeFocusOnTab: true; onActiveFocusChanged: Theme.focusRing(parent, activeFocus); Keys.onPressed: (e) => Theme.keyClick(e, rma); width: parent.width; height: 64; hoverEnabled: true; onClicked: page.open = row.expanded ? "" : row.a.name }
                         SAppIcon { x: 14; y: 14; size: 36; visible: !!row.p; source: row.p ? (row.p.icon || "") : ""; fallback: "application-x-executable" }
                         Rectangle { x: 14; y: 14; width: 36; height: 36; radius: Theme.rSm; visible: !row.p; color: Theme.dark ? Qt.rgba(1,1,1,0.07) : Qt.rgba(0,0,0,0.05)
                             SIcon { anchors.centerIn: parent; size: 18; tint: Theme.text2

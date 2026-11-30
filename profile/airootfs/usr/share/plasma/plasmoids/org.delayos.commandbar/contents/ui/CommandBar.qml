@@ -10,7 +10,7 @@ PopupWindow {
     id: bar
     panelWidth: 644
     panelHeight: 6 + 48 + (shownCount > 0 ? 7 + shownCount * 52 + 6 : 6)
-    readonly property int shownCount: Math.min(list.count, 8)
+    readonly property int shownCount: rows !== null ? Math.min(rows.length, 8) : Math.min(suggestModel.count, 8)
     radius: Theme.rPopup
 
     readonly property string q: field.input.displayText   // includes the Hangul syllable being composed
@@ -162,25 +162,39 @@ PopupWindow {
             height: bar.shownCount * 52
             clip: true
             interactive: false
-            model: bar.rows !== null ? bar.rows : bar.suggestModel
+            // typed text: 8 fixed slots filled from the rows (a key changes their content, ResultRow swaps it
+            // in place; before, every key destroyed and built all rows); empty field: the suggestions model
+            model: bar.rows !== null ? 8 : bar.suggestModel
             currentIndex: bar.current
             function move(d) { const n = bar.shownCount; if (n > 0) bar.current = (bar.current + d + n) % n }
+            // one selection pill that slides between the rows (translation), the ↵ glyph marks the row at once
+            highlight: Rectangle { radius: Theme.rMd; color: Theme.accentSoft; visible: bar.shownCount > 0 }
+            highlightFollowsCurrentItem: true
+            highlightMoveDuration: Theme.slideMs
+            highlightMoveVelocity: -1
+            highlightResizeDuration: 0
             delegate: ResultRow {
                 required property int index
                 required property var model
                 readonly property var row: bar.rows !== null ? bar.rows[index] : null
+                visible: bar.rows === null || row !== undefined
                 width: list.width
                 height: 52
                 tileSize: 32
                 iconSize: 32
                 leftPad: 10
-                title: row ? row.title : (model.display || "")
-                subtitle: row ? row.subtitle : (model.description || "")
+                title: row ? row.title : bar.rows === null ? (model.display || "") : ""
+                subtitle: row ? row.subtitle : bar.rows === null ? (model.description || "") : ""
                 glyph: row ? row.glyph : ""
-                icon: row ? row.icon : model.decoration
+                icon: row ? row.icon : bar.rows === null ? model.decoration : ""
                 selected: index === bar.current
+                selectionDrawn: true
+                delay: index * Theme.staggerMs
                 onClicked: bar.activate(index)
                 onHovered: bar.current = index
+                // results rise in: rows made while the bar is open (the list grows, or the field went from
+                // empty to typed) settle in with the cascade; at popup open nothing moves
+                Component.onCompleted: if (bar.shown && title !== "") swap(delay)
             }
         }
     }

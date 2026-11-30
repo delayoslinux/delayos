@@ -20,9 +20,30 @@ PopupWindow {
     onAboutToShow: {
         search.clear()
         results.currentIndex = 0
-        recent.refresh()
     }
+    // 추천 is read again when Start has closed, not when it opens: the refresh is a query of the activity
+    // database and a rebuild of the grid on this (the GUI) thread, and it sat in front of every open's first
+    // frame. The model also follows files opened meanwhile by itself.
+    onClosed: recent.refresh()
     onShownChanged: if (shown) search.focusInput()
+
+    // 고정됨/추천 <-> results: the pane that comes is drawn in the frame of the key and settles from 50 %
+    // opacity and 6 px lower (opacity + translation); the pane that goes is hidden at once
+    onSearchingChanged: {
+        paneIn.stop()
+        home.opacity = 1; resultsPane.opacity = 1; homeShift.y = 0; resShift.y = 0
+        if (!shown || Theme.motion <= 0) return
+        paneIn.pane = searching ? resultsPane : home
+        paneIn.tr = searching ? resShift : homeShift
+        paneIn.start()
+    }
+    ParallelAnimation {
+        id: paneIn
+        property Item pane: null
+        property var tr: null
+        NumberAnimation { target: paneIn.pane; property: "opacity"; from: paneIn.pane === resultsPane ? 0.85 : 0.5; to: 1; duration: Theme.swapMs; easing.type: Easing.OutCubic }
+        NumberAnimation { target: paneIn.tr; property: "y"; from: 6; to: 0; duration: Theme.swapMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+    }
 
     Runner { id: runner }
     KCoreAddons.KUser { id: kuser }
@@ -108,6 +129,7 @@ PopupWindow {
             id: home
             anchors.fill: parent
             visible: !panel.searching
+            transform: Translate { id: homeShift }
 
             Text {
                 x: panel.side + 5
@@ -232,6 +254,12 @@ PopupWindow {
                 interactive: false
                 clip: true
                 model: recent
+                // a file opened meanwhile moves to the front: the others slide to their new cells, the new one
+                // settles in (translation / opacity; nothing runs when the model is simply reloaded)
+                add: Transition { enabled: Theme.motion > 0
+                    NumberAnimation { property: "opacity"; from: 0.5; to: 1; duration: Theme.swapMs; easing.type: Easing.OutCubic } }
+                displaced: Transition { enabled: Theme.motion > 0
+                    NumberAnimation { properties: "x,y"; duration: Theme.listMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                 delegate: Rectangle {
                     width: 293
                     height: 52
@@ -284,6 +312,7 @@ PopupWindow {
             id: resultsPane
             anchors.fill: parent
             visible: panel.searching
+            transform: Translate { id: resShift }
 
             Text {
                 x: panel.side + 5
@@ -293,6 +322,20 @@ PopupWindow {
                 font.pixelSize: 13
                 font.weight: Font.DemiBold
                 color: Theme.text1
+            }
+            // the selection: one pill that slides to the selected row (translation; the row's ↵ glyph marks it
+            // in the first frame); jumps when the results first appear
+            Rectangle {
+                id: selPill
+                x: panel.side
+                y: 122 + results.currentIndex * 60
+                width: 594
+                height: 56
+                radius: Theme.rMd
+                color: Theme.accentSoft
+                visible: sm.rows.length > 0
+                Behavior on y { enabled: selPill.visible && Theme.motion > 0
+                    NumberAnimation { duration: Theme.slideMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
             }
             Column {
                 id: results
@@ -306,18 +349,23 @@ PopupWindow {
                     if (n > 0)
                         currentIndex = (currentIndex + d + n) % n
                 }
+                // fixed slots (the most rows that fit), filled from sm.rows: typing changes the rows' content
+                // instead of destroying and building every row per key (ResultRow swaps the content in place)
                 Repeater {
-                    model: sm.rows
+                    model: sm.maxRows + 1
                     delegate: ResultRow {
-                        required property var modelData
                         required property int index
+                        readonly property var r: sm.rows[index]
+                        visible: r !== undefined
                         width: 594
                         height: 56
-                        title: modelData.title
-                        subtitle: modelData.subtitle
-                        glyph: modelData.glyph
-                        icon: modelData.icon
+                        title: r ? r.title : ""
+                        subtitle: r ? r.subtitle : ""
+                        glyph: r ? r.glyph : ""
+                        icon: r ? r.icon : ""
+                        delay: index * Theme.staggerMs
                         selected: index === results.currentIndex
+                        selectionDrawn: true
                         onClicked: sm.activate(index)
                         onHovered: results.currentIndex = index
                     }

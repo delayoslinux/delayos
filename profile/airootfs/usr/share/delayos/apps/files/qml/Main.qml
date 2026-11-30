@@ -34,8 +34,18 @@ TWindow {
         if (p.startsWith("search:")) return { title: "검색", iconName: "search", iconSource: "" }
         return { title: backend.displayName(p), iconName: "", iconSource: Qt.resolvedUrl("folder.svg").toString() }
     }
+    // direction of the last folder change, for the content motion: 1 = into a sub-folder / forward (comes in
+    // from the right), -1 = to a parent / back (from the left), 0 = somewhere else (a place, a tab: rises)
+    property int navDir: 0
+    function dirTo(p) {
+        if (!path || !p || p === path) return 0
+        if (p.startsWith(path.endsWith("/") ? path : path + "/")) return 1
+        if (path.startsWith(p.endsWith("/") ? p : p + "/")) return -1
+        return 0
+    }
     function go(p, noHistory) {
         if (!p) return
+        navDir = dirTo(p)
         const h = hist[cur] || { back: [], fwd: [] }
         if (!noHistory && path && path !== p) { h.back.push(path); h.fwd = [] }
         hist[cur] = h
@@ -44,8 +54,8 @@ TWindow {
         searchField.text = ""
         backend.open(p)
     }
-    function back() { const h = hist[cur]; if (h && h.back.length) { h.fwd.push(path); const p = h.back.pop(); histChanged(); backend.open(p) } }
-    function forward() { const h = hist[cur]; if (h && h.fwd.length) { h.back.push(path); const p = h.fwd.pop(); histChanged(); backend.open(p) } }
+    function back() { const h = hist[cur]; if (h && h.back.length) { h.fwd.push(path); const p = h.back.pop(); histChanged(); navDir = -1; backend.open(p) } }
+    function forward() { const h = hist[cur]; if (h && h.fwd.length) { h.back.push(path); const p = h.fwd.pop(); histChanged(); navDir = 1; backend.open(p) } }
     function up() { const p = backend.parentOf(path); if (p) go(p) }
     function newTab(p) {
         p = p || "home:"
@@ -129,7 +139,13 @@ TWindow {
             tabs.set(cur, { title: m.title, path: path, iconSource: m.iconSource, iconName: m.iconName })
         }
         st = backend.status()
-        if (Theme.motion > 0 && content.shownOnce) contentIn.restart()
+        if (Theme.motion > 0 && content.shownOnce) {
+            contentIn.stop()
+            contentIn.dx = navDir * 24
+            contentIn.dy = navDir === 0 ? 8 : 0
+            contentIn.start()
+        }
+        navDir = 0          // tabs, drives, a path typed in: rise in place
     }
     Connections {
         target: backend
@@ -351,10 +367,14 @@ TWindow {
             property bool shownOnce: false
             Component.onCompleted: Qt.callLater(function() { content.shownOnce = true })
             transform: Translate { id: contentShift; y: 0 }
+            // direction-aware (win.navDir): a sub-folder slides in from the right, the parent / back from the left
             ParallelAnimation {
                 id: contentIn
+                property real dx: 0
+                property real dy: 8
                 NumberAnimation { target: content; property: "opacity"; from: 0.4; to: 1; duration: Theme.pageMs; easing.type: Easing.OutCubic }
-                NumberAnimation { target: contentShift; property: "y"; from: 8; to: 0; duration: Theme.pageMs; easing.type: Easing.OutCubic }
+                NumberAnimation { target: contentShift; property: "x"; from: contentIn.dx; to: 0; duration: Theme.pageMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+                NumberAnimation { target: contentShift; property: "y"; from: contentIn.dy; to: 0; duration: Theme.pageMs; easing.type: Easing.OutCubic }
             }
 
             Loader {

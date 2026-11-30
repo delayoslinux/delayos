@@ -113,7 +113,9 @@ QtObject {
     readonly property int rMd: 14     // cards, menus, dropdown lists, multi-line inputs, notification rows
     readonly property int rLg: 18     // window corners, dock, Control Center tiles, big cards
     readonly property int rXl: 24     // popups (Start, Control Center, calendar, command bar), dialogs, banners
-    function pill(h) { return h / 2 } // buttons, toggles, single-line fields, chips, sliders
+    // pills (buttons, toggles, single-line fields, chips, sliders) use radius = height / 2 directly.
+    // (A `pill(h)` function used to sit here next to the colour property `pill` below; nothing called it, and
+    // two members with one name made `Theme.pill` ambiguous: qmllint "duplicate member". The colour stays.)
     // role names (older code reads these; they are steps of the scale above)
     readonly property int rWindow: rLg
     readonly property int rPopup: rXl
@@ -155,7 +157,62 @@ QtObject {
     readonly property int listMs: ms(160)      // list rows coming and going
     readonly property int toggleMs: ms(160)    // switch thumb slide + fill cross-fade, mode chip slide
     readonly property int pressMs: ms(120)     // tile / button dip on press, back on release
+    readonly property int swapMs: ms(150)      // content replaced in place (search rows, calendar month, folder, pane)
+    readonly property int slideMs: ms(140)     // a selection / keyboard highlight sliding to the next row
+    readonly property int staggerMs: ms(18)    // delay between rows of a cascade (results rising, list cleared)
     readonly property var easeOut: [0.2, 0.8, 0.2, 1, 1, 1]
+
+    // ---- keyboard focus (DelaySys / 설정 controls, Store, 작업 관리자) ----
+    // One accent ring per program, moved into whichever control has the key focus, so a control costs no
+    // extra item for it (a settings page has dozens). Controls take the focus from the keyboard only
+    // (activeFocusOnTab; their MouseAreas do not focus), so the ring shows for keyboard use only.
+    //   onActiveFocusChanged: Theme.focusRing(this, activeFocus)
+    //   Keys.onUpPressed: Theme.focusStep(this, false)   (↑/↓ go through the controls like Shift+Tab / Tab)
+    // The ring's owner is this singleton (it outlives every page); its visual parent is the control.
+    property Item _ring: null
+    function focusRing(item, on) {
+        if (!item) return
+        if (!on) { if (_ring && _ring.parent === item) { _ring.visible = false; _ring.parent = null } return }
+        if (!_ring)
+            _ring = Qt.createQmlObject('import QtQuick\nRectangle { z: 1000; anchors.fill: parent; anchors.margins: -3; '
+                + 'color: "transparent"; border.width: 2; antialiasing: true; '
+                + 'NumberAnimation on scale { id: a; running: false; to: 1; easing.type: Easing.OutCubic } '
+                + 'function settle(d) { a.stop(); if (d > 0) { scale = 1.05; a.duration = d; a.start() } else scale = 1 } }', t, "DelayFocusRing")
+        else if (_ring.parent === item && _ring.visible) return      // already there (a key on the same control)
+        _ring.parent = item
+        _ring.border.color = accent
+        _ring.radius = (item.focusRadius !== undefined ? item.focusRadius : item.radius !== undefined ? item.radius : 6) + 3
+        _ring.visible = true
+        _ring.settle(ms(140))         // shown in the first frame, settles from 5 % larger (scale only)
+        ensureVisible(item)
+    }
+    function focusStep(item, forward) {
+        const n = item.nextItemInFocusChain(forward)
+        if (n && n !== item) n.forceActiveFocus(forward ? Qt.TabFocusReason : Qt.BacktabFocusReason)
+    }
+    // a clickable card / chip / row made of a MouseArea: the MouseArea is the Tab stop (ring on its parent);
+    // Space / Enter click it, the arrows go to the previous / next stop
+    //   MouseArea { id: m; activeFocusOnTab: true; onActiveFocusChanged: Theme.focusRing(parent, activeFocus)
+    //               Keys.onPressed: (e) => Theme.keyClick(e, m); onClicked: ... }
+    function keyClick(e, ma) {
+        if (isActivate(e)) ma.clicked(null)
+        else if (e.key === Qt.Key_Down || e.key === Qt.Key_Right) focusStep(ma, true)
+        else if (e.key === Qt.Key_Up || e.key === Qt.Key_Left) focusStep(ma, false)
+        else return
+        e.accepted = true
+    }
+    function isActivate(e) { return e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter }
+    // scroll the nearest Flickable / ListView so that the item is inside it
+    function ensureVisible(item) {
+        let f = item.parent
+        while (f && !(f.contentY !== undefined && f.contentItem !== undefined && f.flickableDirection !== undefined))
+            f = f.parent
+        if (!f || f.contentHeight <= f.height) return
+        const p = item.mapToItem(f.contentItem, 0, 0)
+        const top = p.y - 16, bottom = p.y + item.height + 16
+        if (top < f.contentY) f.contentY = Math.max(f.originY, top)
+        else if (bottom > f.contentY + f.height) f.contentY = Math.min(f.originY + f.contentHeight - f.height, bottom - f.height)
+    }
     // spring-like ease-out: about 3 % past the target, then settles (thumbs, chips, the mode selection)
     readonly property var easeSpring: [0.3, 1.3, 0.55, 1, 1, 1]
 }

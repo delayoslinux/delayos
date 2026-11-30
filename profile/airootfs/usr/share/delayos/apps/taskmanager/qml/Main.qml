@@ -106,6 +106,7 @@ TWindow {
         Loader {
             id: pageLoader
             anchors.fill: parent
+            focus: true          // the page's own focus (the process table) gets the keys when the window opens
             anchors.bottomMargin: pane.radius
             sourceComponent: ({ processes: procPage, apphistory: histPage, startup: startupPage,
                                 users: usersPage, details: detailsPage, services: servicesPage, settings: settingsPage })[win.shown] || null

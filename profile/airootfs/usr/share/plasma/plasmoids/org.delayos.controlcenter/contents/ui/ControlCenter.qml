@@ -28,13 +28,18 @@ PopupWindow {
     readonly property color offFill: Theme.dark ? Qt.rgba(1, 1, 1, 0.14) : "#D9DCE1"
 
     onAboutToShow: {
-        net.refresh(); perfRefresh(); soundList.expanded = false; pending = ""
+        soundList.expanded = false; pending = ""
+        // the two status helpers (nmcli, delay-perfmode get) are started after the panel's first frames: each
+        // start forks a process on this (the GUI) thread, which held the first frame back. The panel shows
+        // the last known state meanwhile (both also follow live changes: NetworkStatus, PerfModeSync).
+        statusLater.restart()
         // tiles rise in one after the other (translation only; the first frame already shows them)
         reveal.stop()
         openT = Theme.motion > 0 ? 0 : 1
         if (Theme.motion > 0) reveal.start()
     }
     property real openT: 1
+    Timer { id: statusLater; interval: 60; onTriggered: { net.refresh(); cc.perfRefresh() } }
     NumberAnimation { id: reveal; target: cc; property: "openT"; from: 0; to: 1; duration: Theme.ms(220); easing.type: Easing.OutCubic }
     // n-th tile from the top: starts 8 px lower and rises, 25 ms after the one above it (translation only:
     // an opacity below 1 on six blocks cost about 1 ms on the first frame of every open, measured)

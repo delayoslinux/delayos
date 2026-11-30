@@ -33,7 +33,7 @@ Item {
         color: sel ? Theme.accentSoft : (cm.containsMouse ? Theme.cardHover : Theme.card)
         border.width: sel ? 1 : 0; border.color: Theme.accentBorder
         SText { id: ct; anchors.centerIn: parent; text: parent.label; font.pixelSize: 12 }
-        MouseArea { id: cm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: parent.picked() }
+        MouseArea { id: cm; activeFocusOnTab: true; onActiveFocusChanged: Theme.focusRing(parent, activeFocus); Keys.onPressed: (e) => Theme.keyClick(e, cm); anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: parent.picked() }
     }
     component Legend: Row {
         property string label: ""

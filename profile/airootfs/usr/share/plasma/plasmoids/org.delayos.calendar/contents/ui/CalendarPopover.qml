@@ -23,11 +23,28 @@ PopupWindow {
         viewMonth = today.getMonth()
     }
     function shift(d) {
+        monthDir = d
         let m = viewMonth + d, y = viewYear
         while (m < 0) { m += 12; y-- }
         while (m > 11) { m -= 12; y++ }
         viewMonth = m
         viewYear = y
+    }
+    // the month changes in place: the new days are drawn in the frame of the click / key / wheel notch and
+    // settle from 50 % and 10 px on the side they come from (next month from below, previous from above)
+    property int monthDir: 0
+    onViewMonthChanged: {
+        monthIn.stop()
+        if (!shown || Theme.motion <= 0 || monthDir === 0) { monthDir = 0; return }
+        monthIn.dy = monthDir * 10
+        monthDir = 0
+        monthIn.start()
+    }
+    ParallelAnimation {
+        id: monthIn
+        property real dy: 0
+        NumberAnimation { target: days; property: "opacity"; from: 0.5; to: 1; duration: Theme.swapMs; easing.type: Easing.OutCubic }
+        NumberAnimation { target: daysShift; property: "y"; from: monthIn.dy; to: 0; duration: Theme.swapMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
     }
     // 42 cells starting on the week day before/at the 1st
     readonly property var cells: {
@@ -98,7 +115,11 @@ PopupWindow {
                         anchors.fill: parent
                         anchors.margins: -4
                         hoverEnabled: true
-                        onClicked: { cal.viewYear = cal.today.getFullYear(); cal.viewMonth = cal.today.getMonth() }
+                        onClicked: {
+                            const t = cal.today.getFullYear() * 12 + cal.today.getMonth(), v = cal.viewYear * 12 + cal.viewMonth
+                            cal.monthDir = t > v ? 1 : -1
+                            cal.viewYear = cal.today.getFullYear(); cal.viewMonth = cal.today.getMonth()
+                        }
                     }
                 }
                 Repeater {
@@ -132,12 +153,17 @@ PopupWindow {
             }
         }
         Grid {
+            id: days
             y: weekRow.y + weekRow.height + 4
             columns: 7
+            transform: Translate { id: daysShift }
+            // 42 fixed cells that read the month's days: a month change updates them in place (it used to
+            // destroy and build all 42 cells, the array being a new model)
             Repeater {
-                model: cal.cells
+                model: 42
                 delegate: Item {
-                    required property var modelData
+                    required property int index
+                    readonly property var modelData: cal.cells[index]
                     width: 267 / 7
                     height: 34
                     Rectangle {

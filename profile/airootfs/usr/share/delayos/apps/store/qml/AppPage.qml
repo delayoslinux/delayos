@@ -55,13 +55,14 @@ Flickable {
                 Row {
                     Layout.topMargin: 10
                     spacing: 8
-                    SButton {
-                        visible: !page.job
-                        implicitHeight: 34; implicitWidth: 110; radius: Theme.rSm
-                        kind: "accent"
-                        icon: page.installed ? "window-new" : "download"
-                        text: page.installed ? "열기" : "설치"
-                        onClicked: page.installed ? store.launch(page.a) : store.install(page.target)
+                    // 설치 -> progress pill ("설치 중 42%") -> 열기, morphing in place (SInstallButton)
+                    SInstallButton {
+                        implicitHeight: 34; implicitWidth: 150
+                        installed: page.installed
+                        job: page.job
+                        openKind: "accent"
+                        onInstall: store.install(page.target)
+                        onOpen: store.launch(page.a)
                     }
                     SButton { visible: page.installed && !page.job; implicitHeight: 34; implicitWidth: 90; radius: Theme.rSm; text: "제거"; onClicked: store.removeAny(page.a) }
                     SDropdown {
@@ -71,11 +72,7 @@ Flickable {
                         currentIndex: page.srcIdx
                         onActivated: (i) => page.srcIdx = i
                     }
-                    Column {
-                        visible: !!page.job; width: 260; spacing: 6
-                        SText { text: page.job ? (page.job.frac > 0 ? (page.job.text === "제거 중" ? "제거 중" : "설치 중 " + Math.round(page.job.frac * 100) + "%") : page.job.text) : ""; role: "sub"; font.pixelSize: 12 }
-                        SProgress { width: parent.width; thickness: 2; value: page.job ? page.job.frac : 0; indeterminate: !page.job || page.job.frac <= 0 }
-                    }
+
                 }
             }
         }

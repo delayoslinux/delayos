@@ -22,7 +22,14 @@ Rectangle {
     border.color: "#E6E7EB"
     implicitHeight: head.height + (expanded ? bodyCol.implicitHeight + bodyPadding * 2 + 1 : 0)
     clip: true
-
+    // opening: the card makes room at once (no animated height), the body fades in and slides 8 px down into
+    // place (opacity + translation), like the 설정 expander
+    onExpandedChanged: if (expanded && Theme.motion > 0) { bodyCol.opacity = 0.35; bodySlide.y = -8; openAnim.restart() }
+    ParallelAnimation {
+        id: openAnim
+        NumberAnimation { target: bodyCol; property: "opacity"; to: 1; duration: Theme.ms(170); easing.type: Easing.OutCubic }
+        NumberAnimation { target: bodySlide; property: "y"; to: 0; duration: Theme.ms(190); easing.type: Easing.OutCubic }
+    }
     SRow {
         id: head
         width: parent.width
@@ -35,13 +42,15 @@ Rectangle {
         Row {
             spacing: 14
             Item { id: trail; width: childrenRect.width; height: childrenRect.height; anchors.verticalCenter: parent.verticalCenter }
-            SIcon { name: root.expanded ? "arrow-up" : "arrow-down"; size: 12; anchors.verticalCenter: parent.verticalCenter }
+            SIcon { name: "arrow-up"; size: 12; anchors.verticalCenter: parent.verticalCenter
+            rotation: root.expanded ? 0 : 180; Behavior on rotation { NumberAnimation { duration: Theme.ms(130); easing.type: Easing.OutCubic } } }
         }
     }
     Rectangle { visible: root.expanded; y: head.height; width: parent.width; height: 1; color: Theme.dark ? Qt.rgba(1,1,1,0.04) : "#ECEDF1" }
     ColumnLayout {
         id: bodyCol
         visible: root.expanded
+        transform: Translate { id: bodySlide }
         y: head.height + 1 + root.bodyPadding
         x: root.bodyPadding
         width: parent.width - root.bodyPadding * 2

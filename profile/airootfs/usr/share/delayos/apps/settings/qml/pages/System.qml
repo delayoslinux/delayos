@@ -37,7 +37,7 @@ SPage {
                 property string key: "rename"          // search: "PC 이름 바꾸기", 정보 › 이름 바꾸기
                 function highlight() { pg.openRename() }
                 text: "이름 바꾸기"; color: rnMa.containsMouse ? Qt.lighter(Theme.accentText, 1.15) : Theme.accentText; font.pixelSize: 13
-                MouseArea { id: rnMa; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: pg.openRename() }
+                MouseArea { id: rnMa; activeFocusOnTab: true; onActiveFocusChanged: Theme.focusRing(parent, activeFocus); Keys.onPressed: (e) => Theme.keyClick(e, rnMa); anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: pg.openRename() }
             }
         }
         Item { Layout.fillWidth: true }
@@ -63,7 +63,7 @@ SPage {
                 SText { text: pg.updText; role: "sub" }
             }
         }
-        MouseArea { id: um; anchors.fill: parent; anchors.leftMargin: -8; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: pg.navigate("update") }
+        MouseArea { id: um; activeFocusOnTab: true; onActiveFocusChanged: Theme.focusRing(parent, activeFocus); Keys.onPressed: (e) => Theme.keyClick(e, um); anchors.fill: parent; anchors.leftMargin: -8; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: pg.navigate("update") }
     }
     SRow { key: "display"; icon: "g:monitor"; title: "디스플레이"; subtitle: "해상도, 배율, 새로 고침 빈도, 야간 모드"; chevron: true; onClicked: pg.navigate("display") }
     SRow { icon: "audio-volume-high"; title: "소리"; subtitle: "볼륨, 출력 및 입력 장치"; chevron: true; onClicked: pg.navigate("sound") }

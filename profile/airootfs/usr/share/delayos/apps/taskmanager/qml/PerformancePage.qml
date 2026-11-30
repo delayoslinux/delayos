@@ -54,7 +54,7 @@ Item {
                 Text { width: parent.width; text: d.modelData.title; font.family: Theme.font; font.pixelSize: 13; font.weight: Font.DemiBold; color: Theme.text1; elide: Text.ElideRight }
                 Text { width: parent.width; text: d.modelData.sub; font.family: Theme.font; font.pixelSize: 11; color: Theme.text2; elide: Text.ElideRight }
             }
-            MouseArea { id: dma; anchors.fill: parent; hoverEnabled: true; onClicked: page.cur = d.modelData.key }
+            MouseArea { id: dma; activeFocusOnTab: true; onActiveFocusChanged: Theme.focusRing(parent, activeFocus); Keys.onPressed: (e) => Theme.keyClick(e, dma); anchors.fill: parent; hoverEnabled: true; onClicked: page.cur = d.modelData.key }
         }
     }
 

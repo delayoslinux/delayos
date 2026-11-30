@@ -156,6 +156,7 @@ Window {
                        .concat(win.hasWin ? [{ id: "wingames", label: "Windows 게임", icon: "g:gamepad" }] : [])
                        .concat([{ id: "macapps", label: "Mac 앱", icon: "g:mac" }, { id: "linuxapps", label: "다른 리눅스 앱", icon: "g:terminal" }])
                 Rectangle {
+                    id: navItem
                     readonly property bool sel: win.view === modelData.id || (modelData.id === "home" && (win.view === "search") && false)
                     width: 202; height: 40; radius: 20
                     gradient: sel ? selGrad : null
@@ -166,7 +167,17 @@ Window {
                         SIcon { name: modelData.icon; size: 15; tint: parent.parent.sel ? "white" : Theme.text2; anchors.verticalCenter: parent.verticalCenter }
                         SText { text: modelData.label; color: parent.parent.sel ? "white" : Theme.text1; font.weight: parent.parent.sel ? Font.DemiBold : Font.Normal; anchors.verticalCenter: parent.verticalCenter }
                     }
-                    MouseArea { id: nma; anchors.fill: parent; hoverEnabled: true; onClicked: { search.text = ""; win.view = modelData.id } }
+                    MouseArea { id: nma; anchors.fill: parent; hoverEnabled: true; onClicked: parent.pick() }
+                    function pick() { search.text = ""; win.view = modelData.id }
+                    // keyboard: Tab / ↑ ↓ through the sections, Space / Enter open one
+                    activeFocusOnTab: true
+                    onActiveFocusChanged: Theme.focusRing(navItem, activeFocus)
+                    Keys.onPressed: (e) => {
+                        if (Theme.isActivate(e)) navItem.pick()
+                        else if (e.key === Qt.Key_Up || e.key === Qt.Key_Down) Theme.focusStep(navItem, e.key === Qt.Key_Down)
+                        else return
+                        e.accepted = true
+                    }
                 }
             }
         }
@@ -313,7 +324,7 @@ Window {
                         name: ({ popular: "starred-symbolic", trending: "go-up", Game: "g:gamepad", Office: "document-edit", Graphics: "insert-image", AudioVideo: "media-playback-start", Network: "g:web", Education: "g:lang", Development: "g:terminal", Utility: "configure" })[modelData.id] || "tag" }
                     SText { text: modelData.label; font.pixelSize: 12; anchors.verticalCenter: parent.verticalCenter }
                 }
-                MouseArea { id: cma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: parent.parent.picked(modelData.id) }
+                MouseArea { id: cma; activeFocusOnTab: true; onActiveFocusChanged: Theme.focusRing(parent, activeFocus); Keys.onPressed: (e) => Theme.keyClick(e, cma); anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: parent.parent.picked(modelData.id) }
             }
         }
     }
@@ -338,7 +349,7 @@ Window {
                     SText { text: "필수 앱"; font.pixelSize: 17; font.weight: Font.DemiBold }
                     SText { text: "대부분의 사람이 가장 먼저 설치하는 앱 12개. 클릭 한 번이면 됩니다."; role: "sub"; font.pixelSize: 12; anchors.baseline: parent.children[0].baseline } }
                 SText { anchors.right: parent.right; anchors.bottom: parent.bottom; text: "모두 보기 ›"; color: Theme.accent; font.pixelSize: 12; font.weight: Font.DemiBold
-                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { win.category = "popular"; win.view = "browse" } } }
+                    MouseArea { id: popularMa; activeFocusOnTab: true; onActiveFocusChanged: Theme.focusRing(parent, activeFocus); Keys.onPressed: (e) => Theme.keyClick(e, popularMa); anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { win.category = "popular"; win.view = "browse" } } }
             }
             SSpinner { visible: !win.homeData; size: 28; anchors.horizontalCenter: parent.horizontalCenter }
             CardGrid { width: content.width; apps: win.homeData ? win.homeData.essentials : [] }
@@ -349,7 +360,7 @@ Window {
                     Item { width: parent.width; height: 34
                         SText { anchors.bottom: parent.bottom; text: modelData.label; font.pixelSize: 17; font.weight: Font.DemiBold }
                         SText { anchors.right: parent.right; anchors.bottom: parent.bottom; text: "모두 보기 ›"; color: Theme.accent; font.pixelSize: 12; font.weight: Font.DemiBold
-                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { win.category = modelData.id; win.view = "browse" } } } }
+                            MouseArea { id: categoryMa; activeFocusOnTab: true; onActiveFocusChanged: Theme.focusRing(parent, activeFocus); Keys.onPressed: (e) => Theme.keyClick(e, categoryMa); anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { win.category = modelData.id; win.view = "browse" } } } }
                     CardGrid { width: parent.width; apps: modelData.apps }
                 }
             }
@@ -436,7 +447,7 @@ Window {
                 Rectangle {
                     width: content.width; height: 64; radius: Theme.rMd; color: rma.containsMouse ? Theme.cardHover : Theme.card
                     readonly property var job: store.jobs[modelData.id]
-                    MouseArea { id: rma; anchors.fill: parent; hoverEnabled: true; onClicked: win.openApp(modelData) }
+                    MouseArea { id: rma; activeFocusOnTab: true; onActiveFocusChanged: Theme.focusRing(parent, activeFocus); Keys.onPressed: (e) => Theme.keyClick(e, rma); anchors.fill: parent; hoverEnabled: true; onClicked: win.openApp(modelData) }
                     SAppIcon { x: 14; anchors.verticalCenter: parent.verticalCenter; size: 36; source: modelData.icon || "" }
                     Column { x: 62; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 300
                         SText { text: modelData.name; font.weight: Font.DemiBold; width: parent.width }

@@ -61,7 +61,10 @@ SPage {
         radius: Theme.rMd; color: Theme.card; border.width: 1; border.color: Theme.dark ? Qt.rgba(1, 1, 1, 0.035) : "#E6E7EB"
         RowLayout {
             anchors.fill: parent; anchors.margins: 18; spacing: 16
-            Image { Layout.preferredWidth: 40; Layout.preferredHeight: 40; sourceSize: Qt.size(80, 80); source: win.navIcon("network"); opacity: pg.st.active ? 1 : 0.4 }
+            // the link in use: Wi-Fi waves, or the wired-port glyph for 이더넷 (also when nothing is connected
+            // on a PC without a Wi-Fi adapter)
+            Image { Layout.preferredWidth: 40; Layout.preferredHeight: 40; sourceSize: Qt.size(80, 80); opacity: pg.st.active ? 1 : 0.4
+                source: (pg.st.active ? pg.st.active.type === "wifi" : pg.st.hasWifi) ? win.navIcon("network") : win.glyph("nav-network-wired") }
             ColumnLayout { spacing: 2; Layout.fillWidth: true
                 SText { text: pg.st.active ? pg.st.active.conn : "연결 안 됨"; font.pixelSize: 17; font.weight: Font.DemiBold }
                 SText { text: pg.connText + (pg.st.ip ? "  ·  IP " + pg.st.ip : ""); role: "sub"; font.pixelSize: 12 } }

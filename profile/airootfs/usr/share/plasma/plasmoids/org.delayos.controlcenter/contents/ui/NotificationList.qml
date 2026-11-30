@@ -24,7 +24,24 @@ Column {
         NumberAnimation { property: "y"; duration: Theme.listMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
     }
 
+    // "모두 지우기": the rows slide out to the right one after the other (staggerMs apart, the first at once,
+    // so the frame after the click already moves), then the model is cleared in one go. Instant with motion 0.
+    property bool clearing: false
+    signal clearStarted()
+    signal clearAborted()
     function clearAll() {
+        if (clearing) return
+        if (Theme.motion <= 0 || !history || history.count === 0) { removeAll(); return }
+        clearing = true
+        clearStarted()
+        clearDone.interval = Math.min(history.count, 8) * Theme.ms(24) + Theme.ms(200)
+        clearDone.restart()
+    }
+    Timer {
+        id: clearDone
+        onTriggered: { list.removeAll(); list.clearing = false; list.clearAborted() }   // rows still there come back
+    }
+    function removeAll() {
         history.clear(NotificationManager.Notifications.ClearExpired)
         for (let i = history.count - 1; i >= 0; i--) {
             const idx = history.index(i, 0)
@@ -67,6 +84,21 @@ Column {
             readonly property bool isGroup: !!model.isGroup
             readonly property bool inGroup: !!model.isInGroup
             readonly property string appName: model.applicationName || "기타 알림"
+
+            transform: Translate { id: away }
+            Connections {
+                target: list
+                function onClearStarted() { awayAnim.start() }
+                function onClearAborted() { awayAnim.stop(); away.x = 0; row.opacity = 1 }
+            }
+            SequentialAnimation {
+                id: awayAnim
+                PauseAnimation { duration: Math.min(row.index, 8) * Theme.ms(24) }
+                ParallelAnimation {
+                    NumberAnimation { target: away; property: "x"; to: row.width * 0.7; duration: Theme.ms(200); easing.type: Easing.OutCubic }
+                    NumberAnimation { target: row; property: "opacity"; to: 0; duration: Theme.ms(200); easing.type: Easing.OutCubic }
+                }
+            }
 
             // group header (also above a single, ungrouped notification)
             Item {

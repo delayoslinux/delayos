@@ -33,6 +33,13 @@ Rectangle {
     border.width: flat ? 0 : 1
     border.color: Theme.dark ? Qt.rgba(1, 1, 1, 0.035) : "#E6E7EB"
     opacity: enabled ? 1 : 0.5
+    // keyboard: a clickable row is a Tab stop (Space / Enter open it, ↑ ↓ go on)
+    activeFocusOnTab: clickable
+    onActiveFocusChanged: Theme.focusRing(root, activeFocus)
+    Keys.onPressed: (e) => {
+        if (Theme.isActivate(e)) { root.clicked(); e.accepted = true }
+        else if (e.key === Qt.Key_Up || e.key === Qt.Key_Down) { Theme.focusStep(root, e.key === Qt.Key_Down); e.accepted = true }
+    }
     Behavior on color { enabled: root.clickable; ColorAnimation { duration: (Theme.ms ? Theme.ms(80) : 80) } }
 
     readonly property bool _tile: icon !== "" || appIcon !== ""
