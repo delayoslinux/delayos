@@ -186,9 +186,15 @@ power_saver() {
 }
 power_restore() {
   [[ -e $SAVE_PWR ]] || return 0
-  local p; p=$(cat "$SAVE_PWR"); rm -f "$SAVE_PWR"
-  [[ $(pp_get) == power-saver && -n $p && $p != power-saver ]] && pp_set "$p"
-  return 0
+  local p; p=$(cat "$SAVE_PWR")
+  if [[ $(pp_get) == power-saver && -n $p && $p != power-saver ]]; then
+    pp_set "$p"
+    # refused (power-profiles-daemon answers only the active session: a switch from a script, ssh or a
+    # timer) or the daemon is away: the saved profile is kept, and the next switch or login puts it back.
+    # Before, the file was removed first and the PC stayed on power-saver in 일반 for good.
+    [[ $(pp_get) == "$p" ]] || return 0
+  fi
+  rm -f "$SAVE_PWR"
 }
 # 60 Hz on every enabled screen that runs faster and has a 60 Hz mode at the same size (kscreen-doctor JSON)
 refresh_60() {
@@ -306,6 +312,7 @@ case "${1:-get}" in
     m=$(saved_mode)
     # no own choice yet but a system default (Minimal install): apply it fully once, it becomes the choice
     if [[ ! -e $MODEF && $m != normal ]]; then exec "$0" set "$m"; fi
+    [[ $m == saver ]] || power_restore      # a profile that could not be put back when 절전 was left
     case $m in
       gaming)
         # The last session ended while gaming: kdeglobals still has its animation speed 0 and the user's own
