@@ -9,7 +9,10 @@ import DelayShell
 Column {
     id: list
     spacing: 6
-    visible: history.count > 0
+    visible: history !== null && history.count > 0
+    // the model: NotificationManager.Notifications with expired and dismissed ones, grouped by app
+    // (made once in main.qml: one created here, with the panel, missed everything that came before)
+    property var history: null
     // the stack moves instead of jumping: a new notification fades in from 70 % in its place, the ones
     // below slide down to theirs; when one goes, the rest slide up (translation only)
     add: Transition {
@@ -19,19 +22,6 @@ Column {
     move: Transition {
         enabled: Theme.motion > 0
         NumberAnimation { property: "y"; duration: Theme.listMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
-    }
-
-    NotificationManager.Notifications {
-        id: history
-        showExpired: true
-        showDismissed: true
-        showJobs: false
-        showNotifications: true
-        groupMode: NotificationManager.Notifications.GroupApplicationsFlat
-        groupLimit: 1
-        expandUnread: false
-        sortMode: NotificationManager.Notifications.SortByDate
-        urgencies: NotificationManager.Notifications.LowUrgency | NotificationManager.Notifications.NormalUrgency | NotificationManager.Notifications.CriticalUrgency
     }
 
     function clearAll() {

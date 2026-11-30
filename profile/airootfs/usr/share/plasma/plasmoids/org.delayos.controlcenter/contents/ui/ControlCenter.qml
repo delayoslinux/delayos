@@ -20,10 +20,11 @@ PopupWindow {
 
     property bool dndOn: false
     signal toggleDnd()
+    property var history: null          // the notification history model (made in main.qml, see there)
 
     readonly property color tile: Theme.glassTile
     readonly property color onFill: Theme.accent
-    readonly property color onGlyph: "#2A0F0A"
+    readonly property color onGlyph: Theme.textOnAccent     // (was a fixed dark brown, left from an earlier orange accent: 4.1:1 on the blue)
     readonly property color offFill: Theme.dark ? Qt.rgba(1, 1, 1, 0.14) : "#D9DCE1"
 
     onAboutToShow: {
@@ -431,12 +432,16 @@ PopupWindow {
                     ToggleRow {
                         x: 11; y: 27
                         width: 135
-                        title: cc.wired && net.kind !== "wifi" ? "이더넷" : "Wi-Fi"
-                        status: cc.wired && net.kind !== "wifi" ? "연결됨"
+                        // Wired PC: the tile is the connection in use ("이더넷", lit). Its circle still switches
+                        // Wi-Fi where there is an adapter, so the status line says what a click changed
+                        // ("연결됨 · Wi-Fi 끔"); before, the click switched Wi-Fi with nothing on screen moving.
+                        // Without a Wi-Fi adapter the circle does nothing and the text opens the settings.
+                        title: cc.wired ? "이더넷" : "Wi-Fi"
+                        status: cc.wired ? (cc.wifiHw ? (cc.wifiOn ? "연결됨 · Wi-Fi 켬" : "연결됨 · Wi-Fi 끔") : "연결됨")
                               : !cc.wifiHw ? "사용할 수 없음"
                               : !cc.wifiOn ? "끔"
                               : (net.kind === "wifi" ? net.name : "연결 안 됨")
-                        glyph: cc.wired && net.kind !== "wifi" ? "ethernet" : (cc.wifiOn ? "wifi" : "wifi-off")
+                        glyph: cc.wired ? "ethernet" : (cc.wifiOn ? "wifi" : "wifi-off")
                         on: cc.wifiOn || cc.wired
                         enabledState: cc.wifiHw
                         onToggled: nmHandler.enableWireless(!enabledConnections.wirelessEnabled)
@@ -731,7 +736,7 @@ PopupWindow {
             }
 
             // 6. notifications
-            NotificationList { id: notifList; width: 322 }
+            NotificationList { id: notifList; width: 322; history: cc.history }
 
             // 7. battery
             Tile {

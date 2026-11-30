@@ -89,13 +89,33 @@ PlasmoidItem {
         id: lazy
         warmBig: true        // with 8 GB or more: built and shown once invisibly after login (first open 61 to 139 ms otherwise)
         sourceComponent: ControlCenter {
+            history: historyModel
             dndOn: root.dndOn
             onToggleDnd: root.toggleDnd()
         }
     }
+    // The Control Center's notification list (NotificationList.qml) reads this model. It lives here, from the
+    // start of the shell, not in the panel: the panel is built at its first open (LazyPopup), and a grouped
+    // model that is created when notifications already exist starts empty (measured: an ungrouped model made
+    // at the same moment had both rows, the grouped one 0, also 800 ms later). So everything that arrived
+    // before the Control Center was first opened, e.g. while the PC was left alone after login, was missing
+    // from the list for good.
+    NotificationManager.Notifications {
+        id: historyModel
+        showExpired: true
+        showDismissed: true
+        showJobs: false
+        showNotifications: true
+        groupMode: NotificationManager.Notifications.GroupApplicationsFlat
+        groupLimit: 1
+        expandUnread: false
+        sortMode: NotificationManager.Notifications.SortByDate
+        urgencies: NotificationManager.Notifications.LowUrgency | NotificationManager.Notifications.NormalUrgency | NotificationManager.Notifications.CriticalUrgency
+    }
     NotificationIsland {
         id: island
         screenRect: geo.r
-        suppressed: root.dndOn || (lazy.item !== null && lazy.item.shown)
+        dnd: root.dndOn
+        suppressed: lazy.item !== null && lazy.item.shown
     }
 }

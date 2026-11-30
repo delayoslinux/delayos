@@ -28,14 +28,17 @@ PopupWindow {
     LayerShell.Window.scope: "delayos-island"
 
     property rect screenRect: Qt.rect(0, 0, 1920, 1080)
-    property bool suppressed: false      // Focus (DND) on, or Control Center open
+    property bool suppressed: false      // Control Center open: everything goes to its list
+    // Focus (집중 모드): banners are silenced, except critical ones (a battery about to run out, a disk that is
+    // failing, an alarm): those still show, as with Windows' "priority only". They are rare and are sent to be seen.
+    property bool dnd: false
     readonly property int timeoutMs: 5000
 
     posX: Math.round(screenRect.x + (screenRect.width - panelWidth) / 2)
     posY: Math.round(screenRect.y + 6)
 
     NotificationManager.Notifications {
-        id: popups
+        id: plain
         showExpired: false
         showDismissed: false
         showJobs: false
@@ -46,13 +49,18 @@ PopupWindow {
         sortOrder: Qt.DescendingOrder
         urgencies: NotificationManager.Notifications.NormalUrgency | NotificationManager.Notifications.CriticalUrgency
     }
+    // (One model for both states. The model's own filters cannot do the Focus rule: measured with Plasma 6,
+    // a normal notification that arrives during Focus is a row of this model, "added during inhibition" or
+    // not, and of a second model limited to critical urgency as well. So the rule is applied here, in
+    // _sync(): during Focus every row that is not critical is expired, i.e. moved to the list unseen.)
+    readonly property var src: plain
     // Follow the rows themselves, not `count`: when a banner expires, `count` changes while the row is
     // still being taken out, and reading row 0 then gave `undefined`. The banner took that for a new
     // notification, stayed "open" with nothing in it and never opened again (every later notification
     // went unseen). rowsRemoved / rowsInserted come once the model has settled; dataChanged refreshes
     // a notification that was replaced (same id, new text).
     Connections {
-        target: popups
+        target: plain
         function onRowsInserted() { island.sync() }
         function onRowsRemoved() { island.sync() }
         function onModelReset() { island.sync() }
@@ -73,12 +81,27 @@ PopupWindow {
     property int extra: 0
 
     function rowOf(id) {
+        const popups = island.src
         for (let i = 0, n = popups.rowCount(); i < n; i++)
             if (popups.data(popups.index(i, 0), idRole) === id)
                 return i
         return -1
     }
-    function sync() {
+    function expireAll(m, keepCritical) {
+        for (let i = m.rowCount() - 1; i >= 0; i--) {
+            const idx = m.index(i, 0)
+            if (keepCritical && m.data(idx, NotificationManager.Notifications.UrgencyRole) === NotificationManager.Notifications.CriticalUrgency)
+                continue
+            m.expire(idx)
+        }
+    }
+    // sync() is called from the model's own change signals: the work is done once the model has settled
+    // (it expires rows, which must not happen inside rowsInserted)
+    function sync() { Qt.callLater(_sync) }
+    function _sync() {
+        const popups = island.src
+        if (dnd && !suppressed)
+            expireAll(popups, true)
         const rows = popups.rowCount()
         extra = Math.max(0, rows - 1)
         if (rows === 0 || suppressed) {
@@ -105,13 +128,11 @@ PopupWindow {
         }
     }
     onSuppressedChanged: {
-        if (suppressed) {
-            // banners are silenced; pending ones go straight to the Control Center list
-            for (let i = popups.rowCount() - 1; i >= 0; i--)
-                popups.expire(popups.index(i, 0))
-        }
+        if (suppressed)
+            expireAll(plain, false)     // banners are silenced; pending ones go straight to the Control Center list
         sync()
     }
+    onDndChanged: sync()                // Focus on: what was waiting goes to the list, a critical one stays up
 
     Timer {
         id: hideTimer
@@ -119,7 +140,7 @@ PopupWindow {
         onTriggered: {
             const r = island.rowOf(island.currentId)
             if (r >= 0)
-                popups.expire(popups.index(r, 0))   // moves it to the CC history
+                island.src.expire(island.src.index(r, 0))   // moves it to the CC history
             else
                 island.sync()
         }
@@ -135,6 +156,7 @@ PopupWindow {
                 const r = island.rowOf(island.currentId)
                 if (r < 0)
                     return
+                const popups = island.src
                 const idx = popups.index(r, 0)
                 // with a default action the app opens; without one the click puts it away (into the Control
                 // Center list) instead of doing nothing

@@ -155,7 +155,7 @@ PopupWindow {
                         font.family: Theme.font
                         font.pixelSize: 12
                         font.weight: parent.modelData.isToday ? Font.DemiBold : Font.Normal
-                        color: parent.modelData.isToday ? "#2A0F0A" : Theme.text1
+                        color: parent.modelData.isToday ? Theme.textOnAccent : Theme.text1
                     }
                     MouseArea { id: dayMouse; anchors.fill: parent; hoverEnabled: true }
                 }
