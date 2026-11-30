@@ -64,8 +64,11 @@ json_str() { # print a JSON string literal for $1
   s=${s//\"/\\\"}; s=${s//$'\n'/ }; s=${s//$'\t'/ }; s=${s//$'\r'/}
   printf '"%s"' "$s"
 }
-xml_esc()   { local s=${1//&/&amp;}; s=${s//</&lt;}; s=${s//>/&gt;}; printf '%s' "$s"; }
-xml_unesc() { local s=${1//&lt;/<}; s=${s//&gt;/>}; s=${s//&quot;/\"}; s=${s//&apos;/\'}; s=${s//&amp;/&}; printf '%s' "$s"; }
+# The replacements are quoted: since bash 5.2 (patsub_replacement) an unquoted "&" in the replacement
+# stands for the matched text, so "<" became "<lt;" (invalid info.xml that snapper then could not read)
+# and "&amp;" was never turned back into "&".
+xml_esc()   { local s=${1//&/'&amp;'}; s=${s//</'&lt;'}; s=${s//>/'&gt;'}; printf '%s' "$s"; }
+xml_unesc() { local s=${1//'&lt;'/<}; s=${s//'&gt;'/>}; s=${s//'&quot;'/\"}; s=${s//'&apos;'/\'}; s=${s//'&amp;'/'&'}; printf '%s' "$s"; }
 xml_get()   { sed -n "s:.*<$2>\(.*\)</$2>.*:\1:p" "$1" 2>/dev/null | head -n1; }
 
 # ------------------------------------------------------------------ locating the file system
@@ -345,7 +348,9 @@ cmd_reset() {
   # 1. what survives from the old system
   if [[ -d $old ]]; then
     for f in "${CARRY_MISC[@]}"; do
-      [[ $mode == wipe ]] && case "$f" in etc/machine-id|var/lib/AccountsService|var/lib/bluetooth) continue ;; esac
+      # "모두 제거" is what someone does before handing the PC on: the saved Wi-Fi passwords
+      # (system-connections) and Bluetooth pairings of the old owner do not go along
+      [[ $mode == wipe ]] && case "$f" in etc/machine-id|var/lib/AccountsService|var/lib/bluetooth|etc/NetworkManager/system-connections) continue ;; esac
       [[ -e $old/$f ]] && ( cd "$old" && cp -a --parents "$f" "$stash/" 2>/dev/null )
     done
     if [[ $mode == keep ]] && carry_ok "$old"; then
@@ -381,6 +386,8 @@ cmd_reset() {
   if [[ $mode == wipe ]]; then
     : > "$TOP/@.new/etc/machine-id"       # empty = first boot, systemd writes a new one
     rm -rf "$TOP/@.new/var/lib/systemd/random-seed" "$TOP/@.new/var/lib/NetworkManager"/*.lease 2>/dev/null
+    # the factory copy holds the Wi-Fi the installer was connected to (Calamares networkcfg)
+    find "$TOP/@.new/etc/NetworkManager/system-connections" -mindepth 1 -delete 2>/dev/null
   fi
   swap_in 0 || { del_subvol "$TOP/@.new"; die "초기화하지 못했습니다. 시스템은 바뀌지 않았습니다."; }
   sync

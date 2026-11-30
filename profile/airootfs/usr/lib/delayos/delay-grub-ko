@@ -116,7 +116,11 @@ snapshots() {
       sub(/Date/, "날짜"); sub(/Description/, "   설명    "); sub(/Snapshot/, " 스냅샷 "); sub(/Type/, "종류")
       print; next
     }
-    /^submenu \x27/ { in_snap = 1; print; next }
+    # grub-btrfs copies the description out of snapper info.xml as it is stored there: XML entities
+    # ("테스트 &lt;a&amp;b&gt;") showed up in the menu. Inside GRUB single quotes the plain characters are fine.
+    function unesc(s) { gsub(/&lt;/, "<", s); gsub(/&gt;/, ">", s); gsub(/&quot;/, "\"", s); gsub(/&amp;/, "\\&", s); return s }
+    /^submenu \x27/ { in_snap = 1; print unesc($0); next }
+    in_snap && !in_entry && /^[ \t]+submenu \x27/ { print unesc($0); next }
     in_snap && /^    menuentry \x27/ {
       flush_entry()
       in_entry = 1
