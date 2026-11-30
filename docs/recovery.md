@@ -101,6 +101,7 @@ sudo delay-snapshot setup && sudo mkinitcpio -P && sudo grub-mkconfig -o /boot/g
 | 항목 | 하는 일 |
 |---|---|
 | 시동 복구 | 파일 시스템 열기 확인(안 열리면 로그 트리 초기화를 물어봄), 디스크 오류 기록 확인, 선택 시 `btrfs check --readonly`, 이어서 `delay-deploy boot`: fstab 점검, 커널 이미지 복원, GRUB 재설치, initramfs와 grub.cfg 재생성, UEFI 부팅 순서 정리 |
+| 시스템 파일 검사 및 복구 | 없어지거나 바뀐 시스템 파일을 찾아 패키지를 다시 설치합니다. 앱, 설정, 개인 파일은 그대로입니다 ([아래](#시스템-파일-검사-및-복구)) |
 | 이전 상태로 되돌리기 | 스냅샷 목록에서 골라 `delay-snapshot rollback` |
 | 이 PC 초기화 | **내 파일 유지** 또는 **모두 제거** (아래) |
 | 명령 프롬프트 | root 셸. `delay-deploy`, `delay-snapshot`, btrfs-progs, cryptsetup, grub, efibootmgr, parted, nano가 있습니다 |
@@ -112,6 +113,60 @@ sudo delay-snapshot setup && sudo mkinitcpio -P && sudo grub-mkconfig -o /boot/g
 복구 환경은 자신이 시작된 디스크의 DelayOS만 다룹니다. NTFS, BitLocker, FAT 파티션, 숨겨진 Windows 파티션(`DelayOS-Windows`, `DelayOS-WinSetup`), 다른 디스크는 대상 목록에 넣지 않습니다. 디스크가 암호화(LUKS)되어 있으면 먼저 암호를 묻고 `cryptsetup open`으로 엽니다. 작업 기록은 복구 파티션의 `delayos-re/logs/recovery-<날짜>.log`에 남습니다(최근 20개).
 
 Ctrl+Alt+F2에는 root 셸이 따로 있습니다.
+
+### 시스템 파일 검사 및 복구
+
+Windows의 `sfc /scannow` + `DISM /RestoreHealth`에 해당합니다. 시스템 파일이 없어졌거나 망가졌을 때 **앱, 설정, 개인 파일은 그대로 두고** 시스템 패키지만 다시 설치합니다. 복구 환경 메뉴 2번과 **설정 › 시스템 › 도구 › "시스템 파일 검사" / "손상된 시스템 파일 복구"**가 같은 도구 `delay-sysfiles`(`/usr/share/delayos/apps/common/delay-sysfiles`, 복구 환경에는 `/usr/local/bin/delay-sysfiles`로 복사됨)를 씁니다.
+
+```bash
+sudo delay-sys-helper tools-verify     # 검사만 (아무것도 바꾸지 않음)
+sudo delay-sys-helper tools-repair     # 검사 결과대로 복구 (직전 1시간 안의 검사 결과가 있으면 그것을 씀)
+delay-sysfiles check|repair --root /mnt/delayos   # 복구 환경: 마운트한 시스템 안에서 (chroot)
+```
+
+**검사** (3단계, 진행 상황이 줄마다 나옵니다)
+
+1. 패키지 데이터베이스(`/var/lib/pacman/local`): 항목마다 `desc`, `files`가 있고 이름과 버전이 폴더 이름과 맞는지.
+2. 서명 키링: `/etc/pacman.d/gnupg`을 읽을 수 있는지, 설치된 키링 패키지(`/usr/share/pacman/keyrings`)의 키가 모두 들어 있는지.
+3. 파일: `pacman -Qkk`를 CPU 수만큼(최대 8) 나눠 동시에 돌립니다. 없는 파일, 크기가 다른 파일, 내용(SHA-256)이 다른 파일, 종류가 다른 파일이 손상입니다. 파일 하나가 여러 이유로 잡혀도 한 번만 셉니다.
+
+**손상으로 세지 않는 것** (그대로 두고, 복구해도 건드리지 않음)
+
+- 수정 시각, 권한, 소유자만 다른 파일.
+- `/etc`의 바뀐 파일: pacman이 백업 파일(`backup`)로 표시한 것은 pacman이 알아서 처리하고, 표시하지 않은 것(예: `/etc/grub.d/41_snapshots-btrfs`)은 "바꾼 설정"으로만 알려 줍니다. `/etc`에서 **없어진** 파일은 손상입니다.
+- `/var`, `/home`, `/root`, `/run`, `/tmp` 아래 (실행 중에 바뀌는 데이터).
+- `pacman.conf`의 `NoExtract`가 설치하지 않게 한 파일 (DelayOS는 man, doc, info, 다른 언어를 설치하지 않습니다). `!`로 예외를 둔 것(한국어, 영어)은 검사합니다.
+- DelayOS의 pacman 훅이 일부러 바꾸는 파일: `/usr/lib/os-release`, 잠금 화면 `LockScreen.qml`, `wine.inf`, `plugins.dat`, `__pycache__/*.pyc`. 패키지를 다시 설치하면 훅이 같은 변경을 다시 합니다.
+- 직접 더하기: `/etc/delayos/sysfiles.ignore`에 경로(glob) 한 줄씩.
+
+**복구** (`tools-repair`, 복구 환경은 메뉴에서 목록을 보여 주고 물어본 뒤)
+
+1. 복구 전 스냅샷: 설치 환경은 `delay-snapshot create`("시스템 파일 복구 전 상태"), 복구 환경은 메뉴가 `delay-snapshot --top`으로 만듭니다(btrfs). 스냅샷을 못 만들면 복구 환경은 계속할지 묻습니다. 되돌리기는 "이전 상태로 되돌리기".
+2. 서명 키링이 이상하면 다시 만듭니다(`pacman-key --populate`, 읽을 수 없으면 새로 `--init`; 실패하면 이전 키링을 되돌림).
+3. 패키지 데이터베이스 항목이 망가졌으면 그 패키지 파일(캐시나 네트워크)로 `pacman -U --dbonly`를 해 항목을 다시 만듭니다. 설치 이유(명시/의존)는 옛 `desc`에서 읽을 수 있으면 유지합니다. 망가진 항목은 지우지 않고 `/var/lib/pacman/local.corrupt-<시각>/`으로 옮깁니다. 파일이 어디에도 없으면 알려 주기만 합니다.
+4. 설치된 **바로 그 버전**의 패키지 파일을 찾습니다. ① 시스템의 패키지 캐시(`/var/cache/pacman/pkg`; 복구 환경에서는 `@cache` 하위 볼륨을 `/var/cache`에 마운트). ② 없으면 네트워크: 임시 `--dbpath`에 저장소 목록만 받아(진짜 sync DB는 건드리지 않으므로 부분 업데이트가 생기지 않음) 같은 버전이면 `pacman -Sw`로 캐시에 받고, 저장소에 이미 새 버전만 있으면 공식 저장소(core/extra/multilib) 패키지에 한해 Arch Linux Archive에서 같은 버전을 받습니다. DelayOS/CachyOS 저장소 패키지는 같은 버전이 있을 때만 됩니다. ③ 둘 다 안 되면 한국어 안내(인터넷에 연결해 다시 실행, 안 되면 스냅샷 복원이나 "이 PC 초기화(내 파일 유지)").
+5. `pacman -U --noconfirm --overwrite <손상된 파일만>`로 한 번에 설치하고, 실패하면 하나씩 다시 시도합니다. `--overwrite`는 손상으로 찾은 파일 경로로만 줍니다(`'*'`는 쓰지 않음).
+6. **/etc의 바꾼 설정은 보존**: pacman 백업 파일은 같은 버전을 다시 설치하면 사용자 파일을 그대로 두고, 버전이 다르면 `.pacnew`로 옆에 새 기본값을 둡니다. 백업 표시가 없는 바뀐 `/etc` 파일은 설치 전에 따로 복사했다가 설치 뒤에 되돌립니다.
+7. 복구한 패키지를 다시 검사해 확인합니다.
+8. 커널/부팅 패키지(`linux*`, `mkinitcpio*`, `grub*`, `*-ucode`, `systemd`, `glibc`, `filesystem` 등)나 `/boot`, `/usr/lib/modules`, `/usr/lib/initcpio`를 복구했으면 initramfs와 GRUB 설정을 다시 만듭니다. 복구 환경은 시동 복구와 같은 `delay-deploy --force boot`, 설치 환경은 `mkinitcpio -P`(패키지 설치 중 훅이 이미 만들었으면 건너뜀)와 `grub-mkconfig`.
+9. 기록: 복구 환경은 `delayos-re/logs/recovery-<날짜>.log`에 모든 출력이 남습니다. 마지막에 결과를 보여 주고 다시 시작할지 묻습니다. 설치 환경은 설정 앱의 출력 카드에 줄마다 나오고, 결과(`/run/delay-sysfiles/last`)는 도구 페이지가 읽어 "마지막 검사" 줄과 "복구" 버튼 상태에 씁니다.
+
+**네트워크 (복구 환경)**: 복구 환경에는 네트워크가 없습니다. 캐시에 없는 패키지가 있을 때만 `systemd-networkd`를 그때 켜서 유선 랜을 DHCP로 연결합니다(`systemd-networkd`와 `systemd-resolved`는 systemd에 들어 있어 복구 환경에 패키지를 더하지 않았습니다. 이미지에 더해진 것은 스크립트 하나, 약 34 KB). 무선 랜은 안 됩니다(펌웨어와 `iw`가 없음). DHCP가 DNS를 주지 않으면 1.1.1.1과 9.9.9.9를 마지막 수단으로 씁니다. 연결이 안 되면 캐시에 있는 패키지만 복구하고 나머지는 위 3번처럼 안내합니다.
+
+**한계**: 패키지의 파일만 봅니다(pacman이 모르는 파일, 설정, 홈 폴더의 파일은 대상 아님). 파일을 직접 고친 패키지(`/usr`에서 사용자가 일부러 바꾼 파일)는 손상으로 나오고 복구하면 원래대로 돌아갑니다. 되돌릴 수 없는 건 아니므로(스냅샷) 의도한 것이면 `/etc/delayos/sysfiles.ignore`에 적으세요. 검사에 걸리는 시간은 패키지 수와 디스크 속도에 달렸습니다(아래 측정 참고).
+
+**시험한 것** (VMware 헤드리스 VM, 설치된 DelayOS(`delay-deploy apply`로 설치, btrfs, 패키지 1404개, 4 CPU, SATA SSD): 시스템 파일 3종(도구 삭제, `.so` 자르기, `/usr/share` 파일 편집)을 일부러 망가뜨리고 `/etc/nanorc`와 `/etc/grub.d/41_snapshots-btrfs`를 고쳐 둔 상태에서
+
+| 시험 | 결과 |
+|---|---|
+| `tools-verify` | 정확히 그 3개 패키지만 찾음, 오탐 0 |
+| `tools-repair` 캐시 / 네트워크 | 둘 다 복원, `/etc` 변경은 해시까지 그대로, 복구 전/후 스냅샷 생성 |
+| 패키지 DB 항목의 `files` 삭제, 서명 키 삭제, 남은 `db.lck` | 검사가 찾고 복구가 항목을 캐시의 패키지 파일로 되살리고, 키를 다시 넣고, 잠금을 지움 |
+| `grub-btrfs` 파일 삭제 | 복구 뒤 initramfs와 grub.cfg 재생성 |
+| 네트워크 없음 + 캐시 없음 | 복구 못 한 패키지를 알리고 한국어 안내, 시스템은 바뀌지 않음 |
+| 복구 환경(실제 `DELAYOS-RE` 파티션 부팅, 메뉴 2번) | 검사 23초, 정확히 3개, 확인 뒤 복구, `/etc` 변경 유지, 스냅샷 생성, 다시 시작 뒤 검사 결과 0개 |
+
+검사 시간(패키지 1404개): 설정 › 도구의 검사 **약 40초(디스크 캐시 비움)**, 31초(캐시 있음). 같은 시스템에서 `pacman -Qkk` 한 프로세스는 62초(비움)/28초(캐시 있음), 존재만 보는 `pacman -Qk`는 6.6초이지만 잘리거나 바뀐 파일을 못 찾아서 쓰지 않습니다. 복구 환경에서는 23초.
 
 ### 이 PC 초기화
 
@@ -209,6 +264,7 @@ sudo delay-deploy apply delayos.dimg /dev/nvme0n1p2 --replace-system   # @만 �
 - `DELAYOS_RECOVERY=0 ./build.sh`: 복구 환경 없이 빌드. `DELAYOS_RE_REBUILD=1`: 강제로 다시.
 - 따로 만들어 보기: `sudo RE_KERNEL=linux-lts recovery/build-recovery.sh /tmp/re-image` (로컬 저장소 없이 Arch 저장소의 커널로).
 - `delay-deploy`, `delay-snapshot`, `delay-recovery-ctl`은 `profile/airootfs/usr/local/bin`의 것을 복사해 넣습니다. 복구 메뉴 `delay-recovery`만 `recovery/profile`에 있습니다.
+- `delay-sysfiles`는 `profile/airootfs/usr/share/delayos/apps/common/delay-sysfiles`(설치된 시스템과 같은 파일)를 복구 환경의 `/usr/local/bin/delay-sysfiles`로 복사해 넣습니다. 복구 환경 패키지 목록(`recovery/profile/packages.x86_64`)에는 `pacman`과 `gnupg`가 이미 `base`로 들어 있어서 더한 패키지는 없습니다(적어 두기만 함).
 
 ## 파일
 
@@ -217,6 +273,10 @@ sudo delay-deploy apply delayos.dimg /dev/nvme0n1p2 --replace-system   # @만 �
 | `/usr/local/bin/delay-snapshot` | 스냅샷 만들기/목록/삭제/되돌리기, `setup`, `factory`, `reset` |
 | `/usr/local/bin/delay-deploy` | boot / apply / capture / recovery |
 | `/usr/local/bin/delay-recovery-ctl` | 복구 환경으로 재시작, 부팅 성공 기록, 상태 |
+| `/usr/share/delayos/apps/common/delay-sysfiles` | 시스템 파일 검사 및 복구 (`check`, `repair`, `status`). 복구 환경에서는 `/usr/local/bin/delay-sysfiles` |
+| `/usr/lib/delayos/delay-sys-helper` `tools-verify`, `tools-repair`, `org.delayos.syshelper.policy` | 설정 › 시스템 › 도구의 "시스템 파일 검사", "손상된 시스템 파일 복구" (암호 필요) |
+| `/run/delay-sysfiles/` | 마지막 검사 결과(`last`, `damaged.tsv`, `pkgs`, `etc-modified`, `db-bad`) |
+| `/etc/delayos/sysfiles.ignore` | 검사에서 뺄 파일(glob, 한 줄에 하나). 직접 만듭니다 |
 | `/etc/grub.d/45_delayos-recovery` | 부팅 메뉴 항목 "DelayOS 복구", 한 번만 시작, 3회 실패 감지 |
 | `/etc/grub.d/10_delayos`, `30_delayos-firmware`, `/usr/lib/delayos/delay-grub-ko`, `/etc/pacman.d/hooks/65-delay-grub-ko.hook` | 한국어 부팅 메뉴 |
 | `/usr/lib/systemd/system/delay-snapshot-{daily.timer,daily.service,boot.service}` | 매일 스냅샷, 되돌린 뒤 정리 |

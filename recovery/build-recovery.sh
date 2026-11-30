@@ -21,6 +21,8 @@ RE_PACMAN_CONF="${RE_PACMAN_CONF:-/etc/pacman.conf}"
 WORK="${RE_WORK:-/var/tmp/delayos-build/recovery}"
 P="$WORK/profile"
 TOOLS=(delay-deploy delay-snapshot delay-recovery-ctl)
+# the system file check lives with the apps (the installed system runs it too); the menu calls it as delay-sysfiles
+SYSFILES=profile/airootfs/usr/share/delayos/apps/common/delay-sysfiles
 
 log()  { printf '\e[1;36m==>\e[0m %s\n' "$*"; }
 die()  { printf '\e[1;31m==> ERROR:\e[0m %s\n' "$*" >&2; exit 1; }
@@ -28,6 +30,7 @@ die()  { printf '\e[1;31m==> ERROR:\e[0m %s\n' "$*" >&2; exit 1; }
 [[ $EUID -eq 0 ]] || die "Run as root"
 command -v mkarchiso >/dev/null || die "archiso is not installed"
 for t in "${TOOLS[@]}"; do [[ -f $REPO/profile/airootfs/usr/local/bin/$t ]] || die "missing profile/airootfs/usr/local/bin/$t"; done
+[[ -f $REPO/$SYSFILES ]] || die "missing $SYSFILES"
 
 # Nothing changed since the last build (same sources, same kernel package)? Keep the image.
 # The kernel is identified by the package FILE in the local (file://) repositories of the config:
@@ -44,6 +47,7 @@ else
 fi
 stamp="$( { find "$HERE" -type f -print0 | sort -z | xargs -0 sha256sum
             for t in "${TOOLS[@]}"; do sha256sum "$REPO/profile/airootfs/usr/local/bin/$t"; done
+            sha256sum "$REPO/$SYSFILES"
             echo "$RE_KERNEL $kver"; } | sed 's/\r$//' | sha256sum | cut -d' ' -f1)"
 if [[ ${DELAYOS_RE_REBUILD:-0} != 1 && -f $IMG/delayos-re/.stamp && $(<"$IMG/delayos-re/.stamp") == "$stamp" \
       && -s $IMG/delayos-re/x86_64/airootfs.sfs ]]; then
@@ -74,6 +78,7 @@ mkdir -p "$P" "$IMG"
 cp -a "$HERE/profile/." "$P/"
 cp "$RE_PACMAN_CONF" "$P/pacman.conf"
 for t in "${TOOLS[@]}"; do install -Dm755 "$REPO/profile/airootfs/usr/local/bin/$t" "$P/airootfs/usr/local/bin/$t"; done
+install -Dm755 "$REPO/$SYSFILES" "$P/airootfs/usr/local/bin/delay-sysfiles"
 # a checkout on Windows may carry CRLF
 find "$P" -type f ! -name '*.sfs' -exec sed -i 's/\r$//' {} +
 if [[ $RE_KERNEL != linux-delayos ]]; then

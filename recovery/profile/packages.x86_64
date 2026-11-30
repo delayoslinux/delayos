@@ -26,3 +26,9 @@ kmscon
 ## command prompt comfort
 nano
 less
+
+## system file check and repair (delay-sysfiles): pacman reinstalls the damaged packages inside the system.
+## Both come with "base" already (nothing is added to the image); listed so that nobody trims them.
+## The network is systemd-networkd (in systemd, started on demand, wired DHCP only: no firmware, no Wi-Fi).
+pacman
+gnupg

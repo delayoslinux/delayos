@@ -358,4 +358,32 @@
     <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/delayos/delay-sys-helper</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">tools-reinstall</annotate>
   </action>
+  <action id="org.delayos.syshelper.tools-verify">
+    <description>Check the system files</description>
+    <description xml:lang="ko">시스템 파일 검사</description>
+    <message>Authentication is required to check the system files</message>
+    <message xml:lang="ko">시스템 파일을 검사하려면 인증이 필요합니다</message>
+    <icon_name>system-search</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/delayos/delay-sys-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">tools-verify</annotate>
+  </action>
+  <action id="org.delayos.syshelper.tools-repair">
+    <description>Repair the system files</description>
+    <description xml:lang="ko">시스템 파일 복구</description>
+    <message>Authentication is required to repair the system files</message>
+    <message xml:lang="ko">시스템 파일을 복구하려면 인증이 필요합니다</message>
+    <icon_name>system-software-update</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/delayos/delay-sys-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">tools-repair</annotate>
+  </action>
 </policyconfig>

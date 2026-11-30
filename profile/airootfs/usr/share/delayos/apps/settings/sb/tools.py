@@ -81,6 +81,19 @@ def _cache_bytes():
     return n
 
 
+def _sysfiles():
+    """result of the last 시스템 파일 검사 (delay-sysfiles writes it world-readable): {} when never run"""
+    try:
+        with open("/run/delay-sysfiles/last", encoding="utf-8") as f:
+            kv = dict(l.strip().split("=", 1) for l in f if "=" in l)
+        if kv.get("root") != "/":
+            return {}
+        return {"checked": int(kv.get("checked", 0)), "damaged": int(kv.get("damaged", 0)), "files": int(kv.get("files", 0)),
+                "db": int(kv.get("db", 0)), "keyring": kv.get("keyring", "ok"), "result": kv.get("result", "")}
+    except (OSError, ValueError):
+        return {}
+
+
 def _human(n):
     n = float(n)
     for u in ("B", "KB", "MB", "GB"):
@@ -128,6 +141,7 @@ def status():
         "mirrorTool": mirror,
         "cache": _human(cache), "cacheBytes": cache,
         "packages": len(names),
+        "sysfiles": _sysfiles(),
         "gaming": os.path.exists(os.path.join(run, "delay-gaming")),
         "gamingCli": os.access("/usr/local/bin/delay-gamemode", os.X_OK),
         "store": have("delay-store"),

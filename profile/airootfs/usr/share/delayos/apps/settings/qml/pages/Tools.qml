@@ -155,6 +155,9 @@ SPage {
     SHeader { text: "문제 해결" }
     Repeater {
         model: [
+            { id: "verify", icon: "system-search", title: "시스템 파일 검사", cmd: ["tools-verify"], btn: "검사", ask: "" },
+            { id: "sysrepair", icon: "system-software-update", title: "손상된 시스템 파일 복구", cmd: ["tools-repair"], btn: "복구",
+              ask: "검사에서 찾은 손상된 패키지를 다시 설치합니다. 먼저 내려받은 패키지 캐시에서 같은 버전을 찾고, 없으면 인터넷에서 내려받습니다. 앱, 설정, 개인 파일은 그대로 두고 /etc의 바꾼 설정은 지우지 않습니다. 시작 전 상태는 스냅샷으로 남습니다." },
             { id: "unlock", icon: "object-unlocked", title: "패키지 데이터베이스 잠금 해제", cmd: ["tools-unlock"], btn: "해제",
               ask: "업데이트가 강제로 중단되어 남은 잠금 파일(/var/lib/pacman/db.lck)을 지웁니다. 패키지 관리자가 실행 중이면 지우지 않습니다." },
             { id: "keyring", icon: "delayos-sym-key", title: "패키지 서명 키 다시 설정", cmd: ["tools-keyring"], btn: "다시 설정",
@@ -176,7 +179,7 @@ SPage {
             SButton {
                 text: modelData.btn
                 busy: rr.running; enabled: pg.job === "" && pg.repOk(modelData.id)
-                onClicked: pg.ask(modelData)
+                onClicked: modelData.id === "verify" ? pg.repair(modelData) : pg.ask(modelData)
             }
         }
     }
@@ -235,11 +238,16 @@ SPage {
         if (id === "unlock") return !!st.lock && !st.pacmanRunning
         if (id === "orphans") return !!det && det.orphans.length > 0
         if (id === "cache") return st.cacheBytes > 0
+        if (id === "sysrepair") return !!st.sysfiles && (st.sysfiles.damaged > 0 || st.sysfiles.db > 0 || st.sysfiles.keyring !== "ok")
         return true
     }
     function repSub(id) {
         if (loading) return "확인하는 중…"
         switch (id) {
+        case "verify": return !st.sysfiles || !st.sysfiles.checked ? "누락되었거나 바뀐 시스템 파일, 패키지 데이터베이스, 서명 키를 검사합니다. 설치된 패키지 " + st.packages + "개 · 1~2분 걸리고 아무것도 바꾸지 않습니다"
+                       : st.sysfiles.damaged === 0 && st.sysfiles.db === 0 && st.sysfiles.keyring === "ok" ? "마지막 검사: 이상 없음 (" + new Date(st.sysfiles.checked * 1000).toLocaleString(Qt.locale(), "M월 d일 HH:mm") + ")"
+                       : "마지막 검사: 손상된 패키지 " + st.sysfiles.damaged + "개 (파일 " + st.sysfiles.files + "개)" + (st.sysfiles.db ? " · 데이터베이스 항목 " + st.sysfiles.db + "개" : "") + (st.sysfiles.keyring !== "ok" ? " · 서명 키" : "")
+        case "sysrepair": return repOk("sysrepair") ? "검사에서 찾은 문제를 고칩니다. 캐시에서 먼저, 없으면 인터넷에서 받습니다. 앱과 설정은 그대로 둡니다" : "먼저 '시스템 파일 검사'를 실행하세요. 문제가 있을 때만 켜집니다"
         case "unlock": return !st.lock ? "잠금 파일 없음 · 정상" : st.pacmanRunning ? "패키지 관리자가 실행 중입니다. 끝날 때까지 기다리세요." : "잠금 파일이 남아 있습니다. 업데이트나 설치가 '데이터베이스를 잠글 수 없음' 오류로 실패하면 해제하세요."
         case "keyring": return "'서명이 올바르지 않음' 오류로 업데이트가 안 될 때 · 키링: " + (st.keyrings || []).join(", ")
         case "mirrors": return "업데이트 내려받기가 느릴 때 · " + (st.mirrorTool ? st.mirrorTool + " 사용" : "rate-mirrors(약 6 MB)를 설치해서 사용")

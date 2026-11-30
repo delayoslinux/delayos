@@ -1,0 +1,620 @@
+#!/usr/bin/env bash
+# delay-sysfiles: "시스템 파일 검사 및 복구" (Windows: sfc /scannow + DISM /RestoreHealth). docs/recovery.md
+#
+# Finds package files that are missing or changed (pacman -Qkk, run in parallel), checks the pacman
+# database and the signing keyring, and repairs by reinstalling the damaged packages: from the local
+# package cache first (exactly the installed version), then from the network. Apps, settings and
+# personal files stay: pacman's own backup logic keeps changed /etc files (.pacnew), and changed
+# /etc files that pacman does not mark as backup are saved and put back afterwards.
+#
+# One tool for two callers:
+#   * the installed system: delay-sys-helper tools-verify | tools-repair   (설정 > 시스템 > 도구)
+#   * the recovery environment: delay-recovery menu "시스템 파일 검사 및 복구" (--root /mnt/delayos)
+#
+#   delay-sysfiles check  [--root DIR]            find damaged packages (changes nothing, but a stale db.lck)
+#   delay-sysfiles repair [--root DIR] [options]  repair what "check" found (checks first when needed)
+#   delay-sysfiles status                         print the result of the last check (key=value)
+# Options: --no-boot       do not rebuild initramfs/GRUB afterwards (the recovery menu does it with delay-deploy)
+#          --no-snapshot   do not make a btrfs snapshot first (the recovery menu makes it itself)
+#          --recheck       repair: check again even when a recent result exists
+# Results (STATE=${DELAY_SYSFILES_STATE:-/run/delay-sysfiles}): last (key=value), damaged.tsv (pkg, reason, file),
+#   pkgs, etc-modified, db-bad. Language: DELAY_SYSFILES_LANG=ko|en (default ko).
+set -u
+export LC_ALL=C
+PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/usr/sbin:/bin:/sbin
+L=${DELAY_SYSFILES_LANG:-ko}
+t() { if [[ $L == ko ]]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
+say() { printf '%s\n' "$*"; }
+warn() { printf '!! %s\n' "$*"; }
+die() { printf '!! %s\n' "$*" >&2; exit 1; }
+
+STATE=${DELAY_SYSFILES_STATE:-/run/delay-sysfiles}
+ROOT=/
+NO_BOOT=0; NO_SNAP=0; RECHECK=0
+cmd=${1:-}; shift || true
+while (( $# )); do
+  case $1 in
+    --root) ROOT=${2:-/}; shift ;;
+    --no-boot) NO_BOOT=1 ;;
+    --no-snapshot) NO_SNAP=1 ;;
+    --recheck) RECHECK=1 ;;
+    --yes) ;;
+    *) die "unknown option: $1" ;;
+  esac; shift
+done
+ROOT=${ROOT%/}; [[ -n $ROOT ]] || ROOT=/
+[[ $EUID -eq 0 ]] || die "$(t 'root 권한이 필요합니다' 'root is required')"
+
+# Paths whose differences are expected and never repaired (globs, matched against the absolute path).
+# /var, /home and the like are state, not system files. Content changes under /etc are the user's (reported
+# as "changed config", never counted); a MISSING /etc file is still damage. More patterns: one glob per line
+# in /etc/delayos/sysfiles.ignore. Differences in mtime, permissions and owner are not damage either.
+IGNORE=('/var/*' '/home/*' '/root/*' '/run/*' '/tmp/*' '/proc/*' '/sys/*' '/dev/*' '/mnt/*' '/srv/*' '/usr/share/delayos/state/*')   # quoted: no expansion here
+# Package files that DelayOS (or a package hook) rewrites on purpose after every install of their package:
+# a CHANGED one is expected (a missing one is still damage; the hooks put them back after a repair).
+#   /etc/pacman.d/hooks/50-delay-os-release.hook, 66-delay-lockscreen.hook, 75-delay-wine-fonts.hook, vlc-cache-gen,
+#   and the __pycache__ files that 70-delay-pycache.hook and Python write at run time
+MODIFIED_OK=(/usr/lib/os-release /usr/share/plasma/shells/org.kde.plasma.desktop/contents/lockscreen/LockScreen.qml
+             /usr/share/wine/wine.inf /usr/lib/vlc/plugins/plugins.dat '*/__pycache__/*.pyc')
+# Packages that put the system in a state that cannot boot when damaged: initramfs and GRUB are rebuilt after them.
+BOOT_RE='^(linux|linux-[a-z0-9._+-]+|mkinitcpio|mkinitcpio-[a-z0-9._+-]+|grub|grub-[a-z0-9._+-]+|efibootmgr|systemd|kmod|cryptsetup|lvm2|btrfs-progs|e2fsprogs|dosfstools|xfsprogs|busybox|amd-ucode|intel-ucode|linux-firmware[a-z0-9._+-]*|filesystem|glibc|bash|coreutils|util-linux|util-linux-libs|delayos-boot[a-z0-9._+-]*)$'
+BOOT_PATH_RE='^/(boot|usr/lib/modules|usr/lib/initcpio|usr/lib/grub|usr/share/grub)/'
+
+# ------------------------------------------------------------------ the system we work on
+CH=()          # command prefix that runs a program inside the system
+PM_SYSROOT=0   # the system's own pacman does not run: use the one of this environment with --sysroot
+MOUNTED=()
+unmount_root() {
+  local i
+  for (( i=${#MOUNTED[@]}-1; i>=0; i-- )); do umount "${MOUNTED[i]}" 2>/dev/null || umount -l "${MOUNTED[i]}" 2>/dev/null; done
+  MOUNTED=()
+}
+bindm() { # type|none src dst [mount options]: "none" = a bind mount (no -t: "--bind -t none" is not a bind mount)
+  local ty=$1 src=$2 dst=$3; shift 3
+  [[ -e $dst ]] || mkdir -p "$dst" || return 1
+  if [[ $ty == none ]]; then mount "$@" "$src" "$dst" 2>/dev/null; else mount "$@" -t "$ty" "$src" "$dst" 2>/dev/null; fi || { warn "mount $dst failed"; return 1; }
+  MOUNTED+=("$dst")
+}
+enter_root() {
+  [[ $ROOT == / ]] && return 0
+  [[ -d $ROOT/usr/bin ]] || die "$(t "$ROOT 에 시스템이 없습니다" "No system on $ROOT")"
+  trap 'unmount_root' EXIT
+  bindm proc proc "$ROOT/proc"
+  bindm sysfs sys "$ROOT/sys"
+  bindm none /dev "$ROOT/dev" --bind
+  bindm tmpfs tmpfs "$ROOT/run" -o mode=755
+  bindm tmpfs tmpfs "$ROOT/tmp" -o mode=1777
+  # DNS inside: the resolver file of this environment over the system's (a link into /run, empty now)
+  if [[ -e /etc/resolv.conf ]]; then
+    local dst=/etc/resolv.conf
+    if [[ -L $ROOT/etc/resolv.conf ]]; then
+      dst=$(readlink "$ROOT/etc/resolv.conf"); [[ $dst == /* ]] || dst=/etc/$dst; dst=$(realpath -m "$dst")
+    fi
+    mkdir -p "$ROOT$(dirname "$dst")" && : >> "$ROOT$dst" && bindm none "$(realpath /etc/resolv.conf)" "$ROOT$dst" --bind
+  fi
+  # SNAP_PAC_SKIP: no snap-pac snapshots from inside (no snapperd there); the caller makes its own before the repair
+  CH=(chroot "$ROOT" /usr/bin/env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/bin LC_ALL=C HOME=/root TERM=dumb SNAP_PAC_SKIP=y)
+  if ! "${CH[@]}" pacman --version >/dev/null 2>&1; then
+    warn "$(t '시스템의 pacman을 실행할 수 없습니다. 복구 환경의 pacman으로 대신 합니다.' 'The pacman of the system does not run; using the one of this environment.')"
+    PM_SYSROOT=1; CH=()
+  fi
+}
+pm() { if (( PM_SYSROOT )); then pacman --sysroot "$ROOT" "$@"; else "${CH[@]}" pacman "$@"; fi; }
+pmstr() { # the same as a string for the worker script
+  if (( PM_SYSROOT )); then printf 'pacman --sysroot %q' "$ROOT"
+  else (( ${#CH[@]} )) && printf '%q ' "${CH[@]}"; printf 'pacman'; fi
+}
+pconf() { if (( PM_SYSROOT )); then pacman-conf --config "$ROOT/etc/pacman.conf" "$@" 2>/dev/null; else "${CH[@]}" pacman-conf "$@" 2>/dev/null; fi; }
+hostpath() { printf '%s' "${ROOT%/}$1"; }             # path inside the system -> path seen from here
+
+# ------------------------------------------------------------------ state files
+mkdir -p "$STATE" && chmod 755 "$STATE"
+exec 9>"$STATE/lock"
+flock -n 9 || die "$(t '다른 시스템 파일 검사/복구가 실행 중입니다' 'Another system file check/repair is running')"
+
+pacman_busy() { # a pacman transaction of this system is running
+  [[ $ROOT == / ]] || return 1
+  pgrep -x pacman >/dev/null && return 0
+  [[ -n $(find /proc/[0-9]*/fd -lname /var/lib/pacman/db.lck 2>/dev/null | head -1) ]]
+}
+clear_lock() {
+  local l; l=$(hostpath /var/lib/pacman/db.lck)
+  [[ -e $l ]] || return 0
+  if pacman_busy; then die "$(t '패키지 관리자가 실행 중입니다. 끝난 뒤 다시 시도하세요.' 'A package manager is running. Try again when it is finished.')"; fi
+  rm -f "$l" && say ":: $(t '남아 있던 패키지 데이터베이스 잠금(db.lck)을 지웠습니다' 'Removed a stale package database lock (db.lck)')"
+}
+
+# ------------------------------------------------------------------ 1. the pacman database
+DB_BAD=()
+check_db() {
+  local d; d=$(hostpath /var/lib/pacman/local)
+  DB_BAD=()
+  say ":: [1/3] $(t '패키지 데이터베이스 점검' 'Checking the package database')"
+  if [[ ! -d $d ]]; then warn "$(t '패키지 데이터베이스(/var/lib/pacman/local)가 없습니다' 'The package database (/var/lib/pacman/local) is missing')"; DB_BAD=("*all*"); return; fi
+  local e n=0 entries=()
+  for e in "$d"/*/; do
+    e=${e%/}; (( n++ ))
+    if [[ -s $e/desc && -f $e/files ]]; then entries+=("$e/desc"); else DB_BAD+=("${e##*/}"); fi
+  done
+  # a desc that is cut off or belongs to another name/version
+  if (( ${#entries[@]} )); then
+    while read -r e; do [[ -n $e ]] && DB_BAD+=("$e"); done < <(awk '
+      function fin(   p, dir) { split(f, p, "/"); dir = p[length(p) - 1]; if (nm == "" || ver == "" || arch == "" || dir != nm "-" ver) print dir }
+      FNR == 1 { if (f != "") fin(); f = FILENAME; nm = ""; ver = ""; arch = "" }
+      $0 == "%NAME%" { getline nm } $0 == "%VERSION%" { getline ver } $0 == "%ARCH%" { getline arch }
+      END { if (f != "") fin() }' "${entries[@]}" 2>/dev/null)
+  fi
+  [[ -s $d/ALPM_DB_VERSION ]] || DB_BAD+=("ALPM_DB_VERSION")
+  mapfile -t DB_BAD < <(printf '%s\n' "${DB_BAD[@]}" | sort -u | sed '/^$/d')
+  printf '%s\n' "${DB_BAD[@]}" > "$STATE/db-bad"
+  if (( ${#DB_BAD[@]} )); then warn "$(t "손상된 패키지 데이터베이스 항목 ${#DB_BAD[@]}개: ${DB_BAD[*]:0:6}" "${#DB_BAD[@]} damaged package database entries: ${DB_BAD[*]:0:6}")"
+  else say "   $(t "정상 (패키지 ${n}개)" "OK ($n packages)")"; fi
+}
+
+# ------------------------------------------------------------------ 2. keyring
+KEY_STATE=ok; KEY_MISSING=0
+check_keyring() {
+  local kd want have f
+  say ":: [2/3] $(t '패키지 서명 키링 점검' 'Checking the package signing keyring')"
+  kd=$(hostpath /etc/pacman.d/gnupg)
+  KEY_STATE=ok; KEY_MISSING=0
+  if [[ ! -d $kd ]] || ! have=$(gpg --homedir "$kd" --batch --no-tty --with-colons --list-keys 2>/dev/null | awk -F: '/^fpr/ { print $10 }' | sort -u) || [[ -z $have ]]; then
+    KEY_STATE=broken; warn "$(t '서명 키링이 없거나 읽을 수 없습니다' 'The signing keyring is missing or unreadable')"; return
+  fi
+  want=$(for f in "$(hostpath /usr/share/pacman/keyrings)"/*.gpg; do [[ -f $f ]] && gpg --batch --no-tty --with-colons --show-keys "$f" 2>/dev/null; done | awk -F: '/^fpr/ { print $10 }' | sort -u)
+  KEY_MISSING=$(comm -13 <(printf '%s\n' "$have") <(printf '%s\n' "$want") | sed '/^$/d' | wc -l)
+  if (( KEY_MISSING > 0 )); then KEY_STATE=missing; warn "$(t "키링 패키지에 있는 키 ${KEY_MISSING}개가 pacman 키링에 없습니다" "$KEY_MISSING keys of the keyring packages are not in the pacman keyring")"
+  else say "   $(t '정상' 'OK')"; fi
+}
+
+# ------------------------------------------------------------------ 3. package files
+declare -A VER
+DAMAGED_PKGS=(); DAMAGED_FILES=0; ETC_MOD=0; TOTAL_PKGS=0
+ignore_globs() { # extra patterns of the user, and NoExtract of pacman.conf (files pacman never installed)
+  local f; f=$(hostpath /etc/delayos/sysfiles.ignore)
+  [[ -f $f ]] && sed -e 's/#.*//' -e 's/[[:space:]]*$//' -e '/^$/d' "$f"
+  return 0
+}
+check_files() {
+  local W n i N done_ last=-1 pct start=$SECONDS name ver line
+  say ":: [3/3] $(t '시스템 파일 검사 (pacman -Qkk)' 'Checking system files (pacman -Qkk)')"
+  VER=()
+  while read -r name ver; do VER[$name]=$ver; done < <(pm -Q 2>/dev/null)
+  TOTAL_PKGS=${#VER[@]}
+  (( TOTAL_PKGS > 0 )) || { warn "$(t '설치된 패키지를 읽지 못했습니다' 'Could not read the installed packages')"; return 1; }
+  W=$(mktemp -d "$STATE/work.XXXXXX")
+  printf '%s\n' "${!VER[@]}" | sort > "$W/names"
+  N=$(nproc 2>/dev/null || echo 2); (( N > 8 )) && N=8; (( N < 1 )) && N=1
+  cat > "$W/batch.sh" <<EOF
+#!/bin/sh
+$(pmstr) -Qkk "\$@" >> "$W/o.\$\$" 2>&1
+printf '%s\n' "\$#" >> "$W/prog"
+EOF
+  chmod 755 "$W/batch.sh"; : > "$W/prog"
+  xargs -a "$W/names" -n 20 -P "$N" "$W/batch.sh" &
+  local xp=$!
+  while kill -0 "$xp" 2>/dev/null; do
+    sleep 1
+    done_=$(awk '{ s += $1 } END { print s + 0 }' "$W/prog")
+    pct=$(( done_ * 100 / TOTAL_PKGS ))
+    if (( pct >= last + 10 )); then last=$(( pct / 10 * 10 )); say "   $(t "검사 중… ${done_}/${TOTAL_PKGS} 패키지 (${pct}%)" "Checking… ${done_}/${TOTAL_PKGS} packages (${pct}%)")"; fi
+  done
+  wait "$xp" 2>/dev/null
+  say "   $(t "검사 중… ${TOTAL_PKGS}/${TOTAL_PKGS} 패키지 (100%)" "Checking… ${TOTAL_PKGS}/${TOTAL_PKGS} packages (100%)")"
+
+  cat "$W"/o.* > "$STATE/qkk.txt" 2>/dev/null
+  rm -rf "$W"
+  classify "$STATE/qkk.txt" "$STATE/damaged.tsv" "$STATE/etc-modified"
+  cut -f1 "$STATE/damaged.tsv" | sort -u > "$STATE/pkgs"
+  mapfile -t DAMAGED_PKGS < "$STATE/pkgs"
+  DAMAGED_FILES=$(wc -l < "$STATE/damaged.tsv")
+  ETC_MOD=$(wc -l < "$STATE/etc-modified")
+  say "   $(t "검사 시간: $(( SECONDS - start ))초" "Check time: $(( SECONDS - start )) s")"
+}
+
+# pacman -Qkk output ($1) -> damaged files ($2: pkg, reason, path) and changed /etc files ($3: pkg, path)
+classify() {
+  # "warning: pkg: /path (reason)" -> pkg <TAB> reason <TAB> path. Backup files are pacman's own business.
+  local raw; raw=$(mktemp "$STATE/raw.XXXXXX")
+  awk '
+    /^(warning|error): / {
+      s = $0; sub(/^(warning|error): /, "", s)
+      if (s ~ /^backup file/) next
+      i = index(s, ": "); if (i == 0) next
+      pkg = substr(s, 1, i - 1); rest = substr(s, i + 2)
+      if (pkg ~ / / || substr(rest, 1, 1) != "/") next
+      if (!match(rest, / \([^()]*\)$/)) next
+      printf "%s\t%s\t%s\n", pkg, substr(rest, RSTART + 2, RLENGTH - 3), substr(rest, 1, RSTART - 1)
+    }' "$1" | sort -u > "$raw"
+
+  # NoExtract of pacman.conf: what pacman was told not to install (DelayOS drops man pages, docs, other languages).
+  # "!pattern" lines are the exceptions. A pattern "dir/*" covers the directory itself too (it is listed in the package).
+  local -a pats=() noex=()
+  mapfile -t pats < <(ignore_globs)
+  mapfile -t noex < <(pconf NoExtract)
+  : > "$2"; : > "$3"
+  local pkg reason path kind g skip rel
+  while IFS=$'\t' read -r pkg reason path; do
+    case $reason in
+      "No such file or directory") kind=missing ;;
+      "Size mismatch"|*"checksum mismatch"|*"type mismatch"|"Symlink path mismatch") kind=modified ;;
+      *) continue ;;
+    esac
+    skip=0; rel=${path#/}
+    for g in "${IGNORE[@]}"; do [[ $path == $g ]] && { skip=1; break; }; done
+    (( skip )) && continue
+    if [[ $kind == modified ]]; then for g in "${MODIFIED_OK[@]}"; do [[ $path == $g ]] && { skip=1; break; }; done; fi
+    (( skip )) && continue
+    for g in "${pats[@]}"; do [[ $path == $g || $rel == $g ]] && { skip=1; break; }; done
+    (( skip )) && continue
+    if [[ $kind == missing ]]; then                      # not installed on purpose?
+      for g in "${noex[@]}"; do
+        [[ $g == '!'* ]] && continue
+        if [[ $rel == $g || $rel == ${g%/\*} ]]; then skip=1; break; fi
+      done
+      if (( skip )); then
+        for g in "${noex[@]}"; do [[ $g == '!'* ]] && [[ $rel == ${g#!} || $rel == ${g#!}/ || $rel/ == ${g#!} ]] && { skip=0; break; }; done
+      fi
+    fi
+    (( skip )) && continue
+    if [[ $path == /etc/* && $kind == modified ]]; then printf '%s\t%s\n' "$pkg" "$path" >> "$3"; continue; fi
+    printf '%s\t%s\t%s\n' "$pkg" "$reason" "$path" >> "$2"
+  done < "$raw"
+  # one line per file (a truncated file is both "size" and "content"); one per changed /etc file
+  sort -u -t "$(printf '	')" -k1,1 -k3,3 -o "$2" "$2"; sort -u -o "$3" "$3"
+  rm -f "$raw"
+}
+
+NEEDS_BOOT=0
+boot_needed() { # [pkg...]: do these (default: all damaged) include what the boot depends on
+  local p; local -a l=("$@")
+  (( $# )) || l=("${DAMAGED_PKGS[@]}")
+  NEEDS_BOOT=0
+  for p in "${l[@]}"; do [[ $p =~ $BOOT_RE ]] && NEEDS_BOOT=1; done
+  printf '%s\n' "${l[@]}" | awk -F'\t' 'NR == FNR { k[$1] = 1; next } k[$1] { print $3 }' - "$STATE/damaged.tsv" | grep -Eq "$BOOT_PATH_RE" && NEEDS_BOOT=1
+  return 0
+}
+
+write_last() { # $1 = result word ("" for a plain check)
+  [[ -n ${BOOT_LOCK:-} ]] || boot_needed
+  {
+    echo "root=$ROOT"
+    echo "checked=$(date +%s)"
+    echo "packages=$TOTAL_PKGS"
+    echo "damaged=${#DAMAGED_PKGS[@]}"
+    echo "files=$DAMAGED_FILES"
+    echo "db=${#DB_BAD[@]}"
+    echo "keyring=$KEY_STATE"
+    echo "keys_missing=$KEY_MISSING"
+    echo "etc_modified=$ETC_MOD"
+    echo "boot=$NEEDS_BOOT"
+    echo "seconds=$(( SECONDS - T0 ))"
+    echo "result=${1:-checked}"
+  } > "$STATE/last.tmp" && chmod 644 "$STATE/last.tmp" "$STATE"/{damaged.tsv,pkgs,etc-modified,db-bad} 2>/dev/null; mv -f "$STATE/last.tmp" "$STATE/last"
+}
+
+summary() {
+  local p n f shown reason path
+  echo
+  if (( ${#DAMAGED_PKGS[@]} == 0 && ${#DB_BAD[@]} == 0 )) && [[ $KEY_STATE == ok ]]; then
+    say "== $(t "결과: 손상된 시스템 파일이 없습니다 (패키지 ${TOTAL_PKGS}개 검사)" "Result: no damaged system files ($TOTAL_PKGS packages checked)")"
+  else
+    say "== $(t "결과: 손상된 패키지 ${#DAMAGED_PKGS[@]}개 (파일 ${DAMAGED_FILES}개)" "Result: ${#DAMAGED_PKGS[@]} damaged packages ($DAMAGED_FILES files)")"
+    for p in "${DAMAGED_PKGS[@]}"; do
+      n=$(awk -F'\t' -v p="$p" '$1 == p' "$STATE/damaged.tsv" | wc -l)
+      say "   - $p ${VER[$p]:-} ($(t "파일 ${n}개" "$n files")):"
+      awk -F'\t' -v p="$p" '$1 == p { print $2 "\t" $3 }' "$STATE/damaged.tsv" | head -n 3 | while IFS=$'\t' read -r reason path; do
+        case $reason in "No such file or directory") reason=$(t '없음' 'missing') ;; "Size mismatch") reason=$(t '크기가 다름' 'size differs') ;; *) reason=$(t '내용이 다름' 'content differs') ;; esac
+        say "       $path ($reason)"
+      done
+    done
+    (( ${#DB_BAD[@]} )) && say "== $(t "패키지 데이터베이스 항목 ${#DB_BAD[@]}개 손상" "${#DB_BAD[@]} package database entries damaged")"
+    [[ $KEY_STATE != ok ]] && say "== $(t '서명 키링 이상: 복구할 때 다시 만듭니다' 'Signing keyring problem: it is rebuilt by the repair')"
+  fi
+  (( ETC_MOD > 0 )) && say "   $(t "참고: 사용자가 바꾼 /etc 설정 파일 ${ETC_MOD}개는 손상으로 세지 않고, 복구해도 그대로 둡니다" "Note: $ETC_MOD changed /etc config files are not counted as damage and are kept by the repair")"
+  return 0
+}
+
+do_check() {
+  T0=$SECONDS
+  clear_lock
+  enter_root
+  check_db; check_keyring
+  check_files || { write_last failed; exit 1; }
+  summary
+  write_last checked
+  say "RESULT damaged=${#DAMAGED_PKGS[@]} files=$DAMAGED_FILES db=${#DB_BAD[@]} keyring=$KEY_STATE"
+  return 0
+}
+
+# ------------------------------------------------------------------ repair
+PMOPT=(--noconfirm --noprogressbar --color never)
+net_ok() {
+  local h
+  h=$(sed -n 's|^[[:space:]]*Server[[:space:]]*=[[:space:]]*[a-z]*://\([^/:]*\).*|\1|p' "$(hostpath /etc/pacman.d/mirrorlist)" 2>/dev/null | head -n1)
+  [[ -n $h ]] || h=geo.mirror.pkgbuild.com
+  timeout 8 bash -c "exec 3<>/dev/tcp/$h/443" 2>/dev/null
+}
+sync_resolv() { # the chroot has no resolved socket: put the DNS servers into the file that is bound into it
+  [[ $ROOT == / ]] && return 0
+  local f=/etc/resolv.conf r=/run/systemd/resolve/resolv.conf
+  if grep -q '^nameserver' "$r" 2>/dev/null; then cat "$r" > "$f"; fi
+  # nothing from DHCP: well-known resolvers as the last resort
+  grep -q '^nameserver' "$f" 2>/dev/null || printf 'nameserver 1.1.1.1\nnameserver 9.9.9.9\n' > "$f"
+  return 0
+}
+net_up() { # reachable already, or (recovery environment) bring up wired DHCP
+  if ! net_ok; then
+    [[ $ROOT == / ]] && return 1
+    say "   $(t '네트워크를 연결하는 중…' 'Bringing up the network…')"
+    mkdir -p /run/systemd/network
+    cat > /run/systemd/network/80-delay-re.network <<'EOT'
+[Match]
+Type=ether
+Name=!veth* !docker* !br-*
+
+[Network]
+DHCP=yes
+
+[DHCPv4]
+UseDNS=yes
+EOT
+    systemctl unmask systemd-networkd.service systemd-networkd.socket systemd-resolved.service >/dev/null 2>&1
+    systemctl start systemd-resolved.service systemd-networkd.service >/dev/null 2>&1
+    local i
+    for i in $(seq 25); do ip -4 route show default 2>/dev/null | grep -q . && break; sleep 1; done
+    for i in $(seq 8); do grep -q '^nameserver' /run/systemd/resolve/resolv.conf 2>/dev/null && break; sleep 1; done
+  fi
+  sync_resolv
+  net_ok
+}
+
+cache_dir() { local d; d=$(pconf CacheDir | head -n1); printf '%s' "${d:-/var/cache/pacman/pkg/}"; }
+cache_file() { # $1 name $2 version -> newest matching file of the cache (host path), exact version only
+  local cd name=$1 ver=$2 f rest best=""
+  cd=$(hostpath "$(cache_dir)")
+  for f in "$cd"/"$name"-"$ver"-*.pkg.tar*; do
+    [[ -f $f && $f != *.sig ]] || continue
+    rest=${f##*/}; rest=${rest#"$name-$ver-"}
+    [[ $rest =~ ^[A-Za-z0-9_]+\.pkg\.tar(\.[a-z0-9]+)?$ ]] && best=$f
+  done
+  [[ -n $best ]] && printf '%s' "$best"
+}
+inroot() { # host path -> path inside the system
+  local p=$1; [[ $p == http*://* || $ROOT == / ]] || p=${p#"$ROOT"}; printf "%s" "$p"
+}
+
+# make sure the signing keyring works before packages are verified with it
+repair_keyring() {
+  [[ $KEY_STATE == ok ]] && return 0
+  say ":: $(t '서명 키링을 다시 만듭니다' 'Rebuilding the signing keyring')"
+  local kd bak rings=() k
+  kd=$(hostpath /etc/pacman.d/gnupg); bak=$kd.delay-bak
+  for k in "$(hostpath /usr/share/pacman/keyrings)"/*.gpg; do [[ -s $k ]] && rings+=("$(basename "$k" .gpg)"); done
+  if [[ $KEY_STATE == broken ]]; then
+    rm -rf "$bak"; [[ -d $kd ]] && mv "$kd" "$bak"
+    if ! { pm_key --init && pm_key --populate "${rings[@]}"; }; then
+      warn "$(t '키링을 만들지 못했습니다. 이전 키링을 되돌립니다.' 'Could not build the keyring; the previous one is restored.')"
+      rm -rf "$kd"; [[ -d $bak ]] && mv "$bak" "$kd"; return 1
+    fi
+    rm -rf "$bak"
+  else
+    pm_key --populate "${rings[@]}" || return 1
+  fi
+  KEY_STATE=ok
+}
+pm_key() { if (( PM_SYSROOT )); then chroot "$ROOT" /usr/bin/pacman-key "$@"; else "${CH[@]}" pacman-key "$@"; fi; }
+
+# ------------------------------------------------------------------ the pacman database
+repair_db() {
+  (( ${#DB_BAD[@]} )) || return 0
+  say ":: $(t "패키지 데이터베이스를 고칩니다 (항목 ${#DB_BAD[@]}개)" "Repairing the package database (${#DB_BAD[@]} entries)")"
+  local d e name ver f reason lost=() fixed=0 sd
+  d=$(hostpath /var/lib/pacman/local)
+  sd=$(hostpath /var/lib/pacman/local.corrupt-$(date +%Y%m%d-%H%M%S))
+  for e in "${DB_BAD[@]}"; do
+    if [[ $e == ALPM_DB_VERSION ]]; then echo 9 > "$d/ALPM_DB_VERSION"; continue; fi
+    if [[ $e == '*all*' ]]; then lost+=("$e"); continue; fi
+    # directory name = name-version-release
+    ver=${e#"${e%-*-*}-"}; name=${e%"-$ver"}
+    f=$(cache_file "$name" "$ver")
+    if [[ -z $f ]] && net_up; then fetch_exact "$name" "$ver" && f=$FETCHED; fi
+    if [[ -n $f ]]; then
+      reason=""; grep -qx '%REASON%' "$d/$e/desc" 2>/dev/null && reason=dep
+      mkdir -p "$sd" && mv "$d/$e" "$sd/"
+      if pm -U "${PMOPT[@]}" --dbonly "$(inroot "$f")" >/dev/null 2>&1; then
+        [[ -n $reason ]] && pm -D --asdeps "$name" >/dev/null 2>&1
+        say "   $(t "$e: 캐시의 패키지 파일로 항목을 다시 만들었습니다" "$e: entry rebuilt from the package file")"; (( fixed++ ))
+      else
+        mv "$sd/$e" "$d/" 2>/dev/null; lost+=("$e")
+      fi
+    else
+      lost+=("$e")
+    fi
+  done
+  (( ${#lost[@]} )) && warn "$(t "다시 만들지 못한 항목: ${lost[*]}  (캐시와 네트워크에 해당 버전의 패키지 파일이 없습니다. '이전 상태로 되돌리기'로 복원하세요.)" "Could not rebuild: ${lost[*]}  (no package file of that version in the cache or on the network. Use 'Go back to an earlier state'.)")"
+  [[ -d $sd ]] && say "   $(t "원래 항목은 ${sd#"${ROOT%/}"} 에 보관했습니다" "Original entries kept in ${sd#"${ROOT%/}"}")"
+  REPAIRED_DB=$fixed; LOST_DB=${#lost[@]}
+}
+
+# ------------------------------------------------------------------ getting the packages
+# The exact installed version. 1) sync databases of a throw-away dbpath (the real ones are not touched: no
+# partial upgrade), when the repository has this very version  2) the Arch Linux Archive (official packages).
+TMPDB=""
+sync_tmpdb() {
+  [[ -n $TMPDB ]] && return 0
+  TMPDB=/var/tmp/delay-sysfiles-db.$$
+  mkdir -p "$(hostpath "$TMPDB")" && ln -sfn /var/lib/pacman/local "$(hostpath "$TMPDB")/local" || return 1
+  say "   $(t '저장소 목록을 내려받는 중…' 'Downloading the repository lists…')" >&2
+  pm --dbpath "$TMPDB" -Sy "${PMOPT[@]}" >/dev/null 2>&1 || { TMPDB=""; return 1; }
+}
+cleanup_tmpdb() { [[ -n $TMPDB ]] && rm -rf "$(hostpath "$TMPDB")"; TMPDB=""; }
+FETCHED=""
+fetch_exact() { # name ver -> FETCHED = a cache file (host path) or an https URL for pacman -U. Not in a subshell: TMPDB persists.
+  local name=$1 ver=$2 sv repo f arch
+  FETCHED=""
+  if sync_tmpdb; then
+    sv=$(pm --dbpath "$TMPDB" -Si "$name" 2>/dev/null | awk -F' *: *' '$1 == "Version" { print $2; exit }')
+    if [[ $sv == "$ver" ]]; then
+      if pm --dbpath "$TMPDB" -Sw "${PMOPT[@]}" "$name" >/dev/null 2>&1 && f=$(cache_file "$name" "$ver") && [[ -n $f ]]; then FETCHED=$f; return 0; fi
+    fi
+    repo=$(pm --dbpath "$TMPDB" -Si "$name" 2>/dev/null | awk -F' *: *' '$1 == "Repository" { print $2; exit }')
+  fi
+  case ${repo:-} in
+    core|extra|multilib|core-testing|extra-testing|multilib-testing) ;;
+    *) return 1 ;;
+  esac
+  arch=$(pm -Qi "$name" 2>/dev/null | awk -F' *: *' '$1 == "Architecture" { print $2; exit }')
+  [[ -n $arch ]] || return 1
+  # pacman -U takes the URL itself (downloads the file and its .sig, verifies, installs)
+  FETCHED=$(printf 'https://archive.archlinux.org/packages/%s/%s/%s-%s-%s.pkg.tar.zst' "${name:0:1}" "$name" "$name" "${ver//:/%3A}" "$arch")
+}
+
+preserve_etc() { # copy changed /etc files of the packages we reinstall; put them back afterwards
+  ETCSAVE=$(mktemp -d "$STATE/etcsave.XXXXXX")
+  local pkg path n=0
+  while IFS=$'\t' read -r pkg path; do
+    printf '%s\n' "${AFFECTED[@]}" | grep -qxF -- "$pkg" || continue
+    [[ -e $(hostpath "$path") ]] || continue
+    mkdir -p "$ETCSAVE$(dirname "$path")" && cp -a "$(hostpath "$path")" "$ETCSAVE$path" && (( n++ ))
+  done < "$STATE/etc-modified"
+  (( n )) && say "   $(t "바꾼 /etc 파일 ${n}개를 따로 보관했다가 복구 뒤에 되돌립니다" "$n changed /etc files are set aside and put back after the repair")"
+  return 0
+}
+restore_etc() {
+  [[ -n ${ETCSAVE:-} && -d $ETCSAVE ]] || return 0
+  local f
+  while IFS= read -r f; do cp -a "$f" "$(hostpath "${f#"$ETCSAVE"}")" 2>/dev/null; done < <(find "$ETCSAVE" -type f -o -type l)
+  rm -rf "$ETCSAVE"
+}
+
+do_repair() {
+  T0=$SECONDS
+  local p ver f ow files=() okp=() failp=() nocache=() st have=0 age snap
+  : > "$STATE/pacman.log"
+  clear_lock
+  enter_root
+  # a recent result of "check" on the same system is used as it is
+  if [[ -s $STATE/last && $RECHECK == 0 ]] && grep -qx "root=$ROOT" "$STATE/last"; then
+    age=$(( $(date +%s) - $(sed -n 's/^checked=//p' "$STATE/last") ))
+    (( age < 3600 )) && have=1
+  fi
+  if (( have )); then
+    say ":: $(t '직전 검사 결과를 씁니다' 'Using the result of the last check')"
+    while read -r p ver; do VER[$p]=$ver; done < <(pm -Q 2>/dev/null)
+    mapfile -t DAMAGED_PKGS < "$STATE/pkgs"
+    mapfile -t DB_BAD < "$STATE/db-bad"; [[ ${#DB_BAD[@]} -eq 1 && -z ${DB_BAD[0]} ]] && DB_BAD=()
+    KEY_STATE=$(sed -n 's/^keyring=//p' "$STATE/last"); KEY_MISSING=$(sed -n 's/^keys_missing=//p' "$STATE/last")
+    DAMAGED_FILES=$(wc -l < "$STATE/damaged.tsv"); ETC_MOD=$(wc -l < "$STATE/etc-modified"); TOTAL_PKGS=${#VER[@]}
+  else
+    check_db; check_keyring; check_files || exit 1
+  fi
+  if (( ${#DAMAGED_PKGS[@]} == 0 && ${#DB_BAD[@]} == 0 )) && [[ $KEY_STATE == ok ]]; then
+    say "== $(t '복구할 것이 없습니다' 'Nothing to repair')"; write_last ok; say "RESULT repaired=0 failed=0 needs-boot=0"; return 0
+  fi
+  summary
+  AFFECTED=("${DAMAGED_PKGS[@]}")
+
+  # --- snapshot
+  if (( ! NO_SNAP )) && [[ $ROOT == / ]] && [[ -x /usr/local/bin/delay-snapshot ]]; then
+    say ":: $(t '복구 전 스냅샷을 만듭니다' 'Making a snapshot before the repair')"
+    if snap=$(/usr/local/bin/delay-snapshot create -d "시스템 파일 복구 전 상태" -c number --important 2>&1); then say "   $snap"
+    else warn "$(t '스냅샷을 만들지 못했습니다(스냅샷이 꺼져 있을 수 있습니다). 계속합니다.' 'Could not make a snapshot (snapshots may be off). Continuing.')"; fi
+  fi
+
+  say ":: $(t '복구를 시작합니다' 'Starting the repair')"
+  repair_keyring || warn "$(t '서명 키링을 고치지 못했습니다. 서명 확인 오류가 나면 설정 > 시스템 > 도구에서 키를 다시 설정하세요.' 'The keyring could not be repaired.')"
+  REPAIRED_DB=0; LOST_DB=0
+  repair_db
+
+  if (( ${#DAMAGED_PKGS[@]} )); then
+    preserve_etc
+    # 1. cache, exact installed version
+    local -A src=()
+    for p in "${DAMAGED_PKGS[@]}"; do
+      f=$(cache_file "$p" "${VER[$p]:-}")
+      if [[ -n $f ]]; then src[$p]=$f; else nocache+=("$p"); fi
+    done
+    say "   $(t "로컬 캐시에서 ${#src[@]}개, 내려받아야 하는 것 ${#nocache[@]}개" "${#src[@]} from the local cache, ${#nocache[@]} need a download")"
+    # 2. network for the rest
+    if (( ${#nocache[@]} )); then
+      if net_up; then
+        for p in "${nocache[@]}"; do
+          say "   $(t "$p ${VER[$p]:-} 내려받는 중…" "Downloading $p ${VER[$p]:-}…")"
+          fetch_exact "$p" "${VER[$p]:-}" && src[$p]=$FETCHED
+        done
+        cleanup_tmpdb
+      else
+        warn "$(t '네트워크에 연결되어 있지 않아 캐시에 없는 패키지는 받을 수 없습니다.' 'No network: packages that are not in the cache cannot be downloaded.')"
+      fi
+    fi
+    # 3. reinstall: one transaction, then one by one for what failed. Only the damaged files may be overwritten.
+    ow=$(awk -F'\t' '{ sub(/^\//, "", $3); print $3 }' "$STATE/damaged.tsv" | paste -sd,)
+    for p in "${DAMAGED_PKGS[@]}"; do [[ -n ${src[$p]:-} ]] && files+=("$(inroot "${src[$p]}")"); done
+    if (( ${#files[@]} )); then
+      say ":: $(t "패키지 ${#files[@]}개를 다시 설치합니다" "Reinstalling ${#files[@]} packages")"
+      if pm -U "${PMOPT[@]}" --overwrite "$ow" "${files[@]}" 2>&1 | tee -a "$STATE/pacman.log" | sed 's/^/   /'; [[ ${PIPESTATUS[0]} -eq 0 ]]; then
+        okp=("${!src[@]}")
+      else
+        warn "$(t '한 번에 설치하지 못했습니다. 하나씩 다시 시도합니다.' 'The transaction failed; trying one by one.')"
+        for p in "${!src[@]}"; do
+          if pm -U "${PMOPT[@]}" --overwrite "$ow" "$(inroot "${src[$p]}")" 2>&1 | tee -a "$STATE/pacman.log" | sed 's/^/   /'; [[ ${PIPESTATUS[0]} -eq 0 ]]; then okp+=("$p"); else failp+=("$p"); fi
+        done
+      fi
+    fi
+    for p in "${DAMAGED_PKGS[@]}"; do [[ -z ${src[$p]:-} ]] && failp+=("$p"); done
+    restore_etc
+    # new .pacnew files: the user's config was kept, the package's own is next to it
+    find "$(hostpath /etc)" -name '*.pacnew' -newer "$STATE/lock" 2>/dev/null | sed "s|^${ROOT%/}||" | while read -r f; do say "   $(t "설정 파일을 그대로 두었습니다. 새 기본값: $f" "Config kept; the package's default is in $f")"; done
+  fi
+
+  cleanup_tmpdb
+  # --- verify what we touched
+  say ":: $(t '복구한 패키지를 다시 검사합니다' 'Verifying the repaired packages')"
+  local still=0
+  if (( ${#okp[@]} )); then
+    pm -Qkk "${okp[@]}" > "$STATE/verify.txt" 2>&1
+    classify "$STATE/verify.txt" "$STATE/verify.d" "$STATE/verify.e"
+    still=$(wc -l < "$STATE/verify.d")
+    if (( still == 0 )); then say "   $(t '이상 없음' 'OK')"; else warn "$(t "복구한 패키지에서 아직 다른 파일 ${still}개가 보입니다" "$still differences remain")"; fi
+    rm -f "$STATE/verify.txt" "$STATE/verify.d" "$STATE/verify.e"
+  fi
+
+  # --- boot files (desktop; the recovery menu does it with delay-deploy)
+  if (( ${#okp[@]} )); then boot_needed "${okp[@]}"; else NEEDS_BOOT=0; fi    # only what was really reinstalled
+  BOOT_LOCK=1
+  if (( NEEDS_BOOT && ! NO_BOOT )) && [[ $ROOT == / ]]; then
+    say ":: $(t '커널 이미지(initramfs)와 부팅 메뉴를 다시 만듭니다' 'Rebuilding the initramfs and the boot menu')"
+    # the pacman hooks of the kernel and microcode packages have built it already when their output says so
+    if grep -q "Initcpio image generation successful" "$STATE/pacman.log" 2>/dev/null; then say "   $(t 'initramfs는 패키지 설치 중에 이미 다시 만들어졌습니다' 'initramfs was rebuilt during the install')"
+    else mkinitcpio -P 2>&1 | tail -n 5 | sed 's/^/   /'; fi
+    [[ -d /boot/grub ]] && grub-mkconfig -o /boot/grub/grub.cfg 2>&1 | tail -n 3 | sed 's/^/   /'
+  fi
+
+  echo
+  if (( ${#failp[@]} == 0 && LOST_DB == 0 )); then
+    say "== $(t "복구를 마쳤습니다: 패키지 ${#okp[@]}개를 다시 설치했습니다" "Repair finished: ${#okp[@]} packages reinstalled")"
+    st=ok
+  else
+    say "== $(t "일부만 복구했습니다: 성공 ${#okp[@]}개, 실패 $(( ${#failp[@]} + LOST_DB ))개" "Partly repaired: ${#okp[@]} succeeded, $(( ${#failp[@]} + LOST_DB )) failed")"
+    (( ${#failp[@]} )) && say "   $(t '실패:' 'Failed:') ${failp[*]}"
+    say "   $(t "해결 방법: ① 인터넷에 연결한 뒤 다시 실행하세요(캐시에 없는 패키지를 내려받습니다). ② 그래도 안 되면 '이전 상태로 되돌리기'로 스냅샷을 복원하거나 '이 PC 초기화(내 파일 유지)'를 사용하세요." \
+      "What to do: (1) connect to the internet and run it again (packages missing from the cache are downloaded). (2) Otherwise use 'Go back to an earlier state' or 'Reset this PC (keep my files)'.")"
+    st=partial
+  fi
+  # what is left is what the next "check"/"repair" starts from
+  DAMAGED_PKGS=("${failp[@]}")
+  printf '%s\n' "${failp[@]}" | sed '/^$/d' > "$STATE/pkgs"
+  awk -F'\t' 'NR == FNR { f[$1] = 1; next } f[$1]' "$STATE/pkgs" "$STATE/damaged.tsv" > "$STATE/damaged.new" && mv "$STATE/damaged.new" "$STATE/damaged.tsv"
+  DAMAGED_FILES=$(wc -l < "$STATE/damaged.tsv")
+  write_last "$st"
+  say "RESULT repaired=${#okp[@]} failed=$(( ${#failp[@]} + LOST_DB )) needs-boot=$NEEDS_BOOT"
+  [[ $st == ok ]]
+}
+
+case $cmd in
+  check) do_check ;;
+  repair) do_repair ;;
+  status) [[ -f $STATE/last ]] && cat "$STATE/last" || { echo "checked=0"; exit 1; } ;;
+  *) echo "usage: delay-sysfiles check|repair|status [--root DIR] [--no-boot] [--no-snapshot] [--recheck]" >&2; exit 2 ;;
+esac

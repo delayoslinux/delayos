@@ -25,6 +25,8 @@
 #                               rate-mirrors is installed when there is none)
 #   tools-orphans [PKG...]      pacman -Rns of the orphans (pacman -Qdtq); with PKG only those of them
 #   tools-reinstall             pacman -Syu with every native package as target (reinstalls all)
+#   tools-verify                find missing/changed package files (pacman -Qkk), the pacman database and the keyring; changes nothing
+#   tools-repair                reinstall the damaged packages (cache first, then network), keeping /etc changes (delay-sysfiles)
 set -u
 export LC_ALL=C
 cmd="${1:-}"; shift || true
@@ -271,6 +273,12 @@ case "$cmd" in
     [[ ${#all[@]} -gt 0 ]] || { echo "no packages" >&2; exit 1; }
     echo ":: reinstalling ${#all[@]} packages"
     exec "${PACMAN[@]}" -Su "${all[@]}"
+    ;;
+  tools-verify|tools-repair)
+    # system file check and repair (docs/recovery.md): one tool, the recovery environment runs it too
+    # (a stale db.lck is removed by the tool; it refuses while a package manager really runs)
+    [[ $cmd == tools-verify ]] && sub=check || sub=repair
+    exec bash /usr/share/delayos/apps/common/delay-sysfiles "$sub" --yes
     ;;
   android-init)
     # download Android (LineageOS + Google Play) for Waydroid and start its container
