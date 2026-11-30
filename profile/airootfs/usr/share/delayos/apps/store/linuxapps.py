@@ -268,8 +268,33 @@ def _desktop_files(box):
 
 def _fail(msg, last):
     tail = " ".join(last[-2:]) if last else ""
+    # the real reason first: "check the internet connection" was shown for a full disk and for a broken
+    # Podman storage as well
+    text = " ".join(last or []).lower()
+    if "no space left" in text or "disk quota" in text:
+        msg = "저장 공간이 부족합니다. 파일을 정리한 뒤 다시 시도하세요."
+    elif any(w in text for w in ("configure storage", "layer not known", "storage is corrupt", "corrupted",
+                                 "unexpected end of", "invalid character", "loading primary layer store",
+                                 "reading information about layer", "database configuration mismatch")):
+        msg = ("Podman 저장소가 손상되었습니다. 터미널에서 'podman system reset'으로 초기화한 뒤 다시 설치하세요"
+               "(직접 만든 컨테이너도 함께 지워집니다).")
     say(100, "%s %s" % (msg, tail[:160]))
     return 1
+
+
+def _job_lock():
+    """One install or removal at a time: two .deb files opened together ran two package managers in the same
+    container (the second failed on the dpkg lock), and both wrote linuxapps.json from the state they had read
+    before (one app was missing from the list afterwards and could not be removed)."""
+    import fcntl
+    os.makedirs(os.path.dirname(STATE), exist_ok=True)
+    f = open(STATE + ".lock", "w")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        say(2, "다른 설치가 끝나기를 기다리는 중…")
+        fcntl.flock(f, fcntl.LOCK_EX)
+    return f
 
 
 def _ensure_box(k, d, progress=(5, 38)):
@@ -467,9 +492,15 @@ def remove(distro, pkg):
         return 2
     box = d["box"]
     say(10, "%s 제거하는 중…" % app.get("name", pkg))
-    rc, last = stream(_enter(box, *_pm_remove(d, pkg)), lambda l: None)
-    if rc != 0:
-        return _fail("제거하지 못했습니다.", last)
+    # The container is gone (deleted by hand, `podman system reset`): there is no package left to remove, only
+    # the Start-menu entries and the list. Entering it anyway made distrobox answer its own "create it now?"
+    # with yes: a new container from distrobox's default image under our name, in which the removal failed,
+    # so the app stayed in the list for good.
+    have_box = box in _box_names()
+    if have_box:
+        rc, last = stream(_enter(box, *_pm_remove(d, pkg)), lambda l: None)
+        if rc != 0:
+            return _fail("제거하지 못했습니다.", last)
     say(70, "시작 메뉴에서 지우는 중…")
     icons = set()
     for fn in app.get("files", []):
@@ -492,7 +523,11 @@ def remove(distro, pkg):
             except OSError:
                 pass
     save(s)
-    if not s[distro]["apps"]:
+    if not have_box:
+        if not s[distro]["apps"]:
+            s.pop(distro, None)
+            save(s)
+    elif not s[distro]["apps"]:
         say(85, "남은 앱이 없어 %s 컨테이너를 지우는 중…" % d["label"])
         remove_box(distro)
     else:
@@ -526,6 +561,11 @@ def main(argv):
               "       DISTRO: debian ubuntu fedora")
         return 2
     c, a = argv[0], argv[1:]
+    if c in ("install", "install-file", "remove") and a:
+        try:
+            lock = _job_lock()      # kept until the process ends
+        except OSError:
+            lock = None             # home folder full or read-only: the command itself reports it
     if c == "install" and len(a) == 2:
         return install(a[0], a[1])
     if c == "install-file" and a:

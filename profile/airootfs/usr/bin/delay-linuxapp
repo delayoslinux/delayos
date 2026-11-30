@@ -6,9 +6,28 @@
 # only): usr/share/delayos/apps/store/linuxapps.py, docs/android-linux-apps.md
 if [[ ${1:-} == run && $# -ge 3 ]]; then
   box=$2; shift 2
+  # The container is gone (deleted by hand, `podman system reset`, a new home folder with the old Start-menu
+  # entries): say so. distrobox-enter would answer its own "create it now?" with yes when there is no terminal
+  # and download its default image under this name, and the app still would not be in it. Podman's own record
+  # is read (no podman process: about 60 ms and a pause process saved on every app start).
+  known=0
+  for j in "${XDG_DATA_HOME:-$HOME/.local/share}"/containers/storage/*-containers/containers.json; do
+    [[ -r $j ]] && grep -q "\"$box\"" "$j" && { known=1; break; }
+  done
+  if (( ! known )) && ! podman container exists "$box" 2>/dev/null; then
+    notify-send -a "Linux 앱" -i dialog-warning "이 앱의 컨테이너가 없습니다" \
+      "DelayOS Store의 '다른 리눅스 앱'에서 앱을 제거한 뒤 다시 설치하세요." 2>/dev/null
+    exit 1
+  fi
   d=${XDG_RUNTIME_DIR:-/tmp}/delay-linuxapp/$box
   mkdir -p "$d"; : > "$d/$$"           # one marker per running app of this box
-  "$@"; rc=$?
+  # the marker goes also when the session ends under the app (logout sends SIGTERM/SIGHUP): a marker left
+  # behind whose pid was given to another process kept the container running after the last app
+  trap 'rm -f "$d/$$"' EXIT
+  trap 'exit 143' TERM HUP INT
+  # started from the Start menu (no terminal): "n" for a question distrobox-enter may still ask (its "create
+  # it now?" when Podman cannot read its own storage); a terminal app keeps the terminal
+  if [[ -t 0 ]]; then "$@"; else "$@" <<<n; fi; rc=$?
   rm -f "$d/$$"
   sleep 1.5
   busy=
