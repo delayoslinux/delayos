@@ -49,7 +49,7 @@ delay-game에서 Flatpak에 해당하는 것만 가져왔습니다.
   샌드박스로 넘기는 것을 VM에서 확인했습니다(Sober 프로세스 environ, Mesa 경고 "vblank_mode overridden by environment").
   `vsync=1` 또는 `DELAY_PRESENT_MODE=fifo`면 켜 둡니다. NVIDIA: `__GL_MaxFramesAllowed`(기본 1), 스레드 최적화 선택.
 - **타이머 지연 1 ns**: Sober 프로세스에서 `timerslack_ns=1` 확인.
-- 선택: gamescope 전체 화면(즉시 플립), CPU 코어 제한(`taskset`, GameMode의 코어 고정이 게임 프로세스에서는 우선),
+- 선택: gamescope 전체 화면(즉시 플립, 출력 크기 = 첫 연결 모니터의 기본 해상도; 지정하지 않으면 gamescope가 1280×720으로 열어 Roblox가 720p로 그려졌음), CPU 코어 제한(`taskset`, GameMode의 코어 고정이 게임 프로세스에서는 우선),
   메모리 제한(`systemd-run --user --scope -p MemoryMax=`), 실행 중인 Sober 종료, 함께 실행할 명령.
 - 넣지 않음: Proton/DXVK/VKD3D/SDL 변수(Sober와 무관), MangoHud(호스트 레이어가 샌드박스에 보이지 않음).
 

@@ -12,6 +12,7 @@
  */
 #define _GNU_SOURCE
 #include <fcntl.h>
+#include <glob.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -41,6 +42,33 @@ static void run_wait(char *const v[]) {
     pid_t p = fork();
     if (p == 0) { execv(v[0], v); _exit(127); }
     if (p > 0) waitpid(p, NULL, 0);
+}
+
+static int read_line(const char *p, char *buf, size_t n) {   /* first line of a small file, 0 when unreadable */
+    int fd = open(p, O_RDONLY | O_CLOEXEC); if (fd < 0) return 0;
+    ssize_t r = read(fd, buf, n - 1); close(fd);
+    if (r <= 0) return 0;
+    buf[r] = 0; buf[strcspn(buf, "\n")] = 0; return 1;
+}
+
+/* Native mode of the first connected, enabled display ("2560x1440"), like delay-game: without -W/-H gamescope
+ * opens a 1280x720 output and Roblox was drawn at 720p and scaled up to the screen. */
+static int native_mode(char *w, char *h, size_t n) {
+    glob_t g; int ok = 0; char p[512], v[64];
+    if (glob("/sys/class/drm/card*-*", 0, NULL, &g) != 0) return 0;
+    for (size_t i = 0; i < g.gl_pathc && !ok; i++) {
+        snprintf(p, sizeof p, "%s/status", g.gl_pathv[i]);
+        if (!read_line(p, v, sizeof v) || strcmp(v, "connected") != 0) continue;
+        snprintf(p, sizeof p, "%s/enabled", g.gl_pathv[i]);
+        if (!read_line(p, v, sizeof v) || strcmp(v, "enabled") != 0) continue;
+        snprintf(p, sizeof p, "%s/modes", g.gl_pathv[i]);
+        unsigned a, b;
+        if (read_line(p, v, sizeof v) && sscanf(v, "%ux%u", &a, &b) == 2) {
+            snprintf(w, n, "%u", a); snprintf(h, n, "%u", b); ok = 1;
+        }
+    }
+    globfree(&g);
+    return ok;
 }
 
 static int ok_value(const char *s) {                         /* [A-Za-z0-9,_-] only, like dsback.write_opts */
@@ -132,8 +160,8 @@ int main(int argc, char **argv) {
         fclose(w);
     }
 
-    char *v[n + 24]; int k = 0;
-    char memprop[64];
+    char *v[n + 28]; int k = 0;
+    char memprop[64], gw[16], gh[16];
     if (*mem) {
         snprintf(memprop, sizeof memprop, "MemoryMax=%sG", mem);
         v[k++] = "/usr/bin/systemd-run"; v[k++] = "--user"; v[k++] = "--scope"; v[k++] = "--quiet"; v[k++] = "--collect";
@@ -141,7 +169,9 @@ int main(int argc, char **argv) {
     }
     if (*cpus) { v[k++] = "/usr/bin/taskset"; v[k++] = "-c"; v[k++] = cpus; }
     if (strcmp(gamescope, "1") == 0 && !getenv("GAMESCOPE_WAYLAND_DISPLAY") && exists("/usr/bin/gamescope")) {
-        v[k++] = "/usr/bin/gamescope"; v[k++] = "-f"; v[k++] = "--immediate-flips"; v[k++] = "--force-grab-cursor"; v[k++] = "--";
+        v[k++] = "/usr/bin/gamescope"; v[k++] = "-f"; v[k++] = "--immediate-flips"; v[k++] = "--force-grab-cursor";
+        if (native_mode(gw, gh, sizeof gw)) { v[k++] = "-W"; v[k++] = gw; v[k++] = "-H"; v[k++] = gh; }
+        v[k++] = "--";
     }
     v[k++] = "/usr/bin/flatpak"; v[k++] = "run"; v[k++] = APP;
     for (int i = 0; i < n; i++) v[k++] = args[i];

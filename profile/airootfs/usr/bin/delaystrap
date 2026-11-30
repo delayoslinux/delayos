@@ -40,6 +40,7 @@ C=${XDG_CONFIG_HOME:-$HOME/.config}/delaystrap
 vsync=0 gamescope=0 cpus='' mem='' kill=0 nvframes=1 nvthreaded=''
 if [[ -r $C/launch.conf ]]; then
   while IFS='=' read -r k v; do
+    [[ $v =~ ^[A-Za-z0-9,_-]*$ ]] || continue     # as launch.c: a hand-edited bad value is ignored, not passed on
     case $k in
       vsync) vsync=$v ;; gamescope) gamescope=$v ;; cpus) cpus=$v ;; mem) mem=$v ;; kill) kill=$v ;;
       nvframes) nvframes=$v ;; nvthreaded) nvthreaded=$v ;;
@@ -61,9 +62,16 @@ echo 1 2>/dev/null > /proc/$$/timerslack_ns
 if [[ -s $C/with.list ]]; then          # 사용자 정의 연동: programs started with Roblox, one per line
   while IFS= read -r l; do [[ -n $l && $l != \#* ]] && /usr/bin/setsid -f /bin/sh -c "$l" </dev/null >/dev/null 2>&1; done < "$C/with.list"
 fi
-run=(/usr/bin/flatpak run $S "$@")
+run=(/usr/bin/flatpak run "$S" "$@")
 if [[ $gamescope == 1 && -z ${GAMESCOPE_WAYLAND_DISPLAY-} && -x /usr/bin/gamescope ]]; then
-  run=(/usr/bin/gamescope -f --immediate-flips --force-grab-cursor -- "${run[@]}")
+  gs=(/usr/bin/gamescope -f --immediate-flips --force-grab-cursor)
+  # the native mode of the first connected display (gamescope's own default output is 1280x720)
+  for c in /sys/class/drm/card*-*; do
+    { read -r st < "$c/status" && read -r en < "$c/enabled" && read -r mode < "$c/modes"; } 2>/dev/null || continue
+    [[ $st == connected && $en == enabled && $mode =~ ^([0-9]+)x([0-9]+) ]] || continue
+    gs+=(-W "${BASH_REMATCH[1]}" -H "${BASH_REMATCH[2]}"); break
+  done
+  run=("${gs[@]}" -- "${run[@]}")
 fi
 [[ -n $cpus ]] && run=(/usr/bin/taskset -c "$cpus" "${run[@]}")                     # inherited by Sober
 [[ -n $mem ]] && run=(/usr/bin/systemd-run --user --scope --quiet --collect -p "MemoryMax=${mem}G" -- "${run[@]}")

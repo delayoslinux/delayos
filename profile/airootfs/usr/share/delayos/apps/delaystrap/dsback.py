@@ -305,7 +305,9 @@ def set_fflags(changes):
     """Several flags in one write: {name: value or None (= remove)}."""
     vals = {}
     for n, v in (changes or {}).items():
-        if v is not None:
+        if v is not None:               # same name rule as set_fflag for new values (removing any name is fine)
+            if not isinstance(n, str) or not n or len(n) > 120 or not n.replace("_", "").isalnum():
+                return {"ok": False, "error": "이름이 올바르지 않습니다"}
             try:
                 vals[n] = _coerce_flag(n, v)
             except (TypeError, ValueError):
@@ -366,12 +368,19 @@ def apply_preset(name, only_unset=False):
             if not only_unset or not os.path.exists(OPTS):
                 o[k] = v
         if name == "potato" and not o.get("mem"):        # half the RAM (hwtier.env RAM_MB), at least 2 GB
-            mb = hwenv().get("RAM_MB", "")
-            mb = int(mb) if mb.isdigit() else os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") // 2 ** 20
-            o["mem"] = str(max(2, mb // 2048))
+            o["mem"] = _potato_mem()
+        elif name != "potato" and not only_unset and o.get("preset") == "potato" and o.get("mem") == _potato_mem():
+            o["mem"] = ""           # leaving 포테이토: its memory cap goes with it (a value the user typed stays)
         o["preset"] = name
         write_opts(o)
     return r
+
+
+def _potato_mem():
+    """launch.conf mem of the 포테이토 preset: half the RAM in GB (hwtier.env RAM_MB), at least 2."""
+    mb = hwenv().get("RAM_MB", "")
+    mb = int(mb) if mb.isdigit() else os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") // 2 ** 20
+    return str(max(2, mb // 2048))
 
 
 def first_run():
@@ -408,7 +417,7 @@ def restore_backup():
         return {"ok": False, "error": "백업이 없습니다"}
     try:
         with open(b, encoding="utf-8") as f:
-            json.load(f)
+            _parse_cfg(f.read())        # Sober's file starts with // comment lines: plain json.load refused every backup
         tmp = CFG + ".delayos-tmp"
         shutil.copy2(b, tmp)
         os.replace(tmp, CFG)
