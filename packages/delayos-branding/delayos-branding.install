@@ -5,6 +5,8 @@ _apply() {
     if command -v plymouth-set-default-theme >/dev/null 2>&1; then
         plymouth-set-default-theme delayos >/dev/null 2>&1 || true
     fi
+    # login lockout policy: 5 wrong passwords, 5 minutes (keys the administrator set are kept)
+    bash /usr/share/delayos/lockscreen/apply-faillock || true
 }
 post_install() { _apply; }
 post_upgrade() { _apply; }

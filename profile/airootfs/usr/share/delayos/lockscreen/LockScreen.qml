@@ -45,10 +45,19 @@ Item {
     property bool noPassword: false        // unlocked without a prompt (account without password): one button
     property string pendingPassword: ""
     property string info: ""               // messages of the authenticators (fingerprint reader ...)
-    // The account is locked after three wrong passwords (pam_faillock, ten minutes). PAM says so before it
-    // asks for the password; the failure that follows used to wipe that message and show "암호가 올바르지
-    // 않습니다" for the right password too. It stays up until an attempt goes through without it.
+    // The account is locked after five wrong passwords for five minutes (pam_faillock, DelayOS policy:
+    // /etc/security/faillock.conf, docs/bughunt/area-b.md). PAM says so before it asks for the password;
+    // the failure that follows used to wipe that message and show "암호가 올바르지 않습니다" for the right
+    // password too. It stays up until an attempt goes through without it.
     property string lockMsg: ""
+    // After a lockout ended, the PAM conversation that is waiting was begun while the account was locked:
+    // pam_faillock's preauth had already failed it, so the first correct password was refused once (the
+    // right password then clears the tally; no failure is counted). An attempt typed into such a
+    // conversation (one that showed the lock message) is sent once more in a fresh conversation, unless
+    // that one says the account is still locked. Ending the old conversation first is not an option:
+    // an aborted conversation counts as a failed login.
+    property string retryPw: ""          // the password of an attempt made in a "locked" conversation
+    property string pendingRetry: ""     // to be sent when the fresh conversation asks for it
 
     function ko(msg) {
         // PAM modules talk English; the common fingerprint/password lines in Korean
@@ -85,12 +94,17 @@ Item {
         var p = pw.text
         failed = false
         info = lockMsg
+        retryPw = lockMsg !== "" ? p : ""
         busy = true
         // not with a focused text input: QTBUG-55460 when the greeter quits
         root.forceActiveFocus()
-        if (authenticator.pamTimeout) pendingPassword = p
-        else authenticator.respond(p)
+        // PAM must be waiting for the password: right after the screen wakes its conversation takes up to
+        // ~3 s to ask (measured 2.6 s), and an answer sent before that was dropped, leaving "확인하는 중…" for
+        // good. Then it is kept and sent when PAM asks.
+        if (waiting && !authenticator.pamTimeout) { waiting = false; authenticator.respond(p) }
+        else { pendingPassword = p; authenticator.startAuthenticating() }
     }
+    property bool waiting: false           // PAM has asked for the password and not had it yet
 
     onClearPassword: { pw.text = ""; pendingPassword = "" }
     onUiVisibleChanged: {
@@ -111,6 +125,15 @@ Item {
         target: authenticator
         function onFailed(kind) {
             if (kind !== 0) return            // fingerprint etc.: its own message arrives as info/error
+            root.waiting = false
+            if (root.retryPw !== "") {         // see retryPw: once more in a new conversation
+                root.pendingRetry = root.retryPw
+                root.retryPw = ""
+                root.lockMsg = ""
+                authenticator.startAuthenticating()
+                retryFallback.restart()
+                return                         // still "확인하는 중…": no shake, no message yet
+            }
             root.busy = false
             root.failed = true
             root.info = ""
@@ -132,8 +155,34 @@ Item {
         function onInfoMessageChanged() { var m = root.ko(authenticator.infoMessage); if (m) { root.info = m; root.uiVisible = true } }
         function onErrorMessageChanged() { var m = root.ko(authenticator.errorMessage); if (m) { root.info = m; root.uiVisible = true } }
         function onPromptChanged() { var m = root.ko(authenticator.prompt); if (m) root.info = m }
-        function onPromptForSecretChanged() { root.busy = false; if (root.uiVisible && !root.noPassword) pw.forceActiveFocus() }
+        function onPromptForSecretChanged() {
+            root.waiting = authenticator.promptForSecret !== ""
+            if (!root.waiting) return
+            if (root.pendingRetry !== "") { root.sendRetry(); return }
+            if (root.pendingPassword !== "") { root.waiting = false; retrySend.p = root.pendingPassword; root.pendingPassword = ""; retrySend.restart(); return }
+            root.busy = false; if (root.uiVisible && !root.noPassword) pw.forceActiveFocus()
+        }
     }
+    function sendRetry() {
+        retryFallback.stop()
+        var p = pendingRetry
+        pendingRetry = ""
+        if (lockMsg !== "") {                  // the new conversation says: still locked. Not sent (a wrong
+            busy = false                       // password would count again); the lock message is shown
+            pw.text = ""
+            show()
+            return
+        }
+        // not from inside the prompt signal: the greeter registers the prompt as pending only after it has
+        // told us (an answer given synchronously was dropped: "Received prompt response, but no pending
+        // prompt was found!", and the attempt then hung on "확인하는 중…")
+        waiting = false
+        retrySend.p = p
+        retrySend.restart()
+    }
+    Timer { id: retrySend; property string p: ""; interval: 40; onTriggered: { var x = p; p = ""; authenticator.respond(x) } }
+    // the prompt of the new conversation normally comes within milliseconds
+    Timer { id: retryFallback; interval: 1500; onTriggered: if (root.pendingRetry !== "") root.sendRetry() }
 
     Sessions.SessionManagement { id: session; onAboutToSuspend: root.clearPassword() }
 
@@ -143,7 +192,7 @@ Item {
         onTriggered: {
             authenticator.startAuthenticating()
             // a password typed while PAM was restarting after a timeout
-            if (root.pendingPassword.length > 0 && !authenticator.pamTimeout) { authenticator.respond(root.pendingPassword); root.pendingPassword = "" }
+            if (root.pendingPassword.length > 0 && root.waiting && !authenticator.pamTimeout) { root.waiting = false; authenticator.respond(root.pendingPassword); root.pendingPassword = "" }
         }
     }
     // back to the clock after 30 idle seconds with an empty field
@@ -163,7 +212,7 @@ Item {
 
     // fade in when the screen gets locked
     opacity: 0
-    NumberAnimation on opacity { from: 0; to: 1; duration: root.ms(260); easing.type: Easing.OutCubic }
+    NumberAnimation on opacity { from: 0; to: 1; duration: root.ms(220); easing.type: Easing.OutCubic }
 
     MouseArea {
         anchors.fill: parent
@@ -193,25 +242,33 @@ Item {
         interval: 60000 - (root.now.getSeconds() * 1000 + root.now.getMilliseconds()) + 20
         onTriggered: root.now = new Date()
     }
+    // Wake: the clock moves up and shrinks to 75 % (96 -> 72 px) and the login part rises in. Only scale,
+    // translation and opacity move (the font size used to be animated: the text was laid out and its glyphs
+    // drawn again in every frame of it). 200-220 ms, ease-out, scaled by KDE's speed (instant at 0).
     Column {
         id: clock
         anchors.horizontalCenter: parent.horizontalCenter
-        y: root.uiVisible ? root.height * 0.16 : root.height * 0.30
-        Behavior on y { NumberAnimation { duration: root.ms(260); easing.type: Easing.OutCubic } }
+        y: root.height * 0.30
         spacing: 4
+        transformOrigin: Item.Top
+        scale: root.uiVisible ? 0.75 : 1
+        Behavior on scale { NumberAnimation { duration: root.ms(220); easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0.8, 0.2, 1, 1, 1] } }
+        transform: Translate {
+            y: root.uiVisible ? -root.height * 0.14 : 0
+            Behavior on y { NumberAnimation { duration: root.ms(220); easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0.8, 0.2, 1, 1, 1] } }
+        }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             text: Qt.formatTime(root.now, "HH:mm")
             color: "#F2F3F5"
-            font.family: root.fontFamily; font.pixelSize: root.uiVisible ? 72 : 96; font.weight: Font.Light
-            Behavior on font.pixelSize { NumberAnimation { duration: root.ms(260); easing.type: Easing.OutCubic } }
+            font.family: root.fontFamily; font.pixelSize: 96; font.weight: Font.Light
         }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             text: Qt.locale("ko_KR").toString(root.now, "M월 d일 dddd")
             color: "#F2F3F5"
             opacity: 0.85
-            font.family: root.fontFamily; font.pixelSize: root.uiVisible ? 16 : 20; font.weight: Font.Medium
+            font.family: root.fontFamily; font.pixelSize: 21; font.weight: Font.Medium
         }
     }
     Text {   // hint while only the clock shows
@@ -226,15 +283,38 @@ Item {
     }
 
     // ---- user + password ----
+    Connections {
+        target: root
+        function onUiVisibleChanged() {
+            loginIn.stop(); loginOut.stop()
+            if (root.motion <= 0) { login.opacity = root.uiVisible ? 1 : 0; login.scale = 1; loginShift.y = 0; return }
+            if (root.uiVisible) { login.opacity = Math.max(login.opacity, 0.35); loginIn.start() }
+            else loginOut.start()
+        }
+    }
+    ParallelAnimation {
+        id: loginIn
+        NumberAnimation { target: login; property: "opacity"; to: 1; duration: root.ms(200); easing.type: Easing.OutCubic }
+        NumberAnimation { target: login; property: "scale"; to: 1; duration: root.ms(220); easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0.8, 0.2, 1, 1, 1] }
+        NumberAnimation { target: loginShift; property: "y"; to: 0; duration: root.ms(220); easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0.8, 0.2, 1, 1, 1] }
+    }
+    SequentialAnimation {
+        id: loginOut
+        NumberAnimation { target: login; property: "opacity"; to: 0; duration: root.ms(180); easing.type: Easing.OutCubic }
+        ScriptAction { script: { login.scale = 0.97; loginShift.y = 10 } }
+    }
     Column {
         id: login
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: 70
         spacing: 0
-        opacity: root.uiVisible ? 1 : 0
+        // wakes from 35 % (there in the first frame: the key that woke it is already in the field), 97 % and
+        // 10 px lower; goes back to the clock with a plain fade
+        opacity: 0
+        scale: 0.97
         visible: opacity > 0
-        Behavior on opacity { NumberAnimation { duration: root.ms(200) } }
+        transform: Translate { id: loginShift; y: 10 }
 
         Rectangle {
             id: avatar
@@ -308,6 +388,7 @@ Item {
                 font.family: root.fontFamily; font.pixelSize: 14
                 clip: true
                 readOnly: root.busy
+                activeFocusOnTab: true
                 inputMethodHints: Qt.ImhHiddenText | Qt.ImhSensitiveData | Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
                 onTextChanged: { if (text.length) { root.failed = false; hideTimer.restart() } }
                 Keys.onReturnPressed: root.submit()
@@ -370,18 +451,29 @@ Item {
                 { icon: "delayos-sym-user.svg", label: "사용자 전환", ok: session.canSwitchUser, act: 1 }
             ]
             Rectangle {
+                id: lbtn
                 visible: modelData.ok
                 width: 40; height: 40; radius: 20
-                color: pm.containsMouse ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, 0.08)
+                color: pm.containsMouse || activeFocus ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, 0.08)
+                function act() { modelData.act === 0 ? session.suspend() : session.switchUser() }
+                // keyboard: Tab from the password field; Space / Enter press, ← → the neighbour; accent ring
+                activeFocusOnTab: root.uiVisible
+                Keys.onPressed: function(e) {
+                    if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) lbtn.act()
+                    else if (e.key === Qt.Key_Left || e.key === Qt.Key_Right) { var n = lbtn.nextItemInFocusChain(e.key === Qt.Key_Right); if (n) n.forceActiveFocus() }
+                    else return
+                    e.accepted = true
+                }
+                Rectangle { visible: lbtn.activeFocus; anchors.fill: parent; anchors.margins: -3; radius: 23; color: "transparent"; border.width: 2; border.color: root.accent }
                 Image { anchors.centerIn: parent; width: 18; height: 18; sourceSize: Qt.size(36, 36); source: root.iconDir + modelData.icon }
                 MouseArea {
                     id: pm
                     anchors.fill: parent
                     hoverEnabled: true
-                    onClicked: modelData.act === 0 ? session.suspend() : session.switchUser()
+                    onClicked: lbtn.act()
                 }
                 Rectangle {   // tooltip
-                    visible: pm.containsMouse
+                    visible: pm.containsMouse || lbtn.activeFocus
                     anchors.bottom: parent.top
                     anchors.bottomMargin: 8
                     anchors.horizontalCenter: parent.horizontalCenter

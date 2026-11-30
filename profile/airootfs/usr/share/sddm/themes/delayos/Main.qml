@@ -29,9 +29,12 @@ Rectangle {
     }
     readonly property var cur: users.length > userIndex ? users[userIndex] : ({ name: userModel.lastUser || "", real: userModel.lastUser || "", icon: "" })
 
-    // Three wrong passwords lock the account for ten minutes (pam_faillock, the Arch default). PAM says so
+    // Five wrong passwords lock the account for five minutes (pam_faillock; DelayOS sets deny = 5 and
+    // unlock_time = 300 in /etc/security/faillock.conf, the Arch default was 3 and 10 minutes). PAM says so
     // in an information message; the greeter only showed "암호가 올바르지 않습니다", also for the right password,
-    // so a person who mistyped three times kept typing a correct password that was refused.
+    // so a person who mistyped a few times kept typing a correct password that was refused.
+    // (Every login here is a new PAM conversation, so the lock screen's "first password after the lockout"
+    // problem does not exist on this screen.)
     property string pamInfo: ""             // PAM's messages of this attempt
     property string lockMsg: ""
     function lockText(all) {
@@ -106,6 +109,9 @@ Rectangle {
             Item {   // previous user
                 width: 28; height: 88
                 visible: root.users.length > 1
+                activeFocusOnTab: true
+                Keys.onPressed: (e) => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { root.userIndex = (root.userIndex + root.users.length - 1) % root.users.length; e.accepted = true } }
+                Rectangle { visible: parent.activeFocus; anchors.centerIn: parent; width: 34; height: 34; radius: 17; color: "transparent"; border.width: 2; border.color: root.accent }
                 Image { anchors.centerIn: parent; width: 20; height: 20; sourceSize: Qt.size(40, 40); source: "file:///usr/share/icons/DelayOS/symbolic/actions/delayos-sym-chevron-left.svg"; opacity: lm.containsMouse ? 1 : 0.6 }
                 MouseArea { id: lm; anchors.fill: parent; hoverEnabled: true; onClicked: { root.userIndex = (root.userIndex + root.users.length - 1) % root.users.length; pw.forceActiveFocus() } }
             }
@@ -125,6 +131,9 @@ Rectangle {
             Item {   // next user
                 width: 28; height: 88
                 visible: root.users.length > 1
+                activeFocusOnTab: true
+                Keys.onPressed: (e) => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { root.userIndex = (root.userIndex + 1) % root.users.length; e.accepted = true } }
+                Rectangle { visible: parent.activeFocus; anchors.centerIn: parent; width: 34; height: 34; radius: 17; color: "transparent"; border.width: 2; border.color: root.accent }
                 Image { anchors.centerIn: parent; width: 20; height: 20; sourceSize: Qt.size(40, 40); source: "file:///usr/share/icons/DelayOS/symbolic/actions/delayos-sym-chevron-right.svg"; opacity: rm.containsMouse ? 1 : 0.6 }
                 MouseArea { id: rm; anchors.fill: parent; hoverEnabled: true; onClicked: { root.userIndex = (root.userIndex + 1) % root.users.length; pw.forceActiveFocus() } }
             }
@@ -166,6 +175,7 @@ Rectangle {
                 font.family: root.fontFamily; font.pixelSize: 14
                 clip: true
                 focus: true
+                activeFocusOnTab: true
                 onTextChanged: root.failed = false
                 Keys.onReturnPressed: root.doLogin()
                 Keys.onEnterPressed: root.doLogin()
@@ -220,18 +230,30 @@ Rectangle {
                 { icon: "delayos-sym-power.svg", label: "시스템 종료", ok: sddm.canPowerOff, act: 2 }
             ]
             Rectangle {
+                id: pbtn
                 visible: modelData.ok
                 width: 40; height: 40; radius: 20
-                color: pm.containsMouse ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, 0.08)
+                color: pm.containsMouse || activeFocus ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, 0.08)
+                function act() { modelData.act === 0 ? sddm.suspend() : (modelData.act === 1 ? sddm.reboot() : sddm.powerOff()) }
+                // keyboard: Tab from the password field reaches them (ring in the accent colour, the label shows);
+                // Space / Enter press, ← → go to the neighbour
+                activeFocusOnTab: true
+                Keys.onPressed: (e) => {
+                    if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) pbtn.act()
+                    else if (e.key === Qt.Key_Left || e.key === Qt.Key_Right) { var n = pbtn.nextItemInFocusChain(e.key === Qt.Key_Right); if (n) n.forceActiveFocus() }
+                    else return
+                    e.accepted = true
+                }
+                Rectangle { visible: pbtn.activeFocus; anchors.fill: parent; anchors.margins: -3; radius: 23; color: "transparent"; border.width: 2; border.color: root.accent }
                 Image { anchors.centerIn: parent; width: 18; height: 18; sourceSize: Qt.size(36, 36); source: "file:///usr/share/icons/DelayOS/symbolic/actions/" + modelData.icon }
                 MouseArea {
                     id: pm
                     anchors.fill: parent
                     hoverEnabled: true
-                    onClicked: modelData.act === 0 ? sddm.suspend() : (modelData.act === 1 ? sddm.reboot() : sddm.powerOff())
+                    onClicked: pbtn.act()
                 }
                 Rectangle {   // tooltip
-                    visible: pm.containsMouse
+                    visible: pm.containsMouse || pbtn.activeFocus
                     anchors.bottom: parent.top
                     anchors.bottomMargin: 8
                     anchors.horizontalCenter: parent.horizontalCenter

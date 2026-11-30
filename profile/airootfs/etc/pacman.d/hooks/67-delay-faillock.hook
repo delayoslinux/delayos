@@ -1,0 +1,13 @@
+# DelayOS lockout policy (5 wrong passwords, 5 minutes): /usr/share/delayos/lockscreen/apply-faillock sets
+# deny and unlock_time in pam's faillock.conf when pam is installed or updated (keys already set are kept).
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Path
+Target = etc/security/faillock.conf
+Target = usr/share/delayos/lockscreen/apply-faillock
+
+[Action]
+Description = Applying the DelayOS login lockout policy...
+When = PostTransaction
+Exec = /bin/bash /usr/share/delayos/lockscreen/apply-faillock

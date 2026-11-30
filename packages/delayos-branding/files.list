@@ -2,6 +2,7 @@
 etc/pacman.d/hooks/50-delay-os-release.hook
 etc/pacman.d/hooks/60-delay-plymouth.hook
 etc/pacman.d/hooks/66-delay-lockscreen.hook
+etc/pacman.d/hooks/67-delay-faillock.hook
 etc/sddm.conf.d/10-delay.conf
 etc/skel/사진/
 etc/xdg/fastfetch/

@@ -1,0 +1,22 @@
+#!/bin/bash
+# DelayOS login lockout policy: five wrong passwords lock the account for five minutes.
+# The pam package's /etc/security/faillock.conf leaves pam_faillock at its built-in values: 3 failures
+# within 15 minutes lock the account for 10 minutes. On a home PC that is mostly a person who mistyped,
+# locked out of their own desktop (docs/bughunt/area-b.md, Round 2). This sets
+#     deny = 5           unlock_time = 300
+# and leaves fail_interval at 900 s. A key the administrator has already set (an uncommented line) is kept;
+# the pam package keeps a changed file on its updates (it ships faillock.conf.pacnew instead).
+# Run by 67-delay-faillock.hook (pam installed or updated) and by delayos-branding's install script.
+f=/etc/security/faillock.conf
+[[ -f $f ]] || exit 0
+set_key() {
+  grep -Eq "^[[:space:]]*$1[[:space:]]*=" "$f" && return 0
+  if grep -Eq "^#[[:space:]]*$1[[:space:]]*=" "$f"; then
+    sed -i -E "0,/^#[[:space:]]*$1[[:space:]]*=.*/s//$1 = $2/" "$f"
+  else
+    printf '%s = %s\n' "$1" "$2" >> "$f"
+  fi
+}
+set_key deny 5
+set_key unlock_time 300
+exit 0
