@@ -466,19 +466,25 @@ TWindow {
         Rectangle { width: parent.width; height: 1; color: Theme.divider }
         Text {
             x: side.width + 14
+            // never under the drive text on the right (a narrow window with a selection overlapped them)
+            width: Math.max(0, statusRight.x - x - 12)
+            elide: Text.ElideRight
             anchors.verticalCenter: parent.verticalCenter
             text: win.st.left || ""
             font.family: Theme.font; font.pixelSize: 12; color: Theme.text2
         }
         Row {
+            id: statusRight
             anchors.right: parent.right
             anchors.rightMargin: 8
             anchors.verticalCenter: parent.verticalCenter
             spacing: 8
             readonly property var drv: backend.drive()
-            Text { visible: !win.inTrash; anchors.verticalCenter: parent.verticalCenter; text: parent.drv.text || ""; font.family: Theme.font; font.pixelSize: 12; color: Theme.text2 }
+            // the free-space text and bar only when the window is wide enough for both sides
+            readonly property bool roomy: status.width >= 900
+            Text { visible: !win.inTrash && parent.roomy; anchors.verticalCenter: parent.verticalCenter; text: parent.drv.text || ""; font.family: Theme.font; font.pixelSize: 12; color: Theme.text2 }
             Rectangle {
-                visible: !win.inTrash
+                visible: !win.inTrash && parent.roomy
                 anchors.verticalCenter: parent.verticalCenter
                 width: 80; height: 4; radius: 2; color: Theme.sliderTrack
                 Rectangle { width: parent.width * (parent.parent.drv.used || 0); height: 4; radius: 2; color: Theme.accent }

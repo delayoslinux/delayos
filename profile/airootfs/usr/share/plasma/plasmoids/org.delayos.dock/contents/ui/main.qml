@@ -67,7 +67,9 @@ PlasmoidItem {
                 Plasmoid.configuration.launchers = launcherList
         }
     }
-    readonly property int pinnedCount: tasksModel.launcherCount
+    // (TasksModel has no launcherCount in Plasma 6: it read 0 and every drag clamped to slot 0, so reordering
+    // pinned apps did nothing)
+    readonly property int pinnedCount: tasksModel.launcherList.length
     property int unpinnedCount: 0
     function recount() { unpinnedCount = Math.max(0, tasksModel.count - pinnedPresent()) }
     function pinnedPresent() {
@@ -244,6 +246,12 @@ PlasmoidItem {
             x: full.rowX + 1
             height: parent.height
             spacing: 0
+            // reordering: the other icons slide to their new slots (x only) instead of jumping
+            move: Transition {
+                enabled: Theme.motion > 0
+                // (the dragged icon itself is placed by the pointer, not animated)
+                NumberAnimation { properties: "x"; duration: ViewTransition.item && ViewTransition.item.dragged ? 0 : Theme.ms(140); easing.type: Easing.OutCubic }
+            }
 
             DockButton {
                 id: startBtn
@@ -376,7 +384,16 @@ PlasmoidItem {
 
         width: root.pitch + lead
         height: root.barH
-        opacity: root.dragRow === index ? 0.6 : 1
+        opacity: root.dragRow === index ? 0.85 : 1
+        // while dragged, the icon follows the pointer 1:1 (translation; its slot changes underneath it) and is
+        // lifted a little; on release it settles into its slot
+        property real dragDx: 0
+        readonly property bool dragged: root.dragRow === index
+        z: root.dragRow === index ? 10 : 0
+        transform: Translate { x: task.dragDx }
+        scale: root.dragRow === index ? 1.08 : 1
+        Behavior on dragDx { enabled: root.dragRow !== task.index && Theme.motion > 0; NumberAnimation { duration: Theme.ms(140); easing.type: Easing.OutCubic } }
+        Behavior on scale { enabled: Theme.motion > 0; NumberAnimation { duration: Theme.ms(120); easing.type: Easing.OutCubic } }
 
         Rectangle {
             id: tile
@@ -479,10 +496,13 @@ PlasmoidItem {
                     var target = Math.floor((p.x - root.leadW) / root.pitch)
                     target = Math.max(0, Math.min(root.pinnedCount - 1, target))
                     if (target !== task.index) tasksModel.move(task.index, target)
+                    // offset from the centre of the slot it now has (its x is laid out to that slot in this frame)
+                    task.dragDx = p.x - (root.leadW + task.index * root.pitch + root.pitch / 2)
                 }
                 onReleased: {
-                    if (moved) { tasksModel.syncLaunchers(); root.dragRow = -1 }
+                    if (moved) { tasksModel.syncLaunchers(); root.dragRow = -1; task.dragDx = 0 }
                 }
+                onCanceled: { if (moved) { tasksModel.syncLaunchers(); root.dragRow = -1 } task.dragDx = 0 }
                 onClicked: (m) => {
                     if (moved) return
                     if (m.button === Qt.RightButton) menu.openFor(task, task.index)
