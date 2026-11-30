@@ -10,7 +10,7 @@ import time
 
 sys.path.insert(0, "/usr/share/delayos/apps/common")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from delayapp import run, lazy  # noqa: E402
+from delayapp import run, lazy, STARTUP_GATE  # noqa: E402
 
 # Not needed to show a folder, so imported at their first use instead of before the window is up:
 # fileops and transfer pull in shutil and zipfile (zlib, bz2, lzma), subprocess pulls in selectors and signal.
@@ -107,6 +107,7 @@ def human_time(ts, long=False):
 
 
 _DAYS = [0.0, None, None]
+_TEMP_DIRS = tuple(d.rstrip("/") + "/" for d in (os.environ.get("XDG_RUNTIME_DIR") or "/run/user/", "/tmp", "/var/tmp"))
 
 
 def natural_key(s):
@@ -901,6 +902,9 @@ class Backend(QObject):
                 if not u.startswith("file://"):
                     continue
                 p = urllib.parse.unquote(u[7:])
+                # temporary files (캡처 도구 grabs in $XDG_RUNTIME_DIR, /tmp) are not "recent files" of the user
+                if p.startswith(_TEMP_DIRS):
+                    continue
                 if os.path.isfile(p):
                     out.append((m.group(2), p))
         except OSError:
@@ -1574,6 +1578,7 @@ def _make_thumbs():
             return hit[0] if hit is not None else ""
 
         def _work(self):
+            STARTUP_GATE.wait(2)
             while True:
                 with self._cv:
                     if not self._queue:

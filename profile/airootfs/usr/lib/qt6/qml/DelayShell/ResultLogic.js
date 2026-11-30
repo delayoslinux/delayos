@@ -9,9 +9,12 @@ function kindOf(matchId, category) {
         return "calc"
     if (id.indexOf("unitconverter") === 0 || cat.indexOf("unit") >= 0 || cat.indexOf("단위") >= 0)
         return "unit"
-    if (id.indexOf("webshortcuts") === 0 || id.indexOf("websearch") === 0)
+    // KF6 ids: "krunner_webshortcuts_https://…" (the default search engine is added 250 ms after the other
+    // runners finished, as a fallback: a late row that only repeated our own 웹에서 검색 row)
+    if (id.indexOf("webshortcuts") >= 0 || id.indexOf("websearch") === 0)
         return "web"
-    if (id.indexOf("krunner_services") === 0 || id.indexOf("services") === 0)
+    // KF6 application matches have exec:/// ids
+    if (id.indexOf("krunner_services") === 0 || id.indexOf("services") === 0 || id.indexOf("exec://") === 0)
         return "app"
     if (id.indexOf("krunner_systemsettings") === 0)
         return "settings"
@@ -60,4 +63,15 @@ function answerValue(display) {
 
 function webSearchUrl(query) {
     return "https://duckduckgo.com/?q=" + encodeURIComponent(query)
+}
+
+// "gg:foo", "wp:foo": an explicit web shortcut keyword, the only case where a webshortcuts match is wanted
+function explicitWebShortcut(query) {
+    return /^[a-z0-9]{1,8}:\S/i.test(String(query).trim())
+}
+
+// DelayOS's own apps first among equal matches ("calc": 계산기 before KCalc and LibreOffice Calc, as Windows
+// puts its own Calculator first); the runners' order is kept otherwise
+function isDelayApp(matchId) {
+    return String(matchId || "").indexOf("exec:///usr/bin/delay-") === 0
 }

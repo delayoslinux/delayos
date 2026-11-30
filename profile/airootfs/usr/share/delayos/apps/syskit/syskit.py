@@ -502,6 +502,11 @@ def run_app(app_id, title, qml_file, modules=None, icon=None, extra_ctx=None, ar
     for k, v in (extra_ctx or {}).items():
         ctx.setContextProperty(k, v)
     engine.load(QUrl.fromLocalFile(qml_file))
+    try:
+        from delayapp import open_gate_after_first_frame
+        open_gate_after_first_frame(engine)
+    except Exception:
+        pass
     if not engine.rootObjects():
         return 1
     app._bridge = bridge  # keep alive

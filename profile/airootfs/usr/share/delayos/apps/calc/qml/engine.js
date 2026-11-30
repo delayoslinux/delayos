@@ -4,7 +4,8 @@
 // ---------- number formatting ----------
 function fmt(x) {
     if (typeof x !== "number") return String(x)
-    if (!isFinite(x)) return isNaN(x) ? "결과가 정의되지 않음" : "0으로 나눌 수 없음"
+    // ±Infinity is an overflow (10^400, fact(171)); a division by zero is the DIV0 text itself (apply / inv)
+    if (!isFinite(x)) return isNaN(x) ? "결과가 정의되지 않음" : "오버플로"
     if (x === 0) return "0"
     const ax = Math.abs(x)
     if (ax >= 1e16 || ax < 1e-15) {
@@ -28,12 +29,15 @@ function group(s) {             // "1234567.5" -> "1,234,567.5" (keeps a trailin
 // ---------- precedence evaluation (scientific) ----------
 // top-level data must be ar: QML does not export const/let from a JS import
 var PREC = { "+": 1, "−": 1, "×": 2, "÷": 2, "mod": 2, "^": 3, "yroot": 3, "log_y": 3 }
+var DIV0 = "0으로 나눌 수 없음"
 function apply(op, a, b) {
+    if (typeof a === "string") return a          // DIV0 carried through the rest of the expression
+    if (typeof b === "string") return b
     switch (op) {
     case "+": return a + b
     case "−": return a - b
     case "×": return a * b
-    case "÷": return b === 0 ? (a === 0 ? NaN : Infinity) : a / b
+    case "÷": return b === 0 ? (a === 0 ? NaN : DIV0) : a / b
     case "mod": return a - b * Math.floor(a / b)
     case "^": return Math.pow(a, b)
     case "yroot": return Math.pow(a, 1 / b)

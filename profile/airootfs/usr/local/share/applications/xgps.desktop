@@ -1,0 +1,12 @@
+[Desktop Entry]
+# DelayOS: a developer/test tool pulled in as a dependency; hidden from Start and search (still runs from a terminal)
+NoDisplay=true
+Encoding=UTF-8
+Name=xgps
+GenericName=GPS information
+Comment=Display GPS information from a gpsd daemon
+Exec=xgps
+Icon=/usr/share/gpsd/icons/gpsd-logo.png
+Terminal=false
+Type=Application
+Categories=Application;Maps;Utility;

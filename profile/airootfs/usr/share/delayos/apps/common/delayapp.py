@@ -11,6 +11,7 @@
 """
 import os
 import sys
+import threading
 
 os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "Basic")
 
@@ -187,6 +188,28 @@ def read_kde_theme():
 # Instead Python finds the file in a thread of its own and QML loads a plain file:// URL (Qt's reader, no
 # Python). `rev` changes (at most every 30 ms) when lookups have finished, so bindings that read it ask again.
 _RESOLVER = None
+# set after the first frame (open_gate_after_first_frame, from run() and syskit.run_app): the lookup and
+# thumbnail threads start their work then, so they do not take CPU from the first frame (파일 탐색기 started
+# ~20 ms later while the threads ran during its start-up)
+STARTUP_GATE = threading.Event()
+
+
+def open_gate_after_first_frame(engine):
+    """Let the background icon / thumbnail threads start once the window has shown its first frame (or after
+    1 s at the latest): before that they only take CPU from the start-up."""
+    QTimer.singleShot(1000, STARTUP_GATE.set)
+    try:
+        win = engine.rootObjects()[0]
+
+        def first_frame():          # queued: runs on this thread; disconnected at once (no Python call per frame)
+            STARTUP_GATE.set()
+            try:
+                win.frameSwapped.disconnect(first_frame)
+            except (RuntimeError, TypeError):
+                pass
+        win.frameSwapped.connect(first_frame, Qt.ConnectionType.QueuedConnection)
+    except Exception:
+        pass
 
 
 def icon_resolver():
@@ -250,6 +273,7 @@ def _make_icon_resolver():
             return ""
 
         def _work(self):
+            STARTUP_GATE.wait(2)
             while True:
                 with self._cv:
                     while not self._queue:
@@ -438,6 +462,7 @@ def run(app_id, qml_path, context=None, widgets=False, single_instance=False, na
     if setup:
         setup(engine, app)
     engine.load(QUrl.fromLocalFile(qml_path))
+    open_gate_after_first_frame(engine)
     if not engine.rootObjects():
         return 1
     app._delay_engine = engine

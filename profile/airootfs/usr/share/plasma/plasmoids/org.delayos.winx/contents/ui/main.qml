@@ -44,6 +44,7 @@ PlasmoidItem {
             panelHeight: 13 * 36 + 3 * 9 + 12
             radius: Theme.rMd
 
+            onAboutToShow: MenuNav.reset(col)
             function run(cmd) { runner.exec(cmd); menu.close() }
             // DelayOS apps start in-process through KIO (AppLaunch), not through the delay-shell helper
             function launch(key) { AppLaunch.launch(key); menu.close() }
@@ -52,6 +53,11 @@ PlasmoidItem {
                 anchors.fill: parent
                 focus: true
                 Keys.onEscapePressed: menu.close()
+                Keys.onDownPressed: MenuNav.move(col, 1)
+                Keys.onUpPressed: MenuNav.move(col, -1)
+                Keys.onReturnPressed: MenuNav.trigger(col)
+                Keys.onEnterPressed: MenuNav.trigger(col)
+                Keys.onSpacePressed: MenuNav.trigger(col)
                 Column {
                     id: col
                     y: 6

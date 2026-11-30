@@ -84,6 +84,8 @@ Column {
                 width: parent.width
                 height: 22
                 Text {
+                    width: parent.width - hdrRight.width - 14       // a long app name is cut, not drawn under the buttons
+                    elide: Text.ElideRight
                     x: 3
                     anchors.verticalCenter: parent.verticalCenter
                     text: row.appName
@@ -92,6 +94,7 @@ Column {
                     color: Theme.text2
                 }
                 Row {
+                    id: hdrRight
                     anchors.right: parent.right
                     anchors.rightMargin: 4
                     anchors.verticalCenter: parent.verticalCenter

@@ -47,6 +47,21 @@ usr/local/bin/kcmshell6
 usr/local/bin/systemsettings
 usr/local/share/applications/kcm_*.desktop
 usr/local/share/applications/systemsettings.desktop
+# developer/test tools pulled in as dependencies, hidden from Start and search (NoDisplay overrides)
+usr/local/share/applications/assistant.desktop
+usr/local/share/applications/designer.desktop
+usr/local/share/applications/linguist.desktop
+usr/local/share/applications/qdbusviewer.desktop
+usr/local/share/applications/lstopo.desktop
+usr/local/share/applications/qv4l2.desktop
+usr/local/share/applications/qvidcap.desktop
+usr/local/share/applications/xgps.desktop
+usr/local/share/applications/xgpsspeed.desktop
+usr/local/share/applications/foot-server.desktop
+usr/local/share/applications/footclient.desktop
+usr/local/share/applications/kbd-layout-viewer5.desktop
+usr/local/share/applications/org.fcitx.fcitx5-migrator.desktop
+usr/local/share/applications/org.kde.kdeconnect.nonplasma.desktop
 usr/local/share/dbus-1/services/org.kde.krunner.service
 usr/local/share/kwin/outline/plasma/outline.qml
 usr/share/applications/delay-*.desktop

@@ -32,6 +32,7 @@ Rectangle {
     Connections {
         target: sddm
         function onLoginFailed() {
+            root.loggingIn = false
             root.failed = true
             pw.text = ""
             shake.restart()
@@ -180,7 +181,13 @@ Rectangle {
         }
     }
 
-    function doLogin() { sddm.login(root.cur.name, pw.text, root.sessionIndex) }
+    // one attempt at a time: a double Enter sent two logins (the second failed and shook the field over the session start)
+    property bool loggingIn: false
+    function doLogin() {
+        if (loggingIn) return
+        loggingIn = true
+        sddm.login(root.cur.name, pw.text, root.sessionIndex)
+    }
 
     // ---- power (bottom-right) ----------------------------------------------------------
     Row {

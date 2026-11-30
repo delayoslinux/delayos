@@ -51,24 +51,32 @@ Item {
         const q = query.trim()
         if (q.length === 0 || !mine) { rows = []; return }
         const n = SearchCore.rowCount()
-        let answers = [], others = []
+        let answers = [], others = [], own = []
+        const webKw = Logic.explicitWebShortcut(q)
         for (let i = 0; i < n; i++) {
-            const kind = Logic.kindOf(role(i, Milou.ResultsModel.IdRole), role(i, Milou.ResultsModel.CategoryRole))
+            const id = role(i, Milou.ResultsModel.IdRole)
+            const kind = Logic.kindOf(id, role(i, Milou.ResultsModel.CategoryRole))
             const display = String(role(i, Qt.DisplayRole) || "")
             const subtext = String(role(i, Milou.ResultsModel.SubtextRole) || "")
             if (Logic.isAnswer(kind)) {
                 answers.push({ src: i, kind: kind, title: Logic.prettyAnswer(display),
                                subtitle: Logic.answerSubtitle(kind, q, subtext),
                                icon: "", glyph: Logic.glyphFor(kind) })
-            } else if (kind !== "web") {
-                others.push({ src: i, kind: kind, title: display, subtitle: subtext,
+            } else if (kind !== "web" || webKw) {
+                (Logic.isDelayApp(id) ? own : others).push({ src: i, kind: kind, title: display, subtitle: subtext,
                               icon: role(i, Qt.DecorationRole), glyph: "" })
             }
         }
+        others = own.concat(others)
         let r = answers.length > 0 ? answers.slice(0, maxRows) : others.slice(0, maxRows)
         if (answers.length === 0 && webRow)
             r.push({ src: -1, kind: "web", title: "“" + q + "” 웹에서 검색", subtitle: "웹 검색",
                      icon: "", glyph: "globe" })
+        // nothing visible changed (a runner that finished late with nothing we show, e.g. the web search
+        // fallback): keep the old array, or the list would rebuild every row and draw another frame
+        if (r.length === rows.length && r.every((x, k) => x.src === rows[k].src && x.title === rows[k].title
+                                                 && x.subtitle === rows[k].subtitle && x.kind === rows[k].kind))
+            return
         rows = r
     }
 

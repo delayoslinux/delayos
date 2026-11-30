@@ -19,6 +19,8 @@ krunner_appstreamEnabled=false
 krunner_spellcheckEnabled=false
 browserhistoryEnabled=false
 browsertabsEnabled=false
+# global shortcuts ("Toggle Touchpad - 터치패드" for a "z"): noise between the apps of every short query
+krunner_keysEnabled=false
 
 [Runners][webshortcuts]
 DefaultWebShortcut=duckduckgo

@@ -64,6 +64,7 @@ Item {
     }
     function show() {
         if (!uiVisible) uiVisible = true
+        now = new Date()        // after a suspend the minute timer may be behind
         hideTimer.restart()
         if (!noPassword) pw.forceActiveFocus()
     }
@@ -174,7 +175,12 @@ Item {
 
     // ---- clock ----
     property date now: new Date()
-    Timer { interval: 1000; running: true; repeat: true; onTriggered: root.now = new Date() }
+    // HH:mm only: wake at the next minute instead of every second (fewer wake-ups while the screen is locked)
+    Timer {
+        running: true; repeat: true
+        interval: 60000 - (root.now.getSeconds() * 1000 + root.now.getMilliseconds()) + 20
+        onTriggered: root.now = new Date()
+    }
     Column {
         id: clock
         anchors.horizontalCenter: parent.horizontalCenter

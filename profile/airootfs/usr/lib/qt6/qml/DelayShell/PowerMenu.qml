@@ -1,6 +1,7 @@
 import QtQuick
 import org.kde.plasma.private.sessions as Sessions
 import DelayUI
+import "MenuNav.js" as MenuNav
 
 // Power menu (design decision §4.2 footer / §6.1 Power): 잠금, 로그아웃, 절전, 다시 시작, 시스템 종료.
 // Open with openAt(x, y): (x, y) is the bottom-right (anchorBottom) or top-right corner in screen px.
@@ -32,6 +33,7 @@ PopupWindow {
         onTriggered: if (menu._owner && menu._owner.shown && !menu._owner.active) menu._owner.close()
     }
 
+    onAboutToShow: MenuNav.reset(col)
     function openAt(rightX, edgeY, above) {
         returnFocus = false
         posX = Math.round(rightX - panelWidth)
@@ -57,6 +59,11 @@ PopupWindow {
         anchors.fill: parent
         focus: true
         Keys.onEscapePressed: { menu.returnFocus = true; menu.close() }
+        Keys.onDownPressed: MenuNav.move(col, 1)
+        Keys.onUpPressed: MenuNav.move(col, -1)
+        Keys.onReturnPressed: MenuNav.trigger(col)
+        Keys.onEnterPressed: MenuNav.trigger(col)
+        Keys.onSpacePressed: MenuNav.trigger(col)
         Column {
             id: col
             y: 6

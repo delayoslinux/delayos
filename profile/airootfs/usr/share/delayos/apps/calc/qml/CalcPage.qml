@@ -132,14 +132,14 @@ Item {
         case "cube": r = x * x * x; L = "cube(" + lbl + ")"; break
         case "sqrt": r = x < 0 ? NaN : Math.sqrt(x); L = "√(" + lbl + ")"; break
         case "cbrt": r = Math.cbrt(x); L = "cuberoot(" + lbl + ")"; break
-        case "inv": r = x === 0 ? Infinity : 1 / x; L = "1/(" + lbl + ")"; break
+        case "inv": r = x === 0 ? E.DIV0 : 1 / x; L = "1/(" + lbl + ")"; break
         case "abs": r = Math.abs(x); L = "abs(" + lbl + ")"; break
         case "fact": r = E.factorial(x); L = "fact(" + lbl + ")"; break
         case "pow10": r = Math.pow(10, x); L = "10^(" + lbl + ")"; break
         case "pow2": r = Math.pow(2, x); L = "2^(" + lbl + ")"; break
         case "exp": r = Math.exp(x); L = "e^(" + lbl + ")"; break
-        case "log": r = Math.log10(x); L = "log(" + lbl + ")"; break
-        case "ln": r = Math.log(x); L = "ln(" + lbl + ")"; break
+        case "log": r = x > 0 ? Math.log10(x) : NaN; L = "log(" + lbl + ")"; break
+        case "ln": r = x > 0 ? Math.log(x) : NaN; L = "ln(" + lbl + ")"; break
         case "sin": r = Math.sin(x * toRad); L = "sin(" + lbl + ")"; break
         case "cos": r = Math.cos(x * toRad); L = "cos(" + lbl + ")"; break
         case "tan": r = Math.tan(x * toRad); L = "tan(" + lbl + ")"; break

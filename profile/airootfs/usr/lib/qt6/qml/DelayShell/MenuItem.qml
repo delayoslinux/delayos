@@ -9,7 +9,8 @@ Item {
     property bool submenu: false
     property bool separator: false
     property bool forceHighlight: false
-    readonly property bool highlighted: mouse.containsMouse || forceHighlight
+    property bool keyHighlight: false       // MenuNav.js (↑/↓ in the menu)
+    readonly property bool highlighted: mouse.containsMouse || forceHighlight || keyHighlight
     signal triggered()
 
     property int rowHeight: 32
