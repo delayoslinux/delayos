@@ -230,6 +230,13 @@ restore_kernels() { # /boot/vmlinuz-* missing or empty: take the copy the kernel
     if [[ ! -s $ROOT/boot/vmlinuz-$k ]]; then
       note "커널 이미지 /boot/vmlinuz-$k 이(가) 없어 복원합니다"
       run install -Dm644 "$d/vmlinuz" "$ROOT/boot/vmlinuz-$k"
+    elif ! cmp -s "$d/vmlinuz" "$ROOT/boot/vmlinuz-$k" \
+         && ! cmp -s "$ROOT/usr/share/delayos/secureboot/general/vmlinuz-$k.signed" "$ROOT/boot/vmlinuz-$k"; then
+      # a kernel update that lost power before its pacman hook copied the image to /boot: the old
+      # image there has no modules any more (they belong to the installed package), so initramfs
+      # and boot failed even after this repair. The package's own copy is the right one.
+      note "커널 이미지 /boot/vmlinuz-$k 이(가) 설치된 커널($(basename "${d%/}"))과 달라 바꿉니다"
+      run install -Dm644 "$d/vmlinuz" "$ROOT/boot/vmlinuz-$k"
     fi
     if [[ ! -f $ROOT/etc/mkinitcpio.d/$k.preset ]] && (( ! DRY )); then
       mkdir -p "$ROOT/etc/mkinitcpio.d"
