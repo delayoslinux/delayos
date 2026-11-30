@@ -1,0 +1,47 @@
+#!/bin/bash
+# delay-greeter-watch: the login screen must not stay black. SDDM does not start its greeter again when
+# the greeter dies (out of memory, a GPU driver crash, a killed kwin_wayland), nor when a user session is
+# killed as a whole: sddm.service stays "active" and the screen stays black for good
+# (docs/bughunt/area-d.md D-15; the 512 MB black screen, D-1, ended like this).
+# Started with SDDM (sddm.service.d/22-delay-greeter-watch.conf).
+#   nobody logged in on seat0 and no greeter for 2 checks (10 s): restart SDDM, at most twice in a row;
+#   a third time: stop SDDM and show a text login on tty2 with a note (the text console has no Korean
+#   font, so the note is in English and romanised Korean).
+# Cost: every 5 s a kill -0 on the greeter's or the session's PID with bash's loadable sleep, no new
+# process; pgrep/loginctl only run when that PID is gone (pgrep every 5 s cost 1.3 s CPU per 9 minutes).
+set -u
+export LC_ALL=C
+enable -f /usr/lib/bash/sleep sleep 2>/dev/null
+gpid="" spid="" miss=0 restarts=0
+greeter() { # sddm-greeter-qt6 (its comm is cut to 15 characters, hence -f)
+  [[ -n $gpid ]] && kill -0 "$gpid" 2>/dev/null && return 0
+  gpid=$(pgrep -u sddm -o -f '^/usr/bin/sddm-greeter')
+  [[ -n $gpid ]]
+}
+session() { # leader PID of a user session on seat0 (SDDM's helper for that session)
+  [[ -n $spid ]] && kill -0 "$spid" 2>/dev/null && return 0
+  spid=$(loginctl list-sessions --no-legend 2>/dev/null | awk '$4 == "seat0" && $6 == "user" { print $5; exit }')
+  [[ -n $spid ]]
+}
+while sleep 5; do
+  if [[ -n $spid ]]; then kill -0 "$spid" 2>/dev/null && continue; spid=""; miss=0; continue; fi
+  if greeter; then miss=0; continue; fi
+  if session; then miss=0 restarts=0; continue; fi
+  systemctl -q is-active display-manager.service || exit 0     # stopped on purpose (shutdown, a switch to Lite, ...)
+  miss=$((miss + 1))
+  (( miss < 2 )) && continue
+  miss=0
+  if (( restarts < 2 )); then
+    restarts=$((restarts + 1))
+    echo "login screen gone with nobody logged in: restarting the display manager ($restarts/2)"
+    systemctl restart display-manager.service
+    sleep 10
+    continue
+  fi
+  echo "login screen failed three times: text login on tty2"
+  systemctl stop display-manager.service
+  chvt 2
+  sleep 2
+  printf '\n  DelayOS: the graphical login screen could not start (rogeu-in hwamyeon oryu).\n  Log in here, then try: sudo systemctl restart sddm   -- or restart the PC.\n  Little memory? The light session (DelayOS Lite) needs less: choose it on the login screen.\n\n' > /dev/tty2
+  exit 0
+done

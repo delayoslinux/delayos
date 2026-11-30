@@ -1,0 +1,10 @@
+# DelayOS: restart SDDM when its login screen dies before anyone logged in (docs/bughunt/area-d.md D-15).
+# Pulled in by sddm.service.d/22-delay-greeter-watch.conf.
+[Unit]
+Description=DelayOS: keep the login screen alive
+After=display-manager.service
+
+[Service]
+Type=simple
+ExecStart=/bin/bash /usr/lib/delayos/delay-greeter-watch
+Nice=10
