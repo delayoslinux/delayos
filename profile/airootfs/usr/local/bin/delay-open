@@ -7,7 +7,7 @@
 #   .AppImage       -> run directly
 set -u
 f="${1:?usage: delay-open FILE}"
-name="$(basename "$f")"
+name=${f%/}; name=${name##*/}      # basename without a process (0.7 ms of every double-click)
 note() { notify-send -a "$1" -i "$2" "$3" "${4:-}" 2>/dev/null; }
 # the PySide6 helper (delay-winengine) shows its own dialog/toast; route double-clicks through it
 ui() { [[ "${DELAY_ENGINE_UI:-0}" == 1 ]]; }
@@ -23,6 +23,30 @@ case "${f,,}" in
       exec winboat --open "$f"
     fi
     prefix="$HOME/.local/share/delay/windows"
+    # A prefix that could not be written completely never works again by itself. No room on the disk while it
+    # was made: Wine stops with "could not load kernel32.dll" and leaves its update stamp behind, so it does
+    # not fill the folder in later either, with all the room in the world. A registry that was cut to nothing
+    # (power cut, full disk at exit): "is a 32-bit installation, it cannot support 64-bit applications" for
+    # every program. Both are put right before the start (pfx_repair), and a new prefix is not begun at all
+    # without the room for it (about 1 GB with Proton, 0.5 GB with Wine): the person is told why.
+    pfx_repair() { # $1 = prefix
+      [[ -d $1/drive_c && ! -s $1/system.reg ]] || return 0
+      rm -f "$1/system.reg" "$1/.update-timestamp" "$1/version"
+      # Proton fills a prefix in again only when user.reg is missing (kept next to it, not deleted)
+      [[ -e $1/config_info || -e $1/tracked_files ]] && [[ -e $1/user.reg ]] && mv -f "$1/user.reg" "$1/user.reg.delay-old"
+      return 0
+    }
+    pfx_room() { # $1 = prefix that is about to be made or filled in
+      [[ -s $1/system.reg ]] && return 0
+      local dir=$1 avail
+      while [[ ! -d $dir && $dir == */* ]]; do dir=${dir%/*}; done
+      avail=$(df -k --output=avail "${dir:-/}" 2>/dev/null | tail -n1)
+      [[ $avail =~ ^[0-9]+$ ]] && (( avail < 1200000 )) || return 0
+      note "Windows Engine" dialog-error "저장 공간이 부족합니다" "Windows 프로그램을 처음 준비하려면 약 1.2GB의 빈 공간이 필요합니다. 파일을 정리한 뒤 다시 열어 주세요."
+      echo "delay-open: not enough free space for a Windows prefix in $1" >&2
+      exit 28
+    }
+    pfx_repair "$prefix"; pfx_room "$prefix"
     mkdir -p "$prefix"
     ui || note "Windows Engine" wine "$name 여는 중..." "처음 한 번은 시간이 걸릴 수 있습니다."
     export WINEPREFIX="$prefix" WINEDEBUG=-all WINEFSYNC=1 DXVK_LOG_LEVEL=none
@@ -43,13 +67,15 @@ case "${f,,}" in
         compgen -G "$data/Steam/compatibilitytools.d/GE-Proton*/proton" >/dev/null && ready=1
       fi
       if (( ready )) || ! command -v wine >/dev/null || getent ahosts api.github.com >/dev/null 2>&1; then
-        exec env GAMEID=0 PROTONPATH="$proton" umu-run "$f"
+        export GAMEID=0 PROTONPATH="$proton"
+        exec umu-run "$f"
       fi
     fi
     # A prefix that Proton made (umu) links its DLLs into that Proton build; plain Wine cannot start in it
     # ("could not load kernel32.dll"): Wine gets a prefix of its own next to it.
     if [[ -e $prefix/config_info || -e $prefix/tracked_files ]]; then
-      prefix="$prefix-wine"; mkdir -p "$prefix"; export WINEPREFIX="$prefix"
+      prefix="$prefix-wine"; pfx_repair "$prefix"; pfx_room "$prefix"
+      mkdir -p "$prefix"; export WINEPREFIX="$prefix"
     fi
     # DXVK/VKD3D come from the internet (winetricks): remembered only when that worked, so it is tried again
     if [[ ! -f "$prefix/.delay-dxvk" ]] && winetricks -q dxvk vkd3d >/dev/null 2>&1; then touch "$prefix/.delay-dxvk"; fi
@@ -77,7 +103,15 @@ case "${f,,}" in
     exec delay-macapps "$f"
     ;;
   *.appimage)
-    chmod +x "$f" && exec "$f"
+    # already executable (exFAT/NTFS: every file is; a read-only stick: chmod fails) = just run it; a bare
+    # file name from a terminal must not be looked up in $PATH
+    [[ $f == */* ]] || f=./$f
+    [[ -x $f ]] || chmod +x "$f" 2>/dev/null
+    if [[ ! -x $f ]]; then
+      note "AppImage" dialog-error "$name 실행할 수 없습니다" "이 위치의 파일은 실행 권한을 줄 수 없습니다. 홈 폴더로 복사한 뒤 다시 열어 주세요."
+      exit 1
+    fi
+    exec "$f"
     ;;
   *)
     exec xdg-open "$f"
