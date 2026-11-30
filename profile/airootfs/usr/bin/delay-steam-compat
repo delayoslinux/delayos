@@ -218,8 +218,20 @@ def current():
         return ""
 
 
+def watch_libraries():
+    """Steam libraries on btrfs without compression (/usr/lib/delayos/delay-steam-nocompress): once now, and
+    again whenever Steam's library list changes (a library added later). Not waited for."""
+    import subprocess
+    try:
+        subprocess.Popen(["systemctl", "--user", "--no-block", "start", "delay-steam-nocompress.service",
+                          "delay-steam-nocompress.path"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        pass
+
+
 def main(argv):
     if "--status" not in argv:
+        watch_libraries()
         seed_language()
     tool = pick_tool()
     if "--status" in argv:

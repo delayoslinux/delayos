@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# DelayOS: no btrfs compression for game data in Steam libraries (docs/system-optimization.md, "저장 장치").
+# DelayOS mounts btrfs with compress=zstd:1. Game files are mostly compressed by the game itself already
+# (btrfs then stores them as they are after a test), but everything that does compress is decompressed again on
+# every load, on the CPU, while the game starts or streams a level. For each Steam library on btrfs, steamapps
+# gets the btrfs property "compression none" (the NOCOMPRESS inode flag: wins over the mount option and is
+# inherited by every file and folder made in it afterwards). Copy-on-write and checksums stay as they are
+# (this is not nodatacow). Files that are already there keep how they were written.
+# Run by the user's delay-steam-nocompress.path whenever Steam rewrites libraryfolders.vdf (a library added),
+# and once at login (delay-steam-compat). Steam libraries on NTFS/exFAT or ext4 are skipped.
+set -u
+roots=("$HOME/.local/share/Steam" "$HOME/.var/app/com.valvesoftware.Steam/.local/share/Steam")
+libs=()
+re='^[[:space:]]*"path"[[:space:]]+"(.*)"[[:space:]]*$'
+for r in "${roots[@]}"; do
+  [[ -d $r ]] || continue
+  libs+=("$r")
+  for vdf in "$r/steamapps/libraryfolders.vdf" "$r/config/libraryfolders.vdf"; do
+    [[ -r $vdf ]] || continue
+    while IFS= read -r line; do
+      line=${line%$'\r'}
+      [[ $line =~ $re ]] || continue
+      p=${BASH_REMATCH[1]}; bs='\'; p=${p//"$bs$bs"/"$bs"}    # VDF escapes a backslash as two
+      libs+=("$p")
+    done < "$vdf"
+  done
+done
+declare -A seen=()
+for lib in "${libs[@]}"; do
+  d=$lib/steamapps
+  [[ -d $d && -O $d && -z ${seen[$d]:-} ]] || continue
+  seen[$d]=1
+  [[ $(stat -f -c %T "$d" 2>/dev/null) == btrfs ]] || continue
+  # steamapps and the folders Steam writes new files into (downloads are staged in downloading/ and temp/,
+  # then moved: a moved file keeps how it was written). One level of common/ for the games already there.
+  for t in "$d" "$d"/{common,downloading,temp,shadercache,workshop,compatdata} "$d"/common/*/; do
+    t=${t%/}
+    [[ -d $t && ! -L $t && -O $t ]] || continue
+    [[ $(btrfs property get "$t" compression 2>/dev/null) == "compression=none" ]] && continue
+    btrfs property set "$t" compression none 2>/dev/null || echo "delay-steam-nocompress: $t: not changed" >&2
+  done
+done
+exit 0

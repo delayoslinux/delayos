@@ -14,19 +14,20 @@
 #       (or gamescope_args=... in ~/.config/delayos/gaming.conf)
 #   - low latency (docs/latency.md): immediate present mode, NVIDIA Reflex / 1 queued frame, Proton
 #     on Wayland, SDL on Wayland, 1 ns timer slack; gaming.conf present_mode=fifo, proton_wayland=0, fps_cap=N
-# Per-game off switches: DELAY_MANGOHUD=0 DELAY_GAMESCOPE=0 DELAY_GAMEMODE=0 DELAY_PRESENT_MODE=fifo DELAY_PROTON_WAYLAND=0
+#   - AMD Anti-Lag where RADV offers it (VKD3D-Proton uses it by itself); gaming.conf amd_anti_lag=0 turns it off
+# Per-game off switches: DELAY_MANGOHUD=0 DELAY_GAMESCOPE=0 DELAY_GAMEMODE=0 DELAY_PRESENT_MODE=fifo DELAY_PROTON_WAYLAND=0 DELAY_AMD_ANTI_LAG=0
 set -u
-[[ $# -gt 0 ]] || { sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+[[ $# -gt 0 ]] || { sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 OPTS="${XDG_CONFIG_HOME:-$HOME/.config}/delayos/gaming.conf"
 # gaming.conf is read once, in the shell (was three "sed | tail" pipelines: six processes per launch);
 # the last line for a key wins, as before
-o_mangohud='' o_gamescope='' o_gamescope_args='' o_present='' o_pwayland='' o_fps=''
+o_mangohud='' o_gamescope='' o_gamescope_args='' o_present='' o_pwayland='' o_fps='' o_antilag=''
 if [[ -r $OPTS ]]; then
   while IFS='=' read -r k v || [[ -n $k ]]; do
     v=${v%$'\r'}     # a file saved with Windows line ends: "fifo\r" was not "fifo"
     case $k in
       mangohud) o_mangohud=$v ;; gamescope) o_gamescope=$v ;; gamescope_args) o_gamescope_args=$v ;;
-      present_mode) o_present=$v ;; proton_wayland) o_pwayland=$v ;; fps_cap) o_fps=$v ;;
+      present_mode) o_present=$v ;; proton_wayland) o_pwayland=$v ;; fps_cap) o_fps=$v ;; amd_anti_lag) o_antilag=$v ;;
     esac
   done < "$OPTS"
 fi
@@ -46,6 +47,14 @@ if [[ $present != fifo && $in_gs == 0 ]]; then
   export MESA_VK_WSI_PRESENT_MODE=${MESA_VK_WSI_PRESENT_MODE:-immediate}   # Vulkan on Mesa (RADV, ANV, NVK)
   export vblank_mode=${vblank_mode:-0}                                     # OpenGL on Mesa
   export __GL_SYNC_TO_VBLANK=${__GL_SYNC_TO_VBLANK:-0}                     # OpenGL on NVIDIA
+fi
+# AMD Anti-Lag: RADV (Mesa 26.3 and newer) offers VK_AMD_anti_lag by itself, and VKD3D-Proton 3.0 and newer (D3D12
+# games in Proton) uses it on its own when the driver offers it: the CPU starts a frame as late as the GPU allows,
+# so input is sampled closer to the moment the frame is shown. Nothing to switch on. gaming.conf amd_anti_lag=0 or
+# DELAY_AMD_ANTI_LAG=0 hides it from VKD3D-Proton for a game whose frame pacing gets worse (VKD3D-Proton notes that
+# its implementation does not account for frame generation).
+if [[ ${DELAY_AMD_ANTI_LAG:-${o_antilag:-1}} == 0 ]]; then
+  export VKD3D_DISABLE_EXTENSIONS=${VKD3D_DISABLE_EXTENSIONS:+$VKD3D_DISABLE_EXTENSIONS,}VK_AMD_anti_lag
 fi
 # NVIDIA: at most one frame queued for OpenGL, and Reflex for D3D11/12 games through dxvk-nvapi
 if [[ -e /proc/driver/nvidia/version ]]; then

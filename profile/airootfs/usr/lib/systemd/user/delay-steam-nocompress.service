@@ -1,0 +1,9 @@
+[Unit]
+Description=DelayOS: Steam libraries on btrfs without compression
+Documentation=file:///usr/lib/delayos/delay-steam-nocompress
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/delayos/delay-steam-nocompress
+Nice=10
+IOSchedulingClass=idle
