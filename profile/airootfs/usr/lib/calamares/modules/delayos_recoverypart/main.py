@@ -22,6 +22,25 @@ def pretty_name():
     return "복구 파티션을 만드는 중"
 
 
+def _unobscure(s):
+    return "".join(c if ord(c) <= 0x21 else chr(0x1001F - ord(c)) for c in s)
+
+
+def _clear(pw, device):
+    """The passphrase that opens `device`: the stored text un-obscured, or as stored (older Calamares)."""
+    for cand in (_unobscure(pw), pw):
+        try:
+            r = subprocess.run(["cryptsetup", "open", "--test-passphrase", "--key-file", "-", device],
+                               input=cand.encode("utf-8", "surrogatepass"), stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL, timeout=120)
+            if r.returncode == 0:
+                libcalamares.utils.debug("delayos_recoverypart: passphrase %s" % ("un-obscured" if cand != pw else "as stored"))
+                return cand
+        except Exception:  # noqa
+            pass
+    return pw
+
+
 def run():
     gs = libcalamares.globalstorage
     gs.insert("delayos_recovery", "0")
@@ -40,12 +59,18 @@ def run():
         dev = "/dev/mapper/" + mapper
         pw = root.get("luksPassphrase")
         if pw:
+            # Calamares 3.4 stores it as typed in the partition entry, but obscured in its top-level
+            # "luksPassphrase" (each character above U+0021 mirrored at 0x1001F): take whichever
+            # form opens the volume, so a Calamares that obscures both keeps working.
+            pw = _clear(pw, root["device"])
             os.makedirs("/run/delayos", 0o700, exist_ok=True)
             passfile = "/run/delayos/luks-pass"
             fd = os.open(passfile, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
             with os.fdopen(fd, "w") as f:
                 f.write(pw)
             env["DELAY_LUKS_PASSFILE"] = passfile
+        else:
+            libcalamares.utils.debug("delayos_recoverypart: no passphrase in the partition entry (%s)" % ", ".join(sorted(root.keys())))
     try:
         p = subprocess.run([TOOL, "recovery", "create", dev], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                            text=True, errors="replace", timeout=900, env=env)
@@ -59,6 +84,9 @@ def run():
             except OSError:
                 pass
     lines = [l.strip() for l in out.strip().splitlines() if l.strip()]
+    for l in lines:
+        if "cryptsetup" in l:
+            libcalamares.utils.warning("delayos_recoverypart: " + l)
     if rc == 0:
         gs.insert("delayos_recovery", "1")
         libcalamares.utils.debug("delayos_recoverypart: " + (lines[-1] if lines else "ok"))

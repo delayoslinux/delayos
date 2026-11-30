@@ -19,7 +19,11 @@ Rectangle {
     Component.onCompleted: Global.insert("delayos_software", choice)
     onChoiceChanged: Global.insert("delayos_software", choice)
 
+    // The file system chosen on the drive page is not in GlobalStorage before the installation runs,
+    // so both numbers are shown: btrfs (the default, compressed) and ext4/xfs. The summary page,
+    // which can read the choice, shows the one that applies.
     function sizeText(gb) { return gb > 0 ? "디스크 약 " + gb.toFixed(1) + "GB 사용" : "" }
+    function plainText(gb) { return gb > 0 ? "ext4·xfs로 설치하면 약 " + gb.toFixed(1) + "GB" : "" }
 
     Column {
         anchors.horizontalCenter: parent.horizontalCenter
@@ -42,9 +46,9 @@ Rectangle {
 
         Repeater {
             model: [
-                { key: "recommended", title: "추천 (전체)", badge: "기본", glyph: "delayos-sym-squares-4.svg", gb: sizes.fullGb,
+                { key: "recommended", title: "추천 (전체)", badge: "기본", glyph: "delayos-sym-squares-4.svg", gb: sizes.fullGb, plainGb: sizes.fullPlainGb,
                   body: "지금 쓰는 PC처럼 바로 사용할 수 있습니다. 웹 브라우저, Windows 게임 지원(Wine, Proton, Windows 연동), Android 앱(Waydroid), Flatpak을 쓰는 Store, DelayStrap, 사무·사진·동영상 앱과 모든 화면 효과가 들어 있습니다." },
-                { key: "minimal", title: "최소", badge: "", glyph: "delayos-sym-leaf.svg", gb: sizes.minimalGb,
+                { key: "minimal", title: "최소", badge: "", glyph: "delayos-sym-leaf.svg", gb: sizes.minimalGb, plainGb: sizes.minimalPlainGb,
                   body: "꼭 필요한 것만 설치합니다. 데스크톱, 파일 탐색기, 설정, Store(필요한 앱은 나중에 설치), 터미널, 계산기, 한글 입력, 드라이버, 게이밍 모드. Steam과 Proton은 Store에서 고를 수 있습니다. Waydroid 이미지, 큰 앱, Wine 설정은 넣지 않으며 성능 모드는 '최소'로 시작합니다." }
             ]
             Item {
@@ -115,6 +119,11 @@ Rectangle {
                             color: Qt.rgba(1, 1, 1, 0.07)
                             border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.08)
                             Text { id: sizeLabel; anchors.centerIn: parent; text: page.sizeText(modelData.gb); color: ts.text1; font.family: ts.font; font.pixelSize: 12; font.weight: Font.Medium }
+                        }
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: page.plainText(modelData.plainGb)
+                            color: ts.text3; font.family: ts.font; font.pixelSize: 12
                         }
                     }
                     MouseArea {

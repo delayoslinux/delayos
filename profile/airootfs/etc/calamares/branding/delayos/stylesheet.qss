@@ -101,6 +101,11 @@ QToolTip { background-color: #1E2129; color: #F2F3F5; border: 1px solid rgba(255
 QToolBar { background: transparent; border: none; }
 QToolBar QToolButton { qproperty-text: "설치 기록"; }
 
+/* "암호화 시스템" row of the partition page (EncryptWidget): the layout gave the row the height of the
+   check box only, so the two passphrase fields (40px with the padding above) were cut off at the
+   bottom at 1280x800. The row gets the height of its fields. */
+EncryptWidget { min-height: 44px; }
+
 /* Legend under the partition bars (PartitionLabelsView). Calamares paints each name with a dark
    pen meant for a light window, whatever colour is set here: on the dark page the names could not
    be read. The legend gets a light strip instead. */

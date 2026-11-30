@@ -521,10 +521,18 @@ cmd_apply() {
       ;;
     sfs)
       btrfs subvolume create "$top/@" >/dev/null || fail_apply "@ 하위 볼륨을 만들지 못했습니다"
-      r=$(mktemp -d /tmp/delay-sfs.XXXXXX)
-      mount -o loop,ro "$image" "$r" || { rmdir "$r"; fail_apply "squashfs 이미지를 마운트하지 못했습니다"; }
-      cp -a "$r/." "$top/@/"; a=$?
-      umount "$r"; rmdir "$r"
+      # unsquashfs unpacks on every CPU; cp -a from the mounted image reads it through one process
+      # (4 vCPU, the 4 GB live image onto btrfs zstd:1, interleaved runs: 31 and 33 s against 94 and
+      # 99 s). On a live session with little memory /usr/bin/unsquashfs is the small-cache wrapper
+      # of delay-firstboot. cp stays as the fallback (no unsquashfs, or it reported an error).
+      a=1
+      if have unsquashfs; then unsquashfs -f -n -d "$top/@" "$image" >/dev/null 2>&1; a=$?; fi
+      if (( a != 0 )); then
+        r=$(mktemp -d /tmp/delay-sfs.XXXXXX)
+        mount -o loop,ro "$image" "$r" || { rmdir "$r"; fail_apply "squashfs 이미지를 마운트하지 못했습니다"; }
+        cp -a "$r/." "$top/@/"; a=$?
+        umount "$r"; rmdir "$r"
+      fi
       (( a == 0 )) || fail_apply "이미지를 복사하지 못했습니다"
       ;;
   esac
@@ -770,10 +778,15 @@ re_create() { # $1 mount point or device of the system  $2 image dir
   done
   # the system partition got its final size: let the file system use all of it again
   if [[ -n $luks ]]; then
-    if [[ -n ${DELAY_LUKS_PASSFILE:-} && -f $DELAY_LUKS_PASSFILE ]]; then cryptsetup resize --key-file "$DELAY_LUKS_PASSFILE" "$(basename "$luks")" 2>/dev/null
-    else cryptsetup resize "$(basename "$luks")" </dev/null 2>/dev/null; fi \
+    # the mapping's name, not the node: $luks went through readlink (/dev/dm-0), and "cryptsetup
+    # resize dm-0" answered "Device dm-0 is not active", so the encrypted volume kept its old size
+    # in the installer session and the file system stayed 64 MiB short of it afterwards
+    local cerr cname
+    cname=$(lsblk -dno NAME "$luks" 2>/dev/null | head -n1); [[ -n $cname ]] || cname=$(basename "$luks")
+    if [[ -n ${DELAY_LUKS_PASSFILE:-} && -f $DELAY_LUKS_PASSFILE ]]; then cerr=$(cryptsetup resize --key-file "$DELAY_LUKS_PASSFILE" "$cname" 2>&1 </dev/null)
+    else cerr=$(cryptsetup resize "$cname" 2>&1 </dev/null); fi \
       && btrfs filesystem resize max "$mp" >/dev/null 2>&1 \
-      || note "암호화된 볼륨의 크기는 다음 부팅 때 맞춰집니다"
+      || note "암호화된 볼륨의 크기는 다음 부팅 때 맞춰집니다${cerr:+ (cryptsetup: ${cerr//$'\n'/ })}"
   else
     btrfs filesystem resize max "$mp" >/dev/null 2>&1
   fi

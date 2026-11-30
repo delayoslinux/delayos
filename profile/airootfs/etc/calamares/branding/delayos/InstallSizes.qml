@@ -5,7 +5,11 @@
 import QtQuick
 
 QtObject {
+    // btrfs (the default): transparent compression (zstd:1)
     readonly property real fullGb: 8.5
     readonly property real minimalGb: 6.5
+    // ext4 / xfs: no compression, the same files take about half as much again
+    readonly property real fullPlainGb: 13.5
+    readonly property real minimalPlainGb: 9.8
     readonly property string measuredOn: "2026-11-30"
 }

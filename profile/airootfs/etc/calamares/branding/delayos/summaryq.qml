@@ -2,10 +2,12 @@
 import io.calamares.core 1.0
 import io.calamares.ui 1.0
 import QtQuick
+import QtQml
 
 Rectangle {
     id: page
     DelayStyle { id: ts }
+    InstallSizes { id: sizes }
     color: ts.bg
     anchors.fill: parent
 
@@ -16,9 +18,18 @@ Rectangle {
 
     function build() {
         var r = []
-        var luks = gs("delayos_encrypt", false)
-        r.push("선택한 드라이브에 DelayOS를 설치합니다. 드라이브 단계에서 고른 방식대로 디스크가 준비됩니다.")
-        if (gs("delayos_software", "recommended") === "minimal")
+        var minimal = gs("delayos_software", "recommended") === "minimal"
+        var fs = page.fsType
+        var gb = fs === "" ? 0 : (fs === "btrfs" ? (minimal ? sizes.minimalGb : sizes.fullGb) : (minimal ? sizes.minimalPlainGb : sizes.fullPlainGb))
+        r.push("선택한 드라이브에 DelayOS를 설치합니다. 드라이브 단계에서 고른 방식대로 디스크가 준비됩니다."
+               + (gb > 0 ? " 파일 시스템은 " + fs + "이고 디스크를 약 " + gb.toFixed(1) + "GB 사용합니다." : ""))
+        // Calamares' own summary text never mentions encryption. The partition page keeps the
+        // passphrase in GlobalStorage (obscured) only while "암호화 시스템" is ticked.
+        if (gs("luksPassphrase", "") !== "")
+            r.push("디스크 암호화(LUKS2)를 사용합니다. PC를 켤 때마다 설치 때 정한 디스크 암호를 입력해야 하며, 암호를 잊으면 데이터를 되찾을 수 없습니다.")
+        if (fs !== "" && fs !== "btrfs")
+            r.push(fs + " 파일 시스템에서는 스냅샷, '이전 상태로 되돌리기', '이 PC 초기화'와 복구 파티션을 쓸 수 없습니다. 이 기능을 쓰려면 드라이브 단계에서 btrfs(기본값)를 고르세요.")
+        if (minimal)
             r.push("최소 설치: 데스크톱, 파일 탐색기, 설정, Store, 터미널, 계산기, 한글 입력, 드라이버, 게이밍 모드만 설치되고 성능 모드는 '최소'로 시작합니다. 나머지는 Store에서 추가하거나 '추천 구성 다시 설치'로 한 번에 설치할 수 있습니다.")
         else
             r.push("추천 설치(전체): 웹 브라우저, Windows 게임 지원(Wine, Proton), Android 앱(Waydroid), Store와 Flatpak, DelayStrap, 사무·동영상 앱과 모든 효과가 포함됩니다.")
@@ -35,6 +46,31 @@ Rectangle {
             r.push("\"" + user + "\" 계정이 만들어집니다.")
         if (JSON.stringify(r) !== JSON.stringify(rows))
             rows = r
+    }
+
+    // File system of the new system partition, read out of the partition step's summary text (the
+    // only place that has the choice before the installation runs): the line that names the product
+    // ("새로운 xfs 시스템 파티션에 DelayOS을 설치합니다"), else the only file system that is named.
+    property string fsType: ""
+    function readFs(msg) {
+        var lines = String(msg).split(/<br\s*\/?>/i), all = {}, n = 0, hit = ""
+        for (var i = 0; i < lines.length; i++) {
+            var m = lines[i].replace(/<[^>]*>/g, "").match(/\b(btrfs|ext4|xfs)\b/i)
+            if (!m) continue
+            var f = m[1].toLowerCase()
+            if (!all[f]) { all[f] = true; n++ }
+            if (lines[i].indexOf("DelayOS") >= 0) hit = f
+        }
+        if (hit === "" && n === 1) for (var k in all) hit = k
+        return hit
+    }
+    Instantiator {
+        model: (typeof config !== "undefined" && config) ? config.summaryModel : null
+        delegate: QtObject {
+            property string msg: model.message
+            Component.onCompleted: { var f = page.readFs(msg); if (f !== "") page.fsType = f }
+        }
+        onObjectRemoved: page.fsType = ""
     }
 
     Timer { id: t; interval: 1000; running: true; repeat: true; onTriggered: { page.build(); page.checking = false } }

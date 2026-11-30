@@ -36,6 +36,8 @@ rm -f /etc/sddm.conf.d/00-live-autologin.conf
 rm -f /etc/sudoers.d/10-live
 userdel -rf live 2>/dev/null || true
 rm -f /etc/systemd/system/getty@tty1.service.d/autologin.conf
+# the installer's unsquashfs wrapper for live sessions with little memory (delay-firstboot)
+rm -f /usr/lib/delayos/unsquashfs-lowmem
 # Packages that only the live medium needs are collected in rm_pkgs and removed in ONE pacman
 # transaction further down: every transaction runs the package hooks again (systemd reload, desktop
 # and icon caches, depmod ...). rm_try keeps a package that another one still needs, as the
@@ -143,10 +145,18 @@ fi
 # off in Korea until it synced again, and DelayOS wrote UTC back for Windows to misread. Here the
 # clock is kept in local time like Windows does (Korea has no daylight saving time). Calamares'
 # hwclock step runs before this script (settings.conf), so this is the last word.
+# The hardware clock itself is rewritten only when the live session's clock is known to be right
+# (synchronised over the network). Without a network the live session read the clock Windows keeps
+# in local time as UTC, so its own clock is 9 hours ahead; writing that back "as local time" moved
+# the hardware clock 9 hours ahead for Windows AND DelayOS (offline installation next to Windows).
+# In that case the clock is left as Windows set it and only marked as local time.
+clock_synced() { # the kernel's NTP state: adjtimex() returns TIME_ERROR (5) while unsynchronised
+  python3 -c 'import ctypes, sys
+r = ctypes.CDLL(None).adjtimex(ctypes.create_string_buffer(512))
+sys.exit(1 if r in (-1, 5) else 0)' 2>/dev/null
+}
 if [[ ${DELAYOS_WINGAMES:-0} == 1 ]] || grep -qi 'windows' <<<"$others"; then
-  if ! hwclock --systohc --localtime >/dev/null 2>&1; then
-    printf '0.0 0 0.0\n0\nLOCAL\n' > /etc/adjtime
-  fi
+  if clock_synced; then hwclock --systohc --localtime >/dev/null 2>&1 || true; fi
   grep -qx LOCAL /etc/adjtime 2>/dev/null || printf '0.0 0 0.0\n0\nLOCAL\n' > /etc/adjtime
 fi
 # grub 2.16's 31_efi_bootnext adds one menu entry per firmware boot entry ("EFI Floppy (EFI BootNext)",
@@ -189,6 +199,20 @@ if [[ -s /etc/fstab ]] && ! awk '$1 !~ /^#/ && $2 == "/tmp" { f = 1 } END { exit
   printf '%s\n' 'tmpfs /tmp tmpfs mode=1777,strictatime,nosuid,nodev,size=50%,nr_inodes=1m,x-systemd.graceful-option=usrquota 0 0' >> /etc/fstab
 fi
 /usr/lib/delayos/delay-boot-tune install / || true
+# xfs root: no fsck in the initramfs. fsck.xfs is a shell script that does nothing (xfs repairs
+# itself when it is mounted), and the systemd initramfs has no /bin/sh to run it, so every start
+# logged "fsck.xfs: execute failed" and "fsck failed with exit status 8". Read after
+# /etc/mkinitcpio.conf, which Calamares writes later (initcpiocfg).
+if awk '$1 !~ /^#/ && $2 == "/" && $3 == "xfs" { f = 1 } END { exit !f }' /etc/fstab 2>/dev/null; then
+  mkdir -p /etc/mkinitcpio.conf.d
+  cat > /etc/mkinitcpio.conf.d/delayos-xfs.conf <<'XFS'
+# DelayOS (delay-postinstall): the root file system is xfs, which needs no fsck at boot
+_delay_hooks=()
+for _h in "${HOOKS[@]}"; do [[ $_h == fsck ]] || _delay_hooks+=("$_h"); done
+HOOKS=("${_delay_hooks[@]}")
+unset _delay_hooks _h
+XFS
+fi
 mkdir -p /var/lib/delay && echo "installed with it" > /var/lib/delay/boot-tune.migrated
 
 # Services
@@ -347,7 +371,14 @@ if [[ -s /crypto_keyfile.bin ]] && command -v cryptsetup >/dev/null && [[ -f /et
     [[ -z $cname || $cname == \#* || $cdev != UUID=* ]] && continue
     cdev=/dev/disk/by-uuid/${cdev#UUID=}
     [[ -b $cdev ]] && cryptsetup isLuks --type luks2 "$cdev" 2>/dev/null || continue
-    slot=$(LC_ALL=C LANGUAGE=C cryptsetup open --test-passphrase -v --key-file /crypto_keyfile.bin "$cdev" 2>&1 | sed -n 's/^Key slot \([0-9]\+\) unlocked.*/\1/p' | head -n1)
+    # the key file's slot is the newest one (Calamares adds it after the passphrase): try the slots
+    # from the highest number down, each on its own. Asking cryptsetup to find it stretched the
+    # passphrase slot (argon2id, 1 GiB) first, for nothing: 5.6 s -> 2.5 s here.
+    slot=""
+    for s in $(LC_ALL=C cryptsetup luksDump "$cdev" 2>/dev/null | sed -n 's/^ *\([0-9]\+\): luks2.*/\1/p' | sort -rn); do
+      if cryptsetup open --test-passphrase --key-slot "$s" --key-file /crypto_keyfile.bin "$cdev" >/dev/null 2>&1; then slot=$s; break; fi
+    done
+    [[ -n $slot ]] || slot=$(LC_ALL=C LANGUAGE=C cryptsetup open --test-passphrase -v --key-file /crypto_keyfile.bin "$cdev" 2>&1 | sed -n 's/^Key slot \([0-9]\+\) unlocked.*/\1/p' | head -n1)
     [[ $slot =~ ^[0-9]+$ ]] || continue
     cryptsetup luksConvertKey --key-slot "$slot" --pbkdf pbkdf2 --pbkdf-force-iterations 1000 --key-file /crypto_keyfile.bin "$cdev" >/dev/null 2>&1 \
       && cryptsetup config --priority prefer --key-slot "$slot" "$cdev" >/dev/null 2>&1 || true
