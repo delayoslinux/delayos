@@ -132,10 +132,22 @@ grub_set() { # KEY VALUE: set KEY=VALUE in /etc/default/grub (uncomment or appen
   if grep -Eq "^#?$1=" /etc/default/grub; then sed -i "s|^#\?$1=.*|$1=$2|" /etc/default/grub
   else printf '%s=%s\n' "$1" "$2" >> /etc/default/grub; fi
 }
-if [[ ${DELAYOS_WINGAMES:-0} != 1 ]] && os-prober 2>/dev/null | grep -q .; then
+others=$(os-prober 2>/dev/null || true)
+if [[ ${DELAYOS_WINGAMES:-0} != 1 && -n $others ]]; then
   grub_set GRUB_TIMEOUT 3; grub_set GRUB_TIMEOUT_STYLE menu
 else
   grub_set GRUB_TIMEOUT 1; grub_set GRUB_TIMEOUT_STYLE hidden
+fi
+# Windows keeps the hardware clock in local time, Linux in UTC: next to Windows (found by os-prober,
+# or the hidden Windows of "Windows 게임") every start of the other system showed a clock 9 hours
+# off in Korea until it synced again, and DelayOS wrote UTC back for Windows to misread. Here the
+# clock is kept in local time like Windows does (Korea has no daylight saving time). Calamares'
+# hwclock step runs before this script (settings.conf), so this is the last word.
+if [[ ${DELAYOS_WINGAMES:-0} == 1 ]] || grep -qi 'windows' <<<"$others"; then
+  if ! hwclock --systohc --localtime >/dev/null 2>&1; then
+    printf '0.0 0 0.0\n0\nLOCAL\n' > /etc/adjtime
+  fi
+  grep -qx LOCAL /etc/adjtime 2>/dev/null || printf '0.0 0 0.0\n0\nLOCAL\n' > /etc/adjtime
 fi
 # grub 2.16's 31_efi_bootnext adds one menu entry per firmware boot entry ("EFI Floppy (EFI BootNext)",
 # "DelayOS (EFI BootNext)", ...): seven useless lines between DelayOS and "DelayOS 복구". The firmware
@@ -322,6 +334,25 @@ find /var/cache/pacman/pkg -mindepth 1 -delete 2>/dev/null || true
 # Last step on purpose: the package work above must not fill the new system with snapshots.
 # On ext4/xfs installations this does nothing (exit 3).
 /usr/local/bin/delay-snapshot setup --install-time || true
+# ---- Encrypted installation (Calamares "암호화 시스템"): fast unlock with the key file ----
+# GRUB asks for the passphrase once; the initramfs then opens the disk again with /crypto_keyfile.bin
+# (Calamares luksbootkeyfile). Calamares gave that key slot argon2id with 1 GiB memory like the
+# passphrase slot, and systemd-cryptsetup tried the passphrase slot first: 8.5 s of every start went
+# to stretching a key (initrd 9.1 s -> 1.0 s measured, VMware 4 vCPU). Stretching protects guessable
+# passphrases; the key file is 2048 random bytes inside the encrypted system, so its slot gets plain
+# PBKDF2 with 1000 iterations and is tried first (the Arch wiki's advice for this setup). The
+# passphrase slot is not touched.
+if [[ -s /crypto_keyfile.bin ]] && command -v cryptsetup >/dev/null && [[ -f /etc/crypttab ]]; then
+  while read -r cname cdev _; do
+    [[ -z $cname || $cname == \#* || $cdev != UUID=* ]] && continue
+    cdev=/dev/disk/by-uuid/${cdev#UUID=}
+    [[ -b $cdev ]] && cryptsetup isLuks --type luks2 "$cdev" 2>/dev/null || continue
+    slot=$(LC_ALL=C LANGUAGE=C cryptsetup open --test-passphrase -v --key-file /crypto_keyfile.bin "$cdev" 2>&1 | sed -n 's/^Key slot \([0-9]\+\) unlocked.*/\1/p' | head -n1)
+    [[ $slot =~ ^[0-9]+$ ]] || continue
+    cryptsetup luksConvertKey --key-slot "$slot" --pbkdf pbkdf2 --pbkdf-force-iterations 1000 --key-file /crypto_keyfile.bin "$cdev" >/dev/null 2>&1 \
+      && cryptsetup config --priority prefer --key-slot "$slot" "$cdev" >/dev/null 2>&1 || true
+  done < /etc/crypttab
+fi
 # Boot-failure counter for the automatic start of "DelayOS 복구" (etc/grub.d/45_delayos-recovery)
 systemctl enable delay-boot-ok.service delay-boot-ok.timer 2>/dev/null || true
 # pacman-key and pacman's signature checks above started gpg-agent (and keyboxd) inside the new
