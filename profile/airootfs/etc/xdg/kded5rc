@@ -15,3 +15,34 @@ autoload=false
 # Back on: 고급 설정 (KDE) > 세션 > 백그라운드 서비스 > "인쇄 관리자", or autoload=true here.
 [Module-printmanager]
 autoload=false
+
+# Idle memory (docs/hw-tier.md, "memory"): kded6 modules that do nothing on DelayOS. Each one is
+# loaded into the session's kded6 at every login and stays resident.
+#   kded_bolt          Thunderbolt device approval; needs boltd, which DelayOS does not ship
+#   kameleon           keyboard RGB LEDs in the accent colour; starts a root helper at every login
+#   screenreader       Orca on/off shortcut; Orca is not installed
+#   smbwatcher         Samba share notifications; no Samba user shares on DelayOS
+#   wpad_detector      proxy auto-configuration (WPAD) lookups on the local network
+#   kded_accounts      KDE online accounts (KAccounts); no account providers are installed
+#   baloosearchmodule  file-index search notifications; indexing is off (baloofilerc)
+# Each comes back with autoload=true here (or in ~/.config/kded5rc).
+[Module-kded_bolt]
+autoload=false
+
+[Module-kameleon]
+autoload=false
+
+[Module-screenreader]
+autoload=false
+
+[Module-smbwatcher]
+autoload=false
+
+[Module-wpad_detector]
+autoload=false
+
+[Module-kded_accounts]
+autoload=false
+
+[Module-baloosearchmodule]
+autoload=false

@@ -1,0 +1,194 @@
+#!/bin/bash
+# DelayOS hardware tier (docs/hw-tier.md): potato | low | mid | high, decided once per boot by
+# delay-hwtier.service (after delay-render-detect, before the display manager) and again when a GPU
+# appears. Other components read the result instead of probing the hardware themselves:
+#   /run/delay/hwtier        one word
+#   /run/delay/hwtier.env    KEY=value (shell)
+#   /run/delay/HwTier.qml    QtObject with the same values (QML: Loader { source: "file:///run/delay/HwTier.qml" })
+# Then the tier's system settings are applied (apply_tier below): runtime values at once, settings
+# that only take effect at boot (zram size, journald storage) for the next boot.
+#
+#   delay-hwtier            detect, write the files, apply the settings
+#   delay-hwtier --print    print the env file contents only (changes nothing)
+# Override: TIER=potato|low|mid|high in /etc/delay/hwtier.conf, or delay.tier=... on the kernel command line.
+set -u
+export LC_ALL=C
+umask 022
+# bash's loadable builtins (package bash) instead of a process each: this runs in front of the login screen
+for b in realpath rm mkdir; do enable -f /usr/lib/bash/$b $b 2>/dev/null; done
+OUT=/run/delay
+S=${DELAY_SYSFS:-/sys}
+
+# ---- facts (sysfs and /proc only: this runs before the login screen) ----
+ram_kb=0
+while read -r k v _; do [[ $k == MemTotal: ]] && { ram_kb=$v; break; }; done < /proc/meminfo
+RAM_MB=$(( ram_kb / 1024 ))
+CPUS=0; declare -A cores=()
+for c in "$S"/devices/system/cpu/cpu[0-9]*; do
+  [[ -r $c/online ]] && [[ $(<"$c/online") == 0 ]] && continue
+  CPUS=$((CPUS + 1))
+  [[ -r $c/topology/core_cpus_list ]] && cores[$(<"$c/topology/core_cpus_list")]=1
+done
+CORES=${#cores[@]}; (( CORES )) || CORES=$CPUS
+
+GPU_KIND=none GPU_VENDOR=none GPU_DRIVER=none VULKAN=0
+best=0     # dgpu 3 > igpu 2 > virtual 1
+for d in "$S"/bus/pci/devices/*; do
+  [[ -r $d/class && $(<"$d/class") == 0x03* ]] || continue
+  ven=$(<"$d/vendor"); drv=none
+  [[ -e $d/driver ]] && { drv=$(realpath "$d/driver"); drv=${drv##*/}; }
+  kind=dgpu
+  case $ven in
+    0x10de) v=nvidia ;;
+    0x8086) v=intel; [[ ${d##*/} == 0000:00:02.0 ]] && kind=igpu ;;
+    0x1002) v=amd
+            # an APU's "VRAM" is a carve-out of system memory (512 MB to 2 GB); a card has its own
+            vram=0; [[ -r $d/mem_info_vram_total ]] && vram=$(<"$d/mem_info_vram_total")
+            (( vram > 0 && vram <= 2147483648 )) && kind=igpu ;;
+    0x15ad) v=vmware; kind=virtual ;;
+    0x1af4|0x1234|0x1b36) v=virtio; kind=virtual ;;
+    *) v=other ;;
+  esac
+  case $kind in dgpu) r=3 ;; igpu) r=2 ;; *) r=1 ;; esac
+  (( r > best )) || continue
+  best=$r; GPU_KIND=$kind GPU_VENDOR=$v GPU_DRIVER=$drv
+done
+RENDER=hardware
+[[ -r $OUT/render ]] && RENDER=$(<"$OUT/render")
+# Vulkan: Mesa (RADV, ANV/HASVK, NVK) or NVIDIA's driver for the bound driver; never in software mode
+case $GPU_DRIVER in
+  amdgpu|i915|xe|nvidia|nouveau) VULKAN=1 ;;
+  *) VULKAN=0 ;;
+esac
+[[ $RENDER == software ]] && VULKAN=0
+
+# disk of the root file system: nvme | ssd | hdd
+ROOT_DISK=unknown
+src=""
+while read -r dev mnt _; do [[ $mnt == / ]] && { src=$dev; break; }; done < /proc/self/mounts
+blk=""
+if [[ $src == /dev/* ]]; then
+  blk=$(realpath "$src"); blk=${blk##*/}
+  # device mapper (LUKS): the disk below it
+  for i in 1 2 3; do
+    [[ -d $S/class/block/$blk/slaves ]] || break
+    s=""; for s in "$S/class/block/$blk/slaves/"*; do break; done; [[ -e $s ]] || break; blk=${s##*/}
+  done
+  # a partition -> its disk
+  [[ -e $S/class/block/$blk/partition ]] && { p=$(realpath "$S/class/block/$blk/.."); blk=${p##*/}; }
+fi
+if [[ -n $blk && -r $S/block/$blk/queue/rotational ]]; then
+  if [[ $(<"$S/block/$blk/queue/rotational") == 1 ]]; then ROOT_DISK=hdd
+  elif [[ $blk == nvme* ]]; then ROOT_DISK=nvme
+  else ROOT_DISK=ssd; fi
+fi
+
+# ---- the tier (first rule that matches) ----
+TIER=high REASON="RAM ${RAM_MB} MB, ${CPUS} CPUs, ${GPU_KIND}"
+if (( RAM_MB <= 4608 )) || (( CPUS <= 2 )) || [[ $RENDER == software ]]; then
+  TIER=potato
+  REASON=""; (( RAM_MB <= 4608 )) && REASON+="RAM ${RAM_MB} MB, "; (( CPUS <= 2 )) && REASON+="${CPUS} CPUs, "; [[ $RENDER == software ]] && REASON+="software rendering, "
+elif (( RAM_MB <= 8704 )) || (( CPUS <= 4 )) || [[ $GPU_KIND == igpu && $VULKAN == 0 ]] || [[ $ROOT_DISK == hdd ]]; then
+  TIER=low
+  REASON=""; (( RAM_MB <= 8704 )) && REASON+="RAM ${RAM_MB} MB, "; (( CPUS <= 4 )) && REASON+="${CPUS} CPUs, "; [[ $GPU_KIND == igpu && $VULKAN == 0 ]] && REASON+="old iGPU, "; [[ $ROOT_DISK == hdd ]] && REASON+="HDD, "
+elif (( RAM_MB <= 16896 )) || [[ $GPU_KIND != dgpu ]]; then
+  TIER=mid
+fi
+REASON=${REASON%, }    # no subshells: this runs in front of the login screen
+want=""
+if [[ -r /etc/delay/hwtier.conf ]]; then while IFS== read -r k v; do [[ $k == TIER ]] && want=$v; done < /etc/delay/hwtier.conf; fi
+for a in $(</proc/cmdline); do [[ $a == delay.tier=* ]] && want=${a#delay.tier=}; done
+case $want in potato|low|mid|high) TIER=$want REASON="override ($want)" ;; esac
+
+env_text() {
+  printf 'VERSION=1\nTIER=%s\nRAM_MB=%s\nCPUS=%s\nCORES=%s\nGPU_KIND=%s\nGPU_VENDOR=%s\nGPU_DRIVER=%s\nVULKAN=%s\nRENDER=%s\nROOT_DISK=%s\nREASON="%s"\n' \
+    "$TIER" "$RAM_MB" "$CPUS" "$CORES" "$GPU_KIND" "$GPU_VENDOR" "$GPU_DRIVER" "$VULKAN" "$RENDER" "$ROOT_DISK" "$REASON"
+}
+if [[ ${1:-} == --print ]]; then env_text; exit 0; fi
+
+[[ -d $OUT ]] || mkdir -p "$OUT"     # mode 755 from the umask
+w() { printf '%s' "$2" > "$1.tmp" && mv -f "$1.tmp" "$1"; }   # atomic: readers never see half a file
+w "$OUT/hwtier.env" "$(env_text)"$'\n'
+b() { [[ $1 == 1 || $1 == software ]] && echo true || echo false; }
+w "$OUT/HwTier.qml" "import QtQml
+QtObject {
+    readonly property string tier: \"$TIER\"
+    readonly property int ramMb: $RAM_MB
+    readonly property int cpus: $CPUS
+    readonly property int cores: $CORES
+    readonly property string gpuKind: \"$GPU_KIND\"
+    readonly property string gpuVendor: \"$GPU_VENDOR\"
+    readonly property bool vulkan: $(b "$VULKAN")
+    readonly property bool software: $(b "$RENDER")
+    readonly property string rootDisk: \"$ROOT_DISK\"
+}
+"
+w "$OUT/hwtier" "$TIER"$'\n'
+echo "delay-hwtier: $TIER ($REASON)"
+
+# ---- tier settings ----
+# Runtime values now; files under /etc/... that only count at boot are rewritten when they differ, so
+# a PC that gets more RAM or a GPU is back to the normal settings after the next restart.
+CHANGED=0
+put_file() { # $1 path, $2 content ("" = remove); CHANGED=1 when the file changed
+  if [[ -z $2 ]]; then [[ -e $1 ]] && { rm -f "$1"; CHANGED=1; }; return 0; fi
+  [[ -e $1 && $(<"$1") == "$2" ]] && return 0
+  mkdir -p "${1%/*}"; printf '%s\n' "$2" > "$1"; CHANGED=1
+}
+HEAD="# DelayOS hardware tier $TIER (delay-hwtier, docs/hw-tier.md). Rewritten at every boot; to keep your own values use another file name."
+
+# journald: potato and low keep the journal small; potato keeps it in RAM only (no disk writes on a slow disk)
+case $TIER in
+  potato) put_file /etc/systemd/journald.conf.d/90-delay-tier.conf "$HEAD
+[Journal]
+Storage=volatile
+RuntimeMaxUse=24M" ;;
+  low)    put_file /etc/systemd/journald.conf.d/90-delay-tier.conf "$HEAD
+[Journal]
+SystemMaxUse=200M
+RuntimeMaxUse=32M" ;;
+  *)      put_file /etc/systemd/journald.conf.d/90-delay-tier.conf "" ;;
+esac
+
+# zram: the default (1x RAM, 1.5x under 3 GB, 2x under 1.5 GB, zstd) suits every tier; potato with a
+# slow CPU (2 cores or fewer) uses lz4: about 3x faster to compress, which is what a 2-core PC waits on
+# while it swaps, for ~20 % less room.
+if [[ $TIER == potato ]] && (( CPUS <= 2 )); then
+  put_file /etc/systemd/zram-generator.conf.d/90-delay-tier.conf "$HEAD
+[zram0]
+compression-algorithm = lz4"
+else
+  put_file /etc/systemd/zram-generator.conf.d/90-delay-tier.conf ""
+fi
+
+# HDD root: a larger read-ahead (sequential app and library loads are seek-bound); SSDs keep the default
+if [[ $ROOT_DISK == hdd && -w $S/block/$blk/queue/read_ahead_kb ]]; then
+  echo 2048 > "$S/block/$blk/queue/read_ahead_kb" 2>/dev/null
+fi
+
+# Background jobs that wake the disk and CPU while the user works: on potato and low they wait for an
+# idle PC: no catch-up run right after boot (Persistent=false) and up to 6 h of random delay
+TIMERS=(archlinux-keyring-wkd-sync.timer fstrim.timer delay-snapshot-daily.timer)
+CHANGED=0
+for t in "${TIMERS[@]}"; do
+  f=/etc/systemd/system/$t.d/90-delay-tier.conf
+  if [[ $TIER == potato || $TIER == low ]]; then
+    put_file "$f" "$HEAD
+[Timer]
+RandomizedDelaySec=6h
+Persistent=false"
+  else
+    put_file "$f" ""
+  fi
+done
+# only when a drop-in really changed (a tier change): a reload costs a few hundred ms on a slow PC
+(( CHANGED )) && [[ -d /run/systemd/system ]] && { systemctl daemon-reload >/dev/null 2>&1 & }
+
+# sched-ext: on potato the kernel's own BORE scheduler (no BPF scheduler next to 2 cores' worth of
+# work); scx_loader then starts nothing (docs/hw-tier.md: measured)
+if [[ $TIER == potato ]]; then
+  put_file /run/delay/scx-off "1"
+else
+  rm -f /run/delay/scx-off
+fi
+exit 0

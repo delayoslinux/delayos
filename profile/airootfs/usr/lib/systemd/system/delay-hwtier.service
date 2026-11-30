@@ -1,0 +1,15 @@
+# DelayOS hardware tier: potato | low | mid | high in /run/delay/hwtier (docs/hw-tier.md).
+# Pulled in by the display manager (sddm.service.d/21-delay-hwtier.conf) and by scx_loader, after the
+# render detection it reads. Reads sysfs and /proc only (a few ms); a failure never blocks the login.
+[Unit]
+Description=DelayOS hardware tier (potato/low/mid/high)
+DefaultDependencies=no
+After=delay-render-detect.service local-fs.target
+Wants=delay-render-detect.service
+Before=display-manager.service scx_loader.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/delayos/delay-hwtier
+TimeoutStartSec=10

@@ -20,6 +20,7 @@ etc/systemd/system/sddm.service.d/delay-splash.conf
 etc/tmpfiles.d/delay-mglru.conf
 etc/tmpfiles.d/delay-performance.conf
 etc/xdg/MangoHud/MangoHud.conf
+etc/xdg/xdg-desktop-portal/kde-portals.conf
 etc/xdg/autostart/org.delayos.SteamCompat.desktop
 usr/bin/delay-bench
 usr/bin/delay-game
@@ -69,6 +70,7 @@ usr/share/polkit-1/actions/org.delayos.recovery.policy
 # render profile: software rendering without a GPU
 etc/xdg/plasma-workspace/env/delay-render.sh
 usr/lib/delayos/delay-render-detect
+usr/lib/delayos/delay-hwtier
 usr/share/delayos/render-software/
 # boot time: initramfs hook (docs/reports/optimize-rounds.md, round 10)
 usr/lib/initcpio/install/delay-boot
