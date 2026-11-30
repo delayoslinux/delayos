@@ -14,7 +14,8 @@
 #   - an existing "0" entry is the user's choice and is left alone;
 #   - the file is edited in place (text insertion, everything else byte for byte), with a backup;
 #   - only a tool that is really installed is named, by the name in its compatibilitytool.vdf.
-# Also writes steam_dev.cfg once so Steam compiles shaders in the background on most cores.
+# Also writes steam_dev.cfg once so Steam compiles shaders in the background on most cores, and, before the
+# first Steam start of a user, the client language of the desktop (Steam on Linux starts in English otherwise).
 import glob
 import os
 import re
@@ -175,6 +176,41 @@ def write_shader_threads():
         pass
 
 
+# Steam client language names (Steam > 설정 > 인터페이스) by locale; anything else stays English.
+STEAM_LANG = {"ko": "koreana", "ja": "japanese", "zh_CN": "schinese", "zh_SG": "schinese", "zh_TW": "tchinese",
+              "zh_HK": "tchinese", "de": "german", "fr": "french", "es": "spanish", "es_MX": "latam", "it": "italian",
+              "pt": "portuguese", "pt_BR": "brazilian", "ru": "russian", "pl": "polish", "tr": "turkish",
+              "th": "thai", "vi": "vietnamese", "uk": "ukrainian", "nl": "dutch", "sv": "swedish", "id": "indonesian"}
+REGISTRY = os.path.join(HOME, ".steam/registry.vdf")
+
+
+def seed_language():
+    """First Steam start in the language of the desktop. Steam for Linux keeps its client language in
+    ~/.steam/registry.vdf (Registry > HKCU > Software > Valve > Steam > language) and does not look at the
+    locale: on a Korean DelayOS the login window and the whole client came up in English. Written only while
+    the file does not exist yet (= Steam never ran for this user); afterwards the file is Steam's alone."""
+    if os.path.lexists(REGISTRY) or not os.path.exists("/usr/bin/steam"):
+        return
+    loc = ""
+    for k in ("LC_ALL", "LC_MESSAGES", "LANG"):
+        loc = os.environ.get(k, "")
+        if loc:
+            break
+    loc = loc.split(".")[0].split("@")[0]
+    lang = STEAM_LANG.get(loc) or STEAM_LANG.get(loc.split("_")[0])
+    if not lang:
+        return
+    try:
+        os.makedirs(os.path.dirname(REGISTRY), exist_ok=True)
+        # O_EXCL: a Steam that starts at this very moment keeps its own file
+        fd = os.open(REGISTRY, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write('"Registry"\n{\n\t"HKCU"\n\t{\n\t\t"Software"\n\t\t{\n\t\t\t"Valve"\n\t\t\t{\n\t\t\t\t"Steam"\n\t\t\t\t{\n'
+                    '\t\t\t\t\t"language"\t\t"%s"\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n}\n' % lang)
+    except OSError:
+        pass
+
+
 def current():
     try:
         return scan(open(CONFIG, encoding="utf-8", errors="surrogateescape").read())["zero"] or ""
@@ -183,6 +219,8 @@ def current():
 
 
 def main(argv):
+    if "--status" not in argv:
+        seed_language()
     tool = pick_tool()
     if "--status" in argv:
         print("available: %s" % (", ".join(sorted(tool_names())) or "-"))
@@ -212,6 +250,9 @@ def main(argv):
         tmp = CONFIG + ".delay-new"
         with open(tmp, "w", encoding="utf-8", errors="surrogateescape") as f:
             f.write(out)
+        if steam_running():            # started while this ran: Steam owns the file now
+            os.unlink(tmp)
+            return 3
         os.replace(tmp, CONFIG)
     except OSError:
         return 1

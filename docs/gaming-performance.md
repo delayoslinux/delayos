@@ -93,6 +93,7 @@ sudo delay-cpu-opt kernel remove
 
 - CPU 맞춤 패키지를 켜면 `proton-cachyos-slr`이 설치됩니다. CachyOS 위키가 권장하는 Steam Linux Runtime 빌드로, 시스템 라이브러리 업데이트의 영향을 받지 않습니다. 켜지 않은 PC는 ProtonUp-Qt(ISO에 포함)로 GE-Proton을 설치합니다.
 - `delay-steam-compat`가 로그인할 때 `~/.local/share/Steam/config/config.vdf`의 `InstallConfigStore > Software > Valve > Steam > CompatToolMapping > "0"`에 `name`(도구 이름), `config ""`, `priority "75"`를 씁니다. `"0"`은 "다른 모든 타이틀"의 기본 도구입니다. 우선순위: `proton-delayos`(DelayOS 빌드, [packaging.md](packaging.md)) → `proton-cachyos-slr` → `proton-cachyos` → 가장 최신 GE-Proton. 도구 이름은 각 도구의 `compatibilitytool.vdf`에서 읽습니다.
+- Steam 언어: Linux용 Steam은 시스템 로캘을 보지 않고 `~/.steam/registry.vdf`의 `Registry > HKCU > Software > Valve > Steam > language`만 봅니다(없으면 영어). `delay-steam-compat`가 그 파일이 아직 없을 때(= 이 사용자가 Steam을 한 번도 실행하지 않았을 때) 데스크톱 언어에 맞는 값(`ko` → `koreana` 등 21개 로캘)을 한 번 써 둡니다. 파일이 이미 있으면 절대 건드리지 않습니다. VM에서 새 홈 폴더로 확인: 첫 실행의 로그인 창부터 한국어, Steam이 파일을 다시 쓴 뒤에도 `koreana` 유지.
 - Steam을 망가뜨리지 않기 위한 규칙: Steam 실행 중에는 쓰지 않음, 이미 `"0"` 항목이 있으면 건드리지 않음(사용자 선택), 파일의 나머지는 그대로 두고 필요한 줄만 삽입, 원본은 `config.vdf.delay-bak`. 되돌리려면 Steam 설정 > 호환성에서 다른 도구를 고르면 됩니다.
 - `steam_dev.cfg`가 없으면 `unShaderBackgroundProcessingThreads`를 코어 수의 3/4로 적어 셰이더 사전 처리를 빠르게 합니다. Steam의 셰이더 사전 캐싱 설정 자체는 바꾸지 않습니다(기본값 켬). CachyOS 위키는 Proton-CachyOS에서 사전 캐싱을 끄라고 권하므로, 게임 시작 전 "Vulkan 셰이더 처리"가 길면 Steam 설정 > 다운로드에서 끄면 됩니다.
 - ntsync: 커널 모듈은 부팅 때 로드되고(`modules-load.d/ntsync.conf`) `/dev/ntsync`는 누구나 쓸 수 있습니다. Proton-CachyOS와 Proton 11은 기본으로 사용하고, GE-Proton 10을 위해 `PROTON_USE_NTSYNC=1`을 설정했습니다.
