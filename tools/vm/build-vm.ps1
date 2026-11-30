@@ -126,11 +126,13 @@ switch ($Action) {
     $ip = (& "$vmw\vmrun.exe" -T ws getGuestIPAddress $vmx).Trim()
     if ($ip -notmatch '^\d+\.\d+\.\d+\.\d+$') { throw "no guest IP address: $ip" }
     G sh -Cmd 'systemctl is-active -q filesrv || systemd-run --unit=filesrv --collect --working-directory=/mnt/work python3 -m http.server 8080' | Out-Null
-    Start-Sleep 2
+    # wait until the file server answers (2 s were not always enough: the .sha256 download failed first and "fetch" left only a .iso.new)
+    for ($i = 0; $i -lt 30; $i++) { curl.exe -fsI "http://${ip}:8080/$sub/" -o NUL 2>$null; if ($LASTEXITCODE -eq 0) { break }; Start-Sleep 1 }
     $names = (G sh -Cmd "cd /mnt/work/$sub && ls -t delayos-*.iso | head -n 1") -split "`n" | Where-Object { $_ -match '\.iso$' }
     foreach ($n in $names) {
       $n = $n.Trim()
       curl.exe -fsS -o "$Dir\$sub\$n.sha256.new" "http://${ip}:8080/$sub/$n.sha256"
+      if ($LASTEXITCODE) { Remove-Item "$Dir\$sub\$n.sha256.new" -Force -ErrorAction SilentlyContinue; throw "download of the .sha256 failed: $n" }
       curl.exe -fsS -o "$Dir\$sub\$n.new" "http://${ip}:8080/$sub/$n"
       if ($LASTEXITCODE) { Remove-Item "$Dir\$sub\$n.new", "$Dir\$sub\$n.sha256.new" -Force -ErrorAction SilentlyContinue; throw "download failed: $n" }
       $want = ((Get-Content "$Dir\$sub\$n.sha256.new" -TotalCount 1) -split '\s+')[0]
