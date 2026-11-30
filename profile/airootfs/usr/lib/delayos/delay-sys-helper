@@ -7,7 +7,7 @@
 #   remove PKG...       pacman -Rns
 #   upgrade             pacman -Syu
 #   clean-cache         paccache -rk1 + -ruk0 (or pacman -Sc)
-#   android-init        waydroid init -s GAPPS -f + enable waydroid-container
+#   android-init        old name of delay-android-helper init (LineageOS without Google apps, container not enabled)
 #   enable-service UNIT systemctl enable --now (whitelisted units only)
 #   cpu-opt enable|disable|kernel-install|kernel-remove   delay-cpu-opt (CPU-optimized packages)
 #   gpu-setup           delay-gpu-setup (drivers that match the GPUs)
@@ -284,10 +284,11 @@ case "$cmd" in
     exec bash /usr/share/delayos/apps/common/delay-sysfiles "$sub" --yes
     ;;
   android-init)
-    # download Android (LineageOS + Google Play) for Waydroid and start its container
-    command -v waydroid >/dev/null || { echo "waydroid is not installed" >&2; exit 3; }
-    waydroid init -s GAPPS -f || exit $?
-    exec systemctl enable --now waydroid-container.service
+    # Old entry, kept so that an old caller still works: it downloaded the Google image and enabled the
+    # Waydroid container at every boot (a resident LXC container, against "nothing runs until an Android app
+    # is opened"). Now the same as the Android 앱 window's setup: LineageOS without Google apps, container
+    # left disabled (docs/android-linux-apps.md).
+    exec /usr/lib/delayos/delay-android-helper init
     ;;
   cpu-opt)
     # CPU-optimized (CachyOS x86-64-v3/v4/znver4) repositories and the matching kernel
