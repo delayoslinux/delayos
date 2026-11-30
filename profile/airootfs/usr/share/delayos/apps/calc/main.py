@@ -41,6 +41,8 @@ def _apply(op, a, b, bits):
     if op == "^x": return a ^ b
     if op == "nand": return ~(a & b)
     if op == "nor": return ~(a | b)
+    if op in ("<<", ">>") and b < 0:
+        raise ValueError("negative shift count")       # undefined, as in C; the page says so
     if op == "<<": return a << min(b, bits)
     if op == ">>": return a >> min(b, bits)
     if op in ("rol", "ror"):
@@ -54,7 +56,9 @@ def _apply(op, a, b, bits):
 class Backend(QObject):
     @Slot(str, int, result=str)
     def progEval(self, tokens_json, bits):
-        """tokens: decimal strings, operators, '(' and ')'. Returns a decimal string or '' on error."""
+        """tokens: decimal strings, operators, '(' and ')'. Returns a decimal string, or on an error
+        "E:div0" (division or remainder by zero) or "E:undef" (anything else: a shift by a negative
+        count, an expression that cannot be read)."""
         out, ops = [], []
 
         def reduce():
@@ -82,8 +86,10 @@ class Backend(QObject):
                     ops.pop()
                 else:
                     reduce()
-        except (ZeroDivisionError, ValueError):
-            return ""
+        except ZeroDivisionError:
+            return "E:div0"
+        except (ValueError, TypeError, IndexError, OverflowError, MemoryError):
+            return "E:undef"
         return str(out[-1] if out else 0)
 
     @Slot(str, int, result="QVariant")

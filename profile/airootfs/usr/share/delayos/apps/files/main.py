@@ -728,7 +728,10 @@ class Backend(QObject):
     @Slot(str)
     def search(self, text):
         """Recursive search below the current folder (background thread)."""
-        base = self._path if not self._path.startswith(("home:", "search:", "trash")) else HOME
+        if self._path.startswith("search:"):        # a second search from the results: the same folder, not the home folder
+            base = self._path[7:].split("\x1f", 1)[0]
+        else:
+            base = self._path if not self._path.startswith(("home:", "trash")) else HOME
         text = text.strip().lower()
         if not text:
             return
@@ -741,6 +744,8 @@ class Backend(QObject):
         def work():
             res = []
             for dp, dns, fns in os.walk(base):
+                if gen != self._search_gen:
+                    return          # a newer search replaced this one: stop walking the tree for nothing
                 dns[:] = [d for d in dns if self._showHidden or not d.startswith(".")]
                 for n in dns + fns:
                     if text in n.lower():
@@ -754,8 +759,12 @@ class Backend(QObject):
                             break
                 if len(res) >= 1500:
                     break
-            self._search_res = (gen, path, res)
-            self._searchFinished.emit()
+            # Only the current search hands in a result. Before, every thread wrote the one _search_res: when
+            # an older search ended after the newer one, both notices found the old generation there, the
+            # list stayed empty and the "searching" state never ended.
+            if gen == self._search_gen:
+                self._search_res = (gen, path, res)
+                self._searchFinished.emit()
         threading.Thread(target=work, daemon=True).start()
 
     def _search_done(self):

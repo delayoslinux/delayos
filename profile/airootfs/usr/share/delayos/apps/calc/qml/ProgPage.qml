@@ -15,13 +15,18 @@ Item {
     property bool committed: false
     property string doneExpr: ""
     property bool error: false
+    // what went wrong: only a division by zero is one ("E:div0" from the backend); everything else (a shift
+    // by a negative count ...) used to show the division text too
+    property string errorText: ""
+    function fail(r) { errorText = r === "E:div0" ? "0으로 나눌 수 없음" : "결과가 정의되지 않음"; error = true }
+    function bad(r) { return r === "" || r.charAt(0) === "E" }
     property var memory: []
     property var history: null
     readonly property string dec: backend.progParse(entry, base, bits)
     readonly property var views: backend.progFormat(dec, bits)
 
     function baseName(b) { return ({ 16: "HEX", 10: "DEC", 8: "OCT", 2: "BIN" })[b] }
-    function shown() { return error ? "0으로 나눌 수 없음" : views[baseName(base)] }
+    function shown() { return error ? errorText : views[baseName(base)] }
     function setDec(d) { entry = d.startsWith("-") && base !== 10 ? backend.progFormat(d, bits)[baseName(base)].replace(/ /g, "") : (base === 10 ? d : backend.progFormat(d, bits)[baseName(base)].replace(/ /g, "")); fresh = true }
     function setBase(b) { const d = dec; base = b; setDec(d); fresh = true }
     function clearAll() { tokens = []; tokenText = []; entry = "0"; fresh = true; committed = false; doneExpr = ""; error = false }
@@ -49,7 +54,7 @@ Item {
         }
         pushEntry()
         const r = backend.progEval(JSON.stringify(tokens), bits)
-        if (r === "") { error = true; return }
+        if (bad(r)) { fail(r); return }
         setDec(r)
         tokens = tokens.concat([o]); tokenText = tokenText.concat([label || o])
     }
@@ -68,7 +73,7 @@ Item {
         const r = backend.progEval(JSON.stringify(tokens), bits)
         doneExpr = tokenText.join(" ") + " ="
         tokens = []; tokenText = []
-        if (r === "") { error = true; return }
+        if (bad(r)) { fail(r); return }
         if (history) history.insert(0, { expr: doneExpr, result: backend.progFormat(r, bits)[baseName(base)] })
         setDec(r)
     }
@@ -78,8 +83,8 @@ Item {
         case "CLR": clearAll(); break
         case "CE": if (fresh && entry === "0") clearAll(); else { entry = "0"; fresh = true; committed = false; error = false }; break
         case "bs": if (!fresh && !committed) entry = entry.length > 1 ? entry.slice(0, -1) : "0"; break
-        case "neg": setDec(backend.progNeg(dec, bits)); break
-        case "not": setDec(backend.progNot(dec, bits)); break
+        case "neg": if (!error) setDec(backend.progNeg(dec, bits)); break
+        case "not": if (!error) setDec(backend.progNot(dec, bits)); break
         case "(": case ")": paren(a); break
         case "=": equals(); break
         case "<<": op("<<", "Lsh"); break
