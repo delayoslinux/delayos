@@ -246,9 +246,19 @@ def set_timeout(kind, seconds):
 
 
 # ---- notifications ------------------------------------------------------------
+def _dnd_active(until):
+    # KConfig stores dates as "Y,M,D,h,m,s"; older DelayOS builds wrote ISO "Y-M-DTh:m:s".
+    import re, time
+    p = [int(x) for x in re.split(r"[,\-T:]", until.strip()) if x.isdigit()]
+    if len(p) < 3:
+        return False
+    p += [0] * (6 - len(p))
+    return tuple(p[:6]) > time.localtime()[:6]
+
+
 def notifications():
     until = kread("plasmanotifyrc", "DoNotDisturb", "Until", "")
-    dnd = until.startswith("2") and until > "2000"
+    dnd = _dnd_active(until)
     return {
         "dnd": dnd,
         "popups": kread("plasmanotifyrc", "Notifications", "CriticalInDndMode", "true") == "true",
@@ -265,7 +275,7 @@ def _kwrite_notify(file, group, key, value):
 
 
 def set_dnd(on):
-    _kwrite_notify("plasmanotifyrc", "DoNotDisturb", "Until", "2100-01-01T00:00:00" if on else "")
+    _kwrite_notify("plasmanotifyrc", "DoNotDisturb", "Until", "2100,1,1,0,0,0" if on else "")
     return {"ok": True}
 
 
