@@ -2,13 +2,42 @@
 # Root part of the Android (Waydroid) support, run through pkexec (org.delayos.android.policy).
 #   init       download the Android image (LineageOS, no Google apps; apps come from F-Droid) -- about 450 MB, once
 #   uninit     remove the downloaded Android system and its data of every user (frees about 2 to 3 GB)
+#   migrate    once per installation (pacman hook 76-delay-android-ondemand.hook): an installation set up by the
+#              old `delay-sys-helper android-init` has waydroid-container.service enabled at boot (the LXC
+#              container, about 60 MB and a binder mount, on every start although no Android app is open).
+#              Android is on demand now, so the unit is disabled, unless somebody chose "Android 켜 두기".
 # The container is never enabled at boot: delay-android-app starts it with the first Android app and stops it
 # with the last window (docs/android-linux-apps.md).
 set -u
+IMG=/var/lib/waydroid/images
 case "${1:-}" in
   init)
     command -v waydroid >/dev/null || { echo "waydroid is not installed" >&2; exit 3; }
-    waydroid init -s VANILLA -f || exit $?
+    had_sys=0; [[ -s $IMG/system.img ]] && had_sys=1
+    had_ven=0; [[ -s $IMG/vendor.img ]] && had_ven=1
+    waydroid init -s VANILLA -f; rc=$?
+    if (( rc == 0 )) && [[ ! -s $IMG/system.img || ! -s $IMG/vendor.img ]]; then
+      # "waydroid init" answers 0 without downloading anything when waydroid.cfg already names the newest
+      # image, also when the image files themselves are gone (deleted by hand, a restored /etc without
+      # /var): "Android 설정을 마쳤습니다" and still no Android. Without the old record it downloads.
+      rm -f /var/lib/waydroid/waydroid.cfg
+      waydroid init -s VANILLA -f; rc=$?
+      (( rc == 0 )) && [[ ! -s $IMG/system.img || ! -s $IMG/vendor.img ]] && rc=1
+    fi
+    if (( rc != 0 )); then
+      # A download or an extraction that stopped half way (no space left in /var, no network) leaves a cut-off
+      # system.img / vendor.img behind. Both files being there is what "Android is set up" means to
+      # delay-android-app: every launch then failed after minutes of waiting and "Android 설정" was not
+      # offered again. Only what this run created is removed.
+      (( had_sys )) || rm -f "$IMG/system.img"
+      (( had_ven )) || rm -f "$IMG/vendor.img"
+      d=$IMG; [[ -d $d ]] || d=/var/lib/waydroid; [[ -d $d ]] || d=/var/lib
+      if [[ $(df --output=avail -k "$d" 2>/dev/null | tail -n1) -lt 1500000 ]]; then
+        echo "no space left in /var/lib/waydroid (Android needs about 1.5 GB)" >&2
+        exit 28
+      fi
+      exit "$rc"
+    fi
     systemctl disable waydroid-container.service >/dev/null 2>&1
     exit 0
     ;;
@@ -19,5 +48,28 @@ case "${1:-}" in
     rm -rf /var/lib/waydroid/images /var/lib/waydroid/overlay /var/lib/waydroid/overlay_rw /var/lib/waydroid/overlay_work /var/lib/waydroid/waydroid.cfg /var/lib/waydroid/waydroid_base.prop
     exit 0
     ;;
-  *) echo "usage: delay-android-helper init|uninit" >&2; exit 2 ;;
+  migrate)
+    stamp=/var/lib/delayos/migrations/android-ondemand
+    [[ -e $stamp ]] && exit 0
+    mkdir -p "${stamp%/*}" || exit 0
+    # the link itself, not "systemctl is-enabled": the same answer inside the image build (no systemd running)
+    if [[ -L /etc/systemd/system/multi-user.target.wants/waydroid-container.service ]]; then
+      keep=0
+      for c in /home/*/.config/delayos/android.json /root/.config/delayos/android.json; do
+        [[ -r $c ]] && grep -Eq '"keepRunning"[[:space:]]*:[[:space:]]*true' "$c" && keep=1
+      done
+      if (( keep )); then
+        echo "kept: a user has Android set to stay on" > "$stamp"
+      else
+        # disable only: an Android that is running right now is not stopped under the person's hands
+        systemctl disable waydroid-container.service >/dev/null 2>&1 ||
+          rm -f /etc/systemd/system/multi-user.target.wants/waydroid-container.service
+        echo "disabled waydroid-container.service (was enabled by the old android-init)" > "$stamp"
+      fi
+    else
+      echo "nothing to do" > "$stamp"
+    fi
+    exit 0
+    ;;
+  *) echo "usage: delay-android-helper init|uninit|migrate" >&2; exit 2 ;;
 esac

@@ -55,7 +55,9 @@ Window {
             if (!win.ours(id)) return
             win.job = ""
             if (id === "android-init" && code === 0) win.call("androidback.post_init", [])
-            toast.show(code === 0 ? (id === "android-init" ? "Android 설정을 마쳤습니다" : id === "android-pkg" ? "설치했습니다" : "설치했습니다. 시작 메뉴에도 표시됩니다.") : "완료하지 못했습니다", code === 0 ? "g:check" : "g:cross")
+            toast.show(code === 0 ? (id === "android-init" ? "Android 설정을 마쳤습니다" : id === "android-pkg" ? "설치했습니다" : "설치했습니다. 시작 메뉴에도 표시됩니다.")
+                       : (id === "android-init" && code === 28 ? "저장 공간이 부족합니다. Android에는 약 1.5 GB가 필요합니다." : "완료하지 못했습니다"),
+                       code === 0 ? "g:check" : "g:cross")
             win.load()
         }
     }

@@ -192,17 +192,30 @@ def start_session(timeout=170):
     user 0 is ready" into its log when the user is unlocked: that is watched (a file read every 0.25 s) instead
     of asking Android with `waydroid prop get` every 1.5 s after a fixed 2 s wait."""
     logpath = os.path.join(CACHE, "session.log")
-    mark = None
+    mark, proc = None, None
     if not session_running():
-        os.makedirs(CACHE, exist_ok=True)
-        log = open(logpath, "ab")
-        mark = log.tell()
-        subprocess.Popen(["waydroid", "session", "start"], stdin=subprocess.DEVNULL, stdout=log, stderr=log,
-                         start_new_session=True)
-        log.close()
+        try:
+            os.makedirs(CACHE, exist_ok=True)
+            log = open(logpath, "ab")
+        except OSError:                 # home folder full or read-only: Android still starts, without the log
+            log = open(os.devnull, "ab")
+        else:
+            mark = log.tell()
+        try:
+            proc = subprocess.Popen(["waydroid", "session", "start"], stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                                    start_new_session=True)
+        except OSError:
+            return False
+        finally:
+            log.close()
     end = time.time() + timeout
     ask = time.time() + (5 if mark is not None else 0)     # the slow question: only as a fallback
     while time.time() < end:
+        # The session we started has ended already (the container did not come up, /var or the home folder is
+        # full, the image is broken): that is the answer. Waiting on took the whole 170 s, with the job lock
+        # held and nothing on the screen.
+        if proc is not None and proc.poll() is not None:
+            return False
         if mark is not None:
             try:
                 with open(logpath, "rb") as f:
@@ -512,10 +525,16 @@ def launch(pkg):
 
 
 def intent(action, uri):
-    if not ensure_up(progress=False):
-        return 1
-    spawn_supervisor()
-    _wd("app", "intent", action, uri, timeout=60)
+    # under the job lock like launch(): the supervisor holds it while it stops Android, and an intent ("앱 설정")
+    # or the full screen sent into the session that is going down showed nothing and left no supervisor
+    job = _lock("delay-android-job.lock")
+    try:
+        if not ensure_up(progress=False):
+            return 1
+        spawn_supervisor()
+        _wd("app", "intent", action, uri, timeout=60)
+    finally:
+        job.close()
     return 0
 
 
@@ -597,9 +616,13 @@ def remove(pkg):
 
 
 def full_ui():
-    if not ensure_up(progress=False):
-        return 1
-    spawn_supervisor()
+    job = _lock("delay-android-job.lock")
+    try:
+        if not ensure_up(progress=False):
+            return 1
+        spawn_supervisor()
+    finally:
+        job.close()
     return _wd("show-full-ui", timeout=60)[0]
 
 

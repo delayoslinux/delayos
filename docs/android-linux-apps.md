@@ -25,7 +25,13 @@ Files: `usr/bin/delay-android-app`, `usr/share/delayos/apps/android/{androidctl,
 
 Needs a kernel with binder (the DelayOS kernel has the Rust binder built in, `CONFIG_ANDROID_BINDER_IPC_RUST=y`).
 `delay-sys-helper android-init` is the old entry (Google apps, container enabled at boot) and is no longer used by
-anything; the new code uses `delay-android-helper`.
+anything; the new code uses `delay-android-helper`. Installations that were set up with the old entry still
+have the container enabled at boot: `delay-android-helper migrate` (pacman hook
+`76-delay-android-ondemand.hook`, at the next install or upgrade of delayos-apps) disables it once, keeps it
+when a user switched "Android 켜 두기" on, and never touches it again afterwards (stamp:
+`/var/lib/delayos/migrations/android-ondemand`). A running Android is not stopped by it.
+`delay-android-helper init` removes a cut-off `system.img` / `vendor.img` when the download or the extraction
+fails (exit code 28 when `/var/lib/waydroid` has less than 1.5 GB left), so "Android 설정" can simply be run again.
 
 ## 2. Apps of other distributions (Distrobox + Podman): Store > 다른 리눅스 앱
 
