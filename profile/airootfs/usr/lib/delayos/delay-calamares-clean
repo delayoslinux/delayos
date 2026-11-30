@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# delay-calamares-clean: run (as root) by the "DelayOS 설치" launcher just before Calamares starts.
+# An installation that ended without Calamares' own umount step (the installer was killed, crashed or
+# the session was logged out) left the new system mounted under /tmp/calamares-root-*, its swap file
+# active and its encrypted volume open. A second Calamares then saw the disk as busy and offered only
+# "수동 파티션 작업": no "디스크 지우기", "파티션 바꾸기" or "함께 설치" until the PC was restarted.
+# Live medium only (packages/delayos-live-only.list). Does nothing while a Calamares is running.
+set -u
+pgrep -x calamares >/dev/null 2>&1 && exit 0
+mapfile -t roots < <(findmnt -rno TARGET 2>/dev/null | grep -E '^/tmp/calamares-root-[^/]+$' | sort -u)
+for r in "${roots[@]}"; do
+  # swap files inside it (Calamares "파일로 스왑")
+  swapon --noheadings --raw --show=NAME 2>/dev/null | while read -r s; do
+    [[ $s == "$r"/* ]] && swapoff "$s" 2>/dev/null
+  done
+  # processes that still run inside it (gpg-agent of pacman-key, ...)
+  for p in /proc/[0-9]*; do
+    [[ $(readlink "$p/root" 2>/dev/null) == "$r" ]] && kill "${p#/proc/}" 2>/dev/null
+  done
+  umount -R "$r" 2>/dev/null || umount -R -l "$r" 2>/dev/null
+  rmdir "$r" 2>/dev/null
+  echo "delay-calamares-clean: unmounted $r"
+done
+# encrypted volumes Calamares opened (luks-<UUID>) that nothing uses any more
+for m in /dev/mapper/luks-*; do
+  [[ -b $m ]] || continue
+  findmnt -rno TARGET -S "$m" >/dev/null 2>&1 && continue
+  cryptsetup close "${m##*/}" 2>/dev/null && echo "delay-calamares-clean: closed ${m##*/}"
+done
+exit 0

@@ -17,3 +17,4 @@ etc/systemd/system/delay-autoinstall-finalize.service
 etc/xdg/autostart/org.delayos.AutoInstall.desktop
 usr/local/bin/delay-autoinstall
 usr/lib/delayos/autoinstall/
+usr/lib/delayos/delay-calamares-clean
