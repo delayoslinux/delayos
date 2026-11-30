@@ -109,7 +109,8 @@ cmd_status() {
     return 1
   fi
   echo "복구 파티션: $dev ($(( size / 1048576 )) MiB)${ver:+, 복구 환경 버전 $ver}"
-  echo "부팅 메뉴 항목 'DelayOS 복구': $([[ $entry == true ]] && echo 있음 || echo "없음 (sudo grub-mkconfig -o /boot/grub/grub.cfg)")"
+  # grub.cfg is readable by root only (0600): without root "없음" would be a wrong answer
+  [[ -r /boot/grub/grub.cfg ]] && echo "부팅 메뉴 항목 'DelayOS 복구': $([[ $entry == true ]] && echo 있음 || echo "없음 (sudo grub-mkconfig -o /boot/grub/grub.cfg)")"
   [[ -n $ok ]] && echo "부팅 실패 카운터: 연속 ${tries:-0}회 (3회면 복구 환경이 자동으로 시작됩니다)"
   [[ $next == recovery ]] && echo "다음 시작 때 복구 환경이 열립니다."
   return 0
