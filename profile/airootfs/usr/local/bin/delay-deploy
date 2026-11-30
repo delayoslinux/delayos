@@ -374,13 +374,24 @@ do_boot() { # ROOT set; $1 esp spec (mount point | device | "")  $2 bios disk ("
   # --- 4. initramfs
   step=$((step + 1)); msg "[$step/$total] initramfs 다시 만들기"
   if (( BOOT_INITRAMFS )); then
-    rrun mkinitcpio -P || warn "mkinitcpio가 오류를 보고했습니다 (fallback 이미지 등 일부가 빠졌을 수 있습니다)"
+    # every image at once (delay-initramfs-all, as the installer does): about half the time of mkinitcpio -P
+    if [[ -x $ROOT/usr/lib/delayos/delay-initramfs-all ]]; then rrun /usr/lib/delayos/delay-initramfs-all; else rrun mkinitcpio -P; fi \
+      || warn "mkinitcpio가 오류를 보고했습니다 (fallback 이미지 등 일부가 빠졌을 수 있습니다)"
     ls "$ROOT"/boot/initramfs-*.img >/dev/null 2>&1 || (( DRY )) || { warn "initramfs가 만들어지지 않았습니다"; rc=1; }
   else note "건너뜀"; fi
 
   # --- 5. boot menu
   step=$((step + 1)); msg "[$step/$total] 부팅 메뉴(grub.cfg) 다시 만들기"
-  rrun grub-mkconfig -o /boot/grub/grub.cfg || { warn "grub-mkconfig가 실패했습니다"; rc=1; }
+  # grub-btrfs prints English lines ("No snapshots found.", a request for a bug report) when there is
+  # no snapshot yet. That is normal here and does not belong in the Korean repair log.
+  if (( DRY )); then rrun grub-mkconfig -o /boot/grub/grub.cfg
+  else
+    mk_out=$(mktemp /tmp/delay-mkconfig.XXXXXX)
+    rrun grub-mkconfig -o /boot/grub/grub.cfg > "$mk_out" 2>&1; mk_rc=$?
+    grep -v -E '^(Detecting snapshots|No snapshots found|If you think an error has occurred|Unmount /tmp/grub-btrfs)' "$mk_out"
+    rm -f "$mk_out"
+    (( mk_rc == 0 )) || { warn "grub-mkconfig가 실패했습니다"; rc=1; }
+  fi
 
   # --- 6. firmware
   step=$((step + 1)); msg "[$step/$total] 펌웨어 부팅 순서"
@@ -657,7 +668,12 @@ re_install() { # $1 partition  $2 image dir  $3 format (1|0)  $4 root of the sys
   sb=$sysroot/usr/share/delayos/secureboot/general
   if [[ -f $sb/vmlinuz-linux-delayos.signed && -f $sb/vmlinuz-linux-delayos.sha256 ]]; then
     s=$(sha256sum "$k" | cut -d' ' -f1)
-    [[ $s == "$(cut -d' ' -f1 "$sb/vmlinuz-linux-delayos.sha256")" ]] && cp -f "$sb/vmlinuz-linux-delayos.signed" "$m/$RE_DIR/boot/vmlinuz.new"
+    if [[ $s == "$(cut -d' ' -f1 "$sb/vmlinuz-linux-delayos.sha256")" ]]; then
+      cp -f "$sb/vmlinuz-linux-delayos.signed" "$m/$RE_DIR/boot/vmlinuz.new"
+    else
+      # an image whose kernel is not the signed one: it starts only with Secure Boot off
+      warn "복구 환경의 커널($(basename "$k"))에 맞는 서명된 커널이 없어, Secure Boot를 켠 PC에서는 복구 환경이 시작되지 않습니다"
+    fi
   fi
   sync
   mv -f "$m/$RE_DIR/x86_64/airootfs.sfs.new" "$m/$RE_DIR/x86_64/airootfs.sfs"

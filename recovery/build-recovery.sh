@@ -30,7 +30,18 @@ command -v mkarchiso >/dev/null || die "archiso is not installed"
 for t in "${TOOLS[@]}"; do [[ -f $REPO/profile/airootfs/usr/local/bin/$t ]] || die "missing profile/airootfs/usr/local/bin/$t"; done
 
 # Nothing changed since the last build (same sources, same kernel package)? Keep the image.
-kver="$(pacman --config "$RE_PACMAN_CONF" -Sp --print-format '%n-%v' "$RE_KERNEL" 2>/dev/null | tail -n1 || true)"
+# The kernel is identified by the package FILE in the local (file://) repositories of the config:
+# "pacman -Sp" reads the sync database of the build host, which nobody refreshes, so it kept
+# reporting an old linux-delayos and a new kernel never rebuilt the image (the ISO of 2026.11.29
+# carried a 7.3.6-1 recovery kernel next to 7.3.6-3; under Secure Boot it then had no signed copy).
+kpkg="$(sed -n 's|^[[:space:]]*Server[[:space:]]*=[[:space:]]*file://||p' "$RE_PACMAN_CONF" | while read -r d; do
+          for f in "$d/$RE_KERNEL"-[0-9]*.pkg.tar.zst; do if [[ -f $f ]]; then echo "$f"; fi; done; done | sort -V | tail -n1 || true)"
+if [[ -n $kpkg ]]; then
+  kver="$(basename "$kpkg") $(sha256sum "$kpkg" | cut -d' ' -f1)"
+else
+  kver="$(pacman --config "$RE_PACMAN_CONF" -Sp --print-format '%n-%v' "$RE_KERNEL" 2>/dev/null | tail -n1 || true)"
+  [[ -n $kver ]] || kver="unknown-$(date +%s)"      # unknown kernel: never reuse an old image
+fi
 stamp="$( { find "$HERE" -type f -print0 | sort -z | xargs -0 sha256sum
             for t in "${TOOLS[@]}"; do sha256sum "$REPO/profile/airootfs/usr/local/bin/$t"; done
             echo "$RE_KERNEL $kver"; } | sed 's/\r$//' | sha256sum | cut -d' ' -f1)"

@@ -71,6 +71,9 @@ if search --no-floppy --fs-uuid --set=delay_re ${re_uuid} ; then
     set delay_boot_tries=0
     save_env --file "\${delay_env}" delay_next delay_re_action delay_boot_ok delay_boot_tries
     set default="delayos-recovery"
+    # the recovery environment cannot start (e.g. its kernel is not signed for Secure Boot):
+    # GRUB shows the error for 10 s, then starts DelayOS instead of waiting in the menu
+    set fallback="0"
     set timeout=0
   else
     if [ "\${delay_boot_ok}" = "0" ]; then
@@ -88,6 +91,7 @@ if search --no-floppy --fs-uuid --set=delay_re ${re_uuid} ; then
       set delay_boot_ok=1
       set delay_re_act=auto
       set default="delayos-recovery"
+      set fallback="0"
       set timeout=0
     else
       set delay_boot_ok=0

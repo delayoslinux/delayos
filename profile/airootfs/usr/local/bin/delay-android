@@ -3,7 +3,7 @@
 # multi-window mode so every Android app gets its own desktop window.
 set -u
 if [[ ! -d /var/lib/waydroid/images ]] || [[ -z "$(ls -A /var/lib/waydroid/images 2>/dev/null)" ]]; then
-  notify-send -a "Android apps" -i android "Setting up Android apps" "Downloading Android (about 900 MB). This happens once." 2>/dev/null
+  notify-send -a "Android 앱" -i delayos-android "Android 앱 준비 중" "Android를 내려받고 있습니다(약 900MB). 처음 한 번만 합니다." 2>/dev/null
   pkexec sh -c 'waydroid init -s GAPPS -f && systemctl enable --now waydroid-container.service' || exit 1
   waydroid prop set persist.waydroid.multi_windows true
   waydroid prop set persist.waydroid.cursor_on_subsurface true

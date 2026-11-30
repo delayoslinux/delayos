@@ -438,6 +438,48 @@ def bundled_isos():
     return []
 
 
+def iso_editions(iso):
+    """Editions ("home", "pro", or the image's own EDITIONID) of the install images of a Windows ISO
+    file, for the installer page: a bundled personal medium often holds one edition only, and the
+    page then offers just that one instead of a Home/Pro choice that install would ignore ("the
+    image is edition 'pro', not the requested 'home'"). Root only (loop mount); cached per file in
+    RUN. [] when unknown: the page keeps both choices."""
+    if os.geteuid() != 0 or not have("wimlib-imagex"):
+        return []
+    try:
+        st = os.stat(iso)
+    except OSError:
+        return []
+    cache = os.path.join(RUN, "editions-%s.json" % hashlib.sha1(("%s|%d|%d" % (iso, st.st_size, int(st.st_mtime))).encode()).hexdigest()[:16])
+    try:
+        with open(cache) as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        pass
+    eds = []
+    try:
+        with IsoSource(iso) as im:
+            inst = next((p for p in (find_ci(im, "sources/install.wim"), find_ci(im, "sources/install.esd"),
+                                     find_ci(im, "sources/install.swm")) if p), None)
+            if inst:
+                names = {v: k for k, v in EDITION_IDS.items()}
+                for i in wim_images(inst):
+                    e = i["edition"] or i.get("flags", "")
+                    e = names.get(e, e.lower())
+                    if e and e not in eds:
+                        eds.append(e)
+    except Exception as e:  # noqa: probing must never break the installer page
+        log("editions of %s: not read (%s)" % (iso, e))
+        return []
+    try:
+        os.makedirs(RUN, exist_ok=True)
+        with open(cache, "w") as fh:
+            json.dump(eds, fh)
+    except OSError:
+        pass
+    return eds
+
+
 def facts():
     live_src = ""
     rc, out = run(["findmnt", "-no", "SOURCE", "/run/archiso/bootmnt"], quiet=True)
@@ -467,7 +509,8 @@ def facts():
     # "bundled", the installer page preselects it (no download)
     for iso in reversed(bundled_isos()):
         try:
-            media.insert(0, {"path": iso, "label": os.path.basename(iso), "size_gb": round(os.path.getsize(iso) / GIB, 1), "source": "bundled"})
+            media.insert(0, {"path": iso, "label": os.path.basename(iso), "size_gb": round(os.path.getsize(iso) / GIB, 1), "source": "bundled",
+                             "editions": iso_editions(iso)})
         except OSError:
             pass
     t = tpm_facts()

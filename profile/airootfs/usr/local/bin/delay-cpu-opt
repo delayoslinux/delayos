@@ -61,17 +61,49 @@ fail() { printf 'error: %s\n' "$*" >&2; }
 need_root() { [[ $EUID -eq 0 ]] || { fail "root 권한이 필요합니다"; exit 1; }; }
 
 # ------------------------------------------------------------------ CPU level
-isa_supported() { "$LD_SO" --help 2>/dev/null | grep -q "x86-64-$1 (supported, searched)"; }
+# The read-only paths (status, detect: the Settings app calls "status --json" every time its page
+# opens) run no pacman and no awk: one "pacman -Qq" reads the whole local database (40 ms in a VM,
+# seconds with a cold disk cache), and status used to run four of them.
+LD_HELP=""
+isa_supported() {
+  [[ -n $LD_HELP ]] || LD_HELP=$("$LD_SO" --help 2>/dev/null)
+  [[ $LD_HELP == *"x86-64-$1 (supported, searched)"* ]]
+}
 
-cpu_field() { awk -F': *' -v k="$1" '$1 ~ "^"k"[ \t]*$" {print $2; exit}' /proc/cpuinfo; }
+# the first processor block of /proc/cpuinfo: CPU_VENDOR, CPU_FAMILY, CPU_MODEL
+CPU_VENDOR="" CPU_FAMILY="" CPU_MODEL=""
+read_cpuinfo() {
+  [[ -n $CPU_VENDOR ]] && return 0
+  local k v
+  while IFS=: read -r k v; do
+    [[ -z $k ]] && break
+    k=${k%"${k##*[![:space:]]}"}; v=${v# }
+    case $k in vendor_id) CPU_VENDOR=$v ;; 'cpu family') CPU_FAMILY=$v ;; 'model name') CPU_MODEL=$v ;; esac
+  done < /proc/cpuinfo
+}
+cpu_field() {
+  read_cpuinfo
+  case $1 in vendor_id) echo "$CPU_VENDOR" ;; 'cpu family') echo "$CPU_FAMILY" ;; 'model name') echo "$CPU_MODEL" ;; esac
+}
+
+# installed? (exact package name) from pacman's local database directory, without starting pacman
+pkg_installed() {
+  local d
+  for d in /var/lib/pacman/local/"$1"-*; do
+    [[ -e $d/desc ]] || continue
+    # name-version-release: the name is everything before the last two "-" fields
+    d=${d##*/}; d=${d%-*}; d=${d%-*}
+    [[ $d == "$1" ]] && return 0
+  done
+  return 1
+}
 
 detect_level() {
   # Zen 4 / Zen 5: AMD family 25 or 26 with AVX-512 (Zen 3 is family 25 too, but has no AVX-512).
   # CachyOS asks gcc -march=native for this; DelayOS has to work without a compiler.
-  local vendor family
-  vendor=$(cpu_field vendor_id); family=$(cpu_field 'cpu family')
+  read_cpuinfo
   if isa_supported v4; then
-    if [[ $vendor == AuthenticAMD && ( $family == 25 || $family == 26 ) ]]; then echo znver4; else echo v4; fi
+    if [[ $CPU_VENDOR == AuthenticAMD && ( $CPU_FAMILY == 25 || $CPU_FAMILY == 26 ) ]]; then echo znver4; else echo v4; fi
   elif isa_supported v3; then
     echo v3
   else
@@ -89,8 +121,19 @@ target_level() {
 }
 
 level_block() { sed -n "/^$BEGIN\$/,/^$END\$/p" "$CONF" 2>/dev/null; }
-enabled_level()  { level_block | sed -n 's/^\[\(cachyos\|delayos\)-\(v3\|v4\|znver4\)\]$/\2/p' | head -n1; }
-enabled_source() { level_block | sed -n 's/^\[\(cachyos\|delayos\)-\(v3\|v4\|znver4\)\]$/\1/p' | head -n1; }
+# "<source> <level>" of the first [cachyos-*]/[delayos-*] section inside the level block (bash only)
+enabled_pair() {
+  local l in=0
+  [[ -r $CONF ]] || return 0
+  while IFS= read -r l; do
+    if [[ $l == "$BEGIN" ]]; then in=1
+    elif [[ $l == "$END" ]]; then in=0
+    elif (( in )) && [[ $l =~ ^\[(cachyos|delayos)-(v3|v4|znver4)\]$ ]]; then echo "${BASH_REMATCH[1]} ${BASH_REMATCH[2]}"; return 0
+    fi
+  done < "$CONF"
+}
+enabled_level()  { local p; p=$(enabled_pair); echo "${p#* }"; }
+enabled_source() { local p; p=$(enabled_pair); echo "${p% *}"; }
 
 # whose packages: --source, else what is enabled, else what was asked for before, else delayos
 SOURCE=""
@@ -441,8 +484,8 @@ do_disable() {
   fi
   wait_lock || { fail "다른 패키지 작업이 실행 중입니다"; exit 1; }
   local k have_opt=0
-  for k in "${OPT_KERNELS[@]}"; do pacman -Qq "$k" 2>/dev/null | grep -qx "$k" && have_opt=1; done
-  if (( have_opt )) && pacman -Qq linux-delayos >/dev/null 2>&1; then
+  for k in "${OPT_KERNELS[@]}"; do pkg_installed "$k" && have_opt=1; done
+  if (( have_opt )) && pkg_installed linux-delayos; then
     do_kernel_remove || true
   fi
   strip_block; set_arch auto
@@ -522,12 +565,12 @@ do_kernel_install() {
 
 do_kernel_remove() {
   need_root
-  pacman -Qq linux-delayos >/dev/null 2>&1 || { fail "linux-delayos가 설치되어 있지 않아 다른 커널을 지우지 않습니다"; return 1; }
+  pkg_installed linux-delayos || { fail "linux-delayos가 설치되어 있지 않아 다른 커널을 지우지 않습니다"; return 1; }
   grub_default_kernel linux-delayos
   local rm=() p
   for p in "${OPT_KERNELS[@]}"; do
-    pacman -Qq "$p-headers" 2>/dev/null | grep -qx "$p-headers" && rm+=("$p-headers")
-    pacman -Qq "$p" 2>/dev/null | grep -qx "$p" && rm+=("$p")
+    pkg_installed "$p-headers" && rm+=("$p-headers")
+    pkg_installed "$p" && rm+=("$p")
   done
   (( ${#rm[@]} )) && { "${PACMAN[@]}" -Rns "${rm[@]}" || return 1; }
   grub_default_kernel linux-delayos
@@ -537,23 +580,24 @@ do_kernel_remove() {
 # ------------------------------------------------------------------ status
 do_status() {
   local det en src pend=false kern="" k model base=false
-  det=$(detect_level); en=$(enabled_level); src=$(enabled_source)
+  local pair; det=$(detect_level); pair=$(enabled_pair); en=${pair#* }; src=${pair% *}
   [[ -e $VARDIR/pending ]] && pend=true
   grep -q "^$BASE_BEGIN\$" "$CONF" 2>/dev/null && base=true
-  for k in "${OPT_KERNELS[@]}"; do pacman -Qq "$k" 2>/dev/null | grep -qx "$k" && kern=$k; done
-  model=$(cpu_field 'model name')
-  local localk=false; ls "$LOCAL_KERNEL_DIR"/linux-delayos-v3-[0-9]*.pkg.tar.zst >/dev/null 2>&1 && localk=true
+  for k in "${OPT_KERNELS[@]}"; do pkg_installed "$k" && kern=$k; done
+  read_cpuinfo; model=$CPU_MODEL
+  local localk=false; compgen -G "$LOCAL_KERNEL_DIR/linux-delayos-v3-[0-9]*.pkg.tar.zst" >/dev/null && localk=true
+  local running; running=$(</proc/sys/kernel/osrelease)
   local sb=false; sb_signed_boot && sb=true
   if [[ ${1:-} == --json ]]; then
     printf '{"cpu":"%s","level":"%s","enabled":"%s","source":"%s","baseRepo":%s,"pending":%s,"kernel":"%s","running":"%s","localKernel":%s,"signedBoot":%s}\n' \
-      "${model//\"/}" "$det" "$en" "$src" "$base" "$pend" "$kern" "$(uname -r)" "$localk" "$sb"
+      "${model//\"/}" "$det" "$en" "$src" "$base" "$pend" "$kern" "$running" "$localk" "$sb"
   else
     echo "CPU:            $model"
     echo "지원 수준:      $det"
     echo "DelayOS 저장소: $([[ $base == true ]] && echo 사용 || echo "설정 안 됨")"
     if [[ -n $en ]]; then echo "최적화 저장소:  $src-$en"; else echo "최적화 저장소:  꺼짐 (Arch 기본 패키지)"; fi
     echo "첫 부팅 대기:   $pend"
-    echo "최적화 커널:    ${kern:-없음}  (실행 중: $(uname -r))"
+    echo "최적화 커널:    ${kern:-없음}  (실행 중: $running)"
   fi
 }
 

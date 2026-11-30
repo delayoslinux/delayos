@@ -426,6 +426,20 @@ if [[ ${DELAYOS_RECOVERY:-1} == 1 ]]; then
   sed "s|@LOCALREPO@|$LOCALREPO|" "$HERE/profile/pacman.conf" > "$WORK/recovery-pacman.conf"
   if RE_WORK="$WORK/recovery" RE_PACMAN_CONF="$WORK/recovery-pacman.conf" \
      bash "$HERE/recovery/build-recovery.sh" "$WORK/recovery/image"; then
+    # The recovery partition boots under Secure Boot only with the signed copy of THIS build's
+    # kernel image: delay-deploy takes vmlinuz-linux-delayos.signed when the SHA-256 of the
+    # recovery kernel matches, else it installs the unsigned one ("잘못된 shim 로더 서명").
+    re_k=$(ls "$WORK/recovery/image/delayos-re/boot/x86_64"/vmlinuz-* 2>/dev/null | head -n1)
+    KPKG=$(ls "$KDIR"/linux-delayos-[0-9]*.pkg.tar.zst | head -n1)
+    k_sum=$(bsdtar -xOf "$KPKG" 'usr/lib/modules/*/vmlinuz' | sha256sum | cut -d' ' -f1)
+    if [[ -z $re_k || $(sha256sum "$re_k" | cut -d' ' -f1) != "$k_sum" ]]; then
+      log "The recovery kernel is not the kernel of this build: rebuilding the recovery environment"
+      RE_WORK="$WORK/recovery" RE_PACMAN_CONF="$WORK/recovery-pacman.conf" DELAYOS_RE_REBUILD=1 \
+        bash "$HERE/recovery/build-recovery.sh" "$WORK/recovery/image" || die "the recovery environment failed to build"
+      re_k=$(ls "$WORK/recovery/image/delayos-re/boot/x86_64"/vmlinuz-* 2>/dev/null | head -n1)
+      [[ -n $re_k && $(sha256sum "$re_k" | cut -d' ' -f1) == "$k_sum" ]] \
+        || die "the recovery environment does not carry $(basename "$KPKG") (it would not boot with Secure Boot)"
+    fi
     # About 400 MB that do not compress: on the medium next to the live image (/delayos/recovery,
     # put there after mkarchiso), not inside airootfs.sfs, which must stay under 4 GiB. The live
     # system reaches it through this link; the installer replaces the link in the new system with

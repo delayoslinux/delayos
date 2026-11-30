@@ -41,6 +41,24 @@ Rectangle {
         if (isoField.text.trim() === "") isoField.text = bundledIso
     }
     onBundledIsoChanged: applyBundled()
+    // editions of the bundled ISO's install images (probe: "editions"; [] = not known). When that ISO
+    // is the one used, only its editions are offered: a Home/Pro choice it cannot honour was ignored.
+    readonly property var bundledEditions: {
+        if (known && f.win_media !== undefined)
+            for (var i = 0; i < f.win_media.length; i++)
+                if (f.win_media[i].source === "bundled" && f.win_media[i].editions !== undefined) return f.win_media[i].editions
+        return []
+    }
+    readonly property var editionChoices: {
+        var all = [ { key: "home", title: "Windows 11 Home" }, { key: "pro", title: "Windows 11 Pro" } ]
+        if (bundledIso === "" || bundledEditions.length === 0 || !isoField || isoField.text.trim() !== bundledIso) return all
+        var r = all.filter(function (e) { return bundledEditions.indexOf(e.key) >= 0 })
+        return r.length > 0 ? r : all
+    }
+    onEditionChoicesChanged: {
+        for (var i = 0; i < editionChoices.length; i++) if (editionChoices[i].key === edition) return
+        edition = editionChoices[0].key
+    }
     readonly property int stageGb: known ? f.stage_gb : 10
     readonly property int minRootGb: known ? f.min_root_gb : 20
     readonly property real bestDisk: {
@@ -266,7 +284,7 @@ Rectangle {
                     spacing: 12
                     Text { width: 150; text: "Windows 에디션"; color: ts.text1; font.family: ts.font; font.pixelSize: 13; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
                     Repeater {
-                        model: [ { key: "home", title: "Windows 11 Home" }, { key: "pro", title: "Windows 11 Pro" } ]
+                        model: page.editionChoices
                         Rectangle {
                             width: edText.implicitWidth + 44; height: 32; radius: 8
                             color: ts.card
