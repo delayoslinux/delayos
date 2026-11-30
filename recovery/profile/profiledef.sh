@@ -26,4 +26,5 @@ file_permissions=(
   ["/usr/local/bin/delay-deploy"]="0:0:755"
   ["/usr/local/bin/delay-snapshot"]="0:0:755"
   ["/usr/local/bin/delay-recovery-ctl"]="0:0:755"
+  ["/usr/local/bin/delay-sysfiles"]="0:0:755"
 )
