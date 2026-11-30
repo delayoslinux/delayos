@@ -15,8 +15,8 @@ import re
 import sys
 import tempfile
 
-from PySide6.QtCore import QObject, Slot, Signal, Property, QProcess, QProcessEnvironment, QTimer, ClassInfo
-from PySide6.QtDBus import QDBusConnection, QDBusInterface, QDBusMessage
+from PySide6.QtCore import QObject, Slot, Signal, Property, QProcess, QTimer, ClassInfo
+from PySide6.QtDBus import QDBusConnection, QDBusInterface
 
 TOAST_CAPTION = "delay-mac-toast"
 SCRIPT = r"""

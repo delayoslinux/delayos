@@ -26,11 +26,33 @@ case "${f,,}" in
     mkdir -p "$prefix"
     ui || note "Windows Engine" wine "$name 여는 중..." "처음 한 번은 시간이 걸릴 수 있습니다."
     export WINEPREFIX="$prefix" WINEDEBUG=-all WINEFSYNC=1 DXVK_LOG_LEVEL=none
-    # Prefer Valve's Proton-based runtime (umu) when available: DXVK/VKD3D included
+    # Prefer Valve's Proton-based runtime (umu) when available: DXVK/VKD3D included.
+    # A Proton that is installed system-wide is used as it is (DelayOS's own, then CachyOS's); otherwise umu
+    # takes GE-Proton. umu also needs its Steam Runtime. Both are downloads (about 2.3 GB the first time):
+    # without the internet and without them umu stopped with "PROTONPATH not set" and the file did not open
+    # at all, although Wine, wine-mono and wine-gecko are installed. Then plain Wine opens it.
     if command -v umu-run >/dev/null; then
-      exec env GAMEID=0 PROTONPATH=GE-Proton umu-run "$f"
+      data=${XDG_DATA_HOME:-$HOME/.local/share}
+      proton=GE-Proton
+      for d in /usr/share/steam/compatibilitytools.d/{proton-delayos,proton-cachyos-slr,proton-cachyos}; do
+        [[ -x $d/proton ]] && { proton=$d; break; }
+      done
+      ready=0
+      if compgen -G "$data/umu/steamrt*/_v2-entry-point" >/dev/null; then
+        [[ $proton == /* ]] && ready=1
+        compgen -G "$data/Steam/compatibilitytools.d/GE-Proton*/proton" >/dev/null && ready=1
+      fi
+      if (( ready )) || ! command -v wine >/dev/null || getent ahosts api.github.com >/dev/null 2>&1; then
+        exec env GAMEID=0 PROTONPATH="$proton" umu-run "$f"
+      fi
     fi
-    [[ -f "$prefix/.delay-dxvk" ]] || { winetricks -q dxvk vkd3d >/dev/null 2>&1; touch "$prefix/.delay-dxvk"; }
+    # A prefix that Proton made (umu) links its DLLs into that Proton build; plain Wine cannot start in it
+    # ("could not load kernel32.dll"): Wine gets a prefix of its own next to it.
+    if [[ -e $prefix/config_info || -e $prefix/tracked_files ]]; then
+      prefix="$prefix-wine"; mkdir -p "$prefix"; export WINEPREFIX="$prefix"
+    fi
+    # DXVK/VKD3D come from the internet (winetricks): remembered only when that worked, so it is tried again
+    if [[ ! -f "$prefix/.delay-dxvk" ]] && winetricks -q dxvk vkd3d >/dev/null 2>&1; then touch "$prefix/.delay-dxvk"; fi
     case "${f,,}" in
       *.msi) exec gamemoderun wine msiexec /i "$f" ;;
       *)     exec gamemoderun wine "$f" ;;
