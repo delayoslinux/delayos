@@ -56,6 +56,15 @@ Window {
     // desktop notification for long jobs (설정 › 알림), only when the window is not in front
     function notify(text) { if ((st.opts || {}).notify !== "0" && !app.active) sys.detach(["notify-send", "-a", "DelayStrap", "-i", "delayos-delaystrap", "DelayStrap", text]) }
 
+    // libflatpak's own (English) error, said in Korean for the two causes a person can do something about:
+    // Flathub cannot be reached, and the disk is full. Anything else is shown as it came.
+    function installWhy(msg) {
+        var m = String(msg || "")
+        if (/no space left|not enough (disk )?space|insufficient space/i.test(m)) return "저장 공간이 부족합니다. Sober에는 약 2GB가 필요합니다."
+        if (/could ?n[o']t resolve|could ?n[o']t connect|connection (refused|timed out|reset)|timed out|timeout|network is unreachable|name or service not known|temporary failure in name resolution|no route to host|while fetching|unable to load summary|failed to connect/i.test(m))
+            return "Flathub에 연결하지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도하세요."
+        return ""
+    }
     // Sober from Flathub: the Store's installer (libflatpak, real progress), system installation like the Store
     function installSober() { job = "install"; frac = 0; line = "준비 중…"; installer.install("sober", "flathub", "org.vinegarhq.Sober") }
     function updateSober() { job = "update"; frac = -1; line = "업데이트를 확인하는 중…"
@@ -97,9 +106,9 @@ Window {
             app.load(function() {
                 app.notify(ok ? "Sober를 설치했습니다" : "Sober를 설치하지 못했습니다")
                 if (ok) { toast.show("Sober를 설치했습니다", "g:check"); if (app.playAfterInstall) { app.playAfterInstall = false; app.play(app.pendingUri) } }
-                else toast.show("설치하지 못했습니다", "g:cross")
+                else toast.show(app.installWhy(msg) || "설치하지 못했습니다", "g:cross")
             })
-            if (!ok) app.line = msg
+            if (!ok) app.line = app.installWhy(msg) || msg
         }
     }
 

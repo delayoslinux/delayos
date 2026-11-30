@@ -562,10 +562,11 @@ def main(argv):
         return 2
     c, a = argv[0], argv[1:]
     if c in ("install", "install-file", "remove") and a:
+        global _JOB_LOCK
         try:
-            lock = _job_lock()      # kept until the process ends
+            _JOB_LOCK = _job_lock()     # kept until the process ends
         except OSError:
-            lock = None             # home folder full or read-only: the command itself reports it
+            _JOB_LOCK = None            # home folder full or read-only: the command itself reports it
     if c == "install" and len(a) == 2:
         return install(a[0], a[1])
     if c == "install-file" and a:

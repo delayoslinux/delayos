@@ -39,7 +39,7 @@ C=${XDG_CONFIG_HOME:-$HOME/.config}/delaystrap
 # launch.conf (written by the window, dsback.py OPT_DEFAULTS); values are [A-Za-z0-9,_-] only
 vsync=0 gamescope=0 cpus='' mem='' kill=0 nvframes=1 nvthreaded=''
 if [[ -r $C/launch.conf ]]; then
-  while IFS='=' read -r k v; do
+  while IFS='=' read -r k v || [[ -n $k ]]; do    # also a last line without a line end (launch.c reads it too)
     [[ $v =~ ^[A-Za-z0-9,_-]*$ ]] || continue     # as launch.c: a hand-edited bad value is ignored, not passed on
     case $k in
       vsync) vsync=$v ;; gamescope) gamescope=$v ;; cpus) cpus=$v ;; mem) mem=$v ;; kill) kill=$v ;;
