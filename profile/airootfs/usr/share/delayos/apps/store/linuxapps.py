@@ -419,6 +419,10 @@ def install_file(distro, path):
         return 2
     if not _ensure_box(distro, d):
         return 1
+    # the container sees the home folder at the same path; anything else (a USB stick under /run/media, /tmp)
+    # only through the host's root, which distrobox mounts at /run/host
+    if not (path + "/").startswith(os.path.realpath(HOME) + "/") and not (path + "/").startswith(HOME + "/"):
+        path = "/run/host" + path
     if d["pm"] == "apt":
         rc, o = run(_enter(d["box"], "dpkg-deb", "-f", path, "Package"), 30)
     else:
@@ -433,7 +437,9 @@ def install_file(distro, path):
 def remove_box(distro):
     d = DISTROS[distro]
     run(["distrobox", "rm", "-f", d["box"]], 120)
-    run(["podman", "rmi", "-f", d["image"]], 120)
+    # without -f: "rmi -f" also deletes every other container made from the same image (the person's own
+    # `distrobox create --image debian:stable` box went with the last DelayOS Debian app); in use = kept
+    run(["podman", "rmi", d["image"]], 120)
     s = load()
     s.pop(distro, None)
     save(s)
