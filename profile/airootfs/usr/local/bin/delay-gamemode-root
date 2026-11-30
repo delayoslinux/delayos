@@ -225,18 +225,38 @@ svc_resume() { # timers and irqbalance come back (one systemctl); packagekit and
 # not when gamemoded itself dies (killed, crashed, restarted with the session): the flag then stayed
 # until the next boot and kept the CPU boost and the paused timers and irqbalance forever, even after
 # the toggle was switched off. A flag whose gamemoded is gone counts as no game.
+# Two people logged in (user switching): the toggle and the game flag are kept per user ("toggle.UID",
+# "game.UID"). With one flag for all, the second person's login (the top-bar pill asks for the status and
+# found a toggle without a state file of its own) or their game ending took the boost and the paused
+# timers away from the first person, whose pill still said on. The boost goes when the last one is gone.
 game_running() {
-  [[ -e $RUN/game ]] || return 1
-  local p='' c=''; { read -r p < "$RUN/game"; } 2>/dev/null
-  [[ $p =~ ^[0-9]+$ ]] || return 0            # no pid recorded: trust the flag
-  { read -r c < "/proc/$p/comm"; } 2>/dev/null
-  [[ $c == gamemoded ]] && return 0
-  rm -f "$RUN/game"; return 1
+  local f p c
+  for f in "$RUN"/game.* "$RUN/game"; do
+    [[ -e $f ]] || continue
+    p='' c=''; { read -r p < "$f"; } 2>/dev/null
+    [[ $p =~ ^[0-9]+$ ]] || return 0            # no pid recorded: trust the flag
+    { read -r c < "/proc/$p/comm"; } 2>/dev/null
+    [[ $c == gamemoded ]] && return 0
+    rm -f "$f"
+  done
+  return 1
 }
+# a toggle counts while its owner's session has gaming mode on (delay-gamemode's state file in the
+# session's runtime directory, which goes away with the session)
+toggle_on() {
+  local f
+  for f in "$RUN"/toggle.*; do
+    [[ -e $f ]] || continue
+    [[ -e /run/user/${f##*.}/delay-gaming ]] && return 0
+    rm -f "$f"
+  done
+  return 1
+}
+ME=${SUDO_UID:-0}
 
 case "${1:-}" in
   on)
-    : > "$RUN/toggle"
+    : > "$RUN/toggle.$ME"
     # The units are stopped (and started again below) side by side with the boost, and the helper does not
     # wait for systemctl: the job keeps the lock (fd 9), so the next on/off/game hook still comes after it.
     # The switch returns when the CPU, GPU and scheduler are set (was +10 ms of systemctl at each end).
@@ -247,17 +267,17 @@ case "${1:-}" in
     sync </dev/null >/dev/null 2>&1 9>&- &   # without the lock fd
     ;;
   off)
-    rm -f "$RUN/toggle"
-    game_running || { svc_resume & boost_off; }
+    rm -f "$RUN/toggle.$ME" "$RUN/toggle"      # ("toggle": written by the version before)
+    toggle_on || game_running || { svc_resume & boost_off; }
     ;;
   # A game started with GameMode (delay-game, gamemoderun) pauses the same background work as the
   # toggle: before, only the top-bar button did, so a game started without it could meet fstrim, a
   # snapshot or updatedb. gamemoded runs these hooks in the background, so the game does not wait.
   # the gamemoded of the user who ran sudo (the hook's caller); one pgrep, the hook runs in the background
-  game-start) pgrep -o -u "${SUDO_UID:-0}" -x gamemoded > "$RUN/game" 2>/dev/null; svc_pause & boost_on ;;
-  game-end)   rm -f "$RUN/game"; [[ -e $RUN/toggle ]] || { svc_resume & boost_off; } ;;
+  game-start) pgrep -o -u "$ME" -x gamemoded > "$RUN/game.$ME" 2>/dev/null; svc_pause & boost_on ;;
+  game-end)   rm -f "$RUN/game.$ME" "$RUN/game"; game_running || toggle_on || { svc_resume & boost_off; } ;;
   status)
-    echo "toggle: $([[ -e $RUN/toggle ]] && echo on || echo off)   game: $([[ -e $RUN/game ]] && echo on || echo off)   boost: $([[ -e $RUN/boost ]] && echo on || echo off)"
+    echo "toggle: $(compgen -G "$RUN/toggle*" >/dev/null && echo on || echo off)   game: $(compgen -G "$RUN/game*" >/dev/null && echo on || echo off)   boost: $([[ -e $RUN/boost ]] && echo on || echo off)"
     [[ -s $SAVE ]] && { echo "restored on off:"; sed 's/^/  /' "$SAVE"; }
     [[ -s $RUN/profile ]] && echo "  power profile: $(<"$RUN/profile")"
     [[ -s $RUN/scx ]] && echo "  scheduler: $(<"$RUN/scx")"

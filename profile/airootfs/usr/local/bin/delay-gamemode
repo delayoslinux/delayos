@@ -291,9 +291,11 @@ case "${1:-toggle}" in
       # The session ended while gaming mode was on (log out, crash): $XDG_RUNTIME_DIR went with it, but the
       # root helper still holds the boost and the paused timers. The pill asks for the status at login.
       # The same for a game flag whose gamemoded is gone (the helper checks it again under its lock).
-      g=/run/delay-gamemode/game p='' c=''
+      # Only this user's own flags (toggle.UID, game.UID; without the UID: from the version before): with
+      # two people logged in, the other one's gaming mode is not ours to end.
+      g=/run/delay-gamemode/game.$UID p='' c=''; [[ -e $g ]] || g=/run/delay-gamemode/game
       [[ -e $g ]] && { read -r p < "$g"; [[ $p =~ ^[0-9]+$ ]] && read -r c < "/proc/$p/comm"; } 2>/dev/null
-      if [[ -e /run/delay-gamemode/toggle || ( -n $p && $c != gamemoded ) ]]; then
+      if [[ -e /run/delay-gamemode/toggle.$UID || -e /run/delay-gamemode/toggle || ( -n $p && $c != gamemoded ) ]]; then
         sudo -n /usr/local/bin/delay-gamemode-root off </dev/null >/dev/null 2>&1 &
       fi
     fi ;;
