@@ -200,6 +200,20 @@ svc_resume() { # timers and irqbalance come back (one systemctl); packagekit and
   rm -f "$RUN/services"
 }
 
+# The game flag holds the pid of the gamemoded that ran the start hook. gamemoded sends game-end when
+# the last game leaves, also after a crash of the game (its reaper notices within a few seconds), but
+# not when gamemoded itself dies (killed, crashed, restarted with the session): the flag then stayed
+# until the next boot and kept the CPU boost and the paused timers and irqbalance forever, even after
+# the toggle was switched off. A flag whose gamemoded is gone counts as no game.
+game_running() {
+  [[ -e $RUN/game ]] || return 1
+  local p='' c=''; { read -r p < "$RUN/game"; } 2>/dev/null
+  [[ $p =~ ^[0-9]+$ ]] || return 0            # no pid recorded: trust the flag
+  { read -r c < "/proc/$p/comm"; } 2>/dev/null
+  [[ $c == gamemoded ]] && return 0
+  rm -f "$RUN/game"; return 1
+}
+
 case "${1:-}" in
   on)
     : > "$RUN/toggle"
@@ -211,12 +225,13 @@ case "${1:-}" in
     ;;
   off)
     rm -f "$RUN/toggle"
-    [[ -e $RUN/game ]] || { svc_resume & boost_off; wait; }
+    game_running || { svc_resume & boost_off; wait; }
     ;;
   # A game started with GameMode (delay-game, gamemoderun) pauses the same background work as the
   # toggle: before, only the top-bar button did, so a game started without it could meet fstrim, a
   # snapshot or updatedb. gamemoded runs these hooks in the background, so the game does not wait.
-  game-start) : > "$RUN/game"; svc_pause & boost_on; wait ;;
+  # the gamemoded of the user who ran sudo (the hook's caller); one pgrep, the hook runs in the background
+  game-start) pgrep -o -u "${SUDO_UID:-0}" -x gamemoded > "$RUN/game" 2>/dev/null; svc_pause & boost_on; wait ;;
   game-end)   rm -f "$RUN/game"; [[ -e $RUN/toggle ]] || { svc_resume & boost_off; wait; } ;;
   status)
     echo "toggle: $([[ -e $RUN/toggle ]] && echo on || echo off)   game: $([[ -e $RUN/game ]] && echo on || echo off)   boost: $([[ -e $RUN/boost ]] && echo on || echo off)"

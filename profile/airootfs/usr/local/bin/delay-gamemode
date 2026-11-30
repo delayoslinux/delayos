@@ -96,7 +96,7 @@ anim_restore() { # $1 = saved state
 }
 
 # gaming.conf key, last line wins (audio_quantum=, mouse_flat=)
-opt() { [[ -r $OPTS ]] && awk -F= -v k="$1" '$1 == k { v = $2 } END { print v }' "$OPTS"; }
+opt() { [[ -r $OPTS ]] && awk -F= -v k="$1" '{ sub(/\r$/, "") } $1 == k { v = $2 } END { print v }' "$OPTS"; }
 
 # Audio: PipeWire's graph quantum while gaming (docs/latency.md). Games through pipewire-pulse ask for
 # 10 to 40 ms buffers and the graph follows the largest request; 256 frames at 48 kHz is 5.3 ms of
@@ -140,7 +140,14 @@ mouse_restore() { # $1 = saved state
 }
 
 # the top-bar pill (org.delayos.gamingtoggle) re-reads the state at once
-pill_refresh() { /usr/local/bin/delay-shell-activate gaming-changed >/dev/null 2>&1 & }
+# (9>&-: the background job must not keep the on/off lock below)
+pill_refresh() { /usr/local/bin/delay-shell-activate gaming-changed >/dev/null 2>&1 9>&- & }
+
+# One switch at a time. Meta+G pressed twice quickly ran "on" and "off" side by side: "off" read the
+# state file before "on" had written into it and removed it, then the rest of "on" wrote into a new
+# one: the pill said 켜짐 while the root helper, the effects and the audio were back to normal.
+# The second press now waits for the first (a few hundred ms) and then sees its result.
+switch_lock() { exec 9>"$STATE.lock"; flock 9; }
 
 # on / off: the state file changes first and the pill is told at once, so the button answers a key press
 # (Meta+G) as fast as a click. The slow parts (root helper, KWin effects, indexer) do not depend on each
@@ -164,7 +171,7 @@ on() {
   mouse_flat &
   pkill -STOP -x DiscoverNotifier 2>/dev/null
   wait
-  notify-send -a "게이밍" -i input-gaming "게이밍 모드 켜짐" "CPU와 GPU를 최고 성능으로 두고, 화면 효과와 백그라운드 작업을 잠시 멈췄어요." >/dev/null 2>&1 &
+  notify-send -a "게이밍" -i input-gaming "게이밍 모드 켜짐" "CPU와 GPU를 최고 성능으로 두고, 화면 효과와 백그라운드 작업을 잠시 멈췄어요." >/dev/null 2>&1 9>&- &
 }
 
 off() {
@@ -187,9 +194,9 @@ off() {
   mouse_restore "$saved" &
   pkill -CONT -x DiscoverNotifier 2>/dev/null
   wait
-  notify-send -a "게이밍" -i input-gaming "게이밍 모드 꺼짐" "전원 모드와 화면 효과를 원래대로 되돌렸어요." >/dev/null 2>&1 &
+  notify-send -a "게이밍" -i input-gaming "게이밍 모드 꺼짐" "전원 모드와 화면 효과를 원래대로 되돌렸어요." >/dev/null 2>&1 9>&- &
 }
-opt_get() { sed -n "s/^$1=//p" "$OPTS" 2>/dev/null | tail -n1; }
+opt_get() { sed -n "s/\r$//; s/^$1=//p" "$OPTS" 2>/dev/null | tail -n1; }
 opt_set() {
   mkdir -p "$(dirname "$OPTS")"; touch "$OPTS"
   if grep -q "^$1=" "$OPTS"; then sed -i "s|^$1=.*|$1=$2|" "$OPTS"; else echo "$1=$2" >> "$OPTS"; fi
@@ -213,14 +220,22 @@ option() { # $1 = mangohud|gamescope  $2 = on|off|toggle|status
 }
 
 case "${1:-toggle}" in
-  on) on ;;
-  off) off ;;
-  toggle) [[ -e $STATE ]] && off || on ;;
+  on) switch_lock; on ;;
+  off) switch_lock; off ;;
+  toggle) switch_lock; if [[ -e $STATE ]]; then off; else on; fi ;;
   status)
     if [[ -e $STATE ]]; then echo on
     else
       echo off
       [[ -e $ANIMSAVE ]] && anim_restore "anim=$(cat "$ANIMSAVE")" </dev/null >/dev/null 2>&1 &
+      # The session ended while gaming mode was on (log out, crash): $XDG_RUNTIME_DIR went with it, but the
+      # root helper still holds the boost and the paused timers. The pill asks for the status at login.
+      # The same for a game flag whose gamemoded is gone (the helper checks it again under its lock).
+      g=/run/delay-gamemode/game p='' c=''
+      [[ -e $g ]] && { read -r p < "$g"; [[ $p =~ ^[0-9]+$ ]] && read -r c < "/proc/$p/comm"; } 2>/dev/null
+      if [[ -e /run/delay-gamemode/toggle || ( -n $p && $c != gamemoded ) ]]; then
+        sudo -n /usr/local/bin/delay-gamemode-root off </dev/null >/dev/null 2>&1 &
+      fi
     fi ;;
   mangohud|gamescope) option "$1" "${2:-status}" ;;
   # gamemoded hooks: games always get full power, even without the toggle.
