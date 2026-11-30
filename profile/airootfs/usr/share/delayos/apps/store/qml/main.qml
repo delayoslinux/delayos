@@ -15,7 +15,7 @@ Window {
     title: "DelayOS Store"
     color: Theme.windowBg
 
-    property string view: "home"         // home | browse | games | installed | wingames | macapps | search | app
+    property string view: "home"         // home | browse | games | installed | wingames | macapps | linuxapps | search | app
     property string prevView: "home"
     property string category: "popular"
     property string query: ""
@@ -49,6 +49,7 @@ Window {
         else if (a[0] === "--windows") view = "wingames"
         else if (a[0] === "--games") { gameId = a.length > 1 ? a[1] : ""; view = "games" }
         else if (a[0] === "--mac") view = "macapps"
+        else if (a[0] === "--linux") view = "linuxapps"
         else if (a[0] === "--search" && a.length > 1) search.text = a[1]
         else if (a[0].indexOf("-") !== 0) { appId = a[0].replace(/^appstream:\/*/, "").replace(/\.desktop$/, ""); view = "app" }
     }
@@ -145,7 +146,7 @@ Window {
             Repeater {
                 model: [{ id: "home", label: "홈", icon: "go-home" }, { id: "browse", label: "둘러보기", icon: "view-app-grid-symbolic" }, { id: "games", label: "게임", icon: "g:gamepad" }, { id: "installed", label: "설치됨", icon: "view-list-details" }]
                        .concat(win.hasWin ? [{ id: "wingames", label: "Windows 게임", icon: "g:gamepad" }] : [])
-                       .concat([{ id: "macapps", label: "Mac 앱", icon: "g:mac" }])
+                       .concat([{ id: "macapps", label: "Mac 앱", icon: "g:mac" }, { id: "linuxapps", label: "다른 리눅스 앱", icon: "g:terminal" }])
                 Rectangle {
                     readonly property bool sel: win.view === modelData.id || (modelData.id === "home" && (win.view === "search") && false)
                     width: 202; height: 40; radius: 20
@@ -195,6 +196,7 @@ Window {
         KeptPage { view: "installed"; sourceComponent: installedPage }
         KeptPage { view: "wingames"; sourceComponent: winPage }
         KeptPage { view: "macapps"; sourceComponent: macPage }
+        KeptPage { view: "linuxapps"; sourceComponent: linuxPage }
         KeptPage { view: "search"; sourceComponent: searchPage }
         KeptPage { view: "app"; sourceComponent: appPage }
         // 홈 and 게임 are the two heavy pages (about 33 and 26 ms to build) and were rebuilt at every return.
@@ -528,6 +530,11 @@ Window {
     Component {
         id: macPage
         MacPage { width: content.width }
+    }
+    // "다른 리눅스 앱": Debian / Ubuntu / Fedora apps in a container (linuxapps.py). Built at the first visit only.
+    Component {
+        id: linuxPage
+        LinuxPage { width: content.width }
     }
     // "게임": the game catalog with an honest badge per game (DelayOS에서 바로 / Windows로 전환 / 지원 안 됨)
     Component {
