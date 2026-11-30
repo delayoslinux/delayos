@@ -130,7 +130,7 @@ ISO에는 모든 제조사 드라이버가 들어 있고, 설치된 시스템은
 
 ## 5. 게이밍 모드
 
-상단바 버튼(Meta+G) 또는 `delay-gamemode on|off`. GameMode를 쓰는 게임이 시작되면 하드웨어 부분은 버튼 없이도 적용됩니다(`gamemode.ini`의 훅). 훅은 작업을 백그라운드로 넘기고 바로 끝나므로 게임 시작을 기다리게 하지 않습니다.
+상단바 버튼(Meta+G) 또는 `delay-gamemode on|off`. GameMode를 쓰는 게임이 시작되면 하드웨어 부분과 백그라운드 작업 정지는 버튼 없이도 적용됩니다(`gamemode.ini`의 훅; 백그라운드 작업 정지는 예전에는 버튼에서만). 훅은 작업을 백그라운드로 넘기고 바로 끝나므로 게임 시작을 기다리게 하지 않습니다.
 
 | 켤 때 | 끌 때 |
 |---|---|
@@ -139,7 +139,7 @@ ISO에는 모든 제조사 드라이버가 들어 있고, 설치된 시스템은
 | `scx_lavd` gaming 모드(`--performance`) | 켜기 전 스케줄러와 모드 |
 | X3D `amd_x3d_mode=cache` | 켜기 전 값 |
 | AMD GPU `power_dpm_force_performance_level=high` (잠든 외장 GPU는 깨우지 않음) | 켜기 전 값(보통 auto) |
-| packagekit, fwupd, snapper·man-db·updatedb 타이머 정지 | 실행 중이던 타이머만 다시 시작 |
+| packagekit, fwupd, irqbalance와 유지 보수 타이머 정지: snapper, 일일 스냅샷, fstrim, updatedb/plocate, man-db, pkgfile, logrotate, shadow, paccache, 키링 갱신 ([system-optimization.md](system-optimization.md)) | 실행 중이던 타이머만 다시 시작(버튼과 게임 중 마지막 하나가 끝날 때) |
 | KWin 블러 등 효과 해제, Baloo 일시 정지, Discover 알림 정지 | 로드되어 있던 효과만 다시 로드, 재개 |
 
 바꾸기 전 값은 `/run/delay-gamemode/saved`에 기록합니다(`sudo delay-gamemode-root status`로 확인). 버튼과 게임 훅이 겹치면 마지막 하나가 끝날 때 되돌립니다. 재부팅하면 모두 기본값입니다. 실제로 바꾼 값만 기록하고 되돌립니다. GameMode는 거버너(performance)를 훅보다 먼저 바꾸고 훅보다 먼저 되돌리므로, 이미 목표값인 항목은 건드리지 않습니다(예전에는 그 값을 "원래 값"으로 저장해 게임이 끝난 뒤에도 CPU가 performance로 남았습니다). AMD GPU 전원 단계는 GameMode가 아니라 이 훅이 맡습니다(`gamemode.ini`의 GPU 설정은 꺼 둠: 게임 시작마다 pkexec 두 번).

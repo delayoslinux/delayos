@@ -10,11 +10,21 @@
 set -u
 RUN=/run/delay-gamemode
 SAVE=$RUN/saved          # "path<TAB>old value", one line per changed sysfs file
+# Background work that must not start while a game runs: paused when the first of the two (toggle,
+# game) becomes active and started again when the last one ends (docs/system-optimization.md).
+# Timers only: a stopped timer fires nothing, and the Persistent= ones catch up once after the game.
+#   fstrim (weekly TRIM of every SSD: an I/O burst, and some drives stall reads while trimming),
+#   the daily snapshot and snapper (a btrfs commit), updatedb/plocate (walks the whole file system),
+#   man-db, pkgfile, logrotate, shadow, paccache, the weekly keyring refresh (network + gpg).
+# delay-boot-ok.timer and systemd-tmpfiles-clean.timer stay: the first counts good boots for the
+# recovery menu, the second is cheap and a monotonic timer (restarting it would run it at once).
 SERVICES=(packagekit.service fwupd.service snapper-timeline.timer snapper-cleanup.timer
-          man-db.timer updatedb.timer irqbalance.service)
+          man-db.timer updatedb.timer plocate-updatedb.timer fstrim.timer delay-snapshot-daily.timer
+          archlinux-keyring-wkd-sync.timer pkgfile-update.timer logrotate.timer shadow.timer
+          paccache.timer irqbalance.service)
 # irqbalance: its rebalancing pass (every 10 s) can move the GPU, USB or NIC interrupt to another core in
 # the middle of a game (cold caches, a few long frames). While gaming the affinities simply stay where they
-# are; it starts again with "off" (docs/latency.md).
+# are; it starts again when gaming ends (docs/latency.md).
 [[ -d $RUN ]] || mkdir -p "$RUN"     # a builtin test first: this runs at every game start and end
 # one change at a time: the GameMode hooks run in the background, and the toggle can come at any moment
 [[ ${1:-} == status ]] || { exec 9>"$RUN/lock"; flock 9; }
@@ -172,37 +182,48 @@ net_restore() {
   fi
 }
 
+svc_pause() { # stop the background units that are running; once, for the toggle and games together
+  [[ -e $RUN/services ]] && return 0
+  local i states active=()
+  # one systemctl for all the states (it prints one line per unit, in order), one for the stops
+  mapfile -t states < <(systemctl is-active "${SERVICES[@]}" 2>/dev/null)
+  for i in "${!SERVICES[@]}"; do [[ ${states[i]:-} == active ]] && active+=("${SERVICES[i]}"); done
+  (( ${#active[@]} )) && printf '%s\n' "${active[@]}" > "$RUN/services" || : > "$RUN/services"
+  (( ${#active[@]} )) && systemctl stop "${active[@]}" 2>/dev/null
+  return 0
+}
+svc_resume() { # timers and irqbalance come back (one systemctl); packagekit and fwupd start on demand
+  [[ -e $RUN/services ]] || return 0
+  local s back=()
+  while read -r s; do [[ $s == *.timer || $s == irqbalance.service ]] && back+=("$s"); done < "$RUN/services"
+  (( ${#back[@]} )) && systemctl start "${back[@]}" 2>/dev/null
+  rm -f "$RUN/services"
+}
+
 case "${1:-}" in
   on)
     : > "$RUN/toggle"
-    : > "$RUN/services"
-    # one systemctl for all the states (it prints one line per unit, in order), one for the stops
-    mapfile -t states < <(systemctl is-active "${SERVICES[@]}" 2>/dev/null)
-    active=()
-    for i in "${!SERVICES[@]}"; do
-      [[ ${states[i]:-} == active ]] && { active+=("${SERVICES[i]}"); echo "${SERVICES[i]}" >> "$RUN/services"; }
-    done
-    (( ${#active[@]} )) && systemctl stop "${active[@]}" 2>/dev/null
+    svc_pause &        # independent of the sysfs/D-Bus work below; joined by boost_on's wait
     boost_on
+    wait
     # write back dirty pages now, so the game never waits on them; the switch itself does not wait for it
     sync </dev/null >/dev/null 2>&1 9>&- &   # without the lock fd
     ;;
   off)
     rm -f "$RUN/toggle"
-    if [[ -e $RUN/services ]]; then
-      # timers and irqbalance come back; packagekit and fwupd start by themselves when something needs them
-      while read -r s; do [[ $s == *.timer || $s == irqbalance.service ]] && systemctl start "$s" 2>/dev/null; done < "$RUN/services"
-      rm -f "$RUN/services"
-    fi
-    [[ -e $RUN/game ]] || boost_off
+    [[ -e $RUN/game ]] || { svc_resume & boost_off; wait; }
     ;;
-  game-start) : > "$RUN/game"; boost_on ;;
-  game-end)   rm -f "$RUN/game"; [[ -e $RUN/toggle ]] || boost_off ;;
+  # A game started with GameMode (delay-game, gamemoderun) pauses the same background work as the
+  # toggle: before, only the top-bar button did, so a game started without it could meet fstrim, a
+  # snapshot or updatedb. gamemoded runs these hooks in the background, so the game does not wait.
+  game-start) : > "$RUN/game"; svc_pause & boost_on; wait ;;
+  game-end)   rm -f "$RUN/game"; [[ -e $RUN/toggle ]] || { svc_resume & boost_off; wait; } ;;
   status)
     echo "toggle: $([[ -e $RUN/toggle ]] && echo on || echo off)   game: $([[ -e $RUN/game ]] && echo on || echo off)   boost: $([[ -e $RUN/boost ]] && echo on || echo off)"
     [[ -s $SAVE ]] && { echo "restored on off:"; sed 's/^/  /' "$SAVE"; }
     [[ -s $RUN/profile ]] && echo "  power profile: $(<"$RUN/profile")"
     [[ -s $RUN/scx ]] && echo "  scheduler: $(<"$RUN/scx")"
+    [[ -s $RUN/services ]] && { mapfile -t p < "$RUN/services"; echo "  paused: ${p[*]}"; }
     exit 0 ;;
   *) exit 1 ;;
 esac
