@@ -25,8 +25,8 @@ class urllib:  # noqa: N801  (stands in for the package: urllib.parse.quote / un
     parse = lazy("urllib.parse")
 
 from PySide6.QtCore import (QObject, Slot, Signal, Property, QAbstractListModel, QModelIndex, Qt, QByteArray,  # noqa: E402
-                            QFileSystemWatcher, QTimer, QUrl, QMimeDatabase, QMimeData, QSize)
-from PySide6.QtGui import QGuiApplication, QImage, QImageReader, QDesktopServices  # noqa: E402
+                            QFileSystemWatcher, QTimer, QUrl, QMimeDatabase, QMimeData)
+from PySide6.QtGui import QGuiApplication, QImageReader, QDesktopServices  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HOME = os.path.expanduser("~")
@@ -1485,111 +1485,115 @@ class Backend(QObject):
     @Slot(str, result=str)
     def localPath(self, url):
         return QUrl(url).toLocalFile() if url.startswith("file:") else url
-
-
 # ---------- thumbnails (freedesktop cache) ----------
-# Made on a pool of up to four threads (an asynchronous image provider): Qt Quick's image loader is a single
-# thread, so a folder of camera photos (12 MP JPEGs, decoded at 1/8 size) filled in one picture after the
-# other. QImageReader and the PNG writer run with the GIL released, so the threads really decode side by side.
-def _make_thumb_provider():
-    from PySide6.QtQuick import QQuickImageProvider
+# Made by up to four Python threads of our own and written to the freedesktop cache; QML then loads the PNG as a
+# plain file:// URL. (It was a Python image provider: Qt Quick calls a provider in its image thread, the provider
+# needs the GIL, and the GUI thread may hold the GIL while a folder listing makes QML load images and wait for that
+# thread: a deadlock that froze the window. A minimal PySide test locks up within seconds.) QImageReader and the
+# PNG writer run with the GIL released, so the threads really decode side by side.
+def _make_thumbs():
     cache = os.path.join(os.environ.get("XDG_CACHE_HOME", os.path.join(HOME, ".cache")), "thumbnails")
 
-    def make(ident, requested):
-        path = urllib.parse.unquote(ident.split("?")[0])
-        want = max(requested.width(), requested.height(), 128)
-        flavor, px = ("large", 256) if want > 128 else ("normal", 128)
+    def make(path, big):
+        """Path of a valid cached thumbnail (made now if needed), the picture itself if it cannot be cached, ""."""
+        flavor, px = ("large", 256) if big else ("normal", 128)
         uri = QUrl.fromLocalFile(path).toString(QUrl.ComponentFormattingOption.FullyEncoded)
-        name = hashlib.md5(uri.encode()).hexdigest() + ".png"
-        tp = os.path.join(cache, flavor, name)
-        img = QImage()
+        tp = os.path.join(cache, flavor, hashlib.md5(uri.encode()).hexdigest() + ".png")
         try:
             mtime = int(os.stat(path).st_mtime)
         except OSError:
-            mtime = 0
+            return ""
+        if path.startswith(cache):
+            return path
         if os.path.exists(tp):
-            img = QImage(tp)
-            if not img.isNull() and img.text("Thumb::MTime") not in ("", str(mtime)):
-                img = QImage()
+            r = QImageReader(tp)
+            if r.text("Thumb::MTime") in ("", str(mtime)) and r.canRead():
+                return tp
+        r = QImageReader(path)
+        r.setAutoTransform(True)
+        s = r.size()
+        if s.isValid() and (s.width() > px or s.height() > px):
+            s.scale(px, px, Qt.AspectRatioMode.KeepAspectRatio)
+            r.setScaledSize(s)
+        img = r.read()
         if img.isNull():
-            r = QImageReader(path)
-            r.setAutoTransform(True)
-            s = r.size()
-            if s.isValid() and (s.width() > px or s.height() > px):
-                s.scale(px, px, Qt.AspectRatioMode.KeepAspectRatio)
-                r.setScaledSize(s)
-            img = r.read()
-            if not img.isNull() and not path.startswith(cache):
-                try:
-                    os.makedirs(os.path.join(cache, flavor), exist_ok=True)
-                    img.setText("Thumb::URI", uri)
-                    img.setText("Thumb::MTime", str(mtime))
-                    img.save(tp, "PNG")
-                except OSError:
-                    pass
-        if img.isNull():
-            img = QImage(1, 1, QImage.Format.Format_ARGB32_Premultiplied)
-            img.fill(Qt.GlobalColor.transparent)
-        return img
+            return ""
+        try:
+            os.makedirs(os.path.join(cache, flavor), exist_ok=True)
+            img.setText("Thumb::URI", uri)
+            img.setText("Thumb::MTime", str(mtime))
+            tmp = tp + ".%d.tmp" % threading.get_ident()
+            if img.save(tmp, "PNG"):
+                os.replace(tmp, tp)
+                return tp
+        except OSError:
+            pass
+        return path                 # no cache to write to: Qt scales the picture itself (sourceSize)
 
-    try:
-        from PySide6.QtQuick import QQuickAsyncImageProvider, QQuickImageResponse, QQuickTextureFactory
-        from PySide6.QtCore import QRunnable, QThreadPool
-    except ImportError:
-        QQuickAsyncImageProvider = None
+    class Thumbs(QObject):
+        """QML: thumbs.url(path, big) -> file URL or "" (being made / none); read thumbs.rev in the binding."""
+        revChanged = Signal()
+        _made = Signal()
 
-    if QQuickAsyncImageProvider is not None:
-        class Response(QQuickImageResponse):
-            def __init__(self):
-                super().__init__()
-                self.img = QImage()
-
-            def textureFactory(self):
-                return QQuickTextureFactory.textureFactoryForImage(self.img)
-
-        class Job(QRunnable):
-            def __init__(self, provider, resp, ident, requested):
-                super().__init__()
-                self.provider, self.resp, self.ident, self.requested = provider, resp, ident, requested
-
-            def run(self):
-                img = QImage()
-                try:
-                    img = make(self.ident, self.requested)
-                except Exception:
-                    pass
-                try:
-                    self.resp.img = img
-                    self.resp.finished.emit()
-                except RuntimeError:        # Qt dropped the request (the item went away) and deleted it
-                    pass
-                self.provider._live.discard(self.resp)
-
-        class AsyncThumbProvider(QQuickAsyncImageProvider):
-            def __init__(self):
-                super().__init__()
-                self._live = set()          # keep the Python side of the responses until they are answered
-                self.pool = QThreadPool()
-                self.pool.setMaxThreadCount(max(2, min(4, os.cpu_count() or 2)))
-                self.pool.setExpiryTimeout(5000)        # idle threads leave after 5 s
-
-            def requestImageResponse(self, ident, requested):
-                resp = Response()
-                self._live.add(resp)
-                self.pool.start(Job(self, resp, ident, requested))
-                return resp
-        return AsyncThumbProvider()
-
-    class ThumbProvider(QQuickImageProvider):
         def __init__(self):
-            super().__init__(QQuickImageProvider.ImageType.Image)
+            super().__init__()
+            self._rev = 0
+            self._ready = {}            # (path, big) -> (url, time checked)
+            self._pending = set()
+            self._queue = []
+            self._cv = threading.Condition()
+            self._threads = 0
+            self._bump = QTimer(self)
+            self._bump.setSingleShot(True)
+            self._bump.setInterval(40)
+            self._bump.timeout.connect(self._next_rev)
+            self._made.connect(self._bump.start)        # queued: emitted in the worker threads
 
-        def requestImage(self, ident, size, requested):
-            img = make(ident, requested)
-            size.setWidth(img.width())
-            size.setHeight(img.height())
-            return img
-    return ThumbProvider()
+        def _next_rev(self):
+            self._rev += 1
+            self.revChanged.emit()
+
+        def _get_rev(self):
+            return self._rev
+        rev = Property(int, _get_rev, notify=revChanged)
+
+        @Slot(str, bool, result=str)
+        def url(self, path, big):
+            key = (path, big)
+            hit = self._ready.get(key)
+            if hit is not None and time.monotonic() - hit[1] < 10:
+                return hit[0]
+            with self._cv:              # unknown or checked more than 10 s ago (the picture may have changed)
+                if key not in self._pending:
+                    self._pending.add(key)
+                    self._queue.append(key)
+                    if self._threads < min(4, max(2, os.cpu_count() or 2)):
+                        self._threads += 1
+                        threading.Thread(target=self._work, name="thumbs", daemon=True).start()
+                    self._cv.notify()
+            return hit[0] if hit is not None else ""
+
+        def _work(self):
+            while True:
+                with self._cv:
+                    if not self._queue:
+                        self._cv.wait(10)
+                        if not self._queue:
+                            self._threads -= 1          # idle threads leave
+                            return
+                    key = self._queue.pop()             # newest first: what was just scrolled into view
+                try:
+                    p = make(*key)
+                except Exception:
+                    p = ""
+                u = QUrl.fromLocalFile(p).toString() if p else ""
+                old = self._ready.get(key)
+                self._ready[key] = (u, time.monotonic())
+                with self._cv:
+                    self._pending.discard(key)
+                if old is None or old[0] != u:
+                    self._made.emit()
+    return Thumbs()
 
 
 def main():
@@ -1598,13 +1602,12 @@ def main():
 
     def context():
         # created after the QGuiApplication: QFileSystemWatcher needs the event dispatcher
-        return {"backend": Backend(), "startPath": start, "homePath": HOME, "trashUrl": TRASH_URL}
+        return {"backend": Backend(), "startPath": start, "homePath": HOME, "trashUrl": TRASH_URL,
+                "thumbs": _make_thumbs()}
 
-    def setup(engine, app):
-        engine.addImageProvider("thumb", _make_thumb_provider())
     return run("org.delayos.Files", os.path.join(HERE, "qml", "Main.qml"),
                context=context,
-               widgets=False, name="파일 탐색기", setup=setup,
+               widgets=False, name="파일 탐색기",
                light_theme=True)     # no native dialog, own icons: Qt's built-in platform theme (13 ms sooner)
 
 

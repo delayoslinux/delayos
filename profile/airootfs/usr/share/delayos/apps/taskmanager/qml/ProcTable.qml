@@ -166,7 +166,7 @@ Item {
                     visible: row.icon !== ""
                     width: 16; height: 16
                     anchors.verticalCenter: parent.verticalCenter
-                    source: row.icon !== "" ? "image://icon/" + row.icon : ""
+                    source: row.icon !== "" ? (iconResolver.rev, iconResolver.url(row.icon)) : ""     // file:// (no Python image provider: deadlock)
                     sourceSize: Qt.size(32, 32)
                     asynchronous: true
                     cache: true

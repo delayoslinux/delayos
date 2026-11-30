@@ -48,7 +48,7 @@ Rectangle {
                     visible: !!dp.info && dp.info.isImage
                     anchors.fill: parent; anchors.margins: 6
                     fillMode: Image.PreserveAspectFit
-                    source: dp.info && dp.info.isImage ? "image://thumb/" + encodeURIComponent(dp.path) : ""
+                    source: dp.info && dp.info.isImage ? (thumbs.rev, thumbs.url(dp.path, true)) : ""
                     sourceSize: Qt.size(256, 256)
                     asynchronous: true
                 }

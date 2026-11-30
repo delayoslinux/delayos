@@ -35,7 +35,8 @@ Item {
         anchors.centerIn: parent
         width: Math.min(fi.size, implicitWidth); height: Math.min(fi.size * 0.8, implicitHeight)
         fillMode: Image.PreserveAspectFit
-        source: !fi.isDir && fi.isImage ? "image://thumb/" + encodeURIComponent(fi.path) : ""
+        // file:// of the cached thumbnail (made by Python threads; no image provider: deadlock)
+        source: !fi.isDir && fi.isImage ? (thumbs.rev, thumbs.url(fi.path, fi.size > 96)) : ""
         sourceSize: Qt.size(fi.size > 96 ? 256 : 128, fi.size > 96 ? 256 : 128)
         asynchronous: true
         cache: true
@@ -44,7 +45,7 @@ Item {
     Image {
         visible: !fi.isDir && !thumb.visible
         anchors.fill: parent
-        source: !fi.isDir && fi.icon !== "" ? "image://icon/" + fi.icon : ""
+        source: !fi.isDir && fi.icon !== "" ? (iconResolver.rev, iconResolver.url(fi.icon)) : ""
         sourceSize: Qt.size(fi.size * 2, fi.size * 2)
         asynchronous: true
     }

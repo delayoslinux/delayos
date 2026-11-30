@@ -486,17 +486,15 @@ def run_app(app_id, title, qml_file, modules=None, icon=None, extra_ctx=None, ar
     _hook_instance(bridge)
     ctx = engine.rootContext()
     ctx.setContextProperty("sys", bridge)
-    # theme icons through image://icon (apps/common/delayapp.py): read and scaled in Qt Quick's image thread
-    # (asynchronous Image), so a list of app icons (Store cards) no longer renders SVGs on the GUI thread
-    # the first time each card scrolls into view
+    # theme icons: the file is found in a Python thread and loaded as file:// by Qt Quick's image thread
+    # (apps/common/delayapp.py icon_resolver: a Python image provider could deadlock the window)
     try:
         if "/usr/share/delayos/apps/common" not in sys.path:
             sys.path.append("/usr/share/delayos/apps/common")
-        from delayapp import _make_icon_provider
-        engine.addImageProvider("icon", _make_icon_provider())
-        ctx.setContextProperty("iconProvider", True)
+        from delayapp import icon_resolver
+        ctx.setContextProperty("iconResolver", icon_resolver())
     except Exception:
-        ctx.setContextProperty("iconProvider", False)
+        ctx.setContextProperty("iconResolver", None)
     ctx.setContextProperty("appArgs", list((argv or sys.argv)[1:]))
     if callable(extra_ctx):
         extra_ctx = extra_ctx()

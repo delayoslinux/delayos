@@ -1,4 +1,4 @@
-"""Thread-safe icon-theme lookup (pure Python): name -> file path. Used by the image://icon provider."""
+"""Thread-safe icon-theme lookup (pure Python): name -> file path. Used by delayapp.icon_resolver (QML iconResolver)."""
 import functools
 import os
 import time

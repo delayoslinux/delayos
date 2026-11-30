@@ -72,7 +72,7 @@ if software_render():
 def light_platform_theme():
     """Use Qt's built-in platform theme instead of the KDE one (plasma-integration) for this process.
 
-    For apps that draw everything themselves (DelayUI, icons through image://icon) and open no native
+    For apps that draw everything themselves (DelayUI, icons through iconResolver) and open no native
     file/colour dialog (계산기, 작업 관리자; not the syskit apps, whose Kirigami icons need the KDE theme): the KDE theme
     plugin loads about 130 KDE Frameworks mappings and reads the Plasma configuration before the first
     window, which measured 18-20 ms of every start and 14 MB RSS / 5 MB PSS per app. Fonts (Inter is set
@@ -180,40 +180,102 @@ def read_kde_theme():
     return dark, accent
 
 
-def _make_icon_provider():
-    """image://icon/<theme-name-or-path>  → icon from the current icon theme (DelayOS)."""
-    # QImage provider + pure-Python theme lookup: safe in Qt Quick's pixmap-reader thread
-    # (QIcon::fromTheme is not thread-safe).
-    from PySide6.QtQuick import QQuickImageProvider
-    from PySide6.QtGui import QImage, QImageReader
-    from PySide6.QtCore import QSize
-    from iconpath import find_icon
+# No Python image providers (image://icon, image://thumb): Qt Quick calls a provider in its pixmap-reader
+# thread, which then needs the GIL, while the GUI thread may hold the GIL inside a Python call that makes QML
+# load an image (a model update, a callback) and wait for the reader: a deadlock, the window froze ("응답 없음",
+# seen in the Store; a minimal PySide test locks up within seconds, sync and async providers alike).
+# Instead Python finds the file in a thread of its own and QML loads a plain file:// URL (Qt's reader, no
+# Python). `rev` changes (at most every 30 ms) when lookups have finished, so bindings that read it ask again.
+_RESOLVER = None
 
-    class IconProvider(QQuickImageProvider):
+
+def icon_resolver():
+    """The shared IconResolver (exposed to QML as `iconResolver`)."""
+    global _RESOLVER
+    if _RESOLVER is None:
+        _RESOLVER = _make_icon_resolver()
+    return _RESOLVER
+
+
+def _make_icon_resolver():
+    import threading
+    import time
+    from iconpath import find_icon, _HIT, _MISS
+
+    class IconResolver(QObject):
+        revChanged = Signal()
+        _found = Signal()
+
         def __init__(self):
-            super().__init__(QQuickImageProvider.ImageType.Image)
+            super().__init__()
+            self._rev = 0
+            self._pending = set()
+            self._queue = []
+            self._cv = threading.Condition()
+            self._thread = None
+            self._bump = QTimer(self)
+            self._bump.setSingleShot(True)
+            self._bump.setInterval(30)
+            self._bump.timeout.connect(self._next_rev)
+            self._found.connect(self._bump.start)     # queued: emitted in the lookup thread
 
-        def requestImage(self, name, size, requested):
-            w = requested.width() if requested.width() > 0 else 32
-            h = requested.height() if requested.height() > 0 else w
-            # "?strict": no stand-in icon when the name is not found (the caller shows its own fallback)
-            strict = name.endswith("?strict")
-            path = find_icon(name.split("?")[0]) or (None if strict else find_icon("application-x-executable"))
-            if strict and not path:
-                return QImage()
-            img = QImage()
-            if path:
-                r = QImageReader(path)
-                if path.endswith((".svg", ".svgz")) or r.size().width() > w:
-                    r.setScaledSize(QSize(w, h))
-                img = r.read()
-            if img.isNull():
-                img = QImage(w, h, QImage.Format.Format_ARGB32_Premultiplied)
-                img.fill(Qt.GlobalColor.transparent)
-            size.setWidth(img.width())
-            size.setHeight(img.height())
-            return img
-    return IconProvider()
+        def _next_rev(self):
+            self._rev += 1
+            self.revChanged.emit()
+
+        def _get_rev(self):
+            return self._rev
+        rev = Property(int, _get_rev, notify=revChanged)
+
+        def lookup(self, name):
+            """Path, "" while it is being looked up, "-" when there is none."""
+            if not name:
+                return "-"
+            if name.startswith("/"):
+                return name
+            p = _HIT.get(name)
+            if p:
+                return p
+            t = _MISS.get(name)
+            if t is not None and time.monotonic() - t < 30:
+                return "-"
+            with self._cv:
+                if name not in self._pending:
+                    self._pending.add(name)
+                    self._queue.append(name)
+                    if self._thread is None:
+                        self._thread = threading.Thread(target=self._work, name="icon-lookup", daemon=True)
+                        self._thread.start()
+                    self._cv.notify()
+            return ""
+
+        def _work(self):
+            while True:
+                with self._cv:
+                    while not self._queue:
+                        self._cv.wait()
+                    name = self._queue.pop(0)
+                try:
+                    find_icon(name)
+                except Exception:
+                    pass
+                with self._cv:
+                    self._pending.discard(name)
+                self._found.emit()
+
+        @Slot(str, result=str)
+        def path(self, name):
+            """For QML: the icon file, "" while looking, "-" when the theme has none."""
+            return self.lookup(name.split("?")[0])
+
+        @Slot(str, result=str)
+        def url(self, name):
+            """For QML: file URL of the icon, the generic program icon when there is none, "" while looking."""
+            p = self.lookup(name.split("?")[0])
+            if p == "-":
+                p = self.lookup("application-x-executable")
+            return QUrl.fromLocalFile(p).toString() if p and p != "-" else ""
+    return IconResolver()
 
 
 class AppBridge(QObject):
@@ -355,7 +417,7 @@ def run(app_id, qml_path, context=None, widgets=False, single_instance=False, na
 
     engine = QQmlApplicationEngine()
     try:
-        engine.addImageProvider("icon", _make_icon_provider())
+        engine.rootContext().setContextProperty("iconResolver", icon_resolver())
     except Exception:
         pass
     ctx = engine.rootContext()

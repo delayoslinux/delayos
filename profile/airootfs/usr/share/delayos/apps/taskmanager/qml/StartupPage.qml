@@ -82,7 +82,7 @@ Item {
                         x: 12; anchors.verticalCenter: parent.verticalCenter
                         width: 16; height: 16
                         visible: r.modelData.icon !== ""
-                        source: r.modelData.icon !== "" ? "image://icon/" + r.modelData.icon : ""
+                        source: r.modelData.icon !== "" ? (iconResolver.rev, iconResolver.url(r.modelData.icon)) : ""
                         sourceSize: Qt.size(32, 32)
                     }
                     TIcon { x: 12; anchors.verticalCenter: parent.verticalCenter; visible: r.modelData.icon === ""; name: "window"; size: 15 }
