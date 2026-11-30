@@ -80,7 +80,9 @@ env_set() {
   [[ -f $f ]] || grub-editenv "$f" create || return 1
   grub-editenv "$f" set "$@"
 }
-grub_entry() { grep -q "delayos-recovery" /boot/grub/grub.cfg 2>/dev/null; }
+# the entry's id, not just the name: grub-mkconfig writes "### BEGIN /etc/grub.d/45_delayos-recovery ###"
+# into every grub.cfg, also when the script found no recovery partition and wrote no entry
+grub_entry() { grep -q -- "--id 'delayos-recovery'" /boot/grub/grub.cfg 2>/dev/null; }
 
 cmd_status() {
   local dev="" ver="" ok="" tries="" next="" entry=false size=0 img=""
@@ -100,7 +102,12 @@ cmd_status() {
       "$([[ $next == recovery ]] && echo true || echo false)" "$([[ -d /sys/firmware/efi ]] && echo true || echo false)"
     return 0
   fi
-  if [[ -z $dev ]]; then echo "복구 파티션이 없습니다. (만들기: sudo delay-deploy recovery create /)"; return 1; fi
+  if [[ -z $dev ]]; then
+    # ext4/xfs installations cannot have one (delay-deploy recovery create needs btrfs)
+    if [[ $(blkid -s TYPE -o value "$(sys_dev)" 2>/dev/null) == btrfs ]]; then echo "복구 파티션이 없습니다. (만들기: sudo delay-deploy recovery create /)"
+    else echo "복구 파티션이 없습니다. 이 시스템은 btrfs가 아니어서 만들 수 없습니다 (부팅 복구는 설치 USB에서 delay-deploy boot)."; fi
+    return 1
+  fi
   echo "복구 파티션: $dev ($(( size / 1048576 )) MiB)${ver:+, 복구 환경 버전 $ver}"
   echo "부팅 메뉴 항목 'DelayOS 복구': $([[ $entry == true ]] && echo 있음 || echo "없음 (sudo grub-mkconfig -o /boot/grub/grub.cfg)")"
   [[ -n $ok ]] && echo "부팅 실패 카운터: 연속 ${tries:-0}회 (3회면 복구 환경이 자동으로 시작됩니다)"

@@ -62,7 +62,11 @@ cmd_stage() {
   # (delay-deploy recovery create/refresh and "복구 파티션 다시 만들기" use them later)
   if [[ -L $link ]]; then
     rm -f "$link"
-    if [[ -s $d/recovery/delayos-re/x86_64/airootfs.sfs ]]; then
+    # A recovery partition needs a btrfs system (delay-deploy recovery create refuses ext4/xfs):
+    # there the 370 MB copy could never be used.
+    if [[ $(findmnt -fno FSTYPE "$root" 2>/dev/null) != btrfs ]]; then
+      say "the system is not on btrfs: no recovery environment (it needs btrfs)"
+    elif [[ -s $d/recovery/delayos-re/x86_64/airootfs.sfs ]]; then
       if cp -r --no-preserve=mode,ownership "$d/recovery" "$link"; then
         chown -R 0:0 "$link"; find "$link" -type d -exec chmod 755 {} +; find "$link" -type f -exec chmod 644 {} +
         say "recovery environment copied ($(du -sh "$link" 2>/dev/null | cut -f1))"
