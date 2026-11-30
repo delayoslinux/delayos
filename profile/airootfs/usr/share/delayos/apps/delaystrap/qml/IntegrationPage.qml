@@ -30,14 +30,14 @@ Page {
         SToggle { checked: !!pg.c.discord_rpc_show_join_button; onToggled: function(on) { pg.setKey("discord_rpc_show_join_button", on) } } }
     Rectangle {     // preview of what Discord shows (Sober decides the actual fields)
         visible: !!pg.c.discord_rpc_enabled
-        Layout.fillWidth: true; Layout.maximumWidth: 420; Layout.preferredHeight: 92; radius: 10; color: "#232428"
+        Layout.fillWidth: true; Layout.maximumWidth: 420; Layout.preferredHeight: 92; radius: Theme.rMd; color: "#232428"
         RowLayout { anchors.fill: parent; anchors.margins: 14; spacing: 12
-            Rectangle { width: 60; height: 60; radius: 10; color: "#2B2D31"; SAppIcon { anchors.centerIn: parent; source: "delayos-delaystrap"; size: 40 } }
+            Rectangle { width: 60; height: 60; radius: Theme.rMd; color: "#2B2D31"; SAppIcon { anchors.centerIn: parent; source: "delayos-delaystrap"; size: 40 } }
             ColumnLayout { spacing: 2; Layout.fillWidth: true
                 SText { text: "Roblox 하는 중"; color: "white"; font.weight: Font.DemiBold }
                 SText { text: "게임 이름"; color: "#B5BAC1"; font.pixelSize: 12 }
                 SText { text: "00:12 경과"; color: "#B5BAC1"; font.pixelSize: 12 }
-                Rectangle { visible: !!pg.c.discord_rpc_show_join_button; width: 64; height: 22; radius: 4; color: "#4E5058"
+                Rectangle { visible: !!pg.c.discord_rpc_show_join_button; width: 64; height: 22; radius: Theme.rXs; color: "#4E5058"
                     SText { anchors.centerIn: parent; text: "참가"; color: "white"; font.pixelSize: 11 } } } }
     }
 

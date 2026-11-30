@@ -24,7 +24,7 @@ SPage {
         spacing: 22
         PreviewThumb {
             Layout.preferredWidth: 178; Layout.preferredHeight: 110
-            width: 178; height: 110; radius: 6
+            width: 178; height: 110; radius: Theme.rMd
             wallpaper: ap.thumb(ap.cur, Theme.dark); dark: Theme.dark; taskbar: ap.st.layout === "taskbar"
         }
         ColumnLayout {
@@ -46,13 +46,13 @@ SPage {
     Item {
         Layout.topMargin: 23; Layout.bottomMargin: 26
         implicitWidth: updRow.implicitWidth + 20; implicitHeight: 46
-        Rectangle { anchors.fill: parent; anchors.leftMargin: -8; radius: 8; color: um.containsMouse ? Theme.hover : "transparent" }
+        Rectangle { anchors.fill: parent; anchors.leftMargin: -8; radius: Theme.rSm; color: um.containsMouse ? Theme.hover : "transparent" }
         Row {
             id: updRow
             anchors.verticalCenter: parent.verticalCenter
             spacing: 12
             Rectangle {
-                width: 34; height: 34; radius: 8; anchors.verticalCenter: parent.verticalCenter
+                width: 34; height: 34; radius: Theme.rSm; anchors.verticalCenter: parent.verticalCenter
                 color: Theme.dark ? "#2B2E37" : "#ECEDF1"
                 Image { anchors.centerIn: parent; width: 20; height: 20; sourceSize: Qt.size(40, 40); source: win.navIcon("update") }
             }

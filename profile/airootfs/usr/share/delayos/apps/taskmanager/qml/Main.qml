@@ -100,7 +100,7 @@ TWindow {
         y: searchRow.height
         width: parent.width - x
         height: parent.height - y + radius
-        radius: 8
+        radius: Theme.rSm
         color: Theme.card
         Rectangle { width: parent.radius; height: parent.radius; anchors.right: parent.right; color: parent.color }
         Loader {

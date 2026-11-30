@@ -36,5 +36,31 @@ T.Slider {
         border.width: 2
         border.color: Qt.darker(Theme.accent, 1.6)
         Behavior on width { NumberAnimation { duration: Theme.ms(90) } }
+        // value bubble while dragging (opacity / scale from the knob); `valueText` overrides the text
+        Rectangle {
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: -height - 6
+            width: Math.max(34, bubbleText.implicitWidth + 14)
+            height: 22
+            radius: height / 2
+            color: Theme.dark ? "#ECEBEE" : "#1E2129"
+            opacity: c.pressed ? 1 : 0
+            scale: c.pressed ? 1 : 0.8
+            transformOrigin: Item.Bottom
+            visible: opacity > 0
+            Behavior on opacity { NumberAnimation { duration: Theme.fastMs; easing.type: Easing.OutCubic } }
+            Behavior on scale { NumberAnimation { duration: Theme.fastMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSpring } }
+            Text {
+                id: bubbleText
+                anchors.centerIn: parent
+                text: c.valueText !== "" ? c.valueText
+                    : (Math.abs(c.to - c.from) >= 10 ? String(Math.round(c.value)) : Math.round(c.position * 100) + "%")
+                font.family: Theme.font
+                font.pixelSize: Theme.fsSmall
+                font.weight: Font.DemiBold
+                color: Theme.dark ? "#14161C" : "#F2F3F5"
+            }
+        }
     }
+    property string valueText: ""
 }

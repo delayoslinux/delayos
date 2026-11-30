@@ -57,13 +57,13 @@ Flickable {
                     spacing: 8
                     SButton {
                         visible: !page.job
-                        implicitHeight: 34; implicitWidth: 110; radius: 8
+                        implicitHeight: 34; implicitWidth: 110; radius: Theme.rSm
                         kind: "accent"
                         icon: page.installed ? "window-new" : "download"
                         text: page.installed ? "열기" : "설치"
                         onClicked: page.installed ? store.launch(page.a) : store.install(page.target)
                     }
-                    SButton { visible: page.installed && !page.job; implicitHeight: 34; implicitWidth: 90; radius: 8; text: "제거"; onClicked: store.removeAny(page.a) }
+                    SButton { visible: page.installed && !page.job; implicitHeight: 34; implicitWidth: 90; radius: Theme.rSm; text: "제거"; onClicked: store.removeAny(page.a) }
                     SDropdown {
                         visible: !!page.a && !!page.a.alt && !page.installed && !page.job
                         implicitHeight: 34; implicitWidth: 170
@@ -91,7 +91,7 @@ Flickable {
             boundsBehavior: Flickable.StopAtBounds
             delegate: Rectangle {
                 height: 260; width: Math.max(160, img.status === Image.Ready ? img.implicitWidth * 260 / Math.max(1, img.implicitHeight) : 440)
-                radius: 10; color: Theme.card; clip: true
+                radius: Theme.rMd; color: Theme.card; clip: true
                 SSpinner { anchors.centerIn: parent; size: 22; visible: img.status === Image.Loading }
                 Image { id: img; anchors.fill: parent; source: modelData; fillMode: Image.PreserveAspectFit; asynchronous: true; sourceSize.height: 520 }
             }
@@ -99,7 +99,7 @@ Flickable {
         // description
         Rectangle {
             visible: !!page.a && page.a.desc !== ""
-            width: parent.width; height: descTxt.implicitHeight + 36; radius: 10; color: Theme.card
+            width: parent.width; height: descTxt.implicitHeight + 36; radius: Theme.rMd; color: Theme.card
             SText { id: descTxt; x: 18; y: 18; width: parent.width - 36; text: page.a ? page.a.desc : ""; font.pixelSize: 13; wrapMode: Text.Wrap; elide: Text.ElideNone; lineHeight: 1.25 }
         }
         // info
@@ -115,7 +115,7 @@ Flickable {
                     ["분류", (page.a.catLabels || []).join(", ") || "—"]
                 ] : []
                 Rectangle {
-                    width: (col.width - 36) / 4; height: 64; radius: 10; color: Theme.card
+                    width: (col.width - 36) / 4; height: 64; radius: Theme.rMd; color: Theme.card
                     Column { x: 14; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 28
                         SText { text: modelData[0]; role: "sub"; font.pixelSize: 12 }
                         SText { text: modelData[1]; font.pixelSize: 13; font.weight: Font.DemiBold; width: parent.width } }

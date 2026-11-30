@@ -79,10 +79,10 @@ Window {
             spacing: 4
             SText { text: "드라이버"; role: "title"; Layout.bottomMargin: 12 }
             Rectangle {
-                Layout.fillWidth: true; Layout.preferredHeight: 92; Layout.bottomMargin: 8; radius: 8; color: Theme.card
+                Layout.fillWidth: true; Layout.preferredHeight: 92; Layout.bottomMargin: 8; radius: Theme.rMd; color: Theme.card
                 RowLayout {
                     anchors.fill: parent; anchors.margins: 18; spacing: 16
-                    Rectangle { width: 52; height: 52; radius: 12
+                    Rectangle { width: 52; height: 52; radius: Theme.rMd
                         gradient: Gradient { GradientStop { position: 0; color: "#F9A64B" } GradientStop { position: 1; color: "#D8731E" } }
                         SIcon { anchors.centerIn: parent; name: "g:package"; size: 26; tint: "#FFF3D6" } }
                     ColumnLayout { spacing: 3; Layout.fillWidth: true

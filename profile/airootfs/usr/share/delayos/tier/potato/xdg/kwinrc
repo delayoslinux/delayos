@@ -17,3 +17,5 @@ slidingpopupsEnabled=false
 shakecursorEnabled=false
 startupfeedbackEnabled=false
 dimscreenEnabled=false
+# the DelayOS launch zoom (animations are instant here anyway): not loaded
+delayos_launchzoomEnabled=false

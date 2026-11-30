@@ -286,3 +286,17 @@ def set_notify(key, on):
                 "sounds": ("Notifications", "PlaySound")}[key]
     _kwrite_notify("plasmanotifyrc", group, k, "true" if on else "false")
     return {"ok": True}
+
+
+# ---- performance mode (delay-perfmode; 시스템 › 전원 › 성능 모드, also the Control Center chip) ---------
+def perfmode():
+    rc, o = sh(["/usr/local/bin/delay-perfmode", "get"])
+    m = (o or "").strip().split("\n")[0] if rc == 0 else "normal"
+    return {"mode": m if m in ("normal", "gaming", "saver", "minimal") else "normal"}
+
+
+def set_perfmode(m):
+    if m not in ("normal", "gaming", "saver", "minimal"):
+        return {"ok": False}
+    rc, _ = sh(["/usr/local/bin/delay-perfmode", "set", m], timeout=30)
+    return {"ok": rc == 0}

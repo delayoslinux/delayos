@@ -83,7 +83,7 @@ Item {
                 hoverEnabled: true
                 onClicked: sb.navigate("/")
                 DropTarget { anchors.fill: parent; ctl: sb.ctl; target: "/"; springLoaded: sb.current !== "/"; onSprung: sb.navigate("/") }
-                background: Rectangle { radius: 6; color: sb.current === "/" ? Theme.accentSoft : pc.hovered ? Theme.hover : "transparent" }
+                background: Rectangle { radius: Theme.rSm; color: sb.current === "/" ? Theme.accentSoft : pc.hovered ? Theme.hover : "transparent" }
                 contentItem: Item {
                     TIcon { x: 2; y: 8; name: "drive"; size: 16; color: Theme.text2 }
                     Column {
@@ -128,7 +128,7 @@ Item {
         x: 8
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 8
-        width: parent.width - 16; height: 40; radius: 6
+        width: parent.width - 16; height: 40; radius: Theme.rSm
         color: Theme.dark ? "#1B2340" : "#E9EDFF"
         Canvas {      // dashed accent border
             anchors.fill: parent

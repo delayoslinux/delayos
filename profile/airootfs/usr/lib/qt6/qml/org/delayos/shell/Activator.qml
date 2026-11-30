@@ -26,7 +26,13 @@ Item {
                             || applet.status === PlasmaCore.Types.AcceptingInputStatus)
     }
     // what = start | search | taskview | controlcenter | calendar | <plugin id>
-    function toggle(what) {
+    // src (optional): the bar button that was clicked; the popup grows out of it (DelayShell PopupWindow)
+    function toggle(what, src) {
+        if (src) {
+            const p = src.mapToGlobal(src.width / 2, src.height / 2)
+            ShellBus.origin = Qt.point(p.x, p.y)
+            ShellBus.originAt = Date.now()
+        }
         var ids = { "start": "org.delayos.start", "controlcenter": "org.delayos.controlcenter",
                     "calendar": "org.delayos.calendar", "search": "org.delayos.commandbar" }
         var a = find(ids[what] || what)

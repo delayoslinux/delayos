@@ -125,7 +125,7 @@ Rectangle {
         Rectangle {
             id: field
             anchors.horizontalCenter: parent.horizontalCenter
-            width: 280; height: 40; radius: 8
+            width: 280; height: 40; radius: 10
             color: "#1E2129"
             border.width: pw.activeFocus ? 1.5 : 1
             border.color: root.failed ? "#E5484D" : (pw.activeFocus ? root.accent : Qt.rgba(1, 1, 1, 0.08))
@@ -165,7 +165,7 @@ Rectangle {
                 anchors.right: parent.right
                 anchors.rightMargin: 5
                 anchors.verticalCenter: parent.verticalCenter
-                width: 30; height: 30; radius: 6
+                width: 30; height: 30; radius: 10
                 color: sm.containsMouse ? Qt.rgba(1, 1, 1, 0.10) : "transparent"
                 Image { anchors.centerIn: parent; width: 16; height: 16; sourceSize: Qt.size(32, 32); source: "file:///usr/share/icons/DelayOS/symbolic/actions/delayos-sym-arrow-right.svg" }
                 MouseArea { id: sm; anchors.fill: parent; hoverEnabled: true; onClicked: root.doLogin() }
@@ -210,7 +210,7 @@ Rectangle {
                     anchors.bottom: parent.top
                     anchors.bottomMargin: 8
                     anchors.horizontalCenter: parent.horizontalCenter
-                    width: tipT.implicitWidth + 16; height: 26; radius: 6
+                    width: tipT.implicitWidth + 16; height: 26; radius: 10
                     color: Qt.rgba(0.03, 0.06, 0.10, 0.85)
                     Text { id: tipT; anchors.centerIn: parent; text: modelData.label; color: "#F2F3F5"; font.family: root.fontFamily; font.pixelSize: 12 }
                 }

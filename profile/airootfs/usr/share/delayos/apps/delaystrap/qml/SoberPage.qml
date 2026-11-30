@@ -27,7 +27,7 @@ Page {
 
     Rectangle {     // a config file that is not valid JSON is never written to
         visible: (app.st.cfgError || "") !== ""
-        Layout.fillWidth: true; Layout.preferredHeight: errT.implicitHeight + 24; radius: 8
+        Layout.fillWidth: true; Layout.preferredHeight: errT.implicitHeight + 24; radius: Theme.rSm
         color: Qt.rgba(1, 0.42, 0.42, 0.12); border.width: 1; border.color: Qt.rgba(1, 0.42, 0.42, 0.4)
         SText { id: errT; x: 14; y: 12; width: parent.width - 28; wrapMode: Text.Wrap; text: app.st.cfgError || "" }
     }
@@ -43,7 +43,7 @@ Page {
                 { id: "potato", t: "저사양", d: "약한 PC용: 최저 그래픽 단계, 작은 텍스처, 풀·복셀 조명 끔, 메모리 제한" }
             ]
             Rectangle {
-                Layout.fillWidth: true; Layout.preferredHeight: 92; radius: 10
+                Layout.fillWidth: true; Layout.preferredHeight: 92; radius: Theme.rMd
                 color: pma.containsMouse ? Theme.cardHover : Theme.card
                 border.width: pg.preset === modelData.id ? 1.5 : (Theme.dark ? 0 : 1)
                 border.color: pg.preset === modelData.id ? Theme.accent : "#E6E7EB"

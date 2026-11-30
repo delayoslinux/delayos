@@ -107,7 +107,7 @@ PopupWindow {
                         required property var modelData
                         width: 22
                         height: 22
-                        radius: 6
+                        radius: Theme.rSm
                         color: navMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.10) : "transparent"
                         Glyph { anchors.centerIn: parent; name: parent.modelData.g; size: 14; color: Theme.text2 }
                         MouseArea { id: navMouse; anchors.fill: parent; hoverEnabled: true; onClicked: cal.shift(parent.modelData.d) }

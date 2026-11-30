@@ -29,7 +29,7 @@ TCard {
         visible: root.iconName !== "" || root.iconSource.toString() !== ""
         x: 14
         anchors.verticalCenter: parent.verticalCenter
-        width: 30; height: 30; radius: 6
+        width: 30; height: 30; radius: Theme.rSm
         color: root.iconSource.toString() !== "" ? "transparent" : Theme.iconTile
         TIcon { anchors.centerIn: parent; name: root.iconName; size: 16; color: Theme.text2 }
         Image {

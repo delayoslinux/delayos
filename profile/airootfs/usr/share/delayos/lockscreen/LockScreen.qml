@@ -10,10 +10,15 @@
 // signals below from the root item (same contract as Plasma's own LockScreen.qml).
 import QtQuick
 import QtQuick.Effects
+import org.kde.kirigami as Kirigami
 import org.kde.plasma.private.sessions as Sessions
 
 Item {
     id: root
+    // KDE's animation speed (DelayOS default 0.25 = 1; 0 on the potato tier, in 게이밍 and 최소 mode): every
+    // duration below is scaled by it, so the lock screen is instant where the desktop is
+    readonly property real motion: Kirigami.Units.longDuration <= 1 ? 0 : Math.min(2, Kirigami.Units.longDuration / 50)
+    function ms(d) { return Math.round(d * motion) }
 
     // ---- contract with kscreenlocker (do not rename) ----
     property bool debug: false
@@ -138,11 +143,11 @@ Item {
         fillMode: Image.PreserveAspectCrop
         asynchronous: false
     }
-    Rectangle { anchors.fill: parent; color: "black"; opacity: root.uiVisible ? 0.30 : 0.18; Behavior on opacity { NumberAnimation { duration: 220 } } }
+    Rectangle { anchors.fill: parent; color: "black"; opacity: root.uiVisible ? 0.30 : 0.18; Behavior on opacity { NumberAnimation { duration: root.ms(220) } } }
 
     // fade in when the screen gets locked
     opacity: 0
-    NumberAnimation on opacity { from: 0; to: 1; duration: 260; easing.type: Easing.OutCubic }
+    NumberAnimation on opacity { from: 0; to: 1; duration: root.ms(260); easing.type: Easing.OutCubic }
 
     MouseArea {
         anchors.fill: parent
@@ -171,14 +176,14 @@ Item {
         id: clock
         anchors.horizontalCenter: parent.horizontalCenter
         y: root.uiVisible ? root.height * 0.16 : root.height * 0.30
-        Behavior on y { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+        Behavior on y { NumberAnimation { duration: root.ms(260); easing.type: Easing.OutCubic } }
         spacing: 4
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             text: Qt.formatTime(root.now, "HH:mm")
             color: "#F2F3F5"
             font.family: root.fontFamily; font.pixelSize: root.uiVisible ? 72 : 96; font.weight: Font.Light
-            Behavior on font.pixelSize { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+            Behavior on font.pixelSize { NumberAnimation { duration: root.ms(260); easing.type: Easing.OutCubic } }
         }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -195,7 +200,7 @@ Item {
         text: "잠금을 해제하려면 아무 키나 누르세요"
         color: "#F2F3F5"
         opacity: root.uiVisible ? 0 : 0.6
-        Behavior on opacity { NumberAnimation { duration: 200 } }
+        Behavior on opacity { NumberAnimation { duration: root.ms(200) } }
         font.family: root.fontFamily; font.pixelSize: 13
     }
 
@@ -208,7 +213,7 @@ Item {
         spacing: 0
         opacity: root.uiVisible ? 1 : 0
         visible: opacity > 0
-        Behavior on opacity { NumberAnimation { duration: 200 } }
+        Behavior on opacity { NumberAnimation { duration: root.ms(200) } }
 
         Rectangle {
             id: avatar
@@ -256,7 +261,7 @@ Item {
             id: field
             visible: !root.noPassword
             anchors.horizontalCenter: parent.horizontalCenter
-            width: 280; height: 40; radius: 8
+            width: 280; height: 40; radius: 10
             color: "#1E2129"
             border.width: pw.activeFocus ? 1.5 : 1
             border.color: root.failed ? "#E5484D" : (pw.activeFocus ? root.accent : Qt.rgba(1, 1, 1, 0.08))
@@ -264,10 +269,10 @@ Item {
             transform: Translate { id: shakeT; x: 0 }
             SequentialAnimation {
                 id: shake
-                NumberAnimation { target: shakeT; property: "x"; to: -8; duration: 50 }
-                NumberAnimation { target: shakeT; property: "x"; to: 8; duration: 70 }
-                NumberAnimation { target: shakeT; property: "x"; to: -5; duration: 60 }
-                NumberAnimation { target: shakeT; property: "x"; to: 0; duration: 50 }
+                NumberAnimation { target: shakeT; property: "x"; to: -8; duration: root.ms(50) }
+                NumberAnimation { target: shakeT; property: "x"; to: 8; duration: root.ms(70) }
+                NumberAnimation { target: shakeT; property: "x"; to: -5; duration: root.ms(60) }
+                NumberAnimation { target: shakeT; property: "x"; to: 0; duration: root.ms(50) }
             }
             TextInput {
                 id: pw
@@ -299,7 +304,7 @@ Item {
                 anchors.right: parent.right
                 anchors.rightMargin: 5
                 anchors.verticalCenter: parent.verticalCenter
-                width: 30; height: 30; radius: 6
+                width: 30; height: 30; radius: 10
                 color: sm.containsMouse ? Qt.rgba(1, 1, 1, 0.10) : "transparent"
                 Image { anchors.centerIn: parent; width: 16; height: 16; sourceSize: Qt.size(32, 32); source: root.iconDir + "delayos-sym-arrow-right.svg" }
                 MouseArea { id: sm; anchors.fill: parent; hoverEnabled: true; onClicked: root.submit() }
@@ -309,7 +314,7 @@ Item {
             id: unlockBtn
             visible: root.noPassword
             anchors.horizontalCenter: parent.horizontalCenter
-            width: 280; height: 40; radius: 8
+            width: 280; height: 40; radius: 10
             color: um.containsMouse || activeFocus ? Qt.lighter(root.accent, 1.08) : root.accent
             Text { anchors.centerIn: parent; text: "잠금 해제"; color: "white"; font.family: root.fontFamily; font.pixelSize: 14; font.weight: Font.DemiBold }
             MouseArea { id: um; anchors.fill: parent; hoverEnabled: true; onClicked: Qt.quit() }
@@ -336,7 +341,7 @@ Item {
         spacing: 8
         opacity: root.uiVisible ? 1 : 0
         visible: opacity > 0
-        Behavior on opacity { NumberAnimation { duration: 200 } }
+        Behavior on opacity { NumberAnimation { duration: root.ms(200) } }
         Repeater {
             model: [
                 { icon: "delayos-sym-moon.svg", label: "절전", ok: session.canSuspend, act: 0 },
@@ -358,7 +363,7 @@ Item {
                     anchors.bottom: parent.top
                     anchors.bottomMargin: 8
                     anchors.horizontalCenter: parent.horizontalCenter
-                    width: tipT.implicitWidth + 16; height: 26; radius: 6
+                    width: tipT.implicitWidth + 16; height: 26; radius: 10
                     color: Qt.rgba(0.03, 0.06, 0.10, 0.85)
                     Text { id: tipT; anchors.centerIn: parent; text: modelData.label; color: "#F2F3F5"; font.family: root.fontFamily; font.pixelSize: 12 }
                 }

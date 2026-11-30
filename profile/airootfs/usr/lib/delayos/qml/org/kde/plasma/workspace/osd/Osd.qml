@@ -65,7 +65,7 @@ PlasmaCore.Dialog {
             Rectangle {
                 anchors.fill: parent
                 radius: Theme.rIsland
-                color: Theme.dark ? Qt.rgba(14 / 255, 18 / 255, 36 / 255, 0.80) : Theme.glassDark
+                color: Theme.dark ? Qt.rgba(14 / 255, 18 / 255, 36 / 255, Theme.lite ? 0.96 : 0.80) : Theme.glassDark
                 border.width: 1
                 border.color: Qt.rgba(1, 1, 1, Theme.dark ? 0.14 : 0.5)
             }
@@ -75,7 +75,7 @@ PlasmaCore.Dialog {
                 anchors.verticalCenter: parent.verticalCenter
                 width: 36
                 height: 36
-                radius: 10
+                radius: Theme.rSm
                 color: Qt.rgba(1, 1, 1, 0.10)
                 Kirigami.Icon {
                     anchors.centerIn: parent

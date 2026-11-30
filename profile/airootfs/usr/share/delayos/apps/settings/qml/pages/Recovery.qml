@@ -49,7 +49,7 @@ SPage {
     Rectangle {
         visible: pg.st.bootedSnapshot > 0
         Layout.fillWidth: true; Layout.bottomMargin: 6
-        implicitHeight: nb.implicitHeight + 28; radius: 8
+        implicitHeight: nb.implicitHeight + 28; radius: Theme.rSm
         color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, Theme.dark ? 0.18 : 0.10)
         RowLayout {
             id: nb
@@ -67,7 +67,7 @@ SPage {
     Rectangle {
         visible: !!pg.st.pendingReboot
         Layout.fillWidth: true; Layout.bottomMargin: 6
-        implicitHeight: 56; radius: 8; color: Theme.card; border.width: 1; border.color: Theme.dark ? Qt.rgba(1, 1, 1, 0.035) : "#E6E7EB"
+        implicitHeight: 56; radius: Theme.rMd; color: Theme.card; border.width: 1; border.color: Theme.dark ? Qt.rgba(1, 1, 1, 0.035) : "#E6E7EB"
         RowLayout {
             anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; spacing: 12
             SText { Layout.fillWidth: true; text: "되돌리기가 준비되었습니다. 다시 시작하면 적용됩니다." }
@@ -185,7 +185,7 @@ SPage {
             model: [ { id: "keep", t: "내 파일 유지", s: "앱과 설정은 제거하고 홈 폴더의 개인 파일, 계정, Wi-Fi 설정은 유지합니다." },
                      { id: "wipe", t: "모두 제거", s: "개인 파일, 계정, 앱, 설정을 전부 삭제합니다. 되돌릴 수 없습니다." } ]
             Rectangle {
-                Layout.fillWidth: true; implicitHeight: oc.implicitHeight + 20; radius: 8
+                Layout.fillWidth: true; implicitHeight: oc.implicitHeight + 20; radius: Theme.rSm
                 color: pg.resetMode === modelData.id ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.16) : Theme.card
                 border.width: pg.resetMode === modelData.id ? 1.5 : 0; border.color: Theme.accent
                 ColumnLayout { id: oc; x: 12; y: 10; width: parent.width - 24; spacing: 2

@@ -28,7 +28,7 @@ TButton {
         width: 266
         height: 292
         padding: 10
-        background: Rectangle { color: Theme.popupBg; radius: 10; border.width: 1; border.color: Theme.popupRim }
+        background: Rectangle { color: Theme.popupBg; radius: Theme.rMd; border.width: 1; border.color: Theme.popupRim }
         enter: Transition { ParallelAnimation {
             NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.popMs }
             NumberAnimation { property: "scale"; from: 0.96; to: 1; duration: Theme.popMs; easing.type: Easing.OutCubic } } }

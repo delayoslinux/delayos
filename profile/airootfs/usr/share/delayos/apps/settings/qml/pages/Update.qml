@@ -73,7 +73,7 @@ SPage {
         property string key: "check"          // search: "업데이트 확인"
         Layout.fillWidth: true
         Layout.preferredHeight: col.implicitHeight + 36
-        radius: 8; color: Theme.card; border.width: 1; border.color: Theme.dark ? Qt.rgba(1, 1, 1, 0.035) : "#E6E7EB"
+        radius: Theme.rSm; color: Theme.card; border.width: 1; border.color: Theme.dark ? Qt.rgba(1, 1, 1, 0.035) : "#E6E7EB"
         ColumnLayout {
             id: col
             x: 18; y: 18; width: parent.width - 36

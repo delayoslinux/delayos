@@ -36,7 +36,7 @@ Item {
         anchors.centerIn: parent
         width: Math.min(parent.width - 48, Math.max(520, parent.width * 0.72))
         height: Math.min(parent.height - 40, Math.max(380, parent.height * 0.84))
-        radius: 16
+        radius: Theme.rLg
         color: Theme.dark ? "#1A1D24" : "#FBFBFC"
         border.width: 1
         border.color: Theme.popupRim
@@ -86,7 +86,7 @@ Item {
                 anchors.fill: parent
                 visible: !!ql.info && ql.info.isText
                 color: Theme.dark ? "#0C0E13" : "#FFFFFF"
-                radius: 8
+                radius: Theme.rSm
                 Flickable {
                     anchors.fill: parent; anchors.margins: 16
                     contentHeight: pre.height

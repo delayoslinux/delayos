@@ -58,8 +58,8 @@ SPage {
                                 }
                                 RoundCorners { visible: modelData.id === "auto"; r: mt.radius; bg: Theme.windowBg }
                             }
-                            Rectangle { anchors.fill: parent; radius: 8; color: "transparent"; border.width: 2; border.color: Theme.accentBorder; visible: modeItem.sel }
-                            Rectangle { anchors.fill: parent; radius: 7; color: Qt.rgba(1, 1, 1, 0.07); visible: mma.containsMouse && !modeItem.sel }
+                            Rectangle { anchors.fill: parent; radius: Theme.rSm; color: "transparent"; border.width: 2; border.color: Theme.accentBorder; visible: modeItem.sel }
+                            Rectangle { anchors.fill: parent; radius: Theme.rSm; color: Qt.rgba(1, 1, 1, 0.07); visible: mma.containsMouse && !modeItem.sel }
                             MouseArea { id: mma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: pg.setMode(modelData.id) }
                         }
                         SText { x: 2; text: modelData.label; font.pixelSize: 12; font.weight: modeItem.sel ? Font.DemiBold : Font.Normal; color: modeItem.sel ? Theme.text1 : Theme.text2 }

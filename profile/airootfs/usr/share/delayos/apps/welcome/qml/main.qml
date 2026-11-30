@@ -147,7 +147,7 @@ Window {
             Item { height: 8; width: 1 }
             Rectangle {
                 Layout.alignment: Qt.AlignHCenter
-                width: 170; height: 46; radius: 8; color: sma.containsMouse ? Qt.lighter(Theme.accent, 1.06) : Theme.accent
+                width: 170; height: 46; radius: Theme.rSm; color: sma.containsMouse ? Qt.lighter(Theme.accent, 1.06) : Theme.accent
                 Row { anchors.centerIn: parent; spacing: 8
                     SIcon { name: "go-next"; size: 15; tint: Theme.textOnAccent; anchors.verticalCenter: parent.verticalCenter }
                     SText { text: "시작하기"; color: Theme.textOnAccent; font.pixelSize: 14; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter } }
@@ -210,7 +210,7 @@ Window {
                       desc: "Google Play와 .apk 파일의 Android 앱을 각각의 창에서 실행합니다. 처음 열 때 Android를 내려받습니다(약 900 MB)." }
                 ]
                 Rectangle {
-                    Layout.fillWidth: true; Layout.preferredHeight: 120; radius: 10
+                    Layout.fillWidth: true; Layout.preferredHeight: 120; radius: Theme.rMd
                     readonly property bool sel: modelData.key === "win" ? win.wantWindows : win.wantAndroid
                     color: Theme.card
                     border.width: sel ? 1.5 : 0; border.color: Theme.accent
@@ -298,9 +298,9 @@ Window {
                     model: [["Super", "시작 메뉴 열기"], ["Super + Space", "앱 찾기, 계산, 웹 검색"], ["Super + A", "제어 센터"], ["Super + V", "클립보드 기록"],
                             ["Super + Shift + S", "화면 캡처"], ["Ctrl + Shift + Esc", "작업 관리자"]]
                     Rectangle {
-                        width: 290; height: 44; radius: 10; color: Theme.dark ? "#16181E" : "#FFFFFF"
+                        width: 290; height: 44; radius: Theme.rMd; color: Theme.dark ? "#16181E" : "#FFFFFF"
                         Row { x: 12; anchors.verticalCenter: parent.verticalCenter; spacing: 10
-                            Rectangle { height: 24; width: kt.implicitWidth + 14; radius: 6; color: Theme.card2; anchors.verticalCenter: parent.verticalCenter
+                            Rectangle { height: 24; width: kt.implicitWidth + 14; radius: Theme.rSm; color: Theme.card2; anchors.verticalCenter: parent.verticalCenter
                                 SText { id: kt; anchors.centerIn: parent; text: modelData[0]; font.pixelSize: 11; font.weight: Font.DemiBold } }
                             SText { text: modelData[1]; role: "sub"; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter } }
                     }
@@ -322,12 +322,12 @@ Window {
         visible: win.pageIdx !== 0 && win.pageIdx !== 3
         Rectangle {
             visible: win.pageIdx === 1 || win.pageIdx === 2
-            width: 96; height: 40; radius: 8; color: bkma.containsMouse ? Qt.rgba(1,1,1,0.1) : Qt.rgba(1,1,1,0.06)
+            width: 96; height: 40; radius: Theme.rSm; color: bkma.containsMouse ? Qt.rgba(1,1,1,0.1) : Qt.rgba(1,1,1,0.06)
             SText { anchors.centerIn: parent; text: "뒤로"; font.pixelSize: 14 }
             MouseArea { id: bkma; anchors.fill: parent; hoverEnabled: true; onClicked: win.pageIdx -= 1 }
         }
         Rectangle {
-            width: pr.implicitWidth + 36; height: 40; radius: 8; color: pma.containsMouse ? Qt.lighter(Theme.accent, 1.06) : Theme.accent
+            width: pr.implicitWidth + 36; height: 40; radius: Theme.rSm; color: pma.containsMouse ? Qt.lighter(Theme.accent, 1.06) : Theme.accent
             Row { id: pr; anchors.centerIn: parent; spacing: 8
                 SIcon { name: win.pageIdx === 4 ? "g:check" : "go-next"; size: 15; tint: Theme.textOnAccent; anchors.verticalCenter: parent.verticalCenter }
                 SText { text: win.pageIdx === 2 ? "설정 적용" : win.pageIdx === 4 ? "완료" : "계속"; color: Theme.textOnAccent; font.pixelSize: 14; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter } }

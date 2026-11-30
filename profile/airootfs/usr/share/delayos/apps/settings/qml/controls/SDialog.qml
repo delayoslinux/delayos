@@ -67,7 +67,7 @@ Item {
             property alias bodyCol: bodyCol
             width: root.cardWidth
             height: lay.implicitHeight + 48
-            radius: 12
+            radius: Theme.rDialog
             color: Theme.dark ? "#171A22" : "#FFFFFF"
             border.width: 1; border.color: Theme.rim
             ColumnLayout {

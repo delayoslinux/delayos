@@ -12,7 +12,7 @@ Rectangle {
     signal clicked()
     implicitHeight: 28
     implicitWidth: Math.max(60, row.implicitWidth + 24)
-    radius: 6
+    radius: height / 2
     opacity: enabled ? 1 : 0.45
     color: kind === "accent" ? (ma.pressed ? Qt.darker(Theme.accent, 1.15) : ma.containsMouse ? Qt.lighter(Theme.accent, 1.08) : Theme.accent)
          : kind === "danger" ? (ma.containsMouse ? "#D4402F" : Theme.danger)

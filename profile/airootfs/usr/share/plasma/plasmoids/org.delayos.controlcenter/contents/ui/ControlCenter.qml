@@ -26,7 +26,18 @@ PopupWindow {
     readonly property color onGlyph: "#2A0F0A"
     readonly property color offFill: Theme.dark ? Qt.rgba(1, 1, 1, 0.14) : "#D9DCE1"
 
-    onAboutToShow: { net.refresh(); gamingRefresh(); soundList.expanded = false }
+    onAboutToShow: {
+        net.refresh(); perfRefresh(); soundList.expanded = false; pending = ""
+        // tiles rise in one after the other (translation only; the first frame already shows them)
+        reveal.stop()
+        openT = Theme.motion > 0 ? 0 : 1
+        if (Theme.motion > 0) reveal.start()
+    }
+    property real openT: 1
+    NumberAnimation { id: reveal; target: cc; property: "openT"; from: 0; to: 1; duration: Theme.ms(220); easing.type: Easing.OutCubic }
+    // n-th tile from the top: starts 8 px lower and rises, 25 ms after the one above it (translation only:
+    // an opacity below 1 on six blocks cost about 1 ms on the first frame of every open, measured)
+    function revealLift(n) { return openT >= 1 ? 0 : 8 * (1 - Math.max(0, Math.min(1, openT * 1.6 - n * 0.1))) }
 
     Runner { id: runner }
     function run(cmd) { runner.exec(cmd) }
@@ -75,20 +86,28 @@ PopupWindow {
             a.powered = enable
     }
 
-    // ------------------------------------------------------------ gaming mode (delay-gamemode; same state as the top-bar pill)
-    property bool gamingOn: false
-    property int gamingSeq: 0
+    // ------------------------------------------------------------ performance mode (delay-perfmode)
+    // 일반 / 게이밍 / 절전 / 최소. 게이밍 is the same state as the top-bar pill (Meta+G, delay-gamemode).
+    // A click asks first (the confirmation card lists what changes); 전환 sets Theme.perfMode in the same frame
+    // (chip, opaque glass) and the script does the rest in the background.
+    readonly property string mode: Theme.perfMode
+    property string pending: ""          // the mode the confirmation card asks about ("" = no card)
+    property int perfSeq: 0
     // the executable engine runs a source only once while it is connected: make every call unique
-    function gamingRefresh() { runner.exec("/usr/local/bin/delay-gamemode status #" + (++gamingSeq)) }
-    function toggleGaming() {
-        gamingOn = !gamingOn                // instant feedback, confirmed by the status call below
-        runner.exec("/usr/local/bin/delay-gamemode toggle #" + (++gamingSeq))
+    function perfRefresh() { runner.exec("/usr/local/bin/delay-perfmode get #" + (++perfSeq)) }
+    function askMode(m) { pending = (m === mode) ? "" : m }
+    function setMode(m) {
+        pending = ""
+        if (m === Theme.perfMode) return
+        Theme.perfMode = m
+        runner.exec("/usr/local/bin/delay-perfmode set " + m + " #" + (++perfSeq))
     }
     Connections {
         target: runner
         function onFinished(cmd, code, out) {
-            if (cmd.indexOf("delay-gamemode status") >= 0) cc.gamingOn = out.trim().split("\n")[0] === "on"
-            else if (cmd.indexOf("delay-gamemode toggle") >= 0) cc.gamingRefresh()
+            if (cmd.indexOf("delay-perfmode get") < 0) return
+            const m = out.trim().split("\n")[0]
+            if (/^(normal|gaming|saver|minimal)$/.test(m) && Theme.perfMode !== m) Theme.perfMode = m
         }
     }
 
@@ -126,7 +145,9 @@ PopupWindow {
     readonly property bool hasBattery: pm.data["Battery"] ? !!pm.data["Battery"]["Has Battery"] : false
 
     // ============================================================ UI
-    component ToggleCircle: Rectangle {
+    // On/off circle: the accent fill and the dark glyph cross-fade in (opacity only), the circle dips on press.
+    // The state shows in the frame after the click; the fade runs from there.
+    component ToggleCircle: Item {
         id: circle
         property bool on: false
         property string glyph
@@ -134,9 +155,18 @@ PopupWindow {
         signal toggled()
         width: 34
         height: 34
-        radius: 17
-        color: on ? cc.onFill : cc.offFill
         opacity: enabledState || on ? 1 : 0.6
+        scale: circleMouse.pressed ? 0.9 : 1
+        Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSpring } }
+        Rectangle { anchors.fill: parent; radius: height / 2; color: cc.offFill }
+        Rectangle {
+            anchors.fill: parent
+            radius: height / 2
+            color: cc.onFill
+            opacity: circle.on ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: Theme.toggleMs; easing.type: Easing.OutCubic } }
+        }
+        // one glyph (an icon item is the costly part of a tile): its colour switches with the state
         Glyph {
             anchors.centerIn: parent
             name: circle.glyph
@@ -144,6 +174,7 @@ PopupWindow {
             color: circle.on ? cc.onGlyph : Theme.text1
         }
         MouseArea {
+            id: circleMouse
             anchors.fill: parent
             enabled: circle.enabledState
             cursorShape: Qt.PointingHandCursor
@@ -191,10 +222,48 @@ PopupWindow {
             onClicked: tr.details()
         }
     }
+    // glass tile; the hover tint fades in as a layer (opacity), nothing is re-laid out
     component Tile: Rectangle {
         radius: Theme.rTile
-        color: hover.hovered ? Theme.glassTileHover : cc.tile
+        color: cc.tile
+        Rectangle {
+            anchors.fill: parent
+            radius: parent.radius
+            color: Theme.hover
+            opacity: hover.hovered ? 1 : 0
+            Behavior on opacity { id: inst1; NumberAnimation { duration: inst1.targetValue > 0 ? 0 : Theme.fastMs } }   // on at once, fades out
+        }
         HoverHandler { id: hover }
+    }
+    // pill button of the confirmation card
+    component PillButton: Rectangle {
+        id: pb
+        property string text
+        property bool accent: false
+        signal clicked()
+        width: Math.max(76, label.implicitWidth + 32)
+        height: 32
+        radius: height / 2
+        color: accent ? Theme.accent : Theme.buttonBg
+        scale: pbMouse.pressed ? 0.95 : 1
+        Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.OutCubic } }
+        Rectangle {
+            anchors.fill: parent
+            radius: parent.radius
+            color: Theme.hover
+            opacity: pbMouse.containsMouse ? 1 : 0
+            Behavior on opacity { id: inst2; NumberAnimation { duration: inst2.targetValue > 0 ? 0 : Theme.fastMs } }   // on at once, fades out
+        }
+        Text {
+            id: label
+            anchors.centerIn: parent
+            text: pb.text
+            font.family: Theme.font
+            font.pixelSize: 13
+            font.weight: Font.DemiBold
+            color: pb.accent ? Theme.textOnAccent : Theme.text1
+        }
+        MouseArea { id: pbMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: pb.clicked() }
     }
     component SliderCard: Tile {
         id: sc
@@ -247,7 +316,34 @@ PopupWindow {
                 size: 14
                 color: "#3A3D45"
             }
+            // value bubble over the end of the fill while dragging: fades and grows in (opacity / scale),
+            // follows the finger with x only
+            Rectangle {
+                id: bubble
+                readonly property real endX: Math.max(28, Math.round(sc.value * track.width))
+                width: Math.max(38, bubbleText.implicitWidth + 16)
+                height: 22
+                radius: height / 2
+                y: -height - 6
+                x: Math.max(-6, Math.min(track.width - width + 6, endX - width / 2))
+                color: Theme.dark ? "#ECEBEE" : "#1E2129"
+                opacity: trackMouse.pressed ? 1 : 0
+                scale: trackMouse.pressed ? 1 : 0.8
+                transformOrigin: Item.Bottom
+                Behavior on opacity { id: inst3; NumberAnimation { duration: inst3.targetValue > 0 ? 0 : Theme.fastMs } }   // on at once, fades out
+                Behavior on scale { NumberAnimation { duration: Theme.fastMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSpring } }
+                Text {
+                    id: bubbleText
+                    anchors.centerIn: parent
+                    text: Math.round(sc.value * 100)
+                    font.family: Theme.font
+                    font.pixelSize: 12
+                    font.weight: Font.DemiBold
+                    color: Theme.dark ? "#14161C" : "#F2F3F5"
+                }
+            }
             MouseArea {
+                id: trackMouse
                 anchors.fill: parent
                 preventStealing: true
                 function upd(mx) { sc.moved(Math.max(0, Math.min(1, mx / width))) }
@@ -267,6 +363,8 @@ PopupWindow {
         signal clicked()
         width: 72
         height: 69
+        scale: sbMouse.pressed ? 0.94 : 1
+        Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSpring } }
         Glyph { anchors.horizontalCenter: parent.horizontalCenter; y: 15; name: sb.glyph; size: 18 }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -276,7 +374,7 @@ PopupWindow {
             font.pixelSize: 12
             color: Theme.text1
         }
-        MouseArea { anchors.fill: parent; onClicked: sb.clicked() }
+        MouseArea { id: sbMouse; anchors.fill: parent; onClicked: sb.clicked() }
     }
 
     Flickable {
@@ -297,6 +395,7 @@ PopupWindow {
             Item {
                 width: 322
                 height: 150
+                transform: Translate { y: cc.revealLift(0) }
                 Tile {
                     width: 155
                     height: 150
@@ -359,24 +458,88 @@ PopupWindow {
                 }
             }
 
-            // 1b. gaming mode (the same switch as the "게이밍" pill in the top bar, Meta+G)
+            // 1b. performance mode chip: 일반 / 게이밍 / 절전 / 최소 (게이밍 = the top-bar pill, Meta+G)
             Tile {
+                id: modeTile
                 width: 322
-                height: 58
-                ToggleRow {
-                    x: 11; anchors.verticalCenter: parent.verticalCenter
-                    width: 300
-                    title: "게이밍 모드"
-                    status: cc.gamingOn ? "켬 · 최고 성능" : "끔"
-                    glyph: "gamepad"
-                    on: cc.gamingOn
-                    onToggled: cc.toggleGaming()
-                    onDetails: cc.toggleGaming()
+                height: 84
+                transform: Translate { y: cc.revealLift(1) }
+                Text {
+                    x: 12; y: 11
+                    text: "성능 모드"
+                    font.family: Theme.font
+                    font.pixelSize: 13
+                    font.weight: Font.DemiBold
+                    color: Theme.text1
+                }
+                Text {
+                    anchors.right: parent.right
+                    anchors.rightMargin: 12
+                    y: 12
+                    text: PerfModes.find(cc.mode).short
+                    font.family: Theme.font
+                    font.pixelSize: 12
+                    color: Theme.text2
+                }
+                Item {
+                    id: chips
+                    x: 8; y: 38
+                    width: 306; height: 36
+                    readonly property real segW: width / 4
+                    Rectangle { anchors.fill: parent; radius: height / 2; color: Theme.dark ? Qt.rgba(1, 1, 1, 0.06) : Qt.rgba(0, 0, 0, 0.05) }
+                    // the selection is one pill that slides to the mode (translation only, spring-like ease-out)
+                    Rectangle {
+                        width: chips.segW
+                        height: chips.height
+                        radius: height / 2
+                        color: cc.onFill
+                        x: PerfModes.index(cc.mode) * chips.segW
+                        Behavior on x { NumberAnimation { duration: Theme.toggleMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSpring } }
+                    }
+                    Repeater {
+                        model: PerfModes.modes
+                        delegate: Item {
+                            id: seg
+                            required property var modelData
+                            required property int index
+                            readonly property bool active: modelData.id === cc.mode
+                            x: index * chips.segW
+                            width: chips.segW
+                            height: chips.height
+                            scale: segMouse.pressed ? 0.93 : 1
+                            Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.OutCubic } }
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: height / 2
+                                color: Theme.hover
+                                opacity: segMouse.containsMouse && !seg.active ? 1 : 0
+                                Behavior on opacity { id: inst4; NumberAnimation { duration: inst4.targetValue > 0 ? 0 : Theme.fastMs } }   // on at once, fades out
+                            }
+                            // names only: the Control Center opened 1 to 2 ms later with the mode chip (A/B); icon items are the
+                            // costly part, so the glyph is only on the confirmation card
+                            Text {
+                                    anchors.centerIn: parent
+                                    text: seg.modelData.name
+                                    font.family: Theme.font
+                                    font.pixelSize: 12
+                                    font.weight: Font.DemiBold
+                                    color: seg.active ? cc.onGlyph : Theme.text1
+                                }
+                            MouseArea {
+                                id: segMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: cc.askMode(seg.modelData.id)
+                            }
+                        }
+                    }
                 }
             }
 
             // 2. display (only with a controllable backlight)
             SliderCard {
+                transform: Translate { y: cc.revealLift(2) }
                 visible: cc.display !== null
                 title: "디스플레이"
                 glyph: "sun"
@@ -388,6 +551,7 @@ PopupWindow {
             // 3. sound
             SliderCard {
                 id: soundCard
+                transform: Translate { y: cc.revealLift(3) }
                 visible: cc.sink !== null
                 title: "소리"
                 glyph: !cc.sink || cc.sink.muted || value === 0 ? "volume-x" : "volume"
@@ -414,8 +578,15 @@ PopupWindow {
                         required property var model
                         width: 322
                         height: 34
-                        radius: 8
-                        color: rowMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
+                        radius: Theme.rSm
+                        color: "transparent"
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: parent.radius
+                            color: Theme.hoverStrong
+                            opacity: rowMouse.containsMouse ? 1 : 0
+                            Behavior on opacity { id: inst5; NumberAnimation { duration: inst5.targetValue > 0 ? 0 : Theme.fastMs } }   // on at once, fades out
+                        }
                         Glyph {
                             x: 10
                             anchors.verticalCenter: parent.verticalCenter
@@ -446,6 +617,7 @@ PopupWindow {
             // 4. buttons
             Row {
                 spacing: 11
+                transform: Translate { y: cc.revealLift(4) }
                 SquareButton { glyph: "scan"; label: "캡처"; onClicked: { AppLaunch.launch("snip"); cc.close() } }
                 SquareButton { glyph: "settings"; label: "설정"; onClicked: { AppLaunch.launch("settings"); cc.close() } }
                 SquareButton { glyph: "lock"; label: "잠금"; onClicked: cc.runAndClose("loginctl lock-session") }
@@ -464,6 +636,7 @@ PopupWindow {
             Tile {
                 width: 322
                 height: 57
+                transform: Translate { y: cc.revealLift(5) }
                 Text {
                     x: 12
                     anchors.verticalCenter: parent.verticalCenter
@@ -486,7 +659,7 @@ PopupWindow {
                             readonly property bool current: modelData === vdi.currentDesktop
                             width: 30
                             height: 26
-                            radius: 6
+                            radius: Theme.rSm
                             color: current ? Theme.accent : (chipMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(1, 1, 1, 0.08))
                             Text {
                                 anchors.centerIn: parent
@@ -513,7 +686,7 @@ PopupWindow {
                     Rectangle {
                         width: 26
                         height: 26
-                        radius: 6
+                        radius: Theme.rSm
                         color: plusMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.10) : "transparent"
                         Glyph { anchors.centerIn: parent; name: "plus"; size: 16; color: Theme.text2 }
                         MouseArea {
@@ -568,7 +741,131 @@ PopupWindow {
     Item {
         anchors.fill: parent
         focus: true
-        Keys.onEscapePressed: cc.close()
+        // Esc closes the confirmation card first, Enter confirms it
+        Keys.onEscapePressed: { if (cc.pending !== "") cc.pending = ""; else cc.close() }
+        Keys.onReturnPressed: if (cc.pending !== "") cc.setMode(cc.pending)
+        Keys.onEnterPressed: if (cc.pending !== "") cc.setMode(cc.pending)
+    }
+
+    // ------------------------------------------------------------ confirmation card (performance mode)
+    // Rises from the bottom of the panel over a dim layer: what the mode changes, 취소 / 전환. It is in place
+    // and readable from the first frame (60 % opacity, 14 px low) and settles in 180 ms.
+    Item {
+        id: confirm
+        anchors.fill: parent
+        z: 10
+        visible: false
+        property string shownMode: ""
+        readonly property var info: PerfModes.find(shownMode)
+        Connections {
+            target: cc
+            function onPendingChanged() {
+                if (cc.pending !== "") {
+                    confirm.shownMode = cc.pending
+                    confirmOut.stop()
+                    confirm.visible = true
+                    confirmIn.restart()
+                } else if (confirm.visible) {
+                    confirmIn.stop()
+                    confirmOut.restart()
+                }
+            }
+        }
+        ParallelAnimation {
+            id: confirmIn
+            NumberAnimation { target: confirmScrim; property: "opacity"; from: 0.4; to: 1; duration: Theme.ms(180); easing.type: Easing.OutCubic }
+            NumberAnimation { target: confirmCard; property: "opacity"; from: 0.6; to: 1; duration: Theme.ms(180); easing.type: Easing.OutCubic }
+            NumberAnimation { target: cardShift; property: "y"; from: 14; to: 0; duration: Theme.ms(200); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSpring }
+        }
+        SequentialAnimation {
+            id: confirmOut
+            ParallelAnimation {
+                NumberAnimation { target: confirmScrim; property: "opacity"; to: 0; duration: Theme.ms(120) }
+                NumberAnimation { target: confirmCard; property: "opacity"; to: 0; duration: Theme.ms(120) }
+                NumberAnimation { target: cardShift; property: "y"; to: 10; duration: Theme.ms(120) }
+            }
+            ScriptAction { script: confirm.visible = false }
+        }
+        Rectangle {
+            id: confirmScrim
+            anchors.fill: parent
+            radius: cc.radius
+            color: Theme.dark ? Qt.rgba(0, 0, 0, 0.45) : Qt.rgba(0, 0, 0, 0.22)
+            MouseArea { anchors.fill: parent; onClicked: cc.pending = "" }
+        }
+        Rectangle {
+            id: confirmCard
+            x: 12
+            width: parent.width - 24
+            height: cardCol.implicitHeight + 32
+            y: parent.height - height - 12
+            radius: Theme.rLg
+            color: Theme.dark ? "#1B1E27" : "#FFFFFF"
+            border.width: 1
+            border.color: Theme.rim
+            transform: Translate { id: cardShift }
+            MouseArea { anchors.fill: parent }      // clicks on the card do not reach the dim layer
+            Column {
+                id: cardCol
+                x: 16; y: 16
+                width: parent.width - 32
+                spacing: 12
+                Row {
+                    spacing: 12
+                    Rectangle {
+                        width: 36; height: 36; radius: height / 2
+                        color: cc.onFill
+                        Glyph { anchors.centerIn: parent; name: confirm.info.glyph; size: 17; color: cc.onGlyph }
+                    }
+                    Column {
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 2
+                        Text {
+                            text: confirm.info.name + " 모드로 바꿀까요?"
+                            font.family: Theme.font
+                            font.pixelSize: 15
+                            font.weight: Font.DemiBold
+                            color: Theme.text1
+                        }
+                        Text {
+                            text: "바로 적용돼요 · 언제든 되돌릴 수 있어요"
+                            font.family: Theme.font
+                            font.pixelSize: 11
+                            color: Theme.text2
+                        }
+                    }
+                }
+                Column {
+                    width: parent.width
+                    spacing: 7
+                    Repeater {
+                        model: confirm.shownMode !== "" ? PerfModes.lines(confirm.shownMode) : []
+                        delegate: Item {
+                            required property string modelData
+                            width: cardCol.width
+                            height: lineText.implicitHeight
+                            Rectangle { x: 2; y: 7; width: 5; height: 5; radius: 2.5; color: Theme.accentText }
+                            Text {
+                                id: lineText
+                                x: 15
+                                width: parent.width - 15
+                                text: modelData
+                                wrapMode: Text.Wrap
+                                font.family: Theme.font
+                                font.pixelSize: 12
+                                color: Theme.text1
+                            }
+                        }
+                    }
+                }
+                Row {
+                    anchors.right: parent.right
+                    spacing: 8
+                    PillButton { text: "취소"; onClicked: cc.pending = "" }
+                    PillButton { text: "전환"; accent: true; onClicked: cc.setMode(confirm.shownMode) }
+                }
+            }
+        }
     }
 
     PowerMenu {

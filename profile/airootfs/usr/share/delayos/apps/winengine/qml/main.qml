@@ -23,7 +23,7 @@ import DelaySys
 
         Rectangle {
             x: 20; y: 16
-            width: 40; height: 40; radius: 8
+            width: 40; height: 40; radius: Theme.rSm
             color: Theme.dark ? "#1C1F27" : "#E9EAEE"
             border.width: 1; border.color: Qt.rgba(1,1,1,0.06)
             SIcon { anchors.centerIn: parent; name: engine.state === "error" ? "g:cross" : "window-duplicate"; size: 20; tint: engine.state === "error" ? "#E5484D" : Theme.accent }
@@ -70,12 +70,12 @@ import DelaySys
         flags: Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.WindowDoesNotAcceptFocus | Qt.Tool
         Rectangle {
             anchors.fill: parent
-            radius: 10
+            radius: Theme.rMd
             color: Theme.glassDark
             border.width: 1; border.color: Theme.rim
             Rectangle {
                 x: 14; anchors.verticalCenter: parent.verticalCenter
-                width: 40; height: 40; radius: 9
+                width: 40; height: 40; radius: Theme.rSm
                 color: Qt.rgba(1,1,1,0.08)
                 SIcon { anchors.centerIn: parent; name: "g:mac"; size: 22; tint: Theme.text1 }
             }

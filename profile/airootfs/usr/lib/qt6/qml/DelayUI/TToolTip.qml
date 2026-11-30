@@ -24,7 +24,7 @@ T.ToolTip {
     }
     background: Rectangle {
         color: Theme.popupBg
-        radius: 6
+        radius: Theme.rSm
         border.width: 1
         border.color: Theme.popupRim
     }

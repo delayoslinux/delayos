@@ -22,6 +22,8 @@ etc/xdg/plasma-workspace/env/delay-aurorae-gtk.sh
 etc/xdg/plasma-workspace/env/delay-desktop-menu.sh
 etc/xdg/plasma-workspace/env/delay-hwtier.sh
 etc/xdg/spectaclerc
+# performance modes (Control Center chip, 설정 › 시스템 › 전원): the switcher and its login hook
+etc/xdg/autostart/org.delayos.PerfMode.desktop
 usr/bin/delay-darkmode
 usr/bin/delay-run-in-terminal
 usr/bin/delay-shell
@@ -36,6 +38,7 @@ usr/lib/systemd/user/plasma-plasmashell.service.d/delayos-osd.conf
 usr/local/bin/delay-game-key
 usr/local/bin/delay-lowmem-session
 usr/local/bin/delay-open
+usr/local/bin/delay-perfmode
 usr/local/bin/delay-shell-activate
 usr/local/bin/delay-shell-layout
 usr/local/bin/delay-winx
@@ -44,6 +47,7 @@ usr/local/bin/systemsettings
 usr/local/share/applications/kcm_*.desktop
 usr/local/share/applications/systemsettings.desktop
 usr/local/share/dbus-1/services/org.kde.krunner.service
+usr/local/share/kwin/outline/plasma/outline.qml
 usr/share/applications/delay-*.desktop
 !usr/share/applications/delay-android.desktop
 usr/share/aurorae/themes/
@@ -54,5 +58,6 @@ usr/share/icons/DelayOS/
 usr/share/kglobalaccel/
 usr/share/kio/servicemenus/
 usr/share/konsole/
+usr/share/kwin/effects/delayos_launchzoom/
 usr/share/plasma/
 usr/share/wayland-sessions/delay-lite.desktop

@@ -11,7 +11,7 @@ Rectangle {
     signal activated(int index)
     implicitWidth: 163
     implicitHeight: 32
-    radius: 6
+    radius: height / 2
     color: ma.containsMouse ? Qt.lighter(Theme.field, Theme.dark ? 1.12 : 0.98) : Theme.field
     border.width: 1
     border.color: pop.opened ? Theme.accentBorder : Theme.fieldBorder
@@ -33,7 +33,7 @@ Rectangle {
         width: Math.max(root.width, 140)
         padding: 4
         height: Math.min(list.contentHeight + 8, 320)
-        background: Rectangle { color: Theme.dark ? "#1A1D25" : "#FFFFFF"; radius: 8; border.color: Theme.rim; border.width: 1 }
+        background: Rectangle { color: Theme.dark ? "#1A1D25" : "#FFFFFF"; radius: Theme.rMd; border.color: Theme.rim; border.width: 1 }
         ListView {
             id: list
             anchors.fill: parent
@@ -41,7 +41,7 @@ Rectangle {
             model: root.model
             boundsBehavior: Flickable.StopAtBounds
             delegate: Rectangle {
-                width: list.width; height: 32; radius: 6
+                width: list.width; height: 32; radius: Theme.rSm
                 color: dma.containsMouse ? Qt.rgba(1,1,1, Theme.dark ? 0.07 : 0) : (index === root.currentIndex ? Theme.accentSoft : "transparent")
                 Rectangle { visible: index === root.currentIndex; width: 3; height: 14; radius: 1.5; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter; x: 2 }
                 SText { anchors.verticalCenter: parent.verticalCenter; x: 12; width: parent.width - 20; text: modelData; font.pixelSize: 13 }

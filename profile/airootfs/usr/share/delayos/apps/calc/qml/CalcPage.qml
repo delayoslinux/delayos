@@ -294,7 +294,7 @@ Item {
                 onClicked: page.press(modelData.a)
                 Rectangle {  // "2nd" active state
                     visible: modelData.a === "2nd" && page.second
-                    anchors.fill: parent; radius: 6; color: Theme.accentSoft; border.width: 1; border.color: Theme.accentBorder
+                    anchors.fill: parent; radius: Theme.rSm; color: Theme.accentSoft; border.width: 1; border.color: Theme.accentBorder
                 }
             }
         }

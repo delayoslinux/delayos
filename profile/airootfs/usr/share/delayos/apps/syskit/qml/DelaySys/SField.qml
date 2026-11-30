@@ -16,7 +16,7 @@ Rectangle {
     signal keyUp()
     implicitWidth: 278
     implicitHeight: 30
-    radius: 6
+    radius: height / 2
     color: Theme.field
     border.width: 1
     border.color: input.activeFocus ? Theme.accent : Theme.fieldBorder

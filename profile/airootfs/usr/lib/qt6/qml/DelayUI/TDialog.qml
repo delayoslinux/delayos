@@ -36,7 +36,7 @@ T.Dialog {
 
     background: Rectangle {
         color: Theme.popupBg
-        radius: 12
+        radius: Theme.rDialog
         border.width: 1
         border.color: Theme.popupRim
     }

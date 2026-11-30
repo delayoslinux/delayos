@@ -87,7 +87,7 @@ Window {
         property bool primary: false
         readonly property var job: win.jobs[c.pkg]
         readonly property bool inst: win.isInstalled(c)
-        width: parent ? parent.width : 0; height: 60; radius: 8
+        width: parent ? parent.width : 0; height: 60; radius: Theme.rMd
         color: Theme.dark ? Qt.rgba(1,1,1,0.04) : Qt.rgba(0,0,0,0.03)
         SAppIcon { x: 12; anchors.verticalCenter: parent.verticalCenter; size: 36; source: cr.c.icon || ""; fallback: "application-x-executable" }
         Column {
@@ -101,7 +101,7 @@ Window {
         SButton {
             id: act
             anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
-            implicitHeight: 32; radius: 8
+            implicitHeight: 32; radius: Theme.rSm
             visible: !cr.job && !(cr.inst && cr.c.nogui)
             kind: cr.primary || cr.inst ? "accent" : "ghost"
             icon: cr.inst ? "window-new" : "download"
@@ -172,11 +172,11 @@ Window {
                     Cand { c: modelData; primary: index === 0 } }
                 // built-in feature
                 SButton { visible: win.verdict === "builtin" && !!win.entry && !!win.entry.builtin && !!win.entry.builtin.label
-                    kind: "accent"; implicitHeight: 32; radius: 8; text: visible ? win.entry.builtin.label : ""
+                    kind: "accent"; implicitHeight: 32; radius: Theme.rSm; text: visible ? win.entry.builtin.label : ""
                     onClicked: { sys.detach(win.entry.builtin.argv); Qt.quit() } }
                 // vendor's own Linux build
                 SButton { visible: !!win.entry && !!win.entry.link && (win.verdict === "link" || win.verdict === "linux")
-                    kind: win.verdict === "link" ? "accent" : "ghost"; implicitHeight: 32; radius: 8; icon: "g:web"; text: "공식 다운로드 페이지 열기"
+                    kind: win.verdict === "link" ? "accent" : "ghost"; implicitHeight: 32; radius: Theme.rSm; icon: "g:web"; text: "공식 다운로드 페이지 열기"
                     onClicked: sys.openUrl(win.entry.link) }
                 // replacements
                 SText { visible: altRep.count > 0 && win.verdict !== "alt"; text: "대신 쓸 수 있는 앱"; role: "sub"; font.pixelSize: 12; topPadding: 2 }
@@ -188,27 +188,27 @@ Window {
                     width: parent.width; spacing: 8
                     SText { width: parent.width; role: "sub"; font.pixelSize: 12; wrapMode: Text.Wrap; elide: Text.ElideNone; lineHeight: 1.25
                         text: "공식 페이지에서 Windows용 설치 파일(.exe)을 내려받아 두 번 클릭하면 DelayOS의 Windows 앱 엔진에서 실행됩니다. 모든 Windows 프로그램이 동작하는 것은 아닙니다." }
-                    SButton { kind: win.verdict === "win" ? "accent" : "ghost"; implicitHeight: 32; radius: 8; icon: "download"; text: "Windows 버전 내려받기"
+                    SButton { kind: win.verdict === "win" ? "accent" : "ghost"; implicitHeight: 32; radius: Theme.rSm; icon: "download"; text: "Windows 버전 내려받기"
                         onClicked: sys.openUrl(win.entry.win) }
                 }
                 // web version
                 SButton { visible: !!win.entry && !!win.entry.web
-                    kind: win.verdict === "web" ? "accent" : "ghost"; implicitHeight: 32; radius: 8; icon: "g:web"; text: "웹 버전 열기"
+                    kind: win.verdict === "web" ? "accent" : "ghost"; implicitHeight: 32; radius: Theme.rSm; icon: "g:web"; text: "웹 버전 열기"
                     onClicked: sys.openUrl(win.entry.web) }
                 // unknown app: look-alikes from the Store
                 SText { visible: win.verdict === "none" && win.similar.length > 0; text: "Store에서 찾은 이름이 비슷한 앱 (같은 앱이 아닐 수 있습니다)"; role: "sub"; font.pixelSize: 12 }
                 Repeater { model: win.verdict === "none" ? win.similar : []
                     Cand { c: modelData } }
-                SButton { visible: win.verdict === "none"; implicitHeight: 32; radius: 8; icon: "edit-find"; text: "Store에서 “" + win.appName + "” 검색"
+                SButton { visible: win.verdict === "none"; implicitHeight: 32; radius: Theme.rSm; icon: "edit-find"; text: "Store에서 “" + win.appName + "” 검색"
                     onClicked: { sys.detach(["delay-store", "--search", win.appName]); Qt.quit() } }
                 // Darling: command-line programs only, on demand
                 Row {
                     visible: win.verdict === "cli" || (win.verdict === "none" && !!win.info && win.info.kind === "pkg")
                     spacing: 8
-                    SButton { visible: !win.darling.installed; kind: win.verdict === "cli" ? "accent" : "ghost"; implicitHeight: 32; radius: 8; icon: "g:terminal"
+                    SButton { visible: !win.darling.installed; kind: win.verdict === "cli" ? "accent" : "ghost"; implicitHeight: 32; radius: Theme.rSm; icon: "g:terminal"
                         text: "Darling 설치 (실험적)"
                         onClicked: call("macback.darling_install_argv", [], function(a) { if (a) sys.detach(a) }) }
-                    SButton { visible: !!win.darling.installed; kind: "accent"; implicitHeight: 32; radius: 8; icon: "g:terminal"; text: "Darling으로 실행 (실험적)"
+                    SButton { visible: !!win.darling.installed; kind: "accent"; implicitHeight: 32; radius: Theme.rSm; icon: "g:terminal"; text: "Darling으로 실행 (실험적)"
                         onClicked: call("macback.darling_argv", [win.info.path, win.info.kind], function(a) { if (a) { sys.detach(a); Qt.quit() } }) }
                 }
                 SText { visible: (win.verdict === "cli" || (win.verdict === "none" && !!win.info && win.info.kind === "pkg")) && !win.darling.installed
@@ -225,7 +225,7 @@ Window {
         // ---- why / footer ----------------------------------------------------------------------
         Rectangle {
             visible: win.why
-            width: parent.width; height: whyTxt.implicitHeight + 24; radius: 10; color: Theme.card
+            width: parent.width; height: whyTxt.implicitHeight + 24; radius: Theme.rMd; color: Theme.card
             SText { id: whyTxt; x: 14; y: 12; width: parent.width - 28; role: "sub"; font.pixelSize: 12; wrapMode: Text.Wrap; elide: Text.ElideNone; lineHeight: 1.3
                 text: "macOS 앱은 Apple의 시스템 구성 요소(Cocoa, Metal 등)에 맞춰 만들어져 Linux에서 그대로 실행되지 않습니다. Windows 프로그램의 Wine처럼 완성도 높은 호환 계층이 Mac 앱에는 없습니다. Darling은 일부 명령줄 프로그램만 실행합니다.\n\nmacOS를 가상 머신으로 돌리는 방법은 Apple 사용권 계약상 Apple 하드웨어에서만 허용되므로 DelayOS는 제공하지 않습니다. 그래서 같은 앱의 Linux 버전, Windows 버전, 웹 버전 순서로 안내합니다." }
         }
@@ -238,7 +238,7 @@ Window {
                 SText { text: "Mac에서 쓰던 앱 찾기"; color: Theme.accent; font.pixelSize: 12
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { sys.detach(["delay-store", "--mac"]); Qt.quit() } } }
             }
-            SButton { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; implicitHeight: 32; implicitWidth: 80; radius: 8; text: "닫기"; onClicked: Qt.quit() }
+            SButton { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; implicitHeight: 32; implicitWidth: 80; radius: Theme.rSm; text: "닫기"; onClicked: Qt.quit() }
         }
     }
     SToast { id: toast; bottomMargin: 60 }

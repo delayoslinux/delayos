@@ -22,7 +22,7 @@ Rectangle {
 
     width: 360
     height: replaceMode ? 84 : 48
-    radius: 10
+    radius: Theme.rMd
     color: Theme.popupBg
     border.width: 1
     border.color: Theme.popupRim

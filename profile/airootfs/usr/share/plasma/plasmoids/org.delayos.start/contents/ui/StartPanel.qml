@@ -162,7 +162,7 @@ PopupWindow {
                             y: 12
                             width: 72
                             height: 72
-                            radius: 8
+                            radius: Theme.rMd
                             color: tileMouse.pressed ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 1, 1, 0.08)
                             visible: tileMouse.containsMouse
                         }
@@ -232,7 +232,7 @@ PopupWindow {
                 delegate: Rectangle {
                     width: 293
                     height: 52
-                    radius: 8
+                    radius: Theme.rSm
                     color: recMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
                     Kirigami.Icon {
                         id: recIcon
@@ -382,7 +382,7 @@ PopupWindow {
                 anchors.verticalCenter: parent.verticalCenter
                 width: 32
                 height: 32
-                radius: 8
+                radius: Theme.rSm
                 color: powerMouse.containsMouse || powerMenu.visible ? Qt.rgba(1, 1, 1, 0.10) : "transparent"
                 Glyph { anchors.centerIn: parent; name: "power"; size: 16 }
                 MouseArea {

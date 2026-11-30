@@ -16,7 +16,7 @@ Rectangle {
     property int bodyPadding: 16
     function highlight() { head.highlight() }
     Layout.fillWidth: true
-    radius: 8
+    radius: Theme.rMd
     color: Theme.card
     border.width: Theme.dark ? 0 : 1
     border.color: "#E6E7EB"

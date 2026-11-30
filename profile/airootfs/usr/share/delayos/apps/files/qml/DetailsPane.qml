@@ -33,7 +33,7 @@ Rectangle {
             Rectangle {
                 width: parent.width
                 height: 150
-                radius: 8
+                radius: Theme.rMd
                 color: dp.info && dp.info.isText ? Theme.dark ? "#0A0C11" : "#FFFFFF" : Theme.card
                 border.width: 1
                 border.color: Theme.divider

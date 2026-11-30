@@ -15,7 +15,7 @@ Page {
     Repeater {
         model: pg.items
         Rectangle {
-            Layout.fillWidth: true; Layout.preferredHeight: nc.implicitHeight + 32; radius: 8; color: Theme.card
+            Layout.fillWidth: true; Layout.preferredHeight: nc.implicitHeight + 32; radius: Theme.rXs; color: Theme.card
             ColumnLayout {
                 id: nc
                 x: 16; y: 16; width: parent.width - 32; spacing: 6

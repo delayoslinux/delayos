@@ -51,7 +51,7 @@ Item {
         y: head.height + 2
         width: parent.width
         height: bodyCol.implicitHeight + root.bodyPadding * 2
-        radius: 8
+        radius: Theme.rMd
         color: Theme.card
         border.width: 1
         border.color: Theme.dark ? Qt.rgba(1, 1, 1, 0.035) : "#E6E7EB"

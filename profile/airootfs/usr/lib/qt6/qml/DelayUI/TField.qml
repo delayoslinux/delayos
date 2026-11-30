@@ -12,7 +12,7 @@ T.TextField {
     property bool iconRight: false
     property bool clearable: false
     property bool underline: false
-    property int radius: 6
+    property real radius: height / 2     // pill (Theme radius scale)
     signal cleared()
 
     readonly property int _iconSpace: iconName !== "" ? 28 : 10
@@ -68,7 +68,7 @@ T.TextField {
     }
 
     background: Rectangle {
-        radius: c.underline ? 4 : c.radius
+        radius: c.underline ? Theme.rXs : c.radius
         color: Theme.field
         border.width: c.underline ? 0 : 1
         border.color: c.activeFocus ? Theme.accent : (c.hovered ? (Theme.dark ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(0, 0, 0, 0.22)) : Theme.fieldBorder)

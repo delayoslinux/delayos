@@ -90,7 +90,7 @@ PopupWindow {
                     readonly property bool active: panel.tab === modelData.id
                     width: tabRow.implicitWidth + 20
                     height: 30
-                    radius: 8
+                    radius: Theme.rSm
                     color: active ? Qt.rgba(1, 1, 1, Theme.dark ? 0.10 : 0.6) : (tabMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.05) : "transparent")
                     Row {
                         id: tabRow
@@ -142,7 +142,7 @@ PopupWindow {
                 y: 0
                 width: clearText.implicitWidth + 16
                 height: 24
-                radius: 6
+                radius: Theme.rSm
                 color: clearMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, 0.10)
                 visible: history.count > 0
                 Text {
@@ -180,7 +180,7 @@ PopupWindow {
                     readonly property bool starred: !!model.starred
                     width: clipList.width
                     height: Math.max(40, Math.min(textItem.implicitHeight, 54) + 24)
-                    radius: 10
+                    radius: Theme.rMd
                     color: cardMouse.containsMouse ? Qt.rgba(1, 1, 1, Theme.dark ? 0.10 : 0.8) : Qt.rgba(1, 1, 1, Theme.dark ? 0.07 : 0.65)
                     border.width: index === panel.clipCurrent ? 1.5 : 0
                     border.color: Theme.accent
@@ -239,7 +239,7 @@ PopupWindow {
                 id: searchBox
                 width: parent.width
                 height: 32
-                radius: 6
+                radius: Theme.rSm
                 color: Qt.rgba(1, 1, 1, Theme.dark ? 0.08 : 0.6)
                 Glyph { x: 10; anchors.verticalCenter: parent.verticalCenter; name: "search"; size: 14; color: Theme.text2 }
                 TextInput {
@@ -279,7 +279,7 @@ PopupWindow {
                         required property var modelData
                         width: catRow.width / 9
                         height: 30
-                        radius: 6
+                        radius: Theme.rSm
                         color: panel.emojiCat === modelData.id ? Qt.rgba(1, 1, 1, 0.10) : (cMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.05) : "transparent")
                         Glyph {
                             anchors.centerIn: parent
@@ -366,7 +366,7 @@ PopupWindow {
             anchors.centerIn: parent
             width: 32
             height: 32
-            radius: 8
+            radius: Theme.rSm
             color: Qt.rgba(1, 1, 1, 0.10)
             visible: eMouse.containsMouse
         }

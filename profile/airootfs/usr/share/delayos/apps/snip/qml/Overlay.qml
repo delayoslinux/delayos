@@ -110,7 +110,7 @@ Window {
         y: sel.y0 + 4 + (sel.h > 40 ? 0 : sel.h)
         width: sizeText.implicitWidth + 12
         height: 20
-        radius: 4
+        radius: Theme.rXs
         color: Qt.rgba(0.05, 0.06, 0.09, 0.85)
         Text {
             id: sizeText
@@ -177,7 +177,7 @@ Window {
         y: 44
         width: 229
         height: 45
-        radius: 12
+        radius: Theme.rMd
         color: Qt.rgba(8 / 255, 16 / 255, 26 / 255, 0.88)
         border.width: 1
         border.color: Qt.rgba(1, 1, 1, 0.10)
@@ -190,7 +190,7 @@ Window {
                     id: mb
                     required property var modelData
                     readonly property bool on: ov.mode === modelData[0]
-                    width: 36; height: 32; radius: 8
+                    width: 36; height: 32; radius: Theme.rSm
                     color: on ? Theme.accent : bma.containsMouse ? Qt.rgba(1, 1, 1, 0.10) : "transparent"
                     TIcon { anchors.centerIn: parent; name: mb.modelData[1]; size: 16; color: mb.on ? Theme.textOnAccentDark : "white"; filled: mb.on && mb.modelData[0] === "rect" }
                     MouseArea {
@@ -204,7 +204,7 @@ Window {
             }
             Rectangle { width: 1; height: 22; anchors.verticalCenter: parent.verticalCenter; color: Qt.rgba(1, 1, 1, 0.14) }
             Rectangle {
-                width: 36; height: 32; radius: 8
+                width: 36; height: 32; radius: Theme.rSm
                 color: xma.containsMouse ? Qt.rgba(1, 1, 1, 0.10) : "transparent"
                 TIcon { anchors.centerIn: parent; name: "x"; size: 16; color: "white" }
                 MouseArea { id: xma; anchors.fill: parent; hoverEnabled: true; onClicked: ov.cancel() }

@@ -10,6 +10,16 @@ Column {
     id: list
     spacing: 6
     visible: history.count > 0
+    // the stack moves instead of jumping: a new notification fades in from 70 % in its place, the ones
+    // below slide down to theirs; when one goes, the rest slide up (translation only)
+    add: Transition {
+        enabled: Theme.motion > 0
+        NumberAnimation { property: "opacity"; from: 0.7; to: 1; duration: Theme.listMs; easing.type: Easing.OutCubic }
+    }
+    move: Transition {
+        enabled: Theme.motion > 0
+        NumberAnimation { property: "y"; duration: Theme.listMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+    }
 
     NotificationManager.Notifications {
         id: history
@@ -121,7 +131,7 @@ Column {
                     id: card
                     width: parent.width
                     height: parent.height
-                    radius: 10
+                    radius: Theme.rMd
                     color: Theme.dark ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(1, 1, 1, 0.75)
                     border.width: 1
                     border.color: Qt.rgba(1, 1, 1, Theme.dark ? 0.06 : 0.3)
@@ -133,7 +143,7 @@ Column {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 28
                         height: 28
-                        radius: 8
+                        radius: Theme.rSm
                         color: Qt.rgba(1, 1, 1, 0.08)
                         Kirigami.Icon {
                             anchors.centerIn: parent

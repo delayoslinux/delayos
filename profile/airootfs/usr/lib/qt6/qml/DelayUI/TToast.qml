@@ -47,7 +47,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: root.title !== "" ? 10 : height / 2
+        radius: root.title !== "" ? Theme.rMd : height / 2
         color: Theme.popupBg
         border.width: 1
         border.color: Theme.popupRim
@@ -58,7 +58,7 @@ Item {
         anchors.fill: parent
         anchors.topMargin: 4
         anchors.bottomMargin: -6
-        radius: root.title !== "" ? 12 : height / 2
+        radius: root.title !== "" ? Theme.rMd : height / 2
         color: Qt.rgba(0, 0, 0, 0.25)
     }
 

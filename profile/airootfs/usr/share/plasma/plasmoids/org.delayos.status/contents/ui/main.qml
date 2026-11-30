@@ -120,7 +120,7 @@ PlasmoidItem {
         default property alias content: inner.data
         implicitWidth: inner.implicitWidth + padX * 2
         height: root.taskbar ? 36 : 24
-        radius: 8
+        radius: Theme.rSm
         color: active ? (root.dark ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0, 0, 0, 0.08))
                       : (ma.pressed ? (root.dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(0, 0, 0, 0.08))
                                     : (ma.containsMouse ? (root.dark ? Qt.rgba(1, 1, 1, 0.06) : Qt.rgba(0, 0, 0, 0.05)) : "transparent"))
@@ -170,7 +170,7 @@ PlasmoidItem {
             }
             Btn {   // power profile / performance (⚡)
                 active: root.ccOpen
-                onClicked: act.toggle("controlcenter")
+                onClicked: act.toggle("controlcenter", root)
                 Glyph {
                     anchors.verticalCenter: parent.verticalCenter
                     name: "zap"; size: root.glyphSize - 1; stroke: 1.4
@@ -180,13 +180,13 @@ PlasmoidItem {
             Btn {
                 visible: root.dnd || root.btOn
                 active: root.ccOpen
-                onClicked: act.toggle("controlcenter")
+                onClicked: act.toggle("controlcenter", root)
                 Glyph { visible: root.dnd; anchors.verticalCenter: parent.verticalCenter; name: "bell"; size: root.glyphSize; color: root.fg }
                 Glyph { visible: root.btOn; anchors.verticalCenter: parent.verticalCenter; name: "bluetooth"; size: root.glyphSize; color: root.fg }
             }
             Btn {   // the Control Center cluster
                 active: root.ccOpen
-                onClicked: act.toggle("controlcenter")
+                onClicked: act.toggle("controlcenter", root)
                 Glyph { anchors.verticalCenter: parent.verticalCenter; name: root.netGlyph; size: root.glyphSize; color: root.fg }
                 Glyph { anchors.verticalCenter: parent.verticalCenter; name: root.muted ? "volume-x" : (root.volPercent < 0.34 ? "volume-low" : "volume"); size: root.glyphSize; color: root.fg }
                 Row {
@@ -222,7 +222,7 @@ PlasmoidItem {
             Btn {
                 padX: 8
                 active: root.ccOpen
-                onClicked: act.toggle("controlcenter")
+                onClicked: act.toggle("controlcenter", root)
                 Glyph { anchors.verticalCenter: parent.verticalCenter; name: "zap"; size: 13; stroke: 1.4; color: root.profile === "performance" ? root.accent : root.fg }
                 Glyph { anchors.verticalCenter: parent.verticalCenter; name: "sun"; size: 14; color: root.fg }
                 Glyph { anchors.verticalCenter: parent.verticalCenter; name: root.netGlyph; size: 14; color: root.fg }
@@ -242,7 +242,7 @@ PlasmoidItem {
             Btn {
                 padX: 6
                 active: root.ccOpen
-                onClicked: act.toggle("controlcenter")
+                onClicked: act.toggle("controlcenter", root)
                 Glyph { anchors.verticalCenter: parent.verticalCenter; name: "bell"; size: 14; color: root.dnd ? root.accent : root.fg }
             }
         }

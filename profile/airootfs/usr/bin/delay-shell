@@ -17,7 +17,7 @@ which only accepts signals from that well-known name).
 """
 import sys
 
-NAMES = ("start", "commandbar", "controlcenter", "calendar", "clipboard", "emoji",
+NAMES = ("start", "commandbar", "controlcenter", "calendar", "clipboard", "emoji", "perfmode",
          "winx", "allapps", "all")
 
 

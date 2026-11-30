@@ -63,7 +63,7 @@ Flickable {
         readonly property bool inst: !!c && store.isInstalled(c)
         width: 150; height: 32
         SButton {
-            anchors.fill: parent; radius: 8
+            anchors.fill: parent; radius: Theme.rSm
             visible: !act.job && !(act.inst && act.c && act.c.nogui)
             kind: act.accent && !act.inst ? "accent" : "ghost"
             icon: act.inst ? "window-new" : "download"
@@ -90,7 +90,7 @@ Flickable {
 
         SText { text: "Mac 앱"; font.pixelSize: 28; font.weight: Font.DemiBold }
         Rectangle {
-            width: parent.width; height: infoCol.implicitHeight + 28; radius: 10; color: Theme.card
+            width: parent.width; height: infoCol.implicitHeight + 28; radius: Theme.rMd; color: Theme.card
             Column {
                 id: infoCol
                 x: 16; y: 14; width: parent.width - 32 - 200; spacing: 6
@@ -99,9 +99,9 @@ Flickable {
                     text: "Mac용 앱(.dmg, .pkg, .app)은 DelayOS에서 그대로 실행되지 않습니다. 대신 같은 앱의 Linux 버전을 한 번에 설치하거나, Linux 버전이 없으면 대신 쓸 앱·Windows 버전·웹 버전을 안내합니다. 내려받은 Mac 앱 파일을 두 번 클릭해도 같은 안내가 나옵니다." }
             }
             SButton { anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter
-                width: 170; implicitHeight: 32; radius: 8; icon: "document-open"; text: "Mac 앱 파일 확인…"; onClicked: picker.open() }
+                width: 170; implicitHeight: 32; radius: Theme.rSm; icon: "document-open"; text: "Mac 앱 파일 확인…"; onClicked: picker.open() }
         }
-        SField { id: filterField; width: parent.width; implicitHeight: 34; radius: 8; placeholder: "Mac 앱 이름으로 찾기 (예: Photoshop, 카카오톡)"; onTextChanged: page.filter = text }
+        SField { id: filterField; width: parent.width; implicitHeight: 34; radius: Theme.rSm; placeholder: "Mac 앱 이름으로 찾기 (예: Photoshop, 카카오톡)"; onTextChanged: page.filter = text }
         SSpinner { visible: !page.d; size: 28; anchors.horizontalCenter: parent.horizontalCenter }
 
         // Every row is built once; the filter only hides rows (a hidden row takes no room in the Column).
@@ -122,12 +122,12 @@ Flickable {
                         visible: page.filter.trim() === "" || page.match(a)
                         readonly property var p: page.primary(a)
                         readonly property bool expanded: page.open === a.name
-                        width: catCol.width; radius: 8
+                        width: catCol.width; radius: Theme.rMd
                         height: 64 + (expanded ? extra.implicitHeight + 14 : 0)
                         color: rma.containsMouse && !expanded ? Theme.cardHover : Theme.card
                         MouseArea { id: rma; width: parent.width; height: 64; hoverEnabled: true; onClicked: page.open = row.expanded ? "" : row.a.name }
                         SAppIcon { x: 14; y: 14; size: 36; visible: !!row.p; source: row.p ? (row.p.icon || "") : ""; fallback: "application-x-executable" }
-                        Rectangle { x: 14; y: 14; width: 36; height: 36; radius: 9; visible: !row.p; color: Theme.dark ? Qt.rgba(1,1,1,0.07) : Qt.rgba(0,0,0,0.05)
+                        Rectangle { x: 14; y: 14; width: 36; height: 36; radius: Theme.rSm; visible: !row.p; color: Theme.dark ? Qt.rgba(1,1,1,0.07) : Qt.rgba(0,0,0,0.05)
                             SIcon { anchors.centerIn: parent; size: 18; tint: Theme.text2
                                 name: row.a.verdict === "builtin" ? "g:check" : row.a.verdict === "win" ? "window-duplicate" : row.a.verdict === "none" ? "g:cross" : "g:web" } }
                         Column { x: 62; y: 13; width: parent.width - 62 - 190
@@ -136,11 +136,11 @@ Flickable {
                         Item {
                             anchors.right: parent.right; anchors.rightMargin: 16; y: 16; width: 150; height: 32
                             Act { visible: !!row.p; c: row.p; accent: row.a.verdict === "linux"; label: row.a.verdict !== "linux" && row.p && row.p.name.length <= 12 ? row.p.name + " 설치" : "설치" }
-                            SButton { anchors.fill: parent; radius: 8; visible: !row.p && row.a.verdict === "builtin" && !!row.a.builtin.label; text: visible ? row.a.builtin.label : ""; onClicked: sys.detach(row.a.builtin.argv) }
+                            SButton { anchors.fill: parent; radius: Theme.rSm; visible: !row.p && row.a.verdict === "builtin" && !!row.a.builtin.label; text: visible ? row.a.builtin.label : ""; onClicked: sys.detach(row.a.builtin.argv) }
                             SText { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; visible: !row.p && row.a.verdict === "builtin" && !row.a.builtin.label; text: "기본 기능"; role: "sub"; font.pixelSize: 12 }
-                            SButton { anchors.fill: parent; radius: 8; visible: !row.p && row.a.verdict === "link"; icon: "g:web"; text: "공식 페이지"; onClicked: sys.openUrl(row.a.link) }
-                            SButton { anchors.fill: parent; radius: 8; visible: !row.p && row.a.verdict === "win"; icon: "download"; text: "Windows 버전"; onClicked: sys.openUrl(row.a.win) }
-                            SButton { anchors.fill: parent; radius: 8; visible: !row.p && row.a.verdict === "web"; icon: "g:web"; text: "웹 버전 열기"; onClicked: sys.openUrl(row.a.web) }
+                            SButton { anchors.fill: parent; radius: Theme.rSm; visible: !row.p && row.a.verdict === "link"; icon: "g:web"; text: "공식 페이지"; onClicked: sys.openUrl(row.a.link) }
+                            SButton { anchors.fill: parent; radius: Theme.rSm; visible: !row.p && row.a.verdict === "win"; icon: "download"; text: "Windows 버전"; onClicked: sys.openUrl(row.a.win) }
+                            SButton { anchors.fill: parent; radius: Theme.rSm; visible: !row.p && row.a.verdict === "web"; icon: "g:web"; text: "웹 버전 열기"; onClicked: sys.openUrl(row.a.web) }
                         }
                         // details: note, further candidates, Windows / web links (built when the row is opened)
                         Loader {
@@ -160,10 +160,10 @@ Flickable {
                                     Act { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; c: modelData; accent: false } }
                             }
                             Row { spacing: 8
-                                SButton { visible: !!row.a.link && !!row.p; implicitHeight: 30; radius: 8; icon: "g:web"; text: "공식 다운로드 페이지"; onClicked: sys.openUrl(row.a.link) }
-                                SButton { visible: !!row.a.win && (!!row.p || row.a.verdict !== "win"); implicitHeight: 30; radius: 8; icon: "download"; text: "Windows 버전 내려받기"; onClicked: sys.openUrl(row.a.win) }
-                                SButton { visible: !!row.a.web && (!!row.p || row.a.verdict !== "web"); implicitHeight: 30; radius: 8; icon: "g:web"; text: "웹 버전 열기"; onClicked: sys.openUrl(row.a.web) }
-                                SButton { visible: !!row.p && row.a.verdict === "builtin" && !!row.a.builtin.label; implicitHeight: 30; radius: 8; text: visible ? row.a.builtin.label : ""; onClicked: sys.detach(row.a.builtin.argv) } }
+                                SButton { visible: !!row.a.link && !!row.p; implicitHeight: 30; radius: Theme.rSm; icon: "g:web"; text: "공식 다운로드 페이지"; onClicked: sys.openUrl(row.a.link) }
+                                SButton { visible: !!row.a.win && (!!row.p || row.a.verdict !== "win"); implicitHeight: 30; radius: Theme.rSm; icon: "download"; text: "Windows 버전 내려받기"; onClicked: sys.openUrl(row.a.win) }
+                                SButton { visible: !!row.a.web && (!!row.p || row.a.verdict !== "web"); implicitHeight: 30; radius: Theme.rSm; icon: "g:web"; text: "웹 버전 열기"; onClicked: sys.openUrl(row.a.web) }
+                                SButton { visible: !!row.p && row.a.verdict === "builtin" && !!row.a.builtin.label; implicitHeight: 30; radius: Theme.rSm; text: visible ? row.a.builtin.label : ""; onClicked: sys.detach(row.a.builtin.argv) } }
                             SText { width: parent.width; visible: !!row.a.win; role: "muted"; font.pixelSize: 12; wrapMode: Text.Wrap; elide: Text.ElideNone
                                 text: "Windows용 설치 파일(.exe)을 내려받아 두 번 클릭하면 Windows 앱 엔진에서 실행됩니다. 모든 프로그램이 동작하는 것은 아닙니다." }
                             }

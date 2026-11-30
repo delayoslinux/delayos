@@ -50,7 +50,7 @@ SPage {
         subtitle: pg.curName + ". 버튼, 스위치, 선택 및 포커스에 사용됩니다."
         expanded: true
         bodyPadding: 22
-        trailing: Rectangle { width: 20; height: 20; radius: 4; color: pg.shown }
+        trailing: Rectangle { width: 20; height: 20; radius: Theme.rXs; color: pg.shown }
         RowLayout {
             Layout.fillWidth: true
             Layout.leftMargin: 40; Layout.rightMargin: 14; Layout.bottomMargin: 2
@@ -65,14 +65,14 @@ SPage {
                     Repeater {
                         model: Theme.accents
                         Rectangle {
-                            width: 40; height: 40; radius: 7
+                            width: 40; height: 40; radius: Theme.rSm
                             color: modelData.color
                             readonly property bool cur: index === pg.curIdx
                             border.width: cur ? 2 : 0
                             border.color: Theme.dark ? "white" : "#15171C"
                             scale: sma.containsMouse && !cur ? 1.06 : 1
                             Behavior on scale { NumberAnimation { duration: (Theme.ms ? Theme.ms(80) : 80) } }
-                            Rectangle { visible: parent.cur; anchors.fill: parent; anchors.margins: 2; radius: 5; color: "transparent"; border.width: 2; border.color: Theme.card }
+                            Rectangle { visible: parent.cur; anchors.fill: parent; anchors.margins: 2; radius: Theme.rXs; color: "transparent"; border.width: 2; border.color: Theme.card }
                             SIcon { visible: parent.cur; anchors.centerIn: parent; name: "g:check"; size: 16; tint: Qt.color(modelData.color).hslLightness > 0.62 ? "#1A1A1A" : "#FFFFFF" }
                             MouseArea {
                                 id: sma

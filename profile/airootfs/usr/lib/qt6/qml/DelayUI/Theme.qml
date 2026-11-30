@@ -1,5 +1,6 @@
 pragma Singleton
 import QtQuick
+import QtCore
 
 // DelayOS design tokens (docs/ui-spec.md §0.3/§0.4). Shared by the shell plasmoids and all DelayOS apps.
 // Sizes are logical px at the 1920x1080 reference; Qt scales them on HiDPI.
@@ -24,7 +25,20 @@ QtObject {
         if (o) o.destroy()
         return v
     }
-    readonly property bool lite: softwareRender || tier === "potato"
+    // performance mode (delay-perfmode; Control Center chip, 설정 › 시스템 › 전원): normal | gaming | saver | minimal.
+    // Read once from ~/.config/delayos/PerfMode.qml (written by delay-perfmode); a switch reaches a running
+    // plasmashell through DelayShell.PerfModeSync and the apps through delayapp.py (kdeglobals [DelayOS] PerfMode).
+    property string perfMode: {
+        const c = Qt.createComponent(StandardPaths.writableLocation(StandardPaths.ConfigLocation) + "/delayos/PerfMode.qml")
+        if (c.status !== Component.Ready) return "normal"
+        const o = c.createObject(t)
+        const v = o && o.mode ? String(o.mode) : "normal"
+        if (o) o.destroy()
+        return v
+    }
+    // the cheap look: opaque surfaces instead of glass. Software rendering, the potato tier, and the 최소 and 절전
+    // modes (KWin's blur is off there, so a see-through tint would show the wallpaper sharp behind the text)
+    readonly property bool lite: softwareRender || tier === "potato" || perfMode === "minimal" || perfMode === "saver"
     property color accent: "#4D6BFE"
     readonly property color accentSoft: Qt.rgba(accent.r, accent.g, accent.b, 0.22)
     // accent used as text/glyph colour on dark surfaces (lightened so the blue stays readable)
@@ -85,14 +99,26 @@ QtObject {
         { name: "그린", color: "#89CA80" }, { name: "틸", color: "#6DC4A6" }, { name: "블루", color: "#4D6BFE" },
         { name: "바이올렛", color: "#AA8CDA" }, { name: "그레이", color: "#C0C4C8" } ]
 
-    // radii
-    readonly property int rWindow: 12
-    readonly property int rPopup: 16
-    readonly property int rIsland: 18
-    readonly property int rCard: 8
-    readonly property int rButton: 7
-    readonly property int rTile: 14
-    readonly property int rDock: 14
+    // radius scale: the one set of corners for the whole system (shell, apps, KWin window corners
+    // [Round-Corners] Size, the Aurorae frame and the desktop-theme SVGs use the same numbers).
+    // Everything rounds to one of these five steps or is a pill (radius = height / 2).
+    readonly property int rXs: 6      // check boxes, badges, tooltips, small chips inside a control
+    readonly property int rSm: 10     // list rows, menu items, hover highlights, small tiles and icon buttons
+    readonly property int rMd: 14     // cards, menus, dropdown lists, multi-line inputs, notification rows
+    readonly property int rLg: 18     // window corners, dock, Control Center tiles, big cards
+    readonly property int rXl: 24     // popups (Start, Control Center, calendar, command bar), dialogs, banners
+    function pill(h) { return h / 2 } // buttons, toggles, single-line fields, chips, sliders
+    // role names (older code reads these; they are steps of the scale above)
+    readonly property int rWindow: rLg
+    readonly property int rPopup: rXl
+    readonly property int rIsland: rXl
+    readonly property int rDialog: rXl
+    readonly property int rCard: rMd
+    readonly property int rMenu: rMd
+    readonly property int rRow: rSm
+    readonly property int rButton: rSm
+    readonly property int rTile: rLg
+    readonly property int rDock: rLg
 
     // type (Inter + Noto Sans CJK KR fallback via fontconfig)
     readonly property string font: "Inter"
@@ -121,5 +147,9 @@ QtObject {
     readonly property int fastMs: ms(140)      // hover / press feedback, small state changes
     readonly property int pageMs: ms(180)      // page and tab changes inside a window
     readonly property int listMs: ms(160)      // list rows coming and going
+    readonly property int toggleMs: ms(160)    // switch thumb slide + fill cross-fade, mode chip slide
+    readonly property int pressMs: ms(120)     // tile / button dip on press, back on release
     readonly property var easeOut: [0.2, 0.8, 0.2, 1, 1, 1]
+    // spring-like ease-out: about 3 % past the target, then settles (thumbs, chips, the mode selection)
+    readonly property var easeSpring: [0.3, 1.3, 0.55, 1, 1, 1]
 }

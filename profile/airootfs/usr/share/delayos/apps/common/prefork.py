@@ -50,7 +50,11 @@ def _short_of_memory():
 def _potato():
     """The potato hardware tier (docs/hw-tier.md: <= 4.5 GB, <= 2 CPUs or software rendering): no resident
     pre-started interpreter there: on such a PC its resident ~60 MB weigh more than the PySide6 import it
-    saves per app start. DELAY_PREFORK=force still uses one."""
+    saves per app start. DELAY_PREFORK=force still uses one. The 최소 performance mode (delay-perfmode) counts as
+    potato here: it leaves a flag in $XDG_RUNTIME_DIR while it is on."""
+    rt = os.environ.get("XDG_RUNTIME_DIR")
+    if rt and os.path.exists(os.path.join(rt, "delay-perfmode-lite")):
+        return True
     try:
         with open("/run/delay/hwtier", "rb") as f:
             return f.read(16).strip() == b"potato"

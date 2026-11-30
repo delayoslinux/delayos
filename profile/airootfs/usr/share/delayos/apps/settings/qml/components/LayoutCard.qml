@@ -11,7 +11,7 @@ Rectangle {
     property string label: ""
     signal clicked()
     width: 172; height: 128
-    radius: 8
+    radius: Theme.rMd
     readonly property color fill: selected ? (Theme.dark ? Qt.tint(Theme.cardHover, Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.10)) : Qt.tint("#FFFFFF", Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.10)))
                                            : (ma.containsMouse ? Theme.cardHover : Theme.card)
     color: fill
@@ -22,23 +22,23 @@ Rectangle {
         id: pic
         x: 8; y: 8
         width: parent.width - 16; height: 86
-        radius: 6
+        radius: Theme.rMd
         gradient: Gradient {
             GradientStop { position: 0; color: Qt.darker(Theme.accent, 3.4) }
             GradientStop { position: 1; color: Qt.darker(Theme.accent, 1.2) }
         }
-        Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 13; width: 84; height: 46; radius: 3; color: "#EFEDF1" }
+        Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 13; width: 84; height: 46; radius: Theme.rXs; color: "#EFEDF1" }
         // dock
         Rectangle {
             visible: !root.taskbar
             anchors.horizontalCenter: parent.horizontalCenter; y: 66
-            width: 66; height: 10; radius: 4; color: Qt.tint(Theme.accent, Qt.rgba(1, 1, 1, 0.42))
+            width: 66; height: 10; radius: Theme.rXs; color: Qt.tint(Theme.accent, Qt.rgba(1, 1, 1, 0.42))
         }
         // taskbar
         Item {
             visible: root.taskbar
             anchors.bottom: parent.bottom; width: parent.width; height: 12; clip: true
-            Rectangle { y: -6; width: parent.width; height: 18; radius: 6; color: Qt.rgba(0.03, 0.03, 0.06, 0.88) }
+            Rectangle { y: -6; width: parent.width; height: 18; radius: Theme.rXs; color: Qt.rgba(0.03, 0.03, 0.06, 0.88) }
             Rectangle { width: parent.width; height: 6; color: Qt.rgba(0.03, 0.03, 0.06, 0.88) }
             Row { anchors.centerIn: parent; spacing: 4
                 Repeater { model: 5; Rectangle { width: 4; height: 4; radius: 2; color: "#F2F3F6" } } }

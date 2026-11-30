@@ -14,7 +14,7 @@ T.Button {
     property color iconColor: c._fg
     property int iconSize: 16
     property bool chevron: false
-    property int radius: 6
+    property real radius: height / 2     // pill (Theme radius scale)
     property color textColor: c._fg
     property int fontSize: Theme.fsBody
     property bool semibold: false

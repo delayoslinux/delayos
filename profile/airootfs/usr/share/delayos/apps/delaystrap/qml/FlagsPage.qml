@@ -50,7 +50,7 @@ Page {
 
     SHeader { text: "플래그 추가" }
     Rectangle {
-        Layout.fillWidth: true; Layout.preferredHeight: addCol.implicitHeight + 32; radius: 8; color: Theme.card
+        Layout.fillWidth: true; Layout.preferredHeight: addCol.implicitHeight + 32; radius: Theme.rSm; color: Theme.card
         ColumnLayout {
             id: addCol
             x: 16; y: 16; width: parent.width - 32; spacing: 10

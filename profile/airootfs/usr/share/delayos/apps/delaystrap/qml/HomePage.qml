@@ -19,7 +19,7 @@ Page {
 
     // play card
     Rectangle {
-        Layout.fillWidth: true; Layout.preferredHeight: 132; radius: 12
+        Layout.fillWidth: true; Layout.preferredHeight: 132; radius: Theme.rMd
         gradient: Gradient {
             orientation: Gradient.Horizontal
             GradientStop { position: 0; color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, Theme.dark ? 0.38 : 0.20) }
@@ -59,7 +59,7 @@ Page {
         Repeater {
             model: pg.games
             Rectangle {
-                width: 196; height: 64; radius: 8; color: gma.containsMouse ? Theme.cardHover : Theme.card
+                width: 196; height: 64; radius: Theme.rMd; color: gma.containsMouse ? Theme.cardHover : Theme.card
                 RowLayout { anchors.fill: parent; anchors.margins: 10; spacing: 10
                     STile { icon: modelData.kind === "private" ? "g:shield" : "g:gamepad"; glyph: Theme.accent; size: 36 }
                     ColumnLayout { spacing: 1; Layout.fillWidth: true

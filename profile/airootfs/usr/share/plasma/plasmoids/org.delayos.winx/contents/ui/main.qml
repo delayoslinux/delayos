@@ -42,7 +42,7 @@ PlasmoidItem {
             panelWidth: 252
             // 13 rows x 36 + 3 separators x 9 + 12 = 507 (~513 in [W 4:14])
             panelHeight: 13 * 36 + 3 * 9 + 12
-            radius: 12
+            radius: Theme.rMd
 
             function run(cmd) { runner.exec(cmd); menu.close() }
             // DelayOS apps start in-process through KIO (AppLaunch), not through the delay-shell helper

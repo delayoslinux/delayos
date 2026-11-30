@@ -90,6 +90,7 @@ var rows = [
     ["알림", "notifications", "", "notifications 알림"],
     ["방해 금지", "notifications", "n-dnd", "do not disturb dnd 방해"],
     ["전원 및 배터리", "power", "", "power battery sleep 전원 배터리 절전"],
+    ["성능 모드", "power", "p-perfmode", "performance mode gaming saver minimal 일반 게이밍 절전 최소 가볍게 효과 애니메이션"],
     ["전원 모드", "power", "p-profile", "power mode performance 성능 절전"],
     ["화면 끄기 및 절전", "power", "p-sleep", "screen sleep timeout 절전 화면 끄기"],
     ["저장소", "storage", "", "storage disk space 디스크 용량"],

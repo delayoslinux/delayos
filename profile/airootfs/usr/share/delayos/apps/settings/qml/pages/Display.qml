@@ -31,7 +31,7 @@ SPage {
         Repeater {
             model: pg.outs
             Rectangle {
-                width: 130; height: 72; radius: 8
+                width: 130; height: 72; radius: Theme.rMd
                 color: index === pg.sel ? Theme.accentSoft : Theme.card
                 border.width: index === pg.sel ? 1.5 : 0; border.color: Theme.accentBorder
                 Column { anchors.centerIn: parent; spacing: 2

@@ -18,6 +18,9 @@ QtObject {
     // sent once, a few seconds after the shell started, when the PC has enough RAM to keep
     // the most used popups (LazyPopup { warm: true }) built ahead of their first use
     signal prewarm()
+    // where the last bar click that opens a popup was (screen px) and when: the popup grows out of that point
+    property point origin: Qt.point(0, 0)
+    property double originAt: 0
 
     // names with a live ShellListener in this plasmashell
     property var _names: ({})
@@ -42,11 +45,14 @@ QtObject {
             bus.memoryKb = kb
             // potato tier (docs/hw-tier.md): nothing pre-built either, whatever the RAM (2 cores or no GPU: the
             // pre-shows would compete with the session start for the CPU)
-            bus.lowMemory = kb < 3100000 || Theme.tier === "potato"
+            bus.lowMemory = kb < 3100000 || Theme.tier === "potato" || Theme.perfMode === "minimal"
             if (!bus.lowMemory)
                 bus.prewarm()
         }
     }
+    // performance mode switches made outside the shell (delay-perfmode)
+    property PerfModeSync _perfSync: PerfModeSync {}
+
     // one shot, well after the panels are up, so it never competes with login
     property Timer _warmTimer: Timer {
         interval: 4000

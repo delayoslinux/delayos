@@ -11,7 +11,7 @@ T.Button {
     property int box: 32
     property color iconColor: checked ? Theme.accentText : Theme.text2
     property string tip: ""
-    property int radius: 6
+    property int radius: Theme.rSm
     property bool danger: false          // red hover (window-close style)
 
     implicitWidth: box

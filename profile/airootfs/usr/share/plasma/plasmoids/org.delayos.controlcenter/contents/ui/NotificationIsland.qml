@@ -14,7 +14,7 @@ PopupWindow {
     panelWidth: 437
     panelHeight: 80
     radius: Theme.rIsland
-    tint: Theme.dark ? Qt.rgba(14 / 255, 18 / 255, 36 / 255, 0.80) : Theme.glassDark
+    tint: Theme.dark ? Qt.rgba(14 / 255, 18 / 255, 36 / 255, Theme.lite ? 0.96 : 0.80) : Theme.glassDark
     rimColor: Qt.rgba(1, 1, 1, Theme.dark ? 0.14 : 0.5)
     animation: "island"
     takeFocus: false
@@ -142,7 +142,7 @@ PopupWindow {
             anchors.verticalCenter: parent.verticalCenter
             width: 36
             height: 36
-            radius: 10
+            radius: Theme.rSm
             color: Qt.rgba(1, 1, 1, 0.10)
             Kirigami.Icon {
                 anchors.centerIn: parent

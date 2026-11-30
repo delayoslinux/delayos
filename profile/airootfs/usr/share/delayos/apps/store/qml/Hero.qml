@@ -6,7 +6,7 @@ import DelaySys
 Rectangle {
     id: hero
     height: 232
-    radius: 12
+    radius: Theme.rMd
     clip: true
     gradient: Gradient {
         orientation: Gradient.Horizontal

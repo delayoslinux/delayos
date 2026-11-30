@@ -1,0 +1,310 @@
+#!/usr/bin/env bash
+# DelayOS performance modes: one click in the Control Center (mode chip) or 설정 › 시스템 › 전원.
+#
+#   delay-perfmode get                      print the mode: normal | gaming | saver | minimal
+#   delay-perfmode set normal|gaming|saver|minimal
+#   delay-perfmode login                    (autostart) put the saved mode back after a new login
+#
+#   normal  (일반)  the hardware tier's own look (docs/hw-tier.md): everything this script changed goes back
+#   gaming  (게이밍) delay-gamemode on: CPU/GPU at full power, background jobs paused, effects and motion off
+#   saver   (절전)  power-saver profile, 60 Hz on screens running faster, blur/contrast/translucency off,
+#                   animations shortened (the "low" tier layer, without blur), opaque glass (Theme.lite)
+#   minimal (최소)  the "potato" tier layer live: every KWin effect that draws per frame off (blur, contrast,
+#                   rounded-corner shader, translucency, genie, sliding popups), no animation, opaque glass,
+#                   no pre-started app server, Plasma pre-builds no popups at the next login
+#
+# Applied live, no logout: KConfig keys are written into the user's own files (kwinrc, kdeglobals) and the
+# user's previous value of every key is kept in a state file; KWin loads/unloads the effects over D-Bus and
+# re-reads its config; plasmashell and the DelayOS apps follow kdeglobals and the shell signal. Switching to
+# another mode first puts every saved value back (only where it still is the value this script wrote: a
+# setting the user changed meanwhile stays). The mode survives a reboot (~/.config/delayos/perfmode).
+set -u
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}"
+MODEF="$CONF/delayos/perfmode"
+QMLF="$CONF/delayos/PerfMode.qml"
+STATED="${XDG_STATE_HOME:-$HOME/.local/state}/delayos"
+SAVE="$STATED/perfmode.save"            # file<TAB>group<TAB>key<TAB>old ("\x01" = no own value)<TAB>new
+SAVE_PWR="$STATED/perfmode.power"       # power profile before 절전
+SAVE_HZ="$STATED/perfmode.refresh"      # output<TAB>mode id before 절전
+SAVE_FX="$STATED/perfmode.effects"   # KWin loadedEffects before the mode
+RUNF="${XDG_RUNTIME_DIR:-/tmp}/delay-perfmode-lite"   # 최소: prefork.py does not start its server
+GM=/usr/local/bin/delay-gamemode
+NONE=$'\x01'
+
+# ---------------------------------------------------------------- the layers (group<TAB>key<TAB>value)
+# kwinrc [Plugins] keys map to KWin effect ids for the live load/unload
+declare -A FX=([blurEnabled]=blur [contrastEnabled]=contrast [backgroundcontrastEnabled]=backgroundcontrast
+  [kwin4_effect_translucencyEnabled]=kwin4_effect_translucency [kwin4_effect_shapecornersEnabled]=kwin4_effect_shapecorners
+  [wobblywindowsEnabled]=wobblywindows [magiclampEnabled]=magiclamp [squashEnabled]=squash
+  [slidingpopupsEnabled]=slidingpopups [shakecursorEnabled]=shakecursor [startupfeedbackEnabled]=startupfeedback
+  [dimscreenEnabled]=dimscreen [delayos_launchzoomEnabled]=delayos_launchzoom)
+# same keys as usr/share/delayos/tier/potato/xdg/kwinrc (+ the DelayOS launch zoom)
+LAYER_minimal_kwinrc=$'Plugins\tblurEnabled\tfalse
+Plugins\tcontrastEnabled\tfalse
+Plugins\tbackgroundcontrastEnabled\tfalse
+Plugins\tkwin4_effect_translucencyEnabled\tfalse
+Plugins\tkwin4_effect_shapecornersEnabled\tfalse
+Plugins\twobblywindowsEnabled\tfalse
+Plugins\tmagiclampEnabled\tfalse
+Plugins\tsquashEnabled\ttrue
+Plugins\tslidingpopupsEnabled\tfalse
+Plugins\tshakecursorEnabled\tfalse
+Plugins\tstartupfeedbackEnabled\tfalse
+Plugins\tdimscreenEnabled\tfalse
+Plugins\tdelayos_launchzoomEnabled\tfalse'
+LAYER_minimal_kdeglobals=$'KDE\tAnimationDurationFactor\t0
+DelayOS\tPerfMode\tminimal'
+# usr/share/delayos/tier/low/xdg/kwinrc, and the blur too (it is the largest per-frame cost on an iGPU)
+LAYER_saver_kwinrc=$'Plugins\tblurEnabled\tfalse
+Plugins\tcontrastEnabled\tfalse
+Plugins\tbackgroundcontrastEnabled\tfalse
+Plugins\tkwin4_effect_translucencyEnabled\tfalse
+Plugins\twobblywindowsEnabled\tfalse
+Plugins\tshakecursorEnabled\tfalse'
+LAYER_saver_kdeglobals=$'KDE\tAnimationDurationFactor\t0.15
+DelayOS\tPerfMode\tsaver'
+LAYER_gaming_kdeglobals=$'DelayOS\tPerfMode\tgaming'
+
+# ---------------------------------------------------------------- KConfig files without a Qt program
+# Reads the user's own value (not the /etc/xdg cascade). Prints the value or nothing; rc 1 = no own entry.
+cfg_get() { # file group key
+  awk -v g="[$2]" -v k="$3" -F= '
+    /^\[/ { s = $0; next }
+    s == g { kk = $1; sub(/[ \t]+$/, "", kk); if (kk == k) { v = substr($0, index($0, "=") + 1); f = 1 } }
+    END { if (f) { print v; exit 0 } exit 1 }' "$CONF/$1" 2>/dev/null
+}
+# Applies edits (stdin: group<TAB>key<TAB>value, value "\x01" = remove the line) to one file in one pass,
+# atomically (temporary file + rename), like KConfig. Groups and keys that are missing are added.
+cfg_edit() { # file
+  local f="$CONF/$1" tmp
+  mkdir -p "$CONF"; [[ -e $f ]] || : > "$f"
+  tmp=$(mktemp "$f.XXXXXX") || return 1
+  awk -v NONE="$NONE" -F'\t' '
+    FNR == NR { if (NF >= 2) { k = "[" $1 "]\t" $2; val[k] = $3; grp["[" $1 "]"] = 1; order[++n] = k } next }
+    function flush(g,   i, k) {
+      for (i = 1; i <= n; i++) { k = order[i]; if (!(k in done) && index(k, g "\t") == 1 && val[k] != NONE) { print substr(k, length(g) + 2) "=" val[k]; done[k] = 1 } }
+    }
+    /^\[/ { if (cur != "") { flush(cur) } cur = $0; seen[cur] = 1; print; next }
+    {
+      line = $0; e = index(line, "=")
+      if (cur != "" && e > 0) {
+        kk = substr(line, 1, e - 1); sub(/[ \t]+$/, "", kk); k = cur "\t" kk
+        if (k in val) { if (!(k in done)) { done[k] = 1; if (val[k] != NONE) print kk "=" val[k] } next }
+      }
+      print
+    }
+    END {
+      if (cur != "") flush(cur)
+      for (i = 1; i <= n; i++) { k = order[i]; g = substr(k, 1, index(k, "\t") - 1)
+        if (!(g in seen) && val[k] != NONE && !(k in done)) { if (!(g in hdr)) { print ""; print g; hdr[g] = 1 } print substr(k, length(g) + 2) "=" val[k]; done[k] = 1 } }
+    }' /dev/stdin "$f" > "$tmp" && chmod --reference="$f" "$tmp" 2>/dev/null; mv -f "$tmp" "$f"
+}
+# KConfig's change notice (what kwriteconfig6 --notify sends): org.kde.kconfig.notify ConfigChanged on /<file>
+cfg_notify() { # file group key...
+  local file=$1 group=$2; shift 2
+  local args=() k
+  for k in "$@"; do args+=("${#k}"); args+=($(printf %s "$k" | od -An -tu1)); done
+  busctl --user emit "/$file" org.kde.kconfig.notify ConfigChanged 'a{saay}' 1 "$group" "$#" "${args[@]}" >/dev/null 2>&1
+}
+
+# ---------------------------------------------------------------- apply / undo a layer
+layer_lines() { # mode file -> the layer, adjusted to this PC
+  local var="LAYER_${1}_${2}"
+  # potato tier: animations are already instant there; 절전 must not make them longer
+  if [[ $1 == saver && $2 == kdeglobals && $TIER == potato ]]; then sed 's/^KDE\tAnimationDurationFactor\t.*/KDE\tAnimationDurationFactor\t0/' <<< "${!var-}"
+  else printf '%s' "${!var-}"; fi
+}
+apply_layer() { # mode
+  local file lines g k v old
+  mkdir -p "$STATED"
+  # the effects KWin runs now: exactly these come back when the mode is left (no guessing of defaults)
+  [[ -e $SAVE_FX ]] || busctl --user get-property org.kde.KWin /Effects org.kde.kwin.Effects loadedEffects > "$SAVE_FX" 2>/dev/null
+  for file in kwinrc kdeglobals; do
+    lines=$(layer_lines "$1" "$file")
+    [[ -n $lines ]] || continue
+    while IFS=$'\t' read -r g k v; do
+      old=$(cfg_get "$file" "$g" "$k") || old=$NONE
+      printf '%s\t%s\t%s\t%s\t%s\n' "$file" "$g" "$k" "$old" "$v" >> "$SAVE"
+    done <<< "$lines"
+    cfg_edit "$file" <<< "$lines"
+  done
+  kwin_effects "$(layer_lines "$1" kwinrc)"
+}
+undo_layer() {
+  [[ -s $SAVE ]] || { rm -f "$SAVE_FX"; return 0; }
+  local file g k old new cur kw="" kd="" keys
+  while IFS=$'\t' read -r file g k old new; do
+    cur=$(cfg_get "$file" "$g" "$k") || cur=$NONE
+    [[ $cur == "$new" ]] || continue            # the user changed it meanwhile: theirs stays
+    case $file in
+      kwinrc) kw+="$g"$'\t'"$k"$'\t'"$old"$'\n' ;;
+      kdeglobals) kd+="$g"$'\t'"$k"$'\t'"$old"$'\n' ;;
+    esac
+  done < "$SAVE"
+  [[ -n $kw ]] && cfg_edit kwinrc <<< "${kw%$'\n'}"
+  [[ -n $kd ]] && cfg_edit kdeglobals <<< "${kd%$'\n'}"
+  keys=$(awk -F'\t' '$1 == "kwinrc" && $2 == "Plugins" { print $3 }' "$SAVE" | sort -u)
+  kwin_effects "" "$keys"
+  rm -f "$SAVE" "$SAVE_FX"
+}
+# KWin follows at once: the layer's effects are unloaded/loaded over D-Bus side by side, then one reconfigure
+# for the rest. Applying ($1 = layer): an effect set to false goes, one set to true comes. Undoing ($1 = "",
+# $2 = the keys): every effect is put back to how the snapshot taken before the mode had it.
+kwin_effects() {
+  local layer=$1 keys=${2:-} k e v loaded before
+  loaded=$(busctl --user get-property org.kde.KWin /Effects org.kde.kwin.Effects loadedEffects 2>/dev/null) || loaded=""
+  if [[ -n $layer ]]; then
+    while IFS=$'\t' read -r _ k v; do
+      e=${FX[$k]-}; [[ -n $e ]] || continue
+      if [[ $v == true && $loaded != *"\"$e\""* ]]; then fx loadEffect "$e" &
+      elif [[ $v == false && $loaded == *"\"$e\""* ]]; then fx unloadEffect "$e" &
+      fi
+    done <<< "$layer"
+  else
+    before=$(cat "$SAVE_FX" 2>/dev/null)
+    for k in $keys; do
+      e=${FX[$k]-}; [[ -n $e && -n $before ]] || continue
+      if [[ $before == *"\"$e\""* && $loaded != *"\"$e\""* ]]; then fx loadEffect "$e" &
+      elif [[ $before != *"\"$e\""* && $loaded == *"\"$e\""* ]]; then fx unloadEffect "$e" &
+      fi
+    done
+  fi
+  wait
+  busctl --user call org.kde.KWin /KWin org.kde.KWin reconfigure >/dev/null 2>&1
+}
+fx() { busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects "$1" s "$2" >/dev/null 2>&1; }
+
+# ---------------------------------------------------------------- power profile, refresh rate, prefork
+PP=(org.freedesktop.UPower.PowerProfiles /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles ActiveProfile)
+pp_get() { busctl get-property "${PP[@]}" 2>/dev/null | sed -n 's/^s "\(.*\)"$/\1/p'; }
+pp_set() { busctl set-property "${PP[@]}" s "$1" >/dev/null 2>&1 || powerprofilesctl set "$1" >/dev/null 2>&1; }
+power_saver() {
+  local cur; cur=$(pp_get); [[ -n $cur ]] || return 0
+  [[ -e $SAVE_PWR ]] || echo "$cur" > "$SAVE_PWR"
+  [[ $cur == power-saver ]] || pp_set power-saver
+}
+power_restore() {
+  [[ -e $SAVE_PWR ]] || return 0
+  local p; p=$(cat "$SAVE_PWR"); rm -f "$SAVE_PWR"
+  [[ $(pp_get) == power-saver && -n $p && $p != power-saver ]] && pp_set "$p"
+  return 0
+}
+# 60 Hz on every enabled screen that runs faster and has a 60 Hz mode at the same size (kscreen-doctor JSON)
+refresh_60() {
+  command -v kscreen-doctor >/dev/null || return 0
+  local plan
+  plan=$(kscreen-doctor -j 2>/dev/null | python3 -c '
+import json, sys
+try: d = json.load(sys.stdin)
+except Exception: sys.exit(0)
+for o in d.get("outputs", []):
+    if not o.get("enabled") or not o.get("connected", True): continue
+    modes = {str(m["id"]): m for m in o.get("modes", [])}
+    cur = modes.get(str(o.get("currentModeId")))
+    if not cur or cur.get("refreshRate", 0) < 61: continue
+    sz = cur.get("size", {})
+    c = [m for m in modes.values() if m.get("size") == sz and 59 <= m.get("refreshRate", 0) < 61]
+    if c: print("%s\t%s\t%s" % (o["name"], cur["id"], min(c, key=lambda m: abs(m["refreshRate"] - 60))["id"]))
+' 2>/dev/null)
+  [[ -n $plan ]] || return 0
+  local name old new
+  while IFS=$'\t' read -r name old new; do
+    printf '%s\t%s\n' "$name" "$old" >> "$SAVE_HZ"
+    kscreen-doctor "output.$name.mode.$new" >/dev/null 2>&1
+  done <<< "$plan"
+}
+refresh_restore() {
+  [[ -s $SAVE_HZ ]] || { rm -f "$SAVE_HZ"; return 0; }
+  local name old
+  while IFS=$'\t' read -r name old; do kscreen-doctor "output.$name.mode.$old" >/dev/null 2>&1; done < "$SAVE_HZ"
+  rm -f "$SAVE_HZ"
+}
+# Panels (top bar, dock): opaque while the blur is off, so the bar does not show the wallpaper sharp behind its
+# text. Plasma keeps this per panel (plasmashellrc) and switches at once; the previous setting comes back.
+SAVE_PANELS="$STATED/perfmode.panels"
+PS=(org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s)
+panels_opaque() {
+  local cur
+  cur=$(busctl --user call "${PS[@]}" "var o = []; panels().forEach(function (p) { o.push(p.opacity); p.opacity = \"opaque\"; }); print(JSON.stringify(o));" 2>/dev/null | sed -n "s/^s \"\(.*\)\"$/\1/p" | sed "s/\\\\\"/\"/g")
+  [[ -n $cur && ! -e $SAVE_PANELS ]] && echo "$cur" > "$SAVE_PANELS"
+  return 0
+}
+panels_restore() {
+  [[ -e $SAVE_PANELS ]] || return 0
+  local o; o=$(cat "$SAVE_PANELS"); rm -f "$SAVE_PANELS"
+  [[ $o == "["* ]] || return 0
+  busctl --user call "${PS[@]}" "var o = $o; panels().forEach(function (p, i) { if (o[i] && p.opacity == \"opaque\") p.opacity = o[i]; });" >/dev/null 2>&1
+}
+prefork_off() { : > "$RUNF"; systemctl --user stop delayos-prefork.service delayos-prefork.timer >/dev/null 2>&1; }
+prefork_on() { rm -f "$RUNF"; }
+
+# ---------------------------------------------------------------- mode state
+gaming_on() { [[ -e ${XDG_RUNTIME_DIR:-/tmp}/delay-gaming ]]; }
+# Mode files share one format, `MODE=<normal|gaming|saver|minimal>` (comments allowed):
+#   ~/.config/delayos/perfmode   the user's choice (this script)
+#   /etc/delay/mode.conf          the system default; the installer's Minimal choice writes MODE=minimal
+#                                 (/usr/lib/delayos/delay-edition write_mode, docs/install-edition.md)
+# The user's choice wins; without one the system default applies (first login: `login` switches to it).
+SYSMODE=/etc/delay/mode.conf
+mode_of() { local m; m=$(sed -n "s/^MODE=\([a-z]*\).*/\1/p" "$1" 2>/dev/null | tail -n1); [[ -z $m && -r $1 ]] && read -r m < "$1"; case $m in normal|gaming|saver|minimal) echo "$m" ;; esac; }
+saved_mode() { local m; m=$(mode_of "$MODEF"); [[ -n $m ]] || m=$(mode_of "$SYSMODE"); echo "${m:-normal}"; }
+get() {
+  # the 게이밍 pill (Meta+G) switches gaming mode on its own: what is running wins
+  if gaming_on; then echo gaming; return; fi
+  local m; m=$(saved_mode); [[ $m == gaming ]] && m=normal
+  echo "$m"
+}
+write_mode() {
+  mkdir -p "${MODEF%/*}"
+  printf "# DelayOS performance mode, picked in the Control Center or 설정 (delay-perfmode)
+MODE=%s
+" "$1" > "$MODEF.tmp" && mv -f "$MODEF.tmp" "$MODEF"
+  printf 'import QtQml\nQtObject { readonly property string mode: "%s" }\n' "$1" > "$QMLF.tmp" && mv -f "$QMLF.tmp" "$QMLF"
+}
+# a running plasmashell: Theme.perfMode (opaque glass, the chip) changes at once (DelayShell.PerfModeSync)
+shell_notify() { command -v delay-shell >/dev/null && delay-shell query perfmode "$1" >/dev/null 2>&1 & }
+
+leave() { # whatever mode is on -> nothing (each part only acts when it has something saved)
+  gaming_on && "$GM" off >/dev/null 2>&1
+  undo_layer
+  power_restore
+  refresh_restore
+  prefork_on
+  panels_restore
+}
+enter() {
+  case $1 in
+    normal) ;;
+    gaming) apply_layer gaming; "$GM" on >/dev/null 2>&1 ;;
+    saver) apply_layer saver; panels_opaque; power_saver; refresh_60 ;;
+    minimal) apply_layer minimal; panels_opaque; prefork_off ;;
+  esac
+}
+
+TIER=high; [[ -r /run/delay/hwtier ]] && read -r TIER < /run/delay/hwtier
+
+case "${1:-get}" in
+  get) get ;;
+  set)
+    m=${2:-}
+    case $m in normal|gaming|saver|minimal) ;; *) echo "usage: $0 set normal|gaming|saver|minimal" >&2; exit 2 ;; esac
+    exec 9> "${XDG_RUNTIME_DIR:-/tmp}/delay-perfmode.lock"; flock 9
+    shell_notify "$m"              # the chip and the glass answer at once; the rest follows
+    leave
+    write_mode "$m"
+    enter "$m"
+    cfg_notify kdeglobals KDE AnimationDurationFactor
+    cfg_notify kdeglobals DelayOS PerfMode
+    ;;
+  login)
+    # a new session: gaming state and the runtime flag are gone, the KConfig keys are still in place
+    m=$(saved_mode)
+    # no own choice yet but a system default (Minimal install): apply it fully once, it becomes the choice
+    if [[ ! -e $MODEF && $m != normal ]]; then exec "$0" set "$m"; fi
+    case $m in
+      gaming) "$GM" on >/dev/null 2>&1 ;;
+      saver) power_saver; refresh_60 ;;
+      minimal) prefork_off ;;
+    esac ;;
+  *) sed -n '3,6p' "$0"; exit 2 ;;
+esac

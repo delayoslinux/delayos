@@ -67,7 +67,7 @@ Item {
             // no Windows (or no helper) on this PC: what the Windows badge needs
             Rectangle {
                 visible: !!page.d && !gstore.winAvailable
-                width: parent.width; height: Math.max(72, wn.implicitHeight + 28); radius: 10; color: Theme.card
+                width: parent.width; height: Math.max(72, wn.implicitHeight + 28); radius: Theme.rMd; color: Theme.card
                 border.width: 1; border.color: Qt.rgba(0.30, 0.61, 1, 0.35)
                 SIcon { x: 16; anchors.verticalCenter: parent.verticalCenter; name: "g:swap"; size: 22; tint: "#4C9BFF" }
                 Column {
@@ -77,7 +77,7 @@ Item {
                     SText { width: parent.width; role: "sub"; font.pixelSize: 12; wrapMode: Text.Wrap; elide: Text.ElideNone; lineHeight: 1.25
                         text: "발로란트, 리그 오브 레전드처럼 'Windows로 전환' 배지가 붙은 게임은 이 PC의 Windows에서 실행됩니다. 설정에서 Windows 게임 지원을 켜거나, 설치할 때 Windows 게임 지원을 선택하세요." }
                 }
-                SButton { anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; width: 118; implicitHeight: 32; radius: 8
+                SButton { anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; width: 118; implicitHeight: 32; radius: Theme.rSm
                     icon: "configure"; text: "설정 열기"; onClicked: gstore.openSettings() }
             }
             Flow {
@@ -148,7 +148,7 @@ Item {
             anchors.centerIn: parent
             width: Math.min(600, parent.width - 40)
             height: Math.min(parent.height - 30, pcol.implicitHeight + 32)
-            radius: 12; color: Theme.windowBg
+            radius: Theme.rMd; color: Theme.windowBg
             border.width: 1; border.color: Theme.rim
             MouseArea { anchors.fill: parent }
             Flickable {
@@ -161,7 +161,7 @@ Item {
                         width: parent.width; height: Math.round(width * 215 / 460)
                         visible: dpic.status === Image.Ready
                         Image { id: dpic; anchors.fill: parent; source: panel.g.image || ""; asynchronous: true; fillMode: Image.PreserveAspectCrop; sourceSize: Qt.size(920, 430) }
-                        Rectangle { anchors.fill: parent; anchors.margins: -3; radius: 11; color: "transparent"; border.width: 3; border.color: panel.color }
+                        Rectangle { anchors.fill: parent; anchors.margins: -3; radius: Theme.rMd; color: "transparent"; border.width: 3; border.color: panel.color }
                     }
                     Item {
                         width: parent.width; height: tcol.implicitHeight
@@ -186,7 +186,7 @@ Item {
                             SText { id: b3; anchors.centerIn: parent; text: "설치됨"; font.pixelSize: 12 } }
                     }
                     Rectangle {
-                        width: parent.width; height: fcol.implicitHeight + 24; radius: 10; color: Theme.card
+                        width: parent.width; height: fcol.implicitHeight + 24; radius: Theme.rSm; color: Theme.card
                         Column {
                             id: fcol
                             x: 14; y: 12; width: parent.width - 28; spacing: 6
@@ -203,20 +203,20 @@ Item {
                     // Windows game, but no Windows / helper on this PC
                     Rectangle {
                         visible: panel.a.kind === "winsetup"
-                        width: parent.width; height: wcol.implicitHeight + 24; radius: 10; color: Qt.rgba(0.30, 0.61, 1, 0.10); border.width: 1; border.color: Qt.rgba(0.30, 0.61, 1, 0.35)
+                        width: parent.width; height: wcol.implicitHeight + 24; radius: Theme.rSm; color: Qt.rgba(0.30, 0.61, 1, 0.10); border.width: 1; border.color: Qt.rgba(0.30, 0.61, 1, 0.35)
                         Column {
                             id: wcol
                             x: 14; y: 12; width: parent.width - 28; spacing: 8
                             SText { width: parent.width; text: "이 게임은 Windows가 필요합니다"; font.pixelSize: 13; font.weight: Font.DemiBold }
                             SText { width: parent.width; role: "sub"; font.pixelSize: 12; wrapMode: Text.Wrap; elide: Text.ElideNone; lineHeight: 1.25
                                 text: "설정에서 Windows 게임 지원을 켜거나, 설치할 때 Windows 게임 지원을 선택하세요. 켜 두면 여기에서 '설치'와 '플레이'를 누르는 것만으로 Windows로 전환됩니다." }
-                            SButton { implicitHeight: 32; radius: 8; kind: "accent"; icon: "configure"; text: "설정 › 앱 지원 › Windows 전환 열기"; onClicked: gstore.openSettings() }
+                            SButton { implicitHeight: 32; radius: Theme.rSm; kind: "accent"; icon: "configure"; text: "설정 › 앱 지원 › Windows 전환 열기"; onClicked: gstore.openSettings() }
                         }
                     }
                     // Windows game without an automatic installer
                     Rectangle {
                         visible: panel.a.kind === "manual"
-                        width: parent.width; height: mcol.implicitHeight + 24; radius: 10; color: Theme.card
+                        width: parent.width; height: mcol.implicitHeight + 24; radius: Theme.rSm; color: Theme.card
                         Column {
                             id: mcol
                             x: 14; y: 12; width: parent.width - 28; spacing: 8
@@ -224,8 +224,8 @@ Item {
                             SText { width: parent.width; role: "sub"; font.pixelSize: 12; wrapMode: Text.Wrap; elide: Text.ElideNone; lineHeight: 1.25
                                 text: "이 게임은 자동 설치를 지원하지 않습니다. Windows에서 공식 사이트의 설치 프로그램으로 설치한 뒤 'Windows 게임 추가'로 등록하면, 다음부터는 DelayOS에서 클릭 한 번으로 전환해 실행합니다." }
                             Row { spacing: 8
-                                SButton { visible: !!panel.g.page; implicitHeight: 32; radius: 8; icon: "g:web"; text: "공식 사이트"; onClicked: sys.openUrl(panel.g.page) }
-                                SButton { implicitHeight: 32; radius: 8; kind: "accent"; icon: "list-add"; text: "Windows 게임 추가"; onClicked: sys.detach(["delay-winboot", "--add"]) } }
+                                SButton { visible: !!panel.g.page; implicitHeight: 32; radius: Theme.rSm; icon: "g:web"; text: "공식 사이트"; onClicked: sys.openUrl(panel.g.page) }
+                                SButton { implicitHeight: 32; radius: Theme.rSm; kind: "accent"; icon: "list-add"; text: "Windows 게임 추가"; onClicked: sys.detach(["delay-winboot", "--add"]) } }
                         }
                     }
                     Item {
@@ -233,7 +233,7 @@ Item {
                         visible: panel.a.kind === "run" || panel.a.kind === "dep" || panel.a.kind === "flatpak"
                         SButton {
                             visible: panel.job === undefined
-                            width: 200; implicitHeight: 36; radius: 8; kind: "accent"; fontSize: 13
+                            width: 200; implicitHeight: 36; radius: Theme.rSm; kind: "accent"; fontSize: 13
                             enabled: gstore.busyId === ""
                             icon: panel.a.icon || ""; text: panel.a.label || ""
                             onClicked: gstore.act(panel.g)

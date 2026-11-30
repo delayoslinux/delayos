@@ -191,7 +191,7 @@ SPage {
         sourceComponent: Rectangle {
             id: card
             implicitHeight: oc.implicitHeight + 28
-            radius: 8; color: Theme.card; border.width: 1; border.color: Theme.dark ? Qt.rgba(1, 1, 1, 0.035) : "#E6E7EB"
+            radius: Theme.rSm; color: Theme.card; border.width: 1; border.color: Theme.dark ? Qt.rgba(1, 1, 1, 0.035) : "#E6E7EB"
             // comes in with a short fade and rise; new lines scroll up smoothly
             opacity: 0.4
             transform: Translate { id: cardRise; y: 8 }
@@ -288,7 +288,7 @@ SPage {
             // reinstall: strong warning + what a dry run says
             Rectangle {
                 visible: !!pg.dlg && pg.dlg.id === "reinstall"
-                Layout.fillWidth: true; implicitHeight: wc.implicitHeight + 20; radius: 8
+                Layout.fillWidth: true; implicitHeight: wc.implicitHeight + 20; radius: Theme.rSm
                 color: Qt.rgba(0.77, 0.17, 0.11, Theme.dark ? 0.20 : 0.10)
                 ColumnLayout { id: wc; x: 12; y: 10; width: parent.width - 24; spacing: 4
                     SText { text: "주의"; font.weight: Font.DemiBold; color: Theme.dangerText }

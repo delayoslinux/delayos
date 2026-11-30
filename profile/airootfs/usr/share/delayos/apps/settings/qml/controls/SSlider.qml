@@ -48,6 +48,33 @@ Item {
             Behavior on width { NumberAnimation { duration: (Theme.ms ? Theme.ms(90) : 90) } }
         }
     }
+    // value bubble over the knob while dragging: fades and grows in from the knob (opacity / scale only)
+    property var format: null        // function(value) -> text; default: the value (ranges of 10 or more) or %
+    Rectangle {
+        id: bubble
+        width: Math.max(34, bubbleText.implicitWidth + 14)
+        height: 22
+        radius: height / 2
+        x: knob.x + (root.k - width) / 2
+        y: knob.y - height - 6
+        z: 2
+        color: Theme.dark ? "#ECEBEE" : "#1E2129"
+        opacity: ma.pressed ? 1 : 0
+        scale: ma.pressed ? 1 : 0.8
+        transformOrigin: Item.Bottom
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: Theme.fastMs; easing.type: Easing.OutCubic } }
+        Behavior on scale { NumberAnimation { duration: Theme.fastMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSpring } }
+        SText {
+            id: bubbleText
+            anchors.centerIn: parent
+            text: root.format ? root.format(root.shown)
+                : (Math.abs(root.to - root.from) >= 10 ? String(Math.round(root.shown)) : Math.round(root.pos * 100) + "%")
+            font.pixelSize: 12
+            font.weight: Font.DemiBold
+            color: Theme.dark ? "#14161C" : "#F2F3F5"
+        }
+    }
     MouseArea {
         id: ma
         anchors.fill: parent

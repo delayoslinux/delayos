@@ -36,18 +36,23 @@ Item {
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
         width: 40; height: 20; radius: 10
-        color: root.on ? (ma.containsMouse ? Qt.lighter(Theme.accent, 1.08) : Theme.accent)
-                       : (ma.containsMouse ? Theme.hover : "transparent")
-        border.width: root.on ? 0 : 1
+        color: ma.containsMouse ? Theme.hover : "transparent"
+        border.width: 1
         border.color: Theme.dark ? "#8A8E98" : "#7A7F8A"
-        Behavior on color { ColorAnimation { duration: (Theme.ms ? Theme.ms(110) : 110) } }
+        // the accent fill fades in over the outlined track (opacity only); the thumb slides with a light spring
+        Rectangle {
+            anchors.fill: parent; radius: height / 2
+            color: ma.containsMouse ? Qt.lighter(Theme.accent, 1.08) : Theme.accent
+            opacity: root.on ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: Theme.toggleMs; easing.type: Easing.OutCubic } }
+        }
         Rectangle {
             readonly property real d: ma.pressed ? 14 : ma.containsMouse ? 13 : 12
             width: ma.pressed ? d + 3 : d; height: d; radius: d / 2
             anchors.verticalCenter: parent.verticalCenter
             x: root.on ? parent.width - width - 4 + (12 - d) / 2 : 4 - (d - 12) / 2
             color: root.on ? root.onKnob : (Theme.dark ? "#B4B8C0" : "#5A606B")
-            Behavior on x { NumberAnimation { duration: (Theme.ms ? Theme.ms(130) : 130); easing.type: Easing.OutCubic } }
+            Behavior on x { NumberAnimation { duration: Theme.toggleMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSpring } }
             Behavior on width { NumberAnimation { duration: (Theme.ms ? Theme.ms(90) : 90) } }
             Behavior on height { NumberAnimation { duration: (Theme.ms ? Theme.ms(90) : 90) } }
         }

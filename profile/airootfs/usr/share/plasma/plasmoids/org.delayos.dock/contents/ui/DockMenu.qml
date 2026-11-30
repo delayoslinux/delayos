@@ -6,7 +6,7 @@ import org.kde.taskmanager as TaskManager
 import org.delayos.shell
 import DelayUI
 
-// Dock right-click menu (ui-spec 3.2, [W 3:45.5]): about 242 px wide, glass-dark, radius 10.
+// Dock right-click menu (ui-spec 3.2, [W 3:45.5]): about 242 px wide, glass-dark, radius Theme.rMd.
 //   [icon] App name (Semibold) / 작업 표시줄에서 고정 해제 | 작업 표시줄에 고정 / 제거 / 항상 위에 표시 [✓] / 창 닫기
 PlasmaCore.Dialog {
     id: dlg
@@ -14,7 +14,9 @@ PlasmaCore.Dialog {
     flags: Qt.WindowStaysOnTopHint
     location: Plasmoid.location
     hideOnWindowDeactivate: true
-    backgroundHints: PlasmaCore.Dialog.NoBackground
+    // the desktop-theme frame gives KWin the blur region and the shadow (glass, like the shell popups);
+    // the tint and rim are drawn below
+    backgroundHints: PlasmaCore.Dialog.StandardBackground
     visible: false
 
     property int row: -1
@@ -51,8 +53,8 @@ PlasmaCore.Dialog {
 
         Rectangle {
             anchors.fill: parent
-            radius: 10
-            color: root.dark ? Qt.rgba(8 / 255, 16 / 255, 26 / 255, 0.94) : Qt.rgba(246 / 255, 247 / 255, 250 / 255, 0.96)
+            radius: Theme.rMd
+            color: root.dark ? Qt.rgba(8 / 255, 16 / 255, 26 / 255, Theme.lite ? 0.96 : 0.78) : Qt.rgba(246 / 255, 247 / 255, 250 / 255, Theme.lite ? 0.97 : 0.78)
             border.width: 1
             border.color: root.dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(0, 0, 0, 0.08)
         }
@@ -111,7 +113,7 @@ PlasmaCore.Dialog {
         Rectangle {
             anchors.fill: parent
             anchors.margins: 1
-            radius: 6
+            radius: Theme.rSm
             color: ma.pressed ? (root.dark ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0, 0, 0, 0.09))
                  : ma.containsMouse ? (root.dark ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.06)) : "transparent"
         }

@@ -232,14 +232,14 @@ Window {
     Component {
         id: resultsBox
                 Rectangle {
-                    width: 280; height: Math.min(300, results.contentHeight + 12); radius: 8
+                    width: 280; height: Math.min(300, results.contentHeight + 12); radius: Theme.rSm
                     color: Theme.popupBg; border.width: 1; border.color: Theme.popupRim
                     ListView {
                         id: results
                         anchors.fill: parent; anchors.margins: 6; clip: true
                         model: app.hits()
                         delegate: Rectangle {
-                            width: results.width; height: 34; radius: 6; color: rma.containsMouse ? Theme.hover : "transparent"
+                            width: results.width; height: 34; radius: Theme.rSm; color: rma.containsMouse ? Theme.hover : "transparent"
                             Column { x: 10; anchors.verticalCenter: parent.verticalCenter
                                 SText { text: app.titleOf(modelData[1]) }
                                 SText { text: modelData[0]; role: "sub"; font.pixelSize: 11; width: results.width - 20; elide: Text.ElideRight } }

@@ -228,7 +228,7 @@ FocusScope {
 
             Rectangle {
                 anchors.fill: parent
-                radius: 8
+                radius: Theme.rMd
                 visible: tile.selected || tma.containsMouse
                 color: tile.selected ? Theme.accentSoft : Theme.hover
                 border.width: tile.selected ? 1 : 0
@@ -360,7 +360,7 @@ FocusScope {
                 width: ListView.view.width
                 height: 30
                 Rectangle {
-                    anchors.fill: parent; anchors.leftMargin: 6; anchors.rightMargin: 6; radius: 6
+                    anchors.fill: parent; anchors.leftMargin: 6; anchors.rightMargin: 6; radius: Theme.rSm
                     visible: lr.selected || lma.containsMouse || (listSide.hoverRow === lr.index)
                     color: lr.selected ? Theme.accentSoft : Theme.hover
                 }

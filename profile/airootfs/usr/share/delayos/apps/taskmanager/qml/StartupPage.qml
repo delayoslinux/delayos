@@ -70,7 +70,7 @@ Item {
             width: ListView.view.width
             height: 32
             Rectangle {
-                anchors.fill: parent; anchors.leftMargin: 4; anchors.rightMargin: 4; radius: 4
+                anchors.fill: parent; anchors.leftMargin: 4; anchors.rightMargin: 4; radius: Theme.rXs
                 color: page.sel === r.modelData.id ? Theme.accentSoft : ma.containsMouse ? Theme.hover : "transparent"
             }
             Row {

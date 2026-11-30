@@ -17,7 +17,9 @@ Rectangle {
     signal hovered()
 
     implicitHeight: 56
-    radius: 8
+    radius: Theme.rMd
+    // (hover is a plain colour change: rows are rebuilt on every key in the search, an extra layer per row
+    // cost key -> frame time)
     color: selected ? Theme.accentSoft : (mouse.containsMouse ? Qt.rgba(1, 1, 1, 0.05) : "transparent")
 
     Item {
@@ -30,7 +32,7 @@ Rectangle {
         Rectangle {
             anchors.fill: parent
             visible: row.glyph !== ""
-            radius: 8
+            radius: Theme.rSm
             color: Theme.dark ? "#2A2D35" : "#E4E6EA"
         }
         Glyph {

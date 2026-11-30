@@ -16,7 +16,7 @@ T.CheckBox {
         implicitWidth: 18
         implicitHeight: 18
         y: Math.round((c.height - height) / 2)
-        radius: 4
+        radius: Theme.rXs
         color: c.checkState !== Qt.Unchecked ? Theme.accent : (c.hovered ? Theme.hover : "transparent")
         border.width: c.checkState !== Qt.Unchecked ? 0 : 1
         border.color: c.visualFocus ? Theme.accent : Theme.toggleOffKnob

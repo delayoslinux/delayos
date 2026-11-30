@@ -204,7 +204,7 @@ TWindow {
             anchors.rightMargin: 8
             anchors.verticalCenter: parent.verticalCenter
             height: 30
-            radius: 6
+            radius: Theme.rSm
             color: Theme.field
             border.width: 1
             border.color: addrEdit.activeFocus ? Theme.accent : Theme.fieldBorder
@@ -234,7 +234,7 @@ TWindow {
                             leftPadding: 5; rightPadding: 5
                             implicitWidth: contentItem.implicitWidth + leftPadding + rightPadding
                             contentItem: Text { text: modelData.name; font.family: Theme.font; font.pixelSize: 13; color: Theme.text1; verticalAlignment: Text.AlignVCenter }
-                            background: Rectangle { radius: 4; color: cb.hovered ? Theme.hoverStrong : "transparent" }
+                            background: Rectangle { radius: Theme.rXs; color: cb.hovered ? Theme.hoverStrong : "transparent" }
                             onClicked: win.go(modelData.path)
                             DropTarget { anchors.fill: parent; ctl: win; target: modelData.path; frameRadius: 4; springLoaded: modelData.path !== win.path; onSprung: win.go(modelData.path) }
                         }
@@ -406,7 +406,7 @@ TWindow {
                 visible: folderDrop.hot && win.hintText !== "" && win.hintItem === folderDrop
                 anchors.fill: parent
                 anchors.margins: 3
-                radius: 8
+                radius: Theme.rSm
                 color: "transparent"
                 border.width: 1.5
                 border.color: Theme.accent
@@ -420,7 +420,7 @@ TWindow {
                 anchors.margins: 14
                 width: 340
                 height: jobCol.height + 28
-                radius: 10
+                radius: Theme.rMd
                 color: Theme.popupBg
                 border.width: 1
                 border.color: Theme.popupRim
@@ -499,7 +499,7 @@ TWindow {
             y: Math.max(4, Math.min(parent.height - height - 4, win.hintPos.y + 22))
             width: hintRow.width + 18
             height: 26
-            radius: 6
+            radius: Theme.rSm
             color: Theme.popupBg
             border.width: 1
             border.color: Theme.popupRim

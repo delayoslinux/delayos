@@ -25,11 +25,16 @@ T.Switch {
         width: 40
         height: 20
         radius: 10
-        color: c.checked ? (c.hovered ? Qt.lighter(Theme.accent, 1.06) : Theme.accent)
-                         : (c.hovered ? Theme.hover : "transparent")
-        border.width: c.checked ? 0 : 1
+        color: c.hovered ? Theme.hover : "transparent"
+        border.width: 1
         border.color: c.visualFocus ? Theme.accent : Theme.toggleOffKnob
-        Behavior on color { ColorAnimation { duration: Theme.ms(100) } }
+        // the accent fill fades in over the outlined track (opacity only); the thumb slides with a light spring
+        Rectangle {
+            anchors.fill: parent; radius: height / 2
+            color: c.hovered ? Qt.lighter(Theme.accent, 1.06) : Theme.accent
+            opacity: c.checked ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: Theme.toggleMs; easing.type: Easing.OutCubic } }
+        }
 
         Rectangle {
             readonly property int w: c.pressed ? 17 : (c.hovered ? 15 : 14)
@@ -39,7 +44,7 @@ T.Switch {
             y: Math.round((parent.height - height) / 2)
             x: c.checked ? parent.width - width - 3 : 3
             color: c.checked ? "#FFFFFF" : Theme.text2
-            Behavior on x { NumberAnimation { duration: Theme.ms(120); easing.type: Easing.OutCubic } }
+            Behavior on x { NumberAnimation { duration: Theme.toggleMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSpring } }
         }
     }
 

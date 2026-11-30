@@ -10,7 +10,7 @@ Page {
     subtitle: "DelayStrap " + app.version + " · DelayOS"
 
     Rectangle {
-        Layout.fillWidth: true; Layout.preferredHeight: ab.implicitHeight + 36; radius: 8; color: Theme.card
+        Layout.fillWidth: true; Layout.preferredHeight: ab.implicitHeight + 36; radius: Theme.rSm; color: Theme.card
         ColumnLayout {
             id: ab
             x: 18; y: 18; width: parent.width - 36; spacing: 10

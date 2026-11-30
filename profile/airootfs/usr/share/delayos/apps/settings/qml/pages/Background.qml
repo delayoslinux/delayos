@@ -36,7 +36,7 @@ SPage {
                 model: ap.walls
                 Rectangle {
                     width: grid.cw; height: Math.round(grid.cw * 10 / 16)
-                    radius: 7
+                    radius: Theme.rSm
                     color: "transparent"
                     readonly property bool sel: ap.cur && ap.cur.id === modelData.id
                     Image {
@@ -49,9 +49,9 @@ SPage {
                         asynchronous: true
                         layer.enabled: false
                     }
-                    RoundCorners { anchors.fill: wimg; r: parent.sel ? 4 : 7; bg: Theme.card }
-                    Rectangle { anchors.fill: parent; radius: 7; color: "transparent"; border.width: parent.sel ? 2 : 0; border.color: Theme.accent }
-                    Rectangle { anchors.fill: parent; radius: 7; color: Qt.rgba(1,1,1,0.10); visible: wma.containsMouse && !parent.sel }
+                    RoundCorners { anchors.fill: wimg; r: parent.sel ? Theme.rSm - 4 : Theme.rSm; bg: Theme.card }
+                    Rectangle { anchors.fill: parent; radius: Theme.rSm; color: "transparent"; border.width: parent.sel ? 2 : 0; border.color: Theme.accent }
+                    Rectangle { anchors.fill: parent; radius: Theme.rSm; color: Qt.rgba(1,1,1,0.10); visible: wma.containsMouse && !parent.sel }
                     MouseArea {
                         id: wma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                         onClicked: {

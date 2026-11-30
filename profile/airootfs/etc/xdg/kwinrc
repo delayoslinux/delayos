@@ -21,6 +21,8 @@ overviewEnabled=true
 maximizeEnabled=false
 # Rounded window corners (from kwin-effect-rounded-corners, optional AUR)
 kwin4_effect_shapecornersEnabled=true
+# apps started from the dock grow out of their icon (usr/share/kwin/effects/delayos_launchzoom)
+delayos_launchzoomEnabled=true
 wobblywindowsEnabled=false
 # Light/dark that follows the time of day
 nightlightEnabled=false
@@ -54,9 +56,9 @@ BorderActivate=9
 TouchBorderActivate=9
 
 [Round-Corners]
-# 12 px window corners (kwin-effect-rounded-corners); shadows come from the DelayOS decoration
-Size=12
-InactiveCornerRadius=12
+# 18 px window corners (Theme.rWindow = rLg) (kwin-effect-rounded-corners); shadows come from the DelayOS decoration
+Size=18
+InactiveCornerRadius=18
 UseNativeDecorationShadows=true
 ActiveOutlineAlpha=0
 InactiveOutlineAlpha=0

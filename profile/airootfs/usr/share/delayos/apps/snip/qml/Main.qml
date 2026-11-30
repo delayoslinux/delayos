@@ -269,7 +269,7 @@ TWindow {
             spacing: 12
             Rectangle {
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: 72; height: 72; radius: 16
+                width: 72; height: 72; radius: Theme.rLg
                 gradient: Gradient {
                     GradientStop { position: 0; color: Qt.lighter(Theme.accent, 1.25) }
                     GradientStop { position: 1; color: Qt.darker(Theme.accent, 1.25) }

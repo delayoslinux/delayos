@@ -117,3 +117,45 @@ KDE Plasma 6 Wayland 세션의 바닥은 이 구성에서 약 **600–650 MB PSS
   바로 끝남). 이미 첫 부팅 전용이라 바꾸지 않음.
 - **잠금 화면**: `kscreenlocker_greet`가 llvmpipe에서 RSS 387 MB(5분 대기 후 잠겼을 때). 잠금 화면은 셸 쪽.
 - **preload(HDD 미리 읽기 데몬)**: 공식 저장소에 없고(AUR), 효과는 read-ahead와 겹침.
+
+## 성능 모드 (일반 / 게이밍 / 절전 / 최소)
+
+하드웨어 등급은 PC가 정하고, 성능 모드는 사용자가 고릅니다. 제어 센터의 "성능 모드" 칩이나 설정 › 시스템 › 전원 ›
+성능 모드에서 한 번 누르면, 무엇이 바뀌는지 적힌 확인 카드가 뜨고 "전환"으로 바로 적용됩니다(로그아웃 없음).
+모드는 `~/.config/delayos/perfmode`에 남아 다시 로그인해도 유지되고(`/etc/xdg/autostart/org.delayos.PerfMode.desktop`
+→ `delay-perfmode login`), 다른 모드로 바꾸면 바꿨던 것이 모두 원래대로 돌아갑니다.
+
+| 모드 | 하는 일 (`/usr/local/bin/delay-perfmode`) |
+|---|---|
+| 일반 | 아무것도 바꾸지 않음: 이 PC 등급의 기본(위의 층 그대로) |
+| 게이밍 | `delay-gamemode on` (상단바 "게이밍" 버튼, Meta+G와 같은 상태) |
+| 절전 | 전원 프로필 power-saver, 60 Hz보다 빠른 화면은 같은 해상도의 60 Hz로(kscreen-doctor), low 층의 KWin 설정 + 블러 끔, 애니메이션 0.15(40 % 짧게; potato는 0 그대로), 패널 불투명, 유리 대신 불투명(Theme.lite) |
+| 최소 | potato 층 그대로(블러·대비·둥근 모서리 셰이더·투명도·지니·슬라이드 팝업 등 매 프레임 효과 끔, 애니메이션 0), 패널 불투명, Theme.lite, 앱 미리 시작 서버(prefork) 중지·다시 뜨지 않음, 다음 로그인부터 팝업 미리 만들기 없음 |
+
+적용 방법: 등급 층(`XDG_CONFIG_DIRS`)은 로그인 때만 읽히므로, 같은 키를 사용자 파일(`kwinrc`, `kdeglobals`)에 쓰고
+그 전 값(없었으면 "없음")을 `~/.local/state/delayos/perfmode.save`에 둡니다. KWin 효과는 D-Bus로 바로 내리고/올리고
+(전환 전 `loadedEffects`를 저장해 정확히 그 상태로 복원), `reconfigure` 한 번. 애니메이션 속도는 KConfig 변경 알림으로
+KWin·Plasma·앱이 바로 따릅니다. 셸의 불투명 유리는 `Theme.perfMode`(셸: `delay-shell query perfmode`, 앱: kdeglobals
+`[DelayOS] PerfMode`). 되돌릴 때는 지금 값이 이 스크립트가 쓴 값일 때만 되돌립니다(그사이 사용자가 바꾼 설정은 유지).
+전환에 걸리는 시간: `delay-perfmode set` 0.13 s(최소 → 일반, 8 GB VM; 확인 카드의 칩은 누른 다음 프레임에 바뀜).
+
+모드 파일은 한 형식(`MODE=<normal|gaming|saver|minimal>`, `#` 주석 가능)입니다. 사용자의 선택은
+`~/.config/delayos/perfmode`, 시스템 기본값은 `/etc/delay/mode.conf`(설치 프로그램에서 "최소" 설치를 고르면
+`delay-edition`이 `MODE=minimal`을 씀, docs/install-edition.md). 사용자의 선택이 이기고, 없으면 시스템 기본값을
+따릅니다: 그런 PC의 첫 로그인에서 `delay-perfmode login`이 그 모드를 한 번 완전히 적용하고, 그때부터 사용자의 선택이 됩니다.
+
+### 최소 모드의 대기 메모리 (측정, 로그인 60초 뒤, 사용자 프로세스 전체 PSS, 2회씩 번갈아)
+
+| VM | 일반 | 최소 (새 로그인) | 최소로 바로 전환 (로그아웃 없이 30초 뒤) |
+|---|---|---|---|
+| 4 vCPU / 8 GB / 3D (등급 high) | 688 / 687 MB | **614 / 623 MB** (plasmashell 265 → 196 MB: 팝업 미리 만들기 없음) | 681 / 690 MB (변화 없음) |
+| potato: 2 vCPU / 3 GB / 3D 없음 (llvmpipe) | 636 / 650 MB | 646 / 648 MB | 652 / 662 MB |
+
+- 8 GB PC에서 최소는 약 70 MB(10 %) 적고, 그 몫은 다음 로그인부터입니다(이미 만든 팝업은 실행 중에 돌려받지 못함,
+  shell-popups 기록 참고). 바로 전환해서 바뀌는 것은 매 프레임 효과(GPU·CPU 시간)와 모양입니다.
+- potato 등급에서는 최소가 이미 그 PC의 기본과 같아 더 줄지 않습니다. 이 구성의 바닥은 약 640–650 MB이고(위 "남은 것과 바닥"),
+  남은 큰 몫은 kwin_wayland(llvmpipe 224–232 MB)와 plasmashell(161–163 MB)입니다.
+- 확인 카드의 숫자는 8 GB 측정값(약 620 MB, `DelayUI/PerfModes.js`의 `minimalMb`)입니다.
+- "Lite 세션"(sway, `delay-lite.desktop`)은 최소 모드로 쓸 수 없습니다: 로그아웃이 필요하고 DelayOS 셸(제어 센터, 독, 한국어
+  메뉴)이 없습니다. 게다가 이 potato VM(3D 없음)에서는 세션이 시작 직후 끝나 측정하지 못했습니다(SDDM 로그:
+  `delay-lowmem-session` 시작 → 같은 초에 세션 닫힘). 따로 고칠 문제로 남깁니다.

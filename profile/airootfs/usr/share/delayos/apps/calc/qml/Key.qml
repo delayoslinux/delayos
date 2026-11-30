@@ -33,7 +33,7 @@ T.Button {
         }
     }
     background: Rectangle {
-        radius: 6
+        radius: Theme.rSm
         color: k.kind === "eq" ? (k.down ? Qt.darker(Theme.accent, 1.12) : k.hovered ? Qt.lighter(Theme.accent, 1.07) : Theme.accent)
              : k.kind === "num" ? (Theme.dark ? (k.down ? Theme.key : k.hovered ? "#2E323C" : "#262A33") : (k.down ? "#ECEDF1" : k.hovered ? "#F6F7F9" : "#FFFFFF"))
              : Theme.dark ? (k.down ? "#2A2E37" : k.hovered ? Theme.keyHover : Theme.key) : (k.down ? "#DFE1E6" : k.hovered ? "#E6E7EB" : "#ECEDF1")

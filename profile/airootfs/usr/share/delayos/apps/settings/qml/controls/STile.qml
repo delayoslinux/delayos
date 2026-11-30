@@ -10,7 +10,7 @@ Rectangle {
     property int size: 30
     property real glyphScale: 0.54
     width: size; height: size
-    radius: Math.round(size * 0.24)
+    radius: Theme.rSm
     color: Theme.dark ? "#2B2E37" : "#ECEDF1"
     border.width: Theme.dark ? 1 : 0
     border.color: Qt.rgba(1, 1, 1, 0.045)

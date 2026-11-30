@@ -38,12 +38,12 @@ Item {
             readonly property bool sel: page.cur === modelData.key || (!page.item && false)
             width: ListView.view.width - 6
             height: 66
-            radius: 6
+            radius: Theme.rSm
             color: sel ? Theme.accentSoft : dma.containsMouse ? Theme.hover : "transparent"
             Rectangle { visible: d.sel; width: 3; height: 18; radius: 1.5; anchors.verticalCenter: parent.verticalCenter; color: Theme.accent }
             Rectangle {
                 x: 10; anchors.verticalCenter: parent.verticalCenter
-                width: 70; height: 46; radius: 3
+                width: 70; height: 46; radius: Theme.rXs
                 color: Theme.windowBg
                 border.width: 1; border.color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.5)
                 Graph { anchors.fill: parent; anchors.margins: 1; values: d.modelData.hist; maxValue: d.modelData.max }

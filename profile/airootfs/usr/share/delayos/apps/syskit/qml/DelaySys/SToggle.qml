@@ -25,15 +25,21 @@ Item {
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
         width: 40; height: 20; radius: 10
-        color: root.checked ? Theme.accent : (Theme.dark ? "transparent" : "#FFFFFF")
-        border.width: root.checked ? 0 : 1
+        color: Theme.dark ? "transparent" : "#FFFFFF"
+        border.width: 1
         border.color: Theme.toggleOffKnob
+        // the accent fill fades in over the outlined track (opacity), the thumb slides with a light spring
+        Rectangle {
+            anchors.fill: parent; radius: height / 2; color: Theme.accent
+            opacity: root.checked ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: Theme.toggleMs; easing.type: Easing.OutCubic } }
+        }
         Rectangle {
             width: 14; height: 14; radius: 7
             y: 3
             x: root.checked ? 23 : 3
             color: root.checked ? "#FFFFFF" : Theme.text2
-            Behavior on x { NumberAnimation { duration: Theme.ms(110); easing.type: Easing.OutCubic } }
+            Behavior on x { NumberAnimation { duration: Theme.toggleMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSpring } }
         }
     }
     MouseArea {

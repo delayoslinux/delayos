@@ -15,7 +15,7 @@ Rectangle {
     signal accepted()
 
     implicitHeight: 43
-    radius: 8
+    radius: Theme.rSm
     color: framed ? Qt.rgba(1, 1, 1, Theme.dark ? 0.08 : 0.55) : "transparent"
     border.width: framed && input.activeFocus ? 1 : 0
     border.color: Theme.accent
@@ -63,7 +63,7 @@ Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         width: chipText.implicitWidth + 12
         height: chipText.implicitHeight + 4
-        radius: 5
+        radius: Theme.rXs
         color: Qt.rgba(1, 1, 1, 0.10)
         Text {
             id: chipText

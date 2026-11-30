@@ -9,7 +9,7 @@ PopupWindow {
     panelWidth: 200
     // fixed: a Column in a hidden window is not laid out yet
     panelHeight: 12 + 9 + 32 * ((sm.canLock ? 1 : 0) + (sm.canLogout ? 1 : 0) + (sm.canSuspend ? 1 : 0) + (sm.canReboot ? 1 : 0) + (sm.canShutdown ? 1 : 0))
-    radius: 10
+    radius: Theme.rMd
     signal actionTaken()
 
     function openAt(rightX, edgeY, above) {

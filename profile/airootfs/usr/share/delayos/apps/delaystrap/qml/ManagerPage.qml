@@ -17,7 +17,7 @@ Page {
     RowLayout {
         Layout.fillWidth: true; spacing: 12
         Rectangle {
-            Layout.fillWidth: true; Layout.preferredHeight: 200; radius: 10; color: Theme.card
+            Layout.fillWidth: true; Layout.preferredHeight: 200; radius: Theme.rMd; color: Theme.card
             border.width: 1.5; border.color: Theme.accent
             ColumnLayout {
                 x: 18; y: 18; width: parent.width - 36; spacing: 8
@@ -40,7 +40,7 @@ Page {
             }
         }
         Rectangle {
-            Layout.preferredWidth: 260; Layout.preferredHeight: 200; radius: 10; color: Theme.card
+            Layout.preferredWidth: 260; Layout.preferredHeight: 200; radius: Theme.rMd; color: Theme.card
             ColumnLayout {
                 x: 16; y: 16; width: parent.width - 32; spacing: 6
                 SText { text: "저장 공간"; font.weight: Font.DemiBold }

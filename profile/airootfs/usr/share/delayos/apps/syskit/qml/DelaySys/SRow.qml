@@ -16,11 +16,11 @@ Rectangle {
     property bool flat: false        // no card fill (inside expanders)
     property alias control: slot.data
     default property alias content: slot.data
-    property int topRadius: 8
+    property int topRadius: Theme.rMd
     signal clicked()
     Layout.fillWidth: true
     implicitHeight: Math.max(58, txt.implicitHeight + 24)
-    radius: 8
+    radius: Theme.rMd
     color: flat ? "transparent" : ((clickable && ma.containsMouse) ? Theme.cardHover : Theme.card)
     border.width: Theme.dark ? 0 : (flat ? 0 : 1)
     border.color: "#E6E7EB"

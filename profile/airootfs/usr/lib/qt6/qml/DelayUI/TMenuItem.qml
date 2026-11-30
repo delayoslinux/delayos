@@ -61,7 +61,10 @@ T.MenuItem {
 
     background: Rectangle {
         implicitHeight: 32
-        radius: 6
-        color: c.down ? Theme.pressed : (c.highlighted || c.hovered) ? Theme.hoverStrong : "transparent"
+        radius: Theme.rSm
+        color: c.down ? Theme.pressed : Theme.hoverStrong
+        // hover highlight: on at once, fades out when the pointer leaves (opacity only)
+        opacity: c.down || c.highlighted || c.hovered ? 1 : 0
+        Behavior on opacity { id: hl; NumberAnimation { duration: hl.targetValue > 0 ? 0 : Theme.fastMs } }
     }
 }

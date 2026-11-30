@@ -22,7 +22,7 @@ Rectangle {
     onModelChanged: _pend = -2
     implicitWidth: 163
     implicitHeight: 32
-    radius: 6
+    radius: height / 2
     color: ma.containsMouse ? Qt.lighter(Theme.field, Theme.dark ? 1.14 : 0.98) : Theme.field
     border.width: 1
     border.color: root.opened ? Theme.accentBorder : Theme.fieldBorder
@@ -52,7 +52,7 @@ Rectangle {
             width: Math.max(root.width, 140)
             padding: 4
             height: Math.min(list.contentHeight + 8, 320)
-            background: Rectangle { color: Theme.popupBg; radius: 8; border.color: Theme.popupRim; border.width: 1 }
+            background: Rectangle { color: Theme.popupBg; radius: Theme.rMd; border.color: Theme.popupRim; border.width: 1 }
             // visible from the first frame (opacity starts at 0.3), then fades and slides into place
             enter: Transition { ParallelAnimation {
                 NumberAnimation { property: "opacity"; from: 0.3; to: 1; duration: Theme.popMs; easing.type: Easing.OutCubic }
@@ -67,7 +67,7 @@ Rectangle {
                 boundsBehavior: Flickable.StopAtBounds
                 spacing: 2
                 delegate: Rectangle {
-                    width: list.width; height: 32; radius: 6
+                    width: list.width; height: 32; radius: Theme.rSm
                     color: dma.containsMouse ? Theme.hoverStrong : (index === root.index ? Theme.hover : "transparent")
                     Rectangle { visible: index === root.index; width: 3; height: 14; radius: 1.5; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter; x: 0 }
                     SText { anchors.verticalCenter: parent.verticalCenter; x: 11; width: parent.width - 20; text: modelData; font.pixelSize: 13 }

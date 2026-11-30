@@ -78,7 +78,7 @@ T.ItemDelegate {
     }
 
     background: Rectangle {
-        radius: 6
+        radius: Theme.rSm
         color: c.selected ? (c.style === "settings" ? Theme.card2 : Theme.accentSoft)
                           : (c.down ? Theme.pressed : c.hovered ? Theme.hover : "transparent")
         // the fill cross-fades and the accent bar grows from its centre when an item gets selected

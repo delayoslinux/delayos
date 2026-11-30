@@ -38,7 +38,7 @@ T.ComboBox {
             verticalAlignment: Text.AlignVCenter
         }
         background: Rectangle {
-            radius: 6
+            radius: Theme.rSm
             color: d.highlighted || d.hovered ? Theme.hoverStrong : "transparent"
             Rectangle {
                 visible: c.currentIndex === d.index
@@ -78,7 +78,7 @@ T.ComboBox {
     }
 
     background: Rectangle {
-        radius: 6
+        radius: Theme.rSm
         color: c.flat ? (c.hovered || c.pressed ? Theme.hoverStrong : "transparent")
                       : (c.pressed ? Theme.keyHover : c.hovered ? Theme.cardHover : Theme.field)
         border.width: c.flat ? 0 : 1
@@ -100,7 +100,7 @@ T.ComboBox {
         }
         background: Rectangle {
             color: Theme.popupBg
-            radius: 10
+            radius: Theme.rMd
             border.width: 1
             border.color: Theme.popupRim
         }

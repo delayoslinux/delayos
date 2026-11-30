@@ -18,7 +18,7 @@ Rectangle {
     signal keyUp()
     implicitWidth: 280
     implicitHeight: 30
-    radius: 6
+    radius: height / 2
     color: Theme.field
     border.width: 1
     border.color: input.activeFocus ? Theme.accent : (Theme.dark ? Qt.rgba(1, 1, 1, 0.10) : Theme.fieldBorder)

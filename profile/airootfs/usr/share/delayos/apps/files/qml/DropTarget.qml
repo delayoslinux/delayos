@@ -11,7 +11,7 @@ DropArea {
     property var ctl: null
     property bool springLoaded: false    // hovering for a moment opens the target (emits sprung)
     property bool frame: true
-    property real frameRadius: 6
+    property real frameRadius: Theme.rSm
     property bool hot: false             // a drop here would be accepted
     signal sprung()
 

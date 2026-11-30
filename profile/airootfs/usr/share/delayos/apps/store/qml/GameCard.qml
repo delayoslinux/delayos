@@ -18,7 +18,7 @@ Rectangle {
     onNearChanged: if (near) wanted = true
     Component.onCompleted: if (near) wanted = true
     width: 225; height: 252
-    radius: 10
+    radius: Theme.rMd
     color: ma.containsMouse ? (Theme.dark ? "#1E222C" : "#F4F5F8") : Theme.card
     border.width: working ? 1 : (Theme.dark ? 0 : 1)
     border.color: working ? Theme.accent : "#E6E7EB"
@@ -85,7 +85,7 @@ Rectangle {
         SButton {
             anchors.fill: parent
             visible: !card.working
-            radius: 8
+            radius: Theme.rSm
             enabled: gstore.busyId === "" && card.act.kind !== "none"
             kind: card.act.kind === "run" || card.act.kind === "dep" || card.act.kind === "flatpak" ? "accent" : "ghost"
             icon: card.act.icon || ""

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=DelayOS performance mode
+Name[ko]=DelayOS 성능 모드
+Comment=Puts the performance mode picked in the Control Center back after a login
+Comment[ko]=제어 센터에서 고른 성능 모드를 로그인 후 다시 적용합니다
+Exec=/usr/local/bin/delay-perfmode login
+Terminal=false
+NoDisplay=true
+StartupNotify=false
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=2

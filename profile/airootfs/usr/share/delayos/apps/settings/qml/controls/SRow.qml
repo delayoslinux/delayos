@@ -23,12 +23,12 @@ Rectangle {
     property bool flat: false        // no card fill (inside expanders)
     property alias control: slot.data
     default property alias content: slot.data
-    property int topRadius: 8
+    property int topRadius: Theme.rMd
     readonly property bool hovered: clickable && ma.containsMouse
     signal clicked()
     Layout.fillWidth: true
     implicitHeight: Math.max(58, txt.implicitHeight + 18)
-    radius: 8
+    radius: Theme.rMd
     color: flat ? "transparent" : (hovered ? (ma.pressed ? Theme.card : Theme.cardHover) : Theme.card)
     border.width: flat ? 0 : 1
     border.color: Theme.dark ? Qt.rgba(1, 1, 1, 0.035) : "#E6E7EB"

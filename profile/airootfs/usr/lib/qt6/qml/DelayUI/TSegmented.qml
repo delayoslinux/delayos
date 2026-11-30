@@ -13,7 +13,7 @@ Rectangle {
 
     implicitHeight: 32
     implicitWidth: row.implicitWidth + 6
-    radius: 7
+    radius: height / 2
     color: Theme.field
     border.width: 1
     border.color: Theme.fieldBorder
@@ -32,7 +32,7 @@ Rectangle {
                 readonly property bool sel: index === root.currentIndex
                 width: root.segmentWidth > 0 ? root.segmentWidth : segRow.implicitWidth + 24
                 height: root.height - 6
-                radius: 5
+                radius: height / 2
                 color: sel ? Theme.card2 : (ma.containsMouse ? Theme.hover : "transparent")
                 Row {
                     id: segRow

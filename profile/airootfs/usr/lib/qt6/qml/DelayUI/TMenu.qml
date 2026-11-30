@@ -39,7 +39,7 @@ T.Menu {
     background: Rectangle {
         implicitWidth: c.minWidth
         color: Theme.popupBg
-        radius: 10
+        radius: Theme.rMd
         border.width: 1
         border.color: Theme.popupRim
     }

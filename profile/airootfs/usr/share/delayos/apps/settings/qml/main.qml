@@ -68,6 +68,9 @@ Window {
         var m = isNaN(f) ? 1 : Math.max(0, Math.min(2, f / 0.25))
         // (Theme.motion and Theme.ms() are in DelayUI since the motion change; an older DelayUI has fixed durations)
         if (Theme.motion !== undefined && Theme.motion !== m) Theme.motion = m
+        // performance mode (delay-perfmode writes [DelayOS] PerfMode): 최소/절전 give the opaque look (Theme.lite)
+        var pm = sys.kread("kdeglobals", "DelayOS", "PerfMode") || "normal"
+        if (Theme.perfMode !== undefined && Theme.perfMode !== pm) Theme.perfMode = pm
     }
     onActiveChanged: if (active) readMotion()
 
@@ -250,7 +253,7 @@ Window {
             delegate: Rectangle {
                 id: navDel
                 readonly property bool sel: win.topOf(win.page) === modelData.id
-                width: nav.width; height: 37; radius: 6
+                width: nav.width; height: 37; radius: Theme.rSm
                 color: sel ? (Theme.dark ? Theme.card2 : "#E6E7EB") : nma.pressed ? Theme.hoverStrong : nma.containsMouse ? Theme.hover : "transparent"
                 Behavior on color { ColorAnimation { duration: (Theme.ms ? Theme.ms(70) : 70) } }
                 Rectangle {
@@ -263,7 +266,7 @@ Window {
                 }
                 Rectangle {
                     x: 8; anchors.verticalCenter: parent.verticalCenter
-                    width: 28; height: 28; radius: 7
+                    width: 28; height: 28; radius: Theme.rSm
                     color: Theme.dark ? "#2C2F37" : "#FFFFFF"
                     border.width: 1; border.color: Theme.dark ? Qt.rgba(1, 1, 1, 0.05) : Qt.rgba(0, 0, 0, 0.08)
                     Image { anchors.centerIn: parent; width: 18; height: 18; sourceSize: Qt.size(36, 36); source: win.navIcon(modelData.id) }
@@ -300,7 +303,7 @@ Window {
         // soft shadow under the dropdown
         z: 50; visible: resultsBox.visible; opacity: resultsBox.opacity
         x: resultsBox.x - 1; y: resultsBox.y + 2; width: resultsBox.width + 2; height: resultsBox.height + 3
-        radius: 10; color: Qt.rgba(0, 0, 0, Theme.dark ? 0.35 : 0.12)
+        radius: Theme.rMd; color: Qt.rgba(0, 0, 0, Theme.dark ? 0.35 : 0.12)
     }
     Rectangle {
         id: resultsBox
@@ -317,7 +320,7 @@ Window {
         x: search.x + 1; y: search.y + search.height + 6
         width: Math.round(search.width * 1.3)
         height: results.count === 0 ? 54 : Math.min(results.contentHeight + 12, win.height - y - 12)
-        radius: 8
+        radius: Theme.rSm
         color: Theme.dark ? "#20222B" : "#FFFFFF"
         border.width: 1
         border.color: Theme.popupRim
@@ -335,11 +338,11 @@ Window {
             }
             onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
             delegate: Rectangle {
-                width: results.width; height: 46; radius: 6
+                width: results.width; height: 46; radius: Theme.rSm
                 color: (rma.containsMouse || index === results.currentIndex) ? Theme.hoverStrong : "transparent"
                 Rectangle {
                     x: 10; anchors.verticalCenter: parent.verticalCenter
-                    width: 26; height: 26; radius: 6
+                    width: 26; height: 26; radius: Theme.rSm
                     color: Theme.dark ? "#33363F" : "#ECEDF1"
                     Image { visible: !modelData.glyph; anchors.centerIn: parent; width: 16; height: 16; sourceSize: Qt.size(32, 32); source: modelData.glyph ? "" : win.navIcon(modelData.icon) }
                     SIcon { visible: !!modelData.glyph; anchors.centerIn: parent; size: 15; name: modelData.glyph || ""

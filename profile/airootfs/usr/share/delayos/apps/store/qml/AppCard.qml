@@ -11,7 +11,7 @@ Rectangle {
     readonly property bool installed: store.isInstalled(app)
     signal open()
     width: 215; height: showDev ? 200 : 188     // with the 제작 line a two-line description ran into the button
-    radius: 10
+    radius: Theme.rMd
     color: ma.containsMouse ? (Theme.dark ? "#1E222C" : "#F4F5F8") : Theme.card
     border.width: installing ? 1 : (Theme.dark ? 0 : 1)
     border.color: installing ? Theme.accent : "#E6E7EB"
@@ -36,7 +36,7 @@ Rectangle {
         SButton {
             anchors.fill: parent
             visible: !card.installing
-            radius: 8
+            radius: Theme.rSm
             kind: card.installed ? "ghost" : "accent"
             icon: card.installed ? "window-new" : "download"
             text: card.installed ? "열기" : "설치"

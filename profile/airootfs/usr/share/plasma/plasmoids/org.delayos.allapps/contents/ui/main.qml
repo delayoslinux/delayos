@@ -163,7 +163,7 @@ PlasmoidItem {
                         y: 0
                         width: 112
                         height: 112
-                        radius: 12
+                        radius: Theme.rMd
                         color: Qt.rgba(1, 1, 1, 0.07)
                         visible: cellMouse.containsMouse
                     }

@@ -13,7 +13,7 @@ Rectangle {
     property real slide: 30
     width: row.implicitWidth + 30
     height: 39
-    radius: 10
+    radius: Theme.rSm
     color: Theme.dark ? "#262A33" : "#2A2D35"
     border.width: 1
     border.color: Qt.rgba(1,1,1,0.08)

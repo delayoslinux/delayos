@@ -22,7 +22,7 @@ DS.PopupWindow {
 
     panelWidth: 244
     panelHeight: 12 + contentHeight(entries)
-    radius: 10
+    radius: Theme.rMd
 
     function contentHeight(list) {
         var h = 0
@@ -122,7 +122,7 @@ DS.PopupWindow {
                         visible: !row.sep
                         anchors.fill: parent
                         anchors.leftMargin: 4; anchors.rightMargin: 4
-                        radius: 6
+                        radius: Theme.rSm
                         color: row.off ? "transparent" : ma.pressed ? Theme.pressed
                              : (ma.containsMouse || menu.subIndex === row.index) ? Theme.hoverStrong : "transparent"
                     }

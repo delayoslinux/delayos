@@ -128,6 +128,22 @@ def read_motion():
     return min(2.0, f / ANIM_DEFAULT)
 
 
+def read_perfmode():
+    """Theme.perfMode: the performance mode delay-perfmode wrote to the user's kdeglobals ([DelayOS] PerfMode)."""
+    try:
+        with open(KDEGLOBALS, encoding="utf-8", errors="replace") as f:
+            section, mode = "", "normal"
+            for line in f:
+                line = line.strip()
+                if line.startswith("["):
+                    section = line
+                elif section == "[DelayOS]" and line.startswith("PerfMode="):
+                    mode = line[9:].strip()
+    except OSError:
+        return "normal"
+    return mode if mode in ("normal", "gaming", "saver", "minimal") else "normal"
+
+
 def read_kde_theme():
     """Return (dark: bool, accent: '#rrggbb' | None) from kdeglobals."""
     dark, accent = True, None
@@ -251,6 +267,9 @@ class _ThemeSync(QObject):
         motion = read_motion()
         if abs(float(self.theme.property("motion") or 0) - motion) > 1e-6:
             self.theme.setProperty("motion", motion)
+        mode = read_perfmode()
+        if str(self.theme.property("perfMode") or "normal") != mode:
+            self.theme.setProperty("perfMode", mode)
 
 
 def _single_instance(app_id, bridge):

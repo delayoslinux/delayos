@@ -30,8 +30,11 @@ Item {
         anchors.fill: parent
         anchors.leftMargin: 4
         anchors.rightMargin: 4
-        radius: 6
-        color: item.highlighted ? Qt.rgba(1, 1, 1, Theme.dark ? 0.08 : 0.6) : "transparent"
+        radius: Theme.rSm
+        color: Qt.rgba(1, 1, 1, Theme.dark ? 0.08 : 0.6)
+        // hover highlight: on in the frame after the pointer arrives, fades out when it leaves
+        opacity: item.highlighted ? 1 : 0
+        Behavior on opacity { id: hl; NumberAnimation { duration: hl.targetValue > 0 ? 0 : Theme.fastMs; easing.type: Easing.OutCubic } }
     }
     Glyph {
         id: g

@@ -65,7 +65,7 @@ PlasmoidItem {
             width: 28; height: 22
             x: 27 - width / 2 - parent.sceneX
             anchors.verticalCenter: parent.verticalCenter
-            radius: 6
+            radius: Theme.rSm
             color: logoMouse.pressed ? (root.dark ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(0, 0, 0, 0.12)) : (logoMouse.containsMouse ? (root.dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(0, 0, 0, 0.07)) : "transparent")
             Logo { anchors.centerIn: parent; size: 16 }
             MouseArea {
@@ -73,7 +73,7 @@ PlasmoidItem {
                 anchors.fill: parent
                 hoverEnabled: true
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
-                onClicked: (m) => act.toggle(m.button === Qt.RightButton ? "winx" : "start")
+                onClicked: (m) => act.toggle(m.button === Qt.RightButton ? "winx" : "start", logoBtn)
             }
         }
         Text {

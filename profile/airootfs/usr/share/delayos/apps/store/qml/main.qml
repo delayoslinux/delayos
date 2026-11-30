@@ -28,6 +28,10 @@ Window {
     // No route to the internet: the catalog on disk is shown as always, and the note at the bottom left says so.
     // Asked at start, when the window gets the focus and when the page changes (reads /proc, no traffic).
     property bool offline: false
+    // installed as 최소 (delay-edition status): the home page offers "추천 구성 다시 설치" (EditionBanner.qml, docs/install-edition.md)
+    property string edition: "full"
+    function loadEdition() { call("storeback.edition", [], function(r) { if (r && r.edition) win.edition = r.edition }) }
+    function restoreFull() { var j = Object.assign({}, store.jobs); j["__edition__"] = { frac: 0, text: "대기 중" }; store.jobs = j; installer.restoreFull() }
     function checkNet() { call("storeback.online", [], function(r) { win.offline = !!r && r.online === false }) }
     onActiveChanged: if (active) checkNet()
     Connections { target: win; function onViewChanged() { win.checkNet() } }
@@ -98,6 +102,7 @@ Window {
             delete store.removing[key]
             delete j[key]; store.jobs = j
             store.refreshInstalled()       // removeAny() picks Flathub or the repository package from this list
+            if (key === "__edition__") { win.loadEdition(); win.call("storeback.home", [], function(r) { if (r && r.essentials) win.homeData = r }); toast.show(ok ? "추천 구성을 설치했습니다" : "추천 구성을 설치하지 못했습니다" + (msg ? ": " + msg.substr(0, 60) : ""), ok ? "g:check" : "g:cross"); return }
             if (key === "__update__") { toast.show(ok ? "앱을 모두 업데이트했습니다" : "업데이트하지 못했습니다", ok ? "g:check" : "g:cross"); return }
             var a = store.keySrc[key]
             if (ok) {
@@ -110,6 +115,7 @@ Window {
     Component.onCompleted: {
         var _ac = sys.accent(); if (_ac) Theme.accent = _ac; Theme.dark = sys.dark()
         store.refreshInstalled()
+        loadEdition()
         loadWin()
         checkNet()
         call("storeback.home", [], function(r) { if (r && r.essentials) win.homeData = r })
@@ -129,7 +135,7 @@ Window {
         Row {
             x: 16; y: 20; spacing: 10
             Rectangle {
-                width: 36; height: 36; radius: 9
+                width: 36; height: 36; radius: Theme.rSm
                 gradient: Gradient { GradientStop { position: 0; color: "#8B5CF6" } GradientStop { position: 1; color: "#5B21B6" } }
                 border.width: 1; border.color: Qt.rgba(1,1,1,0.18)
                 SIcon { anchors.centerIn: parent; name: "g:bag"; size: 20; tint: "white" }
@@ -165,7 +171,7 @@ Window {
         Rectangle {
             x: 14; width: 202
             anchors.bottom: parent.bottom; anchors.bottomMargin: 14
-            height: footTxt.implicitHeight + 24; radius: 10; color: Theme.card
+            height: footTxt.implicitHeight + 24; radius: Theme.rMd; color: Theme.card
             SText { id: footTxt; x: 12; y: 12; width: parent.width - 24; text: win.offline ? "인터넷에 연결되어 있지 않아요. 저장된 목록을 보여 드리고, 설치와 업데이트는 연결한 뒤에 할 수 있어요." : "Flathub와 앱 제작자가 제공하는 앱입니다."; role: "sub"; font.pixelSize: 12; wrapMode: Text.Wrap }
         }
     }
@@ -181,7 +187,7 @@ Window {
             id: search
             y: 14
             width: parent.width; implicitHeight: 36
-            radius: 8
+            radius: Theme.rSm
             placeholder: "앱 및 게임 검색"
             fontSize: 13
             border.color: text.length > 0 || input.activeFocus ? Theme.accent : Theme.fieldBorder
@@ -227,7 +233,7 @@ Window {
         Rectangle {
             visible: installer.active
             anchors.bottom: parent.bottom; anchors.bottomMargin: 10
-            width: parent.width; height: 36; radius: 8
+            width: parent.width; height: 36; radius: Theme.rSm
             color: Theme.glassDark
             border.width: 1; border.color: Theme.rim
             SText { x: 14; anchors.verticalCenter: parent.verticalCenter; text: "앱을 설치하고 있습니다. 계속 둘러보셔도 됩니다."; font.pixelSize: 12; font.weight: Font.DemiBold }
@@ -311,6 +317,7 @@ Window {
     Component {
         id: homePage
         Scroller {
+            EditionBanner { width: content.width }
             Hero { width: content.width }
             Chips { width: content.width; onPicked: (id) => { win.category = id; win.view = "browse" } }
             Item { width: content.width; height: 40
@@ -414,7 +421,7 @@ Window {
             Repeater {
                 model: ip.apps
                 Rectangle {
-                    width: content.width; height: 64; radius: 8; color: rma.containsMouse ? Theme.cardHover : Theme.card
+                    width: content.width; height: 64; radius: Theme.rMd; color: rma.containsMouse ? Theme.cardHover : Theme.card
                     readonly property var job: store.jobs[modelData.id]
                     MouseArea { id: rma; anchors.fill: parent; hoverEnabled: true; onClicked: win.openApp(modelData) }
                     SAppIcon { x: 14; anchors.verticalCenter: parent.verticalCenter; size: 36; source: modelData.icon || "" }
@@ -448,7 +455,7 @@ Window {
             SText { width: content.width; visible: wp.d.available !== true; role: "sub"; font.pixelSize: 13; wrapMode: Text.Wrap; elide: Text.ElideNone
                 text: "이 PC에서 Windows 또는 Windows 연동 도우미를 찾지 못했습니다. 설정 › 앱 지원 › Windows 전환에서 도우미를 먼저 설치하세요." }
             Rectangle {
-                width: content.width; height: infoCol.implicitHeight + 28; radius: 10; color: Theme.card
+                width: content.width; height: infoCol.implicitHeight + 28; radius: Theme.rMd; color: Theme.card
                 Column {
                     id: infoCol
                     x: 16; y: 14; width: parent.width - 32; spacing: 6
@@ -469,7 +476,7 @@ Window {
                     id: grow
                     readonly property var g: modelData
                     readonly property var unmet: (g.requires || []).filter(function(r) { return r.ok === false })
-                    width: content.width; height: Math.max(92, gcol.implicitHeight + 28); radius: 10; color: Theme.card
+                    width: content.width; height: Math.max(92, gcol.implicitHeight + 28); radius: Theme.rMd; color: Theme.card
                     SAppIcon { x: 16; y: 16; size: 44; source: grow.g.icon || ""; fallback: "delayos-winboot-game" }
                     Column {
                         id: gcol
@@ -487,7 +494,7 @@ Window {
                     }
                     SButton {
                         anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter
-                        width: 150; implicitHeight: 34; radius: 8
+                        width: 150; implicitHeight: 34; radius: Theme.rSm
                         visible: grow.g.installed || grow.g.installable
                         enabled: wp.clicked === ""
                         kind: "accent"
@@ -506,7 +513,7 @@ Window {
                 Rectangle {
                     id: lrow
                     readonly property var l: modelData
-                    width: content.width; height: 64; radius: 8; color: Theme.card
+                    width: content.width; height: 64; radius: Theme.rMd; color: Theme.card
                     SAppIcon { x: 14; anchors.verticalCenter: parent.verticalCenter; size: 36; source: lrow.l.icon || ""; fallback: "delayos-winboot-game" }
                     Column { x: 62; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 62 - 190
                         SText { width: parent.width; text: lrow.l.name; font.weight: Font.DemiBold }
@@ -516,7 +523,7 @@ Window {
                     SButton {
                         visible: !lrow.l.installed
                         anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter
-                        width: 150; implicitHeight: 32; radius: 8
+                        width: 150; implicitHeight: 32; radius: Theme.rSm
                         enabled: wp.clicked === ""
                         icon: "download"
                         text: lrow.l.pageOnly ? "다운로드 페이지" : "설치"

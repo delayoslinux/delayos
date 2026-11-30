@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "KWin/Effect",
+    "KPlugin": {
+        "Category": "Window Open/Close Animation",
+        "Description": "Apps started from the dock grow out of their dock icon",
+        "Description[ko]": "독에서 실행한 앱 창이 독 아이콘에서 커지며 나타납니다",
+        "EnabledByDefault": true,
+        "Id": "delayos_launchzoom",
+        "License": "GPL-3.0-or-later",
+        "Name": "DelayOS launch zoom",
+        "Name[ko]": "DelayOS 실행 확대"
+    },
+    "X-KDE-Ordering": 61,
+    "X-Plasma-API": "javascript"
+}

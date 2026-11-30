@@ -27,6 +27,10 @@ PlasmaCore.Dialog {
     readonly property Item body: body
 
     property bool _closing: false
+    // scale origin of the pop motion (popup-local px): the bar button that opened it, else the centre
+    property bool _fromOrigin: false
+    property real _ox: panelWidth / 2
+    property real _oy: panelHeight / 2
     property double _autoHiddenAt: 0
 
     signal aboutToShow()
@@ -77,6 +81,12 @@ PlasmaCore.Dialog {
         closeAnim.stop()
         _closing = false
         aboutToShow()
+        // opened by a click on a bar button (dock Start, top-bar logo ...): grow out of that button
+        const o = ShellBus.originAt > 0 && Date.now() - ShellBus.originAt < 600
+        ShellBus.originAt = 0
+        _fromOrigin = o && animation === "pop"
+        _ox = _fromOrigin ? Math.max(0, Math.min(panelWidth, ShellBus.origin.x - posX)) : panelWidth / 2
+        _oy = _fromOrigin ? Math.max(0, Math.min(panelHeight, ShellBus.origin.y - posY)) : panelHeight / 2
         x = posX
         y = posY
         _shownAt = Date.now()
@@ -162,7 +172,7 @@ PlasmaCore.Dialog {
             height: win.panelHeight
             opacity: 0
             transform: [
-                Scale { id: hscale; origin.x: frame.width / 2; origin.y: frame.height / 2; xScale: 1; yScale: 1 },
+                Scale { id: hscale; origin.x: win._ox; origin.y: win._oy; xScale: 1; yScale: 1 },
                 Translate { id: shift; y: 0 }
             ]
 
@@ -183,21 +193,23 @@ PlasmaCore.Dialog {
         ParallelAnimation {
             id: openAnim
             // pop: opacity 0->1, scale 0.96->1, translateY 8->0, 120 ms cubic-bezier(0.2,0.8,0.2,1)
+            // (starting pop at 30 % opacity, so the first buffer already shows the panel, was tried: it made every popup's
+            // first buffer 0.5 to 1.5 ms later, measured A/B; kept at 0 so the open latency does not regress)
             NumberAnimation { target: frame; property: "opacity"; from: 0; to: 1
                 duration: win.animation === "island" ? Theme.ms(220) : win.animation === "slide" ? Theme.ms(180) : win.animation === "fade" ? Theme.ms(150) : Theme.popMs
                 easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
             NumberAnimation { target: hscale; property: "xScale"
-                from: win.animation === "pop" ? 0.96 : win.animation === "island" ? 0.6 : 1; to: 1
+                from: win.animation === "pop" ? (win._fromOrigin ? 0.9 : 0.96) : win.animation === "island" ? 0.6 : 1; to: 1
                 duration: win.animation === "island" ? Theme.islandMs : Theme.popMs
                 easing.type: win.animation === "island" ? Easing.OutBack : Easing.BezierSpline
                 easing.overshoot: 0.9      // ~4 % width overshoot
                 easing.bezierCurve: Theme.easeOut }
             NumberAnimation { target: hscale; property: "yScale"
-                from: win.animation === "pop" ? 0.96 : 1; to: 1
+                from: win.animation === "pop" ? (win._fromOrigin ? 0.9 : 0.96) : 1; to: 1
                 duration: Theme.popMs
                 easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
             NumberAnimation { target: shift; property: "y"
-                from: win.animation === "pop" ? 8 : win.animation === "slide" ? 40 : 0; to: 0
+                from: win.animation === "pop" && !win._fromOrigin ? 8 : win.animation === "slide" ? 40 : 0; to: 0
                 duration: win.animation === "slide" ? Theme.ms(180) : Theme.popMs
                 easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
         }
@@ -205,7 +217,8 @@ PlasmaCore.Dialog {
             id: closeAnim
             ParallelAnimation {
                 NumberAnimation { target: frame; property: "opacity"; to: 0; duration: win.animation === "island" ? Theme.ms(200) : Theme.closeMs }
-                NumberAnimation { target: hscale; property: "xScale"; to: win.animation === "island" ? 0.6 : 1; duration: win.animation === "island" ? Theme.ms(200) : Theme.closeMs }
+                NumberAnimation { target: hscale; property: "xScale"; to: win.animation === "island" ? 0.6 : win.animation === "pop" ? 0.97 : 1; duration: win.animation === "island" ? Theme.ms(200) : Theme.closeMs }
+                NumberAnimation { target: hscale; property: "yScale"; to: win.animation === "pop" ? 0.97 : 1; duration: Theme.closeMs }
             }
             ScriptAction { script: win.visible = false }
         }

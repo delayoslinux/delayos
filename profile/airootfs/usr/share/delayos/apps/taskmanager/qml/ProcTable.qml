@@ -111,7 +111,7 @@ Item {
                 anchors.fill: parent
                 anchors.leftMargin: 4
                 anchors.rightMargin: 4
-                radius: 4
+                radius: Theme.rXs
                 visible: !row.isHeader
                 color: row.sel ? Theme.accentSoft : rma.containsMouse ? Theme.hover : "transparent"
             }

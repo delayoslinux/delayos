@@ -53,7 +53,7 @@ Item {
                 Rectangle {
                     anchors.fill: parent
                     anchors.bottomMargin: -8
-                    radius: 8
+                    radius: Theme.rSm
                     color: tab.active ? Theme.cardHover : (ma.containsMouse ? Theme.hover : "transparent")
                     Behavior on color { ColorAnimation { duration: Theme.fastMs } }
                 }

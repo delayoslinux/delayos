@@ -80,7 +80,7 @@ Flickable {
                         required property var modelData
                         width: recentCol.width; height: 36
                         color: rma.containsMouse ? Theme.hover : "transparent"
-                        radius: 6
+                        radius: Theme.rSm
                         FileIcon { x: 12; anchors.verticalCenter: parent.verticalCenter; size: 20; path: modelData.path; icon: modelData.icon; isImage: modelData.isImage }
                         Text { x: 44; anchors.verticalCenter: parent.verticalCenter; width: parent.width * 0.5; text: modelData.name; font.family: Theme.font; font.pixelSize: 13; color: Theme.text1; elide: Text.ElideRight }
                         Text { x: parent.width * 0.55; anchors.verticalCenter: parent.verticalCenter; text: modelData.mtimeText; font.family: Theme.font; font.pixelSize: 12; color: Theme.text2 }

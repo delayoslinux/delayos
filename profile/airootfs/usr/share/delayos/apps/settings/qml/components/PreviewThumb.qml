@@ -12,7 +12,7 @@ Rectangle {
     property bool showWindow: true
     property color bg: Theme.windowBg   // colour around the thumbnail (for the rounded corners)
     width: 220; height: 134
-    radius: 8
+    radius: Theme.rMd
     color: dark ? "#16283C" : "#DCE8F0"
     clip: false
     Image {

@@ -246,9 +246,10 @@ PlasmoidItem {
             spacing: 0
 
             DockButton {
+                id: startBtn
                 tip: "시작"
                 active: root.startOpen
-                onClicked: act.toggle("start")
+                onClicked: act.toggle("start", startBtn)
                 onRightClicked: act.toggle("winx")      // Windows: right-click on Start = Win+X menu
                 Logo { anchors.centerIn: parent; size: 26 }
             }
@@ -301,7 +302,7 @@ PlasmoidItem {
                     visible: root.unpinnedCount === 0
                     x: 14; width: 20; height: 30
                     anchors.verticalCenter: parent.verticalCenter
-                    radius: 6
+                    radius: Theme.rXs
                     color: root.dark ? Qt.rgba(0, 0, 0, 0.13) : Qt.rgba(0, 0, 0, 0.05)
                 }
             }
@@ -381,7 +382,7 @@ PlasmoidItem {
             id: tile
             x: task.lead + (root.pitch - width) / 2
             anchors.verticalCenter: parent.verticalCenter
-            width: 40; height: 40; radius: 10
+            width: 40; height: 40; radius: Theme.rSm
             color: mouse.pressed ? root.tilePressed
                  : mouse.containsMouse ? root.tileHover
                  : "transparent"
