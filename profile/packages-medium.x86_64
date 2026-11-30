@@ -22,6 +22,11 @@ wine-staging
 wine-mono
 wine-gecko
 winetricks
+# Wine's winegstreamer: video cutscenes and in-game movies of plain-Wine games (Proton brings its own)
+gst-plugins-good
+gst-libav
+lib32-gst-plugins-good
+lib32-gst-plugins-base
 # "Windows Engine" (WinBoat, AUR) and what only it uses. docker stays in the image: the live user
 # is a member of its group.
 winboat-bin
@@ -49,3 +54,24 @@ linux-lts-headers nvidia
 
 ## ───────── Fonts for scripts beyond Latin/CJK ─────────
 noto-fonts-extra
+
+## ───────── Hardware and file compatibility (docs/compatibility.md) ─────────
+## None of these runs at idle: ipp-usb and iio-sensor-proxy start from udev only when such a device is
+## there, fprintd and the scanner backends on D-Bus / when an app asks.
+# printers and scanners without vendor drivers (IPP-over-USB, eSCL/WSD network scanners) + KDE scan app
+ipp-usb optional
+sane-airscan optional
+skanpage optional
+# fingerprint readers (login, sudo, lock screen through KDE)
+fprintd optional
+# accelerometer / light sensor: screen rotation on 2-in-1 laptops and tablets
+iio-sensor-proxy optional
+# Windows file sharing: smb:// in the file manager, mounting shares
+kio-extras
+smbclient
+cifs-utils
+# AppImage (type 2 images need libfuse 2)
+fuse2
+# metric-compatible replacements for Calibri and Cambria (documents and game launchers keep their layout)
+ttf-carlito
+ttf-caladea

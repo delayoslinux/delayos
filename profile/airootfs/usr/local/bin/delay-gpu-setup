@@ -104,7 +104,8 @@ nv_pm
 
 if (( nv_open )); then
   say "NVIDIA (Turing 이상): 오픈 커널 모듈 드라이버"
-  want nvidia-open-dkms nvidia-utils lib32-nvidia-utils nvidia-settings
+  # libva-nvidia-driver: hardware video decoding (VA-API over NVDEC) for Chrome, Firefox, mpv
+  want nvidia-open-dkms nvidia-utils lib32-nvidia-utils nvidia-settings libva-nvidia-driver
   # the fallback kernel gets the module too (DKMS builds it once its headers are there); only the
   # headers of exactly the installed linux-lts (a newer one would be a partial upgrade)
   if installed linux-lts && ! installed linux-lts-headers \
@@ -128,6 +129,15 @@ elif (( nv_old )); then
   want vulkan-nouveau
 else
   drop_nvidia "NVIDIA GPU 없음"
+fi
+
+# ---- Broadcom Wi-Fi chips only the proprietary "wl" driver runs (docs/compatibility.md) ----
+# BCM4360 / BCM4352 (802.11ac, many MacBooks and older laptops) and BCM43142 have no mainline driver;
+# b43 / brcmsmac / brcmfmac cover the other Broadcom chips, and broadcom-wl blacklists those drivers,
+# so the package is installed only for exactly these chips (DKMS, built for linux-delayos).
+if lspci -nn 2>/dev/null | grep -qiE '\[14e4:(43a0|43b1|43b2|4365)\]'; then
+  say "Broadcom 무선랜 (BCM4360/4352/43142): broadcom-wl 드라이버"
+  want broadcom-wl-dkms
 fi
 
 # ---- Two GPUs (laptop with integrated + discrete graphics, desktop with iGPU + card) ----

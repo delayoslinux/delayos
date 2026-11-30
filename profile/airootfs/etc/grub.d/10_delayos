@@ -72,18 +72,21 @@ if [ "x${lang}" != x ]; then
   set delay_w_kernel='커널'
   set delay_w_fallback='대체 initramfs'
   set delay_w_recovery='복구 모드'
+  set delay_w_safe='안전 모드: 기본 그래픽'
   set delay_m_start='DelayOS를 시작하는 중...'
 else
   set delay_t_adv='DelayOS advanced options'
   set delay_w_kernel='kernel'
   set delay_w_fallback='fallback initramfs'
   set delay_w_recovery='recovery mode'
+  set delay_w_safe='safe mode: basic graphics'
   set delay_m_start='Starting DelayOS...'
 fi
 export delay_t_adv
 export delay_w_kernel
 export delay_w_fallback
 export delay_w_recovery
+export delay_w_safe
 export delay_m_start
 EOF
 
@@ -102,6 +105,9 @@ linux_entry ()
       case $type in
 	  fallback)
 	      title="${OS} (\${delay_w_kernel} ${kname}, \${delay_w_fallback})"
+	      allowed_user_list="$(grub_get_auth_user_list $GRUB_ADVANCED_ACCESS_LEVEL)" ;;
+	  safe)
+	      title="${OS} (\${delay_w_kernel} ${kname}, \${delay_w_safe})"
 	      allowed_user_list="$(grub_get_auth_user_list $GRUB_ADVANCED_ACCESS_LEVEL)" ;;
 	  recovery)
 	      title="${OS} (\${delay_w_kernel} ${kname}, \${delay_w_recovery})"
@@ -281,6 +287,12 @@ for linux in ${reverse_sorted_list}; do
 
   linux_entry "${version}" advanced \
               "${GRUB_CMDLINE_LINUX} ${GRUB_CMDLINE_LINUX_DEFAULT}"
+
+  # Safe mode: no GPU driver modesetting (firmware framebuffer, software rendering), no splash.
+  # For a GPU or monitor the drivers cannot bring up (black screen, freeze at the logo).
+  # delay-render-detect then picks the light software-rendering desktop by itself.
+  linux_entry "${version}" safe \
+              "$(echo " ${GRUB_CMDLINE_LINUX} ${GRUB_CMDLINE_LINUX_DEFAULT} " | sed -e 's/ splash / /g' -e 's/ quiet / /g') nomodeset"
 
   if test -e "${dirname}/initramfs-${version}-fallback.img" ; then
     initrd="${initrd_early} initramfs-${version}-fallback.img"

@@ -513,6 +513,26 @@ LIVE_OPTS='quiet splash plymouth.use-simpledrm systemd.show_status=false rd.syst
 for f in $(grep -rl 'archisobasedir' "$PROFILE/efiboot" "$PROFILE/syslinux" "$PROFILE/grub"); do
   sed -i "s/archisosearchuuid=%ARCHISO_UUID%/& $LIVE_OPTS/" "$f"
 done
+# Safe mode (docs/compatibility.md): firmware framebuffer only (nomodeset), no splash, for GPUs or
+# firmware the drivers cannot bring up (black screen, hang at the logo). The desktop then runs in
+# the light software-rendering mode (delay-render-detect). BIOS: an extra syslinux entry (menu:
+# Tab/arrow keys while it starts); UEFI: tools/iso-secureboot.sh adds the same to its GRUB menu.
+SAFE_OPTS=$(echo " $LIVE_OPTS " | sed -e 's/ quiet / /; s/ splash / /; s/ plymouth.use-simpledrm / /' \
+  -e 's/ i915.modeset=1 / /; s/ amdgpu.modeset=1 / /'); SAFE_OPTS="${SAFE_OPTS# }nomodeset"
+f="$PROFILE/syslinux/archiso_sys-linux.cfg"
+if [[ -f $f ]] && ! grep -q '^LABEL delaysafe' "$f"; then
+  SAFE_OPTS="$SAFE_OPTS" perl -0pi -e 'my $s = $ENV{SAFE_OPTS};
+    s{(^LABEL arch64\n.*?^APPEND [^\n]*\n)}{ my $b = $1; my $c = $b;
+      $c =~ s/^LABEL arch64$/LABEL delaysafe/m;
+      $c =~ s/^MENU LABEL .*$/MENU LABEL DelayOS (safe mode: basic graphics)/m;
+      $c =~ s/^(APPEND archisobasedir=\S+ archisosearchuuid=\S+).*$/$1 $s/m;
+      $c =~ s/^TEXT HELP\n.*?^ENDTEXT\n//ms;
+      "$b\n$c" }mse' "$f"
+  grep -q '^LABEL delaysafe' "$f" || warn "syslinux: no safe-mode entry added (archiso_sys-linux.cfg changed?)"
+fi
+# NVMe behind Intel VMD ("RST"/"VMD" on in the firmware, the default on many laptops since 11th gen):
+# the disk only appears with the vmd driver, which mkinitcpio's block hook does not pull in.
+echo 'MODULES+=(vmd)' >> "$PROFILE/airootfs/etc/mkinitcpio.conf.d/archiso.conf"
 
 # Services (releng uses systemd-networkd/iwd; we use NetworkManager + SDDM)
 W="$PROFILE/airootfs/etc/systemd/system"

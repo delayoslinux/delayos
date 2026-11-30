@@ -95,8 +95,11 @@ signed="$(sha256sum "$G/vmlinuz-linux-delayos.signed" | awk '{print $1}')"
 install -m644 "$SH/shimx64.efi" "$WORK/tree/EFI/BOOT/BOOTx64.EFI"
 install -m644 "$SH/mmx64.efi"   "$WORK/tree/EFI/BOOT/mmx64.efi"
 install -m644 "$G/grubx64.efi"  "$WORK/tree/EFI/BOOT/grubx64.efi"
+# safe mode entry: the live options without splash and GPU modesetting, plus nomodeset
+SAFE_OPTS=$(echo " ${OPTS//|/ } " | sed -e 's/ quiet / /; s/ splash / /; s/ plymouth.use-simpledrm / /' \
+  -e 's/ i915.modeset=1 / /; s/ amdgpu.modeset=1 / /'); SAFE_OPTS="${SAFE_OPTS# }nomodeset"
 sed -e "s|@SEARCH_FILE@|$SEARCH_FILE|g" -e "s|@ISO_UUID@|$UUID|g" -e "s|@INSTALL_DIR@|$INSTALL_DIR|g" -e "s|@ARCH@|$ARCH|g" \
-    -e "s|@LIVE_OPTS@|${OPTS//|/ }|g" -e 's/\r$//' "$HERE/iso-secureboot/grub.cfg" > "$WORK/tree/EFI/DelayOS/grub.cfg"
+    -e "s|@LIVE_OPTS@|${OPTS//|/ }|g" -e "s|@SAFE_OPTS@|$SAFE_OPTS|g" -e 's/\r$//' "$HERE/iso-secureboot/grub.cfg" > "$WORK/tree/EFI/DelayOS/grub.cfg"
 grep -q '@[A-Z_]*@' "$WORK/tree/EFI/DelayOS/grub.cfg" && die "grub.cfg still has placeholders"
 if command -v grub-script-check >/dev/null; then
   grub-script-check "$WORK/tree/EFI/DelayOS/grub.cfg" || die "tools/iso-secureboot/grub.cfg has a syntax error"

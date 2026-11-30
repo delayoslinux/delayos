@@ -98,6 +98,7 @@ file_permissions=(
   ["/usr/local/bin/delay-cpu-opt"]="0:0:755"
   ["/usr/local/bin/delay-gpu-setup"]="0:0:755"
   ["/usr/local/bin/delay-latency-test"]="0:0:755"
+  ["/usr/lib/delayos/unsquashfs-lowmem"]="0:0:755"
   ["/usr/bin/delay-steam-compat"]="0:0:755"
   ["/usr/bin/delay-game"]="0:0:755"
   ["/usr/bin/delay-bench"]="0:0:755"

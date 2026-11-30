@@ -46,6 +46,16 @@ elif [[ -e $LOWMARK ]]; then
   low_effects true; rm -f "$LOWMARK"
 fi
 
+# ---- Live medium with little memory: the installer's unsquashfs with small caches ----
+# (docs/compatibility.md) At 1 GB the kernel killed unsquashfs during the copy (default caches: a
+# quarter of the RAM) and the installation failed; the wrapper caps them. Live overlay only, so
+# nothing of this reaches an installed system.
+if grep -q archisobasedir /proc/cmdline && (( mem_kb < 2200000 )) \
+   && [[ -f /usr/lib/delayos/unsquashfs-lowmem && ! -e /usr/bin/unsquashfs.delay-real ]]; then
+  mv /usr/bin/unsquashfs /usr/bin/unsquashfs.delay-real \
+    && install -m755 /usr/lib/delayos/unsquashfs-lowmem /usr/bin/unsquashfs
+fi
+
 [[ -e $STAMP ]] && exit 0
 
 # ---- Low-memory machines (< 1.5 GB): lightweight session as default ----

@@ -1,0 +1,7 @@
+#!/bin/sh
+# DelayOS live medium on a PC with little memory (docs/compatibility.md, "메모리"): the installer copies
+# the system with unsquashfs (Calamares unpackfsc), whose caches default to a quarter of the RAM plus
+# per-CPU queues. At 1 GB the kernel killed it (OOM, ~260 MB resident next to the live desktop) and the
+# installation failed. delay-firstboot puts this wrapper in front of the real program on such a live
+# boot only: small caches and one thread (slower, but it finishes).
+exec /usr/bin/unsquashfs.delay-real -mem 48M -p 1 "$@"
