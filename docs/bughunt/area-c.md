@@ -162,3 +162,100 @@ Status: PASS, FIXED (bug found, fixed, retested; see "Bugs"), N/T (not tested, r
 - Real X3D / amd-pstate / amdgpu hardware (mocked sysfs only), NIC coalescing/EEE (vmxnet3 refuses).
 - Existing installations where the old `android-init` was used keep `waydroid-container` enabled until
   `delay-android-helper init|uninit` runs once.
+
+# 2nd pass (cross-check, 2026-12-01)
+
+A second agent read every area-C file again for what black-box tests miss, closed the first pass's open
+points, and injected the failures the first pass did not. Same VM (`cgame`, live session of the 2026-12-01 ISO,
+4 vCPU / 8 GB, three other test VMs busy on the host), same method (repository file over the ISO's file; old and
+new alternating where times are compared). winboot was reviewed by reading only (no Windows boot).
+
+## Open points of the first pass
+
+| Point | Result |
+|---|---|
+| Old installs with the Waydroid container enabled at boot | `delay-android-helper migrate`, run once by the new pacman hook `76-delay-android-ondemand.hook` (delayos-apps install/upgrade): disables the unit unless a user has "Android 켜 두기" on, stamp in `/var/lib/delayos/migrations`, a running Android is not stopped. VM: enabled -> disabled; second run leaves a re-enabled unit alone; keepRunning kept. Commit 8bef515 |
+| PipeWire quantum 256 | Replaced: no forced quantum any more. Gaming mode lowers only the ceiling, `clock.max-quantum` 2048 -> 512 (10.7 ms). A pulse game that asked for 40 ms goes 1024 -> 512, a native PipeWire/JACK client asking for 256/128 still gets it (per-client adaptivity is PipeWire's own: the graph runs at the smallest request, capped by the ceiling), and a PC whose floor is above the ceiling (every VM: PipeWire sets 1024 there itself) is left alone. `audio_quantum=256` gives the old latency as a ceiling, `0` switches it off. Measured below. Commit 098694e |
+| Steam first run in English | Steam for Linux reads only `~/.steam/registry.vdf` (`HKCU/Software/Valve/Steam/language`). `delay-steam-compat` seeds it once, only while the file does not exist (21 locales, `ko` -> `koreana`). VM, new home folder: login window in Korean, key kept after Steam rewrote the file. Commit 50423cc |
+
+Quantum measurement (VM, `pacat --latency-msec=40`, buffer underruns of the stream per 15 s from `pw-top`, three
+interleaved rounds; the virtual HDA sink itself counted 32-38 at every setting, so nothing is glitch-free in this VM):
+
+| Setting | Graph quantum | Pulse stream underruns / 15 s |
+|---|---|---|
+| default (VM floor 1024) | 1024 | 10 / 29 / 12 |
+| floor 32, no force (a real PC's default) | 1024 | 16 / 9 / 13 |
+| force 1024 | 1024 | 7 / 29 / 28 |
+| ceiling 512 (new gaming default on a real PC) | 512 | 75 / 75 / 54 |
+| force 512 | 512 | 87 / 91 / 64 |
+| force 256 (old gaming default) | 256 | 191 / 204 / 196 |
+
+Why 512 as a ceiling and not 256 forced: the forced value hits every client (browser, voice chat, Bluetooth) and
+overrides the floor that PipeWire or the person set; the ceiling costs 5.3 ms against 256 for pulse games and
+nothing for native low-latency clients; underruns scale about 1 : 5 : 13 for 1024 : 512 : 256 here. Whether 256 is
+clean on a real sound card is still unmeasured (see "Not verified").
+
+## New bugs
+
+| # | Severity | Component | Bug (how found) | Fix | Commit |
+|---|---|---|---|---|---|
+| 17 | medium | delay-gamemode-root | Six gaming-mode switches, or six game starts/ends, within 10 s: systemd's start limit; fstrim, keyring and shadow timers and irqbalance stay `failed (start-limit-hit)` until reboot, and later pauses no longer see them (VM: 8 quick toggles -> 4 units failed) | on start failure `reset-failed`, start again (VM: all active) | 098694e |
+| 18 | medium | delay-gamemode | `status` did its crash clean-up without the switch lock: asked by the pill during `off` it queued a second root `off` (and a second animation restore) that can land after the `on` of a quick next press: pill on, boost off (reading; not reproduced in 25 tries) | clean-up only with the switch lock, kept by its jobs | 098694e |
+| 19 | low | delay-gamemode | forced quantum 256 for every audio client, VM/user floor ignored (first pass's open point) | ceiling 512, see above | 098694e |
+| 20 | low | delay-game | `gamescope_args` went through file-name expansion (`*`) | `set -f` around the split | 098694e |
+| 21 | high | delay-open | Windows prefix made while the disk was full never works again ("could not load kernel32.dll", update stamp left); `system.reg` cut to nothing: every program "is a 32-bit installation" (VM, 40 MB prefix disk and truncated registry) | repaired before the start; no new prefix below 1.2 GB free, with a notification (exit 28) | 037a338 |
+| 22 | low | delay-open | `.AppImage`: bare name looked up in `$PATH`; nothing at all on a read-only volume | `./name`, run when already executable, message otherwise | 037a338 |
+| 23 | medium | androidctl | A session that dies at start (container, full /var or home, broken image) was waited for 170 s with the job lock held and nothing shown (mocked: 170 s) | the started process is watched (2 s) | 8bef515 |
+| 24 | medium | androidctl | `intent` (앱 설정) and the full screen took no job lock: bug 13's race for these two | job lock | 8bef515 |
+| 25 | medium | delay-android-helper | Failed setup (no room, no network) left a cut-off system.img/vendor.img = "set up": every launch failed, setup not offered again; `waydroid init` also answers 0 without downloading when waydroid.cfg names the newest image but the files are gone (VM) | created files removed, rc 28 + message for a full disk, record dropped and retried | 8bef515 |
+| 26 | high | delay-linuxapp, linuxapps | Container gone (deleted, `podman system reset`): distrobox-enter answers its own "create it now?" with yes without a terminal: opening the app or removing it in the Store downloaded Fedora toolbox under our name, the removal failed, the app stayed listed for good (VM: prompt confirmed) | `run` checks Podman's record and feeds "n"; `remove` without a container only cleans up | 00fdfd9 |
+| 27 | medium | linuxapps | Two installs at once (two .deb files): dpkg lock failure and a lost update of linuxapps.json | one job at a time (flock), the second waits | 00fdfd9 |
+| 28 | low | linuxapps | Full disk and broken Podman storage shown as "check the internet connection" | real reason; storage: `podman system reset` hint (nothing is reset automatically) | 00fdfd9 |
+| 29 | medium-high | winboot agent.ps1 | `-replace '\\', '\'` is a no-op: a game in a second Steam library gets `D:\\Lib\...`, is never seen running: no return to DelayOS, "did not start" after 30 min (reading) | `'\\\\', '\'` | 3c6ce49 |
+| 30 | medium | delay-winboot-helper | No lock: the login `disarm`/`status` (seconds) can delete the request and BootNext of an `arm` clicked meanwhile; status's read-only ESP mount makes arm's mount fail (reading) | flock for status/arm/disarm/install-helper | 3c6ce49 |
+| 31 | low | delay-winboot-helper | Mount left in /run on SIGTERM; mount point with a space and Hangul decoded to mojibake (volume skipped); icons copied through symlinks as root (reading) | SIGTERM unwinds, byte-wise `\xNN` decoding, `lstat` + regular files only | 3c6ce49 |
+| 32 | low | delay-steam-compat | config.vdf replaced although Steam started while the tool ran (TOCTOU) | checked again before the rename | 50423cc |
+| 33 | low | DelayStrap | Sober install without network: English libflatpak text under "설치하지 못했습니다" | Korean reason for unreachable Flathub / full disk | 660761b |
+
+## Failure injection
+
+| Case | Status | Notes |
+|---|---|---|
+| Disk full while a Wine/Proton prefix is made | FIXED | bug 21; before: broken for good, no message |
+| Corrupt prefix (registry empty, cut in the middle, system32 gone, dosdevices gone) | FIXED / PASS | empty registry: bug 21 (Wine and GE-Proton via umu both start again); the other three start by themselves (a registry cut in the middle loses keys silently: not detected) |
+| Game path on NTFS (ntfs3) and exFAT, mounted by udisks | PASS | `.exe` (umu) and a native game through `delay-game` (with and without GameMode) from "윈도우 게임/내 게임/하위 폴더"; no symlinks on exFAT and no `:` in names on either, so a Proton prefix cannot live there (delay-open keeps its prefix in the home folder; Steam libraries on NTFS: not tested, needs a login) |
+| Game in a Korean-named folder with spaces and parentheses | PASS | `.exe`, `.bat`, native, `.deb` under "다운로드/새 폴더 (1)/헬로 한글 (1).deb" |
+| Controller unplugged in the middle of a game (uinput Xbox 360 pad, reader under `delay-game`) | PASS | reader ends with ENODEV, GameMode end hook restores everything, KWin/plasmashell untouched, no core dump |
+| Gaming mode across suspend/resume | N/T | the VMware guest did not wake from s2idle (`rtcwake -m freeze`): the VM had to be suspended on the host. By reading: nothing is re-applied after resume (state file, PipeWire metadata, power profile persist; a driver that resets the amdgpu power level or NIC coalescing on resume would stay reset until the next switch) |
+| DelayStrap while Flathub is unreachable | FIXED / open | refused connections: fails in 0.1 s, bug 33. Dropped packets (dead link): the shared installer still sits at "대기 중" for more than 200 s (`syskit/installer.py`, area B's file: reported, not changed). Playing with Sober installed needs no network from DelayStrap |
+| Android with a full /var | FIXED | setup: bug 25 (300 MB images folder: rc 28, nothing left). Start: bug 23 |
+| Distrobox with corrupt Podman storage | FIXED | containers.json / layers.json cut in half: clear message, nothing created, works again after the files are back; bugs 26, 28 |
+| Steam: disk full during a game install, corrupt Proton prefix of a Steam game | N/T | needs a Steam login |
+
+## Optimisation (VM, old and new alternating)
+
+| Path | Before | After | How |
+|---|---|---|---|
+| `delay-gamemode on` (median of 8) | 89 ms (81-103) | 79 ms (70-85) | below |
+| `delay-gamemode off` | 77 ms (72-88) | 61 ms (57-72) | below |
+| root helper through sudo, on / off (also the GameMode hooks) | 54 / 40 ms | 44 / 35 ms | no PAM session for the helper (sudo 24 -> 19 ms), unit states in one `busctl` call instead of `systemctl is-active` (9 -> 3 ms), `systemctl stop/start` not waited for (job keeps the lock) |
+| user side of the switch | mouse 50 ms in a row, kwriteconfig6 26 ms | 10 ms, 5 ms | devices side by side, kdeglobals written in the shell + KConfig signal, gaming.conf read once, pkill in the background |
+| `delay-open FILE.exe` to the exec of the runner | 5.3 ms | 4.0 ms | `basename` and `env` as shell built-ins (the two new prefix checks are stats) |
+| Android launch when the session cannot start | 170 s | 2 s | bug 23 |
+| `delay-game` | 2.0 ms | 2.0 ms | unchanged: bash start (bare fork+exec of `true`: 0.6-0.75 ms). A C launcher like DelayStrap's `launch.c` is the only way under 1 ms |
+
+What dominates a switch now: `sudo` itself (19 ms here) plus the helper's D-Bus round trips (power profile, scx_loader).
+A socket-activated root unit instead of sudo was not tried (security surface, area D).
+
+## Not verified (2nd pass)
+- Everything winboot (bugs 29-31): read, compiled, pyflakes; not run against Windows. Left open from the review:
+  `wbui.py` reboots 20 s after asking Plasma to log out even when the logout was cancelled or an app asks to save
+  (unsaved work lost); the ESP is written while Windows is hibernated/fast-startup although `agent.ps1` opens the ESP
+  at every logon; `install.ps1` does not reset the owner of `C:\ProgramData\DelayOS\winboot`.
+- Quantum 256 or 512 on a real sound card (no xrun-free baseline in a VM), Bluetooth sinks.
+- Suspend/resume with gaming mode on (see above); the status race of bug 18 (not reproduced).
+- Steam with a login: game install with a full disk, a corrupt Proton prefix of a Steam game, libraries on
+  NTFS/exFAT; Sober install and Roblox.
+- The migration hook inside a real `pacman -U delayos-apps` (the helper was run by hand; the hook file parses).
+- F-Droid.apk is installed without a signature check when the key server or gpg cannot be reached
+  (`_gpg_ok` returns "cannot check"; HTTPS only then): left as it is, a policy question.
