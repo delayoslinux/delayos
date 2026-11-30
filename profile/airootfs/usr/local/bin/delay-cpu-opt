@@ -35,6 +35,24 @@
 set -u
 export LC_ALL=C
 
+# ---- fast path: "status" / "status --json" from a per-boot cache --------------------------------
+# The Settings app asks for "status --json" whenever its page opens. The answer only changes with
+# pacman.conf, the installed packages, the pending flag, the hidden-Windows SB state or a reboot
+# (the cache lives in /run or $XDG_RUNTIME_DIR, both empty after a reboot). While the cache is newer
+# than all of them it is printed before bash has even read the rest of this file: 9 ms -> about 1 ms.
+STATUS_CACHE=""
+if [[ ${1:-} == status && ${DELAYOS_CPUOPT_NOCACHE:-0} != 1 ]]; then
+  if [[ $EUID -eq 0 ]]; then STATUS_CACHE=/run/delay-cpu-opt.status; else STATUS_CACHE=${XDG_RUNTIME_DIR:-/nonexistent}/delay-cpu-opt.status; fi
+  [[ ${2:-} == --json ]] && STATUS_CACHE+=.json
+  fresh=1
+  for dep in /etc/pacman.conf /var/lib/pacman/local /var/lib/delay/cpu-opt /etc/delayos/winsetup.conf /var/cache/delayos/kernel-v3; do
+    [[ -e $dep && ! $STATUS_CACHE -nt $dep ]] && { fresh=0; break; }
+  done
+  if (( fresh )) && [[ -s $STATUS_CACHE ]]; then
+    printf '%s\n' "$(<"$STATUS_CACHE")"; exit 0
+  fi
+fi
+
 CONF=/etc/pacman.conf
 BACKUP=/etc/pacman.conf.delay-bak
 VARDIR=/var/lib/delay/cpu-opt
@@ -606,7 +624,12 @@ OPT_INSTALL=0; OPT_UPGRADE=1; OPT_PROTON=1; OPT_KERNEL=0; OPT_PENDING=0
 cmd=${1:-}; shift || true
 case "$cmd" in
   detect) detect_level ;;
-  status) do_status "${1:-}" ;;
+  status)
+    if [[ -n $STATUS_CACHE ]] && out=$(do_status "${1:-}"); then
+      printf '%s\n' "$out"
+      # written atomically (the next call may read it at any moment); /run or the user's runtime dir
+      { printf '%s\n' "$out" > "$STATUS_CACHE.$$" && mv -f "$STATUS_CACHE.$$" "$STATUS_CACHE"; } 2>/dev/null
+    else do_status "${1:-}"; fi ;;
   repo-setup) do_repo_setup ;;
   enable)
     while (( $# )); do

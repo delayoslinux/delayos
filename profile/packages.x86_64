@@ -56,6 +56,8 @@ zram-generator
 irqbalance
 # delay-gamemode-root: NIC interrupt coalescing and Energy Efficient Ethernet off while gaming
 ethtool
+# delay-latency-test: cyclictest, hackbench
+rt-tests
 ananicy-cpp
 cpupower
 power-profiles-daemon

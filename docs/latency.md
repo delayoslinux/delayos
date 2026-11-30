@@ -27,7 +27,7 @@ NIC 인터럽트 같은 항목은 VM에서 측정 자체가 불가능합니다.
 | 항목 | 위치 | 근거 / 예상 이득 |
 |---|---|---|
 | `workqueue.power_efficient=false` | 커널 옵션 (`delay-postinstall`, 기존 설치는 `delayos-settings-base`) | 커널이 `CONFIG_WQ_POWER_EFFICIENT_DEFAULT=y`로 빌드되어 있어 per-CPU 워크큐가 unbound로 돌았음(VM에서 `Y` 확인). 작업이 다른 코어로 옮겨 가며 생기는 캐시 미스와 깨우기 지연이 사라짐 |
-| `usbhid.mousepoll=1 kbpoll=1 jspoll=1` | 커널 옵션 | usbhid가 커널에 내장(`CONFIG_USB_HID=y`)이라 모듈 옵션이 아니라 커널 옵션이어야 함. 8 ms(125 Hz)를 요구하는 키보드·패드·일반 마우스가 1 ms로 폴링됨: 평균 3.5 ms, 최악 7 ms 단축. 1000 Hz 이상 게이밍 마우스는 이미 1 ms라 변화 없음 |
+| `usbhid.mousepoll=1 kbpoll=1 jspoll=1` | 커널 옵션 | usbhid가 커널에 내장(`CONFIG_USB_HID=y`)이라 커널 옵션이어야 함. 7.3.6 소스(`drivers/hid/usbhid/hid-core.c` `usbhid_start`, `usb_fill_int_urb`)로 확인: 값은 엔드포인트의 bInterval을 대신하고, **full-speed** 장치에서는 ms(1 = 1 ms = 1000 Hz), **high-speed/SuperSpeed** 장치에서는 지수(1 → 2^0 마이크로프레임 = 125 µs = 8000 Hz)로 해석됨. 그래서 어떤 장치도 느려지지 않음: 8 ms(125 Hz)를 요구하던 full-speed 키보드·패드·일반 마우스는 1 ms(평균 3.5 ms, 최악 7 ms 단축), 1 ms를 요구하던 high-speed 장치는 호스트가 125 µs마다 묻고(보고가 준비되는 즉시 가져감, 평균 최대 0.44 ms 단축), 8 kHz 마우스(bInterval 1)는 그대로 |
 | `audit=0` | 커널 옵션 | auditd가 없어 아무도 읽지 않는 커널 감사. 지연 이득은 잡음 수준이지만 부팅마다 저널에 쌓이던 `audit:` 줄이 사라짐(적용 후 1줄). 보안 기능 손실 없음(규칙도 소비자도 없었음) |
 | USB HID 자동 절전 끔 | `usr/lib/udev/rules.d/50-delay-usb-hid-pm.rules` | 절전한 HID 장치는 첫 입력 전에 원격 깨우기 + 포트 재개(수 ms)가 필요. 키보드·마우스·패드만 `power/control=on` (VM에서 확인) |
 | 게임만 즉시 표시(`MESA_VK_WSI_PRESENT_MODE=immediate`, `vblank_mode=0`, `__GL_SYNC_TO_VBLANK=0`) | `delay-game` | vsync 대기열 1–2 프레임 제거. KWin의 "전체 화면 tearing 허용"(`kwinrc AllowTearing=true`, 이미 기본값)과 함께 완성된 프레임이 바로 나감. 데스크톱 앱이 찢어지므로 시스템 전체에는 넣지 않음. `present_mode=fifo`로 끔. gamescope 안에서는 설정하지 않음 |
@@ -74,7 +74,7 @@ NIC 인터럽트 같은 항목은 VM에서 측정 자체가 불가능합니다.
 | `nosoftlockup`, `skew_tick=1`, `tsc=reliable`, `kernel.timer_migration=0` | 이득이 잡음 수준(4초마다의 hrtimer, 틱 정렬). tsc는 이미 클럭소스 |
 | libinput 디바운스 끔 (`ModelBouncingKeys`) | libinput은 튀는(bouncing) 스위치가 감지될 때만 디바운스를 켜고 누름은 지연하지 않음. 정상 마우스에서 이득 0, 낡은 스위치에서는 더블클릭이 생김 |
 | `KWIN_DRM_NO_AMS=1` | AMS는 atomic modesetting. 커널 6.8+와 KWin 6은 atomic async flip으로 tearing을 하므로 필요 없고, 끄면 VRR·HDR·다중 모니터가 깨질 수 있음 |
-| KWin `LatencyPolicy` 더 낮게 | 이미 `Low`. Plasma 6에는 이 설정 화면이 없고 KWin이 렌더 시점을 측정해 스스로 잡으므로 더 낮은 값의 효과를 확인할 수 없음(VM 미측정). 직접 스캔아웃은 전체 화면 게임에서 KWin 기본 동작 |
+| KWin `LatencyPolicy` | KWin 6.8 바이너리에 이 키가 없음(`strings libkwin.so.6`): 이미 읽히지 않는 설정. KWin은 렌더 시간을 재서 합성 시점을 스스로 잡고, 안전 여유는 `KWIN_DRM_OVERRIDE_SAFETY_MARGIN`으로만 바뀜. 그 여유는 데스크톱 합성에만 쓰이고, 전체 화면 게임은 tearing(비동기 플립) + 직접 스캔아웃으로 합성 일정을 거치지 않으므로 줄이지 않음(놓친 프레임만 늘어남) |
 | VRR 기본값 변경 | KWin 6 기본이 "자동"(전체 화면 게임에서만 VRR). DelayOS는 덮어쓰지 않음. VM 출력은 VRR을 지원하지 않아 `Never`로 기록됨(실기기 미확인) |
 | `MESA_VK_WSI_PRESENT_MODE` 시스템 전체 | 데스크톱 앱이 찢어짐. 게임에만(`delay-game`) |
 | `PROTON_ENABLE_WAYLAND`를 Steam 전체 기본값으로 | Steam 오버레이와 일부 실행기, 게임 안 한글 입력(IME)이 winewayland에서 제한적. `delay-game`을 쓴 게임에만 |
@@ -88,6 +88,57 @@ NIC 인터럽트 같은 항목은 VM에서 측정 자체가 불가능합니다.
 | THP `madvise` | 6라운드 측정에서 always가 할당 많은 작업 3–25% 빠름. 직접 compaction 지연은 defrag `defer+madvise`로 이미 피함 |
 | irqbalance 제거 | 다중 큐 NIC/NVMe가 있는 PC에서 인터럽트를 한 코어에 몰지 않으려면 필요. 게이밍 중에만 멈춤 |
 | gamescope 기본 사용 | 직접 모드가 아니면 1프레임 추가 |
+
+## 경로별 0.1 ms 목표: 하한과 달성값
+
+클릭에서 화면까지 전체를 0.1 ms로 만들 수는 없습니다. 스캔아웃 한 번만 240 Hz에서 4.17 ms(144 Hz 6.9 ms,
+360 Hz 2.8 ms)이고, 게임 자신의 프레임 시간도 그 사이에 들어갑니다. 그래서 경로를 나눠 각각을 물리적
+하한에 가깝게 만들고 잽니다. 실제 PC에서는 `sudo delay-latency-test`(약 60초, 인터넷 불필요, 설정 변경
+없음; `--mouse`는 폴링 속도도)로 같은 표가 나옵니다.
+
+| 경로 | 물리적 하한 | DelayOS 설정 | VM에서 잰 값 | 판정 |
+|---|---|---|---|---|
+| USB 폴링 (장치 → 호스트) | full-speed 1 ms, high-speed 125 µs | `usbhid.*poll=1`, HID 자동 절전 끔 | 측정 불가(VMware 가상 USB) | 실기기에서 `--mouse` |
+| 커널 입력 → 사용자 프로그램 (evdev → KWin의 libinput 스레드와 같은 경로, SCHED_RR 1) | 수 µs (깨우기 + 복사) | KWin의 libinput 스레드는 이미 SCHED_RR 1 (`cap_sys_nice`, 확인) | 중앙값 27–29 µs, p99 92 µs | **100 µs 안** (VM에서도) |
+| 실시간 스레드 깨우기 (KWin 메인/출력/입력 스레드) | 1–10 µs (PREEMPT full, 1000 Hz) | PREEMPT full, `nowatchdog`, per-CPU 워크큐 | p99 739–755 µs | VM은 호스트 스케줄링이 좌우(최대 0.9 s). 실기기 목표 p99 < 100 µs |
+| 일반 스레드 깨우기 (게임 스레드) | 수십 µs | scx_lavd(게이밍에서 `--performance`), 타이머 슬랙 1 ns(`delay-game`) | p99 766–784 µs | 위와 같음 |
+| 합성기 | 전체 화면 게임: 0 (직접 스캔아웃 + tearing) | `AllowTearing=true`, 즉시 표시(`delay-game`) | VM에는 직접 스캔아웃 없음 | 설정 확인 |
+| 스캔아웃 | 1 / 주사율 | VRR 자동(KWin 기본) | — | 하한 |
+| 오디오 출력 | 퀀텀 64–128 프레임(1.3–2.7 ms)에서 끊김 위험 | 게이밍 중 256 (5.3 ms) | 0 → 256 → 0 확인 | 안전한 값 |
+
+`threadirqs` + xhci/usbhid IRQ 스레드에 SCHED_FIFO(rtirq 방식)는 넣지 않았습니다. 지금의 경로는 하드
+IRQ에서 바로 evdev까지 가고(스레드 전환 없음), 위 측정처럼 커널 → 읽기 구간이 이미 30 µs 안팎입니다.
+threadirqs는 그 앞에 IRQ 스레드 깨우기를 하나 더 넣으므로, 다른 RT 작업(KWin, PipeWire)과 경쟁할 때만
+이득이 납니다. VM에서는 실제 USB 인터럽트가 없어 비교할 수 없으므로 기본값으로 넣지 않았고, 실기기에서
+`delay-latency-test --mouse`로 비교할 수 있습니다.
+
+### DelayOS 도구 (게임 실행·게이밍 모드 경로, VM, 3회 중 최소)
+
+| 도구 | 전 | 후 | 하한 |
+|---|---|---|---|
+| `delay-cpu-opt status --json` (설정 앱이 페이지를 열 때) | 183 ms → 9.5 ms (1차) | 캐시 적중 2.2–2.6 ms, 바뀐 뒤 첫 호출 13 ms | 프로세스 하나 실행 1.3–1.4 ms (VM) |
+| `delay-gamemode-root game-start` (게임 시작 훅, 비동기) | 25.1–26.7 ms | 19.3–21.0 ms | D-Bus 왕복(전원 프로필, scx_loader)과 ethtool 호출 |
+| `delay-gamemode-root game-end` | 13.4–14.5 ms | 12.8–13.0 ms | 위와 같음 |
+| `delay-game` (래퍼, 게임 exec 직전까지) | 2.4 ms | 2.4 ms (bash 시작 0.4 ms + 스크립트 0.7 ms) | 빈 프로그램 실행 1.3 ms |
+| `delay-gamemode on` / `off` (상단바 버튼, 사용자가 보는 시간) | 150–330 ms / 130–220 ms | 같음 (KWin 효과 해제·애니메이션·root 도우미를 병렬로; 가장 느린 것이 KWin D-Bus) | KWin 효과 언로드 |
+
+- `cpu-opt status`: 결과를 `/run`(root) 또는 `$XDG_RUNTIME_DIR`(사용자)에 두고, pacman.conf, 설치된 패키지
+  목록, 대기 플래그, Secure Boot 상태 파일이 그보다 새로우면 다시 계산합니다. 캐시는 파일의 앞부분에서
+  읽으므로 bash가 나머지 600줄을 읽지도 않습니다.
+- `gamemode-root`: 네트워크(ethtool)와 sched-ext 전환을 백그라운드에서 동시에, `mkdir`/`touch`/`grep`/`awk`
+  대신 bash 내장 기능. 남은 시간은 전원 프로필 D-Bus 호출(2–3.5 ms씩)과 flock입니다. 게임 시작은 이
+  훅을 기다리지 않습니다(gamemode가 비동기로 실행).
+- 0.1 ms까지 줄일 수 없는 이유: VM에서 프로세스 하나를 실행하는 데만 1.3 ms가 걸립니다(실기기 약 0.3–0.5 ms).
+  이 도구들은 게임마다 한 번 또는 버튼을 누를 때 한 번 실행되며 게임 중 프레임 경로에는 없습니다.
+
+## 측정이 미달일 때
+
+- 실시간 p99가 100 µs를 넘으면: BIOS의 Global C-State/전원 관리를 확인하세요(C6 깨어남이 수십 µs).
+  DelayOS는 X3D 부스트를 위해 C-state를 막지 않습니다.
+- 부하 중에만 넘으면: 게이밍 모드를 켜고 다시 재세요(scx_lavd 성능 모드, irqbalance 정지).
+- 입력 경로가 넘으면: 같은 시간에 돌아가는 프로그램(브라우저 영상 등)을 끄고 다시 재세요.
+- 마우스 간격이 1000 µs보다 길면: 마우스 자체가 125/500 Hz입니다(제조사 소프트웨어 설정) 또는
+  `usbhid.mousepoll`이 커널 옵션에 없습니다.
 
 ## 되돌리기
 

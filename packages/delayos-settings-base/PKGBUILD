@@ -15,7 +15,8 @@ optdepends=('zram-generator: compressed swap in RAM'
             'gamemode: per-game optimizations'
             'power-profiles-daemon: power profiles used by the gaming mode'
             'mangohud: frame-time overlay'
-            'irqbalance: IRQ distribution')
+            'irqbalance: IRQ distribution'
+            'rt-tests: cyclictest and hackbench for delay-latency-test')
 # the tuning files were taken from CachyOS-Settings and keep their names
 conflicts=('cachyos-settings')
 install=delayos-settings-base.install

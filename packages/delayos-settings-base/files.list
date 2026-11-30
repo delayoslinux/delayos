@@ -48,6 +48,7 @@ usr/local/bin/delay-gamemode
 usr/local/bin/delay-gamemode-root
 usr/local/bin/delay-gpu-setup
 usr/local/bin/delay-kprofile
+usr/local/bin/delay-latency-test
 usr/share/X11/xorg.conf.d/20-touchpad.conf
 usr/share/delayos/eac/
 usr/share/delayos/trust/
