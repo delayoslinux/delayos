@@ -51,10 +51,11 @@ RAM 기준은 "4 GB / 8 GB / 16 GB 모듈" PC가 MemTotal로 조금 덜 보이�
 |---|---|---|---|---|
 | sched-ext (scx_lavd) | 로드 안 함, 커널 BORE | lavd | lavd | 로드에 CPU 약 2.5초(로그인 화면 직후), 2코어에서는 그 CPU가 데스크톱 시작과 겹침. 측정: 부팅 userspace 3.30 → 2.94 s, scx_lavd 13 MB |
 | zram 압축 | lz4 (CPU ≤ 2일 때) | zstd | zstd | 2코어 PC가 스왑 중 기다리는 것은 압축 속도(lz4가 약 3배 빠름). 크기는 기존 규칙(RAM×1, 3 GB 미만 ×1.5, 1.5 GB 미만 ×2) |
-| journald | 메모리에만(volatile), 최대 24 MB | 디스크 최대 200 MB | 기본 | 느린 디스크에 쓰지 않음; 로그는 재부팅 시 사라짐 |
+| journald | 루트가 HDD(또는 알 수 없음)일 때만 메모리에만(volatile), 최대 24 MB. SSD면 기본 | 기본 | 기본 (디스크 50 MB) | 느린 디스크에 쓰지 않음; 로그는 재부팅 시 사라짐. 2026-12-01: low가 한도를 200 MB로 오히려 올리던 것과, SSD인 potato PC에서 멈춤·부팅 실패의 기록이 다음 부팅에 사라지던 것을 고침(bughunt D-10) |
 | 타이머 (keyring 동기화, fstrim, 일일 스냅샷) | 부팅 직후 따라잡기 없음, 최대 6시간 무작위 지연 | 같음 | 기본 | 사용 중에 디스크·CPU를 깨우지 않게 |
 | HDD 루트 read-ahead | 2 MB | 2 MB | — | 순차 로드가 탐색(seek)에 묶임 |
 | 앱 미리 시작 서버(prefork) | 없음 (앱 쪽 `prefork.py`가 이 파일을 읽음) | 있음 | 있음 | 상주 약 60 MB |
+| MGLRU `min_ttl_ms` | RAM 1.5 GB 미만이면 0, 그 이상 1000 | 같음 | 1000 | 1초 작업 집합 보호는 부팅 중(모든 페이지가 1초보다 젊음) 작은 RAM에서 OOM 킬러를 부름: 512 MB 검은 화면의 원인(bughunt D-1). RAM 기준이라 등급과 따로 |
 
 zram과 journald는 부팅할 때만 읽히는 설정이라 등급이 바뀐 다음 부팅부터 적용됩니다(`/etc/systemd/*.conf.d/90-delay-tier.conf`,
 매 부팅 다시 씀; 직접 바꿀 값은 다른 파일 이름으로). 커널 옵션은 바꾸지 않았습니다(측정된 이득이 없음).

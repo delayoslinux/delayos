@@ -7,21 +7,31 @@
 # max_bytes for this device even while the global dirty limit has not been
 # reached. max_bytes is converted to a fraction of the global dirty limit when
 # written.
+#
+# The 256 MB cap is written only when the device's current maximum is larger: the kernel refuses a
+# max_bytes above the global dirty limit (EINVAL), and with less than about 2.5 GB of RAM that limit
+# (dirty_ratio 10 % of the available memory) is below 256 MB already. As ATTR{} assignments these
+# lines failed on every boot of such a PC with an HDD, an SD card or a removable disk (a journal
+# warning per disk; the device then simply kept the smaller global limit, as it does now).
+# RUN runs after all rules: a USB disk has its 16 MB from the last rule by then and is left alone.
+SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ACTION=="add|change", GOTO="delay_wb"
+GOTO="delay_wb_end"
+LABEL="delay_wb"
 
-# Removable disks (not optical or floppy drives: nothing is written back to them, and the
-# write fails with EINVAL there on machines with little RAM)
-ACTION=="add|change", SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", KERNEL!="sr[0-9]*|fd[0-9]*", ATTR{removable}=="1", \
-    ATTR{bdi/strict_limit}="1", ATTR{bdi/max_bytes}="268435456"
+# Removable disks (not optical or floppy drives: nothing is written back to them)
+KERNEL!="sr[0-9]*|fd[0-9]*", ATTR{removable}=="1", ATTR{bdi/strict_limit}="1", ENV{DELAY_WB_CAP}="1"
 
 # HDDs
-ACTION=="add|change", SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", KERNEL=="sd[a-z]*", \
-    ATTR{queue/rotational}=="1", ATTR{bdi/strict_limit}="1", ATTR{bdi/max_bytes}="268435456"
+KERNEL=="sd[a-z]*", ATTR{queue/rotational}=="1", ATTR{bdi/strict_limit}="1", ENV{DELAY_WB_CAP}="1"
 
 # SD cards and eMMC
-ACTION=="add|change", SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", KERNEL=="mmcblk[0-9]*", \
-    ATTR{bdi/strict_limit}="1", ATTR{bdi/max_bytes}="268435456"
+KERNEL=="mmcblk[0-9]*", ATTR{bdi/strict_limit}="1", ENV{DELAY_WB_CAP}="1"
 
-# USB disks get a smaller cap so ejecting finishes quickly. Keep this rule last:
-# USB disks often also match the removable or HDD rules above.
-ACTION=="add|change", SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ENV{ID_BUS}=="usb", \
-    ATTR{bdi/strict_limit}="1", ATTR{bdi/max_bytes}="16777216"
+ENV{DELAY_WB_CAP}=="1", \
+    RUN+="/bin/sh -c 'f=/sys%p/bdi/max_bytes; read -r v < $$f && [ $$v -gt 268435456 ] && echo 268435456 > $$f; exit 0'"
+
+# USB disks get a smaller cap so ejecting finishes quickly (always below the global limit). Keep this
+# rule last: USB disks often also match the removable or HDD rules above.
+ENV{ID_BUS}=="usb", ATTR{bdi/strict_limit}="1", ATTR{bdi/max_bytes}="16777216"
+
+LABEL="delay_wb_end"
