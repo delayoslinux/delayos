@@ -142,9 +142,17 @@ public sealed class MainWindow : Window
         MouseLeftButtonDown += (_, e) => { if (e.ButtonState == MouseButtonState.Pressed && e.OriginalSource is Border or Grid or StackPanel) try { DragMove(); } catch { } };
         Closing += (_, e) =>
         {
-            if (_busy && !Dlg.Ask(this, "그만할까요?", "작업 중입니다. 지금 닫으면 지금까지 한 일을 되돌립니다(내려받은 부분은 남아 다음에 이어받습니다).", "닫기", "계속하기", danger: true))
-                e.Cancel = true;
-            else _cts?.Cancel();
+            // The window stays until the work has stopped and its undo has run: both are on background
+            // threads, and closing the main window ends the process, so "닫으면 되돌립니다" used to kill
+            // the undo it promised (C: shrunk, DELAYSETUP and the boot entry left behind).
+            if (!_busy) return;
+            e.Cancel = true;
+            if (_closing) return;
+            if (!Dlg.Ask(this, "그만할까요?", "작업 중입니다. 지금 닫으면 지금까지 한 일을 되돌립니다(내려받은 부분은 남아 다음에 이어받습니다). 진행 중인 단계가 끝나야 되돌릴 수 있어 창이 닫히기까지 시간이 걸릴 수 있습니다.", "닫기", "계속하기", danger: true)) return;
+            if (!_busy) { Close(); return; }       // it ended while the question was open
+            _closing = true;
+            if (_status != null) _status.Text = "멈추는 중… 진행 중인 단계가 끝나면 되돌리고 닫습니다";
+            _cts?.Cancel();
         };
 
         if (!_demo) _pending = Journal.Load();
@@ -319,6 +327,7 @@ public sealed class MainWindow : Window
             {
                 DiskNumber = c.DiskNumber, PartitionNumber = c.PartitionNumber, Offset = c.Offset, PartSize = c.PartSize, SupportedMin = c.SupportedMin,
                 SupportedMax = c.SupportedMax, FileSystem = c.FileSystem, FsFree = Math.Max(0, c.FsFree - Planner.EstimatedIso),
+                IsoReserve = Math.Min(c.FsFree, Planner.EstimatedIso),
             },
         };
         return copy;
@@ -657,14 +666,19 @@ public sealed class MainWindow : Window
         if (p.Text.Length > 0) _status!.Text = p.Text;
     });
 
+    bool _closing;
+
     async Task RunWorkAsync()
     {
+        // one run at a time: a refresh of the PC facts that ends on this page renders it again
+        if (_busy) return;
         _busy = true; UpdateNav();
         _cts = new CancellationTokenSource();
         Log.Line += OnLog;
         try
         {
             string iso = await ObtainIsoAsync(_cts.Token);
+            _cts.Token.ThrowIfCancellationRequested();     // cancelled while the ISO was being checked: do not begin the disk work
             switch (W.Choice)
             {
                 case StartChoice.IsoOnly:
@@ -692,11 +706,24 @@ public sealed class MainWindow : Window
             _busy = false;
             Log.Error("작업", e);
             W.Error = e is OperationCanceledException ? "취소했습니다." : e.Message;
-            Dlg.Info(this, e is OperationCanceledException ? "취소했습니다" : "완료하지 못했습니다",
-                     (e is OperationCanceledException ? "작업을 멈췄습니다." : e.Message) + (W.Choice == StartChoice.Install ? "\n\n지금까지 한 디스크 작업은 되돌렸습니다." : "") + "\n\n기록: " + Log.FilePath);
-            _idx = Math.Max(0, _idx - 1); Render();
+            // what the undo could not put back is still in the journal: say so, and go to the page
+            // with "모두 되돌리기" instead of the wizard, whose next attempt would start over it
+            Journal? left = null;
+            if (!_demo && W.Choice == StartChoice.Install) { try { left = Journal.Load(); } catch { } }
+            bool undone = left == null || left.Done.Count == 0 || left.Plan == null;
+            if (!_closing || !undone)
+                Dlg.Info(this, e is OperationCanceledException ? "취소했습니다" : "완료하지 못했습니다",
+                         (e is OperationCanceledException ? "작업을 멈췄습니다." : e.Message)
+                         + (W.Choice == StartChoice.Install ? (undone ? "\n\n지금까지 한 디스크 작업은 되돌렸습니다." : "\n\n일부는 되돌리지 못했습니다. 다음 화면의 '모두 되돌리기'로 다시 시도하세요.") : "")
+                         + "\n\n기록: " + Log.FilePath);
+            if (!undone) { _pending = left; _closing = false; SetFlow(AfterRebootFlow()); }
+            else { _idx = Math.Max(0, _idx - 1); Render(); }
         }
-        finally { Log.Line -= OnLog; _busy = false; UpdateNav(); }
+        finally
+        {
+            Log.Line -= OnLog; _busy = false; UpdateNav();
+            if (_closing) Close();
+        }
     }
 
     async Task<string> ObtainIsoAsync(CancellationToken ct)
@@ -835,7 +862,7 @@ public sealed class MainWindow : Window
             // "DELAYSETUP not found" means it was never made, not that DelayOS removed it after installing
             bool complete = j.Has(Steps.BcdCreated) && j.Has(Steps.BootSequenceSet);
             if (!_demo && complete) { try { st = Preparer.CheckAfterReboot(j); } catch (Exception e) { Log.Error("상태 확인", e); } }
-            else st = (false, true, "오류: 설치 파일 파티션 앞의 빈 공간이 계획과 다릅니다 (데모)");
+            else if (_demo) st = (false, true, "오류: 설치 파일 파티션 앞의 빈 공간이 계획과 다릅니다 (데모)");
             if (st.installed)
             {
                 sp.Children.Add(Ui.Note("ok", "DelayOS가 설치되었습니다", text: "설치 파일 파티션은 정리되었습니다. PC를 켤 때 DelayOS가 먼저 시작됩니다. Windows는 DelayOS 부팅 메뉴(Shift)나 펌웨어 부팅 메뉴에서 고르세요."));

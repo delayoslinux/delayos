@@ -134,7 +134,24 @@ public static class Downloader
             Log.Write("이미 받아서 확인한 ISO를 씁니다: " + dest);
             return dest;
         }
-        if (File.Exists(dest)) File.Move(dest, dest + ".part", true); // check it again (or finish it)
+        if (File.Exists(dest))
+        {
+            // A whole file without the mark: an earlier run that ended between the rename and the mark,
+            // or (in "ISO만 내려받기", where the folder is the user's own) a file of that name the user
+            // already had. It used to be turned into the ".part" of this download (replacing a real
+            // partial download), "resumed", failed its checksum and was deleted. Now: used when it is
+            // the published ISO, otherwise kept under another name.
+            string have = await Sha256Async(dest, hash, ct);
+            if (have == want)
+            {
+                Log.Write("이미 있는 ISO가 공개된 sha256과 같아 그대로 씁니다: " + dest);
+                File.WriteAllText(okMark, want);
+                return dest;
+            }
+            string keep = dest + $".{DateTime.Now:yyyyMMdd-HHmmss}.old";
+            File.Move(dest, keep);
+            Log.Write($"같은 이름의 다른 파일이 있어 이름을 바꿔 두었습니다: {keep}");
+        }
         await DownloadAsync(cfg.IsoUrl, dest, dl, ct);
         string got = await Sha256Async(dest, hash, ct);
         Log.Write($"받은 ISO의 sha256: {got}");

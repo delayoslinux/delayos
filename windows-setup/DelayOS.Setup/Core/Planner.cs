@@ -138,7 +138,11 @@ public static class Planner
         {
             string why = shrinkable < byFree
                 ? $"Windows가 C: 드라이브를 {Units.Gb(Math.Max(0, c.PartSize - c.SupportedMin))}까지만 줄일 수 있다고 알려 왔습니다(움직일 수 없는 파일이 끝 쪽에 있음)."
-                : $"C: 드라이브의 빈 공간이 {Units.Gb(c.FsFree)}입니다. Windows용으로 {Units.Gb(reserve)}를 남겨야 합니다.";
+                // the number Explorer shows; the ISO that will be downloaded to C: is named separately
+                // (the page said "9.1 GB free" on a drive with 14.6 GB free)
+                : $"C: 드라이브의 빈 공간이 {Units.Gb(c.FsFree + c.IsoReserve)}입니다"
+                  + (c.IsoReserve > 0 ? $"(내려받을 ISO가 그중 {Units.Gb(c.IsoReserve)}를 씁니다. 다른 드라이브에 받아 둔 ISO 파일을 쓰면 그만큼 남습니다)" : "")
+                  + $". Windows용으로 {Units.Gb(reserve)}를 남겨야 합니다.";
             return No($"공간이 부족합니다. DelayOS에 최소 {Units.Gb(min)}와 설치 파일용 {Units.Gb(staging)}가 필요합니다. {why}", staging, reserve);
         }
         long def = Math.Clamp(DefaultFor(mode), min, max);

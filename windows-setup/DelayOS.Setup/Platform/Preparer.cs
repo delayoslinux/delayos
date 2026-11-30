@@ -50,6 +50,11 @@ public sealed class Preparer
     public async Task RunAsync(InstallPlan plan, string iso, PrepOptions opt, CancellationToken ct)
     {
         if (_demo) { await DemoAsync(ct); return; }
+        // A journal that still lists steps (an earlier attempt whose rollback did not finish) is the only
+        // record of the old C: size and of the partition and boot entry to remove: never write over it.
+        var earlier = Journal.Load();
+        if (earlier is { Plan: not null } && earlier.Done.Count > 0)
+            throw new PlanException("이전 준비에서 되돌리지 못한 것이 남아 있습니다. 먼저 '모두 되돌리기'를 하세요.");
         J = new Journal { Plan = plan, IsoPath = iso, Status = "preparing" };
         J.Save();
         Log.Write($"=== 준비 시작: {plan.Target}, {plan.Mode}, 디스크 {plan.DiskNumber}, DelayOS {Units.Gb(plan.RootBytes)}, 설치 파일 {Units.Gb(plan.StagingSize)}");
@@ -183,7 +188,7 @@ public sealed class Preparer
         // Rollback grows C: back only when it is smaller than its old size, so this is safe either way
         J.Mark(Steps.CShrunk);
         // C: must still be exactly what the plan saw; SizeMin is asked again right before the shrink
-        string outp = Proc.Ps($@"
+        string outp = Proc.Ps(ResizeLock + $@"
 $p = Get-Partition -DiskNumber {p.DiskNumber} -PartitionNumber {p.CPartitionNumber}
 if (-not $p.IsBoot) {{ throw 'partition {p.CPartitionNumber} is not the Windows partition' }}
 if ([int64]$p.Offset -ne {p.COffset} -or [int64]$p.Size -ne {p.COldSize}) {{ throw 'C: changed since the plan' }}
@@ -194,6 +199,33 @@ Resize-Partition -DiskNumber {p.DiskNumber} -PartitionNumber {p.CPartitionNumber
         if (!long.TryParse(outp.Split('\n').Last().Trim(), out long now) || now != p.CNewSize)
             throw new ToolException($"C: 드라이브 크기가 예상과 다릅니다({outp}).");
         Log.Write($"C: {p.COldSize} -> {p.CNewSize} 바이트");
+    }
+
+    // Held by the PowerShell that resizes C: until it ends. When the app is closed in Task Manager that
+    // PowerShell lives on and finishes the shrink (minutes on a full disk). The undo of the next start
+    // found C: still at its old size, did nothing and filed the journal away, and then the shrink
+    // landed: C: smaller for good with no record. Rollback takes the same lock first, so it runs
+    // after the resize has ended (an abandoned lock = that PowerShell is gone, which is fine too).
+    const string ResizeLock = @"
+try {
+  $delayLock = New-Object System.Threading.Mutex($false, 'Global\DelayOS-Setup-Resize')
+  [void]$delayLock.WaitOne([TimeSpan]::FromHours(2))
+} catch { }
+";
+
+    /// <summary>PowerShell that sets $dn to the number of the journal's disk. Disk numbers change between
+    /// starts (a USB stick plugged in, another controller order), the GPT disk GUID does not: with the
+    /// stored number alone the staging partition was "not found" on the wrong disk, which read as
+    /// "DelayOS is installed" (boot entry and journal removed) or as "everything undone".</summary>
+    static string DiskRef(Journal j)
+    {
+        var p = j.Plan!;
+        if (j.DiskGptGuid.Length != 36) return $"$dn = {p.DiskNumber}\n";
+        return $@"
+$delayDisk = @(Get-Disk | Where-Object {{ $_.Guid -eq '{{{j.DiskGptGuid}}}' }})
+if ($delayDisk.Count -ne 1) {{ throw 'the disk of the DelayOS preparation was not found (is it connected?)' }}
+$dn = [int]$delayDisk[0].Number
+";
     }
 
     void CreateStaging(InstallPlan p)
@@ -382,8 +414,8 @@ Set-Partition -DiskNumber $p.DiskNumber -PartitionNumber $p.PartitionNumber -NoD
             string match = j.StagingGuid.Length == 36
                 ? $"$_.Guid -eq '{{{j.StagingGuid}}}'"
                 : $"[int64]$_.Offset -eq {p.StagingOffset} -and [int64]$_.Size -eq {p.StagingSize} -and $_.GptType -eq '{GptTypes.BasicData}'";
-            Proc.Ps($@"
-$p = @(Get-Partition -DiskNumber {p.DiskNumber} | Where-Object {{ {match} }})
+            Proc.Ps(DiskRef(j) + $@"
+$p = @(Get-Partition -DiskNumber $dn | Where-Object {{ {match} }})
 if ($p.Count -gt 1) {{ throw 'more than one candidate' }}
 $p = $p | Select-Object -First 1
 if ($p) {{
@@ -394,10 +426,20 @@ if ($p) {{
         Try(Steps.CShrunk, "C: 드라이브 크기", () =>
         {
             var p = j.Plan!;
-            Proc.Ps($@"
-$p = Get-Partition -DiskNumber {p.DiskNumber} -PartitionNumber {p.CPartitionNumber}
-if (-not $p.IsBoot -or [int64]$p.Offset -ne {p.COffset}) {{ throw 'C: is not where it was' }}
-if ([int64]$p.Size -lt {p.COldSize}) {{ Resize-Partition -DiskNumber {p.DiskNumber} -PartitionNumber {p.CPartitionNumber} -Size {p.COldSize} }}", 1_800_000);
+            // the Windows partition is found by its place on the journal's disk, not by stored numbers.
+            // After the lock: a resize that outlived the app (see ResizeLock) has ended. The storage
+            // service may still be finishing one whose PowerShell was killed with the app, so a C: that
+            // looks untouched is looked at once more a little later.
+            Proc.Ps(ResizeLock + DiskRef(j) + $@"
+function Get-C {{
+  $c = @(Get-Partition -DiskNumber $dn | Where-Object {{ [int64]$_.Offset -eq {p.COffset} }})
+  if ($c.Count -ne 1 -or -not $c[0].IsBoot) {{ throw 'C: is not where it was' }}
+  $c[0]
+}}
+$p = Get-C
+if ([int64]$p.Size -eq {p.COldSize}) {{ Start-Sleep -Seconds 8; $p = Get-C }}
+if ([int64]$p.Size -lt {p.COldSize}) {{ Resize-Partition -DiskNumber $dn -PartitionNumber $p.PartitionNumber -Size {p.COldSize} }}
+if ([int64](Get-C).Size -lt {p.COldSize}) {{ throw 'C: is still smaller than before' }}", 9_000_000);
         });
         j.Unmark(Steps.DiskInitialized); // an empty GPT disk stays an empty GPT disk
         j.Status = left.Count == 0 ? "rolled-back" : "failed";
@@ -412,8 +454,8 @@ if ([int64]$p.Size -lt {p.COldSize}) {{ Resize-Partition -DiskNumber {p.DiskNumb
     public static (bool Installed, bool StagingThere, string LinuxReport) CheckAfterReboot(Journal j)
     {
         var p = j.Plan!;
-        string res = Proc.Ps($@"
-$p = Get-Partition -DiskNumber {p.DiskNumber} -ErrorAction SilentlyContinue | Where-Object {{ $_.Guid -eq '{{{j.StagingGuid}}}' }}
+        string res = Proc.Ps(DiskRef(j) + $@"
+$p = Get-Partition -DiskNumber $dn -ErrorAction SilentlyContinue | Where-Object {{ $_.Guid -eq '{{{j.StagingGuid}}}' }}
 if (-not $p) {{ 'gone'; return }}
 'there'
 $t = $null

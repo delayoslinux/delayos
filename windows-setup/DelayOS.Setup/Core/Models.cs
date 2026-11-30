@@ -92,6 +92,7 @@ public sealed class WindowsVolume
     public long SupportedMin { get; set; }   // Get-PartitionSupportedSize SizeMin
     public long SupportedMax { get; set; }
     public long FsFree { get; set; }         // Get-Volume SizeRemaining
+    public long IsoReserve { get; set; }     // planning only: part of the free space the ISO download will take (already taken out of FsFree)
     public string FileSystem { get; set; } = "NTFS";
     public long Used => PartSize - FsFree;
 }

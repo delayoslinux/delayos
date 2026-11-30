@@ -50,19 +50,50 @@ public sealed class Journal
     public void Save()
     {
         Directory.CreateDirectory(Log.Dir);
+        // On the disk before the step it describes goes on: after a power cut NTFS may keep the rename
+        // but not the data (an empty state.json = no journal = the half-done preparation was forgotten).
+        // The previous version stays as state.json.bak for that case.
         string tmp = PathOf + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(this, Opt));
-        File.Move(tmp, PathOf, true);
+        byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(this, Opt);
+        using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            fs.Write(bytes, 0, bytes.Length);
+            fs.Flush(true);
+        }
+        if (File.Exists(PathOf))
+        {
+            try { File.Replace(tmp, PathOf, BakOf, true); }
+            catch (IOException) { File.Move(tmp, PathOf, true); }
+        }
+        else File.Move(tmp, PathOf);
+    }
+
+    static string BakOf => PathOf + ".bak";
+
+    static Journal? Read(string path)
+    {
+        try
+        {
+            if (!File.Exists(path)) return null;
+            string s = File.ReadAllText(path).Trim('\0', ' ', '\r', '\n', '\t', '\uFEFF');
+            return s.Length == 0 ? null : JsonSerializer.Deserialize<Journal>(s);
+        }
+        catch (Exception e) { Log.Error(System.IO.Path.GetFileName(path), e); return null; }
     }
 
     public static Journal? Load()
     {
-        try { return File.Exists(PathOf) ? JsonSerializer.Deserialize<Journal>(File.ReadAllText(PathOf)) : null; }
-        catch (Exception e) { Log.Error("state.json", e); return null; }
+        if (!File.Exists(PathOf)) return null;          // archived or never written: the backup is of an older run
+        var j = Read(PathOf);
+        if (j != null) return j;
+        j = Read(BakOf);
+        if (j != null) Log.Write("state.json을 읽을 수 없어 이전 기록(state.json.bak)을 씁니다");
+        return j;
     }
 
     public static void Archive()
     {
         if (File.Exists(PathOf)) File.Move(PathOf, System.IO.Path.Combine(Log.Dir, $"state-{DateTime.Now:yyyyMMdd-HHmmss}.json"), true);
+        try { File.Delete(BakOf); } catch (IOException) { }
     }
 }
