@@ -11,8 +11,29 @@ PopupWindow {
     panelHeight: 12 + 9 + 32 * ((sm.canLock ? 1 : 0) + (sm.canLogout ? 1 : 0) + (sm.canSuspend ? 1 : 0) + (sm.canReboot ? 1 : 0) + (sm.canShutdown ? 1 : 0))
     radius: Theme.rMd
     signal actionTaken()
+    // true when it was closed with Esc: only then does the popup that opened it take the focus back (closed by
+    // a click on another window, re-activating the parent stole the focus from that window)
+    property bool returnFocus: false
+    // called from the onClosed of the popup that opened it (owner): Esc gives it the focus back; a click inside
+    // the owner leaves it open (it is active again by then); a click on anything else closes it as well
+    function giveBack(owner) {
+        if (!owner.shown)
+            return
+        if (returnFocus) {
+            owner.requestActivate()
+            return
+        }
+        _owner = owner
+        ownerCheck.restart()
+    }
+    property var _owner: null
+    property Timer ownerCheck: Timer {
+        interval: 150
+        onTriggered: if (menu._owner && menu._owner.shown && !menu._owner.active) menu._owner.close()
+    }
 
     function openAt(rightX, edgeY, above) {
+        returnFocus = false
         posX = Math.round(rightX - panelWidth)
         posY = Math.round(above ? edgeY - panelHeight : edgeY)
         open()
@@ -35,14 +56,14 @@ PopupWindow {
     FocusScope {
         anchors.fill: parent
         focus: true
-        Keys.onEscapePressed: menu.close()
+        Keys.onEscapePressed: { menu.returnFocus = true; menu.close() }
         Column {
             id: col
             y: 6
             width: parent.width
             MenuItem { text: "잠금"; glyph: "lock"; visible: sm.canLock; onTriggered: menu.run("lock") }
             MenuItem { text: "로그아웃"; glyph: "log-out"; visible: sm.canLogout; onTriggered: menu.run("logout") }
-            MenuItem { separator: true }
+            MenuItem { separator: true; visible: (sm.canLock || sm.canLogout) && (sm.canSuspend || sm.canReboot || sm.canShutdown) }
             MenuItem { text: "절전"; glyph: "moon"; visible: sm.canSuspend; onTriggered: menu.run("sleep") }
             MenuItem { text: "다시 시작"; glyph: "rotate-cw"; visible: sm.canReboot; onTriggered: menu.run("reboot") }
             MenuItem { text: "시스템 종료"; glyph: "power"; visible: sm.canShutdown; onTriggered: menu.run("shutdown") }

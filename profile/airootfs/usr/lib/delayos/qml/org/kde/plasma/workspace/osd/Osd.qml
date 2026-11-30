@@ -20,7 +20,8 @@ PlasmaCore.Dialog {
     property bool showingProgress: false
     property bool animateOpacity: false
 
-    readonly property int percent: showingProgress ? Math.round(Number(osdValue) / Math.max(1, osdMaxValue) * 100) : 0
+    // osdValue is already a percent; osdMaxValue is 100, or 150 with "raise maximum volume" (100 % showed as 67 %)
+    readonly property int percent: showingProgress ? Math.round(Number(osdValue)) : 0
     readonly property string title: {
         if (!showingProgress)
             return String(osdValue ?? "")
@@ -76,7 +77,7 @@ PlasmaCore.Dialog {
                 width: 36
                 height: 36
                 radius: Theme.rSm
-                color: Qt.rgba(1, 1, 1, 0.10)
+                color: Theme.buttonBg
                 Kirigami.Icon {
                     anchors.centerIn: parent
                     width: 20
@@ -109,9 +110,9 @@ PlasmaCore.Dialog {
                     width: parent.width
                     height: 4
                     radius: 2
-                    color: Qt.rgba(1, 1, 1, 0.14)
+                    color: Theme.dark ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(0, 0, 0, 0.10)
                     Rectangle {
-                        width: parent.width * Math.min(1, osd.percent / 100)
+                        width: parent.width * Math.min(1, osd.percent / Math.max(1, osd.osdMaxValue))
                         height: parent.height
                         radius: 2
                         color: osd.percent > 100 ? "#E8BC6A" : Theme.accent
@@ -134,8 +135,8 @@ PlasmaCore.Dialog {
         // island motion (§0.4): from 0.6 width, fade in, ~4 % overshoot
         ParallelAnimation {
             id: islandIn
-            NumberAnimation { target: hs; property: "xScale"; from: 0.6; to: 1; duration: 240; easing.type: Easing.OutBack; easing.overshoot: 0.9 }
-            NumberAnimation { target: frame; property: "opacity"; from: 0; to: 1; duration: 180; easing.type: Easing.OutCubic }
+            NumberAnimation { target: hs; property: "xScale"; from: 0.6; to: 1; duration: Theme.ms(240); easing.type: Easing.OutBack; easing.overshoot: 0.9 }
+            NumberAnimation { target: frame; property: "opacity"; from: 0; to: 1; duration: Theme.ms(180); easing.type: Easing.OutCubic }
         }
     }
 }

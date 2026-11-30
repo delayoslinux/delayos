@@ -273,6 +273,7 @@ PopupWindow {
         property string glyph
         signal moved(real v)            // backend write: at most one per 30 ms, the last value always
         signal glyphClicked()
+        property bool glyphButton: false  // the glyph at the left end is a button (소리: mute) wherever the fill is
         signal titleClicked()
         width: 322
         height: 75
@@ -370,7 +371,8 @@ PopupWindow {
                 preventStealing: true
                 property bool glyphPress: false
                 onPressed: mouse => {
-                    glyphPress = mouse.x < 28 && sc.shown * width <= 28
+                    // before: only while the fill was under 28 px, so a click on the speaker at normal volume set ~3 %
+                    glyphPress = mouse.x < 28 && (sc.glyphButton || sc.shown * width <= 28)
                     if (glyphPress) { sc.glyphClicked(); return }
                     sc.forceActiveFocus()
                     sc.setLocal(mouse.x / width)
@@ -589,6 +591,7 @@ PopupWindow {
                     cc.sink.volume = Math.round(v * cc.normalVolume)
                     if (cc.sink.muted && v > 0) cc.sink.muted = false
                 }
+                glyphButton: true
                 onGlyphClicked: if (cc.sink) cc.sink.muted = !cc.sink.muted
                 onTitleClicked: soundList.expanded = !soundList.expanded
             }
@@ -687,7 +690,7 @@ PopupWindow {
                             width: 30
                             height: 26
                             radius: Theme.rSm
-                            color: current ? Theme.accent : (chipMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(1, 1, 1, 0.08))
+                            color: current ? Theme.accent : (chipMouse.containsMouse ? Theme.pressed : Theme.buttonBg)
                             Text {
                                 anchors.centerIn: parent
                                 text: index + 1
@@ -714,7 +717,7 @@ PopupWindow {
                         width: 26
                         height: 26
                         radius: Theme.rSm
-                        color: plusMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.10) : "transparent"
+                        color: plusMouse.containsMouse ? Theme.hoverStrong : "transparent"
                         Glyph { anchors.centerIn: parent; name: "plus"; size: 16; color: Theme.text2 }
                         MouseArea {
                             id: plusMouse
@@ -899,6 +902,6 @@ PopupWindow {
         id: powerMenu
         onActionTaken: cc.close()
         onAboutToShow: cc.autoClose = false
-        onClosed: { cc.autoClose = true; cc.requestActivate() }
+        onClosed: { cc.autoClose = true; giveBack(cc) }
     }
 }

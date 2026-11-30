@@ -15,14 +15,22 @@ PopupWindow {
 
     property string tab: "clipboard"
     property int clipCurrent: 0
+    onClipCurrentChanged: if (clipList) clipList.positionViewAtIndex(clipCurrent, ListView.Contain)   // keys move off screen otherwise
 
     onAboutToShow: {
         clipCurrent = 0
         emojiSearch.text = ""
         emojiCat = recentModel.count > 0 ? "recent" : "smileys"
     }
-    onShownChanged: if (shown && tab === "emoji") emojiSearch.forceActiveFocus()
-    onTabChanged: if (shown && tab === "emoji") emojiSearch.forceActiveFocus()
+    // the hidden emoji field keeps the key focus once it had it: Enter then pasted an emoji and Delete
+    // edited that field instead of acting on the selected clip
+    function focusTab() {
+        if (tab === "emoji") { emojiSearch.forceActiveFocus(); return }
+        emojiSearch.focus = false       // else the scope hands the focus straight back to it
+        keyScope.forceActiveFocus()
+    }
+    onShownChanged: if (shown) focusTab()
+    onTabChanged: if (shown) focusTab()
 
     Clipper { id: clipper }
 
@@ -31,7 +39,7 @@ PopupWindow {
 
     Emoji.EmojiModel { id: emojiModel }
     Emoji.RecentEmojiModel { id: recentModel }
-    Emoji.SearchModelFilter { id: searchModel; sourceModel: emojiModel; search: emojiSearch.text }
+    Emoji.SearchModelFilter { id: searchModel; sourceModel: emojiModel; search: emojiSearch.displayText }
     // tab -> plasma-emojier categories (Unicode groups)
     readonly property var emojiTabs: [
         { id: "recent",  glyph: "clock",     title: "최근 사용",       cats: [] },
@@ -60,6 +68,7 @@ PopupWindow {
     }
 
     FocusScope {
+        id: keyScope
         anchors.fill: parent
         focus: true
         Keys.onEscapePressed: panel.close()
@@ -73,7 +82,10 @@ PopupWindow {
                 event.accepted = true
             } else if (event.key === Qt.Key_Delete) {
                 const item = clipList.itemAtIndex(panel.clipCurrent)
-                if (item) history.remove(item.uuid)
+                if (item) {
+                    history.remove(item.uuid)
+                    Qt.callLater(() => panel.clipCurrent = Math.max(0, Math.min(panel.clipCurrent, history.count - 1)))
+                }
                 event.accepted = true
             }
         }
@@ -91,7 +103,7 @@ PopupWindow {
                     width: tabRow.implicitWidth + 20
                     height: 30
                     radius: Theme.rSm
-                    color: active ? Qt.rgba(1, 1, 1, Theme.dark ? 0.10 : 0.6) : (tabMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.05) : "transparent")
+                    color: active ? Qt.rgba(1, 1, 1, Theme.dark ? 0.10 : 0.6) : (tabMouse.containsMouse ? Theme.hover : "transparent")
                     Row {
                         id: tabRow
                         anchors.centerIn: parent
@@ -143,7 +155,7 @@ PopupWindow {
                 width: clearText.implicitWidth + 16
                 height: 24
                 radius: Theme.rSm
-                color: clearMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, 0.10)
+                color: clearMouse.containsMouse ? Theme.pressed : Theme.buttonBg
                 visible: history.count > 0
                 Text {
                     id: clearText
@@ -272,7 +284,7 @@ PopupWindow {
                 id: catRow
                 y: 40
                 width: parent.width
-                visible: emojiSearch.text === ""
+                visible: emojiSearch.displayText === ""
                 Repeater {
                     model: panel.emojiTabs
                     delegate: Rectangle {
@@ -280,7 +292,7 @@ PopupWindow {
                         width: catRow.width / 9
                         height: 30
                         radius: Theme.rSm
-                        color: panel.emojiCat === modelData.id ? Qt.rgba(1, 1, 1, 0.10) : (cMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.05) : "transparent")
+                        color: panel.emojiCat === modelData.id ? Theme.buttonBg : (cMouse.containsMouse ? Theme.hover : "transparent")
                         Glyph {
                             anchors.centerIn: parent
                             name: parent.modelData.glyph
@@ -301,8 +313,8 @@ PopupWindow {
             }
             Text {
                 id: sectionTitle
-                y: emojiSearch.text === "" ? 78 : 42
-                text: emojiSearch.text !== "" ? "검색 결과" : panel.emojiTab.title
+                y: emojiSearch.displayText === "" ? 78 : 42
+                text: emojiSearch.displayText !== "" ? "검색 결과" : panel.emojiTab.title
                 font.family: Theme.font
                 font.pixelSize: 12
                 font.weight: Font.DemiBold
@@ -317,15 +329,15 @@ PopupWindow {
                 cellHeight: 36
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
-                model: emojiSearch.text !== "" ? searchModel
+                model: emojiSearch.displayText !== "" ? searchModel
                      : panel.emojiCat === "recent" ? recentModel : catA
                 function pickFirst() { const it = itemAtIndex(0); if (it) panel.pickEmoji(it.emoji, it.desc) }
-                footer: panel.emojiTab.cats.length > 1 && emojiSearch.text === "" ? secondCat : null
+                footer: panel.emojiTab.cats.length > 1 && emojiSearch.displayText === "" ? secondCat : null
                 delegate: EmojiCell {}
                 Text {
                     anchors.centerIn: parent
                     visible: emojiGrid.count === 0
-                    text: panel.emojiCat === "recent" && emojiSearch.text === "" ? "최근 사용한 이모지가 없습니다." : "결과 없음"
+                    text: panel.emojiCat === "recent" && emojiSearch.displayText === "" ? "최근 사용한 이모지가 없습니다." : "결과 없음"
                     font.family: Theme.font
                     font.pixelSize: 12
                     color: Theme.text2
@@ -367,7 +379,7 @@ PopupWindow {
             width: 32
             height: 32
             radius: Theme.rSm
-            color: Qt.rgba(1, 1, 1, 0.10)
+            color: Theme.hoverStrong
             visible: eMouse.containsMouse
         }
         Text {

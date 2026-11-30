@@ -23,7 +23,7 @@ Item {
         x: 10
         width: parent.width - 20
         height: 1
-        color: Qt.rgba(1, 1, 1, Theme.dark ? 0.08 : 0.5)
+        color: Theme.dark ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.08)
     }
     Rectangle {
         visible: !item.separator
@@ -31,7 +31,7 @@ Item {
         anchors.leftMargin: 4
         anchors.rightMargin: 4
         radius: Theme.rSm
-        color: Qt.rgba(1, 1, 1, Theme.dark ? 0.08 : 0.6)
+        color: Theme.hoverStrong
         // hover highlight: on in the frame after the pointer arrives, fades out when it leaves
         opacity: item.highlighted ? 1 : 0
         Behavior on opacity { id: hl; NumberAnimation { duration: hl.targetValue > 0 ? 0 : Theme.fastMs; easing.type: Easing.OutCubic } }

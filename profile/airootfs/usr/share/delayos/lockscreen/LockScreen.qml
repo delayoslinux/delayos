@@ -88,6 +88,9 @@ Item {
         } else {
             pw.text = ""
             failed = false
+            // the hidden password field must not keep the key focus: the next key has to reach Keys.onPressed
+            // below, which shows the login part again (after the 30 s idle hide the keyboard woke nothing)
+            root.forceActiveFocus()
         }
     }
     onNotificationChanged: if (notification) info = ko(notification)

@@ -54,8 +54,21 @@ PlasmoidItem {
     // 방해 금지). Without it the banner kept showing until plasmashell restarted. The value must be in KConfig's
     // date format ("2100,1,1,0,0,0"); an ISO date is not read as a date (Focus stays off).
     readonly property bool dndOn: {
+        root._dndTick       // new Date() alone never re-evaluates: Focus with an end time stayed on after it
         const until = notifSettings.notificationsInhibitedUntil
         return (!isNaN(until) && until > new Date()) || notifSettings.notificationsInhibitedByApplication
+    }
+    property int _dndTick: 0
+    Timer {     // fires when Focus is due to end (in steps of at most ~24 days, the longest Timer interval)
+        readonly property real left: {
+            root._dndTick
+            const until = notifSettings.notificationsInhibitedUntil
+            return isNaN(until) ? -1 : until - Date.now()
+        }
+        running: left > 0
+        repeat: true
+        interval: Math.min(Math.max(left + 250, 250), 2000000000)
+        onTriggered: root._dndTick++
     }
     function toggleDnd() {
         if (dndOn) {

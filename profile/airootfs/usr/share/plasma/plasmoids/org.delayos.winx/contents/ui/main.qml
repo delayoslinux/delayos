@@ -20,7 +20,7 @@ PlasmoidItem {
     function place() {
         const g = geo.r, menu = lazy.get()
         menu.posX = Math.round(g.x + (g.width - menu.panelWidth) / 2)
-        menu.posY = Math.round(g.y + g.height - Metrics.dockTop - 17 - menu.panelHeight)
+        menu.posY = Math.max(g.y + Metrics.topBarHeight + 6, Math.round(g.y + g.height - Metrics.dockTop - 17 - menu.panelHeight))
         return menu
     }
     function toggle() { place().toggle() }
@@ -97,7 +97,7 @@ PlasmoidItem {
                 id: powerMenu
                 onActionTaken: menu.close()
                 onAboutToShow: menu.autoClose = false
-                onClosed: { menu.autoClose = true; menu.requestActivate() }
+                onClosed: { menu.autoClose = true; giveBack(menu) }
             }
         }
     }

@@ -64,7 +64,7 @@ Rectangle {
         width: chipText.implicitWidth + 12
         height: chipText.implicitHeight + 4
         radius: Theme.rXs
-        color: Qt.rgba(1, 1, 1, 0.10)
+        color: Theme.buttonBg
         Text {
             id: chipText
             anchors.centerIn: parent

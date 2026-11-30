@@ -16,4 +16,9 @@ DBus.SignalWatcher {
         if (String(target) === "perfmode" && /^(normal|gaming|saver|minimal)$/.test(m) && Theme.perfMode !== m)
             Theme.perfMode = m
     }
+    // the same signal carries every "delay-shell toggle|show|hide": without handlers each one logged
+    // "No signal handler for dbusToggle" in the journal
+    function dbusToggle(target) {}
+    function dbusShow(target) {}
+    function dbusHide(target) {}
 }

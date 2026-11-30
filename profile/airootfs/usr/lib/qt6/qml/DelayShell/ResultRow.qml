@@ -20,7 +20,7 @@ Rectangle {
     radius: Theme.rMd
     // (hover is a plain colour change: rows are rebuilt on every key in the search, an extra layer per row
     // cost key -> frame time)
-    color: selected ? Theme.accentSoft : (mouse.containsMouse ? Qt.rgba(1, 1, 1, 0.05) : "transparent")
+    color: selected ? Theme.accentSoft : (mouse.containsMouse ? Theme.hover : "transparent")
 
     Item {
         id: tile

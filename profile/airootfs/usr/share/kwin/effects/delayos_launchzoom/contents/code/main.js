@@ -21,7 +21,7 @@ class LaunchZoom {
     }
 
     loadConfig() {
-        this.duration = animationTime(effect.readConfig("Duration", 800));
+        this.baseDuration = effect.readConfig("Duration", 800);
         this.dockStrip = effect.readConfig("DockStrip", 80);   // px at the bottom edge where the dock lives
     }
 
@@ -34,11 +34,17 @@ class LaunchZoom {
     windowAdded(w) {
         // cheapest tests first: every popup, menu and tooltip of the shell also arrives here (each property
         // read is a call into KWin), and those are never normal windows
-        if (this.duration <= 0 || !w.normalWindow) return;
+        if (!w.normalWindow) return;
+        // per window, not cached in loadConfig: 게이밍 / 최소 mode change the animation speed (to 0) at run time
+        const duration = animationTime(this.baseDuration);
+        if (duration <= 0) return;
         if (effects.hasActiveFullScreenEffect || !LaunchZoom.isAppWindow(w) || !w.visible) return;
         if (effect.isGrabbed(w, Effect.WindowAddedGrabRole)) return;
         const c = effects.cursorPos;
-        const area = effects.clientArea(KWin.FullScreenArea, w.screen, effects.currentDesktop);
+        // KWin 6 scripted effects have no effects.clientArea() (TypeError on every app window, so the zoom
+        // never ran): the window's output geometry is the same full-screen area
+        const scr = w.screen;
+        const area = scr && scr.geometry ? scr.geometry : effects.virtualScreenGeometry;
         if (c.y < area.y + area.height - this.dockStrip || c.x < area.x || c.x > area.x + area.width) return;
         const g = w.geometry;
         const dx = c.x - (g.x + g.width / 2), dy = c.y - (g.y + g.height / 2);
@@ -46,7 +52,7 @@ class LaunchZoom {
         w.launchZoom = animate({
             window: w,
             curve: QEasingCurve.OutCubic,
-            duration: this.duration,
+            duration: duration,
             animations: [
                 { type: Effect.Scale, from: 0.2, to: 1.0 },
                 { type: Effect.Translation, from: { value1: dx, value2: dy }, to: { value1: 0, value2: 0 } },

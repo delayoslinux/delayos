@@ -60,10 +60,10 @@ PlasmoidItem {
     // flat list of {name, icon, row} rebuilt when shown; the filter runs on it (no extra models)
     property var all: []
     function rebuild() {
-        if (!apps) {
+        // fetched on every show: after an app install the RootModel replaces its child model and a kept one is empty
+        if (!apps)
             rootModel.refresh()
-            apps = rootModel.modelForRow(0)
-        }
+        apps = rootModel.modelForRow(0)
         if (!apps) return
         let list = []
         for (let i = 0; i < apps.count; i++) {
@@ -74,7 +74,7 @@ PlasmoidItem {
         all = list
     }
     readonly property var shown: {
-        const q = search.text.trim().toLowerCase()
+        const q = search.displayText.trim().toLowerCase()      // with the composing Hangul syllable
         return q ? all.filter(a => a.name.toLowerCase().indexOf(q) >= 0) : all
     }
     function launch(row) {
@@ -120,7 +120,7 @@ PlasmoidItem {
                 Row {
                     anchors.centerIn: parent
                     spacing: 6
-                    visible: search.text === ""
+                    visible: search.displayText === ""
                     Glyph { name: "search"; size: 13; color: Theme.text3; anchors.verticalCenter: parent.verticalCenter }
                     Text { text: "검색"; font.family: Theme.font; font.pixelSize: 12; color: Theme.text3 }
                 }
@@ -142,9 +142,19 @@ PlasmoidItem {
                 }
             }
 
+            Text {      // empty state: the filter matched nothing
+                visible: root.shown.length === 0 && search.displayText.trim() !== ""
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: Math.round(parent.height * 160 / 1080) + 40
+                text: "검색 결과가 없습니다"
+                font.family: Theme.font
+                font.pixelSize: 14
+                color: Qt.rgba(1, 1, 1, 0.7)
+            }
             GridView {
                 id: grid
-                readonly property int cols: 7
+                // 7 columns as in the spec; fewer when the screen is narrower (1080p at 200 % is 960 px)
+                readonly property int cols: Math.max(3, Math.min(7, Math.floor((parent.width - 40) / 149)))
                 width: cols * 149
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: Math.round(parent.height * 160 / 1080) - 10

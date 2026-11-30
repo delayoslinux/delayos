@@ -13,7 +13,7 @@ PopupWindow {
     readonly property int shownCount: Math.min(list.count, 8)
     radius: Theme.rPopup
 
-    readonly property string q: field.text
+    readonly property string q: field.input.displayText   // includes the Hangul syllable being composed
     readonly property bool isCommand: q.startsWith(">")
     readonly property string command: isCommand ? q.substring(1).trim() : ""
     property int current: 0
@@ -77,7 +77,7 @@ PopupWindow {
     SearchModel {
         id: sm
         query: !bar.isCommand ? bar.q : ""
-        maxRows: 8
+        maxRows: 7           // + the web row = 8, the most the bar shows (shownCount): with 8 the web row was cut off
         onRowsChanged: bar.current = 0
         onDone: bar.close()
     }

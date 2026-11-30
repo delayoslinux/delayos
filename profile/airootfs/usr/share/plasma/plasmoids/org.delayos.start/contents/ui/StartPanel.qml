@@ -13,7 +13,8 @@ PopupWindow {
     panelHeight: 628
     radius: Theme.rPopup
 
-    readonly property bool searching: search.text.trim().length > 0
+    // displayText: with the Hangul input method the syllable being composed (preedit) is not in text yet
+    readonly property bool searching: search.input.displayText.trim().length > 0
     readonly property int side: 23     // (640 - 594) / 2
 
     onAboutToShow: {
@@ -73,7 +74,7 @@ PopupWindow {
     // ---------------------------------------------------------------- search model
     SearchModel {
         id: sm
-        query: panel.searching ? search.text : ""
+        query: panel.searching ? search.input.displayText : ""
         maxRows: 6           // + the web row = 7 rows of 60 px: what fits between the heading and the user row
                              // (with 7 + 1 the last row lay over the user row)
         onRowsChanged: results.currentIndex = 0
@@ -123,7 +124,7 @@ PopupWindow {
                 width: chipRow.implicitWidth + 22
                 height: 26
                 radius: 13
-                color: chipMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(1, 1, 1, Theme.dark ? 0.12 : 0.6)
+                color: chipMouse.containsMouse ? Qt.rgba(1, 1, 1, Theme.dark ? 0.18 : 0.9) : Qt.rgba(1, 1, 1, Theme.dark ? 0.12 : 0.6)
                 Row {
                     id: chipRow
                     anchors.centerIn: parent
@@ -233,7 +234,7 @@ PopupWindow {
                     width: 293
                     height: 52
                     radius: Theme.rSm
-                    color: recMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
+                    color: recMouse.containsMouse ? Theme.hoverStrong : "transparent"
                     Kirigami.Icon {
                         id: recIcon
                         x: 10
@@ -383,7 +384,7 @@ PopupWindow {
                 width: 32
                 height: 32
                 radius: Theme.rSm
-                color: powerMouse.containsMouse || powerMenu.visible ? Qt.rgba(1, 1, 1, 0.10) : "transparent"
+                color: powerMouse.containsMouse || powerMenu.visible ? Theme.hoverStrong : "transparent"
                 Glyph { anchors.centerIn: parent; name: "power"; size: 16 }
                 MouseArea {
                     id: powerMouse
@@ -403,6 +404,6 @@ PopupWindow {
         onActionTaken: panel.close()
         // keep Start open while its own menu is up
         onAboutToShow: panel.autoClose = false
-        onClosed: { panel.autoClose = true; panel.requestActivate() }
+        onClosed: { panel.autoClose = true; giveBack(panel) }
     }
 }

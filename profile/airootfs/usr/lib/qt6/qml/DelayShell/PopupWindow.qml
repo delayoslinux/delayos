@@ -19,6 +19,8 @@ PlasmaCore.Dialog {
     property color rimColor: Theme.rim
     property bool themeFrame: true
     property bool takeFocus: true
+    // pointer input without taking keyboard focus (the notification banner: hover pauses it, a click opens it)
+    property bool acceptInput: takeFocus
     // "pop" (0.4 Motion), "island" (banner/OSD), "slide" (clipboard/emoji), "fade" (all apps)
     property string animation: "pop"
     property bool autoClose: takeFocus
@@ -41,7 +43,7 @@ PlasmaCore.Dialog {
     flags: Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | ((takeFocus && !_warming) ? 0 : Qt.WindowDoesNotAcceptFocus)
     location: PlasmaCore.Types.Floating
     hideOnWindowDeactivate: autoClose && !_warming
-    outputOnly: !takeFocus || _warming
+    outputOnly: !acceptInput || _warming
     backgroundHints: (themeFrame && !_warming) ? PlasmaCore.Dialog.StandardBackground : PlasmaCore.Dialog.NoBackground
     visible: false
     x: posX

@@ -29,7 +29,8 @@ PlasmoidItem {
         const g = geo.r, panel = lazy.get()
         panel.posX = Math.round(g.x + (g.width - panel.panelWidth) / 2)
         // bottom edge 22 px above the dock top
-        panel.posY = Math.round(g.y + g.height - Metrics.dockTop - 22 - panel.panelHeight)
+        // on short screens (1280x800 at 125 %: 640 px) it would go off the top or over the top bar: keep it below the bar
+        panel.posY = Math.max(g.y + Metrics.topBarHeight + 6, Math.round(g.y + g.height - Metrics.dockTop - 22 - panel.panelHeight))
         return panel
     }
     function toggle() { place().toggle() }

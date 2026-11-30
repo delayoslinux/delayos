@@ -18,6 +18,7 @@ PopupWindow {
     rimColor: Qt.rgba(1, 1, 1, Theme.dark ? 0.14 : 0.5)
     animation: "island"
     takeFocus: false
+    acceptInput: true                    // hover pauses the 5 s timer, a click runs the default action
     windowType: PlasmaCore.Dialog.Notification
     // layer-shell surface: KWin would otherwise keep a notification below the top bar's strut
     LayerShell.Window.anchors: LayerShell.Window.AnchorTop
@@ -132,8 +133,15 @@ PopupWindow {
         TapHandler {
             onTapped: {
                 const r = island.rowOf(island.currentId)
-                if (r >= 0)
-                    popups.invokeDefaultAction(popups.index(r, 0), NotificationManager.Notifications.Close)
+                if (r < 0)
+                    return
+                const idx = popups.index(r, 0)
+                // with a default action the app opens; without one the click puts it away (into the Control
+                // Center list) instead of doing nothing
+                if (popups.data(idx, NotificationManager.Notifications.HasDefaultActionRole))
+                    popups.invokeDefaultAction(idx, NotificationManager.Notifications.Close)
+                else
+                    popups.expire(idx)
             }
         }
         Rectangle {
@@ -143,7 +151,7 @@ PopupWindow {
             width: 36
             height: 36
             radius: Theme.rSm
-            color: Qt.rgba(1, 1, 1, 0.10)
+            color: Theme.buttonBg
             Kirigami.Icon {
                 anchors.centerIn: parent
                 width: 22
@@ -204,7 +212,7 @@ PopupWindow {
             width: Math.max(22, badgeText.implicitWidth + 10)
             height: 16
             radius: 8
-            color: Qt.rgba(1, 1, 1, 0.16)
+            color: Theme.dark ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(0, 0, 0, 0.10)
             Text {
                 id: badgeText
                 anchors.centerIn: parent

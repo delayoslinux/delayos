@@ -108,7 +108,7 @@ PopupWindow {
                         width: 22
                         height: 22
                         radius: Theme.rSm
-                        color: navMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.10) : "transparent"
+                        color: navMouse.containsMouse ? Theme.hoverStrong : "transparent"
                         Glyph { anchors.centerIn: parent; name: parent.modelData.g; size: 14; color: Theme.text2 }
                         MouseArea { id: navMouse; anchors.fill: parent; hoverEnabled: true; onClicked: cal.shift(parent.modelData.d) }
                     }
@@ -146,7 +146,7 @@ PopupWindow {
                         height: 28
                         radius: 14
                         color: parent.modelData.isToday ? Theme.accent
-                             : (dayMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.10) : "transparent")
+                             : (dayMouse.containsMouse ? Theme.hoverStrong : "transparent")
                     }
                     Text {
                         anchors.centerIn: parent
@@ -162,7 +162,16 @@ PopupWindow {
             }
         }
         WheelHandler {
-            onWheel: event => cal.shift(event.angleDelta.y > 0 ? -1 : 1)
+            // a notch (120) is a month; touchpads send many small deltas, and sideways scrolling (y = 0) is not a month
+            property real acc: 0
+            onWheel: event => {
+                if (event.angleDelta.y === 0) return
+                acc += event.angleDelta.y
+                while (Math.abs(acc) >= 120) {
+                    cal.shift(acc > 0 ? -1 : 1)
+                    acc -= acc > 0 ? 120 : -120
+                }
+            }
         }
     }
 }

@@ -38,6 +38,17 @@ PlasmaCore.Dialog {
         requestActivate()
     }
     function close() { visible = false }
+    // the menu acts on a row number: when windows come or go, or the order changes, while it is open that row is
+    // another app (창 닫기 closed the wrong window). Close it instead of acting on a stale row.
+    property Connections _rowWatch: Connections {     // (a property: the Dialog's default property is mainItem)
+        target: tasksModel
+        enabled: dlg.visible
+        function onRowsInserted() { dlg.close() }
+        function onRowsRemoved() { dlg.close() }
+        function onRowsMoved() { dlg.close() }
+        function onModelReset() { dlg.close() }
+        function onLayoutChanged() { dlg.close() }
+    }
 
     property Exec sh: Exec {}
 
@@ -49,6 +60,7 @@ PlasmaCore.Dialog {
     mainItem: Item {
         width: 242
         height: col.implicitHeight + 8
+        focus: true          // else Esc never reaches it
         Keys.onEscapePressed: dlg.close()
 
         Rectangle {

@@ -285,7 +285,11 @@ enter() {
 TIER=high; [[ -r /run/delay/hwtier ]] && read -r TIER < /run/delay/hwtier
 
 case "${1:-get}" in
-  get) get ;;
+  get)
+    # a "set" still in progress has not written the new mode yet: answering now gave the old one, and the
+    # Control Center chip reopened in that moment switched back to it (shared lock: gets do not wait on each other)
+    exec 9>> "${XDG_RUNTIME_DIR:-/tmp}/delay-perfmode.lock"; flock -s -w 15 9
+    get ;;
   set)
     m=${2:-}
     case $m in normal|gaming|saver|minimal) ;; *) echo "usage: $0 set normal|gaming|saver|minimal" >&2; exit 2 ;; esac
