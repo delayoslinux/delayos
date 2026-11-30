@@ -1,0 +1,22 @@
+[Unit]
+Description=DelayOS firewall (inbound: this PC's home network and game ports only)
+Documentation=file:///usr/lib/delayos/firewall.nft
+DefaultDependencies=no
+Wants=network-pre.target
+Before=network-pre.target shutdown.target
+After=systemd-modules-load.service local-fs.target
+Conflicts=shutdown.target
+ConditionKernelCommandLine=!delay.firewall=off
+ConditionPathExists=/usr/bin/nft
+# another firewall chosen by the owner: that one decides (links made by "systemctl enable")
+ConditionPathExists=!/etc/systemd/system/multi-user.target.wants/firewalld.service
+ConditionPathExists=!/etc/systemd/system/multi-user.target.wants/ufw.service
+ConditionPathExists=!/etc/systemd/system/multi-user.target.wants/nftables.service
+ConditionPathExists=!/etc/systemd/system/sysinit.target.wants/nftables.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/nft -f /usr/lib/delayos/firewall.nft
+ExecReload=/usr/bin/nft -f /usr/lib/delayos/firewall.nft
+ExecStop=-/usr/bin/nft delete table inet delay_fw
