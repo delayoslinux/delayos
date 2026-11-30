@@ -618,6 +618,23 @@ fi
 # /root/customize_airootfs.sh in the image chroot exactly there (and removes the script). The files
 # are generated, they belong to no package and are never in the repository; on installed systems
 # the pacman hook 70-delay-pycache.hook rebuilds them after updates.
+#
+# Clock epoch (docs/bughunt/area-d.md, 2nd pass): systemd moves the clock forward to the mtime of
+# /usr/lib/clock-epoch at every boot (a PC with a dead RTC battery then starts near the right date).
+# mkarchiso sets that mtime to SOURCE_DATE_EPOCH, which is a label of the build (ISO version, file
+# dates), often a round date and, for 2026.12.01, nine hours AFTER the real build: every start of that
+# ISO and of systems installed from it began in the future ("Time jumped backwards", shadow.timer
+# "timestamp in the future"; offline it stayed there). The same script therefore sets the mtime to the
+# real time of the build, which is never in the future. Nothing else reads it, so everything else is
+# as reproducible as before; for a bit-identical rebuild give the first build's value as
+# DELAYOS_CLOCK_EPOCH=<seconds> (used as it is unless it is later than now).
+CLOCK_NOW=$(date +%s)
+CLOCK_EPOCH=${DELAYOS_CLOCK_EPOCH:-$CLOCK_NOW}
+[[ $CLOCK_EPOCH =~ ^[0-9]+$ ]] || die "DELAYOS_CLOCK_EPOCH must be seconds since 1970 (got '$CLOCK_EPOCH')"
+if (( CLOCK_EPOCH > CLOCK_NOW )); then warn "DELAYOS_CLOCK_EPOCH is in the future: using the real time"; CLOCK_EPOCH=$CLOCK_NOW; fi
+if [[ ${SOURCE_DATE_EPOCH:-} =~ ^[0-9]+$ ]] && (( SOURCE_DATE_EPOCH > CLOCK_NOW + 300 )); then
+  warn "SOURCE_DATE_EPOCH ($(date -u -d "@$SOURCE_DATE_EPOCH" '+%F %R') UTC) is later than now ($(date -u -d "@$CLOCK_NOW" '+%F %R') UTC): the ISO version and file dates carry it, the clock epoch does not"
+fi
 if grep -q 'customize_airootfs.sh' "$(command -v mkarchiso)"; then
   install -d -m750 "$PROFILE/airootfs/root"
   cat > "$PROFILE/airootfs/root/customize_airootfs.sh" <<'CUSTOMIZE'
@@ -626,8 +643,10 @@ if [ -f /usr/share/delayos/apps/common/delay-cache-build ]; then
   /bin/sh /usr/share/delayos/apps/common/delay-cache-build
   echo "delay-cache-build: $(find /usr/share/delayos /usr/lib/qt6/qml/DelayUI /usr/lib/qt6/qml/DelayShell /usr/share/plasma/plasmoids -name '*.qmlc' 2>/dev/null | wc -l) .qmlc files"
 fi
+touch -m -d @__DELAY_CLOCK_EPOCH__ /usr/lib/clock-epoch && echo "clock epoch: $(date -u -r /usr/lib/clock-epoch '+%F %T') UTC"
 exit 0
 CUSTOMIZE
+  sed -i "s/@__DELAY_CLOCK_EPOCH__/@$CLOCK_EPOCH/" "$PROFILE/airootfs/root/customize_airootfs.sh"
 else
   warn "this mkarchiso has no customize_airootfs.sh step any more: the QML cache is not prebuilt (apps compile their QML at first start)"
 fi
@@ -646,6 +665,12 @@ clean_archiso_tmp
 log "Building ISO (this takes a while)"
 # no -r: the package database of the image is needed below (clean_archiso_tmp removes the directory)
 mkarchiso -v -w "$WORK/archiso-tmp" -o "$OUT" "$PROFILE"
+# The clock epoch of the image must not be later than the build (CLOCK_EPOCH above). A mkarchiso that sets
+# it after the customize step, or has no such step, would bring the future date back without a word.
+ce=$(stat -c %Y "$WORK/archiso-tmp/x86_64/airootfs/usr/lib/clock-epoch" 2>/dev/null || echo 0)
+if (( ce > $(date +%s) )); then
+  die "the image's /usr/lib/clock-epoch ($(date -u -d "@$ce" '+%F %R') UTC) is in the future: build with SOURCE_DATE_EPOCH not later than now"
+fi
 
 # never a personal ISO (tools/make-personal-iso.sh: carries third-party software, not for publishing)
 ISO=$(ls -t "$OUT"/delayos-*.iso | grep -vi personal | head -1)

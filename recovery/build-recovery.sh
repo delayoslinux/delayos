@@ -98,6 +98,16 @@ for u in systemd-networkd.service systemd-networkd.socket systemd-resolved.servi
   ln -sf /dev/null "$S/$u"
 done
 
+# Clock epoch = the real time of the build, never SOURCE_DATE_EPOCH (build.sh has the reason): the recovery
+# environment has no time synchronisation, so a date in the future would stay for the whole session
+# (snapshot dates, log lines). DELAYOS_CLOCK_EPOCH=<seconds> for a bit-identical rebuild.
+ce_now=$(date +%s); ce=${DELAYOS_CLOCK_EPOCH:-$ce_now}
+if ! [[ $ce =~ ^[0-9]+$ ]] || (( ce > ce_now )); then ce=$ce_now; fi
+if grep -q 'customize_airootfs.sh' "$(command -v mkarchiso)" && [[ ! -e $P/airootfs/root/customize_airootfs.sh ]]; then
+  install -d -m750 "$P/airootfs/root"
+  printf '#!/bin/sh\ntouch -m -d @%s /usr/lib/clock-epoch\nexit 0\n' "$ce" > "$P/airootfs/root/customize_airootfs.sh"
+fi
+
 log "Building the recovery image (mkarchiso, netboot mode)"
 mkarchiso -v -m netboot -w "$WORK/work" -o "$WORK/out" "$P"
 
