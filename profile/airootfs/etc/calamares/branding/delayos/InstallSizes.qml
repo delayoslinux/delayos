@@ -5,7 +5,7 @@
 import QtQuick
 
 QtObject {
-    readonly property real fullGb: 0
-    readonly property real minimalGb: 0
-    readonly property string measuredOn: ""
+    readonly property real fullGb: 8.5
+    readonly property real minimalGb: 6.5
+    readonly property string measuredOn: "2026-11-30"
 }

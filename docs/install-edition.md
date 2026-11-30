@@ -11,7 +11,7 @@
 | Distrobox, Podman, Docker | 예 | 아니요 |
 | LibreOffice, GIMP, 큰 KDE 앱(Okular, Kate, KDE Connect, Filelight 등) | 예 | 아니요 |
 | 성능 모드 | 기본값(파일 없음) | `최소` (`/etc/delay/mode.conf`) |
-| 설치 직후 디스크 사용량 | MEASURED_FULL | MEASURED_MIN |
+| 설치 직후 디스크 사용량 | 8.5GiB | 6.5GiB |
 
 ## 어떻게 동작하나
 
@@ -47,10 +47,29 @@ MODE=minimal
 
 ## 측정
 
-MEASURED_NOTE
+VMware 테스트 VM(4 vCPU, 메모리 5GB, 디스크 40GB, 같은 ISO `delayos-2026.11.29`, 인터넷 연결됨)에 각각 설치하고, 첫 부팅 후 로그인해서 시작하기 창을 닫고 약 90초 뒤에 잰 값입니다.
+
+| | 추천 (전체) | 최소 |
+|---|---|---|
+| 디스크 사용량 (`df /`) | 8.5GiB (9.11GB) | 6.5GiB (6.94GB) |
+| 유휴 메모리 사용량 (`free -m` used) | 1134MiB | 1129MiB |
+| 설치된 패키지 수 | 1406 | 1097 |
+| 실패한 유닛 | 0 | 0 (이 ISO에서 `delay-hwtier.service` 가 실행 권한 오류로 실패했습니다. 추천 구성도 같은 ISO이므로 구성과 무관한 ISO의 문제이고, 나중 저장소 업데이트에서는 고쳐져 있었습니다) |
+| 설정, Store, 파일 탐색기 | 열림 | 열림 (Store 맨 위에 추천 구성 카드) |
+
+- 유휴 메모리는 거의 같습니다. 덜어낸 앱은 실행 중이 아니었기 때문입니다. 최소의 이득은 디스크와 성능 모드 쪽입니다.
+- 최소에서 제거된 패키지는 의존성 포함 150개(약 1.1GiB)이고, 나머지 차이(약 0.9GiB)는 매체 패키지(Wine, LibreOffice, GIMP 등)를 설치하지 않은 것입니다.
+- 최소 설치에서 Store의 "추천 구성 다시 설치"를 눌러 인증하면 `delay-edition restore` 가 돌아 패키지 약 290개를 다시 받아 설치하고(디스크 약 9.4GiB), `/var/lib/delay/edition` 이 `full` 이 되고 `/etc/delay/mode.conf` 가 지워지고 Store 카드가 사라졌습니다.
 
 크기를 바꿀 때는 `etc/calamares/branding/delayos/InstallSizes.qml` 의 `fullGb`, `minimalGb` 를 고칩니다.
 
 ## 확인하지 못한 것
 
-UNVERIFIED
+- 설치 화면은 라이브 세션에 `notesqml.qml` 등을 넣어 시험했습니다(`shellprocess_copyboot` 에 복사 한 줄을 임시로 추가). 새 ISO로 다시 만든 설치는 하지 않았습니다.
+- 위의 두 설치는 ISO가 만들어진 뒤에 올라간 `[delayos]` 저장소 패키지로 업그레이드되었습니다(설치 중 네트워크). 그래서 설치된 Store/`delay-sys-helper`/polkit 파일은 시험에서 따로 넣어 주었습니다. ISO에 이 변경이 들어간 뒤에는 필요 없습니다.
+- 추천 구성 복원의 Flatpak 대체 설치(google-chrome, bottles)는 코드만 있고 실행해 보지 못했습니다(시험은 그 코드를 넣기 전에 돌렸습니다). AUR의 winboot/winboat-bin은 복원되지 않습니다.
+- Secure Boot(MOK) 켠 부팅, 복구 파티션, 스냅샷 항목은 최소에서 따로 부팅해 보지 않았습니다. 보호 목록(`!` 줄)과 `pacman -Rs --print` 로 의존성만 확인했고, 설치된 최소 시스템에서 linux-delayos, grub, snapper, snap-pac, mokutil, sbsigntools, 플라즈마, fcitx5-hangul, flatpak, delayos-shell 이 남아 있고 부팅과 로그인이 됨을 확인했습니다.
+- 최소에서 `Waydroid`/Wine 앱을 쓰는 설정 쪽 페이지(앱 지원)는 열어 보지 않았습니다. 시작하기(Welcome) 마법사는 최소에서도 브라우저와 Windows/Android 지원 선택을 보여 줍니다(Welcome 담당과 맞출 부분).
+- 성능 모드 파일 형식(`MODE=minimal`)은 쉘 담당이 정한 것이 아니라 임시 합의입니다.
+- Windows 게임(숨은 Windows 파티션) 쪽은 최소에서도 그대로 선택할 수 있습니다(기본은 끔).
+- `profile/profiledef.sh` 에 `delay-edition` 실행 권한 줄을 넣었지만 같은 파일에 다른 담당의 커밋되지 않은 변경이 있어 커밋하지 않았습니다(`delay-postinstall` 과 `delay-sys-helper` 는 `bash` 로 호출하므로 권한이 없어도 동작합니다).
