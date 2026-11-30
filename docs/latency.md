@@ -33,8 +33,8 @@ NIC 인터럽트 같은 항목은 VM에서 측정 자체가 불가능합니다.
 | 게임만 즉시 표시(`MESA_VK_WSI_PRESENT_MODE=immediate`, `vblank_mode=0`, `__GL_SYNC_TO_VBLANK=0`) | `delay-game` | vsync 대기열 1–2 프레임 제거. KWin의 "전체 화면 tearing 허용"(`kwinrc AllowTearing=true`, 이미 기본값)과 함께 완성된 프레임이 바로 나감. 데스크톱 앱이 찢어지므로 시스템 전체에는 넣지 않음. `present_mode=fifo`로 끔. gamescope 안에서는 설정하지 않음 |
 | NVIDIA: `__GL_MaxFramesAllowed=1`, Reflex (`PROTON_ENABLE_NVAPI=1`, `DXVK_ENABLE_NVAPI=1`) | `delay-game` (NVIDIA 드라이버가 있을 때만) | GL 대기열 1프레임, D3D11/12 게임은 dxvk-nvapi를 통해 Reflex 사용 |
 | 프레임 제한 `fps_cap=N` → `DXVK_FRAME_RATE`, `VKD3D_FRAME_RATE` | `delay-game` | VRR에서 주사율보다 몇 fps 낮게 묶을 때 MangoHud의 sleep 방식 대신 DXVK/VKD3D-Proton 자체 제한(프레임 페이싱이 더 고름) |
-| `PROTON_ENABLE_WAYLAND=1` | `delay-game` (`proton_wayland=0`으로 끔) | XWayland를 거치지 않음. Proton 10+/GE/CachyOS에서 동작. 실행기·오버레이·한글 입력이 안 되는 게임은 끄면 X11 경로로 돌아감 |
-| `SDL_VIDEODRIVER=wayland,x11` | `delay-game` | SDL2 게임을 Wayland로, 안 되면 X11로. 단독 `wayland`는 일부 SDL2 게임을 깨뜨림. SDL3는 원래 Wayland 우선 |
+| `PROTON_ENABLE_WAYLAND=1` | `delay-game` (`proton_wayland=0`으로 끔, gamescope 안에서는 `--expose-wayland`가 없으면 설정하지 않음) | XWayland를 거치지 않음. Proton 10+/GE/CachyOS에서 동작. 실행기·오버레이·한글 입력이 안 되는 게임은 끄면 X11 경로로 돌아감 |
+| `SDL_VIDEODRIVER=wayland,x11` | `delay-game` (gamescope 안에서는 위와 같이 설정하지 않음: 게임이 gamescope 밖 데스크톱에 열리지 않도록) | SDL2 게임을 Wayland로, 안 되면 X11로. 단독 `wayland`는 일부 SDL2 게임을 깨뜨림. SDL3는 원래 Wayland 우선 |
 | 타이머 슬랙 1 ns | `delay-game` (`/proc/<pid>/timerslack_ns`, fork/exec로 상속) | 기본 50 µs. 프레임 제한기와 sleep이 요청한 시각에 깨어남(0은 "기본값으로"라서 1) |
 | gamescope 사전 설정 `--immediate-flips --force-grab-cursor` | `delay-game` (gamescope를 켰을 때만) | gamescope는 기본으로 vblank를 기다려 최대 1프레임 추가. 기본으로는 쓰지 않음(주사율에 묶이는 게임에서만 켜는 선택 사항) |
 | `WINEDEBUG=-all` | `etc/environment.d/90-delayos.conf` | Wine 전용 변수라 다른 앱에 영향 없음. 일부 게임의 핫패스에서 찍히던 fixme 로그 제거 |
