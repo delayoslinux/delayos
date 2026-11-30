@@ -70,6 +70,7 @@ class Backend(QObject):
         self.sink.got.connect(self.windowsReady)
         self._dbus = False
         self._toClipboard.connect(self._setClipboard)
+        self._grabbedOnce = False
 
     @Slot(result=str)
     def startMode(self):
@@ -103,6 +104,39 @@ class Backend(QObject):
             self.captureFailed.emit("화면을 캡처하지 못했어요")
             return
         self.captured.emit(QUrl.fromLocalFile(path).toString(), size.width(), size.height())
+        self._grabbedOnce = True
+        for ms in (1500, 6000, 15000):          # KActivities stores the use a few seconds after spectacle reported it
+            QTimer.singleShot(ms, self._forget_temps)
+
+    def _on_quit(self):
+        for p in self._temps:           # grabs and crops live in $XDG_RUNTIME_DIR (memory) until the session ends
+            try:
+                os.unlink(p)
+            except OSError:
+                pass
+        if self._grabbedOnce:
+            self._forget_temps(True)
+            # the last grab is stored by KActivities a few seconds after it was made, maybe after we are gone:
+            # a detached shell removes it once more 8 s from now
+            QProcess.startDetached("sh", ["-c", "sleep 8; exec qdbus6 org.kde.ActivityManager /ActivityManager/Resources/Scoring "
+                                          "org.kde.ActivityManager.ResourcesScoring.DeleteStatsForResource :any :any \"$1\"",
+                                          "sh", os.path.join(RUN, "delay-snip-*")])
+
+    def _forget_temps(self, block=False):
+        """spectacle records the picture it writes as a recently used document: our temporary grabs then filled
+        Start's 추천 ("delay-snip-full-7.png · rootrun/user/1000") and the recent-files search. Remove them from
+        the activity statistics (pattern match, any activity and client); async, nothing waits for it."""
+        try:
+            from PySide6.QtDBus import QDBusConnection, QDBusMessage
+            m = QDBusMessage.createMethodCall("org.kde.ActivityManager", "/ActivityManager/Resources/Scoring",
+                                              "org.kde.ActivityManager.ResourcesScoring", "DeleteStatsForResource")
+            m.setArguments([":any", ":any", os.path.join(RUN, "delay-snip-*")])
+            if block:                   # on quit: the process must not end before the bus has the call
+                QDBusConnection.sessionBus().call(m, timeout=300)
+            else:
+                QDBusConnection.sessionBus().send(m)
+        except Exception:
+            pass
 
     @Slot()
     def requestWindows(self):
@@ -276,7 +310,7 @@ def main():
     os.environ["DELAY_LEAN"] = "0"      # this app hides and shows its window around every capture (see lean.py)
 
     def setup(engine, app):
-        pass
+        app.aboutToQuit.connect(backend._on_quit)      # (the backend is made before the application object)
     return run("org.delayos.Snip", os.path.join(HERE, "qml", "Main.qml"), context={"backend": backend},
                single_instance=True, name="캡처 도구", setup=setup)
 

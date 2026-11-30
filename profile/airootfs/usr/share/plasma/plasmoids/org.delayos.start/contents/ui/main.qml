@@ -27,6 +27,8 @@ PlasmoidItem {
 
     function place() {
         const g = geo.r, panel = lazy.get()
+        // 628 px as in the spec; shorter on a short screen (1280x800 at 150 % is 533 px): 추천 and the results shrink
+        panel.panelHeight = Math.min(628, Math.round(g.height - Metrics.topBarHeight - 12))
         panel.posX = Math.round(g.x + (g.width - panel.panelWidth) / 2)
         // bottom edge 22 px above the dock top
         // on short screens (1280x800 at 125 %: 640 px) it would go off the top or over the top bar: keep it below the bar
