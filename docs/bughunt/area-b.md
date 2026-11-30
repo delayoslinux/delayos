@@ -216,3 +216,111 @@ time-out, and a silent package hook must not be killed).
 - The default blue with white text is 4.3:1 (see the decision above).
 - `Theme.qml` has both a property and a function named `pill` (qmllint); neither is used.
 - 설정 › 네트워크's status card shows the Wi-Fi category icon for a wired connection.
+
+## Round 2 (2026-12-01): animations, open items, optimisation
+
+Same VM (`areab`, headless, 4 vCPU, 6 GB, 3D, 1280×800, Plasma session of user `test`). Every changed file was
+put over the installed one; "before" = the repository HEAD 24edcca, "after" = this round. A/B: the two
+versions take turns in the same session (`use.sh orig|new`, plasmashell restarted under `WAYLAND_DEBUG` for
+every run, pairs in alternating order), input through uinput (`uin.py`), times from the protocol log
+(input event as the client got it → its next committed buffer), as in docs/latency.md.
+
+### Motion added
+
+All of it moves only opacity, scale or translation, takes its length from `Theme.ms()` / the new tokens
+`swapMs` (150), `slideMs` (140), `staggerMs` (18) (so: instant at motion 0 = 게이밍, 최소, potato, KDE "즉시";
+40 % shorter on low and 절전), eases out (`Theme.easeOut`) or springs (`Theme.easeSpring`), and the frame
+after the input already shows the new state (new content at ≥ 45 % opacity in place, the moved row marked).
+
+| Where | Motion | File |
+|---|---|---|
+| Start, 추천 ↔ results | the pane that comes is drawn in the key's frame and settles (opacity 0.5/0.85 → 1, 6 px); the other goes at once | StartPanel.qml |
+| Start / command bar result rows | the rows are now fixed slots; a slot whose result changes swaps in place (0.45 → 1, 5 px up, `swapMs`); slots that fill cascade (`staggerMs` apart) = the command bar's rise-in | ResultRow.qml, StartPanel.qml, CommandBar.qml |
+| Start / command bar selection | one accent pill slides to the selected row (`slideMs`); the row's ↵ glyph marks it in the first frame | StartPanel.qml, CommandBar.qml (ListView highlight) |
+| Start 추천 | a file that moves to the front: the others slide to their cells (`displaced`), the new one fades in | StartPanel.qml |
+| Win+X, power menus | the keyboard highlight is one pill that slides between rows (y only); the row's glyph turns accent at once; it appears in place the first time | MenuKeyHighlight.qml (new), MenuItem.qml, PowerMenu.qml, winx |
+| Clipboard | a deleted clip slides 48 px right, shrinks to 0.96 and fades (170 ms), the rows below close up; a new clip fades in at the top; 이모지 ↔ 클립보드 tab comes in from its side | ClipEmojiPanel.qml |
+| Control Center notifications, "모두 지우기" | the rows slide out to the right one after the other (24 ms apart, at most 8 staggered, 200 ms each), then the model is cleared in one go | NotificationList.qml |
+| Calendar | month change: the days are drawn at once and settle from 50 % / 10 px on the side they come from (next month from below) | CalendarPopover.qml |
+| 파일 탐색기 | a thumbnail that had to be loaded fades in over the type icon (a cached one shows at once); folder change by direction: a sub-folder / forward comes in from the right, the parent / back from the left, anything else rises | FileIcon.qml, Main.qml |
+| 설정 | dropdown list: closes back toward the field (fade + 6 px, was a plain fade), one highlight slides between the items under the pointer or the keys; a page of the same category comes in sideways in list order (was: rising like a new category) | SDropdown.qml, main.qml |
+| DelaySys (all apps) | dropdown open (fade + drop) / close (fade + lift) and the sliding highlight; expander body fades and slides in, its arrow turns | SDropdown.qml, SExpander.qml |
+| Store | 설치 → a progress pill of the same size ("설치 중 42%", a line that grows by translation) → 열기: the button shrinks and fades off the pill (already half way in the first frame), the 열기 button settles in with a light spring | SInstallButton.qml (new), AppCard.qml, AppPage.qml |
+| Keyboard focus (all apps) | one accent ring, settles from 5 % larger in 140 ms | Theme.qml |
+| Lock screen wake | the clock moves up and scales to 75 % (it animated `font.pixelSize`: a text relayout and glyph upload per frame, the one non-GPU animation found), the login part rises from 35 % / 0.97 / 10 px; back to the clock with a fade | LockScreen.qml |
+| Progress lines | `SProgress` fill grows by translation (it animated `width`) | SProgress.qml |
+
+Looked for and left as they are: popups (already pop/slide), Control Center tiles (rise), toggles, page
+changes in 작업 관리자 / Store (TPageIn), notification banner, OSD, dock.
+
+### Open items from area B
+
+| Item | Result |
+|---|---|
+| Keyboard access | FIXED. All DelaySys and 설정 controls are Tab stops: SButton, SToggle (Space/Enter/←→), SSlider (←→, Page Up/Down, Home/End; 설정's goes through the same throttled path as the wheel), SDropdown (Space/Enter opens, ↑↓ in the list, Enter picks, Esc/Tab close, ←→ step the value), SCheck, clickable SRow / SExpander headers, text fields. ↑/↓ move between controls like Tab / Shift+Tab, and the focused control is scrolled into view. One accent ring per program (`Theme.focusRing`), re-parented to the focused control (no item per control). 설정 sidebar: Tab stop, ↑↓ change the category, → / Enter into the page. Store: the sections and every app card (Enter opens the page) plus its button. 작업 관리자: rail items (TNavItem: ring on visualFocus, Enter), the process table (↑↓, Page Up/Down, Home/End, Enter, ←→ collapse/expand a group, Menu / Shift+F10, Delete; the ring shows only once the keyboard is used). Greeter: password field → user arrows → 절전 / 다시 시작 / 시스템 종료 (accent ring, the label shows, Space/Enter, ←→); the lock screen's 절전 / 사용자 전환 the same |
+| Lock screen, first correct password after a lockout refused | FIXED (LockScreen.qml): an attempt typed into a PAM conversation that showed the lock message is sent once more in a fresh conversation, unless that one says the account is still locked (then nothing is sent, so a wrong password is not counted twice). Why it happened: pam_faillock's preauth had already failed the conversation that was waiting; the right password then cleared the tally (authsucc) but the attempt still failed. Ending the waiting conversation first is not possible: an aborted conversation counts as a failure. Verified in the VM (unlock_time set to 40 s for the test only): 5 wrong passwords → locked, with the message; the right password while locked → refused, message stays; screen left alone 45 s; **first** right password → unlocked. The repository HEAD file in the same run: first right password refused, the second one unlocked (the bug). Found on the way and fixed: the lock screen answered PAM before PAM asked. After a wake the conversation takes about 2.6 s to ask (measured from the greeter's signals); an Enter before that was dropped by the greeter ("Received prompt response, but no pending prompt was found!") and the screen stayed on "확인하는 중…" for good. The old guard for this read `authenticator.pamTimeout`, which this kscreenlocker does not have (undefined). Now the password is kept until PAM asks, and an answer is never given from inside the prompt signal (40 ms later: given synchronously, the greeter drops it too) |
+| Faillock policy | FIXED: `deny = 5`, `unlock_time = 300` (fail_interval stays 900 s). `/usr/share/delayos/lockscreen/apply-faillock` sets the two keys in pam's `/etc/security/faillock.conf` unless the administrator set them (an uncommented line is kept); run by `67-delay-faillock.hook` (pam installed/updated, the script changed) and by delayos-branding's install script. The greeter and lock screen texts take the minutes from PAM's message, so they say "5분" by themselves; comments updated |
+| 네트워크 status card icon | FIXED: Wi-Fi waves for a Wi-Fi link, a wired-port glyph (`nav-network-wired.svg`, same style) for 이더넷, and for "not connected" on a PC without a Wi-Fi adapter |
+| `Theme.pill` property + function | FIXED: the function `pill(h)` removed (nothing in the repository called either; the radius rule "pill = height / 2" stays as a comment); the colour property stays |
+| Black screen after `loginctl terminate-user` | WORKS, no change. The VM's packages predate `delay-greeter-watch`, so the repository's script, unit and sddm drop-in were installed there. `loginctl terminate-user test` → SDDM "Authentication error … Process crashed", no greeter (the black screen); the watch logged "login screen gone with nobody logged in: restarting the display manager (1/2)" after its two 5 s checks and the greeter was back **9 s** after the command; logging in again worked |
+
+### Optimisation
+
+Numbers (A/B, before → after) are in docs/latency.md, "애니메이션 라운드 2". In short:
+
+| Path | Before | After | Change |
+|---|---|---|---|
+| Start open (dock / top-bar logo), release → first buffer | 4.08 / 3.90, 4.78 / 3.66 ms | **1.95 / 2.18, 2.29 / 2.26** | 추천 (recent files) is read again when Start closes, not in front of every open's first frame (an activity-database query and a grid rebuild on the GUI thread). Checked: a file opened while Start is closed is in 추천 at the next open (the model follows by itself) |
+| Control Center open | 8.44 / 8.17 | **5.37 / 4.45** | its two status helpers (nmcli, `delay-perfmode get`) start 60 ms after the open: each `connectSource` forks on the GUI thread before the first frame |
+| Command bar key → frame | 2.06 / 1.51 | **0.84 / 0.86** | fixed result slots: a key changes the rows' content instead of destroying and building all of them |
+| Start ↓/↑ | 1.03 / 0.97 | **0.51 / 0.52** | one sliding selection instead of a colour change per row |
+| Calendar month | 4.72 / 4.94 | **2.20 / 2.02** | 42 fixed cells read the month (all 42 were rebuilt per month) |
+| Frame gaps > 25 ms while typing (Start / bar) | 8, 7 / 12, 13 | **0, 0 / 0, 1** | same (row rebuild frames) |
+| Clipboard Delete, Win+X ↓, Start ⌫ → 고정됨 | 4.05 / 3.40, 1.11 / 0.74, 1.63 / 1.35 | 3.28 / 3.52, 0.74 / 0.88, 1.34 / 1.63 | animations added at the same cost |
+| App first frames (calc, 작업 관리자, 파일 탐색기, Store, 설정), means of 3 runs | 288, 319, 386, 416, 341 ms | 277, 316, 362, 408, 344 | no change beyond run-to-run noise (±25 ms) |
+| 작업 관리자 refresh, GUI thread | 0.10–0.17 ms | 0.11–0.17 | unchanged (already ≈ 0.1 ms) |
+
+"Last key → results settled" went from 40 to 130 ms: not later results but the 150 ms swap motion that now
+follows them (the rows are drawn in the frame in which SearchModel replaces them, the same code path; the work
+up to that frame got smaller, above). Gaps during the new motions: p95 16.7–19 ms, 0–2 gaps > 25 ms per run.
+Not reached: 0.1 ms. What is left in a popup's 2–5 ms is mapping the window (surface, KWin blur region, first
+scene-graph sync); input → first frame 0.5–0.9 ms is the VM's wake-up and compositor cycle. The desktop
+right-click menu (10–11 ms) is built by the C++ containment-action plugin and was not in this round's scope.
+App first frames are Python + Qt Quick start-up; QML changes here are noise inside them.
+
+### Mistakes made and caught in this round
+
+- Four edits joined two QML lines into one (a scripted replace swallowed a newline). Qt accepted two of them;
+  in 작업 관리자 (ProcTable) and 파일 탐색기 (Main) it was a syntax error and the apps did not open: the first
+  app A/B showed "no frame" for both. Fixed, every changed file scanned for the pattern, every app and every
+  settings page opened again without a QML warning, the app A/B run again (the numbers above).
+- `Item.focusReason` does not exist in the VM's Qt (ReferenceError in the journal): read as a property of the
+  table now (undefined there, so the ring appears with the first key instead of on Tab arrival).
+
+### Screenshots (end states)
+
+`round2/` next to this run's notes (not in the repository): Start results with the slid selection, command
+bar results, Win+X keyboard highlight, 설정 dropdown opened and moved with the keyboard, focus ring on a 설정
+dropdown and on a Store category chip, Store install button states and the morph mid-way, 작업 관리자 table
+with keyboard selection and ring, 네트워크 card with the wired icon, lock screen asleep / woken, the greeter's
+power button focused with the keyboard, the greeter back after `terminate-user`, Control Center before /
+after "모두 지우기".
+
+### Not verified / still open
+
+- Motion was checked by frame timing and end-state screenshots; the in-between frames were not looked at frame
+  by frame (VMware capture is too slow), and not on real hardware or at 120/144 Hz.
+- Low / 절전 (shorter) and gaming / potato / 최소 (instant) motion follow `Theme.motion` (KDE's speed) by
+  construction; not re-run in those modes this round.
+- Keyboard: Tab order checked on 설정 › 전원 (sidebar → 성능 모드 segments → dropdowns), the Store home
+  (sections, chips, cards, buttons), 작업 관리자 (process table) and the greeter. The other 설정 pages, the
+  Store's 게임 / Mac / 리눅스 pages and 작업 관리자's 성능 / 서비스 / 시작 앱 pages got the same treatment
+  (controls and their clickable cards / rows) and were opened without errors, but their order was not walked
+  through. Arrow keys in the Store's card grid go to the previous / next stop, not up / down a row.
+- The Store install morph was rendered in a test window with fake jobs (states and the morph mid-way); no real
+  install was run (it would download from Flathub).
+- Files: thumbnail fade and the direction-aware folder change load and run without errors; not compared
+  frame by frame.
+- Faillock: `apply-faillock` checked in the VM (sets deny = 5 / unlock_time = 300, keeps keys already set,
+  a second run changes nothing); the pacman hook and the branding install script were not exercised by a
+  package build here (no ISO / package build in this round).
