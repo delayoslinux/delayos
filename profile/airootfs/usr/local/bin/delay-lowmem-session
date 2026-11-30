@@ -2,6 +2,11 @@
 # Low-memory session: sway + waybar, same colours/wallpaper, ~120 MB idle.
 export XDG_CURRENT_DESKTOP=sway
 export MOZ_ENABLE_WAYLAND=1
+# Qt Quick apps (설정, 파일 탐색기, Store and the other DelayOS apps) draw with the CPU scene graph here.
+# With OpenGL their window never appeared in sway on some GPUs ("importing the supplied dmabufs failed":
+# the app exits; seen with vmwgfx, and with the installer on real cards), and this session is for PCs
+# under 1.5 GB, where the CPU scene graph also saves memory (파일 탐색기: 137 MB less, apps/common/delayapp.py).
+export QT_QUICK_BACKEND="${QT_QUICK_BACKEND:-software}"
 # No usable GPU (delay-render-detect wrote "software": a VM without 3D, no driver for the card, a broken
 # driver): wlroots' GL and Vulkan renderers cannot start there ("EGL_NOT_INITIALIZED ... Failed to create
 # renderer") and sway exited in the same second, back to the login screen. Its CPU renderer (pixman) works

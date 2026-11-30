@@ -472,6 +472,18 @@ def run_app(app_id, title, qml_file, modules=None, icon=None, extra_ctx=None, ar
     app.setApplicationName(app_id.split(".")[-1].lower())
     app.setApplicationDisplayName(title)
     app.setDesktopFileName(app_id)
+    # Outside Plasma (the Lite session: sway) there is no KDE platform theme, and Qt's icon theme is then
+    # "hicolor": every row icon that is a theme name (Kirigami.Icon in SIcon) stayed an empty tile.
+    # The theme the user has in kdeglobals is named by hand there.
+    if QIcon.themeName() in ("", "hicolor"):
+        try:
+            if "/usr/share/delayos/apps/common" not in sys.path:
+                sys.path.append("/usr/share/delayos/apps/common")
+            from iconpath import _theme_name
+            QIcon.setThemeName(_theme_name())
+            QIcon.setFallbackThemeName("breeze")
+        except Exception:
+            pass
     if icon:
         app.setWindowIcon(QIcon.fromTheme(icon))
     f = QFont("Inter")
