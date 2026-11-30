@@ -1,9 +1,12 @@
 """Thread-safe icon-theme lookup (pure Python): name -> file path. Used by the image://icon provider."""
 import functools
 import os
+import time
 
 ICON_DIRS = [os.path.expanduser("~/.local/share/icons"), os.path.expanduser("~/.icons"),
-             "/usr/local/share/icons", "/usr/share/icons"]
+             "/usr/local/share/icons", "/usr/share/icons",
+             # Flatpak apps export their icons here (hicolor): without these, Flathub apps had the generic icon
+             os.path.expanduser("~/.local/share/flatpak/exports/share/icons"), "/var/lib/flatpak/exports/share/icons"]
 EXTS = (".svg", ".png", ".svgz", ".xpm")
 
 
@@ -102,8 +105,31 @@ def _theme_dirs(theme):
     return dirs
 
 
-@functools.lru_cache(maxsize=2048)
+_HIT = {}                   # name -> path (dict get/set are atomic: safe from the image threads)
+_MISS = {}                  # name -> time of the last miss: an app installed later is found again (30 s)
+_DIRS = [time.monotonic()]  # when the theme folder lists were last read
+
+
 def find_icon(name):
+    p = _HIT.get(name)
+    if p is not None:
+        return p
+    t = _MISS.get(name)
+    if t is not None and time.monotonic() - t < 30:
+        return ""
+    if t is not None and time.monotonic() - _DIRS[0] > 30:
+        _DIRS[0] = time.monotonic()
+        _theme_dirs.cache_clear()       # a size folder the new app brought (at most every 30 s)
+    p = _find_icon(name)
+    if p:
+        _HIT[name] = p
+        _MISS.pop(name, None)
+    else:
+        _MISS[name] = time.monotonic()
+    return p
+
+
+def _find_icon(name):
     if not name:
         return ""
     if name.startswith("/"):

@@ -114,6 +114,8 @@ TWindow {
     }
     function save(i, then) {
         const t = tabs.get(i)
+        // still being read: the editor is empty, writing it would replace the file on disk with nothing
+        if (t.pending) { win.toast.show("아직 파일을 여는 중이에요. 다 열린 뒤에 저장하세요.", "x-circle"); return }
         if (!t.path) { saveAs(i, then); return }
         if (t.large) {
             // written in a thread from a snapshot of the rows; typing may go on meanwhile
@@ -136,6 +138,7 @@ TWindow {
         if (then) then()
     }
     function saveAs(i, then) {
+        if (tabs.get(i).pending) { win.toast.show("아직 파일을 여는 중이에요. 다 열린 뒤에 저장하세요.", "x-circle"); return }
         saveDlg.tabIndex = i
         saveDlg.then = then || null
         const t = tabs.get(i)

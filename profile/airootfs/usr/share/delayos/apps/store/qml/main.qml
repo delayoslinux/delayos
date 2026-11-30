@@ -73,12 +73,14 @@ Window {
             return a.source === "flathub" ? inst.flatpak.indexOf((a.pkg || "").toLowerCase()) >= 0 : inst.repo.indexOf(a.pkg) >= 0
         }
         function install(a) {
+            if (installer.busy(a.id)) return       // already queued or running: a second job for the key is dropped by the installer
             keySrc[a.id] = a
             delete removing[a.id]
             var j = Object.assign({}, jobs); j[a.id] = { frac: 0, text: "대기 중" }; jobs = j
             installer.install(a.id, a.source, a.pkg)
         }
         function remove(a) {
+            if (installer.busy(a.id)) return       // removing while it installs would mark it "제거됨" when the install ends
             keySrc[a.id] = a
             removing[a.id] = true
             var j = Object.assign({}, jobs); j[a.id] = { frac: 0, text: "제거 중" }; jobs = j

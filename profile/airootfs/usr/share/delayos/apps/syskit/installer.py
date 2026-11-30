@@ -51,7 +51,7 @@ class Installer(QObject):
 
     @Slot(str, result=bool)
     def busy(self, key):
-        return (self._cur and self._cur[1] == key) or any(j[1] == key for j in self._queue)
+        return bool(self._cur and self._cur[1] == key) or any(j[1] == key for j in self._queue)
 
     @Slot(str, result=float)
     def fraction(self, key):
@@ -98,7 +98,8 @@ class Installer(QObject):
         elif source == "edition":
             argv = ["pkexec", HELPER, "edition-full"]
         else:
-            argv = ["pkexec", HELPER, "install" if kind == "install" else "remove", pkg]
+            # one job may name several packages ("wine wine-mono …"): the helper takes them as separate arguments
+            argv = ["pkexec", HELPER, "install" if kind == "install" else "remove"] + pkg.split()
         self._run(key, argv)
 
     # ---- process jobs ------------------------------------------------------------------
@@ -129,7 +130,9 @@ class Installer(QObject):
 
         def fin(code, _st):
             self._proc = None
-            self._done(key, code == 0, buf["last"])
+            # pkexec 126: the password prompt was dismissed (127: not authorized); its own text is English
+            cancelled = argv[0] == "pkexec" and code in (126, 127)
+            self._done(key, code == 0, "인증을 취소했어요" if cancelled else buf["last"])
         p.readyRead.connect(ready)
         p.finished.connect(fin)
         p.errorOccurred.connect(lambda e: e == QProcess.FailedToStart and self._done(key, False, "failed to start"))

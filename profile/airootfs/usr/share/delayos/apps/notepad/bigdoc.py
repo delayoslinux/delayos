@@ -30,6 +30,8 @@ from PySide6.QtCore import QObject, Property, QRectF, Qt, Signal, Slot
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQuick import QQuickItem
 
+ENC_ERR = "“%s”(으)로는 저장할 수 없는 문자(%s)가 있어요. 아래 인코딩을 UTF-8로 바꾼 뒤 저장하세요."
+
 SEG = 2048                  # characters per piece of a very long line
 MAXROW = 2 * SEG            # a row longer than this is cut into pieces
 BLOCK = 8192                # rows searched / written at a time
@@ -298,7 +300,7 @@ def _write(path, rows, soft, eol, encoding, keep_mode):
             t = _block_text(rows, soft, a, b, nl)
             if b < n:
                 t += nl
-            f.write(t.encode(enc, "replace"))
+            f.write(t.encode(enc))       # strict: a character the encoding cannot hold is an error, not "?"
             a = b
     if keep_mode and os.path.exists(path):
         try:
@@ -563,6 +565,12 @@ class LargeDoc(QObject):
     def _save_job(token, path, rows, soft, eol, encoding, rev, keep_mode):
         try:
             _write(path, rows, soft, eol, encoding, keep_mode)
+        except UnicodeEncodeError as e:
+            try:
+                os.remove(path + ".delay-tmp")
+            except OSError:
+                pass
+            return ("saved", token, ENC_ERR % (encoding, e.object[e.start]), rev)
         except OSError as e:
             return ("saved", token, e.strerror or str(e), rev)
         return ("saved", token, None, rev)

@@ -6,7 +6,10 @@ sys.path[:0] = ["/usr/share/delayos/apps/notepad", "/usr/share/delayos/apps/comm
 # forks and runs this script with PySide6 already loaded. Both leave before Qt is imported here.
 import instance
 import prefork
-if instance.forward("org.delayos.Notepad", sys.argv[1:]) or prefork.handoff("/usr/bin/delay-notepad"):
+import os
+# the running instance has another working directory: hand it absolute paths (main.py does the same)
+files = [a if "://" in a else os.path.abspath(a) for a in sys.argv[1:] if not a.startswith("-")]
+if instance.forward("org.delayos.Notepad", files) or prefork.handoff("/usr/bin/delay-notepad"):
     sys.exit(0)
 if "site" not in sys.modules:     # started with -S (the hand-over above needs no site-packages): set the paths up now
     import site

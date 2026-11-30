@@ -22,7 +22,8 @@ SPage {
         checking = true
         win.call("pkgs.check_updates", [], function(r) {
             pg.checking = false
-            if (r && !r.error) {
+            if (r && r.error) { win.toast("업데이트를 확인하지 못했습니다. 인터넷 연결을 확인하세요", "g:cross"); return }
+            if (r) {
                 pg.upd = r
                 sys.kwrite("delayosrc", "Updates", "LastResult", r.count ? "업데이트 " + r.count + "개 사용 가능" : "최신 상태 · " + pg.stamp())
             }

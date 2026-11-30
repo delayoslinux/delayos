@@ -116,6 +116,8 @@ def check_updates():
     res = {"pacman": [], "flatpak": [], "checked": True}
     if os.access("/usr/bin/checkupdates", os.X_OK):
         rc, o = sh(["checkupdates", "--nocolor"], 120)
+        if rc not in (0, 2):        # 0 = updates, 2 = none; anything else (offline, timeout) is not "up to date"
+            return {"error": "offline"}
     else:
         rc, o = sh(["pacman", "-Qu"], 30)
     for l in o.splitlines():
@@ -127,7 +129,9 @@ def check_updates():
         if p and p[0]:
             res["flatpak"].append({"name": p[2] if len(p) > 2 and p[2] else p[0], "id": p[0], "to": p[1] if len(p) > 1 else ""})
     res["count"] = len(res["pacman"]) + len(res["flatpak"])
-    res["kernel"] = any(u["name"].startswith("linux") for u in res["pacman"])
+    # kernel packages only (linux, linux-lts, linux-zen, linux-delayos …), not linux-firmware / linux-api-headers
+    res["kernel"] = any(re.fullmatch(r"linux(-[a-z0-9]+)*", u["name"]) and not u["name"].startswith(("linux-firmware", "linux-api"))
+                        and not u["name"].endswith("-headers") for u in res["pacman"])
     return res
 
 
@@ -178,7 +182,9 @@ def startup():
                 continue
             res.append({"file": b, "name": e.get("Name[ko]") or e.get("Name", b), "icon": e.get("Icon", ""),
                         "comment": e.get("Comment[ko]") or e.get("Comment", ""),
-                        "enabled": e.get("Hidden", "false") != "true" and e.get("X-KDE-AutostartEnabled", "true") != "false"})
+                        # the same keys as 작업 관리자 › 시작 앱 reads (and both remove when switching)
+                        "enabled": e.get("Hidden", "false").lower() != "true" and e.get("X-KDE-autostart-enabled", "true") != "false"
+                        and e.get("X-GNOME-Autostart-enabled", "true") != "false"})
     return res
 
 
@@ -193,7 +199,8 @@ def set_startup(fname, on):
         with open(dst, "w", encoding="utf-8") as f:
             f.write(txt)
     with open(dst, encoding="utf-8") as f:
-        lines = [l for l in f.read().splitlines() if not l.startswith("Hidden=")]
+        lines = [l for l in f.read().splitlines()
+                 if not l.startswith(("Hidden=", "X-KDE-autostart-enabled=", "X-GNOME-Autostart-enabled="))]
     out_l, done = [], False
     for l in lines:
         out_l.append(l)

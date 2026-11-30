@@ -10,6 +10,8 @@ from PySide6.QtCore import QObject, Signal, Slot, QUrl  # noqa: E402
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(os.environ.get("XDG_DATA_HOME", os.path.expanduser("~/.local/share")), "delayos", "notepad")
 SESSION = os.path.join(DATA, "session.json")
+# shown when the text has a character the chosen encoding cannot hold (the same text is in bigdoc.py)
+ENC_ERR = "“%s”(으)로는 저장할 수 없는 문자(%s)가 있어요. 아래 인코딩을 UTF-8로 바꾼 뒤 저장하세요."
 
 
 def _decode(raw):
@@ -139,11 +141,15 @@ class Backend(QObject):
             text = text.replace("\n", "\r\n")
         elif eol == "CR":
             text = text.replace("\n", "\r")
-        enc = {"UTF-8 BOM": "utf-8-sig", "UTF-16": "utf-16", "ANSI (EUC-KR)": "cp949"}.get(encoding, "utf-8")
+        enc = {"UTF-8 BOM": "utf-8-sig", "UTF-16": "utf-16", "ANSI (EUC-KR)": "cp949", "ANSI": "latin-1"}.get(encoding, "utf-8")
+        try:
+            data = text.encode(enc)          # strict: never turn characters into "?" without a word
+        except UnicodeEncodeError as e:
+            return {"ok": False, "error": ENC_ERR % (encoding, text[e.start])}
         try:
             tmp = path + ".delay-tmp"
             with open(tmp, "wb") as f:
-                f.write(text.encode(enc, "replace"))
+                f.write(data)
             if os.path.exists(path):
                 try:
                     os.chmod(tmp, os.stat(path).st_mode & 0o7777)

@@ -87,6 +87,9 @@ class Backend(QObject):
         self._temps.append(path)
         p = QProcess(self)
         p.finished.connect(lambda code, st: self._grabbed(path, code))
+        # spectacle missing, or stuck behind a prompt: the window is hidden for the capture, so it must come back
+        p.errorOccurred.connect(lambda e: e == QProcess.FailedToStart and self.captureFailed.emit("화면을 캡처하지 못했어요"))
+        QTimer.singleShot(15000, lambda: p.state() != QProcess.NotRunning and p.kill())
         p.start("spectacle", ["-b", "-n", "-f", "-o", path])
         self._proc = p
 
@@ -231,7 +234,11 @@ class Backend(QObject):
         if os.path.basename(pictures_dir()) in ("사진", "그림"):
             d = os.path.join(pictures_dir(), "스크린샷")
         os.makedirs(d, exist_ok=True)
-        name = time.strftime("스크린샷 %Y-%m-%d %H%M%S.png")
+        base = time.strftime("스크린샷 %Y-%m-%d %H%M%S")
+        name, n = base + ".png", 1
+        while os.path.exists(os.path.join(d, name)):      # two captures in the same second
+            n += 1
+            name = "%s (%d).png" % (base, n)
         return os.path.join(d, name)
 
     @Slot(str, str, str, result=str)
@@ -250,7 +257,7 @@ class Backend(QObject):
         pd = pictures_dir()
         base = os.path.basename(pd)
         label = "사진" if base in ("Pictures", "사진", "그림") else base
-        sub = "스크린샷"
+        sub = "스크린샷" if base in ("사진", "그림") else "Screenshots"     # the folder _auto_path() writes to
         return label + " › " + sub
 
     @Slot(result=str)

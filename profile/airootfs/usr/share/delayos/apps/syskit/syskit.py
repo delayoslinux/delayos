@@ -191,7 +191,9 @@ class Bridge(QObject):
     def _pool(self):
         if self._pool_obj is None:      # built on the first async call, not at start-up
             from concurrent.futures import ThreadPoolExecutor
-            self._pool_obj = ThreadPoolExecutor(max_workers=4)
+            # 8: a few calls wait for long (Wi-Fi connect 45 s, update check, Android start): they must not
+            # hold every worker while the page asks for something quick
+            self._pool_obj = ThreadPoolExecutor(max_workers=8)
         return self._pool_obj
 
     # ---- theme ---------------------------------------------------------
@@ -240,7 +242,11 @@ class Bridge(QObject):
                 res = fn(*args)
             except Exception as e:  # noqa
                 res = {"error": "%s: %s" % (type(e).__name__, e)}
-            self._done.emit(fid, json.dumps(res, ensure_ascii=False))
+            try:
+                payload = json.dumps(res, ensure_ascii=False)
+            except (TypeError, ValueError) as e:     # a reply JSON cannot hold: still answer, or the page spins forever
+                payload = json.dumps({"error": "%s: %s" % (type(e).__name__, e)})
+            self._done.emit(fid, payload)
         self._pool.submit(work)
 
     def _deliver(self, fid, payload):
@@ -350,7 +356,9 @@ _SOCK = {}
 
 
 def _sock_path(app_id):
-    return os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "delayos-%s.sock" % app_id)
+    # no XDG_RUNTIME_DIR (su, a bare ssh session): /tmp is shared, so the name carries the uid
+    rt = os.environ.get("XDG_RUNTIME_DIR")
+    return os.path.join(rt, "delayos-%s.sock" % app_id) if rt else "/tmp/delayos-%d-%s.sock" % (os.getuid(), app_id)
 
 
 def single_instance(app_id, args):
@@ -382,7 +390,11 @@ def single_instance(app_id, args):
     except OSError:
         pass
     srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    srv.bind(path)
+    try:
+        srv.bind(path)
+    except OSError:             # cannot own the socket (another user's file): run without the hand-over
+        srv.close()
+        return False
     srv.listen(4)
     srv.setblocking(False)
     _SOCK["srv"] = srv

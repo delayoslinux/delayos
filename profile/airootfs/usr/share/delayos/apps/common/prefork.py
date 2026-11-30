@@ -99,6 +99,7 @@ def handoff(script):
         fds = b"".join(i.to_bytes(4, sys.byteorder) for i in (0, 1, 2))       # our standard streams go along
         s.sendmsg([len(data).to_bytes(4, "little")], [(_socket.SOL_SOCKET, _socket.SCM_RIGHTS, fds)])
         s.sendall(data)
+        s.settimeout(5)         # the server may already have forked the app: waiting longer beats starting it twice
         reply = s.recv(8)
     except (OSError, ValueError):
         return False

@@ -1012,16 +1012,44 @@ class Backend(QObject):
     def endTask(self, key):
         pids = self._pids(key)
         ok = False
+        sent = []
         for pid in pids:
             try:
+                st = self._starttime(pid)
                 os.kill(pid, signal.SIGTERM)
+                os.kill(pid, signal.SIGCONT)        # a stopped process gets the SIGTERM only once it runs
                 ok = True
+                sent.append((pid, st))
             except OSError:
                 pass
         if not ok and pids:
             self.toast.emit("작업을 끝내지 못했어요. 권한이 없는 프로세스예요.")
         QTimer.singleShot(400, self.tick)
+        if sent:
+            # like Windows' 작업 끝내기: a hung app that ignores SIGTERM is killed after 3 s (same start time =
+            # the same process, not a new one that got the pid)
+            QTimer.singleShot(3000, lambda: self._kill_left(sent))
         return ok
+
+    @staticmethod
+    def _starttime(pid):
+        try:
+            with open("/proc/%d/stat" % pid, "rb") as f:
+                return f.read().rpartition(b")")[2].split()[19]
+        except OSError:
+            return None
+
+    def _kill_left(self, sent):
+        hit = False
+        for pid, st in sent:
+            if st is not None and self._starttime(pid) == st:
+                try:
+                    os.kill(pid, signal.SIGKILL)
+                    hit = True
+                except OSError:
+                    pass
+        if hit:
+            QTimer.singleShot(300, self.tick)
 
     @Slot(str, result=bool)
     def toggleEfficiency(self, key):

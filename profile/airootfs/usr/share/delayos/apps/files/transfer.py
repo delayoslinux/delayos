@@ -154,6 +154,9 @@ class Job:
                                 raise
                             use_cfr = False
                             continue
+                        if not n and not done and size:
+                            use_cfr = False         # /proc-like or some FUSE/NFS files: 0 at once is not EOF
+                            continue
                     else:
                         if buf is None:
                             buf = memoryview(bytearray(1 << 20))

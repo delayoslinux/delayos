@@ -219,7 +219,9 @@ def power():
         return int(kread("powerdevilrc", ["AC", group], key, dflt) or dflt)
     return {
         "profile": prof, "profiles": profiles, "battery": bat,
-        "screenOff": g("Display", "TurnOffDisplayIdleTimeoutSec", 600),
+        # 안 함 is written as TurnOffDisplayWhenIdle=false with the old timeout left in place
+        "screenOff": 0 if str(kread("powerdevilrc", ["AC", "Display"], "TurnOffDisplayWhenIdle", "true")).lower() == "false"
+        else g("Display", "TurnOffDisplayIdleTimeoutSec", 600),
         "sleep": g("SuspendAndShutdown", "AutoSuspendIdleTimeoutSec", 1800),
         "sleepAction": int(kread("powerdevilrc", ["AC", "SuspendAndShutdown"], "AutoSuspendAction", 1) or 1),
     }

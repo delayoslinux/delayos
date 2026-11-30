@@ -457,6 +457,9 @@ class Backend(QObject):
         self._sort = "name"
         self._desc = False
         self._busy = False
+        self._busy_kinds = set()       # "scan", "search", "op": busy shows while any runs; only "op" blocks operations
+        self._op_result = None         # (sel, err, msg) of the finished background operation
+        self._search_gen = 0
         self._undo = []
         self.watcher = QFileSystemWatcher(self)
         self.watcher.directoryChanged.connect(lambda _p: self._reload_soon.start())
@@ -730,7 +733,9 @@ class Backend(QObject):
             return
         self._path = "search:" + base + "\x1f" + text
         self.pathChanged.emit()
-        self._set_busy(True)
+        self._set_busy(True, "search")
+        self._search_gen += 1
+        gen, path = self._search_gen, self._path
 
         def work():
             res = []
@@ -748,14 +753,19 @@ class Backend(QObject):
                             break
                 if len(res) >= 1500:
                     break
-            self._search_res = res
+            self._search_res = (gen, path, res)
             self._searchFinished.emit()
         threading.Thread(target=work, daemon=True).start()
 
     def _search_done(self):
-        items = [self._item(*r) for r in getattr(self, "_search_res", [])]
+        gen, path, res = getattr(self, "_search_res", (0, "", []))
+        if gen != self._search_gen:
+            return                  # a newer search is running; its result clears busy
+        self._set_busy(False, "search")
+        if path != self._path:
+            return                  # the user went to another folder meanwhile
+        items = [self._item(*r) for r in res]
         self.model.set_items(self._sorted(items))
-        self._set_busy(False)
         self.listingChanged.emit()
 
     @Slot(str, bool)
@@ -784,7 +794,11 @@ class Backend(QObject):
     def showHidden(self):
         return self._showHidden
 
-    def _set_busy(self, v):
+    def _set_busy(self, v, kind="scan"):
+        (self._busy_kinds.add if v else self._busy_kinds.discard)(kind)
+        v = bool(self._busy_kinds)
+        if v == self._busy:
+            return
         self._busy = v
         self.busyChanged.emit()
 
@@ -850,7 +864,10 @@ class Backend(QObject):
                     dev, mnt = line.split()[:2]
                     mnt = mnt.replace("\\040", " ")
                     if mnt.startswith(("/run/media/", "/media/", "/mnt/")) and dev.startswith("/dev/"):
-                        st = os.statvfs(mnt)
+                        try:
+                            st = os.statvfs(mnt)
+                        except OSError:
+                            continue        # one unreadable mount must not drop the others
                         total = st.f_blocks * st.f_frsize
                         free = st.f_bavail * st.f_frsize
                         out.append({"name": os.path.basename(mnt), "path": mnt, "used": 1 - free / total if total else 0,
@@ -894,7 +911,10 @@ class Backend(QObject):
             if p in seen:
                 continue
             seen.add(p)
-            st = os.stat(p)
+            try:
+                st = os.stat(p)
+            except OSError:
+                continue                # removed since it was listed
             res.append(self._item(p, os.path.basename(p), st, False))
             if len(res) >= 8:
                 break
@@ -1063,10 +1083,10 @@ class Backend(QObject):
 
     # ---------- operations (background thread, undo stack) ----------
     def _run(self, fn, done_msg=None):
-        if self._busy:
+        if "op" in self._busy_kinds:
             self.error.emit("다른 작업이 진행 중이에요")
             return
-        self._set_busy(True)
+        self._set_busy(True, "op")
 
         def work():
             sel = ""
@@ -1077,13 +1097,14 @@ class Backend(QObject):
                 err = e.strerror or str(e)
             except Exception as e:  # pragma: no cover
                 err = str(e)
-            self._pending = (sel, err, done_msg)
+            self._op_result = (sel, err, done_msg)
             self._opFinished.emit()
         threading.Thread(target=work, daemon=True).start()
 
     def _finish(self):
-        sel, err, msg = self._pending
-        self._set_busy(False)
+        sel, err, msg = self._op_result
+        self._op_result = None
+        self._set_busy(False, "op")
         if self._job is not None:
             self._job = None
             if self._job_state.get("active"):
@@ -1239,12 +1260,12 @@ class Backend(QObject):
         paths = [p for p in paths if p]
         if not paths or dstdir.startswith(("home:", "trash", "search:")):
             return
-        if self._busy:
+        if "op" in self._busy_kinds:
             self.error.emit("다른 작업이 진행 중이에요")
             return
         job = transfer.Job(paths, dstdir, copy, self._ask_conflict, lambda _j: self._jobTick.emit())
         self._job = job
-        self._set_busy(True)
+        self._set_busy(True, "op")
 
         def work():
             sel, err, cancelled = "", None, False
@@ -1269,7 +1290,7 @@ class Backend(QObject):
                 msg = "%s을(를) “%s”에 %s" % (what, display_name(dstdir), "복사했어요" if copy else "옮겼어요")
                 if job.skipped:
                     msg += " (%d개 건너뜀)" % job.skipped
-            self._pending = (sel, err, msg)
+            self._op_result = (sel, err, msg)
             self._opFinished.emit()
         threading.Thread(target=work, daemon=True).start()
 
@@ -1280,8 +1301,13 @@ class Backend(QObject):
             return
 
         def fn():
-            done = [(p, fileops.trash(p)) for p in paths]
-            self._undo.append(("trash", done))
+            done = []
+            try:
+                for p in paths:
+                    done.append((p, fileops.trash(p)))
+            finally:
+                if done:                # what did reach the trash can still be undone
+                    self._undo.append(("trash", done))
             return ""
         n = len(paths)
         self._run(fn, "“%s”을(를) 휴지통으로 옮겼어요" % os.path.basename(paths[0]) if n == 1 else "항목 %d개를 휴지통으로 옮겼어요" % n)
@@ -1363,7 +1389,7 @@ class Backend(QObject):
 
     @Slot()
     def undo(self):
-        if not self._undo or self._busy:
+        if not self._undo or "op" in self._busy_kinds:
             return
         op = self._undo.pop()
         kind = op[0]
@@ -1377,6 +1403,9 @@ class Backend(QObject):
                                   if len(op[1]) == 1 else "항목 %d개를 휴지통에서 되돌렸어요" % len(op[1]))
                 return last
             if kind == "rename":
+                if os.path.lexists(op[1]):
+                    self._undo.append(op)       # keep it: the user can rename the other file and try again
+                    raise OSError(17, "“%s”(이)라는 이름이 이미 있어요" % os.path.basename(op[1]))
                 os.rename(op[2], op[1])
                 self._card = ("실행 취소함", "이름을 “%s”(으)로 되돌렸어요" % os.path.basename(op[1]))
                 return op[1]

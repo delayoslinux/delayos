@@ -113,7 +113,7 @@ SPage {
     }
     SRow {
         key: "p-sleep"; icon: "g:monitor"; title: "다음 시간 후 화면 끄기"
-        SDropdown { model: pg.times.map(pg.tlabel); currentIndex: pg.tidx(pg.p.screenOff || 600)
+        SDropdown { model: pg.times.map(pg.tlabel); currentIndex: pg.p.screenOff === 0 ? 7 : pg.tidx(pg.p.screenOff || 600)
             onActivated: (i) => win.call("sb.system.set_timeout", ["screen", pg.times[i]]) }
     }
     SRow {
