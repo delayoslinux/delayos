@@ -81,14 +81,22 @@ T.ItemDelegate {
         radius: 6
         color: c.selected ? (c.style === "settings" ? Theme.card2 : Theme.accentSoft)
                           : (c.down ? Theme.pressed : c.hovered ? Theme.hover : "transparent")
+        // the fill cross-fades and the accent bar grows from its centre when an item gets selected
+        // (colour, opacity and scale only; the new page itself is shown in the same frame as the click)
+        Behavior on color { ColorAnimation { duration: Theme.fastMs } }
         Rectangle {
-            visible: c.selected
+            id: bar
             x: 0
             width: 3
             height: c.style === "settings" ? 16 : Math.min(16, parent.height - 12)
             radius: 1.5
             anchors.verticalCenter: parent.verticalCenter
             color: Theme.accent
+            visible: opacity > 0
+            opacity: c.selected ? 1 : 0
+            transform: Scale { origin.y: bar.height / 2; yScale: c.selected ? 1 : 0.2
+                               Behavior on yScale { NumberAnimation { duration: Theme.ms(180); easing.type: Easing.OutCubic } } }
+            Behavior on opacity { NumberAnimation { duration: Theme.fastMs } }
         }
     }
 

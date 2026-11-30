@@ -103,11 +103,14 @@ class RowModel(QAbstractListModel):
     def rowCount(self, parent=QModelIndex()):
         return 0 if parent.isValid() else len(self._rows)
 
-    def data(self, index, role):
-        if not index.isValid():
+    def data(self, index, role, _key={Qt.UserRole + i: r for i, r in enumerate(ROLES)}.get):
+        # called once per visible cell and role after every change (a sort re-reads ~500 of them): one
+        # dict lookup for the role name, row() instead of isValid() + row() (an invalid index has row -1)
+        r = index.row()
+        if r < 0:
             return None
         try:
-            return self._rows[index.row()].get(ROLES[role - self._base])
+            return self._rows[r].get(_key(role))
         except IndexError:
             return None
 
@@ -244,6 +247,7 @@ class Sampler:
         self.efficiency = set()   # pids put into 효율성 모드 (GUI thread)
         self.static = {}          # pid -> (start time, name, user, exe, cmd, is_mine, times_read): cached per process
         self.kthreads = {}        # pid -> inode of /proc/<pid>, for kernel threads
+        self.rawstat = {}         # pid -> (stat bytes, ppid, start, cpu time, mem, nice, threads, status, io) of the last sweep
         self.users = {}           # uid -> user name
         self.mem = {}             # /proc/meminfo of the last sweep (bytes)
         self.disks = {}           # device -> (read bytes, written bytes, busy ms)
@@ -306,6 +310,7 @@ class Sampler:
         static = {}
         kth, nkth = self.kthreads, {}
         prev, old_static = self.prev, self.static
+        rawc, nraw = self.rawstat, {}
         state_of = PROC_STATE.get
         with os.scandir("/proc") as it:
             for ent in it:
@@ -324,6 +329,26 @@ class Sampler:
                         raw = _osread(fd, 2048)
                     finally:
                         _close(fd)
+                except OSError:
+                    continue
+                # Fast path: /proc/<pid>/stat byte for byte as one sweep ago (same CPU time, state, RSS, page
+                # faults, threads): the process slept through the interval. Most of an idle desktop's processes
+                # do, every second. They cost one read instead of three to four, and nothing is parsed; their
+                # private memory and I/O counters are taken as they were (memory changes show in RSS, I/O needs
+                # CPU time, both in stat).
+                old = rawc.get(pid)
+                if old is not None and old[0] == raw:
+                    st = old_static[pid]
+                    nraw[pid] = old
+                    static[pid] = st
+                    cpu_t, io_b = old[3], old[8]
+                    cur[pid] = (cpu_t, io_b)
+                    procs.append({"pid": pid, "ppid": old[1], "name": st[1], "user": st[2],
+                                  "status": old[7], "cpu": 0.0, "mem": old[4], "disk": 0.0,
+                                  "threads": old[6], "nice": old[5], "exe": st[3], "cmd": st[4],
+                                  "cputime": cpu_t})
+                    continue
+                try:
                     rp = raw.rindex(b")")
                     fs = raw[rp + 2:].split()             # fs[0] = state, the field after "(comm)"
                     ppid = int(fs[1])
@@ -372,13 +397,17 @@ class Sampler:
                         disk = (io_b - pv[1]) / dt
                         if disk < 0.0:
                             disk = 0.0
+                status = state_of(fs[0], "sleeping")
+                if st[6] >= 2:            # name and command line settled: the fast path may use this sweep
+                    nraw[pid] = (raw, ppid, start, cpu_t, mem, nice, threads, status, io_b)
                 procs.append({"pid": pid, "ppid": ppid, "name": st[1], "user": st[2],
-                              "status": state_of(fs[0], "sleeping"), "cpu": cpu, "mem": mem, "disk": disk,
+                              "status": status, "cpu": cpu, "mem": mem, "disk": disk,
                               "threads": threads, "nice": nice, "exe": st[3], "cmd": st[4],
                               "cputime": cpu_t})
         self.prev = cur
         self.prev_t = now
         self.static = static
+        self.rawstat = nraw
         self.kthreads = nkth
         return procs, self._totals(now, dt)
 
@@ -510,6 +539,8 @@ class Backend(QObject):
         self._sort = "name"
         self._desc = False
         self._expanded = set()
+        self._rcache = {}         # row key -> (signature, row dict) of the last refresh (see _row)
+        self._rnext = {}
         self._procs = []
         self._have = False        # a sweep has been shown
         self._totals = {"cpu": 0, "mem": 0, "disk": 0, "net": 0}
@@ -789,24 +820,47 @@ class Backend(QObject):
         if not self._have:
             return                # nothing sampled yet: the first sweep fills the list
         if self._page in ("processes", "details", "apphistory", "users"):
+            self._rnext = {}
             getattr(self, "_build_" + self._page)()
+            self._rcache = self._rnext       # rows of this refresh, for the next one (others are dropped)
 
-    def _row(self, key, kind, depth, name, icon, procs, count=0, expanded=False, status=""):
+    def _row(self, key, kind, depth, name, icon, procs, count=0, expanded=False, status="", fallback=""):
+        """One table row. `status` is shown as given; otherwise 효율성 모드 / 일시 중단됨 when that applies, else
+        `fallback`. Rows may be shared with the previous refresh (see below): never change one afterwards."""
         cpu = mem = disk = 0.0
-        threads = 0
+        threads = pidsum = 0
         for p in procs:
             cpu += p["cpu"]
             mem += p["mem"]
             disk += p["disk"]
             threads += p["threads"]
+            pidsum += p["pid"]
         if not status and procs:
             eff = self.sampler.efficiency
             if eff and all(p["pid"] in eff or (p["nice"] or 0) >= 19 for p in procs) and \
                     any(p["pid"] in eff for p in procs):
                 status = "효율성 모드"
-            elif all(p["status"] == "stopped" for p in procs):
+            elif procs[0]["status"] == "stopped" and all(p["status"] == "stopped" for p in procs):
                 status = "일시 중단됨"
+        if not status:
+            status = fallback
         one = len(procs) == 1
+        # Most rows read the same as one refresh ago (an idle process: 0 %, the same memory to 0.1 MB). Such a
+        # row is the very same dict as last time: no number is formatted again, and RowModel sees `is` and
+        # skips comparing its 22 fields. The signature holds everything the dict is made of, at the
+        # resolution it is shown with (sort keys `_cpu` etc. may then lag by less than a shown digit).
+        sig = (kind, depth, name, icon, count, expanded, status, int(cpu * 10 + 0.5), int(mem / 52428.8),
+               int(disk / 1024), threads, len(procs), pidsum,
+               procs[0]["user"] if procs else "", procs[0]["cmd"] if one else "")
+        hit = self._rcache.get(key)
+        if hit is not None and hit[0] == sig:
+            self._rnext[key] = hit
+            return hit[1]
+        r = self._make_row(key, kind, depth, name, icon, procs, count, expanded, status, cpu, mem, disk, threads, one)
+        self._rnext[key] = (sig, r)
+        return r
+
+    def _make_row(self, key, kind, depth, name, icon, procs, count, expanded, status, cpu, mem, disk, threads, one):
         return {"key": key, "kind": kind, "depth": depth, "name": name, "icon": icon, "count": count,
                 "expanded": expanded, "status": status,
                 "cpu": "%.1f%%" % cpu if cpu >= 0.05 else "0%", "mem": fmt_mem(mem), "disk": fmt_rate(disk), "net": "0 Mbps",
@@ -855,8 +909,7 @@ class Backend(QObject):
             exp = key in self._expanded
             label = g["name"] + (" (%d)" % n if n > 1 else "")
             r = self._row(key, "group" if n > 1 else "proc", 0, label, g["icon"], g["procs"], n, exp)
-            r["_children"] = [self._row("p:%d" % p["pid"], "proc", 1, p["name"], g["icon"], [p]) for p in g["procs"]] if (exp and n > 1) else []
-            apps.append(r)
+            apps.append((r, [self._row("p:%d" % p["pid"], "proc", 1, p["name"], g["icon"], [p]) for p in g["procs"]] if (exp and n > 1) else []))
         # background: group by process name
         bg = {}
         for p in procs:
@@ -871,27 +924,26 @@ class Backend(QObject):
             exp = key in self._expanded
             n = len(ps)
             r = self._row(key, "group" if n > 1 else "proc", 0, name + (" (%d)" % n if n > 1 else ""), "", ps, n, exp)
-            r["_children"] = [self._row("p:%d" % p["pid"], "proc", 1, p["name"] + "  ·  " + str(p["pid"]), "", [p]) for p in ps] if (exp and n > 1) else []
-            bgrows.append(r)
+            bgrows.append((r, [self._row("p:%d" % p["pid"], "proc", 1, p["name"] + "  ·  " + str(p["pid"]), "", [p]) for p in ps] if (exp and n > 1) else []))
         rev = self._desc
-        apps.sort(key=self._sort_key, reverse=rev)
-        bgrows.sort(key=self._sort_key, reverse=rev)
+        sk = self._sort_key
+        apps.sort(key=lambda t: sk(t[0]), reverse=rev)            # (row, its child rows when expanded)
+        bgrows.sort(key=lambda t: sk(t[0]), reverse=rev)
         out = []
         if apps:
             out.append({"key": "h:apps", "kind": "header", "depth": 0, "name": "앱 (%d)" % len(apps), "count": len(apps),
                         "expanded": "h:apps" not in self._expanded})
             if "h:apps" not in self._expanded:
-                for r in apps:
+                for r, kids in apps:
                     out.append(r)
-                    out.extend(r.pop("_children"))
+                    out.extend(kids)
         out.append({"key": "h:bg", "kind": "header", "depth": 0, "name": "백그라운드 프로세스 (%d)" % len(bgrows),
                     "count": len(bgrows), "expanded": "h:bg" not in self._expanded})
         if "h:bg" not in self._expanded:
-            for r in bgrows:
+            for r, kids in bgrows:
                 out.append(r)
-                out.extend(r.pop("_children"))
+                out.extend(kids)
         for r in out:
-            r.pop("_children", None)
             if r["kind"] == "header":
                 for k in ("icon", "status", "cpu", "mem", "disk", "net", "user", "cmd"):
                     r.setdefault(k, "")
@@ -906,9 +958,8 @@ class Backend(QObject):
         for p in self._procs:
             if f and f not in p["name"].lower() and f not in str(p["pid"]):
                 continue
-            r = self._row("p:%d" % p["pid"], "proc", 0, p["name"], "", [p])
-            r["status"] = r["status"] or {"running": "실행 중", "sleeping": "실행 중", "idle": "실행 중", "disk-sleep": "대기 중",
-                                          "stopped": "일시 중단됨", "zombie": "좀비"}.get(p["status"], p["status"])
+            r = self._row("p:%d" % p["pid"], "proc", 0, p["name"], "", [p], fallback={"running": "실행 중", "sleeping": "실행 중", "idle": "실행 중", "disk-sleep": "대기 중",
+                                          "stopped": "일시 중단됨", "zombie": "좀비"}.get(p["status"], p["status"]))
             rows.append(r)
         rows.sort(key=self._sort_key if self._sort != "name" else (lambda r: r["name"].lower()), reverse=self._desc)
         self._last_rows = {r["key"]: r for r in rows}
@@ -920,8 +971,7 @@ class Backend(QObject):
             users.setdefault(p["user"] or "?", []).append(p)
         rows = []
         for u, ps in sorted(users.items()):
-            r = self._row("u:" + u, "proc", 0, u, "user", ps)
-            r["status"] = "%d개 프로세스" % len(ps)
+            r = self._row("u:" + u, "proc", 0, u, "user", ps, status="%d개 프로세스" % len(ps))
             rows.append(r)
         self._last_rows = {r["key"]: r for r in rows}
         self.model.update(rows)
@@ -935,8 +985,8 @@ class Backend(QObject):
             if not p:
                 continue
             name = e["_name"] if e else rclass
-            r = self._row("ah:%d" % pid, "proc", 0, name, e.get("Icon", "") if e else "", [p])
-            r["status"] = "%d:%02d:%02d" % (p["cputime"] // 3600, p["cputime"] % 3600 // 60, p["cputime"] % 60)
+            r = self._row("ah:%d" % pid, "proc", 0, name, e.get("Icon", "") if e else "", [p],
+                          status="%d:%02d:%02d" % (p["cputime"] // 3600, p["cputime"] % 3600 // 60, p["cputime"] % 60))
             rows.append(r)
         rows.sort(key=lambda r: r["name"].lower())
         self._last_rows = {r["key"]: r for r in rows}
@@ -1019,7 +1069,9 @@ class Backend(QObject):
 
     # ---------- performance (worker thread; returns the new list for the page, or None when it is not shown) ----------
     def _push(self, k, v):
-        h = self._hist.setdefault(k, [0.0] * 60)
+        # the seconds before the first sample are "unknown" (None), not 0: the graphs start at the right edge
+        # instead of drawing a jump from 0 % (memory looked as if it had just gone from nothing to 40 %)
+        h = self._hist.setdefault(k, [None] * 60)
         h.append(float(v))
         del h[0:len(h) - 60]
         return list(h)
@@ -1318,7 +1370,6 @@ class Backend(QObject):
             return True
         if sid.startswith("unit:"):
             unit = sid[5:]
-            r = subprocess.run(["systemctl", "--user", "enable" if on else "disable", unit], capture_output=True)
             lst = os.path.expanduser("~/.config/delayos-taskmanager-disabled-units")
             try:
                 cur = set(open(lst).read().split()) if os.path.exists(lst) else set()
@@ -1327,7 +1378,17 @@ class Backend(QObject):
                     f.write("\n".join(sorted(cur)))
             except OSError:
                 pass
-            return r.returncode == 0
+            # systemctl takes 50 to 100 ms: run it beside the window instead of holding the click (the list
+            # above, which the page shows, is already up to date)
+            def work():
+                r = subprocess.run(["systemctl", "--user", "enable" if on else "disable", unit], capture_output=True)
+                if r.returncode != 0 and not self._closing:
+                    try:
+                        self.toast.emit("시작 앱 설정을 바꾸지 못했어요.")
+                    except RuntimeError:
+                        pass
+            _thread.start_new_thread(work, ())
+            return True
         return False
 
     # ---------- services ----------

@@ -90,7 +90,7 @@ PlasmoidItem {
         mainItem: Item {
             id: content
             anchors.fill: parent
-            NumberAnimation on opacity { id: fadeIn; running: false; from: 0; to: 1; duration: 150; easing.type: Easing.OutCubic }
+            NumberAnimation on opacity { id: fadeIn; running: false; from: 0; to: 1; duration: Theme.ms(150); easing.type: Easing.OutCubic }
 
             // soft vignette
             Rectangle {

@@ -202,8 +202,10 @@ Window {
             anchors.fill: parent
             anchors.topMargin: 62
             active: false
+            id: homeL
             visible: win.view === "home"
             sourceComponent: homePage
+            TPageIn { target: homeL }
             onVisibleChanged: if (visible) active = true
             Component.onCompleted: if (visible) active = true
         }
@@ -211,8 +213,10 @@ Window {
             anchors.fill: parent
             anchors.topMargin: 62
             active: false
+            id: gamesL
             visible: win.view === "games"
             sourceComponent: gamesPage
+            TPageIn { target: gamesL }
             // the page asks for the catalog when it is created; a kept page asks again whenever it is shown
             onVisibleChanged: if (visible) { if (active) gstore.reload(); else active = true }
             Component.onCompleted: if (visible) active = true
@@ -259,12 +263,14 @@ Window {
         }
     }
     component KeptPage: Loader {
+        id: kp
         property string view
         anchors.fill: parent
         anchors.topMargin: 62
         active: false
         visible: win.view === view
         onVisibleChanged: if (visible) { if (active) { if (item && item.reshow) item.reshow() } else active = true }
+        TPageIn { target: kp }
         Component.onCompleted: if (visible) active = true
     }
     function same(a, b) { return JSON.stringify(a) === JSON.stringify(b) }

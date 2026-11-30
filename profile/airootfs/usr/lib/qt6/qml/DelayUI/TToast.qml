@@ -41,7 +41,7 @@ Item {
     opacity: shown ? 1 : 0
     z: 1000
     transform: Translate { y: root.shown ? 0 : 30; Behavior on y { NumberAnimation { duration: Theme.toastMs; easing.type: Easing.OutCubic } } }
-    Behavior on opacity { NumberAnimation { duration: root.shown ? Theme.toastMs : 160 } }
+    Behavior on opacity { NumberAnimation { duration: root.shown ? Theme.toastMs : Theme.ms(160) } }
 
     Timer { id: timer; interval: root.timeout; onTriggered: root.hide() }
 

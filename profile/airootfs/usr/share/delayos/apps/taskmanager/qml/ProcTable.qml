@@ -86,6 +86,10 @@ Item {
         reuseItems: true
         cacheBuffer: 96
         T.ScrollBar.vertical: TScrollBar {}
+        // a process that starts fades in where it belongs and the rows under it slide down to make room;
+        // one that ends leaves at once and the rows close up (opacity and row position only)
+        add: Transition { enabled: Theme.motion > 0; NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.listMs; easing.type: Easing.OutCubic } }
+        displaced: Transition { enabled: Theme.motion > 0; NumberAnimation { property: "y"; duration: Theme.listMs; easing.type: Easing.OutCubic } }
 
         delegate: Item {
             id: row
@@ -101,6 +105,7 @@ Item {
             readonly property bool sel: tbl.selectedKey === key
             width: ListView.view.width
             height: isHeader ? 34 : 32
+            ListView.onReused: opacity = 1        // pooled in the middle of its fade-in
 
             Rectangle {
                 anchors.fill: parent

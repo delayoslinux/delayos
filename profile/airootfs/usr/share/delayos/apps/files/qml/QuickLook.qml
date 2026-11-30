@@ -13,7 +13,7 @@ Item {
     anchors.fill: parent
     visible: opacity > 0
     opacity: shown ? 1 : 0
-    Behavior on opacity { NumberAnimation { duration: ql.shown ? 140 : 100 } }
+    Behavior on opacity { NumberAnimation { duration: ql.shown ? Theme.ms(140) : Theme.ms(100) } }
     z: 100
 
     function show(p) { info = backend.info(p); path = p }
@@ -41,7 +41,7 @@ Item {
         border.width: 1
         border.color: Theme.popupRim
         scale: ql.shown ? 1 : 0.96
-        Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+        Behavior on scale { NumberAnimation { duration: Theme.ms(140); easing.type: Easing.OutCubic } }
 
         Item {
             id: hdr

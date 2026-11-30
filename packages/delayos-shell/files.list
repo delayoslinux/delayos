@@ -18,6 +18,7 @@ etc/xdg/mimeapps.list
 etc/xdg/plasma-localerc
 etc/xdg/plasma-welcomerc
 etc/xdg/plasmarc
+etc/xdg/plasma-workspace/env/delay-aurorae-gtk.sh
 etc/xdg/plasma-workspace/env/delay-desktop-menu.sh
 etc/xdg/spectaclerc
 usr/bin/delay-darkmode

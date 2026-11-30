@@ -44,7 +44,19 @@ PopupWindow {
         sortMode: NotificationManager.Notifications.SortByDate
         sortOrder: Qt.DescendingOrder
         urgencies: NotificationManager.Notifications.NormalUrgency | NotificationManager.Notifications.CriticalUrgency
-        onCountChanged: island.sync()
+    }
+    // Follow the rows themselves, not `count`: when a banner expires, `count` changes while the row is
+    // still being taken out, and reading row 0 then gave `undefined`. The banner took that for a new
+    // notification, stayed "open" with nothing in it and never opened again (every later notification
+    // went unseen). rowsRemoved / rowsInserted come once the model has settled; dataChanged refreshes
+    // a notification that was replaced (same id, new text).
+    Connections {
+        target: popups
+        function onRowsInserted() { island.sync() }
+        function onRowsRemoved() { island.sync() }
+        function onModelReset() { island.sync() }
+        function onLayoutChanged() { island.sync() }
+        function onDataChanged() { island.sync() }
     }
 
     // the banner shows the newest pending notification; "+N" counts the others
@@ -55,37 +67,46 @@ PopupWindow {
     property string summary
     property string bodyText
     property var iconSource: ""
-    readonly property int extra: Math.max(0, popups.count - 1)
+    // set by sync() from rowCount(): a binding on the model's `count` lagged behind its rows (with two
+    // notifications pending it still gave 0 and the "+1" badge never showed)
+    property int extra: 0
 
     function rowOf(id) {
-        for (let i = 0; i < popups.count; i++)
+        for (let i = 0, n = popups.rowCount(); i < n; i++)
             if (popups.data(popups.index(i, 0), idRole) === id)
                 return i
         return -1
     }
     function sync() {
-        if (popups.count === 0 || suppressed) {
+        const rows = popups.rowCount()
+        extra = Math.max(0, rows - 1)
+        if (rows === 0 || suppressed) {
             hideTimer.stop()
             close()
             return
         }
         const idx = popups.index(0, 0)
-        const id = popups.data(idx, idRole) || 0
+        const id = popups.data(idx, idRole)
+        if (id === undefined || id === null) {      // a row in the middle of going away: nothing to show
+            hideTimer.stop()
+            close()
+            return
+        }
         appName = popups.data(idx, NotificationManager.Notifications.ApplicationNameRole) || "알림"
         summary = popups.data(idx, NotificationManager.Notifications.SummaryRole) || ""
         bodyText = String(popups.data(idx, NotificationManager.Notifications.BodyRole) || "").replace(/<[^>]*>/g, "").replace(/\n/g, " ")
         iconSource = popups.data(idx, NotificationManager.Notifications.IconNameRole)
                      || popups.data(idx, NotificationManager.Notifications.ApplicationIconNameRole) || ""
-        if (id !== currentId || !visible) {
+        if (id !== currentId || !visible || _closing) {
             currentId = id
-            if (!visible) open()
+            if (!visible || _closing) open()      // (also when the last banner is still fading out)
             hideTimer.restart()
         }
     }
     onSuppressedChanged: {
         if (suppressed) {
             // banners are silenced; pending ones go straight to the Control Center list
-            for (let i = popups.count - 1; i >= 0; i--)
+            for (let i = popups.rowCount() - 1; i >= 0; i--)
                 popups.expire(popups.index(i, 0))
         }
         sync()

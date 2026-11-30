@@ -19,7 +19,7 @@ T.ProgressBar {
             height: parent.height
             radius: c.thickness / 2
             color: Theme.accent
-            Behavior on width { NumberAnimation { duration: 150 } }
+            Behavior on width { NumberAnimation { duration: Theme.ms(150) } }
         }
         Rectangle {
             id: seg

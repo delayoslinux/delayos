@@ -32,7 +32,7 @@ T.Dialog {
     closePolicy: T.Popup.CloseOnEscape
     onRejected: buttonClicked(cancelIndex)
 
-    T.Overlay.modal: Rectangle { color: Theme.scrim; Behavior on opacity { NumberAnimation { duration: 120 } } }
+    T.Overlay.modal: Rectangle { color: Theme.scrim; Behavior on opacity { NumberAnimation { duration: Theme.ms(120) } } }
 
     background: Rectangle {
         color: Theme.popupBg

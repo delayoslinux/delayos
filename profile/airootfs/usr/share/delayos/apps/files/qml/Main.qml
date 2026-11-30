@@ -129,6 +129,7 @@ TWindow {
             tabs.set(cur, { title: m.title, path: path, iconSource: m.iconSource, iconName: m.iconName })
         }
         st = backend.status()
+        if (Theme.motion > 0 && content.shownOnce) contentIn.restart()
     }
     Connections {
         target: backend
@@ -345,6 +346,16 @@ TWindow {
             x: side.width + 1
             width: parent.width - x - (win.details ? detailsPane.width : 0)
             height: parent.height
+            // another folder: the new listing is drawn in the first frame (already at 40 % opacity) and
+            // settles in with a short fade and rise (opacity + translation of the whole pane)
+            property bool shownOnce: false
+            Component.onCompleted: Qt.callLater(function() { content.shownOnce = true })
+            transform: Translate { id: contentShift; y: 0 }
+            ParallelAnimation {
+                id: contentIn
+                NumberAnimation { target: content; property: "opacity"; from: 0.4; to: 1; duration: Theme.pageMs; easing.type: Easing.OutCubic }
+                NumberAnimation { target: contentShift; property: "y"; from: 8; to: 0; duration: Theme.pageMs; easing.type: Easing.OutCubic }
+            }
 
             Loader {
                 id: homeLoader

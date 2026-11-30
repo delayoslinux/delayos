@@ -75,6 +75,15 @@ TWindow {
         sourceComponent: win.mode === "standard" || win.mode === "scientific" ? calcComp
                        : win.mode === "programmer" ? progComp
                        : win.mode === "date" ? dateComp : convComp
+        // another mode: the new page is complete in its first frame and settles in (opacity + translation)
+        property bool shownOnce: false
+        transform: Translate { id: modeShift; y: 0 }
+        onLoaded: { if (shownOnce && Theme.motion > 0) modeIn.restart(); shownOnce = true }
+        ParallelAnimation {
+            id: modeIn
+            NumberAnimation { target: pageLoader; property: "opacity"; from: 0.35; to: 1; duration: Theme.pageMs; easing.type: Easing.OutCubic }
+            NumberAnimation { target: modeShift; property: "y"; from: 10; to: 0; duration: Theme.pageMs; easing.type: Easing.OutCubic }
+        }
     }
     Component { id: calcComp; CalcPage { sci: win.mode === "scientific"; history: historyModel; onSciChanged: clearAll() } }
     Component { id: progComp; ProgPage { history: historyModel } }
@@ -87,7 +96,7 @@ TWindow {
         color: Theme.scrim
         opacity: histPanel.shown ? 1 : 0
         visible: opacity > 0
-        Behavior on opacity { NumberAnimation { duration: 140 } }
+        Behavior on opacity { NumberAnimation { duration: Theme.ms(140) } }
         MouseArea { anchors.fill: parent; onClicked: histPanel.shown = false }
     }
     Rectangle {
@@ -99,7 +108,7 @@ TWindow {
         visible: y < parent.height
         color: Theme.popupBg
         radius: 10
-        Behavior on y { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+        Behavior on y { NumberAnimation { duration: Theme.ms(160); easing.type: Easing.OutCubic } }
         Rectangle { width: parent.width; height: 10; anchors.bottom: parent.bottom; color: parent.color }
         Text {
             x: 16; y: 14
@@ -150,7 +159,7 @@ TWindow {
         color: Theme.scrim
         opacity: drawer.opened ? 1 : 0
         visible: opacity > 0
-        Behavior on opacity { NumberAnimation { duration: 140 } }
+        Behavior on opacity { NumberAnimation { duration: Theme.ms(140) } }
         MouseArea { anchors.fill: parent; onClicked: drawer.close() }
     }
     Rectangle {
@@ -162,7 +171,7 @@ TWindow {
         height: parent.height
         x: opened ? 0 : -width - 2
         visible: x > -width - 2
-        Behavior on x { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+        Behavior on x { NumberAnimation { duration: Theme.ms(160); easing.type: Easing.OutCubic } }
         color: Theme.popupBg
         Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: Theme.popupRim }
         Flickable {

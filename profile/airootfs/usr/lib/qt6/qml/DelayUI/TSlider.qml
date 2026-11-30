@@ -35,6 +35,6 @@ T.Slider {
         color: Theme.accent
         border.width: 2
         border.color: Qt.darker(Theme.accent, 1.6)
-        Behavior on width { NumberAnimation { duration: 90 } }
+        Behavior on width { NumberAnimation { duration: Theme.ms(90) } }
     }
 }

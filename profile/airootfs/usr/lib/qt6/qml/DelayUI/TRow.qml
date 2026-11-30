@@ -96,9 +96,9 @@ TCard {
         SequentialAnimation on opacity {
             id: flash
             running: false
-            NumberAnimation { to: 1; duration: 150 }
+            NumberAnimation { to: 1; duration: Theme.ms(150) }
             PauseAnimation { duration: 900 }
-            NumberAnimation { to: 0; duration: 500 }
+            NumberAnimation { to: 0; duration: Theme.ms(500) }
         }
     }
 }

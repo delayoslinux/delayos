@@ -33,9 +33,9 @@ Rectangle {
         color: "transparent"; border.width: 1.5; border.color: Theme.accent; opacity: 0
         SequentialAnimation on opacity {
             id: flashAnim; running: false
-            NumberAnimation { to: 1; duration: 150 }
+            NumberAnimation { to: 1; duration: Theme.ms(150) }
             PauseAnimation { duration: 1400 }
-            NumberAnimation { to: 0; duration: 500 }
+            NumberAnimation { to: 0; duration: Theme.ms(500) }
         }
     }
     function highlight() { flashAnim.restart() }

@@ -93,9 +93,20 @@ QtObject {
     readonly property int fsGreeting: 30
 
     // motion
-    readonly property int popMs: 120
-    readonly property int closeMs: 90
-    readonly property int islandMs: 280
-    readonly property int toastMs: 130
+    // `motion` scales every duration below: KDE's animation speed (kdeglobals [KDE] AnimationDurationFactor)
+    // relative to the DelayOS default of 0.25, so 1 = the durations of the spec, 0 = no animation at all
+    // (게이밍 모드 sets the factor to 0; so does "즉시" in the KDE speed setting). Apps get it from
+    // delayapp.py (_ThemeSync, live), the shell from Kirigami.Units (DelayShell PopupWindow, dock, top bar).
+    // Animations only ever move opacity, scale and translation, so they never relayout and never delay the
+    // first frame of an answer: the frame after an input is drawn at once and the motion runs from there.
+    property real motion: 1.0
+    function ms(d) { return Math.round(d * motion) }
+    readonly property int popMs: ms(120)
+    readonly property int closeMs: ms(90)
+    readonly property int islandMs: ms(280)
+    readonly property int toastMs: ms(130)
+    readonly property int fastMs: ms(140)      // hover / press feedback, small state changes
+    readonly property int pageMs: ms(180)      // page and tab changes inside a window
+    readonly property int listMs: ms(160)      // list rows coming and going
     readonly property var easeOut: [0.2, 0.8, 0.2, 1, 1, 1]
 }

@@ -446,8 +446,8 @@ PopupWindow {
             // 4. buttons
             Row {
                 spacing: 11
-                SquareButton { glyph: "scan"; label: "캡처"; onClicked: cc.runAndClose("delay-shell launch snip") }
-                SquareButton { glyph: "settings"; label: "설정"; onClicked: cc.runAndClose("delay-shell launch settings") }
+                SquareButton { glyph: "scan"; label: "캡처"; onClicked: { AppLaunch.launch("snip"); cc.close() } }
+                SquareButton { glyph: "settings"; label: "설정"; onClicked: { AppLaunch.launch("settings"); cc.close() } }
                 SquareButton { glyph: "lock"; label: "잠금"; onClicked: cc.runAndClose("loginctl lock-session") }
                 SquareButton {
                     id: powerButton

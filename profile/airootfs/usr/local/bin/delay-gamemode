@@ -11,6 +11,7 @@
 # Steam launch options for a game (nothing is forced on any game):  delay-game %command%
 set -u
 STATE="${XDG_RUNTIME_DIR:-/tmp}/delay-gaming"
+ANIMSAVE="${XDG_STATE_HOME:-$HOME/.local/state}/delayos/gaming-anim"
 OPTS="${XDG_CONFIG_HOME:-$HOME/.config}/delayos/gaming.conf"   # mangohud=0|1, gamescope=0|1, gamescope_args=...
 KWIN_EFFECTS=(blur contrast backgroundcontrast slidingpopups kwin4_effect_translucency
               wobblywindows magiclamp)
@@ -54,6 +55,43 @@ baloo_pause() {
   local bs; bs=$(LC_ALL=C LANGUAGE=C balooctl6 status 2>/dev/null)
   if grep -qi 'is running' <<<"$bs" && ! grep -qi suspended <<<"$bs"; then
     echo baloo >> "$STATE"; balooctl6 suspend >/dev/null 2>&1
+  fi
+}
+
+# All motion off while gaming: KDE's animation speed (kdeglobals [KDE] AnimationDurationFactor) goes to 0,
+# which KWin (window open/close/minimise, Task View), the Plasma shell and every DelayOS app follow live
+# (KConfig change notification / file watch). The user's own value is kept in the state file and put back.
+# the user's own entry only (not the /etc/xdg default under it), read without starting a Qt program
+anim_get() {
+  awk -F= '/^\[/ { s = $0; next } s == "[KDE]" && $1 == "AnimationDurationFactor" { v = $2 } END { print v }' \
+    "${XDG_CONFIG_HOME:-$HOME/.config}/kdeglobals" 2>/dev/null
+}
+anim_off() {
+  local v; v=$(anim_get)
+  echo "anim=${v:-default}" >> "$STATE"
+  # also outside $XDG_RUNTIME_DIR: a session that ends while gaming (crash, power cut) must not leave
+  # the desktop without animations for good; `status` (asked by the top-bar pill at login) puts it back
+  mkdir -p "${ANIMSAVE%/*}" && echo "${v:-default}" > "$ANIMSAVE"
+  kwriteconfig6 --notify --file kdeglobals --group KDE --key AnimationDurationFactor 0 >/dev/null 2>&1
+}
+anim_restore() { # $1 = saved state
+  local v; v=$(sed -n 's/^anim=//p' <<<"$1")
+  rm -f "$ANIMSAVE"
+  [[ -n $v ]] || return 0
+  # only if it is still the gaming value: a speed the user picked meanwhile stays
+  [[ $(anim_get) == 0 ]] || return 0
+  if [[ $v == default ]]; then
+    # The user had no own value: take the line out again, so the DelayOS default (/etc/xdg) applies.
+    # (kwriteconfig6 --delete writes "AnimationDurationFactor[$d]", which hides that default and leaves
+    # KDE's built-in 1.0: four times slower than before gaming mode.) KConfig's change notice by hand.
+    local f="${XDG_CONFIG_HOME:-$HOME/.config}/kdeglobals"
+    sed -i '/^\[KDE\]$/,/^\[/{/^AnimationDurationFactor\(\[[^]]*\]\)\?=/d; /^AnimationDurationFactor\[\$d\]$/d}' "$f"
+    local k=AnimationDurationFactor
+    # shellcheck disable=SC2046
+    busctl --user emit /kdeglobals org.kde.kconfig.notify ConfigChanged 'a{saay}' 1 KDE 1 ${#k} \
+      $(printf %s "$k" | od -An -tu1) >/dev/null 2>&1
+  else
+    kwriteconfig6 --notify --file kdeglobals --group KDE --key AnimationDurationFactor "$v" >/dev/null 2>&1
   fi
 }
 
@@ -120,6 +158,7 @@ on() {
     fi
   } &
   kwin_effects_unload
+  anim_off &
   baloo_pause &
   pw_quantum_low &
   mouse_flat &
@@ -143,6 +182,7 @@ off() {
     [[ $'\n'$saved$'\n' == *$'\n'"$e"$'\n'* ]] && kwin_fx loadEffect "$e" &
   done
   if [[ $'\n'$saved$'\n' == *$'\n'baloo$'\n'* ]]; then balooctl6 resume >/dev/null 2>&1 & fi
+  anim_restore "$saved" &
   pw_quantum_restore "$saved" &
   mouse_restore "$saved" &
   pkill -CONT -x DiscoverNotifier 2>/dev/null
@@ -176,7 +216,12 @@ case "${1:-toggle}" in
   on) on ;;
   off) off ;;
   toggle) [[ -e $STATE ]] && off || on ;;
-  status) [[ -e $STATE ]] && echo on || echo off ;;
+  status)
+    if [[ -e $STATE ]]; then echo on
+    else
+      echo off
+      [[ -e $ANIMSAVE ]] && anim_restore "anim=$(cat "$ANIMSAVE")" </dev/null >/dev/null 2>&1 &
+    fi ;;
   mangohud|gamescope) option "$1" "${2:-status}" ;;
   # gamemoded hooks: games always get full power, even without the toggle.
   # gamemoded runs the start hook inside the game's registration call (libgamemodeauto, before the

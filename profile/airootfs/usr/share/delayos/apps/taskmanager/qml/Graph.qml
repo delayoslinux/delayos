@@ -30,20 +30,24 @@ Canvas {
         }
         const v = values || []
         if (v.length < 2) return
+        // samples before the first one taken are null: the line starts where the data starts
+        let i0 = 0
+        while (i0 < v.length && (v[i0] === null || v[i0] === undefined)) ++i0
+        if (v.length - i0 < 2) return
         let mx = maxValue
-        if (mx <= 0) { mx = 1; for (const x of v) mx = Math.max(mx, x * 1.15) }
+        if (mx <= 0) { mx = 1; for (let i = i0; i < v.length; ++i) mx = Math.max(mx, v[i] * 1.15) }
         const step = w / (v.length - 1)
         ctx.beginPath()
-        ctx.moveTo(0, h)
-        for (let i = 0; i < v.length; ++i) ctx.lineTo(i * step, h - Math.min(1, v[i] / mx) * (h - 2) - 1)
+        ctx.moveTo(i0 * step, h)
+        for (let i = i0; i < v.length; ++i) ctx.lineTo(i * step, h - Math.min(1, v[i] / mx) * (h - 2) - 1)
         ctx.lineTo(w, h)
         ctx.closePath()
         ctx.fillStyle = Qt.rgba(lineColor.r, lineColor.g, lineColor.b, 0.22)
         ctx.fill()
         ctx.beginPath()
-        for (let i = 0; i < v.length; ++i) {
+        for (let i = i0; i < v.length; ++i) {
             const y = h - Math.min(1, v[i] / mx) * (h - 2) - 1
-            if (i === 0) ctx.moveTo(0, y); else ctx.lineTo(i * step, y)
+            if (i === i0) ctx.moveTo(i * step, y); else ctx.lineTo(i * step, y)
         }
         ctx.strokeStyle = lineColor
         ctx.lineWidth = 1.5

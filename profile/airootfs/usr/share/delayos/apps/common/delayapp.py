@@ -95,6 +95,33 @@ from PySide6.QtQml import QQmlApplicationEngine  # noqa: E402
 KDEGLOBALS = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")), "kdeglobals")
 
 
+ANIM_DEFAULT = 0.25          # [KDE] AnimationDurationFactor of /etc/xdg/kdeglobals = Theme.motion 1
+
+
+def _anim_factor(path, cur):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            section = ""
+            for line in f:
+                line = line.strip()
+                if line.startswith("["):
+                    section = line
+                elif section == "[KDE]" and line.startswith("AnimationDurationFactor"):
+                    k, sep, v = line.partition("=")
+                    if sep and k.strip() == "AnimationDurationFactor":
+                        cur = max(0.0, float(v))
+    except (OSError, ValueError):
+        pass
+    return cur
+
+
+def read_motion():
+    """Theme.motion: KDE's animation speed (user kdeglobals over /etc/xdg) relative to the DelayOS default;
+    0 while 게이밍 모드 (delay-gamemode sets the factor to 0) or with "즉시" animations."""
+    f = _anim_factor(KDEGLOBALS, _anim_factor("/etc/xdg/kdeglobals", ANIM_DEFAULT))
+    return min(2.0, f / ANIM_DEFAULT)
+
+
 def read_kde_theme():
     """Return (dark: bool, accent: '#rrggbb' | None) from kdeglobals."""
     dark, accent = True, None
@@ -215,6 +242,9 @@ class _ThemeSync(QObject):
             cur = self.theme.property("accent")
             if not isinstance(cur, QColor) or cur.name().upper() != accent.upper():
                 self.theme.setProperty("accent", QColor(accent))
+        motion = read_motion()
+        if abs(float(self.theme.property("motion") or 0) - motion) > 1e-6:
+            self.theme.setProperty("motion", motion)
 
 
 def _single_instance(app_id, bridge):

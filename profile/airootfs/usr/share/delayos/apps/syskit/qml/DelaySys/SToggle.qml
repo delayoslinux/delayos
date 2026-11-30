@@ -33,7 +33,7 @@ Item {
             y: 3
             x: root.checked ? 23 : 3
             color: root.checked ? "#FFFFFF" : Theme.text2
-            Behavior on x { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
+            Behavior on x { NumberAnimation { duration: Theme.ms(110); easing.type: Easing.OutCubic } }
         }
     }
     MouseArea {

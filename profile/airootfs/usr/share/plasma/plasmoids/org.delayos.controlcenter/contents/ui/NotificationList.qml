@@ -202,10 +202,10 @@ Column {
                             else back.start()
                         }
                     }
-                    NumberAnimation on x { id: back; running: false; to: 0; duration: 150; easing.type: Easing.OutCubic }
+                    NumberAnimation on x { id: back; running: false; to: 0; duration: Theme.ms(150); easing.type: Easing.OutCubic }
                     SequentialAnimation {
                         id: slideOut
-                        NumberAnimation { target: card; property: "x"; to: card.width + 20; duration: 400; easing.type: Easing.OutCubic }
+                        NumberAnimation { target: card; property: "x"; to: card.width + 20; duration: Theme.ms(400); easing.type: Easing.OutCubic }
                         ScriptAction { script: history.close(history.index(row.index, 0)) }
                     }
                 }

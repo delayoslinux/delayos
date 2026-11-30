@@ -214,9 +214,9 @@ Window {
             SText { id: tt; text: "게임 컨트롤 켜짐. Alt는 마우스를 풀고, F12는 끄고, Win+Shift+G는 편집합니다."; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter } }
         SequentialAnimation {
             id: ta
-            NumberAnimation { target: toast; property: "opacity"; from: 0; to: 1; duration: 220; easing.type: Easing.OutBack }
+            NumberAnimation { target: toast; property: "opacity"; from: 0; to: 1; duration: Theme.ms(220); easing.type: Easing.OutBack }
             PauseAnimation { duration: 3000 }
-            NumberAnimation { target: toast; property: "opacity"; to: 0; duration: 220 }
+            NumberAnimation { target: toast; property: "opacity"; to: 0; duration: Theme.ms(220) }
         }
     }
 }

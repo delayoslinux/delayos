@@ -7,6 +7,7 @@ import org.kde.kirigami as Kirigami
 import org.kde.taskmanager as TaskManager
 import org.delayos.shell
 import DelayUI
+import DelayShell as DS
 
 // DelayOS dock (ui-spec 3.2) and taskbar centre (3.4).
 // Items: Start, Search, Task View, then the pinned apps (launchers) and running apps from the
@@ -27,6 +28,10 @@ PlasmoidItem {
     readonly property int pitch: 50
     readonly property int barH: taskbar ? 43 : 47
     readonly property int unpinnedGap: 8
+
+    // KDE's animation speed (0 in 게이밍 모드) for the DelayOS motion tokens of everything in plasmashell:
+    // Kirigami's longDuration is 200 ms x AnimationDurationFactor, DelayOS ships 0.25 (= 50 ms = motion 1)
+    Binding { target: Theme; property: "motion"; value: Kirigami.Units.longDuration <= 1 ? 0 : Math.min(2, Kirigami.Units.longDuration / 50) }
 
     // bar menu options (right-click on the empty area), kept in the plasmoid config
     readonly property bool showTaskView: Plasmoid.configuration.showTaskView
@@ -156,7 +161,7 @@ PlasmoidItem {
             { text: "바탕 화면 보기", glyph: "monitor",
               run: function() { barSh.run("qdbus6 org.kde.kglobalaccel /component/kwin org.kde.kglobalaccel.Component.invokeShortcut 'Show Desktop'") } },
             { separator: true },
-            { text: "작업 관리자", glyph: "activity", run: function() { barSh.run("setsid -f delay-shell launch taskmanager") } },
+            { text: "작업 관리자", glyph: "activity", run: function() { DS.AppLaunch.launch("taskmanager") } },
             { separator: true },
             { text: "작업 표시줄 잠금", glyph: "lock", checked: root.locked,
               run: function() { Plasmoid.configuration.locked = !root.locked } }
@@ -173,12 +178,17 @@ PlasmoidItem {
         e.push({ text: "작업 표시줄 설정", glyph: "settings", run: function() { barSh.run("setsid -f delay-settings personalisation#dock") } })
         return e
     }
+    // the menu rows are only built again when something they show has changed (a new entries array
+    // rebuilds every row of the menu: about 6 ms between the click and the menu)
+    property string _barKey: ""
+    function barKey() { return [searchMode, showTaskView, locked, taskbar, autohide].join("|") }
     function openBarMenu(item, x) {
         var m = barMenuLoader.item
         if (!m) { barMenuLoader.active = true; m = barMenuLoader.item }
         if (!m) return
         if (m.visible) { m.close(); return }
-        m.entries = barEntries()
+        var k = barKey()
+        if (k !== _barKey || !m.entries.length) { m.entries = barEntries(); _barKey = k }
         // above the bar, left edge at the pointer (Windows 11)
         m.popupAt(item, x, -8 - item.mapToItem(null, 0, 0).y, true)
     }
@@ -188,7 +198,7 @@ PlasmoidItem {
         function onAboutToShow() { barSh.run("/usr/local/bin/delay-shell-layout status") }
     }
     // the open menu shows the fresh auto-hide state as soon as the status call returns
-    onAutohideChanged: if (barMenuLoader.item && barMenuLoader.item.visible) barMenuLoader.item.entries = barEntries()
+    onAutohideChanged: if (barMenuLoader.item && barMenuLoader.item.visible) { barMenuLoader.item.entries = barEntries(); _barKey = barKey() }
 
     fullRepresentation: Item {
         id: full
@@ -322,7 +332,14 @@ PlasmoidItem {
                  : (dbMouse.containsMouse || db.active) ? root.tileHover
                  : db.tileColor
         }
-        Item { id: holder; anchors.fill: parent }
+        // press feedback: the glyph dips while the button is held (a scale, drawn by the scene graph:
+        // the pressed tile colour still comes in the very first frame)
+        Item {
+            id: holder
+            anchors.fill: parent
+            scale: dbMouse.pressed ? 0.88 : 1
+            Behavior on scale { NumberAnimation { duration: Theme.fastMs; easing.type: Easing.OutCubic } }
+        }
         PlasmaCore.ToolTipArea {
             anchors.fill: parent
             location: Plasmoid.location
@@ -369,6 +386,17 @@ PlasmoidItem {
                  : mouse.containsMouse ? root.tileHover
                  : "transparent"
         }
+        // launch feedback: a click on a pinned app that is not running yet bounces its icon until the
+        // window is there (the entry turns from launcher into task) or for 8 s at most
+        // The bounce only starts when the start takes longer than 350 ms: a normal start (200 to 300 ms
+        // here) is over before it, so no dock frames are drawn while the app is starting (each one is a
+        // repaint of the dock and of the blur behind it, which the starting app had to share the GPU with).
+        property bool launching: false
+        property bool launchSlow: false
+        onLaunchingChanged: launchSlow = false
+        onIsLauncherChanged: if (!isLauncher) launching = false
+        Timer { interval: 8000; running: task.launching; onTriggered: task.launching = false }
+        Timer { interval: 350; running: task.launching; onTriggered: task.launchSlow = true }
         Kirigami.Icon {
             id: icon
             anchors.centerIn: tile
@@ -376,6 +404,18 @@ PlasmoidItem {
             source: task.model.decoration
             active: false
             roundToIconSize: false
+            // hover lifts the icon a little, a press dips it (scale only: no relayout, GPU transform)
+            scale: mouse.pressed ? 0.86 : mouse.containsMouse ? 1.1 : 1
+            Behavior on scale { NumberAnimation { duration: Theme.fastMs; easing.type: Easing.OutCubic } }
+            transform: Translate { id: hop; y: 0 }
+        }
+        SequentialAnimation {
+            running: task.launching && task.launchSlow && Theme.motion > 0
+            loops: Animation.Infinite
+            alwaysRunToEnd: true
+            NumberAnimation { target: hop; property: "y"; to: -7; duration: Theme.ms(170); easing.type: Easing.OutQuad }
+            NumberAnimation { target: hop; property: "y"; to: 0; duration: Theme.ms(170); easing.type: Easing.InQuad }
+            PauseAnimation { duration: Theme.ms(120) }
         }
         Rectangle {   // Windows-engine badge
             visible: task.winApp
@@ -384,15 +424,28 @@ PlasmoidItem {
             color: "#3B82F6"
             border.width: 1.5; border.color: root.dark ? "#10202C" : "#FFFFFF"
         }
-        // running dot / focused accent bar
+        // running dot / focused accent bar: the dot grows into the bar when the app gets the focus and
+        // shrinks back (opacity + horizontal scale of two fixed-size shapes, no geometry animated)
         Rectangle {
-            visible: task.isRunning
+            id: dot
             anchors.horizontalCenter: tile.horizontalCenter
             y: root.barH - 3 - height
-            width: task.isActive ? 12 : 4
-            height: task.isActive ? 3 : 4
-            radius: task.isActive ? 1.5 : 2
-            color: task.isActive ? root.accent : (root.dark ? "#FFFFFF" : "#1B1D22")
+            width: 4; height: 4; radius: 2
+            color: root.dark ? "#FFFFFF" : "#1B1D22"
+            opacity: task.isRunning && !task.isActive ? 1 : 0
+            scale: task.isRunning ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: Theme.fastMs } }
+            Behavior on scale { NumberAnimation { duration: Theme.fastMs; easing.type: Easing.OutCubic } }
+        }
+        Rectangle {
+            anchors.horizontalCenter: tile.horizontalCenter
+            y: root.barH - 3 - height
+            width: 12; height: 3; radius: 1.5
+            color: root.accent
+            opacity: task.isRunning && task.isActive ? 1 : 0
+            transform: Scale { origin.x: 6; xScale: task.isRunning && task.isActive ? 1 : 0.33
+                               Behavior on xScale { NumberAnimation { duration: Theme.ms(180); easing.type: Easing.OutCubic } } }
+            Behavior on opacity { NumberAnimation { duration: Theme.fastMs } }
         }
 
         // Magic Lamp target: publish the icon rect of this entry to KWin
@@ -433,7 +486,7 @@ PlasmoidItem {
                     if (moved) return
                     if (m.button === Qt.RightButton) menu.openFor(task, task.index)
                     else if (m.button === Qt.MiddleButton) tasksModel.requestNewInstance(root.idx(task.index))
-                    else root.activateRow(task.index)
+                    else { if (task.isLauncher) task.launching = true; root.activateRow(task.index) }
                 }
             }
         }

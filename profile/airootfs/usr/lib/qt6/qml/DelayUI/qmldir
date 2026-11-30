@@ -26,3 +26,4 @@ TPageTitle 1.0 TPageTitle.qml
 TSidebarLayout 1.0 TSidebarLayout.qml
 TWindow 1.0 TWindow.qml
 TTabStrip 1.0 TTabStrip.qml
+TPageIn 1.0 TPageIn.qml

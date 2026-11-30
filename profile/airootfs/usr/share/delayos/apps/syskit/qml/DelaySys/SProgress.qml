@@ -17,7 +17,7 @@ Item {
         height: parent.height; radius: height / 2
         width: parent.width * Math.max(0, Math.min(1, root.value))
         color: Theme.accent
-        Behavior on width { NumberAnimation { duration: 200 } }
+        Behavior on width { NumberAnimation { duration: Theme.ms(200) } }
     }
     Rectangle {
         id: seg

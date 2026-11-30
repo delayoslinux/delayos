@@ -43,6 +43,6 @@ Rectangle {
             NumberAnimation { target: root; property: "slide"; from: 30; to: 0; duration: Theme.toastMs; easing.type: Easing.OutCubic }
         }
         PauseAnimation { duration: 2000 }
-        NumberAnimation { target: root; property: "opacity"; to: 0; duration: 180 }
+        NumberAnimation { target: root; property: "opacity"; to: 0; duration: Theme.ms(180) }
     }
 }

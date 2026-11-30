@@ -104,10 +104,34 @@ TWindow {
         color: Theme.card
         Rectangle { width: parent.radius; height: parent.radius; anchors.right: parent.right; color: parent.color }
         Loader {
+            id: pageLoader
             anchors.fill: parent
             anchors.bottomMargin: pane.radius
-            sourceComponent: ({ processes: procPage, performance: perfPage, apphistory: histPage, startup: startupPage,
-                                users: usersPage, details: detailsPage, services: servicesPage, settings: settingsPage })[win.shown]
+            sourceComponent: ({ processes: procPage, apphistory: histPage, startup: startupPage,
+                                users: usersPage, details: detailsPage, services: servicesPage, settings: settingsPage })[win.shown] || null
+            // page change: the new page is complete (at 35 % opacity) in its first frame and settles in from there
+            // (opacity + translation of the whole page, nothing is laid out again)
+            transform: Translate { id: pageShift; y: 0 }
+            onLoaded: if (Theme.motion > 0 && win.tracked) pageIn.restart()
+            ParallelAnimation {
+                id: pageIn
+                NumberAnimation { target: pageLoader; property: "opacity"; from: 0.35; to: 1; duration: Theme.pageMs; easing.type: Easing.OutCubic }
+                NumberAnimation { target: pageShift; property: "y"; from: 10; to: 0; duration: Theme.pageMs; easing.type: Easing.OutCubic }
+            }
+        }
+
+        // 성능 is kept once it was built (it has no rows of the shared table model, and its six graphs were
+        // created again at every visit, most of the time of that click). Hidden it costs nothing: the backend
+        // only makes its data while it is the page shown.
+        Loader {
+            id: perfLoader
+            anchors.fill: parent
+            anchors.bottomMargin: pane.radius
+            active: false
+            visible: win.shown === "performance"
+            onVisibleChanged: if (visible) active = true
+            sourceComponent: perfPage
+            TPageIn { target: perfLoader }
         }
     }
 

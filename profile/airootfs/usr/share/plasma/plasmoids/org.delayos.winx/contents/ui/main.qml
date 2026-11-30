@@ -45,6 +45,8 @@ PlasmoidItem {
             radius: 12
 
             function run(cmd) { runner.exec(cmd); menu.close() }
+            // DelayOS apps start in-process through KIO (AppLaunch), not through the delay-shell helper
+            function launch(key) { AppLaunch.launch(key); menu.close() }
 
             FocusScope {
                 anchors.fill: parent
@@ -54,17 +56,17 @@ PlasmoidItem {
                     id: col
                     y: 6
                     width: parent.width
-                    MenuItem { rowHeight: 36; text: "설치된 앱"; glyph: "list"; onTriggered: menu.run("delay-shell launch settings") }
-                    MenuItem { rowHeight: 36; text: "전원 옵션"; glyph: "power"; onTriggered: menu.run("delay-shell launch settings") }
-                    MenuItem { rowHeight: 36; text: "시스템"; glyph: "monitor"; onTriggered: menu.run("delay-shell launch settings") }
+                    MenuItem { rowHeight: 36; text: "설치된 앱"; glyph: "list"; onTriggered: menu.launch("settings") }
+                    MenuItem { rowHeight: 36; text: "전원 옵션"; glyph: "power"; onTriggered: menu.launch("settings") }
+                    MenuItem { rowHeight: 36; text: "시스템"; glyph: "monitor"; onTriggered: menu.launch("settings") }
                     MenuItem { rowHeight: 36; text: "드라이버"; glyph: "cpu"; onTriggered: menu.run("delay-shell launch drivers || delay-shell launch settings") }
                     MenuItem { rowHeight: 36; text: "네트워크 연결"; glyph: "wifi"; onTriggered: menu.run("kcmshell6 kcm_networkmanagement") }
                     MenuItem { rowHeight: 36; text: "디스크 관리"; glyph: "hard-drive"; onTriggered: menu.run("delay-shell launch disks") }
-                    MenuItem { rowHeight: 36; text: "터미널"; glyph: "terminal"; onTriggered: menu.run("delay-shell launch terminal") }
+                    MenuItem { rowHeight: 36; text: "터미널"; glyph: "terminal"; onTriggered: menu.launch("terminal") }
                     MenuItem { separator: true }
-                    MenuItem { rowHeight: 36; text: "작업 관리자"; glyph: "activity"; onTriggered: menu.run("delay-shell launch taskmanager") }
-                    MenuItem { rowHeight: 36; text: "설정"; glyph: "settings"; onTriggered: menu.run("delay-shell launch settings") }
-                    MenuItem { rowHeight: 36; text: "파일 탐색기"; glyph: "folder"; onTriggered: menu.run("delay-shell launch files") }
+                    MenuItem { rowHeight: 36; text: "작업 관리자"; glyph: "activity"; onTriggered: menu.launch("taskmanager") }
+                    MenuItem { rowHeight: 36; text: "설정"; glyph: "settings"; onTriggered: menu.launch("settings") }
+                    MenuItem { rowHeight: 36; text: "파일 탐색기"; glyph: "folder"; onTriggered: menu.launch("files") }
                     MenuItem { rowHeight: 36; text: "검색"; glyph: "search"; onTriggered: { menu.close(); ShellBus.show("commandbar") } }
                     MenuItem { separator: true }
                     MenuItem {

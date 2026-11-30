@@ -18,6 +18,13 @@ CFG=delayosrc
 ps_eval() { "$Q" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$1"; }
 get() { kreadconfig6 --file "$CFG" --group Shell --key "$1" --default "$2"; }
 set_() { kwriteconfig6 --file "$CFG" --group Shell --key "$1" "$2"; }
+# [group] key of a KConfig file without a Qt program: $1 file $2 group $3 key $4 default
+cfg() {
+  local v
+  v=$(awk -v g="[$2]" -v k="$3" '/^\[/ { s = $0; next } s == g { i = index($0, "="); if (i && substr($0, 1, i - 1) == k) v = substr($0, i + 1) } END { print v }' \
+      "/etc/xdg/$1" "${XDG_CONFIG_HOME:-$HOME/.config}/$1" 2>/dev/null)
+  printf '%s\n' "${v:-$4}"
+}
 
 # keep the user's pins across the switch: saved to ~/.config/delayosrc [Dock] launchers,
 # which the panel templates read back
@@ -75,13 +82,15 @@ case "${1:-status}" in
     "$Q" org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null 2>&1
     set_ look "${2:-dark}" ;;
   sync-look)
-    # called by the status plasmoid when the colour scheme flips (delay-darkmode, Settings)
-    cs=$(kreadconfig6 --file kdeglobals --group General --key ColorScheme --default DelayDark)
+    # called by the status plasmoid when the colour scheme flips (delay-darkmode, Settings) and once at
+    # every login. Read with awk (/etc/xdg first, the user's file over it, as KConfig cascades): three
+    # kreadconfig6 starts were about 60 ms of CPU in the middle of the login.
+    cs=$(cfg kdeglobals General ColorScheme DelayDark)
     case "$cs" in *Light*|*light*|BreezeClassic) dt=DelayOS-Light ;; *) dt=DelayOS ;; esac
-    cur=$(kreadconfig6 --file plasmarc --group Theme --key name --default DelayOS)
+    cur=$(cfg plasmarc Theme name DelayOS)
     case "$cur" in DelayOS|DelayOS-Light) ;; *) exit 0 ;; esac          # the user picked another Plasma style: leave it
     [[ $cur == "$dt" ]] || plasma-apply-desktoptheme "$dt" >/dev/null 2>&1
-    deco=$(kreadconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme --default __aurorae__svg__DelayOS)
+    deco=$(cfg kwinrc org.kde.kdecoration2 theme __aurorae__svg__DelayOS)
     if [[ $deco == __aurorae__svg__DelayOS* && $deco != "__aurorae__svg__$dt" ]]; then
       kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme "__aurorae__svg__$dt"
       "$Q" org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null 2>&1

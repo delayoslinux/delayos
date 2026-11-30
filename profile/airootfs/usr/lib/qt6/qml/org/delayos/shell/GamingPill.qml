@@ -95,6 +95,10 @@ Item {
         color: pill.gaming ? (mouse.pressed ? Qt.darker(Theme.accent, 1.12) : (mouse.containsMouse ? Qt.lighter(Theme.accent, 1.08) : Theme.accent))
                            : (pill.dark ? Qt.rgba(1, 1, 1, mouse.pressed ? 0.16 : (mouse.containsMouse ? 0.14 : 0.10))
                                         : Qt.rgba(0, 0, 0, mouse.containsMouse ? 0.10 : 0.07))
+        // switching on/off cross-fades the fill; a press dips the pill (colour + scale only)
+        Behavior on color { ColorAnimation { duration: Theme.ms(180); easing.type: Easing.OutCubic } }
+        scale: mouse.pressed ? 0.94 : 1
+        Behavior on scale { NumberAnimation { duration: Theme.fastMs; easing.type: Easing.OutCubic } }
         Row {
             id: row
             anchors.centerIn: parent

@@ -92,9 +92,18 @@ Shell.BarMenu {
         ]
     }
 
+    // the rows are only built again when something they show changed (a new list rebuilds every row,
+    // most of the time between the right-click and the menu)
+    property string _key: ""
+    function stateKey() {
+        var paste = folderAction("paste"), undo = folderAction("undo")
+        return [val("iconSize", 2), val("sortMode", -1), String(val("url", "desktop:/")),
+                !!paste && paste.enabled, !!undo && undo.enabled].join("|")
+    }
     function popupAtGlobal(x, y, screen) {
         if (visible) close()
-        entries = build()
+        var k = stateKey()
+        if (k !== _key || !entries.length) { entries = build(); _key = k }
         _screen = screen
         posX = Math.round(Math.max(screen.x + 8, Math.min(x, screen.x + screen.width - panelWidth - 8)))
         posY = Math.round(Math.max(screen.y + 8, Math.min(y, screen.y + screen.height - panelHeight - 8)))

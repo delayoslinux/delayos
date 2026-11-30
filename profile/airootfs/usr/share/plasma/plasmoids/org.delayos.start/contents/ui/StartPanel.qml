@@ -173,6 +173,9 @@ PopupWindow {
                             width: 40
                             height: 40
                             source: model.decoration
+                            // hover lifts, a press dips (scale only)
+                            scale: tileMouse.pressed ? 0.9 : tileMouse.containsMouse ? 1.06 : 1
+                            Behavior on scale { NumberAnimation { duration: Theme.fastMs; easing.type: Easing.OutCubic } }
                         }
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter

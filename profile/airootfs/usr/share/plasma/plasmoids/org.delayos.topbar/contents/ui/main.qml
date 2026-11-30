@@ -19,6 +19,8 @@ PlasmoidItem {
     Layout.minimumWidth: 120
 
     readonly property bool dark: Kirigami.Theme.backgroundColor.hslLightness < 0.5
+    // KDE animation speed -> DelayOS motion (same binding as the dock: either bar may be the only one)
+    Binding { target: Theme; property: "motion"; value: Kirigami.Units.longDuration <= 1 ? 0 : Math.min(2, Kirigami.Units.longDuration / 50) }
 
     TaskManager.TasksModel {
         id: tasks
@@ -75,11 +77,21 @@ PlasmoidItem {
             }
         }
         Text {
+            id: appLabel
             x: 48 - parent.sceneX
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width - x - 8
             elide: Text.ElideRight
             text: root.appName
+            // the new name fades in from a small shift when the active app changes (the text itself is
+            // swapped in the same frame; only opacity and a translation are animated)
+            transform: Translate { id: nameShift; x: 0 }
+            onTextChanged: if (Theme.motion > 0) nameIn.restart()
+            ParallelAnimation {
+                id: nameIn
+                NumberAnimation { target: appLabel; property: "opacity"; from: 0.25; to: 1; duration: Theme.ms(160); easing.type: Easing.OutCubic }
+                NumberAnimation { target: nameShift; property: "x"; from: -6; to: 0; duration: Theme.ms(160); easing.type: Easing.OutCubic }
+            }
             font.family: Theme.font
             font.pixelSize: Theme.fsBody
             font.weight: Font.Medium

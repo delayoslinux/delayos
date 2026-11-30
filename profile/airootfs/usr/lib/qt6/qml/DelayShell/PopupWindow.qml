@@ -184,7 +184,7 @@ PlasmaCore.Dialog {
             id: openAnim
             // pop: opacity 0->1, scale 0.96->1, translateY 8->0, 120 ms cubic-bezier(0.2,0.8,0.2,1)
             NumberAnimation { target: frame; property: "opacity"; from: 0; to: 1
-                duration: win.animation === "island" ? 220 : win.animation === "slide" ? 180 : win.animation === "fade" ? 150 : Theme.popMs
+                duration: win.animation === "island" ? Theme.ms(220) : win.animation === "slide" ? Theme.ms(180) : win.animation === "fade" ? Theme.ms(150) : Theme.popMs
                 easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
             NumberAnimation { target: hscale; property: "xScale"
                 from: win.animation === "pop" ? 0.96 : win.animation === "island" ? 0.6 : 1; to: 1
@@ -198,14 +198,14 @@ PlasmaCore.Dialog {
                 easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
             NumberAnimation { target: shift; property: "y"
                 from: win.animation === "pop" ? 8 : win.animation === "slide" ? 40 : 0; to: 0
-                duration: win.animation === "slide" ? 180 : Theme.popMs
+                duration: win.animation === "slide" ? Theme.ms(180) : Theme.popMs
                 easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
         }
         SequentialAnimation {
             id: closeAnim
             ParallelAnimation {
-                NumberAnimation { target: frame; property: "opacity"; to: 0; duration: win.animation === "island" ? 200 : Theme.closeMs }
-                NumberAnimation { target: hscale; property: "xScale"; to: win.animation === "island" ? 0.6 : 1; duration: win.animation === "island" ? 200 : Theme.closeMs }
+                NumberAnimation { target: frame; property: "opacity"; to: 0; duration: win.animation === "island" ? Theme.ms(200) : Theme.closeMs }
+                NumberAnimation { target: hscale; property: "xScale"; to: win.animation === "island" ? 0.6 : 1; duration: win.animation === "island" ? Theme.ms(200) : Theme.closeMs }
             }
             ScriptAction { script: win.visible = false }
         }

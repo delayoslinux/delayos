@@ -49,7 +49,9 @@ PlasmoidItem {
     }
 
     // shared notification settings (Focus = do not disturb)
-    NotificationManager.Settings { id: notifSettings }
+    // live: re-read plasmanotifyrc when another program changes it (설정 › 알림 › 방해 금지 writes it; without
+    // this the running desktop kept the old Focus state until plasmashell restarted)
+    NotificationManager.Settings { id: notifSettings; live: true }
     readonly property bool dndOn: {
         const until = notifSettings.notificationsInhibitedUntil
         return (!isNaN(until) && until > new Date()) || notifSettings.notificationsInhibitedByApplication

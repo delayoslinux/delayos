@@ -29,7 +29,7 @@ T.Switch {
                          : (c.hovered ? Theme.hover : "transparent")
         border.width: c.checked ? 0 : 1
         border.color: c.visualFocus ? Theme.accent : Theme.toggleOffKnob
-        Behavior on color { ColorAnimation { duration: 100 } }
+        Behavior on color { ColorAnimation { duration: Theme.ms(100) } }
 
         Rectangle {
             readonly property int w: c.pressed ? 17 : (c.hovered ? 15 : 14)
@@ -39,7 +39,7 @@ T.Switch {
             y: Math.round((parent.height - height) / 2)
             x: c.checked ? parent.width - width - 3 : 3
             color: c.checked ? "#FFFFFF" : Theme.text2
-            Behavior on x { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+            Behavior on x { NumberAnimation { duration: Theme.ms(120); easing.type: Easing.OutCubic } }
         }
     }
 

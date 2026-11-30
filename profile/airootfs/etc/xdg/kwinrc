@@ -31,8 +31,16 @@ BlurStrength=10
 NoiseStrength=0
 
 [Effect-magiclamp]
-# genie minimise into the dock icon, 400-450 ms
-AnimationDuration=420
+# genie minimise into the dock icon. KWin multiplies effect durations by the global animation speed
+# (kdeglobals AnimationDurationFactor, 0.25 on DelayOS; 0 in 게이밍 모드): 720 -> 180 ms
+AnimationDuration=720
+
+[Effect-scale]
+# window open / close: fade + grow from 92 % (Plasma's default is 200 -> 50 ms here, too short to be
+# seen, from 80 %): 640 -> 160 ms at the DelayOS speed
+Duration=640
+InScale=0.92
+OutScale=0.92
 
 [Effect-slide]
 # desktop switch: horizontal slide, 300 ms; top bar and dock stay put

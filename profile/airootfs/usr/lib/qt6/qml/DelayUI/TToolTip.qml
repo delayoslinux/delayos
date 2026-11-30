@@ -28,6 +28,6 @@ T.ToolTip {
         border.width: 1
         border.color: Theme.popupRim
     }
-    enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 100 } }
-    exit: Transition { NumberAnimation { property: "opacity"; to: 0; duration: 80 } }
+    enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.ms(100) } }
+    exit: Transition { NumberAnimation { property: "opacity"; to: 0; duration: Theme.ms(80) } }
 }

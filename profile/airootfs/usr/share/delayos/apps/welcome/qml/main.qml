@@ -113,6 +113,23 @@ Window {
     Item {
         id: body
         width: 640
+        // next / previous page: the new page is there in the first frame and settles in from the side it
+        // comes from (opacity + translation of the page area)
+        transform: Translate { id: bodyShift; x: 0 }
+        property int lastIdx: 0
+        Connections {
+            target: win
+            function onPageIdxChanged() {
+                if (Theme.motion > 0) { bodyIn.dir = win.pageIdx >= body.lastIdx ? 1 : -1; bodyIn.restart() }
+                body.lastIdx = win.pageIdx
+            }
+        }
+        ParallelAnimation {
+            id: bodyIn
+            property int dir: 1
+            NumberAnimation { target: body; property: "opacity"; from: 0.3; to: 1; duration: Theme.pageMs; easing.type: Easing.OutCubic }
+            NumberAnimation { target: bodyShift; property: "x"; from: 24 * bodyIn.dir; to: 0; duration: Theme.pageMs; easing.type: Easing.OutCubic }
+        }
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top; anchors.bottom: parent.bottom
         anchors.topMargin: 80; anchors.bottomMargin: 96

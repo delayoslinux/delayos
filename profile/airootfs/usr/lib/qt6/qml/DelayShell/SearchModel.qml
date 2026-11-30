@@ -26,7 +26,15 @@ Item {
         function onModelReset() { rebuildTimer.restart() }
         function onDataChanged() { rebuildTimer.restart() }
     }
-    onQueryChanged: {
+    // The key that changed the query is drawn first; KRunner gets the new text a moment later. Handing
+    // it the text starts the runners' match round on this (the GUI) thread, and doing that inside the key
+    // handler held the frame with the typed character back by that long. Keys typed faster than the delay
+    // are given to KRunner as one query.
+    // (an emptied query is applied at once: a popup that opens with a cleared field never shows old rows)
+    onQueryChanged: if (sm.query.trim().length === 0) applyQuery(); else queryTimer.restart()
+    Timer { id: queryTimer; interval: 12; onTriggered: sm.applyQuery() }
+    function applyQuery() {
+        queryTimer.stop()
         const q = sm.query.trim().length > 0 ? sm.query : ""
         if (q !== "") SearchCore.owner = sm
         if (SearchCore.owner === sm) SearchCore.queryString = q
@@ -66,6 +74,8 @@ Item {
 
     // Enter / click: answers are copied, the web row opens the browser, the rest run through KRunner
     function activate(i) {
+        if (queryTimer.running)
+            applyQuery()
         const row = rows[i]
         if (!row) return false
         if (Logic.isAnswer(row.kind)) {

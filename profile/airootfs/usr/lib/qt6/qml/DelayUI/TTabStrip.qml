@@ -19,6 +19,8 @@ Item {
     signal moveRequested(int from, int to)
 
     implicitHeight: 36
+    property bool _shown: false            // tabs of the first fill appear at once, later ones animate
+    Component.onCompleted: Qt.callLater(function() { root._shown = true })
     readonly property int _count: rep.count
     readonly property real _tabW: Math.max(72, Math.min(tabMaxWidth, (width - 48) / Math.max(1, _count)))
 
@@ -39,12 +41,21 @@ Item {
                 readonly property bool dirty: model.dirty === true
                 width: root._tabW
                 height: row.height
+                // a tab opened after the strip was shown fades and rises into place (opacity + translation)
+                transform: Translate { id: tabRise; y: 0 }
+                Component.onCompleted: if (root._shown && Theme.motion > 0) tabIn.start()
+                ParallelAnimation {
+                    id: tabIn
+                    NumberAnimation { target: tab; property: "opacity"; from: 0; to: 1; duration: Theme.listMs; easing.type: Easing.OutCubic }
+                    NumberAnimation { target: tabRise; property: "y"; from: 8; to: 0; duration: Theme.listMs; easing.type: Easing.OutCubic }
+                }
 
                 Rectangle {
                     anchors.fill: parent
                     anchors.bottomMargin: -8
                     radius: 8
                     color: tab.active ? Theme.cardHover : (ma.containsMouse ? Theme.hover : "transparent")
+                    Behavior on color { ColorAnimation { duration: Theme.fastMs } }
                 }
 
                 TIcon {
