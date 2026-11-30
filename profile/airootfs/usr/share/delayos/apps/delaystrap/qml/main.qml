@@ -60,6 +60,7 @@ Window {
     // Flathub cannot be reached, and the disk is full. Anything else is shown as it came.
     function installWhy(msg) {
         var m = String(msg || "")
+        if (/[가-힣]/.test(m)) return m          // the installer already said it in Korean (stall, network, disk)
         if (/no space left|not enough (disk )?space|insufficient space/i.test(m)) return "저장 공간이 부족합니다. Sober에는 약 2GB가 필요합니다."
         if (/could ?n[o']t resolve|could ?n[o']t connect|connection (refused|timed out|reset)|timed out|timeout|network is unreachable|name or service not known|temporary failure in name resolution|no route to host|while fetching|unable to load summary|failed to connect/i.test(m))
             return "Flathub에 연결하지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도하세요."

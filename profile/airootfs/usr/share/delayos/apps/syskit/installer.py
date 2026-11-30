@@ -6,16 +6,94 @@ Exposed to QML as `installer`:
     installer.updateAll()                  flatpak update (all apps)
 signals: progress(key, frac 0..1 or -1, text), finished(key, ok, message), queueChanged()
 Jobs run one at a time (pacman and flatpak both lock).
+
+A failed job's message is Korean when the cause is one a person can act on (no network, a server that
+stopped answering, a full disk, a cancelled password prompt, another package manager running); anything
+else is the tool's own last line.
+
+Stall watchdog (libflatpak installs): with packets silently dropped (a captive Wi-Fi, a dead route) the
+transfer neither fails nor moves; libflatpak's own time-outs and retries add up to minutes in which the
+app showed "대기 중". The job is cancelled when for STALL_S seconds neither its progress moved nor the PC
+received TCP data worth mentioning; a slow but living download is never cancelled. (Other programs'
+downloads count as "the network is alive": then libflatpak's own time-outs decide, as before.)
 """
 import os
 import re
 import threading
+import time
 
-from PySide6.QtCore import QObject, Signal, Slot, Property, QProcess
+from PySide6.QtCore import QObject, Signal, Slot, Property, QProcess, Qt
 
 from syskit import HELPER
 
 ARCH = os.uname().machine
+
+try:
+    STALL_S = max(5.0, float(os.environ.get("DELAY_INSTALL_STALL", "") or 90))
+except ValueError:
+    STALL_S = 90.0
+DEPLOY_S = 600.0            # an operation at 100 %: unpacking and deploying need no network (slow disks)
+MSG_STALL = "서버에서 응답이 없어 설치를 중단했습니다. 인터넷 연결을 확인한 뒤 다시 시도하세요."
+MSG_NET = "서버에 연결하지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도하세요."
+MSG_OFFLINE = "인터넷에 연결되어 있지 않습니다. 연결한 뒤 다시 시도하세요."
+MSG_SPACE = "저장 공간이 부족합니다. 파일을 정리한 뒤 다시 시도하세요."
+MSG_LOCK = "다른 설치나 업데이트가 진행 중입니다. 끝난 뒤 다시 시도하세요."
+MSG_AUTH = "인증을 취소했어요"
+MSG_START = "설치 프로그램을 시작하지 못했습니다."
+
+_RE_SPACE = re.compile(r"no space left|not enough (free )?(disk )?space|insufficient space|partition \S+ too full|disk quota exceeded")
+_RE_NET = re.compile(r"could ?n[o']t resolve|could ?n[o']t connect|connection (refused|timed out|reset)|timed out|"
+                     r"timeout|network is unreachable|name or service not known|temporary failure in name resolution|"
+                     r"no route to host|while fetching|unable to load summary|failed to connect|failed retrieving file|"
+                     r"failed to synchronize|error in the http2 framing|ssl connect error")
+_RE_LOCK = re.compile(r"unable to lock database|could not lock database")
+
+
+def explain(text):
+    """Korean sentence for the failures a person can do something about, "" for the rest.
+    text: the tool's error output (English: pacman runs with LC_ALL=C, libflatpak's messages are untranslated)."""
+    m = (text or "").lower()
+    if _RE_SPACE.search(m):
+        return MSG_SPACE
+    if _RE_LOCK.search(m):
+        return MSG_LOCK
+    if _RE_NET.search(m):
+        return MSG_NET
+    return ""
+
+
+def _has_route():
+    """a default route (IPv4 or IPv6) exists: /proc only, nothing is sent (as storeback.online)"""
+    try:
+        with open("/proc/net/route") as f:
+            for line in f.readlines()[1:]:
+                p = line.split()
+                if len(p) > 3 and p[1] == "00000000" and int(p[3], 16) & 1:
+                    return True
+    except (OSError, ValueError):
+        pass
+    try:
+        with open("/proc/net/ipv6_route") as f:
+            for line in f:
+                p = line.split()
+                if len(p) > 9 and p[0] == "0" * 32 and p[1] == "00" and p[9] != "lo" and int(p[8], 16) & 1:
+                    return True
+    except (OSError, ValueError):
+        pass
+    return False
+
+
+def _tcp_in():
+    """TCP segments this PC has received (/proc/net/snmp, Tcp: InSegs; IPv4 and IPv6): is any TCP data
+    arriving at all? Not the interface byte counters: on a network that swallows this PC's packets the
+    broadcasts of the other devices (ARP, mDNS, SSDP) still arrive and looked like a living download
+    (seen: the job was never cancelled while two other machines talked on the same network)."""
+    try:
+        with open("/proc/net/snmp") as f:
+            rows = [l.split() for l in f if l.startswith("Tcp:")]
+        return int(rows[1][rows[0].index("InSegs")])
+    except (OSError, ValueError, IndexError):
+        return 0
 
 
 class Installer(QObject):
@@ -29,7 +107,8 @@ class Installer(QObject):
         self._cur = None
         self._proc = None
         self._state = {}   # key -> (frac, text)
-        self._fin.connect(self._done)
+        self._fin.connect(self._done, Qt.QueuedConnection)     # from worker threads, and never inside the caller's own call
+        self._prog.connect(self._emit_running)
 
     # ---- QML API ---------------------------------------------------------------
     @Slot(str, str, str)
@@ -75,6 +154,10 @@ class Installer(QObject):
         self._state[key] = (frac, text)
         self.progress.emit(key, frac, text)
 
+    def _emit_running(self, key, frac, text):
+        if self._cur and self._cur[1] == key:      # a progress notice that arrives after the job ended is dropped
+            self._emit(key, frac, text)
+
     def _done(self, key, ok, msg=""):
         self._state.pop(key, None)
         self._cur = None
@@ -88,6 +171,14 @@ class Installer(QObject):
             return
         self._cur = self._queue.pop(0)
         kind, key, source, pkg = self._cur
+        # it runs now: "대기 중" is for jobs behind another one (libflatpak reports nothing while it looks up
+        # the app and its runtime, and that part is the one a dead network holds up)
+        self._emit(key, 0.0, "준비 중")
+        if source == "flathub" and kind in ("install", "update") and not _has_route():
+            # no network at all: libflatpak answered "No such ref 'app/…/stable' in remote flathub" (it could
+            # not look the app up), which reads as if the app did not exist
+            self._fin.emit(key, False, MSG_OFFLINE)
+            return
         if source == "flathub" and kind == "install" and self._gi_ok():
             threading.Thread(target=self._gi_install, args=(key, pkg), daemon=True).start()
             return
@@ -107,7 +198,7 @@ class Installer(QObject):
         p = QProcess(self)
         p.setProcessChannelMode(QProcess.MergedChannels)
         self._proc = p
-        buf = {"b": b"", "last": ""}
+        buf = {"b": b"", "last": "", "tail": []}
 
         def ready():
             buf["b"] += bytes(p.readAll().data())
@@ -118,6 +209,8 @@ class Installer(QObject):
                 if not line:
                     continue
                 buf["last"] = line
+                buf["tail"].append(line)
+                del buf["tail"][:-60]
                 m = re.search(r"\(\s*(\d+)/(\d+)\)\s+(installing|upgrading|removing|reinstalling)", line)
                 pc = re.findall(r"(\d{1,3})%", line)
                 if m:
@@ -132,10 +225,28 @@ class Installer(QObject):
             self._proc = None
             # pkexec 126: the password prompt was dismissed (127: not authorized); its own text is English
             cancelled = argv[0] == "pkexec" and code in (126, 127)
-            self._done(key, code == 0, "인증을 취소했어요" if cancelled else buf["last"])
+            if code == 0:
+                msg = buf["last"]
+            elif cancelled:
+                msg = MSG_AUTH
+            else:
+                # pacman's last line is the generic one ("Errors occurred, no packages were upgraded"): the
+                # reason is in an "error:" line before it
+                errs = [l for l in buf["tail"] if l.lower().startswith(("error", "warning: failed"))]
+                msg = explain("\n".join(buf["tail"])) or (errs[-1] if errs else buf["last"])
+            p.deleteLater()
+            self._done(key, code == 0, msg)
+        started = {"ok": False}
+        p.started.connect(lambda: started.update(ok=True))
         p.readyRead.connect(ready)
         p.finished.connect(fin)
-        p.errorOccurred.connect(lambda e: e == QProcess.FailedToStart and self._done(key, False, "failed to start"))
+
+        def failed(e):          # the program is missing (finished() does not come then)
+            if e == QProcess.FailedToStart and not started["ok"]:
+                self._proc = None
+                p.deleteLater()
+                self._done(key, False, MSG_START)
+        p.errorOccurred.connect(failed)
         p.start(argv[0], argv[1:])
 
     # ---- libflatpak --------------------------------------------------------------------------
@@ -149,22 +260,65 @@ class Installer(QObject):
             return False
 
     def _gi_install(self, key, app_id):
-        from gi.repository import Flatpak, GLib
+        from gi.repository import Flatpak, GLib, Gio
+        cancel = Gio.Cancellable()
+        # watchdog state: "t" = when something last moved, "sig" = what the progress looked like then
+        w = {"t": time.monotonic(), "sig": None, "limit": STALL_S, "stalled": False, "operr": "", "lookup": "", "reported": False}
+        over = threading.Event()
+        once = threading.Lock()
+
+        def finish(ok, msg):        # the job's one answer: from this thread, or from the watchdog when this one is stuck
+            with once:
+                if w["reported"]:
+                    return
+                w["reported"] = True
+            over.set()
+            self._finish_threadsafe(key, ok, msg)
+
+        def moved(sig=None, limit=STALL_S):
+            if sig is None or sig != w["sig"]:
+                w["sig"] = sig
+                w["t"] = time.monotonic()
+            w["limit"] = limit
+
+        def watchdog():
+            rx = _tcp_in()
+            while not over.wait(2.0):
+                now_rx = _tcp_in()
+                if now_rx - rx >= 3:            # TCP segments are arriving (more than a keep-alive): slow is not stalled
+                    w["t"] = time.monotonic()
+                rx = now_rx
+                if time.monotonic() - w["t"] > w["limit"]:
+                    w["stalled"] = True
+                    cancel.cancel()
+                    # A pull ends within seconds of the cancel. The first step does not: libflatpak looks the
+                    # app up with a blocking libcurl call whose name lookup (nss-resolve) cannot be
+                    # interrupted and waited for more than five minutes on a dead network (seen with gdb).
+                    # The job is answered now; that thread ends on its own, cancelled, and its late answer
+                    # is dropped by finish().
+                    if not over.wait(12.0):
+                        finish(False, MSG_STALL)
+                    return
+        threading.Thread(target=watchdog, name="install-watchdog", daemon=True).start()
         try:
-            inst = Flatpak.Installation.new_system(None)
-            t = Flatpak.Transaction.new_for_installation(inst, None)
+            inst = Flatpak.Installation.new_system(cancel)
+            t = Flatpak.Transaction.new_for_installation(inst, cancel)
             t.set_no_interaction(True)
             ref = "app/%s/%s/stable" % (app_id, ARCH)
             try:
-                rr = inst.fetch_remote_ref_sync("flathub", Flatpak.RefKind.APP, app_id, ARCH, None, None)
+                rr = inst.fetch_remote_ref_sync("flathub", Flatpak.RefKind.APP, app_id, ARCH, None, cancel)
                 ref = rr.format_ref()
-            except Exception:
-                pass
+            except Exception as e:
+                if cancel.is_cancelled():
+                    raise
+                w["lookup"] = getattr(e, "message", "") or str(e)    # why the look-up failed (a network error says more than "No such ref")
+            moved()
             t.add_install("flathub", ref, None)
             state = {"ops": 1, "idx": 0}
 
             def on_ready(tr):
                 state["ops"] = max(1, len(tr.get_operations()))
+                moved()
                 return True
 
             def on_new_op(tr, op, prog):
@@ -174,27 +328,43 @@ class Installer(QObject):
                 except Exception:
                     pass
                 name = op.get_ref().split("/")[1]
+                moved(("op", state["idx"]))
 
                 def changed(pr):
-                    frac = (state["idx"] + pr.get_progress() / 100.0) / state["ops"]
-                    self._emit(key, frac, "%s %d%%" % (name, pr.get_progress()))
+                    pct = pr.get_progress()
+                    frac = (state["idx"] + pct / 100.0) / state["ops"]
+                    moved((state["idx"], pct, pr.get_bytes_transferred()), DEPLOY_S if pct >= 100 else STALL_S)
+                    self._prog.emit(key, frac, "%s %d%%" % (name, pct))
                 prog.set_update_frequency(300)
                 prog.connect("changed", changed)
 
+            def on_op_error(tr, op, err, details):
+                w["operr"] = getattr(err, "message", "") or str(err)
+                return False
+
             t.connect("ready", on_ready)
             t.connect("new-operation", on_new_op)
-            t.connect("operation-error", lambda tr, op, err, details: False)
-            t.run(None)
-            self._finish_threadsafe(key, True, "")
+            t.connect("operation-error", on_op_error)
+            if cancel.is_cancelled():       # given up while this thread was stuck: nothing is installed after the answer
+                raise GLib.Error("cancelled")
+            t.run(cancel)
+            finish(True, "")
         except GLib.Error as e:
             msg = e.message or str(e)
-            if "already installed" in msg.lower():
-                self._finish_threadsafe(key, True, "")
+            if w["stalled"]:
+                finish(False, MSG_STALL)
+            elif "already installed" in msg.lower():
+                finish(True, "")
             else:
-                self._finish_threadsafe(key, False, msg)
+                finish(False, explain(msg + "\n" + w["operr"] + "\n" + w["lookup"]) or w["operr"] or msg)
         except Exception as e:  # noqa
-            self._finish_threadsafe(key, False, str(e))
+            finish(False, MSG_STALL if w["stalled"] else str(e))
+        finally:
+            over.set()
 
+    # worker thread -> GUI thread (queued: this object lives in the GUI thread). The progress used to be
+    # written to _state and emitted straight from the libflatpak thread.
+    _prog = Signal(str, float, str)
     _fin = Signal(str, bool, str)
 
     def _finish_threadsafe(self, key, ok, msg):

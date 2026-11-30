@@ -219,10 +219,12 @@ def _flathub_dir():
     return ""
 
 
-def refresh_appstream():
-    """Download Flathub AppStream (polkit allows this for active local users). Returns True if present."""
+def refresh_appstream(timeout=300):
+    """Download Flathub AppStream (polkit allows this for active local users). Returns True if present.
+    Not tried at all without a default route (flatpak would only wait for its own time-outs)."""
     if not _flathub_dir() or time.time() - os.path.getmtime(_flathub_dir()) > 3 * 86400:
-        sh(["flatpak", "update", "--appstream", "flathub", "--noninteractive"], 300)
+        if online()["online"]:
+            sh(["flatpak", "update", "--appstream", "flathub", "--noninteractive"], timeout)
     return bool(_flathub_dir())
 
 
@@ -269,7 +271,11 @@ def build_index(force=False):
                     return status()
             except Exception:
                 pass
-        refresh_appstream()
+        # First start (no index yet): the window waits for this, so the catalog download gets 25 s here.
+        # With a network that swallows packets it used to hold the Store (and this lock) for 300 s; the
+        # index is then built from what is on disk and the background refresh below fetches the rest.
+        refresh_appstream(25)
+        _refresh_later()
         apps = {}
         # repo first, flathub overrides metadata but we keep the repo package as an alternative source
         for x in sorted(glob.glob(SWCAT + "/xml/*.xml.gz")):
