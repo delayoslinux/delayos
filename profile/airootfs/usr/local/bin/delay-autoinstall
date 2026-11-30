@@ -562,8 +562,8 @@ class Run:
         os.makedirs(TARGET + "/etc/delayos", exist_ok=True)
         with open(TARGET + CONF, "w") as f:
             f.write("# delay-autoinstall (DelayOS 설치 도우미). delay-autoinstall finalize removes DELAYSETUP on the first start.\n")
-            f.write("STAGING_PARTUUID=%s\nROOT_PARTUUID=%s\nMODE=%s\nTARGET=%s\nINSTALLED=%s\nFINALIZED=0\n" % (
-                p["STAGING_PARTUUID"], blk(self.root, "PARTUUID"), p["MODE"], p["TARGET"], time.strftime("%Y-%m-%dT%H:%M:%S")))
+            f.write("STAGING_PARTUUID=%s\nSTAGING_END=%d\nROOT_PARTUUID=%s\nMODE=%s\nTARGET=%s\nINSTALLED=%s\nFINALIZED=0\n" % (
+                p["STAGING_PARTUUID"], int(p.get("STAGING_OFFSET", "0") or 0) + int(p.get("STAGING_SIZE", "0") or 0), blk(self.root, "PARTUUID"), p["MODE"], p["TARGET"], time.strftime("%Y-%m-%dT%H:%M:%S")))
         wants = TARGET + "/etc/systemd/system/multi-user.target.wants"
         os.makedirs(wants, exist_ok=True)
         link = wants + "/delay-autoinstall-finalize.service"
@@ -684,7 +684,33 @@ def cmd_finalize():
     for n_ in efi_setup_entries(c.get("STAGING_PARTUUID", "")):
         sh(["efibootmgr", "-q", "-b", n_, "-B"], check=False)
     if not st:
-        return done("설치 파일 파티션이 이미 없습니다")
+        # A power loss between deleting DELAYSETUP and the end of this function left the space
+        # unused (partition not grown, file system not grown, no recovery partition), and the
+        # next start only said "already gone". Finish those steps; each is a no-op when done.
+        grow = 0
+        try:
+            t = table_of(disk)["partitiontable"]
+            ss = int(t.get("sectorsize") or 512)
+            parts = sorted(t["partitions"], key=lambda x: int(x["start"]))
+            r = next((x for x in parts if x["node"] == root), None)
+            if r:
+                r_end = int(r["start"]) + int(r["size"])
+                later = [int(x["start"]) for x in parts if int(x["start"]) >= r_end]
+                # never past the end of the old DELAYSETUP (STAGING_END, bytes; older installs: no growing)
+                limit = min(later + [int(c.get("STAGING_END", "0") or 0) // ss])
+                grow = limit - r_end if limit - r_end > MIB // ss else 0
+                if grow:
+                    sh(["sfdisk", "-q", "--no-reread", "--no-tell-kernel", "--force", "-N", str(n), disk],
+                       input=", %d\n" % (limit - int(r["start"])))
+                    sh(["partx", "-u", "--nr", str(n), disk], check=False)
+        except Exception as e:  # noqa
+            log("파티션을 늘리지 못했습니다: %s" % e)
+        sh(["btrfs", "filesystem", "resize", "max", "/"], check=False)
+        if c.get("STAGING_END") and os.path.exists("/usr/local/bin/delay-deploy") \
+           and not sh(["blkid", "-t", "LABEL=DELAYOS-RE", "-o", "device"], check=False, quiet=True).strip():
+            sh(["/usr/local/bin/delay-deploy", "recovery", "create", "/"], check=False, timeout=1800)
+            sh(["/usr/local/bin/delay-deploy", "recovery", "loader"], check=False, timeout=600)
+        return done("설치 파일 파티션이 이미 없습니다" + (" (남은 공간을 DelayOS에 붙였습니다)" if grow else ""))
     staging = os.path.realpath(st[0])
     if disk_of(staging) != disk:
         return done("설치 파일 파티션이 다른 디스크에 있어 그대로 둡니다: " + staging)

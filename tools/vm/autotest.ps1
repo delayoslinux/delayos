@@ -14,7 +14,7 @@ New-Item -ItemType Directory -Force $Shots | Out-Null
 function Shot($n) { & $vnc shot $Port "$Shots\$Name-$n.png" $VncPass | Out-Null; "$Shots\$Name-$n.png" }
 function Find-Agent {
   for ($t = 0; $t -lt 20; $t++) {
-    foreach ($i in 128..160) {
+    foreach ($i in 128..254) {
       try { $r = Invoke-WebRequest "http://192.168.42.$($i):8000/" -Method Post -Body 'cat /sys/class/dmi/id/product_uuid' -UseBasicParsing -TimeoutSec 1
             $u = [Text.Encoding]::UTF8.GetString($r.Content).Split("`n")[0].Trim().ToLower()
             if ($script:uuid -and $u.Replace('-', '') -ne $script:uuid) { continue }
