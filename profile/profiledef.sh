@@ -83,6 +83,9 @@ file_permissions=(
   ["/usr/lib/delayos/delay-grub-ko"]="0:0:755"
   ["/usr/lib/delayos/delay-splash-handoff"]="0:0:755"
   ["/usr/lib/delayos/delay-render-detect"]="0:0:755"
+  # delay-hwtier.service runs it directly (ExecStart): a 644 file fails with 203/EXEC and /run/delay/hwtier is never written
+  ["/usr/lib/delayos/delay-hwtier"]="0:0:755"
+  ["/usr/share/delayos/apps/common/delay-sysfiles"]="0:0:755"
   ["/usr/lib/delayos/delay-boot-tune"]="0:0:755"
   ["/usr/lib/delayos/delay-initramfs-all"]="0:0:755"
   ["/usr/lib/delayos/delay-wifi-pm"]="0:0:755"
