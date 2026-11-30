@@ -29,17 +29,32 @@ Rectangle {
     }
     readonly property var cur: users.length > userIndex ? users[userIndex] : ({ name: userModel.lastUser || "", real: userModel.lastUser || "", icon: "" })
 
+    // Three wrong passwords lock the account for ten minutes (pam_faillock, the Arch default). PAM says so
+    // in an information message; the greeter only showed "암호가 올바르지 않습니다", also for the right password,
+    // so a person who mistyped three times kept typing a correct password that was refused.
+    property string pamInfo: ""             // PAM's messages of this attempt
+    property string lockMsg: ""
+    function lockText(all) {
+        if (!/locked|잠겼|잠금|잠김|too many/i.test(all)) return ""
+        var m = all.match(/(\d+)\s*(?:minutes?|분)/i)
+        return "암호를 여러 번 틀려서 계정이 잠겼습니다. " + (m ? m[1] + "분 뒤에" : "잠시 뒤에") + " 다시 시도하세요."
+    }
     Connections {
         target: sddm
+        function onInformationMessage(message) { root.pamInfo += "\n" + message }
         function onLoginFailed() {
             root.loggingIn = false
-            root.failed = true
+            loginGuard.stop()
             pw.text = ""
+            root.lockMsg = root.lockText(root.pamInfo)
+            root.failed = true
             shake.restart()
             pw.forceActiveFocus()
         }
-        function onLoginSucceeded() { root.failed = false }
+        function onLoginSucceeded() { root.failed = false; root.lockMsg = ""; loginGuard.stop() }
     }
+    // an answer that never comes (a PAM module that hangs) must not leave Enter dead for good
+    Timer { id: loginGuard; interval: 20000; onTriggered: root.loggingIn = false }
 
     // ---- background ----------------------------------------------------------------
     // background.jpg is the Tide night wallpaper pre-blurred by 40 px (works with the
@@ -175,8 +190,9 @@ Rectangle {
         Item { width: 1; height: 12 }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: root.failed ? "암호가 올바르지 않습니다. 다시 시도하세요." : (keyboard.capsLock ? "Caps Lock이 켜져 있습니다" : " ")
-            color: root.failed ? "#FF8A8F" : "#9AA0AA"
+            text: root.lockMsg !== "" ? root.lockMsg
+                : root.failed ? "암호가 올바르지 않습니다. 다시 시도하세요." : (keyboard.capsLock ? "Caps Lock이 켜져 있습니다" : " ")
+            color: root.failed || root.lockMsg !== "" ? "#FF8A8F" : "#9AA0AA"
             font.family: root.fontFamily; font.pixelSize: 12
         }
     }
@@ -186,6 +202,8 @@ Rectangle {
     function doLogin() {
         if (loggingIn) return
         loggingIn = true
+        pamInfo = ""
+        loginGuard.restart()
         sddm.login(root.cur.name, pw.text, root.sessionIndex)
     }
 

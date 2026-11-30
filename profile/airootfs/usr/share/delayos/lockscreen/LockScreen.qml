@@ -45,6 +45,10 @@ Item {
     property bool noPassword: false        // unlocked without a prompt (account without password): one button
     property string pendingPassword: ""
     property string info: ""               // messages of the authenticators (fingerprint reader ...)
+    // The account is locked after three wrong passwords (pam_faillock, ten minutes). PAM says so before it
+    // asks for the password; the failure that follows used to wipe that message and show "암호가 올바르지
+    // 않습니다" for the right password too. It stays up until an attempt goes through without it.
+    property string lockMsg: ""
 
     function ko(msg) {
         // PAM modules talk English; the common fingerprint/password lines in Korean
@@ -58,8 +62,15 @@ Item {
             return "지문이 일치하지 않습니다"
         if (l.indexOf("remove your finger") >= 0) return "손가락을 뗐다가 다시 대세요"
         if (l.indexOf("authentication fail") >= 0 || l.indexOf("unlocking failed") >= 0) return "암호가 올바르지 않습니다. 다시 시도하세요."
-        if (l.indexOf("too many") >= 0 || l.indexOf("account is locked") >= 0 || l.indexOf("temporarily locked") >= 0)
-            return "여러 번 틀려서 잠시 잠겼습니다. 조금 뒤에 다시 시도하세요."
+        // pam_faillock says it in two lines: "The account is locked due to 3 failed logins." and
+        // "(9 minutes left to unlock)"; with ko_KR "로그인에 3번 실패하여 계정이 잠겼습니다." and
+        // "(잠금 해제까지 9분 남았습니다)"
+        var left = m.match(/(\d+)\s*(?:minutes?|분)/i)
+        if (l.indexOf("too many") >= 0 || l.indexOf("account is locked") >= 0 || l.indexOf("temporarily locked") >= 0
+            || /계정.*잠|잠겼|잠금/.test(m) || (left && lockMsg !== "")) {
+            lockMsg = "암호를 여러 번 틀려서 계정이 잠겼습니다. " + (left ? left[1] + "분 뒤에" : "조금 뒤에") + " 다시 시도하세요."
+            return lockMsg
+        }
         return m
     }
     function show() {
@@ -73,7 +84,7 @@ Item {
         if (busy) return
         var p = pw.text
         failed = false
-        info = ""
+        info = lockMsg
         busy = true
         // not with a focused text input: QTBUG-55460 when the greeter quits
         root.forceActiveFocus()
@@ -103,6 +114,7 @@ Item {
             root.busy = false
             root.failed = true
             root.info = ""
+            root.lockMsg = ""               // the next round says it again when the account is still locked
             pw.text = ""
             shake.restart()
             authenticator.startAuthenticating()
@@ -336,8 +348,9 @@ Item {
             width: Math.min(root.width - 48, 520)
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
-            text: root.failed ? "암호가 올바르지 않습니다. 다시 시도하세요." : (root.info ? root.info : " ")
-            color: root.failed ? "#FF8A8F" : "#9AA0AA"
+            text: root.lockMsg !== "" ? root.lockMsg
+                : root.failed ? "암호가 올바르지 않습니다. 다시 시도하세요." : (root.info ? root.info : " ")
+            color: root.failed || root.lockMsg !== "" ? "#FF8A8F" : "#9AA0AA"
             font.family: root.fontFamily; font.pixelSize: 12
         }
     }
