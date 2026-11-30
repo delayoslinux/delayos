@@ -36,7 +36,8 @@ STATE = "/run/delay-autoinstall"
 STATUS = STATE + "/status.json"
 ACCOUNT = STATE + "/account.json"
 LOG = STATE + "/log.txt"
-BOOTMNT = "/run/archiso/bootmnt"
+# test hooks (root, by hand): another mount point of DELAYSETUP and another command line
+BOOTMNT = os.environ.get("DELAY_AUTOINSTALL_BOOTMNT", "/run/archiso/bootmnt")
 PLAN_NAME = "delayos-autoinstall.conf"
 RESULT_NAME = "delayos-autoinstall-result.txt"
 TARGET = "/mnt/delay-autoinstall"
@@ -114,7 +115,8 @@ def sh(cmd, check=True, input=None, quiet=False, timeout=None):
 def cmdline():
     try:
         with open("/proc/cmdline") as f:
-            words = f.read().split()
+            words = os.environ.get("DELAY_AUTOINSTALL_CMDLINE") or f.read()
+        words = words.split()
     except OSError:
         words = []
     d = {}
@@ -458,6 +460,8 @@ class Run:
         sh(["mount", "-o", "subvol=/@," + opts, self.root, TARGET])
         self.mounts.append(TARGET)
         sh(["mount", "-o", "subvol=/@home," + opts, self.root, TARGET + "/home"])
+        # /var/log is its own subvolume: without it the copied log would hide under the mount at boot
+        sh(["mount", "-o", "subvol=/@log," + opts, self.root, TARGET + "/var/log"])
         os.makedirs(TARGET + "/boot/efi", exist_ok=True)
         sh(["mount", self.esp_dev, TARGET + "/boot/efi"])
         for fs, src, d in (("proc", "proc", "/proc"), ("sysfs", "sys", "/sys"), ("bind", "/dev", "/dev"), ("tmpfs", "tmpfs", "/run"), ("tmpfs", "tmpfs", "/tmp")):

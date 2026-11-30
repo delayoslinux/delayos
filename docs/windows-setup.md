@@ -216,7 +216,19 @@ EV 인증서가 아니면 SmartScreen 평판이 쌓일 때까지 경고가 계�
 
 - 계획 로직: `DelayOS.Setup.Tests` (크기 계산, 디스크 고르기, 배치 불변식, 계획 이후 바뀐 디스크 감지, 2026.11.30 ISO의 실제 `grub.cfg` 패치, 계획 파일, 체크섬 형식, USB 규칙).
 - 화면: `--screenshots`로 모든 페이지를 데모 데이터로 그려 확인.
-- 실제 Windows에서 C: 줄이기·bcdedit·재시작까지의 흐름, 설치 USB 쪽 `delay-autoinstall`의 실제 실행은 아직 확인하지 못했습니다(시험할 Windows VM이 없음).
-  처음 실제로 쓰기 전에 가상 머신에서 끝까지 시험해야 합니다. 특히 다음은 펌웨어마다 다를 수 있습니다:
-  - EFI 파티션이 아닌 FAT32 파티션(DELAYSETUP)을 가리키는 펌웨어 부팅 항목을 실행하는지(OVMF·대부분의 PC는 실행함. 안 되면 PC가 Windows로 시작하고 설치 도우미가 안내).
-  - `bcdedit /copy {bootmgr}`로 만든 항목이 펌웨어에 등록되는지, `bootsequence`(BootNext)가 지켜지는지.
+- 설치 USB 쪽(2026.11.30 ISO, VMware UEFI 가상 머신, Secure Boot 끔, 2026-11-30): `windows-setup/linux-test/prepare-disk.sh`로
+  설치 도우미가 남기는 디스크를 흉내 냄(ESP · MSR · NTFS "C:" 30 GB · 빈 공간 26 GB · DELAYSETUP 6 GB(ISO 파일, 패치한 grub.cfg, 계획 파일) · WinRE).
+  - `region-checks.sh`: 실제 디스크는 OK(26.00 GiB), 디스크 GUID·PARTUUID·DELAYSETUP 위치·빈 공간 안의 파티션·C:가 커진 경우·MBR·크기 부족·끝 위치 불일치는 모두 거부.
+  - `efibootmgr`로 DELAYSETUP(EFI 파티션 아님)의 `\EFI\BOOT\BOOTX64.EFI`를 가리키는 한 번 부팅 항목 → 펌웨어가 그 파티션에서 시작, GRUB이 패치한 `grub.cfg`를 읽고
+    커널 인수가 그대로 전달됨, archiso가 DELAYSETUP을 `/run/archiso/bootmnt`로 마운트함.
+  - 그 라이브 세션에서 `delay-autoinstall.service`(이 ISO에는 아직 없어서 파일을 넣고 시작)와 진행 화면 실행 → 계정 입력(화면 → sudo → `set-account`, SHA-512 해시)
+    → 빈 공간에만 `sda6`(DelayOS, 26 GB) 생성, 설치 약 3분, 'DelayOS 설치' 항목 삭제, 다시 시작 → 로그인 화면(Tester) → 환영 앱.
+    언어 ko_KR.UTF-8, 시간대 Asia/Seoul, PC 이름 delayos-pc, 그룹 wheel 등. ESP의 Windows 파일(`EFI/Microsoft`, `EFI/Boot/bootx64.efi`)은 그대로.
+  - `delay-autoinstall finalize`(이 ISO에는 유닛이 없어 넣고 실행): DELAYSETUP 삭제 → DelayOS 26 → 32 GB → 복구 파티션 2 GB(DELAYOS-RE) → 30 GB, WinRE·NTFS는 그대로, 다시 시작해도 정상 부팅.
+  - 이 시험에서 고친 것: `/var/log/delay-autoinstall.log`가 `@log` 하위 볼륨 아래로 가려지던 문제(이제 `@log`를 마운트하고 복사).
+- 확인하지 못한 것:
+  - 실제 Windows에서의 전체 흐름: `Resize-Partition`, `New-Partition`/`Format-Volume`, ISO 마운트·복사, `bcdedit /copy {bootmgr}` 항목이 펌웨어에 등록되고
+    `bootsequence`가 지켜지는지, 예약 작업, BitLocker 일시 중지, 되돌리기(시험할 Windows VM이 없음. 이 PC에 Windows 평가판 ISO가 없고 내려받지 않았음).
+  - Secure Boot 켬 + MOK 등록 뒤 재시작 경로, 실제 PC 펌웨어(EFI 파티션이 아닌 FAT32 파티션에서 시작하는지는 VMware에서만 확인).
+  - 진행 화면이 `systemd.wants=`로 자동 시작되는 것(이번 ISO에 파일이 없어 손으로 시작), 실패 시 되돌리기(`undo`)와 결과 파일, "다른 드라이브" 경로, 실제 USB 쓰기.
+  - "최소" 구성의 결과는 설치 프로그램 쪽 작업(`delay-edition`)에 달려 있고, 시험한 ISO에는 아직 없음.
