@@ -307,7 +307,22 @@ case "${1:-get}" in
     # no own choice yet but a system default (Minimal install): apply it fully once, it becomes the choice
     if [[ ! -e $MODEF && $m != normal ]]; then exec "$0" set "$m"; fi
     case $m in
-      gaming) "$GM" on >/dev/null 2>&1 ;;
+      gaming)
+        # The last session ended while gaming: kdeglobals still has its animation speed 0 and the user's own
+        # speed waits in gaming-anim. "on" now would save that 0 as the user's speed, and 일반 later put
+        # "no animations" back for good (seen: gaming -> log out -> log in -> 일반, factor 0). `status` puts
+        # the saved speed back first (in the background): wait until it is done (at most 2 s).
+        anims=${XDG_STATE_HOME:-$HOME/.local/state}/delayos/gaming-anim
+        if [[ -e $anims ]]; then
+          "$GM" status >/dev/null 2>&1
+          for _ in $(seq 40); do
+            speed=$(awk -F= '/^\[/ { s = $0; next } s == "[KDE]" && $1 == "AnimationDurationFactor" { v = $2 } END { print v }' \
+                    "$CONF/kdeglobals" 2>/dev/null)
+            [[ ! -e $anims && $speed != 0 ]] && break
+            sleep 0.05
+          done
+        fi
+        "$GM" on >/dev/null 2>&1 ;;
       saver) power_saver; refresh_60 ;;
       minimal) prefork_off ;;
     esac ;;
