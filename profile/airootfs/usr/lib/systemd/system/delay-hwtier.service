@@ -11,5 +11,6 @@ Before=display-manager.service scx_loader.service
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/usr/lib/delayos/delay-hwtier
+# through bash: a file that lost its exec bit (a checkout or copy without modes) still runs
+ExecStart=/bin/bash /usr/lib/delayos/delay-hwtier
 TimeoutStartSec=10
