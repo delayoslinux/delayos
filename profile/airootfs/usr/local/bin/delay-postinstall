@@ -61,9 +61,11 @@ rm -f /usr/share/wayland-sessions/sway.desktop
 if [[ -e /usr/local/share/dbus-1/services/org.kde.krunner.service ]]; then
   rm -f /usr/share/dbus-1/services/org.kde.krunner.service
 fi
-# Boot loader and initramfs parts of the live medium (BIOS boot of the ISO, PXE boot hooks) and the
-# installer's keyboard helper (a package another one still needs simply stays: rm_try).
-rm_try syslinux mkinitcpio-nfs-utils nbd ckbcomp
+# Boot loader and initramfs parts of the live medium (BIOS boot of the ISO, PXE boot hooks, the memory
+# test of the ISO boot menu) and the installer's keyboard helper (a package another one still needs
+# simply stays: rm_try). memtest86+: mkarchiso empties /boot of the image, so the copied system has the
+# packages without their files; "delay-sysfiles check" then counted them as damaged.
+rm_try syslinux mkinitcpio-nfs-utils nbd ckbcomp memtest86+ memtest86+-efi
 # Guest tools of the hypervisors this PC is NOT running under. The image carries all of them so
 # that the live session works in any VM; on real hardware none is needed, and each one adds a
 # program to every login (vmware-user, VBoxClient, spice-vdagent) besides its services.

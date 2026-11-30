@@ -49,7 +49,13 @@ ROOT=${ROOT%/}; [[ -n $ROOT ]] || ROOT=/
 # /var, /home and the like are state, not system files. Content changes under /etc are the user's (reported
 # as "changed config", never counted); a MISSING /etc file is still damage. More patterns: one glob per line
 # in /etc/delayos/sysfiles.ignore. Differences in mtime, permissions and owner are not damage either.
-IGNORE=('/var/*' '/home/*' '/root/*' '/run/*' '/tmp/*' '/proc/*' '/sys/*' '/dev/*' '/mnt/*' '/srv/*' '/usr/share/delayos/state/*')   # quoted: no expansion here
+IGNORE=('/var/*' '/home/*' '/root/*' '/run/*' '/tmp/*' '/proc/*' '/sys/*' '/dev/*' '/mnt/*' '/srv/*' '/usr/share/delayos/state/*'
+        '/boot/memtest86+' '/boot/memtest86+/*' '/boot/amd-ucode.img' '/boot/intel-ucode.img')   # quoted: no expansion here
+# /boot of a new installation: mkarchiso empties /boot of the live image, and the installer only brings the kernels
+# back. The CPU microcode is loaded from the initramfs (mkinitcpio "microcode" hook, from /usr/lib/firmware), so the
+# packages' /boot/*-ucode.img copies are missing on purpose (with them GRUB would load the microcode a second time).
+# memtest86+: the memory test of the ISO boot menu; delay-postinstall removes those packages from new installations,
+# older ones still have them without files.
 # Package files that DelayOS (or a package hook) rewrites on purpose after every install of their package:
 # a CHANGED one is expected (a missing one is still damage; the hooks put them back after a repair).
 #   /etc/pacman.d/hooks/50-delay-os-release.hook, 66-delay-lockscreen.hook, 75-delay-wine-fonts.hook, vlc-cache-gen,
@@ -154,14 +160,28 @@ check_db() {
 # ------------------------------------------------------------------ 2. keyring
 KEY_STATE=ok; KEY_MISSING=0
 check_keyring() {
-  local kd want have f
+  local kd want have f g err
   say ":: [2/3] $(t '패키지 서명 키링 점검' 'Checking the package signing keyring')"
   kd=$(hostpath /etc/pacman.d/gnupg)
   KEY_STATE=ok; KEY_MISSING=0
-  if [[ ! -d $kd ]] || ! have=$(gpg --homedir "$kd" --batch --no-tty --with-colons --list-keys 2>/dev/null | awk -F: '/^fpr/ { print $10 }' | sort -u) || [[ -z $have ]]; then
-    KEY_STATE=broken; warn "$(t '서명 키링이 없거나 읽을 수 없습니다' 'The signing keyring is missing or unreadable')"; return
+  # The keys are read from a copy of the keyring in a scratch GnuPG home, so the answer does not depend on where
+  # this runs (installed system or recovery environment): no lock files, agent/keyboxd sockets or trustdb writes
+  # in the system's keyring, no ~/.gnupg of this environment, and no "created in the future" trouble when the
+  # recovery environment's clock (no network time there) is behind. Why gpg failed is kept in $STATE/keyring.err.
+  g=$(mktemp -d "$STATE/gnupg.XXXXXX") && chmod 700 "$g"
+  err=$STATE/keyring.err; : > "$err"
+  for f in pubring.gpg pubring.kbx trustdb.gpg common.conf public-keys.d; do
+    [[ -e $kd/$f ]] && cp -a "$kd/$f" "$g/" 2>>"$err"
+  done
+  gx() { gpg --homedir "$g" --batch --no-tty --no-auto-check-trustdb --ignore-time-conflict --with-colons "$@"; }
+  if [[ ! -d $kd ]] || ! have=$(gx --list-keys 2>>"$err" | awk -F: '/^fpr/ { print $10 }' | sort -u) || [[ -z $have ]]; then
+    gpgconf --homedir "$g" --kill all >/dev/null 2>&1; rm -rf "$g"
+    KEY_STATE=broken; warn "$(t '서명 키링이 없거나 읽을 수 없습니다' 'The signing keyring is missing or unreadable')"
+    [[ -s $err ]] && warn "   $(grep -v 'unsafe permissions' "$err" | head -n2 | tr '\n' ' ')"
+    return
   fi
-  want=$(for f in "$(hostpath /usr/share/pacman/keyrings)"/*.gpg; do [[ -f $f ]] && gpg --batch --no-tty --with-colons --show-keys "$f" 2>/dev/null; done | awk -F: '/^fpr/ { print $10 }' | sort -u)
+  want=$(for f in "$(hostpath /usr/share/pacman/keyrings)"/*.gpg; do [[ -f $f ]] && gx --show-keys "$f" 2>>"$err"; done | awk -F: '/^fpr/ { print $10 }' | sort -u)
+  gpgconf --homedir "$g" --kill all >/dev/null 2>&1; rm -rf "$g"
   KEY_MISSING=$(comm -13 <(printf '%s\n' "$have") <(printf '%s\n' "$want") | sed '/^$/d' | wc -l)
   if (( KEY_MISSING > 0 )); then KEY_STATE=missing; warn "$(t "키링 패키지에 있는 키 ${KEY_MISSING}개가 pacman 키링에 없습니다" "$KEY_MISSING keys of the keyring packages are not in the pacman keyring")"
   else say "   $(t '정상' 'OK')"; fi
