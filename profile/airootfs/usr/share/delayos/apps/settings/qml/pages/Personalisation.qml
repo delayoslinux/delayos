@@ -9,7 +9,7 @@ import "../controls"
 SPage {
     id: pg
     Appearance { id: ap }
-    Component.onCompleted: ap.load()
+    function refresh() { ap.load() }
     readonly property bool isTaskbar: ap.st.layout === "taskbar"
 
     function setMode(m) {

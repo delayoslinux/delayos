@@ -5,6 +5,11 @@ import DelaySys
 import "."
 
 // Setting row: 58 px card, radius 8, icon tile 30 at 18 px, title 13 / subtitle 11.5 at 64 px, control at the right.
+// Every page is mostly these rows, so a row is kept small: plain positioning instead of Row/ColumnLayout
+// (no layout pass per row), and the parts most rows do not use are only made when asked for: the app
+// icon, the chevron (Loader) and the search flash (created by highlight()). Same geometry as the layout
+// version: tile at 18, text at 64 (18 without a tile), control right-aligned 16 px after the text,
+// chevron 12 px after the control, 14 px (20 with a chevron) from the right edge.
 Rectangle {
     id: root
     property string icon: ""
@@ -28,47 +33,60 @@ Rectangle {
     border.width: flat ? 0 : 1
     border.color: Theme.dark ? Qt.rgba(1, 1, 1, 0.035) : "#E6E7EB"
     opacity: enabled ? 1 : 0.5
-    Behavior on color { ColorAnimation { duration: 80 } }
+    Behavior on color { enabled: root.clickable; ColorAnimation { duration: (Theme.ms ? Theme.ms(80) : 80) } }
 
-    // search hit flash
-    Rectangle {
-        id: flash
-        anchors.fill: parent; radius: parent.radius
-        color: "transparent"; border.width: 1.5; border.color: Theme.accent; opacity: 0
-        SequentialAnimation on opacity {
-            id: flashAnim; running: false
-            NumberAnimation { to: 1; duration: 150 }
-            PauseAnimation { duration: 1400 }
-            NumberAnimation { to: 0; duration: 500 }
+    readonly property bool _tile: icon !== "" || appIcon !== ""
+    readonly property real _right: width - (chevron ? 20 : 14)
+    readonly property real _slotRight: chevron ? _right - 24 : _right
+
+    // search hit flash: made when a search result points here, removed when it has faded
+    Component {
+        id: flashComp
+        Rectangle {
+            id: flash
+            anchors.fill: parent; radius: parent.radius
+            color: "transparent"; border.width: 1.5; border.color: Theme.accent; opacity: 0
+            SequentialAnimation on opacity {
+                NumberAnimation { to: 1; duration: (Theme.ms ? Theme.ms(150) : 150) }
+                PauseAnimation { duration: 1400 }
+                NumberAnimation { to: 0; duration: (Theme.ms ? Theme.ms(500) : 500) }
+                ScriptAction { script: flash.destroy() }
+            }
         }
     }
-    function highlight() { flashAnim.restart() }
+    function highlight() { flashComp.createObject(root) }
 
     MouseArea { id: ma; anchors.fill: parent; hoverEnabled: root.clickable; enabled: root.clickable; cursorShape: Qt.PointingHandCursor; onClicked: root.clicked() }
 
-    RowLayout {
-        anchors.fill: parent
-        anchors.leftMargin: 18
-        anchors.rightMargin: root.chevron ? 20 : 14
-        spacing: 16
-        STile { visible: root.icon !== "" && root.appIcon === ""; icon: root.icon; glyph: root.iconColor; size: 30 }
-        SAppIcon { visible: root.appIcon !== ""; source: root.appIcon; size: 30 }
-        ColumnLayout {
-            id: txt
-            Layout.fillWidth: true
-            spacing: 1
-            SText { Layout.fillWidth: true; text: root.title }
-            SText { Layout.fillWidth: true; role: "sub"; text: root.subtitle; visible: text !== ""; wrapMode: Text.Wrap; maximumLineCount: 2 }
-        }
-        Item {
-            id: slot
-            implicitWidth: childrenRect.width
-            implicitHeight: childrenRect.height
-            Layout.alignment: Qt.AlignVCenter | Qt.AlignRight
-            Layout.preferredWidth: childrenRect.width
-            Layout.preferredHeight: childrenRect.height
-        }
-        SIcon { visible: root.chevron; name: Qt.resolvedUrl("../glyphs/chevron-right.svg"); size: 12; tint: Theme.text2
-            Layout.leftMargin: -4 }
+    STile {
+        visible: root.icon !== "" && root.appIcon === ""
+        x: 18; y: (root.height - 30) / 2
+        icon: visible ? root.icon : ""; glyph: root.iconColor; size: 30
+    }
+    Loader {
+        active: root.appIcon !== ""
+        x: 18; y: (root.height - 30) / 2
+        sourceComponent: SAppIcon { source: root.appIcon; size: 30 }
+    }
+    Column {
+        id: txt
+        x: root._tile ? 64 : 18
+        y: (root.height - height) / 2
+        width: Math.max(0, root._slotRight - slot.width - 16 - x)
+        spacing: 1
+        SText { width: parent.width; text: root.title }
+        SText { width: parent.width; role: "sub"; text: root.subtitle; visible: text !== ""; wrapMode: Text.Wrap; maximumLineCount: 2 }
+    }
+    Item {
+        id: slot
+        x: root._slotRight - width
+        y: (root.height - height) / 2
+        width: childrenRect.width
+        height: childrenRect.height
+    }
+    Loader {
+        active: root.chevron
+        x: root._right - 12; y: (root.height - 12) / 2
+        sourceComponent: SIcon { name: Qt.resolvedUrl("../glyphs/chevron-right.svg"); size: 12; tint: Theme.text2 }
     }
 }

@@ -43,7 +43,8 @@ SPage {
         if (code === 0) { win.toast("업데이트를 설치했습니다"); sys.kwrite("delayosrc", "Updates", "LastResult", "최신 상태 · " + stamp()); check() }
         else win.toast("업데이트를 완료하지 못했습니다", "g:cross")
     }
-    Component.onCompleted: { check(); loadDrivers() }
+    // (not while updates are being installed: the page shows their progress)
+    function refresh() { if (phase === "" && !checking) check(); if (drvJob === "") loadDrivers() }
 
     Connections {
         target: sys
@@ -69,6 +70,7 @@ SPage {
 
     // ---- status card --------------------------------------------------------
     Rectangle {
+        property string key: "check"          // search: "업데이트 확인"
         Layout.fillWidth: true
         Layout.preferredHeight: col.implicitHeight + 36
         radius: 8; color: Theme.card; border.width: 1; border.color: Theme.dark ? Qt.rgba(1, 1, 1, 0.035) : "#E6E7EB"

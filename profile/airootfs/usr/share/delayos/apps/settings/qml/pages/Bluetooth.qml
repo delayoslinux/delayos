@@ -12,14 +12,15 @@ SPage {
     property string busyMac: ""
     function load() { win.call("sb.bt.state", [], function(r) { if (r && !r.error) pg.st = r }) }
     function scan() { scanning = true; win.call("sb.bt.scan", [8], function(r) { pg.scanning = false; if (r && !r.error) pg.st = r }) }
-    Component.onCompleted: load()
+    function refresh() { load() }
 
     SRow {
         key: "bt-power"; icon: "network-bluetooth"; iconColor: "#4C8DF6"
         title: "Bluetooth"
         subtitle: !pg.st.available ? "Bluetooth 어댑터를 찾지 못했습니다" : pg.st.powered ? "켜짐 · 다른 장치에서 이 PC를 찾을 수 있습니다" : "꺼짐"
         enabled: pg.st.available
-        SToggle { checked: pg.st.powered; onToggled: (on) => win.call("sb.bt.power", [on], function(r) { if (r && !r.error) pg.st = r }) }
+        SToggle { checked: pg.st.powered
+            onToggled: (on) => { pg.st = Object.assign({}, pg.st, { powered: on }); win.call("sb.bt.power", [on], function(r) { if (r && !r.error) pg.st = r; else pg.load() }) } }
     }
     RowLayout {
         Layout.fillWidth: true; Layout.topMargin: 28; Layout.bottomMargin: 8

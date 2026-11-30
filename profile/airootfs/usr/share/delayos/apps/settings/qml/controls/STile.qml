@@ -1,6 +1,7 @@
 import QtQuick
 import DelayUI
 import DelaySys
+import "."
 
 // Icon tile of a setting row: 30 px, radius 7, light grey glyph.
 Rectangle {

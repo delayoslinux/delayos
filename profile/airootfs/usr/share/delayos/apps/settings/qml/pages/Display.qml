@@ -14,12 +14,13 @@ SPage {
     property var bright: ({ available: false, value: 1 })
     readonly property var scales: [1, 1.25, 1.5, 1.75, 2]
     readonly property var rots: ["normal", "left", "inverted", "right"]
+    function refresh() { load() }
+    function loadNight() { win.call("sb.display.nightlight", [], function(r) { if (r && !r.error) pg.night = r }) }
     function load() {
         win.call("sb.display.outputs", [], function(r) { if (r && r.outputs) pg.outs = r.outputs })
-        win.call("sb.display.nightlight", [], function(r) { if (r && !r.error) pg.night = r })
+        loadNight()
         win.call("sb.display.brightness", [], function(r) { if (r && !r.error) pg.bright = r })
     }
-    Component.onCompleted: load()
 
     // monitor picker
     Flow {
@@ -45,15 +46,19 @@ SPage {
     SRow {
         key: "d-bright"; icon: "g:sun"; title: "밝기"; subtitle: pg.bright.available ? "기본 제공 디스플레이의 밝기" : "이 디스플레이는 밝기 조절을 지원하지 않습니다"
         enabled: pg.bright.available
-        SSlider { value: pg.bright.value; onCommitted: (v) => win.call("sb.display.set_brightness", [v]) }
+        SSlider { value: pg.bright.value
+            onCommitted: (v) => { pg.bright = Object.assign({}, pg.bright, { value: v }); win.call("sb.display.set_brightness", [v]) } }
     }
     SRow {
         key: "d-night"; icon: "g:moon"; title: "야간 모드"; subtitle: "저녁에 화면 색을 따뜻하게 만들어 잠들기 쉽게 합니다"
-        SToggle { checked: pg.night.active; onToggled: (on) => win.call("sb.display.set_nightlight", [on]) }
+        // the page state changes with the click, so the strength row below appears or goes at once
+        SToggle { checked: pg.night.active
+            onToggled: (on) => { pg.night = Object.assign({}, pg.night, { active: on }); win.call("sb.display.set_nightlight", [on], pg.loadNight) } }
     }
     SRow {
         visible: pg.night.active; icon: "g:sun"; title: "야간 모드 강도"
-        SSlider { from: 6500; to: 2500; value: pg.night.temp; onCommitted: (v) => win.call("sb.display.set_nightlight", [true, Math.round(v)]) }
+        SSlider { from: 6500; to: 2500; value: pg.night.temp
+            onCommitted: (v) => { pg.night = Object.assign({}, pg.night, { temp: Math.round(v) }); win.call("sb.display.set_nightlight", [true, Math.round(v)]) } }
     }
 
     SHeader { text: "배율 및 레이아웃" }

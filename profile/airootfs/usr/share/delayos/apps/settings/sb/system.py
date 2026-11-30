@@ -127,6 +127,11 @@ def rename(name):
     return {"ok": rc == 0}
 
 
+def update_status():
+    """The last update check (written by 업데이트 및 드라이버) for the 시스템 page; read here, not on the GUI thread."""
+    return {"text": kread("delayosrc", "Updates", "LastResult", "")}
+
+
 def storage():
     drives = []
     seen = set()
@@ -254,8 +259,13 @@ def notifications():
     }
 
 
+def _kwrite_notify(file, group, key, value):
+    """kwriteconfig6 --notify: running Plasma parts that watch the file (KConfigWatcher) see the change at once."""
+    return sh(["kwriteconfig6", "--notify", "--file", file, "--group", group, "--key", key, str(value)])[0] == 0
+
+
 def set_dnd(on):
-    kwrite("plasmanotifyrc", "DoNotDisturb", "Until", "2100-01-01T00:00:00" if on else "")
+    _kwrite_notify("plasmanotifyrc", "DoNotDisturb", "Until", "2100-01-01T00:00:00" if on else "")
     return {"ok": True}
 
 
@@ -264,5 +274,5 @@ def set_notify(key, on):
                 "lowPriority": ("Notifications", "LowPriorityPopups"),
                 "badges": ("Badges", "InTaskManager"),
                 "sounds": ("Notifications", "PlaySound")}[key]
-    kwrite("plasmanotifyrc", group, k, "true" if on else "false")
+    _kwrite_notify("plasmanotifyrc", group, k, "true" if on else "false")
     return {"ok": True}

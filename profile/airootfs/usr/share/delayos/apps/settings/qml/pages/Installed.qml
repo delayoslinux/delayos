@@ -15,7 +15,7 @@ SPage {
     property string log: ""
     property var confirmApp: null
     function load() { loading = true; win.call("pkgs.installed_apps", [], function(r) { pg.loading = false; if (Array.isArray(r)) pg.apps = r }) }
-    Component.onCompleted: load()
+    function refresh() { load() }
     // The rows are built for the sorted list once; typing in the search field only hides rows (it used to
     // hand the Repeater a new filtered list per key, which built every row again).
     readonly property var sorted: {

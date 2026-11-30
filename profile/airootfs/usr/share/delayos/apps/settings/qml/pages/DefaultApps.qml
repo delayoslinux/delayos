@@ -8,7 +8,7 @@ import "../controls"
 SPage {
     id: pg
     property var d: ({ browser: "", browsers: [] })
-    Component.onCompleted: win.call("pkgs.defaults", [], function(r) { if (r && !r.error) pg.d = r })
+    function refresh() { win.call("pkgs.defaults", [], function(r) { if (r && !r.error) pg.d = r }) }
     function bidx() { for (var i = 0; i < d.browsers.length; i++) if (d.browsers[i].id === d.browser) return i; return -1 }
 
     SRow {
@@ -18,8 +18,11 @@ SPage {
             implicitWidth: 200
             model: pg.d.browsers.map(function(b) { return b.name })
             currentIndex: pg.bidx()
-            displayText: currentIndex >= 0 ? model[currentIndex] : "선택 안 됨"
-            onActivated: (i) => win.call("pkgs.set_browser", [pg.d.browsers[i].id], function(r) { if (r.ok) win.toast("기본 브라우저를 바꿨습니다") })
+            displayText: index >= 0 && index < model.length ? model[index] : "선택 안 됨"
+            onActivated: (i) => win.call("pkgs.set_browser", [pg.d.browsers[i].id], function(r) {
+                if (r && r.ok) win.toast("기본 브라우저를 바꿨습니다"); else win.toast("기본 브라우저를 바꾸지 못했습니다", "g:cross")
+                pg.refresh()
+            })
         }
     }
     SRow { icon: "starred-symbolic"; title: "파일 형식별 기본 앱"; subtitle: "이메일, 음악, 동영상, 사진, 문서 등"; chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_componentchooser"]) }

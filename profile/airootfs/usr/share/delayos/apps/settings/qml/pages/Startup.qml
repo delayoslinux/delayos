@@ -8,7 +8,7 @@ import "../controls"
 SPage {
     id: pg
     property var items: []
-    Component.onCompleted: win.call("pkgs.startup", [], function(r) { if (Array.isArray(r)) pg.items = r })
+    function refresh() { win.call("pkgs.startup", [], function(r) { if (Array.isArray(r)) pg.items = r }) }
 
     SText { text: "로그인할 때 자동으로 시작되는 앱입니다. 끄면 PC가 더 빨리 시작됩니다."; role: "sub"; font.pixelSize: 13; Layout.bottomMargin: 8; wrapMode: Text.Wrap; Layout.fillWidth: true }
     Repeater {

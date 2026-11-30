@@ -12,7 +12,7 @@ SPage {
     readonly property var times: [60, 120, 300, 600, 900, 1800, 3600, 0]
     function tlabel(s) { return s === 0 ? "안 함" : s < 3600 ? (s / 60) + "분" : (s / 3600) + "시간" }
     function tidx(s) { var i = times.indexOf(s); return i < 0 ? 3 : i }
-    Component.onCompleted: win.call("sb.system.power", [], function(r) { if (r && !r.error) pg.p = r })
+    function refresh() { win.call("sb.system.power", [], function(r) { if (r && !r.error) pg.p = r }) }
 
     Rectangle {
         visible: !!pg.p.battery

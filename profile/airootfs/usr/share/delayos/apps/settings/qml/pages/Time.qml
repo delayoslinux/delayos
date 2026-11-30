@@ -10,9 +10,9 @@ SPage {
     property var st: ({ timezone: "Asia/Seoul", ntp: true, now: "", lang: "ko_KR.UTF-8", langs: [], layouts: ["kr"], layoutChoices: [] })
     property var zones: []
     function load() { win.call("sb.timelang.state", [], function(r) { if (r && !r.error) pg.st = r }) }
-    Component.onCompleted: {
+    function refresh() {
         load()
-        win.call("sb.timelang.timezones", [], function(r) { if (Array.isArray(r)) pg.zones = r })
+        if (!zones.length) win.call("sb.timelang.timezones", [], function(r) { if (Array.isArray(r)) pg.zones = r })
     }
     function langIdx() { for (var i = 0; i < st.langs.length; i++) if (st.langs[i].id === st.lang) return i; return 0 }
     function hasLayout(id) { return st.layouts.indexOf(id) >= 0 }
@@ -29,7 +29,7 @@ SPage {
     SHeader { text: "날짜 및 시간"; Layout.topMargin: 4 }
     SRow {
         icon: "chronometer"; title: "자동으로 시간 설정"; subtitle: "인터넷 시간 서버와 동기화"
-        SToggle { checked: pg.st.ntp; onToggled: (on) => win.call("sb.timelang.set_ntp", [on], pg.load) }
+        SToggle { checked: pg.st.ntp; onToggled: (on) => { pg.st = Object.assign({}, pg.st, { ntp: on }); win.call("sb.timelang.set_ntp", [on], pg.load) } }
     }
     SRow {
         key: "tz"; icon: "globe"; title: "표준 시간대"
@@ -62,19 +62,22 @@ SPage {
             icon: "input-keyboard"; title: modelData.label
             subtitle: modelData.id === "kr" ? "한/영 키로 한글과 영어를 전환합니다" : ""
             SToggle {
+                id: lt
                 checked: pg.hasLayout(modelData.id)
                 onToggled: (on) => {
                     var l = pg.st.layouts.slice()
                     if (on && l.indexOf(modelData.id) < 0) l.push(modelData.id)
                     if (!on) l = l.filter(function(x) { return x !== modelData.id })
-                    if (l.length === 0) return
+                    // the last layout cannot be turned off: the switch goes back on
+                    if (l.length === 0) { lt.sync(); win.toast("자판 배열이 하나는 있어야 합니다", "g:cross"); return }
+                    pg.st = Object.assign({}, pg.st, { layouts: l })
                     win.call("sb.timelang.set_layouts", [l], pg.load)
                 }
             }
         }
     }
     SRow {
-        visible: pg.st.ime !== ""; icon: "input-keyboard-virtual"; title: "한국어 입력기 (" + pg.st.ime + ")"; subtitle: "한글 입력 방식과 단축키"
+        visible: !!pg.st.ime; icon: "input-keyboard-virtual"; title: "한국어 입력기 (" + pg.st.ime + ")"; subtitle: "한글 입력 방식과 단축키"
         chevron: true; onClicked: sys.detach(pg.st.ime === "kime" ? ["kime-indicator"] : ["fcitx5-configtool"])
     }
 }

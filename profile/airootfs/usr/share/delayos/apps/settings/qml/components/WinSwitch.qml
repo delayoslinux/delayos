@@ -15,7 +15,7 @@ ColumnLayout {
     function load() { win.call("sb.winswitch.status", [], function(r) { if (r && !r.error) ws.st = r }) }
     // sys.spawn forces LC_ALL=C; the dialogs need the user's locale back
     function ui(arg) { sys.spawn("ws-ui", ["env", "-u", "LC_ALL", "delay-winboot", arg]) }
-    Component.onCompleted: load()
+    // loaded by AppSupport.refresh() (also when the page is shown again)
     Connections { target: sys; function onProcDone(id, code) { if (id === "ws-ui") ws.load() } }
 
     SHeader { text: "Windows 전환"; Layout.topMargin: 28 }
@@ -34,12 +34,12 @@ ColumnLayout {
     SRow {
         visible: ws.st.found
         icon: "system-reboot"; title: "전환 전에 확인"; subtitle: "게임을 누르면 Windows로 다시 시작하기 전에 한 번 물어봅니다"
-        SToggle { checked: ws.st.confirm; onToggled: (on) => win.call("sb.winswitch.set_option", ["Confirm", on]) }
+        SToggle { checked: ws.st.confirm; onToggled: (on) => { ws.st = Object.assign({}, ws.st, { confirm: on }); win.call("sb.winswitch.set_option", ["Confirm", on]) } }
     }
     SRow {
         visible: ws.st.found
         icon: "draw-text"; title: "전환 화면 문구"; subtitle: "전환하는 동안 로고 아래에 'Windows로 전환 중…'을 표시합니다"
-        SToggle { checked: ws.st.splashText; onToggled: (on) => win.call("sb.winswitch.set_option", ["SplashText", on]) }
+        SToggle { checked: ws.st.splashText; onToggled: (on) => { ws.st = Object.assign({}, ws.st, { splashText: on }); win.call("sb.winswitch.set_option", ["SplashText", on]) } }
     }
     SRow {
         visible: ws.st.found

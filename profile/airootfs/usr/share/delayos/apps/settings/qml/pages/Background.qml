@@ -9,7 +9,7 @@ import "../controls"
 SPage {
     id: pg
     Appearance { id: ap }
-    Component.onCompleted: ap.load()
+    function refresh() { ap.load() }
     property string picked: ""
 
     PreviewThumb {
@@ -17,7 +17,6 @@ SPage {
         width: 354; height: 219
         Layout.bottomMargin: 20
         wallpaper: ap.thumb(ap.cur, Theme.dark); dark: Theme.dark; taskbar: ap.st.layout === "taskbar"
-        Behavior on wallpaper { enabled: false }
     }
     SExpander {
         icon: "insert-image"

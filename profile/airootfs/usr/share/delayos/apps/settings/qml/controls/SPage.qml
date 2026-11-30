@@ -7,24 +7,30 @@ import "."
 
 // Settings page: breadcrumb title (28 px Semibold; parent text-2, › text-3) centred at y 43, content from y 86,
 // rows 721 px wide in the default window (32 px left, 36 px right).
+// A page is built once and kept (main.qml): refresh() is the page's own load, called when it is built and
+// every time it is shown again; enter(dir) plays the page-in motion (dir 1: deeper page, from the right;
+// -1: back to the parent, from the left; 0: another category, rising).
 Item {
     id: page
     property string parentTitle: ""
     property string parentPage: ""
     property string title: ""
     property int maxWidth: 1000
+    property int enterDir: 0
+    property bool prebuilt: false     // built in the background (main.qml): no data and no motion until shown
     default property alias content: col.data
     property alias column: col
     property alias flick: flick
     signal navigate(string pageId)
 
-    // find a row with matching `key` and flash it
+    // find a row with matching `key`, scroll it into view and flash it
     function highlightKey(k) {
         if (!k) return
         var it = findKey(col, k)
         if (it) {
             var p = it.mapToItem(col, 0, 0)
-            flick.contentY = Math.max(0, Math.min(p.y - 80, flick.contentHeight - flick.height))
+            scrollAnim.to = Math.max(0, Math.min(p.y - 80, flick.contentHeight - flick.height))
+            scrollAnim.restart()
             if (it.highlight) it.highlight()
         }
     }
@@ -36,6 +42,17 @@ Item {
             if (r) return r
         }
         return null
+    }
+    // shown again (kept page): start at the top with fresh data, like a new page
+    function reshow(dir) {
+        scrollAnim.stop(); flick.contentY = 0
+        if (typeof page.refresh === "function") page.refresh()
+        enter(dir)
+    }
+    function enter(dir) {
+        enterDir = dir
+        rise.x = dir * 22; rise.y = dir === 0 ? 10 : 0; page.opacity = 0.35
+        pageIn.restart()
     }
 
     Row {
@@ -49,7 +66,7 @@ Item {
             text: page.parentTitle
             font.pixelSize: 28; font.weight: Font.DemiBold
             color: crumbMa.containsMouse ? Theme.text1 : Theme.text2
-            Behavior on color { ColorAnimation { duration: 80 } }
+            Behavior on color { ColorAnimation { duration: (Theme.ms ? Theme.ms(80) : 80) } }
             MouseArea { id: crumbMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: page.navigate(page.parentPage) }
         }
         SIcon { visible: page.parentTitle !== ""; name: Qt.resolvedUrl("../glyphs/chevron-right.svg"); size: 15; tint: Theme.text3; anchors.verticalCenter: parent.verticalCenter; anchors.verticalCenterOffset: 2 }
@@ -72,9 +89,10 @@ Item {
                 implicitWidth: sb.hovered || sb.pressed ? 5 : 3; radius: width / 2
                 color: Theme.dark ? Qt.rgba(1, 1, 1, sb.pressed ? 0.45 : 0.28) : Qt.rgba(0, 0, 0, sb.pressed ? 0.45 : 0.28)
                 opacity: sb.active || sb.hovered ? 1 : 0.55
-                Behavior on opacity { NumberAnimation { duration: 200 } }
+                Behavior on opacity { NumberAnimation { duration: (Theme.ms ? Theme.ms(200) : 200) } }
             }
         }
+        NumberAnimation { id: scrollAnim; target: flick; property: "contentY"; duration: (Theme.ms ? Theme.ms(220) : 220); easing.type: Easing.OutCubic }
         ColumnLayout {
             id: col
             x: 32
@@ -83,13 +101,18 @@ Item {
         }
     }
 
-    // page-in: short fade and rise
-    opacity: 0
+    // page-in: short fade (from 35 %, so the new page is there in the first frame) and slide
+    opacity: 0.35
     transform: Translate { id: rise; y: 10 }
-    Component.onCompleted: pageIn.start()
+    Component.onCompleted: {
+        if (prebuilt) return
+        if (typeof page.refresh === "function") page.refresh()
+        enter(enterDir)
+    }
     ParallelAnimation {
         id: pageIn
-        NumberAnimation { target: page; property: "opacity"; to: 1; duration: 140; easing.type: Easing.OutCubic }
-        NumberAnimation { target: rise; property: "y"; to: 0; duration: 160; easing.type: Easing.OutCubic }
+        NumberAnimation { target: page; property: "opacity"; to: 1; duration: (Theme.ms ? Theme.ms(150) : 150); easing.type: Easing.OutCubic }
+        NumberAnimation { target: rise; property: "x"; to: 0; duration: (Theme.ms ? Theme.ms(180) : 180); easing.type: Easing.OutCubic }
+        NumberAnimation { target: rise; property: "y"; to: 0; duration: (Theme.ms ? Theme.ms(160) : 160); easing.type: Easing.OutCubic }
     }
 }

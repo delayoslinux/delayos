@@ -8,7 +8,7 @@ import "../controls"
 SPage {
     id: pg
     property var i: ({})
-    Component.onCompleted: win.call("sb.system.summary", [], function(r) { if (r && !r.error) pg.i = r })
+    function refresh() { win.call("sb.system.summary", [], function(r) { if (r && !r.error) pg.i = r }) }
     function copyAll() {
         var t = "장치 이름: " + pg.i.hostname + "\n모델: " + pg.i.model + "\n프로세서: " + pg.i.cpu + " (" + pg.i.cores + "스레드)\n메모리: " + pg.i.ram +
                 "\n그래픽: " + (pg.i.gpus || []).join(", ") + "\n저장소: " + pg.i.disk + "\n운영 체제: " + pg.i.os + "\n커널: " + pg.i.kernel + "\nPlasma: " + pg.i.plasma

@@ -1,8 +1,11 @@
 import QtQuick
 import DelayUI
 import DelaySys
+import "."
 
 // Slider: 284 px, 4 px track, accent fill, 18 px knob (dark ring, accent centre that grows on hover).
+// Dragging never writes `value` (the page's binding stays): `shown` follows the pointer and is kept after
+// the release until `value` changes (the page has the new state) or sync() is called.
 Item {
     id: root
     property real from: 0
@@ -10,12 +13,17 @@ Item {
     property real value: 0.5
     property real stepSize: 0
     property bool live: true
+    property bool _hasPend: false
+    property real _pend: 0
+    readonly property real shown: _hasPend ? _pend : value
     signal moved(real value)      // while dragging (if live)
     signal committed(real value)  // on release
+    function sync() { _hasPend = false }
+    onValueChanged: if (!ma.pressed) _hasPend = false
     implicitWidth: 284
     implicitHeight: 22
     opacity: enabled ? 1 : 0.45
-    readonly property real pos: to > from ? Math.max(0, Math.min(1, (value - from) / (to - from))) : 0
+    readonly property real pos: to > from || to < from ? Math.max(0, Math.min(1, (shown - from) / (to - from))) : 0
     readonly property int k: 18
 
     Rectangle {
@@ -37,7 +45,7 @@ Item {
             anchors.centerIn: parent
             width: d; height: d; radius: d / 2
             color: Theme.accent
-            Behavior on width { NumberAnimation { duration: 90 } }
+            Behavior on width { NumberAnimation { duration: (Theme.ms ? Theme.ms(90) : 90) } }
         }
     }
     MouseArea {
@@ -50,16 +58,18 @@ Item {
             var p = Math.max(0, Math.min(1, (mx - root.k / 2) / (root.width - root.k)))
             var v = root.from + p * (root.to - root.from)
             if (root.stepSize > 0) v = Math.round(v / root.stepSize) * root.stepSize
-            root.value = v
+            root._pend = v; root._hasPend = true
             if (root.live) root.moved(v)
         }
         onPressed: (m) => upd(m.x - 4)
         onPositionChanged: (m) => { if (pressed) upd(m.x - 4) }
-        onReleased: root.committed(root.value)
+        onReleased: root.committed(root.shown)
         onWheel: (w) => {
             var st = root.stepSize > 0 ? root.stepSize : (root.to - root.from) / 20
-            root.value = Math.max(root.from, Math.min(root.to, root.value + (w.angleDelta.y > 0 ? st : -st)))
-            root.moved(root.value); root.committed(root.value)
+            var lo = Math.min(root.from, root.to), hi = Math.max(root.from, root.to)
+            var v = Math.max(lo, Math.min(hi, root.shown + (w.angleDelta.y > 0 ? st : -st)))
+            root._pend = v; root._hasPend = true
+            root.moved(v); root.committed(v)
         }
     }
 }

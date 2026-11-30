@@ -17,7 +17,7 @@ Rectangle {
     color: fill
     border.width: selected ? 1.5 : 1
     border.color: selected ? Theme.accentBorder : (Theme.dark ? Qt.rgba(1, 1, 1, 0.05) : "#E6E7EB")
-    Behavior on color { ColorAnimation { duration: 90 } }
+    Behavior on color { ColorAnimation { duration: (Theme.ms ? Theme.ms(90) : 90) } }
     Rectangle {
         id: pic
         x: 8; y: 8

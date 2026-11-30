@@ -8,8 +8,8 @@ import "../controls"
 SPage {
     id: pg
     property var gcs: ({ enabled: true, autoOn: true, showKeys: true, aimSpeed: 0.45, games: [] })
-    Component.onCompleted: win.call("sb.appsupport.gamecontrols", [], function(r) { if (r && !r.error) pg.gcs = r })
-    function setGc(k, v) { win.call("sb.appsupport.set_gamecontrols", [k, v], function(r) { if (r && !r.error) pg.gcs = r }) }
+    function refresh() { win.call("sb.appsupport.gamecontrols", [], function(r) { if (r && !r.error) pg.gcs = r }) }
+    function setGc(k, v) { var o = Object.assign({}, pg.gcs); o[k] = v; pg.gcs = o; win.call("sb.appsupport.set_gamecontrols", [k, v], function(r) { if (r && !r.error) pg.gcs = r }) }
 
     SRow {
         key: "gc-enabled"; icon: "g:gamepad"; iconColor: Theme.accentText

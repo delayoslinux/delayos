@@ -16,9 +16,15 @@ Window {
     title: "설정"
     color: Theme.windowBg
 
-    property string page: {
-        var a = appArgs.length && appArgs[0].indexOf("-") !== 0 ? appArgs[0].replace(/^delay-settings:\/*/, "").split("#")[0] : ""
-        return Reg.pages[a] ? a : (Reg.alias[a] || "system")
+    property string page: resolve(appArgs.length && appArgs[0].indexOf("-") !== 0 ? appArgs[0].replace(/^delay-settings:\/*/, "") : "")[0]
+    // "id", "id#key", "alias" or "alias#key" -> [page id, row key]; an alias may itself name a row
+    function resolve(s) {
+        var parts = (s || "").replace(/\/$/, "").split("#"), id = parts[0], key = parts[1] || ""
+        if (!Reg.pages[id]) {
+            var t = (Reg.alias[id] || "system").split("#")
+            id = Reg.pages[t[0]] ? t[0] : "system"; key = key || t[1] || ""
+        }
+        return [id, key]
     }
     property string pendingKey: ""
     property var me: ({ name: "", kind: "", avatar: "" })
@@ -45,10 +51,9 @@ Window {
 
     function go(id, key) {
         if (!id) return
-        var parts = id.split("#")
-        id = parts[0]; key = key || parts[1] || ""
-        if (!Reg.pages[id]) id = Reg.alias[id] || "system"
-        if (id === page && key) { if (loader.item) loader.item.highlightKey(key); return }
+        var r = resolve(id)
+        id = r[0]; key = key || r[1]
+        if (id === page && key && curItem) { curItem.highlightKey(key); return }
         pendingKey = key
         page = id
     }
@@ -56,11 +61,22 @@ Window {
         if (!a || a.length === 0 || a[0].indexOf("-") === 0) return
         go(a[0].replace(/^delay-settings:\/*/, "").replace(/\/$/, ""))
     }
+    // KDE's animation speed ([KDE] AnimationDurationFactor, DelayOS default 0.25 = Theme.motion 1; 0 in
+    // 게이밍 모드 and for "즉시"): read at start and whenever the window is activated (a file read, no process)
+    function readMotion() {
+        var f = parseFloat(sys.kread("kdeglobals", "KDE", "AnimationDurationFactor"))
+        var m = isNaN(f) ? 1 : Math.max(0, Math.min(2, f / 0.25))
+        // (Theme.motion and Theme.ms() are in DelayUI since the motion change; an older DelayUI has fixed durations)
+        if (Theme.motion !== undefined && Theme.motion !== m) Theme.motion = m
+    }
+    onActiveChanged: if (active) readMotion()
 
     Component.onCompleted: {
         var _ac = sys.accent(); if (_ac) Theme.accent = _ac
         Theme.dark = sys.dark()
+        readMotion()
         handleArgs(appArgs)
+        showPage()
         call("sb.accounts.me", [], function(r) { if (r && !r.error) win.me = r })
     }
     Connections {
@@ -70,23 +86,117 @@ Window {
         function onActivated(a) { win.handleArgs(a); win.raise(); win.requestActivate() }
     }
 
-    // A page is read from disk and its types are loaded when it is first opened: 10 to 90 ms once per page
-    // and start, against 6 ms for every later visit. Shortly after the window is up the page files are loaded
-    // in the background (asynchronous components: the QML loader thread does it), so a first visit only has
-    // to build the page.
-    property var warmPages: []
+    // ---- pages -----------------------------------------------------------
+    // Building a page (its rows) takes 2 to 9 ms, showing a built one again under 1 ms (measured). So a
+    // page is built once and kept; going back to it only shows it again (its refresh() reloads the data,
+    // see SPage). After the window is up, the pages not built yet are also built in the background, one
+    // at a time and in slices between frames (asynchronous incubation, hidden, nothing loaded): then even
+    // the first visit of a page only shows it. Not on PCs with less than about 6 GB (only a few pages are
+    // kept there, the least recently shown one goes first).
+    property var pageComps: ({})          // file -> Component
+    property var pageItems: ({})          // file -> page item
+    property var pageOrder: []            // files, least recently shown first
+    property var curItem: null
+    property string shownPage: ""
+    property int keepPages: 64
+    property bool prebuild: true
+    property var incubating: null         // { file, inc } of the page being built in the background
+    onPageChanged: showPage()
+    function pageComp(f, async) {
+        var c = pageComps[f]
+        if (!c || c.status === Component.Error || c.status === Component.Null) {
+            c = Qt.createComponent("pages/" + f + ".qml", async ? Component.Asynchronous : Component.PreferSynchronous); pageComps[f] = c
+        }
+        return c
+    }
+    function pageProps(id, dir, hidden) {
+        var pi = pageInfo(id)
+        var p = { width: pageStack.width, height: pageStack.height, title: pi.title, enterDir: dir,
+                  parentTitle: pi.parent ? Reg.pages[pi.parent].title : "", parentPage: pi.parent || "" }
+        if (hidden) { p.visible = false; p.prebuilt = true }
+        return p
+    }
+    function adopt(f, it) {
+        it.width = Qt.binding(function() { return pageStack.width })
+        it.height = Qt.binding(function() { return pageStack.height })
+        it.navigate.connect(win.go)
+        pageItems[f] = it
+    }
+    function showPage() {
+        var id = page
+        if (id === shownPage && curItem) return
+        var pi = pageInfo(id), prev = shownPage, f = pi.file
+        var pp = prev ? pageInfo(prev) : null
+        var dir = !pp ? 0 : pi.parent === prev ? 1 : pp.parent === id ? -1 : 0
+        if (!pageItems[f] && incubating && incubating.file === f) {      // being built in the background: finish it now
+            var job = incubating
+            job.inc.forceCompletion()
+            if (!pageItems[f] && job.inc.status === Component.Ready) adopt(f, job.inc.object)
+            incubating = null; prebuildTimer.restart()
+        }
+        var it = pageItems[f]
+        if (it) {
+            it.visible = true
+            it.reshow(dir)
+        } else {
+            var c = pageComp(f, false)
+            if (c.status === Component.Loading) c = Qt.createComponent("pages/" + f + ".qml")   // still on the loader thread: compile now
+            if (c.status !== Component.Ready) { console.warn("[settings]", f, c.errorString()); return }
+            it = c.createObject(pageStack, pageProps(id, dir, false))
+            if (!it) { console.warn("[settings]", f, "could not be created"); return }
+            adopt(f, it)
+        }
+        if (curItem && curItem !== it) curItem.visible = false
+        curItem = it
+        shownPage = id
+        var o = pageOrder.filter(function(x) { return x !== f }); o.push(f)
+        while (o.length > keepPages) { var old = o.shift(); if (pageItems[old]) { pageItems[old].destroy(); delete pageItems[old] } }
+        pageOrder = o
+        if (pendingKey) {
+            var k = pendingKey; pendingKey = ""
+            Qt.callLater(function() { if (win.curItem) win.curItem.highlightKey(k) })
+        }
+    }
+    // background building: the current page's neighbours first (its sub-pages, its parent's), then the rest
+    function prebuildNext() {
+        if (!prebuild || incubating) return
+        var top = topOf(page), ids = []
+        for (var id in Reg.pages) if (Reg.pages[id].parent === page || Reg.pages[id].parent === top) ids.push(id)
+        for (id in Reg.pages) if (ids.indexOf(id) < 0) ids.push(id)
+        for (var i = 0; i < ids.length; i++) {
+            var f = pageInfo(ids[i]).file
+            if (pageItems[f]) continue
+            var c = pageComp(f, true)
+            if (c.status === Component.Loading) { c.statusChanged.connect(function() { prebuildTimer.restart() }); return }
+            if (c.status !== Component.Ready) continue
+            var inc = c.incubateObject(pageStack, pageProps(ids[i], 0, true), Qt.Asynchronous)
+            if (!inc) continue
+            var job = { file: f, inc: inc }
+            incubating = job
+            var done = function(st) {
+                if (st === Component.Loading || st === Component.Null) return
+                if (st === Component.Ready && !win.pageItems[job.file]) win.adopt(job.file, job.inc.object)
+                if (win.incubating === job) win.incubating = null
+                prebuildTimer.restart()
+            }
+            if (inc.status !== Component.Loading) done(inc.status)
+            else inc.onStatusChanged = done
+            return
+        }
+    }
+    Timer { id: prebuildTimer; interval: 30; onTriggered: win.prebuildNext() }
+
+    // After the window is up: the page files are compiled on the QML loader thread (asynchronous
+    // components), then the pages are built as above.
     Timer {
         interval: 600; running: true
         onTriggered: {
-            // not on PCs with less than about 4 GB: the loaded pages are 3 MB that may never be looked at
             var m = /MemTotal:\s+(\d+)/.exec(sys.readFile("/proc/meminfo"))
-            if (m && parseInt(m[1]) < 3900000) return
-            var seen = {}, list = []
-            for (var id in Reg.pages) {
-                var f = Reg.pages[id].file
-                if (f && !seen[f]) { seen[f] = true; list.push(Qt.createComponent("pages/" + f + ".qml", Component.Asynchronous)) }
-            }
-            win.warmPages = list
+            var kb = m ? parseInt(m[1]) : 0
+            if (kb && kb < 3900000) { win.keepPages = 4; win.prebuild = false; return }   // the compiled pages alone are 3 MB
+            if (kb && kb < 5400000) win.prebuild = false     // every page built and kept: about 25 MB more (measured)
+            for (var id in Reg.pages) win.pageComp(Reg.pages[id].file, true)
+            win.prebuildNext()
         }
     }
 
@@ -142,12 +252,14 @@ Window {
                 readonly property bool sel: win.topOf(win.page) === modelData.id
                 width: nav.width; height: 37; radius: 6
                 color: sel ? (Theme.dark ? Theme.card2 : "#E6E7EB") : nma.pressed ? Theme.hoverStrong : nma.containsMouse ? Theme.hover : "transparent"
-                Behavior on color { ColorAnimation { duration: 70 } }
+                Behavior on color { ColorAnimation { duration: (Theme.ms ? Theme.ms(70) : 70) } }
                 Rectangle {
                     x: 0; width: 3; radius: 1.5; anchors.verticalCenter: parent.verticalCenter; color: Theme.accent
-                    height: navDel.sel ? 16 : 0
+                    height: 16
                     opacity: navDel.sel ? 1 : 0
-                    Behavior on height { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                    // grows from its centre when the category is selected (a scale, no relayout)
+                    transform: Scale { origin.y: 8; yScale: navDel.sel ? 1 : 0
+                        Behavior on yScale { NumberAnimation { duration: (Theme.ms ? Theme.ms(140) : 140); easing.type: Easing.OutCubic } } }
                 }
                 Rectangle {
                     x: 8; anchors.verticalCenter: parent.verticalCenter
@@ -168,25 +280,13 @@ Window {
         }
     }
 
-    // ---- content ---------------------------------------------------------
-    Loader {
-        id: loader
+    // ---- content: the pages (see showPage) ---------------------------------
+    Item {
+        id: pageStack
         anchors.left: sidebar.right
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.bottom: parent.bottom
-        asynchronous: false
-        source: "pages/" + win.pageInfo(win.page).file + ".qml"
-        onLoaded: {
-            var pi = win.pageInfo(win.page)
-            item.title = pi.title
-            if (pi.parent) { item.parentTitle = Reg.pages[pi.parent].title; item.parentPage = pi.parent }
-            item.navigate.connect(win.go)
-            if (win.pendingKey) {
-                var k = win.pendingKey; win.pendingKey = ""
-                Qt.callLater(function() { if (loader.item) loader.item.highlightKey(k) })
-            }
-        }
     }
 
     // ---- search results dropdown (§8.1): 1.3x the field, 46 px rows --------
@@ -198,7 +298,7 @@ Window {
     }
     Rectangle {
         // soft shadow under the dropdown
-        z: 50; visible: resultsBox.visible
+        z: 50; visible: resultsBox.visible; opacity: resultsBox.opacity
         x: resultsBox.x - 1; y: resultsBox.y + 2; width: resultsBox.width + 2; height: resultsBox.height + 3
         radius: 10; color: Qt.rgba(0, 0, 0, Theme.dark ? 0.35 : 0.12)
     }
@@ -206,6 +306,14 @@ Window {
         id: resultsBox
         z: 51
         visible: search.text.length > 0
+        // appears with a short fade and drop from the field (visible from the first frame)
+        onVisibleChanged: if (visible) resultsIn.restart()
+        transformOrigin: Item.Top
+        ParallelAnimation {
+            id: resultsIn
+            NumberAnimation { target: resultsBox; property: "opacity"; from: 0.4; to: 1; duration: Theme.popMs; easing.type: Easing.OutCubic }
+            NumberAnimation { target: resultsBox; property: "scale"; from: 0.97; to: 1; duration: (Theme.ms ? Theme.ms(150) : 150); easing.type: Easing.OutCubic }
+        }
         x: search.x + 1; y: search.y + search.height + 6
         width: Math.round(search.width * 1.3)
         height: results.count === 0 ? 54 : Math.min(results.contentHeight + 12, win.height - y - 12)

@@ -41,12 +41,20 @@ var pages = {
     update:          { file: "Update", title: "업데이트 및 드라이버" }
 }
 
-// command-line / desktop-action aliases (delay-settings <alias>)
+// command-line / desktop-action aliases (delay-settings <alias>); a target may name a row: "page#key"
 var alias = {
     "personalization": "personalisation", "wallpaper": "background", "colors": "colours", "theme": "colours",
     "dock": "personalisation", "taskbar": "personalisation", "touchpad": "mouse", "wifi": "network",
     "drivers": "update", "updates": "update", "language": "time", "keymap": "keymapping", "gamecontrols": "keymapping",
-    "battery": "power", "reset": "recovery", "snapshots": "recovery", "snapshot": "recovery", "restore": "recovery", "tweaks": "tools", "fix": "tools", "repair": "tools", "dns": "tools", "users": "accounts", "windows": "appsupport", "android": "appsupport", "anticheat": "appsupport"
+    "battery": "power", "reset": "recovery", "snapshots": "recovery", "snapshot": "recovery", "restore": "recovery", "tweaks": "tools", "fix": "tools", "repair": "tools", "dns": "tools", "users": "accounts", "windows": "appsupport", "android": "appsupport", "anticheat": "appsupport",
+    // KDE module names: delay-winx and others call "delay-settings kcm_x" directly (delay-kcm-route has the same map)
+    "kcm_kscreen": "display", "kcm_nightlight": "display#d-night", "kcm_nightcolor": "display#d-night", "kcm_wallpaper": "background",
+    "kcm_colors": "colours", "kcm_lookandfeel": "personalisation", "kcm_desktoptheme": "personalisation", "kcm_style": "personalisation",
+    "kcm_pulseaudio": "sound", "kcm_networkmanagement": "network", "kcm_mobile_wifi": "network", "kcm_mobile_wired": "network",
+    "kcm_bluetooth": "bluetooth", "kcm_powerdevilprofilesconfig": "power", "kcm_mobile_power": "power", "kcm_mouse": "mouse",
+    "kcm_touchpad": "mouse#t-tap", "kcm_keyboard": "time#kbd", "kcm_clock": "time#tz", "kcm_regionandlang": "time#lang", "kcm_users": "accounts",
+    "kcm_componentchooser": "defaultapps", "kcm_notifications": "notifications", "kcm_about-distro": "about",
+    "kcm_autostart": "startup", "kcm_updates": "update"
 }
 
 function crumbOf(id) {

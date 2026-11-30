@@ -9,7 +9,7 @@ import "../controls"
 SPage {
     id: pg
     Appearance { id: ap }
-    Component.onCompleted: ap.load()
+    function refresh() { ap.load() }
     property int hover: -1
     readonly property int curIdx: {
         var a = ("" + ap.st.accent).toUpperCase()
@@ -71,7 +71,7 @@ SPage {
                             border.width: cur ? 2 : 0
                             border.color: Theme.dark ? "white" : "#15171C"
                             scale: sma.containsMouse && !cur ? 1.06 : 1
-                            Behavior on scale { NumberAnimation { duration: 80 } }
+                            Behavior on scale { NumberAnimation { duration: (Theme.ms ? Theme.ms(80) : 80) } }
                             Rectangle { visible: parent.cur; anchors.fill: parent; anchors.margins: 2; radius: 5; color: "transparent"; border.width: 2; border.color: Theme.card }
                             SIcon { visible: parent.cur; anchors.centerIn: parent; name: "g:check"; size: 16; tint: Qt.color(modelData.color).hslLightness > 0.62 ? "#1A1A1A" : "#FFFFFF" }
                             MouseArea {

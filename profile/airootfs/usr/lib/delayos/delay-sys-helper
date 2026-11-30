@@ -21,6 +21,7 @@
 #   tools-unlock                remove a stale /var/lib/pacman/db.lck (refused while pacman runs)
 #   tools-keyring               new pacman keyring from the installed keyrings + latest keyring packages
 #   tools-mirrors               rank the Arch mirrors (cachyos-rate-mirrors, rate-mirrors or reflector;
+#                               then each candidate is checked with real downloads, see below;
 #                               rate-mirrors is installed when there is none)
 #   tools-orphans [PKG...]      pacman -Rns of the orphans (pacman -Qdtq); with PKG only those of them
 #   tools-reinstall             pacman -Syu with every native package as target (reinstalls all)
@@ -167,25 +168,80 @@ case "$cmd" in
     exit 0
     ;;
   tools-mirrors)
+    # 1. rank (rate-mirrors, reflector or CachyOS's tool), 2. check the fastest ones with real downloads,
+    # 3. write only mirrors that passed, fastest first, with Arch's own CDN mirrors as the last fallbacks.
+    # A speed ranking alone is not enough: it once put first mirror.funami.tech, which is fast for one file
+    # but answers HTTP 429 to the many downloads of an update, and a later pacman run failed. Each candidate
+    # gets a burst of 8 parallel requests (what pacman's ParallelDownloads does), a 2 MB timed read and a
+    # freshness check of core.db; a mirror with any 403/404/429/5xx, timeout, low speed or a core.db older
+    # than the newest one by more than a day is left out. The old list stays as mirrorlist.delay-bak;
+    # nothing is written when no mirror passed.
+    M=/etc/pacman.d/mirrorlist; N=$M.delay-new; W=$(mktemp -d /tmp/delay-mirrors.XXXXXX) || exit 1
+    trap 'rm -rf "$W"; rm -f "$N"' EXIT
     if command -v cachyos-rate-mirrors >/dev/null && pacman -Qq cachyos-mirrorlist >/dev/null 2>&1; then
-      exec cachyos-rate-mirrors        # CachyOS's tool: ranks the Arch and the CachyOS mirrors
-    fi
-    if ! command -v rate-mirrors >/dev/null && ! command -v reflector >/dev/null; then
-      wait_lock
-      echo ":: installing rate-mirrors"
-      "${PACMAN[@]}" -S --needed rate-mirrors || exit $?
-    fi
-    M=/etc/pacman.d/mirrorlist; N=$M.delay-new
-    rm -f "$N"
-    if command -v rate-mirrors >/dev/null; then
-      cc=(); [[ $(readlink /etc/localtime) == */Asia/Seoul ]] && cc=(--entry-country KR)
-      rate-mirrors --allow-root --protocol https "${cc[@]}" --save "$N" arch || { rm -f "$N"; exit 1; }
+      cp -a "$M" "$W/before"
+      cachyos-rate-mirrors || exit $?      # ranks the Arch and the CachyOS mirrors and writes both lists itself
+      cp "$M" "$W/ranked"; cp -a "$W/before" "$M"   # the Arch list is checked below like the others
     else
-      reflector --protocol https --latest 30 --sort rate --number 15 --save "$N" || { rm -f "$N"; exit 1; }
+      if ! command -v rate-mirrors >/dev/null && ! command -v reflector >/dev/null; then
+        wait_lock
+        echo ":: installing rate-mirrors"
+        "${PACMAN[@]}" -S --needed rate-mirrors || exit $?
+      fi
+      if command -v rate-mirrors >/dev/null; then
+        cc=(); [[ $(readlink /etc/localtime) == */Asia/Seoul ]] && cc=(--entry-country KR)
+        echo ":: rate-mirrors"
+        rate-mirrors --allow-root --protocol https "${cc[@]}" --save "$W/ranked" arch >/dev/null || exit 1
+      else
+        echo ":: reflector"
+        reflector --protocol https --latest 40 --sort rate --number 24 --save "$W/ranked" || exit 1
+      fi
     fi
-    grep -qE '^Server *= *https://' "$N" || { echo "no mirrors found, the list was not changed" >&2; rm -f "$N"; exit 1; }
+    mapfile -t cand < <(sed -nE 's/^[[:space:]]*Server[[:space:]]*=[[:space:]]*(https:\/\/[^[:space:]]+)[[:space:]]*$/\1/p' "$W/ranked" | awk '!s[$0]++' | head -n 24)
+    [[ ${#cand[@]} -gt 0 ]] || { echo "no mirrors found, the list was not changed" >&2; exit 1; }
+    echo ":: checking ${#cand[@]} mirrors with real downloads"
+    probe() {   # $1 index, $2 Server line; writes "speed(B/s) lastmod(epoch) url" or "BAD reason url"
+      local i=$1 s=$2 b c codes code lm sp rc
+      b=${s//\$arch/x86_64}
+      codes=$(for _ in 1 2 3 4 5 6 7 8; do curl -sL -o /dev/null -r 0-65535 --connect-timeout 4 --max-time 8 -w '%{http_code}\n' "${b//\$repo/core}/core.db" & done; wait)
+      for code in $codes; do [[ $code == 200 || $code == 206 ]] || { echo "BAD HTTP-$code $s" > "$W/p$i"; return; }; done
+      c=$(curl -sL -o /dev/null -r 0-2097151 --connect-timeout 4 --max-time 10 -w '%{http_code} %{speed_download} %{size_download}' "${b//\$repo/extra}/extra.db"); rc=$?
+      read -r code sp sz <<< "$c"
+      [[ $rc -eq 0 ]] || { echo "BAD curl-$rc $s" > "$W/p$i"; return; }
+      [[ $code == 200 || $code == 206 ]] || { echo "BAD HTTP-$code $s" > "$W/p$i"; return; }
+      [[ ${sz%.*} -ge 1000000 ]] || { echo "BAD short-read $s" > "$W/p$i"; return; }
+      lm=$(curl -sIL --connect-timeout 4 --max-time 6 "${b//\$repo/core}/core.db" | tr -d '\r' | sed -n 's/^[Ll]ast-[Mm]odified: *//p' | tail -1)
+      lm=$(date -d "$lm" +%s 2>/dev/null || echo 0)
+      echo "${sp%.*} $lm $s" > "$W/p$i"
+    }
+    i=0
+    for s in "${cand[@]}"; do probe $i "$s" & i=$((i + 1)); (( i % 6 == 0 )) && wait; done; wait
+    newest=$(cat "$W"/p* 2>/dev/null | awk '$1 != "BAD" && $2 > m { m = $2 } END { print m + 0 }')
+    best=$(cat "$W"/p* 2>/dev/null | awk '$1 != "BAD" && $1 > m { m = $1 } END { print m + 0 }')
+    min=$(( best / 50 )); (( min < 262144 )) && min=262144      # 256 KB/s, or 1/50 of the best
+    : > "$W/good"
+    for ((j = 0; j < i; j++)); do
+      read -r sp lm s < "$W/p$j" || continue
+      if [[ $sp == BAD ]]; then echo "   - $s  ($lm)"; continue; fi
+      if (( sp < min )); then echo "   - $s  (slow: $((sp / 1024)) KB/s)"; continue; fi
+      if (( newest > 0 && lm > 0 && newest - lm > 86400 )); then echo "   - $s  (out of date: $(( (newest - lm) / 3600 )) h)"; continue; fi
+      if (( lm == 0 )); then echo "   - $s  (no core.db date)"; continue; fi
+      echo "$sp $s" >> "$W/good"
+    done
+    mapfile -t good < <(sort -rn "$W/good" | head -n 10 | cut -d' ' -f2-)
+    [[ ${#good[@]} -gt 0 ]] || { echo "no mirror passed the download check, the list was not changed" >&2; exit 1; }
+    {
+      echo "## DelayOS 설정 > 시스템 > 도구: $(date '+%F %T') (delay-sys-helper tools-mirrors)"
+      echo "## ranked, then checked with real downloads; fastest first. pacman tries the next one on any error."
+      for s in "${good[@]}"; do echo "Server = $s"; done
+      echo "## fallback: Arch Linux's own mirrors"
+      for s in 'https://geo.mirror.pkgbuild.com/$repo/os/$arch' 'https://fastly.mirror.pkgbuild.com/$repo/os/$arch'; do
+        printf '%s\n' "${good[@]}" | grep -qxF -- "$s" || echo "Server = $s"
+      done
+    } > "$N"
+    [[ $(grep -cE '^Server = https://' "$N") -ge 2 ]] || { echo "the new list is incomplete, the list was not changed" >&2; exit 1; }
     cp -a "$M" "$M.delay-bak" 2>/dev/null; chmod 644 "$N"; mv -f "$N" "$M" || exit 1
-    echo ":: $(grep -cE '^Server' "$M") mirrors written to $M (old list: $M.delay-bak)"
+    echo ":: ${#good[@]} checked mirrors (+ fallbacks) written to $M (old list: $M.delay-bak)"
     grep -m3 -E '^Server' "$M"
     exit 0
     ;;

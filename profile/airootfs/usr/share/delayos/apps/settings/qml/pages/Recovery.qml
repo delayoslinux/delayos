@@ -28,7 +28,7 @@ SPage {
         return a
     }
     function run(id, args) { if (job !== "") return; job = id; jobLine = ""; sys.spawn("rec-" + id, ["pkexec", sys.helper()].concat(helperArgs(args))) }
-    Component.onCompleted: load()
+    function refresh() { load() }
 
     Connections {
         target: sys

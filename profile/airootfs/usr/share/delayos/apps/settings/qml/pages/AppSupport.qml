@@ -17,7 +17,7 @@ SPage {
         win.call("sb.appsupport.eac", [], function(r) { if (r && r.items) pg.eac = r })
     }
     function install(id, pkgs) { job = id; jobLine = "설치를 준비하는 중…"; sys.spawn("as-" + id, ["pkexec", sys.helper(), "install"].concat(pkgs)) }
-    Component.onCompleted: load()
+    function refresh() { load(); winSwitch.load() }
     Connections {
         target: sys
         function onProcLine(id, l) { if (id.indexOf("as-") === 0) pg.jobLine = l }
@@ -60,7 +60,7 @@ SPage {
         subtitle: pg.st.windows.winboat ? "설정됨 · 일반 프로그램은 진짜 Windows에서 실행됩니다" : "Wine으로 실행되지 않는 프로그램을 위해 Windows를 설정합니다"
         chevron: true; onClicked: sys.detach(["winboat"])
     }
-    WinSwitch { }   // Windows 전환 (dual-boot switch for kernel anti-cheat games, docs/windows-switch.md)
+    WinSwitch { id: winSwitch }   // Windows 전환 (dual-boot switch for kernel anti-cheat games, docs/windows-switch.md)
 
     // ---- Anti-cheat --------------------------------------------------------
     Item { height: 8; Layout.fillWidth: true }

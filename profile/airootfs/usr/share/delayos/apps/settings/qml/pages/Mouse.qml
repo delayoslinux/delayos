@@ -11,7 +11,7 @@ SPage {
     property bool ready: false
     function load() { win.call("sb.inputdev.state", [], function(r) { if (r && !r.error) { pg.st = r }; pg.ready = true }) }
     function set(tp, prop, v) { win.call("sb.inputdev.set_prop", [tp, prop, v]) }
-    Component.onCompleted: load()
+    function refresh() { load() }
 
     // accel -1..1 <-> slider 0..1 ; scrollFactor 0.2..3 <-> 0..1
     function a2s(a) { return (a + 1) / 2 }

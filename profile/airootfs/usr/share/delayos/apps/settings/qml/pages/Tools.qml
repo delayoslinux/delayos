@@ -33,7 +33,7 @@ SPage {
         win.call("sb.tools.status", [], function(r) { pg.loading = false; if (r && !r.error) pg.st = r })
         win.call("sb.tools.details", [], function(r) { if (r && !r.error) pg.det = r })
     }
-    Component.onCompleted: load()
+    function refresh() { load() }
 
     function opt(id) {
         var o = (st.opts && st.opts[id]) || { installed: false, enabled: false, active: false, available: false }
@@ -94,7 +94,7 @@ SPage {
             if (j === "dns") {
                 if (code === 0) win.toast("DNS 서버를 바꿨습니다")
                 else if (!cancelled) win.toast("DNS 서버를 바꾸지 못했습니다", "g:cross")
-                win.call("sb.tools.status", [], function(r) { if (r && !r.error) pg.st = r; dnsDrop.currentIndex = Qt.binding(pg.dnsIndex) })
+                win.call("sb.tools.status", [], function(r) { if (r && !r.error) pg.st = r; dnsDrop.sync() })
                 return
             }
             if (cancelled) { pg.outFor = ""; pg.load(); return }
@@ -160,7 +160,7 @@ SPage {
             { id: "keyring", icon: "delayos-sym-key", title: "패키지 서명 키 다시 설정", cmd: ["tools-keyring"], btn: "다시 설정",
               ask: "pacman 키링을 새로 만들고 설치된 키링(Arch, DelayOS, CachyOS)의 키를 다시 넣은 뒤 최신 키링 패키지를 설치합니다. 실패하면 이전 키링으로 되돌립니다." },
             { id: "mirrors", icon: "g:swap", title: "다운로드 미러 순위 다시 매기기", cmd: ["tools-mirrors"], btn: "실행",
-              ask: "Arch 미러의 속도를 재서 가장 빠른 순서로 미러 목록을 다시 씁니다. 이전 목록은 mirrorlist.delay-bak으로 남습니다." },
+              ask: "Arch 미러의 속도를 잰 뒤 빠른 미러마다 실제로 파일을 내려받아 확인하고, 오류(429 등)를 내거나 느린 미러는 빼고 빠른 순서로 미러 목록을 다시 씁니다. 이전 목록은 mirrorlist.delay-bak으로 남습니다." },
             { id: "cache", icon: "drive-harddisk", title: "패키지 캐시 정리", cmd: ["clean-cache"], btn: "정리",
               ask: "설치된 패키지마다 최신 파일 하나만 남기고, 제거된 패키지의 파일은 모두 지웁니다." },
             { id: "orphans", icon: "edit-delete", title: "필요 없는 패키지 제거", cmd: ["tools-orphans"], btn: "제거",
@@ -186,13 +186,24 @@ SPage {
         active: pg.outFor !== ""
         visible: active
         sourceComponent: Rectangle {
+            id: card
             implicitHeight: oc.implicitHeight + 28
             radius: 8; color: Theme.card; border.width: 1; border.color: Theme.dark ? Qt.rgba(1, 1, 1, 0.035) : "#E6E7EB"
+            // comes in with a short fade and rise; new lines scroll up smoothly
+            opacity: 0.4
+            transform: Translate { id: cardRise; y: 8 }
+            Component.onCompleted: cardIn.start()
+            ParallelAnimation {
+                id: cardIn
+                NumberAnimation { target: card; property: "opacity"; to: 1; duration: (Theme.ms ? Theme.ms(160) : 160); easing.type: Easing.OutCubic }
+                NumberAnimation { target: cardRise; property: "y"; to: 0; duration: (Theme.ms ? Theme.ms(180) : 180); easing.type: Easing.OutCubic }
+            }
             ColumnLayout {
                 id: oc
                 x: 18; y: 14; width: parent.width - 32; spacing: 8
                 RowLayout {
                     Layout.fillWidth: true; spacing: 8
+                    Loader { active: pg.outCode < 0; visible: active; sourceComponent: SSpinner { size: 12 } }
                     SText { Layout.fillWidth: true; font.weight: Font.DemiBold; font.pixelSize: 12
                         color: pg.outCode > 0 ? Theme.dangerText : Theme.text1
                         text: pg.outTitle + " · " + (pg.outCode < 0 ? "실행 중" : pg.outCode === 0 ? "완료" : "실패 (종료 코드 " + pg.outCode + ")") }
@@ -211,8 +222,9 @@ SPage {
                         font.family: "monospace"; font.pixelSize: 12; color: Theme.text2
                         selectionColor: Theme.accent; selectedTextColor: Theme.textOnAccentDark
                         text: pg.outText || "…"
-                        onTextChanged: of.contentY = Math.max(0, of.contentHeight - of.height)
+                        onTextChanged: { scrollOut.to = Math.max(0, of.contentHeight - of.height); scrollOut.restart() }
                     }
+                    NumberAnimation { id: scrollOut; target: of; property: "contentY"; duration: (Theme.ms ? Theme.ms(120) : 120); easing.type: Easing.OutCubic }
                 }
             }
         }

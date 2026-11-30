@@ -11,7 +11,7 @@ SPage {
     property bool loading: true
     property string cleaning: ""
     function load() { loading = true; win.call("sb.system.storage", [], function(r) { pg.loading = false; if (r && r.drives) pg.s = r }) }
-    Component.onCompleted: load()
+    function refresh() { load() }
     Connections {
         target: sys
         function onProcDone(id, code) { if (id === "clean-pkg") { pg.cleaning = ""; pg.load(); if (code === 0) win.toast("패키지 캐시를 정리했습니다") } }

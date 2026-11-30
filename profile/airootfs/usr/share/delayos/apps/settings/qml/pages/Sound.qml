@@ -13,7 +13,20 @@ SPage {
     function idx(list) { for (var i = 0; i < list.length; i++) if (list[i].default) return i; return 0 }
     readonly property var sink: def(d.sinks)
     readonly property var src: def(d.sources)
-    Component.onCompleted: load()
+    function refresh() { load() }
+    // volume while dragging: one pactl call at a time, the newest value next (calls in parallel could
+    // finish out of order and leave an older volume set)
+    property var volBusy: ({})
+    property var volNext: ({})
+    function setVol(kind, name, v) {
+        if (volBusy[kind]) { volNext[kind] = [name, v]; return }
+        volBusy[kind] = true
+        win.call("sb.sound.set_volume", [kind, name, v], function() {
+            pg.volBusy[kind] = false
+            var n = pg.volNext[kind]; pg.volNext[kind] = null
+            if (n) pg.setVol(kind, n[0], n[1])
+        })
+    }
 
     SHeader { text: "출력" }
     SRow {
@@ -25,8 +38,8 @@ SPage {
         icon: pg.sink && pg.sink.mute ? "audio-volume-muted" : "audio-volume-high"; title: "볼륨"
         enabled: !!pg.sink
         Row { spacing: 14
-            SText { text: pg.sink ? Math.round(pg.sink.volume * 100) : ""; anchors.verticalCenter: parent.verticalCenter; width: 26; horizontalAlignment: Text.AlignRight }
-            SSlider { value: pg.sink ? pg.sink.volume : 0; onMoved: (v) => win.call("sb.sound.set_volume", ["sink", pg.sink.name, v]); anchors.verticalCenter: parent.verticalCenter }
+            SText { text: pg.sink ? Math.round(volSlider.shown * 100) : ""; anchors.verticalCenter: parent.verticalCenter; width: 26; horizontalAlignment: Text.AlignRight }
+            SSlider { id: volSlider; value: pg.sink ? pg.sink.volume : 0; onMoved: (v) => pg.setVol("sink", pg.sink.name, v); onCommitted: (v) => pg.setVol("sink", pg.sink.name, v); anchors.verticalCenter: parent.verticalCenter }
         }
     }
     SRow {
@@ -42,7 +55,7 @@ SPage {
     }
     SRow {
         icon: "audio-input-microphone"; title: "입력 볼륨"; enabled: !!pg.src
-        SSlider { value: pg.src ? pg.src.volume : 0; onMoved: (v) => win.call("sb.sound.set_volume", ["source", pg.src.name, v]) }
+        SSlider { value: pg.src ? pg.src.volume : 0; onMoved: (v) => pg.setVol("source", pg.src.name, v); onCommitted: (v) => pg.setVol("source", pg.src.name, v) }
     }
 
     SHeader { text: "고급" }

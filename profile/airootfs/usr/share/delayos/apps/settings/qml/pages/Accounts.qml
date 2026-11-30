@@ -9,6 +9,7 @@ import "../controls"
 SPage {
     id: pg
     property var me: win.me
+    function refresh() { reload() }
     function reload() { win.call("sb.accounts.me", [], function(r) { if (r && !r.error) { win.me = r; pg.me = r } }) }
 
     RowLayout {
@@ -27,11 +28,11 @@ SPage {
     SHeader { text: "사용자 정보"; Layout.topMargin: 0 }
     SRow {
         icon: "user"; title: "이름"; subtitle: pg.me.name || ""
-        SButton { text: "바꾸기"; onClicked: { nameField.text = pg.me.name; nameDlg.open() } }
+        SButton { text: "바꾸기"; onClicked: { nameField.text = pg.me.name || ""; nameDlg.open(); nameField.input.forceActiveFocus() } }
     }
     SRow {
         icon: "camera-photo"; title: "사진"; subtitle: "로그인 화면과 시작 메뉴에 표시됩니다"
-        SButton { text: "파일 찾아보기"; onClicked: picker.open() }
+        SButton { text: "파일 찾아보기"; onClicked: { picker.active = true; picker.item.open() } }
     }
     SHeader { text: "계정 설정" }
     SRow { icon: "lock"; title: "로그인 옵션"; subtitle: "암호 변경, 자동 로그인"; chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_users"]) }
@@ -41,11 +42,27 @@ SPage {
     SDialog {
         id: nameDlg; parent: pg
         title: "이름 바꾸기"; acceptText: "저장"
-        SField { id: nameField; search: false; Layout.fillWidth: true; implicitHeight: 34 }
-        onAccepted: { busy = true; win.call("sb.accounts.set_realname", [nameField.text], function(r) { nameDlg.busy = false; nameDlg.close(); pg.reload() }) }
+        SField { id: nameField; search: false; Layout.fillWidth: true; implicitHeight: 34; onAccepted: nameDlg.accepted() }
+        onAccepted: {
+            var n = nameField.text.trim()
+            if (!n || busy) return
+            busy = true
+            win.call("sb.accounts.set_realname", [n], function(r) {
+                nameDlg.busy = false; nameDlg.close(); pg.reload()
+                if (!r || r.error || r.ok === false) win.toast("이름을 바꾸지 못했습니다", "g:cross")
+            })
+        }
     }
-    FileDialogShim {
-        id: picker
-        onPicked: (p) => win.call("sb.accounts.set_avatar", [p], function(r) { pg.reload(); if (r.ok) win.toast("사진을 바꿨습니다") })
+    // the portal file dialog (QtQuick.Dialogs) is loaded at the first use, not with the page
+    Loader {
+        id: picker; active: false
+        sourceComponent: Component {
+            FileDialogShim {
+                onPicked: (p) => win.call("sb.accounts.set_avatar", [p], function(r) {
+                    pg.reload()
+                    if (r && r.ok) win.toast("사진을 바꿨습니다"); else win.toast("사진을 바꾸지 못했습니다", "g:cross")
+                })
+            }
+        }
     }
 }

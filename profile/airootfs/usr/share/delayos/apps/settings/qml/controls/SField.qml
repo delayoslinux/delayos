@@ -1,6 +1,7 @@
 import QtQuick
 import DelayUI
 import DelaySys
+import "."
 
 // Text field: `field` fill, radius 6, 1 px accent border when focused, magnifier or × at the right.
 Rectangle {
@@ -35,7 +36,8 @@ Rectangle {
         clip: true
         echoMode: root.password ? TextInput.Password : TextInput.Normal
         onAccepted: root.accepted()
-        Keys.onEscapePressed: root.escaped()
+        // not taken here: a dialog around the field closes on Esc too
+        Keys.onEscapePressed: (e) => { root.escaped(); e.accepted = false }
         Keys.onDownPressed: root.keyDown()
         Keys.onUpPressed: root.keyUp()
         SText {

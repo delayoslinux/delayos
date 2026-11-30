@@ -11,12 +11,12 @@ SPage {
     property var info: ({})
     property string updText: "아직 확인하지 않음"
     Appearance { id: ap }
-    Component.onCompleted: {
+    function refresh() {
         win.call("sb.system.device", [], function(r) { if (r && !r.error) pg.info = r })
+        win.call("sb.system.update_status", [], function(r) { if (r && r.text) pg.updText = r.text })
         ap.load()
-        var last = sys.kread("delayosrc", "Updates", "LastResult")
-        if (last) pg.updText = last
     }
+    function openRename() { renameField.text = pg.info.hostname || ""; renameDlg.open(); renameField.input.forceActiveFocus() }
 
     // device header: desktop thumbnail, PC name, model, rename link
     RowLayout {
@@ -34,8 +34,10 @@ SPage {
             SText { text: pg.info.model || ""; role: "sub"; font.pixelSize: 13 }
             SText {
                 Layout.topMargin: 3
+                property string key: "rename"          // search: "PC 이름 바꾸기", 정보 › 이름 바꾸기
+                function highlight() { pg.openRename() }
                 text: "이름 바꾸기"; color: rnMa.containsMouse ? Qt.lighter(Theme.accentText, 1.15) : Theme.accentText; font.pixelSize: 13
-                MouseArea { id: rnMa; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { renameField.text = pg.info.hostname || ""; renameDlg.open() } }
+                MouseArea { id: rnMa; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: pg.openRename() }
             }
         }
         Item { Layout.fillWidth: true }
@@ -78,14 +80,15 @@ SPage {
         title: "PC 이름 바꾸기"
         text: "문자, 숫자, 하이픈(-)을 사용할 수 있습니다. 네트워크에서 이 이름으로 보입니다."
         acceptText: "이름 바꾸기"
-        SField { id: renameField; search: false; Layout.fillWidth: true; implicitHeight: 34 }
+        SField { id: renameField; search: false; Layout.fillWidth: true; implicitHeight: 34; onAccepted: renameDlg.accepted() }
         onAccepted: {
             var n = renameField.text.trim().replace(/[^A-Za-z0-9-]/g, "-")
-            if (!n) return
+            if (!n || busy) return
             busy = true
             win.call("sb.system.rename", [n], function(r) {
                 renameDlg.busy = false; renameDlg.close()
-                if (r.ok) { pg.info = Object.assign({}, pg.info, { hostname: n }); win.toast("PC 이름을 바꿨습니다") }
+                if (r && r.ok) { pg.info = Object.assign({}, pg.info, { hostname: n }); win.toast("PC 이름을 바꿨습니다") }
+                else win.toast("PC 이름을 바꾸지 못했습니다", "g:cross")
             })
         }
     }
