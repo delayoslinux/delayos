@@ -148,6 +148,17 @@ public sealed class MainWindow : Window
         };
 
         if (!_demo) _pending = Journal.Load();
+        // Still "preparing" although no other copy of the app runs (Program.Main holds a mutex): the app
+        // was closed in Task Manager, crashed, or the PC lost power in the middle of the preparation, so
+        // its rollback never ran. That journal used to be ignored (fresh wizard) and then overwritten by
+        // the next attempt: the shrunk C:, DELAYSETUP and boot entry stayed for good.
+        if (_pending is { Status: "preparing", Plan: not null } && _pending.Done.Count > 0)
+        {
+            _pending.Status = "failed";
+            _pending.LastError = "준비가 중간에 끊겼습니다 (앱이 닫혔거나 PC가 꺼졌습니다). '모두 되돌리기'로 원래대로 돌려 놓으세요.";
+            try { _pending.Save(); } catch (Exception e) { Log.Error("state.json", e); }
+            Log.Write("중간에 끊긴 준비를 찾았습니다: " + string.Join(", ", _pending.Done));
+        }
         bool resume = _pending != null && (_pending.Status == "ready" || _pending.Status == "failed") && _pending.Plan != null;
         SetFlow(resume || _afterReboot && _pending != null ? AfterRebootFlow() : InstallFlow());
         Loaded += async (_, _) => await LoadFactsAsync();
@@ -820,7 +831,10 @@ public sealed class MainWindow : Window
             var j = _pending!;
             var sp = Page("DelayOS 설치 상태", "Windows가 다시 시작되었습니다.");
             (bool installed, bool there, string report) st = (false, true, "");
-            if (!_demo) { try { st = Preparer.CheckAfterReboot(j); } catch (Exception e) { Log.Error("상태 확인", e); } }
+            // only a complete preparation (boot entry made) can have been installed: for an interrupted one
+            // "DELAYSETUP not found" means it was never made, not that DelayOS removed it after installing
+            bool complete = j.Has(Steps.BcdCreated) && j.Has(Steps.BootSequenceSet);
+            if (!_demo && complete) { try { st = Preparer.CheckAfterReboot(j); } catch (Exception e) { Log.Error("상태 확인", e); } }
             else st = (false, true, "오류: 설치 파일 파티션 앞의 빈 공간이 계획과 다릅니다 (데모)");
             if (st.installed)
             {
@@ -834,13 +848,14 @@ public sealed class MainWindow : Window
                 "설치 프로그램이 시작되지 않았거나 중간에 멈췄습니다. 디스크는 준비한 상태 그대로입니다." + (j.LastError.Length > 0 ? "\n마지막 오류: " + j.LastError : "")));
             if (st.report.Length > 0) sp.Children.Add(Ui.Note("info", "DelayOS 설치 프로그램의 보고", text: st.report.Length > 900 ? st.report[..900] + " …" : st.report));
             var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
-            row.Children.Add(Ui.Btn("다시 시작해서 설치", "Primary", (_, _) =>
-            {
-                if (_demo) { Dlg.Info(this, "데모", "실제 PC라면 다시 시작합니다."); return; }
-                try { Preparer.RearmBoot(j); Proc.Run(Proc.Tool("shutdown.exe"), new[] { "/r", "/t", "5" }); }
-                catch (Exception e) { Dlg.Info(this, "다시 시도할 수 없습니다", e.Message); }
-            }, new Thickness(0, 0, 10, 0)));
-            row.Children.Add(Ui.Btn("모두 되돌리기", "Ghost", (_, _) => UndoPending()));
+            if (complete || _demo)
+                row.Children.Add(Ui.Btn("다시 시작해서 설치", "Primary", (_, _) =>
+                {
+                    if (_demo) { Dlg.Info(this, "데모", "실제 PC라면 다시 시작합니다."); return; }
+                    try { Preparer.RearmBoot(j); Proc.Run(Proc.Tool("shutdown.exe"), new[] { "/r", "/t", "5" }); }
+                    catch (Exception e) { Dlg.Info(this, "다시 시도할 수 없습니다", e.Message); }
+                }, new Thickness(0, 0, 10, 0)));
+            row.Children.Add(Ui.Btn("모두 되돌리기", complete || _demo ? "Ghost" : "Primary", (_, _) => UndoPending()));
             sp.Children.Add(row);
             sp.Children.Add(Ui.T("PC가 설치 프로그램 대신 Windows로 바로 시작된다면 펌웨어 부팅 메뉴(F12/F11/F8)에서 'DelayOS 설치'를 고르세요. 기록: " + Log.FilePath, 12.5, "Text3", null, new Thickness(2, 12, 0, 0)));
             return sp;

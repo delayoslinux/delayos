@@ -53,6 +53,14 @@ public static class Program
             MessageBox.Show("관리자 권한이 필요합니다. DelayOS-Setup.exe를 마우스 오른쪽 버튼으로 눌러 '관리자 권한으로 실행'을 고르세요.", AppInfo.Name);
             return 3;
         }
+        // one copy at a time: two would prepare the same disk, and the journal (state.json) of a copy that
+        // is still working must not be taken for one that was interrupted (MainWindow)
+        System.Threading.Mutex? single = null;
+        if (!demo)
+        {
+            single = new System.Threading.Mutex(true, @"Global\DelayOS-Setup", out bool first);
+            if (!first) { MessageBox.Show("DelayOS 설치 도우미가 이미 실행 중입니다.", AppInfo.Name); return 5; }
+        }
         var w = new MainWindow(cfg, demo, args.Contains("--after-reboot"));
         if (shots != null)
         {
@@ -60,6 +68,7 @@ public static class Program
             catch (Exception e) { Log.Error("화면 저장", e); return 4; }
         }
         app.Run(w);
+        GC.KeepAlive(single);
         return 0;
     }
 }
