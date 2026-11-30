@@ -211,7 +211,10 @@ $(pmstr) -Qkk "\$@" >> "$W/o.\$\$" 2>&1
 printf '%s\n' "\$#" >> "$W/prog"
 EOF
   chmod 755 "$W/batch.sh"; : > "$W/prog"
-  xargs -a "$W/names" -n 20 -P "$N" "$W/batch.sh" &
+  # 100 packages per pacman: every pacman reads the whole local database before it checks anything,
+  # so 72 of them (batches of 20, 1425 packages) spent a sixth of the time on that (4 vCPU, cold
+  # cache, interleaved: 27.6 and 27.5 s with 20, 22.8 and 23.8 s with 100). Still 15 steps of progress.
+  xargs -a "$W/names" -n 100 -P "$N" "$W/batch.sh" &
   local xp=$!
   while kill -0 "$xp" 2>/dev/null; do
     sleep 1
