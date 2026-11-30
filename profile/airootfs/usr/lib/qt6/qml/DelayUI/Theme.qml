@@ -71,10 +71,16 @@ QtObject {
     readonly property color rim: dark ? Qt.rgba(1,1,1,0.10) : Qt.rgba(0,0,0,0.08)
 
     // in-window surfaces used by the DelayUI controls (apps-core)
-    // text on accent fills adapts to the accent's brightness (white on the default blue, dark on pale accents)
+    // Text on accent fills: white or near-black, whichever has the higher WCAG contrast with the accent.
+    // (Before, white was used up to a perceived brightness of 0.72: white on 7 of the 11 accents of
+    // 설정 › 색 was under 3:1, e.g. 2.1:1 on 틸 and 2.8:1 on 바이올렛. Now the worst case of any accent is
+    // 4.2:1; the default blue #4D6BFE gets white at 4.3:1, 코럴 near-black at 6.5:1.)
     readonly property real accentLuma: 0.299 * accent.r + 0.587 * accent.g + 0.114 * accent.b
-    readonly property color textOnAccent: accentLuma > 0.72 ? "#14161C" : "#FFFFFF"            // accent buttons
-    readonly property color textOnAccentDark: accentLuma > 0.55 ? "#14161C" : "#FFFFFF"        // text selection, checked tiles
+    function _lin(c) { return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4) }
+    // WCAG relative luminance; white wins below 0.198: (1.05 / (L + 0.05)) > ((L + 0.05) / 0.0585)
+    readonly property real accentRelLuma: 0.2126 * _lin(accent.r) + 0.7152 * _lin(accent.g) + 0.0722 * _lin(accent.b)
+    readonly property color textOnAccent: accentRelLuma > 0.198 ? "#14161C" : "#FFFFFF"       // accent buttons, chips, glyphs on an accent circle
+    readonly property color textOnAccentDark: textOnAccent                                      // text selection, checked tiles (older name)
     readonly property color titleBar: dark ? "#0D1019" : "#F7F7F9"
     readonly property color popupBg: dark ? "#1A1D25" : "#FBFBFC"      // menus, dropdown lists, find card (glass-dark look inside a window)
     readonly property color popupRim: dark ? Qt.rgba(1,1,1,0.09) : Qt.rgba(0,0,0,0.10)

@@ -22,7 +22,7 @@ Rectangle {
          : kind === "danger" ? (ma.containsMouse ? "#D4402F" : Theme.danger)
          : kind === "link" ? "transparent"
          : (Theme.dark ? Qt.rgba(1,1,1, ma.containsMouse ? 0.13 : 0.08) : Qt.rgba(0,0,0, ma.containsMouse ? 0.09 : 0.05))
-    readonly property color fg: kind === "accent" || kind === "danger" ? "#FFFFFF" : kind === "link" ? Theme.accent : Theme.text1
+    readonly property color fg: kind === "accent" ? Theme.textOnAccent : kind === "danger" ? "#FFFFFF" : kind === "link" ? Theme.accent : Theme.text1
     Row {
         id: row
         anchors.centerIn: parent
