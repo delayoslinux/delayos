@@ -1,5 +1,41 @@
-"""Network through nmcli (terse mode)."""
+"""Network through nmcli (terse mode), and the state of the DelayOS firewall."""
+import os
+
 from syskit import sh, out, parallel
+
+FW_UNIT = "delay-firewall.service"
+
+
+def firewall():
+    """State of the DelayOS firewall (delay-firewall.service: nftables, inbound only, on by default), read
+    without privileges. The switch itself is pkexec delay-sys-helper tools-service delay-firewall on|off.
+      installed  the unit file is there
+      on         active (the rules are loaded)
+      other      "firewalld" | "ufw" | "nftables" when the owner enabled one: ours does not start then
+      bootOff    delay.firewall=off on the kernel command line
+      rules      number of the owner's own rule files in /etc/delay/firewall.d"""
+    installed = os.path.exists("/usr/lib/systemd/system/" + FW_UNIT)
+    kv = {}
+    if installed:
+        for line in sh(["systemctl", "show", "-p", "LoadState,ActiveState", FW_UNIT], 10, {"LC_ALL": "C"})[1].splitlines():
+            k, _, v = line.partition("=")
+            kv[k] = v
+    other = ""
+    for name, dirs in (("firewalld", ("multi-user",)), ("ufw", ("multi-user",)), ("nftables", ("multi-user", "sysinit"))):
+        if any(os.path.lexists("/etc/systemd/system/%s.target.wants/%s.service" % (d, name)) for d in dirs):
+            other = name
+            break
+    try:
+        with open("/proc/cmdline") as f:
+            boot_off = "delay.firewall=off" in f.read().split()
+    except OSError:
+        boot_off = False
+    try:
+        rules = len([n for n in os.listdir("/etc/delay/firewall.d") if n.endswith(".nft")])
+    except OSError:
+        rules = 0
+    return {"installed": installed, "on": kv.get("ActiveState") == "active", "masked": kv.get("LoadState") == "masked",
+            "other": other, "bootOff": boot_off, "rules": rules}
 
 
 def _split(line):
@@ -22,11 +58,11 @@ def _split(line):
 
 def state():
     # the five independent nmcli calls run side by side (each is its own process and D-Bus round trip)
-    wifi, wwan, devlist, connected, conns = parallel(
+    wifi, wwan, devlist, connected, conns, fw = parallel(
         lambda: out(["nmcli", "radio", "wifi"]), lambda: out(["nmcli", "radio", "all"]),
         lambda: out(["nmcli", "-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device"]),
         lambda: out(["nmcli", "-t", "-f", "CONNECTIVITY", "general"]),
-        lambda: out(["nmcli", "-t", "-f", "NAME,TYPE,ACTIVE", "connection"]))
+        lambda: out(["nmcli", "-t", "-f", "NAME,TYPE,ACTIVE", "connection"]), firewall)
     wifi_on = wifi == "enabled"
     devs = []
     for line in devlist.splitlines():
@@ -47,7 +83,7 @@ def state():
         if len(p) >= 3 and p[1] in ("vpn", "wireguard"):
             vpns.append({"name": p[0], "active": p[2] == "yes"})
     return {"wifiOn": wifi_on, "hasWifi": has_wifi, "devices": devs, "connectivity": connected,
-            "active": active, "ip": ip, "airplane": airplane, "vpns": vpns}
+            "active": active, "ip": ip, "airplane": airplane, "vpns": vpns, "firewall": fw}
 
 
 def wifi_list(rescan=False):

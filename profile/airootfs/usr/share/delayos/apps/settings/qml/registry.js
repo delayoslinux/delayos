@@ -46,7 +46,7 @@ var alias = {
     "personalization": "personalisation", "wallpaper": "background", "colors": "colours", "theme": "colours",
     "dock": "personalisation", "taskbar": "personalisation", "touchpad": "mouse", "wifi": "network",
     "drivers": "update", "updates": "update", "language": "time", "keymap": "keymapping", "gamecontrols": "keymapping",
-    "battery": "power", "reset": "recovery", "snapshots": "recovery", "snapshot": "recovery", "restore": "recovery", "tweaks": "tools", "fix": "tools", "repair": "tools", "dns": "tools", "users": "accounts", "windows": "appsupport", "android": "appsupport", "anticheat": "appsupport",
+    "battery": "power", "firewall": "network#firewall", "security": "network#firewall", "reset": "recovery", "snapshots": "recovery", "snapshot": "recovery", "restore": "recovery", "tweaks": "tools", "fix": "tools", "repair": "tools", "dns": "tools", "users": "accounts", "windows": "appsupport", "android": "appsupport", "anticheat": "appsupport",
     // KDE module names: delay-winx and others call "delay-settings kcm_x" directly (delay-kcm-route has the same map)
     "kcm_kscreen": "display", "kcm_nightlight": "display#d-night", "kcm_nightcolor": "display#d-night", "kcm_wallpaper": "background",
     "kcm_colors": "colours", "kcm_lookandfeel": "personalisation", "kcm_desktoptheme": "personalisation", "kcm_style": "personalisation",
@@ -119,6 +119,7 @@ var rows = [
     ["비행기 모드", "network", "airplane", "airplane mode 비행기"],
     ["이더넷", "network", "ethernet", "ethernet wired 유선"],
     ["VPN", "network", "vpn", "vpn"],
+    ["방화벽", "network", "firewall", "firewall security port nftables 방화벽 보안 포트 차단 해킹"],
     ["배경", "background", "", "background wallpaper 배경 화면 바탕"],
     ["색", "colours", "", "colours colors accent dark light mode 색 강조색 다크 라이트 테마"],
     ["강조색", "colours", "accent", "accent colour color 강조"],

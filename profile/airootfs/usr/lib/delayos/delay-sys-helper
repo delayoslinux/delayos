@@ -18,6 +18,8 @@
 #   설정 > 시스템 > 도구 (one polkit action each):
 #   tools-service UNIT on|off   systemctl enable|disable --now; UNIT: systemd-oomd|bpftune|bluetooth|ananicy-cpp
 #                               (bpftune is installed first when it is missing)
+#                               UNIT delay-firewall (설정 > 네트워크 > 방화벽): off = mask --now, on = unmask + start
+#                               (the unit is pulled in by NetworkManager, there is no enable link to remove)
 #   tools-dns auto|cloudflare|google|quad9|adguard   systemd-resolved drop-in 50-delayos-dns.conf
 #   tools-unlock                remove a stale /var/lib/pacman/db.lck (refused while pacman runs)
 #   tools-keyring               new pacman keyring from the installed keyrings + latest keyring packages
@@ -106,8 +108,28 @@ case "$cmd" in
     ;;
   tools-service)
     unit="${1:-}"; act="${2:-}"
-    case "$unit" in systemd-oomd|bpftune|bluetooth|ananicy-cpp) ;; *) echo "service not allowed" >&2; exit 2 ;; esac
+    case "$unit" in systemd-oomd|bpftune|bluetooth|ananicy-cpp|delay-firewall) ;; *) echo "service not allowed" >&2; exit 2 ;; esac
     case "$act" in on|off) ;; *) echo "usage: delay-sys-helper tools-service UNIT on|off" >&2; exit 2 ;; esac
+    if [[ $unit == delay-firewall ]]; then
+      # DelayOS firewall (nftables, inbound only; /usr/lib/delayos/firewall.nft). NetworkManager pulls the unit in
+      # with a Wants= drop-in, so "disable" would change nothing: off masks it (and stops it now: ExecStop
+      # removes the table), on removes the mask and loads the rules.
+      [[ -e /usr/lib/systemd/system/delay-firewall.service ]] || { echo "delay-firewall is not installed" >&2; exit 3; }
+      if [[ $act == off ]]; then
+        # stop first: "mask --now" masks before it stops, and the masked unit has no ExecStop any more (seen:
+        # unit "inactive", the table still loaded and filtering while the switch said off)
+        systemctl stop delay-firewall.service
+        systemctl mask delay-firewall.service || exit $?
+        nft list table inet delay_fw >/dev/null 2>&1 && { nft delete table inet delay_fw || exit $?; }
+        echo "firewall: off"; exit 0
+      fi
+      systemctl unmask delay-firewall.service || exit $?
+      systemctl daemon-reload
+      systemctl start delay-firewall.service || exit $?
+      # a start that a Condition skipped (firewalld/ufw/nftables enabled, delay.firewall=off) is no error for systemd
+      systemctl is-active --quiet delay-firewall.service || { echo "delay-firewall did not start: another firewall is enabled, or delay.firewall=off" >&2; exit 5; }
+      echo "firewall: on"; exit 0
+    fi
     units=("$unit.service")
     [[ $unit == systemd-oomd ]] && units+=(systemd-oomd.socket)
     if [[ $act == off ]]; then exec systemctl disable --now "${units[@]}"; fi

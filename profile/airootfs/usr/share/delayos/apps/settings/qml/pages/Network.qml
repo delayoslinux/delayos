@@ -12,9 +12,29 @@ SPage {
     property bool scanning: false
     property string busySsid: ""
     property var target: null
+    // DelayOS firewall (delay-firewall.service): state from sb.net.state, the switch is
+    // pkexec delay-sys-helper tools-service delay-firewall on|off (polkit: org.delayos.syshelper.tools-service)
+    readonly property var fw: st.firewall || ({ installed: false, on: false, other: "", bootOff: false, rules: 0 })
+    property bool fwBusy: false
+    property bool fwWant: false
+    function setFirewall(on) {
+        if (fwBusy) return
+        fwBusy = true; fwWant = on
+        sys.spawn("net-firewall", ["pkexec", sys.helper(), "tools-service", "delay-firewall", on ? "on" : "off"])
+    }
+    Connections {
+        target: sys
+        function onProcDone(id, code) {
+            if (id !== "net-firewall") return
+            pg.fwBusy = false
+            if (code === 0) win.toast(pg.fwWant ? "방화벽을 켰습니다" : "방화벽을 껐습니다")
+            else if (code !== 126 && code !== 127) win.toast("방화벽 설정을 바꾸지 못했습니다", "g:cross")      // 126/127: the password prompt was cancelled
+            pg.load()
+        }
+    }
     function load() {
         win.call("sb.net.state", [], function(r) {
-            if (r && !r.error) { pg.st = r; if (r.hasWifi && r.wifiOn) pg.scan(false) }
+            if (r && !r.error) { pg.st = r; fwToggle.sync(); if (r.hasWifi && r.wifiOn) pg.scan(false) }
         })
     }
     function scan(re) { scanning = true; win.call("sb.net.wifi_list", [re], function(r) { pg.scanning = false; if (Array.isArray(r)) pg.nets = r }) }
@@ -96,9 +116,34 @@ SPage {
         subtitle: pg.st.vpns.length ? pg.st.vpns.map(function(v) { return v.name + (v.active ? " (연결됨)" : "") }).join(", ") : "VPN 연결 추가, 연결 및 관리"
         chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_networkmanagement"])
     }
+    SHeader { text: "보안"; visible: pg.fw.installed }
+    SRow {
+        key: "firewall"; icon: "g:shield"; title: "방화벽"
+        visible: pg.fw.installed
+        subtitle: pg.fwBusy ? "바꾸는 중…"
+                : pg.fw.other ? "다른 방화벽(" + pg.fw.other + ")을 쓰고 있어서 DelayOS 방화벽은 꺼져 있습니다"
+                : pg.fw.bootOff ? "부팅 옵션(delay.firewall=off)으로 꺼져 있습니다"
+                : fwToggle.on ? "밖에서 이 PC로 먼저 걸어오는 연결을 막습니다. 내가 시작한 연결과 집 안 네트워크의 게임, 스트리밍, 기기 연결은 그대로 됩니다."
+                              + (pg.fw.rules > 0 ? " 직접 연 포트 규칙 " + pg.fw.rules + "개." : "")
+                : "꺼져 있습니다. 이 PC의 열린 포트에 다른 기기가 접속할 수 있습니다. 공용 Wi-Fi에서는 켜 두세요."
+        SToggle {
+            id: fwToggle
+            enabled: !pg.fwBusy && pg.fw.other === "" && !pg.fw.bootOff
+            checked: !!pg.fw.on
+            onToggled: (on) => { if (on) pg.setFirewall(true); else { fwToggle.sync(); fwDlg.open() } }
+        }
+    }
     SHeader { text: "관련 설정" }
     SRow { icon: "configure"; title: "고급 네트워크 설정"; subtitle: "IP, DNS, 프록시, 핫스팟"; chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_networkmanagement"]) }
 
+    SDialog {
+        id: fwDlg
+        parent: pg
+        title: "방화벽을 끌까요?"
+        text: "끄면 이 PC에서 열려 있는 모든 포트(원격 접속, 파일 공유 등)에 같은 네트워크의 다른 기기가 접속할 수 있습니다. 공용 Wi‑Fi에서는 끄지 마세요. 언제든 여기서 다시 켤 수 있습니다."
+        acceptText: "끄기"
+        onAccepted: { fwDlg.close(); pg.setFirewall(false) }
+    }
     SDialog {
         id: pwDlg
         parent: pg
