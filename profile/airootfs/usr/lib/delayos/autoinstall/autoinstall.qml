@@ -117,6 +117,7 @@ Window {
                     visible: installer.accountSent
                     Label { text: "계정 정보를 받았습니다"; color: win.text1; font.pixelSize: 20; font.bold: true }
                     Label { text: "설치가 끝나면 이 이름과 암호로 로그인합니다."; color: win.text2; font.pixelSize: 15; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                    Item { Layout.fillHeight: true }
                 }
             }
         }

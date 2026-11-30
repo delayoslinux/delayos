@@ -38,6 +38,14 @@ setup() {
     printf '%s\n' '# DelayOS (delay-grub-ko): the boot menu uses the system language' \
       '[ -r /etc/locale.conf ] && . /etc/locale.conf && export LANG' >> "$f"
   fi
+  # ...but grub-mkconfig's own messages stay English: GRUB's Korean catalogue writes positional
+  # formats ("%2$s에서 %1$s 발견" for "Found %s on %s") that bash's printf rejects, so with LANG=ko
+  # grub-mkconfig FAILED as soon as os-prober found Windows (Windows 11 test VM, DelayOS 설치 도우미,
+  # docs/windows-setup.md). The menu language comes from LANG (00_header), not from LC_MESSAGES.
+  if [[ -w $f ]] && ! grep -q 'delay-grub-ko: messages' "$f"; then
+    printf '%s\n' '# DelayOS (delay-grub-ko: messages): grub-mkconfig output in English (Korean printf formats break with os-prober)' \
+      'export LC_MESSAGES=C.UTF-8' >> "$f"
+  fi
 
   f=$GRUBD/41_snapshots-btrfs
   if [[ -w $f ]] && ! grep -q 'delay-grub-ko' "$f"; then

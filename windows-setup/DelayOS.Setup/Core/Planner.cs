@@ -57,8 +57,8 @@ public sealed class InstallPlan
 
 public static class Planner
 {
-    public static readonly long MinFull = 30 * Units.GiB;
-    public static readonly long MinMinimal = 20 * Units.GiB;     // Calamares requiredStorage: 20
+    public static readonly long MinFull = 20 * Units.GiB;        // measured: Full 8.5 GiB, Minimal 6.5 GiB right after installation (docs/install-edition.md)
+    public static readonly long MinMinimal = 15 * Units.GiB;     // Calamares requiredStorage is 20 for both
     public static readonly long DefaultFull = 80 * Units.GiB;
     public static readonly long DefaultMinimal = 40 * Units.GiB;
     public static readonly long ShrinkSafety = 1 * Units.GiB;    // never down to SizeMin itself

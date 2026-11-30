@@ -53,15 +53,12 @@ public sealed class Preparer
         J = new Journal { Plan = plan, IsoPath = iso, Status = "preparing" };
         J.Save();
         Log.Write($"=== 준비 시작: {plan.Target}, {plan.Mode}, 디스크 {plan.DiskNumber}, DelayOS {Units.Gb(plan.RootBytes)}, 설치 파일 {Units.Gb(plan.StagingSize)}");
-        string? isoLetter = null;
         try
         {
-            // ---- 1. the ISO
+            // ---- 1. the ISO (read directly: Windows' CDFS would show the DelayOS ISO without its real names)
             Say("ISO 파일을 확인하는 중…", 0.01);
-            isoLetter = MountIso(iso);
-            var files = CheckIso(isoLetter + @":\", plan.StagingSize);
-            // not mounted while C: is shrunk (the ISO file itself lies on C:)
-            DismountIso(iso); isoLetter = null;
+            List<IsoEntry> files;
+            using (var img = IsoImage.Open(iso)) files = CheckIso(img, plan.StagingSize);
             ct.ThrowIfCancellationRequested();
 
             // ---- 2./3. disk space
@@ -99,15 +96,15 @@ public sealed class Preparer
             ct.ThrowIfCancellationRequested();
 
             // ---- 5. files
-            isoLetter = MountIso(iso);
-            string src = isoLetter + @":\";
-            files = CheckIso(src, plan.StagingSize);
             string dst = J.StagingLetter + @":\";
-            await CopyAsync(src, dst, files, 0.12, 0.80, ct);
-            J.Mark(Steps.FilesCopied);
-            Say("복사한 파일을 확인하는 중…", 0.80);
-            await VerifyAsync(src, dst, files, ct);
-            DismountIso(iso); isoLetter = null;
+            using (var img = IsoImage.Open(iso))
+            {
+                files = CheckIso(img, plan.StagingSize);
+                await Task.Run(() => Copy(img, dst, files, 0.12, 0.80, ct), ct);
+                J.Mark(Steps.FilesCopied);
+                Say("복사한 파일을 확인하는 중…", 0.80);
+                await VerifyAsync(img, dst, files, ct);
+            }
 
             // ---- 6. automatic mode
             Say("자동 설치를 설정하는 중…", 0.93);
@@ -147,7 +144,6 @@ public sealed class Preparer
             Log.Error("준비", e);
             J.LastError = e is OperationCanceledException ? "취소함" : e.Message;
             J.Status = "failed"; J.Save();
-            if (isoLetter != null) { try { DismountIso(iso); } catch (Exception x) { Log.Error("ISO 분리", x); } }
             Say("되돌리는 중…", 1.0);
             var left = Rollback(J);
             if (left.Count > 0)
@@ -159,43 +155,25 @@ public sealed class Preparer
     // ------------------------------------------------------------------------------------ ISO
     public static long IsoSize(string iso) => File.Exists(iso) ? new FileInfo(iso).Length : 0;
 
-    static string MountIso(string iso)
+    /// <summary>The ISO must be a DelayOS live medium; returns its files (real Rock Ridge names).</summary>
+    public static List<IsoEntry> CheckIso(IsoImage img, long stagingSize)
     {
-        string l = Proc.Ps($@"
-$img = Get-DiskImage -ImagePath {Proc.Lit(iso)}
-if (-not $img.Attached) {{ $img = Mount-DiskImage -ImagePath {Proc.Lit(iso)} -StorageType ISO -Access ReadOnly -PassThru }}
-$v = $img | Get-Volume
-if (-not $v.DriveLetter) {{ throw 'ISO에 드라이브 문자가 없습니다' }}
-[string]$v.DriveLetter", 120_000);
-        if (!Regex.IsMatch(l, "^[A-Z]$")) throw new ToolException("ISO를 열지 못했습니다: " + l);
-        return l;
-    }
-
-    static void DismountIso(string iso) => Proc.Ps($"Dismount-DiskImage -ImagePath {Proc.Lit(iso)} | Out-Null", 60_000);
-
-    /// <summary>The ISO must be a DelayOS live medium; returns its files (relative path, size).</summary>
-    static List<(string Rel, long Size)> CheckIso(string root, long stagingSize)
-    {
+        Log.Write($"ISO 이름: {img.NameSource}, 파일 {img.Files.Count}개");
+        bool Has(string p) => img.Files.Any(f => f.Path.Equals(p, StringComparison.OrdinalIgnoreCase));
         string[] must = { @"arch\x86_64\airootfs.sfs", @"arch\x86_64\airootfs.sha512", @"arch\boot\x86_64\vmlinuz-linux-delayos",
                           @"arch\boot\x86_64\initramfs-linux-delayos.img", @"EFI\BOOT\BOOTx64.EFI" };
         foreach (var m in must)
-            if (!File.Exists(Path.Combine(root, m))) throw new InvalidDataException($"DelayOS ISO가 아닙니다({m} 없음).");
-        if (!File.Exists(Path.Combine(root, BootFiles.GrubCfgPath)) && !Directory.Exists(Path.Combine(root, @"loader\entries")))
-            throw new InvalidDataException("ISO에 UEFI 부팅 설정(EFI\\DelayOS\\grub.cfg)이 없습니다.");
-        if (Native.SecureBootOn() && (!File.Exists(Path.Combine(root, "delayos-general-ca.cer")) || !File.Exists(Path.Combine(root, @"EFI\BOOT\mmx64.efi"))))
+            if (!Has(m)) throw new InvalidDataException($"DelayOS ISO가 아닙니다({m} 없음).");
+        if (!Has(BootFiles.GrubCfgPath) && !img.Files.Any(f => f.Path.StartsWith(@"loader\entries\", StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidDataException(@"ISO에 UEFI 부팅 설정(EFI\DelayOS\grub.cfg)이 없습니다.");
+        if (Native.SecureBootOn() && (!Has("delayos-general-ca.cer") || !Has(@"EFI\BOOT\mmx64.efi")))
             throw new InvalidDataException("이 PC는 Secure Boot가 켜져 있는데, 이 ISO에는 서명된 부팅 파일이 없습니다. Secure Boot를 지원하는 DelayOS ISO를 쓰세요.");
-        var list = new List<(string, long)>();
-        long total = 0;
-        foreach (var f in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
-        {
-            long s = new FileInfo(f).Length;
-            if (s >= 4L * Units.GiB) throw new InvalidDataException($"4 GB 이상인 파일이 있어 FAT32에 넣을 수 없습니다: {f}");
-            list.Add((Path.GetRelativePath(root, f), s));
-            total += s;
-        }
-        Log.Write($"ISO: 파일 {list.Count}개, {total} 바이트");
+        var big = img.Files.FirstOrDefault(f => f.Size >= 4L * Units.GiB);
+        if (big != null) throw new InvalidDataException($"4 GB 이상인 파일이 있어 FAT32에 넣을 수 없습니다: {big.Path}");
+        long total = img.Files.Sum(f => f.Size);
+        Log.Write($"ISO: {total} 바이트");
         if (total + 64 * Units.MiB > stagingSize) throw new InvalidDataException("ISO가 계획한 설치 파일 파티션보다 큽니다. 처음부터 다시 하세요.");
-        return list;
+        return img.Files.ToList();
     }
 
     // ------------------------------------------------------------------------------------ disk
@@ -248,47 +226,45 @@ $p | Add-PartitionAccessPath -AssignDriveLetter
         Log.Write($"설치 파일 파티션: 번호 {J.StagingNumber}, {{{J.StagingGuid}}}, {letter}:");
     }
 
-    async Task CopyAsync(string src, string dst, List<(string Rel, long Size)> files, double from, double to, CancellationToken ct)
+    void Copy(IsoImage img, string dst, List<IsoEntry> files, double from, double to, CancellationToken ct)
     {
         long total = files.Sum(f => f.Size), done = 0;
         var buf = new byte[4 << 20];
         var sw = System.Diagnostics.Stopwatch.StartNew();
-        foreach (var (rel, size) in files)
+        foreach (var f in files)
         {
             ct.ThrowIfCancellationRequested();
-            string t = Path.Combine(dst, rel);
+            string t = Path.Combine(dst, f.Path);
             Directory.CreateDirectory(Path.GetDirectoryName(t)!);
-            await using (var i = new FileStream(Path.Combine(src, rel), FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20, true))
-            await using (var o = new FileStream(t, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 20, true))
+            using (var o = new FileStream(t, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 20))
             {
-                int n;
-                while ((n = await i.ReadAsync(buf, ct)) > 0)
+                img.CopyTo(f, o, buf, n =>
                 {
-                    await o.WriteAsync(buf.AsMemory(0, n), ct);
                     done += n;
                     if (sw.ElapsedMilliseconds > 300)
                     {
                         sw.Restart();
-                        double f = from + (to - from) * done / Math.Max(1, total);
-                        _progress.Report(new Progress((long)(f * 1000), 1000, 0, $"설치 파일을 복사하는 중… {Units.Gb(done)} / {Units.Gb(total)}"));
+                        ct.ThrowIfCancellationRequested();
+                        double x = from + (to - from) * done / Math.Max(1, total);
+                        _progress.Report(new Progress((long)(x * 1000), 1000, 0, $"설치 파일을 복사하는 중… {Units.Gb(done)} / {Units.Gb(total)}"));
                     }
-                }
-                await o.FlushAsync(ct);
+                });
+                o.Flush(true);
             }
-            File.SetAttributes(t, FileAttributes.Normal);
         }
         Log.Write($"복사 완료: {files.Count}개, {total} 바이트");
     }
 
-    static async Task VerifyAsync(string src, string dst, List<(string Rel, long Size)> files, CancellationToken ct)
+    static async Task VerifyAsync(IsoImage img, string dst, List<IsoEntry> files, CancellationToken ct)
     {
-        foreach (var (rel, size) in files)
+        foreach (var f in files)
         {
-            var fi = new FileInfo(Path.Combine(dst, rel));
-            if (!fi.Exists || fi.Length != size) throw new IOException("복사한 파일이 원본과 다릅니다: " + rel);
+            var fi = new FileInfo(Path.Combine(dst, f.Path));
+            if (!fi.Exists || fi.Length != f.Size) throw new IOException("복사한 파일이 원본과 다릅니다: " + f.Path);
         }
         // the live image itself: archiso ships its sha512 next to it
-        string want = File.ReadAllText(Path.Combine(src, @"arch\x86_64\airootfs.sha512")).Split(' ', '\t', '\n')[0].Trim().ToLowerInvariant();
+        var sumEntry = files.First(f => f.Path.Equals(@"arch\x86_64\airootfs.sha512", StringComparison.OrdinalIgnoreCase));
+        string want = img.ReadText(sumEntry).Split(' ', '\t', '\n')[0].Trim().ToLowerInvariant();
         string got = await Downloader.Sha256Async(Path.Combine(dst, @"arch\x86_64\airootfs.sfs"), null, ct, HashAlgorithmName.SHA512);
         if (want != got) throw new IOException("복사한 airootfs.sfs의 sha512가 ISO와 다릅니다. 디스크 오류일 수 있습니다.");
         Log.Write("airootfs.sfs sha512 확인: " + got);

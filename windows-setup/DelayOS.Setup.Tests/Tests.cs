@@ -107,8 +107,10 @@ static class Tests
 
         f = MockSystem.Facts(); f.C!.SupportedMin = f.C.PartSize - 30 * GiB;
         var tight = Planner.BesideWindows(f, InstallMode.Minimal, Planner.EstimatedIso);
-        Ok(tight.Possible && tight.Max == 23 * GiB, "30 GB shrinkable: minimal fits with max 23 GB (30 - 1 safety - 5.8 staging): " + tight.Max);
-        Ok(!Planner.BesideWindows(f, InstallMode.Full, Planner.EstimatedIso).Possible, "30 GB shrinkable: full (min 30 GB) does not fit");
+        Ok(tight.Possible && tight.Max == 23 * GiB, "30 GB shrinkable: max 23 GB (30 - 1 safety - 5.8 staging): " + tight.Max);
+        f.C.SupportedMin = f.C.PartSize - 25 * GiB;
+        Ok(!Planner.BesideWindows(f, InstallMode.Full, Planner.EstimatedIso).Possible, "25 GB shrinkable: full (min 20 GB + 5.8 staging + 1 safety) does not fit");
+        Ok(Planner.BesideWindows(f, InstallMode.Minimal, Planner.EstimatedIso).Possible, "25 GB shrinkable: minimal (min 15 GB) fits");
 
         f = MockSystem.Facts(); f.IsUefi = false;
         Ok(!Planner.BesideWindows(f, InstallMode.Full, 0).Possible, "BIOS PC refused");
@@ -286,6 +288,28 @@ static class Tests
         Ok(!UsbRules.Check(big, iso).Ok, "4 TB USB disk is not a stick");
         var sd = new DiskInfo { Number = 11, Size = 32 * GiB, BusType = "SD" };
         Ok(UsbRules.Check(sd, iso).Ok, "SD card allowed");
+    }
+
+    /// <summary>The real DelayOS ISO (set DELAYOS_TEST_ISO): Rock Ridge names, exactly what Windows' CDFS cannot show.</summary>
+    static void T_16_IsoImageRockRidge()
+    {
+        string? iso = Environment.GetEnvironmentVariable("DELAYOS_TEST_ISO");
+        if (string.IsNullOrEmpty(iso) || !File.Exists(iso)) { Console.WriteLine("  (skipped: DELAYOS_TEST_ISO not set)"); return; }
+        using var img = IsoImage.Open(iso);
+        Eq("rockridge", img.NameSource, "names from Rock Ridge");
+        foreach (var p in new[] { @"arch\boot\x86_64\vmlinuz-linux-delayos", @"arch\boot\x86_64\initramfs-linux-delayos.img", @"arch\x86_64\airootfs.sfs",
+                                  @"EFI\BOOT\BOOTx64.EFI", @"EFI\DelayOS\grub.cfg", "delayos-general-ca.cer" })
+            Ok(img.Find(p) != null, "has " + p);
+        Ok(img.Files.Any(f => System.Text.RegularExpressions.Regex.IsMatch(f.Path, @"^boot\\\d{4}-\d\d-\d\d-\d\d-\d\d-\d\d-\d\d\.uuid$")), "the marker file keeps its dashes (GRUB search --file)");
+        Ok(!img.Files.Any(f => f.Path.Contains(';') || f.Path.Contains("rr_moved")), "no ISO 9660 version suffixes or relocation dirs");
+        long total = img.Files.Sum(f => f.Size);
+        Ok(total > 4L * GiB && total < new FileInfo(iso).Length, "file sizes add up: " + total);
+        string cfg = img.ReadText(img.Find(@"EFI\DelayOS\grub.cfg")!);
+        Eq(1, BootFiles.PatchGrubCfg(cfg, "delay.autoinstall=1").Count, "grub.cfg read from the image is patchable");
+        var sfs = img.Find(@"arch\x86_64\airootfs.sfs")!;
+        using var fs = new FileStream(iso, FileMode.Open, FileAccess.Read);
+        var head = new byte[4]; fs.Position = sfs.Extents[0].Lba * 2048; fs.ReadExactly(head);
+        Eq("hsqs", System.Text.Encoding.ASCII.GetString(head), "airootfs.sfs extent points at the squashfs");
     }
 
     static void T_15_Units()
