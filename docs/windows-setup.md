@@ -10,7 +10,7 @@ Windows에서 실행해 **몇 번만 누르면** DelayOS를 Windows 옆에 설�
 1. **시작**: "이 PC에 DelayOS 설치" / "USB 설치 디스크 만들기" / "ISO 파일만 내려받기"
 2. **설치 방식**: 전체(추천) 또는 최소. 설치 USB의 설치 프로그램에서 고르는 것과 같은 결과입니다(`DELAYOS_SOFTWARE=minimal`).
 3. **설치 위치**
-   - **Windows 옆에**: 슬라이더로 DelayOS 크기를 정합니다. 최소 30 GB(최소 설치 20 GB), 기본 80 GB(최소 설치 40 GB).
+   - **Windows 옆에**: 슬라이더로 DelayOS 크기를 정합니다. 최소 20 GB(최소 설치 15 GB), 기본 80 GB(최소 설치 40 GB).
      최대는 Windows가 허락하는 만큼(`Get-PartitionSupportedSize`) − 1 GB, 그리고 C:에 빈 공간이 20 GB 또는 C: 크기의 10 % 이상 남는 만큼입니다.
    - **다른 드라이브**: Windows가 없는 디스크의 빈(할당되지 않은) 공간이나 초기화되지 않은 빈 디스크. Windows 디스크, USB 장치,
      MBR 디스크, Windows 파티션(복구 파티션 포함)이 있는 디스크는 목록에 나오지만 고를 수 없습니다. **기존 파티션은 지우지 않습니다.**
@@ -147,7 +147,7 @@ schtasks DelayOS-Setup (Windows가 먼저 열렸을 때)                        
 `delay-autoinstall run`이 **아무것도 쓰지 않고 거부**하는 경우(한국어 오류를 화면에 표시하고 DELAYSETUP에 결과 파일을 남김):
 UEFI가 아님 / 부팅한 볼륨이 계획의 PARTUUID·레이블 `DELAYSETUP`·FAT가 아님 / 디스크가 GPT가 아니거나 GUID가 다름 /
 DELAYSETUP의 위치가 계획과 다름 / DELAYSETUP **바로 앞의 빈 공간**이 `ROOT_END`에서 끝나지 않거나 `ROOT_START`보다 1 MiB 넘게 늦게 시작하거나
-최소 크기(전체 30 GB, 최소 20 GB)보다 작음 / Windows 옆 설치인데 그 디스크에 EFI 파티션이 없거나 빈 공간이 24 MB 미만.
+최소 크기(전체 20 GB, 최소 15 GB)보다 작음 / Windows 옆 설치인데 그 디스크에 EFI 파티션이 없거나 빈 공간이 24 MB 미만.
 즉 설치하는 곳은 **설치 도우미가 표시한(DELAYSETUP 바로 앞) 빈 공간 하나뿐**입니다.
 
 설치 순서: (EFI 파티션이 없는 다른 디스크면 512 MB EFI 파티션) → 빈 공간 전체에 파티션 `DelayOS` → btrfs →
@@ -226,9 +226,35 @@ EV 인증서가 아니면 SmartScreen 평판이 쌓일 때까지 경고가 계�
     언어 ko_KR.UTF-8, 시간대 Asia/Seoul, PC 이름 delayos-pc, 그룹 wheel 등. ESP의 Windows 파일(`EFI/Microsoft`, `EFI/Boot/bootx64.efi`)은 그대로.
   - `delay-autoinstall finalize`(이 ISO에는 유닛이 없어 넣고 실행): DELAYSETUP 삭제 → DelayOS 26 → 32 GB → 복구 파티션 2 GB(DELAYOS-RE) → 30 GB, WinRE·NTFS는 그대로, 다시 시작해도 정상 부팅.
   - 이 시험에서 고친 것: `/var/log/delay-autoinstall.log`가 `@log` 하위 볼륨 아래로 가려지던 문제(이제 `@log`를 마운트하고 복사).
+- **실제 Windows 11에서 끝까지(2026-11-30)**: Windows 11 Enterprise 평가판 26H2(공식 ISO, sha256 확인), VMware UEFI + **Secure Boot 켬**, 80 GB 디스크
+  (EFI 260 MB · MSR · C: 78.7 GB · WinRE 1 GB), DelayOS 2026.11.30 ISO(가지고 있는 파일 + .sha256). 마법사는 VNC로 눌러 진행.
+  - 첫 실행에서 ISO를 거부함 → 원인: Windows의 CDFS에는 DelayOS ISO의 진짜 파일 이름이 보이지 않음(Joliet 없음, `VMLINUZ_LINUX_DELAYOS`). → ISO를 직접 읽도록 고침(`Core/IsoImage.cs`, Rock Ridge).
+  - 준비: C: 78.7 → 53.5 GB(`Resize-Partition`), DELAYSETUP 5.2 GB, 파일 272개 복사와 airootfs sha512 확인, `bcdedit` 항목 "DelayOS 설치"(Secure Boot라 맨 앞 + bootsequence),
+    빠른 시작 끔, 예약 작업. 약 3분. 화면 중간의 "설치하지 않고 모두 되돌리기", 복사 중 "취소" 둘 다 C: 크기·파티션·부팅 항목·빠른 시작·예약 작업을 원래대로 돌려 놓음.
+  - 다시 시작 → 펌웨어가 DELAYSETUP의 shim 실행 → `Verification failed` → MokManager: Enroll key from disk → **DELAYSETUP** → `delayos-general-ca.cer` → Yes → Reboot
+    → 'DelayOS 설치'가 맨 앞이라 다시 DELAYSETUP으로 시작 → 라이브 세션(Secure Boot 켬), 커널 인수 그대로.
+  - 무인 설치 1회차는 **실패**(grub-mkconfig: os-prober가 Windows를 찾자 GRUB의 한국어 번역 `%2$s에서 %1$s 발견`을 bash printf가 거부). 실패 처리는 그대로 동작:
+    만든 파티션, ESP의 `EFI/DelayOS`, 새 펌웨어 항목을 지우고 Windows를 부팅 순서 맨 앞으로, DELAYSETUP에 결과 파일. → `delay-grub-ko`가 `LC_MESSAGES=C.UTF-8`을 내보내도록 고침
+    (Calamares의 한국어 이중 부팅 설치도 같은 원인으로 실패했을 것).
+  - 2회차(고친 파일은 `DELAY_AUTOINSTALL_OVERLAY`로 얹음) 성공: 20 GB 빈 공간에만 설치, 계정은 진행 화면에서, Secure Boot 체인 설치(`SB_MOK=enrolled`), GRUB 메뉴에 Windows 항목,
+    다시 시작 → DelayOS(Secure Boot 켬) 로그인 → 환영 앱. 첫 부팅 정리: DELAYSETUP 삭제, DelayOS 20 → 25.2 GB(복구 파티션은 30 GB 미만이라 만들지 않음).
+  - Windows로 다시 시작(BootNext) → 예약 작업이 도우미를 열어 "DelayOS가 설치되었습니다" → 확인으로 BCD 항목과 예약 작업 정리.
+    미리 만든 파일 50 MB와 `ntoskrnl.exe`, `winload.efi`의 sha256이 그대로이고 `Repair-Volume -Scan`은 오류 없음. WinRE 파티션도 그대로.
+  - USB 만들기: 가상 USB 디스크(16 GB)만 후보로 나옴(내장 디스크 두 개는 안 나옴) → 확인 창 → 쓰기 후 다시 읽은 sha256이 ISO와 같음. 이 시험에서 쓰기·읽기 중 창이 멈추던 문제를 고침.
+  - BitLocker(TPM 없는 VM이라 암호 보호기 + 복구 키로 켬): 감지, "복구 키 보기"(기록 파일에는 남지 않음 확인), "다른 드라이브"(RAW 40 GB → GPT 초기화, Windows가 만든 MSR 뒤로 다시 계획)
+    준비에서 `Protection Off (3 reboots left)`, 되돌리기에서 `Protection On`으로 돌아옴. C:가 줄어든 뒤에는 "Windows 옆에"가 공간 부족으로 막히고 이유를 보여 줌.
+  - 80 GB 디스크에서 "전체"의 최소 30 GB가 맞지 않아 최소 크기를 20 GB(전체)/15 GB(최소)로 낮춤(설치 직후 실제 사용량 8.5/6.5 GiB).
 - 확인하지 못한 것:
-  - 실제 Windows에서의 전체 흐름: `Resize-Partition`, `New-Partition`/`Format-Volume`, ISO 마운트·복사, `bcdedit /copy {bootmgr}` 항목이 펌웨어에 등록되고
-    `bootsequence`가 지켜지는지, 예약 작업, BitLocker 일시 중지, 되돌리기(시험할 Windows VM이 없음. 이 PC에 Windows 평가판 ISO가 없고 내려받지 않았음).
-  - Secure Boot 켬 + MOK 등록 뒤 재시작 경로, 실제 PC 펌웨어(EFI 파티션이 아닌 FAT32 파티션에서 시작하는지는 VMware에서만 확인).
-  - 진행 화면이 `systemd.wants=`로 자동 시작되는 것(이번 ISO에 파일이 없어 손으로 시작), 실패 시 되돌리기(`undo`)와 결과 파일, "다른 드라이브" 경로, 실제 USB 쓰기.
-  - "최소" 구성의 결과는 설치 프로그램 쪽 작업(`delay-edition`)에 달려 있고, 시험한 ISO에는 아직 없음.
+  - 서비스와 진행 화면이 `systemd.wants=`로 저절로 시작되는 것: 시험한 2026.11.30 ISO에는 이 파일들이 아직 없어 라이브 세션에서 손으로 넣고 시작함. 다음 ISO로 다시 확인해야 함.
+  - "다른 드라이브"의 리눅스 쪽(그 디스크에 EFI 파티션을 새로 만드는 경로), 실제 PC 펌웨어, TPM이 있는 BitLocker(이 VM은 vTPM이 없음), 만든 USB로 실제 부팅.
+  - "최소" 구성의 결과(설치 프로그램 쪽 `delay-edition`, 시험한 ISO에는 아직 없음).
+
+## 시험용 Windows VM
+
+`C:\Users\asdf\BrookOS-vm\test\wintest\wintest.vmx` (꺼 둔 상태로 보관). 만들기: `windows-setup\vmtest\new-wintest.ps1 -WinIso <Windows 11 평가판 ISO>`.
+UEFI + Secure Boot, 4 vCPU, 8 GB, SATA 80 GB(+ 빈 SATA 40 GB `otherdisk.vmdk`, USB 16 GB `usbstick.vmdk`), vTPM 없음(Workstation은 암호화한 VM에만 붙임; 설치는 LabConfig로 TPM 검사를 건너뜀),
+VMware Tools, 계정 `tester`(관리자, UAC 확인 없음, 자동 로그인), VNC 127.0.0.1:5938. 암호는 `.vmx` 옆의 `vm-pass.txt`(저장소에는 없음). 공유 폴더 `iso`(호스트 `BrookOS-vm\iso`).
+게스트 명령: `windows-setup\vmtest\wguest.ps1 ps -Cmd "..."` / `put` / `get` / `gui`. 마법사는 `gui -Cmd C:\Windows\explorer.exe -ProgArgs C:\DelayOS\DelayOS-Setup.exe`로 엽니다
+(관리자 manifest 때문에 직접 실행은 안 됨).
+현재 상태: Windows 옆에 DelayOS(20 GB → 25.2 GB, Secure Boot 체인, DelayOS 키 MOK 등록됨)가 설치되어 있고 펌웨어 부팅 순서는 DelayOS가 먼저입니다. Windows로 시작하려면 DelayOS에서
+`sudo efibootmgr -n <Windows Boot Manager 번호>` 후 다시 시작하거나, 펌웨어 부팅 메뉴를 씁니다. BitLocker는 시험 뒤 끔(시험에 쓴 BitLocker 암호는 `.vmx` 옆 `bitlocker-pass.txt`). 처음부터 다시 시험하려면 VM을 새로 만드는 것이 가장 깨끗합니다.

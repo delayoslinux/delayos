@@ -659,7 +659,9 @@ public sealed class MainWindow : Window
                 case StartChoice.IsoOnly:
                     break;
                 case StartChoice.Usb:
-                    await UsbWriter.WriteAsync(iso, W.Usb!, W.IsoSha, new Progress<Progress>(p => Report(p with { Done = p.Done, Total = p.Total })), _cts.Token, _demo);
+                    // device I/O and PowerShell calls block: off the UI thread (the window froze during the read-back, wintest VM)
+                    var usbProgress = new Progress<Progress>(Report); var usb = W.Usb!; var tok = _cts.Token;
+                    await Task.Run(() => UsbWriter.WriteAsync(iso, usb, W.IsoSha, usbProgress, tok, _demo));
                     break;
                 default:
                     var facts = _demo ? _facts! : await Task.Run(Probe.Read, _cts.Token);
@@ -667,7 +669,8 @@ public sealed class MainWindow : Window
                     var plan = MakePlan(facts, _demo ? Planner.EstimatedIso : Preparer.IsoSize(iso));
                     Log.Write($"최종 계획: DelayOS {Units.Gb(plan.RootBytes)}, 설치 파일 {Units.Gb(plan.StagingSize)}, C: {plan.COldSize} -> {plan.CNewSize}");
                     var prep = new Preparer(new Progress<Progress>(Report), _demo);
-                    await prep.RunAsync(plan, iso, new PrepOptions { SuspendBitLocker = W.SuspendBitLocker, DisableFastStartup = W.DisableFastStartup }, _cts.Token);
+                    var popt = new PrepOptions { SuspendBitLocker = W.SuspendBitLocker, DisableFastStartup = W.DisableFastStartup }; var ptok = _cts.Token;
+                    await Task.Run(() => prep.RunAsync(plan, iso, popt, ptok));
                     break;
             }
             _busy = false;
@@ -751,13 +754,16 @@ public sealed class MainWindow : Window
         },
     };
 
-    void UndoPending()
+    async void UndoPending()
     {
         if (!Dlg.Ask(this, "모두 되돌릴까요?", "부팅 항목과 설치 파일 파티션을 지우고 C: 드라이브를 원래 크기로 되돌립니다.", "되돌리기", danger: true)) return;
         if (_demo) { Dlg.Info(this, "데모", "실제 PC라면 지금 되돌립니다."); return; }
         var j = Journal.Load();
         if (j == null) { Dlg.Info(this, "되돌리기", "되돌릴 작업 기록이 없습니다."); return; }
-        var left = Preparer.Rollback(j);
+        _busy = true; IsEnabled = false;
+        List<string> left;
+        try { left = await Task.Run(() => Preparer.Rollback(j)); }
+        finally { _busy = false; IsEnabled = true; }
         Dlg.Info(this, "되돌리기", left.Count == 0 ? "모두 되돌렸습니다." : "되돌리지 못한 것: " + string.Join(", ", left) + "\n기록: " + Log.FilePath);
         if (left.Count == 0) Close();
     }
