@@ -301,6 +301,156 @@ VM, 3부팅씩 번갈아, 각 부팅의 중앙값(ms):
   `gaming.conf`는 awk 두 번 대신 셸에서 한 번, `pkill`은 뒤에서.
 - 줄이지 않은 것: `delay-game`(1.4 ms, bash 시작이 전부. 전후 2.0 ms로 같음)과 Android 첫 시작(13 s, Android 부팅 자체).
 
+## 13. 게이밍 7개 항목 (2026-12-01, 사용자 승인 목록)
+
+측정 VM `gopt`: VMware Workstation, EFI, 8 vCPU를 소켓 2개 × 4코어(NUMA 노드 2개, L3 2개: 게스트에 96 MB씩 보임),
+8 GB, 2026-12-01 ISO의 라이브 세션, 40 GB 가상 SATA 디스크(btrfs 시험용). 저장소 파일을 ISO 파일 위에 올려 시험했습니다.
+호스트(9950X3D)에서 다른 VM 2대가 함께 돌았으므로 값이 크게 흔들리고, 비교는 번갈아 잰 회차로 합니다. 측정용 프로그램
+(배포하지 않음): `framebench`(게임 같은 프레임 루프: 스레드 4개가 프레임마다 24 MB 작업 집합을 무작위로 훑고, 프레임 시간으로
+평균 fps, 1% low, 0.1% low, p99를 냄), `noise`(스레드마다 64 MB를 계속 훑는 배경 부하).
+
+| # | 항목 | 결과 | 남김/뺌 |
+|---|---|---|---|
+| 1 | X3D 게임 전용 CCD | 1% low 2.6 → 15.7 fps(중앙값, 아래) | 남김 |
+| 2 | Steam 라이브러리 btrfs 압축 끔 | 큰 파일 순차 읽기 CPU −33 %, 쓰기 CPU −39 %, 시험 데이터의 디스크 사용 4.0 → 6.0 GB | 남김 |
+| 3 | CAKE / Steam 다운로드 제한 | 아래 | CAKE 뺌, Steam 자체 설정 사용 |
+| 4 | 셰이더 캐시 상한, Fossilize | 설정(측정할 GPU 없음), Fossilize 일시 정지 동작 확인 | 남김 |
+| 5 | AMD Anti-Lag | 이미 켜져 있음(RADV + VKD3D-Proton), 끄는 스위치만 추가 | 남김 |
+| 6 | 게임 우선순위 | nice −10이 −5보다 나은 점 없음 | −10 → −5 |
+| 7 | NVIDIA | 세대별 NVIDIA 권장값 확인, 셰이더 캐시 상한이 실제로 걸리게 | 남김 |
+
+### 13.1 X3D: 게임 전용 CCD
+
+구현과 동작은 [gaming-performance.md](gaming-performance.md) 3장. 확인(가짜 토폴로지: 비공개 마운트 네임스페이스에서
+`cpu0-7/cache/index3`에 tmpfs 파일을 bind mount):
+
+| 토폴로지 | 결과 |
+|---|---|
+| CPU 0-3 L3 96 MB, 4-7 L3 32 MB | system.slice, background.slice, 앱 단위 10개, 인터럽트 11개(vmxnet3 MSI-X 9개, vmwgfx, ...) → 4-7. 끄면 단위마다 이전 값(빈 값), 인터럽트마다 이전 CPU로 정확히 돌아감 |
+| 반대(4-7이 V-Cache) | 0-3으로 나뉨: CCD0을 가정하지 않음 |
+| L3 하나(0-7 공유), L3 둘 같은 크기(이 VM의 실제 토폴로지) | 아무것도 바꾸지 않음 |
+| GameMode 게임이 도는 단위 | `AllowedCPUs=0-3`(V-Cache), 나머지 다른 CCD |
+
+1% low, 같은 VM, 배경 부하 10스레드(system.slice 6, background.slice 2, 다른 앱 2), 4회 번갈아(25초씩, fps):
+
+| 상태 | 평균 fps | 1% low | p99 프레임 시간 |
+|---|---|---|---|
+| 게이밍 모드 끔 | 39.9 / 36.3 / 17.9 / 26.6 | 3.9 / 2.3 / 2.0 / 2.9 | 167 / 273 / 455 / 259 ms |
+| 게이밍 모드(부스트만, L3가 같은 토폴로지) | 17.5 / 38.7 / 33.1 / 26.8 | 2.8 / 3.2 / 3.1 / 2.5 | 302 / 262 / 290 / 235 ms |
+| 게이밍 모드 + CCD 나눔 | 110.5 / 106.1 / 545.1 / 126.8 | 22.1 / 8.5 / 40.9 / 9.4 | 29 / 32 / 16 / 42 ms |
+| (부하 없음) | 393 | 207 | 4.3 ms |
+
+전환 시간(5회): `delay-gamemode-root on`은 41–50 ms에 돌아오고(전과 같음) 나누기는 도우미의 잠금을 문 채 뒤에서
+0.66–1.5 s에 끝납니다(단위마다 systemctl 한 번, 나란히). `off`는 38–50 ms, 되돌리기 0.56–1.1 s. 다음 전환은 잠금 때문에 그 뒤에
+실행됩니다. 게임 플래그가 남았는데 gamemoded가 죽은 경우(충돌 복구)도 `off`에서 모두 되돌아감을 확인했습니다.
+
+VM의 vCPU 8개에 스레드 14개가 몰린 극단적인 경우라 배수 자체는 실제 PC의 값이 아닙니다. 실제 9950X3D에서는 다른 CCD가 16
+스레드라 배경 작업이 넉넉히 들어가고, 이득은 배경 작업이 V-Cache와 게임 코어를 빼앗지 않는 것(캐시 오염 + 선점)입니다.
+측정 중 발견: 이 VM에서 GameMode의 `pin_cores`가 게임을 2,6,7번 CPU에 묶어, V-Cache 집합(0-3)과 겹치는 CPU 하나에 스레드
+5개가 몰렸습니다(L3가 같은 VM에서 GameMode가 고른 값). 실제 X3D에서는 GameMode와 DelayOS가 같은 sysfs 값(L3 크기)으로
+같은 CCD를 고르므로 겹침이 CCD 전체입니다. 측정은 `~/.config/gamemode.ini`의 `pin_cores=no`로 했습니다.
+
+### 13.2 Steam 라이브러리: btrfs 압축 끔
+
+`/usr/lib/delayos/delay-steam-nocompress`(사용자 서비스, 로그인 때 `delay-steam-compat`가 한 번 실행하고
+`delay-steam-nocompress.path`가 `libraryfolders.vdf`를 지켜봄): btrfs에 있는 모든 Steam 라이브러리의 `steamapps`와 그 아래
+`common`/`downloading`/`temp`/`shadercache`/`workshop`/`compatdata`, `common/*`에 `btrfs property set … compression none`.
+사용자가 직접 설정할 수 있는 속성입니다(root 불필요, VM 확인). CoW와 체크섬은 그대로(nodatacow 아님). 이미 쓰인 파일은 그대로이고
+새로 쓰는 파일부터 적용됩니다. NTFS/exFAT/ext4 라이브러리는 건너뜁니다. VM 확인: 기본 라이브러리 즉시, Steam이
+`libraryfolders.vdf`를 새로 써서(이름 바꾸기) 추가한 두 번째 라이브러리도 바로, 그 안에 새로 쓴 파일 494 MB는 압축 없음
+(같은 데이터가 기본 마운트에서는 278 MB로 압축됨).
+
+fio, 같은 btrfs(`compress=zstd:1`), 캐시 비우고 3회 번갈아, CPU는 `/proc/stat` 전체(압축 풀기는 kworker에서 돌기 때문):
+
+| 데이터 | 압축(기본) | 압축 끔 |
+|---|---|---|
+| 큰 파일 2개 × 3 GB(실행 파일·라이브러리를 묶은 압축 안 된 `.pak` 같은 내용, 37 %로 압축됨) 순차 1 MB 읽기 | 3458 / 3201 / 3616 MB/s, CPU 820 / 886 / 785 jiffies | 3435 / 3564 / 3187 MB/s, CPU 548 / 546 / 612 |
+| 같은 파일 64 KB 무작위 읽기 12초 | 2130 / 2075 / 2136 MB/s, CPU 4241 / 4212 / 4276 | 2168 / 2212 / 2197 MB/s, CPU 3943 / 4037 / 4067 |
+| 작은 파일 75 000개(`/usr/lib` 5 GB + 1 GB 압축 불가 데이터) 전부 읽기 | 19.5 / 19.7 / 18.6 s, CPU 1823 / 1798 / 1760 | 22.1 / 20.9 / 21.6 s, CPU 1884 / 1753 / 1820 |
+| 같은 6 GB 쓰기 | 34.6 s, CPU 4124 | 32.6 s, CPU 2520 |
+| 디스크 사용 | 4.0 GB | 6.0 GB |
+
+판단: 큰 에셋 파일의 로딩에서 CPU가 1/3 덜 듭니다(9950X3D라면 압축 풀기 0.4~0.5 코어·초/GB 정도가 게임 시작과 레벨
+스트리밍에서 빠짐). 처리량은 이 VM에서는 호스트 캐시가 한계라 같았고, 실제 NVMe(7 GB/s)에서는 zstd 풀기가 코어당
+GB/s 수준이라 압축된 쪽이 CPU에 묶일 수 있습니다. 작은 파일 많은 경우는 압축 쪽이 오히려 약간 빨랐습니다(읽을 양이 적음).
+대가는 압축되던 게임 데이터의 디스크 공간(이 데이터에서 +50 %). 대부분의 게임 파일은 이미 압축되어 있어(btrfs가 압축을
+시도하다 포기) 실제 증가는 더 작습니다. 원하는 사람은 `btrfs property set <라이브러리>/steamapps compression zstd`로
+되돌립니다(로그인 때 다시 none이 되지 않게 하려면 `systemctl --user mask delay-steam-nocompress.service`).
+
+### 13.3 네트워크: CAKE, Steam 다운로드
+
+VM 안의 네트워크 네임스페이스 셋으로 집 회선을 흉내 냈습니다: PC → 공유기(업로드 40 Mbit/s, 1.5 MB FIFO 버퍼 =
+흔한 공유기의 깊은 버퍼, 서버까지 기본 10 ms) → 서버. PC에서 TCP 업로드 4개(iperf3)를 20초 돌리며 20 ms마다 ping(700개).
+PC 쪽 qdisc만 바꿉니다(`fq` = DelayOS 기본, `cake` = 대역폭 지정 없음, `cake bw` = `bandwidth 38mbit`, 회선의 95 %):
+
+| 혼잡 제어 | qdisc | ping 중앙값 | p99 | 최대 | 업로드 |
+|---|---|---|---|---|---|
+| BBRv3(DelayOS 기본), 5회 | fq | 29.3–29.8 ms | 33.8–34.8 ms | 35–670 ms(5회 중 2회 시작 순간 1개) | 38.2 Mbit/s |
+| BBRv3, 5회 | cake | 29.2–29.7 ms | 33.1–35.2 ms | 34–695 ms(5회 중 3회 시작 순간 1~2개) | 38.2 Mbit/s |
+| BBRv3, 3회 | cake bw | 평균 10.4–11.2 ms | - | 12–633 ms | 35.6–36.0 Mbit/s |
+| CUBIC, 2회 | fq / cake / cake bw | 평균 952–992 / 916 / 10.4 ms | - | - | 42.6 / 42.9 / 36.2 Mbit/s |
+
+판단: 대역폭을 모르는 CAKE는 fq와 같습니다(병목은 PC가 아니라 공유기라서 PC의 qdisc에는 대기열이 생기지 않음). 효과가
+있는 것은 실제 업로드 속도보다 조금 낮게 대역폭을 지정한 CAKE뿐인데(대기열이 PC로 옮겨 옴), DelayOS는 회선 속도를 모르고
+잘못 지정하면 아무 효과가 없거나(높게) 업로드를 깎습니다(낮게). 또 BBR이 이미 자기 업로드의 대기열을 작게 유지합니다
+(CUBIC이면 1초 가까운 지연이 BBR에서는 +20 ms). 게임 중 핑 튐의 흔한 원인인 다운로드(Steam 업데이트)는 들어오는 방향이라
+PC의 송신 qdisc로는 고칠 수 없습니다. **CAKE는 넣지 않았습니다.**
+
+Steam 다운로드: Steam 자체 설정이 있습니다. 설정 > 다운로드 > "게임 플레이 중 다운로드 허용"(기본 꺼짐)이 꺼져 있으면 Steam은
+Steam 게임이 도는 동안 다운로드를 멈춥니다. DelayOS는 이 설정을 바꾸지 않습니다(사람이 켰다면 그 선택). Steam 밖의 게임(
+Lutris, 버튼만 켠 경우)을 위한 cgroup 방식은 넣지 않았습니다: cgroup v2에는 `net_prio`/`net_cls`가 없고, 다운로드는
+들어오는 트래픽이라 cgroup별 qdisc 분류가 되지 않으며(병목은 이미 지난 뒤), Steam이 시작한 게임은 Steam과 같은 cgroup에 있어
+"Steam만"을 고를 수 없습니다(게임의 통신까지 제한됨).
+
+### 13.4 셰이더 캐시와 Fossilize
+
+- Mesa(RADV/ANV, AMD·Intel에서는 DXVK/VKD3D-Proton의 파이프라인도 여기): `~/.cache/mesa_shader_cache_db`, 10 GB(그대로).
+- NVIDIA: `~/.cache/nvidia`, 10 GiB. `__GL_SHADER_DISK_CACHE_SKIP_CLEANUP=1`을 뺐습니다: 이 값은 크기 검사를 끄는 것이라
+  10 GiB가 상한으로 작동하지 않았습니다.
+- DXVK 상태 캐시와 VKD3D-Proton 캐시 파일: 기본은 게임 `.exe` 옆(읽기 전용이나 NTFS 폴더에서는 못 씀). Steam 밖(Wine,
+  Lutris, umu)에서는 `~/.cache/dxvk`, `~/.cache/vkd3d-proton`(`environment.d`). 둘 다 크기 제한 옵션이 없어 사용자 tmpfiles
+  (`/usr/share/user-tmpfiles.d/delayos-shader-cache.conf`)가 폴더를 만들고 90일 동안 쓰지 않은 파일을 지웁니다. Steam의
+  Proton은 게임별로 `steamapps/shadercache`를 지정하고 Steam이 관리하므로 그대로입니다.
+- Fossilize(`fossilize_replay`): CachyOS ananicy 규칙(`BG_CPUIO`)이 이미 nice 16 + SCHED_IDLE + 유휴 I/O로 돌립니다(이름이
+  15자로 잘려도 맞는지 VM에서 같은 이름의 프로세스로 확인: `IDL`). 게이밍 모드에서 일시 정지(SIGSTOP)하고 끌 때 같은
+  프로세스만 계속(SIGCONT)합니다. 자세한 규칙은 gaming-performance.md 5장. GPU가 없는 VM이라 실제 셰이더 끊김은 재지 못했습니다.
+
+### 13.5 AMD Anti-Lag
+
+gaming-performance.md 5장 "게임별 옵션". 요약: Mesa 26.3 RADV가 `VK_AMD_anti_lag`를 켜는 옵션 없이 제공하고 VKD3D-Proton
+3.0+가 알아서 씁니다. 그래서 DelayOS가 켤 것은 없고 `amd_anti_lag=0`(끄기)만 추가했습니다. 제3자 레이어는 넣지 않았습니다.
+
+### 13.6 게임 우선순위
+
+배경 부하(`noise` 8스레드, nice 0, 같은 CPU) 옆에서 `framebench`를 nice 0 / −5 / −10으로, 4회 번갈아(scx_lavd Auto):
+
+| nice | 평균 fps | 1% low |
+|---|---|---|
+| 0 | 101.6 / 38.1 / 72.6 / 44.4 | 21.7 / 4.0 / 6.4 / 4.4 |
+| −5 | 76.0 / 59.1 / 46.7 / 66.8 | 11.2 / 7.6 / 4.1 / 12.2 |
+| −10 | 78.5 / 46.4 / 45.6 / (56.7*) | 9.3 / 4.1 / 4.7 / (6.7*) |
+
+(*ananicy가 그 회차 도중 −4로 바꿈.) 회차 간 흔들림이 nice 차이보다 큽니다. scx_lavd는 nice보다 지연 민감도로
+고르므로(3장의 SCHED_IDLE 실험과 같은 결론) −10은 −5보다 나은 점이 없고, BORE(potato 등급)에서는 게임이 −10이면
+같은 CPU의 KWin·PipeWire보다 앞서 버립니다. 그래서 GameMode `renice`를 10 → 5로(= ananicy "Game"과 같은 −5).
+확인한 사실: GameMode는 nice가 0이 아닌 게임은 바꾸지 않습니다. Steam 게임은 `reaper`(ananicy −4)에서 −4를 물려받고,
+ananicy 규칙에 있는 게임 13 528개는 −5를 받으므로 이 값은 그 밖의 게임에만 적용됩니다. I/O 우선순위 `ioprio=0`(best-effort
+최고 단계)는 그대로(BFQ/mq-deadline에서만 의미, NVMe의 kyber는 무시). 실시간 오디오: PipeWire가 rtkit으로 받고, 사용자
+프로그램에는 `rtprio` 한도가 없으며(limits.d 확인), Wine 11.23 wineserver는 rtkit을 쓰지 않습니다(바이너리 확인: 대신 nice
+범위로 스레드 우선순위를 옮김). 넣을 것이 없었습니다.
+
+### 13.7 NVIDIA
+
+gaming-performance.md 4장의 표. 바꾼 것은 셰이더 캐시 정리를 다시 켠 것과 `modprobe.d/delay.conf`의 근거 주석입니다.
+GPU가 없어 측정하지 못했습니다.
+
+### 13.8 남은 것(실제 PC에서)
+
+- 9950X3D에서 CCD 나눔의 실제 1% low(배경 작업 + 게임), 인터럽트 이동 뒤 GPU/NIC 지연(`delay-latency-test`).
+- NVMe에서 btrfs 압축 유무의 게임 로딩 시간.
+- RADV Anti-Lag의 실제 지연 감소(AMD GPU + VKD3D-Proton 3.x 게임), 어떤 GPU 세대에서 RADV가 확장을 내놓는지.
+- Fossilize 일시 정지를 Steam 로그인 상태의 실제 셰이더 처리로(이 VM은 Steam 로그인 없음).
+
 ## 추가 수정: 설치 직후 점검 (ISO 스모크 테스트에서 넘어온 것)
 
 공개 ISO `delayos-2026.11.30`로 새로 설치한 VM(Calamares 기본값, 디스크 지움)에서 확인했습니다.

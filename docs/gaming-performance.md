@@ -103,6 +103,20 @@ sudo delay-cpu-opt kernel remove
 
 - CCD가 두 개인 X3D(7900X3D, 7950X3D, 9900X3D, 9950X3D)는 `amd_x3d_vcache` 드라이버가 `/sys/bus/platform/drivers/amd_x3d_vcache/*/amd_x3d_mode`를 제공합니다. udev 규칙이 부팅 때 `cache`로 설정해 amd-pstate의 선호 코어 순위에서 V-Cache 코어가 앞에 오게 합니다. BIOS의 CPPC Dynamic Preferred Cores가 "Driver"여야 파일이 생깁니다. CCD가 하나인 X3D(7800X3D, 9800X3D)는 필요 없습니다.
 - 게이밍 모드는 이 값을 다시 `cache`로 맞추고, 끌 때 켜기 전 값으로 되돌립니다.
+- **게임 전용 CCD (2026-12-01):** CCD가 둘인 X3D에서 게이밍 모드가 켜져 있는 동안(버튼 또는 GameMode 게임) V-Cache CCD는
+  게임만 씁니다. V-Cache CCD는 "CCD0"로 가정하지 않고 sysfs 캐시 토폴로지(`cpu*/cache/index3`의 `size`와
+  `shared_cpu_list`)에서 L3가 가장 큰 영역으로 찾습니다. L3 영역이 하나이거나 크기가 모두 같은 CPU(7800X3D, 9950X, Intel)는
+  아무것도 하지 않습니다. 하는 일(`delay-gamemode-root`, 모두 `/run/delay-gamemode/ccd`에 이전 값과 함께 기록, 끌 때와
+  게임/GameMode가 죽었을 때 정확히 되돌림):
+  - `system.slice`, 사용자의 `background.slice`, 게임이 아닌 앱 단위(`app.slice`의 scope/service: 브라우저, 메신저 등)에
+    `AllowedCPUs=<다른 CCD>`(cgroup cpuset, systemd 사용자 관리자에 이미 위임되어 있음).
+  - 게임의 단위(GameMode에 등록된 게임 pid가 들어 있는 단위, 또는 Steam·Lutris·Heroic·gamescope·wineserver·Sober가 든
+    단위)에 `AllowedCPUs=<V-Cache CCD>`. GameMode의 `pin_cores`가 고르는 코어와 같은 집합입니다(같은 sysfs 값).
+  - GPU와 네트워크 카드 인터럽트(`msi_irqs`)를 다른 CCD로(게임 중에는 irqbalance가 멈춰 있음). 커널이 관리하는 인터럽트
+    (NVMe 큐 등)는 쓰기를 거부하므로 그대로입니다.
+  - `session.slice`(KWin, plasmashell, PipeWire)는 건드리지 않습니다: 게임 화면과 소리가 지나가는 길이라 배경 작업과 같은
+    CCD에 몰아넣지 않습니다.
+  - 버튼을 켠 뒤 새로 시작한 앱은 다음 게임 시작(GameMode 훅) 때 다시 나눕니다.
 - `scx_lavd --help` 확인 결과: `--cpu-pref-order`는 코어 압축(balanced/powersave)에서만 쓰이고 `--performance`는 모든 코어를 활성으로 둡니다. 그래서 V-Cache 코어 고정은 스케줄러 옵션이 아니라 ① 커널 선호 코어 순위(`amd_x3d_mode=cache`)와 ② GameMode의 `pin_cores=yes`(캐시가 큰 코어/P-코어에 게임 고정, `/etc/gamemode.ini`)로 합니다. ②는 `delay-game %command%`나 `gamemoderun`으로 실행한 게임에 적용됩니다.
 - AMD: 커널 기본이 `amd_pstate=active`(EPP)입니다. 평소에는 power-profiles-daemon의 균형 프로필(powersave 거버너 + balance_performance), 게이밍 모드에서는 performance 프로필 + performance 거버너 + EPP performance.
 - Intel: 같은 EPP 경로(`intel_pstate`). P/E 코어 구분은 LAVD가 코어 용량으로 처리하고 GameMode `pin_cores`가 게임을 P-코어에 둡니다.
@@ -127,7 +141,19 @@ ISO에는 모든 제조사 드라이버가 들어 있고, 설치된 시스템은
 - Secure Boot를 켜도 DKMS 모듈은 로드됩니다(`linux-delayos`는 모듈 서명을 강제하지 않음, 커널에 "서명 없는 모듈" 표시만 남음). 안티치트 모드 커널은 미리 빌드된 서명 모듈을 씁니다.
 - NVIDIA Turing 노트북 GPU(GTX 16xx·RTX 20xx 모바일)는 `delay-gpu-setup`이 쓰지 않을 때 전원을 끄는 설정(`NVreg_DynamicPowerManagement=0x02`와 udev 규칙)을 넣습니다. Ampere 이후는 드라이버가 기본으로 합니다.
 - CPU 맞춤 패키지를 켜면 Mesa와 NVIDIA 패키지도 CachyOS 저장소 것으로 바뀝니다(저장소 순서가 Arch보다 위).
-- NVIDIA 설정은 그대로입니다: `nvidia_drm modeset=1 fbdev=1`, 셰이더 디스크 캐시 10GiB와 정리 안 함. 그 밖의 `__GL_*` 조정은 게임마다 결과가 달라 넣지 않았습니다.
+- NVIDIA 설정 (2026-12-01 재검토, GPU 세대별로 NVIDIA 권장값):
+
+  | 세대 | 드라이버 | GSP 펌웨어 | `nvidia_drm` | 셰이더 캐시 |
+  |---|---|---|---|---|
+  | Turing 이상(GTX 16xx, RTX 20xx~50xx) | `nvidia-open-dkms` (NVIDIA 권장, Blackwell은 이것만 지원) | 항상 켜짐: 오픈 모듈은 GSP 위에서만 동작하고 `NVreg_EnableGpuFirmware=0`은 닫힌 모듈 전용 | `modeset=1 fbdev=1` | 10 GiB, 넘으면 정리 |
+  | Maxwell/Pascal/Volta | `nvidia-580xx-dkms` | 해당 없음(GSP가 없는 GPU) | `modeset=1 fbdev=1` | 같음 |
+  | Kepler 이하 | nouveau | - | - | Mesa 10 GB |
+
+  "GSP를 끄면 끊김이 줄어든다"는 조언은 Turing/Ampere에서 닫힌 모듈을 쓸 때의 이야기입니다. DelayOS는 그 GPU에 닫힌 모듈을
+  설치하지 않으므로 고를 것이 없고, 그래서 `NVreg_EnableGpuFirmware`를 넣지 않았습니다(`/etc/modprobe.d/delay.conf`의 주석).
+  `fbdev=1`은 570 드라이버부터 NVIDIA 기본값이며(화면 전환 깜빡임 없는 콘솔, 절전 뒤 VT), 580xx도 지원합니다.
+  셰이더 캐시: `__GL_SHADER_DISK_CACHE_SIZE=10737418240`은 그대로, `__GL_SHADER_DISK_CACHE_SKIP_CLEANUP=1`은 뺐습니다. 이 값은
+  크기 검사 자체를 끄므로 캐시가 한없이 자랐습니다. 그 밖의 `__GL_*` 조정은 게임마다 결과가 달라 넣지 않았습니다.
 
 ## 5. 게이밍 모드
 
@@ -142,6 +168,14 @@ ISO에는 모든 제조사 드라이버가 들어 있고, 설치된 시스템은
 | AMD GPU `power_dpm_force_performance_level=high` (잠든 외장 GPU는 깨우지 않음) | 켜기 전 값(보통 auto) |
 | packagekit, fwupd, irqbalance와 유지 보수 타이머 정지: snapper, 일일 스냅샷, fstrim, updatedb/plocate, man-db, pkgfile, logrotate, shadow, paccache, 키링 갱신 ([system-optimization.md](system-optimization.md)) | 실행 중이던 타이머만 다시 시작(버튼과 게임 중 마지막 하나가 끝날 때) |
 | KWin 블러 등 효과 해제, Baloo 일시 정지, Discover 알림 정지 | 로드되어 있던 효과만 다시 로드, 재개 |
+| CCD가 둘인 X3D: 게임은 V-Cache CCD, 시스템·배경·다른 앱과 GPU/NIC 인터럽트는 다른 CCD (3장) | 단위별 이전 `AllowedCPUs`와 인터럽트별 이전 친화성 |
+| Steam 셰이더 사전 처리(`fossilize_replay`) 일시 정지(SIGSTOP): 켤 때 이미 돌던 것, 게임이 시작될 때는 전부 | 같은 프로세스(pid + 시작 시각 확인)만 SIGCONT |
+
+`fossilize_replay`는 평소에도 가장 낮은 우선순위(ananicy `BG_CPUIO`: nice 16, SCHED_IDLE, 유휴 I/O, VM에서 확인)로 돕니다.
+버튼을 켠 뒤 Steam이 새로 시작한 것(게임을 실행하기 직전의 "Vulkan 셰이더 처리")은 멈추지 않습니다. 그것을 멈추면 게임
+실행이 사람이 "건너뛰기"를 누를 때까지 멈추기 때문입니다. 게임이 실제로 시작되면(GameMode 훅) 그때 도는 것을 모두 멈춥니다.
+
+알림: 켜고 끌 때의 알림은 하나만 보이고 다음 전환이 그것을 바꿉니다(`notify-send -r`, 15번 빠르게 눌러도 알림 하나).
 
 바꾸기 전 값은 `/run/delay-gamemode/saved`에 기록합니다(`sudo delay-gamemode-root status`로 확인). 버튼과 게임 훅이 겹치면 마지막 하나가 끝날 때 되돌립니다. 재부팅하면 모두 기본값입니다. 실제로 바꾼 값만 기록하고 되돌립니다. GameMode는 거버너(performance)를 훅보다 먼저 바꾸고 훅보다 먼저 되돌리므로, 이미 목표값인 항목은 건드리지 않습니다(예전에는 그 값을 "원래 값"으로 저장해 게임이 끝난 뒤에도 CPU가 performance로 남았습니다). AMD GPU 전원 단계는 GameMode가 아니라 이 훅이 맡습니다(`gamemode.ini`의 GPU 설정은 꺼 둠: 게임 시작마다 pkexec 두 번).
 
@@ -154,7 +188,19 @@ ISO에는 모든 제조사 드라이버가 들어 있고, 설치된 시스템은
 - 항상: GameMode(`gamemoderun`: 성능 전원 프로필·거버너·LAVD 게이밍 모드(훅), 화면 꺼짐 방지, X3D/P-코어 고정). `DELAY_GAMEMODE=0`이면 대신 `game-performance`(성능 전원 프로필 유지 + 화면 꺼짐 방지)
 - `delay-gamemode mangohud on|off|toggle`: 다음에 실행하는 게임부터 MangoHud 표시
 - `delay-gamemode gamescope on|off|toggle`: gamescope 안에서 실행(모니터 기본 해상도, 전체 화면). 추가 인수는 `~/.config/delayos/gaming.conf`의 `gamescope_args=-w 1920 -h 1080 -F fsr` 또는 `DELAY_GAMESCOPE_ARGS`
-- 게임별로 끄기: `DELAY_MANGOHUD=0 DELAY_GAMESCOPE=0 DELAY_GAMEMODE=0 delay-game %command%`
+- AMD Anti-Lag: Mesa 26.3의 RADV가 `VK_AMD_anti_lag`를 스스로 제공하고(DelayOS의 Mesa 26.3.1 `libvulkan_radeon.so`에서
+  확인, 켜는 환경 변수나 driconf 옵션 없음), VKD3D-Proton 3.0 이상(Proton의 D3D12 게임)은 드라이버가 제공하면 알아서
+  씁니다. 그래서 켤 것이 없습니다. 외부 레이어(low_latency_layer 등)는 넣지 않았습니다. 프레임 간격이 나빠지는 게임은
+  `gaming.conf`의 `amd_anti_lag=0`(모든 게임) 또는 `DELAY_AMD_ANTI_LAG=0 delay-game %command%`(그 게임만)으로 끕니다:
+  `VKD3D_DISABLE_EXTENSIONS=VK_AMD_anti_lag`(VKD3D-Proton의 공식 스위치). VKD3D-Proton은 프레임 생성과 함께 쓸 때를 아직
+  고려하지 않는다고 적고 있습니다. DXVK(D3D9~11)는 이 확장을 쓰지 않습니다. 이 VM에는 AMD GPU가 없어 지연 감소 자체는
+  재지 못했습니다.
+- 게임별로 끄기: `DELAY_MANGOHUD=0 DELAY_GAMESCOPE=0 DELAY_GAMEMODE=0 DELAY_AMD_ANTI_LAG=0 delay-game %command%`
+- 게임 우선순위: GameMode가 기본 nice(0)인 게임만 nice -5로(`gamemode.ini` `renice=5`, 전에는 -10), I/O는 best-effort
+  최고 단계(`ioprio=0`). Steam으로 시작한 게임은 Steam의 `reaper`(ananicy: -4)에서, ananicy가 아는 게임 1만여 개는
+  "Game"(-5)에서 이미 그 값을 받습니다(GameMode는 기본값이 아닌 게임은 건드리지 않음). 실시간 스레드는 rtkit으로만
+  (PipeWire가 받음). 사용자 프로그램에 `rtprio` 한도는 없습니다. Wine 11.23의 wineserver는 rtkit을 쓰지 않고, Windows
+  스레드 우선순위(오디오의 TIME_CRITICAL 포함)를 nice 한도(-15까지) 안의 값으로 옮깁니다. 측정은 system-optimization.md 13장.
 
 ## 위험과 한계
 

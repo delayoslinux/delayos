@@ -259,3 +259,38 @@ A socket-activated root unit instead of sudo was not tried (security surface, ar
 - The migration hook inside a real `pacman -U delayos-apps` (the helper was run by hand; the hook file parses).
 - F-Droid.apk is installed without a signature check when the key server or gpg cannot be reached
   (`_gpg_ok` returns "cannot check"; HTTPS only then): left as it is, a policy question.
+
+# 3rd pass: the seven gaming items and the open Android/winboot points (2026-12-01)
+
+Gaming items 1-7: measurements and decisions in [system-optimization.md](../system-optimization.md) chapter 13,
+behaviour in [gaming-performance.md](../gaming-performance.md). Test bed: own VM `gopt` (8 vCPU as 2 sockets / 2 NUMA
+nodes, 8 GB, live session of the 2026-12-01 ISO, 40 GB scratch disk), repository files over the ISO's.
+
+## Bugs fixed
+
+| # | Severity | Component | Bug | Fix | Test |
+|---|---|---|---|---|---|
+| 34 | high | androidctl | F-Droid.apk installed without a signature check when gpg or the key server could not be reached ("cannot check" counted as pass) | F-Droid release key shipped (`fdroid-release-key.asc`, keys.openpgp.org, fingerprint = the pinned one); fresh keyring per check; the `VALIDSIG` primary key must be F-Droid's; every failure refuses the install | VM: good signature -> install; flipped byte, a different key, no network for the `.asc`, no gpg -> refused, nothing left behind |
+| 35 | high | winboot `wbui.py` | `systemctl reboot` 20 s after asking Plasma to log out, also when the logout was cancelled or an app was still asking to save (unsaved work lost); the full-screen splash stayed on top of the save question | no reboot from the UI at all (Plasma reboots after the session ended); splash hidden when the logout is requested; ksmserver `isShuttingDown` watched: cancelled (or never started in 15 s) -> `disarm` + "Windows로 전환하지 않았습니다"; no Plasma -> message, no reboot | VM: an XSMP client that cancels at the save question -> session kept, disarm called, message; without it -> Plasma logged out and rebooted, the UI never called reboot |
+| 36 | high | delay-winboot-helper | the ESP was written while Windows was hibernated / Fast-Startup-hibernated (only a warning); a resumed Windows writes the FAT from its stale view | hibernation (ntfs-3g.probe 14, or `hiberfil.sys` "hibr" without the probe) blocks `arm` on UEFI (`hibernated_esp`), `install-helper` and the login `disarm` do not write the ESP then; an unclean NTFS (15) is no longer "hibernated"; FAT dirty flag of the ESP (when Linux does not hold it rw) -> warning | VM: NTFS image with/without `HIBR` hiberfil (probe and no-probe path), FAT32 image with the dirty bit set by hand, Linux-mounted ESP -> no verdict; place_request / install_helper refuse |
+| 37 | high | winboot `install.ps1` | `C:\ProgramData\DelayOS\winboot` kept its owner: a standard user who created it (ProgramData allows that) stayed owner, could rewrite the ACL and replace `agent.ps1`, which runs elevated at every logon; a junction there redirected the copy | parent and folder: no reparse point, owner Administrators (`takeown /A`, then a protected ACL: Administrators/SYSTEM full, Users read), a foreign-owned or linked `winboot` folder removed (`rmdir /s` does not follow junctions) and made again, children reset to inherit, then checked (no link, no foreign owner); files deleted before the copy (no write through a hard link) | Windows host, elevated, scratch folders: user-owned folder with a junction to a canary folder -> recreated, owner S-1-5-32-544, ACL as above, canary untouched; parent as a junction -> link replaced |
+| 38 | medium | delay-gamemode | `anim_off` overwrote the saved animation speed: gaming on -> log out -> log in -> on again saved 0 as "the person's value", so animations stayed off for good | an existing saved value is kept and used | VM: speed 0.5, on, runtime state removed (log out), on again -> saved 0.5, off -> 0.5 |
+| 39 | low | delay-gamemode | 15 quick switches = 15 notifications | one notification replaced by the next (`notify-send -p` / `-r`, id next to the state file) | VM: 15 toggles -> 15 Notify calls, all with the same replaces_id (one bubble) |
+
+Not changed: `fdroid-app PKG` (single apps from the F-Droid repository) still installs on HTTPS only; Android refuses an
+update signed with another key, but a first install is not checked against the signed index (needs the index-v2 signature).
+
+## Found while measuring
+- GameMode's `pin_cores` pinned a game to CPUs 2,6,7 in the VM (equal L3 on both sockets); with the CCD split that left
+  one CPU for five threads. On a real X3D both choose the CCD with the larger L3 from the same sysfs values; the VM
+  benchmark ran with `pin_cores=no` in the user's gamemode.ini.
+- GameMode never renices a game whose nice is not 0: Steam games inherit -4 from `reaper` (ananicy), 13 528 games have
+  ananicy's "Game" class (-5). GameMode's value only reaches other games.
+- The VM agent started from Konsole dies with the session; a logout test needs it outside (`systemd-run`).
+
+## Not verified (3rd pass)
+- Everything on real hardware listed in system-optimization.md 13.8 (X3D CCD split 1% lows, NVMe btrfs loading, RADV
+  anti-lag, NVIDIA settings), Fossilize with a logged-in Steam.
+- winboot against a real hibernated Windows and BitLocker (detection is blind there), `install.ps1` in a real Windows
+  install (the folder logic ran on the host in a scratch folder, not in ProgramData), the new UI flow with a person
+  pressing 취소 in a real app's save dialog (simulated with an XSMP client that cancels).
