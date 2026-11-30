@@ -124,6 +124,9 @@ linux_entry ()
   if [ x$type != xrecovery ] ; then
       save_default_entry | grub_add_tab
   fi
+  # boot-failure counter of "DelayOS 복구" (45_delayos-recovery defines delay_boot_try when the
+  # recovery partition exists): only starts of DelayOS count, not those of Windows from this menu
+  echo '	if [ "${delay_boot_mark}" = 1 ]; then delay_boot_try; fi' | sed "s/^/$submenu_indentation/"
 
   if [ "x$GRUB_GFXPAYLOAD_LINUX" = x ]; then
       echo "	load_video" | sed "s/^/$submenu_indentation/"

@@ -75,7 +75,35 @@ if search --no-floppy --fs-uuid --set=delay_re ${re_uuid} ; then
     # GRUB shows the error for 10 s, then starts DelayOS instead of waiting in the menu
     set fallback="0"
     set timeout=0
-  else
+  elif [ "\${delay_boot_ok}" = "0" ]; then
+    if [ "\${delay_boot_tries}" = "3" ]; then
+      # three DelayOS starts in a row never reached the desktop: open the recovery environment
+      set delay_boot_tries=0
+      set delay_boot_ok=1
+      save_env --file "\${delay_env}" delay_boot_ok delay_boot_tries
+      set delay_re_act=auto
+      set default="delayos-recovery"
+      set fallback="0"
+      set timeout=0
+    fi
+  fi
+  # the DelayOS entries (10_delayos) count their start with delay_boot_try below
+  set delay_boot_mark=1
+  export delay_boot_mark
+fi
+# Counted only when a DelayOS entry is really started (10_delayos calls this from each entry):
+# counting every start of GRUB opened the recovery environment after three starts of Windows
+# (os-prober entry) from this menu, which never report a good start.
+# delay_boot_tries = DelayOS starts since the last good one. A function is global, so it also
+# works in the "고급 옵션" submenu (a new variable context).
+function delay_boot_try {
+  if search --no-floppy --fs-uuid --set=delay_re_t ${re_uuid} ; then
+    set delay_env_t="(\${delay_re_t})/${RE_DIR}/grubenv"
+    set delay_boot_ok=
+    set delay_boot_tries=
+    if [ -s "\${delay_env_t}" ]; then
+      load_env --file "\${delay_env_t}" delay_boot_ok delay_boot_tries
+    fi
     if [ "\${delay_boot_ok}" = "0" ]; then
       if [ "\${delay_boot_tries}" = "1" ]; then set delay_boot_tries=2
       elif [ "\${delay_boot_tries}" = "2" ]; then set delay_boot_tries=3
@@ -83,22 +111,12 @@ if search --no-floppy --fs-uuid --set=delay_re ${re_uuid} ; then
       else set delay_boot_tries=1
       fi
     else
-      set delay_boot_tries=0
+      set delay_boot_tries=1
     fi
-    if [ "\${delay_boot_tries}" = "3" ]; then
-      # three starts in a row never reached the desktop: open the recovery environment
-      set delay_boot_tries=0
-      set delay_boot_ok=1
-      set delay_re_act=auto
-      set default="delayos-recovery"
-      set fallback="0"
-      set timeout=0
-    else
-      set delay_boot_ok=0
-    fi
-    save_env --file "\${delay_env}" delay_boot_ok delay_boot_tries
+    set delay_boot_ok=0
+    save_env --file "\${delay_env_t}" delay_boot_ok delay_boot_tries
   fi
-fi
+}
 # Shift held down while the PC starts: show this menu (works where the firmware reports key state)
 if keystatus --shift ; then
   set timeout_style=menu
