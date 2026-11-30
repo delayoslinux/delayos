@@ -1,0 +1,204 @@
+#!/usr/bin/env bash
+# DelayOS edition: Full ("추천 구성") or Minimal ("최소"), chosen on the installer's page "DelayOS를 얼마나 설치할까요?"
+# (docs/install-edition.md). One image for both: Minimal removes the packages of
+# /usr/share/delayos/minimal-remove.list after the image was copied, and installs nothing from the medium.
+#
+#   delay-edition apply minimal|full   delay-postinstall (inside the new system, root): record the edition;
+#                                      "minimal" also removes the list (pacman -Rns, offline) and writes
+#                                      /etc/delay/mode.conf with MODE=minimal
+#   delay-edition restore              Store "추천 구성 다시 설치" (root, network): installs what Minimal left
+#                                      out (the packages of the removed set + the medium packages) and goes
+#                                      back to Full; MODE=minimal of mode.conf is dropped again
+#   delay-edition status               prints "minimal" or "full" (no root needed)
+#   delay-edition check                dry run of the removal: prints what pacman would remove and whether a
+#                                      protected package (a "!" line of the list) is in it; changes nothing
+#
+# State: /var/lib/delay/edition (minimal|full), /var/lib/delay/edition-removed (names pacman really removed,
+# which restore installs again). Log: /var/log/delayos-edition.log
+set -u
+export LC_ALL=C
+LIST=${DELAYOS_EDITION_LIST:-/usr/share/delayos/minimal-remove.list}
+MEDIUM_LIST=/usr/share/delayos/medium-packages.list
+STATE=/var/lib/delay/edition
+REMOVED=/var/lib/delay/edition-removed
+MODE_CONF=/etc/delay/mode.conf
+LOG=/var/log/delayos-edition.log
+PACMAN=(pacman --noconfirm --noprogressbar --color never)
+
+say() { printf 'delay-edition: %s\n' "$*"; }
+log() { printf '%s\n' "$*" >> "$LOG" 2>/dev/null; }
+
+# remove-list lines: "name" (remove), "!name" (protected: must stay installed), "#" comments
+list_remove() { sed -e 's/\r$//' -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' -e '/^!/d' "$LIST" 2>/dev/null; }
+list_keep()   { sed -e 's/\r$//' -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^!/!d' -e 's/^!//' "$LIST" 2>/dev/null; }
+
+installed() { pacman -Qq "$1" >/dev/null 2>&1; }
+
+# what "pacman -Rns <names>" would remove (-n and --print cannot be combined; the set is the same), one name per line (empty when pacman refuses)
+would_remove() { pacman -Rs --print --print-format '%n' "$@" 2>/dev/null; }
+
+write_mode() { # $1 = value or "" (drop the line)
+  mkdir -p "${MODE_CONF%/*}"
+  if [[ -n $1 ]]; then
+    if [[ -f $MODE_CONF ]] && grep -q '^MODE=' "$MODE_CONF"; then sed -i "s/^MODE=.*/MODE=$1/" "$MODE_CONF"
+    else
+      { echo "# DelayOS performance mode (docs/install-edition.md). Written by the installer's Minimal choice."
+        echo "MODE=$1"; } >> "$MODE_CONF"
+    fi
+  elif [[ -f $MODE_CONF ]]; then
+    sed -i '/^MODE=minimal$/d' "$MODE_CONF"
+    # nothing but comments left: the file is not needed
+    grep -qv '^[[:space:]]*\(#\|$\)' "$MODE_CONF" || rm -f "$MODE_CONF"
+  fi
+}
+
+# the packages of the list that are installed, minus the ones whose removal would take a protected package
+screen() {
+  local keep=() want=() n out k bad ok
+  mapfile -t keep < <(list_keep)
+  while read -r n; do
+    installed "$n" && want+=("$n")
+  done < <(list_remove)
+  SCREENED=()
+  (( ${#want[@]} )) || return 0
+  # the whole list at once first: packages of the list that need each other (waydroid and
+  # waydroid-script-git) can only go together
+  out=$(would_remove "${want[@]}")
+  ok=1
+  [[ -n $out ]] || ok=0
+  for k in "${keep[@]}"; do grep -qxF "$k" <<< "$out" && ok=0; done
+  if (( ok )); then SCREENED=("${want[@]}"); return 0; fi
+  # otherwise one by one: what cannot go, or would take a protected package along, stays
+  for n in "${want[@]}"; do
+    out=$(would_remove "$n") || out=""
+    if [[ -z $out ]]; then log "skipped $n (pacman would not remove it alone: needed by something that stays)"; continue; fi
+    bad=""
+    for k in "${keep[@]}"; do grep -qxF "$k" <<< "$out" && { bad=$k; break; }; done
+    if [[ -n $bad ]]; then log "skipped $n (its removal would take the protected $bad)"; continue; fi
+    SCREENED+=("$n")
+  done
+}
+
+cmd_check() {
+  [[ -s $LIST ]] || { say "no list: $LIST"; return 1; }
+  local out k rc=0 keep=()
+  screen
+  say "${#SCREENED[@]} packages of the list would be removed"
+  (( ${#SCREENED[@]} )) || return 0
+  out=$(would_remove "${SCREENED[@]}")
+  mapfile -t keep < <(list_keep)
+  for k in "${keep[@]}"; do
+    grep -qxF "$k" <<< "$out" && { say "PROTECTED PACKAGE WOULD GO: $k"; rc=1; }
+  done
+  say "in total $(wc -l <<< "$out") packages including dependencies"
+  printf '%s\n' "$out"
+  return $rc
+}
+
+cmd_apply() {
+  local mode=${1:-full} out k keep=() rc
+  mkdir -p /var/lib/delay "${LOG%/*}"
+  if [[ $mode != minimal ]]; then
+    echo full > "$STATE"; rm -f "$REMOVED"
+    return 0
+  fi
+  if [[ ! -s $LIST ]]; then say "no list ($LIST): nothing removed"; echo minimal > "$STATE"; write_mode minimal; return 0; fi
+  : > "$LOG"
+  # the protected packages become explicit ones: a removal with -s (the dependencies that nothing else
+  # needs) can then never take them, whatever else is removed
+  mapfile -t keep < <(list_keep)
+  for k in "${keep[@]}"; do installed "$k" && pacman -D --asexplicit "$k" >> "$LOG" 2>&1; done
+  screen
+  if (( ${#SCREENED[@]} )); then
+    out=$(would_remove "${SCREENED[@]}")
+    mapfile -t keep < <(list_keep)
+    for k in "${keep[@]}"; do
+      if grep -qxF "$k" <<< "$out"; then
+        say "the removal would take the protected $k: nothing removed (Full stays on the disk, MODE=minimal is still set)"
+        log "ABORT: protected $k"
+        echo minimal > "$STATE"; write_mode minimal; return 0
+      fi
+    done
+    say "removing ${#SCREENED[@]} packages (and what only they needed)"
+    printf '%s\n' "$out" > "$REMOVED"
+    "${PACMAN[@]}" -Rns "${SCREENED[@]}" >> "$LOG" 2>&1; rc=$?
+    if (( rc )); then
+      say "pacman -Rns failed (rc=$rc, $LOG): nothing removed"
+      rm -f "$REMOVED"
+    else
+      say "removed $(wc -l < "$REMOVED") packages"
+    fi
+  fi
+  # the installer's user step runs after this one and puts the user into docker: the group is made by
+  # sysusers when the package is installed and stays when it is removed (noted in the log)
+  getent group docker >/dev/null 2>&1 || log "note: group docker does not exist"
+  echo minimal > "$STATE"
+  write_mode minimal
+  # services of removed packages that are enabled by name
+  systemctl disable docker.service waydroid-container.service >/dev/null 2>&1 || true
+  return 0
+}
+
+online() {
+  local u
+  for u in https://archlinux.org/ https://github.com/; do
+    curl -fsI --connect-timeout 6 --max-time 12 -o /dev/null "$u" 2>/dev/null && return 0
+  done
+  return 1
+}
+
+cmd_restore() {
+  [[ $(id -u) -eq 0 ]] || { echo "restore needs root (Store: pkexec delay-sys-helper edition-full)" >&2; return 1; }
+  local want=() n have=() miss=() skipped=()
+  for i in $(seq 60); do [[ -e /var/lib/pacman/db.lck ]] || break; echo "waiting for another package manager"; sleep 2; done
+  online || { echo "인터넷에 연결되어 있지 않습니다. 연결한 뒤 다시 시도하세요." >&2; return 3; }
+  echo ":: 패키지 목록을 받는 중"
+  "${PACMAN[@]}" -Sy || return $?
+  {
+    [[ -s $REMOVED ]] && cat "$REMOVED"
+    list_remove
+    [[ -s $MEDIUM_LIST ]] && sed -e 's/\r$//' -e 's/#.*//' -e '/^[[:space:]]*$/d' "$MEDIUM_LIST" | awk '$2 != "nvidia" { print $1 }'
+  } | sort -u > /tmp/delay-edition.want.$$
+  while read -r n; do
+    installed "$n" && continue
+    if pacman -Si "$n" >/dev/null 2>&1; then want+=("$n"); else skipped+=("$n"); fi
+  done < /tmp/delay-edition.want.$$
+  rm -f /tmp/delay-edition.want.$$
+  (( ${#skipped[@]} )) && echo ":: 저장소에 없어 건너뜀: ${skipped[*]}"
+  if (( ${#want[@]} )); then
+    echo ":: ${#want[@]}개 패키지를 설치합니다"
+    # a full upgrade with it: installing into an older system without one is a partial upgrade
+    "${PACMAN[@]}" -Su --needed "${want[@]}" || return $?
+  fi
+  # AUR packages of the image that no repository has: the same app as a Flatpak (the Store offers them so)
+  local fp
+  for n in "${skipped[@]}"; do
+    case "$n" in
+      google-chrome) fp=com.google.Chrome ;;
+      bottles) fp=com.usebottles.bottles ;;
+      *) continue ;;
+    esac
+    command -v flatpak >/dev/null || continue
+    echo ":: $n: Flatpak $fp 를 설치합니다"
+    flatpak install -y --noninteractive --system flathub "$fp" || echo ":: $fp 를 설치하지 못했습니다(Store에서 다시 시도하세요)"
+  done
+  [[ -x /usr/lib/delayos/delay-wine-fonts ]] && /usr/lib/delayos/delay-wine-fonts || true
+  echo full > "$STATE"; rm -f "$REMOVED"
+  write_mode ""
+  echo ":: 추천 구성으로 돌아왔습니다"
+  return 0
+}
+
+cmd_status() {
+  local s
+  s=$(cat "$STATE" 2>/dev/null)
+  [[ $s == minimal ]] && echo minimal || echo full
+}
+
+case "${1:-}" in
+  apply) cmd_apply "${2:-full}" ;;
+  restore) cmd_restore ;;
+  status) cmd_status ;;
+  check) cmd_check ;;
+  *) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

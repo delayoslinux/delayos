@@ -44,6 +44,11 @@ class Installer(QObject):
     def updateAll(self):
         self._enqueue(("update", "__update__", "flathub", ""))
 
+    @Slot()
+    def restoreFull(self):
+        """Store "추천 구성 다시 설치": delay-sys-helper edition-full (docs/install-edition.md)."""
+        self._enqueue(("install", "__edition__", "edition", ""))
+
     @Slot(str, result=bool)
     def busy(self, key):
         return (self._cur and self._cur[1] == key) or any(j[1] == key for j in self._queue)
@@ -90,6 +95,8 @@ class Installer(QObject):
             argv = {"install": ["flatpak", "install", "-y", "--noninteractive", "--system", "flathub", pkg],
                     "remove": ["flatpak", "uninstall", "-y", "--noninteractive", "--system", pkg],
                     "update": ["flatpak", "update", "-y", "--noninteractive"]}[kind]
+        elif source == "edition":
+            argv = ["pkexec", HELPER, "edition-full"]
         else:
             argv = ["pkexec", HELPER, "install" if kind == "install" else "remove", pkg]
         self._run(key, argv)

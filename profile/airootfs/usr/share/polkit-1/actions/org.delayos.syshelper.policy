@@ -36,6 +36,20 @@
     <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/delayos/delay-sys-helper</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">remove</annotate>
   </action>
+  <action id="org.delayos.syshelper.edition-full">
+    <description>Reinstall the recommended setup</description>
+    <description xml:lang="ko">추천 구성 다시 설치</description>
+    <message>Authentication is required to install the recommended apps</message>
+    <message xml:lang="ko">추천 구성의 앱을 설치하려면 인증이 필요합니다</message>
+    <icon_name>system-software-install</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/delayos/delay-sys-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">edition-full</annotate>
+  </action>
   <action id="org.delayos.syshelper.upgrade">
     <description>Update the system</description>
     <description xml:lang="ko">시스템 업데이트</description>

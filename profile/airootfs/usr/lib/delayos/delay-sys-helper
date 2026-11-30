@@ -11,6 +11,7 @@
 #   enable-service UNIT systemctl enable --now (whitelisted units only)
 #   cpu-opt enable|disable|kernel-install|kernel-remove   delay-cpu-opt (CPU-optimized packages)
 #   gpu-setup           delay-gpu-setup (drivers that match the GPUs)
+#   edition-full        Store "추천 구성 다시 설치": delay-edition restore (installs what the Minimal installation left out)
 #   recovery SUB ...    snapshots (delay-snapshot) and restart into the recovery environment (delay-recovery-ctl)
 #   snapshot-create|snapshot-delete|snapshot-rollback|snapshots-enable|recovery-reboot|recovery-reset|
 #   firmware-setup|recovery-install   the same as "recovery SUB", one polkit action (prompt text) each
@@ -296,6 +297,11 @@ case "$cmd" in
       *) echo "usage: delay-sys-helper cpu-opt enable|disable|kernel-install|kernel-remove" >&2; exit 2 ;;
     esac
     ;;
+  edition-full)
+    # Minimal installation -> Full (docs/install-edition.md): the packages of /usr/share/delayos/minimal-remove.list
+    # and of the medium come from the repositories (network)
+    exec bash /usr/lib/delayos/delay-edition restore
+    ;;
   gpu-setup)
     # make the installed graphics drivers match the GPUs in this PC
     exec /usr/local/bin/delay-gpu-setup
@@ -338,5 +344,5 @@ case "$cmd" in
     esac
     ;;
   *)
-    echo "usage: delay-sys-helper install|remove|upgrade|clean-cache|flatpak-lang|enable-service|cpu-opt|gpu-setup|recovery|tools-* ..." >&2; exit 2 ;;
+    echo "usage: delay-sys-helper install|remove|upgrade|clean-cache|flatpak-lang|enable-service|cpu-opt|gpu-setup|edition-full|recovery|tools-* ..." >&2; exit 2 ;;
 esac

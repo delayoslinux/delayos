@@ -19,10 +19,11 @@ Rectangle {
         var luks = gs("delayos_encrypt", false)
         r.push("선택한 드라이브에 DelayOS를 설치합니다. 드라이브 단계에서 고른 방식대로 디스크가 준비됩니다.")
         if (gs("delayos_software", "recommended") === "minimal")
-            r.push("최소 DelayOS: 데스크톱, 파일 탐색기, 설정, 메모장, 계산기만 설치됩니다.")
+            r.push("최소 설치: 데스크톱, 파일 탐색기, 설정, Store, 터미널, 계산기, 한글 입력, 드라이버, 게이밍 모드만 설치되고 성능 모드는 '최소'로 시작합니다. 나머지는 Store에서 추가하거나 '추천 구성 다시 설치'로 한 번에 설치할 수 있습니다.")
         else
-            r.push("권장 DelayOS, 바로 사용 가능: 일상 앱과 DelayOS Store가 포함됩니다.")
-        r.push("Windows 및 Android 앱 지원은 처음 로그인할 때 추가할 수 있습니다.")
+            r.push("추천 설치(전체): 웹 브라우저, Windows 게임 지원(Wine, Proton), Android 앱(Waydroid), Store와 Flatpak, DelayStrap, 사무·동영상 앱과 모든 효과가 포함됩니다.")
+        if (gs("delayos_software", "recommended") !== "minimal")
+            r.push("Windows 및 Android 앱 지원은 처음 로그인할 때 추가할 수 있습니다.")
         if (gs("delayos_win_enable", false) === true)
             r.push("Windows 게임 지원: 보이지 않는 파티션(" + gs("delayos_win_size_gb", 100) + "GB)에 Windows 11 " + (gs("delayos_win_edition", "home") === "pro" ? "Pro" : "Home") + "을 설치합니다. "
                    + (gs("delayos_win_iso", "") !== "" ? (gs("delayos_win_iso_bundled", false) === true ? "이 USB에 들어 있는 Windows ISO를 사용합니다(다운로드 없음). " : "직접 지정한 Windows ISO(" + gs("delayos_win_iso", "") + ")를 사용합니다. ")

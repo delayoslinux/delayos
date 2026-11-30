@@ -187,14 +187,19 @@ rm -f /var/lib/delay/firstboot.done
 # ---- Apps that ride on the install medium as packages (profile/packages-medium.x86_64) ----
 # Wine, Lutris, Bottles, LibreOffice, GIMP ... are not in the live image (it has to stay under 4 GiB,
 # docs/secure-boot.md): the installer bound the medium's package folder to /run/delayos-medium/pkgs
-# (delay-medium stage) and they are installed from there, without a network. Installer "Minimal"
-# choice: the ones marked optional are left out. Whatever cannot be installed now is installed by
-# delay-medium-apps.service on the first start with a network.
+# (delay-medium stage) and they are installed from there, without a network. Whatever cannot be
+# installed now is installed by delay-medium-apps.service on the first start with a network.
+# Installer page "DelayOS를 얼마나 설치할까요?" (docs/install-edition.md): Full ("recommended", the default)
+# installs everything; Minimal installs nothing from the medium but the drivers (nvidia tag) and
+# delay-edition removes the packages of /usr/share/delayos/minimal-remove.list from the copied
+# image (offline), then writes /etc/delay/mode.conf with MODE=minimal. The Store's "추천 구성 다시 설치"
+# goes back (delay-edition restore).
 if [[ ${DELAYOS_SOFTWARE:-} == minimal ]]; then
   /usr/lib/delayos/delay-medium install minimal || true
-  pacman -Rns --noconfirm vlc 2>/dev/null || true
+  bash /usr/lib/delayos/delay-edition apply minimal || true
 else
   /usr/lib/delayos/delay-medium install || true
+  bash /usr/lib/delayos/delay-edition apply full || true
 fi
 # Korean text in Wine: font replacements in wine.inf (docs/reports/wine-korean.md). The pacman hook
 # 75-delay-wine-fonts.hook already did this when Wine came from the medium; idempotent.

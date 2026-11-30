@@ -63,6 +63,9 @@ etc/xdg/autostart/org.delayos.SnapshotBoot.desktop
 usr/lib/delayos/delay-recovery-info
 # what the install medium carries next to the live image (packages, recovery environment)
 usr/lib/delayos/delay-medium
+# Full / Minimal edition (docs/install-edition.md): the removal list and the tool that applies it
+usr/lib/delayos/delay-edition
+usr/share/delayos/minimal-remove.list
 usr/lib/delayos/delay-grub-ko
 usr/lib/delayos/delay-splash-handoff
 etc/pacman.d/hooks/65-delay-grub-ko.hook

@@ -544,3 +544,12 @@ def wingames():
         sys.path.append("/usr/share/delayos/winboot")
     import wbgames
     return wbgames.store_view()
+
+
+def edition():
+    """Full or Minimal installation (delay-edition status; /var/lib/delay/edition is written by the installer)."""
+    try:
+        with open("/var/lib/delay/edition") as f:
+            return {"edition": "minimal" if f.read().strip() == "minimal" else "full"}
+    except OSError:
+        return {"edition": "full"}

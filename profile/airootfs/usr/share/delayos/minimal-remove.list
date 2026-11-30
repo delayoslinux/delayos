@@ -1,0 +1,114 @@
+# Packages that the installer's "최소" (Minimal) choice removes after the image was copied
+# (usr/lib/delayos/delay-edition apply minimal; docs/install-edition.md). One list for both choices:
+# the image is the same, Full keeps everything. "추천 구성 다시 설치" in the Store installs these again
+# (delay-edition restore). pacman -Rns takes what only they needed (dependencies) with them.
+#
+#   name      removed
+#   !name     protected: made an explicit package before the removal and checked after the dry run. A
+#             package of the list whose removal would take a protected one is skipped (log:
+#             /var/log/delayos-edition.log). Dry run on any system: /usr/lib/delayos/delay-edition check
+#
+# Stays in Minimal (nothing of it is listed): desktop (Plasma, SDDM), Files, Settings, Store (Flatpak),
+# terminal, calculator, Notepad, Task Manager, Korean input (fcitx5), drivers, gaming mode (gamemode,
+# gamescope, mangohud, scx), recovery/snapshots/Secure Boot tools, and everything DKMS needs.
+
+## ───────── Browser and media ─────────
+google-chrome
+vlc
+
+## ───────── Android (Waydroid) ─────────
+waydroid
+waydroid-helper
+waydroid-script-git
+lxc
+
+## ───────── Linux apps in containers, Windows Engine host ─────────
+distrobox
+podman
+fuse-overlayfs
+docker
+docker-compose
+
+## ───────── Steam, Proton (optional through the Store) ─────────
+steam
+protonup-qt
+vkd3d
+lib32-vkd3d
+
+## ───────── Large KDE apps (Notepad, Task Manager, Files, Calculator are DelayOS's own) ─────────
+okular
+kate
+kdeconnect
+filelight
+partitionmanager
+kweather
+kclock
+plasma-systemmonitor
+kcharselect
+
+## ───────── Protected (must stay) ─────────
+# boot, Secure Boot / MOK, recovery, snapshots
+!linux-delayos
+!linux-lts
+!grub
+!grub-btrfs
+!efibootmgr
+!os-prober
+!mkinitcpio
+!plymouth
+!mokutil
+!sbsigntools
+!tpm2-tools
+!snapper
+!snap-pac
+!btrfs-progs
+# DelayOS itself
+!delayos-mirrorlist
+!delayos-settings-base
+!delayos-branding
+!delayos-shell
+!delayos-apps
+!delayos-winboot
+!delayos-desktop
+!delayos-desktopmenu
+!delayos-keyring
+!delayos-sb-general
+!delayos-sb-signed
+!pyside6
+!python-gobject
+!python-psutil
+!polkit
+!pacman-contrib
+!archlinux-appstream-data
+# desktop, files, terminal, Settings, calculator, input
+!plasma-desktop
+!plasma-workspace
+!systemsettings
+!kwin
+!sddm
+!konsole
+!dolphin
+!kcalc
+!kio
+!kde-cli-tools
+!xdg-utils
+!xdg-desktop-portal-kde
+!flatpak
+!fcitx5
+!fcitx5-hangul
+!fcitx5-qt
+!fcitx5-gtk
+!networkmanager
+!plasma-nm
+# drivers and gaming mode
+!nvidia-open-dkms
+!mesa
+!lib32-mesa
+!gamemode
+!lib32-gamemode
+!gamescope
+!mangohud
+!scx-scheds
+!scx-tools
+!open-vm-tools
+!qemu-guest-agent

@@ -18,7 +18,7 @@
 #   delay-medium unstage <root>       undo the bind mount
 #   delay-medium install [minimal]    inside the new system (delay-postinstall): install the packages
 #                                     of install.list from the staged repository; "minimal" leaves
-#                                     out the ones marked optional ("nvidia": only with an NVIDIA GPU). What cannot be installed is
+#                                     out everything but the ones marked nvidia (only with an NVIDIA GPU: drivers). What cannot be installed is
 #                                     written to /var/lib/delay/medium-pending and
 #                                     delay-medium-apps.service installs it from the network later.
 #   delay-medium apply-pending        that service: wait for a network, install, tell the user
@@ -83,14 +83,14 @@ cmd_unstage() {
 
 has_nvidia() { lspci -nn 2>/dev/null | grep -Eq '\[03[0-9a-f]{2}\]:.*\[10de:[0-9a-f]{4}\]'; }
 
-# names of install.list for this installation ($2 = minimal: without the optional ones; the ones
+# names of install.list for this installation ($2 = minimal: only the drivers, i.e. the nvidia ones; the ones
 # marked nvidia only on a PC with an NVIDIA GPU)
 wanted() { # $1 = list file, $2 = minimal|""
   local n tag
   while read -r n tag _; do
     n=${n%$'\r'}; tag=${tag%$'\r'}
     [[ -z $n || $n == \#* ]] && continue
-    [[ $tag == optional && $2 == minimal ]] && continue
+    [[ $2 == minimal && $tag != nvidia ]] && continue
     [[ $tag == nvidia ]] && ! has_nvidia && continue
     printf '%s\n' "$n"
   done < "$1"
