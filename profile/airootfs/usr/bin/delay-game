@@ -12,23 +12,59 @@
 #   - gamescope when it is switched on          (delay-gamemode gamescope on, or DELAY_GAMESCOPE=1)
 #       extra gamescope arguments: DELAY_GAMESCOPE_ARGS="-w 1920 -h 1080 -F fsr"
 #       (or gamescope_args=... in ~/.config/delayos/gaming.conf)
-# Per-game off switches: DELAY_MANGOHUD=0 DELAY_GAMESCOPE=0 DELAY_GAMEMODE=0
+#   - low latency (docs/latency.md): immediate present mode, NVIDIA Reflex / 1 queued frame, Proton
+#     on Wayland, SDL on Wayland, 1 ns timer slack; gaming.conf present_mode=fifo, proton_wayland=0, fps_cap=N
+# Per-game off switches: DELAY_MANGOHUD=0 DELAY_GAMESCOPE=0 DELAY_GAMEMODE=0 DELAY_PRESENT_MODE=fifo DELAY_PROTON_WAYLAND=0
 set -u
-[[ $# -gt 0 ]] || { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+[[ $# -gt 0 ]] || { sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 OPTS="${XDG_CONFIG_HOME:-$HOME/.config}/delayos/gaming.conf"
 # gaming.conf is read once, in the shell (was three "sed | tail" pipelines: six processes per launch);
 # the last line for a key wins, as before
-o_mangohud='' o_gamescope='' o_gamescope_args=''
+o_mangohud='' o_gamescope='' o_gamescope_args='' o_present='' o_pwayland='' o_fps=''
 if [[ -r $OPTS ]]; then
   while IFS='=' read -r k v || [[ -n $k ]]; do
     case $k in
       mangohud) o_mangohud=$v ;; gamescope) o_gamescope=$v ;; gamescope_args) o_gamescope_args=$v ;;
+      present_mode) o_present=$v ;; proton_wayland) o_pwayland=$v ;; fps_cap) o_fps=$v ;;
     esac
   done < "$OPTS"
 fi
 mangohud=${DELAY_MANGOHUD:-$o_mangohud}
 gamescope=${DELAY_GAMESCOPE:-$o_gamescope}
 gs_args=${DELAY_GAMESCOPE_ARGS:-$o_gamescope_args}
+
+# ---- low latency for this game only (docs/latency.md). A variable the user already set wins. ----
+# Present mode: "immediate" (no vsync queue: KWin's tearing in full screen shows a frame the moment it
+# is done) unless the game runs inside gamescope or gaming.conf present_mode=fifo (vsync) is set.
+# Never system-wide: desktop apps would tear. With VRR the frame still lands without tearing inside
+# the VRR range; cap the frame rate a few fps below the refresh rate with fps_cap= for that.
+present=${DELAY_PRESENT_MODE:-${o_present:-auto}}
+if [[ $present != fifo && $gamescope != 1 ]]; then
+  export MESA_VK_WSI_PRESENT_MODE=${MESA_VK_WSI_PRESENT_MODE:-immediate}   # Vulkan on Mesa (RADV, ANV, NVK)
+  export vblank_mode=${vblank_mode:-0}                                     # OpenGL on Mesa
+  export __GL_SYNC_TO_VBLANK=${__GL_SYNC_TO_VBLANK:-0}                     # OpenGL on NVIDIA
+fi
+# NVIDIA: at most one frame queued for OpenGL, and Reflex for D3D11/12 games through dxvk-nvapi
+if [[ -e /proc/driver/nvidia/version ]]; then
+  export __GL_MaxFramesAllowed=${__GL_MaxFramesAllowed:-1}
+  export PROTON_ENABLE_NVAPI=${PROTON_ENABLE_NVAPI:-1} DXVK_ENABLE_NVAPI=${DXVK_ENABLE_NVAPI:-1}
+fi
+# Frame cap from DXVK/VKD3D-Proton themselves (they pace frames inside the presentation; MangoHud's
+# limiter sleeps in the layer and adds its own jitter)
+fps=${DELAY_FPS_CAP:-$o_fps}
+if [[ $fps =~ ^[0-9]+$ ]] && (( fps > 0 )); then
+  export DXVK_FRAME_RATE=${DXVK_FRAME_RATE:-$fps} VKD3D_FRAME_RATE=${VKD3D_FRAME_RATE:-$fps}
+fi
+# Proton's native Wayland driver (no XWayland in the path). proton_wayland=0 / DELAY_PROTON_WAYLAND=0
+# turns it off for a game whose launcher, overlay or Korean text input misbehaves under it.
+if [[ ${DELAY_PROTON_WAYLAND:-${o_pwayland:-1}} == 1 ]]; then
+  export PROTON_ENABLE_WAYLAND=${PROTON_ENABLE_WAYLAND:-1}
+fi
+# SDL2 games: Wayland first, X11 when the game's SDL cannot (a bare "wayland" breaks some of them)
+export SDL_VIDEODRIVER=${SDL_VIDEODRIVER:-wayland,x11}
+# Timer slack 1 ns instead of 50 us for the game and everything it starts (inherited over fork/exec):
+# frame limiters and sleeps wake when they asked to. 0 would mean "back to the default".
+echo 1 > "/proc/$BASHPID/timerslack_ns" 2>/dev/null
 
 cmd=("$@")
 gamemode=0
@@ -39,6 +75,10 @@ fi
 # already inside gamescope (Steam Big Picture session, nested launch): do not nest another one
 if [[ $gamescope == 1 && -z ${GAMESCOPE_WAYLAND_DISPLAY:-} ]] && command -v gamescope >/dev/null; then
   gs=(gamescope -f)
+  # immediate flips: gamescope presents without waiting for vblank (its default adds up to a frame);
+  # the cursor stays inside the game window
+  [[ " $gs_args " == *" --immediate-flips "* ]] || gs+=(--immediate-flips)
+  [[ " $gs_args " == *" --force-grab-cursor "* ]] || gs+=(--force-grab-cursor)
   # output size = the native mode of the first connected display (gamescope defaults to 1280x720)
   if [[ " $gs_args " != *" -W "* ]]; then
     for c in /sys/class/drm/card*-*; do

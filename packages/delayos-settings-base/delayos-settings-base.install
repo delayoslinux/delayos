@@ -50,6 +50,27 @@ _wine_fonts() {
     return 0
 }
 
+# Latency (docs/latency.md): the kernel options delay-postinstall writes for new installations, added
+# once to systems installed before. Only to the stock DelayOS line (it has split_lock_detect=off),
+# an option that is there already (with any value) is left as it is, nothing is ever removed.
+_latency_cmdline() {
+    f=/etc/default/grub
+    [ -d /run/archiso ] && return 0
+    [ -f "$f" ] && [ ! -e /var/lib/delay/latency-cmdline.done ] || return 0
+    grep -q '^GRUB_CMDLINE_LINUX_DEFAULT=.*split_lock_detect=off' "$f" || return 0
+    changed=0
+    for o in workqueue.power_efficient=false usbhid.mousepoll=1 usbhid.kbpoll=1 usbhid.jspoll=1 audit=0; do
+        k=${o%%=*}
+        grep -q "^GRUB_CMDLINE_LINUX_DEFAULT=.*[\" ]$k=" "$f" && continue
+        sed -i "s/^\(GRUB_CMDLINE_LINUX_DEFAULT=[\"']\)\(.*\)\([\"']\)\$/\1\2 $o\3/" "$f" && changed=1
+    done
+    mkdir -p /var/lib/delay && : > /var/lib/delay/latency-cmdline.done
+    if [ $changed = 1 ] && command -v grub-mkconfig >/dev/null && [ -e /boot/grub/grub.cfg ]; then
+        grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1 || true
+    fi
+    return 0
+}
+
 post_install() {
     _diet
     _wine_fonts
@@ -70,6 +91,7 @@ post_upgrade() {
     _diet
     _wine_fonts
     _tmp_fstab || true
+    _latency_cmdline
     # new in diet round 2 (they start at the next boot anyway): the watch that removes unused
     # Flatpak runtimes, and the CUPS socket (cupsd itself only runs while it is used)
     if [ -d /run/systemd/system ]; then

@@ -11,7 +11,10 @@ set -u
 RUN=/run/delay-gamemode
 SAVE=$RUN/saved          # "path<TAB>old value", one line per changed sysfs file
 SERVICES=(packagekit.service fwupd.service snapper-timeline.timer snapper-cleanup.timer
-          man-db.timer updatedb.timer)
+          man-db.timer updatedb.timer irqbalance.service)
+# irqbalance: its rebalancing pass (every 10 s) can move the GPU, USB or NIC interrupt to another core in
+# the middle of a game (cold caches, a few long frames). While gaming the affinities simply stay where they
+# are; it starts again with "off" (docs/latency.md).
 mkdir -p "$RUN"
 # one change at a time: the GameMode hooks run in the background, and the toggle can come at any moment
 [[ ${1:-} == status ]] || { exec 9>"$RUN/lock"; flock 9; }
@@ -85,6 +88,33 @@ boost_on() {
     remember "$f" high && put "$f" high
   done
 
+  # ---- wired network: no interrupt coalescing, no Energy Efficient Ethernet (docs/latency.md) ----
+  # A NIC holds received packets back for up to rx-usecs (typically 20 to 100 us, more with adaptive
+  # coalescing) to save interrupts, and EEE adds its wake-up time (about 16 to 30 us at 1 Gb/s) to the
+  # first packet after a quiet moment. Both are restored exactly ("ethtool -C/--set-eee" with the old
+  # values). Drivers that cannot do it (Wi-Fi, virtual NICs) simply refuse; nothing else changes.
+  if command -v ethtool >/dev/null; then
+    local n d c rxu arx eee
+    : > "$RUN/net"
+    for d in /sys/class/net/*; do
+      n=${d##*/}
+      [[ -e $d/device && ! -e $d/wireless && ! -e $d/phy80211 && $(<"$d/type") == 1 ]] || continue
+      c=$(ethtool -c "$n" 2>/dev/null) || c=""
+      if [[ -n $c ]]; then
+        rxu=$(awk '/^rx-usecs:/ {print $2; exit}' <<<"$c"); arx=$(awk '/^Adaptive RX:/ {print $3; exit}' <<<"$c")
+        if [[ $rxu =~ ^[0-9]+$ ]] && { (( rxu > 0 )) || [[ $arx == on ]]; }; then
+          ethtool -C "$n" adaptive-rx off rx-usecs 0 >/dev/null 2>&1 \
+            || ethtool -C "$n" rx-usecs 0 >/dev/null 2>&1 \
+            && printf 'C\t%s\t%s\t%s\n' "$n" "$rxu" "${arx:-n/a}" >> "$RUN/net"
+        fi
+      fi
+      eee=$(ethtool --show-eee "$n" 2>/dev/null | awk -F': *' '/^[[:space:]]*EEE status:/ {print $2; exit}')
+      if [[ $eee == enabled* ]] && ethtool --set-eee "$n" eee off >/dev/null 2>&1; then
+        printf 'E\t%s\n' "$n" >> "$RUN/net"
+      fi
+    done
+  fi
+
   # ---- sched-ext: LAVD performance mode (all cores, no core compaction); Intel P/E cores and
   #      AMD preferred cores are ranked by the scheduler itself ----
   if command -v scxctl >/dev/null; then
@@ -115,7 +145,17 @@ boost_off() {
       scxctl stop >/dev/null 2>&1         # no sched-ext scheduler was running before
     fi
   fi
-  rm -f "$RUN/boost" "$SAVE" "$RUN/profile" "$RUN/scx"
+  if [[ -s $RUN/net ]]; then
+    local k n rxu arx
+    while IFS=$'\t' read -r k n rxu arx; do
+      case $k in
+        C) if [[ $arx == on || $arx == off ]]; then ethtool -C "$n" adaptive-rx "$arx" rx-usecs "$rxu" >/dev/null 2>&1
+           else ethtool -C "$n" rx-usecs "$rxu" >/dev/null 2>&1; fi ;;
+        E) ethtool --set-eee "$n" eee on >/dev/null 2>&1 ;;
+      esac
+    done < "$RUN/net"
+  fi
+  rm -f "$RUN/boost" "$SAVE" "$RUN/profile" "$RUN/scx" "$RUN/net"
 }
 
 case "${1:-}" in
@@ -136,8 +176,8 @@ case "${1:-}" in
   off)
     rm -f "$RUN/toggle"
     if [[ -e $RUN/services ]]; then
-      # timers come back; packagekit and fwupd start by themselves when something needs them
-      while read -r s; do [[ $s == *.timer ]] && systemctl start "$s" 2>/dev/null; done < "$RUN/services"
+      # timers and irqbalance come back; packagekit and fwupd start by themselves when something needs them
+      while read -r s; do [[ $s == *.timer || $s == irqbalance.service ]] && systemctl start "$s" 2>/dev/null; done < "$RUN/services"
       rm -f "$RUN/services"
     fi
     [[ -e $RUN/game ]] || boost_off

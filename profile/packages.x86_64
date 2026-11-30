@@ -54,6 +54,8 @@ inotify-tools
 ## ───────── Memory / performance ─────────
 zram-generator
 irqbalance
+# delay-gamemode-root: NIC interrupt coalescing and Energy Efficient Ethernet off while gaming
+ethtool
 ananicy-cpp
 cpupower
 power-profiles-daemon

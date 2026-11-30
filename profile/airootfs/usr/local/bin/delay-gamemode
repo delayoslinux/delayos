@@ -57,6 +57,50 @@ baloo_pause() {
   fi
 }
 
+# gaming.conf key, last line wins (audio_quantum=, mouse_flat=)
+opt() { [[ -r $OPTS ]] && awk -F= -v k="$1" '$1 == k { v = $2 } END { print v }' "$OPTS"; }
+
+# Audio: PipeWire's graph quantum while gaming (docs/latency.md). Games through pipewire-pulse ask for
+# 10 to 40 ms buffers and the graph follows the largest request; 256 frames at 48 kHz is 5.3 ms of
+# output latency. gaming.conf audio_quantum=0 leaves PipeWire alone, another value replaces 256.
+pw_quantum_low() {
+  command -v pw-metadata >/dev/null || return 0
+  local q; q=$(opt audio_quantum); q=${q:-256}
+  [[ $q =~ ^[0-9]+$ ]] && (( q > 0 )) || return 0
+  local cur; cur=$(pw-metadata -n settings 0 clock.force-quantum 2>/dev/null | sed -n "s/.*key:'clock.force-quantum' value:'\([0-9]*\)'.*/\1/p" | head -n1)
+  echo "quantum=${cur:-0}" >> "$STATE"
+  pw-metadata -n settings 0 clock.force-quantum "$q" >/dev/null 2>&1
+}
+pw_quantum_restore() { # $1 = saved state
+  local q; q=$(sed -n 's/^quantum=//p' <<<"$1")
+  [[ -n $q ]] && pw-metadata -n settings 0 clock.force-quantum "$q" >/dev/null 2>&1
+  return 0
+}
+
+# Mouse: flat acceleration profile while gaming (aim and menu movement follow the hand 1:1; games
+# that read raw input are not affected either way). Only mice that were "adaptive" are switched and
+# only those come back. gaming.conf mouse_flat=0 turns this off.
+KWIN_IN=(org.kde.KWin /org/kde/KWin/InputDevice)
+mouse_flat() {
+  [[ $(opt mouse_flat) == 0 ]] && return 0
+  local devs d
+  devs=$(busctl --user get-property "${KWIN_IN[@]}" org.kde.KWin.InputDeviceManager devicesSysNames 2>/dev/null) || return 0
+  for d in $(grep -o '"event[0-9]*"' <<<"$devs" | tr -d '"'); do
+    local p="${KWIN_IN[1]}/$d" r
+    r=$(busctl --user get-property org.kde.KWin "$p" org.kde.KWin.InputDevice pointer touchpad supportsPointerAccelerationProfileFlat pointerAccelerationProfileFlat 2>/dev/null) || continue
+    [[ $(tr '\n' ' ' <<<"$r") == "b true b false b true b false " ]] || continue
+    busctl --user set-property org.kde.KWin "$p" org.kde.KWin.InputDevice pointerAccelerationProfileFlat b true 2>/dev/null \
+      && echo "flat=$d" >> "$STATE"
+  done
+}
+mouse_restore() { # $1 = saved state
+  local d
+  for d in $(sed -n 's/^flat=//p' <<<"$1"); do
+    busctl --user set-property org.kde.KWin "${KWIN_IN[1]}/$d" org.kde.KWin.InputDevice pointerAccelerationProfileFlat b false 2>/dev/null
+  done
+  return 0
+}
+
 # the top-bar pill (org.delayos.gamingtoggle) re-reads the state at once
 pill_refresh() { /usr/local/bin/delay-shell-activate gaming-changed >/dev/null 2>&1 & }
 
@@ -77,6 +121,8 @@ on() {
   } &
   kwin_effects_unload
   baloo_pause &
+  pw_quantum_low &
+  mouse_flat &
   pkill -STOP -x DiscoverNotifier 2>/dev/null
   wait
   notify-send -a "게이밍" -i input-gaming "게이밍 모드 켜짐" "CPU와 GPU를 최고 성능으로 두고, 화면 효과와 백그라운드 작업을 잠시 멈췄어요." >/dev/null 2>&1 &
@@ -97,6 +143,8 @@ off() {
     [[ $'\n'$saved$'\n' == *$'\n'"$e"$'\n'* ]] && kwin_fx loadEffect "$e" &
   done
   if [[ $'\n'$saved$'\n' == *$'\n'baloo$'\n'* ]]; then balooctl6 resume >/dev/null 2>&1 & fi
+  pw_quantum_restore "$saved" &
+  mouse_restore "$saved" &
   pkill -CONT -x DiscoverNotifier 2>/dev/null
   wait
   notify-send -a "게이밍" -i input-gaming "게이밍 모드 꺼짐" "전원 모드와 화면 효과를 원래대로 되돌렸어요." >/dev/null 2>&1 &

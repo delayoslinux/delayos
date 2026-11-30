@@ -7,7 +7,8 @@ pkgdesc='DelayOS system tuning (sysctl, udev, zram, systemd limits) and gaming t
 # iw, wireless-regdb: usr/lib/iw-set-regdomain (85-iw-regulatory.rules) runs "iw reg set <country>",
 #   and the kernel needs /usr/lib/firmware/regulatory.db to know any country's Wi-Fi channels
 #   (without it cfg80211 stays in the world domain "00")
-depends=('bash' 'python' 'systemd' 'pacman' 'curl' 'sudo' 'delayos-mirrorlist' 'hdparm' 'iw' 'wireless-regdb')
+# ethtool: delay-gamemode-root turns NIC interrupt coalescing and Energy Efficient Ethernet off while gaming
+depends=('bash' 'python' 'systemd' 'pacman' 'curl' 'sudo' 'delayos-mirrorlist' 'hdparm' 'iw' 'wireless-regdb' 'ethtool')
 optdepends=('zram-generator: compressed swap in RAM'
             'ananicy-cpp: process priorities'
             'scx-scheds: sched-ext schedulers (LAVD gaming mode)'
