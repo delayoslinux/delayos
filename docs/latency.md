@@ -38,7 +38,7 @@ NIC 인터럽트 같은 항목은 VM에서 측정 자체가 불가능합니다.
 | 타이머 슬랙 1 ns | `delay-game` (`/proc/<pid>/timerslack_ns`, fork/exec로 상속) | 기본 50 µs. 프레임 제한기와 sleep이 요청한 시각에 깨어남(0은 "기본값으로"라서 1) |
 | gamescope 사전 설정 `--immediate-flips --force-grab-cursor` | `delay-game` (gamescope를 켰을 때만) | gamescope는 기본으로 vblank를 기다려 최대 1프레임 추가. 기본으로는 쓰지 않음(주사율에 묶이는 게임에서만 켜는 선택 사항) |
 | `WINEDEBUG=-all` | `etc/environment.d/90-delayos.conf` | Wine 전용 변수라 다른 앱에 영향 없음. 일부 게임의 핫패스에서 찍히던 fixme 로그 제거 |
-| PipeWire 퀀텀 256 (48 kHz에서 5.3 ms) | `delay-gamemode` (게이밍 모드, `audio_quantum=`로 조정/0이면 끔) | pipewire-pulse 게임은 10–40 ms 버퍼를 요청하고 그래프가 가장 큰 값을 따름. 게이밍 모드를 끄면 원래 값으로 복원 (VM에서 0→256→0 확인) |
+| PipeWire 퀀텀 상한 512 (48 kHz에서 10.7 ms) | `delay-gamemode` (게이밍 모드, `audio_quantum=`로 조정/0이면 끔) | `clock.max-quantum`만 512로 낮춤(강제 아님). pipewire-pulse 게임은 20–40 ms 버퍼를 요청해 그래프가 1024(21.3 ms)로 돌던 것이 512가 되고, 256·128을 직접 요청하는 PipeWire/JACK 게임은 그 값 그대로 돎. 예전의 `clock.force-quantum 256`은 브라우저·음성 채팅·블루투스까지 모두 5.3 ms로 묶고 PipeWire의 하한(VM 1024, 사용자가 pipewire.conf.d에 정한 값)도 무시했음: VM에서 pulse 프로그램 언더런이 15초당 256=197, 512=54–91, 1024=7–29회(가상 HDA 자체는 어느 값에서나 34회). 하한이 512보다 큰 PC(VM 포함)는 건드리지 않음. 끄면 원래 상한으로 복원. `audio_quantum=256`이면 상한 256 |
 | 마우스 가속 flat | `delay-gamemode` (`mouse_flat=0`으로 끔) | KWin D-Bus로 "adaptive"였던 마우스만 flat으로, 끄면 되돌림(VM에서 확인). raw input 게임은 원래 무관 |
 | NIC 인터럽트 병합 0, EEE 끔 | `delay-gamemode-root` + `ethtool` 패키지 | 수신 패킷을 rx-usecs(보통 20–100 µs, adaptive면 더)만큼 모았다가 인터럽트, EEE는 깨어날 때 16–30 µs. 이전 값을 저장했다가 정확히 복원. 지원하지 않는 드라이버(Wi-Fi, vmxnet3)는 건너뜀 |
 | irqbalance 일시 정지 | `delay-gamemode-root` | 10초마다의 재배치가 게임 중 GPU/USB/NIC 인터럽트를 다른 코어로 옮김(캐시 콜드, 긴 프레임). 게이밍 모드 동안 현재 배치 유지, 끄면 다시 시작 (VM에서 확인) |
@@ -104,7 +104,7 @@ NIC 인터럽트 같은 항목은 VM에서 측정 자체가 불가능합니다.
 | 일반 스레드 깨우기 (게임 스레드) | 수십 µs | scx_lavd(게이밍에서 `--performance`), 타이머 슬랙 1 ns(`delay-game`) | p99 766–784 µs | 위와 같음 |
 | 합성기 | 전체 화면 게임: 0 (직접 스캔아웃 + tearing) | `AllowTearing=true`, 즉시 표시(`delay-game`) | VM에는 직접 스캔아웃 없음 | 설정 확인 |
 | 스캔아웃 | 1 / 주사율 | VRR 자동(KWin 기본) | — | 하한 |
-| 오디오 출력 | 퀀텀 64–128 프레임(1.3–2.7 ms)에서 끊김 위험 | 게이밍 중 256 (5.3 ms) | 0 → 256 → 0 확인 | 안전한 값 |
+| 오디오 출력 | 퀀텀 64–128 프레임(1.3–2.7 ms)에서 끊김 위험 | 게이밍 중 상한 512 (10.7 ms, 더 낮게 요청한 프로그램은 그 값) | 2048 → 512 → 2048 확인, VM(하한 1024)은 그대로 둠 | 안전한 값. 실제 사운드 카드에서 256의 끊김 여부는 미확인 |
 
 `threadirqs` + xhci/usbhid IRQ 스레드에 SCHED_FIFO(rtirq 방식)는 넣지 않았습니다. 지금의 경로는 하드
 IRQ에서 바로 evdev까지 가고(스레드 전환 없음), 위 측정처럼 커널 → 읽기 구간이 이미 30 µs 안팎입니다.

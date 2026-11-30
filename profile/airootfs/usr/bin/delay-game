@@ -96,8 +96,9 @@ if [[ $gamescope == 1 && -z ${GAMESCOPE_WAYLAND_DISPLAY:-} ]] && command -v game
   fi
   # inside gamescope MangoHud runs as mangoapp (one overlay for the whole gamescope output)
   [[ $mangohud == 1 ]] && command -v mangoapp >/dev/null && gs+=(--mangoapp)
+  # split into words, but no file-name expansion: "-F fsr --sharpness *" must not become the files of the game folder
   # shellcheck disable=SC2206
-  [[ -n $gs_args ]] && gs+=($gs_args)
+  [[ -n $gs_args ]] && { set -f; gs+=($gs_args); set +f; }
   cmd=("${gs[@]}" -- "${cmd[@]}")
 elif [[ $mangohud == 1 ]] && command -v mangohud >/dev/null; then
   cmd=(mangohud "${cmd[@]}")

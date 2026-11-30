@@ -241,7 +241,7 @@ read-ahead, mq-deadline, 1 GiB 파일, 캐시 비우고 3회 번갈아(VM 디스
 
 ## 10. 오디오
 
-바꾼 것 없음: PipeWire 기본 퀀텀(실기기 1024, 게이밍 256), rtkit + `limits.d`(SCHED_FIFO/RR), 블루투스 코덱
+바꾼 것 없음: PipeWire 기본 퀀텀(실기기 1024, 게이밍 중 상한 512: latency.md), rtkit + `limits.d`(SCHED_FIFO/RR), 블루투스 코덱
 LDAC/aptX/LC3/AAC 설치. 퀀텀을 더 낮추는 것은 실제 사운드 카드에서 끊김을 재야 함(VM 사운드 카드는 유휴에도 xrun).
 
 ## 11. 패키지 빌드 플래그
@@ -281,6 +281,25 @@ VM, 3부팅씩 번갈아, 각 부팅의 중앙값(ms):
 0.1 ms로 줄이지 않은 이유: 남은 시간은 프로세스 실행 자체(VM에서 `env /bin/true` 한 번 0.9 ms)와 D-Bus 왕복입니다.
 `delay-game`을 C로 다시 쓰면 약 1 ms(bash 시작)를 아끼지만 게임마다 한 번이고, 바로 다음에 실행되는 `gamemoderun`
 자체가 셸 스크립트입니다. 게임 시작 훅은 GameMode가 비동기로 돌려 게임이 기다리지 않습니다.
+
+게이밍 모드 전환(상단바 버튼, Meta+G)과 `.exe` 열기, 2차 점검(2026-12-01, VM 4 vCPU, 옛 파일과 새 파일을 번갈아 8회, 중앙값):
+
+| 경로 | 전 | 후 | 무엇을 줄였나 |
+|---|---|---|---|
+| `delay-gamemode on` | 89 ms (81–103) | 79 ms (70–85) | 아래 |
+| `delay-gamemode off` | 77 ms (72–88) | 61 ms (57–72) | 아래 |
+| `sudo delay-gamemode-root on` / `off` (GameMode 훅도 같은 경로) | 54 / 40 ms | 44 / 35 ms | 아래 |
+| `delay-open FILE.exe` (실행기 exec 직전까지) | 5.3 ms | 4.0 ms | `basename`과 `env` 프로세스 두 개를 셸 내장으로 |
+
+- 남은 시간의 대부분은 `sudo` 자체(이 VM에서 `sudo -n true` 19–24 ms)와 도우미의 D-Bus 왕복입니다. `sudo`의 PAM 세션
+  (pam_systemd, pam_limits, pam_unix)은 이 도우미에만 끔(`Defaults!/usr/local/bin/delay-gamemode-root !pam_session`,
+  24 → 19 ms). 인증, sudoers 규칙, sudo의 COMMAND 로그는 그대로입니다.
+- 유닛 상태는 `systemctl is-active`(9 ms) 대신 `busctl … ListUnitsByNames` 한 번(3 ms). 유닛 정지/시작(`systemctl`,
+  9 ms)은 전환이 기다리지 않습니다(도우미의 잠금을 물고 뒤에서 끝나므로 다음 전환은 여전히 그 뒤에 실행).
+- 마우스 가속 프로필은 장치마다 나란히(입력 장치 8개에서 차례로 약 50 ms → 10 ms), 애니메이션 속도는
+  `kwriteconfig6`(Qt 프로그램, 26 ms) 대신 셸에서 kdeglobals를 고치고 KConfig 변경 신호를 직접 보냄,
+  `gaming.conf`는 awk 두 번 대신 셸에서 한 번, `pkill`은 뒤에서.
+- 줄이지 않은 것: `delay-game`(1.4 ms, bash 시작이 전부. 전후 2.0 ms로 같음)과 Android 첫 시작(13 s, Android 부팅 자체).
 
 ## 추가 수정: 설치 직후 점검 (ISO 스모크 테스트에서 넘어온 것)
 

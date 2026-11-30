@@ -1,1 +1,5 @@
 %wheel ALL=(root) NOPASSWD: /usr/local/bin/delay-gamemode-root on, /usr/local/bin/delay-gamemode-root off, /usr/local/bin/delay-gamemode-root game-start, /usr/local/bin/delay-gamemode-root game-end
+# No PAM session for this helper (pam_systemd, pam_limits, pam_unix "session opened" for a 20 ms root script
+# that needs none of them): 5 ms less at every gaming-mode switch and game start/end. Authentication, the
+# sudoers rule above and sudo's own log line (COMMAND=...) are unchanged.
+Defaults!/usr/local/bin/delay-gamemode-root !pam_session

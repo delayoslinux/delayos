@@ -28,6 +28,7 @@ SERVICES=(packagekit.service fwupd.service snapper-timeline.timer snapper-cleanu
 [[ -d $RUN ]] || mkdir -p "$RUN"     # a builtin test first: this runs at every game start and end
 # one change at a time: the GameMode hooks run in the background, and the toggle can come at any moment
 [[ ${1:-} == status ]] || { exec 9>"$RUN/lock"; flock 9; }
+trap '' HUP     # the unit jobs (svc_pause, svc_resume) may outlive the command that sudo waits for
 
 cur() { # current value of a sysfs file; selector files print "a [b] c"
   # read builtin, no cat/sed: boost_on reads two files per CPU policy (64 on a 32-thread CPU)
@@ -103,7 +104,8 @@ boost_on() {
   # coalescing) to save interrupts, and EEE adds its wake-up time (about 16 to 30 us at 1 Gb/s) to the
   # first packet after a quiet moment. Both are restored exactly ("ethtool -C/--set-eee" with the old
   # values). Drivers that cannot do it (Wi-Fi, virtual NICs) simply refuse; nothing else changes.
-  command -v ethtool >/dev/null && net_low &
+  local jobs=()
+  command -v ethtool >/dev/null && { net_low & jobs+=($!); }
 
   # ---- sched-ext: LAVD performance mode (all cores, no core compaction); Intel P/E cores and
   #      AMD preferred cores are ranked by the scheduler itself. In the background as well: the
@@ -111,8 +113,10 @@ boost_on() {
   if command -v scxctl >/dev/null; then
     { scxctl get > "$RUN/scx" 2>/dev/null || echo none > "$RUN/scx"
       scxctl switch -s lavd -m gaming >/dev/null 2>&1 || scxctl start -s lavd -m gaming >/dev/null 2>&1; } &
+    jobs+=($!)
   fi
-  wait
+  # its own jobs only: the units (svc_pause, started by the caller) finish on their own
+  (( ${#jobs[@]} )) && wait "${jobs[@]}"
 }
 
 net_low() { # the network part of boost_on (background job; its own file $RUN/net)
@@ -143,7 +147,7 @@ net_low() { # the network part of boost_on (background job; its own file $RUN/ne
 
 boost_off() {
   [[ -e $RUN/boost ]] || return 0
-  local f v prof name mode
+  local f v prof name mode jobs=()
   # governors first: EPP cannot be changed while the governor is "performance" (EBUSY). That holds
   # for power-profiles-daemon too: its intel_pstate driver only writes EPP, so switching it back
   # while the governor was still "performance" failed and left the profile at "performance".
@@ -163,9 +167,10 @@ boost_off() {
     else
       scxctl stop >/dev/null 2>&1 &       # no sched-ext scheduler was running before
     fi
+    jobs+=($!)
   fi
-  [[ -s $RUN/net ]] && net_restore &
-  wait
+  [[ -s $RUN/net ]] && { net_restore & jobs+=($!); }
+  (( ${#jobs[@]} )) && wait "${jobs[@]}"
   rm -f "$RUN/boost" "$SAVE" "$RUN/profile" "$RUN/scx" "$RUN/net"
 }
 
@@ -184,10 +189,19 @@ net_restore() {
 
 svc_pause() { # stop the background units that are running; once, for the toggle and games together
   [[ -e $RUN/services ]] && return 0
-  local i states active=()
-  # one systemctl for all the states (it prints one line per unit, in order), one for the stops
-  mapfile -t states < <(systemctl is-active "${SERVICES[@]}" 2>/dev/null)
-  for i in "${!SERVICES[@]}"; do [[ ${states[i]:-} == active ]] && active+=("${SERVICES[i]}"); done
+  local i states active=() r
+  # The states of all units in one D-Bus call (busctl: 3 ms; "systemctl is-active" was 9 ms of the 30 ms a
+  # game start spent here), one systemctl for the stops. The answer is a(ssssssouso): name, description, load
+  # state, active state, ... per unit; a unit's name is followed two strings later by its active state.
+  if r=$(busctl call org.freedesktop.systemd1 /org/freedesktop/systemd1 org.freedesktop.systemd1.Manager \
+           ListUnitsByNames as "${#SERVICES[@]}" "${SERVICES[@]}" 2>/dev/null) && [[ $r == 'a(ssssssouso) '* ]]; then
+    for i in "${SERVICES[@]}"; do
+      [[ $r =~ \"${i//./[.]}\"\ \"[^\"]*\"\ \"[^\"]*\"\ \"active\" ]] && active+=("$i")
+    done
+  else
+    mapfile -t states < <(systemctl is-active "${SERVICES[@]}" 2>/dev/null)
+    for i in "${!SERVICES[@]}"; do [[ ${states[i]:-} == active ]] && active+=("${SERVICES[i]}"); done
+  fi
   (( ${#active[@]} )) && printf '%s\n' "${active[@]}" > "$RUN/services" || : > "$RUN/services"
   (( ${#active[@]} )) && systemctl stop "${active[@]}" 2>/dev/null
   return 0
@@ -196,7 +210,13 @@ svc_resume() { # timers and irqbalance come back (one systemctl); packagekit and
   [[ -e $RUN/services ]] || return 0
   local s back=()
   while read -r s; do [[ $s == *.timer || $s == irqbalance.service ]] && back+=("$s"); done < "$RUN/services"
-  (( ${#back[@]} )) && systemctl start "${back[@]}" 2>/dev/null
+  # systemd refuses the sixth start of a unit within 10 s (StartLimitBurst): six quick presses of Meta+G, or a
+  # game that starts and ends six times in a row, left fstrim, the keyring and shadow timers and irqbalance
+  # "failed (start-limit-hit)" until the next boot, and the next pause no longer saw them as running.
+  if (( ${#back[@]} )) && ! systemctl start "${back[@]}" 2>/dev/null; then
+    systemctl reset-failed "${back[@]}" 2>/dev/null
+    systemctl start "${back[@]}" 2>/dev/null
+  fi
   rm -f "$RUN/services"
 }
 
@@ -217,22 +237,25 @@ game_running() {
 case "${1:-}" in
   on)
     : > "$RUN/toggle"
-    svc_pause &        # independent of the sysfs/D-Bus work below; joined by boost_on's wait
+    # The units are stopped (and started again below) side by side with the boost, and the helper does not
+    # wait for systemctl: the job keeps the lock (fd 9), so the next on/off/game hook still comes after it.
+    # The switch returns when the CPU, GPU and scheduler are set (was +10 ms of systemctl at each end).
+    # (SIGHUP is ignored from the top of this file on: with sudo's use_pty the job would get one at return.)
+    svc_pause &
     boost_on
-    wait
     # write back dirty pages now, so the game never waits on them; the switch itself does not wait for it
     sync </dev/null >/dev/null 2>&1 9>&- &   # without the lock fd
     ;;
   off)
     rm -f "$RUN/toggle"
-    game_running || { svc_resume & boost_off; wait; }
+    game_running || { svc_resume & boost_off; }
     ;;
   # A game started with GameMode (delay-game, gamemoderun) pauses the same background work as the
   # toggle: before, only the top-bar button did, so a game started without it could meet fstrim, a
   # snapshot or updatedb. gamemoded runs these hooks in the background, so the game does not wait.
   # the gamemoded of the user who ran sudo (the hook's caller); one pgrep, the hook runs in the background
-  game-start) pgrep -o -u "${SUDO_UID:-0}" -x gamemoded > "$RUN/game" 2>/dev/null; svc_pause & boost_on; wait ;;
-  game-end)   rm -f "$RUN/game"; [[ -e $RUN/toggle ]] || { svc_resume & boost_off; wait; } ;;
+  game-start) pgrep -o -u "${SUDO_UID:-0}" -x gamemoded > "$RUN/game" 2>/dev/null; svc_pause & boost_on ;;
+  game-end)   rm -f "$RUN/game"; [[ -e $RUN/toggle ]] || { svc_resume & boost_off; } ;;
   status)
     echo "toggle: $([[ -e $RUN/toggle ]] && echo on || echo off)   game: $([[ -e $RUN/game ]] && echo on || echo off)   boost: $([[ -e $RUN/boost ]] && echo on || echo off)"
     [[ -s $SAVE ]] && { echo "restored on off:"; sed 's/^/  /' "$SAVE"; }

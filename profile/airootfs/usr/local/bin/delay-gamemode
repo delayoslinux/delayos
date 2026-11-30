@@ -72,7 +72,7 @@ anim_off() {
   # also outside $XDG_RUNTIME_DIR: a session that ends while gaming (crash, power cut) must not leave
   # the desktop without animations for good; `status` (asked by the top-bar pill at login) puts it back
   mkdir -p "${ANIMSAVE%/*}" && echo "${v:-default}" > "$ANIMSAVE"
-  kwriteconfig6 --notify --file kdeglobals --group KDE --key AnimationDurationFactor 0 >/dev/null 2>&1
+  kde_anim_write 0 || kwriteconfig6 --notify --file kdeglobals --group KDE --key AnimationDurationFactor 0 >/dev/null 2>&1
 }
 anim_restore() { # $1 = saved state
   local v; v=$(sed -n 's/^anim=//p' <<<"$1")
@@ -82,35 +82,78 @@ anim_restore() { # $1 = saved state
   [[ $(anim_get) == 0 ]] || return 0
   if [[ $v == default ]]; then
     # The user had no own value: take the line out again, so the DelayOS default (/etc/xdg) applies.
-    # (kwriteconfig6 --delete writes "AnimationDurationFactor[$d]", which hides that default and leaves
-    # KDE's built-in 1.0: four times slower than before gaming mode.) KConfig's change notice by hand.
-    local f="${XDG_CONFIG_HOME:-$HOME/.config}/kdeglobals"
-    sed -i '/^\[KDE\]$/,/^\[/{/^AnimationDurationFactor\(\[[^]]*\]\)\?=/d; /^AnimationDurationFactor\[\$d\]$/d}' "$f"
-    local k=AnimationDurationFactor
-    # shellcheck disable=SC2046
-    busctl --user emit /kdeglobals org.kde.kconfig.notify ConfigChanged 'a{saay}' 1 KDE 1 ${#k} \
-      $(printf %s "$k" | od -An -tu1) >/dev/null 2>&1
+    kde_anim_write ''
   else
-    kwriteconfig6 --notify --file kdeglobals --group KDE --key AnimationDurationFactor "$v" >/dev/null 2>&1
+    kde_anim_write "$v" || kwriteconfig6 --notify --file kdeglobals --group KDE --key AnimationDurationFactor "$v" >/dev/null 2>&1
   fi
 }
 
-# gaming.conf key, last line wins (audio_quantum=, mouse_flat=)
-opt() { [[ -r $OPTS ]] && awk -F= -v k="$1" '{ sub(/\r$/, "") } $1 == k { v = $2 } END { print v }' "$OPTS"; }
+# gaming.conf key, last line wins (audio_quantum=, mouse_flat=). Read in the shell, once (was one awk per key).
+declare -A CONF=(); CONF_READ=0
+opt() {
+  if (( ! CONF_READ )); then
+    CONF_READ=1
+    local k v
+    [[ -r $OPTS ]] && while IFS='=' read -r k v || [[ -n $k ]]; do [[ -n $k ]] && CONF[$k]=${v%$'\r'}; done < "$OPTS"
+  fi
+  REPLY=${CONF[$1]:-}
+}
 
-# Audio: PipeWire's graph quantum while gaming (docs/latency.md). Games through pipewire-pulse ask for
-# 10 to 40 ms buffers and the graph follows the largest request; 256 frames at 48 kHz is 5.3 ms of
-# output latency. gaming.conf audio_quantum=0 leaves PipeWire alone, another value replaces 256.
+# kdeglobals [KDE] AnimationDurationFactor = $1, or the user's own entry taken out when $1 is empty; then
+# KConfig's change notice by hand. In the shell: kwriteconfig6 is a Qt program (26 ms in the test VM, the
+# second largest part of a switch after sudo), and its --delete writes "AnimationDurationFactor[$d]", which
+# hides the DelayOS default in /etc/xdg and leaves KDE's built-in 1.0 (four times slower than before).
+kde_anim_write() {
+  local f="${XDG_CONFIG_HOME:-$HOME/.config}/kdeglobals" k=AnimationDurationFactor line in_kde=0 put=0 out=()
+  [[ -z $1 && ! -e $f ]] && return 0
+  if [[ -e $f ]]; then
+    [[ -r $f && -w $f ]] || return 1
+    while IFS= read -r line || [[ -n $line ]]; do
+      if [[ $line == "["* ]]; then
+        if (( in_kde && ! put )) && [[ -n $1 ]]; then out+=("$k=$1"); put=1; fi
+        in_kde=0; [[ $line == "[KDE]" ]] && in_kde=1
+      elif (( in_kde )) && [[ $line == "$k="* || $line == "${k}["*"]="* || $line == "${k}[\$d]" ]]; then
+        if [[ -n $1 ]] && (( ! put )); then out+=("$k=$1"); put=1; fi
+        continue
+      fi
+      out+=("$line")
+    done < "$f"
+  fi
+  if [[ -n $1 ]] && (( ! put )); then (( in_kde )) || out+=("[KDE]"); out+=("$k=$1"); fi
+  mkdir -p "${f%/*}" && printf '%s\n' "${out[@]}" > "$f.delay-new" && mv -f "$f.delay-new" "$f" || return 1
+  local i bytes=()
+  for (( i = 0; i < ${#k}; i++ )); do printf -v line %d "'${k:i:1}"; bytes+=("$line"); done
+  busctl --user emit /kdeglobals org.kde.kconfig.notify ConfigChanged 'a{saay}' 1 KDE 1 ${#k} "${bytes[@]}" >/dev/null 2>&1
+}
+
+# Audio: PipeWire's graph quantum while gaming (docs/latency.md). The graph runs at the smallest buffer
+# any playing program asks for, but never above clock.max-quantum (2048 frames = 42.7 ms at 48 kHz); games
+# through pipewire-pulse ask for 20 to 40 ms and get 1024 frames (21.3 ms). While gaming the ceiling is 512
+# frames (10.7 ms): every program still gets what it asked for when that is less (a native PipeWire/JACK
+# game asking for 256 or 128 runs at that), nobody is pushed below 512.
+# It was clock.force-quantum 256 before: that pins every program (browser, voice chat, Bluetooth) to 5.3 ms
+# wake-ups whatever it asked for, and overrides PipeWire's own floor (1024 in a virtual machine, where 256
+# counted about 50 buffer underruns a second for a pulse program; a floor set in pipewire.conf.d on a PC
+# whose sound device needs it). A floor above our ceiling means: leave this PC's audio alone.
+# gaming.conf audio_quantum=0 leaves PipeWire alone, another value replaces 512 (256 = 5.3 ms).
 pw_quantum_low() {
   command -v pw-metadata >/dev/null || return 0
-  local q; q=$(opt audio_quantum); q=${q:-256}
+  local q; opt audio_quantum; q=${REPLY:-512}
   [[ $q =~ ^[0-9]+$ ]] && (( q > 0 )) || return 0
-  local cur; cur=$(pw-metadata -n settings 0 clock.force-quantum 2>/dev/null | sed -n "s/.*key:'clock.force-quantum' value:'\([0-9]*\)'.*/\1/p" | head -n1)
-  echo "quantum=${cur:-0}" >> "$STATE"
-  pw-metadata -n settings 0 clock.force-quantum "$q" >/dev/null 2>&1
+  local md min='' max=''
+  md=$(pw-metadata -n settings 0 2>/dev/null) || return 0
+  [[ $md =~ key:\'clock\.min-quantum\'\ value:\'([0-9]+)\' ]] && min=${BASH_REMATCH[1]}
+  [[ $md =~ key:\'clock\.max-quantum\'\ value:\'([0-9]+)\' ]] && max=${BASH_REMATCH[1]}
+  [[ -n $max ]] || return 0
+  (( ${min:-0} > q || max <= q )) && return 0
+  echo "maxquantum=$max" >> "$STATE"
+  pw-metadata -n settings 0 clock.max-quantum "$q" >/dev/null 2>&1
 }
 pw_quantum_restore() { # $1 = saved state
-  local q; q=$(sed -n 's/^quantum=//p' <<<"$1")
+  local q; q=$(sed -n 's/^maxquantum=//p' <<<"$1")
+  [[ -n $q ]] && pw-metadata -n settings 0 clock.max-quantum "$q" >/dev/null 2>&1
+  # a state file written by the version before (forced quantum), still on when the update came
+  q=$(sed -n 's/^quantum=//p' <<<"$1")
   [[ -n $q ]] && pw-metadata -n settings 0 clock.force-quantum "$q" >/dev/null 2>&1
   return 0
 }
@@ -120,22 +163,32 @@ pw_quantum_restore() { # $1 = saved state
 # only those come back. gaming.conf mouse_flat=0 turns this off.
 KWIN_IN=(org.kde.KWin /org/kde/KWin/InputDevice)
 mouse_flat() {
-  [[ $(opt mouse_flat) == 0 ]] && return 0
-  local devs d
+  opt mouse_flat; [[ $REPLY == 0 ]] && return 0
+  local devs d w
   devs=$(busctl --user get-property "${KWIN_IN[@]}" org.kde.KWin.InputDeviceManager devicesSysNames 2>/dev/null) || return 0
-  for d in $(grep -o '"event[0-9]*"' <<<"$devs" | tr -d '"'); do
-    local p="${KWIN_IN[1]}/$d" r
-    r=$(busctl --user get-property org.kde.KWin "$p" org.kde.KWin.InputDevice pointer touchpad supportsPointerAccelerationProfileFlat pointerAccelerationProfileFlat 2>/dev/null) || continue
-    [[ $(tr '\n' ' ' <<<"$r") == "b true b false b true b false " ]] || continue
-    busctl --user set-property org.kde.KWin "$p" org.kde.KWin.InputDevice pointerAccelerationProfileFlat b true 2>/dev/null \
-      && echo "flat=$d" >> "$STATE"
+  # every device side by side (two D-Bus calls each; one after the other they were 50 ms on a PC with eight
+  # input devices, the longest part of the switch). $devs is: as N "event0" "event1" ...
+  for w in $devs; do
+    [[ $w == '"event'*'"' ]] || continue
+    d=${w//\"/}
+    {
+      local p="${KWIN_IN[1]}/$d" r
+      r=$(busctl --user get-property org.kde.KWin "$p" org.kde.KWin.InputDevice pointer touchpad supportsPointerAccelerationProfileFlat pointerAccelerationProfileFlat 2>/dev/null) &&
+        [[ ${r//$'\n'/ } == "b true b false b true b false" ]] &&
+        busctl --user set-property org.kde.KWin "$p" org.kde.KWin.InputDevice pointerAccelerationProfileFlat b true 2>/dev/null &&
+        echo "flat=$d" >> "$STATE"
+    } &
   done
+  wait
 }
 mouse_restore() { # $1 = saved state
   local d
-  for d in $(sed -n 's/^flat=//p' <<<"$1"); do
-    busctl --user set-property org.kde.KWin "${KWIN_IN[1]}/$d" org.kde.KWin.InputDevice pointerAccelerationProfileFlat b false 2>/dev/null
-  done
+  local l
+  while IFS= read -r l; do
+    [[ $l == flat=event* ]] || continue
+    busctl --user set-property org.kde.KWin "${KWIN_IN[1]}/${l#flat=}" org.kde.KWin.InputDevice pointerAccelerationProfileFlat b false 2>/dev/null &
+  done <<<"$1"
+  wait
   return 0
 }
 
@@ -169,7 +222,7 @@ on() {
   baloo_pause &
   pw_quantum_low &
   mouse_flat &
-  pkill -STOP -x DiscoverNotifier 2>/dev/null
+  pkill -STOP -x DiscoverNotifier 2>/dev/null &
   wait
   notify-send -a "게이밍" -i input-gaming "게이밍 모드 켜짐" "CPU와 GPU를 최고 성능으로 두고, 화면 효과와 백그라운드 작업을 잠시 멈췄어요." >/dev/null 2>&1 9>&- &
 }
@@ -192,7 +245,7 @@ off() {
   anim_restore "$saved" &
   pw_quantum_restore "$saved" &
   mouse_restore "$saved" &
-  pkill -CONT -x DiscoverNotifier 2>/dev/null
+  pkill -CONT -x DiscoverNotifier 2>/dev/null &
   wait
   notify-send -a "게이밍" -i input-gaming "게이밍 모드 꺼짐" "전원 모드와 화면 효과를 원래대로 되돌렸어요." >/dev/null 2>&1 9>&- &
 }
@@ -227,6 +280,13 @@ case "${1:-toggle}" in
     if [[ -e $STATE ]]; then echo on
     else
       echo off
+      # The clean-up below only when no switch is running, and it keeps the switch lock while it works (the
+      # background jobs inherit fd 9). The pill asks for the status right after every switch: asked during
+      # "off" it saw the root helper's flag still there and queued a second "root off"; when that one got the
+      # root lock after the "root on" of a quick next press, the pill said 켜짐 with the boost, the paused
+      # timers and irqbalance back to normal. It also ran a second anim_restore next to the one of "off".
+      exec 9>"$STATE.lock"; flock -n 9 || exit 0
+      [[ -e $STATE ]] && exit 0
       [[ -e $ANIMSAVE ]] && anim_restore "anim=$(cat "$ANIMSAVE")" </dev/null >/dev/null 2>&1 &
       # The session ended while gaming mode was on (log out, crash): $XDG_RUNTIME_DIR went with it, but the
       # root helper still holds the boost and the paused timers. The pill asks for the status at login.
