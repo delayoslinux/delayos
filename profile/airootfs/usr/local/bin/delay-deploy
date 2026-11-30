@@ -255,7 +255,9 @@ install_re_loader() { # $1 ESP device  $2 ESP mount point inside ROOT
   local re cfg out=$2/EFI/DelayOS/recovery.efi disk n
   re=$(re_find "$ROOT") || return 0
   [[ -x $ROOT/usr/bin/grub-mkstandalone ]] || return 0
-  cfg=$ROOT/tmp/delay-re-grub.cfg
+  # not a fixed name in /tmp (world-writable): a file planted there by a user is not overwritten by root
+  # (fs.protected_regular), and grub-mkstandalone would then have put THAT file into the recovery loader
+  cfg=$(mktemp "$ROOT/tmp/delay-re-grub.XXXXXX") || return 0
   cat > "$cfg" <<EOF
 set timeout=0
 search --no-floppy --fs-uuid --set=root $(uuid_of "$re")
@@ -267,7 +269,7 @@ boot
 EOF
   if in_root grub-mkstandalone -O x86_64-efi -o "$out" --locales= --fonts= --themes= \
        --modules="part_gpt part_msdos ext2 search search_fs_uuid search_label linux normal echo all_video" \
-       "boot/grub/grub.cfg=/tmp/delay-re-grub.cfg" >/dev/null 2>&1; then
+       "boot/grub/grub.cfg=/tmp/${cfg##*/}" >/dev/null 2>&1; then
     note "복구 환경 전용 부트로더(EFI/DelayOS/recovery.efi)를 설치했습니다"
     if (( BOOT_NVRAM )) && have efibootmgr && ! efibootmgr 2>/dev/null | grep -q '^Boot[0-9A-Fa-f]\{4\}\*\? DelayOS Recovery'; then
       disk=$(disk_of "$1"); n=$(partn_of "$1")

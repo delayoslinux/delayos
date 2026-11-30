@@ -463,10 +463,14 @@ repair_db() {
 TMPDB=""
 sync_tmpdb() {
   [[ -n $TMPDB ]] && return 0
-  TMPDB=/var/tmp/delay-sysfiles-db.$$
-  mkdir -p "$(hostpath "$TMPDB")" && ln -sfn /var/lib/pacman/local "$(hostpath "$TMPDB")/local" || return 1
+  # mktemp, not a name with the process number: /var/tmp is world-writable, and a directory made there
+  # beforehand by a user would have become the database directory of a root pacman. Mode 755: pacman
+  # downloads as its own user (DownloadUser) and must get into the directory.
+  local d; d=$(mktemp -d "$(hostpath /var/tmp)/delay-sysfiles-db.XXXXXX") && chmod 755 "$d" || return 1
+  TMPDB=/var/tmp/${d##*/}
+  ln -sfn /var/lib/pacman/local "$d/local" || { rm -rf "$d"; TMPDB=""; return 1; }
   say "   $(t '저장소 목록을 내려받는 중…' 'Downloading the repository lists…')" >&2
-  pm --dbpath "$TMPDB" -Sy "${PMOPT[@]}" >/dev/null 2>&1 || { TMPDB=""; return 1; }
+  pm --dbpath "$TMPDB" -Sy "${PMOPT[@]}" >/dev/null 2>&1 || { rm -rf "$d"; TMPDB=""; return 1; }
 }
 cleanup_tmpdb() { [[ -n $TMPDB ]] && rm -rf "$(hostpath "$TMPDB")"; TMPDB=""; }
 FETCHED=""
