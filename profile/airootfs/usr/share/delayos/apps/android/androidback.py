@@ -1,96 +1,63 @@
-"""Android apps (Waydroid) backend for delay-android-apps and delay-gamecontrols."""
+"""Android apps (Waydroid) backend for delay-android-apps and delay-gamecontrols.
+
+The lists and the state are read from files (no Android process, so opening the window starts nothing); starting
+Android, launching and installing go through androidctl (the same code as /usr/bin/delay-android-app): the container
+and the session start with the first app and stop when its last window is closed.
+"""
 import glob
 import json
 import os
-import re
-import time
 
-from syskit import sh, out, have as have_bin
+import androidctl
+from syskit import sh
 
-ICON_DIR = os.path.expanduser("~/.local/share/waydroid/data/icons")
 LAYOUT_DIR = os.path.expanduser("~/.config/delayos/gamecontrols")
 GC_FILE = os.path.expanduser("~/.config/delayos/gamecontrols.json")
 
 
 def status():
-    have = have_bin("waydroid")       # PATH looked up in-process (was a shell process)
-    imgs = os.path.isdir("/var/lib/waydroid/images") and bool(os.listdir("/var/lib/waydroid/images"))
-    # `waydroid status` (a Python program, 1 to 2 s) only prints "not initialized" until `waydroid init` wrote its
-    # configuration: no session can run then, and the answer is the same without starting it
-    st = out(["waydroid", "status"], 8) if have and os.path.exists("/var/lib/waydroid/waydroid.cfg") else ""
-    session = re.search(r"Session:\s*(\w+)", st)
-    container = re.search(r"Container:\s*(\w+)", st)
-    return {"installed": have, "initialized": imgs,
-            "session": session.group(1) if session else "STOPPED",
-            "container": container.group(1) if container else "STOPPED",
-            "running": bool(session and session.group(1) == "RUNNING")}
+    s = androidctl.state()
+    return {"installed": s["installed"], "initialized": s["initialized"], "running": s["session"], "container": s["container"],
+            "keepRunning": bool(androidctl.config().get("keepRunning")),
+            "fdroid": os.path.exists(os.path.join(androidctl.APPS, "waydroid.%s.desktop" % androidctl.FDROID_PKG))}
 
 
 def apps():
-    o = out(["waydroid", "app", "list"], 20)
-    res, cur = [], {}
-    for line in o.splitlines() + [""]:
-        if line.startswith("Name:"):
-            if cur.get("pkg"):
-                res.append(cur)
-            cur = {"name": line.split(":", 1)[1].strip()}
-        elif line.startswith("packageName:"):
-            cur["pkg"] = line.split(":", 1)[1].strip()
-        elif line.startswith("categories:"):
-            cur["cats"] = line.split(":", 1)[1].strip()
-    if cur.get("pkg"):
-        res.append(cur)
-    hidden = ("com.android.settings", "com.android.documentsui", "org.lineageos.jelly", "com.android.camera2",
-              "com.android.contacts", "com.android.deskclock", "com.android.gallery3d", "org.lineageos.etar",
-              "org.lineageos.recorder", "com.android.calculator2", "org.lineageos.eleven", "com.android.inputmethod.latin")
+    res = androidctl.apps()
     for a in res:
-        ic = os.path.join(ICON_DIR, a["pkg"] + ".png")
-        a["icon"] = ic if os.path.exists(ic) else "android"
-        a["system"] = a["pkg"] in hidden
         a["layout"] = os.path.exists(os.path.join(LAYOUT_DIR, a["pkg"] + ".json"))
-    res.sort(key=lambda a: (a["system"], a["name"].lower()))
     return res
 
 
-def ensure_session():
-    s = status()
-    if s["running"]:
-        return True
-    os.system("waydroid session start >/dev/null 2>&1 &")
-    for _ in range(60):
-        time.sleep(1)
-        if status()["running"]:
-            return True
-    return False
-
-
 def launch(pkg):
-    ok = ensure_session()
-    sh(["waydroid", "app", "launch", pkg], 30)
-    return {"ok": ok}
+    """Starts Android when it is not running (the window shows a spinner on the app meanwhile)."""
+    rc, _ = sh([androidctl.CLI, "launch", pkg], 200)
+    return {"ok": rc == 0}
 
 
 def full_ui():
-    os.system("waydroid show-full-ui >/dev/null 2>&1 &")
+    os.system(androidctl.CLI + " full-ui >/dev/null 2>&1 &")
     return {"ok": True}
 
 
-def install_apk(path):
-    ensure_session()
-    rc, o = sh(["waydroid", "app", "install", path], 300)
-    return {"ok": rc == 0, "msg": o.strip()[-200:]}
+def stop():
+    rc, _ = sh([androidctl.CLI, "stop"], 90)
+    return {"ok": rc == 0}
+
+
+def keep_running(on):
+    androidctl.set_config("keepRunning", bool(on))
+    return {"ok": True}
 
 
 def uninstall(pkg):
-    rc, _ = sh(["waydroid", "app", "remove", pkg], 120)
+    rc, _ = sh([androidctl.CLI, "remove", pkg], 150)
     return {"ok": rc == 0}
 
 
 def post_init():
-    """Per-user props after `waydroid init` (multi-window: every Android app gets its own desktop window)."""
-    for k, v in (("persist.waydroid.multi_windows", "true"), ("persist.waydroid.cursor_on_subsurface", "true"),
-                 ("persist.waydroid.width_padding", "0")):
-        sh(["waydroid", "prop", "set", k, v], 20)
+    """After `waydroid init`: nothing to start (properties are set with the first app), only the entries."""
+    androidctl.sync_entries()
     return {"ok": True}
 
 

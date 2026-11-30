@@ -1,0 +1,17 @@
+#!/bin/bash
+# Run by waydroid-container.service before it starts (root). Waydroid takes the GBM + Mesa graphics path whenever a
+# render node exists, but Android's Mesa only has the drivers of real GPUs: on a virtual GPU (vmwgfx, vboxvideo)
+# or with NVIDIA's proprietary driver every Android system process crashes in a loop and no window ever appears.
+# There Android renders in software (SwiftShader); on a supported GPU it uses the GPU.
+p=/var/lib/waydroid/waydroid_base.prop
+[ -f "$p" ] || exit 0
+drv=""
+for n in /sys/class/drm/renderD*; do
+  [ -e "$n/device/driver" ] && { drv=$(basename "$(readlink -f "$n/device/driver")"); break; }
+done
+case "$drv" in
+  amdgpu|radeon|i915|xe|nouveau|msm|panfrost|virtio_gpu) gr=gbm; egl=mesa ;;
+  *) gr=default; egl=swiftshader ;;
+esac
+sed -i -e "s/^ro.hardware.gralloc=.*/ro.hardware.gralloc=$gr/" -e "s/^ro.hardware.egl=.*/ro.hardware.egl=$egl/" "$p"
+exit 0

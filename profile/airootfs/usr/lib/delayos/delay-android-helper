@@ -1,0 +1,23 @@
+#!/bin/bash
+# Root part of the Android (Waydroid) support, run through pkexec (org.delayos.android.policy).
+#   init       download the Android image (LineageOS, no Google apps; apps come from F-Droid) -- about 450 MB, once
+#   uninit     remove the downloaded Android system and its data of every user (frees about 2 to 3 GB)
+# The container is never enabled at boot: delay-android-app starts it with the first Android app and stops it
+# with the last window (docs/android-linux-apps.md).
+set -u
+case "${1:-}" in
+  init)
+    command -v waydroid >/dev/null || { echo "waydroid is not installed" >&2; exit 3; }
+    waydroid init -s VANILLA -f || exit $?
+    systemctl disable waydroid-container.service >/dev/null 2>&1
+    exit 0
+    ;;
+  uninit)
+    systemctl stop waydroid-container.service >/dev/null 2>&1
+    systemctl disable waydroid-container.service >/dev/null 2>&1
+    waydroid session stop >/dev/null 2>&1
+    rm -rf /var/lib/waydroid/images /var/lib/waydroid/overlay /var/lib/waydroid/overlay_rw /var/lib/waydroid/overlay_work /var/lib/waydroid/waydroid.cfg /var/lib/waydroid/waydroid_base.prop
+    exit 0
+    ;;
+  *) echo "usage: delay-android-helper init|uninit" >&2; exit 2 ;;
+esac

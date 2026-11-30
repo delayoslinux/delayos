@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- DelayOS Android (Waydroid): pkexec /usr/lib/delayos/delay-android-helper init|uninit. One action per command (see
+     org.delayos.syshelper.policy for why argv1 is always given). -->
+<policyconfig>
+  <vendor>DelayOS</vendor>
+  <action id="org.delayos.android.init">
+    <description>Set up Android app support</description>
+    <description xml:lang="ko">Android 앱 지원 설정</description>
+    <message>Authentication is required to set up Android app support</message>
+    <message xml:lang="ko">Android 앱 지원을 설정하려면 인증이 필요합니다</message>
+    <icon_name>applications-other</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/delayos/delay-android-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">init</annotate>
+  </action>
+  <action id="org.delayos.android.uninit">
+    <description>Remove Android app support data</description>
+    <description xml:lang="ko">Android 앱 지원 데이터 삭제</description>
+    <message>Authentication is required to remove the Android system</message>
+    <message xml:lang="ko">Android 시스템을 삭제하려면 인증이 필요합니다</message>
+    <icon_name>edit-delete</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/delayos/delay-android-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">uninit</annotate>
+  </action>
+</policyconfig>

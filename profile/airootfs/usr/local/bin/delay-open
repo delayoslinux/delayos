@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # delay-open: double-click any app file and it just runs.
 #   .exe/.msi/.bat  -> Windows Engine (WinBoat VM if set up, else Wine/Proton prefix)
-#   .apk            -> Android layer (Waydroid)
-#   .deb/.rpm       -> Debian/Fedora container (distrobox), exported to the Start menu
+#   .apk            -> Android layer (Waydroid, on demand: delay-android-app install)
+#   .deb/.rpm       -> Debian/Fedora container (distrobox), exported to the Start menu (delay-linuxapp install-file)
 #   .dmg/.pkg/.app  -> "Mac 앱" (delay-macapps: Linux / Windows / web version; Mac apps do not run on Linux)
 #   .AppImage       -> run directly
 set -u
@@ -36,29 +36,19 @@ case "${f,,}" in
       *)     exec gamemoderun wine "$f" ;;
     esac
     ;;
-  *.apk|*.xapk)
-    note "Android apps" android "Installing $name..." "It will appear in Start when it's ready."
-    if ! waydroid status 2>/dev/null | grep -q "RUNNING"; then
-      waydroid session start >/dev/null 2>&1 &
-      for _ in $(seq 60); do waydroid status 2>/dev/null | grep -q "RUNNING" && break; sleep 1; done
-    fi
-    waydroid app install "$f" && note "Android apps" android "$name is ready" "Open it from Start."
+  *.apk)
+    # Android on demand: the container and the session start for the install and stop again when no Android window is open
+    exec delay-android-app install "$f"
     ;;
   *.deb)
-    note "Linux apps" debian-logo "Installing $name..." "Using a Debian container"
-    distrobox list 2>/dev/null | grep -q delay-debian || distrobox create -Y -n delay-debian -i debian:stable
-    distrobox enter delay-debian -- sudo apt-get install -y "$f"
-    pkg=$(dpkg-deb -f "$f" Package 2>/dev/null || basename "$f" .deb)
-    distrobox enter delay-debian -- distrobox-export --app "$pkg" 2>/dev/null
-    note "Linux apps" debian-logo "$pkg is ready" "Open it from Start."
+    note "Linux 앱" debian-logo "$name 설치 중..." "Debian 컨테이너에 설치합니다. 처음에는 몇 분 걸릴 수 있습니다."
+    if delay-linuxapp install-file "$f" debian | tail -1 | grep -q "마쳤"; then note "Linux 앱" debian-logo "$name 설치를 마쳤습니다" "시작 메뉴에서 열 수 있습니다."
+    else note "Linux 앱" dialog-error "$name 설치하지 못했습니다" "DelayOS Store의 다른 리눅스 앱에서 다시 시도하세요."; fi
     ;;
   *.rpm)
-    note "Linux apps" fedora-logo "Installing $name..." "Using a Fedora container"
-    distrobox list 2>/dev/null | grep -q delay-fedora || distrobox create -Y -n delay-fedora -i fedora:latest
-    distrobox enter delay-fedora -- sudo dnf install -y "$f"
-    pkg=$(rpm -qp --qf '%{NAME}' "$f" 2>/dev/null || basename "$f" .rpm)
-    distrobox enter delay-fedora -- distrobox-export --app "$pkg" 2>/dev/null
-    note "Linux apps" fedora-logo "$pkg is ready" "Open it from Start."
+    note "Linux 앱" fedora-logo "$name 설치 중..." "Fedora 컨테이너에 설치합니다. 처음에는 몇 분 걸릴 수 있습니다."
+    if delay-linuxapp install-file "$f" | tail -1 | grep -q "마쳤"; then note "Linux 앱" fedora-logo "$name 설치를 마쳤습니다" "시작 메뉴에서 열 수 있습니다."
+    else note "Linux 앱" dialog-error "$name 설치하지 못했습니다" "DelayOS Store의 다른 리눅스 앱에서 다시 시도하세요."; fi
     ;;
   *.dmg|*.pkg|*.mpkg|*.app|*.app/)
     # Mac files are never run: "Mac 앱" finds the Linux, Windows or web version (docs/mac-apps.md)

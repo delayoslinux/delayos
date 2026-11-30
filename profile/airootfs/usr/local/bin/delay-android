@@ -1,13 +1,10 @@
 #!/usr/bin/env bash
-# First run: download the Android image (with Google Play) and start in
-# multi-window mode so every Android app gets its own desktop window.
+# Command line entry of the Android layer: sets Android up on first use (no Google apps; F-Droid is the store),
+# then shows the full Android screen. Android apps themselves start from their Start-menu entries
+# (delay-android-app launch PKG): one window each, Android stops with the last window.
 set -u
-if [[ ! -d /var/lib/waydroid/images ]] || [[ -z "$(ls -A /var/lib/waydroid/images 2>/dev/null)" ]]; then
-  notify-send -a "Android 앱" -i delayos-android "Android 앱 준비 중" "Android를 내려받고 있습니다(약 900MB). 처음 한 번만 합니다." 2>/dev/null
-  pkexec sh -c 'waydroid init -s GAPPS -f && systemctl enable --now waydroid-container.service' || exit 1
-  waydroid prop set persist.waydroid.multi_windows true
-  waydroid prop set persist.waydroid.cursor_on_subsurface true
-  waydroid prop set persist.waydroid.width_padding 0
+if [[ ! -s /var/lib/waydroid/images/system.img ]]; then
+  notify-send -a "Android 앱" -i delayos-android "Android 준비 중" "Android를 내려받고 있습니다(약 450MB). 처음 한 번만 합니다." 2>/dev/null
+  pkexec /usr/lib/delayos/delay-android-helper init || exit 1
 fi
-systemctl is-active --quiet waydroid-container.service || pkexec systemctl start waydroid-container.service
-exec waydroid show-full-ui
+exec delay-android-app full-ui

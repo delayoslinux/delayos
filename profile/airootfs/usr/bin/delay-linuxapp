@@ -1,0 +1,21 @@
+#!/bin/bash
+# DelayOS "다른 리눅스 앱": Debian, Ubuntu and Fedora apps in a Distrobox container (Podman).
+#   delay-linuxapp install DISTRO PKG | install-file FILE.deb|.rpm | remove DISTRO PKG | list | usage | search DISTRO TEXT
+# Exported Start-menu entries run "delay-linuxapp run BOX COMMAND...": that part is plain bash (3 MB while the app
+# runs) and stops the container when the last app of it has been closed. Everything else is Python (standard library
+# only): usr/share/delayos/apps/store/linuxapps.py, docs/android-linux-apps.md
+if [[ ${1:-} == run && $# -ge 3 ]]; then
+  box=$2; shift 2
+  d=${XDG_RUNTIME_DIR:-/tmp}/delay-linuxapp/$box
+  mkdir -p "$d"; : > "$d/$$"           # one marker per running app of this box
+  "$@"; rc=$?
+  rm -f "$d/$$"
+  sleep 1.5
+  busy=
+  for f in "$d"/*; do [[ -e $f ]] && kill -0 "${f##*/}" 2>/dev/null && busy=1 && break; done
+  # a terminal session in the container (distrobox enter BOX) keeps it too
+  [[ -z $busy ]] && pgrep -f "^[^ ]*sh [^ ]*/distrobox(-enter)? .*$box" >/dev/null && busy=1
+  [[ -z $busy ]] && podman stop -t 1 "$box" >/dev/null 2>&1
+  exit $rc
+fi
+exec /usr/bin/python3 -I -c 'import sys; sys.path[:0] = ["/usr/share/delayos/apps/store"]; import linuxapps; sys.exit(linuxapps.main(sys.argv[1:]))' "$@"

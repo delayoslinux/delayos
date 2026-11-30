@@ -1,0 +1,627 @@
+"""On-demand Android (Waydroid) for DelayOS: nothing runs until an Android app is opened.
+
+Used by /usr/bin/delay-android-app (desktop entries, .apk double-click, F-Droid) and by androidback.py (the
+"Android 앱" window). Standard library only: no Qt, no D-Bus bindings.
+
+Life cycle (docs/android-linux-apps.md)
+  idle        no container, no session, no process: 0 MB. The Android apps keep their desktop entries
+              (~/.local/share/applications/waydroid.<package>.desktop, written by Waydroid and then
+              rewritten by sync_entries()), so the Start menu shows them while Android is off.
+  launch      systemctl start waydroid-container (polkit rule: active local users may), waydroid session
+              start, wait for boot, waydroid app launch <package>. Every app gets its own window
+              (persist.waydroid.multi_windows), its title and icon come from Android, the task manager
+              matches the window (app id waydroid.<package>) to the desktop entry.
+  supervise   a short-lived process, one at a time (flock): every 2 s it asks KWin how many Android windows
+              are open. When the last one has been closed for GRACE seconds it stops session and container.
+              It exits with them, so there is no resident daemon.
+"""
+import fcntl
+import glob
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import urllib.request
+
+HOME = os.path.expanduser("~")
+RUN = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
+APPS = os.path.join(HOME, ".local/share/applications")
+WDATA = os.path.join(HOME, ".local/share/waydroid/data")
+ICONS = os.path.join(WDATA, "icons")
+CONF = os.path.join(HOME, ".config/delayos/android.json")
+CACHE = os.path.join(HOME, ".cache/delayos/android")
+IMAGES = "/var/lib/waydroid/images"
+SERVICE = "waydroid-container.service"
+CLI = "delay-android-app"
+GRACE = 12          # seconds the last window may be gone before Android stops (reopening another app is quick)
+FIRST_WINDOW = 150  # seconds a launch waits for its first window before Android is given up on
+AFTER_JOB = 20      # seconds Android stays up after an install or removal when no window is open
+LOCALE = "ko-KR"
+PROPS = (("persist.waydroid.multi_windows", "true"), ("persist.waydroid.cursor_on_subsurface", "true"),
+         ("persist.waydroid.width_padding", "0"), ("persist.sys.locale", LOCALE))
+FDROID_APK = "https://f-droid.org/F-Droid.apk"
+FDROID_API = "https://f-droid.org/api/v1/packages/"
+FDROID_REPO = "https://f-droid.org/repo/"
+FDROID_PKG = "org.fdroid.fdroid"
+FDROID_KEY = "37D2C98789D8311948394E3E41E7044E1DBA2E89"     # F-Droid release key (signs F-Droid.apk.asc)
+
+
+def say(pct, text):
+    """Progress line understood by the Android window and the Store (@@ percent text)."""
+    print("@@ %d %s" % (pct, text), flush=True)
+
+
+def run(cmd, timeout=30, **kw):
+    try:
+        p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=timeout, **kw)
+        return p.returncode, p.stdout
+    except Exception as e:      # missing binary, timeout
+        return 127, str(e)
+
+
+def notify(title, body="", icon="delayos-android"):
+    try:
+        subprocess.Popen(["notify-send", "-a", "Android 앱", "-i", icon, title, body], stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError:
+        pass
+
+
+def config():
+    try:
+        with open(CONF, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def set_config(key, value):
+    c = config()
+    c[key] = value
+    os.makedirs(os.path.dirname(CONF), exist_ok=True)
+    with open(CONF, "w", encoding="utf-8") as f:
+        json.dump(c, f, ensure_ascii=False, indent=1)
+
+
+# ---- state (no waydroid process: it is a 1 s Python program) -------------------------------------------
+def installed():
+    return shutil.which("waydroid") is not None
+
+
+def initialized():
+    return all(os.path.exists(os.path.join(IMAGES, n)) for n in ("system.img", "vendor.img"))
+
+
+def container_active():
+    return run(["systemctl", "is-active", "--quiet", SERVICE], 5)[0] == 0
+
+
+def session_running():
+    """A `waydroid session start` process of this user (looked up in /proc, no process spawned)."""
+    me = os.getuid()
+    for d in glob.glob("/proc/[0-9]*"):
+        try:
+            if os.stat(d).st_uid != me:
+                continue
+            with open(d + "/cmdline", "rb") as f:
+                a = f.read().split(b"\0")
+        except OSError:
+            continue
+        if len(a) > 3 and a[0].endswith((b"python3", b"python")) and a[1].endswith(b"waydroid") and a[2:4] == [b"session", b"start"]:
+            return True
+    return False
+
+
+def state():
+    return {"installed": installed(), "initialized": initialized(), "container": container_active() if installed() else False,
+            "session": session_running()}
+
+
+# ---- windows ----------------------------------------------------------------------------------------------
+def windows():
+    """Number of open Android windows (their Wayland app id is waydroid.<package>), asked from KWin's window
+    runner; None when KWin cannot be asked (then nothing is ever stopped)."""
+    rc, o = run(["busctl", "--user", "call", "org.kde.KWin", "/WindowsRunner", "org.kde.krunner1", "Match", "s", "waydroid."], 5)
+    m = re.match(r"a\(sssida\{sv\}\)\s+(\d+)", o) if rc == 0 else None
+    return int(m.group(1)) if m else None
+
+
+# ---- bring Android up ------------------------------------------------------------------------------------
+def _lock(name, block=True):
+    f = open(os.path.join(RUN, name), "w")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | (0 if block else fcntl.LOCK_NB))
+    except OSError:
+        f.close()
+        return None
+    return f
+
+
+def _wd(*args, timeout=30):
+    return run(["waydroid"] + list(args), timeout)
+
+
+def _booted():
+    rc, o = _wd("prop", "get", "sys.boot_completed", timeout=15)
+    return rc == 0 and o.strip().endswith("1")
+
+
+def _props_done():
+    """The last property of PROPS is set (Android keeps them in its own data, which the user cannot read: ask it)."""
+    k, v = PROPS[-1]
+    rc, o = _wd("prop", "get", k, timeout=15)
+    return rc == 0 and o.strip().endswith(v)
+
+
+def start_container():
+    if container_active():
+        return True
+    if run(["systemctl", "start", SERVICE], 60)[0] != 0:
+        run(["pkexec", "systemctl", "start", SERVICE], 120)       # no polkit rule: ask once
+    for _ in range(20):
+        if container_active():
+            return True
+        time.sleep(0.5)
+    return False
+
+
+def start_session(timeout=170):
+    if not session_running():
+        os.makedirs(CACHE, exist_ok=True)
+        log = open(os.path.join(CACHE, "session.log"), "ab")
+        subprocess.Popen(["waydroid", "session", "start"], stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                         start_new_session=True)
+    end = time.time() + timeout
+    time.sleep(2)
+    while time.time() < end:
+        if session_running() and _booted():
+            return True
+        time.sleep(1.5)
+    return False
+
+
+def stop_session():
+    _wd("session", "stop", timeout=40)
+    for _ in range(20):
+        if not session_running():
+            break
+        time.sleep(0.5)
+
+
+def ensure_up(progress=True):
+    """Container + session + a booted Android with the DelayOS properties. Serialized: two launches at the
+    same moment share one start."""
+    if not installed() or not initialized():
+        return False
+    lk = _lock("delay-android-up.lock")
+    try:
+        if progress:
+            say(5, "Android를 시작하는 중…")
+        if not start_container():
+            return False
+        if not start_session():
+            return False
+        if not _props_done():
+            # first start only: window mode and language are read when the session starts
+            if progress:
+                say(40, "Android를 설정하는 중…")
+            for k, v in PROPS:
+                _wd("prop", "set", k, v, timeout=20)
+            time.sleep(1)
+            stop_session()
+            if not start_session():
+                return False
+        sync_entries()
+        return True
+    finally:
+        if lk:
+            lk.close()
+
+
+def stop_android():
+    sync_entries()
+    stop_session()
+    if container_active() and run(["systemctl", "stop", SERVICE], 60)[0] != 0:
+        run(["pkexec", "systemctl", "stop", SERVICE], 120)
+
+
+def supervise():
+    """Stop Android when its last window is closed. One instance only; leaves with Android."""
+    lk = _lock("delay-android-super.lock", block=False)
+    if lk is None:
+        return
+    print(time.strftime("%H:%M:%S"), "supervisor started", flush=True)
+    seen, gone, bad, stop = False, None, 0, False
+    while True:
+        time.sleep(2)
+        job = _lock("delay-android-job.lock", block=False)     # a start, install or removal is running: not idle
+        if job is None:
+            gone = None
+            continue
+        job.close()
+        if not session_running():           # stopped by hand, or crashed: take the container down with it
+            stop = True
+            break
+        if config().get("keepRunning"):
+            seen, gone = False, None
+            expect_window(FIRST_WINDOW)
+            continue
+        n = windows()
+        if n is None:
+            bad += 1
+            if bad > 3:                     # nobody to ask (no KWin): leave Android alone
+                break
+            continue
+        bad = 0
+        if n > 0:
+            seen, gone = True, None
+            continue
+        now = time.time()
+        if seen:
+            gone = gone or now
+            if now - gone >= GRACE:
+                stop = True
+                break
+        elif now >= _until():               # started for an install, or the app never showed a window
+            stop = True
+            break
+    print(time.strftime("%H:%M:%S"), "leaving the loop, stop:", stop, flush=True)
+    if stop:
+        stop_android()
+        print(time.strftime("%H:%M:%S"), "Android stopped", flush=True)
+    lk.close()
+
+
+def expect_window(seconds):
+    """Android may stay up without a window until now + seconds (the largest request wins)."""
+    p = os.path.join(RUN, "delay-android-until")
+    try:
+        with open(p) as f:
+            cur = float(f.read())
+    except (OSError, ValueError):
+        cur = 0
+    with open(p, "w") as f:
+        f.write(str(max(cur, time.time() + seconds)))
+
+
+def _until():
+    try:
+        with open(os.path.join(RUN, "delay-android-until")) as f:
+            return float(f.read())
+    except (OSError, ValueError):
+        return 0
+
+
+def spawn_supervisor(seconds=FIRST_WINDOW):
+    expect_window(seconds)
+    os.makedirs(CACHE, exist_ok=True)
+    log = open(os.path.join(CACHE, "supervisor.log"), "ab")      # a few lines per Android session, errors included
+    subprocess.Popen([CLI, "supervise"], stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
+
+
+# ---- desktop entries -------------------------------------------------------------------------------------
+def _read_entry(path):
+    groups, cur = [], None
+    with open(path, encoding="utf-8") as f:
+        for line in f.read().splitlines():
+            m = re.match(r"\[(.+)\]\s*$", line)
+            if m:
+                cur = [m.group(1), []]
+                groups.append(cur)
+            elif cur is not None and line.strip() and not line.startswith("#"):
+                cur[1].append(line)
+    return groups
+
+
+def _get(lines, key):
+    for l in lines:
+        if l.startswith(key + "="):
+            return l.split("=", 1)[1]
+    return None
+
+
+def _setkv(lines, key, value):
+    out, done = [], False
+    for l in lines:
+        if l.startswith(key + "="):
+            if not done:
+                out.append("%s=%s" % (key, value))
+            done = True
+        else:
+            out.append(l)
+    if not done:
+        out.append("%s=%s" % (key, value))
+    return out
+
+
+def sync_entries():
+    """Waydroid writes ~/.local/share/applications/waydroid.<package>.desktop (name and icon from Android) with
+    `waydroid app launch` as the command, which would not start the container. Make every entry start through
+    delay-android-app, name the window class, and add the "제거" action. Written only when something changed."""
+    for path in glob.glob(os.path.join(APPS, "waydroid.*.desktop")):
+        pkg = os.path.basename(path)[len("waydroid."):-len(".desktop")]
+        if not pkg or pkg == "Waydroid":
+            continue
+        try:
+            groups = _read_entry(path)
+        except OSError:
+            continue
+        main = next((g for g in groups if g[0] == "Desktop Entry"), None)
+        if main is None:
+            continue
+        ml = main[1]
+        system = (_get(ml, "NoDisplay") or "").lower() == "true"
+        ml = _setkv(ml, "Exec", "%s launch %s" % (CLI, pkg))
+        ml = _setkv(ml, "StartupWMClass", "waydroid." + pkg)
+        ml = _setkv(ml, "GenericName[ko]", "Android 앱")
+        ml = _setkv(ml, "GenericName", "Android app")
+        ml = _setkv(ml, "X-DelayOS-Android", "true")
+        acts = ["app-settings"] + ([] if system else ["uninstall"])
+        ml = _setkv(ml, "Actions", ";".join(acts) + ";")
+        out = ["[Desktop Entry]"] + ml
+        icon = _get(ml, "Icon") or ""
+        out += ["", "[Desktop Action app-settings]", "Name=App settings", "Name[ko]=앱 설정", "Icon=preferences-system",
+                "Exec=%s intent android.settings.APPLICATION_DETAILS_SETTINGS package:%s" % (CLI, pkg)]
+        if not system:
+            out += ["", "[Desktop Action uninstall]", "Name=Uninstall", "Name[ko]=제거", "Icon=edit-delete",
+                    "Exec=%s remove %s" % (CLI, pkg)]
+        text = "\n".join(out) + "\n"
+        try:
+            with open(path, encoding="utf-8") as f:
+                if f.read() == text:
+                    continue
+        except OSError:
+            pass
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(tmp, path)
+
+
+def apps():
+    """Installed Android apps from their desktop entries (Android does not have to run)."""
+    res = []
+    for path in sorted(glob.glob(os.path.join(APPS, "waydroid.*.desktop"))):
+        pkg = os.path.basename(path)[len("waydroid."):-len(".desktop")]
+        try:
+            main = next(g for g in _read_entry(path) if g[0] == "Desktop Entry")[1]
+        except (OSError, StopIteration):
+            continue
+        res.append({"pkg": pkg, "name": _get(main, "Name") or pkg, "system": (_get(main, "NoDisplay") or "").lower() == "true",
+                    "icon": _get(main, "Icon") or "android"})
+    res.sort(key=lambda a: (a["system"], a["name"].lower()))
+    return res
+
+
+def entry_names():
+    return {os.path.basename(p) for p in glob.glob(os.path.join(APPS, "waydroid.*.desktop"))}
+
+
+# ---- commands ---------------------------------------------------------------------------------------------
+def not_ready(quiet=False):
+    if not quiet:
+        notify("Android 앱을 쓰려면 먼저 설정이 필요합니다", "Android 앱 창에서 'Android 설정'을 눌러 주세요(약 450 MB, 한 번만).")
+        subprocess.Popen(["delay-android-apps"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    return 3
+
+
+def launch(pkg):
+    if not (installed() and initialized()):
+        return not_ready()
+    job = _lock("delay-android-job.lock")
+    try:
+        up = ensure_up(progress=False)
+        if not up:
+            notify("Android를 시작하지 못했습니다", "다시 시도해 주세요. 계속되면 Android 앱 창에서 상태를 확인하세요.")
+            return 1
+        spawn_supervisor()
+        _wd("app", "launch", pkg, timeout=60)
+    finally:
+        job.close()
+    return 0
+
+
+def intent(action, uri):
+    if not ensure_up(progress=False):
+        return 1
+    spawn_supervisor()
+    _wd("app", "intent", action, uri, timeout=60)
+    return 0
+
+
+def install_files(files, quiet=False):
+    """Install .apk files (double-click, F-Droid, Android 앱 window). Prints @@ progress lines."""
+    if not (installed() and initialized()):
+        return not_ready(quiet)
+    job = _lock("delay-android-job.lock")
+    rc = 0
+    try:
+        if not quiet:
+            notify("Android 앱 설치 중", os.path.basename(files[0]) + (" 외 %d개" % (len(files) - 1) if len(files) > 1 else ""))
+        say(3, "Android를 시작하는 중…")
+        if not ensure_up():
+            say(100, "Android를 시작하지 못했습니다")
+            return 1
+        spawn_supervisor(AFTER_JOB)
+        for i, f in enumerate(files):
+            f = os.path.abspath(f)
+            if not f.lower().endswith(".apk") or not os.path.isfile(f):
+                say(100, "Android 앱(.apk) 파일이 아닙니다: " + os.path.basename(f))
+                rc = 2
+                continue
+            before = entry_names()
+            say(60 + 35 * i // len(files), os.path.basename(f) + " 설치하는 중…")
+            r, o = _wd("app", "install", f, timeout=300)
+            bad = r != 0 or re.search(r"(?i)failed|error", o or "")
+            new = set()
+            for _ in range(30 if not bad else 0):      # Waydroid writes the entry when Android reports the package
+                new = entry_names() - before
+                if new:
+                    break
+                time.sleep(0.5)
+            sync_entries()
+            if bad:
+                rc = 1
+                say(100, "설치하지 못했습니다: " + os.path.basename(f))
+                if not quiet:
+                    notify("설치하지 못했습니다", os.path.basename(f))
+            else:
+                name = next((a["name"] for a in apps() if "waydroid.%s.desktop" % a["pkg"] in new), os.path.basename(f))
+                say(100, name + " 설치를 마쳤습니다")
+                if not quiet:
+                    notify(name + " 설치를 마쳤습니다", "시작 메뉴에서 열 수 있습니다.")
+    finally:
+        expect_window(AFTER_JOB)         # stays up a moment: the app that was just installed may be opened next
+        job.close()
+    return rc
+
+
+def remove(pkg):
+    """Uninstall an Android app. `waydroid app remove` is tried first; Android refuses it for apps installed
+    from a file (error -3), then Android's own confirmation window ("이 앱을 제거하시겠습니까?") is shown and the
+    user confirms there (the same window appears for an app that asks to be removed)."""
+    if not (installed() and initialized()):
+        return not_ready(True)
+    job = _lock("delay-android-job.lock")
+    gone = lambda: "waydroid.%s.desktop" % pkg not in entry_names()
+    try:
+        if not ensure_up(progress=False):
+            return 1
+        spawn_supervisor(AFTER_JOB)
+        r, o = _wd("app", "remove", pkg, timeout=120)
+        for _ in range(16):
+            if gone():
+                break
+            time.sleep(0.5)
+        if not gone():
+            _wd("app", "intent", "android.intent.action.UNINSTALL_PACKAGE", "package:" + pkg, timeout=60)
+            for _ in range(180):              # up to 3 minutes for the person to press 확인
+                if gone():
+                    break
+                time.sleep(1)
+        sync_entries()
+        return 0 if gone() else 1
+    finally:
+        expect_window(AFTER_JOB)         # stays up a moment: the next install or the app that was just installed
+        job.close()
+
+
+def full_ui():
+    if not ensure_up(progress=False):
+        return 1
+    spawn_supervisor()
+    return _wd("show-full-ui", timeout=60)[0]
+
+
+# ---- F-Droid -----------------------------------------------------------------------------------------------
+def _download(url, dest, label, lo=5, hi=55):
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    req = urllib.request.Request(url, headers={"User-Agent": "DelayOS"})
+    with urllib.request.urlopen(req, timeout=30) as r, open(dest + ".part", "wb") as f:
+        total = int(r.headers.get("Content-Length") or 0)
+        got, last = 0, 0
+        while True:
+            b = r.read(1 << 16)
+            if not b:
+                break
+            f.write(b)
+            got += len(b)
+            if total and time.time() - last > 0.4:
+                last = time.time()
+                say(lo + (hi - lo) * got // total, "%s 내려받는 중… %d%%" % (label, 100 * got // total))
+    os.replace(dest + ".part", dest)
+
+
+def _gpg_ok(apk):
+    """Check F-Droid.apk against its detached signature. True = verified, False = failed, None = cannot check."""
+    if not shutil.which("gpg"):
+        return None
+    try:
+        urllib.request.urlretrieve(FDROID_APK + ".asc", apk + ".asc")
+        home = os.path.join(CACHE, "gnupg")
+        os.makedirs(home, mode=0o700, exist_ok=True)
+        key = os.path.join(CACHE, "fdroid-release.asc")
+        if not os.path.exists(key):
+            urllib.request.urlretrieve("https://keys.openpgp.org/vks/v1/by-fingerprint/" + FDROID_KEY, key)
+        env = dict(os.environ, GNUPGHOME=home)
+        subprocess.run(["gpg", "--batch", "--quiet", "--import", key], env=env, capture_output=True, timeout=30)
+        p = subprocess.run(["gpg", "--batch", "--status-fd", "1", "--verify", apk + ".asc", apk], env=env, capture_output=True,
+                           text=True, timeout=30)
+        return ("VALIDSIG" in p.stdout and FDROID_KEY in p.stdout)
+    except Exception:
+        return None
+
+
+def fdroid_install():
+    """F-Droid client from f-droid.org (open source store; DelayOS ships no Google apps)."""
+    if not (installed() and initialized()):
+        return not_ready()
+    apk = os.path.join(CACHE, "F-Droid.apk")
+    say(2, "F-Droid를 내려받는 중…")
+    try:
+        _download(FDROID_APK, apk, "F-Droid")
+    except Exception as e:
+        say(100, "내려받지 못했습니다. 인터넷 연결을 확인하세요. (%s)" % e)
+        return 1
+    ok = _gpg_ok(apk)
+    if ok is False:
+        os.unlink(apk)
+        say(100, "F-Droid 파일의 서명이 맞지 않아 설치하지 않았습니다")
+        return 1
+    return install_files([apk], quiet=False)
+
+
+def fdroid_app(pkg):
+    """Install one app of the F-Droid repository by package name (suggested version)."""
+    if not re.fullmatch(r"[A-Za-z0-9_.]+", pkg):
+        say(100, "앱 이름이 올바르지 않습니다")
+        return 2
+    try:
+        with urllib.request.urlopen(FDROID_API + pkg, timeout=20) as r:
+            vc = json.load(r)["suggestedVersionCode"]
+        apk = os.path.join(CACHE, "%s_%s.apk" % (pkg, vc))
+        _download(FDROID_REPO + "%s_%s.apk" % (pkg, vc), apk, pkg)
+    except Exception as e:
+        say(100, "F-Droid에서 내려받지 못했습니다 (%s)" % e)
+        return 1
+    return install_files([apk], quiet=False)
+
+
+def main(argv):
+    if not argv:
+        print("usage: delay-android-app launch PKG | install FILE.apk... | fdroid | fdroid-app PKG | remove PKG | intent ACTION URI |"
+              " full-ui | stop | sync | status | supervise")
+        return 2
+    c, a = argv[0], argv[1:]
+    if c == "launch" and a:
+        return launch(a[0])
+    if c == "install" and a:
+        return install_files(a)
+    if c == "fdroid":
+        return fdroid_install()
+    if c == "fdroid-app" and a:
+        return fdroid_app(a[0])
+    if c == "remove" and a:
+        return remove(a[0])
+    if c == "intent" and len(a) >= 2:
+        return intent(a[0], a[1])
+    if c == "full-ui":
+        return full_ui()
+    if c == "stop":
+        stop_android()
+        return 0
+    if c == "sync":
+        sync_entries()
+        return 0
+    if c == "status":
+        print(json.dumps(dict(state(), windows=windows(), keepRunning=bool(config().get("keepRunning")))))
+        return 0
+    if c == "supervise":
+        supervise()
+        return 0
+    print("unknown command:", c, file=sys.stderr)
+    return 2
