@@ -56,7 +56,9 @@ case "${1:-}" in
     if [[ -L /etc/systemd/system/multi-user.target.wants/waydroid-container.service ]]; then
       keep=0
       for c in /home/*/.config/delayos/android.json /root/.config/delayos/android.json; do
-        [[ -r $c ]] && grep -Eq '"keepRunning"[[:space:]]*:[[:space:]]*true' "$c" && keep=1
+        # a regular file only: this runs as root from a pacman hook, and the path belongs to a user (a FIFO
+        # there would stop every package update for good, a link would make root read another file)
+        [[ -f $c && ! -L $c ]] && timeout 5 grep -Eq '"keepRunning"[[:space:]]*:[[:space:]]*true' "$c" && keep=1
       done
       if (( keep )); then
         echo "kept: a user has Android set to stay on" > "$stamp"

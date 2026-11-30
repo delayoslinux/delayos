@@ -64,6 +64,8 @@ MSG = {
     "helper_missing": "Windows 연동 도우미가 설치되어 있지 않습니다. 설정 › 앱 지원 › Windows 전환에서 먼저 설치하세요.",
     "helper_old": "Windows에 설치된 연동 도우미가 오래되어 게임을 설치할 수 없습니다. 설정 › 앱 지원 › Windows 전환 › '도우미 설치'로 업데이트하세요.",
     "usage": "잘못된 명령입니다.",
+    "custom_admin": "직접 추가한 게임은 관리자 계정에서만 Windows로 전환해 실행할 수 있습니다.",
+    "link": "Windows 드라이브의 DelayOS 폴더가 다른 곳을 가리키는 링크여서 쓰지 않았습니다.",
 }
 
 
@@ -389,11 +391,31 @@ def refresh_cache(st):
 # ---- request ---------------------------------------------------------------------------------------
 def _write_atomic(path, data):
     tmp = path + ".tmp"
+    _replace_link(tmp)
     with open(tmp, "wb") as f:
         f.write(data)
         f.flush()
         os.fsync(f.fileno())
     os.replace(tmp, path)
+
+
+def _dir_no_links(root, *parts):
+    """root/parts... as a directory, made when missing, with no symbolic link on the way. NTFS holds links
+    and junctions (ntfs-3g shows them as symbolic links, also ones that lead out of the volume), anyone who
+    can write the Windows drive can make one, and this helper writes there as root."""
+    cur = root
+    for part in parts:
+        cur = os.path.join(cur, part)
+        if os.path.islink(cur):
+            raise Fail("link", cur)
+        if not os.path.isdir(cur):
+            os.mkdir(cur)
+    return cur
+
+
+def _replace_link(path):
+    if os.path.islink(path):
+        os.unlink(path)
 
 
 def _need_space(path, need=2 * 1024 * 1024):
@@ -406,7 +428,9 @@ def _copy_installer(dst, cmd_name):
     src = wb.SHARE + "/windows"
     os.makedirs(dst, exist_ok=True)
     for n in WIN_FILES:
+        _replace_link(os.path.join(dst, n))
         shutil.copyfile(os.path.join(src, n), os.path.join(dst, n))
+    _replace_link(os.path.join(dst, cmd_name))
     shutil.copyfile(os.path.join(src, WIN_CMD), os.path.join(dst, cmd_name))
 
 
@@ -436,7 +460,7 @@ def install_helper(st):
         try:
             with WindowsDrive(st["_parts"], True) as root:
                 if root:
-                    _copy_installer(os.path.join(root, "DelayOS-연동"), WIN_CMD)
+                    _copy_installer(_dir_no_links(root, "DelayOS-연동"), WIN_CMD)
                     res["ntfs"] = "C:\\DelayOS-연동\\" + WIN_CMD
         except Exception:
             pass
@@ -489,8 +513,7 @@ def place_request(st, req):
         with WindowsDrive(st["_parts"], True) as root:
             if not root:
                 raise Fail("ntfs_hibernated")
-            d = os.path.join(find_ci(root, "ProgramData") or os.path.join(root, "ProgramData"), "DelayOS", "winboot")
-            os.makedirs(d, exist_ok=True)
+            d = _dir_no_links(root, os.path.basename(find_ci(root, "ProgramData") or "ProgramData"), "DelayOS", "winboot")
             _write_atomic(os.path.join(d, "request.json"), data)
 
 
@@ -540,6 +563,19 @@ def unselect(method, st):
         run(["bootctl", "set-oneshot", ""])
     elif method == "grub":
         run(["grub-editenv", "-", "unset", "next_entry"])
+
+
+def caller_is_admin():
+    """Is the person who ran pkexec an administrator of this PC (root, or a member of wheel)?"""
+    try:
+        import grp
+        uid = int(os.environ["PKEXEC_UID"])
+        if uid == 0:
+            return True
+        pw, wheel = pwd.getpwuid(uid), grp.getgrnam("wheel")
+        return pw.pw_gid == wheel.gr_gid or pw.pw_name in wheel.gr_mem
+    except Exception:
+        return False
 
 
 def caller_home():
@@ -604,6 +640,12 @@ def main(argv):
                     game = wb.resolve(ids[0], caller_home())
                     if not game:
                         raise Fail("unknown_game")
+                    # A game from the person's own list (~/.config/delayos/winboot-games.json) names a program and its
+                    # arguments, which the Windows helper starts in the Windows account. Without a password this is
+                    # for administrators only: an account without that right could otherwise run any command in the
+                    # Windows of the PC's owner. The curated list (root-owned) and the games Windows itself reported stay open to everyone at the PC.
+                    if game["source"] == "custom" and not caller_is_admin():
+                        raise Fail("custom_admin")
                     place_request(st, build_request(game, delay, st))
             try:
                 method = select_windows(st)
