@@ -1,0 +1,46 @@
+#!/usr/bin/python3 -IS
+# DelayStrap window (org.delayos.delaystrap), the Python side of /usr/bin/delaystrap (it and launch exec this):
+#   delaystrap                 the window (first run: the setup wizard)
+#   delaystrap --settings      the window on its settings pages
+#   delaystrap --install [URI] Sober is missing: install it, then start Roblox (with the link)
+import sys
+sys.path[:0] = ["/usr/share/delayos/apps/syskit", "/usr/share/delayos/apps/delaystrap"]
+sys.path.append("/usr/share/delayos/apps/common")
+# Before PySide6 is imported: an open window takes the arguments, or the pre-started interpreter
+# (apps/common/prefork.py) forks and runs this script with Qt already loaded.
+import instance
+import prefork
+if "DELAYSTRAP_TIME" in __import__("os").environ:     # measurement only
+    print("t-start", __import__("time").time_ns(), "forked" if getattr(sys, "_delay_forked", False) else "plain", file=sys.stderr, flush=True)
+if instance.forward_syskit("org.delayos.delaystrap", sys.argv[1:]) or prefork.handoff("/usr/bin/delay-strap"):
+    sys.exit(0)
+if "site" not in sys.modules:
+    import site
+    site.main()
+from syskit import run_app, single_instance
+if single_instance("org.delayos.delaystrap", sys.argv[1:]):
+    sys.exit(0)
+
+
+def ctx():
+    import os
+    import dsback
+    from installer import Installer
+    if os.environ.get("DELAYSTRAP_TIME"):        # measurement: wall clock (ns) at the first frame, on stderr
+        import time
+        print("t-ctx", time.time_ns(), file=sys.stderr, flush=True)
+        from PySide6.QtCore import QTimer
+        from PySide6.QtGui import QGuiApplication
+
+        def hook():
+            w = QGuiApplication.topLevelWindows()
+            if w:
+                w[0].frameSwapped.connect(lambda: os.environ.pop("DELAYSTRAP_TIME", None) and
+                                          print("first-frame-ns", time.time_ns(), file=sys.stderr, flush=True))
+        QTimer.singleShot(0, hook)
+    # read before the first frame: wizard or main window, theme, zoom, background, hardware tier
+    return {"installer": Installer(), "uiPrefs": dsback.ui_get(), "soberInstalled": bool(dsback._deploy_dir()), "hwTier": dsback.tier()}
+
+
+sys.exit(run_app("org.delayos.delaystrap", "DelayStrap", "/usr/share/delayos/apps/delaystrap/qml/main.qml",
+                 icon="delayos-delaystrap", extra_ctx=ctx))

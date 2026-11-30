@@ -1,0 +1,933 @@
+"""DelayStrap back end (org.delayos.delaystrap): Sober status, Sober's config.json, DelayStrap launch options.
+
+Sober (Flathub org.vinegarhq.Sober, VinegarHQ) runs the Roblox Android client on Linux. It is proprietary
+freeware: DelayOS never ships or repackages it, the user installs it from Flathub on demand (docs/delaystrap.md).
+
+Sober's own settings: ~/.var/app/org.vinegarhq.Sober/config/sober/config.json (keys documented at
+https://vinegarhq.org/Sober/Configuration/). Rules for touching it:
+  - every write keeps the keys we do not know, makes a backup first (config.json.delayos-bak, the first
+    original is never overwritten: config.json.delayos-orig) and replaces the file atomically;
+  - a file that is not valid JSON is never written to (the user gets told, nothing is lost);
+  - the low-latency preset is applied once, on the first run, and only to keys that are missing or
+    still at Sober's documented default (= the user has not chosen anything there).
+Fast Flags: Sober passes them to Roblox, which ignores every flag that is not on Roblox's allowlist
+(September 2025). The editor therefore offers the allowlisted flags; other names are kept but marked.
+
+DelayOS launch options (read by /usr/bin/delaystrap on every start): ~/.config/delaystrap/launch.conf, key=value.
+"""
+import json
+import os
+import shutil
+import threading
+import time
+
+_LOCK = threading.Lock()     # QML calls run in a thread pool: one read-modify-write of config.json at a time
+_OLOCK = threading.Lock()    # the same for launch.conf and ui.json
+
+APP = "org.vinegarhq.Sober"
+HOME = os.path.expanduser("~")
+VAR = os.path.join(HOME, ".var/app", APP)
+CFG = os.path.join(VAR, "config/sober/config.json")
+LOGS = os.path.join(VAR, "data/sober/sober_logs")
+CONF_DIR = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config"), "delaystrap")
+OPTS = os.path.join(CONF_DIR, "launch.conf")
+STAMP = os.path.join(CONF_DIR, "preset.done")      # written once the first-run preset was applied
+DATA = os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local/share")
+DEPLOY = ("/var/lib/flatpak/app/" + APP, os.path.join(DATA, "flatpak/app", APP))
+
+# Sober's documented keys and defaults (vinegarhq.org/Sober/Configuration, read 2026-11-30)
+SOBER_DEFAULTS = {
+    "allow_gamepad_permission": False, "close_on_leave": False, "discord_rpc_enabled": False,
+    "discord_rpc_show_join_button": False, "enable_gamemode": True, "enable_hidpi": False,
+    "enable_mobile_home_screen": False, "graphics_optimization_mode": "balanced",
+    "server_location_indicator_enabled": False, "touch_mode": "off", "use_console_experience": False,
+    "use_libsecret": False, "use_opengl": False,
+}
+BOOL_KEYS = [k for k, v in SOBER_DEFAULTS.items() if isinstance(v, bool)]
+CHOICES = {"graphics_optimization_mode": ["performance", "balanced", "quality"], "touch_mode": ["off", "on", "fake-off"]}
+
+# Roblox's FFlag allowlist (devforum.roblox.com/t/3966569, 2025-09-29) minus the three that do nothing in Sober
+# (Alt+Enter full screen, DPI scale, Direct3D 11). name -> (type, min, max, Korean description)
+FFLAGS = {
+    "DFIntCSGLevelOfDetailSwitchingDistance": ("int", 0, 1000, "CSG 모델 LOD 전환 거리(스터드)"),
+    "DFIntCSGLevelOfDetailSwitchingDistanceL12": ("int", 0, 1000, "CSG LOD 거리, 그래픽 1→2단계"),
+    "DFIntCSGLevelOfDetailSwitchingDistanceL23": ("int", 0, 1000, "CSG LOD 거리, 그래픽 2→3단계"),
+    "DFIntCSGLevelOfDetailSwitchingDistanceL34": ("int", 0, 1000, "CSG LOD 거리, 그래픽 3→4단계"),
+    "DFFlagTextureQualityOverrideEnabled": ("bool", 0, 1, "텍스처 품질 강제 사용"),
+    "DFIntTextureQualityOverride": ("int", 0, 3, "텍스처 품질 0~3 (위 항목이 켜져 있어야 함)"),
+    "FIntDebugForceMSAASamples": ("int", 1, 4, "MSAA 샘플 수 1, 2, 4 (1 = 안티앨리어싱 끔)"),
+    "FFlagDebugSkyGray": ("bool", 0, 1, "하늘을 회색으로(별 없음)"),
+    "DFFlagDebugPauseVoxelizer": ("bool", 0, 1, "복셀 조명 끔"),
+    "DFIntDebugFRMQualityLevelOverride": ("int", 0, 21, "그래픽 품질 단계 강제 0~21 (시야 거리 포함)"),
+    "FIntFRMMaxGrassDistance": ("int", 0, 1000, "풀 최대 거리(스터드)"),
+    "FIntFRMMinGrassDistance": ("int", 0, 1000, "풀 최소 거리(스터드)"),
+    "FFlagDebugGraphicsPreferVulkan": ("bool", 0, 1, "Vulkan 우선"),
+    "FFlagDebugGraphicsPreferOpenGL": ("bool", 0, 1, "OpenGL 우선"),
+    "FIntGrassMovementReducedMotionFactor": ("int", 0, 100, "풀 흔들림 줄이기"),
+}
+
+# Presets: Sober keys + Fast Flags (None = remove the flag) + DelayOS launch options
+PRESETS = {
+    "latency": {"sober": {"use_opengl": False, "enable_gamemode": True, "graphics_optimization_mode": "performance"},
+                "fflags": {"FIntDebugForceMSAASamples": 1, "FIntFRMMaxGrassDistance": 0, "FIntFRMMinGrassDistance": 0},
+                "opts": {"vsync": "0"}},
+    "balanced": {"sober": {"use_opengl": False, "enable_gamemode": True, "graphics_optimization_mode": "balanced"},
+                 "fflags": {"FIntDebugForceMSAASamples": None, "FIntFRMMaxGrassDistance": None, "FIntFRMMinGrassDistance": None},
+                 "opts": {"vsync": "0"}},
+    # weak PCs (<= 4 GB RAM, 2 cores, old iGPU or llvmpipe): lowest Roblox quality, no grass, short LOD,
+    # small textures; launch.conf mem = half the RAM so Roblox cannot push the desktop into swap
+    "potato": {"sober": {"use_opengl": False, "enable_gamemode": True, "graphics_optimization_mode": "performance"},
+               "fflags": {"FIntDebugForceMSAASamples": 1, "FIntFRMMaxGrassDistance": 0, "FIntFRMMinGrassDistance": 0,
+                          "DFIntDebugFRMQualityLevelOverride": 1, "DFFlagTextureQualityOverrideEnabled": True,
+                          "DFIntTextureQualityOverride": 0, "DFIntCSGLevelOfDetailSwitchingDistance": 0,
+                          "DFFlagDebugPauseVoxelizer": True},
+               "opts": {"vsync": "0"}},
+    "quality": {"sober": {"use_opengl": False, "enable_gamemode": True, "graphics_optimization_mode": "quality"},
+                "fflags": {"FIntDebugForceMSAASamples": 4, "FIntFRMMaxGrassDistance": None, "FIntFRMMinGrassDistance": None},
+                "opts": {"vsync": "1"}},
+}
+# launch.conf keys (read by delaystrap on every start; values are [A-Za-z0-9,_-] only):
+#   vsync gamescope   0|1        cpus  "" or a CPU list (taskset -c), mem "" or GB (systemd scope MemoryMax)
+#   kill 0|1 (end a running Sober first)   nvframes 1|2|3|app (NVIDIA queued frames)   nvthreaded ""|0|1
+#   close 0|1 (close the window after 플레이)   notify 0|1   preset latency|balanced|quality
+OPT_DEFAULTS = {"vsync": "0", "gamescope": "0", "close": "1", "preset": "latency", "cpus": "", "mem": "",
+                "kill": "0", "nvframes": "1", "nvthreaded": "", "notify": "1"}
+
+
+
+def tier():
+    """DelayOS hardware tier (docs/hw-tier.md): /run/delay/hwtier holds potato|low|mid|high; missing = high."""
+    try:
+        with open("/run/delay/hwtier") as f:
+            t = f.read().split()[0]
+            if t in ("high", "mid", "low", "potato"):
+                return t
+    except (OSError, IndexError):
+        pass
+    return "high"
+
+
+def hwenv():
+    """/run/delay/hwtier.env (KEY=value: TIER RAM_MB CPUS CORES GPU_KIND VULKAN RENDER ...), {} when missing."""
+    d = {}
+    try:
+        with open("/run/delay/hwtier.env") as f:
+            for line in f:
+                k, s, v = line.strip().partition("=")
+                if s and k.isupper():
+                    d[k] = v.strip().strip("\"'")
+    except OSError:
+        pass
+    return d
+
+# ---- Sober installed? -----------------------------------------------------------------------------
+def _deploy_dir():
+    for d in DEPLOY:
+        if os.path.exists(os.path.join(d, "current/active")):
+            return d
+    return ""
+
+
+def _version(d):
+    """Sober's version from the AppStream file of the active deployment (no flatpak process)."""
+    act = os.path.join(d, "current/active")
+    for sub in ("files/share/metainfo", "files/share/appdata", "export/share/metainfo"):
+        p = os.path.join(act, sub, APP + ".metainfo.xml")
+        try:
+            with open(p, encoding="utf-8") as f:
+                txt = f.read()
+            i = txt.find("<release ")
+            if i >= 0:
+                j = txt.find('version="', i)
+                if j >= 0:
+                    return txt[j + 9:txt.find('"', j + 9)]
+        except OSError:
+            continue
+    return ""
+
+
+def status():
+    d = _deploy_dir()
+    cfg, err = _read_cfg()
+    opts = read_opts()
+    return {"installed": bool(d), "system": d.startswith("/var/"), "version": _version(d) if d else "",
+            "cfgExists": os.path.exists(CFG), "cfgError": err, "cfg": _cfg_view(cfg), "opts": opts,
+            "fflags": _fflag_view(cfg), "known": [{"name": k, "type": v[0], "min": v[1], "max": v[2], "desc": v[3]}
+                                                for k, v in FFLAGS.items()],
+            "logs": os.path.isdir(LOGS), "cfgPath": CFG, "presetApplied": os.path.exists(STAMP),
+            "hasBackup": os.path.exists(CFG + ".delayos-bak")}
+
+
+# ---- config.json ----------------------------------------------------------------------------------
+def _parse_cfg(text):
+    """Sober writes JSON with whole-line // comments (a "STOP" header). Returns (header lines, dict).
+    Only lines whose first non-blank characters are // are comments; nothing inside the JSON is touched."""
+    head, body = [], []
+    for line in text.splitlines():
+        if line.lstrip().startswith("//"):
+            if not body:
+                head.append(line)
+            continue
+        body.append(line)
+    return head, json.loads("\n".join(body))
+
+
+def _read_cfg():
+    """(dict, "") or ({}, reason). Missing file = {} without error."""
+    try:
+        with open(CFG, encoding="utf-8") as f:
+            _head, data = _parse_cfg(f.read())
+    except FileNotFoundError:
+        return {}, ""
+    except (OSError, ValueError) as e:
+        return {}, "Sober 설정 파일을 읽을 수 없습니다(%s). 파일은 그대로 두었습니다." % type(e).__name__
+    if not isinstance(data, dict):
+        return {}, "Sober 설정 파일 형식이 예상과 다릅니다. 파일은 그대로 두었습니다."
+    return data, ""
+
+
+
+def _cfg_view(cfg):
+    v = dict(SOBER_DEFAULTS)
+    for k in SOBER_DEFAULTS:
+        if k in cfg and type(cfg[k]) is type(SOBER_DEFAULTS[k]):
+            v[k] = cfg[k]
+    return v
+
+
+def _fflag_view(cfg):
+    ff = cfg.get("fflags")
+    if not isinstance(ff, dict):
+        return []
+    return [{"name": k, "value": ff[k] if isinstance(ff[k], (bool, int, float, str)) else json.dumps(ff[k]),
+             "known": k in FFLAGS} for k in sorted(ff)]
+
+
+def _write_cfg(data):
+    os.makedirs(os.path.dirname(CFG), exist_ok=True)
+    head = []
+    try:                                                  # keep Sober's own // header as it is
+        with open(CFG, encoding="utf-8") as f:
+            for line in f:
+                if not line.lstrip().startswith("//"):
+                    break
+                head.append(line.rstrip("\n"))
+    except OSError:
+        pass
+    if os.path.exists(CFG):
+        orig = CFG + ".delayos-orig"
+        if not os.path.exists(orig):                      # the user's very first file, kept forever
+            shutil.copy2(CFG, orig)
+        shutil.copy2(CFG, CFG + ".delayos-bak")           # the state before this write
+    tmp = CFG + ".delayos-tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        if head:
+            f.write("\n".join(head) + "\n")
+        json.dump(data, f, indent=4, ensure_ascii=False, sort_keys=True)
+        f.write("\n")
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, CFG)
+
+
+def _modify(fn):
+    with _LOCK:
+        return _modify_locked(fn)
+
+
+def _modify_locked(fn):
+    cfg, err = _read_cfg()
+    if err:
+        return {"ok": False, "error": err}
+    if not cfg:                     # no file yet: start from Sober's documented defaults (a complete config)
+        cfg = dict(SOBER_DEFAULTS)
+        cfg["fflags"] = {}
+    fn(cfg)
+    try:
+        _write_cfg(cfg)
+    except OSError as e:
+        return {"ok": False, "error": "저장하지 못했습니다: %s" % e}
+    return {"ok": True}
+
+
+def set_key(key, value):
+    if key not in SOBER_DEFAULTS:
+        return {"ok": False, "error": "unknown key"}
+    want = type(SOBER_DEFAULTS[key])
+    if want is bool:
+        value = bool(value)
+    elif key in CHOICES and value not in CHOICES[key]:
+        return {"ok": False, "error": "bad value"}
+
+    def f(cfg):
+        cfg[key] = value
+    return _modify(f)
+
+
+def _coerce_flag(name, value):
+    spec = FFLAGS.get(name)
+    if spec is None:                # not on the allowlist: keep what the user typed (Roblox ignores it)
+        if isinstance(value, str):
+            s = value.strip()
+            if s.lower() in ("true", "false"):
+                return s.lower() == "true"
+            try:
+                return int(s)
+            except ValueError:
+                return s
+        return value
+    if spec[0] == "bool":
+        return value if isinstance(value, bool) else str(value).strip().lower() in ("1", "true", "on")
+    n = int(float(value))
+    return max(spec[1], min(spec[2], n))
+
+
+def set_fflag(name, value):
+    name = str(name).strip()
+    if not name or len(name) > 120 or not name.replace("_", "").isalnum():
+        return {"ok": False, "error": "이름이 올바르지 않습니다"}
+    try:
+        v = _coerce_flag(name, value)
+    except (TypeError, ValueError):
+        return {"ok": False, "error": "값이 올바르지 않습니다"}
+
+    def f(cfg):
+        ff = cfg.get("fflags")
+        if not isinstance(ff, dict):
+            ff = cfg["fflags"] = {}
+        ff[name] = v
+    r = _modify(f)
+    r["known"] = name in FFLAGS
+    return r
+
+
+def set_fflags(changes):
+    """Several flags in one write: {name: value or None (= remove)}."""
+    vals = {}
+    for n, v in (changes or {}).items():
+        if v is not None:
+            try:
+                vals[n] = _coerce_flag(n, v)
+            except (TypeError, ValueError):
+                return {"ok": False, "error": n}
+
+    def f(cfg):
+        ff = cfg.get("fflags")
+        if not isinstance(ff, dict):
+            ff = cfg["fflags"] = {}
+        for n, v in (changes or {}).items():
+            if v is None:
+                ff.pop(n, None)
+            else:
+                ff[n] = vals[n]
+    return _modify(f)
+
+
+def del_fflag(name):
+    def f(cfg):
+        ff = cfg.get("fflags")
+        if isinstance(ff, dict):
+            ff.pop(name, None)
+    return _modify(f)
+
+
+def apply_preset(name, only_unset=False):
+    """Apply a preset. only_unset: the first-run rule (keys missing or at Sober's default, flags missing)."""
+    p = PRESETS.get(name)
+    if not p:
+        return {"ok": False, "error": "unknown preset"}
+
+    def f(cfg):
+        for k, v in p["sober"].items():
+            if not only_unset or cfg.get(k, SOBER_DEFAULTS[k]) == SOBER_DEFAULTS[k]:
+                cfg[k] = v
+        hw = hwenv()                # no Vulkan or software rendering: Sober's OpenGL renderer
+        if hw.get("VULKAN") == "0" or hw.get("RENDER") == "software":
+            if not only_unset or cfg.get("use_opengl", False) is False:
+                cfg["use_opengl"] = True
+        ff = cfg.get("fflags")
+        if not isinstance(ff, dict):
+            ff = cfg["fflags"] = {}
+        for k, v in p["fflags"].items():
+            if only_unset and k in ff:
+                continue
+            if v is None:
+                ff.pop(k, None)
+            else:
+                ff[k] = v
+        if not only_unset:          # switching away from 포테이토: its extra flags go too
+            for k in PRESETS["potato"]["fflags"]:
+                if k not in p["fflags"]:
+                    ff.pop(k, None)
+    r = _modify(f)
+    if r["ok"]:
+        o = read_opts()
+        for k, v in p["opts"].items():
+            if not only_unset or not os.path.exists(OPTS):
+                o[k] = v
+        if name == "potato" and not o.get("mem"):        # half the RAM (hwtier.env RAM_MB), at least 2 GB
+            mb = hwenv().get("RAM_MB", "")
+            mb = int(mb) if mb.isdigit() else os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") // 2 ** 20
+            o["mem"] = str(max(2, mb // 2048))
+        o["preset"] = name
+        write_opts(o)
+    return r
+
+
+def first_run():
+    """Once per user (delaystrap calls this when the stamp is missing): low-latency preset on unset keys."""
+    if os.path.exists(STAMP):
+        return {"ok": True, "skipped": True}
+    if not os.path.exists(CFG):     # Sober has not written its own file yet: wait for it (next start)
+        return {"ok": True, "later": True}
+    cfg, err = _read_cfg()
+    # low-latency preset; on weak PCs (tier low or potato) the 포테이토 preset
+    r = {"ok": False, "error": err} if err else apply_preset("potato" if tier() in ("low", "potato") else "latency", only_unset=True)
+    os.makedirs(CONF_DIR, exist_ok=True)
+    with open(STAMP, "w") as f:                 # also on error: never touch a broken file again by ourselves
+        f.write("%d %s\n" % (time.time(), "ok" if r.get("ok") else "skipped"))
+    return r
+
+
+def reset_config():
+    """Sober's own defaults: the current file goes to config.json.delayos-bak, Sober writes a fresh one."""
+    try:
+        if os.path.exists(CFG):
+            shutil.copy2(CFG, CFG + ".delayos-bak")
+            if not os.path.exists(CFG + ".delayos-orig"):
+                shutil.copy2(CFG, CFG + ".delayos-orig")
+            os.remove(CFG)
+        return {"ok": True}
+    except OSError as e:
+        return {"ok": False, "error": str(e)}
+
+
+def restore_backup():
+    b = CFG + ".delayos-bak"
+    if not os.path.exists(b):
+        return {"ok": False, "error": "백업이 없습니다"}
+    try:
+        with open(b, encoding="utf-8") as f:
+            json.load(f)
+        tmp = CFG + ".delayos-tmp"
+        shutil.copy2(b, tmp)
+        os.replace(tmp, CFG)
+        return {"ok": True}
+    except (OSError, ValueError) as e:
+        return {"ok": False, "error": str(e)}
+
+
+# ---- DelayOS launch options -----------------------------------------------------------------------
+def read_opts():
+    o = dict(OPT_DEFAULTS)
+    try:
+        with open(OPTS, encoding="utf-8") as f:
+            for line in f:
+                k, s, v = line.strip().partition("=")
+                if s and k in OPT_DEFAULTS:
+                    o[k] = v
+    except OSError:
+        pass
+    return o
+
+
+def write_opts(o):
+    os.makedirs(CONF_DIR, exist_ok=True)
+    tmp = OPTS + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write("# DelayOS 로블록스 실행 옵션 (delaystrap). vsync=0|1 gamescope=0|1 close=0|1 preset=latency|balanced|quality\n")
+        for k in OPT_DEFAULTS:
+            v = str(o.get(k, OPT_DEFAULTS[k]))
+            f.write("%s=%s\n" % (k, "".join(c for c in v if c.isascii() and (c.isalnum() or c in "-_,"))))
+    os.replace(tmp, OPTS)
+    return {"ok": True}
+
+
+def set_opt(key, value):
+    if key not in OPT_DEFAULTS:
+        return {"ok": False}
+    with _OLOCK:
+        o = read_opts()
+        o[key] = str(value)
+        return write_opts(o)
+
+
+# ---- launcher UI preferences (wizard done, appearance) --------------------------------------------
+UI = os.path.join(CONF_DIR, "ui.json")
+UI_DEFAULTS = {"setupDone": False, "snow": False, "glow": False, "smooth": False, "bg": "", "bgOpacity": 1.0,
+               "bgDim": 0.0, "bgEverywhere": False, "theme": "system", "zoom": 100}
+
+
+def ui_get():
+    u = dict(UI_DEFAULTS)
+    try:
+        with open(UI, encoding="utf-8") as f:
+            d = json.load(f)
+        if isinstance(d, dict):
+            u.update({k: d[k] for k in UI_DEFAULTS if k in d and type(d[k]) in (type(UI_DEFAULTS[k]), int, float)})
+    except (OSError, ValueError):
+        pass
+    return u
+
+
+def ui_set(key, value):
+    if key not in UI_DEFAULTS:
+        return {"ok": False}
+    with _OLOCK:
+        return _ui_set(key, value)
+
+
+def _ui_set(key, value):
+    u = ui_get()
+    u[key] = value
+    os.makedirs(CONF_DIR, exist_ok=True)
+    tmp = UI + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(u, f, ensure_ascii=False)
+    os.replace(tmp, UI)
+    return {"ok": True}
+
+
+# ---- shortcuts (desktop, start menu, extra launchers) --------------------------------------------
+APPS_DIR = os.path.join(DATA, "applications")
+SYS_DESKTOP = "/usr/share/applications/org.delayos.delaystrap.desktop"
+SHORTCUTS = {   # id -> (default name, default icon, Exec)
+    "main": ("로블록스", "delayos-delaystrap", "/usr/bin/delaystrap"),
+    "play": ("Roblox 실행", "delayos-delaystrap", "/usr/share/delayos/apps/delaystrap/launch --play"),
+    "settings": ("로블록스 설정", "delayos-settings", "/usr/bin/delaystrap --settings"),
+}
+
+
+def _desktop_dir():
+    try:                                    # xdg-user-dirs (Korean systems: ~/바탕화면)
+        with open(os.path.join(HOME, ".config/user-dirs.dirs"), encoding="utf-8") as f:
+            for line in f:
+                if line.startswith("XDG_DESKTOP_DIR="):
+                    return os.path.expandvars(line.split("=", 1)[1].strip().strip('"').replace("$HOME", HOME))
+    except OSError:
+        pass
+    return os.path.join(HOME, "Desktop")
+
+
+def _entry(sid, name, icon):
+    exe = SHORTCUTS[sid][2]
+    return ("[Desktop Entry]\nType=Application\nName=%s\nIcon=%s\nExec=%s\nCategories=Game;\n"
+            "X-DelayOS-Roblox=%s\n" % (name.replace("\n", " "), icon.replace("\n", ""), exe, sid))
+
+
+def _read_entry(path):
+    d = {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                k, s, v = line.rstrip("\n").partition("=")
+                if s and k not in d:
+                    d[k] = v
+    except OSError:
+        return None
+    return d
+
+
+def shortcuts():
+    dd = _desktop_dir()
+    res = {"desktopDir": dd}
+    for sid, (name, icon, _exe) in SHORTCUTS.items():
+        e = _read_entry(os.path.join(dd, "delaystrap-%s.desktop" % sid))
+        res[sid] = {"desktop": e is not None, "name": (e or {}).get("Name", name), "icon": (e or {}).get("Icon", icon)}
+    loc = _read_entry(os.path.join(APPS_DIR, "org.delayos.delaystrap.desktop"))
+    res["startMenu"] = not (loc and loc.get("NoDisplay", "").lower() == "true")
+    return res
+
+
+def set_desktop(sid, on, name="", icon=""):
+    if sid not in SHORTCUTS:
+        return {"ok": False}
+    dd = _desktop_dir()
+    p = os.path.join(dd, "delaystrap-%s.desktop" % sid)
+    try:
+        if not on:
+            if os.path.exists(p):
+                os.remove(p)
+            return {"ok": True}
+        os.makedirs(dd, exist_ok=True)
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(_entry(sid, name.strip() or SHORTCUTS[sid][0], icon.strip() or SHORTCUTS[sid][1]))
+        os.chmod(p, 0o755)                  # Plasma asks before it starts a desktop file that is not executable
+        return {"ok": True}
+    except OSError as e:
+        return {"ok": False, "error": str(e)}
+
+
+def set_start_menu(on):
+    """Off = a user copy of the system entry with NoDisplay=true (the roblox:// handler keeps working)."""
+    p = os.path.join(APPS_DIR, "org.delayos.delaystrap.desktop")
+    try:
+        if on:
+            if os.path.exists(p):
+                os.remove(p)
+        else:
+            with open(SYS_DESKTOP, encoding="utf-8") as f:
+                txt = f.read()
+            os.makedirs(APPS_DIR, exist_ok=True)
+            txt = txt.replace("[Desktop Entry]\n", "[Desktop Entry]\nNoDisplay=true\n", 1)
+            with open(p, "w", encoding="utf-8") as f:
+                f.write(txt)
+        return {"ok": True}
+    except OSError as e:
+        return {"ok": False, "error": str(e)}
+
+
+# ---- mods (Sober's asset_overlay: files there are used over the Roblox APK's own assets) -----------
+OVERLAY = os.path.join(VAR, "data/sober/asset_overlay")
+CURSOR_DIR = "content/textures/Cursors/KeyboardMouse"     # documented in Sober's Tips and Tricks
+CURSORS = ("ArrowCursor.png", "ArrowFarCursor.png")
+DEATH = "content/sounds/ouch.ogg"                         # Roblox's death sound path (not in Sober's docs)
+MODS_STATE = os.path.join(CONF_DIR, "mods.json")
+# DelayOS's own cursor artwork (original, docs/icon-style.md colours). 64x64, hot spot top-left like Roblox's.
+CURSOR_SVG = {
+    "delayos": ('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">'
+                '<path d="M17 12v34l9-8.5 6.5 14 6-2.8-6.4-13.6H44Z" fill="#0A1030" opacity=".35" transform="translate(1.5 2)"/>'
+                '<path d="M17 12v34l9-8.5 6.5 14 6-2.8-6.4-13.6H44Z" fill="#fff" stroke="#141A2E" stroke-width="2.6" '
+                'stroke-linejoin="round"/><path d="M21 21v15l5.5-5H34Z" fill="#4D6BFE"/></svg>'),
+    "dot": ('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">'
+            '<circle cx="32" cy="32" r="7" fill="#fff" stroke="#141A2E" stroke-width="2.4"/>'
+            '<circle cx="32" cy="32" r="2.6" fill="#4D6BFE"/></svg>'),
+}
+
+
+def _mods_state():
+    try:
+        with open(MODS_STATE, encoding="utf-8") as f:
+            d = json.load(f)
+            return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_mods_state(d):
+    os.makedirs(CONF_DIR, exist_ok=True)
+    with open(MODS_STATE, "w", encoding="utf-8") as f:
+        json.dump(d, f, ensure_ascii=False)
+
+
+def mods():
+    st = _mods_state()
+    return {"cursor": st.get("cursor", "default"), "cursorFile": st.get("cursorFile", ""),
+            "death": st.get("death", ""), "overlay": OVERLAY, "overlayFiles": _overlay_count()}
+
+
+def _overlay_count():
+    n = 0
+    for _r, _d, fs in os.walk(OVERLAY):
+        n += len(fs)
+    return n
+
+
+def _render_svg(svg, out):
+    from PySide6.QtCore import QByteArray
+    from PySide6.QtGui import QImage, QPainter, QColor
+    from PySide6.QtSvg import QSvgRenderer
+    r = QSvgRenderer(QByteArray(svg.encode()))
+    img = QImage(64, 64, QImage.Format_ARGB32_Premultiplied)
+    img.fill(QColor(0, 0, 0, 0))
+    p = QPainter(img)
+    r.render(p)
+    p.end()
+    if not img.save(out, "PNG"):
+        raise OSError("cannot write " + out)
+
+
+def set_cursor(style, path=""):
+    """style: default (Roblox's own) | delayos | dot | file (the user's own PNG)."""
+    d = os.path.join(OVERLAY, CURSOR_DIR)
+    try:
+        for n in CURSORS:
+            if os.path.exists(os.path.join(d, n)):
+                os.remove(os.path.join(d, n))
+        if style in CURSOR_SVG:
+            os.makedirs(d, exist_ok=True)
+            for n in CURSORS:
+                _render_svg(CURSOR_SVG[style], os.path.join(d, n))
+        elif style == "file":
+            if not path.lower().endswith(".png") or not os.path.isfile(path):
+                return {"ok": False, "error": "PNG 파일을 고르세요"}
+            os.makedirs(d, exist_ok=True)
+            for n in CURSORS:
+                shutil.copyfile(path, os.path.join(d, n))
+        elif style != "default":
+            return {"ok": False}
+    except (OSError, ImportError) as e:
+        return {"ok": False, "error": str(e)}
+    st = _mods_state()
+    st["cursor"], st["cursorFile"] = style, path if style == "file" else ""
+    _save_mods_state(st)
+    return {"ok": True}
+
+
+def set_death_sound(path):
+    """The user's own .ogg as the death sound ("" = Roblox's own). DelayOS ships no Roblox sounds."""
+    dst = os.path.join(OVERLAY, DEATH)
+    try:
+        if not path:
+            if os.path.exists(dst):
+                os.remove(dst)
+        else:
+            if not path.lower().endswith(".ogg") or not os.path.isfile(path):
+                return {"ok": False, "error": ".ogg 파일을 고르세요"}
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.copyfile(path, dst)
+    except OSError as e:
+        return {"ok": False, "error": str(e)}
+    st = _mods_state()
+    st["death"] = path
+    _save_mods_state(st)
+    return {"ok": True}
+
+
+def clear_mods():
+    try:
+        if os.path.isdir(OVERLAY):
+            shutil.rmtree(OVERLAY)
+        _save_mods_state({})
+        return {"ok": True}
+    except OSError as e:
+        return {"ok": False, "error": str(e)}
+
+
+# ---- game shortcuts (roblox:// deep links of the Roblox app, which Sober runs) ----------------------
+GAMES = os.path.join(CONF_DIR, "games.json")
+
+
+def _digits(s):
+    s = str(s or "").strip()
+    return s if s.isdigit() and len(s) < 20 else ""
+
+
+def game_uri(place, kind="game", code="", instance=""):
+    """Deep link for one game. kind: game | private (share code or link) | instance (server id)."""
+    place = _digits(place)
+    if kind == "private":
+        c = str(code or "").strip()
+        if "code=" in c:                                    # a full https://www.roblox.com/share?code=...&type=Server link
+            c = c.split("code=", 1)[1].split("&", 1)[0]
+        c = "".join(ch for ch in c if ch.isalnum())
+        return "roblox://navigation/share_links?code=%s&type=Server" % c if c else ""
+    if not place:
+        return ""
+    inst = "".join(ch for ch in str(instance or "") if ch.isalnum() or ch == "-")
+    if kind == "instance" and inst:
+        return "roblox://experiences/start?placeId=%s&gameInstanceId=%s" % (place, inst)
+    return "roblox://experiences/start?placeId=%s" % place
+
+
+def games():
+    try:
+        with open(GAMES, encoding="utf-8") as f:
+            d = json.load(f)
+            return d if isinstance(d, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def _save_games(lst):
+    os.makedirs(CONF_DIR, exist_ok=True)
+    tmp = GAMES + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(lst[:100], f, ensure_ascii=False)
+    os.replace(tmp, GAMES)
+
+
+def add_game(name, place, kind="game", code="", instance=""):
+    uri = game_uri(place, kind, code, instance)
+    if not uri:
+        return {"ok": False, "error": "Place ID 또는 비공개 서버 코드를 확인하세요"}
+    lst = [g for g in games() if g.get("uri") != uri]
+    lst.insert(0, {"name": (str(name).strip() or "게임 " + (_digits(place) or "비공개 서버"))[:80], "place": _digits(place),
+                   "kind": kind, "uri": uri, "added": int(time.time())})
+    _save_games(lst)
+    return {"ok": True, "uri": uri}
+
+
+def del_game(uri):
+    _save_games([g for g in games() if g.get("uri") != uri])
+    return {"ok": True}
+
+
+def game_desktop(uri, name):
+    """A desktop shortcut that starts this game through delaystrap."""
+    if not uri.startswith("roblox://"):
+        return {"ok": False}
+    dd = _desktop_dir()
+    safe = "".join(c for c in uri if c.isalnum())[-24:]
+    p = os.path.join(dd, "delaystrap-game-%s.desktop" % safe)
+    try:
+        os.makedirs(dd, exist_ok=True)
+        with open(p, "w", encoding="utf-8") as f:
+            f.write("[Desktop Entry]\nType=Application\nName=%s\nIcon=delayos-delaystrap\nExec=/usr/share/delayos/apps/delaystrap/launch --play \"%s\"\n"
+                    "Categories=Game;\n" % (name.replace("\n", " ")[:80], uri.replace('"', "")))
+        os.chmod(p, 0o755)
+        return {"ok": True}
+    except OSError as e:
+        return {"ok": False, "error": str(e)}
+
+
+# ---- custom integrations: programs started together with Roblox (one shell command per line) ---------
+WITH = os.path.join(CONF_DIR, "with.list")
+
+
+def integrations():
+    try:
+        with open(WITH, encoding="utf-8") as f:
+            return [l.rstrip("\n") for l in f if l.strip() and not l.startswith("#")]
+    except OSError:
+        return []
+
+
+def set_integrations(lines):
+    lines = [str(l).replace("\n", " ").strip() for l in (lines or []) if str(l).strip()]
+    try:
+        if not lines:
+            if os.path.exists(WITH):
+                os.remove(WITH)
+        else:
+            os.makedirs(CONF_DIR, exist_ok=True)
+            with open(WITH, "w", encoding="utf-8") as f:
+                f.write("\n".join(lines[:20]) + "\n")
+        return {"ok": True}
+    except OSError as e:
+        return {"ok": False, "error": str(e)}
+
+
+# ---- 관리자 / cleanup ------------------------------------------------------------------------------
+def _du(path):
+    n = 0
+    for r, _d, fs in os.walk(path):
+        for f in fs:
+            try:
+                n += os.lstat(os.path.join(r, f)).st_size
+            except OSError:
+                pass
+    return n
+
+
+def storage():
+    """Sizes of Sober's folders (data holds the downloaded Roblox app and the login)."""
+    return {"cache": _du(os.path.join(VAR, "cache")), "logs": _du(LOGS), "data": _du(os.path.join(VAR, "data")),
+            "config": _du(os.path.join(VAR, "config")), "var": VAR, "overlay": _du(OVERLAY)}
+
+
+def cleanup(what, days=0):
+    """what: cache (Sober's cache folder) | logs (Sober logs older than `days` days)."""
+    removed = 0
+    now = time.time()
+    root = os.path.join(VAR, "cache") if what == "cache" else LOGS if what == "logs" else ""
+    if not root or not os.path.isdir(root):
+        return {"ok": True, "removed": 0}
+    for r, _d, fs in os.walk(root):
+        for f in fs:
+            p = os.path.join(r, f)
+            try:
+                st = os.lstat(p)
+                if what == "logs" and now - st.st_mtime < max(0, int(days)) * 86400:
+                    continue
+                os.remove(p)
+                removed += st.st_size
+            except OSError:
+                pass
+    return {"ok": True, "removed": removed}
+
+
+# ---- launcher settings profiles (export / import everything the launcher manages) -------------------
+def export_profile(path):
+    cfg, err = _read_cfg()
+    doc = {"delaystrap-profile": 1, "opts": read_opts(), "ui": ui_get(), "games": games(),
+           "integrations": integrations(), "sober": cfg if not err else None}
+    try:
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(doc, f, ensure_ascii=False, indent=1)
+        return {"ok": True}
+    except OSError as e:
+        return {"ok": False, "error": str(e)}
+
+
+def import_profile(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            doc = json.load(f)
+        if not isinstance(doc, dict) or doc.get("delaystrap-profile") != 1:
+            return {"ok": False, "error": "DelayOS 로블록스 설정 파일이 아닙니다"}
+    except (OSError, ValueError) as e:
+        return {"ok": False, "error": str(e)}
+    if isinstance(doc.get("opts"), dict):
+        o = read_opts()
+        o.update({k: str(v) for k, v in doc["opts"].items() if k in OPT_DEFAULTS})
+        write_opts(o)
+    if isinstance(doc.get("ui"), dict):
+        for k, v in doc["ui"].items():
+            if k in UI_DEFAULTS and k != "setupDone":
+                ui_set(k, v)
+    if isinstance(doc.get("games"), list):
+        _save_games([g for g in doc["games"] if isinstance(g, dict) and str(g.get("uri", "")).startswith("roblox://")])
+    if isinstance(doc.get("integrations"), list):
+        set_integrations(doc["integrations"])
+    if isinstance(doc.get("sober"), dict):
+        def f(cfg):
+            cfg.clear()
+            cfg.update(doc["sober"])
+        r = _modify(f)
+        if not r["ok"]:
+            return r
+    return {"ok": True}
+
+
+def news():
+    """Launcher release notes shipped with DelayOS (news.json next to this file)."""
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "news.json"), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return []
+
+
+def gpu():
+    return {"nvidia": os.path.exists("/proc/driver/nvidia/version"), "cpus": os.cpu_count() or 1,
+            "memGB": round(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2 ** 30)}
+
+
+# ---- roblox:// and roblox-player: links -------------------------------------------------------------
+SCHEMES = ("x-scheme-handler/roblox", "x-scheme-handler/roblox-player")
+
+
+def handler_status():
+    import subprocess
+    res = {}
+    for s in SCHEMES:
+        try:
+            res[s] = subprocess.run(["xdg-mime", "query", "default", s], capture_output=True, text=True, timeout=10).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            res[s] = ""
+    return {"ours": all(v == "org.delayos.delaystrap.desktop" for v in res.values()), "handlers": res}
+
+
+def set_handler():
+    """Our launcher for both schemes in ~/.config/mimeapps.list (a user's own choice there wins over
+    /etc/xdg/mimeapps.list; Sober's own desktop file registers the same schemes)."""
+    import subprocess
+    try:
+        for s in SCHEMES:
+            subprocess.run(["xdg-mime", "default", "org.delayos.delaystrap.desktop", s], timeout=10, check=True)
+        return {"ok": True}
+    except (OSError, subprocess.SubprocessError) as e:
+        return {"ok": False, "error": str(e)}
+
+
+def logs_dir():
+    return LOGS if os.path.isdir(LOGS) else (VAR if os.path.isdir(VAR) else HOME)
+
+
+if __name__ == "__main__":
+    import sys
+    if sys.argv[1:] == ["first-run"]:
+        r = first_run()
+        sys.exit(0 if r.get("ok") else 1)
+    print(json.dumps(status(), ensure_ascii=False, indent=1))

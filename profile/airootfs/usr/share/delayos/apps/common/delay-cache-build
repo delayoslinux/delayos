@@ -19,4 +19,14 @@ for d in "$@"; do
   [ -d "$d" ] && find "$d" -type f \( -name '*.qmlc' -o -name '*.jsc' -o -name '*.mjsc' -o -name '*.aotstats' \) -delete
 done
 HOME=/root python3 /usr/share/delayos/apps/common/qmlcache.py "$@" >/dev/null 2>&1
+
+# 3. DelayStrap's launch path in C (no bash start before Sober, docs/delaystrap.md); without a compiler the
+#    bash version /usr/bin/delaystrap takes its place
+ds=/usr/share/delayos/apps/delaystrap
+if [ -f $ds/launch.c ]; then
+  rm -f $ds/launch
+  # static: no dynamic loader at every start (about 0.1 ms less, measured)
+  cc -O2 -s -static -o $ds/launch $ds/launch.c >/dev/null 2>&1 || cc -O2 -s -o $ds/launch $ds/launch.c >/dev/null 2>&1 ||
+    ln -sf /usr/bin/delaystrap $ds/launch
+fi
 exit 0

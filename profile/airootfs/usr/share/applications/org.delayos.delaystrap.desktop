@@ -1,0 +1,26 @@
+[Desktop Entry]
+Type=Application
+Name=DelayStrap
+GenericName=Roblox launcher
+GenericName[ko]=로블록스 실행기
+Comment=Play Roblox on DelayOS through Sober (unofficial, third party) and set it up
+Comment[ko]=Sober(비공식, 제3자 제작)로 Roblox를 실행하고 설정합니다
+Exec=/usr/share/delayos/apps/delaystrap/launch %u
+Icon=delayos-delaystrap
+Terminal=false
+StartupNotify=true
+StartupWMClass=org.delayos.delaystrap
+Categories=Game;
+Keywords=roblox;sober;delaystrap;bloxstrap;로블록스;로블;게임;
+MimeType=x-scheme-handler/roblox;x-scheme-handler/roblox-player;
+Actions=play;settings;
+
+[Desktop Action play]
+Name=Play Roblox
+Name[ko]=Roblox 실행
+Exec=/usr/share/delayos/apps/delaystrap/launch --play
+
+[Desktop Action settings]
+Name=Settings
+Name[ko]=설정
+Exec=/usr/bin/delaystrap --settings

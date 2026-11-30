@@ -1,0 +1,61 @@
+import QtQuick
+import QtQuick.Shapes
+import DelayUI
+
+// Optional window background (외관): the user's image/GIF with opacity and a dark overlay, a soft accent glow
+// that follows the pointer, and slow snow. Loaded only while one of them is on. Everything is scene-graph
+// work on the GPU (no Canvas, no timers in JS); the snow is 40 small rectangles with their own animations.
+Item {
+    id: bd
+    readonly property var u: app.ui
+
+    AnimatedImage {
+        anchors.fill: parent
+        visible: u.bg !== ""
+        source: u.bg !== "" ? "file://" + u.bg : ""
+        fillMode: Image.PreserveAspectCrop
+        asynchronous: true; cache: false
+        opacity: u.bgOpacity
+        playing: visible && app.active
+    }
+    Rectangle { anchors.fill: parent; visible: u.bg !== ""; color: "black"; opacity: u.bgDim }
+
+    // pointer glow: a radial accent falloff (Shapes, GPU) that eases after the pointer
+    Shape {
+        id: glow
+        visible: u.glow
+        width: 560; height: 560
+        x: hover.point.position.x - width / 2; y: hover.point.position.y - height / 2
+        opacity: Theme.dark ? 0.30 : 0.16
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+            strokeWidth: -1
+            fillGradient: RadialGradient {
+                centerX: 280; centerY: 280; centerRadius: 280; focalX: 280; focalY: 280
+                GradientStop { position: 0.0; color: Theme.accent }
+                GradientStop { position: 1.0; color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0) }
+            }
+            PathAngleArc { centerX: 280; centerY: 280; radiusX: 280; radiusY: 280; startAngle: 0; sweepAngle: 360 }
+        }
+        Behavior on x { enabled: u.glow; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+        Behavior on y { enabled: u.glow; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+    }
+    HoverHandler { id: hover; enabled: u.glow }
+
+    Repeater {
+        model: u.snow ? 40 : 0
+        Rectangle {
+            readonly property real r0: Math.random()
+            width: 2 + r0 * 3; height: width; radius: width / 2
+            color: Theme.dark ? "white" : Theme.accent
+            opacity: 0.18 + r0 * 0.3
+            x: Math.random() * bd.width
+            NumberAnimation on y { from: -10 - Math.random() * bd.height; to: bd.height + 10; duration: 9000 + r0 * 9000; loops: Animation.Infinite; running: app.active }
+            SequentialAnimation on x {
+                loops: Animation.Infinite; running: app.active
+                NumberAnimation { by: 18; duration: 2600 + r0 * 1500; easing.type: Easing.InOutSine }
+                NumberAnimation { by: -18; duration: 2600 + r0 * 1500; easing.type: Easing.InOutSine }
+            }
+        }
+    }
+}

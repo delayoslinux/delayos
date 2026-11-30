@@ -1,0 +1,78 @@
+import QtQuick
+import QtQuick.Layouts
+import DelayUI
+import DelaySys
+
+// Fast Flags: the "fflags" object of Sober's config.json. Since September 2025 Roblox reads only the flags
+// on its allowlist; the add list offers exactly those (Sober's Tips and Tricks page lists the same set).
+// A flag that is not on the list is kept (it may be the user's) and marked "무시됨".
+Page {
+    id: pg
+    icon: "g:terminal"
+    title: "FastFlag 편집기"
+    subtitle: "Roblox 엔진 옵션입니다. Roblox가 허용한 플래그만 적용되고, 나머지는 무시됩니다."
+    property var known: app.st.known || []
+    property var flags: app.st.fflags || []
+    property int pick: 0
+    readonly property var spec: known.length ? known[pick] : null
+
+    function save(name, value) {
+        app.call("dsback.set_fflag", [name, value], function(r) {
+            if (r && r.ok) { app.load(); toast.show(r.known ? "저장했습니다" : "저장했습니다(허용 목록에 없어 무시됩니다)", "g:check") }
+            else toast.show((r && r.error) || "저장하지 못했습니다", "g:cross")
+        })
+    }
+
+    RowLayout {
+        Layout.fillWidth: true; Layout.topMargin: 6; spacing: 8
+        SHeader { text: "사용 중인 플래그 (" + pg.flags.length + ")"; Layout.fillWidth: true }
+        SField { id: q; implicitWidth: 200; placeholder: "플래그 검색" }
+        SButton { kind: "danger"; text: "모두 삭제"; enabled: pg.flags.length > 0
+                  onClicked: { var m = {}; pg.flags.forEach(function(x) { m[x.name] = null }); app.call("dsback.set_fflags", [m], function() { app.load() }) } }
+    }
+    SText { visible: pg.flags.length === 0; role: "sub"; text: "아직 설정한 플래그가 없습니다." }
+    Repeater {
+        model: q.text ? pg.flags.filter(function(x) { return x.name.toLowerCase().indexOf(q.text.toLowerCase()) >= 0 }) : pg.flags
+        SRow {
+            icon: modelData.known ? "g:check" : "g:cross"
+            iconColor: modelData.known ? Theme.success : Theme.dangerText
+            title: modelData.name
+            subtitle: modelData.known ? ((pg.known.filter(function(k) { return k.name === modelData.name })[0] || {}).desc || "") : "Roblox 허용 목록에 없어 무시됩니다"
+            RowLayout {
+                spacing: 8
+                SToggle { visible: typeof modelData.value === "boolean"; checked: modelData.value === true; onToggled: function(on) { pg.save(modelData.name, on) } }
+                SField { visible: typeof modelData.value !== "boolean"; search: false; implicitWidth: 110; text: String(modelData.value)
+                         onAccepted: pg.save(modelData.name, text) }
+                SButton { icon: "g:cross"; text: "삭제"; onClicked: app.call("dsback.del_fflag", [modelData.name], function() { app.load() }) }
+            }
+        }
+    }
+
+    SHeader { text: "플래그 추가" }
+    Rectangle {
+        Layout.fillWidth: true; Layout.preferredHeight: addCol.implicitHeight + 32; radius: 8; color: Theme.card
+        ColumnLayout {
+            id: addCol
+            x: 16; y: 16; width: parent.width - 32; spacing: 10
+            RowLayout {
+                spacing: 8; Layout.fillWidth: true
+                SDropdown { Layout.fillWidth: true; model: pg.known.map(function(k) { return k.name }); currentIndex: pg.pick
+                            onActivated: function(i) { pg.pick = i; val.text = "" } }
+                SToggle { id: boolVal; visible: pg.spec && pg.spec.type === "bool"; checked: true }
+                SField { id: val; visible: pg.spec && pg.spec.type !== "bool"; search: false; implicitWidth: 110
+                         placeholder: pg.spec ? pg.spec.min + "–" + pg.spec.max : "" }
+                SButton { kind: "accent"; text: "추가"; enabled: !!pg.spec && (pg.spec.type === "bool" || val.text !== "")
+                          onClicked: pg.save(pg.spec.name, pg.spec.type === "bool" ? boolVal.checked : val.text) }
+            }
+            SText { role: "sub"; Layout.fillWidth: true; wrapMode: Text.Wrap; text: pg.spec ? pg.spec.desc : "" }
+            RowLayout {
+                spacing: 8; Layout.fillWidth: true
+                SField { id: custom; Layout.fillWidth: true; search: false; placeholder: "직접 입력: 플래그 이름" }
+                SField { id: customVal; implicitWidth: 110; search: false; placeholder: "값" }
+                SButton { text: "추가"; enabled: custom.text !== "" && customVal.text !== ""; onClicked: pg.save(custom.text, customVal.text) }
+            }
+            SText { role: "sub"; Layout.fillWidth: true; wrapMode: Text.Wrap
+                text: "허용 목록: devforum.roblox.com (2025년 9월). FPS 해제(DFIntTaskSchedulerTargetFps)는 목록에 없어 동작하지 않습니다." }
+        }
+    }
+}

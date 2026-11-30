@@ -190,6 +190,10 @@ def app_glyphs():
     a['delayos-gamecontrols'] = ('b', gamepad(WHITE, B600, -3.5) + caps)
     a['delayos-winboot'] = ('b', S('M46 32a14 14 0 1 1-4.1-9.9L45.5 25.7', WHITE, 3.4) + S('M45.5 17.5v8.2h-8.2', WHITE, 3.4)
                             + Rf(26.5, 26.5, 11, 11, 3.2, WHITE, ' opacity=".75"'))
+    # DelayStrap (Roblox launcher, runs Sober): a strap loop around a play mark; no Roblox or Voidstrap artwork
+    a['delayos-delaystrap'] = ('b', S('M44.4 21.6A16 16 0 1 0 44.4 42.4', WHITE, 4.2)
+                               + Rf(41.5, 25.5, 9, 13, 3.2, WHITE, ' opacity=".7"')
+                               + '<path d="M28 24.5v15l12-7.5Z" fill="#fff" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/>')
     a['delayos-installer'] = ('b', S('M32 14.5v18M24 25.5l8 8 8-8', WHITE, 3.8)
                               + S('M16.5 38v5.5a4.5 4.5 0 0 0 4.5 4.5h22a4.5 4.5 0 0 0 4.5-4.5V38', WHITE, 3.8, ' opacity=".7"'))
     # --- Windows-switch game placeholders: neutral genre glyphs, never a game's own logo

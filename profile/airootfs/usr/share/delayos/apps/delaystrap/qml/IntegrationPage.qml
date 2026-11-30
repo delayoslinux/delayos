@@ -1,0 +1,56 @@
+import QtQuick
+import QtQuick.Layouts
+import DelayUI
+import DelaySys
+
+// 연동 기능: what Sober itself offers (Discord Rich Presence, server location popup) plus programs that
+// start together with Roblox. Features that would need the Roblox login cookie, an input remapper or a
+// resident tracker are not here (docs/delaystrap.md, "하지 않는 것").
+Page {
+    id: pg
+    icon: "g:web"
+    title: "연동 기능"
+    subtitle: "Roblox와 함께 동작하는 기능입니다."
+    readonly property var c: app.st.cfg || {}
+    property var cmds: []
+    function setKey(k, v) { app.call("dsback.set_key", [k, v], function(r) { if (r && r.ok) app.load(); else toast.show((r && r.error) || "저장하지 못했습니다", "g:cross") }) }
+    function saveCmds() { app.call("dsback.set_integrations", [pg.cmds], function(r) { toast.show(r && r.ok ? "저장했습니다" : "저장하지 못했습니다", r && r.ok ? "g:check" : "g:cross") }) }
+    Component.onCompleted: app.call("dsback.integrations", [], function(r) { if (Array.isArray(r)) pg.cmds = r })
+
+    SHeader { text: "활동" }
+    SRow { icon: "g:web"; title: "서버 위치 보기"; subtitle: "게임에 들어가면 접속한 서버의 위치를 알려 줍니다(Sober 기능)"
+        SToggle { checked: !!pg.c.server_location_indicator_enabled; onToggled: function(on) { pg.setKey("server_location_indicator_enabled", on) } } }
+    SRow { icon: "g:power"; title: "게임을 나가면 Sober 닫기"; subtitle: "끄면 게임에서 나와도 Roblox 앱 화면에 머뭅니다"
+        SToggle { checked: !!pg.c.close_on_leave; onToggled: function(on) { pg.setKey("close_on_leave", on) } } }
+
+    SHeader { text: "Discord" }
+    SRow { icon: "g:web"; title: "게임 활동 표시 (Rich Presence)"; subtitle: "Discord 프로필에 지금 하는 게임을 보여 줍니다(Sober 기능, Discord 앱 필요)"
+        SToggle { checked: !!pg.c.discord_rpc_enabled; onToggled: function(on) { pg.setKey("discord_rpc_enabled", on) } } }
+    SRow { icon: "g:web"; title: "참가 허용"; subtitle: "친구가 Discord에서 [참가] 버튼으로 같은 서버에 들어올 수 있습니다"; enabled: !!pg.c.discord_rpc_enabled
+        SToggle { checked: !!pg.c.discord_rpc_show_join_button; onToggled: function(on) { pg.setKey("discord_rpc_show_join_button", on) } } }
+    Rectangle {     // preview of what Discord shows (Sober decides the actual fields)
+        visible: !!pg.c.discord_rpc_enabled
+        Layout.fillWidth: true; Layout.maximumWidth: 420; Layout.preferredHeight: 92; radius: 10; color: "#232428"
+        RowLayout { anchors.fill: parent; anchors.margins: 14; spacing: 12
+            Rectangle { width: 60; height: 60; radius: 10; color: "#2B2D31"; SAppIcon { anchors.centerIn: parent; source: "delayos-delaystrap"; size: 40 } }
+            ColumnLayout { spacing: 2; Layout.fillWidth: true
+                SText { text: "Roblox 하는 중"; color: "white"; font.weight: Font.DemiBold }
+                SText { text: "게임 이름"; color: "#B5BAC1"; font.pixelSize: 12 }
+                SText { text: "00:12 경과"; color: "#B5BAC1"; font.pixelSize: 12 }
+                Rectangle { visible: !!pg.c.discord_rpc_show_join_button; width: 64; height: 22; radius: 4; color: "#4E5058"
+                    SText { anchors.centerIn: parent; text: "참가"; color: "white"; font.pixelSize: 11 } } } }
+    }
+
+    SHeader { text: "사용자 정의 연동 기능" }
+    SText { role: "sub"; Layout.fillWidth: true; wrapMode: Text.Wrap
+        text: "Roblox를 시작할 때 함께 실행할 명령입니다(한 줄에 하나). 예: obs --startreplaybuffer" }
+    Repeater {
+        model: pg.cmds
+        SRow { icon: "g:terminal"; title: modelData
+            SButton { text: "삭제"; onClicked: { var a = pg.cmds.slice(); a.splice(index, 1); pg.cmds = a; pg.saveCmds() } } }
+    }
+    RowLayout { Layout.fillWidth: true; spacing: 8
+        SField { id: newCmd; Layout.fillWidth: true; search: false; placeholder: "명령 추가"; onAccepted: addBtn.clicked() }
+        SButton { id: addBtn; kind: "accent"; text: "추가"; enabled: newCmd.text.trim() !== ""
+                  onClicked: { pg.cmds = pg.cmds.concat([newCmd.text.trim()]); newCmd.text = ""; pg.saveCmds() } } }
+}

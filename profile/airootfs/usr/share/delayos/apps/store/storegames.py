@@ -30,6 +30,8 @@ LAUNCHERS = {  # how.type -> (flatpak ref, name, native binary)
     "lutris": ("net.lutris.Lutris", "Lutris", "lutris"),
     "heroic": ("com.heroicgameslauncher.hgl", "Heroic", "heroic"),
 }
+# Flatpak games with a DelayOS launcher: 플레이 goes through it (latency options, settings, install flow)
+WRAPPERS = {"org.vinegarhq.Sober": ["/usr/share/delayos/apps/delaystrap/launch", "--play"]}
 PLATFORMS = ("native", "windows", "unsupported")
 BADGES = {"native": "DelayOS에서 바로", "windows": "Windows로 전환", "unsupported": "지원 안 됨"}
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
@@ -235,6 +237,10 @@ def _act(g, st):
                        "toast": "먼저 Steam을 설치합니다. 끝나면 Steam에서 게임 설치가 열립니다."}
     if t == "flatpak":
         ref = h["ref"]
+        if ref in WRAPPERS and os.path.exists(WRAPPERS[ref][0]):    # DelayOS launcher around the Flatpak
+            if _flatpak_installed(ref):
+                return True, {"kind": "run", "label": "플레이", "icon": "media-playback-start", "argv": WRAPPERS[ref], "toast": ""}
+            return False, {"kind": "run", "label": "설치", "icon": "download", "argv": [WRAPPERS[ref][0], "--install"], "toast": ""}
         if _flatpak_installed(ref):
             return True, {"kind": "run", "label": "플레이", "icon": "media-playback-start", "argv": ["flatpak", "run", ref], "toast": ""}
         return False, {"kind": "flatpak", "label": "설치", "icon": "download",

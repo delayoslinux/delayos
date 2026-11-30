@@ -1,0 +1,70 @@
+#!/bin/bash
+# DelayStrap, the DelayOS Roblox launcher (docs/delaystrap.md). Roblox runs in Sober (Flathub
+# org.vinegarhq.Sober, VinegarHQ, proprietary freeware, installed on demand and never shipped by DelayOS).
+#   delaystrap                         the DelayStrap window (first run: setup wizard)
+#   delaystrap --settings              the window on its settings pages
+#   delaystrap --play [URI]            start Roblox now
+#   delaystrap roblox://... | roblox-player:...    the browser's "Play" button (x-scheme-handler)
+# The desktop entry, roblox:// links and 플레이 use the C version of this file instead
+# (/usr/share/delayos/apps/delaystrap/launch, built from launch.c by delay-cache-build): the same steps
+# without the ~0.8 ms that starting bash costs. Keep both in step. This one is the command-line version and
+# the fallback where no compiler is installed.
+# The play path is builtins only (no process before the exec of flatpak): stat Sober, read launch.conf,
+# set the latency environment, exec. Game integration, the parts of delay-game that apply to a Flatpak:
+#   - GameMode: Sober registers the real game process itself through the GameMode portal
+#     (config enable_gamemode, on by default and in every preset). gamemoded then runs DelayOS's
+#     start hook (delay-gamemode hook-start: power profile, LAVD, V-Cache cores first on X3D, ...).
+#     gamemoderun around "flatpak run" would only register the flatpak process (LD_PRELOAD does not
+#     reach into the sandbox), so it is not used.
+#   - no vsync queue: Mesa immediate present mode / vblank_mode=0 (Flatpak passes these into the
+#     sandbox, where the Mesa of the GL extension reads them); vsync=1 in launch.conf or
+#     DELAY_PRESENT_MODE=fifo keeps vsync. NVIDIA: one queued frame.
+#   - 1 ns timer slack, inherited by flatpak, bwrap and Sober.
+#   - gamescope=1: full screen in gamescope with immediate flips.
+# Not applied: Proton/DXVK/VKD3D/SDL variables (Sober is none of these), MangoHud (needs the Flatpak
+# MangoHud extension, the host layer is not visible inside the sandbox).
+case ${1-} in
+  --play) shift ;;
+  roblox:*|roblox-player:*) ;;
+  *) exec /usr/bin/delay-strap "$@" ;;
+esac
+S=org.vinegarhq.Sober
+if [[ ! -e /var/lib/flatpak/app/$S/current/active && ! -e ${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/app/$S/current/active ]]; then
+  exec /usr/bin/delay-strap --install "$@"
+fi
+C=${XDG_CONFIG_HOME:-$HOME/.config}/delaystrap
+# once per user, after Sober wrote its config: the low-latency preset on the keys nobody set (dsback.py)
+[[ -e $C/preset.done || ! -e $HOME/.var/app/$S/config/sober/config.json ]] ||
+  /usr/bin/python3 -I /usr/share/delayos/apps/delaystrap/dsback.py first-run
+# launch.conf (written by the window, dsback.py OPT_DEFAULTS); values are [A-Za-z0-9,_-] only
+vsync=0 gamescope=0 cpus='' mem='' kill=0 nvframes=1 nvthreaded=''
+if [[ -r $C/launch.conf ]]; then
+  while IFS='=' read -r k v; do
+    case $k in
+      vsync) vsync=$v ;; gamescope) gamescope=$v ;; cpus) cpus=$v ;; mem) mem=$v ;; kill) kill=$v ;;
+      nvframes) nvframes=$v ;; nvthreaded) nvthreaded=$v ;;
+    esac
+  done < "$C/launch.conf"
+fi
+if [[ $vsync != 1 && ${DELAY_PRESENT_MODE-} != fifo ]]; then
+  export MESA_VK_WSI_PRESENT_MODE=${MESA_VK_WSI_PRESENT_MODE:-immediate} vblank_mode=${vblank_mode:-0} \
+         __GL_SYNC_TO_VBLANK=${__GL_SYNC_TO_VBLANK:-0}
+fi
+if [[ -e /proc/driver/nvidia/version ]]; then
+  [[ $nvframes == app ]] || export __GL_MaxFramesAllowed=${__GL_MaxFramesAllowed:-$nvframes}
+  [[ -n $nvthreaded ]] && export __GL_THREADED_OPTIMIZATIONS=${__GL_THREADED_OPTIMIZATIONS:-$nvthreaded}
+fi
+echo 1 2>/dev/null > /proc/$$/timerslack_ns
+[[ ${DELAYSTRAP_DRYRUN-} == 1 ]] && exec /usr/bin/true
+# opt-in extras (each costs a process, so only when switched on in the window)
+[[ $kill == 1 ]] && /usr/bin/pkill -u "$UID" -x sober
+if [[ -s $C/with.list ]]; then          # 사용자 정의 연동: programs started with Roblox, one per line
+  while IFS= read -r l; do [[ -n $l && $l != \#* ]] && /usr/bin/setsid -f /bin/sh -c "$l" </dev/null >/dev/null 2>&1; done < "$C/with.list"
+fi
+run=(/usr/bin/flatpak run $S "$@")
+if [[ $gamescope == 1 && -z ${GAMESCOPE_WAYLAND_DISPLAY-} && -x /usr/bin/gamescope ]]; then
+  run=(/usr/bin/gamescope -f --immediate-flips --force-grab-cursor -- "${run[@]}")
+fi
+[[ -n $cpus ]] && run=(/usr/bin/taskset -c "$cpus" "${run[@]}")                     # inherited by Sober
+[[ -n $mem ]] && run=(/usr/bin/systemd-run --user --scope --quiet --collect -p "MemoryMax=${mem}G" -- "${run[@]}")
+exec "${run[@]}"

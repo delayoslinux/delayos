@@ -1,0 +1,89 @@
+import QtQuick
+import QtQuick.Layouts
+import DelayUI
+import DelaySys
+
+// 홈: play, saved games (deep links), Sober status. No network here: the avatar catalog and server lists of
+// other bootstrappers need Roblox web APIs and are not part of DelayStrap (docs/delaystrap.md).
+Page {
+    id: pg
+    icon: "g:gamepad"
+    title: "DelayStrap"
+    subtitle: "Sober로 Roblox를 실행합니다. 웹사이트의 [플레이] 버튼도 여기로 연결됩니다."
+    property var games: []
+    Component.onCompleted: {
+        if (app.playAfterInstall && !app.st.installed && app.job === "") installDlg.open()
+        app.call("dsback.games", [], function(r) { if (Array.isArray(r)) pg.games = r })
+    }
+    Connections { target: app; function onInstallAskChanged() { if (!app.st.installed && app.job === "") installDlg.open() } }
+
+    // play card
+    Rectangle {
+        Layout.fillWidth: true; Layout.preferredHeight: 132; radius: 12
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, Theme.dark ? 0.38 : 0.20) }
+            GradientStop { position: 1; color: Theme.card }
+        }
+        border.width: 1; border.color: Theme.rim
+        RowLayout {
+            anchors.fill: parent; anchors.margins: 22; spacing: 18
+            SAppIcon { source: "delayos-delaystrap"; size: 72 }
+            ColumnLayout {
+                Layout.fillWidth: true; spacing: 4
+                SText { text: "Roblox Player"; font.pixelSize: 20; font.weight: Font.DemiBold }
+                SText { role: "sub"; font.pixelSize: 13; Layout.fillWidth: true; wrapMode: Text.Wrap
+                    text: app.job === "install" ? "Sober 설치 중… " + (app.frac >= 0 ? Math.round(app.frac * 100) + "%" : "")
+                          : !app.st.installed ? "Sober가 아직 설치되지 않았습니다. 처음 한 번 Flathub에서 내려받습니다."
+                          : "Sober " + (app.st.version || "") + " · " + ({ latency: "저지연", balanced: "균형", quality: "고화질", potato: "저사양" }[(app.st.opts || {}).preset] || "저지연") + " 프리셋"
+                          + ((app.st.opts || {}).vsync === "1" ? " · 수직 동기화" : " · 수직 동기화 끔") }
+                SProgress { visible: app.job === "install"; Layout.fillWidth: true; value: Math.max(0, app.frac); indeterminate: app.frac < 0 }
+                SText { visible: app.pendingUri !== ""; role: "sub"; color: Theme.accentText; text: "웹사이트에서 연 게임이 기다리고 있습니다" }
+            }
+            SButton {
+                kind: "accent"; implicitHeight: 44; implicitWidth: 132; fontSize: 15
+                icon: app.st.installed ? "g:power" : "g:package"
+                text: app.st.installed ? "플레이" : "설치 후 플레이"
+                busy: app.job === "install"
+                enabled: app.job === ""
+                onClicked: { if (app.st.installed) app.play(app.pendingUri); else { app.playAfterInstall = true; installDlg.open() } }
+            }
+        }
+    }
+
+    SHeader { text: "내 게임" }
+    SText { visible: pg.games.length === 0; role: "sub"; Layout.fillWidth: true; wrapMode: Text.Wrap
+        text: "바로 가기 › 게임 바로 가기에서 Place ID나 비공개 서버 링크로 게임을 추가하면 여기서 바로 들어갈 수 있습니다." }
+    Flow {
+        Layout.fillWidth: true; spacing: 8
+        Repeater {
+            model: pg.games
+            Rectangle {
+                width: 196; height: 64; radius: 8; color: gma.containsMouse ? Theme.cardHover : Theme.card
+                RowLayout { anchors.fill: parent; anchors.margins: 10; spacing: 10
+                    STile { icon: modelData.kind === "private" ? "g:shield" : "g:gamepad"; glyph: Theme.accent; size: 36 }
+                    ColumnLayout { spacing: 1; Layout.fillWidth: true
+                        SText { text: modelData.name; Layout.fillWidth: true }
+                        SText { text: modelData.kind === "private" ? "비공개 서버" : "Place " + modelData.place; role: "sub"; Layout.fillWidth: true } } }
+                MouseArea { id: gma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: app.play(modelData.uri) }
+            }
+        }
+    }
+
+    SHeader { text: "빠른 설정" }
+    SRow { icon: "g:monitor"; title: "설정"; subtitle: "프리셋, 렌더러(Vulkan/OpenGL), 그래픽 최적화, GameMode"; chevron: true; onClicked: app.go("sober") }
+    SRow { icon: "g:hdd"; title: "관리자"; subtitle: app.st.installed ? "Sober " + (app.st.version || "") + " · 업데이트, 복구, 제거" : "Sober 설치"; chevron: true; onClicked: app.go("manager") }
+
+    SDialog {
+        id: installDlg
+        parent: app.contentItem
+        title: "Sober 설치"
+        acceptText: "설치"
+        cardWidth: 460
+        SText { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 13
+            text: "Flathub에서 Sober(org.vinegarhq.Sober, VinegarHQ 제작, 무료·소스 비공개)와 필요한 런타임을 내려받습니다(처음에는 약 1.7 GB). Sober 이용 약관이 적용되며, Sober는 처음 실행할 때 약관 동의를 묻고 Roblox Android 앱을 직접 내려받습니다." }
+        SButton { kind: "link"; text: "Sober 이용 약관 보기"; onClicked: sys.openUrl("https://sober.vinegarhq.org/notice.txt") }
+        onAccepted: { close(); app.installSober() }
+        onRejected: app.playAfterInstall = false
+    }
+}

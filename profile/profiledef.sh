@@ -61,6 +61,8 @@ file_permissions=(
   ["/usr/bin/delay-winengine"]="0:0:755"
   ["/usr/bin/delay-android-apps"]="0:0:755"
   ["/usr/bin/delay-gamecontrols"]="0:0:755"
+  ["/usr/bin/delaystrap"]="0:0:755"
+  ["/usr/bin/delay-strap"]="0:0:755"
   ["/usr/lib/delayos/delay-sys-helper"]="0:0:755"
   # Windows 전환 (dual-boot switch, docs/windows-switch.md)
   ["/usr/bin/delay-winboot"]="0:0:755"

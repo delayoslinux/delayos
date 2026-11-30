@@ -7,6 +7,8 @@ usr/bin/delay-drivers
 usr/bin/delay-files
 usr/bin/delay-gamecontrols
 usr/bin/delay-macapps
+usr/bin/delaystrap
+usr/bin/delay-strap
 usr/bin/delay-notepad
 usr/bin/delay-settings
 usr/bin/delay-snip
