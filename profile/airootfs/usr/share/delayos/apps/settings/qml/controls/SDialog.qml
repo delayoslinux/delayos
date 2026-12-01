@@ -36,7 +36,8 @@ Item {
         visible = true; forceActiveFocus()
         // no motion: open and closed in one frame (no 40 % frame first, no fade-out frame)
         if (Theme.motion <= 0) { openAnim.stop(); opacity = 1; card.scale = 1; return }
-        openAnim.restart()
+        opacity = 0.4; card.scale = 0.96
+        Theme.startAfterFrame(root, openAnim)
     }
     function close() {
         if (!visible || closing) return
@@ -53,8 +54,8 @@ Item {
 
     ParallelAnimation {
         id: openAnim
-        NumberAnimation { target: root; property: "opacity"; from: 0.4; to: 1; duration: Theme.swapMs; easing.type: Easing.OutCubic }
-        NumberAnimation { target: card; property: "scale"; from: 0.96; to: 1; duration: Theme.pageMs; easing.type: Easing.OutCubic }
+        NumberAnimation { target: root; property: "opacity"; to: 1; duration: Theme.swapMs; easing.type: Easing.OutCubic }
+        NumberAnimation { target: card; property: "scale"; to: 1; duration: Theme.pageMs; easing.type: Easing.OutCubic }
     }
     SequentialAnimation {
         id: closeAnim

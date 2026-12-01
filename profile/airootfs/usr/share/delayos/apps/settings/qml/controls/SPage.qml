@@ -55,7 +55,7 @@ Item {
         // no motion (게이밍 / 최소, KDE "즉시"): the page is complete in its first frame, no 35 % frame
         if (Theme.motion <= 0) { rise.x = 0; rise.y = 0; page.opacity = 1; return }
         rise.x = dir * 22; rise.y = dir === 0 ? 10 : 0; page.opacity = 0.35
-        pageIn.restart()
+        Theme.startAfterFrame(page, pageIn)      // (starting it here held up the click's first frame)
     }
 
     Row {

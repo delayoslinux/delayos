@@ -113,11 +113,11 @@ TWindow {
             // page change: the new page is complete (at 35 % opacity) in its first frame and settles in from there
             // (opacity + translation of the whole page, nothing is laid out again)
             transform: Translate { id: pageShift; y: 0 }
-            onLoaded: if (Theme.motion > 0 && win.tracked) pageIn.restart()
+            onLoaded: if (Theme.motion > 0 && win.tracked) { pageIn.stop(); opacity = 0.35; pageShift.y = 10; Theme.startAfterFrame(pageLoader, pageIn) }
             ParallelAnimation {
                 id: pageIn
-                NumberAnimation { target: pageLoader; property: "opacity"; from: 0.35; to: 1; duration: Theme.pageMs; easing.type: Easing.OutCubic }
-                NumberAnimation { target: pageShift; property: "y"; from: 10; to: 0; duration: Theme.pageMs; easing.type: Easing.OutCubic }
+                NumberAnimation { target: pageLoader; property: "opacity"; to: 1; duration: Theme.pageMs; easing.type: Easing.OutCubic }
+                NumberAnimation { target: pageShift; property: "y"; to: 0; duration: Theme.pageMs; easing.type: Easing.OutCubic }
             }
         }
 

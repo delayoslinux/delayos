@@ -22,7 +22,7 @@ Item {
     Layout.fillWidth: true
     implicitHeight: head.height + (expanded ? 2 + bodyBox.height : 0)
 
-    onExpandedChanged: if (expanded && Theme.motion > 0) { bodyBox.opacity = 0.35; slide.y = -8; openAnim.restart() }
+    onExpandedChanged: if (expanded && Theme.motion > 0) { bodyBox.opacity = 0.35; slide.y = -8; Theme.startAfterFrame(bodyBox, openAnim) }
     ParallelAnimation {
         id: openAnim
         NumberAnimation { target: bodyBox; property: "opacity"; to: 1; duration: Theme.listMs; easing.type: Easing.OutCubic }

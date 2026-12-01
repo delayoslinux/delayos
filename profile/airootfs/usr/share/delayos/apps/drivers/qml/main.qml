@@ -22,7 +22,16 @@ Window {
     readonly property var missing: devs.filter(function(d) { return !d.ok })
 
     function call(name, args, cb) { sys.call(name, args || [], function(s) { var r = null; try { r = JSON.parse(s) } catch (e) {} if (cb) cb(r) }) }
-    function load() { loading = true; call("drivers.detect", [], function(r) { win.loading = false; if (Array.isArray(r)) win.devs = r }) }
+    // devsIn: true while the first scan's rows are built (they cascade in); a rescan builds the same rows
+    // again and must not flash them
+    property bool devsIn: false
+    function load() { loading = true; call("drivers.detect", [], function(r) {
+        win.loading = false
+        if (!Array.isArray(r)) return
+        win.devsIn = win.devs.length === 0
+        win.devs = r
+        win.devsIn = false
+    }) }
     function install(slot, pkgs, action) {
         job = slot; line = "설치를 준비하는 중…"; frac = 0
         sys.spawn("drv", action === "gpu-setup" ? ["pkexec", sys.helper(), "gpu-setup"] : ["pkexec", sys.helper(), "install"].concat(pkgs))
@@ -111,15 +120,16 @@ Window {
                 model: win.devs
                 SRow {
                     id: devRow
-                    // a scan result: the rows rise in one after the other (opacity from 35 % + 8 px, staggerMs apart);
-                    // every row is drawn from the first frame on
+                    // the first scan result: the rows rise in one after the other (opacity from 35 % + 8 px,
+                    // staggerMs apart, at most 8 steps); every row is drawn from the first frame on. A rescan
+                    // (다시 확인, after an install) changes them in place.
                     transform: Translate { id: devShift; y: 0 }
-                    Component.onCompleted: if (Theme.motion > 0) devIn.start()
+                    Component.onCompleted: if (win.devsIn && Theme.motion > 0) devIn.start()
                     SequentialAnimation {
                         id: devIn
                         PropertyAction { target: devRow; property: "opacity"; value: 0.35 }
                         PropertyAction { target: devShift; property: "y"; value: 8 }
-                        PauseAnimation { duration: index * Theme.staggerMs }
+                        PauseAnimation { duration: Math.min(index, 8) * Theme.staggerMs }
                         ParallelAnimation {
                             NumberAnimation { target: devRow; property: "opacity"; to: 1; duration: Theme.listMs; easing.type: Easing.OutCubic }
                             NumberAnimation { target: devShift; property: "y"; to: 0; duration: Theme.listMs; easing.type: Easing.OutCubic }

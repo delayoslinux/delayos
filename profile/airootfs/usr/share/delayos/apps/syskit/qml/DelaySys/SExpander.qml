@@ -24,7 +24,7 @@ Rectangle {
     clip: true
     // opening: the card makes room at once (no animated height), the body fades in and slides 8 px down into
     // place (opacity + translation), like the 설정 expander
-    onExpandedChanged: if (expanded && Theme.motion > 0) { bodyCol.opacity = 0.35; bodySlide.y = -8; openAnim.restart() }
+    onExpandedChanged: if (expanded && Theme.motion > 0) { bodyCol.opacity = 0.35; bodySlide.y = -8; Theme.startAfterFrame(bodyCol, openAnim) }
     ParallelAnimation {
         id: openAnim
         NumberAnimation { target: bodyCol; property: "opacity"; to: 1; duration: Theme.ms(170); easing.type: Easing.OutCubic }

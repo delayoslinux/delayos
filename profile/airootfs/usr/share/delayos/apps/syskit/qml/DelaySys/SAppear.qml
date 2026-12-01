@@ -26,7 +26,13 @@ QtObject {
     function play() {
         if (!_all.length || Theme.motion <= 0 || duration <= 0)
             return
-        anim.restart()
+        anim.stop()
+        for (var i = 0; i < _all.length; i++) {
+            _all[i][p.prop] = p.fromOpacity
+            _all[i].scale = p.fromScale
+        }
+        if (p.shift) p.shift.y = p.dy
+        Theme.startAfterFrame(_all[0], anim)    // (moves from the next frame: started here it held up the first one)
     }
     function stop() {          // (an animation that was cut stays where it was: set the rest state)
         anim.stop()
@@ -39,8 +45,8 @@ QtObject {
     property Translate _none: Translate {}
     property ParallelAnimation _anim: ParallelAnimation {
         id: anim
-        NumberAnimation { targets: p._all; property: p.prop; from: p.fromOpacity; to: 1; duration: p.duration; easing.type: Easing.OutCubic }
-        NumberAnimation { targets: p._all; property: "scale"; from: p.fromScale; to: 1; duration: p.duration; easing.type: Easing.OutCubic }
-        NumberAnimation { target: p.shift || p._none; property: "y"; from: p.dy; to: 0; duration: p.duration; easing.type: Easing.OutCubic }
+        NumberAnimation { targets: p._all; property: p.prop; to: 1; duration: p.duration; easing.type: Easing.OutCubic }
+        NumberAnimation { targets: p._all; property: "scale"; to: 1; duration: p.duration; easing.type: Easing.OutCubic }
+        NumberAnimation { target: p.shift || p._none; property: "y"; to: 0; duration: p.duration; easing.type: Easing.OutCubic }
     }
 }

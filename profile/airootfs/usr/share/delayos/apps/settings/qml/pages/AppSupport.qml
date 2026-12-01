@@ -80,7 +80,9 @@ SPage {
             columns: 2
             columnSpacing: 40
             rowSpacing: 10
+            SListIn { repeater: eacRep }        // the eight checks arrive with sb.appsupport.eac: they cascade in
             Repeater {
+                id: eacRep
                 model: pg.eac.items
                 Row {
                     spacing: 10

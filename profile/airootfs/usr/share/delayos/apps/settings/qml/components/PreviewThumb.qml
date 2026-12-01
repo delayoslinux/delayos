@@ -16,12 +16,25 @@ Rectangle {
     color: dark ? "#16283C" : "#DCE8F0"
     clip: false
     Image {
+        id: wimg
         anchors.fill: parent
         source: root.wallpaper ? "file://" + root.wallpaper : ""
         sourceSize: Qt.size(440, 268)
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         cache: true
+        // a picture that had to be loaded (a new wallpaper, light ↔ dark) fades in over the base colour
+        // instead of popping in: drawn in its first frame at 40 % (swapMs, opacity only); a cached one is
+        // there at once. Off with motion 0.
+        property bool _loading: false
+        onStatusChanged: {
+            if (status === Image.Loading) _loading = true
+            else if (status === Image.Ready && _loading) {
+                _loading = false
+                if (Theme.motion > 0) wallIn.restart()
+            } else _loading = false
+        }
+        NumberAnimation { id: wallIn; target: wimg; property: "opacity"; from: 0.4; to: 1; duration: Theme.swapMs; easing.type: Easing.OutCubic }
     }
     Rectangle {
         visible: root.showWindow

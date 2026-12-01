@@ -13,11 +13,11 @@ Item {
     }
     // CPU / 메모리 / 디스크 … switch: the new graph and figures are there in the first frame and settle in
     // (opacity + a few px of translation of the detail pane, nothing is laid out again)
-    onCurChanged: if (Theme.motion > 0) detailIn.restart()
+    onCurChanged: if (Theme.motion > 0) { detailIn.stop(); detail.opacity = 0.35; detailShift.x = 8; Theme.startAfterFrame(detail, detailIn) }
     ParallelAnimation {
         id: detailIn
-        NumberAnimation { target: detail; property: "opacity"; from: 0.35; to: 1; duration: Theme.swapMs; easing.type: Easing.OutCubic }
-        NumberAnimation { target: detailShift; property: "x"; from: 8; to: 0; duration: Theme.swapMs; easing.type: Easing.OutCubic }
+        NumberAnimation { target: detail; property: "opacity"; to: 1; duration: Theme.swapMs; easing.type: Easing.OutCubic }
+        NumberAnimation { target: detailShift; property: "x"; to: 0; duration: Theme.swapMs; easing.type: Easing.OutCubic }
     }
 
     Text {

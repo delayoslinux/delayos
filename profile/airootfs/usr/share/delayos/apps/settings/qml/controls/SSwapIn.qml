@@ -23,8 +23,8 @@ QtObject {
             return
         fadeAnim.stop(); riseAnim.stop()
         s.target.opacity = s.fromOpacity
-        fadeAnim.start()
-        if (s.shift) { s.shift.y = s.rise; riseAnim.start() }
+        Theme.startAfterFrame(s.target, fadeAnim)       // (moves from the next frame: started here it held up the first one)
+        if (s.shift) { s.shift.y = s.rise; Theme.startAfterFrame(s.target, riseAnim) }
     }
     property NumberAnimation _fade: NumberAnimation { id: fadeAnim; target: s.target; property: "opacity"; to: 1; duration: Theme.swapMs; easing.type: Easing.OutCubic }
     property NumberAnimation _rise: NumberAnimation { id: riseAnim; target: s.shift; property: "y"; to: 0; duration: Theme.swapMs; easing.type: Easing.OutCubic }

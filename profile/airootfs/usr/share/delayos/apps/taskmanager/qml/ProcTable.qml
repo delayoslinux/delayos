@@ -87,8 +87,9 @@ Item {
         cacheBuffer: 96
         T.ScrollBar.vertical: TScrollBar {}
         // a process that starts fades in where it belongs and the rows under it slide down to make room;
-        // one that ends leaves at once and the rows close up (opacity and row position only)
-        add: Transition { enabled: Theme.motion > 0; NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.listMs; easing.type: Easing.OutCubic } }
+        // one that ends leaves at once and the rows close up (opacity and row position only). The new row is
+        // readable in its first frame (35 %, as SListIn / SAppear), not blank
+        add: Transition { enabled: Theme.motion > 0; NumberAnimation { property: "opacity"; from: 0.35; to: 1; duration: Theme.listMs; easing.type: Easing.OutCubic } }
         displaced: Transition { enabled: Theme.motion > 0; NumberAnimation { property: "y"; duration: Theme.listMs; easing.type: Easing.OutCubic } }
 
         delegate: Item {
