@@ -201,7 +201,12 @@ def open_gate_after_first_frame(engine):
     try:
         win = engine.rootObjects()[0]
 
+        fired = []
+
         def first_frame():          # queued: runs on this thread; disconnected at once (no Python call per frame)
+            if fired:               # a second frame was already queued: it is not connected any more
+                return              # (disconnecting twice printed "libpyside: Failed to disconnect" in the journal)
+            fired.append(1)
             STARTUP_GATE.set()
             try:
                 win.frameSwapped.disconnect(first_frame)
@@ -354,6 +359,22 @@ class _ThemeSync(QObject):
             cur = self.theme.property("accent")
             if not isinstance(cur, QColor) or cur.name().upper() != accent.upper():
                 self.theme.setProperty("accent", QColor(accent))
+        motion = read_motion()
+        if abs(float(self.theme.property("motion") or 0) - motion) > 1e-6:
+            self.theme.setProperty("motion", motion)
+        mode = read_perfmode()
+        if str(self.theme.property("perfMode") or "normal") != mode:
+            self.theme.setProperty("perfMode", mode)
+
+
+class MotionSync(_ThemeSync):
+    """Only Theme.motion and Theme.perfMode follow kdeglobals, live (Theme.dark and Theme.accent are left to
+    the program): for the apps built on syskit.py (Store, 드라이버, DelayStrap, ...) whose QML sets the colours
+    itself. Without it their Theme.motion stayed 1: the animations did not get instant in 게이밍 / 최소 and
+    not shorter in 절전 (only 설정 read the speed, at start and on activation)."""
+    def apply(self):
+        if self.theme is None:
+            return
         motion = read_motion()
         if abs(float(self.theme.property("motion") or 0) - motion) > 1e-6:
             self.theme.setProperty("motion", motion)

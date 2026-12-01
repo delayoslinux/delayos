@@ -513,6 +513,13 @@ def run_app(app_id, title, qml_file, modules=None, icon=None, extra_ctx=None, ar
     app._ctxobjs = extra_ctx
     for k, v in (extra_ctx or {}).items():
         ctx.setContextProperty(k, v)
+    # Theme.motion / Theme.perfMode follow kdeglobals live (animations instant in 게이밍 / 최소, shorter in 절전);
+    # the colours stay with the QML (sys.accent() / sys.dark())
+    try:
+        from delayapp import MotionSync
+        app._motionsync = MotionSync(engine.singletonInstance("DelayUI", "Theme"))
+    except Exception:
+        pass
     engine.load(QUrl.fromLocalFile(qml_file))
     try:
         from delayapp import open_gate_after_first_frame

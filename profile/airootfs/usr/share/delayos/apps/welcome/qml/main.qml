@@ -151,7 +151,7 @@ Window {
                 Row { anchors.centerIn: parent; spacing: 8
                     SIcon { name: "go-next"; size: 15; tint: Theme.textOnAccent; anchors.verticalCenter: parent.verticalCenter }
                     SText { text: "시작하기"; color: Theme.textOnAccent; font.pixelSize: 14; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter } }
-                MouseArea { id: sma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: win.pageIdx = 1 }
+                MouseArea { id: sma; activeFocusOnTab: true; onActiveFocusChanged: Theme.focusRing(parent, activeFocus); Keys.onPressed: (e) => Theme.keyClick(e, sma); anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: win.pageIdx = 1 }
             }
         }
 
@@ -324,14 +324,14 @@ Window {
             visible: win.pageIdx === 1 || win.pageIdx === 2
             width: 96; height: 40; radius: Theme.rSm; color: bkma.containsMouse ? Qt.rgba(1,1,1,0.1) : Qt.rgba(1,1,1,0.06)
             SText { anchors.centerIn: parent; text: "뒤로"; font.pixelSize: 14 }
-            MouseArea { id: bkma; anchors.fill: parent; hoverEnabled: true; onClicked: win.pageIdx -= 1 }
+            MouseArea { id: bkma; activeFocusOnTab: true; onActiveFocusChanged: Theme.focusRing(parent, activeFocus); Keys.onPressed: (e) => Theme.keyClick(e, bkma); anchors.fill: parent; hoverEnabled: true; onClicked: win.pageIdx -= 1 }
         }
         Rectangle {
             width: pr.implicitWidth + 36; height: 40; radius: Theme.rSm; color: pma.containsMouse ? Qt.lighter(Theme.accent, 1.06) : Theme.accent
             Row { id: pr; anchors.centerIn: parent; spacing: 8
                 SIcon { name: win.pageIdx === 4 ? "g:check" : "go-next"; size: 15; tint: Theme.textOnAccent; anchors.verticalCenter: parent.verticalCenter }
                 SText { text: win.pageIdx === 2 ? "설정 적용" : win.pageIdx === 4 ? "완료" : "계속"; color: Theme.textOnAccent; font.pixelSize: 14; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter } }
-            MouseArea { id: pma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+            MouseArea { id: pma; activeFocusOnTab: true; onActiveFocusChanged: Theme.focusRing(parent, activeFocus); Keys.onPressed: (e) => Theme.keyClick(e, pma); anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                 onClicked: { if (win.pageIdx === 1) win.pageIdx = 2; else if (win.pageIdx === 2) win.start(); else if (win.pageIdx === 4) Qt.quit() } }
         }
     }
@@ -340,6 +340,6 @@ Window {
         visible: win.pageIdx <= 2
         anchors.left: parent.left; anchors.bottom: parent.bottom; anchors.margins: 32
         text: "건너뛰기"; role: "sub"; font.pixelSize: 13
-        MouseArea { anchors.fill: parent; anchors.margins: -6; cursorShape: Qt.PointingHandCursor; onClicked: { sys.kwrite("delayosrc", "Welcome", "Done", "true"); Qt.quit() } }
+        MouseArea { id: skipMa; activeFocusOnTab: true; onActiveFocusChanged: Theme.focusRing(parent, activeFocus); Keys.onPressed: (e) => Theme.keyClick(e, skipMa); anchors.fill: parent; anchors.margins: -6; cursorShape: Qt.PointingHandCursor; onClicked: { sys.kwrite("delayosrc", "Welcome", "Done", "true"); Qt.quit() } }
     }
 }
