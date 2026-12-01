@@ -199,7 +199,7 @@ Rectangle {
                 Column {
                     x: 16; anchors.verticalCenter: parent.verticalCenter; spacing: 3
                     Text { text: "Windows 게임 지원 설치"; color: ts.text1; font.family: ts.font; font.pixelSize: 14; font.weight: Font.DemiBold }
-                    Text { text: page.bundledIso !== "" ? "이 USB의 Windows ISO로 DelayOS와 함께 설치합니다(다운로드 없음)." : "Windows 11을 Microsoft에서 받아(약 6~9GB) DelayOS와 함께 설치합니다."; color: ts.text2; font.family: ts.font; font.pixelSize: 12 }
+                    Text { text: page.bundledIso !== "" ? "이 USB의 Windows ISO로 DelayOS와 함께 설치합니다(다운로드 없음)." : "Windows 11을 Microsoft에서 받아(약 4~9GB) DelayOS와 함께 설치합니다."; color: ts.text2; font.family: ts.font; font.pixelSize: 12 }
                 }
                 Rectangle {
                     id: tog
@@ -465,7 +465,7 @@ Rectangle {
         }
         c.push({ ok: true, text: "UEFI 부팅, TPM 2.0" + (f.tpm_bypass ? " (테스트: TPM 확인 생략)" : "") + " 확인됨." })
         if (page.net === 0 && isoField.text.trim() === "")
-            c.push({ ok: false, text: "인터넷에 연결되어 있지 않습니다. Windows 설치 파일(약 6~9GB)은 설치하는 동안 Microsoft에서 받으므로 지금 인터넷에 연결하세요. 연결할 수 없으면 아래에 Windows ISO 파일 경로를 적으세요. 이대로 설치하면 DelayOS만 설치되고, Windows 게임 지원은 나중에 인터넷에 연결한 뒤 터미널에서 sudo delay-winsetup retry 로 설치할 수 있습니다." })
+            c.push({ ok: false, text: "인터넷에 연결되어 있지 않습니다. Windows 설치 파일(약 4~9GB)은 설치하는 동안 Microsoft에서 받으므로 지금 인터넷에 연결하세요. 연결할 수 없으면 아래에 Windows ISO 파일 경로를 적으세요. 이대로 설치하면 DelayOS만 설치되고, Windows 게임 지원은 나중에 인터넷에 연결한 뒤 터미널에서 sudo delay-winsetup retry 로 설치할 수 있습니다." })
         if (f.secure_boot === true && f.sb_build && f.sb_enrolled === true)
             c.push({ ok: true, text: "Secure Boot가 켜져 있고 DelayOS 키가 이 PC에 등록되어 있습니다. DelayOS와 Windows 모두 Secure Boot를 켠 채로 부팅됩니다. 따로 할 일은 없습니다." })
         else if (f.secure_boot === true && f.sb_build)
