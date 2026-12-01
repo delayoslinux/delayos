@@ -122,11 +122,49 @@ PopupWindow {
         iconSource = popups.data(idx, NotificationManager.Notifications.IconNameRole)
                      || popups.data(idx, NotificationManager.Notifications.ApplicationIconNameRole) || ""
         if (id !== currentId || !visible || _closing) {
+            const swap = visible && !_closing && currentId !== 0
+            const newer = id > currentId           // (notification ids only grow)
             currentId = id
             if (!visible || _closing) open()      // (also when the last banner is still fading out)
+            else if (swap) swapIn(newer)
             hideTimer.restart()
         }
     }
+    // A busy stack: the banner is up and another notification takes its place. The new one is drawn in that
+    // same frame at 45 % and settles (swapMs): a newer one drops in from above, the next older one (the shown
+    // one went away) rises from below. The "+N" badge pops when the count goes up. Opacity, translation and
+    // scale only; nothing runs with motion 0 (게이밍 / 최소 / potato).
+    function swapIn(fromAbove) {
+        if (Theme.motion <= 0 || Theme.swapMs <= 0)
+            return
+        swapAnim.stop()
+        swapShift.y = fromAbove ? -7 : 7
+        tile.opacity = texts.opacity = 0.45
+        // started while the first frame with the new content is being made (Theme.startAfterFrame): started
+        // here, it made that frame wait for the next animation tick, +4 ms measured
+        Theme.startAfterFrame(island, swapAnim)
+    }
+    onVisibleChanged: if (!visible) {          // hidden before the motion ran: rest state
+        swapAnim.stop(); badgePop.stop()
+        tile.opacity = texts.opacity = badge.scale = 1
+        swapShift.y = 0
+    }
+    Translate { id: swapShift }
+    ParallelAnimation {
+        id: swapAnim
+        NumberAnimation { targets: [tile, texts]; property: "opacity"; to: 1; duration: Theme.swapMs; easing.type: Easing.OutCubic }
+        NumberAnimation { target: swapShift; property: "y"; to: 0; duration: Theme.swapMs; easing.type: Easing.OutCubic }
+    }
+    property int _shownExtra: 0
+    onExtraChanged: {
+        if (extra > _shownExtra && visible && !_closing && Theme.motion > 0 && Theme.fastMs > 0) {
+            badgePop.stop()
+            badge.scale = 0.7
+            Theme.startAfterFrame(island, badgePop)
+        }
+        _shownExtra = extra
+    }
+    NumberAnimation { id: badgePop; target: badge; property: "scale"; to: 1; duration: Theme.fastMs; easing.type: Easing.OutBack; easing.overshoot: 2.2 }
     onSuppressedChanged: {
         if (suppressed)
             expireAll(plain, false)     // banners are silenced; pending ones go straight to the Control Center list
@@ -169,6 +207,7 @@ PopupWindow {
         Rectangle {
             id: tile
             x: 14
+            transform: swapShift
             anchors.verticalCenter: parent.verticalCenter
             width: 36
             height: 36
@@ -190,6 +229,8 @@ PopupWindow {
             }
         }
         Column {
+            id: texts
+            transform: swapShift
             anchors.left: tile.right
             anchors.leftMargin: 12
             anchors.right: badge.left

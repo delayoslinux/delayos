@@ -112,10 +112,35 @@ PlasmoidItem {
         color: root.fg
         verticalAlignment: Text.AlignVCenter
     }
+    // ---------- motion of the status row ----------
+    // An indicator that comes or goes (Windows apps running, Bluetooth, 집중 모드), and any button whose
+    // width changes (the clock gaining a digit, the battery %): the row is anchored right, so everything left
+    // of the change used to jump by its width. Now those buttons slide from where they were (translation,
+    // slideMs) and a new indicator fades and springs in at its place (drawn in the same frame at 45 % / 0.85).
+    // Nothing moves while idle; motion 0 (게이밍 / 최소 / potato) keeps the old jump. Not armed until the
+    // data sources have answered after shell start (the first fill is no change).
+    property bool motionArmed: false
+    Timer { interval: 2500; running: true; onTriggered: root.motionArmed = true }
+    readonly property bool rowMotion: motionArmed && Theme.motion > 0 && Theme.slideMs > 0
+    function shiftLeftOf(item, d) {
+        const row = item.parent
+        if (!rowMotion || !row || !row.visible || d === 0)
+            return
+        for (let i = 0; i < row.children.length; i++) {
+            const c = row.children[i]
+            if (c === item)
+                break
+            if (c.visible && c.slideFrom)
+                c.slideFrom(d)
+        }
+    }
     component Btn: Rectangle {
         id: btn
         property bool active: false
         property real padX: 8
+        // `shown` instead of `visible` for an indicator that comes and goes (the row animates around it)
+        property bool shown: true
+        visible: shown
         signal clicked()
         default property alias content: inner.data
         implicitWidth: inner.implicitWidth + padX * 2
@@ -124,10 +149,46 @@ PlasmoidItem {
         color: active ? (root.dark ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0, 0, 0, 0.08))
                       : (ma.pressed ? (root.dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(0, 0, 0, 0.08))
                                     : (ma.containsMouse ? (root.dark ? Qt.rgba(1, 1, 1, 0.06) : Qt.rgba(0, 0, 0, 0.05)) : "transparent"))
+        transform: Translate { id: slide }
+        // (motions start while the first frame is made: Theme.startAfterFrame)
+        function slideFrom(dx) {
+            slideAnim.stop()
+            slide.x += dx
+            Theme.startAfterFrame(Window.window, slideAnim)
+        }
+        NumberAnimation { id: slideAnim; target: slide; property: "x"; to: 0; duration: Theme.slideMs; easing.type: Easing.OutCubic }
+        // the width this button takes in its row (its own + the row spacing when shown)
+        readonly property real span: shown ? implicitWidth + (parent ? parent.spacing : 0) : 0
+        property real _span: -1
+        onSpanChanged: {
+            const was = _span
+            _span = span
+            if (was >= 0)
+                root.shiftLeftOf(btn, span - was)
+        }
+        onShownChanged: {
+            if (shown && root.rowMotion && parent && parent.visible) {
+                appear.stop()
+                btn.opacity = 0.45
+                btn.scale = 0.85
+                Theme.startAfterFrame(Window.window, appear)
+            }
+        }
+        ParallelAnimation {
+            id: appear
+            NumberAnimation { target: btn; property: "opacity"; to: 1; duration: Theme.swapMs; easing.type: Easing.OutCubic }
+            NumberAnimation { target: btn; property: "scale"; to: 1; duration: Theme.swapMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSpring }
+        }
         Row {
             id: inner
             anchors.centerIn: parent
             spacing: 14
+            // a glyph that comes into a button (Bluetooth next to the bell): fade + spring at its place
+            add: Transition {
+                enabled: root.rowMotion
+                NumberAnimation { property: "opacity"; from: 0.45; to: 1; duration: Theme.swapMs; easing.type: Easing.OutCubic }
+                NumberAnimation { property: "scale"; from: 0.8; to: 1; duration: Theme.swapMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSpring }
+            }
         }
         MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; onClicked: btn.clicked() }
     }
@@ -158,7 +219,7 @@ PlasmoidItem {
             spacing: 14 - 16                   // neighbouring buttons each carry 8 px padding
 
             Btn {   // Windows engine indicator
-                visible: root.winApps > 0
+                shown: root.winApps > 0
                 padX: 8
                 onClicked: act.run("delay-windows-engine --show >/dev/null 2>&1 || true")
                 Row {
@@ -178,7 +239,7 @@ PlasmoidItem {
                 }
             }
             Btn {
-                visible: root.dnd || root.btOn
+                shown: root.dnd || root.btOn
                 active: root.ccOpen
                 onClicked: act.toggle("controlcenter", root)
                 Glyph { visible: root.dnd; anchors.verticalCenter: parent.verticalCenter; name: "bell"; size: root.glyphSize; color: root.fg }

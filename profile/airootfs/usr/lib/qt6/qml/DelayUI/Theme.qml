@@ -161,6 +161,37 @@ QtObject {
     readonly property int slideMs: ms(140)     // a selection / keyboard highlight sliding to the next row
     readonly property int staggerMs: ms(18)    // delay between rows of a cascade (results rising, list cleared)
     readonly property var easeOut: [0.2, 0.8, 0.2, 1, 1, 1]
+    // Start a motion without holding up the frame that shows the change. Measured (notification banner,
+    // busy stack, CPU scene graph): an animation started in the same event as the change made that first
+    // frame wait for the animation timer's next tick: +4 ms input → frame. The caller puts the target in
+    // its start state (new content at ≥ 35-45 % opacity, shifted); `anim` (no `from` values, or `from`
+    // equal to that state) is started once that first frame has been swapped, and moves from the next
+    // frame on. (Started from afterAnimating, i.e. while the first frame was being made, it still cost the
+    // +4 ms.) `win`: a window, or an item in it.
+    // No window (not shown yet): started at once, as before.
+    property Item _winProbe: null
+    function windowOf(item) {
+        if (!item || item.afterAnimating) return item || null
+        if (!_winProbe)
+            _winProbe = Qt.createQmlObject('import QtQuick\nItem { visible: false; readonly property var win: Window.window }', t, "DelayWindowProbe")
+        // (put in the window's root item: a probe in `item` itself would relayout a Layout)
+        let r = item
+        while (r.parent) r = r.parent
+        _winProbe.parent = r
+        const w = _winProbe.win
+        _winProbe.parent = null
+        return w
+    }
+    function startAfterFrame(win, anim) {
+        if (!anim) return
+        win = windowOf(win)
+        if (!win || !win.frameSwapped) { anim.restart(); return }
+        anim.stop()
+        // `t` as the receiver: the connection's context lives in the GUI thread, so with the threaded render
+        // loop (frameSwapped comes from the render thread) the start is queued to the GUI thread
+        const f = function() { win.frameSwapped.disconnect(t, f); anim.start() }
+        win.frameSwapped.connect(t, f)
+    }
 
     // ---- keyboard focus (DelaySys / 설정 controls, Store, 작업 관리자) ----
     // One accent ring per program, moved into whichever control has the key focus, so a control costs no
@@ -176,14 +207,15 @@ QtObject {
         if (!_ring)
             _ring = Qt.createQmlObject('import QtQuick\nRectangle { z: 1000; anchors.fill: parent; anchors.margins: -3; '
                 + 'color: "transparent"; border.width: 2; antialiasing: true; '
-                + 'NumberAnimation on scale { id: a; running: false; to: 1; easing.type: Easing.OutCubic } '
-                + 'function settle(d) { a.stop(); if (d > 0) { scale = 1.05; a.duration = d; a.start() } else scale = 1 } }', t, "DelayFocusRing")
+                + 'NumberAnimation on scale { id: a; running: false; to: 1; easing.type: Easing.OutCubic } property var anim: a; '
+                + 'function settle(d) { a.stop(); if (d > 0) { scale = 1.05; a.duration = d; return true } scale = 1; return false } }', t, "DelayFocusRing")
         else if (_ring.parent === item && _ring.visible) return      // already there (a key on the same control)
         _ring.parent = item
         _ring.border.color = accent
         _ring.radius = (item.focusRadius !== undefined ? item.focusRadius : item.radius !== undefined ? item.radius : 6) + 3
         _ring.visible = true
-        _ring.settle(ms(140))         // shown in the first frame, settles from 5 % larger (scale only)
+        if (_ring.settle(ms(140)))     // shown in the first frame, settles from 5 % larger (scale only), from the next frame
+            startAfterFrame(item, _ring.anim)
         ensureVisible(item)
     }
     function focusStep(item, forward) {

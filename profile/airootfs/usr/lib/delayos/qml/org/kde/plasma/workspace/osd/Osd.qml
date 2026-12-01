@@ -106,16 +106,37 @@ PlasmaCore.Dialog {
                     textFormat: Text.PlainText
                 }
                 Rectangle {
+                    id: track
                     visible: osd.showingProgress
                     width: parent.width
                     height: 4
                     radius: 2
+                    clip: true
                     color: Theme.dark ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(0, 0, 0, 0.10)
+                    // The fill is full width and slides (translation; the track clips): a growing width
+                    // re-tessellated the rectangle on every key. A change while the OSD is up glides to the new
+                    // value: the first frame is already 55 % of the way there (the % text is exact at once), the
+                    // rest eases out in slideMs; a held volume key keeps retargeting from where the fill is.
+                    // A fresh show (or motion 0: 게이밍 / 최소 / potato) puts it in place.
                     Rectangle {
-                        width: parent.width * Math.min(1, osd.percent / Math.max(1, osd.osdMaxValue))
+                        id: fill
+                        readonly property real tx: -track.width * (1 - Math.max(0, Math.min(1, osd.percent / Math.max(1, osd.osdMaxValue))))
+                        width: track.width
                         height: parent.height
                         radius: 2
                         color: osd.percent > 100 ? "#E8BC6A" : Theme.accent
+                        Component.onCompleted: x = tx
+                        onTxChanged: {
+                            fillAnim.stop()
+                            if (!osd.visible || Theme.motion <= 0 || Theme.slideMs <= 0 || track.width <= 0) {
+                                x = tx
+                                return
+                            }
+                            x = x + (tx - x) * 0.55
+                            fillAnim.to = tx
+                            Theme.startAfterFrame(osd, fillAnim)      // (not in this event: it would hold up the first frame)
+                        }
+                        NumberAnimation { id: fillAnim; target: fill; property: "x"; duration: Theme.slideMs; easing.type: Easing.OutCubic }
                     }
                 }
             }
