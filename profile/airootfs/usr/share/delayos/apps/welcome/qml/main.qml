@@ -122,15 +122,19 @@ Window {
         Connections {
             target: win
             function onPageIdxChanged() {
-                if (Theme.motion > 0) { bodyIn.dir = win.pageIdx >= body.lastIdx ? 1 : -1; bodyIn.restart() }
+                if (Theme.motion > 0) {
+                    bodyIn.stop(); bodyIn.dir = win.pageIdx >= body.lastIdx ? 1 : -1
+                    body.opacity = 0.3; bodyShift.x = 24 * bodyIn.dir
+                    Theme.startAfterFrame(body, bodyIn)       // (moves from the next frame: started here it held up the first one)
+                }
                 body.lastIdx = win.pageIdx
             }
         }
         ParallelAnimation {
             id: bodyIn
             property int dir: 1
-            NumberAnimation { target: body; property: "opacity"; from: 0.3; to: 1; duration: Theme.pageMs; easing.type: Easing.OutCubic }
-            NumberAnimation { target: bodyShift; property: "x"; from: 24 * bodyIn.dir; to: 0; duration: Theme.pageMs; easing.type: Easing.OutCubic }
+            NumberAnimation { target: body; property: "opacity"; to: 1; duration: Theme.pageMs; easing.type: Easing.OutCubic }
+            NumberAnimation { target: bodyShift; property: "x"; to: 0; duration: Theme.pageMs; easing.type: Easing.OutCubic }
         }
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top; anchors.bottom: parent.bottom
