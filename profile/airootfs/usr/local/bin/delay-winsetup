@@ -12,7 +12,9 @@
 #   stage --root DIR [--iso SRC] [--edition home|pro] [--index N | --image-name S]
 #         [--cleanup auto|on|off] [--key-file F]
 #                                   stage 2 (Calamares, before "umount"; also used by retry):
-#                                   get the Windows ISO from Microsoft (SHA-256 checked) or use the
+#                                   get Windows from Microsoft (first the Media Creation Tool ESD from
+#                                   the official products catalog, else the ISO of the download page;
+#                                   hash checked, parallel range download) or use the
 #                                   local medium SRC (ISO file, optical drive, folder; may be a
 #                                   custom image, used without a required hash), fill the staging
 #                                   partition, write the unattended files, boot entry + BootNext.
@@ -31,7 +33,7 @@
 #                                   the official download when the option is switched on and applies
 #                                   Windows to its partition while DelayOS is copied (see cmd_prefetchd)
 #   background                      installed system: finish a download the installer handed over
-#   iso-url                         only resolve the Microsoft download link (test)
+#   iso-url                         only resolve the Microsoft download links: catalog ESD + ISO (test)
 #
 # Safety rules: only the disk that holds the DelayOS root is touched; only space taken from the
 # end of the freshly created (verified empty) root partition is used; later steps find "their"
@@ -46,6 +48,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -100,7 +103,7 @@ MSG = {
     "download": "Microsoft에서 Windows 설치 파일을 받지 못했습니다. 인터넷 연결을 확인하거나, 직접 받은 Windows 11 ISO 파일을 지정해 다시 시도하세요.",
     "offline": "인터넷에 연결되어 있지 않아 Microsoft에서 Windows 설치 파일을 받지 못했습니다. 인터넷에 연결한 뒤 다시 시도하거나, 직접 받은 Windows 11 ISO 파일을 지정하세요.",
     "download_api":"Microsoft 다운로드 서버가 요청을 거부했습니다. 잠시 후 다시 시도하거나, microsoft.com/software-download/windows11 에서 직접 받은 ISO 파일을 지정하세요.",
-    "sha": "받은 Windows 설치 파일의 SHA-256이 Microsoft가 공개한 값과 다릅니다. 파일을 버렸습니다.",
+    "sha": "받은 Windows 설치 파일의 해시(SHA-256/SHA-1)가 Microsoft가 공개한 값과 다릅니다. 파일을 버렸습니다.",
     "iso": "Windows 설치 ISO가 아니거나 읽을 수 없는 파일입니다.",
     "iso_arch": "이 ISO의 Windows 이미지는 64비트(x64)가 아니어서 설치할 수 없습니다.",
     "iso_nops": "이 ISO의 Windows 이미지에는 PowerShell이 없어 자동 설치를 마칠 수 없습니다.",
@@ -656,7 +659,8 @@ class MsDownload:
     FALLBACK_EDITIONS = ("3813", "3262", "3113", "2935")
 
     def __init__(self):
-        self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        # redirects are followed only to https://*.microsoft.com (refused BEFORE the request is sent)
+        self.opener = ms_opener(False, http.cookiejar.CookieJar())
         self.sha = ""
         self.reached = False        # any answer from a Microsoft server at all (else: no internet)
 
@@ -675,8 +679,7 @@ class MsDownload:
 
     @staticmethod
     def allowed(url):
-        host = (urllib.parse.urlparse(url).hostname or "").lower()
-        return url.startswith("https://") and (host.endswith(".microsoft.com") or host == "microsoft.com")
+        return ms_url_ok(url, allow_http=False)
 
     def resolve(self, language="Korean"):
         """(url, sha256 or '') of the official Windows 11 x64 ISO in the given language."""
@@ -732,50 +735,1096 @@ class MsDownload:
                 break           # no answer from any Microsoft server: no internet, not a refusal
         raise Fail("download_api" if self.reached else "offline", detail=last)
 
-    def download(self, url, dest, cb):
-        """Resumable download; returns the size."""
-        if not self.allowed(url):
-            raise Fail("download", detail="not a Microsoft URL")
-        part = dest + ".part"
-        for attempt in range(8):
-            have_ = os.path.getsize(part) if os.path.exists(part) else 0
-            req = urllib.request.Request(url, headers={"User-Agent": UA})
-            if have_:
-                req.add_header("Range", "bytes=%d-" % have_)
+
+# ---- safe Microsoft HTTP ---------------------------------------------------------------------------
+class Refused(Exception):
+    """A redirect to a host that is not Microsoft's: refused before any request goes there."""
+
+
+def ms_url_ok(url, allow_http=False):
+    """https://<*.>microsoft.com/... (plain http only where allow_http: files whose hash comes from a
+    catalog fetched over https, i.e. the ESD files of dl.delivery.mp.microsoft.com)."""
+    try:
+        p = urllib.parse.urlparse(url)
+        host, port = (p.hostname or "").lower(), p.port
+    except ValueError:
+        return False
+    if p.username or p.password or port not in (None, 80, 443):
+        return False
+    return (p.scheme == "https" or (allow_http and p.scheme == "http")) and (host == "microsoft.com" or host.endswith(".microsoft.com"))
+
+
+class SafeRedirect(urllib.request.HTTPRedirectHandler):
+    def __init__(self, allow_http=False):
+        super().__init__()
+        self.allow_http = allow_http
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not ms_url_ok(newurl, self.allow_http):
+            raise Refused("redirect to %s refused (not microsoft.com)" % newurl.split("?")[0])
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def ms_opener(allow_http=False, cookies=None):
+    hs = [SafeRedirect(allow_http)]
+    if cookies is not None:
+        hs.append(urllib.request.HTTPCookieProcessor(cookies))
+    return urllib.request.build_opener(*hs)
+
+
+# ---- parallel, resumable range download ------------------------------------------------------------
+class Stopped(Exception):
+    pass
+
+
+class _Abandon(Exception):
+    pass
+
+
+def dl_conns():
+    try:
+        n = int(os.environ.get("DELAYOS_WINSETUP_CONNS") or read_text(RUN + "/conns").strip() or 8)
+    except ValueError:
+        n = 8
+    return max(1, min(16, n))
+
+
+class RangeDownload:
+    """One file from a Microsoft server with several HTTP range connections at once, written in place
+    (positional writes into a file of the final size: the order in which the parts arrive does not
+    matter). Resume never appends: a part counts only after all of its bytes were written, and the
+    list of finished parts (<file>.state, saved after the data was flushed) is the only thing a resume
+    trusts; every other part is fetched again from its start (the A25 lesson). The file is hashed
+    while it arrives (contiguous prefix) and checked against the expected SHA-256/SHA-1 at the end:
+    a mismatch deletes it. Until the target disk is there the file may sit in RAM (/run); cap_fn
+    limits what is stored there, relocate_fn() names the disk folder as soon as it exists."""
+    SEG = 32 * MIB
+
+    def __init__(self, url, path, size=0, digest=None, allow_http=False, stop_ev=None, refresh=None, conns=0):
+        self.url, self.path, self.size, self.digest = url, path, int(size or 0), digest
+        self.allow_http, self.stop_ev, self.refresh = allow_http, stop_ev or threading.Event(), refresh
+        self.conns = conns or dl_conns()
+        self.lk, self.io = threading.Lock(), threading.Lock()
+        self.fd, self.gen, self.total, self.seg, self.n = -1, 0, 0, self.SEG, 0
+        self.done, self.active, self.done_bytes = set(), {}, 0
+        self.halt, self.fatal, self.refreshes = False, None, 0
+        self.need_refresh, self.errors, self.err_streak = False, 0, 0
+        self.last_ok = time.time()
+        self.hpos, self.hasher, self.hash_stop, self.hash_hex, self.ranged = 0, None, False, "", True
+
+    # -- helpers --
+    def ident(self):
+        return ("%s:%s" % self.digest) if self.digest else urllib.parse.urlparse(self.url).path
+
+    def in_ram(self):
+        return self.path.startswith(RUN + "/")
+
+    def state_path(self, path=None):
+        return (path or self.path) + ".state"
+
+    def _open_req(self, opener, rng=None, timeout=30):
+        req = urllib.request.Request(self.url, headers={"User-Agent": UA, "Accept-Encoding": "identity"})
+        if rng:
+            req.add_header("Range", "bytes=%d-%d" % rng)
+        try:
+            r = opener.open(req, timeout=timeout)
+        except Refused as e:
+            raise Fail("download", detail=str(e))
+        if not ms_url_ok(r.geturl(), self.allow_http):
+            r.close()
+            raise Fail("download", detail="redirected outside microsoft.com")
+        return r
+
+    def probe(self):
+        """total size, and whether the server answers byte ranges"""
+        opener = ms_opener(self.allow_http)
+        for attempt in range(6):
+            if self.stop_ev.is_set():
+                raise Stopped()
             try:
-                with self.opener.open(req, timeout=60) as r:
-                    if not self.allowed(r.geturl()):
-                        raise Fail("download", detail="redirected outside microsoft.com")
-                    if have_ and r.status != 206:
-                        have_ = 0
-                    total = have_ + int(r.headers.get("Content-Length") or 0)
-                    last = 0.0
-                    with open(part, "ab" if have_ else "wb") as f:
-                        while True:
-                            b = r.read(MIB)
-                            if not b:
-                                break
-                            f.write(b)
-                            have_ += len(b)
-                            if time.time() - last > 1.0:
-                                last = time.time()
-                                cb(have_, total)
-                    if total and have_ < total:
-                        raise IOError("short read %d/%d" % (have_, total))
-                os.replace(part, dest)
-                return have_
+                with self._open_req(opener, (0, 0)) as r:
+                    m = re.match(r"bytes 0-0/(\d+)", r.headers.get("Content-Range") or "")
+                    if r.status == 206 and m:
+                        return int(m.group(1)), True
+                    return int(r.headers.get("Content-Length") or 0), False
             except Fail:
                 raise
             except urllib.error.HTTPError as e:
-                log("download attempt %d: HTTP %s" % (attempt + 1, e.code))
-                if e.code in (403, 404, 410):
-                    break
-                if e.code == 416:
-                    os.unlink(part)
+                log("download probe: HTTP %s" % e.code)
+                if e.code in (403, 404, 410) and self.refresh and attempt < 2:
+                    self.url = self.refresh()
+                    continue
+                if e.code in (401, 403, 404, 410):
+                    raise Fail("download", detail="HTTP %s" % e.code)
             except Exception as e:  # noqa
-                log("download attempt %d: %s" % (attempt + 1, e))
-            time.sleep(3 + attempt * 2)
-        raise Fail("download")
+                log("download probe: %s" % e)
+            time.sleep(2 + attempt * 2)
+        raise Fail("download", detail="no answer from %s" % urllib.parse.urlparse(self.url).hostname)
+
+    def _load_or_create(self):
+        """Open the part file: keep the finished parts of an earlier attempt only when its state
+        file describes exactly this file (same hash, size, part size) and the file has that size."""
+        st = {}
+        try:
+            with open(self.state_path()) as f:
+                st = json.load(f)
+        except (OSError, ValueError):
+            st = {}
+        keep = (st.get("ident") == self.ident() and st.get("total") == self.total and st.get("seg") == self.seg
+                and os.path.isfile(self.path) and os.path.getsize(self.path) == self.total)
+        if keep:
+            self.fd = os.open(self.path, os.O_RDWR)
+            self.done = set(i for i in st.get("done", []) if isinstance(i, int) and 0 <= i < self.n)
+            self.done_bytes = sum(self.seg_len(i) for i in self.done)
+            log("download: resuming %s, %d of %d parts (%d MiB) already there" % (os.path.basename(self.path), len(self.done), self.n, self.done_bytes // MIB))
+        else:
+            remove_file(self.state_path())
+            self.fd = os.open(self.path, os.O_RDWR | os.O_CREAT | os.O_TRUNC, 0o600)
+            self.done, self.done_bytes = set(), 0
+        if not self.in_ram():
+            self._check_space()
+            try:
+                os.posix_fallocate(self.fd, 0, self.total)     # reserve the space (fast on btrfs/ext4/xfs)
+            except OSError as e:
+                if e.errno == 28:
+                    raise Fail("space", detail="fallocate %d" % self.total)
+        os.ftruncate(self.fd, self.total)
+
+    def _check_space(self):
+        try:
+            st = os.statvfs(os.path.dirname(self.path))
+            have = os.stat(self.path).st_blocks * 512 if os.path.exists(self.path) else 0
+        except OSError:
+            return
+        if st.f_bavail * st.f_frsize + have < self.total + 1 * GIB:
+            raise Fail("space", detail="need %d MiB, free %d MiB" % (self.total // MIB, st.f_bavail * st.f_frsize // MIB))
+
+    def seg_len(self, i):
+        return min(self.total, (i + 1) * self.seg) - i * self.seg
+
+    def _save_state(self):
+        with self.io:
+            if self.fd < 0:
+                return
+            gen, path, fd = self.gen, self.path, os.dup(self.fd)
+            with self.lk:
+                done = sorted(self.done)
+        try:
+            if not path.startswith(RUN + "/"):
+                os.fdatasync(fd)            # the data of the parts listed below is on the disk
+        except OSError:
+            pass
+        finally:
+            os.close(fd)
+        with self.io:
+            if gen == self.gen:
+                tmp = self.state_path(path) + ".tmp"
+                with open(tmp, "w") as f:
+                    json.dump({"ident": self.ident(), "total": self.total, "seg": self.seg, "done": done}, f)
+                os.replace(tmp, self.state_path(path))
+
+    # -- workers --
+    def _take(self, cap):
+        with self.lk:
+            if self.halt or self.fatal:
+                return None
+            if cap and self.in_ram() and self.done_bytes + (len(self.active) + 1) * self.seg > cap:
+                return None
+            for i in range(self.n):
+                if i not in self.done and i not in self.active:
+                    self.active[i] = 0
+                    return i, self.gen
+        return None
+
+    def _worker(self, cap_fn):
+        opener = ms_opener(self.allow_http)
+        buf = bytearray(MIB)
+        mv = memoryview(buf)
+        while True:
+            with self.lk:
+                if self.halt or self.fatal or len(self.done) == self.n:
+                    return
+            t = self._take(cap_fn() if cap_fn else 0)
+            if t is None:
+                time.sleep(0.3)
+                continue
+            i, gen = t
+            try:
+                self._fetch(opener, i, gen, buf, mv)
+                with self.lk:
+                    self.err_streak = 0
+            except _Abandon:
+                pass
+            except Fail as e:
+                self.fatal = self.fatal or e
+            except Exception as e:  # noqa
+                with self.lk:
+                    self.errors += 1
+                    self.err_streak += 1
+                    streak = self.err_streak
+                if isinstance(e, OSError) and getattr(e, "errno", 0) == 28:
+                    self.fatal = self.fatal or Fail("space", detail=str(e))
+                elif isinstance(e, urllib.error.HTTPError) and e.code in (401, 403, 404, 410):
+                    self.need_refresh = True
+                    if not self.refresh and streak > 3 * self.conns:
+                        self.fatal = self.fatal or Fail("download", detail="HTTP %s" % e.code)
+                elif isinstance(e, urllib.error.HTTPError) and e.code == 416:
+                    self.fatal = self.fatal or Fail("download", detail="HTTP 416: the file changed on the server")
+                if streak <= 3 or streak % 20 == 0:
+                    log("download part %d: %s: %s" % (i, type(e).__name__, e))
+                time.sleep(min(20, 1 + streak))
+            finally:
+                with self.lk:
+                    self.active.pop(i, None)
+
+    def _fetch(self, opener, i, gen, buf, mv):
+        a, b = i * self.seg, i * self.seg + self.seg_len(i) - 1
+        ranged = self.n > 1 or self.ranged
+        with self._open_req(opener, (a, b) if ranged else None) as r:
+            if ranged:
+                m = re.match(r"bytes (\d+)-(\d+)/(\d+)", r.headers.get("Content-Range") or "")
+                if r.status != 206 or not m or (int(m.group(1)), int(m.group(2)), int(m.group(3))) != (a, b, self.total):
+                    raise IOError("part %d: unexpected answer %s %s" % (i, r.status, r.headers.get("Content-Range")))
+            pos = a
+            while pos <= b:
+                k = r.readinto(mv[:min(MIB, b + 1 - pos)])
+                if not k:
+                    break
+                with self.io:
+                    if gen != self.gen or self.halt:
+                        raise _Abandon()
+                    os.pwrite(self.fd, mv[:k], pos)
+                pos += k
+                with self.lk:
+                    self.active[i] = pos - a
+                self.last_ok = time.time()
+            if pos != b + 1:
+                raise IOError("part %d: short read %d/%d" % (i, pos - a, b + 1 - a))
+        with self.io:
+            if gen != self.gen:
+                raise _Abandon()
+            with self.lk:
+                self.done.add(i)
+                self.done_bytes += b + 1 - a
+
+    def _hash_loop(self):
+        """Hashes the finished prefix of the file while the rest still arrives."""
+        alg = self.digest[0] if self.digest else "sha256"
+        h = hashlib.new(alg)
+        self.hpos = 0
+        while not self.hash_stop:
+            with self.lk:
+                end = self.hpos
+                i = self.hpos // self.seg
+                while i < self.n and i in self.done:
+                    i += 1
+                end = min(self.total, i * self.seg)
+            if self.hpos >= end:
+                if self.hpos >= self.total:
+                    break
+                time.sleep(0.2)
+                continue
+            n = min(8 * MIB, end - self.hpos)
+            with self.io:
+                data = os.pread(self.fd, n, self.hpos)
+            if not data:
+                time.sleep(0.2)
+                continue
+            h.update(data)
+            self.hpos += len(data)
+        self.hash_hex = h.hexdigest() if self.hpos >= self.total else ""
+
+    # -- RAM -> disk --
+    def relocate(self, new_dir):
+        new = os.path.join(new_dir, os.path.basename(self.path))
+        t0 = time.time()
+        with self.io:
+            self.gen += 1               # parts in flight are dropped (fetched again)
+            fd2 = os.open(new, os.O_RDWR | os.O_CREAT | os.O_TRUNC, 0o600)
+            try:
+                os.ftruncate(fd2, self.total)
+                with self.lk:
+                    done = sorted(self.done)
+                for i in done:
+                    off, left = i * self.seg, self.seg_len(i)
+                    while left:
+                        d = os.pread(self.fd, min(8 * MIB, left), off)
+                        if not d:
+                            raise IOError("short read while moving the download")
+                        os.pwrite(fd2, d, off)
+                        off += len(d)
+                        left -= len(d)
+                os.fdatasync(fd2)
+            except Exception:
+                os.close(fd2)
+                remove_file(new)
+                raise
+            old = self.path
+            os.close(self.fd)
+            self.fd, self.path = fd2, new
+            remove_file(old)
+            remove_file(self.state_path(old))
+        self._save_state()
+        log("download: moved from RAM to %s (%d MiB, %.1f s)" % (new_dir, self.done_bytes // MIB, time.time() - t0))
+
+    # -- main --
+    def run(self, cb=None, cap_fn=None, relocate_fn=None, status_fn=None):
+        """Returns the path of the finished, verified file (the part path without ".part")."""
+        total, self.ranged = self.probe()
+        if not total:
+            raise Fail("download", detail="size unknown")
+        if self.size and total != self.size:
+            raise Fail("download", detail="size %d, catalog says %d" % (total, self.size))
+        self.total = total
+        if not self.ranged:
+            self.seg, self.conns = total, 1         # no ranges: one stream, a resume starts again at 0
+        self.n = -(-total // self.seg)
+        if relocate_fn and self.in_ram():
+            d = relocate_fn()
+            if d:
+                self.path = os.path.join(d, os.path.basename(self.path))
+        os.makedirs(os.path.dirname(self.path), exist_ok=True)
+        self._load_or_create()
+        log("download: %s, %.2f GB, %d connection(s), %d MiB parts, to %s" % (urllib.parse.urlparse(self.url).hostname, total / 1e9,
+            self.conns, self.seg // MIB, os.path.dirname(self.path)))
+        t0, t_save, t_rate, b_rate = time.time(), time.time(), time.time(), self.done_bytes
+        start_bytes = self.done_bytes
+        rate = 0.0
+        self.hash_stop, self.hash_hex = False, ""
+        self.hasher = threading.Thread(target=self._hash_loop, daemon=True)
+        self.hasher.start()
+        workers = [threading.Thread(target=self._worker, args=(cap_fn,), daemon=True) for _ in range(self.conns)]
+        for w in workers:
+            w.start()
+
+        def finish_threads():
+            with self.lk:
+                self.halt = True
+            for w in workers:
+                w.join(60)
+
+        try:
+            while True:
+                if self.stop_ev.is_set():
+                    raise Stopped()
+                if self.fatal:
+                    raise self.fatal
+                with self.lk:
+                    complete = len(self.done) == self.n
+                    got = self.done_bytes + sum(self.active.values())
+                if relocate_fn and self.in_ram():
+                    d = relocate_fn()
+                    if d:
+                        self.relocate(d)
+                if complete and not (relocate_fn and self.in_ram()):
+                    break
+                if self.need_refresh and self.refresh and self.refreshes < 5:
+                    self.need_refresh = False
+                    self.refreshes += 1
+                    try:
+                        self.url = self.refresh()
+                        log("download: link renewed (%d)" % self.refreshes)
+                    except Fail as e:
+                        log("download: link not renewed: %s" % e.detail)
+                now = time.time()
+                if now - t_rate >= 2:
+                    rate = max(0.0, (got - b_rate) / (now - t_rate))
+                    t_rate, b_rate = now, got
+                if now - t_save >= 5:
+                    t_save = now
+                    self._save_state()
+                if now - self.last_ok > 900:
+                    raise Fail("download", detail="no data for 15 minutes")
+                waiting = cap_fn and self.in_ram() and (complete or (cap_fn() and self.done_bytes + self.seg > cap_fn()))
+                stalled = self.err_streak > 0 and now - self.last_ok > 10
+                if status_fn:
+                    status_fn("waiting" if waiting else ("retrying" if stalled else "downloading"), got, total, rate)
+                if cb:
+                    cb(got, total, rate)
+                time.sleep(0.5)
+        except BaseException:
+            finish_threads()
+            self.hash_stop = True
+            try:
+                self._save_state()
+            except OSError:
+                pass
+            if self.fd >= 0:
+                os.close(self.fd)
+                self.fd = -1
+            raise
+        finish_threads()
+        dt = max(0.001, time.time() - t0)
+        log("download: all %d parts in %.0f s (%.1f MB/s, %d connection(s))" % (self.n, dt, (total - start_bytes) / 1e6 / dt, self.conns))
+        if status_fn:
+            status_fn("verifying", total, total, 0)
+        th = time.time()
+        self.hasher.join()
+        log("download: hash finished %.1f s after the last part" % (time.time() - th))
+        os.close(self.fd)
+        self.fd = -1
+        final = self.path[:-len(".part")] if self.path.endswith(".part") else self.path + ".done"
+        if self.digest:
+            got = self.hash_hex
+            if got != self.digest[1].lower():
+                remove_file(self.path)
+                remove_file(self.state_path())
+                raise Fail("sha", detail="%s got %s want %s" % (self.digest[0], got, self.digest[1]))
+            log("download: %s matches the value Microsoft publishes: %s" % (self.digest[0].upper(), got))
+        os.replace(self.path, final)
+        remove_file(self.state_path())
+        return final
+
+
+# ---- Media Creation Tool catalog (ESD) -------------------------------------------------------------
+class EsdCatalog:
+    """The catalog the Windows 11 Media Creation Tool reads (products.xml): official ESD files per
+    language / architecture / edition set, with size and hash. Both sources are Microsoft-hosted and
+    fetched over https only; the newest build that has the wanted language wins.
+      - Download Center "products_25H2" (id 108396): products.xml with SHA-256 per file
+      - the products.cab link inside MediaCreationTool.exe (SetupMgr.dll, go.microsoft.com fwlink
+        2156292 -> download.microsoft.com/.../Products-Win11-*.cab): SHA-1 per file
+    The ESD files themselves are on dl.delivery.mp.microsoft.com, which only serves plain http: they are
+    accepted only with the catalog's hash."""
+    SOURCES = ("https://download.microsoft.com/download/eb1cc454-1c9a-4c94-adf8-b30c7f3d03d1/products.xml",
+               "https://go.microsoft.com/fwlink/?LinkId=2156292")
+    WANT = ("Core", "Professional")
+
+    def __init__(self):
+        self.reached = False
+
+    def _get(self, url, limit=32 * MIB):
+        req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "*/*"})
+        try:
+            with ms_opener(False).open(req, timeout=40) as r:
+                self.reached = True
+                if not ms_url_ok(r.geturl()):
+                    raise Fail("download", detail="catalog redirected outside microsoft.com")
+                data = r.read(limit + 1)
+        except urllib.error.HTTPError:
+            self.reached = True
+            raise
+        if len(data) > limit:
+            raise Fail("download", detail="catalog too large")
+        return data
+
+    @staticmethod
+    def _xml(data):
+        if data[:4] != b"MSCF":
+            return data
+        tmp = tempfile.mkdtemp(prefix="cab-", dir=RUN if os.path.isdir(RUN) and os.access(RUN, os.W_OK) else None)
+        try:
+            cab = os.path.join(tmp, "products.cab")
+            with open(cab, "wb") as f:
+                f.write(data)
+            for cmd in (["bsdtar", "-xOf", cab, "products.xml"], ["cabextract", "-q", "-p", "-F", "products.xml", cab]):
+                if not have(cmd[0]):
+                    continue
+                try:
+                    out = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=60).stdout
+                except Exception:  # noqa
+                    out = b""
+                if out:
+                    return out
+            raise Fail("download", detail="products.cab could not be unpacked (bsdtar/cabextract)")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    @staticmethod
+    def _parse(xml, src):
+        import xml.etree.ElementTree as ET
+        try:
+            root = ET.fromstring(xml)
+        except ET.ParseError as e:
+            raise Fail("download", detail="catalog %s: %s" % (src, e))
+        files = {}
+        for f in root.iter("File"):
+            g = lambda t: (f.findtext(t) or "").strip()
+            path, name = g("FilePath"), g("FileName")
+            sha256, sha1 = g("Sha256").lower(), g("Sha1").lower()
+            digest = ("sha256", sha256) if re.fullmatch(r"[0-9a-f]{64}", sha256) else (("sha1", sha1) if re.fullmatch(r"[0-9a-f]{40}", sha1) else None)
+            if not path or not digest or not ms_url_ok(path, allow_http=True) or not name.lower().endswith(".esd"):
+                continue
+            e = files.setdefault(path, {"url": path, "name": name, "lang": g("LanguageCode").lower(), "arch": g("Architecture").lower(),
+                                        "size": int(g("Size") or 0) if g("Size").isdigit() else 0, "digest": digest,
+                                        "editions": set(), "source": src})
+            e["editions"].add(g("Edition"))
+        return list(files.values())
+
+    def files(self):
+        res, last = [], ""
+        for src in self.SOURCES:
+            try:
+                got = self._parse(self._xml(self._get(src)), src)
+                log("catalog %s: %d ESD files" % (src, len(got)))
+                res += got
+            except Fail as e:
+                last = e.detail
+                log("catalog %s: %s" % (src, e.detail))
+            except Exception as e:  # noqa
+                last = "%s: %s" % (type(e).__name__, e)
+                log("catalog %s: %s" % (src, last))
+        if not res:
+            raise Fail("download_api" if self.reached else "offline", detail="no catalog: " + last)
+        return res
+
+    @staticmethod
+    def build(name):
+        m = re.match(r"^(\d+)\.(\d+)\.", name)
+        return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
+
+    def resolve(self, langs=("ko-kr", "en-us")):
+        """The ESD (dict: url, name, lang, size, digest, editions) with Home and Pro for x64."""
+        files = self.files()
+        for lang in langs:
+            c = [f for f in files if f["lang"] == lang and f["arch"] == "x64" and "clientconsumer" in f["name"].lower()
+                 and all(w in f["editions"] for w in self.WANT) and f["size"] > GIB]
+            if c:
+                best = max(c, key=lambda f: (self.build(f["name"]), f["digest"][0] == "sha256"))
+                log("catalog: %s (%s, %.2f GB, %s %s)" % (best["name"], lang, best["size"] / 1e9, best["digest"][0].upper(), best["digest"][1]))
+                return best
+            log("catalog: no x64 consumer ESD for %s" % lang)
+        raise Fail("download_api", detail="no ESD for %s in the catalog" % "/".join(langs))
+
+
+def is_esd(path):
+    return str(path).lower().endswith(".esd") and os.path.isfile(path)
+
+
+class EsdSource:
+    """An ESD (Media Creation Tool catalog) or a UUP folder (Windows Update) seen as a Windows medium:
+    a folder like a mounted ISO. Image 1 ("Windows Setup Media") gives efi/, boot/ and bootmgr; the
+    Windows PE image ("Windows Setup" of the ESD, WinRE of a UUP edition file) becomes
+    sources/boot.wim (exported in the background while the edition is applied; LZX: the Windows boot
+    manager does not read LZMS); sources/install.esd is the ESD itself (the edition is applied straight
+    from it, nothing is converted). A UUP edition file (core_<lang>.esd / professional_<lang>.esd) holds
+    only the image metadata; its file data is in the package ESDs next to it (self.refs, wimlib --ref)."""
+    def __init__(self, src, edition="home"):
+        self.src, self.dir, self.proc, self.bw, self.refs = os.path.realpath(src), "", None, "", []
+        if is_uup(self.src):
+            meta = json.loads(read_text(os.path.join(self.src, "uup.json")) or "{}")
+            want = "%s_%s.esd" % ("professional" if edition == "pro" else "core", meta.get("lang", "ko-kr"))
+            esds = sorted(os.path.join(self.src, n) for n in os.listdir(self.src) if n.lower().endswith((".esd", ".wim")))
+            self.esd = next((p for p in esds if os.path.basename(p).lower() == want), "")
+            if not self.esd:
+                raise Fail("iso", detail="UUP folder without " + want)
+            self.refs = [p for p in esds if p != self.esd]
+            self.workdir = self.src + "-medium"
+        else:
+            self.esd = self.src
+            self.workdir = os.path.join(os.path.dirname(self.esd), "esd-medium")
+
+    def ref_args(self):
+        return ["--ref=" + r for r in self.refs]
+
+    def __enter__(self):
+        try:
+            return self._enter()
+        except BaseException:
+            self.__exit__()
+            raise
+
+    def _enter(self):
+        self.dir = self.workdir
+        shutil.rmtree(self.dir, ignore_errors=True)
+        os.makedirs(os.path.join(self.dir, "sources"), 0o700)
+        imgs = wim_images(self.esd)
+        if not imgs:
+            raise Fail("iso", detail="ESD not readable")
+        pe = [i for i in imgs if "windowspe" in (i["edition"].lower(), i["type"].lower())]
+        setup = next((i for i in pe if "setup" in (i["name"] + " " + i["display"]).lower()), pe[-1] if pe else None)
+        media = next((i for i in imgs if "media" in (i["name"] + " " + i["display"]).lower() and i not in pe), imgs[0])
+        if not setup:
+            raise Fail("iso", detail="no Windows PE image in the ESD")
+        log("ESD: media image %d (%s), PE image %d (%s)%s" % (media["index"], media["name"], setup["index"], setup["name"],
+            ", %d package files" % len(self.refs) if self.refs else ""))
+        self.bw = os.path.join(self.dir, "sources", "boot.wim")
+        cmd = ["wimlib-imagex", "export", self.esd, str(setup["index"]), self.bw, "--boot", "--compress=LZX"] + self.ref_args()
+        if have("ionice"):
+            cmd = ["ionice", "-c2", "-n7", "nice", "-n", "5"] + cmd
+        self.t0 = time.time()
+        self.proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        run(["wimlib-imagex", "extract", self.esd, str(media["index"]), "/efi", "/boot", "/bootmgr", "/bootmgr.efi",
+             "--dest-dir=" + self.dir, "--no-acls"] + self.ref_args(), check=True, timeout=900)
+        run(["wimlib-imagex", "extract", self.esd, str(media["index"]), "/setup.exe", "--dest-dir=" + self.dir, "--no-acls"] + self.ref_args(),
+            quiet=True, timeout=300)
+        os.symlink(self.esd, os.path.join(self.dir, "sources", "install.esd"))
+        return self.dir
+
+    def boot_wim(self):
+        try:
+            out, _e = self.proc.communicate(timeout=1800)
+        except subprocess.TimeoutExpired:
+            self.proc.kill()
+            raise Fail("iso", detail="boot.wim export took too long")
+        if self.proc.returncode != 0 or not os.path.isfile(self.bw):
+            raise Fail("iso", detail="boot.wim export: %s" % (out or b"").decode("utf-8", "replace").strip()[-300:])
+        log("ESD: boot.wim exported (%d MiB, %.0f s, in parallel with the apply)" % (os.path.getsize(self.bw) // MIB, time.time() - self.t0))
+        return self.bw
+
+    def __exit__(self, *a):
+        if self.proc and self.proc.poll() is None:
+            self.proc.kill()
+            self.proc.wait()
+        if self.dir:
+            shutil.rmtree(self.dir, ignore_errors=True)
+        return False
+
+
+# ---- Windows Update (UUP) ---------------------------------------------------------------------------
+class UupSource:
+    """The files Windows Update itself downloads for a new Windows 11 (UUP), straight from Microsoft's
+    Windows Update servers: the file list comes from fe3.delivery.mp.microsoft.com (SyncUpdates, as a
+    Windows 11 PC asking for its updates), the download links from fe3cr.delivery.mp.microsoft.com
+    (GetExtendedUpdateInfo2), the files from tlu.dl.delivery.mp.microsoft.com. Same protocol as the
+    open-source UUP dump API (read for the request format; nothing goes through third-party servers).
+    The TLS certificates of fe3/fe3cr come from Microsoft's own roots, which are not in the usual CA list:
+    exactly those two roots are trusted (SHARE/ms-wu-roots.crt). Every file is checked against the
+    SHA-256 (else SHA-1) of the update metadata.
+    Only what Home and Pro in one language need is taken: the edition files core_<lang>.esd and
+    professional_<lang>.esd (image 1 setup media, 2 WinRE, 3 Windows; metadata only) and the packages
+    their images list (wimlib --ref). The image is the base build of the line (e.g. 26100.1): Windows
+    Update brings it up to date after the first start (the cumulative update cannot be added from Linux)."""
+    FE3 = "https://fe3.delivery.mp.microsoft.com/ClientWebService/client.asmx"
+    FE3CR = "https://fe3cr.delivery.mp.microsoft.com/ClientWebService/client.asmx/secured"
+    UA_WU = "Windows-Update-Agent/10.0.10011.16384 Client-Protocol/2.50"
+    # the PC that asks: Windows 11 25H2 (any build of the line gets the newest full file set)
+    ASK = ("10.0.26200.1", "ge_release")
+    INSTALLED = ("1 10 105939029 105995585 106017178 107825194 10809856 11 117765322 129905029 130040030 130040031 130040032 "
+                 "130040033 133399034 138372035 138372036 139536037 139536038 139536039 139536040 142045136 158941041 158941042 "
+                 "158941043 158941044 159776047 160733048 160733049 160733050 160733051 160733055 160733056 161870057 161870058 "
+                 "161870059 17 19 2 23110993 23110994 23110995 23110996 23110999 23111000 23111001 23111002 23111003 23111004 "
+                 "2359974 2359977 24513870 28880263 296374060 3 30077688 30486944 316003061 326686062 326686063 327065581 "
+                 "327072300 327072305 333703234 5143990 5169043 5169044 5169047 59830006 59830007 59830008 60484010 62450018 "
+                 "62450019 62450020 69801474 8788830 8806526 9125350 9154769 98959022 98959023 98959024 98959025 98959026").split()
+
+    def __init__(self):
+        import ssl
+        self.reached = False
+        roots = os.path.join(SHARE, "ms-wu-roots.crt")
+        if not os.path.isfile(roots):
+            raise Fail("download", detail="missing " + roots)
+        self.ctx = ssl.create_default_context(cafile=roots)
+
+    @staticmethod
+    def _device():
+        # an MSA device ticket of the form the Windows Update agent sends (random body)
+        import base64
+        t = base64.b64encode(bytes.fromhex("13003002c377040014d5bcac7a66de0d50beddf9bba16c87edb9e019898000" + os.urandom(527).hex() + "b401")).decode()
+        return base64.b64encode(("t=" + t + "&p=").encode("utf-16le")).decode()
+
+    @staticmethod
+    def _w3c(t):
+        return time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(t))
+
+    def _envelope(self, action, to, body):
+        now = time.time()
+        return ('<s:Envelope xmlns:a="http://www.w3.org/2005/08/addressing" xmlns:s="http://www.w3.org/2003/05/soap-envelope"><s:Header>'
+                '<a:Action s:mustUnderstand="1">http://www.microsoft.com/SoftwareDistribution/Server/ClientWebService/%s</a:Action>'
+                '<a:MessageID>urn:uuid:%s</a:MessageID><a:To s:mustUnderstand="1">%s</a:To>'
+                '<o:Security s:mustUnderstand="1" xmlns:o="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-secext-1.0.xsd">'
+                '<Timestamp xmlns="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-utility-1.0.xsd"><Created>%s</Created><Expires>%s</Expires></Timestamp>'
+                '<wuws:WindowsUpdateTicketsToken wsu:id="ClientMSA" xmlns:wsu="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-utility-1.0.xsd" '
+                'xmlns:wuws="http://schemas.microsoft.com/msus/2014/10/WindowsUpdateAuthorization">'
+                '<TicketType Name="MSA" Version="1.0" Policy="MBI_SSL"><Device>%s</Device></TicketType></wuws:WindowsUpdateTicketsToken>'
+                '</o:Security></s:Header><s:Body>%s</s:Body></s:Envelope>') % (action, uuid.uuid4(), to, self._w3c(now), self._w3c(now + 120), self._device(), body)
+
+    def _post(self, url, action, body, limit=64 * MIB):
+        data = self._envelope(action, url, body).encode("utf-8")
+        req = urllib.request.Request(url, data=data, headers={"User-Agent": self.UA_WU, "Content-Type": "application/soap+xml; charset=utf-8"})
+        opener = urllib.request.build_opener(SafeRedirect(False), urllib.request.HTTPSHandler(context=self.ctx))
+        try:
+            with opener.open(req, timeout=90) as r:
+                self.reached = True
+                out = r.read(limit + 1)
+        except urllib.error.HTTPError as e:
+            self.reached = True
+            raise Fail("download_api", detail="%s: HTTP %s" % (action, e.code))
+        except Refused as e:
+            raise Fail("download", detail=str(e))
+        if len(out) > limit:
+            raise Fail("download", detail="%s: answer too large" % action)
+        return out.decode("utf-8", "replace")
+
+    def _attrs(self):
+        from xml.sax.saxutils import escape
+        build, branch = self.ASK
+        t = int(time.time())
+        a = ["App=WU_OS", "AppVer=" + build, "AttrDataVer=370", "AllowInPlaceUpgrade=1", "AllowOptionalContent=1",
+             "AllowUpgradesWithUnsupportedTPMOrCPU=1", "BlockFeatureUpdates=0", "BranchReadinessLevel=CB", "CIOptin=1", "CurrentBranch=" + branch]
+        for k in ("GE26H2", "GE25H2", "GE24H2", "GE24H2Setup", "NI23H2", "NI22H2", "NI22H2Setup"):
+            a += ["DataExpDateEpoch_%s=%d" % (k, t + 82800), "GStatus_%s=2" % k, "TimestampEpochString_%s=%d" % (k, t - 3600), "UpgEx_%s=Green" % k]
+        a += ["DataVer_RS5=2000000000", "DefaultUserRegion=134", "DeviceFamily=Windows.Desktop", "DeviceInfoGatherSuccessful=1",
+              "FlightingBranchName=", "FlightRing=Retail", "Free=gt64", "GStatus_RS5=2", "InstallDate=1438196400", "InstallLanguage=ko-KR",
+              "InstallationType=Client", "IsDeviceRetailDemo=0", "IsFlightingEnabled=0", "IsRetailOS=1", "LaunchUserOOBE=1", "LCUVer=0.0.0.0",
+              "MediaBranch=", "MediaVersion=" + build, "CloudPBR=1", "DUScan=1", "OEMModel=21F6CTO1WW", "OEMModelBaseBoard=21F6CTO1WW",
+              "OEMName_Uncleaned=LENOVO", "OSArchitecture=amd64", "OSSkuId=48", "OSUILocale=ko-KR", "OSVersion=" + build,
+              "ProcessorIdentifier=Intel64 Family 6 Model 186 Stepping 3", "ProcessorManufacturer=GenuineIntel",
+              "ProcessorModel=13th Gen Intel(R) Core(TM) i7-1355U", "ProductType=WinNT", "ReleaseType=Production", "SdbVer_GE24H2=2000000000",
+              "SdbVer_NI22H2=2000000000", "SecureBootCapable=1", "TelemetryLevel=3", "TPMVersion=2", "UpdateManagementGroup=2",
+              "UpdateOfferedDays=0", "UpgradeAccepted=1", "UpgradeEligible=1", "UserInPlaceUpgrade=1", "VBSState=2", "Version_RS5=2000000000",
+              "WuClientVer=" + build, "FlightUpgradeTarget=-1", "IsFutureKeyEnabled=1"]
+        return escape("E:" + "&".join(a))
+
+    def _sync(self):
+        from xml.sax.saxutils import escape
+        now = self._w3c(time.time())
+        out = self._post(self.FE3, "GetCookie",
+                         '<GetCookie xmlns="http://www.microsoft.com/SoftwareDistribution/Server/ClientWebService"><oldCookie><Expiration>%s</Expiration></oldCookie>'
+                         '<lastChange>%s</lastChange><currentTime>%s</currentTime><protocolVersion>2.0</protocolVersion></GetCookie>' % (now, now, now), MIB)
+        m = re.search(r"<EncryptedData>(.*?)</EncryptedData>", out)
+        if not m:
+            raise Fail("download_api", detail="GetCookie: no cookie")
+        build, branch = self.ASK
+        products = "PN=Client.OS.rs2.amd64&Branch=%s&PrimaryOSProduct=1&Repairable=1&V=%s&ReofferUpdate=1" % (branch, build)
+        body = ('<SyncUpdates xmlns="http://www.microsoft.com/SoftwareDistribution/Server/ClientWebService"><cookie><Expiration>%s</Expiration>'
+                '<EncryptedData>%s</EncryptedData></cookie><parameters><ExpressQuery>false</ExpressQuery><InstalledNonLeafUpdateIDs>%s</InstalledNonLeafUpdateIDs>'
+                '<OtherCachedUpdateIDs/><SkipSoftwareSync>false</SkipSoftwareSync><NeedTwoGroupOutOfScopeUpdates>true</NeedTwoGroupOutOfScopeUpdates>'
+                '<AlsoPerformRegularSync>true</AlsoPerformRegularSync><ComputerSpec/><ExtendedUpdateInfoParameters><XmlUpdateFragmentTypes>'
+                '<XmlUpdateFragmentType>Extended</XmlUpdateFragmentType><XmlUpdateFragmentType>LocalizedProperties</XmlUpdateFragmentType>'
+                '</XmlUpdateFragmentTypes><Locales><string>en-US</string></Locales></ExtendedUpdateInfoParameters><ClientPreferredLanguages/>'
+                '<ProductsParameters><SyncCurrentVersionOnly>false</SyncCurrentVersionOnly><DeviceAttributes>%s</DeviceAttributes>'
+                '<CallerAttributes>%s</CallerAttributes><Products>%s</Products></ProductsParameters></parameters></SyncUpdates>'
+                % (self._w3c(time.time() + 604800), m.group(1), "".join("<int>%s</int>" % i for i in self.INSTALLED), self._attrs(),
+                   escape("E:Profile=AUv2&Acquisition=1&Interactive=1&IsSeeker=1&SheddingAware=1&Id=MoUpdateOrchestrator"), escape(products)))
+        return self._post(self.FE3, "SyncUpdates", body)
+
+    def resolve(self, langs=("ko-kr", "en-us")):
+        """The newest full Windows 11 file set Windows Update offers: {"build", "update_id", "rev",
+        "lang", "files": every file of the set {name, size, sha1, sha256}}."""
+        import base64
+        import html as html_
+        out = html_.unescape(self._sync())
+        best = None
+        for m in re.finditer(r"<UpdateInfo>.*?</UpdateInfo>", out, re.S):
+            s = m.group(0)
+            pr = re.search(r'ProductReleaseInstalled Name="Client\.OS\.RS2\.amd64" Version="10\.0\.(\d+)\.(\d+)"', s, re.I)
+            uid = re.search(r'UpdateID="([0-9a-f-]{36})"', s)
+            nid = re.search(r"<ID>(\d+)</ID>", s)
+            if "<IsLeaf>true</IsLeaf>" in s and pr and uid and nid:
+                b = (int(pr.group(1)), int(pr.group(2)))
+                rev = re.search(r'RevisionNumber="(\d+)"', s)
+                if not best or b > best[0]:
+                    best = (b, uid.group(1), rev.group(1) if rev else "1", nid.group(1))
+        if not best:
+            raise Fail("download_api", detail="Windows Update offered no Windows 11 build")
+        build, update_id, rev, nid = best
+        upd = next((m.group(0) for m in re.finditer(r"<Update>(?:(?!</Update>).)*?<ID>%s</ID>.*?</Update>" % nid, out, re.S)
+                    if "<Files>" in m.group(0)), "")
+        files = []
+        for f in re.finditer(r"<File (.*?)</File>", upd, re.S):
+            a = f.group(1)
+            g = lambda k: (re.search(r'\b%s="(.*?)"' % k, a) or [None, ""])[1]
+            s256 = re.search(r'Algorithm="SHA256">(.*?)</AdditionalDigest>', a)
+            try:
+                sha1 = base64.b64decode(g("Digest")).hex()
+                sha256 = base64.b64decode(s256.group(1)).hex() if s256 else ""
+            except ValueError:
+                continue
+            if g("FileName"):
+                files.append({"name": os.path.basename(g("FileName")), "size": int(g("Size")) if g("Size").isdigit() else 0,
+                              "sha1": sha1, "sha256": sha256})
+        names = set(f["name"].lower() for f in files)
+        lang = next((l for l in langs if "core_%s.esd" % l in names and "professional_%s.esd" % l in names), "")
+        log("Windows Update: build 10.0.%d.%d (update %s), %d files in the full set, language %s"
+            % (build[0], build[1], update_id, len(files), lang or "-"))
+        if not lang:
+            raise Fail("download_api", detail="no %s edition files in the Windows Update set" % "/".join(langs))
+        self.update = (update_id, rev)
+        return {"build": "%d.%d" % build, "update_id": update_id, "rev": rev, "lang": lang, "files": files}
+
+    def urls(self):
+        """sha1 -> download link (Microsoft hosts only); the links expire after a while, ask again then."""
+        import base64
+        import html as html_
+        update_id, rev = self.update
+        body = ('<GetExtendedUpdateInfo2 xmlns="http://www.microsoft.com/SoftwareDistribution/Server/ClientWebService"><updateIDs><UpdateIdentity>'
+                '<UpdateID>%s</UpdateID><RevisionNumber>%s</RevisionNumber></UpdateIdentity></updateIDs><infoTypes>'
+                '<XmlUpdateFragmentType>FileUrl</XmlUpdateFragmentType><XmlUpdateFragmentType>FileDecryption</XmlUpdateFragmentType>'
+                '<XmlUpdateFragmentType>EsrpDecryptionInformation</XmlUpdateFragmentType><XmlUpdateFragmentType>PiecesHashUrl</XmlUpdateFragmentType>'
+                '<XmlUpdateFragmentType>BlockMapUrl</XmlUpdateFragmentType></infoTypes><deviceAttributes>%s</deviceAttributes></GetExtendedUpdateInfo2>'
+                % (update_id, rev, self._attrs()))
+        out = self._post(self.FE3CR, "GetExtendedUpdateInfo2", body)
+        res = {}
+        for d, u in re.findall(r"<FileLocation><FileDigest>(.*?)</FileDigest><Url>(.*?)</Url>", out):
+            u = html_.unescape(u)
+            try:
+                if ms_url_ok(u, allow_http=True):
+                    res[base64.b64decode(d).hex()] = u
+            except ValueError:
+                pass
+        if not res:
+            raise Fail("download_api", detail="GetExtendedUpdateInfo2: no links")
+        return res
+
+    @staticmethod
+    def needed(files, meta_paths):
+        """The package files the edition images are made of: every package installed in image 3 of
+        the edition files (Windows\\servicing\\Packages\\*.mum) that the set has, as .esd, else as the
+        full .cab (the larger one of the same name; the small one is an express cab for a .psf)."""
+        by = {}
+        for f in files:
+            m = re.match(r"(.*)\.(cab|esd)$", f["name"], re.I)
+            if m and not re.match(r"(?i)windows1\d\.0-kb|ssu-|desktopdeployment|aggregatedmetadata", f["name"]):
+                by.setdefault(m.group(1).lower(), []).append(f)
+        pkgs = set()
+        for meta in meta_paths:
+            rc, out = run(["wimlib-imagex", "dir", meta, "3", "--path=/Windows/servicing/Packages"], quiet=True, timeout=300)
+            if rc != 0:
+                raise Fail("iso", detail="UUP edition file not readable: %s" % os.path.basename(meta))
+            pkgs |= set(re.findall(r"([^/\s]+)\.mum\s*$", out, re.M | re.I))
+        need = {}
+        for p in pkgs:
+            b = re.sub(r"~[\d.]+$", "~", p).lower()
+            for k in (b, re.sub(r"~31bf3856ad364e35~amd64~~$", "", b)):
+                if k in by:
+                    c = by[k]
+                    esd = [f for f in c if f["name"].lower().endswith(".esd")]
+                    need[k] = esd[0] if esd else max(c, key=lambda f: f["size"])
+                    break
+        log("UUP: %d packages in the edition images, %d of them as files of the set" % (len(pkgs), len(need)))
+        return list(need.values())
+
+
+UUP_DIR = "windows-uup"
+
+
+def is_uup(path):
+    return os.path.isdir(path) and os.path.isfile(os.path.join(path, "uup.json"))
+
+
+def uup_download(src, info, dl_dir, cb=None, stop_ev=None, cap_fn=None, relocate_fn=None, status_fn=None):
+    """A UUP set into dl_dir/windows-uup: first the two edition files (core_/professional_<lang>.esd),
+    then the package files their images list. Each file with parallel range connections, resumable,
+    hash checked (files already finished, renamed only after their hash matched, are kept). The .cab
+    packages are unpacked (bsdtar) and put into one uncompressed WIM (uup-cabs.wim) that the apply
+    reads as a reference: no Windows tool and no format conversion of the ESDs is involved.
+    While the folder is in RAM, cap_fn applies to the whole set."""
+    cur = [os.path.join(dl_dir, UUP_DIR)]
+    os.makedirs(cur[0], 0o700, exist_ok=True)
+    ram = lambda: cur[0].startswith(RUN + "/")
+    links = {"t": 0, "map": {}}
+    lang = info["lang"]
+
+    links_lock = threading.Lock()
+
+    def url_of(f, fresh=False):
+        with links_lock:
+            if (fresh and time.time() - links["t"] > 20) or not links["map"] or time.time() - links["t"] > 600:
+                links["map"], links["t"] = src.urls(), time.time()
+            u = links["map"].get(f["sha1"])
+        if not u:
+            raise Fail("download", detail="no Microsoft link for %s" % f["name"])
+        return u
+
+    def reloc():
+        d = relocate_fn() if relocate_fn else None
+        if not d:
+            return None
+        nd = os.path.join(d, UUP_DIR)
+        if ram():
+            os.makedirs(nd, 0o700, exist_ok=True)
+            for n in os.listdir(cur[0]):
+                if not n.endswith((".part", ".state")):
+                    shutil.move(os.path.join(cur[0], n), os.path.join(nd, n))
+            shutil.rmtree(cur[0], ignore_errors=True)
+            cur[0] = nd
+            log("UUP: finished files moved from RAM to %s" % nd)
+        return nd
+
+    def got_file(f):
+        p = os.path.join(cur[0], f["name"])
+        return os.path.isfile(p) and os.path.getsize(p) == f["size"]
+
+    def digest(f):
+        return ("sha256", f["sha256"]) if re.fullmatch(r"[0-9a-f]{64}", f["sha256"]) else ("sha1", f["sha1"])
+
+    def fetch_small(group, base_total, grand):
+        """Many small files (one range part each, on the disk): several at once, one connection each."""
+        import queue
+        q, errs, lock, done = queue.Queue(), [], threading.Lock(), [base_total + sum(f["size"] for f in group if got_file(f))]
+        for f in group:
+            if not got_file(f):
+                q.put(f)
+
+        def worker():
+            while not errs and not (stop_ev and stop_ev.is_set()):
+                try:
+                    f = q.get_nowait()
+                except queue.Empty:
+                    return
+                try:
+                    RangeDownload(url_of(f), os.path.join(cur[0], f["name"]) + ".part", f["size"], digest(f), allow_http=True,
+                                  stop_ev=stop_ev, refresh=lambda f=f: url_of(f, True), conns=1).run()
+                    with lock:
+                        done[0] += f["size"]
+                except BaseException as e:  # noqa
+                    errs.append(e)
+        ts = [threading.Thread(target=worker, daemon=True) for _ in range(dl_conns())]
+        for t_ in ts:
+            t_.start()
+        while any(t_.is_alive() for t_ in ts):
+            if status_fn:
+                status_fn("downloading", done[0], grand[0], 0)
+            if cb:
+                cb(done[0], grand[0], 0)
+            time.sleep(0.5)
+        if stop_ev and stop_ev.is_set():
+            raise Stopped()
+        if errs:
+            raise errs[0]
+
+    def fetch(group, base_total, grand):
+        # big files one after the other with all connections, then the small ones side by side
+        small = [] if (relocate_fn and ram()) else [f for f in group if f["size"] <= RangeDownload.SEG]
+        big = [f for f in group if f not in small]
+        fetch_big(big, base_total, grand)
+        if small:
+            fetch_small(small, base_total + sum(f["size"] for f in big), grand)
+
+    def fetch_big(group, base_total, grand):
+        for f in sorted(group, key=lambda f: -f["size"]):
+            if stop_ev and stop_ev.is_set():
+                raise Stopped()
+            if relocate_fn and ram():
+                reloc()
+            if got_file(f):
+                continue
+            base = base_total + sum(g["size"] for g in group if got_file(g))
+            cap = (lambda b=base: max(1, cap_fn() - b) if cap_fn() else 0) if cap_fn else None
+            dl = RangeDownload(url_of(f), os.path.join(cur[0], f["name"]) + ".part", f["size"], digest(f), allow_http=True,
+                               stop_ev=stop_ev, refresh=lambda f=f: url_of(f, True))
+            dl.run((lambda d, t, r, b=base: cb(b + d, grand[0], r)) if cb else None, cap,
+                   (lambda: reloc()) if relocate_fn else None,
+                   (lambda st, d, t, r, b=base: status_fn(st if st != "verifying" else "downloading", b + d, grand[0], r)) if status_fn else None)
+
+    by_name = {f["name"].lower(): f for f in info["files"]}
+    meta = [by_name["core_%s.esd" % lang], by_name["professional_%s.esd" % lang]]
+    grand = [sum(f["size"] for f in meta) + 2600 * MIB]      # estimate until the package list is known
+    fetch(meta, 0, grand)
+    if relocate_fn:                 # the package list is read from the edition files: on the disk
+        while ram():
+            if stop_ev and stop_ev.is_set():
+                raise Stopped()
+            if status_fn:
+                status_fn("waiting", grand[0] - 2600 * MIB, grand[0], 0)
+            if not reloc():
+                time.sleep(1)
+    need = UupSource.needed(info["files"], [os.path.join(cur[0], f["name"]) for f in meta])
+    done_meta = sum(f["size"] for f in meta)
+    grand[0] = done_meta + sum(f["size"] for f in need)
+    log("UUP: %d package files, %.2f GB (with the edition files %.2f GB)" % (len(need), (grand[0] - done_meta) / 1e9, grand[0] / 1e9))
+    fetch(need, done_meta, grand)
+    # .cab packages -> one reference WIM (the files inside are what the image's blobs are)
+    cabs = [os.path.join(cur[0], f["name"]) for f in need if f["name"].lower().endswith(".cab")]
+    wim = os.path.join(cur[0], "uup-cabs.wim")
+    if cabs and not os.path.isfile(wim):
+        t0 = time.time()
+        if status_fn:
+            status_fn("verifying", grand[0], grand[0], 0)
+        work = os.path.join(cur[0], "cabs.tmp")
+        shutil.rmtree(work, ignore_errors=True)
+        for i, c in enumerate(cabs):
+            d = os.path.join(work, "%03d" % i)
+            os.makedirs(d)
+            rc, out = run(["bsdtar", "-xf", c, "-C", d], quiet=True, timeout=600)
+            if rc != 0:
+                shutil.rmtree(work, ignore_errors=True)
+                raise Fail("iso", detail="cab %s: %s" % (os.path.basename(c), out.strip()[-200:]))
+        rc, out = run(["wimlib-imagex", "capture", work, wim + ".tmp", "UUP cabs", "--no-acls", "--norpfix", "--compress=none"], quiet=True, timeout=1800)
+        shutil.rmtree(work, ignore_errors=True)
+        if rc != 0:
+            remove_file(wim + ".tmp")
+            raise Fail("iso", detail="cab WIM: %s" % out.strip()[-200:])
+        os.replace(wim + ".tmp", wim)
+        for c in cabs:
+            remove_file(c)
+        log("UUP: %d cab packages unpacked into %s (%d MiB) in %.0f s" % (len(cabs), os.path.basename(wim), os.path.getsize(wim) // MIB, time.time() - t0))
+    write_file(os.path.join(cur[0], "uup.json"), json.dumps({"build": info["build"], "lang": lang, "update_id": info["update_id"],
+                                                             "files": sorted(os.listdir(cur[0]))}, indent=1))
+    return cur[0]
+
+
+def source_pref():
+    """Order of the official sources: "auto" = catalog ESD, Windows Update (UUP), download-page ISO.
+    "esd" / "uup" / "iso" (DELAYOS_WINSETUP_SOURCE or RUN/source) use that one only (tests)."""
+    v = (os.environ.get("DELAYOS_WINSETUP_SOURCE") or read_text(RUN + "/source")).strip().lower()
+    return v if v in ("esd", "uup", "iso") else "auto"
+
+
+def clean_downloads(d, keep="", only=""):
+    """Remove what earlier downloads left in the download folder (partial files, UUP folders);
+    only: just the files of that source ("esd", "uup", "iso")."""
+    pre = {"esd": ("windows.esd", "esd-medium"), "uup": (UUP_DIR,), "iso": ("windows.iso",)}.get(only, ("windows.", UUP_DIR, "esd-medium"))
+    try:
+        names = os.listdir(d)
+    except OSError:
+        return
+    for n in names:
+        p = os.path.join(d, n)
+        if p == keep or not n.startswith(pre):
+            continue
+        if os.path.isdir(p) and not os.path.islink(p):
+            shutil.rmtree(p, ignore_errors=True)
+        else:
+            remove_file(p)
+
+
+def download_windows(dl_dir, cb=None, stop_ev=None, cap_fn=None, relocate_fn=None, status_fn=None):
+    """The official Windows 11 medium into dl_dir, from the first source that works:
+      1. the ESD of the Media Creation Tool catalog (one file, catalog hash)
+      2. Windows Update (UUP): the edition files Windows Update itself uses (newest build, per-file hash)
+      3. the ISO of the software-download page (SHA-256 of the page)
+    All with parallel range connections, resumable. Returns (path, kind "esd"/"uup"/"iso"); raises the
+    reason of the last source that failed. Whatever a failed source left behind is removed."""
+    pref = source_pref()
+    steps = [s for s in ("esd", "uup", "iso") if pref in ("auto", s)]
+    err = None
+    cur = [dl_dir]
+
+    def where():
+        d = relocate_fn() if relocate_fn else None
+        if d:
+            cur[0] = d
+        return d
+    for i, kind in enumerate(steps):
+        nxt = steps[i + 1] if i + 1 < len(steps) else ""
+        t0 = time.time()
+        try:
+            if status_fn:
+                status_fn("resolving", 0, 0, 0)
+            if kind == "esd":
+                f = EsdCatalog().resolve()
+                dl = RangeDownload(f["url"], os.path.join(cur[0], "windows.esd.part"), f["size"], f["digest"], allow_http=True, stop_ev=stop_ev)
+                path = dl.run(cb, cap_fn, where if relocate_fn else None, status_fn)
+                log("ESD downloaded in %.0f s: %s" % (time.time() - t0, f["name"]))
+            elif kind == "uup":
+                src = UupSource()
+                info = src.resolve()
+                path = uup_download(src, info, cur[0], cb, stop_ev, cap_fn, where if relocate_fn else None, status_fn)
+                log("UUP set (build %s, %s) downloaded in %.0f s" % (info["build"], info["lang"], time.time() - t0))
+            else:
+                url, sha = MsDownload().resolve()
+                dl = RangeDownload(url, os.path.join(cur[0], "windows.iso.part"), 0, ("sha256", sha) if sha else None,
+                                   allow_http=False, stop_ev=stop_ev, refresh=lambda: MsDownload().resolve()[0])
+                path = dl.run(cb, cap_fn, where if relocate_fn else None, status_fn)
+                log("ISO downloaded in %.0f s" % (time.time() - t0))
+                if not sha:
+                    log("Microsoft did not publish a SHA-256 for this download in the page; TLS download from %s" % urllib.parse.urlparse(url).hostname)
+            clean_downloads(os.path.dirname(path), keep=path)
+            return path, kind
+        except (Stopped, KeyboardInterrupt):
+            raise
+        except Exception as e:  # noqa
+            err = e if isinstance(e, Fail) else Fail("download", detail="%s: %s" % (type(e).__name__, e))
+            log("%s path failed after %.0f s (%s: %s)%s" % (kind.upper(), time.time() - t0, err.code, err.detail,
+                                                           ", next: " + nxt.upper() if nxt else ""))
+            if relocate_fn:
+                where()
+            if nxt:
+                clean_downloads(cur[0], only=kind)
+                clean_downloads(os.path.join(RUN, "dl"), only=kind)
+    raise err
 
 
 def sha256_file(path, cb=None, size=None):
@@ -810,10 +1859,28 @@ def iso_image_size(dev):
 
 
 def cmd_iso_url(a):
-    d = MsDownload()
-    url, sha = d.resolve(a.language)
-    print(json.dumps({"url": url, "sha256": sha}, indent=1))
-    return 0
+    res, rc = {}, 1
+    try:
+        f = EsdCatalog().resolve()
+        res["esd"] = {"url": f["url"], "name": f["name"], "lang": f["lang"], "size": f["size"], f["digest"][0]: f["digest"][1],
+                      "catalog": f["source"]}
+        rc = 0
+    except Fail as e:
+        res["esd"] = {"error": e.code, "detail": e.detail}
+    try:
+        u = UupSource().resolve()
+        res["uup"] = {"build": u["build"], "lang": u["lang"], "update_id": u["update_id"], "files_in_set": len(u["files"])}
+        rc = 0
+    except Fail as e:
+        res["uup"] = {"error": e.code, "detail": e.detail}
+    try:
+        url, sha = MsDownload().resolve(a.language)
+        res["iso"] = {"url": url, "sha256": sha}
+        rc = 0
+    except Fail as e:
+        res["iso"] = {"error": e.code, "detail": e.detail}
+    print(json.dumps(res, indent=1))
+    return rc
 
 
 # ---- WIM helpers ---------------------------------------------------------------------------------
@@ -1402,46 +2469,43 @@ def obtain_iso(root, iso_arg, p0, p1):
         log("using the Windows medium given by the user: " + iso_arg)
         verified = False if DRY else local_iso_verified(iso_arg, p0, p0 + span * 0.5)
         return iso_arg, False, verified
-    cache = os.path.join(root, "var/cache/delayos/winsetup")
-    dest = os.path.join(cache, "windows.iso")
+    cache = os.path.join(root, DL_REL)
     if DRY:
-        d = MsDownload()
         try:
-            url, sha = d.resolve()
-            log("would download %s (sha256 %s)" % (url.split("?")[0], sha or "not published"))
+            f = EsdCatalog().resolve()
+            log("would download %s (%s %s)" % (f["url"], f["digest"][0], f["digest"][1]))
+        except Fail as e:
+            log("catalog ESD could not be resolved in dry-run: %s" % e.detail)
+        try:
+            url, sha = MsDownload().resolve()
+            log("fallback: would download %s (sha256 %s)" % (url.split("?")[0], sha or "not published"))
         except Fail as e:
             log("download link could not be resolved in dry-run: %s" % e.detail)
-        return dest, True, True
+        return os.path.join(cache, "windows.esd"), True, True
     os.makedirs(cache, exist_ok=True)
-    d = MsDownload()
     progress(p0, "Microsoft에서 Windows 11 다운로드 주소를 확인하는 중…")
-    try:
-        url, sha = d.resolve()
-    except Fail:
-        local = find_local_iso()
-        if local:
-            log("download API failed, using local ISO " + local)
-            return local, False, local_iso_verified(local, p0, p0 + span * 0.5)
-        raise
-    st = os.statvfs(cache)
-    if st.f_bavail * st.f_frsize < 9 * GIB:
-        raise Fail("space")
 
-    def cb(done, total):
-        frac = done / total if total else 0
-        progress(p0 + span * 0.9 * frac, "Windows 11 다운로드 중… %.1f / %.1f GB" % (done / GIB, total / GIB))
-    size = d.download(url, dest, cb)
-    log("downloaded %d bytes" % size)
-    if sha:
-        progress(p0 + span * 0.9, "받은 파일을 확인하는 중 (SHA-256)…")
-        got = sha256_file(dest, lambda a_, b_: progress(p0 + span * (0.9 + 0.1 * a_ / b_), "받은 파일을 확인하는 중 (SHA-256)…"))
-        if got != sha:
-            os.unlink(dest)
-            raise Fail("sha", detail="got %s want %s" % (got, sha))
-        log("SHA-256 matches the value Microsoft publishes: " + got)
-    else:
-        log("Microsoft did not publish a SHA-256 for this download in the page; size %d, TLS download from %s"
-            % (size, urllib.parse.urlparse(url).hostname))
+    def status(state, done, total, rate):
+        if state == "resolving":
+            progress(p0, "Microsoft에서 Windows 11 다운로드 주소를 확인하는 중…")
+        elif state == "verifying":
+            progress(p0 + span * 0.97, "받은 파일을 확인하는 중…")
+        elif state == "retrying":
+            progress(p0 + span * 0.95 * (done / total if total else 0),
+                     "인터넷 연결을 기다리는 중… (Windows 11 %.1f / %.1f GB)" % (done / GIB, total / GIB))
+        else:
+            progress(p0 + span * 0.95 * (done / total if total else 0), "Windows 11 다운로드 중… %.1f / %.1f GB%s"
+                     % (done / GIB, total / GIB, " (%.0f MB/s)" % (rate / 1e6) if rate > 0 else ""))
+    try:
+        dest, kind = download_windows(cache, status_fn=status)
+    except Fail as e:
+        if e.code in ("download", "download_api", "offline"):
+            local = find_local_iso()
+            if local:
+                log("Microsoft download failed (%s), using local ISO %s" % (e.code, local))
+                return local, False, local_iso_verified(local, p0, p0 + span * 0.5)
+        raise
+    log("Windows medium from Microsoft: %s (%s, %d bytes)" % (dest, kind, os.path.getsize(dest)))
     return dest, True, True
 
 
@@ -1520,7 +2584,7 @@ def ntfs_type():
     return "ntfs-3g"
 
 
-def apply_image(parts, index, win_dev, cb):
+def apply_image(parts, index, win_dev, cb, refs=None):
     """Apply one image of install.wim/esd/swm straight from the Windows medium to the hidden Windows
     partition, from Linux (wimlib in NTFS-3G mode: the partition is formatted NTFS first). This
     replaces Windows Setup's copy phase (DISM in Windows PE) and needs no install image on the
@@ -1528,6 +2592,7 @@ def apply_image(parts, index, win_dev, cb):
     run(["wipefs", "-a", win_dev], mutate=True)
     run(["mkntfs", "-Q", "-F", "-L", "DelayOS-Win", win_dev], mutate=True, check=True, timeout=900)
     cmd = ["wimlib-imagex", "apply", parts[0], str(index), win_dev]
+    cmd += ["--ref=" + r for r in (refs or [])]
     if len(parts) > 1:
         cmd.append("--ref=" + os.path.join(os.path.dirname(parts[0]), "install*.swm"))
     # lowest best-effort I/O priority: the DelayOS files being copied at the same time come first
@@ -1578,13 +2643,18 @@ def fill_staging(iso, stg_dev, win_dev, st, edition, key, opts, p0, p1):
         return info
     run(["wipefs", "-a", stg_dev], mutate=True)
     run(["mkfs.vfat", "-F", "32", "-n", "DELAYWINSET", stg_dev], mutate=True, check=True)
-    medium = IsoSource(iso)
+    # an ESD of the Media Creation Tool catalog is used as it is (EsdSource), an ISO / disc / folder
+    # is mounted
+    esd = is_esd(iso) or is_uup(iso)
+    info["medium"] = "uup" if is_uup(iso) else ("esd" if esd else "iso")
+    medium = EsdSource(iso, edition) if esd else IsoSource(iso)
+    touched = False
     im = medium.__enter__()
     try:
-        boot_wim = find_ci(im, "sources/boot.wim")
+        boot_wim = "" if esd else find_ci(im, "sources/boot.wim")
         sdir = find_ci(im, "sources")
         inst = find_ci(im, "sources/install.wim") or find_ci(im, "sources/install.esd") or find_ci(im, "sources/install.swm")
-        if not boot_wim or not inst or not find_ci(im, "efi/boot/bootx64.efi"):
+        if (not esd and not boot_wim) or not inst or not find_ci(im, "efi/boot/bootx64.efi"):
             raise Fail("iso", detail="no sources/boot.wim, sources/install.wim|esd|swm or efi/boot/bootx64.efi")
         kind = inst.lower().rsplit(".", 1)[-1]
         parts = [inst]
@@ -1614,7 +2684,10 @@ def fill_staging(iso, stg_dev, win_dev, st, edition, key, opts, p0, p1):
         img_msg = lambda a_, b_: progress(p0 + span * (0.02 + 0.85 * (a_ / b_ if b_ else 0)),
                                           "Windows를 설치하는 중… %.1f / %.1f GB" % (a_ / GIB, b_ / GIB))
         progress(p0, "Windows를 설치하는 중…")
-        apply_image(parts, index, win_dev, img_msg)
+        touched = True
+        apply_image(parts, index, win_dev, img_msg, medium.refs if esd else None)
+        if esd:
+            boot_wim = medium.boot_wim()
         # the marker that Windows PE looks for (same id as the staging and EFI partitions)
         with Mount(win_dev, ntfs_type(), "rw") as wm:
             if not os.path.isfile(os.path.join(wm, "Windows", "System32", "config", "SYSTEM")) and not find_ci(wm, "Windows/System32/config/SYSTEM"):
@@ -1666,7 +2739,9 @@ def fill_staging(iso, stg_dev, win_dev, st, edition, key, opts, p0, p1):
             bidx0 = wim_boot_index(bw)
             ko_fonts = [f for f in ("gulim.ttc", "gulimche.ttf", "gulimche.ttc")
                         if wim_has(bw, bidx0, "/Windows/Fonts/" + f)]
-            kofont = verified or bool(ko_fonts)
+            # (a Microsoft medium in another language than Korean, e.g. the en-us ESD fallback, has no
+            # Korean console font either)
+            kofont = bool(ko_fonts) or (verified and not esd) or (esd and "ko-kr" in os.path.basename(os.path.realpath(inst)).lower())
             log("boot image: Korean console font %s -> %s messages" % (ko_fonts or "not found", "Korean" if kofont else "English"))
             sub = {"NONCE": nonce, "INDEX": index, "WIMFILE": wimfile, "SWM": swm, "PREAPPLIED": "1", "KOFONT": "1" if kofont else "",
                    "PRODUCT_KEY": "<ProductKey>%s</ProductKey>" % gkey if gkey else "<!-- no generic key for this edition -->",
@@ -1705,6 +2780,14 @@ def fill_staging(iso, stg_dev, win_dev, st, edition, key, opts, p0, p1):
             finally:
                 shutil.rmtree(tmp, ignore_errors=True)
             progress(p0 + span * 0.95, "자동 설치를 구성하는 중…")
+    except BaseException:
+        # no half-applied Windows and no half-prepared staging partition stay behind: without a file
+        # system signature neither can be started or mounted (retry formats both again)
+        if touched:
+            log("Windows was not completely prepared: clearing the Windows and staging partitions")
+            run(["wipefs", "-a", win_dev], mutate=True)
+            run(["wipefs", "-a", stg_dev], mutate=True)
+        raise
     finally:
         medium.__exit__()
     return info
@@ -1774,6 +2857,7 @@ def do_stage(root, st, edition, key, iso_arg, win_gb, opts=None, prefetch=False)
         iso, downloaded, verified, info = pre
         if downloaded and not DRY:
             remove_file(iso)
+            clean_downloads(os.path.dirname(iso))
         if key:     # the daemon never sees the product key
             with Mount(stg_dev, "vfat", "rw,utf8") as sm:
                 write_file(os.path.join(sm, "delayos", "payload", "productkey.txt"), key + "\r\n")
@@ -1785,9 +2869,11 @@ def do_stage(root, st, edition, key, iso_arg, win_gb, opts=None, prefetch=False)
         finally:
             if downloaded and not DRY:
                 remove_file(iso)
+                clean_downloads(os.path.dirname(iso))
     image = info.get("image") or {}
     edition = info.get("edition") or edition
     conf.update(EDITION=edition, ISO_SOURCE="download" if downloaded else ("local-official" if verified else "local-unverified"),
+                MEDIUM=info.get("medium", "iso"),
                 CLEANUP="1" if info.get("cleanup") else "0", IMAGE_INDEX=str(image.get("index", "")),
                 IMAGE_NAME=(image.get("name") or image.get("display") or "")[:80], IMAGE_BUILD=image.get("build", ""))
     if not downloaded and not verified:
@@ -1936,129 +3022,46 @@ class Prefetcher:
             self.set(state="error", code="download", error=MSG["download"])
 
     def _download_inner(self):
+        """download_windows() with the installer's twist: until the new DelayOS root is mounted the
+        file lives in RAM (RUN/dl), at most `cap` bytes of it; then it moves to the root and goes on."""
         self.set(state="resolving", msg="Microsoft에서 Windows 11 다운로드 주소를 확인하는 중…", t_start=time.time())
-        d = MsDownload()
-        url, self.sha = d.resolve()
         ram_dir = os.path.join(RUN, "dl")
         os.makedirs(ram_dir, 0o700, exist_ok=True)
         cap = max(0, min(4 * GIB, mem_available() - 3 * GIB))
         log("prefetch: download starts (up to %d MiB in RAM until the new DelayOS root is mounted)" % (cap // MIB))
-        path = os.path.join(ram_dir, "windows.iso.part")
-        remove_file(path)
-        in_ram = True
-        have_, total, attempt = 0, 0, 0
-        t_rate, b_rate = time.time(), 0
-        while not self.stop_ev.is_set():
+
+        def disk_dir():
             root = install_root_mount()
-            if in_ram and root:
-                dst_dir = os.path.join(root, DL_REL)
-                os.makedirs(dst_dir, exist_ok=True)
-                dst = os.path.join(dst_dir, "windows.iso.part")
-                if os.path.exists(path):
-                    shutil.copyfile(path, dst)
-                    remove_file(path)
-                else:
-                    remove_file(dst)
-                path, in_ram = dst, False
-                self.set(where=dst_dir)
-                log("prefetch: download continues on the new DelayOS root (%d MiB so far)" % (have_ // MIB))
-            if in_ram and have_ >= cap:
-                self.set(state="waiting", msg="Windows 11 설치 파일을 받는 중… (설치를 시작하면 이어서 받습니다)")
-                time.sleep(1)
-                continue
-            req = urllib.request.Request(url, headers={"User-Agent": UA})
-            if have_:
-                req.add_header("Range", "bytes=%d-" % have_)
-            try:
-                with d.opener.open(req, timeout=60) as r:
-                    if not d.allowed(r.geturl()):
-                        raise Fail("download", detail="redirected outside microsoft.com")
-                    if have_ and r.status != 206:
-                        have_ = 0
-                    total = have_ + int(r.headers.get("Content-Length") or 0)
-                    self.set(state="downloading", total=total)
-                    with open(path, "ab" if have_ else "wb") as f:
-                        t_chk = 0
-                        while not self.stop_ev.is_set():
-                            if in_ram and (have_ >= cap or (time.time() - t_chk > 2 and install_root_mount())):
-                                break           # move to disk / wait for the disk
-                            if in_ram and time.time() - t_chk > 2:
-                                t_chk = time.time()
-                            b = r.read(MIB)
-                            if not b:
-                                break
-                            try:
-                                f.write(b)
-                                f.flush()
-                            except OSError:
-                                # part of the block may be in the file (disk full): cut it back to what
-                                # is counted, or the resumed download appends after the extra bytes and
-                                # the finished file fails its checksum
-                                try:
-                                    f.truncate(have_)
-                                except OSError:
-                                    pass
-                                raise
-                            have_ += len(b)
-                            b_rate += len(b)
-                            now = time.time()
-                            if now - t_rate >= 2:
-                                rate = b_rate / (now - t_rate)
-                                t_rate, b_rate = now, 0
-                                self.set(done=have_, rate=rate,
-                                         msg="Windows 11 다운로드 중… %.1f / %.1f GB" % (have_ / GIB, total / GIB))
-                attempt = 0
-                if total and have_ >= total:
-                    break
-            except Fail:
-                raise
-            except urllib.error.HTTPError as e:
-                attempt += 1
-                log("prefetch: HTTP %s (attempt %d)" % (e.code, attempt))
-                if e.code == 416:
-                    remove_file(path)
-                    have_ = 0
-                elif e.code in (403, 404, 410):
-                    url, self.sha = MsDownload().resolve()       # the link expired: a fresh one
-                if attempt > 8:
-                    raise Fail("download", detail="HTTP %s" % e.code)
-                time.sleep(3)
-            except Exception as e:  # noqa
-                attempt += 1
-                log("prefetch: %s (attempt %d)" % (e, attempt))
-                self.set(state="retrying", msg="인터넷 연결을 기다리는 중… (Windows 11 %.1f / %.1f GB)" % (have_ / GIB, (total or 1) / GIB))
-                if attempt > 40:
-                    raise Fail("download", detail=str(e))
-                time.sleep(min(30, 3 + attempt * 2))
-        if self.stop_ev.is_set():
-            self.set(state="stopped", done=have_)
-            return
-        # complete: it must be on the disk (wait for the root if it all fit into RAM)
-        while in_ram and not self.stop_ev.is_set():
-            root = install_root_mount()
-            if root:
-                dst_dir = os.path.join(root, DL_REL)
-                os.makedirs(dst_dir, exist_ok=True)
-                dst = os.path.join(dst_dir, "windows.iso.part")
-                shutil.copyfile(path, dst)
-                remove_file(path)
-                path, in_ram = dst, False
+            if not root:
+                return None
+            d = os.path.join(root, DL_REL)
+            os.makedirs(d, exist_ok=True)
+            self.set(where=d)
+            return d
+
+        def status(state, done, total, rate):
+            if state == "resolving":
+                self.set(state="resolving", msg="Microsoft에서 Windows 11 다운로드 주소를 확인하는 중…")
+            elif state == "verifying":
+                self.set(state="verifying", done=done, total=total, msg="받은 파일을 확인하는 중…")
+            elif state == "waiting":
+                self.set(state="waiting", done=done, total=total, rate=rate,
+                         msg="Windows 11 설치 파일을 받는 중… (설치를 시작하면 이어서 받습니다)")
+            elif state == "retrying":
+                self.set(state="retrying", done=done, total=total, rate=rate,
+                         msg="인터넷 연결을 기다리는 중… (Windows 11 %.1f / %.1f GB)" % (done / GIB, (total or 1) / GIB))
             else:
-                time.sleep(1)
-        if self.stop_ev.is_set():
+                self.set(state="downloading", done=done, total=total, rate=rate,
+                         msg="Windows 11 다운로드 중… %.1f / %.1f GB" % (done / GIB, (total or 1) / GIB))
+        try:
+            path, kind = download_windows(disk_dir() or ram_dir, stop_ev=self.stop_ev, cap_fn=lambda: cap,
+                                          relocate_fn=disk_dir, status_fn=status)
+        except Stopped:
+            self.set(state="stopped")
             return
-        final = path[:-len(".part")]
-        os.replace(path, final)
-        log("prefetch: downloaded %d bytes in %d s" % (have_, time.time() - self.s["t_start"]))
-        if self.sha:
-            self.set(state="verifying", msg="받은 파일을 확인하는 중 (SHA-256)…")
-            got = sha256_file(final)
-            if got != self.sha:
-                remove_file(final)
-                raise Fail("sha", detail="got %s want %s" % (got, self.sha))
-            log("prefetch: SHA-256 matches the value Microsoft publishes: " + got)
-        self.iso = final
-        self.set(state="downloaded", done=have_, msg="Windows 11 설치 파일 준비됨", t_downloaded=time.time())
+        log("prefetch: %s downloaded and verified in %d s" % (kind.upper(), time.time() - self.s["t_start"]))
+        self.iso = path
+        self.set(state="downloaded", done=self.s.get("total") or 0, msg="Windows 11 설치 파일 준비됨", t_downloaded=time.time())
 
     # -- apply --
     def go(self, cfg):

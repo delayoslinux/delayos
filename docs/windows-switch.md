@@ -294,9 +294,13 @@ Windows로 가는 길은 시작 메뉴의 Windows 게임(= 위의 Windows 전환
 
 - 가상 머신이 아니라 **진짜 Windows 11**을 별도 파티션에 설치합니다. 그래서 커널 안티치트 게임이 실행됩니다.
 - 디스크 공간을 씁니다: Windows 파티션(기본 100GB, 최소 64GB) + 설치하는 동안만 쓰는 임시 파티션 2GB(끝나면 DelayOS로 되돌림).
-- Windows 설치 파일(약 8GB)은 **Microsoft 공식 서버에서만** 내려받습니다(microsoft.com의 소프트웨어 다운로드 API, 한국어 64비트 ISO,
-  `software.download.prss.microsoft.com`). Microsoft가 공개한 SHA-256과 일치하는지 확인하고, 다르면 버립니다. 비공식 미러는 쓰지 않고,
-  공개 ISO에는 Windows가 들어 있지 않습니다.
+- Windows 설치 파일은 **Microsoft 공식 서버에서만** 내려받습니다. 비공식 미러는 쓰지 않고, 공개 ISO에는 Windows가 들어 있지 않습니다.
+  아래 순서로, 앞의 방법이 막히거나 실패하면 다음 방법으로 자동으로 넘어갑니다(자세한 내용은 아래 "Windows 설치 파일을 받는 순서").
+  1. Media Creation Tool 카탈로그의 ESD(약 5GB, 한국어, 없으면 영어)
+  2. Windows Update 서버(UUP)의 에디션 파일(약 3.3GB, 가장 최신 빌드)
+  3. microsoft.com 소프트웨어 다운로드 페이지의 ISO(약 8.7GB)
+  4. 모두 안 되면 직접 받은 ISO/USB를 지정하라는 안내
+  어느 방법이든 Microsoft가 공개한 해시(SHA-256, 오래된 카탈로그는 SHA-1)와 일치하는지 확인하고, 다르면 버립니다.
 - Windows는 **DelayOS를 설치하는 동안 함께 설치**됩니다. 다운로드는 설치 프로그램에서 옵션을 켜는 순간 시작되고, Windows 이미지는
   DelayOS 파일이 복사되는 동안 Linux에서 바로 Windows 파티션에 풀립니다(wimlib). 다시 시작한 뒤에는 Windows 첫 설정만 한 번 자동으로 진행됩니다.
 - 전환은 여전히 재시작입니다(갈 때 한 번, 올 때 한 번). 메인보드 로고는 숨길 수 없습니다.
@@ -338,13 +342,14 @@ DelayOS는 KMS 에뮬레이터나 인증 우회 도구를 쓰지 않으며 앞�
 
 1. 설치 프로그램 › 소프트웨어 단계 다음의 **"Windows 게임도 하시나요?"** 에서 스위치를 켭니다(기본은 끔).
    Windows에 줄 공간, 에디션(Home/Pro, 한국어), 선택 사항인 제품 키, 게이밍 정리(기본 켬), 직접 가지고 있는 ISO 경로를 정합니다.
-   스위치를 켜는 순간 **Windows 11 ISO 다운로드가 시작됩니다**(`delay-winsetup prefetchd`, 설치 프로그램과 함께 시작되어 127.0.0.1에서만 듣는
+   스위치를 켜는 순간 **Windows 11 다운로드가 시작됩니다**(`delay-winsetup prefetchd`, 설치 프로그램과 함께 시작되어 127.0.0.1에서만 듣는
    작은 도우미). 페이지에 "미리 받는 중… x / y GB"가 보이고, 사용자가 나머지 단계를 고르는 동안 계속 받습니다. 아직 디스크가 준비되지 않았으므로
    처음 일부(메모리에 여유가 있는 만큼, 최대 4GB)는 메모리에 받고, 설치가 시작되어 새 DelayOS 파티션이 마운트되면 그 안
    (`/var/cache/delayos/winsetup`)으로 옮겨 이어 받습니다. 스위치를 다시 끄면 받던 것을 버립니다. 인터넷이 없으면 페이지가 그렇게 알려 줍니다.
 2. "지금 설치"를 누르면 DelayOS가 평소처럼 설치되고, 그와 **동시에**
    - 새로 만든(아직 비어 있는) DelayOS 파티션의 **끝부분**을 줄여 `DelayOS-WinSetup`(FAT32, 2GB)과 `DelayOS-Windows` 파티션을 만들고,
-   - 다운로드가 끝나면 SHA-256을 확인하고, 고른 에디션의 이미지를 **Linux에서 바로** Windows 파티션에 적용합니다
+   - 다운로드가 끝나면(해시는 받는 동안 함께 계산) 고른 에디션의 이미지를 **Linux에서 바로** Windows 파티션에 적용합니다
+     (ESD·UUP는 WIM/ISO로 바꾸지 않고 그대로 적용)
      (`mkntfs` + `wimlib-imagex apply`, NTFS-3G 방식, 낮은 I/O 우선순위). Windows 설치 프로그램의 복사 단계(DISM)를 거치지 않습니다.
    - 임시 파티션에는 Windows 부팅 파일과 짧은 Windows PE 단계(부팅 파일 쓰기만)를 위한 `boot.wim`만 넣고, 자동 설치 파일을 넣고,
    - 다음 한 번만 그 Windows PE로 부팅하도록 지정합니다(펌웨어 항목 "DelayOS Windows Setup" + `BootNext`).
@@ -390,6 +395,40 @@ DelayOS는 KMS 에뮬레이터나 인증 우회 도구를 쓰지 않으며 앞�
 게임과 런처(Riot Client, Steam, Epic 등)는 DelayOS Store › **Windows 게임**에서 설치를 시작할 수 있습니다(위의 "Windows 게임 설치"; 로그인은 직접).
 그 밖의 프로그램은 설정 › 앱 지원 › Windows 전환으로 Windows에 들어가 설치하세요. 그 Windows에는 메인보드/그래픽 드라이버도 Windows 업데이트나
 제조사 사이트에서 설치해야 합니다(유선 LAN 드라이버가 없는 메인보드는 처음에 인터넷이 안 될 수 있습니다).
+
+## Windows 설치 파일을 받는 순서
+
+`delay-winsetup`(`download_windows`)는 아래 순서로 시도하고, 하나가 막히거나 실패하면 남은 파일을 지우고 다음으로 넘어갑니다.
+모든 주소는 `*.microsoft.com`만 허용하고, 다른 곳으로 가는 리디렉션은 요청을 보내기 **전에** 거절합니다.
+
+| 순서 | 출처 | 크기(한국어) | 확인 | 이미지 |
+|---|---|---|---|---|
+| 1 | Media Creation Tool 카탈로그: Download Center "products_25H2" `products.xml`(`download.microsoft.com/download/eb1cc454-…/products.xml`, SHA-256)과 MediaCreationTool.exe 안의 카탈로그 링크 `go.microsoft.com/fwlink/?LinkId=2156292`(`Products-Win11-*.cab`, SHA-1, `bsdtar`로 풂). 둘 중 최신 빌드의 소비자용(CLIENTCONSUMER) x64 ESD, ko-kr, 없으면 en-us | ESD 약 5.1GB | 카탈로그의 해시(카탈로그는 https로 받음; ESD 서버 `dl.delivery.mp.microsoft.com`은 http만 제공하므로 해시가 맞을 때만 씀) | 카탈로그의 빌드(현재 26200.6584) |
+| 2 | Windows Update(UUP): `fe3.delivery.mp.microsoft.com`(파일 목록) / `fe3cr…`(링크) / `tlu.dl.delivery.mp.microsoft.com`(파일). Windows 11 25H2 PC가 업데이트를 묻는 것과 같은 요청. Home·Pro 에디션 파일(`core_/professional_<lang>.esd`)을 먼저 받고, 그 이미지에 설치된 패키지(`Windows\servicing\Packages`) 목록대로 필요한 패키지 ESD/CAB만 받음 | 약 3.8GB | 파일마다 업데이트 메타데이터의 SHA-256. fe3/fe3cr 인증서는 Microsoft 루트 두 개(`/usr/share/delayos/winsetup/ms-wu-roots.crt`)만 믿음 | 그 버전의 기본 빌드(26100.1): 누적 업데이트는 Linux에서 넣을 수 없어 첫 시작 뒤 Windows 업데이트가 받음 |
+| 3 | microsoft.com 소프트웨어 다운로드 페이지의 ISO(예전 방법) | 약 8.7GB | 페이지에 공개된 SHA-256 | 페이지의 빌드 |
+| 4 | 모두 실패: "직접 받은 Windows 11 ISO 파일을 지정해 다시 시도하세요" (연결된 USB의 `Win11*.iso`가 있으면 그것을 씀) | | | |
+
+- 모든 다운로드는 HTTP 범위 요청으로 **8개 연결을 동시에** 씁니다(`DELAYOS_WINSETUP_CONNS`, 1~16). 파일은 최종 크기로 미리 잡고(`fallocate`)
+  32MB 조각을 제자리에 씁니다. 조각은 모든 바이트를 쓴 뒤에만 "끝남"으로 기록되고(`<파일>.state`, 데이터를 디스크에 쓴 다음 저장),
+  이어 받을 때는 그 목록만 믿고 나머지 조각은 처음부터 다시 받습니다. 뒤에 덧붙이는 일이 없으므로 끊긴 쓰기가 파일을 망가뜨릴 수 없습니다(A25).
+  해시는 받는 동안 앞에서부터 계산하므로 다 받은 뒤 따로 읽는 시간이 거의 없습니다. 해시가 다르면 파일을 버립니다.
+- 새 DelayOS 파티션이 마운트되기 전에는 메모리에 최대 `min(4GB, 남은 메모리 − 3GB)`까지만 받고, 마운트되면 끝난 조각만 디스크로 옮겨 이어 받습니다.
+- ESD와 UUP는 WIM/ISO로 바꾸지 않습니다: `wimlib-imagex apply <ESD> <번호> <파티션>`(UUP는 `--ref`로 패키지 파일), Windows PE용 `boot.wim`은
+  ESD의 "Windows Setup" 이미지(UUP는 WinRE)를 적용과 **동시에** 따로 내보냅니다. UUP의 CAB 패키지는 `bsdtar`로 풀어 압축 없는 WIM 하나로 묶어 참조합니다.
+  추가 패키지는 필요 없습니다(wimlib, bsdtar는 이미 이미지에 있음).
+- Windows 적용이나 준비가 중간에 실패하면 Windows·임시 파티션의 파일 시스템 서명을 지워 반쯤 설치된 Windows가 남지 않게 합니다.
+측정 (2026.12.01, VM 4 vCPU / 8GB / SATA SSD, 호스트 회선 약 75MB/s; "지금 설치" 전에 페이지에서 받기 시작):
+
+| 출처 | 받기 + 해시 | 적용(wimlib) | "지금 설치" → 설치 끝 | 다시 시작 → DelayOS 로그인 화면 |
+|---|---|---|---|---|
+| ESD (Home, 기본) | 5.07GB 110초 (설치와 겹침; 단독 70초) | 111초 (`boot.wim` 내보내기는 동시에) | 3분 28초 (Windows는 DelayOS 파일보다 40초 늦게 준비) | 6분 25초 (WinPE → Windows 첫 설정 → 도우미 → DelayOS) |
+| UUP (Pro, 카탈로그 차단) | 3.77GB 258초 (`tlu.dl…` 서버가 느림, CAB 묶기 10초) | 80초 | 5분 15초 (Windows가 158초 늦게 준비) | 약 5분 45초 (WinRE가 Windows PE 역할) |
+| ISO, 새 방식 8개 연결 | 8.74GB 143초 (단독) | 같은 VM의 루프 장치에서 234초(ESD 210초, UUP 100초와 같은 조건) | | |
+| ISO, 예전 방식 1개 연결 | 8.74GB 148초 + SHA-256 5초 + 주소 확인 11초 (단독) | | 예전 측정 3분 19초 | 예전 측정 4분 16초 |
+
+다운로드 페이지 API는 같은 IP에서 몇 번 요청한 뒤 "Sentinel marked this request as rejected"로 거절했습니다(그래서 ESD·UUP가 앞에 있습니다).
+
+- 테스트용: `DELAYOS_WINSETUP_SOURCE=esd|uup|iso` 또는 `/run/delayos-winsetup/source` 파일로 한 가지만 씁니다. `delay-winsetup iso-url`은 세 출처를 모두 확인만 합니다.
 
 ## 게이밍 정리
 
