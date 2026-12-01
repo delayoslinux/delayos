@@ -181,8 +181,21 @@ Item {
         retrySend.restart()
     }
     Timer { id: retrySend; property string p: ""; interval: 40; onTriggered: { var x = p; p = ""; authenticator.respond(x) } }
-    // the prompt of the new conversation normally comes within milliseconds
-    Timer { id: retryFallback; interval: 1500; onTriggered: if (root.pendingRetry !== "") root.sendRetry() }
+    // The prompt of the new conversation normally comes within milliseconds, but up to ~3 s after a wake (see
+    // submit()). The password is only ever sent from the prompt signal: sent blind after 1.5 s (as before) it
+    // was dropped when PAM had not asked yet, and the password had to be typed again. This timer only ends
+    // the wait when no prompt comes at all, so "확인하는 중…" cannot stay for good.
+    Timer {
+        id: retryFallback; interval: 10000
+        onTriggered: {
+            if (root.pendingRetry === "") return
+            root.pendingRetry = ""
+            root.busy = false
+            pw.text = ""
+            root.info = "확인하지 못했습니다. 암호를 다시 입력하세요."
+            root.show()
+        }
+    }
 
     Sessions.SessionManagement { id: session; onAboutToSuspend: root.clearPassword() }
 

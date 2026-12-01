@@ -8,6 +8,7 @@
 #   delay-gamemode mangohud on|off|toggle|status    FPS overlay for games started with delay-game
 #   delay-gamemode gamescope on|off|toggle|status   run games started with delay-game in gamescope
 #   delay-gamemode hook-start|hook-end              (called by gamemoded when games start / end)
+#   delay-gamemode gamemoded-exit                   (gamemoded.service ended: ExecStopPost)
 # Steam launch options for a game (nothing is forced on any game):  delay-game %command%
 set -u
 STATE="${XDG_RUNTIME_DIR:-/tmp}/delay-gaming"
@@ -342,5 +343,9 @@ case "${1:-toggle}" in
   # takes a lock, so an end hook that comes early still runs after the start hook.
   hook-start) { sudo -n /usr/local/bin/delay-gamemode-root game-start || powerprofilesctl set performance; } </dev/null >/dev/null 2>&1 & ;;
   hook-end)   { sudo -n /usr/local/bin/delay-gamemode-root game-end || { [[ -e $STATE ]] || powerprofilesctl set balanced; }; } </dev/null >/dev/null 2>&1 & ;;
+  # gamemoded itself ended (gamemoded.service.d/10-delayos-exit.conf, ExecStopPost): the same as the end
+  # hook, which it could not run any more, but waited for: systemd kills what is left of the service's
+  # processes when this command returns.
+  gamemoded-exit) sudo -n /usr/local/bin/delay-gamemode-root game-end </dev/null >/dev/null 2>&1 || { [[ -e $STATE ]] || powerprofilesctl set balanced >/dev/null 2>&1; } ;;
   *) echo "usage: $0 on|off|toggle|status | mangohud|gamescope on|off|toggle|status"; exit 1 ;;
 esac

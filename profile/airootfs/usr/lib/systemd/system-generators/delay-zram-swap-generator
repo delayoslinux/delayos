@@ -1,0 +1,35 @@
+#!/bin/bash
+# DelayOS (docs/system-optimization.md, chapter 14): the zram swap units exactly as zram-generator writes
+# them from zram-generator.conf(.d), minus their "Before=swap.target".
+#
+# sysinit.target waits for swap.target, and with it every service of the boot waited for the swap to be
+# made and switched on (zram-setup + swapon: about 0.1 s in a 6 GB VM, longer with more RAM). Without that
+# line the swap still comes up at the same moment, next to the rest of the boot.
+#
+# zram-generator writes the line itself and a drop-in cannot take a dependency away, so the unit has to be
+# replaced. It was a fixed file in /etc/systemd/system before, which also fixed Priority=100 and
+# Options=discard: swap-priority and options in zram-generator.conf were ignored. Now zram-generator is run
+# once more into a scratch folder and its unit is copied without that line into the early generator folder
+# (which wins over the normal one, where zram-generator's own run puts the same unit and the
+# swap.target.wants link that starts it). The configuration stays the only source; no zram device
+# configured, no unit. Generators run side by side: this does not make the boot wait longer than the slowest.
+early=${2:-}
+gen=/usr/lib/systemd/system-generators/zram-generator
+[[ -n $early && -d $early && -x $gen ]] || exit 0
+t=/run/delay-zram-swap-gen.$$
+mkdir -m 700 "$t" 2>/dev/null || exit 0
+"$gen" "$t" "$t" "$t" >/dev/null 2>&1
+for f in "$t"/dev-zram*.swap; do
+  [[ -f $f && ! -L $f ]] || continue
+  out=() cut=0
+  while IFS= read -r l || [[ -n $l ]]; do
+    if [[ $l == Before=swap.target ]]; then cut=1; continue; fi
+    out+=("$l")
+  done < "$f"
+  (( cut )) || continue                  # another zram-generator: nothing to take out, its unit stays
+  # (as the unit in /etc had it: switched off before the file systems are unmounted)
+  printf '%s\n' "${out[@]}" '' '# DelayOS: delay-zram-swap-generator' '[Unit]' 'DefaultDependencies=no' \
+    'Conflicts=umount.target' 'Before=umount.target' > "$early/${f##*/}"
+done
+rm -rf "$t"
+exit 0

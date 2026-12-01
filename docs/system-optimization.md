@@ -408,8 +408,8 @@ Lutris, 버튼만 켠 경우)을 위한 cgroup 방식은 넣지 않았습니다:
 - NVIDIA: `~/.cache/nvidia`, 10 GiB. `__GL_SHADER_DISK_CACHE_SKIP_CLEANUP=1`을 뺐습니다: 이 값은 크기 검사를 끄는 것이라
   10 GiB가 상한으로 작동하지 않았습니다.
 - DXVK 상태 캐시와 VKD3D-Proton 캐시 파일: 기본은 게임 `.exe` 옆(읽기 전용이나 NTFS 폴더에서는 못 씀). Steam 밖(Wine,
-  Lutris, umu)에서는 `~/.cache/dxvk`, `~/.cache/vkd3d-proton`(`environment.d`). 둘 다 크기 제한 옵션이 없어 사용자 tmpfiles
-  (`/usr/share/user-tmpfiles.d/delayos-shader-cache.conf`)가 폴더를 만들고 90일 동안 쓰지 않은 파일을 지웁니다. Steam의
+  Lutris, umu)에서는 `~/.cache/dxvk`, `~/.cache/vkd3d-proton`(`environment.d`). 사용자 tmpfiles
+  (`/usr/share/user-tmpfiles.d/delayos-shader-cache.conf`)가 폴더만 만듭니다(나이로 지우지 않음: `noatime`이라 "90일 동안 안 씀"이 "90일 동안 안 바뀜"이 되어, 캐시가 다 채워진 게임의 파일이 매일 해도 지워졌습니다. 파일은 게임당 수십 MB). Steam의
   Proton은 게임별로 `steamapps/shadercache`를 지정하고 Steam이 관리하므로 그대로입니다.
 - Fossilize(`fossilize_replay`): CachyOS ananicy 규칙(`BG_CPUIO`)이 이미 nice 16 + SCHED_IDLE + 유휴 I/O로 돌립니다(이름이
   15자로 잘려도 맞는지 VM에서 같은 이름의 프로세스로 확인: `IDL`). 게이밍 모드에서 일시 정지(SIGSTOP)하고 끌 때 같은
@@ -547,12 +547,12 @@ systemd-hostnamed에 물을 때 그제서야 hostnamed가 D-Bus로 기동됩니�
 1. **NetworkManager와 함께 hostnamed 시작**: `usr/lib/systemd/system/NetworkManager.service.d/25-delay-hostnamed.conf`
    (`Wants=systemd-hostnamed.service`). 같은 일을 조금 일찍 할 뿐이고 hostnamed는 쉬면 스스로 끝납니다. 이후 NM의
    hostname 단계는 1–2 ms.
-2. **zram 스왑을 `swap.target` 앞에서 빼기**: `etc/systemd/system/dev-zram0.swap`(delayos-settings-base). zram-generator가
+2. **zram 스왑을 `swap.target` 앞에서 빼기**: `usr/lib/systemd/system-generators/delay-zram-swap-generator`(delayos-settings-base; 처음에는 `/etc`의 고정 유닛이었음). zram-generator가
    만드는 유닛과 같고 `Before=swap.target`만 없습니다. `sysinit.target`은 `swap.target`을, 그 뒤의 모든 서비스는
    `sysinit.target`을 기다리므로, 부팅 전체가 zram 장치 만들기 + `mkswap` + `swapon`(이 VM 약 0.1 s, RAM이 클수록 김)을
    기다렸습니다. 스왑은 같은 때에 나란히 켜집니다. 유닛은 생성기의 `swap.target.wants` 링크로 당겨지므로, zram0이 설정에
-   없으면(크기 0, 다른 fs-type) 아무것도 시작하지 않습니다. 우선순위(100)와 `discard`는 고정이라, 사용자가
-   `zram-generator.conf`의 `swap-priority`를 바꾸면 이 파일도 지워야 합니다(파일 안에 적음).
+   없으면(크기 0, 다른 fs-type) 아무것도 시작하지 않습니다. 이 생성기는 zram-generator를 한 번 더 돌려 그 유닛에서 `Before=swap.target` 줄만 빼므로(드롭인으로는 의존성을 뺄 수 없음) 우선순위와 옵션은
+   생성기가 `zram-generator.conf`에서 쓰는 값 그대로입니다(docs/bughunt/round3-ui.md).
 3. **`delay-firstboot`의 매 부팅 부분에서 프로세스 없음**: `#!/usr/bin/env bash` → `#!/bin/bash`, `grep`(2번)·`awk` →
    bash 내장. 디스크 캐시가 빈 부팅 때는 이 프로그램들을 읽어 오는 것이 시간의 대부분이었습니다(전 67–263 ms, 후 37–94 ms;
    따뜻할 때 6.0 → 1.5 ms).

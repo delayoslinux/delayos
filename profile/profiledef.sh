@@ -119,5 +119,6 @@ file_permissions=(
   ["/usr/lib/iw-set-regdomain"]="0:0:755"
   ["/usr/lib/udev/audio-pm-ctl"]="0:0:755"
   ["/usr/lib/systemd/system-generators/xswap-generator"]="0:0:755"
+  ["/usr/lib/systemd/system-generators/delay-zram-swap-generator"]="0:0:755"
   ["/usr/lib/systemd/user-generators/delayos-oomd-generator"]="0:0:755"
 )

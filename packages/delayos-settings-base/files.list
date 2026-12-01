@@ -16,7 +16,6 @@ etc/systemd/system/delay-cpu-opt.service
 etc/systemd/system/delay-eac-facts.service
 etc/systemd/system/delay-firstboot.service
 etc/systemd/system/delay-medium-apps.service
-etc/systemd/system/dev-zram0.swap
 etc/systemd/system/sddm.service.d/delay-splash.conf
 etc/tmpfiles.d/delay-mglru.conf
 etc/tmpfiles.d/delay-performance.conf
