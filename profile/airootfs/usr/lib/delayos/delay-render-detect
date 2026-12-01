@@ -8,20 +8,45 @@
 #   /run/delay/plasmashell.env      only in software mode; environment of plasmashell (systemd drop-in)
 # The session (/etc/xdg/plasma-workspace/env/delay-render.sh), the DelayOS apps (delayapp.py) and the
 # shell read these and switch to the cheap look: no blur, no rounded-corner shader, light animations,
-# opaque panels, CPU scene graph for the apps. Nothing is stored on disk, so a machine that gets a
-# working GPU (driver installed, 3D enabled in the VM) is back to the full look at the next boot.
+# opaque panels, CPU scene graph for the apps. A machine that gets a working GPU (driver installed,
+# 3D enabled in the VM) is back to the full look by the next login at the latest.
+#
+# Intel, AMD and NVIDIA drivers are decided from sysfs alone. Only vmwgfx, virtio_gpu and unknown
+# drivers need Mesa's answer (eglinfo), which costs 0.3 to 1.6 s on a cold disk cache because it loads
+# the whole Mesa + LLVM stack, all of it in front of the login screen. That answer is kept in
+# /var/lib/delay/render.cache together with what it depends on (kernel, PCI ids and drivers of the
+# display devices, Mesa's libraries). When nothing of that changed the cached answer is used, and
+# delay-render-verify.service ("--verify") asks Mesa again next to the login screen: a changed answer
+# (e.g. 3D switched on or off in the VM settings, which the PCI ids do not show) replaces the files
+# in /run/delay before anyone has logged in, and is in the cache for the next boot either way.
 #
 # Override: MODE=software|hardware in /etc/delay/render.conf, or delay.render=software|hardware on the
-# kernel command line. "delay-render-detect --print" only prints the decision.
+# kernel command line. "delay-render-detect --print" only prints the decision (always asks Mesa).
 set -u
+# bash's loadable builtins (package bash) instead of a process each: this runs in front of the login
+# screen, where the first readlink alone took 0.2 s on a cold disk cache. Without them the external
+# commands are used as before.
+for b in realpath sleep rm mkdir chmod; do enable -f /usr/lib/bash/$b $b 2>/dev/null; done
+# REPLY = first line of a file (empty if unreadable), without a subshell
+rd() { REPLY=; read -r REPLY < "$1"; } 2>/dev/null
+# REPLY = name of the driver a sysfs "driver" link points to
+drvname() {
+  local p
+  realpath -a p "$1" >/dev/null 2>&1 || p=$(readlink -f "$1")
+  REPLY=${p##*/}
+}
 mode=auto
 [[ -r /etc/delay/render.conf ]] && . /etc/delay/render.conf 2>/dev/null
 mode=${MODE:-$mode}
-for a in $(< /proc/cmdline); do
+rd /proc/cmdline; cmdline=$REPLY
+for a in $cmdline; do
   [[ $a == delay.render=* ]] && mode=${a#delay.render=}
 done
 
 S=${DELAY_SYSFS:-/sys}          # another root for tests of the logic below
+CACHE=${DELAY_RENDER_CACHE:-/var/lib/delay/render.cache}
+PENDING=/run/delay/render.cached  # "the answer of this boot came from the cache, verify it"
+use_cache=1
 
 # A graphics card whose driver has not come up yet. This runs in parallel with udev loading the modules;
 # before the real driver (amdgpu, i915, nouveau, ...) takes over, the only DRM device is the firmware
@@ -32,16 +57,40 @@ S=${DELAY_SYSFS:-/sys}          # another root for tests of the logic below
 pending_gpu() {
   local d
   for d in "$S"/bus/pci/devices/*; do
-    [[ -r $d/class && $(< "$d/class") == 0x03* ]] || continue
+    rd "$d/class"; [[ $REPLY == 0x03* ]] || continue
     [[ -e $d/driver ]] && continue
-    [[ -r $d/modalias ]] && modprobe -qR "$(< "$d/modalias")" >/dev/null 2>&1 && return 0
+    rd "$d/modalias"; [[ -n $REPLY ]] && modprobe -qR "$REPLY" >/dev/null 2>&1 && return 0
   done
   return 1
 }
 
+# What Mesa's answer depends on, one item per line (no processes)
+fingerprint() {
+  local d c f
+  rd /proc/sys/kernel/osrelease; printf 'v1 %s\n' "$REPLY"
+  for d in "$S"/bus/pci/devices/*/driver "$S"/class/drm/card[0-9]/device/driver "$S"/class/drm/card[0-9][0-9]/device/driver; do
+    [[ -e $d ]] || continue
+    c=${d%/driver}
+    if [[ $d == */bus/pci/devices/* ]]; then
+      rd "$c/class"; [[ $REPLY == 0x03* ]] || continue
+      printf '%s' "${c##*/}"
+    else
+      c=${c%/device}; printf '%s' "${c##*/}"; c+=/device
+    fi
+    for f in vendor device subsystem_vendor subsystem_device revision; do
+      rd "$c/$f"; printf ' %s' "$REPLY"
+    done
+    drvname "$d"; printf ' %s\n' "$REPLY"
+  done
+  # Mesa itself: its library carries version and package release in the name (libgallium-26.3.1-arch1.3.so)
+  for f in /usr/lib/libgallium-*.so /usr/lib/libEGL_mesa.so.0 /usr/lib/libgbm.so.1; do
+    [[ -e $f ]] && printf '%s\n' "$f"
+  done
+}
+
 detect() {
   local c d drv hw=0 ask=0 i
-  if [[ " $(< /proc/cmdline) " != *" nomodeset "* ]]; then
+  if [[ " $cmdline " != *" nomodeset "* ]]; then
     for i in {1..40}; do
       pending_gpu || break
       sleep 0.1
@@ -57,8 +106,8 @@ detect() {
   for d in "$S"/bus/pci/devices/*/driver "$S"/class/drm/card[0-9]/device/driver "$S"/class/drm/card[0-9][0-9]/device/driver; do
     [[ -e $d ]] || continue
     c=${d%/driver}
-    [[ $d == */bus/pci/devices/* ]] && { [[ -r $c/class && $(< "$c/class") == 0x03* ]] || continue; }
-    drv=$(basename "$(readlink -f "$d")")
+    [[ $d == */bus/pci/devices/* ]] && { rd "$c/class"; [[ $REPLY == 0x03* ]] || continue; }
+    drvname "$d"; drv=$REPLY
     case $drv in
       i915|xe|amdgpu|radeon|nouveau|nvidia|nvidia-drm|nvidia_drm) hw=1 ;;
       # firmware framebuffers and display-only chips: no 3D at all
@@ -69,39 +118,89 @@ detect() {
   done
   if (( hw )); then echo hardware; return; fi
   if (( ask )) && command -v eglinfo >/dev/null; then
-    local r
+    local r fp cached=
     # the card of such a driver has to be there for Mesa: wait for one that is not the firmware framebuffer
     for i in {1..30}; do
       for c in "$S"/class/drm/card[0-9]/device/driver; do
         [[ -e $c ]] || continue
-        case $(basename "$(readlink -f "$c")") in simple-framebuffer|simpledrm|efi-framebuffer|vesa-framebuffer) ;; *) break 2 ;; esac
+        drvname "$c"
+        case $REPLY in simple-framebuffer|simpledrm|efi-framebuffer|vesa-framebuffer) ;; *) break 2 ;; esac
       done
       sleep 0.1
     done
+    fp=$(fingerprint)
+    if (( use_cache )) && [[ -r $CACHE ]]; then
+      r=$(< "$CACHE")
+      cached=${r%%$'\n'*}
+      if [[ ($cached == hardware || $cached == software) && ${r#*$'\n'} == "$fp" ]]; then
+        : > "$PENDING" 2>/dev/null
+        echo "$cached"; return
+      fi
+    fi
     r=$(timeout 8 eglinfo -B -p gbm 2>/dev/null | grep -m1 -i 'renderer')
     [[ -z $r ]] && r=$(timeout 8 eglinfo -B -p surfaceless 2>/dev/null | grep -m1 -i 'renderer')
-    if [[ -n $r && ! $r =~ llvmpipe|softpipe|swrast|[Ss]oftware ]]; then echo hardware; return; fi
-    echo software; return
+    if [[ -z $r ]]; then
+      echo software; return     # eglinfo failed or timed out: not cached, the next boot asks again
+    fi
+    if [[ ! $r =~ llvmpipe|softpipe|swrast|[Ss]oftware ]]; then r=hardware; else r=software; fi
+    if (( ! print )); then
+      mkdir -p "${CACHE%/*}" 2>/dev/null && printf '%s\n%s\n' "$r" "$fp" > "$CACHE.new" 2>/dev/null &&
+        mv -f "$CACHE.new" "$CACHE" 2>/dev/null
+    fi
+    echo "$r"; return
   fi
   (( ask )) && { echo hardware; return; }     # cannot tell without eglinfo: keep the normal look
   echo software
 }
+
+write_run() {
+  echo "$1" > /run/delay/render
+  if [[ $1 == software ]]; then
+    printf 'import QtQml\nQtObject {}\n' > /run/delay/SoftwareRender.qml
+    # plasmashell on Qt Quick's CPU scene graph: measured 592 -> 275 MB RSS and a quarter of the CPU when
+    # a popup opens, against OpenGL on llvmpipe
+    echo 'QT_QUICK_BACKEND=software' > /run/delay/plasmashell.env
+  else
+    rm -f /run/delay/SoftwareRender.qml /run/delay/plasmashell.env
+  fi
+  chmod 644 /run/delay/render /run/delay/SoftwareRender.qml /run/delay/plasmashell.env 2>/dev/null
+}
+
+print=0
+[[ ${1:-} == --print ]] && { print=1; use_cache=0; }
+mkdir -p /run/delay 2>/dev/null
+chmod 755 /run/delay 2>/dev/null
+
+if [[ ${1:-} == --verify ]]; then
+  # second look after a cached answer (delay-render-verify.service, next to the login screen)
+  [[ -e $PENDING ]] || exit 0
+  rm -f "$PENDING"
+  use_cache=0
+  [[ $mode == software || $mode == hardware ]] && exit 0
+  result=$(detect)
+  old=; [[ -r /run/delay/render ]] && read -r old < /run/delay/render
+  if [[ $result == "$old" ]]; then echo "delay-render: cached answer $old confirmed"; exit 0; fi
+  # changed: switch now unless a user session has started already (it would end up half and half);
+  # the cache has the new answer for the next boot in any case
+  for d in /run/user/*; do
+    u=${d##*/}
+    if [[ $u =~ ^[0-9]+$ ]] && (( u >= 1000 )); then
+      echo "delay-render: $result now, was $old (cached); used from the next login on"; exit 0
+    fi
+  done
+  write_run "$result"
+  /bin/bash /usr/lib/delayos/delay-hwtier >/dev/null 2>&1
+  echo "delay-render: $result now, was $old (cached); switched before login"
+  exit 0
+fi
+
+rm -f "$PENDING"
 case $mode in
   software|hardware) result=$mode ;;
   *) result=$(detect) ;;
 esac
-if [[ ${1:-} == --print ]]; then echo "$result"; exit 0; fi
+if (( print )); then echo "$result"; exit 0; fi
 
-mkdir -p /run/delay
-chmod 755 /run/delay
-echo "$result" > /run/delay/render
-if [[ $result == software ]]; then
-  printf 'import QtQml\nQtObject {}\n' > /run/delay/SoftwareRender.qml
-  # plasmashell on Qt Quick's CPU scene graph: measured 592 -> 275 MB RSS and a quarter of the CPU when
-  # a popup opens, against OpenGL on llvmpipe
-  echo 'QT_QUICK_BACKEND=software' > /run/delay/plasmashell.env
-else
-  rm -f /run/delay/SoftwareRender.qml /run/delay/plasmashell.env
-fi
-chmod 644 /run/delay/render /run/delay/SoftwareRender.qml /run/delay/plasmashell.env 2>/dev/null
-echo "delay-render: $result"
+write_run "$result"
+if [[ -e $PENDING ]]; then echo "delay-render: $result (cached, checked again after the login screen is up)"
+else echo "delay-render: $result"; fi

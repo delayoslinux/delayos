@@ -1,0 +1,13 @@
+# DelayOS: when delay-render-detect used its cached answer (VMs and unknown drivers only, see
+# /usr/lib/delayos/delay-render-detect), ask Mesa again while the login screen starts, off the boot
+# path. Pulled in by sddm.service.d/20-delay-render.conf; nothing waits for it.
+[Unit]
+Description=DelayOS render profile, check of the cached answer
+After=delay-render-detect.service
+ConditionPathExists=/run/delay/render.cached
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /usr/lib/delayos/delay-render-detect --verify
+Nice=10
+TimeoutStartSec=30
