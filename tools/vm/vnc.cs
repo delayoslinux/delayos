@@ -2,6 +2,7 @@
 //   vnc shot  <port> <out.png> [password]
 //   vnc type  <port> <text> [password]          ("{enter}" "{tab}" "{esc}" "{super}" "{f2}" "{down}" "{up}" "{bs}" "{ctrl+alt+t}" "{wait500}")
 //   vnc click <port> <x> <y> [password] [right]
+//   vnc drag  <port> <x1> <y1> <x2> <y2> [password]   (press, move, release: sliders, the partition bar of the installer)
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -134,6 +135,16 @@ class Vnc
                 Send(5, 0, (byte)(x >> 8), (byte)x, (byte)(y >> 8), (byte)y); Thread.Sleep(80);
                 Send(5, btn, (byte)(x >> 8), (byte)x, (byte)(y >> 8), (byte)y); Thread.Sleep(80);
                 Send(5, 0, (byte)(x >> 8), (byte)x, (byte)(y >> 8), (byte)y); Thread.Sleep(200);
+            }
+            else if (a[0] == "drag")
+            {
+                // vnc.exe drag <port> <x1> <y1> <x2> <y2> [password]: press at (x1,y1), move in steps, release at (x2,y2)
+                Connect(port, a.Length > 6 ? a[6] : null);
+                int x1 = int.Parse(a[2]), y1 = int.Parse(a[3]), x2 = int.Parse(a[4]), y2 = int.Parse(a[5]);
+                Send(5, 0, (byte)(x1 >> 8), (byte)x1, (byte)(y1 >> 8), (byte)y1); Thread.Sleep(100);
+                Send(5, 1, (byte)(x1 >> 8), (byte)x1, (byte)(y1 >> 8), (byte)y1); Thread.Sleep(150);
+                for (int s = 1; s <= 20; s++) { int x = x1 + (x2 - x1) * s / 20, y = y1 + (y2 - y1) * s / 20; Send(5, 1, (byte)(x >> 8), (byte)x, (byte)(y >> 8), (byte)y); Thread.Sleep(30); }
+                Send(5, 0, (byte)(x2 >> 8), (byte)x2, (byte)(y2 >> 8), (byte)y2); Thread.Sleep(200);
             }
             return 0;
         }

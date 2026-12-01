@@ -4,7 +4,8 @@ Name=DelayOS Snapshot Boot Notice
 Name[ko]=이전 상태로 부팅 안내
 Comment[ko]=GRUB의 "이전 상태로 부팅"으로 시작했을 때 설정 › 시스템 › 복구를 엽니다
 # Started from a snapshot (rootflags=subvol=@snapshots/N/snapshot, RAM overlay): show where to keep it
-Exec=sh -c 'read -r c </proc/cmdline; case $c in *subvol=@snapshots/*) exec /usr/bin/delay-settings recovery ;; esac'
+# No "$" in the Exec line: the xdg-autostart generator escapes it, a shell variable never expands
+Exec=sh -c 'if grep -q subvol=@snapshots/ /proc/cmdline; then exec /usr/bin/delay-settings recovery; fi'
 Icon=delayos-settings
 NoDisplay=true
 X-KDE-autostart-phase=2
