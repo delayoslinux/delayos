@@ -324,3 +324,23 @@ after "모두 지우기".
 - Faillock: `apply-faillock` checked in the VM (sets deny = 5 / unlock_time = 300, keeps keys already set,
   a second run changes nothing); the pacman hook and the branding install script were not exercised by a
   package build here (no ISO / package build in this round).
+
+### Round 2, verification pass (2026-12-01, VM `optapp`, headless, 2 vCPU / 3 GB, 1280×800)
+
+The repository files of HEAD 3c4bed3 were put over the installed ones (the VM's image predated several of them: the
+launch-zoom KWin effect, `usr/bin/delay-strap`, the lock screen copy that the 66 hook installs into the Plasma shell
+package, which was emulated by `install -m644` with the hook's own command). Input through uinput, logs through the
+journal (Qt writes `console.log` and QML warnings there, not to a redirected stderr), focus order through a
+`QQmlApplicationEngine` subclass that prints the active focus item (`dbgrun`, VM only).
+
+| Check | Result |
+|---|---|
+| QML errors, every app, all 24 설정 pages, Store (every view), Start, command bar, Control Center, clipboard, emoji, calendar, Win+X, 모든 앱, notifications, lock screen, greeter | one found and fixed: `NotificationList.qml` `PauseAnimation: Cannot set a duration of < 0` (delegate index is -1 while a row is removed), 2 per removal; zero after. Left: `AbstractItem.qml:142 NumberAnimation: Cannot set a duration of < 0` from Plasma's own system tray (qrc), once per switch into 게이밍 / 최소 (animation speed 0); not DelayOS code |
+| Motion modes | Store, 드라이버, DelayStrap, 시작하기, Mac / Android apps (everything built on `syskit.run_app`) never got `Theme.motion`: only 설정 read the speed, so the round-2 motion stayed full length in 게이밍 / 최소 / 절전 there. FIXED (`delayapp.MotionSync`): the Store's `Theme.motion` was 1.0 in 게이밍 before, now 0 (게이밍, 최소), 0.6 (절전), 1 (일반), live. Shell (Start type-ahead, wl_surface commits in the 1.3 s after a key, plasmashell under `WAYLAND_DEBUG`): 일반 21 / 19 (commits after 'c' / after the second key), 절전 19 / 20, 게이밍 12 / 11, 최소 12 / 11; the ~11 left are the caret blink, so 게이밍 / 최소 draw no animation frames and 일반 / 절전 do. 절전's shorter length is checked by value only (`swapMs` 90 vs 150), not by frames |
+| Tab order | all 24 설정 pages, Store 홈 / 둘러보기 / 게임 / 설치됨 / Mac / 다른 리눅스, DelayStrap (13 pages + wizard), 작업 관리자 (7 pages), 시작하기, 드라이버, Files, greeter, lock screen walked: no trap, rings visible. Found and fixed: 시작하기 (first-run wizard) was mouse only (no Tab stop at all); DelayStrap's 더 보기 header (바로 가기 / 뉴스 / 정보) was mouse only. 설정 › 복구 has no stop on a PC without snapshots / recovery partition because every control is disabled (correct). The notepad's `Tab` types a tab (as Windows Notepad) |
+| Store install | a real one, Flathub `com.github.tchx84.Flatseal` with its GNOME runtime (about 1.2 GB), installed from the Store window and removed from its page; pill "설치 중 14 %" → "75 %" → 열기 (green dot), 제거 → 설치 again, all through clicks. Started from the harness shell (`asuser`) the install is refused by polkit ("GetRevokefsFd not allowed", the process is outside the session); started as a user unit (`systemd-run --user`) it works, as from the dock |
+| 파일 탐색기 | folder of images (4 folders, 106 pictures), 40 pictures read fresh: thumbnails fade in, folder change by double click / Alt+↑ / Alt+← / Alt+→ in bursts leaves no half-faded state, no errors, in 일반 and 최소. FIXED: after the thumbnail cache was removed under an open folder (설정 › 저장소 › 정리 does this) pictures shown before kept the type icon for good (15 of 30 in the test): the thumbs table kept the URL of the deleted file and an Image keeps its error for an unchanged source |
+| Packaging | `tools/content-pkgs.sh check` passes (branding 238 files, includes `67-delay-faillock.hook` and the whole `usr/share/delayos/lockscreen/`); the hook's command and the install script's call run in the VM: `deny = 5`, `unlock_time = 300`, second run identical, the 66 hook's command puts the lock screen in place; no pacman transaction run |
+
+Not verified: 절전's frame timing, 120 / 144 Hz, real hardware; the greeter's and lock screen's power buttons were only
+focused (never activated); Task View / Alt+Tab keyboard checks.
