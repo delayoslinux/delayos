@@ -89,10 +89,12 @@ Window {
 
     // ---- stepper (pages 1-2) ------------------------------------------------------
     Row {
+        id: stepper
         visible: win.pageIdx === 1 || win.pageIdx === 2
         anchors.horizontalCenter: parent.horizontalCenter
         y: 28
         spacing: 14
+        TPageIn { target: stepper; fromScale: 1 }      // fades in with the first wizard page (opacity only)
         Repeater {
             model: ["브라우저", "앱 지원", "완료"]
             Row {
@@ -170,8 +172,12 @@ Window {
             Repeater {
                 model: win.browsers
                 Rectangle {
+                    id: bcard
                     Layout.fillWidth: true; Layout.preferredHeight: 72; radius: 10
                     readonly property bool sel: win.browser === index
+                    // the chosen card has its ring at once and settles from a hair smaller (scale only)
+                    onSelChanged: if (sel && Theme.motion > 0) bpop.restart()
+                    NumberAnimation { id: bpop; target: bcard; property: "scale"; from: 0.985; to: 1; duration: Theme.fastMs; easing.type: Easing.OutCubic }
                     color: bma.containsMouse && !sel ? Theme.cardHover : Theme.card
                     border.width: sel ? 1.5 : 0; border.color: Theme.accent
                     RowLayout {
@@ -210,8 +216,11 @@ Window {
                       desc: "Google Play와 .apk 파일의 Android 앱을 각각의 창에서 실행합니다. 처음 열 때 Android를 내려받습니다(약 900 MB)." }
                 ]
                 Rectangle {
+                    id: acard
                     Layout.fillWidth: true; Layout.preferredHeight: 120; radius: Theme.rMd
                     readonly property bool sel: modelData.key === "win" ? win.wantWindows : win.wantAndroid
+                    onSelChanged: if (sel && Theme.motion > 0) apop.restart()
+                    NumberAnimation { id: apop; target: acard; property: "scale"; from: 0.985; to: 1; duration: Theme.fastMs; easing.type: Easing.OutCubic }
                     color: Theme.card
                     border.width: sel ? 1.5 : 0; border.color: Theme.accent
                     RowLayout {
@@ -263,7 +272,11 @@ Window {
                     model: win.steps
                     Row {
                         spacing: 10
-                        Rectangle { width: 22; height: 22; radius: 11; anchors.verticalCenter: parent.verticalCenter
+                        Rectangle { id: mark; width: 22; height: 22; radius: 11; anchors.verticalCenter: parent.verticalCenter
+                            // win.steps is a new array at every state change, so every row is built again: only the
+                            // step that just ended (check / cross) and the one that just started pop in (scale only)
+                            Component.onCompleted: if (Theme.motion > 0 && (index === win.stepIdx || index === win.stepIdx - 1) && modelData.state !== "wait") markIn.start()
+                            NumberAnimation { id: markIn; target: mark; property: "scale"; from: 0.6; to: 1; duration: Theme.fastMs; easing.type: Easing.OutBack }
                             color: modelData.state === "ok" ? Theme.accentSoft : modelData.state === "fail" ? Qt.rgba(0.9,0.3,0.3,0.2) : "transparent"
                             border.width: modelData.state === "wait" ? 1.5 : 0; border.color: "#4A4D55"
                             SSpinner { anchors.centerIn: parent; size: 18; visible: modelData.state === "run"; running: visible }
@@ -287,8 +300,11 @@ Window {
             anchors.centerIn: parent
             width: parent.width
             spacing: 14
-            Rectangle { Layout.alignment: Qt.AlignHCenter; width: 96; height: 96; radius: 48; color: Theme.success
-                SIcon { anchors.centerIn: parent; name: "g:check"; size: 48; tint: "white" } }
+            Rectangle { id: doneMark; Layout.alignment: Qt.AlignHCenter; width: 96; height: 96; radius: 48; color: Theme.success
+                SIcon { anchors.centerIn: parent; name: "g:check"; size: 48; tint: "white" }
+                // the page is built ahead (win.warmed): the check pops when the page is reached (scale only)
+                Connections { target: win; function onPageIdxChanged() { if (win.pageIdx === 4 && Theme.motion > 0) doneIn.restart() } }
+                NumberAnimation { id: doneIn; target: doneMark; property: "scale"; from: 0.7; to: 1; duration: Theme.pageMs; easing.type: Easing.OutBack } }
             SText { Layout.alignment: Qt.AlignHCenter; text: "모두 준비되었습니다"; font.pixelSize: 28; font.weight: Font.DemiBold }
             SText { Layout.alignment: Qt.AlignHCenter; text: "알아 두면 편한 단축키"; role: "sub"; font.pixelSize: 14 }
             GridLayout {
@@ -298,7 +314,22 @@ Window {
                     model: [["Super", "시작 메뉴 열기"], ["Super + Space", "앱 찾기, 계산, 웹 검색"], ["Super + A", "제어 센터"], ["Super + V", "클립보드 기록"],
                             ["Super + Shift + S", "화면 캡처"], ["Ctrl + Shift + Esc", "작업 관리자"]]
                     Rectangle {
+                        id: keyCard
                         width: 290; height: 44; radius: Theme.rMd; color: Theme.dark ? "#16181E" : "#FFFFFF"
+                        // the shortcut cards rise one after the other (staggerMs) when the page is reached; each is
+                        // drawn at 35 % from the first frame on, nothing waits at 0
+                        transform: Translate { id: keyShift; y: 0 }
+                        Connections { target: win; function onPageIdxChanged() { if (win.pageIdx === 4 && Theme.motion > 0) keyIn.restart() } }
+                        SequentialAnimation {
+                            id: keyIn
+                            PropertyAction { target: keyCard; property: "opacity"; value: 0.35 }
+                            PropertyAction { target: keyShift; property: "y"; value: 8 }
+                            PauseAnimation { duration: index * Theme.staggerMs }
+                            ParallelAnimation {
+                                NumberAnimation { target: keyCard; property: "opacity"; to: 1; duration: Theme.listMs; easing.type: Easing.OutCubic }
+                                NumberAnimation { target: keyShift; property: "y"; to: 0; duration: Theme.listMs; easing.type: Easing.OutCubic }
+                            }
+                        }
                         Row { x: 12; anchors.verticalCenter: parent.verticalCenter; spacing: 10
                             Rectangle { height: 24; width: kt.implicitWidth + 14; radius: Theme.rSm; color: Theme.card2; anchors.verticalCenter: parent.verticalCenter
                                 SText { id: kt; anchors.centerIn: parent; text: modelData[0]; font.pixelSize: 11; font.weight: Font.DemiBold } }
@@ -317,9 +348,11 @@ Window {
 
     // ---- bottom buttons (32 px from the edges) ----------------------------------------------
     Row {
+        id: navRow
         anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 32
         spacing: 10
         visible: win.pageIdx !== 0 && win.pageIdx !== 3
+        TPageIn { target: navRow; fromScale: 1 }       // back with the page after 소개 / 설정 중 (opacity only)
         Rectangle {
             visible: win.pageIdx === 1 || win.pageIdx === 2
             width: 96; height: 40; radius: Theme.rSm; color: bkma.containsMouse ? Qt.rgba(1,1,1,0.1) : Qt.rgba(1,1,1,0.06)

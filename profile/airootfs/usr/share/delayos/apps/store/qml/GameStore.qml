@@ -13,10 +13,18 @@ Item {
     property string busyId: ""           // game whose button was just pressed (short lock against double clicks)
     readonly property bool winAvailable: !!cat && cat.win.available === true
 
+    // A reload asked for while one runs is not dropped: that answer may have been read before the install
+    // that asked for it ended (the button stayed "설치"). One more runs after the current one.
+    property bool again: false
     function reload() {
-        if (loading) return
+        if (loading) { again = true; return }
         loading = true
-        win.call("storegames.view", [], function(r) { gs.loading = false; if (r && r.games) gs.cat = r })
+        again = false
+        win.call("storegames.view", [], function(r) {
+            gs.loading = false
+            if (r && r.games && !win.same(r, gs.cat)) gs.cat = r
+            if (gs.again) gs.reload()
+        })
     }
     function ensure() { if (!cat) reload() }
     function game(id) {

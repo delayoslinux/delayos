@@ -17,7 +17,9 @@ Flickable {
     clip: true
     boundsBehavior: Flickable.StopAtBounds
     C.ScrollBar.vertical: C.ScrollBar { contentItem: Rectangle { implicitWidth: 4; radius: 2; color: Qt.rgba(0.5,0.5,0.5,0.4) } }
-    function load() { win.call("macback.store_view", [], function(r) { if (r && r.cats && !win.same(r, page.d)) page.d = r }) }
+    function load() { win.call("macback.store_view", [], function(r) { if (r && r.cats && !win.same(r, page.d)) { page.d = r; listIn.play() } }) }
+    // the table arrives after the page is up (spinner first): it fades up from 35 % (swapMs)
+    SAppear { id: listIn; target: macList }
     Component.onCompleted: load()
     // kept by the Store once built (KeptPage in main.qml): shown again, it starts as a new page would
     function reshow() { contentY = 0; filterField.text = ""; open = ""; load() }
@@ -101,12 +103,16 @@ Flickable {
             SButton { anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter
                 width: 170; implicitHeight: 32; radius: Theme.rSm; icon: "document-open"; text: "Mac 앱 파일 확인…"; onClicked: picker.open() }
         }
-        SField { id: filterField; width: parent.width; implicitHeight: 34; radius: Theme.rSm; placeholder: "Mac 앱 이름으로 찾기 (예: Photoshop, 카카오톡)"; onTextChanged: page.filter = text }
+        SField { id: filterField; width: parent.width; implicitHeight: 34; radius: Theme.rSm; placeholder: "Mac 앱 이름으로 찾기 (예: Photoshop, 카카오톡)"; onQueryChanged: page.filter = query }
         SSpinner { visible: !page.d; size: 28; anchors.horizontalCenter: parent.horizontalCenter }
 
         // Every row is built once; the filter only hides rows (a hidden row takes no room in the Column).
         // It used to hand each category a new filtered list per key, which built all its rows again.
-        Repeater {
+        // (in one Column with the page's spacing, so the table fades up as one when it arrives)
+        Column {
+          id: macList
+          width: col.width; spacing: 12
+          Repeater {
             model: page.d ? page.d.cats : []
             Column {
                 id: catCol
@@ -148,6 +154,11 @@ Flickable {
                             active: row.expanded
                             visible: row.expanded
                             x: 62; y: 64; width: parent.width - 62 - 16
+                            // the row makes room at once (no height animation); the details fade up and slide
+                            // 8 px down into place (swapMs), like DelaySys SExpander
+                            transform: Translate { id: extraShift }
+                            SAppear { id: extraIn; target: extra; shift: extraShift; dy: -8 }
+                            onLoaded: extraIn.play()
                             sourceComponent: Column {
                             width: extra.width; spacing: 8
                             SText { width: parent.width; visible: text !== ""; role: "sub"; font.pixelSize: 12; wrapMode: Text.Wrap; elide: Text.ElideNone; lineHeight: 1.25
@@ -171,6 +182,7 @@ Flickable {
                     }
                 }
             }
+          }
         }
         SText { visible: !!page.d && page.filter.trim() !== "" && page.d.cats.every(function(c) { return c.apps.filter(page.match).length === 0 })
             width: parent.width; role: "sub"; font.pixelSize: 13; wrapMode: Text.Wrap; elide: Text.ElideNone

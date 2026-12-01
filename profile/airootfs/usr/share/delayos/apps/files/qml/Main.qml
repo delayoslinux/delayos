@@ -282,7 +282,7 @@ TWindow {
             iconName: "search"
             clearable: true
             placeholderText: win.inTrash ? "휴지통 검색" : win.atHome ? "내 파일 검색" : backend.displayName(win.path) + " 검색"
-            onTextChanged: if (!win.inSearch) backend.setFilter(text)
+            onDisplayTextChanged: if (!win.inSearch) backend.setFilter(displayText)     // with the composing syllable
             Keys.onReturnPressed: if (text.trim().length > 1) backend.search(text)
             Keys.onEscapePressed: { text = ""; view.focusView() }
         }

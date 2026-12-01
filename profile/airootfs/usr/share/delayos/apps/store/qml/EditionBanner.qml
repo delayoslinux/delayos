@@ -14,6 +14,13 @@ Rectangle {
     radius: 12
     color: Theme.glassDark
     border.width: 1; border.color: Theme.rim
+    // the banner fades up when it appears (the edition is read after the page is up); 설치 -> 진행 and back
+    // cross-fades its content in place (swapMs)
+    SAppear { id: edIn; target: ed }
+    SAppear { id: rowIn; target: row }
+    // (not onVisibleChanged: that also comes every time the home page is shown again, which has its own motion)
+    Connections { target: win; function onEditionChanged() { if (ed.visible) edIn.play() } }
+    onRunningChanged: rowIn.play()
 
     Row {
         id: row

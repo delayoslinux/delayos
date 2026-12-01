@@ -23,6 +23,13 @@ Item {
     readonly property var sel: win.gameId && d ? gstore.game(win.gameId) : null
     function onOff(v) { return v === true ? "켜짐" : v === false ? "꺼짐" : "확인 불가" }
     Component.onCompleted: gstore.reload()
+    // the cards fade up in place (swapMs) when the catalog first arrives and when a chip picks other games;
+    // a reload after an install (same games, new buttons) does not move
+    property bool seen: false
+    onDChanged: if (d && !seen) { seen = true; gridIn.play() }
+    onCatChanged: gridIn.play()
+    onPlatChanged: gridIn.play()
+    SAppear { id: gridIn; target: grid }
 
     component Chip: Rectangle {
         property string label: ""
@@ -139,6 +146,13 @@ Item {
         visible: !!page.sel
         anchors.fill: parent; anchors.topMargin: -62; anchors.leftMargin: -4; anchors.rightMargin: -14
         color: Qt.rgba(0, 0, 0, Theme.dark ? 0.55 : 0.35)
+        // opening: the dim and the panel are there in the first frame (35 %), the panel settles from 96 %
+        // (fastMs); another game in the open panel cross-fades its content (swapMs)
+        SAppear { id: dimIn; target: dim; duration: Theme.fastMs }
+        SAppear { id: panelIn; target: panel; fromScale: 0.96; duration: Theme.fastMs }
+        SAppear { id: swapIn; target: pcol }
+        onVisibleChanged: if (visible) { dimIn.play(); panelIn.play() }
+        Connections { target: win; function onGameIdChanged() { if (dim.visible && win.gameId !== "" && !panelIn._anim.running) swapIn.play() } }
         MouseArea { anchors.fill: parent; hoverEnabled: true; onClicked: win.gameId = ""; onWheel: (w) => w.accepted = true }
         Rectangle {
             id: panel

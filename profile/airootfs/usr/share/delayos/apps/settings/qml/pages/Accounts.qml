@@ -17,7 +17,10 @@ SPage {
         Rectangle {
             width: 84; height: 84; radius: 42; color: Theme.dark ? "#2A2D35" : "#DADDE3"
             SText { anchors.centerIn: parent; text: (pg.me.name || "?").charAt(0).toUpperCase(); font.pixelSize: 34; font.weight: Font.DemiBold; color: Theme.text2; visible: !av.visible }
-            Image { id: av; anchors.fill: parent; source: pg.me.avatar ? "file://" + pg.me.avatar + "?" + Date.now() : ""; visible: status === Image.Ready; fillMode: Image.PreserveAspectCrop; sourceSize: Qt.size(168, 168); cache: false }
+            // the file's time in the URL: a changed picture (same path) is loaded again, an unchanged one is not
+            // reloaded at every visit of the page (Date.now() did that); the new one fades in
+            Image { id: av; anchors.fill: parent; source: pg.me.avatar ? "file://" + pg.me.avatar + "?" + (pg.me.avatarRev || 0) : ""; visible: status === Image.Ready; fillMode: Image.PreserveAspectCrop; sourceSize: Qt.size(168, 168); cache: false }
+            SSwapIn { target: av; value: pg.me.avatarRev }
             RoundCorners { visible: av.visible; r: 42; bg: Theme.windowBg }
         }
         ColumnLayout { spacing: 3
@@ -60,7 +63,9 @@ SPage {
             FileDialogShim {
                 onPicked: (p) => win.call("sb.accounts.set_avatar", [p], function(r) {
                     pg.reload()
-                    if (r && r.ok) win.toast("사진을 바꿨습니다"); else win.toast("사진을 바꾸지 못했습니다", "g:cross")
+                    // (the picture is converted to a 256 px PNG first: a file Qt cannot read, or a huge one, is refused)
+                    if (r && r.ok) win.toast("사진을 바꿨습니다")
+                    else win.toast(r && r.msg === "too large" ? "사진 파일이 너무 큽니다" : r && r.msg === "unreadable" ? "이 사진 형식은 읽을 수 없습니다" : "사진을 바꾸지 못했습니다", "g:cross")
                 })
             }
         }

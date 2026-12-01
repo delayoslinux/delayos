@@ -27,8 +27,14 @@ Page {
         Layout.fillWidth: true; Layout.topMargin: 6; spacing: 8
         SHeader { text: "사용 중인 플래그 (" + pg.flags.length + ")"; Layout.fillWidth: true }
         SField { id: q; implicitWidth: 200; placeholder: "플래그 검색" }
-        SButton { kind: "danger"; text: "모두 삭제"; enabled: pg.flags.length > 0
-                  onClicked: { var m = {}; pg.flags.forEach(function(x) { m[x.name] = null }); app.call("dsback.set_fflags", [m], function() { app.load() }) } }
+        SButton { kind: "danger"; text: "모두 삭제"; enabled: pg.flags.length > 0; onClicked: clearDlg.open() }
+    }
+    // one click used to delete every flag at once, the user's own ones too
+    SDialog {
+        id: clearDlg; parent: app.contentItem; title: "플래그 모두 삭제"; acceptText: "모두 삭제"; acceptKind: "danger"
+        SText { Layout.fillWidth: true; wrapMode: Text.Wrap
+            text: "사용 중인 플래그 " + pg.flags.length + "개를 Sober 설정에서 지웁니다. 다시 쓰려면 하나씩 다시 추가해야 합니다." }
+        onAccepted: { close(); var m = {}; pg.flags.forEach(function(x) { m[x.name] = null }); app.call("dsback.set_fflags", [m], function() { app.load() }) }
     }
     SText { visible: pg.flags.length === 0; role: "sub"; text: "아직 설정한 플래그가 없습니다." }
     Repeater {
@@ -41,8 +47,9 @@ Page {
             RowLayout {
                 spacing: 8
                 SToggle { visible: typeof modelData.value === "boolean"; checked: modelData.value === true; onToggled: function(on) { pg.save(modelData.name, on) } }
+                // saved when the field is left as well (Tab, a click elsewhere), not only on Enter; unchanged = nothing
                 SField { visible: typeof modelData.value !== "boolean"; search: false; implicitWidth: 110; text: String(modelData.value)
-                         onAccepted: pg.save(modelData.name, text) }
+                         onEditingFinished: if (text !== String(modelData.value)) pg.save(modelData.name, text) }
                 SButton { icon: "g:cross"; text: "삭제"; onClicked: app.call("dsback.del_fflag", [modelData.name], function() { app.load() }) }
             }
         }

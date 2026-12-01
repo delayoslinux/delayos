@@ -3,6 +3,8 @@ import QtQuick.Layouts
 import DelayUI
 
 // In-window modal card with a dimmed backdrop. Fill `body`, set buttons via accept/reject texts.
+// Opening: the backdrop and the card are there in the first frame (35 % opacity), the card settles from 96 %
+// size (opacity + scale only, Theme.fastMs; instant with Theme.motion 0). Closing is immediate.
 Item {
     id: root
     property string title: ""
@@ -18,12 +20,13 @@ Item {
     anchors.fill: parent
     visible: false
     z: 900
-    function open() { visible = true; forceActiveFocus() }
-    function close() { visible = false }
+    function open() { var was = visible; visible = true; forceActiveFocus(); if (!was) { dimIn.play(); cardIn.play() } }
+    function close() { dimIn.stop(); cardIn.stop(); visible = false }
     Keys.onEscapePressed: { close(); rejected() }
 
-    Rectangle { anchors.fill: parent; color: Qt.rgba(0,0,0,0.45); MouseArea { anchors.fill: parent } }
+    Rectangle { id: backdrop; anchors.fill: parent; color: Qt.rgba(0,0,0,0.45); MouseArea { anchors.fill: parent } }
     Rectangle {
+        id: card
         anchors.centerIn: parent
         width: root.cardWidth
         height: lay.implicitHeight + 48
@@ -46,4 +49,6 @@ Item {
             }
         }
     }
+    SAppear { id: dimIn; target: backdrop; duration: Theme.fastMs }
+    SAppear { id: cardIn; target: card; fromScale: 0.96; duration: Theme.fastMs }
 }

@@ -10,7 +10,13 @@ Rectangle {
     property bool password: false
     property real fontSize: 12.5
     property alias input: input
+    // what a search should use: text plus the Hangul syllable still being composed (preedit), as Start and
+    // the command bar do. `text` gets the syllable only when it is committed (next syllable, space, Enter).
+    readonly property string query: input.displayText
     signal accepted()
+    // Enter, or the field lost the focus (Tab, a click into another field, the window left): for fields that
+    // save what was typed. Enter gives accepted() as well; a field uses one of the two.
+    signal editingFinished()
     signal escaped()
     signal keyDown()
     signal keyUp()
@@ -35,6 +41,7 @@ Rectangle {
         echoMode: root.password ? TextInput.Password : TextInput.Normal
         activeFocusOnTab: true          // a Tab stop; focused = the accent border above
         onAccepted: root.accepted()
+        onEditingFinished: root.editingFinished()
         Keys.onEscapePressed: root.escaped()
         Keys.onDownPressed: root.keyDown()
         Keys.onUpPressed: root.keyUp()

@@ -10,7 +10,17 @@ Item {
     // systemctl is asked in the background (30 to 200 ms): the page shows the list read last at once and
     // swaps in the fresh one when it arrives, instead of holding the click on "서비스" until systemctl answers
     function reload() { backend.loadServices() }
-    Connections { target: backend; function onServicesChanged() { page.rows = backend.services() } }
+    Connections { target: backend; function onServicesChanged() {
+        const first = page.rows.length === 0
+        page.rows = backend.services()
+        // the first list (no list read before) rises in as a whole; later refreshes change in place
+        if (first && page.rows.length && Theme.motion > 0) listIn.restart()
+    } }
+    ParallelAnimation {
+        id: listIn
+        NumberAnimation { target: list; property: "opacity"; from: 0.35; to: 1; duration: Theme.listMs; easing.type: Easing.OutCubic }
+        NumberAnimation { target: listShift; property: "y"; from: 8; to: 0; duration: Theme.listMs; easing.type: Easing.OutCubic }
+    }
     Component.onCompleted: { rows = backend.services(); reload() }
 
     Text { x: 14; y: 14; text: "서비스"; font.family: Theme.font; font.pixelSize: 16; font.weight: Font.DemiBold; color: Theme.text1 }
@@ -40,6 +50,8 @@ Item {
     }
     Rectangle { y: head.y + head.height; width: parent.width; height: 1; color: Theme.divider }
     ListView {
+        id: list
+        transform: Translate { id: listShift; y: 0 }
         anchors.top: head.bottom; anchors.topMargin: 2; anchors.bottom: parent.bottom
         width: parent.width
         clip: true

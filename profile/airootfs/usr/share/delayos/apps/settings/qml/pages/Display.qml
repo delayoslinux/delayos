@@ -26,13 +26,33 @@ SPage {
     property var night: ({ active: false, temp: 4500 })
     property var bright: ({ available: false, value: 1 })
     readonly property var scales: [1, 1.25, 1.5, 1.75, 2]
+    // the output's real scale; one that is not in the list (110 % set with kscreen-doctor or the KDE module)
+    // is shown as its own entry instead of the nearest one (which looked as if it were set)
+    readonly property real curScale: o ? Math.round(o.scale * 100) / 100 : 1
+    readonly property var scaleList: {
+        var l = scales.slice()
+        if (o && l.indexOf(curScale) < 0) { l.push(curScale); l.sort(function(a, b) { return a - b }) }
+        return l
+    }
     readonly property var rots: ["normal", "left", "inverted", "right"]
     function refresh() { load() }
     function loadNight() { win.call("sb.display.nightlight", [], function(r) { if (r && !r.error) pg.night = r }) }
+    function loadOutputs(done) { win.call("sb.display.outputs", [], function(r) { if (r && r.outputs) pg.outs = r.outputs; if (done) done() }) }
     function load() {
-        win.call("sb.display.outputs", [], function(r) { if (r && r.outputs) pg.outs = r.outputs })
+        loadOutputs()
         loadNight()
         win.call("sb.display.brightness", [], function(r) { if (r && !r.error) pg.bright = r })
+    }
+    // A change goes through kscreen-doctor; afterwards the outputs are read again and the list shows what the
+    // output really has (sync() drops the pick). When the change failed, the list used to keep the failed
+    // pick (its currentIndex had not changed, so nothing told it); now it goes back, with a toast.
+    function apply(dd, fn, args, failText) {
+        win.call(fn, args, function(r) {
+            pg.loadOutputs(function() {
+                dd.sync()
+                if (!r || r.error || r.ok !== true) win.toast(failText, "g:cross")
+            })
+        })
     }
 
     // monitor picker
@@ -41,7 +61,9 @@ SPage {
         Layout.bottomMargin: 6
         spacing: 10
         visible: pg.outs.length > 1
+        SListIn { repeater: outRep }
         Repeater {
+            id: outRep
             model: pg.outs
             Rectangle {
                 width: 130; height: 72; radius: Theme.rMd
@@ -79,14 +101,16 @@ SPage {
     SRow {
         key: "d-scale"; icon: "zoom-in"; title: "배율"; subtitle: "텍스트, 앱 및 기타 항목의 크기"
         SDropdown {
-            model: pg.scales.map(function(s) { return Math.round(s * 100) + "%" + (s === 1 ? " (권장)" : "") })
-            currentIndex: pg.o ? Math.max(0, pg.scales.indexOf(Math.round(pg.o.scale * 4) / 4)) : 0
-            onActivated: (i) => win.call("sb.display.set_scale", [pg.o.name, pg.scales[i]], pg.load)
+            id: scaleDd
+            model: pg.scaleList.map(function(s) { return Math.round(s * 100) + "%" + (s === 1 ? " (권장)" : pg.scales.indexOf(s) < 0 ? " (사용자 지정)" : "") })
+            currentIndex: Math.max(0, pg.scaleList.indexOf(pg.curScale))
+            onActivated: (i) => pg.apply(scaleDd, "sb.display.set_scale", [pg.o.name, pg.scaleList[i]], "배율을 바꾸지 못했습니다")
         }
     }
     SRow {
         key: "d-res"; icon: "g:monitor"; title: "디스플레이 해상도"; subtitle: "연결된 디스플레이에 맞게 해상도 조정"
         SDropdown {
+            id: modeDd
             implicitWidth: 180
             model: pg.o ? pg.o.modes.map(function(m, i) { return m.label + (i === 0 ? " (권장)" : "") }) : []
             currentIndex: {
@@ -94,15 +118,16 @@ SPage {
                 for (var i = 0; i < pg.o.modes.length; i++) if (pg.o.modes[i].w === pg.o.current.w && pg.o.modes[i].h === pg.o.current.h) return i
                 return 0
             }
-            onActivated: (i) => { var m = pg.o.modes[i]; win.call("sb.display.set_mode", [pg.o.name, m.w, m.h, m.r], pg.load) }
+            onActivated: (i) => { var m = pg.o.modes[i]; pg.apply(modeDd, "sb.display.set_mode", [pg.o.name, m.w, m.h, m.r], "해상도를 바꾸지 못했습니다") }
         }
     }
     SRow {
         key: "d-rot"; icon: "object-rotate-right"; title: "디스플레이 방향"
         SDropdown {
+            id: rotDd
             model: ["가로", "세로", "가로(대칭 이동)", "세로(대칭 이동)"]
             currentIndex: pg.o ? Math.max(0, pg.rots.indexOf(pg.o.rotation)) : 0
-            onActivated: (i) => win.call("sb.display.set_rotation", [pg.o.name, pg.rots[i]], pg.load)
+            onActivated: (i) => pg.apply(rotDd, "sb.display.set_rotation", [pg.o.name, pg.rots[i]], "방향을 바꾸지 못했습니다")
         }
     }
 
@@ -110,17 +135,19 @@ SPage {
     SRow {
         key: "d-rate"; icon: "speedometer"; title: "새로 고침 빈도"; subtitle: "빈도가 높을수록 움직임이 부드럽고 전력을 더 씁니다"
         SDropdown {
+            id: rateDd
             model: pg.o ? pg.o.rates.map(function(r) { return r + "Hz" }) : []
             currentIndex: pg.o && pg.o.current ? Math.max(0, pg.o.rates.indexOf(Math.round(pg.o.current.r))) : 0
-            onActivated: (i) => win.call("sb.display.set_mode", [pg.o.name, pg.o.current.w, pg.o.current.h, pg.o.rates[i]], pg.load)
+            onActivated: (i) => pg.apply(rateDd, "sb.display.set_mode", [pg.o.name, pg.o.current.w, pg.o.current.h, pg.o.rates[i]], "새로 고침 빈도를 바꾸지 못했습니다")
         }
     }
     SRow {
         icon: "g:gamepad"; title: "가변 새로 고침 빈도 (VRR)"; subtitle: "게임에서 화면 찢어짐을 줄입니다 (FreeSync / G-SYNC)"
         SDropdown {
+            id: vrrDd
             model: ["사용 안 함", "항상", "전체 화면 앱에서만"]
             currentIndex: pg.o ? [0, 1, 2][pg.o.vrr] || 0 : 0
-            onActivated: (i) => win.call("sb.display.set_vrr", [pg.o.name, ["never", "always", "automatic"][i]])
+            onActivated: (i) => pg.apply(vrrDd, "sb.display.set_vrr", [pg.o.name, ["never", "always", "automatic"][i]], "VRR 설정을 바꾸지 못했습니다")
         }
     }
     SRow { icon: "g:monitor"; title: "추가 디스플레이 설정"; subtitle: "여러 디스플레이 배치, HDR, 색 프로필"; chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_kscreen"]) }

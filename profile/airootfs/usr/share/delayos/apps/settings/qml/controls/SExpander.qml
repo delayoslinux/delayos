@@ -22,11 +22,11 @@ Item {
     Layout.fillWidth: true
     implicitHeight: head.height + (expanded ? 2 + bodyBox.height : 0)
 
-    onExpandedChanged: if (expanded) { bodyBox.opacity = 0.35; slide.y = -8; openAnim.restart() }
+    onExpandedChanged: if (expanded && Theme.motion > 0) { bodyBox.opacity = 0.35; slide.y = -8; openAnim.restart() }
     ParallelAnimation {
         id: openAnim
-        NumberAnimation { target: bodyBox; property: "opacity"; to: 1; duration: (Theme.ms ? Theme.ms(170) : 170); easing.type: Easing.OutCubic }
-        NumberAnimation { target: slide; property: "y"; to: 0; duration: (Theme.ms ? Theme.ms(190) : 190); easing.type: Easing.OutCubic }
+        NumberAnimation { target: bodyBox; property: "opacity"; to: 1; duration: Theme.listMs; easing.type: Easing.OutCubic }
+        NumberAnimation { target: slide; property: "y"; to: 0; duration: Theme.pageMs; easing.type: Easing.OutCubic }
     }
 
     SRow {
@@ -41,7 +41,7 @@ Item {
             spacing: 14
             Item { id: trail; width: childrenRect.width; height: childrenRect.height; anchors.verticalCenter: parent.verticalCenter }
             SIcon { name: Qt.resolvedUrl("../glyphs/chevron-up.svg"); size: 12; anchors.verticalCenter: parent.verticalCenter
-                rotation: root.expanded ? 0 : 180; Behavior on rotation { NumberAnimation { duration: (Theme.ms ? Theme.ms(130) : 130); easing.type: Easing.OutCubic } } }
+                rotation: root.expanded ? 0 : 180; Behavior on rotation { NumberAnimation { duration: Theme.fastMs; easing.type: Easing.OutCubic } } }
             Item { width: 1; height: 1 }
         }
     }

@@ -17,8 +17,41 @@ Page {
     function setOpt(k, v) { app.call("dsback.set_opt", [k, typeof v === "boolean" ? (v ? "1" : "0") : String(v)], function() { app.load() }) }
     function mb(n) { return n >= 1073741824 ? (n / 1073741824).toFixed(1) + " GB" : Math.round(n / 1048576) + " MB" }
     function loadDisk() { app.call("dsback.storage", [], function(r) { pg.disk = r }) }
+    // CPU / memory fields: saved when the field is left (Tab, a click elsewhere, another page), not only on
+    // Enter; a typed value used to be lost without a word. Checked first: "0" GB and cores this PC does not
+    // have were written as they were (Sober then did not start, or ran on no core at all).
+    property bool hwKnown: false
+    function cpusOk(v) {
+        if (v === "") return true
+        var parts = v.split(",")
+        for (var i = 0; i < parts.length; i++) {
+            var m = parts[i].match(/^(\d+)(?:-(\d+))?$/)
+            if (!m) return false
+            var a = parseInt(m[1]), b = m[2] !== undefined ? parseInt(m[2]) : a
+            if (b < a || (pg.hwKnown && b >= pg.hw.cpus)) return false
+        }
+        return true
+    }
+    function memOk(v) { return v === "" || (/^\d+$/.test(v) && parseInt(v) >= 1 && (!pg.hwKnown || pg.hw.memGB <= 0 || parseInt(v) <= pg.hw.memGB)) }
+    // msg "": the page is going away (another page picked); a wrong value is dropped without a toast, a right one
+    // is saved through app (this page's own callbacks die with it)
+    property var sent: ({})          // key -> value already handed to dsback (Enter, then leaving the field, then the page)
+    onOChanged: sent = ({})          // the saved options came back: compare with them again
+    function commit(field, key, ok, msg) {
+        var v = field.text.replace(/\s+/g, "")
+        if (v === (pg.o[key] || "") || v === sent[key]) return
+        if (!ok(v)) {
+            if (msg === "") return
+            toast.show(msg, "g:cross")
+            field.text = Qt.binding(function() { return pg.o[key] || "" })     // back to the saved value, following it again
+            return
+        }
+        sent[key] = v
+        if (msg === "") app.setOpt(key, v)
+        else pg.setOpt(key, v)
+    }
     Component.onCompleted: {
-        app.call("dsback.gpu", [], function(r) { if (r) pg.hw = r })
+        app.call("dsback.gpu", [], function(r) { if (r) { pg.hw = r; pg.hwKnown = true } })
         app.call("dsback.handler_status", [], function(r) { pg.links = r })
         loadDisk()
     }
@@ -37,9 +70,13 @@ Page {
     SRow { icon: "g:gamepad"; title: "게이밍 모드"; subtitle: "Sober의 GameMode가 켜져 있으면 게임 동안 DelayOS 게이밍 모드(성능 전원, 게임 스케줄러, X3D V-Cache 코어 우선, 우선순위 상승)가 적용됩니다."
         SButton { text: "GameMode 설정"; onClicked: app.go("sober") } }
     SRow { icon: "g:hdd"; title: "CPU 코어 제한"; subtitle: "비우면 자동(GameMode가 X3D/P-코어를 고릅니다). 예: 0-7 (CPU " + pg.hw.cpus + "개)"
-        SField { implicitWidth: 120; search: false; text: pg.o.cpus || ""; placeholder: "자동"; onAccepted: pg.setOpt("cpus", text.replace(/[^0-9,\-]/g, "")) } }
+        SField { id: cpusField; implicitWidth: 120; search: false; text: pg.o.cpus || ""; placeholder: "자동"
+                 onEditingFinished: pg.commit(cpusField, "cpus", pg.cpusOk, pg.hwKnown ? "CPU 번호는 0부터 " + (pg.hw.cpus - 1) + "까지 입력하세요 (예: 0-" + (pg.hw.cpus - 1) + " 또는 0,2,4)" : "CPU 번호를 0-7 또는 0,2,4처럼 입력하세요")
+                 Component.onDestruction: pg.commit(cpusField, "cpus", pg.cpusOk, "") } }
     SRow { icon: "g:hdd"; title: "메모리 제한"; subtitle: "Roblox가 쓸 수 있는 최대 메모리(GB). 비우면 제한 없음 (전체 " + pg.hw.memGB + " GB)"
-        SField { implicitWidth: 120; search: false; text: pg.o.mem || ""; placeholder: "제한 없음"; onAccepted: pg.setOpt("mem", text.replace(/[^0-9]/g, "")) } }
+        SField { id: memField; implicitWidth: 120; search: false; text: pg.o.mem || ""; placeholder: "제한 없음"
+                 onEditingFinished: pg.commit(memField, "mem", pg.memOk, pg.hwKnown && pg.hw.memGB > 0 ? "메모리 제한은 1부터 " + pg.hw.memGB + "까지의 GB 수로 입력하세요" : "메모리 제한은 1 이상의 GB 수로 입력하세요")
+                 Component.onDestruction: pg.commit(memField, "mem", pg.memOk, "") } }
 
     SHeader { visible: pg.hw.nvidia; text: "NVIDIA" }
     SRow { visible: pg.hw.nvidia; icon: "g:monitor"; title: "저지연 모드 (대기 프레임)"; subtitle: "드라이버가 미리 준비하는 프레임 수. 1 = 최저 지연(NVIDIA 제어판의 '저지연 모드: 켜기'에 해당)"

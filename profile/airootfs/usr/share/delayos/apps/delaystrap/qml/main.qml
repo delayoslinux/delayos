@@ -34,6 +34,8 @@ Window {
     function call(name, args, cb) { sys.call(name, args || [], function(s) { var r = null; try { r = JSON.parse(s) } catch (e) {} if (cb) cb(r) }) }
     function load(cb) { call("dsback.status", [], function(r) { if (r && !r.error) app.st = r; if (cb) cb() }) }
     function setUi(k, v) { var u = Object.assign({}, ui); u[k] = v; ui = u; call("dsback.ui_set", [k, v]) }
+    // a launch option written by a page that is being closed (배포's fields when another page is picked)
+    function setOpt(k, v) { call("dsback.set_opt", [k, String(v)], function() { app.load() }) }
     function applyTheme() {
         var a = sys.accent(); if (a) Theme.accent = a
         Theme.dark = ui.theme === "dark" ? true : ui.theme === "light" ? false : sys.dark()
@@ -177,8 +179,10 @@ Window {
         }
 
         TSidebarLayout {
+            id: mainUi
             anchors.fill: parent
             visible: !app.wizard
+            TPageIn { target: mainUi }          // the wizard's 마침 / 닫기: the launcher fades up instead of popping in
             sidebarWidth: 232
             sidebarColor: "transparent"; contentColor: "transparent"
             sidebar: [
@@ -225,7 +229,7 @@ Window {
                     Item { Layout.fillWidth: true }
                     SField {
                         id: search; implicitWidth: 240; placeholder: "설정 검색"
-                        onTextChanged: app.query = text
+                        onQueryChanged: app.query = query
                         onAccepted: { var h = app.hits(); if (h.length) { app.go(h[0][1]); text = "" } }
                         onEscaped: text = ""
                     }
@@ -233,12 +237,16 @@ Window {
                         SText { id: ver; anchors.centerIn: parent; text: "v" + app.version; font.pixelSize: 11; color: Theme.accentText } }
                 },
                 Loader {
+                    id: pageL
                     // the first page is built right after the first frame (sidebar and top bar show at once);
                     // later page switches are synchronous, so there is never an empty frame between two pages
                     anchors { left: parent.left; right: parent.right; top: top.bottom; bottom: parent.bottom }
                     asynchronous: true
                     source: app.files[app.page]
-                    onLoaded: asynchronous = false
+                    // a page switch: the new page is complete in the first frame and fades up from 35 % while it
+                    // grows from 98.5 % (Theme.pageMs, as TPageIn); the first page comes with the window, unanimated
+                    onLoaded: { if (!asynchronous) pageIn.play(); asynchronous = false }
+                    SAppear { id: pageIn; target: pageL; fromScale: 0.985; duration: Theme.pageMs }
                 },
                 // search results: built only while typing
                 Loader {
@@ -253,8 +261,13 @@ Window {
     Component {
         id: resultsBox
                 Rectangle {
+                    id: resultsCard
                     width: 280; height: Math.min(300, results.contentHeight + 12); radius: Theme.rSm
                     color: Theme.popupBg; border.width: 1; border.color: Theme.popupRim
+                    // drops 6 px into place from under the field while it fades up (Theme.fastMs)
+                    transform: Translate { id: resultsShift }
+                    SAppear { id: resultsIn; target: resultsCard; shift: resultsShift; dy: -6; duration: Theme.fastMs }
+                    Component.onCompleted: resultsIn.play()
                     ListView {
                         id: results
                         anchors.fill: parent; anchors.margins: 6; clip: true

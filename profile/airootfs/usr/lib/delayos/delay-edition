@@ -204,8 +204,9 @@ cmd_restore() {
       *) continue ;;
     esac
     command -v flatpak >/dev/null || continue
-    echo ":: $n: Flatpak $fp 를 설치합니다"
-    flatpak install -y --noninteractive --system flathub "$fp" || echo ":: $fp 를 설치하지 못했습니다(Store에서 다시 시도하세요)"
+    # (no particle after a name: "$fp 를" read as a spelling mistake, and 을/를 depends on how the id is read)
+    echo ":: $n: Flatpak 앱으로 설치하는 중 ($fp)"
+    flatpak install -y --noninteractive --system flathub "$fp" || echo ":: $fp: 설치하지 못했습니다. Store에서 다시 시도하세요."
   done
   [[ -x /usr/lib/delayos/delay-wine-fonts ]] && /usr/lib/delayos/delay-wine-fonts || true
   echo full > "$STATE"; rm -f "$REMOVED"

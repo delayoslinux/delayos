@@ -13,6 +13,12 @@ Page {
     property var disk: null
     function mb(n) { return n >= 1073741824 ? (n / 1073741824).toFixed(1) + " GB" : Math.round(n / 1048576) + " MB" }
     Component.onCompleted: app.call("dsback.storage", [], function(r) { pg.disk = r })
+    // a job starting or ending (progress <-> buttons, 설치됨 <-> 설치되지 않음) cross-fades the card in place (swapMs)
+    readonly property string jobNow: app.job
+    readonly property bool installed: !!app.st.installed
+    onJobNowChanged: stateIn.play()
+    onInstalledChanged: stateIn.play()
+    SAppear { id: stateIn; target: clientCol }
 
     RowLayout {
         Layout.fillWidth: true; spacing: 12
@@ -20,6 +26,7 @@ Page {
             Layout.fillWidth: true; Layout.preferredHeight: 200; radius: Theme.rMd; color: Theme.card
             border.width: 1.5; border.color: Theme.accent
             ColumnLayout {
+                id: clientCol
                 x: 18; y: 18; width: parent.width - 36; spacing: 8
                 RowLayout { spacing: 12
                     SAppIcon { source: "delayos-delaystrap"; size: 44 }

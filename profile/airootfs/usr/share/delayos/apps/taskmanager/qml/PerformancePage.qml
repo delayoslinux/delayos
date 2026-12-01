@@ -11,6 +11,14 @@ Item {
         for (const it of items) if (it.key === cur) return it
         return items.length ? items[0] : null
     }
+    // CPU / 메모리 / 디스크 … switch: the new graph and figures are there in the first frame and settle in
+    // (opacity + a few px of translation of the detail pane, nothing is laid out again)
+    onCurChanged: if (Theme.motion > 0) detailIn.restart()
+    ParallelAnimation {
+        id: detailIn
+        NumberAnimation { target: detail; property: "opacity"; from: 0.35; to: 1; duration: Theme.swapMs; easing.type: Easing.OutCubic }
+        NumberAnimation { target: detailShift; property: "x"; from: 8; to: 0; duration: Theme.swapMs; easing.type: Easing.OutCubic }
+    }
 
     Text {
         x: 14; y: 14
@@ -59,7 +67,9 @@ Item {
     }
 
     Item {
+        id: detail
         visible: !!page.item
+        transform: Translate { id: detailShift; x: 0 }
         anchors.left: side.right
         anchors.leftMargin: 18
         anchors.right: parent.right

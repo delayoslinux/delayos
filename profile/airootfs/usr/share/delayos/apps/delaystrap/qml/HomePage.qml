@@ -13,8 +13,16 @@ Page {
     property var games: []
     Component.onCompleted: {
         if (app.playAfterInstall && !app.st.installed && app.job === "") installDlg.open()
-        app.call("dsback.games", [], function(r) { if (Array.isArray(r)) pg.games = r })
+        app.call("dsback.games", [], function(r) { if (Array.isArray(r) && r.length) { pg.games = r; gamesIn.play() } })
     }
+    // 내 게임 arrives after the page is up: the tiles fade up from 35 % (swapMs). The play card's own state
+    // (설치 후 플레이 -> 설치 중 -> 플레이) cross-fades in place.
+    SAppear { id: gamesIn; target: gamesFlow }
+    SAppear { id: cardIn; target: playRow }
+    readonly property bool installed: !!app.st.installed
+    readonly property bool installing: app.job === "install"
+    onInstalledChanged: cardIn.play()
+    onInstallingChanged: cardIn.play()
     Connections { target: app; function onInstallAskChanged() { if (!app.st.installed && app.job === "") installDlg.open() } }
 
     // play card
@@ -27,6 +35,7 @@ Page {
         }
         border.width: 1; border.color: Theme.rim
         RowLayout {
+            id: playRow
             anchors.fill: parent; anchors.margins: 22; spacing: 18
             SAppIcon { source: "delayos-delaystrap"; size: 72 }
             ColumnLayout {
@@ -55,6 +64,7 @@ Page {
     SText { visible: pg.games.length === 0; role: "sub"; Layout.fillWidth: true; wrapMode: Text.Wrap
         text: "바로 가기 › 게임 바로 가기에서 Place ID나 비공개 서버 링크로 게임을 추가하면 여기서 바로 들어갈 수 있습니다." }
     Flow {
+        id: gamesFlow
         Layout.fillWidth: true; spacing: 8
         Repeater {
             model: pg.games

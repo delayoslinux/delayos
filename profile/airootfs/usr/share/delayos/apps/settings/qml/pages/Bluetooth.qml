@@ -29,6 +29,7 @@ SPage {
     }
     SText { visible: pg.st.devices.length === 0; role: "sub"; text: pg.st.powered ? "장치가 없습니다. 장치를 페어링 모드로 두고 '장치 추가'를 누르세요." : "Bluetooth를 켜면 장치가 표시됩니다."; Layout.bottomMargin: 6 }
     Repeater {
+        id: devRep
         model: pg.st.devices
         SRow {
             icon: modelData.icon
@@ -42,9 +43,13 @@ SPage {
                     busy: pg.busyMac === modelData.mac
                     onClicked: {
                         pg.busyMac = modelData.mac
+                        var name = modelData.name
                         win.call(modelData.connected ? "sb.bt.disconnect" : "sb.bt.connect", [modelData.mac], function(r) {
                             pg.busyMac = ""
-                            if (r && r.ok === false) win.toast("연결하지 못했습니다", "g:cross")
+                            // the device wants a PIN / passkey typed or confirmed: the pairing here has no
+                            // way to ask for one (it pairs "Just Works" devices); say so instead of a bare failure
+                            if (r && r.pin) { pg.pinName = name; pinDlg.open() }
+                            else if (r && r.ok === false) win.toast("연결하지 못했습니다", "g:cross")
                             pg.load()
                         })
                     }
@@ -52,6 +57,15 @@ SPage {
                 SButton { visible: modelData.paired; text: "제거"; onClicked: win.call("sb.bt.remove", [modelData.mac], pg.load) }
             }
         }
+    }
+    SListIn { repeater: devRep }
+    property string pinName: ""
+    SDialog {
+        id: pinDlg; parent: pg
+        title: "PIN이 필요한 장치입니다"
+        text: pg.pinName + " 장치는 페어링할 때 PIN이나 암호 키를 입력하거나 확인해야 합니다. Bluetooth 고급 설정의 '장치 추가'에서 연결하세요."
+        acceptText: "고급 설정 열기"; rejectText: "닫기"
+        onAccepted: { pinDlg.close(); sys.detach(["kcmshell6", "kcm_bluetooth"]) }
     }
     SHeader { text: "기타 장치" }
     SRow { icon: "input-mouse"; title: "마우스 및 터치패드"; subtitle: "버튼, 포인터 속도, 스크롤"; chevron: true; onClicked: pg.navigate("mouse") }

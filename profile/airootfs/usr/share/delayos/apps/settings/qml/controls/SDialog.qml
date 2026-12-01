@@ -34,11 +34,15 @@ Item {
         }
         closeAnim.stop(); closing = false
         visible = true; forceActiveFocus()
+        // no motion: open and closed in one frame (no 40 % frame first, no fade-out frame)
+        if (Theme.motion <= 0) { openAnim.stop(); opacity = 1; card.scale = 1; return }
         openAnim.restart()
     }
     function close() {
         if (!visible || closing) return
-        openAnim.stop(); closing = true
+        openAnim.stop()
+        if (Theme.motion <= 0) { visible = false; opacity = 1; return }
+        closing = true
         closeAnim.restart()
     }
     Keys.onEscapePressed: { close(); rejected() }
@@ -49,12 +53,12 @@ Item {
 
     ParallelAnimation {
         id: openAnim
-        NumberAnimation { target: root; property: "opacity"; from: 0.4; to: 1; duration: (Theme.ms ? Theme.ms(150) : 150); easing.type: Easing.OutCubic }
-        NumberAnimation { target: card; property: "scale"; from: 0.96; to: 1; duration: (Theme.ms ? Theme.ms(170) : 170); easing.type: Easing.OutCubic }
+        NumberAnimation { target: root; property: "opacity"; from: 0.4; to: 1; duration: Theme.swapMs; easing.type: Easing.OutCubic }
+        NumberAnimation { target: card; property: "scale"; from: 0.96; to: 1; duration: Theme.pageMs; easing.type: Easing.OutCubic }
     }
     SequentialAnimation {
         id: closeAnim
-        NumberAnimation { target: root; property: "opacity"; to: 0; duration: (Theme.ms ? Theme.ms(110) : 110); easing.type: Easing.OutCubic }
+        NumberAnimation { target: root; property: "opacity"; to: 0; duration: Theme.closeMs; easing.type: Easing.OutCubic }
         ScriptAction { script: { root.visible = false; root.closing = false; root.opacity = 1 } }
     }
 

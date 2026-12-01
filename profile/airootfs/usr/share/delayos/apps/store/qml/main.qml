@@ -127,8 +127,22 @@ Window {
         target: sys
         function onAccentChanged(a) { if (a) Theme.accent = a }
         function onDarkChanged(d) { Theme.dark = d }
-        function onActivated(a) { win.handleArgs(a); win.raise(); win.requestActivate() }
+        function onActivated(a) { win.closeWhenIdle = false; win.visible = true; win.handleArgs(a); win.raise(); win.requestActivate() }
     }
+    // Closing the window while something installs ended the Store and with it the job (pacman under pkexec
+    // stopped halfway, a Flatpak pull cut off). The window asks now; 창 닫기 only hides it, the jobs run to
+    // their end and the Store quits by itself after the last one. Opening the Store again shows the window.
+    property bool closeWhenIdle: false
+    property bool lxBusy: false          // 다른 리눅스 앱 (LinuxPage.qml): a delay-linuxapp job runs under this Store
+    function busyNow() { return installer.active || lxBusy }
+    function quitIfIdle() { if (closeWhenIdle && !busyNow()) Qt.quit() }
+    onClosing: (close) => {
+        if (!busyNow()) return
+        close.accepted = false
+        quitDlg.open()
+    }
+    onLxBusyChanged: quitIfIdle()
+    Connections { target: installer; function onQueueChanged() { win.quitIfIdle() } }
 
     // ---- sidebar (230) --------------------------------------------------------
     Item {
@@ -203,9 +217,9 @@ Window {
             radius: Theme.rSm
             placeholder: "앱 및 게임 검색"
             fontSize: 13
-            border.color: text.length > 0 || input.activeFocus ? Theme.accent : Theme.fieldBorder
-            onTextChanged: searchTimer.restart()
-            Timer { id: searchTimer; interval: 250; onTriggered: { if (search.text.trim().length) { win.query = search.text.trim(); win.view = "search" } else if (win.view === "search") win.view = "home" } }
+            border.color: query.length > 0 || input.activeFocus ? Theme.accent : Theme.fieldBorder
+            onQueryChanged: searchTimer.restart()
+            Timer { id: searchTimer; interval: 250; onTriggered: { if (search.query.trim().length) { win.query = search.query.trim(); win.view = "search" } else if (win.view === "search") win.view = "home" } }
         }
         // Every page is built at its first visit and then only hidden (홈 and 게임 since round 5, the others
         // since the app round). A page that is shown again starts as a new one would (scrolled to the top,
@@ -244,7 +258,12 @@ Window {
         }
         // install banner (§9.8 state 3)
         Rectangle {
+            id: installBanner
             visible: installer.active
+            // rises 12 px into place while it fades up from 35 % (Theme.fastMs; there at once with motion off)
+            transform: Translate { id: bannerShift }
+            SAppear { id: bannerIn; target: installBanner; shift: bannerShift; dy: 12; duration: Theme.fastMs }
+            onVisibleChanged: if (visible) bannerIn.play()
             anchors.bottom: parent.bottom; anchors.bottomMargin: 10
             width: parent.width; height: 36; radius: Theme.rSm
             color: Theme.glassDark
@@ -252,6 +271,16 @@ Window {
             SText { x: 14; anchors.verticalCenter: parent.verticalCenter; text: "앱을 설치하고 있습니다. 계속 둘러보셔도 됩니다."; font.pixelSize: 12; font.weight: Font.DemiBold }
         }
         SToast { id: toast; bottomMargin: 56 }
+        SDialog {
+            id: quitDlg
+            parent: win.contentItem
+            title: "설치 중인 앱이 있습니다"
+            text: "창을 닫아도 설치는 끝까지 진행되고, 모두 끝나면 Store가 저절로 종료됩니다."
+            acceptText: "창 닫기"
+            rejectText: "계속 보기"
+            cardWidth: 420
+            onAccepted: { close(); win.closeWhenIdle = true; win.visible = false }
+        }
         // 게임 catalog state shared by the 게임 page and the search results (storegames.py)
         GameStore { id: gstore }
     }
@@ -272,7 +301,9 @@ Window {
             var top = cg.mapToItem(fl.contentItem, 0, 0).y
             return top + cg.height > fl.contentY - fl.height && top < fl.contentY + 2 * fl.height
         }
-        opacity: inView ? 1 : 0
+        // `fade`: what SAppear animates when the cards arrive (opacity itself is bound to inView)
+        property real fade: 1
+        opacity: inView ? fade : 0
         Repeater { model: cg.apps; AppCard { app: modelData; showDev: cg.showDev; width: Math.floor((cg.width - 36 - 6) / 4); onOpen: win.openApp(modelData) } }
     }
     // 둘러보기 grows by 40 cards while scrolling. One grid fed with apps.slice(0, shown) built every card
@@ -341,6 +372,13 @@ Window {
     Component {
         id: homePage
         Scroller {
+            id: hp
+            // The catalog answer arrives after the page is shown (spinner first): the cards that come with it
+            // fade up from 35 % instead of popping in. Not when the page is built with the answer already there.
+            property bool armed: false
+            Component.onCompleted: Qt.callLater(function() { hp.armed = true })
+            Connections { target: win; function onHomeDataChanged() { if (hp.armed && win.homeData) essIn.play() } }
+            SAppear { id: essIn; target: essGrid; prop: "fade" }
             EditionBanner { width: content.width }
             Hero { width: content.width }
             Chips { width: content.width; onPicked: (id) => { win.category = id; win.view = "browse" } }
@@ -352,11 +390,14 @@ Window {
                     MouseArea { id: popularMa; activeFocusOnTab: true; onActiveFocusChanged: Theme.focusRing(parent, activeFocus); Keys.onPressed: (e) => Theme.keyClick(e, popularMa); anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { win.category = "popular"; win.view = "browse" } } }
             }
             SSpinner { visible: !win.homeData; size: 28; anchors.horizontalCenter: parent.horizontalCenter }
-            CardGrid { width: content.width; apps: win.homeData ? win.homeData.essentials : [] }
+            CardGrid { id: essGrid; width: content.width; apps: win.homeData ? win.homeData.essentials : [] }
             Repeater {
                 model: win.homeData ? win.homeData.rows : []
                 Column {
+                    id: catRow
                     width: content.width; spacing: 10
+                    SAppear { id: rowIn; target: catRow }
+                    Component.onCompleted: if (hp.armed) rowIn.play()
                     Item { width: parent.width; height: 34
                         SText { anchors.bottom: parent.bottom; text: modelData.label; font.pixelSize: 17; font.weight: Font.DemiBold }
                         SText { anchors.right: parent.right; anchors.bottom: parent.bottom; text: "모두 보기 ›"; color: Theme.accent; font.pixelSize: 12; font.weight: Font.DemiBold
@@ -379,8 +420,10 @@ Window {
                 var c = win.category
                 win.call("storeback.category", [c], function(r) {
                     if (c !== win.category) return      // an older answer (게임, then quickly 오피스): the newer call fills the page
-                    bp.loading = false; bp.loaded = c; if (r && r.apps && !win.same(r.apps, bp.apps)) bp.apps = r.apps })
+                    bp.loading = false; bp.loaded = c; if (r && r.apps && !win.same(r.apps, bp.apps)) { bp.apps = r.apps; gridIn.play() } })
             }
+            // a category's cards (first answer, another chip) fade up in place; the quiet refresh in reshow() does not move
+            SAppear { id: gridIn; target: bpGrid }
             function reshow() {
                 contentY = 0; shown = 40
                 if (loading) return
@@ -395,7 +438,7 @@ Window {
             SText { text: "둘러보기"; font.pixelSize: 28; font.weight: Font.DemiBold }
             Chips { width: content.width; current: win.category; onPicked: (id) => win.category = id }
             SSpinner { visible: bp.loading; size: 28; anchors.horizontalCenter: parent.horizontalCenter }
-            ChunkGrid { width: content.width; showDev: true; apps: bp.apps; shown: bp.shown }
+            ChunkGrid { id: bpGrid; width: content.width; showDev: true; apps: bp.apps; shown: bp.shown }
         }
     }
     Component {
@@ -407,8 +450,10 @@ Window {
             function load() {
                 loading = true
                 var q = win.query
-                win.call("storeback.search", [q], function(r) { if (q !== win.query) return; sp.loading = false; var v = Array.isArray(r) ? r : []; if (!win.same(v, sp.res)) sp.res = v })
+                win.call("storeback.search", [q], function(r) { if (q !== win.query) return; sp.loading = false; var v = Array.isArray(r) ? r : []; if (!win.same(v, sp.res)) { sp.res = v; resIn.play() } })
             }
+            // results replaced in place while typing: the new cards fade up from 35 % (swapMs)
+            SAppear { id: resIn; target: resGrid; prop: "fade" }
             function reshow() { contentY = 0 }
             Component.onCompleted: load()
             // hidden: shown next with the new query, as a new page would be (no old results meanwhile)
@@ -419,7 +464,7 @@ Window {
             SText { visible: gres.count > 0 && sp.res.length > 0; text: "앱"; font.pixelSize: 17; font.weight: Font.DemiBold }
             SText { visible: sp.loading; text: "불러오는 중…"; role: "sub"; font.pixelSize: 13 }
             SText { visible: !sp.loading && sp.res.length === 0 && gres.count === 0; text: "찾는 앱이 없습니다. 다른 이름으로 검색해 보세요."; role: "sub"; font.pixelSize: 13 }
-            CardGrid { width: content.width; showDev: true; apps: sp.res }
+            CardGrid { id: resGrid; width: content.width; showDev: true; apps: sp.res }
         }
     }
     Component {
@@ -432,7 +477,7 @@ Window {
             property bool loading: true
             function load(quiet) {
                 if (!quiet) loading = true
-                win.call("storeback.installed_apps", [], function(r) { ip.loading = false; if (Array.isArray(r) && !win.same(r, ip.apps)) ip.apps = r })
+                win.call("storeback.installed_apps", [], function(r) { ip.loading = false; if (Array.isArray(r) && !win.same(r, ip.apps)) { ip.apps = r; if (!quiet) listIn.play() } })
                 ip.updState = "checking"
                 win.call("storeback.updates", [], function(r) {
                     ip.updState = Array.isArray(r) ? "ok" : "failed"
@@ -448,7 +493,12 @@ Window {
                     busy: store.jobs["__update__"] !== undefined; onClicked: { var j = Object.assign({}, store.jobs); j["__update__"] = { frac: 0, text: "" }; store.jobs = j; installer.updateAll() } }
             }
             SText { text: ip.loading ? "불러오는 중…" : ip.upd.length ? "업데이트 " + ip.upd.length + "개를 사용할 수 있습니다" : ip.updState === "checking" ? "업데이트를 확인하는 중…" : ip.updState === "failed" ? "업데이트를 확인하지 못했습니다. 인터넷 연결을 확인하세요." : "모든 앱이 최신 상태입니다"; role: "sub"; font.pixelSize: 13 }
-            Repeater {
+            // the rows in one Column (same spacing as the page) so the list that arrives fades up as one (swapMs)
+            SAppear { id: listIn; target: instList }
+            Column {
+              id: instList
+              width: content.width; spacing: 14
+              Repeater {
                 model: ip.apps
                 Rectangle {
                     width: content.width; height: 64; radius: Theme.rMd; color: rma.containsMouse ? Theme.cardHover : Theme.card
@@ -463,6 +513,7 @@ Window {
                         SButton { text: "열기"; onClicked: store.launch(modelData) }
                         SButton { text: "제거"; visible: modelData.removable !== false; enabled: !parent.parent.job; onClicked: store.remove(modelData) } }
                 }
+              }
             }
         }
     }

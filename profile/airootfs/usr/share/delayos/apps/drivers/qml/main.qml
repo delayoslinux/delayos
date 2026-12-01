@@ -85,7 +85,16 @@ Window {
                     Rectangle { width: 52; height: 52; radius: Theme.rMd
                         gradient: Gradient { GradientStop { position: 0; color: "#F9A64B" } GradientStop { position: 1; color: "#D8731E" } }
                         SIcon { anchors.centerIn: parent; name: "g:package"; size: 26; tint: "#FFF3D6" } }
-                    ColumnLayout { spacing: 3; Layout.fillWidth: true
+                    ColumnLayout { id: statusCol; spacing: 3; Layout.fillWidth: true
+                        // 확인 중 → 결과 → 설치 중 → 결과: the new text is there at once and settles in (opacity + 6 px)
+                        transform: Translate { id: statusShift; y: 0 }
+                        readonly property string phase: win.loading ? "scan" : win.job !== "" ? "job" : win.missing.length ? "missing" : "ok"
+                        onPhaseChanged: if (Theme.motion > 0) statusIn.restart()
+                        ParallelAnimation {
+                            id: statusIn
+                            NumberAnimation { target: statusCol; property: "opacity"; from: 0.35; to: 1; duration: Theme.swapMs; easing.type: Easing.OutCubic }
+                            NumberAnimation { target: statusShift; property: "y"; from: 6; to: 0; duration: Theme.swapMs; easing.type: Easing.OutCubic }
+                        }
                         SText { font.pixelSize: 17; font.weight: Font.DemiBold
                             text: win.loading ? "장치를 확인하는 중…" : win.job !== "" ? "드라이버 설치 중" : win.missing.length ? "권장 드라이버 " + win.missing.length + "개를 설치할 수 있습니다" : "모든 드라이버가 최신입니다" }
                         SText { role: "sub"; font.pixelSize: 12; Layout.fillWidth: true
@@ -101,6 +110,21 @@ Window {
             Repeater {
                 model: win.devs
                 SRow {
+                    id: devRow
+                    // a scan result: the rows rise in one after the other (opacity from 35 % + 8 px, staggerMs apart);
+                    // every row is drawn from the first frame on
+                    transform: Translate { id: devShift; y: 0 }
+                    Component.onCompleted: if (Theme.motion > 0) devIn.start()
+                    SequentialAnimation {
+                        id: devIn
+                        PropertyAction { target: devRow; property: "opacity"; value: 0.35 }
+                        PropertyAction { target: devShift; property: "y"; value: 8 }
+                        PauseAnimation { duration: index * Theme.staggerMs }
+                        ParallelAnimation {
+                            NumberAnimation { target: devRow; property: "opacity"; to: 1; duration: Theme.listMs; easing.type: Easing.OutCubic }
+                            NumberAnimation { target: devShift; property: "y"; to: 0; duration: Theme.listMs; easing.type: Easing.OutCubic }
+                        }
+                    }
                     icon: ({ "그래픽": "g:monitor", "Wi-Fi": "network-wireless", "이더넷": "network-wired", "오디오": "g:speaker", "게임": "g:gamepad" })[modelData.kind] || "g:package"
                     iconColor: modelData.ok ? Theme.text2 : Theme.accent
                     title: modelData.kind + " · " + modelData.name
@@ -116,8 +140,8 @@ Window {
                     }
                 }
             }
-            SHeader { text: "성능 최적화"; visible: !!win.opt }
-            SRow {
+            SHeader { id: optHead; text: "성능 최적화"; visible: !!win.opt; TPageIn { target: optHead; fromScale: 1 } }   // the 성능 최적화 rows come with cpuopt.status: they fade in (TPageIn)
+            SRow { id: optPkg; TPageIn { target: optPkg }
                 visible: !!win.opt
                 icon: "g:package"; iconColor: win.opt && win.opt.enabled ? Theme.text2 : Theme.accent
                 title: "CPU 맞춤 패키지"
@@ -133,7 +157,7 @@ Window {
                         busy: win.optJob === "disable"; enabled: win.optJob === "" && win.job === ""; onClicked: optOff.open() }
                 }
             }
-            SRow {
+            SRow { id: optKernel; TPageIn { target: optKernel }
                 visible: !!win.opt && win.opt.supported && (!!win.opt.enabled || win.opt.localKernel || win.opt.kernel !== "")
                 icon: "g:terminal"; title: "CPU 맞춤 커널"
                 subtitle: !win.opt ? "" : win.optJob.indexOf("kernel") === 0 ? win.optLine
@@ -147,7 +171,7 @@ Window {
                         busy: win.optJob === "kernel-remove"; enabled: win.optJob === "" && win.job === ""; onClicked: win.runOpt("kernel-remove") }
                 }
             }
-            SRow {
+            SRow { id: optProton; TPageIn { target: optProton }
                 visible: !!win.opt
                 icon: "g:gamepad"; title: "Proton (Windows 게임 호환 도구)"
                 subtitle: !win.opt ? "" : win.optJob === "proton" ? win.optLine

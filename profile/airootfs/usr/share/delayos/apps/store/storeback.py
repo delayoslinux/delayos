@@ -337,20 +337,29 @@ _inst_lock = threading.Lock()
 _inst_last = {"started": 0.0, "value": None}
 
 
+def _jobs_done():
+    """How many installer jobs (syskit/installer.py, same process) have ended; 0 without an installer."""
+    import sys
+    return getattr(sys.modules.get("installer"), "JOBS_DONE", 0)
+
+
 def installed_set():
     # When the Store opens, home() and installed_ids() ask at the same moment from two worker threads; each
     # ran `flatpak list` and `pacman -Qq` (40-60 ms together). The second caller now waits for the first
-    # and takes its answer. Only an answer whose query started under 0.25 s ago is shared, so a refresh
-    # after an install or removal always asks again.
+    # and takes its answer. Only an answer whose query started under 0.25 s ago is shared, and never one
+    # read before the last install / removal ended: a query that ran while the job was finishing was handed
+    # to the refresh after it (the removed app stayed "설치됨").
+    gen = _jobs_done()
     with _inst_lock:
-        if _inst_last["value"] is not None and time.monotonic() - _inst_last["started"] < 0.25:
+        if (_inst_last["value"] is not None and _inst_last.get("gen") == gen
+                and time.monotonic() - _inst_last["started"] < 0.25):
             return _inst_last["value"]
         started = time.monotonic()
         # read from the two package databases on disk (syskit), no flatpak or pacman process: 1 to 2 ms
         fl = {a.lower() for a in flatpak_apps()}
         pk = pacman_names()
         res = {"flatpak": fl, "repo": pk}
-        _inst_last.update(started=started, value=res)
+        _inst_last.update(started=started, value=res, gen=gen)
         return res
 
 

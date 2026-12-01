@@ -10,9 +10,34 @@ SPage {
     property var p: ({ profiles: [], battery: null })
     readonly property var profNames: ({ "power-saver": "절전", "balanced": "균형", "performance": "최고 성능" })
     readonly property var times: [60, 120, 300, 600, 900, 1800, 3600, 0]
-    function tlabel(s) { return s === 0 ? "안 함" : s < 3600 ? (s / 60) + "분" : (s / 3600) + "시간" }
-    function tidx(s) { var i = times.indexOf(s); return i < 0 ? 3 : i }
-    function refresh() { win.call("sb.system.power", [], function(r) { if (r && !r.error) pg.p = r }); refreshMode() }
+    function tlabel(s) {
+        if (s === 0) return "안 함"
+        if (s % 60) return s < 60 ? s + "초" : Math.floor(s / 60) + "분 " + (s % 60) + "초"
+        return s < 3600 || s % 3600 ? (s / 60) + "분" : (s / 3600) + "시간"
+    }
+    // the saved timeouts (0: 안 함). A time that is not in the list (set in the KDE module, 45분) is shown as its
+    // own entry instead of 10분, which looked as if it were set
+    readonly property int screenCur: p.screenOff === 0 ? 0 : (p.screenOff || 600)
+    readonly property int sleepCur: p.sleepAction === 0 ? 0 : (p.sleep || 1800)
+    function tlist(cur) {
+        var l = times.filter(function(s) { return s > 0 })
+        if (cur > 0 && l.indexOf(cur) < 0) { l.push(cur); l.sort(function(a, b) { return a - b }) }
+        l.push(0)
+        return l
+    }
+    function tmodel(l) { return l.map(function(s) { return pg.tlabel(s) + (pg.times.indexOf(s) < 0 ? " (사용자 지정)" : "") }) }
+    readonly property var screenTimes: tlist(screenCur)
+    readonly property var sleepTimes: tlist(sleepCur)
+    function load() { win.call("sb.system.power", [], function(r) { if (r && !r.error) pg.p = r }) }
+    function refresh() { load(); refreshMode() }
+    // a value that was not saved goes back to the saved one (fresh read, sync() drops the pick), with a toast
+    function apply(dd, fn, args, failText) {
+        win.call(fn, args, function(r) {
+            if (r && !r.error && r.ok === true) { pg.load(); return }
+            win.call("sb.system.power", [], function(q) { if (q && !q.error) pg.p = q; dd.sync() })
+            win.toast(failText, "g:cross")
+        })
+    }
 
     Rectangle {
         visible: !!pg.p.battery
@@ -106,20 +131,21 @@ SPage {
         key: "p-profile"; icon: "speedometer"; title: "전원 모드"; subtitle: "게임할 때는 최고 성능, 배터리를 아끼려면 절전"
         enabled: pg.p.profiles.length > 0
         SDropdown {
+            id: profDd
             model: pg.p.profiles.map(function(x) { return pg.profNames[x] || x })
             currentIndex: Math.max(0, pg.p.profiles.indexOf(pg.p.profile))
-            onActivated: (i) => win.call("sb.system.set_profile", [pg.p.profiles[i]])
+            onActivated: (i) => pg.apply(profDd, "sb.system.set_profile", [pg.p.profiles[i]], "전원 모드를 바꾸지 못했습니다")
         }
     }
     SRow {
         key: "p-sleep"; icon: "g:monitor"; title: "다음 시간 후 화면 끄기"
-        SDropdown { model: pg.times.map(pg.tlabel); currentIndex: pg.p.screenOff === 0 ? 7 : pg.tidx(pg.p.screenOff || 600)
-            onActivated: (i) => win.call("sb.system.set_timeout", ["screen", pg.times[i]]) }
+        SDropdown { id: screenDd; model: pg.tmodel(pg.screenTimes); currentIndex: Math.max(0, pg.screenTimes.indexOf(pg.screenCur))
+            onActivated: (i) => pg.apply(screenDd, "sb.system.set_timeout", ["screen", pg.screenTimes[i]], "화면 끄기 시간을 바꾸지 못했습니다") }
     }
     SRow {
         icon: "g:moon"; title: "다음 시간 후 절전 모드로 전환"
-        SDropdown { model: pg.times.map(pg.tlabel); currentIndex: pg.p.sleepAction === 0 ? 7 : pg.tidx(pg.p.sleep || 1800)
-            onActivated: (i) => win.call("sb.system.set_timeout", ["sleep", pg.times[i]]) }
+        SDropdown { id: sleepDd; model: pg.tmodel(pg.sleepTimes); currentIndex: Math.max(0, pg.sleepTimes.indexOf(pg.sleepCur))
+            onActivated: (i) => pg.apply(sleepDd, "sb.system.set_timeout", ["sleep", pg.sleepTimes[i]], "절전 시간을 바꾸지 못했습니다") }
     }
     SRow { icon: "g:power"; title: "추가 전원 설정"; subtitle: "전원 단추, 덮개 닫기, 배터리 충전 한도"; chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_powerdevilprofilesconfig"]) }
 }

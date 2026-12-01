@@ -94,8 +94,9 @@ Item {
             }
             MouseArea {
                 id: ma; anchors.fill: parent; hoverEnabled: true
+                activeFocusOnTab: true; onActiveFocusChanged: Theme.focusRing(parent, activeFocus); Keys.onPressed: (e) => Theme.keyClick(e, ma)
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
-                onClicked: (m) => { page.sel = r.modelData.id; if (m.button === Qt.RightButton) ctx.popup() }
+                onClicked: (m) => { page.sel = r.modelData.id; if (m && m.button === Qt.RightButton) ctx.popup() }   // m is null from the keyboard
             }
         }
     }

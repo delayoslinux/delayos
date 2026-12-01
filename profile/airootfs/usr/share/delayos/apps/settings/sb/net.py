@@ -119,11 +119,70 @@ def set_airplane(on):
     return {"ok": rc == 0}
 
 
+def _key_mgmt(ssid):
+    """key-mgmt for a new profile, from the security nmcli shows for the network (the choice
+    `nmcli device wifi connect` makes). "" when the network is not in the scan list."""
+    for line in out(["nmcli", "-t", "-f", "SSID,SECURITY", "device", "wifi", "list", "--rescan", "no"]).splitlines():
+        p = _split(line)
+        if len(p) < 2 or p[0] != ssid:
+            continue
+        sec = p[1].split()
+        if "802.1X" in sec:
+            return "wpa-eap"
+        if any(s.startswith("WPA") and s != "WPA3" for s in sec):
+            return "wpa-psk"                 # WPA1 / WPA2, and WPA2/WPA3 transition networks
+        if "WPA3" in sec:
+            return "sae"
+        if "WEP" in sec:
+            return "none"                    # static WEP: key-mgmt none + wep-key0
+        return ""
+    return ""
+
+
 def connect(ssid, password=""):
-    args = ["nmcli", "device", "wifi", "connect", ssid]
-    if password:
-        args += ["password", password]
-    rc, o = sh(args, 45)
+    """Connect to a Wi-Fi network. The password never goes on a command line (where every local user can
+    read it in /proc/PID/cmdline while nmcli waits, up to 45 s): it is written to a 0600 file in the user's
+    runtime folder (tmpfs, itself 0700), handed to `nmcli connection up ... passwd-file`, whose secret agent
+    answers NetworkManager's secret request from it, and removed when nmcli returns. NetworkManager stores a
+    system-owned secret it got from an agent in the profile, as `device wifi connect ... password` did.
+      known profile (name = SSID)  brought up with the file: the stored key is tried first, the new one is
+                                   asked for (and saved) when it fails
+      no profile                   a profile without a secret is added, brought up with the file, and
+                                   deleted again when that fails (nothing half-made stays behind)"""
+    if not password:
+        rc, o = sh(["nmcli", "device", "wifi", "connect", ssid], 45)
+        return {"ok": rc == 0, "msg": o.strip()}
+    import re
+    import tempfile
+    env = {"LC_ALL": "C"}
+    rows = [_split(l) for l in out(["nmcli", "-t", "-f", "NAME,UUID,TYPE", "connection"]).splitlines()]
+    uuid = next((p[1] for p in rows if len(p) >= 3 and p[0] == ssid and p[2] == "802-11-wireless"), "")
+    added, km = False, ""
+    if not uuid:
+        km = _key_mgmt(ssid) or "wpa-psk"
+        if km == "wpa-eap":
+            return {"ok": False, "msg": "802.1X"}
+        rc, o = sh(["nmcli", "connection", "add", "type", "wifi", "con-name", ssid, "ssid", ssid,
+                    "wifi-sec.key-mgmt", km], 20, env)
+        m = re.search(r"\(([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\)", o)
+        if rc != 0 or not m:
+            return {"ok": False, "msg": o.strip()}
+        uuid, added = m.group(1), True
+    keys = ["802-11-wireless-security.wep-key0"] if km == "none" else ["802-11-wireless-security.psk"]
+    if not km:
+        keys.append("802-11-wireless-security.wep-key0")     # known profile: whichever it asks for
+    fd, path = tempfile.mkstemp(prefix=".delay-wifi-", dir=os.environ.get("XDG_RUNTIME_DIR") or None)  # 0600, O_EXCL
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write("".join("%s:%s\n" % (k, password) for k in keys))
+        rc, o = sh(["nmcli", "--wait", "40", "connection", "up", "uuid", uuid, "passwd-file", path], 45, env)
+    finally:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+    if rc != 0 and added:
+        sh(["nmcli", "connection", "delete", "uuid", uuid], 15)
     return {"ok": rc == 0, "msg": o.strip()}
 
 

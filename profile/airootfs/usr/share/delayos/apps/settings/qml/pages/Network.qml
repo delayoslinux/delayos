@@ -65,9 +65,11 @@ SPage {
             // on a PC without a Wi-Fi adapter)
             Image { Layout.preferredWidth: 40; Layout.preferredHeight: 40; sourceSize: Qt.size(80, 80); opacity: pg.st.active ? 1 : 0.4
                 source: (pg.st.active ? pg.st.active.type === "wifi" : pg.st.hasWifi) ? win.navIcon("network") : win.glyph("nav-network-wired") }
-            ColumnLayout { spacing: 2; Layout.fillWidth: true
+            ColumnLayout { id: connInfo; spacing: 2; Layout.fillWidth: true; transform: Translate { id: connShift }
                 SText { text: pg.st.active ? pg.st.active.conn : "연결 안 됨"; font.pixelSize: 17; font.weight: Font.DemiBold }
                 SText { text: pg.connText + (pg.st.ip ? "  ·  IP " + pg.st.ip : ""); role: "sub"; font.pixelSize: 12 } }
+            // connected / disconnected / another network: the card's text fades up in place
+            SSwapIn { target: connInfo; shift: connShift; value: pg.connText }
             SButton { text: "속성"; visible: !!pg.st.active; onClicked: sys.detach(["kcmshell6", "kcm_networkmanagement"]) }
         }
     }
@@ -81,7 +83,9 @@ SPage {
             SToggle { anchors.verticalCenter: parent.verticalCenter; checked: pg.st.hasWifi && pg.st.wifiOn
                 onToggled: (on) => { pg.st = Object.assign({}, pg.st, { wifiOn: on }); win.call("sb.net.set_wifi", [on], pg.load) } } }
     }
+    SListIn { repeater: netRep }
     Repeater {
+        id: netRep
         model: pg.st.hasWifi && pg.st.wifiOn ? pg.nets : []
         SRow {
             Layout.leftMargin: 24
@@ -102,7 +106,9 @@ SPage {
             }
         }
     }
+    SListIn { repeater: ethRep }
     Repeater {
+        id: ethRep
         model: pg.st.devices.filter(function(d) { return d.type === "ethernet" })
         SRow {
             key: "ethernet"; icon: "network-wired"; title: "이더넷 (" + modelData.dev + ")"

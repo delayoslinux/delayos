@@ -26,7 +26,11 @@ Page {
     }
 
     Rectangle {     // a config file that is not valid JSON is never written to
+        id: errBox
         visible: (app.st.cfgError || "") !== ""
+        // the warning fades up when a load brings it (swapMs) instead of pushing the page down in one frame
+        SAppear { id: errIn; target: errBox }
+        onVisibleChanged: if (visible) errIn.play()
         Layout.fillWidth: true; Layout.preferredHeight: errT.implicitHeight + 24; radius: Theme.rSm
         color: Qt.rgba(1, 0.42, 0.42, 0.12); border.width: 1; border.color: Qt.rgba(1, 0.42, 0.42, 0.4)
         SText { id: errT; x: 14; y: 12; width: parent.width - 28; wrapMode: Text.Wrap; text: app.st.cfgError || "" }

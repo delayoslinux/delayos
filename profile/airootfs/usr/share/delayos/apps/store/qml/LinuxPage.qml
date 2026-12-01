@@ -33,14 +33,14 @@ Flickable {
             if (any) win.call("linuxapps.usage", [], function(u) { if (u && u.distros && !win.same(u, page.usage)) page.usage = u })
             else page.usage = null
         })
-        win.call("linuxapps.catalog", [page.distro], function(r) { if (Array.isArray(r) && !win.same(r, page.cat)) page.cat = r })
+        win.call("linuxapps.catalog", [page.distro], function(r) { if (Array.isArray(r) && !win.same(r, page.cat)) { page.cat = r; listIn.play() } })
     }
     function pick(id) { distro = id; found = []; q = ""; filterField.text = ""; load() }
     // kept by the Store once built (KeptPage in main.qml): shown again, it starts as a new page would
     function reshow() { contentY = 0; filterField.text = ""; found = []; q = ""; load() }
     Component.onCompleted: load()
 
-    function setJob(k, v) { var j = Object.assign({}, page.jobs); if (v) j[k] = v; else delete j[k]; page.jobs = j }
+    function setJob(k, v) { var j = Object.assign({}, page.jobs); if (v) j[k] = v; else delete j[k]; page.jobs = j; win.lxBusy = Object.keys(j).length > 0 }
     function run(kind, pkg) {
         setJob(key(pkg), { kind: kind, frac: 0, text: kind === "install" ? "준비하는 중…" : "제거하는 중…" })
         sys.spawn("lx:" + kind + ":" + page.distro + ":" + pkg, ["delay-linuxapp", kind, page.distro, pkg])
@@ -69,9 +69,10 @@ Flickable {
             var t = page.q
             if (t.length < 2) { page.found = []; page.searching = false; return }
             page.searching = true
-            win.call("linuxapps.search", [page.distro, t], function(r) { if (t !== page.q) return; page.searching = false; page.found = Array.isArray(r) ? r : [] })
+            win.call("linuxapps.search", [page.distro, t], function(r) { if (t !== page.q) return; page.searching = false; page.found = Array.isArray(r) ? r : []; listIn.play() })
         }
     }
+    SAppear { id: listIn; target: lxList }
 
     // one package: icon tile, name, summary, install / progress / open + remove
     component PkgRow: Rectangle {
@@ -149,7 +150,7 @@ Flickable {
 
         SField { id: filterField; width: parent.width; implicitHeight: 34; radius: 8
             placeholder: page.ds ? page.ds.label + " 패키지 이름으로 찾기 (예: gimp, inkscape, geany)" : "패키지 이름으로 찾기"
-            onTextChanged: { page.q = text.trim().toLowerCase(); searchTimer.restart() } }
+            onQueryChanged: { page.q = query.trim().toLowerCase(); searchTimer.restart() } }
 
         // installed through this distribution
         SText { visible: page.mine.length > 0 && page.q === ""; text: (page.ds ? page.ds.label : "") + "에서 설치한 앱"; font.pixelSize: 17; font.weight: Font.DemiBold; topPadding: 8 }
@@ -161,9 +162,14 @@ Flickable {
         // search results / recommended
         SText { text: page.q === "" ? "추천 앱" : "검색 결과"; font.pixelSize: 17; font.weight: Font.DemiBold; topPadding: 8 }
         SSpinner { visible: page.searching; size: 22; anchors.horizontalCenter: parent.horizontalCenter }
-        Repeater {
-            model: page.q === "" ? page.cat.filter(function(c) { return !page.isMine(c.pkg) }) : page.found
-            PkgRow { a: modelData }
+        // in one Column (same spacing) so search answers and another distribution's list fade up as one (swapMs)
+        Column {
+            id: lxList
+            width: parent.width; spacing: 12
+            Repeater {
+                model: page.q === "" ? page.cat.filter(function(c) { return !page.isMine(c.pkg) }) : page.found
+                PkgRow { a: modelData }
+            }
         }
         // free text: any package name of the distribution
         PkgRow {

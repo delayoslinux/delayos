@@ -15,7 +15,9 @@ import json
 import os
 import re
 import shlex
+import signal
 import subprocess
+import threading
 import time
 import urllib.parse
 import urllib.request
@@ -93,21 +95,36 @@ def stream(cmd, on_line, timeout=3600):
     """Run cmd, hand every output line to on_line (and the log). Returns (returncode, last non-empty lines)."""
     last = []
     try:
+        # own process group: on a time-out distrobox and the podman / package manager under it go together
+        # (podman kept the pipe open, so killing distrobox alone left the read below waiting)
         p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                             errors="replace", bufsize=1)
+                             errors="replace", bufsize=1, process_group=0)
     except OSError as e:
         return 127, [str(e)]
-    t0 = time.time()
-    for line in p.stdout:
-        line = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", line).rstrip()
-        if not line:
-            continue
-        _log(line)
-        last = (last + [line])[-6:]
-        on_line(line)
-        if time.time() - t0 > timeout:
-            p.kill()
-            break
+
+    def kill():
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except OSError:
+            pass
+    # The time-out was checked only when a line arrived: a command that hung without output (a stalled image
+    # download, a package manager waiting on a lock) was never stopped. A timer kills it whatever it prints.
+    timer = threading.Timer(timeout, kill)
+    timer.daemon = True
+    timer.start()
+    try:
+        for line in p.stdout:
+            line = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", line).rstrip()
+            if not line:
+                continue
+            _log(line)
+            last = (last + [line])[-6:]
+            on_line(line)
+    except BaseException:
+        kill()                      # Ctrl+C in delay-linuxapp: the own process group does not get the terminal's signal
+        raise
+    finally:
+        timer.cancel()
     return p.wait(), last
 
 

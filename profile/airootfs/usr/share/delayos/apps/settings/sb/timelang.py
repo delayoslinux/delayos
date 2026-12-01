@@ -32,10 +32,17 @@ def state():
             d[k] = v
     lang = kread("plasma-localerc", "Formats", "LANG", "") or os.environ.get("LANG", "").strip() or "ko_KR.UTF-8"
     layouts = kread("kxkbrc", "Layout", "LayoutList", "kr,us")
-    now = datetime.datetime.now()
+    tz = d.get("Timezone", "Asia/Seoul")
+    # the time in the system's zone as timedatectl reports it now: this process read its zone once at start
+    # (Python caches it), so after a change of 표준 시간대 the clock card stayed in the old zone until restart
+    try:
+        from zoneinfo import ZoneInfo
+        now = datetime.datetime.now(ZoneInfo(tz))
+    except Exception:
+        now = datetime.datetime.now()
     gen = _generated()
     return {
-        "timezone": d.get("Timezone", "Asia/Seoul"), "ntp": d.get("NTP") == "yes",
+        "timezone": tz, "ntp": d.get("NTP") == "yes",
         "now": now.strftime("%Y년 %-m월 %-d일 %H:%M"),
         "lang": lang, "langs": [{"id": a, "label": b} for a, b in LANGS if a == lang or not gen or a.split(".")[0] in gen],
         "layouts": [x for x in layouts.split(",") if x],

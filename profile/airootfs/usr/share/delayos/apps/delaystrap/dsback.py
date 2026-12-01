@@ -452,8 +452,29 @@ def write_opts(o):
     return {"ok": True}
 
 
+def _opt_ok(key, value):
+    """mem: whole GB, at least 1 (0 was written as it was: a 0 GB cap); cpus: "0-7,9" naming cores this PC has.
+    The page checks the same with a message; this keeps a wrong value out of launch.conf from any caller."""
+    v = str(value)
+    if v == "":
+        return True
+    if not v.isascii():         # ("²".isdigit() is True, int("²") fails)
+        return False
+    if key == "mem":
+        return v.isdigit() and int(v) >= 1
+    if key == "cpus":
+        n = os.cpu_count() or 1
+        for part in v.split(","):
+            a, _, b = part.partition("-")
+            if not a.isdigit() or (b and not b.isdigit()):
+                return False
+            if int(b or a) < int(a) or int(b or a) >= n:
+                return False
+    return True
+
+
 def set_opt(key, value):
-    if key not in OPT_DEFAULTS:
+    if key not in OPT_DEFAULTS or not _opt_ok(key, value):
         return {"ok": False}
     with _OLOCK:
         o = read_opts()
@@ -751,10 +772,21 @@ def add_game(name, place, kind="game", code="", instance=""):
     if not uri:
         return {"ok": False, "error": "Place ID 또는 비공개 서버 코드를 확인하세요"}
     lst = [g for g in games() if g.get("uri") != uri]
-    lst.insert(0, {"name": (str(name).strip() or "게임 " + (_digits(place) or "비공개 서버"))[:80], "place": _digits(place),
-                   "kind": kind, "uri": uri, "added": int(time.time())})
+    name = (str(name).strip() or _default_name(place, uri))[:80]
+    lst.insert(0, {"name": name, "place": _digits(place), "kind": kind, "uri": uri, "added": int(time.time())})
     _save_games(lst)
-    return {"ok": True, "uri": uri}
+    return {"ok": True, "uri": uri, "name": name}
+
+
+def _default_name(place, uri):
+    """Name of a game added without one. A private server has no Place ID here, and the default read
+    "게임 비공개 서버"; the game's own name would need the Roblox web API (DelayStrap uses no network)."""
+    if "share_links" in uri:
+        code = uri.split("code=", 1)[1].split("&", 1)[0] if "code=" in uri else ""
+        return "비공개 서버" + (" " + code[:6] if code else "")      # two private servers stay apart in 내 게임
+    if "gameInstanceId=" in uri:
+        return "게임 %s (서버 지정)" % _digits(place)
+    return "게임 %s" % _digits(place)
 
 
 def del_game(uri):

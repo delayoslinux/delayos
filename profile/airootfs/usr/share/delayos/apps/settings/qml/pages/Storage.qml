@@ -17,7 +17,9 @@ SPage {
         function onProcDone(id, code) { if (id === "clean-pkg") { pg.cleaning = ""; pg.load(); if (code === 0) win.toast("패키지 캐시를 정리했습니다") } }
     }
 
+    SListIn { repeater: driveRep }
     Repeater {
+        id: driveRep
         model: pg.s.drives
         Rectangle {
             Layout.fillWidth: true; Layout.preferredHeight: 86; radius: Theme.rMd; color: Theme.card; border.width: 1; border.color: Theme.dark ? Qt.rgba(1, 1, 1, 0.035) : "#E6E7EB"
@@ -38,7 +40,9 @@ SPage {
     }
     SHeader { text: "공간 사용" }
     SSpinner { visible: pg.loading; size: 22; Layout.alignment: Qt.AlignHCenter }
+    SListIn { repeater: catRep }
     Repeater {
+        id: catRep
         model: pg.s.cats
         SRow {
             icon: ({ cache: "edit-clear-history", trash: "user-trash", pkg: "g:package", flatpak: "g:bag", docs: "folder-documents", games: "g:gamepad" })[modelData.key] || "folder"

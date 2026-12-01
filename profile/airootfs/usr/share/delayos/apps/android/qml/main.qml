@@ -22,13 +22,20 @@ Window {
     property string line: ""
     property real frac: -1
     property string launching: ""
+    property bool appsIn: false        // true while the first app list is being built (tiles cascade in)
 
     function call(name, args, cb) { sys.call(name, args || [], function(s) { var r = null; try { r = JSON.parse(s) } catch (e) {} if (cb) cb(r) }) }
     function load() {
         loading = true
         call("androidback.status", [], function(r) {
             if (r) win.st = r
-            if (r && r.initialized) call("androidback.apps", [], function(a) { win.loading = false; if (Array.isArray(a)) win.apps = a })
+            if (r && r.initialized) call("androidback.apps", [], function(a) {
+                win.loading = false
+                if (!Array.isArray(a)) return
+                win.appsIn = win.apps.length === 0      // the first list rises in; a reload (same apps, built again) does not move
+                win.apps = a
+                win.appsIn = false
+            })
             else win.loading = false
         })
     }
@@ -95,7 +102,11 @@ Window {
             }
 
             // setup card
+            // 설치 안 됨 / 설정 전 / 설정 중 / 준비됨: each block that comes or goes with the state fades in (TPageIn,
+            // opacity + scale of that block, Theme.pageMs)
             Rectangle {
+                id: setupCard
+                TPageIn { target: setupCard }
                 visible: !win.st.installed || !win.st.initialized || win.job === "init"
                 Layout.fillWidth: true; Layout.preferredHeight: setupCol.implicitHeight + 40; radius: 10; color: Theme.card
                 ColumnLayout {
@@ -104,7 +115,8 @@ Window {
                     SText { text: !win.st.installed ? "Android 앱 지원이 설치되어 있지 않습니다" : "Android 설정"; font.pixelSize: 17; font.weight: Font.DemiBold }
                     SText { Layout.fillWidth: true; wrapMode: Text.Wrap; role: "sub"; font.pixelSize: 13
                         text: "Android를 한 번 내려받습니다(약 450 MB, Google 앱 없음). 그다음부터는 Android 앱이 각각 일반 창으로 열리고, 마지막 Android 창을 닫으면 Android도 꺼져 메모리를 쓰지 않습니다." }
-                    SProgress { visible: win.job !== ""; Layout.fillWidth: true; value: Math.max(0, win.frac); indeterminate: win.frac < 0 }
+                    SProgress { id: setupProg; visible: win.job !== ""; Layout.fillWidth: true; value: Math.max(0, win.frac); indeterminate: win.frac < 0
+                        TPageIn { target: setupProg; fromScale: 1 } }
                     SText { visible: win.job !== ""; text: win.line; role: "sub"; Layout.fillWidth: true; elide: Text.ElideRight }
                     SButton { visible: win.job === ""; kind: "accent"; implicitHeight: 34; text: !win.st.installed ? "설치" : "Android 설정"
                         onClicked: !win.st.installed ? win.installWaydroid() : win.setup() }
@@ -113,6 +125,8 @@ Window {
 
             // actions
             RowLayout {
+                id: actionsRow
+                TPageIn { target: actionsRow; fromScale: 1 }
                 visible: win.st.initialized && win.job !== "init"
                 Layout.fillWidth: true; spacing: 8
                 SButton { kind: "accent"; icon: "g:bag"; text: win.st.fdroid ? "F-Droid" : "F-Droid 설치"; implicitHeight: 34; busy: win.job === "fdroid"; onClicked: win.st.fdroid ? (win.launching = "org.fdroid.fdroid", win.call("androidback.launch", ["org.fdroid.fdroid"], function() { win.launching = ""; win.load() })) : win.fdroid() }
@@ -123,6 +137,8 @@ Window {
             }
             // progress of F-Droid / .apk installs (the setup card shows its own)
             ColumnLayout {
+                id: jobBox
+                TPageIn { target: jobBox; fromScale: 1 }
                 visible: win.job === "apk" || win.job === "fdroid"
                 Layout.fillWidth: true; spacing: 4
                 SProgress { Layout.fillWidth: true; value: Math.max(0, win.frac); indeterminate: win.frac < 0 }
@@ -130,16 +146,29 @@ Window {
             }
             // Android costs memory only while an Android window is open
             RowLayout {
+                id: powerRow
+                TPageIn { target: powerRow; fromScale: 1 }
                 visible: win.st.initialized && win.job === ""
                 Layout.fillWidth: true; spacing: 10
-                SText { Layout.fillWidth: true; role: "sub"; font.pixelSize: 12; wrapMode: Text.Wrap
+                SText {
+                    id: powerText
+                    // 꺼짐 ↔ 켜짐: the new sentence is there at once and settles in (opacity + 6 px, swapMs)
+                    transform: Translate { id: powerShift; y: 0 }
+                    onTextChanged: if (Theme.motion > 0) powerIn.restart()
+                    ParallelAnimation {
+                        id: powerIn
+                        NumberAnimation { target: powerText; property: "opacity"; from: 0.35; to: 1; duration: Theme.swapMs; easing.type: Easing.OutCubic }
+                        NumberAnimation { target: powerShift; property: "y"; from: 6; to: 0; duration: Theme.swapMs; easing.type: Easing.OutCubic }
+                    }
+                    Layout.fillWidth: true; role: "sub"; font.pixelSize: 12; wrapMode: Text.Wrap
                     text: win.st.running ? "Android가 켜져 있습니다. 마지막 Android 창을 닫으면 자동으로 꺼집니다." : "Android는 꺼져 있고 메모리를 쓰지 않습니다. 앱을 열면 자동으로 켜집니다." }
                 SButton { visible: win.st.running; implicitHeight: 28; text: "지금 끄기"; onClicked: win.call("androidback.stop", [], function() { win.load() }) }
                 SToggle { checked: !!win.st.keepRunning; onToggled: function(on) { win.call("androidback.keep_running", [on], function() { win.load() }) } }
                 SText { text: "창을 닫아도 계속 켜 두기"; role: "sub"; font.pixelSize: 12 }
             }
             SHeader { visible: win.st.initialized; text: "내 앱" + (win.apps.length ? " (" + win.apps.filter(function(a) { return !a.system }).length + ")" : "") }
-            SText { visible: win.st.initialized && !win.loading && win.apps.length === 0; role: "sub"; font.pixelSize: 13
+            SText { id: noApps; TPageIn { target: noApps; fromScale: 1 }
+                visible: win.st.initialized && !win.loading && win.apps.length === 0; role: "sub"; font.pixelSize: 13
                 text: win.st.running ? "아직 설치한 앱이 없습니다. F-Droid에서 설치하거나 .apk 파일을 설치하세요." : "Android가 꺼져 있습니다. 앱을 열면 자동으로 시작됩니다." }
             SSpinner { visible: win.loading; size: 24; Layout.alignment: Qt.AlignHCenter }
             Flow {
@@ -148,9 +177,24 @@ Window {
                 Repeater {
                     model: win.apps
                     Rectangle {
+                        id: tile
                         width: 128; height: 120; radius: 10
                         color: ama.containsMouse ? Theme.cardHover : Theme.card
                         opacity: modelData.system ? 0.75 : 1
+                        // first list: the tiles rise in one after the other (opacity from 35 % + 8 px, staggerMs apart,
+                        // at most 12 steps); every tile is drawn from the first frame on
+                        transform: Translate { id: tileShift; y: 0 }
+                        Component.onCompleted: if (win.appsIn && Theme.motion > 0) tileIn.start()
+                        SequentialAnimation {
+                            id: tileIn
+                            PropertyAction { target: tile; property: "opacity"; value: 0.35 }
+                            PropertyAction { target: tileShift; property: "y"; value: 8 }
+                            PauseAnimation { duration: Math.min(index, 12) * Theme.staggerMs }
+                            ParallelAnimation {
+                                NumberAnimation { target: tile; property: "opacity"; to: modelData.system ? 0.75 : 1; duration: Theme.listMs; easing.type: Easing.OutCubic }
+                                NumberAnimation { target: tileShift; property: "y"; to: 0; duration: Theme.listMs; easing.type: Easing.OutCubic }
+                            }
+                        }
                         SAppIcon { anchors.horizontalCenter: parent.horizontalCenter; y: 16; size: 48; source: modelData.icon; fallback: "android" }
                         SText { anchors.horizontalCenter: parent.horizontalCenter; y: 74; width: parent.width - 16; horizontalAlignment: Text.AlignHCenter; text: modelData.name; font.pixelSize: 12 }
                         SText { visible: modelData.layout; anchors.horizontalCenter: parent.horizontalCenter; y: 92; text: "게임 컨트롤"; color: Theme.accent; font.pixelSize: 10 }
@@ -158,9 +202,10 @@ Window {
                                  sourceComponent: SSpinner { size: 14 } }      // built only while this app starts
                         MouseArea {
                             id: ama; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            activeFocusOnTab: true; onActiveFocusChanged: Theme.focusRing(parent, activeFocus); Keys.onPressed: (e) => Theme.keyClick(e, ama)
                             acceptedButtons: Qt.LeftButton | Qt.RightButton
                             onClicked: function(mouse) {
-                                if (mouse.button === Qt.RightButton) { amenu.popup(); return }
+                                if (mouse && mouse.button === Qt.RightButton) { amenu.popup(); return }      // mouse is null from the keyboard
                                 win.launching = modelData.pkg; win.call("androidback.launch", [modelData.pkg], function() { win.launching = ""; win.load() })
                             }
                         }

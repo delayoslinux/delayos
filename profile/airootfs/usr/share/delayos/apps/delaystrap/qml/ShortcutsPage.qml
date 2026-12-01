@@ -81,7 +81,8 @@ Page {
         var kind = ["game", "private", "instance"][gkind.currentIndex]
         app.call("dsback.add_game", [gname.text, place, kind, gcode.text, ginst.text], function(r) {
             if (!(r && r.ok)) { toast.show((r && r.error) || "확인하세요", "g:cross"); return }
-            if (desk) app.call("dsback.game_desktop", [r.uri, gname.text || "Roblox 게임"], function(d) { toast.show(d && d.ok ? "바탕화면에 만들었습니다" : "만들지 못했습니다", d && d.ok ? "g:check" : "g:cross") })
+            // the shortcut has the name 내 게임 shows (dsback picks one when the field was left empty)
+            if (desk) app.call("dsback.game_desktop", [r.uri, r.name || gname.text || "Roblox 게임"], function(d) { toast.show(d && d.ok ? "바탕화면에 만들었습니다" : "만들지 못했습니다", d && d.ok ? "g:check" : "g:cross") })
             else app.play(r.uri)
         })
     }

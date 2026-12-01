@@ -21,9 +21,11 @@ SPage {
         Layout.fillWidth: true; Layout.preferredHeight: 80; Layout.bottomMargin: 8; radius: Theme.rMd; color: Theme.card; border.width: 1; border.color: Theme.dark ? Qt.rgba(1, 1, 1, 0.035) : "#E6E7EB"
         RowLayout { anchors.fill: parent; anchors.margins: 18; spacing: 16
             Image { Layout.preferredWidth: 36; Layout.preferredHeight: 36; sourceSize: Qt.size(72, 72); source: win.navIcon("time") }
-            ColumnLayout { spacing: 2
+            ColumnLayout { id: clockInfo; spacing: 2; transform: Translate { id: clockShift }
                 SText { text: pg.st.now; font.pixelSize: 20; font.weight: Font.DemiBold }
                 SText { text: pg.st.timezone; role: "sub"; font.pixelSize: 12 } } }
+        // another zone: the new time fades up in place
+        SSwapIn { target: clockInfo; shift: clockShift; value: pg.st.timezone }
     }
 
     SHeader { text: "날짜 및 시간"; Layout.topMargin: 4 }
@@ -34,11 +36,16 @@ SPage {
     SRow {
         key: "tz"; icon: "globe"; title: "표준 시간대"
         SDropdown {
+            id: tzDd
             implicitWidth: 240
             model: pg.zones
             currentIndex: pg.zones.indexOf(pg.st.timezone)
             displayText: pg.st.timezone
-            onActivated: (i) => win.call("sb.timelang.set_timezone", [pg.zones[i]], pg.load)
+            // the clock card follows the answer (the backend gives the time in the new zone)
+            onActivated: (i) => win.call("sb.timelang.set_timezone", [pg.zones[i]], function(r) {
+                if (!r || r.error || r.ok !== true) { tzDd.sync(); win.toast("표준 시간대를 바꾸지 못했습니다", "g:cross") }
+                pg.load()
+            })
         }
     }
     SRow { icon: "view-calendar"; title: "날짜 및 시간 직접 설정"; chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_clock"]) }
@@ -56,7 +63,9 @@ SPage {
     SRow { icon: "g:lang"; title: "지역 형식"; subtitle: "날짜, 시간, 숫자 및 통화 표시 형식"; chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_regionandlang"]) }
 
     SHeader { text: "키보드"; property string key: "kbd"; function highlight() {} }
+    SListIn { repeater: layoutRep }
     Repeater {
+        id: layoutRep
         model: pg.st.layoutChoices
         SRow {
             icon: "input-keyboard"; title: modelData.label

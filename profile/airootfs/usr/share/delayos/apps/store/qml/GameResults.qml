@@ -10,11 +10,19 @@ Column {
     readonly property int count: res.length
     visible: count > 0
     spacing: 10
-    function load() {
+    // swap: another query's games fade up in place (swapMs); the refresh after a catalog reload does not move
+    function load(swap) {
         var q = query
-        win.call("storegames.search", [q], function(r) { if (q === gr.query) gr.res = Array.isArray(r) ? r : [] })
+        win.call("storegames.search", [q], function(r) {
+            if (q !== gr.query) return
+            var v = Array.isArray(r) ? r : []
+            if (win.same(v, gr.res)) return
+            gr.res = v
+            if (swap) resIn.play()
+        })
     }
-    onQueryChanged: load()
+    SAppear { id: resIn; target: gr }
+    onQueryChanged: load(true)
     Component.onCompleted: load()
     Connections { target: gstore; function onCatChanged() { gr.load() } }
     SText { text: "게임"; font.pixelSize: 17; font.weight: Font.DemiBold }

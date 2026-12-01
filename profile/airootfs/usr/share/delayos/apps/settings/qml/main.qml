@@ -224,7 +224,10 @@ Window {
                 width: 56; height: 56; radius: 28
                 color: Theme.dark ? "#2A2D35" : "#DADDE3"
                 SText { anchors.centerIn: parent; text: (win.me.name || "?").charAt(0).toUpperCase(); font.pixelSize: 21; font.weight: Font.DemiBold; color: Theme.dark ? "#C9CCD3" : Theme.text2; visible: !avatarImg.visible }
-                Image { id: avatarImg; anchors.fill: parent; source: win.me.avatar ? "file://" + win.me.avatar : ""; visible: status === Image.Ready; fillMode: Image.PreserveAspectCrop; sourceSize: Qt.size(112, 112) }
+                // the picture keeps its path when it is changed (~/.face.icon): the file's time in the URL makes
+                // Qt load the new one (it showed the old picture until restart); the new one fades in
+                Image { id: avatarImg; anchors.fill: parent; source: win.me.avatar ? "file://" + win.me.avatar + "?" + (win.me.avatarRev || 0) : ""; visible: status === Image.Ready; fillMode: Image.PreserveAspectCrop; sourceSize: Qt.size(112, 112); cache: false }
+                SSwapIn { target: avatarImg; value: win.me.avatarRev }
                 RoundCorners { visible: avatarImg.visible; r: 28; bg: Theme.windowBg }
             }
             Column {
@@ -240,7 +243,7 @@ Window {
             x: 13; y: 120
             width: 280
             placeholder: "설정 찾기"
-            onTextChanged: { results.model = Reg.search(text); results.currentIndex = -1 }
+            onQueryChanged: { results.model = Reg.search(query); results.currentIndex = -1 }
             onAccepted: if (results.count > 0) results.pick(Math.max(0, results.currentIndex))
             onEscaped: text = ""
             onKeyDown: results.currentIndex = Math.min(results.count - 1, results.currentIndex + 1)
@@ -328,7 +331,7 @@ Window {
     Rectangle {
         id: resultsBox
         z: 51
-        visible: search.text.length > 0
+        visible: search.query.length > 0
         // appears with a short fade and drop from the field (visible from the first frame)
         onVisibleChanged: if (visible) resultsIn.restart()
         transformOrigin: Item.Top
@@ -372,7 +375,7 @@ Window {
                     x: 48; anchors.verticalCenter: parent.verticalCenter
                     width: parent.width - 56
                     spacing: 1
-                    SText { width: parent.width; textFormat: Text.StyledText; text: Reg.mark(modelData.title, search.text, Theme.accentText); font.pixelSize: 13 }
+                    SText { width: parent.width; textFormat: Text.StyledText; text: Reg.mark(modelData.title, search.query, Theme.accentText); font.pixelSize: 13 }
                     SText { width: parent.width; role: "sub"; font.pixelSize: 12; text: modelData.crumb }
                 }
                 MouseArea { id: rma; anchors.fill: parent; hoverEnabled: true; onClicked: results.pick(index) }

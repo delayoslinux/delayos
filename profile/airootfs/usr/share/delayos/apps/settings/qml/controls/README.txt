@@ -11,3 +11,5 @@ made every show of a kept page cost 15 ms (it reloads when its visibility change
 SToggle / SDropdown / SSlider never write their bound property on input: the page keeps its binding,
 the control shows the new value until the page's state follows (sync() drops a refused change).
 Durations go through Theme.ms() when DelayUI has it (KDE animation speed, 0 = no motion).
+Motion helpers (opacity / translation only, Theme tokens, nothing when Theme.motion is 0): SListIn (rows of a
+Repeater that arrive after loading, only when the list was empty) and SSwapIn (content replaced in place).

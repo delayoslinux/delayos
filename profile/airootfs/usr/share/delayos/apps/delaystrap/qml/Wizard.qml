@@ -13,15 +13,21 @@ Item {
     function finish(page) { app.setUi("setupDone", true); app.wizard = false; app.page = page }
 
     Loader {
+        id: endL
         anchors { left: parent.left; right: parent.right; top: parent.top; bottom: bar.top }
         active: wz.step === 0 || wz.step === wz.last
         sourceComponent: wz.step === 0 ? welcome : done
     }
     Loader {
+        id: stepL
         anchors { left: parent.left; right: parent.right; top: parent.top; bottom: bar.top }
         active: wz.step > 0 && wz.step < wz.last
         source: active ? wz.steps[wz.step] : ""
     }
+    // 다음 / 뒤로: the next step is complete in the first frame and fades up from 35 % while it grows from 98.5 %
+    // (Theme.pageMs, like the launcher's page switch)
+    SAppear { id: stepIn; targets: [endL, stepL]; fromScale: 0.985; duration: Theme.pageMs }
+    onStepChanged: stepIn.play()
 
     Component {
         id: welcome
@@ -57,8 +63,8 @@ Item {
         Row {   // step dots
             anchors.centerIn: parent; spacing: 6
             Repeater { model: wz.steps.length
-                Rectangle { width: index === wz.step ? 18 : 6; height: 6; radius: 3; color: index === wz.step ? Theme.accent : Theme.sliderTrack
-                            Behavior on width { NumberAnimation { duration: 150 } } } }
+                // (no width animation: it moved the Row's layout on every frame; the step page itself has the motion)
+                Rectangle { width: index === wz.step ? 18 : 6; height: 6; radius: 3; color: index === wz.step ? Theme.accent : Theme.sliderTrack } }
         }
         SButton { anchors { left: parent.left; leftMargin: 24; verticalCenter: parent.verticalCenter }
                   text: "닫기"; implicitWidth: 92; implicitHeight: 34; onClicked: wz.step === wz.last ? wz.finish("home") : app.close() }

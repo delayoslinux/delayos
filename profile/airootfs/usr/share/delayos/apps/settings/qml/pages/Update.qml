@@ -85,8 +85,11 @@ SPage {
                 spacing: 16
                 Rectangle { width: 48; height: 48; radius: 24; color: Theme.dark ? Qt.tint(Theme.card, Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.14)) : Qt.tint("#FFFFFF", Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.10))
                     Image { anchors.centerIn: parent; width: 26; height: 26; sourceSize: Qt.size(52, 52); source: win.navIcon("update") } }
-                ColumnLayout { spacing: 2; Layout.fillWidth: true
+                ColumnLayout { id: updInfo; spacing: 2; Layout.fillWidth: true; transform: Translate { id: updShift }
+                    // checking -> result -> installing: the card's text fades up in place
+                    SSwapIn { target: updInfo; shift: updShift; value: updTitle.text }
                     SText {
+                        id: updTitle
                         font.pixelSize: 17; font.weight: Font.DemiBold
                         text: pg.phase !== "" ? (pg.phase === "pacman" ? "시스템 업데이트 설치 중" : "앱 업데이트 설치 중")
                             : pg.checking ? "업데이트 확인 중…"
@@ -135,7 +138,9 @@ SPage {
         SButton { text: "드라이버 앱 열기"; kind: "link"; onClicked: sys.detach(["delay-drivers"]) }
     }
     SSpinner { visible: pg.drvLoading; size: 22; Layout.alignment: Qt.AlignHCenter }
+    SListIn { repeater: drvRep }
     Repeater {
+        id: drvRep
         model: pg.drv
         SRow {
             icon: modelData.icon

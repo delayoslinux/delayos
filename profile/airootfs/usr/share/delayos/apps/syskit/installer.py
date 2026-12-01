@@ -22,7 +22,7 @@ import re
 import threading
 import time
 
-from PySide6.QtCore import QObject, Signal, Slot, Property, QProcess, Qt
+from PySide6.QtCore import QObject, Signal, Slot, Property, QProcess, QProcessEnvironment, Qt
 
 from syskit import HELPER
 
@@ -40,6 +40,9 @@ MSG_SPACE = "저장 공간이 부족합니다. 파일을 정리한 뒤 다시 �
 MSG_LOCK = "다른 설치나 업데이트가 진행 중입니다. 끝난 뒤 다시 시도하세요."
 MSG_AUTH = "인증을 취소했어요"
 MSG_START = "설치 프로그램을 시작하지 못했습니다."
+# Jobs that have ended in this process. storeback.installed_set() shares a list only between queries
+# of the same count, so the refresh after an install or removal never gets the list from before it.
+JOBS_DONE = 0
 
 _RE_SPACE = re.compile(r"no space left|not enough (free )?(disk )?space|insufficient space|partition \S+ too full|disk quota exceeded")
 _RE_NET = re.compile(r"could ?n[o']t resolve|could ?n[o']t connect|connection (refused|timed out|reset)|timed out|"
@@ -159,6 +162,8 @@ class Installer(QObject):
             self._emit(key, frac, text)
 
     def _done(self, key, ok, msg=""):
+        global JOBS_DONE
+        JOBS_DONE += 1          # before finished(): the refresh it starts must not get a list read before the job ended
         self._state.pop(key, None)
         self._cur = None
         self.finished.emit(key, ok, msg)
@@ -198,6 +203,13 @@ class Installer(QObject):
     def _run(self, key, argv):
         p = QProcess(self)
         p.setProcessChannelMode(QProcess.MergedChannels)
+        if argv[0] == "flatpak":
+            # the output is read by its English words (explain(): network, disk, lock; "downloading"): a Korean
+            # flatpak answered in Korean and every failure ended as its bare last line. (pkexec resets the
+            # environment; delay-sys-helper sets its own locale.)
+            env = QProcessEnvironment.systemEnvironment()
+            env.insert("LC_ALL", "C")
+            p.setProcessEnvironment(env)
         self._proc = p
         buf = {"b": b"", "last": "", "tail": []}
 

@@ -19,7 +19,9 @@ Flickable {
     clip: true
     boundsBehavior: Flickable.StopAtBounds
     C.ScrollBar.vertical: C.ScrollBar { contentItem: Rectangle { implicitWidth: 4; radius: 2; color: Qt.rgba(0.5,0.5,0.5,0.4) } }
-    function load() { loading = true; var id = appId; win.call("storeback.details", [id], function(r) { if (id !== page.appId) return; page.loading = false; page.a = (r && !r.error) ? r : null }) }
+    function load() { loading = true; var id = appId; win.call("storeback.details", [id], function(r) { if (id !== page.appId) return; page.loading = false; page.a = (r && !r.error) ? r : null; if (page.a) appIn.play() }) }
+    // the app's parts arrive together after the spinner: they fade up from 35 % and settle from 99 % (swapMs)
+    SAppear { id: appIn; targets: [head, shots, descBox, infoGrid]; fromScale: 0.99 }
     Component.onCompleted: load()
     // The Store keeps this page once built (KeptPage in main.qml). A hidden page that gets another app starts
     // empty, as a new page would; shown again for the same app it starts at the top and refreshes quietly.
@@ -40,6 +42,7 @@ Flickable {
         SText { visible: !page.loading && !page.a; text: "이 앱을 찾지 못했습니다."; role: "sub"; font.pixelSize: 14 }
 
         RowLayout {
+            id: head
             visible: !!page.a
             width: parent.width
             spacing: 20
@@ -95,12 +98,14 @@ Flickable {
         }
         // description
         Rectangle {
+            id: descBox
             visible: !!page.a && page.a.desc !== ""
             width: parent.width; height: descTxt.implicitHeight + 36; radius: Theme.rMd; color: Theme.card
             SText { id: descTxt; x: 18; y: 18; width: parent.width - 36; text: page.a ? page.a.desc : ""; font.pixelSize: 13; wrapMode: Text.Wrap; elide: Text.ElideNone; lineHeight: 1.25 }
         }
         // info
         Grid {
+            id: infoGrid
             visible: !!page.a
             columns: 4; columnSpacing: 12; rowSpacing: 12
             width: parent.width

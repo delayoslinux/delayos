@@ -42,7 +42,9 @@ SPage {
 
     SHeader { text: "게임" }
     SText { visible: !pg.gcs.games || pg.gcs.games.length === 0; text: "아직 컨트롤을 만든 게임이 없습니다."; role: "sub" }
+    SListIn { repeater: gameRep }
     Repeater {
+        id: gameRep
         model: pg.gcs.games || []
         SRow {
             icon: "g:gamepad"; iconColor: Theme.accentText

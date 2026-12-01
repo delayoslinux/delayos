@@ -65,11 +65,94 @@ def scan(seconds=8):
     return state()
 
 
+_ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|[\x01\x02]")
+# what bluetoothctl's agent prints when the device wants a code typed or confirmed
+_ASKS = ("enter pin code", "enter passkey", "confirm passkey", "passkey:", "pin code:")
+
+
+def _pair(mac, timeout=25):
+    """Pair `mac` with an agent. The one-shot `bluetoothctl pair MAC` runs without one (bluetoothctl only
+    registers its agent in interactive mode), so every device that has to ask something while pairing failed
+    ("No agent" / AuthenticationFailed) and the page only said 연결하지 못했습니다.
+    Here bluetoothctl reads its commands from stdin with a NoInputNoOutput agent as the default agent: what
+    pairs without a code ("Just Works": headsets, mice, game pads, most keyboards) goes through; a device
+    that wants a PIN or passkey typed or confirmed is answered "pin" and the attempt is dropped (no code is
+    guessed, and no code ever goes on a command line). Returns "ok", "pin" or "fail"."""
+    import select
+    import subprocess
+    import time
+    try:
+        p = subprocess.Popen(["bluetoothctl", "--agent", "NoInputNoOutput"], stdin=subprocess.PIPE,
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=dict(os.environ, LC_ALL="C"))
+    except OSError:
+        return "fail"
+    buf = [""]
+
+    def send(line):
+        try:
+            p.stdin.write((line + "\n").encode())
+            p.stdin.flush()
+            return True
+        except OSError:
+            return False
+
+    def wait(pats, secs):
+        """Read until one of `pats` (lower case) is in the output: that text is used up and returned.
+        "" at the deadline or when bluetoothctl ends."""
+        end = time.monotonic() + secs
+        while True:
+            low = buf[0].lower()
+            hits = [(low.find(x), x) for x in pats if x in low]
+            if hits:
+                at, x = min(hits)
+                buf[0] = buf[0][at + len(x):]
+                return x
+            left = end - time.monotonic()
+            if left <= 0:
+                return ""
+            r, _, _ = select.select([p.stdout], [], [], min(left, 0.5))
+            if r:
+                chunk = os.read(p.stdout.fileno(), 4096)
+                if not chunk:
+                    return ""
+                buf[0] += _ANSI.sub("", chunk.decode("utf-8", "replace"))
+
+    res = "fail"
+    try:
+        # (an agent registered by --agent answers "already registered" here; both ways it becomes the default)
+        send("agent NoInputNoOutput")
+        send("default-agent")
+        wait(["default agent request successful", "no agent is registered", "failed to request default agent"], 5)
+        if not send("pair " + mac):
+            return "fail"
+        end = time.monotonic() + timeout
+        ok_pats = ["pairing successful", "alreadyexists", "device %s paired: yes" % mac.lower()]
+        while True:
+            hit = wait(ok_pats + ["failed to pair", "not available", "authorize service"] + list(_ASKS),
+                       end - time.monotonic())
+            if hit == "authorize service":
+                send("yes")              # a service of the device the user is pairing with right now
+                continue
+            res = "ok" if hit in ok_pats else "pin" if hit in _ASKS else "fail"
+            break
+    finally:
+        # ended, not "quit": with a code prompt open, "quit" would be sent to the device as the code
+        try:
+            p.terminate()
+            p.wait(3)
+        except Exception:
+            p.kill()
+    return res
+
+
 def connect(mac):
     i = _info(mac)
     if not i["paired"]:
-        sh(["bluetoothctl", "--timeout", "15", "pair", mac], 20)
-        sh(["bluetoothctl", "trust", mac], 5)
+        r = _pair(mac)
+        if r == "pin":
+            return {"ok": False, "pin": True}
+        if r == "ok":
+            sh(["bluetoothctl", "trust", mac], 5)
     rc, o = sh(["bluetoothctl", "--timeout", "15", "connect", mac], 20)
     return {"ok": "successful" in o.lower() or _info(mac)["connected"]}
 

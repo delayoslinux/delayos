@@ -51,6 +51,9 @@ Item {
     }
     function enter(dir) {
         enterDir = dir
+        pageIn.stop()
+        // no motion (게이밍 / 최소, KDE "즉시"): the page is complete in its first frame, no 35 % frame
+        if (Theme.motion <= 0) { rise.x = 0; rise.y = 0; page.opacity = 1; return }
         rise.x = dir * 22; rise.y = dir === 0 ? 10 : 0; page.opacity = 0.35
         pageIn.restart()
     }
@@ -111,8 +114,8 @@ Item {
     }
     ParallelAnimation {
         id: pageIn
-        NumberAnimation { target: page; property: "opacity"; to: 1; duration: (Theme.ms ? Theme.ms(150) : 150); easing.type: Easing.OutCubic }
-        NumberAnimation { target: rise; property: "x"; to: 0; duration: (Theme.ms ? Theme.ms(180) : 180); easing.type: Easing.OutCubic }
-        NumberAnimation { target: rise; property: "y"; to: 0; duration: (Theme.ms ? Theme.ms(160) : 160); easing.type: Easing.OutCubic }
+        NumberAnimation { target: page; property: "opacity"; to: 1; duration: Theme.swapMs; easing.type: Easing.OutCubic }
+        NumberAnimation { target: rise; property: "x"; to: 0; duration: Theme.pageMs; easing.type: Easing.OutCubic }
+        NumberAnimation { target: rise; property: "y"; to: 0; duration: Theme.pageMs; easing.type: Easing.OutCubic }
     }
 }

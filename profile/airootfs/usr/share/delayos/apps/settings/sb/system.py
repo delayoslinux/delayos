@@ -2,7 +2,7 @@
 import os
 import re
 import shutil
-from syskit import sh, out, kread, kwrite
+from syskit import sh, out, kread, kwrite, parallel
 
 
 def _read(p, d=""):
@@ -160,14 +160,18 @@ def storage():
             return int(o.split()[0])
         except Exception:
             return 0
-    cats = [
-        {"key": "cache", "name": "임시 파일", "bytes": du(home + "/.cache")},
-        {"key": "trash", "name": "휴지통", "bytes": du(home + "/.local/share/Trash")},
-        {"key": "pkg", "name": "패키지 캐시", "bytes": du("/var/cache/pacman/pkg")},
-        {"key": "flatpak", "name": "Flatpak 앱", "bytes": du("/var/lib/flatpak")},
-        {"key": "docs", "name": "문서 및 사진", "bytes": sum(du(os.path.join(home, d)) for d in ("Documents", "Pictures", "문서", "사진"))},
-        {"key": "games", "name": "게임", "bytes": du(home + "/.local/share/Steam") + du(home + "/Games")},
-    ]
+    # nine folders, one du each, side by side: one after the other the page waited for the sum (the
+    # Steam library and the package cache alone take seconds on a cold disk), now for the slowest.
+    # A folder that does not exist is skipped without a process.
+    groups = [("cache", "임시 파일", [home + "/.cache"]),
+              ("trash", "휴지통", [home + "/.local/share/Trash"]),
+              ("pkg", "패키지 캐시", ["/var/cache/pacman/pkg"]),
+              ("flatpak", "Flatpak 앱", ["/var/lib/flatpak"]),
+              ("docs", "문서 및 사진", [os.path.join(home, d) for d in ("Documents", "Pictures", "문서", "사진")]),
+              ("games", "게임", [home + "/.local/share/Steam", home + "/Games"])]
+    paths = [p for _, _, ps in groups for p in ps if os.path.isdir(p)]
+    size = dict(zip(paths, parallel(*[(lambda p=p: du(p)) for p in paths])))
+    cats = [{"key": k, "name": n, "bytes": sum(size.get(p, 0) for p in ps)} for k, n, ps in groups]
     for c in cats:
         c["size"] = _human(c["bytes"])
     return {"drives": drives, "cats": cats}
@@ -233,18 +237,21 @@ def set_profile(p):
 
 
 def set_timeout(kind, seconds):
+    # ok only when every write went through: the page goes back to the value in the file otherwise (it
+    # answered ok always, and the list kept showing a time that was never saved)
     seconds = int(seconds)
+    ok = True
     for prof in ("AC", "Battery", "LowBattery"):
         if kind == "screen":
-            kwrite("powerdevilrc", [prof, "Display"], "TurnOffDisplayWhenIdle", "true" if seconds > 0 else "false")
+            ok &= kwrite("powerdevilrc", [prof, "Display"], "TurnOffDisplayWhenIdle", "true" if seconds > 0 else "false")
             if seconds > 0:
-                kwrite("powerdevilrc", [prof, "Display"], "TurnOffDisplayIdleTimeoutSec", seconds)
+                ok &= kwrite("powerdevilrc", [prof, "Display"], "TurnOffDisplayIdleTimeoutSec", seconds)
         else:
-            kwrite("powerdevilrc", [prof, "SuspendAndShutdown"], "AutoSuspendAction", 1 if seconds > 0 else 0)
+            ok &= kwrite("powerdevilrc", [prof, "SuspendAndShutdown"], "AutoSuspendAction", 1 if seconds > 0 else 0)
             if seconds > 0:
-                kwrite("powerdevilrc", [prof, "SuspendAndShutdown"], "AutoSuspendIdleTimeoutSec", seconds)
+                ok &= kwrite("powerdevilrc", [prof, "SuspendAndShutdown"], "AutoSuspendIdleTimeoutSec", seconds)
     sh(["qdbus6", "org.kde.Solid.PowerManagement", "/org/kde/Solid/PowerManagement", "refreshStatus"])
-    return {"ok": True}
+    return {"ok": bool(ok)}
 
 
 # ---- notifications ------------------------------------------------------------

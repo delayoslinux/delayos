@@ -193,13 +193,13 @@ SPage {
             implicitHeight: oc.implicitHeight + 28
             radius: Theme.rSm; color: Theme.card; border.width: 1; border.color: Theme.dark ? Qt.rgba(1, 1, 1, 0.035) : "#E6E7EB"
             // comes in with a short fade and rise; new lines scroll up smoothly
-            opacity: 0.4
-            transform: Translate { id: cardRise; y: 8 }
-            Component.onCompleted: cardIn.start()
+            // (set before its first frame; no motion: complete in the first frame)
+            transform: Translate { id: cardRise }
+            Component.onCompleted: if (Theme.motion > 0) { card.opacity = 0.4; cardRise.y = 8; cardIn.start() }
             ParallelAnimation {
                 id: cardIn
-                NumberAnimation { target: card; property: "opacity"; to: 1; duration: (Theme.ms ? Theme.ms(160) : 160); easing.type: Easing.OutCubic }
-                NumberAnimation { target: cardRise; property: "y"; to: 0; duration: (Theme.ms ? Theme.ms(180) : 180); easing.type: Easing.OutCubic }
+                NumberAnimation { target: card; property: "opacity"; to: 1; duration: Theme.listMs; easing.type: Easing.OutCubic }
+                NumberAnimation { target: cardRise; property: "y"; to: 0; duration: Theme.pageMs; easing.type: Easing.OutCubic }
             }
             ColumnLayout {
                 id: oc

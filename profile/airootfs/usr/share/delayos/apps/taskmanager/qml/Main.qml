@@ -50,7 +50,7 @@ TWindow {
             iconName: "search"
             clearable: true
             placeholderText: "이름 또는 PID를 입력하여 검색"
-            onTextChanged: backend.setFilter(text)
+            onDisplayTextChanged: backend.setFilter(displayText)     // with the syllable being composed
             Keys.onEscapePressed: text = ""
         }
     }

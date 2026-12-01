@@ -139,7 +139,9 @@ SPage {
         visible: !pg.loading && !!pg.st.enabled && pg.st.snapshots.length === 0
         icon: "dialog-information"; title: "아직 스냅샷이 없습니다"; subtitle: "다음 업데이트 전이나 내일 자동으로 만들어집니다"
     }
+    SListIn { repeater: snapRep }
     Repeater {
+        id: snapRep
         model: pg.st.enabled ? pg.st.snapshots : []
         SRow {
             icon: modelData.kind === "timeline" ? "view-refresh" : modelData.kind.indexOf("pacman") === 0 ? "g:package" : "g:check"
