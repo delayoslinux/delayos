@@ -11,7 +11,8 @@
 # logind's SessionRemoved signal (busctl monitor, filtered by the bus, so only that signal arrives) and
 # looks again only then (docs/system-optimization.md, chapter 14; before: a check every 5 s, 0.2
 # wake-ups per second). On the login screen itself every 5 s a kill -0 on the greeter's PID with bash's
-# loadable sleep, no new process; pgrep/loginctl only run when that PID is gone. Without the monitor
+# loadable sleep, no new process; pgrep/loginctl only run when that PID is gone. Once a minute the
+# session's leader is looked at without the signal too (session_end has the reason). Without the monitor
 # (no busctl, the bus restarted) the 5 s check is used everywhere, as before.
 set -u
 export LC_ALL=C
@@ -37,17 +38,28 @@ session() { # leader PID of a user session on seat0 (SDDM's helper for that sess
   [[ -n $spid ]]
 }
 # logind's "a session ended" signal, started before the first look so that none is missed
-MON_PID=""
+MPID="" MFD=""
 if command -v busctl >/dev/null; then
   coproc MON { exec busctl --system monitor --match="type='signal',sender='org.freedesktop.login1',path='/org/freedesktop/login1',interface='org.freedesktop.login1.Manager',member='SessionRemoved'" 2>/dev/null; }
+  # own copies of the PID and the pipe: bash unsets MON and MON_PID (and closes MON's pipe) the moment the
+  # monitor has ended (the bus restarted), and with "set -u" the next look at them ended this script
+  MPID=${MON_PID:-}; [[ -n $MPID ]] && exec {MFD}<&"${MON[0]}"
 fi
 session_end() { # block until a session ended (or the monitor is gone: then the old 5 s check)
-  local l
-  if [[ -n $MON_PID ]] && kill -0 "$MON_PID" 2>/dev/null && read -r l <&"${MON[0]}"; then
-    while read -r -t 0.2 l <&"${MON[0]}"; do :; done     # the rest of that message
-  else
-    MON_PID=""; sleep 5
+  # -t 60: SessionRemoved only comes when the last process of the session is gone. A program that outlives
+  # the logout (tmux, a game that hangs) keeps the session "closing" for as long as it runs, the signal never
+  # came and a login screen that did not come back was not noticed. So the leader is looked at once a minute
+  # as well (a builtin kill -0, no process).
+  local l rc
+  if [[ -n $MPID && -n $MFD ]] && kill -0 "$MPID" 2>/dev/null; then
+    read -r -t 60 l <&"$MFD"; rc=$?
+    if (( rc == 0 )); then
+      while read -r -t 0.2 l <&"$MFD"; do :; done     # the rest of that message
+      return 0
+    fi
+    (( rc > 128 )) && return 0                             # a minute went by: the caller looks at the leader
   fi
+  MPID=""; sleep 5
 }
 while :; do
   if [[ -n $spid ]]; then
