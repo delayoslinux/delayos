@@ -13,9 +13,19 @@ Item {
     // keyboard: Tab / ↑ ↓ reach it, Space / Enter / ← → switch it
     activeFocusOnTab: true
     onActiveFocusChanged: Theme.focusRing(track, activeFocus)
-    function flip() { root.checked = !root.checked; root.toggled(root.checked) }
+    // A click never writes `checked`: the page binds it to the real state (checked: !!cfg.x), and an
+    // assignment would end that binding for good (the switch then no longer followed a preset, a profile
+    // import, or a write that failed). `on` shows the pick until `checked` changes; a pick the page did
+    // not take (write refused, dialog cancelled) goes back by itself. A switch without a binding sets
+    // `checked` in its onToggled.
+    property var _pend: undefined
+    readonly property bool on: _pend !== undefined ? _pend : checked
+    function sync() { _pend = undefined }
+    onCheckedChanged: _pend = undefined
+    Timer { id: pendT; interval: 2500; onTriggered: root._pend = undefined }
+    function flip() { var v = !root.on; root._pend = v; pendT.restart(); root.toggled(v) }
     Keys.onPressed: (e) => {
-        if (Theme.isActivate(e) || (e.key === Qt.Key_Left && root.checked) || (e.key === Qt.Key_Right && !root.checked)) { root.flip(); e.accepted = true }
+        if (Theme.isActivate(e) || (e.key === Qt.Key_Left && root.on) || (e.key === Qt.Key_Right && !root.on)) { root.flip(); e.accepted = true }
         else if (e.key === Qt.Key_Up || e.key === Qt.Key_Down) { Theme.focusStep(root, e.key === Qt.Key_Down); e.accepted = true }
     }
 
@@ -25,7 +35,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         anchors.right: track.left
         anchors.rightMargin: 10
-        text: root.checked ? "켬" : "끔"
+        text: root.on ? "켬" : "끔"
         font.pixelSize: 12
     }
     Rectangle {
@@ -39,14 +49,14 @@ Item {
         // the accent fill fades in over the outlined track (opacity), the thumb slides with a light spring
         Rectangle {
             anchors.fill: parent; radius: height / 2; color: Theme.accent
-            opacity: root.checked ? 1 : 0
+            opacity: root.on ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Theme.toggleMs; easing.type: Easing.OutCubic } }
         }
         Rectangle {
             width: 14; height: 14; radius: 7
             y: 3
-            x: root.checked ? 23 : 3
-            color: root.checked ? "#FFFFFF" : Theme.text2
+            x: root.on ? 23 : 3
+            color: root.on ? "#FFFFFF" : Theme.text2
             Behavior on x { NumberAnimation { duration: Theme.toggleMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSpring } }
         }
     }

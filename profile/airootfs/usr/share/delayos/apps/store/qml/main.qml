@@ -377,7 +377,9 @@ Window {
             function load() {
                 loading = true; shown = 40
                 var c = win.category
-                win.call("storeback.category", [c], function(r) { bp.loading = false; bp.loaded = c; if (r && r.apps && !win.same(r.apps, bp.apps)) bp.apps = r.apps })
+                win.call("storeback.category", [c], function(r) {
+                    if (c !== win.category) return      // an older answer (게임, then quickly 오피스): the newer call fills the page
+                    bp.loading = false; bp.loaded = c; if (r && r.apps && !win.same(r.apps, bp.apps)) bp.apps = r.apps })
             }
             function reshow() {
                 contentY = 0; shown = 40
@@ -426,11 +428,15 @@ Window {
             id: ip
             property var apps: []
             property var upd: []
+            property string updState: "checking"      // checking | ok | failed (offline: not "all up to date")
             property bool loading: true
             function load(quiet) {
                 if (!quiet) loading = true
                 win.call("storeback.installed_apps", [], function(r) { ip.loading = false; if (Array.isArray(r) && !win.same(r, ip.apps)) ip.apps = r })
-                win.call("storeback.updates", [], function(r) { if (Array.isArray(r) && !win.same(r, ip.upd)) ip.upd = r })
+                ip.updState = "checking"
+                win.call("storeback.updates", [], function(r) {
+                    ip.updState = Array.isArray(r) ? "ok" : "failed"
+                    if (Array.isArray(r) && !win.same(r, ip.upd)) ip.upd = r })
             }
             function reshow() { contentY = 0; load(true) }
             Component.onCompleted: load()
@@ -441,7 +447,7 @@ Window {
                     visible: ip.upd.length > 0; kind: "accent"; icon: "view-refresh"; text: "모두 업데이트 (" + ip.upd.length + ")"
                     busy: store.jobs["__update__"] !== undefined; onClicked: { var j = Object.assign({}, store.jobs); j["__update__"] = { frac: 0, text: "" }; store.jobs = j; installer.updateAll() } }
             }
-            SText { text: ip.loading ? "불러오는 중…" : ip.upd.length ? "업데이트 " + ip.upd.length + "개를 사용할 수 있습니다" : "모든 앱이 최신 상태입니다"; role: "sub"; font.pixelSize: 13 }
+            SText { text: ip.loading ? "불러오는 중…" : ip.upd.length ? "업데이트 " + ip.upd.length + "개를 사용할 수 있습니다" : ip.updState === "checking" ? "업데이트를 확인하는 중…" : ip.updState === "failed" ? "업데이트를 확인하지 못했습니다. 인터넷 연결을 확인하세요." : "모든 앱이 최신 상태입니다"; role: "sub"; font.pixelSize: 13 }
             Repeater {
                 model: ip.apps
                 Rectangle {

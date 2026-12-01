@@ -184,7 +184,8 @@ class Installer(QObject):
             return
         if source == "flathub":
             argv = {"install": ["flatpak", "install", "-y", "--noninteractive", "--system", "flathub", pkg],
-                    "remove": ["flatpak", "uninstall", "-y", "--noninteractive", "--system", pkg],
+                    # (no --system: an app installed for this user only is found as well)
+                    "remove": ["flatpak", "uninstall", "-y", "--noninteractive", pkg],
                     "update": ["flatpak", "update", "-y", "--noninteractive"]}[kind]
         elif source == "edition":
             argv = ["pkexec", HELPER, "edition-full"]

@@ -14,19 +14,29 @@ Item {
     implicitWidth: 150
     implicitHeight: 20
     opacity: enabled ? 1 : 0.45
-    readonly property real pos: to > from ? Math.max(0, Math.min(1, (value - from) / (to - from))) : 0
+    // Moving the knob never writes `value` (that would end the page's binding to the real state): `shown`
+    // is the knob's place while it is moved and until `value` follows; a value the page did not take
+    // (write failed, "자동" pressed meanwhile) goes back by itself. A slider without a binding sets `value`
+    // in its onMoved / onCommitted.
+    property var _pend: undefined
+    readonly property real shown: _pend !== undefined ? _pend : value
+    function sync() { _pend = undefined }
+    onValueChanged: if (!ma.pressed) _pend = undefined
+    Timer { id: pendT; interval: 2500; onTriggered: if (!ma.pressed) root._pend = undefined }
+    function put(v) { root._pend = v; pendT.restart() }
+    readonly property real pos: to > from ? Math.max(0, Math.min(1, (shown - from) / (to - from))) : 0
     // keyboard: Tab / ↑ ↓ reach it, ← → a step (5 % without a step size), Home / End
     activeFocusOnTab: true
     readonly property real focusRadius: 10
     onActiveFocusChanged: Theme.focusRing(root, activeFocus)
     Keys.onPressed: (e) => {
-        var st = root.stepSize > 0 ? root.stepSize : (root.to - root.from) / 20, k = e.key, v = root.value
+        var st = root.stepSize > 0 ? root.stepSize : (root.to - root.from) / 20, k = e.key, v = root.shown
         if (k === Qt.Key_Left || k === Qt.Key_Right) v = Math.max(root.from, Math.min(root.to, v + (k === Qt.Key_Right ? st : -st)))
         else if (k === Qt.Key_Home || k === Qt.Key_End) v = k === Qt.Key_End ? root.to : root.from
         else if (k === Qt.Key_Up || k === Qt.Key_Down) { Theme.focusStep(root, k === Qt.Key_Down); e.accepted = true; return }
         else return
         e.accepted = true
-        root.value = v; root.moved(v); root.committed(v)
+        root.put(v); root.moved(v); root.committed(v)
     }
     Rectangle {
         anchors.verticalCenter: parent.verticalCenter
@@ -53,16 +63,16 @@ Item {
             var p = Math.max(0, Math.min(1, (mx - 6) / (root.width - 12)))
             var v = root.from + p * (root.to - root.from)
             if (root.stepSize > 0) v = Math.round(v / root.stepSize) * root.stepSize
-            root.value = v
+            root.put(v)
             if (root.live) root.moved(v)
         }
         onPressed: (m) => upd(m.x - 4)
         onPositionChanged: (m) => { if (pressed) upd(m.x - 4) }
-        onReleased: root.committed(root.value)
+        onReleased: { pendT.restart(); root.committed(root.shown) }
         onWheel: (w) => {
             var st = root.stepSize > 0 ? root.stepSize : (root.to - root.from) / 20
-            root.value = Math.max(root.from, Math.min(root.to, root.value + (w.angleDelta.y > 0 ? st : -st)))
-            root.moved(root.value); root.committed(root.value)
+            root.put(Math.max(root.from, Math.min(root.to, root.shown + (w.angleDelta.y > 0 ? st : -st))))
+            root.moved(root.shown); root.committed(root.shown)
         }
     }
 }

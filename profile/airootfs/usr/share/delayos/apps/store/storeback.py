@@ -502,8 +502,13 @@ def installed_apps():
 
 
 def updates():
+    # A list that could not be fetched (offline, Flathub not answering) is not "no updates": 설치됨 said
+    # "모든 앱이 최신 상태입니다" then. {"error": ...} instead; the page says that the check failed.
+    rc, o = sh(["flatpak", "remote-ls", "--updates", "--app", "--columns=application,version"], 120)
+    if rc != 0:
+        return {"error": "offline"}
     res = []
-    for l in out(["flatpak", "remote-ls", "--updates", "--app", "--columns=application,version"], 120).splitlines():
+    for l in o.splitlines():
         p = l.split("\t")
         if p and p[0]:
             a = _get(p[0])

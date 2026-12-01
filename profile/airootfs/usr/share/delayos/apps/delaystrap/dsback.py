@@ -867,6 +867,15 @@ def import_profile(path):
             return {"ok": False, "error": "DelayOS 로블록스 설정 파일이 아닙니다"}
     except (OSError, ValueError) as e:
         return {"ok": False, "error": str(e)}
+    # The Sober part first: it is the one that can fail (the config on disk is not valid JSON), and the
+    # rest was already written then.
+    if isinstance(doc.get("sober"), dict):
+        def f(cfg):
+            cfg.clear()
+            cfg.update(doc["sober"])
+        r = _modify(f)
+        if not r["ok"]:
+            return r
     if isinstance(doc.get("opts"), dict):
         o = read_opts()
         o.update({k: str(v) for k, v in doc["opts"].items() if k in OPT_DEFAULTS})
@@ -877,16 +886,10 @@ def import_profile(path):
                 ui_set(k, v)
     if isinstance(doc.get("games"), list):
         _save_games([g for g in doc["games"] if isinstance(g, dict) and str(g.get("uri", "")).startswith("roblox://")])
-    if isinstance(doc.get("integrations"), list):
-        set_integrations(doc["integrations"])
-    if isinstance(doc.get("sober"), dict):
-        def f(cfg):
-            cfg.clear()
-            cfg.update(doc["sober"])
-        r = _modify(f)
-        if not r["ok"]:
-            return r
-    return {"ok": True}
+    # "함께 실행" lines are shell commands that run at every start of Roblox. A settings file from somebody
+    # else must not install them unseen: they are not imported; the page says how many were left out.
+    skipped = len([l for l in doc["integrations"] if str(l).strip()]) if isinstance(doc.get("integrations"), list) else 0
+    return {"ok": True, "skippedCommands": skipped}
 
 
 def news():

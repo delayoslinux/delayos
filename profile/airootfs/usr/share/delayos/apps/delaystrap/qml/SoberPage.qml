@@ -97,7 +97,7 @@ Page {
 
     SHeader { text: "설정 파일" }
     SRow { icon: "g:swap"; title: "백업에서 되돌리기"; subtitle: "마지막으로 바꾸기 전의 config.json으로 돌아갑니다"; enabled: !!app.st.hasBackup
-        SButton { text: "되돌리기"; onClicked: app.call("dsback.restore_backup", [], function(r) { toast.show(r && r.ok ? "되돌렸습니다" : ((r && r.error) || "실패"), r && r.ok ? "g:check" : "g:cross"); app.load() }) } }
+        SButton { text: "되돌리기"; onClicked: app.call("dsback.restore_backup", [], function(r) { toast.show(r && r.ok ? "되돌렸습니다" : ((r && r.error) || "완료하지 못했습니다"), r && r.ok ? "g:check" : "g:cross"); app.load() }) } }
     SRow { icon: "g:cross"; title: "설정 초기화"; subtitle: "Sober 기본값으로 되돌립니다. 지금 파일은 config.json.delayos-bak으로 남습니다."
         SButton { kind: "danger"; text: "초기화"; onClicked: resetDlg.open() } }
     SRow { icon: "g:hdd"; title: "설정 파일 위치"; subtitle: app.st.cfgPath || ""
@@ -112,9 +112,11 @@ Page {
             SButton { text: "가져오기"; onClicked: importDlg.open() } } }
     SRow { icon: "g:swap"; title: "처음 설정 다시 하기"; chevron: true; onClicked: { app.setUi("setupDone", false); app.wizard = true } }
     FileDialog { id: exportDlg; title: "설정 내보내기"; fileMode: FileDialog.SaveFile; defaultSuffix: "json"; nameFilters: ["DelayStrap 설정 (*.json)"]
-        onAccepted: app.call("dsback.export_profile", [decodeURIComponent(selectedFile.toString().replace("file://", ""))], function(r) { toast.show(r && r.ok ? "내보냈습니다" : "실패", r && r.ok ? "g:check" : "g:cross") }) }
+        onAccepted: app.call("dsback.export_profile", [decodeURIComponent(selectedFile.toString().replace("file://", ""))], function(r) { toast.show(r && r.ok ? "내보냈습니다" : "완료하지 못했습니다", r && r.ok ? "g:check" : "g:cross") }) }
     FileDialog { id: importDlg; title: "설정 가져오기"; nameFilters: ["DelayStrap 설정 (*.json)"]
-        onAccepted: app.call("dsback.import_profile", [decodeURIComponent(selectedFile.toString().replace("file://", ""))], function(r) { toast.show(r && r.ok ? "가져왔습니다" : ((r && r.error) || "실패"), r && r.ok ? "g:check" : "g:cross"); app.load() }) }
+        onAccepted: app.call("dsback.import_profile", [decodeURIComponent(selectedFile.toString().replace("file://", ""))], function(r) {
+            var n = r && r.ok ? (r.skippedCommands || 0) : 0
+            toast.show(r && r.ok ? (n > 0 ? "가져왔습니다. 함께 실행할 프로그램 " + n + "개는 안전을 위해 가져오지 않았습니다." : "가져왔습니다") : ((r && r.error) || "가져오지 못했습니다"), r && r.ok ? "g:check" : "g:cross"); app.load() }) }
 
     SDialog {
         id: resetDlg
@@ -122,6 +124,6 @@ Page {
         title: "Sober 설정 초기화"
         acceptText: "초기화"; acceptKind: "danger"
         SText { Layout.fillWidth: true; wrapMode: Text.Wrap; text: "Sober가 다음에 시작할 때 기본 설정 파일을 새로 만듭니다. 지금 설정은 백업으로 남습니다." }
-        onAccepted: { close(); app.call("dsback.reset_config", [], function(r) { toast.show(r && r.ok ? "초기화했습니다" : "실패", r && r.ok ? "g:check" : "g:cross"); app.load() }) }
+        onAccepted: { close(); app.call("dsback.reset_config", [], function(r) { toast.show(r && r.ok ? "초기화했습니다" : "완료하지 못했습니다", r && r.ok ? "g:check" : "g:cross"); app.load() }) }
     }
 }

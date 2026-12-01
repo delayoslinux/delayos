@@ -7,7 +7,15 @@ Rectangle {
     id: root
     property var model: []
     property int currentIndex: 0
-    property string displayText: (model && currentIndex >= 0 && currentIndex < model.length) ? model[currentIndex] : ""
+    // Picking an item never writes `currentIndex` (that would end the page's binding to the real state):
+    // `index` shows the pick until `currentIndex` changes; a pick the page did not take goes back by itself.
+    property int _pend: -2
+    readonly property int index: _pend > -2 ? _pend : currentIndex
+    function sync() { _pend = -2 }
+    onCurrentIndexChanged: _pend = -2
+    onModelChanged: _pend = -2
+    Timer { id: pendT; interval: 2500; onTriggered: root._pend = -2 }
+    property string displayText: (model && index >= 0 && index < model.length) ? model[index] : ""
     signal activated(int index)
     implicitWidth: 163
     implicitHeight: 32
@@ -26,13 +34,13 @@ Rectangle {
     }
     SIcon { id: chev; name: "arrow-down"; size: 12; anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter }
     MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: pop.opened ? pop.close() : pop.open() }
-    function pick(i) { if (i < 0 || !model || i >= model.length) return; root.currentIndex = i; pop.close(); root.activated(i) }
+    function pick(i) { if (i < 0 || !model || i >= model.length) return; root._pend = i; pendT.restart(); pop.close(); root.activated(i) }
     // keyboard: Tab / ↑ ↓ reach it; Space / Enter open the list (↑ ↓ move, Enter picks, Esc closes); ← → step the value
     activeFocusOnTab: true
     onActiveFocusChanged: Theme.focusRing(root, activeFocus)
     Keys.onPressed: (e) => {
         if (Theme.isActivate(e)) { if (pop.opened) pop.close(); else pop.open() }
-        else if (e.key === Qt.Key_Left || e.key === Qt.Key_Right) root.pick(root.currentIndex + (e.key === Qt.Key_Right ? 1 : -1))
+        else if (e.key === Qt.Key_Left || e.key === Qt.Key_Right) root.pick(root.index + (e.key === Qt.Key_Right ? 1 : -1))
         else if (e.key === Qt.Key_Up || e.key === Qt.Key_Down) Theme.focusStep(root, e.key === Qt.Key_Down)
         else return
         e.accepted = true
@@ -53,8 +61,8 @@ Rectangle {
         exit: Transition { ParallelAnimation {
             NumberAnimation { property: "opacity"; to: 0; duration: Theme.closeMs; easing.type: Easing.InCubic }
             NumberAnimation { property: "y"; to: root.height - 2; duration: Theme.closeMs; easing.type: Easing.InCubic } } }
-        onAboutToShow: { list.currentIndex = Math.max(0, root.currentIndex); list.highlightMoveDuration = 0 }
-        onOpened: { list.positionViewAtIndex(Math.max(0, root.currentIndex), ListView.Contain); list.highlightMoveDuration = Theme.slideMs; list.forceActiveFocus() }
+        onAboutToShow: { list.currentIndex = Math.max(0, root.index); list.highlightMoveDuration = 0 }
+        onOpened: { list.positionViewAtIndex(Math.max(0, root.index), ListView.Contain); list.highlightMoveDuration = Theme.slideMs; list.forceActiveFocus() }
         ListView {
             id: list
             anchors.fill: parent
@@ -72,8 +80,8 @@ Rectangle {
             }
             delegate: Rectangle {
                 width: list.width; height: 32; radius: Theme.rSm
-                color: index === root.currentIndex && index !== list.currentIndex ? Theme.accentSoft : "transparent"
-                Rectangle { visible: index === root.currentIndex; width: 3; height: 14; radius: 1.5; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter; x: 2 }
+                color: index === root.index && index !== list.currentIndex ? Theme.accentSoft : "transparent"
+                Rectangle { visible: index === root.index; width: 3; height: 14; radius: 1.5; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter; x: 2 }
                 SText { anchors.verticalCenter: parent.verticalCenter; x: 12; width: parent.width - 20; text: modelData; font.pixelSize: 13 }
                 MouseArea { id: dma; anchors.fill: parent; hoverEnabled: true
                     onContainsMouseChanged: if (containsMouse) list.currentIndex = index

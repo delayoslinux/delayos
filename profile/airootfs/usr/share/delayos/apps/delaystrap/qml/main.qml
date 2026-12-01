@@ -49,6 +49,9 @@ Window {
     function play(uri) {
         if (!st.installed) { playAfterInstall = true; pendingUri = uri || ""; page = "home"; wizard = false; installAsk++; return }
         sys.detach(["/usr/share/delayos/apps/delaystrap/launch", "--play"].concat(uri ? [uri] : []))
+        // the link from the website has been used: before, every later 플레이 joined it again, and so did
+        // starting DelayStrap from the menu (onActivated without arguments)
+        if (uri && uri === pendingUri) pendingUri = ""
         toast.show("Roblox를 시작합니다", "g:check")
         if ((st.opts || {}).close !== "0") closeTimer.start()
     }
@@ -67,13 +70,16 @@ Window {
         return ""
     }
     // Sober from Flathub: the Store's installer (libflatpak, real progress), system installation like the Store
+    // where Sober is: a copy installed for this user only (flatpak install --user, by hand) was updated,
+    // repaired and removed with --system, which failed ("완료하지 못했습니다") or installed a second copy
+    function scopeArg() { return st.installed && !st.system ? "--user" : "--system" }
     function installSober() { job = "install"; frac = 0; line = "준비 중…"; installer.install("sober", "flathub", "org.vinegarhq.Sober") }
     function updateSober() { job = "update"; frac = -1; line = "업데이트를 확인하는 중…"
-        sys.spawn("sober-update", ["flatpak", "update", "-y", "--noninteractive", "--system", "org.vinegarhq.Sober"]) }
+        sys.spawn("sober-update", ["flatpak", "update", "-y", "--noninteractive", scopeArg(), "org.vinegarhq.Sober"]) }
     function repairSober() { job = "repair"; frac = -1; line = "Sober를 다시 설치하는 중…"
-        sys.spawn("sober-repair", ["flatpak", "install", "-y", "--noninteractive", "--reinstall", "--system", "flathub", "org.vinegarhq.Sober"]) }
+        sys.spawn("sober-repair", ["flatpak", "install", "-y", "--noninteractive", "--reinstall", scopeArg(), "flathub", "org.vinegarhq.Sober"]) }
     function checkUpdate() { updateState = "checking"
-        sys.spawn("sober-check", ["flatpak", "remote-ls", "--updates", "--system", "--app", "--columns=application"]) }
+        sys.spawn("sober-check", ["flatpak", "remote-ls", "--updates", scopeArg(), "--app", "--columns=application"]) }
 
     Component.onCompleted: { applyTheme(); handleArgs(appArgs); load() }
     Connections {

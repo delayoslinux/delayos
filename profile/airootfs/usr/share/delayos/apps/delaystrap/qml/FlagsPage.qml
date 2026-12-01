@@ -58,7 +58,7 @@ Page {
                 spacing: 8; Layout.fillWidth: true
                 SDropdown { Layout.fillWidth: true; model: pg.known.map(function(k) { return k.name }); currentIndex: pg.pick
                             onActivated: function(i) { pg.pick = i; val.text = "" } }
-                SToggle { id: boolVal; visible: pg.spec && pg.spec.type === "bool"; checked: true }
+                SToggle { id: boolVal; visible: pg.spec && pg.spec.type === "bool"; checked: true; onToggled: function(on) { checked = on } }
                 SField { id: val; visible: pg.spec && pg.spec.type !== "bool"; search: false; implicitWidth: 110
                          placeholder: pg.spec ? pg.spec.min + "–" + pg.spec.max : "" }
                 SButton { kind: "accent"; text: "추가"; enabled: !!pg.spec && (pg.spec.type === "bool" || val.text !== "")

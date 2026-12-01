@@ -40,7 +40,7 @@ Rectangle {
         Keys.onUpPressed: root.keyUp()
         SText {
             anchors.verticalCenter: parent.verticalCenter
-            visible: input.text.length === 0
+            visible: input.text.length === 0 && !input.preeditText      // (the Hangul syllable being composed is not in text yet)
             text: root.placeholder
             role: "muted"
             font.pixelSize: root.fontSize

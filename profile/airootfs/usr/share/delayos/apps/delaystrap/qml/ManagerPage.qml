@@ -67,6 +67,6 @@ Page {
         id: removeDlg; parent: app.contentItem; title: "Sober 제거"; acceptText: "제거"; acceptKind: "danger"
         SText { Layout.fillWidth: true; wrapMode: Text.Wrap; text: "Sober 프로그램을 제거합니다. 로그인 정보와 설정(~/.var/app/org.vinegarhq.Sober)은 남겨 두므로 다시 설치하면 그대로 쓸 수 있습니다." }
         onAccepted: { close(); app.job = "remove"; app.frac = -1; app.line = "제거하는 중…"
-            sys.spawn("sober-remove", ["flatpak", "uninstall", "-y", "--noninteractive", "--system", "org.vinegarhq.Sober"]) }
+            sys.spawn("sober-remove", ["flatpak", "uninstall", "-y", "--noninteractive", app.scopeArg(), "org.vinegarhq.Sober"]) }
     }
 }

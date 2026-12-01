@@ -380,8 +380,12 @@ def install(distro, pkg, source=None):
         return 1
     before = _desktop_files(box)
     say(42, "%s 패키지 목록을 갱신하는 중…" % d["label"])
+    upd_failed = False
     if d["pm"] == "apt":
-        stream(_enter(box, "sudo", "apt-get", "update", "-q"), lambda l: None)
+        # the result is kept for the message below (it was ignored: without the lists every install ends in
+        # "Unable to locate package", which was reported as "not found in Debian" while the PC was offline)
+        urc, ulast = stream(_enter(box, "sudo", "apt-get", "update", "-q"), lambda l: None)
+        upd_failed = urc != 0 or any(re.search(r"Failed to fetch|Could not resolve|Temporary failure|Could not connect", l) for l in ulast)
     pct = [45]
 
     def prog(line):
@@ -391,13 +395,15 @@ def install(distro, pkg, source=None):
     say(45, "%s 설치하는 중…" % pkg)
     rc, last = stream(_enter(box, *_pm_install(d, source or pkg)), prog)
     if rc != 0:
-        if any("Unable to locate" in l or "No match for argument" in l or "Unable to find a match" in l for l in last + [""]) or rc == 100:
+        if upd_failed:
+            msg = "%s 패키지 목록을 받지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도하세요." % d["label"]
+        elif any("Unable to locate" in l or "No match for argument" in l or "Unable to find a match" in l for l in last + [""]):      # (not "rc == 100": that is apt's code for every error)
             msg = "'%s' 패키지를 %s에서 찾지 못했습니다." % (pkg, d["label"])
         else:
             msg = "설치하지 못했습니다."
         if new_box and not load().get(distro, {}).get("apps"):
             remove_box(distro)
-        return _fail(msg, [])
+        return _fail(msg, last)      # with the output: _fail names a full disk or broken Podman storage
     say(90, "시작 메뉴에 추가하는 중…")
     new = sorted(_desktop_files(box) - before)
     if d["pm"] == "apt":

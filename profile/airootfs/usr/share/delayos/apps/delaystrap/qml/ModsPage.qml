@@ -15,7 +15,7 @@ Page {
     property var m: ({ cursor: "default", death: "", overlayFiles: 0 })
     readonly property var cursorIds: ["default", "delayos", "dot", "file"]
     function load() { app.call("dsback.mods", [], function(r) { if (r && !r.error) pg.m = r }) }
-    function done(r) { toast.show(r && r.ok ? "적용했습니다. Roblox를 다시 시작하면 바뀝니다." : ((r && r.error) || "실패"), r && r.ok ? "g:check" : "g:cross"); load() }
+    function done(r) { toast.show(r && r.ok ? "적용했습니다. Roblox를 다시 시작하면 바뀝니다." : ((r && r.error) || "완료하지 못했습니다"), r && r.ok ? "g:check" : "g:cross"); load() }
     Component.onCompleted: load()
 
     SHeader { text: "프리셋" }
