@@ -111,6 +111,15 @@ class RowModel(QAbstractListModel):
     def rowCount(self, parent=QModelIndex()):
         return 0 if parent.isValid() else len(self._rows)
 
+    @Slot(str, result=int)
+    def indexOfKey(self, key):
+        """Row of a key now, -1 when it is gone (ProcTable: the keyboard acts on the selected row, and a list
+        sorted by CPU or memory puts another process at the remembered position with every refresh)."""
+        for i, r in enumerate(self._rows):
+            if r.get("key") == key:
+                return i
+        return -1
+
     def data(self, index, role, _key={Qt.UserRole + i: r for i, r in enumerate(ROLES)}.get):
         # called once per visible cell and role after every change (a sort re-reads ~500 of them): one
         # dict lookup for the role name, row() instead of isValid() + row() (an invalid index has row -1)

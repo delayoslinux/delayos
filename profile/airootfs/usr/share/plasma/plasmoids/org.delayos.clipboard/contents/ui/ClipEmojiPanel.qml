@@ -31,11 +31,14 @@ PopupWindow {
     }
     onShownChanged: if (shown) focusTab()
     onTabChanged: {
+        // a switch back within the animation left the pane that went half faded and off its place; shown
+        // again without the animation (opened on that tab by its shortcut, or motion off meanwhile) it stayed so
+        tabIn.stop()
+        clipTab.opacity = 1; emojiTabItem.opacity = 1; clipShift.x = 0; emojiShift.x = 0
         if (!shown) return
         focusTab()
         // the tab's page comes in from its side (이모지 is the left tab), drawn at once, settling in swapMs
         if (Theme.motion <= 0) return
-        tabIn.stop()
         tabIn.pane = tab === "emoji" ? emojiTabItem : clipTab
         tabIn.tr = tab === "emoji" ? emojiShift : clipShift
         tabIn.dx = tab === "emoji" ? -14 : 14
@@ -53,6 +56,8 @@ PopupWindow {
 
     // ------------------------------------------------------------- models
     Klipper.HistoryModel { id: history }
+    // clips removed with the mouse (the bin, 모두 지우기) or by Klipper itself: the keyboard selection stays on a row
+    Connections { target: history; function onCountChanged() { if (panel.clipCurrent > history.count - 1) panel.clipCurrent = Math.max(0, history.count - 1) } }
 
     Emoji.EmojiModel { id: emojiModel }
     Emoji.RecentEmojiModel { id: recentModel }

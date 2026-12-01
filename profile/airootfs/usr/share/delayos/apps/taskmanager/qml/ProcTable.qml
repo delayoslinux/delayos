@@ -227,8 +227,23 @@ Item {
             i = j
         }
     }
-    function current() { return selIndex >= 0 ? list.itemAtIndex(selIndex) : null }
+    // selIndex is where the selected row was when it was picked. The list refreshes every second, and sorted
+    // by CPU or memory the rows trade places: the highlight follows the key, but the remembered index then
+    // pointed at another process (Enter opened that one's details, ← → folded another group, ↑ ↓ started
+    // from the wrong place). Looked up again before every key.
+    function syncSel() {
+        if (selectedKey === "" || !list.model || !list.model.indexOfKey) return
+        const i = list.model.indexOfKey(selectedKey)
+        if (i >= 0) selIndex = i
+        else { selectedKey = ""; selIndex = Math.min(selIndex, list.count - 1) }      // the process has ended
+    }
+    function current() {
+        if (selIndex < 0) return null
+        list.positionViewAtIndex(selIndex, ListView.Contain)      // scrolled away with the wheel: no item otherwise
+        return list.itemAtIndex(selIndex)
+    }
     Keys.onPressed: (e) => {
+        tbl.syncSel()
         const k = e.key, page = Math.max(1, Math.floor(list.height / 32) - 1), it = tbl.current()
         if (k === Qt.Key_Delete && tbl.selectedKey) backend.endTask(tbl.selectedKey)
         else if (k === Qt.Key_Down || k === Qt.Key_Up) tbl.selectAt(tbl.selIndex + (k === Qt.Key_Down ? 1 : -1), k === Qt.Key_Down ? 1 : -1)

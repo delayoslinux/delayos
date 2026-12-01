@@ -129,7 +129,7 @@ PlasmaCore.Dialog {
         closeAnim.restart()
     }
     function toggle() {
-        if (visible && !_closing) {
+        if (visible && !_closing && !_warming) {     // (warming up: not open; open() ends the warm-up)
             close()
             return
         }

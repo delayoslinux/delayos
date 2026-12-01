@@ -62,7 +62,7 @@ Item {
         TMenuSeparator {}
         TMenuItem {
             text: "PID 복사"; iconName: "copy"
-            onTriggered: delayApp.copyText(JSON.parse(backend.rowInfo(page.sel)).pids.join(" "))
+            onTriggered: delayApp.copyText((JSON.parse(backend.rowInfo(page.sel)).pids || []).join(" "))   // {} when the process has ended
         }
     } }
     Loader { id: viewMenuL; active: false; sourceComponent: TMenu {

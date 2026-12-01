@@ -37,11 +37,39 @@ Item {
         queryTimer.stop()
         const q = sm.query.trim().length > 0 ? sm.query : ""
         if (q !== "") SearchCore.owner = sm
-        if (SearchCore.owner === sm) SearchCore.queryString = q
+        _pending = -1; pendTimer.stop()
+        if (SearchCore.owner === sm && SearchCore.queryString !== q) { SearchCore.queryString = q; _fresh = q === "" || SearchCore.querying !== true }
+        if (q === "") _fresh = true
         rebuild()
     }
     Component.onDestruction: if (SearchCore.owner === sm) { SearchCore.queryString = ""; SearchCore.owner = null }
     Timer { id: rebuildTimer; interval: 15; onTriggered: sm.rebuild() }
+    // Enter right after the last key ("calc" + Enter in one burst): the runners answer a query some ms after
+    // KRunner gets it, and not all at once. Until then `rows` are the rows of the text before, or the first
+    // runner's part of the answer: Enter ran whatever was on top at that moment (seen: KCalc for "calc",
+    // where the finished list has 계산기 first). An activation that comes before the runners have finished
+    // the current query waits for that (as Milou's own view does), 300 ms at most; a changed or emptied
+    // query drops it.
+    property bool _fresh: true
+    property int _pending: -1
+    Connections {
+        target: SearchCore
+        enabled: sm.mine
+        function onQueryingChanged() {
+            if (SearchCore.querying) { if (sm.query.trim().length > 0) sm._fresh = false }
+            else if (!sm._fresh) sm._settle()
+        }
+    }
+    Timer { id: pendTimer; interval: 300; onTriggered: sm._settle() }
+    function _settle() {
+        _fresh = true
+        rebuildTimer.stop()
+        rebuild()
+        const i = _pending
+        _pending = -1
+        pendTimer.stop()
+        if (i >= 0 && rows.length > 0) activate(Math.min(i, rows.length - 1))
+    }
 
     TextEdit { id: clip; visible: false }
 
@@ -84,6 +112,7 @@ Item {
     function activate(i) {
         if (queryTimer.running)
             applyQuery()
+        if (!_fresh && query.trim().length > 0) { _pending = i; pendTimer.restart(); return true }
         const row = rows[i]
         if (!row) return false
         if (Logic.isAnswer(row.kind)) {
