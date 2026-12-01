@@ -93,7 +93,7 @@ Column {
             }
             SequentialAnimation {
                 id: awayAnim
-                PauseAnimation { duration: Math.min(row.index, 8) * Theme.ms(24) }
+                PauseAnimation { duration: Math.max(0, Math.min(row.index, 8)) * Theme.ms(24) }   // (index is -1 while a row is removed)
                 ParallelAnimation {
                     NumberAnimation { target: away; property: "x"; to: row.width * 0.7; duration: Theme.ms(200); easing.type: Easing.OutCubic }
                     NumberAnimation { target: row; property: "opacity"; to: 0; duration: Theme.ms(200); easing.type: Easing.OutCubic }
