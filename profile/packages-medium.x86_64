@@ -13,6 +13,9 @@
 ## One package per line. A word after the name:
 ##   optional   left out when the user picks "Minimal" on the installer's Software page
 ##   nvidia     installed only on a PC with an NVIDIA GPU
+##   lts        installed with every edition (Minimal too) as long as linux-lts is installed: the headers
+##              of the fallback kernel, without which the DKMS packages of the image (v4l2loopback, xpadneo)
+##              print "Missing <version>-lts kernel headers for module ..." in every install log
 ##
 ## Do not move here: anything the live session or the installer itself needs, packages that create
 ## users/groups the live user is put into (docker), kernels and drivers.
@@ -25,8 +28,7 @@ winetricks
 # Wine's winegstreamer: video cutscenes and in-game movies of plain-Wine games (Proton brings its own)
 gst-plugins-good
 gst-libav
-lib32-gst-plugins-good
-lib32-gst-plugins-base
+# (lib32-gst-plugins-good/-base are only in the AUR, not in aur-packages.txt, and were left out of every ISO with a warning: removed)
 # "Windows Engine" (WinBoat, AUR) and what only it uses. docker stays in the image: the live user
 # is a member of its group.
 winboat-bin
@@ -46,11 +48,11 @@ gimp optional
 ## ───────── 32-bit NVIDIA libraries (32-bit games; the live desktop is 64-bit) ─────────
 ## delay-gpu-setup expects them next to nvidia-utils on NVIDIA PCs and removes them elsewhere.
 lib32-nvidia-utils nvidia
-# Headers of the fallback kernel linux-lts: with them DKMS builds the NVIDIA module (and xpadneo) for
+# Headers of the fallback kernel linux-lts: with them DKMS builds v4l2loopback, xpadneo and the NVIDIA module for
 # it as well, so linux-lts (Secure Boot off) starts with the NVIDIA driver instead of a bare
 # framebuffer (nvidia-utils blacklists nouveau). Not the kernel itself, which stays in the image.
 # build.sh leaves it out when its version is not the one of linux-lts in the image.
-linux-lts-headers nvidia
+linux-lts-headers lts
 
 ## ───────── Fonts for scripts beyond Latin/CJK ─────────
 noto-fonts-extra

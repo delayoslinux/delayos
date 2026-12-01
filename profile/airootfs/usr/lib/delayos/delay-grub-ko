@@ -8,6 +8,7 @@
 #         and 30_delayos-firmware write the same entries with Korean titles
 #       - /etc/default/grub reads LANG from /etc/locale.conf, so the menu's own texts (key help,
 #         "GNU GRUB 버전") are Korean no matter which environment grub-mkconfig is run from
+#       - os-prober's Windows entry is titled "Windows" ("Windows Boot Manager (on /dev/sda1)" before)
 #       - grub-btrfs' generator gets one line that passes the snapshot menu through "snapshots"
 #   delay-grub-ko snapshots FILE   rewrite grub-btrfs' menu (grub-btrfs.new) in place:
 #       - column titles 날짜 / 설명
@@ -45,6 +46,19 @@ setup() {
   if [[ -w $f ]] && ! grep -q 'delay-grub-ko: messages' "$f"; then
     printf '%s\n' '# DelayOS (delay-grub-ko: messages): grub-mkconfig output in English (Korean printf formats break with os-prober)' \
       'export LC_MESSAGES=C.UTF-8' >> "$f"
+  fi
+
+  # os-prober's Windows entry reads "Windows Boot Manager (on /dev/sda1)": the title becomes plain
+  # "Windows" (the names of BIOS probes, "Windows 10", stay, without the device). Patched in place
+  # like the files above: LONGNAME is renamed where grub prints "Found ... on ...", onstr (the
+  # "(on /dev/..)" part) is emptied for Windows, and the title no longer keeps the blank before it.
+  # The menu entry ids (osprober-efi-<uuid>) do not change, so grub-reboot keeps working.
+  f=$GRUBD/30_os-prober
+  if [[ -w $f ]] && ! grep -q 'delay-grub-ko' "$f" && grep -q '^  gettext_printf "Found %s on %s' "$f"; then
+    sed -i -e '/^  gettext_printf "Found %s on %s/i\
+  case "${LONGNAME}" in "Windows Boot Manager"*) LONGNAME="Windows" ;; esac # DelayOS (delay-grub-ko): Korean menu' \
+      -e '/^[[:space:]]*onstr="\$(gettext_printf "(on %s)" "\${DEVICE}")"$/s/$/; case "${LONGNAME}" in Windows*) onstr="" ;; esac # DelayOS (delay-grub-ko)/' \
+      -e '/^menuentry /s/\${LONGNAME} \$onstr/${LONGNAME}${onstr:+ $onstr}/' "$f"
   fi
 
   f=$GRUBD/41_snapshots-btrfs

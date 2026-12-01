@@ -49,7 +49,7 @@ CACHE=/var/cache/pacman/pkg
 WAIT_NET=${DELAYOS_NETINSTALL_WAIT:-300}
 TRIES=${DELAYOS_NETINSTALL_TRIES:-4}
 IGNORE=(linux-delayos linux-delayos-headers delayos-sb-general)
-NV_PKGS=(nvidia-open-dkms nvidia-utils nvidia-settings nvidia-prime lib32-nvidia-utils linux-lts-headers)
+NV_PKGS=(nvidia-open-dkms nvidia-utils nvidia-settings nvidia-prime lib32-nvidia-utils)
 DELAY_FPR_FILE=/usr/share/pacman/keyrings/delayos-trusted
 # files of the net live session only (profile-net/airootfs) that must not stay in the installed system
 LIVE_ONLY=(/etc/xdg/autostart/org.delayos.NetCheck.desktop /usr/lib/sysusers.d/delayos-net-live.conf
@@ -198,7 +198,7 @@ wanted_names() {
       while read -r n tag _; do
         n=${n%$'\r'}; tag=${tag%$'\r'}
         [[ -z $n || $n == \#* ]] && continue
-        (( minimal )) && [[ $tag != nvidia ]] && continue
+        (( minimal )) && [[ $tag != nvidia && $tag != lts ]] && continue
         echo "$n"
       done < "$MEDIUM_LIST"
     fi

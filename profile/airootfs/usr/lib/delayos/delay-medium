@@ -94,8 +94,9 @@ wanted() { # $1 = list file, $2 = minimal|""
   while read -r n tag _; do
     n=${n%$'\r'}; tag=${tag%$'\r'}
     [[ -z $n || $n == \#* ]] && continue
-    [[ $2 == minimal && $tag != nvidia ]] && continue
+    [[ $2 == minimal && $tag != nvidia && $tag != lts ]] && continue
     [[ $tag == nvidia ]] && ! has_nvidia && continue
+    [[ $tag == lts ]] && ! pacman -Qq linux-lts >/dev/null 2>&1 && continue
     printf '%s\n' "$n"
   done < "$1"
 }
