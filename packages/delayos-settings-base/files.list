@@ -81,6 +81,8 @@ usr/lib/delayos/delay-greeter-watch
 # inbound firewall (nftables rules; unit and NetworkManager drop-in are under usr/lib/systemd/)
 usr/lib/delayos/firewall.nft
 usr/lib/delayos/delay-hwtier
+# SMBIOS memory/CPU facts for the task manager (unit under usr/lib/systemd/)
+usr/lib/delayos/delay-dmiinfo
 usr/share/delayos/render-software/
 # boot time: initramfs hook (docs/reports/optimize-rounds.md, round 10)
 usr/lib/initcpio/install/delay-boot
