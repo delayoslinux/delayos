@@ -214,8 +214,12 @@ def current_wallpaper():
     m = re.findall(r"\[Wallpaper\]\[org\.kde\.image\]\[General\][^\[]*?\nImage=([^\n]+)", txt)
     if not m:
         return ""
-    v = m[0].replace("file://", "")
-    return v.rstrip("/")
+    v = m[0].replace("file://", "").rstrip("/")
+    if v and "/" not in v:  # Plasma 6 names a wallpaper package by its name (Image=DelaySilk)
+        for d in (os.path.expanduser("~/.local/share/wallpapers"), "/usr/share/wallpapers"):
+            if os.path.isdir(os.path.join(d, v)):
+                return os.path.join(d, v)
+    return v
 
 
 def set_wallpaper(path):
