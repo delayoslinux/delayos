@@ -20,6 +20,7 @@ PopupWindow {
     onAboutToShow: {
         search.clear()
         results.currentIndex = 0
+        grid.cur = 0
     }
     // 추천 is read again when Start has closed, not when it opens: the refresh is a query of the activity
     // database and a rebuild of the grid on this (the GUI) thread, and it sat in front of every open's first
@@ -50,6 +51,15 @@ PopupWindow {
 
     function setQuery(t) { search.text = t; search.input.cursorPosition = t.length }
     function launchCmd(cmd) { runner.exec(cmd); panel.close() }
+    function launchPinned(i) { pinned.trigger(i, "", null); panel.close() }
+    // a printable key on a tile, 모든 앱 or the power button: back to the search field with that key typed
+    function typeAhead(e) {
+        if (!e.text || e.text.trim() === "" || (e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)))
+            return
+        search.focusInput()
+        setQuery(search.text + e.text)
+        e.accepted = true
+    }
 
     // ---------------------------------------------------------------- pinned apps
     readonly property var pinnedKeys: ["files", "store", "notepad", "calculator", "settings", "taskmanager",
@@ -119,9 +129,12 @@ PopupWindow {
             focus: true
             onTextChanged: results.currentIndex = 0
             onAccepted: if (panel.searching) sm.activate(results.currentIndex)
-            input.Keys.onDownPressed: results.move(1)
-            input.Keys.onUpPressed: results.move(-1)
-            input.Keys.onTabPressed: results.move(1)
+            // searching: ↓ ↑ Tab move the result selection. On the home pane ↓ goes into 고정됨 and Tab to 모든 앱
+            // (then 고정됨, the power button and back here), so Start can be used without the mouse
+            input.Keys.onDownPressed: panel.searching ? results.move(1) : grid.enter(0)
+            input.Keys.onUpPressed: if (panel.searching) results.move(-1)
+            input.Keys.onTabPressed: panel.searching ? results.move(1) : chipMouse.forceActiveFocus(Qt.TabFocusReason)
+            input.Keys.onBacktabPressed: if (!panel.searching) powerMouse.forceActiveFocus(Qt.BacktabFocusReason)
         }
 
         // ----------------------------------------------- home: 고정됨 + 추천
@@ -166,29 +179,75 @@ PopupWindow {
                     id: chipMouse
                     anchors.fill: parent
                     hoverEnabled: true
+                    onActiveFocusChanged: Theme.focusRing(allChip, activeFocus)
+                    KeyNavigation.tab: grid
+                    KeyNavigation.backtab: search.input
+                    KeyNavigation.down: grid
+                    KeyNavigation.up: search.input
+                    Keys.onPressed: (e) => { if (Theme.isActivate(e)) { if (!e.isAutoRepeat) clicked(null); e.accepted = true } else panel.typeAhead(e) }
                     onClicked: { panel.close(); ShellBus.show("allapps") }
                 }
             }
 
-            // 6 columns, pitch 99 x 97, icon 40, label 12 px 8 px below
+            // 6 columns, pitch 99 x 97, icon 40, label 12 px 8 px below.
+            // Keyboard (from the search field with ↓, or Tab): ← → ↑ ↓ / Home / End move the accent ring from
+            // tile to tile, Enter / Space start the app, ↑ on the first row goes back to the search field, ↓ on
+            // the last row to the power button, typing goes back to the search field with the key.
+            // The ring is the program's one Theme.focusRing, shown in the frame of the key (it settles from 5 %).
             Grid {
                 id: grid
                 x: panel.side
                 y: 124
                 columns: 6
+                property int cur: 0
+                activeFocusOnTab: true
+                KeyNavigation.tab: powerMouse
+                KeyNavigation.backtab: chipMouse
+                function tile(i) { const t = tiles.itemAt(i); return t ? t.box : null }
+                function enter(i) {
+                    if (tiles.count === 0) return
+                    cur = Math.max(0, Math.min(tiles.count - 1, i))
+                    forceActiveFocus(Qt.TabFocusReason)
+                }
+                function go(i) {
+                    if (i < 0 || i >= tiles.count || i === cur) return
+                    Theme.focusRing(tile(cur), false)
+                    cur = i
+                    Theme.focusRing(tile(cur), true)
+                }
+                onActiveFocusChanged: {
+                    if (cur >= tiles.count) cur = 0
+                    Theme.focusRing(tile(cur), activeFocus)
+                }
+                Keys.onPressed: (e) => {
+                    const n = tiles.count, c = columns, row = Math.floor(cur / c), last = Math.floor((n - 1) / c)
+                    if (Theme.isActivate(e)) { if (!e.isAutoRepeat) panel.launchPinned(cur) }
+                    else if (e.key === Qt.Key_Right) go(Math.min(n - 1, cur + 1))
+                    else if (e.key === Qt.Key_Left) go(Math.max(0, cur - 1))
+                    else if (e.key === Qt.Key_Home) go(0)
+                    else if (e.key === Qt.Key_End) go(n - 1)
+                    else if (e.key === Qt.Key_Up) { if (row > 0) go(cur - c); else search.focusInput() }
+                    else if (e.key === Qt.Key_Down) { if (row < last) go(Math.min(n - 1, cur + c)); else powerMouse.forceActiveFocus(Qt.TabFocusReason) }
+                    else { panel.typeAhead(e); return }
+                    e.accepted = true
+                }
                 Repeater {
+                    id: tiles
                     model: pinned
                     delegate: Item {
                         width: 99
                         height: 97
+                        property alias box: hl
                         Rectangle {
+                            id: hl
                             anchors.horizontalCenter: parent.horizontalCenter
                             y: 12
                             width: 72
                             height: 72
                             radius: Theme.rMd
-                            color: tileMouse.pressed ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 1, 1, 0.08)
-                            visible: tileMouse.containsMouse
+                            // transparent when idle (no node is drawn), so the focus ring has a parent of the
+                            // tile's size and shape
+                            color: tileMouse.pressed ? Qt.rgba(1, 1, 1, 0.12) : tileMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
                         }
                         Kirigami.Icon {
                             id: appIcon
@@ -218,7 +277,7 @@ PopupWindow {
                             anchors.fill: parent
                             anchors.margins: 12
                             hoverEnabled: true
-                            onClicked: { pinned.trigger(index, "", null); panel.close() }
+                            onClicked: panel.launchPinned(index)
                         }
                     }
                 }
@@ -440,6 +499,17 @@ PopupWindow {
                     id: powerMouse
                     anchors.fill: parent
                     hoverEnabled: true
+                    // a Tab stop: Enter / Space open the menu (nothing in it is highlighted yet, so a held or repeated
+                    // Enter cannot pick an action; ↓ then Enter does), ↑ goes back to 고정됨, Tab to the search field
+                    onActiveFocusChanged: Theme.focusRing(powerBtn, activeFocus)
+                    KeyNavigation.tab: search.input
+                    KeyNavigation.backtab: grid
+                    Keys.onPressed: (e) => {
+                        if (Theme.isActivate(e)) { if (!e.isAutoRepeat) clicked(null) }
+                        else if (e.key === Qt.Key_Up || e.key === Qt.Key_Left) { if (!panel.searching) grid.enter(grid.cur); else search.focusInput() }
+                        else { panel.typeAhead(e); return }
+                        e.accepted = true
+                    }
                     onClicked: {
                         // above the button, right-aligned with it
                         powerMenu.openAt(panel.x + panel.panelWidth - 12, panel.y + panel.panelHeight - 52, true)

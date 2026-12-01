@@ -309,7 +309,22 @@ PopupWindow {
                         font: emojiSearch.font
                         color: Theme.text3
                     }
-                    onAccepted: if (emojiGrid.count > 0) emojiGrid.pickFirst()
+                    // ↓ / ↑ select an emoji in the grid (8 per row; ← → too once one is selected, before that they move
+                    // the text cursor), Enter copies the selected one (the first when none is selected). Before only
+                    // the first search result could be picked from the keyboard.
+                    onAccepted: if (emojiGrid.count > 0) emojiGrid.pickCurrent()
+                    onDisplayTextChanged: emojiGrid.keyNav = false
+                    Keys.onPressed: (e) => {
+                        const g = emojiGrid, n = g.count, c = 8
+                        if (n === 0) return
+                        if (e.key === Qt.Key_Down) { g.currentIndex = g.keyNav ? Math.min(n - 1, g.currentIndex + c) : 0; g.keyNav = true }
+                        else if (e.key === Qt.Key_Up && g.keyNav) { if (g.currentIndex < c) g.keyNav = false; else g.currentIndex -= c }
+                        else if (e.key === Qt.Key_Right && g.keyNav) g.currentIndex = Math.min(n - 1, g.currentIndex + 1)
+                        else if (e.key === Qt.Key_Left && g.keyNav) g.currentIndex = Math.max(0, g.currentIndex - 1)
+                        else return
+                        g.positionViewAtIndex(g.currentIndex, GridView.Contain)
+                        e.accepted = true
+                    }
                 }
                 Rectangle {
                     anchors.bottom: parent.bottom
@@ -370,7 +385,20 @@ PopupWindow {
                 boundsBehavior: Flickable.StopAtBounds
                 model: emojiSearch.displayText !== "" ? searchModel
                      : panel.emojiCat === "recent" ? recentModel : catA
-                function pickFirst() { const it = itemAtIndex(0); if (it) panel.pickEmoji(it.emoji, it.desc) }
+                property bool keyNav: false
+                onModelChanged: keyNav = false
+                function pickCurrent() { const it = itemAtIndex(keyNav ? currentIndex : 0); if (it) panel.pickEmoji(it.emoji, it.desc) }
+                // the key selection: shown in the frame of the key, slides to the next cell (translation)
+                highlightFollowsCurrentItem: false
+                highlight: Rectangle {
+                    visible: emojiGrid.keyNav && emojiGrid.currentItem !== null
+                    x: emojiGrid.currentItem ? emojiGrid.currentItem.x + (emojiGrid.cellWidth - 32) / 2 : 0
+                    y: emojiGrid.currentItem ? emojiGrid.currentItem.y + 2 : 0
+                    width: 32; height: 32; radius: Theme.rSm
+                    color: Theme.accentSoft; border.width: 2; border.color: Theme.accent
+                    Behavior on x { enabled: Theme.motion > 0; NumberAnimation { duration: Theme.slideMs; easing.type: Easing.OutCubic } }
+                    Behavior on y { enabled: Theme.motion > 0; NumberAnimation { duration: Theme.slideMs; easing.type: Easing.OutCubic } }
+                }
                 footer: panel.emojiTab.cats.length > 1 && emojiSearch.displayText === "" ? secondCat : null
                 delegate: EmojiCell {}
                 Text {

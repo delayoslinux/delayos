@@ -32,10 +32,15 @@ PopupWindow {
     }
     // the month changes in place: the new days are drawn in the frame of the click / key / wheel notch and
     // settle from 50 % and 10 px on the side they come from (next month from below, previous from above)
+    // Keyed on year * 12 + month: 오늘 from the same month of another year changes only the year (it did not
+    // move before). A change without a direction (the second half of shift(), the reset on open) leaves a
+    // running motion alone.
     property int monthDir: 0
-    onViewMonthChanged: {
+    readonly property int viewKey: viewYear * 12 + viewMonth
+    onViewKeyChanged: {
+        if (monthDir === 0) return
         monthIn.stop()
-        if (!shown || Theme.motion <= 0 || monthDir === 0) { monthDir = 0; return }
+        if (!shown || Theme.motion <= 0) { monthDir = 0; return }
         monthIn.dy = monthDir * 10
         monthDir = 0
         monthIn.start()

@@ -138,7 +138,22 @@ PlasmoidItem {
                     focus: true
                     cursorVisible: text.length > 0
                     Keys.onEscapePressed: dash.toggle()
-                    onAccepted: if (root.shown.length > 0) root.launch(root.shown[0].row)
+                    // keyboard: ↓ selects the first app, then ← → ↑ ↓ move the selection over the grid (↑ on the first
+                    // row gives the arrows back to the text), Enter starts the selected app (the first when none is
+                    // selected), typing filters and drops the selection. Before, only the first match could be started.
+                    onAccepted: if (root.shown.length > 0) root.launch(root.shown[grid.keyNav ? Math.min(grid.currentIndex, root.shown.length - 1) : 0].row)
+                    onDisplayTextChanged: grid.keyNav = false
+                    Keys.onPressed: (e) => {
+                        const n = root.shown.length, c = grid.cols, i = grid.currentIndex
+                        if (n === 0) return
+                        if (e.key === Qt.Key_Down) { grid.currentIndex = grid.keyNav ? Math.min(n - 1, i + c) : 0; grid.keyNav = true }
+                        else if (e.key === Qt.Key_Up && grid.keyNav) { if (i < c) grid.keyNav = false; else grid.currentIndex = i - c }
+                        else if (e.key === Qt.Key_Right && grid.keyNav) grid.currentIndex = Math.min(n - 1, i + 1)
+                        else if (e.key === Qt.Key_Left && grid.keyNav) grid.currentIndex = Math.max(0, i - 1)
+                        else return
+                        grid.positionViewAtIndex(grid.currentIndex, GridView.Contain)
+                        e.accepted = true
+                    }
                 }
             }
 
@@ -164,6 +179,19 @@ PlasmoidItem {
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 model: root.shown
+                property bool keyNav: false
+                onModelChanged: keyNav = false
+                // the key selection: drawn in the frame of the key, slides to the next cell (translation)
+                highlightFollowsCurrentItem: false
+                highlight: Rectangle {
+                    visible: grid.keyNav && grid.currentItem !== null
+                    x: grid.currentItem ? grid.currentItem.x + (grid.cellWidth - 112) / 2 : 0
+                    y: grid.currentItem ? grid.currentItem.y : 0
+                    width: 112; height: 112; radius: Theme.rMd
+                    color: Qt.rgba(1, 1, 1, 0.10); border.width: 2; border.color: Theme.accent
+                    Behavior on x { enabled: Theme.motion > 0; NumberAnimation { duration: Theme.slideMs; easing.type: Easing.OutCubic } }
+                    Behavior on y { enabled: Theme.motion > 0; NumberAnimation { duration: Theme.slideMs; easing.type: Easing.OutCubic } }
+                }
                 delegate: Item {
                     required property var modelData
                     width: 149
