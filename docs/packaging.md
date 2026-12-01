@@ -173,6 +173,9 @@ CachyOS 소스 묶음(`cachyos-7.3.6-1`)에 들어 있던 것과 DelayOS의 선�
 
 - 필요한 것: 소스 약 15GB, 빌드 트리 약 40GB, SDK 이미지 약 6GB, 합쳐 60GB 이상의 빈 디스크. Wine을 64비트와 32비트로 두 번, DXVK, vkd3d-proton, GStreamer, FFmpeg을 컴파일합니다.
 - 우리 VM에서의 예상: 첫 빌드 4~6시간. RAM 10GB는 최소선이어서 스크립트가 작업 수를 RAM/1.5GB로 제한합니다(8코어 중 6개). 스왑이 있어야 합니다. **아직 실행해 보지 않았습니다.**
+- 소스 빌드가 기본입니다(2026-12-01 실측). 소스는 `CachyOS/proton-cachyos` 태그 `cachyos-11.0-20261015-slr`(커밋 `26827b131c93a1ef9e29f27e0260f1051fccbff5`)이며 빌드 정보는 설치된 `delayos-build.txt`에 남습니다. 두 가지로 빌드합니다: `proton-delayos`(`-march=x86-64-v3 -mtune=generic`, `[delayos]`)와 `proton-delayos-znver4`(`-march=znver4 -mtune=znver4`, `[delayos-znver4]`, Zen 4/5 전용). 둘은 같은 경로와 같은 도구 이름 `proton-delayos`로 설치되고 서로 충돌하므로 `delay-steam-compat`와 Steam은 그대로 씁니다. `delay-cpu-opt`는 CPU 수준이 znver4일 때만 `proton-delayos-znver4`로 바꿉니다. 컴파일러가 GCC일 때 업스트림 Makefile이 `-mno-avx -mno-avx2 -mno-avx512f`를 덧붙이므로 이득은 BMI/BMI2와 스케줄링 모델 쪽이고 256비트 벡터 코드가 아닙니다. SDK의 rustc가 `-Ctarget-cpu=znver4`에서 죽어서 Rust 코드는 znver4에서도 x86-64-v3로 컴파일합니다.
+- 텍스트 음성(OpenFST, VOSK, Kaldi, Piper)은 뺐습니다(`--without-tts`, `PROTON_TTS=1`로 켬): Piper가 받는 onnxruntime 1.14.1 주소(github.com/microsoft/onnxruntime)가 2026-12-01에 404였습니다. 설치 크기는 재포장본 1.69GB에서 1.59GB로, 패키지는 545MB에서 504MB로 줄었습니다.
+- 실측(Ryzen 9 9950X3D, VMware, plink.exe -V 콜드 스타트, 교차 A/B 16회): 재포장 중앙값 1143ms, v3 1144ms, znver4 1148ms. 시작 시간 차이는 없습니다(오차 범위).
 - `tools/repo-build.sh proton --proton-repack`: CachyOS가 배포한 SLR 빌드를 우리 이름으로 다시 포장합니다(몇 분). 우리 빌드가 아니라는 점이 Steam에 보이는 이름("CachyOS build")에 적힙니다. 소스 빌드를 돌리기 전까지의 임시 수단입니다.
 - `delay-steam-compat`의 우선순위: `proton-delayos` → `proton-cachyos-slr` → `proton-cachyos` → 최신 GE-Proton.
 

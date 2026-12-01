@@ -472,7 +472,12 @@ do_enable() {
   # 3) extras; a failure here does not undo the switch
   if (( OPT_PROTON )); then
     if [[ $SOURCE == delayos ]]; then
-      if pacman -Si proton-delayos >/dev/null 2>&1; then
+      # Zen 4/5 (level znver4): the Zen-tuned build of the same tool, when [delayos-znver4] has it
+      # (it provides and conflicts with proton-delayos; --ask 4 lets pacman swap the two)
+      if [[ $level == znver4 ]] && pacman -Si proton-delayos-znver4 >/dev/null 2>&1; then
+        say "Proton DelayOS (Zen 4/5 빌드) 설치"
+        "${PACMAN[@]}" -S --needed --ask 4 proton-delayos-znver4 || say "proton-delayos-znver4 설치를 건너뜁니다 (나중에 드라이버 앱에서 설치할 수 있습니다)"
+      elif pacman -Si proton-delayos >/dev/null 2>&1; then
         say "Proton DelayOS 설치"
         "${PACMAN[@]}" -S --needed proton-delayos || say "proton-delayos 설치를 건너뜁니다 (나중에 드라이버 앱에서 설치할 수 있습니다)"
       fi

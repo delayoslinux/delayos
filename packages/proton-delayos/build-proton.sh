@@ -7,8 +7,17 @@
 #   PROTON_TAG    source tag of github.com/CachyOS/proton-cachyos   (default: _srctag of the PKGBUILD)
 #   PROTON_WORK   work directory, needs ~60 GB                       (default: ~/proton-build)
 #   PROTON_JOBS   parallel jobs (default: cores, at most RAM/1.5 GB)
-#   PROTON_MARCH  optional: compiler target of the Linux-side code, e.g. x86-64-v3
-#                 (upstream default: -march=nocona -mtune=core-avx2, runs on every 64-bit CPU)
+#   PROTON_FLAVOR v3 (default) | znver4 | znver5 | generic: compiler target of the Linux-side code
+#                 v3      -march=x86-64-v3 -mtune=generic   (AVX2 CPUs: the default package)
+#                 znver4  -march=znver4 -mtune=znver4       (Zen 4 and Zen 5; package proton-delayos-znver4)
+#                 znver5  -march=znver5 -mtune=znver5       (Zen 5 only)
+#                 generic upstream: -march=nocona -mtune=core-avx2 (runs on every 64-bit CPU)
+#                 The upstream Makefile appends -mno-avx -mno-avx2 -mno-avx512f for GCC (Wine's
+#                 ms_abi stack alignment); that guard is kept on purpose, so the gain is BMI/BMI2,
+#                 LZCNT, MOVBE and the scheduling model, not 256-bit vector code.
+#   PROTON_MARCH  override the -march value of the chosen flavour
+#   PROTON_TTS    1 = build the text-to-speech libraries too (OpenFST, VOSK, Kaldi, Piper). Default 0:
+#                 piper downloads onnxruntime 1.14.1 from github.com/microsoft/onnxruntime, which answers 404 (checked 2026-12-01).
 #
 # Result: $PROTON_WORK/proton-delayos-<version>.tar  (the "redist" tree, top directory proton-delayos)
 #
@@ -35,7 +44,7 @@ jobs=$(nproc); cap=$(( mem_kb / 1572864 )); (( cap < 1 )) && cap=1
 jobs="${PROTON_JOBS:-$jobs}"
 avail_gb=$(( $(df -Pk "$(dirname "$WORK")" | awk 'NR==2{print $4}') / 1048576 ))
 mkdir -p "$WORK"
-[[ -d $WORK/build ]] || (( avail_gb >= 60 )) || die "only ${avail_gb} GB free below $(dirname "$WORK"); a Proton build needs about 60 GB"
+[[ -d $WORK/build-${PROTON_FLAVOR:-v3} ]] || (( avail_gb >= 60 )) || die "only ${avail_gb} GB free below $(dirname "$WORK"); a Proton build needs about 60 GB"
 
 if [[ ! -d $WORK/src/.git ]]; then
   echo "==> Cloning $TAG"
@@ -49,18 +58,41 @@ fi
 echo "==> Updating submodules (wine, dxvk, vkd3d-proton, gstreamer, ...)"
 git submodule update --init --recursive --filter=tree:0 --jobs 4
 
-mkdir -p "$WORK/build"; cd "$WORK/build"
+FLAVOR="${PROTON_FLAVOR:-v3}"
+case "$FLAVOR" in
+  generic) MARCH=nocona;    MTUNE=core-avx2 ;;
+  v3)      MARCH=x86-64-v3; MTUNE=generic ;;
+  znver4)  MARCH=znver4;    MTUNE=znver4 ;;
+  znver5)  MARCH=znver5;    MTUNE=znver5 ;;
+  *) die "unknown PROTON_FLAVOR '$FLAVOR' (generic, v3, znver4, znver5)" ;;
+esac
+MARCH="${PROTON_MARCH:-$MARCH}"
+RMARCH=$MARCH   # the SDK's rustc (old LLVM) crashes on -Ctarget-cpu=znver4/5: Rust code gets x86-64-v3 there
+[[ $FLAVOR == znver4 || $FLAVOR == znver5 ]] && RMARCH=x86-64-v3
+CF="-O2 -march=$MARCH -mtune=$MTUNE"; RF="-Copt-level=3 -Ctarget-cpu=$RMARCH"
+COMMIT=$(git -C "$WORK/src" rev-parse HEAD)
+mkdir -p "$WORK/build-$FLAVOR"; cd "$WORK/build-$FLAVOR"
 if [[ ! -f Makefile ]]; then
-  "$WORK/src/configure.sh" --container-engine=podman --build-name="$NAME"
+  CFLAGS="$CF" RUSTFLAGS="$RF" "$WORK/src/configure.sh" --container-engine=podman --build-name="$NAME" $([[ ${PROTON_TTS:-0} == 1 ]] || echo --without-tts)
 fi
-echo "==> make redist  (-j$jobs)   log: $WORK/build.log"
-margs=()
-[[ -n ${PROTON_MARCH:-} ]] && margs+=("HOST_CFLAGS=-O2 -march=$PROTON_MARCH")
-make -j"$jobs" "${margs[@]}" redist 2>&1 | tee "$WORK/build.log" | grep -E --line-buffered '^(:: |make.*Error)|\] Error [0-9]' || true
-[[ -f redist/proton && -f redist/version ]] || die "the build did not produce redist/ (see $WORK/build.log; grep -n '] Error [0-9]')"
+echo "==> make redist  (-j$jobs)   log: $WORK/build-$FLAVOR.log"
+rm -rf "./$NAME" "./$NAME.tar.xz" ./redist   # the redist target moves redist/ to ./$NAME (BUILD_NAME) and tars it
+make -j"$jobs" redist 2>&1 | tee "$WORK/build-$FLAVOR.log" | grep -E --line-buffered '^(:: |make.*Error)|\] Error [0-9]' || true
+[[ -f $NAME/proton && -f $NAME/version ]] || die "the build did not produce redist/ (see $WORK/build-$FLAVOR.log; grep -n '] Error [0-9]')"
 
 rm -rf "$WORK/pkgroot"; mkdir -p "$WORK/pkgroot"
-cp -a redist "$WORK/pkgroot/$NAME"
-tar -C "$WORK/pkgroot" -cf "$WORK/$NAME-$VER.tar" "$NAME"
+cp -a "$NAME" "$WORK/pkgroot/$NAME"
+cat > "$WORK/pkgroot/$NAME/delayos-build.txt" <<INFO
+source=https://github.com/CachyOS/proton-cachyos
+tag=$TAG
+commit=$COMMIT
+flavor=$FLAVOR
+tts=${PROTON_TTS:-0}
+CFLAGS=$CF
+RUSTFLAGS=$RF
+built=$(date -u +%FT%TZ)
+INFO
+OUT="$WORK/$NAME-$VER-$FLAVOR.tar"
+tar -C "$WORK/pkgroot" -cf "$OUT" "$NAME"
 rm -rf "$WORK/pkgroot"
-echo "==> $WORK/$NAME-$VER.tar"
+echo "==> $OUT"

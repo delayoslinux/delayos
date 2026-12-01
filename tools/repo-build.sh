@@ -334,25 +334,32 @@ build_curated() { # $1 = level filter ("" = every level a line names)
 
 # ------------------------------------------------------------------ Proton
 build_proton() {
-  local dir="$SRC/packages/proton-delayos" tar files
+  # Flavours: generic level -> proton-delayos (x86-64-v3 build) in [delayos]; znver4 level ->
+  # proton-delayos-znver4 (Zen 4/5 build) in [delayos-znver4]. --level selects; default both.
+  local dir="$SRC/packages/proton-delayos" tar files lv flavor
   if (( PROTON_REPACK )); then
     log "proton-delayos: repackaging the CachyOS release (not our own build)"
     as_builder "cd '$dir' && DELAYOS_PROTON_REPACK=1 makepkg --config '$(gen_makepkg_conf generic)' -f -s --noconfirm" \
       || { FAILED+=(proton-delayos); return 1; }
-  else
-    pacman -S --noconfirm --needed podman git make rsync fuse-overlayfs >/dev/null
-    log "proton-delayos: building Proton from source in the Steam Runtime SDK container (hours)"
-    install -d -o "$BUILDER" -g "$BUILDER" "$WORK/proton"
-    grep -q "^$BUILDER:" /etc/subuid 2>/dev/null || usermod --add-subuids 200000-265535 --add-subgids 200000-265535 "$BUILDER"
-    as_builder "PROTON_WORK='$WORK/proton' ${DELAYOS_JOBS:+PROTON_JOBS=$DELAYOS_JOBS} bash '$dir/build-proton.sh'" \
-      || { FAILED+=(proton-delayos); warn "the Proton build failed (log: $WORK/proton/build.log)"; return 1; }
-    tar=$(find "$WORK/proton" -maxdepth 1 -name 'proton-delayos-*.tar' | sort | tail -n1)
-    [[ -f $tar ]] || { FAILED+=(proton-delayos); return 1; }
-    as_builder "cd '$dir' && DELAYOS_PROTON_TARBALL='$tar' makepkg --config '$(gen_makepkg_conf generic)' -f -d --noconfirm" \
-      || { FAILED+=(proton-delayos); return 1; }
+    mapfile -t files < <(built_files "$dir")
+    pool_add generic "${files[@]}"
+    return 0
   fi
-  mapfile -t files < <(built_files "$dir")
-  pool_add generic "${files[@]}"
+  pacman -S --noconfirm --needed podman git make rsync fuse-overlayfs >/dev/null
+  install -d -o "$BUILDER" -g "$BUILDER" "$WORK/proton"
+  grep -q "^$BUILDER:" /etc/subuid 2>/dev/null || usermod --add-subuids 200000-265535 --add-subgids 200000-265535 "$BUILDER"
+  for lv in ${sel:-generic znver4}; do
+    case $lv in generic) flavor=v3 ;; znver4) flavor=znver4 ;; *) warn "proton: no flavour for level $lv"; continue ;; esac
+    log "proton-delayos ($flavor): building Proton from source in the Steam Runtime SDK container (hours)"
+    as_builder "PROTON_WORK='$WORK/proton' PROTON_FLAVOR=$flavor ${DELAYOS_JOBS:+PROTON_JOBS=$DELAYOS_JOBS} bash '$dir/build-proton.sh'" \
+      || { FAILED+=(proton-delayos-$flavor); warn "the Proton build failed (log: $WORK/proton/build-$flavor.log)"; continue; }
+    tar=$(find "$WORK/proton" -maxdepth 1 -name "proton-delayos-*-$flavor.tar" | sort | tail -n1)
+    [[ -f $tar ]] || { FAILED+=(proton-delayos-$flavor); continue; }
+    as_builder "cd '$dir' && DELAYOS_PROTON_FLAVOR=$flavor DELAYOS_PROTON_TARBALL='$tar' makepkg --config '$(gen_makepkg_conf generic)' -f -d --noconfirm" \
+      || { FAILED+=(proton-delayos-$flavor); continue; }
+    mapfile -t files < <(built_files "$dir")
+    pool_add "$lv" "${files[@]}"
+  done
 }
 
 # ------------------------------------------------------------------ main
