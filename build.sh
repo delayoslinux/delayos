@@ -2,6 +2,8 @@
 # DelayOS ISO builder. Run as root on Arch Linux (real install, VM or WSL2).
 #   sudo ./build.sh            -> out/delayos-YYYY.MM.DD-x86_64.iso
 #   sudo ./build.sh --clean    -> wipe work dir first
+#   sudo ./build.sh --variant net  (or DELAYOS_VARIANT=net) -> out/delayos-YYYY.MM.DD-x86_64-net.iso, the
+#                              small net install ISO (tools/net-variant.sh; the full ISO is unchanged)
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -17,7 +19,17 @@ die()  { printf '\e[1;31m==> ERROR:\e[0m %s\n' "$*"; exit 1; }
 
 [[ $EUID -eq 0 ]] || die "Run as root: sudo $0"
 [[ -f /etc/arch-release ]] || die "This must run on Arch Linux (or Arch in WSL2/VM)."
-if [[ ${1:-} == --clean ]]; then
+CLEAN=0; VARIANT="${DELAYOS_VARIANT:-full}"
+while (( $# )); do
+  case $1 in
+    --clean) CLEAN=1; shift ;;
+    --variant) VARIANT=${2:-}; shift 2 || shift ;;
+    --variant=*) VARIANT=${1#--variant=}; shift ;;
+    *) shift ;;   # other arguments were always ignored
+  esac
+done
+[[ $VARIANT == full || $VARIANT == net ]] || die "--variant must be full or net (got '$VARIANT')"
+if (( CLEAN )); then
   log "Cleaning $WORK"
   # An interrupted mkarchiso/pacstrap leaves /proc, /sys (efivarfs!), /dev and /run of this machine
   # mounted inside the work directory; rm -rf through them wipes device nodes and UEFI boot entries.
@@ -493,6 +505,11 @@ if (( ${#MEDIUM_PKGS[@]} )); then
   printf '%s' "$MEDIUM_LIST" > "$PROFILE/airootfs/usr/share/delayos/medium-packages.list"
 fi
 rm -f "$PROFILE/packages-medium.x86_64"
+# Net install ISO: smaller live package set, the installer downloads the rest (tools/net-variant.sh)
+if [[ $VARIANT == net ]]; then
+  bash "$HERE/tools/net-variant.sh" profile "$HERE" "$PROFILE" "$LOCALREPO/delayos-local.db.tar.gz" "$WORK/net-medium.list" \
+    || die "the net install profile could not be made"
+fi
 
 # Boot entries: releng boots "linux"; we boot linux-delayos (+ an LTS fallback entry)
 log "Patching boot loaders for linux-delayos"
@@ -664,7 +681,9 @@ clean_archiso_tmp() {
 clean_archiso_tmp
 log "Building ISO (this takes a while)"
 # no -r: the package database of the image is needed below (clean_archiso_tmp removes the directory)
-mkarchiso -v -w "$WORK/archiso-tmp" -o "$OUT" "$PROFILE"
+# (net: its own folder first, mkarchiso names it like the full ISO; renamed to *-net.iso at the end)
+ISO_OUT=$OUT; [[ $VARIANT == net ]] && { ISO_OUT=$WORK/out-net; rm -rf "$ISO_OUT"; mkdir -p "$ISO_OUT"; }
+mkarchiso -v -w "$WORK/archiso-tmp" -o "$ISO_OUT" "$PROFILE"
 # The clock epoch of the image must not be later than the build (CLOCK_EPOCH above). A mkarchiso that sets
 # it after the customize step, or has no such step, would bring the future date back without a word.
 ce=$(stat -c %Y "$WORK/archiso-tmp/x86_64/airootfs/usr/lib/clock-epoch" 2>/dev/null || echo 0)
@@ -673,7 +692,7 @@ if (( ce > $(date +%s) )); then
 fi
 
 # never a personal ISO (tools/make-personal-iso.sh: carries third-party software, not for publishing)
-ISO=$(ls -t "$OUT"/delayos-*.iso | grep -vi personal | head -1)
+ISO=$(ls -t "$ISO_OUT"/delayos-*.iso | grep -vi personal | head -1)
 
 # ------------------------------------------- /delayos: what rides next to the live image
 # Packages of profile/packages-medium.x86_64 with everything they need that the image does not
@@ -682,6 +701,13 @@ ISO=$(ls -t "$OUT"/delayos-*.iso | grep -vi personal | head -1)
 # profile/airootfs/usr/lib/delayos/delay-medium, docs/secure-boot.md ("4 GiB").
 MEDIUM="$WORK/medium"
 rm -rf "$MEDIUM" "$WORK/medium-db"; mkdir -p "$MEDIUM"
+# net: only the AUR packages ride along (tools/net-variant.sh), without their dependencies (the
+# installer resolves them against the online repositories)
+NODEPS=()
+if [[ $VARIANT == net ]]; then
+  MEDIUM_PKGS=(); MEDIUM_LIST=$(cat "$WORK/net-medium.list"); NODEPS=(-dd)
+  while read -r n _; do [[ -n $n ]] && MEDIUM_PKGS+=("$n"); done < "$WORK/net-medium.list"
+fi
 if (( ${#MEDIUM_PKGS[@]} )); then
   log "Collecting the packages that ride on the medium (${MEDIUM_PKGS[*]})"
   IMGDB="$WORK/archiso-tmp/x86_64/airootfs/var/lib/pacman/local"
@@ -708,14 +734,14 @@ if (( ${#MEDIUM_PKGS[@]} )); then
       fi
     fi
   done
-  "${mpac[@]}" -Sw "${want[@]}" >/dev/null || die "could not download the packages for the medium"
+  "${mpac[@]}" -Sw "${NODEPS[@]}" "${want[@]}" >/dev/null || die "could not download the packages for the medium"
   # %l: where pacman takes the file from, a file:// URL once it is in the cache or in the local repo
   while read -r loc; do
     [[ $loc == file://* ]] || die "not downloaded: $loc"
     f=${loc#file://}
     # ":" (epoch) cannot be stored on FAT32: the same name rule as the GitHub repository
     n=$(basename "$f"); cp "$f" "$MEDIUM/pkgs/${n//[^A-Za-z0-9._+-]/.}"
-  done < <("${mpac[@]}" -Sp --print-format '%l' "${want[@]}")
+  done < <("${mpac[@]}" -Sp "${NODEPS[@]}" --print-format '%l' "${want[@]}")
   # a database under the plain name pacman asks for: no symbolic links, FAT32 has none
   repo-add -q "$MEDIUM/pkgs/delayos-medium.db.tar.gz" "$MEDIUM/pkgs"/*.pkg.tar.zst
   rm -f "$MEDIUM/pkgs/delayos-medium.db" "$MEDIUM/pkgs"/delayos-medium.files* "$MEDIUM/pkgs"/*.old
@@ -772,6 +798,9 @@ if ! bash "$HERE/tools/iso-medium.sh" --check "$ISO"; then
   warn "DELAYOS_ALLOW_BIG=1: this ISO only works written as an image (dd, Rufus DD mode, balenaEtcher)"
 fi
 
+if [[ $VARIANT == net ]]; then
+  mv -f "$ISO" "$OUT/$(basename "${ISO%.iso}")-net.iso"; ISO="$OUT/$(basename "${ISO%.iso}")-net.iso"
+fi
 ( cd "$OUT" && sha256sum "$(basename "$ISO")" > "$(basename "$ISO").sha256" )
 log "Done: $ISO"
 (( ISO_SB )) && log "Secure Boot: the ISO starts with Secure Boot on. First start on a PC: MokManager > Enroll key from disk > delayos-general-ca.cer"

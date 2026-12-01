@@ -1,0 +1,351 @@
+#!/usr/bin/env bash
+# delay-netinstall: the second half of an installation from the DelayOS net install ISO
+# (build.sh --variant net, delayos-<version>-x86_64-net.iso).
+#
+# The live image of the net ISO is a smaller set of packages than the full ISO's. The installer copies
+# it to the disk like the full ISO does (unpackfsc); this script then makes the copy the same system
+# the full ISO installs: it downloads and installs the packages the small image left out (the
+# explicit package list of the full image, /usr/share/delayos/netinstall/packages.list, and the
+# medium packages of /usr/share/delayos/medium-packages.list) from the mirrors, in one
+# "pacman -Syu" transaction. Everything after it (delay-postinstall: editions, delay-cpu-opt
+# v3/v4/znver4, drivers, Secure Boot chain, snapshots, recovery partition) runs unchanged.
+#
+#   delay-netinstall install   inside the new system (chroot), root. Run by the installer step
+#                              delayos_netinstall (Calamares, before shellprocess@postinstall) and, as a
+#                              fallback for delay-deploy apply, by delay-postinstall. Does nothing
+#                              when it already ran (/var/lib/delay/netinstall.done).
+#   delay-netinstall plan      print what would be installed and the download size; changes nothing
+#                              but the sync databases (needs network)
+#
+# Edition: DELAYOS_SOFTWARE=minimal leaves out what /usr/share/delayos/minimal-remove.list removes
+# (delay-edition would remove it right afterwards) and the medium packages without the nvidia tag.
+# NVIDIA drivers are only installed on a PC with an NVIDIA GPU (delay-gpu-setup removes them on the
+# others anyway). The kernel linux-delayos, its headers and the Secure Boot package made for exactly
+# that kernel stay as the medium has them (IgnorePkg): the installer copies that kernel image to
+# /boot and DKMS builds against those headers.
+# pacman answers: --ask 21 = no to "install an IgnorePkg package anyway?", yes to "remove the
+# conflicting package?" and yes to "skip the packages that cannot be upgraded?" (they would need a
+# newer kernel than the medium's).
+#
+# Output for the installer, one per line:  PROGRESS <0..1> <Korean status>   and on failure
+# ERROR <Korean title>|<Korean details>  (exit 2). Log: /var/log/delayos-netinstall.log
+# Network trouble: pacman tries the next mirror on every failed file; a failed download pass is
+# repeated (up to DELAYOS_NETINSTALL_TRIES, default 4) after a new mirror ranking, and when the
+# network is gone the script waits up to DELAYOS_NETINSTALL_WAIT seconds (default 300) for it to
+# come back and continues where it stopped (finished files stay in the package cache).
+set -u
+export LC_ALL=C
+
+LIST_DIR=/usr/share/delayos/netinstall
+PKGLIST=$LIST_DIR/packages.list
+MEDIUM_LIST=/usr/share/delayos/medium-packages.list
+MIN_LIST=/usr/share/delayos/minimal-remove.list
+DONE=/var/lib/delay/netinstall.done
+LOG=/var/log/delayos-netinstall.log
+STAGE=/run/delayos-medium/pkgs
+WORK=/var/lib/delay/netinstall
+CONF=$WORK/pacman.conf
+CACHE=/var/cache/pacman/pkg
+WAIT_NET=${DELAYOS_NETINSTALL_WAIT:-300}
+TRIES=${DELAYOS_NETINSTALL_TRIES:-4}
+IGNORE=(linux-delayos linux-delayos-headers delayos-sb-general)
+NV_PKGS=(nvidia-open-dkms nvidia-utils nvidia-settings nvidia-prime lib32-nvidia-utils linux-lts-headers)
+DELAY_FPR_FILE=/usr/share/pacman/keyrings/delayos-trusted
+# files of the net live session only (profile-net/airootfs) that must not stay in the installed system
+LIVE_ONLY=(/etc/xdg/autostart/org.delayos.NetCheck.desktop /usr/lib/sysusers.d/delayos-net-live.conf
+           /etc/modprobe.d/delayos-net-live.conf /etc/fonts/conf.d/61-delayos-net-live.conf
+           /usr/lib/delayos/delay-netcheck)
+FRAC=0
+
+log() { printf '%s %s\n' "$(date +%T)" "$*" >> "$LOG" 2>/dev/null; }
+progress() { FRAC=$1; printf 'PROGRESS %s %s\n' "$1" "$2"; log "[$1] $2"; }
+human() { awk -v b="${1:-0}" 'BEGIN { if (b >= 1073741824) printf "%.2f GB", b/1073741824; else printf "%d MB", b/1048576 }'; }
+
+GPG=""
+MK_HOOK=/etc/pacman.d/hooks/90-mkinitcpio-install.hook
+MK_LATER=$WORK/mkinitcpio-later
+MK_MARK='# delay-netinstall (removed at its end)'
+cleanup() {
+  # the image build of the mkinitcpio hook is back on (the installer builds every image later)
+  if [[ -f $MK_HOOK ]] && grep -qxF "$MK_MARK" "$MK_HOOK"; then rm -f "$MK_HOOK"; fi
+  rm -rf "$MK_LATER"
+  # gpg-agent / keyboxd started by pacman's signature checks keep the new system busy
+  [[ -n $GPG ]] && gpgconf --homedir "$GPG" --kill all >/dev/null 2>&1
+  pkill -TERM -f -- "--config $CONF" 2>/dev/null
+  return 0
+}
+fail() { # $1 title, $2 details
+  printf 'ERROR %s|%s\n' "$1" "$2"; log "ERROR $1 | $2"
+  cleanup; exit 2
+}
+trap 'cleanup' EXIT
+
+# ------------------------------------------------------------------------------------ network
+online() {
+  local u
+  for u in https://geo.mirror.pkgbuild.com/ https://github.com/ https://archlinux.org/; do
+    curl -fsI --connect-timeout 5 --max-time 10 -o /dev/null "$u" 2>/dev/null && return 0
+  done
+  return 1
+}
+# the chroot has an empty /run: /etc/resolv.conf (a link to systemd-resolved's file) dangles there.
+# The installer copies the live session's resolver file in; this is the fallback (delay-deploy).
+fix_dns() {
+  getent hosts geo.mirror.pkgbuild.com >/dev/null 2>&1 && return 0
+  local t; t=$(readlink -m /etc/resolv.conf 2>/dev/null) || t=/etc/resolv.conf
+  [[ -s $t ]] && grep -q '^nameserver' "$t" && return 0
+  mkdir -p "$(dirname "$t")" && printf 'nameserver 127.0.0.53\nnameserver 1.1.1.1\nnameserver 8.8.8.8\n' > "$t"
+}
+wait_online() { # waits up to WAIT_NET seconds; 0 when the network is back
+  local end=$(( $(date +%s) + WAIT_NET )) left
+  while :; do
+    online && { log "network is back"; return 0; }
+    left=$(( end - $(date +%s) ))
+    (( left > 0 )) || return 1
+    progress "$FRAC" "인터넷 연결이 끊겼습니다. 다시 연결되면 이어서 받습니다… (최대 $((left / 60))분 $((left % 60))초 기다림)"
+    sleep 5
+  done
+}
+rank_mirrors() {
+  progress "$FRAC" "가장 빠른 미러 서버를 찾는 중…"
+  if [[ -x /usr/lib/delayos/delay-sys-helper || -f /usr/lib/delayos/delay-sys-helper ]]; then
+    if timeout 180 bash /usr/lib/delayos/delay-sys-helper tools-mirrors >> "$LOG" 2>&1; then
+      log "mirrors: $(grep -m3 '^Server' /etc/pacman.d/mirrorlist | tr '\n' ' ')"
+      return 0
+    fi
+  fi
+  log "mirror ranking failed: the mirror list of the image stays"
+  return 0
+}
+
+# ------------------------------------------------------------------------------------ pacman setup
+has_nvidia() { lspci -nn 2>/dev/null | grep -Eq '\[03[0-9a-f]{2}\]:.*\[10de:[0-9a-f]{4}\]'; }
+
+keyring() {
+  local d
+  # the installer copied the live session's finished keyring to gnupg.live (shellprocess@copyboot);
+  # delay-postinstall moves it to gnupg later. Here it is used where it is.
+  for d in /etc/pacman.d/gnupg.live /etc/pacman.d/gnupg; do
+    [[ -s $d/pubring.gpg || -s $d/pubring.kbx ]] || continue
+    gpg --homedir "$d" --batch --list-secret-keys --with-colons 2>/dev/null | grep -q '^sec' || continue
+    GPG=$d; break
+  done
+  if [[ -z $GPG ]]; then
+    progress "$FRAC" "패키지 서명 키를 준비하는 중…"
+    rm -rf /etc/pacman.d/gnupg
+    pacman-key --init >> "$LOG" 2>&1 && pacman-key --populate >> "$LOG" 2>&1 || fail "패키지 서명 키를 만들지 못했습니다" "pacman 키링을 만들 수 없습니다. 기록: $LOG"
+    GPG=/etc/pacman.d/gnupg
+  fi
+  # the DelayOS repository key must be trusted, or every [delayos] download fails its signature check
+  local fpr; fpr=$(cut -d: -f1 "$DELAY_FPR_FILE" 2>/dev/null | head -n1)
+  if [[ -n $fpr ]] && ! gpg --homedir "$GPG" --batch --with-colons --list-keys "$fpr" 2>/dev/null | awk -F: '$1=="pub"{ok=($2=="f"||$2=="u")} END{exit !ok}'; then
+    pacman-key --gpgdir "$GPG" --populate delayos >> "$LOG" 2>&1 || true
+  fi
+  log "keyring: $GPG"
+}
+
+write_conf() {
+  mkdir -p "$WORK"
+  {
+    echo "# delay-netinstall: generated, removed at its end"
+    echo "[options]"
+    # the options of the system's own pacman.conf (NoExtract rules of the diet, SigLevel, DownloadUser, ...)
+    sed -n '/^\[options\]/,/^\[/p' /etc/pacman.conf | sed -e '1d' -e '/^\[/d' -e '/^[[:space:]]*#/d' -e '/^[[:space:]]*$/d' \
+      | grep -Ev '^[[:space:]]*(ParallelDownloads|IgnorePkg|CacheDir|GPGDir|Color|ILoveCandy)\b'
+    echo "ParallelDownloads = 10"
+    echo "IgnorePkg = ${IGNORE[*]}"
+    echo "GPGDir = $GPG/"
+    [[ -s $STAGE/delayos-medium.db ]] && echo "CacheDir = $STAGE/"
+    echo "CacheDir = $CACHE/"
+    if [[ -s /etc/pacman.d/delayos-mirrorlist && -s /usr/share/pacman/keyrings/delayos.gpg ]]; then
+      printf '\n[delayos]\nInclude = /etc/pacman.d/delayos-mirrorlist\n'
+    fi
+    printf '\n[core]\nInclude = /etc/pacman.d/mirrorlist\n\n[extra]\nInclude = /etc/pacman.d/mirrorlist\n\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n'
+    # AUR packages of the full image ride on the medium (build.sh, net variant)
+    [[ -s $STAGE/delayos-medium.db ]] && printf '\n[delayos-medium]\nSigLevel = Optional TrustAll\nServer = file://%s\n' "$STAGE"
+  } > "$CONF"
+}
+P() { pacman --config "$CONF" --noconfirm --noprogressbar --color never "$@"; }
+
+# copy kernels to /boot on install/upgrade, but build no initramfs (the installer builds them all at the end)
+hook_off() {
+  local pkg=/usr/share/libalpm/hooks/90-mkinitcpio-install.hook
+  [[ -e $MK_HOOK || -L $MK_HOOK ]] && return 0      # delay-postinstall's (or the PC's own) override is there
+  mkdir -p /etc/pacman.d/hooks "$MK_LATER"
+  printf '#!/bin/sh\nexit 0\n' > "$MK_LATER/mkinitcpio"; chmod 755 "$MK_LATER/mkinitcpio"
+  if [[ -f $pkg ]] && grep -q '^Exec = /usr/share/libalpm/scripts/mkinitcpio install' "$pkg"; then
+    sed -e "1i $MK_MARK" \
+        -e "s|^Exec = /usr/share/libalpm/scripts/mkinitcpio install|Exec = /usr/bin/env PATH=$MK_LATER:/usr/bin /usr/share/libalpm/scripts/mkinitcpio install|" \
+        "$pkg" > "$MK_HOOK"
+  fi
+}
+
+clean_names() { sed -e 's/\r$//' -e 's/#.*//' "$@" 2>/dev/null | awk 'NF {print $1}'; }
+
+# the names this installation wants (before the check against the repositories)
+wanted_names() {
+  local minimal=0 n tag
+  [[ ${DELAYOS_SOFTWARE:-} == minimal ]] && minimal=1
+  declare -A drop=()
+  if (( minimal )); then
+    while read -r n; do drop[$n]=1; done < <(sed -e 's/\r$//' -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' -e '/^!/d' "$MIN_LIST" 2>/dev/null)
+  fi
+  if ! has_nvidia; then for n in "${NV_PKGS[@]}"; do drop[$n]=1; done; fi
+  {
+    clean_names "$PKGLIST"
+    # medium packages: "optional" ones only in Full, "nvidia" ones only with an NVIDIA GPU (delay-medium)
+    if [[ -s $MEDIUM_LIST ]]; then
+      while read -r n tag _; do
+        n=${n%$'\r'}; tag=${tag%$'\r'}
+        [[ -z $n || $n == \#* ]] && continue
+        (( minimal )) && [[ $tag != nvidia ]] && continue
+        echo "$n"
+      done < "$MEDIUM_LIST"
+    fi
+  } | awk '!s[$0]++' | while read -r n; do [[ -n ${drop[$n]:-} ]] || echo "$n"; done
+}
+
+# ------------------------------------------------------------------------------------ steps
+TARGETS=()
+sync_dbs() {
+  local t
+  for t in 1 2 3; do
+    P -Sy >> "$LOG" 2>&1 && return 0
+    log "pacman -Sy failed (try $t)"
+    online || wait_online || return 1
+    (( t == 2 )) && rank_mirrors
+  done
+  return 1
+}
+
+plan() {
+  local avail=() all=() n skipped=()
+  mapfile -t all < <(wanted_names)
+  mapfile -t avail < <(P -Slq 2>/dev/null | sort -u)
+  declare -A in_repo=(); for n in "${avail[@]}"; do in_repo[$n]=1; done
+  TARGETS=()
+  declare -A ign=(); for n in "${IGNORE[@]}"; do ign[$n]=1; done
+  for n in "${all[@]}"; do
+    [[ -n ${ign[$n]:-} ]] && continue        # never a target: pacman would ask to install it anyway
+    if [[ -n ${in_repo[$n]:-} ]]; then TARGETS+=("$n")
+    elif ! pacman -Qq "$n" >/dev/null 2>&1; then skipped+=("$n"); fi
+  done
+  (( ${#skipped[@]} )) && log "in no repository and not installed, skipped: ${skipped[*]}"
+  log "targets: ${#TARGETS[@]} names"
+  # what the transaction downloads: repository, size, name ("%r %s %n"); the medium's files are local
+  PLAN=$(P -Sup --needed --ask 21 --print-format '%r %s %n' "${TARGETS[@]}" 2>>"$LOG") || { printf '%s\n' "$PLAN" >> "$LOG"; return 1; }   # pacman names what it cannot resolve on stdout
+  NPKG=$(grep -c . <<< "$PLAN")
+  TOTAL=$(awk '$1 != "delayos-medium" { s += $2 } END { printf "%d", s }' <<< "$PLAN")
+  log "plan: $NPKG packages, download $(human "$TOTAL")"
+}
+
+cache_bytes() { du -sb "$CACHE" 2>/dev/null | awk '{print $1+0}'; }
+
+download() {
+  local base rc pid now done_b frac last_b=0 last_t speed t0 msg
+  base=$(cache_bytes); t0=$(date +%s); last_t=$t0
+  stdbuf -oL -eL pacman --config "$CONF" --noconfirm --noprogressbar --color never -Suw --needed --ask 21 "${TARGETS[@]}" >> "$LOG" 2>&1 &
+  pid=$!
+  while kill -0 "$pid" 2>/dev/null; do
+    sleep 2
+    done_b=$(( $(cache_bytes) - base + DL_BEFORE ))
+    (( done_b < 0 )) && done_b=0
+    (( TOTAL > 0 )) && frac=$(awk -v d="$done_b" -v t="$TOTAL" 'BEGIN { f = d / t; if (f > 1) f = 1; printf "%.3f", 0.06 + 0.62 * f }') || frac=0.06
+    now=$(date +%s)
+    if (( now - last_t >= 4 )); then speed=$(( (done_b - last_b) / (now - last_t) )); last_b=$done_b; last_t=$now; fi
+    msg="인터넷에서 프로그램을 받는 중… $(human "$done_b") / $(human "$TOTAL")"
+    (( ${speed:-0} > 0 )) && msg+=" ($(awk -v s="$speed" 'BEGIN { printf "%.1f", s/1048576 }') MB/s)"
+    progress "$frac" "$msg"
+  done
+  wait "$pid"; rc=$?
+  DL_BEFORE=$(( $(cache_bytes) - base + DL_BEFORE ))
+  return $rc
+}
+
+install_pkgs() {
+  local n=0 line name prc=1
+  progress 0.70 "받은 프로그램을 설치하는 중…"
+  # --noprogressbar makes pacman print one "installing x..." / "upgrading x..." line per package
+  while IFS= read -r line; do
+    printf '%s\n' "$line" >> "$LOG"
+    case "$line" in
+      installing\ *|upgrading\ *|reinstalling\ *|downgrading\ *)
+        n=$((n + 1)); name=${line#* }; name=${name%...}
+        (( n % 3 == 0 || n == NPKG )) && progress "$(awk -v n="$n" -v t="${NPKG:-1}" 'BEGIN { f = n / (t > 0 ? t : 1); if (f > 1) f = 1; printf "%.3f", 0.70 + 0.25 * f }')" "프로그램을 설치하는 중… $n / $NPKG ($name)" ;;
+      *"dkms install"*|*"Building module"*|*"(dkms)"*) progress "$FRAC" "드라이버 모듈을 만드는 중… (몇 분 걸릴 수 있습니다)" ;;
+      ":: Running post-transaction hooks"*) progress 0.96 "설치를 마무리하는 중…" ;;
+      "PACMAN-RC "*) prc=${line#PACMAN-RC } ;;
+    esac
+  done < <(stdbuf -oL -eL pacman --config "$CONF" --noconfirm --noprogressbar --color never -Su --needed --ask 21 "${TARGETS[@]}" 2>&1; echo "PACMAN-RC $?")
+  [[ $prc == 0 ]]
+}
+
+cmd_install() {
+  [[ $EUID -eq 0 ]] || { echo "root only" >&2; exit 1; }
+  [[ -s $PKGLIST ]] || { echo "delay-netinstall: no package list ($PKGLIST): not a net install medium"; exit 0; }
+  [[ -e $DONE ]] && { echo "delay-netinstall: already done ($DONE)"; exit 0; }
+  mkdir -p "$WORK" /var/lib/delay "${LOG%/*}"
+  local t_start; t_start=$(date +%s)
+  log "=== delay-netinstall install (edition ${DELAYOS_SOFTWARE:-recommended}, NVIDIA: $(has_nvidia && echo yes || echo no))"
+  progress 0.01 "인터넷 연결을 확인하는 중…"
+  fix_dns
+  if ! online; then
+    wait_online || fail "인터넷에 연결되어 있지 않습니다" "이 설치 USB(넷 설치)는 설치하는 동안 프로그램을 인터넷에서 받습니다. 인터넷(유선 또는 Wi-Fi)에 연결한 뒤 설치를 다시 시작하세요. 인터넷 없이 설치하려면 전체 설치 ISO(약 5.3GB)를 사용하세요."
+  fi
+  keyring
+  rank_mirrors
+  write_conf
+  hook_off
+  progress 0.04 "패키지 목록을 받는 중…"
+  sync_dbs || fail "패키지 저장소에 연결하지 못했습니다" "미러 서버에서 패키지 목록을 받을 수 없습니다. 인터넷 연결을 확인한 뒤 설치를 다시 시작하세요. 계속 실패하면 전체 설치 ISO(오프라인 설치)를 사용하세요. 기록: $LOG"
+  plan || fail "설치할 패키지를 정하지 못했습니다" "패키지 의존성을 풀 수 없습니다(저장소가 업데이트 중일 수 있습니다). 잠시 뒤 설치를 다시 시작하세요. 기록: $LOG"
+  progress 0.06 "인터넷에서 프로그램을 받는 중… 0 MB / $(human "$TOTAL")"
+  local try ok=0 t_dl; t_dl=$(date +%s); DL_BEFORE=0
+  for ((try = 1; try <= TRIES; try++)); do
+    if download; then ok=1; break; fi
+    log "download pass $try failed"
+    if ! online; then
+      wait_online || fail "인터넷 연결이 끊겼습니다" "프로그램을 받는 중에 인터넷 연결이 $((WAIT_NET / 60))분 넘게 끊겨 설치를 멈췄습니다. 디스크의 DelayOS는 아직 완성되지 않았습니다. 인터넷 연결을 확인한 뒤 설치를 다시 시작하세요. 인터넷이 불안정하면 전체 설치 ISO(오프라인 설치)를 사용하세요."
+    else
+      progress "$FRAC" "미러 서버가 응답하지 않습니다. 다른 서버로 다시 시도합니다… ($try/$TRIES)"
+      rank_mirrors
+      sync_dbs || true
+    fi
+  done
+  (( ok )) || fail "미러 서버에서 프로그램을 받지 못했습니다" "여러 미러 서버로 $TRIES번 시도했지만 일부 패키지를 받을 수 없었습니다. 디스크의 DelayOS는 아직 완성되지 않았습니다. 잠시 뒤 설치를 다시 시작하세요. 계속 실패하면 전체 설치 ISO(오프라인 설치)를 사용하세요. 기록: $LOG"
+  local t_inst; t_inst=$(date +%s)
+  if ! install_pkgs; then
+    log "install failed, one more try"
+    sync_dbs || true; plan || true
+    download || true
+    install_pkgs || fail "프로그램을 설치하지 못했습니다" "받은 패키지를 설치하는 중 오류가 났습니다. 설치를 다시 시작하세요. 기록: $LOG"
+  fi
+  # what is still missing (not fatal: delay-medium-apps.service / the Store can bring it later)
+  local miss=() n
+  for n in "${TARGETS[@]}"; do pacman -Qq "$n" >/dev/null 2>&1 || miss+=("$n"); done
+  (( ${#miss[@]} )) && log "not installed: ${miss[*]}"
+  local t_end; t_end=$(date +%s)
+  log "done: $NPKG packages, downloaded $(human "$DL_BEFORE") ($DL_BEFORE bytes), download $((t_inst - t_dl)) s, install $((t_end - t_inst)) s, total $((t_end - t_start)) s"
+  printf 'packages=%s\nbytes=%s\ndownload_s=%s\ninstall_s=%s\ntotal_s=%s\n' "$NPKG" "$DL_BEFORE" "$((t_inst - t_dl))" "$((t_end - t_inst))" "$((t_end - t_start))" > "$DONE"
+  # net live session files leave the new system; the package list goes too (delay-postinstall checks it)
+  rm -f "${LIVE_ONLY[@]}" "$CONF"
+  rm -rf "$LIST_DIR"
+  progress 1.0 "프로그램 설치를 마쳤습니다"
+  return 0
+}
+
+cmd_plan() {
+  [[ $EUID -eq 0 ]] || { echo "root only" >&2; exit 1; }
+  mkdir -p "$WORK" "${LOG%/*}"
+  fix_dns; keyring; write_conf
+  sync_dbs || { echo "no repositories" >&2; exit 1; }
+  plan || { echo "plan failed (see $LOG)" >&2; exit 1; }
+  printf '%s\n' "$PLAN"
+  echo "== ${#TARGETS[@]} names, $NPKG packages in the transaction, download $(human "$TOTAL")"
+}
+
+case "${1:-}" in
+  install) cmd_install ;;
+  plan) cmd_plan ;;
+  *) sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

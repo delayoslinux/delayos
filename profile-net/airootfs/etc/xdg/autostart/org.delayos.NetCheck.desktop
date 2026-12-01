@@ -1,0 +1,11 @@
+[Desktop Entry]
+# DelayOS net install ISO only: says so in Korean when the live session has no internet
+# (/usr/lib/delayos/delay-netcheck --boot). Removed from the installed system by delay-netinstall.
+Type=Application
+Name=DelayOS internet check
+Name[ko]=DelayOS 인터넷 연결 확인
+Exec=python3 /usr/lib/delayos/delay-netcheck --boot
+Icon=network-wireless-disconnected
+NoDisplay=true
+X-KDE-autostart-phase=2
+OnlyShowIn=KDE;

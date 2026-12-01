@@ -1,0 +1,105 @@
+## Net install ISO (build.sh --variant net): packages of ../profile/packages.x86_64 that the live
+## image of the net ISO does NOT carry. The installed system gets every one of them all the same:
+## the installer downloads them (/usr/lib/delayos/delay-netinstall, list in
+## /usr/share/delayos/netinstall/packages.list). One name per line.
+##
+## Only what the live session and the installer itself do not need goes here. Never: the kernel and
+## its headers (DKMS modules are built against them at install time), Secure Boot tools, file system
+## tools, Calamares and what it calls, NetworkManager, the desktop, Korean fonts/input, the DelayOS
+## packages, gamemode (the live user is put into its group).
+## A package that something in the live image depends on comes back on its own (pacman); listing it
+## here then changes nothing.
+## AUR packages listed here ride on the medium as packages (/delayos/pkgs), like packages-medium.x86_64.
+
+## ───────── Kernels and firmware ─────────
+# fallback kernel: only the installed system boots it (the live ISO boots linux-delayos)
+linux-lts
+# the firmware meta package: the live image takes the parts it needs (packages-add.x86_64)
+linux-firmware
+linux-firmware-marvell
+alsa-firmware
+## ───────── Graphics drivers only the installed system uses ─────────
+# 32-bit and Vulkan: games only. The live desktop runs on Mesa's OpenGL (or simpledrm, see packages-add)
+lib32-mesa
+vulkan-radeon
+lib32-vulkan-radeon
+vulkan-intel
+lib32-vulkan-intel
+vulkan-nouveau
+lib32-vulkan-nouveau
+lib32-vulkan-icd-loader
+vulkan-tools
+intel-media-driver
+libva-intel-driver
+# X11 drivers: the DelayOS session is Wayland
+xf86-video-amdgpu
+xf86-video-ati
+xf86-video-nouveau
+# NVIDIA: installed only on PCs that have an NVIDIA GPU (delay-netinstall, delay-gpu-setup)
+nvidia-open-dkms
+nvidia-utils
+nvidia-settings
+nvidia-prime
+v4l2loopback-dkms
+switcheroo-control
+mesa-utils
+lib32-pipewire
+## ───────── Apps of the installed desktop ─────────
+kate
+kcalc
+spectacle
+gwenview
+okular
+kdeconnect
+filelight
+plasma-systemmonitor
+kcharselect
+kclock
+kweather
+ffmpegthumbs
+kdegraphics-thumbnailers
+krdp
+kup
+discover
+packagekit-qt6
+fwupd
+print-manager
+cups
+system-config-printer
+plasma-firewall
+firewalld
+dolphin-plugins
+ark
+flatpak
+flatpak-kcm
+vlc
+## ───────── Fonts ─────────
+# about 250 MB compressed; the live session shows Korean with Source Han Sans KR (same design),
+# 61-delayos-net-live.conf maps the name
+noto-fonts-cjk
+## ───────── Gaming, Windows and Android apps, containers ─────────
+steam
+gamescope
+mangohud
+lib32-mangohud
+lib32-gamemode
+lib32-gnutls
+lib32-libpulse
+lib32-sdl3
+vkd3d
+lib32-vkd3d
+waydroid
+distrobox
+podman
+fuse-overlayfs
+# the docker group of the live user comes from delayos-net-live.conf (sysusers)
+docker
+docker-compose
+# AUR: on the medium instead (no difference in size, but their dependencies are downloaded)
+protonup-qt
+waydroid-script-git
+waydroid-helper
+umu-launcher
+## ───────── Tools ─────────
+base-devel
+rt-tests

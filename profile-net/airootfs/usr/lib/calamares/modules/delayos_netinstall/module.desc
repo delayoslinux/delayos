@@ -1,0 +1,9 @@
+# DelayOS net install ISO only (build.sh --variant net puts it before shellprocess@postinstall):
+# downloads and installs what the small live image leaves out (/usr/lib/delayos/delay-netinstall).
+---
+type:       "job"
+name:       "delayos_netinstall"
+interface:  "python"
+script:     "main.py"
+noconfig:   true
+weight:     60
