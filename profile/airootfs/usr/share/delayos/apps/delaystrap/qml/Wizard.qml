@@ -24,9 +24,9 @@ Item {
         active: wz.step > 0 && wz.step < wz.last
         source: active ? wz.steps[wz.step] : ""
     }
-    // 다음 / 뒤로: the next step is complete in the first frame and fades up from 35 % while it grows from 98.5 %
-    // (Theme.pageMs, like the launcher's page switch)
-    SAppear { id: stepIn; targets: [endL, stepL]; fromScale: 0.985; duration: Theme.pageMs }
+    // 다음 / 뒤로: the next step is complete in the first frame and fades up from 35 % (opacity only: growing it
+    // from 98.5 % made the first frame of the click 1.5-2 ms slower with the CPU scene graph, measured)
+    SAppear { id: stepIn; targets: [endL, stepL]; duration: Theme.pageMs }
     onStepChanged: stepIn.play()
 
     Component {

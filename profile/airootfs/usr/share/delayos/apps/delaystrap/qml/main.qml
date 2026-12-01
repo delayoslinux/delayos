@@ -243,10 +243,10 @@ Window {
                     anchors { left: parent.left; right: parent.right; top: top.bottom; bottom: parent.bottom }
                     asynchronous: true
                     source: app.files[app.page]
-                    // a page switch: the new page is complete in the first frame and fades up from 35 % while it
-                    // grows from 98.5 % (Theme.pageMs, as TPageIn); the first page comes with the window, unanimated
+                    // a page switch: the new page is complete in the first frame and fades up from 35 % (Theme.pageMs;
+                    // no scale: a scaled first frame cost the CPU scene graph 1.5-2 ms); the first page comes unanimated
                     onLoaded: { if (!asynchronous) pageIn.play(); asynchronous = false }
-                    SAppear { id: pageIn; target: pageL; fromScale: 0.985; duration: Theme.pageMs }
+                    SAppear { id: pageIn; target: pageL; duration: Theme.pageMs }
                 },
                 // search results: built only while typing
                 Loader {
