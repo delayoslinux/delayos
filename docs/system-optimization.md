@@ -352,8 +352,8 @@ VM의 vCPU 8개에 스레드 14개가 몰린 극단적인 경우라 배수 자�
 
 ### 13.2 Steam 라이브러리: btrfs 압축 끔
 
-`/usr/lib/delayos/delay-steam-nocompress`(사용자 서비스, 로그인 때 `delay-steam-compat`가 한 번 실행하고
-`delay-steam-nocompress.path`가 `libraryfolders.vdf`를 지켜봄): btrfs에 있는 모든 Steam 라이브러리의 `steamapps`와 그 아래
+`/usr/lib/delayos/delay-steam-nocompress`(사용자 서비스, `delay-steam-compat`가 일할 때 한 번 실행하고
+`delay-steam-nocompress.path`가(사용자 매니저가 `default.target`에서 끌어옴, 14.6) `libraryfolders.vdf`를 지켜봄): btrfs에 있는 모든 Steam 라이브러리의 `steamapps`와 그 아래
 `common`/`downloading`/`temp`/`shadercache`/`workshop`/`compatdata`, `common/*`에 `btrfs property set … compression none`.
 사용자가 직접 설정할 수 있는 속성입니다(root 불필요, VM 확인). CoW와 체크섬은 그대로(nodatacow 아님). 이미 쓰인 파일은 그대로이고
 새로 쓰는 파일부터 적용됩니다. NTFS/exFAT/ext4 라이브러리는 건너뜁니다. VM 확인: 기본 라이브러리 즉시, Steam이
@@ -475,6 +475,9 @@ Calamares `session.log`의 작업 시각과 `PS4='+ $EPOCHREALTIME'`로 추적�
 | 복구 환경: 커널 → 복구 메뉴 | 7.57 s (7.47–7.60, n=5) | 3.34 s (3.28–3.37, n=3) | 14.4 |
 | 유휴: `delay-greeter-watch` 깨우기 (세션 중) | 0.2 /s | 0 (90 s 동안 0회) | 14.5 |
 | 로그인마다: 자동 설치 자동 시작 항목 | 19 ms (Python 시작) | 1.2 ms (셸) | 14.6 |
+| 로그인마다: Windows 전환 도우미(Windows 없음) | 25.4 ms | 2.6 ms | 14.6 |
+| 로그인마다: Steam 기본값(Proton 설치됨) | 22.8 ms | 2.0 ms | 14.6 |
+| 로그인마다: 성능 모드(일반), 환영, 사용자 생성기 | 5.7 / 7.2 / 3.6 ms | 1.9 / 1.7 / 1.9 ms | 14.6 |
 | "추천 구성 다시 설치"(Minimal → Full) 목록 분류, 180개 | 33.4 s | 0.35 s | 14.7 |
 | Minimal 설치의 제거 목록 검사 (`delay-edition check`) | 1.15 s | 0.35 s | 14.7 |
 
@@ -616,12 +619,71 @@ DelayOS 쪽 상주 프로세스는 `delay-greeter-watch` 하나였습니다.
 
 ### 14.6 로그인 경로의 도우미
 
-로그인마다 뜨는 DelayOS 자동 시작 항목(따뜻할 때 5회 중앙값): 자동 설치 진행 화면 18 ms(Python이 떠서 커널 옵션만 보고
-끝남), `delay-winboot --session-start` 26 ms(첫 회 0.8 s), `delay-steam-compat` 15 ms(Proton이 설치되어 있으면),
-`delay-perfmode login` 6 ms.
+**로그인마다 도는 것 전부**(DelayOS가 싣는 자동 시작 항목, Plasma 환경 스크립트, 사용자 systemd 단위)의 비용을 s2sys에서 따로
+쟀습니다. 아래 표의 ms는 `bash -c`로 띄운 벽시계 시간이라 빈 `bash -c :`의 0.9 ms(프로세스 시작, 이보다 더 줄일 수 없는 바닥)가
+모두에 들어 있습니다. A/B는 번갈아 40회씩 2번 돌린 중앙값(두 번 모두 같은 값 ±0.2 ms). 상태는 "할 일이 없는" 일반적인 로그인:
+Windows 없음, Proton 설치됨, 환영 마법사 끝, 일반 모드, 스냅숏 부팅 아님.
 
-바꾼 것: `org.delayos.AutoInstall.desktop`은 셸이 `/proc/cmdline`을 읽어 `delay.autoinstall=1`일 때만 Python을 띄움(19 → 1.2 ms),
-`org.delayos.SnapshotBoot.desktop`은 `grep` 대신 `case`(2.2 → 1.2 ms). 새 설치의 로그인에서 자동 설치 화면의 Python이 뜨지 않는 것을 확인. winboot·steam-compat는 앱 쪽 코드(넘김, 아래).
+| 항목 | 전 (A) | 후 (B) | 바꾼 것 |
+|---|---|---|---|
+| `org.delayos.WinBootSync` (`delay-winboot --session-start`) | 25.4–26.5 ms (첫 회 0.8 s) | 2.6–2.7 ms | 셸 게이트 `delay-winboot-session` |
+| `org.delayos.SteamCompat` (`delay-steam-compat`, Proton 있음) | 22.8 ms | 2.0 ms | 셸 게이트 `delay-steam-compat-session` + 스탬프 |
+| `org.delayos.PerfMode` (`delay-perfmode login`, 일반 모드) | 5.7–6.1 ms | 1.9–2.0 ms | 스크립트 맨 앞에서 끝냄 |
+| `org.delayos.Welcome` (`delay-welcome --autostart`, 마법사 끝) | 7.2–7.7 ms | 1.7–1.9 ms | 셸 게이트 `delay-welcome-session` |
+| 사용자 생성기 `delayos-oomd-generator` (사용자 매니저 시작마다) | 3.6–3.7 ms | 1.9–2.0 ms | `cat`/`mkdir`/heredoc 대신 내장 명령 |
+| 환경 `delay-render.sh` | 1.9 ms | 0.9–1.0 ms | `$(cat …)` 대신 `read` |
+| `org.delayos.AutoInstall` | 0.96 ms | (그대로) | 앞 라운드에서 셸화 |
+| `org.delayos.SnapshotBoot` | 0.96 ms | (그대로) | |
+| `org.delayos.WinSetupNotify` | 0.93 ms | (그대로) | 파일 하나 확인 |
+| 환경 `delay-hwtier.sh`, `delay-aurorae-gtk.sh` | 0.98 ms | (그대로) | 내장 명령뿐 |
+| 환경 `delay-desktop-menu.sh` | 1.8 ms | (그대로) | 파일 시간 비교 2번(앞 라운드) |
+| 환경 `delay-windowkeys.sh` | 1.7 ms | (그대로) | `grep` 1회, 0.8 ms라 `$(<파일)` 같은 bash 전용 문법의 위험을 질 만큼 아님 |
+| 사용자 단위 `delay-steam-nocompress.path`/`.service` | 로그인 때 `delay-steam-compat`가 `systemctl --user`로 시작(위 22.8 ms 안) | 사용자 매니저가 `default.target`에서 끌어옴, 유휴(inotify) | 아래 |
+
+게이트의 순비용(바닥 0.9 ms를 뺀 값)은 0.8–1.8 ms. 0이 아닌 이유는 게이트 자신이 bash 프로세스이기 때문이고(AutoInstall과
+같은 바닥), winboot는 거기에 펌웨어 변수 1개 읽기(VM에서 0.4 ms)가 더해집니다.
+
+**Windows 전환 (`delay-winboot-session`)**: Python은 아래 중 하나일 때만 뜸. (1) 전환이 걸려 있음(`/var/lib/delayos/winboot/armed`:
+일어나지 않은 전환이 다음 재부팅에서 터지지 않게 `disarm`해야 함), (2) 사용자에게 `delayos-wingame-*.desktop` 시작 메뉴 항목이
+있음(갱신하거나, Windows가 없어졌으면 지움), (3) UEFI 부팅 목록(`Boot####` 이름들과 `BootOrder`)이 Windows가 없다고 확인된
+마지막 때와 다름(Windows 설치는 항목을 더하고 `BootOrder`를 바꿈), 또는 Windows가 있음(게임 목록을 로그인마다 갱신, 예전과
+같음), (4) UEFI가 아님(Python 쪽이 udev로 NTFS를 봄). 라이브 매체는 (1)(2)가 없으면 바로 끝. "Windows가 없다"는
+`delay-winboot --session-start`가 종료 코드 10으로 알리고(`windows_hint()`가 거짓이고 메뉴 정리까지 끝난 뒤), 게이트가 그때의
+목록을 `~/.cache/delayos/winboot-nowindows.stamp`에 적음. 목록 안의 `Windows Boot Manager` 글자는 셸에서 찾지 않음: efivar는
+`read()`마다 펌웨어를 부르므로 bash의 NUL 구분 읽기(`read -d ''`, 바이트 단위)로는 첫 시도가 9 s 걸렸고, "목록이 바뀌었나"만 보면
+변수 1개(`BootOrder`)와 이름 목록(읽기 없음)이면 충분.
+
+**Steam 기본값 (`delay-steam-compat-session`)**: `delay-steam-compat`(Python)는 `~/.cache/delayos/steam-compat.stamp`가 아래보다
+새로울 때만 건너뜀. 스탬프는 데스크톱 언어(`LC_ALL|LC_MESSAGES|LANG`)와 "Proton 폴더 있음/첫 Steam 시작 준비 필요" 두 가지를
+적고, 실행이 끝나 종료 코드 0일 때만 쓰임(Steam이 떠 있어 3이거나 쓰기 실패 1이면 다음 로그인에 다시 시도).
+다음 중 하나라도 스탬프보다 새로우면 다시 실행: `/var/lib/pacman/local`(패키지 설치/업데이트/제거: Proton, Steam; 실제
+`pacman -S`로 mtime이 바뀌는 것 확인), `/usr/share/steam/compatibilitytools.d`, `~/.local/share/Steam/compatibilitytools.d`
+(ProtonUp-Qt가 도구를 더함), Steam의 `config.vdf`(Steam은 끝날 때마다 다시 씀: 기본값이 빠졌을 수 있음). Proton 폴더도 없고
+`~/.steam/registry.vdf`를 미리 써 줄 일도 없으면 예전처럼 바로 끝. 이 일이 하던 `delay-steam-nocompress.path` 시작은 이제
+`usr/lib/systemd/user/default.target.d/10-delay-steam-nocompress.conf`(`Wants=`)가 맡고, 단위에는 Steam이 설치된
+경우에만 시작하는 조건을 붙임(사용자 매니저를 다시 시작해 `active`로 끌려오는 것, `libraryfolders.vdf` 변경에 서비스가 도는 것 확인).
+`delay-steam-nocompress.service`를 로그인마다 한 번 돌리던 것은 스탬프가 새로울 때(위 조건) 한 번만으로 줄었고, 라이브러리를 더하면 `.path`가
+즉시 돌림.
+
+**PerfMode**: `delay-perfmode login`은 스크립트 맨 앞에서 모드 파일(내 파일 → `/etc/delay/mode.conf`)을 `mode_of()`와 같은 규칙으로
+bash 내장 명령만 써서 읽고, 모드가 일반이고 절전이 남긴 전원 프로필 파일이 없으면 끝냄(`sed`·`tail`·긴 스크립트 해석이 6 → 2 ms).
+옛 `saved_mode()`와 13가지 경우(없음, 일반, 게이밍, 주석 뒤 절전, 맨 단어, 엉터리 값, 둘 다 있음, 시스템 기본값만, 빈 값, 마지막
+줄이 이김, 전원 파일 있음)를 대조해 결정이 모두 같음. 일반이 아니면 예전 경로 그대로.
+
+**Welcome**: 사용자 `~/.config/delayosrc`의 `[Welcome]`에 `Done=true`가 있으면 끝(KConfig 겹침에서 첫 파일이므로 Python의
+답과 같음), 없으면(처음 로그인, 시스템 기본값만 있음, 라이브) `delay-welcome --autostart`로 넘김.
+
+**확인한 것**(s2sys, 사용자 `test`, Windows 항목은 `efibootmgr`로 만든 가짜 "Windows Boot Manager"): 첫 실행은 Python이 돌고 스탬프를
+쓴 뒤 다음부터 Python 없음; 가짜 Windows 항목을 더하면 목록이 달라져 Python이 돌고(`windows_hint()` 참), 항목을 지우면
+한 번 더 돌고 다시 건너뜀; `armed`가 있으면 항상 Python(root로 실행해 `disarm`되고 게임 목록 캐시가 생기는 것까지 확인; 사용자
+세션이 없는 VM에서는 `pkexec`가 사용자로는 안 되므로 root로); 낡은 시작 메뉴 항목은 Python이 지움. Steam: 새 사용자(config·
+registry 없음)에서 `proton-delayos`가 `"0"`에 쓰이고 `registry.vdf`는 `koreana`, `steam_dev.cfg` 생성; Steam이 `"0"` 없이 `config.vdf`를
+다시 쓰면 다음 로그인에 복구; 사용자 자신의 기본값(`GE-Proton9-1`)은 유지; Steam이 실행 중이면 쓰지 않고 스탬프도 없음(종료 코드 3),
+끝난 뒤 쓰임; ProtonUp-Qt가 도구 폴더를 더하면 다시 실행. 이 VM의 Steam은 시험용 껍데기(`/usr/bin/steam` 41바이트)라 실제 Steam
+창은 열지 않았습니다.
+
+앞 라운드: `org.delayos.AutoInstall.desktop`은 셸이 `/proc/cmdline`을 읽어 `delay.autoinstall=1`일 때만 Python을 띄움(19 → 1.2 ms),
+`org.delayos.SnapshotBoot.desktop`은 `grep` 대신 `case`(2.2 → 1.2 ms).
 
 ### 14.7 Minimal ↔ Full (`delay-edition`)
 
@@ -652,8 +714,9 @@ DelayOS 훅은 모두 좁은 트리거(패키지 이름 또는 경로)라 관계
   재지 않았습니다.
 - 설치의 이득은 온라인 설치에서만이며, 크기는 그날 저장소의 업데이트(커널·펌웨어가 있는지)와 Proton 내려받기 속도에 따라
   달라집니다. Minimal 오프라인 설치(136 s)는 다시 재지 않았습니다(`delay-edition`의 검사 시간만, 14.7).
-- 넘김(앱 쪽): `delay-winboot --session-start`(로그인마다 Python 26 ms, Windows가 없어도 메뉴 동기화), `delay-steam-compat`
-  (Proton이 설치된 PC에서 로그인마다 15 ms).
+- 로그인 도우미(14.6): winboot·steam-compat·perfmode·welcome·생성기는 해결됨(셸 게이트). 남은 것은 실기기에서만: Windows가
+  실제로 있는 PC(UEFI 항목을 읽는 시간, 로그인마다 도는 Python 쪽), 실제 펌웨어에서의 `BootOrder` 읽기 시간(VM 0.4 ms; VM
+  NVRAM은 가끔 약 1 s 멈춤: A·B 둘 다 최대값에서 보임), 실제 Steam 클라이언트가 `config.vdf`를 다시 쓴 뒤의 복구.
 
 ## 추가 수정: 설치 직후 점검 (ISO 스모크 테스트에서 넘어온 것)
 

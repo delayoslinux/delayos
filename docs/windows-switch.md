@@ -262,7 +262,8 @@ delay-winboot --store-json                      Store의 Windows 게임 화면 �
 delay-winboot --add [--file X.exe] | --remove <id> | --list [--json]
 delay-winboot --setup                            연동 도우미 설치 안내
 delay-winboot --status                           JSON 상태 (게임 목록 캐시도 갱신)
-delay-winboot --session-start                    로그인 훅 (/etc/xdg/autostart/org.delayos.WinBootSync.desktop)
+delay-winboot --session-start                    로그인 훅 (org.delayos.WinBootSync.desktop → /usr/lib/delayos/delay-winboot-session: 셸이 먼저 판단,
+                                                  Windows가 없으면 종료 코드 10; docs/system-optimization.md 14.6)
 ```
 
 | 경로 | 역할 |

@@ -7,6 +7,7 @@ etc/xdg/autostart/org.delayos.WinSetupNotify.desktop
 etc/xdg/menus/applications-merged/delayos-windows-games.menu
 usr/bin/delay-winboot
 usr/lib/delayos/delay-winboot-helper
+usr/lib/delayos/delay-winboot-session
 usr/lib/udev/rules.d/61-delayos-winsetup.rules
 usr/local/bin/delay-winsetup
 usr/share/applications/org.delayos.WinBoot.desktop

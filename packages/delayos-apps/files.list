@@ -16,6 +16,7 @@ usr/bin/delay-store
 usr/bin/delay-taskmanager
 usr/bin/delay-terminal
 usr/bin/delay-welcome
+usr/lib/delayos/delay-welcome-session
 usr/bin/delay-winengine
 usr/lib/delayos/delay-sys-helper
 usr/local/bin/delay-android

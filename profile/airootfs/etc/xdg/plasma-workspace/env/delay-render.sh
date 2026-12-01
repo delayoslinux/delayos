@@ -4,10 +4,12 @@
 # draw smoothly (blur, background contrast, rounded-corner shader). Animations stay: KWin switches
 # them off by itself on llvmpipe, KWIN_EFFECTS_FORCE_ANIMATIONS=1 keeps them. The user's own
 # ~/.config still wins, nothing is written to disk, and with a GPU this file does nothing.
-if [ "$(cat /run/delay/render 2>/dev/null)" = software ]; then
+_r=; [ -r /run/delay/render ] && read -r _r < /run/delay/render   # builtin: no cat process at login
+if [ "$_r" = software ]; then
     export DELAY_SOFTWARE_RENDER=1
     export XDG_CONFIG_DIRS="/usr/share/delayos/render-software/xdg:${XDG_CONFIG_DIRS:-/etc/xdg}"
     export KWIN_EFFECTS_FORCE_ANIMATIONS=1
 else
     export DELAY_SOFTWARE_RENDER=0
 fi
+unset _r

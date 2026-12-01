@@ -1,0 +1,18 @@
+#!/bin/bash
+# DelayOS login hook of the welcome wizard (org.delayos.Welcome.desktop): `delay-welcome --autostart` is Python
+# (it reads delayosrc and ends at once once the wizard was finished). The shell reads the user's own
+# ~/.config/delayosrc first: [Welcome] Done=true there is the answer Python would give (the user's file is
+# the first one of KConfig's cascade), so Python starts only on the first logins, or when the answer is not
+# in that file (system default, live medium: the Python side decides as before).
+[[ -e /run/archiso ]] && exec /usr/bin/delay-welcome --autostart
+f=${XDG_CONFIG_HOME:-$HOME/.config}/delayosrc
+if [[ -r $f ]]; then
+  inside=
+  while IFS= read -r line || [[ -n $line ]]; do
+    case $line in
+      '['*) [[ $line == '[Welcome]' ]] && inside=1 || inside= ;;
+      'Done=true'|'Done = true'|'Done=true '*) [[ $inside ]] && exit 0 ;;
+    esac
+  done < "$f"
+fi
+exec /usr/bin/delay-welcome --autostart

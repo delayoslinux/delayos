@@ -3,10 +3,10 @@ Type=Application
 Name=Steam compatibility tool default
 Name[ko]=Steam 호환 도구 기본값
 Comment[ko]=설치된 Proton(CachyOS/GE)을 Steam Play 기본 도구로 지정합니다
-# nothing to choose from while no Proton build is installed (system-wide or by ProtonUp-Qt): skip the
-# Python start (15 ms at every login) until a compatibilitytools.d folder exists; one run before the first Steam
-# start writes the client language (Korean desktop = Korean Steam)
-Exec=sh -c '[ -d /usr/share/steam/compatibilitytools.d ] || [ -d ~/.local/share/Steam/compatibilitytools.d ] || { [ -x /usr/bin/steam ] && [ ! -e ~/.steam/registry.vdf ]; } || exit 0; exec /usr/bin/delay-steam-compat'
+# a shell decides (usr/lib/delayos/delay-steam-compat-session, docs/system-optimization.md 14.6): Python (15 ms) only
+# when a Proton/Steam package, a tool folder or Steam's config.vdf changed since the last run, or before the
+# first Steam start (client language: Korean desktop = Korean Steam)
+Exec=/usr/lib/delayos/delay-steam-compat-session
 NoDisplay=true
 X-KDE-autostart-phase=2
 X-KDE-StartupNotify=false

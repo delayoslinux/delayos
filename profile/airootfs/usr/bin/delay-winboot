@@ -13,7 +13,7 @@
 #   delay-winboot --list [--json]                 known games
 #   delay-winboot --status                        JSON from the root helper (also refreshes the game list)
 #   delay-winboot --sync-menu                     regenerate the Start menu entries from the cache
-#   delay-winboot --session-start                 login hook: clean up, refresh, sync the menu (no UI)
+#   delay-winboot --session-start                 login hook: clean up, refresh, sync the menu (no UI); exit 10 = no Windows install
 #
 # The privileged part is /usr/lib/delayos/delay-winboot-helper (pkexec, no password for the active user).
 import json
@@ -46,8 +46,10 @@ def main(args):
             if os.path.exists(wb.ARMED_MARK):
                 helper("disarm")           # a switch that never happened must not fire on a later reboot
             helper("status")               # copies the Windows game inventory + icons to the cache
+            wb.sync_menu()
+            return 0
         wb.sync_menu()
-        return 0
+        return 10                          # no Windows install: usr/lib/delayos/delay-winboot-session remembers the boot list
     if "--sync-menu" in args:
         print(wb.sync_menu())
         return 0

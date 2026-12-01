@@ -1,7 +1,10 @@
-# Started at login by delay-steam-compat (org.delayos.SteamCompat.desktop): a Steam library added later
+# Wanted by default.target (default.target.d/10-delay-steam-nocompress.conf): a Steam library added later
 # (Steam rewrites libraryfolders.vdf) gets the same treatment at once. The path does not have to exist yet.
 [Unit]
 Description=DelayOS: watch the Steam library list
+ConditionPathExists=|/usr/bin/steam
+ConditionPathExists=|/var/lib/flatpak/app/com.valvesoftware.Steam
+ConditionPathExists=|%h/.local/share/flatpak/app/com.valvesoftware.Steam
 
 [Path]
 PathChanged=%h/.local/share/Steam/steamapps/libraryfolders.vdf

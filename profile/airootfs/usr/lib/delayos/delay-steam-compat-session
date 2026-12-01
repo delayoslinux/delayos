@@ -1,0 +1,29 @@
+#!/bin/bash
+# DelayOS login hook of the Steam defaults (org.delayos.SteamCompat.desktop): runs /usr/bin/delay-steam-compat
+# (Python, 15 ms) only when its result can have changed since the last time it finished. Shell tests only:
+#   - no Proton folder and no first Steam start to prepare (language): nothing to do;
+#   - a stamp ~/.cache/delayos/steam-compat.stamp (written after a run that was not cut short by a running Steam)
+#     holds the desktop language and which of the two cases above applied. It is good while it is newer than
+#       /var/lib/pacman/local               a package was installed, updated or removed (Proton, Steam),
+#       the two compatibilitytools.d folders  a tool was added or removed (ProtonUp-Qt),
+#       Steam's config.vdf                   Steam rewrote it (it does so on every exit): the default may be gone.
+#     A normal login then costs a few file tests.
+tools=0; steam=$HOME/.local/share/Steam; reg=$HOME/.steam/registry.vdf
+[[ -d /usr/share/steam/compatibilitytools.d || -d $steam/compatibilitytools.d ]] && tools=1
+seed=0
+[[ -x /usr/bin/steam && ! -e $reg && ! -L $reg ]] && seed=1
+(( tools || seed )) || exit 0
+st=${XDG_CACHE_HOME:-$HOME/.cache}/delayos/steam-compat.stamp
+key="$LC_ALL|$LC_MESSAGES|$LANG|$tools$seed"
+if [[ -e $st ]] && read -r old < "$st" && [[ $old == "$key" ]] \
+   && [[ ! /var/lib/pacman/local -nt $st && ! /usr/share/steam/compatibilitytools.d -nt $st \
+      && ! $steam/compatibilitytools.d -nt $st && ! $steam/config/config.vdf -nt $st ]]; then
+  exit 0
+fi
+/usr/bin/delay-steam-compat "$@"
+rc=$?
+if (( rc == 0 )); then          # 3 = Steam was running (it owns config.vdf then), 1 = could not write: try again next login
+  [[ -d ${st%/*} ]] || mkdir -p "${st%/*}"
+  printf '%s\n' "$key" > "$st"
+fi
+exit $rc

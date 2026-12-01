@@ -70,6 +70,9 @@ file_permissions=(
   ["/usr/lib/delayos/delay-sys-helper"]="0:0:755"
   # Windows 전환 (dual-boot switch, docs/windows-switch.md)
   ["/usr/bin/delay-winboot"]="0:0:755"
+  ["/usr/lib/delayos/delay-winboot-session"]="0:0:755"
+  ["/usr/lib/delayos/delay-steam-compat-session"]="0:0:755"
+  ["/usr/lib/delayos/delay-welcome-session"]="0:0:755"
   ["/usr/lib/delayos/delay-winboot-helper"]="0:0:755"
   # Hidden Windows for anti-cheat games (delay-winsetup, docs/windows-switch.md)
   ["/usr/local/bin/delay-winsetup"]="0:0:755"

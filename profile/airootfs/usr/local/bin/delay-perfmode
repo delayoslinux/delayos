@@ -19,6 +19,27 @@
 # another mode first puts every saved value back (only where it still is the value this script wrote: a
 # setting the user changed meanwhile stays). The mode survives a reboot (~/.config/delayos/perfmode).
 set -u
+# `login` in the usual case (mode 일반, no power profile left over from 절전) has nothing to put back: decided here,
+# before the rest of this long script is parsed and without sed/tail/cat (6 ms -> about 1). The mode is read as
+# mode_of() below does (last MODE=word line, else a bare word on the first line; own file first, then the system default).
+if [[ ${1:-} == login ]]; then
+  _m= _first=1 _w=
+  if [[ ! -e ${XDG_STATE_HOME:-$HOME/.local/state}/delayos/perfmode.power ]]; then
+    for _f in "${XDG_CONFIG_HOME:-$HOME/.config}/delayos/perfmode" /etc/delay/mode.conf; do
+      [[ -r $_f ]] || continue
+      _m= _first=1 _w=
+      while IFS= read -r _l || [[ -n $_l ]]; do
+        [[ $_l =~ ^MODE=([a-z]*) ]] && _m=${BASH_REMATCH[1]}
+        if [[ $_first && -z $_m ]]; then _w=$_l; fi
+        _first=
+      done < "$_f"
+      [[ -z $_m ]] && _m=${_w:-}
+      case $_m in normal|gaming|saver|minimal) break ;; *) _m= ;; esac
+    done
+    [[ -z $_m || $_m == normal ]] && exit 0
+  fi
+  unset _m _first _f _l _w
+fi
 CONF="${XDG_CONFIG_HOME:-$HOME/.config}"
 MODEF="$CONF/delayos/perfmode"
 QMLF="$CONF/delayos/PerfMode.qml"

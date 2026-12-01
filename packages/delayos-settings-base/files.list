@@ -50,6 +50,7 @@ usr/local/bin/delay-gamemode
 usr/local/bin/delay-gamemode-root
 # Steam libraries on btrfs without compression (user units under usr/lib/systemd/), shader cache folders
 usr/lib/delayos/delay-steam-nocompress
+usr/lib/delayos/delay-steam-compat-session
 usr/share/user-tmpfiles.d/delayos-shader-cache.conf
 usr/local/bin/delay-gpu-setup
 usr/local/bin/delay-kprofile
