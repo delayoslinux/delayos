@@ -8,6 +8,7 @@ Flickable {
     id: home
     signal navigate(string path)
     signal openFile(string path)
+    signal driveMenu(string path)
     contentHeight: col.height + 40
     clip: true
     boundsBehavior: Flickable.StopAtBounds
@@ -96,6 +97,7 @@ Flickable {
             height: 84
             clickable: true
             onClicked: home.navigate("/")
+            onRightClicked: home.driveMenu("/")
             // donut ring (56 px), accent arc = used %
             Item {
                 id: ring

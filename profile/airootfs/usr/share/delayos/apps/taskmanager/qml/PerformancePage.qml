@@ -60,7 +60,7 @@ Item {
                 x: 92; anchors.verticalCenter: parent.verticalCenter
                 width: parent.width - 98
                 Text { width: parent.width; text: d.modelData.title; font.family: Theme.font; font.pixelSize: 13; font.weight: Font.DemiBold; color: Theme.text1; elide: Text.ElideRight }
-                Text { width: parent.width; text: d.modelData.sub; font.family: Theme.font; font.pixelSize: 11; color: Theme.text2; elide: Text.ElideRight }
+                Text { width: parent.width; text: d.modelData.sub; font.family: Theme.font; font.pixelSize: 11; color: Theme.text2; elide: Text.ElideRight; maximumLineCount: 2 }
             }
             MouseArea { id: dma; activeFocusOnTab: true; onActiveFocusChanged: Theme.focusRing(parent, activeFocus); Keys.onPressed: (e) => Theme.keyClick(e, dma); anchors.fill: parent; hoverEnabled: true; onClicked: page.cur = d.modelData.key }
         }
@@ -106,7 +106,7 @@ Item {
             id: frame
             y: lbl.y + lbl.height + 4
             width: parent.width
-            height: Math.max(140, parent.height - y - kv.height - 24)
+            height: Math.max(140, parent.height - y - Math.max(kv.height, info.height) - 24)
             color: Theme.windowBg
             border.width: 1
             border.color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.55)
@@ -116,16 +116,44 @@ Item {
             id: kv
             anchors.top: frame.bottom
             anchors.topMargin: 16
-            columns: 3
-            columnSpacing: 36
+            // live figures (left, large) next to the fixed facts (right, small), as Windows lays them out
+            width: hasInfo ? parent.width * 0.5 : parent.width
+            readonly property bool hasInfo: !!(page.item && page.item.info && page.item.info.length)
+            columns: hasInfo ? 2 : 3
+            columnSpacing: 28
             rowSpacing: 10
             Repeater {
                 model: page.item ? page.item.kv.length : 0
                 delegate: Column {
                     required property int index
                     readonly property var modelData: (page.item && page.item.kv[index]) || ["", ""]
+                    width: Math.max(implicitWidth, kv.hasInfo ? 110 : 0)
                     Text { text: modelData[0]; font.family: Theme.font; font.pixelSize: 11; color: Theme.text2 }
                     Text { text: modelData[1]; font.family: Theme.font; font.pixelSize: 17; font.weight: Font.DemiBold; color: Theme.text1 }
+                }
+            }
+        }
+        Grid {
+            id: info
+            visible: kv.hasInfo
+            anchors.top: frame.bottom
+            anchors.topMargin: 16
+            anchors.left: kv.right
+            anchors.leftMargin: 12
+            anchors.right: parent.right
+            columns: 2
+            columnSpacing: 16
+            rowSpacing: 5
+            Repeater {
+                model: kv.hasInfo ? page.item.info.length * 2 : 0
+                delegate: Text {
+                    required property int index
+                    readonly property var pair: (page.item && page.item.info && page.item.info[index >> 1]) || ["", ""]
+                    width: (index & 1) ? info.width - 120 - info.columnSpacing : 120
+                    text: pair[index & 1] || ""
+                    elide: Text.ElideRight
+                    font.family: Theme.font; font.pixelSize: 12
+                    color: (index & 1) ? Theme.text1 : Theme.text2
                 }
             }
         }

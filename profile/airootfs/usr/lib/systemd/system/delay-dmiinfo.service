@@ -1,0 +1,15 @@
+# Memory slots / speed / form factor and CPU base speed from SMBIOS for 작업 관리자 › 성능
+# (/run/delay/dmi.json). The tables are root-only; this copies a few fields, no serial numbers.
+# Pulled in by the display manager without ordering: it runs next to the login, never in front of it.
+[Unit]
+Description=DelayOS hardware facts for the task manager (SMBIOS memory/CPU)
+DefaultDependencies=no
+After=local-fs.target
+ConditionPathIsDirectory=/sys/firmware/dmi/entries
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/python3 -I /usr/lib/delayos/delay-dmiinfo
+TimeoutStartSec=10
+Nice=10

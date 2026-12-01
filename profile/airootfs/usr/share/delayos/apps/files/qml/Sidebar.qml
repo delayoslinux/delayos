@@ -82,6 +82,7 @@ Item {
                 height: 50
                 hoverEnabled: true
                 onClicked: sb.navigate("/")
+                TapHandler { acceptedButtons: Qt.RightButton; onTapped: sb.ctl.driveContext("/") }
                 DropTarget { anchors.fill: parent; ctl: sb.ctl; target: "/"; springLoaded: sb.current !== "/"; onSprung: sb.navigate("/") }
                 background: Rectangle { radius: Theme.rSm; color: sb.current === "/" ? Theme.accentSoft : pc.hovered ? Theme.hover : "transparent" }
                 contentItem: Item {
@@ -108,6 +109,7 @@ Item {
                     iconName: "drive"
                     selected: sb.current === modelData.path
                     onClicked: sb.navigate(modelData.path)
+                    onRightClicked: sb.ctl.driveContext(modelData.path)
                     DropTarget { anchors.fill: parent; ctl: sb.ctl; target: modelData.path; springLoaded: sb.current !== modelData.path; onSprung: sb.navigate(modelData.path) }
                 }
             }

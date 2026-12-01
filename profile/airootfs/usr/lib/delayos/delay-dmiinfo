@@ -1,0 +1,95 @@
+#!/usr/bin/python3 -I
+"""Memory and processor facts from the firmware's SMBIOS tables, for 작업 관리자 › 성능 (속도, 사용된 슬롯,
+폼 팩터, 하드웨어 예약, CPU 기본 속도, 소켓). /sys/firmware/dmi/entries is root-only, so delay-dmiinfo.service
+reads it once per boot and writes /run/delay/dmi.json (world-readable). Only the fields below are copied:
+no serial numbers, asset tags or part numbers.
+"""
+import glob
+import json
+import os
+import struct
+
+BASE = "/sys/firmware/dmi/entries"
+FORM = {0x01: "기타", 0x03: "SIMM", 0x05: "SIP", 0x06: "칩", 0x07: "DIP", 0x08: "ZIP", 0x09: "DIMM",
+        0x0B: "RIMM", 0x0C: "SODIMM", 0x0D: "SRIMM", 0x0E: "FB-DIMM", 0x0F: "다이"}
+MTYPE = {0x12: "DDR", 0x13: "DDR2", 0x18: "DDR3", 0x1A: "DDR4", 0x1B: "LPDDR", 0x1C: "LPDDR2", 0x1D: "LPDDR3",
+         0x1E: "LPDDR4", 0x20: "HBM", 0x21: "HBM2", 0x22: "DDR5", 0x23: "LPDDR5", 0x24: "HBM3"}
+
+
+def entries(t):
+    for d in sorted(glob.glob("%s/%d-*" % (BASE, t))):
+        try:
+            with open(d + "/raw", "rb") as f:
+                raw = f.read()
+        except OSError:
+            continue
+        if len(raw) >= 4:
+            yield raw
+
+
+def word(raw, off):
+    return struct.unpack_from("<H", raw, off)[0] if len(raw) >= off + 2 else 0
+
+
+def dword(raw, off):
+    return struct.unpack_from("<I", raw, off)[0] if len(raw) >= off + 4 else 0
+
+
+def string(raw, idx):
+    if not idx:
+        return ""
+    strs = raw[raw[1]:].split(b"\0")
+    return strs[idx - 1].decode("utf-8", "replace").strip() if idx - 1 < len(strs) else ""
+
+
+def main():
+    out = {}
+    slots = 0
+    for raw in entries(16):                       # physical memory array (system memory only)
+        if len(raw) > 0x0E and raw[0x05] == 0x03:
+            slots += word(raw, 0x0D)
+    used, total_mb, speeds, forms, types = 0, 0, [], [], []
+    devices = 0
+    for raw in entries(17):
+        devices += 1
+        size = word(raw, 0x0C)
+        if size in (0, 0xFFFF):
+            continue
+        if size == 0x7FFF:
+            mb = dword(raw, 0x1C) & 0x7FFFFFFF
+        elif size & 0x8000:
+            mb = (size & 0x7FFF) / 1024
+        else:
+            mb = size
+        used += 1
+        total_mb += mb
+        sp = word(raw, 0x20) or word(raw, 0x15)    # configured speed first (what the RAM runs at, XMP/EXPO)
+        if sp == 0xFFFF:
+            sp = dword(raw, 0x58) or dword(raw, 0x54)
+        if sp:
+            speeds.append(sp)
+        if raw[1] > 0x0E:
+            forms.append(FORM.get(raw[0x0E], ""))
+        if raw[1] > 0x12:
+            types.append(MTYPE.get(raw[0x12], ""))
+    if used:
+        out["mem"] = {"slotsUsed": used, "slots": slots or devices, "installedMB": total_mb,
+                      "speed": min(speeds) if speeds else 0,
+                      "form": next((f for f in forms if f), ""), "type": next((t for t in types if t), "")}
+    for raw in entries(4):                        # processor
+        if raw[1] > 0x17:
+            out["cpu"] = {"maxMHz": word(raw, 0x14), "baseMHz": word(raw, 0x16), "socket": string(raw, raw[0x04])}
+            break
+    sockets = sum(1 for raw in entries(4) if raw[1] > 0x18 and raw[0x18] & 0x40)   # populated sockets
+    if sockets and "cpu" in out:
+        out["cpu"]["sockets"] = sockets
+    os.makedirs("/run/delay", exist_ok=True)
+    tmp = "/run/delay/dmi.json.tmp"
+    with open(tmp, "w") as f:
+        json.dump(out, f)
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, "/run/delay/dmi.json")
+
+
+if __name__ == "__main__":
+    main()

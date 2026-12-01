@@ -384,6 +384,7 @@ TWindow {
                 sourceComponent: HomePage {
                     onNavigate: (p) => win.go(p)
                     onOpenFile: (p) => backend.openFile(p)
+                    onDriveMenu: (p) => win.driveContext(p)
                 }
             }
             FolderView {
@@ -703,6 +704,7 @@ TWindow {
         property string sizeText: ""
         function showFor(p) {
             if (!p || p === "home:") return
+            if (backend.isDrive(p)) { drvProps.active = true; drvProps.item.showFor(p); return }
             info = backend.info(p)
             sizeText = info.isDir ? "계산 중…" : info.size + " (" + info.bytes.toLocaleString(Qt.locale("ko_KR"), "f", 0) + "바이트)"
             if (info.isDir) backend.computeSize(p)
@@ -723,6 +725,18 @@ TWindow {
             }
         }
     }
+
+    Loader { id: drvProps; active: false; sourceComponent: DriveProps {} }
+    TMenu {
+        id: driveMenu
+        property string target: "/"
+        TMenuItem { text: "열기"; iconName: "folder-open"; onTriggered: win.go(driveMenu.target) }
+        TMenuItem { text: "새 탭에서 열기"; onTriggered: win.newTab(driveMenu.target) }
+        TMenuItem { text: "터미널에서 열기"; iconName: "terminal"; onTriggered: backend.openTerminal(driveMenu.target) }
+        TMenuSeparator {}
+        TMenuItem { text: "속성"; iconName: "info"; onTriggered: props.showFor(driveMenu.target) }
+    }
+    function driveContext(p) { driveMenu.target = p; driveMenu.popup() }
 
     // ================= shortcuts =================
     Shortcut { sequence: "Space"; enabled: !quick.shown && !win.atHome && win.selCount > 0 && !addr.editing && !searchField.activeFocus && view.renaming === ""; onActivated: quick.show(win.selPath) }

@@ -886,6 +886,96 @@ class Backend(QObject):
             pass
         return out
 
+    @Slot(str, result=bool)
+    def isDrive(self, path):
+        """'/' (이 컴퓨터) or a mount point of a disk: 속성 shows the drive page (used / free / capacity)."""
+        if path == "/":
+            return True
+        try:
+            return os.path.ismount(path) and path.startswith(("/run/media/", "/media/", "/mnt/"))
+        except OSError:
+            return False
+
+    @Slot(str, result="QVariant")
+    def volumeInfo(self, path):
+        """Drive properties like Windows' 로컬 디스크 속성: type, file system, used / free / capacity (bytes
+        and short form), device and mount point. '/' (이 컴퓨터) is the drive that holds the home folder."""
+        target = HOME if path == "/" else path
+        best = None
+        rootdev = None
+        try:
+            with open("/proc/self/mountinfo") as f:
+                for line in f:
+                    a, sep, b = line.partition(" - ")
+                    if not sep:
+                        continue
+                    left, right = a.split(), b.split()
+                    mnt = left[4].replace("\\040", " ")
+                    if mnt == "/" and len(right) > 1:
+                        rootdev = right[1]
+                    if (target == mnt or target.startswith(mnt.rstrip("/") + "/")) and (best is None or len(mnt) >= len(best[0])):
+                        best = (mnt, right[0], right[1] if len(right) > 1 else "")
+        except (OSError, IndexError):
+            pass
+        mnt, fstype, dev = best or ("/", "", "")
+        try:
+            st = os.statvfs(mnt)
+        except OSError:
+            return {}
+        if path == "/" and dev and dev == rootdev:
+            mnt = "/"            # /home as a Btrfs subvolume of the system drive: it is the drive "/"
+        total = st.f_blocks * st.f_frsize
+        free = st.f_bavail * st.f_frsize
+        used = max(0, total - free)      # used + free = capacity, as Windows shows it (ext4's reserve counts as used)
+        label, removable, model = "", False, ""
+        if dev.startswith("/dev/"):
+            real = os.path.realpath(dev)
+            try:
+                for n in os.listdir("/dev/disk/by-label"):
+                    if os.path.realpath("/dev/disk/by-label/" + n) == real:
+                        label = n.encode().decode("unicode_escape").encode("latin-1").decode("utf-8", "replace")
+                        break
+            except (OSError, UnicodeError):
+                pass
+            # the whole disk behind the partition (dm / LUKS: its first slave) for 이동식 and the model name
+            name = os.path.basename(real)
+            for _ in range(4):
+                sl = "/sys/class/block/%s/slaves" % name
+                try:
+                    s = os.listdir(sl)
+                except OSError:
+                    s = []
+                if not s:
+                    break
+                name = s[0]
+            try:
+                parent = os.path.basename(os.path.dirname(os.path.realpath("/sys/class/block/" + name)))
+                disk = parent if os.path.exists("/sys/block/%s/device" % parent) else name
+                with open("/sys/block/%s/removable" % disk) as f:
+                    removable = f.read().strip() == "1"
+                try:
+                    with open("/sys/block/%s/device/model" % disk) as f:
+                        model = f.read().strip()
+                except OSError:
+                    pass
+                if not removable:
+                    try:     # USB sticks and card readers often say removable=0; the bus tells
+                        removable = "/usb" in os.path.realpath("/sys/block/" + disk)
+                    except OSError:
+                        pass
+            except OSError:
+                pass
+        names = {"ext4": "ext4", "btrfs": "Btrfs", "xfs": "XFS", "ntfs3": "NTFS", "ntfs": "NTFS", "fuseblk": "NTFS",
+                 "vfat": "FAT32", "exfat": "exFAT", "f2fs": "F2FS", "iso9660": "ISO 9660", "overlay": "overlay (라이브)"}
+        loc = "%s바이트" % format(used, ",")
+        return {"name": label or ("로컬 디스크" if path == "/" else os.path.basename(mnt) or "로컬 디스크"),
+                "kind": "이동식 디스크" if removable else "로컬 디스크",
+                "fs": names.get(fstype, fstype.upper() if fstype else "—"),
+                "used": used, "free": free, "total": total,
+                "usedBytes": loc, "freeBytes": "%s바이트" % format(free, ","), "totalBytes": "%s바이트" % format(total, ","),
+                "usedText": human_size(used), "freeText": human_size(free), "totalText": human_size(total),
+                "ratio": used / total if total else 0, "device": dev or "—", "mount": mnt, "model": model}
+
     @Slot(result="QVariantList")
     def quickAccess(self):
         out = []

@@ -21,6 +21,7 @@ import sys
 import time
 
 sys.path.insert(0, "/usr/share/delayos/apps/common")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))     # hwinfo.py
 from delayapp import run, lazy  # noqa: E402
 from desktopdb import DesktopDB, parse_desktop, name_of  # noqa: E402
 
@@ -29,6 +30,7 @@ from PySide6.QtCore import (QObject, Slot, Signal, Property, QTimer, QAbstractLi
 
 # needed for single actions only (end task, run, start-up apps, services), not for showing the window
 json = lazy("json")
+hwinfo = lazy("hwinfo")      # hardware details of the 성능 page (imported when that page is first sampled)
 shlex = lazy("shlex")
 signal = lazy("signal")
 subprocess = lazy("subprocess")
@@ -459,7 +461,9 @@ class Sampler:
             for line in _readall("/proc/diskstats").split(b"\n"):
                 f = line.split()
                 if len(f) >= 14:
-                    disks[f[2].decode()] = (int(f[5]) * 512, int(f[9]) * 512, int(f[12]))
+                    # read bytes, written bytes, busy ms, requests done, ms spent on them (평균 응답 시간)
+                    disks[f[2].decode()] = (int(f[5]) * 512, int(f[9]) * 512, int(f[12]),
+                                            int(f[3]) + int(f[7]), int(f[6]) + int(f[10]))
             self.disks = disks
             names = frozenset(disks)
             if names != self._disk_names:                 # a disk appeared or went away: which are whole disks?
@@ -518,6 +522,15 @@ def fmt_mem(b):
     return "%.1f MB" % mb
 
 
+def fmt_bps(bits):
+    """Network rate as Windows writes it: 0 Kbps, 840 Kbps, 12.4 Mbps, 1.2 Gbps."""
+    if bits >= 1e9:
+        return "%.1f Gbps" % (bits / 1e9)
+    if bits >= 1e6:
+        return "%.1f Mbps" % (bits / 1e6)
+    return "%.0f Kbps" % (bits / 1e3)
+
+
 def fmt_rate(bps):
     mb = bps / 1048576.0
     if mb >= 0.1:
@@ -566,6 +579,8 @@ class Backend(QObject):
         self._perf_built = False  # worker thread
         self._prevd = None        # (time, per-disk counters) of the last performance sample (worker thread)
         self._prevn = None
+        self._mnts, self._mnt_t = None, 0.0   # disk -> mount points etc. (performance page, every 5 s)
+        self._addrs, self._addr_t = {}, 0.0   # interface -> (IPv4, IPv6, SSID), every 5 s
         self._details = {}
         self._apps_hist = {}
         self._wcache = {}         # window class -> desktop entry
@@ -632,6 +647,7 @@ class Backend(QObject):
                 self.timer.start(self._interval)
         else:
             self.timer.stop()
+            self._stop_nvsmi()
         self.activeChanged.emit()
     active = Property(bool, _get_active, _set_active, notify=activeChanged)
 
@@ -710,6 +726,7 @@ class Backend(QObject):
     def shutdown(self):
         self._closing = True
         self.timer.stop()
+        self._stop_nvsmi()
         if self._kwin_loaded:
             try:
                 self._kwin("/Scripting", "org.kde.kwin.Scripting", "unloadScript", "delay-taskmanager")
@@ -1133,71 +1150,143 @@ class Backend(QObject):
             # keep histories warm cheaply (totals only)
             self._push("cpu", totals["cpu"])
             self._push("mem", totals["mem"])
+            self._stop_nvsmi()
             return None
         self._perf_built = True
         now = time.monotonic()
+        hw = hwinfo
         out = []
         freq = self._cpu_freq()
         nthreads = sum(p["threads"] for p in procs)
-        up = time.time() - self._boot_time()
+        up = int(time.time() - self._boot_time())
+        cs = hw.cpu_static()
         out.append({"key": "cpu", "title": "CPU", "icon": "cpu", "value": "%d%%" % totals["cpu"],
                     "sub": ("%d%%  %.2f GHz" % (totals["cpu"], freq / 1000.0)) if freq else "%d%%" % totals["cpu"],
-                    "hist": self._push("cpu", totals["cpu"]), "max": 100, "model": self._cpu_model(),
-                    "kv": [["사용률", "%d%%" % totals["cpu"]], ["속도", "%.2f GHz" % (freq / 1000.0) if freq else "—"],
-                           ["프로세스", str(len(procs))], ["스레드", str(nthreads)],
-                           ["작동 시간", "%d:%02d:%02d:%02d" % (up // 86400, up % 86400 // 3600, up % 3600 // 60, up % 60)],
-                           ["코어", str(self._cores())], ["논리 프로세서", str(NCPU)]]})
+                    "hist": self._push("cpu", totals["cpu"]), "max": 100, "model": cs["model"] or self._cpu_model(),
+                    "kv": [["이용률", "%d%%" % totals["cpu"]], ["속도", "%.2f GHz" % (freq / 1000.0) if freq else "—"],
+                           ["프로세스", str(len(procs))], ["스레드", str(nthreads)], ["핸들", str(hw.handles())],
+                           ["작동 시간", "%d:%02d:%02d:%02d" % (up // 86400, up % 86400 // 3600, up % 3600 // 60, up % 60)]],
+                    "info": cs["info"]})
         used = total - avail
         pct = totals["mem"]
         gb = 1073741824
+        ms = hw.mem_static(total)
+        zo, zc = hw.zram()
+        commit, limit = m.get("Committed_AS", 0), m.get("CommitLimit", 0)
+        mkv = [["사용 중(압축)", "%.1f GB (%s)" % (used / gb, hw.size_text(zc) if zc else "0 MB")],
+               ["사용 가능", "%.1f GB" % (avail / gb)],
+               ["커밋됨", "%.1f/%.1f GB" % (commit / gb, limit / gb)],
+               ["캐시됨", "%.1f GB" % ((m.get("Cached", 0) + m.get("SReclaimable", 0)) / gb)],
+               ["페이징 풀", hw.size_text(m.get("SReclaimable", 0))],
+               ["비페이징 풀", hw.size_text(m.get("SUnreclaim", 0) + m.get("KernelStack", 0) + m.get("PageTables", 0))],
+               ["스왑", "%.1f/%.1f GB" % ((m.get("SwapTotal", 0) - m.get("SwapFree", 0)) / gb, m.get("SwapTotal", 0) / gb)]]
+        if zo:
+            mkv.append(["압축 전 크기", hw.size_text(zo)])
         out.append({"key": "mem", "title": "메모리", "icon": "memory", "value": "%d%%" % pct,
                     "sub": "%.1f/%.1f GB (%d%%)" % (used / gb, total / gb, pct),
-                    "hist": self._push("mem", pct), "max": 100, "model": "%.1f GB" % (total / gb),
-                    "kv": [["사용 중", "%.1f GB" % (used / gb)], ["사용 가능", "%.1f GB" % (avail / gb)],
-                           ["캐시됨", "%.1f GB" % ((m.get("Cached", 0) + m.get("SReclaimable", 0)) / gb)],
-                           ["버퍼", "%.1f GB" % (m.get("Buffers", 0) / gb)],
-                           ["스왑", "%.1f/%.1f GB" % ((m.get("SwapTotal", 0) - m.get("SwapFree", 0)) / gb,
-                                                    m.get("SwapTotal", 0) / gb)]]})
+                    "hist": self._push("mem", pct), "max": 100,
+                    "model": ms["model"] or "%.1f GB" % (total / gb), "kv": mkv, "info": ms["info"]})
         per = s.disks
         pt, prevd = self._prevd or (None, {})
         dt = max(0.2, now - pt) if pt is not None else 1.0
+        if now - self._mnt_t > 5.0 or self._mnts is None:
+            self._mnts, self._mnt_t = hw.disk_mounts(), now
         for i, (name, d) in enumerate(sorted((k, v) for k, v in per.items() if _is_disk(k))):
             pd = prevd.get(name)
             busy = rd = wr = 0.0
+            lat = None
             if pd:
                 busy = max(0.0, min(100.0, (d[2] - pd[2]) / (dt * 10.0)))
                 rd = max(0.0, (d[0] - pd[0]) / dt)
                 wr = max(0.0, (d[1] - pd[1]) / dt)
-            out.append({"key": "disk:" + name, "title": "디스크 %d (%s)" % (i, name), "icon": "drive", "value": "%d%%" % busy,
-                        "sub": "%d%%" % busy, "hist": self._push("disk:" + name, busy), "max": 100, "model": name,
-                        "kv": [["활성 시간", "%d%%" % busy], ["읽기 속도", fmt_rate(rd)], ["쓰기 속도", fmt_rate(wr)]]})
+                nio = d[3] - pd[3]
+                if nio > 0:
+                    lat = max(0.0, (d[4] - pd[4]) / nio)
+            ds = hw.disk_static(name)
+            mt = self._mnts.get(name, [[], 0, False, False])
+            mounts = [x for x in mt[0] if not x.startswith(("/boot", "/efi"))] or mt[0]
+            title = "디스크 %d (%s)" % (i, ", ".join(mounts[:2]) if mounts else name)
+            out.append({"key": "disk:" + name, "title": title, "icon": "drive", "value": "%d%%" % busy,
+                        "sub": "%s\n%d%%" % (ds["kind"], busy), "hist": self._push("disk:" + name, busy), "max": 100,
+                        "model": ds["model"],
+                        "kv": [["활성 시간", "%d%%" % busy],
+                               ["평균 응답 시간", ("%.1fms" % lat) if lat is not None else "0ms"],
+                               ["읽기 속도", fmt_rate(rd)], ["쓰기 속도", fmt_rate(wr)]],
+                        "info": [["용량", hwinfo.size_text(ds["cap"])],
+                                 ["포맷", hwinfo.size_text(mt[1]) if mt[1] else "—"],
+                                 ["시스템 디스크", "예" if mt[2] else "아니요"],
+                                 ["페이지 파일(스왑)", "예" if mt[3] else "아니요"],
+                                 ["종류", ds["kind"]], ["장치", "/dev/" + name]]})
         self._prevd = (now, per)
         nets, stats = s.nets, s.nic
         pt, prevn = self._prevn or (None, {})
         dt = max(0.2, now - pt) if pt is not None else 1.0
+        refresh_addr = now - self._addr_t > 5.0
+        if refresh_addr:
+            self._addr_t = now
         for name, n in sorted(nets.items()):
             st = stats.get(name)
-            if name == "lo" or not st or not st[0] or name.startswith(("veth", "docker", "br-", "virbr")):
+            if name == "lo" or not st or not st[0] or name.startswith(("veth", "docker", "br-", "virbr", "tun", "tap", "wg")):
                 continue
             pn = prevn.get(name)
             tx = rx = 0.0
             if pn:
                 tx = max(0.0, (n[0] - pn[0]) * 8 / dt)
                 rx = max(0.0, (n[1] - pn[1]) * 8 / dt)
-            kind = "Wi-Fi" if name.startswith(("wl", "wlan")) else "이더넷"
+            wifi = name.startswith(("wl", "wlan")) or os.path.isdir("/sys/class/net/%s/wireless" % name)
+            kind = "Wi-Fi" if wifi else "이더넷"
             kb = (tx + rx) / 1000.0
-            out.append({"key": "net:" + name, "title": kind, "icon": "wifi" if kind == "Wi-Fi" else "network",
-                        "value": "%.0f Kbps" % kb, "sub": "보냄: %.0f 받음: %.0f Kbps" % (tx / 1000, rx / 1000),
-                        "hist": self._push("net:" + name, kb), "max": 0, "model": name,
-                        "kv": [["보냄", "%.0f Kbps" % (tx / 1000)], ["받음", "%.0f Kbps" % (rx / 1000)],
-                               ["어댑터", name], ["속도", ("%d Mbps" % st[1]) if st[1] > 0 else "—"]]})
+            if refresh_addr or name not in self._addrs:
+                self._addrs[name] = hw.nic_addrs(name) + ((hw.wifi_ssid(name),) if wifi else ("",))
+            v4, v6, ssid = self._addrs[name]
+            ns = hw.nic_static(name)
+            info = [["어댑터 이름", name], ["연결 형식", kind]]
+            if ssid:
+                info.append(["SSID", ssid])
+            info += [["IPv4 주소", v4 or "—"], ["IPv6 주소", v6 or "—"], ["링크 속도", ("%d Mbps" % st[1]) if st[1] > 0 else "—"]]
+            if ns["driver"]:
+                info.append(["드라이버", ns["driver"]])
+            if ns["mac"]:
+                info.append(["MAC 주소", ns["mac"]])
+            out.append({"key": "net:" + name, "title": kind, "icon": "wifi" if wifi else "network",
+                        "value": "%.0f Kbps" % kb, "sub": "%s\n보냄: %s 받음: %s" % (name, fmt_bps(tx), fmt_bps(rx)),
+                        "hist": self._push("net:" + name, kb), "max": 0, "model": ns["model"],
+                        "kv": [["보내기", fmt_bps(tx)], ["받기", fmt_bps(rx)]], "info": info})
         self._prevn = (now, nets)
-        gpu = self._gpu()
-        if gpu is not None:
-            out.append({"key": "gpu", "title": "GPU 0", "icon": "gpu", "value": "%d%%" % gpu[0], "sub": "%d%%" % gpu[0],
-                        "hist": self._push("gpu", gpu[0]), "max": 100, "model": gpu[1],
-                        "kv": [["사용률", "%d%%" % gpu[0]], ["GPU 메모리", gpu[2]]]})
+        glist = hw.gpus()
+        if any(g["driver"] == "nvidia" for g in glist):
+            hw.nvsmi.start()
+        for gi, g in enumerate(glist):
+            live = hw.nvsmi.get(g["addr"]) if g["driver"] == "nvidia" else hw.gpu_live_sysfs(g)
+            live = live or {}
+            busy = live.get("busy")
+            vram, gtt, temp = live.get("vram"), live.get("gtt"), live.get("temp")
+            kv = [["이용률", ("%d%%" % busy) if busy is not None else "—"]]
+            if vram:
+                kv.append(["전용 GPU 메모리", "%.1f/%.1f GB" % (vram[0] / gb, vram[1] / gb)])
+            if gtt:
+                kv.append(["공유 GPU 메모리", "%.1f/%.1f GB" % (gtt[0] / gb, gtt[1] / gb)])
+            if vram or gtt:
+                u = (vram[0] if vram else 0) + (gtt[0] if gtt else 0)
+                t = (vram[1] if vram else 0) + (gtt[1] if gtt else 0)
+                kv.append(["GPU 메모리", "%.1f/%.1f GB" % (u / gb, t / gb)])
+            if temp is not None:
+                kv.append(["온도", "%d °C" % round(temp)])
+            info = [["드라이버", g["driver"] or "—"], ["드라이버 버전", live.get("version") or g["version"] or "—"]]
+            if g["loc"]:
+                info.append(["실제 위치", g["loc"]])
+            b = busy if busy is not None else 0
+            out.append({"key": "gpu:" + g["addr"], "title": "GPU %d" % gi, "icon": "gpu", "value": "%d%%" % b,
+                        "sub": "%s\n%s" % (g["name"], ("%d%%" % b) + (" (%d °C)" % round(temp) if temp is not None else "")),
+                        "hist": self._push("gpu:" + g["addr"], b), "max": 100, "model": g["name"], "kv": kv, "info": info})
         return out
+
+    @staticmethod
+    def _stop_nvsmi():
+        """nvidia-smi runs only while the 성능 page is shown in a visible window."""
+        m = sys.modules.get("hwinfo")
+        if m is not None:
+            m.nvsmi.stop()
 
     def _cpu_model(self):
         if not hasattr(self, "_cpum"):
@@ -1270,30 +1359,6 @@ class Backend(QObject):
                 pass
             self._ncores = len(seen) or NCPU
         return self._ncores
-
-    def _gpu(self):
-        base = "/sys/class/drm"
-        try:
-            for c in sorted(os.listdir(base)):
-                if not c.startswith("card") or "-" in c:
-                    continue
-                p = os.path.join(base, c, "device", "gpu_busy_percent")
-                if os.path.exists(p):
-                    with open(p) as f:
-                        busy = int(f.read().strip() or 0)
-                    mem = "—"
-                    try:
-                        with open(os.path.join(base, c, "device", "mem_info_vram_used")) as f:
-                            u = int(f.read())
-                        with open(os.path.join(base, c, "device", "mem_info_vram_total")) as f:
-                            t = int(f.read())
-                        mem = "%.1f/%.1f GB" % (u / 1073741824, t / 1073741824)
-                    except (OSError, ValueError):
-                        pass
-                    return busy, c, mem
-        except (OSError, ValueError):
-            pass
-        return None
 
     # ---------- startup apps ----------
     @Slot(result="QVariant")
