@@ -1574,6 +1574,8 @@ def _make_thumbs():
         def url(self, path, big):
             key = (path, big)
             hit = self._ready.get(key)
+            if hit is not None and hit[0] and not os.path.exists(QUrl(hit[0]).toLocalFile()):
+                hit = None              # the cached thumbnail was deleted meanwhile (cache cleaned): make it again
             if hit is not None and time.monotonic() - hit[1] < 10:
                 return hit[0]
             with self._cv:              # unknown or checked more than 10 s ago (the picture may have changed)
@@ -1596,12 +1598,19 @@ def _make_thumbs():
                             self._threads -= 1          # idle threads leave
                             return
                     key = self._queue.pop()             # newest first: what was just scrolled into view
+                old = self._ready.get(key)
+                # the file the picture was last shown from (a cache cleaned meanwhile: 설정 › 저장소 › 정리)
+                gone = old is not None and bool(old[0]) and not os.path.exists(QUrl(old[0]).toLocalFile())
                 try:
                     p = make(*key)
                 except Exception:
                     p = ""
                 u = QUrl.fromLocalFile(p).toString() if p else ""
-                old = self._ready.get(key)
+                if gone and u and u == old[0]:
+                    # Made again under the same name: an Image that tried the missing file keeps its error for
+                    # the same source, so the new URL differs by a fragment (ignored for a local file)
+                    self._gen = getattr(self, "_gen", 0) + 1
+                    u += "#%d" % self._gen
                 self._ready[key] = (u, time.monotonic())
                 with self._cv:
                     self._pending.discard(key)
