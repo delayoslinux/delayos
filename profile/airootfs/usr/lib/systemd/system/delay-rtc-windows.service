@@ -1,0 +1,15 @@
+# DelayOS: started by delay-rtc-windows.path once the clock is synchronised. RemainAfterExit: the path
+# unit looks at its path again whenever this service becomes inactive, and the file stays for the whole
+# boot, so without it a PC without Windows (no marker is written there) would start the script in a loop.
+# No condition here either (the script looks at the marker itself): a triggered unit whose condition
+# fails makes the path unit trigger again and again until its limit.
+# Once per boot at most; 75 (Windows is there, clock not synchronised after all) is tried at the next boot.
+[Unit]
+Description=DelayOS: hardware clock in local time next to Windows (once)
+Documentation=file:///usr/lib/delayos/delay-rtc-windows
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/delayos/delay-rtc-windows
+SuccessExitStatus=75

@@ -88,6 +88,8 @@ usr/lib/initcpio/install/delay-boot
 usr/lib/delayos/delay-boot-tune
 usr/lib/delayos/delay-initramfs-all
 usr/lib/delayos/delay-wifi-pm
+# hardware clock in local time next to Windows, once the clock is synchronised (units under usr/lib/systemd/)
+usr/lib/delayos/delay-rtc-windows
 usr/share/delayos/initrd/
 # Wine: Korean/CJK font replacements in wine.inf (docs/reports/wine-korean.md)
 usr/lib/delayos/delay-wine-fonts

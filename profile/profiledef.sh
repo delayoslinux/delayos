@@ -98,6 +98,7 @@ file_permissions=(
   ["/usr/lib/delayos/delay-boot-tune"]="0:0:755"
   ["/usr/lib/delayos/delay-initramfs-all"]="0:0:755"
   ["/usr/lib/delayos/delay-wifi-pm"]="0:0:755"
+  ["/usr/lib/delayos/delay-rtc-windows"]="0:0:755"
   ["/usr/lib/delayos/delay-wine-fonts"]="0:0:755"
   ["/usr/lib/delayos/delay-steam-nocompress"]="0:0:755"
   ["/usr/local/bin/delay-cpu-opt"]="0:0:755"

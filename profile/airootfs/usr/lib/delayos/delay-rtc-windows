@@ -1,0 +1,39 @@
+#!/bin/bash
+# DelayOS: hardware clock in local time next to Windows, once, for a system installed before the installer
+# did it (docs/bughunt/area-a.md A12, docs/bughunt/round2-crosscheck.md X1). Windows keeps the hardware clock
+# in local time, Linux in UTC: each system showed a clock 9 hours off after the other one had run.
+#   - only when Windows is on this PC: its boot manager on the EFI partition, a Windows entry in the boot
+#     menu (os-prober), or the hidden Windows of "Windows 게임";
+#   - only when the clock is synchronised over the network right now: the hardware clock is then rewritten
+#     from a time that is known to be right, whichever system wrote it last;
+#   - once: the marker is written when the clock is in local time, so a later "timedatectl set-local-rtc 0"
+#     by the owner stays. Without Windows there is no marker (a Windows that is installed later).
+# Run by delay-rtc-windows.service the moment systemd-timesyncd has synchronised the clock
+# (delay-rtc-windows.path on /run/systemd/timesync/synchronized), and by the package update of
+# delayos-settings-base. It used to run from the package update alone: on the usual first boot with a
+# network that came before the clock was synchronised, and nothing tried again until the next update of
+# that package. Without Windows: a few file tests in the shell, no other program.
+# Exit: 0 = done before, done now, or nothing to do; 75 = Windows is there but the clock is not synchronised.
+DONE=/var/lib/delay/rtc-windows.done
+[[ -e $DONE || -d /run/archiso || ! -d /run/systemd/system ]] && exit 0
+win=0
+for d in /boot/efi /efi /boot; do
+  [[ -e $d/EFI/Microsoft/Boot/bootmgfw.efi ]] && win=1
+done
+if (( ! win )) && [[ -r /boot/grub/grub.cfg ]]; then
+  re="^[[:space:]]*menuentry ['\"][Ww][Ii][Nn][Dd][Oo][Ww][Ss]"
+  while IFS= read -r l; do [[ $l =~ $re ]] && { win=1; break; }; done < /boot/grub/grub.cfg
+fi
+if (( ! win )) && [[ -r /etc/delayos/winsetup.conf ]]; then
+  re="^WIN_PARTUUID=['\"]?[0-9A-Za-z]"
+  while IFS= read -r l; do [[ $l =~ $re ]] && { win=1; break; }; done < /etc/delayos/winsetup.conf
+fi
+(( win )) || exit 0
+command -v timedatectl >/dev/null 2>&1 || exit 0
+if [[ $(timedatectl show -p LocalRTC --value 2>/dev/null) != yes ]]; then
+  [[ $(timedatectl show -p NTPSynchronized --value 2>/dev/null) == yes ]] || exit 75
+  timedatectl set-local-rtc 1 >/dev/null 2>&1 || exit 75
+  [[ $(timedatectl show -p LocalRTC --value 2>/dev/null) == yes ]] || exit 75
+fi
+mkdir -p "${DONE%/*}" && : > "$DONE"
+exit 0

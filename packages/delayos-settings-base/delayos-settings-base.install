@@ -72,34 +72,18 @@ _latency_cmdline() {
 }
 
 # Hardware clock next to Windows (docs/bughunt/area-a.md, A12): Windows keeps it in local time, Linux
-# in UTC, so each system showed a clock 9 hours off after the other one had run. New installations
-# are set to local time by delay-postinstall; this does it once for a system installed before.
-#   - only when Windows is on this PC: its boot manager on the EFI partition, a Windows entry in the
-#     boot menu (os-prober), or the hidden Windows of "Windows 게임"
-#   - only when the clock is synchronised over the network right now: the hardware clock is then
-#     rewritten from a time that is known to be right, whichever system wrote it last. Otherwise
-#     nothing is changed and the next package update tries again.
-#   - once: the marker is written when the clock is in local time, so a later
-#     "timedatectl set-local-rtc 0" by the owner stays. Without Windows there is no marker and the
-#     check (three file tests) runs again with later updates, for a Windows that is installed later.
+# in UTC. New installations are set to local time by delay-postinstall; a system installed before is
+# switched once by /usr/lib/delayos/delay-rtc-windows (the conditions are written there): here when the
+# clock is synchronised right now, otherwise by delay-rtc-windows.path the moment it is (this boot or a
+# later one). Before, only this update tried, and on the usual first boot with a network it came before
+# the clock was synchronised (docs/bughunt/round2-crosscheck.md, X1).
 _rtc_windows() {
-    [ -e /var/lib/delay/rtc-windows.done ] && return 0
-    [ -d /run/archiso ] && return 0
-    [ -d /run/systemd/system ] || return 0
-    command -v timedatectl >/dev/null 2>&1 || return 0
-    win=0
-    for d in /boot/efi /efi /boot; do
-        [ -e "$d/EFI/Microsoft/Boot/bootmgfw.efi" ] && win=1
-    done
-    grep -Eqi "^[[:space:]]*menuentry ['\"]Windows" /boot/grub/grub.cfg 2>/dev/null && win=1
-    grep -Eq "^WIN_PARTUUID=['\"]?[0-9A-Za-z]" /etc/delayos/winsetup.conf 2>/dev/null && win=1
-    [ $win = 1 ] || return 0
-    if [ "$(timedatectl show -p LocalRTC --value 2>/dev/null)" != yes ]; then
-        [ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null)" = yes ] || return 0
-        timedatectl set-local-rtc 1 >/dev/null 2>&1 || return 0
-        [ "$(timedatectl show -p LocalRTC --value 2>/dev/null)" = yes ] || return 0
-    fi
-    mkdir -p /var/lib/delay && : > /var/lib/delay/rtc-windows.done
+    [ -x /usr/lib/delayos/delay-rtc-windows ] || return 0
+    /usr/lib/delayos/delay-rtc-windows >/dev/null 2>&1
+    [ $? = 75 ] || return 0
+    # Windows is there, the clock is not synchronised yet: wait for it (the unit is new with this update;
+    # post_upgrade has reloaded systemd above)
+    systemctl start --no-block delay-rtc-windows.path >/dev/null 2>&1 || true
     return 0
 }
 

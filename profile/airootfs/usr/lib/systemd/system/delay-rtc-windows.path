@@ -1,0 +1,13 @@
+# DelayOS: the hardware clock goes to local time next to Windows (once) the moment the clock is
+# synchronised (/usr/lib/delayos/delay-rtc-windows has the reasons). systemd-timesyncd makes
+# /run/systemd/timesync/synchronized at its first synchronisation of a boot; until then, and on a PC
+# without a network, nothing runs (one inotify watch). With the marker of a finished migration this unit
+# does not start at all. Pulled in by paths.target.d/10-delay-rtc-windows.conf (no "systemctl enable").
+[Unit]
+Description=DelayOS: wait for a synchronised clock (hardware clock next to Windows)
+ConditionPathExists=!/var/lib/delay/rtc-windows.done
+ConditionPathExists=!/run/archiso
+
+[Path]
+PathExists=/run/systemd/timesync/synchronized
+Unit=delay-rtc-windows.service
