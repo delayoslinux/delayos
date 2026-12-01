@@ -201,6 +201,7 @@ net_restore() {
 # put back exactly by boost_off (also after a crash: boost_off runs for a dead game flag like the rest).
 # Launchers whose unit is the game's own (the game is their child process). comm is cut to 15 characters.
 CCD_LAUNCHERS='steam|reaper|pressure-vessel|pv-adverb|lutris|heroic|gamescope|gamescopereaper|wineserver|sober|bottles|umu-run'
+CCD_UNIT_RE='^[A-Za-z0-9:_.@\][A-Za-z0-9:_.@\-]*$'     # a unit name (a backslash for its escapes is allowed), no leading "-"
 ccd_detect() { # -> CCD_VC, CCD_OTHER (cpu lists) or rc 1
   local d lvl sz list max=0 n=0 vc='' other=''
   declare -A size=()
@@ -253,7 +254,7 @@ ccd_on() {
   for d in /sys/fs/cgroup/user.slice/user-[0-9]*.slice/user@[0-9]*.service; do
     [[ -d $d ]] || continue
     u=${d##*/user@}; u=${u%.service}
-    [[ -S /run/user/$u/bus ]] || continue
+    [[ $u =~ ^[0-9]+$ && -S /run/user/$u/bus ]] || continue
     # GameMode's games of this user: ListGames answers a(io) = count, then pid and object path per game
     games=$(busctl --machine="$u@.host" --user call com.feralinteractive.GameMode /com/feralinteractive/GameMode \
               com.feralinteractive.GameMode ListGames 2>/dev/null) || games=''
@@ -262,6 +263,11 @@ ccd_on() {
     for unit in "$d"/app.slice/*/; do
       unit=${unit%/}; unit=${unit##*/}
       [[ $unit == *.scope || $unit == *.service || $unit == *.slice ]] || continue
+      # These names are folders in the user's own (delegated) cgroup: any logged-in user can make one with
+      # any name, and this runs as root. Only the characters of a unit name, and never a leading "-": a tab
+      # or line break would write lines of its own into $RUN/ccd (read back by ccd_off), a "-" an option
+      # for root's systemctl.
+      [[ $unit =~ ^[A-Za-z0-9:_.@\\][A-Za-z0-9:_.@\\-]*$ ]] || continue
       if ccd_game_unit "$d/app.slice/$unit" "$pid"; then ccd_set "$u" "$unit" "$CCD_VC" &
       else ccd_set "$u" "$unit" "$CCD_OTHER" & fi
     done

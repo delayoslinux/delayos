@@ -56,7 +56,16 @@ prefetch_pid=""
 pi_exit() {
   # a download still running in the background (the script stopped early) must not keep the new
   # system busy when the installer unmounts it
-  [[ -n $prefetch_pid ]] && { kill "$prefetch_pid" 2>/dev/null; wait "$prefetch_pid" 2>/dev/null; rm -rf "${PREFETCH_DIR:-/nonexistent}"; }
+  # (its children first: killing delay-cpu-opt alone left "timeout pacman -Syw" downloading for up to 40
+  # minutes, and its database copy /var/lib/delay/cpu-opt-prefetch.* in the new system)
+  if [[ -n $prefetch_pid ]]; then
+    pkill -TERM -P "$prefetch_pid" 2>/dev/null || true      # timeout passes the signal on to pacman
+    kill "$prefetch_pid" 2>/dev/null || true
+    wait "$prefetch_pid" 2>/dev/null || true
+    for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -f -- '--cachedir /var/cache/pacman/delay-prefetch' >/dev/null 2>&1 || break; sleep 0.5; done
+    pkill -KILL -f -- '--cachedir /var/cache/pacman/delay-prefetch' 2>/dev/null || true
+    rm -rf "${PREFETCH_DIR:-/nonexistent}" /var/lib/delay/cpu-opt-prefetch.*
+  fi
   initcpio_hook_on
 }
 trap pi_exit EXIT

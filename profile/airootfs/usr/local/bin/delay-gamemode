@@ -315,9 +315,22 @@ case "${1:-toggle}" in
       # The same for a game flag whose gamemoded is gone (the helper checks it again under its lock).
       # Only this user's own flags (toggle.UID, game.UID; without the UID: from the version before): with
       # two people logged in, the other one's gaming mode is not ours to end.
-      g=/run/delay-gamemode/game.$UID p='' c=''; [[ -e $g ]] || g=/run/delay-gamemode/game
-      [[ -e $g ]] && { read -r p < "$g"; [[ $p =~ ^[0-9]+$ ]] && read -r c < "/proc/$p/comm"; } 2>/dev/null
-      if [[ -e /run/delay-gamemode/toggle.$UID || -e /run/delay-gamemode/toggle || ( -n $p && $c != gamemoded ) ]]; then
+      # Somebody else's flag only when it is plainly dead: a toggle whose owner has no session any more (no
+      # /run/user/UID; the state file inside it cannot be seen from here), a game flag whose gamemoded is gone.
+      # Before, such a flag stayed until its owner logged in again: person A logs out with gaming mode on,
+      # person B's PC kept the boost, the paused timers and irqbalance, and on a Ryzen X3D system.slice on half
+      # of the cores (the CCD split) until the next start. The helper checks every flag again under its lock.
+      stale=0
+      for g in /run/delay-gamemode/toggle /run/delay-gamemode/toggle.* /run/delay-gamemode/game /run/delay-gamemode/game.*; do
+        [[ -e $g ]] || continue
+        case ${g##*/} in
+          toggle|toggle."$UID") stale=1 ;;
+          toggle.*) [[ -d /run/user/${g##*.} ]] || stale=1 ;;
+          *) p='' c=''; { read -r p < "$g"; [[ $p =~ ^[0-9]+$ ]] && read -r c < "/proc/$p/comm"; } 2>/dev/null
+             [[ -n $p && $c != gamemoded ]] && stale=1 ;;
+        esac
+      done
+      if (( stale )); then
         sudo -n /usr/local/bin/delay-gamemode-root off </dev/null >/dev/null 2>&1 &
       fi
     fi ;;
