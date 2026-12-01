@@ -112,7 +112,7 @@ SPage {
     SRow {
         key: "airplane"; icon: "g:airplane"; title: "비행기 모드"; subtitle: "Wi-Fi, Bluetooth 등 모든 무선 통신을 끕니다"
         SToggle { checked: !!pg.st.airplane
-            onToggled: (on) => { pg.st = Object.assign({}, pg.st, { airplane: on }); win.call("sb.net.set_airplane", [on], pg.load) } }
+            onToggled: (on) => { pg.st = Object.assign({}, pg.st, { airplane: on }); win.call("sb.net.set_airplane", [on], function(r) { if (!r || !r.ok) win.toast("비행기 모드를 바꾸지 못했습니다", "g:cross"); pg.load() }) } }
     }
     SRow {
         key: "vpn"; icon: "network-vpn"; title: "VPN"
@@ -155,6 +155,7 @@ SPage {
         acceptText: "연결"
         busy: pg.busySsid !== ""
         SField { id: pwField; search: false; password: true; placeholder: "암호"; Layout.fillWidth: true; implicitHeight: 34; onAccepted: pwDlg.accepted() }
-        onAccepted: if (pwField.text.length >= 8 || pwField.text.length === 0) pg.connect(pg.target, pwField.text)
+        // (WPA keys are 8 characters or more, WEP keys 5 or 13: fewer than 5 cannot be right)
+        onAccepted: { if (pwField.text.length >= 5 || pwField.text.length === 0) pg.connect(pg.target, pwField.text); else win.toast("보안 키가 너무 짧습니다", "g:cross") }
     }
 }

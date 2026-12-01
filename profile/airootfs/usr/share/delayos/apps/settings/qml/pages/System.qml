@@ -82,7 +82,9 @@ SPage {
         acceptText: "이름 바꾸기"
         SField { id: renameField; search: false; Layout.fillWidth: true; implicitHeight: 34; onAccepted: renameDlg.accepted() }
         onAccepted: {
-            var n = renameField.text.trim().replace(/[^A-Za-z0-9-]/g, "-")
+            // (a Korean name became "--PC": hostnamectl took that for an option and the page only said it failed)
+            var n = renameField.text.trim().replace(/[^A-Za-z0-9-]/g, "-").replace(/^-+|-+$/g, "").substr(0, 63)
+            if (!n && renameField.text.trim() !== "") { win.toast("영문, 숫자, 하이픈(-)만 쓸 수 있습니다", "g:cross"); return }
             if (!n || busy) return
             busy = true
             win.call("sb.system.rename", [n], function(r) {

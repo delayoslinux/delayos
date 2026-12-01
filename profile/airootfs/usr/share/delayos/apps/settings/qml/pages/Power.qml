@@ -23,7 +23,7 @@ SPage {
             SIcon { name: "battery-full"; size: 36; tint: Theme.text1 }
             ColumnLayout { spacing: 2
                 SText { text: pg.p.battery ? pg.p.battery.percent + "%" : ""; font.pixelSize: 24; font.weight: Font.DemiBold }
-                SText { role: "sub"; text: pg.p.battery ? ({ "Charging": "충전 중", "Discharging": "배터리 사용 중", "Full": "완전히 충전됨", "Not charging": "충전 안 함" }[pg.p.battery.status] || pg.p.battery.status) : "" } }
+                SText { role: "sub"; text: pg.p.battery ? ({ "Charging": "충전 중", "Discharging": "배터리 사용 중", "Full": "완전히 충전됨", "Not charging": "충전 안 함", "Unknown": "상태를 알 수 없음" }[pg.p.battery.status] || pg.p.battery.status) : "" } }
             Item { Layout.fillWidth: true }
         }
     }

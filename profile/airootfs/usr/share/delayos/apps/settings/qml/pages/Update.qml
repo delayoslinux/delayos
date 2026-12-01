@@ -17,6 +17,7 @@ SPage {
     property string drvJob: ""
     property string drvLine: ""
 
+    property string lastCheck: ""       // time of the last check that got an answer (the page showed "now" at every redraw, also before any check and after a failed one)
     function stamp() { var d = new Date(); return (d.getMonth() + 1) + "월 " + d.getDate() + "일 " + ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2) }
     function check() {
         checking = true
@@ -25,6 +26,7 @@ SPage {
             if (r && r.error) { win.toast("업데이트를 확인하지 못했습니다. 인터넷 연결을 확인하세요", "g:cross"); return }
             if (r) {
                 pg.upd = r
+                pg.lastCheck = pg.stamp()
                 sys.kwrite("delayosrc", "Updates", "LastResult", r.count ? "업데이트 " + r.count + "개 사용 가능" : "최신 상태 · " + pg.stamp())
             }
         })
@@ -42,7 +44,7 @@ SPage {
     function finish(code) {
         phase = ""
         if (code === 0) { win.toast("업데이트를 설치했습니다"); sys.kwrite("delayosrc", "Updates", "LastResult", "최신 상태 · " + stamp()); check() }
-        else win.toast("업데이트를 완료하지 못했습니다", "g:cross")
+        else if (code !== 126 && code !== 127) win.toast("업데이트를 완료하지 못했습니다", "g:cross")      // 126/127: the password prompt was cancelled
     }
     // (not while updates are being installed: the page shows their progress)
     function refresh() { if (phase === "" && !checking) check(); if (drvJob === "") loadDrivers() }
@@ -95,7 +97,7 @@ SPage {
                         role: "sub"; font.pixelSize: 12; Layout.fillWidth: true
                         text: pg.phase !== "" ? pg.line
                             : pg.upd && pg.upd.count ? "시스템 " + pg.upd.pacman.length + "개 · 앱 " + pg.upd.flatpak.length + "개" + (pg.upd.kernel ? " · 설치 후 다시 시작해야 합니다" : "")
-                            : "마지막 확인: " + pg.stamp()
+                            : pg.lastCheck !== "" ? "마지막 확인: " + pg.lastCheck : pg.checking ? "확인하는 중…" : "아직 확인하지 않았습니다"
                     }
                 }
                 SButton {

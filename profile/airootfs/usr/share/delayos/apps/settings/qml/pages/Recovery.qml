@@ -37,7 +37,7 @@ SPage {
             if (id.indexOf("rec-") !== 0) return
             var j = pg.job; pg.job = ""
             pg.load()
-            if (j === "reboot" || j === "firmware") { if (code !== 0) win.toast("다시 시작하지 못했습니다", "g:cross"); return }
+            if (j === "reboot" || j === "firmware") { if (code !== 0 && code !== 126 && code !== 127) win.toast("다시 시작하지 못했습니다", "g:cross"); return }
             var okText = ({ create: "스냅샷을 만들었습니다", "delete": "스냅샷을 삭제했습니다", rollback: "되돌렸습니다. 다시 시작하면 적용됩니다.",
                             enable: "스냅샷 기능을 켰습니다", "install-re": "복구 환경을 설치했습니다" })[j] || "완료했습니다"
             if (code === 0) win.toast(okText)

@@ -10,6 +10,20 @@ LANGS = [  # (locale, label)
 LAYOUTS = [("kr", "한국어"), ("us", "영어(미국)"), ("jp", "일본어"), ("de", "독일어"), ("fr", "프랑스어")]
 
 
+def _generated():
+    """Locales that exist on this system (the installer generates the chosen language and en_US). A language
+    whose locale is missing would leave the session with LANG pointing at nothing (messages in English,
+    "C" formats), so only these are offered."""
+    try:
+        names = os.listdir("/usr/lib/locale")
+    except OSError:
+        names = []
+    have_ = {n.split(".")[0] for n in names if "." in n}
+    if os.path.exists("/usr/lib/locale/locale-archive"):
+        have_ |= {l.split(".")[0] for l in out(["locale", "-a"], 10).splitlines()}
+    return have_
+
+
 def state():
     d = {}
     for l in out(["timedatectl", "show"]).splitlines():
@@ -19,10 +33,11 @@ def state():
     lang = kread("plasma-localerc", "Formats", "LANG", "") or os.environ.get("LANG", "").strip() or "ko_KR.UTF-8"
     layouts = kread("kxkbrc", "Layout", "LayoutList", "kr,us")
     now = datetime.datetime.now()
+    gen = _generated()
     return {
         "timezone": d.get("Timezone", "Asia/Seoul"), "ntp": d.get("NTP") == "yes",
         "now": now.strftime("%Y년 %-m월 %-d일 %H:%M"),
-        "lang": lang, "langs": [{"id": a, "label": b} for a, b in LANGS],
+        "lang": lang, "langs": [{"id": a, "label": b} for a, b in LANGS if a == lang or not gen or a.split(".")[0] in gen],
         "layouts": [x for x in layouts.split(",") if x],
         "layoutChoices": [{"id": a, "label": b} for a, b in LAYOUTS],
         "use24h": kread("plasma-localerc", "Formats", "LC_TIME", "ko_KR.UTF-8") != "en_US.UTF-8",
@@ -45,11 +60,16 @@ def set_ntp(on):
 
 
 def set_lang(loc):
+    # The system first (polkit: org.freedesktop.locale1.set-locale), the session's own files only when that
+    # went through: with the password prompt cancelled the session said one language and the system
+    # another, and the page still answered "다시 로그인하면 적용됩니다".
+    rc, _ = sh(["localectl", "set-locale", "LANG=" + loc], 60)
+    if rc != 0:
+        return {"ok": False}
     short = loc.split(".")[0]
     kwrite("plasma-localerc", "Formats", "LANG", loc)
     kwrite("plasma-localerc", "Translations", "LANGUAGE", short + (":en_US" if not short.startswith("en") else ""))
-    rc, _ = sh(["localectl", "set-locale", "LANG=" + loc], 60)  # polkit: org.freedesktop.locale1.set-locale
-    return {"ok": True, "system": rc == 0}
+    return {"ok": True, "system": True}
 
 
 def set_layouts(lst):

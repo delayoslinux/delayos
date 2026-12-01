@@ -57,7 +57,7 @@ SPage {
                         onClicked: {
                             ap.st = Object.assign({}, ap.st, { wallpaper: modelData.id })
                             win.call("sb.appearance.set_wallpaper", [modelData.id], function(r) {
-                                win.toast("배경을 변경했습니다")
+                                if (r && r.ok) win.toast("배경을 변경했습니다"); else { win.toast("배경을 바꾸지 못했습니다", "g:cross"); ap.load() }
                             })
                         }
                     }
@@ -75,7 +75,7 @@ SPage {
         active: false
         function open() { active = true; item.open() }
         sourceComponent: Component {
-            FileDialogShim { onPicked: (p) => win.call("sb.appearance.set_wallpaper", [p], function() { ap.load(); win.toast("배경을 변경했습니다") }) }
+            FileDialogShim { onPicked: (p) => win.call("sb.appearance.set_wallpaper", [p], function(r) { ap.load(); if (r && r.ok) win.toast("배경을 변경했습니다"); else win.toast("배경을 바꾸지 못했습니다", "g:cross") }) }
         }
     }
 }

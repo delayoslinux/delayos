@@ -123,7 +123,7 @@ def summary():
 
 
 def rename(name):
-    rc, _ = sh(["hostnamectl", "set-hostname", name], 60)
+    rc, _ = sh(["hostnamectl", "set-hostname", "--", name], 60)
     return {"ok": rc == 0}
 
 

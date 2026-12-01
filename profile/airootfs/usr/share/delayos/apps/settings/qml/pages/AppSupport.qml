@@ -24,7 +24,8 @@ SPage {
         function onProcDone(id, code) {
             if (id.indexOf("as-") !== 0) return
             pg.job = ""; pg.load()
-            win.toast(code === 0 ? "완료했습니다" : "작업을 완료하지 못했습니다", code === 0 ? "g:check" : "g:cross")
+            if (code === 0) win.toast("완료했습니다", "g:check")
+            else if (code !== 126 && code !== 127) win.toast("작업을 완료하지 못했습니다", "g:cross")      // 126/127: the password prompt was cancelled
         }
     }
 
@@ -133,7 +134,7 @@ SPage {
                 : !pg.st.android.initialized ? "DelayOS에서 Android 앱 실행: Android와 Google Play를 설정하고 .apk 파일을 설치합니다"
                 : pg.st.android.running ? "실행 중 · Google Play 사용 가능" : "설정됨 · Google Play 사용 가능"
         Row { spacing: 8
-            SButton { visible: !pg.st.android.installed; text: "설치"; kind: "accent"; busy: pg.job === "and"; onClicked: pg.install("and", ["waydroid"]) }
+            SButton { visible: !pg.st.android.installed; text: "설치"; kind: "accent"; busy: pg.job === "and"; enabled: pg.job === ""; onClicked: pg.install("and", ["waydroid"]) }
             SButton { visible: !!pg.st.android.installed; text: pg.st.android.initialized ? "열기" : "설정"; kind: pg.st.android.initialized ? "ghost" : "accent"; onClicked: sys.detach(["delay-android-apps"]) }
         }
     }
@@ -155,7 +156,7 @@ SPage {
         icon: "g:terminal"; title: "다른 Linux 배포판의 앱"
         subtitle: pg.st.linux.distrobox ? (".deb, .rpm 파일을 두 번 클릭하면 컨테이너에 설치됩니다" + (pg.st.linux.boxes.length ? " · " + pg.st.linux.boxes.join(", ") : ""))
                                        : ".deb, .rpm 앱을 설치하려면 컨테이너 지원이 필요합니다"
-        SButton { visible: !pg.st.linux.distrobox; text: "설치"; busy: pg.job === "lnx"; onClicked: pg.install("lnx", ["distrobox", "podman"]) }
+        SButton { visible: !pg.st.linux.distrobox; text: "설치"; busy: pg.job === "lnx"; enabled: pg.job === ""; onClicked: pg.install("lnx", ["distrobox", "podman"]) }
     }
 
     Loader {

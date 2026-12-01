@@ -57,13 +57,17 @@ def _split(line):
 
 
 def state():
-    # the five independent nmcli calls run side by side (each is its own process and D-Bus round trip)
-    wifi, wwan, devlist, connected, conns, fw = parallel(
-        lambda: out(["nmcli", "radio", "wifi"]), lambda: out(["nmcli", "radio", "all"]),
+    # the four independent nmcli calls run side by side (each is its own process and D-Bus round trip)
+    # Radio switches in terse mode ("enabled:disabled"): the table of plain `nmcli radio all` is translated
+    # (ko: "사용" / "사용 안 함"), so looking for "disabled" in it never matched on a Korean system. 비행기 모드
+    # then read "off" right after it was switched on, and the switch could only send "on" again.
+    radio, devlist, connected, conns, fw = parallel(
+        lambda: out(["nmcli", "-t", "-f", "WIFI,WWAN", "radio", "all"]),
         lambda: out(["nmcli", "-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device"]),
         lambda: out(["nmcli", "-t", "-f", "CONNECTIVITY", "general"]),
         lambda: out(["nmcli", "-t", "-f", "NAME,TYPE,ACTIVE", "connection"]), firewall)
-    wifi_on = wifi == "enabled"
+    radio = radio.split(":")
+    wifi_on = radio[0] == "enabled"
     devs = []
     for line in devlist.splitlines():
         p = _split(line)
@@ -76,7 +80,7 @@ def state():
         for l in out(["nmcli", "-t", "-f", "IP4.ADDRESS", "device", "show", active["dev"]]).splitlines():
             ip = l.split(":", 1)[-1]
             break
-    airplane = "disabled" in wwan and not wifi_on
+    airplane = len(radio) >= 2 and all(x == "disabled" for x in radio[:2])
     vpns = []
     for line in conns.splitlines():
         p = _split(line)
@@ -110,9 +114,9 @@ def set_wifi(on):
 
 
 def set_airplane(on):
-    sh(["nmcli", "radio", "all", "off" if on else "on"])
+    rc, _ = sh(["nmcli", "radio", "all", "off" if on else "on"])
     sh(["rfkill", "block" if on else "unblock", "all"])
-    return {"ok": True}
+    return {"ok": rc == 0}
 
 
 def connect(ssid, password=""):

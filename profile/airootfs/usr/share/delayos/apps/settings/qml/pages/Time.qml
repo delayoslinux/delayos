@@ -50,7 +50,7 @@ SPage {
             implicitWidth: 200
             model: pg.st.langs.map(function(l) { return l.label })
             currentIndex: pg.langIdx()
-            onActivated: (i) => win.call("sb.timelang.set_lang", [pg.st.langs[i].id], function(r) { pg.load(); win.toast("다시 로그인하면 적용됩니다") })
+            onActivated: (i) => win.call("sb.timelang.set_lang", [pg.st.langs[i].id], function(r) { pg.load(); if (r && r.ok) win.toast("다시 로그인하면 적용됩니다"); else win.toast("언어를 바꾸지 못했습니다", "g:cross") })
         }
     }
     SRow { icon: "g:lang"; title: "지역 형식"; subtitle: "날짜, 시간, 숫자 및 통화 표시 형식"; chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_regionandlang"]) }

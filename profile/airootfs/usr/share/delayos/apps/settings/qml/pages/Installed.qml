@@ -31,7 +31,7 @@ SPage {
         function onProcDone(id, code) {
             if (id !== "uninstall") return
             var n = pg.removing; pg.removing = ""
-            if (code === 0) { win.toast(n + " 제거됨"); pg.load() } else win.toast("제거하지 못했습니다", "g:cross")
+            if (code === 0) { win.toast(n + " 제거됨"); pg.load() } else if (code !== 126 && code !== 127) win.toast("제거하지 못했습니다", "g:cross")      // 126/127: the password prompt was cancelled
         }
     }
 

@@ -72,7 +72,7 @@ SPage {
 
     SRow {
         icon: "insert-image"; iconColor: Theme.accentText; title: "배경"
-        subtitle: "DelayOS 배경 화면: " + (ap.cur ? ap.cur.name : "DelayOS Tide")
+        subtitle: ap.cur && ap.cur.own ? "내 사진: " + ap.cur.name : "DelayOS 배경 화면: " + (ap.cur ? ap.cur.name : "DelayOS Tide")
         chevron: true; onClicked: pg.navigate("background")
     }
     SRow {

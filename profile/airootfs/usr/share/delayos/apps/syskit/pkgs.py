@@ -64,7 +64,9 @@ def installed_apps():
     sysfiles = [a["file"] for a in apps if a["source"] == "pacman"]
     owners = {}
     if sysfiles:
-        rc, o = sh(["pacman", "-Qo"] + sysfiles, 20)
+        # (LC_ALL=C: both answers are read by their English words; on a Korean system no pacman app had a
+        # package, a size or a 제거 button)
+        rc, o = sh(["pacman", "-Qo"] + sysfiles, 20, {"LC_ALL": "C"})
         for l in o.splitlines():
             m = re.match(r"(.+?) is owned by (\S+) (\S+)", l)
             if m:
@@ -72,7 +74,7 @@ def installed_apps():
     pk = sorted({v[0] for v in owners.values()})
     sizes = {}
     if pk:
-        rc, o = sh(["pacman", "-Qi"] + pk, 20)
+        rc, o = sh(["pacman", "-Qi"] + pk, 20, {"LC_ALL": "C"})
         name = None
         for l in o.splitlines():
             if l.startswith("Name"):

@@ -338,7 +338,9 @@ case "$cmd" in
     case "$sub" in
       snapshot-create)
         desc="${1:-수동 스냅샷}"
-        [[ ${#desc} -le 80 && "$desc" != *[[:cntrl:]]* ]] || { echo "invalid description" >&2; exit 2; }
+        # (bytes here, LC_ALL=C: 설정 cuts the name at 60 characters, and a Korean character is 3 bytes; the
+        # limit was 80 bytes, so a Korean name of more than 26 characters failed without a reason)
+        [[ ${#desc} -le 240 && "$desc" != *[[:cntrl:]]* ]] || { echo "invalid description" >&2; exit 2; }
         exec /usr/local/bin/delay-snapshot create -d "$desc" ;;
       snapshot-delete)   num "${1:-}"; exec /usr/local/bin/delay-snapshot delete "$1" ;;
       snapshot-rollback) num "${1:-}"; exec /usr/local/bin/delay-snapshot rollback "$1" ;;
