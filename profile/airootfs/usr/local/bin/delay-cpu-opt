@@ -13,6 +13,7 @@
 #   delay-cpu-opt detect            generic | v3 | v4 | znver4   (what this CPU can run)
 #   delay-cpu-opt status [--json]   detected level, enabled level and source, pending flag, kernels
 #   delay-cpu-opt repo-setup        put [delayos] above the Arch repositories (delay-postinstall)
+#   delay-cpu-opt prefetch DIR      download Proton DelayOS into DIR, nothing else (delay-postinstall)
 #   delay-cpu-opt enable [opts]     enable the repos for the detected level and upgrade
 #        --source delayos|cachyos   whose packages (default delayos; DELAYOS_CPUOPT_SOURCE)
 #        --install-time   called by delay-postinstall (chroot): bounded download time, and when
@@ -486,6 +487,29 @@ do_enable() {
   return 0
 }
 
+# ------------------------------------------------------------------ prefetch
+# Installation only (delay-postinstall, in the background while the medium's packages are installed):
+# download Proton DelayOS, the largest download of "enable" (about 20 s of the installation was spent
+# waiting for it, after everything else), into DIR. Own copy of the package database and its own lock,
+# so pacman keeps working on the system next to it; nothing is installed and pacman.conf is not
+# touched. Only when "enable" will install it: DelayOS source, a v3 CPU or better, [delayos] set up.
+do_prefetch() { # $1 = directory (created, mode 755: pacman downloads as its own user)
+  need_root
+  local dir=${1:?directory} db rc
+  resolve_source
+  [[ $SOURCE == delayos ]] || return 3
+  [[ $(target_level) != generic ]] || return 3
+  grep -qxF "$BASE_BEGIN" "$CONF" || return 3
+  fix_chroot_dns
+  db=$(mktemp -d /var/lib/delay/cpu-opt-prefetch.XXXXXX) || return 1
+  chmod 755 "$db" && mkdir -p "$dir" && chmod 755 "$dir" && cp -a /var/lib/pacman/local "$db/" || { rm -rf "$db"; return 1; }
+  timeout --signal=INT --kill-after=30 "${DELAYOS_CPUOPT_DL_TIMEOUT:-2400}" \
+    "${PACMAN[@]}" --dbpath "$db" --cachedir "$dir" -Syw proton-delayos >/dev/null 2>&1
+  rc=$?
+  rm -rf "$db"
+  return $rc
+}
+
 # ------------------------------------------------------------------ disable
 # packages built for a CPU level (optimized architecture) or by CachyOS, one per line
 cachy_built() {
@@ -631,6 +655,7 @@ case "$cmd" in
       { printf '%s\n' "$out" > "$STATUS_CACHE.$$" && mv -f "$STATUS_CACHE.$$" "$STATUS_CACHE"; } 2>/dev/null
     else do_status "${1:-}"; fi ;;
   repo-setup) do_repo_setup ;;
+  prefetch) do_prefetch "${1:-}" ;;
   enable)
     while (( $# )); do
       case "$1" in

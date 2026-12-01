@@ -15,7 +15,7 @@ set -u
 export LC_ALL=C
 umask 022
 # bash's loadable builtins (package bash) instead of a process each: this runs in front of the login screen
-for b in realpath rm mkdir; do enable -f /usr/lib/bash/$b $b 2>/dev/null; done
+for b in realpath rm mkdir ln; do enable -f /usr/lib/bash/$b $b 2>/dev/null; done
 OUT=/run/delay
 S=${DELAY_SYSFS:-/sys}
 
@@ -104,16 +104,21 @@ read -ra cmdline < /proc/cmdline    # words without pathname expansion (a "*" on
 for a in "${cmdline[@]}"; do [[ $a == delay.tier=* ]] && want=${a#delay.tier=}; done
 case $want in potato|low|mid|high) TIER=$want REASON="override ($want)" ;; esac
 
-env_text() {
-  printf 'VERSION=1\nTIER=%s\nRAM_MB=%s\nCPUS=%s\nCORES=%s\nGPU_KIND=%s\nGPU_VENDOR=%s\nGPU_DRIVER=%s\nVULKAN=%s\nRENDER=%s\nROOT_DISK=%s\nREASON="%s"\n' \
-    "$TIER" "$RAM_MB" "$CPUS" "$CORES" "$GPU_KIND" "$GPU_VENDOR" "$GPU_DRIVER" "$VULKAN" "$RENDER" "$ROOT_DISK" "$REASON"
-}
-if [[ ${1:-} == --print ]]; then env_text; exit 0; fi
+printf -v ENV_TEXT 'VERSION=1\nTIER=%s\nRAM_MB=%s\nCPUS=%s\nCORES=%s\nGPU_KIND=%s\nGPU_VENDOR=%s\nGPU_DRIVER=%s\nVULKAN=%s\nRENDER=%s\nROOT_DISK=%s\nREASON="%s"\n' \
+  "$TIER" "$RAM_MB" "$CPUS" "$CORES" "$GPU_KIND" "$GPU_VENDOR" "$GPU_DRIVER" "$VULKAN" "$RENDER" "$ROOT_DISK" "$REASON"
+if [[ ${1:-} == --print ]]; then printf '%s' "$ENV_TEXT"; exit 0; fi
 
 [[ -d $OUT ]] || mkdir -p "$OUT"     # mode 755 from the umask
-w() { printf '%s' "$2" > "$1.tmp" && mv -f "$1.tmp" "$1"; }   # atomic: readers never see half a file
-w "$OUT/hwtier.env" "$(env_text)"$'\n'
-b() { [[ $1 == 1 || $1 == software ]] && echo true || echo false; }
+# Atomic: readers never see half a file. A file that is not there yet (every boot: /run is empty) is
+# published with a hard link (the ln builtin), one that is replaced (a GPU appeared) with mv; no
+# subshell and, at boot, no process: this runs in front of the login screen.
+w() {
+  printf '%s' "$2" > "$1.tmp" || return 1
+  if [[ ! -e $1 ]] && ln "$1.tmp" "$1" 2>/dev/null; then rm -f "$1.tmp"; else mv -f "$1.tmp" "$1"; fi
+}
+w "$OUT/hwtier.env" "$ENV_TEXT"
+QVULKAN=false; [[ $VULKAN == 1 ]] && QVULKAN=true
+QSOFT=false; [[ $RENDER == software ]] && QSOFT=true
 w "$OUT/HwTier.qml" "import QtQml
 QtObject {
     readonly property string tier: \"$TIER\"
@@ -122,8 +127,8 @@ QtObject {
     readonly property int cores: $CORES
     readonly property string gpuKind: \"$GPU_KIND\"
     readonly property string gpuVendor: \"$GPU_VENDOR\"
-    readonly property bool vulkan: $(b "$VULKAN")
-    readonly property bool software: $(b "$RENDER")
+    readonly property bool vulkan: $QVULKAN
+    readonly property bool software: $QSOFT
     readonly property string rootDisk: \"$ROOT_DISK\"
 }
 "

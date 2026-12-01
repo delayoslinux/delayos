@@ -7,8 +7,12 @@
 #   nobody logged in on seat0 and no greeter for 2 checks (10 s): restart SDDM, at most twice in a row;
 #   a third time: stop SDDM and show a text login on tty2 with a note (the text console has no Korean
 #   font, so the note is in English and romanised Korean).
-# Cost: every 5 s a kill -0 on the greeter's or the session's PID with bash's loadable sleep, no new
-# process; pgrep/loginctl only run when that PID is gone (pgrep every 5 s cost 1.3 s CPU per 9 minutes).
+# Cost: while a user session is up (nearly all of the time) nothing wakes up: the script waits for
+# logind's SessionRemoved signal (busctl monitor, filtered by the bus, so only that signal arrives) and
+# looks again only then (docs/system-optimization.md, chapter 14; before: a check every 5 s, 0.2
+# wake-ups per second). On the login screen itself every 5 s a kill -0 on the greeter's PID with bash's
+# loadable sleep, no new process; pgrep/loginctl only run when that PID is gone. Without the monitor
+# (no busctl, the bus restarted) the 5 s check is used everywhere, as before.
 set -u
 export LC_ALL=C
 enable -f /usr/lib/bash/sleep sleep 2>/dev/null
@@ -32,8 +36,25 @@ session() { # leader PID of a user session on seat0 (SDDM's helper for that sess
   spid=$(loginctl list-sessions --no-legend 2>/dev/null | awk '$4 == "seat0" && $6 == "user" { print $5; exit }')
   [[ -n $spid ]]
 }
-while sleep 5; do
-  if [[ -n $spid ]]; then kill -0 "$spid" 2>/dev/null && continue; spid=""; miss=0; continue; fi
+# logind's "a session ended" signal, started before the first look so that none is missed
+MON_PID=""
+if command -v busctl >/dev/null; then
+  coproc MON { exec busctl --system monitor --match="type='signal',sender='org.freedesktop.login1',path='/org/freedesktop/login1',interface='org.freedesktop.login1.Manager',member='SessionRemoved'" 2>/dev/null; }
+fi
+session_end() { # block until a session ended (or the monitor is gone: then the old 5 s check)
+  local l
+  if [[ -n $MON_PID ]] && kill -0 "$MON_PID" 2>/dev/null && read -r l <&"${MON[0]}"; then
+    while read -r -t 0.2 l <&"${MON[0]}"; do :; done     # the rest of that message
+  else
+    MON_PID=""; sleep 5
+  fi
+}
+while :; do
+  if [[ -n $spid ]]; then
+    if kill -0 "$spid" 2>/dev/null; then session_end; continue; fi
+    spid=""; miss=0
+  fi
+  sleep 5
   if greeter; then miss=0; saw; continue; fi
   if session; then miss=0 restarts=0; saw; continue; fi
   systemctl -q is-active display-manager.service || exit 0     # stopped on purpose (shutdown, a switch to Lite, ...)

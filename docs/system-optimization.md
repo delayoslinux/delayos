@@ -451,6 +451,210 @@ GPU가 없어 측정하지 못했습니다.
 - RADV Anti-Lag의 실제 지연 감소(AMD GPU + VKD3D-Proton 3.x 게임), 어떤 GPU 세대에서 RADV가 확장을 내놓는지.
 - Fossilize 일시 정지를 Steam 로그인 상태의 실제 셰이더 처리로(이 VM은 Steam 로그인 없음).
 
+## 14. 2라운드: 설치·부팅·복구·업데이트·유휴 (2026-12-01)
+
+셸/앱을 뺀 나머지(설치, 부팅, 첫 부팅, 복구 환경, 업데이트 훅, 유휴, 핫패스 도우미)를 다시 재고 줄였습니다. 앞 장들에서
+이미 "이득 없음"으로 잰 것(read-ahead, unsquashfs 캐시 크기, 커널 옵션 등)은 다시 하지 않았습니다.
+
+측정 VM `s2sys`: VMware Workstation, EFI, 4 vCPU, 6 GB, 3D 켬(vmwgfx), 60 GB 가상 SATA SSD, NAT. ISO
+`delayos-2026.12.01`로 Calamares 기본값(디스크 지움, 추천 설치) 설치 후, ISO 이후 커밋된 저장소 파일(셸·앱 포함 148개,
+Calamares 제외)을 덮어 "A = 이 라운드 전(HEAD)"으로 맞췄습니다. 호스트에서 다른 VM 2~3대가 함께 돌았으므로 모든 비교는
+같은 시간대에 A/B를 번갈아 잰 중앙값입니다. 측정 스크립트는 배포하지 않습니다(부팅 지점은 systemd 단조 시각, 설치는
+Calamares `session.log`의 작업 시각과 `PS4='+ $EPOCHREALTIME'`로 추적한 `delay-postinstall`).
+
+### 14.1 요약
+
+| 항목 | 전 (A) | 후 (B) | 무엇을 |
+|---|---|---|---|
+| 설치(파티션 → 마운트 해제, 온라인, 추천) | 136 s (135–148, n=3) | 111 s (110–113, n=3) | 14.2 |
+| └ `delay-postinstall` | 66 s (64–83) | 42 s (40–44) | 14.2 |
+| 부팅: 커널 → SDDM 시작 (실제 GPU 경로, 아래) | 2.52 s (2.40–2.74, n=6) | 2.39 s (2.28–2.46, n=6) | 14.3 |
+| 부팅: 사용자 공간 → SDDM | 1.27 s (1.15–1.44) | 1.11 s (1.04–1.20) | 14.3 |
+| 부팅: 커널 → 데스크톱(plasmashell, 자동 로그인) | 4.25 s (4.15–4.42) | 4.15 s (3.96–4.29) | 14.3 |
+| `sysinit.target` (사용자 공간 기준) | 726 ms | 662 ms | 14.3 zram |
+| 복구 환경: 커널 → 복구 메뉴 | 7.57 s (7.47–7.60, n=5) | 3.34 s (3.28–3.37, n=3) | 14.4 |
+| 유휴: `delay-greeter-watch` 깨우기 (세션 중) | 0.2 /s | 0 (90 s 동안 0회) | 14.5 |
+| 로그인마다: 자동 설치 자동 시작 항목 | 19 ms (Python 시작) | 1.2 ms (셸) | 14.6 |
+| "추천 구성 다시 설치"(Minimal → Full) 목록 분류, 180개 | 33.4 s | 0.35 s | 14.7 |
+| Minimal 설치의 제거 목록 검사 (`delay-edition check`) | 1.15 s | 0.35 s | 14.7 |
+
+### 14.2 설치
+
+A(이 라운드 전)의 첫 설치를 작업별로 나눈 것(전체 148 s):
+
+| 작업 | 시간 |
+|---|---|
+| 파티션(GPT, ESP, 루트) + 복구 파티션 | 12 s |
+| 이미지 풀기(`unpackfsc`) | 27–32 s |
+| `delay-postinstall` | 83 s: 매체 패키지 14 s, 라이브 전용 패키지 제거 2 s, GPU 드라이버 정리 5 s, **`delay-cpu-opt enable` 60 s** |
+| initramfs 4개(`delay-initramfs-all`, 동시) | 20–21 s |
+| 사용자·GRUB·공장 초기화 사본·마운트 해제 | 4 s |
+
+`delay-cpu-opt enable` 60 s의 내용(pacman.log): 업데이트 내려받기 9 s, 업그레이드 26 s 가운데 **20 s가
+`90-mkinitcpio-install.hook`의 `mkinitcpio -P`**(linux-lts 6.18.65 → 6.18.66: default + fallback을 차례로), 그리고
+Proton DelayOS 내려받기 20 s + 설치 4 s. 그 이미지들은 바로 뒤 Calamares의 initcpio 단계가 모두 다시 만듭니다(그것도
+`initcpiocfg`가 HOOKS를 쓰기 전의 설정으로 만든 것).
+
+바꾼 것:
+
+1. **설치 중 mkinitcpio 훅은 커널만 복사**(`usr/local/bin/delay-postinstall`). 패키지의 훅 파일을 `/etc/pacman.d/hooks/`에
+   복사하면서 `Exec`만 `env PATH=/var/lib/delay/initcpio-later:/usr/bin …/scripts/mkinitcpio install`로 바꾸고, 그 폴더의
+   `mkinitcpio`는 아무것도 하지 않습니다. 그래서 훅의 다른 일(새 커널을 `/boot`로 복사, 새 커널 패키지의 preset 생성)은
+   업스트림 스크립트 그대로 하고 이미지 생성만 건너뜁니다. 스크립트 끝(EXIT trap)에 지워집니다. 예전에는 훅을 `/dev/null`로
+   막았다가 `delay-cpu-opt` 직전에 다시 켰기 때문에, 설치 때 새 커널·펌웨어·systemd가 있으면(배포 후 며칠이면 거의 항상)
+   이미지를 두 번 만들었습니다. 확인: B 설치에서 linux-lts 6.18.66이 `/boot/vmlinuz-linux-lts`로 복사되고(파일의 버전
+   문자열), 4개 이미지가 initcpio 단계에서 만들어지고, 덮어쓴 훅 파일과 임시 폴더가 남지 않음.
+2. **Proton 미리 받기**(`delay-cpu-opt prefetch DIR`, 새 하위 명령). `delay-postinstall`이 pacman.conf 편집(multilib,
+   ParallelDownloads, `[delayos]`)을 매체 패키지 설치 앞으로 옮기고, Proton DelayOS를 뒤에서 내려받기 시작합니다. 자기
+   패키지 DB 사본(`--dbpath`)과 자기 잠금을 쓰므로 옆의 pacman과 부딪치지 않고, 설치는 하지 않으며, `enable`이 설치할
+   조건(DelayOS 저장소, v3 이상 CPU)일 때만 받습니다. `enable` 직전에 기다렸다가 완성된 파일만 pacman 캐시로 옮깁니다
+   (`.part` 제외; 설치 때 pacman이 서명을 다시 확인). 스크립트가 중간에 끝나면 EXIT trap이 내려받기를 멈춥니다.
+   `delayos.cpuopt=off`면 하지 않습니다.
+
+| 설치 (번갈아, 같은 라이브 세션) | A1 | B1 | A2 | B2 | A3 | B3 |
+|---|---|---|---|---|---|---|
+| 전체 (s) | 148 | 110 | 135 | 111 | 136 | 113 |
+| `delay-postinstall` (s) | 83 | 44 | 64 | 40 | 66 | 42 |
+| └ `delay-cpu-opt enable` (s) | 60.0 | 18.2 | 41.4 | 16.0 | 42.7 | 17.1 |
+
+A1은 Proton 첫 내려받기(20 s)가 느렸고, 뒤의 회차는 미러 쪽 캐시로 9 s. 이미지 풀기(27–32 s)와 initramfs(20–21 s)는
+같습니다. 오프라인 설치에는 두 변경 모두 해당이 없습니다(그때는 `enable`이 미뤄지고 내려받을 것도 없음).
+
+재고 넣지 않은 것:
+
+- `unsquashfs` 스레드/큐: `-p 4`(기본) 22.1/32.6 s, `-p 8` 22.2/23.1 s, `-da 512 -fr 512` 23.2/22.2 s. 차이 없음
+  (optimize-system.md의 결론과 같음). 쓰는 쪽(btrfs zstd:1)이 같이 CPU를 씁니다.
+- initramfs 20 s: 대부분 fallback 두 개(각 225–229 MB: autodetect 없이 모든 GPU 모듈과 펌웨어)를 mkinitcpio(bash)가
+  모으는 시간. fallback은 복구 경로라 빼지 않았고, 이미지를 ISO에 미리 만들어 두는 것은 HOOKS가 설치마다(LUKS, plymouth,
+  xfs) 달라 맞지 않습니다.
+- 매체 패키지 설치 14 s, GPU 드라이버 정리 5 s(nvidia-dkms 제거의 depmod 3 s 포함): pacman 자체 시간.
+
+### 14.3 부팅
+
+VM의 `delay-render-detect`는 vmwgfx라 `eglinfo`로 물어보느라 0.6–1.1 s 걸리고 그동안 SDDM을 막습니다. 실제 GPU(amdgpu,
+i915, nvidia…)에서는 바로 결정되므로, 측정은 `/etc/delay/render.conf`에 `MODE=hardware`(이 VM에서도 결과는 같은
+hardware)를 두어 **실제 PC의 경로**를 재었습니다. 이렇게 하면 SDDM 앞의 경로가 드러납니다:
+
+`basic.target` → NetworkManager(0.46 s) → `network.target` → `systemd-user-sessions`(업스트림 `After=network.target`) →
+SDDM. NetworkManager 로그를 보면 그 가운데 0.25 s가 "hostname: using hostnamed" 앞의 대기였습니다: NM이 시작하며
+systemd-hostnamed에 물을 때 그제서야 hostnamed가 D-Bus로 기동됩니다.
+
+바꾼 것:
+
+1. **NetworkManager와 함께 hostnamed 시작**: `usr/lib/systemd/system/NetworkManager.service.d/25-delay-hostnamed.conf`
+   (`Wants=systemd-hostnamed.service`). 같은 일을 조금 일찍 할 뿐이고 hostnamed는 쉬면 스스로 끝납니다. 이후 NM의
+   hostname 단계는 1–2 ms.
+2. **zram 스왑을 `swap.target` 앞에서 빼기**: `etc/systemd/system/dev-zram0.swap`(delayos-settings-base). zram-generator가
+   만드는 유닛과 같고 `Before=swap.target`만 없습니다. `sysinit.target`은 `swap.target`을, 그 뒤의 모든 서비스는
+   `sysinit.target`을 기다리므로, 부팅 전체가 zram 장치 만들기 + `mkswap` + `swapon`(이 VM 약 0.1 s, RAM이 클수록 김)을
+   기다렸습니다. 스왑은 같은 때에 나란히 켜집니다. 유닛은 생성기의 `swap.target.wants` 링크로 당겨지므로, zram0이 설정에
+   없으면(크기 0, 다른 fs-type) 아무것도 시작하지 않습니다. 우선순위(100)와 `discard`는 고정이라, 사용자가
+   `zram-generator.conf`의 `swap-priority`를 바꾸면 이 파일도 지워야 합니다(파일 안에 적음).
+3. **`delay-firstboot`의 매 부팅 부분에서 프로세스 없음**: `#!/usr/bin/env bash` → `#!/bin/bash`, `grep`(2번)·`awk` →
+   bash 내장. 디스크 캐시가 빈 부팅 때는 이 프로그램들을 읽어 오는 것이 시간의 대부분이었습니다(전 67–263 ms, 후 37–94 ms;
+   따뜻할 때 6.0 → 1.5 ms).
+4. **`delay-hwtier`**: 출력 파일 세 개에 부팅마다 `mv` 3번 + 서브셸 3번 → 처음 쓰는 파일은 `ln` 내장(하드 링크, 원자적)으로
+   공개하고 `printf -v`. 바꿀 때(부팅 뒤 GPU가 생김)만 `mv`. 출력 세 파일은 전과 바이트 단위로 같음(`cmp`). 따뜻할 때
+   9.3 → 4.9 ms, 부팅 중 85 → 48 ms(중앙값).
+
+번갈아 잰 부팅 6회씩(A, B; 앞의 라운드 3회 + 확인 3회), 커널 시작부터의 초:
+
+| | A | B |
+|---|---|---|
+| SDDM 시작 | 2.563 / 2.580 / 2.400 / 2.739 / 2.464 / 2.485 → **2.52** | 2.319 / 2.279 / 2.387 / 2.458 / 2.418 / 2.392 → **2.39** |
+| plasmashell 준비(자동 로그인) | 4.295 / 4.257 / 4.145 / 4.421 / 4.204 / 4.235 → **4.25** | 4.092 / 3.957 / 4.251 / 4.285 / 4.176 / 4.123 → **4.15** |
+
+나눠 본 첫 라운드(각 3회): 1+2 없이 3·4만 → SDDM 차이 없음(그때는 NM 경로가 더 김), 2까지 → −0.10 s, 1까지 → −0.24 s.
+VM 기본(eglinfo가 경로에 있음)에서는 SDDM이 render-detect를 기다리므로 차이가 작게 보입니다. 실제 PC에서의 크기는
+NetworkManager·hostnamed 기동 시간과 RAM 크기(zram)에 따라 다릅니다(재지 않음).
+
+넣지 않은 것: `systemd-user-sessions`의 `After=network.target`을 없애는 것(유닛 전체를 `/etc`에 복사해야 하고, 자동 로그인은
+`pam_nologin`이 `/run/nologin`을 보므로 그 전에 로그인하면 실패). `delay-render-detect`의 VM용 결과 캐시(같은 PCI ID에서 VM
+설정의 3D만 바뀌는 경우를 구분할 수 없음). Plasma 환경 스크립트 5개(합 약 4 ms, 셸 쪽 파일).
+
+첫 부팅: `delay-firstboot`의 첫 부팅 부분(로그인 화면 앞)이 Flathub를 `flatpak remote-add … https://dl.flathub.org/…`로
+더했습니다. 이 명령은 `.flatpakrepo` 파일부터 내려받는데, flatpak 패키지가 같은 원격을 이미 정적 원격
+(`/usr/share/flatpak/remotes.d/flathub.flatpakrepo`)으로 가져옵니다(area-d D12에서 확인). 그래서 그 파일이 없을 때만
+내려받게 했습니다: 첫 로그인 화면과 라이브 매체의 매 시작이 네트워크(오프라인이면 실패까지의 시간)를 기다리지 않습니다.
+새 설치(B)의 첫 부팅: `delay-firstboot` 324 ms(`flatpak config` 2회 포함), `flatpak remotes`에 flathub 있음. 같은 조건의 A 첫
+부팅은 재지 못했습니다(그 설치의 저널이 회전됨). `lspci` 대신 sysfs는 첫 부팅 한 번이라 그대로 두었습니다.
+
+### 14.4 복구 환경
+
+복구 파티션의 이미지로 직접 부팅하며 잼(`delay-recovery-ctl reboot` → 메뉴가 뜨면 시각을 복구 파티션에 쓰고 다시 시작하는
+시험용 유닛을 각 변형 이미지에 넣음; A2는 같은 xz 옵션으로 다시 묶은 원본). `systemd-analyze`로 본 원인: `ldconfig.service`
+1.5 s(archiso 오버레이에서는 `ConditionNeedsUpdate`가 늘 참; 캐시는 이미지에 이미 있음), `systemd-tmpfiles-setup-dev-early`
+2.4 s와 `dev-loop0` 3.0 s(xz로 묶인 이미지에서 처음 읽는 파일들), `systemd-nsresourced` 2.2 s, `systemd-homed`.
+
+| 이미지 | 커널 → 복구 메뉴 (ms) | 크기 |
+|---|---|---|
+| A2: xz + BCJ (지금) | 7469 / 7578 / 7514 / 7573 / 7604 → **7573** | 333 MB |
+| M: + 유닛 마스크 | 4310 / 4166 / 4301 → **4301** | 333 MB |
+| Z: + zstd -19 (채택) | 3366 / 3283 / 3341 → **3341** | 347 MB (+4 %) |
+
+바꾼 것: `recovery/build-recovery.sh`에서 `ldconfig.service`, `systemd-homed(-activate)`, `systemd-userdbd`(서비스·소켓),
+`systemd-nsresourced`(서비스·소켓)를 마스크(메인 이미지는 ldconfig를 이미 마스크함), `recovery/profile/profiledef.sh`를
+`-comp zstd -Xcompression-level 19 -b 1M`로. 복구 도구(pacman, grub-install, mkinitcpio, sysfiles)도 모두 이 이미지에서
+읽히므로 메뉴 뒤의 작업에도 같은 방향입니다(따로 재지 않음). **ISO 빌드가 있어야 PC에 도달**합니다(이 라운드는 빌드 없음;
+VM에서는 같은 내용으로 다시 묶은 이미지로 확인, 메뉴까지 뜨는 것만 확인).
+
+재고 바꾸지 않은 것: 시작 복구(`delay-deploy boot`)의 대부분은 initramfs 4개 다시 만들기(설치와 같은 20 s)이고, 복구는
+모두 다시 만드는 것이 맞아 그대로 두었습니다. 시스템 파일 검사는 이미 병렬(`pacman -Qkk`, 100개씩, CPU 수만큼)이며
+파일마다 sha256이라 디스크 읽기에 묶입니다.
+
+### 14.5 유휴
+
+로그인 후 60–90 s, 스냅숏에 프로세스를 만들지 않는 측정(ananicy-cpp가 새 프로세스마다 깨어나므로 측정 자체가 값을 바꿈):
+전체 166 문맥 전환/s, 0.10 % CPU. 상위는 vmtoolsd(VM 전용), powerdevil, ananicy-cpp(10 /s, 업스트림), rcu/kworker.
+DelayOS 쪽 상주 프로세스는 `delay-greeter-watch` 하나였습니다.
+
+**`delay-greeter-watch`**: 세션이 떠 있는 동안(거의 언제나)은 5 s마다 깨는 대신 logind의 `SessionRemoved` 신호를 기다립니다
+(`busctl monitor`, 버스가 그 신호만 넘겨줌; 감시를 시작한 뒤 처음 보므로 놓치는 신호가 없음). 로그인 화면 상태는 예전처럼
+5 s 확인(그리터 하나가 죽어도 세션이 남을 수 있어 신호만 믿지 않음), busctl이 없거나 끝나면 예전 방식. 결과: 90 s 동안
+스크립트 0회, busctl 0회 깨어남(전: 5 s마다), busctl PSS 1.0 MB. 세션을 통째로 끝내기(`loginctl terminate-session`) → 12 s
+뒤 SDDM 다시 시작, 자동 로그인 세션이 다시 뜸(D-15의 재시험과 같은 결과).
+
+### 14.6 로그인 경로의 도우미
+
+로그인마다 뜨는 DelayOS 자동 시작 항목(따뜻할 때 5회 중앙값): 자동 설치 진행 화면 18 ms(Python이 떠서 커널 옵션만 보고
+끝남), `delay-winboot --session-start` 26 ms(첫 회 0.8 s), `delay-steam-compat` 15 ms(Proton이 설치되어 있으면),
+`delay-perfmode login` 6 ms.
+
+바꾼 것: `org.delayos.AutoInstall.desktop`은 셸이 `/proc/cmdline`을 읽어 `delay.autoinstall=1`일 때만 Python을 띄움(19 → 1.2 ms),
+`org.delayos.SnapshotBoot.desktop`은 `grep` 대신 `case`(2.2 → 1.2 ms). 새 설치의 로그인에서 자동 설치 화면의 Python이 뜨지 않는 것을 확인. winboot·steam-compat는 앱 쪽 코드(넘김, 아래).
+
+### 14.7 Minimal ↔ Full (`delay-edition`)
+
+목록의 패키지마다 `pacman -Qq`(로컬 DB 전체를 읽음, 40 ms)와, "추천 구성 다시 설치"에서는 `pacman -Si`(모든 동기화 DB를 읽음,
+170 ms)를 따로 불렀습니다. 바꾼 것: 설치 여부는 목록 전체를 `pacman -T` 한 번(provides까지 `pacman -Qq`와 같은 답; `-T`가
+실패하면 예전처럼 하나씩), 저장소 여부는 `pacman -Slq` 한 번(`-Si`는 provides를 보지 않으므로 같은 답), Minimal 적용에서
+`screen`이 이미 계산한 전체 목록의 `-Rs --print` 결과를 다시 계산하지 않음. 확인: `check` 출력 바이트 단위 동일, 섞인 목록
+(설치됨, provides로만 있는 `sh`, 저장소에만 있는 것, 없는 이름, AUR)에서 restore의 분류 동일.
+
+| | 전 | 후 |
+|---|---|---|
+| `delay-edition check` (Minimal 설치 때의 검사와 같은 일) | 1141 / 1157 / 1170 ms | 351 / 367 / 353 ms |
+| restore의 분류, 이름 6개 | 559–572 ms | 304–351 ms |
+| restore의 분류, 이름 180개 | 33 352 ms | 347 ms |
+
+### 14.8 업데이트 훅 (재기만 함)
+
+DelayOS 훅은 모두 좁은 트리거(패키지 이름 또는 경로)라 관계없는 트랜잭션에서는 돌지 않습니다. 돌 때의 비용(3회, ms):
+`delay-cache-build` 700–910(앱/셸 업데이트 때만), `delay-grub-ko setup --migrate` 7(메뉴가 예전 것일 때만 grub-mkconfig,
+첫 회 1533), `delay-winsetup sb-kernel` 63–98(커널 업데이트 때만), `delay-wine-fonts` 7, plymouth 테마 7, 나머지 1–2.
+참고: `grub-mkconfig` 790–820, `systemctl daemon-reload` 250, snapper 스냅숏 생성+삭제 31–76. 바꿀 것 없음.
+
+### 14.9 확인하지 못한 것 / 실기기에서
+
+- 복구 이미지 변경(zstd, 마스크)은 ISO 빌드가 있어야 PC에 들어갑니다. VM에서는 같은 내용으로 다시 묶은 이미지로 메뉴가
+  뜨는 것까지만 확인했고, 메뉴의 각 기능(시작 복구, 시스템 파일 검사, 초기화)을 새 이미지로 돌려 보지는 않았습니다.
+- 부팅 수치는 실제 GPU 경로를 흉내 낸 VM 값입니다. 실제 PC의 NetworkManager·hostnamed 기동 시간, 큰 RAM의 zram swapon 시간은
+  재지 않았습니다.
+- 설치의 이득은 온라인 설치에서만이며, 크기는 그날 저장소의 업데이트(커널·펌웨어가 있는지)와 Proton 내려받기 속도에 따라
+  달라집니다. Minimal 오프라인 설치(136 s)는 다시 재지 않았습니다(`delay-edition`의 검사 시간만, 14.7).
+- 넘김(앱 쪽): `delay-winboot --session-start`(로그인마다 Python 26 ms, Windows가 없어도 메뉴 동기화), `delay-steam-compat`
+  (Proton이 설치된 PC에서 로그인마다 15 ms).
+
 ## 추가 수정: 설치 직후 점검 (ISO 스모크 테스트에서 넘어온 것)
 
 공개 ISO `delayos-2026.11.30`로 새로 설치한 VM(Calamares 기본값, 디스크 지움)에서 확인했습니다.

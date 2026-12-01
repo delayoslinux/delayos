@@ -1,12 +1,17 @@
-#!/usr/bin/env bash
-# Runs once as root on every boot of the live ISO and on the first boot of an
-# installed system (delay-firstboot.service). Idempotent.
+#!/bin/bash
+# Runs as root on every boot (delay-firstboot.service, before the login screen): the live session's
+# user on the ISO, the low-memory checks below, and once the first-boot setup at the end. Idempotent.
+# The part that runs at every boot starts no process (bash builtins only, /bin/bash directly rather
+# than through env): it sits in front of the login screen, and with a cold disk cache each grep/awk/sed
+# was a program to load from disk (docs/system-optimization.md, chapter 14).
 set -u
 STAMP=/var/lib/delay/firstboot.done
-mkdir -p /var/lib/delay
+[[ -d /var/lib/delay ]] || mkdir -p /var/lib/delay
+read -r CMDLINE < /proc/cmdline
+LIVE=0; [[ " $CMDLINE " == *" archisobasedir="* ]] && LIVE=1
 
 # ---- Live session user (only on the ISO) ----
-if grep -q archisobasedir /proc/cmdline && ! id live >/dev/null 2>&1; then
+if (( LIVE )) && ! id live >/dev/null 2>&1; then
   useradd -m -G wheel,video,audio,input,gamemode,docker -s /bin/bash live
   passwd -d live
   echo 'live ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/10-live
@@ -32,7 +37,8 @@ fi
 # rounded-corner shader. The shell itself (DelayShell.ShellBus) builds popups only on demand
 # there. Adding RAM later puts the effects back at the next boot. A user's own choice in
 # ~/.config/kwinrc always wins over these system defaults.
-mem_kb=$(awk '/MemTotal/ {print $2}' /proc/meminfo)
+mem_kb=0
+while read -r k v _; do [[ $k == MemTotal: ]] && { mem_kb=$v; break; }; done < /proc/meminfo
 LOWMARK=/var/lib/delay/lowmem
 low_effects() { # $1 = true|false
   local e
@@ -50,7 +56,7 @@ fi
 # (docs/compatibility.md) At 1 GB the kernel killed unsquashfs during the copy (default caches: a
 # quarter of the RAM) and the installation failed; the wrapper caps them. Live overlay only, so
 # nothing of this reaches an installed system.
-if grep -q archisobasedir /proc/cmdline && (( mem_kb < 2200000 )) \
+if (( LIVE && mem_kb < 2200000 )) \
    && [[ -f /usr/lib/delayos/unsquashfs-lowmem && ! -e /usr/bin/unsquashfs.delay-real ]]; then
   mv /usr/bin/unsquashfs /usr/bin/unsquashfs.delay-real \
     && install -m755 /usr/lib/delayos/unsquashfs-lowmem /usr/bin/unsquashfs
@@ -119,7 +125,12 @@ if lspci | grep -qi 'vga.*nvidia\|3d.*nvidia'; then
 fi
 
 # ---- Flathub for the app store (Discover) ----
-flatpak remote-add --if-not-exists --system flathub https://dl.flathub.org/repo/flathub.flatpakrepo 2>/dev/null
+# The flatpak package brings it as a static remote (remotes.d, docs/bughunt/area-d.md D12). Only without
+# that file is it added from the network: "remote-add" downloads the .flatpakrepo file first, in front of
+# the first login screen (and of every start of the live medium), and offline it only failed.
+if [[ ! -e /usr/share/flatpak/remotes.d/flathub.flatpakrepo && ! -e /etc/flatpak/remotes.d/flathub.flatpakrepo ]]; then
+  flatpak remote-add --if-not-exists --system flathub https://dl.flathub.org/repo/flathub.flatpakrepo 2>/dev/null
+fi
 # Korean system: Flatpak apps download the Korean (and English) locale data (Locale extensions).
 # Same as: pkexec /usr/lib/delayos/delay-sys-helper flatpak-lang
 flatpak config --system --set languages "ko;en" 2>/dev/null

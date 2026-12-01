@@ -2,7 +2,8 @@
 Type=Application
 Name=DelayOS 자동 설치
 Comment=DelayOS 설치 도우미가 준비한 자동 설치의 진행 화면 (delay.autoinstall=1로 시작했을 때만)
-Exec=/usr/bin/python3 /usr/lib/delayos/autoinstall/delay-autoinstall-ui
+# at every login: decided by the shell, without starting Python (18 ms per login, docs/system-optimization.md ch. 14)
+Exec=sh -c 'read -r c </proc/cmdline; case " $c " in *" delay.autoinstall=1 "*) exec /usr/bin/python3 /usr/lib/delayos/autoinstall/delay-autoinstall-ui ;; esac'
 NoDisplay=true
 X-KDE-autostart-phase=2
 OnlyShowIn=KDE;

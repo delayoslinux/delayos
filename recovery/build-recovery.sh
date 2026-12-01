@@ -97,6 +97,14 @@ for u in systemd-networkd.service systemd-networkd.socket systemd-resolved.servi
          systemd-networkd-wait-online.service systemd-firstboot.service man-db.timer shadow.timer archlinux-keyring-wkd-sync.timer; do
   ln -sf /dev/null "$S/$u"
 done
+# Start of the recovery environment (docs/system-optimization.md, chapter 14): ldconfig.service rebuilt
+# ld.so.cache from every library of the image at every start (ConditionNeedsUpdate is always true on an
+# archiso overlay; the cache is already in the image), and systemd-homed, -userdbd and -nsresourced
+# serve home directories, user records and namespaces that nothing in it uses.
+for u in ldconfig.service systemd-homed.service systemd-homed-activate.service systemd-userdbd.service \
+         systemd-userdbd.socket systemd-nsresourced.service systemd-nsresourced.socket; do
+  ln -sf /dev/null "$S/$u"
+done
 
 # Clock epoch = the real time of the build, never SOURCE_DATE_EPOCH (build.sh has the reason): the recovery
 # environment has no time synchronisation, so a date in the future would stay for the whole session

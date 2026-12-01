@@ -1,0 +1,20 @@
+# DelayOS (docs/system-optimization.md, chapter 14): the zram swap of /usr/lib/systemd/zram-generator.conf,
+# as zram-generator writes it, minus "Before=swap.target". sysinit.target waits for swap.target, and with it
+# every service of the boot waited for the swap to be made and switched on (zram-setup + swapon: about
+# 0.1 s in a 6 GB VM, longer with more RAM). The swap still comes up at the same moment, next to the
+# rest of the boot. Pulled in by the generator's swap.target.wants link as before: without a zram0 in the
+# configuration (zram-size = 0, another fs-type) nothing starts it. This file only takes the place of
+# /run/systemd/generator/dev-zram0.swap (/etc wins); delete it to get the generator's unit back.
+[Unit]
+Description=Compressed Swap on /dev/zram0
+Documentation=man:zram-generator(8) man:zram-generator.conf(5)
+DefaultDependencies=no
+Requires=systemd-zram-setup@zram0.service
+After=systemd-zram-setup@zram0.service
+Conflicts=umount.target
+Before=umount.target
+
+[Swap]
+What=/dev/zram0
+Priority=100
+Options=discard

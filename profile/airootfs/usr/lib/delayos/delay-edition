@@ -33,6 +33,20 @@ list_remove() { sed -e 's/\r$//' -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' -
 list_keep()   { sed -e 's/\r$//' -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^!/!d' -e 's/^!//' "$LIST" 2>/dev/null; }
 
 installed() { pacman -Qq "$1" >/dev/null 2>&1; }
+# The names of $@ that are installed (also through a "provides", as pacman -Qq NAME answers), in INST:
+# one pacman -T for the whole list instead of one pacman per name (each reads the whole local
+# database: about 40 ms, so a list of 150 names took 6 s; docs/system-optimization.md, chapter 14).
+declare -A INST=()
+installed_set() {
+  local n out rc; declare -A miss=(); INST=()
+  (( $# )) || return 0
+  out=$(pacman -T "$@" 2>/dev/null); rc=$?
+  if (( rc != 0 && rc != 127 )); then     # pacman -T itself failed: ask name by name, as before
+    for n; do installed "$n" && INST[$n]=1; done; return 0
+  fi
+  while read -r n; do [[ -n $n ]] && miss[$n]=1; done <<< "$out"
+  for n; do [[ -n ${miss[$n]:-} ]] || INST[$n]=1; done
+}
 
 # what "pacman -Rns <names>" would remove (-n and --print cannot be combined; the set is the same), one name per line (empty when pacman refuses)
 would_remove() { pacman -Rs --print --print-format '%n' "$@" 2>/dev/null; }
@@ -56,10 +70,11 @@ write_mode() { # $1 = value or "" (drop the line)
 screen() {
   local keep=() want=() n out k bad ok
   mapfile -t keep < <(list_keep)
-  while read -r n; do
-    installed "$n" && want+=("$n")
-  done < <(list_remove)
-  SCREENED=()
+  local names=()
+  mapfile -t names < <(list_remove)
+  installed_set "${names[@]}"
+  for n in "${names[@]}"; do [[ -n ${INST[$n]:-} ]] && want+=("$n"); done
+  SCREENED=() SCREEN_OUT=""
   (( ${#want[@]} )) || return 0
   # the whole list at once first: packages of the list that need each other (waydroid and
   # waydroid-script-git) can only go together
@@ -67,7 +82,7 @@ screen() {
   ok=1
   [[ -n $out ]] || ok=0
   for k in "${keep[@]}"; do grep -qxF "$k" <<< "$out" && ok=0; done
-  if (( ok )); then SCREENED=("${want[@]}"); return 0; fi
+  if (( ok )); then SCREENED=("${want[@]}") SCREEN_OUT=$out; return 0; fi
   # otherwise one by one: what cannot go, or would take a protected package along, stays
   for n in "${want[@]}"; do
     out=$(would_remove "$n") || out=""
@@ -107,10 +122,12 @@ cmd_apply() {
   # the protected packages become explicit ones: a removal with -s (the dependencies that nothing else
   # needs) can then never take them, whatever else is removed
   mapfile -t keep < <(list_keep)
-  for k in "${keep[@]}"; do installed "$k" && pacman -D --asexplicit "$k" >> "$LOG" 2>&1; done
+  installed_set "${keep[@]}"
+  for k in "${keep[@]}"; do [[ -n ${INST[$k]:-} ]] && pacman -D --asexplicit "$k" >> "$LOG" 2>&1; done
   screen
   if (( ${#SCREENED[@]} )); then
-    out=$(would_remove "${SCREENED[@]}")
+    # the whole list went through screen in one piece: its answer is this one
+    out=${SCREEN_OUT:-$(would_remove "${SCREENED[@]}")}
     mapfile -t keep < <(list_keep)
     for k in "${keep[@]}"; do
       if grep -qxF "$k" <<< "$out"; then
@@ -161,10 +178,16 @@ cmd_restore() {
     list_remove
     [[ -s $MEDIUM_LIST ]] && sed -e 's/\r$//' -e 's/#.*//' -e '/^[[:space:]]*$/d' "$MEDIUM_LIST" | awk '$2 != "nvidia" { print $1 }'
   } | sort -u > "$wantf"
-  while read -r n; do
-    installed "$n" && continue
-    if pacman -Si "$n" >/dev/null 2>&1; then want+=("$n"); else skipped+=("$n"); fi
-  done < "$wantf"
+  # one pacman -T and one list of the repositories instead of pacman -Qq and pacman -Si per name
+  # (-Si reads every sync database: about 170 ms a name, half a minute for the list)
+  local all=() n2; declare -A repo=()
+  mapfile -t all < "$wantf"
+  installed_set "${all[@]}"
+  while read -r n2; do repo[$n2]=1; done < <(pacman -Slq 2>/dev/null)
+  for n in "${all[@]}"; do
+    [[ -n $n && -z ${INST[$n]:-} ]] || continue
+    if [[ -n ${repo[$n]:-} ]]; then want+=("$n"); else skipped+=("$n"); fi
+  done
   rm -f "$wantf"
   (( ${#skipped[@]} )) && echo ":: 저장소에 없어 건너뜀: ${skipped[*]}"
   if (( ${#want[@]} )); then

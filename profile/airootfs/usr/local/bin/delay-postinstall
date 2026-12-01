@@ -22,12 +22,44 @@ cp /tmp/delay-boot/*-ucode.img /boot/ 2>/dev/null || true
 
 # Removing packages below (calamares, mkinitcpio-archiso, unused GPU drivers) would rebuild all four
 # initramfs images each time (90-mkinitcpio-install.hook, about 30 to 60 s per run). Calamares builds
-# them once after this script (initcpio module), so the hook is switched off until the package
-# upgrade of delay-cpu-opt, which may bring a new kernel and needs the hook to copy it to /boot.
+# them once after this script (initcpio module; delay-deploy: "boot" step), so for the whole script the
+# hook only does its other job: it copies a new or upgraded kernel to /boot and writes the preset of a
+# new kernel package. Its image build is skipped (mkinitcpio is a no-op in its PATH). Before, the hook
+# came back on for the package upgrade of delay-cpu-opt, and every installation that found a newer
+# kernel, firmware or systemd built the images twice: 20 s for one linux-lts upgrade, measured
+# (docs/system-optimization.md, chapter 14), the first time without Calamares' HOOKS.
 MKINITCPIO_HOOK_OFF=/etc/pacman.d/hooks/90-mkinitcpio-install.hook
-initcpio_hook_off() { mkdir -p /etc/pacman.d/hooks; [[ -e $MKINITCPIO_HOOK_OFF || -L $MKINITCPIO_HOOK_OFF ]] || ln -s /dev/null "$MKINITCPIO_HOOK_OFF"; }
-initcpio_hook_on()  { [[ -L $MKINITCPIO_HOOK_OFF && $(readlink "$MKINITCPIO_HOOK_OFF") == /dev/null ]] && rm -f "$MKINITCPIO_HOOK_OFF"; return 0; }
-trap initcpio_hook_on EXIT
+INITCPIO_LATER=/var/lib/delay/initcpio-later
+initcpio_hook_off() {
+  local pkg=/usr/share/libalpm/hooks/90-mkinitcpio-install.hook
+  mkdir -p /etc/pacman.d/hooks "$INITCPIO_LATER"
+  [[ -e $MKINITCPIO_HOOK_OFF || -L $MKINITCPIO_HOOK_OFF ]] && return 0   # an own override of the PC: left alone
+  printf '#!/bin/sh\n# delay-postinstall: the installer builds every image afterwards\nexit 0\n' > "$INITCPIO_LATER/mkinitcpio"
+  chmod 755 "$INITCPIO_LATER/mkinitcpio"
+  if [[ -f $pkg ]] && grep -q '^Exec = /usr/share/libalpm/scripts/mkinitcpio install' "$pkg"; then
+    sed -e '1i # delay-postinstall (removed at its end): copy kernels to /boot, no image build' \
+        -e "s|^Exec = /usr/share/libalpm/scripts/mkinitcpio install|Exec = /usr/bin/env PATH=$INITCPIO_LATER:/usr/bin /usr/share/libalpm/scripts/mkinitcpio install|" \
+        "$pkg" > "$MKINITCPIO_HOOK_OFF"
+  else
+    ln -s /dev/null "$MKINITCPIO_HOOK_OFF"     # unknown hook layout: off, as before
+  fi
+}
+initcpio_hook_on() {
+  if [[ -L $MKINITCPIO_HOOK_OFF && $(readlink "$MKINITCPIO_HOOK_OFF") == /dev/null ]] \
+     || { [[ -f $MKINITCPIO_HOOK_OFF ]] && grep -q '^# delay-postinstall (removed at its end)' "$MKINITCPIO_HOOK_OFF"; }; then
+    rm -f "$MKINITCPIO_HOOK_OFF"
+  fi
+  rm -rf "$INITCPIO_LATER"
+  return 0
+}
+prefetch_pid=""
+pi_exit() {
+  # a download still running in the background (the script stopped early) must not keep the new
+  # system busy when the installer unmounts it
+  [[ -n $prefetch_pid ]] && { kill "$prefetch_pid" 2>/dev/null; wait "$prefetch_pid" 2>/dev/null; rm -rf "${PREFETCH_DIR:-/nonexistent}"; }
+  initcpio_hook_on
+}
+trap pi_exit EXIT
 initcpio_hook_off
 
 # Remove live-only bits
@@ -222,6 +254,48 @@ systemctl enable thermald 2>/dev/null || true
 systemctl disable earlyoom 2>/dev/null || true   # systemd-oomd is used instead
 rm -f /var/lib/delay/firstboot.done
 
+# ---- pacman: Steam and the 32-bit drivers come from multilib (commented out in the stock pacman.conf) ----
+if ! grep -q '^\[multilib\]' /etc/pacman.conf; then
+  sed -i '/^#\[multilib\]/,/^#Include/ s/^#//' /etc/pacman.conf
+fi
+# 10 downloads at a time instead of pacman's 5: an update is mostly many small packages, where
+# each connection spends more time on its start than on the transfer (the image is built with 10)
+if grep -q '^#\?ParallelDownloads' /etc/pacman.conf; then
+  sed -i 's/^#\?ParallelDownloads.*/ParallelDownloads = 10/' /etc/pacman.conf
+else
+  sed -i '0,/^\[options\]/s//[options]\nParallelDownloads = 10/' /etc/pacman.conf
+fi
+
+# ---- DelayOS package repository (docs/packaging.md) ----
+# [delayos] goes above the Arch repositories: linux-delayos, the delayos-* packages (shell, apps,
+# settings, branding) and proton-delayos are updated from it with every pacman -Syu. The key comes
+# from the delayos-keyring package (populated above); without it nothing is written.
+/usr/local/bin/delay-cpu-opt repo-setup || true
+
+# ---- CPU-optimized packages (docs/gaming-performance.md) ----
+# On a CPU with x86-64-v3 / v4 / Zen 4-5 the DelayOS repository built for that level is enabled
+# ([delayos-v3] / -v4 / -znver4) and the system is upgraded to those builds. Without a network (or when
+# anything fails) nothing is changed here and delay-cpu-opt.service does it on the first boot that
+# has a network. Opt out: boot the installer with delayos.cpuopt=off (or DELAYOS_CPUOPT=off).
+# DELAYOS_CPUOPT_KERNEL=1 / delayos.cpuopt=kernel also installs the CPU-matched kernel.
+# delayos.cpuopt.source=cachyos (or DELAYOS_CPUOPT_SOURCE=cachyos) uses the CachyOS repositories instead.
+cpuopt="${DELAYOS_CPUOPT:-auto}"
+for w in $(cat /proc/cmdline 2>/dev/null); do
+  case "$w" in
+    delayos.cpuopt=*) cpuopt="${w#delayos.cpuopt=}" ;;
+    delayos.cpuopt.source=*) export DELAYOS_CPUOPT_SOURCE="${w#delayos.cpuopt.source=}" ;;
+  esac
+done
+
+# Proton DelayOS (the largest download of "delay-cpu-opt enable" below, about 20 s) comes down in the
+# background while the medium's packages are installed: own package database copy and lock, nothing
+# installed (delay-cpu-opt prefetch). The pacman.conf edits above are done before it starts.
+PREFETCH_DIR=/var/cache/pacman/delay-prefetch
+case "$cpuopt" in
+  off|0|no) ;;
+  *) /usr/local/bin/delay-cpu-opt prefetch "$PREFETCH_DIR" & prefetch_pid=$! ;;
+esac
+
 # ---- Apps that ride on the install medium as packages (profile/packages-medium.x86_64) ----
 # Wine, Lutris, Bottles, LibreOffice, GIMP ... are not in the live image (it has to stay under 4 GiB,
 # docs/secure-boot.md): the installer bound the medium's package folder to /run/delayos-medium/pkgs
@@ -300,43 +374,18 @@ print("delay-postinstall diet: %d files (%.0f MiB) and %d empty folders removed"
 DIET_PY
 fi
 
-# ---- pacman: Steam and the 32-bit drivers come from multilib (commented out in the stock pacman.conf) ----
-if ! grep -q '^\[multilib\]' /etc/pacman.conf; then
-  sed -i '/^#\[multilib\]/,/^#Include/ s/^#//' /etc/pacman.conf
-fi
-# 10 downloads at a time instead of pacman's 5: an update is mostly many small packages, where
-# each connection spends more time on its start than on the transfer (the image is built with 10)
-if grep -q '^#\?ParallelDownloads' /etc/pacman.conf; then
-  sed -i 's/^#\?ParallelDownloads.*/ParallelDownloads = 10/' /etc/pacman.conf
-else
-  sed -i '0,/^\[options\]/s//[options]\nParallelDownloads = 10/' /etc/pacman.conf
-fi
-
-# ---- DelayOS package repository (docs/packaging.md) ----
-# [delayos] goes above the Arch repositories: linux-delayos, the delayos-* packages (shell, apps,
-# settings, branding) and proton-delayos are updated from it with every pacman -Syu. The key comes
-# from the delayos-keyring package (populated above); without it nothing is written.
-/usr/local/bin/delay-cpu-opt repo-setup || true
-
 # ---- Graphics drivers that match this PC (the image carries every vendor's) ----
 /usr/local/bin/delay-gpu-setup --install-time --quiet || true
 
-initcpio_hook_on   # from here on a kernel upgrade must reach /boot
-
-# ---- CPU-optimized packages (docs/gaming-performance.md) ----
-# On a CPU with x86-64-v3 / v4 / Zen 4-5 the DelayOS repository built for that level is enabled
-# ([delayos-v3] / -v4 / -znver4) and the system is upgraded to those builds. Without a network (or when
-# anything fails) nothing is changed here and delay-cpu-opt.service does it on the first boot that
-# has a network. Opt out: boot the installer with delayos.cpuopt=off (or DELAYOS_CPUOPT=off).
-# DELAYOS_CPUOPT_KERNEL=1 / delayos.cpuopt=kernel also installs the CPU-matched kernel.
-# delayos.cpuopt.source=cachyos (or DELAYOS_CPUOPT_SOURCE=cachyos) uses the CachyOS repositories instead.
-cpuopt="${DELAYOS_CPUOPT:-auto}"
-for w in $(cat /proc/cmdline 2>/dev/null); do
-  case "$w" in
-    delayos.cpuopt=*) cpuopt="${w#delayos.cpuopt=}" ;;
-    delayos.cpuopt.source=*) export DELAYOS_CPUOPT_SOURCE="${w#delayos.cpuopt.source=}" ;;
-  esac
-done
+# the Proton download started above: wait for it and hand the files to pacman's cache
+if [[ -n $prefetch_pid ]]; then
+  wait "$prefetch_pid" || true
+  prefetch_pid=""
+  for p in "$PREFETCH_DIR"/*.pkg.tar.*; do     # complete files only (pacman checks them when installing)
+    [[ -f $p && $p != *.part ]] && { mv -n "$p" /var/cache/pacman/pkg/ 2>/dev/null || true; }
+  done
+  rm -rf "$PREFETCH_DIR"
+fi
 case "$cpuopt" in
   off|0|no) ;;
   *)
