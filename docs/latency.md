@@ -398,3 +398,22 @@ Android 앱 296 / 640, 터미널 146 / 500, 작업 관리자 차가움 648, 계�
 
 느려진 앱은 없습니다(첫 "전" 회차가 가장 느린 것은 교체 직후 VM의 데워짐). 이 VM(`t12sb`)은 `areab`보다 앱 시작이 100 ms
 가량 빨라 위의 앞선 표와는 같은 줄 안에서만 비교합니다. 셸(시작 메뉴 키 입력)은 round3-polish.md §5.
+
+## 2026-12-02: 디스플레이 주사율·해상도, 게임 네트워크, 오디오 지연
+
+### 디스플레이 (설정 › 시스템 › 디스플레이, `sb/display.py`)
+- **해상도를 바꾸면 60 Hz로 떨어지던 버그**: 해상도 목록이 크기마다 kscreen-doctor가 처음 준 모드(대개 60 Hz)를 썼고, 그 주사율로 모드를 바꿨음. 이제 현재 주사율을 넘기고, 새 크기에서 가장 가까운 주사율(없으면 가장 높은 것)을 모드 id로 고름. 주사율 변경도 `WxH@R` 대신 모드 id(`set_rate`): 59.94와 60이 같은 이름으로 섞이지 않음.
+- **모든 해상도**: 16:9·16:10·4:3·5:4·21:9·32:9의 흔한 해상도를 모니터의 최대 크기까지 목록에 넣음. 모니터가 직접 주지 않는 크기는 "(사용자 지정)"으로 보이고, 고르면 KWin 사용자 지정 모드(`kscreen-doctor addCustomMode`, CVT reduced blanking, 지금 주사율 그대로)로 추가됨. 예: 240 Hz 모니터에서 1440 × 1080 240 Hz.
+- **안전장치**: 바꾼 뒤 "이 디스플레이 설정을 유지할까요?" 15초 카운트다운. 답이 없으면 이전 모드로. 화면이 검게 나와 아무것도 못 눌러도, 설정 창이 닫혀도 백엔드 타이머(20초)가 되돌림.
+
+### 게임 네트워크
+- 유선 NIC: 전원 연결 중(데스크톱은 항상) EEE와 PCIe ASPM L1 끔 (`delay-net-latency`, `62-delay-net-latency.rules`). 예전에는 게이밍 모드 중에만 EEE를 껐고 ASPM은 그대로였음 (r8125/I225/I226 핑 튐의 흔한 원인). 배터리로 가면 이 스크립트가 끈 것만 되돌림.
+- 게이밍 모드 중: 소켓 busy polling (`net.core.busy_poll`/`busy_read` = 50 µs), Wi-Fi 절전 끔(배터리여도). 끝나면 원래 값.
+- Wi-Fi 드라이버: iwlmvm `power_scheme=1`, MediaTek mt7921e/mt7925e와 Realtek rtw88/rtw89 PCIe ASPM 끔 (`modprobe.d/delay.conf`).
+- `net.ipv4.tcp_notsent_lowat = 131072`: TCP 게임·음성이 큰 업로드 뒤에 줄 서지 않음.
+
+### 오디오
+- PipeWire 기본 주기 1024 → 256 샘플 (48 kHz에서 21 → 5.3 ms), 최대 8192 → 2048 (`usr/share/pipewire/pipewire.conf.d/50-delayos-lowlatency.conf`), 48 kHz 고정.
+- pipewire-pulse (Proton/Wine 게임, Discord, Steam): 기본 요청 크기 20 ms → 5.3 ms.
+- WirePlumber: 출력 장치를 5초 무음 뒤 잠재우지 않음 (첫 소리가 늦거나 잘리던 것). 마이크는 그대로 닫힘.
+- 지지직거리는 PC: `pw-metadata -n settings 0 clock.force-quantum 512` (즉시), 또는 `~/.config/pipewire/pipewire.conf.d/`에서 `default.clock.quantum`을 512로.

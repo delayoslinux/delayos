@@ -51,8 +51,48 @@ SPage {
             pg.loadOutputs(function() {
                 dd.sync()
                 if (!r || r.error || r.ok !== true) win.toast(failText, "g:cross")
+                else if (r.token) pg.askKeep(r)
             })
         })
+    }
+    // a new mode (resolution or refresh rate): "keep?" with a countdown. The backend puts the old mode back by
+    // itself after 15 s unless it is kept (also when the screen stays black and nothing here can be clicked).
+    property var keep: null
+    property int keepLeft: 0
+    property string keepOut: ""
+    function askKeep(r) { pg.keep = r; pg.keepOut = pg.o ? pg.o.name : ""; pg.keepLeft = 15; keepTimer.restart(); keepDialog.open() }
+    function keepNow() {
+        keepTimer.stop(); keepDialog.close()
+        if (pg.keep) win.call("sb.display.confirm_mode", [pg.keep.token], function() {})
+        pg.keep = null
+    }
+    function revertNow() {
+        keepTimer.stop(); keepDialog.close()
+        var k = pg.keep; pg.keep = null
+        if (!k) return
+        win.call("sb.display.confirm_mode", [k.token], function() {
+            win.call("sb.display.revert_mode", [pg.keepOut, k.old], function() { pg.loadOutputs(function() { modeDd.sync(); rateDd.sync() }) })
+        })
+    }
+    Timer {
+        id: keepTimer; interval: 1000; repeat: true
+        onTriggered: {
+            pg.keepLeft--
+            // no answer: back to the old mode from here (the backend's own timer is only the fallback for a
+            // closed Settings window)
+            if (pg.keepLeft <= 0) pg.revertNow()
+        }
+    }
+    SDialog {
+        id: keepDialog
+        parent: pg
+        title: "이 디스플레이 설정을 유지할까요?"
+        text: pg.keepLeft + "초 후 이전 디스플레이 설정으로 돌아갑니다."
+        acceptText: "변경 내용 유지"
+        rejectText: "되돌리기"
+        cardWidth: 420
+        onAccepted: pg.keepNow()
+        onRejected: pg.revertNow()
     }
 
     // monitor picker
@@ -112,13 +152,15 @@ SPage {
         SDropdown {
             id: modeDd
             implicitWidth: 180
-            model: pg.o ? pg.o.modes.map(function(m, i) { return m.label + (i === 0 ? " (권장)" : "") }) : []
+            model: pg.o ? pg.o.modes.map(function(m, i) { return m.label + (i === 0 ? " (권장)" : m.custom ? " (사용자 지정)" : "") }) : []
             currentIndex: {
                 if (!pg.o || !pg.o.current) return 0
                 for (var i = 0; i < pg.o.modes.length; i++) if (pg.o.modes[i].w === pg.o.current.w && pg.o.modes[i].h === pg.o.current.h) return i
                 return 0
             }
-            onActivated: (i) => { var m = pg.o.modes[i]; pg.apply(modeDd, "sb.display.set_mode", [pg.o.name, m.w, m.h, m.r], "해상도를 바꾸지 못했습니다") }
+            // the current refresh rate goes along: the backend keeps it at the new size (nearest one it has; a
+            // size the monitor does not list is made at this rate). It used to send the size's first mode = 60 Hz.
+            onActivated: (i) => { var m = pg.o.modes[i]; pg.apply(modeDd, "sb.display.set_mode", [pg.o.name, m.w, m.h, pg.o.current ? pg.o.current.r : 0], "해상도를 바꾸지 못했습니다") }
         }
     }
     SRow {
@@ -138,7 +180,7 @@ SPage {
             id: rateDd
             model: pg.o ? pg.o.rates.map(function(r) { return r + "Hz" }) : []
             currentIndex: pg.o && pg.o.current ? Math.max(0, pg.o.rates.indexOf(Math.round(pg.o.current.r))) : 0
-            onActivated: (i) => pg.apply(rateDd, "sb.display.set_mode", [pg.o.name, pg.o.current.w, pg.o.current.h, pg.o.rates[i]], "새로 고침 빈도를 바꾸지 못했습니다")
+            onActivated: (i) => pg.apply(rateDd, "sb.display.set_rate", [pg.o.name, pg.o.rates[i]], "새로 고침 빈도를 바꾸지 못했습니다")
         }
     }
     SRow {

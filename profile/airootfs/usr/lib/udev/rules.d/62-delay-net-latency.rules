@@ -1,0 +1,4 @@
+# Wired NIC: Energy Efficient Ethernet and PCIe ASPM L1 off on mains power (/usr/lib/delayos/delay-net-latency;
+# the script itself skips Wi-Fi and virtual interfaces).
+ACTION=="add", SUBSYSTEM=="net", ENV{DEVTYPE}!="wlan", TEST=="device", RUN+="/usr/lib/delayos/delay-net-latency %k"
+ACTION=="change", SUBSYSTEM=="power_supply", ENV{POWER_SUPPLY_TYPE}=="Mains", RUN+="/usr/lib/delayos/delay-net-latency"

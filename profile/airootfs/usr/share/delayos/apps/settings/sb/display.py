@@ -1,38 +1,109 @@
 """Display: kscreen-doctor (outputs, modes, scale, rotation), KWin night light, brightness."""
 import json
+import os
 import re
+import subprocess
+import time
 from syskit import sh, out, kread, kwrite, parallel
 
 ROT = {1: "normal", 2: "left", 4: "inverted", 8: "right"}
 
+# Every common resolution (16:9, 16:10, 4:3, 5:4, 21:9, 32:9). A size the monitor does not list itself is offered
+# too, up to the monitor's largest size, and added as a KWin custom mode (CVT reduced blanking) when picked
+# (kscreen-doctor addCustomMode, Plasma 6.4+). The monitor gets the same refresh rate as now, so a 1440 × 1080
+# stretched mode on a 240 Hz screen stays at 240 Hz. A picked mode that the monitor shows as black goes back by itself
+# after REVERT_S seconds unless it is kept (confirm_mode), like Windows' "Keep these display settings?".
+COMMON = [
+    (640, 480), (720, 480), (720, 576), (800, 600), (1024, 576), (1024, 768), (1152, 648), (1152, 864),
+    (1176, 664), (1280, 720), (1280, 768), (1280, 800), (1280, 960), (1280, 1024), (1360, 768), (1366, 768),
+    (1440, 900), (1440, 1080), (1600, 900), (1600, 1024), (1600, 1200), (1680, 1050), (1720, 1080), (1768, 992),
+    (1920, 1080), (1920, 1200), (1920, 1440), (2048, 1152), (2048, 1536), (2160, 1440), (2256, 1504),
+    (2304, 1440), (2560, 1080), (2560, 1440), (2560, 1600), (2560, 1920), (2560, 2048), (2880, 1620),
+    (2880, 1800), (3000, 2000), (3200, 1800), (3440, 1440), (3840, 1080), (3840, 1600), (3840, 2160),
+    (3840, 2400), (4096, 2160), (5120, 1440), (5120, 2160), (5120, 2880), (7680, 2160), (7680, 4320),
+]
+REVERT_S = 20   # the page counts down 15 s and reverts itself; this is the fallback when Settings is gone
+
+
+def _json():
+    rc, o = sh(["kscreen-doctor", "-j"], 10)
+    try:
+        return json.loads(o)
+    except Exception:
+        return None
+
+
+def _out(data, name):
+    for op in (data or {}).get("outputs", []):
+        if op.get("name") == name:
+            return op
+    return None
+
+
+def _size(m):
+    return m["size"]["width"], m["size"]["height"]
+
+
+def _pick(modes, w, h, rate):
+    """the mode of size w×h nearest to `rate` (a tie goes to the faster one); None when the size has none"""
+    c = [m for m in modes if _size(m) == (int(w), int(h))]
+    if not c:
+        return None
+    rate = float(rate or 0)
+    if rate <= 0:
+        return max(c, key=lambda m: m.get("refreshRate", 0))
+    return min(c, key=lambda m: (abs(m.get("refreshRate", 0) - rate), -m.get("refreshRate", 0)))
+
 
 def outputs():
-    rc, o = sh(["kscreen-doctor", "-j"], 10)
-    res = []
-    try:
-        data = json.loads(o)
-    except Exception:
+    data = _json()
+    if data is None:
         return {"outputs": [], "error": "kscreen-doctor"}
+    res = []
     for op in data.get("outputs", []):
         if not op.get("connected", True):
             continue
-        modes = []
-        cur = op.get("currentModeId")
+        allm = op.get("modes", [])
+        cur = str(op.get("currentModeId"))
+        curm = next((m for m in allm if str(m["id"]) == cur), None)
         curmode = None
-        seen = set()
-        for m in op.get("modes", []):
-            w, h = m["size"]["width"], m["size"]["height"]
-            r = round(m.get("refreshRate", 60), 2)
-            item = {"id": m["id"], "w": w, "h": h, "r": r, "label": "%d × %d" % (w, h)}
-            if m["id"] == cur:
-                curmode = item
-            key = (w, h)
-            if key not in seen:
-                seen.add(key)
-                modes.append(item)
-        modes.sort(key=lambda m: -(m["w"] * m["h"]))
-        rates = sorted({round(m.get("refreshRate", 60)) for m in op.get("modes", [])
-                        if curmode and m["size"]["width"] == curmode["w"] and m["size"]["height"] == curmode["h"]}, reverse=True)
+        if curm:
+            w, h = _size(curm)
+            curmode = {"id": curm["id"], "w": w, "h": h, "r": round(curm.get("refreshRate", 60), 2),
+                       "label": "%d × %d" % (w, h)}
+        # One entry per size. It used to be the first mode kscreen-doctor listed for that size, and that is
+        # usually the 60 Hz one: picking a resolution dropped a 144/165/240 Hz screen to 60 Hz. The rate is now
+        # chosen when the size is set (set_mode: the current rate, else the nearest, else the fastest).
+        sizes = {}
+        for m in allm:
+            k = _size(m)
+            if k not in sizes or m.get("refreshRate", 0) > sizes[k].get("refreshRate", 0):
+                sizes[k] = m
+        maxw = max([k[0] for k in sizes] or [0])
+        maxh = max([k[1] for k in sizes] or [0])
+        modes = [{"id": m["id"], "w": k[0], "h": k[1], "r": round(m.get("refreshRate", 60), 2),
+                  "label": "%d × %d" % k, "custom": False} for k, m in sizes.items()]
+        for (w, h) in COMMON:
+            if (w, h) not in sizes and w <= maxw and h <= maxh:
+                modes.append({"id": "", "w": w, "h": h, "r": 0, "label": "%d × %d" % (w, h), "custom": True})
+        modes.sort(key=lambda m: (-(m["w"] * m["h"]), -m["w"]))
+        # the native (preferred) size first, as "권장"
+        pref = str((op.get("preferredModes") or [""])[0]) if isinstance(op.get("preferredModes"), list) else ""
+        prefm = next((m for m in allm if str(m["id"]) == pref), None)
+        if prefm:
+            pk = _size(prefm)
+            modes.sort(key=lambda m: 0 if (m["w"], m["h"]) == pk else 1)
+        rates = []
+        if curmode:
+            seen = set()
+            for m in sorted(allm, key=lambda m: -m.get("refreshRate", 0)):
+                if _size(m) != (curmode["w"], curmode["h"]):
+                    continue
+                r = round(m.get("refreshRate", 60))
+                if r in seen:
+                    continue
+                seen.add(r)
+                rates.append(r)
         res.append({
             "name": op.get("name"), "id": op.get("id"),
             "enabled": op.get("enabled", True),
@@ -46,9 +117,91 @@ def outputs():
     return {"outputs": res}
 
 
-def set_mode(name, w, h, rate):
-    rc, _ = sh(["kscreen-doctor", "output.%s.mode.%dx%d@%d" % (name, int(w), int(h), int(round(float(rate))))], 15)
+def _keep_file(token):
+    return os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "delay-display-keep." + token)
+
+
+def _arm_revert(name, old_id):
+    """puts mode old_id back on `name` after REVERT_S s unless confirm_mode(token) ran; a process of its own, so
+    it also runs when the screen is black and Settings is closed"""
+    token = "%d%d" % (os.getpid(), int(time.time() * 1000))
+    keep = _keep_file(token)
+    script = 'sleep %d; if [ -e "$1" ]; then rm -f "$1"; else kscreen-doctor "output.$2.mode.$3"; fi' % REVERT_S
+    try:
+        subprocess.Popen(["sh", "-c", script, "delay-display-revert", keep, name, str(old_id)],
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True)
+    except Exception:
+        return ""
+    return token
+
+
+def confirm_mode(token):
+    if token and re.fullmatch(r"[0-9]+", str(token)):
+        try:
+            open(_keep_file(str(token)), "w").close()
+        except Exception:
+            return {"ok": False}
+    return {"ok": True}
+
+
+def revert_mode(name, old_id):
+    rc, _ = sh(["kscreen-doctor", "output.%s.mode.%s" % (name, old_id)], 15)
     return {"ok": rc == 0}
+
+
+def set_mode(name, w, h, rate):
+    """size w×h at the rate nearest to `rate` (pass the current rate: a resolution change keeps 144/165/240 Hz).
+    A size the monitor does not list is added as a custom mode first. Returns the mode it was on before and a
+    revert token: the page asks "keep?" and calls confirm_mode, else the old mode comes back after REVERT_S s."""
+    data = _json()
+    op = _out(data, name)
+    if not op:
+        return {"ok": False, "error": "no output"}
+    old = str(op.get("currentModeId"))
+    oldm = next((m for m in op.get("modes", []) if str(m["id"]) == old), None)
+    if not rate and oldm:
+        rate = oldm.get("refreshRate", 0)
+    m = _pick(op.get("modes", []), w, h, rate)
+    custom = False
+    if m is None:
+        mhz = int(round(float(rate or (oldm or {}).get("refreshRate", 60)) * 1000))
+        rc, _ = sh(["kscreen-doctor", "output.%s.addCustomMode.%d.%d.%d.reduced" % (name, int(w), int(h), mhz)], 15)
+        if rc != 0:
+            return {"ok": False, "error": "custom mode"}
+        op = _out(_json(), name)
+        m = _pick((op or {}).get("modes", []), w, h, rate)
+        if m is None:
+            return {"ok": False, "error": "custom mode"}
+        custom = True
+    if str(m["id"]) == old:
+        return {"ok": True, "old": old, "token": ""}
+    rc, _ = sh(["kscreen-doctor", "output.%s.mode.%s" % (name, m["id"])], 15)
+    if rc != 0:
+        return {"ok": False}
+    token = _arm_revert(name, old)
+    return {"ok": True, "old": old, "token": token, "custom": custom,
+            "rate": round(m.get("refreshRate", 0))}
+
+
+def set_rate(name, rate):
+    """same size, another refresh rate (by mode id: "WxH@R" matched 59.94 and 60 alike)"""
+    data = _json()
+    op = _out(data, name)
+    if not op:
+        return {"ok": False}
+    old = str(op.get("currentModeId"))
+    oldm = next((m for m in op.get("modes", []) if str(m["id"]) == old), None)
+    if not oldm:
+        return {"ok": False}
+    w, h = _size(oldm)
+    m = _pick(op.get("modes", []), w, h, rate)
+    if m is None or str(m["id"]) == old:
+        return {"ok": m is not None, "old": old, "token": ""}
+    rc, _ = sh(["kscreen-doctor", "output.%s.mode.%s" % (name, m["id"])], 15)
+    if rc != 0:
+        return {"ok": False}
+    return {"ok": True, "old": old, "token": _arm_revert(name, old)}
 
 
 def set_scale(name, scale):

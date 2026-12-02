@@ -99,6 +99,12 @@ boost_on() {
     remember "$f" high && put "$f" high
   done
 
+  # ---- socket busy polling (docs/latency.md): a game's socket read/poll/epoll spins up to 50 us on the NIC's
+  #      receive queue before it sleeps, so a packet that arrives meanwhile is taken at once instead of after an
+  #      interrupt, a softirq and a wake-up (20 to 60 us, more when the core was in a deep idle state). Costs CPU
+  #      time only while gaming; the old values (0) come back with the rest of $SAVE. ----
+  for f in /proc/sys/net/core/busy_poll /proc/sys/net/core/busy_read; do remember "$f" 50 && put "$f" 50; done
+
   # ---- wired network: no interrupt coalescing, no Energy Efficient Ethernet (docs/latency.md) ----
   # A NIC holds received packets back for up to rx-usecs (typically 20 to 100 us, more with adaptive
   # coalescing) to save interrupts, and EEE adds its wake-up time (about 16 to 30 us at 1 Gb/s) to the
@@ -126,7 +132,16 @@ net_low() { # the network part of boost_on (background job; its own file $RUN/ne
     : > "$RUN/net"
     for d in /sys/class/net/*; do
       n=${d##*/}
-      [[ -e $d/device && ! -e $d/wireless && ! -e $d/phy80211 && $(<"$d/type") == 1 ]] || continue
+      # Wi-Fi: power saving off while gaming, also on battery (delay-wifi-pm leaves it on there). With it on
+      # the card sleeps between beacons and holds incoming packets back for 20 to 200 ms.
+      if [[ -e $d/device && ( -e $d/wireless || -e $d/phy80211 ) ]]; then
+        if command -v iw >/dev/null && [[ $(iw dev "$n" get power_save 2>/dev/null) == *": on"* ]] \
+           && iw dev "$n" set power_save off >/dev/null 2>&1; then
+          printf 'W\t%s\n' "$n" >> "$RUN/net"
+        fi
+        continue
+      fi
+      [[ -e $d/device && $(<"$d/type") == 1 ]] || continue
       c=$(ethtool -c "$n" 2>/dev/null) || c=""
       if [[ -n $c ]]; then
         rxu=""; arx=""
@@ -186,6 +201,7 @@ net_restore() {
         C) if [[ $arx == on || $arx == off ]]; then ethtool -C "$n" adaptive-rx "$arx" rx-usecs "$rxu" >/dev/null 2>&1
            else ethtool -C "$n" rx-usecs "$rxu" >/dev/null 2>&1; fi ;;
         E) ethtool --set-eee "$n" eee on >/dev/null 2>&1 ;;
+        W) iw dev "$n" set power_save on >/dev/null 2>&1 ;;
       esac
     done < "$RUN/net"
   fi

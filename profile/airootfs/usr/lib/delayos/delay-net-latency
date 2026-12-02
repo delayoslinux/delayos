@@ -1,0 +1,54 @@
+#!/bin/sh
+# Wired network: no Energy Efficient Ethernet and no PCIe ASPM L1 on the NIC while on mains power
+# (desktops always). Both are power savings that put the link or the card to sleep in quiet moments and wake
+# it with the next packet: EEE adds 16 to 30 us (more on some Realtek 2.5G chips, which also drop the first
+# packets after a wake), ASPM L1/L1.1/L1.2 adds 10 to 100+ us and is the known cause of "ping spikes" on
+# r8169/r8125 and Intel I225/I226 cards. In a game that is felt as the connection being slightly behind.
+# Gaming mode (delay-gamemode-root) also took EEE off, but only while it ran; now it is off all the time on
+# mains power. On battery (laptops) both are put back to the kernel's choice.
+# Called by usr/lib/udev/rules.d/62-delay-net-latency.rules: with an interface name when a wired interface
+# appears, without one when a mains supply goes online or offline.
+ac=1
+for t in /sys/class/power_supply/*/type; do
+  [ -r "$t" ] || continue
+  read -r type < "$t" || continue
+  [ "$type" = Mains ] || continue
+  online=0; read -r online < "${t%/type}/online" 2>/dev/null
+  if [ "$online" = 1 ]; then ac=1; break; fi
+  ac=0
+done
+if [ -n "$1" ]; then set -- "/sys/class/net/$1"; else set -- /sys/class/net/*; fi
+for d in "$@"; do
+  [ -e "$d/device" ] || continue                       # physical cards only
+  [ -d "$d/wireless" ] || [ -e "$d/phy80211" ] && continue
+  read -r typ < "$d/type" 2>/dev/null; [ "$typ" = 1 ] || continue   # Ethernet
+  n=${d##*/}
+  # what this script switched off is recorded here, so battery puts back only that (never turns on an ASPM
+  # state the BIOS had left off)
+  st=/run/delay-net-latency.$n
+  if [ "$ac" = 1 ]; then
+    # at "add" the link is usually still down ("EEE status: disabled" until it is negotiated), so the
+    # advertisement is switched off whenever the card can do EEE at all
+    if command -v ethtool >/dev/null && eo=$(ethtool --show-eee "$n" 2>/dev/null); then
+      case $eo in
+        *"not supported"*) ;;
+        *) ethtool --set-eee "$n" eee off >/dev/null 2>&1 && { grep -qx eee "$st" 2>/dev/null || echo eee >> "$st"; } ;;
+      esac
+    fi
+    for f in l1_aspm l1_1_aspm l1_2_aspm l1_1_pcipm l1_2_pcipm; do
+      p=$d/device/link/$f
+      [ -w "$p" ] || continue
+      read -r v < "$p" 2>/dev/null
+      [ "$v" = 1 ] && echo 0 > "$p" 2>/dev/null && echo "$f" >> "$st"
+    done
+  elif [ -e "$st" ]; then
+    while read -r f; do
+      case $f in
+        eee) command -v ethtool >/dev/null && ethtool --set-eee "$n" eee on >/dev/null 2>&1 ;;
+        l1_*) [ -w "$d/device/link/$f" ] && echo 1 > "$d/device/link/$f" 2>/dev/null ;;
+      esac
+    done < "$st"
+    rm -f "$st"
+  fi
+done
+exit 0

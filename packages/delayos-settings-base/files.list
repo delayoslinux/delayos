@@ -89,6 +89,11 @@ usr/lib/initcpio/install/delay-boot
 usr/lib/delayos/delay-boot-tune
 usr/lib/delayos/delay-initramfs-all
 usr/lib/delayos/delay-wifi-pm
+usr/lib/delayos/delay-net-latency
+# audio latency: PipeWire quantum, pipewire-pulse buffers (games), no sink suspend (docs/latency.md)
+usr/share/pipewire/pipewire.conf.d/50-delayos-lowlatency.conf
+usr/share/pipewire/pipewire-pulse.conf.d/50-delayos-lowlatency.conf
+usr/share/wireplumber/wireplumber.conf.d/50-delayos-lowlatency.conf
 # hardware clock in local time next to Windows, once the clock is synchronised (units under usr/lib/systemd/)
 usr/lib/delayos/delay-rtc-windows
 usr/share/delayos/initrd/
