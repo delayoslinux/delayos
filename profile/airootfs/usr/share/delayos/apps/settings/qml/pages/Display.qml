@@ -151,7 +151,8 @@ SPage {
         key: "d-res"; icon: "g:monitor"; title: "디스플레이 해상도"; subtitle: "연결된 디스플레이에 맞게 해상도 조정"
         SDropdown {
             id: modeDd
-            implicitWidth: 180
+            // wide enough for "2560 × 1440 (사용자 지정)" (180 cut it to "(사용자 지...")
+            implicitWidth: 230
             model: pg.o ? pg.o.modes.map(function(m, i) { return m.label + (i === 0 ? " (권장)" : m.custom ? " (사용자 지정)" : "") }) : []
             currentIndex: {
                 if (!pg.o || !pg.o.current) return 0

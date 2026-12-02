@@ -280,7 +280,7 @@ SPage {
         key: "t-steamauto"; icon: "g:gamepad"; title: "Steam 게임 자동 최적화"
         // the tool's last line says what happened (applied to N games / Steam is running, applied later)
         subtitle: pg.job === "opt-steamauto" ? "바꾸는 중…"
-                  : "시작 옵션이 비어 있는 모든 Steam 게임에 delay-game 적용 (게이밍 모드, 낮은 지연, NVIDIA Reflex). Steam이 꺼져 있을 때 적용돼요"
+                  : "시작 옵션이 빈 게임에 게이밍 모드·저지연 자동 적용 (Steam이 꺼져 있을 때)"
         SToggle {
             id: satg
             enabled: !pg.loading && pg.job === ""

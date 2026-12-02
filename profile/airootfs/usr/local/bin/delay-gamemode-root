@@ -102,8 +102,13 @@ boost_on() {
   # ---- socket busy polling (docs/latency.md): a game's socket read/poll/epoll spins up to 50 us on the NIC's
   #      receive queue before it sleeps, so a packet that arrives meanwhile is taken at once instead of after an
   #      interrupt, a softirq and a wake-up (20 to 60 us, more when the core was in a deep idle state). Costs CPU
-  #      time only while gaming; the old values (0) come back with the rest of $SAVE. ----
-  for f in /proc/sys/net/core/busy_poll /proc/sys/net/core/busy_read; do remember "$f" 50 && put "$f" 50; done
+  #      time only while gaming; the old values (0) come back with the rest of $SAVE.
+  #      Not in a virtual machine: measured in the VMware test VM (vmxnet3, 600 pings x 3 rounds, gaming mode
+  #      off), busy polling alone made the round trip worse every round (avg 131-364 -> 141-654 us): a spinning
+  #      vCPU takes time from the host's network thread. Bare-metal effect not measured yet. ----
+  if ! grep -m1 -q '^flags.* hypervisor' /proc/cpuinfo 2>/dev/null; then
+    for f in /proc/sys/net/core/busy_poll /proc/sys/net/core/busy_read; do remember "$f" 50 && put "$f" 50; done
+  fi
 
   # ---- PCIe link power management "performance" (docs/latency.md): no ASPM L0s/L1 on any link while gaming.
   #      A GPU, NVMe drive or NIC in L1 needs 2 to 70 us to wake for the next transfer; a CPU-bound frame that
