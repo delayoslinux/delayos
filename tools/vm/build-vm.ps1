@@ -39,7 +39,9 @@ switch ($Action) {
     if (-not (Test-Path "$Dir\dl\arch\$iso")) {
       curl.exe -fsSL -o "$Dir\dl\arch\sha256sums.txt" "https://archlinux.org/iso/$ArchVersion/sha256sums.txt"
       curl.exe -fsSL -o "$Dir\dl\arch\$iso.sig" "https://archlinux.org/iso/$ArchVersion/$iso.sig"
-      curl.exe -fL --retry 5 -C - -o "$Dir\dl\arch\$iso.part" "$Mirror/iso/$ArchVersion/$iso"
+      # -sS: no progress meter. Windows PowerShell 5.1 turns curl's progress lines on stderr into an error
+      # record, and with ErrorActionPreference Stop the download ended at its first line.
+      curl.exe -fsSL --retry 5 -C - -o "$Dir\dl\arch\$iso.part" "$Mirror/iso/$ArchVersion/$iso"
       $want = ((Get-Content "$Dir\dl\arch\sha256sums.txt" | Where-Object { $_ -match "\s$([regex]::Escape($iso))$" }) -split '\s+')[0]
       $have = (Get-FileHash "$Dir\dl\arch\$iso.part" -Algorithm SHA256).Hash.ToLower()
       if (-not $want -or $want -ne $have) { throw "sha256 of $iso is wrong (archlinux.org: $want, file: $have)" }
