@@ -5,7 +5,7 @@ Name[ko]=Windows 게임 지원 상태 알림
 # only when a hidden-Windows setup was ever requested: without its conf the script has nothing to report, and
 # starting it (a large Python script) took 65 ms of CPU at every login for nothing. It only ever reports a
 # failed attempt (STATE='failed') or a queued MOK enrolment (SB_MOK='queued'); every other state was another
-# 135 ms of Python at each login (docs/reports/optimize-rounds.md, round 14), so those two are checked first.
+# 90 ms of Python CPU at each login (docs/reports/optimize-rounds.md, round 14), so those two are checked first.
 Exec=sh -c 'grep -qs -e ^STATE=.failed -e ^SB_MOK=.queued /etc/delayos/winsetup.conf || exit 0; exec /usr/local/bin/delay-winsetup session-notify'
 NoDisplay=true
 X-KDE-autostart-phase=2
