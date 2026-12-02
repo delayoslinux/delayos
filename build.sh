@@ -538,11 +538,13 @@ SAFE_OPTS=$(echo " $LIVE_OPTS " | sed -e 's/ quiet / /; s/ splash / /; s/ plymou
   -e 's/ i915.modeset=1 / /; s/ amdgpu.modeset=1 / /'); SAFE_OPTS="${SAFE_OPTS# }nomodeset"
 f="$PROFILE/syslinux/archiso_sys-linux.cfg"
 if [[ -f $f ]] && ! grep -q '^LABEL delaysafe' "$f"; then
+  # archiso 92 named the entry "LABEL arch" (was "arch64") and ends APPEND with %KERNEL_PARAMS%: both forms
+  # are matched, and the placeholder stays at the end of the safe entry too
   SAFE_OPTS="$SAFE_OPTS" perl -0pi -e 'my $s = $ENV{SAFE_OPTS};
-    s{(^LABEL arch64\n.*?^APPEND [^\n]*\n)}{ my $b = $1; my $c = $b;
-      $c =~ s/^LABEL arch64$/LABEL delaysafe/m;
+    s{(^LABEL arch(?:64)?\n.*?^APPEND [^\n]*\n)}{ my $b = $1; my $c = $b;
+      $c =~ s/^LABEL arch(?:64)?$/LABEL delaysafe/m;
       $c =~ s/^MENU LABEL .*$/MENU LABEL DelayOS (safe mode: basic graphics)/m;
-      $c =~ s/^(APPEND archisobasedir=\S+ archisosearchuuid=\S+).*$/$1 $s/m;
+      $c =~ s/^(APPEND archisobasedir=\S+ archisosearchuuid=\S+).*?( %KERNEL_PARAMS%)?$/$1 $s$2/m;
       $c =~ s/^TEXT HELP\n.*?^ENDTEXT\n//ms;
       "$b\n$c" }mse' "$f"
   grep -q '^LABEL delaysafe' "$f" || warn "syslinux: no safe-mode entry added (archiso_sys-linux.cfg changed?)"
