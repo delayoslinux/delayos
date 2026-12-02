@@ -1,0 +1,337 @@
+#!/usr/bin/python3
+# DelayOS: every Steam game through delay-game (opt-in; 설정 › 시스템 › 도구 › "Steam 게임 자동 최적화").
+#
+#   delay-steam-launch on       switch on: games whose launch options are empty get "delay-game %command%"
+#   delay-steam-launch off      switch off: exactly the games this tool set go back to empty launch options
+#   delay-steam-launch status   what is on, how many games, whether Steam runs
+#   delay-steam-launch login    (login hook, delay-steam-compat-session) apply again for newly installed games
+#
+# delay-game adds GameMode (CPU/GPU boost, V-Cache CCD, LAVD gaming), the immediate present mode, Reflex /
+# one queued frame on NVIDIA, Proton on Wayland and 1 ns timer slack to a game (docs/latency.md). Until now that
+# needed "delay-game %command%" typed into every game's properties.
+#
+# Steam keeps launch options per Steam account in
+#   ~/.local/share/Steam/userdata/<account>/config/localconfig.vdf
+#   UserLocalConfigStore > Software > Valve > Steam > apps > <appid> > LaunchOptions
+# Rules, so Steam and the person's own settings are never broken:
+#   - nothing is written while Steam runs (it rewrites localconfig.vdf when it exits; the change would be lost);
+#   - a game with launch options of its own is left alone (also when they contain other things than ours);
+#   - "off" only empties the games this tool set, and only while they still say exactly what it wrote;
+#   - the file is written to a temporary file and renamed (never half written), a backup is kept once
+#     (localconfig.vdf.delayos-bak);
+#   - Proton, Steam Linux Runtime, Steamworks redistributables and anti-cheat runtimes are never touched.
+import glob
+import json
+import os
+import re
+import sys
+
+HOME = os.path.expanduser("~")
+STEAM_DIRS = [os.path.join(HOME, ".local/share/Steam"), os.path.join(HOME, ".steam/steam"),
+              os.path.join(HOME, ".var/app/com.valvesoftware.Steam/data/Steam")]
+STATE_DIR = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.join(HOME, ".local/state"), "delayos")
+STATE = os.path.join(STATE_DIR, "steam-launch.json")
+MARK = os.path.join(STATE_DIR, "steam-launch.on")       # the login hook only tests this file (no Python start)
+OPT = "delay-game %command%"
+# compatibility tools and runtimes (launch options make no sense there)
+TOOL_IDS = {"228980", "1070560", "1391110", "1628350", "1826330", "1161040", "1493710", "2180100",
+            "858280", "930400", "961940", "996510", "1054830", "1113280", "1245040", "1420170",
+            "1580130", "1887720", "2348590", "2805730", "3658110"}
+TOOL_NAME = re.compile(r"^(Proton|Steam Linux Runtime|Steamworks Common|SteamVR|Steam Audio)\b", re.I)
+
+
+# ---------------------------------------------------------------- text VDF (KeyValues)
+def _tokens(text):
+    i, n = 0, len(text)
+    while i < n:
+        c = text[i]
+        if c in " \t\r\n":
+            i += 1
+        elif c == "/" and text.startswith("//", i):
+            j = text.find("\n", i)
+            i = n if j < 0 else j + 1
+        elif c in "{}":
+            yield c
+            i += 1
+        elif c == "[":                       # conditional like [$WIN32] after a value: ignored
+            j = text.find("]", i)
+            i = n if j < 0 else j + 1
+        elif c == '"':
+            # kept raw (escape sequences included) and written back as it was: only the value this tool
+            # writes is new, and it has nothing to escape
+            j = i + 1
+            while j < n and text[j] != '"':
+                j += 2 if text[j] == "\\" else 1
+            yield ("s", text[i + 1:min(j, n)])
+            i = j + 1
+        else:                                # unquoted token
+            j = i
+            while j < n and text[j] not in ' \t\r\n{}"':
+                j += 1
+            yield ("s", text[i:j])
+            i = j
+
+
+def parse(text):
+    """-> list of [key, value]; value is a str or such a list (order and duplicates kept)"""
+    stack = [[]]
+    key = None
+    for t in _tokens(text):
+        if t == "{":
+            node = []
+            stack[-1].append([key if key is not None else "", node])
+            stack.append(node)
+            key = None
+        elif t == "}":
+            if len(stack) == 1:
+                raise ValueError("unbalanced }")
+            stack.pop()
+            key = None
+        elif key is None:
+            key = t[1]
+        else:
+            stack[-1].append([key, t[1]])
+            key = None
+    if len(stack) != 1:
+        raise ValueError("unbalanced {")
+    return stack[0]
+
+
+def _q(s):
+    return '"' + s + '"'      # raw: see _tokens
+
+
+def read(path):
+    # byte-exact round trip: a byte that is not UTF-8 comes back as it was
+    with open(path, encoding="utf-8", errors="surrogateescape") as f:
+        return f.read()
+
+
+def dump(node, depth=0):
+    tab = "\t" * depth
+    out = []
+    for k, v in node:
+        if isinstance(v, list):
+            out.append("%s%s\n%s{\n%s%s}\n" % (tab, _q(k), tab, dump(v, depth + 1), tab))
+        else:
+            out.append("%s%s\t\t%s\n" % (tab, _q(k), _q(v)))
+    return "".join(out)
+
+
+def child(node, key, create=False):
+    for kv in node:
+        if kv[0].lower() == key.lower() and isinstance(kv[1], list):
+            return kv[1]
+    if create:
+        new = []
+        node.append([key, new])
+        return new
+    return None
+
+
+def get(node, key):
+    for kv in node:
+        if kv[0].lower() == key.lower() and not isinstance(kv[1], list):
+            return kv[1]
+    return None
+
+
+def put(node, key, value):
+    for kv in node:
+        if kv[0].lower() == key.lower() and not isinstance(kv[1], list):
+            kv[1] = value
+            return
+    node.append([key, value])
+
+
+# ---------------------------------------------------------------- Steam
+def steam_running():
+    uid = os.getuid()
+    for pid in filter(str.isdigit, os.listdir("/proc")):
+        try:
+            if os.stat("/proc/" + pid).st_uid != uid:
+                continue
+            with open("/proc/%s/comm" % pid) as f:
+                if f.read().strip() in ("steam", "steamwebhelper"):
+                    return True
+        except OSError:
+            pass
+    return False
+
+
+def steam_root():
+    for d in STEAM_DIRS:
+        if os.path.isdir(os.path.join(d, "userdata")):
+            return os.path.realpath(d)
+    return None
+
+
+def installed_games(root):
+    """{appid: name} of the installed games of every Steam library, without tools and runtimes"""
+    libs = {os.path.join(root, "steamapps")}
+    try:
+        lf = parse(read(os.path.join(root, "steamapps/libraryfolders.vdf")))
+        for _, lib in (child(lf, "libraryfolders") or []):
+            if isinstance(lib, list) and get(lib, "path"):
+                libs.add(os.path.join(get(lib, "path"), "steamapps"))
+    except (OSError, ValueError):
+        pass
+    games = {}
+    for lib in libs:
+        for acf in glob.glob(os.path.join(lib, "appmanifest_*.acf")):
+            try:
+                st = child(parse(read(acf)), "AppState") or []
+            except (OSError, ValueError):
+                continue
+            aid, name = get(st, "appid"), get(st, "name") or ""
+            if aid and aid.isdigit() and aid not in TOOL_IDS and not TOOL_NAME.match(name):
+                games[aid] = name
+    return games
+
+
+def configs(root):
+    return sorted(glob.glob(os.path.join(root, "userdata/*/config/localconfig.vdf")))
+
+
+def apps_node(tree, create):
+    n = tree
+    for k in ("UserLocalConfigStore", "Software", "Valve", "Steam", "apps"):
+        n = child(n, k, create)
+        if n is None:
+            return None
+    return n
+
+
+def write(path, tree):
+    bak = path + ".delayos-bak"
+    if not os.path.exists(bak):
+        try:
+            with open(path, "rb") as s, open(bak, "wb") as d:
+                d.write(s.read())
+        except OSError:
+            pass
+    tmp = path + ".delayos-tmp"
+    with open(tmp, "w", encoding="utf-8", errors="surrogateescape") as f:
+        f.write(dump(tree))
+    os.replace(tmp, path)
+
+
+# ---------------------------------------------------------------- state
+def load_state():
+    try:
+        s = json.load(open(STATE))
+        if isinstance(s, dict) and isinstance(s.get("set"), dict):
+            return s
+    except (OSError, ValueError):
+        pass
+    return {"set": {}}          # config path -> [appids this tool set]
+
+
+def save_state(s):
+    os.makedirs(STATE_DIR, exist_ok=True)
+    tmp = STATE + ".tmp"
+    json.dump(s, open(tmp, "w"))
+    os.replace(tmp, STATE)
+
+
+# ---------------------------------------------------------------- actions
+def apply(quiet=False):
+    root = steam_root()
+    if not root:
+        quiet or print("Steam이 아직 설치·실행된 적이 없습니다. 처음 실행한 뒤 다음 로그인 때 적용됩니다.")
+        return 0
+    if steam_running():
+        quiet or print("Steam이 실행 중이라 지금은 적용하지 않았습니다. Steam을 끄고 다시 실행하거나, 다음 로그인 때 적용됩니다.")
+        return 0
+    games = installed_games(root)
+    st = load_state()
+    added = 0
+    for cfg in configs(root):
+        try:
+            tree = parse(read(cfg))
+        except (OSError, ValueError):
+            continue
+        apps = apps_node(tree, True)
+        mine = set(st["set"].get(cfg, []))
+        changed = False
+        for aid in games:
+            node = child(apps, aid, True)
+            cur = get(node, "LaunchOptions")
+            if cur is None or cur.strip() == "":
+                put(node, "LaunchOptions", OPT)
+                mine.add(aid)
+                changed = True
+                added += 1
+        if changed:
+            try:
+                write(cfg, tree)
+            except OSError as e:
+                print("쓰지 못했습니다: %s (%s)" % (cfg, e), file=sys.stderr)
+                return 1
+        st["set"][cfg] = sorted(mine)
+    save_state(st)
+    quiet or print("Steam 게임 %d개에 delay-game을 적용했습니다 (시작 옵션이 비어 있던 게임만)." % added)
+    return 0
+
+
+def revert():
+    root = steam_root()
+    st = load_state()
+    if not st["set"]:
+        return 0
+    if root and steam_running():
+        print("Steam이 실행 중입니다. Steam을 끈 뒤 다시 끄기를 눌러 주세요 (실행 중에 고치면 Steam이 덮어씁니다).")
+        return 3
+    left = {}
+    for cfg, ids in st["set"].items():
+        try:
+            tree = parse(read(cfg))
+        except (OSError, ValueError):
+            continue
+        apps = apps_node(tree, False)
+        changed = False
+        for aid in ids:
+            node = child(apps, aid) if apps is not None else None
+            if node is not None and get(node, "LaunchOptions") == OPT:
+                put(node, "LaunchOptions", "")
+                changed = True
+        if changed:
+            try:
+                write(cfg, tree)
+            except OSError:
+                left[cfg] = ids
+    st["set"] = left
+    save_state(st)
+    print("자동 최적화를 끄고, 이 도구가 넣은 시작 옵션을 지웠습니다.")
+    return 0 if not left else 1
+
+
+def main(argv):
+    cmd = argv[1] if len(argv) > 1 else "status"
+    if cmd == "on":
+        os.makedirs(STATE_DIR, exist_ok=True)
+        open(MARK, "w").close()
+        return apply()
+    if cmd == "off":
+        rc = revert()
+        if rc == 3:
+            return rc
+        try:
+            os.remove(MARK)
+        except OSError:
+            pass
+        return rc
+    if cmd == "login":
+        return apply(quiet=True) if os.path.exists(MARK) else 0
+    if cmd == "status":
+        st = load_state()
+        n = sum(len(v) for v in st["set"].values())
+        print("자동 최적화: %s · 적용된 게임 %d개 · Steam %s" % (
+            "켜짐" if os.path.exists(MARK) else "꺼짐", n, "실행 중" if steam_running() else "꺼짐"))
+        return 0
+    print(__doc__ if __doc__ else "usage: delay-steam-launch on|off|status", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

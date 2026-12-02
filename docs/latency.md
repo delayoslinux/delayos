@@ -423,3 +423,7 @@ Android 앱 296 / 640, 터미널 146 / 500, 작업 관리자 차가움 648, 계�
 - sysctl: `vm.stat_interval = 10`, `vm.page_lock_unfairness = 1`, 소켓 버퍼 최대 16 MiB (`rmem_max`/`wmem_max`, TCP 자동 조정 상한), `udp_rmem_min`/`udp_wmem_min` 16 KiB. 게임이 요청한 UDP 버퍼가 208 KiB로 잘려 패킷이 버려지던 것 (러버밴딩).
 - systemd-resolved: LLMNR 끔 (없는 이름이 약 1초 기다리던 것), `StaleRetentionSec=1d` (DNS 서버가 답하지 않아도 캐시로 바로).
 - 하지 않은 것: Steam 게임 전체에 `delay-game` 자동 적용. 들어가는 Proton은 이 저장소에서 빌드하지 않고, 사용자 Steam 설정(localconfig.vdf)을 고쳐야 해서 테스트 없이는 넣지 않음. 지금은 게임 속성 › 시작 옵션에 `delay-game %command%`.
+
+### 3차: Steam 게임 자동 최적화, NVIDIA 프레임 페이싱
+- `delay-steam-launch` (설정 › 시스템 › 도구 › "Steam 게임 자동 최적화", 기본 꺼짐): 켜면 시작 옵션이 비어 있는 모든 설치된 Steam 게임에 `delay-game %command%`를 넣음. 새로 설치한 게임은 다음 로그인 때. Steam이 실행 중이면 쓰지 않음 (Steam이 종료하면서 덮어쓰기 때문). 사용자가 직접 넣은 옵션, Proton·Steam Linux Runtime·재배포 패키지는 건드리지 않음. 끄면 이 도구가 넣었고 아직 그대로인 것만 비움. localconfig.vdf는 바이트 그대로 다시 쓰고 (한글·이스케이프 포함, Windows에서 가짜 Steam 폴더로 검증), 처음 한 번 `.delayos-bak` 백업.
+- NVIDIA: `NVreg_RegistryDwords=RMIntrLockingMode=1` (555+ 드라이버; 고주사율·VRR 프레임 간격 안정).

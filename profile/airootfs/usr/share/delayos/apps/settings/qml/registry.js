@@ -113,6 +113,7 @@ var rows = [
     ["필요 없는 패키지 제거", "tools", "t-orphans", "orphans orphan unused packages 고아 패키지 불필요"],
     ["모든 패키지 다시 설치", "tools", "t-reinstall", "reinstall all packages repair broken 재설치 손상 복구"],
     ["게이밍 모드", "tools", "t-gaming", "gaming mode game performance 게임 게이밍 성능"],
+    ["Steam 게임 자동 최적화", "tools", "t-steamauto", "steam launch options delay-game 스팀 시작 옵션 게임 최적화 자동 reflex 지연"],
     ["정보", "about", "", "about system info pc specs 사양 정보 cpu ram"],
     ["PC 이름 바꾸기", "system", "rename", "rename pc hostname 이름"],
     ["Wi-Fi", "network", "wifi", "wifi wireless 무선 네트워크"],

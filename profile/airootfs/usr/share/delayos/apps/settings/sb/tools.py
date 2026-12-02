@@ -144,6 +144,10 @@ def status():
         "sysfiles": _sysfiles(),
         "gaming": os.path.exists(os.path.join(run, "delay-gaming")),
         "gamingCli": os.access("/usr/local/bin/delay-gamemode", os.X_OK),
+        # Steam 게임 자동 최적화 (delay-steam-launch): on while its marker file is there
+        "steamAuto": os.path.exists(os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"),
+                                                 "delayos", "steam-launch.on")),
+        "steamAutoCli": os.access("/usr/bin/delay-steam-launch", os.X_OK),
         "store": have("delay-store"),
     }
 

@@ -40,7 +40,7 @@ SPage {
         if (id === "bpftune" && !o.installed && det) o = Object.assign({}, o, { available: !!det.bpftuneAvailable })
         return o
     }
-    function shown(id) { return pending[id] !== undefined ? pending[id] : id === "gaming" ? !!st.gaming : opt(id).enabled }
+    function shown(id) { return pending[id] !== undefined ? pending[id] : id === "gaming" ? !!st.gaming : id === "steamauto" ? !!st.steamAuto : opt(id).enabled }
     function setPending(id, v) { var p = Object.assign({}, pending); if (v === undefined) delete p[id]; else p[id] = v; pending = p }
     function dnsIndex() { var i = dnsIds.indexOf(st.dns || "auto"); return i < 0 ? 0 : i }
     function spawn(id, argv) { job = id; jobLine = ""; sys.spawn("tools-" + id, argv) }
@@ -53,6 +53,7 @@ SPage {
             if (on && !opt("psd").installed) spawn("opt-psd-install", helper(["install", "profile-sync-daemon"]))
             else spawn("opt-psd", ["systemctl", "--user", on ? "enable" : "disable", "--now", "psd.service"])
         } else if (id === "gaming") spawn("opt-gaming", ["/usr/local/bin/delay-gamemode", on ? "on" : "off"])
+        else if (id === "steamauto") spawn("opt-steamauto", ["/usr/bin/delay-steam-launch", on ? "on" : "off"])
         else spawn("opt-" + id, helper(["tools-service", units[id], on ? "on" : "off"]))
     }
     function setDns(i) { if (job !== "" || dnsIds[i] === (st.dns || "auto")) return; spawn("dns", helper(["tools-dns", dnsIds[i]])) }
@@ -87,7 +88,8 @@ SPage {
             if (j.indexOf("rep-") === 0) pg.outCode = code
             if (j.indexOf("opt-") === 0) {
                 var oid = j.substr(4).replace("-install", "")
-                if (code !== 0 && !cancelled) win.toast("설정을 바꾸지 못했습니다", "g:cross")
+                if (oid === "steamauto" && pg.jobLine) win.toast(pg.jobLine, code === 0 ? "g:check" : "g:cross")
+                else if (code !== 0 && !cancelled) win.toast("설정을 바꾸지 못했습니다", "g:cross")
                 win.call("sb.tools.status", [], function(r) { if (r && !r.error) pg.st = r; pg.setPending(oid, undefined) })
                 return
             }
@@ -271,6 +273,19 @@ SPage {
             enabled: !pg.loading && pg.job === ""
             checked: pg.shown("gaming")
             onToggled: (on) => { pg.toggle("gaming", on); gtg.checked = Qt.binding(function() { return pg.shown("gaming") }) }
+        }
+    }
+    SRow {
+        visible: pg.st.steamAutoCli === true
+        key: "t-steamauto"; icon: "g:gamepad"; title: "Steam 게임 자동 최적화"
+        // the tool's last line says what happened (applied to N games / Steam is running, applied later)
+        subtitle: pg.job === "opt-steamauto" ? "바꾸는 중…"
+                  : "시작 옵션이 비어 있는 모든 Steam 게임에 delay-game 적용 (게이밍 모드, 낮은 지연, NVIDIA Reflex). Steam이 꺼져 있을 때 적용돼요"
+        SToggle {
+            id: satg
+            enabled: !pg.loading && pg.job === ""
+            checked: pg.shown("steamauto")
+            onToggled: (on) => { pg.toggle("steamauto", on); satg.checked = Qt.binding(function() { return pg.shown("steamauto") }) }
         }
     }
 

@@ -100,6 +100,7 @@ file_permissions=(
   ["/usr/lib/delayos/delay-initramfs-all"]="0:0:755"
   ["/usr/lib/delayos/delay-wifi-pm"]="0:0:755"
   ["/usr/lib/delayos/delay-net-latency"]="0:0:755"
+  ["/usr/bin/delay-steam-launch"]="0:0:755"
   ["/usr/lib/delayos/delay-rtc-windows"]="0:0:755"
   ["/usr/lib/delayos/delay-wine-fonts"]="0:0:755"
   ["/usr/lib/delayos/delay-steam-nocompress"]="0:0:755"

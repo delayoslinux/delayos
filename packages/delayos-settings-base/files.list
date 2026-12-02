@@ -90,6 +90,8 @@ usr/lib/delayos/delay-boot-tune
 usr/lib/delayos/delay-initramfs-all
 usr/lib/delayos/delay-wifi-pm
 usr/lib/delayos/delay-net-latency
+# every Steam game through delay-game (opt-in, 설정 › 도구)
+usr/bin/delay-steam-launch
 # audio latency: PipeWire quantum, pipewire-pulse buffers (games), no sink suspend (docs/latency.md)
 usr/share/pipewire/pipewire.conf.d/50-delayos-lowlatency.conf
 usr/share/pipewire/pipewire-pulse.conf.d/50-delayos-lowlatency.conf
