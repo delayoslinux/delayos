@@ -105,6 +105,36 @@ boost_on() {
   #      time only while gaming; the old values (0) come back with the rest of $SAVE. ----
   for f in /proc/sys/net/core/busy_poll /proc/sys/net/core/busy_read; do remember "$f" 50 && put "$f" 50; done
 
+  # ---- PCIe link power management "performance" (docs/latency.md): no ASPM L0s/L1 on any link while gaming.
+  #      A GPU, NVMe drive or NIC in L1 needs 2 to 70 us to wake for the next transfer; a CPU-bound frame that
+  #      talks to the GPU hundreds of times pays that again and again. Refused when the firmware keeps ASPM to
+  #      itself (FADT): nothing changes then. ----
+  f=/sys/module/pcie_aspm/parameters/policy
+  remember "$f" performance && put "$f" performance
+
+  # ---- khugepaged does not collapse huge pages while gaming: a collapse takes the game's mmap lock and copies
+  #      2 MB at a time (a stall of up to a few ms on a thread that faults meanwhile). Huge pages at fault time
+  #      (THP "always") stay; collapsing simply waits until the game ends. ----
+  f=/sys/kernel/mm/transparent_hugepage/khugepaged/defrag
+  remember "$f" 0 && put "$f" 0
+
+  # ---- Intel GPU (i915 / xe): lowest clock raised to the efficient one (RP1 / RPe) while gaming, so a frame
+  #      after a light moment does not start at the idle clock (a ramp-up of 5 to 20 ms = one long frame). Not the
+  #      maximum: on a laptop the iGPU shares its power budget with the CPU, and a GPU pinned at RP0 takes boost
+  #      away from the CPU. ----
+  local v
+  for f in /sys/class/drm/card[0-9]*/gt_min_freq_mhz; do
+    [[ -e $f ]] || continue
+    { read -r v < "${f%/*}/gt_RP1_freq_mhz"; } 2>/dev/null || continue
+    # only raised: a minimum the person set higher stays
+    [[ $v =~ ^[0-9]+$ ]] && cur "$f" && [[ $CUR =~ ^[0-9]+$ ]] && (( CUR < v )) && remember "$f" "$v" && put "$f" "$v"
+  done
+  for f in /sys/class/drm/card[0-9]*/device/tile[0-9]*/gt[0-9]*/freq[0-9]*/min_freq; do
+    [[ -e $f ]] || continue
+    { read -r v < "${f%/*}/rpe_freq"; } 2>/dev/null || continue
+    [[ $v =~ ^[0-9]+$ ]] && cur "$f" && [[ $CUR =~ ^[0-9]+$ ]] && (( CUR < v )) && remember "$f" "$v" && put "$f" "$v"
+  done
+
   # ---- wired network: no interrupt coalescing, no Energy Efficient Ethernet (docs/latency.md) ----
   # A NIC holds received packets back for up to rx-usecs (typically 20 to 100 us, more with adaptive
   # coalescing) to save interrupts, and EEE adds its wake-up time (about 16 to 30 us at 1 Gb/s) to the

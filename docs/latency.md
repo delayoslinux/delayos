@@ -417,3 +417,9 @@ Android 앱 296 / 640, 터미널 146 / 500, 작업 관리자 차가움 648, 계�
 - pipewire-pulse (Proton/Wine 게임, Discord, Steam): 기본 요청 크기 20 ms → 5.3 ms.
 - WirePlumber: 출력 장치를 5초 무음 뒤 잠재우지 않음 (첫 소리가 늦거나 잘리던 것). 마이크는 그대로 닫힘.
 - 지지직거리는 PC: `pw-metadata -n settings 0 clock.force-quantum 512` (즉시), 또는 `~/.config/pipewire/pipewire.conf.d/`에서 `default.clock.quantum`을 512로.
+
+### 게임용 튜닝 2차 (같은 날)
+- 게이밍 모드 중 추가: PCIe ASPM 정책 `performance` (GPU·NVMe·NIC 링크가 L1에서 깨어나는 2~70 µs 없음), khugepaged 병합 멈춤 (게임 mmap 잠금 대기 없음), Intel iGPU 최저 클럭을 효율 클럭(RP1/RPe)까지 올림 (최대가 아님: 노트북 CPU 부스트를 뺏지 않게; 사용자가 더 높게 둔 값은 그대로). 끝나면 전부 원래 값.
+- sysctl: `vm.stat_interval = 10`, `vm.page_lock_unfairness = 1`, 소켓 버퍼 최대 16 MiB (`rmem_max`/`wmem_max`, TCP 자동 조정 상한), `udp_rmem_min`/`udp_wmem_min` 16 KiB. 게임이 요청한 UDP 버퍼가 208 KiB로 잘려 패킷이 버려지던 것 (러버밴딩).
+- systemd-resolved: LLMNR 끔 (없는 이름이 약 1초 기다리던 것), `StaleRetentionSec=1d` (DNS 서버가 답하지 않아도 캐시로 바로).
+- 하지 않은 것: Steam 게임 전체에 `delay-game` 자동 적용. 들어가는 Proton은 이 저장소에서 빌드하지 않고, 사용자 Steam 설정(localconfig.vdf)을 고쳐야 해서 테스트 없이는 넣지 않음. 지금은 게임 속성 › 시작 옵션에 `delay-game %command%`.
