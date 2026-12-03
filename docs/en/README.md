@@ -1,12 +1,27 @@
 # DelayOS documentation (English)
 
-English translations are added gradually. Documents not listed here exist only in Korean: see the [Korean index](../ko/README.md).
+Korean originals: [docs/ko](../ko/README.md).
 
-| Document | Topic |
-|---|---|
-| [secure-boot.md](secure-boot.md) | Booting and installing with Secure Boot on, enrolling the DelayOS key |
-| [eac-linux-v2.md](eac-linux-v2.md) | Fortnite / Easy Anti-Cheat on Linux, Epic Games Launcher, CachyOS EAC mode |
-| [release.md](release.md) | Building, signing and publishing ISOs and the package repository |
-| [i18n.md](i18n.md) | How the languages (Korean source text, English tables) work |
-
-Korean only for now (see the Korean index for the full list): packaging, gaming performance, latency, benchmark, recovery, Windows switch, hardware tiers, brand.
+- [android-linux-apps-test.md](android-linux-apps-test.md)
+- [android-linux-apps.md](android-linux-apps.md)
+- [benchmark.md](benchmark.md)
+- [brand.md](brand.md)
+- [compatibility.md](compatibility.md)
+- [delaystrap.md](delaystrap.md)
+- [dev-guide.md](dev-guide.md)
+- [eac-linux-v2.md](eac-linux-v2.md)
+- [gaming-performance.md](gaming-performance.md)
+- [hw-tier.md](hw-tier.md)
+- [i18n.md](i18n.md)
+- [icon-style.md](icon-style.md)
+- [install-edition.md](install-edition.md)
+- [latency.md](latency.md)
+- [mac-apps.md](mac-apps.md)
+- [packaging.md](packaging.md)
+- [recovery.md](recovery.md)
+- [release.md](release.md)
+- [secure-boot.md](secure-boot.md)
+- [system-optimization.md](system-optimization.md)
+- [ui-spec.md](ui-spec.md)
+- [windows-setup.md](windows-setup.md)
+- [windows-switch.md](windows-switch.md)

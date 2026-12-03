@@ -71,16 +71,16 @@ After the reboot DelayOS starts, and DelayOS installed from this stick boots wit
 
 ## Performance
 
-- **Kernel:** `linux-delayos` - Linux 7.3.x with BORE scheduler, BBRv3, Clang ThinLTO, -O3, 1000 Hz, full preemption, sched-ext; `linux-lts` as a fallback. Patch list and sources: [docs/ko/packaging.md (Korean)](docs/ko/packaging.md#2-커널).
+- **Kernel:** `linux-delayos` - Linux 7.3.x with BORE scheduler, BBRv3, Clang ThinLTO, -O3, 1000 Hz, full preemption, sched-ext; `linux-lts` as a fallback. Patch list and sources: [docs/en/packaging.md](docs/en/packaging.md#2-커널).
 - **Scheduler:** sched-ext `scx_lavd`, ananicy-cpp (CachyOS rules), irqbalance, GameMode.
 - **Memory:** zram (zstd), MGLRU, maximum `vm.max_map_count`.
 - **I/O:** BFQ for HDDs, mq-deadline for SATA SSDs, kyber for NVMe (picked automatically).
 - **GPU:** larger shader cache, ntsync, fullscreen compositor bypass.
 - **Network:** BBRv3 with fq.
 - **Boot:** automatic boot menu choice, unneeded wait services removed.
-- **Own package repository:** the kernel, the DelayOS shell, apps and settings (`delayos-*` packages) and Proton are published in the `[delayos]` repository, so `pacman -Syu` keeps an installed system up to date. On x86-64-v3/v4 and Zen 4/5 CPUs, core packages rebuilt for that level (Mesa, Qt, KWin, ...) are used (`delay-cpu-opt`). The CachyOS repository is optional (`--source cachyos`). Details: [docs/ko/packaging.md (Korean)](docs/ko/packaging.md), [docs/ko/gaming-performance.md (Korean)](docs/ko/gaming-performance.md).
+- **Own package repository:** the kernel, the DelayOS shell, apps and settings (`delayos-*` packages) and Proton are published in the `[delayos]` repository, so `pacman -Syu` keeps an installed system up to date. On x86-64-v3/v4 and Zen 4/5 CPUs, core packages rebuilt for that level (Mesa, Qt, KWin, ...) are used (`delay-cpu-opt`). The CachyOS repository is optional (`--source cachyos`). Details: [docs/en/packaging.md](docs/en/packaging.md), [docs/en/gaming-performance.md](docs/en/gaming-performance.md).
 - **Gaming mode:** CPU EPP performance, LAVD gaming mode, highest AMD GPU power state, Ryzen X3D V-Cache core preference; restored to the previous values when turned off.
-- **Benchmark:** `delay-bench` compares Windows (PresentMon/CapFrameX) and DelayOS (MangoHud) captures in the same way ([docs/ko/benchmark.md (Korean)](docs/ko/benchmark.md)).
+- **Benchmark:** `delay-bench` compares Windows (PresentMon/CapFrameX) and DelayOS (MangoHud) captures in the same way ([docs/en/benchmark.md](docs/en/benchmark.md)).
 
 ## Layout
 
@@ -103,11 +103,11 @@ profile/              archiso profile
 
 ## Languages
 
-The documentation lives in [docs/en](docs/en/README.md) (English) and [docs/ko](docs/ko/README.md) (Korean); the English set is still partial and grows with each release. The ISO itself boots in Korean or English from its boot menu and the apps switch to English on a non-Korean system locale ([docs/en/i18n.md](docs/en/i18n.md)).
+The documentation is in [docs/en](docs/en/README.md) (English) and [docs/ko](docs/ko/README.md) (Korean). The ISO installs in Korean or English (your choice in the installer), and the apps follow the system language ([docs/en/i18n.md](docs/en/i18n.md)).
 
 ## Credits / Inspiration
 
-- **UI/UX inspired by FlowOS.** FlowOS is closed source. DelayOS's desktop was written from scratch from FlowOS's public screenshots and demo videos; no FlowOS code, logo or artwork is used (see [docs/ko/brand.md (Korean)](docs/ko/brand.md)). The code here is all open under GPL-3.0.
+- **UI/UX inspired by FlowOS.** FlowOS is closed source. DelayOS's desktop was written from scratch from FlowOS's public screenshots and demo videos; no FlowOS code, logo or artwork is used (see [docs/en/brand.md](docs/en/brand.md)). The code here is all open under GPL-3.0.
 - **Performance tuning inspired by CachyOS.** Scheduler, sysctl and I/O settings follow CachyOS's published work, and the optional anti-cheat mode uses CachyOS's EAC kernel and certificate.
 - Built on Arch Linux, KDE Plasma, Wine/Proton, DXVK, Sober, and many other open-source projects.
 
