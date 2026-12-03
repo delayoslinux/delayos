@@ -24,8 +24,8 @@ out-personal/
 # local scratch
 *.log
 # internal working notes (local paths, test VM details)
-docs/dev-guide.md
+docs/ko/dev-guide.md
 docs/reports/
 
 docs/video-analysis/
-docs/ui-spec.md
+docs/ko/ui-spec.md

@@ -28,7 +28,7 @@ Window {
     // No route to the internet: the catalog on disk is shown as always, and the note at the bottom left says so.
     // Asked at start, when the window gets the focus and when the page changes (reads /proc, no traffic).
     property bool offline: false
-    // installed as 최소 (delay-edition status): the home page offers "추천 구성 다시 설치" (EditionBanner.qml, docs/install-edition.md)
+    // installed as 최소 (delay-edition status): the home page offers "추천 구성 다시 설치" (EditionBanner.qml, docs/ko/install-edition.md)
     property string edition: "full"
     function loadEdition() { call("storeback.edition", [], function(r) { if (r && r.edition) win.edition = r.edition }) }
     function restoreFull() { var j = Object.assign({}, store.jobs); j["__edition__"] = { frac: 0, text: "대기 중" }; store.jobs = j; installer.restoreFull() }

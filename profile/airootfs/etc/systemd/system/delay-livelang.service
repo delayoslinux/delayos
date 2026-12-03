@@ -1,0 +1,13 @@
+[Unit]
+Description=DelayOS live session language from the boot menu (delay.lang=)
+ConditionKernelCommandLine=delay.lang
+DefaultDependencies=no
+After=local-fs.target
+Before=sddm.service display-manager.service plymouth-quit.service systemd-user-sessions.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/delayos/delay-livelang
+
+[Install]
+WantedBy=multi-user.target

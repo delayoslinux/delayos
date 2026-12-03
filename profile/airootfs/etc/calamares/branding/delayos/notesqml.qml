@@ -1,5 +1,5 @@
 // 7. Software (ui-spec §11.2), shown through the notesqml module: "DelayOS를 얼마나 설치할까요?"
-// Full (추천, default) or Minimal (최소); docs/install-edition.md.
+// Full (추천, default) or Minimal (최소); docs/ko/install-edition.md.
 // The choice is stored in GlobalStorage as delayos_software = "recommended" | "minimal";
 // shellprocess@postinstall passes it on (${gs[delayos_software]}) to delay-postinstall, which
 // installs the medium's packages (Full) or removes usr/share/delayos/minimal-remove.list and writes

@@ -1,5 +1,5 @@
 # Packages that the installer's "최소" (Minimal) choice removes after the image was copied
-# (usr/lib/delayos/delay-edition apply minimal; docs/install-edition.md). One list for both choices:
+# (usr/lib/delayos/delay-edition apply minimal; docs/ko/install-edition.md). One list for both choices:
 # the image is the same, Full keeps everything. "추천 구성 다시 설치" in the Store installs these again
 # (delay-edition restore). pacman -Rns takes what only they needed (dependencies) with them.
 #

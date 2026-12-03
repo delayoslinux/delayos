@@ -3,7 +3,7 @@
 
 The mark is a disc (radius 28 on the 64-unit icon canvas, 4 units of safe area) cut into three bands by two
 wave-shaped gaps. gen_icons.py (icon theme copies) and gen_brand.py (brand kit) both draw it from here, so there
-is exactly one definition of the shape. Brand sheet: docs/brand.md.
+is exactly one definition of the shape. Brand sheet: docs/ko/brand.md.
 """
 import math
 

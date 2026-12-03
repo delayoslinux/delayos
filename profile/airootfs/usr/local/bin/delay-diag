@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# DelayOS diagnostics for a REAL PC: network lag in games, audio delay, resolution, Sober graphics errors.
+# Run in a terminal on the installed DelayOS (ideally right after a game lagged):   sudo bash delay-diag.sh
+# It writes ~/delay-diag.txt (nothing is sent anywhere). Paste the file's content into the chat.
+[[ $EUID -eq 0 ]] || { echo "run with sudo:  sudo bash $0"; exit 1; }
+U=${SUDO_USER:-$(logname 2>/dev/null)}; UH=$(getent passwd "$U" | cut -d: -f6); UID_=$(id -u "$U")
+OUT=$UH/delay-diag.txt
+RUNU() { sudo -u "$U" XDG_RUNTIME_DIR=/run/user/$UID_ DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$UID_/bus WAYLAND_DISPLAY=$(ls /run/user/$UID_ 2>/dev/null | grep -E '^wayland-[0-9]+$' | head -1) "$@"; }
+S() { echo; echo "=== $*"; }
+{
+S "system"; uname -r; grep -m1 'model name' /proc/cpuinfo; echo "mem: $(awk '/MemTotal/{print int($2/1024)" MB"}' /proc/meminfo)"; echo "virt: $(systemd-detect-virt)"; cat /run/delay/hwtier.env 2>/dev/null
+S "gpu"; lspci -nnk 2>/dev/null | grep -A3 -E 'VGA|3D|Display'
+cat /proc/driver/nvidia/version 2>/dev/null | head -2
+S "flatpak GL extensions"; flatpak list --runtime --columns=application,branch 2>/dev/null | grep -E 'GL|nvidia|Mesa'
+flatpak list --app --columns=application,version 2>/dev/null | grep -i sober
+S "host vulkan"; (vulkaninfo --summary 2>&1 | grep -E 'deviceName|driverName|apiVersion|ERROR|error' | head -8)
+S "sober log (graphics / errors)"; L=$UH/.var/app/org.vinegarhq.Sober/data/sober/sober_logs/latest.log
+[[ -f $L ]] && grep -i -E 'graphic|vulkan|opengl|egl|FATAL|error|fail|locale|manifest|cloudflare|403|timeout' "$L" | cut -c1-240 | tail -40 || echo "no log"
+S "sober config"; grep -v '^//' "$UH/.var/app/org.vinegarhq.Sober/config/sober/config.json" 2>/dev/null | head -40
+S "network: interfaces"; ip -br a; ip route | head -3
+for d in /sys/class/net/*; do n=${d##*/}; [[ $n == lo ]] && continue
+  echo "-- $n"; ethtool -i "$n" 2>/dev/null | grep -E 'driver|version|firmware'; ethtool "$n" 2>/dev/null | grep -E 'Speed|Duplex|Link detected'
+  ethtool --show-eee "$n" 2>/dev/null | head -3; ethtool -c "$n" 2>/dev/null | grep -E 'Adaptive|rx-usecs:'
+  ethtool -S "$n" 2>/dev/null | grep -i -E 'drop|err|miss|fifo|discard' | grep -v ': 0$' | head -8
+  for f in l1_aspm l1_1_aspm l1_2_aspm; do [[ -r $d/device/link/$f ]] && echo "$f=$(cat $d/device/link/$f)"; done
+  [[ -d $d/wireless || -e $d/phy80211 ]] && { iw dev "$n" get power_save 2>/dev/null; iw dev "$n" link 2>/dev/null | grep -E 'SSID|freq|signal|tx bitrate|rx bitrate'; }
+done
+S "network: ping jitter (20 s each, idle)"; GW=$(ip route | awk '/default/{print $3; exit}')
+[[ -n $GW ]] && { echo "gateway $GW:"; ping -c 100 -i 0.2 -q "$GW" | tail -2; }
+echo "1.1.1.1:"; ping -c 100 -i 0.2 -q 1.1.1.1 | tail -2
+S "network: reachability (http code, 403 = blocked by Cloudflare)"
+for h in sober.vinegarhq.org www.roblox.com apis.roblox.com dl.flathub.org; do echo "$h $(curl -s -o /dev/null -m 10 -w '%{http_code} %{remote_ip} dns=%{time_namelookup}s total=%{time_total}s' https://$h/)"; done
+resolvectl status 2>/dev/null | grep -E 'Current DNS|DNS Servers|DNS over TLS|DNSSEC' | head -6
+S "network: sysctl / qdisc"; sysctl net.ipv4.tcp_congestion_control net.core.default_qdisc net.ipv4.tcp_notsent_lowat net.core.busy_poll net.core.rmem_max 2>/dev/null
+tc qdisc show 2>/dev/null | head -5
+S "scheduler / gaming mode / cpu"; scxctl get 2>&1 | head -2; /usr/local/bin/delay-gamemode-root status 2>&1 | head -4
+cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor /sys/devices/system/cpu/cpu0/cpufreq/energy_performance_preference 2>/dev/null
+cat /proc/pressure/cpu /proc/pressure/io 2>/dev/null; systemctl is-active irqbalance
+S "audio"; RUNU pw-metadata -n settings 2>&1 | grep -E 'quantum|rate'
+RUNU wpctl status 2>&1 | sed -n '1,40p' | grep -E 'Sinks|Sources|\*|bluez|alsa|Streams' | head -14
+RUNU pactl info 2>&1 | grep -E 'Default Sink|Server Name'
+RUNU pw-top -b -n 2 2>&1 | tail -10
+S "display"; RUNU kscreen-doctor -o 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | grep -E 'Output|enabled|Modes|Geometry|Scale|Vrr' | cut -c1-300 | head -12
+echo "session: $XDG_SESSION_TYPE $(RUNU printenv XDG_SESSION_TYPE 2>/dev/null)"
+S "recent kernel messages (errors)"; dmesg --level=err,warn 2>/dev/null | grep -i -E 'nvme|r8169|r8125|igc|e1000|iwlwifi|mt79|rtw|amdgpu|nvidia|xrun|hda|usb.*reset|aspm|thermal|throttl' | tail -25
+S "done"; date
+} > "$OUT" 2>&1
+chown "$U": "$OUT"
+echo "Done: $OUT   ($(wc -c < "$OUT") bytes). Paste its content into the chat."

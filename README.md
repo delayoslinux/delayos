@@ -2,17 +2,29 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/banner-light.png">
-    <img alt="DelayOS: Arch 기반 게이밍 데스크톱" src="docs/assets/banner-dark.png" width="100%">
+    <img alt="DelayOS: an Arch-based gaming desktop" src="docs/assets/banner-dark.png" width="100%">
   </picture>
 </p>
 
-# DelayOS: Arch 기반 게이밍 데스크톱
+**English** | **[한국어](README.ko.md)**
 
-DelayOS는 Arch Linux와 KDE Plasma 6(Wayland) 위에 만든 게이밍 중심 배포판입니다. 상단바와 독, 한국어 기본 설정, 자체 앱(메모장, 계산기, 작업 관리자, 캡처 도구, 파일 탐색기, 설정, 스토어 등), DelayOS 커널 `linux-delayos`(kernel.org 리눅스 7.3.x + BORE 등 패치)를 기본으로 제공합니다.
+# DelayOS: an Arch-based gaming desktop
 
-## 빌드 방법
+DelayOS is a gaming-focused distribution built on Arch Linux and KDE Plasma 6 (Wayland). It ships a top bar and dock, Korean-first defaults, its own apps (Notepad, Calculator, Task Manager, Snip, Files, Settings, Store, ...), and the `linux-delayos` kernel (kernel.org Linux 7.3.x with BORE and other patches).
 
-**Windows (WSL2에서 빌드합니다. 창은 뜨지 않습니다):**
+> Status: testing. Features that could not be verified on real hardware (for example Fortnite through EAC Linux v2) are marked as such in the docs.
+
+## Download (no build needed)
+
+Prebuilt ISOs will be published on **GitHub Releases** (`delayos-YYYY.MM.DD-x86_64.iso` plus `.sha256`). Until then, build one yourself (see "Build"). Publishing steps and verification: [docs/en/release.md](docs/en/release.md).
+
+1. Download the ISO and verify it: `sha256sum -c delayos-*.iso.sha256` (Windows: `Get-FileHash`).
+2. Write it to a USB stick with Rufus (ISO or DD mode), balenaEtcher, or `dd`.
+3. Boot the stick and run "DelayOS Install". You can also just try the live session without installing.
+
+## Build
+
+**Windows (builds in WSL2; no window opens):**
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\build-windows.ps1
 ```
@@ -20,77 +32,88 @@ powershell -ExecutionPolicy Bypass -File .\build-windows.ps1
 ```bash
 sudo ./build.sh
 ```
-결과물은 `out/delayos-YYYY.MM.DD-x86_64.iso`입니다. USB에는 Rufus(ISO 모드와 DD 모드 모두 됩니다), balenaEtcher, `dd`로 굽습니다([docs/secure-boot.md](docs/secure-boot.md)의 "USB 만들기"). 빌드할 때 약 4GB를 받고, 1~2시간 걸립니다.
+The result is `out/delayos-YYYY.MM.DD-x86_64.iso`. The build downloads about 4 GB and takes 1-2 hours.
 
 ## Secure Boot
 
-DelayOS 설치 USB와 설치된 DelayOS는 **Secure Boot를 켠 채로 부팅됩니다.** BIOS에서 Secure Boot를 껐다 켤 필요가 없습니다.
-PC마다 처음 한 번만, USB로 부팅했을 때 나오는 파란 화면에서 DelayOS 키를 등록합니다(약 1분, 암호 없음):
+The DelayOS USB stick and installed DelayOS boot **with Secure Boot enabled**; you do not need to turn it off. Once per PC, enroll the DelayOS key on the blue screen that appears when booting the stick (about 1 minute, no password):
 
-1. `Verification failed: (0x1A) Security Violation` → **Enter**
-2. `Shim UEFI key management` → 10초 안에 **아무 키**
-3. **`Enroll key from disk`** 선택
-4. DelayOS USB(`ARCHISO_EFI`, Rufus ISO 모드로 만든 USB는 `DELAYOS_…`) → **`delayos-general-ca.cer`** 선택
-5. **`Continue` → `Yes` → `Reboot`**
+1. `Verification failed: (0x1A) Security Violation` -> **Enter**
+2. `Shim UEFI key management` -> press **any key** within 10 seconds
+3. Choose **`Enroll key from disk`**
+4. Pick the DelayOS USB (`ARCHISO_EFI`; `DELAYOS_...` for sticks made in Rufus ISO mode) -> **`delayos-general-ca.cer`**
+5. **`Continue` -> `Yes` -> `Reboot`**
 
-다시 시작하면 DelayOS가 부팅되고, 이 USB로 설치한 DelayOS도 같은 키로 Secure Boot에서 부팅됩니다(다시 묻지 않음).
-화면 사진과 문제 해결, 동작 원리는 [docs/secure-boot.md](docs/secure-boot.md)에 있습니다.
+After the reboot DelayOS starts, and DelayOS installed from this stick boots with the same key (it will not ask again). Screenshots, troubleshooting and how it works: [docs/en/secure-boot.md](docs/en/secure-boot.md).
 
 <p>
   <img alt="Enroll key from disk" src="docs/assets/secure-boot/03-enroll-key-from-disk.png" width="49%">
-  <img alt="delayos-general-ca.cer 선택" src="docs/assets/secure-boot/05-select-cer.png" width="49%">
+  <img alt="Select delayos-general-ca.cer" src="docs/assets/secure-boot/05-select-cer.png" width="49%">
 </p>
 
-## 주요 기능
+## Features
 
-| 기능 | 구현 |
+| Feature | Implementation |
 |---|---|
-| 반투명 글래스 UI, 파란 강조색(#4D6BFE) | KWin 블러, `DelayDark`/`DelayLight` 색 구성, DelayOS 데스크톱 테마·창 장식 |
-| 상단바와 가운데 독 / 작업표시줄 모드 | `org.delayos.topbar`, `org.delayos.dock`, `delay-shell-layout` |
-| 시작 메뉴, 명령 바(Meta+Space), 제어 센터, 달력, 클립보드(Meta+V), Win+X 메뉴 | `org.delayos.*` 위젯과 `DelayShell` QML 모듈 |
-| 게이밍 모드 버튼(Meta+G) | `org.delayos.gamingtoggle`, `delay-gamemode` (sched-ext LAVD 성능 모드) |
-| 자체 앱 | 메모장, 계산기, 작업 관리자, 캡처 도구, 파일 탐색기, 터미널, 설정, 스토어, 시작하기, 드라이버 |
-| .exe/.msi 실행 | Windows 앱 엔진(Wine/Proton, DXVK) |
-| Android 앱 | Waydroid 기반 Android 앱, 게임 키 조작 오버레이 |
-| 앱 스토어 | Flathub |
-| 시스템 정보 | `delayfetch` (fastfetch, DelayOS 로고) |
-| 저사양 PC | RAM이 적으면 경량 세션과 zram 자동 설정 |
-| 안티치트(EAC Linux v2) | 별도 서명 커널 `linux-delayos-eac`와 부팅 항목 ([docs/eac-linux-v2.md](docs/eac-linux-v2.md)) |
-| 설치 | Calamares (Windows 옆 설치, LUKS2 암호화) |
-| 텔레메트리 없음 | KDE 사용자 피드백 끔 |
+| Translucent glass UI, blue accent (#4D6BFE) | KWin blur, `DelayDark`/`DelayLight` color schemes, DelayOS desktop theme and window decoration |
+| Top bar with centered dock, or taskbar mode | `org.delayos.topbar`, `org.delayos.dock`, `delay-shell-layout` |
+| Start menu, command bar (Meta+Space), control center, calendar, clipboard (Meta+V), Win+X menu | `org.delayos.*` widgets and the `DelayShell` QML module |
+| Gaming mode toggle (Meta+G) | `org.delayos.gamingtoggle`, `delay-gamemode` (sched-ext LAVD performance mode) |
+| Own apps | Notepad, Calculator, Task Manager, Snip, Files, Terminal, Settings, Store, Welcome, Drivers |
+| Run .exe/.msi | Windows app engine (Wine/Proton, DXVK) |
+| Android apps | Waydroid-based Android apps with a game-key overlay |
+| App store | Flathub |
+| System info | `delayfetch` (fastfetch with the DelayOS logo) |
+| Low-end PCs | Lightweight session and automatic zram when RAM is small |
+| Anti-cheat (EAC Linux v2) | `delay-eac cachyos`: boot entry using CachyOS's Epic-approved EAC kernel (not yet verified on real hardware); `delay-eac launcher`: installs the Epic Games Launcher (Preview) ([docs/en/eac-linux-v2.md](docs/en/eac-linux-v2.md)) |
+| Installer | Calamares (install next to Windows, LUKS2 encryption) |
+| No telemetry | KDE user feedback disabled |
 
-## 성능 최적화
+## Performance
 
-- **커널:** `linux-delayos` — DelayOS 커널(kernel.org 리눅스 7.3.x + BORE 등 패치: BORE 스케줄러, BBRv3, Clang ThinLTO, -O3, 1000Hz, 완전 선점, sched-ext)과 대체용 `linux-lts`. 패치 목록과 출처는 [docs/packaging.md](docs/packaging.md#2-커널)에 있습니다.
-- **스케줄러:** sched-ext `scx_lavd`, ananicy-cpp(CachyOS 규칙), irqbalance, GameMode.
-- **메모리:** zram(zstd), MGLRU, `vm.max_map_count` 최대.
-- **I/O:** HDD는 BFQ, SATA SSD는 mq-deadline, NVMe는 kyber 자동 선택.
-- **GPU:** 셰이더 캐시 확대, ntsync, 전체 화면 게임 컴포지터 우회.
-- **네트워크:** BBRv3와 fq.
-- **부팅:** 부팅 메뉴 자동 선택, 불필요한 대기 서비스 제거.
-- **자체 패키지 저장소:** 커널, DelayOS 셸·앱·설정(`delayos-*` 패키지), Proton을 `[delayos]` 저장소로 배포하므로 설치 뒤에도 `pacman -Syu`로 업데이트됩니다. x86-64-v3/v4, Zen 4/5 CPU에서는 그 수준으로 다시 빌드한 핵심 패키지(Mesa, Qt, KWin 등) 저장소를 씁니다(`delay-cpu-opt`). CachyOS 저장소는 선택 사항(`--source cachyos`). 자세한 내용은 [docs/packaging.md](docs/packaging.md), [docs/gaming-performance.md](docs/gaming-performance.md).
-- **게이밍 모드:** CPU EPP performance, LAVD gaming 모드, AMD GPU 최고 전원 상태, Ryzen X3D V-Cache 코어 우선. 끄면 켜기 전 값으로 복원.
-- **벤치마크:** `delay-bench`로 Windows(PresentMon/CapFrameX)와 DelayOS(MangoHud) 기록을 같은 식으로 비교 ([docs/benchmark.md](docs/benchmark.md)).
+- **Kernel:** `linux-delayos` - Linux 7.3.x with BORE scheduler, BBRv3, Clang ThinLTO, -O3, 1000 Hz, full preemption, sched-ext; `linux-lts` as a fallback. Patch list and sources: [docs/ko/packaging.md (Korean)](docs/ko/packaging.md#2-커널).
+- **Scheduler:** sched-ext `scx_lavd`, ananicy-cpp (CachyOS rules), irqbalance, GameMode.
+- **Memory:** zram (zstd), MGLRU, maximum `vm.max_map_count`.
+- **I/O:** BFQ for HDDs, mq-deadline for SATA SSDs, kyber for NVMe (picked automatically).
+- **GPU:** larger shader cache, ntsync, fullscreen compositor bypass.
+- **Network:** BBRv3 with fq.
+- **Boot:** automatic boot menu choice, unneeded wait services removed.
+- **Own package repository:** the kernel, the DelayOS shell, apps and settings (`delayos-*` packages) and Proton are published in the `[delayos]` repository, so `pacman -Syu` keeps an installed system up to date. On x86-64-v3/v4 and Zen 4/5 CPUs, core packages rebuilt for that level (Mesa, Qt, KWin, ...) are used (`delay-cpu-opt`). The CachyOS repository is optional (`--source cachyos`). Details: [docs/ko/packaging.md (Korean)](docs/ko/packaging.md), [docs/ko/gaming-performance.md (Korean)](docs/ko/gaming-performance.md).
+- **Gaming mode:** CPU EPP performance, LAVD gaming mode, highest AMD GPU power state, Ryzen X3D V-Cache core preference; restored to the previous values when turned off.
+- **Benchmark:** `delay-bench` compares Windows (PresentMon/CapFrameX) and DelayOS (MangoHud) captures in the same way ([docs/ko/benchmark.md (Korean)](docs/ko/benchmark.md)).
 
-## 구조
+## Layout
 
 ```
-build.sh              Arch에서 ISO 빌드 (커널 → AUR → 로컬 저장소 → mkarchiso)
-build-windows.ps1     Windows에서 WSL2 Arch로 build.sh 실행
-aur-packages.txt      AUR 패키지 (?로 표시한 것은 선택)
+build.sh              build the ISO on Arch (kernel -> AUR -> local repo -> mkarchiso)
+build-windows.ps1     run build.sh in WSL2 Arch from Windows
+aur-packages.txt      AUR packages (? marks optional ones)
 kernel/               linux-delayos, linux-delayos-eac
-packages/             pahole, delayos-sb-signed, delayos-* (airootfs를 패키지로 묶는 PKGBUILD와 files.list),
-                      proton-delayos, repo/curated.list (CPU 수준별 재빌드 목록)
-tools/                저장소 빌드·게시(repo-build.sh, repo-publish.sh, repo-update.sh, repo-fetch.sh), 키 생성,
-                      iso-secureboot.sh (ISO를 Secure Boot에서 부팅되게: shim + 서명된 GRUB/커널),
-                      iso-medium.sh (ISO의 /delayos: 설치 때 쓰는 패키지와 복구 환경, 4GiB 파일 크기 검사),
-                      vm/ (Windows + VMware에서 창 없이 빌드·테스트하는 스크립트)
-profile/              archiso 프로필
-  packages.x86_64     공식 저장소 패키지 (라이브 이미지)
-  packages-medium.x86_64  이미지 밖, USB의 /delayos/pkgs에 실려 설치 때 들어가는 패키지
-  airootfs/           시스템 설정, 셸 위젯, 앱, 테마
+packages/             pahole, delayos-sb-signed, delayos-* (PKGBUILDs and files.list that package airootfs),
+                      proton-delayos, repo/curated.list (rebuild list per CPU level)
+tools/                repository build/publish (repo-build.sh, repo-publish.sh, repo-update.sh, repo-fetch.sh), key generation,
+                      iso-secureboot.sh (make the ISO boot under Secure Boot: shim + signed GRUB/kernel),
+                      iso-medium.sh (/delayos on the ISO: install packages and recovery, 4 GiB file-size check),
+                      vm/ (scripts to build and test headlessly on Windows + VMware)
+profile/              archiso profile
+  packages.x86_64     official-repo packages (live image)
+  packages-medium.x86_64  packages kept off the image, carried in /delayos/pkgs on the USB and installed at install time
+  airootfs/           system configuration, shell widgets, apps, themes
 ```
 
-## 라이선스
+## Languages
+
+The documentation lives in [docs/en](docs/en/README.md) (English) and [docs/ko](docs/ko/README.md) (Korean); the English set is still partial and grows with each release. The ISO itself boots in Korean or English from its boot menu and the apps switch to English on a non-Korean system locale ([docs/en/i18n.md](docs/en/i18n.md)).
+
+## Credits / Inspiration
+
+- **UI/UX inspired by FlowOS.** FlowOS is closed source. DelayOS's desktop was written from scratch from FlowOS's public screenshots and demo videos; no FlowOS code, logo or artwork is used (see [docs/ko/brand.md (Korean)](docs/ko/brand.md)). The code here is all open under GPL-3.0.
+- **Performance tuning inspired by CachyOS.** Scheduler, sysctl and I/O settings follow CachyOS's published work, and the optional anti-cheat mode uses CachyOS's EAC kernel and certificate.
+- Built on Arch Linux, KDE Plasma, Wine/Proton, DXVK, Sober, and many other open-source projects.
+
+## Recovery
+
+If an update ever breaks the DelayOS desktop, pick **Plasma (stock, recovery)** in the session menu on the login screen. It starts plain KDE Plasma with its own empty config (`~/.config/delay-stock`), so you can fix things from a working desktop. A text-mode fallback is also available with `Ctrl+Alt+F3`.
+## License
 
 GPL-3.0

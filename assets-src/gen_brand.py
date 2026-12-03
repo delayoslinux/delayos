@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """DelayOS brand kit: mark variants, wordmark (Latin + Hangul, drawn here as outlines), lockups, PNG/ICO exports,
-favicons, GitHub images, the in-OS logo copies and the preview page. Brand sheet: docs/brand.md.
+favicons, GitHub images, the in-OS logo copies and the preview page. Brand sheet: docs/ko/brand.md.
 
   QT_QPA_PLATFORM=offscreen python3 assets-src/gen_brand.py <repo-root> [--sheet=<png>]
 
@@ -26,7 +26,7 @@ SVGNS = BM.SVGNS
 f2 = BM.f2
 WRITTEN = []
 
-# colours (docs/icon-style.md palette)
+# colours (docs/ko/icon-style.md palette)
 INK, WHITE = '#141A2E', '#FFFFFF'
 B400, B600 = '#7C93FF', '#4D6BFE'
 TEXT = {'dark': (WHITE, B400), 'light': (INK, B600), 'white': (WHITE, WHITE), 'black': ('#000000', '#000000')}
@@ -676,7 +676,7 @@ img.px{image-rendering:auto}
 @media(max-width:800px){.pair{grid-template-columns:1fr}}
 </style></head><body><main>
 <h1>DelayOS 브랜드 미리 보기</h1>
-<p>사용 규칙은 <code>docs/brand.md</code>에 있습니다. 이 페이지의 그림은 모두 <code>assets-src/gen_brand.py</code>가 만든 SVG를 그대로 넣은 것입니다(외부 파일 없음).</p>
+<p>사용 규칙은 <code>docs/ko/brand.md</code>에 있습니다. 이 페이지의 그림은 모두 <code>assets-src/gen_brand.py</code>가 만든 SVG를 그대로 넣은 것입니다(외부 파일 없음).</p>
 __BODY__
 </main></body></html>
 '''

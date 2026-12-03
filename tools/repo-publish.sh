@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Signs the local pool and publishes it to the DelayOS pacman repositories (docs/packaging.md).
+# Signs the local pool and publishes it to the DelayOS pacman repositories (docs/ko/packaging.md).
 #
 # Hosting: GitHub Releases of robiox-ui/delayos, one release per repository:
 #   [delayos] -> tag repo-delayos, [delayos-v3] -> repo-delayos-v3, [delayos-v4], [delayos-znver4]
@@ -162,7 +162,7 @@ release_id() { # $1 = level -> id (creates the release when it does not exist)
   local tag code; tag=$(release_tag "$1")
   code=$(gh GET "$API/releases/tags/$tag")
   if [[ $code == 404 ]]; then
-    printf '{"tag_name":"%s","name":"pacman repository [%s]","body":"Package repository of DelayOS. Not a download for people: pacman reads it (docs/packaging.md).","make_latest":"false"}' \
+    printf '{"tag_name":"%s","name":"pacman repository [%s]","body":"Package repository of DelayOS. Not a download for people: pacman reads it (docs/ko/packaging.md).","make_latest":"false"}' \
       "$tag" "$(repo_name "$1")" > "$TMP/req"
     code=$(gh POST "$API/releases" -H 'Content-Type: application/json' --data-binary "@$TMP/req")
     [[ $code == 201 ]] || die "cannot create the release $tag (HTTP $code): $(head -c 300 "$TMP/resp")"

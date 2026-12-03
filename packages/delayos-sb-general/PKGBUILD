@@ -1,5 +1,5 @@
 # DelayOS Secure Boot, GENERAL key: lets the normal DelayOS (linux-delayos) boot with Secure Boot
-# switched on. Needed by the hidden Windows for anti-cheat games (docs/windows-switch.md): Vanguard
+# switched on. Needed by the hidden Windows for anti-cheat games (docs/ko/windows-switch.md): Vanguard
 # on Windows 11 wants Secure Boot ON, and Secure Boot is one firmware-wide switch.
 #
 # Chain: firmware db (Microsoft) -> shimx64.efi (shim-signed) -> this GRUB -> this kernel image,
@@ -36,7 +36,7 @@ options=('!strip' '!debug')
 # GRUB under shim lock cannot load modules from disk, so everything grub.cfg uses is built in
 # (including what /etc/grub.d/05_delayos-winsetup needs: regexp, loadenv, chain, fat).
 # The same binary starts the live/install medium behind shim (tools/iso-secureboot.sh,
-# docs/secure-boot.md): iso9660, udf, probe, search_fs_file, regexp, font, gfxterm are for that.
+# docs/ko/secure-boot.md): iso9660, udf, probe, search_fs_file, regexp, font, gfxterm are for that.
 _grub_modules=(
     all_video bli boot btrfs cat chain configfile cpuid cryptodisk echo efifwsetup exfat ext2
     f2fs fat font gcry_rijndael gcry_sha256 gcry_sha512 gettext gfxmenu gfxterm gfxterm_background
@@ -88,7 +88,7 @@ build() {
     # revokes everything below grub,5, and such a PC would refuse this GRUB. GRUB knows the
     # generation its sources stand for (the "Global SBAT level" it was built with) and grub-mkimage
     # warns when the file says something else: use GRUB's own number.
-    # Check docs/secure-boot.md ("SBAT") whenever shim or GRUB are updated.
+    # Check docs/ko/secure-boot.md ("SBAT") whenever shim or GRUB are updated.
     local lvl
     lvl="$(grub-mkimage -O x86_64-efi -p "$_esp_prefix" --sbat sbat.csv -o sbat-probe.efi normal 2>&1 \
            | sed -n -E 's/.*build-time Global SBAT level ([0-9]+).*/\1/p' | head -n1)"
@@ -150,7 +150,7 @@ MEMDISKCFG
     bsdtar -xOf "$DELAYOS_KERNEL_PKG" "$kpath" > vmlinuz-linux-delayos
     sha256sum vmlinuz-linux-delayos | awk '{print $1}' > vmlinuz-linux-delayos.sha256
     echo "$kpath" | cut -d/ -f4 > kernel-release
-    # the signed image is this one kernel build: pacman keeps the two in step (docs/packaging.md)
+    # the signed image is this one kernel build: pacman keeps the two in step (docs/ko/packaging.md)
     bsdtar -xOf "$DELAYOS_KERNEL_PKG" .PKGINFO | sed -n 's/^pkgver = //p' > kernel-pkgver
     [ -s kernel-pkgver ] || { error "Cannot read the version of $DELAYOS_KERNEL_PKG"; return 1; }
     sbsign --key "$DELAYOS_SBG_KEY" --cert "$DELAYOS_SBG_CERT" --output vmlinuz-linux-delayos.signed vmlinuz-linux-delayos

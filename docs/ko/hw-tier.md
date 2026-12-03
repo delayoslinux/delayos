@@ -142,7 +142,7 @@ KWin·Plasma·앱이 바로 따릅니다. 셸의 불투명 유리는 `Theme.perf
 
 모드 파일은 한 형식(`MODE=<normal|gaming|saver|minimal>`, `#` 주석 가능)입니다. 사용자의 선택은
 `~/.config/delayos/perfmode`, 시스템 기본값은 `/etc/delay/mode.conf`(설치 프로그램에서 "최소" 설치를 고르면
-`delay-edition`이 `MODE=minimal`을 씀, docs/install-edition.md). 사용자의 선택이 이기고, 없으면 시스템 기본값을
+`delay-edition`이 `MODE=minimal`을 씀, docs/ko/install-edition.md). 사용자의 선택이 이기고, 없으면 시스템 기본값을
 따릅니다: 그런 PC의 첫 로그인에서 `delay-perfmode login`이 그 모드를 한 번 완전히 적용하고, 그때부터 사용자의 선택이 됩니다.
 
 ### 최소 모드의 대기 메모리 (측정, 로그인 60초 뒤, 사용자 프로세스 전체 PSS, 2회씩 번갈아)

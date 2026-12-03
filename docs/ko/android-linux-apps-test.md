@@ -1,6 +1,6 @@
 # Android apps and other-distribution apps: test report (2026-11-30)
 
-Design: `docs/android-linux-apps.md`. Test machine: a headless VMware Workstation VM (`vmrun ... nogui`, 4 vCPU, 4 GB, UEFI,
+Design: `docs/ko/android-linux-apps.md`. Test machine: a headless VMware Workstation VM (`vmrun ... nogui`, 4 vCPU, 4 GB, UEFI,
 the 2026.11.30 live ISO, a 40 GB second disk for the Waydroid image and the Podman storage), driven with
 `tools/vm/vm.ps1` (HTTP agent), `spectacle` for screenshots and a virtual uinput mouse/keyboard for clicks and the Start
 menu. The VM has a VMware virtual GPU (vmwgfx), so Android rendered in software (SwiftShader, `delay-android-gpu`).

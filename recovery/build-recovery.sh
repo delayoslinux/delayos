@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the DelayOS recovery environment image (docs/recovery.md). Run as root on Arch.
+# Build the DelayOS recovery environment image (docs/ko/recovery.md). Run as root on Arch.
 #   recovery/build-recovery.sh <image-dir>
 # Result: <image-dir>/delayos-re/{boot/x86_64/vmlinuz-*,boot/x86_64/initramfs-*.img,x86_64/airootfs.sfs,version}
 # build.sh copies that to /usr/share/delayos/recovery/image of the ISO; `delay-deploy recovery`
@@ -97,7 +97,7 @@ for u in systemd-networkd.service systemd-networkd.socket systemd-resolved.servi
          systemd-networkd-wait-online.service systemd-firstboot.service man-db.timer shadow.timer archlinux-keyring-wkd-sync.timer; do
   ln -sf /dev/null "$S/$u"
 done
-# Start of the recovery environment (docs/system-optimization.md, chapter 14): ldconfig.service rebuilt
+# Start of the recovery environment (docs/ko/system-optimization.md, chapter 14): ldconfig.service rebuilt
 # ld.so.cache from every library of the image at every start (ConditionNeedsUpdate is always true on an
 # archiso overlay; the cache is already in the image), and systemd-homed, -userdbd and -nsresourced
 # serve home directories, user records and namespaces that nothing in it uses.

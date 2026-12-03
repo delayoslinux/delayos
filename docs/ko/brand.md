@@ -1,6 +1,6 @@
 # DelayOS 브랜드 가이드
 
-DelayOS 로고를 쓰는 규칙입니다. 그림으로 한눈에 보려면 [reports/brand-preview.html](reports/brand-preview.html)을 여세요.
+DelayOS 로고를 쓰는 규칙입니다. 그림으로 한눈에 보려면 [reports/brand-preview.html](../reports/brand-preview.html)을 여세요.
 
 모든 파일은 `assets-src/gen_brand.py`가 만듭니다. 심벌 모양은 `assets-src/brand_mark.py` 한 곳에만 정의되어 있고, 아이콘 테마(`gen_icons.py`)도 그 정의를 씁니다. SVG를 손으로 고치지 말고 생성기를 고친 뒤 다시 실행하세요(맨 아래 "다시 만들기").
 
@@ -17,7 +17,7 @@ DelayOS 로고를 쓰는 규칙입니다. 그림으로 한눈에 보려면 [repo
 
 ## 2. 심벌 규격
 
-- 격자 64×64, 원의 반지름 28(지름 56), 바깥 여백 4. 아이콘 세트의 타일 격자(`docs/icon-style.md`)와 같은 크기입니다.
+- 격자 64×64, 원의 반지름 28(지름 56), 바깥 여백 4. 아이콘 세트의 타일 격자(`docs/ko/icon-style.md`)와 같은 크기입니다.
 - 물결 틈의 두께는 3.4, 물결의 높이는 ±3.2입니다. 16~24px로 쓸 때는 틈을 5.0으로 넓힌 `delayos-small.svg`를 씁니다(틈이 1px 아래로 내려가 뭉개지지 않게). PNG 16/22/24와 `.ico`의 16~24px은 이미 그렇게 만들어져 있습니다.
 - 로고는 아이콘 타일 위에 올리지 않습니다. 항상 원 그대로 씁니다.
 
@@ -154,7 +154,7 @@ DelayOS 로고를 쓰는 규칙입니다. 그림으로 한눈에 보려면 [repo
 | `delayfetch` / fastfetch | `/usr/share/delayos/fastfetch/logo.txt` (심벌을 반 칸 블록 문자로 옮긴 것, 34×17칸, 띠마다 색 `$1`~`$3`) |
 | Windows 연동 도우미의 트레이 아이콘 | `agent.ps1` 안의 `$DelayIconB64` (16/20/24/32px `.ico`) |
 
-로그인 화면(SDDM), 잠금 화면, 복구 환경, GRUB 메뉴에는 로고가 없습니다. 로그인·잠금 화면은 화면 설계(`docs/ui-spec.md`)에 로고가 없고, 복구 환경은 글자 화면이며, GRUB은 테마 없이 글자 메뉴를 씁니다.
+로그인 화면(SDDM), 잠금 화면, 복구 환경, GRUB 메뉴에는 로고가 없습니다. 로그인·잠금 화면은 화면 설계(`docs/ko/ui-spec.md`)에 로고가 없고, 복구 환경은 글자 화면이며, GRUB은 테마 없이 글자 메뉴를 씁니다.
 
 ## 10. 다시 만들기
 
@@ -194,4 +194,4 @@ python3 assets-src/gen_icons.py profile/airootfs --keep              # 아이콘
 결과 행 교체와 미끄러지는 선택, 메뉴의 키보드 강조, 클립보드 삭제, 알림 "모두 지우기"(차례로 밀려 나감), 달력 달 바꾸기,
 파일 탐색기 섬네일 페이드와 방향을 따르는 폴더 전환, 드롭다운 열고 닫기, Store 설치 단추 → 진행 알약 → 열기, 잠금 화면 깨우기
 (시계는 글꼴 크기가 아니라 크기 변환). 키보드 포커스는 강조색 2 px 링 하나(`Theme.focusRing`, 반경 = 컨트롤 반경 + 3)가
-포커스를 받은 컨트롤로 옮겨 다닙니다. 자세한 목록과 측정은 `docs/bughunt/area-b.md`의 Round 2와 `docs/latency.md`.
+포커스를 받은 컨트롤로 옮겨 다닙니다. 자세한 목록과 측정은 `docs/bughunt/area-b.md`의 Round 2와 `docs/ko/latency.md`.

@@ -2,7 +2,7 @@ import QtQuick
 import DelayUI
 import DelaySys
 
-// "추천 구성 다시 설치" (docs/install-edition.md): shown on the Store's home page only on a system that was
+// "추천 구성 다시 설치" (docs/ko/install-edition.md): shown on the Store's home page only on a system that was
 // installed as 최소 (delay-edition status = minimal, win.edition). One click installs what the installer left
 // out (browser, Windows game support, Android, office and media apps) through installer.restoreFull().
 Rectangle {

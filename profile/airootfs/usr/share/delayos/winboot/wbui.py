@@ -1,4 +1,4 @@
-"""delay-winboot UI controller (QML context object `wb`). See docs/windows-switch.md.
+"""delay-winboot UI controller (QML context object `wb`). See docs/ko/windows-switch.md.
 
 Modes shown by qml/main.qml:
   busy      nothing visible yet (asking the root helper)

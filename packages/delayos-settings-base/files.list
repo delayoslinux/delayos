@@ -1,4 +1,4 @@
-# System tuning and the gaming/driver tools (docs/gaming-performance.md, docs/cachyos/system-tuning.md)
+# System tuning and the gaming/driver tools (docs/ko/gaming-performance.md, docs/cachyos/system-tuning.md)
 etc/ananicy.d/00-delayos/
 etc/environment.d/90-delayos.conf
 etc/gamemode.ini
@@ -44,6 +44,8 @@ usr/lib/udev/
 !usr/lib/udev/rules.d/61-delayos-winsetup.rules
 usr/local/bin/delay-cpu-opt
 usr/local/bin/delay-eac
+usr/local/bin/delay-diag
+usr/lib/delayos/cachyos-eac/
 usr/local/bin/delay-firstboot
 usr/local/bin/delay-gamemode
 usr/local/bin/delay-gamemode-root
@@ -58,7 +60,7 @@ usr/share/X11/xorg.conf.d/20-touchpad.conf
 usr/share/delayos/eac/
 usr/share/delayos/trust/
 usr/share/polkit-1/actions/org.delayos.eac.policy
-# snapshots and recovery (docs/recovery.md)
+# snapshots and recovery (docs/ko/recovery.md)
 etc/grub.d/
 usr/local/bin/delay-deploy
 usr/local/bin/delay-recovery-ctl
@@ -67,7 +69,7 @@ etc/xdg/autostart/org.delayos.SnapshotBoot.desktop
 usr/lib/delayos/delay-recovery-info
 # what the install medium carries next to the live image (packages, recovery environment)
 usr/lib/delayos/delay-medium
-# Full / Minimal edition (docs/install-edition.md): the removal list and the tool that applies it
+# Full / Minimal edition (docs/ko/install-edition.md): the removal list and the tool that applies it
 usr/lib/delayos/delay-edition
 usr/share/delayos/minimal-remove.list
 usr/lib/delayos/delay-grub-ko
@@ -92,7 +94,7 @@ usr/lib/delayos/delay-wifi-pm
 usr/lib/delayos/delay-net-latency
 # every Steam game through delay-game (opt-in, 설정 › 도구)
 usr/bin/delay-steam-launch
-# audio latency: PipeWire quantum, pipewire-pulse buffers (games), no sink suspend (docs/latency.md)
+# audio latency: PipeWire quantum, pipewire-pulse buffers (games), no sink suspend (docs/ko/latency.md)
 usr/share/pipewire/pipewire.conf.d/50-delayos-lowlatency.conf
 usr/share/pipewire/pipewire-pulse.conf.d/50-delayos-lowlatency.conf
 usr/share/wireplumber/wireplumber.conf.d/50-delayos-lowlatency.conf

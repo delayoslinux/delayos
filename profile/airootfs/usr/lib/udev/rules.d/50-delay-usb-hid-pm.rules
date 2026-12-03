@@ -1,4 +1,4 @@
-# DelayOS: USB keyboards, mice and game controllers never autosuspend (docs/latency.md).
+# DelayOS: USB keyboards, mice and game controllers never autosuspend (docs/ko/latency.md).
 # A suspended HID device needs a remote wake-up and a resume of its port before the first event of a
 # movement or key press gets through (several milliseconds). usbhid allows autosuspend for devices
 # that offer remote wake-up, and power-saving tools may switch it on for every port. The device of a

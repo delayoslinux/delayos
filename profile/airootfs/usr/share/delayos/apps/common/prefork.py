@@ -48,7 +48,7 @@ def _short_of_memory():
 
 
 def _potato():
-    """The potato hardware tier (docs/hw-tier.md: <= 4.5 GB, <= 2 CPUs or software rendering): no resident
+    """The potato hardware tier (docs/ko/hw-tier.md: <= 4.5 GB, <= 2 CPUs or software rendering): no resident
     pre-started interpreter there: on such a PC its resident ~60 MB weigh more than the PySide6 import it
     saves per app start. DELAY_PREFORK=force still uses one. The 최소 performance mode (delay-perfmode) counts as
     potato here: it leaves a flag in $XDG_RUNTIME_DIR while it is on."""

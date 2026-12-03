@@ -21,6 +21,24 @@ import subprocess
 import sys
 import tempfile
 
+
+def _is_ko():
+    """True when the user's locale is Korean (DELAYOS_LANG overrides the usual locale variables)."""
+    for key in ("DELAYOS_LANG", "LC_ALL", "LC_MESSAGES", "LANGUAGE", "LANG"):
+        val = os.environ.get(key, "")
+        if val:
+            return val.lower().startswith("ko")
+    return False
+
+
+KO = _is_ko()
+
+
+def _(ko, en):
+    """English by default, Korean only for Korean locales."""
+    return ko if KO else en
+
+
 EAC_PKG = "linux-delayos-eac"
 NORMAL_PKG = "linux-delayos"
 EAC_OPTS = ["lockdown=integrity", "lsm=landlock,lockdown,yama,integrity,bpf", "iommu.passthrough=0",
@@ -173,7 +191,7 @@ def find_esp():
 def detect_loader():
     if os.path.exists(GRUB_DEFAULT_FILE) and os.path.exists(GRUB_CFG):
         return "grub"
-    rc, _ = run(["bootctl", "is-installed"])
+    rc, _out = run(["bootctl", "is-installed"])
     if rc == 0:
         return "systemd-boot"
     # as a user bootctl cannot read the ESP: ask the running boot loader (Boot Loader Interface)
@@ -316,7 +334,7 @@ def load_facts():
 
 def cmd_facts():
     if os.geteuid() != 0:
-        print("delay-eac facts: root 권한이 필요합니다.", file=sys.stderr)
+        print(_("delay-eac facts: root 권한이 필요합니다.", "delay-eac facts: root privileges are required."), file=sys.stderr)
         return 1
     write_facts(collect_root_facts())
     return 0
@@ -372,7 +390,8 @@ def gather():
     installed = bool(eac_version) and shim_on_esp and entry
     # "pending": provided by the anti-cheat boot entry, which is installed but not running
     later = "pending" if installed and not eac_running else "fail"
-    later_detail = "안티치트 모드로 부팅하면 켜집니다." if installed else "안티치트 모드가 아직 설정되지 않았습니다."
+    later_detail = (_("안티치트 모드로 부팅하면 켜집니다.", "Turns on when you boot into anti-cheat mode.") if installed
+                    else _("안티치트 모드가 아직 설정되지 않았습니다.", "Anti-cheat mode is not set up yet."))
     checks = []
 
     # 1. kernel and modules
@@ -395,86 +414,100 @@ def gather():
             pass
     if not eac_running:
         if eac_version:
-            st, det = later, f"지금은 일반 커널({rel})로 부팅되어 있습니다. {later_detail}"
+            st, det = later, _(f"지금은 일반 커널({rel})로 부팅되어 있습니다. {later_detail}",
+                               f"Currently booted with the normal kernel ({rel}). {later_detail}")
         else:
-            st, det = "fail", f"안티치트 커널({EAC_PKG})이 설치되어 있지 않습니다."
-        fix = "부팅 메뉴에서 '%s'를 선택하세요." % ENTRY_TITLE if eac_version else "delay-eac setup 을 실행하세요."
-        checks.append(check("kernel", 1, "서명된 커널과 모듈", st, det, fix))
+            st, det = "fail", _(f"안티치트 커널({EAC_PKG})이 설치되어 있지 않습니다.",
+                            f"The anti-cheat kernel ({EAC_PKG}) is not installed.")
+        fix = (_("부팅 메뉴에서 '%s'를 선택하세요." % ENTRY_TITLE, "Select '%s' in the boot menu." % ENTRY_TITLE)
+               if eac_version else _("delay-eac setup 을 실행하세요.", "Run delay-eac setup."))
+        checks.append(check("kernel", 1, _("서명된 커널과 모듈", "Signed kernel and modules"), st, det, fix))
     elif missing_opts:
-        checks.append(check("kernel", 1, "서명된 커널과 모듈", "fail",
-                            "안티치트 커널이 필요한 부팅 옵션 없이 시작되었습니다: " + " ".join(missing_opts),
-                            "고급 메뉴의 커널 항목이 아니라 '%s' 항목으로 부팅하세요." % ENTRY_TITLE))
+        checks.append(check("kernel", 1, _("서명된 커널과 모듈", "Signed kernel and modules"), "fail",
+                            _("안티치트 커널이 필요한 부팅 옵션 없이 시작되었습니다: ",
+                              "The anti-cheat kernel started without the required boot options: ") + " ".join(missing_opts),
+                            _("고급 메뉴의 커널 항목이 아니라 '%s' 항목으로 부팅하세요." % ENTRY_TITLE,
+                            "Boot the '%s' entry, not a kernel entry from the advanced menu." % ENTRY_TITLE)))
     elif not sig_enforce or tainted & TAINT_UNSIGNED_MODULE:
-        checks.append(check("kernel", 1, "서명된 커널과 모듈", "fail",
-                            "서명되지 않은 커널 모듈이 로드되었거나 모듈 서명 강제가 꺼져 있습니다.",
-                            "DKMS 모듈 대신 linux-delayos-eac-* 모듈 패키지를 쓰세요."))
+        checks.append(check("kernel", 1, _("서명된 커널과 모듈", "Signed kernel and modules"), "fail",
+                            _("서명되지 않은 커널 모듈이 로드되었거나 모듈 서명 강제가 꺼져 있습니다.",
+                              "An unsigned kernel module is loaded, or module signature enforcement is off."),
+                            _("DKMS 모듈 대신 linux-delayos-eac-* 모듈 패키지를 쓰세요.",
+                            "Use the linux-delayos-eac-* module packages instead of DKMS modules.")))
     elif image_ok is False:
-        checks.append(check("kernel", 1, "서명된 커널과 모듈", "fail",
-                            "커널 이미지가 DelayOS 키로 서명되어 있지 않습니다.", "sudo pacman -S %s" % EAC_PKG))
+        checks.append(check("kernel", 1, _("서명된 커널과 모듈", "Signed kernel and modules"), "fail",
+                            _("커널 이미지가 DelayOS 키로 서명되어 있지 않습니다.", "The kernel image is not signed with the DelayOS key."), "sudo pacman -S %s" % EAC_PKG))
     elif acpi_upgrade:
-        checks.append(check("kernel", 1, "서명된 커널과 모듈", "fail",
-                            "이 커널은 initramfs의 ACPI 테이블을 불러옵니다(오래된 빌드).", "sudo pacman -Syu"))
+        checks.append(check("kernel", 1, _("서명된 커널과 모듈", "Signed kernel and modules"), "fail",
+                            _("이 커널은 initramfs의 ACPI 테이블을 불러옵니다(오래된 빌드).",
+                                "This kernel loads ACPI tables from the initramfs (old build)."), "sudo pacman -Syu"))
     else:
-        checks.append(check("kernel", 1, "서명된 커널과 모듈", "ok",
-                            f"{EAC_PKG} {eac_version or rel}, DelayOS 서명, 모듈 서명 강제"))
+        checks.append(check("kernel", 1, _("서명된 커널과 모듈", "Signed kernel and modules"), "ok",
+                            _(f"{EAC_PKG} {eac_version or rel}, DelayOS 서명, 모듈 서명 강제",
+                            f"{EAC_PKG} {eac_version or rel}, DelayOS-signed, module signature enforcement")))
 
     # 2. TPM 2.0
     tpm_major = (read("/sys/class/tpm/tpm0/tpm_version_major") or "").strip()
     if tpm_major == "2":
         if os.path.isdir("/sys/class/tpm/tpm0/pcr-sha256"):
-            checks.append(check("tpm", 2, "TPM 2.0", "ok", "TPM 2.0 사용 중"))
+            checks.append(check("tpm", 2, "TPM 2.0", "ok", _("TPM 2.0 사용 중", "TPM 2.0 in use")))
         else:
-            checks.append(check("tpm", 2, "TPM 2.0", "fail", "TPM의 SHA-256 PCR 뱅크가 꺼져 있습니다.",
-                                "BIOS의 TPM 설정에서 SHA-256 PCR 뱅크를 켜세요."))
+            checks.append(check("tpm", 2, "TPM 2.0", "fail", _("TPM의 SHA-256 PCR 뱅크가 꺼져 있습니다.", "The TPM SHA-256 PCR bank is disabled."),
+                                _("BIOS의 TPM 설정에서 SHA-256 PCR 뱅크를 켜세요.", "Enable the SHA-256 PCR bank in the BIOS TPM settings.")))
     elif tpm_major:
-        checks.append(check("tpm", 2, "TPM 2.0", "fail", f"TPM {tpm_major}.x 입니다. TPM 2.0이 필요합니다.",
-                            "BIOS에서 TPM 2.0 모드(Intel PTT / AMD fTPM)를 켜세요."))
+        checks.append(check("tpm", 2, "TPM 2.0", "fail", _(f"TPM {tpm_major}.x 입니다. TPM 2.0이 필요합니다.", f"This is TPM {tpm_major}.x. TPM 2.0 is required."),
+                            _("BIOS에서 TPM 2.0 모드(Intel PTT / AMD fTPM)를 켜세요.", "Enable TPM 2.0 mode (Intel PTT / AMD fTPM) in the BIOS.")))
     else:
-        checks.append(check("tpm", 2, "TPM 2.0", "fail", "TPM을 찾을 수 없습니다.",
-                            "BIOS에서 TPM 2.0(Intel PTT / AMD fTPM)을 켜세요."))
+        checks.append(check("tpm", 2, "TPM 2.0", "fail", _("TPM을 찾을 수 없습니다.", "No TPM found."),
+                            _("BIOS에서 TPM 2.0(Intel PTT / AMD fTPM)을 켜세요.", "Enable TPM 2.0 (Intel PTT / AMD fTPM) in the BIOS.")))
 
     # 3. Secure Boot with well-known keys only
     if not uefi:
-        checks.append(check("secure_boot", 3, "Secure Boot", "fail", "레거시(CSM) 모드로 부팅되었습니다.",
-                            "BIOS에서 CSM을 끄고 UEFI 모드로 다시 설치해야 합니다."))
+        checks.append(check("secure_boot", 3, "Secure Boot", "fail", _("레거시(CSM) 모드로 부팅되었습니다.", "Booted in legacy (CSM) mode."),
+                            _("BIOS에서 CSM을 끄고 UEFI 모드로 다시 설치해야 합니다.", "Disable CSM in the BIOS and reinstall in UEFI mode.")))
     elif sb != 1:
-        checks.append(check("secure_boot", 3, "Secure Boot", "fail", "Secure Boot가 꺼져 있습니다.",
-                            "delay-eac setup 후 BIOS에서 Secure Boot를 켜세요."))
+        checks.append(check("secure_boot", 3, "Secure Boot", "fail", _("Secure Boot가 꺼져 있습니다.", "Secure Boot is off."),
+                            _("delay-eac setup 후 BIOS에서 Secure Boot를 켜세요.", "Run delay-eac setup, then enable Secure Boot in the BIOS.")))
     elif setup_mode == 1:
-        checks.append(check("secure_boot", 3, "Secure Boot", "fail", "펌웨어가 설정 모드(Setup Mode)입니다.",
-                            "BIOS에서 Secure Boot 키를 기본값(공장 키)으로 복원하세요."))
+        checks.append(check("secure_boot", 3, "Secure Boot", "fail", _("펌웨어가 설정 모드(Setup Mode)입니다.", "The firmware is in Setup Mode."),
+                            _("BIOS에서 Secure Boot 키를 기본값(공장 키)으로 복원하세요.", "Restore the Secure Boot keys to default (factory keys) in the BIOS.")))
     elif shim_validation_off:
-        checks.append(check("secure_boot", 3, "Secure Boot", "fail", "shim의 서명 검증이 꺼져 있습니다.",
-                            "sudo mokutil --enable-validation 후 재부팅하세요."))
+        checks.append(check("secure_boot", 3, "Secure Boot", "fail", _("shim의 서명 검증이 꺼져 있습니다.", "shim signature validation is off."),
+                            _("sudo mokutil --enable-validation 후 재부팅하세요.", "Run sudo mokutil --enable-validation, then reboot.")))
     elif mok["unknown"]:
         checks.append(check("secure_boot", 3, "Secure Boot", "fail",
-                            "알 수 없는 MOK 키가 등록되어 있습니다: " + ", ".join(mok["unknown"]),
-                            "sudo mokutil --delete <인증서> 로 지우세요(다른 배포판/DKMS용 키)."))
+                            _("알 수 없는 MOK 키가 등록되어 있습니다: ", "Unknown MOK keys are enrolled: ") + ", ".join(mok["unknown"]),
+                            _("sudo mokutil --delete <인증서> 로 지우세요(다른 배포판/DKMS용 키).",
+                            "Remove them with sudo mokutil --delete <certificate> (keys for other distros / DKMS).")))
     elif facts and facts.get("event_log_readable") and facts.get("verified_by_delayos") is False \
             and EAC_PKG == running_pkgbase:
         checks.append(check("secure_boot", 3, "Secure Boot", "fail",
-                            "TPM 기록상 이번 부팅은 DelayOS 키로 검증되지 않았습니다.",
-                            "DelayOS Secure Boot 항목(shim)으로 부팅했는지 확인하세요. MSI 보드는 "
-                            "'Secure Boot Preset'을 'Maximum Security'로 설정하세요."))
+                            _("TPM 기록상 이번 부팅은 DelayOS 키로 검증되지 않았습니다.",
+                              "According to the TPM log, this boot was not verified by the DelayOS key."),
+                            _("DelayOS Secure Boot 항목(shim)으로 부팅했는지 확인하세요. MSI 보드는 "
+                              "'Secure Boot Preset'을 'Maximum Security'로 설정하세요.",
+                              "Check that you booted the DelayOS Secure Boot entry (shim). On MSI boards, "
+                              "set 'Secure Boot Preset' to 'Maximum Security'.")))
     else:
-        det = "Secure Boot 사용 중" + (", shim으로 부팅" if booted_via_shim else "")
+        det = _("Secure Boot 사용 중", "Secure Boot in use") + (_(", shim으로 부팅", ", booted via shim") if booted_via_shim else "")
         checks.append(check("secure_boot", 3, "Secure Boot", "ok", det))
 
     # 4. Measured boot (firmware TCG2 event log; systemd-stub / systemd-pcrlock as fallback)
     sd_measured = os.path.exists(f"{EFIVARS}/StubPcrKernelImage-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f") or \
         os.path.exists("/run/log/systemd/tpm2-measure.log")
     if os.path.exists(EVENT_LOG):
-        checks.append(check("measured_boot", 4, "측정 부팅(Measured Boot)", "ok",
-                            "TPM 이벤트 로그가 있습니다(부트로더가 측정함)."))
+        checks.append(check("measured_boot", 4, _("측정 부팅(Measured Boot)", "Measured boot"), "ok",
+                            _("TPM 이벤트 로그가 있습니다(부트로더가 측정함).", "A TPM event log exists (measured by the boot loader).")))
     elif tpm_major == "2" and sd_measured:
-        checks.append(check("measured_boot", 4, "측정 부팅(Measured Boot)", "ok",
-                            "systemd가 부팅 단계를 TPM에 측정했습니다."))
+        checks.append(check("measured_boot", 4, _("측정 부팅(Measured Boot)", "Measured boot"), "ok",
+                            _("systemd가 부팅 단계를 TPM에 측정했습니다.", "systemd measured the boot stages into the TPM.")))
     elif tpm_major == "2":
-        checks.append(check("measured_boot", 4, "측정 부팅(Measured Boot)", "fail",
-                            "펌웨어가 TPM 이벤트 로그를 제공하지 않습니다.", "BIOS를 최신 버전으로 업데이트하세요."))
+        checks.append(check("measured_boot", 4, _("측정 부팅(Measured Boot)", "Measured boot"), "fail",
+                            _("펌웨어가 TPM 이벤트 로그를 제공하지 않습니다.", "The firmware does not provide a TPM event log."),
+                            _("BIOS를 최신 버전으로 업데이트하세요.", "Update the BIOS to the latest version.")))
     else:
-        checks.append(check("measured_boot", 4, "측정 부팅(Measured Boot)", "fail", "TPM 2.0이 없습니다.",
-                            "BIOS에서 TPM 2.0을 켜세요."))
+        checks.append(check("measured_boot", 4, _("측정 부팅(Measured Boot)", "Measured boot"), "fail", _("TPM 2.0이 없습니다.", "No TPM 2.0 found."),
+                            _("BIOS에서 TPM 2.0을 켜세요.", "Enable TPM 2.0 in the BIOS.")))
 
     # 5. IOMMU
     hw_iommu = os.path.exists("/sys/firmware/acpi/tables/DMAR") or os.path.exists("/sys/firmware/acpi/tables/IVRS")
@@ -496,66 +529,70 @@ def gather():
         gpu = [d for d in devs if (read(f"/sys/bus/pci/devices/{d}/vendor") or "").strip() == "0x1002"
                and (read(f"/sys/bus/pci/devices/{d}/class") or "").startswith("0x03")]
         (amd_gpu_bypass if gpu else bypass).extend(devs)
-    iommu_title = "IOMMU (DMA 보호)"
-    iommu_fix = "BIOS에서 IOMMU를 켜세요 (Intel: VT-d, AMD: AMD-Vi / IOMMU)."
+    iommu_title = _("IOMMU (DMA 보호)", "IOMMU (DMA protection)")
+    iommu_fix = _("BIOS에서 IOMMU를 켜세요 (Intel: VT-d, AMD: AMD-Vi / IOMMU).",
+                  "Enable IOMMU in the BIOS (Intel: VT-d, AMD: AMD-Vi / IOMMU).")
     if handheld and not types:
-        checks.append(check("iommu", 5, iommu_title, "not_required", "휴대용 게임기에서는 필요하지 않습니다."))
+        checks.append(check("iommu", 5, iommu_title, "not_required", _("휴대용 게임기에서는 필요하지 않습니다.", "Not required on handheld devices.")))
     elif not types:
         if hw_iommu and not eac_running:
-            checks.append(check("iommu", 5, iommu_title, later, "하드웨어 IOMMU가 있습니다. " + later_detail))
+            checks.append(check("iommu", 5, iommu_title, later, _("하드웨어 IOMMU가 있습니다. ", "A hardware IOMMU is present. ") + later_detail))
         else:
-            checks.append(check("iommu", 5, iommu_title, "fail", "IOMMU가 꺼져 있습니다.", iommu_fix))
+            checks.append(check("iommu", 5, iommu_title, "fail", _("IOMMU가 꺼져 있습니다.", "IOMMU is off."), iommu_fix))
     elif all(t == "identity" for t in types.values()) or bypass:
         if eac_running:
             checks.append(check("iommu", 5, iommu_title, "fail",
-                                "IOMMU가 통과(passthrough) 모드입니다" + (": " + " ".join(bypass) if bypass else "."),
-                                "부팅 옵션에서 iommu=pt / iommu.passthrough=1 을 지우세요."))
+                                _("IOMMU가 통과(passthrough) 모드입니다", "IOMMU is in passthrough mode") + (": " + " ".join(bypass) if bypass else "."),
+                                _("부팅 옵션에서 iommu=pt / iommu.passthrough=1 을 지우세요.",
+                                "Remove iommu=pt / iommu.passthrough=1 from the boot options.")))
         else:
-            checks.append(check("iommu", 5, iommu_title, later, "IOMMU가 켜져 있습니다. " + later_detail))
+            checks.append(check("iommu", 5, iommu_title, later, _("IOMMU가 켜져 있습니다. ", "IOMMU is on. ") + later_detail))
     elif amd_gpu_bypass:
         checks.append(check("iommu", 5, iommu_title, "warn",
-                            "IOMMU 사용 중, 단 AMD GPU는 커널 기본값으로 통과 모드입니다: " + " ".join(amd_gpu_bypass)))
+                            _("IOMMU 사용 중, 단 AMD GPU는 커널 기본값으로 통과 모드입니다: ",
+                              "IOMMU in use, but AMD GPUs use passthrough mode by kernel default: ") + " ".join(amd_gpu_bypass)))
     elif eac_running and missing_opts and any(o.startswith(("iommu", "intel_iommu")) for o in missing_opts):
-        checks.append(check("iommu", 5, iommu_title, "fail", "IOMMU 부팅 옵션이 빠져 있습니다.",
-                            "'%s' 항목으로 부팅하세요." % ENTRY_TITLE))
+        checks.append(check("iommu", 5, iommu_title, "fail", _("IOMMU 부팅 옵션이 빠져 있습니다.", "IOMMU boot options are missing."),
+                            _("'%s' 항목으로 부팅하세요." % ENTRY_TITLE, "Boot the '%s' entry." % ENTRY_TITLE)))
     else:
-        checks.append(check("iommu", 5, iommu_title, "ok", "IOMMU 사용 중(DMA 변환)"))
+        checks.append(check("iommu", 5, iommu_title, "ok", _("IOMMU 사용 중(DMA 변환)", "IOMMU in use (DMA remapping)")))
 
     # 6. Lockdown
     lock = read("/sys/kernel/security/lockdown") or ""
     m = re.search(r"\[(\w+)\]", lock)
     mode = m.group(1) if m else "none"
     if mode == "integrity":
-        checks.append(check("lockdown", 6, "커널 잠금(무결성 모드)", "ok", "lockdown=integrity"))
+        checks.append(check("lockdown", 6, _("커널 잠금(무결성 모드)", "Kernel lockdown (integrity mode)"), "ok", "lockdown=integrity"))
     elif mode == "confidentiality":
-        checks.append(check("lockdown", 6, "커널 잠금(무결성 모드)", "warn",
-                            "기밀성(confidentiality) 모드입니다. EAC는 무결성(integrity) 모드를 요구합니다."))
+        checks.append(check("lockdown", 6, _("커널 잠금(무결성 모드)", "Kernel lockdown (integrity mode)"), "warn",
+                            _("기밀성(confidentiality) 모드입니다. EAC는 무결성(integrity) 모드를 요구합니다.",
+                            "Lockdown is in confidentiality mode. EAC requires integrity mode.")))
     else:
-        checks.append(check("lockdown", 6, "커널 잠금(무결성 모드)", "fail" if eac_running else later,
-                            "커널 잠금이 꺼져 있습니다." if eac_running else later_detail,
-                            "'%s' 항목으로 부팅하세요." % ENTRY_TITLE))
+        checks.append(check("lockdown", 6, _("커널 잠금(무결성 모드)", "Kernel lockdown (integrity mode)"), "fail" if eac_running else later,
+                            _("커널 잠금이 꺼져 있습니다.", "Kernel lockdown is off.") if eac_running else later_detail,
+                            _("'%s' 항목으로 부팅하세요." % ENTRY_TITLE, "Boot the '%s' entry." % ENTRY_TITLE)))
 
     # 7. kexec disabled
     kexec = (read("/proc/sys/kernel/kexec_load_disabled") or "").strip()
     if kexec == "1":
-        checks.append(check("kexec", 7, "kexec 차단", "ok", "kexec_load_disabled=1"))
+        checks.append(check("kexec", 7, _("kexec 차단", "kexec disabled"), "ok", "kexec_load_disabled=1"))
     else:
-        checks.append(check("kexec", 7, "kexec 차단", "fail" if eac_running else later,
-                            "kexec가 허용되어 있습니다." if eac_running else later_detail,
-                            "'%s' 항목으로 부팅하세요." % ENTRY_TITLE))
+        checks.append(check("kexec", 7, _("kexec 차단", "kexec disabled"), "fail" if eac_running else later,
+                            _("kexec가 허용되어 있습니다.", "kexec is allowed.") if eac_running else later_detail,
+                            _("'%s' 항목으로 부팅하세요." % ENTRY_TITLE, "Boot the '%s' entry." % ENTRY_TITLE)))
 
     # 8. BPF LSM
     lsms = (read("/sys/kernel/security/lsm") or "").strip().split(",")
     btf = os.path.exists("/sys/kernel/btf/vmlinux")
     if "bpf" in lsms and btf:
-        checks.append(check("bpf_lsm", 8, "BPF LSM", "ok", "활성 LSM: " + ",".join(lsms)))
+        checks.append(check("bpf_lsm", 8, "BPF LSM", "ok", _("활성 LSM: ", "Active LSMs: ") + ",".join(lsms)))
     elif "bpf" in lsms:
-        checks.append(check("bpf_lsm", 8, "BPF LSM", "fail", "BTF(/sys/kernel/btf/vmlinux)가 없습니다.",
+        checks.append(check("bpf_lsm", 8, "BPF LSM", "fail", _("BTF(/sys/kernel/btf/vmlinux)가 없습니다.", "BTF (/sys/kernel/btf/vmlinux) is missing."),
                             "sudo pacman -S %s" % EAC_PKG))
     else:
         checks.append(check("bpf_lsm", 8, "BPF LSM", "fail" if eac_running else later,
-                            ("BPF LSM이 꺼져 있습니다. 활성 LSM: " + ",".join(lsms)) if eac_running else later_detail,
-                            "'%s' 항목으로 부팅하세요." % ENTRY_TITLE))
+                            (_("BPF LSM이 꺼져 있습니다. 활성 LSM: ", "BPF LSM is off. Active LSMs: ") + ",".join(lsms)) if eac_running else later_detail,
+                            _("'%s' 항목으로 부팅하세요." % ENTRY_TITLE, "Boot the '%s' entry." % ENTRY_TITLE)))
 
     # overall state
     st = {c["id"]: c["status"] for c in checks}
@@ -579,17 +616,26 @@ def gather():
         state = "ready"
 
     summaries = {
-        "unsupported": ("이 PC는 UEFI로 부팅되지 않아 안티치트 모드를 쓸 수 없습니다.",
-                        "BIOS에서 UEFI 부팅으로 바꾸고 DelayOS를 다시 설치하세요."),
-        "not_installed": ("안티치트 모드가 설정되지 않았습니다.", "'안티치트 모드 설정'(delay-eac setup)을 실행하세요."),
-        "mok_pending": ("DelayOS 인증서 등록이 대기 중입니다.",
-                        "재부팅 후 파란 화면(MokManager)에서 'Enroll MOK'를 선택하고 설정한 비밀번호를 입력하세요."),
-        "firmware_required": ("BIOS 설정이 필요합니다.", "BIOS에서 Secure Boot, TPM 2.0, IOMMU를 켜세요."),
-        "reboot_required": ("안티치트 모드가 준비되었습니다.", "'%s'로 다시 시작하세요." % ENTRY_TITLE),
-        "check_failed": ("안티치트 모드로 부팅했지만 일부 조건이 맞지 않습니다.", "아래 항목을 확인하세요."),
-        "ready_waiting_epic": ("모든 조건을 갖췄습니다. Epic의 DelayOS 키 승인을 기다리는 중입니다.",
-                               "승인 전까지 EAC 게임은 실행을 거부합니다. 일반 게임은 일반 모드에서 하세요."),
-        "ready": ("안티치트(EAC Linux v2) 게임을 실행할 수 있습니다.", ""),
+        "unsupported": (_("이 PC는 UEFI로 부팅되지 않아 안티치트 모드를 쓸 수 없습니다.",
+                          "This PC is not booted in UEFI mode, so anti-cheat mode cannot be used."),
+                        _("BIOS에서 UEFI 부팅으로 바꾸고 DelayOS를 다시 설치하세요.",
+                          "Switch to UEFI boot in the BIOS and reinstall DelayOS.")),
+        "not_installed": (_("안티치트 모드가 설정되지 않았습니다.", "Anti-cheat mode is not set up."),
+                          _("'안티치트 모드 설정'(delay-eac setup)을 실행하세요.", "Run 'Set up anti-cheat mode' (delay-eac setup).")),
+        "mok_pending": (_("DelayOS 인증서 등록이 대기 중입니다.", "DelayOS certificate enrollment is pending."),
+                        _("재부팅 후 파란 화면(MokManager)에서 'Enroll MOK'를 선택하고 설정한 비밀번호를 입력하세요.",
+                          "After rebooting, choose 'Enroll MOK' on the blue screen (MokManager) and enter the password you set.")),
+        "firmware_required": (_("BIOS 설정이 필요합니다.", "BIOS settings are required."),
+                              _("BIOS에서 Secure Boot, TPM 2.0, IOMMU를 켜세요.", "Enable Secure Boot, TPM 2.0 and IOMMU in the BIOS.")),
+        "reboot_required": (_("안티치트 모드가 준비되었습니다.", "Anti-cheat mode is ready."),
+                            _("'%s'로 다시 시작하세요." % ENTRY_TITLE, "Restart into '%s'." % ENTRY_TITLE)),
+        "check_failed": (_("안티치트 모드로 부팅했지만 일부 조건이 맞지 않습니다.", "Booted in anti-cheat mode, but some requirements are not met."),
+                         _("아래 항목을 확인하세요.", "Check the items below.")),
+        "ready_waiting_epic": (_("모든 조건을 갖췄습니다. Epic의 DelayOS 키 승인을 기다리는 중입니다.",
+                                 "All requirements are met. Waiting for Epic to approve the DelayOS key."),
+                               _("승인 전까지 EAC 게임은 실행을 거부합니다. 일반 게임은 일반 모드에서 하세요.",
+                                 "EAC games will refuse to start until it is approved. Play regular games in normal mode.")),
+        "ready": (_("안티치트(EAC Linux v2) 게임을 실행할 수 있습니다.", "You can run anti-cheat (EAC Linux v2) games."), ""),
     }
     summary, next_step = summaries[state]
 
@@ -601,8 +647,9 @@ def gather():
         "summary": summary,
         "next_step": next_step,
         "epic_key": {"status": epic,
-                     "detail": "Epic이 DelayOS 키를 승인했습니다." if epic == "accepted"
-                     else "Epic의 승인 목록에 DelayOS 키가 아직 없습니다(배포판 차원의 대기 사항)."},
+                     "detail": _("Epic이 DelayOS 키를 승인했습니다.", "Epic has approved the DelayOS key.") if epic == "accepted"
+                     else _("Epic의 승인 목록에 DelayOS 키가 아직 없습니다(배포판 차원의 대기 사항).",
+                            "The DelayOS key is not on Epic's approved list yet (pending at the distribution level).")},
         "kernel": {"running": rel, "running_package": running_pkgbase or None, "eac_running": eac_running,
                    "eac_installed": bool(eac_version), "eac_version": eac_version,
                    "cmdline_ok": eac_running and not missing_opts, "missing_cmdline": missing_opts},
@@ -621,7 +668,8 @@ def gather():
 
 MARKS = {"ok": ("✓", "32"), "warn": ("!", "33"), "fail": ("✗", "31"), "pending": ("…", "36"),
          "not_required": ("-", "90"), "unknown": ("?", "90")}
-LABELS = {"ok": "충족", "warn": "주의", "fail": "미충족", "pending": "부팅 후", "not_required": "불필요", "unknown": "확인 불가"}
+LABELS = {"ok": _("충족", "met"), "warn": _("주의", "warning"), "fail": _("미충족", "not met"), "pending": _("부팅 후", "after boot"),
+          "not_required": _("불필요", "not required"), "unknown": _("확인 불가", "unknown")}
 
 
 def cmd_status(as_json):
@@ -634,7 +682,7 @@ def cmd_status(as_json):
     def paint(txt, code):
         return f"\033[{code}m{txt}\033[0m" if color else txt
 
-    print(paint("DelayOS 안티치트 모드 (Easy Anti-Cheat Linux v2)", "1"))
+    print(paint(_("DelayOS 안티치트 모드 (Easy Anti-Cheat Linux v2)", "DelayOS anti-cheat mode (Easy Anti-Cheat Linux v2)"), "1"))
     print("─" * 52)
     for c in data["checks"]:
         mark, code = MARKS.get(c["status"], ("?", "90"))
@@ -644,13 +692,18 @@ def cmd_status(as_json):
             print(f"      → {c['fix']}")
     print("─" * 52)
     k = data["kernel"]
-    print(f" 실행 중인 커널: {k['running']}" + (" (안티치트 모드)" if k["eac_running"] else ""))
+    print(_(f" 실행 중인 커널: {k['running']}", f" Running kernel: {k['running']}")
+          + (_(" (안티치트 모드)", " (anti-cheat mode)") if k["eac_running"] else ""))
     b = data["boot"]
-    print(f" 부트로더: {b['loader'] or '알 수 없음'}, 부팅 항목: {'있음' if b['eac_entry'] else '없음'}, "
-          f"shim: {'설치됨' if b['shim_installed'] else '없음'}, DelayOS 인증서(MOK): "
-          + {"enrolled": "등록됨", "pending": "등록 대기", "absent": "미등록"}.get(data["mok"]["delayos"], "확인 불가"))
-    print(f" Epic 키 승인: {'승인됨' if data['epic_key']['status'] == 'accepted' else '대기 중'}"
-          f" — {data['epic_key']['detail']}")
+    print(_(f" 부트로더: {b['loader'] or '알 수 없음'}, 부팅 항목: {'있음' if b['eac_entry'] else '없음'}, "
+            f"shim: {'설치됨' if b['shim_installed'] else '없음'}, DelayOS 인증서(MOK): ",
+            f" Boot loader: {b['loader'] or 'unknown'}, boot entry: {'yes' if b['eac_entry'] else 'no'}, "
+            f"shim: {'installed' if b['shim_installed'] else 'no'}, DelayOS certificate (MOK): ")
+          + {"enrolled": _("등록됨", "enrolled"), "pending": _("등록 대기", "pending"),
+             "absent": _("미등록", "not enrolled")}.get(data["mok"]["delayos"], _("확인 불가", "unknown")))
+    print(_(f" Epic 키 승인: {'승인됨' if data['epic_key']['status'] == 'accepted' else '대기 중'}",
+            f" Epic key approval: {'approved' if data['epic_key']['status'] == 'accepted' else 'waiting'}")
+          + f" — {data['epic_key']['detail']}")
     print()
     print(paint(data["summary"], "1"))
     if data["next_step"]:
@@ -668,7 +721,7 @@ def step(msg):
 
 
 def die(msg):
-    print("오류: " + msg, file=sys.stderr, flush=True)
+    print(_("오류: ", "Error: ") + msg, file=sys.stderr, flush=True)
     sys.exit(1)
 
 
@@ -676,14 +729,14 @@ def need_root():
     if os.geteuid() != 0:
         if shutil.which("pkexec"):
             os.execvp("pkexec", ["pkexec", SELF] + sys.argv[1:])
-        die("root 권한이 필요합니다: sudo delay-eac " + " ".join(sys.argv[1:]))
+        die(_("root 권한이 필요합니다: sudo delay-eac ", "root privileges are required: sudo delay-eac ") + " ".join(sys.argv[1:]))
 
 
 def sh(cmd, what):
     say("    $ " + " ".join(cmd))
     rc = subprocess.call(cmd)
     if rc != 0:
-        die(f"{what} 실패 (종료 코드 {rc})")
+        die(_(f"{what} 실패 (종료 코드 {rc})", f"{what} failed (exit code {rc})"))
 
 
 def local_pkg_file(name):
@@ -748,9 +801,13 @@ def check_nvidia_match(files):
                     want = dep.split("=", 1)[1]
                     have = (nv or "").split("-")[0].split(":")[-1]
                     if have and want != have:
-                        die(f"설치된 nvidia-utils({have})와 안티치트 커널용 NVIDIA 모듈({want})의 버전이 다릅니다.\n"
-                            "      DelayOS 업데이트(새 linux-delayos-eac-nvidia-open)를 기다리거나 nvidia-utils를 "
-                            f"{want} 버전으로 맞추세요. 아무것도 변경하지 않았습니다.")
+                        die(_(f"설치된 nvidia-utils({have})와 안티치트 커널용 NVIDIA 모듈({want})의 버전이 다릅니다.\n"
+                              "      DelayOS 업데이트(새 linux-delayos-eac-nvidia-open)를 기다리거나 nvidia-utils를 "
+                              f"{want} 버전으로 맞추세요. 아무것도 변경하지 않았습니다.",
+                              f"The installed nvidia-utils ({have}) and the NVIDIA module for the anti-cheat kernel ({want}) "
+                              "have different versions.\n"
+                              "      Wait for a DelayOS update (new linux-delayos-eac-nvidia-open) or set nvidia-utils to "
+                              f"version {want}. Nothing was changed."))
 
 
 def base_options_sdboot(esp):
@@ -775,7 +832,7 @@ def eac_options(base):
 
 
 GRUB_SCRIPT_TEXT = r"""#!/bin/sh
-# DelayOS: boot entry "DelayOS (안티치트 모드)" for linux-delayos-eac (Easy Anti-Cheat Linux v2).
+# DelayOS: boot entry "%(title)s" for linux-delayos-eac (Easy Anti-Cheat Linux v2).
 # Written by "delay-eac setup". Remove it with: sudo rm %(script)s && sudo grub-mkconfig -o /boot/grub/grub.cfg
 set -e
 prefix="/usr"
@@ -853,14 +910,14 @@ configfile ($root)%(rel)s/grub.cfg
 
 
 def setup_grub(esp, sbdir):
-    step("GRUB: 서명된 GRUB과 부팅 항목 '%s' 설치" % ENTRY_TITLE)
+    step(_("GRUB: 서명된 GRUB과 부팅 항목 '%s' 설치" % ENTRY_TITLE, "GRUB: installing signed GRUB and boot entry '%s'" % ENTRY_TITLE))
     if not os.path.isfile(SIGNED_GRUB):
-        die(f"{SIGNED_GRUB} 가 없습니다 (delayos-sb-signed 패키지).")
+        die(_(f"{SIGNED_GRUB} 가 없습니다 (delayos-sb-signed 패키지).", f"{SIGNED_GRUB} is missing (delayos-sb-signed package)."))
     shutil.copyfile(SIGNED_GRUB, os.path.join(sbdir, "grubx64.efi"))
     rc, uuid = run(["grub-probe", "--target=fs_uuid", "/boot/grub"])
     rc2, rel = run(["grub-mkrelpath", "/boot/grub"])
     if rc != 0 or rc2 != 0 or not uuid.strip():
-        die("/boot/grub 의 파일 시스템을 찾지 못했습니다 (grub-probe).")
+        die(_("/boot/grub 의 파일 시스템을 찾지 못했습니다 (grub-probe).", "Could not find the file system of /boot/grub (grub-probe)."))
     rc, crypt = run(["grub-probe", "--target=cryptodisk_uuid", "/boot/grub"])
     crypt = crypt.strip() if rc == 0 else ""
     with open(os.path.join(sbdir, "grub.cfg"), "w", newline="\n") as f:
@@ -877,28 +934,31 @@ def setup_grub(esp, sbdir):
     if not re.search(r"^GRUB_TOP_LEVEL=", conf, re.M) and os.path.exists(normal):
         with open(GRUB_DEFAULT_FILE, "a", newline="\n") as f:
             f.write(f"\n# Added by delay-eac: keep the normal kernel as GRUB's default entry\nGRUB_TOP_LEVEL=\"{normal}\"\n")
-        say(f"    GRUB_TOP_LEVEL=\"{normal}\" 추가")
+        say(_(f"    GRUB_TOP_LEVEL=\"{normal}\" 추가", f"    Added GRUB_TOP_LEVEL=\"{normal}\""))
     sh(["grub-mkconfig", "-o", GRUB_CFG], "grub-mkconfig")
     if ENTRY_TITLE not in (read(GRUB_CFG) or ""):
-        die("grub.cfg 에 안티치트 항목이 만들어지지 않았습니다.")
+        die(_("grub.cfg 에 안티치트 항목이 만들어지지 않았습니다.", "The anti-cheat entry was not created in grub.cfg."))
     if re.search(r"^GRUB_SAVEDEFAULT=\"?true", conf, re.M):
-        say("    참고: GRUB_SAVEDEFAULT=true 라서 안티치트 항목을 한 번 고르면 다음에도 그 항목으로 부팅됩니다.")
+        say(_("    참고: GRUB_SAVEDEFAULT=true 라서 안티치트 항목을 한 번 고르면 다음에도 그 항목으로 부팅됩니다.",
+         "    Note: GRUB_SAVEDEFAULT=true is set, so once you pick the anti-cheat entry it will be used on later boots too."))
 
 
 def setup_sdboot(esp, sbdir):
-    step("systemd-boot: 서명된 systemd-boot와 부팅 항목 '%s' 설치" % ENTRY_TITLE)
+    step(_("systemd-boot: 서명된 systemd-boot와 부팅 항목 '%s' 설치" % ENTRY_TITLE,
+          "systemd-boot: installing signed systemd-boot and boot entry '%s'" % ENTRY_TITLE))
     if not os.path.isfile(SIGNED_SDBOOT):
-        die(f"{SIGNED_SDBOOT} 가 없습니다 (delayos-sb-signed 패키지).")
+        die(_(f"{SIGNED_SDBOOT} 가 없습니다 (delayos-sb-signed 패키지).", f"{SIGNED_SDBOOT} is missing (delayos-sb-signed package)."))
     # shim starts \EFI\DELAYOS_SB\grubx64.efi: here that is the signed systemd-boot
     shutil.copyfile(SIGNED_SDBOOT, os.path.join(sbdir, "grubx64.efi"))
     run(["bootctl", "update", "--graceful"])          # installs *.efi.signed as the normal systemd-boot
     rc, bootp = run(["bootctl", "--print-boot-path"])
     bootp = bootp.strip() if rc == 0 and bootp.strip() else esp
     if not os.path.isfile(os.path.join(bootp, f"vmlinuz-{EAC_PKG}")):
-        die(f"{bootp}/vmlinuz-{EAC_PKG} 가 없습니다. systemd-boot는 커널이 EFI 시스템 파티션(/boot)에 있어야 합니다.")
+        die(_(f"{bootp}/vmlinuz-{EAC_PKG} 가 없습니다. systemd-boot는 커널이 EFI 시스템 파티션(/boot)에 있어야 합니다.",
+              f"{bootp}/vmlinuz-{EAC_PKG} is missing. systemd-boot needs the kernel on the EFI system partition (/boot)."))
     opts = eac_options(base_options_sdboot(esp))
     if not any(o.startswith("root=") for o in opts):
-        die("root= 옵션을 찾지 못했습니다.")
+        die(_("root= 옵션을 찾지 못했습니다.", "Could not find the root= option."))
     lines = [f"title   {ENTRY_TITLE}", f"sort-key {ENTRY_ID}", f"linux   /vmlinuz-{EAC_PKG}"]
     for u in ("intel-ucode.img", "amd-ucode.img"):
         if os.path.isfile(os.path.join(bootp, u)):
@@ -908,7 +968,7 @@ def setup_sdboot(esp, sbdir):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", newline="\n") as f:
         f.write("\n".join(lines) + "\n")
-    say(f"    {path} 작성")
+    say(_(f"    {path} 작성", f"    Wrote {path}"))
 
 
 def esp_disk_part(esp):
@@ -917,28 +977,28 @@ def esp_disk_part(esp):
     part = (read(f"/sys/class/block/{name}/partition") or "").strip()
     parent = os.path.basename(os.path.dirname(os.path.realpath(f"/sys/class/block/{name}")))
     if not part or not parent:
-        die(f"{esp} 의 디스크/파티션 번호를 찾지 못했습니다.")
+        die(_(f"{esp} 의 디스크/파티션 번호를 찾지 못했습니다.", f"Could not determine the disk/partition number of {esp}."))
     return "/dev/" + parent, part
 
 
 def import_mok(args):
-    step("DelayOS 인증서를 MOK(Machine Owner Key)로 등록 요청")
+    step(_("DelayOS 인증서를 MOK(Machine Owner Key)로 등록 요청", "Requesting enrollment of the DelayOS certificate as a MOK (Machine Owner Key)"))
     if not os.path.isfile(CA_CER):
-        die(f"{CA_CER} 가 없습니다 (delayos-sb-signed 패키지).")
+        die(_(f"{CA_CER} 가 없습니다 (delayos-sb-signed 패키지).", f"{CA_CER} is missing (delayos-sb-signed package)."))
     mok = mok_info()
     if mok["delayos"] == "enrolled":
-        say("    이미 등록되어 있습니다.")
+        say(_("    이미 등록되어 있습니다.", "    Already enrolled."))
         return False
     if mok["delayos"] == "pending":
-        say("    이미 등록 요청되어 있습니다. 재부팅 후 MokManager에서 승인하세요.")
+        say(_("    이미 등록 요청되어 있습니다. 재부팅 후 MokManager에서 승인하세요.", "    Enrollment is already requested. Approve it in MokManager after rebooting."))
         return True
     if args.mok_password_stdin:
         pw = sys.stdin.readline().rstrip("\r\n")
         if not 1 <= len(pw) <= 256:
-            die("MOK 비밀번호가 비어 있습니다.")
+            die(_("MOK 비밀번호가 비어 있습니다.", "The MOK password is empty."))
         rc, hashed = run(["openssl", "passwd", "-6", "-stdin"], inp=pw + "\n")
         if rc != 0 or not hashed.startswith("$6$"):
-            die("비밀번호 해시를 만들지 못했습니다 (openssl).")
+            die(_("비밀번호 해시를 만들지 못했습니다 (openssl).", "Could not create the password hash (openssl)."))
         with tempfile.NamedTemporaryFile("w", delete=False) as f:
             f.write(hashed.strip() + "\n")
             hf = f.name
@@ -948,11 +1008,14 @@ def import_mok(args):
         finally:
             os.unlink(hf)
     elif sys.stdin.isatty():
-        say("    지금 정하는 '일회용 비밀번호'는 재부팅 후 파란 화면(MokManager)에서 한 번 더 입력합니다.")
-        say("    (MokManager는 영문 키보드 배열입니다. 숫자와 영문 소문자만 쓰는 것을 권장합니다.)")
+        say(_("    지금 정하는 '일회용 비밀번호'는 재부팅 후 파란 화면(MokManager)에서 한 번 더 입력합니다.",
+             "    You will enter the one-time password you set now once more on the blue screen (MokManager) after rebooting."))
+        say(_("    (MokManager는 영문 키보드 배열입니다. 숫자와 영문 소문자만 쓰는 것을 권장합니다.)",
+             "    (MokManager uses a US keyboard layout. Use only digits and lowercase letters.)"))
         sh(["mokutil", "--import", CA_CER], "mokutil --import")
     else:
-        die("터미널이 없습니다. --mok-password-stdin 으로 비밀번호를 넘기거나 터미널에서 실행하세요.")
+        die(_("터미널이 없습니다. --mok-password-stdin 으로 비밀번호를 넘기거나 터미널에서 실행하세요.",
+             "No terminal available. Pass the password with --mok-password-stdin or run from a terminal."))
     return True
 
 
@@ -960,48 +1023,54 @@ def confirm(args, question):
     if args.yes:
         return True
     if not sys.stdin.isatty():
-        die("확인할 수 없습니다(터미널 없음). --yes 를 붙여 실행하세요.")
+        die(_("확인할 수 없습니다(터미널 없음). --yes 를 붙여 실행하세요.", "Cannot ask for confirmation (no terminal). Run with --yes."))
     ans = input(f"    {question} [y/N] ").strip().lower()
     return ans in ("y", "yes", "ㅇ", "예", "네")
 
 
 def cmd_setup(args):
     need_root()
-    say("DelayOS 안티치트 모드 설정 (Easy Anti-Cheat Linux v2)")
-    step("요구 사항 확인")
+    say(_("DelayOS 안티치트 모드 설정 (Easy Anti-Cheat Linux v2)", "DelayOS anti-cheat mode setup (Easy Anti-Cheat Linux v2)"))
+    step(_("요구 사항 확인", "Checking requirements"))
     if not os.path.isdir("/sys/firmware/efi"):
-        die("UEFI 모드로 부팅되지 않았습니다. 레거시(CSM) 부팅에서는 안티치트 모드를 쓸 수 없습니다.")
+        die(_("UEFI 모드로 부팅되지 않았습니다. 레거시(CSM) 부팅에서는 안티치트 모드를 쓸 수 없습니다.",
+             "Not booted in UEFI mode. Anti-cheat mode cannot be used with legacy (CSM) boot."))
     if os.uname().machine != "x86_64":
-        die("x86_64 PC만 지원합니다.")
+        die(_("x86_64 PC만 지원합니다.", "Only x86_64 PCs are supported."))
     if (read("/sys/class/tpm/tpm0/tpm_version_major") or "").strip() != "2":
-        say("    주의: TPM 2.0이 보이지 않습니다. 설정 후 BIOS에서 TPM(Intel PTT / AMD fTPM)을 켜야 합니다.")
+        say(_("    주의: TPM 2.0이 보이지 않습니다. 설정 후 BIOS에서 TPM(Intel PTT / AMD fTPM)을 켜야 합니다.",
+             "    Warning: TPM 2.0 was not found. After setup, enable the TPM (Intel PTT / AMD fTPM) in the BIOS."))
     if not (os.path.exists("/sys/firmware/acpi/tables/DMAR") or os.path.exists("/sys/firmware/acpi/tables/IVRS")):
-        say("    주의: IOMMU가 꺼져 있습니다. BIOS에서 VT-d(Intel) 또는 AMD-Vi/IOMMU를 켜야 합니다.")
+        say(_("    주의: IOMMU가 꺼져 있습니다. BIOS에서 VT-d(Intel) 또는 AMD-Vi/IOMMU를 켜야 합니다.",
+             "    Warning: IOMMU is off. Enable VT-d (Intel) or AMD-Vi/IOMMU in the BIOS."))
     esp = find_esp()
     if not esp:
-        die("EFI 시스템 파티션을 찾지 못했습니다.")
+        die(_("EFI 시스템 파티션을 찾지 못했습니다.", "Could not find the EFI system partition."))
     loader = args.loader if args.loader != "auto" else detect_loader()
     if loader not in ("grub", "systemd-boot"):
-        die("GRUB 또는 systemd-boot를 찾지 못했습니다. --loader 로 지정하세요.")
-    say(f"    EFI 시스템 파티션: {esp}, 부트로더: {loader}")
+        die(_("GRUB 또는 systemd-boot를 찾지 못했습니다. --loader 로 지정하세요.", "Could not find GRUB or systemd-boot. Specify one with --loader."))
+    say(_(f"    EFI 시스템 파티션: {esp}, 부트로더: {loader}", f"    EFI system partition: {esp}, boot loader: {loader}"))
 
-    step("설치할 패키지 확인")
+    step(_("설치할 패키지 확인", "Checking packages to install"))
     files, repo, missing = plan_packages()
     if missing:
-        die("다음 패키지를 찾을 수 없습니다: " + ", ".join(missing) +
-            ("\n      shim-signed는 AUR 패키지입니다: yay -S shim-signed" if "shim-signed" in missing else ""))
+        die(_("다음 패키지를 찾을 수 없습니다: ", "These packages could not be found: ") + ", ".join(missing) +
+            (_("\n      shim-signed는 AUR 패키지입니다: yay -S shim-signed",
+               "\n      shim-signed is an AUR package: yay -S shim-signed") if "shim-signed" in missing else ""))
     check_nvidia_match(files)
     for f in files:
         say("    " + os.path.basename(f))
     for n in repo:
-        say("    " + n + " (저장소)")
+        say("    " + n + _(" (저장소)", " (repository)"))
     say("")
-    say("    안티치트 모드에서는 최대 절전(하이버네이션), 서명되지 않은 DKMS 모듈(xpadneo 등),")
-    say("    /dev/mem·MSR 쓰기 도구가 동작하지 않습니다. 일반 모드는 그대로입니다.")
-    if not confirm(args, "안티치트 모드를 설정할까요?"):
-        die("취소했습니다.")
+    say(_("    안티치트 모드에서는 최대 절전(하이버네이션), 서명되지 않은 DKMS 모듈(xpadneo 등),",
+          "    In anti-cheat mode, hibernation, unsigned DKMS modules (such as xpadneo),"))
+    say(_("    /dev/mem·MSR 쓰기 도구가 동작하지 않습니다. 일반 모드는 그대로입니다.",
+          "    and /dev/mem / MSR write tools do not work. Normal mode is unchanged."))
+    if not confirm(args, _("안티치트 모드를 설정할까요?", "Set up anti-cheat mode?")):
+        die(_("취소했습니다.", "Cancelled."))
 
-    step("패키지 설치")
+    step(_("패키지 설치", "Installing packages"))
     if files:
         sh(["pacman", "-U", "--needed", "--noconfirm"] + files, "pacman -U")
     if repo:
@@ -1010,19 +1079,19 @@ def cmd_setup(args):
         sh(["mkinitcpio", "-p", EAC_PKG], "mkinitcpio")
     if os.path.exists(CA_CRT) and shutil.which("sbverify"):
         if run(["sbverify", "--cert", CA_CRT, f"/boot/vmlinuz-{EAC_PKG}"])[0] != 0:
-            die(f"/boot/vmlinuz-{EAC_PKG} 가 DelayOS 키로 서명되어 있지 않습니다.")
+            die(_(f"/boot/vmlinuz-{EAC_PKG} 가 DelayOS 키로 서명되어 있지 않습니다.", f"/boot/vmlinuz-{EAC_PKG} is not signed with the DelayOS key."))
 
-    step(f"shim 설치 ({esp}/EFI/{ESP_SUBDIR})")
+    step(_(f"shim 설치 ({esp}/EFI/{ESP_SUBDIR})", f"Installing shim ({esp}/EFI/{ESP_SUBDIR})"))
     shim = find_shim()
     if not shim:
-        die("shimx64.efi 를 찾지 못했습니다 (shim-signed 패키지).")
+        die(_("shimx64.efi 를 찾지 못했습니다 (shim-signed 패키지).", "Could not find shimx64.efi (shim-signed package)."))
     sbdir = os.path.join(esp, "EFI", ESP_SUBDIR)
     os.makedirs(sbdir, exist_ok=True)
     for f in ("shimx64.efi", "mmx64.efi"):
         if os.path.isfile(os.path.join(shim, f)):
             shutil.copyfile(os.path.join(shim, f), os.path.join(sbdir, f))
     if not os.path.isfile(os.path.join(sbdir, "mmx64.efi")):
-        die("mmx64.efi(MokManager)를 찾지 못했습니다 (shim-signed 패키지).")
+        die(_("mmx64.efi(MokManager)를 찾지 못했습니다 (shim-signed 패키지).", "Could not find mmx64.efi (MokManager) (shim-signed package)."))
     # MokManager can also enroll it by hand ("Enroll key from disk")
     shutil.copyfile(CA_CER, os.path.join(sbdir, "delayos-sb-ca.cer"))
 
@@ -1031,7 +1100,7 @@ def cmd_setup(args):
     else:
         setup_sdboot(esp, sbdir)
 
-    step("UEFI 부팅 항목 '%s'" % NVRAM_LABEL)
+    step(_("UEFI 부팅 항목 '%s'" % NVRAM_LABEL, "UEFI boot entry '%s'" % NVRAM_LABEL))
     num = eac_nvram_num()
     if not num:
         disk, part = esp_disk_part(esp)
@@ -1039,9 +1108,9 @@ def cmd_setup(args):
             "--loader", f"\\EFI\\{ESP_SUBDIR}\\shimx64.efi"], "efibootmgr --create")
         num = eac_nvram_num()
     if not num:
-        die("UEFI 부팅 항목을 만들지 못했습니다.")
+        die(_("UEFI 부팅 항목을 만들지 못했습니다.", "Could not create the UEFI boot entry."))
     run(["efibootmgr", "--quiet", "--bootnext", num])
-    say(f"    Boot{num} {NVRAM_LABEL} (부팅 순서 맨 앞, 다음 부팅에 사용)")
+    say(_(f"    Boot{num} {NVRAM_LABEL} (부팅 순서 맨 앞, 다음 부팅에 사용)", f"    Boot{num} {NVRAM_LABEL} (first in boot order, used for the next boot)"))
 
     pending = import_mok(args)
     try:
@@ -1051,29 +1120,37 @@ def cmd_setup(args):
 
     mok = mok_info()
     if mok["unknown"]:
-        say("\n    주의: EAC는 Epic이 아는 키만 MOK에 있어야 합니다. 다음 키를 지우세요(sudo mokutil --delete ...):")
+        say(_("\n    주의: EAC는 Epic이 아는 키만 MOK에 있어야 합니다. 다음 키를 지우세요(sudo mokutil --delete ...):",
+             "\n    Warning: EAC requires that only keys known to Epic are in the MOK list. Remove these keys (sudo mokutil --delete ...):"))
         for s in mok["unknown"]:
             say("      - " + s)
 
-    step("완료. 다음 순서로 진행하세요")
+    step(_("완료. 다음 순서로 진행하세요", "Done. Continue with these steps"))
     n = 1
     if pending:
-        say(f"  {n}. 재부팅하면 파란 화면(MokManager)이 나타납니다: 'Enroll MOK' → 'Continue' → 'Yes' →")
-        say("     방금 정한 비밀번호 입력 → 'Reboot'. (10초 안에 아무 키나 눌러야 합니다.)")
+        say(_(f"  {n}. 재부팅하면 파란 화면(MokManager)이 나타납니다: 'Enroll MOK' → 'Continue' → 'Yes' →",
+              f"  {n}. After rebooting, a blue screen (MokManager) appears: 'Enroll MOK' -> 'Continue' -> 'Yes' ->"))
+        say(_("     방금 정한 비밀번호 입력 → 'Reboot'. (10초 안에 아무 키나 눌러야 합니다.)",
+              "     enter the password you just set -> 'Reboot'. (Press any key within 10 seconds.)"))
         n += 1
-    say(f"  {n}. BIOS 설정(부팅 중 Del / F2)에서:")
-    say("       - Secure Boot 켜기 (OS 유형 'Windows UEFI', 'Microsoft 3rd-party UEFI CA 허용'이 있으면 켜기)")
-    say("       - TPM 2.0 켜기 (Intel PTT / AMD fTPM)")
-    say("       - IOMMU 켜기 (Intel VT-d / AMD-Vi, 'IOMMU: Enabled')")
+    say(_(f"  {n}. BIOS 설정(부팅 중 Del / F2)에서:", f"  {n}. In the BIOS settings (press Del / F2 while booting):"))
+    say(_("       - Secure Boot 켜기 (OS 유형 'Windows UEFI', 'Microsoft 3rd-party UEFI CA 허용'이 있으면 켜기)",
+          "       - Enable Secure Boot (if present, set OS type to 'Windows UEFI' and enable 'Allow Microsoft 3rd-party UEFI CA')"))
+    say(_("       - TPM 2.0 켜기 (Intel PTT / AMD fTPM)", "       - Enable TPM 2.0 (Intel PTT / AMD fTPM)"))
+    say(_("       - IOMMU 켜기 (Intel VT-d / AMD-Vi, 'IOMMU: Enabled')", "       - Enable IOMMU (Intel VT-d / AMD-Vi, 'IOMMU: Enabled')"))
     n += 1
-    say(f"  {n}. 부팅 메뉴에서 '{ENTRY_TITLE}'를 고르세요(Secure Boot가 켜져 있으면 자동 선택).")
-    say("     Secure Boot가 켜져 있으면 안티치트 모드와 Windows만 부팅됩니다. 일반 모드(linux-delayos)는")
-    say("     Secure Boot를 끈 상태에서 씁니다.")
+    say(_(f"  {n}. 부팅 메뉴에서 '{ENTRY_TITLE}'를 고르세요(Secure Boot가 켜져 있으면 자동 선택).",
+          f"  {n}. Choose '{ENTRY_TITLE}' in the boot menu (selected automatically when Secure Boot is on)."))
+    say(_("     Secure Boot가 켜져 있으면 안티치트 모드와 Windows만 부팅됩니다. 일반 모드(linux-delayos)는",
+          "     With Secure Boot on, only anti-cheat mode and Windows boot. Use normal mode (linux-delayos)"))
+    say(_("     Secure Boot를 끈 상태에서 씁니다.", "     with Secure Boot turned off."))
     n += 1
-    say(f"  {n}. 안티치트 모드에서 'delay-eac status'로 확인하세요.")
+    say(_(f"  {n}. 안티치트 모드에서 'delay-eac status'로 확인하세요.", f"  {n}. Verify with 'delay-eac status' in anti-cheat mode."))
     say("")
-    say("  참고: Epic이 DelayOS 키를 승인하기 전까지 EAC 게임은 모든 조건을 갖춰도 실행을 거부합니다.")
-    say("        그때까지는 Secure Boot를 끈 채 일반 모드로 게임하면 됩니다.")
+    say(_("  참고: Epic이 DelayOS 키를 승인하기 전까지 EAC 게임은 모든 조건을 갖춰도 실행을 거부합니다.",
+          "  Note: Until Epic approves the DelayOS key, EAC games refuse to start even if every requirement is met."))
+    say(_("        그때까지는 Secure Boot를 끈 채 일반 모드로 게임하면 됩니다.",
+          "        Until then, play in normal mode with Secure Boot turned off."))
     return 0
 
 
@@ -1083,31 +1160,162 @@ def cmd_boot(args):
     num = eac_nvram_num()
     if loader == "grub":
         if not grub_entry_present():
-            die("안티치트 부팅 항목이 없습니다. 먼저 delay-eac setup 을 실행하세요.")
+            die(_("안티치트 부팅 항목이 없습니다. 먼저 delay-eac setup 을 실행하세요.", "No anti-cheat boot entry. Run delay-eac setup first."))
         sh(["grub-reboot", ENTRY_ID], "grub-reboot")
         if num:
             run(["efibootmgr", "--quiet", "--bootnext", num])
         os.execvp("systemctl", ["systemctl", "reboot"])
     elif loader == "systemd-boot":
         os.execvp("systemctl", ["systemctl", "reboot", f"--boot-loader-entry={SDBOOT_ENTRY}"])
-    die("부트로더를 찾지 못했습니다.")
+    die(_("부트로더를 찾지 못했습니다.", "Could not find a boot loader."))
+
+
+# Epic Games Launcher (Preview) for Linux: Epic publishes it as an AppImage (https://launcher.epicgames.com, 2026-12-02).
+# Fortnite itself is installed from inside it and runs through Proton. Plain user install, no root.
+LAUNCHER_URL = "https://launcher-public-service-prod06.ol.epicgames.com/launcher/api/installer/download/EpicGamesLauncher-x86_64.AppImage"
+
+
+def cmd_launcher(args):
+    import urllib.request
+    home = os.path.expanduser("~")
+    d = os.path.join(os.environ.get("XDG_DATA_HOME", os.path.join(home, ".local/share")), "delayos/epic")
+    app = os.path.join(d, "EpicGamesLauncher.AppImage")
+    if args.run and not os.path.exists(app):
+        die(_("런처가 아직 설치되지 않았습니다: delay-eac launcher", "The launcher is not installed yet: delay-eac launcher"))
+    if not os.path.exists(app) or args.update:
+        os.makedirs(d, exist_ok=True)
+        say(_("Epic Games Launcher(Preview)를 내려받는 중… (", "Downloading Epic Games Launcher (Preview)... (") + LAUNCHER_URL.split("/")[2] + ")")
+        tmp = app + ".part"
+        try:
+            req = urllib.request.Request(LAUNCHER_URL, headers={"User-Agent": "DelayOS"})
+            with urllib.request.urlopen(req, timeout=60) as r, open(tmp, "wb") as f:
+                shutil.copyfileobj(r, f, 1 << 20)
+            with open(tmp, "rb") as f:
+                if f.read(4) != b"\x7fELF":
+                    raise OSError(_("내려받은 파일이 AppImage(ELF)가 아닙니다", "the downloaded file is not an AppImage (ELF)"))
+            os.chmod(tmp, 0o755)
+            os.replace(tmp, app)
+        except (OSError, ValueError) as e:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+            die(_("내려받지 못했습니다: %s\n    직접 받기: https://launcher.epicgames.com (Linux)" % e,
+                  "Download failed: %s\n    Download manually: https://launcher.epicgames.com (Linux)" % e))
+        apps = os.path.join(home, ".local/share/applications")
+        os.makedirs(apps, exist_ok=True)
+        with open(os.path.join(apps, "org.delayos.EpicGamesLauncher.desktop"), "w", encoding="utf-8") as f:
+            f.write("[Desktop Entry]\nType=Application\nName=Epic Games Launcher\nName[ko]=에픽게임즈 런처\n"
+                    "Exec=env APPIMAGE_EXTRACT_AND_RUN=1 \"%s\"\nIcon=applications-games\nCategories=Game;\nTerminal=false\n" % app)
+        say(_("설치했습니다: ", "Installed: ") + app)
+    if args.run:
+        os.execvpe(app, [app], dict(os.environ, APPIMAGE_EXTRACT_AND_RUN="1"))
+    say(_("실행: delay-eac launcher --run   (또는 앱 메뉴의 '에픽게임즈 런처')",
+          "Run: delay-eac launcher --run   (or 'Epic Games Launcher' in the app menu)"))
+    say(_("그다음 런처에서 포트나이트를 설치하세요. 포트나이트(EAC v2)는 안티치트 모드로 부팅한 상태에서만 실행됩니다.",
+          "Then install Fortnite from the launcher. Fortnite (EAC v2) only runs when booted in anti-cheat mode."))
+    return 0
+
+
+# Epic only accepts kernels signed with keys it knows, and refuses to approve a new distribution's own key
+# (so "linux-delayos-eac" cannot pass). CachyOS has such a key: its "CachyOS EAC CA" is enrolled in the firmware's
+# Secure Boot db and the CachyOS-signed kernel (linux-cachyos-eac) + systemd-boot are used for the EAC boot only.
+# The normal boot (linux-delayos) is unchanged. Steps follow https://wiki.cachyos.org/configuration/easy_anti_cheat/
+CACHYOS_REPO = "https://mirror.cachyos.org/repo/x86_64/cachyos/"
+CACHYOS_KEY = "F3B607488DB35A47"
+CACHYOS_DIR = "/usr/lib/delayos/cachyos-eac"
+
+
+def _cachyos_repo_ready():
+    try:
+        with open("/etc/pacman.conf", encoding="utf-8") as f:
+            return re.search(r"^\[cachyos\]\s*$", f.read(), re.M) is not None
+    except OSError:
+        return False
+
+
+def _cachyos_add_repo():
+    import urllib.request
+    say(_("1/3 CachyOS 저장소와 서명 키 추가 (EAC 커널·인증서 패키지를 받기 위해)", "1/3 Adding the CachyOS repository and signing key (to get the EAC kernel and certificate packages)"))
+    try:
+        req = urllib.request.Request(CACHYOS_REPO, headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) DelayOS"})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            html = r.read().decode("utf-8", "replace")
+    except OSError as e:
+        die(_("CachyOS 저장소에 연결하지 못했습니다: %s" % e, "Could not connect to the CachyOS repository: %s" % e))
+    urls = []
+    for name in ("cachyos-keyring", "cachyos-mirrorlist"):
+        files = sorted(set(re.findall(r'href="(%s-[0-9][^"]*-any\.pkg\.tar\.zst)"' % name, html)))
+        if not files:
+            die(_("CachyOS 저장소에서 %s 패키지를 찾지 못했습니다." % name, "Could not find the %s package in the CachyOS repository." % name))
+        urls.append(CACHYOS_REPO + files[-1])
+    sh(["pacman-key", "--recv-keys", CACHYOS_KEY, "--keyserver", "keyserver.ubuntu.com"], "pacman-key --recv-keys")
+    sh(["pacman-key", "--lsign-key", CACHYOS_KEY], "pacman-key --lsign-key")
+    sh(["pacman", "-U", "--noconfirm"] + urls, "pacman -U cachyos-keyring/mirrorlist")
+    # last, below the Arch repos: Arch/DelayOS packages keep winning, only the EAC packages come from here
+    with open("/etc/pacman.conf", "a", encoding="utf-8") as f:
+        f.write("\n# added by delay-eac cachyos (EAC kernel + signing key only)\n[cachyos]\nInclude = /etc/pacman.d/cachyos-mirrorlist\n")
+
+
+def cmd_cachyos(args):
+    need_root()
+    setup = os.path.join(CACHYOS_DIR, "eac-setup")
+    status = os.path.join(CACHYOS_DIR, "eac-status")
+    if not os.path.exists(setup):
+        die(_("CachyOS EAC 스크립트가 없습니다: ", "CachyOS EAC script not found: ") + setup)
+    if args.action == "status":
+        os.execv("/bin/bash", ["bash", status])
+    if args.action == "boot":
+        os.execv("/bin/bash", ["bash", setup, "boot"])
+    say(_("CachyOS의 Epic 승인 인증서로 안티치트 모드를 설정합니다.", "Setting up anti-cheat mode with CachyOS's Epic-approved certificate."))
+    say(_("  - 펌웨어 설정 변경: Secure Boot DB에 'CachyOS EAC CA'를 등록합니다(Setup Mode 필요할 수 있음).",
+          "  - Firmware change: 'CachyOS EAC CA' is enrolled in the Secure Boot DB (Setup Mode may be required)."))
+    say(_("  - Windows와 같이 쓰면 BitLocker가 복구 키를 물을 수 있습니다. 복구 키를 먼저 확인하세요.",
+          "  - If you dual-boot Windows, BitLocker may ask for its recovery key. Check your recovery key first."))
+    if not args.yes:
+        try:
+            ok = input(_("계속할까요? [y/N] ", "Continue? [y/N] ")).strip().lower() in ("y", "yes", "ㅇ")
+        except EOFError:
+            ok = False
+        if not ok:
+            say(_("취소했습니다.", "Cancelled."))
+            return 1
+    if not _cachyos_repo_ready():
+        _cachyos_add_repo()
+    say(_("2/3 패키지 데이터베이스 갱신", "2/3 Refreshing the package database"))
+    sh(["pacman", "-Sy"], "pacman -Sy")
+    say(_("3/3 CachyOS eac-setup 실행", "3/3 Running CachyOS eac-setup"))
+    os.execv("/bin/bash", ["bash", setup] + (["-y"] if args.yes else []))
 
 
 def main():
     import argparse
-    ap = argparse.ArgumentParser(prog="delay-eac", description="DelayOS 안티치트 모드 (Easy Anti-Cheat Linux v2)")
+    ap = argparse.ArgumentParser(prog="delay-eac", description=_("DelayOS 안티치트 모드 (Easy Anti-Cheat Linux v2)",
+                                 "DelayOS anti-cheat mode (Easy Anti-Cheat Linux v2)"))
     sub = ap.add_subparsers(dest="cmd")
-    p = sub.add_parser("status", help="요구 사항 확인")
-    p.add_argument("--json", action="store_true", help="설정 앱용 JSON 출력")
-    p = sub.add_parser("setup", help="안티치트 모드 설정 (root)")
-    p.add_argument("--yes", "-y", action="store_true", help="묻지 않고 진행")
+    p = sub.add_parser("cachyos", help=_("Epic이 승인한 CachyOS EAC 커널/인증서로 설정 (root, 권장)",
+                                     "Set up with the Epic-approved CachyOS EAC kernel/certificate (root, recommended)"))
+    p.add_argument("action", nargs="?", choices=("setup", "boot", "status"), default="setup")
+    p.add_argument("--yes", "-y", action="store_true", help=_("묻지 않고 진행", "do not ask, just proceed"))
+    p = sub.add_parser("launcher", help=_("Epic Games Launcher(Preview, AppImage) 설치/실행 (root 불필요)",
+                                      "Install/run Epic Games Launcher (Preview, AppImage) (no root needed)"))
+    p.add_argument("--run", action="store_true", help=_("설치 후(또는 이미 있으면) 바로 실행", "run right after installing (or if already installed)"))
+    p.add_argument("--update", action="store_true", help=_("다시 내려받기", "download again"))
+    p = sub.add_parser("status", help=_("요구 사항 확인", "check the requirements"))
+    p.add_argument("--json", action="store_true", help=_("설정 앱용 JSON 출력", "JSON output for the Settings app"))
+    p = sub.add_parser("setup", help=_("안티치트 모드 설정 (root)", "set up anti-cheat mode (root)"))
+    p.add_argument("--yes", "-y", action="store_true", help=_("묻지 않고 진행", "do not ask, just proceed"))
     p.add_argument("--loader", choices=("auto", "grub", "systemd-boot"), default="auto")
-    p.add_argument("--mok-password-stdin", action="store_true", help="MOK 일회용 비밀번호를 표준 입력에서 읽기")
-    sub.add_parser("boot", help="안티치트 모드로 한 번 다시 시작 (root)")
-    sub.add_parser("facts", help="(root, 부팅 시 서비스용) TPM 기록 확인 결과 저장")
+    p.add_argument("--mok-password-stdin", action="store_true", help=_("MOK 일회용 비밀번호를 표준 입력에서 읽기", "read the one-time MOK password from stdin"))
+    sub.add_parser("boot", help=_("안티치트 모드로 한 번 다시 시작 (root)", "reboot once into anti-cheat mode (root)"))
+    sub.add_parser("facts", help=_("(root, 부팅 시 서비스용) TPM 기록 확인 결과 저장", "(root, for the boot-time service) save the TPM log check results"))
     args = ap.parse_args()
     if args.cmd in (None, "status"):
         return cmd_status(getattr(args, "json", False))
+    if args.cmd == "cachyos":
+        return cmd_cachyos(args)
+    if args.cmd == "launcher":
+        return cmd_launcher(args)
     if args.cmd == "setup":
         return cmd_setup(args)
     if args.cmd == "boot":

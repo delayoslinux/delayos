@@ -1,6 +1,6 @@
 # DelayOS <-> Windows link: agent (installed to %ProgramData%\DelayOS\winboot by install.ps1).
 # Keep this file ASCII only: Windows PowerShell 5.1 reads BOM-less scripts in the ANSI code page.
-# All Korean text is in messages.ko.json (UTF-8). Documentation: docs/windows-switch.md in DelayOS.
+# All Korean text is in messages.ko.json (UTF-8). Documentation: docs/ko/windows-switch.md in DelayOS.
 #
 #   -Mode Agent      scheduled task "\DelayOS\WinBoot-Agent" (logon + resume, elevated):
 #                    reads and deletes the launch request DelayOS left on the EFI system partition,
@@ -514,7 +514,7 @@ function Copy-InventoryToEsp($doc, $list, [string]$sig, [string]$iconDir) {
     }
 }
 
-# ---- installing games and launchers (request type "install", docs/windows-switch.md) ---------------
+# ---- installing games and launchers (request type "install", docs/ko/windows-switch.md) ---------------
 # DelayOS sends install = { launcher, launcher_name, publisher, url, page, file, args, silent, elevate,
 # bundled, game, trigger, detect } built from its root-owned games.json. Nothing in it is trusted
 # blindly: the launcher must be one of the six below, the download and the page must be https on a

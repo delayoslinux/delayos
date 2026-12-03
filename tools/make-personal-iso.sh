@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Makes a PERSONAL DelayOS ISO that carries a Windows install ISO on the live medium, so that the
-# installer's "Windows 게임 지원" uses it without downloading anything (docs/windows-switch.md,
+# installer's "Windows 게임 지원" uses it without downloading anything (docs/ko/windows-switch.md,
 # "개인용 ISO에 Windows ISO 넣기"). Run as root on the build machine, on a finished DelayOS ISO.
 #
 #   tools/make-personal-iso.sh --iso delayos-YYYY.MM.DD-x86_64.iso --winiso /path/Windows.iso \
@@ -67,7 +67,7 @@ wtype="$(blkid -o value -s TYPE "$WIN" 2>/dev/null || true)"
 
 # FAT32 holds files up to 4 GiB - 1. A tool that copies the files of the ISO to a stick (Rufus "ISO
 # mode") makes an NTFS stick with a chain loader for anything larger, and that does not start on
-# many PCs (docs/secure-boot.md). The DelayOS ISO itself keeps every file below that limit.
+# many PCs (docs/ko/secure-boot.md). The DelayOS ISO itself keeps every file below that limit.
 BIG_WIN=0
 if (( $(stat -c %s "$WIN") > 4294967295 )); then
   BIG_WIN=1

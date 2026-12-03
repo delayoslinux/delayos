@@ -2,7 +2,7 @@
 
 Read-only here; changes go through `pkexec delay-sys-helper cpu-opt ...` (delay-cpu-opt) and
 `delay-sys-helper install proton-delayos` (proton-cachyos-slr with the CachyOS repositories).
-See docs/gaming-performance.md and docs/packaging.md.
+See docs/ko/gaming-performance.md and docs/ko/packaging.md.
 """
 import glob
 import json

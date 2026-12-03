@@ -1,4 +1,4 @@
-# "Windows 전환" and the hidden Windows for anti-cheat games (docs/windows-switch.md)
+# "Windows 전환" and the hidden Windows for anti-cheat games (docs/ko/windows-switch.md)
 etc/pacman.d/hooks/95-delay-sb-kernel.hook
 etc/systemd/system/delay-winsetup-bg.service
 etc/systemd/system/delay-winsetup-finalize.service

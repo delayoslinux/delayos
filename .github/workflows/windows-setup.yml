@@ -1,5 +1,5 @@
 # Builds DelayOS-Setup.exe (DelayOS 설치 도우미, windows-setup/) on a Windows runner: unit tests of the
-# planning logic, the self-contained single-file exe, the demo screenshots. docs/windows-setup.md
+# planning logic, the self-contained single-file exe, the demo screenshots. docs/ko/windows-setup.md
 #
 # Signing is optional. Without secrets the exe is unsigned (SmartScreen warns). With the repository
 # secrets DELAYOS_SIGN_PFX_BASE64 + DELAYOS_SIGN_PFX_PASSWORD the .pfx is written to a temp file

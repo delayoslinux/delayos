@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # DelayOS factory copy: the installation is complete (packages, user account, boot loader), so
 # take the read-only btrfs snapshot @factory of the system (@). "이 PC 초기화" in the recovery
-# environment makes a new system from it (delay-snapshot reset keep|wipe); docs/recovery.md.
+# environment makes a new system from it (delay-snapshot reset keep|wipe); docs/ko/recovery.md.
 # A snapshot costs no space now; it grows only as the running system changes.
 # Does nothing on ext4/xfs installations. A failure never fails the installation.
 import libcalamares

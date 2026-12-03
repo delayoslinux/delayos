@@ -175,7 +175,7 @@ if ! ls "$KDIR"/linux-delayos-[0-9]*.pkg.tar.zst >/dev/null 2>&1; then
   kernel_srcdir "$KDIR" linux-delayos
   # _build_debug=yes: linux-delayos-dbg keeps the unstripped vmlinux of exactly this build, which
   # AutoFDO/Propeller profiles from users' PCs (tools/profile/delay-kprofile) need. It never goes
-  # into the ISO or the repository: kept_dbg() moves it to $WORK/../kernel-dbg (docs/packaging.md).
+  # into the ISO or the repository: kept_dbg() moves it to $WORK/../kernel-dbg (docs/ko/packaging.md).
   as_builder "cd ~/linux-delayos && _build_debug=yes MAKEFLAGS=-j$(nproc) makepkg -s $KFLAGS --noconfirm" \
     || die "linux-delayos kernel failed to build"
 fi
@@ -269,7 +269,7 @@ else
 fi
 
 # ------------------- Secure Boot for the normal DelayOS (hidden Windows / Vanguard, optional)
-# docs/windows-switch.md: GRUB + linux-delayos signed with the DelayOS GENERAL key
+# docs/ko/windows-switch.md: GRUB + linux-delayos signed with the DelayOS GENERAL key
 # (tools/make-delayos-general-key.sh), never with the anti-cheat key above. Skipped without the keys:
 # the installer then says "Secure Boot 미지원 빌드".
 SBG_BUILT=0
@@ -340,7 +340,7 @@ else
   warn "No general Secure Boot keys in $KEYS (delayos-general-*): DelayOS will not boot with Secure Boot on (Vanguard on the hidden Windows needs it)"
 fi
 
-# ------------------- DelayOS's own system as packages (docs/packaging.md)
+# ------------------- DelayOS's own system as packages (docs/ko/packaging.md)
 # delayos-settings-base, -branding, -shell, -apps, -winboot take their files out of profile/airootfs
 # (packages/delayos-*/files.list). The ISO installs them like any other package, so an installed
 # system owns these files through pacman and receives updates from the [delayos] repository.
@@ -427,7 +427,7 @@ fi
 # Signed GRUB + kernel image for Secure Boot next to the hidden Windows (delay-winsetup)
 (( SBG_BUILT )) && echo delayos-sb-general >> "$PROFILE/packages.x86_64"
 
-# Recovery environment "DelayOS 복구" (docs/recovery.md): a second, small archiso system (kernel +
+# Recovery environment "DelayOS 복구" (docs/ko/recovery.md): a second, small archiso system (kernel +
 # initramfs + squashfs, about 400 MB) built in netboot mode from recovery/profile with the same
 # linux-delayos package. It rides in the image under /usr/share/delayos/recovery/image; the
 # installer copies it to the hidden recovery partition. Rebuilt only when recovery/, the three
@@ -530,7 +530,7 @@ LIVE_OPTS='quiet splash plymouth.use-simpledrm systemd.show_status=false rd.syst
 for f in $(grep -rl 'archisobasedir' "$PROFILE/efiboot" "$PROFILE/syslinux" "$PROFILE/grub"); do
   sed -i "s/archisosearchuuid=%ARCHISO_UUID%/& $LIVE_OPTS/" "$f"
 done
-# Safe mode (docs/compatibility.md): firmware framebuffer only (nomodeset), no splash, for GPUs or
+# Safe mode (docs/ko/compatibility.md): firmware framebuffer only (nomodeset), no splash, for GPUs or
 # firmware the drivers cannot bring up (black screen, hang at the logo). The desktop then runs in
 # the light software-rendering mode (delay-render-detect). BIOS: an extra syslinux entry (menu:
 # Tab/arrow keys while it starts); UEFI: tools/iso-secureboot.sh adds the same to its GRUB menu.
@@ -576,6 +576,7 @@ for s in NetworkManager-dispatcher rtkit-daemon scx_loader; do
 done
 ln -sf /usr/lib/systemd/system/NetworkManager-dispatcher.service "$W/dbus-org.freedesktop.nm-dispatcher.service"
 ln -sf /etc/systemd/system/delay-eac-facts.service "$W/multi-user.target.wants/delay-eac-facts.service"
+ln -sf /etc/systemd/system/delay-livelang.service "$W/multi-user.target.wants/delay-livelang.service"
 ln -sf /usr/lib/systemd/system/bluetooth.service "$W/dbus-org.bluez.service"
 # VM guest tools (each unit has its own ConditionVirtualization, so they idle on real hardware).
 # qemu-guest-agent and spice-vdagentd are NOT enabled here: they have no such condition and
@@ -598,7 +599,7 @@ done
 # Korean by default: locale, time zone (Asia/Seoul), hardware clock left as UTC
 ln -sf /usr/share/zoneinfo/Asia/Seoul "$PROFILE/airootfs/etc/localtime"
 
-# Boot straight into the live system: no boot menu (hold a key / press Esc to see it)
+# Boot straight into the live system (no menu wait)
 sed -i 's/^timeout .*/timeout 0/' "$PROFILE/efiboot/loader/loader.conf" 2>/dev/null || true
 grep -q '^timeout' "$PROFILE/efiboot/loader/loader.conf" || echo 'timeout 0' >> "$PROFILE/efiboot/loader/loader.conf"
 for f in "$PROFILE"/syslinux/*.cfg; do
@@ -700,7 +701,7 @@ ISO=$(ls -t "$ISO_OUT"/delayos-*.iso | grep -vi personal | head -1)
 # Packages of profile/packages-medium.x86_64 with everything they need that the image does not
 # have (resolved against the package database of the image that was just built), as a pacman
 # repository the installer installs from, and the recovery environment. Reason and use:
-# profile/airootfs/usr/lib/delayos/delay-medium, docs/secure-boot.md ("4 GiB").
+# profile/airootfs/usr/lib/delayos/delay-medium, docs/ko/secure-boot.md ("4 GiB").
 MEDIUM="$WORK/medium"
 rm -rf "$MEDIUM" "$WORK/medium-db"; mkdir -p "$MEDIUM"
 # net: only the AUR packages ride along (tools/net-variant.sh), without their dependencies (the
@@ -766,7 +767,7 @@ fi
 rm -rf "$MEDIUM"
 
 # ------------------------------------------- Secure Boot for the live/install medium itself
-# docs/secure-boot.md. mkarchiso wrote an ISO that starts through the unsigned systemd-boot (UEFI
+# docs/ko/secure-boot.md. mkarchiso wrote an ISO that starts through the unsigned systemd-boot (UEFI
 # with Secure Boot off) and syslinux (BIOS). With the general keys, its EFI boot path becomes
 #   shim (Microsoft-signed, shim-signed) -> GRUB -> linux-delayos, both signed with the DelayOS
 #   general key (the files of delayos-sb-general built above: no private key is used here),
@@ -789,7 +790,7 @@ if (( SBG_BUILT )); then
     warn "shim-signed was not built (aur-packages.txt): the ISO starts with Secure Boot OFF only"
   fi
 else
-  warn "No general Secure Boot keys: the ISO is not signed and starts with Secure Boot OFF only (docs/secure-boot.md)"
+  warn "No general Secure Boot keys: the ISO is not signed and starts with Secure Boot OFF only (docs/ko/secure-boot.md)"
 fi
 
 # A file of 4 GiB or more (airootfs.sfs grew): a stick made by copying the files (Rufus "ISO mode")

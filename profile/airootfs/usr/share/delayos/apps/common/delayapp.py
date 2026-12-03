@@ -455,6 +455,11 @@ def run(app_id, qml_path, context=None, widgets=False, single_instance=False, na
     f = QFont("Inter")
     f.setPixelSize(13)
     app.setFont(f)
+    try:                                  # texts in another language than Korean (docs/ko/i18n.md)
+        import i18n
+        i18n.install(app)
+    except Exception:                     # a missing table must never stop an app
+        pass
 
     bridge = AppBridge(app)
     if single_instance and _single_instance(app_id, bridge):

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Plasma (stock, recovery)
+Comment=Plain KDE Plasma without the DelayOS shell, for when an update broke the desktop
+Exec=/usr/local/bin/delay-stock-session
+Type=Application
+DesktopNames=KDE

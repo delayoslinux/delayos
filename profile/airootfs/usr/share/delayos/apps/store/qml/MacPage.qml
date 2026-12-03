@@ -7,7 +7,7 @@ import DelaySys
 
 // Store page "Mac 앱" (Mac에서 쓰던 앱 찾기): the curated table of /usr/share/delayos/apps/macapps/macapps.json.
 // Each Mac app -> its Linux version (one-click install), a DelayOS built-in, replacements, a Windows version
-// for the Windows app engine, or the web version. Mac apps themselves are never run (docs/mac-apps.md).
+// for the Windows app engine, or the web version. Mac apps themselves are never run (docs/ko/mac-apps.md).
 Flickable {
     id: page
     property var d: null                 // macback.store_view()

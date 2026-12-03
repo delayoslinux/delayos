@@ -1,4 +1,4 @@
-﻿# Creates (and installs) the Windows 11 test VM for DelayOS 설치 도우미. docs/windows-setup.md "시험용 VM"
+﻿# Creates (and installs) the Windows 11 test VM for DelayOS 설치 도우미. docs/ko/windows-setup.md "시험용 VM"
 #   new-wintest.ps1 -WinIso C:\Users\asdf\BrookOS-vm\iso\win11-ent-eval-26h2-en-us.iso
 # UEFI + Secure Boot, 4 vCPU, 8 GB, 80 GB SATA disk (the same controller as the DelayOS test VMs),
 # no vTPM (Workstation only adds one to an encrypted VM; setup skips the check through LabConfig).

@@ -34,29 +34,29 @@ Secure Boot가 켜진 PC에 DelayOS USB를 꽂고 USB로 부팅하면 DelayOS �
 
 **1. `Verification failed: (0x1A) Security Violation` 이 나오면 Enter (`OK`)**
 
-![1단계: Verification failed 화면](assets/secure-boot/01-verification-failed.png)
+![1단계: Verification failed 화면](../assets/secure-boot/01-verification-failed.png)
 
 **2. `Shim UEFI key management` 화면에서 아무 키나 누릅니다** (10초 안에. 놓치면 PC가 다시 시작되고 1번부터 다시 나옵니다.)
 
-![2단계: Shim UEFI key management, Press any key](assets/secure-boot/02-press-any-key.png)
+![2단계: Shim UEFI key management, Press any key](../assets/secure-boot/02-press-any-key.png)
 
 **3. `Enroll key from disk` 를 고르고 Enter**
 
-![3단계: Perform MOK management 메뉴](assets/secure-boot/03-enroll-key-from-disk.png)
+![3단계: Perform MOK management 메뉴](../assets/secure-boot/03-enroll-key-from-disk.png)
 
 **4. 목록에서 DelayOS USB(`ARCHISO_EFI`)를 고르고, `delayos-general-ca.cer` 파일을 고릅니다**
 
-![4단계: 볼륨 선택](assets/secure-boot/04-select-volume.png)
+![4단계: 볼륨 선택](../assets/secure-boot/04-select-volume.png)
 
-![4단계: delayos-general-ca.cer 선택](assets/secure-boot/05-select-cer.png)
+![4단계: delayos-general-ca.cer 선택](../assets/secure-boot/05-select-cer.png)
 
 **5. `Continue` → `Yes` → `Reboot`**
 
-![5단계: Enroll MOK, Continue](assets/secure-boot/06-continue.png)
+![5단계: Enroll MOK, Continue](../assets/secure-boot/06-continue.png)
 
-![5단계: Enroll the key(s)? Yes](assets/secure-boot/07-yes.png)
+![5단계: Enroll the key(s)? Yes](../assets/secure-boot/07-yes.png)
 
-![5단계: Reboot](assets/secure-boot/08-reboot.png)
+![5단계: Reboot](../assets/secure-boot/08-reboot.png)
 
 PC가 다시 시작되고, 이번에는 DelayOS가 부팅됩니다. 암호는 묻지 않습니다.
 

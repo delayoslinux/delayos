@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Makes a DelayOS ISO start with UEFI Secure Boot ON (docs/secure-boot.md). Run by build.sh after
+# Makes a DelayOS ISO start with UEFI Secure Boot ON (docs/ko/secure-boot.md). Run by build.sh after
 # mkarchiso when the DelayOS general Secure Boot keys were there; can also be run by hand on a
 # finished ISO. No private key is needed here: everything signed comes out of two packages.
 #
@@ -186,4 +186,4 @@ if xorriso -no_rc -report_about SORRY -indev "$IN" -report_el_torito plain 2>/de
 fi
 xorriso -no_rc -report_about SORRY -osirrox on -indev "$OUT" -extract "$K" "$WORK/vmlinuz.out" >/dev/null 2>&1
 [[ "$(sha256sum "$WORK/vmlinuz.out" | awk '{print $1}')" == "$signed" ]] || die "the kernel on the new ISO is not the signed image"
-log "Secure Boot: done. First start on a PC: MokManager > Enroll key from disk > delayos-general-ca.cer (docs/secure-boot.md)"
+log "Secure Boot: done. First start on a PC: MokManager > Enroll key from disk > delayos-general-ca.cer (docs/ko/secure-boot.md)"

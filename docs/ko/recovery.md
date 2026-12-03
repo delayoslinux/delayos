@@ -23,7 +23,7 @@ DelayOS가 고장 났을 때 쓰는 세 가지를 설명합니다.
 │    @docker      /var/lib/docker   ┘
 │    @snapshots   /.snapshots       스냅샷 (snapper 형식: <번호>/snapshot, <번호>/info.xml)
 │    @factory     설치 직후의 읽기 전용 사본 ("이 PC 초기화"의 원본)
-├─ (선택) 숨겨진 Windows 파티션 (docs/windows-switch.md). 복구 기능은 절대 건드리지 않습니다
+├─ (선택) 숨겨진 Windows 파티션 (docs/ko/windows-switch.md). 복구 기능은 절대 건드리지 않습니다
 └─ DELAYOS-RE (ext4, 2 GiB)   복구 환경. 디스크의 맨 끝. 파일 관리자에 보이지 않음
 ```
 
@@ -213,7 +213,7 @@ sudo delay-deploy recovery install      # 있으면: 복구 환경만 다시 복
 sudo delay-deploy boot /                # 부팅 메뉴 항목과 전용 부트로더까지 다시
 ```
 
-Secure Boot(`delayos-sb-general`, docs/windows-switch.md)를 쓰는 설치에서는 복구 환경의 커널을 서명된 사본으로 바꿔 넣습니다(같은 커널 이미지일 때). 전용 부트로더 `recovery.efi`는 서명되지 않아 그 구성에서는 설치하지 않습니다.
+Secure Boot(`delayos-sb-general`, docs/ko/windows-switch.md)를 쓰는 설치에서는 복구 환경의 커널을 서명된 사본으로 바꿔 넣습니다(같은 커널 이미지일 때). 전용 부트로더 `recovery.efi`는 서명되지 않아 그 구성에서는 설치하지 않습니다.
 
 ## 3. delay-deploy
 

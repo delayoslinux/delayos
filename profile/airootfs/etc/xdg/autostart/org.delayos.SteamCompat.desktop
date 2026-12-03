@@ -3,7 +3,7 @@ Type=Application
 Name=Steam compatibility tool default
 Name[ko]=Steam 호환 도구 기본값
 Comment[ko]=설치된 Proton(CachyOS/GE)을 Steam Play 기본 도구로 지정합니다
-# a shell decides (usr/lib/delayos/delay-steam-compat-session, docs/system-optimization.md 14.6): Python (15 ms) only
+# a shell decides (usr/lib/delayos/delay-steam-compat-session, docs/ko/system-optimization.md 14.6): Python (15 ms) only
 # when a Proton/Steam package, a tool folder or Steam's config.vdf changed since the last run, or before the
 # first Steam start (client language: Korean desktop = Korean Steam)
 Exec=/usr/lib/delayos/delay-steam-compat-session

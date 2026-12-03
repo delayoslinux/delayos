@@ -1,6 +1,6 @@
 #!/hint/bash
 # Shared by the DelayOS content packages (packages/delayos-*/PKGBUILD with a files.list).
-# The files come straight out of profile/airootfs (tools/content-pkgs.sh); see docs/packaging.md.
+# The files come straight out of profile/airootfs (tools/content-pkgs.sh); see docs/ko/packaging.md.
 #
 #   DELAYOS_REPO_ROOT  repository root (default: two directories above the PKGBUILD)
 #   DELAYOS_PKGVER     version for all content packages of one build (default: today's date, UTC)

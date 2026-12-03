@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Keeps the DelayOS repositories in step with Arch and with this repository (docs/packaging.md).
+# Keeps the DelayOS repositories in step with Arch and with this repository (docs/ko/packaging.md).
 # Run as root on the build VM, by hand or from a timer.
 #
 #   tools/repo-update.sh --check                 only report what is out of date (exit 1 when something is)

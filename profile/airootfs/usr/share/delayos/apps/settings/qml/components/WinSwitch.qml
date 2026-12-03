@@ -4,7 +4,7 @@ import DelayUI
 import DelaySys
 import "../controls"
 
-// 앱 지원 › Windows 전환 (delay-winboot, docs/windows-switch.md): status of the dual-boot switch,
+// 앱 지원 › Windows 전환 (delay-winboot, docs/ko/windows-switch.md): status of the dual-boot switch,
 // its two options and the manually added Windows games. Backend: sb/winswitch.py.
 ColumnLayout {
     id: ws

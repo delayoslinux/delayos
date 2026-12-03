@@ -7,7 +7,7 @@ import org.kde.notificationmanager as NotificationManager
 import DelayUI
 import DelayShell
 
-// DelayOS Control Center (docs/ui-spec.md §6.1, Meta+A) + notification banner "island" (§6.2).
+// DelayOS Control Center (docs/ko/ui-spec.md §6.1, Meta+A) + notification banner "island" (§6.2).
 // Headless applet; it is also the session's notification popup owner, so the stock
 // org.kde.plasma.notifications applet must not be loaded (see the shell-popups report).
 PlasmoidItem {

@@ -62,4 +62,4 @@ Files: `usr/bin/delay-linuxapp`, `usr/share/delayos/apps/store/linuxapps.py`, `q
 
 ## Test (headless VMware, tools/vm)
 
-Measured numbers and the checklist are in `docs/android-linux-apps-test.md`.
+Measured numbers and the checklist are in `docs/ko/android-linux-apps-test.md`.

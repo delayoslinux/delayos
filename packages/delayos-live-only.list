@@ -11,7 +11,7 @@ usr/local/bin/delay-postinstall
 usr/local/share/applications/calamares.desktop
 # delay-firstboot puts it in front of unsquashfs on a live boot with under 2.2 GB of memory
 usr/lib/delayos/unsquashfs-lowmem
-# Unattended installation from DelayOS 설치 도우미 (windows-setup/, docs/windows-setup.md). The live
+# Unattended installation from DelayOS 설치 도우미 (windows-setup/, docs/ko/windows-setup.md). The live
 # image carries them into the installed system too, where only "delay-autoinstall finalize" runs once
 # (first start after the installation); unpackaged because nothing there needs updates of them.
 etc/systemd/system/delay-autoinstall.service

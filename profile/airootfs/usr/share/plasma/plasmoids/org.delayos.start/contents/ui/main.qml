@@ -5,7 +5,7 @@ import org.kde.plasma.core as PlasmaCore
 import DelayUI
 import DelayShell
 
-// DelayOS Start menu (docs/ui-spec.md §4). Headless applet: it has no visible panel item, the
+// DelayOS Start menu (docs/ko/ui-spec.md §4). Headless applet: it has no visible panel item, the
 // dock's Start button opens it through `delay-shell toggle start` / the Meta key
 // (X-Plasma-Provides org.kde.plasma.launchermenu -> PlasmaShell.activateLauncherMenu).
 PlasmoidItem {

@@ -1,4 +1,4 @@
-// "Windows 게임 지원" page (docs/windows-switch.md, hidden Windows), shown through a second
+// "Windows 게임 지원" page (docs/ko/windows-switch.md, hidden Windows), shown through a second
 // notesqml instance (notesqml@wingames, modules/wingames.conf).
 // Facts about this PC come from /run/delayos-winsetup/WinFacts.qml, written by
 // "delay-winsetup probe --write" just before Calamares starts (calamares.desktop).

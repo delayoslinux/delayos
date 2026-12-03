@@ -6,7 +6,7 @@
 #     levels: v3,v4,znver4 or all      flags: nocheck = skip check() (long or flaky test suites)
 #
 # Order matters: a package is built against what is already in the pool (qt6-declarative against
-# our qt6-base). docs/packaging.md explains why each one is here and what was left out.
+# our qt6-base). docs/ko/packaging.md explains why each one is here and what was left out.
 
 # compression: every package install, every btrfs/zram page, game asset loading
 zstd              v3,v4,znver4

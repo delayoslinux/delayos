@@ -1,5 +1,5 @@
 #!/hint/bash
-# Shared by tools/repo-build.sh, repo-publish.sh and repo-update.sh (docs/packaging.md).
+# Shared by tools/repo-build.sh, repo-publish.sh and repo-update.sh (docs/ko/packaging.md).
 #
 # Repositories and where they live:
 #   level     pacman repo        GitHub release tag     package arch   compiler target

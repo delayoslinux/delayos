@@ -12,7 +12,7 @@
 #
 # --check: an ISO tool that copies the files to a FAT32 stick (Rufus "ISO mode") cannot store a
 # file of 4 GiB or more; it then makes an NTFS stick with a chain loader instead, which many PCs
-# do not start (docs/secure-boot.md). It also prints the largest files.
+# do not start (docs/ko/secure-boot.md). It also prints the largest files.
 set -euo pipefail
 
 log()  { printf '\e[1;36m==>\e[0m %s\n' "$*"; }

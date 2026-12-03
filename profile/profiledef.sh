@@ -16,7 +16,7 @@ pacman_conf="pacman.conf"
 airootfs_image_type="squashfs"
 # zstd: much faster live boot/decompression than xz on old CPUs
 # level 19: unpacks as fast as level 9 and is about 8 % smaller. The image must stay under 4 GiB
-# (FAT32 file size limit, Rufus "ISO mode": build.sh checks it and docs/secure-boot.md explains).
+# (FAT32 file size limit, Rufus "ISO mode": build.sh checks it and docs/ko/secure-boot.md explains).
 airootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '19' '-b' '1M')
 bootstrap_tarball_compression=('zstd' '-c' '-T0' '--auto-threads=logical' '--long' '-19')
 file_permissions=(
@@ -37,6 +37,7 @@ file_permissions=(
   ["/usr/lib/delayos/delay-desktop-menu"]="0:0:755"
   ["/usr/local/bin/delay-firstboot"]="0:0:755"
   ["/usr/local/bin/delay-lowmem-session"]="0:0:755"
+  ["/usr/local/bin/delay-stock-session"]="0:0:755"
   ["/usr/local/bin/delay-postinstall"]="0:0:755"
   ["/usr/local/bin/delay-eac"]="0:0:755"
   ["/usr/bin/delay-darkmode"]="0:0:755"
@@ -68,16 +69,19 @@ file_permissions=(
   ["/usr/bin/delaystrap"]="0:0:755"
   ["/usr/bin/delay-strap"]="0:0:755"
   ["/usr/lib/delayos/delay-sys-helper"]="0:0:755"
-  # Windows 전환 (dual-boot switch, docs/windows-switch.md)
+  # Windows ?꾪솚 (dual-boot switch, docs/ko/windows-switch.md)
   ["/usr/bin/delay-winboot"]="0:0:755"
   ["/usr/lib/delayos/delay-winboot-session"]="0:0:755"
   ["/usr/lib/delayos/delay-steam-compat-session"]="0:0:755"
   ["/usr/lib/delayos/delay-welcome-session"]="0:0:755"
   ["/usr/lib/delayos/delay-winboot-helper"]="0:0:755"
-  # Hidden Windows for anti-cheat games (delay-winsetup, docs/windows-switch.md)
+  # Hidden Windows for anti-cheat games (delay-winsetup, docs/ko/windows-switch.md)
   ["/usr/local/bin/delay-winsetup"]="0:0:755"
-  # Gaming performance (docs/gaming-performance.md): CPU-optimized packages, GPU drivers, Proton default, benchmark
-  # Snapshots, recovery environment, deployment tool (docs/recovery.md)
+  ["/usr/local/bin/delay-diag"]="0:0:755"
+  ["/usr/lib/delayos/cachyos-eac/eac-setup"]="0:0:755"
+  ["/usr/lib/delayos/cachyos-eac/eac-status"]="0:0:755"
+  # Gaming performance (docs/ko/gaming-performance.md): CPU-optimized packages, GPU drivers, Proton default, benchmark
+  # Snapshots, recovery environment, deployment tool (docs/ko/recovery.md)
   ["/usr/local/bin/delay-snapshot"]="0:0:755"
   ["/usr/local/bin/delay-deploy"]="0:0:755"
   ["/usr/local/bin/delay-recovery-ctl"]="0:0:755"
@@ -91,6 +95,7 @@ file_permissions=(
   ["/usr/lib/delayos/delay-grub-ko"]="0:0:755"
   ["/usr/lib/delayos/delay-splash-handoff"]="0:0:755"
   ["/usr/lib/delayos/delay-render-detect"]="0:0:755"
+  ["/usr/lib/delayos/delay-livelang"]="0:0:755"
   ["/usr/lib/delayos/delay-greeter-watch"]="0:0:755"
   ["/usr/lib/delayos/delay-dmiinfo"]="0:0:755"
   # delay-hwtier.service runs it directly (ExecStart): a 644 file fails with 203/EXEC and /run/delay/hwtier is never written
@@ -99,6 +104,7 @@ file_permissions=(
   ["/usr/lib/delayos/delay-boot-tune"]="0:0:755"
   ["/usr/lib/delayos/delay-initramfs-all"]="0:0:755"
   ["/usr/lib/delayos/delay-wifi-pm"]="0:0:755"
+  ["/usr/lib/delayos/delay-vm-autofit"]="0:0:755"
   ["/usr/lib/delayos/delay-net-latency"]="0:0:755"
   ["/usr/bin/delay-steam-launch"]="0:0:755"
   ["/usr/lib/delayos/delay-rtc-windows"]="0:0:755"

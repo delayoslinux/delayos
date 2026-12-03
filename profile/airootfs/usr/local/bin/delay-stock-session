@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Recovery session: plain KDE Plasma without the DelayOS shell (top bar, dock, widgets).
+# For when an update broke DelayShell and the normal session shows a black or broken desktop: choose
+# "Plasma (stock, recovery)" in the login screen's session menu. It uses its own empty config folder, so
+# nothing of the DelayOS layout is loaded and your normal settings are not touched. Delete
+# ~/.config/delay-stock to reset it.
+export DELAY_STOCK=1
+export XDG_CONFIG_HOME="$HOME/.config/delay-stock"
+mkdir -p "$XDG_CONFIG_HOME"
+exec /usr/lib/plasma-dbus-run-session-if-needed /usr/bin/startplasma-wayland

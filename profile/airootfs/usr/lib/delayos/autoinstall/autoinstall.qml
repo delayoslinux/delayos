@@ -1,5 +1,5 @@
 // Progress screen of the unattended installation (delay-autoinstall-ui). DelayOS dark glass,
-// accent #4D6BFE (docs/brand.md). The account form sits next to the progress so the user can fill
+// accent #4D6BFE (docs/ko/brand.md). The account form sits next to the progress so the user can fill
 // it in while the system is being copied.
 import QtQuick
 import QtQuick.Controls
