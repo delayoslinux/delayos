@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="ko" class="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DelayOS — 게임을 위한 리눅스</title>
+<meta name="description" content="DelayOS: Arch Linux와 KDE Plasma 기반의 게이밍 배포판. 낮은 지연, Windows 앱·Android 앱 지원, 한국어 기본.">
+<meta property="og:title" content="DelayOS — 게임을 위한 리눅스">
+<meta property="og:description" content="Arch Linux 기반 게이밍 배포판. 낮은 지연, Windows·Android 앱, 한국어 기본.">
+<meta property="og:image" content="img/desktop.png">
+<meta name="theme-color" content="#0E1224">
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap nav-in">
+    <a class="brand" href="#top"><img src="img/lockup.svg" alt="DelayOS" height="28"></a>
+    <nav class="links">
+      <a href="#features"><span lang="ko">기능</span><span lang="en">Features</span></a>
+      <a href="#screens"><span lang="ko">스크린샷</span><span lang="en">Screenshots</span></a>
+      <a href="#install"><span lang="ko">설치</span><span lang="en">Install</span></a>
+      <a href="https://github.com/robiox-ui/delayos">GitHub</a>
+      <button class="lang" id="lang" type="button" aria-label="Language">EN</button>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+<section class="hero">
+  <div class="wrap hero-in">
+    <div class="hero-text">
+      <p class="tag"><span lang="ko">테스트 중 · 무료 · 오픈소스</span><span lang="en">Testing · Free · Open source</span></p>
+      <h1>
+        <span lang="ko">게임을 위해 만든<br>리눅스</span>
+        <span lang="en">A Linux desktop<br>built for games</span>
+      </h1>
+      <p class="lead">
+        <span lang="ko">DelayOS는 Arch Linux와 KDE Plasma 6 위에 만든 게이밍 배포판입니다. 커널부터 오디오·네트워크까지 지연을 줄이는 쪽으로 다듬었고, Windows 앱과 Android 앱도 바로 실행합니다.</span>
+        <span lang="en">DelayOS is a gaming distribution built on Arch Linux and KDE Plasma 6. Everything from the kernel to audio and networking is tuned for low latency, and it runs Windows and Android apps out of the box.</span>
+      </p>
+      <div class="cta">
+        <a class="btn primary" href="#download"><span lang="ko">다운로드</span><span lang="en">Download</span></a>
+        <a class="btn ghost" href="https://github.com/robiox-ui/delayos"><span lang="ko">소스 코드 보기</span><span lang="en">View source</span></a>
+      </div>
+    </div>
+    <figure class="hero-shot">
+      <img src="img/desktop.png" alt="DelayOS desktop" width="1280" height="800">
+    </figure>
+  </div>
+</section>
+
+<section class="stats">
+  <div class="wrap stats-in">
+    <div><b>5.0<small>s</small></b><span lang="ko">설치 후 부팅 (VM 측정)</span><span lang="en">Boot after install (VM)</span></div>
+    <div><b>~7<small><span lang="ko">분</span><span lang="en">min</span></small></b><span lang="ko">설치 시간</span><span lang="en">Install time</span></div>
+    <div><b>7.3</b><span lang="ko">linux-delayos 커널 (BORE · BBRv3)</span><span lang="en">linux-delayos kernel (BORE · BBRv3)</span></div>
+    <div><b>0</b><span lang="ko">텔레메트리</span><span lang="en">Telemetry</span></div>
+  </div>
+</section>
+
+<section id="features" class="section">
+  <div class="wrap">
+    <h2><span lang="ko">무엇이 다른가요</span><span lang="en">What's different</span></h2>
+    <div class="grid">
+      <article class="card">
+        <h3><span lang="ko">지연을 줄인 커널</span><span lang="en">Low-latency kernel</span></h3>
+        <p><span lang="ko"><code>linux-delayos</code>: BORE 스케줄러, BBRv3, Clang ThinLTO, -O3, 1000 Hz, sched-ext. Zen 4/Zen 5용 최적화 빌드도 따로 있습니다.</span><span lang="en"><code>linux-delayos</code>: BORE scheduler, BBRv3, Clang ThinLTO, -O3, 1000 Hz, sched-ext, with separate builds tuned for Zen 4 and Zen 5.</span></p>
+      </article>
+      <article class="card">
+        <h3><span lang="ko">게이밍 모드 (Meta+G)</span><span lang="en">Gaming mode (Meta+G)</span></h3>
+        <p><span lang="ko">게임을 켜면 CPU 부스트, scx_lavd 성능 모드, 네트워크 인터럽트 조정, 게임 우선순위가 자동으로 켜지고, 끄면 원래대로 돌아갑니다.</span><span lang="en">Starting a game turns on CPU boost, scx_lavd performance mode, NIC interrupt tuning and game priority; it all reverts when you stop.</span></p>
+      </article>
+      <article class="card">
+        <h3><span lang="ko">끊기지 않는 소리·네트워크</span><span lang="en">Steady audio and network</span></h3>
+        <p><span lang="ko">PipeWire 저지연 설정, 블루투스 자동 절전 끔, 유선랜 EEE로 인한 끊김 방지, BBRv3 + fq.</span><span lang="en">Low-latency PipeWire, Bluetooth autosuspend off, no link drops from Ethernet EEE, BBRv3 with fq.</span></p>
+      </article>
+      <article class="card">
+        <h3><span lang="ko">Windows 앱</span><span lang="en">Windows apps</span></h3>
+        <p><span lang="ko">.exe·.msi를 두 번 클릭하면 실행됩니다 (Wine/Proton, DXVK). Steam, Lutris, Bottles도 준비되어 있습니다.</span><span lang="en">Double-click an .exe or .msi to run it (Wine/Proton, DXVK). Steam, Lutris and Bottles are ready too.</span></p>
+      </article>
+      <article class="card">
+        <h3><span lang="ko">Android 앱</span><span lang="en">Android apps</span></h3>
+        <p><span lang="ko">Waydroid 기반. 게임 키 오버레이로 키보드·마우스로 모바일 게임을 할 수 있습니다.</span><span lang="en">Waydroid-based, with a game-key overlay for playing mobile games with keyboard and mouse.</span></p>
+      </article>
+      <article class="card">
+        <h3><span lang="ko">한국어 기본</span><span lang="en">Korean first</span></h3>
+        <p><span lang="ko">한글 입력(fcitx5), 한국어 글꼴과 화면이 처음부터 설정되어 있습니다. 영어도 지원합니다.</span><span lang="en">Korean input (fcitx5), fonts and UI are set up from the start. English is supported too.</span></p>
+      </article>
+      <article class="card">
+        <h3><span lang="ko">자체 앱</span><span lang="en">Own apps</span></h3>
+        <p><span lang="ko">메모장, 계산기, 작업 관리자, 캡처, 파일, 설정, 스토어(Flathub), 드라이버 관리까지 한 디자인으로.</span><span lang="en">Notepad, Calculator, Task Manager, Snip, Files, Settings, Store (Flathub) and Drivers, in one design.</span></p>
+      </article>
+      <article class="card">
+        <h3><span lang="ko">복구</span><span lang="en">Recovery</span></h3>
+        <p><span lang="ko">pacman 작업마다 btrfs 스냅샷을 찍고, 부팅 메뉴에서 이전 상태로 돌아갈 수 있습니다. 별도 복구 환경도 들어 있습니다.</span><span lang="en">A btrfs snapshot before every package change, bootable from the menu, plus a separate recovery environment.</span></p>
+      </article>
+      <article class="card warn">
+        <h3><span lang="ko">안티치트 (EAC Linux v2)</span><span lang="en">Anti-cheat (EAC Linux v2)</span></h3>
+        <p><span lang="ko">Epic이 인정한 CachyOS 서명 커널로 부팅하는 모드를 준비했습니다. <b>실제 PC에서는 아직 검증하지 않았습니다.</b></span><span lang="en">A mode that boots CachyOS's Epic-recognized signed kernel is prepared. <b>Not yet verified on real hardware.</b></span></p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section id="screens" class="section alt">
+  <div class="wrap">
+    <h2><span lang="ko">스크린샷</span><span lang="en">Screenshots</span></h2>
+    <div class="shots">
+      <figure><img src="img/installer.png" alt="Installer" loading="lazy" width="1280" height="800"><figcaption><span lang="ko">설치 프로그램</span><span lang="en">Installer</span></figcaption></figure>
+      <figure><img src="img/settings.png" alt="Settings" loading="lazy" width="1280" height="800"><figcaption><span lang="ko">설정</span><span lang="en">Settings</span></figcaption></figure>
+      <figure><img src="img/appsupport.png" alt="App support" loading="lazy" width="1280" height="800"><figcaption><span lang="ko">앱 지원 (Windows·안티치트)</span><span lang="en">App support (Windows, anti-cheat)</span></figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section id="download" class="section">
+  <div class="wrap narrow">
+    <h2><span lang="ko">다운로드</span><span lang="en">Download</span></h2>
+    <div class="dl">
+      <div>
+        <p class="dl-title">delayos-x86_64.iso <span class="muted">· 4.9 GB</span></p>
+        <p class="muted"><span lang="ko">공개 ISO는 준비 중입니다. 지금은 소스에서 직접 빌드할 수 있습니다 (1~2시간).</span><span lang="en">A public ISO is coming soon. For now you can build it from source (1–2 hours).</span></p>
+      </div>
+      <span class="btn disabled" aria-disabled="true"><span lang="ko">준비 중</span><span lang="en">Coming soon</span></span>
+    </div>
+    <pre class="code"><code><span class="c"># Arch Linux</span>
+git clone https://github.com/robiox-ui/delayos
+cd delayos &amp;&amp; sudo ./build.sh</code></pre>
+  </div>
+</section>
+
+<section id="install" class="section alt">
+  <div class="wrap narrow">
+    <h2><span lang="ko">설치 방법</span><span lang="en">How to install</span></h2>
+    <ol class="steps">
+      <li><span lang="ko">ISO를 받고 <code>.sha256</code>으로 확인합니다.</span><span lang="en">Download the ISO and check it against the <code>.sha256</code>.</span></li>
+      <li><span lang="ko">Rufus, Ventoy 또는 balenaEtcher로 USB에 씁니다.</span><span lang="en">Write it to a USB stick with Rufus, Ventoy or balenaEtcher.</span></li>
+      <li><span lang="ko">USB로 부팅합니다. Secure Boot는 꺼지 않아도 됩니다. 처음 한 번만 파란 화면에서 <b>Enroll key from disk</b> → <code>delayos-general-ca.cer</code>를 고릅니다.</span><span lang="en">Boot from the stick. Secure Boot can stay on: once per PC, choose <b>Enroll key from disk</b> → <code>delayos-general-ca.cer</code> on the blue screen.</span></li>
+      <li><span lang="ko">바탕화면의 <b>DelayOS 설치</b>를 두 번 클릭합니다. Windows 옆에 같이 설치할 수도 있습니다.</span><span lang="en">Double-click <b>Install DelayOS</b> on the desktop. You can install next to Windows.</span></li>
+    </ol>
+    <p class="muted"><span lang="ko">권장: 64비트 x86 CPU, RAM 4 GB 이상(512 MB부터 가벼운 세션), 저장 공간 20 GB 이상.</span><span lang="en">Recommended: 64-bit x86 CPU, 4 GB RAM or more (a light session from 512 MB), 20 GB of storage.</span></p>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <img src="img/logo.svg" alt="" width="28" height="28">
+    <p>
+      <span lang="ko">DelayOS는 Arch Linux, KDE Plasma, Wine/Proton, DXVK, CachyOS(ananicy 규칙) 등 많은 오픈소스 프로젝트 위에 만들어졌습니다. 이 프로젝트들과 Epic Games는 DelayOS와 관계가 없습니다. 모든 상표는 각 소유자의 것입니다.</span>
+      <span lang="en">DelayOS is built on Arch Linux, KDE Plasma, Wine/Proton, DXVK, CachyOS (ananicy rules) and many other open-source projects. None of them, nor Epic Games, is affiliated with DelayOS. All trademarks belong to their owners.</span>
+    </p>
+    <a href="https://github.com/robiox-ui/delayos">GitHub</a>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var root = document.documentElement, btn = document.getElementById('lang');
+  function set(l) {
+    root.className = l; root.lang = l; btn.textContent = l === 'ko' ? 'EN' : '한국어';
+    document.title = l === 'ko' ? 'DelayOS — 게임을 위한 리눅스' : 'DelayOS — Linux built for games';
+    try { localStorage.setItem('delayos-lang', l); } catch (e) {}
+  }
+  var saved = null; try { saved = localStorage.getItem('delayos-lang'); } catch (e) {}
+  set(saved || ((navigator.language || 'ko').toLowerCase().indexOf('ko') === 0 ? 'ko' : 'en'));
+  btn.addEventListener('click', function () { set(root.className === 'ko' ? 'en' : 'ko'); });
+})();
+</script>
+</body>
+</html>
