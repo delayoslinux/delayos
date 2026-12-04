@@ -1,6 +1,6 @@
 # DelayOS Secure Boot, GENERAL key: lets the normal DelayOS (linux-delayos) boot with Secure Boot
-# switched on. Needed by the hidden Windows for anti-cheat games (docs/ko/windows-switch.md): Vanguard
-# on Windows 11 wants Secure Boot ON, and Secure Boot is one firmware-wide switch.
+# switched on (docs/ko/secure-boot.md), e.g. next to a Windows 11 that wants Secure Boot ON: Secure
+# Boot is one firmware-wide switch.
 #
 # Chain: firmware db (Microsoft) -> shimx64.efi (shim-signed) -> this GRUB -> this kernel image,
 # both signed with the DelayOS *general* key, whose CA "delay-winsetup" queues as a MOK.
@@ -34,7 +34,8 @@ optdepends=('shim-signed: Microsoft-signed shim, the first stage under Secure Bo
 options=('!strip' '!debug')
 
 # GRUB under shim lock cannot load modules from disk, so everything grub.cfg uses is built in
-# (including what /etc/grub.d/05_delayos-winsetup needs: regexp, loadenv, chain, fat).
+# (including chain + fat for a Windows entry, loadenv for /etc/grub.d/45_delayos-recovery, regexp for
+# the memdisk grub.cfg below).
 # The same binary starts the live/install medium behind shim (tools/iso-secureboot.sh,
 # docs/ko/secure-boot.md): iso9660, udf, probe, search_fs_file, regexp, font, gfxterm are for that.
 _grub_modules=(

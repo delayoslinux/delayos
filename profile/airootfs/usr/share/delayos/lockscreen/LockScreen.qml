@@ -12,6 +12,7 @@ import QtQuick
 import QtQuick.Effects
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.private.sessions as Sessions
+import "file:///usr/lib/qt6/qml/DelayUI/Tr.js" as Tr
 
 Item {
     id: root
@@ -66,18 +67,19 @@ Item {
         var l = m.toLowerCase()
         if (l.indexOf("password") === 0) return ""
         if (l.indexOf("place your") === 0 || l.indexOf("swipe your") === 0 || l.indexOf("scan your") === 0)
-            return "지문 인식기에 손가락을 대세요"
+            return Tr.t("지문 인식기에 손가락을 대세요")
         if (l.indexOf("failed to match") === 0 || l.indexOf("fingerprint") >= 0 && l.indexOf("fail") >= 0)
-            return "지문이 일치하지 않습니다"
-        if (l.indexOf("remove your finger") >= 0) return "손가락을 뗐다가 다시 대세요"
-        if (l.indexOf("authentication fail") >= 0 || l.indexOf("unlocking failed") >= 0) return "암호가 올바르지 않습니다. 다시 시도하세요."
+            return Tr.t("지문이 일치하지 않습니다")
+        if (l.indexOf("remove your finger") >= 0) return Tr.t("손가락을 뗐다가 다시 대세요")
+        if (l.indexOf("authentication fail") >= 0 || l.indexOf("unlocking failed") >= 0) return Tr.t("암호가 올바르지 않습니다. 다시 시도하세요.")
         // pam_faillock says it in two lines: "The account is locked due to 3 failed logins." and
         // "(9 minutes left to unlock)"; with ko_KR "로그인에 3번 실패하여 계정이 잠겼습니다." and
         // "(잠금 해제까지 9분 남았습니다)"
         var left = m.match(/(\d+)\s*(?:minutes?|분)/i)
         if (l.indexOf("too many") >= 0 || l.indexOf("account is locked") >= 0 || l.indexOf("temporarily locked") >= 0
             || /계정.*잠|잠겼|잠금/.test(m) || (left && lockMsg !== "")) {
-            lockMsg = "암호를 여러 번 틀려서 계정이 잠겼습니다. " + (left ? left[1] + "분 뒤에" : "조금 뒤에") + " 다시 시도하세요."
+            lockMsg = left ? Tr.t("암호를 여러 번 틀려서 계정이 잠겼습니다. %1분 뒤에 다시 시도하세요.").replace("%1", left[1])
+                           : Tr.t("암호를 여러 번 틀려서 계정이 잠겼습니다. 조금 뒤에 다시 시도하세요.")
             return lockMsg
         }
         return m
@@ -192,7 +194,7 @@ Item {
             root.pendingRetry = ""
             root.busy = false
             pw.text = ""
-            root.info = "확인하지 못했습니다. 암호를 다시 입력하세요."
+            root.info = Tr.t("확인하지 못했습니다. 암호를 다시 입력하세요.")
             root.show()
         }
     }
@@ -214,7 +216,7 @@ Item {
     onInfoChanged: if (info) infoTimer.restart()
 
     // ---- background: the SDDM picture (Tide night, blurred beforehand: no shader needed) ----
-    Rectangle { anchors.fill: parent; color: "#0E1018" }
+    Rectangle { anchors.fill: parent; color: "#1C1C1F" }
     Image {
         anchors.fill: parent
         source: "file:///usr/share/sddm/themes/delayos/background.jpg"
@@ -273,13 +275,13 @@ Item {
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             text: Qt.formatTime(root.now, "HH:mm")
-            color: "#F2F3F5"
+            color: "#F7F7F8"
             font.family: root.fontFamily; font.pixelSize: 96; font.weight: Font.Light
         }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: Qt.locale("ko_KR").toString(root.now, "M월 d일 dddd")
-            color: "#F2F3F5"
+            text: Tr.ko ? Qt.locale("ko_KR").toString(root.now, "M월 d일 dddd") : Qt.locale("en_US").toString(root.now, "dddd, MMMM d")
+            color: "#F7F7F8"
             opacity: 0.85
             font.family: root.fontFamily; font.pixelSize: 21; font.weight: Font.Medium
         }
@@ -288,8 +290,8 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 48
-        text: "잠금을 해제하려면 아무 키나 누르세요"
-        color: "#F2F3F5"
+        text: Tr.t("잠금을 해제하려면 아무 키나 누르세요")
+        color: "#F7F7F8"
         opacity: root.uiVisible ? 0 : 0.6
         Behavior on opacity { NumberAnimation { duration: root.ms(200) } }
         font.family: root.fontFamily; font.pixelSize: 13
@@ -333,14 +335,14 @@ Item {
             id: avatar
             anchors.horizontalCenter: parent.horizontalCenter
             width: 88; height: 88; radius: 44
-            color: "#23242D"
+            color: "#37373C"
             border.width: 1
             border.color: Qt.rgba(1, 1, 1, 0.12)
             Text {
                 anchors.centerIn: parent
                 visible: face.status !== Image.Ready
                 text: (root.userName || "?").charAt(0).toUpperCase()
-                color: "#F2F3F5"
+                color: "#F7F7F8"
                 font.family: root.fontFamily; font.pixelSize: 36; font.weight: Font.DemiBold
             }
             Image {   // the user's picture (~/.face.icon), cut to a circle
@@ -366,7 +368,7 @@ Item {
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             text: root.userName
-            color: "#F2F3F5"
+            color: "#F7F7F8"
             font.family: root.fontFamily; font.pixelSize: 20; font.weight: Font.DemiBold
         }
         Item { width: 1; height: 18 }
@@ -376,7 +378,7 @@ Item {
             visible: !root.noPassword
             anchors.horizontalCenter: parent.horizontalCenter
             width: 280; height: 40; radius: 10
-            color: "#1E2129"
+            color: "#2D2D31"
             border.width: pw.activeFocus ? 1.5 : 1
             border.color: root.failed ? "#E5484D" : (pw.activeFocus ? root.accent : Qt.rgba(1, 1, 1, 0.08))
             opacity: root.busy ? 0.7 : 1
@@ -396,7 +398,7 @@ Item {
                 verticalAlignment: TextInput.AlignVCenter
                 echoMode: TextInput.Password
                 passwordCharacter: "●"
-                color: "#F2F3F5"
+                color: "#F7F7F8"
                 selectionColor: Qt.rgba(0.30, 0.42, 1.0, 0.35)
                 font.family: root.fontFamily; font.pixelSize: 14
                 clip: true
@@ -410,8 +412,8 @@ Item {
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: pw.text.length === 0
-                    text: root.busy ? "확인하는 중…" : "암호"
-                    color: "#7C828C"
+                    text: root.busy ? Tr.t("확인하는 중…") : Tr.t("암호")
+                    color: "#8E8E95"
                     font.family: root.fontFamily; font.pixelSize: 14
                 }
             }
@@ -431,7 +433,7 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             width: 280; height: 40; radius: 10
             color: um.containsMouse || activeFocus ? Qt.lighter(root.accent, 1.08) : root.accent
-            Text { anchors.centerIn: parent; text: "잠금 해제"; color: "white"; font.family: root.fontFamily; font.pixelSize: 14; font.weight: Font.DemiBold }
+            Text { anchors.centerIn: parent; text: Tr.t("잠금 해제"); color: "white"; font.family: root.fontFamily; font.pixelSize: 14; font.weight: Font.DemiBold }
             MouseArea { id: um; anchors.fill: parent; hoverEnabled: true; onClicked: Qt.quit() }
             Keys.onReturnPressed: Qt.quit()
             Keys.onEnterPressed: Qt.quit()
@@ -443,8 +445,8 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
             text: root.lockMsg !== "" ? root.lockMsg
-                : root.failed ? "암호가 올바르지 않습니다. 다시 시도하세요." : (root.info ? root.info : " ")
-            color: root.failed || root.lockMsg !== "" ? "#FF8A8F" : "#9AA0AA"
+                : root.failed ? Tr.t("암호가 올바르지 않습니다. 다시 시도하세요.") : (root.info ? root.info : " ")
+            color: root.failed || root.lockMsg !== "" ? "#FF8A8F" : "#C2C2C8"
             font.family: root.fontFamily; font.pixelSize: 12
         }
     }
@@ -460,8 +462,8 @@ Item {
         Behavior on opacity { NumberAnimation { duration: root.ms(200) } }
         Repeater {
             model: [
-                { icon: "delayos-sym-moon.svg", label: "절전", ok: session.canSuspend, act: 0 },
-                { icon: "delayos-sym-user.svg", label: "사용자 전환", ok: session.canSwitchUser, act: 1 }
+                { icon: "delayos-sym-moon.svg", label: Tr.t("절전 모드"), ok: session.canSuspend, act: 0 },
+                { icon: "delayos-sym-user.svg", label: Tr.t("사용자 전환"), ok: session.canSwitchUser, act: 1 }
             ]
             Rectangle {
                 id: lbtn
@@ -492,7 +494,7 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: tipT.implicitWidth + 16; height: 26; radius: 10
                     color: Qt.rgba(0.03, 0.06, 0.10, 0.85)
-                    Text { id: tipT; anchors.centerIn: parent; text: modelData.label; color: "#F2F3F5"; font.family: root.fontFamily; font.pixelSize: 12 }
+                    Text { id: tipT; anchors.centerIn: parent; text: modelData.label; color: "#F7F7F8"; font.family: root.fontFamily; font.pixelSize: 12 }
                 }
             }
         }

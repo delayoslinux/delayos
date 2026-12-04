@@ -11,8 +11,8 @@ Item {
     property bool installed: false
     property var job: undefined                  // store.jobs[id]: { frac, text } while installing / removing
     readonly property bool busy: job !== undefined && job !== null
-    property string installText: "설치"
-    property string openText: "열기"
+    property string installText: qsTr("설치")
+    property string openText: qsTr("열기")
     property string openKind: "ghost"            // the 열기 button's look (the app page uses "accent")
     property real fontSize: 12.5
     signal install()
@@ -62,8 +62,9 @@ Item {
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
                 text: !root.busy ? root.openText
-                    : root.job.frac > 0 ? (root.job.text === "제거 중" ? "제거 중" : "설치 중 " + Math.round(root.job.frac * 100) + "%")
-                    : (root.job.text || "대기 중")
+                    : root.job.frac > 0 ? (root.job.text === "제거 중" || root.job.text === qsTr("제거 중") ? qsTr("제거 중") : qsTr("설치 중 %1%").arg(Math.round(root.job.frac * 100)))
+                    : root.job.text === "제거 중" ? qsTr("제거 중") : root.job.text === "대기 중" ? qsTr("대기 중") : root.job.text === "준비 중" ? qsTr("준비 중")
+                    : (root.job.text || qsTr("대기 중"))
                 font.pixelSize: root.fontSize - 0.5
                 font.weight: Font.DemiBold
             }

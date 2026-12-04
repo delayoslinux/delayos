@@ -55,6 +55,17 @@ SPage {
             })
         })
     }
+    // a switch (HDR, wide colour gamut): the outputs are read again afterwards, so a refused change flips back
+    function applyToggle(sw, fn, on, failText) {
+        var name = pg.o ? pg.o.name : ""
+        if (!name) return
+        win.call(fn, [name, on], function(r) {
+            pg.loadOutputs(function() {
+                sw.sync()
+                if (!r || r.error || r.ok !== true) win.toast(failText, "g:cross")
+            })
+        })
+    }
     // a new mode (resolution or refresh rate): "keep?" with a countdown. The backend puts the old mode back by
     // itself after 15 s unless it is kept (also when the screen stays black and nothing here can be clicked).
     property var keep: null
@@ -86,10 +97,10 @@ SPage {
     SDialog {
         id: keepDialog
         parent: pg
-        title: "이 디스플레이 설정을 유지할까요?"
-        text: pg.keepLeft + "초 후 이전 디스플레이 설정으로 돌아갑니다."
-        acceptText: "변경 내용 유지"
-        rejectText: "되돌리기"
+        title: qsTr("이 디스플레이 설정을 유지할까요?")
+        text: qsTr("%1초 후 이전 디스플레이 설정으로 돌아갑니다.").arg(pg.keepLeft)
+        acceptText: qsTr("변경 내용 유지")
+        rejectText: qsTr("되돌리기")
         cardWidth: 420
         onAccepted: pg.keepNow()
         onRejected: pg.revertNow()
@@ -117,43 +128,43 @@ SPage {
         }
     }
 
-    SHeader { text: pg.o ? "화면 " + (pg.sel + 1) + " · " + pg.o.name : "화면" }
+    SHeader { text: pg.o ? qsTr("화면 ") + (pg.sel + 1) + " · " + pg.o.name : qsTr("화면") }
     SRow {
-        key: "d-bright"; icon: "g:sun"; title: "밝기"; subtitle: pg.bright.available ? "기본 제공 디스플레이의 밝기" : "이 디스플레이는 밝기 조절을 지원하지 않습니다"
+        key: "d-bright"; icon: "g:sun"; title: qsTr("밝기"); subtitle: pg.bright.available ? qsTr("기본 제공 디스플레이의 밝기") : qsTr("이 디스플레이는 밝기 조절을 지원하지 않습니다")
         enabled: pg.bright.available
         SSlider { value: pg.bright.value
             onMoved: (v) => pg.setBright(v)
             onCommitted: (v) => { pg.bright = Object.assign({}, pg.bright, { value: v }); pg.setBright(v) } }
     }
     SRow {
-        key: "d-night"; icon: "g:moon"; title: "야간 모드"; subtitle: "저녁에 화면 색을 따뜻하게 만들어 잠들기 쉽게 합니다"
+        key: "d-night"; icon: "g:moon"; title: qsTr("야간 모드"); subtitle: qsTr("저녁에 화면 색을 따뜻하게 만들어 잠들기 쉽게 합니다")
         // the page state changes with the click, so the strength row below appears or goes at once
         SToggle { checked: pg.night.active
             onToggled: (on) => { pg.night = Object.assign({}, pg.night, { active: on }); win.call("sb.display.set_nightlight", [on], pg.loadNight) } }
     }
     SRow {
-        visible: pg.night.active; icon: "g:sun"; title: "야간 모드 강도"
+        visible: pg.night.active; icon: "g:sun"; title: qsTr("야간 모드 강도")
         SSlider { from: 6500; to: 2500; value: pg.night.temp
             onCommitted: (v) => { pg.night = Object.assign({}, pg.night, { temp: Math.round(v) }); win.call("sb.display.set_nightlight", [true, Math.round(v)]) } }
     }
 
-    SHeader { text: "배율 및 레이아웃" }
+    SHeader { text: qsTr("배율 및 레이아웃") }
     SRow {
-        key: "d-scale"; icon: "zoom-in"; title: "배율"; subtitle: "텍스트, 앱 및 기타 항목의 크기"
+        key: "d-scale"; icon: "zoom-in"; title: qsTr("배율"); subtitle: qsTr("텍스트, 앱 및 기타 항목의 크기")
         SDropdown {
             id: scaleDd
-            model: pg.scaleList.map(function(s) { return Math.round(s * 100) + "%" + (s === 1 ? " (권장)" : pg.scales.indexOf(s) < 0 ? " (사용자 지정)" : "") })
+            model: pg.scaleList.map(function(s) { return Math.round(s * 100) + "%" + (s === 1 ? qsTr(" (권장)") : pg.scales.indexOf(s) < 0 ? qsTr(" (사용자 지정)") : "") })
             currentIndex: Math.max(0, pg.scaleList.indexOf(pg.curScale))
-            onActivated: (i) => pg.apply(scaleDd, "sb.display.set_scale", [pg.o.name, pg.scaleList[i]], "배율을 바꾸지 못했습니다")
+            onActivated: (i) => pg.apply(scaleDd, "sb.display.set_scale", [pg.o.name, pg.scaleList[i]], qsTr("배율을 바꾸지 못했습니다"))
         }
     }
     SRow {
-        key: "d-res"; icon: "g:monitor"; title: "디스플레이 해상도"; subtitle: "연결된 디스플레이에 맞게 해상도 조정"
+        key: "d-res"; icon: "g:monitor"; title: qsTr("디스플레이 해상도"); subtitle: qsTr("연결된 디스플레이에 맞게 해상도 조정")
         SDropdown {
             id: modeDd
             // wide enough for "2560 × 1440 (사용자 지정)" (180 cut it to "(사용자 지...")
             implicitWidth: 230
-            model: pg.o ? pg.o.modes.map(function(m, i) { return m.label + (i === 0 ? " (권장)" : m.custom ? " (사용자 지정)" : "") }) : []
+            model: pg.o ? pg.o.modes.map(function(m, i) { return m.label + (i === 0 ? qsTr(" (권장)") : m.custom ? qsTr(" (사용자 지정)") : "") }) : []
             currentIndex: {
                 if (!pg.o || !pg.o.current) return 0
                 for (var i = 0; i < pg.o.modes.length; i++) if (pg.o.modes[i].w === pg.o.current.w && pg.o.modes[i].h === pg.o.current.h) return i
@@ -161,37 +172,52 @@ SPage {
             }
             // the current refresh rate goes along: the backend keeps it at the new size (nearest one it has; a
             // size the monitor does not list is made at this rate). It used to send the size's first mode = 60 Hz.
-            onActivated: (i) => { var m = pg.o.modes[i]; pg.apply(modeDd, "sb.display.set_mode", [pg.o.name, m.w, m.h, pg.o.current ? pg.o.current.r : 0], "해상도를 바꾸지 못했습니다") }
+            onActivated: (i) => { var m = pg.o.modes[i]; pg.apply(modeDd, "sb.display.set_mode", [pg.o.name, m.w, m.h, pg.o.current ? pg.o.current.r : 0], qsTr("해상도를 바꾸지 못했습니다")) }
         }
     }
     SRow {
-        key: "d-rot"; icon: "object-rotate-right"; title: "디스플레이 방향"
+        key: "d-rot"; icon: "object-rotate-right"; title: qsTr("디스플레이 방향")
         SDropdown {
             id: rotDd
-            model: ["가로", "세로", "가로(대칭 이동)", "세로(대칭 이동)"]
+            model: [qsTr("가로"), qsTr("세로"), qsTr("가로(대칭 이동)"), qsTr("세로(대칭 이동)")]
             currentIndex: pg.o ? Math.max(0, pg.rots.indexOf(pg.o.rotation)) : 0
-            onActivated: (i) => pg.apply(rotDd, "sb.display.set_rotation", [pg.o.name, pg.rots[i]], "방향을 바꾸지 못했습니다")
+            onActivated: (i) => pg.apply(rotDd, "sb.display.set_rotation", [pg.o.name, pg.rots[i]], qsTr("방향을 바꾸지 못했습니다"))
         }
     }
 
-    SHeader { text: "고급" }
+    SHeader { text: qsTr("고급") }
     SRow {
-        key: "d-rate"; icon: "speedometer"; title: "새로 고침 빈도"; subtitle: "빈도가 높을수록 움직임이 부드럽고 전력을 더 씁니다"
+        key: "d-rate"; icon: "speedometer"; title: qsTr("새로 고침 빈도"); subtitle: qsTr("빈도가 높을수록 움직임이 부드럽고 전력을 더 씁니다")
         SDropdown {
             id: rateDd
             model: pg.o ? pg.o.rates.map(function(r) { return r + "Hz" }) : []
             currentIndex: pg.o && pg.o.current ? Math.max(0, pg.o.rates.indexOf(Math.round(pg.o.current.r))) : 0
-            onActivated: (i) => pg.apply(rateDd, "sb.display.set_rate", [pg.o.name, pg.o.rates[i]], "새로 고침 빈도를 바꾸지 못했습니다")
+            onActivated: (i) => pg.apply(rateDd, "sb.display.set_rate", [pg.o.name, pg.o.rates[i]], qsTr("새로 고침 빈도를 바꾸지 못했습니다"))
         }
     }
     SRow {
-        icon: "g:gamepad"; title: "가변 새로 고침 빈도 (VRR)"; subtitle: "게임에서 화면 찢어짐을 줄입니다 (FreeSync / G-SYNC)"
+        icon: "g:gamepad"; title: qsTr("가변 새로 고침 빈도 (VRR)")
+        // kscreen-doctor reports the VRR policy only for a display that can do it; DelayOS sets "전체 화면 앱에서만"
+        // (Automatic) once for a display it has not seen (delay-display-defaults), a choice made here stays
+        subtitle: !pg.o || pg.o.vrrCapable ? qsTr("게임에서 화면 찢어짐을 줄입니다 (FreeSync / G-SYNC)") : qsTr("이 디스플레이는 VRR을 지원하지 않습니다")
+        enabled: !!pg.o && pg.o.vrrCapable
         SDropdown {
             id: vrrDd
-            model: ["사용 안 함", "항상", "전체 화면 앱에서만"]
+            model: [qsTr("사용 안 함"), qsTr("항상"), qsTr("전체 화면 앱에서만")]
             currentIndex: pg.o ? [0, 1, 2][pg.o.vrr] || 0 : 0
-            onActivated: (i) => pg.apply(vrrDd, "sb.display.set_vrr", [pg.o.name, ["never", "always", "automatic"][i]], "VRR 설정을 바꾸지 못했습니다")
+            onActivated: (i) => pg.apply(vrrDd, "sb.display.set_vrr", [pg.o.name, ["never", "always", "automatic"][i]], qsTr("VRR 설정을 바꾸지 못했습니다"))
         }
     }
-    SRow { icon: "g:monitor"; title: "추가 디스플레이 설정"; subtitle: "여러 디스플레이 배치, HDR, 색 프로필"; chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_kscreen"]) }
+    // HDR and wide colour gamut: only on a display that reports the capability; off unless turned on here
+    SRow {
+        visible: !!pg.o && pg.o.hdrCapable
+        icon: "g:sun"; title: qsTr("HDR 사용"); subtitle: qsTr("HDR 게임과 동영상을 더 밝고 생생하게 표시합니다")
+        SToggle { id: hdrSw; checked: !!pg.o && pg.o.hdr; onToggled: (on) => pg.applyToggle(hdrSw, "sb.display.set_hdr", on, qsTr("HDR 설정을 바꾸지 못했습니다")) }
+    }
+    SRow {
+        visible: !!pg.o && pg.o.wcgCapable && !pg.o.hdr
+        icon: "g:monitor"; title: qsTr("넓은 색 영역"); subtitle: qsTr("모니터가 표시할 수 있는 더 넓은 색 범위를 씁니다")
+        SToggle { id: wcgSw; checked: !!pg.o && pg.o.wcg; onToggled: (on) => pg.applyToggle(wcgSw, "sb.display.set_wcg", on, qsTr("색 영역 설정을 바꾸지 못했습니다")) }
+    }
+    SRow { icon: "g:monitor"; title: qsTr("추가 디스플레이 설정"); subtitle: qsTr("여러 디스플레이 배치, HDR, 색 프로필"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_kscreen"]) }
 }

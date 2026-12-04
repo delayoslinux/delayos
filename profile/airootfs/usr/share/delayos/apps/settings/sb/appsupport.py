@@ -1,8 +1,9 @@
-"""App support: Windows Engine, Android (Waydroid), Mac, Linux containers, anti-cheat (delay-eac) and game controls."""
+"""App support: Delay Engine, Android (Waydroid), Mac, Linux containers, anti-cheat (delay-eac) and game controls."""
 import json
 import os
 import shutil
 from syskit import sh, out, parallel
+from i18n import tr
 
 GC_FILE = os.path.expanduser("~/.config/delayos/gamecontrols.json")
 GC_DEFAULT = {"enabled": True, "autoOn": True, "showKeys": True, "aimSpeed": 0.45,
@@ -138,7 +139,7 @@ def eac(mode=""):
         it = next((found[a] for a in aliases if a in found), None)
         st = _status(it) if it is not None else "unknown"
         d = it if isinstance(it, dict) else {}
-        items.append({"key": key, "label": d.get("title") or label, "status": st, "ok": st in EAC_OK,
+        items.append({"key": key, "label": d.get("title") or tr(label), "status": st, "ok": st in EAC_OK,
                       "known": st != "unknown", "detail": d.get("detail", ""), "fix": d.get("fix", "")})
     state = str(raw.get("state", "")) or ("ready" if all(i["ok"] for i in items) else "check_failed")
     ready = bool(raw.get("ready", state in ("ready", "ready_waiting_epic")))

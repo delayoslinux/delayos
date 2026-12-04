@@ -1,6 +1,6 @@
 """DelayOS system-apps kit: shared PySide6 bootstrap + async bridge for QML.
 
-Used by Settings, Store, Welcome, Drivers, Windows Engine and Android helpers.
+Used by Settings, Store, Welcome, Drivers, Delay Engine and Android helpers.
 Design goals: fast start (only QtCore/QtGui/QtQml/QtQuick imported; subprocess, re, the thread
 pool and kreadconfig6 are only touched when a page really needs them), idle CPU 0
 (no timers; everything is event driven), blocking work runs in a small thread pool
@@ -24,6 +24,8 @@ from PySide6.QtQml import QQmlApplicationEngine, QJSValue
 
 KIT_DIR = os.path.dirname(os.path.abspath(__file__))
 HELPER = "/usr/lib/delayos/delay-sys-helper"
+if "/usr/share/delayos/apps/common" not in sys.path:      # i18n.tr for the texts made here and in the modules
+    sys.path.append("/usr/share/delayos/apps/common")
 CONFIG = os.path.expanduser("~/.config/delayosrc")
 
 
@@ -484,9 +486,7 @@ def run_app(app_id, title, qml_file, modules=None, icon=None, extra_ctx=None, ar
     app.setApplicationDisplayName(title)
     app.setDesktopFileName(app_id)
     try:                         # UI language other than Korean (apps/common/i18n.py, docs/ko/i18n.md)
-        if "/usr/share/delayos/apps/common" not in sys.path:
-            sys.path.append("/usr/share/delayos/apps/common")
-        import i18n
+        import i18n          # (apps/common is on sys.path since this module was imported, see the top)
         i18n.install(app)
     except Exception:            # a missing table must never stop an app
         pass
@@ -495,8 +495,6 @@ def run_app(app_id, title, qml_file, modules=None, icon=None, extra_ctx=None, ar
     # The theme the user has in kdeglobals is named by hand there.
     if QIcon.themeName() in ("", "hicolor"):
         try:
-            if "/usr/share/delayos/apps/common" not in sys.path:
-                sys.path.append("/usr/share/delayos/apps/common")
             from iconpath import _theme_name
             QIcon.setThemeName(_theme_name())
             QIcon.setFallbackThemeName("breeze")
@@ -519,8 +517,6 @@ def run_app(app_id, title, qml_file, modules=None, icon=None, extra_ctx=None, ar
     # theme icons: the file is found in a Python thread and loaded as file:// by Qt Quick's image thread
     # (apps/common/delayapp.py icon_resolver: a Python image provider could deadlock the window)
     try:
-        if "/usr/share/delayos/apps/common" not in sys.path:
-            sys.path.append("/usr/share/delayos/apps/common")
         from delayapp import icon_resolver
         ctx.setContextProperty("iconResolver", icon_resolver())
     except Exception:
@@ -548,7 +544,6 @@ def run_app(app_id, title, qml_file, modules=None, icon=None, extra_ctx=None, ar
         return 1
     app._bridge = bridge  # keep alive
     try:
-        sys.path.append("/usr/share/delayos/apps/common")
         import lean
         lean.attach(app, engine)          # memory back while minimised
     except Exception:

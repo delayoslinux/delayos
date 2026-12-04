@@ -14,7 +14,7 @@ REGEDIT4
 ;     prefix of the system Wine gets them (new ones when created, existing ones at their next start);
 ;   - by hand for a Wine build that brings its own wine.inf (Lutris/Bottles runners):
 ;       WINEPREFIX=... wine regedit /usr/share/delayos/wine/cjk-fonts.reg
-; Proton (the Windows engine, Steam) ships these fonts itself and needs none of this.
+; Proton (Steam's Windows layer, also used by the Delay Engine) ships these fonts itself and needs none of this.
 ;
 ; Format: one "Windows name"="installed font" per line, ASCII only (the helper converts them).
 

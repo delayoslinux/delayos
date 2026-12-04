@@ -1,0 +1,10 @@
+# Secure Boot chain of delay-winsetup and the upkeep of an older hidden Windows (round 17: the
+# "Windows 전환" switch itself was removed; docs/ko/secure-boot.md)
+etc/pacman.d/hooks/95-delay-sb-kernel.hook
+etc/systemd/system/delay-winsetup-bg.service
+etc/systemd/system/delay-winsetup-finalize.service
+etc/xdg/autostart/org.delayos.WinSetupNotify.desktop
+usr/lib/delayos/delay-winboot-cleanup
+usr/lib/udev/rules.d/61-delayos-winsetup.rules
+usr/local/bin/delay-winsetup
+usr/share/delayos/winsetup/

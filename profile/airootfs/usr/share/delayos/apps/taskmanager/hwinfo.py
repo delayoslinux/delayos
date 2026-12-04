@@ -13,6 +13,12 @@ import struct
 import subprocess
 import threading
 
+try:
+    from i18n import tr                       # apps/common (on sys.path in the task manager)
+except ImportError:
+    def tr(text):
+        return text
+
 GB = 1073741824
 
 
@@ -91,7 +97,7 @@ def _pci_loc(addr):
     try:
         _, bus, df = addr.split(":")
         dev, fn = df.split(".")
-        return "PCI 버스 %d, 장치 %d, 기능 %d" % (int(bus, 16), int(dev, 16), int(fn, 16))
+        return tr("PCI 버스 %d, 장치 %d, 기능 %d") % (int(bus, 16), int(dev, 16), int(fn, 16))
     except ValueError:
         return addr
 
@@ -145,21 +151,21 @@ def cpu_static():
     if not basemhz:
         basemhz = (_int(base + "/cpu0/cpufreq/base_frequency") // 1000) or _int(base + "/cpu0/acpi_cppc/nominal_freq")
     maxmhz = _int(base + "/cpu0/cpufreq/cpuinfo_max_freq") // 1000
-    virt = "사용" if (" vmx " in flags or " svm " in flags) else "사용 안 함"
+    virt = tr("사용,사용 안 함").split(",")[0 if (" vmx " in flags or " svm " in flags) else 1]
     if " hypervisor " in flags:
-        virt = "가상 머신"
+        virt = tr("가상 머신")
     info = []
     if basemhz:
-        info.append(["기본 속도", "%.2f GHz" % (basemhz / 1000.0)])
+        info.append([tr("기본 속도"), "%.2f GHz" % (basemhz / 1000.0)])
     if maxmhz and maxmhz != basemhz:
-        info.append(["최대 속도", "%.2f GHz" % (maxmhz / 1000.0)])
-    info += [["소켓", str(dmi.get("sockets") or len(pkgs) or 1)], ["코어", str(len(cores) or os.cpu_count())],
-             ["논리 프로세서", str(len(cpus) or os.cpu_count())], ["가상화", virt]]
+        info.append([tr("최대 속도"), "%.2f GHz" % (maxmhz / 1000.0)])
+    info += [[tr("소켓"), str(dmi.get("sockets") or len(pkgs) or 1)], [tr("코어"), str(len(cores) or os.cpu_count())],
+             [tr("논리 프로세서"), str(len(cpus) or os.cpu_count())], [tr("가상화"), virt]]
     for lvl in ("1", "2", "3", "4"):
         if lvl in caches:
-            info.append(["L%s 캐시" % lvl, size_text(sum(caches[lvl].values()))])
+            info.append([tr("L%s 캐시") % lvl, size_text(sum(caches[lvl].values()))])
     if dmi.get("socket"):
-        info.append(["소켓 이름", dmi["socket"]])
+        info.append([tr("소켓 이름"), dmi["socket"]])
     _cpu = {"model": model, "info": info, "cores": len(cores) or os.cpu_count()}
     return _cpu
 
@@ -181,6 +187,10 @@ def mem_static(memtotal):
     if _mem is not None:
         return _mem
     d = _dmi().get("mem", {})
+    if not d.get("speed"):
+        # /var/cache/delayos/dmi-memory (`dmidecode -t 17` text) when something root wrote it (nothing does yet)
+        from sensors import dmi_memory
+        d = dict(dmi_memory(), **{k: v for k, v in d.items() if v})
     installed = int(d.get("installedMB", 0)) * 1048576
     if not installed:
         try:                                          # memory blocks the kernel knows (no firmware tables)
@@ -192,15 +202,15 @@ def mem_static(memtotal):
             installed = 0
     info = []
     if d.get("speed"):
-        info.append(["속도", "%d MT/s" % d["speed"]])
+        info.append([tr("속도"), "%d MT/s" % d["speed"]])
     if d.get("slotsUsed"):
-        info.append(["사용된 슬롯", "%d/%d" % (d["slotsUsed"], d.get("slots") or d["slotsUsed"])])
+        info.append([tr("사용된 슬롯"), "%d/%d" % (d["slotsUsed"], d.get("slots") or d["slotsUsed"])])
     if d.get("form"):
-        info.append(["폼 팩터", d["form"]])
+        info.append([tr("폼 팩터"), tr(d["form"])])         # delay-dmiinfo writes 기타/칩/다이 (data)
     if d.get("type"):
-        info.append(["종류", d["type"]])
+        info.append([tr("종류"), d["type"]])
     if installed > memtotal:
-        info.append(["하드웨어 예약", size_text(installed - memtotal)])
+        info.append([tr("하드웨어 예약"), size_text(installed - memtotal)])
     _mem = {"installed": installed, "info": info,
             "model": ("%.0f GB %s" % (installed / GB, d.get("type", ""))).strip() if installed else ""}
     return _mem
@@ -257,7 +267,7 @@ def disk_static(name):
     elif rot:
         kind = "HDD"
     elif "/usb" in path:
-        kind = "이동식(USB)"
+        kind = tr("이동식(USB)")
     elif name.startswith("mmcblk"):
         kind = "SD/eMMC"
     else:
@@ -401,12 +411,12 @@ def gpus():
         name = _pci_name(addr) if addr.count(":") == 2 else ""
         if not name:
             name = {"virtio_gpu": "Virtio GPU", "vmwgfx": "VMware SVGA", "qxl": "QXL", "bochs-drm": "Bochs",
-                    "simpledrm": "기본 디스플레이 어댑터"}.get(drv, drv or c)
+                    "simpledrm": tr("기본 디스플레이 어댑터")}.get(drv, drv or c)
         ver = ""
         if drv == "nvidia":
             ver = _r("/sys/module/nvidia/version")
         elif drv in ("amdgpu", "i915", "xe", "radeon", "nouveau"):
-            ver = "%s (커널 %s)" % (drv, os.uname().release.split("-")[0])
+            ver = tr("%s (커널 %s)") % (drv, os.uname().release.split("-")[0])
         res.append({"card": c, "dev": dev, "addr": addr, "name": name, "driver": drv, "version": ver,
                     "loc": _pci_loc(addr) if addr.count(":") == 2 else ""})
     # the GPU that runs the desktop first is not known here; dedicated cards (most VRAM) after integrated ones
@@ -437,7 +447,8 @@ def gpu_live_sysfs(g):
 
 
 class NvSmi:
-    """`nvidia-smi --query-gpu ... -lms 1000`: one process, a line per GPU per second, read by a thread."""
+    """`nvidia-smi --query-gpu ... -lms 2000`: one process, a line per GPU every 2 s, read by a thread (never by
+    the GUI thread). Only while the 성능 page is shown in a visible window; not started without nvidia-smi."""
 
     def __init__(self):
         self.proc = None
@@ -445,12 +456,14 @@ class NvSmi:
         self.lock = threading.Lock()
 
     def start(self):
+        if self.proc is False:                     # no nvidia-smi (or it could not start): not tried again
+            return
         if self.proc is not None and self.proc.poll() is None:
             return
         try:
             self.proc = subprocess.Popen(
-                ["nvidia-smi", "--query-gpu=pci.bus_id,utilization.gpu,memory.used,memory.total,temperature.gpu,driver_version",
-                 "--format=csv,noheader,nounits", "-lms", "1000"],
+                ["nvidia-smi", "--query-gpu=pci.bus_id,utilization.gpu,memory.used,memory.total,temperature.gpu,driver_version,"
+                 "power.draw,fan.speed,clocks.gr,clocks.mem", "--format=csv,noheader,nounits", "-lms", "2000"],
                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1)
         except OSError:
             self.proc = False
@@ -470,6 +483,14 @@ class NvSmi:
                      "temp": float(f[4]), "version": f[5]}
             except ValueError:
                 continue
+            # "[N/A]" on laptops (no fan, no power reading): left out, not 0
+            for k, i, cast in (("power", 6, float), ("fanpct", 7, int), ("sclk", 8, int), ("mclk", 9, int)):
+                try:
+                    d[k] = cast(float(f[i]))
+                except (ValueError, IndexError):
+                    pass
+            if not 0 < d["temp"] <= 150:
+                del d["temp"]
             with self.lock:
                 self.data[bus] = d
 

@@ -66,6 +66,16 @@ build() {
             "grub,5,Free Software Foundation,grub,${grubver#*:},https://www.gnu.org/software/grub/" \
             > sbat.csv
     fi
+    # Arch's sbat.csv still says "grub,4", and shim's SBAT level 2025051000 ("latest" in shim 16)
+    # revokes everything below grub,5: such a PC would refuse this GRUB. Write the generation GRUB
+    # itself was built for (same as delayos-sb-general, docs/ko/secure-boot.md "SBAT").
+    local lvl
+    lvl="$(grub-mkimage -O x86_64-efi -p "$_esp_prefix" --sbat sbat.csv -o sbat-probe.efi normal 2>&1 \
+           | sed -n -E 's/.*build-time Global SBAT level ([0-9]+).*/\1/p' | head -n1)"
+    rm -f sbat-probe.efi
+    if [ -n "$lvl" ]; then
+        sed -i -E "s/^grub,[0-9]+,/grub,${lvl},/" sbat.csv
+    fi
     printf '%s\n' "grub.delayos,1,DelayOS,grub,${grubver},${url}" >> sbat.csv
     echo "GRUB SBAT:"; cat sbat.csv
 

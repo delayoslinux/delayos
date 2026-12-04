@@ -1,18 +1,22 @@
 #!/usr/bin/env bash
 # DelayOS: make the installed graphics drivers match the GPUs in this PC.
-# The ISO carries the drivers of every vendor (so the live session works everywhere); an installed
-# system only needs its own. Run by delay-postinstall (--install-time), by delay-cpu-opt after the
+# The ISO carries the Mesa drivers of every vendor (so the live session works everywhere) but not the
+# NVIDIA driver (about 470 MB): on a PC with an NVIDIA GPU of the Turing generation or newer it is installed
+# from the network here; offline, delay-online-setup.service tries again at the next start with a network
+# (nouveau drives the screen until then; nvidia-utils brings its own nouveau blacklist). An installed
+# system only needs its own drivers. Run by delay-postinstall (--install-time), by delay-cpu-opt after the
 # CachyOS repos are enabled, and from the Drivers app (delay-sys-helper gpu-setup).
 #
 #   delay-gpu-setup [--install-time] [--quiet] [--dry-run]
 #
-#   NVIDIA Turing and newer (GTX 16xx / RTX)   nvidia-open-dkms + nvidia-utils + lib32-nvidia-utils
+#   NVIDIA Turing and newer (GTX 16xx / RTX)   nvidia-open-dkms + nvidia-utils + lib32-nvidia-utils (network; with
+#                                              the kernel headers DKMS needs). nvidia-settings, nvidia-prime: Store
 #   NVIDIA Maxwell / Pascal / Volta            nvidia-580xx-dkms + utils (CachyOS repo or AUR); until that
 #                                              is possible: nouveau (the NVIDIA packages are removed,
 #                                              because nvidia-utils blacklists nouveau)
 #   NVIDIA Kepler and older                    nouveau (the 470xx/390xx drivers cannot do Wayland)
-#   no NVIDIA GPU                              the NVIDIA packages are removed (no DKMS build on every
-#                                              kernel update, nouveau blacklist gone)
+#   no NVIDIA GPU                              nothing (no network); NVIDIA packages a moved disk brought
+#                                              along are removed (no DKMS build, nouveau blacklist gone)
 #   AMD                                        mesa + vulkan-radeon (+ lib32)
 #   Intel                                      mesa + vulkan-intel (+ lib32) + intel-media-driver
 # With the CachyOS repositories enabled, mesa and the NVIDIA packages come from there automatically
@@ -20,15 +24,20 @@
 # Packages are only installed when the sync databases exist and the mirror answers; removing works
 # offline. Nothing here fails the installation: the exit code is always 0 with --install-time.
 set -u
+. /usr/lib/delayos/delay-lang.sh
 export LC_ALL=C
 INSTALL=0; QUIET=0; DRY=0
 for a in "$@"; do case "$a" in --install-time) INSTALL=1 ;; --quiet) QUIET=1 ;; --dry-run) DRY=1 ;; *) echo "usage: delay-gpu-setup [--install-time] [--quiet] [--dry-run]" >&2; exit 2 ;; esac; done
-[[ $EUID -eq 0 || $DRY -eq 1 ]] || { echo "root 권한이 필요합니다" >&2; exit 1; }
+lt "root 권한이 필요합니다" "root privileges are required"
+[[ $EUID -eq 0 || $DRY -eq 1 ]] || { echo "$LT" >&2; exit 1; }
 say() { (( QUIET )) || printf ':: %s\n' "$*"; }
+sk() { lt "$1" "$2"; say "$LT"; }   # sk "한국어" "English"
 PACMAN=(pacman --noconfirm --noprogressbar --color never)
 NV_OPEN_MIN=$((0x1E00))   # Turing: TU1xx device ids start at 0x1e00
 NV_580_MIN=$((0x1300))    # Maxwell (GM10x) and newer up to Volta
 
+# lspci once (the Broadcom check below reads the same list)
+LSPCI=$(lspci -nn 2>/dev/null)
 has_amd=0; has_intel=0; nv_open=0; nv_580=0; nv_old=0; n_gpu=0; nv_turing=0; nv_3d=0; nv_ampere=0
 while read -r line; do
   [[ $line =~ \[(03[0-9a-f]{2})\]:.*\[([0-9a-f]{4}):([0-9a-f]{4})\] ]] || continue
@@ -43,25 +52,31 @@ while read -r line; do
           (( dev >= 0x2200 )) && nv_ampere=1
           [[ $cls == 0302 ]] && nv_3d=1 ;;
   esac
-done < <(lspci -nn 2>/dev/null)
+done <<<"$LSPCI"
 # notebook: SMBIOS chassis type portable/laptop/notebook/sub-notebook/convertible/detachable
 laptop=0
-case "$(cat /sys/class/dmi/id/chassis_type 2>/dev/null)" in 8|9|10|14|31|32) laptop=1 ;; esac
+chassis=; { read -r chassis < /sys/class/dmi/id/chassis_type; } 2>/dev/null
+case "$chassis" in 8|9|10|14|31|32) laptop=1 ;; esac
 
 # exact name only: pacman -Q also answers for a "provides" (nvidia-open-dkms provides nvidia-open)
 installed() { pacman -Qq "$1" 2>/dev/null | grep -qxF "$1"; }
+MIRROR=   # mirror check, asked once per run (was one curl, up to 10 s offline, for every want/can_install)
 can_install() { # sync databases present, package known, mirror reachable
   [[ -n $(ls -A /var/lib/pacman/sync 2>/dev/null) ]] || return 1
   pacman -Si "$1" >/dev/null 2>&1 || return 1
-  curl -fsI --connect-timeout 5 --max-time 10 -o /dev/null https://geo.mirror.pkgbuild.com/core/os/x86_64/core.db 2>/dev/null
+  if [[ -z $MIRROR ]]; then
+    MIRROR=0
+    curl -fsI --connect-timeout 5 --max-time 10 -o /dev/null https://geo.mirror.pkgbuild.com/core/os/x86_64/core.db 2>/dev/null && MIRROR=1
+  fi
+  (( MIRROR ))
 }
 run() { if (( DRY )); then echo "would run: $*"; else "$@"; fi; }
 want() { # install the missing ones of "$@" when that is possible right now
   local miss=() p
   for p in "$@"; do installed "$p" || miss+=("$p"); done
   (( ${#miss[@]} )) || return 0
-  if can_install "${miss[0]}"; then say "설치: ${miss[*]}"; run "${PACMAN[@]}" -S --needed "${miss[@]}"
-  else say "나중에 설치 필요 (드라이버 앱): ${miss[*]}"; fi
+  if can_install "${miss[0]}"; then sk "설치: ${miss[*]}" "Installing: ${miss[*]}"; run "${PACMAN[@]}" -S --needed "${miss[@]}"; return
+  else sk "나중에 설치 필요 (드라이버 앱): ${miss[*]}" "To be installed later (Drivers app): ${miss[*]}"; fi
 }
 NV_580_PKGS=(lib32-nvidia-580xx-utils nvidia-580xx-settings nvidia-580xx-dkms nvidia-580xx-utils)
 drop_nvidia() { # $1 = reason; $2 = "580" to remove the 580xx legacy driver too (no NVIDIA GPU left, or one it cannot drive)
@@ -69,7 +84,7 @@ drop_nvidia() { # $1 = reason; $2 = "580" to remove the 580xx legacy driver too 
   for p in nvidia-settings nvidia-prime lib32-nvidia-utils nvidia-open-dkms nvidia-open nvidia-utils; do installed "$p" && rm+=("$p"); done
   if [[ ${2:-} == 580 ]]; then for p in "${NV_580_PKGS[@]}"; do installed "$p" && rm+=("$p"); done; fi
   (( ${#rm[@]} )) || return 0
-  say "$1: ${rm[*]} 제거"
+  sk "$1: ${rm[*]} 제거" "$1: removing ${rm[*]}"
   run "${PACMAN[@]}" -Rns "${rm[@]}" || run "${PACMAN[@]}" -Rdd "${rm[@]}"
 }
 
@@ -86,7 +101,7 @@ NV_PM_RULES=/etc/udev/rules.d/80-delay-nvidia-pm.rules
 nv_pm() {
   if (( nv_open && nv_turing && (laptop || (nv_3d && n_gpu >= 2)) )); then
     [[ -e $NV_PM_CONF && -e $NV_PM_RULES ]] && return 0
-    say "NVIDIA Turing 노트북: 쓰지 않을 때 외장 GPU 전원 끄기 켬 (다음 시작부터)"
+    sk "NVIDIA Turing 노트북: 쓰지 않을 때 외장 GPU 전원 끄기 켬 (다음 시작부터)" "NVIDIA Turing laptop: powering off the discrete GPU when unused is on (from the next start)"
     if (( DRY )); then echo "would write: $NV_PM_CONF $NV_PM_RULES"; return 0; fi
     mkdir -p "${NV_PM_CONF%/*}" "${NV_PM_RULES%/*}"
     printf '%s\n' '# DelayOS (delay-gpu-setup): NVIDIA Turing notebook GPU, runtime power management' \
@@ -97,7 +112,7 @@ nv_pm() {
       'ACTION=="unbind", SUBSYSTEM=="pci", ATTR{vendor}=="0x10de", ATTR{class}=="0x030000", TEST=="power/control", ATTR{power/control}="on"' \
       'ACTION=="unbind", SUBSYSTEM=="pci", ATTR{vendor}=="0x10de", ATTR{class}=="0x030200", TEST=="power/control", ATTR{power/control}="on"' > "$NV_PM_RULES"
   elif [[ -e $NV_PM_CONF || -e $NV_PM_RULES ]]; then
-    say "NVIDIA Turing 노트북 GPU 없음: 외장 GPU 전원 설정 제거"
+    sk "NVIDIA Turing 노트북 GPU 없음: 외장 GPU 전원 설정 제거" "No NVIDIA Turing laptop GPU: removing the discrete GPU power setting"
     run rm -f "$NV_PM_CONF" "$NV_PM_RULES"
   fi
 }
@@ -107,23 +122,30 @@ nv_pm
 (( has_intel )) && want mesa lib32-mesa vulkan-intel lib32-vulkan-intel intel-media-driver
 
 if (( nv_open )); then
-  say "NVIDIA (Turing 이상): 오픈 커널 모듈 드라이버"
+  sk "NVIDIA (Turing 이상): 오픈 커널 모듈 드라이버" "NVIDIA (Turing or newer): open kernel module driver"
   # A Maxwell/Pascal/Volta card was replaced by a newer one: the 580xx legacy packages conflict with
   # nvidia-utils/nvidia-open-dkms, and pacman --noconfirm answers its "remove the conflicting package?" question
   # with the default "N", so the install below failed and the new card stayed on nouveau. Taken out first, but only
   # when the new driver can be installed right now (offline, the old driver is still better than none).
   old580=(); for p in "${NV_580_PKGS[@]}"; do installed "$p" && old580+=("$p"); done
   if (( ${#old580[@]} )) && ! installed nvidia-open-dkms && can_install nvidia-open-dkms; then
-    say "이전 GPU의 580xx 레거시 드라이버 제거: ${old580[*]}"
+    sk "이전 GPU의 580xx 레거시 드라이버 제거: ${old580[*]}" "Removing the 580xx legacy driver of the previous GPU: ${old580[*]}"
     run "${PACMAN[@]}" -Rdd "${old580[@]}"
   fi
+  # Not in the image: from the network. DKMS needs the kernel headers and compilers, which the image does not
+  # carry either (delay-online-setup devtools-targets). nvidia-settings and nvidia-prime: Store.
   # libva-nvidia-driver: hardware video decoding (VA-API over NVDEC) for Chrome, Firefox, mpv
-  want nvidia-open-dkms nvidia-utils lib32-nvidia-utils nvidia-settings libva-nvidia-driver
-  # the fallback kernel gets the module too (DKMS builds it once its headers are there); only the
-  # headers of exactly the installed linux-lts (a newer one would be a partial upgrade)
-  if installed linux-lts && ! installed linux-lts-headers \
-     && [[ $(pacman -Q linux-lts 2>/dev/null | awk '{print $2}') == "$(LC_ALL=C pacman -Si linux-lts-headers 2>/dev/null | awk -F': ' '/^Version/ {print $2; exit}')" ]]; then
-    want linux-lts-headers
+  mapfile -t devtools < <(/usr/lib/delayos/delay-online-setup devtools-targets 2>/dev/null)
+  nv_pkgs=(nvidia-open-dkms nvidia-utils lib32-nvidia-utils libva-nvidia-driver)
+  # the fallback kernel gets the module too (DKMS builds it once its headers are there; delay-online-setup
+  # installs them with linux-lts)
+  installed linux-lts-headers || ! installed linux-lts || nv_pkgs+=(linux-lts-headers)
+  if installed nvidia-utils && installed nvidia-open-dkms; then :
+  elif ! want "${devtools[@]}" "${nv_pkgs[@]}" || ! installed nvidia-utils; then
+    # offline (or the mirror failed): at the next start with a network (delay-online-setup.service, with a
+    # desktop notification); nouveau until then
+    if (( ! DRY )); then /usr/lib/delayos/delay-online-setup queue nvidia >/dev/null; fi
+    sk "NVIDIA 드라이버: 인터넷에 연결되면 설치합니다 (그때까지 nouveau)" "NVIDIA driver: installed once the PC is online (nouveau until then)"
   fi
   (( DRY )) || systemctl enable nvidia-suspend.service nvidia-resume.service nvidia-hibernate.service >/dev/null 2>&1
   # Notebooks with an Ampere or newer GPU (RTX 30xx mobile and later, device id 0x2200 and up): Dynamic Boost.
@@ -135,30 +157,31 @@ if (( nv_open )); then
   fi
 elif (( nv_580 )); then
   if installed nvidia-580xx-dkms; then
-    say "NVIDIA 580xx 레거시 드라이버 사용 중"
+    sk "NVIDIA 580xx 레거시 드라이버 사용 중" "Using the NVIDIA 580xx legacy driver"
   elif can_install nvidia-580xx-dkms; then
-    say "NVIDIA (Maxwell/Pascal/Volta): 580xx 레거시 드라이버로 교체"
-    drop_nvidia "최신 드라이버는 이 GPU를 지원하지 않음"
+    sk "NVIDIA (Maxwell/Pascal/Volta): 580xx 레거시 드라이버로 교체" "NVIDIA (Maxwell/Pascal/Volta): switching to the 580xx legacy driver"
+    lt "최신 드라이버는 이 GPU를 지원하지 않음" "The latest driver does not support this GPU"; drop_nvidia "$LT"
     run "${PACMAN[@]}" -S --needed nvidia-580xx-dkms nvidia-580xx-utils lib32-nvidia-580xx-utils ||
-      say "580xx 드라이버 설치 실패: 오픈소스 nouveau 드라이버로 동작합니다"
+      sk "580xx 드라이버 설치 실패: 오픈소스 nouveau 드라이버로 동작합니다" "Could not install the 580xx driver: running on the open-source nouveau driver"
   else
-    drop_nvidia "이 GPU는 580xx 레거시 드라이버가 필요함 (CPU 최적화 저장소를 켜면 드라이버 앱에서 설치 가능). 그때까지 nouveau 사용"
+    lt "이 GPU는 580xx 레거시 드라이버가 필요함 (CPU 최적화 저장소를 켜면 드라이버 앱에서 설치 가능). 그때까지 nouveau 사용" "This GPU needs the 580xx legacy driver (installable in the Drivers app once the CPU-optimized repository is on). Using nouveau until then"
+    drop_nvidia "$LT"
   fi
 elif (( nv_old )); then
-  drop_nvidia "오래된 NVIDIA GPU: 오픈소스 nouveau 드라이버 사용" 580
+  lt "오래된 NVIDIA GPU: 오픈소스 nouveau 드라이버 사용" "Old NVIDIA GPU: using the open-source nouveau driver"; drop_nvidia "$LT" 580
   want vulkan-nouveau
 else
   # also the 580xx legacy driver of a card that is gone (it was left: a DKMS build at every kernel update and
   # nouveau blacklisted for nothing)
-  drop_nvidia "NVIDIA GPU 없음" 580
+  lt "NVIDIA GPU 없음" "No NVIDIA GPU"; drop_nvidia "$LT" 580
 fi
 
-# ---- Broadcom Wi-Fi chips only the proprietary "wl" driver runs (docs/compatibility.md) ----
+# ---- Broadcom Wi-Fi chips only the proprietary "wl" driver runs (docs/ko/compatibility.md) ----
 # BCM4360 / BCM4352 (802.11ac, many MacBooks and older laptops) and BCM43142 have no mainline driver;
 # b43 / brcmsmac / brcmfmac cover the other Broadcom chips, and broadcom-wl blacklists those drivers,
 # so the package is installed only for exactly these chips (DKMS, built for linux-delayos).
-if lspci -nn 2>/dev/null | grep -qiE '\[14e4:(43a0|43b1|43b2|4365)\]'; then
-  say "Broadcom 무선랜 (BCM4360/4352/43142): broadcom-wl 드라이버"
+if grep -qiE '\[14e4:(43a0|43b1|43b2|4365)\]' <<<"$LSPCI"; then
+  sk "Broadcom 무선랜 (BCM4360/4352/43142): broadcom-wl 드라이버" "Broadcom Wi-Fi (BCM4360/4352/43142): broadcom-wl driver"
   want broadcom-wl-dkms
 fi
 
@@ -174,7 +197,7 @@ if installed switcheroo-control || (( n_gpu >= 2 )); then
   if (( n_gpu >= 2 )); then
     want switcheroo-control
     if installed switcheroo-control; then
-      say "GPU ${n_gpu}개: 외장 GPU 선택 서비스(switcheroo-control) 켬"
+      sk "GPU ${n_gpu}개: 외장 GPU 선택 서비스(switcheroo-control) 켬" "${n_gpu} GPUs: turned on the GPU selection service (switcheroo-control)"
       if (( ! DRY )); then
         systemctl enable switcheroo-control.service >/dev/null 2>&1
         (( INSTALL )) || [[ ! -d /run/systemd/system ]] || systemctl start switcheroo-control.service >/dev/null 2>&1

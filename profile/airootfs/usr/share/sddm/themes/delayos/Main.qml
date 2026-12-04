@@ -1,12 +1,13 @@
 // DelayOS SDDM greeter (ui-spec §1): wallpaper blurred 40 px + 30 % black, clock 72 px Light,
 // date 16 px, 88 px avatar (initial on card-2), name 20 px Semibold, 280×40 password field.
 import QtQuick
+import "file:///usr/lib/qt6/qml/DelayUI/Tr.js" as Tr
 
 Rectangle {
     id: root
     width: 1920
     height: 1080
-    color: "#0E1018"
+    color: "#1C1C1F"
 
     readonly property color accent: config.accent ? config.accent : "#4D6BFE"
     readonly property string fontFamily: config.font ? config.font : "Inter"
@@ -40,7 +41,8 @@ Rectangle {
     function lockText(all) {
         if (!/locked|잠겼|잠금|잠김|too many/i.test(all)) return ""
         var m = all.match(/(\d+)\s*(?:minutes?|분)/i)
-        return "암호를 여러 번 틀려서 계정이 잠겼습니다. " + (m ? m[1] + "분 뒤에" : "잠시 뒤에") + " 다시 시도하세요."
+        return m ? Tr.t("암호를 여러 번 틀려서 계정이 잠겼습니다. %1분 뒤에 다시 시도하세요.").replace("%1", m[1])
+                 : Tr.t("암호를 여러 번 틀려서 계정이 잠겼습니다. 잠시 뒤에 다시 시도하세요.")
     }
     Connections {
         target: sddm
@@ -83,13 +85,13 @@ Rectangle {
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             text: Qt.formatTime(root.now, "HH:mm")
-            color: "#F2F3F5"
+            color: "#F7F7F8"
             font.family: root.fontFamily; font.pixelSize: 72; font.weight: Font.Light
         }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: Qt.locale("ko_KR").toString(root.now, "M월 d일 dddd")
-            color: "#F2F3F5"
+            text: Tr.ko ? Qt.locale("ko_KR").toString(root.now, "M월 d일 dddd") : Qt.locale("en_US").toString(root.now, "dddd, MMMM d")
+            color: "#F7F7F8"
             opacity: 0.85
             font.family: root.fontFamily; font.pixelSize: 16; font.weight: Font.Medium
         }
@@ -118,13 +120,13 @@ Rectangle {
             Rectangle {
                 id: avatar
                 width: 88; height: 88; radius: 44
-                color: "#23242D"
+                color: "#37373C"
                 border.width: 1
                 border.color: Qt.rgba(1, 1, 1, 0.12)
                 Text {
                     anchors.centerIn: parent
                     text: (root.cur.real || "?").charAt(0).toUpperCase()
-                    color: "#F2F3F5"
+                    color: "#F7F7F8"
                     font.family: root.fontFamily; font.pixelSize: 36; font.weight: Font.DemiBold
                 }
             }
@@ -142,7 +144,7 @@ Rectangle {
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             text: root.cur.real
-            color: "#F2F3F5"
+            color: "#F7F7F8"
             font.family: root.fontFamily; font.pixelSize: 20; font.weight: Font.DemiBold
         }
         Item { width: 1; height: 18 }
@@ -151,7 +153,7 @@ Rectangle {
             id: field
             anchors.horizontalCenter: parent.horizontalCenter
             width: 280; height: 40; radius: 10
-            color: "#1E2129"
+            color: "#2D2D31"
             border.width: pw.activeFocus ? 1.5 : 1
             border.color: root.failed ? "#E5484D" : (pw.activeFocus ? root.accent : Qt.rgba(1, 1, 1, 0.08))
             transform: Translate { id: shakeT; x: 0 }
@@ -170,7 +172,7 @@ Rectangle {
                 verticalAlignment: TextInput.AlignVCenter
                 echoMode: TextInput.Password
                 passwordCharacter: "●"
-                color: "#F2F3F5"
+                color: "#F7F7F8"
                 selectionColor: Qt.rgba(0.96, 0.49, 0.40, 0.35)
                 font.family: root.fontFamily; font.pixelSize: 14
                 clip: true
@@ -182,8 +184,8 @@ Rectangle {
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: pw.text.length === 0
-                    text: "암호"
-                    color: "#7C828C"
+                    text: Tr.t("암호")
+                    color: "#8E8E95"
                     font.family: root.fontFamily; font.pixelSize: 14
                 }
             }
@@ -201,8 +203,8 @@ Rectangle {
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             text: root.lockMsg !== "" ? root.lockMsg
-                : root.failed ? "암호가 올바르지 않습니다. 다시 시도하세요." : (keyboard.capsLock ? "Caps Lock이 켜져 있습니다" : " ")
-            color: root.failed || root.lockMsg !== "" ? "#FF8A8F" : "#9AA0AA"
+                : root.failed ? Tr.t("암호가 올바르지 않습니다. 다시 시도하세요.") : (keyboard.capsLock ? Tr.t("Caps Lock이 켜져 있습니다") : " ")
+            color: root.failed || root.lockMsg !== "" ? "#FF8A8F" : "#C2C2C8"
             font.family: root.fontFamily; font.pixelSize: 12
         }
     }
@@ -225,9 +227,9 @@ Rectangle {
         spacing: 8
         Repeater {
             model: [
-                { icon: "delayos-sym-moon.svg", label: "절전", ok: sddm.canSuspend, act: 0 },
-                { icon: "delayos-sym-restart.svg", label: "다시 시작", ok: sddm.canReboot, act: 1 },
-                { icon: "delayos-sym-power.svg", label: "시스템 종료", ok: sddm.canPowerOff, act: 2 }
+                { icon: "delayos-sym-moon.svg", label: Tr.t("절전 모드"), ok: sddm.canSuspend, act: 0 },
+                { icon: "delayos-sym-restart.svg", label: Tr.t("다시 시작"), ok: sddm.canReboot, act: 1 },
+                { icon: "delayos-sym-power.svg", label: Tr.t("시스템 종료"), ok: sddm.canPowerOff, act: 2 }
             ]
             Rectangle {
                 id: pbtn
@@ -259,17 +261,17 @@ Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: tipT.implicitWidth + 16; height: 26; radius: 10
                     color: Qt.rgba(0.03, 0.06, 0.10, 0.85)
-                    Text { id: tipT; anchors.centerIn: parent; text: modelData.label; color: "#F2F3F5"; font.family: root.fontFamily; font.pixelSize: 12 }
+                    Text { id: tipT; anchors.centerIn: parent; text: modelData.label; color: "#F7F7F8"; font.family: root.fontFamily; font.pixelSize: 12 }
                 }
             }
         }
     }
 
-    // Fade in from the boot splash colour (#0B0B10) instead of popping up out of a black screen
+    // Fade in from the boot splash colour (#0C0C0E) instead of popping up out of a black screen
     Rectangle {
         anchors.fill: parent
         z: 1000
-        color: "#0B0B10"
+        color: "#0C0C0E"
         opacity: 1
         visible: opacity > 0
         NumberAnimation on opacity { from: 1; to: 0; duration: 420; easing.type: Easing.OutCubic }

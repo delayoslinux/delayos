@@ -80,7 +80,7 @@ PC가 다시 시작되고, 이번에는 DelayOS가 부팅됩니다. 암호는 �
 | 등록했는데도 "Verification failed"가 계속 나옴 | BIOS 업데이트나 "키 초기화(Restore factory keys)"를 하면 등록이 지워질 수 있습니다. 다시 등록하세요. 그래도 안 되면 아래 "SBAT" 항목을 보세요. |
 | Ventoy로 만든 USB | 부팅됩니다(Ventoy 1.1.18로 가상 머신에서 확인: BIOS, UEFI, UEFI + Secure Boot). Secure Boot를 켠 PC에서는 Ventoy 자체의 키 등록(Ventoy 문서의 "Enroll Key": `ENROLL_THIS_KEY_IN_MOKMANAGER.cer`)을 먼저 하고, 그 뒤 DelayOS는 Ventoy의 방식으로 시작됩니다. 이 경로에서는 DelayOS 키 등록 화면이 나오지 않으므로, Secure Boot를 켠 채로 **설치까지** 할 때는 Rufus(ISO 모드·DD 모드)·balenaEtcher·`dd`로 만든 USB를 권장합니다(Ventoy로 설치하면 설치된 DelayOS의 첫 부팅 때 `Enroll MOK` → `Continue` → `Yes` → 암호 `delayos` 화면이 나옵니다. 이 조합은 확인하지 못했습니다). |
 | Rufus가 "NTFS"로 만들었거나 USB가 "Partition 1 / Partition 2"로 보이고 `grub>` 프롬프트에서 멈춤 | 4GB가 넘는 파일이 든 ISO(이전 DelayOS ISO, 또는 4GB 이상의 Windows ISO를 넣은 개인용 ISO)를 ISO 모드로 쓴 경우입니다. Rufus가 NTFS + `UEFI:NTFS`로 만들고, 그 경로에서는 서명된 GRUB이 자기 설정 파일을 찾지 못합니다. 새 ISO로 다시 만들거나 DD 모드로 쓰세요. |
-| EAC Linux v2(안티치트 모드)를 쓰려는 경우 | Epic의 규칙상 일반 키가 등록되어 있으면 조건을 채울 수 없습니다. [windows-switch.md](windows-switch.md)의 "Secure Boot" 절을 보세요. |
+| EAC Linux v2(안티치트 모드)를 쓰려는 경우 | Epic의 규칙상 일반 키가 등록되어 있으면 조건을 채울 수 없습니다. 일반 키는 안티치트 키와 다른 CA이고, Epic은 등록된 MOK가 모두 잘 알려진 키이기를 요구합니다(`delay-eac status`에 알 수 없는 MOK로 표시). `sudo mokutil --delete /usr/share/delayos/secureboot/general/delayos-general-ca.cer`로 일반 CA를 빼고 안티치트 항목(`linux-delayos-eac`)으로만 부팅하세요(docs/ko/eac-linux-v2.md). |
 
 ## 어떻게 동작하나
 

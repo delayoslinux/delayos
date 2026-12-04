@@ -22,7 +22,7 @@ print('svg files checked: %d, invalid: %d' % (sum(1 for r in files if r.endswith
 for b in bad:
     print('  INVALID', b)
 
-DARK, LIGHT = ('#0E1018', '#F2F3F5'), ('#F7F7F9', '#15171C')
+DARK, LIGHT = ('#1C1C1F', '#F7F7F8'), ('#F3F3F5', '#1B1B1F')
 
 
 def sheet(entries, path, cols, cell_w, cell_h, sizes, mono):

@@ -93,9 +93,10 @@ def state():
 def wifi_list(rescan=False):
     seen = {}
     args = ["nmcli", "-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list", "--rescan", "yes" if rescan else "auto"]
-    known = set(_split(l)[0] for l in out(["nmcli", "-t", "-f", "NAME,TYPE", "connection"]).splitlines()
-                if l.endswith("802-11-wireless"))
-    for line in out(args, 25).splitlines():
+    # the saved profiles are listed beside the scan (the scan waits for the radio, up to seconds with a rescan)
+    profiles, scan = parallel(lambda: out(["nmcli", "-t", "-f", "NAME,TYPE", "connection"]), lambda: out(args, 25))
+    known = set(_split(l)[0] for l in profiles.splitlines() if l.endswith("802-11-wireless"))
+    for line in scan.splitlines():
         p = _split(line)
         if len(p) < 4 or not p[1]:
             continue

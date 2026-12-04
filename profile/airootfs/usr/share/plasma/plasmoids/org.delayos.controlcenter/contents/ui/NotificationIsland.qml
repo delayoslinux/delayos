@@ -116,7 +116,7 @@ PopupWindow {
             close()
             return
         }
-        appName = popups.data(idx, NotificationManager.Notifications.ApplicationNameRole) || "알림"
+        appName = popups.data(idx, NotificationManager.Notifications.ApplicationNameRole) || Tr.t("알림")
         summary = popups.data(idx, NotificationManager.Notifications.SummaryRole) || ""
         bodyText = String(popups.data(idx, NotificationManager.Notifications.BodyRole) || "").replace(/<[^>]*>/g, "").replace(/\n/g, " ")
         iconSource = popups.data(idx, NotificationManager.Notifications.IconNameRole)
@@ -239,7 +239,7 @@ PopupWindow {
             spacing: 1
             Text {
                 width: parent.width
-                text: island.appName + "  ·  지금"
+                text: island.appName + Tr.t("  ·  지금")
                 elide: Text.ElideRight
                 font.family: Theme.font
                 font.pixelSize: 11

@@ -7,4 +7,4 @@ Comment[ko]=DelayOS 이모지 패널 열기
 Icon=face-smile
 Exec=delay-shell toggle emoji
 StartupNotify=false
-X-KDE-Shortcuts=Meta+.
+X-KDE-Shortcuts=Meta+.,Meta+;

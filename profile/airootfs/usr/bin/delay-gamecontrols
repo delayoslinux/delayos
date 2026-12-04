@@ -14,6 +14,7 @@ if "site" not in sys.modules:     # started with -S (the hand-over above needs n
     import site
     site.main()
 from syskit import run_app, single_instance
+from i18n import tr
 if single_instance("org.delayos.GameControls", sys.argv[1:]):
     sys.exit(0)
-sys.exit(run_app("org.delayos.GameControls", "게임 컨트롤", "/usr/share/delayos/apps/android/qml/GameControls.qml", icon="input-gaming"))
+sys.exit(run_app("org.delayos.GameControls", tr("게임 컨트롤"), "/usr/share/delayos/apps/android/qml/GameControls.qml", icon="input-gaming"))

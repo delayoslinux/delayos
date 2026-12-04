@@ -12,4 +12,5 @@ Terminal=false
 StartupNotify=true
 StartupWMClass=org.delayos.AndroidApps
 Categories=System;Emulator;Qt;
-Keywords=android;apk;google play;waydroid;안드로이드;구글 플레이;
+Keywords=android;apk;google play;waydroid;
+Keywords[ko]=android;apk;google play;waydroid;안드로이드;구글 플레이;

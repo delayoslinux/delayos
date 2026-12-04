@@ -1,4 +1,4 @@
-# DelayOS recovery partition (docs/recovery.md): runs after "partition" / "delayos_winparts", before "mount".
+# DelayOS recovery partition (docs/recovery.md): runs after "partition", before "mount".
 ---
 type:       "job"
 name:       "delayos_recoverypart"

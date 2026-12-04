@@ -1,6 +1,6 @@
 [General]
-ActiveTextColor=93,99,110
-InactiveTextColor=128,134,143
+ActiveTextColor=94,94,102
+InactiveTextColor=133,133,140
 UseTextShadow=false
 TitleAlignment=Left
 TitleVerticalAlignment=Center
@@ -22,19 +22,19 @@ TitleHeight=28
 TitleEdgeTop=0
 TitleEdgeBottom=0
 TitleEdgeLeft=10
-TitleEdgeRight=8
+TitleEdgeRight=0
 TitleEdgeTopMaximized=0
 TitleEdgeBottomMaximized=0
 TitleEdgeLeftMaximized=10
-TitleEdgeRightMaximized=8
+TitleEdgeRightMaximized=0
 TitleBorderLeft=6
 TitleBorderRight=8
-# three separate 22 px round buttons in 26 px cells, 4 px apart, 3 px from the top
-ButtonHeight=22
-ButtonWidth=26
-ButtonWidthMinimize=26
-ButtonWidthMaximizeRestore=26
-ButtonWidthClose=26
+# Windows-style caption buttons: three 46 x 28 cells flush with the right edge and the top (round 17)
+ButtonHeight=28
+ButtonWidth=46
+ButtonWidthMinimize=46
+ButtonWidthMaximizeRestore=46
+ButtonWidthClose=46
 ButtonWidthMenu=14
 ButtonWidthAppMenu=22
 ButtonWidthAlldesktops=22
@@ -42,7 +42,7 @@ ButtonWidthKeepabove=22
 ButtonWidthKeepbelow=22
 ButtonWidthShade=22
 ButtonWidthHelp=22
-ButtonSpacing=4
-ButtonMarginTop=3
-ButtonMarginTopMaximized=3
+ButtonSpacing=0
+ButtonMarginTop=0
+ButtonMarginTopMaximized=0
 ExplicitButtonSpacer=8

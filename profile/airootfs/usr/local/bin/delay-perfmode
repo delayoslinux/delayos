@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
-# DelayOS performance modes: one click in the Control Center (mode chip) or 설정 › 시스템 › 전원.
+# DelayOS power modes (round 17, Windows-style): one click in the Control Center or 설정 › 시스템 › 전원 및 배터리.
 #
-#   delay-perfmode get                      print the mode: normal | gaming | saver | minimal
-#   delay-perfmode set normal|gaming|saver|minimal
+#   delay-perfmode get                      print the mode: performance | balanced | saver
+#   delay-perfmode set performance|balanced|saver
 #   delay-perfmode login                    (autostart) put the saved mode back after a new login
 #
-#   normal  (일반)  the hardware tier's own look (docs/hw-tier.md): everything this script changed goes back
-#   gaming  (게이밍) delay-gamemode on: CPU/GPU at full power, background jobs paused, effects and motion off
-#   saver   (절전)  power-saver profile, 60 Hz on screens running faster, blur/contrast/translucency off,
-#                   animations shortened (the "low" tier layer, without blur), opaque glass (Theme.lite)
-#   minimal (최소)  the "potato" tier layer live: every KWin effect that draws per frame off (blur, contrast,
-#                   rounded-corner shader, translucency, genie, sliding popups), no animation, opaque glass,
-#                   no pre-started app server, Plasma pre-builds no popups at the next login
+#   performance (최고 성능) power profile "performance"; the look stays the hardware tier's own
+#   balanced    (균형)      the hardware tier's own look (docs/ko/hw-tier.md): everything this script changed goes back
+#   saver       (절전)      power-saver profile, 60 Hz on screens running faster, every KWin effect that draws per
+#                           frame off (blur, contrast, rounded-corner shader, translucency, genie, sliding popups),
+#                           no animation, opaque glass (Theme.lite), no pre-started app server
+# 게임 모드 is not one of them: it is its own switch (delay-gamemode: Control Center, Meta+G).
+# Older names are still read: normal and gaming -> balanced, minimal -> saver (canon); a saved older mode is
+# switched over once at the next login.
 #
 # Applied live, no logout: KConfig keys are written into the user's own files (kwinrc, kdeglobals) and the
 # user's previous value of every key is kept in a state file; KWin loads/unloads the effects over D-Bus and
@@ -19,7 +20,7 @@
 # another mode first puts every saved value back (only where it still is the value this script wrote: a
 # setting the user changed meanwhile stays). The mode survives a reboot (~/.config/delayos/perfmode).
 set -u
-# `login` in the usual case (mode 일반, no power profile left over from 절전) has nothing to put back: decided here,
+# `login` in the usual case (mode 균형, no power profile left over from another mode) has nothing to put back: decided here,
 # before the rest of this long script is parsed and without sed/tail/cat (6 ms -> about 1). The mode is read as
 # mode_of() below does (last MODE=word line, else a bare word on the first line; own file first, then the system default).
 if [[ ${1:-} == login ]]; then
@@ -34,9 +35,10 @@ if [[ ${1:-} == login ]]; then
         _first=
       done < "$_f"
       [[ -z $_m ]] && _m=${_w:-}
-      case $_m in normal|gaming|saver|minimal) break ;; *) _m= ;; esac
+      case $_m in performance|balanced|saver|normal|gaming|minimal) break ;; *) _m= ;; esac
     done
-    [[ -z $_m || $_m == normal ]] && exit 0
+    # (also the place where a game mode left over from the last session is cleaned up)
+    if [[ -z $_m || $_m == balanced || $_m == normal ]]; then /usr/local/bin/delay-gamemode status >/dev/null 2>&1 & exit 0; fi
   fi
   unset _m _first _f _l _w
 fi
@@ -45,10 +47,10 @@ MODEF="$CONF/delayos/perfmode"
 QMLF="$CONF/delayos/PerfMode.qml"
 STATED="${XDG_STATE_HOME:-$HOME/.local/state}/delayos"
 SAVE="$STATED/perfmode.save"            # file<TAB>group<TAB>key<TAB>old ("\x01" = no own value)<TAB>new
-SAVE_PWR="$STATED/perfmode.power"       # power profile before 절전
+SAVE_PWR="$STATED/perfmode.power"       # power profile before 최고 성능 / 절전
 SAVE_HZ="$STATED/perfmode.refresh"      # output<TAB>mode id before 절전
 SAVE_FX="$STATED/perfmode.effects"   # KWin loadedEffects before the mode
-RUNF="${XDG_RUNTIME_DIR:-/tmp}/delay-perfmode-lite"   # 최소: prefork.py does not start its server
+RUNF="${XDG_RUNTIME_DIR:-/tmp}/delay-perfmode-lite"   # 절전: prefork.py does not start its server
 GM=/usr/local/bin/delay-gamemode
 NONE=$'\x01'
 
@@ -59,10 +61,11 @@ declare -A FX=([blurEnabled]=blur [contrastEnabled]=contrast [backgroundcontrast
   [wobblywindowsEnabled]=wobblywindows [magiclampEnabled]=magiclamp [squashEnabled]=squash
   [slidingpopupsEnabled]=slidingpopups [shakecursorEnabled]=shakecursor [startupfeedbackEnabled]=startupfeedback
   [dimscreenEnabled]=dimscreen [delayos_launchzoomEnabled]=delayos_launchzoom)
-# same keys as usr/share/delayos/tier/potato/xdg/kwinrc (+ the DelayOS launch zoom)
+# 절전: the same keys as usr/share/delayos/tier/potato/xdg/kwinrc (+ the DelayOS launch zoom); this was the
+# 최소 mode before round 17, which became part of 절전
 # (the LAYER_* variables are read by name in layer_lines: ${!var})
 # shellcheck disable=SC2034
-LAYER_minimal_kwinrc=$'Plugins\tblurEnabled\tfalse
+LAYER_saver_kwinrc=$'Plugins\tblurEnabled\tfalse
 Plugins\tcontrastEnabled\tfalse
 Plugins\tbackgroundcontrastEnabled\tfalse
 Plugins\tkwin4_effect_translucencyEnabled\tfalse
@@ -76,21 +79,10 @@ Plugins\tstartupfeedbackEnabled\tfalse
 Plugins\tdimscreenEnabled\tfalse
 Plugins\tdelayos_launchzoomEnabled\tfalse'
 # shellcheck disable=SC2034
-LAYER_minimal_kdeglobals=$'KDE\tAnimationDurationFactor\t0
-DelayOS\tPerfMode\tminimal'
-# usr/share/delayos/tier/low/xdg/kwinrc, and the blur too (it is the largest per-frame cost on an iGPU)
-# shellcheck disable=SC2034
-LAYER_saver_kwinrc=$'Plugins\tblurEnabled\tfalse
-Plugins\tcontrastEnabled\tfalse
-Plugins\tbackgroundcontrastEnabled\tfalse
-Plugins\tkwin4_effect_translucencyEnabled\tfalse
-Plugins\twobblywindowsEnabled\tfalse
-Plugins\tshakecursorEnabled\tfalse'
-# shellcheck disable=SC2034
-LAYER_saver_kdeglobals=$'KDE\tAnimationDurationFactor\t0.15
+LAYER_saver_kdeglobals=$'KDE\tAnimationDurationFactor\t0
 DelayOS\tPerfMode\tsaver'
 # shellcheck disable=SC2034
-LAYER_gaming_kdeglobals=$'DelayOS\tPerfMode\tgaming'
+LAYER_performance_kdeglobals=$'DelayOS\tPerfMode\tperformance'
 
 # ---------------------------------------------------------------- KConfig files without a Qt program
 # Reads the user's own value (not the /etc/xdg cascade). Prints the value or nothing; rc 1 = no own entry.
@@ -142,9 +134,7 @@ cfg_notify() { # file group key...
 # ---------------------------------------------------------------- apply / undo a layer
 layer_lines() { # mode file -> the layer, adjusted to this PC
   local var="LAYER_${1}_${2}"
-  # potato tier: animations are already instant there; 절전 must not make them longer
-  if [[ $1 == saver && $2 == kdeglobals && $TIER == potato ]]; then sed 's/^KDE\tAnimationDurationFactor\t.*/KDE\tAnimationDurationFactor\t0/' <<< "${!var-}"
-  else printf '%s' "${!var-}"; fi
+  printf '%s' "${!var-}"
 }
 apply_layer() { # mode
   local file lines g k v old
@@ -210,15 +200,17 @@ fx() { busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects "$1" s "$2"
 PP=(org.freedesktop.UPower.PowerProfiles /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles ActiveProfile)
 pp_get() { busctl get-property "${PP[@]}" 2>/dev/null | sed -n 's/^s "\(.*\)"$/\1/p'; }
 pp_set() { busctl set-property "${PP[@]}" s "$1" >/dev/null 2>&1 || powerprofilesctl set "$1" >/dev/null 2>&1; }
-power_saver() {
+power_to() { # profile: performance (최고 성능) | power-saver (절전); the profile before is kept for 균형
   local cur; cur=$(pp_get); [[ -n $cur ]] || return 0
-  [[ -e $SAVE_PWR ]] || echo "$cur" > "$SAVE_PWR"
-  [[ $cur == power-saver ]] || pp_set power-saver
+  [[ -e $SAVE_PWR ]] || printf '%s\t%s\n' "$cur" "$1" > "$SAVE_PWR"
+  [[ $cur == "$1" ]] || pp_set "$1"
 }
 power_restore() {
   [[ -e $SAVE_PWR ]] || return 0
-  local p; p=$(cat "$SAVE_PWR")
-  if [[ $(pp_get) == power-saver && -n $p && $p != power-saver ]]; then
+  local p set
+  IFS=$'\t' read -r p set < "$SAVE_PWR"
+  [[ -n $set ]] || set=power-saver          # written before round 17: only 절전 saved a profile
+  if [[ $(pp_get) == "$set" && -n $p && $p != "$set" ]]; then
     pp_set "$p"
     # refused (power-profiles-daemon answers only the active session: a switch from a script, ssh or a
     # timer) or the daemon is away: the saved profile is kept, and the next switch or login puts it back.
@@ -231,7 +223,7 @@ power_restore() {
 refresh_60() {
   command -v kscreen-doctor >/dev/null || return 0
   local plan
-  plan=$(kscreen-doctor -j 2>/dev/null | python3 -c '
+  plan=$(kscreen-doctor -j 2>/dev/null | python3 -IS -c '
 import json, sys
 try: d = json.load(sys.stdin)
 except Exception: sys.exit(0)
@@ -277,24 +269,29 @@ prefork_off() { : > "$RUNF"; systemctl --user stop delayos-prefork.service delay
 prefork_on() { rm -f "$RUNF"; }
 
 # ---------------------------------------------------------------- mode state
-gaming_on() { [[ -e ${XDG_RUNTIME_DIR:-/tmp}/delay-gaming ]]; }
-# Mode files share one format, `MODE=<normal|gaming|saver|minimal>` (comments allowed):
+# Mode files share one format, `MODE=<performance|balanced|saver>` (comments allowed):
 #   ~/.config/delayos/perfmode   the user's choice (this script)
-#   /etc/delay/mode.conf          the system default; the installer's Minimal choice writes MODE=minimal
-#                                 (/usr/lib/delayos/delay-edition write_mode, docs/install-edition.md)
+#   /etc/delay/mode.conf          the system default; the installer's Minimal choice writes MODE=saver
+#                                 (/usr/lib/delayos/delay-edition write_mode, docs/ko/install-edition.md)
 # The user's choice wins; without one the system default applies (first login: `login` switches to it).
+# Names from before round 17 are read as their new mode (canon).
 SYSMODE=/etc/delay/mode.conf
-mode_of() { local m; m=$(sed -n "s/^MODE=\([a-z]*\).*/\1/p" "$1" 2>/dev/null | tail -n1); [[ -z $m && -r $1 ]] && read -r m < "$1"; case $m in normal|gaming|saver|minimal) echo "$m" ;; esac; }
-saved_mode() { local m; m=$(mode_of "$MODEF"); [[ -n $m ]] || m=$(mode_of "$SYSMODE"); echo "${m:-normal}"; }
-get() {
-  # the 게이밍 pill (Meta+G) switches gaming mode on its own: what is running wins
-  if gaming_on; then echo gaming; return; fi
-  local m; m=$(saved_mode); [[ $m == gaming ]] && m=normal
+canon() { case $1 in performance|balanced|saver) echo "$1" ;; normal|gaming) echo balanced ;; minimal) echo saver ;; esac; }
+# the last MODE=word, else the first line (builtins only: was sed | tail, two processes for every Control Center "get")
+raw_mode() {
+  local m="" l
+  if [[ -r $1 ]]; then
+    while IFS= read -r l || [[ -n $l ]]; do [[ $l =~ ^MODE=([a-z]*) ]] && m=${BASH_REMATCH[1]}; done < "$1"
+    [[ -z $m ]] && read -r m < "$1"
+  fi
   echo "$m"
 }
+mode_of() { canon "$(raw_mode "$1")"; }
+saved_mode() { local m; m=$(mode_of "$MODEF"); [[ -n $m ]] || m=$(mode_of "$SYSMODE"); echo "${m:-balanced}"; }
+get() { saved_mode; }
 write_mode() {
   mkdir -p "${MODEF%/*}"
-  printf "# DelayOS performance mode, picked in the Control Center or 설정 (delay-perfmode)
+  printf "# DelayOS power mode, picked in the Control Center or 설정 (delay-perfmode)
 MODE=%s
 " "$1" > "$MODEF.tmp" && mv -f "$MODEF.tmp" "$MODEF"
   printf 'import QtQml\nQtObject { readonly property string mode: "%s" }\n' "$1" > "$QMLF.tmp" && mv -f "$QMLF.tmp" "$QMLF"
@@ -303,7 +300,6 @@ MODE=%s
 shell_notify() { command -v delay-shell >/dev/null && delay-shell query perfmode "$1" >/dev/null 2>&1 & }
 
 leave() { # whatever mode is on -> nothing (each part only acts when it has something saved)
-  gaming_on && "$GM" off >/dev/null 2>&1
   undo_layer
   power_restore
   refresh_restore
@@ -312,10 +308,9 @@ leave() { # whatever mode is on -> nothing (each part only acts when it has some
 }
 enter() {
   case $1 in
-    normal) ;;
-    gaming) apply_layer gaming; "$GM" on >/dev/null 2>&1 ;;
-    saver) apply_layer saver; panels_opaque; power_saver; refresh_60 ;;
-    minimal) apply_layer minimal; panels_opaque; prefork_off ;;
+    balanced) ;;
+    performance) apply_layer performance; power_to performance ;;
+    saver) apply_layer saver; panels_opaque; power_to power-saver; refresh_60; prefork_off ;;
   esac
 }
 
@@ -328,8 +323,8 @@ case "${1:-get}" in
     exec 9>> "${XDG_RUNTIME_DIR:-/tmp}/delay-perfmode.lock"; flock -s -w 15 9
     get ;;
   set)
-    m=${2:-}
-    case $m in normal|gaming|saver|minimal) ;; *) echo "usage: $0 set normal|gaming|saver|minimal" >&2; exit 2 ;; esac
+    m=$(canon "${2:-}")
+    [[ -n $m ]] || { echo "usage: $0 set performance|balanced|saver" >&2; exit 2; }
     exec 9> "${XDG_RUNTIME_DIR:-/tmp}/delay-perfmode.lock"; flock 9
     shell_notify "$m"              # the chip and the glass answer at once; the rest follows
     leave
@@ -339,30 +334,17 @@ case "${1:-get}" in
     cfg_notify kdeglobals DelayOS PerfMode
     ;;
   login)
-    # a new session: gaming state and the runtime flag are gone, the KConfig keys are still in place
+    # a new session: the runtime flags are gone, the KConfig keys are still in place
+    "$GM" status >/dev/null 2>&1 &        # a game mode left over from the last session is cleaned up
     m=$(saved_mode)
-    # no own choice yet but a system default (Minimal install): apply it fully once, it becomes the choice
-    if [[ ! -e $MODEF && $m != normal ]]; then exec "$0" set "$m"; fi
-    [[ $m == saver ]] || power_restore      # a profile that could not be put back when 절전 was left
+    # no own choice yet but a system default (Minimal install), or a mode saved under an older name (게이밍,
+    # 최소, 일반): applied fully once, it becomes the choice
+    raw=$(raw_mode "$MODEF")
+    if [[ ! -e $MODEF && $m != balanced ]] || [[ -n $raw && $raw != "$m" ]]; then exec "$0" set "$m"; fi
+    [[ $m == balanced ]] && power_restore      # a profile that could not be put back when a mode was left
     case $m in
-      gaming)
-        # The last session ended while gaming: kdeglobals still has its animation speed 0 and the user's own
-        # speed waits in gaming-anim. "on" now would save that 0 as the user's speed, and 일반 later put
-        # "no animations" back for good (seen: gaming -> log out -> log in -> 일반, factor 0). `status` puts
-        # the saved speed back first (in the background): wait until it is done (at most 2 s).
-        anims=${XDG_STATE_HOME:-$HOME/.local/state}/delayos/gaming-anim
-        if [[ -e $anims ]]; then
-          "$GM" status >/dev/null 2>&1
-          for _ in $(seq 40); do
-            speed=$(awk -F= '/^\[/ { s = $0; next } s == "[KDE]" && $1 == "AnimationDurationFactor" { v = $2 } END { print v }' \
-                    "$CONF/kdeglobals" 2>/dev/null)
-            [[ ! -e $anims && $speed != 0 ]] && break
-            sleep 0.05
-          done
-        fi
-        "$GM" on >/dev/null 2>&1 ;;
-      saver) power_saver; refresh_60 ;;
-      minimal) prefork_off ;;
+      performance) power_to performance ;;
+      saver) power_to power-saver; refresh_60; prefork_off ;;
     esac ;;
   *) sed -n '3,6p' "$0"; exit 2 ;;
 esac

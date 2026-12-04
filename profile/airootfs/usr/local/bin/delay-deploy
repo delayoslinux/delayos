@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# delay-deploy: DelayOS 배포 도구 (Windows의 bcdboot / dism /apply-image / reagentc 에 해당). docs/recovery.md
+# delay-deploy: DelayOS 배포 도구 (Windows의 bcdboot / dism /apply-image / reagentc 에 해당). docs/ko/recovery.md
 #
 #   delay-deploy boot <루트>            boot loader + boot entries + firmware entry of an installed DelayOS
 #   delay-deploy apply <이미지> <파티션> put a system image on a partition (subvolumes, fstab, then "boot")
@@ -11,6 +11,15 @@
 # It never writes to NTFS/BitLocker/FAT partitions, to the hidden Windows partitions or to a
 # partition the running system uses.
 set -u
+# message language (English default, Korean for a Korean session), decided before LC_ALL=C below.
+# The recovery environment has no delay-lang.sh: its menu passes DELAY_RE_LANG=ko|en.
+[[ -n ${DELAY_RE_LANG:-} && -z ${DELAYOS_LANG:-} ]] && DELAYOS_LANG=$DELAY_RE_LANG
+if [[ -r /usr/lib/delayos/delay-lang.sh ]]; then . /usr/lib/delayos/delay-lang.sh
+else
+  case ${DELAYOS_LANG:-${LANG:-}} in ko*) DELAY_KO=1 ;; *) DELAY_KO=0 ;; esac
+  lt() { if [[ $DELAY_KO == 1 ]]; then LT=$1; else LT=$2; fi; }
+fi
+LT=
 export LC_ALL=C.UTF-8 LANGUAGE=en
 PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/usr/sbin:/bin:/sbin
 
@@ -29,13 +38,58 @@ SUBVOLS=("@:/" "@home:/home" "@cache:/var/cache" "@log:/var/log" "@snapshots:/.s
 
 msg()  { printf '\e[1;36m==>\e[0m %s\n' "$*"; }
 note() { printf '    %s\n' "$*"; }
-warn() { printf '\e[1;33m==> 경고:\e[0m %s\n' "$*" >&2; }
-die()  { local rc=1; [[ ${1:-} =~ ^[0-9]+$ ]] && { rc=$1; shift; }; printf '\e[1;31m==> 오류:\e[0m %s\n' "$*" >&2; exit "$rc"; }
+lt "경고" "Warning"; W_WARN=$LT; lt "오류" "Error"; W_ERR=$LT; lt "건너뜀" "Skipped"; W_SKIP=$LT
+warn() { printf '\e[1;33m==> %s:\e[0m %s\n' "$W_WARN" "$*" >&2; }
+die()  { local rc=1; [[ ${1:-} =~ ^[0-9]+$ ]] && { rc=$1; shift; }; printf '\e[1;31m==> %s:\e[0m %s\n' "$W_ERR" "$*" >&2; exit "$rc"; }
 run()  { if (( DRY )); then printf '    [dry-run] %s\n' "$*"; else "$@"; fi; }
-need_root() { (( DRY )) || [[ $EUID -eq 0 ]] || die 77 "루트 권한이 필요합니다 (sudo $PROG ...)"; }
+need_root() { (( DRY )) || [[ $EUID -eq 0 ]] || { lt "루트 권한이 필요합니다 (sudo $PROG ...)" "Root privileges are required (sudo $PROG ...)"; die 77 "$LT"; }; }
 have() { command -v "$1" >/dev/null 2>&1; }
 
 usage() {
+  if [[ $DELAY_KO != 1 ]]; then
+    cat <<'EOF'
+delay-deploy: DelayOS deployment tool
+
+Usage:
+  delay-deploy boot <root mount point> [--esp <mount point|partition>] [--bios <disk>]
+        Installs or repairs the boot loader (GRUB), boot entries and firmware (UEFI) boot entry of an installed DelayOS.
+        Checks fstab, restores kernel images, rebuilds the initramfs and grub.cfg, and fixes the UEFI boot order.
+        e.g. sudo delay-deploy boot /           the running system
+             sudo delay-deploy boot /mnt        another DelayOS mounted on /mnt (recovery environment, install USB)
+        --esp <path>       EFI system partition (default: from the root's fstab or found on the same disk)
+        --bios <disk>      install the BIOS (legacy) boot loader to this disk's MBR (e.g. /dev/sda)
+        --no-nvram         leave firmware boot entries and boot order alone
+        --no-initramfs     do not rebuild the initramfs
+        --no-fstab         do not check/fix fstab
+
+  delay-deploy apply <image> <target partition> [--esp <partition>] [--bios <disk>] [--format | --replace-system] [--no-boot]
+        Unpacks a system image onto a partition. Creates the subvolumes (@, @home, @cache, @log, @snapshots, @docker)
+        and fstab, then runs 'boot'.
+        Image formats: *.dimg made by capture (btrfs send stream + zstd), *.tar / *.tar.zst, *.sfs (squashfs)
+        --format           format the target partition as btrfs (erases all data on it)
+        --replace-system   replace only the system (@) of an existing DelayOS, keep the home folder (@home) etc.
+        --overlay <folder> after unpacking, copy this folder's files over the system (extra drivers, settings)
+
+  delay-deploy capture <root mount point> <image file> [--level <1-19>]
+        Creates a system image. It exports a read-only snapshot, so the running system can be captured too.
+        The extension picks the format: .dimg (default, btrfs only) / .tar.zst / .sfs
+        The home folder (@home), logs and caches are not included.
+
+  delay-deploy recovery status [--json]         recovery partition status
+  delay-deploy recovery create <root>           take 2 GB from the end of the system partition, create the recovery partition and install the recovery environment
+  delay-deploy recovery install [<partition>]   reinstall the recovery environment image on the recovery partition
+  delay-deploy recovery loader                  install the recovery environment's own boot loader and firmware entry (DelayOS Recovery) on the EFI partition
+        --image <folder>   recovery environment image (default: /usr/share/delayos/recovery/image)
+
+Common options:
+  --dry-run   only print what would be done, change nothing
+  --force     also allow a disk that holds the running system (needed in the recovery environment)
+  -h, --help  this help
+
+Images are never unpacked onto Windows (NTFS/BitLocker), EFI or recovery partitions. Other disks are not touched.
+EOF
+    return
+  fi
   cat <<'EOF'
 delay-deploy: DelayOS 배포 도구
 
@@ -100,10 +154,10 @@ is_running_dev() { local d; d=$(readlink -f "$1"); running_devs | grep -qxF "$d"
 protected_part() { # partitions delay-deploy never formats or fills, whatever the options
   local p=$1 t l pl
   t=$(fstype_of "$p"); l=$(blkid -s LABEL -o value "$p" 2>/dev/null); pl=$(blkid -s PARTLABEL -o value "$p" 2>/dev/null)
-  case "$t" in ntfs|BitLocker|vfat|exfat) echo "$t 파일 시스템(Windows/EFI)"; return 0 ;; esac
-  case "$l" in "$RE_LABEL"|DELAYOSWIN|DELAYWINSET) echo "레이블 $l"; return 0 ;; esac
-  case "$pl" in DelayOS-Windows|DelayOS-WinSetup|"Microsoft reserved partition"|"EFI system partition"|"$RE_LABEL") echo "파티션 이름 $pl"; return 0 ;; esac
-  [[ $(lsblk -dno PARTTYPE "$p" 2>/dev/null) == "$ESP_TYPE" ]] && { echo "EFI 시스템 파티션"; return 0; }
+  case "$t" in ntfs|BitLocker|vfat|exfat) lt "$t 파일 시스템(Windows/EFI)" "$t file system (Windows/EFI)"; echo "$LT"; return 0 ;; esac
+  case "$l" in "$RE_LABEL"|DELAYOSWIN|DELAYWINSET) lt "레이블 $l" "label $l"; echo "$LT"; return 0 ;; esac
+  case "$pl" in DelayOS-Windows|DelayOS-WinSetup|"Microsoft reserved partition"|"EFI system partition"|"$RE_LABEL") lt "파티션 이름 $pl" "partition name $pl"; echo "$LT"; return 0 ;; esac
+  [[ $(lsblk -dno PARTTYPE "$p" 2>/dev/null) == "$ESP_TYPE" ]] && { lt "EFI 시스템 파티션" "EFI system partition"; echo "$LT"; return 0; }
   return 1
 }
 find_esp_on() { # the EFI system partition on disk $1
@@ -137,7 +191,7 @@ bind_mount() { # $1 fs type or "bind"  $2 source  $3 dir under ROOT
 enter_root() {
   [[ $ROOT == / ]] && return 0
   (( DRY )) && return 0
-  bind_mount proc proc /proc && bind_mount sysfs sys /sys && bind_mount bind /dev /dev || die "$ROOT 안에 /proc, /sys, /dev를 준비하지 못했습니다"
+  bind_mount proc proc /proc && bind_mount sysfs sys /sys && bind_mount bind /dev /dev || { lt "$ROOT 안에 /proc, /sys, /dev를 준비하지 못했습니다" "Could not set up /proc, /sys and /dev inside $ROOT"; die "$LT"; }
   bind_mount tmpfs tmpfs /run
   mkdir -p "$ROOT/run/udev" "$ROOT/run/lock" && bind_mount bind /run/udev /run/udev
   bind_mount tmpfs tmpfs /tmp
@@ -182,11 +236,11 @@ fstab_check() { # $1 root dir  $2 device of /  $3 ESP device (may be empty)
   local f=$1/etc/fstab real esp_real old changed=0 line spec mp fs tmp
   real=$(uuid_of "$2"); esp_real=""; [[ -n ${3:-} ]] && esp_real=$(uuid_of "$3")
   if [[ ! -s $f ]] || ! awk '$1 !~ /^#/ && $2 == "/" { f = 1 } END { exit !f }' "$f"; then
-    warn "fstab에 루트(/) 항목이 없습니다"
+    lt "fstab에 루트(/) 항목이 없습니다" "fstab has no root (/) entry"; warn "$LT"
     if [[ $(fstype_of "$2") == btrfs ]]; then
-      (( DRY )) && { note "[dry-run] fstab을 새로 씁니다"; return 0; }
+      (( DRY )) && { lt "[dry-run] fstab을 새로 씁니다" "[dry-run] writing a new fstab"; note "$LT"; return 0; }
       [[ -e $f ]] && cp -a "$f" "$f.delay-bak"
-      gen_fstab "$1" "$2" "${3:-}"; note "fstab을 새로 썼습니다 (이전 파일: fstab.delay-bak)"
+      gen_fstab "$1" "$2" "${3:-}"; lt "fstab을 새로 썼습니다 (이전 파일: fstab.delay-bak)" "Wrote a new fstab (previous file: fstab.delay-bak)"; note "$LT"
     fi
     return 0
   fi
@@ -194,29 +248,30 @@ fstab_check() { # $1 root dir  $2 device of /  $3 ESP device (may be empty)
   cp "$f" "$tmp"
   # the UUID of / changed (file system re-created, disk cloned): every entry that used it follows
   old=$(awk '$1 !~ /^#/ && $2 == "/" { print $1; exit }' "$f")
-  if [[ $old == UUID=* && -n $real && ${old#UUID=} != "$real" ]] && ! blkid -U "${old#UUID=}" >/dev/null 2>&1; then
+  # UUIDs read from the (target's) fstab go into sed expressions: only plain hex-and-dash values
+  if [[ $old == UUID=* && ${old#UUID=} =~ ^[0-9A-Fa-f-]+$ && -n $real && ${old#UUID=} != "$real" ]] && ! blkid -U "${old#UUID=}" >/dev/null 2>&1; then
     sed -i "s/UUID=${old#UUID=}\b/UUID=$real/g" "$tmp"; changed=1
-    note "루트 파일 시스템의 UUID가 바뀌어 fstab을 고쳤습니다 (${old#UUID=} → $real)"
+    lt "루트 파일 시스템의 UUID가 바뀌어 fstab을 고쳤습니다 (${old#UUID=} → $real)" "The root file system's UUID changed; fixed fstab (${old#UUID=} → $real)"; note "$LT"
   fi
   while read -r spec mp fs _; do
     [[ -z $spec || $spec == \#* || $spec != UUID=* ]] && continue
     blkid -U "${spec#UUID=}" >/dev/null 2>&1 && continue
     grep -q "^UUID=${spec#UUID=}\b" "$tmp" || continue          # already rewritten above
-    if [[ $fs == vfat && ( $mp == /boot/efi || $mp == /efi || $mp == /boot ) && -n $esp_real ]]; then
+    if [[ $fs == vfat && ( $mp == /boot/efi || $mp == /efi || $mp == /boot ) && -n $esp_real && ${spec#UUID=} =~ ^[0-9A-Fa-f-]+$ ]]; then
       sed -i "s/UUID=${spec#UUID=}\b/UUID=$esp_real/g" "$tmp"; changed=1
-      note "EFI 파티션의 UUID가 바뀌어 fstab을 고쳤습니다 (${spec#UUID=} → $esp_real)"
+      lt "EFI 파티션의 UUID가 바뀌어 fstab을 고쳤습니다 (${spec#UUID=} → $esp_real)" "The EFI partition's UUID changed; fixed fstab (${spec#UUID=} → $esp_real)"; note "$LT"
     elif [[ $mp != / ]]; then
       # a missing data disk must not stop the boot
       awk -v s="$spec" -v m="$mp" 'BEGIN { OFS = " " }
         $1 == s && $2 == m && $4 !~ /nofail/ { $4 = $4 ",nofail,x-systemd.device-timeout=5s" } { print }' "$tmp" > "$tmp.2" && mv "$tmp.2" "$tmp"
       changed=1
-      note "$mp: 장치(${spec})가 없습니다. 부팅을 막지 않도록 nofail을 붙였습니다."
+      lt "$mp: 장치(${spec})가 없습니다. 부팅을 막지 않도록 nofail을 붙였습니다." "$mp: device (${spec}) is missing. Added nofail so it does not block booting."; note "$LT"
     fi
   done < "$f"
   if (( changed )); then
-    if (( DRY )); then note "[dry-run] fstab을 고칩니다"; else cp -a "$f" "$f.delay-bak"; cat "$tmp" > "$f"; fi
+    if (( DRY )); then lt "[dry-run] fstab을 고칩니다" "[dry-run] fixing fstab"; note "$LT"; else cp -a "$f" "$f.delay-bak"; cat "$tmp" > "$f"; fi
   else
-    note "fstab: 이상 없음"
+    lt "fstab: 이상 없음" "fstab: OK"; note "$LT"
   fi
   rm -f "$tmp" "$tmp.2"
 }
@@ -228,14 +283,14 @@ restore_kernels() { # /boot/vmlinuz-* missing or empty: take the copy the kernel
     [[ -f $d/pkgbase && -f $d/vmlinuz ]] || continue
     k=$(<"$d/pkgbase")
     if [[ ! -s $ROOT/boot/vmlinuz-$k ]]; then
-      note "커널 이미지 /boot/vmlinuz-$k 이(가) 없어 복원합니다"
+      lt "커널 이미지 /boot/vmlinuz-$k 이(가) 없어 복원합니다" "Kernel image /boot/vmlinuz-$k is missing; restoring it"; note "$LT"
       run install -Dm644 "$d/vmlinuz" "$ROOT/boot/vmlinuz-$k"
     elif ! cmp -s "$d/vmlinuz" "$ROOT/boot/vmlinuz-$k" \
          && ! cmp -s "$ROOT/usr/share/delayos/secureboot/general/vmlinuz-$k.signed" "$ROOT/boot/vmlinuz-$k"; then
       # a kernel update that lost power before its pacman hook copied the image to /boot: the old
       # image there has no modules any more (they belong to the installed package), so initramfs
       # and boot failed even after this repair. The package's own copy is the right one.
-      note "커널 이미지 /boot/vmlinuz-$k 이(가) 설치된 커널($(basename "${d%/}"))과 달라 바꿉니다"
+      lt "커널 이미지 /boot/vmlinuz-$k 이(가) 설치된 커널($(basename "${d%/}"))과 달라 바꿉니다" "Kernel image /boot/vmlinuz-$k differs from the installed kernel ($(basename "${d%/}")); replacing it"; note "$LT"
       run install -Dm644 "$d/vmlinuz" "$ROOT/boot/vmlinuz-$k"
     fi
     if [[ ! -f $ROOT/etc/mkinitcpio.d/$k.preset ]] && (( ! DRY )); then
@@ -270,14 +325,15 @@ EOF
   if in_root grub-mkstandalone -O x86_64-efi -o "$out" --locales= --fonts= --themes= \
        --modules="part_gpt part_msdos ext2 search search_fs_uuid search_label linux normal echo all_video" \
        "boot/grub/grub.cfg=/tmp/${cfg##*/}" >/dev/null 2>&1; then
-    note "복구 환경 전용 부트로더(EFI/DelayOS/recovery.efi)를 설치했습니다"
+    lt "복구 환경 전용 부트로더(EFI/DelayOS/recovery.efi)를 설치했습니다" "Installed the recovery environment's own boot loader (EFI/DelayOS/recovery.efi)"; note "$LT"
     if (( BOOT_NVRAM )) && have efibootmgr && ! efibootmgr 2>/dev/null | grep -q '^Boot[0-9A-Fa-f]\{4\}\*\? DelayOS Recovery'; then
       disk=$(disk_of "$1"); n=$(partn_of "$1")
+      lt "펌웨어 부팅 항목 'DelayOS Recovery'를 추가했습니다" "Added the firmware boot entry 'DelayOS Recovery'"
       [[ -n $disk && -n $n ]] && efibootmgr -q -c -d "$disk" -p "$n" -L "DelayOS Recovery" -l '\EFI\DelayOS\recovery.efi' 2>/dev/null \
-        && note "펌웨어 부팅 항목 'DelayOS Recovery'를 추가했습니다"
+        && note "$LT"
     fi
   else
-    warn "복구 환경 전용 부트로더를 만들지 못했습니다 (부팅 메뉴의 'DelayOS 복구'는 그대로 쓸 수 있습니다)"
+    lt "복구 환경 전용 부트로더를 만들지 못했습니다 (부팅 메뉴의 'DelayOS 복구'는 그대로 쓸 수 있습니다)" "Could not create the recovery environment's own boot loader (the boot menu's 'DelayOS Recovery' entry still works)"; warn "$LT"
   fi
   rm -f "$cfg"
 }
@@ -289,23 +345,24 @@ efi_order_first() { # make the firmware entry "DelayOS" the first one in BootOrd
   num=$(awk -F'\t' '{ l = $1; sub(/^Boot[0-9A-Fa-f]+\*? /, "", l); sub(/ +$/, "", l) }
                     $1 ~ /^Boot[0-9A-Fa-f]+/ && l == "DelayOS" { print substr($1, 5, 4); exit }' <<<"$out")
   order=$(sed -n 's/^BootOrder: //p' <<<"$out")
-  [[ -n $num ]] || { warn "펌웨어에 DelayOS 부팅 항목이 없습니다"; return 1; }
-  [[ $order == "$num"* ]] && { note "UEFI 부팅 순서: DelayOS가 첫 번째입니다"; return 0; }
+  [[ -n $num ]] || { lt "펌웨어에 DelayOS 부팅 항목이 없습니다" "The firmware has no DelayOS boot entry"; warn "$LT"; return 1; }
+  [[ $order == "$num"* ]] && { lt "UEFI 부팅 순서: DelayOS가 첫 번째입니다" "UEFI boot order: DelayOS is first"; note "$LT"; return 0; }
   rest=$(tr ',' '\n' <<<"$order" | grep -vix "$num" | paste -sd,)
-  note "UEFI 부팅 순서에서 DelayOS를 맨 앞으로 옮깁니다"
+  lt "UEFI 부팅 순서에서 DelayOS를 맨 앞으로 옮깁니다" "Moving DelayOS to the front of the UEFI boot order"; note "$LT"
   run efibootmgr -q -o "$num${rest:+,$rest}"
 }
 do_boot() { # ROOT set; $1 esp spec (mount point | device | "")  $2 bios disk ("" = auto)  flags in BOOT_*
   local esp_spec=$1 bios_disk=$2 rootdev esp_dev="" esp_rel=/boot/efi mp spec rc=0 step=0 total=6
-  [[ -d $ROOT ]] || die "$ROOT: 디렉터리가 없습니다"
+  [[ -d $ROOT ]] || { lt "$ROOT: 디렉터리가 없습니다" "$ROOT: no such directory"; die "$LT"; }
   ROOT=$(readlink -f "$ROOT")
+  lt "$ROOT 에서 DelayOS를 찾지 못했습니다 (다른 Linux라면 --force)" "No DelayOS found in $ROOT (use --force for another Linux)"
   grep -qi 'delayos' "$ROOT/etc/os-release" "$ROOT/usr/lib/os-release" 2>/dev/null || (( FORCE )) \
-    || die "$ROOT 에서 DelayOS를 찾지 못했습니다 (다른 Linux라면 --force)"
-  [[ -x $ROOT/usr/bin/grub-install ]] || die "$ROOT 에 GRUB이 설치되어 있지 않습니다"
-  rootdev=$(src_of "$ROOT") || die "$ROOT 의 장치를 알 수 없습니다"
-  [[ -b $rootdev ]] || die "$ROOT 은(는) 디스크의 파일 시스템이 아닙니다 ($rootdev). 스냅샷으로 부팅한 상태에서는 쓸 수 없습니다."
+    || die "$LT"
+  [[ -x $ROOT/usr/bin/grub-install ]] || { lt "$ROOT 에 GRUB이 설치되어 있지 않습니다" "GRUB is not installed in $ROOT"; die "$LT"; }
+  rootdev=$(src_of "$ROOT") || { lt "$ROOT 의 장치를 알 수 없습니다" "Cannot tell the device of $ROOT"; die "$LT"; }
+  [[ -b $rootdev ]] || { lt "$ROOT 은(는) 디스크의 파일 시스템이 아닙니다 ($rootdev). 스냅샷으로 부팅한 상태에서는 쓸 수 없습니다." "$ROOT is not a file system on a disk ($rootdev). This does not work while booted from a snapshot."; die "$LT"; }
   if [[ $ROOT != / ]] && (( ! FORCE )) && running_devs | grep -qxF "$(disk_of "$rootdev")"; then
-    die 4 "$ROOT 은(는) 실행 중인 시스템과 같은 디스크에 있습니다. 맞다면 --force를 붙이세요."
+    lt "$ROOT 은(는) 실행 중인 시스템과 같은 디스크에 있습니다. 맞다면 --force를 붙이세요." "$ROOT is on the same disk as the running system. If that is right, add --force."; die 4 "$LT"
   fi
   enter_root
 
@@ -327,87 +384,92 @@ do_boot() { # ROOT set; $1 esp spec (mount point | device | "")  $2 bios disk ("
       fi
       [[ -b ${esp_dev:-} ]] || esp_dev=$(find_esp_on "$(disk_of "$rootdev")")
     fi
-    [[ -b ${esp_dev:-} ]] || die "EFI 시스템 파티션을 찾지 못했습니다. --esp <파티션>으로 지정하세요."
-    [[ $(fstype_of "$esp_dev") == vfat ]] || die "$esp_dev 은(는) FAT 파일 시스템이 아닙니다 (EFI 시스템 파티션이 아님)"
+    [[ -b ${esp_dev:-} ]] || { lt "EFI 시스템 파티션을 찾지 못했습니다. --esp <파티션>으로 지정하세요." "EFI system partition not found. Specify it with --esp <partition>."; die "$LT"; }
+    [[ $(fstype_of "$esp_dev") == vfat ]] || { lt "$esp_dev 은(는) FAT 파일 시스템이 아닙니다 (EFI 시스템 파티션이 아님)" "$esp_dev is not a FAT file system (not an EFI system partition)"; die "$LT"; }
     if ! mountpoint -q "$ROOT$esp_rel"; then
       if (( DRY )); then note "[dry-run] mount $esp_dev $ROOT$esp_rel"
       else
         mkdir -p "$ROOT$esp_rel"
-        mount "$esp_dev" "$ROOT$esp_rel" || die "$esp_dev 을(를) 마운트하지 못했습니다"
+        mount "$esp_dev" "$ROOT$esp_rel" || { lt "$esp_dev 을(를) 마운트하지 못했습니다" "Could not mount $esp_dev"; die "$LT"; }
         CLEAN+=("umount '$ROOT$esp_rel'")
       fi
     elif [[ $(src_of "$ROOT$esp_rel") != "$(readlink -f "$esp_dev")" ]]; then
-      die "$ROOT$esp_rel 에 다른 장치가 마운트되어 있습니다"
+      lt "$ROOT$esp_rel 에 다른 장치가 마운트되어 있습니다" "Another device is mounted on $ROOT$esp_rel"; die "$LT"
     fi
   fi
   if [[ -z $bios_disk ]] && ! is_uefi; then bios_disk=$(disk_of "$rootdev"); fi
   if [[ -n $bios_disk ]]; then
-    [[ -b $bios_disk && $(lsblk -dno TYPE "$bios_disk") == disk ]] || die "$bios_disk 은(는) 디스크가 아닙니다 (예: /dev/sda)"
+    [[ -b $bios_disk && $(lsblk -dno TYPE "$bios_disk") == disk ]] || { lt "$bios_disk 은(는) 디스크가 아닙니다 (예: /dev/sda)" "$bios_disk is not a disk (e.g. /dev/sda)"; die "$LT"; }
     if [[ $(disk_of "$rootdev") != "$(readlink -f "$bios_disk")" ]] && (( ! FORCE )) && is_running_dev "$bios_disk"; then
-      die 4 "$bios_disk 에는 실행 중인 시스템이 있습니다. 그 디스크의 MBR을 바꾸려면 --force를 붙이세요."
+      lt "$bios_disk 에는 실행 중인 시스템이 있습니다. 그 디스크의 MBR을 바꾸려면 --force를 붙이세요." "$bios_disk holds the running system. To change that disk's MBR, add --force."; die 4 "$LT"
     fi
   fi
   msg "DelayOS: $ROOT ($rootdev)$( [[ -n $esp_dev ]] && echo ", EFI: $esp_dev")$( [[ -n $bios_disk ]] && echo ", BIOS: $bios_disk")"
 
   # --- 1. fstab
-  step=$((step + 1)); msg "[$step/$total] fstab 점검"
-  if (( BOOT_FSTAB )); then fstab_check "$ROOT" "$rootdev" "$esp_dev"; else note "건너뜀"; fi
+  lt "fstab 점검" "Checking fstab"; step=$((step + 1)); msg "[$step/$total] $LT"
+  if (( BOOT_FSTAB )); then fstab_check "$ROOT" "$rootdev" "$esp_dev"; else note "$W_SKIP"; fi
 
   # --- 2. kernel images
-  step=$((step + 1)); msg "[$step/$total] 커널 이미지 확인"
+  lt "커널 이미지 확인" "Checking kernel images"; step=$((step + 1)); msg "[$step/$total] $LT"
   restore_kernels
-  ls "$ROOT"/boot/vmlinuz-* >/dev/null 2>&1 || (( DRY )) || die "커널이 없습니다 ($ROOT/boot/vmlinuz-*). 'pacman -S linux-delayos'로 다시 설치해야 합니다."
+  lt "커널이 없습니다 ($ROOT/boot/vmlinuz-*). 'pacman -S linux-delayos'로 다시 설치해야 합니다." "No kernel ($ROOT/boot/vmlinuz-*). Reinstall it with 'pacman -S linux-delayos'."
+  ls "$ROOT"/boot/vmlinuz-* >/dev/null 2>&1 || (( DRY )) || die "$LT"
 
   # --- 3. boot loader
-  step=$((step + 1)); msg "[$step/$total] 부트로더(GRUB) 설치"
+  lt "부트로더(GRUB) 설치" "Installing the boot loader (GRUB)"; step=$((step + 1)); msg "[$step/$total] $LT"
   if [[ -n $esp_dev ]]; then
     local nv=(); (( BOOT_NVRAM )) || nv=(--no-nvram)
-    rrun grub-install --target=x86_64-efi --efi-directory="$esp_rel" --bootloader-id=DelayOS --recheck "${nv[@]}" || { warn "grub-install(UEFI)이 실패했습니다"; rc=1; }
+    rrun grub-install --target=x86_64-efi --efi-directory="$esp_rel" --bootloader-id=DelayOS --recheck "${nv[@]}" || { lt "grub-install(UEFI)이 실패했습니다" "grub-install (UEFI) failed"; warn "$LT"; rc=1; }
     if grep -Eq "^SB=['\"]?1" "$ROOT/etc/delayos/winsetup.conf" 2>/dev/null && [[ -x $ROOT/usr/local/bin/delay-winsetup ]]; then
-      note "Secure Boot 구성: 서명된 GRUB과 커널을 다시 설치합니다"
-      rrun /usr/bin/python3 /usr/local/bin/delay-winsetup sb-setup || { warn "Secure Boot 부팅 파일을 다시 설치하지 못했습니다"; rc=1; }
+      lt "Secure Boot 구성: 서명된 GRUB과 커널을 다시 설치합니다" "Secure Boot setup: reinstalling the signed GRUB and kernel"; note "$LT"
+      rrun /usr/bin/python3 /usr/local/bin/delay-winsetup sb-setup || { lt "Secure Boot 부팅 파일을 다시 설치하지 못했습니다" "Could not reinstall the Secure Boot boot files"; warn "$LT"; rc=1; }
     elif (( ! DRY )); then
       # removable-media path: firmware that lost its boot entries (CMOS reset) still finds DelayOS.
       # Never replace somebody else's loader there (Windows keeps its own copy in EFI/Microsoft).
       local e=$ROOT$esp_rel/EFI
       if [[ -f $e/DelayOS/grubx64.efi ]] && { [[ ! -e $e/BOOT/BOOTX64.EFI ]] || grep -qa 'GRUB' "$e/BOOT/BOOTX64.EFI"; }; then
-        mkdir -p "$e/BOOT" && cp -f "$e/DelayOS/grubx64.efi" "$e/BOOT/BOOTX64.EFI" && note "대체 부팅 경로(EFI/BOOT/BOOTX64.EFI)를 갱신했습니다"
+        lt "대체 부팅 경로(EFI/BOOT/BOOTX64.EFI)를 갱신했습니다" "Updated the fallback boot path (EFI/BOOT/BOOTX64.EFI)"
+        mkdir -p "$e/BOOT" && cp -f "$e/DelayOS/grubx64.efi" "$e/BOOT/BOOTX64.EFI" && note "$LT"
       fi
       install_re_loader "$esp_dev" "$esp_rel"
     fi
   fi
   if [[ -n $bios_disk ]]; then
-    rrun grub-install --target=i386-pc --recheck "$bios_disk" || { warn "grub-install(BIOS)이 실패했습니다"; rc=1; }
+    rrun grub-install --target=i386-pc --recheck "$bios_disk" || { lt "grub-install(BIOS)이 실패했습니다" "grub-install (BIOS) failed"; warn "$LT"; rc=1; }
   fi
 
   # --- 4. initramfs
-  step=$((step + 1)); msg "[$step/$total] initramfs 다시 만들기"
+  lt "initramfs 다시 만들기" "Rebuilding the initramfs"; step=$((step + 1)); msg "[$step/$total] $LT"
   if (( BOOT_INITRAMFS )); then
+    lt "mkinitcpio가 오류를 보고했습니다 (fallback 이미지 등 일부가 빠졌을 수 있습니다)" "mkinitcpio reported errors (some images, such as the fallback one, may be missing)"
     # every image at once (delay-initramfs-all, as the installer does): about half the time of mkinitcpio -P
     if [[ -x $ROOT/usr/lib/delayos/delay-initramfs-all ]]; then rrun /usr/lib/delayos/delay-initramfs-all; else rrun mkinitcpio -P; fi \
-      || warn "mkinitcpio가 오류를 보고했습니다 (fallback 이미지 등 일부가 빠졌을 수 있습니다)"
-    ls "$ROOT"/boot/initramfs-*.img >/dev/null 2>&1 || (( DRY )) || { warn "initramfs가 만들어지지 않았습니다"; rc=1; }
-  else note "건너뜀"; fi
+      || warn "$LT"
+    ls "$ROOT"/boot/initramfs-*.img >/dev/null 2>&1 || (( DRY )) || { lt "initramfs가 만들어지지 않았습니다" "No initramfs was created"; warn "$LT"; rc=1; }
+  else note "$W_SKIP"; fi
 
   # --- 5. boot menu
-  step=$((step + 1)); msg "[$step/$total] 부팅 메뉴(grub.cfg) 다시 만들기"
+  lt "부팅 메뉴(grub.cfg) 다시 만들기" "Rebuilding the boot menu (grub.cfg)"; step=$((step + 1)); msg "[$step/$total] $LT"
   # grub-btrfs prints English lines ("No snapshots found.", a request for a bug report) when there is
   # no snapshot yet. That is normal here and does not belong in the Korean repair log.
   if (( DRY )); then rrun grub-mkconfig -o /boot/grub/grub.cfg
   else
-    mk_out=$(mktemp /tmp/delay-mkconfig.XXXXXX)
-    rrun grub-mkconfig -o /boot/grub/grub.cfg > "$mk_out" 2>&1; mk_rc=$?
-    grep -v -E '^(Detecting snapshots|No snapshots found|If you think an error has occurred|Unmount /tmp/grub-btrfs)' "$mk_out"
-    rm -f "$mk_out"
-    (( mk_rc == 0 )) || { warn "grub-mkconfig가 실패했습니다"; rc=1; }
+    # captured in memory: the temporary file this used was unchecked (a failed mktemp made the
+    # redirection fail, and grub-mkconfig was then reported as failed without having run)
+    local mk_out mk_rc
+    mk_out=$(rrun grub-mkconfig -o /boot/grub/grub.cfg 2>&1); mk_rc=$?
+    [[ -n $mk_out ]] && grep -v -E '^(Detecting snapshots|No snapshots found|If you think an error has occurred|Unmount /tmp/grub-btrfs)' <<<"$mk_out"
+    (( mk_rc == 0 )) || { lt "grub-mkconfig가 실패했습니다" "grub-mkconfig failed"; warn "$LT"; rc=1; }
   fi
 
   # --- 6. firmware
-  step=$((step + 1)); msg "[$step/$total] 펌웨어 부팅 순서"
-  if [[ -n $esp_dev ]] && (( BOOT_NVRAM )); then efi_order_first || true; else note "건너뜀"; fi
+  lt "펌웨어 부팅 순서" "Firmware boot order"; step=$((step + 1)); msg "[$step/$total] $LT"
+  if [[ -n $esp_dev ]] && (( BOOT_NVRAM )); then efi_order_first || true; else note "$W_SKIP"; fi
 
   (( DRY )) || sync
-  if (( rc == 0 )); then msg "완료: DelayOS 부팅 파일을 설치했습니다."; else warn "일부 단계가 실패했습니다. 위 메시지를 확인하세요."; fi
+  if (( rc == 0 )); then lt "완료: DelayOS 부팅 파일을 설치했습니다." "Done: the DelayOS boot files are installed."; msg "$LT"
+  else lt "일부 단계가 실패했습니다. 위 메시지를 확인하세요." "Some steps failed. Check the messages above."; warn "$LT"; fi
   return $rc
 }
 BOOT_NVRAM=1; BOOT_INITRAMFS=1; BOOT_FSTAB=1
@@ -420,11 +482,11 @@ cmd_boot() {
       --no-nvram) BOOT_NVRAM=0 ;;
       --no-initramfs) BOOT_INITRAMFS=0 ;;
       --no-fstab) BOOT_FSTAB=0 ;;
-      -*) die 2 "알 수 없는 옵션: $1" ;;
+      -*) lt "알 수 없는 옵션: $1" "Unknown option: $1"; die 2 "$LT" ;;
       *) root=$1 ;;
     esac; shift
   done
-  [[ -n $root ]] || die 2 "사용법: $PROG boot <루트 마운트 지점> [--esp <경로>] [--bios <디스크>]"
+  [[ -n $root ]] || { lt "사용법: $PROG boot <루트 마운트 지점> [--esp <경로>] [--bios <디스크>]" "Usage: $PROG boot <root mount point> [--esp <path>] [--bios <disk>]"; die 2 "$LT"; }
   need_root
   ROOT=$root
   do_boot "$esp" "$bios"
@@ -449,78 +511,83 @@ cmd_apply() {
       --no-boot) noboot=1 ;;
       --overlay) overlay=${2:-}; shift ;;
       --no-nvram) BOOT_NVRAM=0 ;;
-      -*) die 2 "알 수 없는 옵션: $1" ;;
-      *) if [[ -z $image ]]; then image=$1; elif [[ -z $target ]]; then target=$1; else die 2 "인수가 너무 많습니다: $1"; fi ;;
+      -*) lt "알 수 없는 옵션: $1" "Unknown option: $1"; die 2 "$LT" ;;
+      *) if [[ -z $image ]]; then image=$1; elif [[ -z $target ]]; then target=$1; else lt "인수가 너무 많습니다: $1" "Too many arguments: $1"; die 2 "$LT"; fi ;;
     esac; shift
   done
-  [[ -n $image && -n $target ]] || die 2 "사용법: $PROG apply <이미지> <대상 파티션> [--esp <파티션>] [--format | --replace-system]"
+  [[ -n $image && -n $target ]] || { lt "사용법: $PROG apply <이미지> <대상 파티션> [--esp <파티션>] [--format | --replace-system]" "Usage: $PROG apply <image> <target partition> [--esp <partition>] [--format | --replace-system]"; die 2 "$LT"; }
   need_root
-  [[ -f $image ]] || die "$image: 이미지 파일이 없습니다"
-  [[ -b $target ]] || die "$target: 블록 장치(파티션)가 아닙니다"
+  [[ -f $image ]] || { lt "$image: 이미지 파일이 없습니다" "$image: no such image file"; die "$LT"; }
+  [[ -b $target ]] || { lt "$target: 블록 장치(파티션)가 아닙니다" "$target: not a block device (partition)"; die "$LT"; }
   target=$(readlink -f "$target")
-  (( format && replace )) && die 2 "--format과 --replace-system은 함께 쓸 수 없습니다"
-  [[ $(lsblk -dno TYPE "$target") == disk ]] && die "$target 은(는) 디스크 전체입니다. 파티션을 지정하세요."
-  a=$(protected_part "$target") && die 4 "$target 은(는) 대상으로 쓸 수 없습니다: $a"
-  findmnt -S "$target" >/dev/null 2>&1 && die 4 "$target 이(가) 마운트되어 있습니다. 먼저 마운트를 해제하세요."
-  is_running_dev "$target" && die 4 "$target 은(는) 실행 중인 시스템이 쓰고 있습니다."
+  (( format && replace )) && { lt "--format과 --replace-system은 함께 쓸 수 없습니다" "--format and --replace-system cannot be used together"; die 2 "$LT"; }
+  [[ $(lsblk -dno TYPE "$target") == disk ]] && { lt "$target 은(는) 디스크 전체입니다. 파티션을 지정하세요." "$target is a whole disk. Specify a partition."; die "$LT"; }
+  a=$(protected_part "$target") && { lt "$target 은(는) 대상으로 쓸 수 없습니다: $a" "$target cannot be used as the target: $a"; die 4 "$LT"; }
+  findmnt -S "$target" >/dev/null 2>&1 && { lt "$target 이(가) 마운트되어 있습니다. 먼저 마운트를 해제하세요." "$target is mounted. Unmount it first."; die 4 "$LT"; }
+  is_running_dev "$target" && { lt "$target 은(는) 실행 중인 시스템이 쓰고 있습니다." "$target is in use by the running system."; die 4 "$LT"; }
   if (( ! FORCE )) && running_devs | grep -qxF "$(disk_of "$target")"; then
-    die 4 "$target 은(는) 실행 중인 시스템과 같은 디스크에 있습니다. 맞다면 --force를 붙이세요."
+    lt "$target 은(는) 실행 중인 시스템과 같은 디스크에 있습니다. 맞다면 --force를 붙이세요." "$target is on the same disk as the running system. If that is right, add --force."; die 4 "$LT"
   fi
   local kind fst tdisk top r e sv mp old="" live=0
   kind=$(image_kind "$image"); fst=$(fstype_of "$target"); tdisk=$(disk_of "$target")
   case "$kind" in
-    stream) have btrfs && have zstd || die "btrfs-progs와 zstd가 필요합니다" ;;
-    tar) have bsdtar || die "bsdtar(libarchive)가 필요합니다" ;;
+    stream) have btrfs && have zstd || { lt "btrfs-progs와 zstd가 필요합니다" "btrfs-progs and zstd are required"; die "$LT"; } ;;
+    tar) have bsdtar || { lt "bsdtar(libarchive)가 필요합니다" "bsdtar (libarchive) is required"; die "$LT"; } ;;
   esac
   if is_uefi && (( ! noboot )); then
     [[ -n $esp ]] || esp=$(find_esp_on "$tdisk")
-    [[ -b ${esp:-} ]] || die "EFI 시스템 파티션을 찾지 못했습니다. --esp <파티션>으로 지정하세요."
+    [[ -b ${esp:-} ]] || { lt "EFI 시스템 파티션을 찾지 못했습니다. --esp <파티션>으로 지정하세요." "EFI system partition not found. Specify it with --esp <partition>."; die "$LT"; }
   fi
   if (( ! format && ! replace )); then
     case "$fst" in
       "") format=1 ;;
       btrfs) ;;
-      *) die 4 "$target 에 $fst 파일 시스템이 있습니다. 지우고 쓰려면 --format을 붙이세요." ;;
+      *) lt "$target 에 $fst 파일 시스템이 있습니다. 지우고 쓰려면 --format을 붙이세요." "$target has a $fst file system. To erase it, add --format."; die 4 "$LT" ;;
     esac
   fi
-  (( replace )) && [[ $fst != btrfs ]] && die "$target 은(는) btrfs가 아니어서 --replace-system을 쓸 수 없습니다"
-  msg "이미지 $image ($kind) → $target$( (( format )) && echo ' (포맷함)')$( (( replace )) && echo ' (시스템만 교체)')"
+  (( replace )) && [[ $fst != btrfs ]] && { lt "$target 은(는) btrfs가 아니어서 --replace-system을 쓸 수 없습니다" "$target is not btrfs, so --replace-system cannot be used"; die "$LT"; }
+  if [[ $DELAY_KO == 1 ]]; then msg "이미지 $image ($kind) → $target$( (( format )) && echo ' (포맷함)')$( (( replace )) && echo ' (시스템만 교체)')"
+  else msg "Image $image ($kind) → $target$( (( format )) && echo ' (formatted)')$( (( replace )) && echo ' (system only)')"; fi
   if (( DRY )); then
     (( format )) && note "[dry-run] mkfs.btrfs -f -L DelayOS $target"
-    note "[dry-run] 하위 볼륨 ${SUBVOLS[*]%%:*} 만들기, 이미지 풀기, fstab 쓰기"
-    (( noboot )) || note "[dry-run] $PROG boot <대상> ${esp:+--esp $esp} ${bios:+--bios $bios}"
+    lt "[dry-run] 하위 볼륨 ${SUBVOLS[*]%%:*} 만들기, 이미지 풀기, fstab 쓰기" "[dry-run] create subvolumes ${SUBVOLS[*]%%:*}, unpack the image, write fstab"; note "$LT"
+    lt "<대상>" "<target>"; (( noboot )) || note "[dry-run] $PROG boot $LT ${esp:+--esp $esp} ${bios:+--bios $bios}"
     return 0
   fi
-  (( format )) && { mkfs.btrfs -q -f -L DelayOS "$target" || die "포맷하지 못했습니다"; udevadm settle 2>/dev/null; }
+  (( format )) && { mkfs.btrfs -q -f -L DelayOS "$target" || { lt "포맷하지 못했습니다" "Could not format"; die "$LT"; }; udevadm settle 2>/dev/null; }
   top=$(mktemp -d /tmp/delay-top.XXXXXX)
-  mount -o subvolid=5,compress=zstd:1,noatime "$target" "$top" || die "$target 을(를) 마운트하지 못했습니다"
+  mount -o subvolid=5,compress=zstd:1,noatime "$target" "$top" || { lt "$target 을(를) 마운트하지 못했습니다" "Could not mount $target"; die "$LT"; }
   CLEAN+=("umount '$top'; rmdir '$top'")
   if [[ -e $top/@ ]]; then
-    (( replace )) || die 4 "$target 에 이미 DelayOS(@)가 있습니다. 시스템만 바꾸려면 --replace-system, 모두 지우려면 --format."
+    (( replace )) || { lt "$target 에 이미 DelayOS(@)가 있습니다. 시스템만 바꾸려면 --replace-system, 모두 지우려면 --format." "$target already has a DelayOS (@). To replace only the system use --replace-system, to erase everything --format."; die 4 "$LT"; }
     old=$top/@old-$(date +%Y%m%d-%H%M%S)
-    mv "$top/@" "$old" || die "기존 시스템의 이름을 바꾸지 못했습니다"
+    mv "$top/@" "$old" || { lt "기존 시스템의 이름을 바꾸지 못했습니다" "Could not rename the existing system"; die "$LT"; }
   fi
   for e in "${SUBVOLS[@]}"; do
     sv=${e%%:*}; [[ $sv == @ ]] && continue
-    [[ -d $top/$sv ]] || btrfs subvolume create "$top/$sv" >/dev/null || die "$sv 하위 볼륨을 만들지 못했습니다"
+    [[ -d $top/$sv ]] || btrfs subvolume create "$top/$sv" >/dev/null || { lt "$sv 하위 볼륨을 만들지 못했습니다" "Could not create the $sv subvolume"; die "$LT"; }
   done
   fail_apply() { [[ -d $top/@ ]] && btrfs subvolume delete "$top/@" >/dev/null 2>&1; [[ -n $old ]] && mv "$old" "$top/@"; die "$*"; }
-  msg "이미지를 푸는 중… (몇 분 걸릴 수 있습니다)"
+  lt "이미지를 푸는 중… (몇 분 걸릴 수 있습니다)" "Unpacking the image… (this can take a few minutes)"; msg "$LT"
+  lt "@ 하위 볼륨을 만들지 못했습니다" "Could not create the @ subvolume"; local e_sv=$LT
   case "$kind" in
     stream)
       mkdir -p "$top/.delay-recv"
+      lt "이미지를 풀지 못했습니다 (btrfs receive)" "Could not unpack the image (btrfs receive)"
       if [[ $(head -c4 "$image" | od -An -tx1 | tr -d ' ') == 28b52ffd ]]; then zstd -dc "$image"; else cat "$image"; fi \
-        | btrfs receive "$top/.delay-recv" >/dev/null || { btrfs subvolume delete "$top"/.delay-recv/* >/dev/null 2>&1; rmdir "$top/.delay-recv"; fail_apply "이미지를 풀지 못했습니다 (btrfs receive)"; }
+        | btrfs receive "$top/.delay-recv" >/dev/null || { btrfs subvolume delete "$top"/.delay-recv/* >/dev/null 2>&1; rmdir "$top/.delay-recv"; fail_apply "$LT"; }
       sv=$(ls "$top/.delay-recv" | head -n1)
-      btrfs subvolume snapshot "$top/.delay-recv/$sv" "$top/@" >/dev/null || fail_apply "받은 이미지를 시스템으로 만들지 못했습니다"
+      lt "받은 이미지를 시스템으로 만들지 못했습니다" "Could not turn the received image into the system"
+      btrfs subvolume snapshot "$top/.delay-recv/$sv" "$top/@" >/dev/null || fail_apply "$LT"
       btrfs subvolume delete "$top/.delay-recv/$sv" >/dev/null; rmdir "$top/.delay-recv"
       ;;
     tar)
-      btrfs subvolume create "$top/@" >/dev/null || fail_apply "@ 하위 볼륨을 만들지 못했습니다"
-      bsdtar -xpf "$image" --numeric-owner --acls --xattrs -C "$top/@" || fail_apply "이미지를 풀지 못했습니다 (tar)"
+      btrfs subvolume create "$top/@" >/dev/null || fail_apply "$e_sv"
+      lt "이미지를 풀지 못했습니다 (tar)" "Could not unpack the image (tar)"
+      bsdtar -xpf "$image" --numeric-owner --acls --xattrs -C "$top/@" || fail_apply "$LT"
       ;;
     sfs)
-      btrfs subvolume create "$top/@" >/dev/null || fail_apply "@ 하위 볼륨을 만들지 못했습니다"
+      btrfs subvolume create "$top/@" >/dev/null || fail_apply "$e_sv"
       # unsquashfs unpacks on every CPU; cp -a from the mounted image reads it through one process
       # (4 vCPU, the 4 GB live image onto btrfs zstd:1, interleaved runs: 31 and 33 s against 94 and
       # 99 s). On a live session with little memory /usr/bin/unsquashfs is the small-cache wrapper
@@ -529,14 +596,14 @@ cmd_apply() {
       if have unsquashfs; then unsquashfs -f -n -d "$top/@" "$image" >/dev/null 2>&1; a=$?; fi
       if (( a != 0 )); then
         r=$(mktemp -d /tmp/delay-sfs.XXXXXX)
-        mount -o loop,ro "$image" "$r" || { rmdir "$r"; fail_apply "squashfs 이미지를 마운트하지 못했습니다"; }
+        mount -o loop,ro "$image" "$r" || { rmdir "$r"; lt "squashfs 이미지를 마운트하지 못했습니다" "Could not mount the squashfs image"; fail_apply "$LT"; }
         cp -a "$r/." "$top/@/"; a=$?
         umount "$r"; rmdir "$r"
       fi
-      (( a == 0 )) || fail_apply "이미지를 복사하지 못했습니다"
+      (( a == 0 )) || { lt "이미지를 복사하지 못했습니다" "Could not copy the image"; fail_apply "$LT"; }
       ;;
   esac
-  [[ -e $top/@/usr/lib/os-release || -e $top/@/etc/os-release ]] || fail_apply "이미지에 시스템이 들어 있지 않습니다"
+  [[ -e $top/@/usr/lib/os-release || -e $top/@/etc/os-release ]] || { lt "이미지에 시스템이 들어 있지 않습니다" "The image contains no system"; fail_apply "$LT"; }
   # data that the image carries inside the system moves to its own subvolume (fresh targets only)
   for e in "@home:/home" "@cache:/var/cache" "@log:/var/log"; do
     sv=${e%%:*}; mp=${e#*:}
@@ -549,21 +616,21 @@ cmd_apply() {
   # fstab: the replaced system's own when there is one, otherwise a new one
   if [[ -n $old && -s $old/etc/fstab ]]; then cp -a "$old/etc/fstab" "$top/@/etc/fstab"; else gen_fstab "$top/@" "$target" "$esp"; fi
   if [[ -n $overlay ]]; then
-    [[ -d $overlay ]] || fail_apply "$overlay: 폴더가 없습니다"
+    [[ -d $overlay ]] || { lt "$overlay: 폴더가 없습니다" "$overlay: no such folder"; fail_apply "$LT"; }
     # entry by entry, so the folder's own owner and mode do not land on /
-    ( shopt -s dotglob nullglob; for a in "$overlay"/*; do cp -a "$a" "$top/@/" || exit 1; done ) || fail_apply "--overlay 폴더를 복사하지 못했습니다"
+    ( shopt -s dotglob nullglob; for a in "$overlay"/*; do cp -a "$a" "$top/@/" || exit 1; done ) || { lt "--overlay 폴더를 복사하지 못했습니다" "Could not copy the --overlay folder"; fail_apply "$LT"; }
   fi
   [[ -f $top/@/etc/mkinitcpio.conf.d/archiso.conf ]] && live=1
   if (( live )); then
     # the live medium's own image: kernels are on the medium, the rest is what the installer would do
-    [[ -d /run/archiso/bootmnt/arch/boot ]] || fail_apply "라이브 이미지(airootfs.sfs)는 DelayOS 설치 미디어로 부팅한 상태에서만 적용할 수 있습니다"
+    [[ -d /run/archiso/bootmnt/arch/boot ]] || { lt "라이브 이미지(airootfs.sfs)는 DelayOS 설치 미디어로 부팅한 상태에서만 적용할 수 있습니다" "The live image (airootfs.sfs) can only be applied while booted from DelayOS installation media"; fail_apply "$LT"; }
     mkdir -p "$top/@/tmp/delay-boot" && cp -a /run/archiso/bootmnt/arch/boot/. "$top/@/tmp/delay-boot/"
     cp -a "$top/@/tmp/delay-boot" "$top/.delay-boot"
   fi
   sync
   # --- mount it the way it will run and install the boot files
   r=$(mktemp -d /tmp/delay-root.XXXXXX)
-  mount -o "subvol=/@,$BTRFS_OPTS" "$target" "$r" || fail_apply "새 시스템을 마운트하지 못했습니다"
+  mount -o "subvol=/@,$BTRFS_OPTS" "$target" "$r" || { lt "새 시스템을 마운트하지 못했습니다" "Could not mount the new system"; fail_apply "$LT"; }
   CLEAN+=("umount -R '$r'; rmdir '$r'")
   for e in "${SUBVOLS[@]}"; do
     sv=${e%%:*}; mp=${e#*:}; [[ $sv == @ ]] && continue
@@ -571,7 +638,7 @@ cmd_apply() {
   done
   ROOT=$r
   if (( live )); then
-    msg "라이브 이미지 설치 마무리 (delay-postinstall)"
+    lt "라이브 이미지 설치 마무리 (delay-postinstall)" "Finishing the live image installation (delay-postinstall)"; msg "$LT"
     enter_root
     mkdir -p "$r/tmp/delay-boot" && cp -a "$top/.delay-boot/." "$r/tmp/delay-boot/"; rm -rf "$top/.delay-boot"
     [[ -s $r/etc/machine-id ]] || in_root systemd-machine-id-setup >/dev/null 2>&1
@@ -580,8 +647,8 @@ cmd_apply() {
     CLEAN+=("/usr/lib/delayos/delay-medium unstage '$r'")
     if [[ -x $r/usr/local/bin/delay-postinstall ]]; then
       # DELAYOS_SOFTWARE from the caller: delay-autoinstall passes the "최소" choice of DelayOS 설치 도우미
-      in_root /usr/bin/env DELAYOS_SOFTWARE="${DELAYOS_SOFTWARE:-recommended}" DELAYOS_WINGAMES=0 DELAYOS_CPUOPT=off /usr/local/bin/delay-postinstall \
-        || warn "delay-postinstall이 오류를 보고했습니다"
+      in_root /usr/bin/env DELAYOS_SOFTWARE="${DELAYOS_SOFTWARE:-recommended}" DELAYOS_CPUOPT=off /usr/local/bin/delay-postinstall \
+        || { lt "delay-postinstall이 오류를 보고했습니다" "delay-postinstall reported errors"; warn "$LT"; }
     fi
     rm -rf "$r/tmp/delay-boot"
     # what Calamares' initcpiocfg would add
@@ -592,10 +659,10 @@ cmd_apply() {
   if (( ! noboot )); then
     FORCE=1 do_boot "$esp" "$bios" || a=1
   fi
-  [[ -n $old ]] && { btrfs subvolume delete "$old" >/dev/null 2>&1 || warn "이전 시스템($old)을 지우지 못했습니다"; }
-  (( live )) && note "사용자 계정은 아직 없습니다: arch-chroot <루트> useradd -m -G wheel <이름> && passwd <이름>"
+  [[ -n $old ]] && { btrfs subvolume delete "$old" >/dev/null 2>&1 || { lt "이전 시스템($old)을 지우지 못했습니다" "Could not delete the previous system ($old)"; warn "$LT"; }; }
+  (( live )) && { lt "사용자 계정은 아직 없습니다: arch-chroot <루트> useradd -m -G wheel <이름> && passwd <이름>" "There is no user account yet: arch-chroot <root> useradd -m -G wheel <name> && passwd <name>"; note "$LT"; }
   cleanup
-  (( a == 0 )) && msg "완료: 이미지를 $target 에 적용했습니다."
+  (( a == 0 )) && { lt "완료: 이미지를 $target 에 적용했습니다." "Done: the image is applied to $target."; msg "$LT"; }
   return $a
 }
 
@@ -605,43 +672,44 @@ cmd_capture() {
   while (( $# )); do
     case "$1" in
       --level) level=${2:-6}; shift ;;
-      -*) die 2 "알 수 없는 옵션: $1" ;;
-      *) if [[ -z $root ]]; then root=$1; elif [[ -z $image ]]; then image=$1; else die 2 "인수가 너무 많습니다: $1"; fi ;;
+      -*) lt "알 수 없는 옵션: $1" "Unknown option: $1"; die 2 "$LT" ;;
+      *) if [[ -z $root ]]; then root=$1; elif [[ -z $image ]]; then image=$1; else lt "인수가 너무 많습니다: $1" "Too many arguments: $1"; die 2 "$LT"; fi ;;
     esac; shift
   done
-  [[ -n $root && -n $image ]] || die 2 "사용법: $PROG capture <루트 마운트 지점> <이미지 파일>"
-  [[ $level =~ ^[0-9]+$ ]] && (( level >= 1 && level <= 19 )) || die 2 "--level은 1~19"
+  [[ -n $root && -n $image ]] || { lt "사용법: $PROG capture <루트 마운트 지점> <이미지 파일>" "Usage: $PROG capture <root mount point> <image file>"; die 2 "$LT"; }
+  [[ $level =~ ^[0-9]+$ ]] && (( level >= 1 && level <= 19 )) || { lt "--level은 1~19" "--level must be 1-19"; die 2 "$LT"; }
   need_root
-  [[ -e $root/usr/lib/os-release || -e $root/etc/os-release ]] || die "$root 에 시스템이 없습니다"
-  [[ -d $(dirname "$image") ]] || die "$(dirname "$image"): 폴더가 없습니다"
-  [[ -e $image ]] && (( ! FORCE )) && die "$image: 이미 있습니다 (덮어쓰려면 --force)"
+  [[ -e $root/usr/lib/os-release || -e $root/etc/os-release ]] || { lt "$root 에 시스템이 없습니다" "No system in $root"; die "$LT"; }
+  [[ -d $(dirname "$image") ]] || { lt "$(dirname "$image"): 폴더가 없습니다" "$(dirname "$image"): no such folder"; die "$LT"; }
+  [[ -e $image ]] && (( ! FORCE )) && { lt "$image: 이미 있습니다 (덮어쓰려면 --force)" "$image: already exists (use --force to overwrite)"; die "$LT"; }
   dev=$(src_of "$root"); src=$root
   local kind; kind=$(image_kind "$image"); [[ -e $image ]] || case "$image" in *.tar*|*.tzst) kind=tar ;; *.sfs|*.squashfs) kind=sfs ;; *) kind=stream ;; esac
   if [[ $(findmnt -fno FSTYPE -T "$root") == btrfs && $(stat -c %i "$root") == 256 ]]; then
     fsroot=$(findmnt -fno FSROOT -T "$root")
-    msg "캡처: $root ($dev, 하위 볼륨 $fsroot) → $image ($kind)"
-    (( DRY )) && { note "[dry-run] 읽기 전용 스냅샷 → $( [[ $kind == stream ]] && echo 'btrfs send | zstd' || echo "$kind")"; return 0; }
+    lt "캡처: $root ($dev, 하위 볼륨 $fsroot) → $image ($kind)" "Capture: $root ($dev, subvolume $fsroot) → $image ($kind)"; msg "$LT"
+    lt "읽기 전용 스냅샷" "read-only snapshot"
+    (( DRY )) && { note "[dry-run] $LT → $( [[ $kind == stream ]] && echo 'btrfs send | zstd' || echo "$kind")"; return 0; }
     top=$(mktemp -d /tmp/delay-top.XXXXXX)
-    mount -o subvolid=5,noatime "$dev" "$top" || die "btrfs 최상위를 마운트하지 못했습니다"
+    mount -o subvolid=5,noatime "$dev" "$top" || { lt "btrfs 최상위를 마운트하지 못했습니다" "Could not mount the btrfs top level"; die "$LT"; }
     snap=$top/@capture-$(date +%Y%m%d-%H%M%S)
     CLEAN+=("btrfs subvolume delete '$snap'; umount '$top'; rmdir '$top'")
-    btrfs subvolume snapshot -r "$top$fsroot" "$snap" >/dev/null || die "스냅샷을 만들지 못했습니다"
+    btrfs subvolume snapshot -r "$top$fsroot" "$snap" >/dev/null || { lt "스냅샷을 만들지 못했습니다" "Could not create the snapshot"; die "$LT"; }
     src=$snap
   else
-    [[ $kind == stream ]] && die "$root 은(는) btrfs 하위 볼륨이 아닙니다. .tar.zst 또는 .sfs 형식으로 캡처하세요."
-    msg "캡처: $root → $image ($kind)"
-    (( DRY )) && { note "[dry-run] $kind 만들기"; return 0; }
+    [[ $kind == stream ]] && { lt "$root 은(는) btrfs 하위 볼륨이 아닙니다. .tar.zst 또는 .sfs 형식으로 캡처하세요." "$root is not a btrfs subvolume. Capture it as .tar.zst or .sfs."; die "$LT"; }
+    lt "캡처: $root → $image ($kind)" "Capture: $root → $image ($kind)"; msg "$LT"
+    (( DRY )) && { lt "[dry-run] $kind 만들기" "[dry-run] create $kind"; note "$LT"; return 0; }
   fi
   case "$kind" in
     stream) btrfs send -q "$src" | zstd -q -T0 "-$level" -o "$image" -f; rc=$(( PIPESTATUS[0] | PIPESTATUS[1] )) ;;
     tar)    bsdtar -cpf - --one-file-system --acls --xattrs -C "$src" . | zstd -q -T0 "-$level" -o "$image" -f; rc=$(( PIPESTATUS[0] | PIPESTATUS[1] )) ;;
-    sfs)    have mksquashfs || die "squashfs-tools가 필요합니다"
+    sfs)    have mksquashfs || { lt "squashfs-tools가 필요합니다" "squashfs-tools is required"; die "$LT"; }
             mksquashfs "$src" "$image" -noappend -one-file-system -comp zstd -Xcompression-level "$level" -b 1M -no-progress >/dev/null; rc=$? ;;
   esac
   cleanup
-  (( rc == 0 )) || { rm -f "$image"; die "캡처하지 못했습니다"; }
-  msg "완료: $image ($(du -h "$image" | cut -f1))"
-  note "다른 PC나 파티션에 풀기: sudo $PROG apply $image <파티션> --format"
+  (( rc == 0 )) || { rm -f "$image"; lt "캡처하지 못했습니다" "Capture failed"; die "$LT"; }
+  lt "완료" "Done"; msg "$LT: $image ($(du -h "$image" | cut -f1))"
+  lt "다른 PC나 파티션에 풀기: sudo $PROG apply $image <파티션> --format" "To unpack it on another PC or partition: sudo $PROG apply $image <partition> --format"; note "$LT"
 }
 
 # ------------------------------------------------------------------ recovery partition
@@ -659,29 +727,30 @@ re_find() { # device of the recovery partition; the one on the disk of the syste
 }
 re_install() { # $1 partition  $2 image dir  $3 format (1|0)  $4 root of the system (for the signed kernel)
   local part=$1 img=$2 fmt=$3 sysroot=${4:-/} m k i s disk n sb a
-  [[ -f $img/$RE_DIR/x86_64/airootfs.sfs ]] || die 5 "복구 환경 이미지가 없습니다 ($img/$RE_DIR). 이 DelayOS 빌드에는 복구 환경이 들어 있지 않습니다."
+  [[ -f $img/$RE_DIR/x86_64/airootfs.sfs ]] || { lt "복구 환경 이미지가 없습니다 ($img/$RE_DIR). 이 DelayOS 빌드에는 복구 환경이 들어 있지 않습니다." "No recovery environment image ($img/$RE_DIR). This DelayOS build does not include the recovery environment."; die 5 "$LT"; }
   k=$(ls "$img/$RE_DIR"/boot/x86_64/vmlinuz-* 2>/dev/null | head -n1); i=$(ls "$img/$RE_DIR"/boot/x86_64/initramfs-*.img 2>/dev/null | head -n1)
-  [[ -f $k && -f $i ]] || die 5 "복구 환경 이미지에 커널이 없습니다"
+  [[ -f $k && -f $i ]] || { lt "복구 환경 이미지에 커널이 없습니다" "The recovery environment image has no kernel"; die 5 "$LT"; }
   if (( DRY )); then
     (( fmt )) && note "[dry-run] mkfs.ext4 -L $RE_LABEL $part"
     note "[dry-run] $img/$RE_DIR → $part:/$RE_DIR"; return 0
   fi
   if (( fmt )); then
     a=$(fstype_of "$part")
-    case "$a" in ""|ext4) ;; *) [[ $(blkid -s LABEL -o value "$part") == "$RE_LABEL" ]] || die 4 "$part 에 $a 파일 시스템이 있습니다. 복구 파티션이 아닙니다." ;; esac
+    case "$a" in ""|ext4) ;; *) [[ $(blkid -s LABEL -o value "$part") == "$RE_LABEL" ]] || { lt "$part 에 $a 파일 시스템이 있습니다. 복구 파티션이 아닙니다." "$part has a $a file system. It is not a recovery partition."; die 4 "$LT"; } ;; esac
+    lt "복구 파티션을 포맷하지 못했습니다" "Could not format the recovery partition"
     # GRUB reads the kernel from here and writes its boot counter here: keep to features every GRUB knows
     mkfs.ext4 -q -F -L "$RE_LABEL" -m 0 -O '^metadata_csum_seed,^orphan_file' "$part" 2>/dev/null \
-      || mkfs.ext4 -q -F -L "$RE_LABEL" -m 0 "$part" || die "복구 파티션을 포맷하지 못했습니다"
+      || mkfs.ext4 -q -F -L "$RE_LABEL" -m 0 "$part" || die "$LT"
     udevadm settle 2>/dev/null
   fi
-  [[ $(blkid -s LABEL -o value "$part") == "$RE_LABEL" ]] || die 4 "$part 은(는) 복구 파티션($RE_LABEL)이 아닙니다"
+  [[ $(blkid -s LABEL -o value "$part") == "$RE_LABEL" ]] || { lt "$part 은(는) 복구 파티션($RE_LABEL)이 아닙니다" "$part is not the recovery partition ($RE_LABEL)"; die 4 "$LT"; }
   m=$(mktemp -d /tmp/delay-re.XXXXXX)
-  mount "$part" "$m" || { rmdir "$m"; die "복구 파티션을 마운트하지 못했습니다"; }
+  mount "$part" "$m" || { rmdir "$m"; lt "복구 파티션을 마운트하지 못했습니다" "Could not mount the recovery partition"; die "$LT"; }
   CLEAN+=("umount '$m'; rmdir '$m'")
   mkdir -p "$m/$RE_DIR/boot" "$m/$RE_DIR/x86_64" "$m/$RE_DIR/logs"
   # new image next to the old one, then swap: an interrupted update leaves a bootable environment
   cp -f "$img/$RE_DIR/x86_64/airootfs.sfs" "$m/$RE_DIR/x86_64/airootfs.sfs.new" && cp -f "$k" "$m/$RE_DIR/boot/vmlinuz.new" \
-    && cp -f "$i" "$m/$RE_DIR/boot/initramfs.img.new" || die "복구 환경을 복사하지 못했습니다 (공간 부족?)"
+    && cp -f "$i" "$m/$RE_DIR/boot/initramfs.img.new" || { lt "복구 환경을 복사하지 못했습니다 (공간 부족?)" "Could not copy the recovery environment (out of space?)"; die "$LT"; }
   # Secure Boot (delayos-sb-general): the signed copy of the same kernel image
   sb=$sysroot/usr/share/delayos/secureboot/general
   if [[ -f $sb/vmlinuz-linux-delayos.signed && -f $sb/vmlinuz-linux-delayos.sha256 ]]; then
@@ -690,7 +759,7 @@ re_install() { # $1 partition  $2 image dir  $3 format (1|0)  $4 root of the sys
       cp -f "$sb/vmlinuz-linux-delayos.signed" "$m/$RE_DIR/boot/vmlinuz.new"
     else
       # an image whose kernel is not the signed one: it starts only with Secure Boot off
-      warn "복구 환경의 커널($(basename "$k"))에 맞는 서명된 커널이 없어, Secure Boot를 켠 PC에서는 복구 환경이 시작되지 않습니다"
+      lt "복구 환경의 커널($(basename "$k"))에 맞는 서명된 커널이 없어, Secure Boot를 켠 PC에서는 복구 환경이 시작되지 않습니다" "There is no signed kernel matching the recovery environment's kernel ($(basename "$k")), so the recovery environment will not start on a PC with Secure Boot on"; warn "$LT"
     fi
   fi
   sync
@@ -709,64 +778,65 @@ re_install() { # $1 partition  $2 image dir  $3 format (1|0)  $4 root of the sys
     sfdisk --no-reread --part-label "$disk" "$n" "$RE_LABEL" >/dev/null 2>&1
     sfdisk --no-reread --part-attrs "$disk" "$n" "RequiredPartition,63" >/dev/null 2>&1
   fi
-  note "복구 환경($(cat "$img/$RE_DIR/version" 2>/dev/null))을 $part 에 설치했습니다"
+  lt "복구 환경($(cat "$img/$RE_DIR/version" 2>/dev/null))을 $part 에 설치했습니다" "Installed the recovery environment ($(cat "$img/$RE_DIR/version" 2>/dev/null)) on $part"; note "$LT"
 }
 re_create() { # $1 mount point or device of the system  $2 image dir
   local spec=$1 img=$2 fsdev part disk n pt ss start512 size512 disk_b part_b re_b new_b re_start_b re_len_b mp tmpmp="" newpart="" p busy=() luks="" fs_target
   if [[ -d $spec ]]; then fsdev=$(src_of "$spec"); else fsdev=$(readlink -f "$spec"); fi
-  [[ -b $fsdev ]] || die "$spec: 장치를 찾지 못했습니다"
-  [[ $(fstype_of "$fsdev") == btrfs ]] || die 3 "시스템 파티션이 btrfs가 아니어서 복구 파티션을 만들지 않습니다"
-  [[ -f $img/$RE_DIR/x86_64/airootfs.sfs ]] || die 5 "복구 환경 이미지가 없습니다 ($img/$RE_DIR)"
+  [[ -b $fsdev ]] || { lt "$spec: 장치를 찾지 못했습니다" "$spec: device not found"; die "$LT"; }
+  [[ $(fstype_of "$fsdev") == btrfs ]] || { lt "시스템 파티션이 btrfs가 아니어서 복구 파티션을 만들지 않습니다" "The system partition is not btrfs, so no recovery partition is created"; die 3 "$LT"; }
+  [[ -f $img/$RE_DIR/x86_64/airootfs.sfs ]] || { lt "복구 환경 이미지가 없습니다 ($img/$RE_DIR)" "No recovery environment image ($img/$RE_DIR)"; die 5 "$LT"; }
   part=$fsdev
   if [[ $(lsblk -dno TYPE "$fsdev") == crypt ]]; then luks=$fsdev; part=$(part_of "$fsdev"); fi
-  [[ -b $part && $(lsblk -dno TYPE "$part") == part ]] || die 3 "시스템이 일반 파티션에 있지 않아(LVM/RAID) 복구 파티션을 만들지 않습니다"
+  [[ -b $part && $(lsblk -dno TYPE "$part") == part ]] || { lt "시스템이 일반 파티션에 있지 않아(LVM/RAID) 복구 파티션을 만들지 않습니다" "The system is not on a plain partition (LVM/RAID), so no recovery partition is created"; die 3 "$LT"; }
   disk=$(disk_of "$part"); n=$(partn_of "$part"); pt=$(lsblk -dno PTTYPE "$disk")
   p=$(blkid -t "LABEL=$RE_LABEL" -o device 2>/dev/null | while read -r d; do [[ $(disk_of "$d") == "$disk" ]] && echo "$d"; done | head -n1)
-  if [[ -n $p ]]; then note "복구 파티션이 이미 있습니다 ($p): 복구 환경만 다시 설치합니다"; re_install "$p" "$img" 0 "$([[ -d $spec ]] && echo "$spec" || echo /)"; return; fi
+  if [[ -n $p ]]; then lt "복구 파티션이 이미 있습니다 ($p): 복구 환경만 다시 설치합니다" "A recovery partition already exists ($p): reinstalling only the recovery environment"; note "$LT"; re_install "$p" "$img" 0 "$([[ -d $spec ]] && echo "$spec" || echo /)"; return; fi
   ss=$(blockdev --getss "$disk"); disk_b=$(blockdev --getsize64 "$disk")
   start512=$(<"/sys/class/block/$(basename "$part")/start"); size512=$(<"/sys/class/block/$(basename "$part")/size")
   part_b=$(( size512 * 512 )); re_b=$(( RE_SIZE_MIB * 1048576 ))
-  (( disk_b >= RE_MIN_DISK_GIB * 1073741824 )) || die 3 "디스크가 64 GB보다 작아 복구 파티션을 만들지 않습니다 ($(( disk_b / 1000000000 )) GB)"
-  (( part_b - re_b >= RE_MIN_ROOT_GIB * 1073741824 )) || die 3 "시스템 파티션이 작아 복구 파티션을 만들지 않습니다"
+  (( disk_b >= RE_MIN_DISK_GIB * 1073741824 )) || { lt "디스크가 64 GB보다 작아 복구 파티션을 만들지 않습니다 ($(( disk_b / 1000000000 )) GB)" "The disk is smaller than 64 GB, so no recovery partition is created ($(( disk_b / 1000000000 )) GB)"; die 3 "$LT"; }
+  (( part_b - re_b >= RE_MIN_ROOT_GIB * 1073741824 )) || { lt "시스템 파티션이 작아 복구 파티션을 만들지 않습니다" "The system partition is too small for a recovery partition"; die 3 "$LT"; }
   case "$pt" in
     gpt) ;;
-    dos) (( n <= 4 )) && (( $(lsblk -lno TYPE "$disk" | grep -c '^part$') < 4 )) || die 3 "MBR 디스크에 주 파티션 자리가 없어 복구 파티션을 만들지 않습니다" ;;
-    *) die 3 "파티션 표 형식($pt)을 지원하지 않습니다" ;;
+    dos) (( n <= 4 )) && (( $(lsblk -lno TYPE "$disk" | grep -c '^part$') < 4 )) || { lt "MBR 디스크에 주 파티션 자리가 없어 복구 파티션을 만들지 않습니다" "The MBR disk has no free primary partition slot, so no recovery partition is created"; die 3 "$LT"; } ;;
+    *) lt "파티션 표 형식($pt)을 지원하지 않습니다" "Partition table type ($pt) is not supported"; die 3 "$LT" ;;
   esac
   new_b=$(( (part_b - re_b) / 1048576 * 1048576 ))
   re_start_b=$(( start512 * 512 + new_b )); re_len_b=$(( part_b - new_b ))
-  (( re_start_b % ss == 0 )) || die 3 "파티션 정렬이 맞지 않아 복구 파티션을 만들지 않습니다"
+  (( re_start_b % ss == 0 )) || { lt "파티션 정렬이 맞지 않아 복구 파티션을 만들지 않습니다" "The partition alignment does not fit, so no recovery partition is created"; die 3 "$LT"; }
   fs_target=$(( new_b - 16 * 1048576 )); [[ -n $luks ]] && fs_target=$(( new_b - 80 * 1048576 ))
-  msg "복구 파티션 만들기: $part 끝에서 $(( re_len_b / 1048576 )) MiB"
+  lt "복구 파티션 만들기: $part 끝에서 $(( re_len_b / 1048576 )) MiB" "Creating the recovery partition: $(( re_len_b / 1048576 )) MiB from the end of $part"; msg "$LT"
   if (( DRY )); then
-    note "[dry-run] btrfs filesystem resize $fs_target, sfdisk -N $n $disk (, $(( new_b / ss ))), 새 파티션 $(( re_start_b / ss ))+$(( re_len_b / ss ))"
+    lt "새 파티션" "new partition"
+    note "[dry-run] btrfs filesystem resize $fs_target, sfdisk -N $n $disk (, $(( new_b / ss ))), $LT $(( re_start_b / ss ))+$(( re_len_b / ss ))"
     return 0
   fi
   mp=$(findmnt -fno TARGET -S "$fsdev" 2>/dev/null | head -n1)
   if [[ -z $mp ]]; then
-    tmpmp=$(mktemp -d /tmp/delay-shrink.XXXXXX); mount "$fsdev" "$tmpmp" || die "시스템 파티션을 마운트하지 못했습니다"; mp=$tmpmp
+    tmpmp=$(mktemp -d /tmp/delay-shrink.XXXXXX); mount "$fsdev" "$tmpmp" || { lt "시스템 파티션을 마운트하지 못했습니다" "Could not mount the system partition"; die "$LT"; }; mp=$tmpmp
   else busy=(--force); fi
   [[ -n $luks ]] && busy=(--force)
   if ! btrfs filesystem resize "$fs_target" "$mp" >/dev/null; then
     [[ -n $tmpmp ]] && { umount "$tmpmp"; rmdir "$tmpmp"; }
-    die 3 "시스템 파티션에 빈 공간이 모자라 복구 파티션을 만들지 않습니다"
+    lt "시스템 파티션에 빈 공간이 모자라 복구 파티션을 만들지 않습니다" "Not enough free space on the system partition, so no recovery partition is created"; die 3 "$LT"
   fi
   sync
   # the table to put back if the change fails, in a private file: a fixed /tmp name can be planted by any
   # user (with fs.protected_regular root's ">" then fails and the planted table was written to the disk)
-  local ptbak; ptbak=$(mktemp /tmp/delay-ptable.XXXXXX) || die 3 "임시 파일을 만들지 못했습니다"
+  local ptbak; ptbak=$(mktemp /tmp/delay-ptable.XXXXXX) || { lt "임시 파일을 만들지 못했습니다" "Could not create a temporary file"; die 3 "$LT"; }
   sfdisk -d "$disk" > "$ptbak" 2>/dev/null
   if ! echo ", $(( new_b / ss ))" | sfdisk -q --no-reread --no-tell-kernel "${busy[@]}" -N "$n" "$disk" >/dev/null 2>&1; then
     btrfs filesystem resize max "$mp" >/dev/null 2>&1
     [[ -n $tmpmp ]] && { umount "$tmpmp"; rmdir "$tmpmp"; }
-    die 3 "파티션 크기를 줄이지 못했습니다"
+    lt "파티션 크기를 줄이지 못했습니다" "Could not shrink the partition"; die 3 "$LT"
   fi
   if ! echo "$(( re_start_b / ss )), $(( re_len_b / ss )), L" | sfdisk -q --no-reread --no-tell-kernel --force --append "$disk" >/dev/null 2>&1; then
-    warn "새 파티션을 만들지 못했습니다: 파티션 표를 되돌립니다"
+    lt "새 파티션을 만들지 못했습니다: 파티션 표를 되돌립니다" "Could not create the new partition: restoring the partition table"; warn "$LT"
     sfdisk -q --no-reread --no-tell-kernel --force "$disk" < "$ptbak" >/dev/null 2>&1
     partx -u "$disk" 2>/dev/null; btrfs filesystem resize max "$mp" >/dev/null 2>&1
     [[ -n $tmpmp ]] && { umount "$tmpmp"; rmdir "$tmpmp"; }
-    die 3 "복구 파티션을 만들지 못했습니다"
+    lt "복구 파티션을 만들지 못했습니다" "Could not create the recovery partition"; die 3 "$LT"
   fi
   # tell the kernel: shrink the system partition first, then add the new one
   partx -u --nr "$n" "$disk" 2>/dev/null || partx -u "$disk" 2>/dev/null
@@ -786,15 +856,15 @@ re_create() { # $1 mount point or device of the system  $2 image dir
     if [[ -n ${DELAY_LUKS_PASSFILE:-} && -f $DELAY_LUKS_PASSFILE ]]; then cerr=$(cryptsetup resize --key-file "$DELAY_LUKS_PASSFILE" "$cname" 2>&1 </dev/null)
     else cerr=$(cryptsetup resize "$cname" 2>&1 </dev/null); fi \
       && btrfs filesystem resize max "$mp" >/dev/null 2>&1 \
-      || note "암호화된 볼륨의 크기는 다음 부팅 때 맞춰집니다${cerr:+ (cryptsetup: ${cerr//$'\n'/ })}"
+      || { lt "암호화된 볼륨의 크기는 다음 부팅 때 맞춰집니다" "The encrypted volume's size will be adjusted at the next boot"; note "$LT${cerr:+ (cryptsetup: ${cerr//$'\n'/ })}"; }
   else
     btrfs filesystem resize max "$mp" >/dev/null 2>&1
   fi
   [[ -n $tmpmp ]] && { umount "$tmpmp"; rmdir "$tmpmp"; }
-  [[ -b $newpart ]] || die "새 파티션이 나타나지 않습니다. 다시 시작한 뒤 '$PROG recovery install'을 실행하세요."
+  [[ -b $newpart ]] || { lt "새 파티션이 나타나지 않습니다. 다시 시작한 뒤 '$PROG recovery install'을 실행하세요." "The new partition does not appear. Restart, then run '$PROG recovery install'."; die "$LT"; }
   wipefs -q -a "$newpart" 2>/dev/null
   re_install "$newpart" "$img" 1 "$([[ -d $spec ]] && echo "$spec" || echo /)"
-  msg "복구 파티션을 만들었습니다: $newpart"
+  lt "복구 파티션을 만들었습니다: $newpart" "Created the recovery partition: $newpart"; msg "$LT"
 }
 cmd_recovery() {
   local sub=${1:-status}; (( $# )) && shift
@@ -803,7 +873,7 @@ cmd_recovery() {
     case "$1" in
       --image) img=${2:-}; shift ;;
       --format) fmt=1 ;;
-      -*) die 2 "알 수 없는 옵션: $1" ;;
+      -*) lt "알 수 없는 옵션: $1" "Unknown option: $1"; die 2 "$LT" ;;
       *) pos+=("$1") ;;
     esac; shift
   done
@@ -823,6 +893,14 @@ cmd_recovery() {
       if (( JSON )); then
         printf '{"present":%s,"device":"%s","uuid":"%s","sizeBytes":%s,"version":"%s","imageVersion":"%s","uefi":%s}\n' \
           "$([[ -n $dev ]] && echo true || echo false)" "$dev" "$uuid" "$size" "$ver" "$avail" "$(is_uefi && echo true || echo false)"
+      elif [[ $DELAY_KO != 1 ]]; then
+        if [[ -n $dev ]]; then
+          echo "Recovery partition: $dev ($(( size / 1048576 )) MiB), recovery environment version: ${ver:-unknown}"
+          [[ -n $avail && -n $ver && $avail != "$ver" ]] && echo "A new recovery environment ($avail) is available: sudo $PROG recovery install"
+        else
+          echo "There is no recovery partition.$( [[ -n $avail ]] && echo " To create it: sudo $PROG recovery create /")"
+          return 1
+        fi
       elif [[ -n $dev ]]; then
         echo "복구 파티션: $dev ($(( size / 1048576 )) MiB), 복구 환경 버전: ${ver:-알 수 없음}"
         [[ -n $avail && -n $ver && $avail != "$ver" ]] && echo "새 복구 환경($avail)이 있습니다: sudo $PROG recovery install"
@@ -836,29 +914,30 @@ cmd_recovery() {
       # on the running system the boot menu has to learn about the new partition now,
       # otherwise "DelayOS 복구" is missing until the next kernel update (installer targets run grub-mkconfig themselves)
       if [[ ${pos[0]:-/} == / && -f /boot/grub/grub.cfg ]] && command -v grub-mkconfig >/dev/null; then
-        grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1 || warn "grub-mkconfig가 실패했습니다"
+        grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1 || { lt "grub-mkconfig가 실패했습니다" "grub-mkconfig failed"; warn "$LT"; }
       fi ;;
     loader)
       # the recovery environment's own loader on the EFI partition + firmware entry (UEFI, running system or chroot)
       need_root
-      is_uefi || { note "UEFI가 아니어서 건너뜁니다"; return 0; }
+      is_uefi || { lt "UEFI가 아니어서 건너뜁니다" "Not UEFI: skipped"; note "$LT"; return 0; }
       ROOT=/
       local e
       for e in /boot/efi /efi; do
         if mountpoint -q "$e" && [[ $(findmnt -fno FSTYPE "$e") == vfat ]]; then
-          grep -Eq "^SB=['\"]?1" /etc/delayos/winsetup.conf 2>/dev/null && { note "Secure Boot 구성에서는 설치하지 않습니다"; return 0; }
+          grep -Eq "^SB=['\"]?1" /etc/delayos/winsetup.conf 2>/dev/null && { lt "Secure Boot 구성에서는 설치하지 않습니다" "Not installed with the Secure Boot setup"; note "$LT"; return 0; }
           install_re_loader "$(src_of "$e")" "$e"; efi_order_first || true; return 0
         fi
       done
-      die "EFI 시스템 파티션이 마운트되어 있지 않습니다" ;;
+      lt "EFI 시스템 파티션이 마운트되어 있지 않습니다" "The EFI system partition is not mounted"; die "$LT" ;;
     install)
       need_root
       local part=${pos[0]:-}
-      [[ -n $part ]] || part=$(re_find /) || die "복구 파티션을 찾지 못했습니다. 먼저 '$PROG recovery create /'로 만드세요."
-      [[ -b $part ]] || die "$part: 파티션이 아닙니다"
-      findmnt -S "$part" >/dev/null 2>&1 && die 4 "$part 이(가) 마운트되어 있습니다"
+      lt "복구 파티션을 찾지 못했습니다. 먼저 '$PROG recovery create /'로 만드세요." "Recovery partition not found. Create it first with '$PROG recovery create /'."
+      [[ -n $part ]] || part=$(re_find /) || die "$LT"
+      [[ -b $part ]] || { lt "$part: 파티션이 아닙니다" "$part: not a partition"; die "$LT"; }
+      findmnt -S "$part" >/dev/null 2>&1 && { lt "$part 이(가) 마운트되어 있습니다" "$part is mounted"; die 4 "$LT"; }
       re_install "$part" "$img" "$fmt" / ;;
-    *) die 2 "사용법: $PROG recovery status|create <루트>|install [<파티션>]|loader" ;;
+    *) lt "사용법: $PROG recovery status|create <루트>|install [<파티션>]|loader" "Usage: $PROG recovery status|create <root>|install [<partition>]|loader"; die 2 "$LT" ;;
   esac
 }
 

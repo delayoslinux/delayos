@@ -9,6 +9,8 @@ etc/systemd/system/pacman-init.service.d/
 usr/lib/calamares/
 usr/local/bin/delay-postinstall
 usr/local/share/applications/calamares.desktop
+# starts the installer: the desktop icon above and the live welcome window (delay-welcome --live)
+usr/lib/delayos/delay-install-start
 # delay-firstboot puts it in front of unsquashfs on a live boot with under 2.2 GB of memory
 usr/lib/delayos/unsquashfs-lowmem
 # Unattended installation from DelayOS 설치 도우미 (windows-setup/, docs/ko/windows-setup.md). The live
@@ -20,3 +22,9 @@ etc/xdg/autostart/org.delayos.AutoInstall.desktop
 usr/local/bin/delay-autoinstall
 usr/lib/delayos/autoinstall/
 usr/lib/delayos/delay-calamares-clean
+# live session language from the boot menu (delay.lang=); the installed system gets its language from the installer
+etc/systemd/system/delay-livelang.service
+usr/lib/delayos/delay-livelang
+# the DelayOS prompt: /etc/skel/.bashrc belongs to Arch's bash package (a package of ours would conflict with
+# it), so it stays in the image overlay and new installations copy it from there
+etc/skel/.bashrc

@@ -8,7 +8,7 @@ pkgdesc='DelayOS apps (PySide6 + QML): Settings, Store, Task Manager, Files, Not
 depends=('delayos-shell' 'delayos-settings-base' 'python' 'pyside6' 'python-psutil' 'kirigami' 'qt6-declarative' 'polkit'
          'print-manager' 'cups' 'system-config-printer')
 optdepends=('flatpak: app store' 'python-gobject: store and settings back ends' 'pacman-contrib: update checks'
-            'waydroid: Android apps' 'wine-staging: Windows app engine')
+            'waydroid: Android apps' 'wine-staging: Delay Engine')
 backup=($(delayos_backup))
 
 package() {

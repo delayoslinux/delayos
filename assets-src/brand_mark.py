@@ -123,7 +123,7 @@ def mark_symbolic(gap=GAP):
     """Panel/tray version: one colour (KDE recolours ColorScheme-Text), three opacities keep the bands apart."""
     t, m, b = mark_paths(gap)
     return f'''<svg {SVGNS} viewBox="0 0 64 64" width="16" height="16">
-  <style id="current-color-scheme" type="text/css">.ColorScheme-Text {{ color:#f2f3f5; }}</style>
+  <style id="current-color-scheme" type="text/css">.ColorScheme-Text {{ color:#F7F7F8; }}</style>
   <path class="ColorScheme-Text" d="{t}" fill="currentColor" fill-opacity="0.55"/>
   <path class="ColorScheme-Text" d="{m}" fill="currentColor" fill-opacity="0.8"/>
   <path class="ColorScheme-Text" d="{b}" fill="currentColor"/>

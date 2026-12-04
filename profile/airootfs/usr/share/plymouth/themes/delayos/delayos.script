@@ -1,5 +1,5 @@
 # DelayOS Plymouth theme (ui-spec §1)
-# #0B0B10 + blue glow, logo 132 px (at 1080p) centred at y = 45 %, 3-dot accent pulse below.
+# #0C0C0E + blue glow, logo 132 px (at 1080p) centred at y = 45 %, 3-dot accent pulse below.
 # LUKS: password field 280x40 with bullets; Korean prompt is a pre-rendered image.
 
 Window.SetBackgroundTopColor(0.043, 0.043, 0.063);

@@ -11,6 +11,7 @@ import time
 sys.path.insert(0, "/usr/share/delayos/apps/common")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from delayapp import run, lazy, STARTUP_GATE  # noqa: E402
+from i18n import tr  # noqa: E402
 
 # Not needed to show a folder, so imported at their first use instead of before the window is up:
 # fileops and transfer pull in shutil and zipfile (zlib, bz2, lzma), subprocess pulls in selectors and signal.
@@ -35,7 +36,7 @@ TRASH_URL = "trash:/"
 MIMEDB = QMimeDatabase()
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".svg", ".tif", ".tiff", ".ico", ".avif", ".heic", ".jxl"}
 TEXT_LIKE = re.compile(r"^(text/|application/(json|xml|x-shellscript|javascript|x-yaml|toml|x-desktop))")
-WEEK = ["월요일", "화요일", "수요일", "목요일", "금요일", "토요일", "일요일"]
+WEEK = [tr("월요일"), tr("화요일"), tr("수요일"), tr("목요일"), tr("금요일"), tr("토요일"), tr("일요일")]
 
 
 def xdg_dirs():
@@ -58,12 +59,17 @@ def xdg_dirs():
 
 
 XDG = xdg_dirs()
-SPECIAL = {HOME: ("내 파일", "home")}
+# Shown names of the special folders in the UI language, whatever the folders are called on disk (사진 or
+# Pictures): one "|"-joined text, so that 사진 (the folder "Pictures") stays apart from other 사진 texts.
+_SN = tr("내 파일|바탕 화면|문서|다운로드|사진|음악|동영상").split("|")
+if len(_SN) != 7:
+    _SN = "내 파일|바탕 화면|문서|다운로드|사진|음악|동영상".split("|")
+SPECIAL = {HOME: (_SN[0], "home")}
 # A folder the user turned off is written by xdg-user-dirs as "$HOME": it renamed 내 파일 after itself (and
 # took its place in the list). The first name of a path stays; the order is the same as before.
-for _p, _v in ((XDG["DESKTOP"], ("바탕 화면", "monitor")), (XDG["DOCUMENTS"], ("문서", "file-text")),
-               (XDG["DOWNLOAD"], ("다운로드", "download")), (XDG["PICTURES"], ("사진", "image")),
-               (XDG["MUSIC"], ("음악", "music")), (XDG["VIDEOS"], ("동영상", "video"))):
+for _p, _v in ((XDG["DESKTOP"], (_SN[1], "monitor")), (XDG["DOCUMENTS"], (_SN[2], "file-text")),
+               (XDG["DOWNLOAD"], (_SN[3], "download")), (XDG["PICTURES"], (_SN[4], "image")),
+               (XDG["MUSIC"], (_SN[5], "music")), (XDG["VIDEOS"], (_SN[6], "video"))):
     SPECIAL.setdefault(os.path.normpath(_p) if _p.rstrip("/") == HOME else _p, _v)
 del _p, _v
 
@@ -72,13 +78,13 @@ def display_name(path):
     if path in SPECIAL:
         return SPECIAL[path][0]
     if path == TRASH_URL:
-        return "휴지통"
+        return tr("휴지통")
     return os.path.basename(path.rstrip("/")) or "/"
 
 
 def human_size(n):
     if n < 1000:
-        return "%d바이트" % n
+        return tr("%d바이트") % n
     for unit in ("KB", "MB", "GB", "TB"):
         n /= 1024.0
         if n < 1000 or unit == "TB":
@@ -91,9 +97,10 @@ def human_time(ts, long=False):
         return ""
     if long:
         dt = datetime.datetime.fromtimestamp(ts)
-        ap = "오전" if dt.hour < 12 else "오후"
+        ap = tr("오전") if dt.hour < 12 else tr("오후")
         h = dt.hour % 12 or 12
-        return "%d년 %d월 %d일 %s %s %d:%02d" % (dt.year, dt.month, dt.day, WEEK[dt.weekday()], ap, h, dt.minute)
+        return tr("%(y)d년 %(m)d월 %(d)d일 %(wd)s %(ap)s %(h)d:%(min)02d") % {
+            "y": dt.year, "m": dt.month, "d": dt.day, "wd": WEEK[dt.weekday()], "ap": ap, "h": h, "min": dt.minute}
     # called once per file of a listing: today and yesterday are worked out once a second, not per file
     now = time.time()
     if now - _DAYS[0] > 1.0:
@@ -103,11 +110,11 @@ def human_time(ts, long=False):
     lt = time.localtime(ts)
     day = (lt.tm_year, lt.tm_mon, lt.tm_mday)
     if day == _DAYS[1]:
-        return "오늘, %02d:%02d" % (lt.tm_hour, lt.tm_min)
+        return tr("오늘, %02d:%02d") % (lt.tm_hour, lt.tm_min)
     if day == _DAYS[2]:
-        return "어제, %02d:%02d" % (lt.tm_hour, lt.tm_min)
+        return tr("어제, %02d:%02d") % (lt.tm_hour, lt.tm_min)
     if lt.tm_year == _DAYS[1][0]:
-        return "%d월 %d일, %02d:%02d" % (lt.tm_mon, lt.tm_mday, lt.tm_hour, lt.tm_min)
+        return tr("%d월 %d일, %02d:%02d") % (lt.tm_mon, lt.tm_mday, lt.tm_hour, lt.tm_min)
     return "%d. %d. %d." % day
 
 
@@ -181,7 +188,7 @@ class _Scan:
 
 def kind_of(path, is_dir, mime=None):
     if is_dir:
-        return "폴더"
+        return tr("폴더")
     mt = mime or MIMEDB.mimeTypeForFile(path, QMimeDatabase.MatchMode.MatchExtension)
     c = mt.comment()
     return c or mt.name()
@@ -460,7 +467,6 @@ class Backend(QObject):
     error = Signal(str)
     busyChanged = Signal()
     pinnedChanged = Signal()
-    drivesChanged = Signal()
     undoChanged = Signal()
     opDone = Signal(str)                  # path to select after an op
     sizeReady = Signal(str, str)
@@ -581,7 +587,7 @@ class Backend(QObject):
             job = self._start_scan(path, True)
             job.waited = True
             if job.done.wait(self.OPEN_WAIT) and not job.isdir:
-                self.error.emit("“%s” 폴더를 찾을 수 없어요" % path)
+                self.error.emit(tr("“%s” 폴더를 찾을 수 없어요") % path)
                 return
         if not self._path.startswith("search:") and self._path != path:
             self._before = self._path
@@ -623,7 +629,7 @@ class Backend(QObject):
                     is_dir = False
                 items.append(self._item(e.path, e.name, st, is_dir, fast))
         except PermissionError:
-            job.err = "이 폴더를 열 수 있는 권한이 없어요"
+            job.err = tr("이 폴더를 열 수 있는 권한이 없어요")
         except OSError as ex:
             job.err = str(ex)
         finally:
@@ -647,7 +653,7 @@ class Backend(QObject):
         if job.path != self._path:
             return
         if job.opening and not job.isdir:
-            self.error.emit("“%s” 폴더를 찾을 수 없어요" % job.path)
+            self.error.emit(tr("“%s” 폴더를 찾을 수 없어요") % job.path)
             self.open(getattr(self, "_before", "home:"))
             return
         self.reload(job)
@@ -717,7 +723,7 @@ class Backend(QObject):
     def _item(self, full, name, st, is_dir, fast=False):
         ext = os.path.splitext(name)[1].lower()
         if is_dir:
-            kind, icon = "폴더", "folder"
+            kind, icon = tr("폴더"), "folder"
         elif fast:
             kind, icon = mime_info(full, name)
         else:
@@ -860,12 +866,12 @@ class Backend(QObject):
     def crumbs(self, path):
         """[{name, path}] — "내 파일 › 문서" (paths under home start at 내 파일)."""
         if path == "home:":
-            return [{"name": "홈", "path": "home:"}]
+            return [{"name": tr("홈"), "path": "home:"}]
         if path == TRASH_URL:
-            return [{"name": "휴지통", "path": TRASH_URL}]
+            return [{"name": tr("휴지통"), "path": TRASH_URL}]
         if path.startswith("search:"):
             base, text = path[7:].split("\x1f", 1)
-            return self.crumbs(base) + [{"name": "“%s” 검색 결과" % text, "path": path}]
+            return self.crumbs(base) + [{"name": tr("“%s” 검색 결과") % text, "path": path}]
         out = []
         p = path
         while True:
@@ -874,7 +880,7 @@ class Backend(QObject):
                 break
             p = os.path.dirname(p)
         if not path.startswith(HOME):
-            out[-1]["name"] = "이 컴퓨터"
+            out[-1]["name"] = tr("이 컴퓨터")
         return list(reversed(out))
 
     @Slot(result="QVariant")
@@ -883,12 +889,12 @@ class Backend(QObject):
         n = m.rowCount()
         s = m.selectedCount()
         if self._path == "home:":
-            return {"left": "빠른 액세스에 항목 7개", "count": 7}
+            return {"left": tr("빠른 액세스에 항목 7개"), "count": 7}
         if s:
             b = m.selected_bytes()
-            left = "항목 %d개 중 %d개 선택함" % (n, s) + ("  ·  " + human_size(b) if b else "")
+            left = tr("항목 %d개 중 %d개 선택함") % (n, s) + ("  ·  " + human_size(b) if b else "")
         else:
-            left = "항목 %d개" % n
+            left = tr("항목 %d개") % n
         return {"left": left, "count": n}
 
     @Slot(result="QVariant")
@@ -901,8 +907,8 @@ class Backend(QObject):
             return {"free": "", "total": "", "used": 0}
         used = 1.0 - free / total if total else 0
         return {"free": human_size(free), "total": human_size(total), "used": used,
-                "text": "%s 중 %s 사용 가능" % (human_size(total), human_size(free)),
-                "pct": "%d%% 사용됨" % round(used * 100)}
+                "text": tr("%(total)s 중 %(free)s 사용 가능") % {"total": human_size(total), "free": human_size(free)},
+                "pct": tr("%d%% 사용됨") % round(used * 100)}
 
     @Slot(result="QVariantList")
     def drives(self):
@@ -920,7 +926,7 @@ class Backend(QObject):
                         total = st.f_blocks * st.f_frsize
                         free = st.f_bavail * st.f_frsize
                         out.append({"name": os.path.basename(mnt), "path": mnt, "used": 1 - free / total if total else 0,
-                                    "text": "%s 중 %s 사용 가능" % (human_size(total), human_size(free))})
+                                    "text": tr("%(total)s 중 %(free)s 사용 가능") % {"total": human_size(total), "free": human_size(free)}})
         except OSError:
             pass
         return out
@@ -1005,13 +1011,13 @@ class Backend(QObject):
             except OSError:
                 pass
         names = {"ext4": "ext4", "btrfs": "Btrfs", "xfs": "XFS", "ntfs3": "NTFS", "ntfs": "NTFS", "fuseblk": "NTFS",
-                 "vfat": "FAT32", "exfat": "exFAT", "f2fs": "F2FS", "iso9660": "ISO 9660", "overlay": "overlay (라이브)"}
-        loc = "%s바이트" % format(used, ",")
-        return {"name": label or ("로컬 디스크" if path == "/" else os.path.basename(mnt) or "로컬 디스크"),
-                "kind": "이동식 디스크" if removable else "로컬 디스크",
+                 "vfat": "FAT32", "exfat": "exFAT", "f2fs": "F2FS", "iso9660": "ISO 9660", "overlay": tr("overlay (라이브)")}
+        loc = tr("%s바이트") % format(used, ",")
+        return {"name": label or (tr("로컬 디스크") if path == "/" else os.path.basename(mnt) or tr("로컬 디스크")),
+                "kind": tr("이동식 디스크") if removable else tr("로컬 디스크"),
                 "fs": names.get(fstype, fstype.upper() if fstype else "—"),
                 "used": used, "free": free, "total": total,
-                "usedBytes": loc, "freeBytes": "%s바이트" % format(free, ","), "totalBytes": "%s바이트" % format(total, ","),
+                "usedBytes": loc, "freeBytes": tr("%s바이트") % format(free, ","), "totalBytes": tr("%s바이트") % format(total, ","),
                 "usedText": human_size(used), "freeText": human_size(free), "totalText": human_size(total),
                 "ratio": used / total if total else 0, "device": dev or "—", "mount": mnt, "model": model}
 
@@ -1019,7 +1025,7 @@ class Backend(QObject):
     def quickAccess(self):
         out = []
         for path, (name, glyph) in SPECIAL.items():
-            out.append({"name": name, "path": path, "glyph": glyph, "sub": "내 폴더" if path == HOME else "내 파일",
+            out.append({"name": name, "path": path, "glyph": glyph, "sub": tr("내 폴더") if path == HOME else tr("내 파일"),
                         "exists": os.path.isdir(path)})
         return out
 
@@ -1073,9 +1079,9 @@ class Backend(QObject):
         except KeyError:
             full = ""
         name = full or os.environ.get("USER", "")
-        g = "좋은 아침이에요" if now.hour < 12 else ("좋은 오후예요" if now.hour < 18 else "좋은 저녁이에요")
-        return {"title": "%s, %s님" % (g, name) if name else g,
-                "date": "%d월 %d일 %s" % (now.month, now.day, WEEK[now.weekday()])}
+        g = tr("좋은 아침이에요") if now.hour < 12 else (tr("좋은 오후예요") if now.hour < 18 else tr("좋은 저녁이에요"))
+        return {"title": tr("%s, %s님") % (g, name) if name else g,
+                "date": tr("%(m)d월 %(d)d일 %(wd)s") % {"m": now.month, "d": now.day, "wd": WEEK[now.weekday()]}}
 
     @Slot(str, result="QVariant")
     def info(self, path):
@@ -1095,13 +1101,13 @@ class Backend(QObject):
             t = fileops.trash_item(os.path.basename(path))
             if t is not None:
                 d["name"] = os.path.basename(t["orig"])
-                d["where"] = "휴지통 (원래 위치: %s)" % os.path.dirname(t["orig"])
+                d["where"] = tr("휴지통 (원래 위치: %s)") % os.path.dirname(t["orig"])
         if is_dir:
             try:
                 n = len([x for x in os.listdir(path) if self._showHidden or not x.startswith(".")])
             except OSError:
                 n = 0
-            d["contains"] = "항목 %d개" % n
+            d["contains"] = tr("항목 %d개") % n
         else:
             mt = MIMEDB.mimeTypeForFile(path)
             if TEXT_LIKE.match(mt.name()) or mt.inherits("text/plain"):
@@ -1117,21 +1123,13 @@ class Backend(QObject):
     def computeSize(self, path):
         def work():
             total, n, more = fileops.dir_size(path)
-            self.sizeReady.emit(path, "%s (파일 %d개%s)" % (human_size(total), n, " 이상" if more else ""))
+            self.sizeReady.emit(path, tr("%s (파일 %d개%s)") % (human_size(total), n, tr(" 이상") if more else ""))
         threading.Thread(target=work, daemon=True).start()
 
     # ---------- opening ----------
     @Slot(str)
     def openFile(self, path):
         QDesktopServices.openUrl(QUrl.fromLocalFile(path))
-        self._add_recent(path)
-
-    def _add_recent(self, path):
-        # let other apps' "recent" lists see it too (best effort; KDE's KActivities also tracks)
-        try:
-            from PySide6.QtCore import QStandardPaths  # noqa: F401
-        except ImportError:
-            pass
 
     # The .desktop index for 연결 프로그램 (every .desktop file parsed, 20-80 ms cold) was built on the GUI
     # thread at the first right-click. It is now built by a thread when something is first selected (a
@@ -1211,11 +1209,11 @@ class Backend(QObject):
             subprocess.Popen(["plasma-apply-wallpaperimage", path], start_new_session=True,
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except OSError:
-            self.error.emit("배경을 바꾸지 못했어요")
+            self.error.emit(tr("배경을 바꾸지 못했어요"))
             return
         # the shell's OSD pill: "배경을 바꿨어요 / Aurora.jpg"
         subprocess.Popen(["qdbus6", "org.kde.plasmashell", "/org/kde/osdService", "org.kde.osdService.showText",
-                          "preferences-desktop-wallpaper", "배경을 바꿨어요\n" + os.path.basename(path)],
+                          "preferences-desktop-wallpaper", tr("배경을 바꿨어요\n") + os.path.basename(path)],
                          start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     # ---------- clipboard ----------
@@ -1226,7 +1224,7 @@ class Backend(QObject):
         md.setText("\n".join(paths))
         md.setData("application/x-kde-cutselection", QByteArray(b"1" if cut else b"0"))
         QGuiApplication.clipboard().setMimeData(md)
-        self.toast.emit("pill", "", ("항목 %d개를 잘라냈어요" if cut else "항목 %d개를 복사했어요") % len(paths))
+        self.toast.emit("pill", "", (tr("항목 %d개를 잘라냈어요") if cut else tr("항목 %d개를 복사했어요")) % len(paths))
 
     @Slot(result=bool)
     def canPaste(self):
@@ -1252,7 +1250,7 @@ class Backend(QObject):
     # ---------- operations (background thread, undo stack) ----------
     def _run(self, fn, done_msg=None):
         if "op" in self._busy_kinds:
-            self.error.emit("다른 작업이 진행 중이에요")
+            self.error.emit(tr("다른 작업이 진행 중이에요"))
             return
         self._set_busy(True, "op")
 
@@ -1376,7 +1374,7 @@ class Backend(QObject):
         elif mode in ("move", "copy"):
             self.transfer(paths, target, mode == "copy")
         elif mode == "denied":
-            self.error.emit("“%s”에 쓸 수 있는 권한이 없어요" % display_name(target))
+            self.error.emit(tr("“%s”에 쓸 수 있는 권한이 없어요") % display_name(target))
         return mode
 
     # ---------- copy / move with progress, conflicts and undo ----------
@@ -1386,14 +1384,14 @@ class Backend(QObject):
             return
         if time.monotonic() - j.started < 0.45:      # quick jobs never flash a progress card
             return
-        verb = "복사" if j.copy else "이동"
+        title = tr("항목 %d개 복사 중") if j.copy else tr("항목 %d개 이동 중")
         if j.by_bytes:
             frac = (j.pos / j.total) if (j.exact and j.total > 0) else -1.0
             amount = "%s / %s" % (human_size(j.pos), human_size(j.total)) if j.exact else human_size(j.pos)
         else:
             frac = j.pos / j.total if j.total else -1.0
             amount = "%d / %d" % (j.pos, j.total)
-        self._job_state = {"active": True, "title": "항목 %d개 %s 중" % (j.count, verb),
+        self._job_state = {"active": True, "title": title % j.count,
                            "detail": ("“%s”  ·  %s" % (j.current, amount)) if j.current else amount,
                            "fraction": min(1.0, frac), "to": display_name(j.dstdir)}
         self.jobChanged.emit()
@@ -1401,7 +1399,7 @@ class Backend(QObject):
     def _ask_conflict(self, info):                   # worker thread; blocks until the dialog answers
         def side(st):
             size, mtime, is_dir = st
-            return ("폴더" if is_dir else human_size(size)) + "  ·  " + human_time(mtime)
+            return (tr("폴더") if is_dir else human_size(size)) + "  ·  " + human_time(mtime)
         self._answer = None
         self._answer_ev.clear()
         self.conflict.emit({"name": info["name"], "where": display_name(info["dir"]), "isDir": info["isDir"],
@@ -1430,7 +1428,7 @@ class Backend(QObject):
         if not paths or dstdir.startswith(("home:", "trash", "search:")):
             return
         if "op" in self._busy_kinds:
-            self.error.emit("다른 작업이 진행 중이에요")
+            self.error.emit(tr("다른 작업이 진행 중이에요"))
             return
         job = transfer.Job(paths, dstdir, copy, self._ask_conflict, lambda _j: self._jobTick.emit())
         self._job = job
@@ -1453,12 +1451,12 @@ class Backend(QObject):
             n = sum(1 for d in job.done if d[0] in ("copy", "move"))
             msg = None
             if cancelled:
-                msg = "작업을 취소했어요"
+                msg = tr("작업을 취소했어요")
             elif n and not err:
-                what = "“%s”" % os.path.basename(paths[0].rstrip("/")) if len(paths) == 1 else "항목 %d개" % (len(paths) - job.skipped)
-                msg = "%s을(를) “%s”에 %s" % (what, display_name(dstdir), "복사했어요" if copy else "옮겼어요")
+                what = "“%s”" % os.path.basename(paths[0].rstrip("/")) if len(paths) == 1 else tr("항목 %d개") % (len(paths) - job.skipped)
+                msg = (tr("%s을(를) “%s”에 복사했어요") if copy else tr("%s을(를) “%s”에 옮겼어요")) % (what, display_name(dstdir))
                 if job.skipped:
-                    msg += " (%d개 건너뜀)" % job.skipped
+                    msg += tr(" (%d개 건너뜀)") % job.skipped
             self._op_result = (sel, err, msg)
             self._opFinished.emit()
         threading.Thread(target=work, daemon=True).start()
@@ -1479,7 +1477,7 @@ class Backend(QObject):
                     self._undo.append(("trash", done))
             return ""
         n = len(paths)
-        self._run(fn, "“%s”을(를) 휴지통으로 옮겼어요" % os.path.basename(paths[0]) if n == 1 else "항목 %d개를 휴지통으로 옮겼어요" % n)
+        self._run(fn, tr("“%s”을(를) 휴지통으로 옮겼어요") % os.path.basename(paths[0]) if n == 1 else tr("항목 %d개를 휴지통으로 옮겼어요") % n)
 
     @Slot("QVariantList")
     def deleteForever(self, paths):
@@ -1487,7 +1485,7 @@ class Backend(QObject):
             for p in paths:
                 fileops.delete_forever(p)
             return ""
-        self._run(fn, "영구 삭제했어요")
+        self._run(fn, tr("영구 삭제했어요"))
 
     @Slot("QVariantList")
     def restore(self, paths):
@@ -1496,11 +1494,11 @@ class Backend(QObject):
             for p in paths:
                 last = fileops.restore(os.path.basename(p))
             return ""
-        self._run(fn, "원래 위치로 되돌렸어요")
+        self._run(fn, tr("원래 위치로 되돌렸어요"))
 
     @Slot()
     def emptyTrash(self):
-        self._run(lambda: fileops.empty_trash(), "휴지통을 비웠어요")
+        self._run(lambda: fileops.empty_trash(), tr("휴지통을 비웠어요"))
 
     @Slot(str, str, result=str)
     def rename(self, path, newname):
@@ -1509,7 +1507,7 @@ class Backend(QObject):
             return ""
         dst = os.path.join(os.path.dirname(path), newname)
         if os.path.lexists(dst):
-            self.error.emit("“%s” 이름이 이미 있어요" % newname)
+            self.error.emit(tr("“%s” 이름이 이미 있어요") % newname)
             return ""
         try:
             os.rename(path, dst)
@@ -1526,7 +1524,7 @@ class Backend(QObject):
     def newItem(self, dirpath, kind):
         if dirpath.startswith(("home:", "trash", "search:")):
             return ""
-        name = fileops.unique_name(dirpath, "새 폴더" if kind == "folder" else "새 텍스트 문서.txt")
+        name = fileops.unique_name(dirpath, tr("새 폴더") if kind == "folder" else tr("새 텍스트 문서.txt"))
         p = os.path.join(dirpath, name)
         try:
             if kind == "folder":
@@ -1548,13 +1546,13 @@ class Backend(QObject):
             out = fileops.zip_paths(paths, dstdir)
             self._undo.append(("new", out))
             return out
-        self._run(fn, "ZIP 파일을 만들었어요")
+        self._run(fn, tr("ZIP 파일을 만들었어요"))
 
     @Slot(str)
     def extract(self, path):
         def fn():
             return fileops.extract_here(path)
-        self._run(fn, "압축을 풀었어요")
+        self._run(fn, tr("압축을 풀었어요"))
 
     @Slot()
     def undo(self):
@@ -1568,19 +1566,19 @@ class Backend(QObject):
                 last = ""
                 for orig, tname in reversed(op[1]):
                     last = fileops.restore(tname)
-                self._card = ("실행 취소함", "“%s”을(를) 휴지통에서 되돌렸어요" % os.path.basename(op[1][0][0])
-                                  if len(op[1]) == 1 else "항목 %d개를 휴지통에서 되돌렸어요" % len(op[1]))
+                self._card = (tr("실행 취소함"), tr("“%s”을(를) 휴지통에서 되돌렸어요") % os.path.basename(op[1][0][0])
+                                  if len(op[1]) == 1 else tr("항목 %d개를 휴지통에서 되돌렸어요") % len(op[1]))
                 return last
             if kind == "rename":
                 if os.path.lexists(op[1]):
                     self._undo.append(op)       # keep it: the user can rename the other file and try again
-                    raise OSError(17, "“%s”(이)라는 이름이 이미 있어요" % os.path.basename(op[1]))
+                    raise OSError(17, tr("“%s”(이)라는 이름이 이미 있어요") % os.path.basename(op[1]))
                 os.rename(op[2], op[1])
-                self._card = ("실행 취소함", "이름을 “%s”(으)로 되돌렸어요" % os.path.basename(op[1]))
+                self._card = (tr("실행 취소함"), tr("이름을 “%s”(으)로 되돌렸어요") % os.path.basename(op[1]))
                 return op[1]
             if kind == "new":
                 fileops.trash(op[1])
-                self._card = ("실행 취소함", "“%s”을(를) 휴지통으로 옮겼어요" % os.path.basename(op[1]))
+                self._card = (tr("실행 취소함"), tr("“%s”을(를) 휴지통으로 옮겼어요") % os.path.basename(op[1]))
                 return ""
             if kind == "transfer":
                 import shutil
@@ -1601,7 +1599,7 @@ class Backend(QObject):
                             fileops.restore(d[2])
                     except OSError:
                         continue
-                self._card = ("실행 취소함", "항목 %d개를 되돌렸어요" % n)
+                self._card = (tr("실행 취소함"), tr("항목 %d개를 되돌렸어요") % n)
                 return last
             return ""
 
@@ -1625,7 +1623,7 @@ class Backend(QObject):
             pins.append(path)
             self._save_conf()
             self.pinnedChanged.emit()
-            self.toast.emit("pill", "", "“%s”을(를) 사이드바에 고정했어요" % display_name(path))
+            self.toast.emit("pill", "", tr("“%s”을(를) 사이드바에 고정했어요") % display_name(path))
 
     @Slot(str)
     def unpin(self, path):

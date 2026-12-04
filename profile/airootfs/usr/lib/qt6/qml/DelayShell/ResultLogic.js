@@ -1,4 +1,5 @@
 .pragma library
+.import "../DelayUI/Tr.js" as Tr
 
 // Classifies KRunner (Milou) matches for the Start / Command bar result rows (§4.3, §5).
 
@@ -44,8 +45,8 @@ function answerSubtitle(kind, query, subtext) {
     var left = kind === "unit" ? conversionSource(query) : String(query).trim().replace(/^=/, "")
     var parts = [left + " ="]
     if (kind === "unit" && subtext && /\d{4}-\d{2}-\d{2}/.test(subtext))
-        parts.push(String(subtext).match(/\d{4}-\d{2}-\d{2}/)[0] + " 기준 환율")
-    parts.push("Enter 키를 눌러 복사")
+        parts.push(Tr.t("%1 기준 환율").replace("%1", String(subtext).match(/\d{4}-\d{2}-\d{2}/)[0]))
+    parts.push(Tr.t("Enter 키를 눌러 복사"))
     return parts.join("  ·  ")
 }
 

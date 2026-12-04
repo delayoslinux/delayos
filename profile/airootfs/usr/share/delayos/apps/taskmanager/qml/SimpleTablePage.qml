@@ -16,8 +16,8 @@ Item {
     Row {
         anchors.right: parent.right; anchors.rightMargin: 10; y: 8
         TButton {
-            variant: "ghost"; iconName: "ban"; text: "작업 끝내기"; font.weight: Font.Normal; fontSize: 12
-            visible: page.title === "세부 정보"
+            variant: "ghost"; iconName: "ban"; text: qsTr("작업 끝내기"); font.weight: Font.Normal; fontSize: 12
+            visible: page.title === qsTr("세부 정보")
             enabled: table.selectedKey !== ""
             onClicked: backend.endTask(table.selectedKey)
         }

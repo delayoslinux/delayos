@@ -12,6 +12,8 @@ Item {
     property int years: 0
     property int months: 0
     property int days: 0
+    // "0" … "999" for the three dropdowns below: one list, not one per dropdown
+    readonly property var counts: Array.from({ length: 1000 }, (_, i) => String(i))
     readonly property date resultDate: {
         const s = add ? 1 : -1
         return new Date(from.getFullYear() + s * years, from.getMonth() + s * months, from.getDate() + s * days)
@@ -28,7 +30,7 @@ Item {
             implicitWidth: 170
             implicitHeight: 30
             font.pixelSize: 12
-            model: ["날짜 간 차이", "날짜 더하기 또는 빼기"]
+            model: [qsTr("날짜 간 차이"), qsTr("날짜 더하기 또는 빼기")]
             currentIndex: page.mode
             onActivated: (i) => page.mode = i
         }
@@ -39,13 +41,13 @@ Item {
             visible: page.mode === 0
             spacing: 6
             width: parent.width
-            Text { text: "시작"; font.family: Theme.font; font.pixelSize: 12; color: Theme.text1 }
+            Text { text: qsTr("시작"); font.family: Theme.font; font.pixelSize: 12; color: Theme.text1 }
             DateField { value: page.from; onPicked: (d) => page.from = d }
             Item { width: 1; height: 8 }
-            Text { text: "끝"; font.family: Theme.font; font.pixelSize: 12; color: Theme.text1 }
+            Text { text: qsTr("끝"); font.family: Theme.font; font.pixelSize: 12; color: Theme.text1 }
             DateField { value: page.to; onPicked: (d) => page.to = d }
             Item { width: 1; height: 16 }
-            Text { text: "차이"; font.family: Theme.font; font.pixelSize: 12; color: Theme.text1 }
+            Text { text: qsTr("차이"); font.family: Theme.font; font.pixelSize: 12; color: Theme.text1 }
             Text {
                 width: parent.width
                 text: E.diffText(page.from, page.to)
@@ -55,7 +57,7 @@ Item {
             Text {
                 readonly property int n: Math.abs(E.daysBetween(page.from, page.to))
                 visible: n >= 7 || n === 0
-                text: n + "일"
+                text: E.one(n, qsTr("%1일").arg(n))
                 font.family: Theme.font; font.pixelSize: 12; color: Theme.text2
             }
         }
@@ -65,22 +67,22 @@ Item {
             visible: page.mode === 1
             spacing: 6
             width: parent.width
-            Text { text: "시작"; font.family: Theme.font; font.pixelSize: 12; color: Theme.text1 }
+            Text { text: qsTr("시작"); font.family: Theme.font; font.pixelSize: 12; color: Theme.text1 }
             DateField { value: page.from; onPicked: (d) => page.from = d }
             Item { width: 1; height: 6 }
-            TSegmented { model: ["더하기", "빼기"]; currentIndex: page.add ? 0 : 1; onActivated: (i) => page.add = i === 0 }
+            TSegmented { model: [qsTr("더하기"), qsTr("빼기")]; currentIndex: page.add ? 0 : 1; onActivated: (i) => page.add = i === 0 }
             Item { width: 1; height: 6 }
             Row {
                 spacing: 8
                 Repeater {
-                    model: [["년", "years"], ["개월", "months"], ["일", "days"]]
+                    model: qsTr("년|개월|일").split("|").map((t, i) => [t, ["years", "months", "days"][i]])
                     delegate: Column {
                         required property var modelData
                         spacing: 4
                         Text { text: modelData[0]; font.family: Theme.font; font.pixelSize: 12; color: Theme.text1 }
                         TDropdown {
                             implicitWidth: 80; implicitHeight: 30; font.pixelSize: 12
-                            model: Array.from({ length: 1000 }, (_, i) => String(i))
+                            model: page.counts
                             currentIndex: page[modelData[1]]
                             onActivated: (i) => page[modelData[1]] = i
                         }
@@ -88,7 +90,7 @@ Item {
                 }
             }
             Item { width: 1; height: 14 }
-            Text { text: "날짜"; font.family: Theme.font; font.pixelSize: 12; color: Theme.text1 }
+            Text { text: qsTr("날짜"); font.family: Theme.font; font.pixelSize: 12; color: Theme.text1 }
             Text {
                 width: parent.width; wrapMode: Text.Wrap
                 text: E.longDateText(page.resultDate)

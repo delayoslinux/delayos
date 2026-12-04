@@ -3,6 +3,7 @@
     "KPlugin": {
         "Authors": [{ "Name": "DelayOS" }],
         "Description": "DelayOS floating dock",
+        "Description[ko]": "DelayOS 떠 있는 독",
         "Id": "org.delayos.panel.dock",
         "License": "GPL-2.0+",
         "Name": "DelayOS dock",

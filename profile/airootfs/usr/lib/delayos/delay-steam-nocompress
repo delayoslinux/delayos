@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# DelayOS: no btrfs compression for game data in Steam libraries (docs/system-optimization.md, "저장 장치").
+# DelayOS: no btrfs compression for game data in Steam libraries (docs/ko/system-optimization.md, "저장 장치").
 # DelayOS mounts btrfs with compress=zstd:1. Game files are mostly compressed by the game itself already
 # (btrfs then stores them as they are after a test), but everything that does compress is decompressed again on
 # every load, on the CPU, while the game starts or streams a level. For each Steam library on btrfs, steamapps

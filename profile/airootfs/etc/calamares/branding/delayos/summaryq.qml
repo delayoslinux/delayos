@@ -2,6 +2,7 @@
 import io.calamares.core 1.0
 import io.calamares.ui 1.0
 import QtQuick
+import DelayUI
 import QtQml
 
 Rectangle {
@@ -13,39 +14,47 @@ Rectangle {
 
     property bool checking: true
     property var rows: []
+    property string warn: ""          // data-loss note for the chosen drive option (build())
+    property bool warnDanger: true
 
     function gs(k, d) { return Global.contains(k) ? Global.value(k) : d }
 
     function build() {
         var r = []
-        var minimal = gs("delayos_software", "recommended") === "minimal"
         var fs = page.fsType
-        var gb = fs === "" ? 0 : (fs === "btrfs" ? (minimal ? sizes.minimalGb : sizes.fullGb) : (minimal ? sizes.minimalPlainGb : sizes.fullPlainGb))
-        r.push("선택한 드라이브에 DelayOS를 설치합니다. 드라이브 단계에서 고른 방식대로 디스크가 준비됩니다."
-               + (gb > 0 ? " 파일 시스템은 " + fs + "이고 디스크를 약 " + gb.toFixed(1) + "GB 사용합니다." : ""))
+        var gb = fs === "" ? 0 : (fs === "btrfs" ? sizes.fullGb : sizes.fullPlainGb)
+        // (no file-system name on the main path: it is always btrfs there; other ones get their own row below)
+        r.push(Tr.t("선택한 드라이브에 DelayOS를 설치합니다. 드라이브 단계에서 고른 방식대로 디스크가 준비됩니다.")
+               + (gb > 0 ? Tr.t(" 디스크를 약 %1GB 사용합니다.").replace("%1", gb.toFixed(1)) : ""))
         // Calamares' own summary text never mentions encryption. The partition page keeps the
         // passphrase in GlobalStorage (obscured) only while "암호화 시스템" is ticked.
         if (gs("luksPassphrase", "") !== "")
-            r.push("디스크 암호화(LUKS2)를 사용합니다. PC를 켤 때마다 설치 때 정한 디스크 암호를 입력해야 하며, 암호를 잊으면 데이터를 되찾을 수 없습니다.")
+            r.push(Tr.t("디스크 암호화(LUKS2)를 사용합니다. PC를 켤 때마다 설치 때 정한 디스크 암호를 입력해야 하며, 암호를 잊으면 데이터를 되찾을 수 없습니다."))
         if (fs !== "" && fs !== "btrfs")
-            r.push(fs + " 파일 시스템에서는 스냅샷, '이전 상태로 되돌리기', '이 PC 초기화'와 복구 파티션을 쓸 수 없습니다. 이 기능을 쓰려면 드라이브 단계에서 btrfs(기본값)를 고르세요.")
-        if (minimal)
-            r.push("최소 설치: 데스크톱, 파일 탐색기, 설정, Store, 터미널, 계산기, 한글 입력, 드라이버, 게이밍 모드만 설치되고 성능 모드는 '최소'로 시작합니다. 나머지는 Store에서 추가하거나 '추천 구성 다시 설치'로 한 번에 설치할 수 있습니다.")
-        else
-            r.push("추천 설치(전체): 웹 브라우저, Windows 게임 지원(Wine, Proton), Android 앱(Waydroid), Store와 Flatpak, DelayStrap, 사무·동영상 앱과 모든 효과가 포함됩니다.")
-        if (gs("delayos_software", "recommended") !== "minimal")
-            r.push("Windows 및 Android 앱 지원은 처음 로그인할 때 추가할 수 있습니다.")
-        if (gs("delayos_win_enable", false) === true)
-            r.push("Windows 게임 지원: 보이지 않는 파티션(" + gs("delayos_win_size_gb", 100) + "GB)에 Windows 11 " + (gs("delayos_win_edition", "home") === "pro" ? "Pro" : "Home") + "을 설치합니다. "
-                   + (gs("delayos_win_iso", "") !== "" ? (gs("delayos_win_iso_bundled", false) === true ? "이 USB에 들어 있는 Windows ISO를 사용합니다(다운로드 없음). " : "직접 지정한 Windows ISO(" + gs("delayos_win_iso", "") + ")를 사용합니다. ")
-                      + "Microsoft 공식 파일로 확인되지 않으면 확인 없이 그대로 설치하고 게이밍 정리는 " + (gs("delayos_win_cleanup", "auto") === "on" ? "적용합니다. " : "건너뜁니다. ")
-                                                       : "Windows 설치 파일은 Microsoft에서 받습니다(이미 받기 시작했습니다). 인터넷이 느리면 설치가 그만큼 길어집니다. " + (gs("delayos_win_cleanup", "auto") === "off" ? "" : "게이밍 정리(기본 앱·광고·불필요한 백그라운드 기능 끄기)를 적용합니다. "))
-                   + "Windows는 DelayOS와 함께 설치되고, 다시 시작하면 Windows 첫 설정이 자동으로 한 번 진행됩니다(몇 분).")
+            r.push(Tr.t("%1 파일 시스템에서는 스냅샷, '이전 상태로 되돌리기', '이 PC 초기화'와 복구 파티션을 쓸 수 없습니다. 이 기능을 쓰려면 드라이브 단계에서 btrfs(기본값)를 고르세요.").replace("%1", fs))
+        r.push(Tr.t("Windows 및 Android 앱 지원은 처음 로그인할 때 추가할 수 있습니다."))
         var user = gs("username", "")
         if (user !== "")
-            r.push("\"" + user + "\" 계정이 만들어집니다.")
+            r.push(Tr.t("\"%1\" 계정이 만들어집니다.").replace("%1", () => user))
         if (JSON.stringify(r) !== JSON.stringify(rows))
             rows = r
+        // What happens to the data on the drive, Windows Setup style. partitionChoices.install is written by
+        // Calamares' partition module (Config::updateGlobalStorage: none / alongside / erase / replace / manual);
+        // an older Calamares without it shows no box.
+        var pc = gs("partitionChoices", null), how = pc && pc.install ? String(pc.install) : ""
+        var w = "", danger = true
+        if (how === "erase")
+            w = Tr.t("선택한 드라이브의 모든 내용(Windows, 문서, 사진 포함)이 지워지며 되돌릴 수 없습니다. 필요한 파일은 지금 USB 메모리 등에 복사해 두세요.")
+        else if (how === "replace")
+            w = Tr.t("선택한 영역의 내용이 모두 지워지며 되돌릴 수 없습니다. 필요한 파일은 지금 다른 곳에 복사해 두세요.")
+        else if (how === "manual")
+            w = Tr.t("직접 지정한 대로 디스크가 바뀝니다. 포맷하도록 지정한 영역의 내용은 지워집니다.")
+        else if (how === "alongside") {
+            w = Tr.t("Windows와 파일은 그대로 남습니다. DelayOS가 쓸 공간만 나누어 씁니다. 그래도 중요한 파일은 미리 백업해 두는 것이 좋습니다.")
+            danger = false
+        }
+        if (w !== warn) warn = w
+        if (danger !== warnDanger) warnDanger = danger
     }
 
     // File system of the new system partition, read out of the partition step's summary text (the
@@ -88,13 +97,30 @@ Rectangle {
         y: 8
         width: 640
         spacing: 0
-        Text { text: "설치 준비 완료"; color: ts.text1; font.family: ts.font; font.pixelSize: 28; font.weight: Font.DemiBold }
+        Text { text: Tr.t("설치 준비 완료"); color: ts.text1; font.family: ts.font; font.pixelSize: 28; font.weight: Font.DemiBold }
         Item { width: 1; height: 8 }
         Text {
-            text: "진행될 작업은 다음과 같습니다. '지금 설치'를 누르기 전에는 아무것도 바뀌지 않습니다."
+            text: Tr.t("진행될 작업은 다음과 같습니다. '지금 설치'를 누르기 전에는 아무것도 바뀌지 않습니다.")
             color: ts.text2; font.family: ts.font; font.pixelSize: 14
         }
         Item { width: 1; height: 18 }
+
+        Rectangle {
+            visible: !page.checking && page.warn !== ""
+            width: 640; height: warnText.implicitHeight + 24; radius: 10
+            color: page.warnDanger ? Qt.rgba(0.85, 0.25, 0.25, 0.16) : ts.accentSoft
+            border.width: 1
+            border.color: page.warnDanger ? Qt.rgba(0.95, 0.35, 0.35, 0.55) : ts.accentDim
+            Text {
+                id: warnText
+                x: 16; anchors.verticalCenter: parent.verticalCenter
+                width: 640 - 32; wrapMode: Text.WordWrap
+                text: page.warn
+                color: page.warnDanger ? "#FFB4B0" : ts.text1
+                font.family: ts.font; font.pixelSize: 14; font.weight: page.warnDanger ? Font.DemiBold : Font.Normal
+            }
+        }
+        Item { width: 1; height: page.warn !== "" && !page.checking ? 14 : 0 }
 
         Column {
             visible: !page.checking
@@ -139,7 +165,7 @@ Rectangle {
                 RotationAnimation on rotation { from: 0; to: 360; duration: 800; loops: Animation.Infinite; running: page.checking }
             }
         }
-        Text { text: "선택한 내용을 확인하는 중…"; color: ts.text2; font.family: ts.font; font.pixelSize: 14 }
+        Text { text: Tr.t("선택한 내용을 확인하는 중…"); color: ts.text2; font.family: ts.font; font.pixelSize: 14 }
     }
 
     function onActivate() { checking = true; t.restart() }

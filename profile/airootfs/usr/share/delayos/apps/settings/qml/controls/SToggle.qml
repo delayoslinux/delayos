@@ -36,7 +36,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         anchors.right: track.left
         anchors.rightMargin: 11
-        text: root.on ? "켬" : "끔"
+        text: root.on ? qsTr("켬") : qsTr("끔")
         font.pixelSize: 12
     }
     Rectangle {
@@ -59,7 +59,7 @@ Item {
             width: ma.pressed ? d + 3 : d; height: d; radius: d / 2
             anchors.verticalCenter: parent.verticalCenter
             x: root.on ? parent.width - width - 4 + (12 - d) / 2 : 4 - (d - 12) / 2
-            color: root.on ? root.onKnob : (Theme.dark ? "#B4B8C0" : "#5A606B")
+            color: root.on ? root.onKnob : (Theme.dark ? "#B4B8C0" : "#5E5E66")
             Behavior on x { NumberAnimation { duration: Theme.toggleMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSpring } }
             Behavior on width { NumberAnimation { duration: (Theme.ms ? Theme.ms(90) : 90) } }
             Behavior on height { NumberAnimation { duration: (Theme.ms ? Theme.ms(90) : 90) } }

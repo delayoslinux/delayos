@@ -4,7 +4,12 @@
 # (delay-android-app launch PKG): one window each, Android stops with the last window.
 set -u
 if [[ ! -s /var/lib/waydroid/images/system.img ]]; then
-  notify-send -a "Android 앱" -i delayos-android "Android 준비 중" "Android를 내려받고 있습니다(약 450MB). 처음 한 번만 합니다." 2>/dev/null
+  . /usr/lib/delayos/delay-lang.sh
+  if [[ $DELAY_KO == 1 ]]; then
+    notify-send -a "Android 앱" -i delayos-android "Android 준비 중" "Android를 내려받고 있습니다(약 450MB). 처음 한 번만 합니다." 2>/dev/null
+  else
+    notify-send -a "Android apps" -i delayos-android "Preparing Android" "Downloading Android (about 450 MB). This happens only once." 2>/dev/null
+  fi
   pkexec /usr/lib/delayos/delay-android-helper init || exit 1
 fi
 exec delay-android-app full-ui

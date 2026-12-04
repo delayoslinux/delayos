@@ -1,11 +1,10 @@
-"""Windows Engine launch helper (§10.1) and Mac apps toast (§10.4).
+"""Delay Engine launch helper (§10.1).
 
 delay-winengine FILE.exe|.msi|.bat|.lnk
-    starts `delay-open FILE` (Wine/Proton via umu, or WinBoat) with DELAY_ENGINE_UI=1, shows the
-    400x150 "Windows Engine" dialog ~0.8 s after launch unless the app window maps first, and closes
+    starts `delay-open FILE` (Wine/Proton via umu, or WinBoat when one is set up) with DELAY_ENGINE_UI=1, shows
+    the 400x150 "Delay Engine" dialog ~0.8 s after launch unless the app window maps first, and closes
     it as soon as a window of the launched process tree (or a *.exe resourceClass) appears in KWin.
-delay-winengine --mac FILE.dmg
-    bottom-right 378x84 toast "Mac 앱 / FILE 여는 중 / 처음에는 시간이 걸릴 수 있습니다." while delay-open runs.
+(Mac files never reach this module: /usr/bin/delay-winengine hands them to delay-macapps.)
 
 Window detection is event driven: a tiny KWin script calls back into this process over D-Bus on
 windowAdded (no polling, idle CPU 0).
@@ -18,16 +17,11 @@ import threading
 
 from PySide6.QtCore import QObject, Slot, Signal, Property, QProcess, QTimer, ClassInfo
 from PySide6.QtDBus import QDBusConnection, QDBusInterface
+from i18n import tr
 
-TOAST_CAPTION = "delay-mac-toast"
 SCRIPT = r"""
 function place(w) {
-    if (("" + w.caption).indexOf("%(toast)s") === 0) {          // Mac toast: bottom-right, 16 px margin, above everything
-        var a = workspace.clientArea(KWin.PlacementArea, w);
-        w.frameGeometry = { x: a.x + a.width - w.frameGeometry.width - 16, y: a.y + a.height - w.frameGeometry.height - 16,
-                            width: w.frameGeometry.width, height: w.frameGeometry.height };
-        w.keepAbove = true; w.skipTaskbar = true; w.skipSwitcher = true;
-    } else if (("" + w.caption).indexOf("Windows Engine") === 0 && w.pid === %(mypid)d) {
+    if (("" + w.caption).indexOf("%(title)s") === 0 && w.pid === %(mypid)d) {      // our dialog: centred
         var b = workspace.clientArea(KWin.PlacementArea, w);
         w.frameGeometry = { x: b.x + (b.width - w.frameGeometry.width) / 2, y: b.y + (b.height - w.frameGeometry.height) / 2,
                             width: w.frameGeometry.width, height: w.frameGeometry.height };
@@ -43,11 +37,11 @@ workspace.windowAdded.connect(report);
 
 def product_name(path):
     """ProductName / FileDescription from the PE version resource (UTF-16LE), else a tidy file name."""
-    base = os.path.splitext(os.path.basename(path))[0]
     try:
-        if path.lower().endswith((".exe", ".dll")) and os.path.getsize(path) < 600 * 1024 * 1024:
+        size = os.path.getsize(path) if path.lower().endswith((".exe", ".dll")) else -1
+        if 0 <= size < 600 * 1024 * 1024:
             with open(path, "rb") as f:
-                f.seek(max(0, os.path.getsize(path) - 4 * 1024 * 1024))
+                f.seek(max(0, size - 4 * 1024 * 1024))
                 tail = f.read()
             for key in ("ProductName", "FileDescription"):
                 k = (key + "\0").encode("utf-16-le")
@@ -101,19 +95,16 @@ class Engine(QObject):
     closeRequested = Signal()
     nameChanged = Signal()
 
-    def __init__(self, path, mac=False):
+    def __init__(self, path, anticheat=""):
         super().__init__()
         self._path = os.path.abspath(path)
-        self._mac = mac
-        if mac:
-            self._name = os.path.basename(self._path)
-        else:
-            # The name is read from the .exe (up to its last 4 MB) in a thread while the QML loads: it was read
-            # here, before the window and before delay-open was started (tens of ms from a cold disk). The
-            # dialog shows it from 0.8 s on; until the thread is done (well before) it has the tidied file name.
-            self._name = _tidy(self._path)
-            threading.Thread(target=self._read_name, daemon=True).start()
-        self._state = "starting"     # starting | waiting | error | done
+        # The name is read from the .exe (up to its last 4 MB) in a thread while the QML loads: it was read
+        # here, before the window and before delay-open was started (tens of ms from a cold disk). The
+        # dialog shows it from 0.8 s on; until the thread is done (well before) it has the tidied file name.
+        self._name = _tidy(self._path)
+        threading.Thread(target=self._read_name, daemon=True).start()
+        self._anticheat = anticheat  # reason text: anti-cheat that does not allow Linux (anticheat.json)
+        self._state = "starting"     # starting | blocked | waiting | error | done
         self._message = ""
         self._slow = False
         self._pid = 0
@@ -150,10 +141,6 @@ class Engine(QObject):
         return self._slow
     slow = Property(bool, _get_slow, notify=stateChanged)
 
-    def _get_mac(self):
-        return self._mac
-    mac = Property(bool, _get_mac, constant=True)
-
     # ---- D-Bus callback from the KWin script --------------------------------------------------
     @Slot(str, str, str)
     def windowAdded(self, pid, rclass, caption):
@@ -170,13 +157,27 @@ class Engine(QObject):
         if rc.startswith(("wineboot", "winetricks", "zenity")) or caption.strip() == "Wine":
             return
         mine = pid and (pid == self._pid or pid in _children(self._pid))
-        wineish = rc.endswith(".exe") or "wine" in rc or "winboat" in rc or "freerdp" in rc or (self._mac and "darling" in rc)
+        wineish = rc.endswith(".exe") or "wine" in rc or "winboat" in rc or "freerdp" in rc
         if mine or wineish:
             self._finish()
 
     # ---- lifecycle ----------------------------------------------------------------------------
     @Slot()
     def start(self):
+        if self._anticheat:
+            # tell first; runAnyway() starts it all the same
+            self._state = "blocked"
+            self._message = self._anticheat
+            self.stateChanged.emit()
+            return
+        self._launch()
+
+    @Slot()
+    def runAnyway(self):
+        self._anticheat = ""
+        self._launch()
+
+    def _launch(self):
         bus = QDBusConnection.sessionBus()
         if bus.registerService(self._svc):
             bus.registerObject("/", self, QDBusConnection.ExportAllSlots)
@@ -188,7 +189,7 @@ class Engine(QObject):
         os.environ.clear(); os.environ.update(env)
         if not ok:
             self._state = "error"
-            self._message = "Windows Engine을 시작하지 못했습니다."
+            self._message = tr("딜레이엔진을 시작하지 못했습니다.")
             self.stateChanged.emit()
             return
         self._pid = int(pid)
@@ -209,7 +210,7 @@ class Engine(QObject):
         if not os.path.exists("/proc/%d" % self._pid) and not _children(self._pid):
             self._watch.stop()
             self._state = "error"
-            self._message = "이 프로그램을 시작하지 못했습니다. Windows 호환성 설정을 확인하세요."
+            self._message = tr("이 프로그램을 시작하지 못했습니다. Windows 호환성 설정을 확인하세요.")
             self._unload_script()
             self.stateChanged.emit()
 
@@ -227,8 +228,8 @@ class Engine(QObject):
 
     def _load_script(self):
         fd, path = tempfile.mkstemp(prefix="delay-winengine-", suffix=".js")
-        with os.fdopen(fd, "w") as f:
-            f.write(SCRIPT % {"svc": self._svc, "toast": TOAST_CAPTION, "mypid": os.getpid()})
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(SCRIPT % {"svc": self._svc, "mypid": os.getpid(), "title": tr("딜레이엔진")})
         os.chmod(path, 0o644)
         self._script_path = path
         kw = QDBusInterface("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", QDBusConnection.sessionBus())
@@ -264,11 +265,6 @@ class Engine(QObject):
                     pass
         self._state = "done"
         self.closeRequested.emit()
-
-    @Slot()
-    def addToWindows(self):
-        """Error dialog: add this program as a "Windows 게임" that starts in the real Windows (delay-winboot)."""
-        QProcess.startDetached("delay-winboot", ["--add", "--file", self._path])
 
     @Slot()
     def openSettings(self):

@@ -118,7 +118,7 @@ def _anim_factor(path, cur):
 
 def read_motion():
     """Theme.motion: KDE's animation speed (user kdeglobals over /etc/xdg) relative to the DelayOS default;
-    0 while 게이밍 모드 (delay-gamemode sets the factor to 0) or with "즉시" animations."""
+    0 while 게임 모드 (delay-gamemode sets the factor to 0) or with "즉시" animations."""
     # KConfig's cascade: $XDG_CONFIG_DIRS from the last (lowest) to the first, then the user's file. The
     # hardware tier puts its layer first (delay-hwtier.sh: low 0.15, potato 0 = no animation at all).
     f = ANIM_DEFAULT
@@ -133,7 +133,7 @@ def read_perfmode():
     """Theme.perfMode: the performance mode delay-perfmode wrote to the user's kdeglobals ([DelayOS] PerfMode)."""
     try:
         with open(KDEGLOBALS, encoding="utf-8", errors="replace") as f:
-            section, mode = "", "normal"
+            section, mode = "", "balanced"
             for line in f:
                 line = line.strip()
                 if line.startswith("["):
@@ -141,8 +141,10 @@ def read_perfmode():
                 elif section == "[DelayOS]" and line.startswith("PerfMode="):
                     mode = line[9:].strip()
     except OSError:
-        return "normal"
-    return mode if mode in ("normal", "gaming", "saver", "minimal") else "normal"
+        return "balanced"
+    # 최고 성능 / 균형 / 절전 since round 17; the older names (normal, gaming, minimal) read as their new mode
+    mode = {"normal": "balanced", "gaming": "balanced", "minimal": "saver"}.get(mode, mode)
+    return mode if mode in ("performance", "balanced", "saver") else "balanced"
 
 
 def read_kde_theme():
@@ -391,15 +393,14 @@ class _ThemeSync(QObject):
         if abs(float(self.theme.property("motion") or 0) - motion) > 1e-6:
             self.theme.setProperty("motion", motion)
         mode = read_perfmode()
-        if str(self.theme.property("perfMode") or "normal") != mode:
+        if str(self.theme.property("perfMode") or "balanced") != mode:
             self.theme.setProperty("perfMode", mode)
 
 
 class MotionSync(_ThemeSync):
     """Only Theme.motion and Theme.perfMode follow kdeglobals, live (Theme.dark and Theme.accent are left to
     the program): for the apps built on syskit.py (Store, 드라이버, DelayStrap, ...) whose QML sets the colours
-    itself. Without it their Theme.motion stayed 1: the animations did not get instant in 게이밍 / 최소 and
-    not shorter in 절전 (only 설정 read the speed, at start and on activation)."""
+    itself. Without it their Theme.motion stayed 1: the animations did not get instant in 절전 (only 설정 read the speed, at start and on activation)."""
     def apply(self):
         if self.theme is None:
             return
@@ -407,7 +408,7 @@ class MotionSync(_ThemeSync):
         if abs(float(self.theme.property("motion") or 0) - motion) > 1e-6:
             self.theme.setProperty("motion", motion)
         mode = read_perfmode()
-        if str(self.theme.property("perfMode") or "normal") != mode:
+        if str(self.theme.property("perfMode") or "balanced") != mode:
             self.theme.setProperty("perfMode", mode)
 
 

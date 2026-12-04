@@ -13,7 +13,7 @@ import DelayUI
 T.Dialog {
     id: c
     property string text: ""
-    property var buttons: ["확인"]
+    property var buttons: [Tr.t("확인")]
     property int accentIndex: 0
     property int cancelIndex: buttons.length - 1
     property int dialogWidth: 400

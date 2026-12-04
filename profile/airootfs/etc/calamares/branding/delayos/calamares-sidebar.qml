@@ -1,9 +1,10 @@
-// Top stepper (ui-spec §11.1): "네트워크 · 드라이브 · 사용자 · 지역 · 소프트웨어 · 설치"
+// Top stepper (ui-spec §11.1): "지역 · 드라이브 · 사용자 · 설치" (the order of Windows Setup)
 // + the power button in the top-right corner (quit the installer).
 // Calamares step indexes come from settings.conf "sequence"; STEP_OF maps them to the stepper.
 import io.calamares.ui 1.0
 import io.calamares.core 1.0
 import QtQuick
+import DelayUI
 
 Rectangle {
     id: bar
@@ -12,13 +13,13 @@ Rectangle {
     implicitHeight: 56
     height: 56
 
-    // settings.conf show order: 0 welcomeq, 1 partition, 2 users, 3 locale, 4 keyboard,
-    // 5 notesqml (software), 6 notesqml@wingames, 7 summaryq, 8 (exec), 9 finishedq
-    readonly property var labels: ["네트워크", "드라이브", "사용자", "지역", "소프트웨어", "설치"]
-    readonly property var stepOf: [-1, 1, 2, 3, 3, 4, 4, 5, -1, -1]
+    // settings.conf show order: 0 welcomeq, 1 locale, 2 keyboard, 3 partition, 4 users, 5 summaryq,
+    // 6 (exec), 7 finishedq. (The "네트워크" step was never a page; the "소프트웨어" page is gone: no editions.)
+    readonly property var labels: [Tr.t("지역"), Tr.t("드라이브"), Tr.t("사용자"), Tr.t("설치")]
+    readonly property var stepOf: [-1, 0, 0, 1, 2, 3, -1, -1]
     readonly property int cur: ViewManager.currentStepIndex
     readonly property int curStep: (cur >= 0 && cur < stepOf.length) ? stepOf[cur] : -1
-    // The spec shows the stepper only on the Drive … Ready pages.
+    // The stepper is shown only on the Region … Ready pages.
     readonly property bool stepperVisible: curStep >= 0
 
     Row {

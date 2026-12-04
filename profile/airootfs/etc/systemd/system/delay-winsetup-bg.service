@@ -1,3 +1,6 @@
+# Only for systems whose installer (before round 17) set up a hidden Windows (see delay-winsetup-finalize).
+# NetworkManager-wait-online is masked (build.sh), so network-online.target is no real wait: the program
+# itself retries an offline download (exit 1, Restart= every 5 minutes).
 [Unit]
 Description=DelayOS hidden Windows: finish the Windows download the installer handed over (slow network)
 ConditionPathExists=/etc/delayos/winsetup.conf

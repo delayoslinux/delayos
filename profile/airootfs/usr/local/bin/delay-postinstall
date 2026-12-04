@@ -3,56 +3,63 @@
 # Turns the live system into a normal installed DelayOS.
 set -eu
 
-# Kernels/microcode live on the ISO, not in the squashfs: bring them over
+# Kernels/microcode live on the ISO, not in the squashfs: bring them over. The live ISO carries only
+# linux-delayos; linux-lts (the GRUB fallback kernel) comes from the network below (delay-online-setup) and
+# gets its preset from mkinitcpio's pacman hook then. Its preset is only written here when its image is here.
 BOOTMNT=/run/archiso/bootmnt/arch/boot
 for k in linux-delayos linux-lts; do
   if [[ -f /tmp/delay-boot/x86_64/vmlinuz-$k ]]; then
     install -m644 /tmp/delay-boot/x86_64/vmlinuz-$k /boot/vmlinuz-$k
   fi
-  cat > /etc/mkinitcpio.d/$k.preset <<EOF
+  # no image of it (linux-lts is not on the ISO): a preset would make mkinitcpio -P fail
+  [[ -f /boot/vmlinuz-$k ]] || continue
+  # The fallback image (no autodetect: every module and firmware, ~225 MB) costs ~14 s of the ~17 s
+  # mkinitcpio needs on every kernel update (measured, round 17). The main kernel gets only its
+  # default image; linux-lts, the GRUB rescue kernel, keeps its fallback image as the last resort.
+  if [[ $k == linux-lts ]]; then
+    cat > /etc/mkinitcpio.d/$k.preset <<EOF
 ALL_kver='/boot/vmlinuz-$k'
 PRESETS=('default' 'fallback')
 default_image='/boot/initramfs-$k.img'
 fallback_image='/boot/initramfs-$k-fallback.img'
 fallback_options='-S autodetect'
 EOF
+  else
+    cat > /etc/mkinitcpio.d/$k.preset <<EOF
+ALL_kver='/boot/vmlinuz-$k'
+PRESETS=('default')
+default_image='/boot/initramfs-$k.img'
+EOF
+  fi
 done
 cp /tmp/delay-boot/*-ucode.img /boot/ 2>/dev/null || true
 : "$BOOTMNT"
 
-# English install: the image defaults to Korean (ko_KR locale, Korean keyboard, Hangul input method). When the
-# stick was started from the "DelayOS (English)" boot entry (delay.lang=en on the kernel command line), or the
-# user picked a non-Korean language in the installer, the installed system gets English and a US keyboard
-# instead, with no Hangul input method active (it stays installed: Korean can be added in Settings).
+# Language: the image is English (en_US.UTF-8, US keyboard, no Hangul input method active). Calamares' localecfg
+# step wrote /etc/locale.conf with the language picked on its locale page (it suggests the language of the live
+# session, so a "DelayOS (한국어)" boot suggests Korean). A Korean LANG gets the full Korean setup (Plasma locale,
+# Korean keyboard, Hangul input method, 사진 folder: delay-setlang); every other language gets its Plasma UI language
+# (LANGUAGE=<ll_CC>:<ll>:en_US), the keyboard the installer wrote (with "us" in front of a non-Latin layout), the
+# input method of the language (from the medium; languages.conf) and its translation files (pacman rules now,
+# the files themselves from the network after the first start: delay-langpack). No locale.conf: the boot entry decides.
 _inst_lang=$(sed -n 's/.*[ ]delay\.lang=\([A-Za-z_]*\).*/\1/p' /proc/cmdline 2>/dev/null || true)
 _sys_lang=$(sed -n 's/^LANG=\(.*\)/\1/p' /etc/locale.conf 2>/dev/null | head -1 || true)
-if [[ $_inst_lang == en* || ( -n $_sys_lang && $_sys_lang != ko* && $_sys_lang != C* ) ]]; then
-  if [[ -z $_sys_lang || $_sys_lang == ko* ]]; then
-    printf 'LANG=en_US.UTF-8\nLC_MESSAGES=en_US.UTF-8\n' > /etc/locale.conf
-    sed -i 's/^#\(en_US.UTF-8 UTF-8\)/\1/' /etc/locale.gen 2>/dev/null || true
-    locale-gen >/dev/null 2>&1 || true
+_homes=()
+for _d in /home/*; do [[ -d $_d ]] && _homes+=("$_d"); done
+if [[ $_sys_lang == ko* || ( -z $_sys_lang && $_inst_lang == ko* ) ]]; then
+  /usr/lib/delayos/delay-setlang ko "${_homes[@]}" || true
+  # the sample pictures of delayos-branding are /etc/skel/Pictures in the package: updates must not bring
+  # that folder back next to 사진 (NoExtract lines add up; the diet rules are included after this one)
+  if ! grep -q '^NoExtract *= *etc/skel/Pictures/\*' /etc/pacman.conf; then
+    sed -i '0,/^\[options\]/s||[options]\nNoExtract = etc/skel/Pictures/*|' /etc/pacman.conf
   fi
-  printf '[Formats]\nLANG=%s\n\n[Translations]\nLANGUAGE=en_US\n' "$(sed -n 's/^LANG=//p' /etc/locale.conf | head -1)" > /etc/xdg/plasma-localerc
-  printf '[Layout]\nDisplayNames=\nLayoutList=us\nVariantList=\nOptions=\nResetOldOptions=true\nUse=true\n' > /etc/xdg/kxkbrc
-  printf 'KEYMAP=us\n' > /etc/vconsole.conf
-  _fc='[Groups/0]
-Name=Default
-Default Layout=us
-DefaultIM=keyboard-us
-
-[Groups/0/Items/0]
-Name=keyboard-us
-Layout=
-
-[GroupOrder]
-0=Default
-'
-  for _d in /etc/skel /home/*; do
-    [[ -d $_d ]] || continue
-    mkdir -p "$_d/.config/fcitx5"
-    printf '%s' "$_fc" > "$_d/.config/fcitx5/profile"
-    [[ $_d == /etc/skel ]] || chown -R "$(stat -c %u:%g "$_d")" "$_d/.config/fcitx5" 2>/dev/null || true
-  done
+else
+  /usr/lib/delayos/delay-setlang --keep-keyboard "${_sys_lang:-en}" "${_homes[@]}" || true
+fi
+# Time zone: the installer suggests Africa/Abidjan (UTC+0 all year; its map has no UTC entry, etc/calamares/modules/
+# locale.conf); left as it was, the system gets UTC. Korean installations were suggested Asia/Seoul.
+if [[ $(readlink /etc/localtime 2>/dev/null) == */Africa/Abidjan ]]; then
+  ln -sf /usr/share/zoneinfo/UTC /etc/localtime
 fi
 
 # Removing packages below (calamares, mkinitcpio-archiso, unused GPU drivers) would rebuild all four
@@ -62,7 +69,7 @@ fi
 # new kernel package. Its image build is skipped (mkinitcpio is a no-op in its PATH). Before, the hook
 # came back on for the package upgrade of delay-cpu-opt, and every installation that found a newer
 # kernel, firmware or systemd built the images twice: 20 s for one linux-lts upgrade, measured
-# (docs/system-optimization.md, chapter 14), the first time without Calamares' HOOKS.
+# (docs/ko/system-optimization.md, chapter 14), the first time without Calamares' HOOKS.
 MKINITCPIO_HOOK_OFF=/etc/pacman.d/hooks/90-mkinitcpio-install.hook
 INITCPIO_LATER=/var/lib/delay/initcpio-later
 initcpio_hook_off() {
@@ -127,8 +134,14 @@ rm -f /usr/local/share/applications/calamares.desktop
 # The same NoExtract rules the image was built with, for every later pacman run on this PC
 # (updates, new packages): no manual pages and package documentation, Korean and English only.
 DIET_RULES=/etc/pacman.d/delayos-noextract.conf
+# then the translation files of the system language (written by delay-setlang above: delay-langpack rules);
+# read after the diet rules, the last pattern that matches decides
+LANG_RULES=/etc/pacman.d/delayos-noextract-lang.conf
+[[ -f $LANG_RULES ]] || : > "$LANG_RULES"
 if [[ -f $DIET_RULES ]] && ! grep -q "^Include *= *$DIET_RULES" /etc/pacman.conf; then
-  sed -i "0,/^\[options\]/s||[options]\nInclude = $DIET_RULES|" /etc/pacman.conf
+  sed -i "0,/^\[options\]/s||[options]\nInclude = $DIET_RULES\nInclude = $LANG_RULES|" /etc/pacman.conf
+elif [[ -f $DIET_RULES ]] && ! grep -q "^Include *= *$LANG_RULES" /etc/pacman.conf; then
+  sed -i "0,\|^Include *= *$DIET_RULES|s||Include = $DIET_RULES\nInclude = $LANG_RULES|" /etc/pacman.conf
 fi
 # The login screen lists the DelayOS sessions only: the sway package's own session file ("Sway")
 # goes; "DelayOS Lite" (delay-lite.desktop) starts sway itself. The rules above keep it away on updates.
@@ -203,7 +216,7 @@ install -d -o sddm -g sddm -m750 /var/lib/sddm 2>/dev/null || mkdir -p /var/lib/
 printf '[Last]\nSession=/usr/share/wayland-sessions/plasma.desktop\n' > /var/lib/sddm/state.conf
 
 # Fast, quiet boot with gaming-friendly kernel options
-# The boot menu is hidden (docs/recovery.md): Esc during the one-second wait (or Shift held down, where
+# The boot menu is hidden (docs/ko/recovery.md): Esc during the one-second wait (or Shift held down, where
 # the firmware reports it) shows it with "DelayOS 복구" and "이전 상태로 부팅". With another operating
 # system next to DelayOS (os-prober finds it) the menu stays visible for 3 seconds.
 grub_set() { # KEY VALUE: set KEY=VALUE in /etc/default/grub (uncomment or append)
@@ -211,13 +224,13 @@ grub_set() { # KEY VALUE: set KEY=VALUE in /etc/default/grub (uncomment or appen
   else printf '%s=%s\n' "$1" "$2" >> /etc/default/grub; fi
 }
 others=$(os-prober 2>/dev/null || true)
-if [[ ${DELAYOS_WINGAMES:-0} != 1 && -n $others ]]; then
+if [[ -n $others ]]; then
   grub_set GRUB_TIMEOUT 3; grub_set GRUB_TIMEOUT_STYLE menu
 else
   grub_set GRUB_TIMEOUT 1; grub_set GRUB_TIMEOUT_STYLE hidden
 fi
-# Windows keeps the hardware clock in local time, Linux in UTC: next to Windows (found by os-prober,
-# or the hidden Windows of "Windows 게임") every start of the other system showed a clock 9 hours
+# Windows keeps the hardware clock in local time, Linux in UTC: next to Windows (found by os-prober)
+# every start of the other system showed a clock 9 hours
 # off in Korea until it synced again, and DelayOS wrote UTC back for Windows to misread. Here the
 # clock is kept in local time like Windows does (Korea has no daylight saving time). Calamares'
 # hwclock step runs before this script (settings.conf), so this is the last word.
@@ -227,11 +240,11 @@ fi
 # the hardware clock 9 hours ahead for Windows AND DelayOS (offline installation next to Windows).
 # In that case the clock is left as Windows set it and only marked as local time.
 clock_synced() { # the kernel's NTP state: adjtimex() returns TIME_ERROR (5) while unsynchronised
-  python3 -c 'import ctypes, sys
+  python3 -I -c 'import ctypes, sys
 r = ctypes.CDLL(None).adjtimex(ctypes.create_string_buffer(512))
 sys.exit(1 if r in (-1, 5) else 0)' 2>/dev/null
 }
-if [[ ${DELAYOS_WINGAMES:-0} == 1 ]] || grep -qi 'windows' <<<"$others"; then
+if grep -qi 'windows' <<<"$others"; then
   if clock_synced; then hwclock --systohc --localtime >/dev/null 2>&1 || true; fi
   grep -qx LOCAL /etc/adjtime 2>/dev/null || printf '0.0 0 0.0\n0\nLOCAL\n' > /etc/adjtime
 fi
@@ -241,12 +254,7 @@ fi
 grub_set GRUB_DISABLE_BOOTNEXT true
 sed -i 's/^#\?GRUB_DISABLE_OS_PROBER=.*/GRUB_DISABLE_OS_PROBER=false/' /etc/default/grub
 grep -q '^GRUB_DISABLE_OS_PROBER' /etc/default/grub || echo 'GRUB_DISABLE_OS_PROBER=false' >> /etc/default/grub
-# Hidden Windows for anti-cheat games (delay-winsetup): it is started by "Windows 전환", never from the
-# GRUB menu, so os-prober must not add it there
-if [[ ${DELAYOS_WINGAMES:-0} == 1 ]]; then
-  sed -i 's/^GRUB_DISABLE_OS_PROBER=.*/GRUB_DISABLE_OS_PROBER=true/' /etc/default/grub
-fi
-# Latency (docs/latency.md): per-CPU workqueues (the kernel is built with power-efficient = unbound
+# Latency (docs/ko/latency.md): per-CPU workqueues (the kernel is built with power-efficient = unbound
 # by default), 1 ms USB polling for mice, keyboards and controllers that ask for 4 to 10 ms, and no
 # kernel audit (nothing on DelayOS reads it; it only filled the journal). delayos-settings-base adds
 # the same to systems installed before (_latency_cmdline).
@@ -312,13 +320,13 @@ else
   sed -i '0,/^\[options\]/s//[options]\nParallelDownloads = 10/' /etc/pacman.conf
 fi
 
-# ---- DelayOS package repository (docs/packaging.md) ----
+# ---- DelayOS package repository (docs/ko/packaging.md) ----
 # [delayos] goes above the Arch repositories: linux-delayos, the delayos-* packages (shell, apps,
 # settings, branding) and proton-delayos are updated from it with every pacman -Syu. The key comes
 # from the delayos-keyring package (populated above); without it nothing is written.
 /usr/local/bin/delay-cpu-opt repo-setup || true
 
-# ---- CPU-optimized packages (docs/gaming-performance.md) ----
+# ---- CPU-optimized packages (docs/ko/gaming-performance.md) ----
 # On a CPU with x86-64-v3 / v4 / Zen 4-5 the DelayOS repository built for that level is enabled
 # ([delayos-v3] / -v4 / -znver4) and the system is upgraded to those builds. Without a network (or when
 # anything fails) nothing is changed here and delay-cpu-opt.service does it on the first boot that
@@ -326,7 +334,9 @@ fi
 # DELAYOS_CPUOPT_KERNEL=1 / delayos.cpuopt=kernel also installs the CPU-matched kernel.
 # delayos.cpuopt.source=cachyos (or DELAYOS_CPUOPT_SOURCE=cachyos) uses the CachyOS repositories instead.
 cpuopt="${DELAYOS_CPUOPT:-auto}"
-for w in $(cat /proc/cmdline 2>/dev/null); do
+# the words of the kernel command line without cat and without file-name expansion of an unquoted $(...)
+_cmdw=(); read -r -a _cmdw < /proc/cmdline 2>/dev/null || true
+for w in "${_cmdw[@]}"; do
   case "$w" in
     delayos.cpuopt=*) cpuopt="${w#delayos.cpuopt=}" ;;
     delayos.cpuopt.source=*) export DELAYOS_CPUOPT_SOURCE="${w#delayos.cpuopt.source=}" ;;
@@ -343,22 +353,13 @@ case "$cpuopt" in
 esac
 
 # ---- Apps that ride on the install medium as packages (profile/packages-medium.x86_64) ----
-# Wine, Lutris, Bottles, LibreOffice, GIMP ... are not in the live image (it has to stay under 4 GiB,
-# docs/secure-boot.md): the installer bound the medium's package folder to /run/delayos-medium/pkgs
+# Wine, Delay Engine's Proton, hardware helpers ... are not in the live image (it has to stay under 4 GiB,
+# docs/ko/secure-boot.md): the installer bound the medium's package folder to /run/delayos-medium/pkgs
 # (delay-medium stage) and they are installed from there, without a network. Whatever cannot be
 # installed now is installed by delay-medium-apps.service on the first start with a network.
-# Installer page "DelayOS를 얼마나 설치할까요?" (docs/install-edition.md): Full ("recommended", the default)
-# installs everything; Minimal installs nothing from the medium but the drivers (nvidia tag) and
-# delay-edition removes the packages of /usr/share/delayos/minimal-remove.list from the copied
-# image (offline), then writes /etc/delay/mode.conf with MODE=minimal. The Store's "추천 구성 다시 설치"
-# goes back (delay-edition restore).
-if [[ ${DELAYOS_SOFTWARE:-} == minimal ]]; then
-  /usr/lib/delayos/delay-medium install minimal || true
-  bash /usr/lib/delayos/delay-edition apply minimal || true
-else
-  /usr/lib/delayos/delay-medium install || true
-  bash /usr/lib/delayos/delay-edition apply full || true
-fi
+# Every installation gets all of them (but the "ondemand" input methods): there are no editions any more
+# (docs/ko/install-edition.md). Big apps (Chrome, LibreOffice, GIMP, ...) come from the Store.
+/usr/lib/delayos/delay-medium install || true
 # Korean text in Wine: font replacements in wine.inf (docs/reports/wine-korean.md). The pacman hook
 # 75-delay-wine-fonts.hook already did this when Wine came from the medium; idempotent.
 [[ -x /usr/lib/delayos/delay-wine-fonts ]] && /usr/lib/delayos/delay-wine-fonts || true
@@ -369,10 +370,10 @@ fi
 # about 1.3 GiB with the full software set). pacman sees them as "not extracted" from then on, and
 # updates leave them out through the Include line written above. Idempotent.
 if [[ -f $DIET_RULES ]] && command -v python3 >/dev/null; then
-  python3 - "$DIET_RULES" <<'DIET_PY' || true
+  python3 -I - "$DIET_RULES" "$LANG_RULES" <<'DIET_PY' || true
 import fnmatch, glob, os, re, sys
 pats = []
-for line in open(sys.argv[1], encoding="utf-8"):
+for line in (l for f in sys.argv[1:] if os.path.isfile(f) for l in open(f, encoding="utf-8")):
     line = line.split("#", 1)[0].strip()
     if line.startswith("NoExtract") and "=" in line:
         pats += line.split("=", 1)[1].split()
@@ -420,6 +421,13 @@ print("delay-postinstall diet: %d files (%.0f MiB) and %d empty folders removed"
 DIET_PY
 fi
 
+# ---- What the live image leaves out and the network brings (delay-online-setup) ----
+# Kernel headers + compilers (DKMS needs them at the next kernel update; the image has its DKMS modules
+# built already) and the fallback kernel linux-lts (+ its headers when a DKMS package is installed): now
+# when the network answers within 5 s, otherwise the headers are queued for delay-online-setup.service
+# and linux-lts is skipped. The NVIDIA driver is the next step (delay-gpu-setup queues it when offline).
+/usr/lib/delayos/delay-online-setup install-time || true
+
 # ---- Graphics drivers that match this PC (the image carries every vendor's) ----
 /usr/local/bin/delay-gpu-setup --install-time --quiet || true
 
@@ -447,7 +455,7 @@ esac
 # x86-64-v3 kernel packages that are installed on demand) is not touched.
 find /var/cache/pacman/pkg -mindepth 1 -delete 2>/dev/null || true
 
-# ---- Snapshots and recovery (docs/recovery.md) ----
+# ---- Snapshots and recovery (docs/ko/recovery.md) ----
 # snapper configuration "root" for @ (snap-pac: a snapshot before/after every pacman transaction;
 # one automatic snapshot a day), /.snapshots = @snapshots, GRUB submenu "이전 상태로 부팅" (grub-btrfs).
 # Last step on purpose: the package work above must not fill the new system with snapshots.

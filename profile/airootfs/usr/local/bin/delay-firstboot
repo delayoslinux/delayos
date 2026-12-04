@@ -3,7 +3,7 @@
 # user on the ISO, the low-memory checks below, and once the first-boot setup at the end. Idempotent.
 # The part that runs at every boot starts no process (bash builtins only, /bin/bash directly rather
 # than through env): it sits in front of the login screen, and with a cold disk cache each grep/awk/sed
-# was a program to load from disk (docs/system-optimization.md, chapter 14).
+# was a program to load from disk (docs/ko/system-optimization.md, chapter 14).
 set -u
 STAMP=/var/lib/delay/firstboot.done
 [[ -d /var/lib/delay ]] || mkdir -p /var/lib/delay
@@ -12,7 +12,7 @@ LIVE=0; [[ " $CMDLINE " == *" archisobasedir="* ]] && LIVE=1
 
 # ---- Live session user (only on the ISO) ----
 if (( LIVE )) && ! id live >/dev/null 2>&1; then
-  useradd -m -G wheel,video,audio,input,gamemode,docker -s /bin/bash live
+  useradd -m -G wheel,video,audio,input,gamemode -s /bin/bash live
   passwd -d live
   echo 'live ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/10-live
   chmod 440 /etc/sudoers.d/10-live
@@ -53,7 +53,7 @@ elif [[ -e $LOWMARK ]]; then
 fi
 
 # ---- Live medium with little memory: the installer's unsquashfs with small caches ----
-# (docs/compatibility.md) At 1 GB the kernel killed unsquashfs during the copy (default caches: a
+# (docs/ko/compatibility.md) At 1 GB the kernel killed unsquashfs during the copy (default caches: a
 # quarter of the RAM) and the installation failed; the wrapper caps them. Live overlay only, so
 # nothing of this reaches an installed system.
 if (( LIVE && mem_kb < 2200000 )) \
@@ -63,7 +63,7 @@ if (( LIVE && mem_kb < 2200000 )) \
 fi
 
 # ---- Low-memory machines (< 1.5 GB): the light session (DelayOS Lite) is the preselected one ----
-# Decided at every boot, like the tier (docs/hw-tier.md), not only at the first one: a PC that lost RAM
+# Decided at every boot, like the tier (docs/ko/hw-tier.md), not only at the first one: a PC that lost RAM
 # (a module removed, a VM made smaller) kept Plasma, and one that got more RAM kept Lite for good.
 # The person's own choice on the login screen wins: SDDM writes the session of every login to its
 # state file, so a session there that is not the one this script chose last was picked by hand, and
@@ -124,7 +124,7 @@ if lspci | grep -qi 'vga.*nvidia\|3d.*nvidia'; then
   systemctl enable nvidia-suspend.service nvidia-resume.service nvidia-hibernate.service 2>/dev/null
 fi
 
-# ---- Flathub for the app store (Discover) ----
+# ---- Flathub for the app store (Delay Store) ----
 # The flatpak package brings it as a static remote (remotes.d, docs/bughunt/area-d.md D12). Only without
 # that file is it added from the network: "remote-add" downloads the .flatpakrepo file first, in front of
 # the first login screen (and of every start of the live medium), and offline it only failed.
@@ -136,10 +136,15 @@ flatpak_setup() {
   if [[ ! -e /usr/share/flatpak/remotes.d/flathub.flatpakrepo && ! -e /etc/flatpak/remotes.d/flathub.flatpakrepo ]]; then
     flatpak remote-add --if-not-exists --system flathub https://dl.flathub.org/repo/flathub.flatpakrepo 2>/dev/null
   fi
-  # Korean system: Flatpak apps download the Korean (and English) locale data (Locale extensions).
-  # Same as: pkexec /usr/lib/delayos/delay-sys-helper flatpak-lang
-  flatpak config --system --set languages "ko;en" 2>/dev/null
-  flatpak config --system --set extra-languages "ko_KR.UTF-8" 2>/dev/null
+  # Flatpak apps download the locale data (Locale extensions) of the system language and English.
+  # Same as: pkexec /usr/lib/delayos/delay-sys-helper flatpak-lang (delay-setlang does it when the language changes)
+  local loc ll
+  loc=$(sed -n 's/^LANG=//p' /etc/locale.conf 2>/dev/null | tr -d '"' | tail -1); loc=${loc%%[.@]*}
+  ll=${loc%%_*}
+  case $ll in ""|C|POSIX) ll=en; loc=en_US ;; esac
+  if [[ $ll == en ]]; then flatpak config --system --set languages "en" 2>/dev/null
+  else flatpak config --system --set languages "$ll;en" 2>/dev/null; fi
+  flatpak config --system --set extra-languages "$loc" 2>/dev/null
   touch "$STAMP"
 }
 if command -v flatpak >/dev/null; then

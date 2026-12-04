@@ -7,6 +7,6 @@ arch=('any')
 url='https://github.com/robiox-ui/delayos'
 license=('GPL-3.0-or-later')
 depends=('delayos-keyring' 'delayos-mirrorlist' 'delayos-settings-base' 'delayos-branding'
-         'delayos-shell' 'delayos-apps' 'delayos-winboot')
+         'delayos-shell' 'delayos-apps' 'delayos-winsetup')
 optdepends=('linux-delayos: DelayOS gaming kernel'
             'proton-delayos: DelayOS build of Proton')

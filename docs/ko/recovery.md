@@ -23,7 +23,7 @@ DelayOS가 고장 났을 때 쓰는 세 가지를 설명합니다.
 │    @docker      /var/lib/docker   ┘
 │    @snapshots   /.snapshots       스냅샷 (snapper 형식: <번호>/snapshot, <번호>/info.xml)
 │    @factory     설치 직후의 읽기 전용 사본 ("이 PC 초기화"의 원본)
-├─ (선택) 숨겨진 Windows 파티션 (docs/ko/windows-switch.md). 복구 기능은 절대 건드리지 않습니다
+├─ (선택) 숨겨진 Windows 파티션 (예전 DelayOS 설치 프로그램이 만든 것). 복구 기능은 절대 건드리지 않습니다
 └─ DELAYOS-RE (ext4, 2 GiB)   복구 환경. 디스크의 맨 끝. 파일 관리자에 보이지 않음
 ```
 
@@ -40,7 +40,7 @@ DelayOS가 고장 났을 때 쓰는 세 가지를 설명합니다.
 
 정리는 `snapper-cleanup.timer`가 하고 한도는 `/etc/snapper/configs/root`에 있습니다. snapper가 한 시간마다 만드는 타임라인은 끄고(`TIMELINE_CREATE="no"`) 하루 한 번만 만듭니다. 부팅 메뉴와 디스크가 스냅샷으로 가득 차지 않게 하기 위해서입니다.
 
-스냅샷은 `@`만 담습니다. 홈 폴더, 로그, 패키지 캐시, Docker 데이터(Windows Engine의 가상 디스크 포함)는 다른 하위 볼륨이라 들어가지 않고, 되돌려도 바뀌지 않습니다. 스냅샷은 처음에는 공간을 쓰지 않고, 그 뒤로 시스템이 바뀐 만큼만 차지합니다.
+스냅샷은 `@`만 담습니다. 홈 폴더, 로그, 패키지 캐시, Docker 데이터(딜레이엔진의 가상 디스크 포함)는 다른 하위 볼륨이라 들어가지 않고, 되돌려도 바뀌지 않습니다. 스냅샷은 처음에는 공간을 쓰지 않고, 그 뒤로 시스템이 바뀐 만큼만 차지합니다.
 
 ### 되돌리기
 
@@ -213,7 +213,7 @@ sudo delay-deploy recovery install      # 있으면: 복구 환경만 다시 복
 sudo delay-deploy boot /                # 부팅 메뉴 항목과 전용 부트로더까지 다시
 ```
 
-Secure Boot(`delayos-sb-general`, docs/ko/windows-switch.md)를 쓰는 설치에서는 복구 환경의 커널을 서명된 사본으로 바꿔 넣습니다(같은 커널 이미지일 때). 전용 부트로더 `recovery.efi`는 서명되지 않아 그 구성에서는 설치하지 않습니다.
+Secure Boot(`delayos-sb-general`, docs/ko/secure-boot.md)를 쓰는 설치에서는 복구 환경의 커널을 서명된 사본으로 바꿔 넣습니다(같은 커널 이미지일 때). 전용 부트로더 `recovery.efi`는 서명되지 않아 그 구성에서는 설치하지 않습니다.
 
 ## 3. delay-deploy
 

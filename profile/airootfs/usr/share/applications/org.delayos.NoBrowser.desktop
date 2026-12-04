@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Install a web browser
+Name[ko]=웹 브라우저 설치
+Comment=Shown when a web link is opened and no browser is installed
+Exec=delay-nobrowser %u
+Icon=internet-web-browser
+NoDisplay=true
+Terminal=false
+MimeType=x-scheme-handler/http;x-scheme-handler/https;text/html;

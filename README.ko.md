@@ -10,23 +10,25 @@
 
 # DelayOS: Arch 기반 게이밍 데스크톱
 
-DelayOS는 Arch Linux와 KDE Plasma 6(Wayland) 위에 만든 게이밍 중심 배포판입니다. 아래쪽 작업 표시줄(상단 바+독도 선택 가능), 한국어 기본 설정, 자체 앱(메모장, 계산기, 작업 관리자, 캡처 도구, 파일 탐색기, 설정, 스토어 등), DelayOS 커널 `linux-delayos`(kernel.org 리눅스 7.3.x + BORE 등 패치)를 기본으로 제공합니다.
+DelayOS는 Arch Linux와 KDE Plasma 6(Wayland) 위에 만든 게이밍 중심 배포판입니다. 아래쪽 작업 표시줄(상단 바+독도 선택 가능), 영어 기본 설정(부팅 메뉴의 "DelayOS (한국어)"로 완전한 한국어 환경), 자체 앱(메모장, 계산기, 작업 관리자, 캡처 도구, 파일 탐색기, 설정, 스토어 등), DelayOS 커널 `linux-delayos`(kernel.org 리눅스 7.3.x + BORE 등 패치)를 기본으로 제공합니다.
 
 ## 받기 (빌드 없이 설치)
 
-> 지금은 **베타**입니다. **[ISO 다운로드](https://robiox-ui.github.io/delayos/download/)**(`delayos-YYYY.MM.DD-x86_64.iso`와 `.sha256`, [SourceForge](https://sourceforge.net/projects/delayos/files/)에서 받음: ISO가 GitHub Releases의 파일당 2GB 제한보다 큼). 사이트: [robiox-ui.github.io/delayos](https://robiox-ui.github.io/delayos/). 올리는 방법과 검증 절차는 [docs/ko/release.md](docs/ko/release.md)에 있습니다.
+> 지금은 **베타**입니다. **[ISO 다운로드](https://robiox-ui.github.io/delayos/download/)**(`delayos-YYYY.MM.DD-x86_64.iso`와 `.sha256`, [SourceForge](https://sourceforge.net/projects/delayos/files/)에서 받음: ISO가 GitHub Releases의 파일당 2GB 제한보다 큼). 사이트: [robiox-ui.github.io/delayos](https://robiox-ui.github.io/delayos/). 올리는 방법과 검증 절차는 [docs/ko/release.md](docs/ko/release.md)에 있습니다. ISO 크기는 약 3.5 GB입니다. Chrome, LibreOffice, GIMP 같은 앱은 Store에서 한 번에 설치합니다.
 
 1. ISO를 받고 `.sha256`으로 확인합니다: `sha256sum -c delayos-*.iso.sha256` (Windows: `Get-FileHash`).
 2. Rufus(ISO 모드 또는 DD 모드)나 balenaEtcher로 USB에 굽습니다.
 3. USB로 부팅해서 "DelayOS 설치"를 실행합니다. 디스크를 건드리지 않고 먼저 써 보려면 설치하지 않고 라이브로 써도 됩니다.
 
+**Windows에서 오셨나요?** 부팅 메뉴 키, Rufus 설정, Secure Boot까지 단계별 안내: [DelayOS 설치 방법](https://robiox-ui.github.io/delayos/ko/install.html) ([소스](site/ko/install.html)).
+
 ## 한국어 사용자를 위한 기본 설정
 
-설치하자마자 한국어로 쓰도록 맞춰져 있습니다: 한글 입력(fcitx5), 한국어 글꼴, 한국어 로케일/시간대, 한국어 설치 화면과 자체 앱(설정·스토어·DelayStrap 등). Windows에서 오는 사용자를 위해 터미널 없이 설정 앱과 DelayShell만으로 드라이버, 게이밍 모드, 안티치트 모드 전환을 할 수 있게 만드는 것이 목표입니다. 아직 안 되는 것(예: 포트나이트 실행 검증)은 아래 표와 [docs/ko/eac-linux-v2.md](docs/ko/eac-linux-v2.md)에 그대로 적었습니다.
+부팅 메뉴에서 "DelayOS (한국어)"를 고르거나 설치 프로그램의 지역 화면에서 한국어를 고르면 바로 한국어로 쓰도록 맞춰집니다(기본 언어는 영어): 한글 입력(fcitx5), 한국어 글꼴, 한국어 로케일/시간대, 한국어 설치 화면과 자체 앱(설정·스토어·DelayStrap 등). Windows에서 오는 사용자를 위해 터미널 없이 설정 앱과 DelayShell만으로 드라이버, 게이밍 모드, 안티치트 모드 전환을 할 수 있게 만드는 것이 목표입니다. 아직 안 되는 것(예: 포트나이트 실행 검증)은 아래 표와 [docs/ko/eac-linux-v2.md](docs/ko/eac-linux-v2.md)에 그대로 적었습니다.
 
 ## English summary
 
-DelayOS is an Arch-based gaming desktop (KDE Plasma 6 on Wayland, custom `linux-delayos` kernel with BORE/BBRv3, sched-ext LAVD "gaming mode", Korean-first defaults, Windows-style shell). Build instructions are below; prebuilt ISOs: https://robiox-ui.github.io/delayos/download/ (SourceForge). Status: beta; anti-cheat (EAC Linux v2) support is set up through CachyOS's Epic-approved signing key, not verified on real hardware yet.
+DelayOS is an Arch-based gaming desktop (KDE Plasma 6 on Wayland, custom `linux-delayos` kernel with BBRv3, sched-ext LAVD "gaming mode", Korean-first defaults, Windows-style shell). Build instructions are below; prebuilt ISOs: https://robiox-ui.github.io/delayos/download/ (SourceForge). Status: beta; anti-cheat (EAC Linux v2) support is set up through CachyOS's Epic-approved signing key, not verified on real hardware yet.
 ## 빌드 방법
 
 **Windows (WSL2에서 빌드합니다. 창은 뜨지 않습니다):**
@@ -64,10 +66,11 @@ PC마다 처음 한 번만, USB로 부팅했을 때 나오는 파란 화면에�
 |---|---|
 | 반투명 글래스 UI, 파란 강조색(#4D6BFE) | KWin 블러, `DelayDark`/`DelayLight` 색 구성, DelayOS 데스크톱 테마·창 장식 |
 | 아래쪽 작업 표시줄(기본) / 상단 바+독 | `org.delayos.topbar`, `org.delayos.dock`, `delay-shell-layout` |
-| 시작 메뉴, 명령 바(Meta+Space), 제어 센터, 달력, 클립보드(Meta+V), Win+X 메뉴 | `org.delayos.*` 위젯과 `DelayShell` QML 모듈 |
-| 게이밍 모드 버튼(Meta+G) | `org.delayos.gamingtoggle`, `delay-gamemode` (sched-ext LAVD 성능 모드) |
+| 시작 메뉴, 명령 바(Win+S), 제어 센터(Win+A), 달력, 클립보드(Win+V), Win+X 메뉴 | `org.delayos.*` 위젯과 `DelayShell` QML 모듈 |
+| 게임 모드 (제어 센터, Win+G) | `delay-gamemode` (sched-ext LAVD 성능 모드) |
+| Windows 11 키보드 단축키 (Win = Windows 키) | KDE 전역 단축키, KWin 스크립트 `delayos_windowkeys`, fcitx5 ([docs/ko/keyboard-shortcuts.md](docs/ko/keyboard-shortcuts.md)) |
 | 자체 앱 | 메모장, 계산기, 작업 관리자, 캡처 도구, 파일 탐색기, 터미널, 설정, 스토어, 시작하기, 드라이버 |
-| .exe/.msi 실행 | Windows 앱 엔진(Wine/Proton, DXVK) |
+| .exe/.msi 실행 | 딜레이엔진(Wine/Proton, DXVK) |
 | Android 앱 | Waydroid 기반 Android 앱, 게임 키 조작 오버레이 |
 | 앱 스토어 | Flathub |
 | 시스템 정보 | `delayfetch` (fastfetch, DelayOS 로고) |

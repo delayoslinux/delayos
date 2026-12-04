@@ -10,7 +10,7 @@ PopupWindow {
     panelHeight: 309
     radius: Theme.rPopup
 
-    readonly property var loc: Qt.locale("ko_KR")
+    readonly property var loc: Qt.locale(Tr.ko ? "ko_KR" : "en_US")
     property date today: new Date()
     property int viewYear: today.getFullYear()
     property int viewMonth: today.getMonth()          // 0-based
@@ -84,7 +84,8 @@ PopupWindow {
         Text {
             id: header
             width: parent.width
-            text: cal.today.getFullYear() + "년 " + (cal.today.getMonth() + 1) + "월 " + cal.today.getDate() + "일 "
+            text: !Tr.ko ? cal.today.toLocaleDateString(cal.loc, "dddd, MMMM d, yyyy")
+                  : cal.today.getFullYear() + "년 " + (cal.today.getMonth() + 1) + "월 " + cal.today.getDate() + "일 "
                   + cal.loc.dayName(cal.today.getDay(), Locale.LongFormat)
             elide: Text.ElideRight
             font.family: Theme.font
@@ -99,7 +100,8 @@ PopupWindow {
             height: 24
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: cal.viewYear + "년 " + (cal.viewMonth + 1) + "월"
+                text: !Tr.ko ? cal.loc.standaloneMonthName(cal.viewMonth, Locale.LongFormat) + " " + cal.viewYear
+                    : cal.viewYear + "년 " + (cal.viewMonth + 1) + "월"
                 font.family: Theme.font
                 font.pixelSize: 13
                 font.weight: Font.DemiBold
@@ -113,7 +115,7 @@ PopupWindow {
                     visible: !cal.atToday
                     anchors.verticalCenter: parent.verticalCenter
                     rightPadding: 6
-                    text: "오늘"
+                    text: Tr.t("오늘")
                     font.family: Theme.font
                     font.pixelSize: 12
                     color: todayMouse.containsMouse ? Theme.accent : Theme.text1

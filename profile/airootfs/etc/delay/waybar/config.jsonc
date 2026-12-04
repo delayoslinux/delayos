@@ -26,8 +26,9 @@
     "interval": "once",
     // as root through sudo (the live user may; there is no polkit agent for pkexec in sway), with
     // software Qt Quick: Calamares' EGL surface failed in sway on some GPUs ("importing the supplied
-    // dmabufs failed") and exited
-    "on-click": "sh -c 'sudo -n /usr/local/bin/delay-winsetup probe --write >/dev/null 2>&1; exec sudo -n -E env QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 calamares'",
+    // dmabufs failed") and exited. (No "delay-winsetup probe --write" first any more: its WinFacts.qml was
+    // for the Windows page of the installer, which round 17 removed; nothing reads it.)
+    "on-click": "sudo -n -E env QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 calamares",
     "tooltip": false
   },
   "custom/power": {

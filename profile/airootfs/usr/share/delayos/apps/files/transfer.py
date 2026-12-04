@@ -16,6 +16,7 @@ import threading
 import time
 
 import fileops
+from fileops import tr
 
 CHUNK = 8 << 20
 SCAN_LIMIT = 200000
@@ -273,7 +274,7 @@ class Job:
                 return ""                                   # moved onto its own folder: nothing to do
             dst = os.path.join(dstdir, fileops.copy_name(dstdir, name))
         elif src_dir and inside(dstdir, src):
-            raise OSError("폴더를 자기 자신 안으로 %s 수 없어요" % ("복사할" if self.copy else "옮길"))
+            raise OSError(tr("폴더를 자기 자신 안으로 복사할 수 없어요") if self.copy else tr("폴더를 자기 자신 안으로 옮길 수 없어요"))
         elif os.path.lexists(dst):
             choice = self._resolve(src, dst)
             if choice == "skip":

@@ -16,6 +16,7 @@ if "site" not in sys.modules:     # started with -S (the hand-over above needs n
     import site
     site.main()
 from syskit import run_app, single_instance
+from i18n import tr
 if single_instance("org.delayos.Settings", sys.argv[1:]):
     sys.exit(0)
-sys.exit(run_app("org.delayos.Settings", "설정", "/usr/share/delayos/apps/settings/qml/main.qml", icon="delayos-settings"))
+sys.exit(run_app("org.delayos.Settings", tr("설정"), "/usr/share/delayos/apps/settings/qml/main.qml", icon="delayos-settings"))

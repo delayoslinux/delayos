@@ -144,7 +144,7 @@ In a web page's `<head>`, include this.
 
 | Location | File used |
 |---|---|
-| Boot screen (Plymouth), login splash (ksplash), Windows switch screen | `/usr/share/plymouth/themes/delayos/logo.png` (264px = 2× of 132px, the symbol for dark backgrounds). The three dots below (`dot.png`) are unchanged. |
+| Boot screen (Plymouth), login splash (ksplash) | `/usr/share/plymouth/themes/delayos/logo.png` (264px = 2× of 132px, the symbol for dark backgrounds). The three dots below (`dot.png`) are unchanged. |
 | Top bar logo, the dock's start button | `logo/delayos.svg` (`org.delayos.shell` `Logo.qml`) |
 | Icon themes `delayos-logo`, `delayos`, `distributor-logo`, `start-here`, `start-here-kde`, `start-here-kde-plasma` | Copies of `logo/delayos.svg` |
 | Icon themes `delayos-logo-symbolic`, `start-here-symbolic` | Copies of `logo/delayos-symbolic.svg` |

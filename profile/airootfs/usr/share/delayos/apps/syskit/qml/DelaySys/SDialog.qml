@@ -9,8 +9,8 @@ Item {
     id: root
     property string title: ""
     property string text: ""
-    property string acceptText: "확인"
-    property string rejectText: "취소"
+    property string acceptText: qsTr("확인")
+    property string rejectText: qsTr("취소")
     property string acceptKind: "accent"
     property bool busy: false
     property int cardWidth: 400

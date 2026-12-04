@@ -1,3 +1,7 @@
 #!/bin/sh
-# DelayOS system info: fastfetch with the DelayOS logo and Korean labels.
-exec fastfetch -c /etc/xdg/fastfetch/config.jsonc "$@"
+# DelayOS system info: fastfetch with the DelayOS logo; labels in the UI language (Korean config in /etc/xdg,
+# English one next to the logo).
+. /usr/lib/delayos/delay-lang.sh
+cfg=/etc/xdg/fastfetch/config.jsonc
+[ "$DELAY_KO" = 1 ] || cfg=/usr/share/delayos/fastfetch/config.en.jsonc
+exec fastfetch -c "$cfg" "$@"

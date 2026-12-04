@@ -50,5 +50,5 @@ PlasmoidItem {
     }
 
     // built on first use; pre-built a few seconds after login when there is RAM to spare
-    LazyPopup { id: lazy; warm: true; sourceComponent: StartPanel {} }
+    LazyPopup { id: lazy; warm: true; sourceComponent: StartPanel { applet: root } }
 }

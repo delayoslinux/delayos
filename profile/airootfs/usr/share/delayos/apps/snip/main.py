@@ -13,6 +13,7 @@ import time
 
 sys.path.insert(0, "/usr/share/delayos/apps/common")
 from delayapp import run, lazy  # noqa: E402
+from i18n import tr  # noqa: E402
 
 json = lazy("json")                 # strokes and crop of a finished snip: not needed to put the overlay up
 subprocess = lazy("subprocess")     # "폴더 열기" only
@@ -84,12 +85,11 @@ class Backend(QObject):
     def _grab(self):
         self._n += 1
         path = os.path.join(RUN, "delay-snip-full-%d.png" % self._n)
-        self._out = path
         self._temps.append(path)
         p = QProcess(self)
         p.finished.connect(lambda code, st: self._grabbed(path, code))
         # spectacle missing, or stuck behind a prompt: the window is hidden for the capture, so it must come back
-        p.errorOccurred.connect(lambda e: e == QProcess.FailedToStart and self.captureFailed.emit("화면을 캡처하지 못했어요"))
+        p.errorOccurred.connect(lambda e: e == QProcess.FailedToStart and self.captureFailed.emit(tr("화면을 캡처하지 못했어요")))
         QTimer.singleShot(15000, lambda: p.state() != QProcess.NotRunning and p.kill())
         p.start("spectacle", ["-b", "-n", "-f", "-o", path])
         self._proc = p
@@ -101,7 +101,7 @@ class Backend(QObject):
         reader = QImageReader(path)
         size = reader.size() if reader.canRead() else None
         if size is None or not size.isValid():
-            self.captureFailed.emit("화면을 캡처하지 못했어요")
+            self.captureFailed.emit(tr("화면을 캡처하지 못했어요"))
             return
         self.captured.emit(QUrl.fromLocalFile(path).toString(), size.width(), size.height())
         self._grabbedOnce = True
@@ -264,11 +264,14 @@ class Backend(QObject):
         return True
 
     def _auto_path(self):
-        d = os.path.join(pictures_dir(), "Screenshots")
-        if os.path.basename(pictures_dir()) in ("사진", "그림"):
-            d = os.path.join(pictures_dir(), "스크린샷")
+        pd = pictures_dir()                               # (read once: user-dirs.dirs was parsed three times here)
+        d = os.path.join(pd, "Screenshots")
+        name = "Screenshot %Y-%m-%d %H%M%S"             # as delay-screenshot-full (Win+PrtScn): English name ...
+        if os.path.basename(pd) in ("사진", "그림"):
+            d = os.path.join(pd, "스크린샷")
+            name = "스크린샷 %Y-%m-%d %H%M%S"              # ... Korean inside the Korean folders
         os.makedirs(d, exist_ok=True)
-        base = time.strftime("스크린샷 %Y-%m-%d %H%M%S")
+        base = time.strftime(name)
         name, n = base + ".png", 1
         while os.path.exists(os.path.join(d, name)):      # two captures in the same second
             n += 1
@@ -290,7 +293,9 @@ class Backend(QObject):
     def screenshotsFolderLabel(self):
         pd = pictures_dir()
         base = os.path.basename(pd)
-        label = "사진" if base in ("Pictures", "사진", "그림") else base
+        # the shown name of the pictures folder, as in 파일 탐색기 (the same "|"-joined text: 5th name)
+        names = tr("내 파일|바탕 화면|문서|다운로드|사진|음악|동영상").split("|")
+        label = (names[4] if len(names) == 7 else "사진") if base in ("Pictures", "사진", "그림") else base
         sub = "스크린샷" if base in ("사진", "그림") else "Screenshots"     # the folder _auto_path() writes to
         return label + " › " + sub
 

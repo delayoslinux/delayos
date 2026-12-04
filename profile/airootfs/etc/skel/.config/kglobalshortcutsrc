@@ -1,17 +1,26 @@
-# DelayOS default global shortcuts (Windows-style, ui-spec 13).
+# DelayOS default global shortcuts: the Windows 11 keys (Win = Meta). Full list: docs/en/keyboard-shortcuts.md.
 # This file is the new user's ~/.config/kglobalshortcutsrc (from /etc/skel): kglobalacceld opens it
 # as a simple config and never reads /etc/xdg/kglobalshortcutsrc, so defaults cannot live there.
+# Existing users are moved to these keys once by /etc/xdg/plasma-workspace/env/delay-windowkeys.sh
+# (only keys still at the old DelayOS/KDE default are changed).
 # Plasma 6 format: launch shortcuts of apps live in [services][<desktop file>] as _launch=<keys>
 # (several keys are tab-separated, "none" = off); shortcuts of components (kwin, plasmashell)
 # are "active,default,label".
 #
 # Set elsewhere:
 #   Meta (tap)        Start            org.delayos.start provides org.kde.plasma.launchermenu
-#   Meta+Space/A/V/X  command bar / Control Center / clipboard / quick menu: widget shortcuts
-#                     written by the panel layout (layout-templates/org.delayos.panel.*)
-#   Meta+.            emoji panel      /usr/share/kglobalaccel/org.delayos.emoji-panel.desktop
+#   Meta+S/A/V/X      search (command bar) / Control Center / clipboard / quick link menu: widget
+#                     shortcuts written by the panel layout (layout-templates/org.delayos.panel.*)
+#   Meta+Q            search, second key       /usr/share/applications/delay-search.desktop
+#   Meta+R            run (command bar in command mode)  /usr/share/kglobalaccel/org.delayos.run.desktop
+#   Meta+N            notifications (Control Center)     /usr/share/kglobalaccel/org.delayos.notifications.desktop
+#   Meta+Print        full screenshot to 사진/Screenshots /usr/share/kglobalaccel/org.delayos.screenshot-full.desktop
+#   Meta+. / Meta+;   emoji panel      /usr/share/kglobalaccel/org.delayos.emoji-panel.desktop
 #   Meta+1..9         dock apps        /usr/share/applications/delay-dock-entry-N.desktop
+#   Meta+M, Meta+Shift+M, Meta+Home, Meta+Down, Meta+Ctrl+D, Meta+Ctrl+F4: KWin script delayos_windowkeys
 #   Meta+E, Meta+Shift+S, Print, Ctrl+Shift+Esc, Ctrl+Alt+T: X-KDE-Shortcuts of the DelayOS apps
+#   Meta+Space, Ctrl+Space  한/영 (with the 한/영 key and Right Alt): fcitx5 (~/.config/fcitx5/config)
+#   Meta+P            display mode (KDE's own kscreen OSD, its default)
 
 # ---- KDE apps give their keys to the DelayOS apps ----
 [services][org.kde.krunner.desktop]
@@ -20,10 +29,16 @@ _launch=Alt+F2\tSearch
 [services][org.kde.dolphin.desktop]
 _launch=none
 
+# Meta+Print is the Windows "save a full screenshot" key (org.delayos.screenshot-full), not Spectacle's window shot
 [services][org.kde.spectacle.desktop]
 _launch=none
+ActiveWindowScreenShot=none
 
 [services][org.kde.konsole.desktop]
+_launch=none
+
+# Meta+Esc closes the magnifier on Windows (KWin zoom below); Task Manager is Ctrl+Shift+Esc
+[services][org.kde.plasma-systemmonitor.desktop]
 _launch=none
 
 [services][org.kde.plasma.emojier.desktop]
@@ -36,10 +51,9 @@ _launch=Tools
 [services][org.delayos.Settings.desktop]
 _launch=Meta+I
 
-# Win+G is shared (the top bar uses it for Gaming mode, ui-spec 13 for the Android game controls):
-# /usr/local/bin/delay-game-key toggles the Android
-# game controls while Android (Waydroid) runs and Gaming mode otherwise. F12 = game controls
-# on/off (does nothing unless Android runs), Win+Shift+G = edit the game controls.
+# Win+G = 게임 모드 (Windows' Game Bar key): /usr/local/bin/delay-game-key toggles the Android
+# game controls while Android (Waydroid) runs and 게임 모드 (the Control Center switch) otherwise.
+# F12 = game controls on/off (does nothing unless Android runs), Win+Shift+G = edit the game controls.
 # The three launchers live in /usr/share/kglobalaccel/ (kglobalacceld skips NoDisplay entries).
 # Note: F12 is grabbed globally, so apps no longer see it (Steam screenshot key, browser dev tools);
 # set the second entry to "none" to give it back.
@@ -52,7 +66,7 @@ _launch=F12
 [services][org.delayos.gamecontrols-edit.desktop]
 _launch=Meta+Shift+G
 
-# Gaming mode alone (top-bar pill, start menu entry): no key of its own, Win+G above reaches it
+# 게임 모드 alone (Control Center switch, 설정 › 전원 및 배터리): no key of its own, Win+G above reaches it
 [services][delay-gamemode-toggle.desktop]
 _launch=none
 
@@ -60,9 +74,10 @@ _launch=none
 # Meta+V belongs to the DelayOS clipboard panel (org.delayos.clipboard)
 clipboard_action=none,Meta+Ctrl+X,Automatic Action Popup Menu
 show-on-mouse-pos=none,Meta+V,Show Clipboard Items at Mouse Position
-# Meta+A belongs to the DelayOS Control Center (org.delayos.controlcenter)
+# Meta+A belongs to the DelayOS Control Center (org.delayos.controlcenter), Meta+Q to search
 next activity=none,Meta+A,Walk through activities
 previous activity=none,Meta+Shift+A,Walk through activities (Reverse)
+manage activities=none,Meta+Q,Show Activity Switcher
 show system tray=none,none,Show System Tray
 # Meta+1..9 = dock apps by position (delay-dock-entry-N.desktop), not the stock task manager
 activate task manager entry 1=none,Meta+1,Activate Task Manager Entry 1
@@ -76,25 +91,44 @@ activate task manager entry 8=none,Meta+8,Activate Task Manager Entry 8
 activate task manager entry 9=none,Meta+9,Activate Task Manager Entry 9
 
 [kwin]
-# Win+Tab = Task View (KWin Overview); Alt+Tab keeps the window switcher
-Overview=Meta+Tab\tMeta+W,Meta+W,Toggle Overview
+# Win+Tab = Task View (KWin Overview); Alt+Tab keeps the window switcher. Meta+W (Widgets on Windows) is free.
+Overview=Meta+Tab,Meta+W,Toggle Overview
 Walk Through Windows=Alt+Tab,Alt+Tab\tMeta+Tab,Walk Through Windows
 Walk Through Windows (Reverse)=Alt+Shift+Tab,Alt+Shift+Tab\tMeta+Shift+Tab,Walk Through Windows (Reverse)
-# Meta+G belongs to Gaming mode / game controls (delay-game-key)
+# Meta+G belongs to 게임 모드 / game controls (delay-game-key)
 Grid View=none,Meta+G,Toggle Grid View
 Window Close=Alt+F4,Alt+F4,Close Window
 Window Maximize=Meta+Up,Meta+PgUp,Maximize Window
 Window Minimize=Meta+PgDown,Meta+PgDown,Minimize Window
 Window Quick Tile Left=Meta+Left,Meta+Left,Quick Tile Window to the Left
 Window Quick Tile Right=Meta+Right,Meta+Right,Quick Tile Window to the Right
-Window Fullscreen=F11,none,Make Window Fullscreen
-Window Above Other Windows=Meta+Ctrl+T,none,Keep Window Above Others
-Show Desktop=Meta+D,Meta+D,Peek at Desktop
-Switch to Next Desktop=Meta+Ctrl+Right,none,Switch to Next Desktop
-Switch to Previous Desktop=Meta+Ctrl+Left,none,Switch to Previous Desktop
 # Meta+Up/Down above replace the stock quick-tile keys
 Window Quick Tile Top=none,Meta+Up,Quick Tile Window to the Top
 Window Quick Tile Bottom=none,Meta+Down,Quick Tile Window to the Bottom
+# Win+Shift+Left/Right: window to the other monitor
+Window to Next Screen=Meta+Shift+Right,Meta+Shift+Right,Window to Next Screen
+Window to Previous Screen=Meta+Shift+Left,Meta+Shift+Left,Window to Previous Screen
+# F11 belongs to the apps (browser full screen, debugger step), as on Windows
+Window Fullscreen=none,none,Make Window Fullscreen
+Window Above Other Windows=Meta+Ctrl+T,none,Keep Window Above Others
+# Win+Z: KWin's tile layout editor is the closest thing to Snap layouts (Meta+T is the taskbar key on Windows)
+Edit Tiles=Meta+Z,Meta+T,Toggle Tiles Editor
+Show Desktop=Meta+D,Meta+D,Peek at Desktop
+Switch to Next Desktop=Meta+Ctrl+Right,none,Switch to Next Desktop
+Switch to Previous Desktop=Meta+Ctrl+Left,none,Switch to Previous Desktop
+Switch One Desktop to the Left=none,Meta+Ctrl+Left,Switch One Desktop to the Left
+Switch One Desktop to the Right=none,Meta+Ctrl+Right,Switch One Desktop to the Right
+# Ctrl+F1..F4 belong to the apps on Windows (Ctrl+F4 closes a tab or document)
+Switch to Desktop 1=none,Ctrl+F1,Switch to Desktop 1
+Switch to Desktop 2=none,Ctrl+F2,Switch to Desktop 2
+Switch to Desktop 3=none,Ctrl+F3,Switch to Desktop 3
+Switch to Desktop 4=none,Ctrl+F4,Switch to Desktop 4
+# Win+Plus / Win+Minus = magnifier (KWin zoom effect), Win+Esc closes it
+view_zoom_in=Meta++\tMeta+=,Meta++\tMeta+=,Zoom In
+view_zoom_out=Meta+-,Meta+-,Zoom Out
+view_actual_size=Meta+0\tMeta+Esc,Meta+0,Zoom to Actual Size
 
 [ksmserver]
 Lock Session=Meta+L\tScreensaver,Meta+L\tScreensaver,Lock Session
+# Ctrl+Alt+Del: the session screen (lock, sign out, restart, shut down)
+Log Out=Ctrl+Alt+Del,Ctrl+Alt+Del,Show Logout Screen

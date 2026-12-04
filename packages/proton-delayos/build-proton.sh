@@ -80,9 +80,9 @@ rm -rf "./$NAME" "./$NAME.tar.xz" ./redist   # the redist target moves redist/ t
 make -j"$jobs" redist 2>&1 | tee "$WORK/build-$FLAVOR.log" | grep -E --line-buffered '^(:: |make.*Error)|\] Error [0-9]' || true
 [[ -f $NAME/proton && -f $NAME/version ]] || die "the build did not produce redist/ (see $WORK/build-$FLAVOR.log; grep -n '] Error [0-9]')"
 
-rm -rf "$WORK/pkgroot"; mkdir -p "$WORK/pkgroot"
-cp -a "$NAME" "$WORK/pkgroot/$NAME"
-cat > "$WORK/pkgroot/$NAME/delayos-build.txt" <<INFO
+# the build note goes straight into the redist tree (the next run deletes ./$NAME before make anyway):
+# no copy of the multi-GB tree just to add one file
+cat > "$NAME/delayos-build.txt" <<INFO
 source=https://github.com/CachyOS/proton-cachyos
 tag=$TAG
 commit=$COMMIT
@@ -93,6 +93,5 @@ RUSTFLAGS=$RF
 built=$(date -u +%FT%TZ)
 INFO
 OUT="$WORK/$NAME-$VER-$FLAVOR.tar"
-tar -C "$WORK/pkgroot" -cf "$OUT" "$NAME"
-rm -rf "$WORK/pkgroot"
+tar -cf "$OUT" "$NAME"
 echo "==> $OUT"

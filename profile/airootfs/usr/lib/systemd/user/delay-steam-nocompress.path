@@ -5,6 +5,9 @@ Description=DelayOS: watch the Steam library list
 ConditionPathExists=|/usr/bin/steam
 ConditionPathExists=|/var/lib/flatpak/app/com.valvesoftware.Steam
 ConditionPathExists=|%h/.local/share/flatpak/app/com.valvesoftware.Steam
+# not in the login screen's own session (user sddm, home /var/lib/sddm): nobody runs Steam there, but its
+# default.target pulled this in too (three inotify watches before every login), round 17
+ConditionUser=!sddm
 
 [Path]
 PathChanged=%h/.local/share/Steam/steamapps/libraryfolders.vdf

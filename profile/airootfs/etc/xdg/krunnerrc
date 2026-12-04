@@ -7,8 +7,8 @@ historyBehavior=CompletionSuggestion
 # Quick answers: maths, units, currency, web; ">cmd" runs in a terminal
 calculatorEnabled=true
 unitconverterEnabled=true
-webshortcutsEnabled=true
-shellEnabled=true
+krunner_webshortcutsEnabled=true
+krunner_shellEnabled=true
 # file-content indexing is off (baloofilerc), so this runner only failed a D-Bus call on every keystroke
 baloosearchEnabled=false
 # Kate/Konsole sessions and KDE help: hidden behind the DelayOS apps, never useful in Start / the command bar
@@ -21,6 +21,6 @@ browserhistoryEnabled=false
 browsertabsEnabled=false
 # global shortcuts ("Toggle Touchpad - 터치패드" for a "z"): noise between the apps of every short query
 krunner_keysEnabled=false
-
-[Runners][webshortcuts]
-DefaultWebShortcut=duckduckgo
+# Plugin ids are those of KF6 (krunner_shell, krunner_webshortcuts; "shellEnabled"/"webshortcutsEnabled" were
+# read by nobody). The web-search engine is not set here: the runner reads kuriikwsfilterrc [General]
+# DefaultWebShortcut, whose default is duckduckgo.

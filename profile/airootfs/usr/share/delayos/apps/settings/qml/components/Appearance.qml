@@ -6,7 +6,6 @@ QtObject {
     id: ap
     property var st: ({ mode: "dark", accent: Theme.accent.toString(), accentName: "블루", layout: "taskbar", autohide: false, wallpaper: "" })
     property var walls: []
-    property bool loaded: false
     readonly property var cur: {
         for (var i = 0; i < walls.length; i++) if (walls[i].id === st.wallpaper || walls[i].day === st.wallpaper || walls[i].night === st.wallpaper) return walls[i]
         // "내 사진 사용": a picture of the person's own is in no list. It was shown as the first DelayOS wallpaper
@@ -17,12 +16,18 @@ QtObject {
         if (w.charAt(0) === "/" && /\.(png|jpe?g|webp|svg|bmp|gif|avif|jxl)$/i.test(w)) return { id: w, name: w.substring(w.lastIndexOf("/") + 1), day: w, night: w, own: true }
         return walls.length ? walls[0] : null
     }
-    readonly property string modeLabel: ({ light: "라이트", dark: "다크", auto: "자동(일몰)" })[st.mode] || "다크"
+    readonly property string modeLabel: ({ light: qsTr("라이트"), dark: qsTr("다크"), auto: qsTr("자동(일몰)") })[st.mode] || qsTr("다크")
     function thumb(w, dark) { return w ? (dark ? w.night : w.day) : "" }
-    function load(cb) {
-        win.call("sb.appearance.state", [], function(r) {
-            if (r && !r.error) ap.st = r
-            win.call("sb.appearance.wallpapers", [], function(w) { if (Array.isArray(w)) ap.walls = w; ap.loaded = true; if (cb) cb() })
-        })
+    // both backend calls at once (they were one after the other: the page waited for the sum); the answers are
+    // applied together, so `cur` never shows the first wallpaper of the list before the state has arrived
+    function load() {
+        var got = { n: 0, st: null, walls: null }
+        function done() {
+            if (++got.n < 2) return
+            if (got.st) ap.st = got.st
+            if (got.walls) ap.walls = got.walls
+        }
+        win.call("sb.appearance.state", [], function(r) { if (r && !r.error) got.st = r; done() })
+        win.call("sb.appearance.wallpapers", [], function(w) { if (Array.isArray(w)) got.walls = w; done() })
     }
 }

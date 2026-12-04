@@ -3,8 +3,8 @@
     "KPlugin": {
         "Authors": [ { "Name": "DelayOS" } ],
         "Category": "Application Launchers",
-        "Description": "DelayOS command bar (Super+Space)",
-        "Description[ko]": "DelayOS 명령 표시줄 (Super+Space)",
+        "Description": "DelayOS command bar (Win+S)",
+        "Description[ko]": "DelayOS 명령 표시줄 (Win+S)",
         "Icon": "system-search",
         "Id": "org.delayos.commandbar",
         "License": "GPL-2.0-or-later",

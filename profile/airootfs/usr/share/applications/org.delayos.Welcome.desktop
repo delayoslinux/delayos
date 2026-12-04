@@ -12,4 +12,5 @@ Terminal=false
 StartupNotify=true
 StartupWMClass=org.delayos.Welcome
 Categories=System;Settings;Qt;
-Keywords=welcome;first;setup;시작;환영;설정;
+Keywords=welcome;first;setup;
+Keywords[ko]=welcome;first;setup;시작;환영;설정;

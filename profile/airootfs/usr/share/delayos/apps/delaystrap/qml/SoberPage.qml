@@ -50,7 +50,7 @@ Page {
                 Layout.fillWidth: true; Layout.preferredHeight: 92; radius: Theme.rMd
                 color: pma.containsMouse ? Theme.cardHover : Theme.card
                 border.width: pg.preset === modelData.id ? 1.5 : (Theme.dark ? 0 : 1)
-                border.color: pg.preset === modelData.id ? Theme.accent : "#E6E7EB"
+                border.color: pg.preset === modelData.id ? Theme.accent : "#E9E9EC"
                 ColumnLayout {
                     x: 14; y: 12; width: parent.width - 28; spacing: 4
                     RowLayout { spacing: 6
@@ -69,7 +69,7 @@ Page {
     SRow { icon: "g:sun"; title: qsTr("그래픽 최적화"); subtitle: qsTr("성능 = 프레임 우선, 품질 = 화질 우선")
         SDropdown { model: [qsTr("성능"), qsTr("균형"), qsTr("품질")]; currentIndex: ["performance", "balanced", "quality"].indexOf(pg.c.graphics_optimization_mode || "balanced")
                     onActivated: function(i) { pg.setKey("graphics_optimization_mode", ["performance", "balanced", "quality"][i]) } } }
-    SRow { icon: "g:gamepad"; title: "GameMode"; subtitle: qsTr("게임 중 DelayOS 게이밍 모드: 성능 전원, 게임용 스케줄러, X3D V-Cache 코어 우선")
+    SRow { icon: "g:gamepad"; title: "GameMode"; subtitle: qsTr("게임 중 DelayOS 게임 모드: 성능 전원, 게임용 스케줄러, X3D V-Cache 코어 우선")
         SToggle { checked: !!pg.c.enable_gamemode; onToggled: function(on) { pg.setKey("enable_gamemode", on) } } }
     SRow { icon: "g:monitor"; title: "HiDPI"; subtitle: qsTr("고해상도 화면에서 선명하게(Wayland 전용)")
         SToggle { checked: !!pg.c.enable_hidpi; onToggled: function(on) { pg.setKey("enable_hidpi", on) } } }

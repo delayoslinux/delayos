@@ -36,6 +36,20 @@
     <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/delayos/delay-sys-helper</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">remove</annotate>
   </action>
+  <action id="org.delayos.syshelper.set-lang">
+    <description>Change the system language</description>
+    <description xml:lang="ko">시스템 언어 변경</description>
+    <message>Authentication is required to change the system language</message>
+    <message xml:lang="ko">시스템 언어를 바꾸려면 인증이 필요합니다</message>
+    <icon_name>preferences-desktop-locale</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/delayos/delay-sys-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">set-lang</annotate>
+  </action>
   <action id="org.delayos.syshelper.edition-full">
     <description>Reinstall the recommended setup</description>
     <description xml:lang="ko">추천 구성 다시 설치</description>
@@ -287,6 +301,34 @@
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/delayos/delay-sys-helper</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">tools-service</annotate>
+  </action>
+  <action id="org.delayos.syshelper.cpu-scheduler">
+    <description>Change the CPU scheduler</description>
+    <description xml:lang="ko">CPU 스케줄러 변경</description>
+    <message>Authentication is required to change the CPU scheduler</message>
+    <message xml:lang="ko">CPU 스케줄러를 바꾸려면 인증이 필요합니다</message>
+    <icon_name>preferences-system</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/delayos/delay-sys-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">cpu-scheduler</annotate>
+  </action>
+  <action id="org.delayos.syshelper.mitigations">
+    <description>Change the CPU security protections</description>
+    <description xml:lang="ko">CPU 보안 보호 변경</description>
+    <message>Authentication is required to change the CPU security protections</message>
+    <message xml:lang="ko">CPU 보안 보호를 바꾸려면 인증이 필요합니다</message>
+    <icon_name>security-medium</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/delayos/delay-sys-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">mitigations</annotate>
   </action>
   <action id="org.delayos.syshelper.tools-dns">
     <description>Change the DNS server</description>

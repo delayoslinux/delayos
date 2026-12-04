@@ -25,7 +25,7 @@ PopupWindow {
     readonly property color tile: Theme.glassTile
     readonly property color onFill: Theme.accent
     readonly property color onGlyph: Theme.textOnAccent     // (was a fixed dark brown, left from an earlier orange accent: 4.1:1 on the blue)
-    readonly property color offFill: Theme.dark ? Qt.rgba(1, 1, 1, 0.14) : "#D9DCE1"
+    readonly property color offFill: Theme.dark ? Qt.rgba(1, 1, 1, 0.14) : "#D7D7DC"
 
     onAboutToShow: {
         soundList.expanded = false; pending = ""
@@ -93,28 +93,39 @@ PopupWindow {
             a.powered = enable
     }
 
-    // ------------------------------------------------------------ performance mode (delay-perfmode)
-    // 일반 / 게이밍 / 절전 / 최소. 게이밍 is the same state as the top-bar pill (Meta+G, delay-gamemode).
+    // ------------------------------------------------------------ power mode (delay-perfmode)
+    // 최고 성능 / 균형 / 절전 (round 17). 게임 모드 is its own switch on the same tile (Win+G, delay-gamemode).
     // A click asks first (the confirmation card lists what changes); 전환 sets Theme.perfMode in the same frame
     // (chip, opaque glass) and the script does the rest in the background.
-    readonly property string mode: Theme.perfMode
+    readonly property string mode: PerfModes.canon(Theme.perfMode)
+    property bool gameOn: false
     property string pending: ""          // the mode the confirmation card asks about ("" = no card)
     property int perfSeq: 0
     // the executable engine runs a source only once while it is connected: make every call unique
-    function perfRefresh() { runner.exec("/usr/local/bin/delay-perfmode get #" + (++perfSeq)) }
+    function perfRefresh() { runner.exec("/usr/local/bin/delay-perfmode get #" + (++perfSeq)); gameRefresh() }
+    function gameRefresh() { runner.exec("/usr/local/bin/delay-gamemode status #" + (++perfSeq)) }
+    function toggleGame() {
+        gameOn = !gameOn                 // the tile at once; the status read after the switch corrects it
+        runner.exec("/usr/local/bin/delay-gamemode " + (gameOn ? "on" : "off") + "; /usr/local/bin/delay-gamemode status #" + (++perfSeq))
+    }
     function askMode(m) { pending = (m === mode) ? "" : m }
     function setMode(m) {
         pending = ""
-        if (m === Theme.perfMode) return
+        if (m === mode) return
         Theme.perfMode = m
         runner.exec("/usr/local/bin/delay-perfmode set " + m + " #" + (++perfSeq))
     }
     Connections {
         target: runner
         function onFinished(cmd, code, out) {
+            if (cmd.indexOf("delay-gamemode status") >= 0) {
+                const l = out.trim().split("\n")
+                cc.gameOn = l[l.length - 1] === "on"
+                return
+            }
             if (cmd.indexOf("delay-perfmode get") < 0) return
-            const m = out.trim().split("\n")[0]
-            if (/^(normal|gaming|saver|minimal)$/.test(m) && Theme.perfMode !== m) Theme.perfMode = m
+            const m = PerfModes.canon(out.trim().split("\n")[0])
+            if (Theme.perfMode !== m) Theme.perfMode = m
         }
     }
 
@@ -335,20 +346,20 @@ PopupWindow {
             width: 300
             height: 28
             radius: 14
-            color: Theme.dark ? Qt.rgba(1, 1, 1, 0.10) : "#C9CDD3"
+            color: Theme.dark ? Qt.rgba(1, 1, 1, 0.10) : "#C6C6CC"
             Rectangle {
                 id: fill
                 height: parent.height
                 radius: 14
                 width: Math.max(28, Math.round(sc.shown * parent.width))
-                color: "#ECEBEE"
+                color: "#E4E4E8"
             }
             Glyph {
                 x: 7
                 anchors.verticalCenter: parent.verticalCenter
                 name: sc.glyph
                 size: 14
-                color: "#3A3D45"
+                color: "#3C3C41"
             }
             // value bubble over the end of the fill while the pointer is down: on and off at once (no fade or spring
             // while dragging), follows the pointer with x only
@@ -360,7 +371,7 @@ PopupWindow {
                 radius: height / 2
                 y: -height - 6
                 x: Math.max(-6, Math.min(track.width - width + 6, endX - width / 2))
-                color: Theme.dark ? "#ECEBEE" : "#1E2129"
+                color: Theme.dark ? "#E4E4E8" : "#2D2D31"
                 visible: trackMouse.pressed
                 Text {
                     id: bubbleText
@@ -369,7 +380,7 @@ PopupWindow {
                     font.family: Theme.font
                     font.pixelSize: 12
                     font.weight: Font.DemiBold
-                    color: Theme.dark ? "#14161C" : "#F2F3F5"
+                    color: Theme.dark ? "#14161C" : "#F7F7F8"
                 }
             }
             MouseArea {
@@ -442,11 +453,11 @@ PopupWindow {
                         // Wi-Fi where there is an adapter, so the status line says what a click changed
                         // ("연결됨 · Wi-Fi 끔"); before, the click switched Wi-Fi with nothing on screen moving.
                         // Without a Wi-Fi adapter the circle does nothing and the text opens the settings.
-                        title: cc.wired ? "이더넷" : "Wi-Fi"
-                        status: cc.wired ? (cc.wifiHw ? (cc.wifiOn ? "연결됨 · Wi-Fi 켬" : "연결됨 · Wi-Fi 끔") : "연결됨")
-                              : !cc.wifiHw ? "사용할 수 없음"
-                              : !cc.wifiOn ? "끔"
-                              : (net.kind === "wifi" ? net.name : "연결 안 됨")
+                        title: cc.wired ? Tr.t("이더넷") : "Wi-Fi"
+                        status: cc.wired ? (cc.wifiHw ? (cc.wifiOn ? Tr.t("연결됨 · Wi-Fi 켬") : Tr.t("연결됨 · Wi-Fi 끔")) : Tr.t("연결됨"))
+                              : !cc.wifiHw ? Tr.t("사용할 수 없음")
+                              : !cc.wifiOn ? Tr.t("끔")
+                              : (net.kind === "wifi" ? net.name : Tr.t("연결 안 됨"))
                         glyph: cc.wired ? "ethernet" : (cc.wifiOn ? "wifi" : "wifi-off")
                         on: cc.wifiOn || cc.wired
                         enabledState: cc.wifiHw
@@ -457,7 +468,7 @@ PopupWindow {
                         x: 11; y: 89
                         width: 135
                         title: "Bluetooth"
-                        status: !cc.btAvailable ? "사용할 수 없음" : (cc.btOn ? "켬" : "끔")
+                        status: !cc.btAvailable ? Tr.t("사용할 수 없음") : (cc.btOn ? Tr.t("켬") : Tr.t("끔"))
                         glyph: cc.btAvailable && cc.btOn ? "bluetooth" : "bluetooth-off"
                         on: cc.btAvailable && cc.btOn
                         enabledState: cc.btAvailable
@@ -472,8 +483,8 @@ PopupWindow {
                     ToggleRow {
                         x: 11; anchors.verticalCenter: parent.verticalCenter
                         width: 135
-                        title: "다크 모드"
-                        status: cc.darkOn ? "켬" : "끔"
+                        title: Tr.t("다크 모드")
+                        status: cc.darkOn ? Tr.t("켬") : Tr.t("끔")
                         glyph: "contrast"
                         on: cc.darkOn
                         onToggled: cc.run("delay-darkmode toggle")
@@ -488,8 +499,8 @@ PopupWindow {
                     ToggleRow {
                         x: 11; anchors.verticalCenter: parent.verticalCenter
                         width: 135
-                        title: "집중 모드"
-                        status: cc.dndOn ? "방해 금지" : "끔"
+                        title: Tr.t("집중 모드")
+                        status: cc.dndOn ? Tr.t("방해 금지") : Tr.t("끔")
                         glyph: cc.dndOn ? "bell-filled" : "bell"
                         on: cc.dndOn
                         onToggled: cc.toggleDnd()
@@ -498,15 +509,15 @@ PopupWindow {
                 }
             }
 
-            // 1b. performance mode chip: 일반 / 게이밍 / 절전 / 최소 (게이밍 = the top-bar pill, Meta+G)
+            // 1b. power mode chip (최고 성능 / 균형 / 절전) and the 게임 모드 switch under it
             Tile {
                 id: modeTile
                 width: 322
-                height: 84
+                height: 126
                 transform: Translate { y: cc.revealLift(1) }
                 Text {
                     x: 12; y: 11
-                    text: "성능 모드"
+                    text: Tr.t("전원 모드")
                     font.family: Theme.font
                     font.pixelSize: 13
                     font.weight: Font.DemiBold
@@ -525,7 +536,7 @@ PopupWindow {
                     id: chips
                     x: 8; y: 38
                     width: 306; height: 36
-                    readonly property real segW: width / 4
+                    readonly property real segW: width / PerfModes.modes.length
                     Rectangle { anchors.fill: parent; radius: height / 2; color: Theme.dark ? Qt.rgba(1, 1, 1, 0.06) : Qt.rgba(0, 0, 0, 0.05) }
                     // the selection is one pill that slides to the mode (translation only, spring-like ease-out)
                     Rectangle {
@@ -575,13 +586,24 @@ PopupWindow {
                         }
                     }
                 }
+                // 게임 모드: its own switch (was the "게이밍" pill in the taskbar before round 17)
+                ToggleRow {
+                    x: 11; y: 84
+                    width: 300
+                    title: Tr.t("게임 모드")
+                    status: cc.gameOn ? Tr.t("켬 · Win+G") : Tr.t("끔 · Win+G")
+                    glyph: "gamepad"
+                    on: cc.gameOn
+                    onToggled: cc.toggleGame()
+                    onDetails: cc.launchAndClose("delay-settings power")
+                }
             }
 
             // 2. display (only with a controllable backlight)
             SliderCard {
                 transform: Translate { y: cc.revealLift(2) }
                 visible: cc.display !== null
-                title: "디스플레이"
+                title: Tr.t("디스플레이")
                 glyph: "sun"
                 value: cc.display ? cc.display.brightness / Math.max(1, cc.display.maxBrightness) : 0
                 valueText: Math.round(value * 100) + "%"
@@ -593,10 +615,10 @@ PopupWindow {
                 id: soundCard
                 transform: Translate { y: cc.revealLift(3) }
                 visible: cc.sink !== null
-                title: "소리"
+                title: Tr.t("소리")
                 glyph: !cc.sink || cc.sink.muted || value === 0 ? "volume-x" : "volume"
                 value: cc.sink ? Math.min(1, cc.sink.volume / cc.normalVolume) : 0
-                valueText: !cc.sink ? "" : (cc.sink.muted ? "음소거" : Math.round(cc.sink.volume / cc.normalVolume * 100) + "%")
+                valueText: !cc.sink ? "" : (cc.sink.muted ? Tr.t("음소거") : Math.round(cc.sink.volume / cc.normalVolume * 100) + "%")
                 onMoved: v => {
                     if (!cc.sink) return
                     cc.sink.volume = Math.round(v * cc.normalVolume)
@@ -659,13 +681,13 @@ PopupWindow {
             Row {
                 spacing: 11
                 transform: Translate { y: cc.revealLift(4) }
-                SquareButton { glyph: "scan"; label: "캡처"; onClicked: { AppLaunch.launch("snip"); cc.close() } }
-                SquareButton { glyph: "settings"; label: "설정"; onClicked: { AppLaunch.launch("settings"); cc.close() } }
-                SquareButton { glyph: "lock"; label: "잠금"; onClicked: cc.runAndClose("loginctl lock-session") }
+                SquareButton { glyph: "scan"; label: Tr.t("캡처"); onClicked: { AppLaunch.launch("snip"); cc.close() } }
+                SquareButton { glyph: "settings"; label: Tr.t("설정"); onClicked: { AppLaunch.launch("settings"); cc.close() } }
+                SquareButton { glyph: "lock"; label: Tr.t("잠금"); onClicked: cc.runAndClose("loginctl lock-session") }
                 SquareButton {
                     id: powerButton
                     glyph: "power"
-                    label: "전원"
+                    label: Tr.t("전원")
                     onClicked: {
                         const p = powerButton.mapToItem(null, powerButton.width, powerButton.height)
                         powerMenu.openAt(cc.x + p.x, cc.y + p.y + 6, false)
@@ -681,7 +703,7 @@ PopupWindow {
                 Text {
                     x: 12
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "데스크톱"
+                    text: Tr.t("데스크톱")
                     font.family: Theme.font
                     font.pixelSize: 13
                     font.weight: Font.DemiBold
@@ -735,7 +757,7 @@ PopupWindow {
                             anchors.fill: parent
                             hoverEnabled: true
                             onClicked: cc.run("qdbus6 org.kde.KWin /VirtualDesktopManager org.kde.KWin.VirtualDesktopManager.createDesktop "
-                                              + vdi.numberOfDesktops + " " + runner.q("데스크톱 " + (vdi.numberOfDesktops + 1)))
+                                              + vdi.numberOfDesktops + " " + runner.q(Tr.t("데스크톱 %1").replace("%1", vdi.numberOfDesktops + 1)))
                         }
                     }
                 }
@@ -759,7 +781,7 @@ PopupWindow {
                 Text {
                     x: 36
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "배터리"
+                    text: Tr.t("배터리")
                     font.family: Theme.font
                     font.pixelSize: 13
                     font.weight: Font.DemiBold
@@ -770,7 +792,7 @@ PopupWindow {
                     anchors.rightMargin: 12
                     anchors.verticalCenter: parent.verticalCenter
                     readonly property string st: parent.b["State"] || ""
-                    text: (parent.b["Percent"] || 0) + "%  ·  " + (st === "Charging" ? "충전 중" : st === "FullyCharged" ? "완전히 충전됨" : st === "NoCharge" ? "충전 안 함" : "배터리 사용 중")
+                    text: (parent.b["Percent"] || 0) + "%  ·  " + (st === "Charging" ? Tr.t("충전 중") : st === "FullyCharged" ? Tr.t("완전히 충전됨") : st === "NoCharge" ? Tr.t("충전 안 함") : Tr.t("배터리 사용 중"))
                     font.family: Theme.font
                     font.pixelSize: 12
                     color: Theme.text2
@@ -862,14 +884,14 @@ PopupWindow {
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 2
                         Text {
-                            text: confirm.info.name + " 모드로 바꿀까요?"
+                            text: Tr.t("%1 모드로 바꿀까요?").replace("%1", confirm.info.name)
                             font.family: Theme.font
                             font.pixelSize: 15
                             font.weight: Font.DemiBold
                             color: Theme.text1
                         }
                         Text {
-                            text: "바로 적용돼요 · 언제든 되돌릴 수 있어요"
+                            text: Tr.t("바로 적용돼요 · 언제든 되돌릴 수 있어요")
                             font.family: Theme.font
                             font.pixelSize: 11
                             color: Theme.text2
@@ -902,8 +924,8 @@ PopupWindow {
                 Row {
                     anchors.right: parent.right
                     spacing: 8
-                    PillButton { text: "취소"; onClicked: cc.pending = "" }
-                    PillButton { text: "전환"; accent: true; onClicked: cc.setMode(confirm.shownMode) }
+                    PillButton { text: Tr.t("취소"); onClicked: cc.pending = "" }
+                    PillButton { text: Tr.t("전환"); accent: true; onClicked: cc.setMode(confirm.shownMode) }
                 }
             }
         }

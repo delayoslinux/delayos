@@ -92,7 +92,7 @@ Item {
         x: knob.x + (root.k - width) / 2
         y: knob.y - height - 6
         z: 2
-        color: Theme.dark ? "#ECEBEE" : "#1E2129"
+        color: Theme.dark ? "#E4E4E8" : "#2D2D31"
         visible: ma.pressed               // on and off at once: nothing animates while dragging
         SText {
             id: bubbleText
@@ -101,7 +101,7 @@ Item {
                 : (Math.abs(root.to - root.from) >= 10 ? String(Math.round(root.shown)) : Math.round(root.pos * 100) + "%")
             font.pixelSize: 12
             font.weight: Font.DemiBold
-            color: Theme.dark ? "#14161C" : "#F2F3F5"
+            color: Theme.dark ? "#14161C" : "#F7F7F8"
         }
     }
     MouseArea {

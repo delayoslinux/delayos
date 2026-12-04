@@ -2,8 +2,8 @@
 Type=Application
 Name=Task View
 Name[ko]=작업 보기
-Comment=See all windows and desktops (Super+Tab)
+Comment=See all windows and desktops (Win+Tab)
 Exec=sh -c "qdbus6 org.kde.kglobalaccel /component/kwin org.kde.kglobalaccel.Component.invokeShortcut Overview"
-Icon=preferences-system-windows-effect-overview
+Icon=delayos-sym-task-view
 Categories=Utility;
 StartupNotify=false

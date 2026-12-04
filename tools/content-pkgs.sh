@@ -79,14 +79,19 @@ load_modes() {
   source "$PROFILEDEF" >/dev/null 2>&1 || die "cannot read $PROFILEDEF"
 }
 
+# sets MODE (no subshell, no child process: called once per file, ~1800 files)
 mode_of() { # $1 = path relative to airootfs
-  local p="/$1" m="${file_permissions["/$1"]:-}"
-  if [[ -n $m ]]; then echo "${m##*:}"; return; fi
-  case "$p" in
-    /usr/bin/*|/usr/local/bin/*) echo 755 ;;
-    /etc/sudoers.d/*) echo 440 ;;
-    /etc/grub.d/*) echo 755 ;;
-    *) if [[ -x $TREE/$1 && ! -d $TREE/$1 ]] && head -c2 "$TREE/$1" 2>/dev/null | grep -q '^#!'; then echo 755; else echo 644; fi ;;
+  local m="${file_permissions["/$1"]:-}" sb=
+  if [[ -n $m ]]; then MODE="${m##*:}"; return; fi
+  case "/$1" in
+    /usr/bin/*|/usr/local/bin/*) MODE=755 ;;
+    /etc/sudoers.d/*) MODE=440 ;;
+    /etc/grub.d/*) MODE=755 ;;
+    *) MODE=644
+       if [[ -x $TREE/$1 && ! -d $TREE/$1 ]]; then
+         IFS= read -r -n2 sb < "$TREE/$1" 2>/dev/null || true
+         [[ $sb == '#!' ]] && MODE=755
+       fi ;;
   esac
 }
 
@@ -122,12 +127,18 @@ cmd_check() {
 }
 
 cmd_hash() { # stable over checkouts: path, mode and content of every file + the packaging files
-  local p=$1 f
+  local p=$1 f i=0 MODE line
+  local -a files sums
   load_modes
+  mapfile -t files < <(pkg_files "$p")
+  # one sha256sum for all files (it prints them in argument order; a leading "\" marks an escaped name)
+  (( ${#files[@]} )) && mapfile -t sums < <(cd "$TREE" && sha256sum -- "${files[@]}")
   {
-    while IFS= read -r f; do
-      printf '%s %s %s\n' "$f" "$(mode_of "$f")" "$(sha256sum < "$TREE/$f" | cut -d' ' -f1)"
-    done < <(pkg_files "$p")
+    for f in "${files[@]}"; do
+      line=${sums[i]#\\}; i=$((i + 1))
+      mode_of "$f"
+      printf '%s %s %s\n' "$f" "$MODE" "${line:0:64}"
+    done
     for f in "$PKGS/$p"/*; do
       case "$f" in *.pkg.tar.zst|*.sig|*.log) continue ;; esac
       [[ -f $f ]] && printf '%s %s\n' "$(basename "$f")" "$(tr -d '\r' < "$f" | sha256sum | cut -d' ' -f1)"
@@ -136,15 +147,18 @@ cmd_hash() { # stable over checkouts: path, mode and content of every file + the
 }
 
 cmd_install() {
-  local p=$1 dest=$2 f n=0
+  local p=$1 dest=$2 f n=0 MODE d lastdir=
   [[ -d $dest ]] || die "no such directory: $dest"
   load_modes
   while IFS= read -r f; do
-    install -d "$dest/$(dirname "$f")"
+    # the list is sorted: one install -d per directory, not per file
+    d=.; [[ $f == */* ]] && d=${f%/*}
+    [[ $d == "$lastdir" ]] || { install -d "$dest/$d"; lastdir=$d; }
     if [[ -L $TREE/$f ]]; then
       cp -P "$TREE/$f" "$dest/$f"
     else
-      install -m "$(mode_of "$f")" "$TREE/$f" "$dest/$f"
+      mode_of "$f"
+      install -m "$MODE" "$TREE/$f" "$dest/$f"
     fi
     n=$((n + 1))
   done < <(pkg_files "$p")

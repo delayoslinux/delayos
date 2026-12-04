@@ -1,14 +1,20 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # delay-open: double-click any app file and it just runs.
-#   .exe/.msi/.bat  -> Windows Engine (WinBoat VM if set up, else Wine/Proton prefix)
+#   .exe/.msi/.bat  -> Delay Engine (Proton/Wine prefix; a WinBoat VM someone set up by hand earlier is still
+#                      used for non-installers, but the Store no longer offers WinBoat)
 #   .apk            -> Android layer (Waydroid, on demand: delay-android-app install)
 #   .deb/.rpm       -> Debian/Fedora container (distrobox), exported to the Start menu (delay-linuxapp install-file)
 #   .dmg/.pkg/.app  -> "Mac 앱" (delay-macapps: Linux / Windows / web version; Mac apps do not run on Linux)
 #   .AppImage       -> run directly
 set -u
-f="${1:?usage: delay-open FILE}"
+f="${1:?usage: delay-open FILE [ARGS...]}"; shift   # ARGS: passed to a Windows program (e.g. an installer's /S)
 name=${f%/}; name=${name##*/}      # basename without a process (0.7 ms of every double-click)
 note() { notify-send -a "$1" -i "$2" "$3" "${4:-}" 2>/dev/null; }
+. /usr/lib/delayos/delay-lang.sh
+# nt APP ICON KO-TITLE EN-TITLE [KO-BODY EN-BODY]: note in the UI language (English by default)
+nt() { if [[ $DELAY_KO == 1 ]]; then note "$1" "$2" "$3" "${5:-}"; else note "$1" "$2" "$4" "${6:-}"; fi; }
+lt "딜레이엔진" "Delay Engine"; DE=$LT
+lt "Linux 앱" "Linux apps"; LA=$LT
 # the PySide6 helper (delay-winengine) shows its own dialog/toast; route double-clicks through it
 ui() { [[ "${DELAY_ENGINE_UI:-0}" == 1 ]]; }
 if ! ui && command -v delay-winengine >/dev/null; then
@@ -18,8 +24,8 @@ fi
 case "${f,,}" in
   *.exe|*.msi|*.bat|*.lnk)
     if command -v winboat >/dev/null && [[ -f "$HOME/.winboat/docker-compose.yml" ]] \
-       && [[ "${DELAY_WINE:-0}" != 1 ]] && ! grep -qi -E 'setup|install|game' <<<"$name"; then
-      ui || note "Windows Engine" computer "$name 여는 중..." "Windows Engine에서 실행합니다"
+       && [[ "${DELAY_WINE:-0}" != 1 ]] && ! [[ ${name,,} =~ setup|install|game ]]; then
+      ui || nt "$DE" computer "$name 여는 중..." "Opening $name..." "딜레이엔진에서 실행합니다" "Running in Delay Engine"
       exec winboat --open "$f"
     fi
     prefix="$HOME/.local/share/delay/windows"
@@ -42,20 +48,147 @@ case "${f,,}" in
       while [[ ! -d $dir && $dir == */* ]]; do dir=${dir%/*}; done
       avail=$(df -k --output=avail "${dir:-/}" 2>/dev/null | tail -n1)
       [[ $avail =~ ^[0-9]+$ ]] && (( avail < 1200000 )) || return 0
-      note "Windows Engine" dialog-error "저장 공간이 부족합니다" "Windows 프로그램을 처음 준비하려면 약 1.2GB의 빈 공간이 필요합니다. 파일을 정리한 뒤 다시 열어 주세요."
+      nt "$DE" dialog-error "저장 공간이 부족합니다" "Not enough storage space" "Windows 프로그램을 처음 준비하려면 약 1.2GB의 빈 공간이 필요합니다. 파일을 정리한 뒤 다시 열어 주세요." "Setting up Windows programs for the first time needs about 1.2 GB of free space. Free up some space and open the file again."
       echo "delay-open: not enough free space for a Windows prefix in $1" >&2
       exit 28
     }
     pfx_repair "$prefix"; pfx_room "$prefix"
     mkdir -p "$prefix"
-    ui || note "Windows Engine" wine "$name 여는 중..." "처음 한 번은 시간이 걸릴 수 있습니다."
+    ui || nt "$DE" wine "$name 여는 중..." "Opening $name..." "처음 한 번은 시간이 걸릴 수 있습니다." "The first start can take a while."
     export WINEPREFIX="$prefix" WINEDEBUG=-all WINEFSYNC=1 DXVK_LOG_LEVEL=none
+    # No Vulkan device (a VM such as VMware or VirtualBox, a GPU too old for Vulkan): DXVK cannot start and
+    # every Direct3D 9/10/11 program stopped at "CreateDevice failed" (round 17, VMware: D3D9/D3D11 test
+    # programs failed, with WineD3D 3625/3419 fps). Then Direct3D goes through OpenGL (WineD3D) instead.
+    # Asked once per boot (vulkaninfo) and kept in the runtime folder; an explicit PROTON_USE_WINED3D wins.
+    novk=0
+    vkc=${XDG_RUNTIME_DIR:-/tmp}/delay-vulkan
+    if [[ ! -s $vkc ]]; then
+      if ! command -v vulkaninfo >/dev/null || vulkaninfo --summary 2>/dev/null | grep -q 'deviceName'; then
+        echo yes > "$vkc"
+      else
+        echo no > "$vkc"
+      fi
+    fi
+    vk=; { read -r vk < "$vkc"; } 2>/dev/null      # a read, not a $(<file) subshell
+    if [[ $vk == no ]]; then
+      novk=1
+      : "${PROTON_USE_WINED3D:=1}"; export PROTON_USE_WINED3D
+    fi
     # Prefer Valve's Proton-based runtime (umu) when available: DXVK/VKD3D included.
     # A Proton that is installed system-wide is used as it is (DelayOS's own, then CachyOS's); otherwise umu
     # takes GE-Proton. umu also needs its Steam Runtime. Both are downloads (about 2.3 GB the first time):
     # without the internet and without them umu stopped with "PROTONPATH not set" and the file did not open
     # at all, although Wine, wine-mono and wine-gecko are installed. Then plain Wine opens it.
-    if command -v umu-run >/dev/null; then
+    # A system Proton built for the host (DelayOS's own, CachyOS's non-SLR build) is started directly, without
+    # umu and its Steam Runtime container (round 17, VMware, same prefix and program): 2.55 s instead of 4.0 s
+    # per start, 3.2 s instead of 13.4 s for the very first one, and no 174 MB download / 0.7 GB runtime
+    # (umu also asked the Steam servers for a runtime update at every start). The prefix keeps umu's layout
+    # (pfx -> .), so prefixes umu made before go on working, and umu stays the way for everything else.
+    abs=$f; [[ $abs == /* ]] || abs=$PWD/$abs
+    # ---- Runtime per program: Proton (the default) or Wine ------------------------------------------------
+    # ~/.config/delayos/engine-apps.conf, one "KEY=VALUE" line per program, VALUE auto | proton | wine
+    # (auto = Proton first, as for every program that has no line). KEY: the path below drive_c as "C:/..."
+    # when the file is inside a prefix (the same for the Proton and the Wine prefix), else "<folder>/<file>";
+    # compared without regard to case, the last line for a key counts. Written here (the "Try again with Wine"
+    # question below) and by the Delay Engine's settings window (delay-winengine --settings,
+    # apps/winengine/runtimes.py, the same rules). DELAY_RUNTIME=auto|proton|wine overrides the file.
+    rt_conf=${XDG_CONFIG_HOME:-$HOME/.config}/delayos/engine-apps.conf
+    if [[ $abs == */drive_c/* ]]; then rt_key="C:/${abs#*/drive_c/}"; else rt_key=${abs%/*}; rt_key="${rt_key##*/}/${abs##*/}"; fi
+    rt_get() {
+      local line k
+      [[ -r $rt_conf ]] || return 0
+      while IFS= read -r line || [[ -n $line ]]; do
+        [[ $line == \#* || $line != *=* ]] && continue
+        k=${line%=*}; [[ ${k,,} == "${rt_key,,}" ]] && runtime=${line##*=}
+      done < "$rt_conf"
+      return 0
+    }
+    rt_set() { # $1 = auto | proton | wine
+      local line k tmp=$rt_conf.$$
+      mkdir -p "${rt_conf%/*}" || return 1
+      {
+        if [[ -r $rt_conf ]]; then
+          while IFS= read -r line || [[ -n $line ]]; do
+            k=${line%=*}; [[ $line == *=* && $line != \#* && ${k,,} == "${rt_key,,}" ]] || printf '%s\n' "$line"
+          done < "$rt_conf"
+        else
+          echo "# Delay Engine: runtime per Windows program (KEY=auto|proton|wine; auto = Proton first). See delay-open."
+        fi
+        printf '%s=%s\n' "$rt_key" "$1"
+      } > "$tmp" && mv -f "$tmp" "$rt_conf"
+    }
+    runtime=${DELAY_RUNTIME:-}; runtime=${runtime,,}
+    case $runtime in auto|proton|wine) ;; *) runtime=auto; rt_get; runtime=${runtime,,}; runtime=${runtime//[$'\r\t ']} ;; esac
+    case $runtime in proton|wine) ;; *) runtime=auto ;; esac
+    # ---- "This app didn't start with Proton. Try again with Wine?" ------------------------------------------
+    # Asked when a program that runs with Proton because nothing else was chosen (auto) ends with an error code
+    # within 10 s, or crashes (Wine's "Unhandled page fault/exception", err:seh, a backtrace on stderr) and
+    # ends with an error or within 10 s. Installers (.msi, "setup"/"install" in the name) only on a crash: an
+    # installer that was cancelled also ends with an error code. Not asked without a display or with
+    # DELAY_NO_FALLBACK=1. The question is the Delay Engine's own small window (delay-winengine --fallback,
+    # answer on stdout); kdialog when that is missing.
+    installer=0; [[ ${f,,} == *.msi || ${name,,} =~ setup|install ]] && installer=1
+    plog=${XDG_RUNTIME_DIR:-/tmp}/delay-open-$$.crash
+    crash_re='Unhandled (page fault|exception|illegal instruction|stack overflow)|err:seh|^Backtrace:'
+    retry_wine=0
+    proton_ended() { # $1 = exit code, $2 = seconds it ran; returns 0 when Wine is to try next
+      local rc=$1 quick=0 crash=0 ans=""
+      (( $2 < 10 )) && quick=1
+      [[ -s $plog ]] && crash=1
+      rm -f "$plog"
+      [[ $runtime == auto && ${DELAY_NO_FALLBACK:-0} != 1 && -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]] || return 1
+      (( crash && (rc != 0 || quick) )) || (( !installer && rc != 0 && quick )) || return 1
+      command -v wine >/dev/null || return 1
+      echo "delay-open: $name ended with Proton (exit code $rc after $2 s, crash lines: $crash): asking about Wine" >&2
+      if command -v delay-winengine >/dev/null; then
+        ans=$(delay-winengine --fallback "$abs" 2>/dev/null)
+      fi
+      if [[ -z $ans ]] && command -v kdialog >/dev/null; then
+        lt "이 앱이 Proton으로 시작되지 않았습니다. Wine으로 다시 시도할까요?" "This app didn't start with Proton. Try again with Wine?"; local q=$LT
+        lt "Wine으로 시도" "Try with Wine"; local y=$LT
+        lt "취소" "Cancel"
+        kdialog --title "$DE" --yes-label "$y" --no-label "$LT" --warningyesno "$name"$'\n\n'"$q" 2>/dev/null && ans=wine-always || ans=cancel
+      fi
+      case $ans in
+        wine-always) rt_set wine || echo "delay-open: could not write $rt_conf" >&2; return 0 ;;
+        wine-once)   return 0 ;;
+      esac
+      return 1
+    }
+    # The program's stderr goes on to ours (tee -p: a closed terminal does not take the program along) and its
+    # crash lines into $plog. The wait is for the tee | grep of the process substitution (bash 5.1): it ends
+    # when the last program of the prefix closed its stderr, and $plog is complete only then.
+    # prun_s: the seconds until the program itself ended (before that wait)
+    prun() {
+      local rc t0=$SECONDS
+      "$@" 2> >(tee -p >(cat >&2) | grep -aE "$crash_re" > "$plog" 2>/dev/null)
+      rc=$?; prun_s=$((SECONDS - t0))
+      wait $! 2>/dev/null
+      return $rc
+    }
+    if [[ $runtime != wine && ${DELAY_UMU:-0} != 1 ]]; then
+      for d in /usr/share/steam/compatibilitytools.d/{proton-delayos,proton-cachyos}; do
+        [[ -x $d/proton ]] || continue
+        [[ -e $prefix/pfx || -L $prefix/pfx ]] || ln -s . "$prefix/pfx"
+        # UMU_ID: Proton starts the program with its umu.exe, as under umu. Without it Proton used its steam.exe,
+        # which waits for a running Steam client: no program ever came up (round 17, VMware).
+        export STEAM_COMPAT_DATA_PATH="$prefix" STEAM_COMPAT_CLIENT_INSTALL_PATH="$prefix" SteamAppId=0 SteamGameId=0 \
+               UMU_ID=${UMU_ID:-umu-0}
+        # Installers that start a copy of themselves and quit (NSIS with UAC: VLC) ended the run while the real
+        # installer was still starting: wait for the prefix's wineserver, i.e. for every program in it.
+        ws=$d/files/bin/wineserver
+        case "${f,,}" in
+          *.msi)       prun "$d/proton" run msiexec /i "Z:${abs//\//\\}" "$@" ;;
+          *.bat|*.lnk) prun "$d/proton" run start /wait /unix "$abs" "$@" ;;
+          *)           cd "${abs%/*}" 2>/dev/null; prun "$d/proton" run "$abs" "$@" ;;
+        esac
+        rc=$?
+        [[ -x $ws ]] && WINEPREFIX="$prefix/pfx" "$ws" -w 2>/dev/null
+        proton_ended "$rc" "$prun_s" || exit $rc
+        retry_wine=1; break
+      done
+    fi
+    if [[ $runtime != wine ]] && (( !retry_wine )) && command -v umu-run >/dev/null; then
       data=${XDG_DATA_HOME:-$HOME/.local/share}
       proton=GE-Proton
       for d in /usr/share/steam/compatibilitytools.d/{proton-delayos,proton-cachyos-slr,proton-cachyos}; do
@@ -68,20 +201,36 @@ case "${f,,}" in
       fi
       if (( ready )) || ! command -v wine >/dev/null || getent ahosts api.github.com >/dev/null 2>&1; then
         export GAMEID=0 PROTONPATH="$proton"
-        exec umu-run "$f"
+        prun umu-run "$f" "$@"
+        rc=$?
+        proton_ended "$rc" "$prun_s" || exit $rc
+        retry_wine=1
       fi
     fi
+    # Plain Wine: the choice for this program (wine), the answer to the question above, or no Proton at all.
     # A prefix that Proton made (umu) links its DLLs into that Proton build; plain Wine cannot start in it
-    # ("could not load kernel32.dll"): Wine gets a prefix of its own next to it.
-    if [[ -e $prefix/config_info || -e $prefix/tracked_files ]]; then
+    # ("could not load kernel32.dll"): Wine gets a prefix of its own next to it. A program that is to run with
+    # Wine always gets that one where a Proton is installed (before Proton made the main prefix too), so that it
+    # keeps its prefix.
+    if [[ -e $prefix/config_info || -e $prefix/tracked_files ]] || { [[ $runtime == wine ]] && \
+         compgen -G "/usr/share/steam/compatibilitytools.d/proton-*/proton" >/dev/null; }; then
       prefix="$prefix-wine"; pfx_repair "$prefix"; pfx_room "$prefix"
       mkdir -p "$prefix"; export WINEPREFIX="$prefix"
     fi
     # DXVK/VKD3D come from the internet (winetricks): remembered only when that worked, so it is tried again
-    if [[ ! -f "$prefix/.delay-dxvk" ]] && winetricks -q dxvk vkd3d >/dev/null 2>&1; then touch "$prefix/.delay-dxvk"; fi
+    if (( novk )); then
+      # Wine's own Direct3D (OpenGL), also where DXVK was installed into this prefix before
+      export WINEDLLOVERRIDES="${WINEDLLOVERRIDES:+$WINEDLLOVERRIDES;}d3d9,d3d10core,d3d11,dxgi=b"
+    elif [[ ! -f "$prefix/.delay-dxvk" ]] && winetricks -q dxvk vkd3d >/dev/null 2>&1; then
+      touch "$prefix/.delay-dxvk"
+    fi
+    command -v wine >/dev/null || {
+      nt "$DE" dialog-error "$name 열 수 없습니다" "Cannot open $name" "Wine이 설치되어 있지 않습니다. 설정의 앱 호환성에서 딜레이엔진을 설치하세요." "Wine is not installed. Install the Delay Engine in Settings > App compatibility."
+      exit 127
+    }
     case "${f,,}" in
-      *.msi) exec gamemoderun wine msiexec /i "$f" ;;
-      *)     exec gamemoderun wine "$f" ;;
+      *.msi) exec gamemoderun wine msiexec /i "$abs" "$@" ;;
+      *)     exec gamemoderun wine "$abs" "$@" ;;
     esac
     ;;
   *.apk)
@@ -89,17 +238,17 @@ case "${f,,}" in
     exec delay-android-app install "$f"
     ;;
   *.deb)
-    note "Linux 앱" debian-logo "$name 설치 중..." "Debian 컨테이너에 설치합니다. 처음에는 몇 분 걸릴 수 있습니다."
-    if delay-linuxapp install-file "$f" debian | tail -1 | grep -q "마쳤"; then note "Linux 앱" debian-logo "$name 설치를 마쳤습니다" "시작 메뉴에서 열 수 있습니다."
-    else note "Linux 앱" dialog-error "$name 설치하지 못했습니다" "DelayOS Store의 다른 리눅스 앱에서 다시 시도하세요."; fi
+    nt "$LA" debian-logo "$name 설치 중..." "Installing $name..." "Debian 컨테이너에 설치합니다. 처음에는 몇 분 걸릴 수 있습니다." "Installing into the Debian container. The first time can take a few minutes."
+    if delay-linuxapp install-file "$f" debian >/dev/null; then nt "$LA" debian-logo "$name 설치를 마쳤습니다" "$name is installed" "시작 메뉴에서 열 수 있습니다." "You can open it from the Start menu."
+    else nt "$LA" dialog-error "$name 설치하지 못했습니다" "Could not install $name" "DelayOS Store의 다른 리눅스 앱에서 다시 시도하세요." "Try again in Other Linux apps in DelayOS Store."; fi
     ;;
   *.rpm)
-    note "Linux 앱" fedora-logo "$name 설치 중..." "Fedora 컨테이너에 설치합니다. 처음에는 몇 분 걸릴 수 있습니다."
-    if delay-linuxapp install-file "$f" | tail -1 | grep -q "마쳤"; then note "Linux 앱" fedora-logo "$name 설치를 마쳤습니다" "시작 메뉴에서 열 수 있습니다."
-    else note "Linux 앱" dialog-error "$name 설치하지 못했습니다" "DelayOS Store의 다른 리눅스 앱에서 다시 시도하세요."; fi
+    nt "$LA" fedora-logo "$name 설치 중..." "Installing $name..." "Fedora 컨테이너에 설치합니다. 처음에는 몇 분 걸릴 수 있습니다." "Installing into the Fedora container. The first time can take a few minutes."
+    if delay-linuxapp install-file "$f" >/dev/null; then nt "$LA" fedora-logo "$name 설치를 마쳤습니다" "$name is installed" "시작 메뉴에서 열 수 있습니다." "You can open it from the Start menu."
+    else nt "$LA" dialog-error "$name 설치하지 못했습니다" "Could not install $name" "DelayOS Store의 다른 리눅스 앱에서 다시 시도하세요." "Try again in Other Linux apps in DelayOS Store."; fi
     ;;
   *.dmg|*.pkg|*.mpkg|*.app|*.app/)
-    # Mac files are never run: "Mac 앱" finds the Linux, Windows or web version (docs/mac-apps.md)
+    # Mac files are never run: "Mac 앱" finds the Linux, Windows or web version (docs/ko/mac-apps.md)
     exec delay-macapps "$f"
     ;;
   *.appimage)
@@ -108,7 +257,7 @@ case "${f,,}" in
     [[ $f == */* ]] || f=./$f
     [[ -x $f ]] || chmod +x "$f" 2>/dev/null
     if [[ ! -x $f ]]; then
-      note "AppImage" dialog-error "$name 실행할 수 없습니다" "이 위치의 파일은 실행 권한을 줄 수 없습니다. 홈 폴더로 복사한 뒤 다시 열어 주세요."
+      nt "AppImage" dialog-error "$name 실행할 수 없습니다" "Cannot run $name" "이 위치의 파일은 실행 권한을 줄 수 없습니다. 홈 폴더로 복사한 뒤 다시 열어 주세요." "Files in this location cannot be made executable. Copy it to your home folder and open it again."
       exit 1
     fi
     exec "$f"

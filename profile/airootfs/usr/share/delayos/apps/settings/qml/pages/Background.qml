@@ -21,8 +21,8 @@ SPage {
     SExpander {
         icon: "insert-image"
         iconColor: Theme.accentText
-        title: "사진 선택"
-        subtitle: "DelayOS 배경 화면. 다크 모드에서는 밤 버전이 있으면 그것을 사용합니다."
+        title: qsTr("사진 선택")
+        subtitle: qsTr("DelayOS 배경 화면. 다크 모드에서는 밤 버전이 있으면 그것을 사용합니다.")
         bodyPadding: 20
         Grid {
             id: grid
@@ -57,7 +57,7 @@ SPage {
                         onClicked: {
                             ap.st = Object.assign({}, ap.st, { wallpaper: modelData.id })
                             win.call("sb.appearance.set_wallpaper", [modelData.id], function(r) {
-                                if (r && r.ok) win.toast("배경을 변경했습니다"); else { win.toast("배경을 바꾸지 못했습니다", "g:cross"); ap.load() }
+                                if (r && r.ok) win.toast(qsTr("배경을 변경했습니다")); else { win.toast(qsTr("배경을 바꾸지 못했습니다"), "g:cross"); ap.load() }
                             })
                         }
                     }
@@ -67,15 +67,15 @@ SPage {
     }
     Item { height: 6; Layout.fillWidth: true }
     SRow {
-        icon: "folder-pictures"; title: "내 사진 사용"; subtitle: "사진 폴더에서 이미지를 골라 배경으로 사용합니다"
-        SButton { text: "찾아보기"; onClicked: browse.open() }
+        icon: "folder-pictures"; title: qsTr("내 사진 사용"); subtitle: qsTr("사진 폴더에서 이미지를 골라 배경으로 사용합니다")
+        SButton { text: qsTr("찾아보기"); onClicked: browse.open() }
     }
     Loader {
         id: browse
         active: false
         function open() { active = true; item.open() }
         sourceComponent: Component {
-            FileDialogShim { onPicked: (p) => win.call("sb.appearance.set_wallpaper", [p], function(r) { ap.load(); if (r && r.ok) win.toast("배경을 변경했습니다"); else win.toast("배경을 바꾸지 못했습니다", "g:cross") }) }
+            FileDialogShim { onPicked: (p) => win.call("sb.appearance.set_wallpaper", [p], function(r) { ap.load(); if (r && r.ok) win.toast(qsTr("배경을 변경했습니다")); else win.toast(qsTr("배경을 바꾸지 못했습니다"), "g:cross") }) }
         }
     }
 }

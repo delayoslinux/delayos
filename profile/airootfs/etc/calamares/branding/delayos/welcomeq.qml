@@ -1,7 +1,9 @@
-// 1. Welcome (ui-spec §11.2): logo 84 px, title, body, centred "→ DelayOS 설치" (147×46).
+// 1. Welcome (ui-spec §11.2): logo 84 px, title, body, time estimate, centred "→ DelayOS 설치" (147×46).
+// Next page: Region (settings.conf, the order of Windows Setup).
 import io.calamares.core 1.0
 import io.calamares.ui 1.0
 import QtQuick
+import DelayUI
 
 Rectangle {
     id: page
@@ -26,7 +28,7 @@ Rectangle {
         Item { width: 1; height: 20 }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: "DelayOS에 오신 것을 환영합니다"
+            text: Tr.t("DelayOS에 오신 것을 환영합니다")
             color: ts.text1
             font.family: ts.font; font.pixelSize: 28; font.weight: Font.DemiBold
         }
@@ -37,9 +39,19 @@ Rectangle {
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
             lineHeight: 1.25
-            text: "DelayOS를 이 컴퓨터에 설치합니다. 인터넷에 연결되어 있으면 설치하는 동안 최신 업데이트도 함께 받습니다. Windows와 모든 파일은 그대로 유지할 수 있습니다."
+            text: Tr.t("DelayOS를 이 컴퓨터에 설치합니다. 인터넷에 연결되어 있으면 설치하는 동안 최신 업데이트도 함께 받습니다. Windows와 모든 파일은 그대로 유지할 수 있습니다.")
             color: ts.text2
             font.family: ts.font; font.pixelSize: 14
+        }
+        Item { width: 1; height: 8 }
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: 560
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.WordWrap
+            text: Tr.t("몇 가지만 고르면 됩니다. 설치는 약 10~20분 걸립니다.")
+            color: ts.text3
+            font.family: ts.font; font.pixelSize: 13
         }
         Item { width: 1; height: 26 }
         Rectangle {
@@ -61,7 +73,7 @@ Rectangle {
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "DelayOS 설치"
+                    text: Tr.t("DelayOS 설치")
                     color: "#FFFFFF"
                     font.family: ts.font; font.pixelSize: 14; font.weight: Font.DemiBold
                 }
@@ -89,7 +101,7 @@ Rectangle {
                     Row {
                         anchors.verticalCenter: parent.verticalCenter
                         x: 14; spacing: 10
-                        Rectangle { width: 8; height: 8; radius: 4; anchors.verticalCenter: parent.verticalCenter; color: mandatory ? ts.accent : "#E8BC6A" }
+                        Rectangle { width: 8; height: 8; radius: 4; anchors.verticalCenter: parent.verticalCenter; color: mandatory ? ts.accent : "#E6A817" }
                         Text { text: negatedText; color: ts.text2; font.family: ts.font; font.pixelSize: 12; width: 440; elide: Text.ElideRight }
                     }
                 }

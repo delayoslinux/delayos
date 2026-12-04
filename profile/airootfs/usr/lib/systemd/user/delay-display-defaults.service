@@ -1,0 +1,12 @@
+[Unit]
+Description=DelayOS: native resolution at the highest refresh rate and VRR "Automatic" for displays
+Documentation=file:///usr/lib/delayos/delay-display-defaults
+# a virtual machine follows the host window instead (delay-vm-autofit)
+ConditionVirtualization=no
+
+[Service]
+# started at login (org.delayos.DisplayDefaults.desktop) and by the KWin script delayos_displaydefaults when a
+# display is connected or removed; a start while one runs waits for it (oneshot)
+Type=oneshot
+ExecStart=/usr/lib/delayos/delay-display-defaults
+TimeoutStartSec=30

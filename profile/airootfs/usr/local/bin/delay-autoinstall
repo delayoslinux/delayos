@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """delay-autoinstall: the unattended installation that "DelayOS 설치 도우미" (Windows, windows-setup/)
-prepares. docs/windows-setup.md
+prepares. docs/ko/windows-setup.md
 
 The Windows app shrinks C: (or uses free space on another disk), puts the ISO's files on a FAT32
 partition DELAYSETUP right after that free space, writes delayos-autoinstall.conf there and boots
@@ -32,6 +32,39 @@ import sys
 import threading
 import time
 
+
+def _ko():
+    """Texts for the user in Korean? English is the default (docs/ko/i18n.md). The first set, non-C value of
+    DELAYOS_LANG, LANGUAGE, LC_ALL, LC_MESSAGES, LANG decides; none (a service): LANG= of /etc/locale.conf."""
+    for k in ("DELAYOS_LANG", "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"):
+        v = os.environ.get(k, "")
+        if v and v != "POSIX" and v != "C" and not v.startswith("C."):
+            return v.startswith("ko")
+    try:
+        with open("/etc/locale.conf", encoding="utf-8") as f:
+            for line in f:
+                if line.startswith("LANG="):
+                    return line[5:].strip().strip('"').startswith("ko")
+    except OSError:
+        pass
+    return False
+
+
+# "run" switches to the language chosen for the installation (delay.autoinstall.lang / LANG of the plan,
+# set_lang): the progress screen (delay-autoinstall-ui) shows the same language
+KO = _ko()
+
+
+def set_lang(lang):
+    global KO
+    if lang:
+        KO = lang.lower().startswith("ko")
+
+
+def T(ko, en):
+    return ko if KO else en
+
+
 STATE = "/run/delay-autoinstall"
 STATUS = STATE + "/status.json"
 ACCOUNT = STATE + "/account.json"
@@ -48,11 +81,11 @@ ESP_TYPE = "C12A7328-F81F-11D2-BA4B-00A0C93EC93B"
 ROOT_TYPE = "0FC63DAF-8483-4772-8E79-3D69D8477DE4"   # Linux filesystem, as Calamares makes it
 MIB = 1024 * 1024
 GIB = 1024 * MIB
-MIN_ROOT = {"full": 20 * GIB, "minimal": 15 * GIB}   # windows-setup Core/Planner.cs MinFull / MinMinimal
+MIN_ROOT = {"full": 20 * GIB, "minimal": 15 * GIB}   # windows-setup/DelayOS.Setup/Core/Planner.cs MinFull / MinMinimal
 ESP_NEW = 512 * MIB
 ESP_FREE_MIN = 24 * MIB
 # Calamares users.conf defaultGroups
-GROUPS = ["wheel", "audio", "video", "input", "storage", "network", "gamemode", "docker", "kvm"]
+GROUPS = ["wheel", "audio", "video", "input", "storage", "network", "gamemode", "kvm"]
 DRY = False
 
 
@@ -76,22 +109,28 @@ def log(msg):
         pass
 
 
-_status = {"state": "starting", "percent": 0, "step": "준비하는 중", "detail": "", "error": "",
+_status = {"state": "starting", "percent": 0, "step": T("준비하는 중", "Preparing"), "detail": "", "error": "",
            "need_account": True, "account_ok": False}
 
 
+# apply()'s progress thread and the main thread both write the status: one shared .tmp file without a
+# lock let one thread truncate it while the other renamed it (half-written JSON for the progress screen)
+_status_lock = threading.Lock()
+
+
 def status(**kw):
-    _status.update(kw)
-    _status["time"] = int(time.time())
-    try:
-        os.makedirs(STATE, exist_ok=True)
-        tmp = STATUS + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(_status, f, ensure_ascii=False)
-        os.chmod(tmp, 0o644)
-        os.replace(tmp, STATUS)
-    except OSError:
-        pass
+    with _status_lock:
+        _status.update(kw)
+        _status["time"] = int(time.time())
+        try:
+            os.makedirs(STATE, exist_ok=True)
+            tmp = STATUS + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(_status, f, ensure_ascii=False)
+            os.chmod(tmp, 0o644)
+            os.replace(tmp, STATUS)
+        except OSError:
+            pass
 
 
 def sh(cmd, check=True, input=None, quiet=False, timeout=None):
@@ -111,14 +150,14 @@ def sh(cmd, check=True, input=None, quiet=False, timeout=None):
         # that hangs is no different (the exception used to undo a finished installation)
         log("  %s: %s초 안에 끝나지 않았습니다" % (cmd[0], timeout))
         if check:
-            raise Fail("%s: 시간 초과 (%s초)" % (cmd[0], timeout))
+            raise Fail(T("%s: 시간 초과 (%s초)", "%s: timed out (%s s)") % (cmd[0], timeout))
         o = e.stdout or ""
         return o if isinstance(o, str) else o.decode("utf-8", "replace")
     out = r.stdout or ""
     if out.strip() and not quiet:
         log("  " + out.strip().replace("\n", "\n  ")[-3000:])
     if check and r.returncode != 0:
-        raise Fail("%s 실패 (%d): %s" % (cmd[0], r.returncode, out.strip()[-400:]))
+        raise Fail(T("%s 실패 (%d): %s", "%s failed (%d): %s") % (cmd[0], r.returncode, out.strip()[-400:]))
     return out
 
 
@@ -154,19 +193,19 @@ def choose_region(table, staging_node, plan):
     that ends exactly where the staging partition starts. Raises Refuse otherwise."""
     pt = table.get("partitiontable") or {}
     if pt.get("label") != "gpt":
-        raise Refuse("디스크가 GPT 방식이 아닙니다.")
+        raise Refuse(T("디스크가 GPT 방식이 아닙니다.", "The disk is not GPT."))
     ss = int(pt.get("sectorsize") or 512)
     if str(pt.get("id", "")).lower() != plan.get("DISK_GUID", "").lower():
-        raise Refuse("디스크의 GPT 식별자가 설치 계획과 다릅니다 (%s / %s)." % (pt.get("id"), plan.get("DISK_GUID")))
+        raise Refuse(T("디스크의 GPT 식별자가 설치 계획과 다릅니다 (%s / %s).", "The disk's GPT identifier differs from the installation plan (%s / %s).") % (pt.get("id"), plan.get("DISK_GUID")))
     parts = sorted(pt.get("partitions") or [], key=lambda p: int(p["start"]))
     st = next((p for p in parts if p.get("node") == staging_node), None)
     if st is None:
-        raise Refuse("설치 파일 파티션(%s)이 디스크의 파티션 표에 없습니다." % staging_node)
+        raise Refuse(T("설치 파일 파티션(%s)이 디스크의 파티션 표에 없습니다.", "The setup files partition (%s) is not in the disk's partition table.") % staging_node)
     if str(st.get("uuid", "")).lower() != plan.get("STAGING_PARTUUID", "").lower():
-        raise Refuse("설치 파일 파티션의 PARTUUID가 계획과 다릅니다.")
+        raise Refuse(T("설치 파일 파티션의 PARTUUID가 계획과 다릅니다.", "The PARTUUID of the setup files partition differs from the plan."))
     st_start = int(st["start"])
     if st_start * ss != int(plan.get("STAGING_OFFSET", "-1")):
-        raise Refuse("설치 파일 파티션의 위치가 계획과 다릅니다.")
+        raise Refuse(T("설치 파일 파티션의 위치가 계획과 다릅니다.", "The position of the setup files partition differs from the plan."))
     first = int(pt.get("firstlba", 34))
     prev_end = first
     for p in parts:
@@ -174,19 +213,19 @@ def choose_region(table, staging_node, plan):
         if s < st_start:
             prev_end = max(prev_end, s + n)
         if p is not st and s < st_start + int(st["size"]) and s + n > st_start:
-            raise Refuse("설치 파일 파티션과 겹치는 파티션이 있습니다.")
+            raise Refuse(T("설치 파일 파티션과 겹치는 파티션이 있습니다.", "Another partition overlaps the setup files partition."))
     align = max(1, MIB // ss)
     start = (prev_end + align - 1) // align * align
     end = st_start
     root_start, root_end = int(plan.get("ROOT_START", "-1")), int(plan.get("ROOT_END", "-1"))
     if end * ss != root_end:
-        raise Refuse("설치 파일 파티션 바로 앞이 계획한 빈 공간이 아닙니다.")
+        raise Refuse(T("설치 파일 파티션 바로 앞이 계획한 빈 공간이 아닙니다.", "The space right before the setup files partition is not the planned free space."))
     if start * ss > root_start + MIB:
-        raise Refuse("계획한 빈 공간의 앞쪽을 다른 파티션이 쓰고 있습니다 (%d > %d)." % (start * ss, root_start))
+        raise Refuse(T("계획한 빈 공간의 앞쪽을 다른 파티션이 쓰고 있습니다 (%d > %d).", "Another partition uses the start of the planned free space (%d > %d).") % (start * ss, root_start))
     size = (end - start) * ss
     need = max(MIN_ROOT.get(plan.get("MODE", "full"), MIN_ROOT["full"]), int(plan.get("ROOT_MIN_BYTES", "0")) - 2 * MIB)
     if size < need:
-        raise Refuse("빈 공간이 %.1f GB로 필요한 %.1f GB보다 작습니다." % (size / GIB, need / GIB))
+        raise Refuse(T("빈 공간이 %.1f GB로 필요한 %.1f GB보다 작습니다.", "The free space (%.1f GB) is smaller than the %.1f GB needed.") % (size / GIB, need / GIB))
     return start, end, ss
 
 
@@ -269,36 +308,37 @@ class Run:
     def check(self):
         args = cmdline()
         if args.get("delay.autoinstall") != "1":
-            raise Refuse("자동 설치 모드로 시작하지 않았습니다 (delay.autoinstall=1 없음).")
+            raise Refuse(T("자동 설치 모드로 시작하지 않았습니다 (delay.autoinstall=1 없음).", "Not started in automatic installation mode (no delay.autoinstall=1)."))
         if not os.path.isdir("/sys/firmware/efi"):
-            raise Refuse("UEFI로 시작하지 않았습니다.")
+            raise Refuse(T("UEFI로 시작하지 않았습니다.", "Not started with UEFI."))
         for _ in range(120):
             if os.path.ismount(BOOTMNT):
                 break
             time.sleep(1)
         planfile = os.path.join(BOOTMNT, PLAN_NAME)
         if not os.path.isfile(planfile):
-            raise Refuse("설치 계획 파일(%s)이 없습니다." % PLAN_NAME)
+            raise Refuse(T("설치 계획 파일(%s)이 없습니다.", "The installation plan file (%s) is missing.") % PLAN_NAME)
         with open(planfile, encoding="utf-8") as f:
             self.plan = parse_plan(f.read())
         p = self.plan
+        set_lang(args.get("delay.autoinstall.lang") or p.get("LANG", ""))
         log("계획: " + json.dumps(p, ensure_ascii=False))
         if p.get("DELAYOS_AUTOINSTALL") != "1":
-            raise Refuse("설치 계획 파일 형식이 다릅니다.")
+            raise Refuse(T("설치 계획 파일 형식이 다릅니다.", "The installation plan file has the wrong format."))
         if args.get("delay.autoinstall.mode", "") != p.get("MODE") or p.get("MODE") not in MIN_ROOT:
-            raise Refuse("커널 인수의 설치 방식과 계획이 다릅니다.")
+            raise Refuse(T("커널 인수의 설치 방식과 계획이 다릅니다.", "The installation type in the kernel arguments differs from the plan."))
         if args.get("delay.autoinstall.target", "") != p.get("TARGET") or p.get("TARGET") not in ("beside-windows", "other-disk"):
-            raise Refuse("커널 인수의 설치 위치와 계획이 다릅니다.")
+            raise Refuse(T("커널 인수의 설치 위치와 계획이 다릅니다.", "The installation location in the kernel arguments differs from the plan."))
         self.staging = os.path.realpath(src_of(BOOTMNT))
         if not self.staging.startswith("/dev/"):
-            raise Refuse("설치 파일 파티션을 찾지 못했습니다.")
+            raise Refuse(T("설치 파일 파티션을 찾지 못했습니다.", "The setup files partition was not found."))
         if blk(self.staging, "PARTUUID").lower() != p.get("STAGING_PARTUUID", "").lower():
-            raise Refuse("부팅한 파티션이 설치 계획의 파티션이 아닙니다.")
+            raise Refuse(T("부팅한 파티션이 설치 계획의 파티션이 아닙니다.", "The partition the PC started from is not the one in the installation plan."))
         if blk(self.staging, "LABEL") != STAGING_LABEL or blk(self.staging, "TYPE") != "vfat":
-            raise Refuse("부팅한 파티션이 DELAYSETUP(FAT32)이 아닙니다.")
+            raise Refuse(T("부팅한 파티션이 DELAYSETUP(FAT32)이 아닙니다.", "The partition the PC started from is not DELAYSETUP (FAT32)."))
         self.disk = disk_of(self.staging)
         if not self.disk:
-            raise Refuse("설치 파일 파티션의 디스크를 찾지 못했습니다.")
+            raise Refuse(T("설치 파일 파티션의 디스크를 찾지 못했습니다.", "The disk of the setup files partition was not found."))
         table = table_of(self.disk)
         if os.path.exists(os.path.join(BOOTMNT, STARTED_NAME)):
             # an earlier start of this installation was cut off (power, reset): what it made inside
@@ -312,13 +352,13 @@ class Run:
         log("DelayOS 영역: %s 섹터 %d..%d (%.1f GB)" % (self.disk, start, end, (end - start) * ss / GIB))
         esps = [x for x in table["partitiontable"]["partitions"] if x.get("type", "").upper() == ESP_TYPE]
         if p["TARGET"] == "beside-windows" and not esps:
-            raise Refuse("Windows 디스크에 EFI 시스템 파티션이 없습니다.")
+            raise Refuse(T("Windows 디스크에 EFI 시스템 파티션이 없습니다.", "The Windows disk has no EFI system partition."))
         if esps:
             self.esp_dev = esps[0]["node"]
             free = self.esp_free(self.esp_dev)
             log("EFI 시스템 파티션 %s: 빈 공간 %.1f MB" % (self.esp_dev, free / MIB))
             if free < ESP_FREE_MIN:
-                raise Refuse("EFI 시스템 파티션에 빈 공간이 모자랍니다 (%.0f MB)." % (free / MIB))
+                raise Refuse(T("EFI 시스템 파티션에 빈 공간이 모자랍니다 (%.0f MB).", "Not enough free space on the EFI system partition (%.0f MB).") % (free / MIB))
 
     def drop_leftover(self, table, p):
         """Deletes the partitions an interrupted run created: inside the planned space, with the name
@@ -342,7 +382,7 @@ class Run:
             if not ours:
                 continue
             if sh(["findmnt", "-rno", "TARGET", "-S", x["node"]], check=False, quiet=True).strip():
-                raise Refuse("이전 설치가 남긴 파티션(%s)이 사용 중입니다." % x["node"])
+                raise Refuse(T("이전 설치가 남긴 파티션(%s)이 사용 중입니다.", "A partition left by an earlier installation (%s) is in use.") % x["node"])
             num = partn_from_node(x["node"])
             sh(["wipefs", "-q", "-a", x["node"]], check=False)
             sh(["partx", "-d", "--nr", str(num), self.disk], check=False)
@@ -375,13 +415,13 @@ class Run:
         t = table_of(disk)["partitiontable"]["partitions"]
         new = [x for x in t if int(x["start"]) == start and int(x["start"]) not in before]
         if len(new) != 1 or int(new[0]["size"]) != size:
-            raise Fail("새 파티션이 계획한 위치에 만들어지지 않았습니다.")
+            raise Fail(T("새 파티션이 계획한 위치에 만들어지지 않았습니다.", "The new partition was not created at the planned position."))
         num = partn_from_node(new[0]["node"])
         self.created.append((disk, num))
         sh(["partx", "-a", "--nr", str(num), disk], check=False)
         node = node_at(disk, start * self.ss)
         if not node:
-            raise Fail("새 파티션이 나타나지 않습니다.")
+            raise Fail(T("새 파티션이 나타나지 않습니다.", "The new partition does not appear."))
         log("새 파티션: %s (%s, %.1f GB)" % (node, name, size * self.ss / GIB))
         return node
 
@@ -413,7 +453,7 @@ class Run:
         self.efi_before = efi_entries()
         start, end = self.region
         ss = self.ss
-        status(state="running", percent=3, step="DelayOS 파티션을 만드는 중", detail="")
+        status(state="running", percent=3, step=T("DelayOS 파티션을 만드는 중", "Creating the DelayOS partition"), detail="")
         if not DRY:
             mark_started(True)
         if not self.esp_dev:
@@ -427,12 +467,13 @@ class Run:
         sh(["wipefs", "-q", "-a", self.root], check=False)
         sh(["mkfs.btrfs", "-q", "-f", "-L", "DelayOS", self.root])
 
-        status(percent=6, step="DelayOS를 복사하는 중", detail="몇 분 걸립니다")
+        status(percent=6, step=T("DelayOS를 복사하는 중", "Copying DelayOS"), detail=T("몇 분 걸립니다", "This takes a few minutes"))
         image = os.path.join(BOOTMNT, "arch", "x86_64", "airootfs.sfs")
-        env = dict(os.environ, DELAYOS_SOFTWARE=p["MODE"] if p["MODE"] == "minimal" else "recommended", LC_ALL="C.UTF-8")
+        env = dict(os.environ, DELAYOS_SOFTWARE=p["MODE"] if p["MODE"] == "minimal" else "recommended", LC_ALL="C.UTF-8",
+                   DELAYOS_LANG="ko" if KO else "en")
         self.apply(image, env)
 
-        status(percent=86, step="설정하는 중", detail="언어, 시간대, 계정")
+        status(percent=86, step=T("설정하는 중", "Configuring"), detail=T("언어, 시간대, 계정", "Language, time zone, account"))
         self.mount_target()
         self.configure()
         # A name the system cannot take (useradd fails) asks again instead of undoing the finished
@@ -450,7 +491,7 @@ class Run:
                     pass
                 status(account_ok=False, account_error=str(e))
 
-        status(percent=93, step="부팅을 마무리하는 중", detail="Secure Boot, 초기화용 사본")
+        status(percent=93, step=T("부팅을 마무리하는 중", "Finishing the boot setup"), detail=T("Secure Boot, 초기화용 사본", "Secure Boot, reset copy"))
         # The firmware entry "DelayOS" and its first place in the boot order come only now, with the
         # account made (apply ran with --no-nvram): a PC switched off at the account form used to
         # start a DelayOS without any account from then on, with Windows only in the firmware's own
@@ -469,7 +510,7 @@ class Run:
             sh(["efibootmgr", "-q", "-b", n, "-B"], check=False)
         if not DRY:
             mark_started(False)
-        status(percent=100, state="done", step="설치가 끝났습니다", detail="곧 DelayOS로 다시 시작합니다")
+        status(percent=100, state="done", step=T("설치가 끝났습니다", "Installation complete"), detail=T("곧 DelayOS로 다시 시작합니다", "Restarting into DelayOS shortly"))
 
     def apply(self, image, env):
         total = 1
@@ -513,22 +554,23 @@ class Run:
         for line in proc.stdout:
             line = re.sub(r"\x1b\[[0-9;]*m", "", line.rstrip())
             log("  | " + line)
-            if "이미지를 푸는 중" in line:
+            # delay-deploy speaks the installation language (DELAYOS_LANG, install()): match both
+            if "이미지를 푸는 중" in line or "Unpacking the image" in line:
                 phase.update(p="copy", t=time.time())
-                status(step="DelayOS를 복사하는 중")
+                status(step=T("DelayOS를 복사하는 중", "Copying DelayOS"))
             elif "delay-postinstall" in line:
                 phase.update(p="post", t=time.time())
-                status(percent=45, step="앱과 드라이버를 설치하는 중", detail="설치 USB에 들어 있는 패키지를 설치합니다")
+                status(percent=45, step=T("앱과 드라이버를 설치하는 중", "Installing apps and drivers"), detail=T("설치 USB에 들어 있는 패키지를 설치합니다", "Installing the packages on the installation USB"))
             for k, v in steps.items():
                 if line.lstrip("=> ").startswith(k):
                     phase["p"] = "boot"
-                    status(percent=v, step="부트로더를 설치하는 중", detail=line.split("]", 1)[-1].strip())
-            if line.startswith("==> 경고:") or line.startswith("==> 오류:"):
+                    status(percent=v, step=T("부트로더를 설치하는 중", "Installing the boot loader"), detail=line.split("]", 1)[-1].strip())
+            if line.startswith(("==> 경고:", "==> 오류:", "==> Warning:", "==> Error:")):
                 status(detail=line[4:].strip())
         rc = proc.wait()
         stop.set()
         if rc != 0:
-            raise Fail("delay-deploy apply가 실패했습니다 (%d). 기록: %s" % (rc, LOG))
+            raise Fail(T("delay-deploy apply가 실패했습니다 (%d). 기록: %s", "delay-deploy apply failed (%d). Log: %s") % (rc, LOG))
 
     def mount_target(self):
         os.makedirs(TARGET, exist_ok=True)
@@ -562,9 +604,10 @@ class Run:
 
     def configure(self):
         p = self.plan
-        lang = p.get("LANG", "ko_KR.UTF-8")
+        # the language the Windows app chose (plan, else the kernel argument); English when none is given
+        lang = p.get("LANG") or cmdline().get("delay.autoinstall.lang") or "en_US.UTF-8"
         if not re.match(r"^[a-zA-Z_]+\.UTF-8$", lang):
-            lang = "ko_KR.UTF-8"
+            lang = "en_US.UTF-8"
         # locale (Calamares localecfg)
         gen = TARGET + "/etc/locale.gen"
         if os.path.exists(gen):
@@ -577,10 +620,13 @@ class Run:
             self.chroot(["locale-gen"], check=False)
         with open(TARGET + "/etc/locale.conf", "w") as f:
             f.write("LANG=%s\nLC_MESSAGES=%s\n" % (lang, lang))
-        # time zone (Calamares locale.conf: Asia/Seoul)
-        tz = p.get("TIMEZONE", "Asia/Seoul")
-        if not os.path.exists(TARGET + "/usr/share/zoneinfo/" + tz):
-            tz = "Asia/Seoul"
+        # time zone: the plan's; without one Asia/Seoul for Korean, UTC otherwise (as the installer, docs/en/i18n.md)
+        dtz = "Asia/Seoul" if lang.startswith("ko") else "UTC"
+        tz = p.get("TIMEZONE") or dtz
+        # a zone name only ("Area/City"): no "..", no absolute path out of zoneinfo
+        if not re.match(r"^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$", tz) or \
+                not os.path.isfile(TARGET + "/usr/share/zoneinfo/" + tz):
+            tz = dtz
         lt = TARGET + "/etc/localtime"
         if os.path.lexists(lt):
             os.remove(lt)
@@ -598,7 +644,7 @@ class Run:
     def wait_account(self):
         if os.path.exists(ACCOUNT):
             return
-        status(state="account", step="사용자 계정을 만들어 주세요", detail="화면에서 이름과 암호를 정하면 설치를 마무리합니다")
+        status(state="account", step=T("사용자 계정을 만들어 주세요", "Create a user account"), detail=T("화면에서 이름과 암호를 정하면 설치를 마무리합니다", "Choose a name and password on the screen to finish the installation"))
         log("계정 정보를 기다립니다")
         while not os.path.exists(ACCOUNT):
             time.sleep(1)
@@ -609,9 +655,9 @@ class Run:
             a = json.load(f)
         user, full, pw = a.get("user", ""), a.get("fullname", "") or a.get("user", ""), a.get("hash", "")
         if not re.match(r"^[a-z_][a-z0-9_-]{0,30}$", user) or user in ("root", "live"):
-            raise Fail("쓸 수 없는 사용자 이름입니다.")
+            raise Fail(T("쓸 수 없는 사용자 이름입니다.", "This user name cannot be used."))
         if not pw.startswith("$"):
-            raise Fail("암호 정보가 없습니다.")
+            raise Fail(T("암호 정보가 없습니다.", "The password information is missing."))
         full = re.sub(r"[:,\n]", " ", full)[:60]
         with open(TARGET + "/etc/group", encoding="utf-8") as f:
             have = {l.split(":", 1)[0] for l in f}
@@ -620,7 +666,7 @@ class Run:
             users = {l.split(":", 1)[0] for l in f}
         if user in users or user in have:
             # "games", "git", "mail", "video" ...: valid by the pattern, but taken by the system
-            raise Fail("'%s'은(는) 시스템이 이미 쓰는 이름입니다. 다른 로그인 이름을 정해 주세요." % user)
+            raise Fail(T("'%s'은(는) 시스템이 이미 쓰는 이름입니다. 다른 로그인 이름을 정해 주세요.", "'%s' is already used by the system. Choose another login name.") % user)
         self.chroot(["useradd", "-m", "-c", full, "-G", ",".join(groups), "-s", "/bin/bash", user])
         try:
             self.chroot(["chpasswd", "-e"], input="%s:%s\n" % (user, pw))
@@ -640,11 +686,12 @@ class Run:
 
     def write_conf(self):
         p = self.plan
+        root_partuuid = blk(self.root, "PARTUUID")
         os.makedirs(TARGET + "/etc/delayos", exist_ok=True)
         with open(TARGET + CONF, "w") as f:
             f.write("# delay-autoinstall (DelayOS 설치 도우미). delay-autoinstall finalize removes DELAYSETUP on the first start.\n")
             f.write("STAGING_PARTUUID=%s\nSTAGING_END=%d\nROOT_PARTUUID=%s\nMODE=%s\nTARGET=%s\nINSTALLED=%s\nFINALIZED=0\n" % (
-                p["STAGING_PARTUUID"], int(p.get("STAGING_OFFSET", "0") or 0) + int(p.get("STAGING_SIZE", "0") or 0), blk(self.root, "PARTUUID"), p["MODE"], p["TARGET"], time.strftime("%Y-%m-%dT%H:%M:%S")))
+                p["STAGING_PARTUUID"], int(p.get("STAGING_OFFSET", "0") or 0) + int(p.get("STAGING_SIZE", "0") or 0), root_partuuid, p["MODE"], p["TARGET"], time.strftime("%Y-%m-%dT%H:%M:%S")))
         wants = TARGET + "/etc/systemd/system/multi-user.target.wants"
         os.makedirs(wants, exist_ok=True)
         link = wants + "/delay-autoinstall-finalize.service"
@@ -653,7 +700,7 @@ class Run:
         # for "DelayOS 제거" on the Windows side: which partition is DelayOS
         try:
             with open(TARGET + "/boot/efi/EFI/DelayOS/installed-by-setup.txt", "w") as f:
-                f.write("DelayOS root PARTUUID=%s\r\n" % blk(self.root, "PARTUUID"))
+                f.write("DelayOS root PARTUUID=%s\r\n" % root_partuuid)
         except OSError:
             pass
         os.makedirs(TARGET + "/var/log", exist_ok=True)
@@ -697,11 +744,13 @@ def write_result(text):
 
 
 def cmd_run():
-    if cmdline().get("delay.autoinstall") != "1":
+    args = cmdline()
+    if args.get("delay.autoinstall") != "1":
         return 0
+    set_lang(args.get("delay.autoinstall.lang", ""))
     os.makedirs(STATE, exist_ok=True)
     os.chmod(STATE, 0o755)
-    status(state="checking", percent=1, step="설치 계획을 확인하는 중")
+    status(state="checking", percent=1, step=T("설치 계획을 확인하는 중", "Checking the installation plan"))
     r = Run()
     try:
         r.check()
@@ -709,8 +758,8 @@ def cmd_run():
         # Refuse, and anything unexpected while only reading (a damaged plan file, an EFI partition
         # that cannot be mounted): the screen stayed on "확인하는 중 1%" for ever and Windows got no result
         log("거부: %s" % e)
-        status(state="failed", error=str(e), step="설치하지 않았습니다", detail="디스크는 바꾸지 않았습니다")
-        write_result("오류: %s\n디스크는 바꾸지 않았습니다.\n%s" % (e, time.strftime("%Y-%m-%d %H:%M:%S")))
+        status(state="failed", error=str(e), step=T("설치하지 않았습니다", "Not installed"), detail=T("디스크는 바꾸지 않았습니다", "The disk was not changed"))
+        write_result(T("오류: %s\n디스크는 바꾸지 않았습니다.\n%s", "Error: %s\nThe disk was not changed.\n%s") % (e, time.strftime("%Y-%m-%d %H:%M:%S")))
         try:
             efi_drop_from_order(efi_setup_entries(r.plan.get("STAGING_PARTUUID", "")))
         except Exception:  # noqa
@@ -726,8 +775,8 @@ def cmd_run():
                 mark_started(False)
         except Exception as x:  # noqa
             log("되돌리기 오류: %s" % x)
-        status(state="failed", error=str(e), step="설치하지 못했습니다", detail="만든 파티션은 지웠습니다. 다시 시작하면 Windows로 돌아갑니다.")
-        write_result("오류: %s\n만든 파티션은 지웠습니다.\n%s" % (e, time.strftime("%Y-%m-%d %H:%M:%S")))
+        status(state="failed", error=str(e), step=T("설치하지 못했습니다", "Installation failed"), detail=T("만든 파티션은 지웠습니다. 다시 시작하면 Windows로 돌아갑니다.", "The partitions that were created have been removed. Restart to return to Windows."))
+        write_result(T("오류: %s\n만든 파티션은 지웠습니다.\n%s", "Error: %s\nThe partitions that were created have been removed.\n%s") % (e, time.strftime("%Y-%m-%d %H:%M:%S")))
         return 1
     for i in range(10, 0, -1):
         status(reboot_in=i)
@@ -738,6 +787,7 @@ def cmd_run():
 
 
 def cmd_set_account():
+    set_lang(cmdline().get("delay.autoinstall.lang", ""))      # the progress screen's language
     data = json.loads(sys.stdin.read() or "{}")
     user = str(data.get("user", ""))
     if not re.match(r"^[a-z_][a-z0-9_-]{0,30}$", user) or user in ("root", "live"):
@@ -748,7 +798,7 @@ def cmd_set_account():
         try:
             with open(db, encoding="utf-8") as f:
                 if any(l.split(":", 1)[0] == user for l in f):
-                    print("'%s'은(는) 시스템이 이미 쓰는 이름입니다. 다른 로그인 이름을 정해 주세요." % user, file=sys.stderr)
+                    print(T("'%s'은(는) 시스템이 이미 쓰는 이름입니다. 다른 로그인 이름을 정해 주세요.", "'%s' is already used by the system. Choose another login name.") % user, file=sys.stderr)
                     return 2
         except OSError:
             pass
@@ -759,7 +809,7 @@ def cmd_set_account():
             return 2
         h = subprocess.run(["openssl", "passwd", "-6", "-stdin"], input=pw, capture_output=True, text=True).stdout.strip()
     if not h.startswith("$"):
-        print("암호를 처리하지 못했습니다.", file=sys.stderr)
+        print(T("암호를 처리하지 못했습니다.", "Could not process the password."), file=sys.stderr)
         return 2
     os.makedirs(STATE, exist_ok=True)
     tmp = ACCOUNT + ".tmp"
@@ -863,7 +913,7 @@ def cmd_finalize():
     sh(["partx", "-u", "--nr", str(n), disk], check=False)
     sh(["btrfs", "filesystem", "resize", "max", "/"], check=False)
     log("설치 파일 파티션을 지우고 DelayOS를 %.1f GB 늘렸습니다" % ((s_end - r_end) * ss / GIB))
-    # the hidden recovery partition the installer makes (docs/recovery.md): from the end of DelayOS
+    # the hidden recovery partition the installer makes (docs/ko/recovery.md): from the end of DelayOS
     if os.path.exists("/usr/local/bin/delay-deploy"):
         sh(["/usr/local/bin/delay-deploy", "recovery", "create", "/"], check=False, timeout=1800)
         sh(["/usr/local/bin/delay-deploy", "recovery", "loader"], check=False, timeout=600)
@@ -896,7 +946,7 @@ def main(argv):
     if cmd == "check" and len(argv) == 5:
         return cmd_check(argv[2], argv[3], argv[4])
     if os.geteuid() != 0:
-        print("delay-autoinstall: 루트 권한이 필요합니다", file=sys.stderr)
+        print(T("delay-autoinstall: 루트 권한이 필요합니다", "delay-autoinstall: root privileges are required"), file=sys.stderr)
         return 77
     if cmd == "run":
         return cmd_run()

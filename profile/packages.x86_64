@@ -3,7 +3,6 @@ base
 base-devel
 linux-delayos
 linux-delayos-headers
-linux-lts
 linux-firmware
 linux-firmware-marvell
 intel-ucode
@@ -46,7 +45,7 @@ mdadm
 smartmontools
 udisks2
 snapper
-# snapshots before every pacman transaction + GRUB submenu "이전 상태로 부팅" (docs/recovery.md)
+# snapshots before every pacman transaction + GRUB submenu "이전 상태로 부팅" (docs/ko/recovery.md)
 snap-pac
 grub-btrfs
 inotify-tools
@@ -115,12 +114,11 @@ xf86-video-amdgpu
 xf86-video-ati
 xf86-video-nouveau
 xf86-input-libinput
-nvidia-open-dkms
-# OBS virtual camera (linux-delayos has no built-in v4l2loopback since 7.3.6-3, see docs/packaging.md)
+# OBS virtual camera (linux-delayos has no built-in v4l2loopback since 7.3.6-3, see docs/ko/packaging.md)
 v4l2loopback-dkms
-nvidia-utils
-nvidia-settings
-nvidia-prime
+# NVIDIA: not in the image. delay-gpu-setup installs nvidia-open-dkms + nvidia-utils (+ lib32) from the
+# network on PCs with an NVIDIA GPU (Turing and newer); until then nouveau drives the screen.
+# nvidia-settings and nvidia-prime: Store.
 # Laptops with two GPUs: "run on the discrete GPU" of KDE launchers (Steam's desktop file asks for
 # it, delay-shell starts apps through kioclient) and of Lutris. delay-gpu-setup enables the
 # service only on PCs with more than one GPU.
@@ -213,9 +211,9 @@ ffmpegthumbs
 kdegraphics-thumbnailers
 kimageformats
 qt6-imageformats
-packagekit-qt6
 flatpak
-discover
+# (no KDE Discover or packagekit-qt6 since round 17: the Delay Store is the only store, and Discover
+#  was what still held Qt WebEngine in the image)
 fwupd
 
 ## ───────── Fonts ─────────
@@ -253,13 +251,12 @@ waydroid
 distrobox
 podman
 fuse-overlayfs
-# "Windows Engine" (WinBoat: Windows VM in a container, apps as native windows)
-docker
-docker-compose
 libnotify
 
 ## ───────── Everyday apps ─────────
-google-chrome
+# No web browser in the image (round 17, the user's decision): the first-start wizard offers Chrome, Firefox,
+# Edge, Brave, Opera and Vivaldi, the Store has them too; until one is installed a web link shows
+# delay-nobrowser ("install a browser from the Delay Store").
 vlc
 
 ## ───────── Low-memory session (≤512 MB RAM) ─────────
@@ -309,7 +306,7 @@ xdg-utils
 polkit
 fastfetch
 
-## ───────── DelayOS itself, as packages (docs/packaging.md) ─────────
+## ───────── DelayOS itself, as packages (docs/ko/packaging.md) ─────────
 ## Built by build.sh from profile/airootfs (packages/delayos-*/files.list) into the delayos-local
 ## repo; installed systems update them from the [delayos] repository. build.sh adds delayos-keyring
 ## and delayos-desktop when the repository key exists (tools/make-delayos-repo-key.sh).
@@ -318,4 +315,4 @@ delayos-settings-base
 delayos-branding
 delayos-shell
 delayos-apps
-delayos-winboot
+delayos-winsetup

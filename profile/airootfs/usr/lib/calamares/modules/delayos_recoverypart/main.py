@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # DelayOS recovery partition: after Calamares created and formatted the DelayOS partitions and
-# before they are mounted (and before delayos_winparts takes its space in front of it), take 2 GiB from the end of the new,
+# before they are mounted take 2 GiB from the end of the new,
 # still empty btrfs root partition, make the hidden recovery partition there (ext4, label
 # DELAYOS-RE) and copy the recovery environment (/usr/share/delayos/recovery/image) onto it.
 # All work is done by /usr/local/bin/delay-deploy recovery create; docs/ko/recovery.md.
@@ -18,8 +18,31 @@ import libcalamares
 TOOL = "/usr/local/bin/delay-deploy"
 
 
+def _ko():
+    # installer language = the live session's language (English unless the session is Korean)
+    for k in ("DELAYOS_LANG", "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"):
+        v = (os.environ.get(k) or "").strip()
+        if v and v not in ("C", "POSIX") and not v.startswith("C."):
+            return v.lower().startswith("ko")
+    try:
+        with open("/etc/locale.conf") as f:
+            for line in f:
+                if line.startswith("LANG="):
+                    return line[5:].strip().strip('"').lower().startswith("ko")
+    except OSError:
+        pass
+    return False
+
+
+KO = _ko()
+
+
+def T(ko, en):
+    return ko if KO else en
+
+
 def pretty_name():
-    return "복구 파티션을 만드는 중"
+    return T("복구 파티션을 만드는 중", "Creating the recovery partition")
 
 
 def _unobscure(s):

@@ -2,7 +2,7 @@
 ##
 ## Why: every file on the install medium must stay under 4 GiB (FAT32). Rufus in "ISO mode" and
 ## similar tools copy the files of the ISO to a FAT32 stick; with a larger airootfs.sfs they fall
-## back to NTFS and a chain loader, and the stick no longer starts on many PCs (docs/secure-boot.md).
+## back to NTFS and a chain loader, and the stick no longer starts on many PCs (docs/ko/secure-boot.md).
 ##
 ## How: build.sh downloads these packages and everything they need that the live image does not
 ## have, and puts them on the medium as a small pacman repository (/delayos/pkgs). The installer
@@ -10,15 +10,18 @@
 ## network is needed and the versions match the image. An AUR package of ../aur-packages.txt that is
 ## named here goes the same way instead of into the image.
 ##
+## Everything here is installed by every install (there are no editions any more), except "ondemand".
+## Big apps (Chrome, LibreOffice, GIMP, Lutris, Bottles, ...) are NOT carried: apps like Chrome, LibreOffice,
+## GIMP install from the Store in one click. The ISO is about 3.5 GB (3,482,845,184 bytes, 2026.12.04).
+##
 ## One package per line. A word after the name:
-##   optional   left out when the user picks "Minimal" on the installer's Software page
-##   nvidia     installed only on a PC with an NVIDIA GPU
-##   lts        installed with every edition (Minimal too) as long as linux-lts is installed: the headers
-##              of the fallback kernel, without which the DKMS packages of the image (v4l2loopback, xpadneo)
-##              print "Missing <version>-lts kernel headers for module ..." in every install log
+##   ondemand   carried, never installed by default: delay-setlang installs it when its language is chosen
+##              (input methods; docs/en/i18n.md)
+## (the old tags "optional", "nvidia" and "lts" are gone: no editions, NVIDIA and linux-lts are installed
+## from the network by delay-gpu-setup and delay-postinstall)
 ##
 ## Do not move here: anything the live session or the installer itself needs, packages that create
-## users/groups the live user is put into (docker), kernels and drivers.
+## users/groups the live user is put into, kernels and drivers.
 
 ## ───────── Windows apps (Wine) ─────────
 wine-staging
@@ -29,45 +32,29 @@ winetricks
 gst-plugins-good
 gst-libav
 # (lib32-gst-plugins-good/-base are only in the AUR, not in aur-packages.txt, and were left out of every ISO with a warning: removed)
-# "Windows Engine" (WinBoat, AUR) and what only it uses. docker stays in the image: the live user
-# is a member of its group.
-winboat-bin
-freerdp
-qemu-desktop
+# Delay Engine's Proton (DelayOS build, Proton-CachyOS sources): not in the Arch repositories; build.sh
+# takes it from the published [delayos] repository (tools/repo-fetch.sh). Without it delay-open uses umu/Wine.
+proton-delayos
 
-## ───────── Game launchers ─────────
-lutris optional
-# AUR
-bottles optional
+## ───────── Input methods of other languages (Korean fcitx5-hangul is in the image) ─────────
+## delay-setlang installs the one of the chosen language from here (installer, live session); an installed
+## system without the medium gets it from the network (delay-langpack.service).
+fcitx5-mozc ondemand
+fcitx5-chinese-addons ondemand
+fcitx5-chewing ondemand
+fcitx5-unikey ondemand
 
-## ───────── Everyday apps ─────────
-libreoffice-fresh optional
-libreoffice-fresh-ko optional
-gimp optional
-
-## ───────── 32-bit NVIDIA libraries (32-bit games; the live desktop is 64-bit) ─────────
-## delay-gpu-setup expects them next to nvidia-utils on NVIDIA PCs and removes them elsewhere.
-lib32-nvidia-utils nvidia
-# Headers of the fallback kernel linux-lts: with them DKMS builds v4l2loopback, xpadneo and the NVIDIA module for
-# it as well, so linux-lts (Secure Boot off) starts with the NVIDIA driver instead of a bare
-# framebuffer (nvidia-utils blacklists nouveau). Not the kernel itself, which stays in the image.
-# build.sh leaves it out when its version is not the one of linux-lts in the image.
-linux-lts-headers lts
-
-## ───────── Fonts for scripts beyond Latin/CJK ─────────
-noto-fonts-extra
-
-## ───────── Hardware and file compatibility (docs/compatibility.md) ─────────
+## ───────── Hardware and file compatibility (docs/ko/compatibility.md) ─────────
 ## None of these runs at idle: ipp-usb and iio-sensor-proxy start from udev only when such a device is
 ## there, fprintd and the scanner backends on D-Bus / when an app asks.
 # printers and scanners without vendor drivers (IPP-over-USB, eSCL/WSD network scanners) + KDE scan app
-ipp-usb optional
-sane-airscan optional
-skanpage optional
+ipp-usb
+sane-airscan
+skanpage
 # fingerprint readers (login, sudo, lock screen through KDE)
-fprintd optional
+fprintd
 # accelerometer / light sensor: screen rotation on 2-in-1 laptops and tablets
-iio-sensor-proxy optional
+iio-sensor-proxy
 # Windows file sharing: smb:// in the file manager, mounting shares
 kio-extras
 smbclient

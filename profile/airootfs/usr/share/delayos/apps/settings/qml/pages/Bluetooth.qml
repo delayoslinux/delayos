@@ -15,30 +15,30 @@ SPage {
     function refresh() { load() }
 
     SRow {
-        key: "bt-power"; icon: "network-bluetooth"; iconColor: "#4C8DF6"
+        key: "bt-power"; icon: "network-bluetooth"; iconColor: "#3D7FE8"
         title: "Bluetooth"
-        subtitle: !pg.st.available ? "Bluetooth 어댑터를 찾지 못했습니다" : pg.st.powered ? "켜짐 · 다른 장치에서 이 PC를 찾을 수 있습니다" : "꺼짐"
+        subtitle: !pg.st.available ? qsTr("Bluetooth 어댑터를 찾지 못했습니다") : pg.st.powered ? qsTr("켜짐 · 다른 장치에서 이 PC를 찾을 수 있습니다") : qsTr("꺼짐")
         enabled: pg.st.available
         SToggle { checked: pg.st.powered
             onToggled: (on) => { pg.st = Object.assign({}, pg.st, { powered: on }); win.call("sb.bt.power", [on], function(r) { if (r && !r.error) pg.st = r; else pg.load() }) } }
     }
     RowLayout {
         Layout.fillWidth: true; Layout.topMargin: 28; Layout.bottomMargin: 8
-        SText { role: "header"; text: "장치"; Layout.fillWidth: true }
-        SButton { text: pg.scanning ? "찾는 중…" : "장치 추가"; icon: "list-add"; busy: pg.scanning; enabled: pg.st.powered; onClicked: pg.scan() }
+        SText { role: "header"; text: qsTr("장치"); Layout.fillWidth: true }
+        SButton { text: pg.scanning ? qsTr("찾는 중…") : qsTr("장치 추가"); icon: "list-add"; busy: pg.scanning; enabled: pg.st.powered; onClicked: pg.scan() }
     }
-    SText { visible: pg.st.devices.length === 0; role: "sub"; text: pg.st.powered ? "장치가 없습니다. 장치를 페어링 모드로 두고 '장치 추가'를 누르세요." : "Bluetooth를 켜면 장치가 표시됩니다."; Layout.bottomMargin: 6 }
+    SText { visible: pg.st.devices.length === 0; role: "sub"; text: pg.st.powered ? qsTr("장치가 없습니다. 장치를 페어링 모드로 두고 '장치 추가'를 누르세요.") : qsTr("Bluetooth를 켜면 장치가 표시됩니다."); Layout.bottomMargin: 6 }
     Repeater {
         id: devRep
         model: pg.st.devices
         SRow {
             icon: modelData.icon
             title: modelData.name
-            subtitle: (modelData.connected ? "연결됨" : modelData.paired ? "페어링됨" : "사용 가능") + (modelData.battery ? " · 배터리 " + modelData.battery + "%" : "")
+            subtitle: (modelData.connected ? qsTr("연결됨") : modelData.paired ? qsTr("페어링됨") : qsTr("사용 가능")) + (modelData.battery ? qsTr(" · 배터리 ") + modelData.battery + "%" : "")
             Row {
                 spacing: 8
                 SButton {
-                    text: modelData.connected ? "연결 끊기" : "연결"
+                    text: modelData.connected ? qsTr("연결 끊기") : qsTr("연결")
                     kind: modelData.connected ? "ghost" : "accent"
                     busy: pg.busyMac === modelData.mac
                     onClicked: {
@@ -49,12 +49,12 @@ SPage {
                             // the device wants a PIN / passkey typed or confirmed: the pairing here has no
                             // way to ask for one (it pairs "Just Works" devices); say so instead of a bare failure
                             if (r && r.pin) { pg.pinName = name; pinDlg.open() }
-                            else if (r && r.ok === false) win.toast("연결하지 못했습니다", "g:cross")
+                            else if (r && r.ok === false) win.toast(qsTr("연결하지 못했습니다"), "g:cross")
                             pg.load()
                         })
                     }
                 }
-                SButton { visible: modelData.paired; text: "제거"; onClicked: win.call("sb.bt.remove", [modelData.mac], pg.load) }
+                SButton { visible: modelData.paired; text: qsTr("제거"); onClicked: win.call("sb.bt.remove", [modelData.mac], pg.load) }
             }
         }
     }
@@ -62,14 +62,14 @@ SPage {
     property string pinName: ""
     SDialog {
         id: pinDlg; parent: pg
-        title: "PIN이 필요한 장치입니다"
-        text: pg.pinName + " 장치는 페어링할 때 PIN이나 암호 키를 입력하거나 확인해야 합니다. Bluetooth 고급 설정의 '장치 추가'에서 연결하세요."
-        acceptText: "고급 설정 열기"; rejectText: "닫기"
+        title: qsTr("PIN이 필요한 장치입니다")
+        text: qsTr("%1 장치는 페어링할 때 PIN이나 암호 키를 입력하거나 확인해야 합니다. Bluetooth 고급 설정의 '장치 추가'에서 연결하세요.").arg(pg.pinName)
+        acceptText: qsTr("고급 설정 열기"); rejectText: qsTr("닫기")
         onAccepted: { pinDlg.close(); sys.detach(["kcmshell6", "kcm_bluetooth"]) }
     }
-    SHeader { text: "기타 장치" }
-    SRow { icon: "input-mouse"; title: "마우스 및 터치패드"; subtitle: "버튼, 포인터 속도, 스크롤"; chevron: true; onClicked: pg.navigate("mouse") }
-    SRow { icon: "input-keyboard"; title: "키보드"; subtitle: "입력 언어 및 자판 배열"; chevron: true; onClicked: pg.navigate("time#kbd") }
-    SRow { icon: "g:gamepad"; title: "게임 컨트롤러"; subtitle: "게임패드 및 조이스틱"; chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_gamecontroller"]) }
-    SRow { icon: "printer"; title: "프린터 및 스캐너"; chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_printer_manager"]) }
+    SHeader { text: qsTr("기타 장치") }
+    SRow { icon: "input-mouse"; title: qsTr("마우스 및 터치패드"); subtitle: qsTr("버튼, 포인터 속도, 스크롤"); chevron: true; onClicked: pg.navigate("mouse") }
+    SRow { icon: "input-keyboard"; title: qsTr("키보드"); subtitle: qsTr("입력 언어 및 자판 배열"); chevron: true; onClicked: pg.navigate("time#kbd") }
+    SRow { icon: "g:gamepad"; title: qsTr("게임 컨트롤러"); subtitle: qsTr("게임패드 및 조이스틱"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_gamecontroller"]) }
+    SRow { icon: "printer"; title: qsTr("프린터 및 스캐너"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_printer_manager"]) }
 }

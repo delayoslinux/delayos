@@ -3,7 +3,7 @@ import QtQuick.Templates as T
 import DelayUI
 
 // Menu row (32 px): icon 16, label 13 px, shortcut hint right-aligned 12 px text-3, › for submenus.
-//   danger: red label (#FF6B6B), e.g. "영구 삭제"
+//   danger: red label (#F7706B), e.g. "영구 삭제"
 T.MenuItem {
     id: c
     property string iconName: ""

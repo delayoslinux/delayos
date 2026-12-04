@@ -38,13 +38,13 @@ PlasmoidItem {
     readonly property string appName: {
         rev
         var t = tasks.activeTask
-        if (!t || !t.valid) return "바탕 화면"
+        if (!t || !t.valid) return Tr.t("바탕 화면")
         var appId = tasks.data(t, TaskManager.AbstractTasksModel.AppId)
         var url = tasks.data(t, TaskManager.AbstractTasksModel.LauncherUrlWithoutIcon)
-        if (Apps.isWindowsApp(appId, url)) return "Windows 앱"
+        if (Apps.isWindowsApp(appId, url)) return Tr.t("Windows 앱")
         var n = tasks.data(t, TaskManager.AbstractTasksModel.AppName)
         if (!n) n = tasks.data(t, Qt.DisplayRole)
-        return n ? n : "바탕 화면"
+        return n ? n : Tr.t("바탕 화면")
     }
 
     Activator { id: act; containment: Plasmoid.containment }
@@ -95,7 +95,7 @@ PlasmoidItem {
             font.family: Theme.font
             font.pixelSize: Theme.fsBody
             font.weight: Font.Medium
-            color: root.dark ? "#B8BEC8" : "#1B1D22"
+            color: root.dark ? "#BDBDC3" : "#1F1F23"
         }
     }
 }

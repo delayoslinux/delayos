@@ -3,7 +3,7 @@
 # did it (docs/bughunt/area-a.md A12, docs/bughunt/round2-crosscheck.md X1). Windows keeps the hardware clock
 # in local time, Linux in UTC: each system showed a clock 9 hours off after the other one had run.
 #   - only when Windows is on this PC: its boot manager on the EFI partition, a Windows entry in the boot
-#     menu (os-prober), or the hidden Windows of "Windows 게임";
+#     menu (os-prober), or a Windows that delay-winsetup installed (WIN_PARTUUID in /etc/delayos/winsetup.conf);
 #   - only when the clock is synchronised over the network right now: the hardware clock is then rewritten
 #     from a time that is known to be right, whichever system wrote it last;
 #   - once: the marker is written when the clock is in local time, so a later "timedatectl set-local-rtc 0"

@@ -11,10 +11,10 @@ TDialog {
     function showFor(p) {
         v = backend.volumeInfo(p)
         if (!v || v.total === undefined) return
-        title = (v.name || "로컬 디스크") + " 속성"
+        title = (v.name || qsTr("로컬 디스크")) + qsTr(" 속성")
         open()
     }
-    buttons: ["확인"]
+    buttons: [qsTr("확인")]
     dialogWidth: 440
 
     Row {
@@ -24,8 +24,8 @@ TDialog {
     }
     Rectangle { width: parent ? parent.width : 300; height: 1; color: Theme.divider }
     Repeater {
-        model: [["종류", dp.v.kind], ["파일 시스템", dp.v.fs], ["장치", dp.v.device], ["마운트 위치", dp.v.mount]]
-            .concat(dp.v.model ? [["디스크", dp.v.model]] : [])
+        model: [[qsTr("종류"), dp.v.kind], [qsTr("파일 시스템"), dp.v.fs], [qsTr("장치"), dp.v.device], [qsTr("마운트 위치"), dp.v.mount]]
+            .concat(dp.v.model ? [[qsTr("디스크"), dp.v.model]] : [])
         delegate: Row {
             required property var modelData
             width: parent ? parent.width : 300
@@ -35,8 +35,8 @@ TDialog {
     }
     Rectangle { width: parent ? parent.width : 300; height: 1; color: Theme.divider }
     Repeater {
-        model: [["사용 중인 공간", dp.v.usedBytes, dp.v.usedText, Theme.accent],
-                ["여유 공간", dp.v.freeBytes, dp.v.freeText, Theme.sliderTrack]]
+        model: [[qsTr("사용 중인 공간"), dp.v.usedBytes, dp.v.usedText, Theme.accent],
+                [qsTr("여유 공간"), dp.v.freeBytes, dp.v.freeText, Theme.sliderTrack]]
         delegate: Row {
             required property var modelData
             width: parent ? parent.width : 300
@@ -51,7 +51,7 @@ TDialog {
     Row {
         width: parent ? parent.width : 300
         Item { width: 20; height: 1 }
-        Text { width: 110; text: "용량"; font.family: Theme.font; font.pixelSize: 12; color: Theme.text2 }
+        Text { width: 110; text: qsTr("용량"); font.family: Theme.font; font.pixelSize: 12; color: Theme.text2 }
         Text { width: parent.width - 200; text: dp.v.totalBytes || ""; font.family: Theme.font; font.pixelSize: 12; color: Theme.text1; horizontalAlignment: Text.AlignRight }
         Text { width: 70; text: dp.v.totalText || ""; font.family: Theme.font; font.pixelSize: 12; font.weight: Font.DemiBold; color: Theme.text1; horizontalAlignment: Text.AlignRight }
     }
@@ -83,7 +83,7 @@ TDialog {
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: donut.bottom; anchors.topMargin: 8
-            text: "드라이브 " + (dp.v.mount || "")
+            text: qsTr("드라이브 ") + (dp.v.mount || "")
             font.family: Theme.font; font.pixelSize: 12; color: Theme.text2
         }
     }

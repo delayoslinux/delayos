@@ -101,7 +101,7 @@ PopupWindow {
     // the rows actually shown
     readonly property var rows: {
         if (isCommand)
-            return command.length ? [{ title: command, subtitle: "터미널에서 실행", glyph: "code", icon: "" }] : []
+            return command.length ? [{ title: command, subtitle: Tr.t("터미널에서 실행"), glyph: "code", icon: "" }] : []
         if (q.trim().length)
             return sm.rows
         return null   // suggestions: rendered from suggestModel
@@ -137,7 +137,7 @@ PopupWindow {
             iconSize: 16
             leftInset: 12
             showEnterChip: true
-            placeholder: "앱, 설정, 웹 검색"
+            placeholder: Tr.t("앱, 설정, 웹 검색")
             focus: true
             onTextChanged: bar.current = 0
             onAccepted: bar.activate(bar.current)

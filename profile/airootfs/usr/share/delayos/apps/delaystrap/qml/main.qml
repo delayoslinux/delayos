@@ -198,11 +198,11 @@ Window {
                         model: app.nav
                         Column {
                             width: parent.width; spacing: 1
-                            property bool open: modelData.g !== "더 보기" || app.moreOpen || modelData.items.some(function(x) { return x.id === app.page })
-                            SText { text: modelData.g + (modelData.g === "더 보기" ? (parent.open ? "  ˄" : "  ˅") : ""); role: "sub"; leftPadding: 10; topPadding: 10; bottomPadding: 4
+                            property bool open: modelData.g !== qsTr("더 보기") || app.moreOpen || modelData.items.some(function(x) { return x.id === app.page })
+                            SText { text: modelData.g + (modelData.g === qsTr("더 보기") ? (parent.open ? "  ˄" : "  ˅") : ""); role: "sub"; leftPadding: 10; topPadding: 10; bottomPadding: 4
                                     // keyboard: the 더 보기 header is a Tab stop (Enter / Space open and close it); without it
                                     // 바로 가기 / 뉴스 / 정보 could not be reached without the mouse
-                                    MouseArea { id: moreMa; anchors.fill: parent; enabled: modelData.g === "더 보기"
+                                    MouseArea { id: moreMa; anchors.fill: parent; enabled: modelData.g === qsTr("더 보기")
                                                 activeFocusOnTab: enabled; onActiveFocusChanged: Theme.focusRing(parent, activeFocus)
                                                 Keys.onPressed: (e) => Theme.keyClick(e, moreMa)
                                                 cursorShape: Qt.PointingHandCursor; onClicked: app.moreOpen = !app.moreOpen } }

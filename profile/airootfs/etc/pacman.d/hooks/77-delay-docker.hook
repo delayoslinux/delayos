@@ -1,0 +1,11 @@
+# Docker comes from the Store now (round 17, no longer in the image): when it gets installed, the people who
+# use this PC join the docker group and the socket starts on demand, as the image used to set up.
+[Trigger]
+Operation = Install
+Type = Package
+Target = docker
+
+[Action]
+Description = Setting up Docker for the users of this PC...
+When = PostTransaction
+Exec = /usr/lib/delayos/delay-docker-setup

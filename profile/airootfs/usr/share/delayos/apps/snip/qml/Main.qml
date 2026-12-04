@@ -12,7 +12,7 @@ TWindow {
     minimumWidth: 640
     minimumHeight: 400
     visible: false
-    title: "캡처 도구"
+    title: qsTr("캡처 도구")
 
     property url image: ""
     property int imgW: 0
@@ -49,7 +49,7 @@ TWindow {
         target: backend
         function onAutoSaved(saved) {
             win.lastSaved = saved
-            win.toast.show(saved ? "클립보드에 복사하고 " + backend.screenshotsFolderLabel() + "에 저장했어요" : "클립보드에 복사했어요", "check")
+            win.toast.show(saved ? qsTr("클립보드에 복사하고 %1에 저장했어요").arg(backend.screenshotsFolderLabel()) : qsTr("클립보드에 복사했어요"), "check")
         }
     }
     property string lastSaved: ""
@@ -62,7 +62,7 @@ TWindow {
     }
     function strokesJson() { return JSON.stringify(strokes) }
     function cropJson() { return cropRect ? JSON.stringify(cropRect) : "null" }
-    function copyOut() { if (backend.copy(image, strokesJson(), cropJson())) win.toast.show("클립보드에 복사했어요", "check") }
+    function copyOut() { if (backend.copy(image, strokesJson(), cropJson())) win.toast.show(qsTr("클립보드에 복사했어요"), "check") }
     function undo() { if (!strokes.length) return; redoStack = redoStack.concat([strokes[strokes.length - 1]]); strokes = strokes.slice(0, -1) }
     function redo() { if (!redoStack.length) return; strokes = strokes.concat([redoStack[redoStack.length - 1]]); redoStack = redoStack.slice(0, -1) }
 
@@ -77,7 +77,9 @@ TWindow {
         target: backend
         function onCaptured(url, w, h) {
             win.busy = false
-            if (win.fullAfterGrab) { win.fullAfterGrab = false; win.loadImage(url); return }
+            // --full, or 전체 화면 chosen in the editor: the whole grab is the snip (the overlay waited for a
+            // click on its own 전체 화면 button, with no hint, as if nothing had happened)
+            if (win.fullAfterGrab || win.snipMode === "full") { win.fullAfterGrab = false; win.loadImage(url); return }
             overlay.mode = win.snipMode
             overlay.start(url, w, h)
         }
@@ -106,28 +108,28 @@ TWindow {
             x: 8
             anchors.verticalCenter: parent.verticalCenter
             spacing: 6
-            TIconButton { iconName: "arrow-left"; tip: "뒤로"; enabled: win.image.toString() !== ""; onClicked: { win.image = ""; win.strokes = []; win.cropRect = null } }
-            TButton { variant: "accent"; iconName: "plus"; text: "새 캡처"; implicitHeight: 30; onClicked: win.newSnip() }
+            TIconButton { iconName: "arrow-left"; tip: qsTr("뒤로"); enabled: win.image.toString() !== ""; onClicked: { win.image = ""; win.strokes = []; win.cropRect = null } }
+            TButton { variant: "accent"; iconName: "plus"; text: qsTr("새 캡처"); implicitHeight: 30; onClicked: win.newSnip() }
             TDropdown {
                 implicitWidth: 112; implicitHeight: 30; flat: true; font.pixelSize: 12; iconName: "rect"
-                model: ["사각형", "자유형", "창", "전체 화면"]
+                model: [qsTr("사각형"), qsTr("자유형"), qsTr("창"), qsTr("전체 화면")]
                 currentIndex: ["rect", "free", "window", "full"].indexOf(win.snipMode)
                 onActivated: (i) => win.snipMode = ["rect", "free", "window", "full"][i]
             }
             TDropdown {
                 implicitWidth: 118; implicitHeight: 30; flat: true; font.pixelSize: 12; iconName: "timer"
-                model: ["지연 없음", "3초 지연", "5초 지연", "10초 지연"]
+                model: [qsTr("지연 없음"), qsTr("3초 지연"), qsTr("5초 지연"), qsTr("10초 지연")]
                 currentIndex: [0, 3, 5, 10].indexOf(win.delay)
                 onActivated: (i) => win.delay = [0, 3, 5, 10][i]
             }
             Rectangle { width: 1; height: 22; anchors.verticalCenter: parent.verticalCenter; color: Theme.divider }
-            ToolTile { tool: "pen"; iconName: "pen"; barColor: win.penColor; tip: "볼펜" }
-            ToolTile { tool: "highlighter"; iconName: "highlighter"; barColor: "#F5D547"; tip: "형광펜" }
-            ToolTile { tool: "eraser"; iconName: "eraser"; tip: "지우개" }
-            ToolTile { tool: "crop"; iconName: "crop"; tip: "이미지 자르기" }
+            ToolTile { tool: "pen"; iconName: "pen"; barColor: win.penColor; tip: qsTr("볼펜") }
+            ToolTile { tool: "highlighter"; iconName: "highlighter"; barColor: "#F5D547"; tip: qsTr("형광펜") }
+            ToolTile { tool: "eraser"; iconName: "eraser"; tip: qsTr("지우개") }
+            ToolTile { tool: "crop"; iconName: "crop"; tip: qsTr("이미지 자르기") }
             Rectangle { width: 1; height: 22; anchors.verticalCenter: parent.verticalCenter; color: Theme.divider }
-            TIconButton { iconName: "undo"; tip: "실행 취소 (Ctrl+Z)"; enabled: win.strokes.length > 0; onClicked: win.undo() }
-            TIconButton { iconName: "redo"; tip: "다시 실행 (Ctrl+Y)"; enabled: win.redoStack.length > 0; onClicked: win.redo() }
+            TIconButton { iconName: "undo"; tip: qsTr("실행 취소 (Ctrl+Z)"); enabled: win.strokes.length > 0; onClicked: win.undo() }
+            TIconButton { iconName: "redo"; tip: qsTr("다시 실행 (Ctrl+Y)"); enabled: win.redoStack.length > 0; onClicked: win.redo() }
         }
         Row {
             anchors.right: parent.right
@@ -136,13 +138,13 @@ TWindow {
             spacing: 4
             enabled: win.image.toString() !== ""
             opacity: enabled ? 1 : 0.4
-            TIconButton { iconName: "zoom-out"; tip: "축소"; onClicked: win.zoom = Math.max(0.1, win.zoom - 0.1) }
+            TIconButton { iconName: "zoom-out"; tip: qsTr("축소"); onClicked: win.zoom = Math.max(0.1, win.zoom - 0.1) }
             Text { anchors.verticalCenter: parent.verticalCenter; width: 40; horizontalAlignment: Text.AlignHCenter; text: Math.round(win.zoom * 100) + "%"; font.family: Theme.font; font.pixelSize: 12; color: Theme.text2 }
-            TIconButton { iconName: "zoom-in"; tip: "확대"; onClicked: win.zoom = Math.min(4, win.zoom + 0.1) }
+            TIconButton { iconName: "zoom-in"; tip: qsTr("확대"); onClicked: win.zoom = Math.min(4, win.zoom + 0.1) }
             Item { width: 6; height: 1 }
-            TButton { variant: "ghost"; iconName: "copy"; text: "복사"; implicitHeight: 30; fontSize: 12; onClicked: win.copyOut() }
-            TButton { variant: "ghost"; iconName: "save"; text: "저장"; implicitHeight: 30; fontSize: 12; onClicked: saveDlg.open() }
-            TIconButton { id: moreBtn; iconName: "more"; tip: "더 보기"; onClicked: moreMenu.popup(moreBtn, -180, moreBtn.height + 2) }
+            TButton { variant: "ghost"; iconName: "copy"; text: qsTr("복사"); implicitHeight: 30; fontSize: 12; onClicked: win.copyOut() }
+            TButton { variant: "ghost"; iconName: "save"; text: qsTr("저장"); implicitHeight: 30; fontSize: 12; onClicked: saveDlg.open() }
+            TIconButton { id: moreBtn; iconName: "more"; tip: qsTr("더 보기"); onClicked: moreMenu.popup(moreBtn, -180, moreBtn.height + 2) }
         }
     }
     component ToolTile: TIconButton {
@@ -276,39 +278,39 @@ TWindow {
                 }
                 TIcon { anchors.centerIn: parent; name: "scissors"; size: 34; stroke: 2; color: "white" }
             }
-            Text { anchors.horizontalCenter: parent.horizontalCenter; text: "화면의 무엇이든 캡처하세요"; font.family: Theme.font; font.pixelSize: 18; font.weight: Font.DemiBold; color: Theme.text1 }
-            Text { anchors.horizontalCenter: parent.horizontalCenter; text: "Win+Shift+S를 눌러도 돼요. 캡처하면 클립보드에 복사되고 " + backend.screenshotsFolderLabel() + "에 저장돼요."; font.family: Theme.font; font.pixelSize: 13; color: Theme.text2 }
+            Text { anchors.horizontalCenter: parent.horizontalCenter; text: qsTr("화면의 무엇이든 캡처하세요"); font.family: Theme.font; font.pixelSize: 18; font.weight: Font.DemiBold; color: Theme.text1 }
+            Text { anchors.horizontalCenter: parent.horizontalCenter; text: qsTr("Win+Shift+S를 눌러도 돼요. 캡처하면 클립보드에 복사되고 %1에 저장돼요.").arg(backend.screenshotsFolderLabel()); font.family: Theme.font; font.pixelSize: 13; color: Theme.text2 }
             Item { width: 1; height: 4 }
-            TButton { anchors.horizontalCenter: parent.horizontalCenter; variant: "accent"; iconName: "plus"; text: "새 캡처"; onClicked: win.newSnip() }
+            TButton { anchors.horizontalCenter: parent.horizontalCenter; variant: "accent"; iconName: "plus"; text: qsTr("새 캡처"); onClicked: win.newSnip() }
         }
     }
 
     TMenu {
         id: moreMenu
-        TMenuItem { text: "파일 위치 열기"; iconName: "folder-open"; enabled: win.lastSaved !== ""; onTriggered: backend.openFolder(win.lastSaved) }
+        TMenuItem { text: qsTr("파일 위치 열기"); iconName: "folder-open"; enabled: win.lastSaved !== ""; onTriggered: backend.openFolder(win.lastSaved) }
         TMenu {
-            title: "펜 색"
+            title: qsTr("펜 색")
             Repeater {
-                model: [["강조 색", Theme.accent], ["검정", "#111111"], ["흰색", "#FFFFFF"], ["빨강", "#E5484D"], ["파랑", "#3E7BFA"], ["초록", "#30A46C"]]
+                model: [[qsTr("강조 색"), Theme.accent], [qsTr("검정"), "#111111"], [qsTr("흰색"), "#FFFFFF"], [qsTr("빨강"), "#E5484D"], [qsTr("파랑"), "#3E7BFA"], [qsTr("초록"), "#30A46C"]]
                 delegate: TMenuItem { required property var modelData; text: modelData[0]; checkable: true; checked: String(win.penColor) === String(modelData[1]); onTriggered: win.penColor = modelData[1] }
             }
         }
-        TMenuItem { text: "잉크 모두 지우기"; iconName: "trash"; enabled: win.strokes.length > 0; onTriggered: { win.redoStack = []; win.strokes = [] } }
+        TMenuItem { text: qsTr("잉크 모두 지우기"); iconName: "trash"; enabled: win.strokes.length > 0; onTriggered: { win.redoStack = []; win.strokes = [] } }
     }
 
     FileDialog {
         id: saveDlg
-        title: "다른 이름으로 저장"
+        title: qsTr("다른 이름으로 저장")
         fileMode: FileDialog.SaveFile
-        nameFilters: ["PNG 이미지 (*.png)", "JPEG 이미지 (*.jpg)"]
+        nameFilters: [qsTr("PNG 이미지 (*.png)"), qsTr("JPEG 이미지 (*.jpg)")]
         defaultSuffix: "png"
         currentFolder: backend.screenshotsUrl()
-        onAccepted: if (backend.saveAs(win.image, win.strokesJson(), win.cropJson(), selectedFile.toString())) win.toast.show("저장했어요", "check")
+        onAccepted: if (backend.saveAs(win.image, win.strokesJson(), win.cropJson(), selectedFile.toString())) win.toast.show(qsTr("저장했어요"), "check")
     }
 
     Shortcut { sequence: "Ctrl+N"; onActivated: win.newSnip() }
     Shortcut { sequences: [StandardKey.Copy]; onActivated: win.copyOut() }
-    Shortcut { sequences: [StandardKey.Save]; onActivated: saveDlg.open() }
+    Shortcut { sequences: [StandardKey.Save]; enabled: win.image.toString() !== ""; onActivated: saveDlg.open() }
     Shortcut { sequences: [StandardKey.Undo]; onActivated: win.undo() }
     Shortcut { sequences: ["Ctrl+Y", "Ctrl+Shift+Z"]; onActivated: win.redo() }
     Shortcut { sequences: ["Ctrl++", "Ctrl+="]; onActivated: win.zoom = Math.min(4, win.zoom + 0.1) }

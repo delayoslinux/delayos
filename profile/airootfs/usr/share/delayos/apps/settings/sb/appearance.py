@@ -82,8 +82,6 @@ def _write_scheme_accent(name, hexcol):
         res.append(ln)
     os.makedirs(SCHEME_DIRS[0], exist_ok=True)
     dst = os.path.join(SCHEME_DIRS[0], name + ".colors")
-    if os.path.abspath(src) == os.path.abspath(dst):
-        pass
     with open(dst + ".tmp", "w", encoding="utf-8") as f:
         f.write("\n".join(res) + "\n")
     os.replace(dst + ".tmp", dst)

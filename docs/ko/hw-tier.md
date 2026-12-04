@@ -49,7 +49,7 @@ RAM 기준은 "4 GB / 8 GB / 16 GB 모듈" PC가 MemTotal로 조금 덜 보이�
 
 | 항목 | potato | low | mid / high | 이유 |
 |---|---|---|---|---|
-| sched-ext (scx_lavd) | 로드 안 함, 커널 BORE | lavd | lavd | 로드에 CPU 약 2.5초(로그인 화면 직후), 2코어에서는 그 CPU가 데스크톱 시작과 겹침. 측정: 부팅 userspace 3.30 → 2.94 s, scx_lavd 13 MB |
+| sched-ext (scx_lavd) | 로드 안 함, 커널 BORE | 로드 안 함, 커널 BORE | 로드 안 함, 커널 BORE | Round 17부터 모든 등급에서 BORE가 기본(측정: 깨우기 지연 평균 484 µs / p99 2.8 ms, scx_lavd는 1574 µs / 17.2 ms, docs/reports/round17.md). sched-ext는 설정 › 시스템 › 도구 › CPU 스케줄러 (실험)에서 고를 때만 켜짐 |
 | zram 압축 | lz4 (CPU ≤ 2일 때) | zstd | zstd | 2코어 PC가 스왑 중 기다리는 것은 압축 속도(lz4가 약 3배 빠름). 크기는 기존 규칙(RAM×1, 3 GB 미만 ×1.5, 1.5 GB 미만 ×2) |
 | journald | 루트가 HDD(또는 알 수 없음)일 때만 메모리에만(volatile), 최대 24 MB. SSD면 기본 | 기본 | 기본 (디스크 50 MB) | 느린 디스크에 쓰지 않음; 로그는 재부팅 시 사라짐. 2026-12-01: low가 한도를 200 MB로 오히려 올리던 것과, SSD인 potato PC에서 멈춤·부팅 실패의 기록이 다음 부팅에 사라지던 것을 고침(bughunt D-10) |
 | 타이머 (keyring 동기화, fstrim, 일일 스냅샷) | 부팅 직후 따라잡기 없음, 최대 6시간 무작위 지연 | 같음 | 기본 | 사용 중에 디스크·CPU를 깨우지 않게 |
@@ -67,7 +67,7 @@ KWin 효과·애니메이션·위젯의 등급별 조정은 셸 쪽(`etc/xdg/pla
 |---|---|---|
 | GTK 포털을 Plasma 세션에서 시작하지 않음 | `usr/lib/systemd/user/xdg-desktop-portal-gtk.service.d/10-delay-ondemand.conf`, `etc/xdg/xdg-desktop-portal/kde-portals.conf` | 포털 합계 30.1 → 18.9 MB (−11 MB). KDE 포털이 파일 선택, 설정(색 구성), 알림을 처리. Lockdown 인터페이스만 꺼짐(사용처 없음). 패키지는 남음(gtk4, kde-gtk-config, Lutris 의존) |
 | kded6 모듈 7개 끔 (kded_bolt, kameleon, screenreader, smbwatcher, wpad_detector, kded_accounts, baloosearchmodule) | `etc/xdg/kded5rc` | kded6 28.4 → 23.9 MB, 그리고 kameleon이 로그인마다 띄우던 root 도우미 프로세스 없음 |
-| scx_lavd (potato만) | 위 표 | 13 MB + 부팅 CPU |
+| scx_lavd (Round 17부터 기본으로 로드 안 함) | 위 표 | 13 MB + 부팅 CPU |
 
 ### 측정 (VMware, 로그인 후 45초 대기, 시작하기 마법사 완료 상태, 같은 VM에서 전/후)
 
@@ -129,7 +129,7 @@ KDE Plasma 6 Wayland 세션의 바닥은 이 구성에서 약 **600–650 MB PSS
 | 모드 | 하는 일 (`/usr/local/bin/delay-perfmode`) |
 |---|---|
 | 일반 | 아무것도 바꾸지 않음: 이 PC 등급의 기본(위의 층 그대로) |
-| 게이밍 | `delay-gamemode on` (상단바 "게이밍" 버튼, Meta+G와 같은 상태) |
+| 게임 모드 | `delay-gamemode on` (제어 센터의 게임 모드 스위치, Win+G와 같은 상태) |
 | 절전 | 전원 프로필 power-saver, 60 Hz보다 빠른 화면은 같은 해상도의 60 Hz로(kscreen-doctor), low 층의 KWin 설정 + 블러 끔, 애니메이션 0.15(40 % 짧게; potato는 0 그대로), 패널 불투명, 유리 대신 불투명(Theme.lite) |
 | 최소 | potato 층 그대로(블러·대비·둥근 모서리 셰이더·투명도·지니·슬라이드 팝업 등 매 프레임 효과 끔, 애니메이션 0), 패널 불투명, Theme.lite, 앱 미리 시작 서버(prefork) 중지·다시 뜨지 않음, 다음 로그인부터 팝업 미리 만들기 없음 |
 

@@ -1,0 +1,1186 @@
+{
+ "apps": [
+  {
+   "category": "Browsers",
+   "download": 131330199,
+   "icon": "https://dl.flathub.org/media/icons/128x128/org.mozilla.firefox.png",
+   "id": "org.mozilla.firefox",
+   "name": "Firefox",
+   "pkg": "org.mozilla.firefox",
+   "popular": true,
+   "size": 349167104,
+   "source": "flathub",
+   "summary": {
+    "en": "Fast, private web browser from Mozilla",
+    "ko": "모질라의 빠르고 개인 정보를 지키는 웹 브라우저"
+   }
+  },
+  {
+   "category": "Browsers",
+   "download": 162233780,
+   "icon": "https://dl.flathub.org/media/com/google/Chrome/8f82836dd0cd2c34c9fcec60acef2d41/icons/128x128/com.google.Chrome.png",
+   "id": "com.google.Chrome",
+   "name": "Google Chrome",
+   "pkg": "com.google.Chrome",
+   "popular": true,
+   "size": 185365428,
+   "source": "flathub",
+   "summary": {
+    "en": "Google's web browser",
+    "ko": "Google의 웹 브라우저"
+   }
+  },
+  {
+   "category": "Browsers",
+   "download": 215954785,
+   "icon": "https://dl.flathub.org/media/com/microsoft/Edge/f08d9c7c583dedf0856bcf30deb5f780/icons/128x128/com.microsoft.Edge.png",
+   "id": "com.microsoft.Edge",
+   "name": "Microsoft Edge",
+   "pkg": "com.microsoft.Edge",
+   "size": 241417057,
+   "source": "flathub",
+   "summary": {
+    "en": "Microsoft's web browser",
+    "ko": "Microsoft의 웹 브라우저"
+   }
+  },
+  {
+   "category": "Browsers",
+   "download": 236342089,
+   "icon": "https://dl.flathub.org/media/com/brave/Browser/cde943597ad0332b4c5836c45e7fee0a/icons/128x128/com.brave.Browser.png",
+   "id": "com.brave.Browser",
+   "name": "Brave",
+   "pkg": "com.brave.Browser",
+   "size": 539274240,
+   "source": "flathub",
+   "summary": {
+    "en": "Browser with built-in ad and tracker blocking",
+    "ko": "광고와 추적을 막아 주는 웹 브라우저"
+   }
+  },
+  {
+   "category": "Browsers",
+   "download": 205204022,
+   "icon": "https://dl.flathub.org/media/com/opera/Opera/b51e3a94188dba574b10753a6992e53b/icons/128x128/com.opera.Opera.png",
+   "id": "com.opera.Opera",
+   "name": "Opera",
+   "pkg": "com.opera.Opera",
+   "size": 421790720,
+   "source": "flathub",
+   "summary": {
+    "en": "Browser with a built-in VPN and sidebar apps",
+    "ko": "VPN과 사이드바 앱이 들어 있는 웹 브라우저"
+   }
+  },
+  {
+   "category": "Browsers",
+   "download": 218704209,
+   "icon": "https://dl.flathub.org/media/com/vivaldi/Vivaldi/1e6c2ffaa01c9bf3c423e8807f68f5c5/icons/128x128/com.vivaldi.Vivaldi.png",
+   "id": "com.vivaldi.Vivaldi",
+   "name": "Vivaldi",
+   "pkg": "com.vivaldi.Vivaldi",
+   "size": 506763264,
+   "source": "flathub",
+   "summary": {
+    "en": "Highly customizable web browser",
+    "ko": "원하는 대로 꾸밀 수 있는 웹 브라우저"
+   }
+  },
+  {
+   "category": "Chat",
+   "download": 253410248,
+   "icon": "https://dl.flathub.org/media/com/discordapp/Discord/df9352f454fe2b28fe30f43ee0e3950a/icons/128x128/com.discordapp.Discord.png",
+   "id": "com.discordapp.Discord",
+   "name": "Discord",
+   "pkg": "com.discordapp.Discord",
+   "popular": true,
+   "size": 599149568,
+   "source": "flathub",
+   "summary": {
+    "en": "Voice, video and text chat for communities",
+    "ko": "커뮤니티를 위한 음성, 영상, 텍스트 채팅"
+   }
+  },
+  {
+   "category": "Chat",
+   "download": 118748410,
+   "icon": "https://dl.flathub.org/media/org/telegram/desktop/af33066ba53989ab2853bf732502f6c1/icons/128x128/org.telegram.desktop.png",
+   "id": "org.telegram.desktop",
+   "name": "Telegram",
+   "pkg": "org.telegram.desktop",
+   "popular": true,
+   "size": 259287552,
+   "source": "flathub",
+   "summary": {
+    "en": "Fast, cloud-based messaging",
+    "ko": "빠른 클라우드 메신저"
+   }
+  },
+  {
+   "category": "Chat",
+   "download": 145027118,
+   "icon": "https://dl.flathub.org/media/com/rtosta/zapzap/851e317d867f831ae5e68a30ae736e2a/icons/128x128/com.rtosta.zapzap.png",
+   "id": "com.rtosta.zapzap",
+   "name": "ZapZap (WhatsApp)",
+   "pkg": "com.rtosta.zapzap",
+   "size": 347269632,
+   "source": "flathub",
+   "summary": {
+    "en": "WhatsApp Web in its own window",
+    "ko": "WhatsApp 웹을 별도 창으로"
+   }
+  },
+  {
+   "category": "Chat",
+   "download": 158165319,
+   "icon": "https://dl.flathub.org/media/org/signal/Signal/c8dfeace83c3bdd013a60d5afdbeb9da/icons/128x128/org.signal.Signal.png",
+   "id": "org.signal.Signal",
+   "name": "Signal",
+   "pkg": "org.signal.Signal",
+   "size": 379441152,
+   "source": "flathub",
+   "summary": {
+    "en": "Private, end-to-end encrypted messaging",
+    "ko": "종단 간 암호화로 대화를 지키는 메신저"
+   }
+  },
+  {
+   "category": "Chat",
+   "download": 238842595,
+   "icon": "https://dl.flathub.org/media/com/slack/Slack/361882de81967f871060bbabef70d387/icons/128x128/com.slack.Slack.png",
+   "id": "com.slack.Slack",
+   "name": "Slack",
+   "pkg": "com.slack.Slack",
+   "size": 251742947,
+   "source": "flathub",
+   "summary": {
+    "en": "Team chat and channels for work",
+    "ko": "업무용 팀 채팅과 채널"
+   }
+  },
+  {
+   "category": "Chat",
+   "download": 311340096,
+   "icon": "https://dl.flathub.org/media/us/zoom/Zoom/4c27847441e36b86260f273a500acbc6/icons/128x128/us.zoom.Zoom.png",
+   "id": "us.zoom.Zoom",
+   "name": "Zoom",
+   "pkg": "us.zoom.Zoom",
+   "popular": true,
+   "size": 326907968,
+   "source": "flathub",
+   "summary": {
+    "en": "Video meetings and calls",
+    "ko": "화상 회의와 통화"
+   }
+  },
+  {
+   "category": "Chat",
+   "icon": "internet-web-browser",
+   "id": "web.teams",
+   "name": "Microsoft Teams",
+   "source": "web",
+   "summary": {
+    "en": "Teams in your web browser",
+    "ko": "웹 브라우저에서 쓰는 Teams"
+   },
+   "url": "https://teams.microsoft.com"
+  },
+  {
+   "category": "Chat",
+   "download": 202078156,
+   "icon": "https://dl.flathub.org/media/im/riot/Riot/9bbd3d7fdf46ea030a23febc508c70a1/icons/128x128/im.riot.Riot.png",
+   "id": "im.riot.Riot",
+   "name": "Element",
+   "pkg": "im.riot.Riot",
+   "size": 589372416,
+   "source": "flathub",
+   "summary": {
+    "en": "Secure chat on the Matrix network",
+    "ko": "Matrix 네트워크의 보안 채팅"
+   }
+  },
+  {
+   "category": "Chat",
+   "icon": "internet-chat",
+   "id": "engine.line",
+   "name": "LINE",
+   "source": "engine",
+   "summary": {
+    "en": "Official LINE for Windows, run with Delay Engine",
+    "ko": "딜레이엔진으로 실행하는 공식 Windows용 LINE"
+   },
+   "url": "https://desktop.line-scdn.net/win/new/LineInst.exe"
+  },
+  {
+   "category": "Chat",
+   "icon": "internet-chat",
+   "id": "engine.kakaotalk",
+   "name": "KakaoTalk",
+   "source": "engine",
+   "summary": {
+    "en": "Official KakaoTalk for Windows, run with Delay Engine",
+    "ko": "딜레이엔진으로 실행하는 공식 Windows용 카카오톡"
+   },
+   "url": "https://app-pc.kakaocdn.net/talk/win32/KakaoTalk_Setup.exe"
+  },
+  {
+   "category": "Media",
+   "download": 160581520,
+   "icon": "https://dl.flathub.org/media/com/spotify/Client/2be38d678bbcc0e04cec0c19c60a80fe/icons/128x128/com.spotify.Client.png",
+   "id": "com.spotify.Client",
+   "name": "Spotify",
+   "pkg": "com.spotify.Client",
+   "popular": true,
+   "size": 174717840,
+   "source": "flathub",
+   "summary": {
+    "en": "Music and podcasts",
+    "ko": "음악과 팟캐스트"
+   }
+  },
+  {
+   "category": "Media",
+   "desktop": "vlc",
+   "icon": "https://dl.flathub.org/media/org/videolan/VLC/c1c97dde88a22efc4a61b9737d318570/icons/128x128/org.videolan.VLC.png",
+   "id": "org.videolan.VLC",
+   "name": "VLC",
+   "pkg": "vlc",
+   "popular": true,
+   "size": 44204108,
+   "source": "repo",
+   "summary": {
+    "en": "Plays almost any video or music file",
+    "ko": "거의 모든 동영상과 음악 파일 재생"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 103159638,
+   "icon": "https://dl.flathub.org/media/io/mpv/Mpv/86274097cc75b626eca9fe6de46c1258/icons/128x128/io.mpv.Mpv.png",
+   "id": "io.mpv.Mpv",
+   "name": "mpv",
+   "pkg": "io.mpv.Mpv",
+   "size": 249932800,
+   "source": "flathub",
+   "summary": {
+    "en": "Lightweight, powerful media player",
+    "ko": "가볍고 강력한 미디어 플레이어"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 224814184,
+   "icon": "https://dl.flathub.org/media/com/obsproject/Studio/96d6415bfdde18eb1806407f2d4bb361/icons/128x128/com.obsproject.Studio.png",
+   "id": "com.obsproject.Studio",
+   "name": "OBS Studio",
+   "pkg": "com.obsproject.Studio",
+   "popular": true,
+   "size": 593335808,
+   "source": "flathub",
+   "summary": {
+    "en": "Record and stream your screen",
+    "ko": "화면 녹화와 방송"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 23723611,
+   "icon": "https://dl.flathub.org/media/org/audacityteam/Audacity/0ad4a24524b6c06220649dc83a08ae81/icons/128x128/org.audacityteam.Audacity.png",
+   "id": "org.audacityteam.Audacity",
+   "name": "Audacity",
+   "pkg": "org.audacityteam.Audacity",
+   "size": 60819456,
+   "source": "flathub",
+   "summary": {
+    "en": "Record and edit audio",
+    "ko": "오디오 녹음과 편집"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 109124114,
+   "icon": "https://dl.flathub.org/media/org/kde/kdenlive.desktop/43ea1daa3a961b305292f8cd7ccae60f/icons/128x128/org.kde.kdenlive.desktop.png",
+   "id": "org.kde.kdenlive",
+   "name": "Kdenlive",
+   "pkg": "org.kde.kdenlive",
+   "size": 265519616,
+   "source": "flathub",
+   "summary": {
+    "en": "Video editor",
+    "ko": "동영상 편집기"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 107827336,
+   "icon": "https://dl.flathub.org/media/org/shotcut/Shotcut/c6c9911162213f0f4e4f246342019836/icons/128x128/org.shotcut.Shotcut.png",
+   "id": "org.shotcut.Shotcut",
+   "name": "Shotcut",
+   "pkg": "org.shotcut.Shotcut",
+   "size": 238687232,
+   "source": "flathub",
+   "summary": {
+    "en": "Simple video editor",
+    "ko": "쉬운 동영상 편집기"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 43720259,
+   "icon": "https://dl.flathub.org/media/fr/handbrake/ghb/ba64e7a37b2b3270d6065fdca313dfa3/icons/128x128/fr.handbrake.ghb.png",
+   "id": "fr.handbrake.ghb",
+   "name": "HandBrake",
+   "pkg": "fr.handbrake.ghb",
+   "size": 125959680,
+   "source": "flathub",
+   "summary": {
+    "en": "Convert video to other formats",
+    "ko": "동영상 형식 변환"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 54190040,
+   "icon": "https://dl.flathub.org/media/com/stremio/Stremio/4c15823ec1226bd2af8a279d2f3b768b/icons/128x128/com.stremio.Stremio.png",
+   "id": "com.stremio.Stremio",
+   "name": "Stremio",
+   "pkg": "com.stremio.Stremio",
+   "size": 134014464,
+   "source": "flathub",
+   "summary": {
+    "en": "Movies and series from your add-ons in one place",
+    "ko": "애드온의 영화와 시리즈를 한곳에서"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 151216517,
+   "icon": "https://dl.flathub.org/media/tv/plex/PlexDesktop/8f47778b3ea5bdcfc25f82145c6087fb/icons/128x128/tv.plex.PlexDesktop.png",
+   "id": "tv.plex.PlexDesktop",
+   "name": "Plex",
+   "pkg": "tv.plex.PlexDesktop",
+   "size": 374076928,
+   "source": "flathub",
+   "summary": {
+    "en": "Watch your Plex media library",
+    "ko": "Plex 미디어 라이브러리 감상"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 142000101,
+   "icon": "https://dl.flathub.org/media/org/jellyfin/JellyfinDesktop/327f0750235154557b9d79138cc59a3f/icons/128x128/org.jellyfin.JellyfinDesktop.png",
+   "id": "org.jellyfin.JellyfinDesktop",
+   "name": "Jellyfin Desktop",
+   "pkg": "org.jellyfin.JellyfinDesktop",
+   "size": 324610560,
+   "source": "flathub",
+   "summary": {
+    "en": "Client for your own Jellyfin media server",
+    "ko": "내 Jellyfin 미디어 서버용 앱"
+   }
+  },
+  {
+   "category": "Office",
+   "desktop": "libreoffice-startcenter",
+   "icon": "https://dl.flathub.org/media/org/libreoffice/LibreOffice/341e8fb5e2267b0cdc5e932b3886a08e/icons/128x128/org.libreoffice.LibreOffice.png",
+   "id": "org.libreoffice.LibreOffice",
+   "name": "LibreOffice",
+   "pkg": "libreoffice-fresh",
+   "popular": true,
+   "size": 445070099,
+   "source": "repo",
+   "summary": {
+    "en": "Documents, spreadsheets and presentations",
+    "ko": "문서, 스프레드시트, 프레젠테이션"
+   }
+  },
+  {
+   "category": "Office",
+   "download": 415982957,
+   "icon": "https://dl.flathub.org/media/org/onlyoffice/desktopeditors/3760ea2b23912d02a32ae35898f66582/icons/128x128/org.onlyoffice.desktopeditors.png",
+   "id": "org.onlyoffice.desktopeditors",
+   "name": "ONLYOFFICE",
+   "pkg": "org.onlyoffice.desktopeditors",
+   "size": 1108310528,
+   "source": "flathub",
+   "summary": {
+    "en": "Office suite that works well with Microsoft Office files",
+    "ko": "Microsoft Office 파일과 잘 맞는 오피스"
+   }
+  },
+  {
+   "category": "Office",
+   "download": 333652947,
+   "icon": "https://dl.flathub.org/media/com/wps/Office/a53ee724e988abadc2128d3f12d45936/icons/128x128/com.wps.Office.png",
+   "id": "com.wps.Office",
+   "name": "WPS Office",
+   "pkg": "com.wps.Office",
+   "size": 373190099,
+   "source": "flathub",
+   "summary": {
+    "en": "Office suite from WPS",
+    "ko": "WPS의 오피스 제품군"
+   }
+  },
+  {
+   "category": "Office",
+   "desktop": "org.mozilla.Thunderbird",
+   "icon": "https://dl.flathub.org/media/icons/128x128/org.mozilla.Thunderbird.png",
+   "id": "org.mozilla.Thunderbird",
+   "name": "Thunderbird",
+   "pkg": "thunderbird",
+   "size": 332890001,
+   "source": "repo",
+   "summary": {
+    "en": "Email, calendar and contacts",
+    "ko": "이메일, 일정, 연락처"
+   }
+  },
+  {
+   "category": "Office",
+   "download": 238210707,
+   "icon": "https://dl.flathub.org/media/md/obsidian/Obsidian/cf7bc04e771397dee717a90628eeba9d/icons/128x128/md.obsidian.Obsidian.png",
+   "id": "md.obsidian.Obsidian",
+   "name": "Obsidian",
+   "pkg": "md.obsidian.Obsidian",
+   "size": 673808896,
+   "source": "flathub",
+   "summary": {
+    "en": "Notes linked like your thoughts",
+    "ko": "생각처럼 이어지는 메모"
+   }
+  },
+  {
+   "category": "Office",
+   "icon": "internet-web-browser",
+   "id": "web.notion",
+   "name": "Notion",
+   "source": "web",
+   "summary": {
+    "en": "Notion in your web browser",
+    "ko": "웹 브라우저에서 쓰는 Notion"
+   },
+   "url": "https://www.notion.so"
+  },
+  {
+   "category": "Office",
+   "download": 238402086,
+   "icon": "https://dl.flathub.org/media/net/cozic/joplin_desktop/5991ca25fd535982a426198af20dc33e/icons/128x128/net.cozic.joplin_desktop.png",
+   "id": "net.cozic.joplin_desktop",
+   "name": "Joplin",
+   "pkg": "net.cozic.joplin_desktop",
+   "size": 688302080,
+   "source": "flathub",
+   "summary": {
+    "en": "Notes and to-dos that sync",
+    "ko": "동기화되는 메모와 할 일"
+   }
+  },
+  {
+   "category": "Office",
+   "download": 41020617,
+   "icon": "https://dl.flathub.org/media/org/kde/okular.desktop/d7049251f4aaf7c44455349753f209a7/icons/128x128/org.kde.okular.desktop.png",
+   "id": "org.kde.okular",
+   "name": "Okular",
+   "pkg": "org.kde.okular",
+   "size": 97407488,
+   "source": "flathub",
+   "summary": {
+    "en": "PDF and document viewer",
+    "ko": "PDF와 문서 뷰어"
+   }
+  },
+  {
+   "category": "Creative",
+   "desktop": "gimp",
+   "icon": "https://dl.flathub.org/media/org/gimp/GIMP/800933a572869e1c8daee367dc2287cb/icons/128x128/org.gimp.GIMP.png",
+   "id": "org.gimp.GIMP",
+   "name": "GIMP",
+   "pkg": "gimp",
+   "popular": true,
+   "size": 158694171,
+   "source": "repo",
+   "summary": {
+    "en": "Photo editing and image creation",
+    "ko": "사진 편집과 이미지 제작"
+   }
+  },
+  {
+   "category": "Creative",
+   "download": 269089897,
+   "icon": "https://dl.flathub.org/media/org/kde/krita/fd8997858cedcfabc3b4278d54d5cb47/icons/128x128/org.kde.krita.png",
+   "id": "org.kde.krita",
+   "name": "Krita",
+   "pkg": "org.kde.krita",
+   "size": 642954752,
+   "source": "flathub",
+   "summary": {
+    "en": "Digital painting",
+    "ko": "디지털 페인팅"
+   }
+  },
+  {
+   "category": "Creative",
+   "download": 98852638,
+   "icon": "https://dl.flathub.org/media/org/inkscape/Inkscape/d06b79da7ad6df73032683fbcf8c4d56/icons/128x128/org.inkscape.Inkscape.png",
+   "id": "org.inkscape.Inkscape",
+   "name": "Inkscape",
+   "pkg": "org.inkscape.Inkscape",
+   "size": 309652480,
+   "source": "flathub",
+   "summary": {
+    "en": "Vector graphics editor",
+    "ko": "벡터 그래픽 편집기"
+   }
+  },
+  {
+   "category": "Creative",
+   "download": 508837254,
+   "icon": "https://dl.flathub.org/media/org/blender/Blender/01beb69fc29f78483cfd73d724fc8fc8/icons/128x128/org.blender.Blender.png",
+   "id": "org.blender.Blender",
+   "name": "Blender",
+   "pkg": "org.blender.Blender",
+   "size": 1188447232,
+   "source": "flathub",
+   "summary": {
+    "en": "3D modelling, animation and rendering",
+    "ko": "3D 모델링, 애니메이션, 렌더링"
+   }
+  },
+  {
+   "category": "Creative",
+   "download": 72754305,
+   "icon": "https://dl.flathub.org/media/org/darktable/Darktable/1b5cfd7af8bcd84fc939759726f1ba7d/icons/128x128/org.darktable.Darktable.png",
+   "id": "org.darktable.Darktable",
+   "name": "darktable",
+   "pkg": "org.darktable.Darktable",
+   "size": 183570432,
+   "source": "flathub",
+   "summary": {
+    "en": "Photo workflow and RAW developer",
+    "ko": "사진 정리와 RAW 현상"
+   }
+  },
+  {
+   "category": "Creative",
+   "icon": "internet-web-browser",
+   "id": "web.figma",
+   "name": "Figma",
+   "source": "web",
+   "summary": {
+    "en": "Figma in your web browser",
+    "ko": "웹 브라우저에서 쓰는 Figma"
+   },
+   "url": "https://www.figma.com"
+  },
+  {
+   "category": "Development",
+   "download": 295837029,
+   "icon": "https://dl.flathub.org/media/com/visualstudio/code/83db1970c0e95973eb6a0e3f2ef12fce/icons/128x128/com.visualstudio.code.png",
+   "id": "com.visualstudio.code",
+   "name": "Visual Studio Code",
+   "pkg": "com.visualstudio.code",
+   "popular": true,
+   "size": 314956645,
+   "source": "flathub",
+   "summary": {
+    "en": "Code editor from Microsoft",
+    "ko": "Microsoft의 코드 편집기"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 220815012,
+   "icon": "https://dl.flathub.org/media/com/vscodium/codium/e0a5c354f394516c7d99300ed5e4fd4a/icons/128x128/com.vscodium.codium.png",
+   "id": "com.vscodium.codium",
+   "name": "VSCodium",
+   "pkg": "com.vscodium.codium",
+   "size": 637003776,
+   "source": "flathub",
+   "summary": {
+    "en": "VS Code without Microsoft telemetry",
+    "ko": "Microsoft 원격 분석이 없는 VS Code"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 853255616,
+   "icon": "https://dl.flathub.org/media/com/jetbrains/IntelliJ-IDEA-Community/86405ddb6afc35458bb1c2f4474cca56/icons/128x128/com.jetbrains.IntelliJ-IDEA-Community.png",
+   "id": "com.jetbrains.IntelliJ-IDEA-Community",
+   "name": "IntelliJ IDEA",
+   "pkg": "com.jetbrains.IntelliJ-IDEA-Community",
+   "size": 2743809024,
+   "source": "flathub",
+   "summary": {
+    "en": "Java and Kotlin IDE from JetBrains",
+    "ko": "JetBrains의 Java·Kotlin 개발 도구"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 182081862,
+   "icon": "https://dl.flathub.org/media/io/github/shiftey.Desktop/8d98948ef8d3ac80c55f4ef46a38d2d9/icons/128x128/io.github.shiftey.Desktop.png",
+   "id": "io.github.shiftey.Desktop",
+   "name": "GitHub Desktop",
+   "pkg": "io.github.shiftey.Desktop",
+   "size": 457713664,
+   "source": "flathub",
+   "summary": {
+    "en": "Git and GitHub without the command line",
+    "ko": "명령어 없이 쓰는 Git과 GitHub"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 170912260,
+   "icon": "https://dl.flathub.org/media/com/axosoft/GitKraken/367b83a571b88f58ade5a236e94f6bd9/icons/128x128/com.axosoft.GitKraken.png",
+   "id": "com.axosoft.GitKraken",
+   "name": "GitKraken",
+   "pkg": "com.axosoft.GitKraken",
+   "size": 200824324,
+   "source": "flathub",
+   "summary": {
+    "en": "Visual Git client",
+    "ko": "한눈에 보이는 Git 클라이언트"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 231757711,
+   "icon": "https://dl.flathub.org/media/com/getpostman/Postman/ddb9a2fd86b596a5b030cba0b09fb943/icons/128x128/com.getpostman.Postman.png",
+   "id": "com.getpostman.Postman",
+   "name": "Postman",
+   "pkg": "com.getpostman.Postman",
+   "size": 270221711,
+   "source": "flathub",
+   "summary": {
+    "en": "Build and test APIs",
+    "ko": "API 만들기와 테스트"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 177048392,
+   "icon": "https://dl.flathub.org/media/io/podman_desktop/PodmanDesktop/4f9e57cb887db42e408e9508f2ab7383/icons/128x128/io.podman_desktop.PodmanDesktop.png",
+   "id": "io.podman_desktop.PodmanDesktop",
+   "name": "Podman Desktop",
+   "pkg": "io.podman_desktop.PodmanDesktop",
+   "size": 480465920,
+   "source": "flathub",
+   "summary": {
+    "en": "Manage containers in a window",
+    "ko": "창에서 관리하는 컨테이너"
+   }
+  },
+  {
+   "bin": "docker",
+   "category": "Development",
+   "cli": true,
+   "icon": "docker",
+   "id": "docker",
+   "name": "Docker",
+   "pkg": "docker docker-compose",
+   "size": 156915844,
+   "source": "repo",
+   "summary": {
+    "en": "Run apps and services in containers",
+    "ko": "컨테이너로 앱과 서비스 실행"
+   }
+  },
+  {
+   "bin": "podman",
+   "category": "Development",
+   "cli": true,
+   "icon": "podman",
+   "id": "podman",
+   "name": "Podman",
+   "pkg": "podman",
+   "size": 90095584,
+   "source": "repo",
+   "summary": {
+    "en": "Containers without a background service",
+    "ko": "백그라운드 서비스 없이 쓰는 컨테이너"
+   }
+  },
+  {
+   "bin": "distrobox",
+   "category": "Development",
+   "cli": true,
+   "icon": "distrobox",
+   "id": "distrobox",
+   "name": "Distrobox",
+   "pkg": "distrobox podman",
+   "size": 90709679,
+   "source": "repo",
+   "summary": {
+    "en": "Other Linux distributions inside DelayOS",
+    "ko": "DelayOS 안에서 다른 리눅스 배포판 사용"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 14351916,
+   "icon": "https://dl.flathub.org/media/io/github/peazip.PeaZip/192dca837fbb6728cd0ddb879c74b295/icons/128x128/io.github.peazip.PeaZip.png",
+   "id": "io.github.peazip.PeaZip",
+   "name": "PeaZip",
+   "pkg": "io.github.peazip.PeaZip",
+   "size": 38433280,
+   "source": "flathub",
+   "summary": {
+    "en": "Open and make ZIP, 7z, RAR and more",
+    "ko": "ZIP, 7z, RAR 등 압축 파일 열기와 만들기"
+   }
+  },
+  {
+   "bin": "7z",
+   "category": "Utilities",
+   "cli": true,
+   "icon": "package-x-generic",
+   "id": "7zip",
+   "name": "7-Zip",
+   "pkg": "7zip",
+   "size": 6758783,
+   "source": "repo",
+   "summary": {
+    "en": "7-Zip archiver for the command line",
+    "ko": "명령줄용 7-Zip 압축 프로그램"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 16074802,
+   "icon": "https://dl.flathub.org/media/org/qbittorrent/qBittorrent/6cee0ee608af55b4fd26e6f86ae7d35e/icons/128x128/org.qbittorrent.qBittorrent.png",
+   "id": "org.qbittorrent.qBittorrent",
+   "name": "qBittorrent",
+   "pkg": "org.qbittorrent.qBittorrent",
+   "size": 26332672,
+   "source": "flathub",
+   "summary": {
+    "en": "BitTorrent client without ads",
+    "ko": "광고 없는 BitTorrent 클라이언트"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 206788952,
+   "icon": "https://dl.flathub.org/media/com/bitwarden/desktop/ebe08c37539ff3ffcf20bbd13a7819ca/icons/128x128/com.bitwarden.desktop.png",
+   "id": "com.bitwarden.desktop",
+   "name": "Bitwarden",
+   "pkg": "com.bitwarden.desktop",
+   "size": 558246400,
+   "source": "flathub",
+   "summary": {
+    "en": "Password manager",
+    "ko": "비밀번호 관리자"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 22819129,
+   "icon": "https://dl.flathub.org/media/org/keepassxc/KeePassXC.desktop/8703bd4e659abcb1dac1d6646881bb00/icons/128x128/org.keepassxc.KeePassXC.desktop.png",
+   "id": "org.keepassxc.KeePassXC",
+   "name": "KeePassXC",
+   "pkg": "org.keepassxc.KeePassXC",
+   "size": 50558976,
+   "source": "flathub",
+   "summary": {
+    "en": "Offline password manager",
+    "ko": "오프라인 비밀번호 관리자"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 33296822,
+   "icon": "https://dl.flathub.org/media/com/protonvpn/www/f47a3f0e37c8bbcd7c3e6861dc5dcd65/icons/128x128/com.protonvpn.www.png",
+   "id": "com.protonvpn.www",
+   "name": "Proton VPN",
+   "pkg": "com.protonvpn.www",
+   "size": 92318208,
+   "source": "flathub",
+   "summary": {
+    "en": "VPN from Proton",
+    "ko": "Proton의 VPN"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 18004357,
+   "icon": "https://dl.flathub.org/media/com/anydesk/Anydesk.desktop/54dd5bdde68faa95e8e0d769e1bc9c68/icons/128x128/com.anydesk.Anydesk.desktop.png",
+   "id": "com.anydesk.Anydesk",
+   "name": "AnyDesk",
+   "pkg": "com.anydesk.Anydesk",
+   "size": 20106629,
+   "source": "flathub",
+   "summary": {
+    "en": "Remote desktop",
+    "ko": "원격 데스크톱"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 37629796,
+   "icon": "https://dl.flathub.org/media/com/rustdesk/RustDesk/917d7582a23a88fdc68380ea4fa546df/icons/128x128/com.rustdesk.RustDesk.png",
+   "id": "com.rustdesk.RustDesk",
+   "name": "RustDesk",
+   "pkg": "com.rustdesk.RustDesk",
+   "size": 91637248,
+   "source": "flathub",
+   "summary": {
+    "en": "Open-source remote desktop",
+    "ko": "오픈 소스 원격 데스크톱"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 5661834,
+   "icon": "https://dl.flathub.org/media/io/gitlab/adhami3310.Impression/05aa7f73a71b0cec60d9ba432376066d/icons/128x128/io.gitlab.adhami3310.Impression.png",
+   "id": "io.gitlab.adhami3310.Impression",
+   "name": "Impression",
+   "pkg": "io.gitlab.adhami3310.Impression",
+   "size": 13959168,
+   "source": "flathub",
+   "summary": {
+    "en": "Write ISO images to USB drives",
+    "ko": "ISO 이미지를 USB에 굽기"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 1961487,
+   "icon": "https://dl.flathub.org/media/org/fedoraproject/MediaWriter.desktop/c3cef017f3027dbf4d6b42ce15dfc311/icons/128x128/org.fedoraproject.MediaWriter.desktop.png",
+   "id": "org.fedoraproject.MediaWriter",
+   "name": "Fedora Media Writer",
+   "pkg": "org.fedoraproject.MediaWriter",
+   "size": 3984896,
+   "source": "flathub",
+   "summary": {
+    "en": "Make bootable USB drives",
+    "ko": "부팅 USB 만들기"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 3456982,
+   "icon": "https://dl.flathub.org/media/org/bleachbit/BleachBit/d7c1afb3a4bc0128aa9f357ce5c5d94c/icons/128x128/org.bleachbit.BleachBit.png",
+   "id": "org.bleachbit.BleachBit",
+   "name": "BleachBit",
+   "pkg": "org.bleachbit.BleachBit",
+   "size": 9428992,
+   "source": "flathub",
+   "summary": {
+    "en": "Free disk space and clean traces",
+    "ko": "디스크 공간 확보와 흔적 정리"
+   }
+  },
+  {
+   "category": "Utilities",
+   "desktop": "nvidia-settings",
+   "icon": "nvidia-settings",
+   "id": "nvidia-settings",
+   "name": "NVIDIA Settings",
+   "pkg": "nvidia-settings",
+   "requires": "nvidia",
+   "size": 1624248,
+   "source": "repo",
+   "summary": {
+    "en": "Settings for NVIDIA graphics cards",
+    "ko": "NVIDIA 그래픽 카드 설정"
+   }
+  },
+  {
+   "category": "Gaming",
+   "desktop": "steam",
+   "icon": "https://dl.flathub.org/media/com/valvesoftware/Steam/71bd4338705ac5f74c133bfbaacaa3d8/icons/128x128/com.valvesoftware.Steam.png",
+   "id": "com.valvesoftware.Steam",
+   "name": "Steam",
+   "pkg": "steam",
+   "popular": true,
+   "size": 20475439,
+   "source": "repo",
+   "summary": {
+    "en": "Buy and play games",
+    "ko": "게임 구매와 플레이"
+   }
+  },
+  {
+   "category": "Gaming",
+   "desktop": "net.lutris.Lutris",
+   "icon": "https://dl.flathub.org/media/net/lutris/Lutris/741b323ee7610675b78dd1ebd58d9503/icons/128x128/net.lutris.Lutris.png",
+   "id": "net.lutris.Lutris",
+   "name": "Lutris",
+   "pkg": "lutris",
+   "size": 14865988,
+   "source": "repo",
+   "summary": {
+    "en": "All your games in one place",
+    "ko": "모든 게임을 한곳에서"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 323651365,
+   "icon": "https://dl.flathub.org/media/com/heroicgameslauncher/hgl/b85d8b8f75c252861e0ece233bf08af5/icons/128x128/com.heroicgameslauncher.hgl.png",
+   "id": "com.heroicgameslauncher.hgl",
+   "name": "Heroic",
+   "pkg": "com.heroicgameslauncher.hgl",
+   "size": 621510144,
+   "source": "flathub",
+   "summary": {
+    "en": "Epic, GOG and Amazon games",
+    "ko": "Epic, GOG, Amazon 게임 실행기"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 178752512,
+   "icon": "https://dl.flathub.org/media/com/usebottles/bottles/12efed6d0c8913aa6ac20973e883c50f/icons/128x128/com.usebottles.bottles.png",
+   "id": "com.usebottles.bottles",
+   "name": "Bottles",
+   "pkg": "com.usebottles.bottles",
+   "size": 536634368,
+   "source": "flathub",
+   "summary": {
+    "en": "Run Windows software in bottles",
+    "ko": "Windows 프로그램을 보틀에서 실행"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 106211593,
+   "icon": "https://dl.flathub.org/media/net/davidotek/pupgui2/cb80abc806d40793dec0412c81f83c68/icons/128x128/net.davidotek.pupgui2.png",
+   "id": "net.davidotek.pupgui2",
+   "name": "ProtonUp-Qt",
+   "pkg": "net.davidotek.pupgui2",
+   "size": 308699136,
+   "source": "flathub",
+   "summary": {
+    "en": "Install Proton-GE and Wine-GE",
+    "ko": "Proton-GE와 Wine-GE 설치"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 271533323,
+   "icon": "https://dl.flathub.org/media/io/itch/itch/f13c38f71c2d4518b0f33d8ef5350f5a/icons/128x128/io.itch.itch.png",
+   "id": "io.itch.itch",
+   "name": "itch",
+   "pkg": "io.itch.itch",
+   "size": 745913344,
+   "source": "flathub",
+   "summary": {
+    "en": "Indie games from itch.io",
+    "ko": "itch.io의 인디 게임"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 42150782,
+   "icon": "https://dl.flathub.org/media/org/prismlauncher/PrismLauncher/c07e5e9a6ba9aaba20f019f3d0c20efb/icons/128x128/org.prismlauncher.PrismLauncher.png",
+   "id": "org.prismlauncher.PrismLauncher",
+   "name": "Prism Launcher",
+   "pkg": "org.prismlauncher.PrismLauncher",
+   "size": 88116224,
+   "source": "flathub",
+   "summary": {
+    "en": "Minecraft launcher with many instances",
+    "ko": "여러 인스턴스를 쓰는 Minecraft 런처"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 415781187,
+   "icon": "https://dl.flathub.org/media/org/libretro/RetroArch/3ee0774bac871b4ff7a8a6927c43b394/icons/128x128/org.libretro.RetroArch.png",
+   "id": "org.libretro.RetroArch",
+   "name": "RetroArch",
+   "pkg": "org.libretro.RetroArch",
+   "size": 785029120,
+   "source": "flathub",
+   "summary": {
+    "en": "Retro games and emulators in one app",
+    "ko": "고전 게임과 에뮬레이터를 한 앱에서"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 36702830,
+   "icon": "https://dl.flathub.org/media/org/ppsspp/PPSSPP/4bb769d795ec68561a284c1a5d686b8a/icons/128x128/org.ppsspp.PPSSPP.png",
+   "id": "org.ppsspp.PPSSPP",
+   "name": "PPSSPP",
+   "pkg": "org.ppsspp.PPSSPP",
+   "size": 79501312,
+   "source": "flathub",
+   "summary": {
+    "en": "PSP emulator",
+    "ko": "PSP 에뮬레이터"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 22075764,
+   "icon": "https://dl.flathub.org/media/org/dolphinemu/dolphin-emu/3addcf579c2984c5a782c4d4c8e28353/icons/128x128/org.DolphinEmu.dolphin-emu.png",
+   "id": "org.DolphinEmu.dolphin-emu",
+   "name": "Dolphin",
+   "pkg": "org.DolphinEmu.dolphin-emu",
+   "size": 55079424,
+   "source": "flathub",
+   "summary": {
+    "en": "GameCube and Wii emulator",
+    "ko": "게임큐브·Wii 에뮬레이터"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 43514047,
+   "icon": "https://dl.flathub.org/media/net/pcsx2/PCSX2/374d48f39b8b90c9f400fdfe2d0b0595/icons/128x128/net.pcsx2.PCSX2.png",
+   "id": "net.pcsx2.PCSX2",
+   "name": "PCSX2",
+   "pkg": "net.pcsx2.PCSX2",
+   "size": 122052608,
+   "source": "flathub",
+   "summary": {
+    "en": "PlayStation 2 emulator",
+    "ko": "PlayStation 2 에뮬레이터"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 96738453,
+   "icon": "https://dl.flathub.org/media/org/duckstation/DuckStation/82041c24455e57c0f6e940e3b3a3606d/icons/128x128/org.duckstation.DuckStation.png",
+   "id": "org.duckstation.DuckStation",
+   "name": "DuckStation",
+   "pkg": "org.duckstation.DuckStation",
+   "size": 229730816,
+   "source": "flathub",
+   "summary": {
+    "en": "PlayStation emulator",
+    "ko": "PlayStation 에뮬레이터"
+   }
+  },
+  {
+   "bin": "mangohud",
+   "category": "Gaming",
+   "cli": true,
+   "icon": "utilities-system-monitor",
+   "id": "mangohud",
+   "name": "MangoHud",
+   "pkg": "mangohud",
+   "size": 10370130,
+   "source": "repo",
+   "summary": {
+    "en": "FPS and system overlay for games",
+    "ko": "게임 위에 FPS와 시스템 정보 표시"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 480472494,
+   "icon": "https://dl.flathub.org/media/io/github/benjamimgois.goverlay/ec9a91653d75b0b4ce1e147d065d3ee3/icons/128x128/io.github.benjamimgois.goverlay.png",
+   "id": "io.github.benjamimgois.goverlay",
+   "name": "GOverlay",
+   "pkg": "io.github.benjamimgois.goverlay",
+   "size": 1009449472,
+   "source": "flathub",
+   "summary": {
+    "en": "Set up MangoHud and other overlays",
+    "ko": "MangoHud 등 오버레이 설정"
+   }
+  },
+  {
+   "category": "Utilities",
+   "desktop": "Waydroid",
+   "icon": "waydroid",
+   "id": "id.waydro.waydroid",
+   "name": "Waydroid",
+   "pkg": "waydroid",
+   "size": 969363,
+   "source": "repo",
+   "summary": {
+    "en": "Android apps on DelayOS",
+    "ko": "DelayOS에서 Android 앱 실행"
+   }
+  },
+  {
+   "category": "Utilities",
+   "cli": true,
+   "icon": "preferences-desktop-font",
+   "id": "noto-fonts-extra",
+   "name": "Noto Fonts Extra",
+   "pkg": "noto-fonts-extra",
+   "size": 347352188,
+   "source": "repo",
+   "summary": {
+    "en": "Extra font styles (condensed, semi-bold and more)",
+    "ko": "추가 글꼴 스타일 (좁은 글꼴, 세미볼드 등)"
+   }
+  }
+ ],
+ "categories": [
+  {
+   "id": "Browsers",
+   "label": {
+    "en": "Browsers",
+    "ko": "ë¸ë¼ì°ì "
+   }
+  },
+  {
+   "id": "Chat",
+   "label": {
+    "en": "Chat",
+    "ko": "ì±í"
+   }
+  },
+  {
+   "id": "Media",
+   "label": {
+    "en": "Media",
+    "ko": "ììê³¼ ëìì"
+   }
+  },
+  {
+   "id": "Office",
+   "label": {
+    "en": "Office",
+    "ko": "ì¤í¼ì¤"
+   }
+  },
+  {
+   "id": "Creative",
+   "label": {
+    "en": "Creative",
+    "ko": "ì¬ì§ê³¼ ëìì¸"
+   }
+  },
+  {
+   "id": "Development",
+   "label": {
+    "en": "Development",
+    "ko": "ê°ë°"
+   }
+  },
+  {
+   "id": "Utilities",
+   "label": {
+    "en": "Utilities",
+    "ko": "ëêµ¬"
+   }
+  },
+  {
+   "id": "Gaming",
+   "label": {
+    "en": "Gaming",
+    "ko": "ê²ì ëêµ¬"
+   }
+  },
+  {
+   "id": "Games",
+   "label": {
+    "en": "Games",
+    "ko": "ê²ì"
+   }
+  }
+ ],
+ "checked": "2026-12-04",
+ "comment": "DelayOS Store catalogue (storeback.py). One entry per app. source: flathub (pkg = Flatpak id) | repo (Arch repositories, pkg = package names separated by spaces) | delayos (DelayOS repository, as repo) | engine (Windows-only app: url = the vendor's official installer, downloaded and opened with delay-open in the Delay Engine) | web (url opened in the browser). size: installed bytes, approximate. icon: a local theme name or the Flathub icon URL (the icon from the local AppStream data is preferred when there is one). requires: nvidia = listed only on a PC with an NVIDIA graphics card. cli: a command-line tool or data (no ì´ê¸° button). Checked: Flathub ids against https://flathub.org/api/v2/appstream/<id> (200), sizes from https://flathub.org/api/v2/summary/<id> and archlinux.org package search, vendor installers with curl -sIL (200, binary content type).",
+ "version": 1
+}

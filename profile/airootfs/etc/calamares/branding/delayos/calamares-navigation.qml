@@ -4,6 +4,7 @@
 import io.calamares.ui 1.0
 import io.calamares.core 1.0
 import QtQuick
+import DelayUI
 
 Rectangle {
     id: nav
@@ -15,45 +16,12 @@ Rectangle {
     height: 64
 
     readonly property int cur: ViewManager.currentStepIndex
-    readonly property int summaryIndex: 7   // settings.conf: 6 = notesqml@wingames, 7 = summaryq
+    readonly property int summaryIndex: 5   // settings.conf: 4 = users, 5 = summaryq
     readonly property bool shown: ViewManager.backAndNextVisible && cur > 0 && cur <= summaryIndex
     readonly property bool isSummary: cur === summaryIndex
 
-    // ---- Advanced mode (Welcome and Drive pages only) ---------------------------------
-    Row {
-        visible: nav.cur === 0 || nav.cur === 1
-        anchors.left: parent.left
-        anchors.leftMargin: 32
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: 19
-        spacing: 10
-        Rectangle {
-            id: tog
-            property bool on: Global.value("delayos_advanced") === true
-            anchors.verticalCenter: parent.verticalCenter
-            width: 34; height: 18; radius: 9
-            color: on ? ts.accent : "#2A2D35"
-            border.width: on ? 0 : 1
-            border.color: "#6A6D76"
-            Rectangle {
-                width: 12; height: 12; radius: 6
-                anchors.verticalCenter: parent.verticalCenter
-                x: tog.on ? parent.width - width - 3 : 3
-                color: tog.on ? "#FFFFFF" : "#6A6D76"
-                Behavior on x { NumberAnimation { duration: 120 } }
-            }
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: { tog.on = !tog.on; Global.insert("delayos_advanced", tog.on) }
-            }
-        }
-        Column {
-            anchors.verticalCenter: parent.verticalCenter
-            Text { text: "고급 모드"; color: ts.text1; font.family: ts.font; font.pixelSize: 13; font.weight: Font.DemiBold }
-            Text { text: "파티션 및 기술 정보 표시"; color: ts.text2; font.family: ts.font; font.pixelSize: 12 }
-        }
-    }
+    // (The "고급 모드 / 파티션 및 기술 정보 표시" switch that sat here was removed: it only stored
+    // delayos_advanced, which nothing read. The advanced path is "Manual partitioning" on the Drive page.)
 
     Row {
         id: btns
@@ -74,7 +42,7 @@ Rectangle {
             Text {
                 id: backText
                 anchors.centerIn: parent
-                text: "뒤로"
+                text: Tr.t("뒤로")
                 color: ts.text1
                 font.family: ts.font; font.pixelSize: 14; font.weight: Font.DemiBold
             }
@@ -100,7 +68,7 @@ Rectangle {
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: nav.isSummary ? "지금 설치" : "계속"
+                    text: nav.isSummary ? Tr.t("지금 설치") : Tr.t("계속")
                     color: "#FFFFFF"
                     font.family: ts.font; font.pixelSize: 14; font.weight: Font.DemiBold
                 }

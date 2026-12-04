@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DelayOS: Easy Anti-Cheat Linux v2 (EAC) helper. Two anti-cheat boot modes (docs/eac-linux-v2.md):
+# DelayOS: Easy Anti-Cheat Linux v2 (EAC) helper. Two anti-cheat boot modes (docs/ko/eac-linux-v2.md):
 #
 #   DelayOS mode  ("delayos")  linux-delayos-eac, signed with the DelayOS key (Epic: approval pending),
 #                              started through shim + the DelayOS-signed GRUB/systemd-boot, DelayOS CA as MOK
@@ -53,10 +53,18 @@ import uuid
 
 def _is_ko():
     """True when the user's locale is Korean (DELAYOS_LANG overrides the usual locale variables)."""
-    for key in ("DELAYOS_LANG", "LC_ALL", "LC_MESSAGES", "LANGUAGE", "LANG"):
-        val = os.environ.get(key, "")
-        if val:
+    for key in ("DELAYOS_LANG", "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"):
+        val = os.environ.get(key, "").strip()
+        if val and val.split(".", 1)[0] not in ("C", "POSIX"):
             return val.lower().startswith("ko")
+    # nothing usable (pkexec, systemd units): the system locale
+    try:
+        with open("/etc/locale.conf") as f:
+            for line in f:
+                if line.strip().startswith("LANG="):
+                    return line.split("=", 1)[1].strip().strip("\"'").lower().startswith("ko")
+    except (OSError, UnicodeDecodeError):
+        pass
     return False
 
 
@@ -369,7 +377,7 @@ def shim_present(esp):
 
 
 def sb_chain_for_normal_boot():
-    """Does the normal DelayOS start with Secure Boot on (shim + DelayOS general key, docs/secure-boot.md)?"""
+    """Does the normal DelayOS start with Secure Boot on (shim + DelayOS general key, docs/ko/secure-boot.md)?"""
     return bool(re.search(r"^SB='?1'?\s*$", read(WINSETUP_CONF) or "", re.M))
 
 
@@ -407,15 +415,6 @@ def cy_ca_der():
         except (OSError, subprocess.SubprocessError):
             return None
     return None
-
-
-def cy_ca_in_db():
-    """True / False, or None when it cannot be told (CA package missing, db not readable)."""
-    ca = cy_ca_der()
-    certs = efi_sig_certs("db")
-    if not ca or certs is None:
-        return None
-    return ca in certs
 
 
 def db_has_microsoft(certs):
@@ -623,12 +622,17 @@ def gather(mode=None):
                "Restart into '%s' (the button in the Settings app, or delay-eac boot --cachyos)." % CY_LABEL)
         setup_cmd = _("delay-eac setup --cachyos 를 실행하세요.", "Run delay-eac setup --cachyos.")
         mok = {"delayos": "unknown", "enrolled": [], "unknown": [], "pending_import": False}
-        cyf = cy_esp_facts(esp)
+        # root: load_facts() has just collected the ESP facts (same find_esp()): no second round of sbverify
+        cyf = facts.get("cachyos") if facts and os.geteuid() == 0 else None
+        if cyf is None:
+            cyf = cy_esp_facts(esp)
         if cyf is None and facts:
             cyf = facts.get("cachyos")
         cy_nums = cy_nvram_nums() if uefi else []
         db_certs = efi_sig_certs("db") if uefi else None
-        ca_db = cy_ca_in_db() if uefi else None
+        # CachyOS EAC CA in db: True / False, None when it cannot be told (CA package missing, db not readable)
+        cy_ca = cy_ca_der() if uefi else None
+        ca_db = None if not cy_ca or db_certs is None else cy_ca in db_certs
         shim_on_esp = None
         entry = bool(cy_nums) and (cyf is None or bool(cyf.get("sdboot") and cyf.get("entry")
                                                        and cyf.get("kernel_copy") != "missing"))
@@ -665,19 +669,23 @@ def gather(mode=None):
         tainted = 0
     kernel_title = _("서명된 커널과 모듈", "Signed kernel and modules")
     image_ok = None
-    vmlinuz =f"/usr/lib/modules/{rel}/vmlinuz"
+    vmlinuz = f"/usr/lib/modules/{rel}/vmlinuz"
     if eac_running and cy:
         image_ok = signed_by_cachyos_only(vmlinuz)
     elif eac_running and shutil.which("sbverify") and os.path.exists(CA_CRT) and os.access(vmlinuz, os.R_OK):
         image_ok = run(["sbverify", "--cert", CA_CRT, vmlinuz])[0] == 0
-    acpi_upgrade = False
-    cfg = read("/proc/config.gz", binary=True)
-    if cfg:
-        import gzip
-        try:
-            acpi_upgrade = b"\nCONFIG_ACPI_TABLE_UPGRADE=y\n" in gzip.decompress(cfg)
-        except OSError:
-            pass
+
+    def acpi_upgrade():
+        # only asked when every earlier kernel check passed (the anti-cheat kernel runs): the normal
+        # kernel's status no longer decompresses /proc/config.gz each time
+        cfg = read("/proc/config.gz", binary=True)
+        if cfg:
+            import gzip
+            try:
+                return b"\nCONFIG_ACPI_TABLE_UPGRADE=y\n" in gzip.decompress(cfg)
+            except (OSError, EOFError):
+                pass
+        return False
     if not eac_running:
         if eac_version:
             st = later
@@ -710,7 +718,7 @@ def gather(mode=None):
                               "another key, or it is unsigned).")
                             if cy else _("커널 이미지가 DelayOS 키로 서명되어 있지 않습니다.",
                                          "The kernel image is not signed with the DelayOS key."), update_fix))
-    elif acpi_upgrade:
+    elif acpi_upgrade():
         checks.append(check("kernel", 1, kernel_title, "fail",
                             _("이 커널은 initramfs의 ACPI 테이블을 불러옵니다(오래된 빌드).",
                               "This kernel loads ACPI tables from the initramfs (old build)."),
@@ -989,7 +997,8 @@ def gather(mode=None):
         "schema": 1,
         "mode": mode,
         "mode_label": MODE_LABELS[mode],
-        "modes": {m: {"label": MODE_LABELS[m], "installed": bool(pkg_version(CY_PKG if m == "cachyos" else EAC_PKG)),
+        "modes": {m: {"label": MODE_LABELS[m],
+                      "installed": bool(eac_version if m == mode else pkg_version(CY_PKG if m == "cachyos" else EAC_PKG)),
                       "running": running_pb == (CY_PKG if m == "cachyos" else EAC_PKG)} for m in MODES},
         "state": state,
         "ready": state in ("ready", "ready_waiting_epic"),
@@ -1588,15 +1597,23 @@ def cy_sync(conf):
        _("CachyOS 저장소 목록 받기", "Downloading the CachyOS repository database"))
 
 
+CY_INFO = {}
+
+
 def cy_info(conf, name):
-    """{"version": ..., "depends": [...]} of a package in the private [cachyos] database, or None."""
+    """{"version": ..., "depends": [...]} of a package in the private [cachyos] database, or None.
+    Asked once per package and run (cy_plan and cy_install ask for the same names after the one cy_sync)."""
+    if (conf, name) in CY_INFO:
+        return CY_INFO[(conf, name)]
     rc, out = run(["pacman", "--config", conf, "-Si", name])
-    if rc != 0:
-        return None
-    ver = re.search(r"^Version\s*:\s*(\S+)", out, re.M)
-    dep = re.search(r"^Depends On\s*:\s*(.+)$", out, re.M)
-    deps = [] if not dep or dep.group(1).strip() == "None" else dep.group(1).split()
-    return {"version": ver.group(1) if ver else "", "depends": deps}
+    res = None
+    if rc == 0:
+        ver = re.search(r"^Version\s*:\s*(\S+)", out, re.M)
+        dep = re.search(r"^Depends On\s*:\s*(.+)$", out, re.M)
+        deps = [] if not dep or dep.group(1).strip() == "None" else dep.group(1).split()
+        res = {"version": ver.group(1) if ver else "", "depends": deps}
+    CY_INFO[(conf, name)] = res
+    return res
 
 
 def verify_cachyos_sig(path):
@@ -1974,9 +1991,9 @@ def cy_install(args, upgrade=False):
     cy_sync(conf)
     names, notes = cy_plan(conf, upgrade)
     for n in names:
-        info = cy_info(conf, n)
+        info, have = cy_info(conf, n), pkg_version(n)
         say(f"    {n} {info['version'] if info else ''}"
-            + (_("  (설치됨: %s)" % pkg_version(n), "  (installed: %s)" % pkg_version(n)) if pkg_version(n) else ""))
+            + (_("  (설치됨: %s)" % have, "  (installed: %s)" % have) if have else ""))
     say(f"    {CY_SDBOOT_PKG} {(cy_info(conf, CY_SDBOOT_PKG) or {}).get('version', '')}"
         + _("  (서명된 EFI 파일만 사용)", "  (only the signed EFI file is used)"))
     for n in notes:
@@ -2121,8 +2138,8 @@ def cmd_setup_cachyos(args):
               f"  {n}. Warning: normal DelayOS (GRUB) on this PC is not signed and does not boot while Secure Boot is on."))
         say(_("     EAC 게임을 할 때만 Secure Boot를 켜거나, DelayOS Secure Boot 경로를 설정하세요",
               "     Turn Secure Boot on only for EAC games, or set up the DelayOS Secure Boot path"))
-        say(_("     (docs/secure-boot.md, 'sudo delay-winsetup sb-setup'). Windows는 어느 쪽이든 부팅됩니다.",
-              "     (docs/secure-boot.md, 'sudo delay-winsetup sb-setup'). Windows boots either way."))
+        say(_("     (docs/ko/secure-boot.md, 'sudo delay-winsetup sb-setup'). Windows는 어느 쪽이든 부팅됩니다.",
+              "     (docs/en/secure-boot.md, 'sudo delay-winsetup sb-setup'). Windows boots either way."))
     n += 1
     say(_(f"  {n}. CachyOS EAC 커널에서 'delay-eac status'로 8가지 조건을 확인하세요.",
           f"  {n}. In the CachyOS EAC kernel, check the 8 requirements with 'delay-eac status'."))

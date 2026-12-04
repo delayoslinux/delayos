@@ -475,7 +475,7 @@ Calamares `session.log`의 작업 시각과 `PS4='+ $EPOCHREALTIME'`로 추적�
 | 복구 환경: 커널 → 복구 메뉴 | 7.57 s (7.47–7.60, n=5) | 3.34 s (3.28–3.37, n=3) | 14.4 |
 | 유휴: `delay-greeter-watch` 깨우기 (세션 중) | 0.2 /s | 0 (90 s 동안 0회) | 14.5 |
 | 로그인마다: 자동 설치 자동 시작 항목 | 19 ms (Python 시작) | 1.2 ms (셸) | 14.6 |
-| 로그인마다: Windows 전환 도우미(Windows 없음) | 25.4 ms | 2.6 ms | 14.6 |
+| 로그인마다: Windows 전환 도우미(Windows 없음; 17라운드에서 기능 제거) | 25.4 ms | 2.6 ms | 14.6 |
 | 로그인마다: Steam 기본값(Proton 설치됨) | 22.8 ms | 2.0 ms | 14.6 |
 | 로그인마다: 성능 모드(일반), 환영, 사용자 생성기 | 5.7 / 7.2 / 3.6 ms | 1.9 / 1.7 / 1.9 ms | 14.6 |
 | "추천 구성 다시 설치"(Minimal → Full) 목록 분류, 180개 | 33.4 s | 0.35 s | 14.7 |
@@ -626,7 +626,7 @@ Windows 없음, Proton 설치됨, 환영 마법사 끝, 일반 모드, 스냅숏
 
 | 항목 | 전 (A) | 후 (B) | 바꾼 것 |
 |---|---|---|---|
-| `org.delayos.WinBootSync` (`delay-winboot --session-start`) | 25.4–26.5 ms (첫 회 0.8 s) | 2.6–2.7 ms | 셸 게이트 `delay-winboot-session` |
+| `org.delayos.WinBootSync` (`delay-winboot --session-start`; 17라운드에서 제거) | 25.4–26.5 ms (첫 회 0.8 s) | 2.6–2.7 ms | 셸 게이트 `delay-winboot-session` |
 | `org.delayos.SteamCompat` (`delay-steam-compat`, Proton 있음) | 22.8 ms | 2.0 ms | 셸 게이트 `delay-steam-compat-session` + 스탬프 |
 | `org.delayos.PerfMode` (`delay-perfmode login`, 일반 모드) | 5.7–6.1 ms | 1.9–2.0 ms | 스크립트 맨 앞에서 끝냄 |
 | `org.delayos.Welcome` (`delay-welcome --autostart`, 마법사 끝) | 7.2–7.7 ms | 1.7–1.9 ms | 셸 게이트 `delay-welcome-session` |
@@ -643,7 +643,7 @@ Windows 없음, Proton 설치됨, 환영 마법사 끝, 일반 모드, 스냅숏
 게이트의 순비용(바닥 0.9 ms를 뺀 값)은 0.8–1.8 ms. 0이 아닌 이유는 게이트 자신이 bash 프로세스이기 때문이고(AutoInstall과
 같은 바닥), winboot는 거기에 펌웨어 변수 1개 읽기(VM에서 0.4 ms)가 더해집니다.
 
-**Windows 전환 (`delay-winboot-session`)**: Python은 아래 중 하나일 때만 뜸. (1) 전환이 걸려 있음(`/var/lib/delayos/winboot/armed`:
+**Windows 전환 (`delay-winboot-session`; 17라운드에서 기능 제거, 기록으로 남김)**: Python은 아래 중 하나일 때만 뜸. (1) 전환이 걸려 있음(`/var/lib/delayos/winboot/armed`:
 일어나지 않은 전환이 다음 재부팅에서 터지지 않게 `disarm`해야 함), (2) 사용자에게 `delayos-wingame-*.desktop` 시작 메뉴 항목이
 있음(갱신하거나, Windows가 없어졌으면 지움), (3) UEFI 부팅 목록(`Boot####` 이름들과 `BootOrder`)이 Windows가 없다고 확인된
 마지막 때와 다름(Windows 설치는 항목을 더하고 `BootOrder`를 바꿈), 또는 Windows가 있음(게임 목록을 로그인마다 갱신, 예전과

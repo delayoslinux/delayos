@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Win+PrtScn (as on Windows): save the whole screen to the Screenshots folder of the XDG pictures folder,
+# no window. Same folder and file names as the DelayOS capture tool (delay-snip): 사진/그림 -> 스크린샷,
+# anything else (Pictures) -> Screenshots; "스크린샷 YYYY-MM-DD HHMMSS.png". Spectacle takes the picture
+# (it is allowed to use KWin's screenshot interface) and shows its "screenshot saved" notification.
+# Bound in /usr/share/kglobalaccel/org.delayos.screenshot-full.desktop.
+set -u
+pics=$(xdg-user-dir PICTURES 2>/dev/null)
+[[ -n $pics && $pics != "$HOME" ]] || pics=$HOME/Pictures
+case ${pics##*/} in
+  사진|그림) dir=$pics/스크린샷; base=스크린샷 ;;
+  *)         dir=$pics/Screenshots; base=Screenshot ;;
+esac
+mkdir -p "$dir" || exit 1
+base="$base $(date '+%Y-%m-%d %H%M%S')"
+out=$dir/$base.png
+n=1
+while [[ -e $out ]]; do      # two shots in the same second
+  n=$((n + 1)); out="$dir/$base ($n).png"
+done
+exec spectacle -b -f -o "$out"

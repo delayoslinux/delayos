@@ -12,8 +12,6 @@
 ## AUR packages listed here ride on the medium as packages (/delayos/pkgs), like packages-medium.x86_64.
 
 ## ───────── Kernels and firmware ─────────
-# fallback kernel: only the installed system boots it (the live ISO boots linux-delayos)
-linux-lts
 # the firmware meta package: the live image takes the parts it needs (packages-add.x86_64)
 linux-firmware
 linux-firmware-marvell
@@ -35,11 +33,6 @@ libva-intel-driver
 xf86-video-amdgpu
 xf86-video-ati
 xf86-video-nouveau
-# NVIDIA: installed only on PCs that have an NVIDIA GPU (delay-netinstall, delay-gpu-setup)
-nvidia-open-dkms
-nvidia-utils
-nvidia-settings
-nvidia-prime
 v4l2loopback-dkms
 switcheroo-control
 mesa-utils
@@ -92,9 +85,6 @@ waydroid
 distrobox
 podman
 fuse-overlayfs
-# the docker group of the live user comes from delayos-net-live.conf (sysusers)
-docker
-docker-compose
 # AUR: on the medium instead (no difference in size, but their dependencies are downloaded)
 protonup-qt
 waydroid-script-git

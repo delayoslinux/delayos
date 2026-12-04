@@ -4,7 +4,7 @@ import DelayUI
 
 // Sidebar navigation item.
 //   style "soft" (Files, Task Manager): selected = accent-soft fill + 3 px accent bar, 32 px tall
-//   style "settings" (Settings §8.1):   selected = #23242D fill + 3×16 accent bar, Semibold label, 40 px tall
+//   style "settings" (Settings §8.1):   selected = #37373C fill + 3×16 accent bar, Semibold label, 40 px tall
 // Leading visual: `iconName` (line glyph), `iconSource` (image, e.g. pink folder) or `leading` (any Component).
 // collapsed: icon only (Task Manager rail).
 T.ItemDelegate {

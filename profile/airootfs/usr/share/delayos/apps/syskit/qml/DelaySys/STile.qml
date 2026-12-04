@@ -9,7 +9,7 @@ Rectangle {
     property real glyphScale: 0.53
     width: size; height: size
     radius: size >= 30 ? 6 : 7
-    color: Theme.dark ? (size >= 30 ? "#22252D" : "#2A2C33") : "#ECEDF1"
+    color: Theme.dark ? (size >= 30 ? "#303034" : "#2C2C30") : "#EAEAED"
     SIcon {
         anchors.centerIn: parent
         name: parent.icon

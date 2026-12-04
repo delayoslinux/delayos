@@ -1,7 +1,7 @@
 import QtQuick
 import DelayUI
 
-// Card surface: `card` #151821, radius 8. hoverable → #1B1F28 on hover; clickable emits clicked().
+// Card surface: `card` #2A2A2E, radius 8. hoverable → #323236 on hover; clickable emits clicked().
 // selected → 1 px accent-border + slightly lighter fill.
 Rectangle {
     id: root

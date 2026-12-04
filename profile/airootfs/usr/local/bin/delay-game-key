@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# One key, two jobs: the top bar uses Win+G for Gaming mode, ui-spec 13 for the Android game controls.
+# One key, two jobs: Win+G (Windows' Game Bar key) is 게임 모드, ui-spec 13 also uses it for the Android game controls.
 #
-#   delay-game-key            Meta+G: while Android (Waydroid) is running -> game controls on/off,
-#                            otherwise -> Gaming mode on/off (the top-bar pill)
+#   delay-game-key            Win+G: while Android (Waydroid) is running -> game controls on/off,
+#                            otherwise -> 게임 모드 on/off (the Control Center switch)
 #   delay-game-key controls   F12: game controls on/off, only while Android is running (else nothing)
 #
 # Bound in /usr/share/kglobalaccel/org.delayos.game-key.desktop and
-# org.delayos.gamecontrols-toggle.desktop; Meta+Shift+G (edit) calls delay-gamecontrols --edit directly.
+# org.delayos.gamecontrols-toggle.desktop; Win+Shift+G (edit) calls delay-gamecontrols --edit directly.
 set -u
 
 android_running() {
   # the overlay itself, or a Waydroid session of this user
   # one look at the process names (the overlay's is cut to 15 characters) instead of two searches through
-  # every command line: this runs before every Meta+G
+  # every command line: this runs before every Win+G
   pgrep -u "$UID" -x 'delay-gamecontr|waydroid' >/dev/null 2>&1
 }
 

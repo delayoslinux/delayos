@@ -30,7 +30,13 @@ from PySide6.QtCore import QObject, Property, QRectF, Qt, Signal, Slot
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQuick import QQuickItem
 
-ENC_ERR = "“%s”(으)로는 저장할 수 없는 문자(%s)가 있어요. 아래 인코딩을 UTF-8로 바꾼 뒤 저장하세요."
+try:
+    from i18n import tr            # apps/common, put on sys.path by main.py
+except ImportError:
+    def tr(text):
+        return text
+
+ENC_ERR = tr("“%s”(으)로는 저장할 수 없는 문자(%s)가 있어요. 아래 인코딩을 UTF-8로 바꾼 뒤 저장하세요.")
 
 SEG = 2048                  # characters per piece of a very long line
 MAXROW = 2 * SEG            # a row longer than this is cut into pieces

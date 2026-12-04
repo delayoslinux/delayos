@@ -32,6 +32,7 @@ if "site" not in sys.modules:     # started with -S (the hand-over above needs n
     import site
     site.main()
 from syskit import run_app
+from i18n import tr
 
 
 def ctx():
@@ -39,6 +40,6 @@ def ctx():
     return {"installer": Installer()}
 
 
-sys.exit(run_app("org.delayos.MacApps", "Mac 앱", "/usr/share/delayos/apps/macapps/qml/main.qml",
+sys.exit(run_app("org.delayos.MacApps", tr("Mac 앱"), "/usr/share/delayos/apps/macapps/qml/main.qml",
                  modules={"storeback": "storeback"}, icon="delayos-macapps", extra_ctx=ctx,
                  argv=[sys.argv[0], path]))

@@ -3,6 +3,7 @@
     "KPlugin": {
         "Authors": [{ "Name": "DelayOS" }],
         "Description": "DelayOS taskbar",
+        "Description[ko]": "DelayOS 작업 표시줄",
         "Id": "org.delayos.panel.taskbar",
         "License": "GPL-2.0+",
         "Name": "DelayOS taskbar",

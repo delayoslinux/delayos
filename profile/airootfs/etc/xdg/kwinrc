@@ -1,16 +1,16 @@
 [Compositing]
-Backend=OpenGL
-GLCore=true
-LatencyPolicy=Low
-# Let fullscreen games bypass the compositor (= no extra input lag, more FPS)
+# The only [Compositing] key KWin 6 still reads (kwin.kcfg, round 17). GLCore=true is gone: a code search of
+# KWin master finds no "GLCore" (an X11-era key nothing reads). MaxFramesInFlight does not exist in KWin either.
+# Fullscreen games that ask for it (tearing-control) present without waiting for vblank: less input lag.
+# (A fullscreen window is scanned out directly by KWin on Wayland by itself. Backend=OpenGL,
+# LatencyPolicy and WindowsBlockCompositing are no longer set: Wayland KWin 6 reads none of them,
+# LatencyPolicy was removed in Plasma 6.0, WindowsBlockCompositing is an X11 option.)
 AllowTearing=true
-WindowsBlockCompositing=true
 
 [Plugins]
-# "Glass" look
+# "Glass" look (the background contrast effect's id is "contrast"; "backgroundcontrast" is no plugin id)
 blurEnabled=true
 contrastEnabled=true
-backgroundcontrastEnabled=true
 # Genie minimise into the dock
 magiclampEnabled=true
 squashEnabled=false
@@ -23,20 +23,26 @@ maximizeEnabled=false
 kwin4_effect_shapecornersEnabled=true
 # apps started from the dock grow out of their icon (usr/share/kwin/effects/delayos_launchzoom)
 delayos_launchzoomEnabled=true
-# Meta+Down as on Windows (usr/share/kwin/scripts/delayos_windowkeys)
+# Windows 11 window keys: Win+Down, Win+M, Win+Home, Win+Ctrl+D/F4 (usr/share/kwin/scripts/delayos_windowkeys)
 delayos_windowkeysEnabled=true
+# a newly connected display: native resolution at its highest refresh rate, VRR "Automatic"
+# (usr/share/kwin/scripts/delayos_displaydefaults -> delay-display-defaults; a setting changed by hand stays)
+delayos_displaydefaultsEnabled=true
+# Win+Plus / Win+Minus magnifier (zoom effect; keys in kglobalshortcutsrc)
+zoomEnabled=true
 wobblywindowsEnabled=false
-# Light/dark that follows the time of day
-nightlightEnabled=false
+# (nightlightEnabled=false is gone: it unloaded KWin's Night Light plugin, so 설정 › 디스플레이 › 야간 모드
+# (kwinrc [NightColor] Active) did nothing. Night Light is a warm colour filter, not a light/dark switch;
+# the plugin is idle while Night Light is off.)
 
 [Effect-blur]
 # glass: ~30-40 px blur behind the top bar, dock and popups, no grain
-BlurStrength=10
+BlurStrength=6
 NoiseStrength=0
 
 [Effect-magiclamp]
 # genie minimise into the dock icon. KWin multiplies effect durations by the global animation speed
-# (kdeglobals AnimationDurationFactor, 0.25 on DelayOS; 0 in 게이밍 모드): 720 -> 180 ms
+# (kdeglobals AnimationDurationFactor, 0.25 on DelayOS; 0 in 게임 모드): 720 -> 180 ms
 AnimationDuration=720
 
 [Effect-scale]

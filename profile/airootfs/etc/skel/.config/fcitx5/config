@@ -1,11 +1,13 @@
 [Hotkey]
-# Windows-style: 한/영 key (and Right Alt, mapped to Hangul by XKB) toggles Korean/English
+# Windows-style: 한/영 key (and Right Alt, mapped to Hangul by XKB), Win+Space and Ctrl+Space toggle Korean/English
 EnumerateWithTriggerKeys=True
 EnumerateSkipFirst=False
 ModifierOnlyKeyTimeout=250
 
 [Hotkey/TriggerKeys]
 0=Hangul
+1=Super+space
+2=Control+space
 
 [Hotkey/AltTriggerKeys]
 

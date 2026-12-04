@@ -1,7 +1,7 @@
 [Layout]
 DisplayNames=
-LayoutList=kr
-VariantList=kr104
-Options=korean:ralt_hangul,korean:rctrl_hanja
+LayoutList=us
+VariantList=
+Options=
 ResetOldOptions=true
 Use=true

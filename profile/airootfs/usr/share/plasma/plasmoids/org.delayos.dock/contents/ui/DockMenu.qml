@@ -83,31 +83,31 @@ PlasmaCore.Dialog {
                     width: parent.width - 44; elide: Text.ElideRight
                     text: dlg.appName
                     font.family: Theme.font; font.pixelSize: Theme.fsBody; font.weight: Font.DemiBold
-                    color: root.dark ? "#F2F3F5" : "#15171C"
+                    color: root.dark ? "#F7F7F8" : "#1B1B1F"
                 }
             }
             MenuRow {
                 glyph: dlg.pinned ? "pin-off" : "pin"
-                text: dlg.pinned ? "작업 표시줄에서 고정 해제" : "작업 표시줄에 고정"
+                text: dlg.pinned ? Tr.t("작업 표시줄에서 고정 해제") : Tr.t("작업 표시줄에 고정")
                 visible: dlg.url !== ""
                 onTriggered: root.togglePin(dlg.row)
             }
             MenuRow {
                 glyph: "trash"
-                text: "제거"
+                text: Tr.t("제거")
                 visible: dlg.desktopId() !== ""
                 onTriggered: sh.run("/usr/local/bin/delay-shell-activate uninstall '" + dlg.desktopId().replace(/'/g, "") + "'")
             }
             MenuRow {
                 glyph: ""
-                text: "항상 위에 표시"
+                text: Tr.t("항상 위에 표시")
                 checked: dlg.keepAbove
                 visible: dlg.hasWindow
                 onTriggered: tasksModel.requestToggleKeepAbove(dlg.windowIndex)
             }
             MenuRow {
                 glyph: "x"
-                text: "창 닫기"
+                text: Tr.t("창 닫기")
                 visible: dlg.hasWindow
                 onTriggered: tasksModel.requestClose(dlg.mi)
             }
@@ -138,7 +138,7 @@ PlasmaCore.Dialog {
             x: 36; anchors.verticalCenter: parent.verticalCenter
             text: mr.text
             font.family: Theme.font; font.pixelSize: Theme.fsBody
-            color: root.dark ? "#F2F3F5" : "#15171C"
+            color: root.dark ? "#F7F7F8" : "#1B1B1F"
         }
         Glyph {
             visible: mr.checked

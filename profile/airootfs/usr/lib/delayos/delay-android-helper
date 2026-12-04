@@ -7,7 +7,7 @@
 #              container, about 60 MB and a binder mount, on every start although no Android app is open).
 #              Android is on demand now, so the unit is disabled, unless somebody chose "Android 켜 두기".
 # The container is never enabled at boot: delay-android-app starts it with the first Android app and stops it
-# with the last window (docs/android-linux-apps.md).
+# with the last window (docs/ko/android-linux-apps.md).
 set -u
 IMG=/var/lib/waydroid/images
 case "${1:-}" in

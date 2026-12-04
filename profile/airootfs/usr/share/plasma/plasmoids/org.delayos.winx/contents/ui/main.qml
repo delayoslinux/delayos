@@ -63,23 +63,24 @@ PlasmoidItem {
                     id: col
                     y: 6
                     width: parent.width
-                    MenuItem { rowHeight: 36; text: "설치된 앱"; glyph: "list"; onTriggered: menu.launch("settings") }
-                    MenuItem { rowHeight: 36; text: "전원 옵션"; glyph: "power"; onTriggered: menu.launch("settings") }
-                    MenuItem { rowHeight: 36; text: "시스템"; glyph: "monitor"; onTriggered: menu.launch("settings") }
-                    MenuItem { rowHeight: 36; text: "드라이버"; glyph: "cpu"; onTriggered: menu.run("delay-shell launch drivers || delay-shell launch settings") }
-                    MenuItem { rowHeight: 36; text: "네트워크 연결"; glyph: "wifi"; onTriggered: { runner.launch("kcmshell6 kcm_networkmanagement"); menu.close() } }
-                    MenuItem { rowHeight: 36; text: "디스크 관리"; glyph: "hard-drive"; onTriggered: menu.run("delay-shell launch disks") }
-                    MenuItem { rowHeight: 36; text: "터미널"; glyph: "terminal"; onTriggered: menu.launch("terminal") }
+                    MenuItem { rowHeight: 36; text: Tr.t("설치된 앱"); glyph: "list"; onTriggered: menu.run("delay-settings installed") }
+                    MenuItem { rowHeight: 36; text: Tr.t("전원 옵션"); glyph: "power"; onTriggered: menu.run("delay-settings power") }
+                    MenuItem { rowHeight: 36; text: Tr.t("시스템"); glyph: "monitor"; onTriggered: menu.launch("settings") }
+                    MenuItem { rowHeight: 36; text: Tr.t("드라이버"); glyph: "cpu"; onTriggered: menu.run("delay-shell launch drivers || delay-shell launch settings") }
+                    MenuItem { rowHeight: 36; text: Tr.t("네트워크 연결"); glyph: "wifi"; onTriggered: { runner.launch("kcmshell6 kcm_networkmanagement"); menu.close() } }
+                    MenuItem { rowHeight: 36; text: Tr.t("디스크 관리"); glyph: "hard-drive"; onTriggered: menu.run("delay-shell launch disks") }
+                    MenuItem { rowHeight: 36; text: Tr.t("터미널"); glyph: "terminal"; onTriggered: menu.launch("terminal") }
+                    MenuItem { rowHeight: 36; text: Tr.t("터미널(관리자)"); glyph: "terminal"; onTriggered: menu.run("delay-terminal --admin") }
                     MenuItem { separator: true }
-                    MenuItem { rowHeight: 36; text: "작업 관리자"; glyph: "activity"; onTriggered: menu.launch("taskmanager") }
-                    MenuItem { rowHeight: 36; text: "설정"; glyph: "settings"; onTriggered: menu.launch("settings") }
-                    MenuItem { rowHeight: 36; text: "파일 탐색기"; glyph: "folder"; onTriggered: menu.launch("files") }
-                    MenuItem { rowHeight: 36; text: "검색"; glyph: "search"; onTriggered: { menu.close(); ShellBus.show("commandbar") } }
+                    MenuItem { rowHeight: 36; text: Tr.t("작업 관리자"); glyph: "activity"; onTriggered: menu.launch("taskmanager") }
+                    MenuItem { rowHeight: 36; text: Tr.t("설정"); glyph: "settings"; onTriggered: menu.launch("settings") }
+                    MenuItem { rowHeight: 36; text: Tr.t("파일 탐색기"); glyph: "folder"; onTriggered: menu.launch("files") }
+                    MenuItem { rowHeight: 36; text: Tr.t("검색"); glyph: "search"; onTriggered: { menu.close(); ShellBus.show("commandbar") } }
                     MenuItem { separator: true }
                     MenuItem {
                         id: powerItem
                         rowHeight: 36
-                        text: "종료 또는 로그아웃"
+                        text: Tr.t("종료 또는 로그아웃")
                         glyph: "power"
                         submenu: true
                         forceHighlight: powerMenu.visible
@@ -93,7 +94,7 @@ PlasmoidItem {
                     MenuItem { separator: true }
                     MenuItem {
                         rowHeight: 36
-                        text: "바탕 화면"
+                        text: Tr.t("바탕 화면")
                         glyph: "monitor"
                         onTriggered: menu.run("qdbus6 org.kde.kglobalaccel /component/kwin org.kde.kglobalaccel.Component.invokeShortcut 'Show Desktop'")
                     }

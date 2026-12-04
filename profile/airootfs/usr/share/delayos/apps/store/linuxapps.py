@@ -17,10 +17,13 @@ import re
 import shlex
 import signal
 import subprocess
+import sys
 import threading
 import time
-import urllib.parse
-import urllib.request
+
+if "/usr/share/delayos/apps/common" not in sys.path:
+    sys.path.append("/usr/share/delayos/apps/common")
+from i18n import tr     # noqa: E402
 
 HOME = os.path.expanduser("~")
 STATE = os.path.join(HOME, ".local/share/delayos/linuxapps.json")
@@ -37,36 +40,36 @@ DISTROS = {
 
 # (package, name, 한국어 설명, distributions without it)
 CURATED = [
-    ("gimp", "GIMP", "사진 편집과 이미지 제작", ()),
-    ("inkscape", "Inkscape", "벡터 그래픽 편집기", ()),
-    ("krita", "Krita", "디지털 페인팅 프로그램", ()),
-    ("darktable", "darktable", "RAW 사진 현상과 관리", ()),
-    ("audacity", "Audacity", "소리 녹음과 편집", ()),
-    ("kdenlive", "Kdenlive", "동영상 편집기", ()),
-    ("vlc", "VLC", "모든 동영상과 음악 재생", ("fedora",)),
-    ("handbrake", "HandBrake", "동영상 변환", ("fedora",)),
-    ("obs-studio", "OBS Studio", "화면 녹화와 방송", ("fedora",)),
-    ("blender", "Blender", "3D 모델링과 애니메이션", ()),
-    ("libreoffice", "LibreOffice", "문서, 표, 프레젠테이션", ()),
-    ("evince", "문서 보기(Evince)", "PDF 문서 보기", ()),
-    ("okular", "Okular", "PDF와 전자책 보기", ()),
-    ("xournalpp", "Xournal++", "손글씨 필기와 PDF 주석", ()),
-    ("scribus", "Scribus", "출판 편집 디자인", ()),
-    ("filezilla", "FileZilla", "FTP 파일 전송", ()),
-    ("transmission-gtk", "Transmission", "토렌트 내려받기", ()),
-    ("remmina", "Remmina", "원격 데스크톱 접속", ()),
-    ("meld", "Meld", "파일 비교와 병합", ()),
-    ("geany", "Geany", "가벼운 코드 편집기", ()),
-    ("mousepad", "Mousepad", "간단한 텍스트 편집기", ()),
-    ("galculator", "Galculator", "작은 계산기", ()),
-    ("gnome-calculator", "GNOME 계산기", "과학 계산기", ()),
-    ("sqlitebrowser", "DB Browser for SQLite", "SQLite 데이터베이스 보기", ()),
-    ("gwenview", "Gwenview", "이미지 보기", ()),
-    ("rhythmbox", "Rhythmbox", "음악 재생과 관리", ()),
-    ("shotwell", "Shotwell", "사진 관리", ()),
-    ("kicad", "KiCad", "전자 회로 설계", ()),
-    ("gnucash", "GnuCash", "가계부와 회계", ()),
-    ("pinta", "Pinta", "간단한 그림판", ("fedora",)),
+    ("gimp", "GIMP", tr("사진 편집과 이미지 제작"), ()),
+    ("inkscape", "Inkscape", tr("벡터 그래픽 편집기"), ()),
+    ("krita", "Krita", tr("디지털 페인팅 프로그램"), ()),
+    ("darktable", "darktable", tr("RAW 사진 현상과 관리"), ()),
+    ("audacity", "Audacity", tr("소리 녹음과 편집"), ()),
+    ("kdenlive", "Kdenlive", tr("동영상 편집기"), ()),
+    ("vlc", "VLC", tr("모든 동영상과 음악 재생"), ("fedora",)),
+    ("handbrake", "HandBrake", tr("동영상 변환"), ("fedora",)),
+    ("obs-studio", "OBS Studio", tr("화면 녹화와 방송"), ("fedora",)),
+    ("blender", "Blender", tr("3D 모델링과 애니메이션"), ()),
+    ("libreoffice", "LibreOffice", tr("문서, 표, 프레젠테이션"), ()),
+    ("evince", tr("문서 보기(Evince)"), tr("PDF 문서 보기"), ()),
+    ("okular", "Okular", tr("PDF와 전자책 보기"), ()),
+    ("xournalpp", "Xournal++", tr("손글씨 필기와 PDF 주석"), ()),
+    ("scribus", "Scribus", tr("출판 편집 디자인"), ()),
+    ("filezilla", "FileZilla", tr("FTP 파일 전송"), ()),
+    ("transmission-gtk", "Transmission", tr("토렌트 내려받기"), ()),
+    ("remmina", "Remmina", tr("원격 데스크톱 접속"), ()),
+    ("meld", "Meld", tr("파일 비교와 병합"), ()),
+    ("geany", "Geany", tr("가벼운 코드 편집기"), ()),
+    ("mousepad", "Mousepad", tr("간단한 텍스트 편집기"), ()),
+    ("galculator", "Galculator", tr("작은 계산기"), ()),
+    ("gnome-calculator", tr("GNOME 계산기"), tr("과학 계산기"), ()),
+    ("sqlitebrowser", "DB Browser for SQLite", tr("SQLite 데이터베이스 보기"), ()),
+    ("gwenview", "Gwenview", tr("이미지 보기"), ()),
+    ("rhythmbox", "Rhythmbox", tr("음악 재생과 관리"), ()),
+    ("shotwell", "Shotwell", tr("사진 관리"), ()),
+    ("kicad", "KiCad", tr("전자 회로 설계"), ()),
+    ("gnucash", "GnuCash", tr("가계부와 회계"), ()),
+    ("pinta", "Pinta", tr("간단한 그림판"), ("fedora",)),
 ]
 
 
@@ -186,6 +189,7 @@ def catalog(distro):
 
 # ---- search ---------------------------------------------------------------------------------------------
 def _get_json(url, timeout=8):
+    import urllib.request       # only for the search (http.client and ssl are not loaded for install / remove)
     req = urllib.request.Request(url, headers={"User-Agent": "DelayOS-Store", "Accept": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.load(r)
@@ -198,9 +202,10 @@ def search(distro, q):
     if not q or distro not in DISTROS:
         return []
     have = load().get(distro, {}).get("apps", {})
-    res = [c for c in catalog(distro) if q in c["pkg"] or q in c["name"].lower() or q in c["summary"]]
+    res = [c for c in catalog(distro) if q in c["pkg"] or q in c["name"].lower() or q in c["summary"].lower()]
     seen = {c["pkg"] for c in res}
-    qq = urllib.parse.quote(q, safe="")
+    from urllib.parse import quote
+    qq = quote(q, safe="")
     names = []
     try:
         if distro == "debian":
@@ -219,7 +224,7 @@ def search(distro, q):
     for n in names:
         if n not in seen and re.fullmatch(r"[a-z0-9][a-z0-9+.\-]*", n):
             seen.add(n)
-            res.append({"pkg": n, "name": n, "summary": DISTROS[distro]["label"] + " 패키지", "installed": n in have, "source": "web"})
+            res.append({"pkg": n, "name": n, "summary": tr("%s 패키지") % DISTROS[distro]["label"], "installed": n in have, "source": "web"})
     return res[:24]
 
 
@@ -289,12 +294,12 @@ def _fail(msg, last):
     # Podman storage as well
     text = " ".join(last or []).lower()
     if "no space left" in text or "disk quota" in text:
-        msg = "저장 공간이 부족합니다. 파일을 정리한 뒤 다시 시도하세요."
+        msg = tr("저장 공간이 부족합니다. 파일을 정리한 뒤 다시 시도하세요.")
     elif any(w in text for w in ("configure storage", "layer not known", "storage is corrupt", "corrupted",
                                  "unexpected end of", "invalid character", "loading primary layer store",
                                  "reading information about layer", "database configuration mismatch")):
-        msg = ("Podman 저장소가 손상되었습니다. 터미널에서 'podman system reset'으로 초기화한 뒤 다시 설치하세요"
-               "(직접 만든 컨테이너도 함께 지워집니다).")
+        msg = (tr("Podman 저장소가 손상되었습니다. 터미널에서 'podman system reset'으로 초기화한 뒤 다시 설치하세요"
+               "(직접 만든 컨테이너도 함께 지워집니다)."))
     say(100, "%s %s" % (msg, tail[:160]))
     return 1
 
@@ -309,7 +314,7 @@ def _job_lock():
     try:
         fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
-        say(2, "다른 설치가 끝나기를 기다리는 중…")
+        say(2, tr("다른 설치가 끝나기를 기다리는 중…"))
         fcntl.flock(f, fcntl.LOCK_EX)
     return f
 
@@ -318,19 +323,19 @@ def _ensure_box(k, d, progress=(5, 38)):
     """Create the container (image download) and let it set itself up. True when it is ready."""
     box = d["box"]
     if box not in _box_names():
-        say(progress[0], "%s 컨테이너를 만드는 중… (처음 한 번, 이미지 내려받기)" % d["label"])
+        say(progress[0], tr("%s 컨테이너를 만드는 중… (처음 한 번, 이미지 내려받기)") % d["label"])
         rc, last = stream(["distrobox", "create", "-Y", "--name", box, "--image", d["image"], "--no-entry",
                            "--volume", "/usr/share/fonts:%s:ro" % FONTS], lambda l: None)
         if rc != 0:
-            _fail("컨테이너를 만들지 못했습니다. 인터넷 연결을 확인하세요.", last)
+            _fail(tr("컨테이너를 만들지 못했습니다. 인터넷 연결을 확인하세요."), last)
             return False
         s = load()
         s.setdefault(k, {"apps": {}})["created"] = int(time.time())
         save(s)
-    say(progress[1] - 18, "%s 컨테이너를 처음 준비하는 중… (1분 정도)" % d["label"])
+    say(progress[1] - 18, tr("%s 컨테이너를 처음 준비하는 중… (1분 정도)") % d["label"])
     rc, last = stream(_enter(box, "true"), lambda l: None)
     if rc != 0:
-        _fail("컨테이너를 시작하지 못했습니다.", last)
+        _fail(tr("컨테이너를 시작하지 못했습니다."), last)
         return False
     return True
 
@@ -386,17 +391,17 @@ def install(distro, pkg, source=None):
     Returns the exit code."""
     d = DISTROS.get(distro)
     if not d or not PKG_RE.match(pkg or ""):
-        say(100, "패키지 이름이 올바르지 않습니다")
+        say(100, tr("패키지 이름이 올바르지 않습니다"))
         return 2
     if not _tools():
-        say(100, "Distrobox와 Podman이 설치되어 있지 않습니다")
+        say(100, tr("Distrobox와 Podman이 설치되어 있지 않습니다"))
         return 3
     box = d["box"]
     new_box = box not in _box_names()
     if not _ensure_box(distro, d):
         return 1
     before = _desktop_files(box)
-    say(42, "%s 패키지 목록을 갱신하는 중…" % d["label"])
+    say(42, tr("%s 패키지 목록을 갱신하는 중…") % d["label"])
     upd_failed = False
     if d["pm"] == "apt":
         # the result is kept for the message below (it was ignored: without the lists every install ends in
@@ -408,20 +413,20 @@ def install(distro, pkg, source=None):
     def prog(line):
         if re.match(r"(Get:|Unpacking|Setting up|Installing|Downloading|\s*Installing)", line):
             pct[0] = min(88, pct[0] + 1)
-            say(pct[0], "%s 설치하는 중… %s" % (pkg, line[:60]))
-    say(45, "%s 설치하는 중…" % pkg)
+            say(pct[0], tr("%s 설치하는 중…") % pkg + " " + line[:60])
+    say(45, tr("%s 설치하는 중…") % pkg)
     rc, last = stream(_enter(box, *_pm_install(d, source or pkg)), prog)
     if rc != 0:
         if upd_failed:
-            msg = "%s 패키지 목록을 받지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도하세요." % d["label"]
+            msg = tr("%s 패키지 목록을 받지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도하세요.") % d["label"]
         elif any("Unable to locate" in l or "No match for argument" in l or "Unable to find a match" in l for l in last + [""]):      # (not "rc == 100": that is apt's code for every error)
-            msg = "'%s' 패키지를 %s에서 찾지 못했습니다." % (pkg, d["label"])
+            msg = tr("'%s' 패키지를 %s에서 찾지 못했습니다.") % (pkg, d["label"])
         else:
-            msg = "설치하지 못했습니다."
+            msg = tr("설치하지 못했습니다.")
         if new_box and not load().get(distro, {}).get("apps"):
             remove_box(distro)
         return _fail(msg, last)      # with the output: _fail names a full disk or broken Podman storage
-    say(90, "시작 메뉴에 추가하는 중…")
+    say(90, tr("시작 메뉴에 추가하는 중…"))
     new = sorted(_desktop_files(box) - before)
     if d["pm"] == "apt":
         rc, o = run(_enter(box, "sh", "-c", "dpkg -L %s 2>/dev/null | grep '\\.desktop$'" % shlex.quote(pkg)), 30)
@@ -454,7 +459,7 @@ def install(distro, pkg, source=None):
     save(s)
     if _users_of(box) == 0:
         stop_box(box)               # idle again: a stopped container costs no memory
-    say(100, "%s 설치를 마쳤습니다" % name if files else "%s 설치를 마쳤습니다 (명령줄 프로그램: 시작 메뉴 항목 없음)" % name)
+    say(100, tr("%s 설치를 마쳤습니다") % name if files else tr("%s 설치를 마쳤습니다 (명령줄 프로그램: 시작 메뉴 항목 없음)") % name)
     return 0
 
 
@@ -463,7 +468,7 @@ def install_file(distro, path):
     d = DISTROS.get(distro)
     path = os.path.abspath(path)
     if not d or not os.path.isfile(path):
-        say(100, "파일을 찾을 수 없습니다")
+        say(100, tr("파일을 찾을 수 없습니다"))
         return 2
     if not _ensure_box(distro, d):
         return 1
@@ -477,7 +482,7 @@ def install_file(distro, path):
         rc, o = run(_enter(d["box"], "rpm", "-qp", "--qf", "%{NAME}", path), 30)
     pkg = o.strip().splitlines()[-1] if rc == 0 and o.strip() else ""
     if not PKG_RE.match(pkg):
-        say(100, "패키지 파일을 읽지 못했습니다")
+        say(100, tr("패키지 파일을 읽지 못했습니다"))
         return 1
     return install(distro, pkg, path)
 
@@ -511,10 +516,10 @@ def remove(distro, pkg):
     s = load()
     app = s.get(distro, {}).get("apps", {}).get(pkg)
     if not d or app is None:
-        say(100, "설치한 앱이 아닙니다")
+        say(100, tr("설치한 앱이 아닙니다"))
         return 2
     box = d["box"]
-    say(10, "%s 제거하는 중…" % app.get("name", pkg))
+    say(10, tr("%s 제거하는 중…") % app.get("name", pkg))
     # The container is gone (deleted by hand, `podman system reset`): there is no package left to remove, only
     # the Start-menu entries and the list. Entering it anyway made distrobox answer its own "create it now?"
     # with yes: a new container from distrobox's default image under our name, in which the removal failed,
@@ -523,8 +528,8 @@ def remove(distro, pkg):
     if have_box:
         rc, last = stream(_enter(box, *_pm_remove(d, pkg)), lambda l: None)
         if rc != 0:
-            return _fail("제거하지 못했습니다.", last)
-    say(70, "시작 메뉴에서 지우는 중…")
+            return _fail(tr("제거하지 못했습니다."), last)
+    say(70, tr("시작 메뉴에서 지우는 중…"))
     icons = set()
     for fn in app.get("files", []):
         p = os.path.join(APPS, fn)
@@ -551,11 +556,11 @@ def remove(distro, pkg):
             s.pop(distro, None)
             save(s)
     elif not s[distro]["apps"]:
-        say(85, "남은 앱이 없어 %s 컨테이너를 지우는 중…" % d["label"])
+        say(85, tr("남은 앱이 없어 %s 컨테이너를 지우는 중…") % d["label"])
         remove_box(distro)
     else:
         stop_box(box)
-    say(100, "제거했습니다")
+    say(100, tr("제거했습니다"))
     return 0
 
 
@@ -607,8 +612,9 @@ def main(argv):
         print(json.dumps(search(a[0], a[1]), ensure_ascii=False))
         return 0
     if c == "stop-idle":
+        boxes = _box_names()
         for d in DISTROS.values():
-            if d["box"] in _box_names() and _users_of(d["box"]) == 0:
+            if d["box"] in boxes and _users_of(d["box"]) == 0:
                 stop_box(d["box"])
         return 0
     print("unknown command:", c)

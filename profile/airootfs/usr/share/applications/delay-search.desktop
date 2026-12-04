@@ -2,9 +2,10 @@
 Type=Application
 Name=Search
 Name[ko]=검색
-Comment=Find apps, files, quick maths and the web (Super+Space)
-Comment[ko]=앱, 파일, 계산, 웹 검색 (Win+Space)
+Comment=Find apps, files, quick maths and the web (Win+S)
+Comment[ko]=앱, 파일, 계산, 웹 검색 (Win+S)
 Exec=/usr/local/bin/delay-shell-activate search
 Icon=search
 Categories=Utility;
 StartupNotify=false
+X-KDE-Shortcuts=Meta+Q

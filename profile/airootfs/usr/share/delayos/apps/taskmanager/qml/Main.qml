@@ -9,7 +9,7 @@ TWindow {
     height: Math.min(768, Screen.desktopAvailableHeight - 60)
     minimumWidth: 720
     minimumHeight: 460
-    title: "작업 관리자"
+    title: qsTr("작업 관리자")
 
     property string page: backend.getStartPage()
     property bool railOpen: true
@@ -33,8 +33,8 @@ TWindow {
     Connections { target: backend; function onToast(msg) { win.toast.show(msg, "info") } }
 
     readonly property var pages: [
-        ["processes", "프로세스", "grid"], ["performance", "성능", "activity"], ["apphistory", "앱 기록", "history"],
-        ["startup", "시작 앱", "gauge"], ["users", "사용자", "users"], ["details", "세부 정보", "list"], ["services", "서비스", "package"]
+        ["processes", qsTr("프로세스"), "grid"], ["performance", qsTr("성능"), "activity"], ["apphistory", qsTr("앱 기록"), "history"],
+        ["startup", qsTr("시작 앱"), "gauge"], ["users", qsTr("사용자"), "users"], ["details", qsTr("세부 정보"), "list"], ["services", qsTr("서비스"), "package"]
     ]
 
     // search row (sits right under the title bar, centred)
@@ -49,7 +49,7 @@ TWindow {
             height: 30
             iconName: "search"
             clearable: true
-            placeholderText: "이름 또는 PID를 입력하여 검색"
+            placeholderText: qsTr("이름 또는 PID를 입력하여 검색")
             onDisplayTextChanged: backend.setFilter(displayText)     // with the syllable being composed
             Keys.onEscapePressed: text = ""
         }
@@ -65,7 +65,7 @@ TWindow {
             x: 4
             width: parent.width - 8
             spacing: 2
-            TIconButton { x: 2; iconName: "menu"; box: 36; iconSize: 17; iconColor: Theme.text1; tip: win.railOpen ? "탐색 축소" : "탐색 확장"; onClicked: win.railOpen = !win.railOpen }
+            TIconButton { x: 2; iconName: "menu"; box: 36; iconSize: 17; iconColor: Theme.text1; tip: win.railOpen ? qsTr("탐색 축소") : qsTr("탐색 확장"); onClicked: win.railOpen = !win.railOpen }
             Item { width: 1; height: 4 }
             Repeater {
                 model: win.pages
@@ -87,7 +87,7 @@ TWindow {
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 10
             collapsed: !win.railOpen
-            text: "설정"; iconName: "settings"; iconColor: Theme.text1
+            text: qsTr("설정"); iconName: "settings"; iconColor: Theme.text1
             selected: win.page === "settings"
             onClicked: win.page = "settings"
         }
@@ -144,29 +144,29 @@ TWindow {
     Component {
         id: detailsPage
         SimpleTablePage {
-            title: "세부 정보"
-            columns: [{ title: "이름", w: 0, sort: "name" }, { title: "PID", role: "pid", w: 80, align: "right" },
-                      { title: "상태", role: "status", w: 110 }, { title: "사용자 이름", role: "user", w: 120 },
-                      { title: "CPU", role: "cpu", w: 80, align: "right", sort: "cpu" }, { title: "메모리", role: "mem", w: 100, align: "right", sort: "mem" },
-                      { title: "스레드", role: "threads", w: 70, align: "right" }, { title: "명령줄", role: "cmd", w: 260 }]
+            title: qsTr("세부 정보")
+            columns: [{ title: qsTr("이름"), w: 0, sort: "name" }, { title: "PID", role: "pid", w: 80, align: "right" },
+                      { title: qsTr("상태"), role: "status", w: 110 }, { title: qsTr("사용자 이름"), role: "user", w: 120 },
+                      { title: "CPU", role: "cpu", w: 80, align: "right", sort: "cpu" }, { title: qsTr("메모리"), role: "mem", w: 100, align: "right", sort: "mem" },
+                      { title: qsTr("스레드"), role: "threads", w: 70, align: "right" }, { title: qsTr("명령줄"), role: "cmd", w: 260 }]
         }
     }
     Component {
         id: usersPage
         SimpleTablePage {
-            title: "사용자"
-            columns: [{ title: "사용자", w: 0 }, { title: "상태", role: "status", w: 160 },
-                      { title: "CPU", role: "cpu", w: 90, align: "right", heat: "hcpu" }, { title: "메모리", role: "mem", w: 110, align: "right", heat: "hmem" },
-                      { title: "디스크", role: "disk", w: 100, align: "right", heat: "hdisk" }]
+            title: qsTr("사용자")
+            columns: [{ title: qsTr("사용자"), w: 0 }, { title: qsTr("상태"), role: "status", w: 160 },
+                      { title: "CPU", role: "cpu", w: 90, align: "right", heat: "hcpu" }, { title: qsTr("메모리"), role: "mem", w: 110, align: "right", heat: "hmem" },
+                      { title: qsTr("디스크"), role: "disk", w: 100, align: "right", heat: "hdisk" }]
         }
     }
     Component {
         id: histPage
         SimpleTablePage {
-            title: "앱 기록"
-            subtitle: "지금 열려 있는 앱이 지금까지 사용한 리소스"
-            columns: [{ title: "이름", w: 0 }, { title: "CPU 시간", role: "status", w: 140, align: "right" },
-                      { title: "메모리", role: "mem", w: 120, align: "right" }, { title: "디스크", role: "disk", w: 120, align: "right" }]
+            title: qsTr("앱 기록")
+            subtitle: qsTr("지금 열려 있는 앱이 지금까지 사용한 리소스")
+            columns: [{ title: qsTr("이름"), w: 0 }, { title: qsTr("CPU 시간"), role: "status", w: 140, align: "right" },
+                      { title: qsTr("메모리"), role: "mem", w: 120, align: "right" }, { title: qsTr("디스크"), role: "disk", w: 120, align: "right" }]
         }
     }
 

@@ -1,0 +1,18 @@
+[Unit]
+Description=DelayOS: translation files and input method of the system language
+Documentation=file:///usr/lib/delayos/delay-langpack
+# only while something is waiting; delay-setlang (delay-langpack queue) enables and starts the unit
+ConditionPathExists=/var/lib/delay/langpack-pending
+After=network.target NetworkManager.service delay-firstboot.service delay-medium-apps.service
+
+[Service]
+# exec, not oneshot: the boot must not wait for a download
+Type=exec
+ExecStart=/usr/lib/delayos/delay-langpack run
+TimeoutStopSec=15min
+Nice=5
+IOSchedulingClass=best-effort
+IOSchedulingPriority=6
+
+[Install]
+WantedBy=multi-user.target

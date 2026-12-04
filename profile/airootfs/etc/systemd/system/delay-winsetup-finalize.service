@@ -1,3 +1,5 @@
+# Only for systems whose installer (before round 17) set up a hidden Windows: round 17 removed that option,
+# so new installations have no /etc/delayos/winsetup.conf and the condition skips this unit (no process).
 [Unit]
 Description=DelayOS hidden Windows: finish or report the unattended Windows setup
 ConditionPathExists=/etc/delayos/winsetup.conf

@@ -1,4 +1,4 @@
-#!/usr/bin/python3 -I
+#!/usr/bin/python3 -IS
 """Memory and processor facts from the firmware's SMBIOS tables, for 작업 관리자 › 성능 (속도, 사용된 슬롯,
 폼 팩터, 하드웨어 예약, CPU 기본 속도, 소켓). /sys/firmware/dmi/entries is root-only, so delay-dmiinfo.service
 reads it once per boot and writes /run/delay/dmi.json (world-readable). Only the fields below are copied:

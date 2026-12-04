@@ -1,33 +1,32 @@
 #!/bin/sh
-# DelayOS live session language, chosen in the boot menu ("DelayOS (English)" adds delay.lang=en to the kernel
-# command line). The image is Korean by default (ko_KR, Korean keyboard, Hangul input method); for English this
-# switches the system locale, the Plasma locale, the keyboard layout and the input method before the login
-# screen starts. Only runs on the live medium (the installed system gets its language from Calamares).
-lang=$(sed -n 's/.*[ ]delay\.lang=\([A-Za-z_]*\).*/\1/p' /proc/cmdline)
+# DelayOS live session language, chosen in the boot menu: "DelayOS (English)" (default, no option) or
+# "DelayOS (한국어)" (delay.lang=ko on the kernel command line). Any other language works by hand, as a language
+# code or a locale: delay.lang=ja, delay.lang=de_AT, delay.lang=pt_BR, delay.lang=sr_RS@latin (docs/en/i18n.md;
+# a locale other than en_US/ko_KR is generated first, a few seconds).
+# The image is English by default (en_US.UTF-8, US keyboard, time zone UTC); delay-setlang switches the system
+# locale, the Plasma language, the keyboard layouts and the input method (from the install medium, in the
+# background, when the image does not carry it), before the login screen starts. Korean also gets the time
+# zone Asia/Seoul (here and as the installer's suggestion). Only runs on the live medium: the installed system
+# gets its language from the installer (Calamares starts in the live session's language, so its locale page
+# suggests that language).
+lang=$(sed -n 's/.*[ ]delay\.lang=\([A-Za-z_@-]*\).*/\1/p' /proc/cmdline)
+lang=$(printf '%s' "$lang" | tr - _)
 case "$lang" in
-  en|en_US) ;;
-  *) exit 0 ;;
+  ""|en|en_US) exit 0 ;;
+  ko_KR) lang=ko ;;
 esac
-printf 'LANG=en_US.UTF-8\nLC_MESSAGES=en_US.UTF-8\n' > /etc/locale.conf
-printf '[Formats]\nLANG=en_US.UTF-8\n\n[Translations]\nLANGUAGE=en_US\n' > /etc/xdg/plasma-localerc
-printf '[Layout]\nDisplayNames=\nLayoutList=us\nVariantList=\nOptions=\nResetOldOptions=true\nUse=true\n' > /etc/xdg/kxkbrc
-printf 'KEYMAP=us\n' > /etc/vconsole.conf
-fc='[Groups/0]
-Name=Default
-Default Layout=us
-DefaultIM=keyboard-us
-
-[Groups/0/Items/0]
-Name=keyboard-us
-Layout=
-
-[GroupOrder]
-0=Default
-'
-for d in /etc/skel /home/live; do
-  [ -d "$d" ] || continue
-  mkdir -p "$d/.config/fcitx5"
-  printf '%s' "$fc" > "$d/.config/fcitx5/profile"
-  [ "$d" = /home/live ] && chown -R live: "$d/.config/fcitx5" 2>/dev/null
-done
+home=
+[ -d /home/live ] && home=/home/live
+/usr/lib/delayos/delay-setlang "$lang" $home || exit 0
+loc=$(sed -n 's/^LANG=//p' /etc/locale.conf | tail -1)
+case "$loc" in
+  ko_*)
+    ln -sf /usr/share/zoneinfo/Asia/Seoul /etc/localtime
+    c=/etc/calamares/modules/locale.conf
+    [ -f "$c" ] && sed -i -e 's/^region:.*/region: "Asia"/' -e 's/^zone:.*/zone: "Seoul"/' "$c"
+    ;;
+esac
+# systemd read /etc/locale.conf before this ran: services started from now on (the login screen, the
+# installer started through pkexec) get the new locale as well
+[ -n "$loc" ] && systemctl set-environment LANG="$loc" LC_MESSAGES="$loc" >/dev/null 2>&1
 exit 0

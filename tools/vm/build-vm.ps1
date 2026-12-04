@@ -7,9 +7,7 @@
 #   build-vm.ps1 build [-Env "A=1 B=2"] tar the repository, copy it in, start build.sh (unit "build")
 #   build-vm.ps1 status                 last lines of the build log
 #   build-vm.ps1 wait                   wait for the build to end, print its exit code
-#   build-vm.ps1 personal -WinIso C:\path\windows.iso | -FromPersonal C:\old-personal.iso
-#                                       personal ISO from the newest public ISO (tools/make-personal-iso.sh)
-#   build-vm.ps1 fetch [-Personal]      copy the ISO + .sha256 to <Dir>\out (or out-personal), verify sha256
+#   build-vm.ps1 fetch                  copy the ISO + .sha256 to <Dir>\out, verify sha256
 #
 # -Dir   where the VM lives (default %USERPROFILE%\BrookOS-vm; this script's seed\ folder is copied there)
 # -Repo  the DelayOS checkout (default: two folders above this script)
@@ -20,8 +18,7 @@
 # pacman cache, w/ = WORK, out/ = OUT, delayos-repo/ = DELAYOS_REPO_STATE, build.log).
 # The host has 32 GB RAM and no page file: 12 GB / 16 vCPU for this VM, mainMem.useNamedFile.
 param([Parameter(Position = 0)][string]$Action, [string]$Dir = "$env:USERPROFILE\BrookOS-vm",
-      [string]$Repo = (Resolve-Path "$PSScriptRoot\..\..").Path, [string]$Env = '', [string]$WinIso, [string]$FromPersonal,
-      [switch]$Personal, [int]$MemMB = 12288, [int]$Cpus = 16, [int]$DiskGB = 150,
+      [string]$Repo = (Resolve-Path "$PSScriptRoot\..\..").Path, [string]$Env = '', [int]$MemMB = 12288, [int]$Cpus = 16, [int]$DiskGB = 150,
       [string]$ArchVersion = '2026.11.01', [string]$Mirror = 'https://geo.mirror.pkgbuild.com')
 $ErrorActionPreference = 'Stop'
 $vmw = 'C:\Program Files (x86)\VMware\VMware Workstation'
@@ -33,7 +30,7 @@ function Put-Seed([string]$name) { G put -Src "$seedSrc\$name" -Dst "/root/$name
 
 switch ($Action) {
   'create' {
-    New-Item -ItemType Directory -Force $Dir, "$Dir\dl\arch", "$Dir\seed-iso", "$Dir\out", "$Dir\out-personal" | Out-Null
+    New-Item -ItemType Directory -Force $Dir, "$Dir\dl\arch", "$Dir\seed-iso", "$Dir\out" | Out-Null
     # ---- Arch live ISO: sha256 from archlinux.org, file from a mirror
     $iso = "archlinux-$ArchVersion-x86_64.iso"
     if (-not (Test-Path "$Dir\dl\arch\$iso")) {
@@ -85,7 +82,7 @@ switch ($Action) {
     G sh -Cmd 'tail -n 6 /root/setup.log'
   }
   'stop' {
-    G sh -Cmd 'sync; systemctl is-active build personal 2>/dev/null' | Out-Null
+    G sh -Cmd 'sync;  systemctl is-active build 2>/dev/null' | Out-Null
     & "$vmw\vmrun.exe" -T ws stop $vmx soft
   }
   'build' {
@@ -103,7 +100,7 @@ switch ($Action) {
     G put -Src "$Dir\build.env" -Dst /root/build.env | Out-Null
     G bg -Unit build -Cmd 'bash /root/iso-build.sh'
   }
-  'status' { G sh -Cmd 'systemctl is-active build personal 2>/dev/null; cat /mnt/work/DONE 2>/dev/null; tail -n 15 /mnt/work/build.log | cut -c1-300' }
+  'status' { G sh -Cmd ' systemctl is-active build 2>/dev/null; cat /mnt/work/DONE 2>/dev/null; tail -n 15 /mnt/work/build.log | cut -c1-300' }
   'wait' {
     while ($true) {
       $r = G sh -Cmd 'systemctl is-active build >/dev/null 2>&1 && echo RUNNING || { echo ENDED; cat /mnt/work/DONE 2>/dev/null; }'
@@ -111,19 +108,11 @@ switch ($Action) {
       Start-Sleep 60
     }
   }
-  'personal' {
-    # The Windows image is the user's own: it only ever exists on the work disk and in out-personal.
-    Put-Seed 'personal-build.sh'
-    G sh -Cmd 'mkdir -p /mnt/work/personal-in' | Out-Null
-    if ($WinIso) { G put -Src $WinIso -Dst /mnt/work/personal-in/windows.iso }
-    elseif ($FromPersonal) { G put -Src $FromPersonal -Dst /mnt/work/personal-in/old-personal.iso }
-    G bg -Unit personal -Cmd 'bash /root/personal-build.sh'
-  }
   'fetch' {
     # Over HTTP on the NAT network (a few seconds per GB; vmrun's file copy needs many minutes per GB).
     # Always to a temporary name first, renamed after the sha256 matches: a failed copy never
     # destroys an ISO that is already there.
-    $sub = if ($Personal) { 'out-personal' } else { 'out' }
+    $sub = 'out'
     New-Item -ItemType Directory -Force "$Dir\$sub" | Out-Null
     $ip = (& "$vmw\vmrun.exe" -T ws getGuestIPAddress $vmx).Trim()
     if ($ip -notmatch '^\d+\.\d+\.\d+\.\d+$') { throw "no guest IP address: $ip" }

@@ -12,7 +12,7 @@ T = os.path.join(root, 'usr/share/plymouth/themes/delayos')
 os.makedirs(T, exist_ok=True)
 LOGO = os.path.join(root, 'usr/share/delayos/logo/delayos-on-dark.svg')   # brand kit: the variant for dark backgrounds
 
-# background: #0B0B10 + accent-blue radial glow at 18 %, centred 50 % / 0 %
+# background: #0C0C0E + accent-blue radial glow at 18 %, centred 50 % / 0 %
 W, H = 1920, 1080
 y, x = np.mgrid[0:H, 0:W].astype(np.float32)
 d = np.sqrt(((x - W / 2) / (W * 0.55)) ** 2 + (y / (H * 0.75)) ** 2)

@@ -25,6 +25,7 @@ import time
 from PySide6.QtCore import QObject, Signal, Slot, Property, QProcess, QProcessEnvironment, Qt
 
 from syskit import HELPER
+from i18n import tr
 
 ARCH = os.uname().machine
 
@@ -33,13 +34,13 @@ try:
 except ValueError:
     STALL_S = 90.0
 DEPLOY_S = 600.0            # an operation at 100 %: unpacking and deploying need no network (slow disks)
-MSG_STALL = "서버에서 응답이 없어 설치를 중단했습니다. 인터넷 연결을 확인한 뒤 다시 시도하세요."
-MSG_NET = "서버에 연결하지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도하세요."
-MSG_OFFLINE = "인터넷에 연결되어 있지 않습니다. 연결한 뒤 다시 시도하세요."
-MSG_SPACE = "저장 공간이 부족합니다. 파일을 정리한 뒤 다시 시도하세요."
-MSG_LOCK = "다른 설치나 업데이트가 진행 중입니다. 끝난 뒤 다시 시도하세요."
-MSG_AUTH = "인증을 취소했어요"
-MSG_START = "설치 프로그램을 시작하지 못했습니다."
+MSG_STALL = tr("서버에서 응답이 없어 설치를 중단했습니다. 인터넷 연결을 확인한 뒤 다시 시도하세요.")
+MSG_NET = tr("서버에 연결하지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도하세요.")
+MSG_OFFLINE = tr("인터넷에 연결되어 있지 않습니다. 연결한 뒤 다시 시도하세요.")
+MSG_SPACE = tr("저장 공간이 부족합니다. 파일을 정리한 뒤 다시 시도하세요.")
+MSG_LOCK = tr("다른 설치나 업데이트가 진행 중입니다. 끝난 뒤 다시 시도하세요.")
+MSG_AUTH = tr("인증을 취소했어요")
+MSG_START = tr("설치 프로그램을 시작하지 못했습니다.")
 # Jobs that have ended in this process. storeback.installed_set() shares a list only between queries
 # of the same count, so the refresh after an install or removal never gets the list from before it.
 JOBS_DONE = 0
@@ -151,7 +152,7 @@ class Installer(QObject):
         if self.busy(job[1]):
             return
         self._queue.append(job)
-        self._emit(job[1], 0.0, "대기 중")
+        self._emit(job[1], 0.0, tr("대기 중"))
         self.queueChanged.emit()
         if not self._cur:
             self._next()
@@ -181,7 +182,7 @@ class Installer(QObject):
         kind, key, source, pkg = self._cur
         # it runs now: "대기 중" is for jobs behind another one (libflatpak reports nothing while it looks up
         # the app and its runtime, and that part is the one a dead network holds up)
-        self._emit(key, 0.0, "준비 중")
+        self._emit(key, 0.0, tr("준비 중"))
         if source == "flathub" and kind in ("install", "update") and not _has_route():
             # no network at all: libflatpak answered "No such ref 'app/…/stable' in remote flathub" (it could
             # not look the app up), which reads as if the app did not exist

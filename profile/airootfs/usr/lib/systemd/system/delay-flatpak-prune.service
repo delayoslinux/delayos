@@ -6,7 +6,7 @@
 # that is not deployed yet counts as unused. So it waits until Flatpak is idle:
 #   - no "flatpak" command runs, and
 #   - flatpak-system-helper is gone. Every change a user makes to the system-wide installation
-#     (Store, Discover, flatpak CLI) goes through that helper; it stays while a transaction runs
+#     (Delay Store, flatpak CLI) goes through that helper; it stays while a transaction runs
 #     and leaves after ten idle minutes.
 # In practice the runtime disappears ten to eleven minutes after the app; if Flatpak is still busy
 # after an hour nothing is done until the next change.

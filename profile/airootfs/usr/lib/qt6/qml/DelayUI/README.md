@@ -25,7 +25,7 @@ Controls are built on `QtQuick.Templates`, so they look the same under any Qt Qu
 | `TDialog` | modal dialog with scrim | `title`, `text`, `buttons: [..]`, `accentIndex`, signal `buttonClicked(i)`, extra children go under the text |
 | `TCard` | `card` surface radius 8 | `hoverable`, `clickable`, `selected`, signals `clicked/rightClicked/doubleClicked(mouse)` |
 | `TRow` | Settings row 58 px (icon tile, title, subtitle, control at right) | `iconName`/`iconSource`, `title`, `subtitle`, `chevron`, `expandable`+`expanded`, children = control, `highlight()` |
-| `TNavItem` | sidebar item | `text`, `iconName`/`iconSource`/`leading`, `selected`, `style`: "soft" (accent-soft, 32 px) / "settings" (#23242D, 40 px, Semibold), `collapsed`, `badge` |
+| `TNavItem` | sidebar item | `text`, `iconName`/`iconSource`/`leading`, `selected`, `style`: "soft" (accent-soft, 32 px) / "settings" (#37373C, 40 px, Semibold), `collapsed`, `badge` |
 | `TSectionHeader` | section header (13 px Semibold, or `small` 11.5 px text-3 for sidebars) | `text`, `iconName`, `small` |
 | `TPageTitle` | 28 px breadcrumb | `path: [..]`, signal `crumbClicked(i)` |
 | `TSidebarLayout` | sidebar + content window layout | `sidebarWidth`, `sidebar: [...]`, `content: [...]`, `divider`, `sidebarVisible` |

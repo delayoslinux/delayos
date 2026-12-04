@@ -16,7 +16,7 @@ Rectangle {
                                            : (ma.containsMouse ? Theme.cardHover : Theme.card)
     color: fill
     border.width: selected ? 1.5 : 1
-    border.color: selected ? Theme.accentBorder : (Theme.dark ? Qt.rgba(1, 1, 1, 0.05) : "#E6E7EB")
+    border.color: selected ? Theme.accentBorder : (Theme.dark ? Qt.rgba(1, 1, 1, 0.05) : "#E9E9EC")
     Behavior on color { ColorAnimation { duration: (Theme.ms ? Theme.ms(90) : 90) } }
     Rectangle {
         id: pic
@@ -41,8 +41,8 @@ Rectangle {
             Rectangle { y: -6; width: parent.width; height: 18; radius: Theme.rXs; color: Qt.rgba(0.03, 0.03, 0.06, 0.88) }
             Rectangle { width: parent.width; height: 6; color: Qt.rgba(0.03, 0.03, 0.06, 0.88) }
             Row { anchors.centerIn: parent; spacing: 4
-                Repeater { model: 5; Rectangle { width: 4; height: 4; radius: 2; color: "#F2F3F6" } } }
-            Rectangle { anchors.right: parent.right; anchors.rightMargin: 7; anchors.verticalCenter: parent.verticalCenter; width: 11; height: 3; radius: 1.5; color: "#F2F3F6" }
+                Repeater { model: 5; Rectangle { width: 4; height: 4; radius: 2; color: "#EEEEF1" } } }
+            Rectangle { anchors.right: parent.right; anchors.rightMargin: 7; anchors.verticalCenter: parent.verticalCenter; width: 11; height: 3; radius: 1.5; color: "#EEEEF1" }
         }
     }
     SText {

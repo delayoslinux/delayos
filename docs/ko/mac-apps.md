@@ -23,7 +23,7 @@ DelayOS에서 Mac 앱 파일(`.dmg`, `.pkg`, `.app`)을 열면 어떤 일이 일
 | 2 | DelayOS에 같은 기능이 들어 있음 | 터미널, 창 맞춤, 명령 바, 압축 풀기 등. 따로 설치할 것이 없습니다 |
 | 3 | 제작사가 Linux용을 직접 배포함 | 공식 다운로드 페이지 열기 |
 | 4 | Linux 버전은 없지만 대신 쓸 앱이 있음 | 대체 앱 목록과 설치 버튼 (예: Photoshop → GIMP, Krita) |
-| 5 | Windows 버전이 있음 | 제작사 공식 페이지 열기. 내려받은 `.exe`를 두 번 클릭하면 Windows 앱 엔진(Wine/Proton)에서 실행됩니다 (예: 카카오톡) |
+| 5 | Windows 버전이 있음 | 제작사 공식 페이지 열기. 내려받은 `.exe`를 두 번 클릭하면 딜레이엔진(Wine/Proton)에서 실행됩니다 (예: 카카오톡) |
 | 6 | 웹 버전이 있음 | "웹 버전 열기" (예: Figma, Notion) |
 | 7 | 명령줄 Mac 프로그램 | Darling 설치/실행 버튼 (실험적, 아래 참고) |
 | 8 | 어느 것도 없음 | macOS 전용이라 실행할 수 없다는 안내와 Store 검색 버튼 |
@@ -40,14 +40,14 @@ DelayOS에서 Mac 앱 파일(`.dmg`, `.pkg`, `.app`)을 열면 어떤 일이 일
 |---|---|
 | Chrome, Firefox, VS Code, Discord, Slack, Zoom, Spotify, Telegram, Obsidian, 1Password, Bitwarden, Postman, Unity Hub, Blender, OBS, VLC, Steam | 같은 앱의 Linux 버전 설치 |
 | iTerm2 / 터미널 | DelayOS 터미널 |
-| Rectangle / Magnet | 기본 창 맞춤 (가장자리로 끌기, Meta+방향키) |
-| Alfred / Raycast | 명령 바 (Meta+Space) |
+| Rectangle / Magnet | 기본 창 맞춤 (가장자리로 끌기, Win+방향키) |
+| Alfred / Raycast | 명령 바 (Win+S) |
 | Docker Desktop | Docker 엔진 (Linux에서는 가상 머신 없이 실행) |
-| Photoshop / Illustrator / Lightroom | GIMP·Krita / Inkscape / darktable (Adobe 앱은 Windows 앱 엔진에서도 동작하지 않습니다) |
+| Photoshop / Illustrator / Lightroom | GIMP·Krita / Inkscape / darktable (Adobe 앱은 딜레이엔진에서도 동작하지 않습니다) |
 | Final Cut Pro / Logic Pro | Kdenlive·DaVinci Resolve / Ardour·REAPER |
 | Word / Excel / PowerPoint, Pages / Numbers / Keynote | 웹용 Office·iCloud 또는 LibreOffice·ONLYOFFICE |
 | Figma, Notion, ChatGPT, Claude | 웹 버전 |
-| 카카오톡, LINE, Battle.net | Windows 버전을 Windows 앱 엔진으로 실행 |
+| 카카오톡, LINE, Battle.net | Windows 버전을 딜레이엔진으로 실행 |
 | Xcode | 대체할 수 없음 (iOS/macOS 빌드는 Mac 필요) |
 | League of Legends, VALORANT | DelayOS에서 불가 (커널 안티치트). 이 PC에 Windows가 있으면 Store › Windows 게임 |
 
@@ -70,7 +70,7 @@ DelayOS에서 Mac 앱 파일(`.dmg`, `.pkg`, `.app`)을 열면 어떤 일이 일
 
 - Mac 앱을 실행하는 기능이 아닙니다. Mac 전용 앱(Xcode, Final Cut Pro, Logic Pro, Sketch 등)은 대체 앱을 쓰는 것 외에 방법이 없습니다.
 - 앱 안의 자료(프로젝트 파일, 설정)는 옮겨 주지 않습니다. 계정으로 동기화되는 앱은 Linux 버전에 로그인하면 됩니다.
-- Windows 버전 안내는 "Windows 앱 엔진에서 실행될 수 있다"는 뜻이지 보장이 아닙니다. 커널 안티치트 게임과 Adobe 앱은 동작하지 않습니다.
+- Windows 버전 안내는 "딜레이엔진에서 실행될 수 있다"는 뜻이지 보장이 아닙니다. 커널 안티치트 게임과 Adobe 앱은 동작하지 않습니다.
 - 대응표는 사람이 관리하는 목록입니다(`/usr/share/delayos/apps/macapps/macapps.json`). 목록에 없는 앱은 이름 검색에 의존하므로 못 찾거나, 드물게 이름만 같은 다른 앱을 보여 줄 수 있습니다.
 - AUR에서 설치하는 항목(JetBrains Toolbox, Cursor, Darling)은 터미널에서 `yay`로 설치하며 Store의 한 번 클릭 설치가 아닙니다.
 - spec §10.4의 "Mac 앱 창(신호등 버튼이 있는 프레임)"은 만들지 않았습니다. 실행할 수 있는 Mac 앱이 없기 때문입니다.

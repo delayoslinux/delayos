@@ -1,6 +1,7 @@
 import QtQuick
 import org.kde.milou as Milou
 import "ResultLogic.js" as Logic
+import DelayUI
 
 // KRunner (Milou) results reshaped for the DelayOS rows (§4.3 / §5):
 //  - when the query gives an instant answer (calculator, units, currency) only the answers are shown
@@ -98,7 +99,7 @@ Item {
         others = own.concat(others)
         let r = answers.length > 0 ? answers.slice(0, maxRows) : others.slice(0, maxRows)
         if (answers.length === 0 && webRow)
-            r.push({ src: -1, kind: "web", title: "“" + q + "” 웹에서 검색", subtitle: "웹 검색",
+            r.push({ src: -1, kind: "web", title: Tr.t("“%1” 웹에서 검색").replace("%1", () => q), subtitle: Tr.t("웹 검색"),
                      icon: "", glyph: "globe" })
         // nothing visible changed (a runner that finished late with nothing we show, e.g. the web search
         // fallback): keep the old array, or the list would rebuild every row and draw another frame

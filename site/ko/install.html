@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DelayOS 설치 방법 (Windows 사용자용)</title>
+<meta name="description" content="Windows 사용자를 위한 단계별 안내: DelayOS를 받고, Rufus로 USB를 만들고, USB로 PC를 켜서 Windows 옆에 또는 단독으로 설치합니다.">
+<meta property="og:title" content="DelayOS 설치 방법">
+<meta property="og:description" content="다운로드, Rufus로 USB 만들기, USB로 부팅, 설치. Windows 사용자를 위한 안내.">
+<meta property="og:image" content="../img/installer.png">
+<meta name="theme-color" content="#0E1224">
+<link rel="icon" type="image/png" href="../img/favicon.png">
+<link rel="alternate" hreflang="en" href="../install.html">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap nav-in">
+    <a class="brand" href="index.html"><img src="../img/lockup.svg" alt="DelayOS" height="28"></a>
+    <nav class="links">
+      <a href="index.html#features">기능</a>
+      <a href="index.html#download">다운로드</a>
+      <a href="https://github.com/robiox-ui/delayos">GitHub</a>
+      <a class="lang" href="../install.html" lang="en" hreflang="en" onclick="try{localStorage.setItem('delayos-lang','en')}catch(e){}">English</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+<section class="guide-head">
+  <div class="wrap narrow">
+    <p class="tag">Windows 사용자를 위한 안내</p>
+    <h1>DelayOS 설치 방법</h1>
+    <p class="lead">USB 메모리(8 GB 이상)와 30분 정도면 됩니다. PC를 바꾸지 않고 USB에서 먼저 써 볼 수 있고, Windows도 그대로 둘 수 있습니다.</p>
+    <ul class="toc">
+      <li><a href="#step-1">1. 다운로드</a></li>
+      <li><a href="#step-2">2. USB 만들기</a></li>
+      <li><a href="#step-3">3. 부팅 메뉴</a></li>
+      <li><a href="#step-4">4. USB 고르기</a></li>
+      <li><a href="#step-5">5. DelayOS 시작</a></li>
+      <li><a href="#step-6">6. 설치</a></li>
+      <li><a href="#secure-boot">Secure Boot</a></li>
+      <li><a href="#vm">가상 머신에서 먼저 써 보기</a></li>
+      <li><a href="#faq">자주 묻는 질문</a></li>
+    </ul>
+  </div>
+</section>
+
+<section class="guide">
+  <div class="wrap narrow">
+
+    <div class="note warn">
+      <p><b>시작하기 전에 파일을 백업하세요.</b> 운영체제를 설치하면 디스크가 바뀝니다. 중요한 것(사진, 문서, 게임 저장 파일)은 먼저 다른 드라이브나 클라우드에 복사해 두세요.</p>
+    </div>
+
+    <ol class="steps">
+
+      <li>
+        <h3 id="step-1">DelayOS 받기</h3>
+        <p><a href="index.html#download">다운로드</a>에서 <b>ISO 다운로드</b>를 누릅니다. <code>delayos-2026.12.04-x86_64.iso</code> 같은 이름의 큰 파일(약 5 GB) 하나를 받게 됩니다. <b>ISO</b>는 DelayOS에 필요한 모든 것을 파일 하나에 담은 디스크 이미지입니다.</p>
+        <p class="muted">선택: 받은 파일이 손상되지 않았는지 확인할 수 있습니다. 다운로드 폴더에서 PowerShell을 열고(파일 탐색기에서 폴더 빈 곳을 오른쪽 클릭 › <b>터미널에서 열기</b>) 다음을 실행합니다.</p>
+        <pre class="code"><code>Get-FileHash .\DelayOS-*.iso</code></pre>
+        <p class="muted">나온 긴 숫자가 다운로드 칸에 적힌 SHA-256과 같으면 됩니다.</p>
+        <figure class="shot"><img src="../img/install/01-download.png" alt="스크린샷: DelayOS 사이트의 ISO 다운로드 버튼" width="1280" height="800" loading="lazy"></figure>
+      </li>
+
+      <li>
+        <h3 id="step-2">Rufus로 USB에 쓰기</h3>
+        <p><b>8 GB 이상</b>의 USB 메모리를 준비합니다. <b>USB 안의 내용은 모두 지워집니다.</b></p>
+        <ol>
+          <li><a href="https://rufus.ie">rufus.ie</a>에서 Rufus를 받아 실행합니다(설치 필요 없음).</li>
+          <li><b>장치:</b> USB 메모리를 고릅니다. 맞는 USB인지 다시 확인하세요.</li>
+          <li><b>부트 선택:</b> <b>선택</b>을 눌러 DelayOS ISO를 고릅니다.</li>
+          <li><b>파티션 구성:</b> <b>GPT</b>, <b>대상 시스템:</b> <b>UEFI (CSM 아님)</b>.</li>
+          <li><b>시작</b>을 누릅니다. 이미지를 어떻게 쓸지 물으면 <b>DD 이미지 모드로 쓰기</b>를 고르고 확인을 누릅니다.</li>
+        </ol>
+        <p class="muted">DD 모드를 권하는 이유: 이미지를 있는 그대로 복사하므로 이런 종류의 ISO에 가장 잘 맞습니다. <b>ISO 이미지 모드로 쓰기</b>도 됩니다. 이때는 <b>파일 시스템</b>을 <b>FAT32</b>로 두세요(NTFS로 바꾸지 마세요).</p>
+        <p class="muted">다른 방법: <a href="https://www.ventoy.net">Ventoy</a>. Ventoy USB를 한 번 만들어 두면 ISO 파일을 복사하기만 하면 됩니다. Secure Boot가 켜진 PC라면 Rufus가 더 간단합니다(<a href="#secure-boot">Secure Boot</a> 참고).</p>
+        <figure class="shot"><img src="../img/install/02-rufus.png" alt="스크린샷: DelayOS ISO를 고르고 GPT, UEFI (CSM 아님)로 설정한 Rufus" width="1280" height="800" loading="lazy"></figure>
+      </li>
+
+      <li>
+        <h3 id="step-3">다시 시작하고 부팅 메뉴 열기</h3>
+        <p>USB를 꽂은 채로 PC를 다시 시작합니다. 화면이 꺼지자마자 아래 키를 여러 번 누릅니다. <b>보통</b> 쓰이는 키이며 모델마다 다를 수 있습니다(첫 화면에 "Press F12 for boot menu" 같은 안내가 나오기도 합니다).</p>
+        <table class="tbl">
+          <thead><tr><th>제조사</th><th>부팅 메뉴 키</th></tr></thead>
+          <tbody>
+            <tr><td>Acer</td><td><kbd>F12</kbd></td></tr>
+            <tr><td>ASUS</td><td><kbd>F8</kbd> 또는 <kbd>Esc</kbd></td></tr>
+            <tr><td>Dell</td><td><kbd>F12</kbd></td></tr>
+            <tr><td>HP</td><td><kbd>F9</kbd> 또는 <kbd>Esc</kbd></td></tr>
+            <tr><td>Lenovo</td><td><kbd>F12</kbd> (또는 작은 Novo 버튼)</td></tr>
+            <tr><td>MSI</td><td><kbd>F11</kbd></td></tr>
+            <tr><td>Gigabyte</td><td><kbd>F12</kbd></td></tr>
+            <tr><td>ASRock</td><td><kbd>F11</kbd></td></tr>
+            <tr><td>삼성</td><td><kbd>F2</kbd> 또는 <kbd>Esc</kbd></td></tr>
+            <tr><td>LG</td><td><kbd>F10</kbd></td></tr>
+            <tr><td>Microsoft Surface</td><td>전원 버튼을 누를 때 <b>볼륨 낮추기</b> 버튼을 누르고 있기</td></tr>
+          </tbody>
+        </table>
+        <p class="muted">키로 안 되면 Windows에서: <b>설정 › 시스템 › 복구 › 고급 시작 › 지금 다시 시작</b> 다음 <b>장치 사용</b>에서 USB를 고릅니다.</p>
+        <figure class="shot"><img src="../img/install/03-bootmenu.png" alt="사진: USB가 보이는 PC 부팅 메뉴" width="1280" height="800" loading="lazy"></figure>
+      </li>
+
+      <li>
+        <h3 id="step-4">USB 고르기</h3>
+        <p>부팅 메뉴에서 화살표 키로 USB를 고르고 <kbd>Enter</kbd>를 누릅니다. 흔히 <b>"UEFI: <i>USB 제조사 이름</i>"</b>으로 보입니다(예: "UEFI: SanDisk").</p>
+        <p class="muted">대신 "Verification failed"라는 파란 화면이 나오나요? 처음 한 번만 하는 Secure Boot 단계입니다. 아래 <a href="#secure-boot">Secure Boot</a>를 보세요. 1분 정도 걸립니다.</p>
+        <figure class="shot"><img src="../img/install/04-choose-usb.png" alt="사진: 부팅 메뉴에서 USB를 고른 모습" width="1280" height="800" loading="lazy"></figure>
+      </li>
+
+      <li>
+        <h3 id="step-5">DelayOS 시작</h3>
+        <p>짧은 메뉴가 나옵니다. 5초 뒤 <b>영어</b>로 저절로 시작합니다. 한국어로 쓰려면 두 번째 항목 <b>DelayOS (한국어)</b>를 고르세요. 화면이 검게 남거나 깨지면 다시 시작해서 <b>DelayOS safe mode (basic graphics)</b>를 고릅니다.</p>
+        <p>이제 DelayOS가 USB에서 돌아갑니다. 아직 PC에는 아무것도 바뀌지 않았습니다. 환영 창이 열리면 <b>DelayOS 설치</b>를 누릅니다(둘러보려면 <b>먼저 써 보기</b>). 바탕화면에도 <b>DelayOS 설치</b> 아이콘이 있으니 나중에 설치해도 됩니다.</p>
+        <figure class="shot"><img src="../img/install/05-live-welcome.png" alt="스크린샷: USB에서 실행 중인 DelayOS 바탕화면과 DelayOS 설치 아이콘" width="1280" height="800" loading="lazy"></figure>
+      </li>
+
+      <li>
+        <h3 id="step-6">몇 가지 질문에 답하고 기다리기</h3>
+        <p>설치 프로그램이 묻는 것은 몇 가지뿐입니다.</p>
+        <ul>
+          <li><b>환영:</b> 언어. 전체 설치와 최소 설치 중에 물으면, PC 사양이 아주 낮지 않다면 전체 설치를 고르세요.</li>
+          <li><b>설치할 위치:</b>
+            <ul>
+              <li><b>함께 설치</b>(Windows 옆에): Windows와 파일을 그대로 둡니다. 슬라이더로 DelayOS에 줄 공간을 정합니다(최소 20 GB, 게임을 설치하려면 더 많이).</li>
+              <li><b>디스크 지우기</b>: 그 디스크의 <b>모든 것</b>을 지웁니다(Windows 포함). 빈 디스크이거나 DelayOS만 쓰려는 경우에만 고르세요.</li>
+            </ul>
+          </li>
+          <li><b>계정:</b> 이름, 사용자 이름, 암호.</li>
+          <li><b>시간대와 키보드 배열.</b></li>
+        </ul>
+        <p>요약을 확인하고 <b>설치</b>를 누릅니다. 테스트에서는 7분 정도 걸렸고, 느린 USB면 더 걸립니다. 끝났다고 나오면 다시 시작하고, 화면이 꺼지면 <b>USB를 뽑습니다</b>.</p>
+        <figure class="shot"><img src="../img/install/06-installer-welcome.png" alt="스크린샷: DelayOS 설치 프로그램 환영 화면" width="1280" height="800" loading="lazy"><figcaption>환영</figcaption></figure>
+        <figure class="shot"><img src="../img/install/07-installer-disk.png" alt="스크린샷: 함께 설치와 디스크 지우기가 있는 설치 위치 화면" width="1280" height="800" loading="lazy"><figcaption>설치할 위치</figcaption></figure>
+        <figure class="shot"><img src="../img/install/08-installer-user.png" alt="스크린샷: 이름과 암호 입력" width="1280" height="800" loading="lazy"><figcaption>계정</figcaption></figure>
+        <figure class="shot"><img src="../img/install/09-installer-progress.png" alt="스크린샷: 진행 막대와 함께 파일을 복사하는 설치 프로그램" width="1280" height="800" loading="lazy"><figcaption>설치 중</figcaption></figure>
+        <figure class="shot"><img src="../img/install/10-first-boot.png" alt="스크린샷: 처음 다시 시작한 뒤의 DelayOS" width="1280" height="800" loading="lazy"><figcaption>설치한 DelayOS 첫 시작</figcaption></figure>
+      </li>
+
+    </ol>
+
+    <h2 id="secure-boot">Secure Boot</h2>
+    <p>Secure Boot는 믿을 수 있는 소프트웨어만 시작하게 하는 PC 설정입니다. <b>DelayOS 때문에 끌 필요는 없습니다.</b> 대신 PC마다 처음 USB로 시작할 때 한 번, 이 PC가 DelayOS를 믿도록 등록합니다. 흰 글씨의 파란 화면이 나오면 키보드로 진행합니다.</p>
+    <ol>
+      <li>"Verification failed": <kbd>Enter</kbd>.</li>
+      <li>"Shim UEFI key management": 10초 안에 아무 키나 누릅니다.</li>
+      <li><b>Enroll key from disk</b>를 고릅니다.</li>
+      <li>USB(<code>ARCHISO_EFI</code>)를 고르고, <code>delayos-general-ca.cer</code> 파일을 고릅니다.</li>
+      <li><b>Continue</b> › <b>Yes</b> › <b>Reboot</b>.</li>
+    </ol>
+    <p>PC가 다시 시작되고 DelayOS가 켜집니다. PC마다 한 번만 하면 되고, 설치한 DelayOS도 Secure Boot를 켠 채로 시작합니다. 그림이 있는 전체 안내: <a href="https://github.com/robiox-ui/delayos/blob/main/docs/ko/secure-boot.md">Secure Boot 안내</a>.</p>
+    <div class="note">
+      <p><b>파란 화면 없이 PC 자체 오류("Secure Boot Violation", "Invalid signature")만 나오나요?</b> 일부 노트북은 기본으로 타사 소프트웨어를 믿지 않습니다. 펌웨어(BIOS) 설정에서 <b>Allow Microsoft 3rd Party UEFI CA</b>(제조사마다 이름이 다름)를 켜세요. Secure Boot는 켜 둔 채로 두면 됩니다.</p>
+      <p><b>또는 펌웨어 설정에서 Secure Boot를 끄면</b> 파란 화면 없이 USB가 시작됩니다. 이렇게 설치한 DelayOS는 DelayOS에서 명령 하나(<code>sudo delay-winsetup sb-setup</code>)를 실행하기 전까지 Secure Boot로 시작하지 않습니다. 실행한 뒤에는 Secure Boot를 다시 켜도 됩니다. Windows에서 BitLocker를 쓰고 있다면 Secure Boot를 바꾸기 전에 복구 키를 준비해 두세요.</p>
+    </div>
+
+    <h2 id="vm">가상 머신에서 먼저 써 보기</h2>
+    <p>가상 머신은 디스크를 건드리지 않고 Windows 안의 창에서 DelayOS를 실행합니다. 둘러보기에는 좋지만 게임은 느립니다.</p>
+    <ol>
+      <li><b>VMware Workstation</b>(개인 사용 무료) 또는 <b>VirtualBox</b>를 설치합니다.</li>
+      <li>새 가상 머신을 만듭니다. 종류: <b>Linux</b>, 버전: <b>Arch Linux (64-bit)</b>(또는 "Other Linux 64-bit").</li>
+      <li>메모리 <b>4 GB 이상</b>, CPU <b>2개 이상</b>, 디스크 <b>40 GB 이상</b>.</li>
+      <li><b>EFI</b>를 켭니다(VirtualBox: 설정 › 시스템 › EFI 활성화, VMware: Options › Advanced › Firmware type UEFI).</li>
+      <li>DelayOS ISO를 CD/DVD 드라이브에 연결하고 가상 머신을 시작합니다.</li>
+    </ol>
+
+    <h2 id="faq">자주 묻는 질문</h2>
+    <div class="faq">
+      <details>
+        <summary>Windows가 지워지나요?</summary>
+        <p><b>디스크 지우기</b>를 고를 때만 지워집니다. <b>함께 설치</b>는 Windows와 파일을 그대로 두고 빈 공간만 씁니다. 그래도 매번 먼저 백업하세요. 파티션을 바꾸는 일에는 늘 위험이 따릅니다.</p>
+      </details>
+      <details>
+        <summary>Windows를 계속 쓸 수 있나요?</summary>
+        <p>네. <b>함께 설치</b>하면 둘 다 PC에 남습니다(듀얼 부팅). PC를 켤 때 짧은 메뉴에서 DelayOS나 Windows를 고릅니다.</p>
+      </details>
+      <details>
+        <summary>Windows만 쓰던 상태로 돌아가려면?</summary>
+        <p>가장 간단한 방법: Microsoft의 <b>미디어 생성 도구</b>로 Windows를 다시 설치합니다(디스크가 지워지니 먼저 백업). Windows를 그대로 두려면: Windows의 <b>디스크 관리</b>에서 DelayOS 파티션을 삭제하고, C:를 빈 공간으로 확장하고, DelayOS 부팅 항목을 지웁니다. 자세한 순서는 <a href="https://github.com/robiox-ui/delayos/blob/main/docs/ko/windows-setup.md#제거-delayos를-지우고-공간을-windows로-돌려주기">제거 안내</a>에 있습니다. 파티션 삭제는 되돌릴 수 없으니 하나씩 확인하고 지우세요.</p>
+      </details>
+      <details>
+        <summary>Windows 게임과 앱이 되나요?</summary>
+        <p>많이 됩니다. <code>.exe</code>나 <code>.msi</code>를 두 번 클릭하면 내장된 Delay Engine(Wine/Proton)으로 실행되고, Steam은 Proton으로 Windows 게임을 돌립니다. <b>커널 수준 안티치트</b>를 쓰는 게임(예: 발로란트)은 대개 안 되고, 리눅스를 막는 온라인 게임도 있습니다. Easy Anti-Cheat 게임용 모드는 준비했지만 <b>실제 PC에서는 아직 검증하지 않았습니다</b>. Adobe 앱은 안 됩니다. 옮기기 전에 <a href="https://www.protondb.com">ProtonDB</a>나 <a href="https://areweanticheatyet.com">Are We Anti-Cheat Yet</a>에서 게임을 확인해 보세요.</p>
+      </details>
+      <details>
+        <summary>어떤 사양이 필요한가요?</summary>
+        <p>64비트 Intel 또는 AMD PC(x86-64), RAM <b>4 GB 이상</b> 권장(1 GB부터 가벼운 화면으로 동작), 디스크 공간 <b>최소 20 GB</b>(게임을 설치하려면 40 GB 이상). 대략 최근 10년 안의 PC면 보통 괜찮습니다. Apple 칩(M1 이후) Mac은 지원하지 않습니다.</p>
+      </details>
+      <details>
+        <summary>USB 대신 Windows가 켜져요.</summary>
+        <p>부팅 메뉴 키를 다시 써 보거나(<a href="#step-3">3단계</a>) <b>설정 › 시스템 › 복구 › 고급 시작</b>을 쓰세요. 다른 USB 포트(허브가 아닌 PC 본체의 포트)에 꽂아 보거나 Rufus로 USB를 다시 만들어 보세요.</p>
+      </details>
+    </div>
+
+    <p class="muted small">그래도 안 되면 PC 모델명과 화면 사진을 붙여 <a href="https://github.com/robiox-ui/delayos/issues">GitHub Issues</a>에 물어보세요.</p>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <img src="../img/logo.svg" alt="" width="28" height="28">
+    <p>DelayOS는 Arch Linux, KDE Plasma, Wine/Proton, DXVK 등 많은 오픈소스 프로젝트 위에 만들어졌습니다. 이 프로젝트들은 DelayOS와 관계가 없습니다. Rufus, Ventoy, VMware, VirtualBox는 다른 곳에서 만든 프로그램입니다. 모든 상표는 각 소유자의 것입니다.</p>
+    <a href="index.html">DelayOS</a>
+  </div>
+</footer>
+
+</body>
+</html>

@@ -11,7 +11,8 @@ Terminal=false
 StartupNotify=true
 StartupWMClass=org.delayos.delaystrap
 Categories=Game;
-Keywords=roblox;sober;delaystrap;bloxstrap;로블록스;로블;게임;
+Keywords=roblox;sober;delaystrap;bloxstrap;game;
+Keywords[ko]=roblox;sober;delaystrap;bloxstrap;로블록스;로블;게임;
 MimeType=x-scheme-handler/roblox;x-scheme-handler/roblox-player;
 Actions=play;settings;
 

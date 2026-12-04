@@ -124,7 +124,7 @@ What the preparation step guarantees:
 - On failure or cancellation it undoes the recorded steps in reverse: scheduled task → one-time boot → boot entry → Fast Startup → BitLocker → DELAYSETUP → C: size.
   If something could not be undone, it names it and shows where the log file is. Even if the app crashes, `state.json` remains so the next run can undo it.
 - The boot entry is a firmware entry created with `bcdedit /copy {bootmgr}`. It does not change the Windows boot manager itself (`{bootmgr}`) or the existing order (only on PCs with Secure Boot on, the new entry goes first),
-  and it backs up everything with `bcdedit /export` before making changes. The Windows switch helper (`winboot/windows/agent.ps1`) uses the same method.
+  and it backs up everything with `bcdedit /export` before making changes.
 - Only when a disk in "Another drive" is uninitialized (RAW) does it run `Initialize-Disk -PartitionStyle GPT`, and then it re-plans from the actual partition table afterward.
 - USB creation shows only devices with BusType USB/SD/MMC, no Windows on them, and 2 TB or smaller, and right before writing it checks again that it is the same device (UniqueId, size).
 

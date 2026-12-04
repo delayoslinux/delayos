@@ -1,4 +1,4 @@
-#!/usr/bin/python3
+#!/usr/bin/python3 -IS
 """DelayOS VM display autofit (org.delayos.VmAutofit.desktop, docs/dev-guide.md "VM screen size").
 
 Under Wayland KWin owns the DRM device, so open-vm-tools (resolutionKMS) cannot apply the host window size. vmwgfx

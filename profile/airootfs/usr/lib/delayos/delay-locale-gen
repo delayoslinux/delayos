@@ -1,0 +1,25 @@
+#!/bin/sh
+# delay-locale-gen (root; pacman hook zz-delay-locale-gen.hook after glibc is installed or upgraded):
+# make sure en_US.UTF-8, ko_KR.UTF-8 and the LANG of /etc/locale.conf (any language) are enabled in
+# /etc/locale.gen, and run locale-gen only when one of them had to be enabled (glibc's own hook already
+# generated the enabled ones). A locale missing from /etc/locale.gen is taken from /usr/share/i18n/SUPPORTED.
+f=/etc/locale.gen
+[ -f "$f" ] || exit 0
+sys=$(sed -n 's/^LANG=//p' /etc/locale.conf 2>/dev/null | tr -d '"' | tail -1)
+changed=0
+for l in en_US.UTF-8 ko_KR.UTF-8 $sys; do
+  case $l in C|C.*|POSIX|*[!A-Za-z0-9_.@-]*) continue ;; esac
+  b=${l%%[.@]*}; m=
+  case $l in *@*) m=@${l#*@} ;; esac
+  # "ja_JP.UTF-8 UTF-8", "sr_RS@latin UTF-8", "ca_ES.UTF-8@valencia UTF-8", "eo UTF-8"
+  rx="\($b\(\.UTF-8\)\?$m UTF-8\)"
+  grep -q "^$rx" "$f" && continue
+  if grep -q "^#[[:space:]]*$rx" "$f"; then
+    sed -i "s/^#[[:space:]]*$rx/\1/" "$f"
+  else
+    grep -m1 -x -e "$b.UTF-8$m UTF-8" -e "$b$m UTF-8" /usr/share/i18n/SUPPORTED >> "$f" 2>/dev/null || continue
+  fi
+  changed=1
+done
+[ $changed = 1 ] && locale-gen
+exit 0

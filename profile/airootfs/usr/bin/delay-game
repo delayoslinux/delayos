@@ -1,10 +1,10 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # DelayOS game launcher wrapper. Nothing uses it unless you ask for it:
 #   Steam > 게임 속성 > 시작 옵션:   delay-game %command%
 #   Lutris / terminal:               delay-game ./game
 #
 # What it adds around the game:
-#   - GameMode (gamemoderun): performance power profile, governor/EPP and LAVD gaming mode (its start
+#   - GameMode (gamemoderun): performance power profile, governor/EPP and the other game-mode settings (its start
 #     hook, delay-gamemode-root), no screen blanking, renice, I/O priority, pins the game to the
 #     V-Cache cores on Ryzen X3D and to the P-cores on Intel hybrid CPUs (/etc/gamemode.ini)
 #   - without GameMode: performance power profile and no screen blanking (game-performance)
@@ -12,7 +12,7 @@
 #   - gamescope when it is switched on          (delay-gamemode gamescope on, or DELAY_GAMESCOPE=1)
 #       extra gamescope arguments: DELAY_GAMESCOPE_ARGS="-w 1920 -h 1080 -F fsr"
 #       (or gamescope_args=... in ~/.config/delayos/gaming.conf)
-#   - low latency (docs/latency.md): immediate present mode, NVIDIA Reflex / 1 queued frame, Proton
+#   - low latency (docs/ko/latency.md): immediate present mode, NVIDIA Reflex / 1 queued frame, Proton
 #     on Wayland, SDL on Wayland, 1 ns timer slack; gaming.conf present_mode=fifo, proton_wayland=0, fps_cap=N
 #   - AMD Anti-Lag where RADV offers it (VKD3D-Proton uses it by itself); gaming.conf amd_anti_lag=0 turns it off
 # Per-game off switches: DELAY_MANGOHUD=0 DELAY_GAMESCOPE=0 DELAY_GAMEMODE=0 DELAY_PRESENT_MODE=fifo DELAY_PROTON_WAYLAND=0 DELAY_AMD_ANTI_LAG=0
@@ -39,7 +39,7 @@ gs_args=${DELAY_GAMESCOPE_ARGS:-$o_gamescope_args}
 # Proton/SDL Wayland, and then no gamescope either)
 [[ $gamescope == 1 ]] && ! command -v gamescope >/dev/null && gamescope=0
 
-# ---- low latency for this game only (docs/latency.md). A variable the user already set wins. ----
+# ---- low latency for this game only (docs/ko/latency.md). A variable the user already set wins. ----
 # Present mode: "immediate" (no vsync queue: KWin's tearing in full screen shows a frame the moment it
 # is done) unless the game runs inside gamescope or gaming.conf present_mode=fifo (vsync) is set.
 # Never system-wide: desktop apps would tear. With VRR the frame still lands without tearing inside

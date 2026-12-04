@@ -14,8 +14,12 @@ ToolBarsMovable=Disabled
 StatusBar=Disabled
 
 [TabBar]
-TabBarVisibility=ShowTabBarWhenNeeded
-NewTabButton=false
+# Windows Terminal: tabs always shown, a "+" button (its menu lists the profiles), close buttons on the tabs
+CloseTabButton=OnEachTab
+TabBarVisibility=AlwaysShowTabBar
+TabBarPosition=Top
+ExpandTabWidth=false
+NewTabButton=true
 CloseTabOnMiddleMouseButton=true
 
 [Notification Messages]

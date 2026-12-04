@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Run
+Name[ko]=실행
+Comment=Win+R: open the command bar ready for a command (runs in the terminal)
+Comment[ko]=Win+R: 명령 표시줄을 명령 입력 상태로 열기 (터미널에서 실행)
+Icon=system-run
+Exec=delay-shell query commandbar ">"
+StartupNotify=false
+X-KDE-Shortcuts=Meta+R

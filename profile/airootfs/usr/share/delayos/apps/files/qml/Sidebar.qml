@@ -38,13 +38,13 @@ Item {
             Item { width: 1; height: 6 }
             TNavItem {
                 width: parent.width
-                text: "홈"; iconName: "home"; iconColor: Theme.text1
+                text: qsTr("홈"); iconName: "home"; iconColor: Theme.text1
                 selected: sb.current === "home:"
                 onClicked: sb.navigate("home:")
             }
 
             // ---- 고정됨 ----
-            TSectionHeader { visible: sb.pins.length > 0; text: "고정됨"; small: true; x: 8; width: parent.width - 8 }
+            TSectionHeader { visible: sb.pins.length > 0; text: qsTr("고정됨"); small: true; x: 8; width: parent.width - 8 }
             Repeater {
                 model: sb.pins
                 delegate: TNavItem {
@@ -59,7 +59,7 @@ Item {
                 }
             }
             // ---- 즐겨찾기 ----
-            TSectionHeader { text: "즐겨찾기"; small: true; x: 8; width: parent.width - 8 }
+            TSectionHeader { text: qsTr("즐겨찾기"); small: true; x: 8; width: parent.width - 8 }
             Repeater {
                 model: backend.places()
                 delegate: TNavItem {
@@ -75,7 +75,7 @@ Item {
             }
 
             // ---- 드라이브 ----
-            TSectionHeader { text: "드라이브"; small: true; x: 8; width: parent.width - 8 }
+            TSectionHeader { text: qsTr("드라이브"); small: true; x: 8; width: parent.width - 8 }
             T.ItemDelegate {
                 id: pc
                 width: parent.width
@@ -91,7 +91,7 @@ Item {
                         x: 28; y: 6
                         width: parent.width - 34
                         spacing: 4
-                        Text { text: "이 컴퓨터"; font.family: Theme.font; font.pixelSize: 13; color: Theme.text1 }
+                        Text { text: qsTr("이 컴퓨터"); font.family: Theme.font; font.pixelSize: 13; color: Theme.text1 }
                         Rectangle {
                             width: parent.width; height: 4; radius: 2; color: Theme.sliderTrack
                             Rectangle { width: parent.width * sb.drv.used; height: 4; radius: 2; color: Theme.accent }
@@ -116,7 +116,7 @@ Item {
             Item { width: 1; height: 8 }
             TNavItem {
                 width: parent.width
-                text: "휴지통"; iconName: "trash"; iconColor: Theme.text1
+                text: qsTr("휴지통"); iconName: "trash"; iconColor: Theme.text1
                 selected: sb.current === trashUrl
                 onClicked: sb.navigate(trashUrl)
                 DropTarget { anchors.fill: parent; ctl: sb.ctl; target: trashUrl }
@@ -140,6 +140,6 @@ Item {
                 c.beginPath(); c.roundedRect(0.5, 0.5, width - 1, height - 1, 6, 6); c.stroke()
             }
         }
-        Text { anchors.centerIn: parent; text: "폴더를 여기에 놓아 고정하세요"; font.family: Theme.font; font.pixelSize: 12; color: Theme.accentText }
+        Text { anchors.centerIn: parent; text: qsTr("폴더를 여기에 놓아 고정하세요"); font.family: Theme.font; font.pixelSize: 12; color: Theme.accentText }
     }
 }

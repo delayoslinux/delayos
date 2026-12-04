@@ -15,9 +15,9 @@ function pins() {
     var browser = applicationExists("google-chrome.desktop") || applicationExists("google-chrome")
         ? "applications:google-chrome.desktop"
         : (applicationExists("firefox.desktop") || applicationExists("firefox") ? "applications:firefox.desktop" : "");
-    var l = ["applications:org.delayos.Files.desktop", "applications:org.delayos.Notepad.desktop",
-             "applications:org.delayos.Calculator.desktop", "applications:org.delayos.TaskManager.desktop",
-             "applications:org.delayos.Settings.desktop"];
+    // like Windows 11: browser, File Explorer, Task Manager (round 17). Notepad, Calculator and Settings are in
+    // Start's pinned grid instead.
+    var l = ["applications:org.delayos.Files.desktop", "applications:org.delayos.TaskManager.desktop"];
     if (browser) l.unshift(browser);   // the browser sits first, left of Files
     return l;
 }
@@ -47,7 +47,7 @@ try {
 // DelayOS popups (shell-popups stream): headless plasmoids that draw their own glass windows.
 // Meta alone opens Start (it provides org.kde.plasma.launchermenu). The panel still gives each of
 // them a small slot, so they sit right after the filling left applet, in the empty middle of the bar.
-var popups = { "org.delayos.start": "", "org.delayos.commandbar": "Meta+Space", "org.delayos.controlcenter": "Meta+A",
+var popups = { "org.delayos.start": "", "org.delayos.commandbar": "Meta+S", "org.delayos.controlcenter": "Meta+A",
                "org.delayos.calendar": "", "org.delayos.clipboard": "Meta+V", "org.delayos.winx": "Meta+X",
                "org.delayos.allapps": "" };
 for (var pid in popups) {
@@ -63,7 +63,6 @@ tray.writeConfig("knownItems", known);     // never auto-add a tray plasmoid lat
 tray.writeConfig("extraItems", []);        // load none of them (DelayOS has its own status area)
 tray.writeConfig("showAllItems", true);    // no expander arrow
 tray.reloadConfig();
-if (has("org.delayos.gamingtoggle")) bar.addWidget("org.delayos.gamingtoggle");   // one-click Gaming mode, always visible
 var status = bar.addWidget("org.delayos.status");
 status.currentConfigGroup = ["General"];
 status.writeConfig("mode", "taskbar");

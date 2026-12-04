@@ -4,7 +4,11 @@
 # active local user). Takes no arguments, changes nothing, prints one line of JSON.
 # Changes go through delay-sys-helper recovery ... (password).
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/bin
+# the recovery partition (mounted for a moment) is asked side by side with the two snapshot calls (was one
+# after the other); its answer is one line of JSON
+exec 3< <(/usr/local/bin/delay-recovery-ctl --json status 2>/dev/null)
 snap=$(/usr/local/bin/delay-snapshot --json status 2>/dev/null); [[ $snap == \{* ]] || snap='{"supported":false}'
 list=$(/usr/local/bin/delay-snapshot --json list 2>/dev/null);   [[ $list == \[* ]] || list='[]'
-re=$(/usr/local/bin/delay-recovery-ctl --json status 2>/dev/null); [[ $re == \{* ]] || re='{"present":false}'
+re=; IFS= read -r re <&3; exec 3<&-
+[[ $re == \{* ]] || re='{"present":false}'
 printf '{"snap":%s,"snapshots":%s,"re":%s}\n' "$snap" "$list" "$re"

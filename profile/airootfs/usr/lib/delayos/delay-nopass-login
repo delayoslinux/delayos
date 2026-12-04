@@ -23,11 +23,16 @@ sys.exit(0 if c.crypt(b"", h) == h else 1)
 PY
 }
 
+# uid and home of every local account, read once (was "id -u" for every line of /etc/shadow, about 40 system
+# accounts, and getent | cut per user: some 45 processes in front of the login screen at every start)
+declare -A UID_OF=() HOME_OF=()
+while IFS=: read -r pu _ puid _ _ phome _; do [[ -n $pu ]] && { UID_OF[$pu]=$puid; HOME_OF[$pu]=$phome; }; done < /etc/passwd
 nopass=()
 while IFS=: read -r user hash _; do
-  uid=$(id -u "$user" 2>/dev/null) || continue
+  [[ -n $user ]] || continue
+  uid=${UID_OF[$user]:-}; [[ $uid =~ ^[0-9]+$ ]] || continue
   (( uid >= 1000 && uid < 60000 )) || continue
-  home=$(getent passwd "$user" | cut -d: -f6)
+  home=${HOME_OF[$user]}
   [[ -d $home ]] || continue
   empty=0
   if [[ -z $hash ]]; then

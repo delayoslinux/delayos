@@ -48,6 +48,7 @@ file_permissions=(
   ["/usr/local/bin/delay-shell-layout"]="0:0:755"
   ["/usr/local/bin/delay-shell-activate"]="0:0:755"
   ["/usr/local/bin/delay-game-key"]="0:0:755"
+  ["/usr/local/bin/delay-screenshot-full"]="0:0:755"
   # DelayOS apps
   ["/usr/bin/delay-notepad"]="0:0:755"
   ["/usr/bin/delayfetch"]="0:0:755"
@@ -56,10 +57,12 @@ file_permissions=(
   ["/usr/bin/delay-snip"]="0:0:755"
   ["/usr/bin/delay-files"]="0:0:755"
   ["/usr/bin/delay-terminal"]="0:0:755"
+  ["/usr/lib/delayos/delay-wincmd"]="0:0:755"
   ["/usr/bin/delay-settings"]="0:0:755"
   ["/usr/bin/delay-store"]="0:0:755"
   ["/usr/bin/delay-macapps"]="0:0:755"
   ["/usr/bin/delay-welcome"]="0:0:755"
+  ["/usr/bin/delay-nobrowser"]="0:0:755"
   ["/usr/bin/delay-drivers"]="0:0:755"
   ["/usr/bin/delay-winengine"]="0:0:755"
   ["/usr/bin/delay-android-apps"]="0:0:755"
@@ -71,13 +74,11 @@ file_permissions=(
   ["/usr/bin/delaystrap"]="0:0:755"
   ["/usr/bin/delay-strap"]="0:0:755"
   ["/usr/lib/delayos/delay-sys-helper"]="0:0:755"
-  # Windows ?꾪솚 (dual-boot switch, docs/ko/windows-switch.md)
-  ["/usr/bin/delay-winboot"]="0:0:755"
-  ["/usr/lib/delayos/delay-winboot-session"]="0:0:755"
   ["/usr/lib/delayos/delay-steam-compat-session"]="0:0:755"
   ["/usr/lib/delayos/delay-welcome-session"]="0:0:755"
-  ["/usr/lib/delayos/delay-winboot-helper"]="0:0:755"
-  # Hidden Windows for anti-cheat games (delay-winsetup, docs/ko/windows-switch.md)
+  ["/usr/lib/delayos/delay-install-start"]="0:0:755"
+  ["/usr/lib/delayos/delay-winboot-cleanup"]="0:0:755"
+  # Secure Boot chain + upkeep of an older hidden Windows (delay-winsetup, docs/ko/secure-boot.md)
   ["/usr/local/bin/delay-winsetup"]="0:0:755"
   ["/usr/local/bin/delay-diag"]="0:0:755"
   # Gaming performance (docs/ko/gaming-performance.md): CPU-optimized packages, GPU drivers, Proton default, benchmark
@@ -87,6 +88,9 @@ file_permissions=(
   ["/usr/local/bin/delay-recovery-ctl"]="0:0:755"
   ["/usr/lib/delayos/delay-recovery-info"]="0:0:755"
   ["/usr/lib/delayos/delay-medium"]="0:0:755"
+  ["/usr/lib/delayos/delay-online-setup"]="0:0:755"
+  ["/usr/lib/delayos/delay-docker-setup"]="0:0:755"
+  ["/usr/lib/delayos/delay-aur"]="0:0:755"
   ["/usr/lib/delayos/delay-edition"]="0:0:755"
   ["/etc/grub.d/45_delayos-recovery"]="0:0:755"
   # Korean boot menu (10_delayos replaces grub's 10_linux, 30_delayos-firmware its 30_uefi-firmware)
@@ -97,6 +101,9 @@ file_permissions=(
   ["/usr/lib/delayos/delay-nopass-login"]="0:0:755"
   ["/usr/lib/delayos/delay-render-detect"]="0:0:755"
   ["/usr/lib/delayos/delay-livelang"]="0:0:755"
+  ["/usr/lib/delayos/delay-setlang"]="0:0:755"
+  ["/usr/lib/delayos/delay-langpack"]="0:0:755"
+  ["/usr/lib/delayos/delay-locale-gen"]="0:0:755"
   ["/usr/lib/delayos/delay-greeter-watch"]="0:0:755"
   ["/usr/lib/delayos/delay-dmiinfo"]="0:0:755"
   # delay-hwtier.service runs it directly (ExecStart): a 644 file fails with 203/EXEC and /run/delay/hwtier is never written
@@ -106,8 +113,12 @@ file_permissions=(
   ["/usr/lib/delayos/delay-initramfs-all"]="0:0:755"
   ["/usr/lib/delayos/delay-wifi-pm"]="0:0:755"
   ["/usr/lib/delayos/delay-vm-autofit"]="0:0:755"
+  ["/usr/lib/delayos/delay-display-defaults"]="0:0:755"
   ["/usr/lib/delayos/delay-net-latency"]="0:0:755"
   ["/usr/bin/delay-steam-launch"]="0:0:755"
+  ["/usr/bin/delay-bench"]="0:0:755"
+  ["/usr/lib/delayos/delay-kernel-bench"]="0:0:755"
+  ["/usr/lib/delayos/delay-system-bench"]="0:0:755"
   ["/usr/lib/delayos/delay-rtc-windows"]="0:0:755"
   ["/usr/lib/delayos/delay-wine-fonts"]="0:0:755"
   ["/usr/lib/delayos/delay-steam-nocompress"]="0:0:755"
@@ -117,7 +128,6 @@ file_permissions=(
   ["/usr/lib/delayos/unsquashfs-lowmem"]="0:0:755"
   ["/usr/bin/delay-steam-compat"]="0:0:755"
   ["/usr/bin/delay-game"]="0:0:755"
-  ["/usr/bin/delay-bench"]="0:0:755"
   # Tuning tools taken from CachyOS-Settings
   ["/usr/bin/dlss-swapper"]="0:0:755"
   ["/usr/bin/dlss-swapper-dll"]="0:0:755"

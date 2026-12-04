@@ -2,8 +2,10 @@
 Type=Application
 Name=VM display autofit
 Comment=Follow the VM window size under Wayland (VMware/KVM): switch KWin to the host's preferred mode
-# only inside a VM (the script exits at once on real hardware); blocks on a kernel uevent socket, zero CPU when idle
-Exec=/usr/lib/delayos/delay-vm-autofit
+# only inside a VM; blocks on a kernel uevent socket, zero CPU when idle. On real hardware the shell asks
+# systemd-detect-virt (the script's own test) and Python is never started. No "$" in the Exec line (the
+# xdg-autostart generator escapes it); "if ... fi" so that the unit ends with 0, not failed.
+Exec=sh -c 'if systemd-detect-virt -q; then exec /usr/lib/delayos/delay-vm-autofit; fi'
 NoDisplay=true
 X-KDE-autostart-phase=2
 X-KDE-StartupNotify=false

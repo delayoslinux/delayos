@@ -1,0 +1,15 @@
+#!/bin/bash
+# delay-aur PKG...: builds and installs AUR packages with yay, in a terminal the Store opens. The image no
+# longer carries the compilers (round 17, ISO size): they are installed first when they are missing.
+set -u
+need=()
+pacman -Qq base-devel >/dev/null 2>&1 || need+=(base-devel)
+if [[ -x /usr/lib/delayos/delay-online-setup ]]; then
+  while read -r p; do [[ -n $p ]] && need+=("$p"); done < <(/usr/lib/delayos/delay-online-setup devtools-targets 2>/dev/null)
+fi
+if (( ${#need[@]} )); then
+  echo "Installing build tools first: ${need[*]}"
+  sudo pacman -S --needed --noconfirm "${need[@]}" || { echo "Could not install the build tools."; exit 1; }
+fi
+command -v yay >/dev/null || { echo "yay is not installed."; exit 1; }
+exec yay -S --needed "$@"

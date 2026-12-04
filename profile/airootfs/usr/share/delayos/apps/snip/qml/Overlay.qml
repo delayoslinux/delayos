@@ -20,14 +20,15 @@ Window {
     // not fully opaque on purpose: keeps KWin from direct-scanning-out this fullscreen surface
     // (vmwgfx and some old GPUs freeze the output when that fails)
     color: Qt.rgba(0, 0, 0, 0.99)
-    title: "캡처 도구 오버레이"
+    title: qsTr("캡처 도구 오버레이")
 
     function start(url, w, h) {
         shot = url; pxW = w; pxH = h
-        sel.active = false; free.points = []; hoverWin = -1
+        sel.active = false; free.points = []; hoverWin = -1; wins = []
         showFullScreen()
         raise(); requestActivate()
-        backend.requestWindows()
+        // the window list (a KWin script and three D-Bus calls on this thread) only for the 창 mode
+        if (mode === "window") backend.requestWindows()
     }
     function finish(x, y, w, h, poly) {
         const r = ratio
@@ -185,7 +186,7 @@ Window {
             anchors.centerIn: parent
             spacing: 4
             Repeater {
-                model: [["rect", "rect", "사각형"], ["free", "lasso", "자유형"], ["window", "window", "창"], ["full", "fullscreen", "전체 화면"]]
+                model: [["rect", "rect", qsTr("사각형")], ["free", "lasso", qsTr("자유형")], ["window", "window", qsTr("창")], ["full", "fullscreen", qsTr("전체 화면")]]
                 delegate: Rectangle {
                     id: mb
                     required property var modelData
@@ -198,6 +199,7 @@ Window {
                         onClicked: {
                             if (mb.modelData[0] === "full") { ov.finish(0, 0, ov.width, ov.height, null); return }
                             ov.mode = mb.modelData[0]; sel.active = false; free.points = []
+                            if (ov.mode === "window" && !ov.wins.length) backend.requestWindows()
                         }
                     }
                 }
@@ -216,7 +218,7 @@ Window {
         visible: !sel.active
         anchors.horizontalCenter: parent.horizontalCenter
         y: bar.y + bar.height + 8
-        text: ({ rect: "영역을 드래그하여 캡처하세요", free: "원하는 모양으로 그려서 캡처하세요", window: "캡처할 창을 클릭하세요", full: "" })[ov.mode]
+        text: ({ rect: qsTr("영역을 드래그하여 캡처하세요"), free: qsTr("원하는 모양으로 그려서 캡처하세요"), window: qsTr("캡처할 창을 클릭하세요"), full: "" })[ov.mode]
         font.family: Theme.font; font.pixelSize: 12
         color: "white"
         style: Text.Raised

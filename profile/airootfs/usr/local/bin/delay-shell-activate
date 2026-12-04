@@ -7,8 +7,7 @@
 #   delay-shell-activate controlcenter  org.delayos.controlcenter
 #   delay-shell-activate calendar       org.delayos.calendar (also clipboard, emoji, winx, allapps)
 #   delay-shell-activate <plugin id>    any plasmoid in any panel
-#   delay-shell-activate dock-entry N   N-th app of the dock (Meta+N)
-#   delay-shell-activate gaming-changed  re-read the Gaming mode state (call from delay-gamemode)
+#   delay-shell-activate dock-entry N   N-th app of the dock (Win+1..9)
 #   delay-shell-activate uninstall <desktop id>
 set -u
 Q=$(command -v qdbus6 || command -v qdbus)
@@ -37,15 +36,15 @@ case "${1:-}" in
     plasmoid "org.delayos.$1" ;;
   dock-entry)
     n=${2:?number}
+    [[ $n =~ ^[0-9]+$ ]] || exit 2      # goes into the Plasma script below
     "$Q" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
-      "panels().forEach(function(p){ p.widgets('org.delayos.dock').forEach(function(w){ w.currentConfigGroup=['General']; w.writeConfig('activateRequest', '$n:$(date +%s%N)'); }); });" >/dev/null ;;
-  gaming-changed)
-    "$Q" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
-      "panels().forEach(function(p){ p.widgets('org.delayos.gamingtoggle').forEach(function(w){ w.currentConfigGroup=['General']; w.writeConfig('refreshToken', '$(date +%s%N)'); }); });" >/dev/null ;;
+      "panels().forEach(function(p){ p.widgets('org.delayos.dock').forEach(function(w){ w.currentConfigGroup=['General']; w.writeConfig('activateRequest', '$n:${EPOCHREALTIME/./}'); }); });" >/dev/null ;;
   uninstall)
     id=${2:?desktop id}
-    if command -v delay-store >/dev/null; then exec delay-store --uninstall "$id"; fi
-    exec plasma-discover --application "appstream://$id" ;;
+    # the app's Store page (it has the Remove button). Was "delay-store --uninstall ID": the Store has no such
+    # option and opened its home page instead.
+    if command -v delay-store >/dev/null; then exec delay-store "${id%.desktop}"; fi
+    exec delay-settings installed ;;
   "")
     sed -n '3,13p' "$0"; exit 1 ;;
   *)

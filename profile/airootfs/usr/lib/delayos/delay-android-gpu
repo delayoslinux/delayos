@@ -7,7 +7,7 @@ p=/var/lib/waydroid/waydroid_base.prop
 [ -f "$p" ] || exit 0
 drv=""
 for n in /sys/class/drm/renderD*; do
-  [ -e "$n/device/driver" ] && { drv=$(basename "$(readlink -f "$n/device/driver")"); break; }
+  [ -e "$n/device/driver" ] && { drv=$(readlink -f "$n/device/driver"); drv=${drv##*/}; break; }
 done
 case "$drv" in
   amdgpu|radeon|i915|xe|nouveau|msm|panfrost|virtio_gpu) gr=gbm; egl=mesa ;;

@@ -3,9 +3,10 @@
 # Run through pkexec (polkit actions org.delayos.syshelper.*, one per command). Arguments are validated; nothing is passed to a shell.
 #   install PKG...      pacman -S --needed (falls back to -Syu --needed when the sync DB is missing/stale);
 #                       also installs the Korean language pack of PKG where it is a separate package
-#   flatpak-lang        flatpak config (system): languages = ko;en, so installs pull the Korean locale
+#   flatpak-lang        flatpak config (system): languages = <system language>;en (Locale extensions)
+#   set-lang LOCALE     the system language (delay-setlang LOCALE <home of the calling user>), Settings › 시간 및 언어
 #   remove PKG...       pacman -Rns
-#   upgrade             pacman -Syu
+#   upgrade             pacman -Syu (+ the kernel headers and compilers DKMS needs, delay-online-setup devtools-targets)
 #   clean-cache         paccache -rk1 + -ruk0 (or pacman -Sc)
 #   android-init        old name of delay-android-helper init (LineageOS without Google apps, container not enabled)
 #   enable-service UNIT systemctl enable --now (whitelisted units only)
@@ -93,14 +94,34 @@ case "$cmd" in
     exec "${PACMAN[@]}" -Rns "$@" "${ko[@]}"
     ;;
   flatpak-lang)
-    # Flatpak apps download only the locales listed here (Locale extensions): Korean + English
+    # Flatpak apps download only the locales listed here (Locale extensions): the system language + English
     command -v flatpak >/dev/null || exit 0
-    flatpak config --system --set languages "ko;en" || exit $?
-    exec flatpak config --system --set extra-languages "ko_KR.UTF-8"
+    loc=$(sed -n 's/^LANG=//p' /etc/locale.conf 2>/dev/null | tr -d '"' | tail -1); loc=${loc%%[.@]*}; ll=${loc%%_*}
+    case $ll in ""|C|POSIX) ll=en; loc=en_US ;; esac
+    fl="$ll;en"; [[ $ll == en ]] && fl=en
+    flatpak config --system --set languages "$fl" || exit $?
+    exec flatpak config --system --set extra-languages "$loc"
+    ;;
+  set-lang)
+    # Settings › Time & language: the system language (delay-setlang: locale, Plasma language, keyboard,
+    # input method, translations); the calling user's own files too (pkexec gives PKEXEC_UID)
+    loc="${1:-}"
+    [[ $loc =~ ^[a-z]{2,3}(_[A-Z]{2})?([.](UTF-8|utf8))?(@[a-z]+)?$ ]] || { echo "invalid language: $loc" >&2; exit 2; }
+    home=
+    if [[ ${PKEXEC_UID:-} =~ ^[0-9]+$ ]] && (( PKEXEC_UID >= 1000 )); then
+      home=$(getent passwd "$PKEXEC_UID" | cut -d: -f6)
+      [[ -d $home ]] || home=
+    fi
+    exec /usr/lib/delayos/delay-setlang "$loc" ${home:+"$home"}
     ;;
   upgrade)
     wait_lock
-    exec "${PACMAN[@]}" -Syu
+    # The image has its DKMS modules built but no kernel headers and compilers (build.sh takes them out):
+    # a kernel update without them would leave v4l2loopback/xpadneo/NVIDIA unbuilt for the new kernel, so they
+    # come in with the same transaction (nothing when no DKMS package is installed or they are there).
+    mapfile -t devtools < <(/usr/lib/delayos/delay-online-setup devtools-targets 2>/dev/null)
+    (( ${#devtools[@]} )) && echo ":: DKMS: adding ${devtools[*]}"
+    exec "${PACMAN[@]}" -Syu --needed "${devtools[@]}"
     ;;
   clean-cache)
     # the newest copy of each installed package stays (a downgrade needs it); nothing of removed ones
@@ -312,6 +333,55 @@ case "$cmd" in
     # left disabled (docs/android-linux-apps.md).
     exec /usr/lib/delayos/delay-android-helper init
     ;;
+  cpu-scheduler)
+    # Settings › System › Tools › CPU scheduler (round 17). BORE (the kernel's own scheduler) is the default:
+    # it measured 484 us avg / 2.8 ms p99 wake-up latency against scx_lavd's 1574 us / 17.2 ms
+    # (docs/reports/round17.md). sched-ext stays an experimental opt-in: /var/lib/delay/scx-on names the
+    # scheduler, scx_loader.service only starts with that file (scx_loader.service.d/20-delay-hwtier.conf).
+    #   cpu-scheduler bore|lavd|bpfland     cpu-scheduler status
+    case "${1:-}" in
+      status)
+        printf 'chosen=%s\n' "$(cat /var/lib/delay/scx-on 2>/dev/null || echo bore)"
+        printf 'sched_ext=%s\n' "$(cat /sys/kernel/sched_ext/state 2>/dev/null || echo none)"
+        exit 0 ;;
+      bore)
+        rm -f /var/lib/delay/scx-on
+        command -v scxctl >/dev/null && scxctl stop >/dev/null 2>&1
+        systemctl stop scx_loader.service 2>/dev/null
+        echo "scheduler: bore"; exit 0 ;;
+      lavd|bpfland)
+        [[ -d /sys/kernel/sched_ext ]] || { echo "this kernel has no sched-ext" >&2; exit 3; }
+        command -v scx_loader >/dev/null || [[ -x /usr/bin/scx_loader ]] || { echo "scx_loader is not installed" >&2; exit 3; }
+        mkdir -p /var/lib/delay && echo "$1" > /var/lib/delay/scx-on
+        sed -i "s/^default_sched = .*/default_sched = \"scx_$1\"/" /etc/scx_loader.toml
+        systemctl restart scx_loader.service || exit $?
+        command -v scxctl >/dev/null && scxctl switch -s "$1" -m auto >/dev/null 2>&1
+        echo "scheduler: $1"; exit 0 ;;
+      *) echo "usage: delay-sys-helper cpu-scheduler bore|lavd|bpfland|status" >&2; exit 2 ;;
+    esac
+    ;;
+  mitigations)
+    # Settings › System › Tools › CPU security protections (round 17): an opt-in only, never a default.
+    # off = mitigations=off on the kernel command line (faster, less secure); on = mitigations=auto.
+    # Takes effect at the next start.   mitigations on|off|status
+    g=/etc/default/grub
+    case "${1:-}" in
+      status)
+        printf 'running=%s\n' "$(grep -o 'mitigations=[a-z,]*' /proc/cmdline | cut -d= -f2 || true)"
+        printf 'next=%s\n' "$(grep '^GRUB_CMDLINE_LINUX_DEFAULT=' "$g" 2>/dev/null | grep -o 'mitigations=[a-z,]*' | cut -d= -f2 || true)"
+        exit 0 ;;
+      on|off)
+        [[ -w $g ]] || { echo "no $g" >&2; exit 3; }
+        v=auto; [[ $1 == off ]] && v=off
+        if grep -q '^GRUB_CMDLINE_LINUX_DEFAULT=.*mitigations=' "$g"; then
+          sed -i "/^GRUB_CMDLINE_LINUX_DEFAULT=/ s/mitigations=[a-z,]*/mitigations=$v/" "$g"
+        else
+          sed -i "/^GRUB_CMDLINE_LINUX_DEFAULT=/ s/\"\$/ mitigations=$v\"/" "$g"
+        fi
+        exec grub-mkconfig -o /boot/grub/grub.cfg ;;
+      *) echo "usage: delay-sys-helper mitigations on|off|status" >&2; exit 2 ;;
+    esac
+    ;;
   cpu-opt)
     # CPU-optimized (CachyOS x86-64-v3/v4/znver4) repositories and the matching kernel
     case "${1:-}" in
@@ -337,7 +407,9 @@ case "$cmd" in
     num() { [[ "${1:-}" =~ ^[0-9]{1,7}$ ]] || { echo "invalid snapshot number" >&2; exit 2; }; }
     case "$sub" in
       snapshot-create)
-        desc="${1:-수동 스냅샷}"
+        desc="${1:-}"
+        # no name given: in the system language (this runs as root without the session's locale: LC_ALL=C is skipped)
+        [[ -n $desc ]] || { . /usr/lib/delayos/delay-lang.sh; lt "수동 스냅샷" "Manual snapshot"; desc=$LT; }
         # (bytes here, LC_ALL=C: 설정 cuts the name at 60 characters, and a Korean character is 3 bytes; the
         # limit was 80 bytes, so a Korean name of more than 26 characters failed without a reason)
         [[ ${#desc} -le 240 && "$desc" != *[[:cntrl:]]* ]] || { echo "invalid description" >&2; exit 2; }
@@ -371,5 +443,5 @@ case "$cmd" in
     esac
     ;;
   *)
-    echo "usage: delay-sys-helper install|remove|upgrade|clean-cache|flatpak-lang|enable-service|cpu-opt|gpu-setup|edition-full|recovery|tools-* ..." >&2; exit 2 ;;
+    echo "usage: delay-sys-helper install|remove|upgrade|clean-cache|flatpak-lang|set-lang|enable-service|cpu-opt|gpu-setup|edition-full|recovery|tools-* ..." >&2; exit 2 ;;
 esac

@@ -44,7 +44,7 @@ Item {
             fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14
             verticalAlignment: Text.AlignVCenter
         }
-        TDropdown { flat: true; implicitWidth: parent.width; model: page.units.map(u => u[0]); currentIndex: page.fromIdx; onActivated: (i) => page.fromIdx = i; font.pixelSize: 12 }
+        TDropdown { flat: true; implicitWidth: parent.width; model: E.unitNames(page.category); currentIndex: page.fromIdx; onActivated: (i) => page.fromIdx = i; font.pixelSize: 12 }
         Item { width: 1; height: 10 }
         Text {
             width: parent.width; height: 46
@@ -53,11 +53,11 @@ Item {
             fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14
             verticalAlignment: Text.AlignVCenter
         }
-        TDropdown { flat: true; implicitWidth: parent.width; model: page.units.map(u => u[0]); currentIndex: page.toIdx; onActivated: (i) => page.toIdx = i; font.pixelSize: 12 }
+        TDropdown { flat: true; implicitWidth: parent.width; model: E.unitNames(page.category); currentIndex: page.toIdx; onActivated: (i) => page.toIdx = i; font.pixelSize: 12 }
         Row {
             spacing: 6
             TButton {
-                variant: "ghost"; iconName: "arrow-up-down"; text: "단위 바꾸기"; fontSize: 12; implicitHeight: 28; font.weight: Font.Normal
+                variant: "ghost"; iconName: "arrow-up-down"; text: qsTr("단위 바꾸기"); fontSize: 12; implicitHeight: 28; font.weight: Font.Normal
                 onClicked: { const a = page.fromIdx; page.fromIdx = page.toIdx; page.toIdx = a }
             }
         }

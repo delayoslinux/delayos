@@ -15,7 +15,7 @@ SPage {
     RowLayout {
         Layout.fillWidth: true; Layout.bottomMargin: 14; spacing: 18
         Rectangle {
-            width: 84; height: 84; radius: 42; color: Theme.dark ? "#2A2D35" : "#DADDE3"
+            width: 84; height: 84; radius: 42; color: Theme.dark ? "#3A3A3F" : "#DADDE3"
             SText { anchors.centerIn: parent; text: (pg.me.name || "?").charAt(0).toUpperCase(); font.pixelSize: 34; font.weight: Font.DemiBold; color: Theme.text2; visible: !av.visible }
             // the file's time in the URL: a changed picture (same path) is loaded again, an unchanged one is not
             // reloaded at every visit of the page (Date.now() did that); the new one fades in
@@ -28,23 +28,23 @@ SPage {
             SText { text: pg.me.user ? pg.me.user + " · " + pg.me.kind : ""; role: "sub"; font.pixelSize: 13 } }
         Item { Layout.fillWidth: true }
     }
-    SHeader { text: "사용자 정보"; Layout.topMargin: 0 }
+    SHeader { text: qsTr("사용자 정보"); Layout.topMargin: 0 }
     SRow {
-        icon: "user"; title: "이름"; subtitle: pg.me.name || ""
-        SButton { text: "바꾸기"; onClicked: { nameField.text = pg.me.name || ""; nameDlg.open(); nameField.input.forceActiveFocus() } }
+        icon: "user"; title: qsTr("이름"); subtitle: pg.me.name || ""
+        SButton { text: qsTr("바꾸기"); onClicked: { nameField.text = pg.me.name || ""; nameDlg.open(); nameField.input.forceActiveFocus() } }
     }
     SRow {
-        icon: "camera-photo"; title: "사진"; subtitle: "로그인 화면과 시작 메뉴에 표시됩니다"
-        SButton { text: "파일 찾아보기"; onClicked: { picker.active = true; picker.item.open() } }
+        icon: "camera-photo"; title: qsTr("사진"); subtitle: qsTr("로그인 화면과 시작 메뉴에 표시됩니다")
+        SButton { text: qsTr("파일 찾아보기"); onClicked: { picker.active = true; picker.item.open() } }
     }
-    SHeader { text: "계정 설정" }
-    SRow { icon: "lock"; title: "로그인 옵션"; subtitle: "암호 변경, 자동 로그인"; chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_users"]) }
-    SRow { icon: "system-users"; title: "다른 사용자"; subtitle: (pg.me.others && pg.me.others.length ? pg.me.others.join(", ") : "이 PC를 쓰는 다른 사람 추가"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_users"]) }
-    SRow { icon: "user-identity"; title: "온라인 계정"; subtitle: "Google, Nextcloud 등"; chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_kaccounts"]) }
+    SHeader { text: qsTr("계정 설정") }
+    SRow { icon: "lock"; title: qsTr("로그인 옵션"); subtitle: qsTr("암호 변경, 자동 로그인"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_users"]) }
+    SRow { icon: "system-users"; title: qsTr("다른 사용자"); subtitle: (pg.me.others && pg.me.others.length ? pg.me.others.join(", ") : qsTr("이 PC를 쓰는 다른 사람 추가")); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_users"]) }
+    SRow { icon: "user-identity"; title: qsTr("온라인 계정"); subtitle: qsTr("Google, Nextcloud 등"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_kaccounts"]) }
 
     SDialog {
         id: nameDlg; parent: pg
-        title: "이름 바꾸기"; acceptText: "저장"
+        title: qsTr("이름 바꾸기"); acceptText: qsTr("저장")
         SField { id: nameField; search: false; Layout.fillWidth: true; implicitHeight: 34; onAccepted: nameDlg.accepted() }
         onAccepted: {
             var n = nameField.text.trim()
@@ -52,7 +52,7 @@ SPage {
             busy = true
             win.call("sb.accounts.set_realname", [n], function(r) {
                 nameDlg.busy = false; nameDlg.close(); pg.reload()
-                if (!r || r.error || r.ok === false) win.toast("이름을 바꾸지 못했습니다", "g:cross")
+                if (!r || r.error || r.ok === false) win.toast(qsTr("이름을 바꾸지 못했습니다"), "g:cross")
             })
         }
     }
@@ -64,8 +64,8 @@ SPage {
                 onPicked: (p) => win.call("sb.accounts.set_avatar", [p], function(r) {
                     pg.reload()
                     // (the picture is converted to a 256 px PNG first: a file Qt cannot read, or a huge one, is refused)
-                    if (r && r.ok) win.toast("사진을 바꿨습니다")
-                    else win.toast(r && r.msg === "too large" ? "사진 파일이 너무 큽니다" : r && r.msg === "unreadable" ? "이 사진 형식은 읽을 수 없습니다" : "사진을 바꾸지 못했습니다", "g:cross")
+                    if (r && r.ok) win.toast(qsTr("사진을 바꿨습니다"))
+                    else win.toast(r && r.msg === "too large" ? qsTr("사진 파일이 너무 큽니다") : r && r.msg === "unreadable" ? qsTr("이 사진 형식은 읽을 수 없습니다") : qsTr("사진을 바꾸지 못했습니다"), "g:cross")
                 })
             }
         }

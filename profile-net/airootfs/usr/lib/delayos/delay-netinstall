@@ -7,7 +7,7 @@
 # the full ISO installs: it downloads and installs the packages the small image left out (the
 # explicit package list of the full image, /usr/share/delayos/netinstall/packages.list, and the
 # medium packages of /usr/share/delayos/medium-packages.list) from the mirrors, in one
-# "pacman -Syu" transaction. Everything after it (delay-postinstall: editions, delay-cpu-opt
+# "pacman -Syu" transaction. Everything after it (delay-postinstall: medium packages, delay-cpu-opt
 # v3/v4/znver4, drivers, Secure Boot chain, snapshots, recovery partition) runs unchanged.
 #
 #   delay-netinstall install   inside the new system (chroot), root. Run by the installer step
@@ -17,8 +17,7 @@
 #   delay-netinstall plan      print what would be installed and the download size; changes nothing
 #                              but the sync databases (needs network)
 #
-# Edition: DELAYOS_SOFTWARE=minimal leaves out what /usr/share/delayos/minimal-remove.list removes
-# (delay-edition would remove it right afterwards) and the medium packages without the nvidia tag.
+# No editions any more (docs/install-edition.md): every medium package but the "ondemand" input methods.
 # NVIDIA drivers are only installed on a PC with an NVIDIA GPU (delay-gpu-setup removes them on the
 # others anyway). The kernel linux-delayos, its headers and the Secure Boot package made for exactly
 # that kernel stay as the medium has them (IgnorePkg): the installer copies that kernel image to
@@ -39,7 +38,6 @@ export LC_ALL=C
 LIST_DIR=/usr/share/delayos/netinstall
 PKGLIST=$LIST_DIR/packages.list
 MEDIUM_LIST=/usr/share/delayos/medium-packages.list
-MIN_LIST=/usr/share/delayos/minimal-remove.list
 DONE=/var/lib/delay/netinstall.done
 LOG=/var/log/delayos-netinstall.log
 STAGE=/run/delayos-medium/pkgs
@@ -184,21 +182,18 @@ clean_names() { sed -e 's/\r$//' -e 's/#.*//' "$@" 2>/dev/null | awk 'NF {print 
 
 # the names this installation wants (before the check against the repositories)
 wanted_names() {
-  local minimal=0 n tag
-  [[ ${DELAYOS_SOFTWARE:-} == minimal ]] && minimal=1
+  local n tag
   declare -A drop=()
-  if (( minimal )); then
-    while read -r n; do drop[$n]=1; done < <(sed -e 's/\r$//' -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' -e '/^!/d' "$MIN_LIST" 2>/dev/null)
-  fi
   if ! has_nvidia; then for n in "${NV_PKGS[@]}"; do drop[$n]=1; done; fi
   {
     clean_names "$PKGLIST"
-    # medium packages: "optional" ones only in Full, "nvidia" ones only with an NVIDIA GPU (delay-medium)
+    # medium packages: all but the "ondemand" input methods (delay-medium; "nvidia" and "lts" lines of an
+    # older list: the network steps of delay-gpu-setup and delay-online-setup install those)
     if [[ -s $MEDIUM_LIST ]]; then
       while read -r n tag _; do
         n=${n%$'\r'}; tag=${tag%$'\r'}
         [[ -z $n || $n == \#* ]] && continue
-        (( minimal )) && [[ $tag != nvidia && $tag != lts ]] && continue
+        [[ $tag == ondemand || $tag == nvidia || $tag == lts ]] && continue
         echo "$n"
       done < "$MEDIUM_LIST"
     fi
@@ -286,7 +281,7 @@ cmd_install() {
   [[ -e $DONE ]] && { echo "delay-netinstall: already done ($DONE)"; exit 0; }
   mkdir -p "$WORK" /var/lib/delay "${LOG%/*}"
   local t_start; t_start=$(date +%s)
-  log "=== delay-netinstall install (edition ${DELAYOS_SOFTWARE:-recommended}, NVIDIA: $(has_nvidia && echo yes || echo no))"
+  log "=== delay-netinstall install (NVIDIA: $(has_nvidia && echo yes || echo no))"
   progress 0.01 "인터넷 연결을 확인하는 중…"
   fix_dns
   if ! online; then

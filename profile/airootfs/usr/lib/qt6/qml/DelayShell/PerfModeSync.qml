@@ -13,7 +13,7 @@ DBus.SignalWatcher {
     iface: "org.delayos.Shell"
     function dbusQuery(target, text) {
         const m = String(text)
-        if (String(target) === "perfmode" && /^(normal|gaming|saver|minimal)$/.test(m) && Theme.perfMode !== m)
+        if (String(target) === "perfmode" && /^(performance|balanced|saver|normal|gaming|minimal)$/.test(m) && Theme.perfMode !== m)
             Theme.perfMode = m
     }
     // the same signal carries every "delay-shell toggle|show|hide": without handlers each one logged

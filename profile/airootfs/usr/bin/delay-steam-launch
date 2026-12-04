@@ -1,4 +1,4 @@
-#!/usr/bin/python3
+#!/usr/bin/python3 -IS
 # DelayOS: every Steam game through delay-game (opt-in; 설정 › 시스템 › 도구 › "Steam 게임 자동 최적화").
 #
 #   delay-steam-launch on       switch on: games whose launch options are empty get "delay-game %command%"
@@ -6,8 +6,8 @@
 #   delay-steam-launch status   what is on, how many games, whether Steam runs
 #   delay-steam-launch login    (login hook, delay-steam-compat-session) apply again for newly installed games
 #
-# delay-game adds GameMode (CPU/GPU boost, V-Cache CCD, LAVD gaming), the immediate present mode, Reflex /
-# one queued frame on NVIDIA, Proton on Wayland and 1 ns timer slack to a game (docs/latency.md). Until now that
+# delay-game adds GameMode (CPU/GPU boost, V-Cache CCD), the immediate present mode, Reflex /
+# one queued frame on NVIDIA, Proton on Wayland and 1 ns timer slack to a game (docs/ko/latency.md). Until now that
 # needed "delay-game %command%" typed into every game's properties.
 #
 # Steam keeps launch options per Steam account in
@@ -40,6 +40,29 @@ TOOL_IDS = {"228980", "1070560", "1391110", "1628350", "1826330", "1161040", "14
             "858280", "930400", "961940", "996510", "1054830", "1113280", "1245040", "1420170",
             "1580130", "1887720", "2348590", "2805730", "3658110"}
 TOOL_NAME = re.compile(r"^(Proton|Steam Linux Runtime|Steamworks Common|SteamVR|Steam Audio)\b", re.I)
+
+
+def _ko():
+    # UI language (English is the default): the first set, non C/POSIX one of these; else LANG= of /etc/locale.conf
+    for k in ("DELAYOS_LANG", "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"):
+        v = os.environ.get(k, "")
+        if v and v not in ("C", "POSIX") and not v.startswith("C."):
+            return v.startswith("ko")
+    try:
+        with open("/etc/locale.conf", encoding="utf-8") as f:
+            for line in f:
+                if line.startswith("LANG="):
+                    return line[5:].strip().strip('"').startswith("ko")
+    except OSError:
+        pass
+    return False
+
+
+KO = _ko()
+
+
+def T(ko, en):
+    return ko if KO else en
 
 
 # ---------------------------------------------------------------- text VDF (KeyValues)
@@ -240,10 +263,12 @@ def save_state(s):
 def apply(quiet=False):
     root = steam_root()
     if not root:
-        quiet or print("Steam이 아직 설치·실행된 적이 없습니다. 처음 실행한 뒤 다음 로그인 때 적용됩니다.")
+        quiet or print(T("Steam이 아직 설치·실행된 적이 없습니다. 처음 실행한 뒤 다음 로그인 때 적용됩니다.",
+                         "Steam has not been installed or run yet. This applies at the next sign-in after its first start."))
         return 0
     if steam_running():
-        quiet or print("Steam이 실행 중이라 지금은 적용하지 않았습니다. Steam을 끄고 다시 실행하거나, 다음 로그인 때 적용됩니다.")
+        quiet or print(T("Steam이 실행 중이라 지금은 적용하지 않았습니다. Steam을 끄고 다시 실행하거나, 다음 로그인 때 적용됩니다.",
+                         "Steam is running, so nothing was changed now. Quit Steam and try again, or it applies at the next sign-in."))
         return 0
     games = installed_games(root)
     st = load_state()
@@ -275,11 +300,12 @@ def apply(quiet=False):
             try:
                 write(cfg, tree)
             except OSError as e:
-                print("쓰지 못했습니다: %s (%s)" % (cfg, e), file=sys.stderr)
+                print(T("쓰지 못했습니다: %s (%s)", "Could not write: %s (%s)") % (cfg, e), file=sys.stderr)
                 return 1
         st["set"][cfg] = sorted(mine)
     save_state(st)
-    quiet or print("Steam 게임 %d개에 delay-game을 적용했습니다 (시작 옵션이 비어 있던 게임만)." % added)
+    quiet or print(T("Steam 게임 %d개에 delay-game을 적용했습니다 (시작 옵션이 비어 있던 게임만).",
+                     "Applied delay-game to %d Steam games (only games with empty launch options).") % added)
     return 0
 
 
@@ -305,7 +331,8 @@ def revert():
     if not st["set"]:
         return 0
     if root and steam_running():
-        print("Steam이 실행 중입니다. Steam을 끈 뒤 다시 끄기를 눌러 주세요 (실행 중에 고치면 Steam이 덮어씁니다).")
+        print(T("Steam이 실행 중입니다. Steam을 끈 뒤 다시 끄기를 눌러 주세요 (실행 중에 고치면 Steam이 덮어씁니다).",
+                "Steam is running. Quit Steam, then turn this off again (Steam overwrites changes made while it runs)."))
         return 3
     left = {}
     for cfg, ids in st["set"].items():
@@ -318,7 +345,8 @@ def revert():
                 left[cfg] = ids
     st["set"] = left
     save_state(st)
-    print("자동 최적화를 끄고, 이 도구가 넣은 시작 옵션을 지웠습니다.")
+    print(T("자동 최적화를 끄고, 이 도구가 넣은 시작 옵션을 지웠습니다.",
+            "Turned off auto optimization and removed the launch options this tool added."))
     return 0 if not left else 1
 
 
@@ -342,8 +370,9 @@ def main(argv):
     if cmd == "status":
         st = load_state()
         n = sum(len(v) for v in st["set"].values())
-        print("자동 최적화: %s · 적용된 게임 %d개 · Steam %s" % (
-            "켜짐" if os.path.exists(MARK) else "꺼짐", n, "실행 중" if steam_running() else "꺼짐"))
+        print(T("자동 최적화: %s · 적용된 게임 %d개 · Steam %s", "Auto optimization: %s · %d games · Steam %s") % (
+            T("켜짐", "on") if os.path.exists(MARK) else T("꺼짐", "off"), n,
+            T("실행 중", "running") if steam_running() else T("꺼짐", "not running")))
         return 0
     print(__doc__ if __doc__ else "usage: delay-steam-launch on|off|status", file=sys.stderr)
     return 2

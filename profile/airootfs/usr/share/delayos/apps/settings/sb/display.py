@@ -111,7 +111,11 @@ def outputs():
             "scale": op.get("scale", 1.0),
             "rotation": ROT.get(op.get("rotation", 1), "normal"),
             "current": curmode, "modes": modes, "rates": rates,
-            "vrr": op.get("vrrPolicy", 0), "hdr": op.get("hdr", False),
+            # kscreen-doctor -j writes "vrrPolicy", "hdr" and "wcg" only for an output that has the capability
+            # (libkscreen ConfigSerializer): their presence is the capability
+            "vrr": op.get("vrrPolicy", 0), "vrrCapable": "vrrPolicy" in op,
+            "hdr": bool(op.get("hdr", False)), "hdrCapable": "hdr" in op,
+            "wcg": bool(op.get("wcg", False)), "wcgCapable": "wcg" in op,
             "type": op.get("type", ""),
         })
     return {"outputs": res}
@@ -217,6 +221,24 @@ def set_rotation(name, rot):
 def set_vrr(name, policy):
     rc, _ = sh(["kscreen-doctor", "output.%s.vrrpolicy.%s" % (name, policy)], 15)
     return {"ok": rc == 0}
+
+
+def _onoff(name, key, on):
+    """HDR / wide colour gamut (kscreen-doctor output.<name>.hdr|wcg.enable|disable); only for an output that reports
+    the capability (the page shows the switch only then). Off by default: KWin gives a new output HDR off (generateConfig)."""
+    op = _out(_json(), name)
+    if not op or key not in op:
+        return {"ok": False, "error": "unsupported"}
+    rc, _ = sh(["kscreen-doctor", "output.%s.%s.%s" % (name, key, "enable" if on else "disable")], 15)
+    return {"ok": rc == 0}
+
+
+def set_hdr(name, on):
+    return _onoff(name, "hdr", on)
+
+
+def set_wcg(name, on):
+    return _onoff(name, "wcg", on)
 
 
 def nightlight():

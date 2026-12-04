@@ -1,0 +1,208 @@
+#!/usr/bin/python3 -IS
+"""DelayOS display defaults (round 17, docs/latency.md "Display defaults"): every monitor runs at its native size
+with the highest refresh rate it offers, and variable refresh rate (VRR) is "Automatic" (KWin turns it on for
+full-screen games only). KWin itself picks the native size at the fastest refresh rate for a monitor it has never
+seen, but gives it VRR "Never" (outputconfigurationstore.cpp, generateConfig), and keeps a slower mode that some
+earlier configuration or tool had set.
+
+Run by delay-display-defaults.service (user unit), which is started
+  - at login (/etc/xdg/autostart/org.delayos.DisplayDefaults.desktop), and
+  - when the list of displays changes (KWin script delayos_displaydefaults: workspace.screensChanged).
+No daemon, no timer: one kscreen-doctor -j and at most one kscreen-doctor change per display per run.
+
+Never overrides the person: per display (EDID hash, else connector name) it remembers what it set in
+$XDG_STATE_HOME/delayos/display-defaults.json. When the display's mode (or VRR policy) differs from that later,
+somebody changed it (Settings > Display, the KDE module, kscreen-doctor): that setting of that display is left
+alone from then on. A display seen for the first time that is not at its native size counts as set by hand too. On an account that
+already had its displays set up before this tool existed (an update: kwinoutputconfig.json older than 10 minutes
+at the first run), the current mode and VRR policy are only remembered, never changed.
+Not in a virtual machine (delay-vm-autofit follows the host window there).
+
+  delay-display-defaults            apply
+  delay-display-defaults --dry-run  print what it would do (also in a VM), change nothing
+"""
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import time
+
+DRM = "/sys/class/drm"
+STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"),
+                     "delayos", "display-defaults.json")
+VRR_AUTOMATIC = 2   # libkscreen Output::VrrPolicy: Never 0, Always 1, Automatic 2
+
+
+def kd(*args):
+    try:
+        r = subprocess.run(["kscreen-doctor"] + list(args), capture_output=True, text=True, timeout=15)
+        return r.returncode, r.stdout
+    except Exception:
+        return 1, ""
+
+
+def kd_json():
+    rc, o = kd("-j")
+    try:
+        return json.loads(o) if rc == 0 else None
+    except Exception:
+        return None
+
+
+def edid_key(name):
+    """sha256 of the connector's EDID (the same monitor on another port keeps its record), else the name"""
+    try:
+        for d in os.listdir(DRM):
+            if d.startswith("card") and d.endswith("-" + name):
+                with open(os.path.join(DRM, d, "edid"), "rb") as f:
+                    b = f.read()
+                if b:
+                    return "edid:" + hashlib.sha256(b).hexdigest()[:24]
+    except Exception:
+        pass
+    return "name:" + name
+
+
+def size(m):
+    return m["size"]["width"], m["size"]["height"]
+
+
+def sig(m):
+    """a mode as 'WxH@mHz': KWin's mode ids are not stable over restarts"""
+    w, h = size(m)
+    return "%dx%d@%d" % (w, h, int(round(float(m.get("refreshRate", 0)) * 1000)))
+
+
+def native(op):
+    """the largest preferred mode's size (KWin's own choice of the native size), else the largest size"""
+    modes = op.get("modes", [])
+    pref = {str(i) for i in (op.get("preferredModes") or [])}
+    cand = [m for m in modes if str(m["id"]) in pref] or modes
+    if not cand:
+        return None
+    return size(max(cand, key=lambda m: (size(m)[0] * size(m)[1], m.get("refreshRate", 0))))
+
+
+def load():
+    try:
+        with open(STATE) as f:
+            st = json.load(f)
+        return st if isinstance(st, dict) else {}
+    except Exception:
+        return {}
+
+
+def save(st):
+    try:
+        os.makedirs(os.path.dirname(STATE), exist_ok=True)
+        tmp = STATE + ".new"
+        with open(tmp, "w") as f:
+            json.dump(st, f, indent=1, sort_keys=True)
+        os.replace(tmp, STATE)
+    except Exception:
+        pass
+
+
+def plan(op, rec):
+    """the kscreen-doctor arguments for one display and the record to keep when they succeed"""
+    name = op["name"]
+    modes = op.get("modes", [])
+    cur = next((m for m in modes if str(m["id"]) == str(op.get("currentModeId"))), None)
+    sigs = {sig(m) for m in modes}
+    todo = []   # (argument, record key, record value)
+    # ---- mode ----
+    if not rec.get("mode_user") and cur is not None:
+        if rec.get("mode") and rec["mode"] in sigs and rec["mode"] != sig(cur):
+            rec["mode_user"] = True      # changed since DelayOS set it: the person's choice, for good
+        elif rec.get("mode") != sig(cur) or not rec.get("mode"):
+            # first sight, or the remembered mode is gone (another cable or dock offers other modes)
+            nat = native(op)
+            if nat is None or name.startswith(("VGA", "DVI-A")):
+                pass                     # analogue outputs: KWin does not trust their mode list either
+            elif size(cur) != nat:
+                rec["mode_user"] = True  # a size somebody chose (KWin itself would be on the native size)
+            else:
+                best = max((m for m in modes if size(m) == nat), key=lambda m: m.get("refreshRate", 0))
+                if best.get("refreshRate", 0) > cur.get("refreshRate", 0) + 0.5:
+                    todo.append(("output.%s.mode.%s" % (name, best["id"]), "mode", sig(best)))
+                else:
+                    rec["mode"] = sig(cur)
+    # ---- VRR: only on a display that can do it (kscreen-doctor -j has "vrrPolicy" only then) ----
+    if "vrrPolicy" in op and not rec.get("vrr_user"):
+        v = op.get("vrrPolicy")
+        if "vrr" in rec:
+            if rec["vrr"] != v:
+                rec["vrr_user"] = True
+        elif v == 0:
+            todo.append(("output.%s.vrrpolicy.automatic" % name, "vrr", VRR_AUTOMATIC))
+        else:
+            rec["vrr"] = v               # already Automatic or Always: keep it, remember it
+    return todo
+
+
+def main():
+    dry = "--dry-run" in sys.argv[1:]
+    if not dry and subprocess.run(["systemd-detect-virt", "-q"]).returncode == 0:
+        return 0
+    # started by systemd at login: the session's Wayland socket may not be in the user manager's environment yet
+    if not os.environ.get("WAYLAND_DISPLAY"):
+        rt = os.environ.get("XDG_RUNTIME_DIR", "/run/user/%d" % os.getuid())
+        socks = sorted(n for n in (os.listdir(rt) if os.path.isdir(rt) else []) if n.startswith("wayland-") and not n.endswith(".lock"))
+        if not socks:
+            return 0
+        os.environ["WAYLAND_DISPLAY"] = socks[0]
+    os.environ.setdefault("XDG_SESSION_TYPE", "wayland")
+    # a hotplug: KWin needs a moment to read the new display's modes
+    data = None
+    for _ in range(5):
+        data = kd_json()
+        if data and data.get("outputs"):
+            break
+        time.sleep(0.5)
+    # an account that already had its displays set up before this tool came (an update, not a new user):
+    # what it has now is what the person has, so it is only remembered, nothing is changed on this first run
+    adopt = False
+    if not os.path.exists(STATE):
+        kc = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "kwinoutputconfig.json")
+        try:
+            adopt = time.time() - os.path.getmtime(kc) > 600
+        except OSError:
+            adopt = False
+    st = load()
+    changed = False
+    for op in (data or {}).get("outputs", []):
+        if not op.get("name") or not op.get("connected", True) or not op.get("enabled", True):
+            continue
+        key = edid_key(op["name"])
+        rec = dict(st.get(key) or {})
+        before = dict(rec)
+        if adopt:
+            cur = next((m for m in op.get("modes", []) if str(m["id"]) == str(op.get("currentModeId"))), None)
+            if cur is not None:
+                rec["mode"] = sig(cur)
+            if "vrrPolicy" in op:
+                rec["vrr"] = op.get("vrrPolicy")
+            todo = []
+        else:
+            todo = plan(op, rec)
+        for arg, k, v in todo:
+            if dry:
+                print("would run: kscreen-doctor %s" % arg)
+                continue
+            rc, _ = kd(arg)
+            if rc == 0:
+                rec[k] = v
+        if dry:
+            print("%s (%s): %s" % (op["name"], key, json.dumps(rec, sort_keys=True)))
+        elif rec != before:
+            rec["name"] = op["name"]
+            st[key] = rec
+            changed = True
+    if changed and not dry:
+        save(st)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

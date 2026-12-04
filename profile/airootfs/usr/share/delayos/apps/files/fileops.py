@@ -1,10 +1,16 @@
-"""File operations for 파일 탐색기: copy / move / trash (freedesktop Trash spec) / restore / delete / zip / extract."""
+"""File operations for 파일 탐색기: unique names / trash (freedesktop Trash spec) / restore / delete / zip / extract."""
 import datetime
 import os
 import shutil
 import stat
 import urllib.parse
 import zipfile
+
+try:
+    from i18n import tr            # apps/common, put on sys.path by main.py
+except ImportError:
+    def tr(text):
+        return text
 
 HOME = os.path.expanduser("~")
 TRASH = os.path.join(os.environ.get("XDG_DATA_HOME", os.path.join(HOME, ".local/share")), "Trash")
@@ -32,43 +38,10 @@ def copy_name(dirpath, name):
     base, ext = os.path.splitext(name)
     if base.endswith(".tar"):
         base, ext = base[:-4], ".tar" + ext
-    return unique_name(dirpath, "%s - 복사본%s" % (base, ext))
+    return unique_name(dirpath, tr("%s - 복사본%s") % (base, ext))
 
 
-def copy_into(src, dstdir, progress=None):
-    name = unique_name(dstdir, os.path.basename(src.rstrip("/")))
-    dst = os.path.join(dstdir, name)
-    if os.path.isdir(src) and not os.path.islink(src):
-        if os.path.abspath(dstdir).startswith(os.path.abspath(src) + os.sep) or os.path.abspath(dstdir) == os.path.abspath(src):
-            raise OSError("폴더를 자기 자신 안으로 복사할 수 없어요")
-        shutil.copytree(src, dst, symlinks=True, copy_function=_copy_fn(progress))
-    else:
-        shutil.copy2(src, dst, follow_symlinks=False)
-        if progress:
-            progress(os.path.getsize(dst) if not os.path.islink(dst) else 0)
-    return dst
-
-
-def _copy_fn(progress):
-    def fn(s, d, **kw):
-        shutil.copy2(s, d, **kw)
-        if progress:
-            try:
-                progress(os.path.getsize(d))
-            except OSError:
-                pass
-    return fn
-
-
-def move_into(src, dstdir):
-    if os.path.dirname(os.path.abspath(src)) == os.path.abspath(dstdir):
-        return src
-    if os.path.isdir(src) and (os.path.abspath(dstdir) + os.sep).startswith(os.path.abspath(src) + os.sep):
-        raise OSError("폴더를 자기 자신 안으로 옮길 수 없어요")
-    name = unique_name(dstdir, os.path.basename(src.rstrip("/")))
-    dst = os.path.join(dstdir, name)
-    shutil.move(src, dst)
-    return dst
+# (copy / move with progress, conflicts and undo: transfer.py)
 
 
 def trash(path):
@@ -142,7 +115,7 @@ def restore(tname):
             if line.startswith("Path="):
                 orig = urllib.parse.unquote(line[5:].strip())
     if not orig:
-        raise OSError("원래 위치를 알 수 없어요")
+        raise OSError(tr("원래 위치를 알 수 없어요"))
     d = os.path.dirname(orig)
     os.makedirs(d, exist_ok=True)
     dst = os.path.join(d, unique_name(d, os.path.basename(orig)))
@@ -192,7 +165,7 @@ def zip_paths(paths, dstdir):
     if len(paths) == 1:
         base = os.path.splitext(os.path.basename(paths[0].rstrip("/")))[0] if not os.path.isdir(paths[0]) else os.path.basename(paths[0].rstrip("/"))
     else:
-        base = "압축"
+        base = tr("압축")
     name = unique_name(dstdir, base + ".zip")
     out = os.path.join(dstdir, name)
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:

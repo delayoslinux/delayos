@@ -3,6 +3,7 @@ import os
 import pwd
 import grp
 from syskit import sh, out
+from i18n import tr
 
 AVATAR_PX = 256                      # what is written: a square PNG of this size (SDDM and the lock screen show 128 at 2x)
 AVATAR_MAX_FILE = 64 * 1024 * 1024   # larger files are not read at all
@@ -29,7 +30,7 @@ def me():
             break
     others = [p.pw_name for p in pwd.getpwall() if 1000 <= p.pw_uid < 60000 and p.pw_name != u.pw_name]
     return {"user": u.pw_name, "name": full, "admin": admin, "avatar": avatar, "avatarRev": rev,
-            "kind": "로컬 계정 · " + ("관리자" if admin else "표준 사용자"),
+            "kind": tr("로컬 계정 · ") + (tr("관리자") if admin else tr("표준 사용자")),
             "others": others, "home": u.pw_dir, "shell": os.path.basename(u.pw_shell)}
 
 

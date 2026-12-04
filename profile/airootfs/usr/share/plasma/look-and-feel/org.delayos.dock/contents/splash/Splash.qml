@@ -1,12 +1,12 @@
 // DelayOS login splash (KSplash): the Plymouth boot splash continued while Plasma starts.
-// Same picture as /usr/share/plymouth/themes/delayos/delayos.script: #0B0B10 + blue glow, logo
+// Same picture as /usr/share/plymouth/themes/delayos/delayos.script: #0C0C0E + blue glow, logo
 // 132 px (at 1080p) centred at 45 % height, 3-dot pulse 56 px below. KWin's login effect fades
 // from this window to the desktop.
 import QtQuick
 
 Rectangle {
     id: root
-    color: "#0B0B10"
+    color: "#0C0C0E"
 
     property int stage    // set by ksplashqml (1..6); not shown, the dots just keep pulsing
 

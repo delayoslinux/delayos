@@ -69,12 +69,12 @@ PopupWindow {
             id: col
             y: 6
             width: parent.width
-            MenuItem { text: "잠금"; glyph: "lock"; visible: sm.canLock; onTriggered: menu.run("lock") }
-            MenuItem { text: "로그아웃"; glyph: "log-out"; visible: sm.canLogout; onTriggered: menu.run("logout") }
+            MenuItem { text: Tr.t("잠금"); glyph: "lock"; visible: sm.canLock; onTriggered: menu.run("lock") }
+            MenuItem { text: Tr.t("로그아웃"); glyph: "log-out"; visible: sm.canLogout; onTriggered: menu.run("logout") }
             MenuItem { separator: true; visible: (sm.canLock || sm.canLogout) && (sm.canSuspend || sm.canReboot || sm.canShutdown) }
-            MenuItem { text: "절전"; glyph: "moon"; visible: sm.canSuspend; onTriggered: menu.run("sleep") }
-            MenuItem { text: "다시 시작"; glyph: "rotate-cw"; visible: sm.canReboot; onTriggered: menu.run("reboot") }
-            MenuItem { text: "시스템 종료"; glyph: "power"; visible: sm.canShutdown; onTriggered: menu.run("shutdown") }
+            MenuItem { text: Tr.t("절전 모드"); glyph: "moon"; visible: sm.canSuspend; onTriggered: menu.run("sleep") }
+            MenuItem { text: Tr.t("다시 시작"); glyph: "rotate-cw"; visible: sm.canReboot; onTriggered: menu.run("reboot") }
+            MenuItem { text: Tr.t("시스템 종료"); glyph: "power"; visible: sm.canShutdown; onTriggered: menu.run("shutdown") }
         }
     }
 }

@@ -28,14 +28,14 @@ SPage {
         })
     }
 
-    SHeader { text: "출력" }
+    SHeader { text: qsTr("출력") }
     SRow {
-        key: "s-out"; icon: "g:speaker"; title: "소리를 재생할 장치 선택"; subtitle: pg.d.sinks.length ? "" : "출력 장치를 찾지 못했습니다"
+        key: "s-out"; icon: "g:speaker"; title: qsTr("소리를 재생할 장치 선택"); subtitle: pg.d.sinks.length ? "" : qsTr("출력 장치를 찾지 못했습니다")
         SDropdown { implicitWidth: 240; model: pg.d.sinks.map(function(s) { return s.desc }); currentIndex: pg.idx(pg.d.sinks)
             onActivated: (i) => win.call("sb.sound.set_default", ["sink", pg.d.sinks[i].name], pg.load) }
     }
     SRow {
-        icon: pg.sink && pg.sink.mute ? "audio-volume-muted" : "audio-volume-high"; title: "볼륨"
+        icon: pg.sink && pg.sink.mute ? "audio-volume-muted" : "audio-volume-high"; title: qsTr("볼륨")
         enabled: !!pg.sink
         Row { spacing: 14
             SText { text: pg.sink ? Math.round(volSlider.shown * 100) : ""; anchors.verticalCenter: parent.verticalCenter; width: 26; horizontalAlignment: Text.AlignRight }
@@ -43,21 +43,21 @@ SPage {
         }
     }
     SRow {
-        icon: "audio-volume-muted"; title: "음소거"; enabled: !!pg.sink
+        icon: "audio-volume-muted"; title: qsTr("음소거"); enabled: !!pg.sink
         SToggle { checked: pg.sink ? pg.sink.mute : false; onToggled: (on) => win.call("sb.sound.set_mute", ["sink", pg.sink.name, on], pg.load) }
     }
 
-    SHeader { text: "입력" }
+    SHeader { text: qsTr("입력") }
     SRow {
-        key: "s-in"; icon: "audio-input-microphone"; title: "말하거나 녹음할 장치 선택"; subtitle: pg.d.sources.length ? "" : "마이크를 찾지 못했습니다"
+        key: "s-in"; icon: "audio-input-microphone"; title: qsTr("말하거나 녹음할 장치 선택"); subtitle: pg.d.sources.length ? "" : qsTr("마이크를 찾지 못했습니다")
         SDropdown { implicitWidth: 240; model: pg.d.sources.map(function(s) { return s.desc }); currentIndex: pg.idx(pg.d.sources)
             onActivated: (i) => win.call("sb.sound.set_default", ["source", pg.d.sources[i].name], pg.load) }
     }
     SRow {
-        icon: "audio-input-microphone"; title: "입력 볼륨"; enabled: !!pg.src
+        icon: "audio-input-microphone"; title: qsTr("입력 볼륨"); enabled: !!pg.src
         SSlider { value: pg.src ? pg.src.volume : 0; onMoved: (v) => pg.setVol("source", pg.src.name, v); onCommitted: (v) => pg.setVol("source", pg.src.name, v) }
     }
 
-    SHeader { text: "고급" }
-    SRow { icon: "g:speaker"; title: "추가 소리 설정"; subtitle: "장치 프로필, 앱별 볼륨, 시스템 소리"; chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_pulseaudio"]) }
+    SHeader { text: qsTr("고급") }
+    SRow { icon: "g:speaker"; title: qsTr("추가 소리 설정"); subtitle: qsTr("장치 프로필, 앱별 볼륨, 시스템 소리"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_pulseaudio"]) }
 }

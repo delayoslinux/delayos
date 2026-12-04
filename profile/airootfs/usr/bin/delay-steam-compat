@@ -1,4 +1,4 @@
-#!/usr/bin/python3
+#!/usr/bin/python3 -IS
 # DelayOS: make the best installed Proton the default Steam Play compatibility tool.
 #
 #   delay-steam-compat            set the default when the user has none yet (run at login, cheap)
@@ -29,6 +29,29 @@ TOOL_DIRS = ["/usr/share/steam/compatibilitytools.d", os.path.join(STEAM, "compa
 # proton-delayos: DelayOS's own build (packages/proton-delayos), when it is installed
 PREFER = ["proton-delayos", "proton-cachyos-slr", "proton-cachyos"]   # then any other proton-cachyos* (native build)
 PATH = ["InstallConfigStore", "Software", "Valve", "Steam"]
+
+
+def _ko():
+    # UI language (English is the default): the first set, non C/POSIX one of these; else LANG= of /etc/locale.conf
+    for k in ("DELAYOS_LANG", "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"):
+        v = os.environ.get(k, "")
+        if v and v not in ("C", "POSIX") and not v.startswith("C."):
+            return v.startswith("ko")
+    try:
+        with open("/etc/locale.conf", encoding="utf-8") as f:
+            for line in f:
+                if line.startswith("LANG="):
+                    return line[5:].strip().strip('"').startswith("ko")
+    except OSError:
+        pass
+    return False
+
+
+KO = _ko()
+
+
+def T(ko, en):
+    return ko if KO else en
 
 
 def tool_names():
@@ -241,7 +264,7 @@ def main(argv):
     if "--status" in argv:
         print("available: %s" % (", ".join(sorted(tool_names())) or "-"))
         print("preferred: %s" % (tool or "-"))
-        print("steam default: %s" % (current() or "(Steam 기본값)"))
+        print("steam default: %s" % (current() or T("(Steam 기본값)", "(Steam default)")))
         return 0
     if not tool:
         return 0                       # nothing better than Valve's Proton installed (yet): try again next login
@@ -272,7 +295,7 @@ def main(argv):
         os.replace(tmp, CONFIG)
     except OSError:
         return 1
-    print("Steam Play 기본 호환 도구: %s" % tool)
+    print(T("Steam Play 기본 호환 도구: %s", "Steam Play default compatibility tool: %s") % tool)
     return 0
 
 

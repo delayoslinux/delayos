@@ -202,11 +202,7 @@ if [[ -w $S/kernel/mm/lru_gen/min_ttl_ms ]]; then
   if (( RAM_MB >= 1536 )); then echo 1000; else echo 0; fi > "$S/kernel/mm/lru_gen/min_ttl_ms" 2>/dev/null
 fi
 
-# sched-ext: on potato the kernel's own BORE scheduler (no BPF scheduler next to 2 cores' worth of
-# work); scx_loader then starts nothing (docs/hw-tier.md: measured)
-if [[ $TIER == potato ]]; then
-  put_file /run/delay/scx-off "1"
-else
-  rm -f /run/delay/scx-off
-fi
+# sched-ext: off on every tier since round 17 (BORE is the default; scx_loader only starts with
+# /var/lib/delay/scx-on, set in Settings). /run/delay/scx-off is gone; an old one is removed.
+rm -f /run/delay/scx-off
 exit 0

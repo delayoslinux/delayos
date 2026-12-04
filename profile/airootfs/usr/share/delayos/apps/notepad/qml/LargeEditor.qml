@@ -27,10 +27,10 @@ Item {
     property int selLength: 0              // for the status bar; follows the selection a moment later
     property bool regexNote: false         // the find bar is in regular-expression mode
     // shown in the status bar: what differs from the small editor
-    readonly property string note: "큰 파일 모드"
-        + (doc && doc.softRows ? " · 아주 긴 줄은 2,048자씩 나눠서 보여 줘요" : "")
-        + (regexNote ? " · 정규식 문법이 조금 다를 수 있어요" : "")
-        + (doc && doc.busy ? " · 처리하는 중이에요…" : "")
+    readonly property string note: qsTr("큰 파일 모드")
+        + (doc && doc.softRows ? qsTr(" · 아주 긴 줄은 2,048자씩 나눠서 보여 줘요") : "")
+        + (regexNote ? qsTr(" · 정규식 문법이 조금 다를 수 있어요") : "")
+        + (doc && doc.busy ? qsTr(" · 처리하는 중이에요…") : "")
     signal edited()
     signal zoomBy(real d)
     signal zoomReset()
@@ -557,13 +557,13 @@ Item {
 
     TMenu {
         id: ctx
-        TMenuItem { text: "실행 취소"; iconName: "undo"; shortcut: "Ctrl+Z"; enabled: root.area.canUndo; onTriggered: root.area.undo() }
+        TMenuItem { text: qsTr("실행 취소"); iconName: "undo"; shortcut: "Ctrl+Z"; enabled: root.area.canUndo; onTriggered: root.area.undo() }
         TMenuSeparator {}
-        TMenuItem { text: "잘라내기"; iconName: "scissors"; shortcut: "Ctrl+X"; enabled: !!root.doc && root.doc.hasSelection; onTriggered: root.area.cut() }
-        TMenuItem { text: "복사"; iconName: "copy"; shortcut: "Ctrl+C"; enabled: !!root.doc && root.doc.hasSelection; onTriggered: root.area.copy() }
-        TMenuItem { text: "붙여넣기"; iconName: "clipboard"; shortcut: "Ctrl+V"; onTriggered: root.area.paste() }
-        TMenuItem { text: "삭제"; iconName: "trash"; shortcut: "Del"; enabled: !!root.doc && root.doc.hasSelection; onTriggered: root.act(() => root.doc.removeSelection()) }
+        TMenuItem { text: qsTr("잘라내기"); iconName: "scissors"; shortcut: "Ctrl+X"; enabled: !!root.doc && root.doc.hasSelection; onTriggered: root.area.cut() }
+        TMenuItem { text: qsTr("복사"); iconName: "copy"; shortcut: "Ctrl+C"; enabled: !!root.doc && root.doc.hasSelection; onTriggered: root.area.copy() }
+        TMenuItem { text: qsTr("붙여넣기"); iconName: "clipboard"; shortcut: "Ctrl+V"; onTriggered: root.area.paste() }
+        TMenuItem { text: qsTr("삭제"); iconName: "trash"; shortcut: "Del"; enabled: !!root.doc && root.doc.hasSelection; onTriggered: root.act(() => root.doc.removeSelection()) }
         TMenuSeparator {}
-        TMenuItem { text: "모두 선택"; shortcut: "Ctrl+A"; onTriggered: root.area.selectAll() }
+        TMenuItem { text: qsTr("모두 선택"); shortcut: "Ctrl+A"; onTriggered: root.area.selectAll() }
     }
 }

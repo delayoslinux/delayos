@@ -125,13 +125,13 @@ Window {
                 visible: chip.c.type === "aim"
                 anchors.centerIn: parent
                 SIcon { anchors.horizontalCenter: parent.horizontalCenter; name: "crosshairs"; size: 14; tint: "white" }
-                SText { text: "마우스 조준"; color: "white"; font.pixelSize: 11 }
+                SText { text: qsTr("마우스 조준"); color: "white"; font.pixelSize: 11 }
             }
             // key chip (42 px circle, pill for long labels)
             Rectangle {
                 visible: !chip.ring
                 readonly property string key: chip.c.key || ""
-                readonly property string label: key === "" ? "?" : key === "Right click" ? "오른쪽 클릭" : key === "Click" ? "클릭" : key
+                readonly property string label: key === "" ? "?" : key === "Right click" ? qsTr("오른쪽 클릭") : key === "Click" ? qsTr("클릭") : key
                 readonly property bool pill: label.length > 2
                 x: -width / 2; y: -height / 2
                 width: pill ? lbl.implicitWidth + 22 : 42; height: pill ? 32 : 42; radius: height / 2
@@ -168,11 +168,11 @@ Window {
             id: tb
             anchors.centerIn: parent
             spacing: 4
-            SText { text: "게임 컨트롤"; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter; rightPadding: 10 }
+            SText { text: qsTr("게임 컨트롤"); font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter; rightPadding: 10 }
             Rectangle { width: 1; height: 20; color: Theme.rim; anchors.verticalCenter: parent.verticalCenter }
             Repeater {
-                model: [["tap", "g:cursor", "탭"], ["joystick", "g:gamepad", "조이스틱"], ["aim", "crosshairs", "마우스 조준"],
-                        ["repeat", "view-refresh", "반복"], ["swipe", "g:swap", "스와이프"], ["remove", "edit-delete", "제거"]]
+                model: [["tap", "g:cursor", qsTr("탭")], ["joystick", "g:gamepad", qsTr("조이스틱")], ["aim", "crosshairs", qsTr("마우스 조준")],
+                        ["repeat", "view-refresh", qsTr("반복")], ["swipe", "g:swap", qsTr("스와이프")], ["remove", "edit-delete", qsTr("제거")]]
                 Rectangle {
                     height: 29; width: tr.implicitWidth + 20; radius: 7
                     anchors.verticalCenter: parent.verticalCenter
@@ -184,8 +184,8 @@ Window {
                 }
             }
             Rectangle { width: 1; height: 20; color: Theme.rim; anchors.verticalCenter: parent.verticalCenter }
-            SButton { text: "취소"; anchors.verticalCenter: parent.verticalCenter; color: Qt.rgba(0,0,0,0.5); onClicked: ov.cancel() }
-            SButton { text: "저장"; kind: "accent"; anchors.verticalCenter: parent.verticalCenter; onClicked: ov.save() }
+            SButton { text: qsTr("취소"); anchors.verticalCenter: parent.verticalCenter; color: Qt.rgba(0,0,0,0.5); onClicked: ov.cancel() }
+            SButton { text: qsTr("저장"); kind: "accent"; anchors.verticalCenter: parent.verticalCenter; onClicked: ov.save() }
         }
     }
     // bottom hint
@@ -196,8 +196,8 @@ Window {
         width: hint.implicitWidth + 32; height: 33; radius: 16.5
         color: Theme.glassDark; border.width: 1; border.color: Theme.rim
         SText { id: hint; anchors.centerIn: parent; font.pixelSize: 13
-            text: ov.pending >= 0 ? "키를 누르거나 마우스 버튼을 클릭하거나 휠을 돌리세요. Esc를 누르면 취소됩니다."
-                : ov.tool === "remove" ? "지울 버튼을 클릭하세요." : "게임에서 버튼을 둘 곳을 클릭하세요." }
+            text: ov.pending >= 0 ? qsTr("키를 누르거나 마우스 버튼을 클릭하거나 휠을 돌리세요. Esc를 누르면 취소됩니다.")
+                : ov.tool === "remove" ? qsTr("지울 버튼을 클릭하세요.") : qsTr("게임에서 버튼을 둘 곳을 클릭하세요.") }
     }
 
     // OSD toast 528x33 top centre under the top bar
@@ -211,7 +211,7 @@ Window {
         function show() { ta.restart() }
         Row { anchors.centerIn: parent; spacing: 8
             SIcon { name: "g:gamepad"; size: 16; tint: Theme.text1; anchors.verticalCenter: parent.verticalCenter }
-            SText { id: tt; text: "게임 컨트롤 켜짐. Alt는 마우스를 풀고, F12는 끄고, Win+Shift+G는 편집합니다."; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter } }
+            SText { id: tt; text: qsTr("게임 컨트롤 켜짐. Alt는 마우스를 풀고, F12는 끄고, Win+Shift+G는 편집합니다."); font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter } }
         SequentialAnimation {
             id: ta
             NumberAnimation { target: toast; property: "opacity"; from: 0; to: 1; duration: Theme.ms(220); easing.type: Easing.OutBack }

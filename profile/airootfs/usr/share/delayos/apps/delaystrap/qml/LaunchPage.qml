@@ -68,7 +68,7 @@ Page {
         SToggle { checked: pg.o.close !== "0"; onToggled: function(on) { pg.setOpt("close", on) } } }
 
     SHeader { text: qsTr("리소스 제어") }
-    SRow { icon: "g:gamepad"; title: qsTr("게이밍 모드"); subtitle: qsTr("Sober의 GameMode가 켜져 있으면 게임 동안 DelayOS 게이밍 모드(성능 전원, 게임 스케줄러, X3D V-Cache 코어 우선, 우선순위 상승)가 적용됩니다.")
+    SRow { icon: "g:gamepad"; title: qsTr("게임 모드"); subtitle: qsTr("Sober의 GameMode가 켜져 있으면 게임 동안 DelayOS 게임 모드(성능 전원, 게임 스케줄러, X3D V-Cache 코어 우선, 우선순위 상승)가 적용됩니다.")
         SButton { text: qsTr("GameMode 설정"); onClicked: app.go("sober") } }
     SRow { icon: "g:hdd"; title: qsTr("CPU 코어 제한"); subtitle: qsTr("비우면 자동(GameMode가 X3D/P-코어를 고릅니다). 예: 0-7 (CPU ") + pg.hw.cpus + qsTr("개)")
         SField { id: cpusField; implicitWidth: 120; search: false; text: pg.o.cpus || ""; placeholder: qsTr("자동")

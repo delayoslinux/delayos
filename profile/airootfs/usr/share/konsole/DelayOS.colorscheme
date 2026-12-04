@@ -1,7 +1,7 @@
 [General]
 Description=DelayOS
-Opacity=1
-Blur=false
+Opacity=0.9
+Blur=true
 Wallpaper=
 Anchor=0.5,0.5
 ColorRandomization=false

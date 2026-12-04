@@ -4,7 +4,16 @@
 # ~/.config/delayosrc first: [Welcome] Done=true there is the answer Python would give (the user's file is
 # the first one of KConfig's cascade), so Python starts only on the first logins, or when the answer is not
 # in that file (system default, live medium: the Python side decides as before).
-[[ -e /run/archiso ]] && exec /usr/bin/delay-welcome --autostart
+# Live medium: the "Install DelayOS / Try it first" window (delay-welcome --live), once per start of the medium
+# (the live home is in memory), not during an automatic installation (delay.autoinstall=1 has its own screen).
+if [[ -e /run/archiso ]]; then
+  read -r cmdline < /proc/cmdline
+  [[ " $cmdline " == *" delay.autoinstall=1 "* ]] && exit 0
+  stamp=${XDG_CACHE_HOME:-$HOME/.cache}/delayos-live-welcome
+  [[ -e $stamp ]] && exit 0
+  mkdir -p "${stamp%/*}" && : > "$stamp"
+  exec /usr/bin/delay-welcome --live
+fi
 f=${XDG_CONFIG_HOME:-$HOME/.config}/delayosrc
 if [[ -r $f ]]; then
   inside=

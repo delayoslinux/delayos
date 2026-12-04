@@ -17,10 +17,17 @@ PopupWindow {
     readonly property bool searching: search.input.displayText.trim().length > 0
     readonly property int side: 23     // (640 - 594) / 2
 
+    // 모든 앱 (Windows 11 style list in this popup instead of 고정됨/추천); Start always opens on 고정됨
+    property bool allApps: false
+    property bool allAppsBuilt: false   // the list's Loader: made the first time 모든 앱 is opened, then kept
+    property var applet: null           // the PlasmoidItem (main.qml), for the list's RootModel
+
     onAboutToShow: {
         search.clear()
         results.currentIndex = 0
         grid.cur = 0
+        allApps = false
+        if (allList.item) allList.item.reset()
     }
     // 추천 is read again when Start has closed, not when it opens: the refresh is a query of the activity
     // database and a rebuild of the grid on this (the GUI) thread, and it sat in front of every open's first
@@ -28,15 +35,39 @@ PopupWindow {
     onClosed: recent.refresh()
     onShownChanged: if (shown) search.focusInput()
 
-    // 고정됨/추천 <-> results: the pane that comes is drawn in the frame of the key and settles from 50 %
-    // opacity and 6 px lower (opacity + translation); the pane that goes is hidden at once
-    onSearchingChanged: {
+    // 고정됨/추천 <-> 모든 앱 <-> results: the pane that comes is drawn in the frame of the key and settles from
+    // 50 % opacity and 6 px lower (opacity + translation); the pane that goes is hidden at once
+    onSearchingChanged: swapPane()
+    onAllAppsChanged: swapPane()
+    function swapPane() {
         paneIn.stop()
-        home.opacity = 1; resultsPane.opacity = 1; homeShift.y = 0; resShift.y = 0
+        home.opacity = 1; resultsPane.opacity = 1; allPane.opacity = 1; homeShift.y = 0; resShift.y = 0; allShift.y = 0
         if (!shown || Theme.motion <= 0) return
-        paneIn.pane = searching ? resultsPane : home
-        paneIn.tr = searching ? resShift : homeShift
+        paneIn.pane = searching ? resultsPane : allApps ? allPane : home
+        paneIn.tr = searching ? resShift : allApps ? allShift : homeShift
         paneIn.start()
+    }
+    // 모든 앱: the list is built here the first time (not when Start opens), later only checked for changes
+    function showAllApps(withKeys) {
+        if (allAppsBuilt && allList.item) allList.item.refresh()
+        allAppsBuilt = true                 // Loader active: builds and fills the list once
+        allApps = true
+        if (withKeys && allList.item) allList.item.enter()
+        else search.focusInput()
+    }
+    function showHome() {
+        allApps = false
+        search.focusInput()
+    }
+    function focusSearch() { search.focusInput() }
+    // Tab / Shift+Tab out of the 모든 앱 list: on to the power button, back to 뒤로
+    function tabOut(forward) {
+        if (forward) powerMouse.forceActiveFocus(Qt.TabFocusReason)
+        else backMouse.forceActiveFocus(Qt.BacktabFocusReason)
+    }
+    function enterAllList() {
+        if (allList.item) allList.item.enter()
+        else search.focusInput()
     }
     ParallelAnimation {
         id: paneIn
@@ -117,7 +148,13 @@ PopupWindow {
         id: scope
         anchors.fill: parent
         focus: true
-        Keys.onEscapePressed: panel.close()
+        // in 모든 앱: Esc first closes the letter grid, then goes back to 고정됨; then it closes Start
+        Keys.onEscapePressed: {
+            if (panel.allApps && !panel.searching) {
+                if (!(allList.item && allList.item.closeJump()))
+                    panel.showHome()
+            } else panel.close()
+        }
 
         SearchField {
             id: search
@@ -125,15 +162,16 @@ PopupWindow {
             y: 16
             width: 594
             height: 43
-            placeholder: "앱, 파일, 웹 검색"
+            placeholder: Tr.t("앱, 파일, 웹 검색")
             focus: true
             onTextChanged: results.currentIndex = 0
             onAccepted: if (panel.searching) sm.activate(results.currentIndex)
             // searching: ↓ ↑ Tab move the result selection. On the home pane ↓ goes into 고정됨 and Tab to 모든 앱
             // (then 고정됨, the power button and back here), so Start can be used without the mouse
-            input.Keys.onDownPressed: panel.searching ? results.move(1) : grid.enter(0)
+            // (in 모든 앱 ↓ goes into the list and Tab to 뒤로)
+            input.Keys.onDownPressed: panel.searching ? results.move(1) : panel.allApps ? panel.enterAllList() : grid.enter(0)
             input.Keys.onUpPressed: if (panel.searching) results.move(-1)
-            input.Keys.onTabPressed: panel.searching ? results.move(1) : chipMouse.forceActiveFocus(Qt.TabFocusReason)
+            input.Keys.onTabPressed: panel.searching ? results.move(1) : (panel.allApps ? backMouse : chipMouse).forceActiveFocus(Qt.TabFocusReason)
             input.Keys.onBacktabPressed: if (!panel.searching) powerMouse.forceActiveFocus(Qt.BacktabFocusReason)
         }
 
@@ -141,13 +179,13 @@ PopupWindow {
         Item {
             id: home
             anchors.fill: parent
-            visible: !panel.searching
+            visible: !panel.searching && !panel.allApps
             transform: Translate { id: homeShift }
 
             Text {
                 x: panel.side + 5
                 y: 100 - height / 2
-                text: "고정됨"
+                text: Tr.t("고정됨")
                 font.family: Theme.font
                 font.pixelSize: 13
                 font.weight: Font.DemiBold
@@ -166,7 +204,7 @@ PopupWindow {
                     anchors.centerIn: parent
                     spacing: 4
                     Text {
-                        text: "모든 앱"
+                        text: Tr.t("모든 앱")
                         font.family: Theme.font
                         font.pixelSize: 12
                         font.weight: Font.Medium
@@ -185,7 +223,9 @@ PopupWindow {
                     KeyNavigation.down: grid
                     KeyNavigation.up: search.input
                     Keys.onPressed: (e) => { if (Theme.isActivate(e)) { if (!e.isAutoRepeat) clicked(null); e.accepted = true } else panel.typeAhead(e) }
-                    onClicked: { panel.close(); ShellBus.show("allapps") }
+                    // the 모든 앱 list in this popup (the full-screen org.delayos.allapps grid stays for its own
+                    // shortcut / `delay-shell show allapps`); from the keyboard the keys go into the list
+                    onClicked: (mouse) => panel.showAllApps(!mouse)
                 }
             }
 
@@ -286,7 +326,7 @@ PopupWindow {
             Text {
                 x: panel.side + 5
                 y: 367 - height / 2
-                text: "추천"
+                text: Tr.t("추천")
                 font.family: Theme.font
                 font.pixelSize: 13
                 font.weight: Font.DemiBold
@@ -296,7 +336,7 @@ PopupWindow {
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: 414 - height / 2
                 visible: recentGrid.count === 0
-                text: "파일을 열면 여기에 표시됩니다."
+                text: Tr.t("파일을 열면 여기에 표시됩니다.")
                 font.family: Theme.font
                 font.pixelSize: 12
                 color: Theme.text2
@@ -366,6 +406,75 @@ PopupWindow {
             }
         }
 
+        // ----------------------------------------------- 모든 앱: title, 뒤로, the alphabetical list
+        Item {
+            id: allPane
+            anchors.fill: parent
+            visible: !panel.searching && panel.allApps
+            transform: Translate { id: allShift }
+
+            Text {
+                x: panel.side + 5
+                y: 100 - height / 2
+                text: Tr.t("모든 앱")
+                font.family: Theme.font
+                font.pixelSize: 13
+                font.weight: Font.DemiBold
+                color: Theme.text1
+            }
+            // same chip as 모든 앱 on 고정됨, chevron in front
+            Rectangle {
+                id: backChip
+                x: panel.side + 594 - width
+                y: 87
+                width: backRow.implicitWidth + 22
+                height: 26
+                radius: 13
+                color: backMouse.containsMouse ? Qt.rgba(1, 1, 1, Theme.dark ? 0.18 : 0.9) : Qt.rgba(1, 1, 1, Theme.dark ? 0.12 : 0.6)
+                Row {
+                    id: backRow
+                    anchors.centerIn: parent
+                    spacing: 4
+                    Glyph { name: "chevron-left"; size: 12; anchors.verticalCenter: parent.verticalCenter }
+                    Text {
+                        text: Tr.t("뒤로")
+                        font.family: Theme.font
+                        font.pixelSize: 12
+                        font.weight: Font.Medium
+                        color: Theme.text1
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+                }
+                MouseArea {
+                    id: backMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    onActiveFocusChanged: Theme.focusRing(backChip, activeFocus)
+                    KeyNavigation.backtab: search.input
+                    KeyNavigation.up: search.input
+                    Keys.onPressed: (e) => {
+                        if (Theme.isActivate(e)) { if (!e.isAutoRepeat) clicked(null) }
+                        else if (e.key === Qt.Key_Tab || e.key === Qt.Key_Down) panel.enterAllList()
+                        else { panel.typeAhead(e); return }
+                        e.accepted = true
+                    }
+                    onClicked: panel.showHome()
+                }
+            }
+            // built the first time 모든 앱 is opened (Start opens without it), then kept for later opens
+            Loader {
+                id: allList
+                x: panel.side
+                y: 118
+                width: 594 + 6                  // the scroll bar sits in the right margin
+                height: Math.max(0, panel.panelHeight - 56 - 4 - y)
+                active: panel.allAppsBuilt
+                sourceComponent: Component {
+                    AllAppsList { host: panel; applet: panel.applet }
+                }
+            }
+        }
+
         // ----------------------------------------------- search results
         Item {
             id: resultsPane
@@ -376,7 +485,7 @@ PopupWindow {
             Text {
                 x: panel.side + 5
                 y: 100 - height / 2
-                text: "가장 일치하는 항목"
+                text: Tr.t("가장 일치하는 항목")
                 font.family: Theme.font
                 font.pixelSize: 13
                 font.weight: Font.DemiBold
@@ -455,7 +564,7 @@ PopupWindow {
                 width: 28
                 height: 28
                 radius: 14
-                color: "#5A606B"
+                color: "#5E5E66"
                 clip: true
                 Text {
                     anchors.centerIn: parent
@@ -506,7 +615,7 @@ PopupWindow {
                     KeyNavigation.backtab: grid
                     Keys.onPressed: (e) => {
                         if (Theme.isActivate(e)) { if (!e.isAutoRepeat) clicked(null) }
-                        else if (e.key === Qt.Key_Up || e.key === Qt.Key_Left) { if (!panel.searching) grid.enter(grid.cur); else search.focusInput() }
+                        else if (e.key === Qt.Key_Up || e.key === Qt.Key_Left) { if (panel.searching) search.focusInput(); else if (panel.allApps) panel.enterAllList(); else grid.enter(grid.cur) }
                         else { panel.typeAhead(e); return }
                         e.accepted = true
                     }

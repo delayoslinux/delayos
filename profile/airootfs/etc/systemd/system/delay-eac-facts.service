@@ -5,8 +5,9 @@ ConditionPathExists=/sys/firmware/efi
 # certificate parsing, the ESP) used to run in the middle of the boot, next to the login screen and the
 # desktop starting. Nothing needs the file that early: "delay-eac status" works without it (the Settings
 # page shows the TPM line as unknown until then) and as root it collects the facts itself.
-# Installations from before still start it at boot (multi-user.target.wants link); the timer's run then
-# finds the file of this boot and is skipped.
+# The multi-user.target.wants link of installations from before is removed by delay-postinstall and by the
+# delayos-settings-base update (post_upgrade). Should one be left, the timer's run finds the file of this
+# boot and is skipped (the condition below).
 ConditionPathExists=!/run/delay-eac/facts.json
 After=local-fs.target
 

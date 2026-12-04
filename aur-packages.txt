@@ -3,15 +3,12 @@
 calamares
 ckbcomp
 yay-bin
-google-chrome
 protonup-qt
-?bottles
 ?game-devices-udev
 ?xpadneo-dkms
 ?python-pyclip
 ?waydroid-script-git
 ?waydroid-helper
-?winboat-bin
 ?kwin-effect-rounded-corners-git
 ?plasma6-applets-window-title
 # Mac apps (Darling) compiles for hours and is experimental: install later with

@@ -499,7 +499,7 @@ def inline(svg, n, style=''):
     """Inline an SVG document in HTML with unique gradient ids."""
     if 'current-color-scheme' in svg:          # the scheme stylesheet would apply to the whole page: use an inline colour
         svg = re.sub(r'\s*<style.*?</style>', '', svg, flags=re.S)
-        style = 'color:#f2f3f5;' + style
+        style = 'color:#F7F7F8;' + style
     for i in ('lt', 'lm', 'lb', 'bg'):
         svg = svg.replace('id="%s"' % i, 'id="%s%d"' % (i, n)).replace('url(#%s)' % i, 'url(#%s%d)' % (i, n))
     return svg.replace('<svg ', '<svg %s' % (('style="%s" ' % style) if style else ''), 1).strip()
@@ -544,16 +544,6 @@ def main():
     w_bytes(os.path.join(LOGO, 'delayos.ico'), ico)
     w_bytes(os.path.join(DOCA, 'windows', 'delayos.ico'), ico)
     w_bytes(os.path.join(DOCA, 'windows', 'autorun.inf'), b'[autorun]\r\nicon=delayos.ico\r\nlabel=DelayOS\r\n')   # Windows reads it
-    # tray icon of the Windows helper: agent.ps1 carries it as base64, see Get-DelayIcon. BMP entries only:
-    # System.Drawing.Icon (.NET Framework) decodes PNG entries to noise
-    tray = base64.b64encode(ico_bytes([mark_png(s) for s in (16, 20, 24, 32)])).decode()
-    agent = os.path.join(AIRO, 'usr/share/delayos/winboot/windows/agent.ps1')
-    if os.path.isfile(agent):
-        with open(agent, encoding='utf-8', newline='') as f:
-            src = f.read()
-        new = re.sub(r"(?m)^\$DelayIconB64 = '[^']*'", lambda m: "$DelayIconB64 = '%s'" % tray, src)
-        if new != src:
-            w_text(agent, new)
     fav = os.path.join(DOCA, 'favicon')
     w_bytes(os.path.join(fav, 'favicon.ico'), ico_bytes([mark_png(s) for s in (16, 32, 48)]))
     w_text(os.path.join(fav, 'favicon.svg'), S['delayos'])
@@ -610,7 +600,7 @@ def main():
 def sheet(S, G, path):
     """Contact sheet for a quick look while working on the shapes."""
     W_, H_ = 1500, 1900
-    im = Image.new('RGB', (W_, H_), '#0E1018')
+    im = Image.new('RGB', (W_, H_), '#1C1C1F')
     im.paste(Image.new('RGB', (W_ // 2, H_), '#F3F5FB'), (W_ // 2, 0))
 
     def put(svg, x, y, w):
@@ -657,7 +647,7 @@ PAGE = r'''<!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DelayOS 브랜드 미리 보기</title>
 <style>
-:root{--d:#0E1018;--d2:#171B2B;--l:#F3F5FB;--l2:#FFFFFF;--line:#2A3048;--t:#E8EAEE;--t2:#9AA0AA;--acc:#4D6BFE}
+:root{--d:#1C1C1F;--d2:#171B2B;--l:#F3F5FB;--l2:#FFFFFF;--line:#2A3048;--t:#E8EAEE;--t2:#C2C2C8;--acc:#4D6BFE}
 *{box-sizing:border-box}body{margin:0;background:#0A0C14;color:var(--t);font:14px/1.6 Inter,"Noto Sans CJK KR","Malgun Gothic",sans-serif}
 main{max-width:1180px;margin:0 auto;padding:32px 20px 80px}h1{font-size:26px;margin:0 0 4px}h2{font-size:18px;margin:44px 0 6px}
 p{color:var(--t2);margin:0 0 14px}code{font:12px/1.4 "JetBrains Mono",Consolas,monospace;color:#A9B8FF}
@@ -774,11 +764,11 @@ def preview(S, G, logo_txt):
         (90, render(scene(180, 180, 'dark', 'mark', 180 * 0.68, 0, 0), 180, 180, '#0E1224'), 'apple-touch-icon 180 (절반 크기로 표시)')))
     b.append('<h2>10. 터미널 로고, 파비콘, Windows 아이콘</h2><div class="pair"><div class="dk"><pre>%s</pre></div><div class="dk">%s</div></div>'
              '<p style="margin-top:10px"><code>delayos.ico</code>: 16, 20, 24, 32, 40, 48, 64, 256. <code>favicon.ico</code>: 16, 32, 48.</p>' % (html, fav))
-    rows = [('부팅 화면 (Plymouth), 로그인 스플래시, Windows 전환 화면', 'plymouth/themes/delayos/logo.png (264px, 어두운 배경용)'),
+    rows = [('부팅 화면 (Plymouth), 로그인 스플래시', 'plymouth/themes/delayos/logo.png (264px, 어두운 배경용)'),
             ('상단바 / 독 시작 버튼', 'delayos/logo/delayos.svg'), ('아이콘 테마: delayos-logo, distributor-logo, start-here*', 'delayos.svg / delayos-symbolic.svg 사본'),
             ('설치 프로그램 (Calamares)', 'delayos-on-dark.svg, 제품 아이콘 delayos.svg, 환영 그림 delayos-lockup-h-on-dark.svg'),
             ('설정 › 정보, 시작하기 앱', 'delayos/logo/delayos.svg'), ('delayfetch / fastfetch', 'delayos/fastfetch/logo.txt'),
-            ('Windows 연동 도우미 트레이', 'agent.ps1에 넣은 ICO (16~32)'), ('USB / ISO 아이콘', 'docs/assets/windows/delayos.ico + autorun.inf')]
+            ('USB / ISO 아이콘', 'docs/assets/windows/delayos.ico + autorun.inf')]
     b.append('<h2>11. 쓰이는 곳</h2><table><tr><th>위치</th><th>파일</th></tr>' + ''.join('<tr><td>%s</td><td><code>%s</code></td></tr>' % r for r in rows) + '</table>')
     return PAGE.replace('__BODY__', '\n'.join(b))
 

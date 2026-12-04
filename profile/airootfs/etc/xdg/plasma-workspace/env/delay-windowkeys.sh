@@ -1,10 +1,71 @@
 if [ -n "$DELAY_STOCK" ]; then return 0; fi  # recovery session: plain KDE
-# DelayOS window keys (sourced by startplasma before KWin starts): Meta+Down belongs to the KWin script
-# delayos_windowkeys (restore a maximised/snapped window first, then minimise, as on Windows). Older user
-# configs gave Meta+Down to KWin's own "Window Minimize"; two actions cannot share a key, so move that one
-# to Meta+PgDown (its KDE default). One grep per login; the file is only touched when the old line is there.
-_k="${XDG_CONFIG_HOME:-$HOME/.config}/kglobalshortcutsrc"
+# DelayOS window keys (sourced by startplasma before KWin and kglobalacceld start).
+_wk_cfg="${XDG_CONFIG_HOME:-$HOME/.config}"
+_k="$_wk_cfg/kglobalshortcutsrc"
+
+# Meta+Down belongs to the KWin script delayos_windowkeys (restore a maximised/snapped window first, then
+# minimise, as on Windows). Older user configs gave Meta+Down to KWin's own "Window Minimize"; two actions
+# cannot share a key, so move that one to Meta+PgDown (its KDE default). One grep per login; the file is only
+# touched when the old line is there.
 if [ -f "$_k" ] && grep -q '^Window Minimize=Meta+Down,' "$_k"; then
     sed -i 's/^Window Minimize=Meta+Down,/Window Minimize=Meta+PgDown,/' "$_k"
 fi
-unset _k
+
+# Windows 11 keys (docs/en/keyboard-shortcuts.md), once per user: the marker in ~/.config/delayosrc makes it a
+# one-time change, a normal login costs one grep. New users already have the new keys from /etc/skel, so
+# nothing matches for them. Only keys still at the old DelayOS or KDE default are changed: a key the user set
+# stays. The command bar's Meta+Space -> Meta+S is a widget setting and is moved by Plasma's update script
+# /usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates/delayos-win11-keys.js.
+if ! grep -qs '^win11keys=1$' "$_wk_cfg/delayosrc"; then
+    if [ -f "$_k" ]; then
+        # Overview gives up Meta+W (Widgets on Windows); F11 and Ctrl+F1..F4 go back to the apps; Meta+Q
+        # (activities) becomes search; KWin's tile editor moves from Meta+T (taskbar key) to Meta+Z (Snap
+        # layouts); Meta+Esc (close the magnifier) joins Meta+0 for the zoom
+        sed -i \
+            -e 's/^Overview=Meta+Tab\\tMeta+W,/Overview=Meta+Tab,/' \
+            -e 's/^Window Fullscreen=F11,/Window Fullscreen=none,/' \
+            -e 's/^manage activities=Meta+Q,/manage activities=none,/' \
+            -e 's/^Edit Tiles=Meta+T,/Edit Tiles=Meta+Z,/' \
+            -e 's/^Switch to Desktop \([1-4]\)=Ctrl+F\1,/Switch to Desktop \1=none,/' \
+            "$_k"
+        # an action kglobalacceld has not written yet still has the KDE default key: write the new one
+        _wk_add() {   # group key value: only when the key is not in the file at all
+            grep -q "^$2=" "$_k" || kwriteconfig6 --file "$_k" --group "$1" --key "$2" "$3"
+        }
+        _wk_add plasmashell "manage activities" "none,Meta+Q,Show Activity Switcher"
+        _wk_add kwin "Edit Tiles" "Meta+Z,Meta+T,Toggle Tiles Editor"
+        for _wk_n in 1 2 3 4; do
+            _wk_add kwin "Switch to Desktop $_wk_n" "none,Ctrl+F$_wk_n,Switch to Desktop $_wk_n"
+        done
+        # zoom reset keeps Meta+0 and gets Meta+Esc (kwriteconfig6 stores the tab between the keys as \t)
+        if grep -q '^view_actual_size=Meta+0,' "$_k"; then sed -i '/^view_actual_size=/d' "$_k"; fi
+        _wk_add kwin view_actual_size "$(printf 'Meta+0\tMeta+Esc,Meta+0,Zoom to Actual Size')"
+        # app launch keys: unset (= the app's default) or still the default -> off
+        _wk_svc() {   # desktop file, key, old default
+            _wk_v=$(kreadconfig6 --file "$_k" --group services --group "$1" --key "$2")
+            if [ -z "$_wk_v" ] || [ "$_wk_v" = "$3" ]; then
+                kwriteconfig6 --file "$_k" --group services --group "$1" --key "$2" none
+            fi
+        }
+        _wk_svc org.kde.spectacle.desktop ActiveWindowScreenShot Meta+Print   # Meta+Print = save a screenshot
+        _wk_svc org.kde.plasma-systemmonitor.desktop _launch Meta+Esc
+        unset -f _wk_add _wk_svc
+    fi
+    # Meta+Space and Ctrl+Space switch the input language (한/영) as on Windows, next to the 한/영 key and
+    # Right Alt: added to fcitx5's trigger keys when they are still DelayOS's (only 0=Hangul)
+    _wk_f="$_wk_cfg/fcitx5/config"
+    # (awk exits 0 only when it added the keys)
+    if [ -f "$_wk_f" ] && awk '
+        function add() { print "1=Super+space"; print "2=Control+space"; c = 1 }
+        f == 2 { if ($0 !~ /^[0-9]+=/) add(); f = 0 }
+        f == 1 { f = ($0 == "0=Hangul") ? 2 : 0 }
+        $0 == "[Hotkey/TriggerKeys]" { f = 1 }
+        { print }
+        END { if (f == 2) add(); exit !c }
+    ' "$_wk_f" > "$_wk_f.delay-new" 2>/dev/null; then
+        mv -f "$_wk_f.delay-new" "$_wk_f"
+    fi
+    rm -f "$_wk_f.delay-new"
+    kwriteconfig6 --file "$_wk_cfg/delayosrc" --group Migrations --key win11keys 1
+fi
+unset _k _wk_cfg _wk_f _wk_n _wk_v

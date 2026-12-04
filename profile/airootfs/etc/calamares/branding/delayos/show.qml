@@ -1,9 +1,10 @@
-// 9. Progress (ui-spec §11.2): 104 px ring (6 px accent arc on #2A2D35), title + detail,
-// rotating tip box (560×44, every ~6 s).
+// 9. Progress (ui-spec §11.2): 104 px ring (6 px accent arc on #3A3A3F), title + detail,
+// time estimate ("about 10-20 minutes"), rotating tip box (560×44, every ~6 s).
 // Calamares does not hand the job progress to the slideshow, so the ring shows a moving
 // arc; the real percentage is Calamares' own progress bar under the slideshow (styled thin
 // in stylesheet.qss).
 import QtQuick
+import DelayUI
 import calamares.slideshow 1.0
 
 Presentation {
@@ -11,15 +12,14 @@ Presentation {
     DelayStyle { id: ts }
 
     property var tips: [
-        "팁: Super + Space를 누르면 앱 찾기, 간단한 계산, 웹 검색을 바로 할 수 있습니다.",
-        "팁: Windows 프로그램(.exe)을 두 번 클릭하면 바로 실행됩니다. 나머지는 DelayOS가 알아서 처리합니다.",
-        "팁: Super + A를 누르면 Wi-Fi, 소리, 다크 모드 등을 제어 센터에서 바로 바꿀 수 있습니다.",
-        "팁: Super + V는 클립보드 기록, Super + .은 이모지 패널을 엽니다.",
-        "팁: Super + Shift + S로 화면의 원하는 부분을 캡처할 수 있습니다.",
-        "팁: 상단 바의 \"게임\" 버튼을 누르면 최대 성능으로 전환됩니다."
+        Tr.t("팁: Win + S를 누르면 앱 찾기, 간단한 계산, 웹 검색을 바로 할 수 있습니다."),
+        Tr.t("팁: Windows 프로그램(.exe)을 두 번 클릭하면 바로 실행됩니다. 나머지는 DelayOS가 알아서 처리합니다."),
+        Tr.t("팁: Super + A를 누르면 Wi-Fi, 소리, 다크 모드 등을 제어 센터에서 바로 바꿀 수 있습니다."),
+        Tr.t("팁: Super + V는 클립보드 기록, Super + .은 이모지 패널을 엽니다."),
+        Tr.t("팁: Super + Shift + S로 화면의 원하는 부분을 캡처할 수 있습니다."),
+        Tr.t("팁: Win + G를 누르거나 제어 센터에서 \"게임 모드\"를 켜면 최대 성능으로 전환됩니다.")
     ]
     property int idx: 0
-    property real spin: 0
 
     Timer {
         interval: 6000; running: presentation.activatedInCalamares; repeat: true
@@ -44,21 +44,23 @@ Presentation {
                 Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: 104; height: 104
+                    // Painted once and turned as a whole: the track is a full circle, so turning it
+                    // changes nothing, and the arc moves as before. (Before: the JavaScript canvas was
+                    // repainted on every animation frame for the whole installation, on the CPU next
+                    // to unsquashfs and delay-postinstall.)
                     Canvas {
                         id: ring
                         anchors.fill: parent
-                        property real a: 0
-                        onAChanged: requestPaint()
                         onPaint: {
                             var c = getContext("2d"); c.reset()
                             c.lineWidth = 6; c.lineCap = "round"
                             c.strokeStyle = ts.track
                             c.beginPath(); c.arc(52, 52, 47, 0, 2 * Math.PI); c.stroke()
                             c.strokeStyle = ts.accent
-                            var s = a - Math.PI / 2
+                            var s = -Math.PI / 2
                             c.beginPath(); c.arc(52, 52, 47, s, s + Math.PI * 0.45); c.stroke()
                         }
-                        NumberAnimation on a { from: 0; to: 2 * Math.PI; duration: 1400; loops: Animation.Infinite; running: presentation.activatedInCalamares }
+                        RotationAnimation on rotation { from: 0; to: 360; duration: 1400; loops: Animation.Infinite; running: presentation.activatedInCalamares }
                     }
                     Image {
                         anchors.centerIn: parent
@@ -69,16 +71,26 @@ Presentation {
                 Item { width: 1; height: 18 }
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: "DelayOS 설치 중"
+                    text: Tr.t("DelayOS 설치 중")
                     color: ts.text1
                     font.family: ts.font; font.pixelSize: 18; font.weight: Font.DemiBold
                 }
                 Item { width: 1; height: 6 }
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: "몇 분 정도 걸립니다. 컴퓨터를 끄지 마세요."
+                    text: Tr.t("약 10~20분 걸립니다. 그동안 컴퓨터를 끄지 마세요.")
                     color: ts.text2
                     font.family: ts.font; font.pixelSize: 13
+                }
+                Item { width: 1; height: 4 }
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: 560
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                    text: Tr.t("진행 상황은 아래 막대에 표시됩니다. 중간에 잠시 멈춘 것처럼 보여도 정상이며, 끝나면 다시 시작하라는 안내가 나옵니다.")
+                    color: ts.text3
+                    font.family: ts.font; font.pixelSize: 12
                 }
                 Item { width: 1; height: 28 }
                 Rectangle {

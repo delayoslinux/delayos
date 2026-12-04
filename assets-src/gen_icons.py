@@ -89,7 +89,7 @@ FILES_FOLDER = os.path.join(OUT, 'usr/share/delayos/apps/files/qml/folder.svg')
 B100, B200, B300, B400, B500 = '#E4E9FF', '#C5CEFF', '#A9B8FF', '#7C93FF', '#6480FF'
 B600, B700, B800, B900 = '#4D6BFE', '#3350D8', '#2640B4', '#1F2F94'
 INK, WHITE = '#141A2E', '#FFFFFF'
-GREEN, AMBER, CORAL = '#3DD68C', '#FFB547', '#FF6B6B'
+GREEN, AMBER, CORAL = '#3DD68C', '#FFB547', '#F7706B'
 EDGE = '#B4BFEA'      # hairline around paper-coloured shapes so they hold on a white background
 
 
@@ -188,26 +188,12 @@ def app_glyphs():
     a['delayos-android'] = ('p', Rf(20.5, 11, 23, 42, 6, 'url(#g)') + grid + S('M29 47h6', WHITE, 2.2))
     caps = ''.join(Rf(x, 44.5, 7.5, 6.5, 2.2, WHITE, ' opacity=".6"') for x in (19.5, 28.25, 37))
     a['delayos-gamecontrols'] = ('b', gamepad(WHITE, B600, -3.5) + caps)
-    a['delayos-winboot'] = ('b', S('M46 32a14 14 0 1 1-4.1-9.9L45.5 25.7', WHITE, 3.4) + S('M45.5 17.5v8.2h-8.2', WHITE, 3.4)
-                            + Rf(26.5, 26.5, 11, 11, 3.2, WHITE, ' opacity=".75"'))
     # DelayStrap (Roblox launcher, runs Sober): a strap loop around a play mark; no Roblox or Voidstrap artwork
     a['delayos-delaystrap'] = ('b', S('M44.4 21.6A16 16 0 1 0 44.4 42.4', WHITE, 4.2)
                                + Rf(41.5, 25.5, 9, 13, 3.2, WHITE, ' opacity=".7"')
                                + '<path d="M28 24.5v15l12-7.5Z" fill="#fff" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/>')
     a['delayos-installer'] = ('b', S('M32 14.5v18M24 25.5l8 8 8-8', WHITE, 3.8)
                               + S('M16.5 38v5.5a4.5 4.5 0 0 0 4.5 4.5h22a4.5 4.5 0 0 0 4.5-4.5V38', WHITE, 3.8, ' opacity=".7"'))
-    # --- Windows-switch game placeholders: neutral genre glyphs, never a game's own logo
-    a['delayos-winboot-game'] = ('k', gamepad('url(#l)', B800, 1.2))
-    a['delayos-winboot-valorant'] = ('k', '<circle cx="32" cy="32" r="11.5" fill="none" stroke="#A9B8FF" stroke-width="3.2"/>'
-                                     + S('M32 13v9M32 42v9M13 32h9M42 32h9', WHITE, 3.2) + Cf(32, 32, 2.6))
-    a['delayos-winboot-lol'] = ('k', Pf('M32 13l14 5v10.5c0 9.5-5.7 16.3-14 20.5-8.3-4.2-14-11-14-20.5V18Z', 'url(#l)')
-                                + S('M32 20.5v17.5M26.5 38h11M32 38v5', B800, 3))
-    wins = ''.join(Rf(x, y, 3, 3.4, .8, B800) for x, y in ((20, 35), (25, 35), (20, 41.5), (25, 41.5), (34, 27), (40, 27), (34, 33.5), (40, 33.5), (34, 40), (40, 40)))
-    a['delayos-winboot-fortnite'] = ('k', Rf(16.5, 30.5, 15, 20.5, 2.5, 'url(#l)') + Rf(30.5, 22, 16, 29, 2.5, B400) + wins
-                                     + Pf('M24.5 11l-7 10h5.2l-2.7 8 8.5-11.5h-5.2l3-6.5Z', WHITE))
-    a['delayos-winboot-pubg'] = ('k', S('M15 29.5l14.5 15.5M49 29.5 34.5 45M26.5 29.5l4 15M37.5 29.5l-4 15', B300, 1.8)
-                                 + Pf('M14 30a18 18 0 0 1 36 0q-4.5-3.8-9 0-4.5-3.8-9 0-4.5-3.8-9 0-4.5-3.8-9 0Z', 'url(#l)')
-                                 + Rf(26.5, 43.5, 11, 8.5, 2.2, WHITE))
     # --- generic utilities (also used for the KDE apps that show up in Start)
     a['delayos-activity-monitor'] = ('b', S('M13 33h8l4-10 6.5 19 5-13 3 4H51', WHITE, 3.4))
     a['delayos-disks'] = ('k', Cf(32, 32, 17.5, 'url(#l)') + Pf('M32 32V14.5A17.5 17.5 0 0 1 49.5 32Z', B600)
@@ -483,7 +469,7 @@ def build():
         for al in ALIASES.get(n, []):
             put(T + 'scalable/apps/%s.svg' % al, svg)
         colour.update([n] + ALIASES.get(n, []))
-        sec = 'Game placeholders' if n.startswith('delayos-winboot-') else ('Apps' if n in APP_MAIN else 'Utilities')
+        sec = 'Apps' if n in APP_MAIN else 'Utilities'
         cat.append((sec, n, svg, ALIASES.get(n, []), False))
     for sec, sub, items, aliases in (('Places', 'places', places(), PLACE_ALIASES), ('File types', 'mimetypes', mimes(), MIME_ALIASES),
                                      ('Devices', 'devices', devices(), DEVICE_ALIASES)):
@@ -539,7 +525,7 @@ def build():
 
 
 APP_MAIN = ('delayos-files delayos-notepad delayos-calculator delayos-settings delayos-taskmanager delayos-snip delayos-terminal '
-            'delayos-store delayos-welcome delayos-drivers delayos-winengine delayos-android delayos-gamecontrols delayos-winboot '
+            'delayos-store delayos-welcome delayos-drivers delayos-winengine delayos-android delayos-gamecontrols '
             'delayos-installer').split()
 
 PREVIEW = '''<!doctype html>
@@ -548,19 +534,19 @@ PREVIEW = '''<!doctype html>
 <style>
 :root{font:13px/1.4 Inter,"Noto Sans CJK KR",system-ui,sans-serif}
 body{margin:0;background:#1b1e27;color:#e8eaee}
-header{padding:20px 24px 4px}h1{font-size:20px;margin:0 0 4px}header p{margin:0;color:#9aa0aa}
-h2{font-size:14px;margin:22px 24px 8px;color:#c5ceff}h2 small{color:#7c828c;font-weight:400}
+header{padding:20px 24px 4px}h1{font-size:20px;margin:0 0 4px}header p{margin:0;color:#C2C2C8}
+h2{font-size:14px;margin:22px 24px 8px;color:#c5ceff}h2 small{color:#8E8E95;font-weight:400}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:0 24px}
 @media(max-width:900px){.pair{grid-template-columns:1fr}}
 .panel{border-radius:14px;padding:14px;display:grid;gap:6px;grid-template-columns:repeat(auto-fill,minmax(92px,1fr))}
 .panel.mono{grid-template-columns:repeat(auto-fill,minmax(74px,1fr))}
-.dark{background:#0E1018;color:#F2F3F5}.light{background:#F7F7F9;color:#15171C}
+.dark{background:#1C1C1F;color:#F7F7F8}.light{background:#F3F3F5;color:#1B1B1F}
 .cell{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 2px;text-align:center;border-radius:8px;min-width:0}
 .cell:hover{background:rgba(128,128,128,.14)}
 .cell img{width:56px;height:56px}.cell .row{display:flex;align-items:flex-end;gap:6px}.cell .row img.s{width:22px;height:22px}
 .cell svg{width:24px;height:24px}.cell .row svg.s{width:16px;height:16px}
 .cell span{font-size:10.5px;opacity:.72;word-break:break-all;line-height:1.25}
-footer{padding:24px;color:#7c828c}
+footer{padding:24px;color:#8E8E95}
 </style></head><body>
 <header><h1>DelayOS icon set</h1><p>Generated by <code>assets-src/gen_icons.py</code>. Every icon is shown on the dark and the light surface (Theme.windowBg). Hover a cell for the other names that use the same artwork. Line glyphs are drawn with <code>currentColor</code> at 24 px and 16 px.</p></header>
 <main id="m"></main>

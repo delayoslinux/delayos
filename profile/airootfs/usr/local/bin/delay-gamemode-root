@@ -114,6 +114,36 @@ ppd_set() {
   command -v powerprofilesctl >/dev/null && powerprofilesctl set "$1" 2>/dev/null
 }
 
+# AMD GPU workload profile 3D_FULL_SCREEN while gaming (round 17). The SMU tunes its clock ramp-up and activity
+# thresholds per workload; the default ("BOOTUP_DEFAULT", plus whatever the driver bumps for a running job) ramps
+# for desktop work. The file is a table whose numbers differ per GPU generation: the index is looked up by name, the
+# active line has a "*". Left alone: no 3D_FULL_SCREEN row (older GPUs, APUs without it), a CUSTOM profile (set by
+# LACT/CoreCtrl or by hand) or 3D_FULL_SCREEN already. The old index goes to $SAVE like every other value and
+# comes back on "off" (after the power level line above it).
+amd_profile_3d() { # $1 = .../device/pp_power_profile_mode
+  [[ -w $1 ]] || return 0
+  local l want='' now='' nowname='' w i
+  while IFS= read -r l; do
+    # one profile per line: " 1 3D_FULL_SCREEN*:" / " 0BOOTUP_DEFAULT*:" (Polaris/Vega, Navi 1x-2x)
+    if [[ $l =~ ^\ *([0-9]+)\ *([0-9A-Z_]+)\ *(\*?)\ *: ]]; then
+      [[ ${BASH_REMATCH[2]} == 3D_FULL_SCREEN ]] && want=${BASH_REMATCH[1]}
+      [[ -n ${BASH_REMATCH[3]} ]] && { now=${BASH_REMATCH[1]}; nowname=${BASH_REMATCH[2]}; }
+    # all profiles in one row, index = column: "BOOTUP_DEFAULT 3D_FULL_SCREEN* POWER_SAVING ..." (SMU 13/14)
+    elif [[ " $l " == *" BOOTUP_DEFAULT"* && $l == *3D_FULL_SCREEN* && $l != *:* ]]; then
+      i=0
+      for w in $l; do
+        [[ ${w%\*} == 3D_FULL_SCREEN ]] && want=$i
+        [[ $w == *\* ]] && { now=$i; nowname=${w%\*}; }
+        i=$((i + 1))
+      done
+    fi
+  done < "$1" 2>/dev/null
+  [[ -n $want && -n $now && $now != "$want" && $nowname != CUSTOM ]] || return 0
+  [[ -n ${SAVED[$1]:-} ]] && return 0
+  SAVED[$1]=1; printf '%s\t%s\n' "$1" "$now" >> "$SAVE"
+  put "$1" "$want"
+}
+
 boost_on() {
   [[ -e $RUN/boost ]] && return 0
   : > "$SAVE"; : > "$RUN/boost"
@@ -162,6 +192,7 @@ boost_on() {
     rs=''; { read -r rs < "${f%/*}/power/runtime_status"; } 2>/dev/null
     [[ $rs == suspended ]] && continue
     remember "$f" high && put "$f" high
+    amd_profile_3d "${f%/*}/pp_power_profile_mode"
   done
 
   # ---- socket busy polling (docs/latency.md): a game's socket read/poll/epoll spins up to 50 us on the NIC's
@@ -213,26 +244,10 @@ boost_on() {
   local jobs=()
   command -v ethtool >/dev/null && { net_low & jobs+=($!); }
 
-  # ---- sched-ext: LAVD performance mode (all cores, no core compaction); Intel P/E cores and
-  #      AMD preferred cores are ranked by the scheduler itself. In the background as well: the
-  #      switch is a D-Bus round trip to scx_loader (2 to 3 ms) that nothing above waits for. ----
-  #      $RUN/scx holds what to put back: scxctl's "running Lavd in Auto mode" line, or "none" when this switch
-  #      started the scheduler itself (it is stopped again). No file = nothing was touched.
-  #      Not started where the kernel has no sched-ext (the kernel's own scheduler, BORE on linux-delayos, simply
-  #      stays) and not on a PC whose hardware tier keeps sched-ext off (/run/delay/scx-off, docs/hw-tier.md:
-  #      loading scx_lavd costs ~2.5 s of CPU, here exactly while the game starts on a 2-core PC). Before, the
-  #      scheduler was started there at every game start, and "off" ran `scxctl restore` because scxctl's "no scx
-  #      scheduler running" contains the word "running": the PC went on with scx_lavd after the game. ----
-  if command -v scxctl >/dev/null && [[ -d /sys/kernel/sched_ext ]]; then
-    { local now; now=$(scxctl get 2>/dev/null) || now=''
-      if [[ $now == running\ * ]]; then
-        printf '%s\n' "$now" > "$RUN/scx"
-        scxctl switch -s lavd -m gaming >/dev/null 2>&1
-      elif [[ ! -e /run/delay/scx-off ]]; then
-        scxctl start -s lavd -m gaming >/dev/null 2>&1 && echo none > "$RUN/scx"
-      fi; } &
-    jobs+=($!)
-  fi
+  # ---- scheduler: the kernel's BORE stays (round 17). Game mode used to switch to scx_lavd's gaming mode
+  #      here; BORE measured 484 us avg / 2.8 ms p99 wake-up latency against lavd gaming 1478 us / 16.7 ms
+  #      (docs/reports/round17.md). A sched-ext scheduler the user turned on in Settings keeps running as it is.
+  #      boost_off still puts back an older $RUN/scx (a game mode that was on during the update). ----
   # its own jobs only: the units (svc_pause, started by the caller) finish on their own
   (( ${#jobs[@]} )) && wait "${jobs[@]}"
 }
@@ -499,9 +514,9 @@ svc_resume() { # timers and irqbalance come back (one systemctl); packagekit and
 # until the next boot and kept the CPU boost and the paused timers and irqbalance forever, even after
 # the toggle was switched off. A flag whose gamemoded is gone counts as no game.
 # Two people logged in (user switching): the toggle and the game flag are kept per user ("toggle.UID",
-# "game.UID"). With one flag for all, the second person's login (the top-bar pill asks for the status and
+# "game.UID"). With one flag for all, the second person's login (delay-perfmode asks for the status at login and
 # found a toggle without a state file of its own) or their game ending took the boost and the paused
-# timers away from the first person, whose pill still said on. The boost goes when the last one is gone.
+# timers away from the first person, whose switch still said on. The boost goes when the last one is gone.
 game_running() {
   local f p c
   for f in "$RUN"/game.* "$RUN/game"; do

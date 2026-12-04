@@ -24,6 +24,7 @@ sys.path.insert(0, "/usr/share/delayos/apps/common")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))     # hwinfo.py
 from delayapp import run, lazy  # noqa: E402
 from desktopdb import DesktopDB, parse_desktop, name_of  # noqa: E402
+from i18n import tr  # noqa: E402
 
 from PySide6.QtCore import (QObject, Slot, Signal, Property, QTimer, QAbstractListModel, QModelIndex, Qt,  # noqa: E402
                             QByteArray, ClassInfo)
@@ -31,6 +32,7 @@ from PySide6.QtCore import (QObject, Slot, Signal, Property, QTimer, QAbstractLi
 # needed for single actions only (end task, run, start-up apps, services), not for showing the window
 json = lazy("json")
 hwinfo = lazy("hwinfo")      # hardware details of the 성능 page (imported when that page is first sampled)
+sensors = lazy("sensors")    # temperatures, fans, power, clocks, batteries (성능 page only; sysfs, no root)
 shlex = lazy("shlex")
 signal = lazy("signal")
 subprocess = lazy("subprocess")
@@ -587,6 +589,8 @@ class Backend(QObject):
         self._prevn = None
         self._mnts, self._mnt_t = None, 0.0   # disk -> mount points etc. (performance page, every 5 s)
         self._addrs, self._addr_t = {}, 0.0   # interface -> (IPv4, IPv6, SSID), every 5 s
+        self._sens = None         # sensors.Sensors (worker thread), made at the first sample of the 성능 page
+        self._fahr = False        # °F in a US locale
         self._details = {}
         self._apps_hist = {}
         self._wcache = {}         # window class -> desktop entry
@@ -882,9 +886,9 @@ class Backend(QObject):
             eff = self.sampler.efficiency
             if eff and all(p["pid"] in eff or (p["nice"] or 0) >= 19 for p in procs) and \
                     any(p["pid"] in eff for p in procs):
-                status = "효율성 모드"
+                status = tr("효율성 모드")
             elif procs[0]["status"] == "stopped" and all(p["status"] == "stopped" for p in procs):
-                status = "일시 중단됨"
+                status = tr("일시 중단됨")
         if not status:
             status = fallback
         one = len(procs) == 1
@@ -974,13 +978,13 @@ class Backend(QObject):
         bgrows.sort(key=lambda t: sk(t[0]), reverse=rev)
         out = []
         if apps:
-            out.append({"key": "h:apps", "kind": "header", "depth": 0, "name": "앱 (%d)" % len(apps), "count": len(apps),
+            out.append({"key": "h:apps", "kind": "header", "depth": 0, "name": tr("앱 (%d)") % len(apps), "count": len(apps),
                         "expanded": "h:apps" not in self._expanded})
             if "h:apps" not in self._expanded:
                 for r, kids in apps:
                     out.append(r)
                     out.extend(kids)
-        out.append({"key": "h:bg", "kind": "header", "depth": 0, "name": "백그라운드 프로세스 (%d)" % len(bgrows),
+        out.append({"key": "h:bg", "kind": "header", "depth": 0, "name": tr("백그라운드 프로세스 (%d)") % len(bgrows),
                     "count": len(bgrows), "expanded": "h:bg" not in self._expanded})
         if "h:bg" not in self._expanded:
             for r, kids in bgrows:
@@ -1001,8 +1005,8 @@ class Backend(QObject):
         for p in self._procs:
             if f and f not in p["name"].lower() and f not in str(p["pid"]):
                 continue
-            r = self._row("p:%d" % p["pid"], "proc", 0, p["name"], "", [p], fallback={"running": "실행 중", "sleeping": "실행 중", "idle": "실행 중", "disk-sleep": "대기 중",
-                                          "stopped": "일시 중단됨", "zombie": "좀비"}.get(p["status"], p["status"]))
+            r = self._row("p:%d" % p["pid"], "proc", 0, p["name"], "", [p], fallback={"running": tr("실행 중"), "sleeping": tr("실행 중"), "idle": tr("실행 중"), "disk-sleep": tr("대기 중"),
+                                          "stopped": tr("일시 중단됨"), "zombie": tr("좀비")}.get(p["status"], p["status"]))
             rows.append(r)
         rows.sort(key=self._sort_key if self._sort != "name" else (lambda r: r["name"].lower()), reverse=self._desc)
         self._last_rows = {r["key"]: r for r in rows}
@@ -1014,7 +1018,7 @@ class Backend(QObject):
             users.setdefault(p["user"] or "?", []).append(p)
         rows = []
         for u, ps in sorted(users.items()):
-            r = self._row("u:" + u, "proc", 0, u, "user", ps, status="%d개 프로세스" % len(ps))
+            r = self._row("u:" + u, "proc", 0, u, "user", ps, status=tr("%d개 프로세스") % len(ps))
             rows.append(r)
         self._last_rows = {r["key"]: r for r in rows}
         self.model.update(rows)
@@ -1055,7 +1059,7 @@ class Backend(QObject):
             except OSError:
                 pass
         if not ok and pids:
-            self.toast.emit("작업을 끝내지 못했어요. 권한이 없는 프로세스예요.")
+            self.toast.emit(tr("작업을 끝내지 못했어요. 권한이 없는 프로세스예요."))
         QTimer.singleShot(400, self.tick)
         if sent:
             # like Windows' 작업 끝내기: a hung app that ignores SIGTERM is killed after 3 s (same start time =
@@ -1166,29 +1170,46 @@ class Backend(QObject):
         nthreads = sum(p["threads"] for p in procs)
         up = int(time.time() - self._boot_time())
         cs = hw.cpu_static()
+        if self._sens is None:
+            self._sens = sensors.Sensors()
+            self._fahr = sensors.use_fahrenheit()
+        try:
+            sn = self._sens.read()
+        except Exception as e:  # pragma: no cover - a driver with odd files must not take the page down
+            print("task manager: sensors failed:", repr(e), file=sys.stderr)
+            sn = {"chips": [], "cpu": {"temp": None, "power": None, "freqs": []}, "gpus": {}, "disks": {}, "batteries": []}
+        ctemp, cpow = sn["cpu"]["temp"], sn["cpu"]["power"]
+        ckv = [[tr("이용률"), "%d%%" % totals["cpu"]], [tr("속도"), "%.2f GHz" % (freq / 1000.0) if freq else "—"],
+               [tr("프로세스"), str(len(procs))], [tr("스레드"), str(nthreads)], [tr("핸들"), str(hw.handles())],
+               [tr("작동 시간"), "%d:%02d:%02d:%02d" % (up // 86400, up % 86400 // 3600, up % 3600 // 60, up % 60)],
+               [tr("온도"), self._temp(ctemp)] if ctemp is not None else [tr("온도"), tr("이 하드웨어에서는 사용할 수 없습니다"), "note"]]
+        if cpow is not None:
+            ckv.append([tr("전력"), "%.1f W" % cpow])
+        cfan = next((s for c in sn["chips"] for s in c["sensors"] if s["kind"] == "fan"
+                     and ("cpu" in s["label"].lower() or "processor" in s["label"].lower())), None)
+        if cfan:
+            ckv.append([tr("팬"), "%d RPM" % cfan["value"]])
         out.append({"key": "cpu", "title": "CPU", "icon": "cpu", "value": "%d%%" % totals["cpu"],
-                    "sub": ("%d%%  %.2f GHz" % (totals["cpu"], freq / 1000.0)) if freq else "%d%%" % totals["cpu"],
+                    "sub": (("%d%%  %.2f GHz" % (totals["cpu"], freq / 1000.0)) if freq else "%d%%" % totals["cpu"])
+                    + ("  (%s)" % self._temp(ctemp) if ctemp is not None else ""),
                     "hist": self._push("cpu", totals["cpu"]), "max": 100, "model": cs["model"] or self._cpu_model(),
-                    "kv": [["이용률", "%d%%" % totals["cpu"]], ["속도", "%.2f GHz" % (freq / 1000.0) if freq else "—"],
-                           ["프로세스", str(len(procs))], ["스레드", str(nthreads)], ["핸들", str(hw.handles())],
-                           ["작동 시간", "%d:%02d:%02d:%02d" % (up // 86400, up % 86400 // 3600, up % 3600 // 60, up % 60)]],
-                    "info": cs["info"]})
+                    "kv": ckv, "info": cs["info"], **self._thist("cputemp", ctemp)})
         used = total - avail
         pct = totals["mem"]
         gb = 1073741824
         ms = hw.mem_static(total)
         zo, zc = hw.zram()
         commit, limit = m.get("Committed_AS", 0), m.get("CommitLimit", 0)
-        mkv = [["사용 중(압축)", "%.1f GB (%s)" % (used / gb, hw.size_text(zc) if zc else "0 MB")],
-               ["사용 가능", "%.1f GB" % (avail / gb)],
-               ["커밋됨", "%.1f/%.1f GB" % (commit / gb, limit / gb)],
-               ["캐시됨", "%.1f GB" % ((m.get("Cached", 0) + m.get("SReclaimable", 0)) / gb)],
-               ["페이징 풀", hw.size_text(m.get("SReclaimable", 0))],
-               ["비페이징 풀", hw.size_text(m.get("SUnreclaim", 0) + m.get("KernelStack", 0) + m.get("PageTables", 0))],
-               ["스왑", "%.1f/%.1f GB" % ((m.get("SwapTotal", 0) - m.get("SwapFree", 0)) / gb, m.get("SwapTotal", 0) / gb)]]
+        mkv = [[tr("사용 중(압축)"), "%.1f GB (%s)" % (used / gb, hw.size_text(zc) if zc else "0 MB")],
+               [tr("사용 가능"), "%.1f GB" % (avail / gb)],
+               [tr("커밋됨"), "%.1f/%.1f GB" % (commit / gb, limit / gb)],
+               [tr("캐시됨"), "%.1f GB" % ((m.get("Cached", 0) + m.get("SReclaimable", 0)) / gb)],
+               [tr("페이징 풀"), hw.size_text(m.get("SReclaimable", 0))],
+               [tr("비페이징 풀"), hw.size_text(m.get("SUnreclaim", 0) + m.get("KernelStack", 0) + m.get("PageTables", 0))],
+               [tr("스왑"), "%.1f/%.1f GB" % ((m.get("SwapTotal", 0) - m.get("SwapFree", 0)) / gb, m.get("SwapTotal", 0) / gb)]]
         if zo:
-            mkv.append(["압축 전 크기", hw.size_text(zo)])
-        out.append({"key": "mem", "title": "메모리", "icon": "memory", "value": "%d%%" % pct,
+            mkv.append([tr("압축 전 크기"), hw.size_text(zo)])
+        out.append({"key": "mem", "title": tr("메모리"), "icon": "memory", "value": "%d%%" % pct,
                     "sub": "%.1f/%.1f GB (%d%%)" % (used / gb, total / gb, pct),
                     "hist": self._push("mem", pct), "max": 100,
                     "model": ms["model"] or "%.1f GB" % (total / gb), "kv": mkv, "info": ms["info"]})
@@ -1211,18 +1232,23 @@ class Backend(QObject):
             ds = hw.disk_static(name)
             mt = self._mnts.get(name, [[], 0, False, False])
             mounts = [x for x in mt[0] if not x.startswith(("/boot", "/efi"))] or mt[0]
-            title = "디스크 %d (%s)" % (i, ", ".join(mounts[:2]) if mounts else name)
+            title = tr("디스크 %d (%s)") % (i, ", ".join(mounts[:2]) if mounts else name)
+            dtemp = sn["disks"].get(name)
+            dkv = [[tr("활성 시간"), "%d%%" % busy],
+                   [tr("평균 응답 시간"), ("%.1fms" % lat) if lat is not None else "0ms"],
+                   [tr("읽기 속도"), fmt_rate(rd)], [tr("쓰기 속도"), fmt_rate(wr)]]
+            if dtemp is not None:
+                dkv.append([tr("온도"), self._temp(dtemp)])
             out.append({"key": "disk:" + name, "title": title, "icon": "drive", "value": "%d%%" % busy,
-                        "sub": "%s\n%d%%" % (ds["kind"], busy), "hist": self._push("disk:" + name, busy), "max": 100,
-                        "model": ds["model"],
-                        "kv": [["활성 시간", "%d%%" % busy],
-                               ["평균 응답 시간", ("%.1fms" % lat) if lat is not None else "0ms"],
-                               ["읽기 속도", fmt_rate(rd)], ["쓰기 속도", fmt_rate(wr)]],
-                        "info": [["용량", hwinfo.size_text(ds["cap"])],
-                                 ["포맷", hwinfo.size_text(mt[1]) if mt[1] else "—"],
-                                 ["시스템 디스크", "예" if mt[2] else "아니요"],
-                                 ["페이지 파일(스왑)", "예" if mt[3] else "아니요"],
-                                 ["종류", ds["kind"]], ["장치", "/dev/" + name]]})
+                        "sub": "%s\n%d%%" % (ds["kind"], busy) + ("  (%s)" % self._temp(dtemp) if dtemp is not None else ""),
+                        "hist": self._push("disk:" + name, busy), "max": 100,
+                        "model": ds["model"], **self._thist("dtemp:" + name, dtemp),
+                        "kv": dkv,
+                        "info": [[tr("용량"), hwinfo.size_text(ds["cap"])],
+                                 [tr("포맷"), hwinfo.size_text(mt[1]) if mt[1] else "—"],
+                                 [tr("시스템 디스크"), tr("예") if mt[2] else tr("아니요")],
+                                 [tr("페이지 파일(스왑)"), tr("예") if mt[3] else tr("아니요")],
+                                 [tr("종류"), ds["kind"]], [tr("장치"), "/dev/" + name]]})
         self._prevd = (now, per)
         nets, stats = s.nets, s.nic
         pt, prevn = self._prevn or (None, {})
@@ -1240,52 +1266,155 @@ class Backend(QObject):
                 tx = max(0.0, (n[0] - pn[0]) * 8 / dt)
                 rx = max(0.0, (n[1] - pn[1]) * 8 / dt)
             wifi = name.startswith(("wl", "wlan")) or os.path.isdir("/sys/class/net/%s/wireless" % name)
-            kind = "Wi-Fi" if wifi else "이더넷"
+            kind = "Wi-Fi" if wifi else tr("이더넷")
             kb = (tx + rx) / 1000.0
             if refresh_addr or name not in self._addrs:
                 self._addrs[name] = hw.nic_addrs(name) + ((hw.wifi_ssid(name),) if wifi else ("",))
             v4, v6, ssid = self._addrs[name]
             ns = hw.nic_static(name)
-            info = [["어댑터 이름", name], ["연결 형식", kind]]
+            info = [[tr("어댑터 이름"), name], [tr("연결 형식"), kind]]
             if ssid:
                 info.append(["SSID", ssid])
-            info += [["IPv4 주소", v4 or "—"], ["IPv6 주소", v6 or "—"], ["링크 속도", ("%d Mbps" % st[1]) if st[1] > 0 else "—"]]
+            info += [[tr("IPv4 주소"), v4 or "—"], [tr("IPv6 주소"), v6 or "—"], [tr("링크 속도"), ("%d Mbps" % st[1]) if st[1] > 0 else "—"]]
             if ns["driver"]:
-                info.append(["드라이버", ns["driver"]])
+                info.append([tr("드라이버"), ns["driver"]])
             if ns["mac"]:
-                info.append(["MAC 주소", ns["mac"]])
+                info.append([tr("MAC 주소"), ns["mac"]])
             out.append({"key": "net:" + name, "title": kind, "icon": "wifi" if wifi else "network",
-                        "value": "%.0f Kbps" % kb, "sub": "%s\n보냄: %s 받음: %s" % (name, fmt_bps(tx), fmt_bps(rx)),
+                        "value": "%.0f Kbps" % kb, "sub": tr("%s\n보냄: %s 받음: %s") % (name, fmt_bps(tx), fmt_bps(rx)),
                         "hist": self._push("net:" + name, kb), "max": 0, "model": ns["model"],
-                        "kv": [["보내기", fmt_bps(tx)], ["받기", fmt_bps(rx)]], "info": info})
+                        "kv": [[tr("보내기"), fmt_bps(tx)], [tr("받기"), fmt_bps(rx)]], "info": info})
         self._prevn = (now, nets)
         glist = hw.gpus()
         if any(g["driver"] == "nvidia" for g in glist):
             hw.nvsmi.start()
         for gi, g in enumerate(glist):
             live = hw.nvsmi.get(g["addr"]) if g["driver"] == "nvidia" else hw.gpu_live_sysfs(g)
-            live = live or {}
+            live = dict(live or {})
+            sx = sn["gpus"].get(g["addr"], {})          # hwmon + DPM figures (amdgpu, Intel)
+            if sx.get("temp") is not None or "temp" not in live:
+                live["temp"] = sx.get("temp")
+            for k, v in sx.items():
+                live.setdefault(k, v)
             busy = live.get("busy")
             vram, gtt, temp = live.get("vram"), live.get("gtt"), live.get("temp")
-            kv = [["이용률", ("%d%%" % busy) if busy is not None else "—"]]
+            kv = [[tr("이용률"), ("%d%%" % busy) if busy is not None else "—"]]
             if vram:
-                kv.append(["전용 GPU 메모리", "%.1f/%.1f GB" % (vram[0] / gb, vram[1] / gb)])
+                kv.append([tr("전용 GPU 메모리"), "%.1f/%.1f GB" % (vram[0] / gb, vram[1] / gb)])
             if gtt:
-                kv.append(["공유 GPU 메모리", "%.1f/%.1f GB" % (gtt[0] / gb, gtt[1] / gb)])
+                kv.append([tr("공유 GPU 메모리"), "%.1f/%.1f GB" % (gtt[0] / gb, gtt[1] / gb)])
             if vram or gtt:
                 u = (vram[0] if vram else 0) + (gtt[0] if gtt else 0)
                 t = (vram[1] if vram else 0) + (gtt[1] if gtt else 0)
-                kv.append(["GPU 메모리", "%.1f/%.1f GB" % (u / gb, t / gb)])
+                kv.append([tr("GPU 메모리"), "%.1f/%.1f GB" % (u / gb, t / gb)])
             if temp is not None:
-                kv.append(["온도", "%d °C" % round(temp)])
-            info = [["드라이버", g["driver"] or "—"], ["드라이버 버전", live.get("version") or g["version"] or "—"]]
+                kv.append([tr("온도"), self._temp(temp)])
+            if live.get("hotspot") is not None:
+                kv.append([tr("핫스폿 온도"), self._temp(live["hotspot"])])
+            if live.get("memtemp") is not None:
+                kv.append([tr("메모리 온도"), self._temp(live["memtemp"])])
+            if live.get("fan") is not None or live.get("fanpct") is not None:
+                f = [("%d RPM" % live["fan"]) if live.get("fan") is not None else "",
+                     ("%d%%" % live["fanpct"]) if live.get("fanpct") is not None else ""]
+                kv.append([tr("팬"), " ".join(x for x in f if x)])
+            if live.get("power") is not None:
+                kv.append([tr("전력"), "%.1f W" % live["power"]])
+            info = [[tr("드라이버"), g["driver"] or "—"], [tr("드라이버 버전"), live.get("version") or g["version"] or "—"]]
             if g["loc"]:
-                info.append(["실제 위치", g["loc"]])
+                info.append([tr("실제 위치"), g["loc"]])
+            if live.get("sclk"):
+                info.append([tr("GPU 클럭"), sensors.fmt_value("freq", live["sclk"])])
+            if live.get("mclk"):
+                info.append([tr("메모리 클럭"), sensors.fmt_value("freq", live["mclk"])])
             b = busy if busy is not None else 0
             out.append({"key": "gpu:" + g["addr"], "title": "GPU %d" % gi, "icon": "gpu", "value": "%d%%" % b,
-                        "sub": "%s\n%s" % (g["name"], ("%d%%" % b) + (" (%d °C)" % round(temp) if temp is not None else "")),
-                        "hist": self._push("gpu:" + g["addr"], b), "max": 100, "model": g["name"], "kv": kv, "info": info})
+                        "sub": "%s\n%s" % (g["name"], ("%d%%" % b) + (" (%s)" % self._temp(temp) if temp is not None else "")),
+                        "hist": self._push("gpu:" + g["addr"], b), "max": 100, "model": g["name"], "kv": kv, "info": info,
+                        **self._thist("gtemp:" + g["addr"], temp)})
+            if g["driver"] == "nvidia" and live:
+                nv = [("temp", tr("GPU 온도"), temp), ("power", tr("전력"), live.get("power")),
+                      ("pwm", tr("팬"), live.get("fanpct")), ("freq", tr("GPU 클럭"), live.get("sclk")),
+                      ("freq", tr("메모리 클럭"), live.get("mclk"))]
+                nvs = [{"kind": k, "label": lbl, "value": v, "crit": None, "id": "nv:%s:%s" % (g["addr"], k + lbl)}
+                       for k, lbl, v in nv if v is not None]
+                if nvs:
+                    sn["chips"].append({"name": "nvidia", "title": "nvidia-smi (%s)" % g["addr"], "sensors": nvs})
+        for bi, bt in enumerate(sn["batteries"]):
+            out.append(self._battery_item(bt, bi if len(sn["batteries"]) > 1 else None))
+        out.append(self._sensors_item(sn, ctemp))
         return out
+
+    # ---------- sensors (worker thread) ----------
+    def _temp(self, c):
+        return sensors.fmt_temp(c, self._fahr)
+
+    def _thist(self, key, c):
+        """The temperature line drawn over a graph (°C, 0-100) and its legend; nothing when there is no sensor."""
+        if c is None:
+            return {}
+        return {"thist": self._push(key, c), "tmax": 100, "temp": self._temp(c), "tlevel": sensors.level(c)}
+
+    def _battery_item(self, bt, num=None):
+        cap = bt["capacity"]
+        st = {"Charging": tr("충전 중"), "Discharging": tr("방전 중"), "Full": tr("완전히 충전됨"),
+              "Not charging": tr("충전 안 함")}.get(bt["status"], tr("알 수 없음"))
+        kv = [[tr("충전량"), ("%d%%" % cap) if cap is not None else "—"], [tr("상태"), st]]
+        if bt["watts"] is not None:
+            kv.append([tr("전력"), "%.1f W" % bt["watts"]])
+        if bt["left"] is not None:
+            kv.append([tr("남은 시간") if bt["status"] == "Discharging" else tr("완충까지"),
+                       tr("%d시간 %02d분") % (bt["left"] // 60, bt["left"] % 60)])
+        info = []
+        if bt["health"] is not None:
+            info.append([tr("배터리 수명"), "%d%%" % bt["health"]])
+        div = 1e6
+        if bt["design"]:
+            info.append([tr("설계 용량"), "%.1f %s" % (bt["design"] / div, bt["unit"])])
+        if bt["full"]:
+            info.append([tr("완전 충전 용량"), "%.1f %s" % (bt["full"] / div, bt["unit"])])
+        if bt["tech"]:
+            info.append([tr("종류"), bt["tech"]])
+        info.append([tr("장치"), bt["name"]])
+        return {"key": "bat:" + bt["name"], "title": tr("배터리") + (" %d" % num if num is not None else ""), "icon": "battery",
+                "value": ("%d%%" % cap) if cap is not None else "—",
+                "sub": "%s\n%s" % (("%d%%" % cap) if cap is not None else "—", st),
+                "hist": self._push("bat:" + bt["name"], cap or 0), "max": 100,
+                "model": bt["model"] or bt["name"], "kv": kv, "info": info}
+
+    def _sensors_item(self, sn, ctemp):
+        """센서: every sensor, grouped by chip, with the lowest and highest value since the window opened."""
+        f = self._fahr
+        rows = []
+        for c in sn["chips"]:
+            rows.append({"h": c["title"]})
+            for s in c["sensors"]:
+                mn, mx = (s["min"], s["max"]) if "min" in s else self._sens.track(s["id"], s["value"])
+                lv = sensors.level(s["value"], s.get("crit")) if s["kind"] == "temp" else "normal"
+                cur = sensors.fmt_value(s["kind"], s["value"], f)
+                if s.get("pwm") is not None:
+                    cur += "  (%d%%)" % s["pwm"]
+                rows.append({"l": s["label"], "c": cur, "mn": sensors.fmt_value(s["kind"], mn, f),
+                             "mx": sensors.fmt_value(s["kind"], mx, f), "lv": lv})
+        if sn["cpu"]["power"] is not None:
+            mn, mx = self._sens.track("rapl", sn["cpu"]["power"])
+            rows += [{"h": "RAPL"}, {"l": tr("CPU 패키지 전력"), "c": "%.1f W" % sn["cpu"]["power"],
+                                     "mn": "%.1f W" % mn, "mx": "%.1f W" % mx, "lv": "normal"}]
+        if sn["cpu"]["freqs"]:
+            rows.append({"h": tr("CPU 클럭")})
+            for cpu, mhz in sn["cpu"]["freqs"]:
+                mn, mx = self._sens.track("freq:" + cpu, mhz)
+                rows.append({"l": cpu.upper(), "c": sensors.fmt_value("freq", mhz), "mn": sensors.fmt_value("freq", mn),
+                             "mx": sensors.fmt_value("freq", mx), "lv": "normal"})
+        any_hw = any("h" not in r for r in rows)
+        temps = [s["value"] for c in sn["chips"] for s in c["sensors"] if s["kind"] == "temp"]
+        top = ctemp if ctemp is not None else (max(temps) if temps else None)
+        return {"key": "sensors", "title": tr("센서"), "icon": "thermometer",
+                "value": self._temp(top) if top is not None else "—",
+                "sub": (("CPU " if ctemp is not None else "") + self._temp(top)) if top is not None
+                else tr("이 하드웨어에서는 사용할 수 없습니다"),
+                "hist": self._push("sensors", top) if top is not None else [None] * 60, "max": 100,
+                "model": "", "kv": [], "info": [], "rows": rows if any_hw else [],
+                "empty": tr("이 하드웨어에서는 사용할 수 없습니다")}
 
     @staticmethod
     def _stop_nvsmi():
@@ -1398,19 +1527,19 @@ class Backend(QObject):
                 and e.get("X-GNOME-Autostart-enabled", "true") != "false"
             out.append({"id": "xdg:" + fn, "name": name_of(e) or fn[:-8], "icon": e.get("Icon", ""),
                         "publisher": e.get("X-DelayOS-Publisher", e.get("X-KDE-Publisher", "")), "enabled": enabled,
-                        "impact": "", "kind": "자동 시작"})
+                        "impact": "", "kind": tr("자동 시작")})
         # systemd user units enabled by the user (default.target.wants)
         wants = os.path.expanduser("~/.config/systemd/user/default.target.wants")
         if os.path.isdir(wants):
             for u in sorted(os.listdir(wants)):
                 out.append({"id": "unit:" + u, "name": u.rsplit(".", 1)[0], "icon": "", "publisher": "systemd", "enabled": True,
-                            "impact": "", "kind": "서비스"})
+                            "impact": "", "kind": tr("서비스")})
         disabled = os.path.expanduser("~/.config/delayos-taskmanager-disabled-units")
         try:
             with open(disabled) as f:
                 for u in f.read().split():
                     out.append({"id": "unit:" + u, "name": u.rsplit(".", 1)[0], "icon": "", "publisher": "systemd",
-                                "enabled": False, "impact": "", "kind": "서비스"})
+                                "enabled": False, "impact": "", "kind": tr("서비스")})
         except OSError:
             pass
         out.sort(key=lambda r: r["name"].lower())
@@ -1503,7 +1632,7 @@ class Backend(QObject):
                 r = subprocess.run(["systemctl", "--user", "enable" if on else "disable", unit], capture_output=True)
                 if r.returncode != 0 and not self._closing:
                     try:
-                        self.toast.emit("시작 앱 설정을 바꾸지 못했어요.")
+                        self.toast.emit(tr("시작 앱 설정을 바꾸지 못했어요."))
                     except RuntimeError:
                         pass
             _thread.start_new_thread(work, ())
@@ -1547,7 +1676,7 @@ class Backend(QObject):
                 continue
             unit, load, active, sub = parts[:4]
             desc = parts[4] if len(parts) > 4 else ""
-            state = {"running": "실행 중", "exited": "종료됨", "dead": "중지됨", "failed": "실패", "auto-restart": "다시 시작 중"}.get(sub, sub)
+            state = {"running": tr("실행 중"), "exited": tr("종료됨"), "dead": tr("중지됨"), "failed": tr("실패"), "auto-restart": tr("다시 시작 중")}.get(sub, sub)
             rows.append({"name": unit.rsplit(".", 1)[0], "unit": unit, "desc": desc, "state": state, "running": sub == "running"})
         return rows
 

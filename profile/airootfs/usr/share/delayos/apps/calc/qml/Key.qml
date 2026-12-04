@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Templates as T
 import DelayUI
 
-// Calculator key (§9.4): radius 6, #1E2129 (hover #262A33); digits a touch lighter; "=" accent with white text (blue accent).
+// Calculator key (§9.4): radius 6, #2D2D31 (hover #353539); digits a touch lighter; "=" accent with white text (blue accent).
 T.Button {
     id: k
     property string kind: "op"          // "num" | "op" | "eq"
@@ -35,7 +35,7 @@ T.Button {
     background: Rectangle {
         radius: Theme.rSm
         color: k.kind === "eq" ? (k.down ? Qt.darker(Theme.accent, 1.12) : k.hovered ? Qt.lighter(Theme.accent, 1.07) : Theme.accent)
-             : k.kind === "num" ? (Theme.dark ? (k.down ? Theme.key : k.hovered ? "#2E323C" : "#262A33") : (k.down ? "#ECEDF1" : k.hovered ? "#F6F7F9" : "#FFFFFF"))
-             : Theme.dark ? (k.down ? "#2A2E37" : k.hovered ? Theme.keyHover : Theme.key) : (k.down ? "#DFE1E6" : k.hovered ? "#E6E7EB" : "#ECEDF1")
+             : k.kind === "num" ? (Theme.dark ? (k.down ? Theme.key : k.hovered ? "#2E323C" : "#353539") : (k.down ? "#EAEAED" : k.hovered ? "#F6F7F9" : "#FFFFFF"))
+             : Theme.dark ? (k.down ? "#2A2E37" : k.hovered ? Theme.keyHover : Theme.key) : (k.down ? "#DFE1E6" : k.hovered ? "#E9E9EC" : "#EAEAED")
     }
 }

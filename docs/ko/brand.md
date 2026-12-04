@@ -144,7 +144,7 @@ DelayOS 로고를 쓰는 규칙입니다. 그림으로 한눈에 보려면 [repo
 
 | 위치 | 쓰는 파일 |
 |---|---|
-| 부팅 화면(Plymouth), 로그인 스플래시(ksplash), Windows 전환 화면 | `/usr/share/plymouth/themes/delayos/logo.png` (264px = 132px의 2배, 어두운 배경용 심벌). 아래 점 3개(`dot.png`)는 그대로입니다. |
+| 부팅 화면(Plymouth), 로그인 스플래시(ksplash) | `/usr/share/plymouth/themes/delayos/logo.png` (264px = 132px의 2배, 어두운 배경용 심벌). 아래 점 3개(`dot.png`)는 그대로입니다. |
 | 상단바 로고, 독의 시작 버튼 | `logo/delayos.svg` (`org.delayos.shell` `Logo.qml`) |
 | 아이콘 테마 `delayos-logo`, `delayos`, `distributor-logo`, `start-here`, `start-here-kde`, `start-here-kde-plasma` | `logo/delayos.svg`의 사본 |
 | 아이콘 테마 `delayos-logo-symbolic`, `start-here-symbolic` | `logo/delayos-symbolic.svg`의 사본 |

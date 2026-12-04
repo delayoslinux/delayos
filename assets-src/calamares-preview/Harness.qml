@@ -3,7 +3,7 @@ import QtQuick
 // Mimics the Calamares main window: sidebar (qml,top) + page + navigation (qml,bottom).
 Rectangle {
     width: 1035; height: 714
-    color: "#0E0F13"
+    color: "#1C1C1F"
     // mock of the per-module "config" object (welcomeq / finishedq)
     QtObject {
         id: config

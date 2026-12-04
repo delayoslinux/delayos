@@ -1,6 +1,6 @@
 #! /bin/sh
 set -e
-# DelayOS: the boot menu entries of the installed system, in Korean. Replaces grub's 10_linux
+# DelayOS: the boot menu entries of the installed system, in Korean or English (the system language, LANG of /etc/locale.conf). Replaces grub's 10_linux
 # (same kernels, same ids, same kernel command line; only the visible text differs):
 #   DelayOS                                   id gnulinux-simple-<uuid>
 #   DelayOS 고급 옵션                         id gnulinux-advanced-<uuid>
@@ -67,7 +67,7 @@ esac
 
 # Texts: Korean with the graphical terminal, ASCII without. Exported: submenus are a new context.
 cat << 'EOF'
-if [ "x${lang}" != x ]; then
+if [ "x${lang}" = xko_KR -o "x${lang}" = xko ]; then
   set delay_t_adv='DelayOS 고급 옵션'
   set delay_w_kernel='커널'
   set delay_w_fallback='대체 initramfs'
@@ -99,7 +99,7 @@ linux_entry ()
   if [ -z "$boot_device_id" ]; then
       boot_device_id="$(grub_get_device_id "${GRUB_DEVICE}")"
   fi
-  # titles are in double quotes: GRUB expands the delay_* variables; the kernel name is [A-Za-z0-9._-]
+  # titles are in double quotes: GRUB expands the delay_* variables; the kernel name is [A-Za-z0-9._+-]
   kname="$(echo "$version" | LC_ALL=C sed 's/[^A-Za-z0-9._+-]/_/g')"
   if [ x$type != xsimple ] ; then
       case $type in
@@ -217,11 +217,12 @@ kernel_unsigned ()
 
 is_top_level=true
 for linux in ${reverse_sorted_list}; do
-  echo "DelayOS 커널: $linux" >&2
+  case ${LANG:-} in ko*) echo "DelayOS 커널: $linux" >&2 ;; *) echo "DelayOS kernel: $linux" >&2 ;; esac
   sb_guard=false
   if [ "x$is_top_level" != xtrue ] && kernel_unsigned "$linux"; then
     sb_guard=true
-    echo "DelayOS 커널: $linux 은 서명되지 않았습니다 (Secure Boot를 켠 부팅 메뉴에는 나오지 않습니다)" >&2
+    case ${LANG:-} in ko*) echo "DelayOS 커널: $linux 은 서명되지 않았습니다 (Secure Boot를 켠 부팅 메뉴에는 나오지 않습니다)" >&2 ;;
+      *) echo "DelayOS kernel: $linux is not signed (not shown in the boot menu while Secure Boot is on)" >&2 ;; esac
   fi
   basename=`basename $linux`
   dirname=`dirname $linux`

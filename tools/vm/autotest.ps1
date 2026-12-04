@@ -56,8 +56,7 @@ switch ($Stage) {
     & $vnc click $Port 230 173 $VncPass
     & $vnc type $Port "test{wait800}{tab}{wait300}{tab}{wait300}{tab}{wait300}$TestPass{tab}{wait300}$TestPass{wait800}" $VncPass
     foreach ($i in 1..4) { & $vnc click $Port 1082 735 $VncPass; Start-Sleep 4 }
-    Shot 'inst-wingames'
-    & $vnc click $Port 1082 735 $VncPass; Start-Sleep 4; Shot 'inst-summary'
+    Shot 'inst-summary'
     & $vnc click $Port 1067 735 $VncPass
     for ($t = 0; $t -lt 120; $t++) {
       Start-Sleep 15

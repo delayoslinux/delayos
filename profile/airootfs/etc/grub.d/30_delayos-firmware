@@ -13,7 +13,7 @@ cat << EOF
 if [ "\$grub_platform" = "efi" ]; then
 	fwsetup --is-supported
 	if [ "\$?" = 0 ]; then
-		if [ "x\${lang}" != x ]; then set delay_t_fw='UEFI 펌웨어 설정'; else set delay_t_fw='UEFI firmware settings'; fi
+		if [ "x\${lang}" = xko_KR -o "x\${lang}" = xko ]; then set delay_t_fw='UEFI 펌웨어 설정'; else set delay_t_fw='UEFI firmware settings'; fi
 		menuentry "\${delay_t_fw}" --class delayos --class settings \$menuentry_id_option 'uefi-firmware' ${allowed_user_list}{
 			fwsetup
 		}

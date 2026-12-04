@@ -28,10 +28,10 @@ PlasmaCore.Dialog {
         if (osdAdditionalText !== "")
             return osdAdditionalText
         const i = String(icon)
-        if (i.indexOf("audio-volume") === 0 || i.indexOf("volume") >= 0) return "음량"
-        if (i.indexOf("microphone") >= 0) return "마이크"
-        if (i.indexOf("brightness") >= 0 || i.indexOf("display") >= 0) return "밝기"
-        if (i.indexOf("keyboard") >= 0) return "키보드 백라이트"
+        if (i.indexOf("audio-volume") === 0 || i.indexOf("volume") >= 0) return Tr.t("음량")
+        if (i.indexOf("microphone") >= 0) return Tr.t("마이크")
+        if (i.indexOf("brightness") >= 0 || i.indexOf("display") >= 0) return Tr.t("밝기")
+        if (i.indexOf("keyboard") >= 0) return Tr.t("키보드 백라이트")
         return ""
     }
 
@@ -117,14 +117,14 @@ PlasmaCore.Dialog {
                     // re-tessellated the rectangle on every key. A change while the OSD is up glides to the new
                     // value: the first frame is already 55 % of the way there (the % text is exact at once), the
                     // rest eases out in slideMs; a held volume key keeps retargeting from where the fill is.
-                    // A fresh show (or motion 0: 게이밍 / 최소 / potato) puts it in place.
+                    // A fresh show (or motion 0: 절전 / potato) puts it in place.
                     Rectangle {
                         id: fill
                         readonly property real tx: -track.width * (1 - Math.max(0, Math.min(1, osd.percent / Math.max(1, osd.osdMaxValue))))
                         width: track.width
                         height: parent.height
                         radius: 2
-                        color: osd.percent > 100 ? "#E8BC6A" : Theme.accent
+                        color: osd.percent > 100 ? "#E6A817" : Theme.accent
                         Component.onCompleted: x = tx
                         onTxChanged: {
                             fillAnim.stop()

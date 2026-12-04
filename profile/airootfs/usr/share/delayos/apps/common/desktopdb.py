@@ -1,4 +1,5 @@
-"""Tiny .desktop index (names in Korean when available, icons, exec, StartupWMClass, MIME types)."""
+"""Tiny .desktop index (names in the UI language: Name[ko] in a Korean session, else Name; icons, exec, StartupWMClass,
+MIME types)."""
 import os
 
 DIRS = [os.path.expanduser("~/.local/share/applications"), "/usr/local/share/applications",
@@ -24,8 +25,16 @@ def parse_desktop(path):
     return entry
 
 
+try:                           # Name[<lang>] of the UI language (pt_BR -> Name[pt_BR], Name[pt]), else Name
+    from i18n import locale_code as _lc
+    _code = _lc()
+    _NAME_KEYS = ("Name[%s]" % _code, "Name[%s]" % _code.split("_")[0], "Name") if not _code.startswith("en") else ("Name",)
+except Exception:              # i18n.py missing: plain Name (English is the default language)
+    _NAME_KEYS = ("Name",)
+
+
 def name_of(e):
-    for k in ("Name[ko_KR]", "Name[ko]", "Name"):
+    for k in _NAME_KEYS:
         if e.get(k):
             return e[k]
     return ""

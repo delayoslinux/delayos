@@ -31,7 +31,7 @@ Rectangle {
     radius: Theme.rMd
     color: flat ? "transparent" : (hovered ? (ma.pressed ? Theme.card : Theme.cardHover) : Theme.card)
     border.width: flat ? 0 : 1
-    border.color: Theme.dark ? Qt.rgba(1, 1, 1, 0.035) : "#E6E7EB"
+    border.color: Theme.dark ? Qt.rgba(1, 1, 1, 0.035) : "#E9E9EC"
     opacity: enabled ? 1 : 0.5
     // keyboard: a clickable row is a Tab stop (Space / Enter open it, ↑ ↓ go on)
     activeFocusOnTab: clickable

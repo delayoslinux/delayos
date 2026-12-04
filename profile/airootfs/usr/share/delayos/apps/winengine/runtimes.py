@@ -1,0 +1,184 @@
+"""Runtime per Windows program: Proton (the default) or Wine.
+
+~/.config/delayos/engine-apps.conf (read by /usr/local/bin/delay-open before it picks a runtime), one line per program:
+    KEY=VALUE        VALUE: auto (Proton first, as for a program without a line) | proton | wine
+KEY: the path below drive_c as "C:/Program Files/App/app.exe" when the file is inside a prefix (the same key for the
+Proton prefix and the Wine prefix next to it), else "<folder>/<file>" ("Downloads/setup.exe"). Keys are compared
+without regard to case; the last line for a key counts; lines starting with # are comments. delay-open writes
+"KEY=wine" when "Always use Wine for this app" was ticked in the question after a failed Proton start.
+
+delay-winengine --settings       the list of the programs that have a line (Automatic / Proton / Wine, Forget)
+delay-winengine --fallback FILE  "This app didn't start with Proton. Try again with Wine?": prints the answer on
+                                 stdout for delay-open: wine-always | wine-once | cancel
+"""
+import os
+import sys
+import threading
+
+from PySide6.QtCore import QObject, Qt, Slot, Signal, Property
+
+CONF = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "delayos", "engine-apps.conf")
+HEADER = "# Delay Engine: runtime per Windows program (KEY=auto|proton|wine; auto = Proton first). See delay-open.\n"
+VALUES = ("auto", "proton", "wine")
+PREFIX = os.path.expanduser("~/.local/share/delay/windows")
+
+
+def app_key(path):
+    """The key of a program file (the same rule as delay-open: the first "/drive_c/" of the path counts)."""
+    p = path if path.startswith("/") else os.path.join(os.getcwd(), path)
+    i = p.find("/drive_c/")
+    if i >= 0:
+        return "C:/" + p[i + len("/drive_c/"):]
+    d, b = p.rsplit("/", 1)
+    return d.rsplit("/", 1)[-1] + "/" + b
+
+
+def read():
+    """[(key, value)] in file order, one entry per key (the last line for it)."""
+    res = []
+    try:
+        with open(CONF, encoding="utf-8", errors="surrogateescape") as f:
+            for line in f:
+                line = line.rstrip("\r\n")
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, _, v = line.rpartition("=")
+                v = v.strip().lower()
+                if not k or v not in VALUES:
+                    continue
+                res = [(a, b) for a, b in res if a.lower() != k.lower()] + [(k, v)]
+    except OSError:
+        pass
+    return res
+
+
+def write(entries):
+    os.makedirs(os.path.dirname(CONF), exist_ok=True)
+    tmp = "%s.%d" % (CONF, os.getpid())
+    with open(tmp, "w", encoding="utf-8", errors="surrogateescape") as f:
+        f.write(HEADER)
+        for k, v in entries:
+            if "\n" not in k:
+                f.write("%s=%s\n" % (k, v))
+    os.replace(tmp, CONF)
+
+
+def _file_of(key):
+    """The program file of a C:/ key in the Proton or the Wine prefix, if it is there."""
+    if key[:3].upper() != "C:/":
+        return ""
+    for base in (PREFIX, PREFIX + "-wine"):
+        p = os.path.join(base, "drive_c", key[3:])
+        if os.path.isfile(p):
+            return p
+    return ""
+
+
+class RuntimeApps(QObject):
+    """The settings window's list: [{key, path, name, runtime}]."""
+    itemsChanged = Signal()
+    _rebuild = Signal()             # from the name thread, queued to the GUI thread
+
+    def __init__(self):
+        super().__init__()
+        self._items = []
+        self._names = {}                # key -> product name (read from the .exe in a thread)
+        self._rebuild.connect(self._build, Qt.QueuedConnection)
+        self.reload()
+
+    def _get_items(self):
+        return self._items
+    items = Property("QVariantList", _get_items, notify=itemsChanged)
+
+    @Slot()
+    def _build(self):
+        from engine import _tidy
+        out = []
+        for k, v in read():
+            out.append({"key": k, "runtime": v,
+                        "path": k.replace("/", "\\") if k[:3].upper() == "C:/" else k,
+                        "name": self._names.get(k) or _tidy(k)})
+        self._items = out
+        self.itemsChanged.emit()
+
+    @Slot()
+    def reload(self):
+        self._build()
+        todo = [i["key"] for i in self._items if i["key"] not in self._names]
+        if todo:
+            threading.Thread(target=self._read_names, args=(todo,), daemon=True).start()
+
+    def _read_names(self, keys):
+        from engine import product_name
+        found = False
+        for k in keys:
+            p = _file_of(k)
+            if p:
+                self._names[k] = product_name(p)
+                found = True
+        if found:
+            try:
+                self._rebuild.emit()     # queued to the GUI thread
+            except RuntimeError:
+                pass
+
+    @Slot(str, str)
+    def setRuntime(self, key, value):
+        if value not in VALUES:
+            return
+        # the place in the list stays the same
+        entries = [(k, value if k.lower() == key.lower() else v) for k, v in read()]
+        if not any(k.lower() == key.lower() for k, _ in entries):
+            entries.append((key, value))
+        self._save(entries)
+
+    @Slot(str)
+    def forget(self, key):
+        self._save([(k, v) for k, v in read() if k.lower() != key.lower()])
+
+    def _save(self, entries):
+        try:
+            write(entries)
+        except OSError as e:
+            print("delay-winengine: %s: %s" % (CONF, e), file=sys.stderr)
+        self._build()
+
+
+class FallbackAsk(QObject):
+    """The question after a failed Proton start; the answer goes to stdout (delay-open reads it)."""
+    nameChanged = Signal()
+
+    def __init__(self, path):
+        super().__init__()
+        from engine import _tidy
+        self._path = os.path.abspath(path)
+        self._name = _tidy(self._path)
+        self._done = False
+        threading.Thread(target=self._read_name, daemon=True).start()
+
+    def _read_name(self):
+        from engine import product_name
+        n = product_name(self._path)
+        if n != self._name:
+            self._name = n
+            try:
+                self.nameChanged.emit()
+            except RuntimeError:
+                pass
+
+    def _get_name(self):
+        return self._name
+    name = Property(str, _get_name, notify=nameChanged)
+
+    @Slot(str)
+    def answer(self, choice):
+        if self._done:
+            return
+        self._done = True
+        if choice not in ("wine-always", "wine-once"):
+            choice = "cancel"
+        try:
+            sys.stdout.write(choice + "\n")
+            sys.stdout.flush()
+        except (OSError, ValueError):
+            pass

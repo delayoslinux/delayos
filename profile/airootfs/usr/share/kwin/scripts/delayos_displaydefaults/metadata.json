@@ -1,0 +1,14 @@
+{
+    "KPackageStructure": "KWin/Script",
+    "KPlugin": {
+        "Category": "Window Management",
+        "Description": "When a display is connected: native resolution at its highest refresh rate and VRR \"Automatic\" (delay-display-defaults; a setting changed by hand stays)",
+        "Description[ko]": "디스플레이를 연결하면 기본 해상도·최고 주사율과 VRR \"자동\"으로 맞춥니다 (delay-display-defaults, 직접 바꾼 설정은 그대로)",
+        "EnabledByDefault": true,
+        "Id": "delayos_displaydefaults",
+        "License": "GPL-3.0-or-later",
+        "Name": "DelayOS display defaults",
+        "Name[ko]": "DelayOS 디스플레이 기본값"
+    },
+    "X-Plasma-API": "javascript"
+}

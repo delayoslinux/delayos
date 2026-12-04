@@ -31,18 +31,18 @@ SPage {
         function onProcDone(id, code) {
             if (id !== "uninstall") return
             var n = pg.removing; pg.removing = ""
-            if (code === 0) { win.toast(n + " 제거됨"); pg.load() } else if (code !== 126 && code !== 127) win.toast("제거하지 못했습니다", "g:cross")      // 126/127: the password prompt was cancelled
+            if (code === 0) { win.toast(n + qsTr(" 제거됨")); pg.load() } else if (code !== 126 && code !== 127) win.toast(qsTr("제거하지 못했습니다"), "g:cross")      // 126/127: the password prompt was cancelled
         }
     }
 
     RowLayout {
         Layout.fillWidth: true; Layout.bottomMargin: 8; spacing: 10
-        SField { placeholder: "앱 검색"; implicitWidth: 260; onQueryChanged: pg.filter = query }
+        SField { placeholder: qsTr("앱 검색"); implicitWidth: 260; onQueryChanged: pg.filter = query }
         Item { Layout.fillWidth: true }
-        SText { text: "정렬 기준:"; role: "sub"; font.pixelSize: 12 }
-        SDropdown { implicitWidth: 120; model: ["이름", "크기"]; onActivated: (i) => pg.sortMode = i }
+        SText { text: qsTr("정렬 기준:"); role: "sub"; font.pixelSize: 12 }
+        SDropdown { implicitWidth: 120; model: [qsTr("이름"), qsTr("크기")]; onActivated: (i) => pg.sortMode = i }
     }
-    SText { text: pg.loading ? "앱 목록을 불러오는 중…" : pg.shownCount + "개 앱"; role: "sub"; Layout.bottomMargin: 4 }
+    SText { text: pg.loading ? qsTr("앱 목록을 불러오는 중…") : pg.shownCount + qsTr("개 앱"); role: "sub"; Layout.bottomMargin: 4 }
     SListIn { repeater: appRep; maxRows: 10 }
     Repeater {
         id: appRep
@@ -51,13 +51,13 @@ SPage {
             visible: pg.match(modelData)
             appIcon: modelData.icon || "application-x-executable"
             title: modelData.name
-            subtitle: [modelData.source === "flatpak" ? "Flathub" : modelData.source === "pacman" ? "DelayOS 저장소" : "사용자", modelData.version, modelData.size].filter(function(x) { return x }).join("  ·  ")
+            subtitle: [modelData.source === "flatpak" ? "Flathub" : modelData.source === "pacman" ? qsTr("DelayOS 저장소") : qsTr("사용자"), modelData.version, modelData.size].filter(function(x) { return x }).join("  ·  ")
             Row {
                 spacing: 8
                 SText { visible: pg.removing === modelData.name; text: pg.log; role: "sub"; width: 200; anchors.verticalCenter: parent.verticalCenter; horizontalAlignment: Text.AlignRight }
-                SButton { text: "열기"; onClicked: sys.detach(["gtk-launch", modelData.id]) }
+                SButton { text: qsTr("열기"); onClicked: sys.detach(["gtk-launch", modelData.id]) }
                 SButton {
-                    text: "제거"; enabled: modelData.removable && pg.removing === ""; busy: pg.removing === modelData.name
+                    text: qsTr("제거"); enabled: modelData.removable && pg.removing === ""; busy: pg.removing === modelData.name
                     onClicked: { pg.confirmApp = modelData; confirm.open() }
                 }
             }
@@ -66,12 +66,12 @@ SPage {
     SDialog {
         id: confirm
         parent: pg
-        title: pg.confirmApp ? pg.confirmApp.name + " 제거" : ""
-        text: "이 앱과 관련 정보가 제거됩니다. 내 파일은 그대로 남습니다."
-        acceptText: "제거"; acceptKind: "danger"
+        title: pg.confirmApp ? qsTr("%1 제거").arg(pg.confirmApp.name) : ""
+        text: qsTr("이 앱과 관련 정보가 제거됩니다. 내 파일은 그대로 남습니다.")
+        acceptText: qsTr("제거"); acceptKind: "danger"
         onAccepted: {
             var a = pg.confirmApp; confirm.close()
-            pg.removing = a.name; pg.log = "제거하는 중…"
+            pg.removing = a.name; pg.log = qsTr("제거하는 중…")
             win.call("pkgs.uninstall_argv", [a.source, a.pkg, a.scope || "system"], function(argv) { sys.spawn("uninstall", argv) })
         }
     }

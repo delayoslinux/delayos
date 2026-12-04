@@ -1,5 +1,6 @@
 import QtQuick
 import DelayShell as DS
+import DelayUI
 
 // Right-click area for the parts of a DelayOS bar that have no menu of their own (top bar, status
 // area, gaming pill): a small DelayOS menu instead of Plasma's "configure panel" menu.
@@ -13,13 +14,13 @@ MouseArea {
     Exec { id: sh }
     function entries() {
         return [
-            { text: "작업 관리자", glyph: "activity", run: function() { DS.AppLaunch.launch("taskmanager") } },
-            { text: "바탕 화면 보기", glyph: "monitor",
+            { text: Tr.t("작업 관리자"), glyph: "activity", run: function() { DS.AppLaunch.launch("taskmanager") } },
+            { text: Tr.t("바탕 화면 보기"), glyph: "monitor",
               run: function() { sh.run("qdbus6 org.kde.kglobalaccel /component/kwin org.kde.kglobalaccel.Component.invokeShortcut 'Show Desktop'") } },
             { separator: true },
-            { text: area.taskbar ? "독으로 전환" : "작업 표시줄로 전환", glyph: "arrow-left-right",
+            { text: area.taskbar ? Tr.t("독으로 전환") : Tr.t("작업 표시줄로 전환"), glyph: "arrow-left-right",
               run: function() { sh.run("setsid -f /usr/local/bin/delay-shell-layout " + (area.taskbar ? "dock" : "taskbar")) } },
-            { text: "설정", glyph: "settings", run: function() { DS.AppLaunch.launch("settings") } }
+            { text: Tr.t("설정"), glyph: "settings", run: function() { DS.AppLaunch.launch("settings") } }
         ]
     }
     onClicked: (m) => {

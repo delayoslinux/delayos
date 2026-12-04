@@ -16,7 +16,7 @@ Q=$(command -v qdbus6 || command -v qdbus)
 CFG=delayosrc
 
 ps_eval() { "$Q" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$1"; }
-get() { kreadconfig6 --file "$CFG" --group Shell --key "$1" --default "$2"; }
+get() { cfg "$CFG" Shell "$1" "$2"; }      # awk (cfg below), not a kreadconfig6 start: status asks twice
 set_() { kwriteconfig6 --file "$CFG" --group Shell --key "$1" "$2"; }
 # [group] key of a KConfig file without a Qt program: $1 file $2 group $3 key $4 default
 cfg() {
@@ -42,7 +42,7 @@ panels().forEach(function (p) {
             if (v !== undefined && v !== null && String(v).length) c.writeEntry(k, String(v));
         });
     });
-    // free the widget shortcuts (Meta+Space/A/V/X) so the widgets of the new panel can take them
+    // free the widget shortcuts (Meta+S/A/V/X) so the widgets of the new panel can take them
     p.widgetIds.forEach(function (id) { try { var w = p.widgetById(id); if (w && w.globalShortcut) w.globalShortcut = ""; } catch (e) {} });
 });'
 

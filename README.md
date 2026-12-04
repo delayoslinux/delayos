@@ -10,17 +10,19 @@
 
 # DelayOS: an Arch-based gaming desktop
 
-DelayOS is a gaming-focused distribution built on Arch Linux and KDE Plasma 6 (Wayland). It ships a bottom taskbar (or an optional top bar and dock), Korean-first defaults, its own apps (Notepad, Calculator, Task Manager, Snip, Files, Settings, Store, ...), and the `linux-delayos` kernel (kernel.org Linux 7.3.x with BORE and other patches).
+DelayOS is a gaming-focused distribution built on Arch Linux and KDE Plasma 6 (Wayland). It ships a bottom taskbar (or an optional top bar and dock), English by default with a full Korean setup one boot-menu entry away, its own apps (Notepad, Calculator, Task Manager, Snip, Files, Settings, Store, ...), and the `linux-delayos` kernel (kernel.org Linux 7.3.x with BORE and other patches).
 
 > Status: **beta**. Features that could not be verified on real hardware (for example Fortnite through EAC Linux v2) are marked as such in the docs.
 
 ## Download (no build needed)
 
-**[Download the ISO](https://robiox-ui.github.io/delayos/download/)** (`delayos-YYYY.MM.DD-x86_64.iso` plus `.sha256`, served from [SourceForge](https://sourceforge.net/projects/delayos/files/); the ISO is larger than GitHub's 2 GB release file limit). Website: [robiox-ui.github.io/delayos](https://robiox-ui.github.io/delayos/). Publishing steps and verification: [docs/en/release.md](docs/en/release.md).
+**[Download the ISO](https://robiox-ui.github.io/delayos/download/)** (`delayos-YYYY.MM.DD-x86_64.iso` plus `.sha256`, served from [SourceForge](https://sourceforge.net/projects/delayos/files/); the ISO is larger than GitHub's 2 GB release file limit). Website: [robiox-ui.github.io/delayos](https://robiox-ui.github.io/delayos/). Publishing steps and verification: [docs/en/release.md](docs/en/release.md). The ISO is about 3.5 GB; apps like Chrome, LibreOffice, GIMP install from the Store in one click.
 
 1. Download the ISO and verify it: `sha256sum -c delayos-*.iso.sha256` (Windows: `Get-FileHash`).
 2. Write it to a USB stick with Rufus (ISO or DD mode), balenaEtcher, or `dd`.
 3. Boot the stick and run "DelayOS Install". You can also just try the live session without installing.
+
+**Coming from Windows?** Step-by-step guide with the boot-menu keys, Rufus settings and Secure Boot: [How to install DelayOS](https://robiox-ui.github.io/delayos/install.html) ([source](site/install.html)).
 
 ## Build
 
@@ -57,10 +59,11 @@ After the reboot DelayOS starts, and DelayOS installed from this stick boots wit
 |---|---|
 | Translucent glass UI, blue accent (#4D6BFE) | KWin blur, `DelayDark`/`DelayLight` color schemes, DelayOS desktop theme and window decoration |
 | Bottom taskbar (default), or top bar + dock | `org.delayos.topbar`, `org.delayos.dock`, `delay-shell-layout` |
-| Start menu, command bar (Meta+Space), control center, calendar, clipboard (Meta+V), Win+X menu | `org.delayos.*` widgets and the `DelayShell` QML module |
-| Gaming mode toggle (Meta+G) | `org.delayos.gamingtoggle`, `delay-gamemode` (sched-ext LAVD performance mode) |
+| Start menu, command bar (Win+S), control center (Win+A), calendar, clipboard (Win+V), Win+X menu | `org.delayos.*` widgets and the `DelayShell` QML module |
+| Game mode (Control Center, Win+G) | `delay-gamemode` (sched-ext LAVD performance mode) |
+| Windows 11 keyboard shortcuts (Win = the Windows key) | KDE global shortcuts, KWin script `delayos_windowkeys`, fcitx5 ([docs/en/keyboard-shortcuts.md](docs/en/keyboard-shortcuts.md)) |
 | Own apps | Notepad, Calculator, Task Manager, Snip, Files, Terminal, Settings, Store, Welcome, Drivers |
-| Run .exe/.msi | Windows app engine (Wine/Proton, DXVK) |
+| Run .exe/.msi | Delay Engine (Wine/Proton, DXVK) |
 | Android apps | Waydroid-based Android apps with a game-key overlay |
 | App store | Flathub |
 | System info | `delayfetch` (fastfetch with the DelayOS logo) |
@@ -103,7 +106,7 @@ profile/              archiso profile
 
 ## Languages
 
-The documentation is in [docs/en](docs/en/README.md) (English) and [docs/ko](docs/ko/README.md) (Korean). The ISO installs in Korean or English (your choice in the installer), and the apps follow the system language ([docs/en/i18n.md](docs/en/i18n.md)).
+The documentation is in [docs/en](docs/en/README.md) (English) and [docs/ko](docs/ko/README.md) (Korean). The ISO starts in English ("DelayOS (Korean)" in the boot menu starts it in Korean), the installer offers both languages, and the apps follow the system language ([docs/en/i18n.md](docs/en/i18n.md)).
 
 ## Credits / Inspiration
 

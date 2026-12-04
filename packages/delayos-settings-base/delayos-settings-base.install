@@ -50,7 +50,7 @@ _wine_fonts() {
     return 0
 }
 
-# Latency (docs/latency.md): the kernel options delay-postinstall writes for new installations, added
+# Latency (docs/ko/latency.md): the kernel options delay-postinstall writes for new installations, added
 # once to systems installed before. Only to the stock DelayOS line (it has split_lock_detect=off),
 # an option that is there already (with any value) is left as it is, nothing is ever removed.
 _latency_cmdline() {

@@ -19,7 +19,7 @@ Rectangle {
     radius: Theme.rMd
     color: Theme.card
     border.width: Theme.dark ? 0 : 1
-    border.color: "#E6E7EB"
+    border.color: "#E9E9EC"
     implicitHeight: head.height + (expanded ? bodyCol.implicitHeight + bodyPadding * 2 + 1 : 0)
     clip: true
     // opening: the card makes room at once (no animated height), the body fades in and slides 8 px down into
@@ -46,7 +46,7 @@ Rectangle {
             rotation: root.expanded ? 0 : 180; Behavior on rotation { NumberAnimation { duration: Theme.ms(130); easing.type: Easing.OutCubic } } }
         }
     }
-    Rectangle { visible: root.expanded; y: head.height; width: parent.width; height: 1; color: Theme.dark ? Qt.rgba(1,1,1,0.04) : "#ECEDF1" }
+    Rectangle { visible: root.expanded; y: head.height; width: parent.width; height: 1; color: Theme.dark ? Qt.rgba(1,1,1,0.04) : "#EAEAED" }
     ColumnLayout {
         id: bodyCol
         visible: root.expanded

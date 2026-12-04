@@ -54,7 +54,7 @@ Item {
         radius: Theme.rMd
         color: Theme.card
         border.width: 1
-        border.color: Theme.dark ? Qt.rgba(1, 1, 1, 0.035) : "#E6E7EB"
+        border.color: Theme.dark ? Qt.rgba(1, 1, 1, 0.035) : "#E9E9EC"
         transform: Translate { id: slide }
         ColumnLayout {
             id: bodyCol

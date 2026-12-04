@@ -67,7 +67,7 @@ GitHub Pages를 쓰지 않은 이유는 크기 제한입니다. Pages는 사이�
 | `delayos-branding` | 로고, `os-release`, Plymouth, SDDM 테마, 배경 화면, `delayfetch` |
 | `delayos-shell` | 플라스모이드, `DelayShell`/`DelayUI` QML, 룩앤필, 창 장식, 색 구성, `DelayOS` 아이콘 테마, KDE 기본 설정(`/etc/xdg`, `/etc/skel/.config`) |
 | `delayos-apps` | PySide6 앱(설정, 스토어, 작업 관리자, 파일 탐색기, 메모장, 계산기 등)과 `delay-sys-helper` |
-| `delayos-winboot` | Windows 전환, 숨겨진 Windows(`delay-winsetup`), Secure Boot 커널 훅 |
+| `delayos-winsetup` | Secure Boot 체인(`delay-winsetup`, 커널 훅), 예전에 만든 숨겨진 Windows 유지; `delayos-winboot`를 대체하고 없어진 "Windows 전환"(17라운드)의 흔적을 정리 |
 | `delayos-keyring` | 저장소 공개 키 |
 | `delayos-mirrorlist` | `/etc/pacman.d/delayos-mirrorlist` |
 | `delayos-desktop` | 위 전부에 의존하는 메타 패키지 |

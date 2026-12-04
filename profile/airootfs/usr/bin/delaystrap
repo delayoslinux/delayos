@@ -1,5 +1,5 @@
 #!/bin/bash
-# DelayStrap, the DelayOS Roblox launcher (docs/delaystrap.md). Roblox runs in Sober (Flathub
+# DelayStrap, the DelayOS Roblox launcher (docs/ko/delaystrap.md). Roblox runs in Sober (Flathub
 # org.vinegarhq.Sober, VinegarHQ, proprietary freeware, installed on demand and never shipped by DelayOS).
 #   delaystrap                         the DelayStrap window (first run: setup wizard)
 #   delaystrap --settings              the window on its settings pages
@@ -13,7 +13,7 @@
 # set the latency environment, exec. Game integration, the parts of delay-game that apply to a Flatpak:
 #   - GameMode: Sober registers the real game process itself through the GameMode portal
 #     (config enable_gamemode, on by default and in every preset). gamemoded then runs DelayOS's
-#     start hook (delay-gamemode hook-start: power profile, LAVD, V-Cache cores first on X3D, ...).
+#     start hook (delay-gamemode hook-start: power profile, GPU, V-Cache cores first on X3D, ...).
 #     gamemoderun around "flatpak run" would only register the flatpak process (LD_PRELOAD does not
 #     reach into the sandbox), so it is not used.
 #   - no vsync queue: Mesa immediate present mode / vblank_mode=0 (Flatpak passes these into the

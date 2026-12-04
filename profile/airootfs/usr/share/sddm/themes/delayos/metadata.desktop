@@ -1,6 +1,7 @@
 [SddmGreeterTheme]
 Name=DelayOS
-Description=DelayOS 로그인 화면
+Description=DelayOS login screen
+Description[ko]=DelayOS 로그인 화면
 Author=DelayOS
 Copyright=CC-BY-SA-4.0
 License=CC-BY-SA-4.0

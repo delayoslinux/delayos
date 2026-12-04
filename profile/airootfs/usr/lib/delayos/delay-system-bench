@@ -1,0 +1,78 @@
+#!/bin/bash
+# delay-bench system (/usr/lib/delayos/delay-system-bench): a short benchmark whose summary can be shared (round 17).
+#   delay-bench system           kernel latency (sudo, about 2 minutes) + a 3D frame rate run, then a summary
+#   delay-bench system --quick   1 latency run instead of 3
+# Latency: /usr/lib/delayos/delay-kernel-bench (tools/kernel-bench.sh; needs perf and rt-tests).
+# Frame rate: glmark2 (score) or vkmark (Vulkan score) when installed. In a virtual machine frame rates
+# say nothing about real hardware.
+set -u
+runs=3; [[ ${1:-} == --quick ]] && runs=1
+need=()
+command -v perf >/dev/null || need+=(perf)
+command -v cyclictest >/dev/null || need+=(rt-tests)
+if ! command -v glmark2-wayland >/dev/null && ! command -v glmark2 >/dev/null && ! command -v vkmark >/dev/null; then need+=(glmark2); fi
+if (( ${#need[@]} )); then
+  echo "Missing tools: ${need[*]}"
+  echo "Install them with:  sudo pacman -S --needed ${need[*]}"
+  read -r -p "Install now? [y/N] " a
+  [[ $a == [yYjJ]* ]] && sudo pacman -S --needed "${need[@]}"
+fi
+label=bench-$(date +%Y%m%d-%H%M%S)
+lat="-"
+if command -v perf >/dev/null && command -v cyclictest >/dev/null; then
+  echo "== Kernel latency ($runs run(s), keep the PC idle) =="
+  sudo bash /usr/lib/delayos/delay-kernel-bench "$label" "$runs" >/dev/null
+  lat=$(tail -1 "/var/tmp/kbench-$label.txt" 2>/dev/null | sed 's/^median //')
+fi
+fps="-"
+echo "== 3D frame rate =="
+if command -v glmark2-wayland >/dev/null && [[ -n ${WAYLAND_DISPLAY:-} ]]; then
+  fps="glmark2=$(glmark2-wayland --size 1280x720 2>/dev/null | awk '/glmark2 Score/ {print $NF}')"
+elif command -v glmark2 >/dev/null; then
+  fps="glmark2=$(glmark2 --size 1280x720 2>/dev/null | awk '/glmark2 Score/ {print $NF}')"
+elif command -v vkmark >/dev/null; then
+  fps="vkmark=$(vkmark --size 1280x720 2>/dev/null | awk '/vkmark Score/ {print $NF}')"
+fi
+virt=$(systemd-detect-virt 2>/dev/null || echo none)
+cpu=$(awk -F': ' '/model name/ {print $2; exit}' /proc/cpuinfo)
+gpu=$(lspci 2>/dev/null | awk -F': ' '/VGA|3D/ {print $2; exit}')
+# Display: mode, refresh rate and VRR policy per enabled output (kscreen-doctor -j, only in the desktop session)
+disp="-"
+if command -v kscreen-doctor >/dev/null && [[ -n ${WAYLAND_DISPLAY:-} ]]; then
+  disp=$(kscreen-doctor -j 2>/dev/null | python3 -IS -c '
+import json, sys
+try:
+    d = json.load(sys.stdin)
+except Exception:
+    sys.exit()
+vrr = {0: "never", 1: "always", 2: "automatic"}
+r = []
+for o in d.get("outputs", []):
+    if not o.get("connected", True) or not o.get("enabled", True):
+        continue
+    m = next((m for m in o.get("modes", []) if str(m["id"]) == str(o.get("currentModeId"))), None)
+    if not m:
+        continue
+    top = max((x.get("refreshRate", 0) for x in o.get("modes", []) if x["size"] == m["size"]), default=0)
+    s = "%s %dx%d@%.2fHz (max %.0f)" % (o.get("name"), m["size"]["width"], m["size"]["height"], m.get("refreshRate", 0), top)
+    s += " VRR=" + (vrr.get(o["vrrPolicy"], "?") if "vrrPolicy" in o else "incapable")
+    if "hdr" in o:
+        s += " HDR=" + ("on" if o["hdr"] else "off")
+    r.append(s)
+print("; ".join(r))
+' 2>/dev/null)
+  [[ -n $disp ]] || disp="-"
+fi
+cat <<SUM
+
+==== DelayOS benchmark summary (copy and share) ====
+DelayOS $(. /etc/os-release; echo "${VERSION_ID:-${BUILD_ID:-}}")  kernel $(uname -r)
+CPU: $cpu ($(nproc) threads)
+GPU: ${gpu:-unknown}
+Display: $disp
+Scheduler: $( [[ $(cat /sys/kernel/sched_ext/state 2>/dev/null) == enabled ]] && echo "sched-ext $(cat /sys/kernel/sched_ext/root/ops 2>/dev/null)" || echo "BORE (bore=$(sysctl -n kernel.sched_bore 2>/dev/null || echo -))")
+Mitigations: $(grep -o 'mitigations=[a-z]*' /proc/cmdline || echo default)   Virtual machine: $virt
+Latency (us, lower is better): $lat
+3D: $fps$( [[ $virt != none ]] && echo "   (virtual machine: not meaningful for real hardware)")
+=====================================================
+SUM

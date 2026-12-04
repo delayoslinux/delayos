@@ -5,11 +5,12 @@ every change is `pkexec delay-sys-helper recovery ...`, spawned from QML so its 
 import json
 
 from syskit import sh
+from i18n import tr
 
 INFO = "/usr/lib/delayos/delay-recovery-info"
 
-KIND = {"pacman-pre": "앱 설치/업데이트 전", "pacman-post": "앱 설치/업데이트 후", "timeline": "자동 (매일)",
-        "manual": "직접 만듦", "rollback": "되돌리기 전 상태", "reset": "초기화 전 상태"}
+KIND = {"pacman-pre": tr("앱 설치/업데이트 전"), "pacman-post": tr("앱 설치/업데이트 후"), "timeline": tr("자동 (매일)"),
+        "manual": tr("직접 만듦"), "rollback": tr("되돌리기 전 상태"), "reset": tr("초기화 전 상태")}
 
 
 def _size(n):
@@ -40,9 +41,9 @@ def status():
                 raw.pop()
             words = [w for i, w in enumerate(raw) if not w.startswith("-") and w != "pacman"
                      and not (i and raw[i - 1] == "--color")]
-            desc = ", ".join(words[:4]) + (" 외 %d개" % (len(words) - 4) if len(words) > 4 else "") if words else "시스템 업데이트"
+            desc = ", ".join(words[:4]) + (tr(" 외 %d개") % (len(words) - 4) if len(words) > 4 else "") if words else tr("시스템 업데이트")
         snaps.append({"num": s.get("num"), "date": s.get("date", ""), "kind": kind, "kindText": KIND.get(kind, ""),
-                      "desc": desc or KIND.get(kind, "스냅샷"), "booted": bool(s.get("booted"))})
+                      "desc": desc or KIND.get(kind, tr("스냅샷")), "booted": bool(s.get("booted"))})
     return {
         "ok": bool(d),
         "supported": bool(snap.get("supported")), "enabled": bool(snap.get("enabled")),

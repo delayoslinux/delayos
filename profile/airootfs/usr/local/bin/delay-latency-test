@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# delay-latency-test: DelayOS 지연 측정 (docs/latency.md). 각 경로를 0.1 ms(100 µs) 목표와 비교합니다.
+# delay-latency-test: DelayOS 지연 측정 (docs/ko/latency.md). 각 경로를 0.1 ms(100 µs) 목표와 비교합니다.
 #
 #   delay-latency-test            약 70초. 인터넷 불필요, 시스템 설정을 바꾸지 않습니다.
 #   delay-latency-test --mouse    마우스 폴링 속도도 잽니다(5초 동안 마우스를 계속 움직이세요)
@@ -12,17 +12,38 @@
 #   4. 입력: 커널 이벤트 → 사용자 프로그램 (KWin의 libinput 스레드와 같은 경로, uinput 가상 장치)
 #                                                       p99 < 100 µs
 #   5. 마우스 폴링 간격 (--mouse)                        ≤ 1000 µs (1000 Hz 이상)
-#   6. DelayOS 도구 (cpu-opt, 게이밍 모드 상태)          참고값
+#   6. DelayOS 도구 (cpu-opt, 게임 모드 상태)          참고값
 # 화면 출력(스캔아웃 1회 = 240 Hz에서 4.17 ms)은 물리적 하한이라 이 도구가 재지 않습니다.
 # root 권한이 필요합니다(실시간 우선순위, uinput). 다른 사용자는 sudo로 다시 실행합니다.
 set -u
+. /usr/lib/delayos/delay-lang.sh
 export LC_ALL=C
 QUICK=0 MOUSE=0
 for a in "$@"; do
   case $a in
     --quick) QUICK=1 ;; --mouse) MOUSE=1 ;;
-    -h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-    *) echo "알 수 없는 옵션: $a" >&2; exit 2 ;;
+    -h|--help)
+      if [[ $DELAY_KO == 1 ]]; then sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0; fi
+      cat <<'EOF'
+delay-latency-test: DelayOS latency test (docs/ko/latency.md). Compares each path with a 0.1 ms (100 µs) target.
+
+  delay-latency-test            about 70 s. No internet needed; changes no system settings.
+  delay-latency-test --mouse    also measures the mouse polling rate (keep moving the mouse for 5 s)
+  delay-latency-test --quick    shorter measurements (about 25 s)
+
+Paths:
+  1. scheduler wakeup (cyclictest, real-time thread)        p99 < 100 µs
+  2. the same under load (hackbench uses every core)        p99 < 100 µs
+  3. normal thread wakeup (SCHED_OTHER, like game threads)  p99 < 100 µs
+  4. input: kernel event -> user program (the path of KWin's libinput thread, uinput virtual device)
+                                                            p99 < 100 µs
+  5. mouse polling interval (--mouse)                       <= 1000 µs (1000 Hz or more)
+  6. DelayOS tools (cpu-opt, game mode status)              for reference
+Display output (one scanout = 4.17 ms at 240 Hz) is a physical lower bound and is not measured here.
+Needs root (real-time priority, uinput). Other users are re-run with sudo.
+EOF
+      exit 0 ;;
+    *) lt "알 수 없는 옵션: $a" "unknown option: $a"; echo "$LT" >&2; exit 2 ;;
   esac
 done
 if [[ $EUID -ne 0 ]]; then
@@ -33,10 +54,17 @@ TARGET=100
 FAILS=0
 tmp=$(mktemp -d /tmp/delay-latency.XXXXXX); trap 'kill $(jobs -p) 2>/dev/null; rm -rf "$tmp"' EXIT
 
-line() { # name value(us) target(us) [note]
-  local ok="통과"; [[ $2 == "-" ]] && ok="건너뜀" || { awk -v v="$2" -v t="$3" 'BEGIN{exit !(v+0 <= t+0)}' || { ok="미달"; FAILS=$((FAILS+1)); }; }
-  # value first: Hangul is two columns wide, so a padded name column does not line up
-  printf '  [%s] %8s µs  (목표 ≤ %s µs)  %s %s\n' "$ok" "$2" "$3" "$1" "${4:-}"
+line() { # name-ko name-en value(us) target(us) [note-ko note-en]
+  local name note ok
+  lt "$1" "$2"; name=$LT; lt "${5:-}" "${6:-}"; note=$LT; shift 2
+  if [[ $DELAY_KO == 1 ]]; then
+    ok="통과"; [[ $1 == "-" ]] && ok="건너뜀" || { awk -v v="$1" -v t="$2" 'BEGIN{exit !(v+0 <= t+0)}' || { ok="미달"; FAILS=$((FAILS+1)); }; }
+    # value first: Hangul is two columns wide, so a padded name column does not line up
+    printf '  [%s] %8s µs  (목표 ≤ %s µs)  %s %s\n' "$ok" "$1" "$2" "$name" "$note"
+  else
+    ok="pass"; [[ $1 == "-" ]] && ok="skip" || { awk -v v="$1" -v t="$2" 'BEGIN{exit !(v+0 <= t+0)}' || { ok="FAIL"; FAILS=$((FAILS+1)); }; }
+    printf '  [%s] %8s µs  (target ≤ %s µs)  %s %s\n' "$ok" "$1" "$2" "$name" "$note"
+  fi
 }
 
 # p99 and max (µs) of a cyclictest histogram (-h): lines "<us> <count cpu0> <count cpu1> ..."
@@ -48,33 +76,35 @@ cyc_stats() { # $1 = output file
              print p, mx }' "$1"
 }
 
-echo "DelayOS 지연 측정 — 목표: 경로마다 0.1 ms (100 µs)"
-echo "  커널 $(uname -r), $(nproc) 스레드, $(awk -F': ' '/^model name/ {print $2; exit}' /proc/cpuinfo)"
-grep -q hypervisor /proc/cpuinfo && echo "  ※ 가상 머신입니다. 지연 수치는 호스트가 좌우하므로 실제 PC에서 다시 재세요."
+lt "DelayOS 지연 측정 — 목표: 경로마다 0.1 ms (100 µs)" "DelayOS latency test — target: 0.1 ms (100 µs) per path"; echo "$LT"
+cpu=$(awk -F': ' '/^model name/ {print $2; exit}' /proc/cpuinfo)
+lt "  커널 $(uname -r), $(nproc) 스레드, $cpu" "  kernel $(uname -r), $(nproc) threads, $cpu"; echo "$LT"
+lt "  ※ 가상 머신입니다. 지연 수치는 호스트가 좌우하므로 실제 PC에서 다시 재세요." "  ※ This is a virtual machine. The host decides the latency figures; measure again on a real PC."
+grep -q hypervisor /proc/cpuinfo && echo "$LT"
 echo
 
 if command -v cyclictest >/dev/null; then
-  echo "[1-3] 스케줄러 깨우기 (cyclictest, 1 ms 주기)"
+  lt "[1-3] 스케줄러 깨우기 (cyclictest, 1 ms 주기)" "[1-3] Scheduler wakeup (cyclictest, 1 ms period)"; echo "$LT"
   cyclictest -q -m -S -p 90 -i 1000 -h 5000 -D "$D" > "$tmp/c1" 2>/dev/null
-  read -r p mx < <(cyc_stats "$tmp/c1"); line "실시간 스레드 p99" "$p" $TARGET "(최대 $mx µs)"
+  read -r p mx < <(cyc_stats "$tmp/c1"); line "실시간 스레드 p99" "real-time thread p99" "$p" $TARGET "(최대 $mx µs)" "(max $mx µs)"
   if command -v hackbench >/dev/null; then
     ( while :; do hackbench -s 512 -l 2000 -g "$(( $(nproc) / 2 > 1 ? $(nproc) / 2 : 2 ))" >/dev/null 2>&1; done ) &
     load=$!
     cyclictest -q -m -S -p 90 -i 1000 -h 5000 -D "$D" > "$tmp/c2" 2>/dev/null
     kill "$load" 2>/dev/null; pkill -x hackbench 2>/dev/null; wait "$load" 2>/dev/null
-    read -r p mx < <(cyc_stats "$tmp/c2"); line "실시간 스레드 p99, 부하 중" "$p" $TARGET "(최대 $mx µs)"
+    read -r p mx < <(cyc_stats "$tmp/c2"); line "실시간 스레드 p99, 부하 중" "real-time thread p99, under load" "$p" $TARGET "(최대 $mx µs)" "(max $mx µs)"
   else
-    line "실시간 스레드 p99, 부하 중" - $TARGET "(hackbench 없음)"
+    line "실시간 스레드 p99, 부하 중" "real-time thread p99, under load" - $TARGET "(hackbench 없음)" "(no hackbench)"
   fi
   cyclictest -q -m -S -i 1000 -h 5000 -D "$D3" > "$tmp/c3" 2>/dev/null
-  read -r p mx < <(cyc_stats "$tmp/c3"); line "일반 스레드 p99" "$p" $TARGET "(최대 $mx µs)"
+  read -r p mx < <(cyc_stats "$tmp/c3"); line "일반 스레드 p99" "normal thread p99" "$p" $TARGET "(최대 $mx µs)" "(max $mx µs)"
 else
-  echo "[1-3] cyclictest가 없습니다: sudo pacman -S rt-tests"
+  lt "[1-3] cyclictest가 없습니다: sudo pacman -S rt-tests" "[1-3] cyclictest is not installed: sudo pacman -S rt-tests"; echo "$LT"
 fi
 echo
 
-echo "[4] 입력: 커널 → 사용자 프로그램 (가상 마우스, 2 ms마다 1픽셀 왕복 이동)"
-python3 - "$TARGET" <<'PY' > "$tmp/in" 2>&1
+lt "[4] 입력: 커널 → 사용자 프로그램 (가상 마우스, 2 ms마다 1픽셀 왕복 이동)" "[4] Input: kernel → user program (virtual mouse, 1-pixel back-and-forth move every 2 ms)"; echo "$LT"
+python3 -I - "$TARGET" <<'PY' > "$tmp/in" 2>&1
 import ctypes, fcntl, os, select, struct, sys, time
 EV_SYN, EV_REL, REL_X, SYN_REPORT, EV_KEY, BTN_LEFT = 0, 2, 0, 0, 1, 0x110
 UI_SET_EVBIT, UI_SET_KEYBIT, UI_SET_RELBIT = 0x40045564, 0x40045565, 0x40045566
@@ -140,17 +170,18 @@ finally:
 PY
 read -r st n p50 p99 mx < "$tmp/in"
 if [[ $st == OK ]]; then
-  line "입력 이벤트 → 읽기 p99" "$p99" $TARGET "(중앙값 $p50, 최대 $mx µs, $n개)"
+  line "입력 이벤트 → 읽기 p99" "input event → read p99" "$p99" $TARGET "(중앙값 $p50, 최대 $mx µs, $n개)" "(median $p50, max $mx µs, $n events)"
 else
-  line "입력 이벤트 → 읽기 p99" - $TARGET "($(head -c 120 "$tmp/in"))"
+  err=$(head -c 120 "$tmp/in")
+  line "입력 이벤트 → 읽기 p99" "input event → read p99" - $TARGET "($err)" "($err)"
 fi
 echo
 
 if (( MOUSE )); then
-  echo "[5] 마우스 폴링: 지금부터 5초 동안 마우스를 쉬지 않고 움직이세요..."
+  lt "[5] 마우스 폴링: 지금부터 5초 동안 마우스를 쉬지 않고 움직이세요..." "[5] Mouse polling: keep moving the mouse for the next 5 seconds..."; echo "$LT"
   for m in /dev/input/by-id/*-event-mouse /dev/input/by-path/*-event-mouse; do [[ -e $m ]] && break; done
   if [[ -e ${m:-} ]]; then
-    python3 - "$(readlink -f "$m")" <<'PY' > "$tmp/m" 2>&1
+    python3 -I - "$(readlink -f "$m")" <<'PY' > "$tmp/m" 2>&1
 import os, select, struct, sys, time, fcntl
 EV = struct.Struct("qqHHi"); fd = os.open(sys.argv[1], os.O_RDONLY | os.O_NONBLOCK)
 fcntl.ioctl(fd, 0x400445a0, struct.pack("i", time.CLOCK_MONOTONIC))
@@ -166,21 +197,32 @@ d = sorted(b - a for a, b in zip(ts, ts[1:]) if 0 < b - a < 20000)
 print("%.0f %d" % (d[len(d) // 2], len(d)) if len(d) > 50 else "- 0")
 PY
     read -r iv cnt < "$tmp/m"
-    line "마우스 보고 간격 (중앙값)" "$iv" 1000 "($(basename "$m"), $cnt개)"
+    line "마우스 보고 간격 (중앙값)" "mouse report interval (median)" "$iv" 1000 "(${m##*/}, $cnt개)" "(${m##*/}, $cnt reports)"
   else
-    line "마우스 보고 간격" - 1000 "(USB 마우스를 찾지 못함)"
+    line "마우스 보고 간격" "mouse report interval" - 1000 "(USB 마우스를 찾지 못함)" "(no USB mouse found)"
   fi
   echo
 fi
 
-echo "[6] DelayOS 도구 (참고)"
-t() { local s e best=999999 i; for i in 1 2 3; do s=$(date +%s%N); "$@" >/dev/null 2>&1; e=$(( ($(date +%s%N) - s) / 1000 )); (( e < best )) && best=$e; done; echo "$best"; }
-printf '  %8s µs  %s\n' "$(t /usr/local/bin/delay-cpu-opt status --json)" "delay-cpu-opt status --json (설정 앱)"
+lt "[6] DelayOS 도구 (참고)" "[6] DelayOS tools (for reference)"; echo "$LT"
+# $EPOCHREALTIME (µs, builtin): the two "date" processes around every run were counted in the result (about 1 ms)
+t() { local s e best=999999 i; for i in 1 2 3; do s=${EPOCHREALTIME/./}; "$@" >/dev/null 2>&1; e=$(( ${EPOCHREALTIME/./} - s )); (( e < best )) && best=$e; done; echo "$best"; }
+lt "delay-cpu-opt status --json (설정 앱)" "delay-cpu-opt status --json (Settings app)"
+printf '  %8s µs  %s\n' "$(t /usr/local/bin/delay-cpu-opt status --json)" "$LT"
 printf '  %8s µs  %s\n' "$(t /usr/local/bin/delay-gamemode-root status)" "delay-gamemode-root status"
-printf '  %8s µs  %s\n' "$(t env DELAY_GAMEMODE=0 DELAY_GAME_DRYRUN=1 /usr/bin/delay-game /usr/bin/true)" "delay-game (게임 실행 래퍼, 실행 직전까지)"
-printf '  %8s µs  %s\n' "$(t /usr/bin/true)" "(비교: 빈 프로그램 하나 실행)"
+lt "delay-game (게임 실행 래퍼, 실행 직전까지)" "delay-game (game launch wrapper, up to the launch)"
+printf '  %8s µs  %s\n' "$(t env DELAY_GAMEMODE=0 DELAY_GAME_DRYRUN=1 /usr/bin/delay-game /usr/bin/true)" "$LT"
+lt "(비교: 빈 프로그램 하나 실행)" "(for comparison: running an empty program)"
+printf '  %8s µs  %s\n' "$(t /usr/bin/true)" "$LT"
 echo
+if [[ $DELAY_KO == 1 ]]; then
 echo "화면: 스캔아웃 한 번이 하한입니다 (144 Hz 6.9 ms, 240 Hz 4.2 ms, 360 Hz 2.8 ms). 전체 화면 게임은"
 echo "tearing 허용 + 즉시 표시(delay-game)로 프레임 대기열 없이 나갑니다."
-if (( FAILS )); then echo "결과: 목표 미달 $FAILS개 (docs/latency.md의 '측정이 미달일 때')"; exit 1; fi
+if (( FAILS )); then echo "결과: 목표 미달 $FAILS개 (docs/ko/latency.md의 '측정이 미달일 때')"; exit 1; fi
 echo "결과: 모든 경로가 목표 안입니다."
+else
+echo "Display: one scanout is the lower bound (144 Hz 6.9 ms, 240 Hz 4.2 ms, 360 Hz 2.8 ms). Full-screen games"
+echo "go out without a frame queue thanks to tearing allowed + immediate present (delay-game)."
+if (( FAILS )); then echo "Result: $FAILS below target (see 'When a measurement misses' in docs/ko/latency.md)"; exit 1; fi
+echo "Result: every path is within the target."
+fi

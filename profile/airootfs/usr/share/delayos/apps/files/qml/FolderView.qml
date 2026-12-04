@@ -313,7 +313,7 @@ FocusScope {
             x: 10
             height: 32
             Repeater {
-                model: [["이름", "name", 0], ["수정한 날짜", "date", 170], ["유형", "type", 170], ["크기", "size", 100]]
+                model: [[qsTr("이름"), "name", 0], [qsTr("수정한 날짜"), "date", 170], [qsTr("유형"), "type", 170], [qsTr("크기"), "size", 100]]
                 delegate: Item {
                     required property var modelData
                     required property int index

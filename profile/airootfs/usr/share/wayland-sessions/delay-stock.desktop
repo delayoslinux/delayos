@@ -1,6 +1,8 @@
 [Desktop Entry]
 Name=Plasma (stock, recovery)
+Name[ko]=Plasma (기본, 복구용)
 Comment=Plain KDE Plasma without the DelayOS shell, for when an update broke the desktop
+Comment[ko]=DelayOS 셸이 없는 기본 KDE Plasma. 업데이트로 바탕 화면이 망가졌을 때 사용합니다
 Exec=/usr/local/bin/delay-stock-session
 Type=Application
 DesktopNames=KDE

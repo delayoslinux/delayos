@@ -1,0 +1,12 @@
+#!/bin/sh
+# Starts the installer (Calamares) the way the "Install DelayOS" icon always did. Used by the desktop icon
+# (/usr/local/share/applications/calamares.desktop, copied to the live user's desktop by delay-firstboot)
+# and by the live welcome window ("delay-welcome --live", button "Install DelayOS"). Live medium only
+# (packages/delayos-live-only.list).
+# 1. delay-calamares-clean: leftovers of an earlier, interrupted installer run
+# 2. the log button of the execution page: its text comes from the branding stylesheet (Calamares has only
+#    an English "Toggle log" there), so it is written in the session language before Calamares starts
+. /usr/lib/delayos/delay-lang.sh
+lt "설치 기록" "Install log"
+sudo -n bash /usr/lib/delayos/delay-calamares-clean "$LT" >/dev/null 2>&1
+exec pkexec calamares

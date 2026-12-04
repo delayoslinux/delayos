@@ -64,15 +64,15 @@ PopupWindow {
     Emoji.SearchModelFilter { id: searchModel; sourceModel: emojiModel; search: emojiSearch.displayText }
     // tab -> plasma-emojier categories (Unicode groups)
     readonly property var emojiTabs: [
-        { id: "recent",  glyph: "clock",     title: "최근 사용",       cats: [] },
-        { id: "smileys", glyph: "smile",     title: "스마일리 및 사람", cats: ["Smileys and Emotion", "People and Body"] },
-        { id: "animals", glyph: "paw",       title: "동물 및 자연",     cats: ["Animals and Nature"] },
-        { id: "food",    glyph: "utensils",  title: "음식 및 음료",     cats: ["Food and Drink"] },
-        { id: "travel",  glyph: "plane",     title: "여행 및 장소",     cats: ["Travel and Places"] },
-        { id: "activity",glyph: "ball",      title: "활동",            cats: ["Activities"] },
-        { id: "objects", glyph: "lightbulb", title: "사물",            cats: ["Objects"] },
-        { id: "symbols", glyph: "symbols",   title: "기호",            cats: ["Symbols"] },
-        { id: "flags",   glyph: "flag",      title: "깃발",            cats: ["Flags"] }
+        { id: "recent",  glyph: "clock",     title: Tr.t("최근 사용"),       cats: [] },
+        { id: "smileys", glyph: "smile",     title: Tr.t("스마일리 및 사람"), cats: ["Smileys and Emotion", "People and Body"] },
+        { id: "animals", glyph: "paw",       title: Tr.t("동물 및 자연"),     cats: ["Animals and Nature"] },
+        { id: "food",    glyph: "utensils",  title: Tr.t("음식 및 음료"),     cats: ["Food and Drink"] },
+        { id: "travel",  glyph: "plane",     title: Tr.t("여행 및 장소"),     cats: ["Travel and Places"] },
+        { id: "activity",glyph: "ball",      title: Tr.t("활동"),            cats: ["Activities"] },
+        { id: "objects", glyph: "lightbulb", title: Tr.t("사물"),            cats: ["Objects"] },
+        { id: "symbols", glyph: "symbols",   title: Tr.t("기호"),            cats: ["Symbols"] },
+        { id: "flags",   glyph: "flag",      title: Tr.t("깃발"),            cats: ["Flags"] }
     ]
     property string emojiCat: "recent"
     readonly property var emojiTab: emojiTabs.find(t => t.id === emojiCat) || emojiTabs[0]
@@ -118,7 +118,7 @@ PopupWindow {
             y: 8
             spacing: 4
             Repeater {
-                model: [{ id: "emoji", glyph: "smile", label: "이모지" }, { id: "clipboard", glyph: "clipboard", label: "클립보드" }]
+                model: [{ id: "emoji", glyph: "smile", label: Tr.t("이모지") }, { id: "clipboard", glyph: "clipboard", label: Tr.t("클립보드") }]
                 delegate: Rectangle {
                     required property var modelData
                     readonly property bool active: panel.tab === modelData.id
@@ -166,7 +166,7 @@ PopupWindow {
 
             Text {
                 y: 4
-                text: "클립보드 기록"
+                text: Tr.t("클립보드 기록")
                 font.family: Theme.font
                 font.pixelSize: 14
                 font.weight: Font.DemiBold
@@ -183,7 +183,7 @@ PopupWindow {
                 Text {
                     id: clearText
                     anchors.centerIn: parent
-                    text: "모두 지우기"
+                    text: Tr.t("모두 지우기")
                     font.family: Theme.font
                     font.pixelSize: 12
                     color: Theme.text1
@@ -193,7 +193,7 @@ PopupWindow {
             Text {
                 anchors.centerIn: parent
                 visible: history.count === 0
-                text: "복사한 항목이 여기에 표시됩니다."
+                text: Tr.t("복사한 항목이 여기에 표시됩니다.")
                 font.family: Theme.font
                 font.pixelSize: 12
                 color: Theme.text2
@@ -305,7 +305,7 @@ PopupWindow {
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         visible: !emojiSearch.text && !emojiSearch.preeditText
-                        text: "이모지 검색"
+                        text: Tr.t("이모지 검색")
                         font: emojiSearch.font
                         color: Theme.text3
                     }
@@ -368,7 +368,7 @@ PopupWindow {
             Text {
                 id: sectionTitle
                 y: emojiSearch.displayText === "" ? 78 : 42
-                text: emojiSearch.displayText !== "" ? "검색 결과" : panel.emojiTab.title
+                text: emojiSearch.displayText !== "" ? Tr.t("검색 결과") : panel.emojiTab.title
                 font.family: Theme.font
                 font.pixelSize: 12
                 font.weight: Font.DemiBold
@@ -404,7 +404,7 @@ PopupWindow {
                 Text {
                     anchors.centerIn: parent
                     visible: emojiGrid.count === 0
-                    text: panel.emojiCat === "recent" && emojiSearch.displayText === "" ? "최근 사용한 이모지가 없습니다." : "결과 없음"
+                    text: panel.emojiCat === "recent" && emojiSearch.displayText === "" ? Tr.t("최근 사용한 이모지가 없습니다.") : Tr.t("결과 없음")
                     font.family: Theme.font
                     font.pixelSize: 12
                     color: Theme.text2
@@ -427,7 +427,7 @@ PopupWindow {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 8
-            text: "클릭하여 복사한 다음 Ctrl+V로 붙여넣기"
+            text: Tr.t("클릭하여 복사한 다음 Ctrl+V로 붙여넣기")
             font.family: Theme.font
             font.pixelSize: 11
             color: Theme.text3

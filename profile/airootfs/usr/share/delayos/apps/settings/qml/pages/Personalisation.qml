@@ -19,7 +19,7 @@ SPage {
     }
     function setLayout(l) {
         ap.st = Object.assign({}, ap.st, { layout: l })
-        win.call("sb.appearance.set_layout", [l], function(r) { if (r && r.ok === false) win.toast("레이아웃 도구를 찾지 못했습니다", "g:cross") })
+        win.call("sb.appearance.set_layout", [l], function(r) { if (r && r.ok === false) win.toast(qsTr("레이아웃 도구를 찾지 못했습니다"), "g:cross") })
     }
 
     // live preview 220x134 + "적용할 모드 선택" with three 120x74 thumbnails
@@ -33,11 +33,11 @@ SPage {
             spacing: 12
             Layout.alignment: Qt.AlignTop
             Layout.topMargin: 6
-            SText { text: "적용할 모드 선택"; font.weight: Font.DemiBold }
+            SText { text: qsTr("적용할 모드 선택"); font.weight: Font.DemiBold }
             Row {
                 spacing: 8
                 Repeater {
-                    model: [{ id: "light", label: "라이트" }, { id: "dark", label: "다크" }, { id: "auto", label: "자동(일몰)" }]
+                    model: [{ id: "light", label: qsTr("라이트") }, { id: "dark", label: qsTr("다크") }, { id: "auto", label: qsTr("자동(일몰)") }]
                     Column {
                         id: modeItem
                         spacing: 7
@@ -71,37 +71,37 @@ SPage {
     }
 
     SRow {
-        icon: "insert-image"; iconColor: Theme.accentText; title: "배경"
-        subtitle: ap.cur && ap.cur.own ? "내 사진: " + ap.cur.name : "DelayOS 배경 화면: " + (ap.cur ? ap.cur.name : "DelayOS Tide")
+        icon: "insert-image"; iconColor: Theme.accentText; title: qsTr("배경")
+        subtitle: ap.cur && ap.cur.own ? qsTr("내 사진: ") + ap.cur.name : qsTr("DelayOS 배경 화면: ") + (ap.cur ? ap.cur.name : "DelayOS Tide")
         chevron: true; onClicked: pg.navigate("background")
     }
     SRow {
-        icon: win.navIcon("personalisation"); iconColor: "transparent"; title: "색"
-        subtitle: ap.modeLabel + " 모드, " + ap.st.accentName + " 강조색"
+        icon: win.navIcon("personalisation"); iconColor: "transparent"; title: qsTr("색")
+        subtitle: ap.modeLabel + qsTr(" 모드, ") + ap.st.accentName + qsTr(" 강조색")
         chevron: true; onClicked: pg.navigate("colours")
     }
 
-    SHeader { text: "독 및 작업 표시줄"; property string key: "dock"; function highlight() {} }
+    SHeader { text: qsTr("독 및 작업 표시줄"); property string key: "dock"; function highlight() {} }
     Row {
         spacing: 10
         Layout.bottomMargin: 6
-        LayoutCard { label: "작업 표시줄"; taskbar: true; selected: pg.isTaskbar; onClicked: pg.setLayout("taskbar") }
-        LayoutCard { label: "독 및 상단 바"; selected: !pg.isTaskbar; onClicked: pg.setLayout("dock") }
+        LayoutCard { label: qsTr("작업 표시줄"); taskbar: true; selected: pg.isTaskbar; onClicked: pg.setLayout("taskbar") }
+        LayoutCard { label: qsTr("독 및 상단 바"); selected: !pg.isTaskbar; onClicked: pg.setLayout("dock") }
     }
     SRow {
         key: "autohide"; icon: "view-fullscreen"; iconColor: Theme.accentText
-        title: "독 자동 숨기기"
-        subtitle: pg.isTaskbar ? "독 모양에서만 사용할 수 있습니다" : "화면 아래쪽을 가리키면 다시 나타납니다"
+        title: qsTr("독 자동 숨기기")
+        subtitle: pg.isTaskbar ? qsTr("독 모양에서만 사용할 수 있습니다") : qsTr("화면 아래쪽을 가리키면 다시 나타납니다")
         enabled: !pg.isTaskbar
         SToggle { checked: ap.st.autohide; onToggled: (on) => { ap.st = Object.assign({}, ap.st, { autohide: on }); win.call("sb.appearance.set_autohide", [on]) } }
     }
     SRow {
         icon: "window-pin"; iconColor: Theme.accentText
-        title: "작업 표시줄 고정 항목"
-        subtitle: "작업 표시줄에 처음 있던 앱을 되돌립니다. 설치된 앱은 그대로 유지됩니다."
-        SButton { text: "초기화"; onClicked: win.call("sb.appearance.reset_pins", [], function(r) { win.toast("고정 항목을 초기화했습니다") }) }
+        title: qsTr("작업 표시줄 고정 항목")
+        subtitle: qsTr("작업 표시줄에 처음 있던 앱을 되돌립니다. 설치된 앱은 그대로 유지됩니다.")
+        SButton { text: qsTr("초기화"); onClicked: win.call("sb.appearance.reset_pins", [], function(r) { win.toast(qsTr("고정 항목을 초기화했습니다")) }) }
     }
-    SHeader { text: "관련 설정" }
-    SRow { icon: "g:font"; title: "글꼴"; subtitle: "글꼴 및 크기"; chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_fonts"]) }
-    SRow { icon: "g:cursor"; title: "마우스 포인터"; subtitle: "포인터 모양 및 크기"; chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_cursortheme"]) }
+    SHeader { text: qsTr("관련 설정") }
+    SRow { icon: "g:font"; title: qsTr("글꼴"); subtitle: qsTr("글꼴 및 크기"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_fonts"]) }
+    SRow { icon: "g:cursor"; title: qsTr("마우스 포인터"); subtitle: qsTr("포인터 모양 및 크기"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_cursortheme"]) }
 }

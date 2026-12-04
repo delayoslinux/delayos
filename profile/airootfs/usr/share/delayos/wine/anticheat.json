@@ -1,0 +1,17 @@
+{
+ "comment": "Windows games whose anti-cheat does not allow Linux (kernel anti-cheat or EAC/BattlEye without Linux support). When one of these .exe files is opened, the Delay Engine (delay-winengine) says so instead of starting it; '그래도 실행' still runs it. exe_names: lower-case fnmatch patterns of the file name. Checked 2026-12-04.",
+ "games": [
+  { "name": "발로란트", "exe_names": ["valorant.exe", "valorant-win64-shipping.exe", "install valorant*.exe"],
+    "reason": "발로란트는 Riot Vanguard(커널 안티치트)를 사용하며, Vanguard는 Linux에서 동작하지 않습니다." },
+  { "name": "리그 오브 레전드", "exe_names": ["leagueclient.exe", "league of legends.exe", "install league of legends*.exe"],
+    "reason": "리그 오브 레전드는 Riot Vanguard(커널 안티치트)를 사용하며, Vanguard는 Linux에서 동작하지 않습니다." },
+  { "name": "포트나이트", "exe_names": ["fortniteclient-win64-shipping*.exe", "fortnitelauncher.exe"],
+    "reason": "포트나이트는 Linux에서 안티치트(Easy Anti-Cheat/BattlEye)를 허용하지 않아 실행할 수 없습니다." },
+  { "name": "배틀그라운드", "exe_names": ["tslgame.exe", "tslgame_be.exe"],
+    "reason": "배틀그라운드는 Linux에서 안티치트(BattlEye)를 허용하지 않아 실행할 수 없습니다." },
+  { "name": "에이펙스 레전드", "exe_names": ["r5apex.exe", "r5apex_dx12.exe"],
+    "reason": "에이펙스 레전드는 2024년부터 Linux에서의 실행을 막고 있습니다(Easy Anti-Cheat)." },
+  { "name": "레인보우 식스 시즈", "exe_names": ["rainbowsix.exe", "rainbowsix_vulkan.exe", "rainbowsix_be.exe"],
+    "reason": "레인보우 식스 시즈는 Linux에서 안티치트(BattlEye)를 허용하지 않아 실행할 수 없습니다." }
+ ]
+}

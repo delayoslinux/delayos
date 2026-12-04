@@ -17,10 +17,9 @@ work/
 *.tar.gz
 src/
 pkg/
-# personal ISOs (tools/make-personal-iso.sh): carry third-party software, never published
+# personal ISOs (made by hand with third-party software inside): never published
 *personal*
 out-personal/
-!tools/make-personal-iso.sh
 # local scratch
 *.log
 # internal working notes (local paths, test VM details)
@@ -31,3 +30,12 @@ docs/video-analysis/
 docs/ko/ui-spec.md
 docs/en/dev-guide.md
 docs/en/ui-spec.md
+docs/dev-guide.md
+docs/epic-approval-email.md
+docs/ui-spec.md
+tools/vm/vnc.exe
+test-pass.txt
+*-master*
+*-signing*
+*-revoke*
+*token*.txt

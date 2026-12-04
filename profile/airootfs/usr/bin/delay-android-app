@@ -2,7 +2,7 @@
 # DelayOS Android on demand (Waydroid). Desktop entries of Android apps run "delay-android-app launch <package>".
 #   delay-android-app launch PKG | install FILE.apk... | fdroid | fdroid-app PKG | remove PKG | stop | status
 # Nothing is resident: the container and the session start with the first app and stop when its last window is
-# closed. Standard library only. Details: usr/share/delayos/apps/android/androidctl.py, docs/android-linux-apps.md
+# closed. Standard library only. Details: usr/share/delayos/apps/android/androidctl.py, docs/ko/android-linux-apps.md
 import sys
 sys.path[:0] = ["/usr/share/delayos/apps/android"]
 import androidctl

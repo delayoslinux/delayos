@@ -29,7 +29,7 @@ Flickable {
         Text { text: home.greet.title; font.family: Theme.font; font.pixelSize: 30; font.weight: Font.DemiBold; color: Theme.text1 }
         Text { text: home.greet.date; font.family: Theme.font; font.pixelSize: 13; color: Theme.text2; topPadding: 2 }
 
-        TSectionHeader { text: "빠른 액세스"; iconName: "star"; topGap: 24 }
+        TSectionHeader { text: qsTr("빠른 액세스"); iconName: "star"; topGap: 24 }
         Grid {
             id: qa
             columns: 4
@@ -56,7 +56,7 @@ Flickable {
             }
         }
 
-        TSectionHeader { text: "최근 항목"; iconName: "clock"; topGap: 26 }
+        TSectionHeader { text: qsTr("최근 항목"); iconName: "clock"; topGap: 26 }
         TCard {
             width: col.width
             height: home.recent.length ? recentCol.height + 12 : 56
@@ -68,7 +68,7 @@ Flickable {
                 anchors.centerIn: parent
                 spacing: 8
                 TIcon { anchors.verticalCenter: parent.verticalCenter; name: "clock"; size: 14; color: Theme.text2 }
-                Text { text: "열어 본 파일이 여기에 표시돼요."; font.family: Theme.font; font.pixelSize: 13; color: Theme.text2 }
+                Text { text: qsTr("열어 본 파일이 여기에 표시돼요."); font.family: Theme.font; font.pixelSize: 13; color: Theme.text2 }
             }
             Column {
                 id: recentCol
@@ -91,7 +91,7 @@ Flickable {
             }
         }
 
-        TSectionHeader { text: "드라이브"; iconName: "drive"; topGap: 26 }
+        TSectionHeader { text: qsTr("드라이브"); iconName: "drive"; topGap: 26 }
         TCard {
             width: Math.min(col.width, 360)
             height: 84
@@ -121,7 +121,7 @@ Flickable {
                 anchors.left: ring.right; anchors.leftMargin: 14
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 2
-                Text { text: "이 컴퓨터"; font.family: Theme.font; font.pixelSize: 13; font.weight: Font.DemiBold; color: Theme.text1 }
+                Text { text: qsTr("이 컴퓨터"); font.family: Theme.font; font.pixelSize: 13; font.weight: Font.DemiBold; color: Theme.text1 }
                 Text { text: home.drv.text || ""; font.family: Theme.font; font.pixelSize: 12; color: Theme.text2 }
                 Text { text: home.drv.pct || ""; font.family: Theme.font; font.pixelSize: 12; color: Theme.text2 }
             }

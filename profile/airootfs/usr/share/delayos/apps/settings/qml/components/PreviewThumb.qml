@@ -42,7 +42,7 @@ Rectangle {
         y: parent.height * 0.15
         width: parent.width * 0.6; height: parent.height * 0.55
         radius: Math.max(2, parent.width * 0.012)
-        color: root.dark ? "#1E2028" : "#F7F7F9"
+        color: root.dark ? "#1E2028" : "#F3F3F5"
         border.width: 1; border.color: root.dark ? Qt.rgba(1,1,1,0.08) : Qt.rgba(0,0,0,0.08)
         readonly property real u: width / 100
         // sidebar lines
@@ -52,12 +52,12 @@ Rectangle {
                 color: index === 0 ? root.accent : (root.dark ? "#4A4E58" : "#C9CCD3") }
         }
         // rows
-        Rectangle { x: parent.u * 33; y: parent.u * 8; width: parent.u * 60; height: parent.u * 12; radius: parent.u * 1.5; color: root.dark ? "#2A2D36" : "#FFFFFF"; border.width: root.dark ? 0 : 1; border.color: "#E6E7EB"
-            Rectangle { x: parent.width * 0.08; anchors.verticalCenter: parent.verticalCenter; width: parent.width * 0.45; height: parent.height * 0.2; radius: height / 2; color: root.dark ? "#C8CBD2" : "#9AA0AA" }
+        Rectangle { x: parent.u * 33; y: parent.u * 8; width: parent.u * 60; height: parent.u * 12; radius: parent.u * 1.5; color: root.dark ? "#2A2D36" : "#FFFFFF"; border.width: root.dark ? 0 : 1; border.color: "#E9E9EC"
+            Rectangle { x: parent.width * 0.08; anchors.verticalCenter: parent.verticalCenter; width: parent.width * 0.45; height: parent.height * 0.2; radius: height / 2; color: root.dark ? "#C8CBD2" : "#C2C2C8" }
             Rectangle { anchors.right: parent.right; anchors.rightMargin: parent.width * 0.06; anchors.verticalCenter: parent.verticalCenter; width: parent.width * 0.16; height: parent.height * 0.42; radius: height / 2; color: root.accent
                 Rectangle { anchors.right: parent.right; anchors.rightMargin: 1; anchors.verticalCenter: parent.verticalCenter; width: parent.height - 2; height: width; radius: width / 2; color: "white" } } }
-        Rectangle { x: parent.u * 33; y: parent.u * 23; width: parent.u * 60; height: parent.u * 12; radius: parent.u * 1.5; color: root.dark ? "#2A2D36" : "#FFFFFF"; border.width: root.dark ? 0 : 1; border.color: "#E6E7EB"
-            Rectangle { x: parent.width * 0.08; anchors.verticalCenter: parent.verticalCenter; width: parent.width * 0.45; height: parent.height * 0.2; radius: height / 2; color: root.dark ? "#C8CBD2" : "#9AA0AA" }
+        Rectangle { x: parent.u * 33; y: parent.u * 23; width: parent.u * 60; height: parent.u * 12; radius: parent.u * 1.5; color: root.dark ? "#2A2D36" : "#FFFFFF"; border.width: root.dark ? 0 : 1; border.color: "#E9E9EC"
+            Rectangle { x: parent.width * 0.08; anchors.verticalCenter: parent.verticalCenter; width: parent.width * 0.45; height: parent.height * 0.2; radius: height / 2; color: root.dark ? "#C8CBD2" : "#C2C2C8" }
             Rectangle { anchors.right: parent.right; anchors.rightMargin: parent.width * 0.06; anchors.verticalCenter: parent.verticalCenter; width: parent.width * 0.22; height: parent.height * 0.42; radius: 1; color: root.accent } }
     }
     // dock / taskbar

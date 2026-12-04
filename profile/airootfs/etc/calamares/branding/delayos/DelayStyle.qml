@@ -4,22 +4,22 @@
 import QtQuick
 
 QtObject {
-    readonly property color bg: "#0E0F13"
-    readonly property color card: "#151821"
-    readonly property color cardHover: "#1B1F28"
-    readonly property color field: "#1E2129"
+    readonly property color bg: "#1C1C1F"
+    readonly property color card: "#2A2A2E"
+    readonly property color cardHover: "#323236"
+    readonly property color field: "#2D2D31"
     readonly property color fieldBorder: Qt.rgba(1, 1, 1, 0.08)
-    readonly property color text1: "#F2F3F5"
-    readonly property color text2: "#9AA0AA"
-    readonly property color text3: "#7C828C"
+    readonly property color text1: "#F7F7F8"
+    readonly property color text2: "#C2C2C8"
+    readonly property color text3: "#8E8E95"
     readonly property color accent: "#4D6BFE"
     readonly property color accentHover: "#6480FF"
     readonly property color accentDim: Qt.rgba(0.30, 0.42, 1.0, 0.45)
     readonly property color accentSoft: Qt.rgba(0.30, 0.42, 1.0, 0.18)
-    readonly property color upcoming: "#4A4D55"
-    readonly property color track: "#2A2D35"
-    readonly property color tip: "#16181E"
-    readonly property color success: "#6CCB7A"
+    readonly property color upcoming: "#505056"
+    readonly property color track: "#3A3A3F"
+    readonly property color tip: "#26262A"
+    readonly property color success: "#3FB27F"
     readonly property color ghost: Qt.rgba(1, 1, 1, 0.06)
     readonly property string font: "Inter"
     readonly property string icons: "/usr/share/icons/DelayOS/symbolic/actions/"

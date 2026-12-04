@@ -7,13 +7,20 @@ import DelayUI
 Rectangle {
     id: dp
     property string path: ""
-    property var info: path ? backend.info(path) : null
+    // Read only while the pane is shown. It was a binding (backend.info() at every selection change, with a
+    // directory listing for a folder and a read of a text file, while the pane is hidden, its default), and
+    // refresh() assigned to it, which removed the binding: after the first listing the pane stopped
+    // following the selection.
+    property var info: null
     signal openRequested(string path)
     signal renameRequested(string path)
     signal moreRequested()
     color: Theme.windowBg
-    function refresh() { info = path ? backend.info(path) : null }
-    Connections { target: backend; function onListingChanged() { dp.refresh() } }
+    function refresh() { info = visible && path ? backend.info(path) : null }
+    onPathChanged: refresh()
+    onVisibleChanged: refresh()
+    Component.onCompleted: refresh()
+    Connections { target: backend; function onListingChanged() { if (dp.visible) dp.refresh() } }
 
     Rectangle { width: 1; height: parent.height; color: Theme.divider }
 
@@ -66,24 +73,24 @@ Rectangle {
             }
             Item { width: 1; height: 12 }
             Text { width: parent.width; text: dp.info ? dp.info.name : ""; font.family: Theme.font; font.pixelSize: 16; font.weight: Font.DemiBold; color: Theme.text1; wrapMode: Text.WrapAnywhere; maximumLineCount: 3 }
-            Text { text: dp.info ? (dp.info.isDir ? "폴더" : dp.info.kind) : ""; font.family: Theme.font; font.pixelSize: 12; color: Theme.text2; topPadding: 2 }
+            Text { text: dp.info ? (dp.info.isDir ? qsTr("폴더") : dp.info.kind) : ""; font.family: Theme.font; font.pixelSize: 12; color: Theme.text2; topPadding: 2 }
             Item { width: 1; height: 10 }
             Row {
                 spacing: 6
-                TIconButton { iconName: "folder-open"; tip: "열기"; onClicked: dp.openRequested(dp.path) }
-                TIconButton { iconName: "share"; tip: "경로 복사"; onClicked: { backend.copyText(dp.path); win.toast.show("경로를 복사했어요", "check") } }
-                TIconButton { iconName: "rename"; tip: "이름 바꾸기"; enabled: !dp.path.startsWith(trashUrl); onClicked: dp.renameRequested(dp.path) }
-                TIconButton { iconName: "copy"; tip: "복사"; onClicked: backend.setClipboard([dp.path], false) }
-                TIconButton { iconName: "trash"; tip: "휴지통으로 이동"; onClicked: backend.trash([dp.path]) }
-                TIconButton { iconName: "info"; tip: "속성"; onClicked: dp.moreRequested() }
+                TIconButton { iconName: "folder-open"; tip: qsTr("열기"); onClicked: dp.openRequested(dp.path) }
+                TIconButton { iconName: "share"; tip: qsTr("경로 복사"); onClicked: { backend.copyText(dp.path); win.toast.show(qsTr("경로를 복사했어요"), "check") } }
+                TIconButton { iconName: "rename"; tip: qsTr("이름 바꾸기"); enabled: !dp.path.startsWith(trashUrl); onClicked: dp.renameRequested(dp.path) }
+                TIconButton { iconName: "copy"; tip: qsTr("복사"); onClicked: backend.setClipboard([dp.path], false) }
+                TIconButton { iconName: "trash"; tip: qsTr("휴지통으로 이동"); onClicked: backend.trash([dp.path]) }
+                TIconButton { iconName: "info"; tip: qsTr("속성"); onClicked: dp.moreRequested() }
             }
             Item { width: 1; height: 8 }
             Rectangle { width: parent.width; height: 1; color: Theme.divider }
             Item { width: 1; height: 10 }
             Repeater {
                 model: !dp.info ? [] : dp.info.isDir
-                    ? [["포함", dp.info.contains], ["수정한 날짜", dp.info.modified], ["만든 날짜", dp.info.created], ["위치", dp.info.where]]
-                    : [["크기", dp.info.size], ["수정한 날짜", dp.info.modified], ["만든 날짜", dp.info.created], ["연 날짜", dp.info.opened], ["위치", dp.info.where]]
+                    ? [[qsTr("포함"), dp.info.contains], [qsTr("수정한 날짜"), dp.info.modified], [qsTr("만든 날짜"), dp.info.created], [qsTr("위치"), dp.info.where]]
+                    : [[qsTr("크기"), dp.info.size], [qsTr("수정한 날짜"), dp.info.modified], [qsTr("만든 날짜"), dp.info.created], [qsTr("연 날짜"), dp.info.opened], [qsTr("위치"), dp.info.where]]
                 delegate: Column {
                     required property var modelData
                     width: col.width
@@ -99,7 +106,7 @@ Rectangle {
             width: parent.width
             spacing: 8
             TIcon { anchors.horizontalCenter: parent.horizontalCenter; name: "panel-right"; size: 40; stroke: 1.2; color: Theme.text3 }
-            Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; text: "항목을 선택하면 세부 정보가 표시돼요"; font.family: Theme.font; font.pixelSize: 12; color: Theme.text2 }
+            Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; text: qsTr("항목을 선택하면 세부 정보가 표시돼요"); font.family: Theme.font; font.pixelSize: 12; color: Theme.text2 }
         }
     }
 }

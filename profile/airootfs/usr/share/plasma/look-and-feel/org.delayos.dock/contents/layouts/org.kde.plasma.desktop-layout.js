@@ -11,7 +11,7 @@ for (var i = 0; i < allDesktops.length; i++) {
                   ? "file:///usr/share/wallpapers/DelayOrbit/" : "file:///usr/share/wallpapers/DelaySignal/");
     d.writeConfig("FillMode", 2);               // scaled and cropped
     d.currentConfigGroup = ["General"];
-    d.writeConfig("arrangement", 0);            // columns, top-left first
+    d.writeConfig("arrangement", 1);            // columns (1 = top to bottom), top-left first
     d.writeConfig("alignment", 0);
     d.writeConfig("iconSize", 3);               // 48 px
     d.writeConfig("labelWidth", 1);

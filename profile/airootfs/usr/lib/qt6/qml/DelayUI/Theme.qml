@@ -2,7 +2,7 @@ pragma Singleton
 import QtQuick
 import QtCore
 
-// DelayOS design tokens (docs/ko/ui-spec.md §0.3/§0.4). Shared by the shell plasmoids and all DelayOS apps.
+// DelayOS design tokens (round 17: own neutral palette, Windows-like; DelayOS blue accent). Shared by the shell plasmoids and all DelayOS apps.
 // Sizes are logical px at the 1920x1080 reference; Qt scales them on HiDPI.
 QtObject {
     id: t
@@ -25,18 +25,19 @@ QtObject {
         if (o) o.destroy()
         return v
     }
-    // performance mode (delay-perfmode; Control Center chip, 설정 › 시스템 › 전원): normal | gaming | saver | minimal.
+    // performance mode (delay-perfmode; Control Center chip, 설정 › 시스템 › 전원): performance | balanced | saver
+    // (older names normal, gaming, minimal may still be stored: lite below checks minimal too, PerfModes.canon maps them).
     // Read once from ~/.config/delayos/PerfMode.qml (written by delay-perfmode); a switch reaches a running
     // plasmashell through DelayShell.PerfModeSync and the apps through delayapp.py (kdeglobals [DelayOS] PerfMode).
     property string perfMode: {
         const c = Qt.createComponent(StandardPaths.writableLocation(StandardPaths.ConfigLocation) + "/delayos/PerfMode.qml")
-        if (c.status !== Component.Ready) return "normal"
+        if (c.status !== Component.Ready) return "balanced"
         const o = c.createObject(t)
-        const v = o && o.mode ? String(o.mode) : "normal"
+        const v = o && o.mode ? String(o.mode) : "balanced"
         if (o) o.destroy()
         return v
     }
-    // the cheap look: opaque surfaces instead of glass. Software rendering, the potato tier, and the 최소 and 절전
+    // the cheap look: opaque surfaces instead of glass. Software rendering, the potato tier, and 절전 (older: 최소)
     // modes (KWin's blur is off there, so a see-through tint would show the wallpaper sharp behind the text)
     readonly property bool lite: softwareRender || tier === "potato" || perfMode === "minimal" || perfMode === "saver"
     property color accent: "#4D6BFE"
@@ -44,31 +45,32 @@ QtObject {
     // accent used as text/glyph colour on dark surfaces (lightened so the blue stays readable)
     readonly property color accentText: dark ? Qt.tint(accent, Qt.rgba(1, 1, 1, 0.32)) : accent
     readonly property color accentBorder: Qt.rgba(accent.r, accent.g, accent.b, 0.60)
-    readonly property color brandCrimson: "#D4194F"
+    readonly property color brandCrimson: accent      // older name: the brand colour is the DelayOS blue
 
-    readonly property color windowBg: dark ? "#0E1018" : "#F7F7F9"
-    readonly property color sidebar: dark ? "#0E1017" : "#F2F3F6"
-    readonly property color card: dark ? "#151821" : "#FFFFFF"
-    readonly property color cardHover: dark ? "#1B1F28" : "#F0F1F4"
-    readonly property color card2: dark ? "#23242D" : "#E6E7EB"
-    readonly property color field: dark ? "#1E2129" : "#FFFFFF"
+    readonly property color windowBg: dark ? "#1C1C1F" : "#F3F3F5"
+    readonly property color sidebar: dark ? "#1A1A1D" : "#EEEEF1"
+    readonly property color card: dark ? "#2A2A2E" : "#FFFFFF"
+    readonly property color cardHover: dark ? "#323236" : "#F5F5F7"
+    readonly property color card2: dark ? "#37373C" : "#E9E9EC"
+    readonly property color field: dark ? "#2D2D31" : "#FFFFFF"
     readonly property color fieldBorder: dark ? Qt.rgba(1,1,1,0.08) : Qt.rgba(0,0,0,0.12)
-    readonly property color text1: dark ? "#F2F3F5" : "#15171C"
-    readonly property color text2: dark ? "#9AA0AA" : "#5A606B"
-    readonly property color text3: dark ? "#7C828C" : "#80868F"
-    readonly property color toggleOffTrack: dark ? "#2A2D35" : "#D9DBE0"
-    readonly property color toggleOffKnob: "#6A6D76"
-    readonly property color sliderTrack: dark ? "#444A52" : "#C9CCD2"
-    readonly property color success: "#6CCB7A"
-    readonly property color danger: "#C42B1C"
+    readonly property color text1: dark ? "#F7F7F8" : "#1B1B1F"
+    readonly property color text2: dark ? "#C2C2C8" : "#5E5E66"
+    readonly property color text3: dark ? "#8E8E95" : "#85858C"
+    readonly property color toggleOffTrack: dark ? "#3A3A3F" : "#D6D6DB"
+    readonly property color toggleOffKnob: "#A0A0A7"
+    readonly property color sliderTrack: dark ? "#5A5A60" : "#C2C2C8"
+    readonly property color success: "#3FB27F"
+    readonly property color danger: "#D93F3F"
 
-    // glass surfaces (the blur itself comes from KWin; these are the tints)
-    // without a GPU KWin does not blur what is behind them, so they are almost opaque to stay readable
-    readonly property color glassDark: dark ? Qt.rgba(8/255,16/255,26/255, lite ? 0.96 : 0.78) : Qt.rgba(246/255,247/255,250/255, lite ? 0.97 : 0.78)
-    readonly property color glassBar: dark ? Qt.rgba(6/255,14/255,22/255, lite ? 0.88 : 0.50) : Qt.rgba(240/255,242/255,246/255, lite ? 0.94 : 0.75)
-    readonly property color glassTile: dark ? Qt.rgba(1,1,1,0.07) : Qt.rgba(1,1,1,0.65)
-    readonly property color glassTileHover: dark ? Qt.rgba(1,1,1,0.10) : Qt.rgba(1,1,1,0.80)
-    readonly property color rim: dark ? Qt.rgba(1,1,1,0.10) : Qt.rgba(0,0,0,0.08)
+    // Mica-like surfaces (round 17): mostly opaque neutral grey, only lightly tinted by the wallpaper that KWin
+    // blurs behind them (BlurStrength 6), and a faint rim instead of a bright one. Without a GPU / in lite they
+    // are fully opaque (KWin does not blur there, a see-through tint would show the wallpaper sharp).
+    readonly property color glassDark: dark ? Qt.rgba(32/255,32/255,36/255, lite ? 0.98 : 0.90) : Qt.rgba(243/255,243/255,245/255, lite ? 0.98 : 0.90)
+    readonly property color glassBar: dark ? Qt.rgba(28/255,28/255,31/255, lite ? 0.97 : 0.86) : Qt.rgba(238/255,238/255,241/255, lite ? 0.97 : 0.88)
+    readonly property color glassTile: dark ? Qt.rgba(1,1,1,0.06) : Qt.rgba(1,1,1,0.70)
+    readonly property color glassTileHover: dark ? Qt.rgba(1,1,1,0.09) : Qt.rgba(1,1,1,0.85)
+    readonly property color rim: dark ? Qt.rgba(1,1,1,0.05) : Qt.rgba(0,0,0,0.06)
 
     // in-window surfaces used by the DelayUI controls (apps-core)
     // Text on accent fills: white or near-black, whichever has the higher WCAG contrast with the accent.
@@ -81,29 +83,29 @@ QtObject {
     readonly property real accentRelLuma: 0.2126 * _lin(accent.r) + 0.7152 * _lin(accent.g) + 0.0722 * _lin(accent.b)
     readonly property color textOnAccent: accentRelLuma > 0.198 ? "#14161C" : "#FFFFFF"       // accent buttons, chips, glyphs on an accent circle
     readonly property color textOnAccentDark: textOnAccent                                      // text selection, checked tiles (older name)
-    readonly property color titleBar: dark ? "#0D1019" : "#F7F7F9"
-    readonly property color popupBg: dark ? "#1A1D25" : "#FBFBFC"      // menus, dropdown lists, find card (glass-dark look inside a window)
+    readonly property color titleBar: dark ? "#1C1C1F" : "#F3F3F5"
+    readonly property color popupBg: dark ? "#2B2B2F" : "#FAFAFB"      // menus, dropdown lists, find card (glass-dark look inside a window)
     readonly property color popupRim: dark ? Qt.rgba(1,1,1,0.09) : Qt.rgba(0,0,0,0.10)
     readonly property color hover: dark ? Qt.rgba(1,1,1,0.05) : Qt.rgba(0,0,0,0.045)
     readonly property color hoverStrong: dark ? Qt.rgba(1,1,1,0.08) : Qt.rgba(0,0,0,0.07)
     readonly property color pressed: dark ? Qt.rgba(1,1,1,0.11) : Qt.rgba(0,0,0,0.10)
     readonly property color divider: dark ? Qt.rgba(1,1,1,0.06) : Qt.rgba(0,0,0,0.08)
     readonly property color buttonBg: dark ? Qt.rgba(1,1,1,0.08) : Qt.rgba(0,0,0,0.06)
-    readonly property color iconTile: dark ? "#22252D" : "#ECEDF1"
-    readonly property color pill: dark ? "#22252D" : "#E6E7EB"
-    readonly property color key: dark ? "#1E2129" : "#FFFFFF"          // Calculator keys
-    readonly property color keyHover: dark ? "#262A33" : "#F0F1F4"
-    readonly property color dangerText: "#FF6B6B"
+    readonly property color iconTile: dark ? "#303034" : "#EAEAED"
+    readonly property color pill: dark ? "#303034" : "#E9E9EC"
+    readonly property color key: dark ? "#2D2D31" : "#FFFFFF"          // Calculator keys
+    readonly property color keyHover: dark ? "#353539" : "#F5F5F7"
+    readonly property color dangerText: "#F7706B"
     readonly property color scrim: Qt.rgba(0, 0, 0, 0.45)
-    readonly property color folderPink: "#E0457B"          // Files folder icon base (theme stream owns the real icons)
+    readonly property color folderPink: "#E8B23A"          // Files folder icon base (theme stream owns the real icons)
     readonly property color shadow: Qt.rgba(0, 0, 0, 0.45)
 
     // accent palette (Settings > Colours)
     readonly property var accents: [
-        { name: "크림슨", color: "#B41D49" }, { name: "코럴", color: "#EE7E69" }, { name: "피치", color: "#DB956A" },
-        { name: "핑크", color: "#D87592" }, { name: "새먼", color: "#E67B84" }, { name: "앰버", color: "#E8BC6A" },
-        { name: "그린", color: "#89CA80" }, { name: "틸", color: "#6DC4A6" }, { name: "블루", color: "#4D6BFE" },
-        { name: "바이올렛", color: "#AA8CDA" }, { name: "그레이", color: "#C0C4C8" } ]
+        { name: "블루", color: "#4D6BFE" }, { name: "스카이", color: "#2D8CD8" }, { name: "틸", color: "#1E9E9A" },
+        { name: "그린", color: "#2FA66A" }, { name: "앰버", color: "#E6A817" }, { name: "오렌지", color: "#F07A2E" },
+        { name: "레드", color: "#E0464E" }, { name: "핑크", color: "#D9488B" }, { name: "바이올렛", color: "#9A5CD0" },
+        { name: "인디고", color: "#6B5BD6" }, { name: "그레이", color: "#7A7F8A" } ]
 
     // radius scale: the one set of corners for the whole system (shell, apps, KWin window corners
     // [Round-Corners] Size, the Aurorae frame and the desktop-theme SVGs use the same numbers).
@@ -142,7 +144,7 @@ QtObject {
     // motion
     // `motion` scales every duration below: KDE's animation speed (kdeglobals [KDE] AnimationDurationFactor)
     // relative to the DelayOS default of 0.25, so 1 = the durations of the spec, 0 = no animation at all
-    // (게이밍 모드 sets the factor to 0; so does "즉시" in the KDE speed setting). Apps get it from
+    // (게임 모드 sets the factor to 0; so does "즉시" in the KDE speed setting). Apps get it from
     // delayapp.py (_ThemeSync, live), the shell from Kirigami.Units (DelayShell PopupWindow, dock, top bar).
     // Animations only ever move opacity, scale and translation, so they never relayout and never delay the
     // first frame of an answer: the frame after an input is drawn at once and the motion runs from there.

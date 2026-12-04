@@ -54,11 +54,17 @@ kernel_version() { ( set +eu; _major=; _minor=; pkgrel=; eval "$(tr -d '\r' < "$
 OUTDATED=0
 STALE=()        # "level name": our build is older than Arch's release
 report() {
-  local name levels flags l av have kv p h
+  local name levels flags l av have kv p h n v
+  # every pool database read once (pool_version unpacks the whole database for each lookup: ~70 curated
+  # packages x 4 levels were ~300 bsdtar runs). The pools do not change while the report runs.
+  local -A pv=()
+  for l in "${LEVELS[@]}"; do
+    while read -r n v _; do [[ -n ${pv["$l $n"]:-} ]] || pv["$l $n"]=$v; done < <(db_list "$(db_file "$l")")
+  done
   printf '%-10s %-22s %-22s %-22s %s\n' REPO PACKAGE OURS WANTED STATE
   # content
   for p in $(bash "$HERE/content-pkgs.sh" list); do
-    have=$(pool_version generic "$p"); h=$(bash "$HERE/content-pkgs.sh" hash "$p")
+    have=${pv["generic $p"]:-}; h=$(bash "$HERE/content-pkgs.sh" hash "$p")
     if [[ -n $have && $h == "$(awk -v p="$p" '$1==p{print $2}' "$(pool_dir generic)/content-hashes.txt" 2>/dev/null)" ]]; then
       printf '%-10s %-22s %-22s %-22s %s\n' delayos "$p" "$have" "(tree)" ok
     else
@@ -68,7 +74,7 @@ report() {
   # kernels
   kv=$(kernel_version)
   for l in "${SEL[@]}"; do
-    have=$(pool_version "$l" "linux-$(level_ksuffix "$l")")
+    have=${pv["$l linux-$(level_ksuffix "$l")"]:-}
     if [[ $have == "$kv" ]]; then printf '%-10s %-22s %-22s %-22s %s\n' "$(repo_name "$l")" "linux-$(level_ksuffix "$l")" "$have" "$kv" ok
     else printf '%-10s %-22s %-22s %-22s %s\n' "$(repo_name "$l")" "linux-$(level_ksuffix "$l")" "${have:--}" "$kv" "REBUILD"; (( KERNEL )) && OUTDATED=1; fi
   done
@@ -78,7 +84,7 @@ report() {
     for l in $(expand_levels "$levels"); do
       [[ $l == generic ]] && continue
       in_sel "$l" || continue
-      have=$(pool_version "$l" "$name")
+      have=${pv["$l $name"]:-}
       if [[ -z $av ]]; then printf '%-10s %-22s %-22s %-22s %s\n' "$(repo_name "$l")" "$name" "${have:--}" "?" "NOT IN ARCH (check curated.list)"
       elif [[ -n $have && $(base_version "$have") == "$av" ]]; then printf '%-10s %-22s %-22s %-22s %s\n' "$(repo_name "$l")" "$name" "$have" "$av" ok
       else

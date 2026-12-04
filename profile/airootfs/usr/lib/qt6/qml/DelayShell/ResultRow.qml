@@ -72,7 +72,7 @@ Rectangle {
                 anchors.fill: parent
                 visible: row.glyph !== ""
                 radius: Theme.rSm
-                color: Theme.dark ? "#2A2D35" : "#E4E6EA"
+                color: Theme.dark ? "#3A3A3F" : "#E4E6EA"
             }
             Glyph {
                 visible: row.glyph !== ""

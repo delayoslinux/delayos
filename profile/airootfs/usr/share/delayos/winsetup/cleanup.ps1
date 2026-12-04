@@ -1,5 +1,5 @@
 # DelayOS hidden Windows: "gaming cleanup" of an official Windows 11 image at install time.
-# Keep this file ASCII only. Documentation: docs/ko/windows-switch.md (section "gaming cleanup").
+# Keep this file ASCII only. Upkeep of a hidden Windows set up by an older DelayOS (round 17 removed "Windows switch").
 #
 # Goal: a lighter Windows that starts faster and only has to run anti-cheat games, WITHOUT touching
 # anything an anti-cheat or Windows security depends on. Only documented switches are used

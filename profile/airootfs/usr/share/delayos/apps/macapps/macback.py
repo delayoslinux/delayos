@@ -7,7 +7,7 @@ It looks inside the file without root, finds out which app it is and offers the 
   1. linux    the same app exists for Linux (curated table macapps.json, else a Store search by name)
   2. builtin  DelayOS already has the feature (terminal, window snapping, command bar ...)
   3. alt      no Linux version, but well-known replacements exist
-  4. win      a Windows version exists: official download page, run through the Windows app engine
+  4. win      a Windows version exists: official download page, run through the Delay Engine
   5. web      a web version exists
   6. cli      command-line Mac program: Darling (AUR darling-bin, experimental, installed on demand)
   7. none     macOS only; say so plainly
@@ -28,6 +28,9 @@ import sys
 import tempfile
 
 from syskit import sh, have
+if "/usr/share/delayos/apps/common" not in sys.path:
+    sys.path.append("/usr/share/delayos/apps/common")
+from i18n import tr     # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TABLE = os.path.join(HERE, "macapps.json")
@@ -123,7 +126,7 @@ def _cand(c, inst, build=False, default=""):
     """One install candidate of the table -> what the UI needs."""
     src, pkg = c["source"], c["pkg"]
     a = _index_app(pkg, build) if src != "aur" else None
-    r = {"id": pkg, "source": src, "pkg": pkg, "name": c.get("name") or (a["name"] if a else (default or pkg)),
+    r = {"id": pkg, "source": src, "pkg": pkg, "name": tr(c.get("name")) or (a["name"] if a else (default or pkg)),
          "icon": (a["icon"] if a else "") or pkg,          # else a theme icon of that name (google-chrome, steam ...)
          "summary": a["summary"] if a else "", "nogui": bool(c.get("nogui"))}
     if src == "flathub":
@@ -150,9 +153,11 @@ def _offerable(c):
 def resolve(e, inst=None, build=False):
     """Table entry -> verdict + candidates with their installed state."""
     inst = inst or _installed()
-    r = {"name": e["name"], "cat": e.get("cat", ""), "note": e.get("note", ""), "win": e.get("win", ""),
-         "web": e.get("web", ""), "link": e.get("link", ""), "builtin": e.get("builtin"),
-         "linux": [_cand(c, inst, build, e["name"]) for c in e.get("linux", [])],
+    # display texts (name, category, note, builtin label) in the UI language; matching uses the table as written
+    b = e.get("builtin")
+    r = {"name": tr(e["name"]), "cat": tr(e.get("cat", "")), "note": tr(e.get("note", "")), "win": e.get("win", ""),
+         "web": e.get("web", ""), "link": e.get("link", ""), "builtin": dict(b, label=tr(b.get("label", ""))) if isinstance(b, dict) else b,
+         "linux": [_cand(c, inst, build, tr(e["name"])) for c in e.get("linux", [])],
          "alt": [_cand(c, inst, build) for c in e.get("alt", [])]}
     r["linux"] = [c for c in r["linux"] if _offerable(c)]
     r["alt"] = [c for c in r["alt"] if _offerable(c)]
@@ -231,7 +236,7 @@ def darling_argv(path, kind):
 
 
 def darling_install_argv():
-    return ["konsole", "--hold", "-e", "yay", "-S", DARLING_PKG]
+    return ["konsole", "--hold", "-e", "/usr/lib/delayos/delay-aur", DARLING_PKG]
 
 
 # ---- reading the file ------------------------------------------------------------------------
@@ -540,7 +545,7 @@ def analyze(path):
             "readOk": False, "cli": False, "have7z": have("7z"), "entry": None, "verdict": "none",
             "darling": darling_status()}
     if not info["exists"]:
-        info["error"] = "파일을 찾을 수 없습니다."
+        info["error"] = tr("파일을 찾을 수 없습니다.")
         return info
     kind = info["kind"] = kind_of(path)
     icon_dest = _icon_dest(path)

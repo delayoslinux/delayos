@@ -42,7 +42,7 @@ local function get_process_values(pid)
         line = file:read()
     end
     file:close()
-    return tonumber(rss), tonumber(swap)
+    return tonumber(rss), tonumber(swap) or 0   -- no VmSwap line (kernel without swap): 0, not a nil that breaks the sum
 end
 
 local function get_process_ksm_profit(pid)
@@ -203,8 +203,8 @@ local function main()
         elseif arg[i] == "--help" or arg[i] == "-h" then
             print_help()
         else
-            local status, value = pcall(tonumber, arg[i])
-            if not status then
+            local value = tonumber(arg[i])   -- tonumber returns nil for "abc" (it does not raise, so pcall never failed)
+            if not value then
                 die("The argument must be a number")
             else
                 size = value

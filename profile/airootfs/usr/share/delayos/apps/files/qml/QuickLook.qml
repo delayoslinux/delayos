@@ -37,7 +37,7 @@ Item {
         width: Math.min(parent.width - 48, Math.max(520, parent.width * 0.72))
         height: Math.min(parent.height - 40, Math.max(380, parent.height * 0.84))
         radius: Theme.rLg
-        color: Theme.dark ? "#1A1D24" : "#FBFBFC"
+        color: Theme.dark ? "#1A1D24" : "#FAFAFB"
         border.width: 1
         border.color: Theme.popupRim
         scale: ql.shown ? 1 : 0.96
@@ -54,7 +54,7 @@ Item {
                 Text { width: parent.width; text: ql.info ? ql.info.name : ""; font.family: Theme.font; font.pixelSize: 15; font.weight: Font.DemiBold; color: Theme.text1; elide: Text.ElideMiddle }
                 Text {
                     width: parent.width
-                    text: !ql.info ? "" : (ql.info.isDir ? "폴더 · " + ql.info.contains : ql.info.kind + " · " + ql.info.size) + " · " + ql.info.modifiedLong
+                    text: !ql.info ? "" : (ql.info.isDir ? qsTr("폴더 · ") + ql.info.contains : ql.info.kind + " · " + ql.info.size) + " · " + ql.info.modifiedLong
                     font.family: Theme.font; font.pixelSize: 12; color: Theme.text2; elide: Text.ElideRight
                 }
             }
@@ -62,7 +62,7 @@ Item {
                 anchors.right: parent.right; anchors.rightMargin: 12
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 8
-                TButton { variant: "accent"; text: "열기"; implicitWidth: 64; implicitHeight: 30; onClicked: { ql.openRequested(ql.path); ql.hide() } }
+                TButton { variant: "accent"; text: qsTr("열기"); implicitWidth: 64; implicitHeight: 30; onClicked: { ql.openRequested(ql.path); ql.hide() } }
                 TIconButton { iconName: "x"; box: 30; onClicked: ql.hide() }
             }
         }

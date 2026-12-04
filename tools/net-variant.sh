@@ -86,8 +86,9 @@ cmd_profile() {
   # ---- 3: the overlay
   cp -a "$net/airootfs/." "$air/"
 
-  # fallback kernel not in the image: no initramfs preset for it (mkarchiso would fail on it)
-  if [[ -n ${sk[linux-lts]:-} ]]; then rm -f "$air/etc/mkinitcpio.d/linux-lts.preset"; fi
+  # fallback kernel not in the live image (the full image has none either since the ISO diet; build.sh
+  # removed the preset already): no initramfs preset for it (mkarchiso would fail on it)
+  if ! printf '%s\n' "${keep[@]}" "${add[@]}" | grep -qx linux-lts; then rm -f "$air/etc/mkinitcpio.d/linux-lts.preset"; fi
 
   # ---- 4: installer
   local s=$air/etc/calamares/settings.conf
@@ -106,9 +107,11 @@ cmd_profile() {
     sed -i 's|text: "DelayOS를 이 컴퓨터에 설치합니다\. 인터넷에 연결되어 있으면 설치하는 동안 최신 업데이트도 함께 받습니다\.|text: "DelayOS를 이 컴퓨터에 설치합니다. 이 설치 USB(넷 설치)는 설치하는 동안 프로그램을 인터넷에서 받으므로 인터넷 연결이 필요합니다(약 2~3GB).|' "$q"
     grep -q '넷 설치' "$q" || log "welcomeq.qml text not changed (wording changed?)"
   fi
-  local d=$air/usr/local/share/applications/calamares.desktop
-  grep -q '^Exec=sh -c ' "$d" || die "calamares.desktop: unexpected Exec line"
-  sed -i 's|^Exec=sh -c |Exec=python3 /usr/lib/delayos/delay-netcheck --then sh -c |' "$d"
+  # the installer launcher (desktop icon and the live welcome window's "Install DelayOS") checks the internet first
+  local d=$air/usr/lib/delayos/delay-install-start
+  grep -q '^exec pkexec calamares$' "$d" || die "delay-install-start: unexpected content"
+  sed -i '0,/^sudo -n /s|^sudo -n |[ "${DELAY_NETCHECKED:-}" = 1 ] \|\| { export DELAY_NETCHECKED=1; exec python3 /usr/lib/delayos/delay-netcheck --then "$0"; }\n&|' "$d"
+  grep -q 'delay-netcheck --then' "$d" || die "delay-install-start: the internet check was not added"
   local p=$air/usr/local/bin/delay-postinstall
   grep -q '^# ---- Apps that ride on the install medium' "$p" || die "delay-postinstall: anchor for the net install step not found"
   sed -i '/^# ---- Apps that ride on the install medium/i\

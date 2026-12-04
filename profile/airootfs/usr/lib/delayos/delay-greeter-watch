@@ -9,7 +9,7 @@
 #   font, so the note is in English and romanised Korean).
 # Cost: while a user session is up (nearly all of the time) nothing wakes up: the script waits for
 # logind's SessionRemoved signal (busctl monitor, filtered by the bus, so only that signal arrives) and
-# looks again only then (docs/system-optimization.md, chapter 14; before: a check every 5 s, 0.2
+# looks again only then (docs/ko/system-optimization.md, chapter 14; before: a check every 5 s, 0.2
 # wake-ups per second). On the login screen itself every 5 s a kill -0 on the greeter's PID with bash's
 # loadable sleep, no new process; pgrep/loginctl only run when that PID is gone. Once a minute the
 # session's leader is looked at without the signal too (session_end has the reason). Without the monitor
@@ -18,7 +18,7 @@ set -u
 export LC_ALL=C
 enable -f /usr/lib/bash/sleep sleep 2>/dev/null
 gpid="" spid="" miss=0 restarts=0
-# For delay-recovery-ctl boot-ok (the counter of failed starts, docs/recovery.md): "watch" = this boot is
+# For delay-recovery-ctl boot-ok (the counter of failed starts, docs/ko/recovery.md): "watch" = this boot is
 # watched, "seen" = a login screen or a session was up at the last look. A start that never showed one is
 # then not counted as good (it was: 90 s after boot, and at shutdown, whatever was on screen).
 F=/run/delay/login

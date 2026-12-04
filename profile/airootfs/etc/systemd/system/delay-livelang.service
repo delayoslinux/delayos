@@ -1,5 +1,5 @@
 [Unit]
-Description=DelayOS live session language from the boot menu (delay.lang=)
+Description=DelayOS live session language from the boot menu (delay.lang=ko, or a locale such as delay.lang=pt_BR)
 ConditionKernelCommandLine=delay.lang
 DefaultDependencies=no
 After=local-fs.target

@@ -1,0 +1,198 @@
+#!/usr/bin/env bash
+# delay-langpack: the translation files and input methods of the system language (docs/en/i18n.md).
+#
+# The image keeps only the English and Korean translation files of KDE, Qt and GNU programs
+# (etc/pacman.d/delayos-noextract.conf). For another language:
+#   delay-langpack rules LL        write /etc/pacman.d/delayos-noextract-lang.conf: from now on pacman also
+#                                  unpacks the files of language LL (ja, de, pt, zh, ...); Korean files are
+#                                  no longer unpacked unless LL is ko. Makes sure /etc/pacman.conf includes
+#                                  it after the diet rules. (en: English only; ko: the image's rules)
+#   delay-langpack queue [PKG...]  remember PKG (input methods) and "fetch the missing translation files";
+#                                  delay-langpack.service does it (now on a running system, at the next start
+#                                  with a network when called from the installer)
+#   delay-langpack run             that service: install the queued packages (install medium first, then the
+#                                  network) and reinstall the packages that own translation files of the
+#                                  kept languages that are not on disk (pacman does not unpack them again by
+#                                  itself): from the package cache when every file is there, else from the
+#                                  network together with a full upgrade (pacman -Syu: no partial upgrade).
+#                                  The people at the desktop get a notification.
+#   delay-langpack missing         list the packages "run" would reinstall (nothing is changed)
+set -u
+RULES=/etc/pacman.d/delayos-noextract-lang.conf
+DIET=/etc/pacman.d/delayos-noextract.conf
+PENDING=/var/lib/delay/langpack-pending
+LOG=/var/log/delayos-langpack.log
+UNIT=delay-langpack.service
+
+say() { printf 'delay-langpack: %s\n' "$*"; }
+in_chroot() { systemd-detect-virt -q --chroot 2>/dev/null; }
+
+# the NoExtract patterns of one language: what delayos-noextract.conf keeps for ko/en
+patterns() { # $1 = ll
+  local l=$1 d
+  printf '%s ' "usr/share/locale/$l/*" "usr/share/locale/${l}_*/*" "usr/share/locale/$l@*/*" \
+    "usr/share/help/$l/*" "usr/share/help/${l}_*/*" \
+    "usr/share/sddm/translations-qt6/$l.qm" "usr/share/sddm/translations-qt6/${l}_*.qm" \
+    "usr/lib/gimp/*/extensions/*/locale/$l/*"
+  for d in usr/share/qt6/translations usr/share/qt/translations usr/share/kvantummanager/translations \
+           usr/share/kvantumpreview/translations usr/share/kImageAnnotator/translations usr/share/kColorPicker/translations; do
+    printf '%s ' "$d/*_$l.qm" "$d/*_${l}_*.qm"
+  done
+  for d in usr/share/qt6/translations/qtwebengine_locales usr/share/qt/translations/qtwebengine_locales \
+           opt/google/chrome/locales opt/winboat/locales; do
+    printf '%s ' "$d/$l.pak" "$d/$l-*.pak"
+  done
+}
+
+cmd_rules() {
+  local l=${1:-en}
+  [[ $l =~ ^[a-z]{2,3}$ ]] || { say "not a language code: $l"; return 2; }
+  {
+    echo "# Written by delay-setlang (delay-langpack rules $l): the translation files of the system language."
+    echo "# Read after delayos-noextract.conf (/etc/pacman.conf); the last pattern that matches decides."
+    case $l in
+      ko) echo "# Korean: kept by delayos-noextract.conf" ;;
+      *)
+        echo "# keep: $l"
+        local p out= arr=()
+        if [[ $l != en ]]; then
+          read -r -a arr <<< "$(patterns "$l")"
+          for p in "${arr[@]}"; do out+=" !$p"; done
+          echo "NoExtract =$out"
+        fi
+        echo "# not Korean: its files are no longer unpacked"
+        out=; read -r -a arr <<< "$(patterns ko)"
+        for p in "${arr[@]}"; do out+=" $p"; done
+        echo "NoExtract =$out"
+        ;;
+    esac
+  } > "$RULES.new" && mv "$RULES.new" "$RULES"
+  chmod 644 "$RULES"
+  # /etc/pacman.conf: right after the diet rules (delay-postinstall writes that Include)
+  if grep -q "^Include *= *$DIET" /etc/pacman.conf 2>/dev/null && ! grep -q "^Include *= *$RULES" /etc/pacman.conf; then
+    sed -i "0,\|^Include *= *$DIET|s||Include = $DIET\nInclude = $RULES|" /etc/pacman.conf
+  fi
+  return 0
+}
+
+start_unit() {
+  systemctl enable "$UNIT" >/dev/null 2>&1
+  in_chroot || systemctl start --no-block "$UNIT" >/dev/null 2>&1
+}
+
+cmd_queue() {
+  local n
+  for n in "$@"; do [[ $n =~ ^[a-z0-9@_+][a-z0-9@._+-]*$ ]] || { say "invalid package: $n"; return 2; }; done
+  mkdir -p "${PENDING%/*}"
+  touch "$PENDING"
+  for n in "$@"; do grep -qx "$n" "$PENDING" || printf '%s\n' "$n" >> "$PENDING"; done
+  start_unit
+}
+
+# languages the rules keep besides English
+kept_langs() {
+  local l=ko
+  if [[ -s $RULES ]] && grep -q '^# keep: ' "$RULES"; then l=$(sed -n 's/^# keep: //p' "$RULES" | head -1); fi
+  printf '%s\n' "$l"
+}
+
+# packages that own translation files of the kept languages that are not on disk
+cmd_missing() {
+  local l pats=() p rx= arr=()
+  for l in $(kept_langs); do
+    read -r -a arr <<< "$(patterns "$l")"
+    for p in "${arr[@]}"; do pats+=("/$p"); done
+    rx+="${rx:+|}$l"
+  done
+  # a quick filter first (pacman -Ql lists about a million paths), then the exact patterns
+  LC_ALL=C pacman -Ql 2>/dev/null | grep -E "[/_]($rx)([/_.@-]|\.qm$|\.pak$)" | while read -r pkg path; do
+    [[ $path == */ || -e $path ]] && continue
+    for p in "${pats[@]}"; do
+      # shellcheck disable=SC2053
+      [[ $path == $p ]] && { printf '%s\n' "$pkg"; break; }
+    done
+  done | sort -u
+}
+
+online() {
+  local u
+  for u in https://archlinux.org/ https://github.com/; do
+    curl -fsI --connect-timeout 6 --max-time 12 -o /dev/null "$u" 2>/dev/null && return 0
+  done
+  return 1
+}
+
+notify_users() { # $1 title  $2 text
+  local d uid user
+  for d in /run/user/*; do
+    [[ -S $d/bus ]] || continue
+    uid=${d##*/}; (( uid >= 1000 )) || continue
+    user=$(id -nu "$uid" 2>/dev/null) || continue
+    runuser -u "$user" -- env XDG_RUNTIME_DIR="$d" DBUS_SESSION_BUS_ADDRESS="unix:path=$d/bus" \
+      notify-send -a "DelayOS" -i preferences-desktop-locale "$1" "$2" 2>/dev/null
+  done
+}
+
+finish() { rm -f "$PENDING"; systemctl disable "$UNIT" >/dev/null 2>&1; }
+
+cmd_run() {
+  local want=() miss=() re=() files=() n v f i t ok=1
+  [[ -e $PENDING ]] || { systemctl disable "$UNIT" >/dev/null 2>&1; return 0; }
+  exec >> "$LOG" 2>&1
+  echo "---- $(date '+%F %T')"
+  for i in $(seq 90); do [[ -e /var/lib/pacman/db.lck ]] || break; sleep 2; done
+  mapfile -t want < <(sed -e 's/\r$//' -e '/^$/d' "$PENDING")
+  for n in "${want[@]}"; do pacman -Qq "$n" >/dev/null 2>&1 || miss+=("$n"); done
+  # input methods: the install medium when it is plugged in
+  if (( ${#miss[@]} )) && /usr/lib/delayos/delay-medium install-pkgs "${miss[@]}"; then miss=(); fi
+  mapfile -t re < <(cmd_missing)
+  echo "to install: ${miss[*]:-}"; echo "to reinstall (translations): ${#re[@]} packages"
+  if (( ! ${#miss[@]} && ! ${#re[@]} )); then finish; return 0; fi
+  # every file in the package cache: no network needed
+  if (( ! ${#miss[@]} )); then
+    for n in "${re[@]}"; do
+      v=$(pacman -Q "$n" 2>/dev/null | awk '{print $2}')
+      f=$(ls /var/cache/pacman/pkg/"$n-$v"-*.pkg.tar.* 2>/dev/null | grep -v '\.sig$' | head -1)
+      [[ -n $f ]] || { files=(); break; }
+      files+=("$f")
+    done
+    if (( ${#files[@]} == ${#re[@]} )) && pacman --noconfirm --noprogressbar --color never -U "${files[@]}"; then
+      finish; return 0
+    fi
+  fi
+  for i in $(seq 60); do online && break; sleep 10; done
+  online || { echo "no network: trying again at the next start"; return 0; }
+  sleep 20      # the desktop first, so that the message is seen
+  . /usr/lib/delayos/delay-lang.sh
+  lt "언어 파일 설치 중" "Installing language files"; t=$LT
+  lt "선택한 언어의 번역과 입력기를 받아 설치하고 있습니다. 끝날 때까지 PC를 끄지 마세요." \
+     "Downloading the translations and input method of the chosen language. Do not turn off the PC until it finishes."
+  notify_users "$t" "$LT"
+  for i in $(seq 90); do [[ -e /var/lib/pacman/db.lck ]] || break; sleep 2; done
+  pacman --noprogressbar --color never -Sy
+  # only what the repositories have (local builds cannot be reinstalled from there)
+  local targets=()
+  for n in "${miss[@]}" "${re[@]}"; do
+    if pacman -Si "$n" >/dev/null 2>&1; then targets+=("$n"); else echo "not in the repositories, skipped: $n"; fi
+  done
+  # -Su with the targets: a full upgrade, and the targets reinstalled (no --needed) with the new rules
+  if (( ${#targets[@]} )) && ! pacman --noconfirm --noprogressbar --color never -Su "${targets[@]}"; then ok=0; fi
+  if (( ok )); then
+    finish
+    lt "언어 파일 설치 완료" "Language files installed"; t=$LT
+    lt "다시 로그인하면 모든 앱이 선택한 언어로 표시됩니다." "Sign out and back in to see every app in the chosen language."
+  else
+    lt "언어 파일을 설치하지 못했습니다" "Could not install the language files"; t=$LT
+    lt "다음에 PC를 켤 때 다시 시도합니다. 기록: $LOG" "It will try again the next time the PC starts. Log: $LOG"
+  fi
+  notify_users "$t" "$LT"
+  return 0
+}
+
+case "${1:-}" in
+  rules) cmd_rules "${2:-en}" ;;
+  queue) shift; cmd_queue "$@" ;;
+  run) cmd_run ;;
+  missing) cmd_missing ;;
+  *) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

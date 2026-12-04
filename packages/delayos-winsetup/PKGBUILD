@@ -1,0 +1,21 @@
+# DelayOS content package: the files are listed in files.list and come from profile/airootfs
+# (tools/content-pkgs.sh). Build: tools/repo-build.sh content   (docs/ko/packaging.md)
+# Round 17: "Windows 전환" (delay-winboot) was removed. What is left here is the Secure Boot chain of
+# delay-winsetup (signed GRUB + kernel with the DelayOS general key) and the maintenance side of a
+# hidden Windows that older installers set up (kept hidden; "delay-winsetup remove" gives the space back).
+# It replaces delayos-winboot; its install script (delay-winboot-cleanup) removes what the old switch left behind.
+pkgname=delayos-winsetup
+pkgdesc='DelayOS Secure Boot chain (DelayOS general key) and upkeep of an older hidden Windows install'
+. "${DELAYOS_REPO_ROOT:-$(realpath "${startdir:-$PWD}/../..")}/packages/delayos-common.sh"
+depends=('python' 'efibootmgr')
+optdepends=('wimlib: hidden Windows upkeep' 'ntfs-3g: hidden Windows upkeep'
+            'delayos-sb-general: boot DelayOS with Secure Boot on' 'mokutil: enroll the DelayOS general CA')
+provides=('delayos-winboot')
+conflicts=('delayos-winboot')
+replaces=('delayos-winboot')
+install=delayos-winsetup.install
+backup=($(delayos_backup))
+
+package() {
+    delayos_package
+}

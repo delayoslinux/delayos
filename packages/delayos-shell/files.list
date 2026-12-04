@@ -19,6 +19,7 @@ etc/xdg/plasma-localerc
 etc/xdg/plasma-welcomerc
 etc/xdg/plasmarc
 etc/xdg/plasma-workspace/env/delay-aurorae-gtk.sh
+etc/xdg/plasma-workspace/env/delay-desktop-icons.sh
 etc/xdg/plasma-workspace/env/delay-desktop-menu.sh
 etc/xdg/plasma-workspace/env/delay-hwtier.sh
 etc/xdg/plasma-workspace/env/delay-windowkeys.sh
@@ -30,6 +31,14 @@ usr/bin/delay-run-in-terminal
 usr/bin/delay-shell
 usr/lib/delayos/delay-desktop-menu
 usr/lib/delayos/delay-kcm-route
+# VM display follows the host window size under Wayland (exits at once on real hardware)
+etc/xdg/autostart/org.delayos.VmAutofit.desktop
+usr/lib/delayos/delay-vm-autofit
+# displays: native resolution at the highest refresh rate + VRR "Automatic" (login + hotplug via the KWin script; a
+# setting changed by hand stays)
+etc/xdg/autostart/org.delayos.DisplayDefaults.desktop
+usr/lib/delayos/delay-display-defaults
+usr/lib/systemd/user/delay-display-defaults.service
 usr/lib/delayos/qml/
 usr/lib/qt6/plugins/plasma/containmentactions/org.delayos.desktopmenu.so
 usr/lib/qt6/qml/DelayShell/
@@ -37,6 +46,7 @@ usr/lib/qt6/qml/DelayUI/
 usr/lib/qt6/qml/org/delayos/
 usr/lib/systemd/user/plasma-plasmashell.service.d/delayos-osd.conf
 usr/local/bin/delay-game-key
+usr/local/bin/delay-screenshot-full
 usr/local/bin/delay-lowmem-session
 usr/local/bin/delay-stock-session
 usr/local/bin/delay-open
@@ -77,6 +87,7 @@ usr/share/kio/servicemenus/
 usr/share/konsole/
 usr/share/kwin/effects/delayos_launchzoom/
 usr/share/kwin/scripts/delayos_windowkeys/
+usr/share/kwin/scripts/delayos_displaydefaults/
 usr/share/plasma/
 usr/share/wayland-sessions/delay-lite.desktop
 usr/share/wayland-sessions/delay-stock.desktop

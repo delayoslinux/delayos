@@ -1,0 +1,321 @@
+#!/bin/bash
+# delay-setlang [--keep-keyboard] [--no-packages] LANG [HOME...]   (root) the system language of DelayOS
+# (docs/en/i18n.md). Works for every language: the defaults per language are in
+# /usr/share/delayos/languages.conf (locale, keyboard layouts, fcitx5 input method).
+#
+# LANG: a language code or a locale (ko, ja, de, pt_BR, zh_TW.UTF-8, sr_RS@latin, ...). A bare code means the
+# first line of that language in languages.conf; a full locale is used as given.
+#   - /etc/locale.conf: LANG and LC_MESSAGES; other LC_* lines stay. A bare code keeps a locale.conf that is
+#     already in that language (the installer wrote its own, with the formats the user picked).
+#   - the locale is generated when it is not (enabled in /etc/locale.gen, locale-gen)
+#   - /etc/xdg/plasma-localerc (and plasma-localerc of every HOME that has one): formats = the locale,
+#     LANGUAGE = <ll_CC>:<ll>:en_US (ko: ko:en_US, en: en_US, sr@latin: sr@latin:en_US, zh_HK: zh_HK:zh_TW:en_US)
+#   - keyboard, /etc/xdg/kxkbrc (and kxkbrc of every HOME that has one): the layouts of the language
+#     (Korean: kr104, Right Alt = 한/영, Right Ctrl = 한자). A non-Latin layout always comes after "us", so a
+#     password can be typed at the login screen. --keep-keyboard (installer): the layout the installer's
+#     keyboard page wrote stays, only "us" is put in front of a non-Latin one.
+#   - fcitx5 profile in /etc/skel and every HOME: the layouts + the input method of the language (Korean
+#     Hangul, Japanese Mozc, Chinese Pinyin / Chewing (zh_TW), Vietnamese Unikey); Win+Space switches.
+#   - Flatpak: the system language + English (Locale extensions)
+#   - the sample pictures folder: 사진 in Korean, Pictures otherwise (only when switching to/from Korean)
+#   - packages (unless --no-packages), never blocking: a missing input method package comes from the install
+#     medium (delay-medium install-pkgs) or later from the network (delay-langpack); the KDE/Qt translation
+#     files of the language, which the image leaves out (delayos-noextract.conf), are kept from now on
+#     (/etc/pacman.d/delayos-noextract-lang.conf) and the packages that own them are reinstalled in the
+#     background on an installed system (delay-langpack). Not in the live session (RAM, no download).
+# Used by delay-livelang (boot menu / delay.lang=), delay-postinstall (installer) and Settings
+# (delay-sys-helper set-lang).
+set -u
+keepkbd=0; pkgs=1
+while [ $# -gt 0 ]; do
+  case $1 in
+    --keep-keyboard) keepkbd=1; shift ;;
+    --no-packages) pkgs=0; shift ;;
+    *) break ;;
+  esac
+done
+arg=${1:-}
+[ -n "$arg" ] || { echo "usage: delay-setlang [--keep-keyboard] [--no-packages] LANG [HOME...]   (ko, en, ja, de_AT, pt_BR, ...)" >&2; exit 2; }
+shift
+TABLE=/usr/share/delayos/languages.conf
+LANGRULES=/etc/pacman.d/delayos-noextract-lang.conf
+DIET_RULES=/etc/pacman.d/delayos-noextract.conf
+
+in_chroot() {
+  systemd-detect-virt -q --chroot 2>/dev/null && return 0
+  [ -e /proc/1/root ] && [ "$(stat -Lc %d:%i / 2>/dev/null)" != "$(stat -Lc %d:%i /proc/1/root/ 2>/dev/null)" ]
+}
+# the live session itself: its root is the archiso overlay (the installer's chroot is the new system)
+is_live() { [ "$(findmnt -no FSTYPE / 2>/dev/null)" = overlay ] && [ -d /run/archiso ]; }
+
+# ---- what was asked: ll, base (ll_CC), modifier ----
+a=${arg//-/_}; a=${a//\"/}; a=${a//\'/}   # also "ja_JP.UTF-8" with quotes (locale.conf)
+mod=; case $a in *@*) mod=${a#*@}; a=${a%%@*} ;; esac
+a=${a%%.*}                                  # ja_JP.UTF-8 -> ja_JP
+ll=${a%%_*}
+case $ll in *[!a-z]*|"") echo "delay-setlang: not a language: $arg" >&2; exit 2 ;; esac
+
+# the table line: exact locale (with modifier) first, then the first line of the language
+row=
+if [ -r "$TABLE" ]; then
+  row=$(awk -F'|' -v a="$a" -v m="$mod" -v ll="$ll" '
+    /^#/ || NF < 5 { next }
+    { loc = $1; mm = ""; if (index(loc, "@")) { mm = substr(loc, index(loc, "@") + 1); loc = substr(loc, 1, index(loc, "@") - 1) }
+      sub(/\..*/, "", loc); l = loc; sub(/_.*/, "", l) }
+    loc == a && mm == m { print; found = 1; exit }
+    l == ll && first == "" { first = $0 }
+    END { if (!found && first != "" && a == ll) print first }' "$TABLE")
+fi
+IFS='|' read -r t_loc t_lay t_var t_ime t_name <<< "${row:-||||}"
+
+# the locale to use
+want=
+if [ "$a" != "$ll" ]; then
+  want=$a.UTF-8${mod:+@$mod}
+elif [ -n "$t_loc" ]; then
+  want=$t_loc
+fi
+
+cur=
+if [ -r /etc/locale.conf ]; then
+  cur=$(sed -n 's/^LANG=//p' /etc/locale.conf | tail -1); cur=${cur#\"}; cur=${cur%\"}
+fi
+same_lang() { case $1 in "$ll"_*|"$ll".*|"$ll"@*|"$ll") return 0 ;; esac; return 1; }
+newloc=
+if [ "$a" = "$ll" ] && same_lang "$cur"; then
+  :                                          # bare code, locale.conf already in this language: kept
+elif [ -n "$want" ] && [ "${want,,}" != "${cur,,}" ]; then
+  newloc=$want
+fi
+if [ -n "$newloc" ]; then
+  if [ -f /etc/locale.conf ]; then
+    sed -i -e '/^LANG=/d' -e '/^LC_MESSAGES=/d' /etc/locale.conf
+    { printf 'LANG=%s\nLC_MESSAGES=%s\n' "$newloc" "$newloc"; cat /etc/locale.conf; } > /etc/locale.conf.new \
+      && mv /etc/locale.conf.new /etc/locale.conf
+  else
+    printf 'LANG=%s\nLC_MESSAGES=%s\n' "$newloc" "$newloc" > /etc/locale.conf
+  fi
+  cur=$newloc
+fi
+case $cur in ""|C|C.*|POSIX) printf 'LANG=en_US.UTF-8\nLC_MESSAGES=en_US.UTF-8\n' > /etc/locale.conf; cur=en_US.UTF-8 ;; esac
+# the language that counts from here on is the one of locale.conf
+cmod=; case $cur in *@*) cmod=${cur#*@} ;; esac
+uil=${cur%%[.@]*}                            # ko_KR, de_DE, pt_BR, eo
+ll=${uil%%_*}
+if [ "$ll" != "${a%%_*}" ] || [ -z "$row" ]; then
+  # locale.conf names another language than asked (kept by the rules above) or no table line yet: use its line
+  row=$(awk -F'|' -v u="$uil" -v m="$cmod" '/^#/ || NF < 5 { next }
+    { loc = $1; mm = ""; if (index(loc, "@")) { mm = substr(loc, index(loc, "@") + 1); loc = substr(loc, 1, index(loc, "@") - 1) }
+      sub(/\..*/, "", loc) } loc == u && mm == m { print; exit }' "$TABLE" 2>/dev/null)
+  IFS='|' read -r t_loc t_lay t_var t_ime t_name <<< "${row:-||||}"
+fi
+[ -n "$t_lay" ] || { t_lay=us; t_var=; t_ime=-; }
+
+# ---- locales: every locale locale.conf names must exist ----
+gen_locale() { # $1 = locale (ja_JP.UTF-8, sr_RS.UTF-8@latin, eo.UTF-8)
+  local l=$1 b m= sup line
+  case $l in *@*) m=${l#*@} ;; esac
+  b=${l%%[.@]*}
+  locale -a 2>/dev/null | grep -qix -e "$b\.utf-\?8${m:+@$m}" -e "$b${m:+@$m}" && return 1
+  [ -f /etc/locale.gen ] || return 1
+  # "#ja_JP.UTF-8 UTF-8", "#sr_RS@latin UTF-8", "#ca_ES.UTF-8@valencia UTF-8", "#eo UTF-8"
+  local rx="^#\?[[:space:]]*\($b\(\.UTF-8\)\?${m:+@$m} UTF-8\)[[:space:]]*\$"
+  if grep -q "$rx" /etc/locale.gen; then
+    sed -i "s/$rx/\1/" /etc/locale.gen
+  else
+    sup=/usr/share/i18n/SUPPORTED
+    line=$(grep -m1 -x -e "$b\.UTF-8${m:+@$m} UTF-8" -e "$b${m:+@$m} UTF-8" "$sup" 2>/dev/null)
+    [ -n "$line" ] || { echo "delay-setlang: glibc has no locale $l" >&2; return 1; }
+    printf '%s\n' "$line" >> /etc/locale.gen
+  fi
+  return 0
+}
+regen=0
+for l in $(sed -n 's/^\(LANG\|LC_[A-Z]*\)=//p' /etc/locale.conf | tr -d '"' | sort -u); do
+  case $l in C|C.*|POSIX) continue ;; esac
+  gen_locale "$l" && regen=1
+done
+if [ $regen = 1 ]; then
+  if command -v locale-gen >/dev/null 2>&1; then locale-gen >/dev/null 2>&1
+  else localedef -i "${uil}${cmod:+@$cmod}" -f UTF-8 "$uil.UTF-8${cmod:+@$cmod}" >/dev/null 2>&1; fi
+fi
+
+# ---- small INI writer: set_ini FILE GROUP KEY VALUE (keeps the rest of the file and its owner) ----
+set_ini() {
+  local f=$1 g=$2 k=$3 v=$4 t
+  [ -f "$f" ] || { mkdir -p "${f%/*}"; : > "$f"; }
+  t=$(awk -v g="[$g]" -v k="$k" -v v="$v" '
+    function put() { if (!done) { print k "=" v; done = 1 } }
+    $0 == g { ing = 1; print; next }
+    /^\[/ { if (ing) put(); ing = 0 }
+    ing && index($0, k "=") == 1 { put(); next }
+    { print }
+    END { if (ing) put(); else if (!done) { if (NR) print ""; print g; print k "=" v } }' "$f") || return 1
+  printf '%s\n' "$t" > "$f"
+}
+
+# ---- Plasma language chain ----
+case $ll in
+  ko) language=ko:en_US ;;
+  en) language=$uil; [ "$uil" = en_US ] || language=$uil:en_US ;;
+  *)
+    if [ -n "$cmod" ]; then language=$ll@$cmod:en_US
+    elif [ "$uil" = zh_HK ]; then language=zh_HK:zh_TW:en_US
+    elif [ "$uil" = "$ll" ]; then language=$ll:en_US
+    else language=$uil:$ll:en_US; fi ;;
+esac
+set_ini /etc/xdg/plasma-localerc Formats LANG "$cur"
+set_ini /etc/xdg/plasma-localerc Translations LANGUAGE "$language"
+for d in "$@"; do
+  [ -f "$d/.config/plasma-localerc" ] || continue
+  set_ini "$d/.config/plasma-localerc" Formats LANG "$cur"
+  set_ini "$d/.config/plasma-localerc" Translations LANGUAGE "$language"
+done
+
+# ---- keyboard ----
+NONLATIN=" am ara bd bg bt by cn eg ge gr il in iq ir jo kg kh kz la lk ma mk mm mn mv np pk rs ru sy th tj tz ua "
+latin_first() { # $1 layouts, $2 variants -> "layouts|variants" with us in front of a non-Latin first layout
+  local l=$1 v=$2 first=${1%%,*} fv=${2%%,*}
+  if [[ $NONLATIN == *" $first "* && ! ( $first == rs && $fv == latin ) && ! ( $first == cn && -z $fv ) ]]; then
+    l=us,$l; v=,$v
+  fi
+  printf '%s|%s' "$l" "$v"
+}
+kx_get() { sed -n "s/^$2=//p" "$1" 2>/dev/null | head -1; }
+xk=/etc/X11/xorg.conf.d/00-keyboard.conf
+xk_get() { sed -n "s/.*Option[[:space:]]*\"$1\"[[:space:]]*\"\([^\"]*\)\".*/\1/p" "$xk" 2>/dev/null | head -1; }
+# input switch keys of the language (/usr/share/delayos/input-keys.conf): ll|xkb options|trigger|temporary|on|off
+KEYS=/usr/share/delayos/input-keys.conf
+ik_row() { awk -F'|' -v k="$1" '/^#/ || NF < 6 { next } $1 == k { print; exit }' "$KEYS" 2>/dev/null; }
+ik=$(ik_row "$ll")
+ik_xkb=$(printf '%s' "$ik" | cut -d'|' -f2)
+opts=; lay=; var=
+if [ "$ll" = ko ]; then
+  lay=kr; var=kr104; opts=${ik_xkb:-korean:ralt_hangul,korean:rctrl_hanja}
+elif [ $keepkbd = 1 ]; then
+  # the installer's keyboard page (it writes 00-keyboard.conf, and kxkbrc for KWin): kept, only "us" in front
+  # of a non-Latin layout; a Korean layout left over from a Korean live session is not kept
+  lay=$(xk_get XkbLayout); var=$(xk_get XkbVariant)
+  if [ -z "$lay" ] || [ "$lay" = us ]; then
+    lay=$(kx_get /etc/xdg/kxkbrc LayoutList); var=$(kx_get /etc/xdg/kxkbrc VariantList)
+  fi
+  case $lay in ""|kr|kr,*) lay=$t_lay; var=$t_var ;; esac
+  opts=$(kx_get /etc/xdg/kxkbrc Options); case $opts in *korean:*) opts= ;; esac
+else
+  lay=$t_lay; var=$t_var
+fi
+IFS='|' read -r lay var <<< "$(latin_first "$lay" "$var")"
+printf '[Layout]\nDisplayNames=\nLayoutList=%s\nVariantList=%s\nOptions=%s\nResetOldOptions=true\nUse=true\n' \
+  "$lay" "$var" "$opts" > /etc/xdg/kxkbrc
+for d in "$@"; do
+  f=$d/.config/kxkbrc
+  [ -f "$f" ] || continue
+  set_ini "$f" Layout LayoutList "$lay"; set_ini "$f" Layout VariantList "$var"
+  set_ini "$f" Layout Options "$opts"; set_ini "$f" Layout Use true
+done
+# X11 / login screen (written by the installer's keyboard page): Latin layout first as well
+if [ -f "$xk" ] && [ "$ll" != ko ]; then
+  xl=$(xk_get XkbLayout); xv=$(xk_get XkbVariant)
+  if [ -n "$xl" ]; then
+    IFS='|' read -r nl nv <<< "$(latin_first "$xl" "$xv")"
+    if [ "$nl" != "$xl" ]; then
+      sed -i "s/\(Option[[:space:]]*\"XkbLayout\"[[:space:]]*\"\)[^\"]*\"/\1$nl\"/" "$xk"
+      if grep -q '"XkbVariant"' "$xk"; then sed -i "s/\(Option[[:space:]]*\"XkbVariant\"[[:space:]]*\"\)[^\"]*\"/\1$nv\"/" "$xk"; fi
+    fi
+  fi
+fi
+[ -e /etc/vconsole.conf ] || printf 'KEYMAP=us\n' > /etc/vconsole.conf
+# Korean keyboards are US-layout keyboards on the console
+[ "$ll" = ko ] && printf 'KEYMAP=us\n' > /etc/vconsole.conf
+
+# ---- fcitx5 profile: the layouts, then the input method ----
+IFS=',' read -r -a L <<< "$lay"; IFS=',' read -r -a V <<< "$var"
+items=()
+for i in "${!L[@]}"; do
+  n=keyboard-${L[$i]}; [ -n "${V[$i]:-}" ] && n=$n-${V[$i]}
+  items+=("$n")
+done
+case $t_ime in hangul|mozc|pinyin|chewing|unikey) items+=("$t_ime") ;; esac
+gname=Default; [ "$ll" = ko ] && gname=기본
+fc=$(printf '[Groups/0]\n# Group Name\nName=%s\n# Layout\nDefault Layout=%s\n# Default Input Method\nDefaultIM=%s\n' \
+  "$gname" "${items[0]#keyboard-}" "${items[${#items[@]}-1]}")
+for i in "${!items[@]}"; do
+  fc+=$(printf '\n\n[Groups/0/Items/%s]\n# Name\nName=%s\n# Layout\nLayout=' "$i" "${items[$i]}")
+done
+fc+=$(printf '\n\n[GroupOrder]\n0=%s' "$gname")
+fc+=$'\n'
+
+pic_from=; pic_to=
+if [ "$ll" = ko ]; then pic_from=Pictures; pic_to=사진; else pic_from=사진; pic_to=Pictures; fi
+for d in /etc/skel "$@"; do
+  [ -d "$d" ] || continue
+  mkdir -p "$d/.config/fcitx5"
+  printf '%s' "$fc" > "$d/.config/fcitx5/profile"
+  if [ -d "$d/$pic_from" ] && [ ! -e "$d/$pic_to" ] && [ ! -e "$d/.config/user-dirs.dirs" ]; then
+    mv "$d/$pic_from" "$d/$pic_to"
+  fi
+  if [ "$d" != /etc/skel ]; then
+    o=$(stat -c %u:%g "$d" 2>/dev/null) && chown -R "$o" "$d/.config/fcitx5" "$d/$pic_to" 2>/dev/null
+  fi
+done
+
+# ---- fcitx5 switch keys (input-keys.conf): the language's own line, else "+" (more than one item) or "*" ----
+if [ -z "$ik" ]; then
+  if [ ${#items[@]} -gt 1 ]; then ik=$(ik_row +); else ik=$(ik_row '*'); fi
+fi
+IFS='|' read -r _ _ ik_trig ik_alt ik_on ik_off <<< "${ik:-||Super+space|-|-|-}"
+# every trigger list DelayOS ever wrote: a profile with one of them (or none) gets the new keys
+ik_ours=$(awk -F'|' '/^#/ || NF < 6 { next } { print $3 }' "$KEYS" 2>/dev/null; echo Hangul)
+keys_sec() {   # keys_sec NAME "k1 k2" -> an fcitx5 key list section
+  local i=0 k; printf '[Hotkey/%s]\n' "$1"
+  [ "$2" = - ] && return
+  for k in $2; do printf '%s=%s\n' "$i" "$k"; i=$((i + 1)); done
+}
+set_keys() {   # set_keys CONFIG
+  local c=$1 cur
+  cur=$(awk '/^\[/ { s = ($0 == "[Hotkey/TriggerKeys]"); next } s && /^[0-9]+=/ { sub(/^[0-9]+=/, ""); printf "%s%s", n++ ? " " : "", $0 }' "$c" 2>/dev/null)
+  [ -z "$cur" ] || printf '%s\n' "$ik_ours" | grep -qxF -- "$cur" || return 0
+  [ -f "$c" ] || cp /etc/skel/.config/fcitx5/config "$c" 2>/dev/null || : > "$c"
+  awk -v rep="$(keys_sec TriggerKeys "$ik_trig"; echo; keys_sec AltTriggerKeys "$ik_alt"; echo; keys_sec ActivateKeys "$ik_on"; echo; keys_sec DeactivateKeys "$ik_off")" '
+    /^\[/ { skip = ($0 == "[Hotkey/TriggerKeys]" || $0 == "[Hotkey/AltTriggerKeys]" || $0 == "[Hotkey/ActivateKeys]" || $0 == "[Hotkey/DeactivateKeys]") }
+    !skip { print }
+    END { print ""; print rep }' "$c" | cat -s > "$c.delay-new" && mv -f "$c.delay-new" "$c"
+}
+for d in /etc/skel "$@"; do
+  [ -d "$d/.config/fcitx5" ] || continue
+  set_keys "$d/.config/fcitx5/config"
+  [ "$d" != /etc/skel ] && chown "$(stat -c %u:%g "$d")" "$d/.config/fcitx5/config" 2>/dev/null
+done
+
+# ---- Flatpak: Locale extensions of the system language and English ----
+if command -v flatpak >/dev/null 2>&1; then
+  fl="$ll;en"; [ "$ll" = en ] && fl=en
+  ( flatpak config --system --set languages "$fl"; flatpak config --system --set extra-languages "$uil" ) >/dev/null 2>&1 </dev/null &
+fi
+
+# ---- packages: input method, translations (never blocking the boot) ----
+[ $pkgs = 1 ] || exit 0
+imepkg=
+case $t_ime in
+  hangul) imepkg=fcitx5-hangul ;; mozc) imepkg=fcitx5-mozc ;; pinyin) imepkg=fcitx5-chinese-addons ;;
+  chewing) imepkg=fcitx5-chewing ;; unikey) imepkg=fcitx5-unikey ;;
+esac
+[ -n "$imepkg" ] && pacman -Qq "$imepkg" >/dev/null 2>&1 && imepkg=
+if is_live && ! in_chroot; then
+  # live session: only what the install medium carries, in the background (no translations: RAM)
+  [ -n "$imepkg" ] && setsid /usr/lib/delayos/delay-medium install-pkgs "$imepkg" >/dev/null 2>&1 </dev/null &
+  exit 0
+fi
+# installed system / installer: keep the language's translation files from now on, then fetch the missing ones
+/usr/lib/delayos/delay-langpack rules "$ll" || true
+if [ -n "$imepkg" ]; then
+  if in_chroot; then
+    /usr/lib/delayos/delay-medium install-pkgs "$imepkg" || /usr/lib/delayos/delay-langpack queue "$imepkg"
+  else
+    # Settings: medium if it is still there, else the network (delay-langpack.service)
+    /usr/lib/delayos/delay-langpack queue "$imepkg"
+  fi
+fi
+# translations of the new language (and Korean back, for Korean): only what is missing is fetched
+[ "$ll" != en ] && /usr/lib/delayos/delay-langpack queue
+exit 0

@@ -8,7 +8,7 @@ This is the configuration for getting the same or higher frame rates than Window
 | Proton default tool | `/usr/bin/delay-steam-compat`, `/etc/xdg/autostart/org.delayos.SteamCompat.desktop` | The shell decides at every login (`delay-steam-compat-session`; Python runs only when the Proton/Steam packages, tool folders, or `config.vdf` changed, 14.6 of system-optimization.md) |
 | Ryzen X3D | `/usr/lib/udev/rules.d/62-delay-x3d.rules`, `delay-gamemode-root` | At boot, gaming mode |
 | GPU drivers | `/usr/local/bin/delay-gpu-setup`, Drivers app | At install time, after turning on the CPU-optimized packages, Drivers app |
-| Gaming mode | `/usr/local/bin/delay-gamemode`, `delay-gamemode-root`, `/usr/bin/delay-game` | Top bar gaming button (Meta+G), GameMode hook |
+| Game mode | `/usr/local/bin/delay-gamemode`, `delay-gamemode-root`, `/usr/bin/delay-game` | Control Center switch (Win+G), GameMode hook |
 | Benchmark | `/usr/bin/delay-bench` | Run manually |
 
 ## 1. CPU-optimized packages (`delay-cpu-opt`)
@@ -154,17 +154,29 @@ The ISO contains drivers for every vendor, and the installed system trims them t
   Shader cache: `__GL_SHADER_DISK_CACHE_SIZE=10737418240` stays, and `__GL_SHADER_DISK_CACHE_SKIP_CLEANUP=1` was removed. That value
   turns off the size check itself, so the cache grew without limit. Other `__GL_*` tweaks give different results per game and were not added.
 
+### Round 17: GPU defaults checked (2026-12-04)
+
+| Item | Result |
+|---|---|
+| `MESA_SHADER_CACHE_MAX_SIZE=10G`, `__GL_SHADER_DISK_CACHE_SIZE` 10 GiB | Already set (`etc/environment.d/90-delayos.conf`) |
+| `__GL_THREADED_OPTIMIZATIONS` | Not set globally: it breaks or slows some OpenGL games and does nothing for Vulkan/DXVK. Per game only: `__GL_THREADED_OPTIMIZATIONS=1 delay-game %command%` (DelayStrap offers it for Roblox) |
+| DXVK / VKD3D-Proton in Proton | Default: graphics pipeline libraries (GPL) where the driver supports them, so fewer compile stutters without the unofficial "async" fork (not added: anti-cheat risk). Nothing to set |
+| `RADV_PERFTEST` | Not set: its options are experiments whose effect could not be measured here (`gpl` is gone, GPL is RADV's default) |
+| AMD `pp_power_profile_mode` = `3D_FULL_SCREEN` | New in game mode (chapter 5). Real hardware check needed |
+| gamescope | Opt-in only: `DELAY_GAMESCOPE=1 delay-game %command%` or `delay-gamemode gamescope on` (chapter 5) |
+
 ## 5. Gaming mode
 
-The top bar button (Meta+G) or `delay-gamemode on|off`. When a game that uses GameMode starts, the hardware part and the pausing of background work are applied even without the button (hooks in `gamemode.ini`; pausing background work used to happen only from the button). The hook hands the work off to the background and finishes immediately, so it does not make the game start wait.
+The Control Center switch (Win+G) or `delay-gamemode on|off`. When a game that uses GameMode starts, the hardware part and the pausing of background work are applied even without the switch (hooks in `gamemode.ini`; pausing background work used to happen only from the button). The hook hands the work off to the background and finishes immediately, so it does not make the game start wait.
 
 | When turned on | When turned off |
 |---|---|
 | Power profile performance | Profile from before it was turned on |
 | All-core governor performance, EPP performance | Per-core values from before it was turned on |
-| `scx_lavd` gaming mode (`--performance`) | Scheduler and mode from before it was turned on |
+| (round 17: the CPU scheduler stays the kernel's BORE; earlier versions switched to `scx_lavd --performance`, which is undone at turn-off) | Scheduler and mode from before it was turned on |
 | X3D `amd_x3d_mode=cache` | Value from before it was turned on |
 | AMD GPU `power_dpm_force_performance_level=high` (a sleeping discrete GPU is not woken) | Value from before it was turned on (usually auto) |
+| AMD GPU workload `pp_power_profile_mode` = `3D_FULL_SCREEN` (round 17; a CUSTOM profile is left alone) | Profile index from before it was turned on |
 | packagekit, fwupd, irqbalance, and maintenance timers stopped: snapper, daily snapshot, fstrim, updatedb/plocate, man-db, pkgfile, logrotate, shadow, paccache, keyring refresh ([system-optimization.md](system-optimization.md)) | Only the timers that were running are restarted (when the button and the last game end) |
 | KWin effects such as blur disabled, Baloo paused, Discover notifications stopped | Only the effects that were loaded are reloaded, resumed |
 | Dual-CCD X3D: game on the V-Cache CCD, system, background, other apps and GPU/NIC interrupts on the other CCD (chapter 3) | Previous `AllowedCPUs` per unit and previous affinity per interrupt |

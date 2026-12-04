@@ -474,7 +474,7 @@ task times in Calamares `session.log` and `delay-postinstall` traced with `PS4='
 | Recovery environment: kernel → recovery menu | 7.57 s (7.47–7.60, n=5) | 3.34 s (3.28–3.37, n=3) | 14.4 |
 | Idle: `delay-greeter-watch` wakeups (during a session) | 0.2 /s | 0 (0 times in 90 s) | 14.5 |
 | Per login: auto-install autostart entry | 19 ms (Python startup) | 1.2 ms (shell) | 14.6 |
-| Per login: Windows switch helper (no Windows) | 25.4 ms | 2.6 ms | 14.6 |
+| Per login: Windows switch helper (no Windows; feature removed in round 17) | 25.4 ms | 2.6 ms | 14.6 |
 | Per login: Steam defaults (Proton installed) | 22.8 ms | 2.0 ms | 14.6 |
 | Per login: performance mode (normal), welcome, user generator | 5.7 / 7.2 / 3.6 ms | 1.9 / 1.7 / 1.9 ms | 14.6 |
 | "Reinstall recommended configuration" (Minimal → Full) list classification, 180 items | 33.4 s | 0.35 s | 14.7 |
@@ -624,7 +624,7 @@ no Windows, Proton installed, welcome wizard finished, normal mode, not a snapsh
 
 | Item | Before (A) | After (B) | What changed |
 |---|---|---|---|
-| `org.delayos.WinBootSync` (`delay-winboot --session-start`) | 25.4–26.5 ms (first run 0.8 s) | 2.6–2.7 ms | Shell gate `delay-winboot-session` |
+| `org.delayos.WinBootSync` (`delay-winboot --session-start`; removed in round 17) | 25.4–26.5 ms (first run 0.8 s) | 2.6–2.7 ms | Shell gate `delay-winboot-session` |
 | `org.delayos.SteamCompat` (`delay-steam-compat`, Proton present) | 22.8 ms | 2.0 ms | Shell gate `delay-steam-compat-session` + stamp |
 | `org.delayos.PerfMode` (`delay-perfmode login`, normal mode) | 5.7–6.1 ms | 1.9–2.0 ms | Finishes at the very start of the script |
 | `org.delayos.Welcome` (`delay-welcome --autostart`, wizard finished) | 7.2–7.7 ms | 1.7–1.9 ms | Shell gate `delay-welcome-session` |
@@ -641,7 +641,7 @@ no Windows, Proton installed, welcome wizard finished, normal mode, not a snapsh
 The net cost of a gate (the value minus the 0.9 ms floor) is 0.8–1.8 ms. It is not zero because the gate is itself a bash process (the same floor as AutoInstall),
 and winboot adds one firmware variable read on top (0.4 ms in the VM).
 
-**Windows switch (`delay-winboot-session`)**: Python starts only in one of the following cases. (1) A switch is armed (`/var/lib/delayos/winboot/armed`:
+**Windows switch (`delay-winboot-session`; the feature was removed in round 17, kept here as a record)**: Python starts only in one of the following cases. (1) A switch is armed (`/var/lib/delayos/winboot/armed`:
 it must be `disarm`ed so that a switch that did not happen does not fire on the next reboot), (2) the user has a `delayos-wingame-*.desktop` start-menu entry
 (to update it, or to delete it if Windows is gone), (3) the UEFI boot list (the `Boot####` names and `BootOrder`) differs from the last time Windows was confirmed absent
 (a Windows install adds entries and changes `BootOrder`), or Windows is present (the game list is refreshed at every login, same as before),

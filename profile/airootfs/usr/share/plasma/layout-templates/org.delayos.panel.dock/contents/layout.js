@@ -16,9 +16,9 @@ function pins() {
     var browser = applicationExists("google-chrome.desktop") || applicationExists("google-chrome")
         ? "applications:google-chrome.desktop"
         : (applicationExists("firefox.desktop") || applicationExists("firefox") ? "applications:firefox.desktop" : "");
-    var l = ["applications:org.delayos.Files.desktop", "applications:org.delayos.Notepad.desktop",
-             "applications:org.delayos.Calculator.desktop", "applications:org.delayos.TaskManager.desktop",
-             "applications:org.delayos.Settings.desktop"];
+    // like Windows 11: browser, File Explorer, Task Manager (round 17). Notepad, Calculator and Settings are in
+    // Start's pinned grid instead.
+    var l = ["applications:org.delayos.Files.desktop", "applications:org.delayos.TaskManager.desktop"];
     if (browser) l.unshift(browser);   // the browser sits first, left of Files
     return l;
 }

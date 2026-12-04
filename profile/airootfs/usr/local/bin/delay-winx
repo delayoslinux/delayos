@@ -2,17 +2,18 @@
 # Win+X quick tools menu
 choice=$(kdialog --title "Quick tools" --menu "" \
     apps "Installed apps" power "Power options" sys "System" drv "Drivers" \
-    net "Network connections" disk "Disk management" term "Terminal" \
+    net "Network connections" disk "Disk management" term "Terminal" termadm "Terminal (Admin)" \
     tm "Task Manager" set "Settings" files "File Explorer" search "Search" \
-    game "Gaming mode" out "Sign out" reboot "Restart" off "Shut down" desk "Desktop")
+    game "Game mode" out "Sign out" reboot "Restart" off "Shut down" desk "Desktop")
 case "$choice" in
-  apps)   exec plasma-discover --mode installed ;;
+  apps)   exec delay-store --installed ;;
   power)  exec delay-settings kcm_powerdevilprofilesconfig ;;
   sys)    exec kinfocenter ;;
   drv)    exec konsole --hold -e sh -c 'echo "== GPU =="; lspci -k | grep -A3 -E "VGA|3D"; echo; echo "Update everything: sudo pacman -Syu"' ;;
   net)    exec delay-settings kcm_networkmanagement ;;
   disk)   exec partitionmanager ;;
-  term)   exec konsole ;;
+  term)   exec delay-terminal ;;
+  termadm) exec delay-terminal --admin ;;
   tm)     exec plasma-systemmonitor ;;
   set)    exec delay-settings ;;
   files)  exec dolphin ;;

@@ -1,5 +1,6 @@
 pragma Singleton
 import QtQuick
+import DelayUI
 
 // Shell geometry shared by the DelayOS popups (docs/ko/ui-spec.md §3-§7, 1080p logical px).
 // The dock and top bar are drawn by the shell-bar stream; these numbers must match theirs.
@@ -29,8 +30,8 @@ QtObject {
     })
     // Korean labels used when only a KDE fallback is installed
     readonly property var appLabels: ({
-        files: "파일 탐색기", store: "DelayOS Store", notepad: "메모장", calculator: "계산기",
-        settings: "설정", taskmanager: "작업 관리자", android: "Android 앱", terminal: "터미널",
-        snip: "캡처 도구", drivers: "드라이버", welcome: "시작하기"
+        files: Tr.t("파일 탐색기"), store: Tr.t("딜레이스토어"), notepad: Tr.t("메모장"), calculator: Tr.t("계산기"),
+        settings: Tr.t("설정"), taskmanager: Tr.t("작업 관리자"), android: Tr.t("Android 앱"), terminal: Tr.t("터미널"),
+        snip: Tr.t("캡처 도구"), drivers: Tr.t("드라이버"), welcome: Tr.t("시작하기")
     })
 }

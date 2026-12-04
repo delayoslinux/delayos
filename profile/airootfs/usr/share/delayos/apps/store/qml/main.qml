@@ -5,33 +5,32 @@ import QtQuick.Controls.Basic as C
 import DelayUI
 import DelaySys
 
-// DelayOS Store (§9.8)
+// 딜레이스토어 (Delay Store), DelayOS's own layout:
+//  - title area (56 px): back arrow when there is somewhere to go back to, the Store mark, the search field in
+//    the middle, and an activity pill while something installs (it opens 라이브러리)
+//  - navigation rail on the left (icon over label; the chosen one sits on an accent pill): 홈, 앱, 게임,
+//    Windows 앱 (딜레이엔진), 라이브러리, then Mac 앱 and 리눅스 앱
+//  - the pages on a near-opaque layer (Mica look) with a rounded top-left corner
 Window {
     id: win
-    width: Math.min(1180, Screen.desktopAvailableWidth - 40)
-    height: Math.min(810, Screen.desktopAvailableHeight - 40)
+    width: Math.min(1200, Screen.desktopAvailableWidth - 40)
+    height: Math.min(820, Screen.desktopAvailableHeight - 40)
     minimumWidth: 820; minimumHeight: 560
     visible: true
-    title: "DelayOS Store"
+    title: qsTr("딜레이스토어")
     color: Theme.windowBg
 
-    property string view: "home"         // home | browse | games | installed | wingames | macapps | linuxapps | search | app
-    property string prevView: "home"
+    property string view: "home"         // home | browse | games | windows | installed | macapps | linuxapps | search | app
+    property var history: []             // the views the title area's back arrow returns to
+    readonly property bool canBack: history.length > 0 && view !== "home"
     property string category: "popular"
     property string query: ""
     property string appId: ""
     property var homeData: null
-    property string gameId: ""          // 게임 page: game whose detail panel is open (GamesPage.qml)
-    property var winData: null           // storeback.wingames(): Windows games page (only with a Windows install + helper)
-    readonly property bool hasWin: !!winData && winData.available === true
-    function loadWin() { call("storeback.wingames", [], function(r) { if (r && r.games && !win.same(r, win.winData)) win.winData = r }) }
-    // No route to the internet: the catalog on disk is shown as always, and the note at the bottom left says so.
+    property string gameId: ""           // 게임 page: game whose detail panel is open (GamesPage.qml)
+    // No route to the internet: the catalog on disk is shown as always, and a strip over the pages says so.
     // Asked at start, when the window gets the focus and when the page changes (reads /proc, no traffic).
     property bool offline: false
-    // installed as 최소 (delay-edition status): the home page offers "추천 구성 다시 설치" (EditionBanner.qml, docs/ko/install-edition.md)
-    property string edition: "full"
-    function loadEdition() { call("storeback.edition", [], function(r) { if (r && r.edition) win.edition = r.edition }) }
-    function restoreFull() { var j = Object.assign({}, store.jobs); j["__edition__"] = { frac: 0, text: "대기 중" }; store.jobs = j; installer.restoreFull() }
     function checkNet() { call("storeback.online", [], function(r) { win.offline = !!r && r.online === false }) }
     onActiveChanged: if (active) checkNet()
     Connections { target: win; function onViewChanged() { win.checkNet() } }
@@ -44,19 +43,60 @@ Window {
             if (cb) cb(r)
         })
     }
-    function openApp(a) { if (view !== "app") prevView = view; appId = a.id; view = "app" }
-    function back() { view = prevView === "app" ? "home" : prevView }
+    // ---- shared helpers (cards, app page, bundle) ----------------------------------
+    function fmtSize(b) {
+        if (!b || b <= 0) return ""
+        return b >= 1073741824 ? (b / 1073741824).toFixed(1) + " GB" : Math.max(1, Math.round(b / 1048576)) + " MB"
+    }
+    // where an app comes from, in plain words (app page) and short (tiles)
+    function srcWords(s) {
+        return s === "flathub" ? qsTr("Flathub에서 제공") : s === "repo" ? qsTr("DelayOS 저장소에서 제공")
+            : s === "engine" ? qsTr("딜레이엔진으로 실행") : s === "web" ? qsTr("웹에서 실행 · 브라우저 필요") : s === "aur" ? qsTr("AUR에서 제공") : ""
+    }
+    function srcShort(s) {
+        return s === "flathub" ? "Flathub" : s === "repo" ? qsTr("DelayOS 저장소") : s === "engine" ? qsTr("딜레이엔진")
+            : s === "web" ? qsTr("웹") : s === "aur" ? "AUR" : ""
+    }
+    readonly property var catTones: ({ Browsers: "#2D8CD8", Chat: "#4D6BFE", Media: "#E0464E", Office: "#F07A2E", Creative: "#D9488B",
+                                       Development: "#6B5BD6", Utilities: "#7A7F8A", Gaming: "#2FA66A", Education: "#E6A817",
+                                       "@games": "#1E9E9A", "@windows": "#9A5CD0", popular: "#4D6BFE" })
+    readonly property var catIcons: ({ Browsers: "g:web", Chat: "dialog-messages", Media: "media-playback-start", Office: "document-edit",
+                                       Creative: "insert-image", Development: "g:terminal", Utilities: "configure", Gaming: "g:gamepad",
+                                       Education: "g:lang", "@games": "g:gamepad", "@windows": "window-duplicate", popular: "starred-symbolic" })
+
+    // ---- navigation ------------------------------------------------------------------
+    function go(v) { if (v === view) return; history = history.concat([view]).slice(-30); view = v }
+    function pick(v) { search.text = ""; history = []; view = v }          // the rail: a fresh start in that section
+    function openApp(a) { appId = a.id; if (view !== "app") go("app") }
+    function back() {
+        if (!history.length) { view = "home"; return }
+        var h = history.slice(), v = h.pop()
+        history = h
+        if (v === "search" && search.query.trim() === "") v = h.length ? h[h.length - 1] : "home"
+        view = v
+    }
     function handleArgs(a) {
         if (!a || !a.length) return
         if (a[0] !== "--search") search.text = ""       // a second launch can arrive while a search is shown
-        if (a[0] === "--installed" || a[0] === "--updates") view = "installed"
-        else if (a[0] === "--windows") view = "wingames"
-        else if (a[0] === "--games") { gameId = a.length > 1 ? a[1] : ""; view = "games" }
-        else if (a[0] === "--mac") view = "macapps"
-        else if (a[0] === "--linux") view = "linuxapps"
+        if (a[0] === "--installed" || a[0] === "--updates") pick("installed")
+        else if (a[0] === "--windows") pick("windows")
+        else if (a[0] === "--games") { gameId = a.length > 1 ? a[1] : ""; pick("games") }
+        else if (a[0] === "--mac") pick("macapps")
+        else if (a[0] === "--linux") pick("linuxapps")
         else if (a[0] === "--search" && a.length > 1) search.text = a[1]
-        else if (a[0].indexOf("-") !== 0) { appId = a[0].replace(/^appstream:\/*/, "").replace(/\.desktop$/, ""); view = "app" }
+        else if (a[0].indexOf("-") !== 0) { appId = a[0].replace(/^appstream:\/*/, "").replace(/\.desktop$/, ""); go("app") }
     }
+    readonly property var railMain: [
+        { id: "home", label: qsTr("홈"), icon: "go-home" },
+        { id: "browse", label: qsTr("앱"), icon: "view-app-grid-symbolic" },
+        { id: "games", label: qsTr("게임"), icon: "g:gamepad" },
+        { id: "windows", label: qsTr("Windows 앱"), icon: "window-duplicate" },
+        { id: "installed", label: qsTr("라이브러리"), icon: "view-list-details" }
+    ]
+    readonly property var railMore: [
+        { id: "macapps", label: qsTr("Mac 앱"), icon: "g:mac" },
+        { id: "linuxapps", label: qsTr("리눅스 앱"), icon: "g:terminal" }
+    ]
 
     // ---- shared store state --------------------------------------------------
     QtObject {
@@ -66,75 +106,118 @@ Window {
         property var override: ({})        // id -> bool after install/remove
         property var keySrc: ({})          // id -> app (for finished handling)
         property var removing: ({})        // id -> true while its job is a removal (the job text changes with progress)
+        property var engDest: ({})         // Delay Engine app id -> the installer file being downloaded
+        property int engBusy: 0            // Delay Engine downloads running
         function isInstalled(a) {
             if (!a || !a.id) return false
+            if (a.source === "engine" || a.source === "web") return false
             if (override[a.id] !== undefined) return override[a.id]
             if (a.installed !== undefined) return a.installed
             return a.source === "flathub" ? inst.flatpak.indexOf((a.pkg || "").toLowerCase()) >= 0 : inst.repo.indexOf(a.pkg) >= 0
         }
+        function setJob(k, v) { var j = Object.assign({}, jobs); if (v) j[k] = v; else delete j[k]; jobs = j }
         function install(a) {
+            if (!a || !a.id) return
+            if (a.source === "web") { if (a.url) sys.openUrl(a.url); return }
+            if (a.source === "engine") { engineInstall(a); return }
+            if (a.source === "aur") { sys.detach(["konsole", "--hold", "-e", "/usr/lib/delayos/delay-aur"].concat((a.pkgs || a.pkg).split(" "))); return }
             if (installer.busy(a.id)) return       // already queued or running: a second job for the key is dropped by the installer
             keySrc[a.id] = a
             delete removing[a.id]
-            var j = Object.assign({}, jobs); j[a.id] = { frac: 0, text: "대기 중" }; jobs = j
-            installer.install(a.id, a.source, a.pkg)
+            setJob(a.id, { frac: 0, text: qsTr("대기 중") })
+            // pkgs: every package of the app (Korean language pack, docker-compose …); pkg is the main one
+            installer.install(a.id, a.source, a.pkgs || a.pkg)
+        }
+        // Windows-only app: the vendor's own installer is downloaded to 다운로드 (curl, progress from its bar)
+        // and opened with delay-open, which runs it in the Delay Engine
+        function engineInstall(a) {
+            if (jobs[a.id] !== undefined) return
+            keySrc[a.id] = a
+            setJob(a.id, { frac: 0, text: qsTr("내려받는 중") })
+            engBusy++
+            win.call("storeback.engine_plan", [a.id], function(r) {
+                if (!r || !r.argv) {
+                    store.setJob(a.id, null); store.engBusy--
+                    toast.show(qsTr("설치 파일을 내려받지 못했습니다"), "g:cross"); win.quitIfIdle(); return
+                }
+                store.engDest[a.id] = r.dest
+                sys.spawn("eng:" + a.id, r.argv)
+            })
         }
         function remove(a) {
             if (installer.busy(a.id)) return       // removing while it installs would mark it "제거됨" when the install ends
             keySrc[a.id] = a
             removing[a.id] = true
-            var j = Object.assign({}, jobs); j[a.id] = { frac: 0, text: "제거 중" }; jobs = j
+            setJob(a.id, { frac: 0, text: qsTr("제거 중") })
             installer.remove(a.id, a.source, a.pkg)
         }
         function removeAny(a) {
-            if (a.source === "flathub" && a.alt && inst.flatpak.indexOf((a.pkg || "").toLowerCase()) < 0) remove(Object.assign({}, a, { source: a.alt.source, pkg: a.alt.pkg }))
+            if (a.alt && a.alt.source === "flathub" && a.source !== "flathub" && inst.flatpak.indexOf((a.alt.pkg || "").toLowerCase()) >= 0 && inst.repo.indexOf(a.pkg) < 0)
+                remove(Object.assign({}, a, { source: "flathub", pkg: a.alt.pkg }))
+            else if (a.source === "flathub" && a.alt && inst.flatpak.indexOf((a.pkg || "").toLowerCase()) < 0) remove(Object.assign({}, a, { source: a.alt.source, pkg: a.alt.pkg }))
             else remove(a)
         }
-        function launch(a) { win.call("storeback.launch_argv", [a.id, a.source, a.pkg], function(argv) { if (argv) sys.detach(argv) }) }
+        function launch(a) {
+            if (a.source === "web") { if (a.url) sys.openUrl(a.url); return }
+            win.call("storeback.launch_argv", [a.id, a.source, a.pkg], function(argv) { if (argv) sys.detach(argv) })
+        }
         function refreshInstalled() { win.call("storeback.installed_ids", [], function(r) { if (r && r.flatpak) store.inst = r }) }
     }
     Connections {
         target: installer
-        function onProgress(key, frac, text) { var j = Object.assign({}, store.jobs); j[key] = { frac: frac, text: store.removing[key] ? "제거 중" : text }; store.jobs = j }
+        function onProgress(key, frac, text) { store.setJob(key, { frac: frac, text: store.removing[key] ? qsTr("제거 중") : text }) }
         function onFinished(key, ok, msg) {
-            var j = Object.assign({}, store.jobs)
             // not the job text: the installer's own "대기 중" replaced "제거 중" at once, so every removal
             // ended as "설치 완료" and the app stayed marked as installed
             var wasRemove = store.removing[key] === true
             delete store.removing[key]
-            delete j[key]; store.jobs = j
+            store.setJob(key, null)
             store.refreshInstalled()       // removeAny() picks Flathub or the repository package from this list
-            if (key === "__edition__") { win.loadEdition(); win.call("storeback.home", [], function(r) { if (r && r.essentials) win.homeData = r }); toast.show(ok ? "추천 구성을 설치했습니다" : "추천 구성을 설치하지 못했습니다" + (msg ? ": " + msg.substr(0, 60) : ""), ok ? "g:check" : "g:cross"); return }
-            if (key === "__update__") { toast.show(ok ? "앱을 모두 업데이트했습니다" : "업데이트하지 못했습니다", ok ? "g:check" : "g:cross"); return }
+            if (key === "__update__") { toast.show(ok ? qsTr("앱을 모두 업데이트했습니다") : qsTr("업데이트하지 못했습니다"), ok ? "g:check" : "g:cross"); return }
             var a = store.keySrc[key]
             if (ok) {
                 var o = Object.assign({}, store.override)
                 o[key] = !wasRemove; store.override = o
-                toast.show((a ? a.name : key) + (o[key] ? " 설치 완료" : " 제거됨"), "g:check")
-            } else toast.show("작업을 완료하지 못했습니다" + (msg ? ": " + msg.substr(0, 60) : ""), "g:cross")
+                toast.show((o[key] ? qsTr("%1 설치 완료") : qsTr("%1 제거됨")).arg(a ? a.name : key), "g:check")
+            } else toast.show(qsTr("작업을 완료하지 못했습니다") + (msg ? ": " + msg.substr(0, 60) : ""), "g:cross")
         }
-    }
-    Component.onCompleted: {
-        var _ac = sys.accent(); if (_ac) Theme.accent = _ac; Theme.dark = sys.dark()
-        store.refreshInstalled()
-        loadEdition()
-        loadWin()
-        checkNet()
-        call("storeback.home", [], function(r) { if (r && r.essentials) win.homeData = r })
-        handleArgs(appArgs)
     }
     Connections {
         target: sys
         function onAccentChanged(a) { if (a) Theme.accent = a }
         function onDarkChanged(d) { Theme.dark = d }
         function onActivated(a) { win.closeWhenIdle = false; win.visible = true; win.handleArgs(a); win.raise(); win.requestActivate() }
+        // Delay Engine downloads (store.engineInstall): curl's bar ends in "45.2%"
+        function onProcLine(id, l) {
+            if (id.indexOf("eng:") !== 0) return
+            var k = id.substr(4), m = l.match(/(\d{1,3}(?:\.\d)?)%/)
+            if (m && store.jobs[k]) store.setJob(k, { frac: Math.min(1, parseFloat(m[1]) / 100), text: qsTr("내려받는 중") })
+        }
+        function onProcDone(id, code) {
+            if (id.indexOf("eng:") !== 0) return
+            var k = id.substr(4), a = store.keySrc[k], dest = store.engDest[k]
+            store.setJob(k, null)
+            store.engBusy = Math.max(0, store.engBusy - 1)
+            if (code === 0 && dest) {
+                sys.detach(["delay-open", dest])
+                toast.show(qsTr("%1 설치 프로그램을 딜레이엔진에서 엽니다").arg(a ? a.name : k), "g:check")
+            } else toast.show(qsTr("설치 파일을 내려받지 못했습니다"), "g:cross")
+            win.quitIfIdle()
+        }
+    }
+    Component.onCompleted: {
+        var _ac = sys.accent(); if (_ac) Theme.accent = _ac; Theme.dark = sys.dark()
+        store.refreshInstalled()
+        checkNet()
+        call("storeback.home", [], function(r) { if (r && r.categories) win.homeData = r })
+        handleArgs(appArgs)
     }
     // Closing the window while something installs ended the Store and with it the job (pacman under pkexec
     // stopped halfway, a Flatpak pull cut off). The window asks now; 창 닫기 only hides it, the jobs run to
     // their end and the Store quits by itself after the last one. Opening the Store again shows the window.
     property bool closeWhenIdle: false
-    property bool lxBusy: false          // 다른 리눅스 앱 (LinuxPage.qml): a delay-linuxapp job runs under this Store
-    function busyNow() { return installer.active || lxBusy }
+    property bool lxBusy: false          // 리눅스 앱 (LinuxPage.qml): a delay-linuxapp job runs under this Store
+    function busyNow() { return installer.active || lxBusy || store.engBusy > 0 }
     function quitIfIdle() { if (closeWhenIdle && !busyNow()) Qt.quit() }
     onClosing: (close) => {
         if (!busyNow()) return
@@ -144,100 +227,154 @@ Window {
     onLxBusyChanged: quitIfIdle()
     Connections { target: installer; function onQueueChanged() { win.quitIfIdle() } }
 
-    // ---- sidebar (230) --------------------------------------------------------
+    // ---- title area -----------------------------------------------------------------
     Item {
-        id: side
-        width: 230; height: parent.height
-        Row {
-            x: 16; y: 20; spacing: 10
-            Rectangle {
-                width: 36; height: 36; radius: Theme.rSm
-                gradient: Gradient { GradientStop { position: 0; color: "#8B5CF6" } GradientStop { position: 1; color: "#5B21B6" } }
-                border.width: 1; border.color: Qt.rgba(1,1,1,0.18)
-                SIcon { anchors.centerIn: parent; name: "g:bag"; size: 20; tint: "white" }
-                SText { anchors.centerIn: parent; anchors.verticalCenterOffset: 2; text: "T"; color: "white"; font.pixelSize: 10; font.weight: Font.Bold }
-            }
-            Column {
-                anchors.verticalCenter: parent.verticalCenter
-                SText { text: "DelayOS"; font.pixelSize: 15; font.weight: Font.DemiBold }
-                SText { text: "Store"; role: "sub"; font.pixelSize: 12 }
-            }
+        id: titleArea
+        width: parent.width; height: 56
+        Rectangle {
+            id: backBtn
+            x: 12; anchors.verticalCenter: parent.verticalCenter
+            width: 36; height: 36; radius: Theme.rSm
+            visible: win.canBack
+            color: bma.pressed ? Theme.pressed : bma.containsMouse ? Theme.hover : "transparent"
+            SIcon { anchors.centerIn: parent; name: "go-previous"; size: 16; tint: Theme.text1 }
+            MouseArea { id: bma; anchors.fill: parent; hoverEnabled: true; onClicked: win.back()
+                activeFocusOnTab: true; onActiveFocusChanged: Theme.focusRing(backBtn, activeFocus); Keys.onPressed: (e) => Theme.keyClick(e, bma) }
         }
-        Column {
-            x: 14; y: 76; spacing: 6
-            Repeater {
-                model: [{ id: "home", label: "홈", icon: "go-home" }, { id: "browse", label: "둘러보기", icon: "view-app-grid-symbolic" }, { id: "games", label: "게임", icon: "g:gamepad" }, { id: "installed", label: "설치됨", icon: "view-list-details" }]
-                       .concat(win.hasWin ? [{ id: "wingames", label: "Windows 게임", icon: "g:gamepad" }] : [])
-                       .concat([{ id: "macapps", label: "Mac 앱", icon: "g:mac" }, { id: "linuxapps", label: "다른 리눅스 앱", icon: "g:terminal" }])
-                Rectangle {
-                    id: navItem
-                    readonly property bool sel: win.view === modelData.id || (modelData.id === "home" && (win.view === "search") && false)
-                    width: 202; height: 40; radius: 20
-                    gradient: sel ? selGrad : null
-                    color: sel ? "transparent" : (nma.containsMouse ? Qt.rgba(1,1,1, Theme.dark ? 0.05 : 0) : "transparent")
-                    Gradient { id: selGrad; orientation: Gradient.Horizontal; GradientStop { position: 0; color: Qt.darker(Theme.accent, 1.45) } GradientStop { position: 1; color: Theme.accent } }
-                    Row {
-                        x: 16; anchors.verticalCenter: parent.verticalCenter; spacing: 10
-                        SIcon { name: modelData.icon; size: 15; tint: parent.parent.sel ? "white" : Theme.text2; anchors.verticalCenter: parent.verticalCenter }
-                        SText { text: modelData.label; color: parent.parent.sel ? "white" : Theme.text1; font.weight: parent.parent.sel ? Font.DemiBold : Font.Normal; anchors.verticalCenter: parent.verticalCenter }
-                    }
-                    MouseArea { id: nma; anchors.fill: parent; hoverEnabled: true; onClicked: parent.pick() }
-                    function pick() { search.text = ""; win.view = modelData.id }
-                    // keyboard: Tab / ↑ ↓ through the sections, Space / Enter open one
-                    activeFocusOnTab: true
-                    onActiveFocusChanged: Theme.focusRing(navItem, activeFocus)
-                    Keys.onPressed: (e) => {
-                        if (Theme.isActivate(e)) navItem.pick()
-                        else if (e.key === Qt.Key_Up || e.key === Qt.Key_Down) Theme.focusStep(navItem, e.key === Qt.Key_Down)
-                        else return
-                        e.accepted = true
-                    }
+        Row {
+            id: mark
+            x: win.canBack ? 56 : 22; anchors.verticalCenter: parent.verticalCenter
+            spacing: 10
+            // the Store mark: an arrow coming down onto a shelf, on an accent tile
+            Rectangle {
+                width: 26; height: 26; radius: 8
+                gradient: Gradient { orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: Theme.accent } GradientStop { position: 1; color: Qt.darker(Theme.accent, 1.35) } }
+                SIcon { anchors.centerIn: parent; anchors.verticalCenterOffset: -1; name: "download"; size: 14; tint: Theme.textOnAccent }
+                Rectangle { anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: 5; width: 12; height: 1.5; radius: 1; color: Theme.textOnAccent; opacity: 0.8 }
+            }
+            SText { text: qsTr("딜레이스토어"); font.pixelSize: 13; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
+        }
+        SField {
+            id: search
+            anchors.centerIn: parent
+            width: Math.max(220, Math.min(520, parent.width - 2 * (mark.x + mark.width + 36)))
+            implicitHeight: 34
+            radius: 17
+            placeholder: qsTr("앱, 게임 검색")
+            fontSize: 13
+            onQueryChanged: searchTimer.restart()
+            onEscaped: text = ""
+            Timer {
+                id: searchTimer; interval: 250
+                onTriggered: {
+                    var q = search.query.trim()
+                    if (q.length) { win.query = q; if (win.view !== "search") win.go("search") }
+                    else if (win.view === "search") win.back()
                 }
             }
         }
+        // something installs: a pill at the right end (it replaces the old banner over the pages)
         Rectangle {
-            x: 14; width: 202
-            anchors.bottom: parent.bottom; anchors.bottomMargin: 14
-            height: footTxt.implicitHeight + 24; radius: Theme.rMd; color: Theme.card
-            SText { id: footTxt; x: 12; y: 12; width: parent.width - 24; text: win.offline ? "인터넷에 연결되어 있지 않아요. 저장된 목록을 보여 드리고, 설치와 업데이트는 연결한 뒤에 할 수 있어요." : "Flathub와 앱 제작자가 제공하는 앱입니다."; role: "sub"; font.pixelSize: 12; wrapMode: Text.Wrap }
+            id: activity
+            readonly property int n: Object.keys(store.jobs).filter(function(k) { return k.indexOf("__") !== 0 }).length + (store.jobs["__update__"] ? 1 : 0)
+            visible: n > 0
+            anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter
+            height: 30; radius: 15; width: actRow.implicitWidth + 24
+            color: ama.containsMouse ? Theme.hoverStrong : Theme.hover
+            border.width: 1; border.color: Theme.accentBorder
+            Row {
+                id: actRow; anchors.centerIn: parent; spacing: 8
+                SSpinner { size: 14; anchors.verticalCenter: parent.verticalCenter }
+                SText { text: qsTr("설치 %1개 진행 중").arg(activity.n); font.pixelSize: 12; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
+            }
+            MouseArea { id: ama; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: win.pick("installed") }
         }
     }
 
-    // ---- content ---------------------------------------------------------------
+    // ---- navigation rail ---------------------------------------------------------------
+    component RailItem: Item {
+        id: ri
+        required property var modelData
+        property var item: ({})
+        readonly property bool sel: win.view === ri.item.id
+        width: 80; height: 62
+        Rectangle { anchors.fill: parent; anchors.margins: 3; radius: Theme.rMd
+            color: rma.pressed ? Theme.pressed : rma.containsMouse && !ri.sel ? Theme.hover : "transparent" }
+        Rectangle {
+            anchors.horizontalCenter: parent.horizontalCenter; y: 9
+            width: 44; height: 28; radius: 14
+            color: ri.sel ? Theme.accent : "transparent"
+            Behavior on color { ColorAnimation { duration: Theme.fastMs } }
+            SIcon { anchors.centerIn: parent; name: ri.item.icon; size: 16; tint: ri.sel ? Theme.textOnAccent : Theme.text2 }
+        }
+        SText {
+            anchors.horizontalCenter: parent.horizontalCenter; y: 40; width: 76
+            horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
+            text: ri.item.label; font.pixelSize: 11
+            color: ri.sel ? Theme.text1 : Theme.text2; font.weight: ri.sel ? Font.DemiBold : Font.Normal
+        }
+        MouseArea { id: rma; anchors.fill: parent; hoverEnabled: true; onClicked: win.pick(ri.item.id) }
+        // keyboard: Tab / ↑ ↓ through the sections, Space / Enter open one
+        activeFocusOnTab: true
+        onActiveFocusChanged: Theme.focusRing(ri, activeFocus)
+        Keys.onPressed: (e) => {
+            if (Theme.isActivate(e)) win.pick(ri.item.id)
+            else if (e.key === Qt.Key_Up || e.key === Qt.Key_Down) Theme.focusStep(ri, e.key === Qt.Key_Down)
+            else return
+            e.accepted = true
+        }
+    }
+    Column {
+        id: rail
+        x: 4; y: 60; width: 80
+        spacing: 2
+        Repeater { model: win.railMain; RailItem { item: modelData } }
+        Item { width: 80; height: 13; Rectangle { anchors.centerIn: parent; width: 36; height: 1; color: Theme.divider } }
+        Repeater { model: win.railMore; RailItem { item: modelData } }
+    }
+
+    // ---- page layer (Mica look: near-opaque, only its top-left corner shows its rounding) --------------
+    Rectangle {
+        id: layer
+        x: 88; y: 56
+        width: parent.width - x + radius; height: parent.height - y + radius
+        radius: Theme.rLg
+        color: Theme.dark ? Qt.rgba(1, 1, 1, 0.03) : Qt.rgba(1, 1, 1, 0.62)
+        border.width: 1; border.color: Theme.rim
+    }
+    Rectangle {
+        id: offlineStrip
+        visible: win.offline
+        x: layer.x + 24; y: layer.y + 14; width: win.width - x - 24; height: offTxt.implicitHeight + 16
+        radius: Theme.rSm
+        color: Qt.rgba(0.90, 0.66, 0.09, Theme.dark ? 0.16 : 0.14)
+        SIcon { x: 12; anchors.verticalCenter: parent.verticalCenter; name: "network-offline"; size: 14; tint: Theme.text2 }
+        SText { id: offTxt; x: 34; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 46; role: "sub"; font.pixelSize: 12; wrapMode: Text.Wrap
+                text: qsTr("인터넷에 연결되어 있지 않아요. 저장된 목록을 보여 드리고, 설치와 업데이트는 연결한 뒤에 할 수 있어요.") }
+    }
     Item {
         id: content
-        anchors.left: side.right; anchors.right: parent.right
-        anchors.top: parent.top; anchors.bottom: parent.bottom
-        anchors.rightMargin: 14
+        x: layer.x + 28
+        y: offlineStrip.visible ? offlineStrip.y + offlineStrip.height + 14 : layer.y + 22
+        width: win.width - x - 22
+        height: win.height - y
 
-        SField {
-            id: search
-            y: 14
-            width: parent.width; implicitHeight: 36
-            radius: Theme.rSm
-            placeholder: "앱 및 게임 검색"
-            fontSize: 13
-            border.color: query.length > 0 || input.activeFocus ? Theme.accent : Theme.fieldBorder
-            onQueryChanged: searchTimer.restart()
-            Timer { id: searchTimer; interval: 250; onTriggered: { if (search.query.trim().length) { win.query = search.query.trim(); win.view = "search" } else if (win.view === "search") win.view = "home" } }
-        }
-        // Every page is built at its first visit and then only hidden (홈 and 게임 since round 5, the others
-        // since the app round). A page that is shown again starts as a new one would (scrolled to the top,
-        // filters cleared) and asks for its data again; the answer only replaces what is shown when it
-        // differs, so an unchanged list is not built again.
+        // Every page is built at its first visit and then only hidden. A page that is shown again starts as a
+        // new one would (scrolled to the top, filters cleared) and asks for its data again; the answer only
+        // replaces what is shown when it differs, so an unchanged list is not built again.
         KeptPage { view: "browse"; sourceComponent: browsePage }
+        KeptPage { view: "windows"; sourceComponent: windowsPage }
         KeptPage { view: "installed"; sourceComponent: installedPage }
-        KeptPage { view: "wingames"; sourceComponent: winPage }
         KeptPage { view: "macapps"; sourceComponent: macPage }
         KeptPage { view: "linuxapps"; sourceComponent: linuxPage }
         KeptPage { view: "search"; sourceComponent: searchPage }
         KeptPage { view: "app"; sourceComponent: appPage }
-        // 홈 and 게임 are the two heavy pages (about 33 and 26 ms to build) and were rebuilt at every return.
+        // 홈 and 게임 are the two heavy pages: built once, then kept
         Loader {
-            anchors.fill: parent
-            anchors.topMargin: 62
-            active: false
             id: homeL
+            anchors.fill: parent
+            active: false
             visible: win.view === "home"
             sourceComponent: homePage
             TPageIn { target: homeL }
@@ -245,10 +382,9 @@ Window {
             Component.onCompleted: if (visible) active = true
         }
         Loader {
-            anchors.fill: parent
-            anchors.topMargin: 62
-            active: false
             id: gamesL
+            anchors.fill: parent
+            active: false
             visible: win.view === "games"
             sourceComponent: gamesPage
             TPageIn { target: gamesL }
@@ -256,72 +392,59 @@ Window {
             onVisibleChanged: if (visible) { if (active) gstore.reload(); else active = true }
             Component.onCompleted: if (visible) active = true
         }
-        // install banner (§9.8 state 3)
-        Rectangle {
-            id: installBanner
-            visible: installer.active
-            // rises 12 px into place while it fades up from 35 % (Theme.fastMs; there at once with motion off)
-            transform: Translate { id: bannerShift }
-            SAppear { id: bannerIn; target: installBanner; shift: bannerShift; dy: 12; duration: Theme.fastMs }
-            onVisibleChanged: if (visible) bannerIn.play()
-            anchors.bottom: parent.bottom; anchors.bottomMargin: 10
-            width: parent.width; height: 36; radius: Theme.rSm
-            color: Theme.glassDark
-            border.width: 1; border.color: Theme.rim
-            SText { x: 14; anchors.verticalCenter: parent.verticalCenter; text: "앱을 설치하고 있습니다. 계속 둘러보셔도 됩니다."; font.pixelSize: 12; font.weight: Font.DemiBold }
-        }
-        SToast { id: toast; bottomMargin: 56 }
+        SToast { id: toast; bottomMargin: 18 }
         SDialog {
             id: quitDlg
             parent: win.contentItem
-            title: "설치 중인 앱이 있습니다"
-            text: "창을 닫아도 설치는 끝까지 진행되고, 모두 끝나면 Store가 저절로 종료됩니다."
-            acceptText: "창 닫기"
-            rejectText: "계속 보기"
+            title: qsTr("설치 중인 앱이 있습니다")
+            text: qsTr("창을 닫아도 설치는 끝까지 진행되고, 모두 끝나면 Store가 저절로 종료됩니다.")
+            acceptText: qsTr("창 닫기")
+            rejectText: qsTr("계속 보기")
             cardWidth: 420
             onAccepted: { close(); win.closeWhenIdle = true; win.visible = false }
         }
-        // 게임 catalog state shared by the 게임 page and the search results (storegames.py)
+        // 게임 catalog state shared by the 게임 page, the Windows 앱 page and the search results (storegames.py)
         GameStore { id: gstore }
     }
 
-    // ---- pages -------------------------------------------------------------------
-    component CardGrid: Flow {
-        id: cg
+    // ---- page parts ----------------------------------------------------------------------------
+    // tiles in as many columns of at least ~300 px as fit
+    component TileGrid: Flow {
+        id: tg
         property var apps: []
         property bool showDev: false
+        readonly property int cols: Math.max(1, Math.floor((width + 12) / 312))
+        readonly property int tileW: Math.floor((width - (cols - 1) * 12) / cols)
         spacing: 12
-        // Not drawn while it is outside the scrolled view (plus a screen of margin): the home page holds
-        // 50+ cards and the scene graph drew all of them on every scroll frame (slow frames in the VM).
-        // Opacity 0 keeps the layout (a hidden item would collapse the Column) and the renderer skips it.
+        // Not drawn while it is outside the scrolled view (plus a screen of margin): opacity 0 keeps the layout
+        // (a hidden item would collapse the Column) and the renderer skips it.
         property Flickable fl: null
         Component.onCompleted: { var p = parent; while (p && p.contentY === undefined) p = p.parent; fl = p }
         readonly property bool inView: {
             if (!fl || !fl.contentItem) return true
-            var top = cg.mapToItem(fl.contentItem, 0, 0).y
-            return top + cg.height > fl.contentY - fl.height && top < fl.contentY + 2 * fl.height
+            var top = tg.mapToItem(fl.contentItem, 0, 0).y
+            return top + tg.height > fl.contentY - fl.height && top < fl.contentY + 2 * fl.height
         }
-        // `fade`: what SAppear animates when the cards arrive (opacity itself is bound to inView)
+        // `fade`: what SAppear animates when the tiles arrive (opacity itself is bound to inView)
         property real fade: 1
         opacity: inView ? fade : 0
-        Repeater { model: cg.apps; AppCard { app: modelData; showDev: cg.showDev; width: Math.floor((cg.width - 36 - 6) / 4); onOpen: win.openApp(modelData) } }
+        Repeater { model: tg.apps; AppCard { app: modelData; showDev: tg.showDev; width: tg.tileW; onOpen: win.openApp(modelData) } }
     }
-    // 둘러보기 grows by 40 cards while scrolling. One grid fed with apps.slice(0, shown) built every card
-    // again at each step (40, 80, 120 ... cards); here the cards sit in blocks of 40 (ten full rows of
-    // four, so the rows line up as in one grid) and a step only builds the new block.
+    // 앱 grows by 60 tiles while scrolling; the tiles sit in blocks of 60 (whole rows for 1 to 6 columns) and a
+    // step only builds the new block
     component ChunkGrid: Column {
         id: chg
         property var apps: []
-        property int shown: 40
+        property int shown: 60
         property bool showDev: false
         spacing: 12
         Repeater {
-            model: Math.ceil(chg.apps.length / 40)
-            CardGrid {
-                readonly property bool on: index * 40 < chg.shown
+            model: Math.ceil(chg.apps.length / 60)
+            TileGrid {
+                readonly property bool on: index * 60 < chg.shown
                 width: chg.width; showDev: chg.showDev
                 visible: on
-                apps: on ? chg.apps.slice(index * 40, index * 40 + 40) : []
+                apps: on ? chg.apps.slice(index * 60, index * 60 + 60) : []
             }
         }
     }
@@ -329,7 +452,6 @@ Window {
         id: kp
         property string view
         anchors.fill: parent
-        anchors.topMargin: 62
         active: false
         visible: win.view === view
         onVisibleChanged: if (visible) { if (active) { if (item && item.reshow) item.reshow() } else active = true }
@@ -337,72 +459,98 @@ Window {
         Component.onCompleted: if (visible) active = true
     }
     function same(a, b) { return JSON.stringify(a) === JSON.stringify(b) }
-    component Chips: Flow {
-        property string current: ""
-        signal picked(string id)
-        spacing: 8
+    component SectionHead: Item {
+        id: sh
+        property string title: ""
+        property string sub: ""
+        property bool more: false
+        signal moreClicked()
+        width: content.width; height: Math.max(36, shCol.implicitHeight)
+        Column {
+            id: shCol
+            anchors.bottom: parent.bottom; width: parent.width - 120
+            spacing: 2
+            SText { text: sh.title; font.pixelSize: 18; font.weight: Font.DemiBold }
+            SText { visible: sh.sub !== ""; width: parent.width; text: sh.sub; role: "sub"; font.pixelSize: 12; wrapMode: Text.Wrap; elide: Text.ElideNone }
+        }
+        SButton { visible: sh.more; anchors.right: parent.right; anchors.bottom: parent.bottom; implicitHeight: 30; radius: 15; kind: "ghost"
+                  icon: "go-next"; text: qsTr("모두 보기"); onClicked: sh.moreClicked() }
+    }
+    // category tiles of the home page (+ 게임 and Windows 앱)
+    component CategoryTiles: Grid {
+        id: ct
+        readonly property var items: (win.homeData ? win.homeData.categories.filter(function(c) { return c.id !== "popular" }) : [])
+                                     .concat([{ id: "@games", label: qsTr("게임") }, { id: "@windows", label: qsTr("Windows 앱") }])
+        columns: Math.max(2, Math.floor((width + 10) / 190))
+        spacing: 10
         Repeater {
-            model: win.homeData ? win.homeData.categories : []
+            model: ct.items
             Rectangle {
-                readonly property bool sel: parent.current === modelData.id
-                height: 32; radius: 16
-                width: chipRow.implicitWidth + 26
-                color: sel ? Theme.accentSoft : (cma.containsMouse ? Theme.cardHover : Theme.card)
-                border.width: sel ? 1 : 0; border.color: Theme.accentBorder
-                Row {
-                    id: chipRow; anchors.centerIn: parent; spacing: 6
-                    SIcon { anchors.verticalCenter: parent.verticalCenter; size: 13
-                        name: ({ popular: "starred-symbolic", trending: "go-up", Game: "g:gamepad", Office: "document-edit", Graphics: "insert-image", AudioVideo: "media-playback-start", Network: "g:web", Education: "g:lang", Development: "g:terminal", Utility: "configure" })[modelData.id] || "tag" }
-                    SText { text: modelData.label; font.pixelSize: 12; anchors.verticalCenter: parent.verticalCenter }
+                id: tile
+                readonly property color tone: win.catTones[modelData.id] || Theme.accent
+                width: Math.floor((ct.width - (ct.columns - 1) * 10) / ct.columns); height: 64
+                radius: Theme.rMd
+                color: tma.pressed ? Theme.card2 : tma.containsMouse ? Theme.cardHover : Theme.card
+                border.width: 1; border.color: Theme.rim
+                Rectangle {
+                    x: 12; anchors.verticalCenter: parent.verticalCenter
+                    width: 40; height: 40; radius: Theme.rSm
+                    color: Qt.rgba(tile.tone.r, tile.tone.g, tile.tone.b, Theme.dark ? 0.22 : 0.14)
+                    SIcon { anchors.centerIn: parent; name: win.catIcons[modelData.id] || "tag"; size: 19; tint: Theme.dark ? Qt.lighter(tile.tone, 1.3) : Qt.darker(tile.tone, 1.15) }
                 }
-                MouseArea { id: cma; activeFocusOnTab: true; onActiveFocusChanged: Theme.focusRing(parent, activeFocus); Keys.onPressed: (e) => Theme.keyClick(e, cma); anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: parent.parent.picked(modelData.id) }
+                SText { x: 64; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 74; text: modelData.label; font.pixelSize: 13; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                MouseArea {
+                    id: tma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                    activeFocusOnTab: true; onActiveFocusChanged: Theme.focusRing(tile, activeFocus); Keys.onPressed: (e) => Theme.keyClick(e, tma)
+                    onClicked: {
+                        if (modelData.id === "@games") win.go("games")
+                        else if (modelData.id === "@windows") win.go("windows")
+                        else { win.category = modelData.id; win.go("browse") }
+                    }
+                }
             }
         }
     }
     component Scroller: Flickable {
         default property alias body: col.data
         property alias column: col
-        contentHeight: col.implicitHeight + 70
+        contentHeight: col.implicitHeight + 60
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         C.ScrollBar.vertical: C.ScrollBar { contentItem: Rectangle { implicitWidth: 4; radius: 2; color: Qt.rgba(0.5,0.5,0.5,0.4) } }
-        Column { id: col; width: content.width; spacing: 14 }
+        Column { id: col; width: content.width; spacing: 16 }
     }
 
+    // ---- pages -------------------------------------------------------------------
     Component {
         id: homePage
         Scroller {
             id: hp
-            // The catalog answer arrives after the page is shown (spinner first): the cards that come with it
+            // the catalog answer arrives after the page is shown (spinner first): the tiles that come with it
             // fade up from 35 % instead of popping in. Not when the page is built with the answer already there.
             property bool armed: false
             Component.onCompleted: Qt.callLater(function() { hp.armed = true })
-            Connections { target: win; function onHomeDataChanged() { if (hp.armed && win.homeData) essIn.play() } }
-            SAppear { id: essIn; target: essGrid; prop: "fade" }
-            EditionBanner { width: content.width }
-            Hero { width: content.width }
-            Chips { width: content.width; onPicked: (id) => { win.category = id; win.view = "browse" } }
-            Item { width: content.width; height: 40
-                Row { anchors.bottom: parent.bottom; spacing: 10
-                    SText { text: "필수 앱"; font.pixelSize: 17; font.weight: Font.DemiBold }
-                    SText { text: "대부분의 사람이 가장 먼저 설치하는 앱 12개. 클릭 한 번이면 됩니다."; role: "sub"; font.pixelSize: 12; anchors.baseline: parent.children[0].baseline } }
-                SText { anchors.right: parent.right; anchors.bottom: parent.bottom; text: "모두 보기 ›"; color: Theme.accent; font.pixelSize: 12; font.weight: Font.DemiBold
-                    MouseArea { id: popularMa; activeFocusOnTab: true; onActiveFocusChanged: Theme.focusRing(parent, activeFocus); Keys.onPressed: (e) => Theme.keyClick(e, popularMa); anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { win.category = "popular"; win.view = "browse" } } }
+            Connections { target: win; function onHomeDataChanged() { if (hp.armed && win.homeData) popIn.play() } }
+            SAppear { id: popIn; target: popGrid; prop: "fade" }
+            Hero { width: content.width; icons: win.homeData && win.homeData.icons ? win.homeData.icons : ({}) }
+            RecommendedRow { width: content.width }
+            SectionHead { title: qsTr("카테고리") }
+            CategoryTiles { width: content.width }
+            SectionHead {
+                title: qsTr("전 세계에서 많이 쓰는 앱"); sub: qsTr("Flathub, DelayOS 저장소, 제작사 공식 설치 파일에서 클릭 한 번으로")
+                more: true; onMoreClicked: { win.category = "popular"; win.go("browse") }
             }
             SSpinner { visible: !win.homeData; size: 28; anchors.horizontalCenter: parent.horizontalCenter }
-            CardGrid { id: essGrid; width: content.width; apps: win.homeData ? win.homeData.essentials : [] }
+            TileGrid { id: popGrid; width: content.width; apps: win.homeData && win.homeData.popular ? win.homeData.popular : [] }
             Repeater {
                 model: win.homeData ? win.homeData.rows : []
                 Column {
                     id: catRow
-                    width: content.width; spacing: 10
+                    width: content.width; spacing: 12
                     SAppear { id: rowIn; target: catRow }
                     Component.onCompleted: if (hp.armed) rowIn.play()
-                    Item { width: parent.width; height: 34
-                        SText { anchors.bottom: parent.bottom; text: modelData.label; font.pixelSize: 17; font.weight: Font.DemiBold }
-                        SText { anchors.right: parent.right; anchors.bottom: parent.bottom; text: "모두 보기 ›"; color: Theme.accent; font.pixelSize: 12; font.weight: Font.DemiBold
-                            MouseArea { id: categoryMa; activeFocusOnTab: true; onActiveFocusChanged: Theme.focusRing(parent, activeFocus); Keys.onPressed: (e) => Theme.keyClick(e, categoryMa); anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { win.category = modelData.id; win.view = "browse" } } } }
-                    CardGrid { width: parent.width; apps: modelData.apps }
+                    SectionHead { title: modelData.label; more: true; onMoreClicked: { win.category = modelData.id; win.go("browse") } }
+                    TileGrid { width: parent.width; apps: modelData.apps }
                 }
             }
         }
@@ -413,30 +561,30 @@ Window {
             id: bp
             property var apps: []
             property bool loading: true
-            property int shown: 40
+            property int shown: 60
             property string loaded: ""
             function load() {
-                loading = true; shown = 40
+                loading = true; shown = 60
                 var c = win.category
                 win.call("storeback.category", [c], function(r) {
-                    if (c !== win.category) return      // an older answer (게임, then quickly 오피스): the newer call fills the page
+                    if (c !== win.category) return      // an older answer: the newer call fills the page
                     bp.loading = false; bp.loaded = c; if (r && r.apps && !win.same(r.apps, bp.apps)) { bp.apps = r.apps; gridIn.play() } })
             }
-            // a category's cards (first answer, another chip) fade up in place; the quiet refresh in reshow() does not move
+            // a category's tiles (first answer, another tab) fade up in place; the quiet refresh in reshow() does not move
             SAppear { id: gridIn; target: bpGrid }
             function reshow() {
-                contentY = 0; shown = 40
+                contentY = 0; shown = 60
                 if (loading) return
                 var c = win.category
                 if (c !== loaded) { load(); return }
                 win.call("storeback.category", [c], function(r) { if (c === win.category && r && r.apps && !win.same(r.apps, bp.apps)) bp.apps = r.apps })
             }
             Component.onCompleted: load()
-            // hidden: the page is shown next with the new category, as a new page would be (spinner, no old cards)
+            // hidden: the page is shown next with the new category, as a new page would be (spinner, no old tiles)
             Connections { target: win; function onCategoryChanged() { if (!bp.visible) bp.apps = []; bp.load() } }
-            onContentYChanged: if (contentY + height > contentHeight - 400 && shown < apps.length) shown += 40
-            SText { text: "둘러보기"; font.pixelSize: 28; font.weight: Font.DemiBold }
-            Chips { width: content.width; current: win.category; onPicked: (id) => win.category = id }
+            onContentYChanged: if (contentY + height > contentHeight - 400 && shown < apps.length) shown += 60
+            SText { text: qsTr("앱"); font.pixelSize: 28; font.weight: Font.DemiBold }
+            TabStrip { width: content.width; model: win.homeData ? win.homeData.categories : []; current: win.category; onPicked: (id) => win.category = id }
             SSpinner { visible: bp.loading; size: 28; anchors.horizontalCenter: parent.horizontalCenter }
             ChunkGrid { id: bpGrid; width: content.width; showDev: true; apps: bp.apps; shown: bp.shown }
         }
@@ -452,19 +600,68 @@ Window {
                 var q = win.query
                 win.call("storeback.search", [q], function(r) { if (q !== win.query) return; sp.loading = false; var v = Array.isArray(r) ? r : []; if (!win.same(v, sp.res)) { sp.res = v; resIn.play() } })
             }
-            // results replaced in place while typing: the new cards fade up from 35 % (swapMs)
+            // results replaced in place while typing: the new tiles fade up from 35 % (swapMs)
             SAppear { id: resIn; target: resGrid; prop: "fade" }
             function reshow() { contentY = 0 }
             Component.onCompleted: load()
             // hidden: shown next with the new query, as a new page would be (no old results meanwhile)
             Connections { target: win; function onQueryChanged() { if (!sp.visible) { sp.res = []; gres.res = [] } sp.load() } }
-            SText { text: "“" + win.query + "” 검색 결과"; font.pixelSize: 22; font.weight: Font.DemiBold }
+            SText { text: qsTr("“%1” 검색 결과").arg(win.query); font.pixelSize: 22; font.weight: Font.DemiBold }
             // games first: 발로란트, 배그, 롤 ... are not in AppStream (storegames.search)
             GameResults { id: gres; width: content.width; query: win.query }
-            SText { visible: gres.count > 0 && sp.res.length > 0; text: "앱"; font.pixelSize: 17; font.weight: Font.DemiBold }
-            SText { visible: sp.loading; text: "불러오는 중…"; role: "sub"; font.pixelSize: 13 }
-            SText { visible: !sp.loading && sp.res.length === 0 && gres.count === 0; text: "찾는 앱이 없습니다. 다른 이름으로 검색해 보세요."; role: "sub"; font.pixelSize: 13 }
-            CardGrid { id: resGrid; width: content.width; showDev: true; apps: sp.res }
+            SText { visible: gres.count > 0 && sp.res.length > 0; text: qsTr("앱"); font.pixelSize: 18; font.weight: Font.DemiBold }
+            SText { visible: sp.loading; text: qsTr("불러오는 중…"); role: "sub"; font.pixelSize: 13 }
+            SText { visible: !sp.loading && sp.res.length === 0 && gres.count === 0; text: qsTr("찾는 앱이 없습니다. 다른 이름으로 검색해 보세요."); role: "sub"; font.pixelSize: 13 }
+            TileGrid { id: resGrid; width: content.width; showDev: true; apps: sp.res }
+        }
+    }
+    // "Windows 앱": Windows-only apps of the catalogue (the vendor's installer runs in the Delay Engine) and the
+    // games that can only be tried there
+    Component {
+        id: windowsPage
+        Scroller {
+            id: wp
+            property var apps: []
+            readonly property var winGames: gstore.cat ? gstore.cat.games.filter(function(g) { return g.platform === "windows" }) : []
+            readonly property int gcols: Math.max(2, Math.floor((content.width + 12) / 232))
+            function load() {
+                win.call("storeback.category", ["Windows"], function(r) { if (r && r.apps && !win.same(r.apps, wp.apps)) wp.apps = r.apps })
+                gstore.ensure()
+            }
+            function reshow() { contentY = 0; load() }
+            Component.onCompleted: load()
+            SText { text: qsTr("Windows 앱"); font.pixelSize: 28; font.weight: Font.DemiBold }
+            Rectangle {
+                width: content.width; height: engRow.implicitHeight + 36
+                radius: Theme.rLg; color: Theme.card; border.width: 1; border.color: Theme.rim
+                RowLayout {
+                    id: engRow
+                    x: 20; y: 18; width: parent.width - 40
+                    spacing: 16
+                    Rectangle {
+                        Layout.alignment: Qt.AlignTop
+                        width: 44; height: 44; radius: Theme.rSm
+                        color: Qt.rgba(0.60, 0.36, 0.82, Theme.dark ? 0.24 : 0.14)
+                        SIcon { anchors.centerIn: parent; name: "window-duplicate"; size: 22; tint: Theme.dark ? "#C9A6EC" : "#7A3FB0" }
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 4
+                        SText { text: qsTr("딜레이엔진"); font.pixelSize: 15; font.weight: Font.DemiBold }
+                        SText { Layout.fillWidth: true; role: "sub"; font.pixelSize: 12; wrapMode: Text.Wrap; elide: Text.ElideNone; lineHeight: 1.25
+                            text: qsTr("Windows 전용 앱은 딜레이엔진에서 실행됩니다. Store는 제작사 공식 사이트의 설치 파일만 내려받아 엽니다. 내려받은 .exe 파일을 두 번 클릭해도 딜레이엔진에서 열립니다. 모든 프로그램이 동작하는 것은 아닙니다.") }
+                    }
+                    SButton { Layout.alignment: Qt.AlignVCenter; implicitHeight: 34; radius: 17; icon: "configure"; text: qsTr("딜레이엔진 설정")
+                              onClicked: sys.detach(["delay-settings", "appsupport#windows"]) }
+                }
+            }
+            SectionHead { title: qsTr("Windows용 앱"); visible: wp.apps.length > 0 }
+            TileGrid { width: content.width; apps: wp.apps }
+            SectionHead { title: qsTr("딜레이엔진으로 시도하는 게임"); sub: qsTr("Windows용 설치 파일만 있는 게임입니다. 실행을 보장하지 않습니다."); visible: wp.winGames.length > 0 }
+            Flow {
+                width: content.width; spacing: 12
+                Repeater { model: wp.winGames; GameCard { game: modelData; width: Math.floor((content.width - (wp.gcols - 1) * 12) / wp.gcols); onOpen: gstore.open(modelData) } }
+            }
         }
     }
     Component {
@@ -485,130 +682,51 @@ Window {
             }
             function reshow() { contentY = 0; load(true) }
             Component.onCompleted: load()
-            Connections { target: installer; function onFinished() { ip.load() } }
-            Item { width: content.width; height: 40
-                SText { text: "설치됨"; font.pixelSize: 28; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
-                SButton { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; implicitHeight: 32
-                    visible: ip.upd.length > 0; kind: "accent"; icon: "view-refresh"; text: "모두 업데이트 (" + ip.upd.length + ")"
-                    busy: store.jobs["__update__"] !== undefined; onClicked: { var j = Object.assign({}, store.jobs); j["__update__"] = { frac: 0, text: "" }; store.jobs = j; installer.updateAll() } }
+            // hidden: reshow() loads the list when the page is shown again (the update check is a network
+            // query, not something to run after every install while another page is up)
+            Connections { target: installer; function onFinished() { if (ip.visible) ip.load() } }
+            Item { width: content.width; height: 44
+                SText { text: qsTr("라이브러리"); font.pixelSize: 28; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
+                SButton { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; implicitHeight: 34; radius: 17
+                    visible: ip.upd.length > 0; kind: "accent"; icon: "view-refresh"; text: qsTr("모두 업데이트 (") + ip.upd.length + ")"
+                    busy: store.jobs["__update__"] !== undefined; onClicked: { store.setJob("__update__", { frac: 0, text: "" }); installer.updateAll() } }
             }
-            SText { text: ip.loading ? "불러오는 중…" : ip.upd.length ? "업데이트 " + ip.upd.length + "개를 사용할 수 있습니다" : ip.updState === "checking" ? "업데이트를 확인하는 중…" : ip.updState === "failed" ? "업데이트를 확인하지 못했습니다. 인터넷 연결을 확인하세요." : "모든 앱이 최신 상태입니다"; role: "sub"; font.pixelSize: 13 }
-            // the rows in one Column (same spacing as the page) so the list that arrives fades up as one (swapMs)
-            SAppear { id: listIn; target: instList }
-            Column {
-              id: instList
-              width: content.width; spacing: 14
-              Repeater {
-                model: ip.apps
-                Rectangle {
-                    width: content.width; height: 64; radius: Theme.rMd; color: rma.containsMouse ? Theme.cardHover : Theme.card
-                    readonly property var job: store.jobs[modelData.id]
-                    MouseArea { id: rma; activeFocusOnTab: true; onActiveFocusChanged: Theme.focusRing(parent, activeFocus); Keys.onPressed: (e) => Theme.keyClick(e, rma); anchors.fill: parent; hoverEnabled: true; onClicked: win.openApp(modelData) }
-                    SAppIcon { x: 14; anchors.verticalCenter: parent.verticalCenter; size: 36; source: modelData.icon || "" }
-                    Column { x: 62; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 300
-                        SText { text: modelData.name; font.weight: Font.DemiBold; width: parent.width }
-                        SText { text: (modelData.source === "flathub" ? "Flathub" : "DelayOS 저장소") + (modelData.dev ? " · " + modelData.dev : ""); role: "sub"; width: parent.width } }
-                    Row { anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; spacing: 8
-                        SText { visible: !!parent.parent.job; text: parent.parent.job ? parent.parent.job.text : ""; role: "sub"; width: 160; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter }
-                        SButton { text: "열기"; onClicked: store.launch(modelData) }
-                        SButton { text: "제거"; visible: modelData.removable !== false; enabled: !parent.parent.job; onClicked: store.remove(modelData) } }
-                }
-              }
+            // update state as a quiet line with an icon
+            Row {
+                spacing: 8
+                SIcon { name: ip.upd.length ? "view-refresh" : ip.updState === "failed" ? "network-offline" : "g:check"; size: 14
+                        tint: ip.upd.length ? Theme.accentText : ip.updState === "ok" ? Theme.success : Theme.text3; anchors.verticalCenter: parent.verticalCenter }
+                SText { text: ip.loading ? qsTr("불러오는 중…") : ip.upd.length ? qsTr("업데이트 %1개를 사용할 수 있습니다").arg(ip.upd.length) : ip.updState === "checking" ? qsTr("업데이트를 확인하는 중…") : ip.updState === "failed" ? qsTr("업데이트를 확인하지 못했습니다. 인터넷 연결을 확인하세요.") : qsTr("모든 앱이 최신 상태입니다"); role: "sub"; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter }
             }
-        }
-    }
-    // "Windows 게임": anti-cheat games that only run in the real Windows of this PC (delay-winboot).
-    // Shown only when a Windows install and its DelayOS helper were found (storeback.wingames).
-    Component {
-        id: winPage
-        Scroller {
-            id: wp
-            readonly property var d: win.winData || ({})
-            readonly property var req: d.requirements || ({})
-            property string clicked: ""
-            function onOff(v) { return v === true ? "켜짐" : v === false ? "꺼짐" : "확인 불가" }
-            function run(flag, id) { clicked = id; unlock.restart(); sys.detach(["delay-winboot", flag, id]) }
-            Timer { id: unlock; interval: 6000; onTriggered: wp.clicked = "" }
-            Component.onCompleted: win.loadWin()
-            function reshow() { contentY = 0; unlock.stop(); clicked = ""; win.loadWin() }
-
-            SText { text: "Windows 게임"; font.pixelSize: 28; font.weight: Font.DemiBold }
-            SText { width: content.width; visible: wp.d.available !== true; role: "sub"; font.pixelSize: 13; wrapMode: Text.Wrap; elide: Text.ElideNone
-                text: "이 PC에서 Windows 또는 Windows 연동 도우미를 찾지 못했습니다. 설정 › 앱 지원 › Windows 전환에서 도우미를 먼저 설치하세요." }
+            SText { visible: !ip.loading; text: qsTr("설치된 앱 %1개").arg(ip.apps.length); font.pixelSize: 18; font.weight: Font.DemiBold; topPadding: 6 }
+            // one panel with a row per app (fades up as one when the list arrives, swapMs)
+            SAppear { id: listIn; target: instPanel }
             Rectangle {
-                width: content.width; height: infoCol.implicitHeight + 28; radius: Theme.rMd; color: Theme.card
+                id: instPanel
+                visible: ip.apps.length > 0
+                width: content.width; height: instList.implicitHeight
+                radius: Theme.rMd; color: Theme.card; border.width: 1; border.color: Theme.rim
                 Column {
-                    id: infoCol
-                    x: 16; y: 14; width: parent.width - 32; spacing: 6
-                    SText { width: parent.width; text: "Windows로 전환해서 설치합니다. 로그인은 직접 해야 합니다."; font.pixelSize: 14; font.weight: Font.DemiBold; wrapMode: Text.Wrap; elide: Text.ElideNone }
-                    SText { width: parent.width; role: "sub"; font.pixelSize: 12; wrapMode: Text.Wrap; elide: Text.ElideNone; lineHeight: 1.25
-                        text: "커널 안티치트 때문에 DelayOS에서 실행할 수 없는 게임입니다. '설치'를 누르면 PC가 이 컴퓨터의 Windows로 다시 시작되고, 공식 설치 파일(한국어)을 내려받아 서명을 확인한 뒤 설치를 시작합니다. 설치가 끝나면 Windows 알림 영역의 DelayOS 아이콘에서 'DelayOS로 돌아가기'를 누르세요." }
-                    SText { width: parent.width; role: "sub"; font.pixelSize: 12; wrapMode: Text.Wrap; elide: Text.ElideNone
-                        text: "이 PC: TPM 2.0 " + wp.onOff(wp.req.tpm2) + " · Secure Boot " + wp.onOff(wp.req.secureBoot) + (wp.req.win11 === true ? " · Windows 11" : wp.req.win11 === false ? " · Windows 10" : "") }
-                    SText { width: parent.width; visible: wp.d.available === true && wp.d.canInstall === false; color: "#E8BC6A"; font.pixelSize: 12; wrapMode: Text.Wrap; elide: Text.ElideNone
-                        text: "Windows에 설치된 연동 도우미가 오래되었습니다. '설치'를 누르면 업데이트 방법을 안내합니다." }
-                }
-            }
-
-            SText { text: "게임"; font.pixelSize: 17; font.weight: Font.DemiBold; topPadding: 6 }
-            Repeater {
-                model: wp.d.games || []
-                Rectangle {
-                    id: grow
-                    readonly property var g: modelData
-                    readonly property var unmet: (g.requires || []).filter(function(r) { return r.ok === false })
-                    width: content.width; height: Math.max(92, gcol.implicitHeight + 28); radius: Theme.rMd; color: Theme.card
-                    SAppIcon { x: 16; y: 16; size: 44; source: grow.g.icon || ""; fallback: "delayos-winboot-game" }
-                    Column {
-                        id: gcol
-                        x: 76; y: 14; width: parent.width - 76 - 190; spacing: 3
-                        SText { width: parent.width; text: grow.g.name; font.pixelSize: 14; font.weight: Font.DemiBold }
-                        SText { width: parent.width; role: "sub"; font.pixelSize: 12
-                            text: [grow.g.launcher, grow.g.anticheat, grow.g.sizeGb > 0 ? "약 " + grow.g.sizeGb + "GB" : ""].filter(function(s) { return !!s }).join(" · ") }
-                        SText { width: parent.width; visible: !grow.g.installed && grow.g.installable; role: "sub"; font.pixelSize: 12; wrapMode: Text.Wrap; elide: Text.ElideNone
-                            text: "Windows로 전환해서 설치합니다. 로그인은 직접 해야 합니다." + (grow.g.account ? " (" + grow.g.account + ")" : "") }
-                        SText { width: parent.width; visible: text !== ""; font.pixelSize: 12; wrapMode: Text.Wrap; elide: Text.ElideNone
-                            color: grow.unmet.length ? "#E8BC6A" : Theme.text2
-                            text: (grow.g.requires || []).length
-                                  ? grow.g.requires.map(function(r) { return r.label + " " + wp.onOff(r.ok) }).join(" · ") + " — " + grow.g.anticheatNote
-                                  : (grow.g.anticheatNote || "") }
-                    }
-                    SButton {
-                        anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter
-                        width: 150; implicitHeight: 34; radius: Theme.rSm
-                        visible: grow.g.installed || grow.g.installable
-                        enabled: wp.clicked === ""
-                        kind: "accent"
-                        icon: grow.g.installed ? "media-playback-start" : "download"
-                        text: grow.g.installed ? "플레이" : "설치"
-                        onClicked: wp.run(grow.g.installed ? "--game" : "--install", grow.g.id)
-                    }
-                }
-            }
-
-            SText { text: "런처"; font.pixelSize: 17; font.weight: Font.DemiBold; topPadding: 6 }
-            SText { width: content.width; role: "sub"; font.pixelSize: 12; wrapMode: Text.Wrap; elide: Text.ElideNone
-                text: "다른 Windows 게임은 런처를 설치한 뒤 Windows에서 직접 설치하세요. Steam·Epic Games·Riot·Ubisoft 게임은 설치하면 시작 메뉴의 'Windows 게임'에 자동으로 나타납니다." }
-            Repeater {
-                model: wp.d.launchers || []
-                Rectangle {
-                    id: lrow
-                    readonly property var l: modelData
-                    width: content.width; height: 64; radius: Theme.rMd; color: Theme.card
-                    SAppIcon { x: 14; anchors.verticalCenter: parent.verticalCenter; size: 36; source: lrow.l.icon || ""; fallback: "delayos-winboot-game" }
-                    Column { x: 62; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 62 - 190
-                        SText { width: parent.width; text: lrow.l.name; font.weight: Font.DemiBold }
-                        SText { width: parent.width; role: "sub"; font.pixelSize: 12
-                            text: lrow.l.installed ? lrow.l.summary : "Windows로 전환해서 설치합니다. 로그인은 직접 해야 합니다." + (lrow.l.account ? " (" + lrow.l.account + ")" : "") } }
-                    SText { visible: lrow.l.installed; anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; text: "Windows에 설치됨"; role: "sub"; font.pixelSize: 12 }
-                    SButton {
-                        visible: !lrow.l.installed
-                        anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter
-                        width: 150; implicitHeight: 32; radius: Theme.rSm
-                        enabled: wp.clicked === ""
-                        icon: "download"
-                        text: lrow.l.pageOnly ? "다운로드 페이지" : "설치"
-                        onClicked: wp.run("--install-launcher", lrow.l.id)
+                    id: instList
+                    width: parent.width
+                    Repeater {
+                        model: ip.apps
+                        Item {
+                            id: row
+                            width: instList.width; height: 62
+                            readonly property var job: store.jobs[modelData.id]
+                            Rectangle { anchors.fill: parent; anchors.margins: 4; radius: Theme.rSm; color: rma.containsMouse ? Theme.hover : "transparent" }
+                            Rectangle { visible: index > 0; x: 16; width: parent.width - 32; height: 1; color: Theme.divider }
+                            MouseArea { id: rma; activeFocusOnTab: true; onActiveFocusChanged: Theme.focusRing(row, activeFocus); Keys.onPressed: (e) => Theme.keyClick(e, rma); anchors.fill: parent; hoverEnabled: true; onClicked: win.openApp(modelData) }
+                            SAppIcon { x: 18; anchors.verticalCenter: parent.verticalCenter; size: 34; source: modelData.icon || ""; fallback: "application-x-executable" }
+                            Column { x: 66; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 66 - 330
+                                SText { text: modelData.name; font.weight: Font.DemiBold; width: parent.width; elide: Text.ElideRight }
+                                SText { text: win.srcShort(modelData.source) + (modelData.dev ? " · " + modelData.dev : ""); role: "sub"; font.pixelSize: 12; width: parent.width; elide: Text.ElideRight } }
+                            Row { anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; spacing: 8
+                                SText { visible: !!row.job; text: row.job ? row.job.text : ""; role: "sub"; width: 150; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter }
+                                SButton { implicitHeight: 30; radius: 15; icon: "window-new"; text: qsTr("열기"); onClicked: store.launch(modelData) }
+                                SButton { implicitHeight: 30; radius: 15; icon: "edit-delete"; text: qsTr("제거"); visible: modelData.removable !== false; enabled: !row.job; onClicked: store.remove(modelData) } }
+                        }
                     }
                 }
             }
@@ -619,12 +737,12 @@ Window {
         id: macPage
         MacPage { width: content.width }
     }
-    // "다른 리눅스 앱": Debian / Ubuntu / Fedora apps in a container (linuxapps.py). Built at the first visit only.
+    // "리눅스 앱": Debian / Ubuntu / Fedora apps in a container (linuxapps.py). Built at the first visit only.
     Component {
         id: linuxPage
         LinuxPage { width: content.width }
     }
-    // "게임": the game catalog with an honest badge per game (DelayOS에서 바로 / Windows로 전환 / 지원 안 됨)
+    // "게임": the game catalog with an honest badge per game (DelayOS에서 바로 / 딜레이엔진으로 시도 / 지원 안 됨)
     Component {
         id: gamesPage
         GamesPage { width: content.width }

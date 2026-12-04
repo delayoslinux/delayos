@@ -1,7 +1,7 @@
 import QtQuick
 import DelayUI
 
-// Thin accent progress line; indeterminate = a sliding 40% segment (Windows Engine dialog).
+// Thin accent progress line; indeterminate = a sliding 40% segment (Delay Engine dialog).
 Item {
     id: root
     property real value: 0          // 0..1

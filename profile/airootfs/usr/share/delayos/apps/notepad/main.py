@@ -4,6 +4,7 @@ import sys
 
 sys.path.insert(0, "/usr/share/delayos/apps/common")
 from delayapp import run  # noqa: E402
+from i18n import tr  # noqa: E402
 
 from PySide6.QtCore import QObject, Signal, Slot, QUrl  # noqa: E402
 
@@ -11,7 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(os.environ.get("XDG_DATA_HOME", os.path.expanduser("~/.local/share")), "delayos", "notepad")
 SESSION = os.path.join(DATA, "session.json")
 # shown when the text has a character the chosen encoding cannot hold (the same text is in bigdoc.py)
-ENC_ERR = "“%s”(으)로는 저장할 수 없는 문자(%s)가 있어요. 아래 인코딩을 UTF-8로 바꾼 뒤 저장하세요."
+ENC_ERR = tr("“%s”(으)로는 저장할 수 없는 문자(%s)가 있어요. 아래 인코딩을 UTF-8로 바꾼 뒤 저장하세요.")
 
 
 def _decode(raw):
@@ -224,7 +225,9 @@ class Backend(QObject):
 
 def main():
     backend = Backend()
-    files = [os.path.abspath(a) for a in sys.argv[1:] if not a.startswith("-")]
+    # as /usr/bin/delay-notepad hands them to a running instance: a URL (file://…) stays a URL (abspath made
+    # "/cwd/file:/…" of it, a file that does not exist)
+    files = [a if "://" in a else os.path.abspath(a) for a in sys.argv[1:] if not a.startswith("-")]
     return run("org.delayos.Notepad", os.path.join(HERE, "qml", "Main.qml"),
                context={"backend": backend, "startFiles": files}, widgets=True,
                single_instance=True, name="메모장")

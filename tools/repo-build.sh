@@ -5,7 +5,7 @@
 #   tools/repo-build.sh [options] <target>...
 #
 # Targets
-#   content        delayos-settings-base, -branding, -shell, -apps, -winboot, -keyring, -mirrorlist,
+#   content        delayos-settings-base, -branding, -shell, -apps, -winsetup, -keyring, -mirrorlist,
 #                  -desktop   (arch "any", only into [delayos]; unchanged packages are skipped)
 #   pahole         CachyOS-patched pahole (the kernel needs it)                     -> [delayos]
 #   kernel         linux-delayos (generic) / linux-delayos-v3, -v4, -znver4         -> matching repo

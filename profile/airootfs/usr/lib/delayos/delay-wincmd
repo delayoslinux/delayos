@@ -1,0 +1,9 @@
+#!/bin/sh
+# Windows Command Prompt in the terminal (Konsole profile "Windows Command Prompt (Delay Engine)", written by
+# delay-terminal): wine cmd in the Wine prefix Delay Engine uses for its "Wine" runtime
+# (delay-open: ~/.local/share/delay/windows-wine), so files and settings are the same as for Windows apps.
+p=${XDG_DATA_HOME:-$HOME/.local/share}/delay/windows-wine
+mkdir -p "$p"
+export WINEPREFIX="$p" WINEDEBUG=-all
+cd "$HOME" 2>/dev/null
+exec wine cmd "$@"

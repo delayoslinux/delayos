@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Templates as T
 import DelayUI
+import "engine.js" as E
 
 // 계산기 (§9.4): 328×570, ☰ + mode title + history; nav drawer with calculators and converters.
 TWindow {
@@ -9,21 +10,24 @@ TWindow {
     height: 570
     minimumWidth: 300
     minimumHeight: 480
-    title: "계산기"
+    title: qsTr("계산기")
 
     property string mode: "standard"     // standard | scientific | programmer | date | conv:<category>
-    readonly property var modeTitles: ({ standard: "표준", scientific: "공학용", programmer: "프로그래머", date: "날짜 계산" })
-    readonly property string modeTitle: mode.startsWith("conv:") ? mode.substring(5) : modeTitles[mode]
+    readonly property var modeTitles: ({ standard: qsTr("표준"), scientific: qsTr("공학용"), programmer: qsTr("프로그래머"), date: qsTr("날짜 계산") })
+    readonly property string modeTitle: mode.startsWith("conv:") ? E.catName(mode.substring(5)) : modeTitles[mode]
     readonly property bool hasHistory: mode === "standard" || mode === "scientific" || mode === "programmer"
 
     ListModel { id: historyModel }
 
+    property bool stateLoaded: false
     Component.onCompleted: {
         const s = backend.loadState()
         if (s) { try { const o = JSON.parse(s); if (o.mode) mode = o.mode } catch (e) {} }
+        stateLoaded = true
         keys.forceActiveFocus()
     }
-    onModeChanged: backend.saveState(JSON.stringify({ mode: mode }))
+    // a mode the user picks (the one read at start is already in the file: it was written back at every launch)
+    onModeChanged: if (stateLoaded) backend.saveState(JSON.stringify({ mode: mode }))
 
     Item {
         id: keys
@@ -46,7 +50,7 @@ TWindow {
         id: header
         width: parent.width
         height: 48
-        TIconButton { x: 6; anchors.verticalCenter: parent.verticalCenter; iconName: "menu"; box: 36; iconSize: 18; iconColor: Theme.text1; tip: "탐색 열기"; onClicked: drawer.open() }
+        TIconButton { x: 6; anchors.verticalCenter: parent.verticalCenter; iconName: "menu"; box: 36; iconSize: 18; iconColor: Theme.text1; tip: qsTr("탐색 열기"); onClicked: drawer.open() }
         Text {
             x: 50
             anchors.verticalCenter: parent.verticalCenter
@@ -62,7 +66,7 @@ TWindow {
             anchors.rightMargin: 6
             anchors.verticalCenter: parent.verticalCenter
             iconName: "history"; box: 36; iconSize: 17; iconColor: Theme.text1
-            tip: "기록 (Ctrl+H)"
+            tip: qsTr("기록 (Ctrl+H)")
             onClicked: histPanel.shown = !histPanel.shown
         }
     }
@@ -112,13 +116,13 @@ TWindow {
         Rectangle { width: parent.width; height: 10; anchors.bottom: parent.bottom; color: parent.color }
         Text {
             x: 16; y: 14
-            text: "기록"
+            text: qsTr("기록")
             font.family: Theme.font; font.pixelSize: 14; font.weight: Font.DemiBold; color: Theme.text1
         }
         Text {
             visible: historyModel.count === 0
             anchors.centerIn: parent
-            text: "아직 기록이 없어요"
+            text: qsTr("아직 기록이 없어요")
             font.family: Theme.font; font.pixelSize: 13; color: Theme.text2
         }
         ListView {
@@ -148,7 +152,7 @@ TWindow {
         }
         TIconButton {
             anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 8
-            iconName: "trash"; tip: "기록 지우기"; enabled: historyModel.count > 0
+            iconName: "trash"; tip: qsTr("기록 지우기"); enabled: historyModel.count > 0
             onClicked: historyModel.clear()
         }
     }
@@ -186,9 +190,9 @@ TWindow {
                     width: parent.width; height: 48
                     TIconButton { x: 6; anchors.verticalCenter: parent.verticalCenter; iconName: "menu"; box: 36; iconSize: 18; iconColor: Theme.text1; onClicked: drawer.close() }
                 }
-                TSectionHeader { x: 12; width: parent.width - 24; text: "계산기"; topGap: 6 }
+                TSectionHeader { x: 12; width: parent.width - 24; text: qsTr("계산기"); topGap: 6 }
                 Repeater {
-                    model: [["standard", "표준", "calculator"], ["scientific", "공학용", "function"], ["programmer", "프로그래머", "code"], ["date", "날짜 계산", "calendar-days"]]
+                    model: [["standard", qsTr("표준"), "calculator"], ["scientific", qsTr("공학용"), "function"], ["programmer", qsTr("프로그래머"), "code"], ["date", qsTr("날짜 계산"), "calendar-days"]]
                     delegate: TNavItem {
                         required property var modelData
                         x: 6; width: navCol.width - 12; height: 36
@@ -197,14 +201,14 @@ TWindow {
                         onClicked: { win.mode = modelData[0]; drawer.close() }
                     }
                 }
-                TSectionHeader { x: 12; width: parent.width - 24; text: "변환기" }
+                TSectionHeader { x: 12; width: parent.width - 24; text: qsTr("변환기") }
                 Repeater {
                     model: [["부피", "beaker"], ["길이", "ruler"], ["무게 및 질량", "scale"], ["온도", "thermometer"], ["에너지", "zap"], ["면적", "shapes"],
                             ["속도", "gauge"], ["시간", "clock"], ["전력", "power"], ["데이터", "drive"], ["압력", "gauge-speed"], ["각도", "rotate-ccw"]]
                     delegate: TNavItem {
                         required property var modelData
                         x: 6; width: navCol.width - 12; height: 36
-                        text: modelData[0]; iconName: modelData[1]
+                        text: E.catName(modelData[0]); iconName: modelData[1]
                         selected: win.mode === "conv:" + modelData[0]
                         onClicked: { win.mode = "conv:" + modelData[0]; drawer.close() }
                     }

@@ -264,7 +264,7 @@
     "kakaotalk"
    ],
    "win": "https://www.kakaocorp.com/page/service/service/KakaoTalk",
-   "note": "Linux용 카카오톡은 없습니다. Windows 버전을 Windows 앱 엔진으로 실행할 수 있습니다."
+   "note": "Linux용 카카오톡은 없습니다. Windows 버전을 딜레이엔진으로 실행할 수 있습니다."
   },
   {
    "name": "LINE",
@@ -273,7 +273,7 @@
     "jp.naver.line.mac"
    ],
    "win": "https://www.line.me/ko/",
-   "note": "Linux용 LINE은 없습니다. Windows 버전을 Windows 앱 엔진으로 실행할 수 있습니다."
+   "note": "Linux용 LINE은 없습니다. Windows 버전을 딜레이엔진으로 실행할 수 있습니다."
   },
   {
    "name": "Microsoft Teams",
@@ -820,7 +820,7 @@
      "name": "Kdenlive"
     }
    ],
-   "note": "Adobe 앱은 Linux에서 실행되지 않습니다(Windows 앱 엔진에서도 동작하지 않습니다). Kdenlive나 DaVinci Resolve를 쓰세요."
+   "note": "Adobe 앱은 Linux에서 실행되지 않습니다(딜레이엔진에서도 동작하지 않습니다). Kdenlive나 DaVinci Resolve를 쓰세요."
   },
   {
    "name": "Logic Pro",
@@ -1557,7 +1557,7 @@
      "name": "VirtualBox"
     }
    ],
-   "note": "Parallels는 macOS 전용입니다. Windows 프로그램은 DelayOS의 Windows 앱 엔진에서 바로 실행됩니다(.exe 두 번 클릭)."
+   "note": "Parallels는 macOS 전용입니다. Windows 프로그램은 DelayOS의 딜레이엔진에서 바로 실행됩니다(.exe 두 번 클릭)."
   },
   {
    "name": "VMware Fusion",
@@ -1590,7 +1590,7 @@
     "label": "",
     "argv": []
    },
-   "note": "DelayOS에 들어 있는 기능입니다. 창을 화면 가장자리로 끌거나 Meta+방향키를 누르면 반쪽/사분할로 맞춰집니다."
+   "note": "DelayOS에 들어 있는 기능입니다. 창을 화면 가장자리로 끌거나 Win+방향키를 누르면 반쪽/사분할로 맞춰집니다."
   },
   {
    "name": "Magnet",
@@ -1602,7 +1602,7 @@
     "label": "",
     "argv": []
    },
-   "note": "DelayOS에 들어 있는 기능입니다. 창을 화면 가장자리로 끌거나 Meta+방향키를 누르면 반쪽/사분할로 맞춰집니다."
+   "note": "DelayOS에 들어 있는 기능입니다. 창을 화면 가장자리로 끌거나 Win+방향키를 누르면 반쪽/사분할로 맞춰집니다."
   },
   {
    "name": "Alfred",
@@ -1618,7 +1618,7 @@
      "commandbar"
     ]
    },
-   "note": "DelayOS의 명령 바(Meta+Space)가 앱 실행, 파일 검색, 계산을 합니다."
+   "note": "DelayOS의 명령 바(Win+S)가 앱 실행, 파일 검색, 계산을 합니다."
   },
   {
    "name": "Raycast",
@@ -1634,7 +1634,7 @@
      "commandbar"
     ]
    },
-   "note": "DelayOS의 명령 바(Meta+Space)가 앱 실행, 파일 검색, 계산을 합니다."
+   "note": "DelayOS의 명령 바(Win+S)가 앱 실행, 파일 검색, 계산을 합니다."
   },
   {
    "name": "The Unarchiver",
@@ -1746,7 +1746,7 @@
     "battlenetsetup"
    ],
    "win": "https://download.battle.net/ko-kr/desktop",
-   "note": "Linux용은 없습니다. Windows용 Battle.net을 Windows 앱 엔진으로 실행할 수 있습니다."
+   "note": "Linux용은 없습니다. Windows용 Battle.net을 딜레이엔진으로 실행할 수 있습니다."
   },
   {
    "name": "Minecraft",

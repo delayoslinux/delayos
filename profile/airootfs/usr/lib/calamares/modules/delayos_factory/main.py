@@ -4,13 +4,38 @@
 # environment makes a new system from it (delay-snapshot reset keep|wipe); docs/ko/recovery.md.
 # A snapshot costs no space now; it grows only as the running system changes.
 # Does nothing on ext4/xfs installations. A failure never fails the installation.
+import os
+
 import libcalamares
 
 TOOL = "/usr/local/bin/delay-snapshot"
 
 
+def _ko():
+    # installer language = the live session's language (English unless the session is Korean)
+    for k in ("DELAYOS_LANG", "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"):
+        v = (os.environ.get(k) or "").strip()
+        if v and v not in ("C", "POSIX") and not v.startswith("C."):
+            return v.lower().startswith("ko")
+    try:
+        with open("/etc/locale.conf") as f:
+            for line in f:
+                if line.startswith("LANG="):
+                    return line[5:].strip().strip('"').lower().startswith("ko")
+    except OSError:
+        pass
+    return False
+
+
+KO = _ko()
+
+
+def T(ko, en):
+    return ko if KO else en
+
+
 def pretty_name():
-    return "초기화용 사본을 만드는 중"
+    return T("초기화용 사본을 만드는 중", "Creating the factory reset copy")
 
 
 def run():

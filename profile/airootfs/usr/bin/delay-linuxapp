@@ -3,7 +3,7 @@
 #   delay-linuxapp install DISTRO PKG | install-file FILE.deb|.rpm | remove DISTRO PKG | list | usage | search DISTRO TEXT
 # Exported Start-menu entries run "delay-linuxapp run BOX COMMAND...": that part is plain bash (3 MB while the app
 # runs) and stops the container when the last app of it has been closed. Everything else is Python (standard library
-# only): usr/share/delayos/apps/store/linuxapps.py, docs/android-linux-apps.md
+# only): usr/share/delayos/apps/store/linuxapps.py, docs/ko/android-linux-apps.md
 if [[ ${1:-} == run && $# -ge 3 ]]; then
   box=$2; shift 2
   # The container is gone (deleted by hand, `podman system reset`, a new home folder with the old Start-menu
@@ -12,11 +12,17 @@ if [[ ${1:-} == run && $# -ge 3 ]]; then
   # is read (no podman process: about 60 ms and a pause process saved on every app start).
   known=0
   for j in "${XDG_DATA_HOME:-$HOME/.local/share}"/containers/storage/*-containers/containers.json; do
-    [[ -r $j ]] && grep -q "\"$box\"" "$j" && { known=1; break; }
+    [[ -r $j ]] && grep -qF "\"$box\"" "$j" && { known=1; break; }
   done
   if (( ! known )) && ! podman container exists "$box" 2>/dev/null; then
-    notify-send -a "Linux 앱" -i dialog-warning "이 앱의 컨테이너가 없습니다" \
-      "DelayOS Store의 '다른 리눅스 앱'에서 앱을 제거한 뒤 다시 설치하세요." 2>/dev/null
+    . /usr/lib/delayos/delay-lang.sh
+    if [[ $DELAY_KO == 1 ]]; then
+      notify-send -a "Linux 앱" -i dialog-warning "이 앱의 컨테이너가 없습니다" \
+        "DelayOS Store의 '다른 리눅스 앱'에서 앱을 제거한 뒤 다시 설치하세요." 2>/dev/null
+    else
+      notify-send -a "Linux apps" -i dialog-warning "This app's container is missing" \
+        "Remove the app in 'Other Linux apps' in DelayOS Store, then install it again." 2>/dev/null
+    fi
     exit 1
   fi
   d=${XDG_RUNTIME_DIR:-/tmp}/delay-linuxapp/$box

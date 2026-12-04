@@ -14,7 +14,7 @@ import org.delayos.shell
 import DelayUI
 
 // Right half of the DelayOS top bar (ui-spec 3.1) or the taskbar tray + clock (3.4).
-//  top bar, left -> right: [Windows engine n] [power] [focus bell] [bluetooth] [(wifi vol battery%)] [date] [time]
+//  top bar, left -> right: [Delay Engine n] [power] [focus bell] [bluetooth] [(wifi vol battery%)] [date] [time]
 //  taskbar, left -> right: [power] [display] [wifi] [vol] [battery] [time/date] [bell]
 // The wifi/sound/battery cluster opens the Control Center (org.delayos.controlcenter, Meta+A),
 // the date/time opens the calendar (org.delayos.calendar).
@@ -25,7 +25,7 @@ PlasmoidItem {
 
     readonly property bool taskbar: Plasmoid.configuration.mode === "taskbar"
     readonly property bool dark: Kirigami.Theme.backgroundColor.hslLightness < 0.5
-    readonly property color fg: dark ? Theme.text1 : "#1B1D22"
+    readonly property color fg: dark ? Theme.text1 : "#1F1F23"
     readonly property color fg2: dark ? "#D5D9E0" : "#2A2D33"
     readonly property real glyphSize: taskbar ? 14 : 15
     readonly property color accent: Theme.accent
@@ -229,7 +229,7 @@ PlasmoidItem {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 14 - 16                   // neighbouring buttons each carry 8 px padding
 
-            Btn {   // Windows engine indicator
+            Btn {   // Delay Engine indicator
                 shown: root.winApps > 0
                 padX: 8
                 onClicked: act.run("delay-windows-engine --show >/dev/null 2>&1 || true")

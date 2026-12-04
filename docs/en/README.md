@@ -14,6 +14,7 @@ Korean originals: [docs/ko](../ko/README.md).
 - [i18n.md](i18n.md)
 - [icon-style.md](icon-style.md)
 - [install-edition.md](install-edition.md)
+- [keyboard-shortcuts.md](keyboard-shortcuts.md)
 - [latency.md](latency.md)
 - [mac-apps.md](mac-apps.md)
 - [packaging.md](packaging.md)
@@ -22,4 +23,3 @@ Korean originals: [docs/ko](../ko/README.md).
 - [secure-boot.md](secure-boot.md)
 - [system-optimization.md](system-optimization.md)
 - [windows-setup.md](windows-setup.md)
-- [windows-switch.md](windows-switch.md)

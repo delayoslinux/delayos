@@ -18,7 +18,7 @@ Item {
     // what went wrong: only a division by zero is one ("E:div0" from the backend); everything else (a shift
     // by a negative count ...) used to show the division text too
     property string errorText: ""
-    function fail(r) { errorText = r === "E:div0" ? "0으로 나눌 수 없음" : "결과가 정의되지 않음"; error = true }
+    function fail(r) { errorText = r === "E:div0" ? qsTr("0으로 나눌 수 없음") : qsTr("결과가 정의되지 않음"); error = true }
     function bad(r) { return r === "" || r.charAt(0) === "E" }
     property var memory: []
     property var history: null
@@ -27,7 +27,7 @@ Item {
 
     function baseName(b) { return ({ 16: "HEX", 10: "DEC", 8: "OCT", 2: "BIN" })[b] }
     function shown() { return error ? errorText : views[baseName(base)] }
-    function setDec(d) { entry = d.startsWith("-") && base !== 10 ? backend.progFormat(d, bits)[baseName(base)].replace(/ /g, "") : (base === 10 ? d : backend.progFormat(d, bits)[baseName(base)].replace(/ /g, "")); fresh = true }
+    function setDec(d) { entry = base === 10 ? d : backend.progFormat(d, bits)[baseName(base)].replace(/ /g, ""); fresh = true }
     function setBase(b) { const d = dec; base = b; setDec(d); fresh = true }
     function clearAll() { tokens = []; tokenText = []; entry = "0"; fresh = true; committed = false; doneExpr = ""; error = false }
     function digit(ch) {
@@ -36,10 +36,9 @@ Item {
         if (committed) return
         if (fresh) { entry = ch; fresh = false; return }
         const test = entry === "0" ? ch : entry + ch
-        // stop when the value would not fit the word size
-        const v = backend.progParse(test, base, 128)
-        if (backend.progParse(test, base, bits) !== v && base === 10) return
-        if (base !== 10 && test.replace(/^0+/, "").length * Math.log2(base) > bits) return
+        // stop when the value would not fit the word size (only DEC asks the backend: HEX / OCT / BIN count digits)
+        if (base === 10) { if (backend.progParse(test, 10, bits) !== backend.progParse(test, 10, 128)) return }
+        else if (test.replace(/^0+/, "").length * Math.log2(base) > bits) return
         entry = test
     }
     function pushEntry() {
@@ -149,8 +148,8 @@ Item {
             x: 4
             height: 30
             spacing: 2
-            TIconButton { iconName: "keypad"; box: 30; checked: true; tip: "전체 키패드" }
-            TIconButton { iconName: "bits"; box: 30; tip: "비트 전환 키패드"; enabled: false }
+            TIconButton { iconName: "keypad"; box: 30; checked: true; tip: qsTr("전체 키패드") }
+            TIconButton { iconName: "bits"; box: 30; tip: qsTr("비트 전환 키패드"); enabled: false }
             TButton { variant: "ghost"; text: page.word; semibold: true; fontSize: 12; implicitHeight: 30; implicitWidth: 74
                       onClicked: page.word = ({ QWORD: "DWORD", DWORD: "WORD", WORD: "BYTE", BYTE: "QWORD" })[page.word] }
             TButton { variant: "ghost"; text: "MS"; semibold: true; fontSize: 12; implicitHeight: 30; onClicked: page.memory = [page.dec].concat(page.memory) }
@@ -160,8 +159,8 @@ Item {
             x: 4
             height: 34
             spacing: 4
-            TButton { id: bw; variant: "ghost"; iconName: "sliders"; text: "비트 연산"; chevron: true; fontSize: 12; implicitHeight: 30; font.weight: Font.Normal; onClicked: bwMenu.popup(bw, 0, bw.height) }
-            TButton { id: bs; variant: "ghost"; iconName: "arrow-up-down"; text: "비트 시프트"; chevron: true; fontSize: 12; implicitHeight: 30; font.weight: Font.Normal; onClicked: bsMenu.popup(bs, 0, bs.height) }
+            TButton { id: bw; variant: "ghost"; iconName: "sliders"; text: qsTr("비트 연산"); chevron: true; fontSize: 12; implicitHeight: 30; font.weight: Font.Normal; onClicked: bwMenu.popup(bw, 0, bw.height) }
+            TButton { id: bs; variant: "ghost"; iconName: "arrow-up-down"; text: qsTr("비트 시프트"); chevron: true; fontSize: 12; implicitHeight: 30; font.weight: Font.Normal; onClicked: bsMenu.popup(bs, 0, bs.height) }
         }
     }
 
@@ -176,10 +175,10 @@ Item {
     }
     TMenu {
         id: bsMenu; minWidth: 170
-        TMenuItem { text: "산술 시프트 (왼쪽)"; onTriggered: page.press("<<") }
-        TMenuItem { text: "산술 시프트 (오른쪽)"; onTriggered: page.press(">>") }
-        TMenuItem { text: "순환 시프트 (왼쪽)"; onTriggered: page.op("rol", "RoL") }
-        TMenuItem { text: "순환 시프트 (오른쪽)"; onTriggered: page.op("ror", "RoR") }
+        TMenuItem { text: qsTr("산술 시프트 (왼쪽)"); onTriggered: page.press("<<") }
+        TMenuItem { text: qsTr("산술 시프트 (오른쪽)"); onTriggered: page.press(">>") }
+        TMenuItem { text: qsTr("순환 시프트 (왼쪽)"); onTriggered: page.op("rol", "RoL") }
+        TMenuItem { text: qsTr("순환 시프트 (오른쪽)"); onTriggered: page.op("ror", "RoR") }
     }
     TMenu {
         id: pmem

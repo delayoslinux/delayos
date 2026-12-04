@@ -31,9 +31,9 @@ SPage {
 
     SRow {
         key: "mode"; icon: "g:contrast"; iconColor: Theme.accentText
-        title: "모드 선택"; subtitle: "DelayOS와 앱의 색을 바꿉니다"
+        title: qsTr("모드 선택"); subtitle: qsTr("DelayOS와 앱의 색을 바꿉니다")
         SDropdown {
-            model: ["라이트", "다크", "자동(일몰)"]
+            model: [qsTr("라이트"), qsTr("다크"), qsTr("자동(일몰)")]
             currentIndex: Math.max(0, pg.modes.indexOf(ap.st.mode))
             onActivated: (i) => {
                 var m = pg.modes[i]
@@ -46,8 +46,8 @@ SPage {
     SExpander {
         key: "accent"
         icon: win.navIcon("personalisation"); iconColor: "transparent"
-        title: "강조색"
-        subtitle: pg.curName + ". 버튼, 스위치, 선택 및 포커스에 사용됩니다."
+        title: qsTr("강조색")
+        subtitle: pg.curName + qsTr(". 버튼, 스위치, 선택 및 포커스에 사용됩니다.")
         expanded: true
         bodyPadding: 22
         trailing: Rectangle { width: 20; height: 20; radius: Theme.rXs; color: pg.shown }
@@ -58,7 +58,7 @@ SPage {
             ColumnLayout {
                 spacing: 12
                 Layout.alignment: Qt.AlignTop
-                SText { text: "DelayOS 색"; font.pixelSize: 13 }
+                SText { text: qsTr("DelayOS 색"); font.pixelSize: 13 }
                 Grid {
                     columns: 6
                     spacing: 14
@@ -69,7 +69,7 @@ SPage {
                             color: modelData.color
                             readonly property bool cur: index === pg.curIdx
                             border.width: cur ? 2 : 0
-                            border.color: Theme.dark ? "white" : "#15171C"
+                            border.color: Theme.dark ? "white" : "#1B1B1F"
                             scale: sma.containsMouse && !cur ? 1.06 : 1
                             Behavior on scale { NumberAnimation { duration: (Theme.ms ? Theme.ms(80) : 80) } }
                             Rectangle { visible: parent.cur; anchors.fill: parent; anchors.margins: 2; radius: Theme.rXs; color: "transparent"; border.width: 2; border.color: Theme.card }
@@ -89,20 +89,20 @@ SPage {
                 SText {
                     Layout.topMargin: 2
                     role: "sub"; font.pixelSize: 12
-                    text: pg.hover >= 0 && pg.hover !== pg.curIdx ? Theme.accents[pg.hover].name + ". 클릭하면 사용합니다." : pg.curName + " (현재)"
+                    text: pg.hover >= 0 && pg.hover !== pg.curIdx ? Theme.accents[pg.hover].name + qsTr(". 클릭하면 사용합니다.") : pg.curName + qsTr(" (현재)")
                 }
             }
             Item { Layout.fillWidth: true }
             ColumnLayout {
                 spacing: 12
                 Layout.alignment: Qt.AlignTop
-                SText { text: "미리 보기"; font.pixelSize: 13 }
+                SText { text: qsTr("미리 보기"); font.pixelSize: 13 }
                 PreviewThumb { width: 220; height: 134; bg: Theme.card; wallpaper: ap.thumb(ap.cur, Theme.dark); dark: Theme.dark; accent: pg.shown; taskbar: ap.st.layout === "taskbar" }
             }
         }
     }
 
-    SHeader { text: "관련 설정" }
-    SRow { icon: "insert-image"; iconColor: Theme.accentText; title: "배경"; subtitle: "바탕 화면 배경 화면"; chevron: true; onClicked: pg.navigate("background") }
-    SRow { icon: "g:moon"; iconColor: Theme.accentText; title: "야간 모드"; subtitle: "저녁에 화면 색을 따뜻하게"; chevron: true; onClicked: pg.navigate("display#d-night") }
+    SHeader { text: qsTr("관련 설정") }
+    SRow { icon: "insert-image"; iconColor: Theme.accentText; title: qsTr("배경"); subtitle: qsTr("바탕 화면 배경 화면"); chevron: true; onClicked: pg.navigate("background") }
+    SRow { icon: "g:moon"; iconColor: Theme.accentText; title: qsTr("야간 모드"); subtitle: qsTr("저녁에 화면 색을 따뜻하게"); chevron: true; onClicked: pg.navigate("display#d-night") }
 }

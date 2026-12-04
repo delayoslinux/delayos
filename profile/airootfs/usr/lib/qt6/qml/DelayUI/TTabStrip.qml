@@ -2,7 +2,7 @@ import QtQuick
 import DelayUI
 
 // Browser-like tab strip (36 px) used by Notepad and Files (§9.2/§9.3).
-// Tabs: up to `tabMaxWidth` wide, radius 8 at the top; active = #1B1F28 with ×;
+// Tabs: up to `tabMaxWidth` wide, radius 8 at the top; active = #323236 with ×;
 // inactive = grey text, × on hover, or a ● when `dirty`. A "+" follows the last tab.
 // Model roles: title (string), iconName (string, optional), iconSource (url, optional), dirty (bool, optional).
 //   TTabStrip { model: tabs; currentIndex: cur; onActivated: (i) => ...; onCloseRequested: (i) => ...;

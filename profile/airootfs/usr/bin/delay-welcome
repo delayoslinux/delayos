@@ -1,5 +1,7 @@
 #!/usr/bin/python3 -IS
 # DelayOS 시작하기 (org.delayos.Welcome). `delay-welcome --autostart` exits at once when the wizard was finished or in the live session.
+#   delay-welcome --live   live medium: "Install DelayOS" / "Try it first" (delay-welcome-session, first login)
+#   delay-welcome --tips   the short "Getting around" tips (Start menu entry org.delayos.Tips.desktop)
 import os
 import sys
 sys.path[:0] = ["/usr/share/delayos/apps/syskit", "/usr/share/delayos/apps/store"]
@@ -8,25 +10,35 @@ if "--autostart" in sys.argv:
     import kcfg
     if os.path.exists("/run/archiso") or kcfg.read("delayosrc", "Welcome", "Done", "false") == "true":
         sys.exit(0)
+QML = "/usr/share/delayos/apps/welcome/qml/"
+if "--live" in sys.argv:
+    APP_ID, QML_FILE = "org.delayos.LiveWelcome", QML + "live.qml"
+elif "--tips" in sys.argv:
+    APP_ID, QML_FILE = "org.delayos.Tips", QML + "tipswin.qml"
+else:
+    APP_ID, QML_FILE = "org.delayos.Welcome", QML + "main.qml"
 sys.path.append("/usr/share/delayos/apps/common")
 # Before PySide6 is imported (syskit does that): an open instance takes the arguments, or the pre-started
 # interpreter (apps/common/prefork.py) forks and runs this script with Qt already loaded.
 import instance
 import prefork
-if instance.forward_syskit("org.delayos.Welcome", []) or prefork.handoff("/usr/bin/delay-welcome"):
+if instance.forward_syskit(APP_ID, []) or prefork.handoff("/usr/bin/delay-welcome"):
     sys.exit(0)
 if "site" not in sys.modules:     # started with -S (the hand-over above needs no site-packages): set the paths up now
     import site
     site.main()
 from syskit import run_app, single_instance
-if single_instance("org.delayos.Welcome", []):
+from i18n import tr
+if single_instance(APP_ID, []):
     sys.exit(0)
 
 
 def ctx():
+    if APP_ID != "org.delayos.Welcome":
+        return {}
     from installer import Installer
     return {"installer": Installer()}
 
 
-sys.exit(run_app("org.delayos.Welcome", "시작하기", "/usr/share/delayos/apps/welcome/qml/main.qml",
-                 icon="delayos-welcome", extra_ctx=ctx))
+title = {"org.delayos.LiveWelcome": tr("DelayOS 설치"), "org.delayos.Tips": tr("DelayOS 사용 팁")}.get(APP_ID) or tr("시작하기")
+sys.exit(run_app(APP_ID, title, QML_FILE, icon="delayos-welcome", extra_ctx=ctx))

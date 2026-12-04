@@ -24,7 +24,10 @@ import shutil
 import subprocess
 import sys
 import time
-import urllib.request
+
+if "/usr/share/delayos/apps/common" not in sys.path:
+    sys.path.append("/usr/share/delayos/apps/common")
+from i18n import tr     # noqa: E402
 
 HOME = os.path.expanduser("~")
 RUN = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
@@ -66,7 +69,7 @@ def run(cmd, timeout=30, **kw):
 
 def notify(title, body="", icon="delayos-android"):
     try:
-        subprocess.Popen(["notify-send", "-a", "Android 앱", "-i", icon, title, body], stdout=subprocess.DEVNULL,
+        subprocess.Popen(["notify-send", "-a", tr("Android 앱"), "-i", icon, title, body], stdout=subprocess.DEVNULL,
                          stderr=subprocess.DEVNULL, start_new_session=True)
     except OSError:
         pass
@@ -122,6 +125,16 @@ def session_running():
     return session_pid() != 0
 
 
+def _is_session(pid):
+    """Is pid (still) the `waydroid session start` process? One file read instead of session_pid()'s /proc walk."""
+    try:
+        with open("/proc/%d/cmdline" % pid, "rb") as f:
+            a = f.read().split(b"\0")
+    except OSError:
+        return False
+    return len(a) > 3 and a[1].endswith(b"waydroid") and a[2:4] == [b"session", b"start"]
+
+
 # "Android of this session is booted and has the DelayOS properties": the session's pid, written by ensure_up.
 # A launch while Android runs then skips the boot and property checks (each one a `waydroid prop get`, a Python
 # program of about a second) and the fixed 2 s wait: the app starts at once.
@@ -137,7 +150,8 @@ def _ready_pid():
 
 
 def state():
-    return {"installed": installed(), "initialized": initialized(), "container": container_active() if installed() else False,
+    inst = installed()
+    return {"installed": inst, "initialized": initialized(), "container": container_active() if inst else False,
             "session": session_running()}
 
 
@@ -254,7 +268,7 @@ def ensure_up(progress=True):
             sync_entries()                  # Android of this session is up and set up already
             return True
         if progress:
-            say(5, "Android를 시작하는 중…")
+            say(5, tr("Android를 시작하는 중…"))
         if not start_container():
             return False
         if not start_session():
@@ -262,7 +276,7 @@ def ensure_up(progress=True):
         if not _props_done():
             # first start only: window mode and language are read when the session starts
             if progress:
-                say(40, "Android를 설정하는 중…")
+                say(40, tr("Android를 설정하는 중…"))
             for k, v in PROPS:
                 _wd("prop", "set", k, v, timeout=20)
             time.sleep(1)
@@ -299,14 +313,17 @@ def supervise():
         return
     print(time.strftime("%H:%M:%S"), "supervisor started", flush=True)
     seen, gone, bad, stop, job = False, None, 0, False, None
-    last_until, low = None, NO_WINDOW
+    last_until, low, spid = None, NO_WINDOW, 0
     while True:
         time.sleep(2)
         job = _lock("delay-android-job.lock", block=False)     # a start, install or removal is running: not idle
         if job is None:
             gone = None
             continue
-        if not session_running():           # stopped by hand, or crashed: take the container down with it
+        # every 2 s: the session's pid is checked (one file); the walk through /proc only when it has changed
+        if not (spid and _is_session(spid)):
+            spid = session_pid()
+        if not spid:                        # stopped by hand, or crashed: take the container down with it
             stop = True
             break
         if config().get("keepRunning"):
@@ -505,7 +522,7 @@ def entry_names():
 # ---- commands ---------------------------------------------------------------------------------------------
 def not_ready(quiet=False):
     if not quiet:
-        notify("Android 앱을 쓰려면 먼저 설정이 필요합니다", "Android 앱 창에서 'Android 설정'을 눌러 주세요(약 450 MB, 한 번만).")
+        notify(tr("Android 앱을 쓰려면 먼저 설정이 필요합니다"), tr("Android 앱 창에서 'Android 설정'을 눌러 주세요(약 450 MB, 한 번만)."))
         subprocess.Popen(["delay-android-apps"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     return 3
 
@@ -517,7 +534,7 @@ def launch(pkg):
     try:
         up = ensure_up(progress=False)
         if not up:
-            notify("Android를 시작하지 못했습니다", "다시 시도해 주세요. 계속되면 Android 앱 창에서 상태를 확인하세요.")
+            notify(tr("Android를 시작하지 못했습니다"), tr("다시 시도해 주세요. 계속되면 Android 앱 창에서 상태를 확인하세요."))
             return 1
         spawn_supervisor()
         _wd("app", "launch", pkg, timeout=60)
@@ -548,20 +565,20 @@ def install_files(files, quiet=False):
     rc = 0
     try:
         if not quiet:
-            notify("Android 앱 설치 중", os.path.basename(files[0]) + (" 외 %d개" % (len(files) - 1) if len(files) > 1 else ""))
-        say(3, "Android를 시작하는 중…")
+            notify(tr("Android 앱 설치 중"), os.path.basename(files[0]) + (tr(" 외 %d개") % (len(files) - 1) if len(files) > 1 else ""))
+        say(3, tr("Android를 시작하는 중…"))
         if not ensure_up():
-            say(100, "Android를 시작하지 못했습니다")
+            say(100, tr("Android를 시작하지 못했습니다"))
             return 1
         spawn_supervisor(AFTER_JOB)
         for i, f in enumerate(files):
             f = os.path.abspath(f)
             if not f.lower().endswith(".apk") or not os.path.isfile(f):
-                say(100, "Android 앱(.apk) 파일이 아닙니다: " + os.path.basename(f))
+                say(100, tr("Android 앱(.apk) 파일이 아닙니다: ") + os.path.basename(f))
                 rc = 2
                 continue
             before = entry_names()
-            say(60 + 35 * i // len(files), os.path.basename(f) + " 설치하는 중…")
+            say(60 + 35 * i // len(files), tr("%s 설치하는 중…") % os.path.basename(f))
             r, o = _wd("app", "install", f, timeout=300)
             bad = r != 0 or re.search(r"(?i)failed|error", o or "")
             new = set()
@@ -573,14 +590,14 @@ def install_files(files, quiet=False):
             sync_entries()
             if bad:
                 rc = 1
-                say(100, "설치하지 못했습니다: " + os.path.basename(f))
+                say(100, tr("설치하지 못했습니다: ") + os.path.basename(f))
                 if not quiet:
-                    notify("설치하지 못했습니다", os.path.basename(f))
+                    notify(tr("설치하지 못했습니다"), os.path.basename(f))
             else:
                 name = next((a["name"] for a in apps() if "waydroid.%s.desktop" % a["pkg"] in new), os.path.basename(f))
-                say(100, name + " 설치를 마쳤습니다")
+                say(100, tr("%s 설치를 마쳤습니다") % name)
                 if not quiet:
-                    notify(name + " 설치를 마쳤습니다", "시작 메뉴에서 열 수 있습니다.")
+                    notify(tr("%s 설치를 마쳤습니다") % name, tr("시작 메뉴에서 열 수 있습니다."))
     finally:
         expect_window(AFTER_JOB)         # stays up a moment: the app that was just installed may be opened next
         job.close()
@@ -630,6 +647,7 @@ def full_ui():
 
 # ---- F-Droid -----------------------------------------------------------------------------------------------
 def _download(url, dest, label, lo=5, hi=55):
+    import urllib.request       # (only F-Droid downloads: every app launch runs this module, it does not need ssl / http)
     os.makedirs(os.path.dirname(dest), exist_ok=True)
     req = urllib.request.Request(url, headers={"User-Agent": "DelayOS"})
     with urllib.request.urlopen(req, timeout=30) as r, open(dest + ".part", "wb") as f:
@@ -643,7 +661,7 @@ def _download(url, dest, label, lo=5, hi=55):
             got += len(b)
             if total and time.time() - last > 0.4:
                 last = time.time()
-                say(lo + (hi - lo) * got // total, "%s 내려받는 중… %d%%" % (label, 100 * got // total))
+                say(lo + (hi - lo) * got // total, tr("%s 내려받는 중… %d%%") % (label, 100 * got // total))
     os.replace(dest + ".part", dest)
 
 
@@ -658,7 +676,7 @@ def _gpg_ok(apk):
     try:
         if os.path.exists(sig):
             os.unlink(sig)
-        _download(FDROID_APK + ".asc", sig, "F-Droid 서명", 56, 58)
+        _download(FDROID_APK + ".asc", sig, tr("F-Droid 서명"), 56, 58)
         with tempfile.TemporaryDirectory(prefix="fdroid-gpg-") as home:     # a fresh keyring: only our key in it
             env = dict(os.environ, GNUPGHOME=home, LC_ALL="C")
             subprocess.run(["gpg", "--batch", "--quiet", "--import", FDROID_KEYFILE], env=env, capture_output=True,
@@ -683,15 +701,15 @@ def fdroid_install():
     if not (installed() and initialized()):
         return not_ready()
     apk = os.path.join(CACHE, "F-Droid.apk")
-    say(2, "F-Droid를 내려받는 중…")
+    say(2, tr("F-Droid를 내려받는 중…"))
     try:
         _download(FDROID_APK, apk, "F-Droid")
     except Exception as e:
-        say(100, "내려받지 못했습니다. 인터넷 연결을 확인하세요. (%s)" % e)
+        say(100, tr("내려받지 못했습니다. 인터넷 연결을 확인하세요. (%s)") % e)
         return 1
     if not _gpg_ok(apk):
         os.unlink(apk)
-        say(100, "F-Droid 파일의 서명을 확인하지 못해 설치하지 않았습니다. 인터넷 연결을 확인하고 다시 시도하세요.")
+        say(100, tr("F-Droid 파일의 서명을 확인하지 못해 설치하지 않았습니다. 인터넷 연결을 확인하고 다시 시도하세요."))
         return 1
     return install_files([apk], quiet=False)
 
@@ -699,15 +717,16 @@ def fdroid_install():
 def fdroid_app(pkg):
     """Install one app of the F-Droid repository by package name (suggested version)."""
     if not re.fullmatch(r"[A-Za-z0-9_.]+", pkg):
-        say(100, "앱 이름이 올바르지 않습니다")
+        say(100, tr("앱 이름이 올바르지 않습니다"))
         return 2
+    import urllib.request
     try:
         with urllib.request.urlopen(FDROID_API + pkg, timeout=20) as r:
             vc = json.load(r)["suggestedVersionCode"]
         apk = os.path.join(CACHE, "%s_%s.apk" % (pkg, vc))
         _download(FDROID_REPO + "%s_%s.apk" % (pkg, vc), apk, pkg)
     except Exception as e:
-        say(100, "F-Droid에서 내려받지 못했습니다 (%s)" % e)
+        say(100, tr("F-Droid에서 내려받지 못했습니다 (%s)") % e)
         return 1
     return install_files([apk], quiet=False)
 

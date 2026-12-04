@@ -1,5 +1,5 @@
 #!/bin/bash
-# delay-snapshot: DelayOS 시스템 스냅샷 (btrfs). docs/recovery.md
+# delay-snapshot: DelayOS 시스템 스냅샷 (btrfs). docs/ko/recovery.md
 #
 # Layout (top level of the btrfs file system, see Calamares mount.conf):
 #   @            the system (mounted on /)          @home @cache @log @docker   data, never rolled back
@@ -15,6 +15,15 @@
 # rollback = snapshot N -> new @ (the old @ is kept as a snapshot first). GRUB and fstab address
 # the system by the name "@", so nothing else has to change.
 set -u
+# message language (English default, Korean for a Korean session), decided before LC_ALL=C below.
+# The recovery environment has no delay-lang.sh: its menu passes DELAY_RE_LANG=ko|en.
+[[ -n ${DELAY_RE_LANG:-} && -z ${DELAYOS_LANG:-} ]] && DELAYOS_LANG=$DELAY_RE_LANG
+if [[ -r /usr/lib/delayos/delay-lang.sh ]]; then . /usr/lib/delayos/delay-lang.sh
+else
+  case ${DELAYOS_LANG:-${LANG:-}} in ko*) DELAY_KO=1 ;; *) DELAY_KO=0 ;; esac
+  lt() { if [[ $DELAY_KO == 1 ]]; then LT=$1; else LT=$2; fi; }
+fi
+LT=
 export LC_ALL=C.UTF-8 LANGUAGE=en
 PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/usr/sbin:/bin:/sbin
 
@@ -34,9 +43,34 @@ CARRY_MISC=(etc/fstab etc/crypttab etc/hostname etc/hosts etc/machine-id etc/loc
 say()  { (( QUIET )) || printf '%s\n' "$*"; }
 warn() { printf '%s: %s\n' "$PROG" "$*" >&2; }
 die()  { local rc=1; [[ ${1:-} =~ ^[0-9]+$ ]] && { rc=$1; shift; }; printf '%s: %s\n' "$PROG" "$*" >&2; exit "$rc"; }
-need_root() { [[ $EUID -eq 0 ]] || die 77 "루트 권한이 필요합니다 (sudo $PROG ...)"; }
+need_root() { [[ $EUID -eq 0 ]] || { lt "루트 권한이 필요합니다 (sudo $PROG ...)" "Root privileges are required (sudo $PROG ...)"; die 77 "$LT"; }; }
+no_btrfs() { lt "btrfs 시스템을 찾지 못했습니다" "No btrfs system found"; die 3 "$LT"; }
+bad_opt() { lt "알 수 없는 옵션: $1" "Unknown option: $1"; die 2 "$LT"; }
 
 usage() {
+  if [[ $DELAY_KO != 1 ]]; then
+    cat <<'EOF'
+delay-snapshot: DelayOS system snapshot management
+
+Usage:
+  delay-snapshot status [--json]            snapshot feature status
+  delay-snapshot list [--json]              list snapshots
+  delay-snapshot create [-d description]    take a snapshot of the current state
+  delay-snapshot delete <number>...         delete snapshots
+  delay-snapshot rollback <number>          return the system to that snapshot's state (applied after a restart)
+  delay-snapshot setup                      turn snapshots on (snapper config, /.snapshots, timers, GRUB submenu)
+  delay-snapshot factory [--refresh]        create / recreate the reset copy (@factory)
+  delay-snapshot reset keep|wipe            reset the system from @factory (recovery environment only, needs --top)
+  delay-snapshot daily                      the once-a-day automatic snapshot + cleanup (run by a timer)
+
+Common options:
+  --top <directory>  where the btrfs top level (subvolid=5) is mounted. For working from outside the system, as in the recovery environment.
+  --json             machine-readable output      -q, --quiet   fewer messages
+
+The home folder (@home), logs, caches and Docker data are not in snapshots and stay as they are after a rollback.
+EOF
+    return
+  fi
   cat <<'EOF'
 delay-snapshot: DelayOS 시스템 스냅샷 관리
 
@@ -60,23 +94,33 @@ EOF
 }
 
 json_str() { # print a JSON string literal for $1
-  local s=${1//\\/\\\\}
-  s=${s//\"/\\\"}; s=${s//$'\n'/ }; s=${s//$'\t'/ }; s=${s//$'\r'/}
-  printf '"%s"' "$s"
+  local js_out; json_v js_out "$1"; printf '%s' "$js_out"
+}
+json_v() { # $1 variable name  $2 text: the JSON string literal into the variable (no subshell)
+  local _jv=${2//\\/\\\\}
+  _jv=${_jv//\"/\\\"}; _jv=${_jv//$'\n'/ }; _jv=${_jv//$'\t'/ }; _jv=${_jv//$'\r'/}
+  printf -v "$1" '"%s"' "$_jv"
 }
 # The replacements are quoted: since bash 5.2 (patsub_replacement) an unquoted "&" in the replacement
 # stands for the matched text, so "<" became "<lt;" (invalid info.xml that snapper then could not read)
 # and "&amp;" was never turned back into "&".
 xml_esc()   { local s=${1//&/'&amp;'}; s=${s//</'&lt;'}; s=${s//>/'&gt;'}; printf '%s' "$s"; }
-xml_unesc() { local s=${1//'&lt;'/<}; s=${s//'&gt;'/>}; s=${s//'&quot;'/\"}; s=${s//'&apos;'/\'}; s=${s//'&amp;'/'&'}; printf '%s' "$s"; }
-xml_get()   { sed -n "s:.*<$2>\(.*\)</$2>.*:\1:p" "$1" 2>/dev/null | head -n1; }
+xml_unesc() { local s=${1//'&lt;'/<}; s=${s//'&gt;'/>}; s=${s//'&quot;'/\"}; s=${s//'&apos;'/\'}; s=${s//'&amp;'/'&'}; REPLY=$s; }   # -> REPLY
+# info.xml read once into SI, tags taken out with bash only: "list" ran sed + head per tag, grep, and
+# a subshell per value, about 30 processes per snapshot (the Settings recovery page lists them all)
+si_read() { SI=""; { IFS= read -r -d '' SI < "$1"; } 2>/dev/null; return 0; }
+si_tag()  { local re="<$1>([^<]*)</$1>"; REPLY=""; [[ $SI =~ $re ]] && REPLY=${BASH_REMATCH[1]}; return 0; }   # -> REPLY
 
 # ------------------------------------------------------------------ locating the file system
 cmdline_subvol() { # subvolume named on the kernel command line (rootflags=subvol=...), without a leading /
   local w v
-  for w in $(cat /proc/cmdline 2>/dev/null); do
+  local -a words=()
+  { read -r -a words < /proc/cmdline; } 2>/dev/null     # builtins only (was cat, tr, sed, head)
+  for w in "${words[@]}"; do
     case "$w" in rootflags=*)
-      v=$(printf '%s' "${w#rootflags=}" | tr ',' '\n' | sed -n 's/^subvol=//p' | head -n1); printf '%s' "${v#/}"; return ;;
+      v=",${w#rootflags=},"
+      [[ $v == *,subvol=* ]] || return 0
+      v=${v#*,subvol=}; v=${v%%,*}; printf '%s' "${v#/}"; return ;;
     esac
   done
 }
@@ -96,7 +140,7 @@ sys_btrfs_dev() { # block device of the btrfs that holds the running system
 }
 close_top() { (( TOP_OWNED )) && { umount "$TOP" 2>/dev/null; rmdir "$TOP" 2>/dev/null; TOP_OWNED=0; }; return 0; }
 open_top() {
-  [[ -n $TOP ]] && { [[ -d $TOP ]] || die "$TOP: 디렉터리가 없습니다"; return 0; }
+  [[ -n $TOP ]] && { [[ -d $TOP ]] || { lt "$TOP: 디렉터리가 없습니다" "$TOP: no such directory"; die "$LT"; }; return 0; }
   local dev; dev=$(sys_btrfs_dev) || return 1
   TOP=$RUN/top.$$
   mkdir -p "$TOP" && mount -o subvolid=5,noatime "$dev" "$TOP" 2>/dev/null || { rmdir "$TOP" 2>/dev/null; TOP=""; return 1; }
@@ -130,17 +174,17 @@ del_subvol() { # delete a subvolume and everything nested in it
 }
 
 # ------------------------------------------------------------------ snapshots (snapper layout)
-snap_nums() { local d; for d in "$TOP/$SNAPS"/[0-9]*; do [[ -f $d/info.xml && -d $d/snapshot ]] && basename "$d"; done 2>/dev/null | sort -n; }
-snap_kind() { # $1 type $2 cleanup $3 description
+snap_nums() { local d; for d in "$TOP/$SNAPS"/[0-9]*; do [[ -f $d/info.xml && -d $d/snapshot ]] && printf '%s\n' "${d##*/}"; done 2>/dev/null | sort -n; }
+snap_kind() { # $1 type $2 cleanup $3 description -> REPLY
   case "$3" in
-    "되돌리기 전 상태"*) echo rollback ;; "초기화 전 상태"*) echo reset ;;
-    *) case "$1:$2" in pre:*) echo pacman-pre ;; post:*) echo pacman-post ;; *:timeline) echo timeline ;; *) echo manual ;; esac ;;
+    "되돌리기 전 상태"*|"Before rollback"*) REPLY=rollback ;; "초기화 전 상태"*|"Before reset"*) REPLY=reset ;;
+    *) case "$1:$2" in pre:*) REPLY=pacman-pre ;; post:*) REPLY=pacman-post ;; *:timeline) REPLY=timeline ;; *) REPLY=manual ;; esac ;;
   esac
 }
 snap_create() { # $1 description  $2 cleanup algorithm ("" = keep until deleted)  $3 important (yes|"")  -> prints the number
   local desc=$1 cleanup=${2:-} imp=${3:-} n d
-  is_subvol "$TOP/$SYS" || { warn "시스템 하위 볼륨($SYS)이 없습니다"; return 1; }
-  is_subvol "$TOP/$SNAPS" || { warn "스냅샷 저장소($SNAPS)가 없습니다. 먼저 '$PROG setup'을 실행하세요."; return 1; }
+  is_subvol "$TOP/$SYS" || { lt "시스템 하위 볼륨($SYS)이 없습니다" "There is no system subvolume ($SYS)"; warn "$LT"; return 1; }
+  is_subvol "$TOP/$SNAPS" || { lt "스냅샷 저장소($SNAPS)가 없습니다. 먼저 '$PROG setup'을 실행하세요." "There is no snapshot store ($SNAPS). Run '$PROG setup' first."; warn "$LT"; return 1; }
   n=$(snap_nums | tail -n1); n=$(( ${n:-0} + 1 ))
   while ! mkdir "$TOP/$SNAPS/$n" 2>/dev/null; do n=$((n + 1)); (( n > 999999 )) && return 1; done
   d=$TOP/$SNAPS/$n
@@ -156,45 +200,51 @@ snap_create() { # $1 description  $2 cleanup algorithm ("" = keep until deleted)
     # 120 s (commit=120), so a power cut soon after left empty info.xml files, and snapper (cleanup,
     # the boot menu) then ignored those snapshots for good (docs/bughunt/area-d.md D-14).
     btrfs subvolume delete "$d/snapshot" >/dev/null 2>&1; rm -rf --one-file-system "$d"
-    warn "스냅샷 정보를 저장하지 못했습니다 (디스크 공간이 부족한지 확인하세요)"; return 1
+    lt "스냅샷 정보를 저장하지 못했습니다 (디스크 공간이 부족한지 확인하세요)" "Could not save the snapshot information (check whether the disk is full)"; warn "$LT"; return 1
   }
   printf '%s\n' "$n"
 }
 snap_delete() {
   local n=$1 d=$TOP/$SNAPS/$1
-  [[ $n =~ ^[0-9]+$ && -d $d ]] || { warn "스냅샷 $n: 없습니다"; return 1; }
-  [[ $(booted_snapshot) == "$n" ]] && { warn "스냅샷 $n: 지금 이 스냅샷으로 부팅되어 있어 삭제할 수 없습니다"; return 1; }
-  in_use "$SNAPS/$n/snapshot" && { warn "스냅샷 $n: 사용 중입니다"; return 1; }
+  [[ $n =~ ^[0-9]+$ && -d $d ]] || { lt "스냅샷 $n: 없습니다" "Snapshot $n: does not exist"; warn "$LT"; return 1; }
+  [[ $(booted_snapshot) == "$n" ]] && { lt "스냅샷 $n: 지금 이 스냅샷으로 부팅되어 있어 삭제할 수 없습니다" "Snapshot $n: the system is booted from it, so it cannot be deleted"; warn "$LT"; return 1; }
+  in_use "$SNAPS/$n/snapshot" && { lt "스냅샷 $n: 사용 중입니다" "Snapshot $n: in use"; warn "$LT"; return 1; }
   [[ -d $d/snapshot ]] && { del_subvol "$d/snapshot" || return 1; }
   rm -rf "$d"
 }
 
 cmd_list() {
   open_top || { (( JSON )) && echo '[]'; return 0; }
-  local n f first=1 date epoch type pre cleanup desc imp kind booted
+  local n first=1 date epoch type pre cleanup desc imp kind booted SI REPLY jd jt jc jk jx isb
   booted=$(booted_snapshot)
   (( JSON )) && printf '['
-  (( JSON || TSV )) || printf '%-5s %-17s %-12s %s\n' "번호" "날짜" "종류" "설명"
+  if [[ $DELAY_KO == 1 ]]; then (( JSON || TSV )) || printf '%-5s %-17s %-12s %s\n' "번호" "날짜" "종류" "설명"
+  else (( JSON || TSV )) || printf '%-5s %-17s %-12s %s\n' "No." "Date" "Type" "Description"; fi
   while read -r n; do
     [[ -n $n ]] || continue
-    f=$TOP/$SNAPS/$n/info.xml
-    date=$(xml_get "$f" date); type=$(xml_get "$f" type); pre=$(xml_get "$f" pre_num); cleanup=$(xml_get "$f" cleanup)
-    desc=$(xml_unesc "$(xml_get "$f" description)")
-    imp=no; grep -q '<key>important</key>' "$f" 2>/dev/null && grep -q '<value>yes</value>' "$f" && imp=yes
-    epoch=$(date -u -d "$date" +%s 2>/dev/null || echo 0)
-    date=$(date -d "@$epoch" '+%Y-%m-%d %H:%M' 2>/dev/null)
-    kind=$(snap_kind "$type" "$cleanup" "$desc")
+    si_read "$TOP/$SNAPS/$n/info.xml"
+    si_tag date; date=$REPLY; si_tag type; type=$REPLY; si_tag pre_num; pre=$REPLY; si_tag cleanup; cleanup=$REPLY
+    si_tag description; xml_unesc "$REPLY"; desc=${REPLY//$'\n'/ }
+    imp=no; [[ $SI == *'<key>important</key>'* && $SI == *'<value>yes</value>'* ]] && imp=yes
+    epoch=$(date -u -d "$date" +%s 2>/dev/null) || epoch=0
+    [[ $epoch =~ ^-?[0-9]+$ ]] || epoch=0
+    printf -v date '%(%Y-%m-%d %H:%M)T' "$epoch"     # local time, as "date -d @epoch" printed it
+    snap_kind "$type" "$cleanup" "$desc"; kind=$REPLY
     if (( JSON )); then
       (( first )) || printf ','
       first=0
+      json_v jd "$date"; json_v jt "$type"; json_v jc "$cleanup"; json_v jk "$kind"; json_v jx "$desc"
+      if [[ $imp == yes ]]; then imp=true; else imp=false; fi
+      if [[ $booted == "$n" ]]; then isb=true; else isb=false; fi
       printf '{"num":%s,"date":%s,"epoch":%s,"type":%s,"pre":%s,"cleanup":%s,"kind":%s,"important":%s,"booted":%s,"desc":%s}' \
-        "$n" "$(json_str "$date")" "$epoch" "$(json_str "$type")" "${pre:-0}" "$(json_str "$cleanup")" "$(json_str "$kind")" \
-        "$([[ $imp == yes ]] && echo true || echo false)" "$([[ $booted == "$n" ]] && echo true || echo false)" "$(json_str "$desc")"
+        "$n" "$jd" "$epoch" "$jt" "${pre:-0}" "$jc" "$jk" "$imp" "$isb" "$jx"
     else
-      case "$kind" in pacman-pre) kind="설치 전" ;; pacman-post) kind="설치 후" ;; timeline) kind="자동" ;;
-        rollback) kind="되돌리기 전" ;; reset) kind="초기화 전" ;; *) kind="수동" ;; esac
+      case "$kind" in pacman-pre) lt "설치 전" "Pre-install" ;; pacman-post) lt "설치 후" "Post-install" ;; timeline) lt "자동" "Automatic" ;;
+        rollback) lt "되돌리기 전" "Pre-rollback" ;; reset) lt "초기화 전" "Pre-reset" ;; *) lt "수동" "Manual" ;; esac
+      kind=$LT
       if (( TSV )); then printf '%s\t%s\t%s\t%s\n' "$n" "$date" "$kind" "$desc"; continue; fi
-      printf '%-5s %-17s %-12s %s%s\n' "$n" "$date" "$kind" "$desc" "$([[ $booted == "$n" ]] && echo '  [지금 부팅됨]')"
+      lt '  [지금 부팅됨]' '  [booted now]'
+      printf '%-5s %-17s %-12s %s%s\n' "$n" "$date" "$kind" "$desc" "$([[ $booted == "$n" ]] && echo "$LT")"
     fi
   done < <(snap_nums)
   (( JSON )) && printf ']\n'
@@ -218,6 +268,13 @@ cmd_status() {
   if (( JSON )); then
     printf '{"supported":%s,"enabled":%s,"count":%s,"factory":%s,"factoryDate":%s,"bootedSnapshot":%s,"pendingReboot":%s}\n' \
       "$sup" "$en" "$count" "$fac" "$(json_str "$facdate")" "${booted:-0}" "$pending"
+  elif [[ $DELAY_KO != 1 ]]; then
+    [[ $sup == true ]] || { echo "This system is not a btrfs (@ subvolume) installation, so snapshots cannot be used."; return 3; }
+    echo "Snapshots: $([[ $en == true ]] && echo on || echo "off (turn on with 'sudo $PROG setup')")"
+    echo "Number of snapshots: $count"
+    echo "Reset copy (@factory): $([[ $fac == true ]] && echo "present ($facdate)" || echo none)"
+    [[ -n $booted ]] && echo "The system is booted from snapshot $booted (changes are lost on restart)."
+    [[ $pending == true ]] && echo "A rollback is scheduled. It is applied when you restart."
   else
     [[ $sup == true ]] || { echo "이 시스템은 btrfs(@ 하위 볼륨) 설치가 아니어서 스냅샷을 쓸 수 없습니다."; return 3; }
     echo "스냅샷 기능: $([[ $en == true ]] && echo 켜짐 || echo "꺼짐 ('sudo $PROG setup'으로 켭니다)")"
@@ -237,21 +294,21 @@ cmd_create() {
       -d|--description) desc=${2:-}; shift ;;
       -c|--cleanup) cleanup=${2:-}; shift ;;
       --important) imp=yes ;;
-      *) die 2 "알 수 없는 옵션: $1" ;;
+      *) bad_opt "$1" ;;
     esac; shift
   done
-  [[ -n $desc ]] || desc="수동 스냅샷"
-  open_top || die 3 "btrfs 시스템을 찾지 못했습니다"
-  local n; n=$(snap_create "$desc" "$cleanup" "$imp") || die "스냅샷을 만들지 못했습니다"
-  if (( JSON )); then printf '{"ok":true,"num":%s}\n' "$n"; else say "스냅샷 $n을(를) 만들었습니다: $desc"; fi
+  [[ -n $desc ]] || { lt "수동 스냅샷" "Manual snapshot"; desc=$LT; }
+  open_top || no_btrfs
+  local n; n=$(snap_create "$desc" "$cleanup" "$imp") || { lt "스냅샷을 만들지 못했습니다" "Could not create the snapshot"; die "$LT"; }
+  if (( JSON )); then printf '{"ok":true,"num":%s}\n' "$n"; else lt "스냅샷 $n을(를) 만들었습니다: $desc" "Created snapshot $n: $desc"; say "$LT"; fi
 }
 
 cmd_delete() {
   need_root
-  (( $# )) || die 2 "삭제할 스냅샷 번호를 지정하세요"
-  open_top || die 3 "btrfs 시스템을 찾지 못했습니다"
+  (( $# )) || { lt "삭제할 스냅샷 번호를 지정하세요" "Specify the number of the snapshot to delete"; die 2 "$LT"; }
+  open_top || no_btrfs
   local n rc=0
-  for n in "$@"; do snap_delete "$n" && say "스냅샷 $n을(를) 삭제했습니다" || rc=1; done
+  for n in "$@"; do snap_delete "$n" && { lt "스냅샷 $n을(를) 삭제했습니다" "Deleted snapshot $n"; say "$LT"; } || rc=1; done
   return $rc
 }
 
@@ -273,18 +330,18 @@ move_nested() { # $1 old (abs)  $2 new (abs)
 swap_in() { # $1 = keep nested subvolumes (1|0)
   local ts old; ts=$(date +%Y%m%d-%H%M%S); old=$TOP/@old-$ts
   if [[ -e $TOP/$SYS ]]; then
-    mv "$TOP/$SYS" "$old" || { warn "$SYS 이름을 바꾸지 못했습니다"; return 1; }
+    mv "$TOP/$SYS" "$old" || { lt "$SYS 이름을 바꾸지 못했습니다" "Could not rename $SYS"; warn "$LT"; return 1; }
   fi
   if ! mv "$TOP/@.new" "$TOP/$SYS"; then
     [[ -e $old ]] && mv "$old" "$TOP/$SYS"
-    warn "새 시스템을 제자리에 놓지 못했습니다"; return 1
+    lt "새 시스템을 제자리에 놓지 못했습니다" "Could not put the new system in place"; warn "$LT"; return 1
   fi
   [[ -e $old ]] || return 0
   [[ ${1:-1} == 1 ]] && move_nested "$old" "$TOP/$SYS"
   if in_use "@old-$ts"; then
     PENDING=1          # the running system: delay-snapshot daily / post-boot removes it after the restart
   else
-    del_subvol "$old" || warn "이전 시스템($old)을 지우지 못했습니다. 다음 정리 때 다시 시도합니다."
+    del_subvol "$old" || { lt "이전 시스템($old)을 지우지 못했습니다. 다음 정리 때 다시 시도합니다." "Could not delete the previous system ($old). It is retried at the next cleanup."; warn "$LT"; }
   fi
   return 0
 }
@@ -294,44 +351,46 @@ cmd_rollback() {
   need_root
   local n="" backup=1
   while (( $# )); do
-    case "$1" in --no-backup) backup=0 ;; -*) die 2 "알 수 없는 옵션: $1" ;; *) n=$1 ;; esac; shift
+    case "$1" in --no-backup) backup=0 ;; -*) bad_opt "$1" ;; *) n=$1 ;; esac; shift
   done
-  [[ $n =~ ^[0-9]+$ ]] || die 2 "되돌릴 스냅샷 번호를 지정하세요 ('$PROG list'로 확인)"
-  open_top || die 3 "btrfs 시스템을 찾지 못했습니다"
+  [[ $n =~ ^[0-9]+$ ]] || { lt "되돌릴 스냅샷 번호를 지정하세요 ('$PROG list'로 확인)" "Specify the number of the snapshot to go back to (see '$PROG list')"; die 2 "$LT"; }
+  open_top || no_btrfs
   local src=$TOP/$SNAPS/$n/snapshot b
-  is_subvol "$src" || die "스냅샷 $n: 없습니다"
-  [[ -x $src/usr/bin/bash || -L $src/usr/bin/bash || -e $src/usr/lib/os-release ]] || die "스냅샷 $n: 시스템 스냅샷이 아닙니다"
+  is_subvol "$src" || { lt "스냅샷 $n: 없습니다" "Snapshot $n: does not exist"; die "$LT"; }
+  [[ -x $src/usr/bin/bash || -L $src/usr/bin/bash || -e $src/usr/lib/os-release ]] || { lt "스냅샷 $n: 시스템 스냅샷이 아닙니다" "Snapshot $n: not a system snapshot"; die "$LT"; }
   for b in "$TOP"/@old-*; do
-    [[ -d $b ]] && in_use "${b#"$TOP"/}" && die 4 "이미 되돌리기가 예약되어 있습니다. 먼저 다시 시작하세요."
+    [[ -d $b ]] && in_use "${b#"$TOP"/}" && { lt "이미 되돌리기가 예약되어 있습니다. 먼저 다시 시작하세요." "A rollback is already scheduled. Restart first."; die 4 "$LT"; }
   done
   del_subvol "$TOP/@.new"
   if (( backup )) && is_subvol "$TOP/$SYS"; then
-    b=$(snap_create "되돌리기 전 상태 (스냅샷 $n(으)로 되돌림)" number yes) && say "지금 상태를 스냅샷 $b(으)로 남겼습니다"
+    # the description is stored (snapper, boot menu): in the system's language; snap_kind knows both prefixes
+    lt "되돌리기 전 상태 (스냅샷 $n(으)로 되돌림)" "Before rollback (rolled back to snapshot $n)"
+    b=$(snap_create "$LT" number yes) && { lt "지금 상태를 스냅샷 $b(으)로 남겼습니다" "Saved the current state as snapshot $b"; say "$LT"; }
   fi
-  btrfs subvolume snapshot "$src" "$TOP/@.new" >/dev/null || die "스냅샷 $n에서 새 시스템을 만들지 못했습니다"
+  btrfs subvolume snapshot "$src" "$TOP/@.new" >/dev/null || { lt "스냅샷 $n에서 새 시스템을 만들지 못했습니다" "Could not create a new system from snapshot $n"; die "$LT"; }
   mkdir -p "$TOP/@.new/var/lib/delay" && printf 'rollback %s %s\n' "$n" "$(date '+%F %T')" > "$TOP/@.new/var/lib/delay/snapshot-restored"
-  swap_in 1 || { del_subvol "$TOP/@.new"; die "되돌리지 못했습니다. 시스템은 바뀌지 않았습니다."; }
+  swap_in 1 || { del_subvol "$TOP/@.new"; lt "되돌리지 못했습니다. 시스템은 바뀌지 않았습니다." "Could not roll back. The system was not changed."; die "$LT"; }
   sync
   if (( JSON )); then printf '{"ok":true,"num":%s,"reboot":%s}\n' "$n" "$( (( PENDING )) && echo true || echo false)"
-  elif (( PENDING )); then say "스냅샷 $n(으)로 되돌렸습니다. 다시 시작하면 적용됩니다."
-  else say "스냅샷 $n(으)로 되돌렸습니다."; fi
+  elif (( PENDING )); then lt "스냅샷 $n(으)로 되돌렸습니다. 다시 시작하면 적용됩니다." "Rolled back to snapshot $n. It is applied when you restart."; say "$LT"
+  else lt "스냅샷 $n(으)로 되돌렸습니다." "Rolled back to snapshot $n."; say "$LT"; fi
 }
 
 cmd_factory() {
   need_root
   local refresh=0 src=""
   while (( $# )); do
-    case "$1" in --refresh) refresh=1 ;; --from) src=${2:-}; shift ;; *) die 2 "알 수 없는 옵션: $1" ;; esac; shift
+    case "$1" in --refresh) refresh=1 ;; --from) src=${2:-}; shift ;; *) bad_opt "$1" ;; esac; shift
   done
-  open_top || die 3 "btrfs 시스템을 찾지 못했습니다"
-  is_subvol "$TOP/$SYS" || die "시스템 하위 볼륨($SYS)이 없습니다"
+  open_top || no_btrfs
+  is_subvol "$TOP/$SYS" || { lt "시스템 하위 볼륨($SYS)이 없습니다" "There is no system subvolume ($SYS)"; die "$LT"; }
   if is_subvol "$TOP/$FACTORY"; then
-    (( refresh )) || { say "초기화용 사본이 이미 있습니다 (--refresh로 다시 만듭니다)"; return 0; }
-    del_subvol "$TOP/$FACTORY" || die "이전 초기화용 사본을 지우지 못했습니다"
+    (( refresh )) || { lt "초기화용 사본이 이미 있습니다 (--refresh로 다시 만듭니다)" "The reset copy already exists (--refresh recreates it)"; say "$LT"; return 0; }
+    del_subvol "$TOP/$FACTORY" || { lt "이전 초기화용 사본을 지우지 못했습니다" "Could not delete the previous reset copy"; die "$LT"; }
   fi
-  btrfs subvolume snapshot -r "$TOP/$SYS" "$TOP/$FACTORY" >/dev/null || die "초기화용 사본을 만들지 못했습니다"
+  btrfs subvolume snapshot -r "$TOP/$SYS" "$TOP/$FACTORY" >/dev/null || { lt "초기화용 사본을 만들지 못했습니다" "Could not create the reset copy"; die "$LT"; }
   sync
-  say "초기화용 사본(@factory)을 만들었습니다"
+  lt "초기화용 사본(@factory)을 만들었습니다" "Created the reset copy (@factory)"; say "$LT"
 }
 
 # ------------------------------------------------------------------ reset ("이 PC 초기화")
@@ -342,12 +401,12 @@ carry_ok() { # the account files of the old system look usable
 cmd_reset() {
   need_root
   local mode=${1:-}
-  [[ $mode == keep || $mode == wipe ]] || die 2 "사용법: $PROG reset keep|wipe --top <디렉터리>"
-  [[ -n ${TOP_ARG:-} ]] || die 2 "초기화는 복구 환경에서만 할 수 있습니다 (--top 필요). 설정 > 시스템 > 복구에서 시작하세요."
+  [[ $mode == keep || $mode == wipe ]] || { lt "사용법: $PROG reset keep|wipe --top <디렉터리>" "Usage: $PROG reset keep|wipe --top <directory>"; die 2 "$LT"; }
+  [[ -n ${TOP_ARG:-} ]] || { lt "초기화는 복구 환경에서만 할 수 있습니다 (--top 필요). 설정 > 시스템 > 복구에서 시작하세요." "A reset can only be done in the recovery environment (needs --top). Start it from Settings > System > Recovery."; die 2 "$LT"; }
   open_top
-  is_subvol "$TOP/$FACTORY" || die 5 "초기화용 사본(@factory)이 없습니다. DelayOS 설치 USB로 다시 설치해야 합니다."
-  in_use "$SYS" && die 4 "시스템이 사용 중입니다. 복구 환경에서 실행하세요."
-  local stash; stash=$(mktemp -d /tmp/delay-reset.XXXXXX) || die "임시 폴더를 만들지 못했습니다"
+  is_subvol "$TOP/$FACTORY" || { lt "초기화용 사본(@factory)이 없습니다. DelayOS 설치 USB로 다시 설치해야 합니다." "There is no reset copy (@factory). DelayOS must be reinstalled from the installation USB."; die 5 "$LT"; }
+  in_use "$SYS" && { lt "시스템이 사용 중입니다. 복구 환경에서 실행하세요." "The system is in use. Run this in the recovery environment."; die 4 "$LT"; }
+  local stash; stash=$(mktemp -d /tmp/delay-reset.XXXXXX) || { lt "임시 폴더를 만들지 못했습니다" "Could not create a temporary folder"; die "$LT"; }
   local old=$TOP/$SYS f n e
   del_subvol "$TOP/@.new"
   # 1. what survives from the old system
@@ -366,7 +425,8 @@ cmd_reset() {
   fi
   # 2. undo point (keep) or remove every trace (wipe)
   if [[ $mode == keep ]]; then
-    is_subvol "$old" && is_subvol "$TOP/$SNAPS" && { n=$(snap_create "초기화 전 상태" number yes) && say "지금 상태를 스냅샷 $n(으)로 남겼습니다"; }
+    lt "초기화 전 상태" "Before reset"
+    is_subvol "$old" && is_subvol "$TOP/$SNAPS" && { n=$(snap_create "$LT" number yes) && { lt "지금 상태를 스냅샷 $n(으)로 남겼습니다" "Saved the current state as snapshot $n"; say "$LT"; }; }
   else
     if is_subvol "$TOP/$SNAPS"; then
       while read -r n; do [[ -n $n ]] && snap_delete "$n"; done < <(snap_nums)
@@ -374,16 +434,16 @@ cmd_reset() {
     for e in "${DATA_SUBVOLS[@]}"; do
       f=${e%%:*}
       is_subvol "$TOP/$f" || continue
-      say "$f 지우는 중…"
-      del_subvol "$TOP/$f" || die "$f을(를) 지우지 못했습니다"
-      btrfs subvolume create "$TOP/$f" >/dev/null || die "$f을(를) 다시 만들지 못했습니다"
+      lt "$f 지우는 중…" "Erasing $f…"; say "$LT"
+      del_subvol "$TOP/$f" || { lt "$f을(를) 지우지 못했습니다" "Could not erase $f"; die "$LT"; }
+      btrfs subvolume create "$TOP/$f" >/dev/null || { lt "$f을(를) 다시 만들지 못했습니다" "Could not recreate $f"; die "$LT"; }
     done
   fi
   # 3. fresh system from the factory copy
-  say "새 시스템을 만드는 중…"
-  btrfs subvolume snapshot "$TOP/$FACTORY" "$TOP/@.new" >/dev/null || die "초기화용 사본에서 새 시스템을 만들지 못했습니다"
+  lt "새 시스템을 만드는 중…" "Creating the new system…"; say "$LT"
+  btrfs subvolume snapshot "$TOP/$FACTORY" "$TOP/@.new" >/dev/null || { lt "초기화용 사본에서 새 시스템을 만들지 못했습니다" "Could not create the new system from the reset copy"; die "$LT"; }
   # entry by entry: "cp -a stash/. target/" would also put the mode of the (private) stash folder on /
-  ( shopt -s dotglob nullglob; for f in "$stash"/*; do cp -a "$f" "$TOP/@.new/" || exit 1; done ) || warn "일부 설정을 옮기지 못했습니다"
+  ( shopt -s dotglob nullglob; for f in "$stash"/*; do cp -a "$f" "$TOP/@.new/" || exit 1; done ) || { lt "일부 설정을 옮기지 못했습니다" "Some settings could not be carried over"; warn "$LT"; }
   chmod 755 "$TOP/@.new"
   rm -rf "$stash"
   rm -f "$TOP/@.new/var/lib/delay/firstboot.done"
@@ -394,9 +454,10 @@ cmd_reset() {
     # the factory copy holds the Wi-Fi the installer was connected to (Calamares networkcfg)
     find "$TOP/@.new/etc/NetworkManager/system-connections" -mindepth 1 -delete 2>/dev/null
   fi
-  swap_in 0 || { del_subvol "$TOP/@.new"; die "초기화하지 못했습니다. 시스템은 바뀌지 않았습니다."; }
+  swap_in 0 || { del_subvol "$TOP/@.new"; lt "초기화하지 못했습니다. 시스템은 바뀌지 않았습니다." "Could not reset. The system was not changed."; die "$LT"; }
   sync
-  say "시스템을 초기화했습니다 ($([[ $mode == keep ]] && echo '내 파일 유지' || echo '모두 제거'))."
+  if [[ $DELAY_KO == 1 ]]; then say "시스템을 초기화했습니다 ($([[ $mode == keep ]] && echo '내 파일 유지' || echo '모두 제거'))."
+  else say "The system has been reset ($([[ $mode == keep ]] && echo 'keep my files' || echo 'remove everything'))."; fi
 }
 
 # ------------------------------------------------------------------ setup
@@ -414,13 +475,13 @@ cmd_setup() {
   need_root
   local install_time=0
   [[ ${1:-} == --install-time ]] && install_time=1
-  supported || die 3 "이 시스템은 btrfs(@ 하위 볼륨) 설치가 아니어서 스냅샷을 쓸 수 없습니다."
-  command -v snapper >/dev/null || die 3 "snapper가 설치되어 있지 않습니다 (sudo pacman -S snapper snap-pac grub-btrfs inotify-tools)"
-  open_top || die 3 "btrfs 최상위를 마운트하지 못했습니다"
+  supported || { lt "이 시스템은 btrfs(@ 하위 볼륨) 설치가 아니어서 스냅샷을 쓸 수 없습니다." "This system is not a btrfs (@ subvolume) installation, so snapshots cannot be used."; die 3 "$LT"; }
+  command -v snapper >/dev/null || { lt "snapper가 설치되어 있지 않습니다 (sudo pacman -S snapper snap-pac grub-btrfs inotify-tools)" "snapper is not installed (sudo pacman -S snapper snap-pac grub-btrfs inotify-tools)"; die 3 "$LT"; }
+  open_top || { lt "btrfs 최상위를 마운트하지 못했습니다" "Could not mount the btrfs top level"; die 3 "$LT"; }
 
   # /.snapshots = @snapshots (outside @, so a rollback keeps every snapshot)
   if ! is_subvol "$TOP/$SNAPS"; then
-    btrfs subvolume create "$TOP/$SNAPS" >/dev/null || die "$SNAPS 하위 볼륨을 만들지 못했습니다"
+    btrfs subvolume create "$TOP/$SNAPS" >/dev/null || { lt "$SNAPS 하위 볼륨을 만들지 못했습니다" "Could not create the $SNAPS subvolume"; die "$LT"; }
   fi
   if ! findmnt -fno FSROOT /.snapshots 2>/dev/null | grep -qx "/$SNAPS"; then
     if is_subvol /.snapshots && ! mountpoint -q /.snapshots; then
@@ -430,9 +491,10 @@ cmd_setup() {
       btrfs subvolume delete /.snapshots >/dev/null 2>&1
     fi
     mkdir -p /.snapshots
-    fstab_add_subvol "$SNAPS" /.snapshots || warn "/etc/fstab에 /.snapshots 항목을 추가하지 못했습니다"
+    fstab_add_subvol "$SNAPS" /.snapshots || { lt "/etc/fstab에 /.snapshots 항목을 추가하지 못했습니다" "Could not add the /.snapshots entry to /etc/fstab"; warn "$LT"; }
+    lt "/.snapshots를 마운트하지 못했습니다" "Could not mount /.snapshots"
     mountpoint -q /.snapshots || mount /.snapshots 2>/dev/null || mount -o "subvol=/$SNAPS,noatime" "$(sys_btrfs_dev)" /.snapshots \
-      || die "/.snapshots를 마운트하지 못했습니다"
+      || die "$LT"
   fi
   chmod 750 /.snapshots 2>/dev/null
   # Docker data stays out of the snapshots (only when nothing is there yet; new installations get it from Calamares)
@@ -445,7 +507,7 @@ cmd_setup() {
   mkdir -p /etc/snapper/configs
   if [[ ! -f /etc/snapper/configs/root ]]; then
     cat > /etc/snapper/configs/root <<'EOF'
-# DelayOS: snapshots of the system (@). Written by delay-snapshot setup; see docs/recovery.md.
+# DelayOS: snapshots of the system (@). Written by delay-snapshot setup; see docs/ko/recovery.md.
 SUBVOLUME="/"
 FSTYPE="btrfs"
 QGROUP=""
@@ -492,7 +554,7 @@ EOF
     set_gb() { # key value(with quotes/parentheses)
       if grep -Eq "^#?$1=" "$gb"; then sed -i "s|^#\?$1=.*|$1=$2|" "$gb"; else printf '%s=%s\n' "$1" "$2" >> "$gb"; fi
     }
-    set_gb GRUB_BTRFS_SUBMENUNAME '"이전 상태로 부팅"'
+    lt '"이전 상태로 부팅"' '"Boot an earlier state"'; set_gb GRUB_BTRFS_SUBMENUNAME "$LT"
     set_gb GRUB_BTRFS_LIMIT '"12"'
     set_gb GRUB_BTRFS_SHOW_TOTAL_SNAPSHOTS_FOUND '"false"'
     # systemd-remount-fs would apply the btrfs options of the fstab root line to the overlay and fail
@@ -519,7 +581,7 @@ EOF
   if (( ! install_time )); then
     systemctl start snapper-cleanup.timer delay-snapshot-daily.timer >/dev/null 2>&1
     [[ -f /usr/lib/systemd/system/grub-btrfsd.service ]] && systemctl restart grub-btrfsd.service >/dev/null 2>&1
-    say "스냅샷 기능을 켰습니다. GRUB 하위 메뉴까지 적용하려면: sudo mkinitcpio -P && sudo grub-mkconfig -o /boot/grub/grub.cfg"
+    lt "스냅샷 기능을 켰습니다. GRUB 하위 메뉴까지 적용하려면: sudo mkinitcpio -P && sudo grub-mkconfig -o /boot/grub/grub.cfg" "Snapshots are on. To apply the GRUB submenu too: sudo mkinitcpio -P && sudo grub-mkconfig -o /boot/grub/grub.cfg"; say "$LT"
   fi
   return 0
 }
@@ -537,7 +599,8 @@ repair_meta() { # snapshots whose info.xml was lost by a power cut (empty or mis
   # (no cleanup, no boot-menu entry, invisible in "snapper list") and they kept their space for good.
   # They get a description again; a directory without a snapshot inside (cut between mkdir and the
   # snapshot) is removed.
-  local d when n=0
+  local d when n=0 lost
+  lt "정보를 잃은 스냅샷 (전원이 꺼져 다시 만듦)" "Snapshot that lost its information (recreated after a power cut)"; lost=$LT
   for d in "$TOP/$SNAPS"/[0-9]*; do
     [[ -d $d && ${d##*/} =~ ^[0-9]+$ ]] || continue
     if ! is_subvol "$d/snapshot"; then
@@ -548,10 +611,10 @@ repair_meta() { # snapshots whose info.xml was lost by a power cut (empty or mis
     when=$(btrfs subvolume show "$d/snapshot" 2>/dev/null | sed -n 's/^[[:space:]]*Creation time:[[:space:]]*//p' | head -n1)
     when=$(date -u -d "$when" '+%Y-%m-%d %H:%M:%S' 2>/dev/null) || when=$(date -u '+%Y-%m-%d %H:%M:%S')
     printf '<?xml version="1.0"?>\n<snapshot>\n  <type>single</type>\n  <num>%s</num>\n  <date>%s</date>\n  <description>%s</description>\n</snapshot>\n' \
-      "${d##*/}" "$when" "정보를 잃은 스냅샷 (전원이 꺼져 다시 만듦)" > "$d/info.xml.tmp" \
+      "${d##*/}" "$when" "$(xml_esc "$lost")" > "$d/info.xml.tmp" \
       && chmod 600 "$d/info.xml.tmp" && sync "$d/info.xml.tmp" && mv -f "$d/info.xml.tmp" "$d/info.xml" && n=$((n + 1))
   done
-  (( n )) && say "설명을 잃은 스냅샷 ${n}개의 정보를 다시 만들었습니다"
+  (( n )) && { lt "설명을 잃은 스냅샷 ${n}개의 정보를 다시 만들었습니다" "Recreated the information of ${n} snapshot(s) that had lost their description"; say "$LT"; }
   return 0
 }
 post_boot_needed() { # a look with builtins only (no process, no mount): is there anything to do after this start?
@@ -593,13 +656,15 @@ cmd_daily() {
   cleanup_old
   is_subvol "$TOP/$SNAPS" || return 0
   # one per calendar day
-  local today n f
+  local today n SI REPLY
   today=$(date -u +%Y-%m-%d)
   while read -r n; do
-    f=$TOP/$SNAPS/$n/info.xml
-    [[ $(xml_get "$f" cleanup) == timeline && $(xml_get "$f" date) == "$today"* ]] && return 0
+    si_read "$TOP/$SNAPS/$n/info.xml"
+    si_tag cleanup; [[ $REPLY == timeline ]] || continue
+    si_tag date; [[ $REPLY == "$today"* ]] && return 0
   done < <(snap_nums)
-  snap_create "자동 스냅샷 ($(date '+%m월 %d일'))" timeline "" >/dev/null
+  lt "자동 스냅샷 ($(date '+%m월 %d일'))" "Automatic snapshot ($(date '+%b %d'))"
+  snap_create "$LT" timeline "" >/dev/null
 }
 
 # ------------------------------------------------------------------ main

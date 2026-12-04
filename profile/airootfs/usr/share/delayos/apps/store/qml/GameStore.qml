@@ -11,7 +11,6 @@ Item {
     property bool loading: false
     property var after: ({})             // installer key -> { argv, name }: start once the dependency is installed
     property string busyId: ""           // game whose button was just pressed (short lock against double clicks)
-    readonly property bool winAvailable: !!cat && cat.win.available === true
 
     // A reload asked for while one runs is not dropped: that answer may have been read before the install
     // that asked for it ended (the button stayed "설치"). One more runs after the current one.
@@ -34,10 +33,10 @@ Item {
     }
     function jobKey(g) { var a = g && g.act ? g.act : {}; return a.kind === "dep" ? a.dep.id : a.kind === "flatpak" ? a.app.id : "" }
     function job(g) { var k = jobKey(g); return k ? store.jobs[k] : undefined }
-    function openSettings() { sys.detach(["delay-settings", "appsupport#winswitch"]) }
+    function openSettings() { sys.detach(["delay-settings", "appsupport#windows"]) }
     function open(g) {
         win.gameId = g.id
-        if (win.view !== "games") { win.view = "games"; search.text = "" }
+        if (win.view !== "games") win.go("games")       // (the search stays: the back arrow returns to the results)
     }
     function act(g) {
         var a = g.act || {}
@@ -51,7 +50,7 @@ Item {
             if (a.toast) toast.show(a.toast, "g:check")
         } else if (a.kind === "flatpak") {
             store.install(a.app)
-        } else if (a.kind === "winsetup" || a.kind === "manual") {
+        } else if (a.kind === "manual") {
             open(g)
         }
     }

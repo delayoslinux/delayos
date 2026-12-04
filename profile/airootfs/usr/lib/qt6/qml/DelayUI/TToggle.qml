@@ -3,13 +3,13 @@ import QtQuick.Templates as T
 import DelayUI
 
 // Toggle switch (§8.1): 40×20 track, 14 px knob. ON = accent track + white knob,
-// OFF = transparent track with 1 px #6A6D76 border and a text-2 knob.
+// OFF = transparent track with 1 px #A0A0A7 border and a text-2 knob.
 // A 12 px "켬"/"끔" label sits to the left (showState: false hides it; `text` overrides it).
 T.Switch {
     id: c
     property bool showState: true
-    property string onText: "켬"
-    property string offText: "끔"
+    property string onText: Tr.t("켬")
+    property string offText: Tr.t("끔")
 
     implicitWidth: (showState ? label.implicitWidth + 10 : 0) + 40
     implicitHeight: 24

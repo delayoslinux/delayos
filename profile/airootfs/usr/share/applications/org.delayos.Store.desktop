@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=DelayOS Store
-Name[ko]=DelayOS Store
+Name=Delay Store
+Name[ko]=딜레이스토어
 GenericName=App Store
 GenericName[ko]=앱 스토어
 Comment=Find, install and update apps from Flathub and the official repositories
@@ -12,7 +12,8 @@ Terminal=false
 StartupNotify=true
 StartupWMClass=org.delayos.Store
 Categories=System;PackageManager;Qt;
-Keywords=store;apps;install;flathub;software;스토어;앱;설치;
+Keywords=store;apps;install;flathub;software;
+Keywords[ko]=store;apps;install;flathub;software;스토어;앱;설치;
 MimeType=x-scheme-handler/appstream;
 Actions=Installed;
 

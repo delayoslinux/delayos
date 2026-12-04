@@ -35,7 +35,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         anchors.right: track.left
         anchors.rightMargin: 10
-        text: root.on ? "켬" : "끔"
+        text: root.on ? qsTr("켬") : qsTr("끔")
         font.pixelSize: 12
     }
     Rectangle {

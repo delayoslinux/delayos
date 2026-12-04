@@ -176,26 +176,26 @@ Rectangle {
             TIconButton {
                 box: 28; iconSize: 14
                 iconName: root.replaceMode ? "chevron-up" : "chevron-down"
-                tip: root.replaceMode ? "바꾸기 숨기기" : "바꾸기 표시"
+                tip: root.replaceMode ? qsTr("바꾸기 숨기기") : qsTr("바꾸기 표시")
                 onClicked: root.replaceMode = !root.replaceMode
             }
             TField {
                 id: findField
                 width: 186; height: 30
                 underline: true
-                placeholderText: "찾기"
+                placeholderText: qsTr("찾기")
                 onTextChanged: root.recompute(true)
                 Keys.onReturnPressed: (e) => (e.modifiers & Qt.ShiftModifier) ? root.prev() : root.next()
                 Keys.onEscapePressed: root.close()
             }
-            TIconButton { box: 28; iconSize: 14; iconName: "arrow-up"; tip: "이전 찾기 (Shift+F3)"; enabled: root.hasMatch; onClicked: root.prev() }
-            TIconButton { box: 28; iconSize: 14; iconName: "arrow-down"; tip: "다음 찾기 (F3)"; enabled: root.hasMatch; onClicked: root.next() }
+            TIconButton { box: 28; iconSize: 14; iconName: "arrow-up"; tip: qsTr("이전 찾기 (Shift+F3)"); enabled: root.hasMatch; onClicked: root.prev() }
+            TIconButton { box: 28; iconSize: 14; iconName: "arrow-down"; tip: qsTr("다음 찾기 (F3)"); enabled: root.hasMatch; onClicked: root.next() }
             TIconButton {
-                box: 28; iconSize: 14; iconName: "sliders"; tip: "찾기 옵션"
+                box: 28; iconSize: 14; iconName: "sliders"; tip: qsTr("찾기 옵션")
                 checked: root.matchCase || root.useRegex
                 onClicked: opts.popup(this, 0, height + 4)
             }
-            TIconButton { box: 28; iconSize: 14; iconName: "x"; tip: "닫기 (Esc)"; onClicked: root.close() }
+            TIconButton { box: 28; iconSize: 14; iconName: "x"; tip: qsTr("닫기 (Esc)"); onClicked: root.close() }
         }
         Row {
             visible: root.replaceMode
@@ -204,12 +204,12 @@ Rectangle {
             TField {
                 id: replaceField
                 width: 160; height: 30
-                placeholderText: "바꾸기"
+                placeholderText: qsTr("찾기|바꾸기").split("|")[1]
                 Keys.onReturnPressed: root.replaceOne()
                 Keys.onEscapePressed: root.close()
             }
-            TButton { variant: "ghost"; text: "바꾸기"; implicitHeight: 30; enabled: root.hasMatch; onClicked: root.replaceOne() }
-            TButton { variant: "ghost"; text: "모두 바꾸기"; implicitHeight: 30; enabled: root.hasMatch; onClicked: root.replaceAll() }
+            TButton { variant: "ghost"; text: qsTr("찾기|바꾸기").split("|")[1]; implicitHeight: 30; enabled: root.hasMatch; onClicked: root.replaceOne() }
+            TButton { variant: "ghost"; text: qsTr("모두 바꾸기"); implicitHeight: 30; enabled: root.hasMatch; onClicked: root.replaceAll() }
         }
     }
 
@@ -218,8 +218,8 @@ Rectangle {
         anchors.right: parent.right
         anchors.rightMargin: 8 + 28 * 4 + 16 + 6
         y: 8 + 7
-        text: root.big ? (root.bigCount ? (root.bigIndex > 0 ? root.bigIndex + "/" + root.bigCount : root.bigCount + "개") : "결과 없음")
-                      : root.matches.length ? (root.current + 1) + "/" + root.matches.length : "결과 없음"
+        text: root.big ? (root.bigCount ? (root.bigIndex > 0 ? root.bigIndex + "/" + root.bigCount : qsTr("%1개").arg(root.bigCount)) : qsTr("결과 없음"))
+                      : root.matches.length ? (root.current + 1) + "/" + root.matches.length : qsTr("결과 없음")
         font.family: Theme.font
         font.pixelSize: 11
         color: Theme.text3
@@ -228,7 +228,7 @@ Rectangle {
     TMenu {
         id: opts
         minWidth: 180
-        TMenuItem { text: "대/소문자 구분"; checkable: true; checked: root.matchCase; onTriggered: { root.matchCase = checked; root.recompute(true) } }
-        TMenuItem { text: "정규식 사용"; checkable: true; checked: root.useRegex; onTriggered: { root.useRegex = checked; root.recompute(true) } }
+        TMenuItem { text: qsTr("대/소문자 구분"); checkable: true; checked: root.matchCase; onTriggered: { root.matchCase = checked; root.recompute(true) } }
+        TMenuItem { text: qsTr("정규식 사용"); checkable: true; checked: root.useRegex; onTriggered: { root.useRegex = checked; root.recompute(true) } }
     }
 }

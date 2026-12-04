@@ -13,7 +13,7 @@ Window {
     minimumWidth: 760
     minimumHeight: 520
     visible: true
-    title: "설정"
+    title: qsTr("설정")
     color: Theme.windowBg
 
     property string page: resolve(appArgs.length && appArgs[0].indexOf("-") !== 0 ? appArgs[0].replace(/^delay-settings:\/*/, "") : "")[0]
@@ -62,14 +62,14 @@ Window {
         go(a[0].replace(/^delay-settings:\/*/, "").replace(/\/$/, ""))
     }
     // KDE's animation speed ([KDE] AnimationDurationFactor, DelayOS default 0.25 = Theme.motion 1; 0 in
-    // 게이밍 모드 and for "즉시"): read at start and whenever the window is activated (a file read, no process)
+    // 게임 모드 and for "즉시"): read at start and whenever the window is activated (a file read, no process)
     function readMotion() {
         var f = parseFloat(sys.kread("kdeglobals", "KDE", "AnimationDurationFactor"))
         var m = isNaN(f) ? 1 : Math.max(0, Math.min(2, f / 0.25))
         // (Theme.motion and Theme.ms() are in DelayUI since the motion change; an older DelayUI has fixed durations)
         if (Theme.motion !== undefined && Theme.motion !== m) Theme.motion = m
-        // performance mode (delay-perfmode writes [DelayOS] PerfMode): 최소/절전 give the opaque look (Theme.lite)
-        var pm = sys.kread("kdeglobals", "DelayOS", "PerfMode") || "normal"
+        // performance mode (delay-perfmode writes [DelayOS] PerfMode): 절전 gives the opaque look (Theme.lite)
+        var pm = sys.kread("kdeglobals", "DelayOS", "PerfMode") || "balanced"
         if (Theme.perfMode !== undefined && Theme.perfMode !== pm) Theme.perfMode = pm
     }
     onActiveChanged: if (active) readMotion()
@@ -228,7 +228,7 @@ Window {
                 id: avatar
                 x: 8; anchors.verticalCenter: parent.verticalCenter
                 width: 56; height: 56; radius: 28
-                color: Theme.dark ? "#2A2D35" : "#DADDE3"
+                color: Theme.dark ? "#3A3A3F" : "#DADDE3"
                 SText { anchors.centerIn: parent; text: (win.me.name || "?").charAt(0).toUpperCase(); font.pixelSize: 21; font.weight: Font.DemiBold; color: Theme.dark ? "#C9CCD3" : Theme.text2; visible: !avatarImg.visible }
                 // the picture keeps its path when it is changed (~/.face.icon): the file's time in the URL makes
                 // Qt load the new one (it showed the old picture until restart); the new one fades in
@@ -248,7 +248,7 @@ Window {
             id: search
             x: 13; y: 120
             width: 280
-            placeholder: "설정 찾기"
+            placeholder: qsTr("설정 찾기")
             onQueryChanged: { results.model = Reg.search(query); results.currentIndex = -1 }
             onAccepted: if (results.count > 0) results.pick(Math.max(0, results.currentIndex))
             onEscaped: text = ""
@@ -283,7 +283,7 @@ Window {
                 id: navDel
                 readonly property bool sel: win.topOf(win.page) === modelData.id
                 width: nav.width; height: 37; radius: Theme.rSm
-                color: sel ? (Theme.dark ? Theme.card2 : "#E6E7EB") : nma.pressed ? Theme.hoverStrong : nma.containsMouse ? Theme.hover : "transparent"
+                color: sel ? (Theme.dark ? Theme.card2 : "#E9E9EC") : nma.pressed ? Theme.hoverStrong : nma.containsMouse ? Theme.hover : "transparent"
                 Behavior on color { ColorAnimation { duration: (Theme.ms ? Theme.ms(70) : 70) } }
                 Rectangle {
                     x: 0; width: 3; radius: 1.5; anchors.verticalCenter: parent.verticalCenter; color: Theme.accent
@@ -353,7 +353,7 @@ Window {
         color: Theme.dark ? "#20222B" : "#FFFFFF"
         border.width: 1
         border.color: Theme.popupRim
-        SText { visible: results.count === 0; anchors.centerIn: parent; text: "결과 없음"; role: "sub"; font.pixelSize: 13 }
+        SText { visible: results.count === 0; anchors.centerIn: parent; text: qsTr("결과 없음"); role: "sub"; font.pixelSize: 13 }
         ListView {
             id: results
             anchors.fill: parent
@@ -372,7 +372,7 @@ Window {
                 Rectangle {
                     x: 10; anchors.verticalCenter: parent.verticalCenter
                     width: 26; height: 26; radius: Theme.rSm
-                    color: Theme.dark ? "#33363F" : "#ECEDF1"
+                    color: Theme.dark ? "#33363F" : "#EAEAED"
                     Image { visible: !modelData.glyph; anchors.centerIn: parent; width: 16; height: 16; sourceSize: Qt.size(32, 32); source: modelData.glyph ? "" : win.navIcon(modelData.icon) }
                     SIcon { visible: !!modelData.glyph; anchors.centerIn: parent; size: 15; name: modelData.glyph || ""
                         tint: modelData.tint === "accent" ? Theme.accentText : (Theme.dark ? "#C9CCD3" : "#4A4F59") }

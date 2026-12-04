@@ -23,7 +23,7 @@ Disk (GPT)
 │    @docker      /var/lib/docker   ┘
 │    @snapshots   /.snapshots       snapshots (snapper format: <number>/snapshot, <number>/info.xml)
 │    @factory     read-only copy from right after install (the source for "Reset this PC")
-├─ (optional) hidden Windows partition (docs/en/windows-switch.md). Recovery features never touch it
+├─ (optional) hidden Windows partition set up by an older DelayOS installer. Recovery features never touch it
 └─ DELAYOS-RE (ext4, 2 GiB)   recovery environment. At the very end of the disk. Not visible in the file manager
 ```
 
@@ -40,7 +40,7 @@ If the system partition is not btrfs (you chose ext4/xfs during install), there 
 
 Cleanup is done by `snapper-cleanup.timer`, and the limits are in `/etc/snapper/configs/root`. snapper's hourly timeline is turned off (`TIMELINE_CREATE="no"`) and a snapshot is made only once a day, so that the boot menu and the disk do not fill up with snapshots.
 
-A snapshot contains only `@`. The home folder, logs, package cache, and Docker data (including the Windows Engine virtual disk) are separate subvolumes, so they are not included and do not change when you roll back. A snapshot takes no space at first, and afterwards occupies only as much as the system has changed.
+A snapshot contains only `@`. The home folder, logs, package cache, and Docker data (including the Delay Engine virtual disk) are separate subvolumes, so they are not included and do not change when you roll back. A snapshot takes no space at first, and afterwards occupies only as much as the system has changed.
 
 ### Rolling back
 
@@ -213,7 +213,7 @@ sudo delay-deploy recovery install      # if present: only copies the recovery e
 sudo delay-deploy boot /                # also redo the boot menu entries and the dedicated bootloader
 ```
 
-On installs that use Secure Boot (`delayos-sb-general`, docs/en/windows-switch.md), the recovery environment's kernel is replaced with a signed copy (when it is the same kernel image). The dedicated bootloader `recovery.efi` is unsigned, so it is not installed in that configuration.
+On installs that use Secure Boot (`delayos-sb-general`, docs/en/secure-boot.md), the recovery environment's kernel is replaced with a signed copy (when it is the same kernel image). The dedicated bootloader `recovery.efi` is unsigned, so it is not installed in that configuration.
 
 ## 3. delay-deploy
 

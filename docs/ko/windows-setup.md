@@ -124,7 +124,7 @@ schtasks DelayOS-Setup (Windows가 먼저 열렸을 때)                        
 - 실패하거나 취소하면 기록한 단계를 거꾸로 되돌립니다: 예약 작업 → 한 번 부팅 → 부팅 항목 → 빠른 시작 → BitLocker → DELAYSETUP → C: 크기.
   되돌리지 못한 것이 있으면 이름을 알려 주고 기록 파일 위치를 보여 줍니다. 앱이 죽어도 `state.json`이 남아 다음 실행 때 되돌릴 수 있습니다.
 - 부팅 항목은 `bcdedit /copy {bootmgr}`로 만든 펌웨어 항목입니다. Windows 부트 관리자 자체(`{bootmgr}`)와 기존 순서는 바꾸지 않고(Secure Boot가 켜진 PC만 새 항목을 맨 앞에),
-  바꾸기 전에 `bcdedit /export`로 전체를 백업합니다. 같은 방식을 Windows 전환 도우미(`winboot/windows/agent.ps1`)도 씁니다.
+  바꾸기 전에 `bcdedit /export`로 전체를 백업합니다.
 - "다른 드라이브"에서 디스크가 초기화되지 않은(RAW) 경우에만 `Initialize-Disk -PartitionStyle GPT`를 하고, 그 뒤의 실제 파티션 표로 계획을 다시 세웁니다.
 - USB 만들기는 BusType이 USB/SD/MMC이고 Windows가 없는 2 TB 이하 장치만 보여 주고, 쓰기 직전에 같은 장치(UniqueId, 크기)인지 다시 확인합니다.
 

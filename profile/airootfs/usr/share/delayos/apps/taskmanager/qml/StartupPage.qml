@@ -16,22 +16,22 @@ Item {
 
     Text {
         x: 14; y: 14
-        text: "시작 앱"
+        text: qsTr("시작 앱")
         font.family: Theme.font; font.pixelSize: 16; font.weight: Font.DemiBold
         color: Theme.text1
     }
     Row {
         anchors.right: parent.right; anchors.rightMargin: 10; y: 8
         spacing: 2
-        TButton { variant: "ghost"; iconName: "check-circle"; text: "사용"; font.weight: Font.Normal; fontSize: 12
+        TButton { variant: "ghost"; iconName: "check-circle"; text: qsTr("사용|사용 안 함").split("|")[0]; font.weight: Font.Normal; fontSize: 12
                   enabled: !!page.selRow && !page.selRow.enabled
                   onClicked: { backend.setStartupEnabled(page.sel, true); page.reload() } }
-        TButton { variant: "ghost"; iconName: "ban"; text: "사용 안 함"; font.weight: Font.Normal; fontSize: 12
+        TButton { variant: "ghost"; iconName: "ban"; text: qsTr("사용|사용 안 함").split("|")[1]; font.weight: Font.Normal; fontSize: 12
                   enabled: !!page.selRow && page.selRow.enabled
                   onClicked: { backend.setStartupEnabled(page.sel, false); page.reload() } }
     }
 
-    readonly property var cols: [{ t: "이름", w: 0 }, { t: "게시자", w: 170 }, { t: "상태", w: 100 }, { t: "시작 영향", w: 110 }]
+    readonly property var cols: [{ t: qsTr("이름"), w: 0 }, { t: qsTr("게시자"), w: 170 }, { t: qsTr("상태"), w: 100 }, { t: qsTr("시작 영향"), w: 110 }]
     function cw(c) { return c.w ? c.w : Math.max(160, page.width - 380) }
 
     Row {
@@ -89,8 +89,8 @@ Item {
                     Text { x: 36; width: parent.width - 44; anchors.verticalCenter: parent.verticalCenter; text: r.modelData.name; font.family: Theme.font; font.pixelSize: 13; color: Theme.text1; elide: Text.ElideRight }
                 }
                 Text { width: page.cw(page.cols[1]); leftPadding: 10; anchors.verticalCenter: parent.verticalCenter; text: r.modelData.publisher; font.family: Theme.font; font.pixelSize: 12; color: Theme.text2; elide: Text.ElideRight }
-                Text { width: page.cw(page.cols[2]); leftPadding: 10; anchors.verticalCenter: parent.verticalCenter; text: r.modelData.enabled ? "사용" : "사용 안 함"; font.family: Theme.font; font.pixelSize: 12; color: Theme.text1 }
-                Text { width: page.cw(page.cols[3]); leftPadding: 10; anchors.verticalCenter: parent.verticalCenter; text: r.modelData.impact || "측정되지 않음"; font.family: Theme.font; font.pixelSize: 12; color: r.modelData.impact ? Theme.text1 : Theme.text3 }
+                Text { width: page.cw(page.cols[2]); leftPadding: 10; anchors.verticalCenter: parent.verticalCenter; text: qsTr("사용,사용 안 함").split(",")[r.modelData.enabled ? 0 : 1]; font.family: Theme.font; font.pixelSize: 12; color: Theme.text1 }
+                Text { width: page.cw(page.cols[3]); leftPadding: 10; anchors.verticalCenter: parent.verticalCenter; text: r.modelData.impact || qsTr("측정되지 않음"); font.family: Theme.font; font.pixelSize: 12; color: r.modelData.impact ? Theme.text1 : Theme.text3 }
             }
             MouseArea {
                 id: ma; anchors.fill: parent; hoverEnabled: true
@@ -103,11 +103,11 @@ Item {
     Text {
         visible: page.rows.length === 0
         anchors.centerIn: parent
-        text: "시작할 때 실행되는 앱이 없어요"
+        text: qsTr("시작할 때 실행되는 앱이 없어요")
         font.family: Theme.font; font.pixelSize: 13; color: Theme.text2
     }
     TMenu {
         id: ctx
-        TMenuItem { text: page.selRow && page.selRow.enabled ? "사용 안 함" : "사용"; onTriggered: { backend.setStartupEnabled(page.sel, !(page.selRow && page.selRow.enabled)); page.reload() } }
+        TMenuItem { text: qsTr("사용|사용 안 함").split("|")[page.selRow && page.selRow.enabled ? 1 : 0]; onTriggered: { backend.setStartupEnabled(page.sel, !(page.selRow && page.selRow.enabled)); page.reload() } }
     }
 }

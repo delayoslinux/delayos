@@ -67,9 +67,6 @@ only shadow is the tile's own (the tile shape again, 1.2 units lower, `#0A1030` 
 - Strokes are 3–3.8 units with round caps and joins; small radii are 2–4 units, never sharp.
 - Two tones at most plus one semantic accent. No text except the three letters on the PDF icons, which
   are drawn as strokes.
-- Game placeholders (`delayos-winboot-*`) are always ink tiles with a neutral genre glyph (gamepad,
-  crosshair, shield and sword, buildings and bolt, parachute). They never copy a game's logo, lettering
-  or colours.
 
 ## 4. Objects
 

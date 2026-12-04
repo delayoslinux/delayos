@@ -1,0 +1,22 @@
+<!DOCTYPE gui SYSTEM "kpartgui.dtd">
+<!-- DelayOS (round 17): Windows Terminal's keys for Konsole. Copied to ~/.local/share/kxmlgui5/konsole/ by
+     delay-terminal when the user has no such file. Version 1 is older than Konsole's own file, so Konsole keeps
+     its menus and takes only these shortcuts (KXMLGUI keeps ActionProperties of an older user file). -->
+<gui name="session" version="1">
+ <ActionProperties scheme="Default">
+  <Action name="new-tab" shortcut="Ctrl+Shift+T"/>
+  <Action name="next-tab" shortcut="Ctrl+Tab; Shift+Right"/>
+  <Action name="previous-tab" shortcut="Ctrl+Shift+Tab; Shift+Left"/>
+  <Action name="close-session" shortcut="Ctrl+Shift+W"/>
+  <Action name="split-view-auto" shortcut="Alt+Shift+D"/>
+  <Action name="split-view-left-right" shortcut="Alt+Shift+=; Alt++"/>
+  <Action name="split-view-top-bottom" shortcut="Alt+Shift+-; Alt+_"/>
+  <Action name="edit_find" shortcut="Ctrl+Shift+F"/>
+  <Action name="edit_copy" shortcut="Ctrl+Shift+C"/>
+  <Action name="edit_paste" shortcut="Ctrl+V; Ctrl+Shift+V"/>
+  <Action name="enlarge-font" shortcut="Ctrl+=; Ctrl++"/>
+  <Action name="shrink-font" shortcut="Ctrl+-"/>
+  <Action name="reset-font-size" shortcut="Ctrl+0"/>
+  <Action name="options_configure" shortcut="Ctrl+,"/>
+ </ActionProperties>
+</gui>

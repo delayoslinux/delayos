@@ -49,7 +49,7 @@ The RAM thresholds allow for the fact that a PC with "4 GB / 8 GB / 16 GB module
 
 | Item | potato | low | mid / high | Reason |
 |---|---|---|---|---|
-| sched-ext (scx_lavd) | Not loaded, kernel BORE | lavd | lavd | Loading costs about 2.5 s of CPU (right after the login screen), and on 2 cores that CPU time overlaps with the desktop starting. Measured: boot userspace 3.30 → 2.94 s, scx_lavd 13 MB |
+| sched-ext (scx_lavd) | Not loaded, kernel BORE | Not loaded, kernel BORE | Not loaded, kernel BORE | Round 17: BORE is the default on every tier (measured wake-up latency 484 µs avg / 2.8 ms p99 against scx_lavd 1574 µs / 17.2 ms, docs/reports/round17.md). sched-ext only starts when chosen in Settings › System › Tools › CPU scheduler (experimental) |
 | zram compression | lz4 (when CPUs ≤ 2) | zstd | zstd | What a 2-core PC waits on during swapping is compression speed (lz4 is about 3x faster). Size follows the existing rule (RAM×1, ×1.5 under 3 GB, ×2 under 1.5 GB) |
 | journald | Memory only (volatile), max 24 MB, only when the root is on an HDD (or unknown). Default on SSD | Default | Default (50 MB on disk) | Avoids writing to a slow disk; logs are lost on reboot. 2026-12-01: fixed low raising the limit to 200 MB instead, and records of hangs and boot failures disappearing at the next boot on an SSD potato PC (bughunt D-10) |
 | Timers (keyring sync, fstrim, daily snapshot) | No catch-up right after boot, random delay up to 6 hours | Same | Default | So the disk and CPU are not woken up during use |
@@ -67,7 +67,7 @@ Per-tier adjustment of KWin effects, animations, and widgets is done on the shel
 |---|---|---|
 | Do not start the GTK portal in the Plasma session | `usr/lib/systemd/user/xdg-desktop-portal-gtk.service.d/10-delay-ondemand.conf`, `etc/xdg/xdg-desktop-portal/kde-portals.conf` | Portal total 30.1 → 18.9 MB (−11 MB). The KDE portal handles file choosers, settings (color scheme), and notifications. Only the Lockdown interface is turned off (unused). The package stays (gtk4, kde-gtk-config, and Lutris depend on it) |
 | Turn off 7 kded6 modules (kded_bolt, kameleon, screenreader, smbwatcher, wpad_detector, kded_accounts, baloosearchmodule) | `etc/xdg/kded5rc` | kded6 28.4 → 23.9 MB, and no root helper process that kameleon started at every login |
-| scx_lavd (potato only) | Table above | 13 MB + boot CPU |
+| scx_lavd (not loaded by default since round 17) | Table above | 13 MB + boot CPU |
 
 ### Measurements (VMware, 45 seconds after login, Getting Started wizard completed, before/after on the same VM)
 
@@ -129,7 +129,7 @@ The mode is saved in `~/.config/delayos/perfmode` and persists across logins (`/
 | Mode | What it does (`/usr/local/bin/delay-perfmode`) |
 |---|---|
 | Normal (일반) | Changes nothing: the default of this PC's tier (the layers above as they are) |
-| Gaming (게이밍) | `delay-gamemode on` (the "Gaming" button ("게이밍") on the top bar, the same state as Meta+G) |
+| Game mode (게임 모드) | `delay-gamemode on` (the 게임 모드 switch in the Control Center, the same state as Win+G) |
 | Power saver (절전) | Power profile power-saver, screens faster than 60 Hz are set to 60 Hz at the same resolution (kscreen-doctor), the low tier's KWin settings + blur off, animations 0.15 (40 % shorter; potato stays 0), opaque panel, opaque instead of glass (Theme.lite) |
 | Minimal (최소) | The potato tier as is (per-frame effects off: blur, contrast, rounded-corner shaders, translucency, genie, slide popups, etc.; animations 0), opaque panel, Theme.lite, app pre-start server (prefork) stopped and not restarted, no popup pre-creation from the next login |
 

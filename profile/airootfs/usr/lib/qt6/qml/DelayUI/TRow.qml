@@ -1,9 +1,9 @@
 import QtQuick
 import DelayUI
 
-// Setting row (§8.1): full width, 58 px, `card`, radius 8. Icon tile 30 (#22252D, radius 6, grey glyph),
+// Setting row (§8.1): full width, 58 px, `card`, radius 8. Icon tile 30 (#303034, radius 6, grey glyph),
 // title 13 px, subtitle 12 px text-2, the control (children) at the right with 16 px padding.
-// chevron: true → navigation row with "›" (whole row clickable, hover #1B1F28).
+// chevron: true → navigation row with "›" (whole row clickable, hover #323236).
 //   TRow { iconName: "mouse"; title: "기본 마우스 단추"; subtitle: "선택하고 여는 단추"; TDropdown { model: ["왼쪽","오른쪽"] } }
 // highlight(): flashes an accent border (used after a search jump).
 TCard {

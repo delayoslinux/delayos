@@ -7,8 +7,9 @@ See docs/ko/gaming-performance.md and docs/ko/packaging.md.
 import glob
 import json
 from syskit import sh, out
+from i18n import tr
 
-LEVELS = {"v3": "x86-64-v3 (AVX2)", "v4": "x86-64-v4 (AVX-512)", "znver4": "AMD Zen 4 (znver4)", "znver5": "AMD Zen 5 (znver5)", "generic": "기본 x86-64"}
+LEVELS = {"v3": "x86-64-v3 (AVX2)", "v4": "x86-64-v4 (AVX-512)", "znver4": "AMD Zen 4 (znver4)", "znver5": "AMD Zen 5 (znver5)", "generic": tr("기본 x86-64")}
 
 
 def _proton():

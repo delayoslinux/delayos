@@ -1,5 +1,6 @@
 #!/bin/bash
-# delay-grub-ko: keeps the GRUB boot menu of an installed DelayOS in Korean.
+# delay-grub-ko: keeps the GRUB boot menu of an installed DelayOS in the system language (Korean texts for a
+# Korean LANG in /etc/locale.conf, English otherwise; the name is historical).
 #
 #   delay-grub-ko setup            (root) idempotent; run by /etc/grub.d/10_delayos on every
 #                                  grub-mkconfig, by the pacman hook 65-delay-grub-ko.hook after
@@ -42,7 +43,7 @@ setup() {
   # ...but grub-mkconfig's own messages stay English: GRUB's Korean catalogue writes positional
   # formats ("%2$s에서 %1$s 발견" for "Found %s on %s") that bash's printf rejects, so with LANG=ko
   # grub-mkconfig FAILED as soon as os-prober found Windows (Windows 11 test VM, DelayOS 설치 도우미,
-  # docs/windows-setup.md). The menu language comes from LANG (00_header), not from LC_MESSAGES.
+  # docs/ko/windows-setup.md). The menu language comes from LANG (00_header), not from LC_MESSAGES.
   if [[ -w $f ]] && ! grep -q 'delay-grub-ko: messages' "$f"; then
     printf '%s\n' '# DelayOS (delay-grub-ko: messages): grub-mkconfig output in English (Korean printf formats break with os-prober)' \
       'export LC_MESSAGES=C.UTF-8' >> "$f"
@@ -108,7 +109,10 @@ snapshots() {
     done
   fi
   tmp=$(mktemp "${file}.XXXXXX") || return 0
-  if awk -v vendor="$vendor" -v guard="$guard" -v signed="$signed " '
+  # menu language: the system language (Korean texts only for a Korean LANG; grub-btrfs writes English)
+  local ko=0 l=
+  l=$(sed -n "s/^LANG=//p" /etc/locale.conf 2>/dev/null | head -n1); case $l in ko*|\"ko*) ko=1 ;; esac
+  if awk -v vendor="$vendor" -v guard="$guard" -v signed="$signed " -v ko="$ko" '
     function kname(t,   k) {
       k = t; sub(/^[ ]+/, "", k); sub(/ &.*$/, "", k); sub(/^vmlinuz-/, "", k)
       return k
@@ -116,6 +120,7 @@ snapshots() {
     function title(t,   k, fb) {
       # "  vmlinuz-linux-delayos & initramfs-linux-delayos-fallback.img & amd-ucode.img"
       k = t; sub(/^[ ]+/, "", k); sub(/ &.*$/, "", k); sub(/^vmlinuz-/, "", k)
+      if (ko != 1) { fb = (t ~ /-fallback\.img/) ? ", fallback initramfs" : ""; return "  Boot this state (kernel " k fb ")" }
       fb = (t ~ /-fallback\.img/) ? ", 대체 initramfs" : ""
       return "  이 상태로 부팅 (커널 " k fb ")"
     }
@@ -137,7 +142,7 @@ snapshots() {
       n_norm = n_fb = n_other = 0
     }
     # header line added by grub-btrfs: same display width (a Hangul syllable is two columns)
-    /^menuentry \x27\|/ && /Date/ {
+    ko == 1 && /^menuentry \x27\|/ && /Date/ {
       sub(/Date/, "날짜"); sub(/Description/, "   설명    "); sub(/Snapshot/, " 스냅샷 "); sub(/Type/, "종류")
       print; next
     }
@@ -160,7 +165,7 @@ snapshots() {
     }
     in_entry {
       if ($0 ~ /^[ \t]*echo \x27Loading Snapshot:/) {
-        line = $0; sub(/Loading Snapshot:/, "이 상태로 시작하는 중:", line); ebuf = ebuf line "\n"; next
+        line = $0; if (ko == 1) sub(/Loading Snapshot:/, "이 상태로 시작하는 중:", line); ebuf = ebuf line "\n"; next
       }
       if ($0 ~ /^[ \t]*echo \x27Loading (Kernel|Initramfs|Microcode)/) next
       ebuf = ebuf $0 "\n"

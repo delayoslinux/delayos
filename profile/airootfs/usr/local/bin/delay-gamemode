@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# DelayOS "Gaming" mode — one click in the top bar.
+# DelayOS 게임 모드 — its own switch (Control Center, 설정 › 전원 및 배터리, Meta+G), next to the power mode.
 # Frees CPU/RAM/disk for the game: performance power profile, CPU EPP performance, LAVD gaming
 # scheduler, AMD GPU at its highest power state, V-Cache cores first on Ryzen X3D, no desktop
 # glass/blur effects, file indexer + background updaters paused. "off" restores what was there.
@@ -11,11 +11,16 @@
 #   delay-gamemode gamemoded-exit                   (gamemoded.service ended: ExecStopPost)
 # Steam launch options for a game (nothing is forced on any game):  delay-game %command%
 set -u
+. /usr/lib/delayos/delay-lang.sh
+lt "게임 모드" "Game mode"; GM_APP=$LT
 STATE="${XDG_RUNTIME_DIR:-/tmp}/delay-gaming"
 ANIMSAVE="${XDG_STATE_HOME:-$HOME/.local/state}/delayos/gaming-anim"
 OPTS="${XDG_CONFIG_HOME:-$HOME/.config}/delayos/gaming.conf"   # mangohud=0|1, gamescope=0|1, gamescope_args=...
 KWIN_EFFECTS=(blur contrast backgroundcontrast slidingpopups kwin4_effect_translucency
               wobblywindows magiclamp)
+# Direct scanout of a full-screen game (round 17): KWin skips compositing only while no active effect blocks it
+# (Effect::blocksDirectScanout). The rounded-corner effect (kwin4_effect_shapecorners) says it never blocks it
+# (upstream Effect.h: blocksDirectScanout() returns false), so it stays loaded; blur and the others above go.
 # overview and windowview (Task View, Meta+Tab, the dock button) stay loaded: an effect that is not
 # showing costs nothing per frame, and unloading them broke Task View while gaming mode was on.
 
@@ -77,7 +82,7 @@ anim_off() {
     v=$(<"$ANIMSAVE"); [[ $v == default ]] && v=''
   else
     # also outside $XDG_RUNTIME_DIR: a session that ends while gaming (crash, power cut) must not leave
-    # the desktop without animations for good; `status` (asked by the top-bar pill at login) puts it back
+    # the desktop without animations for good; `status` (asked by delay-perfmode at login) puts it back
     mkdir -p "${ANIMSAVE%/*}" && echo "${v:-default}" > "$ANIMSAVE"
   fi
   echo "anim=${v:-default}" >> "$STATE"
@@ -201,23 +206,19 @@ mouse_restore() { # $1 = saved state
   return 0
 }
 
-# the top-bar pill (org.delayos.gamingtoggle) re-reads the state at once
-# (9>&-: the background job must not keep the on/off lock below)
-pill_refresh() { /usr/local/bin/delay-shell-activate gaming-changed >/dev/null 2>&1 9>&- & }
 
 # One switch at a time. Meta+G pressed twice quickly ran "on" and "off" side by side: "off" read the
 # state file before "on" had written into it and removed it, then the rest of "on" wrote into a new
-# one: the pill said 켜짐 while the root helper, the effects and the audio were back to normal.
+# one: the switch said 켜짐 while the root helper, the effects and the audio were back to normal.
 # The second press now waits for the first (a few hundred ms) and then sees its result.
 switch_lock() { exec 9>"$STATE.lock"; flock 9; }
 
-# on / off: the state file changes first and the pill is told at once, so the button answers a key press
-# (Meta+G) as fast as a click. The slow parts (root helper, KWin effects, indexer) do not depend on each
+# on / off: the state file changes first, so the Control Center switch and 설정 read the new state at once
+# (Meta+G as fast as a click). The slow parts (root helper, KWin effects, indexer) do not depend on each
 # other and run side by side; the switch takes as long as the slowest of them, not their sum.
 on() {
   [[ -e $STATE ]] && return 0
   : > "$STATE"
-  pill_refresh
   {
     # privileged helper: power profile, governor/EPP, scheduler, GPU power state, background jobs
     # (it saves every value it changes). Without sudo rights only the power profile is switched.
@@ -233,7 +234,8 @@ on() {
   mouse_flat &
   pkill -STOP -x DiscoverNotifier 2>/dev/null &
   wait
-  notify "게이밍 모드 켜짐" "CPU와 GPU를 최고 성능으로 두고, 화면 효과와 백그라운드 작업을 잠시 멈췄어요."
+  if [[ $DELAY_KO == 1 ]]; then notify "게임 모드 켜짐" "CPU와 GPU를 최고 성능으로 두고, 화면 효과와 백그라운드 작업을 잠시 멈췄어요."
+  else notify "Game mode on" "CPU and GPU are set to best performance; visual effects and background tasks are paused."; fi
 }
 
 # One notification for the switch, replaced by the next one: 15 quick presses of Meta+G showed 15 bubbles.
@@ -245,7 +247,7 @@ notify() {
     local id='' r=()
     { read -r id < "$NOTIFY_ID"; } 2>/dev/null
     [[ $id =~ ^[1-9][0-9]*$ ]] && r=(-r "$id")
-    id=$(notify-send -p "${r[@]}" -a "게이밍" -i input-gaming -h string:x-canonical-private-synchronous:delay-gaming "$1" "$2" 2>/dev/null) &&
+    id=$(notify-send -p "${r[@]}" -a "$GM_APP" -i input-gaming -h string:x-canonical-private-synchronous:delay-gaming "$1" "$2" 2>/dev/null) &&
       [[ $id =~ ^[0-9]+$ ]] && echo "$id" > "$NOTIFY_ID"
   } </dev/null >/dev/null 2>&1 &
 }
@@ -254,7 +256,6 @@ off() {
   [[ -e $STATE ]] || return 0
   local saved e; saved=$(cat "$STATE" 2>/dev/null)
   rm -f "$STATE"
-  pill_refresh
   {
     if ! sudo -n /usr/local/bin/delay-gamemode-root off 2>/dev/null; then
       p=$(sed -n 's/^profile=//p' <<<"$saved")
@@ -270,7 +271,8 @@ off() {
   mouse_restore "$saved" &
   pkill -CONT -x DiscoverNotifier 2>/dev/null &
   wait
-  notify "게이밍 모드 꺼짐" "전원 모드와 화면 효과를 원래대로 되돌렸어요."
+  if [[ $DELAY_KO == 1 ]]; then notify "게임 모드 꺼짐" "전원 모드와 화면 효과를 원래대로 되돌렸어요."
+  else notify "Game mode off" "Power mode and visual effects are back to how they were."; fi
 }
 opt_get() { sed -n "s/\r$//; s/^$1=//p" "$OPTS" 2>/dev/null | tail -n1; }
 opt_set() {
@@ -287,12 +289,18 @@ option() { # $1 = mangohud|gamescope  $2 = on|off|toggle|status
     *) echo "usage: $0 $1 on|off|toggle|status"; return 1 ;;
   esac
   v=$(opt_get "$1")
-  case "$1:$v" in
-    mangohud:1)  notify-send -a "게이밍" -i input-gaming "성능 표시(MangoHud) 켜짐" "delay-game으로 실행하는 게임부터 FPS와 프레임 시간이 표시됩니다." 2>/dev/null ;;
-    mangohud:0)  notify-send -a "게이밍" -i input-gaming "성능 표시(MangoHud) 꺼짐" 2>/dev/null ;;
-    gamescope:1) notify-send -a "게이밍" -i input-gaming "gamescope 켜짐" "delay-game으로 실행하는 게임이 gamescope 안에서 실행됩니다." 2>/dev/null ;;
-    gamescope:0) notify-send -a "게이밍" -i input-gaming "gamescope 꺼짐" 2>/dev/null ;;
+  if [[ $DELAY_KO != 1 ]]; then case "$1:$v" in
+    mangohud:1)  notify-send -a "$GM_APP" -i input-gaming "Performance overlay (MangoHud) on" "FPS and frame times show in games started with delay-game." 2>/dev/null ;;
+    mangohud:0)  notify-send -a "$GM_APP" -i input-gaming "Performance overlay (MangoHud) off" 2>/dev/null ;;
+    gamescope:1) notify-send -a "$GM_APP" -i input-gaming "gamescope on" "Games started with delay-game run inside gamescope." 2>/dev/null ;;
+    gamescope:0) notify-send -a "$GM_APP" -i input-gaming "gamescope off" 2>/dev/null ;;
   esac
+  else case "$1:$v" in
+    mangohud:1)  notify-send -a "게임 모드" -i input-gaming "성능 표시(MangoHud) 켜짐" "delay-game으로 실행하는 게임부터 FPS와 프레임 시간이 표시됩니다." 2>/dev/null ;;
+    mangohud:0)  notify-send -a "게임 모드" -i input-gaming "성능 표시(MangoHud) 꺼짐" 2>/dev/null ;;
+    gamescope:1) notify-send -a "게임 모드" -i input-gaming "gamescope 켜짐" "delay-game으로 실행하는 게임이 gamescope 안에서 실행됩니다." 2>/dev/null ;;
+    gamescope:0) notify-send -a "게임 모드" -i input-gaming "gamescope 꺼짐" 2>/dev/null ;;
+  esac; fi
 }
 
 case "${1:-toggle}" in
@@ -304,15 +312,15 @@ case "${1:-toggle}" in
     else
       echo off
       # The clean-up below only when no switch is running, and it keeps the switch lock while it works (the
-      # background jobs inherit fd 9). The pill asks for the status right after every switch: asked during
+      # background jobs inherit fd 9). The Control Center asks for the status right after every switch: asked during
       # "off" it saw the root helper's flag still there and queued a second "root off"; when that one got the
-      # root lock after the "root on" of a quick next press, the pill said 켜짐 with the boost, the paused
+      # root lock after the "root on" of a quick next press, the switch said 켜짐 with the boost, the paused
       # timers and irqbalance back to normal. It also ran a second anim_restore next to the one of "off".
       exec 9>"$STATE.lock"; flock -n 9 || exit 0
       [[ -e $STATE ]] && exit 0
       [[ -e $ANIMSAVE ]] && anim_restore "anim=$(cat "$ANIMSAVE")" </dev/null >/dev/null 2>&1 &
       # The session ended while gaming mode was on (log out, crash): $XDG_RUNTIME_DIR went with it, but the
-      # root helper still holds the boost and the paused timers. The pill asks for the status at login.
+      # root helper still holds the boost and the paused timers. delay-perfmode asks for the status at login.
       # The same for a game flag whose gamemoded is gone (the helper checks it again under its lock).
       # Only this user's own flags (toggle.UID, game.UID; without the UID: from the version before): with
       # two people logged in, the other one's gaming mode is not ours to end.

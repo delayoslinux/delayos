@@ -1,33 +1,26 @@
 #!/usr/bin/python3 -IS
-# Windows Engine launcher UI (§10.1): delay-winengine FILE.exe | delay-winengine --mac FILE.dmg
+# Delay Engine launcher UI (§10.1): delay-winengine FILE.exe | delay-winengine --mac FILE.dmg (handed to delay-macapps)
 # Default handler for .exe/.msi/.bat/.lnk/.dmg (org.delayos.WinEngine.desktop); the real work is /usr/local/bin/delay-open.
 import os
 import sys
 sys.path[:0] = ["/usr/share/delayos/apps/syskit", "/usr/share/delayos/apps/winengine"]
+#   delay-winengine --settings | (no file)   the runtime per program (Proton / Wine), apps/winengine/runtimes.py
+#   delay-winengine --fallback FILE          "Try again with Wine?" after a failed Proton start (asked by delay-open;
+#                                            the answer is printed: wine-always | wine-once | cancel)
 args = [a for a in sys.argv[1:] if a]
 mac = "--mac" in args
 files = [a for a in args if not a.startswith("--")]
-if not files:
-    sys.stderr.write("usage: delay-winengine [--mac] FILE\n")
+mode = "fallback" if "--fallback" in args else "settings" if "--settings" in args or not files else "open"
+if mode == "fallback" and not files:
+    sys.stderr.write("usage: delay-winengine [--mac] FILE | --fallback FILE | --settings\n")
     sys.exit(2)
-path = files[0]
+path = files[0] if files else ""
 if path.startswith("file://"):
     from urllib.parse import unquote
     path = unquote(path[7:])
-if mac or path.lower().endswith((".dmg", ".pkg", ".mpkg")):
+if mode == "open" and (mac or path.lower().endswith((".dmg", ".pkg", ".mpkg"))):
     # Mac files: the "Mac 앱" dialog (Linux / Windows / web version); nothing Mac is run here
     os.execv("/usr/bin/delay-macapps", ["delay-macapps", path])
-# Games that need the real Windows (kernel anti-cheat list in /usr/share/delayos/winboot/games.json):
-# offer "실제 Windows에서 실행" through delay-winboot instead of Wine. "--force" skips the check.
-if not mac and "--force" not in args:
-    try:
-        sys.path.append("/usr/share/delayos/winboot")
-        import wbgames
-        _gid = wbgames.match_exe(path)
-        if _gid:
-            os.execv("/usr/bin/delay-winboot", ["delay-winboot", "--offer", _gid, "--file", path])
-    except Exception:
-        pass
 sys.path.append("/usr/share/delayos/apps/common")
 # the pre-started interpreter (apps/common/prefork.py) forks and runs this script with PySide6 already loaded
 import prefork
@@ -37,13 +30,36 @@ if "site" not in sys.modules:     # started with -S (the hand-over above needs n
     import site
     site.main()
 from syskit import run_app
+from i18n import tr
+# Games whose anti-cheat does not allow Linux (/usr/share/delayos/wine/anticheat.json): the dialog says so
+# first and offers "그래도 실행" (round 17; the "Windows 전환" hand-over was removed). "--force" skips the check.
+# Read here, after the hand-over: before it, the launcher and the forked interpreter both read it.
+anticheat = ""
+if mode == "open" and "--force" not in args:
+    try:
+        import fnmatch
+        import json
+        with open("/usr/share/delayos/wine/anticheat.json", encoding="utf-8") as _f:
+            _base = os.path.basename(path).lower()
+            for _g in json.load(_f).get("games", []):
+                if any(fnmatch.fnmatchcase(_base, p) for p in _g.get("exe_names", [])):
+                    anticheat = tr(_g.get("reason", "")) or (tr("%s은(는) 안티치트 때문에 DelayOS에서 실행되지 않습니다.") % _g.get("name", ""))
+                    break
+    except Exception:
+        pass
 
 
 def ctx():
+    if mode == "settings":
+        from runtimes import RuntimeApps
+        return {"apps": RuntimeApps()}
+    if mode == "fallback":
+        from runtimes import FallbackAsk
+        return {"ask": FallbackAsk(path)}
     from engine import Engine
-    return {"engine": Engine(path, mac)}
+    return {"engine": Engine(path, anticheat)}
 
 
-# QGuiApplication must not quit when the (hidden) dialog closes before the app maps
-sys.exit(run_app("org.delayos.WinEngine", "Windows Engine", "/usr/share/delayos/apps/winengine/qml/main.qml",
+QML = {"open": "main.qml", "settings": "settings.qml", "fallback": "fallback.qml"}[mode]
+sys.exit(run_app("org.delayos.WinEngine", tr("딜레이엔진"), "/usr/share/delayos/apps/winengine/qml/" + QML,
                  icon="delayos-winengine", extra_ctx=ctx))

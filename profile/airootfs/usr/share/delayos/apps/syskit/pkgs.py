@@ -3,7 +3,7 @@ import configparser
 import glob
 import os
 import re
-from syskit import sh, out, HELPER
+from syskit import sh, out, parallel, HELPER
 
 APP_DIRS = ["/usr/share/applications", "/var/lib/flatpak/exports/share/applications",
             os.path.expanduser("~/.local/share/flatpak/exports/share/applications"),
@@ -46,20 +46,27 @@ def _size_to_bytes(s):
     return int(v * mul.get(m.group(2), 1))
 
 
-def installed_apps():
+def _desktop_apps():
+    """The apps of the menu (.desktop files, the first one of an id wins), with their source; no process."""
     apps, seen = [], set()
+    home = os.path.expanduser("~")
     for d in APP_DIRS:
         for f in sorted(glob.glob(d + "/*.desktop")):
             a = _desktop(f)
             if not a or a["id"] in seen:
                 continue
             seen.add(a["id"])
-            a["source"] = "flatpak" if "/flatpak/" in f else ("user" if f.startswith(os.path.expanduser("~")) else "pacman")
+            a["source"] = "flatpak" if "/flatpak/" in f else ("user" if f.startswith(home) else "pacman")
             apps.append(a)
-    # the flatpak list runs beside the two pacman calls below (neither needs the other's answer)
+    return apps
+
+
+def installed_apps():
+    # the flatpak list runs beside the .desktop scan and the two pacman calls below (none needs its answer)
     from concurrent.futures import ThreadPoolExecutor
     ex = ThreadPoolExecutor(max_workers=1)
     flist = ex.submit(out, ["flatpak", "list", "--app", "--columns=application,size,version,installation"], 20)
+    apps = _desktop_apps()
     # owners for pacman apps (one call)
     sysfiles = [a["file"] for a in apps if a["source"] == "pacman"]
     owners = {}
@@ -144,9 +151,12 @@ BROWSERS = ["firefox", "org.mozilla.firefox", "chromium", "google-chrome", "com.
 
 
 def defaults():
-    cur = out(["xdg-settings", "get", "default-web-browser"])
+    # Only the .desktop files are needed (id, name, icon, categories): installed_apps() also ran pacman -Qo over
+    # every app, pacman -Qi and flatpak list for sizes this page never shows. xdg-settings (a shell script)
+    # runs beside the scan.
+    cur, apps = parallel(lambda: out(["xdg-settings", "get", "default-web-browser"]), _desktop_apps)
     choices = []
-    for a in installed_apps():
+    for a in sorted(apps, key=lambda a: a["name"].lower()):
         if a["id"] in BROWSERS or "WebBrowser" in a["categories"]:
             choices.append({"id": a["id"] + ".desktop", "name": a["name"], "icon": a["icon"]})
     return {"browser": cur, "browsers": choices}
@@ -212,3 +222,13 @@ def set_startup(fname, on):
     with open(dst, "w", encoding="utf-8") as f:
         f.write("\n".join(out_l) + "\n")
     return {"ok": True}
+
+
+def online():
+    """True when the internet answers within 2 s (a TCP connection to Flathub), for the first-start wizard."""
+    import socket
+    try:
+        with socket.create_connection(("dl.flathub.org", 443), timeout=2):
+            return True
+    except OSError:
+        return False

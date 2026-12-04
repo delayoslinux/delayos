@@ -51,7 +51,7 @@ NIC 인터럽트 같은 항목은 VM에서 측정 자체가 불가능합니다.
 | `split_lock_detect=off` | 있음 |
 | PREEMPT full, 1000 Hz | 커널 설정 (`preempt=full` 불필요) |
 | ntsync 모듈 부팅 시 로드, `/dev/ntsync` 0666, `PROTON_USE_NTSYNC=1`/`PROTON_ENABLE_NTSYNC=1` | 있음 (VM에서 확인) |
-| sched-ext `scx_lavd`, 게이밍 모드에서 `--performance` | 있음 (전환 0.5–1 s, 확인) |
+| 커널 BORE 스케줄러, 기본으로 sched-ext 안 씀(Round 17: scx_lavd보다 깨우기 지연이 낮음, 측정); 게이밍 모드에서 스케줄러를 바꾸지 않음 | 있음 (scx_lavd/bpfland는 설정에서 고르는 실험 옵션) |
 | amd_pstate active + 게이밍 모드에서 EPP/거버너 performance, 끄면 복원 | 있음 |
 | X3D `amd_x3d_vcache` = cache (udev, 게이밍 모드) + gamemode의 V-Cache 코어 고정(`pin_cores=yes`) | 있음 |
 | AMD GPU `power_dpm_force_performance_level=high` 게이밍 중에만 | 있음 (gamemode.ini + 복원) |
@@ -75,7 +75,6 @@ NIC 인터럽트 같은 항목은 VM에서 측정 자체가 불가능합니다.
 | libinput 디바운스 끔 (`ModelBouncingKeys`) | libinput은 튀는(bouncing) 스위치가 감지될 때만 디바운스를 켜고 누름은 지연하지 않음. 정상 마우스에서 이득 0, 낡은 스위치에서는 더블클릭이 생김 |
 | `KWIN_DRM_NO_AMS=1` | AMS는 atomic modesetting. 커널 6.8+와 KWin 6은 atomic async flip으로 tearing을 하므로 필요 없고, 끄면 VRR·HDR·다중 모니터가 깨질 수 있음 |
 | KWin `LatencyPolicy` | KWin 6.8 바이너리에 이 키가 없음(`strings libkwin.so.6`): 이미 읽히지 않는 설정. KWin은 렌더 시간을 재서 합성 시점을 스스로 잡고, 안전 여유는 `KWIN_DRM_OVERRIDE_SAFETY_MARGIN`으로만 바뀜. 그 여유는 데스크톱 합성에만 쓰이고, 전체 화면 게임은 tearing(비동기 플립) + 직접 스캔아웃으로 합성 일정을 거치지 않으므로 줄이지 않음(놓친 프레임만 늘어남) |
-| VRR 기본값 변경 | KWin 6 기본이 "자동"(전체 화면 게임에서만 VRR). DelayOS는 덮어쓰지 않음. VM 출력은 VRR을 지원하지 않아 `Never`로 기록됨(실기기 미확인) |
 | `MESA_VK_WSI_PRESENT_MODE` 시스템 전체 | 데스크톱 앱이 찢어짐. 게임에만(`delay-game`) |
 | `PROTON_ENABLE_WAYLAND`를 Steam 전체 기본값으로 | Steam 오버레이와 일부 실행기, 게임 안 한글 입력(IME)이 winewayland에서 제한적. `delay-game`을 쓴 게임에만 |
 | `mesa_glthread=true` 강제 | Mesa가 drirc로 앱별로 켬. 전체 강제는 일부 GL 게임을 깨뜨림 |
@@ -101,9 +100,9 @@ NIC 인터럽트 같은 항목은 VM에서 측정 자체가 불가능합니다.
 | USB 폴링 (장치 → 호스트) | full-speed 1 ms, high-speed 125 µs | `usbhid.*poll=1`, HID 자동 절전 끔 | 측정 불가(VMware 가상 USB) | 실기기에서 `--mouse` |
 | 커널 입력 → 사용자 프로그램 (evdev → KWin의 libinput 스레드와 같은 경로, SCHED_RR 1) | 수 µs (깨우기 + 복사) | KWin의 libinput 스레드는 이미 SCHED_RR 1 (`cap_sys_nice`, 확인) | 중앙값 27–29 µs, p99 92 µs | **100 µs 안** (VM에서도) |
 | 실시간 스레드 깨우기 (KWin 메인/출력/입력 스레드) | 1–10 µs (PREEMPT full, 1000 Hz) | PREEMPT full, `nowatchdog`, per-CPU 워크큐 | p99 739–755 µs | VM은 호스트 스케줄링이 좌우(최대 0.9 s). 실기기 목표 p99 < 100 µs |
-| 일반 스레드 깨우기 (게임 스레드) | 수십 µs | scx_lavd(게이밍에서 `--performance`), 타이머 슬랙 1 ns(`delay-game`) | p99 766–784 µs | 위와 같음 |
+| 일반 스레드 깨우기 (게임 스레드) | 수십 µs | 커널 BORE 스케줄러, 타이머 슬랙 1 ns(`delay-game`) | p99 766–784 µs | 위와 같음 |
 | 합성기 | 전체 화면 게임: 0 (직접 스캔아웃 + tearing) | `AllowTearing=true`, 즉시 표시(`delay-game`) | VM에는 직접 스캔아웃 없음 | 설정 확인 |
-| 스캔아웃 | 1 / 주사율 | VRR 자동(KWin 기본) | — | 하한 |
+| 스캔아웃 | 1 / 주사율 | VRR "자동" (`delay-display-defaults`가 설정, 라운드 17) | — | 하한 |
 | 오디오 출력 | 퀀텀 64–128 프레임(1.3–2.7 ms)에서 끊김 위험 | 게이밍 중 상한 512 (10.7 ms, 더 낮게 요청한 프로그램은 그 값) | 2048 → 512 → 2048 확인, VM(하한 1024)은 그대로 둠 | 안전한 값. 실제 사운드 카드에서 256의 끊김 여부는 미확인 |
 
 `threadirqs` + xhci/usbhid IRQ 스레드에 SCHED_FIFO(rtirq 방식)는 넣지 않았습니다. 지금의 경로는 하드
@@ -135,7 +134,7 @@ threadirqs는 그 앞에 IRQ 스레드 깨우기를 하나 더 넣으므로, 다
 
 - 실시간 p99가 100 µs를 넘으면: BIOS의 Global C-State/전원 관리를 확인하세요(C6 깨어남이 수십 µs).
   DelayOS는 X3D 부스트를 위해 C-state를 막지 않습니다.
-- 부하 중에만 넘으면: 게이밍 모드를 켜고 다시 재세요(scx_lavd 성능 모드, irqbalance 정지).
+- 부하 중에만 넘으면: 게이밍 모드를 켜고 다시 재세요(성능 거버너/EPP, irqbalance 정지).
 - 입력 경로가 넘으면: 같은 시간에 돌아가는 프로그램(브라우저 영상 등)을 끄고 다시 재세요.
 - 마우스 간격이 1000 µs보다 길면: 마우스 자체가 125/500 Hz입니다(제조사 소프트웨어 설정) 또는
   `usbhid.mousepoll`이 커널 옵션에 없습니다.
@@ -447,3 +446,64 @@ Android 앱 296 / 640, 터미널 146 / 500, 작업 관리자 차가움 648, 계�
 - **게임 우선순위:** CachyOS ananicy 규칙이 일부 런처(Steam, Ubisoft Connect, EA app, Heroic, Wine explorer/services, EAC start_protected_game 등)를 배경 등급에 두어, 런처에서 시작한 게임이 SCHED_IDLE·nice 16·idle I/O를 물려받았습니다. `00-delayos/launchers.rules`(런처 26개 중립 값)와 게임 시작 훅의 `game_prio_fix`(nice -5, I/O best-effort 0, 타이머 슬랙 1 ns)로 고쳤습니다. build.sh는 DelayOS 규칙과 이름이 같은 CachyOS 규칙을 지워 읽는 순서에 기대지 않습니다.
 - **게이밍 모드:** 훅 순서 경쟁(시작/끝이 뒤바뀌어 부스트가 게임 중 풀리던 문제)은 GameMode의 실제 게임 목록으로 판단합니다. sched-ext가 없던 PC에서 게임 뒤에 scx_lavd를 켜던 버그를 고쳤습니다.
 - **커널 7.3.7-1:** `WQ_POWER_EFFICIENT_DEFAULT`, `ZSWAP_DEFAULT_ON`, `ACPI_DEBUG`, `PM_DEBUG`, `X86_BOOTPARAM_MEMORY_CORRUPTION_CHECK`(60초 타이머), `DEBUG_SHIRQ`, `MMIOTRACE`, `DM_DEBUG` 끔. `NR_CPUS` 8192 → 512(MAXSMP 끔: CPU 마스크가 스택에 놓임).
+
+## 라운드 17: 디스플레이·입력·오디오·GPU (2026-12-04)
+
+코드와 설정만 바꿨고 아직 측정하지 않았습니다. **실기 확인 필요**라고 적은 것은 VM에서 볼 수 없습니다
+(가상 화면은 60 Hz 모드 하나뿐이고 VRR·HDR·tearing이 없음).
+
+### 디스플레이 기본값 (`delay-display-defaults`)
+- **최고 주사율, VRR "자동":** KWin은 처음 보는 모니터에 이미 기본 크기·최고 주사율(50 Hz 이상, KWin
+  `outputconfigurationstore.cpp`의 `chooseMode`)을 주지만 **VRR은 "사용 안 함"**(`generateConfig`:
+  `vrrPolicy … value_or(VrrPolicy::Never)`)이고, 예전 설정이 남긴 느린 모드는 그대로 둡니다. 여기 있던 "KWin 6 기본이
+  자동" 설명은 틀렸습니다. `usr/lib/delayos/delay-display-defaults`(사용자 유닛 `delay-display-defaults.service`)가
+  모니터마다 한 번, 기본 크기·최고 주사율과 VRR "자동"(전체 화면 게임에서만 VRR)을 설정합니다(VRR은 지원하는 모니터만).
+- **실행 시점, 데몬 없음:** 로그인 때(`/etc/xdg/autostart/org.delayos.DisplayDefaults.desktop`)와 디스플레이를
+  연결·분리할 때(KWin 스크립트 `delayos_displaydefaults`: `workspace.screensChanged` → systemd `StartUnit`). 한 번에
+  `kscreen-doctor -j` 한 번.
+- **직접 바꾼 설정은 그대로:** 모니터마다(EDID sha256, 없으면 커넥터 이름) 설정한 값을
+  `~/.local/state/delayos/display-defaults.json`에 기억합니다. 나중에 모드나 VRR 정책이 그 값과 다르면 사람이 바꾼
+  것으로 보고 그 설정은 다시 건드리지 않습니다. 처음 볼 때 기본 크기가 아니면 직접 고른 것으로 봅니다. 예외 하나:
+  이미 설치된 PC에서 첫 실행은 일부러 고른 "기본 크기 60 Hz"나 "VRR 사용 안 함"을 KWin 기본값과 구별할 수 없어 한 번
+  올립니다. 설정 › 디스플레이에서 되돌리면 그 뒤로는 그대로입니다. VM에서는 실행하지 않습니다
+  (`ConditionVirtualization=no`; VM은 `delay-vm-autofit`가 호스트 창 크기를 따름).
+  확인: `/usr/lib/delayos/delay-display-defaults --dry-run` (VM에서도 됨).
+- **설정 › 디스플레이:** VRR 선택(사용 안 함 / 항상 / 전체 화면 앱에서만)은 이미 있었고, 이제 VRR이 없는 디스플레이에서는
+  "이 디스플레이는 VRR을 지원하지 않습니다"로 꺼져 보입니다(kscreen-doctor는 지원하는 출력에만 `vrrPolicy`를 씀).
+  새로: **HDR**과 **넓은 색 영역** 스위치. 그 기능을 알리는 디스플레이에서만 보입니다
+  (`kscreen-doctor output.N.hdr|wcg.enable|disable`). 둘 다 기본은 꺼짐.
+- **Tearing:** `kwinrc [Compositing] AllowTearing=true`(KWin 기본값, 명시만) + `delay-game`의 즉시 표시. KWin에는
+  tearing 창 규칙이 없고, 게임이 tearing-control 프로토콜로 요청합니다(Mesa WSI `immediate`, Xwayland 비동기 플립).
+  **실기 확인 필요.**
+- **합성기 키:** KWin master의 `kwin.kcfg`에서 `[Compositing]` 키는 `AllowTearing` 하나뿐입니다. `LatencyPolicy`와
+  `MaxFramesInFlight`는 없고, KWin 6 소스 어디에서도 읽지 않는 `GLCore=true`는 `/etc/xdg/kwinrc`에서 지웠습니다.
+- **직접 스캔아웃:** 게이밍 모드는 blur, contrast, 미끄러지는 팝업, 반투명, 흔들리는 창, 요술 램프를 내리고 애니메이션
+  속도를 0으로 둡니다. 둥근 모서리 효과는 그대로: 업스트림 `blocksDirectScanout()`이 false입니다. 야간 모드는 색
+  파이프라인이 없는 GPU에서 셰이더 패스가 필요할 수 있으나 바꾸지 않았습니다. **실기 확인 필요.**
+- **하드웨어 커서:** DelayOS 어디에서도 `KWIN_FORCE_SW_CURSOR`(KWin의 유일한 강제 스위치, `workspacescene.cpp`)를
+  설정하지 않습니다.
+- **모니터 오버드라이브:** OS가 바꿀 길은 DDC/CI뿐이고(제조사마다 다른 VCP 코드, 노출하지 않는 모니터가 많음)
+  `ddcutil`은 넣지 않았습니다. 모니터 자체 메뉴에서 설정하세요.
+- **delay-bench system:** 요약에 `Display:` 줄 추가(출력마다 모드, 주사율, 그 크기의 최고 주사율, VRR·HDR 상태;
+  `kscreen-doctor -j`).
+
+### 입력
+- USB HID 자동 절전: 이미 꺼짐(`50-delay-usb-hid-pm.rules`), 블루투스 `btusb enable_autosuspend=0`(라운드 15).
+- 폴링: `usbhid.mousepoll=1 kbpoll=1 jspoll=1`이 이미 커널 옵션에 있어(위 표) 따로 폴링 옵션을 넣지 않았습니다. xHCI
+  컨트롤러가 짧은 간격을 따르는지는 **실기 확인 필요**.
+- 설정 › 마우스: 새 **게이밍 (원시 입력)** 스위치 = 지원하는 모든 마우스에 libinput flat 가속 프로필(KWin이 kcminputrc에
+  저장). 게이밍 모드는 여전히 켜져 있는 동안 adaptive 마우스를 flat으로 두고, 게이밍 모드 중에 설정에서 고른 값은
+  게이밍 모드가 끝나도 되돌리지 않습니다.
+- 컨트롤러: `hid-playstation`(DualShock 4 / DualSense)은 커널에 기본값 그대로, `xpadneo-dkms`(블루투스 Xbox)는 선택
+  AUR 패키지로 기본값 그대로. 바꾼 것 없음.
+
+### 오디오
+- 게이밍 모드는 PipeWire `clock.max-quantum`을 512로 낮추고(`gaming.conf audio_quantum=`, 0 = 끔, 256 가능) 끝나면
+  되돌립니다. `clock.force-quantum`은 일부러 쓰지 않습니다(위 표). 256·128 상한은 실제 사운드 장치에서 지직거림
+  시험이 필요합니다. **실기 확인 필요.**
+
+### GPU
+- AMD: 게이밍 모드가 `pp_power_profile_mode`에서 `3D_FULL_SCREEN` 작업 부하도 고릅니다(GPU 세대마다 다른 번호를 이름으로
+  찾음; LACT/CoreCtrl의 CUSTOM 프로필은 그대로; 끝나면 이전 번호로). **실기 확인 필요.**
+- 셰이더 캐시, NVIDIA threaded optimization, DXVK/VKD3D 기본값, `RADV_PERFTEST`, gamescope:
+  [gaming-performance.md](gaming-performance.md) 4장.

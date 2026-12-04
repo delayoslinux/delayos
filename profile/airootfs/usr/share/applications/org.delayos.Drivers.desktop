@@ -12,4 +12,5 @@ Terminal=false
 StartupNotify=true
 StartupWMClass=org.delayos.Drivers
 Categories=System;Settings;HardwareSettings;Qt;
-Keywords=driver;nvidia;amd;intel;gpu;wifi;드라이버;그래픽;
+Keywords=driver;nvidia;amd;intel;gpu;wifi;graphics;
+Keywords[ko]=driver;nvidia;amd;intel;gpu;wifi;드라이버;그래픽;

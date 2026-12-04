@@ -13,7 +13,7 @@
 #     /EFI/BOOT/mmx64.efi        MokManager of shim-signed
 #     /EFI/BOOT/grubx64.efi      GRUB of delayos-sb-general (signed with the DelayOS general key, SBAT)
 #     /EFI/BOOT/BOOTIA32.EFI     unsigned GRUB for 32-bit UEFI (no Secure Boot there), when grub has i386-efi
-#     /EFI/DelayOS/grub.cfg      tools/iso-secureboot/grub.cfg: finds the live volume, boots it, no menu
+#     /EFI/DelayOS/grub.cfg      tools/iso-secureboot/grub.cfg: finds the live volume; menu English (default, 5 s) / 한국어 (delay.lang=ko)
 #     /delayos-general-ca.cer    DelayOS general CA (public) for MokManager's "Enroll key from disk"
 #   ISO 9660: the same /EFI tree and /delayos-general-ca.cer (USB sticks made by copying the files,
 #     and firmware that hands GRUB the whole DVD), /boot/grub/fonts/unicode.pf2 (Korean menu), /boot/grub/grub.cfg (a plain entry
@@ -131,8 +131,12 @@ cat > "$WORK/loopback-grub.cfg" <<EOF
 # /boot/syslinux (BIOS). Written by tools/iso-secureboot.sh.
 set default=0
 set timeout=3
-menuentry "DelayOS (live / install)" --class delayos --class gnu-linux --class os {
+menuentry "Start DelayOS" --class delayos --class gnu-linux --class os {
     linux /$INSTALL_DIR/boot/$ARCH/vmlinuz-linux-delayos archisobasedir=$INSTALL_DIR archisosearchuuid=$UUID ${OPTS//|/ }
+    initrd /$INSTALL_DIR/boot/$ARCH/initramfs-linux-delayos.img
+}
+menuentry "Start DelayOS in Korean" --class delayos --class gnu-linux --class os {
+    linux /$INSTALL_DIR/boot/$ARCH/vmlinuz-linux-delayos archisobasedir=$INSTALL_DIR archisosearchuuid=$UUID ${OPTS//|/ } delay.lang=ko
     initrd /$INSTALL_DIR/boot/$ARCH/initramfs-linux-delayos.img
 }
 EOF

@@ -28,3 +28,4 @@ TWindow 1.0 TWindow.qml
 TTabStrip 1.0 TTabStrip.qml
 TPageIn 1.0 TPageIn.qml
 PerfModes 1.0 PerfModes.js
+Tr 1.0 Tr.js

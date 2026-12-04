@@ -36,7 +36,7 @@ TButton {
             spacing: 6
             Item {
                 width: parent.width; height: 30
-                Text { anchors.verticalCenter: parent.verticalCenter; x: 6; text: pop.month.getFullYear() + "년 " + (pop.month.getMonth() + 1) + "월"; font.family: Theme.font; font.pixelSize: 13; font.weight: Font.DemiBold; color: Theme.text1 }
+                Text { anchors.verticalCenter: parent.verticalCenter; x: 6; text: qsTr("%1년 %2월").arg(pop.month.getFullYear()).arg(pop.month.getMonth() + 1); font.family: Theme.font; font.pixelSize: 13; font.weight: Font.DemiBold; color: Theme.text1 }
                 Row {
                     anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
                     TIconButton { box: 28; iconName: "chevron-up"; onClicked: pop.month = new Date(pop.month.getFullYear(), pop.month.getMonth() - 1, 1) }
@@ -46,7 +46,7 @@ TButton {
             Grid {
                 columns: 7
                 Repeater {
-                    model: ["일", "월", "화", "수", "목", "금", "토"]
+                    model: qsTr("일,월,화,수,목,금,토").split(",")
                     delegate: Text { required property string modelData; width: 35; height: 24; text: modelData; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; font.family: Theme.font; font.pixelSize: 11; color: Theme.text3 }
                 }
                 Repeater {

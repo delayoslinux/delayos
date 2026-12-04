@@ -136,7 +136,7 @@ PlasmoidItem {
                     spacing: 6
                     visible: search.displayText === ""
                     Glyph { name: "search"; size: 13; color: Theme.text3; anchors.verticalCenter: parent.verticalCenter }
-                    Text { text: "검색"; font.family: Theme.font; font.pixelSize: 12; color: Theme.text3 }
+                    Text { text: Tr.t("검색"); font.family: Theme.font; font.pixelSize: 12; color: Theme.text3 }
                 }
                 TextInput {
                     id: search
@@ -175,7 +175,7 @@ PlasmoidItem {
                 visible: root.shown.length === 0 && search.displayText.trim() !== ""
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: Math.round(parent.height * 160 / 1080) + 40
-                text: "검색 결과가 없습니다"
+                text: Tr.t("검색 결과가 없습니다")
                 font.family: Theme.font
                 font.pixelSize: 14
                 color: Qt.rgba(1, 1, 1, 0.7)

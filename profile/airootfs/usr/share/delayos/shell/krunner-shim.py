@@ -6,7 +6,7 @@ application call ActivateAction("Query", [text typed so far]) on /org/kde/krunne
 query(text) on /App, one key per call). With the stock service that opened KRunner's own window, and
 Enter there ran its first match (a web search in the browser). The session bus starts this program for
 that name instead (/usr/local/share/dbus-1/services/org.kde.krunner.service comes before /usr/share),
-and it passes the text on to the command bar (`delay-shell query commandbar <text>`, the Meta+Space bar).
+and it passes the text on to the command bar (`delay-shell query commandbar <text>`, the Win+S bar).
 
 - Keys of the old interface arrive one call each: they are joined (calls less than 0.7 s apart).
 - display / toggleDisplay and the freedesktop Activate call (Alt+F2 starts the `krunner` binary, which

@@ -11,7 +11,8 @@ export QT_QUICK_BACKEND="${QT_QUICK_BACKEND:-software}"
 # driver): wlroots' GL and Vulkan renderers cannot start there ("EGL_NOT_INITIALIZED ... Failed to create
 # renderer") and sway exited in the same second, back to the login screen. Its CPU renderer (pixman) works
 # everywhere; on a PC without a GPU it is also cheaper than llvmpipe.
-if [[ -z ${WLR_RENDERER:-} && $(cat /run/delay/render 2>/dev/null) == software ]]; then
+render=; { read -r render < /run/delay/render; } 2>/dev/null      # a read, not a cat process
+if [[ -z ${WLR_RENDERER:-} && $render == software ]]; then
   export WLR_RENDERER=pixman
 fi
 start=$SECONDS

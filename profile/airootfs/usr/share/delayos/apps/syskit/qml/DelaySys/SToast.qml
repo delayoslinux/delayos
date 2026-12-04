@@ -14,7 +14,7 @@ Rectangle {
     width: row.implicitWidth + 30
     height: 39
     radius: Theme.rSm
-    color: Theme.dark ? "#262A33" : "#2A2D35"
+    color: Theme.dark ? "#353539" : "#3A3A3F"
     border.width: 1
     border.color: Qt.rgba(1,1,1,0.08)
     opacity: 0
@@ -32,9 +32,9 @@ Rectangle {
         Rectangle {
             width: 15; height: 15; radius: 7.5; color: root.iconColor
             anchors.verticalCenter: parent.verticalCenter
-            SIcon { anchors.centerIn: parent; name: root.icon; size: 10; tint: "#0E1018" }
+            SIcon { anchors.centerIn: parent; name: root.icon; size: 10; tint: "#1C1C1F" }
         }
-        SText { text: root.text; color: "#F2F3F5"; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter }
+        SText { text: root.text; color: "#F7F7F8"; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter }
     }
     SequentialAnimation {
         id: anim

@@ -1,0 +1,63 @@
+#!/usr/bin/python3 -I
+# delay-nobrowser [URL]: the last handler for web links (etc/xdg/mimeapps.list). DelayOS ships no web browser
+# (round 17): until one is installed, a link opens this small window instead of nothing. It offers the
+# browsers of the Delay Store (one click each) and copies the link so it can be pasted later.
+import os
+import subprocess
+import sys
+sys.path.append("/usr/share/delayos/apps/common")
+from i18n import tr  # noqa: E402
+from PySide6.QtWidgets import (QApplication, QDialog, QLabel, QPushButton, QVBoxLayout, QHBoxLayout,
+                               QGridLayout)  # noqa: E402
+from PySide6.QtGui import QIcon, QGuiApplication  # noqa: E402
+
+url = next((a for a in sys.argv[1:] if not a.startswith("-")), "")
+BROWSERS = [("Google Chrome", "com.google.Chrome"), ("Firefox", "org.mozilla.firefox"),
+            ("Microsoft Edge", "com.microsoft.Edge"), ("Brave", "com.brave.Browser"),
+            ("Opera", "com.opera.Opera"), ("Vivaldi", "com.vivaldi.Vivaldi")]
+
+
+def store(*args):
+    subprocess.Popen(["delay-store", *args], start_new_session=True,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+app = QApplication(sys.argv)
+app.setDesktopFileName("org.delayos.NoBrowser")
+dlg = QDialog()
+dlg.setWindowTitle(tr("웹 브라우저 없음"))
+dlg.setWindowIcon(QIcon.fromTheme("internet-web-browser"))
+lay = QVBoxLayout(dlg)
+lay.setContentsMargins(22, 20, 22, 18)
+lay.setSpacing(10)
+head = QLabel("<b>" + tr("웹 브라우저가 설치되어 있지 않습니다") + "</b>")
+head.setStyleSheet("font-size: 15px")
+lay.addWidget(head)
+body = QLabel(tr("링크를 열려면 딜레이스토어에서 브라우저를 하나 설치하세요. 설치한 브라우저가 기본 브라우저가 됩니다."))
+body.setWordWrap(True)
+lay.addWidget(body)
+if url:
+    QGuiApplication.clipboard().setText(url)
+    u = QLabel(tr("링크를 클립보드에 복사했습니다:") + " " + (url if len(url) < 70 else url[:67] + "…"))
+    u.setWordWrap(True)
+    u.setStyleSheet("color: palette(placeholder-text)")
+    lay.addWidget(u)
+grid = QGridLayout()
+grid.setSpacing(8)
+for i, (name, app_id) in enumerate(BROWSERS):
+    b = QPushButton(name)
+    b.setMinimumHeight(34)
+    b.clicked.connect(lambda _=False, a=app_id: (store(a), dlg.accept()))
+    grid.addWidget(b, i // 3, i % 3)
+lay.addLayout(grid)
+row = QHBoxLayout()
+row.addStretch(1)
+more = QPushButton(tr("딜레이스토어 열기"))
+more.clicked.connect(lambda: (store("--search", "browser"), dlg.accept()))
+close = QPushButton(tr("닫기"))
+close.clicked.connect(dlg.reject)
+row.addWidget(more)
+row.addWidget(close)
+lay.addLayout(row)
+dlg.resize(460, 0)
+dlg.exec()

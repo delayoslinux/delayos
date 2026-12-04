@@ -28,7 +28,7 @@ re_uuid="$(blkid -s UUID -o value "$re_dev" 2>/dev/null)"
 [ -n "$re_uuid" ] || exit 0
 root_uuid="$(blkid -s UUID -o value "$root_dev" 2>/dev/null || true)"
 
-echo "DelayOS 복구 환경: $re_dev" >&2
+case ${LANG:-} in ko*) echo "DelayOS 복구 환경: $re_dev" >&2 ;; *) echo "DelayOS Recovery: $re_dev" >&2 ;; esac
 
 cat <<EOF
 insmod part_gpt
@@ -47,7 +47,7 @@ if search --no-floppy --fs-uuid --set=delay_re ${re_uuid} ; then
   set delay_re_act="\${delay_re_action}"
 
   # Hangul needs the graphical terminal with the unicode font (\$lang is set only then, 00_header)
-  if [ "x\${lang}" != x ]; then
+  if [ "x\${lang}" = xko_KR -o "x\${lang}" = xko ]; then
     set delay_t_re='DelayOS 복구'
     set delay_m_re='DelayOS 복구 환경을 불러오는 중...'
   else

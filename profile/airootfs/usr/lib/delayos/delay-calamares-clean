@@ -7,6 +7,11 @@
 # Live medium only (packages/delayos-live-only.list). Does nothing while a Calamares is running.
 set -u
 pgrep -x calamares >/dev/null 2>&1 && exit 0
+# $1: the text of the log button in the session language (delay-install-start)
+qss=/etc/calamares/branding/delayos/stylesheet.qss
+if [[ -n ${1:-} && -w $qss && $1 != *[\"\\]* ]]; then
+  sed -i "s|^QToolBar QToolButton { qproperty-text: \"[^\"]*\"; }|QToolBar QToolButton { qproperty-text: \"${1//|/}\"; }|" "$qss"
+fi
 mapfile -t roots < <(findmnt -rno TARGET 2>/dev/null | grep -E '^/tmp/calamares-root-[^/]+$' | sort -u)
 for r in "${roots[@]}"; do
   # swap files inside it (Calamares "파일로 스왑")

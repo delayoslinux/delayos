@@ -23,14 +23,14 @@ Item {
     }
     Component.onCompleted: { rows = backend.services(); reload() }
 
-    Text { x: 14; y: 14; text: "서비스"; font.family: Theme.font; font.pixelSize: 16; font.weight: Font.DemiBold; color: Theme.text1 }
+    Text { x: 14; y: 14; text: qsTr("서비스"); font.family: Theme.font; font.pixelSize: 16; font.weight: Font.DemiBold; color: Theme.text1 }
     Row {
         anchors.right: parent.right; anchors.rightMargin: 10; y: 8
         spacing: 2
-        TButton { variant: "ghost"; iconName: "play"; text: "시작"; font.weight: Font.Normal; fontSize: 12; enabled: page.sel !== ""; onClicked: { backend.serviceAction(page.sel, "start"); reloadLater.start() } }
-        TButton { variant: "ghost"; iconName: "ban"; text: "중지"; font.weight: Font.Normal; fontSize: 12; enabled: page.sel !== ""; onClicked: { backend.serviceAction(page.sel, "stop"); reloadLater.start() } }
-        TButton { variant: "ghost"; iconName: "refresh"; text: "다시 시작"; font.weight: Font.Normal; fontSize: 12; enabled: page.sel !== ""; onClicked: { backend.serviceAction(page.sel, "restart"); reloadLater.start() } }
-        TIconButton { iconName: "refresh"; tip: "새로 고침"; onClicked: page.reload() }
+        TButton { variant: "ghost"; iconName: "play"; text: qsTr("시작"); font.weight: Font.Normal; fontSize: 12; enabled: page.sel !== ""; onClicked: { backend.serviceAction(page.sel, "start"); reloadLater.start() } }
+        TButton { variant: "ghost"; iconName: "ban"; text: qsTr("중지"); font.weight: Font.Normal; fontSize: 12; enabled: page.sel !== ""; onClicked: { backend.serviceAction(page.sel, "stop"); reloadLater.start() } }
+        TButton { variant: "ghost"; iconName: "refresh"; text: qsTr("다시 시작"); font.weight: Font.Normal; fontSize: 12; enabled: page.sel !== ""; onClicked: { backend.serviceAction(page.sel, "restart"); reloadLater.start() } }
+        TIconButton { iconName: "refresh"; tip: qsTr("새로 고침"); onClicked: page.reload() }
     }
     Timer { id: reloadLater; interval: 2500; onTriggered: page.reload() }
 
@@ -38,7 +38,7 @@ Item {
         id: head
         y: 44; height: 36
         Repeater {
-            model: [["이름", 240], ["설명", Math.max(200, page.width - 360)], ["상태", 120]]
+            model: [[qsTr("이름"), 240], [qsTr("설명"), Math.max(200, page.width - 360)], [qsTr("상태"), 120]]
             delegate: Item {
                 required property var modelData
                 required property int index

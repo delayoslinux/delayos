@@ -3,6 +3,7 @@
     "KPlugin": {
         "Authors": [{ "Name": "DelayOS" }],
         "Description": "DelayOS top bar",
+        "Description[ko]": "DelayOS 상단 바",
         "Id": "org.delayos.panel.topbar",
         "License": "GPL-2.0+",
         "Name": "DelayOS top bar",

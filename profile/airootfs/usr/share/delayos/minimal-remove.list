@@ -1,19 +1,12 @@
-# Packages that the installer's "최소" (Minimal) choice removes after the image was copied
-# (usr/lib/delayos/delay-edition apply minimal; docs/ko/install-edition.md). One list for both choices:
-# the image is the same, Full keeps everything. "추천 구성 다시 설치" in the Store installs these again
-# (delay-edition restore). pacman -Rns takes what only they needed (dependencies) with them.
+# The editions are gone (docs/install-edition.md): the installer no longer removes anything. This list is
+# what the old "최소" (Minimal) choice removed; delay-edition restore (Store "추천 구성 다시 설치") installs it
+# again on PCs that were installed as Minimal before. Packages that are no longer in the image
+# (google-chrome, docker, NVIDIA, linux-lts) are not listed: they come from the Store or the network.
 #
-#   name      removed
-#   !name     protected: made an explicit package before the removal and checked after the dry run. A
-#             package of the list whose removal would take a protected one is skipped (log:
-#             /var/log/delayos-edition.log). Dry run on any system: /usr/lib/delayos/delay-edition check
-#
-# Stays in Minimal (nothing of it is listed): desktop (Plasma, SDDM), Files, Settings, Store (Flatpak),
-# terminal, calculator, Notepad, Task Manager, Korean input (fcitx5), drivers, gaming mode (gamemode,
-# gamescope, mangohud, scx), recovery/snapshots/Secure Boot tools, and everything DKMS needs.
+#   name      was removed by Minimal (installed again by restore)
+#   !name     was protected (kept by Minimal); not read any more
 
 ## ───────── Browser and media ─────────
-google-chrome
 vlc
 
 ## ───────── Android (Waydroid) ─────────
@@ -22,12 +15,10 @@ waydroid-helper
 waydroid-script-git
 lxc
 
-## ───────── Linux apps in containers, Windows Engine host ─────────
+## ───────── Linux apps in containers ─────────
 distrobox
 podman
 fuse-overlayfs
-docker
-docker-compose
 
 ## ───────── Steam, Proton (optional through the Store) ─────────
 steam
@@ -68,7 +59,7 @@ kcharselect
 !delayos-branding
 !delayos-shell
 !delayos-apps
-!delayos-winboot
+!delayos-winsetup
 !delayos-desktop
 !delayos-desktopmenu
 !delayos-keyring

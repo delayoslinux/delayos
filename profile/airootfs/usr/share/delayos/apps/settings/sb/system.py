@@ -3,6 +3,7 @@ import os
 import re
 import shutil
 from syskit import sh, out, kread, kwrite, parallel
+from i18n import tr
 
 
 def _read(p, d=""):
@@ -89,7 +90,7 @@ def device():
     product = _read("/sys/class/dmi/id/product_name")
     model = (vendor + " " + product).strip()
     if "VMware" in model or "QEMU" in model or "VirtualBox" in model:
-        model = model + " (가상 머신)"
+        model = model + tr(" (가상 머신)")
     return {"hostname": os.uname().nodename or _read("/etc/hostname", "delayos"), "model": model or "PC"}
 
 
@@ -116,9 +117,9 @@ def summary():
         "os": o.get("PRETTY_NAME", "DelayOS"), "osVersion": o.get("VERSION_ID", o.get("BUILD_ID", "")),
         "kernel": kernel, "plasma": plasma, "qt": _qt(),
         "disk": _human(st.total), "diskUsed": _human(st.used), "diskFrac": st.used / st.total if st.total else 0,
-        "uptime": "%d시간 %d분" % (up // 3600, (up % 3600) // 60),
+        "uptime": tr("%d시간 %d분") % (up // 3600, (up % 3600) // 60),
         "arch": os.uname().machine,
-        "secureBoot": "켬" if _secure_boot() else "끔",
+        "secureBoot": tr("켬") if _secure_boot() else tr("끔"),
     }
 
 
@@ -163,12 +164,12 @@ def storage():
     # nine folders, one du each, side by side: one after the other the page waited for the sum (the
     # Steam library and the package cache alone take seconds on a cold disk), now for the slowest.
     # A folder that does not exist is skipped without a process.
-    groups = [("cache", "임시 파일", [home + "/.cache"]),
-              ("trash", "휴지통", [home + "/.local/share/Trash"]),
-              ("pkg", "패키지 캐시", ["/var/cache/pacman/pkg"]),
-              ("flatpak", "Flatpak 앱", ["/var/lib/flatpak"]),
-              ("docs", "문서 및 사진", [os.path.join(home, d) for d in ("Documents", "Pictures", "문서", "사진")]),
-              ("games", "게임", [home + "/.local/share/Steam", home + "/Games"])]
+    groups = [("cache", tr("임시 파일"), [home + "/.cache"]),
+              ("trash", tr("휴지통"), [home + "/.local/share/Trash"]),
+              ("pkg", tr("패키지 캐시"), ["/var/cache/pacman/pkg"]),
+              ("flatpak", tr("Flatpak 앱"), ["/var/lib/flatpak"]),
+              ("docs", tr("문서 및 사진"), [os.path.join(home, d) for d in ("Documents", "Pictures", "문서", "사진")]),
+              ("games", tr("게임"), [home + "/.local/share/Steam", home + "/Games"])]
     paths = [p for _, _, ps in groups for p in ps if os.path.isdir(p)]
     size = dict(zip(paths, parallel(*[(lambda p=p: du(p)) for p in paths])))
     cats = [{"key": k, "name": n, "bytes": sum(size.get(p, 0) for p in ps)} for k, n, ps in groups]
@@ -188,30 +189,9 @@ def clean(what):
 
 
 # ---- power ------------------------------------------------------------------
-def _power_profiles():
-    """(active profile, [profiles]) from power-profiles-daemon.
-    One D-Bus property read through busctl (2 ms); `powerprofilesctl get` + `list` are two Python programs
-    of 64 ms each, which was most of the time the 전원 page needed before it could show anything.
-    Same order as `powerprofilesctl list` (fastest first). Falls back to that tool when the call fails."""
-    for name, path in (("net.hadess.PowerProfiles", "/net/hadess/PowerProfiles"),
-                       ("org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/PowerProfiles")):
-        rc, o = sh(["busctl", "--system", "--json=short", "call", name, path,
-                    "org.freedesktop.DBus.Properties", "GetAll", "s", name], 5)
-        if rc != 0:
-            continue
-        try:
-            import json
-            d = json.loads(o)["data"][0]
-            profiles = [p["Profile"]["data"] for p in d["Profiles"]["data"]]
-            return d["ActiveProfile"]["data"], profiles[::-1]
-        except Exception:
-            continue
-    return (out(["powerprofilesctl", "get"]),
-            re.findall(r"^\*?\s*([\w-]+):", out(["powerprofilesctl", "list"]), re.M))
-
-
+# (the power-profiles-daemon profile is part of 전원 모드 since round 17 (delay-perfmode): the page reads only
+# the battery and the timeouts here, no busctl / powerprofilesctl any more)
 def power():
-    prof, profiles = _power_profiles()
     bat = None
     for d in sorted(os.listdir("/sys/class/power_supply")) if os.path.isdir("/sys/class/power_supply") else []:
         base = "/sys/class/power_supply/" + d
@@ -222,18 +202,13 @@ def power():
     def g(group, key, dflt):
         return int(kread("powerdevilrc", ["AC", group], key, dflt) or dflt)
     return {
-        "profile": prof, "profiles": profiles, "battery": bat,
+        "battery": bat,
         # 안 함 is written as TurnOffDisplayWhenIdle=false with the old timeout left in place
         "screenOff": 0 if str(kread("powerdevilrc", ["AC", "Display"], "TurnOffDisplayWhenIdle", "true")).lower() == "false"
         else g("Display", "TurnOffDisplayIdleTimeoutSec", 600),
         "sleep": g("SuspendAndShutdown", "AutoSuspendIdleTimeoutSec", 1800),
         "sleepAction": int(kread("powerdevilrc", ["AC", "SuspendAndShutdown"], "AutoSuspendAction", 1) or 1),
     }
-
-
-def set_profile(p):
-    rc, _ = sh(["powerprofilesctl", "set", p])
-    return {"ok": rc == 0}
 
 
 def set_timeout(kind, seconds):
@@ -297,15 +272,33 @@ def set_notify(key, on):
     return {"ok": True}
 
 
-# ---- performance mode (delay-perfmode; 시스템 › 전원 › 성능 모드, also the Control Center chip) ---------
+# ---- power mode (delay-perfmode; 시스템 › 전원 및 배터리 › 전원 모드, also the Control Center chip) ------
+# 최고 성능 / 균형 / 절전 (round 17). Names from before (normal, gaming, minimal) read as their new mode.
+_PM_OLD = {"normal": "balanced", "gaming": "balanced", "minimal": "saver"}
+_PM = ("performance", "balanced", "saver")
+
+
 def perfmode():
     rc, o = sh(["/usr/local/bin/delay-perfmode", "get"])
-    m = (o or "").strip().split("\n")[0] if rc == 0 else "normal"
-    return {"mode": m if m in ("normal", "gaming", "saver", "minimal") else "normal"}
+    m = (o or "").strip().split("\n")[0] if rc == 0 else "balanced"
+    m = _PM_OLD.get(m, m)
+    return {"mode": m if m in _PM else "balanced"}
 
 
 def set_perfmode(m):
-    if m not in ("normal", "gaming", "saver", "minimal"):
+    m = _PM_OLD.get(m, m)
+    if m not in _PM:
         return {"ok": False}
     rc, _ = sh(["/usr/local/bin/delay-perfmode", "set", m], timeout=30)
+    return {"ok": rc == 0}
+
+
+# ---- 게임 모드 (delay-gamemode): its own switch next to the power mode (Control Center, Win+G) -----------
+def gamemode():
+    rc, o = sh(["/usr/local/bin/delay-gamemode", "status"])
+    return {"on": rc == 0 and (o or "").strip().startswith("on")}
+
+
+def set_gamemode(on):
+    rc, _ = sh(["/usr/local/bin/delay-gamemode", "on" if on else "off"], timeout=30)
     return {"ok": rc == 0}

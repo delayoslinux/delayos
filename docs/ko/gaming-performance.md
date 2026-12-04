@@ -8,7 +8,7 @@
 | Proton 기본 도구 | `/usr/bin/delay-steam-compat`, `/etc/xdg/autostart/org.delayos.SteamCompat.desktop` | 로그인할 때마다 셸이 판단(`delay-steam-compat-session`, Proton/Steam 패키지·도구 폴더·`config.vdf`가 바뀌었을 때만 Python, 14.6 of system-optimization.md) |
 | Ryzen X3D | `/usr/lib/udev/rules.d/62-delay-x3d.rules`, `delay-gamemode-root` | 부팅할 때, 게이밍 모드 |
 | GPU 드라이버 | `/usr/local/bin/delay-gpu-setup`, 드라이버 앱 | 설치할 때, CPU 맞춤 패키지를 켠 뒤, 드라이버 앱 |
-| 게이밍 모드 | `/usr/local/bin/delay-gamemode`, `delay-gamemode-root`, `/usr/bin/delay-game` | 상단바 게이밍 버튼(Meta+G), GameMode 훅 |
+| 게임 모드 | `/usr/local/bin/delay-gamemode`, `delay-gamemode-root`, `/usr/bin/delay-game` | 제어 센터 스위치(Win+G), GameMode 훅 |
 | 벤치마크 | `/usr/bin/delay-bench` | 직접 실행 |
 
 ## 1. CPU 맞춤 패키지 (`delay-cpu-opt`)
@@ -155,17 +155,29 @@ ISO에는 모든 제조사 드라이버가 들어 있고, 설치된 시스템은
   셰이더 캐시: `__GL_SHADER_DISK_CACHE_SIZE=10737418240`은 그대로, `__GL_SHADER_DISK_CACHE_SKIP_CLEANUP=1`은 뺐습니다. 이 값은
   크기 검사 자체를 끄므로 캐시가 한없이 자랐습니다. 그 밖의 `__GL_*` 조정은 게임마다 결과가 달라 넣지 않았습니다.
 
+### 라운드 17: GPU 기본값 점검 (2026-12-04)
+
+| 항목 | 결과 |
+|---|---|
+| `MESA_SHADER_CACHE_MAX_SIZE=10G`, `__GL_SHADER_DISK_CACHE_SIZE` 10 GiB | 이미 있음 (`etc/environment.d/90-delayos.conf`) |
+| `__GL_THREADED_OPTIMIZATIONS` | 전체에는 넣지 않음: 일부 OpenGL 게임을 깨뜨리거나 느리게 하고 Vulkan/DXVK에는 효과가 없음. 게임별로만: `__GL_THREADED_OPTIMIZATIONS=1 delay-game %command%` (DelayStrap은 Roblox용 옵션으로 제공) |
+| Proton의 DXVK / VKD3D-Proton | 기본값: 드라이버가 지원하면 graphics pipeline library(GPL)로 컴파일 끊김이 줄어, 비공식 "async" 포크가 필요 없음(안티치트 위험으로 넣지 않음). 설정할 것 없음 |
+| `RADV_PERFTEST` | 넣지 않음: 실험 옵션이고 여기서 효과를 잴 수 없음(`gpl`은 없어졌고 GPL이 RADV 기본) |
+| AMD `pp_power_profile_mode` = `3D_FULL_SCREEN` | 게이밍 모드에 새로 추가(5장). 실기 확인 필요 |
+| gamescope | 선택만: `DELAY_GAMESCOPE=1 delay-game %command%` 또는 `delay-gamemode gamescope on` (5장) |
+
 ## 5. 게이밍 모드
 
-상단바 버튼(Meta+G) 또는 `delay-gamemode on|off`. GameMode를 쓰는 게임이 시작되면 하드웨어 부분과 백그라운드 작업 정지는 버튼 없이도 적용됩니다(`gamemode.ini`의 훅; 백그라운드 작업 정지는 예전에는 버튼에서만). 훅은 작업을 백그라운드로 넘기고 바로 끝나므로 게임 시작을 기다리게 하지 않습니다.
+제어 센터 스위치(Win+G) 또는 `delay-gamemode on|off`. GameMode를 쓰는 게임이 시작되면 하드웨어 부분과 백그라운드 작업 정지는 스위치 없이도 적용됩니다(`gamemode.ini`의 훅; 백그라운드 작업 정지는 예전에는 버튼에서만). 훅은 작업을 백그라운드로 넘기고 바로 끝나므로 게임 시작을 기다리게 하지 않습니다.
 
 | 켤 때 | 끌 때 |
 |---|---|
 | 전원 프로필 performance | 켜기 전 프로필 |
 | 모든 코어 거버너 performance, EPP performance | 코어별로 켜기 전 값 |
-| `scx_lavd` gaming 모드(`--performance`) | 켜기 전 스케줄러와 모드 |
+| (Round 17: CPU 스케줄러는 커널 BORE 그대로; 이전 버전이 바꾸던 `scx_lavd --performance`는 끌 때 되돌림) | 켜기 전 스케줄러와 모드 |
 | X3D `amd_x3d_mode=cache` | 켜기 전 값 |
 | AMD GPU `power_dpm_force_performance_level=high` (잠든 외장 GPU는 깨우지 않음) | 켜기 전 값(보통 auto) |
+| AMD GPU 작업 부하 `pp_power_profile_mode` = `3D_FULL_SCREEN` (라운드 17; CUSTOM 프로필은 그대로) | 켜기 전 프로필 번호 |
 | packagekit, fwupd, irqbalance와 유지 보수 타이머 정지: snapper, 일일 스냅샷, fstrim, updatedb/plocate, man-db, pkgfile, logrotate, shadow, paccache, 키링 갱신 ([system-optimization.md](system-optimization.md)) | 실행 중이던 타이머만 다시 시작(버튼과 게임 중 마지막 하나가 끝날 때) |
 | KWin 블러 등 효과 해제, Baloo 일시 정지, Discover 알림 정지 | 로드되어 있던 효과만 다시 로드, 재개 |
 | CCD가 둘인 X3D: 게임은 V-Cache CCD, 시스템·배경·다른 앱과 GPU/NIC 인터럽트는 다른 CCD (3장) | 단위별 이전 `AllowedCPUs`와 인터럽트별 이전 친화성 |

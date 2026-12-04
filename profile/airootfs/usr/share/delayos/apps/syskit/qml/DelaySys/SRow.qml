@@ -23,7 +23,7 @@ Rectangle {
     radius: Theme.rMd
     color: flat ? "transparent" : ((clickable && ma.containsMouse) ? Theme.cardHover : Theme.card)
     border.width: Theme.dark ? 0 : (flat ? 0 : 1)
-    border.color: "#E6E7EB"
+    border.color: "#E9E9EC"
     opacity: enabled ? 1 : 0.5
     // keyboard: a clickable row is a Tab stop (Space / Enter open it, ↑ ↓ go on)
     activeFocusOnTab: clickable

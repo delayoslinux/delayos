@@ -67,7 +67,7 @@ Item {
         x: Math.min(cr.width - width, Math.max(0, cr.rx + cr.rw - width))
         y: Math.min(cr.height - height - 4, cr.ry + cr.rh + 10)
         spacing: 6
-        TButton { variant: "default"; text: "취소"; implicitHeight: 28; onClicked: win.tool = "" }
-        TButton { variant: "accent"; iconName: "check"; text: "적용"; implicitHeight: 28; onClicked: cr.apply() }
+        TButton { variant: "default"; text: qsTr("취소"); implicitHeight: 28; onClicked: win.tool = "" }
+        TButton { variant: "accent"; iconName: "check"; text: qsTr("적용"); implicitHeight: 28; onClicked: cr.apply() }
     }
 }

@@ -7,6 +7,7 @@
     delay-shell launch <files|settings|snip|...>     (start a DelayOS app, KDE fallback)
 
 popups: start commandbar controlcenter calendar clipboard emoji winx allapps
+        ("query perfmode MODE" is not a popup: DelayShell/PerfModeSync.qml takes the power mode from it)
         ("hide all" closes every popup)
 
 Inside plasmashell the dock/top bar use the in-process DelayShell.ShellBus instead; this script
@@ -25,7 +26,7 @@ NAMES = ("start", "commandbar", "controlcenter", "calendar", "clipboard", "emoji
 # delay-shell launch <app>: first installed desktop id wins (DelayOS app, then KDE fallback)
 APPS = {
     "files": ["org.delayos.Files", "org.kde.dolphin"],
-    "store": ["org.delayos.Store", "org.kde.discover"],
+    "store": ["org.delayos.Store"],               # the only store (KDE Discover was removed in round 17)
     "notepad": ["org.delayos.Notepad", "org.kde.kwrite", "org.kde.kate"],
     "calculator": ["org.delayos.Calculator", "org.kde.kcalc"],
     "settings": ["org.delayos.Settings", "systemsettings"],
@@ -58,7 +59,7 @@ def launch(key, extra):
 def main():
     if len(sys.argv) >= 3 and sys.argv[1] == "launch":
         return launch(sys.argv[2], sys.argv[3:])
-    query =len(sys.argv) == 4 and sys.argv[1] == "query"
+    query = len(sys.argv) == 4 and sys.argv[1] == "query"
     if not query and (len(sys.argv) != 3 or sys.argv[1] not in ("toggle", "show", "hide")) or sys.argv[2:3] == [] or sys.argv[2] not in NAMES:
         sys.stderr.write("usage: delay-shell toggle|show|hide <%s>\n" % "|".join(NAMES))
         return 2

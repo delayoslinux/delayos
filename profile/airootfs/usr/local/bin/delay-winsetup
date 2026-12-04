@@ -1,7 +1,8 @@
 #!/usr/bin/python3
-# DelayOS "Windows 게임 지원": installs a real Windows 11 next to DelayOS on a partition that
-# DelayOS never shows, so kernel anti-cheat games run there through "Windows 전환" (delay-winboot).
-# Documentation: docs/windows-switch.md. Python 3 stdlib only. Everything that changes the disk
+# DelayOS Secure Boot chain (sb-setup, sb-kernel, sb-install; docs/ko/secure-boot.md) and the upkeep of a
+# hidden Windows 11 that older DelayOS installers set up for kernel anti-cheat games. Round 17 removed
+# "Windows 전환" (delay-winboot) and the installer page, so nothing in DelayOS starts a new hidden Windows any
+# more; the Windows commands below stay only for systems that already have one. Python 3 stdlib only. Everything that changes the disk
 # goes through run(), which only logs when --dry-run is given.
 #
 #   probe [--write]                 facts for the installer page (JSON; --write also writes
@@ -28,7 +29,7 @@
 #   sb-setup | sb-kernel            Secure Boot chain (shim + DelayOS general key), see the doc
 #   sb-install --root DIR [--force] installer (Calamares, every installation): when the PC runs with
 #                                   Secure Boot ON, boot the new system through the same chain
-#                                   (docs/secure-boot.md); does nothing with Secure Boot off
+#                                   (docs/ko/secure-boot.md); does nothing with Secure Boot off
 #   prefetchd                       installer helper (root, next to Calamares, 127.0.0.1 only): starts
 #                                   the official download when the option is switched on and applies
 #                                   Windows to its partition while DelayOS is copied (see cmd_prefetchd)
@@ -54,6 +55,31 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+
+
+def _ko():
+    """Texts for the user in Korean? English is the default (docs/ko/i18n.md). The first set, non-C value of
+    DELAYOS_LANG, LANGUAGE, LC_ALL, LC_MESSAGES, LANG decides; none (a service): LANG= of /etc/locale.conf."""
+    for k in ("DELAYOS_LANG", "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"):
+        v = os.environ.get(k, "")
+        if v and v != "POSIX" and v != "C" and not v.startswith("C."):
+            return v.startswith("ko")
+    try:
+        with open("/etc/locale.conf", encoding="utf-8") as f:
+            for line in f:
+                if line.startswith("LANG="):
+                    return line[5:].strip().strip('"').startswith("ko")
+    except OSError:
+        pass
+    return False
+
+
+KO = _ko()
+
+
+def T(ko, en):
+    return ko if KO else en
+
 
 os.environ["PATH"] = "/usr/local/sbin:/usr/local/bin:/usr/bin:/usr/sbin:/bin:/sbin"
 os.environ["LC_ALL"] = "C"
@@ -85,36 +111,36 @@ MOK_PASSWORD = "delayos"
 UA = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0"
 
 MSG = {
-    "not_uefi": "이 PC는 UEFI 방식으로 부팅되지 않았습니다. Windows 게임 지원은 UEFI에서만 설치할 수 있습니다.",
-    "no_tpm": "TPM 2.0을 찾지 못했습니다. Windows 11과 Vanguard(발로란트)에 필요합니다. BIOS에서 TPM(fTPM/PTT)을 켜 주세요.",
-    "not_gpt": "DelayOS를 설치한 디스크가 GPT 방식이 아니어서 Windows 파티션을 만들 수 없습니다.",
-    "luks": "디스크 암호화를 사용하는 설치에서는 Windows 게임 지원을 함께 설치할 수 없습니다.",
-    "fs": "이 파일 시스템에서는 DelayOS 파티션 크기를 조정할 수 없습니다 (btrfs, ext4, xfs만 지원).",
-    "not_empty": "DelayOS 파티션이 비어 있지 않아 안전하게 크기를 줄일 수 없습니다.",
-    "too_small": "디스크 공간이 부족합니다. Windows와 설치 파일을 넣고도 DelayOS에 20GB 이상이 남아야 합니다.",
-    "root_dev": "DelayOS 파티션을 확인하지 못했습니다.",
-    "tool": "필요한 도구가 설치되어 있지 않습니다: {0}",
-    "parts_failed": "Windows 파티션을 만들지 못했습니다.",
-    "state": "앞 단계(파티션 준비) 정보가 없습니다.",
-    "verify": "준비된 파티션을 다시 확인하지 못했습니다. 안전을 위해 중단했습니다.",
-    "esp": "EFI 시스템 파티션을 찾지 못했습니다.",
-    "esp_full": "EFI 시스템 파티션에 남은 공간이 부족합니다 (80MB 필요).",
-    "has_windows": "이 PC의 EFI 시스템 파티션에 이미 Windows 부팅 파일이 있습니다. 기존 Windows를 건드리지 않기 위해 중단했습니다. 기존 Windows는 'Windows 전환'으로 그대로 사용할 수 있습니다.",
-    "download": "Microsoft에서 Windows 설치 파일을 받지 못했습니다. 인터넷 연결을 확인하거나, 직접 받은 Windows 11 ISO 파일을 지정해 다시 시도하세요.",
-    "offline": "인터넷에 연결되어 있지 않아 Microsoft에서 Windows 설치 파일을 받지 못했습니다. 인터넷에 연결한 뒤 다시 시도하거나, 직접 받은 Windows 11 ISO 파일을 지정하세요.",
-    "download_api":"Microsoft 다운로드 서버가 요청을 거부했습니다. 잠시 후 다시 시도하거나, microsoft.com/software-download/windows11 에서 직접 받은 ISO 파일을 지정하세요.",
-    "sha": "받은 Windows 설치 파일의 해시(SHA-256/SHA-1)가 Microsoft가 공개한 값과 다릅니다. 파일을 버렸습니다.",
-    "iso": "Windows 설치 ISO가 아니거나 읽을 수 없는 파일입니다.",
-    "iso_arch": "이 ISO의 Windows 이미지는 64비트(x64)가 아니어서 설치할 수 없습니다.",
-    "iso_nops": "이 ISO의 Windows 이미지에는 PowerShell이 없어 자동 설치를 마칠 수 없습니다.",
-    "iso_pe": "이 ISO의 설치 환경(Windows PE)은 자체 설치 프로그램을 실행하도록 바뀌어 있고, DelayOS가 이를 안전하게 대신할 수 없어 사용하지 않았습니다. 디스크는 건드리지 않았습니다.",
-    "edition": "이 ISO에서 설치할 Windows 이미지를 고르지 못했습니다. 들어 있는 이미지: {0}. 'sudo delay-winsetup retry --iso <경로> --index <번호>'로 직접 고를 수 있습니다.",
-    "iso_unverified": "직접 지정한 Windows ISO는 Microsoft가 공개한 SHA-256과 일치하지 않거나 대조할 수 없어, 확인 없이 그대로 사용했습니다. 믿을 수 있는 파일인지는 직접 확인해야 합니다.",
-    "space": "Windows 설치 파일을 받을 공간이 부족합니다.",
-    "stage_small": "Windows 설치 파일이 준비 파티션보다 큽니다.",
-    "bootentry": "Windows 설치용 부팅 항목을 만들지 못했습니다.",
-    "internal": "Windows 게임 지원을 준비하는 중 오류가 발생했습니다.",
-    "not_pending": "진행 중이거나 실패한 Windows 게임 지원 설치가 없습니다.",
+    "not_uefi": T("이 PC는 UEFI 방식으로 부팅되지 않았습니다. Windows 게임 지원은 UEFI에서만 설치할 수 있습니다.", "This PC did not boot in UEFI mode. Windows gaming support can only be installed with UEFI."),
+    "no_tpm": T("TPM 2.0을 찾지 못했습니다. Windows 11과 Vanguard(발로란트)에 필요합니다. BIOS에서 TPM(fTPM/PTT)을 켜 주세요.", "No TPM 2.0 found. Windows 11 and Vanguard (Valorant) need it. Turn on TPM (fTPM/PTT) in the BIOS."),
+    "not_gpt": T("DelayOS를 설치한 디스크가 GPT 방식이 아니어서 Windows 파티션을 만들 수 없습니다.", "The disk DelayOS is installed on is not GPT, so a Windows partition cannot be created."),
+    "luks": T("디스크 암호화를 사용하는 설치에서는 Windows 게임 지원을 함께 설치할 수 없습니다.", "Windows gaming support cannot be installed together with disk encryption."),
+    "fs": T("이 파일 시스템에서는 DelayOS 파티션 크기를 조정할 수 없습니다 (btrfs, ext4, xfs만 지원).", "The DelayOS partition cannot be resized with this file system (only btrfs, ext4 and xfs are supported)."),
+    "not_empty": T("DelayOS 파티션이 비어 있지 않아 안전하게 크기를 줄일 수 없습니다.", "The DelayOS partition is not empty, so it cannot be shrunk safely."),
+    "too_small": T("디스크 공간이 부족합니다. Windows와 설치 파일을 넣고도 DelayOS에 20GB 이상이 남아야 합니다.", "Not enough disk space. At least 20 GB must remain for DelayOS after Windows and its setup files."),
+    "root_dev": T("DelayOS 파티션을 확인하지 못했습니다.", "Could not identify the DelayOS partition."),
+    "tool": T("필요한 도구가 설치되어 있지 않습니다: {0}", "A required tool is not installed: {0}"),
+    "parts_failed": T("Windows 파티션을 만들지 못했습니다.", "Could not create the Windows partitions."),
+    "state": T("앞 단계(파티션 준비) 정보가 없습니다.", "The information from the previous step (partition preparation) is missing."),
+    "verify": T("준비된 파티션을 다시 확인하지 못했습니다. 안전을 위해 중단했습니다.", "Could not verify the prepared partitions again. Stopped for safety."),
+    "esp": T("EFI 시스템 파티션을 찾지 못했습니다.", "EFI system partition not found."),
+    "esp_full": T("EFI 시스템 파티션에 남은 공간이 부족합니다 (80MB 필요).", "Not enough free space on the EFI system partition (80 MB needed)."),
+    "has_windows": T("이 PC의 EFI 시스템 파티션에 이미 Windows 부팅 파일이 있습니다. 기존 Windows를 건드리지 않기 위해 중단했습니다. 기존 Windows는 PC의 부팅 메뉴에서 그대로 사용할 수 있습니다.", "This PC's EFI system partition already has Windows boot files. Stopped so the existing Windows is not touched. You can still use the existing Windows from the PC's boot menu."),
+    "download": T("Microsoft에서 Windows 설치 파일을 받지 못했습니다. 인터넷 연결을 확인하거나, 직접 받은 Windows 11 ISO 파일을 지정해 다시 시도하세요.", "Could not download the Windows setup files from Microsoft. Check the internet connection, or try again with a Windows 11 ISO file you downloaded yourself."),
+    "offline": T("인터넷에 연결되어 있지 않아 Microsoft에서 Windows 설치 파일을 받지 못했습니다. 인터넷에 연결한 뒤 다시 시도하거나, 직접 받은 Windows 11 ISO 파일을 지정하세요.", "No internet connection, so the Windows setup files could not be downloaded from Microsoft. Connect to the internet and try again, or specify a Windows 11 ISO file you downloaded yourself."),
+    "download_api":T("Microsoft 다운로드 서버가 요청을 거부했습니다. 잠시 후 다시 시도하거나, microsoft.com/software-download/windows11 에서 직접 받은 ISO 파일을 지정하세요.", "Microsoft's download server refused the request. Try again later, or specify an ISO file you downloaded yourself from microsoft.com/software-download/windows11."),
+    "sha": T("받은 Windows 설치 파일의 해시(SHA-256/SHA-1)가 Microsoft가 공개한 값과 다릅니다. 파일을 버렸습니다.", "The hash (SHA-256/SHA-1) of the downloaded Windows setup file does not match the value Microsoft publishes. The file was discarded."),
+    "iso": T("Windows 설치 ISO가 아니거나 읽을 수 없는 파일입니다.", "The file is not a Windows setup ISO or cannot be read."),
+    "iso_arch": T("이 ISO의 Windows 이미지는 64비트(x64)가 아니어서 설치할 수 없습니다.", "The Windows image in this ISO is not 64-bit (x64), so it cannot be installed."),
+    "iso_nops": T("이 ISO의 Windows 이미지에는 PowerShell이 없어 자동 설치를 마칠 수 없습니다.", "The Windows image in this ISO has no PowerShell, so the automatic setup cannot finish."),
+    "iso_pe": T("이 ISO의 설치 환경(Windows PE)은 자체 설치 프로그램을 실행하도록 바뀌어 있고, DelayOS가 이를 안전하게 대신할 수 없어 사용하지 않았습니다. 디스크는 건드리지 않았습니다.", "This ISO's setup environment (Windows PE) was changed to run its own installer, and DelayOS cannot safely take its place, so it was not used. The disk was not touched."),
+    "edition": T("이 ISO에서 설치할 Windows 이미지를 고르지 못했습니다. 들어 있는 이미지: {0}. 'sudo delay-winsetup retry --iso <경로> --index <번호>'로 직접 고를 수 있습니다.", "Could not choose the Windows image to install from this ISO. Images in it: {0}. You can choose one with 'sudo delay-winsetup retry --iso <path> --index <number>'."),
+    "iso_unverified": T("직접 지정한 Windows ISO는 Microsoft가 공개한 SHA-256과 일치하지 않거나 대조할 수 없어, 확인 없이 그대로 사용했습니다. 믿을 수 있는 파일인지는 직접 확인해야 합니다.", "The Windows ISO you specified does not match a SHA-256 Microsoft publishes, or could not be checked, so it was used without verification. You need to check yourself that the file can be trusted."),
+    "space": T("Windows 설치 파일을 받을 공간이 부족합니다.", "Not enough space to download the Windows setup files."),
+    "stage_small": T("Windows 설치 파일이 준비 파티션보다 큽니다.", "The Windows setup files are larger than the staging partition."),
+    "bootentry": T("Windows 설치용 부팅 항목을 만들지 못했습니다.", "Could not create the boot entry for Windows setup."),
+    "internal": T("Windows 게임 지원을 준비하는 중 오류가 발생했습니다.", "An error occurred while preparing Windows gaming support."),
+    "not_pending": T("진행 중이거나 실패한 Windows 게임 지원 설치가 없습니다.", "There is no running or failed Windows gaming support installation."),
 }
 
 DRY = False
@@ -410,7 +436,7 @@ def live_medium_devs():
 
 def bundled_isos():
     """Windows ISO files that a personal build carries on the live medium in /windows/
-    (tools/make-personal-iso.sh, docs/windows-switch.md). Looks at the mounted medium; when archiso
+    (a personal build, made by hand). Looks at the mounted medium; when archiso
     has unmounted it (copytoram), the medium is mounted read-only at RUN/medium and stays mounted
     while it holds such a file, so that the installer can read the ISO later. Live system only."""
     def scan(base):
@@ -489,18 +515,19 @@ def facts():
     if rc == 0:
         live_src = out.strip()
     disks = []
-    for d in lsblk():
+    blk = lsblk()           # one lsblk run for the three lists below
+    for d in blk:
         if d.get("type") != "disk" or (d.get("path") or "").startswith(("/dev/loop", "/dev/zram", "/dev/sr", "/dev/ram", "/dev/fd")):
             continue
         if live_src.startswith(d["path"]):
             continue
         disks.append({"path": d["path"], "size_gb": round(int(d.get("size") or 0) / GIB, 1),
                       "model": (d.get("model") or "").strip(), "removable": bool(d.get("rm")) or d.get("tran") == "usb"})
-    existing = any((d.get("fstype") in ("ntfs", "BitLocker")) and int(d.get("size") or 0) >= 30 * GIB for d in lsblk())
+    existing = any((d.get("fstype") in ("ntfs", "BitLocker")) and int(d.get("size") or 0) >= 30 * GIB for d in blk)
     # optical drives / USB partitions that hold a disc-format medium (a Windows ISO written to a disc
     # or attached as a virtual drive): offered on the installer page as "use this medium"
     media = []
-    for d in lsblk():
+    for d in blk:
         p = d.get("path") or ""
         # never the DelayOS medium itself: on an installed system (or a live system copied to RAM)
         # nothing is mounted at /run/archiso/bootmnt and the DVD or USB stick was offered as Windows media
@@ -516,13 +543,13 @@ def facts():
                              "editions": iso_editions(iso)})
         except OSError:
             pass
-    t = tpm_facts()
+    t, bypass, sb = tpm_facts(), tpm_bypass(), sb_available()
     return {
         "schema": 1,
         "win_media": media,
         "uefi": os.path.isdir("/sys/firmware/efi"),
-        "tpm": t, "tpm_ok": (t["present"] and t["version"] >= 2) or tpm_bypass(), "tpm_bypass": tpm_bypass(),
-        "secure_boot": secure_boot(), "sb_build": sb_available(), "sb_enrolled": sb_available() and sb_enrolled(),
+        "tpm": t, "tpm_ok": (t["present"] and t["version"] >= 2) or bypass, "tpm_bypass": bypass,
+        "secure_boot": secure_boot(), "sb_build": sb, "sb_enrolled": sb and sb_enrolled(),
         "oem_key": bool(msdm_key()) if os.geteuid() == 0 else os.path.exists("/sys/firmware/acpi/tables/MSDM"),
         "existing_windows": existing,
         "disks": disks, "stage_gb": STAGE_GB, "min_win_gb": MIN_WIN_GB, "min_root_gb": MIN_ROOT_GB,
@@ -1176,7 +1203,7 @@ class RangeDownload:
         return final
 
 
-# Windows 11 releases the Windows switch knows, newest first. Everything version-specific derives from
+# Windows 11 releases the Windows download (retry / background) knows, newest first. Everything version-specific derives from
 # this table: add a new release at the top, nothing else changes. Older entries stay as fallbacks.
 #   (name, "the PC that asks" build for Windows Update, target-release key of the WU attributes)
 WIN_RELEASES = (
@@ -2244,7 +2271,7 @@ def sb_setup(root, esp, disk, esp_n, enroll=True):
         d = find_ci(esp, sub) or os.path.join(esp, sub)
         if sub == "EFI/BOOT":
             # The removable-media path is shared: on an EFI partition that Windows uses too, its
-            # BOOTX64.EFI is Windows' own fallback loader (docs/windows-setup.md: it stays as it is;
+            # BOOTX64.EFI is Windows' own fallback loader (docs/ko/windows-setup.md: it stays as it is;
             # delay-deploy guards the same file). Only a missing one, a GRUB or a shim is replaced.
             cur = find_ci(d, "BOOTX64.EFI") if os.path.isdir(d) else None
             if cur:
@@ -2342,13 +2369,17 @@ def sb_refresh_grub():
     except Fail:
         return False
     want, done = sha256_file(src), False
+    shim_src = SHIM_DIR + "/shimx64.efi"
+    shim_want = None                                   # hashed once, only when a GRUB copy is out of date
     for sub in ("EFI/DelayOS", "EFI/BOOT"):
         d = find_ci(esp, sub)
         dst = find_ci(d, "grubx64.efi") if d else None
         shim = find_ci(d, "shimx64.efi" if sub == "EFI/DelayOS" else "BOOTX64.EFI") if d else None
         if not dst or not shim or sha256_file(dst) == want:
             continue
-        if not os.path.isfile(SHIM_DIR + "/shimx64.efi") or sha256_file(shim) != sha256_file(SHIM_DIR + "/shimx64.efi"):
+        if shim_want is None:
+            shim_want = sha256_file(shim_src) if os.path.isfile(shim_src) else ""
+        if not shim_want or sha256_file(shim) != shim_want:
             continue                                   # not the boot chain sb_setup installed
         if DRY:
             log("would update the signed GRUB in %s" % sub)
@@ -2384,19 +2415,21 @@ def cmd_sb_setup(a):
         conf["SB_MOK"] = "enrolled" if sb_enrolled() else "queued"
         save_conf(conf)
         if conf["SB_MOK"] == "enrolled":
-            print("Secure Boot 준비가 끝났습니다. DelayOS 키는 이 PC에 이미 등록되어 있으므로 더 할 일이 없습니다."
-                  + ("" if secure_boot() else " BIOS에서 Secure Boot를 켜도 DelayOS가 그대로 시작됩니다."))
+            print(T("Secure Boot 준비가 끝났습니다. DelayOS 키는 이 PC에 이미 등록되어 있으므로 더 할 일이 없습니다.", "Secure Boot is prepared. The DelayOS key is already enrolled on this PC, so there is nothing more to do.")
+                  + ("" if secure_boot() else T(" BIOS에서 Secure Boot를 켜도 DelayOS가 그대로 시작됩니다.", " DelayOS will still start after you turn on Secure Boot in the BIOS.")))
         else:
-            print("Secure Boot 준비가 끝났습니다. 다시 시작하면 파란 화면(MOK 관리)이 나옵니다: "
-                  "Enroll MOK > Continue > Yes > 암호 '%s' 입력 > Reboot. 그다음 BIOS에서 Secure Boot를 켜세요." % MOK_PASSWORD)
+            print(T("Secure Boot 준비가 끝났습니다. 다시 시작하면 파란 화면(MOK 관리)이 나옵니다: "
+                    "Enroll MOK > Continue > Yes > 암호 '%s' 입력 > Reboot. 그다음 BIOS에서 Secure Boot를 켜세요.",
+                    "Secure Boot is prepared. After a restart a blue screen (MOK management) appears: "
+                    "Enroll MOK > Continue > Yes > enter the password '%s' > Reboot. Then turn on Secure Boot in the BIOS.") % MOK_PASSWORD)
         return 0
-    print("이 DelayOS 빌드에는 Secure Boot용 서명 파일이 없습니다 (Secure Boot 미지원 빌드).")
+    print(T("이 DelayOS 빌드에는 Secure Boot용 서명 파일이 없습니다 (Secure Boot 미지원 빌드).", "This DelayOS build has no signed files for Secure Boot (a build without Secure Boot support)."))
     return 1
 
 
 def cmd_sb_install(a):
     """Installer step for every installation (Calamares module delayos_winsetup, after "bootloader").
-    The PC was started with Secure Boot ON from the signed live medium (docs/secure-boot.md), so the
+    The PC was started with Secure Boot ON from the signed live medium (docs/ko/secure-boot.md), so the
     installed system has to start the same way: shim -> signed GRUB -> signed linux-delayos. The
     DelayOS general CA is this PC's MOK already (the live medium could not have started without
     it), so normally nothing is queued. With Secure Boot off nothing is changed (--force: do it
@@ -2473,9 +2506,9 @@ def local_iso_verified(path, p0, p1):
     known = published_hashes()
     if not known:
         return False
-    progress(p0, "지정한 ISO 파일을 확인하는 중 (SHA-256)…")
+    progress(p0, T("지정한 ISO 파일을 확인하는 중 (SHA-256)…", "Checking the specified ISO file (SHA-256)…"))
     try:
-        got = sha256_file(path, lambda a_, b_: progress(p0 + (p1 - p0) * a_ / b_, "지정한 ISO 파일을 확인하는 중 (SHA-256)…"), size)
+        got = sha256_file(path, lambda a_, b_: progress(p0 + (p1 - p0) * a_ / b_, T("지정한 ISO 파일을 확인하는 중 (SHA-256)…", "Checking the specified ISO file (SHA-256)…")), size)
     except OSError as e:
         log("local ISO could not be read for the check: %s" % e)
         return False
@@ -2513,18 +2546,18 @@ def obtain_iso(root, iso_arg, p0, p1):
             log("download link could not be resolved in dry-run: %s" % e.detail)
         return os.path.join(cache, "windows.esd"), True, True
     os.makedirs(cache, exist_ok=True)
-    progress(p0, "Microsoft에서 Windows 11 다운로드 주소를 확인하는 중…")
+    progress(p0, T("Microsoft에서 Windows 11 다운로드 주소를 확인하는 중…", "Getting the Windows 11 download address from Microsoft…"))
 
     def status(state, done, total, rate):
         if state == "resolving":
-            progress(p0, "Microsoft에서 Windows 11 다운로드 주소를 확인하는 중…")
+            progress(p0, T("Microsoft에서 Windows 11 다운로드 주소를 확인하는 중…", "Getting the Windows 11 download address from Microsoft…"))
         elif state == "verifying":
-            progress(p0 + span * 0.97, "받은 파일을 확인하는 중…")
+            progress(p0 + span * 0.97, T("받은 파일을 확인하는 중…", "Checking the downloaded file…"))
         elif state == "retrying":
             progress(p0 + span * 0.95 * (done / total if total else 0),
-                     "인터넷 연결을 기다리는 중… (Windows 11 %.1f / %.1f GB)" % (done / GIB, total / GIB))
+                     T("인터넷 연결을 기다리는 중… (Windows 11 %.1f / %.1f GB)", "Waiting for an internet connection… (Windows 11 %.1f / %.1f GB)") % (done / GIB, total / GIB))
         else:
-            progress(p0 + span * 0.95 * (done / total if total else 0), "Windows 11 다운로드 중… %.1f / %.1f GB%s"
+            progress(p0 + span * 0.95 * (done / total if total else 0), T("Windows 11 다운로드 중… %.1f / %.1f GB%s", "Downloading Windows 11… %.1f / %.1f GB%s")
                      % (done / GIB, total / GIB, " (%.0f MB/s)" % (rate / 1e6) if rate > 0 else ""))
     try:
         dest, kind = download_windows(cache, status_fn=status)
@@ -2591,20 +2624,6 @@ def inspect_medium(im, inst, image):
         if wim_has(inst, image["index"], "/" + f) is False:
             notes.append("image has no " + what)
     return notes
-
-
-def run_progress(cmd, watch, total, cb):
-    """Run a wimlib command; cb(bytes written so far, total) every two seconds. watch() -> bytes."""
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
-    while proc.poll() is None:
-        time.sleep(2)
-        try:
-            cb(min(watch(), total), total)
-        except OSError:
-            pass
-    tail = (proc.stdout.read() or "")[-400:]
-    if proc.returncode != 0:
-        raise Fail("internal", detail="%s: %s" % (" ".join(cmd[:2]), tail))
 
 
 def ntfs_type():
@@ -2712,8 +2731,8 @@ def fill_staging(iso, stg_dev, win_dev, st, edition, key, opts, p0, p1):
         # 1. the image, applied from Linux straight into the Windows partition (no install image on
         #    the staging partition, no DISM in Windows PE: that phase took minutes after the restart)
         img_msg = lambda a_, b_: progress(p0 + span * (0.02 + 0.85 * (a_ / b_ if b_ else 0)),
-                                          "Windows를 설치하는 중… %.1f / %.1f GB" % (a_ / GIB, b_ / GIB))
-        progress(p0, "Windows를 설치하는 중…")
+                                          T("Windows를 설치하는 중… %.1f / %.1f GB", "Installing Windows… %.1f / %.1f GB") % (a_ / GIB, b_ / GIB))
+        progress(p0, T("Windows를 설치하는 중…", "Installing Windows…"))
         touched = True
         apply_image(parts, index, win_dev, img_msg, medium.refs if esd else None)
         if esd:
@@ -2730,7 +2749,7 @@ def fill_staging(iso, stg_dev, win_dev, st, edition, key, opts, p0, p1):
             need = os.path.getsize(boot_wim) + 300 * MIB
             if free < need:
                 raise Fail("stage_small", detail="need %d MiB, have %d MiB" % (need // MIB, free // MIB))
-            progress(p0 + span * 0.88, "Windows 부팅 파일을 준비하는 중…")
+            progress(p0 + span * 0.88, T("Windows 부팅 파일을 준비하는 중…", "Preparing the Windows boot files…"))
             for d in ("efi", "boot"):
                 src = find_ci(im, d)
                 if src:
@@ -2741,9 +2760,9 @@ def fill_staging(iso, stg_dev, win_dev, st, edition, key, opts, p0, p1):
                     shutil.copyfile(src, os.path.join(sm, f))
             os.makedirs(os.path.join(sm, "sources"), exist_ok=True)
             bw = os.path.join(sm, "sources", "boot.wim")
-            copy_progress(boot_wim, bw, lambda a_, b_: progress(p0 + span * (0.88 + 0.05 * a_ / b_), "Windows 부팅 파일을 준비하는 중…"))
+            copy_progress(boot_wim, bw, lambda a_, b_: progress(p0 + span * (0.88 + 0.05 * a_ / b_), T("Windows 부팅 파일을 준비하는 중…", "Preparing the Windows boot files…")))
             wimfile, swm = "applied", ""
-            progress(p0 + span * 0.94, "자동 설치를 구성하는 중…")
+            progress(p0 + span * 0.94, T("자동 설치를 구성하는 중…", "Configuring the automatic setup…"))
             # payload that WinPE copies to C:\ProgramData\DelayOS\winsetup
             dd = os.path.join(sm, "delayos")
             pay = os.path.join(dd, "payload")
@@ -2789,7 +2808,7 @@ def fill_staging(iso, stg_dev, win_dev, st, edition, key, opts, p0, p1):
                 write_file(os.path.join(pay, "cleanup.on"), "1\r\n")
             if key:
                 write_file(os.path.join(pay, "productkey.txt"), key + "\r\n")
-            for f in os.listdir(HELPER_SRC):
+            for f in (os.listdir(HELPER_SRC) if os.path.isdir(HELPER_SRC) else []):
                 if f.endswith((".ps1", ".json")):
                     shutil.copyfile(os.path.join(HELPER_SRC, f), os.path.join(pay, "helper", f))
             # WinPE: run our script instead of Windows Setup (winpeshl.ini), with an answer-file fallback
@@ -2809,7 +2828,7 @@ def fill_staging(iso, stg_dev, win_dev, st, edition, key, opts, p0, p1):
                 run(["wimlib-imagex", "update", bw, str(bidx)], mutate=True, check=True, stdin=cmds + takeover, timeout=900)
             finally:
                 shutil.rmtree(tmp, ignore_errors=True)
-            progress(p0 + span * 0.95, "자동 설치를 구성하는 중…")
+            progress(p0 + span * 0.95, T("자동 설치를 구성하는 중…", "Configuring the automatic setup…"))
     except BaseException:
         # no half-applied Windows and no half-prepared staging partition stay behind: without a file
         # system signature neither can be started or mounted (retry formats both again)
@@ -2834,7 +2853,10 @@ def arm_esp(esp, st):
     write_file(os.path.join(d, "esp.tag"), st["nonce"] + "\r\n")
     write_file(os.path.join(d, "pending"), "1\r\n")
     write_file(os.path.join(d, "pe-pending"), "1\r\n")
-    # the Windows helper installer, same place delay-winboot uses
+    # the Windows helper installer (gone since round 17 together with delay-winboot; skipped when missing,
+    # and then no empty EFI/DelayOS/winboot is made either: delay-winboot-cleanup removes that folder)
+    if not os.path.isdir(HELPER_SRC):
+        return d
     hd = os.path.join(os.path.dirname(d), "winboot")
     os.makedirs(hd, exist_ok=True)
     for f in os.listdir(HELPER_SRC):
@@ -2912,7 +2934,7 @@ def do_stage(root, st, edition, key, iso_arg, win_gb, opts=None, prefetch=False)
         print("WARNING " + MSG["iso_unverified"], flush=True)
     log("gaming cleanup: %s (%s)" % ("on" if info.get("cleanup") else "off",
                                      {"on": "asked for", "off": "switched off"}.get(opts.get("cleanup"), "automatic: on for an unmodified Microsoft image only")))
-    progress(0.94, "부팅 항목을 준비하는 중…")
+    progress(0.94, T("부팅 항목을 준비하는 중…", "Preparing the boot entry…"))
     conf["STAGE_FSUUID"] = blkid(stg_dev, "UUID") if not DRY else ""
     esp_dir = arm_esp(esp, st)
     # hide the Windows partition from the DelayOS desktop (udisks: Dolphin, Files, automount)
@@ -2938,7 +2960,7 @@ def do_stage(root, st, edition, key, iso_arg, win_gb, opts=None, prefetch=False)
             if sb_setup(root, esp, esp_disk, partnum(esp_dev), enroll=False):
                 conf["SB"] = "1"
                 # installed from the Secure Boot live medium: the CA is this PC's MOK already
-                # (docs/secure-boot.md), so nothing is queued later and no blue screen follows
+                # (docs/ko/secure-boot.md), so nothing is queued later and no blue screen follows
                 conf["SB_MOK"] = "enrolled" if sb_enrolled(root) else "wanted"
         except Exception as e:  # noqa
             log("sb setup failed: %s" % e)
@@ -2951,7 +2973,7 @@ def do_stage(root, st, edition, key, iso_arg, win_gb, opts=None, prefetch=False)
     log("stage finished: Windows setup armed (Boot%s), edition %s, source %s, gaming cleanup %s, Secure Boot chain %s"
         % (num, edition, conf["ISO_SOURCE"], conf["CLEANUP"], conf["SB"]))
     copy_log(esp_dir)
-    progress(1.0, "Windows 게임 지원 준비 완료")
+    progress(1.0, T("Windows 게임 지원 준비 완료", "Windows gaming support is ready"))
     return conf
 
 
@@ -3054,7 +3076,7 @@ class Prefetcher:
     def _download_inner(self):
         """download_windows() with the installer's twist: until the new DelayOS root is mounted the
         file lives in RAM (RUN/dl), at most `cap` bytes of it; then it moves to the root and goes on."""
-        self.set(state="resolving", msg="Microsoft에서 Windows 11 다운로드 주소를 확인하는 중…", t_start=time.time())
+        self.set(state="resolving", msg=T("Microsoft에서 Windows 11 다운로드 주소를 확인하는 중…", "Getting the Windows 11 download address from Microsoft…"), t_start=time.time())
         ram_dir = os.path.join(RUN, "dl")
         os.makedirs(ram_dir, 0o700, exist_ok=True)
         cap = max(0, min(4 * GIB, mem_available() - 3 * GIB))
@@ -3071,18 +3093,18 @@ class Prefetcher:
 
         def status(state, done, total, rate):
             if state == "resolving":
-                self.set(state="resolving", msg="Microsoft에서 Windows 11 다운로드 주소를 확인하는 중…")
+                self.set(state="resolving", msg=T("Microsoft에서 Windows 11 다운로드 주소를 확인하는 중…", "Getting the Windows 11 download address from Microsoft…"))
             elif state == "verifying":
-                self.set(state="verifying", done=done, total=total, msg="받은 파일을 확인하는 중…")
+                self.set(state="verifying", done=done, total=total, msg=T("받은 파일을 확인하는 중…", "Checking the downloaded file…"))
             elif state == "waiting":
                 self.set(state="waiting", done=done, total=total, rate=rate,
-                         msg="Windows 11 설치 파일을 받는 중… (설치를 시작하면 이어서 받습니다)")
+                         msg=T("Windows 11 설치 파일을 받는 중… (설치를 시작하면 이어서 받습니다)", "Downloading the Windows 11 setup files… (continues once the installation starts)"))
             elif state == "retrying":
                 self.set(state="retrying", done=done, total=total, rate=rate,
-                         msg="인터넷 연결을 기다리는 중… (Windows 11 %.1f / %.1f GB)" % (done / GIB, (total or 1) / GIB))
+                         msg=T("인터넷 연결을 기다리는 중… (Windows 11 %.1f / %.1f GB)", "Waiting for an internet connection… (Windows 11 %.1f / %.1f GB)") % (done / GIB, (total or 1) / GIB))
             else:
                 self.set(state="downloading", done=done, total=total, rate=rate,
-                         msg="Windows 11 다운로드 중… %.1f / %.1f GB" % (done / GIB, (total or 1) / GIB))
+                         msg=T("Windows 11 다운로드 중… %.1f / %.1f GB", "Downloading Windows 11… %.1f / %.1f GB") % (done / GIB, (total or 1) / GIB))
         try:
             path, kind = download_windows(disk_dir() or ram_dir, stop_ev=self.stop_ev, cap_fn=lambda: cap,
                                           relocate_fn=disk_dir, status_fn=status)
@@ -3091,7 +3113,7 @@ class Prefetcher:
             return
         log("prefetch: %s downloaded and verified in %d s" % (kind.upper(), time.time() - self.s["t_start"]))
         self.iso = path
-        self.set(state="downloaded", done=self.s.get("total") or 0, msg="Windows 11 설치 파일 준비됨", t_downloaded=time.time())
+        self.set(state="downloaded", done=self.s.get("total") or 0, msg=T("Windows 11 설치 파일 준비됨", "Windows 11 setup files ready"), t_downloaded=time.time())
 
     # -- apply --
     def go(self, cfg):
@@ -3114,7 +3136,7 @@ class Prefetcher:
                 iso = os.path.realpath(iso)
                 if not (os.path.isdir(iso) or os.path.isfile(iso) or iso.startswith("/dev/")):
                     raise Fail("iso", detail=iso)
-                self.set(state="verifying", msg="지정한 ISO 파일을 확인하는 중…")
+                self.set(state="verifying", msg=T("지정한 ISO 파일을 확인하는 중…", "Checking the specified ISO file…"))
                 verified = local_iso_verified(iso, 0, 1)
             else:
                 while not self.iso:
@@ -3131,7 +3153,7 @@ class Prefetcher:
             disk = st["disk"]
             stg_dev = verify_part(st.get("stage_partuuid"), STG_NAME, disk)
             win_dev = verify_part(st.get("win_partuuid"), WIN_NAME, disk)
-            self.set(state="applying", frac=0.0, msg="Windows를 설치하는 중…")
+            self.set(state="applying", frac=0.0, msg=T("Windows를 설치하는 중…", "Installing Windows…"))
             PROGRESS_HOOK = lambda fr, m: self.set(frac=fr, msg=m)
             edition = self.cfg.get("edition") if self.cfg.get("edition") in EDITION_IDS else "home"
             opts = {"index": int(self.cfg.get("index") or 0), "image_name": self.cfg.get("image_name") or "",
@@ -3141,7 +3163,7 @@ class Prefetcher:
             PROGRESS_HOOK = None
             log("prefetch: Windows applied and staged in %d s" % (time.time() - t0))
             self.result = {"iso": iso, "downloaded": downloaded, "verified": verified, "info": info}
-            self.set(state="ready", frac=1.0, msg="Windows 준비 완료", t_ready=time.time())
+            self.set(state="ready", frac=1.0, msg=T("Windows 준비 완료", "Windows ready"), t_ready=time.time())
         except Fail as e:
             PROGRESS_HOOK = None
             log("prefetch: FAILED %s %s" % (e.code, e.detail))
@@ -3172,11 +3194,19 @@ def cmd_prefetchd(a):
             self.send_response(code)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(data)))
-            self.send_header("Access-Control-Allow-Origin", "*")
             self.end_headers()
             self.wfile.write(data)
 
+        def _foreign(self):
+            # local programs only: a web page in the live session's browser sends Origin (POST) or,
+            # through DNS rebinding, a Host other than 127.0.0.1 (this daemon runs as root)
+            host = (self.headers.get("Host") or "").lower()
+            return bool(self.headers.get("Origin")) or host not in ("127.0.0.1:%d" % PREFETCH_PORT, "127.0.0.1",
+                                                                    "localhost:%d" % PREFETCH_PORT, "localhost")
+
         def do_GET(self):
+            if self._foreign():
+                return self._send({"ok": False}, 403)
             pf.last_contact = time.time()
             if self.path == "/status":
                 s = pf.status()
@@ -3186,6 +3216,8 @@ def cmd_prefetchd(a):
             self._send({"ok": False}, 404)
 
         def do_POST(self):
+            if self._foreign():
+                return self._send({"ok": False}, 403)
             pf.last_contact = time.time()
             n = int(self.headers.get("Content-Length") or 0)
             try:
@@ -3276,15 +3308,15 @@ def prefetch_wait(root, conf):
                 prefetch_call("/stop", {}, timeout=40)
                 return "handover"
             frac = 0.05 + 0.55 * (done / total if total else 0)
-            msg = s.get("msg") or "Windows 11 다운로드 중…"
+            msg = s.get("msg") or T("Windows 11 다운로드 중…", "Downloading Windows 11…")
             if eta:
-                msg += " (약 %d분 남음)" % max(1, round(eta / 60))
+                msg += T(" (약 %d분 남음)", " (about %d min left)") % max(1, round(eta / 60))
         elif state == "verifying":
-            frac, msg = 0.62, s.get("msg") or "받은 파일을 확인하는 중…"
+            frac, msg = 0.62, s.get("msg") or T("받은 파일을 확인하는 중…", "Checking the downloaded file…")
         elif state == "applying":
-            frac, msg = 0.65 + 0.3 * float(s.get("frac") or 0), s.get("msg") or "Windows를 설치하는 중…"
+            frac, msg = 0.65 + 0.3 * float(s.get("frac") or 0), s.get("msg") or T("Windows를 설치하는 중…", "Installing Windows…")
         else:
-            frac, msg = 0.05, s.get("msg") or "Windows를 준비하는 중…"
+            frac, msg = 0.05, s.get("msg") or T("Windows를 준비하는 중…", "Preparing Windows…")
         if (frac, msg) != last:
             progress(frac, msg)
             last = (frac, msg)
@@ -3338,7 +3370,7 @@ def cmd_background(a):
         raise
     conf["FROM_BG"] = "1"
     save_conf(conf)
-    notify_users("Windows 게임 지원", "Windows 준비가 끝났습니다. 다음에 컴퓨터를 다시 시작할 때 Windows 첫 설정이 자동으로 한 번 진행되고(몇 분), DelayOS로 돌아옵니다.")
+    notify_users(T("Windows 게임 지원", "Windows gaming support"), T("Windows 준비가 끝났습니다. 다음에 컴퓨터를 다시 시작할 때 Windows 첫 설정이 자동으로 한 번 진행되고(몇 분), DelayOS로 돌아옵니다.", "Windows is ready. The next time you restart the computer, Windows' first-time setup runs once automatically (a few minutes) and then returns to DelayOS."))
     run(["systemctl", "disable", "delay-winsetup-bg.service"], mutate=True)
     return 0
 
@@ -3487,7 +3519,7 @@ def close_gpt_gap(disk, win_pu):
 
 def keep_delayos_first():
     """DelayOS must stay first in the firmware boot order (a Windows update can move Windows there);
-    "Windows 전환" reaches Windows with a one-time BootNext."""
+    the firmware boot menu still reaches Windows."""
     order, _n, entries = efi_entries()
     me = delayos_entry(entries)
     if me and order and order[0] != me["num"]:
@@ -3591,7 +3623,7 @@ def cmd_finalize(a):
                 with open(LOG, "a", encoding="utf-8") as out:
                     out.write("---- %s (from Windows) ----\n%s\n" % (f, read_win_text(src)[-20000:]))
         remove_setup_entries()
-        windows_entry(conf, create=True)       # "Windows 전환" (delay-winboot) starts Windows through it
+        windows_entry(conf, create=True)       # the firmware boot menu starts Windows through it
         if me:
             set_order_first([me["num"]])
         try:
@@ -3624,7 +3656,7 @@ def cmd_finalize(a):
         return 0
     # Not finished. DelayOS stays first in the firmware boot order, so every restart during the
     # Windows setup lands here first: pass the PC on to the next step with a one-time BootNext
-    # (the same mechanism "Windows 전환" uses), at most MAX_HOPS times, then give up for good.
+    # (one-time BootNext), at most MAX_HOPS times, then give up for good.
     hops = int(conf.get("HOPS") or 0)
     failed = "FAIL" in s["winpe_log"] or s["failed"]
     target = None
@@ -3640,7 +3672,7 @@ def cmd_finalize(a):
             % (hops + 1, MAX_HOPS, target["label"], target["num"]))
         rc, _ = run(["efibootmgr", "-q", "-n", target["num"]], mutate=True)
         if rc == 0 and not DRY:
-            run(["plymouth", "display-message", "--text=Windows 게임 지원을 준비하는 중… 컴퓨터를 끄지 마세요"], quiet=True)
+            run(["plymouth", "display-message", T("--text=Windows 게임 지원을 준비하는 중… 컴퓨터를 끄지 마세요", "--text=Preparing Windows gaming support… Do not turn off the computer")], quiet=True)
             run(["systemctl", "--no-block", "reboot"], mutate=True)
             time.sleep(120)         # keep the login screen from appearing while the restart starts
             return 0
@@ -3701,10 +3733,10 @@ def cmd_retry(a):
     except Exception as e:  # noqa
         mark_failed("/", e)
         raise
-    print("설치할 Windows: %s (%s), 게이밍 정리: %s" % (conf.get("IMAGE_NAME") or conf.get("EDITION", ""),
-          {"download": "Microsoft에서 받음", "local-official": "직접 지정한 ISO, Microsoft 공식 파일로 확인됨",
-           "local-unverified": "직접 지정한 ISO, 확인하지 않음"}.get(conf.get("ISO_SOURCE"), ""), "적용" if conf.get("CLEANUP") == "1" else "건너뜀"))
-    print("준비가 끝났습니다. 컴퓨터를 다시 시작하면 Windows 첫 설정이 자동으로 한 번 진행되고(몇 분) DelayOS로 돌아옵니다.")
+    print(T("설치할 Windows: %s (%s), 게이밍 정리: %s", "Windows to install: %s (%s), gaming cleanup: %s") % (conf.get("IMAGE_NAME") or conf.get("EDITION", ""),
+          {"download": T("Microsoft에서 받음", "downloaded from Microsoft"), "local-official": T("직접 지정한 ISO, Microsoft 공식 파일로 확인됨", "ISO you specified, verified as an official Microsoft file"),
+           "local-unverified": T("직접 지정한 ISO, 확인하지 않음", "ISO you specified, not verified")}.get(conf.get("ISO_SOURCE"), ""), T("적용", "apply") if conf.get("CLEANUP") == "1" else T("건너뜀", "skip")))
+    print(T("준비가 끝났습니다. 컴퓨터를 다시 시작하면 Windows 첫 설정이 자동으로 한 번 진행되고(몇 분) DelayOS로 돌아옵니다.", "Ready. When you restart the computer, Windows' first-time setup runs once automatically (a few minutes) and then returns to DelayOS."))
     return 0
 
 
@@ -3740,7 +3772,7 @@ def cmd_remove(a):
     conf.update(STATE="removed", ENABLED="0")
     save_conf(conf)
     grub_mkconfig("/")
-    print("Windows 게임 지원을 제거했습니다. 사용하던 공간은 DelayOS로 돌아갑니다.")
+    print(T("Windows 게임 지원을 제거했습니다. 사용하던 공간은 DelayOS로 돌아갑니다.", "Windows gaming support was removed. Its space goes back to DelayOS."))
     return 0
 
 
@@ -3752,8 +3784,8 @@ def status():
           "hvci": conf.get("HVCI", ""), "tpm": tpm_facts(), "log": LOG,
           "iso_source": conf.get("ISO_SOURCE", ""), "image": conf.get("IMAGE_NAME", ""),
           "cleanup": conf.get("CLEANUP_DONE", conf.get("CLEANUP", "")), "skipped": conf.get("WIN_SKIPPED", "")}
-    text = {"none": "설치되지 않음", "preparing": "준비 중 중단됨", "pending": "다시 시작하면 Windows 설치가 진행됩니다",
-            "done": "사용 가능", "failed": "설치 실패 (다시 시도하거나 제거할 수 있습니다)", "removed": "제거됨"}
+    text = {"none": T("설치되지 않음", "Not installed"), "preparing": T("준비 중 중단됨", "Stopped while preparing"), "pending": T("다시 시작하면 Windows 설치가 진행됩니다", "Windows setup runs after a restart"),
+            "done": T("사용 가능", "Available"), "failed": T("설치 실패 (다시 시도하거나 제거할 수 있습니다)", "Installation failed (you can try again or remove it)"), "removed": T("제거됨", "Removed")}
     st["summary"] = text.get(st["state"], st["state"])
     return st
 
@@ -3763,16 +3795,16 @@ def cmd_status(a):
     if a.json:
         print(json.dumps(st, ensure_ascii=False, indent=1))
     else:
-        print("Windows 게임 지원: %s" % st["summary"])
+        print(T("Windows 게임 지원: %s", "Windows gaming support: %s") % st["summary"])
         if st["state"] == "done":
-            print("  Windows 정품 인증: %s" % ("완료" if st["activated"] == "1" else "안 됨 (인터넷 연결 후 자동 인증되거나, Windows 설정에서 제품 키를 입력하세요)"))
-            print("  게이밍 정리: %s" % ("적용됨 (되돌리기: Windows의 C:\\ProgramData\\DelayOS\\winsetup\\cleanup-undo.cmd)" if st["cleanup"] == "1" else "적용 안 함"))
+            print(T("  Windows 정품 인증: %s", "  Windows activation: %s") % (T("완료", "done") if st["activated"] == "1" else T("안 됨 (인터넷 연결 후 자동 인증되거나, Windows 설정에서 제품 키를 입력하세요)", "not activated (it activates automatically once online, or enter a product key in Windows Settings)")))
+            print(T("  게이밍 정리: %s", "  Gaming cleanup: %s") % (T("적용됨 (되돌리기: Windows의 C:\\ProgramData\\DelayOS\\winsetup\\cleanup-undo.cmd)", "applied (undo: C:\\ProgramData\\DelayOS\\winsetup\\cleanup-undo.cmd in Windows)") if st["cleanup"] == "1" else T("적용 안 함", "not applied")))
         if st["iso_source"] == "local-unverified":
-            print("  직접 지정한 Windows ISO를 확인 없이 사용했습니다%s." % (" (%s)" % st["image"] if st["image"] else ""))
+            print(T("  직접 지정한 Windows ISO를 확인 없이 사용했습니다%s.", "  The Windows ISO you specified was used without verification%s.") % (" (%s)" % st["image"] if st["image"] else ""))
         if st["skipped"]:
-            print("  Windows 이미지에 없어서 건너뛴 단계: %s" % st["skipped"])
+            print(T("  Windows 이미지에 없어서 건너뛴 단계: %s", "  Steps skipped because the Windows image lacks them: %s") % st["skipped"])
         if st["secure_boot"] is False:
-            print("  Secure Boot가 꺼져 있습니다. 발로란트(Vanguard)는 Windows 11에서 Secure Boot가 켜져 있어야 실행됩니다.")
+            print(T("  Secure Boot가 꺼져 있습니다. 발로란트(Vanguard)는 Windows 11에서 Secure Boot가 켜져 있어야 실행됩니다.", "  Secure Boot is off. Valorant (Vanguard) needs Secure Boot on in Windows 11."))
     return 0
 
 
@@ -3792,17 +3824,25 @@ def cmd_session_notify(a):
                 f.write(stamp)
         except OSError:
             pass
-        body = ("Windows 게임 지원 준비가 끝났습니다. 시작 메뉴의 Windows 게임과 DelayOS Store에서 사용할 수 있습니다.\n\n"
-                "발로란트처럼 Secure Boot가 필요한 게임을 하려면 한 번만 다음을 해 주세요.\n"
-                "1. PC를 다시 시작하면 파란 화면(Shim UEFI key management)이 나옵니다. 10초 안에 아무 키나 누르세요.\n"
-                "2. Enroll MOK → Continue → Yes → 암호 %s 입력 → Reboot\n"
-                "3. 그다음 BIOS(UEFI) 설정에서 Secure Boot를 켜세요.\n\n"
-                "파란 화면을 놓쳤으면 터미널에서 sudo delay-winsetup sb-setup 을 실행하고 다시 시작하세요.\n"
-                "이 단계를 마치기 전에 Secure Boot를 켜면 DelayOS가 시작되지 않습니다." % MOK_PASSWORD)
+        body = T("Windows 게임 지원 준비가 끝났습니다. Windows는 PC의 부팅 메뉴에서 시작할 수 있습니다.\n\n"
+                 "발로란트처럼 Secure Boot가 필요한 게임을 하려면 한 번만 다음을 해 주세요.\n"
+                 "1. PC를 다시 시작하면 파란 화면(Shim UEFI key management)이 나옵니다. 10초 안에 아무 키나 누르세요.\n"
+                 "2. Enroll MOK → Continue → Yes → 암호 %s 입력 → Reboot\n"
+                 "3. 그다음 BIOS(UEFI) 설정에서 Secure Boot를 켜세요.\n\n"
+                 "파란 화면을 놓쳤으면 터미널에서 sudo delay-winsetup sb-setup 을 실행하고 다시 시작하세요.\n"
+                 "이 단계를 마치기 전에 Secure Boot를 켜면 DelayOS가 시작되지 않습니다.",
+                 "Windows gaming support is ready. You can start Windows from the PC's boot menu.\n\n"
+                 "To play games that need Secure Boot, such as Valorant, do this once:\n"
+                 "1. When you restart the PC, a blue screen (Shim UEFI key management) appears. Press any key within 10 seconds.\n"
+                 "2. Enroll MOK → Continue → Yes → enter the password %s → Reboot\n"
+                 "3. Then turn on Secure Boot in the BIOS (UEFI) settings.\n\n"
+                 "If you missed the blue screen, run sudo delay-winsetup sb-setup in a terminal and restart.\n"
+                 "If you turn on Secure Boot before finishing these steps, DelayOS will not start.") % MOK_PASSWORD
+        title = T("Windows 게임 지원", "Windows gaming support")
         if have("kdialog"):
-            subprocess.Popen(["kdialog", "--title", "Windows 게임 지원", "--msgbox", body])
+            subprocess.Popen(["kdialog", "--title", title, "--msgbox", body])
         elif have("notify-send"):
-            subprocess.Popen(["notify-send", "-a", "DelayOS", "Windows 게임 지원", body])
+            subprocess.Popen(["notify-send", "-a", "DelayOS", title, body])
         return 0
     if st["state"] != "failed":
         return 0
@@ -3818,14 +3858,18 @@ def cmd_session_notify(a):
         pass
     why = MSG.get(st["reason"], "") if st["reason"] not in ("internal", "") else ""
     why = re.sub(r"\{\d\}", "", why)
-    body = ("Windows 게임 지원 설치가 끝나지 않았습니다. DelayOS는 정상입니다.\n"
+    body = (T("Windows 게임 지원 설치가 끝나지 않았습니다. DelayOS는 정상입니다.\n",
+              "The Windows gaming support installation did not finish. DelayOS is fine.\n")
             + (why + "\n" if why else "") +
-            "다시 시도: 터미널에서 sudo delay-winsetup retry\n제거(공간 되돌리기): sudo delay-winsetup remove\n"
-            "기록: /var/log/delayos-winsetup.log")
+            T("다시 시도: 터미널에서 sudo delay-winsetup retry\n제거(공간 되돌리기): sudo delay-winsetup remove\n"
+              "기록: /var/log/delayos-winsetup.log",
+              "Try again: sudo delay-winsetup retry in a terminal\nRemove (give the space back): sudo delay-winsetup remove\n"
+              "Log: /var/log/delayos-winsetup.log"))
+    title = T("Windows 게임 지원", "Windows gaming support")
     if have("kdialog"):
-        subprocess.Popen(["kdialog", "--title", "Windows 게임 지원", "--sorry", body])
+        subprocess.Popen(["kdialog", "--title", title, "--sorry", body])
     elif have("notify-send"):
-        subprocess.Popen(["notify-send", "-a", "DelayOS", "-u", "critical", "Windows 게임 지원", body])
+        subprocess.Popen(["notify-send", "-a", "DelayOS", "-u", "critical", title, body])
     return 0
 
 
@@ -3858,7 +3902,7 @@ def main(argv):
     a = ap.parse_args(argv)
     DRY = a.dry_run
     if a.need_root and os.geteuid() != 0:
-        print(json.dumps({"ok": False, "code": "root", "error": "root 권한이 필요합니다 (sudo delay-winsetup …)."}, ensure_ascii=False))
+        print(json.dumps({"ok": False, "code": "root", "error": T("root 권한이 필요합니다 (sudo delay-winsetup …).", "Root privileges are required (sudo delay-winsetup …).")}, ensure_ascii=False))
         return 1
     if not a.need_root:
         LOGS.clear()

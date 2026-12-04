@@ -25,7 +25,7 @@ Page {
                         SText { id: vt; anchors.centerIn: parent; text: modelData.version; font.pixelSize: 11; color: Theme.accentText } }
                     SText { text: modelData.date; role: "sub" } }
                 Repeater { model: modelData.items
-                    SText { text: "• " + modelData; Layout.fillWidth: true; wrapMode: Text.Wrap; role: "sub"; font.pixelSize: 12.5 } }
+                    SText { text: "• " + modelData; Layout.fillWidth: true; wrapMode: Text.Wrap; role: "sub"; font.pixelSize: 13 } }
             }
         }
     }

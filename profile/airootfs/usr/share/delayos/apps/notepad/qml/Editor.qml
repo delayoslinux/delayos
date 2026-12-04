@@ -118,13 +118,13 @@ Item {
     // at every selection change, for each of the three items, while the menu was closed)
     TMenu {
         id: ctx
-        TMenuItem { text: "실행 취소"; iconName: "undo"; shortcut: "Ctrl+Z"; enabled: area.canUndo; onTriggered: area.undo() }
+        TMenuItem { text: qsTr("실행 취소"); iconName: "undo"; shortcut: "Ctrl+Z"; enabled: area.canUndo; onTriggered: area.undo() }
         TMenuSeparator {}
-        TMenuItem { text: "잘라내기"; iconName: "scissors"; shortcut: "Ctrl+X"; enabled: area.selectionEnd > area.selectionStart; onTriggered: area.cut() }
-        TMenuItem { text: "복사"; iconName: "copy"; shortcut: "Ctrl+C"; enabled: area.selectionEnd > area.selectionStart; onTriggered: area.copy() }
-        TMenuItem { text: "붙여넣기"; iconName: "clipboard"; shortcut: "Ctrl+V"; enabled: area.canPaste; onTriggered: area.paste() }
-        TMenuItem { text: "삭제"; iconName: "trash"; shortcut: "Del"; enabled: area.selectionEnd > area.selectionStart; onTriggered: area.remove(area.selectionStart, area.selectionEnd) }
+        TMenuItem { text: qsTr("잘라내기"); iconName: "scissors"; shortcut: "Ctrl+X"; enabled: area.selectionEnd > area.selectionStart; onTriggered: area.cut() }
+        TMenuItem { text: qsTr("복사"); iconName: "copy"; shortcut: "Ctrl+C"; enabled: area.selectionEnd > area.selectionStart; onTriggered: area.copy() }
+        TMenuItem { text: qsTr("붙여넣기"); iconName: "clipboard"; shortcut: "Ctrl+V"; enabled: area.canPaste; onTriggered: area.paste() }
+        TMenuItem { text: qsTr("삭제"); iconName: "trash"; shortcut: "Del"; enabled: area.selectionEnd > area.selectionStart; onTriggered: area.remove(area.selectionStart, area.selectionEnd) }
         TMenuSeparator {}
-        TMenuItem { text: "모두 선택"; shortcut: "Ctrl+A"; onTriggered: area.selectAll() }
+        TMenuItem { text: qsTr("모두 선택"); shortcut: "Ctrl+A"; onTriggered: area.selectAll() }
     }
 }

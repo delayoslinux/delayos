@@ -18,6 +18,7 @@ etc/systemd/system/delay-eac-facts.service
 etc/systemd/system/delay-eac-facts.timer
 etc/systemd/system/delay-firstboot.service
 etc/systemd/system/delay-medium-apps.service
+etc/systemd/system/delay-online-setup.service
 etc/systemd/system/sddm.service.d/delay-splash.conf
 etc/systemd/system/sddm.service.d/delay-nopass.conf
 etc/tmpfiles.d/delay-mglru.conf
@@ -71,10 +72,19 @@ etc/xdg/autostart/org.delayos.SnapshotBoot.desktop
 usr/lib/delayos/delay-recovery-info
 # what the install medium carries next to the live image (packages, recovery environment)
 usr/lib/delayos/delay-medium
+usr/lib/delayos/delay-online-setup
 # Full / Minimal edition (docs/ko/install-edition.md): the removal list and the tool that applies it
 usr/lib/delayos/delay-edition
 usr/share/delayos/minimal-remove.list
 usr/lib/delayos/delay-grub-ko
+# UI language: the shell-script text helper and the Korean/English system setup (docs/ko/i18n.md)
+usr/lib/delayos/delay-lang.sh
+usr/lib/delayos/delay-setlang
+usr/lib/delayos/delay-langpack
+usr/lib/delayos/delay-locale-gen
+etc/systemd/system/delay-langpack.service
+usr/share/delayos/languages.conf
+usr/share/delayos/input-keys.conf
 usr/lib/delayos/delay-splash-handoff
 usr/lib/delayos/delay-nopass-login
 etc/pacman.d/hooks/65-delay-grub-ko.hook
@@ -96,11 +106,15 @@ usr/lib/delayos/delay-initramfs-all
 usr/lib/delayos/delay-wifi-pm
 usr/lib/delayos/delay-net-latency
 # every Steam game through delay-game (opt-in, 설정 › 도구)
+usr/lib/delayos/delay-system-bench
+usr/lib/delayos/delay-kernel-bench
 usr/bin/delay-steam-launch
 # audio latency: PipeWire quantum, pipewire-pulse buffers (games), no sink suspend (docs/ko/latency.md)
 usr/share/pipewire/pipewire.conf.d/50-delayos-lowlatency.conf
 usr/share/pipewire/pipewire-pulse.conf.d/50-delayos-lowlatency.conf
 usr/share/wireplumber/wireplumber.conf.d/50-delayos-lowlatency.conf
+# virtual machines only: smaller ALSA buffer of the virtual sound card (sorts after WirePlumber's alsa-vm.conf)
+usr/share/wireplumber/wireplumber.conf.d/zz-delayos-vm-audio.conf
 # hardware clock in local time next to Windows, once the clock is synchronised (units under usr/lib/systemd/)
 usr/lib/delayos/delay-rtc-windows
 usr/share/delayos/initrd/

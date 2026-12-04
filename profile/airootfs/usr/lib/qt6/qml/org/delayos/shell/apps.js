@@ -1,4 +1,5 @@
 .pragma library
+.import "../../../DelayUI/Tr.js" as Tr
 // Helpers shared by the top bar and the dock.
 
 // Windows-Engine (RemoteApp) windows: app id / class starts with "delay-win" (contract with the
@@ -20,6 +21,7 @@ function isSteam(appId) {
 
 // "11월 24일 (화)"
 function koDate(d) {
+    if (!Tr.ko) return d.toLocaleDateString(Qt.locale("en_US"), "ddd, MMM d");   // "Tue, Nov 24"
     var days = ["일", "월", "화", "수", "목", "금", "토"];
     return (d.getMonth() + 1) + "월 " + d.getDate() + "일 (" + days[d.getDay()] + ")";
 }

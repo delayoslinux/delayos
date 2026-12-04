@@ -5,7 +5,7 @@ import org.kde.plasma.core as PlasmaCore
 import DelayUI
 import DelayShell
 
-// DelayOS Command bar (docs/ko/ui-spec.md §5), Super+Space. Headless applet.
+// DelayOS Command bar (docs/ko/ui-spec.md §5), Win+S / Win+Q (Win+R opens it in command mode). Headless applet.
 PlasmoidItem {
     id: root
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground

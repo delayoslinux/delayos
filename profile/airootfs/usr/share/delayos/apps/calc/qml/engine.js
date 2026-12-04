@@ -5,13 +5,10 @@
 function fmt(x) {
     if (typeof x !== "number") return String(x)
     // ±Infinity is an overflow (10^400, fact(171)); a division by zero is the DIV0 text itself (apply / inv)
-    if (!isFinite(x)) return isNaN(x) ? "결과가 정의되지 않음" : "오버플로"
+    if (!isFinite(x)) return isNaN(x) ? qsTr("결과가 정의되지 않음") : qsTr("오버플로")
     if (x === 0) return "0"
     const ax = Math.abs(x)
-    if (ax >= 1e16 || ax < 1e-15) {
-        let s = x.toExponential(15).replace(/\.?0+e/, "e")
-        return s.replace("e+", "e+").replace("e-", "e-")
-    }
+    if (ax >= 1e16 || ax < 1e-15) return x.toExponential(15).replace(/\.?0+e/, "e")
     let s = parseFloat(x.toPrecision(16)).toString()
     if (s.indexOf("e") >= 0) return s
     return group(s)
@@ -27,9 +24,9 @@ function group(s) {             // "1234567.5" -> "1,234,567.5" (keeps a trailin
 }
 
 // ---------- precedence evaluation (scientific) ----------
-// top-level data must be ar: QML does not export const/let from a JS import
+// top-level data must be var: QML does not export const/let from a JS import
 var PREC = { "+": 1, "−": 1, "×": 2, "÷": 2, "mod": 2, "^": 3, "yroot": 3, "log_y": 3 }
-var DIV0 = "0으로 나눌 수 없음"
+var DIV0 = qsTr("0으로 나눌 수 없음")
 function apply(op, a, b) {
     if (typeof a === "string") return a          // DIV0 carried through the rest of the expression
     if (typeof b === "string") return b
@@ -107,6 +104,31 @@ var UNITS = {
     "압력": [["파스칼", 1], ["킬로파스칼", 1000], ["바", 1e5], ["기압", 101325], ["mmHg", 133.322], ["PSI", 6894.757]],
     "각도": [["도", Math.PI / 180], ["라디안", 1], ["그레이드", Math.PI / 200]]
 }
+// Shown names (UI language). The Korean names above stay the keys; one "|"-joined text per list keeps short words
+// such as 시간 (category "Time" / unit "Hours") apart in the shared translation table.
+var CATS = ["부피", "길이", "무게 및 질량", "온도", "에너지", "면적", "속도", "시간", "전력", "데이터", "압력", "각도"]
+var CAT_LABELS = qsTr("부피|길이|무게 및 질량|온도|에너지|면적|속도|시간|전력|데이터|압력|각도").split("|")
+var UNIT_LABELS = {
+    "부피": qsTr("밀리리터|세제곱센티미터|리터|세제곱미터|티스푼(미국)|테이블스푼(미국)|액량 온스(미국)|컵(미국)|파인트(미국)|쿼트(미국)|갤런(미국)|갤런(영국)"),
+    "길이": qsTr("나노미터|마이크로미터|밀리미터|센티미터|미터|킬로미터|인치|피트|야드|마일|해리"),
+    "무게 및 질량": qsTr("밀리그램|그램|킬로그램|톤(미터법)|온스|파운드|스톤|근|돈"),
+    "온도": qsTr("섭씨|화씨|켈빈"),
+    "에너지": qsTr("줄|킬로줄|칼로리|킬로칼로리|와트시|킬로와트시|전자볼트|BTU"),
+    "면적": qsTr("제곱밀리미터|제곱센티미터|제곱미터|헥타르|제곱킬로미터|제곱인치|제곱피트|에이커|평"),
+    "속도": qsTr("미터/초|킬로미터/시|마일/시|노트|마하"),
+    "시간": qsTr("밀리초|초|분|시간|일|주|년"),
+    "전력": qsTr("와트|킬로와트|마력|BTU/분"),
+    "데이터": qsTr("비트|바이트|킬로바이트|메가바이트|기가바이트|테라바이트|키비바이트|메비바이트|기비바이트"),
+    "압력": qsTr("파스칼|킬로파스칼|바|기압|mmHg|PSI"),
+    "각도": qsTr("도|라디안|그레이드")
+}
+function catName(c) { const i = CATS.indexOf(c); return i >= 0 && CAT_LABELS[i] ? CAT_LABELS[i] : c }
+function unitNames(c) {
+    const l = (UNIT_LABELS[c] || "").split("|")
+    return UNITS[c].map((u, i) => l.length === UNITS[c].length ? l[i] : u[0])
+}
+// English "1 days" -> "1 day" (a Korean text never ends in "s")
+function one(n, s) { return Math.abs(n) === 1 ? s.replace(/s$/, "") : s }
 function convert(cat, v, from, to) {
     const list = UNITS[cat]
     const f = list[from][1], t = list[to][1]
@@ -127,7 +149,7 @@ function daysBetween(a, b) {
 function diffText(a, b) {
     if (b < a) { const t = a; a = b; b = t }
     const total = daysBetween(a, b)
-    if (total === 0) return "같은 날짜"
+    if (total === 0) return qsTr("같은 날짜")
     let y = b.getFullYear() - a.getFullYear()
     let m = b.getMonth() - a.getMonth()
     let d = b.getDate() - a.getDate()
@@ -135,14 +157,14 @@ function diffText(a, b) {
     if (m < 0) { y -= 1; m += 12 }
     const w = Math.floor(d / 7); d = d % 7
     const parts = []
-    if (y) parts.push(y + "년")
-    if (m) parts.push(m + "개월")
-    if (w) parts.push(w + "주")
-    if (d) parts.push(d + "일")
+    if (y) parts.push(one(y, qsTr("%1년").arg(y)))
+    if (m) parts.push(one(m, qsTr("%1개월").arg(m)))
+    if (w) parts.push(one(w, qsTr("%1주").arg(w)))
+    if (d) parts.push(one(d, qsTr("%1일").arg(d)))
     return parts.join(", ")
 }
 function dateText(dt) {
-    return dt.getFullYear() + "년 " + (dt.getMonth() + 1) + "월 " + dt.getDate() + "일"
+    return qsTr("%1년 %2월 %3일").arg(dt.getFullYear()).arg(dt.getMonth() + 1).arg(dt.getDate())
 }
-var WEEKDAYS = ["일요일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"]
+var WEEKDAYS = qsTr("일요일,월요일,화요일,수요일,목요일,금요일,토요일").split(",")
 function longDateText(dt) { return dateText(dt) + " " + WEEKDAYS[dt.getDay()] }

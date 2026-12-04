@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Templates as T
 import DelayUI
 
-// Horizontal slider (§8.1): 150 px track, 3 px #444A52, accent fill, 12 px accent knob with a 2 px darker ring.
+// Horizontal slider (§8.1): 150 px track, 3 px #5A5A60, accent fill, 12 px accent knob with a 2 px darker ring.
 T.Slider {
     id: c
     implicitWidth: 150
@@ -43,7 +43,7 @@ T.Slider {
             width: Math.max(34, bubbleText.implicitWidth + 14)
             height: 22
             radius: height / 2
-            color: Theme.dark ? "#ECEBEE" : "#1E2129"
+            color: Theme.dark ? "#E4E4E8" : "#2D2D31"
             opacity: c.pressed ? 1 : 0
             scale: c.pressed ? 1 : 0.8
             transformOrigin: Item.Bottom
@@ -58,7 +58,7 @@ T.Slider {
                 font.family: Theme.font
                 font.pixelSize: Theme.fsSmall
                 font.weight: Font.DemiBold
-                color: Theme.dark ? "#14161C" : "#F2F3F5"
+                color: Theme.dark ? "#14161C" : "#F7F7F8"
             }
         }
     }

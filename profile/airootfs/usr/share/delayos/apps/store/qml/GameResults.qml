@@ -8,6 +8,7 @@ Column {
     property string query: ""
     property var res: []
     readonly property int count: res.length
+    readonly property int cols: Math.max(2, Math.floor((width + 12) / 232))
     visible: count > 0
     spacing: 10
     // swap: another query's games fade up in place (swapMs); the refresh after a catalog reload does not move
@@ -25,10 +26,10 @@ Column {
     onQueryChanged: load(true)
     Component.onCompleted: load()
     Connections { target: gstore; function onCatChanged() { gr.load() } }
-    SText { text: "게임"; font.pixelSize: 17; font.weight: Font.DemiBold }
+    SText { text: qsTr("게임"); font.pixelSize: 18; font.weight: Font.DemiBold }
     Flow {
         width: parent.width; spacing: 12
-        Repeater { model: gr.res; GameCard { game: modelData; width: Math.floor((gr.width - 36 - 6) / 4); onOpen: gstore.open(modelData) } }
+        Repeater { model: gr.res; GameCard { game: modelData; width: Math.floor((gr.width - (gr.cols - 1) * 12) / gr.cols); onOpen: gstore.open(modelData) } }
     }
     Item { width: 1; height: 4 }
 }

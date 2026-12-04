@@ -25,7 +25,7 @@ SPage {
     property var orphList: null       // orphans listed in the dialog
 
     readonly property var dnsIds: ["auto", "cloudflare", "google", "quad9", "adguard"]
-    readonly property var dnsNames: ["자동 (DHCP)", "Cloudflare (1.1.1.1)", "Google (8.8.8.8)", "Quad9 (9.9.9.9)", "AdGuard (94.140.14.14)"]
+    readonly property var dnsNames: [qsTr("자동 (DHCP)"), "Cloudflare (1.1.1.1)", "Google (8.8.8.8)", "Quad9 (9.9.9.9)", "AdGuard (94.140.14.14)"]
     readonly property var units: ({ oomd: "systemd-oomd", bpftune: "bpftune", bluetooth: "bluetooth", ananicy: "ananicy-cpp" })
 
     // two calls side by side: the switches get their state from the fast one (about 8 ms)
@@ -56,6 +56,11 @@ SPage {
         else if (id === "steamauto") spawn("opt-steamauto", ["/usr/bin/delay-steam-launch", on ? "on" : "off"])
         else spawn("opt-" + id, helper(["tools-service", units[id], on ? "on" : "off"]))
     }
+    readonly property var schedIds: ["bore", "lavd", "bpfland"]
+    readonly property var schedNames: [qsTr("BORE (기본, 권장)"), qsTr("scx_lavd (실험)"), qsTr("scx_bpfland (실험)")]
+    function schedIndex() { var i = schedIds.indexOf(st.sched || "bore"); return i < 0 ? 0 : i }
+    function setSched(i) { if (job !== "" || schedIds[i] === (st.sched || "bore")) return; spawn("sched", helper(["cpu-scheduler", schedIds[i]])) }
+    function setMitig(on) { if (job !== "") return; spawn("mitig", helper(["mitigations", on ? "on" : "off"])) }
     function setDns(i) { if (job !== "" || dnsIds[i] === (st.dns || "auto")) return; spawn("dns", helper(["tools-dns", dnsIds[i]])) }
     property var _outBuf: null        // log text not yet shown (see onProcLine)
     function flushOut() { outFlush.stop(); if (_outBuf !== null) { outText = _outBuf; _outBuf = null } }
@@ -99,47 +104,53 @@ SPage {
             if (j.indexOf("opt-") === 0) {
                 var oid = j.substr(4).replace("-install", "")
                 if (oid === "steamauto" && pg.jobLine) win.toast(pg.jobLine, code === 0 ? "g:check" : "g:cross")
-                else if (code !== 0 && !cancelled) win.toast("설정을 바꾸지 못했습니다", "g:cross")
+                else if (code !== 0 && !cancelled) win.toast(qsTr("설정을 바꾸지 못했습니다"), "g:cross")
                 win.call("sb.tools.status", [], function(r) { if (r && !r.error) pg.st = r; pg.setPending(oid, undefined) })
                 return
             }
+            if (j === "sched" || j === "mitig") {
+                if (code === 0) win.toast(j === "mitig" ? qsTr("PC를 다시 시작하면 적용됩니다") : qsTr("CPU 스케줄러를 바꿨습니다"), "g:check")
+                else if (!cancelled) win.toast(qsTr("설정을 바꾸지 못했습니다"), "g:cross")
+                win.call("sb.tools.status", [], function(r) { if (r && !r.error) pg.st = r; schedDrop.currentIndex = pg.schedIndex(); mtg.checked = Qt.binding(function() { return pg.st.mitigNext !== false }) })
+                return
+            }
             if (j === "dns") {
-                if (code === 0) win.toast("DNS 서버를 바꿨습니다")
-                else if (!cancelled) win.toast("DNS 서버를 바꾸지 못했습니다", "g:cross")
+                if (code === 0) win.toast(qsTr("DNS 서버를 바꿨습니다"))
+                else if (!cancelled) win.toast(qsTr("DNS 서버를 바꾸지 못했습니다"), "g:cross")
                 win.call("sb.tools.status", [], function(r) { if (r && !r.error) pg.st = r; dnsDrop.sync() })
                 return
             }
             if (cancelled) { pg.outFor = ""; pg.load(); return }
-            win.toast(code === 0 ? "완료했습니다" : "작업을 완료하지 못했습니다", code === 0 ? "g:check" : "g:cross")
+            win.toast(code === 0 ? qsTr("완료했습니다") : qsTr("작업을 완료하지 못했습니다"), code === 0 ? "g:check" : "g:cross")
             pg.load()
         }
     }
 
     // ---- options --------------------------------------------------------------
-    SHeader { text: "시스템 옵션" }
+    SHeader { text: qsTr("시스템 옵션") }
     Repeater {
         model: [
-            { id: "psd", icon: "g:web", title: "브라우저 프로필을 메모리에서 사용 (psd)",
-              sub: "브라우저 프로필과 캐시를 RAM에 두고 주기적으로 디스크에 저장합니다. 디스크 쓰기가 줄고 브라우저가 빨라집니다." },
-            { id: "oomd", icon: "g:shield", title: "메모리 부족 시 자동 정리 (systemd-oomd)",
-              sub: "메모리가 바닥나 PC가 멈추기 전에 가장 많이 쓰는 앱을 종료합니다. DelayOS 기본값: 켬" },
-            { id: "bpftune", icon: "speedometer", title: "네트워크 자동 튜닝 (bpftune)",
-              sub: "연결 상태에 맞춰 TCP 버퍼와 혼잡 제어를 자동으로 조정합니다" },
-            { id: "bluetooth", icon: "network-bluetooth", title: "Bluetooth 서비스",
-              sub: "Bluetooth 장치를 쓰지 않으면 꺼서 메모리를 아낄 수 있습니다. DelayOS 기본값: 켬" },
-            { id: "ananicy", icon: "system-run", title: "프로세스 우선순위 자동 조정 (ananicy-cpp)",
-              sub: "게임과 앞에 있는 앱에 CPU와 디스크를 먼저 줍니다 (CachyOS 규칙). DelayOS 기본값: 켬" }
+            { id: "psd", icon: "g:web", title: qsTr("브라우저 프로필을 메모리에서 사용 (psd)"),
+              sub: qsTr("브라우저 프로필과 캐시를 RAM에 두고 주기적으로 디스크에 저장합니다. 디스크 쓰기가 줄고 브라우저가 빨라집니다.") },
+            { id: "oomd", icon: "g:shield", title: qsTr("메모리 부족 시 자동 정리 (systemd-oomd)"),
+              sub: qsTr("메모리가 바닥나 PC가 멈추기 전에 가장 많이 쓰는 앱을 종료합니다. DelayOS 기본값: 켬") },
+            { id: "bpftune", icon: "speedometer", title: qsTr("네트워크 자동 튜닝 (bpftune)"),
+              sub: qsTr("연결 상태에 맞춰 TCP 버퍼와 혼잡 제어를 자동으로 조정합니다") },
+            { id: "bluetooth", icon: "network-bluetooth", title: qsTr("Bluetooth 서비스"),
+              sub: qsTr("Bluetooth 장치를 쓰지 않으면 꺼서 메모리를 아낄 수 있습니다. DelayOS 기본값: 켬") },
+            { id: "ananicy", icon: "system-run", title: qsTr("프로세스 우선순위 자동 조정 (ananicy-cpp)"),
+              sub: qsTr("게임과 앞에 있는 앱에 CPU와 디스크를 먼저 줍니다 (CachyOS 규칙). DelayOS 기본값: 켬") }
         ]
         SRow {
             readonly property var o: pg.opt(modelData.id)
             readonly property bool busyNow: pg.job.indexOf("opt-" + modelData.id) === 0
             key: "t-" + modelData.id; icon: modelData.icon; title: modelData.title
-            subtitle: busyNow ? (pg.jobLine || "바꾸는 중…")
+            subtitle: busyNow ? (pg.jobLine || qsTr("바꾸는 중…"))
                     : pg.loading ? modelData.sub
-                    : modelData.id === "bpftune" && !o.installed && !pg.det ? "설치할 수 있는지 확인하는 중…"
-                    : !o.installed && !o.available ? (modelData.id === "bpftune" ? "설정된 저장소에 없습니다 (CachyOS 저장소를 켜면 설치할 수 있습니다)" : "설치되어 있지 않습니다")
-                    : !o.installed ? modelData.sub + " · 켜면 설치합니다"
-                    : modelData.id === "bluetooth" && o.enabled && !o.active ? modelData.sub + " · 지금은 어댑터가 없습니다"
+                    : modelData.id === "bpftune" && !o.installed && !pg.det ? qsTr("설치할 수 있는지 확인하는 중…")
+                    : !o.installed && !o.available ? (modelData.id === "bpftune" ? qsTr("설정된 저장소에 없습니다 (CachyOS 저장소를 켜면 설치할 수 있습니다)") : qsTr("설치되어 있지 않습니다"))
+                    : !o.installed ? modelData.sub + qsTr(" · 켜면 설치합니다")
+                    : modelData.id === "bluetooth" && o.enabled && !o.active ? modelData.sub + qsTr(" · 지금은 어댑터가 없습니다")
                     : modelData.sub
             SToggle {
                 id: tg
@@ -151,8 +162,8 @@ SPage {
         }
     }
     SRow {
-        key: "t-dns"; icon: "delayos-sym-globe"; title: "DNS 서버"
-        subtitle: pg.job === "dns" ? (pg.jobLine || "바꾸는 중…") : "모든 네트워크 연결에 쓸 DNS 서버. 자동은 공유기(DHCP)가 알려 주는 서버를 씁니다."
+        key: "t-dns"; icon: "delayos-sym-globe"; title: qsTr("DNS 서버")
+        subtitle: pg.job === "dns" ? (pg.jobLine || qsTr("바꾸는 중…")) : qsTr("모든 네트워크 연결에 쓸 DNS 서버. 자동은 공유기(DHCP)가 알려 주는 서버를 씁니다.")
         SDropdown {
             id: dnsDrop
             implicitWidth: 200
@@ -164,30 +175,30 @@ SPage {
     }
 
     // ---- repair ---------------------------------------------------------------
-    SHeader { text: "문제 해결" }
+    SHeader { text: qsTr("문제 해결") }
     Repeater {
         model: [
-            { id: "verify", icon: "system-search", title: "시스템 파일 검사", cmd: ["tools-verify"], btn: "검사", ask: "" },
-            { id: "sysrepair", icon: "system-software-update", title: "손상된 시스템 파일 복구", cmd: ["tools-repair"], btn: "복구",
-              ask: "검사에서 찾은 손상된 패키지를 다시 설치합니다. 먼저 내려받은 패키지 캐시에서 같은 버전을 찾고, 없으면 인터넷에서 내려받습니다. 앱, 설정, 개인 파일은 그대로 두고 /etc의 바꾼 설정은 지우지 않습니다. 시작 전 상태는 스냅샷으로 남습니다." },
-            { id: "unlock", icon: "object-unlocked", title: "패키지 데이터베이스 잠금 해제", cmd: ["tools-unlock"], btn: "해제",
-              ask: "업데이트가 강제로 중단되어 남은 잠금 파일(/var/lib/pacman/db.lck)을 지웁니다. 패키지 관리자가 실행 중이면 지우지 않습니다." },
-            { id: "keyring", icon: "delayos-sym-key", title: "패키지 서명 키 다시 설정", cmd: ["tools-keyring"], btn: "다시 설정",
-              ask: "pacman 키링을 새로 만들고 설치된 키링(Arch, DelayOS, CachyOS)의 키를 다시 넣은 뒤 최신 키링 패키지를 설치합니다. 실패하면 이전 키링으로 되돌립니다." },
-            { id: "mirrors", icon: "g:swap", title: "다운로드 미러 순위 다시 매기기", cmd: ["tools-mirrors"], btn: "실행",
-              ask: "Arch 미러의 속도를 잰 뒤 빠른 미러마다 실제로 파일을 내려받아 확인하고, 오류(429 등)를 내거나 느린 미러는 빼고 빠른 순서로 미러 목록을 다시 씁니다. 이전 목록은 mirrorlist.delay-bak으로 남습니다." },
-            { id: "cache", icon: "drive-harddisk", title: "패키지 캐시 정리", cmd: ["clean-cache"], btn: "정리",
-              ask: "설치된 패키지마다 최신 파일 하나만 남기고, 제거된 패키지의 파일은 모두 지웁니다." },
-            { id: "orphans", icon: "edit-delete", title: "필요 없는 패키지 제거", cmd: ["tools-orphans"], btn: "제거",
-              ask: "다른 패키지를 위해 설치되었지만 이제 아무것도 쓰지 않는 패키지를 제거합니다." },
-            { id: "reinstall", icon: "view-refresh", title: "모든 패키지 다시 설치", cmd: ["tools-reinstall"], btn: "다시 설치",
-              ask: "저장소에서 설치한 모든 패키지를 내려받아 다시 설치합니다(최신 업데이트 포함). 손상된 시스템 파일을 고칠 때만 쓰세요." }
+            { id: "verify", icon: "system-search", title: qsTr("시스템 파일 검사"), cmd: ["tools-verify"], btn: qsTr("검사"), ask: "" },
+            { id: "sysrepair", icon: "system-software-update", title: qsTr("손상된 시스템 파일 복구"), cmd: ["tools-repair"], btn: qsTr("복구"),
+              ask: qsTr("검사에서 찾은 손상된 패키지를 다시 설치합니다. 먼저 내려받은 패키지 캐시에서 같은 버전을 찾고, 없으면 인터넷에서 내려받습니다. 앱, 설정, 개인 파일은 그대로 두고 /etc의 바꾼 설정은 지우지 않습니다. 시작 전 상태는 스냅샷으로 남습니다.") },
+            { id: "unlock", icon: "object-unlocked", title: qsTr("패키지 데이터베이스 잠금 해제"), cmd: ["tools-unlock"], btn: qsTr("해제"),
+              ask: qsTr("업데이트가 강제로 중단되어 남은 잠금 파일(/var/lib/pacman/db.lck)을 지웁니다. 패키지 관리자가 실행 중이면 지우지 않습니다.") },
+            { id: "keyring", icon: "delayos-sym-key", title: qsTr("패키지 서명 키 다시 설정"), cmd: ["tools-keyring"], btn: qsTr("다시 설정"),
+              ask: qsTr("pacman 키링을 새로 만들고 설치된 키링(Arch, DelayOS, CachyOS)의 키를 다시 넣은 뒤 최신 키링 패키지를 설치합니다. 실패하면 이전 키링으로 되돌립니다.") },
+            { id: "mirrors", icon: "g:swap", title: qsTr("다운로드 미러 순위 다시 매기기"), cmd: ["tools-mirrors"], btn: qsTr("실행"),
+              ask: qsTr("Arch 미러의 속도를 잰 뒤 빠른 미러마다 실제로 파일을 내려받아 확인하고, 오류(429 등)를 내거나 느린 미러는 빼고 빠른 순서로 미러 목록을 다시 씁니다. 이전 목록은 mirrorlist.delay-bak으로 남습니다.") },
+            { id: "cache", icon: "drive-harddisk", title: qsTr("패키지 캐시 정리"), cmd: ["clean-cache"], btn: qsTr("정리"),
+              ask: qsTr("설치된 패키지마다 최신 파일 하나만 남기고, 제거된 패키지의 파일은 모두 지웁니다.") },
+            { id: "orphans", icon: "edit-delete", title: qsTr("필요 없는 패키지 제거"), cmd: ["tools-orphans"], btn: qsTr("제거"),
+              ask: qsTr("다른 패키지를 위해 설치되었지만 이제 아무것도 쓰지 않는 패키지를 제거합니다.") },
+            { id: "reinstall", icon: "view-refresh", title: qsTr("모든 패키지 다시 설치"), cmd: ["tools-reinstall"], btn: qsTr("다시 설치"),
+              ask: qsTr("저장소에서 설치한 모든 패키지를 내려받아 다시 설치합니다(최신 업데이트 포함). 손상된 시스템 파일을 고칠 때만 쓰세요.") }
         ]
         SRow {
             id: rr
             readonly property bool running: pg.job === "rep-" + modelData.id
             key: "t-" + modelData.id; icon: modelData.icon; title: modelData.title
-            subtitle: running ? (pg.jobLine || "실행하는 중…") : pg.repSub(modelData.id)
+            subtitle: running ? (pg.jobLine || qsTr("실행하는 중…")) : pg.repSub(modelData.id)
             SButton {
                 text: modelData.btn
                 busy: rr.running; enabled: pg.job === "" && pg.repOk(modelData.id)
@@ -203,7 +214,7 @@ SPage {
         sourceComponent: Rectangle {
             id: card
             implicitHeight: oc.implicitHeight + 28
-            radius: Theme.rSm; color: Theme.card; border.width: 1; border.color: Theme.dark ? Qt.rgba(1, 1, 1, 0.035) : "#E6E7EB"
+            radius: Theme.rSm; color: Theme.card; border.width: 1; border.color: Theme.dark ? Qt.rgba(1, 1, 1, 0.035) : "#E9E9EC"
             // comes in with a short fade and rise; new lines scroll up smoothly
             // (set before its first frame; no motion: complete in the first frame)
             transform: Translate { id: cardRise }
@@ -221,8 +232,8 @@ SPage {
                     Loader { active: pg.outCode < 0; visible: active; sourceComponent: SSpinner { size: 12 } }
                     SText { Layout.fillWidth: true; font.weight: Font.DemiBold; font.pixelSize: 12
                         color: pg.outCode > 0 ? Theme.dangerText : Theme.text1
-                        text: pg.outTitle + " · " + (pg.outCode < 0 ? "실행 중" : pg.outCode === 0 ? "완료" : "실패 (종료 코드 " + pg.outCode + ")") }
-                    SButton { visible: pg.outCode >= 0; text: "닫기"; kind: "link"; onClicked: pg.outFor = "" }
+                        text: pg.outTitle + " · " + (pg.outCode < 0 ? qsTr("실행 중") : pg.outCode === 0 ? qsTr("완료") : qsTr("실패 (종료 코드 ") + pg.outCode + ")") }
+                    SButton { visible: pg.outCode >= 0; text: qsTr("닫기"); kind: "link"; onClicked: pg.outFor = "" }
                 }
                 Flickable {
                     id: of
@@ -254,30 +265,30 @@ SPage {
         return true
     }
     function repSub(id) {
-        if (loading) return "확인하는 중…"
+        if (loading) return qsTr("확인하는 중…")
         switch (id) {
-        case "verify": return !st.sysfiles || !st.sysfiles.checked ? "누락되었거나 바뀐 시스템 파일, 패키지 데이터베이스, 서명 키를 검사합니다. 설치된 패키지 " + st.packages + "개 · 1~2분 걸리고 아무것도 바꾸지 않습니다"
-                       : st.sysfiles.damaged === 0 && st.sysfiles.db === 0 && st.sysfiles.keyring === "ok" ? "마지막 검사: 이상 없음 (" + new Date(st.sysfiles.checked * 1000).toLocaleString(Qt.locale(), "M월 d일 HH:mm") + ")"
-                       : "마지막 검사: 손상된 패키지 " + st.sysfiles.damaged + "개 (파일 " + st.sysfiles.files + "개)" + (st.sysfiles.db ? " · 데이터베이스 항목 " + st.sysfiles.db + "개" : "") + (st.sysfiles.keyring !== "ok" ? " · 서명 키" : "")
-        case "sysrepair": return repOk("sysrepair") ? "검사에서 찾은 문제를 고칩니다. 캐시에서 먼저, 없으면 인터넷에서 받습니다. 앱과 설정은 그대로 둡니다" : "먼저 '시스템 파일 검사'를 실행하세요. 문제가 있을 때만 켜집니다"
-        case "unlock": return !st.lock ? "잠금 파일 없음 · 정상" : st.pacmanRunning ? "패키지 관리자가 실행 중입니다. 끝날 때까지 기다리세요." : "잠금 파일이 남아 있습니다. 업데이트나 설치가 '데이터베이스를 잠글 수 없음' 오류로 실패하면 해제하세요."
-        case "keyring": return "'서명이 올바르지 않음' 오류로 업데이트가 안 될 때 · 키링: " + (st.keyrings || []).join(", ")
-        case "mirrors": return "업데이트 내려받기가 느릴 때 · " + (st.mirrorTool ? st.mirrorTool + " 사용" : "rate-mirrors(약 6 MB)를 설치해서 사용")
-        case "cache": return "내려받은 패키지 파일 " + st.cache + " · 최신 파일 하나만 남깁니다"
-        case "orphans": return !det ? "확인하는 중…" : det.orphans.length ? "아무것도 쓰지 않는 패키지 " + det.orphans.length + "개" : "필요 없는 패키지가 없습니다"
-        case "reinstall": return "시스템 파일이 손상되었을 때만 · 설치된 패키지 " + st.packages + "개 · 시간이 오래 걸립니다"
+        case "verify": return !st.sysfiles || !st.sysfiles.checked ? qsTr("누락되었거나 바뀐 시스템 파일, 패키지 데이터베이스, 서명 키를 검사합니다. 설치된 패키지 ") + st.packages + qsTr("개 · 1~2분 걸리고 아무것도 바꾸지 않습니다")
+                       : st.sysfiles.damaged === 0 && st.sysfiles.db === 0 && st.sysfiles.keyring === "ok" ? qsTr("마지막 검사: 이상 없음 (") + new Date(st.sysfiles.checked * 1000).toLocaleString(Qt.locale(), qsTr("M월 d일 HH:mm")) + ")"
+                       : qsTr("마지막 검사: 손상된 패키지 ") + st.sysfiles.damaged + qsTr("개 (파일 ") + st.sysfiles.files + qsTr("개)") + (st.sysfiles.db ? qsTr(" · 데이터베이스 항목 ") + st.sysfiles.db + qsTr("개") : "") + (st.sysfiles.keyring !== "ok" ? qsTr(" · 서명 키") : "")
+        case "sysrepair": return repOk("sysrepair") ? qsTr("검사에서 찾은 문제를 고칩니다. 캐시에서 먼저, 없으면 인터넷에서 받습니다. 앱과 설정은 그대로 둡니다") : qsTr("먼저 '시스템 파일 검사'를 실행하세요. 문제가 있을 때만 켜집니다")
+        case "unlock": return !st.lock ? qsTr("잠금 파일 없음 · 정상") : st.pacmanRunning ? qsTr("패키지 관리자가 실행 중입니다. 끝날 때까지 기다리세요.") : qsTr("잠금 파일이 남아 있습니다. 업데이트나 설치가 '데이터베이스를 잠글 수 없음' 오류로 실패하면 해제하세요.")
+        case "keyring": return qsTr("'서명이 올바르지 않음' 오류로 업데이트가 안 될 때 · 키링: ") + (st.keyrings || []).join(", ")
+        case "mirrors": return qsTr("업데이트 내려받기가 느릴 때 · ") + (st.mirrorTool ? st.mirrorTool + qsTr(" 사용") : qsTr("rate-mirrors(약 6 MB)를 설치해서 사용"))
+        case "cache": return qsTr("내려받은 패키지 파일 ") + st.cache + qsTr(" · 최신 파일 하나만 남깁니다")
+        case "orphans": return !det ? qsTr("확인하는 중…") : det.orphans.length ? qsTr("아무것도 쓰지 않는 패키지 ") + det.orphans.length + qsTr("개") : qsTr("필요 없는 패키지가 없습니다")
+        case "reinstall": return qsTr("시스템 파일이 손상되었을 때만 · 설치된 패키지 ") + st.packages + qsTr("개 · 시간이 오래 걸립니다")
         }
         return ""
     }
 
     // ---- apps -----------------------------------------------------------------
-    SHeader { text: "앱" }
-    SRow { visible: pg.st.store !== false; key: "t-store"; icon: "g:bag"; title: "DelayOS Store"; subtitle: "앱 찾기, 설치, 업데이트"; chevron: true; onClicked: sys.detach(["delay-store"]) }
-    SRow { key: "t-update"; icon: "g:package"; title: "업데이트 및 드라이버"; subtitle: "시스템 업데이트, 커널, 그래픽 드라이버"; chevron: true; onClicked: pg.navigate("update") }
+    SHeader { text: qsTr("앱") }
+    SRow { visible: pg.st.store !== false; key: "t-store"; icon: "g:bag"; title: qsTr("딜레이스토어"); subtitle: qsTr("앱 찾기, 설치, 업데이트"); chevron: true; onClicked: sys.detach(["delay-store"]) }
+    SRow { key: "t-update"; icon: "g:package"; title: qsTr("업데이트 및 드라이버"); subtitle: qsTr("시스템 업데이트, 커널, 그래픽 드라이버"); chevron: true; onClicked: pg.navigate("update") }
     SRow {
         visible: pg.st.gamingCli !== false
-        key: "t-gaming"; icon: "g:gamepad"; title: "게이밍 모드"
-        subtitle: pg.job === "opt-gaming" ? "바꾸는 중…" : "최고 성능 전원 모드, 게임용 스케줄러, 효과와 백그라운드 작업 멈춤 (상단 바에서도 켤 수 있음)"
+        key: "t-gaming"; icon: "g:gamepad"; title: qsTr("게임 모드")
+        subtitle: pg.job === "opt-gaming" ? qsTr("바꾸는 중…") : qsTr("최고 성능 전원 모드, GPU·전력 설정, 효과와 백그라운드 작업 멈춤 (상단 바에서도 켤 수 있음)")
         SToggle {
             id: gtg
             enabled: !pg.loading && pg.job === ""
@@ -287,15 +298,45 @@ SPage {
     }
     SRow {
         visible: pg.st.steamAutoCli === true
-        key: "t-steamauto"; icon: "g:gamepad"; title: "Steam 게임 자동 최적화"
+        key: "t-steamauto"; icon: "g:gamepad"; title: qsTr("Steam 게임 자동 최적화")
         // the tool's last line says what happened (applied to N games / Steam is running, applied later)
-        subtitle: pg.job === "opt-steamauto" ? "바꾸는 중…"
-                  : "시작 옵션이 빈 게임에 게이밍 모드·저지연 자동 적용 (Steam이 꺼져 있을 때)"
+        subtitle: pg.job === "opt-steamauto" ? qsTr("바꾸는 중…")
+                  : qsTr("시작 옵션이 빈 게임에 게임 모드·저지연 자동 적용 (Steam이 꺼져 있을 때)")
         SToggle {
             id: satg
             enabled: !pg.loading && pg.job === ""
             checked: pg.shown("steamauto")
             onToggled: (on) => { pg.toggle("steamauto", on); satg.checked = Qt.binding(function() { return pg.shown("steamauto") }) }
+        }
+    }
+
+    // ---- advanced (round 17): opt-ins that were measured or are risky; the defaults stay -----------
+    SHeader { text: qsTr("고급") }
+    SRow {
+        visible: pg.st.schedExt === true
+        key: "t-sched"; icon: "speedometer"; title: qsTr("CPU 스케줄러 (실험)")
+        subtitle: pg.job === "sched" ? (pg.jobLine || qsTr("바꾸는 중…"))
+                  : qsTr("기본값은 커널의 BORE입니다. sched-ext 스케줄러는 일부 하드웨어에서 도움이 될 수 있지만 테스트에서는 더 나빴습니다.")
+        SDropdown {
+            id: schedDrop
+            implicitWidth: 200
+            enabled: !pg.loading && pg.job === ""
+            model: pg.schedNames
+            currentIndex: pg.schedIndex()
+            onActivated: (i) => pg.setSched(i)
+        }
+    }
+    SRow {
+        visible: pg.st.mitigCan === true
+        key: "t-mitig"; icon: "g:shield"; title: qsTr("CPU 보안 보호")
+        subtitle: pg.job === "mitig" ? (pg.jobLine || qsTr("바꾸는 중…"))
+                  : (pg.st.mitigNext !== false ? "" : qsTr("꺼짐 · ")) + qsTr("끄면 CPU 보안 보호가 꺼집니다. 더 빠르지만 덜 안전합니다. 공용 PC나 인터넷 뱅킹을 하는 PC에서는 권장하지 않습니다.")
+                    + (pg.st.mitigRunning !== undefined && pg.st.mitigRunning !== (pg.st.mitigNext !== false) ? qsTr(" (다시 시작하면 적용)") : "")
+        SToggle {
+            id: mtg
+            enabled: !pg.loading && pg.job === ""
+            checked: pg.st.mitigNext !== false
+            onToggled: (on) => pg.setMitig(on)
         }
     }
 
@@ -306,8 +347,8 @@ SPage {
         SDialog {
             id: confirmDlg; parent: pg; cardWidth: 460
             title: pg.dlg ? pg.dlg.title + (pg.dlg.id === "reinstall" ? "?" : "") : ""
-            text: pg.dlg ? pg.dlg.ask + (pg.dlg.id === "mirrors" && !pg.st.mirrorTool ? " 먼저 rate-mirrors(약 6 MB)를 설치합니다." : "") : ""
-            acceptText: pg.dlg ? pg.dlg.btn : "확인"
+            text: pg.dlg ? pg.dlg.ask + (pg.dlg.id === "mirrors" && !pg.st.mirrorTool ? qsTr(" 먼저 rate-mirrors(약 6 MB)를 설치합니다.") : "") : ""
+            acceptText: pg.dlg ? pg.dlg.btn : qsTr("확인")
             acceptKind: pg.dlg && pg.dlg.id === "reinstall" ? "danger" : "accent"
             busy: !!pg.dlg && ((pg.dlg.id === "orphans" && pg.orphList === null) || (pg.dlg.id === "reinstall" && pg.preview === null))
             // reinstall: strong warning + what a dry run says
@@ -316,20 +357,20 @@ SPage {
                 Layout.fillWidth: true; implicitHeight: wc.implicitHeight + 20; radius: Theme.rSm
                 color: Qt.rgba(0.77, 0.17, 0.11, Theme.dark ? 0.20 : 0.10)
                 ColumnLayout { id: wc; x: 12; y: 10; width: parent.width - 24; spacing: 4
-                    SText { text: "주의"; font.weight: Font.DemiBold; color: Theme.dangerText }
+                    SText { text: qsTr("주의"); font.weight: Font.DemiBold; color: Theme.dangerText }
                     SText { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12
-                        text: "· 끝날 때까지 PC를 끄거나 네트워크를 끊지 마세요. 중간에 끊기면 시스템이 시작되지 않을 수 있습니다.\n· 노트북은 전원을 연결하세요.\n· 시스템 스냅샷이 켜져 있으면 시작 전 상태가 자동으로 저장됩니다(복구 › 시스템 스냅샷)." }
+                        text: qsTr("· 끝날 때까지 PC를 끄거나 네트워크를 끊지 마세요. 중간에 끊기면 시스템이 시작되지 않을 수 있습니다.\n· 노트북은 전원을 연결하세요.\n· 시스템 스냅샷이 켜져 있으면 시작 전 상태가 자동으로 저장됩니다(복구 › 시스템 스냅샷).") }
                     SText { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; role: "sub"
-                        text: pg.preview === null ? "미리 확인하는 중…" : "다시 설치할 패키지 " + pg.preview.count + "개 · 내려받을 크기 최대 " + (pg.preview.size || "알 수 없음")
-                              + (pg.preview.foreign ? " · 저장소에 없거나 버전이 다른 패키지 " + pg.preview.foreign + "개는 그대로 둡니다(낮은 버전으로 바꾸지 않음)" : "") }
+                        text: pg.preview === null ? qsTr("미리 확인하는 중…") : qsTr("다시 설치할 패키지 ") + pg.preview.count + qsTr("개 · 내려받을 크기 최대 ") + (pg.preview.size || qsTr("알 수 없음"))
+                              + (pg.preview.foreign ? qsTr(" · 저장소에 없거나 버전이 다른 패키지 ") + pg.preview.foreign + qsTr("개는 그대로 둡니다(낮은 버전으로 바꾸지 않음)") : "") }
                 }
             }
             // orphans: the list first
             SText {
                 visible: !!pg.dlg && pg.dlg.id === "orphans"
                 Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12
-                text: pg.orphList === null ? "목록을 읽는 중…" : pg.orphList.length === 0 ? "필요 없는 패키지가 없습니다."
-                      : pg.orphList.length + "개: " + pg.orphList.slice(0, 40).map(function(o) { return o.name }).join(", ") + (pg.orphList.length > 40 ? " 외 " + (pg.orphList.length - 40) + "개" : "")
+                text: pg.orphList === null ? qsTr("목록을 읽는 중…") : pg.orphList.length === 0 ? qsTr("필요 없는 패키지가 없습니다.")
+                      : pg.orphList.length + qsTr("개: ") + pg.orphList.slice(0, 40).map(function(o) { return o.name }).join(", ") + (pg.orphList.length > 40 ? qsTr(" 외 ") + (pg.orphList.length - 40) + qsTr("개") : "")
             }
             onAccepted: {
                 if (busy) return

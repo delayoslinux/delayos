@@ -13,6 +13,9 @@ Item {
     }
     // CPU / 메모리 / 디스크 … switch: the new graph and figures are there in the first frame and settle in
     // (opacity + a few px of translation of the detail pane, nothing is laid out again)
+    readonly property bool sensorsPage: !!(item && item.key === "sensors")
+    readonly property color tempLine: "#e8743b"
+    function levelColor(lv) { return lv === "hot" ? Theme.danger : lv === "warm" ? "#D89B1E" : Theme.text1 }
     onCurChanged: if (Theme.motion > 0) { detailIn.stop(); detail.opacity = 0.35; detailShift.x = 8; Theme.startAfterFrame(detail, detailIn) }
     ParallelAnimation {
         id: detailIn
@@ -22,7 +25,7 @@ Item {
 
     Text {
         x: 14; y: 14
-        text: "성능"
+        text: qsTr("성능")
         font.family: Theme.font; font.pixelSize: 16; font.weight: Font.DemiBold
         color: Theme.text1
     }
@@ -94,26 +97,106 @@ Item {
         Text {
             id: lbl
             y: bigTitle.height + 10
-            text: page.item && page.item.key === "cpu" ? "60초 동안의 사용률(%)" : page.item && page.item.key === "mem" ? "메모리 사용량" : "60초"
+            text: page.item && page.item.key === "cpu" ? qsTr("60초 동안의 사용률(%)") : page.item && page.item.key === "mem" ? qsTr("메모리 사용량")
+                  : page.sensorsPage ? qsTr("60초 동안의 온도") : page.item && page.item.key.startsWith("bat:") ? qsTr("60초 동안의 충전량(%)") : qsTr("60초")
             font.family: Theme.font; font.pixelSize: 11; color: Theme.text2
         }
         Text {
+            id: pct
             anchors.right: parent.right; anchors.top: lbl.top
-            text: page.item && page.item.max > 0 ? "100%" : ""
+            text: page.sensorsPage ? "100 °C" : page.item && page.item.max > 0 ? "100%" : ""
             font.family: Theme.font; font.pixelSize: 11; color: Theme.text2
+        }
+        // legend of the temperature line drawn over the graph (0-100 °C), with the value in its warning colour
+        Row {
+            anchors.right: pct.left; anchors.rightMargin: 16; anchors.verticalCenter: pct.verticalCenter
+            visible: !!(page.item && page.item.temp && page.item.thist)
+            spacing: 6
+            Rectangle { width: 14; height: 2; radius: 1; anchors.verticalCenter: parent.verticalCenter; color: page.tempLine }
+            Text {
+                text: qsTr("온도") + " " + (page.item && page.item.temp ? page.item.temp : "")
+                font.family: Theme.font; font.pixelSize: 11
+                color: page.item && page.item.tlevel && page.item.tlevel !== "normal" ? page.levelColor(page.item.tlevel) : Theme.text2
+            }
         }
         Rectangle {
             id: frame
             y: lbl.y + lbl.height + 4
             width: parent.width
-            height: Math.max(140, parent.height - y - Math.max(kv.height, info.height) - 24)
+            // 센서: a small temperature graph above the table
+            height: page.sensorsPage ? 110 : Math.max(140, parent.height - y - Math.max(kv.height, info.height) - 24)
             color: Theme.windowBg
             border.width: 1
             border.color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.55)
-            Graph { anchors.fill: parent; anchors.margins: 1; grid: true; values: page.item ? page.item.hist : []; maxValue: page.item ? page.item.max : 100 }
+            Graph {
+                anchors.fill: parent; anchors.margins: 1; grid: true
+                values: page.item ? page.item.hist : []; maxValue: page.item ? page.item.max : 100
+                lineColor: page.sensorsPage ? page.tempLine : Theme.accent
+                values2: page.item && page.item.thist ? page.item.thist : []
+                maxValue2: page.item && page.item.tmax ? page.item.tmax : 100
+                lineColor2: page.tempLine
+            }
+        }
+        // 센서: every sensor grouped by chip; lowest and highest since the window was opened
+        Item {
+            id: sens
+            visible: page.sensorsPage
+            anchors.top: frame.bottom; anchors.topMargin: 14
+            anchors.bottom: parent.bottom
+            width: parent.width
+            readonly property var rows: page.sensorsPage && page.item.rows ? page.item.rows : []
+            readonly property int colW: Math.max(90, Math.min(140, (width - 220) / 3))
+            Text {
+                anchors.centerIn: parent
+                visible: sens.rows.length === 0
+                text: page.item && page.item.empty ? page.item.empty : ""
+                font.family: Theme.font; font.pixelSize: 13; color: Theme.text2
+            }
+            Row {
+                id: sensHead
+                visible: sens.rows.length > 0
+                height: 22
+                Text { width: sens.width - 3 * sens.colW - 8; text: qsTr("센서"); font.family: Theme.font; font.pixelSize: 11; color: Theme.text2 }
+                Text { width: sens.colW; horizontalAlignment: Text.AlignRight; text: qsTr("현재"); font.family: Theme.font; font.pixelSize: 11; color: Theme.text2 }
+                Text { width: sens.colW; horizontalAlignment: Text.AlignRight; text: qsTr("최소"); font.family: Theme.font; font.pixelSize: 11; color: Theme.text2 }
+                Text { width: sens.colW; horizontalAlignment: Text.AlignRight; text: qsTr("최대"); font.family: Theme.font; font.pixelSize: 11; color: Theme.text2 }
+            }
+            ListView {
+                anchors.top: sensHead.bottom
+                anchors.bottom: parent.bottom
+                width: parent.width
+                clip: true
+                visible: sens.rows.length > 0
+                // a count model and a lookup per delegate, as the side list: the rows are a new array every second
+                model: sens.rows.length
+                T.ScrollBar.vertical: TScrollBar {}
+                delegate: Item {
+                    id: sr
+                    required property int index
+                    readonly property var r: sens.rows[index] || ({})
+                    readonly property bool head: r.h !== undefined
+                    width: ListView.view.width - 8
+                    height: head ? 30 : 22
+                    Text {
+                        visible: sr.head
+                        anchors.bottom: parent.bottom; anchors.bottomMargin: 4
+                        text: sr.head ? sr.r.h : ""
+                        font.family: Theme.font; font.pixelSize: 12; font.weight: Font.DemiBold; color: Theme.text1
+                    }
+                    Row {
+                        visible: !sr.head
+                        anchors.verticalCenter: parent.verticalCenter
+                        Text { width: sr.width - 3 * sens.colW; leftPadding: 12; elide: Text.ElideRight; text: sr.r.l || ""; font.family: Theme.font; font.pixelSize: 12; color: Theme.text2 }
+                        Text { width: sens.colW; horizontalAlignment: Text.AlignRight; text: sr.r.c || ""; font.family: Theme.font; font.pixelSize: 12; font.weight: Font.DemiBold; color: page.levelColor(sr.r.lv) }
+                        Text { width: sens.colW; horizontalAlignment: Text.AlignRight; text: sr.r.mn || ""; font.family: Theme.font; font.pixelSize: 12; color: Theme.text2 }
+                        Text { width: sens.colW; horizontalAlignment: Text.AlignRight; text: sr.r.mx || ""; font.family: Theme.font; font.pixelSize: 12; color: Theme.text2 }
+                    }
+                }
+            }
         }
         Grid {
             id: kv
+            visible: !page.sensorsPage
             anchors.top: frame.bottom
             anchors.topMargin: 16
             // live figures (left, large) next to the fixed facts (right, small), as Windows lays them out
@@ -129,7 +212,8 @@ Item {
                     readonly property var modelData: (page.item && page.item.kv[index]) || ["", ""]
                     width: Math.max(implicitWidth, kv.hasInfo ? 110 : 0)
                     Text { text: modelData[0]; font.family: Theme.font; font.pixelSize: 11; color: Theme.text2 }
-                    Text { text: modelData[1]; font.family: Theme.font; font.pixelSize: 17; font.weight: Font.DemiBold; color: Theme.text1 }
+                    // a sentence ("이 하드웨어에서는 사용할 수 없습니다" for the temperature in a VM) in the body size
+                    Text { text: modelData[1]; font.family: Theme.font; font.pixelSize: modelData[2] === "note" ? 12 : 17; font.weight: modelData[2] === "note" ? Font.Normal : Font.DemiBold; color: modelData[2] === "note" ? Theme.text2 : Theme.text1 }
                 }
             }
         }

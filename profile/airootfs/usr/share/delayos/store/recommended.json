@@ -1,0 +1,13 @@
+{
+ "comment": "DelayOS Store > 홈 > 추천 앱 (storeback.recommended()). The installer may rewrite this list. source: repo | delayos (pacman) | flatpak (Flathub id) | aur (a DelayOS/sync repository package when there is one, else the Flathub app with the same id). langPkgs: extra packages per UI language.",
+ "apps": [
+  {"id": "com.google.Chrome", "name": "Google Chrome", "source": "flatpak", "pkg": "com.google.Chrome"},
+  {"id": "org.libreoffice.LibreOffice", "name": "LibreOffice", "source": "repo", "pkg": "libreoffice-fresh", "langPkgs": {"ko": "libreoffice-fresh-ko"}},
+  {"id": "org.gimp.GIMP", "name": "GIMP", "source": "repo", "pkg": "gimp"},
+  {"id": "com.valvesoftware.Steam", "name": "Steam", "source": "repo", "pkg": "steam"},
+  {"id": "org.videolan.VLC", "name": "VLC", "source": "repo", "pkg": "vlc"},
+  {"id": "id.waydro.waydroid", "name": "Waydroid", "source": "repo", "pkg": "waydroid"},
+  {"id": "net.lutris.Lutris", "name": "Lutris", "source": "repo", "pkg": "lutris"},
+  {"id": "com.usebottles.bottles", "name": "Bottles", "source": "flatpak", "pkg": "com.usebottles.bottles"}
+ ]
+}

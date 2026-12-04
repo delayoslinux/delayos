@@ -45,7 +45,7 @@ QtObject {
             bus.memoryKb = kb
             // potato tier (docs/ko/hw-tier.md): nothing pre-built either, whatever the RAM (2 cores or no GPU: the
             // pre-shows would compete with the session start for the CPU)
-            bus.lowMemory = kb < 3100000 || Theme.tier === "potato" || Theme.perfMode === "minimal"
+            bus.lowMemory = kb < 3100000 || Theme.tier === "potato" || Theme.perfMode === "minimal" || Theme.perfMode === "saver"
             if (!bus.lowMemory)
                 bus.prewarm()
         }

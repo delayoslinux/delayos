@@ -1,4 +1,69 @@
 #!/bin/sh
-# 터미널 (DelayOS Terminal): Konsole with the DelayOS profile, no menu bar or toolbars (ui-spec 9.7).
-# Extra arguments go straight to Konsole (e.g. delay-terminal --workdir DIR, delay-terminal -e CMD).
-exec konsole --desktopfile org.delayos.Terminal --profile DelayOS --hide-menubar --hide-toolbars "$@"
+# 터미널 (DelayOS Terminal): Konsole made to work like Windows Terminal (round 17): tabs with a "+" button whose
+# menu lists the profiles, no menu bar or toolbars, Windows Terminal's keys (~/.local/share/kxmlgui5/konsole,
+# from /etc/skel or delay-terminal-keys.sh), right-click paste, copy on select.
+#   delay-terminal            Bash (profile DelayOS.profile)
+#   delay-terminal --admin    an administrator (root) shell, red tab, through pkexec (Win+X › 터미널(관리자))
+# Other arguments go straight to Konsole (e.g. delay-terminal --workdir DIR, delay-terminal -e CMD).
+# Before Konsole starts, the profiles that depend on what is installed are written to
+# ~/.local/share/konsole (each only when it changed, so a normal start writes nothing):
+#   - one per Distrobox container (Ubuntu, Fedora, ...), when distrobox is installed
+#   - "Windows Command Prompt (Delay Engine)": wine cmd in Delay Engine's Wine prefix, when wine is installed
+prof=DelayOS.profile
+if [ "${1:-}" = --admin ]; then prof=DelayOS-Root.profile; shift; fi
+
+d=${XDG_DATA_HOME:-$HOME/.local/share}/konsole
+put() {   # put FILE CONTENT: writes only when different
+    [ "$(cat "$d/$1" 2>/dev/null)" = "$2" ] && return
+    mkdir -p "$d" && printf '%s\n' "$2" > "$d/$1"
+}
+if command -v wine >/dev/null 2>&1; then
+    put DelayOS-WindowsCmd.profile "[Appearance]
+ColorScheme=DelayOS
+Font=JetBrains Mono,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+
+[General]
+Command=/usr/lib/delayos/delay-wincmd
+Icon=delayos-winengine
+Name=Windows Command Prompt (Delay Engine)
+Parent=DelayOS.profile
+LocalTabTitleFormat=cmd"
+else
+    rm -f "$d/DelayOS-WindowsCmd.profile"
+fi
+if command -v distrobox >/dev/null 2>&1; then
+    # container names from podman/docker without starting them (distrobox list is the same, slower)
+    names=$( (podman ps -a --format '{{.Names}} {{.Labels}}' 2>/dev/null || docker ps -a --format '{{.Names}} {{.Labels}}' 2>/dev/null) |
+             awk '/manager:distrobox/ { print $1 }')
+    for f in "$d"/distrobox-*.profile; do
+        [ -e "$f" ] || continue
+        n=${f##*/distrobox-}; n=${n%.profile}
+        printf '%s\n' "$names" | grep -qxF -- "$n" || rm -f "$f"
+    done
+    for n in $names; do
+        put "distrobox-$n.profile" "[General]
+Command=distrobox enter $n
+Icon=distributor-logo
+Name=$n (Distrobox)
+Parent=DelayOS.profile
+LocalTabTitleFormat=$n"
+    done
+fi
+
+# the DelayOS prompt for a ~/.bashrc that still has Arch's stock prompt line (a changed one stays)
+b=$HOME/.bashrc
+old='PS1='"'"'[\u@\h \W]\$ '"'"
+new='PS1='"'"'\[\e[38;2;122;162;255m\]\u@\h\[\e[0m\] \[\e[38;2;154;160;170m\]\w\[\e[0m\] \$ '"'"
+if [ -f "$b" ] && grep -qxF -- "$old" "$b"; then
+    OLD=$old NEW=$new awk '$0 == ENVIRON["OLD"] { print ENVIRON["NEW"]; next } { print }' "$b" > "$b.delay-new" &&
+        cat "$b.delay-new" > "$b"
+    rm -f "$b.delay-new"
+fi
+
+# Windows Terminal's keys, unless the user has own Konsole shortcuts
+k=${XDG_DATA_HOME:-$HOME/.local/share}/kxmlgui5/konsole
+for r in konsoleui.rc sessionui.rc; do
+    [ -e "$k/$r" ] || { mkdir -p "$k" && cp /usr/share/delayos/konsole/$r "$k/$r"; }
+done
+
+exec konsole --desktopfile org.delayos.Terminal --profile "$prof" --hide-menubar --hide-toolbars "$@"

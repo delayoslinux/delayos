@@ -18,8 +18,17 @@ DelayOS launch options (read by /usr/bin/delaystrap on every start): ~/.config/d
 import json
 import os
 import shutil
+import sys
 import threading
 import time
+
+try:                                     # UI texts in the session language (apps/common/i18n.py)
+    if "/usr/share/delayos/apps/common" not in sys.path:
+        sys.path.append("/usr/share/delayos/apps/common")
+    from i18n import tr
+except ImportError:
+    def tr(text):
+        return text
 
 _LOCK = threading.Lock()     # QML calls run in a thread pool: one read-modify-write of config.json at a time
 _OLOCK = threading.Lock()    # the same for launch.conf and ui.json
@@ -49,21 +58,21 @@ CHOICES = {"graphics_optimization_mode": ["performance", "balanced", "quality"],
 # Roblox's FFlag allowlist (devforum.roblox.com/t/3966569, 2025-09-29) minus the three that do nothing in Sober
 # (Alt+Enter full screen, DPI scale, Direct3D 11). name -> (type, min, max, Korean description)
 FFLAGS = {
-    "DFIntCSGLevelOfDetailSwitchingDistance": ("int", 0, 1000, "CSG 모델 LOD 전환 거리(스터드)"),
-    "DFIntCSGLevelOfDetailSwitchingDistanceL12": ("int", 0, 1000, "CSG LOD 거리, 그래픽 1→2단계"),
-    "DFIntCSGLevelOfDetailSwitchingDistanceL23": ("int", 0, 1000, "CSG LOD 거리, 그래픽 2→3단계"),
-    "DFIntCSGLevelOfDetailSwitchingDistanceL34": ("int", 0, 1000, "CSG LOD 거리, 그래픽 3→4단계"),
-    "DFFlagTextureQualityOverrideEnabled": ("bool", 0, 1, "텍스처 품질 강제 사용"),
-    "DFIntTextureQualityOverride": ("int", 0, 3, "텍스처 품질 0~3 (위 항목이 켜져 있어야 함)"),
-    "FIntDebugForceMSAASamples": ("int", 1, 4, "MSAA 샘플 수 1, 2, 4 (1 = 안티앨리어싱 끔)"),
-    "FFlagDebugSkyGray": ("bool", 0, 1, "하늘을 회색으로(별 없음)"),
-    "DFFlagDebugPauseVoxelizer": ("bool", 0, 1, "복셀 조명 끔"),
-    "DFIntDebugFRMQualityLevelOverride": ("int", 0, 21, "그래픽 품질 단계 강제 0~21 (시야 거리 포함)"),
-    "FIntFRMMaxGrassDistance": ("int", 0, 1000, "풀 최대 거리(스터드)"),
-    "FIntFRMMinGrassDistance": ("int", 0, 1000, "풀 최소 거리(스터드)"),
-    "FFlagDebugGraphicsPreferVulkan": ("bool", 0, 1, "Vulkan 우선"),
-    "FFlagDebugGraphicsPreferOpenGL": ("bool", 0, 1, "OpenGL 우선"),
-    "FIntGrassMovementReducedMotionFactor": ("int", 0, 100, "풀 흔들림 줄이기"),
+    "DFIntCSGLevelOfDetailSwitchingDistance": ("int", 0, 1000, tr("CSG 모델 LOD 전환 거리(스터드)")),
+    "DFIntCSGLevelOfDetailSwitchingDistanceL12": ("int", 0, 1000, tr("CSG LOD 거리, 그래픽 1→2단계")),
+    "DFIntCSGLevelOfDetailSwitchingDistanceL23": ("int", 0, 1000, tr("CSG LOD 거리, 그래픽 2→3단계")),
+    "DFIntCSGLevelOfDetailSwitchingDistanceL34": ("int", 0, 1000, tr("CSG LOD 거리, 그래픽 3→4단계")),
+    "DFFlagTextureQualityOverrideEnabled": ("bool", 0, 1, tr("텍스처 품질 강제 사용")),
+    "DFIntTextureQualityOverride": ("int", 0, 3, tr("텍스처 품질 0~3 (위 항목이 켜져 있어야 함)")),
+    "FIntDebugForceMSAASamples": ("int", 1, 4, tr("MSAA 샘플 수 1, 2, 4 (1 = 안티앨리어싱 끔)")),
+    "FFlagDebugSkyGray": ("bool", 0, 1, tr("하늘을 회색으로(별 없음)")),
+    "DFFlagDebugPauseVoxelizer": ("bool", 0, 1, tr("복셀 조명 끔")),
+    "DFIntDebugFRMQualityLevelOverride": ("int", 0, 21, tr("그래픽 품질 단계 강제 0~21 (시야 거리 포함)")),
+    "FIntFRMMaxGrassDistance": ("int", 0, 1000, tr("풀 최대 거리(스터드)")),
+    "FIntFRMMinGrassDistance": ("int", 0, 1000, tr("풀 최소 거리(스터드)")),
+    "FFlagDebugGraphicsPreferVulkan": ("bool", 0, 1, tr("Vulkan 우선")),
+    "FFlagDebugGraphicsPreferOpenGL": ("bool", 0, 1, tr("OpenGL 우선")),
+    "FIntGrassMovementReducedMotionFactor": ("int", 0, 100, tr("풀 흔들림 줄이기")),
 }
 
 # Presets: Sober keys + Fast Flags (None = remove the flag) + DelayOS launch options
@@ -180,9 +189,9 @@ def _read_cfg():
     except FileNotFoundError:
         return {}, ""
     except (OSError, ValueError) as e:
-        return {}, "Sober 설정 파일을 읽을 수 없습니다(%s). 파일은 그대로 두었습니다." % type(e).__name__
+        return {}, tr("Sober 설정 파일을 읽을 수 없습니다(%s). 파일은 그대로 두었습니다.") % type(e).__name__
     if not isinstance(data, dict):
-        return {}, "Sober 설정 파일 형식이 예상과 다릅니다. 파일은 그대로 두었습니다."
+        return {}, tr("Sober 설정 파일 형식이 예상과 다릅니다. 파일은 그대로 두었습니다.")
     return data, ""
 
 
@@ -246,7 +255,7 @@ def _modify_locked(fn):
     try:
         _write_cfg(cfg)
     except OSError as e:
-        return {"ok": False, "error": "저장하지 못했습니다: %s" % e}
+        return {"ok": False, "error": tr("저장하지 못했습니다: %s") % e}
     return {"ok": True}
 
 
@@ -285,11 +294,11 @@ def _coerce_flag(name, value):
 def set_fflag(name, value):
     name = str(name).strip()
     if not name or len(name) > 120 or not name.replace("_", "").isalnum():
-        return {"ok": False, "error": "이름이 올바르지 않습니다"}
+        return {"ok": False, "error": tr("이름이 올바르지 않습니다")}
     try:
         v = _coerce_flag(name, value)
     except (TypeError, ValueError):
-        return {"ok": False, "error": "값이 올바르지 않습니다"}
+        return {"ok": False, "error": tr("값이 올바르지 않습니다")}
 
     def f(cfg):
         ff = cfg.get("fflags")
@@ -307,7 +316,7 @@ def set_fflags(changes):
     for n, v in (changes or {}).items():
         if v is not None:               # same name rule as set_fflag for new values (removing any name is fine)
             if not isinstance(n, str) or not n or len(n) > 120 or not n.replace("_", "").isalnum():
-                return {"ok": False, "error": "이름이 올바르지 않습니다"}
+                return {"ok": False, "error": tr("이름이 올바르지 않습니다")}
             try:
                 vals[n] = _coerce_flag(n, v)
             except (TypeError, ValueError):
@@ -414,7 +423,7 @@ def reset_config():
 def restore_backup():
     b = CFG + ".delayos-bak"
     if not os.path.exists(b):
-        return {"ok": False, "error": "백업이 없습니다"}
+        return {"ok": False, "error": tr("백업이 없습니다")}
     try:
         with open(b, encoding="utf-8") as f:
             _parse_cfg(f.read())        # Sober's file starts with // comment lines: plain json.load refused every backup
@@ -522,9 +531,9 @@ def _ui_set(key, value):
 APPS_DIR = os.path.join(DATA, "applications")
 SYS_DESKTOP = "/usr/share/applications/org.delayos.delaystrap.desktop"
 SHORTCUTS = {   # id -> (default name, default icon, Exec)
-    "main": ("로블록스", "delayos-delaystrap", "/usr/bin/delaystrap"),
-    "play": ("Roblox 실행", "delayos-delaystrap", "/usr/share/delayos/apps/delaystrap/launch --play"),
-    "settings": ("로블록스 설정", "delayos-settings", "/usr/bin/delaystrap --settings"),
+    "main": (tr("로블록스"), "delayos-delaystrap", "/usr/bin/delaystrap"),
+    "play": (tr("Roblox 실행"), "delayos-delaystrap", "/usr/share/delayos/apps/delaystrap/launch --play"),
+    "settings": (tr("로블록스 설정"), "delayos-settings", "/usr/bin/delaystrap --settings"),
 }
 
 
@@ -680,7 +689,7 @@ def set_cursor(style, path=""):
                 _render_svg(CURSOR_SVG[style], os.path.join(d, n))
         elif style == "file":
             if not path.lower().endswith(".png") or not os.path.isfile(path):
-                return {"ok": False, "error": "PNG 파일을 고르세요"}
+                return {"ok": False, "error": tr("PNG 파일을 고르세요")}
             os.makedirs(d, exist_ok=True)
             for n in CURSORS:
                 shutil.copyfile(path, os.path.join(d, n))
@@ -703,7 +712,7 @@ def set_death_sound(path):
                 os.remove(dst)
         else:
             if not path.lower().endswith(".ogg") or not os.path.isfile(path):
-                return {"ok": False, "error": ".ogg 파일을 고르세요"}
+                return {"ok": False, "error": tr(".ogg 파일을 고르세요")}
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             shutil.copyfile(path, dst)
     except OSError as e:
@@ -770,7 +779,7 @@ def _save_games(lst):
 def add_game(name, place, kind="game", code="", instance=""):
     uri = game_uri(place, kind, code, instance)
     if not uri:
-        return {"ok": False, "error": "Place ID 또는 비공개 서버 코드를 확인하세요"}
+        return {"ok": False, "error": tr("Place ID 또는 비공개 서버 코드를 확인하세요")}
     lst = [g for g in games() if g.get("uri") != uri]
     name = (str(name).strip() or _default_name(place, uri))[:80]
     lst.insert(0, {"name": name, "place": _digits(place), "kind": kind, "uri": uri, "added": int(time.time())})
@@ -783,10 +792,10 @@ def _default_name(place, uri):
     "게임 비공개 서버"; the game's own name would need the Roblox web API (DelayStrap uses no network)."""
     if "share_links" in uri:
         code = uri.split("code=", 1)[1].split("&", 1)[0] if "code=" in uri else ""
-        return "비공개 서버" + (" " + code[:6] if code else "")      # two private servers stay apart in 내 게임
+        return tr("비공개 서버") + (" " + code[:6] if code else "")      # two private servers stay apart in 내 게임
     if "gameInstanceId=" in uri:
-        return "게임 %s (서버 지정)" % _digits(place)
-    return "게임 %s" % _digits(place)
+        return tr("게임 %s (서버 지정)") % _digits(place)
+    return tr("게임 %s") % _digits(place)
 
 
 def del_game(uri):
@@ -896,7 +905,7 @@ def import_profile(path):
         with open(path, encoding="utf-8") as f:
             doc = json.load(f)
         if not isinstance(doc, dict) or doc.get("delaystrap-profile") != 1:
-            return {"ok": False, "error": "DelayOS 로블록스 설정 파일이 아닙니다"}
+            return {"ok": False, "error": tr("DelayOS 로블록스 설정 파일이 아닙니다")}
     except (OSError, ValueError) as e:
         return {"ok": False, "error": str(e)}
     # The Sober part first: it is the one that can fail (the config on disk is not valid JSON), and the
@@ -928,9 +937,16 @@ def news():
     """Launcher release notes shipped with DelayOS (news.json next to this file)."""
     try:
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "news.json"), encoding="utf-8") as f:
-            return json.load(f)
+            notes = json.load(f)
     except (OSError, ValueError):
         return []
+    for n in notes if isinstance(notes, list) else []:          # shown texts in the UI language (en.json entries)
+        if isinstance(n, dict):
+            if isinstance(n.get("title"), str):
+                n["title"] = tr(n["title"])
+            if isinstance(n.get("items"), list):
+                n["items"] = [tr(x) if isinstance(x, str) else x for x in n["items"]]
+    return notes
 
 
 def gpu():
@@ -944,11 +960,21 @@ SCHEMES = ("x-scheme-handler/roblox", "x-scheme-handler/roblox-player")
 
 def handler_status():
     import subprocess
-    res = {}
+    # xdg-mime is a shell script that starts several programs of its own each time: both schemes
+    # are asked at the same time instead of one after the other
+    procs, res = {}, {}
     for s in SCHEMES:
         try:
-            res[s] = subprocess.run(["xdg-mime", "query", "default", s], capture_output=True, text=True, timeout=10).stdout.strip()
-        except (OSError, subprocess.SubprocessError):
+            procs[s] = subprocess.Popen(["xdg-mime", "query", "default", s], stdout=subprocess.PIPE,
+                                        stderr=subprocess.DEVNULL, text=True)
+        except OSError:
+            res[s] = ""
+    for s, p in procs.items():
+        try:
+            res[s] = p.communicate(timeout=10)[0].strip()
+        except subprocess.SubprocessError:
+            p.kill()
+            p.communicate()
             res[s] = ""
     return {"ours": all(v == "org.delayos.delaystrap.desktop" for v in res.values()), "handlers": res}
 
@@ -979,10 +1005,10 @@ GBS = os.path.join(VAR, "data/sober/appData/GlobalBasicSettings_13.xml")
 _GLOCK = threading.Lock()
 # friendly name, type, min, max, Korean text (the editor also lists every other simple property in the file)
 GBS_KNOWN = {
-    "FramerateCap": ("int", -1, 100000, "최대 프레임 속도 (0 또는 -1 = 제한 없음)"),
-    "GraphicsQualityLevel": ("int", 1, 21, "그래픽 품질 단계 1~21"),
-    "MasterVolume": ("float", 0, 1, "전체 소리 크기 0~1"),
-    "MouseSensitivity": ("float", 0.01, 10, "마우스 감도"),
+    "FramerateCap": ("int", -1, 100000, tr("최대 프레임 속도 (0 또는 -1 = 제한 없음)")),
+    "GraphicsQualityLevel": ("int", 1, 21, tr("그래픽 품질 단계 1~21")),
+    "MasterVolume": ("float", 0, 1, tr("전체 소리 크기 0~1")),
+    "MouseSensitivity": ("float", 0.01, 10, tr("마우스 감도")),
 }
 _GBS_PROP = None
 
@@ -1050,12 +1076,12 @@ def gbs_set(name, value):
     """Replace one property's value in place. Returns {ok, error?}."""
     import re
     if not re.fullmatch(r"[A-Za-z0-9_]+", str(name)):
-        return {"ok": False, "error": "이름이 올바르지 않습니다"}
+        return {"ok": False, "error": tr("이름이 올바르지 않습니다")}
     with _GLOCK:
         if not os.path.exists(GBS):
-            return {"ok": False, "error": "Roblox 설정 파일이 아직 없습니다. 게임을 한 번 실행한 뒤 닫고 다시 여세요."}
+            return {"ok": False, "error": tr("Roblox 설정 파일이 아직 없습니다. 게임을 한 번 실행한 뒤 닫고 다시 여세요.")}
         if _sober_running():
-            return {"ok": False, "error": "Roblox가 실행 중입니다. 게임을 끝낸 뒤 바꾸세요(실행 중에 바꾸면 Roblox가 종료할 때 덮어씁니다)."}
+            return {"ok": False, "error": tr("Roblox가 실행 중입니다. 게임을 끝낸 뒤 바꾸세요(실행 중에 바꾸면 Roblox가 종료할 때 덮어씁니다).")}
         try:
             text = _gbs_text()
         except OSError as e:
@@ -1066,7 +1092,7 @@ def gbs_set(name, value):
                 hit = m
                 break
         if hit is None:
-            return {"ok": False, "error": "이 설정은 파일에 없습니다"}
+            return {"ok": False, "error": tr("이 설정은 파일에 없습니다")}
         typ = hit.group(1)
         try:
             new = _gbs_fmt(typ, value)
@@ -1074,9 +1100,9 @@ def gbs_set(name, value):
             if k and typ in ("int", "float"):
                 x = float(new)
                 if not (k[1] <= x <= k[2]):
-                    return {"ok": False, "error": "%s ~ %s 사이여야 합니다" % (k[1], k[2])}
+                    return {"ok": False, "error": tr("%s ~ %s 사이여야 합니다") % (k[1], k[2])}
         except (ValueError, TypeError):
-            return {"ok": False, "error": "값이 올바르지 않습니다"}
+            return {"ok": False, "error": tr("값이 올바르지 않습니다")}
         out = text[:hit.start(3)] + new + text[hit.end(3):]
         try:
             orig = GBS + ".delayos-orig"
@@ -1090,7 +1116,7 @@ def gbs_set(name, value):
                 os.fsync(f.fileno())
             os.replace(tmp, GBS)
         except OSError as e:
-            return {"ok": False, "error": "저장하지 못했습니다: %s" % e}
+            return {"ok": False, "error": tr("저장하지 못했습니다: %s") % e}
     return {"ok": True}
 
 
@@ -1098,9 +1124,9 @@ def gbs_restore():
     bak = GBS + ".delayos-bak"
     with _GLOCK:
         if not os.path.exists(bak):
-            return {"ok": False, "error": "백업이 없습니다"}
+            return {"ok": False, "error": tr("백업이 없습니다")}
         if _sober_running():
-            return {"ok": False, "error": "Roblox가 실행 중입니다"}
+            return {"ok": False, "error": tr("Roblox가 실행 중입니다")}
         try:
             shutil.copy2(bak, GBS)
         except OSError as e:
@@ -1147,32 +1173,40 @@ def health():
     """A list of {level: ok|warn|bad, text, fix?} for the 문제 진단 button. Nothing is changed."""
     import subprocess
     res = []
+    # the two web checks (up to 8 s each without a network) and the local ones run at the same time
+    web = {}
+    threads = [threading.Thread(target=lambda k=k, u=u: web.__setitem__(k, _http(u)), daemon=True)
+               for k, u in (("sober", "https://sober.vinegarhq.org/"), ("roblox", "https://www.roblox.com/"))]
+    for t in threads:
+        t.start()
     try:
         virt = subprocess.run(["systemd-detect-virt"], capture_output=True, text=True, timeout=5).stdout.strip()
     except (OSError, subprocess.SubprocessError):
         virt = "none"
     if virt not in ("none", ""):
-        res.append({"level": "bad", "text": "가상 머신(%s) 안에서는 Sober가 그래픽 오류로 켜지지 않습니다. VMware/VirtualBox는 Roblox가 필요한 GPU(Vulkan/GLES)를 주지 않습니다. 실제 PC에 설치해서 쓰세요." % virt})
+        res.append({"level": "bad", "text": tr("가상 머신(%s) 안에서는 Sober가 그래픽 오류로 켜지지 않습니다. VMware/VirtualBox는 Roblox가 필요한 GPU(Vulkan/GLES)를 주지 않습니다. 실제 PC에 설치해서 쓰세요.") % virt})
     nv = _nv_ext()
     if nv:
         ver, ext, have = nv
         if have:
-            res.append({"level": "ok", "text": "NVIDIA 드라이버 %s 와 Flatpak 그래픽 확장이 일치합니다." % ver})
+            res.append({"level": "ok", "text": tr("NVIDIA 드라이버 %s 와 Flatpak 그래픽 확장이 일치합니다.") % ver})
         else:
             res.append({"level": "bad", "fix": "nvidia",
-                        "text": "NVIDIA 드라이버 %s 용 Flatpak 그래픽 확장(%s)이 없습니다. 이것이 'You might have to run flatpak update'/그래픽 오류의 가장 흔한 원인입니다." % (ver, ext)})
+                        "text": tr("NVIDIA 드라이버 %s 용 Flatpak 그래픽 확장(%s)이 없습니다. 이것이 'You might have to run flatpak update'/그래픽 오류의 가장 흔한 원인입니다.") % (ver, ext)})
     elif virt in ("none", ""):
         if not os.path.exists("/dev/dri/renderD128"):
-            res.append({"level": "bad", "text": "그래픽 장치(/dev/dri/renderD128)가 없습니다. GPU 드라이버가 불러와지지 않았습니다."})
-    code, srv = _http("https://sober.vinegarhq.org/")
+            res.append({"level": "bad", "text": tr("그래픽 장치(/dev/dri/renderD128)가 없습니다. GPU 드라이버가 불러와지지 않았습니다.")})
+    for t in threads:
+        t.join()
+    code, srv = web.get("sober", (0, "?"))
     if code == 0:
-        res.append({"level": "bad", "text": "sober.vinegarhq.org에 연결할 수 없습니다(%s). 인터넷/DNS를 확인하세요." % srv, "fix": "dns"})
+        res.append({"level": "bad", "text": tr("sober.vinegarhq.org에 연결할 수 없습니다(%s). 인터넷/DNS를 확인하세요.") % srv, "fix": "dns"})
     elif code in (403, 429, 503) or "cloudflare" in srv:
         res.append({"level": "bad", "fix": "dns",
-                    "text": "Cloudflare가 이 연결을 막고 있습니다(HTTP %d). 통신사/공유기 DNS·IP 평판 때문에 생기며 DelayStrap이 우회할 수는 없습니다. DNS를 1.1.1.1로 바꾸거나 다른 네트워크(휴대폰 핫스팟)로 시도하세요." % code})
+                    "text": tr("Cloudflare가 이 연결을 막고 있습니다(HTTP %d). 통신사/공유기 DNS·IP 평판 때문에 생기며 DelayStrap이 우회할 수는 없습니다. DNS를 1.1.1.1로 바꾸거나 다른 네트워크(휴대폰 핫스팟)로 시도하세요.") % code})
     else:
-        res.append({"level": "ok", "text": "sober.vinegarhq.org 연결 정상(HTTP %d)." % code})
-    code, srv = _http("https://www.roblox.com/")
+        res.append({"level": "ok", "text": tr("sober.vinegarhq.org 연결 정상(HTTP %d).") % code})
+    code, srv = web.get("roblox", (0, "?"))
     res.append({"level": "ok" if 0 < code < 400 else "warn", "text": "roblox.com: HTTP %d %s" % (code, "" if 0 < code < 400 else srv)})
     return res
 
@@ -1182,10 +1216,10 @@ def fix_nvidia():
     import subprocess
     nv = _nv_ext()
     if not nv:
-        return {"ok": False, "error": "NVIDIA 드라이버가 없습니다"}
+        return {"ok": False, "error": tr("NVIDIA 드라이버가 없습니다")}
     ver, ext, have = nv
     if have:
-        return {"ok": True, "text": "이미 설치되어 있습니다"}
+        return {"ok": True, "text": tr("이미 설치되어 있습니다")}
     try:
         r = subprocess.run(["flatpak", "install", "-y", "--noninteractive", "flathub", ext],
                            capture_output=True, text=True, timeout=1800)
@@ -1193,7 +1227,7 @@ def fix_nvidia():
         return {"ok": False, "error": str(e)}
     if r.returncode != 0:
         return {"ok": False, "error": (r.stderr or r.stdout)[-300:]}
-    return {"ok": True, "text": ext + " 설치 완료"}
+    return {"ok": True, "text": ext + tr(" 설치 완료")}
 
 
 if __name__ == "__main__":

@@ -1,0 +1,19 @@
+[Unit]
+Description=DelayOS: install what the live image leaves out (kernel headers, NVIDIA driver) once online
+Documentation=file:///usr/lib/delayos/delay-online-setup
+# only while something is waiting (delay-online-setup queue writes the marker and enables the unit)
+ConditionPathExists=/var/lib/delay/online-setup.pending
+Wants=network-online.target
+After=network-online.target NetworkManager.service delay-firstboot.service delay-cpu-opt.service
+
+[Service]
+# exec, not oneshot: the boot must not wait for a download
+Type=exec
+ExecStart=/usr/lib/delayos/delay-online-setup run
+TimeoutStopSec=15min
+Nice=5
+IOSchedulingClass=best-effort
+IOSchedulingPriority=6
+
+[Install]
+WantedBy=multi-user.target

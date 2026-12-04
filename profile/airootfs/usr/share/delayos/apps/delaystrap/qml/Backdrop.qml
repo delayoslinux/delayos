@@ -49,12 +49,14 @@ Item {
             width: 2 + r0 * 3; height: width; radius: width / 2
             color: Theme.dark ? "white" : Theme.accent
             opacity: 0.18 + r0 * 0.3
-            x: Math.random() * bd.width
+            readonly property real x0: Math.random() * bd.width
+            property real sway: 0       // NumberAnimation has no "by": the drift is its own property
+            x: x0 + sway
             NumberAnimation on y { from: -10 - Math.random() * bd.height; to: bd.height + 10; duration: 9000 + r0 * 9000; loops: Animation.Infinite; running: app.active }
-            SequentialAnimation on x {
+            SequentialAnimation on sway {
                 loops: Animation.Infinite; running: app.active
-                NumberAnimation { by: 18; duration: 2600 + r0 * 1500; easing.type: Easing.InOutSine }
-                NumberAnimation { by: -18; duration: 2600 + r0 * 1500; easing.type: Easing.InOutSine }
+                NumberAnimation { from: 0; to: 18; duration: 2600 + r0 * 1500; easing.type: Easing.InOutSine }
+                NumberAnimation { from: 18; to: 0; duration: 2600 + r0 * 1500; easing.type: Easing.InOutSine }
             }
         }
     }

@@ -38,6 +38,27 @@ def _unit(d):
             "active": d.get("ActiveState") in ("active", "activating", "reloading")}
 
 
+def _read1(path):
+    """first line of a small file, "" when it is missing or unreadable"""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return f.readline().strip()
+    except OSError:
+        return ""
+
+
+def _mitig_next():
+    """CPU security protections at the next start: False only when /etc/default/grub has mitigations=off"""
+    try:
+        with open("/etc/default/grub", encoding="utf-8", errors="replace") as f:
+            for line in f:
+                if line.startswith("GRUB_CMDLINE_LINUX_DEFAULT="):
+                    return "mitigations=off" not in line.replace('"', " ").split()
+    except OSError:
+        pass
+    return True
+
+
 def _dns():
     try:
         with open(DNS_FILE, encoding="utf-8") as f:
@@ -149,6 +170,13 @@ def status():
                                                  "delayos", "steam-launch.on")),
         "steamAutoCli": os.access("/usr/bin/delay-steam-launch", os.X_OK),
         "store": have("delay-store"),
+        # CPU scheduler (round 17): BORE unless sched-ext was chosen (/var/lib/delay/scx-on)
+        "sched": _read1("/var/lib/delay/scx-on") or "bore",
+        "schedExt": os.path.isdir("/sys/kernel/sched_ext") and os.path.exists("/usr/lib/systemd/system/scx_loader.service"),
+        # CPU security protections: "off" only when the user turned them off (next start)
+        "mitigNext": _mitig_next(),
+        "mitigRunning": "mitigations=off" not in _read1("/proc/cmdline").split(),
+        "mitigCan": os.path.exists("/etc/default/grub"),
     }
 
 

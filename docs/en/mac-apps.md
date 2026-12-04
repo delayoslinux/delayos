@@ -23,7 +23,7 @@ So DelayOS's "Mac apps" feature does not pretend to run Mac apps. It works out w
 | 2 | DelayOS already has the same feature | Terminal, window snapping, command bar, extracting archives, etc. Nothing extra to install |
 | 3 | The vendor distributes a Linux version directly | Open the official download page |
 | 4 | There is no Linux version but there are apps to use instead | A list of alternative apps with install buttons (e.g. Photoshop → GIMP, Krita) |
-| 5 | A Windows version exists | Open the vendor's official page. Double-clicking the downloaded `.exe` runs it in the Windows app engine (Wine/Proton) (e.g. KakaoTalk) |
+| 5 | A Windows version exists | Open the vendor's official page. Double-clicking the downloaded `.exe` runs it in the Delay Engine (Wine/Proton) (e.g. KakaoTalk) |
 | 6 | A web version exists | "Open web version" (e.g. Figma, Notion) |
 | 7 | A command-line Mac program | A Darling install/run button (experimental, see below) |
 | 8 | None of the above | A notice that it is macOS-only and cannot be run, and a Store search button |
@@ -40,14 +40,14 @@ A few examples:
 |---|---|
 | Chrome, Firefox, VS Code, Discord, Slack, Zoom, Spotify, Telegram, Obsidian, 1Password, Bitwarden, Postman, Unity Hub, Blender, OBS, VLC, Steam | Install the Linux version of the same app |
 | iTerm2 / Terminal | DelayOS Terminal |
-| Rectangle / Magnet | Built-in window snapping (drag to an edge, Meta+arrow keys) |
-| Alfred / Raycast | Command bar (Meta+Space) |
+| Rectangle / Magnet | Built-in window snapping (drag to an edge, Win+arrow keys) |
+| Alfred / Raycast | Command bar (Win+S) |
 | Docker Desktop | Docker Engine (runs without a virtual machine on Linux) |
-| Photoshop / Illustrator / Lightroom | GIMP·Krita / Inkscape / darktable (Adobe apps do not work in the Windows app engine either) |
+| Photoshop / Illustrator / Lightroom | GIMP·Krita / Inkscape / darktable (Adobe apps do not work in the Delay Engine either) |
 | Final Cut Pro / Logic Pro | Kdenlive·DaVinci Resolve / Ardour·REAPER |
 | Word / Excel / PowerPoint, Pages / Numbers / Keynote | Office for the web·iCloud, or LibreOffice·ONLYOFFICE |
 | Figma, Notion, ChatGPT, Claude | Web version |
-| KakaoTalk, LINE, Battle.net | Run the Windows version in the Windows app engine |
+| KakaoTalk, LINE, Battle.net | Run the Windows version in the Delay Engine |
 | Xcode | No replacement (iOS/macOS builds require a Mac) |
 | League of Legends, VALORANT | Not possible on DelayOS (kernel anti-cheat). If this PC has Windows, Store › Windows Games |
 
@@ -70,7 +70,7 @@ A few examples:
 
 - It is not a feature for running Mac apps. For Mac-only apps (Xcode, Final Cut Pro, Logic Pro, Sketch, etc.), there is no way other than using a replacement app.
 - Data inside the app (project files, settings) is not migrated. For apps that sync via an account, just log in to the Linux version.
-- A Windows-version notice means "it may run in the Windows app engine", not a guarantee. Games with kernel anti-cheat and Adobe apps do not work.
+- A Windows-version notice means "it may run in the Delay Engine", not a guarantee. Games with kernel anti-cheat and Adobe apps do not work.
 - The lookup table is a human-maintained list (`/usr/share/delayos/apps/macapps/macapps.json`). Apps not in the list depend on name search, so they may not be found or, rarely, a different app with only the same name may be shown.
 - Items installed from the AUR (JetBrains Toolbox, Cursor, Darling) are installed with `yay` in a terminal and are not one-click installs from the Store.
 - The "Mac app window (a frame with traffic-light buttons)" in spec §10.4 was not built, because there is no Mac app that can be run.

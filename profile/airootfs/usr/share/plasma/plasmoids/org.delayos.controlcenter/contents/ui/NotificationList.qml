@@ -55,7 +55,7 @@ Column {
         height: 28
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            text: "알림"
+            text: Tr.t("알림")
             font.family: Theme.font
             font.pixelSize: 14
             font.weight: Font.DemiBold
@@ -65,7 +65,7 @@ Column {
             anchors.right: parent.right
             anchors.rightMargin: 6
             anchors.verticalCenter: parent.verticalCenter
-            text: "모두 지우기"
+            text: Tr.t("모두 지우기")
             font.family: Theme.font
             font.pixelSize: 13
             color: clearMouse.containsMouse ? Theme.accent : Theme.text1
@@ -83,7 +83,7 @@ Column {
             spacing: 4
             readonly property bool isGroup: !!model.isGroup
             readonly property bool inGroup: !!model.isInGroup
-            readonly property string appName: model.applicationName || "기타 알림"
+            readonly property string appName: model.applicationName || Tr.t("기타 알림")
 
             transform: Translate { id: away }
             Connections {
@@ -124,7 +124,7 @@ Column {
                     Text {
                         visible: row.isGroup && (row.model.groupChildrenCount || 0) > 1
                         anchors.verticalCenter: parent.verticalCenter
-                        text: row.model.isGroupExpanded ? "간단히 보기" : (row.model.groupChildrenCount + "개 모두 표시")
+                        text: row.model.isGroupExpanded ? Tr.t("간단히 보기") : Tr.t("%1개 모두 표시").replace("%1", row.model.groupChildrenCount)
                         font.family: Theme.font
                         font.pixelSize: 12
                         color: Theme.text2

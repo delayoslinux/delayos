@@ -22,5 +22,5 @@ def ctx():
     return {"installer": Installer()}
 
 
-sys.exit(run_app("org.delayos.Store", "DelayOS Store", "/usr/share/delayos/apps/store/qml/main.qml",
+sys.exit(run_app("org.delayos.Store", "Delay Store", "/usr/share/delayos/apps/store/qml/main.qml",
                  icon="delayos-store", extra_ctx=ctx))

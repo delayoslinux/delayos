@@ -51,7 +51,7 @@ polling interval, and NIC interrupts cannot be measured in a VM at all.
 | `split_lock_detect=off` | Present |
 | PREEMPT full, 1000 Hz | Kernel config (`preempt=full` not needed) |
 | ntsync module loaded at boot, `/dev/ntsync` 0666, `PROTON_USE_NTSYNC=1`/`PROTON_ENABLE_NTSYNC=1` | Present (confirmed in the VM) |
-| sched-ext `scx_lavd`, `--performance` in gaming mode | Present (switch takes 0.5–1 s, confirmed) |
+| Kernel BORE scheduler, no sched-ext by default (round 17: lower wake-up latency than scx_lavd, measured); gaming mode no longer switches the scheduler | Present (scx_lavd/bpfland are an experimental opt-in in Settings) |
 | amd_pstate active + EPP/governor performance in gaming mode, restored when turned off | Present |
 | X3D `amd_x3d_vcache` = cache (udev, gaming mode) + gamemode's V-Cache core pinning (`pin_cores=yes`) | Present |
 | AMD GPU `power_dpm_force_performance_level=high` only while gaming | Present (gamemode.ini + restore) |
@@ -75,7 +75,6 @@ polling interval, and NIC interrupts cannot be measured in a VM at all.
 | libinput debounce off (`ModelBouncingKeys`) | libinput only enables debouncing when a bouncing switch is detected and does not delay presses. Zero gain on a healthy mouse, and worn switches would produce double clicks |
 | `KWIN_DRM_NO_AMS=1` | AMS is atomic modesetting. Kernel 6.8+ and KWin 6 tear using atomic async flip, so it is unnecessary, and turning it off could break VRR, HDR, and multi-monitor |
 | KWin `LatencyPolicy` | The KWin 6.8 binary does not contain this key (`strings libkwin.so.6`): the setting is already never read. KWin measures render time and chooses the composite time itself, and the safety margin can only be changed with `KWIN_DRM_OVERRIDE_SAFETY_MARGIN`. That margin is used only for desktop compositing; full-screen games use tearing (async flip) + direct scanout and bypass the composite schedule, so it is not reduced (it would only increase missed frames) |
-| Changing the VRR default | The KWin 6 default is "Automatic" (VRR only for full-screen games). DelayOS does not override it. The VM output does not support VRR and is recorded as `Never` (not verified on real hardware) |
 | `MESA_VK_WSI_PRESENT_MODE` system-wide | Desktop apps would tear. For games only (`delay-game`) |
 | `PROTON_ENABLE_WAYLAND` as the default for all of Steam | The Steam overlay, some launchers, and Korean input (IME) inside games are limited under winewayland. Only for games started with `delay-game` |
 | Forcing `mesa_glthread=true` | Mesa enables it per app through drirc. Forcing it everywhere breaks some GL games |
@@ -101,9 +100,9 @@ settings; `--mouse` also measures the polling rate) produces the same table.
 | USB polling (device → host) | full-speed 1 ms, high-speed 125 µs | `usbhid.*poll=1`, HID autosuspend off | Cannot be measured (VMware virtual USB) | `--mouse` on real hardware |
 | Kernel input → user program (evdev → same path as KWin's libinput thread, SCHED_RR 1) | A few µs (wakeup + copy) | KWin's libinput thread is already SCHED_RR 1 (`cap_sys_nice`, confirmed) | Median 27–29 µs, p99 92 µs | **Within 100 µs** (even in the VM) |
 | Real-time thread wakeup (KWin main/output/input threads) | 1–10 µs (PREEMPT full, 1000 Hz) | PREEMPT full, `nowatchdog`, per-CPU workqueues | p99 739–755 µs | The VM is dominated by host scheduling (up to 0.9 s). Real-hardware target p99 < 100 µs |
-| Normal thread wakeup (game threads) | Tens of µs | scx_lavd (`--performance` while gaming), timer slack 1 ns (`delay-game`) | p99 766–784 µs | Same as above |
+| Normal thread wakeup (game threads) | Tens of µs | kernel BORE scheduler, timer slack 1 ns (`delay-game`) | p99 766–784 µs | Same as above |
 | Compositor | Full-screen games: 0 (direct scanout + tearing) | `AllowTearing=true`, immediate presentation (`delay-game`) | The VM has no direct scanout | Setting verified |
-| Scanout | 1 / refresh rate | VRR automatic (KWin default) | — | Floor |
+| Scanout | 1 / refresh rate | VRR "Automatic" (set by `delay-display-defaults`, round 17) | — | Floor |
 | Audio output | Risk of dropouts at a quantum of 64–128 frames (1.3–2.7 ms) | Cap 512 while gaming (10.7 ms; programs that request lower get that value) | Confirmed 2048 → 512 → 2048; the VM (floor 1024) is left unchanged | A safe value. Whether 256 drops out on a real sound card is not verified |
 
 `threadirqs` + SCHED_FIFO on the xhci/usbhid IRQ threads (the rtirq approach) was not added. The current path goes straight
@@ -135,7 +134,7 @@ hardware it can be compared with `delay-latency-test --mouse`.
 
 - If the real-time p99 exceeds 100 µs: check Global C-State/power management in the BIOS (C6 wakeup takes tens of µs).
   DelayOS does not block C-states, in order to keep X3D boost.
-- If it exceeds only under load: turn on gaming mode and measure again (scx_lavd performance mode, irqbalance stopped).
+- If it exceeds only under load: turn on gaming mode and measure again (performance governor/EPP, irqbalance stopped).
 - If the input path exceeds it: close programs running at the same time (such as browser video) and measure again.
 - If the mouse interval is longer than 1000 µs: the mouse itself is 125/500 Hz (a vendor software setting), or
   `usbhid.mousepoll` is missing from the kernel options.
@@ -444,3 +443,65 @@ faster than on `areab`, so compare with the earlier tables above only within the
 - **Sound ~190 ms delay**: WirePlumber's default `alsa-vm.conf` gave the VMware sound card `api.alsa.headroom = 8192` (170 ms) + period 1024. `zz-delayos-vm-audio.conf` reduces it to period 512 / headroom 1024 (about 31 ms) on VMs only. With all 4 vCPUs loaded + a 12 s tone, the xrun count was the same as the default (128/256 had more), hence 512/1024.
 - **Output devices must not be kept awake in a VM**: `session.suspend-timeout-seconds = 0` (meant for bare-metal PCs) made the VM's virtual HDA underrun about 15 times per second while sitting open and idle, and the PipeWire real-time thread ate 40 % CPU. In this state gateway ping jumped from an average of 0.07 ms to 2.6 ms, with a maximum of 30–500 ms (turning PipeWire off brought it straight back to 0.07 ms). Both sound and network were disturbed by this one thing alone. In VMs it was reverted to suspend after 5 seconds (after suspending, ERR increase 0, CPU 0 %, ping 0.07 ms; average 0.14 ms even during playback).
 - What had no effect (measured): raising the ping process and ksoftirqd to SCHED_FIFO, host timer resolution 1 ms, keeping the CPUs from idling in the guest (a spinner made it worse), switching LAVD ↔ EEVDF. The rare spikes that remain at 4–6 cores of load (about 300 ms in 1 of 4 runs) are on the host (VMware NAT) side.
+
+## Round 17: display, input, audio, GPU (2026-12-04)
+
+Code and configuration only; nothing here was measured yet. Items marked **real hardware** cannot be seen in a VM
+(the virtual screen has one 60 Hz mode and no VRR, HDR or tearing).
+
+### Display defaults (`delay-display-defaults`)
+- **Highest refresh rate, VRR "Automatic":** KWin already gives a monitor it has never seen its native size at the
+  highest refresh rate (≥ 50 Hz; `chooseMode` in KWin's `outputconfigurationstore.cpp`), but **VRR "Never"**
+  (`generateConfig`: `vrrPolicy … value_or(VrrPolicy::Never)`), and it keeps a slower mode an older configuration
+  set. The earlier note here ("KWin 6 default is Automatic") was wrong. `usr/lib/delayos/delay-display-defaults`
+  (user unit `delay-display-defaults.service`) sets, once per monitor, the native size at the highest rate and VRR
+  "Automatic" (VRR only for full-screen games) on monitors that report VRR.
+- **Triggers, no daemon:** at login (`/etc/xdg/autostart/org.delayos.DisplayDefaults.desktop`) and when a display is
+  connected or removed (KWin script `delayos_displaydefaults`: `workspace.screensChanged` → systemd `StartUnit`). One
+  `kscreen-doctor -j` per run.
+- **A setting changed by hand stays:** per monitor (EDID sha256, else connector name) the script remembers what it set
+  in `~/.local/state/delayos/display-defaults.json`. If the mode or the VRR policy later differs from that, that
+  setting is marked as the person's and never touched again. A monitor seen for the first time at a non-native size
+  counts as set by hand. One exception: on an existing installation the first run cannot tell a deliberate "60 Hz at
+  native size" or "VRR Never" from KWin's default and raises it once; Settings › Display puts it back for good.
+  Not in a VM (`ConditionVirtualization=no`; `delay-vm-autofit` follows the host window there).
+  Check: `/usr/lib/delayos/delay-display-defaults --dry-run` (also in a VM).
+- **Settings › Display:** the VRR choice (사용 안 함 / 항상 / 전체 화면 앱에서만 = Never / Always / Automatic) was already
+  there; it is now disabled with "이 디스플레이는 VRR을 지원하지 않습니다" on a display without VRR (kscreen-doctor writes
+  `vrrPolicy` only for capable outputs). New: **HDR** and **wide colour gamut** switches, shown only for displays that
+  report the capability (`kscreen-doctor output.N.hdr|wcg.enable|disable`). Both stay off by default.
+- **Tearing:** `kwinrc [Compositing] AllowTearing=true` (KWin's default, kept explicit) + `delay-game`'s immediate
+  present mode. KWin has no window rule for tearing; the game asks for it through the tearing-control protocol
+  (Mesa WSI with `immediate`, Xwayland async flips). **Real hardware.**
+- **Compositor keys:** `kwin.kcfg` (KWin master) has exactly one `[Compositing]` key, `AllowTearing`. `LatencyPolicy`
+  and `MaxFramesInFlight` do not exist; `GLCore=true` (read by no KWin 6 source) was removed from `/etc/xdg/kwinrc`.
+- **Direct scanout:** game mode unloads blur, contrast, sliding popups, translucency, wobbly windows and magic lamp and
+  sets the animation speed to 0. The rounded-corner effect stays: upstream `blocksDirectScanout()` returns false.
+  Night Light may need a shader pass on GPUs without a usable colour pipeline; not changed. **Real hardware.**
+- **Hardware cursor:** nothing in DelayOS sets `KWIN_FORCE_SW_CURSOR` (the only switch KWin has for it,
+  `workspacescene.cpp`).
+- **Monitor overdrive:** not settable by the OS except through DDC/CI (vendor-specific VCP codes, many monitors do not
+  expose it). `ddcutil` is not added; set overdrive in the monitor's own menu.
+- **delay-bench system:** the summary now has a `Display:` line (mode, refresh rate, the highest rate of that size, VRR
+  and HDR state per output, from `kscreen-doctor -j`).
+
+### Input
+- USB HID autosuspend: already off (`50-delay-usb-hid-pm.rules`), Bluetooth `btusb enable_autosuspend=0` (round 15).
+- Polling: `usbhid.mousepoll=1 kbpoll=1 jspoll=1` is already on the kernel command line (see the table above), so no
+  separate polling-rate option was added. Whether the xHCI controller honours the shorter interval: **real hardware**.
+- Settings › Mouse: new **게이밍 (원시 입력)** switch = libinput flat acceleration profile for every mouse that supports it
+  (KWin stores it in kcminputrc). Game mode still switches adaptive mice to flat while it runs; a choice made in
+  Settings during game mode is not undone when game mode ends.
+- Controllers: `hid-playstation` (DualShock 4 / DualSense) is in the kernel with its defaults; `xpadneo-dkms` (Xbox
+  over Bluetooth) is an optional AUR package with its defaults. Nothing changed.
+
+### Audio
+- Game mode lowers PipeWire's `clock.max-quantum` to 512 (`gaming.conf audio_quantum=`, 0 = off, 256 possible) and
+  restores it at the end. `clock.force-quantum` is intentionally not used (see the table above). A 256 or 128 ceiling
+  needs a crackle test on real sound hardware. **Real hardware.**
+
+### GPU
+- AMD: game mode also selects the `3D_FULL_SCREEN` workload in `pp_power_profile_mode` (index looked up by name per
+  GPU generation; a CUSTOM profile from LACT/CoreCtrl is left alone; the old index is restored). **Real hardware.**
+- Shader caches, NVIDIA threaded optimisation, DXVK/VKD3D defaults, `RADV_PERFTEST`, gamescope: see
+  [gaming-performance.md](gaming-performance.md), chapter 4.

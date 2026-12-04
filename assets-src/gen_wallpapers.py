@@ -416,7 +416,7 @@ def main():
             print('preview', n, flush=True)
         return
     if args and args[0] == '--pictures':
-        d = os.path.join(root, 'etc/skel/사진')
+        d = os.path.join(root, 'etc/skel/Pictures')   # English default; delay-setlang renames it 사진 for Korean
         os.makedirs(d, exist_ok=True)
         for n, (fn, v) in PICTURES.items():
             render(fn, v, 2560, 1440).save(os.path.join(d, n + '.jpg'), quality=92, subsampling=0, optimize=True)

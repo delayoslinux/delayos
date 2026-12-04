@@ -48,7 +48,7 @@ mkdir -p "$WORK" "$OUT" "$LOCALREPO"
 install -Dm644 "$HERE/profile/airootfs/etc/makepkg.conf.d/delayos.conf" /etc/makepkg.conf.d/delayos.conf
 
 # ------------------------- packages that ride on the medium, not in the live image
-# profile/packages-medium.x86_64: "name [optional]" per line. They are put on the ISO as a pacman
+# profile/packages-medium.x86_64: "name [tag]" per line (tag: ondemand). They are put on the ISO as a pacman
 # repository in /delayos/pkgs after mkarchiso (below) and installed by the installer.
 MEDIUM_PKGS=(); MEDIUM_LIST=""
 if [[ -f $HERE/profile/packages-medium.x86_64 ]]; then
@@ -269,7 +269,7 @@ else
 fi
 
 # ------------------- Secure Boot for the normal DelayOS (hidden Windows / Vanguard, optional)
-# docs/ko/windows-switch.md: GRUB + linux-delayos signed with the DelayOS GENERAL key
+# docs/ko/secure-boot.md: GRUB + linux-delayos signed with the DelayOS GENERAL key
 # (tools/make-delayos-general-key.sh), never with the anti-cheat key above. Skipped without the keys:
 # the installer then says "Secure Boot 미지원 빌드".
 SBG_BUILT=0
@@ -342,7 +342,7 @@ else
 fi
 
 # ------------------- DelayOS's own system as packages (docs/ko/packaging.md)
-# delayos-settings-base, -branding, -shell, -apps, -winboot take their files out of profile/airootfs
+# delayos-settings-base, -branding, -shell, -apps, -winsetup take their files out of profile/airootfs
 # (packages/delayos-*/files.list). The ISO installs them like any other package, so an installed
 # system owns these files through pacman and receives updates from the [delayos] repository.
 # The same script builds them for the repository (tools/repo-build.sh content).
@@ -366,9 +366,17 @@ if [[ ! -s $CPOOL/delayos.db.tar.gz || -z "$(bsdtar -tf "$CPOOL/delayos.db.tar.g
   DELAYOS_REPO_STATE="$REPO_STATE" bash "$HERE/tools/repo-publish.sh" --pull \
     || warn "The published repositories could not be read: every DelayOS content package gets a new version"
 fi
+# UI translations (docs/ko/i18n.md) are made from i18n/en.json before the content packages are built:
+# the shell's Tr.js table always (bash + perl), the apps' .qm tables when lrelease (qt6-tools) is installed
+bash "$HERE/tools/i18n-jstable.sh" || die "tools/i18n-jstable.sh failed"
+if command -v lrelease6 >/dev/null || [[ -x /usr/lib/qt6/bin/lrelease ]] || command -v lrelease >/dev/null; then
+  bash "$HERE/tools/i18n-qm.sh" || warn "tools/i18n-qm.sh failed: the committed .qm tables are used as they are"
+else
+  warn "lrelease (qt6-tools) is not installed: the committed .qm tables of the apps are used as they are"
+fi
 DELAYOS_REPO_STATE="$REPO_STATE" bash "$HERE/tools/repo-build.sh" --no-chroot content \
   || die "The DelayOS content packages failed to build"
-CONTENT_NAMES=(delayos-settings-base delayos-branding delayos-shell delayos-apps delayos-winboot delayos-mirrorlist)
+CONTENT_NAMES=(delayos-settings-base delayos-branding delayos-shell delayos-apps delayos-winsetup delayos-mirrorlist)
 HAVE_KEYRING=0
 # (in the pool as a file, or only in its database when the pool was pulled from the published repository)
 if ls "$CPOOL"/delayos-keyring-[0-9]*.pkg.tar.zst >/dev/null 2>&1 \
@@ -391,8 +399,57 @@ for n in "${CONTENT_NAMES[@]}"; do
   cp "$f" "$LOCALREPO/"; CONTENT_FILES+=("$f")
 done
 
+# Delay Engine's Proton (proton-delayos, packages-medium.x86_64): not in the Arch repositories and too
+# long to build here, so it is taken from the published [delayos] repository (sha256 + repository key
+# checked). In the local repository the medium step below resolves its dependencies against the Arch
+# repositories like any other medium package; it is not in packages.x86_64, so it stays off the image.
+# Without it the ISO is built anyway: delay-open falls back to umu/Wine.
+if in_medium proton-delayos; then
+  rm -rf "$WORK/proton-fetch"; mkdir -p "$WORK/proton-fetch"
+  if bash "$HERE/tools/repo-fetch.sh" --dest "$WORK/proton-fetch" proton-delayos >/dev/null; then
+    rm -f "$LOCALREPO"/proton-delayos-[0-9]*.pkg.tar.zst "$LOCALREPO"/proton-delayos-[0-9]*.pkg.tar.zst.sig
+    pf=$(ls "$WORK/proton-fetch"/proton-delayos-[0-9]*.pkg.tar.zst | head -n1)
+    log "Taking $(basename "$pf") from the published [delayos] repository"
+    # Diet for the medium: what Proton does not need at run time goes (debug symbols, import/static
+    # libraries, headers, pkg-config files). files/share/wine/{mono,gecko} stay: their versions must match
+    # Proton's own Wine (the Arch wine-mono/wine-gecko are versioned for wine-staging). The package is
+    # written again under the same file name with a new .MTREE and size; its repository signature no longer
+    # fits, which is fine: the local repository (SigLevel Optional TrustAll) and the medium repository
+    # (delay-medium: SigLevel Never) do not check it.
+    px="$WORK/proton-repack"; rm -rf "$px"; mkdir -p "$px"
+    psz0=$(stat -c %s "$pf")
+    if bsdtar -xpf "$pf" -C "$px" && [[ -f $px/.PKGINFO ]]; then
+      pt="$px/usr/share/steam/compatibilitytools.d/proton-delayos"
+      if [[ -d $pt/files ]]; then
+        find "$pt" -type f \( -name '*.debug' -o -name '*.pdb' -o -name '*.a' -o -name '*.la' \) \
+          ! -path "$pt/files/share/wine/*" -delete || true
+        find "$pt/files" -depth -type d \( -name debug -o -name .debug -o -name include -o -name pkgconfig \) \
+          ! -path "$pt/files/share/wine/*" -exec rm -rf {} + || true
+      fi
+      isz=$(cd "$px" && du -sk --apparent-size --exclude=.PKGINFO --exclude=.MTREE --exclude=.BUILDINFO --exclude=.INSTALL . | cut -f1)
+      sed -i "s/^size = .*/size = $(( isz * 1024 ))/" "$px/.PKGINFO"
+      meta=(.PKGINFO); for m in .BUILDINFO .INSTALL .CHANGELOG; do [[ -f $px/$m ]] && meta+=("$m"); done
+      if (cd "$px" && rm -f .MTREE \
+            && LANG=C bsdtar -czf .MTREE --format=mtree --options='!all,use-set,type,uid,gid,mode,time,size,md5,sha256,link' "${meta[@]}" * \
+            && LANG=C bsdtar --zstd --options zstd:compression-level=19 -cf "$pf.new" .MTREE "${meta[@]}" *); then
+        mv -f "$pf.new" "$pf"
+        log "proton-delayos for the medium: $(( psz0 / 1048576 )) MB -> $(( $(stat -c %s "$pf") / 1048576 )) MB (debug files, static libraries, headers removed)"
+      else
+        rm -f "$pf.new"; warn "proton-delayos could not be repacked: the package goes on the medium as published"
+      fi
+    else
+      warn "proton-delayos could not be unpacked: the package goes on the medium as published"
+    fi
+    rm -rf "$px"
+    cp "$pf" "$LOCALREPO/"
+  else
+    warn "proton-delayos could not be downloaded or verified: the ISO is built without it (delay-open uses umu/Wine)"
+  fi
+  rm -rf "$WORK/proton-fetch"
+fi
+
 log "Collecting built packages into $LOCALREPO"
-find "/home/$BUILDER/.cache/yay" "/home/$BUILDER/yay-bin" -name '*.pkg.tar.zst' ! -name '*-debug-*' -exec cp -u {} "$LOCALREPO/" \; 2>/dev/null || true
+find "/home/$BUILDER/.cache/yay" "/home/$BUILDER/yay-bin" -name '*.pkg.tar.zst' ! -name '*-debug-*' -exec cp -u -t "$LOCALREPO/" {} + 2>/dev/null || true
 rm -f "$LOCALREPO"/delayos-local.db* "$LOCALREPO"/delayos-local.files*
 repo-add -q "$LOCALREPO/delayos-local.db.tar.gz" "$LOCALREPO"/*.pkg.tar.zst
 
@@ -517,11 +574,19 @@ fi
 for p in "${BUILT[@]}"; do
   in_medium "$p" || printf '%s\n' "$p" >> "$PROFILE/packages.x86_64"
 done
+# the image's package names, read once for the two checks below
+IMG_PKGS=$(sed -e 's/\r$//' -e 's/#.*//' -e 's/[[:space:]]//g' "$PROFILE/packages.x86_64")
 # a package of packages-medium.x86_64 must not be in the image as well
 for p in "${MEDIUM_PKGS[@]}"; do
-  grep -qxF "$p" <(sed -e 's/\r$//' -e 's/#.*//' -e 's/[[:space:]]//g' "$PROFILE/packages.x86_64") \
+  grep -qxF "$p" <<<"$IMG_PKGS" \
     && die "$p is in profile/packages.x86_64 and in profile/packages-medium.x86_64: take it out of one"
 done
+# linux-lts is not in the live image (delay-postinstall installs it from the network): its live preset
+# (profile/airootfs/etc/mkinitcpio.d/linux-lts.preset, kept for an image that has it again) would make
+# mkinitcpio -P of mkarchiso fail on a missing /boot/vmlinuz-linux-lts
+if ! grep -qx 'linux-lts' <<<"$IMG_PKGS"; then
+  rm -f "$PROFILE/airootfs/etc/mkinitcpio.d/linux-lts.preset"
+fi
 # what the installer installs from the medium; also the fallback list when the medium cannot be read
 # (delay-medium install then queues them for the first start with a network)
 if (( ${#MEDIUM_PKGS[@]} )); then
@@ -535,7 +600,8 @@ if [[ $VARIANT == net ]]; then
     || die "the net install profile could not be made"
 fi
 
-# Boot entries: releng boots "linux"; we boot linux-delayos (+ an LTS fallback entry)
+# Boot entries: releng boots "linux"; we boot linux-delayos (the only kernel of the live image: linux-lts is
+# installed from the network by delay-postinstall; safe graphics = linux-delayos + nomodeset)
 log "Patching boot loaders for linux-delayos"
 for f in $(grep -rl 'vmlinuz-linux\b\|initramfs-linux\.img' "$PROFILE/efiboot" "$PROFILE/syslinux" "$PROFILE/grub" 2>/dev/null); do
   sed -i -e 's/vmlinuz-linux\b/vmlinuz-linux-delayos/g' \
@@ -573,6 +639,73 @@ if [[ -f $f ]] && ! grep -q '^LABEL delaysafe' "$f"; then
       "$b\n$c" }mse' "$f"
   grep -q '^LABEL delaysafe' "$f" || warn "syslinux: no safe-mode entry added (archiso_sys-linux.cfg changed?)"
 fi
+# Language (docs/ko/i18n.md): the first entry starts the English live session (the default), the second one
+# the Korean session (delay.lang=ko: /usr/lib/delayos/delay-livelang). The menus wait 5 seconds (below).
+# BIOS: a copy of the main syslinux entry right after it; UEFI without the signed GRUB: a copy of the main
+# systemd-boot entry; UEFI with it: tools/iso-secureboot/grub.cfg has both entries itself.
+if [[ -f $f ]] && ! grep -q '^LABEL delayko' "$f"; then
+  perl -0pi -e '
+    s{(^LABEL arch(?:64)?\n.*?^APPEND [^\n]*\n)}{ my $b = $1; my $c = $b;
+      $b =~ s/^MENU LABEL .*$/MENU LABEL DelayOS (English)/m;
+      $c =~ s/^LABEL arch(?:64)?$/LABEL delayko/m;
+      $c =~ s/^MENU LABEL .*$/MENU LABEL DelayOS (Korean)/m;
+      $c =~ s/^(APPEND [^\n]*?)( %KERNEL_PARAMS%)?$/$1 delay.lang=ko$2/m;
+      $c =~ s/^TEXT HELP\n.*?^ENDTEXT\n//ms;
+      "$b\n$c" }mse' "$f"
+  grep -q '^LABEL delayko' "$f" || warn "syslinux: no Korean entry added (archiso_sys-linux.cfg changed?)"
+fi
+# BIOS menu in plain words for people coming from Windows (round 17): "Start DelayOS" first (the welcome
+# window of the live session offers Install / Try it first), safe graphics second, Korean, "Boot from hard
+# disk", "Restart"; speech, Memtest, hardware information and power off under "Advanced options". Title
+# DelayOS, a visible countdown, one short help line. The entries are rebuilt from releng's own blocks
+# (their LINUX/INITRD/APPEND lines, patched above), so the kernel options stay what the patches made them.
+H="$PROFILE/syslinux/archiso_head.cfg" T="$PROFILE/syslinux/archiso_tail.cfg"
+if [[ -f $f && -f $T ]]; then
+  perl -0pi -e 's/^MENU TITLE .*$/MENU TITLE DelayOS/m;
+    s/^MENU AUTOBOOT .*\n//m; s/^(MENU TITLE .*\n)/$1MENU AUTOBOOT Starting DelayOS in # second{,s}...\n/m;
+    s/^MENU MARGIN .*$/MENU MARGIN 6/m' "$H" 2>/dev/null
+  F="$f" T="$T" perl -e '
+    sub rd { local $/; open my $h, "<", $_[0] or die "$_[0]: $!"; <$h> }
+    sub blocks { my %b; my @o; for my $x (split /(?=^LABEL )/m, $_[0]) { next unless $x =~ /^LABEL (\S+)/; $b{$1} = $x; push @o, $1 } return (\%b, \@o) }
+    sub entry { my ($blk, $label, $help) = @_; return "" unless defined $blk; my $c = $blk;
+      $c =~ s/^TEXT HELP\n.*?^ENDTEXT\n//msg; $c =~ s/^MENU (?:DEFAULT|LABEL .*)\n//mg; $c =~ s/^#.*\n//mg; $c =~ s/\n*\z/\n/;
+      my $h = $help ? "TEXT HELP\n$help\nENDTEXT\n" : "";
+      $c =~ s/^(LABEL \S+\n)/$1MENU LABEL $label\n$h/m; return "$c\n" }
+    my ($s, $so) = blocks(rd($ENV{F})); my ($t, $to) = blocks(rd($ENV{T}));
+    my ($main) = grep { /^arch(?:64)?$/ } @$so; my ($speech) = grep { /speech|access/ } @$so;
+    die "no main entry\n" unless $main;
+    my $help = "Press Enter to start DelayOS. You can install it from the desktop.";
+    my $sys = entry($s->{$main}, "Start DelayOS", $help) =~ s/^(LABEL \S+\n)/$1MENU DEFAULT\n/mr;
+    $sys .= entry($s->{delaysafe}, "Start DelayOS (safe graphics)", "For a black screen or a frozen logo: basic graphics.");
+    $sys .= entry($s->{delayko}, "Start DelayOS in Korean", "DelayOS in Korean.");
+    my $tail = entry($t->{existing}, "Boot from hard disk", "Start the system that is installed on this PC.");
+    $tail .= entry($t->{reboot}, "Restart", "");
+    $tail .= "MENU BEGIN advanced\nMENU TITLE Advanced options\nMENU LABEL Advanced options >\n\n";
+    $tail .= entry($s->{$speech}, "Start DelayOS with a screen reader", "") if $speech;
+    $tail .= entry($t->{memtest}, "Memory test (Memtest86+)", "");
+    $tail .= entry($t->{hdt}, "Hardware information", "");
+    $tail .= entry($t->{poweroff}, "Power off", "");
+    $tail .= "LABEL back\nMENU LABEL < Back\nMENU EXIT\n\nMENU END\n";
+    # whatever releng has before its first LABEL (comments) stays at the top of each file
+    my ($sh) = rd($ENV{F}) =~ /\A(.*?)(?=^LABEL )/ms; my ($th) = rd($ENV{T}) =~ /\A(.*?)(?=^LABEL )/ms;
+    open my $o, ">", $ENV{F} or die; print $o ($sh // ""), $sys; close $o;
+    open $o, ">", $ENV{T} or die; print $o ($th // ""), $tail; close $o;
+  ' || warn "syslinux: the plain-words menu could not be written (releng layout changed?)"
+fi
+E="$PROFILE/efiboot/loader/entries"
+main_entry=$(grep -l 'archisobasedir' "$E"/*.conf 2>/dev/null | grep -v -e speech -e accessibility | sort | head -n1 || true)
+if [[ -f $main_entry ]]; then
+  sed -i 's/^title .*/title    Start DelayOS/' "$main_entry"
+  # file name sorts right after the main entry ("01-archiso-linux" < "01-archiso-x-ko") and before "02-..."
+  sed -e 's/^title .*/title    Start DelayOS in Korean/' -e '/^options/s/$/ delay.lang=ko/' "$main_entry" > "$E/01-archiso-x-ko.conf"
+  if grep -q '^default' "$PROFILE/efiboot/loader/loader.conf" 2>/dev/null; then
+    sed -i "s/^default .*/default $(basename "$main_entry")/" "$PROFILE/efiboot/loader/loader.conf"
+  else
+    echo "default $(basename "$main_entry")" >> "$PROFILE/efiboot/loader/loader.conf"
+  fi
+else
+  warn "systemd-boot: no live entry found in $E (no Korean entry added)"
+fi
 # NVMe behind Intel VMD ("RST"/"VMD" on in the firmware, the default on many laptops since 11th gen):
 # the disk only appears with the vmd driver, which mkinitcpio's block hook does not pull in.
 echo 'MODULES+=(vmd)' >> "$PROFILE/airootfs/etc/mkinitcpio.conf.d/archiso.conf"
@@ -609,7 +742,8 @@ done
 # NetworkManager starts it for the first event and it leaves again when idle. The multi-user.target
 # link only started it once more at every boot for nothing (round 15).
 ln -sf /usr/lib/systemd/system/NetworkManager-dispatcher.service "$W/dbus-org.freedesktop.nm-dispatcher.service"
-# delay-eac-facts runs from delay-eac-facts.timer a minute after boot (timers.target.d drop-in), round 15
+# (no delay-eac-facts link: it runs from delay-eac-facts.timer a minute after boot, timers.target.d drop-in, round 15)
+# live session language from the boot menu entry (delay.lang=, ConditionKernelCommandLine)
 ln -sf /etc/systemd/system/delay-livelang.service "$W/multi-user.target.wants/delay-livelang.service"
 ln -sf /usr/lib/systemd/system/bluetooth.service "$W/dbus-org.bluez.service"
 # VM guest tools (each unit has its own ConditionVirtualization, so they idle on real hardware).
@@ -630,17 +764,19 @@ for s in systemd-networkd-wait-online.service systemd-networkd.service systemd-n
   ln -sf /dev/null "$W/$s"
 done
 
-# Korean by default: locale, time zone (Asia/Seoul), hardware clock left as UTC
-ln -sf /usr/share/zoneinfo/Asia/Seoul "$PROFILE/airootfs/etc/localtime"
+# Time zone UTC (the installer asks for the real one), hardware clock left as UTC. The language of the image
+# is English (profile/airootfs/etc/locale.conf); Korean (boot entry delay.lang=ko): delay-livelang sets
+# Asia/Seoul for the live session and as the installer's suggestion.
+ln -sf /usr/share/zoneinfo/UTC "$PROFILE/airootfs/etc/localtime"
 
-# Boot straight into the live system (no menu wait)
-sed -i 's/^timeout .*/timeout 0/' "$PROFILE/efiboot/loader/loader.conf" 2>/dev/null || true
-grep -q '^timeout' "$PROFILE/efiboot/loader/loader.conf" || echo 'timeout 0' >> "$PROFILE/efiboot/loader/loader.conf"
+# Language menu: English (default) / Korean, 5 seconds, then the English live system starts
+sed -i 's/^timeout .*/timeout 5/' "$PROFILE/efiboot/loader/loader.conf" 2>/dev/null || true
+grep -q '^timeout' "$PROFILE/efiboot/loader/loader.conf" || echo 'timeout 5' >> "$PROFILE/efiboot/loader/loader.conf"
 for f in "$PROFILE"/syslinux/*.cfg; do
-  sed -i -e 's/^TIMEOUT .*/TIMEOUT 1/' -e 's/^PROMPT .*/PROMPT 0/' "$f"
+  sed -i -e 's/^TIMEOUT .*/TIMEOUT 50/' -e 's/^PROMPT .*/PROMPT 0/' "$f"
 done
 for f in "$PROFILE"/grub/*.cfg; do
-  sed -i 's/^\(\s*\)set timeout=.*/\1set timeout=0/' "$f" 2>/dev/null || true
+  sed -i 's/^\(\s*\)set timeout=.*/\1set timeout=5/' "$f" 2>/dev/null || true
 done
 
 # Calamares desktop shortcut name
@@ -698,9 +834,77 @@ if [ -f /usr/share/delayos/apps/common/delay-cache-build ]; then
   echo "delay-cache-build: $(find /usr/share/delayos /usr/lib/qt6/qml/DelayUI /usr/lib/qt6/qml/DelayShell /usr/share/plasma/plasmoids -name '*.qmlc' 2>/dev/null | wc -l) .qmlc files"
 fi
 touch -m -d @__DELAY_CLOCK_EPOCH__ /usr/lib/clock-epoch && echo "clock epoch: $(date -u -r /usr/lib/clock-epoch '+%F %T') UTC"
+if [ -f /root/delay-devtools-strip.sh ]; then bash /root/delay-devtools-strip.sh; rm -f /root/delay-devtools-strip.sh; fi
 exit 0
 CUSTOMIZE
   sed -i "s/@__DELAY_CLOCK_EPOCH__/@$CLOCK_EPOCH/" "$PROFILE/airootfs/root/customize_airootfs.sh"
+  # Kernel headers and compilers out of the live image (about 300 MB compressed). They are installed
+  # while pacstrap runs, so the DKMS packages of the image (v4l2loopback-dkms, xpadneo-dkms) are built for
+  # linux-delayos inside the image; here, after that and before the squashfs is written, the headers and
+  # the toolchain only they need are taken out again with pacman -Rdd. The built modules
+  # (/usr/lib/modules/*/updates/dkms) and DKMS's own records (/var/lib/dkms) stay: dkms status still lists
+  # them as installed. DKMS's remove hook is switched off for this removal (it would unbuild the modules
+  # when the headers go). An installed system gets them back from the network (delay-online-setup: at
+  # install time, at the first start online, and with every update through delay-sys-helper upgrade);
+  # the names removed are in /usr/share/delayos/devtools-removed.list for that.
+  # A package of the list that something else in the image needs at run time stays (checked with
+  # "Required By"; dkms itself may lose gcc/make). DELAYOS_KEEP_DEVTOOLS=1 keeps all of them.
+  if [[ ${DELAYOS_KEEP_DEVTOOLS:-0} != 1 ]]; then
+    cat > "$PROFILE/airootfs/root/delay-devtools-strip.sh" <<'STRIP'
+#!/bin/bash
+# build.sh: runs in the image chroot (customize_airootfs.sh), then removed
+set -u
+export LC_ALL=C
+# No browser in the image (round 17): Qt WebEngine (about 280 MB installed) goes too, with KDE's online-accounts
+# pieces that only it needed, unless something else in the image still requires it (logged).
+# kaccounts-integration stays: purpose (the Share menu) needs it.
+web=(); for p in qt6-webengine qt6-webview signon-ui kaccounts-providers; do pacman -Qq "$p" >/dev/null 2>&1 && web+=("$p"); done
+if (( ${#web[@]} )); then
+  if wout=$(pacman -Rsp --print-format '%n' "${web[@]}" 2>&1); then
+    pacman -Rs --noconfirm --noprogressbar "${web[@]}" >/dev/null && echo "web stack: removed $(echo $wout)"
+  else
+    echo "web stack: KEPT ($(echo "$wout" | grep -m3 -iE 'breaks|required' | tr '\n' ' '))"
+  fi
+fi
+cand=(linux-delayos-headers base-devel gcc clang llvm lld compiler-rt llvm-lit pahole
+      autoconf automake bison flex libtool m4 texinfo debugedit fakeroot binutils libmpc libisl)
+kos() { find /usr/lib/modules/*/updates/dkms -name '*.ko*' 2>/dev/null | wc -l; }
+dkms_pkgs=$(pacman -Qq | grep -- '-dkms$' || true)
+before=$(kos)
+if [[ -n $dkms_pkgs ]] && (( before == 0 )); then
+  echo "devtools strip: DKMS packages ($(echo $dkms_pkgs)) but no built module in /usr/lib/modules/*/updates/dkms: headers and compilers KEPT"
+  exit 0
+fi
+declare -A rm=()
+for p in "${cand[@]}"; do [[ $(pacman -Qq "$p" 2>/dev/null) == "$p" ]] && rm[$p]=1; done
+required_by() { pacman -Qi "$1" | awk '/^Required By/ { f = 1; sub(/^Required By *: */, "") } /^[A-Z][A-Za-z ]+ *:/ && !/^Required By/ { f = 0 } f' | tr -s ' \t' '\n\n' | sed '/^$/d;/^None$/d'; }
+changed=1
+while (( changed )); do
+  changed=0
+  for p in "${!rm[@]}"; do
+    while read -r r; do
+      [[ -n ${rm[$r]:-} || $r == dkms || $r == *-dkms ]] && continue
+      echo "devtools strip: $p stays (needed by $r)"; unset "rm[$p]"; changed=1; break
+    done < <(required_by "$p")
+  done
+done
+(( ${#rm[@]} )) || { echo "devtools strip: nothing to remove"; exit 0; }
+size=$(du -sm /usr | cut -f1)
+mkdir -p /tmp/delay-nohooks
+# every DKMS hook (71-dkms-remove.hook would unbuild the modules of linux-delayos when its headers go)
+for h in /usr/share/libalpm/hooks/*dkms*.hook /etc/pacman.d/hooks/*dkms*.hook; do [[ -e $h ]] && ln -sf /dev/null "/tmp/delay-nohooks/${h##*/}"; done
+if pacman -Rdd --noconfirm --noprogressbar --hookdir /etc/pacman.d/hooks --hookdir /tmp/delay-nohooks "${!rm[@]}"; then
+  printf '%s\n' "${!rm[@]}" | sort > /usr/share/delayos/devtools-removed.list
+  echo "devtools strip: removed ${#rm[@]} packages ($(sort <<< "$(printf '%s\n' "${!rm[@]}")" | tr '\n' ' ')), /usr $size -> $(du -sm /usr | cut -f1) MB"
+else
+  echo "devtools strip: pacman -Rdd failed: headers and compilers kept"
+fi
+rm -rf /tmp/delay-nohooks
+echo "devtools strip: DKMS modules $before before, $(kos) after"
+command -v dkms >/dev/null && dkms status 2>/dev/null | sed 's/^/devtools strip: dkms status: /'
+exit 0
+STRIP
+  fi
 else
   warn "this mkarchiso has no customize_airootfs.sh step any more: the QML cache is not prebuilt (apps compile their QML at first start)"
 fi
@@ -728,7 +932,7 @@ if (( ce > $(date +%s) )); then
   die "the image's /usr/lib/clock-epoch ($(date -u -d "@$ce" '+%F %R') UTC) is in the future: build with SOURCE_DATE_EPOCH not later than now"
 fi
 
-# never a personal ISO (tools/make-personal-iso.sh: carries third-party software, not for publishing)
+# never a personal ISO (one that carries third-party software is not for publishing)
 ISO=$(ls -t "$ISO_OUT"/delayos-*.iso | grep -vi personal | head -1)
 
 # ------------------------------------------- /delayos: what rides next to the live image
@@ -757,7 +961,7 @@ if (( ${#MEDIUM_PKGS[@]} )); then
   want=()
   for p in "${MEDIUM_PKGS[@]}"; do
     if "${mpac[@]}" -Si "$p" >/dev/null 2>&1; then want+=("$p"); else warn "$p (packages-medium.x86_64) is in no repository: left out"; MEDIUM_LIST=$(grep -v "^$p\( \|$\)" <<<"$MEDIUM_LIST" || true)$'\n'; continue; fi
-    # kernel headers (linux-lts-headers: DKMS modules for the fallback kernel) must be those of the
+    # kernel headers (none on the medium today; once linux-lts-headers rode here) must be those of the
     # kernel in the image; the mirror may have moved on since mkarchiso ran. DKMS would otherwise
     # build for a kernel that is not installed.
     if [[ $p == *-headers ]]; then

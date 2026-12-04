@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Round 17: "Windows 전환" (delay-winboot, a reboot into the real Windows for kernel anti-cheat games) was
+# removed. pacman takes its package files away; this removes what it left elsewhere. Run as root by the
+# delayos-winsetup package (install/upgrade); every step is idempotent and quiet.
+#   - a switch that was armed but never happened: the one-time firmware boot selection (BootNext) and the
+#     state directory, so a later reboot does not start Windows unasked
+#   - the request/installer files it put on the EFI partition of this system (EFI/DelayOS/winboot)
+#   - its caches and the Start menu entries it generated in every home folder
+# The Windows-side helper (scheduled task in Windows) only acts on those request files; it can be
+# uninstalled from Windows itself.
+set -u
+STATE=/var/lib/delayos/winboot
+if [[ -e $STATE/armed ]] && command -v efibootmgr >/dev/null 2>&1; then
+  efibootmgr -N >/dev/null 2>&1 || true
+fi
+rm -rf "$STATE" /var/cache/delayos/winboot
+
+# EFI partition(s) mounted on this system: only the DelayOS/winboot folder, never anything else
+for esp in /boot/efi /efi /boot; do
+  [[ -d $esp/EFI ]] || continue
+  for d in "$esp"/EFI/[Dd]elay[Oo][Ss]/[Ww]inboot; do
+    [[ -d $d && ! -L $d ]] && rm -rf -- "$d"
+  done
+done
+
+# generated Start menu entries (delayos-wingame-*.desktop carrying the generator's mark)
+for home in /root /home/*; do
+  app=$home/.local/share/applications
+  [[ -d $app && ! -L $app ]] || continue
+  for f in "$app"/delayos-wingame-*.desktop; do
+    [[ -f $f && ! -L $f ]] && grep -q '^X-DelayOS-WinBoot=generated' "$f" && rm -f -- "$f"
+  done
+  rm -f -- "$home/.cache/delayos/winboot-nowindows.stamp" "$home/.config/delayos/winboot-games.json" 2>/dev/null
+done
+exit 0

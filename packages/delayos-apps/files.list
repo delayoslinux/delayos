@@ -15,14 +15,16 @@ usr/bin/delay-snip
 usr/bin/delay-store
 usr/bin/delay-taskmanager
 usr/bin/delay-terminal
+usr/lib/delayos/delay-wincmd
+usr/share/delayos/konsole/
 usr/bin/delay-welcome
+usr/bin/delay-nobrowser
 usr/lib/delayos/delay-welcome-session
 usr/bin/delay-winengine
 usr/lib/delayos/delay-sys-helper
 usr/local/bin/delay-android
 usr/share/applications/delay-android.desktop
 usr/share/applications/org.delayos.*.desktop
-!usr/share/applications/org.delayos.WinBoot.desktop
 usr/share/delayos/apps/
 usr/share/delayos/i18n/
 usr/share/delayos/gamecontrols/
@@ -38,3 +40,6 @@ usr/share/polkit-1/actions/org.delayos.android.policy
 etc/polkit-1/rules.d/50-delayos-android.rules
 etc/systemd/system/waydroid-container.service.d/10-delay.conf
 etc/pacman.d/hooks/76-delay-android-ondemand.hook
+etc/pacman.d/hooks/77-delay-docker.hook
+usr/lib/delayos/delay-docker-setup
+usr/lib/delayos/delay-aur
