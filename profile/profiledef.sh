@@ -14,10 +14,12 @@ bootmodes=('bios.syslinux'
 arch="x86_64"
 pacman_conf="pacman.conf"
 airootfs_image_type="squashfs"
-# zstd: much faster live boot/decompression than xz on old CPUs
-# level 19: unpacks as fast as level 9 and is about 8 % smaller. The image must stay under 4 GiB
-# (FAT32 file size limit, Rufus "ISO mode": build.sh checks it and docs/secure-boot.md explains).
-airootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '19' '-b' '1M')
+# Round 15 (docs/reports/round15-iso.md): xz with the x86 BCJ filter and a 1 MiB dictionary instead of
+# zstd -19. The image is ~10-12 % smaller (ISO size was the goal of this round); it only costs CPU time
+# while the LIVE system reads it and while the installer unpacks it once (unsquashfs uses every core).
+# The installed system is not affected: it lives on its own file system, not in this image.
+# The image must stay under 4 GiB (FAT32 file size limit, Rufus "ISO mode": build.sh checks it).
+airootfs_image_tool_options=('-comp' 'xz' '-Xbcj' 'x86' '-Xdict-size' '1M' '-b' '1M')
 bootstrap_tarball_compression=('zstd' '-c' '-T0' '--auto-threads=logical' '--long' '-19')
 file_permissions=(
   ["/etc/shadow"]="0:0:400"

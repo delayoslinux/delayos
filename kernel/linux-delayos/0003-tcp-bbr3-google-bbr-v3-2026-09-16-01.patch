@@ -2,6 +2,9 @@ TCP BBRv3 congestion control, from Google's BBR repository:
   https://github.com/google/bbr/tree/bbr-v3-2026-09-16-01
   commits 05406b1ef..5dee74110 (base c1c3d01e3a90, net-next of June 2026),
   exported unchanged with `git format-patch --stdout c1c3d01e3a90..5dee74110da3`.
+DelayOS change for 7.3.7: one context line in the tcp_disconnect() hunk of
+net/ipv4/tcp.c (7.3.7 added "tp->rcv_collapse_credit = 0;" next to the line BBR adds);
+the code BBR adds is unchanged.
 It adds tcp_bbr3 ("bbr3") next to the existing BBRv1 module; DelayOS builds it
 in and makes it the default congestion control (CONFIG_DEFAULT_BBR3).
 Licence: GPL-2.0 OR BSD-3-Clause (see the SPDX line of net/ipv4/tcp_bbr3.c).
@@ -656,10 +659,10 @@ diff --git a/net/ipv4/tcp.c b/net/ipv4/tcp.c
 index 890182a..25ca4bb 100644
 --- a/net/ipv4/tcp.c
 +++ b/net/ipv4/tcp.c
-@@ -3485,6 +3485,7 @@ int tcp_disconnect(struct sock *sk, int flags)
- 	tp->rx_opt.dsack = 0;
+@@ -3496,6 +3496,7 @@ int tcp_disconnect(struct sock *sk, int flags)
  	tp->rx_opt.num_sacks = 0;
  	tp->rcv_ooopack = 0;
+ 	tp->rcv_collapse_credit = 0;
 +	tp->fast_ack_mode = 0;
  
  

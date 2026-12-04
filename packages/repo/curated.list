@@ -3,34 +3,90 @@
 # not all of Arch. Everything that is not listed here comes from Arch unchanged.
 #
 #   pkgbase        levels            flags (comma separated)
-#     levels: v3,v4,znver4 or all      flags: nocheck = skip check() (long or flaky test suites)
+#     levels: v3,v4,znver4,znver5 or all      flags: nocheck = skip check() (long or flaky test suites)
 #
 # Order matters: a package is built against what is already in the pool (qt6-declarative against
 # our qt6-base). docs/packaging.md explains why each one is here and what was left out.
 
 # compression: every package install, every btrfs/zram page, game asset loading
-zstd              v3,v4,znver4
-lz4               v3,v4,znver4
+zstd              v3,v4,znver4,znver5
+lz4               v3,v4,znver4,znver5
 
 # graphics: Mesa = RADV, ANV, radeonsi, iris, llvmpipe (vulkan-radeon etc. are split packages of mesa)
-mesa              v3,v4,znver4      nocheck
-lib32-mesa        v3,v4,znver4      nocheck
+mesa              v3,v4,znver4,znver5      nocheck
+lib32-mesa        v3,v4,znver4,znver5      nocheck
 
 # desktop: every frame goes through Qt Quick and KWin
-qt6-base          v3,v4,znver4      nocheck
-qt6-declarative   v3,v4,znver4      nocheck
-kwin              v3,v4,znver4      nocheck
+qt6-base          v3,v4,znver4,znver5      nocheck
+qt6-declarative   v3,v4,znver4,znver5      nocheck
+kwin              v3,v4,znver4,znver5      nocheck
 
 # audio / video
-pipewire          v3,v4,znver4      nocheck
-ffmpeg            v3,v4,znver4      nocheck
+pipewire          v3,v4,znver4,znver5      nocheck
+ffmpeg            v3,v4,znver4,znver5      nocheck
 
 # game libraries and tools
-sdl2-compat       v3,v4,znver4
-sdl3              v3,v4,znver4
-gamemode          v3,v4,znver4
-mangohud          v3,v4,znver4
+sdl2-compat       v3,v4,znver4,znver5
+sdl3              v3,v4,znver4,znver5
+gamemode          v3,v4,znver4,znver5
+mangohud          v3,v4,znver4,znver5
 
 # start-up time of the DelayOS apps (PySide6). Arch's PKGBUILD already does PGO + LTO; its test
 # suite takes longer than the build.
-python            v3,v4,znver4      nocheck
+python            v3,v4,znver4,znver5      nocheck
+
+# ---- round 15 (docs/reports/round15-iso.md): the rest of the hot path ----
+# Display stack: every frame and every input event passes through these
+libdrm            v3,v4,znver4,znver5
+wayland           v3,v4,znver4,znver5
+libinput          v3,v4,znver4,znver5   nocheck
+libxkbcommon      v3,v4,znver4,znver5
+pixman            v3,v4,znver4,znver5
+libglvnd          v3,v4,znver4,znver5
+vulkan-icd-loader v3,v4,znver4,znver5
+libepoxy          v3,v4,znver4,znver5
+xorg-xwayland     v3,v4,znver4,znver5   nocheck
+qt6-wayland       v3,v4,znver4,znver5   nocheck
+qt6-svg           v3,v4,znver4,znver5   nocheck
+kdecoration       v3,v4,znver4,znver5   nocheck
+libplasma         v3,v4,znver4,znver5   nocheck
+plasma-workspace  v3,v4,znver4,znver5   nocheck
+kirigami          v3,v4,znver4,znver5   nocheck
+
+# Text rendering: every glyph of every window
+freetype2         v3,v4,znver4,znver5
+harfbuzz          v3,v4,znver4,znver5   nocheck
+fontconfig        v3,v4,znver4,znver5   nocheck
+cairo             v3,v4,znver4,znver5   nocheck
+
+# Images and video decoding (thumbnails, browsers, cutscenes, streams)
+libjpeg-turbo     v3,v4,znver4,znver5
+libpng            v3,v4,znver4,znver5
+libwebp           v3,v4,znver4,znver5
+dav1d             v3,v4,znver4,znver5
+libvpx            v3,v4,znver4,znver5   nocheck
+opus              v3,v4,znver4,znver5
+
+# Audio path below PipeWire
+alsa-lib          v3,v4,znver4,znver5
+wireplumber       v3,v4,znver4,znver5   nocheck
+speexdsp          v3,v4,znver4,znver5
+libsamplerate     v3,v4,znver4,znver5
+
+# Game libraries
+openal            v3,v4,znver4,znver5
+vkd3d             v3,v4,znver4,znver5   nocheck
+gamescope         v3,v4,znver4,znver5   nocheck
+lib32-sdl3        v3,v4,znver4,znver5
+lib32-libdrm      v3,v4,znver4,znver5
+lib32-vulkan-icd-loader v3,v4,znver4,znver5
+
+# Core libraries everything links against (not glibc/gcc/systemd: too risky for a level rebuild)
+xz                v3,v4,znver4,znver5   nocheck
+zlib              v3,v4,znver4,znver5
+brotli            v3,v4,znver4,znver5
+libarchive        v3,v4,znver4,znver5   nocheck
+sqlite            v3,v4,znver4,znver5   nocheck
+pcre2             v3,v4,znver4,znver5   nocheck
+glib2             v3,v4,znver4,znver5   nocheck
+libffi            v3,v4,znver4,znver5

@@ -13,7 +13,7 @@ Item {
 
     property var pins: backend.pinned()
     Connections { target: backend; function onPinnedChanged() { sb.pins = backend.pinned() } }
-    readonly property var drv: backend.drive()
+    readonly property var drv: (backend.viewRev, backend.drive())
 
     DropArea {       // empty sidebar space: drop a folder to pin it (the items above it take drops for themselves)
         id: drop

@@ -7,6 +7,7 @@
 #   v3        [delayos-v3]       repo-delayos-v3        x86_64_v3      -march=x86-64-v3
 #   v4        [delayos-v4]       repo-delayos-v4        x86_64_v4      -march=x86-64-v4
 #   znver4    [delayos-znver4]   repo-delayos-znver4    x86_64_v4      -march=znver4
+#   znver5    [delayos-znver5]   repo-delayos-znver5    x86_64_v4      -march=znver5   (Zen 5: Ryzen 9000, 9800X3D/9950X3D; round 15)
 #
 # Local state (build VM), all below $DELAYOS_REPO_STATE (default /var/lib/delayos-repo):
 #   pool/<repo>/     the packages of one repository + its database (what repo-publish.sh uploads)
@@ -19,7 +20,7 @@ export LC_ALL=C LANG=C
 
 GH_OWNER="${DELAYOS_GH_OWNER:-robiox-ui}"
 GH_REPO="${DELAYOS_GH_REPO:-delayos}"
-LEVELS=(generic v3 v4 znver4)
+LEVELS=(generic v3 v4 znver4 znver5)
 STATE="${DELAYOS_REPO_STATE:-/var/lib/delayos-repo}"
 POOL="${DELAYOS_REPO_POOL:-$STATE/pool}"
 BUILDER="${DELAYOS_BUILDER:-delaybuilder}"
@@ -34,17 +35,17 @@ valid_level() { local l; for l in "${LEVELS[@]}"; do [[ $l == "$1" ]] && return 
 repo_name()   { [[ $1 == generic ]] && echo delayos || echo "delayos-$1"; }
 release_tag() { echo "repo-$(repo_name "$1")"; }
 pool_dir()    { echo "$POOL/$(repo_name "$1")"; }
-level_arch()  { case "$1" in v3) echo x86_64_v3 ;; v4|znver4) echo x86_64_v4 ;; *) echo x86_64 ;; esac; }
-level_march() { case "$1" in v3) echo x86-64-v3 ;; v4) echo x86-64-v4 ;; znver4) echo znver4 ;; *) echo x86-64 ;; esac; }
+level_arch()  { case "$1" in v3) echo x86_64_v3 ;; v4|znver4|znver5) echo x86_64_v4 ;; *) echo x86_64 ;; esac; }
+level_march() { case "$1" in v3) echo x86-64-v3 ;; v4) echo x86-64-v4 ;; znver4) echo znver4 ;; znver5) echo znver5 ;; *) echo x86-64 ;; esac; }
 # kernel/linux-delayos/PKGBUILD: _processor_opt and the package suffix of each level
-level_kopt()  { case "$1" in v3) echo generic_v3 ;; v4) echo generic_v4 ;; znver4) echo zen4 ;; *) echo generic_v1 ;; esac; }
+level_kopt()  { case "$1" in v3) echo generic_v3 ;; v4) echo generic_v4 ;; znver4) echo zen4 ;; znver5) echo zen5 ;; *) echo generic_v1 ;; esac; }
 level_ksuffix() { [[ $1 == generic ]] && echo delayos || echo "delayos-$1"; }
 
 # "a,b" or "all" -> one level per line
 expand_levels() {
   local l
   if [[ $1 == all ]]; then printf '%s\n' "${LEVELS[@]}"; return; fi
-  for l in ${1//,/ }; do valid_level "$l" || die "unknown level '$l' (generic, v3, v4, znver4, all)"; echo "$l"; done
+  for l in ${1//,/ }; do valid_level "$l" || die "unknown level '$l' (generic, v3, v4, znver4, znver5, all)"; echo "$l"; done
 }
 
 # can this machine run code of that level? (needed for check() and for anything a build executes)
@@ -55,6 +56,10 @@ cpu_runs_level() {
     v4) /lib/ld-linux-x86-64.so.2 --help 2>/dev/null | grep -q 'x86-64-v4 (supported' ;;
     znver4) /lib/ld-linux-x86-64.so.2 --help 2>/dev/null | grep -q 'x86-64-v4 (supported' &&
             grep -qm1 'AuthenticAMD' /proc/cpuinfo && grep -qEm1 '^cpu family\s*: (25|26)$' /proc/cpuinfo ;;
+    # Zen 5 = family 26 (0x1A); znver5 adds AVX-VNNI, MOVDIRI/MOVDIR64B, AVX512-VP2INTERSECT, PREFETCHI
+    znver5) /lib/ld-linux-x86-64.so.2 --help 2>/dev/null | grep -q 'x86-64-v4 (supported' &&
+            grep -qm1 'AuthenticAMD' /proc/cpuinfo && grep -qEm1 '^cpu family\s*: 26$' /proc/cpuinfo &&
+            grep -qm1 -w avx_vnni /proc/cpuinfo ;;
   esac
 }
 
@@ -137,6 +142,7 @@ gen_makepkg_conf() { # $1 = level -> prints the path
     v3) extra=" -mpclmul"; go=v3 ;;
     v4) extra=" -mpclmul"; go=v4 ;;
     znver4) extra=" -mpclmul"; mtune="-mtune=znver4"; rustcpu=x86-64-v4; go=v4 ;;
+    znver5) extra=" -mpclmul"; mtune="-mtune=znver5"; rustcpu=znver5; go=v4 ;;
   esac
   {
     cat <<EOF
@@ -188,7 +194,7 @@ EOF
 gen_pacman_conf() { # $1 = level -> prints the path
   local level=$1 out archs="x86_64"
   out="$STATE/conf/pacman-$level.conf"; mkdir -p "$STATE/conf"
-  case "$level" in v3) archs="x86_64 x86_64_v3" ;; v4|znver4) archs="x86_64 x86_64_v3 x86_64_v4" ;; esac
+  case "$level" in v3) archs="x86_64 x86_64_v3" ;; v4|znver4|znver5) archs="x86_64 x86_64_v3 x86_64_v4" ;; esac
   {
     cat <<EOF
 [options]

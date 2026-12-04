@@ -102,6 +102,24 @@ def _bump_trash_dirsizes():
         pass
 
 
+def trash_item(tname):
+    """One trashed item ({"tname", "path", "orig", "date"}) or None: what trash_items() lists for it."""
+    p = os.path.join(TRASH_FILES, tname)
+    if not os.path.lexists(p):
+        return None
+    orig, date = "", ""
+    try:
+        with open(os.path.join(TRASH_INFO, tname + ".trashinfo"), encoding="utf-8", errors="replace") as f:
+            for line in f:
+                if line.startswith("Path="):
+                    orig = urllib.parse.unquote(line[5:].strip())
+                elif line.startswith("DeletionDate="):
+                    date = line[13:].strip()
+    except OSError:
+        return None
+    return {"tname": tname, "path": p, "orig": orig, "date": date}
+
+
 def trash_items():
     out = []
     if not os.path.isdir(TRASH_INFO):
@@ -109,21 +127,9 @@ def trash_items():
     for fn in os.listdir(TRASH_INFO):
         if not fn.endswith(".trashinfo"):
             continue
-        tname = fn[:-10]
-        p = os.path.join(TRASH_FILES, tname)
-        if not os.path.lexists(p):
-            continue
-        orig, date = "", ""
-        try:
-            with open(os.path.join(TRASH_INFO, fn), encoding="utf-8", errors="replace") as f:
-                for line in f:
-                    if line.startswith("Path="):
-                        orig = urllib.parse.unquote(line[5:].strip())
-                    elif line.startswith("DeletionDate="):
-                        date = line[13:].strip()
-        except OSError:
-            continue
-        out.append({"tname": tname, "path": p, "orig": orig, "date": date})
+        t = trash_item(fn[:-10])
+        if t is not None:
+            out.append(t)
     return out
 
 

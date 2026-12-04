@@ -257,8 +257,10 @@ fi
 mkdir -p /var/lib/delay && echo "installed with it" > /var/lib/delay/boot-tune.migrated
 
 # Services
+# (delay-eac-facts: started by its timer a minute after boot, timers.target.d; not at boot any more)
 systemctl enable sddm NetworkManager bluetooth fstrim.timer irqbalance \
-  ananicy-cpp power-profiles-daemon systemd-oomd delay-firstboot delay-eac-facts scx_loader rtkit-daemon 2>/dev/null || true
+  ananicy-cpp power-profiles-daemon systemd-oomd delay-firstboot scx_loader rtkit-daemon 2>/dev/null || true
+rm -f /etc/systemd/system/multi-user.target.wants/delay-eac-facts.service
 systemctl enable thermald 2>/dev/null || true
 systemctl disable earlyoom 2>/dev/null || true   # systemd-oomd is used instead
 rm -f /var/lib/delay/firstboot.done

@@ -90,10 +90,15 @@ class DesktopDB:
         return self.by_exec.get((name or "").lower())
 
     def for_mime(self, mime):
-        out = []
-        for e in self.entries.values():
-            if e.get("NoDisplay", "false") == "true":
-                continue
-            if mime in e.get("MimeType", "").split(";"):
-                out.append(e)
-        return out
+        # MIME type -> entries, made at the first call (파일 탐색기 asks at every right-click; it used to walk
+        # and split every entry each time). Same entries in the same order as the walk.
+        by = self.__dict__.get("_by_mime")
+        if by is None:
+            by = {}
+            for e in self.entries.values():
+                if e.get("NoDisplay", "false") == "true":
+                    continue
+                for m in set(e.get("MimeType", "").split(";")):
+                    by.setdefault(m, []).append(e)
+            self._by_mime = by
+        return list(by.get(mime, ()))

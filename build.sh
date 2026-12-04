@@ -303,7 +303,8 @@ fi
 # The same check for a delayos-sb-general signed earlier on this machine (keys removed afterwards)
 if (( ! SBG_BUILT )) && [[ ${DELAYOS_SBG_FROM_REPO:-auto} != 0 ]]; then
   KPKG=$(ls "$KDIR"/linux-delayos-[0-9]*.pkg.tar.zst | head -n1)
-  f=$(ls -t "/home/$BUILDER/delayos-sb-general"/delayos-sb-general-*.pkg.tar.zst 2>/dev/null | head -n1)
+  # || true: on a machine that never built it, ls fails (2) and set -e + pipefail ended the build silently here
+  f=$(ls -t "/home/$BUILDER/delayos-sb-general"/delayos-sb-general-*.pkg.tar.zst 2>/dev/null | head -n1 || true)
   if [[ -n $f ]]; then
     want=$(bsdtar -xOf "$f" usr/share/delayos/secureboot/general/vmlinuz-linux-delayos.sha256 | awk '{print $1; exit}')
     have=$(bsdtar -xOf "$KPKG" 'usr/lib/modules/*/vmlinuz' | sha256sum | cut -d' ' -f1)
@@ -441,14 +442,14 @@ if [[ ${DELAYOS_RECOVERY:-1} == 1 ]]; then
     # The recovery partition boots under Secure Boot only with the signed copy of THIS build's
     # kernel image: delay-deploy takes vmlinuz-linux-delayos.signed when the SHA-256 of the
     # recovery kernel matches, else it installs the unsigned one ("잘못된 shim 로더 서명").
-    re_k=$(ls "$WORK/recovery/image/delayos-re/boot/x86_64"/vmlinuz-* 2>/dev/null | head -n1)
+    re_k=$(ls "$WORK/recovery/image/delayos-re/boot/x86_64"/vmlinuz-* 2>/dev/null | head -n1 || true)
     KPKG=$(ls "$KDIR"/linux-delayos-[0-9]*.pkg.tar.zst | head -n1)
     k_sum=$(bsdtar -xOf "$KPKG" 'usr/lib/modules/*/vmlinuz' | sha256sum | cut -d' ' -f1)
     if [[ -z $re_k || $(sha256sum "$re_k" | cut -d' ' -f1) != "$k_sum" ]]; then
       log "The recovery kernel is not the kernel of this build: rebuilding the recovery environment"
       RE_WORK="$WORK/recovery" RE_PACMAN_CONF="$WORK/recovery-pacman.conf" DELAYOS_RE_REBUILD=1 \
         bash "$HERE/recovery/build-recovery.sh" "$WORK/recovery/image" || die "the recovery environment failed to build"
-      re_k=$(ls "$WORK/recovery/image/delayos-re/boot/x86_64"/vmlinuz-* 2>/dev/null | head -n1)
+      re_k=$(ls "$WORK/recovery/image/delayos-re/boot/x86_64"/vmlinuz-* 2>/dev/null | head -n1 || true)
       [[ -n $re_k && $(sha256sum "$re_k" | cut -d' ' -f1) == "$k_sum" ]] \
         || die "the recovery environment does not carry $(basename "$KPKG") (it would not boot with Secure Boot)"
     fi
@@ -468,6 +469,15 @@ fi
 sed -i 's/\(HOOKS=([^)]*\bkms\b\)/\1 plymouth/' "$PROFILE/airootfs/etc/mkinitcpio.conf.d/archiso.conf"
 grep -q plymouth "$PROFILE/airootfs/etc/mkinitcpio.conf.d/archiso.conf" || \
   sed -i 's/\(HOOKS=(base udev\)/\1 plymouth/' "$PROFILE/airootfs/etc/mkinitcpio.conf.d/archiso.conf"
+# Round 15 (docs/reports/round15-iso.md): no kms hook and no PXE hooks in the LIVE initramfs (the installed
+# system has its own mkinitcpio configuration). kms copied every GPU driver (amdgpu, radeon, nouveau, i915,
+# xe) with all their firmware into both live initramfs images; the live session draws the splash on the
+# firmware framebuffer (plymouth.use-simpledrm) and udev loads the GPU driver from the image a moment later
+# anyway. The PXE hooks are for network boot, which this ISO does not offer (buildmodes=iso).
+sed -i -E -e '/^HOOKS=/ s/ kms\b//' -e '/^HOOKS=/ s/ archiso_pxe_[a-z]+//g' \
+  "$PROFILE/airootfs/etc/mkinitcpio.conf.d/archiso.conf"
+grep -E '^HOOKS=.*\barchiso\b.*\bblock\b' "$PROFILE/airootfs/etc/mkinitcpio.conf.d/archiso.conf" >/dev/null \
+  || die "live initramfs HOOKS lost archiso/block after the diet edit"
 # Live initramfs: zstd instead of xz (a little bigger, several times faster to unpack on old CPUs)
 sed -i -e 's/^COMPRESSION=.*/COMPRESSION="zstd"/' -e 's/^COMPRESSION_OPTIONS=.*/COMPRESSION_OPTIONS=(-19 -T0)/' \
   "$PROFILE/airootfs/etc/mkinitcpio.conf.d/archiso.conf"
@@ -490,6 +500,20 @@ git clone -q --depth 1 https://github.com/CachyOS/ananicy-rules.git "$WORK/anani
 mkdir -p "$PROFILE/airootfs/etc/ananicy.d"
 cp -r "$WORK/ananicy-rules/." "$PROFILE/airootfs/etc/ananicy.d/"
 rm -rf "$PROFILE/airootfs/etc/ananicy.d/.git" "$PROFILE/airootfs/etc/ananicy.d/.github"
+# Round 15: ananicy-cpp reads rule files in directory order, not sorted, so a name that is in the CachyOS
+# set AND in 00-delayos/*.rules (launchers.rules, services.rules) only got DelayOS's value by luck of the
+# order. The CachyOS copies of those names are taken out: the DelayOS rule is the only one left.
+# The names come from the source tree: the 00-delayos files ship in a content package and are no longer
+# in the profile overlay at this point.
+ours=$(cat "$HERE/profile/airootfs/etc/ananicy.d/00-delayos/"*.rules 2>/dev/null | sed -e 's/\r$//' | grep -o '"name"[[:space:]]*:[[:space:]]*"[^"]*"' | sed 's/.*"\([^"]*\)"$/\1/' | sort -u || true)
+if [[ -n $ours ]]; then
+  while IFS= read -r -d '' rf; do
+    [[ $rf == */00-delayos/* ]] && continue
+    awk -v names="$ours" 'BEGIN { n = split(names, a, "\n"); for (i = 1; i <= n; i++) skip[a[i]] = 1 }
+      { if (match($0, /"name"[[:space:]]*:[[:space:]]*"[^"]*"/)) { s = substr($0, RSTART, RLENGTH); sub(/.*"name"[[:space:]]*:[[:space:]]*"/, "", s); sub(/"$/, "", s); if (s in skip) next } print }' \
+      "$rf" > "$rf.tmp" && mv "$rf.tmp" "$rf"
+  done < <(find "$PROFILE/airootfs/etc/ananicy.d" -name '*.rules' -print0)
+fi
 for p in "${BUILT[@]}"; do
   in_medium "$p" || printf '%s\n' "$p" >> "$PROFILE/packages.x86_64"
 done
@@ -564,6 +588,13 @@ rm -rf "$W/getty@tty1.service.d" "$PROFILE/airootfs/etc/systemd/network" 2>/dev/
 # links to nothing in every image and every installed system
 rm -rf "$W/cloud-init.target.wants" 2>/dev/null || true
 rm -f "$W/multi-user.target.wants/"hv_{fcopy,kvp,vss}_daemon.service 2>/dev/null || true
+# Round 15 (docs/reports/round15-system.md), also no-ops when releng does not ship the link:
+#  - reflector: not installed (a dangling link in every installed system);
+#  - qemu-guest-agent / spice-vdagentd: see the VM guest tools below (their udev rules start them);
+#  - sshd: nothing on the live medium uses it (the test tools talk to VMware Tools), but its
+#    sshdgenkeys.service made new host keys (RSA 3072) at every live boot, next to the desktop
+#    starting; delay-postinstall removed the link from installed systems already.
+rm -f "$W/multi-user.target.wants/"{reflector,qemu-guest-agent,spice-vdagentd,sshd}.service 2>/dev/null || true
 mkdir -p "$W/multi-user.target.wants" "$W/bluetooth.target.wants" "$W/timers.target.wants"
 ln -sf /usr/lib/systemd/system/sddm.service            "$W/display-manager.service"
 for s in NetworkManager bluetooth power-profiles-daemon ananicy-cpp irqbalance; do
@@ -571,11 +602,14 @@ for s in NetworkManager bluetooth power-profiles-daemon ananicy-cpp irqbalance; 
 done
 ln -sf /etc/systemd/system/delay-firstboot.service "$W/multi-user.target.wants/delay-firstboot.service"
 ln -sf /usr/lib/systemd/system/fstrim.timer "$W/timers.target.wants/fstrim.timer"
-for s in NetworkManager-dispatcher rtkit-daemon scx_loader; do
+for s in rtkit-daemon scx_loader; do
   ln -sf "/usr/lib/systemd/system/$s.service" "$W/multi-user.target.wants/$s.service"
 done
+# NetworkManager-dispatcher is D-Bus activated (the alias below, what its [Install] section does):
+# NetworkManager starts it for the first event and it leaves again when idle. The multi-user.target
+# link only started it once more at every boot for nothing (round 15).
 ln -sf /usr/lib/systemd/system/NetworkManager-dispatcher.service "$W/dbus-org.freedesktop.nm-dispatcher.service"
-ln -sf /etc/systemd/system/delay-eac-facts.service "$W/multi-user.target.wants/delay-eac-facts.service"
+# delay-eac-facts runs from delay-eac-facts.timer a minute after boot (timers.target.d drop-in), round 15
 ln -sf /usr/lib/systemd/system/bluetooth.service "$W/dbus-org.bluez.service"
 # VM guest tools (each unit has its own ConditionVirtualization, so they idle on real hardware).
 # qemu-guest-agent and spice-vdagentd are NOT enabled here: they have no such condition and
@@ -774,7 +808,7 @@ rm -rf "$MEDIUM"
 # CA certificate (delayos-general-ca.cer) goes onto the medium, for MokManager's "Enroll key from disk".
 ISO_SB=0
 if (( SBG_BUILT )); then
-  SHIM_PKG=$(ls -t "$LOCALREPO"/shim-signed*.pkg.tar.zst 2>/dev/null | head -n1)
+  SHIM_PKG=$(ls -t "$LOCALREPO"/shim-signed*.pkg.tar.zst 2>/dev/null | head -n1 || true)
   SBG_PKG=$(ls -t "$LOCALREPO"/delayos-sb-general-*.pkg.tar.zst | head -n1)
   if [[ -f $SHIM_PKG ]]; then
     log "Making the ISO start with Secure Boot on (shim + DelayOS general key)"

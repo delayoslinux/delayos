@@ -9,12 +9,17 @@ import "../controls"
 SPage {
     id: pg
     property var st: ({ windows: {}, android: {}, mac: {}, linux: { boxes: [] } })
-    property var eac: ({ items: [], ready: false, playable: false, mock: true, state: "", summary: "", next_step: "", epic: "" })
+    property var eac: ({ items: [], ready: false, playable: false, mock: true, state: "", summary: "", next_step: "", epic: "", mode: "", modes: {} })
+    // anti-cheat mode shown and set up: "" = what delay-eac reports (running / installed mode)
+    readonly property var eacModes: ["cachyos", "delayos"]
+    readonly property var eacModeNames: ["CachyOS 서명 커널 (Epic 협력 배포판)", "DelayOS 키 (Epic 승인 대기)"]
+    property string eacMode: ""
+    readonly property bool eacCy: pg.eac.mode === "cachyos"
     property string job: ""
     property string jobLine: ""
     function load() {
         win.call("sb.appsupport.status", [], function(r) { if (r && !r.error) pg.st = r })
-        win.call("sb.appsupport.eac", [], function(r) { if (r && r.items) pg.eac = r })
+        win.call("sb.appsupport.eac", [pg.eacMode], function(r) { if (r && r.items) pg.eac = r })
     }
     function install(id, pkgs) { job = id; jobLine = "설치를 준비하는 중…"; sys.spawn("as-" + id, ["pkexec", sys.helper(), "install"].concat(pkgs)) }
     function refresh() { load(); winSwitch.load() }
@@ -73,7 +78,24 @@ SPage {
                 : pg.eac.ready ? "준비됨 · 안티치트가 필요한 게임을 실행할 수 있습니다"
                 : "안티치트를 쓰는 게임은 아래 요구 사항 8개가 모두 충족되어야 합니다" + (pg.eac.mock ? " (delay-eac 없음: 추정값)" : "")
         expanded: !pg.eac.playable
+        RowLayout {
+            Layout.fillWidth: true; Layout.leftMargin: 48; spacing: 10
+            visible: !pg.eac.mock
+            SText { text: "방식"; font.pixelSize: 13 }
+            SDropdown {
+                implicitWidth: 300
+                model: pg.eacModeNames.map(function(n, i) {
+                    var m = (pg.eac.modes || {})[pg.eacModes[i]] || {}
+                    return n + (m.running ? " · 실행 중" : m.installed ? " · 설치됨" : "")
+                })
+                currentIndex: Math.max(0, pg.eacModes.indexOf(pg.eac.mode))
+                enabled: pg.job === ""
+                onActivated: (i) => { pg.eacMode = pg.eacModes[i]; pg.eac = Object.assign({}, pg.eac, { mode: pg.eacMode }); pg.load() }
+            }
+            Item { Layout.fillWidth: true }
+        }
         SText { visible: (pg.eac.next_step || pg.eac.epic || "") !== ""; text: pg.eac.next_step || pg.eac.epic || ""; Layout.fillWidth: true; Layout.leftMargin: 48; wrapMode: Text.Wrap; font.pixelSize: 13 }
+        SText { visible: pg.eacCy && pg.eac.next_step !== "" && pg.eac.epic !== ""; text: pg.eac.epic; role: "sub"; Layout.fillWidth: true; Layout.leftMargin: 48; wrapMode: Text.Wrap }
         Grid {
             Layout.fillWidth: true
             Layout.leftMargin: 48
@@ -111,18 +133,23 @@ SPage {
                 role: "sub"; Layout.fillWidth: true; wrapMode: Text.Wrap
                 text: pg.eac.state === "mok_pending" ? "다시 시작하면 파란 화면(MokManager)에서 'Enroll MOK'를 고르고 설정 때 정한 암호를 입력하세요."
                     : pg.eac.state === "firmware_required" ? "BIOS에서 보안 부팅, TPM, IOMMU를 켜야 합니다."
-                    : pg.eac.state === "reboot_required" ? "모든 준비가 끝났습니다. 안티치트 모드로 다시 시작하세요."
+                    : pg.eac.state === "keys_required" ? "BIOS에서 보안 부팅 키를 지워 설정 모드(Setup Mode)로 바꾸고(보안 부팅은 끈 채로) 돌아와서 '키 등록'을 누르세요. Microsoft 키는 함께 다시 등록됩니다."
+                    : pg.eac.state === "keys_ready" ? "펌웨어가 설정 모드입니다. 내 키, Microsoft 키, CachyOS EAC CA를 등록한 뒤 BIOS에서 보안 부팅을 켜세요."
+                    : pg.eac.state === "reboot_required" ? (pg.eacCy ? "모든 준비가 끝났습니다. 다음 한 번만 CachyOS EAC 커널로 다시 시작합니다." : "모든 준비가 끝났습니다. 안티치트 모드로 다시 시작하세요.")
+                    : pg.eacCy ? "설정하면 CachyOS가 서명한 커널과 부트로더를 수정 없이 설치하고 보안 부팅 키 등록을 안내합니다."
                     : "설정하면 안티치트 커널과 보안 부팅 키를 설치한 뒤 다시 시작합니다."
             }
             SButton {
                 kind: "accent"; implicitHeight: 32; busy: pg.job === "eac"; enabled: pg.job === ""
-                text: pg.eac.state === "mok_pending" ? "다시 시작" : pg.eac.state === "firmware_required" ? "BIOS 설정 열기"
-                    : pg.eac.state === "reboot_required" ? "안티치트 모드로 다시 시작" : "안티치트 모드 설정"
+                text: pg.eac.state === "mok_pending" ? "다시 시작" : pg.eac.state === "firmware_required" || pg.eac.state === "keys_required" ? "BIOS 설정 열기"
+                    : pg.eac.state === "keys_ready" ? "키 등록"
+                    : pg.eac.state === "reboot_required" ? (pg.eacCy ? "CachyOS EAC로 다시 시작" : "안티치트 모드로 다시 시작") : "안티치트 모드 설정"
                 onClicked: {
+                    var cy = pg.eacCy ? ["--cachyos"] : []
                     if (pg.eac.state === "mok_pending") sys.detach(["systemctl", "reboot"])
-                    else if (pg.eac.state === "firmware_required") sys.detach(["systemctl", "reboot", "--firmware-setup"])
-                    else if (pg.eac.state === "reboot_required") sys.detach(["pkexec", "delay-eac", "boot"])
-                    else { pg.job = "eac"; pg.jobLine = ""; sys.spawn("as-eac", ["konsole", "--hide-menubar", "-e", "pkexec", "/usr/local/bin/delay-eac", "setup"]) }
+                    else if (pg.eac.state === "firmware_required" || pg.eac.state === "keys_required") sys.detach(["systemctl", "reboot", "--firmware-setup"])
+                    else if (pg.eac.state === "reboot_required") sys.detach(["pkexec", "delay-eac", "boot"].concat(cy))
+                    else { pg.job = "eac"; pg.jobLine = ""; sys.spawn("as-eac", ["konsole", "--hide-menubar", "-e", "pkexec", "/usr/local/bin/delay-eac", "setup"].concat(cy)) }
                 }
             }
         }

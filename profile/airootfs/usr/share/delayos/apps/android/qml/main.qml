@@ -33,7 +33,10 @@ Window {
                 win.loading = false
                 if (!Array.isArray(a)) return
                 win.appsIn = win.apps.length === 0      // the first list rises in; a reload (same apps, built again) does not move
-                win.apps = a
+                // after every launch / stop / keep-running switch: an unchanged list keeps its tiles (a new
+                // array destroyed and built every tile with its icon and menu again)
+                if (JSON.stringify(a) !== JSON.stringify(win.apps))
+                    win.apps = a
                 win.appsIn = false
             })
             else win.loading = false

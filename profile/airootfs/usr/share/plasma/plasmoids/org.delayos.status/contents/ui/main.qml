@@ -95,7 +95,18 @@ PlasmoidItem {
         }
         winApps = n
     }
-    Connections { target: tasks; function onCountChanged() { root.recountWin() } }
+    Connections {
+        target: tasks
+        function onCountChanged() { root.recountWin() }
+        // a window's app id can arrive after the row (Wayland sets app_id after the surface is mapped): the
+        // count stayed short until the next window opened or closed. Titles change all the time; only an app
+        // id / launcher change walks the list again (as GamingPill does).
+        function onDataChanged(topLeft, bottomRight, roles) {
+            if (!roles || roles.length === 0 || roles.indexOf(TaskManager.AbstractTasksModel.AppId) >= 0
+                    || roles.indexOf(TaskManager.AbstractTasksModel.LauncherUrlWithoutIcon) >= 0)
+                root.recountWin()
+        }
+    }
     Component.onCompleted: { recountWin(); lookTimer.start() }
 
     Activator { id: act; containment: Plasmoid.containment }

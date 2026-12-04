@@ -323,6 +323,8 @@ def serve():
     # syskit's bridge (its first sys.call is made from Component.onCompleted; concurrent.futures alone is
     # 5 to 10 ms of imports), subprocess and the helpers the backends use. Pure Python, no threads started.
     import concurrent.futures.thread, subprocess, re, glob, shutil  # noqa: F401,E401
+    # module level of 파일 탐색기 (main.py, fileops.py) and 설정's sb modules: datetime, pwd, urllib.parse
+    import datetime, pwd, urllib.parse  # noqa: F401,E401
     # the point of this process: what every DelayOS app imports before its window
     from PySide6 import QtCore, QtGui, QtQml, QtQuick  # noqa: F401
     _retitle([sys.executable, os.path.abspath(__file__), "--serve"], "delay-prefork")     # ps without the padding

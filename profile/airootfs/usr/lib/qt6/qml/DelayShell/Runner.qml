@@ -11,9 +11,15 @@ P5Support.DataSource {
         disconnectSource(source)
         finished(source, data["exit code"] || 0, data["stdout"] || "")
     }
+    // short commands whose output or end is wanted (nmcli, delay-perfmode, qdbus6 ...)
     function exec(cmd) {
-        // detach so that long-running apps do not keep the source busy
         connectSource(cmd)
+    }
+    // windows (kcmshell6, a terminal): detached, so the source ends at once. A source that stays
+    // connected while the window is open makes the engine drop the same command again (second click
+    // did nothing until the first window was closed), and the program stayed a child of plasmashell.
+    function launch(cmd) {
+        connectSource("setsid -f " + cmd + " >/dev/null 2>&1")
     }
     // shell-quote one argument
     function q(s) {

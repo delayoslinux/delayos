@@ -63,16 +63,30 @@ PlasmoidItem {
         // fetched on every show: after an app install the RootModel replaces its child model and a kept one is empty
         if (!apps)
             rootModel.refresh()
+        const prev = apps
         apps = rootModel.modelForRow(0)
         if (!apps) return
-        let list = []
+        // Same model object with the same names in the same rows: keep the array, so the grid keeps its
+        // delegates (a new array reset the GridView and built every 60 px icon again on each open). An install
+        // or removal gives a new child model or other names, and then the list is built as before.
+        if (apps === prev && apps.count === _names.length) {
+            let same = true
+            for (let i = 0; i < apps.count && same; i++)
+                same = String(apps.data(apps.index(i, 0), Qt.DisplayRole) || "") === _names[i]
+            if (same) return
+        }
+        let list = [], names = []
         for (let i = 0; i < apps.count; i++) {
             const idx = apps.index(i, 0)
-            list.push({ name: String(apps.data(idx, Qt.DisplayRole) || ""), icon: apps.data(idx, Qt.DecorationRole), row: i })
+            const name = String(apps.data(idx, Qt.DisplayRole) || "")
+            names.push(name)
+            list.push({ name: name, icon: apps.data(idx, Qt.DecorationRole), row: i })
         }
         list.sort((a, b) => a.name.localeCompare(b.name, "ko"))
+        _names = names
         all = list
     }
+    property var _names: []          // display names by source row at the last rebuild
     readonly property var shown: {
         const q = search.displayText.trim().toLowerCase()      // with the composing Hangul syllable
         return q ? all.filter(a => a.name.toLowerCase().indexOf(q) >= 0) : all

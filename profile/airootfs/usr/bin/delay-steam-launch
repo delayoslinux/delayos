@@ -27,8 +27,10 @@ import re
 import sys
 
 HOME = os.path.expanduser("~")
-STEAM_DIRS = [os.path.join(HOME, ".local/share/Steam"), os.path.join(HOME, ".steam/steam"),
-              os.path.join(HOME, ".var/app/com.valvesoftware.Steam/data/Steam")]
+# Native Steam only. The Flatpak Steam (~/.var/app/com.valvesoftware.Steam) was in this list too, but its games run
+# inside the Flatpak sandbox, where /usr/bin/delay-game (and GameMode's host helpers) do not exist: with the switch on,
+# "delay-game %command%" made every game of a Flatpak-only Steam fail to start ("delay-game: not found").
+STEAM_DIRS = [os.path.join(HOME, ".local/share/Steam"), os.path.join(HOME, ".steam/steam")]
 STATE_DIR = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.join(HOME, ".local/state"), "delayos")
 STATE = os.path.join(STATE_DIR, "steam-launch.json")
 MARK = os.path.join(STATE_DIR, "steam-launch.on")       # the login hook only tests this file (no Python start)
@@ -245,6 +247,13 @@ def apply(quiet=False):
         return 0
     games = installed_games(root)
     st = load_state()
+    # launch options an earlier version wrote into a Flatpak Steam (see STEAM_DIRS): taken out again
+    for cfg in [c for c in st["set"] if "/.var/app/com.valvesoftware.Steam/" in c]:
+        try:
+            if unset(cfg, st["set"][cfg]):
+                del st["set"][cfg]
+        except (OSError, ValueError):
+            pass
     added = 0
     for cfg in configs(root):
         try:
@@ -274,6 +283,22 @@ def apply(quiet=False):
     return 0
 
 
+def unset(cfg, ids):
+    """Empty the launch options this tool wrote into one localconfig.vdf (only where they still say exactly OPT).
+    True when the file is done (changed or nothing left to change); OSError/ValueError from reading or writing."""
+    tree = parse(read(cfg))
+    apps = apps_node(tree, False)
+    changed = False
+    for aid in ids:
+        node = child(apps, aid) if apps is not None else None
+        if node is not None and get(node, "LaunchOptions") == OPT:
+            put(node, "LaunchOptions", "")
+            changed = True
+    if changed:
+        write(cfg, tree)
+    return True
+
+
 def revert():
     root = steam_root()
     st = load_state()
@@ -285,20 +310,11 @@ def revert():
     left = {}
     for cfg, ids in st["set"].items():
         try:
-            tree = parse(read(cfg))
-        except (OSError, ValueError):
+            unset(cfg, ids)
+        except ValueError:
             continue
-        apps = apps_node(tree, False)
-        changed = False
-        for aid in ids:
-            node = child(apps, aid) if apps is not None else None
-            if node is not None and get(node, "LaunchOptions") == OPT:
-                put(node, "LaunchOptions", "")
-                changed = True
-        if changed:
-            try:
-                write(cfg, tree)
-            except OSError:
+        except OSError:
+            if os.path.exists(cfg):
                 left[cfg] = ids
     st["set"] = left
     save_state(st)

@@ -12,6 +12,12 @@ Canvas {
     onValuesChanged: requestPaint()
     onWidthChanged: requestPaint()
     onHeightChanged: requestPaint()
+    // the colours are painted in: an accent or dark/light change kept the old ones until the next sample
+    // (for good while 업데이트 속도 is 일시 중지)
+    onLineColorChanged: requestPaint()
+    onMaxValueChanged: requestPaint()
+    onGridChanged: requestPaint()
+    Connections { target: Theme; enabled: g.grid; function onDarkChanged() { g.requestPaint() } }
     onPaint: {
         const ctx = getContext("2d")
         ctx.reset()

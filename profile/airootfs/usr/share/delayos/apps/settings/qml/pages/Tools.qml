@@ -57,7 +57,11 @@ SPage {
         else spawn("opt-" + id, helper(["tools-service", units[id], on ? "on" : "off"]))
     }
     function setDns(i) { if (job !== "" || dnsIds[i] === (st.dns || "auto")) return; spawn("dns", helper(["tools-dns", dnsIds[i]])) }
+    property var _outBuf: null        // log text not yet shown (see onProcLine)
+    function flushOut() { outFlush.stop(); if (_outBuf !== null) { outText = _outBuf; _outBuf = null } }
+    Timer { id: outFlush; interval: 50; onTriggered: pg.flushOut() }
     function repair(r) {
+        outFlush.stop(); _outBuf = null
         outFor = r.id; outTitle = r.title; outText = ""; outCode = -1
         spawn("rep-" + r.id, helper(r.id === "orphans" ? ["tools-orphans"].concat(orphList ? orphList.map(function(o) { return o.name }) : []) : r.cmd))
     }
@@ -75,13 +79,19 @@ SPage {
             if (id.indexOf("tools-") !== 0) return
             pg.jobLine = l
             if (id.indexOf("tools-rep-") === 0) {
-                var t = pg.outText + (pg.outText ? "\n" : "") + l
+                // the text is built per line as before, but handed to the card at most every 50 ms: each
+                // assignment laid the whole log (up to 20 000 characters) out again and restarted the scroll,
+                // per line of pacman output
+                var cur = pg._outBuf !== null ? pg._outBuf : pg.outText
+                var t = cur + (cur ? "\n" : "") + l
                 if (t.length > 20000) t = t.substr(t.length - 16000)
-                pg.outText = t
+                pg._outBuf = t
+                if (!outFlush.running) outFlush.start()
             }
         }
         function onProcDone(id, code) {
             if (id.indexOf("tools-") !== 0) return
+            pg.flushOut()
             var j = pg.job; pg.job = ""
             var cancelled = code === 126 || code === 127            // pkexec: authentication cancelled
             if (j === "opt-psd-install" && code === 0) { pg.load(); pg.spawn("opt-psd", ["systemctl", "--user", "enable", "--now", "psd.service"]); return }

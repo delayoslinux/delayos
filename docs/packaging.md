@@ -107,7 +107,7 @@ sudo pacman -Sy --overwrite '*' delayos-desktop
 
 이름이 다르므로 `linux-delayos`(모든 x86-64용)는 항상 설치된 채로 GRUB의 대체 항목으로 남습니다. 수준별 커널은 `delay-cpu-opt kernel install`로 고릅니다. 커널을 CPU 수준에 맞춰 얻는 프레임 차이는 보통 1% 안팎이므로 v4와 znver4 커널은 빌드 시간이 남을 때만 만들어도 됩니다.
 
-**소스와 패치 (7.3.6-3부터):** DelayOS 커널은 kernel.org의 공식 안정판(`linux-7.3.6.tar.xz`)을 받아 kernel.org PGP 서명(`.tar.sign`, Linus Torvalds·Greg Kroah-Hartman 키, `kernel/pgp-keys/`)으로 확인한 뒤 아래 패치만 얹습니다. 7.3.6-1까지는 CachyOS가 패치를 미리 적용한 소스 묶음을 썼습니다. 빌드 옵션과 PKGBUILD 구조는 원래 CachyOS의 `linux-cachyos` PKGBUILD에서 가져왔습니다(GPL-2.0, PKGBUILD 머리말에 출처 표기). 패치는 모두 원 저작자의 머리말(저작자·서명)을 그대로 둡니다.
+**소스와 패치 (7.3.6-3부터):** DelayOS 커널은 kernel.org의 공식 안정판(`linux-7.3.7.tar.xz`)을 받아 kernel.org PGP 서명(`.tar.sign`, Linus Torvalds·Greg Kroah-Hartman 키, `kernel/pgp-keys/`)으로 확인한 뒤 아래 패치만 얹습니다. 7.3.6-1까지는 CachyOS가 패치를 미리 적용한 소스 묶음을 썼습니다. 빌드 옵션과 PKGBUILD 구조는 원래 CachyOS의 `linux-cachyos` PKGBUILD에서 가져왔습니다(GPL-2.0, PKGBUILD 머리말에 출처 표기). 패치는 모두 원 저작자의 머리말(저작자·서명)을 그대로 둡니다. 7.3.7-1(라운드 15)에서 `0007`(Rust `-Cprofile-sample-use`)은 본선에 들어가 빠졌고, `0003`(BBRv3)은 `tcp_disconnect()`의 문맥 한 줄만 7.3.7에 맞췄습니다(docs/reports/round15-kernel.md).
 
 | 패치 | 출처(고정) | 하는 일 |
 |---|---|---|
@@ -268,7 +268,7 @@ sudo DELAYOS_REPO_KEY=... GITHUB_TOKEN=... tools/repo-update.sh --publish
 ## 클라이언트 쪽 (`delay-cpu-opt`)
 
 - `delay-cpu-opt repo-setup`: `[delayos]` 블록을 넣고 키를 확인합니다. 설치할 때 한 번 실행됩니다.
-- `delay-cpu-opt enable`: 기본 소스가 `delayos`입니다. CPU가 지원하는 수준의 저장소가 게시되어 있는지 확인하고(znver4 → v4 → v3 순으로 내려가며 찾음) 수준 블록을 넣은 뒤 `pacman -Syu`를 실행합니다. 게시된 수준이 없으면 아무것도 바꾸지 않고 종료 코드 3으로 끝납니다.
+- `delay-cpu-opt enable`: 기본 소스가 `delayos`입니다. CPU가 지원하는 수준의 저장소가 게시되어 있는지 확인하고(Zen 5는 znver5 → znver4 → v4 → v3, 그 밖에는 znver4 → v4 → v3 순으로 내려가며 찾음) 수준 블록을 넣은 뒤 `pacman -Syu`를 실행합니다. 게시된 수준이 없으면 아무것도 바꾸지 않고 종료 코드 3으로 끝납니다.
 - `delay-cpu-opt enable --source cachyos`: 이전 동작(CachyOS 저장소)입니다. 설치 프로그램에서는 커널 옵션 `delayos.cpuopt.source=cachyos`로 고릅니다. 두 소스를 동시에 켤 수는 없습니다(`disable` 뒤에 바꿉니다).
 - `delay-cpu-opt disable`: 수준 블록을 지우고 아키텍처가 `x86_64_v3/v4`인 패키지를 Arch 빌드로 되돌립니다. `[delayos]`는 그대로 둡니다.
 

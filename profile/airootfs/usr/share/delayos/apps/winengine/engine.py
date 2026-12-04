@@ -14,6 +14,7 @@ import os
 import re
 import sys
 import tempfile
+import threading
 
 from PySide6.QtCore import QObject, Slot, Signal, Property, QProcess, QTimer, ClassInfo
 from PySide6.QtDBus import QDBusConnection, QDBusInterface
@@ -63,6 +64,12 @@ def product_name(path):
                         return s
     except Exception:
         pass
+    return _tidy(path)
+
+
+def _tidy(path):
+    """The file name without setup / version / architecture words (when the .exe names no product)."""
+    base = os.path.splitext(os.path.basename(path))[0]
     base = re.sub(r"[-_.]?(setup|install(er)?|x64|x86|win(64|32)?|v?\d+(\.\d+)+)$", "", base, flags=re.I) or base
     return base.replace("_", " ").replace("-", " ").strip() or base
 
@@ -92,12 +99,20 @@ def _children(pid):
 class Engine(QObject):
     stateChanged = Signal()
     closeRequested = Signal()
+    nameChanged = Signal()
 
     def __init__(self, path, mac=False):
         super().__init__()
         self._path = os.path.abspath(path)
         self._mac = mac
-        self._name = product_name(self._path) if not mac else os.path.basename(self._path)
+        if mac:
+            self._name = os.path.basename(self._path)
+        else:
+            # The name is read from the .exe (up to its last 4 MB) in a thread while the QML loads: it was read
+            # here, before the window and before delay-open was started (tens of ms from a cold disk). The
+            # dialog shows it from 0.8 s on; until the thread is done (well before) it has the tidied file name.
+            self._name = _tidy(self._path)
+            threading.Thread(target=self._read_name, daemon=True).start()
         self._state = "starting"     # starting | waiting | error | done
         self._message = ""
         self._slow = False
@@ -106,9 +121,18 @@ class Engine(QObject):
         self._svc = "org.delayos.WinEngine.p%d" % os.getpid()
 
     # ---- properties for QML -------------------------------------------------------------
+    def _read_name(self):
+        n = product_name(self._path)
+        if n != self._name:
+            self._name = n
+            try:
+                self.nameChanged.emit()         # queued to the GUI thread (the bindings live there)
+            except RuntimeError:
+                pass
+
     def _get_name(self):
         return self._name
-    name = Property(str, _get_name, constant=True)
+    name = Property(str, _get_name, notify=nameChanged)
 
     def _get_file(self):
         return os.path.basename(self._path)

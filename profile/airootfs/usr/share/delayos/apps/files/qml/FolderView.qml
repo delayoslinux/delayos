@@ -323,7 +323,7 @@ FocusScope {
                     Row {
                         x: 10; anchors.verticalCenter: parent.verticalCenter; spacing: 4
                         Text { text: modelData[0]; font.family: Theme.font; font.pixelSize: 11; color: Theme.text2 }
-                        TIcon { visible: backend.sortKey() === modelData[1]; anchors.verticalCenter: parent.verticalCenter; name: backend.sortDesc() ? "chevron-down" : "chevron-up"; size: 10 }
+                        TIcon { visible: (backend.viewRev, backend.sortKey() === modelData[1]); anchors.verticalCenter: parent.verticalCenter; name: (backend.viewRev, backend.sortDesc()) ? "chevron-down" : "chevron-up"; size: 10 }
                     }
                     MouseArea { anchors.fill: parent; onClicked: backend.setSort(modelData[1], backend.sortKey() === modelData[1] ? !backend.sortDesc() : false) }
                 }

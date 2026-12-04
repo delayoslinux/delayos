@@ -378,7 +378,9 @@ PlasmoidItem {
         readonly property bool isActive: model.IsActive === true
         readonly property bool isRunning: !isLauncher
         readonly property bool pinned: { tasksModel.launcherList; return !!model.LauncherUrlWithoutIcon && tasksModel.launcherPosition(model.LauncherUrlWithoutIcon) >= 0 }
-        readonly property bool firstUnpinned: !pinned && (index === 0 || root.isPinnedRow(index - 1))
+        // launcherList: isPinnedRow() reads the model imperatively, so pinning / unpinning the app in front of
+        // this one (same index, same own state) left the gap where it was
+        readonly property bool firstUnpinned: { tasksModel.launcherList; return !pinned && (index === 0 || root.isPinnedRow(index - 1)) }
         readonly property bool winApp: Apps.isWindowsApp(model.AppId, model.LauncherUrlWithoutIcon)
         readonly property int lead: firstUnpinned ? root.unpinnedGap : 0
 

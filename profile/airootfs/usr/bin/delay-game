@@ -34,6 +34,10 @@ fi
 mangohud=${DELAY_MANGOHUD:-$o_mangohud}
 gamescope=${DELAY_GAMESCOPE:-$o_gamescope}
 gs_args=${DELAY_GAMESCOPE_ARGS:-$o_gamescope_args}
+# gamescope switched on but not installed: the game runs on the desktop, so it gets the desktop's low-latency
+# settings below (before, "gamescope=1" alone counted as "inside gamescope": no immediate present mode, no
+# Proton/SDL Wayland, and then no gamescope either)
+[[ $gamescope == 1 ]] && ! command -v gamescope >/dev/null && gamescope=0
 
 # ---- low latency for this game only (docs/latency.md). A variable the user already set wins. ----
 # Present mode: "immediate" (no vsync queue: KWin's tearing in full screen shows a frame the moment it
@@ -89,7 +93,7 @@ if [[ ${DELAY_GAMEMODE:-1} == 1 ]] && command -v gamemoderun >/dev/null; then
 fi
 
 # already inside gamescope (Steam Big Picture session, nested launch): do not nest another one
-if [[ $gamescope == 1 && -z ${GAMESCOPE_WAYLAND_DISPLAY:-} ]] && command -v gamescope >/dev/null; then
+if [[ $gamescope == 1 && -z ${GAMESCOPE_WAYLAND_DISPLAY:-} ]]; then
   gs=(gamescope -f)
   # immediate flips: gamescope presents without waiting for vblank (its default adds up to a frame);
   # the cursor stays inside the game window
@@ -97,9 +101,12 @@ if [[ $gamescope == 1 && -z ${GAMESCOPE_WAYLAND_DISPLAY:-} ]] && command -v game
   [[ " $gs_args " == *" --force-grab-cursor "* ]] || gs+=(--force-grab-cursor)
   # output size = the native mode of the first connected display (gamescope defaults to 1280x720)
   if [[ " $gs_args " != *" -W "* ]]; then
+    # read builtins (were cat, cat and head: three processes per connector before the game starts)
     for c in /sys/class/drm/card*-*; do
-      [[ $(cat "$c/status" 2>/dev/null) == connected && $(cat "$c/enabled" 2>/dev/null) == enabled ]] || continue
-      mode=$(head -n1 "$c/modes" 2>/dev/null)
+      st='' en='' mode=''
+      { read -r st < "$c/status"; read -r en < "$c/enabled"; } 2>/dev/null
+      [[ $st == connected && $en == enabled ]] || continue
+      { read -r mode < "$c/modes"; } 2>/dev/null
       if [[ $mode =~ ^([0-9]+)x([0-9]+) ]]; then gs+=(-W "${BASH_REMATCH[1]}" -H "${BASH_REMATCH[2]}"); break; fi
     done
   fi

@@ -6,6 +6,7 @@ etc/makepkg.conf.d/delayos.conf
 etc/modprobe.d/delay.conf
 etc/pacman.d/delayos-noextract.conf
 etc/pacman.d/hooks/zz-delay-locale-gen.hook
+etc/pacman.d/hooks/96-delay-eac-cachyos.hook
 etc/scx_loader.toml
 etc/security/limits.d/
 etc/sudoers.d/20-delay-gamemode
@@ -14,6 +15,7 @@ etc/systemd/journald.conf.d/10-delay.conf
 etc/systemd/system.conf.d/10-delay.conf
 etc/systemd/system/delay-cpu-opt.service
 etc/systemd/system/delay-eac-facts.service
+etc/systemd/system/delay-eac-facts.timer
 etc/systemd/system/delay-firstboot.service
 etc/systemd/system/delay-medium-apps.service
 etc/systemd/system/sddm.service.d/delay-splash.conf

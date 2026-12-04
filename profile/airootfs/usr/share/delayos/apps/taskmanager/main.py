@@ -266,7 +266,7 @@ class Sampler:
         self.efficiency = set()   # pids put into 효율성 모드 (GUI thread)
         self.static = {}          # pid -> (start time, name, user, exe, cmd, is_mine, times_read): cached per process
         self.kthreads = {}        # pid -> inode of /proc/<pid>, for kernel threads
-        self.rawstat = {}         # pid -> (stat bytes, ppid, start, cpu time, mem, nice, threads, status, io) of the last sweep
+        self.rawstat = {}         # pid -> (stat bytes, ppid, start, cpu time, mem, nice, threads, status, io, idle row dict or None) of the last sweep
         self.users = {}           # uid -> user name
         self.mem = {}             # /proc/meminfo of the last sweep (bytes)
         self.disks = {}           # device -> (read bytes, written bytes, busy ms)
@@ -358,14 +358,20 @@ class Sampler:
                 old = rawc.get(pid)
                 if old is not None and old[0] == raw:
                     st = old_static[pid]
-                    nraw[pid] = old
                     static[pid] = st
                     cpu_t, io_b = old[3], old[8]
                     cur[pid] = (cpu_t, io_b)
-                    procs.append({"pid": pid, "ppid": old[1], "name": st[1], "user": st[2],
-                                  "status": old[7], "cpu": 0.0, "mem": old[4], "disk": 0.0,
-                                  "threads": old[6], "nice": old[5], "exe": st[3], "cmd": st[4],
-                                  "cputime": cpu_t})
+                    # the row of a sleeping process is the same every sweep: made at its first quiet sweep and
+                    # handed out again (process dicts are never changed after a sweep)
+                    d = old[9]
+                    if d is None:
+                        d = {"pid": pid, "ppid": old[1], "name": st[1], "user": st[2],
+                             "status": old[7], "cpu": 0.0, "mem": old[4], "disk": 0.0,
+                             "threads": old[6], "nice": old[5], "exe": st[3], "cmd": st[4],
+                             "cputime": cpu_t}
+                        old = old[:9] + (d,)
+                    nraw[pid] = old
+                    procs.append(d)
                     continue
                 try:
                     rp = raw.rindex(b")")
@@ -418,7 +424,7 @@ class Sampler:
                             disk = 0.0
                 status = state_of(fs[0], "sleeping")
                 if st[6] >= 2:            # name and command line settled: the fast path may use this sweep
-                    nraw[pid] = (raw, ppid, start, cpu_t, mem, nice, threads, status, io_b)
+                    nraw[pid] = (raw, ppid, start, cpu_t, mem, nice, threads, status, io_b, None)
                 procs.append({"pid": pid, "ppid": ppid, "name": st[1], "user": st[2],
                               "status": status, "cpu": cpu, "mem": mem, "disk": disk,
                               "threads": threads, "nice": nice, "exe": st[3], "cmd": st[4],

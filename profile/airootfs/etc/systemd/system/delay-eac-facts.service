@@ -1,6 +1,13 @@
 [Unit]
 Description=DelayOS anti-cheat mode: cache root-only boot facts (TPM event log, ESP) for delay-eac status
 ConditionPathExists=/sys/firmware/efi
+# Started by delay-eac-facts.timer a minute after boot (round 15): about 1 s of Python (tpm2_eventlog,
+# certificate parsing, the ESP) used to run in the middle of the boot, next to the login screen and the
+# desktop starting. Nothing needs the file that early: "delay-eac status" works without it (the Settings
+# page shows the TPM line as unknown until then) and as root it collects the facts itself.
+# Installations from before still start it at boot (multi-user.target.wants link); the timer's run then
+# finds the file of this boot and is skipped.
+ConditionPathExists=!/run/delay-eac/facts.json
 After=local-fs.target
 
 [Service]
@@ -8,6 +15,3 @@ Type=oneshot
 ExecStart=/usr/local/bin/delay-eac facts
 Nice=10
 IOSchedulingClass=idle
-
-[Install]
-WantedBy=multi-user.target

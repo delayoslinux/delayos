@@ -2,6 +2,7 @@
 //   vnc shot  <port> <out.png> [password]
 //   vnc type  <port> <text> [password]          ("{enter}" "{tab}" "{esc}" "{super}" "{f2}" "{down}" "{up}" "{bs}" "{ctrl+alt+t}" "{wait500}")
 //   vnc click <port> <x> <y> [password] [right]
+//   vnc dblclick <port> <x> <y> [password]       (desktop icons: "DelayOS 설치")
 //   vnc drag  <port> <x1> <y1> <x2> <y2> [password]   (press, move, release: sliders, the partition bar of the installer)
 using System;
 using System.Collections.Generic;
@@ -135,6 +136,19 @@ class Vnc
                 Send(5, 0, (byte)(x >> 8), (byte)x, (byte)(y >> 8), (byte)y); Thread.Sleep(80);
                 Send(5, btn, (byte)(x >> 8), (byte)x, (byte)(y >> 8), (byte)y); Thread.Sleep(80);
                 Send(5, 0, (byte)(x >> 8), (byte)x, (byte)(y >> 8), (byte)y); Thread.Sleep(200);
+            }
+            else if (a[0] == "dblclick")
+            {
+                // two clicks on one connection, 100 ms apart: two "vnc click" calls are too slow for a double-click
+                Connect(port, a.Length > 4 ? a[4] : null);
+                int x = int.Parse(a[2]), y = int.Parse(a[3]);
+                Send(5, 0, (byte)(x >> 8), (byte)x, (byte)(y >> 8), (byte)y); Thread.Sleep(80);
+                for (int i = 0; i < 2; i++)
+                {
+                    Send(5, 1, (byte)(x >> 8), (byte)x, (byte)(y >> 8), (byte)y); Thread.Sleep(40);
+                    Send(5, 0, (byte)(x >> 8), (byte)x, (byte)(y >> 8), (byte)y); Thread.Sleep(100);
+                }
+                Thread.Sleep(200);
             }
             else if (a[0] == "drag")
             {

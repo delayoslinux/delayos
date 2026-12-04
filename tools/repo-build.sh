@@ -77,6 +77,7 @@ if [[ ${TARGETS[0]} == import ]]; then
       linux-delayos-v3|linux-delayos-v3-headers) l=v3 ;;
       linux-delayos-v4|linux-delayos-v4-headers) l=v4 ;;
       linux-delayos-znver4|linux-delayos-znver4-headers) l=znver4 ;;
+      linux-delayos-znver5|linux-delayos-znver5-headers) l=znver5 ;;
       *) l=${LEVELSEL:-generic}; valid_level "$l" || die "import takes one level (--level v3), got '$l'" ;;
     esac
     a=$(pkg_field "$f" arch)

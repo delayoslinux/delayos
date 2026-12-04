@@ -45,8 +45,10 @@ Item {
             delegate: Rectangle {
                 required property var modelData
                 required property int index
-                readonly property rect a: area.positionToRectangle(modelData.s)
-                readonly property rect b: area.positionToRectangle(modelData.e)
+                // contentWidth / contentHeight: read so the boxes follow a new line layout (window resized,
+                // wrap or zoom changed); they stayed where the text had been
+                readonly property rect a: (area.contentWidth, area.contentHeight, area.positionToRectangle(modelData.s))
+                readonly property rect b: (area.contentWidth, area.contentHeight, area.positionToRectangle(modelData.e))
                 visible: index !== root.currentMatch && Math.abs(a.y - b.y) < 2 && area.length >= 0
                 x: area.x + a.x
                 y: area.y + a.y
@@ -112,14 +114,16 @@ Item {
     signal zoomBy(real d)
     signal zoomReset()
 
+    // (selectionEnd > selectionStart, not selectedText.length: that copied the selected text out of the document
+    // at every selection change, for each of the three items, while the menu was closed)
     TMenu {
         id: ctx
         TMenuItem { text: "실행 취소"; iconName: "undo"; shortcut: "Ctrl+Z"; enabled: area.canUndo; onTriggered: area.undo() }
         TMenuSeparator {}
-        TMenuItem { text: "잘라내기"; iconName: "scissors"; shortcut: "Ctrl+X"; enabled: area.selectedText.length > 0; onTriggered: area.cut() }
-        TMenuItem { text: "복사"; iconName: "copy"; shortcut: "Ctrl+C"; enabled: area.selectedText.length > 0; onTriggered: area.copy() }
+        TMenuItem { text: "잘라내기"; iconName: "scissors"; shortcut: "Ctrl+X"; enabled: area.selectionEnd > area.selectionStart; onTriggered: area.cut() }
+        TMenuItem { text: "복사"; iconName: "copy"; shortcut: "Ctrl+C"; enabled: area.selectionEnd > area.selectionStart; onTriggered: area.copy() }
         TMenuItem { text: "붙여넣기"; iconName: "clipboard"; shortcut: "Ctrl+V"; enabled: area.canPaste; onTriggered: area.paste() }
-        TMenuItem { text: "삭제"; iconName: "trash"; shortcut: "Del"; enabled: area.selectedText.length > 0; onTriggered: area.remove(area.selectionStart, area.selectionEnd) }
+        TMenuItem { text: "삭제"; iconName: "trash"; shortcut: "Del"; enabled: area.selectionEnd > area.selectionStart; onTriggered: area.remove(area.selectionStart, area.selectionEnd) }
         TMenuSeparator {}
         TMenuItem { text: "모두 선택"; shortcut: "Ctrl+A"; onTriggered: area.selectAll() }
     }

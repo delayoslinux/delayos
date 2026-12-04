@@ -8,7 +8,7 @@ import glob
 import json
 from syskit import sh, out
 
-LEVELS = {"v3": "x86-64-v3 (AVX2)", "v4": "x86-64-v4 (AVX-512)", "znver4": "AMD Zen 4/5 (znver4)", "generic": "기본 x86-64"}
+LEVELS = {"v3": "x86-64-v3 (AVX2)", "v4": "x86-64-v4 (AVX-512)", "znver4": "AMD Zen 4 (znver4)", "znver5": "AMD Zen 5 (znver5)", "generic": "기본 x86-64"}
 
 
 def _proton():
@@ -37,7 +37,7 @@ def status():
              "localKernel": False, "signedBoot": False, "source": "", "baseRepo": False}
     s["levelName"] = LEVELS.get(s.get("level", ""), s.get("level", ""))
     s["enabledName"] = LEVELS.get(s.get("enabled", ""), "")
-    s["supported"] = s.get("level") in ("v3", "v4", "znver4")
+    s["supported"] = s.get("level") in ("v3", "v4", "znver4", "znver5")
     # the Proton package the enabled repositories offer: DelayOS's own build from [delayos] when it is
     # published there, Proton-CachyOS with the CachyOS repositories, otherwise none (ProtonUp-Qt)
     if s.get("baseRepo") and sh(["pacman", "-Si", "proton-delayos"], 10)[0] == 0:

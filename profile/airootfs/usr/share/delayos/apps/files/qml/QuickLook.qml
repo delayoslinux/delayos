@@ -79,7 +79,8 @@ Item {
                 source: ql.shown && ql.info && ql.info.isImage ? backend.toUrl(ql.path) : ""
                 fillMode: Image.PreserveAspectFit
                 asynchronous: true
-                sourceSize: Qt.size(card.width * 1.5, card.height * 1.5)
+                // in steps of 256 px: every pixel of a window resize decoded the whole photo again
+                sourceSize: Qt.size(Math.ceil(card.width * 1.5 / 256) * 256, Math.ceil(card.height * 1.5 / 256) * 256)
                 autoTransform: true
             }
             Rectangle {

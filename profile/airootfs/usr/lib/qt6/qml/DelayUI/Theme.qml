@@ -187,11 +187,19 @@ QtObject {
         win = windowOf(win)
         if (!win || !win.frameSwapped) { anim.restart(); return }
         anim.stop()
+        // one pending start per animation: a window that swaps no frame between two calls (minimised,
+        // hidden right after) used to collect one connection per call, all fired at its next frame
+        const old = _afterFrame.get(anim)
+        if (old) {
+            try { old.w.frameSwapped.disconnect(t, old.f) } catch (e) {}
+        }
         // `t` as the receiver: the connection's context lives in the GUI thread, so with the threaded render
         // loop (frameSwapped comes from the render thread) the start is queued to the GUI thread
-        const f = function() { win.frameSwapped.disconnect(t, f); anim.start() }
+        const f = function() { win.frameSwapped.disconnect(t, f); t._afterFrame.delete(anim); anim.start() }
+        _afterFrame.set(anim, { w: win, f: f })
         win.frameSwapped.connect(t, f)
     }
+    property var _afterFrame: new Map()     // animation -> { w: window, f: its pending frameSwapped handler }
 
     // ---- keyboard focus (DelaySys / 설정 controls, Store, 작업 관리자) ----
     // One accent ring per program, moved into whichever control has the key focus, so a control costs no

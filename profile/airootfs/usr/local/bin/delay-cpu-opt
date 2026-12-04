@@ -10,9 +10,10 @@
 #        --source cachyos              the CachyOS repositories (nearly all of Arch rebuilt), set up
 #                                      the way CachyOS's cachyos-repo.sh does it
 #
-#   delay-cpu-opt detect            generic | v3 | v4 | znver4   (what this CPU can run)
+#   delay-cpu-opt detect            generic | v3 | v4 | znver4 | znver5   (what this CPU can run)
 #   delay-cpu-opt status [--json]   detected level, enabled level and source, pending flag, kernels
 #   delay-cpu-opt repo-setup        put [delayos] above the Arch repositories (delay-postinstall)
+#   delay-cpu-opt trust-cachyos-key the pinned CachyOS key in pacman's keyring only (delay-eac --cachyos)
 #   delay-cpu-opt prefetch DIR      download Proton DelayOS into DIR, nothing else (delay-postinstall)
 #   delay-cpu-opt enable [opts]     enable the repos for the detected level and upgrade
 #        --source delayos|cachyos   whose packages (default delayos; DELAYOS_CPUOPT_SOURCE)
@@ -73,7 +74,7 @@ LOCAL_KERNEL_DIR=/var/cache/delayos/kernel-v3
 PACMAN=(pacman --noconfirm --noprogressbar --color never)
 LD_SO=/lib/ld-linux-x86-64.so.2
 # kernels this tool installs and removes (linux-delayos itself always stays)
-OPT_KERNELS=(linux-cachyos linux-delayos-znver4 linux-delayos-v4 linux-delayos-v3)
+OPT_KERNELS=(linux-cachyos linux-delayos-znver5 linux-delayos-znver4 linux-delayos-v4 linux-delayos-v3)
 
 say()  { printf ':: %s\n' "$*"; }
 fail() { printf 'error: %s\n' "$*" >&2; }
@@ -122,7 +123,9 @@ detect_level() {
   # CachyOS asks gcc -march=native for this; DelayOS has to work without a compiler.
   read_cpuinfo
   if isa_supported v4; then
-    if [[ $CPU_VENDOR == AuthenticAMD && ( $CPU_FAMILY == 25 || $CPU_FAMILY == 26 ) ]]; then echo znver4; else echo v4; fi
+    # round 15: Zen 5 (family 26) gets its own level, znver5 (falls back to znver4 when unpublished)
+    if [[ $CPU_VENDOR == AuthenticAMD && $CPU_FAMILY == 26 ]]; then echo znver5
+    elif [[ $CPU_VENDOR == AuthenticAMD && $CPU_FAMILY == 25 ]]; then echo znver4; else echo v4; fi
   elif isa_supported v3; then
     echo v3
   else
@@ -134,7 +137,7 @@ detect_level() {
 target_level() {
   local det want; det=$(detect_level); want=${DELAYOS_CPUOPT_LEVEL:-}
   case "$det:$want" in
-    znver4:v4|znver4:v3|v4:v3) echo "$want" ;;
+    znver5:znver4|znver5:v4|znver5:v3|znver4:v4|znver4:v3|v4:v3) echo "$want" ;;
     *) echo "$det" ;;
   esac
 }
@@ -147,7 +150,7 @@ enabled_pair() {
   while IFS= read -r l; do
     if [[ $l == "$BEGIN" ]]; then in=1
     elif [[ $l == "$END" ]]; then in=0
-    elif (( in )) && [[ $l =~ ^\[(cachyos|delayos)-(v3|v4|znver4)\]$ ]]; then echo "${BASH_REMATCH[1]} ${BASH_REMATCH[2]}"; return 0
+    elif (( in )) && [[ $l =~ ^\[(cachyos|delayos)-(v3|v4|znver4|znver5)\]$ ]]; then echo "${BASH_REMATCH[1]} ${BASH_REMATCH[2]}"; return 0
     fi
   done < "$CONF"
 }
@@ -188,7 +191,7 @@ strip_block() { sed -i "/^$BEGIN\$/,/^$END\$/d" "$CONF"; }
 # CachyOS's own pacman also understands the explicit list, so this works with either.
 set_arch() { # $1 = level | auto
   local a
-  case "$1" in v3) a='x86_64 x86_64_v3' ;; v4|znver4) a='x86_64 x86_64_v3 x86_64_v4' ;; *) a=auto ;; esac
+  case "$1" in v3) a='x86_64 x86_64_v3' ;; v4|znver4|znver5) a='x86_64 x86_64_v3 x86_64_v4' ;; *) a=auto ;; esac
   if grep -q '^[# ]*Architecture *=' "$CONF"; then
     sed -i "0,/^[# ]*Architecture *=.*/s//Architecture = $a/" "$CONF"
   else
@@ -279,10 +282,10 @@ repo_published() { # $1 = repository name: its database can be downloaded
 }
 
 # DelayOS builds a curated set per level on one build machine; a level may not be published (yet).
-# Use the best published level this CPU can run: znver4 -> v4 -> v3.
+# Use the best published level this CPU can run: znver5 -> znver4 -> v4 -> v3.
 delay_best_level() { # $1 = wanted level -> prints the level to use, nothing when none is published
   local l
-  case "$1" in znver4) set -- znver4 v4 v3 ;; v4) set -- v4 v3 ;; *) set -- v3 ;; esac
+  case "$1" in znver5) set -- znver5 znver4 v4 v3 ;; znver4) set -- znver4 v4 v3 ;; v4) set -- v4 v3 ;; *) set -- v3 ;; esac
   for l in "$@"; do repo_published "delayos-$l" && { echo "$l"; return 0; }; done
   return 1
 }
@@ -312,7 +315,7 @@ fix_chroot_dns() {
 
 wait_lock() {
   local i
-  for i in $(seq 90); do [[ -e /var/lib/pacman/db.lck ]] || return 0; say "다른 패키지 작업이 끝나기를 기다리는 중"; sleep 2; done
+  for (( i = 0; i < 90; i++ )); do [[ -e /var/lib/pacman/db.lck ]] || return 0; say "다른 패키지 작업이 끝나기를 기다리는 중"; sleep 2; done
   return 1
 }
 
@@ -356,7 +359,7 @@ grub_default_kernel() { # $1 = kernel package name whose image becomes the top G
 
 drop_level_dbs() {
   rm -f /var/lib/pacman/sync/cachyos*.db /var/lib/pacman/sync/cachyos*.db.sig \
-        /var/lib/pacman/sync/delayos-v[34].db* /var/lib/pacman/sync/delayos-znver4.db*
+        /var/lib/pacman/sync/delayos-v[34].db* /var/lib/pacman/sync/delayos-znver[45].db*
 }
 
 # ------------------------------------------------------------------ enable
@@ -382,7 +385,9 @@ do_enable() {
     rm -f "$VARDIR/pending"; exit 3
   fi
   # belt and braces: the level we are about to enable must be one the loader reports as supported
-  local isa=$level; [[ $isa == znver4 ]] && isa=v4
+  # CachyOS publishes no znver5 repositories: Zen 5 uses its znver4 ones
+  [[ $SOURCE == cachyos && $level == znver5 ]] && level=znver4
+  local isa=$level; [[ $isa == znver4 || $isa == znver5 ]] && isa=v4
   isa_supported "$isa" || { fail "x86-64-$isa 지원을 확인하지 못했습니다"; exit 3; }
   mkdir -p "$VARDIR"
 
@@ -474,7 +479,7 @@ do_enable() {
     if [[ $SOURCE == delayos ]]; then
       # Zen 4/5 (level znver4): the Zen-tuned build of the same tool, when [delayos-znver4] has it
       # (it provides and conflicts with proton-delayos; --ask 4 lets pacman swap the two)
-      if [[ $level == znver4 ]] && pacman -Si proton-delayos-znver4 >/dev/null 2>&1; then
+      if [[ $level == znver4 || $level == znver5 ]] && pacman -Si proton-delayos-znver4 >/dev/null 2>&1; then
         say "Proton DelayOS (Zen 4/5 빌드) 설치"
         "${PACMAN[@]}" -S --needed --ask 4 proton-delayos-znver4 || say "proton-delayos-znver4 설치를 건너뜁니다 (나중에 드라이버 앱에서 설치할 수 있습니다)"
       elif pacman -Si proton-delayos >/dev/null 2>&1; then
@@ -545,10 +550,12 @@ do_disable() {
   fi
   # Every level-built package that Arch has goes back to the Arch build, in one transaction.
   # Not "pacman -Syuu": that would also downgrade DelayOS's own packages (pahole, AUR builds).
-  local back=() p avail
-  avail=$(pacman -Slq 2>/dev/null | sort -u)
+  # the sync list once into a set (was one grep over ~15000 names per package: about 1500 processes)
+  local back=() p
+  local -A avail=()
+  while read -r p; do [[ -n $p ]] && avail[$p]=1; done < <(pacman -Slq 2>/dev/null)
   while read -r p; do
-    [[ -n $p ]] && grep -qxF "$p" <<<"$avail" && back+=("$p")
+    [[ -n $p && -n ${avail[$p]:-} ]] && back+=("$p")
   done < <(cachy_built)
   if (( ${#back[@]} )); then
     say "Arch 패키지로 되돌리는 중 (${#back[@]}개)"
@@ -561,8 +568,9 @@ do_disable() {
   fi
   if pacman -Qq cachyos-keyring >/dev/null 2>&1 || [[ $src == cachyos ]]; then
     "${PACMAN[@]}" -Rns cachyos-v3-mirrorlist cachyos-v4-mirrorlist cachyos-mirrorlist cachyos-keyring >/dev/null 2>&1
-    # the CachyOS key is no longer needed: take it out of pacman's trusted keys again
-    pacman-key --delete "$KEY_FPR" >/dev/null 2>&1
+    # the CachyOS key is no longer needed: take it out of pacman's trusted keys again, unless the
+    # CachyOS anti-cheat mode (delay-eac setup --cachyos) still verifies its packages with it
+    pkg_installed linux-cachyos-eac || pacman-key --delete "$KEY_FPR" >/dev/null 2>&1
   fi
   # entries CachyOS's pacman wrote for packages that stay (pacman itself, CachyOS-only packages):
   # drop the field Arch's pacman does not know, so it stops warning on every run
@@ -660,6 +668,9 @@ case "$cmd" in
       { printf '%s\n' "$out" > "$STATUS_CACHE.$$" && mv -f "$STATUS_CACHE.$$" "$STATUS_CACHE"; } 2>/dev/null
     else do_status "${1:-}"; fi ;;
   repo-setup) do_repo_setup ;;
+  # the pinned CachyOS key in pacman's keyring, nothing else (delay-eac setup --cachyos verifies the
+  # CachyOS anti-cheat kernel packages with it; pacman.conf is not touched)
+  trust-cachyos-key) need_root; trust_key ;;
   prefetch) do_prefetch "${1:-}" ;;
   enable)
     while (( $# )); do
@@ -699,5 +710,5 @@ case "$cmd" in
          notify_users "CPU 최적화를 적용하지 못했습니다" "드라이버 앱에서 다시 시도할 수 있습니다. 기록: $LOG" ;;
     esac
     exit 0 ;;
-  *) sed -n '2,34p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,35p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

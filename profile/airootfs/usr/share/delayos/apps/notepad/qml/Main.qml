@@ -376,7 +376,8 @@ TWindow {
         readonly property var lc: win.ed ? (win.ed.area.cursorPosition, win.ed.lineCol()) : ({ line: 1, col: 1 })
         readonly property int total: win.ed ? win.ed.area.length : 0
         readonly property bool large: !!win.ed && win.ed.large === true
-        readonly property int sel: win.ed ? (large ? win.ed.selLength : win.ed.area.selectedText.length) : 0
+        // (selectionEnd - selectionStart: the same number without copying the selected text at every change)
+        readonly property int sel: win.ed ? (large ? win.ed.selLength : win.ed.area.selectionEnd - win.ed.area.selectionStart) : 0
         Row {
             x: 14
             height: parent.height

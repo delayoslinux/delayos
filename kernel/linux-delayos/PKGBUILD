@@ -7,12 +7,13 @@
 #   0001  graysky2/kernel_compiler_patch   x86-64 ISA levels + CPU families (rebased onto 7.3, local file)
 #   0002  DelayOS                          allow x86-64-v4 for the -v4 package (local file)
 #   BORE  firelzrd/bore-scheduler          Burst-Oriented Response Enhancer 7.0.0 (stable, for 7.3)
-#   0003  google/bbr                       TCP BBRv3 (branch bbr-v3-2026-09-16-01, local export)
+#   0003  google/bbr                       TCP BBRv3 (branch bbr-v3-2026-09-16-01, local export;
+#                                          one context line refreshed for 7.3.7)
 #   0004  DelayOS                          make CONFIG_DEFAULT_BBR3 select "bbr3" (local file)
 #   0005  DelayOS                          drm/gud: one file with -O2 (FORTIFY false positive at -O3)
 #   0006  CachyOS/linux 962bee17 (P. Jung)  rust: allow BTF with Rust + LTO (keeps CONFIG_RUST on)
-#   0007  mainline 1178120c3bed (stable)  kbuild: rust: -Cprofile-sample-use for rustc >= 1.100 (AutoFDO builds)
 #   dkms-clang  CachyOS/kernel-patches     lets DKMS build modules for this Clang-built kernel
+# (0007, mainline 1178120c3bed "kbuild: rust: -Cprofile-sample-use", is part of 7.3.7 and was dropped)
 # Everything else is mainline 7.3: sched-ext, ntsync, futex2, MGLRU, amd-pstate.
 # The list of patches CachyOS applies and why each one is kept or dropped is in
 # docs/packaging.md ("2. 커널").
@@ -27,6 +28,7 @@
 #   linux-delayos-v3      generic_v3
 #   linux-delayos-v4      generic_v4
 #   linux-delayos-znver4  zen4
+#   linux-delayos-znver5  zen5
 #
 # Build: makepkg -s   (import the kernel.org keys first: gpg --import ../pgp-keys/*.asc)
 #
@@ -89,6 +91,7 @@
 # CPU compiler optimizations
 # - "generic_v1".."generic_v4" (x86-64 ISA level, the package runs on every CPU of that level)
 # - "zen4" (-march=znver4)
+# - "zen5" (-march=znver5)
 # - "native" (-march=native, only for a kernel that stays on the build machine)
 # DelayOS: generic_v1 so the ISO kernel runs on every x86-64 CPU
 : "${_processor_opt:=generic_v1}"
@@ -133,22 +136,24 @@ _pkgsuffix=delayos
 
 pkgbase="linux-$_pkgsuffix"
 _major=7.3
-_minor=6
+_minor=7
 pkgver=${_major}.${_minor}
-# 7.3.6-1 was built from CachyOS's patched tree, 7.3.6-2 was never published;
-# 7.3.6-3 is the first build from the kernel.org release
-pkgrel=3
+# 7.3.6-1 was built from CachyOS's patched tree, 7.3.6-2 was never published,
+# 7.3.6-3 was the first build from the kernel.org release; 7.3.7-1: round 15 config
+# (docs/reports/round15-kernel.md)
+pkgrel=1
 _srcname=linux-${pkgver}
 case "$_processor_opt" in
     generic_v1|"") _cpudesc="" ;;
     generic_v[2-4]) _cpudesc=" (x86-64-v${_processor_opt#generic_v})" ;;
     zen4) _cpudesc=" (AMD Zen 4)" ;;
+    zen5) _cpudesc=" (AMD Zen 5)" ;;
     native) _cpudesc=" (native)" ;;
     *) _cpudesc=" (${_processor_opt})" ;;
 esac
 pkgdesc="DelayOS kernel${_cpudesc}"
 _kernver="$pkgver-$pkgrel"
-# uname -r: 7.3.6-3-delayos (pkgrel from localversion.10-pkgrel, the suffix from CONFIG_LOCALVERSION)
+# uname -r: 7.3.7-1-delayos (pkgrel from localversion.10-pkgrel, the suffix from CONFIG_LOCALVERSION)
 _kernuname="${pkgver}-${pkgrel}-${_pkgsuffix}"
 arch=('x86_64')
 url="https://www.kernel.org"
@@ -197,18 +202,16 @@ source=(
     "0004-tcp-DEFAULT_BBR3-sets-DEFAULT_TCP_CONG.patch"
     "0005-drm-gud-build-gud_connector-with-O2.patch"
     "0006-rust-Allow-BTF-generation-with-Rust-LTO.patch"
-    "0007-kbuild-rust-support-stabilized-Cprofile-sample-use.patch"
 )
-b2sums=('78da05b71d4fb975d759e7e9f74917531fc06b0740cdf9eab69b1d7b838d6a0cc19a087a629bb41eb4ae77f9ca745cd309e4d90911e4b74347016a059b3fac02'
+b2sums=('3a1e78505f93384354c0e0561b88e46dbbb92e35d0a0187a65c385324a5c3491363dbba9fd7bf4f95a12e8b878fbdd74fbc216f1b461a1f4c1df516edd597efd'
         'SKIP'
-        '557218e39bc29e59bb4730a5214d9b59b1f84a276aa6d640806873b69a9a9e339e6fabad809bb00e815b6fc5a4a6b8af3e9af8bb74af2808cb359cd0a1315ab2'
+        'dc0ed463819a970071bd9b19f10cfd44668bfad408afa457c13f2ded32c18fc39cdacf91f96e02151506e8e5cca008173ca435a33a7da23e7978e2e73f5a8e30'
         '881dd404d7004c96c935785b6e648531515825b490e190a2b1a1ee9a0ba7071d0a1fc1724e95e61e6df3be05c6e4166e615dc1bfb24103b74af8b2692ca353aa'
         'ea8744b83bd4f711e41730a81a7fadb5b299a88f17d6b64f662c2fb8f7e07c9cd1af55284119783627926e169ebd987befdade79809f3d11b8fb20176461fbd2'
-        '570cbd065ddef2a3ed92812bd676fa16a51f97d6aad05adb1e89dc7d1e815d41c8ad1c1f57d5941e11cafc08333b290c61a248e80ff04cb8580c5317ebaabe14'
+        '0d8aff8120ad9d3ce784da4a04802326d0a5d8d76893456d2a6fbdc53a10af94bb337fdd4066ff047c4140fe1563d0a47644293a8f25b81e112e3d526810c262'
         '7f33f036add74b563d1be9557fc5fcdaa4d29f3774911492202aed01470b867f39c42c89300be4b365a423efcc944d42cbac6b369cc2c921203fe076c204f729'
         '53c2b80d18dcf725bb1bb632f4b0921800a4f0a0bc6f977f2227e9c47f37a1de3c95bc2e8f5a7afdcfad3b158506498e6e351001321501287a14abbb41cb8a5d'
-        '2d477c99e2e3f1f4702f4699ec1c2cdb6674960dd203bc9c434d42f51e00b803b96c9809e80192691e0a469fc56a378060b4f68badeb887d040053a65464e1da'
-        '41770ae4710bab5f282da6288274f825f516ff3df6180c68d386435dd1bef29f327d38ba37f5e6391136354177f977cd0c40b56ddb43548f475530aabbd40663')
+        '2d477c99e2e3f1f4702f4699ec1c2cdb6674960dd203bc9c434d42f51e00b803b96c9809e80192691e0a469fc56a378060b4f68badeb887d040053a65464e1da')
 validpgpkeys=(
   ABAF11C65A2970B130ABE3C479BE3E4300411886  # Linus Torvalds
   647F28654894E3BD457199BE38DBBDC86092693E  # Greg Kroah-Hartman
@@ -310,7 +313,7 @@ prepare() {
     echo "Setting config..."
     cp ../config .config
 
-    ### DelayOS identity: uname -r 7.3.6-<pkgrel>-delayos, default hostname
+    ### DelayOS identity: uname -r <pkgver>-<pkgrel>-delayos, default hostname
     scripts/config --set-str LOCALVERSION "${pkgbase#linux}" \
         -e LOCALVERSION_AUTO \
         --set-str DEFAULT_HOSTNAME delayos
@@ -318,10 +321,11 @@ prepare() {
     ### Select CPU optimization
     MARCH="${_processor_opt^^}"
     case "$MARCH" in
-        GENERIC_V[1-4]) scripts/config -e GENERIC_CPU -d MZEN4 -d X86_NATIVE_CPU \
+        GENERIC_V[1-4]) scripts/config -e GENERIC_CPU -d MZEN4 -d MZEN5 -d X86_NATIVE_CPU \
             --set-val X86_64_VERSION "${MARCH//GENERIC_V}";;
-        ZEN4) scripts/config -d GENERIC_CPU -e MZEN4 -d X86_NATIVE_CPU;;
-        NATIVE) scripts/config -d GENERIC_CPU -d MZEN4 -e X86_NATIVE_CPU;;
+        ZEN4) scripts/config -d GENERIC_CPU -d MZEN5 -e MZEN4 -d X86_NATIVE_CPU;;
+        ZEN5) scripts/config -d GENERIC_CPU -d MZEN4 -e MZEN5 -d X86_NATIVE_CPU;;
+        NATIVE) scripts/config -d GENERIC_CPU -d MZEN4 -d MZEN5 -e X86_NATIVE_CPU;;
         *) _die "The value '$_processor_opt' is invalid.";;
     esac
 
@@ -516,7 +520,11 @@ _check_config() {
         'CONFIG_BPF_LSM=y'
         'CONFIG_DEBUG_INFO_BTF=y'
         'CONFIG_RUST=y'
+        'CONFIG_ANDROID_BINDER_IPC_RUST=y'
         'CONFIG_DRM_PANIC_SCREEN_QR_CODE=y'
+        # round 15 (docs/reports/round15-kernel.md): per-CPU workqueues and no zswap by default
+        '# CONFIG_WQ_POWER_EFFICIENT_DEFAULT is not set'
+        '# CONFIG_ZSWAP_DEFAULT_ON is not set'
     )
     # linux-delayos: lockdown not forced and unsigned (DKMS) modules allowed, as before
     [ "${_eac:-no}" != yes ] && want+=('CONFIG_LOCK_DOWN_KERNEL_FORCE_NONE=y' '# CONFIG_MODULE_SIG_FORCE is not set')
@@ -528,6 +536,7 @@ _check_config() {
     case "${_processor_opt^^}" in
         GENERIC_V[1-4]) want+=('CONFIG_GENERIC_CPU=y' "CONFIG_X86_64_VERSION=${_processor_opt#generic_v}");;
         ZEN4) want+=('CONFIG_MZEN4=y');;
+        ZEN5) want+=('CONFIG_MZEN5=y');;
     esac
     for opt in "${want[@]}"; do
         grep -qxF -- "$opt" .config || _die "Kernel config: '$opt' is missing"

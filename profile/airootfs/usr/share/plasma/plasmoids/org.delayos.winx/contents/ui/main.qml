@@ -67,7 +67,7 @@ PlasmoidItem {
                     MenuItem { rowHeight: 36; text: "전원 옵션"; glyph: "power"; onTriggered: menu.launch("settings") }
                     MenuItem { rowHeight: 36; text: "시스템"; glyph: "monitor"; onTriggered: menu.launch("settings") }
                     MenuItem { rowHeight: 36; text: "드라이버"; glyph: "cpu"; onTriggered: menu.run("delay-shell launch drivers || delay-shell launch settings") }
-                    MenuItem { rowHeight: 36; text: "네트워크 연결"; glyph: "wifi"; onTriggered: menu.run("kcmshell6 kcm_networkmanagement") }
+                    MenuItem { rowHeight: 36; text: "네트워크 연결"; glyph: "wifi"; onTriggered: { runner.launch("kcmshell6 kcm_networkmanagement"); menu.close() } }
                     MenuItem { rowHeight: 36; text: "디스크 관리"; glyph: "hard-drive"; onTriggered: menu.run("delay-shell launch disks") }
                     MenuItem { rowHeight: 36; text: "터미널"; glyph: "terminal"; onTriggered: menu.launch("terminal") }
                     MenuItem { separator: true }

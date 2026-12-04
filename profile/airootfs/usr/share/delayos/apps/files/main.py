@@ -58,9 +58,14 @@ def xdg_dirs():
 
 
 XDG = xdg_dirs()
-SPECIAL = {HOME: ("내 파일", "home"), XDG["DESKTOP"]: ("바탕 화면", "monitor"), XDG["DOCUMENTS"]: ("문서", "file-text"),
-           XDG["DOWNLOAD"]: ("다운로드", "download"), XDG["PICTURES"]: ("사진", "image"), XDG["MUSIC"]: ("음악", "music"),
-           XDG["VIDEOS"]: ("동영상", "video")}
+SPECIAL = {HOME: ("내 파일", "home")}
+# A folder the user turned off is written by xdg-user-dirs as "$HOME": it renamed 내 파일 after itself (and
+# took its place in the list). The first name of a path stays; the order is the same as before.
+for _p, _v in ((XDG["DESKTOP"], ("바탕 화면", "monitor")), (XDG["DOCUMENTS"], ("문서", "file-text")),
+               (XDG["DOWNLOAD"], ("다운로드", "download")), (XDG["PICTURES"], ("사진", "image")),
+               (XDG["MUSIC"], ("음악", "music")), (XDG["VIDEOS"], ("동영상", "video"))):
+    SPECIAL.setdefault(os.path.normpath(_p) if _p.rstrip("/") == HOME else _p, _v)
+del _p, _v
 
 
 def display_name(path):
@@ -429,6 +434,24 @@ class FileModel(QAbstractListModel):
         return self._sel_stats()[1]
 
 
+def _trash_date(s):
+    """DeletionDate of a .trashinfo ("2026-12-04T13:05:09") as a local time stamp, the same value as
+    time.mktime(time.strptime(s, "%Y-%m-%dT%H:%M:%S")). The common case is taken apart by hand: strptime costs
+    tens of µs per item (a regex and a lock) and its first call imports _strptime, calendar and locale.
+    Anything unusual (and days past the 28th, which strptime checks against the month) goes to strptime."""
+    if len(s) == 19 and s[4] == "-" and s[7] == "-" and s[10] == "T" and s[13] == ":" and s[16] == ":":
+        try:
+            y, mo, d = int(s[0:4]), int(s[5:7]), int(s[8:10])
+            h, mi, sec = int(s[11:13]), int(s[14:16]), int(s[17:19])
+        except ValueError:
+            y = 0
+        if y > 0 and 1 <= mo <= 12 and 1 <= d <= 28 and 0 <= h <= 23 and 0 <= mi <= 59 and 0 <= sec <= 59 \
+                and s[0:4].isdigit() and s[5:7].isdigit() and s[8:10].isdigit() \
+                and s[11:13].isdigit() and s[14:16].isdigit() and s[17:19].isdigit():
+            return time.mktime((y, mo, d, h, mi, sec, 0, 0, -1))
+    return time.mktime(time.strptime(s, "%Y-%m-%dT%H:%M:%S"))
+
+
 class Backend(QObject):
     pathChanged = Signal()
     listingChanged = Signal()
@@ -447,16 +470,19 @@ class Backend(QObject):
     _jobTick = Signal()
     _searchFinished = Signal()
     _scanFinished = Signal()
+    viewChanged = Signal()                # sort order, hidden files or free space may have changed (viewRev)
 
     def __init__(self):
         super().__init__()
         self.model = FileModel()
         self.model.selectionChanged.connect(self.statusChanged)
+        self.model.selectionChanged.connect(self._warm_db)
         self._path = "home:"
         self._filter = ""
         self._showHidden = False
         self._sort = "name"
         self._desc = False
+        self._vrev = 0
         self._busy = False
         self._busy_kinds = set()       # "scan", "search", "op": busy shows while any runs; only "op" blocks operations
         self._op_result = None         # (sel, err, msg) of the finished background operation
@@ -520,6 +546,17 @@ class Backend(QObject):
     def _get_job(self):
         return self._job_state
     job = Property("QVariant", _get_job, notify=jobChanged)
+
+    # sortKey() / sortDesc() / showHidden() / drive() are plain slots: QML read them once, and the column
+    # chevron, the 정렬/보기 menu checks and the free space stayed as they were at start. The bindings read
+    # viewRev with them, which changes whenever one of them may have.
+    def _get_vrev(self):
+        return self._vrev
+    viewRev = Property(int, _get_vrev, notify=viewChanged)
+
+    def _bump_view(self):
+        self._vrev += 1
+        self.viewChanged.emit()
 
     @Slot(str, result="QVariant")
     def conf(self, key):
@@ -712,7 +749,7 @@ class Backend(QObject):
             it = self._item(t["path"], name, st, os.path.isdir(t["path"]))
             it["orig"] = t["orig"]
             try:
-                it["mtime"] = time.mktime(time.strptime(t["date"], "%Y-%m-%dT%H:%M:%S"))
+                it["mtime"] = _trash_date(t["date"])
                 it["mtimeText"] = human_time(it["mtime"])
             except ValueError:
                 pass
@@ -784,6 +821,7 @@ class Backend(QObject):
         self._conf["sort"], self._conf["desc"] = key, desc
         self._save_conf()
         self.reload(rescan=False)
+        self._bump_view()
 
     @Slot(result=str)
     def sortKey(self):
@@ -799,6 +837,7 @@ class Backend(QObject):
         self._conf["showHidden"] = v
         self._save_conf()
         self.reload()
+        self._bump_view()
 
     @Slot(result=bool)
     def showHidden(self):
@@ -1004,11 +1043,12 @@ class Backend(QObject):
                 # temporary files (캡처 도구 grabs in $XDG_RUNTIME_DIR, /tmp) are not "recent files" of the user
                 if p.startswith(_TEMP_DIRS):
                     continue
-                if os.path.isfile(p):
-                    out.append((m.group(2), p))
+                out.append((m.group(2), p))
         except OSError:
             pass
         out.sort(reverse=True)
+        # newest first, and only until 8 are found: it used to test every bookmark of the file (GTK apps keep
+        # hundreds) before the home page's first frame. Same result: a regular file, newest first, no repeats.
         seen, res = set(), []
         for _, p in out:
             if p in seen:
@@ -1018,6 +1058,8 @@ class Backend(QObject):
                 st = os.stat(p)
             except OSError:
                 continue                # removed since it was listed
+            if st.st_mode & 0o170000 != 0o100000:
+                continue                # not a regular file (as os.path.isfile)
             res.append(self._item(p, os.path.basename(p), st, False))
             if len(res) >= 8:
                 break
@@ -1048,11 +1090,12 @@ class Backend(QObject):
              "opened": human_time(st.st_atime), "where": " › ".join(c["name"] for c in self.crumbs(os.path.dirname(path))),
              "size": human_size(st.st_size), "bytes": st.st_size, "modifiedLong": human_time(st.st_mtime, True),
              "isImage": os.path.splitext(path)[1].lower() in IMAGE_EXT, "isText": False, "preview": ""}
-        if path.startswith(fileops.TRASH_FILES):
-            for t in fileops.trash_items():
-                if t["path"] == path:
-                    d["name"] = os.path.basename(t["orig"])
-                    d["where"] = "휴지통 (원래 위치: %s)" % os.path.dirname(t["orig"])
+        if os.path.dirname(path) == fileops.TRASH_FILES:
+            # only this item's .trashinfo (it re-read the whole trash at every selection inside it)
+            t = fileops.trash_item(os.path.basename(path))
+            if t is not None:
+                d["name"] = os.path.basename(t["orig"])
+                d["where"] = "휴지통 (원래 위치: %s)" % os.path.dirname(t["orig"])
         if is_dir:
             try:
                 n = len([x for x in os.listdir(path) if self._showHidden or not x.startswith(".")])
@@ -1090,11 +1133,33 @@ class Backend(QObject):
         except ImportError:
             pass
 
+    # The .desktop index for 연결 프로그램 (every .desktop file parsed, 20-80 ms cold) was built on the GUI
+    # thread at the first right-click. It is now built by a thread when something is first selected (a
+    # right-click selects first), and the menu waits for that thread only if it is still running.
+    def _warm_db(self):
+        if hasattr(self, "_db") or getattr(self, "_db_thread", None) is not None:
+            return
+        try:
+            self.model.selectionChanged.disconnect(self._warm_db)
+        except (RuntimeError, TypeError):
+            pass
+        self._db_thread = threading.Thread(target=self._build_db, daemon=True)
+        self._db_thread.start()
+
+    def _build_db(self):
+        from desktopdb import DesktopDB
+        db = DesktopDB()
+        db.for_mime("")                 # makes its MIME index too
+        self._db = db
+
     @Slot(str, result="QVariantList")
     def openWith(self, path):
-        from desktopdb import DesktopDB
         if not hasattr(self, "_db"):
-            self._db = DesktopDB()
+            t = getattr(self, "_db_thread", None)
+            if t is not None:
+                t.join()
+            if not hasattr(self, "_db"):
+                self._build_db()
         mt = MIMEDB.mimeTypeForFile(path).name()
         apps = self._db.for_mime(mt)
         if not apps:
@@ -1222,6 +1287,7 @@ class Backend(QObject):
         self._card = None
         self.reload()
         self.undoChanged.emit()
+        self._bump_view()            # free space after a copy / move / delete
         if sel:
             self.opDone.emit(sel)
 
@@ -1641,7 +1707,7 @@ def _make_thumbs():
         def __init__(self):
             super().__init__()
             self._rev = 0
-            self._ready = {}            # (path, big) -> (url, time checked)
+            self._ready = {}            # (path, big) -> (url, time checked, local file of the url)
             self._pending = set()
             self._queue = []
             self._cv = threading.Condition()
@@ -1664,7 +1730,8 @@ def _make_thumbs():
         def url(self, path, big):
             key = (path, big)
             hit = self._ready.get(key)
-            if hit is not None and hit[0] and not os.path.exists(QUrl(hit[0]).toLocalFile()):
+            # (the local file name is kept next to the URL: this runs for every visible picture at every rev)
+            if hit is not None and hit[0] and not os.path.exists(hit[2]):
                 hit = None              # the cached thumbnail was deleted meanwhile (cache cleaned): make it again
             if hit is not None and time.monotonic() - hit[1] < 10:
                 return hit[0]
@@ -1690,7 +1757,7 @@ def _make_thumbs():
                     key = self._queue.pop()             # newest first: what was just scrolled into view
                 old = self._ready.get(key)
                 # the file the picture was last shown from (a cache cleaned meanwhile: 설정 › 저장소 › 정리)
-                gone = old is not None and bool(old[0]) and not os.path.exists(QUrl(old[0]).toLocalFile())
+                gone = old is not None and bool(old[0]) and not os.path.exists(old[2])
                 try:
                     p = make(*key)
                 except Exception:
@@ -1701,7 +1768,14 @@ def _make_thumbs():
                     # the same source, so the new URL differs by a fragment (ignored for a local file)
                     self._gen = getattr(self, "_gen", 0) + 1
                     u += "#%d" % self._gen
-                self._ready[key] = (u, time.monotonic())
+                if len(self._ready) >= 20000 and key not in self._ready:
+                    # one entry per picture ever shown: bounded, the first one seen goes (asked for again, it is
+                    # taken from the thumbnail cache on disk)
+                    try:
+                        self._ready.pop(next(iter(self._ready)))
+                    except (StopIteration, KeyError, RuntimeError):
+                        pass
+                self._ready[key] = (u, time.monotonic(), p)
                 with self._cv:
                     self._pending.discard(key)
                 if old is None or old[0] != u:

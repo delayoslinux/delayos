@@ -23,11 +23,11 @@ set -u
 # before the rest of this long script is parsed and without sed/tail/cat (6 ms -> about 1). The mode is read as
 # mode_of() below does (last MODE=word line, else a bare word on the first line; own file first, then the system default).
 if [[ ${1:-} == login ]]; then
-  _m= _first=1 _w=
+  _m='' _first=1 _w=''
   if [[ ! -e ${XDG_STATE_HOME:-$HOME/.local/state}/delayos/perfmode.power ]]; then
     for _f in "${XDG_CONFIG_HOME:-$HOME/.config}/delayos/perfmode" /etc/delay/mode.conf; do
       [[ -r $_f ]] || continue
-      _m= _first=1 _w=
+      _m='' _first=1 _w=''
       while IFS= read -r _l || [[ -n $_l ]]; do
         [[ $_l =~ ^MODE=([a-z]*) ]] && _m=${BASH_REMATCH[1]}
         if [[ $_first && -z $_m ]]; then _w=$_l; fi
@@ -60,6 +60,8 @@ declare -A FX=([blurEnabled]=blur [contrastEnabled]=contrast [backgroundcontrast
   [slidingpopupsEnabled]=slidingpopups [shakecursorEnabled]=shakecursor [startupfeedbackEnabled]=startupfeedback
   [dimscreenEnabled]=dimscreen [delayos_launchzoomEnabled]=delayos_launchzoom)
 # same keys as usr/share/delayos/tier/potato/xdg/kwinrc (+ the DelayOS launch zoom)
+# (the LAYER_* variables are read by name in layer_lines: ${!var})
+# shellcheck disable=SC2034
 LAYER_minimal_kwinrc=$'Plugins\tblurEnabled\tfalse
 Plugins\tcontrastEnabled\tfalse
 Plugins\tbackgroundcontrastEnabled\tfalse
@@ -73,17 +75,21 @@ Plugins\tshakecursorEnabled\tfalse
 Plugins\tstartupfeedbackEnabled\tfalse
 Plugins\tdimscreenEnabled\tfalse
 Plugins\tdelayos_launchzoomEnabled\tfalse'
+# shellcheck disable=SC2034
 LAYER_minimal_kdeglobals=$'KDE\tAnimationDurationFactor\t0
 DelayOS\tPerfMode\tminimal'
 # usr/share/delayos/tier/low/xdg/kwinrc, and the blur too (it is the largest per-frame cost on an iGPU)
+# shellcheck disable=SC2034
 LAYER_saver_kwinrc=$'Plugins\tblurEnabled\tfalse
 Plugins\tcontrastEnabled\tfalse
 Plugins\tbackgroundcontrastEnabled\tfalse
 Plugins\tkwin4_effect_translucencyEnabled\tfalse
 Plugins\twobblywindowsEnabled\tfalse
 Plugins\tshakecursorEnabled\tfalse'
+# shellcheck disable=SC2034
 LAYER_saver_kdeglobals=$'KDE\tAnimationDurationFactor\t0.15
 DelayOS\tPerfMode\tsaver'
+# shellcheck disable=SC2034
 LAYER_gaming_kdeglobals=$'DelayOS\tPerfMode\tgaming'
 
 # ---------------------------------------------------------------- KConfig files without a Qt program
@@ -124,8 +130,12 @@ cfg_edit() { # file
 # KConfig's change notice (what kwriteconfig6 --notify sends): org.kde.kconfig.notify ConfigChanged on /<file>
 cfg_notify() { # file group key...
   local file=$1 group=$2; shift 2
-  local args=() k
-  for k in "$@"; do args+=("${#k}"); args+=($(printf %s "$k" | od -An -tu1)); done
+  local args=() k i c
+  # the key's bytes (ASCII key names) with printf builtins (was printf | od: two processes per key)
+  for k in "$@"; do
+    args+=("${#k}")
+    for (( i = 0; i < ${#k}; i++ )); do printf -v c %d "'${k:i:1}"; args+=("$c"); done
+  done
   busctl --user emit "/$file" org.kde.kconfig.notify ConfigChanged 'a{saay}' 1 "$group" "$#" "${args[@]}" >/dev/null 2>&1
 }
 

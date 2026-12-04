@@ -297,6 +297,8 @@ plymouth
 papirus-icon-theme
 mokutil
 sbsigntools
+# anti-cheat mode with the CachyOS-signed kernel (delay-eac setup --cachyos): CachyOS EAC CA into the Secure Boot db
+sbctl
 tpm2-tools
 ## DelayOS apps (Settings, Store, Task Manager, Files): explicit so they never depend on what the Plasma packages pull in
 kirigami

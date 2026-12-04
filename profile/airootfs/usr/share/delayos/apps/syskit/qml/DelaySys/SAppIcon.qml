@@ -21,7 +21,15 @@ Item {
     readonly property bool resolver: typeof iconResolver !== "undefined" && iconResolver !== null
     readonly property string themeName: root.isPath || root.source === "" ? root.fallback : root.source
     // file of the theme icon: "" while it is being looked up, "-" when there is none
-    readonly property string themeFile: { if (!root.resolver || root.isFile) return "-"; iconResolver.rev; return iconResolver.path(root.themeName) }
+    // rev is read only while the answer can still change ("" looking, "-" none yet): a found icon no longer
+    // depends on it, so the lookups of other icons (a bump every 30 ms while a Store page fills) do not call
+    // Python again for every icon already shown, kept pages included
+    readonly property string themeFile: {
+        if (!root.resolver || root.isFile) return "-"
+        const p = iconResolver.path(root.themeName)
+        if (p === "" || p === "-") iconResolver.rev
+        return p
+    }
     readonly property int px: Math.ceil(root.size * (Screen.devicePixelRatio || 1))
     Image {
         id: img

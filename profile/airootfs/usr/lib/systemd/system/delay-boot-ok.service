@@ -9,7 +9,8 @@ DefaultDependencies=yes
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/usr/bin/true
+# no ExecStart= (allowed for oneshot): starting only marks the unit active, without a process
+# (it was /usr/bin/true, a fork + exec in the middle of the boot; round 15)
 # a clean shutdown or restart counts as a good start too
 ExecStop=/usr/local/bin/delay-recovery-ctl boot-ok --quiet
 TimeoutStopSec=15

@@ -109,6 +109,9 @@ post_upgrade() {
     _tmp_fstab || true
     _latency_cmdline
     _rtc_windows || true
+    # round 15: delay-eac-facts runs from its timer 1 minute after boot (timers.target.d drop-in),
+    # no longer at boot itself: the link older installs made in multi-user.target.wants goes
+    rm -f /etc/systemd/system/multi-user.target.wants/delay-eac-facts.service
     # new in diet round 2 (they start at the next boot anyway): the watch that removes unused
     # Flatpak runtimes, and the CUPS socket (cupsd itself only runs while it is used)
     if [ -d /run/systemd/system ]; then

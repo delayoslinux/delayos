@@ -1,4 +1,5 @@
-#!/usr/bin/python3
+#!/usr/bin/python3 -IS
+# -IS: standard library only, so no site (.pth files, user site) at every hotkey
 """DelayOS shell popups remote control (stream shell-popups).
 
     delay-shell toggle|show|hide <popup>
@@ -170,7 +171,7 @@ def _reply(sock, serial):
 
 def _connect():
     import os
-    import socket
+    import _socket as socket      # the C module: `socket` also imports enum, selectors and more (stdlib startup)
     addr = os.environ.get("DBUS_SESSION_BUS_ADDRESS") or \
         "unix:path=%s/bus" % os.environ.get("XDG_RUNTIME_DIR", "/run/user/%d" % os.getuid())
     for part in addr.split(";"):

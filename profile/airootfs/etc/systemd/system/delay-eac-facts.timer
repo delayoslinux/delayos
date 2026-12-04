@@ -1,0 +1,10 @@
+# DelayOS: the root-only anti-cheat facts (delay-eac-facts.service) a minute after boot, when the login
+# screen or the desktop is up, instead of in the middle of the boot (round 15). Pulled in by
+# /usr/lib/systemd/system/timers.target.d/10-delay-eac-facts.conf (no "systemctl enable" needed).
+[Unit]
+Description=DelayOS anti-cheat mode: boot facts a minute after the start
+ConditionPathExists=/sys/firmware/efi
+
+[Timer]
+OnBootSec=1min
+AccuracySec=15s

@@ -318,18 +318,33 @@ def _lite(a, inst=None):
     return r
 
 
+_PKG_MAPS = [None, {}, {}]      # [the index dict they were made from, package -> app, alt package -> app]
+
+
+def _pkg_maps():
+    """Package name -> app and alternative (repo) package -> app, made once per index. _get() walked all
+    the several thousand apps up to twice for every id that is not an AppStream id (repo package names
+    in the home rows, the 116 Mac-app candidates): in a worker, but holding the GIL while the window starts."""
+    apps = _index["apps"]
+    m = _PKG_MAPS
+    if m[0] is not apps:
+        by_pkg, by_alt = {}, {}
+        for x in apps.values():
+            by_pkg.setdefault(x["pkg"].lower(), x)          # the first in index order, as the walk found it
+            by_alt.setdefault((x.get("alt") or {}).get("pkg", "").lower(), x)
+        m[:] = [apps, by_pkg, by_alt]
+    return m[1], m[2]
+
+
 def _get(app_id):
     a = _index["apps"].get(app_id.lower())
     if a:
         return a
     q = app_id.lower()
-    for x in _index["apps"].values():  # by package name (repo) or flatpak ref name
-        if x["pkg"].lower() == q:
-            return x
-    for x in _index["apps"].values():  # the repository package of an app whose Flathub entry replaced it ("steam")
-        if (x.get("alt") or {}).get("pkg", "").lower() == q:
-            return x
-    return None
+    by_pkg, by_alt = _pkg_maps()
+    # by package name (repo) or flatpak ref name, then the repository package of an app whose Flathub entry
+    # replaced it ("steam")
+    return by_pkg.get(q) or by_alt.get(q)
 
 
 # ---- installed state ------------------------------------------------------------------
@@ -427,9 +442,10 @@ def home():
         ess.append(x)
     rows = []
     for cid, label, cats in CATEGORIES[2:6]:
-        lst = [_lite(_get(i), inst) for i in POPULAR_BY_CAT.get(cid, []) if _get(i)]
+        lst = [_lite(a, inst) for a in map(_get, POPULAR_BY_CAT.get(cid, [])) if a]
         if len(lst) < 4:
-            lst += [x for x in category(cid, 8)["apps"] if x["id"] not in [y["id"] for y in lst]]
+            have = {y["id"] for y in lst}
+            lst += [x for x in category(cid, 8)["apps"] if x["id"] not in have]
         rows.append({"id": cid, "label": label, "apps": lst[:4]})
     return {"essentials": ess, "rows": rows, "categories": [{"id": c[0], "label": c[1]} for c in CATEGORIES], "status": status()}
 
@@ -454,6 +470,20 @@ def category(cid, limit=400):
     return {"id": cid, "apps": [_lite(a, inst) for a in lst[:limit]]}
 
 
+_SEARCH_ROWS = [None, []]       # [the index dict, [(name, id, keywords, summary) lowercased + the app]]
+
+
+def _search_rows():
+    """The lowercased search fields of every app, made once per index (search() lowercased four strings of
+    each of the several thousand apps at every query)."""
+    apps = _index["apps"]
+    m = _SEARCH_ROWS
+    if m[0] is not apps:
+        m[:] = [apps, [(a["name"].lower(), a["id"].lower(), (a.get("kw") or "").lower(),
+                        (a.get("summary") or "").lower(), a) for a in apps.values()]]
+    return m[1]
+
+
 def search(q, limit=60):
     build_index()
     q = q.strip().lower()
@@ -461,17 +491,16 @@ def search(q, limit=60):
         return []
     inst = installed_set()
     scored = []
-    for a in _index["apps"].values():
-        n = a["name"].lower()
+    for n, lid, kw, summ, a in _search_rows():
         if n == q:
             s = 0
         elif n.startswith(q):
             s = 1
         elif q in n:
             s = 2
-        elif q in a["id"].lower() or q in a["kw"].lower():
+        elif q in lid or q in kw:
             s = 3
-        elif q in a["summary"].lower():
+        elif q in summ:
             s = 4
         else:
             continue

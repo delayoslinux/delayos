@@ -19,6 +19,27 @@ Rectangle {
     readonly property bool hasMatch: big ? bigCount > 0 : matches.length > 0
     signal replacedAll(int count)
     onBigChanged: if (visible) { matches = []; current = -1; bigCount = 0; bigIndex = 0; recompute(false) }
+    // Another tab while the bar is open: the matches were the old document's offsets (F3 / 바꾸기 then
+    // selected and replaced arbitrary text in the new one) and the old editor kept its highlight boxes.
+    property var _prevEditor: null
+    property bool _prevBig: false
+    onEditorChanged: {
+        const old = _prevEditor, oldBig = _prevBig
+        const nowBig = !!editor && editor.large === true
+        _prevEditor = editor
+        _prevBig = nowBig
+        if (old === editor) return
+        if (old) {
+            try {
+                if (oldBig) { if (old.doc) old.doc.setFind("", false, false); old.regexNote = false }
+                else old.matches = []
+            } catch (e) {}          // the tab was closed
+        }
+        if (visible && editor && nowBig === oldBig) {
+            // (a switch between a small and a large document is handled by onBigChanged)
+            matches = []; current = -1; bigCount = 0; bigIndex = 0; recompute(false)
+        }
+    }
 
     width: 360
     height: replaceMode ? 84 : 48
@@ -77,8 +98,15 @@ Rectangle {
                 out.push({ s: m.index, e: m.index + m[0].length })
             }
         }
-        matches = out
-        editor.matches = out
+        // the same matches as before (typing away from them, 150 ms after each key): the arrays are kept, so the
+        // editor keeps its highlight boxes instead of building up to 400 of them again
+        let same = out.length === matches.length && editor.matches === matches
+        for (let i = 0; same && i < out.length; i++)
+            same = out[i].s === matches[i].s && out[i].e === matches[i].e
+        if (!same) {
+            matches = out
+            editor.matches = out
+        }
         if (selectNearest) {
             const pos = editor.area.selectionStart
             let idx = out.findIndex(o => o.s >= pos)

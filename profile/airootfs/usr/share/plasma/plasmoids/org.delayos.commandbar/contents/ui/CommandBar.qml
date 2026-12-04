@@ -110,7 +110,7 @@ PopupWindow {
     function activate(i) {
         if (isCommand) {
             if (command.length) {
-                runner.exec("delay-run-in-terminal " + runner.q(command))
+                runner.launch("delay-run-in-terminal " + runner.q(command))
                 bar.close()
             }
         } else if (q.trim().length) {

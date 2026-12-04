@@ -432,3 +432,13 @@ Android 앱 296 / 640, 터미널 146 / 500, 작업 관리자 차가움 648, 계�
 - 시스템 22개 통과: sysctl (systemd-sysctl 경고 없음), resolved, PipeWire·WirePlumber 재시작·설정 병합, 출력 장치 suspend 0, modprobe.d 파싱. 게이밍 모드 켜기/끄기 9개 통과 (바뀐 값 전부 원래대로). 디스플레이 백엔드 10개 통과 (실제 KWin: 주사율 유지, 20초 자동 되돌리기, 사용자 지정 2560×1440 적용·유지). 설정 앱: 디스플레이 해상도 목록, "유지할까요?" 카운트다운 후 자동 복귀, 도구 › Steam 자동 최적화 스위치 (실제로 localconfig.vdf에 씀), 검색. delay-steam-launch 실제 리눅스 테스트 통과.
 - 테스트로 고친 것: `tcp_rmem` 최대 16 MiB가 커널 7.3 기본 32 MiB를 낮추고 있었음 → 32 MiB 유지. LLMNR은 기존 `20-delay.conf`가 이미 끔 → 새 파일 삭제, `StaleRetentionSec`만 합침. PipeWire `max-quantum` 2048 → 1024: 버퍼를 직접 크게 요청하는 클라이언트(2초 요청 → node.latency 8192)는 pulse 설정·pulse.rules로 줄지 않고 max-quantum이 상한이었음 (43 → 21 ms; 안정 상태 10초 끊김 0회, VM에서도). busy polling: VM에서 단독으로 매번 더 나빠서 (3회) VM에서는 켜지 않음; 실제 PC 효과는 아직 미측정. 해상도 드롭다운 폭 180 → 230 ("(사용자 지정)" 잘림).
 - VM에서 잴 수 없었던 것: 주사율 여러 개 (가상 화면 60 Hz뿐), EEE·ASPM (vmxnet3에 없음), 게임 네트워크 지연 (VMware NAT ping의 흔들림이 차이보다 큼: 게이밍 켜기/끄기 3회 727/602, 760/760, 624/621 µs), 스케줄러 p99 (VM vCPU 스케줄링 탓에 켜기/끄기 모두 약 900 µs).
+## 라운드 15 (2026-12-04)
+
+자세한 내용과 측정값: docs/reports/round15-audio-net.md, round15-gaming.md, round15-kernel.md.
+
+- **오디오:** pipewire-pulse의 하한(`pulse.min.req/min.frag/min.quantum`)을 128에서 PipeWire 기본값 256/48000으로 되돌렸습니다. 2~10 ms를 요청하는 pulse 클라이언트 하나가 그래프 전체를 128프레임(2.7 ms)까지 끌어내려 실제 사운드카드에서 지직거림이 났습니다. 효과가 없던 `stream.properties node.latency` 줄은 지웠습니다(pipewire-pulse가 연결할 때 덮어씀). `delay-gamemode`의 max-quantum 설명은 실제 값 1024로 고쳤습니다.
+- **블루투스:** `btusb enable_autosuspend=0`. 커널의 2초 자동 절전 때문에 컨트롤러·마우스·헤드셋의 첫 입력이 USB 깨우기(수~20 ms 이상)를 기다렸습니다.
+- **유선랜 EEE:** EEE를 바꾸면 링크가 다시 협상되어 1~3초 동안 네트워크가 끊깁니다. `delay-net-latency`는 링크가 내려가 있을 때(부팅 직후, 케이블이 빠졌을 때)만 EEE를 바꾸고, `delay-gamemode-root`는 링크가 올라와 있으면 EEE를 건드리지 않습니다. ixgbe(10 GbE)는 코얼레싱 변경에 카드를 리셋하므로 게이밍 모드에서 건너뜁니다. USB 랜 어댑터는 전원 연결 중에 USB 자동 절전을 끕니다.
+- **게임 우선순위:** CachyOS ananicy 규칙이 일부 런처(Steam, Ubisoft Connect, EA app, Heroic, Wine explorer/services, EAC start_protected_game 등)를 배경 등급에 두어, 런처에서 시작한 게임이 SCHED_IDLE·nice 16·idle I/O를 물려받았습니다. `00-delayos/launchers.rules`(런처 26개 중립 값)와 게임 시작 훅의 `game_prio_fix`(nice -5, I/O best-effort 0, 타이머 슬랙 1 ns)로 고쳤습니다. build.sh는 DelayOS 규칙과 이름이 같은 CachyOS 규칙을 지워 읽는 순서에 기대지 않습니다.
+- **게이밍 모드:** 훅 순서 경쟁(시작/끝이 뒤바뀌어 부스트가 게임 중 풀리던 문제)은 GameMode의 실제 게임 목록으로 판단합니다. sched-ext가 없던 PC에서 게임 뒤에 scx_lavd를 켜던 버그를 고쳤습니다.
+- **커널 7.3.7-1:** `WQ_POWER_EFFICIENT_DEFAULT`, `ZSWAP_DEFAULT_ON`, `ACPI_DEBUG`, `PM_DEBUG`, `X86_BOOTPARAM_MEMORY_CORRUPTION_CHECK`(60초 타이머), `DEBUG_SHIRQ`, `MMIOTRACE`, `DM_DEBUG` 끔. `NR_CPUS` 8192 → 512(MAXSMP 끔: CPU 마스크가 스택에 놓임).

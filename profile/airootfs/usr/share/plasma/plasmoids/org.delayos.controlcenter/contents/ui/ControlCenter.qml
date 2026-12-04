@@ -48,6 +48,7 @@ PopupWindow {
     Runner { id: runner }
     function run(cmd) { runner.exec(cmd) }
     function runAndClose(cmd) { runner.exec(cmd); cc.close() }
+    function launchAndClose(cmd) { runner.launch(cmd); cc.close() }     // windows (kcmshell6): detached, see Runner
 
     // ------------------------------------------------------------ network (plasma-nm)
     PlasmaNM.EnabledConnections { id: enabledConnections }
@@ -450,7 +451,7 @@ PopupWindow {
                         on: cc.wifiOn || cc.wired
                         enabledState: cc.wifiHw
                         onToggled: nmHandler.enableWireless(!enabledConnections.wirelessEnabled)
-                        onDetails: cc.runAndClose("kcmshell6 kcm_networkmanagement")
+                        onDetails: cc.launchAndClose("kcmshell6 kcm_networkmanagement")
                     }
                     ToggleRow {
                         x: 11; y: 89
@@ -461,7 +462,7 @@ PopupWindow {
                         on: cc.btAvailable && cc.btOn
                         enabledState: cc.btAvailable
                         onToggled: cc.toggleBluetooth()
-                        onDetails: cc.runAndClose("kcmshell6 kcm_bluetooth")
+                        onDetails: cc.launchAndClose("kcmshell6 kcm_bluetooth")
                     }
                 }
                 Tile {

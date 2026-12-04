@@ -77,6 +77,14 @@ safe_rm "$P" "$WORK/work" "$WORK/out"
 mkdir -p "$P" "$IMG"
 cp -a "$HERE/profile/." "$P/"
 cp "$RE_PACMAN_CONF" "$P/pacman.conf"
+# Diet (round 15, docs/reports/round15-iso.md): the same NoExtract rules as the live image and installed
+# systems (no manual pages, documentation, foreign translations, test suites)
+DIET_RULES="$REPO/profile/airootfs/etc/pacman.d/delayos-noextract.conf"
+if [[ ${DELAYOS_DIET:-1} == 1 && -f $DIET_RULES ]] && ! grep -q '^NoExtract' "$P/pacman.conf"; then
+  sed -e 's/\r$//' -e '/^NoExtract[[:space:]]*=/!d' "$DIET_RULES" > "$WORK/re-noextract.conf"
+  sed -i "/^\[options\]/r $WORK/re-noextract.conf" "$P/pacman.conf"
+  rm -f "$WORK/re-noextract.conf"
+fi
 for t in "${TOOLS[@]}"; do install -Dm755 "$REPO/profile/airootfs/usr/local/bin/$t" "$P/airootfs/usr/local/bin/$t"; done
 install -Dm755 "$REPO/$SYSFILES" "$P/airootfs/usr/local/bin/delay-sysfiles"
 # a checkout on Windows may carry CRLF
@@ -113,7 +121,25 @@ ce_now=$(date +%s); ce=${DELAYOS_CLOCK_EPOCH:-$ce_now}
 if ! [[ $ce =~ ^[0-9]+$ ]] || (( ce > ce_now )); then ce=$ce_now; fi
 if grep -q 'customize_airootfs.sh' "$(command -v mkarchiso)" && [[ ! -e $P/airootfs/root/customize_airootfs.sh ]]; then
   install -d -m750 "$P/airootfs/root"
-  printf '#!/bin/sh\ntouch -m -d @%s /usr/lib/clock-epoch\nexit 0\n' "$ce" > "$P/airootfs/root/customize_airootfs.sh"
+  # Kernel modules the recovery environment can never use (round 15): it runs with nomodeset on the
+  # firmware framebuffer (GPU drivers), has no audio, no Wi-Fi/Bluetooth (wired DHCP only), no cameras/TV
+  # cards. Its own initramfs was made before this step and keeps its storage/USB/keyboard modules;
+  # depmod rebuilds the module index of what is left.
+  cat > "$P/airootfs/root/customize_airootfs.sh" <<EOF
+#!/bin/sh
+for k in /usr/lib/modules/*/kernel; do
+  [ -d "\$k" ] || continue
+  for d in drivers/gpu/drm/amd drivers/gpu/drm/radeon drivers/gpu/drm/nouveau drivers/gpu/drm/i915 drivers/gpu/drm/xe \\
+           drivers/gpu/drm/nova drivers/gpu/drm/amdxdna drivers/accel sound drivers/media drivers/staging \\
+           drivers/net/wireless net/wireless net/mac80211 net/bluetooth drivers/bluetooth drivers/infiniband \\
+           drivers/iio drivers/isdn drivers/net/can net/can drivers/net/wwan drivers/net/ieee802154 net/ieee802154; do
+    rm -rf "\$k/\$d"
+  done
+  depmod -a "\$(basename "\$(dirname "\$k")")"
+done
+touch -m -d @$ce /usr/lib/clock-epoch
+exit 0
+EOF
 fi
 
 log "Building the recovery image (mkarchiso, netboot mode)"

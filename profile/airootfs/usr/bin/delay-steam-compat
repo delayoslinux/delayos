@@ -165,11 +165,11 @@ def write_shader_threads():
     """Steam compiles Vulkan shaders with one thread by default while a game could start; let it use
     most cores (only when the user has no steam_dev.cfg of their own)."""
     path = os.path.join(STEAM, "steam_dev.cfg")
-    if os.path.exists(path):
+    # only into a Steam folder Steam made itself (never a folder of its own for a user without Steam)
+    if os.path.exists(path) or not os.path.isdir(STEAM):
         return
     threads = max(1, (os.cpu_count() or 2) * 3 // 4)
     try:
-        os.makedirs(STEAM, exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:
             f.write("unShaderBackgroundProcessingThreads %d\n" % threads)
     except OSError:
@@ -233,6 +233,10 @@ def main(argv):
     if "--status" not in argv:
         watch_libraries()
         seed_language()
+        # Before the early returns below: it used to be written only on the login that also set the default tool,
+        # so a user who already had a default (or no DelayOS Proton yet) never got it. Only while the file is
+        # missing; Steam reads it when it starts.
+        write_shader_threads()
     tool = pick_tool()
     if "--status" in argv:
         print("available: %s" % (", ".join(sorted(tool_names())) or "-"))
@@ -268,7 +272,6 @@ def main(argv):
         os.replace(tmp, CONFIG)
     except OSError:
         return 1
-    write_shader_threads()
     print("Steam Play 기본 호환 도구: %s" % tool)
     return 0
 

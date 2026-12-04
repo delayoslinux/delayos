@@ -43,6 +43,8 @@ MSG_START = "설치 프로그램을 시작하지 못했습니다."
 # Jobs that have ended in this process. storeback.installed_set() shares a list only between queries
 # of the same count, so the refresh after an install or removal never gets the list from before it.
 JOBS_DONE = 0
+# libflatpak through gi: [None] = not tried yet, then True / False (tried once per process, in a job thread)
+_GI = [None]
 
 _RE_SPACE = re.compile(r"no space left|not enough (free )?(disk )?space|insufficient space|partition \S+ too full|disk quota exceeded")
 _RE_NET = re.compile(r"could ?n[o']t resolve|could ?n[o']t connect|connection (refused|timed out|reset)|timed out|"
@@ -112,6 +114,7 @@ class Installer(QObject):
         self._state = {}   # key -> (frac, text)
         self._fin.connect(self._done, Qt.QueuedConnection)     # from worker threads, and never inside the caller's own call
         self._prog.connect(self._emit_running)
+        self._cli.connect(self._run, Qt.QueuedConnection)      # a job thread found no libflatpak: the CLI (QProcess) here
 
     # ---- QML API ---------------------------------------------------------------
     @Slot(str, str, str)
@@ -184,8 +187,10 @@ class Installer(QObject):
             # not look the app up), which reads as if the app did not exist
             self._fin.emit(key, False, MSG_OFFLINE)
             return
-        if source == "flathub" and kind == "install" and self._gi_ok():
-            threading.Thread(target=self._gi_install, args=(key, pkg), daemon=True).start()
+        if source == "flathub" and kind == "install" and _GI[0] is not False:
+            # libflatpak or the CLI is decided in the job's thread: the first `import gi` + Flatpak typelib
+            # (30-100 ms) held the window at the first 설치 click
+            threading.Thread(target=self._gi_or_cli, args=(key, pkg), daemon=True).start()
             return
         if source == "flathub":
             argv = {"install": ["flatpak", "install", "-y", "--noninteractive", "--system", "flathub", pkg],
@@ -264,13 +269,22 @@ class Installer(QObject):
 
     # ---- libflatpak --------------------------------------------------------------------------
     def _gi_ok(self):
-        try:
-            import gi
-            gi.require_version("Flatpak", "1.0")
-            from gi.repository import Flatpak  # noqa
-            return True
-        except Exception:
-            return False
+        if _GI[0] is None:
+            try:
+                import gi
+                gi.require_version("Flatpak", "1.0")
+                from gi.repository import Flatpak  # noqa
+                _GI[0] = True
+            except Exception:
+                _GI[0] = False
+        return _GI[0]
+
+    def _gi_or_cli(self, key, pkg):
+        """(job thread) libflatpak when it can be loaded, else the flatpak CLI, started on the GUI thread."""
+        if self._gi_ok():
+            self._gi_install(key, pkg)
+        else:
+            self._cli.emit(key, ["flatpak", "install", "-y", "--noninteractive", "--system", "flathub", pkg])
 
     def _gi_install(self, key, app_id):
         from gi.repository import Flatpak, GLib, Gio
@@ -379,6 +393,7 @@ class Installer(QObject):
     # written to _state and emitted straight from the libflatpak thread.
     _prog = Signal(str, float, str)
     _fin = Signal(str, bool, str)
+    _cli = Signal(str, list)
 
     def _finish_threadsafe(self, key, ok, msg):
         self._fin.emit(key, ok, msg)

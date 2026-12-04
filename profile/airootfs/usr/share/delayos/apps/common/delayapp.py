@@ -328,6 +328,15 @@ class AppBridge(QObject):
         self._app.quit()
 
 
+def _stat_sig(path):
+    """(inode, size, mtime in ns) of a file, None when it cannot be read: tells whether it changed."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    return (st.st_ino, st.st_size, st.st_mtime_ns)
+
+
 class _ThemeSync(QObject):
     def __init__(self, theme):
         super().__init__()
@@ -336,6 +345,8 @@ class _ThemeSync(QObject):
         self._arm()
         self.watcher.fileChanged.connect(self._changed)
         self.watcher.directoryChanged.connect(self._changed)
+        self._later = None
+        self._sig = _stat_sig(KDEGLOBALS)
         self.apply()
 
     def _arm(self):
@@ -346,8 +357,25 @@ class _ThemeSync(QObject):
             self.watcher.addPath(d)
 
     def _changed(self, _path):
-        # kconfig writes atomically (rename), so re-arm and re-read a moment later
-        QTimer.singleShot(150, lambda: (self._arm(), self.apply()))
+        # kconfig writes atomically (rename), so re-arm and re-read a moment later. The directory watch sees
+        # every save in ~/.config (plasmashell, kwin, other apps): the events of one moment share one timer
+        # (each used to start its own, and each read kdeglobals four times), and nothing is read again
+        # when kdeglobals itself is the same file as last time (same inode, size and mtime).
+        if self._later is None:
+            self._later = QTimer(self)
+            self._later.setSingleShot(True)
+            self._later.setInterval(150)
+            self._later.timeout.connect(self._settle)
+        if not self._later.isActive():
+            self._later.start()
+
+    def _settle(self):
+        self._arm()
+        sig = _stat_sig(KDEGLOBALS)
+        if sig is not None and sig == self._sig:
+            return
+        self._sig = sig
+        self.apply()
 
     def apply(self):
         dark, accent = read_kde_theme()

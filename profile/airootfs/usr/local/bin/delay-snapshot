@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # delay-snapshot: DelayOS 시스템 스냅샷 (btrfs). docs/recovery.md
 #
 # Layout (top level of the btrfs file system, see Calamares mount.conf):
@@ -554,8 +554,25 @@ repair_meta() { # snapshots whose info.xml was lost by a power cut (empty or mis
   (( n )) && say "설명을 잃은 스냅샷 ${n}개의 정보를 다시 만들었습니다"
   return 0
 }
+post_boot_needed() { # a look with builtins only (no process, no mount): is there anything to do after this start?
+  # Something to do: the first start after a rollback or a reset (the marker below), or a snapshot of
+  # /.snapshots without a complete info.xml or without its snapshot (power cut while one was made).
+  # Leftovers of a rollback that could not be removed are retried by "daily" (15 minutes after boot)
+  # as well. Before round 15 every start mounted the top level of the btrfs (a mount-table change next
+  # to the login screen) and ran findmnt, stat and grep per snapshot, 50 to 100 processes, for nothing.
+  local d x
+  [[ -f /var/lib/delay/snapshot-restored ]] && return 0
+  for d in /.snapshots/[0-9]*; do
+    [[ -d $d && ${d##*/} =~ ^[0-9]+$ ]] || continue
+    [[ -d $d/snapshot ]] || return 0
+    x=""; { IFS= read -r -d '' x < "$d/info.xml"; } 2>/dev/null
+    [[ $x == *'</snapshot>'* ]] || return 0
+  done
+  return 1
+}
 cmd_post_boot() { # delay-snapshot-boot.service: once after every start
   need_root
+  [[ ${1:-} == --always ]] || post_boot_needed || return 0
   supported || return 0
   open_top || return 0
   cleanup_old
@@ -601,7 +618,7 @@ while (( $# )); do
 done
 set -- "${args[@]+"${args[@]}"}"
 cmd=${1:-}; (( $# )) && shift
-mkdir -p "$RUN" 2>/dev/null
+[[ -d $RUN ]] || mkdir -p "$RUN" 2>/dev/null
 case "$cmd" in
   status)    cmd_status "$@" ;;
   list|ls)   cmd_list "$@" ;;

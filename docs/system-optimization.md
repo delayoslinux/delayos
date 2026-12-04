@@ -751,3 +751,18 @@ DelayOS 훅은 모두 좁은 트리거(패키지 이름 또는 경로)라 관계
 - NVIDIA: 프레임 페이싱 레지스트리 옵션, `InitializeSystemMemoryAllocations`의 성능 차이.
 - 실시간 지연 p99 목표(< 100 µs), USB 폴링, 오디오 퀀텀(latency.md의 `delay-latency-test`).
 - AutoFDO/Propeller 커널: 실제 9950X3D에서 `sudo delay-kprofile` 프로필 필요.
+
+## 라운드 15 (2026-12-04)
+
+docs/reports/round15-system.md, round15-iso.md, round15-apps.md, round15-kernel.md.
+
+- 1장의 "다음 커널 빌드 때" 후보 중 `ACPI_DEBUG`, `X86_BOOTPARAM_MEMORY_CORRUPTION_CHECK`, `DEBUG_SHIRQ`, `PM_DEBUG`는 7.3.7-1에서 꺼졌습니다. 모듈 6397 → 5976개.
+- zram 크기 상한 16 GiB(관리 표가 4 KiB마다 16바이트를 미리 잡음: 32 GB PC에서 약 70 MB, 64 GB에서 약 200 MB 절약).
+- delay-eac-facts는 부팅 1분 뒤 타이머로(로그인 중 Python 약 1초 제거). delay-dmiinfo는 DMI 표가 같으면 캐시를 씀(19~25 ms → 3.9 ms). delay-render-detect 대기 44 → 18 ms. delay-snapshot post-boot는 평소 부팅에서 바로 끝남. 첫 부팅 flatpak 설정은 백그라운드.
+- 설치기는 디스크에 쓰지 않을 라이브 initramfs·memtest를 더 이상 복사하지 않습니다.
+- ISO: 라이브 이미지 xz+BCJ, 라이브 initramfs에서 kms·PXE 훅 제거, Python 테스트·API 문서 제외, 복구 환경에서 쓸 수 없는 모듈 제거(round15-iso.md).
+  ISO 5,167,906,816 → **4,913,561,600 바이트**(−254 MB, −4.9 %), 복구 환경 383 → 255 MB.
+- 설치 확인(VMware, "DelayOS 설치" 더블클릭 → 디스크 지우기 → 재부팅): 설치 약 7분, 실패한 유닛 0,
+  부팅 5.0 s(커널 1.07 + initrd 0.64 + 사용자 공간 3.29), scx_lavd·BBRv3 동작, ananicy 규칙 이름 중복 0,
+  게이밍 모드 켜기 0.09 s, 끄면 scx_lavd 복원, 설정·앱 지원(EAC) 페이지 정상. journal 오류는 VM 전용 vmwgfx
+  `vmw_kms_fb_create -22`뿐(bughunt D25와 같음).

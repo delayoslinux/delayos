@@ -104,6 +104,7 @@ Window {
     property int keepPages: 64
     property bool prebuild: true
     property var incubating: null         // { file, inc } of the page being built in the background
+    property var _hooked: ({})            // file -> the Component whose statusChanged prebuildNext listens to
     onPageChanged: showPage()
     function pageComp(f, async) {
         var c = pageComps[f]
@@ -176,7 +177,12 @@ Window {
             var f = pageInfo(ids[i]).file
             if (pageItems[f]) continue
             var c = pageComp(f, true)
-            if (c.status === Component.Loading) { c.statusChanged.connect(function() { prebuildTimer.restart() }); return }
+            if (c.status === Component.Loading) {
+                // one handler per component: this runs again (timer, showPage) while the file is still compiling,
+                // and every call added another handler that stayed connected
+                if (win._hooked[f] !== c) { win._hooked[f] = c; c.statusChanged.connect(function() { prebuildTimer.restart() }) }
+                return
+            }
             if (c.status !== Component.Ready) continue
             var inc = c.incubateObject(pageStack, pageProps(ids[i], 0, true), Qt.Asynchronous)
             if (!inc) continue

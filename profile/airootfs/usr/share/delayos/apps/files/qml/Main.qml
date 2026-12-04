@@ -500,7 +500,7 @@ TWindow {
             anchors.rightMargin: 8
             anchors.verticalCenter: parent.verticalCenter
             spacing: 8
-            readonly property var drv: backend.drive()
+            readonly property var drv: (backend.viewRev, backend.drive())      // viewRev: free space after an operation
             // the free-space text and bar only when the window is wide enough for both sides
             readonly property bool roomy: status.width >= 900
             Text { visible: !win.inTrash && parent.roomy; anchors.verticalCenter: parent.verticalCenter; text: parent.drv.text || ""; font.family: Theme.font; font.pixelSize: 12; color: Theme.text2 }
@@ -623,11 +623,11 @@ TWindow {
         id: sortMenu
         Repeater {
             model: [["이름", "name"], ["수정한 날짜", "date"], ["유형", "type"], ["크기", "size"]]
-            delegate: TMenuItem { required property var modelData; text: modelData[0]; checkable: true; checked: backend.sortKey() === modelData[1]; onTriggered: backend.setSort(modelData[1], backend.sortDesc()) }
+            delegate: TMenuItem { required property var modelData; text: modelData[0]; checkable: true; checked: (backend.viewRev, backend.sortKey() === modelData[1]); onTriggered: backend.setSort(modelData[1], backend.sortDesc()) }
         }
         TMenuSeparator {}
-        TMenuItem { text: "오름차순"; checkable: true; checked: !backend.sortDesc(); onTriggered: backend.setSort(backend.sortKey(), false) }
-        TMenuItem { text: "내림차순"; checkable: true; checked: backend.sortDesc(); onTriggered: backend.setSort(backend.sortKey(), true) }
+        TMenuItem { text: "오름차순"; checkable: true; checked: (backend.viewRev, !backend.sortDesc()); onTriggered: backend.setSort(backend.sortKey(), false) }
+        TMenuItem { text: "내림차순"; checkable: true; checked: (backend.viewRev, backend.sortDesc()); onTriggered: backend.setSort(backend.sortKey(), true) }
     }
     TMenu {
         id: viewMenu
@@ -635,7 +635,7 @@ TWindow {
         TMenuItem { text: "자세히"; iconName: "list"; checkable: true; checked: win.viewMode === "list"; onTriggered: win.viewMode = "list" }
         TMenuSeparator {}
         TMenuItem { text: "세부 정보 창"; shortcut: "Alt+P"; checkable: true; checked: win.details; onTriggered: win.details = checked }
-        TMenuItem { text: "숨김 항목"; shortcut: "Ctrl+H"; checkable: true; checked: backend.showHidden(); onTriggered: backend.setShowHidden(checked) }
+        TMenuItem { text: "숨김 항목"; shortcut: "Ctrl+H"; checkable: true; checked: (backend.viewRev, backend.showHidden()); onTriggered: backend.setShowHidden(checked) }
     }
     TMenu {
         id: moreMenu

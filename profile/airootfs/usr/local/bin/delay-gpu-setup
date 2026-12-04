@@ -29,7 +29,7 @@ PACMAN=(pacman --noconfirm --noprogressbar --color never)
 NV_OPEN_MIN=$((0x1E00))   # Turing: TU1xx device ids start at 0x1e00
 NV_580_MIN=$((0x1300))    # Maxwell (GM10x) and newer up to Volta
 
-has_amd=0; has_intel=0; nv_open=0; nv_580=0; nv_old=0; n_gpu=0; nv_turing=0; nv_3d=0
+has_amd=0; has_intel=0; nv_open=0; nv_580=0; nv_old=0; n_gpu=0; nv_turing=0; nv_3d=0; nv_ampere=0
 while read -r line; do
   [[ $line =~ \[(03[0-9a-f]{2})\]:.*\[([0-9a-f]{4}):([0-9a-f]{4})\] ]] || continue
   cls=${BASH_REMATCH[1]}; ven=${BASH_REMATCH[2]}; dev=$((16#${BASH_REMATCH[3]})); n_gpu=$((n_gpu + 1))
@@ -39,6 +39,8 @@ while read -r line; do
     10de) if (( dev >= NV_OPEN_MIN )); then nv_open=1; elif (( dev >= NV_580_MIN )); then nv_580=1; else nv_old=1; fi
           # Turing: TU102/TU104/TU106/TU117 0x1e00-0x1fff, TU116 0x2180-0x21ff (0x20xx is the A100)
           if (( (dev >= 0x1E00 && dev <= 0x1FFF) || (dev >= 0x2180 && dev <= 0x21FF) )); then nv_turing=1; fi
+          # GA10x (RTX 30xx) starts at 0x2200; 0x20xx is the A100 (data centre, no Dynamic Boost)
+          (( dev >= 0x2200 )) && nv_ampere=1
           [[ $cls == 0302 ]] && nv_3d=1 ;;
   esac
 done < <(lspci -nn 2>/dev/null)
@@ -61,9 +63,11 @@ want() { # install the missing ones of "$@" when that is possible right now
   if can_install "${miss[0]}"; then say "설치: ${miss[*]}"; run "${PACMAN[@]}" -S --needed "${miss[@]}"
   else say "나중에 설치 필요 (드라이버 앱): ${miss[*]}"; fi
 }
-drop_nvidia() {
+NV_580_PKGS=(lib32-nvidia-580xx-utils nvidia-580xx-settings nvidia-580xx-dkms nvidia-580xx-utils)
+drop_nvidia() { # $1 = reason; $2 = "580" to remove the 580xx legacy driver too (no NVIDIA GPU left, or one it cannot drive)
   local rm=() p
   for p in nvidia-settings nvidia-prime lib32-nvidia-utils nvidia-open-dkms nvidia-open nvidia-utils; do installed "$p" && rm+=("$p"); done
+  if [[ ${2:-} == 580 ]]; then for p in "${NV_580_PKGS[@]}"; do installed "$p" && rm+=("$p"); done; fi
   (( ${#rm[@]} )) || return 0
   say "$1: ${rm[*]} 제거"
   run "${PACMAN[@]}" -Rns "${rm[@]}" || run "${PACMAN[@]}" -Rdd "${rm[@]}"
@@ -104,6 +108,15 @@ nv_pm
 
 if (( nv_open )); then
   say "NVIDIA (Turing 이상): 오픈 커널 모듈 드라이버"
+  # A Maxwell/Pascal/Volta card was replaced by a newer one: the 580xx legacy packages conflict with
+  # nvidia-utils/nvidia-open-dkms, and pacman --noconfirm answers its "remove the conflicting package?" question
+  # with the default "N", so the install below failed and the new card stayed on nouveau. Taken out first, but only
+  # when the new driver can be installed right now (offline, the old driver is still better than none).
+  old580=(); for p in "${NV_580_PKGS[@]}"; do installed "$p" && old580+=("$p"); done
+  if (( ${#old580[@]} )) && ! installed nvidia-open-dkms && can_install nvidia-open-dkms; then
+    say "이전 GPU의 580xx 레거시 드라이버 제거: ${old580[*]}"
+    run "${PACMAN[@]}" -Rdd "${old580[@]}"
+  fi
   # libva-nvidia-driver: hardware video decoding (VA-API over NVDEC) for Chrome, Firefox, mpv
   want nvidia-open-dkms nvidia-utils lib32-nvidia-utils nvidia-settings libva-nvidia-driver
   # the fallback kernel gets the module too (DKMS builds it once its headers are there); only the
@@ -113,6 +126,13 @@ if (( nv_open )); then
     want linux-lts-headers
   fi
   (( DRY )) || systemctl enable nvidia-suspend.service nvidia-resume.service nvidia-hibernate.service >/dev/null 2>&1
+  # Notebooks with an Ampere or newer GPU (RTX 30xx mobile and later, device id 0x2200 and up): Dynamic Boost.
+  # nvidia-powerd moves the shared power budget between CPU and GPU while a game runs (NVIDIA README, "Dynamic
+  # Boost on Linux"); without it the GPU stays at its base TGP. A desktop card or a Turing notebook has no Dynamic
+  # Boost (the daemon would only exit with an error), so it is enabled for exactly those notebooks.
+  if (( laptop && nv_ampere )) && [[ -e /usr/lib/systemd/system/nvidia-powerd.service ]]; then
+    if (( DRY )); then echo "would enable: nvidia-powerd.service"; else systemctl enable nvidia-powerd.service >/dev/null 2>&1; fi
+  fi
 elif (( nv_580 )); then
   if installed nvidia-580xx-dkms; then
     say "NVIDIA 580xx 레거시 드라이버 사용 중"
@@ -125,10 +145,12 @@ elif (( nv_580 )); then
     drop_nvidia "이 GPU는 580xx 레거시 드라이버가 필요함 (CPU 최적화 저장소를 켜면 드라이버 앱에서 설치 가능). 그때까지 nouveau 사용"
   fi
 elif (( nv_old )); then
-  drop_nvidia "오래된 NVIDIA GPU: 오픈소스 nouveau 드라이버 사용"
+  drop_nvidia "오래된 NVIDIA GPU: 오픈소스 nouveau 드라이버 사용" 580
   want vulkan-nouveau
 else
-  drop_nvidia "NVIDIA GPU 없음"
+  # also the 580xx legacy driver of a card that is gone (it was left: a DKMS build at every kernel update and
+  # nouveau blacklisted for nothing)
+  drop_nvidia "NVIDIA GPU 없음" 580
 fi
 
 # ---- Broadcom Wi-Fi chips only the proprietary "wl" driver runs (docs/compatibility.md) ----

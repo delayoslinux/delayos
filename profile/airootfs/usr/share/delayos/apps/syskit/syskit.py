@@ -186,6 +186,13 @@ class Bridge(QObject):
         if os.path.exists(kg):
             self._watch.addPath(kg)
         self._watch.fileChanged.connect(self._globals_changed)
+        # A file watch ends when the file goes away: missing at start (new user), or gone for a moment in a
+        # rename-over when the change was handled, and accent / dark stopped following for good. The
+        # directory brings it back; for any other file there it is one look into the watch list.
+        self._kg = kg
+        if os.path.isdir(os.path.dirname(kg)):
+            self._watch.addPath(os.path.dirname(kg))
+        self._watch.directoryChanged.connect(self._dir_changed)
 
     @property
     def _pool(self):
@@ -197,6 +204,10 @@ class Bridge(QObject):
         return self._pool_obj
 
     # ---- theme ---------------------------------------------------------
+    def _dir_changed(self, _d):
+        if self._kg not in self._watch.files() and os.path.exists(self._kg):
+            self._globals_changed(self._kg)
+
     def _globals_changed(self, path):
         if os.path.exists(path) and path not in self._watch.files():
             self._watch.addPath(path)  # editors replace the file

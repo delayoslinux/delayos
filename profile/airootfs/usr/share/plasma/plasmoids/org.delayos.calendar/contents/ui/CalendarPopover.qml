@@ -17,8 +17,10 @@ PopupWindow {
     readonly property bool atToday: viewYear === today.getFullYear() && viewMonth === today.getMonth()
     readonly property int firstDow: loc.firstDayOfWeek % 7   // 0 = Sunday (ko_KR)
 
+    // only a new day is a change: a new Date object every open / minute re-evaluated the 42 cells and the header
+    function syncToday() { const n = new Date(); if (n.toDateString() !== today.toDateString()) today = n }
     onAboutToShow: {
-        today = new Date()
+        syncToday()
         viewYear = today.getFullYear()
         viewMonth = today.getMonth()
     }
@@ -68,7 +70,7 @@ PopupWindow {
         running: cal.visible
         interval: 60000
         repeat: true
-        onTriggered: cal.today = new Date()
+        onTriggered: cal.syncToday()
     }
 
     FocusScope {

@@ -136,7 +136,7 @@ kde_anim_write() {
 }
 
 # Audio: PipeWire's graph quantum while gaming (docs/latency.md). The graph runs at the smallest buffer
-# any playing program asks for, but never above clock.max-quantum (2048 frames = 42.7 ms at 48 kHz); games
+# any playing program asks for, but never above clock.max-quantum (1024 frames = 21.3 ms at 48 kHz); games
 # through pipewire-pulse ask for 20 to 40 ms and get 1024 frames (21.3 ms). While gaming the ceiling is 512
 # frames (10.7 ms): every program still gets what it asked for when that is less (a native PipeWire/JACK
 # game asking for 256 or 128 runs at that), nobody is pushed below 512.

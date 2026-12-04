@@ -128,12 +128,22 @@ fi
 # The flatpak package brings it as a static remote (remotes.d, docs/bughunt/area-d.md D12). Only without
 # that file is it added from the network: "remote-add" downloads the .flatpakrepo file first, in front of
 # the first login screen (and of every start of the live medium), and offline it only failed.
-if [[ ! -e /usr/share/flatpak/remotes.d/flathub.flatpakrepo && ! -e /etc/flatpak/remotes.d/flathub.flatpakrepo ]]; then
-  flatpak remote-add --if-not-exists --system flathub https://dl.flathub.org/repo/flathub.flatpakrepo 2>/dev/null
+# Round 15: the Flatpak part runs next to the login screen instead of in front of it (two "flatpak config"
+# runs, about 0.3 s of the first boot and of every start of the live medium). The service is
+# RemainAfterExit=yes, so systemd leaves this background job alone when the script ends; the stamp is
+# written by the job itself once it is done, and an interrupted first boot repeats it.
+flatpak_setup() {
+  if [[ ! -e /usr/share/flatpak/remotes.d/flathub.flatpakrepo && ! -e /etc/flatpak/remotes.d/flathub.flatpakrepo ]]; then
+    flatpak remote-add --if-not-exists --system flathub https://dl.flathub.org/repo/flathub.flatpakrepo 2>/dev/null
+  fi
+  # Korean system: Flatpak apps download the Korean (and English) locale data (Locale extensions).
+  # Same as: pkexec /usr/lib/delayos/delay-sys-helper flatpak-lang
+  flatpak config --system --set languages "ko;en" 2>/dev/null
+  flatpak config --system --set extra-languages "ko_KR.UTF-8" 2>/dev/null
+  touch "$STAMP"
+}
+if command -v flatpak >/dev/null; then
+  flatpak_setup </dev/null >/dev/null 2>&1 &
+else
+  touch "$STAMP"
 fi
-# Korean system: Flatpak apps download the Korean (and English) locale data (Locale extensions).
-# Same as: pkexec /usr/lib/delayos/delay-sys-helper flatpak-lang
-flatpak config --system --set languages "ko;en" 2>/dev/null
-flatpak config --system --set extra-languages "ko_KR.UTF-8" 2>/dev/null
-
-touch "$STAMP"
