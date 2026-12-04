@@ -90,9 +90,10 @@ mode_of() { # $1 = path relative to airootfs
     *) MODE=644
        if [[ -x $TREE/$1 && ! -d $TREE/$1 ]]; then
          IFS= read -r -n2 sb < "$TREE/$1" 2>/dev/null || true
-         [[ $sb == '#!' ]] && MODE=755
+         if [[ $sb == '#!' ]]; then MODE=755; fi
        fi ;;
   esac
+  return 0
 }
 
 cmd_check() {
