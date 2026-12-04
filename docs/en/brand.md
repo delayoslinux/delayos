@@ -154,7 +154,7 @@ In a web page's `<head>`, include this.
 | `delayfetch` / fastfetch | `/usr/share/delayos/fastfetch/logo.txt` (the symbol converted to half-cell block characters, 34×17 cells, color `$1`–`$3` per band) |
 | Tray icon of the Windows integration helper | `$DelayIconB64` inside `agent.ps1` (16/20/24/32px `.ico`) |
 
-The login screen (SDDM), lock screen, recovery environment, and GRUB menu have no logo. The login and lock screens have no logo in the screen design (`docs/en/ui-spec.md`), the recovery environment is a text screen, and GRUB uses a text menu without a theme.
+The login screen (SDDM), lock screen, recovery environment, and GRUB menu have no logo. The login and lock screens have no logo by design, the recovery environment is a text screen, and GRUB uses a text menu without a theme.
 
 ## 10. Regenerating
 
