@@ -32,9 +32,19 @@ else
     rm -f "$d/DelayOS-WindowsCmd.profile"
 fi
 if command -v distrobox >/dev/null 2>&1; then
-    # container names from podman/docker without starting them (distrobox list is the same, slower)
-    names=$( (podman ps -a --format '{{.Names}} {{.Labels}}' 2>/dev/null || docker ps -a --format '{{.Names}} {{.Labels}}' 2>/dev/null) |
-             awk '/manager:distrobox/ { print $1 }')
+    # container names from podman/docker without starting them (distrobox list is the same, slower).
+    # Only when this user has containers at all: a rootless `podman ps` can start podman's pause process
+    # (catatonit), which then stays running for the session (seen in round 17 after terminal starts).
+    # (the same test as Settings › 앱 호환성, appsupport.py: <driver>-containers/containers.json, "[]" when empty)
+    names= has=
+    for cj in "${XDG_DATA_HOME:-$HOME/.local/share}"/containers/storage/*-containers/containers.json; do
+        [ -s "$cj" ] && [ "$(tr -d ' \n' < "$cj")" != "[]" ] && has=1
+    done
+    if [ -n "$has" ]; then
+        names=$(podman ps -a --format '{{.Names}} {{.Labels}}' 2>/dev/null | awk '/manager:distrobox/ { print $1 }')
+    elif [ -S /run/docker.sock ] && [ -w /run/docker.sock ]; then
+        names=$(docker ps -a --format '{{.Names}} {{.Labels}}' 2>/dev/null | awk '/manager:distrobox/ { print $1 }')
+    fi
     for f in "$d"/distrobox-*.profile; do
         [ -e "$f" ] || continue
         n=${f##*/distrobox-}; n=${n%.profile}
