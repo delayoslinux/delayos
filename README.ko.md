@@ -110,7 +110,7 @@ profile/              archiso 프로필
 
 ## 출처 / 영감
 
-- **UI/UX는 FlowOS에서 영감을 받았습니다.** FlowOS는 비공개 소스입니다. DelayOS 데스크톱은 FlowOS의 공개 스크린샷과 데모 영상만 보고 처음부터 새로 작성했으며, FlowOS의 코드·로고·그림은 쓰지 않았습니다([docs/ko/brand.md](docs/ko/brand.md)). 이 저장소의 코드는 모두 GPL-3.0으로 공개됩니다.
+- **DelayOS 데스크톱(상단 바, 독, 앱, 테마)은 이 프로젝트에서 처음부터 새로 만들었습니다.** 이 저장소의 코드는 모두 GPL-3.0으로 공개됩니다.
 - **성능 튜닝은 CachyOS에서 영감을 받았습니다.** 스케줄러·sysctl·I/O 설정은 CachyOS가 공개한 작업을 따르고, 선택 기능인 안티치트 모드는 CachyOS의 EAC 커널과 인증서를 씁니다.
 - Arch Linux, KDE Plasma, Wine/Proton, DXVK, Sober 등 많은 오픈소스 프로젝트 위에 만들어졌습니다.
 

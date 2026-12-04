@@ -107,7 +107,7 @@ The documentation is in [docs/en](docs/en/README.md) (English) and [docs/ko](doc
 
 ## Credits / Inspiration
 
-- **UI/UX inspired by FlowOS.** FlowOS is closed source. DelayOS's desktop was written from scratch from FlowOS's public screenshots and demo videos; no FlowOS code, logo or artwork is used (see [docs/en/brand.md](docs/en/brand.md)). The code here is all open under GPL-3.0.
+- **The DelayOS desktop (top bar, dock, apps, themes) was written from scratch for this project.** All code here is open under GPL-3.0.
 - **Performance tuning inspired by CachyOS.** Scheduler, sysctl and I/O settings follow CachyOS's published work, and the optional anti-cheat mode uses CachyOS's EAC kernel and certificate.
 - Built on Arch Linux, KDE Plasma, Wine/Proton, DXVK, Sober, and many other open-source projects.
 

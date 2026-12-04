@@ -108,7 +108,7 @@ Every band of the symbol is a linear gradient running from top left to bottom ri
 - Do not re-set the wordmark in a different font. When writing the name in body text, just write `DelayOS` as plain text.
 - Do not change the size ratio, spacing, or position between the symbol and the text.
 - Do not place the symbol on an icon tile (rounded square) or enclose it in another shape.
-- Do not mix it with another product's logo to make a new logo. Do not use the names, logos, or artwork of FlowOS/Velotic anywhere.
+- Do not mix it with another product's logo to make a new logo. Do not use the names, logos, or artwork of other operating systems or companies anywhere.
 
 ## 8. Files
 
