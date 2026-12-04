@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to install DelayOS (for Windows users)</title>
+<meta name="description" content="Step-by-step guide for Windows users: download DelayOS, make a USB stick with Rufus, start the PC from it and install DelayOS next to Windows or on its own.">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="How to install DelayOS">
+<meta property="og:description" content="Download, make a USB stick with Rufus, start from it, install. A guide for Windows users.">
+<meta property="og:image" content="https://robiox-ui.github.io/delayos/img/installer.png">
+<meta name="theme-color" content="#0E1224">
+<link rel="icon" type="image/png" href="../img/favicon.png">
+<link rel="canonical" href="https://robiox-ui.github.io/delayos/install/">
+<meta property="og:url" content="https://robiox-ui.github.io/delayos/install/">
+<link rel="alternate" hreflang="en" href="https://robiox-ui.github.io/delayos/install/">
+<link rel="alternate" hreflang="ko" href="https://robiox-ui.github.io/delayos/ko/install/">
+<link rel="alternate" hreflang="x-default" href="https://robiox-ui.github.io/delayos/install/">
+<script>if(/\/index\.html$/.test(location.pathname))history.replaceState(null,"",location.pathname.replace(/index\.html$/,"")+location.search+location.hash)</script>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap nav-in">
+    <a class="brand" href="../"><img src="../img/lockup.svg" alt="DelayOS" height="28"></a>
+    <nav class="links">
+      <a href="../#features">Features</a>
+      <a href="../#download">Download</a>
+      <a href="https://github.com/robiox-ui/delayos">GitHub</a>
+      <a class="lang" href="../ko/install/" lang="ko" hreflang="ko" onclick="try{localStorage.setItem('delayos-lang','ko')}catch(e){}">한국어</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+<section class="guide-head">
+  <div class="wrap narrow">
+    <p class="tag">Guide for Windows users</p>
+    <h1>How to install DelayOS</h1>
+    <p class="lead">You need a USB stick (8 GB or larger) and about 30 minutes. You can try DelayOS from the USB stick first without changing anything on your PC, and you can keep Windows.</p>
+    <ul class="toc">
+      <li><a href="#step-1">1. Download</a></li>
+      <li><a href="#step-2">2. USB stick</a></li>
+      <li><a href="#step-3">3. Boot menu</a></li>
+      <li><a href="#step-4">4. Choose the USB</a></li>
+      <li><a href="#step-5">5. Start DelayOS</a></li>
+      <li><a href="#step-6">6. Install</a></li>
+      <li><a href="#secure-boot">Secure Boot</a></li>
+      <li><a href="#vm">Try it in a VM</a></li>
+      <li><a href="#faq">FAQ</a></li>
+    </ul>
+  </div>
+</section>
+
+<section class="guide">
+  <div class="wrap narrow">
+
+    <div class="note warn">
+      <p><b>Before you start: back up your files.</b> Installing an operating system changes your disk. Copy anything important (photos, documents, game saves) to another drive or to the cloud first.</p>
+    </div>
+
+    <ol class="steps">
+
+      <li>
+        <h3 id="step-1">Download DelayOS</h3>
+        <p>Go to the <a href="../#download">download section</a> and click <b>Download ISO</b>. You get one large file named like <code>delayos-2026.12.04-x86_64.iso</code> (about 4.3 GB<!-- size: measure -->). An <b>ISO</b> is simply a disk image: everything DelayOS needs, packed in one file.</p>
+        <p class="muted">Optional: check that the download is not damaged. Open PowerShell in your Downloads folder (in File Explorer: <b>File › Open Windows PowerShell</b>, or right-click the folder background › <b>Open in Terminal</b>) and run:</p>
+        <pre class="code"><code>Get-FileHash .\DelayOS-*.iso</code></pre>
+        <p class="muted">The long number it prints should match the SHA-256 shown in the download section.</p>
+        <figure class="shot"><img src="../img/install/01-download.png" alt="Screenshot: the Download ISO button on the DelayOS website" width="1280" height="800" loading="lazy"></figure>
+      </li>
+
+      <li>
+        <h3 id="step-2">Put it on a USB stick with Rufus</h3>
+        <p>Use a USB stick of <b>8 GB or larger</b>. <b>Everything on the stick will be erased.</b></p>
+        <ol>
+          <li>Download Rufus from <a href="https://rufus.ie">rufus.ie</a> and open it (no install needed).</li>
+          <li><b>Device:</b> pick your USB stick. Double-check it is the right one.</li>
+          <li><b>Boot selection:</b> click <b>SELECT</b> and choose the DelayOS ISO.</li>
+          <li><b>Partition scheme:</b> <b>GPT</b>. <b>Target system:</b> <b>UEFI (non CSM)</b>.</li>
+          <li>Click <b>START</b>. When Rufus asks how to write the image, choose <b>Write in DD Image mode</b> and click OK.</li>
+        </ol>
+        <p class="muted">Why DD mode: it copies the image exactly as it is, which works best for this kind of ISO. <b>Write in ISO Image mode</b> also works; if you use it, keep <b>File system</b> on <b>FAT32</b> (do not change it to NTFS).</p>
+        <p class="muted">Alternative: <a href="https://www.ventoy.net">Ventoy</a>. Make a Ventoy stick once, then just copy the ISO file onto it. If your PC has Secure Boot on, Rufus is the simpler choice (see <a href="#secure-boot">Secure Boot</a>).</p>
+        <figure class="shot"><img src="../img/install/02-rufus.png" alt="Screenshot: Rufus with the DelayOS ISO selected, GPT and UEFI (non CSM)" width="1280" height="800" loading="lazy"></figure>
+      </li>
+
+      <li>
+        <h3 id="step-3">Restart and open the boot menu</h3>
+        <p>Leave the USB stick plugged in and restart the PC. As soon as the screen goes dark, tap the boot-menu key for your PC a few times. These are the <b>usual</b> keys; your model may differ (look for a message like "Press F12 for boot menu" on the first screen).</p>
+        <table class="tbl">
+          <thead><tr><th>PC brand</th><th>Boot menu key</th></tr></thead>
+          <tbody>
+            <tr><td>Acer</td><td><kbd>F12</kbd></td></tr>
+            <tr><td>ASUS</td><td><kbd>F8</kbd> or <kbd>Esc</kbd></td></tr>
+            <tr><td>Dell</td><td><kbd>F12</kbd></td></tr>
+            <tr><td>HP</td><td><kbd>F9</kbd> or <kbd>Esc</kbd></td></tr>
+            <tr><td>Lenovo</td><td><kbd>F12</kbd> (or the small Novo button)</td></tr>
+            <tr><td>MSI</td><td><kbd>F11</kbd></td></tr>
+            <tr><td>Gigabyte</td><td><kbd>F12</kbd></td></tr>
+            <tr><td>ASRock</td><td><kbd>F11</kbd></td></tr>
+            <tr><td>Samsung</td><td><kbd>F2</kbd> or <kbd>Esc</kbd></td></tr>
+            <tr><td>LG</td><td><kbd>F10</kbd></td></tr>
+            <tr><td>Microsoft Surface</td><td>Hold <b>Volume Down</b> while you press the power button</td></tr>
+          </tbody>
+        </table>
+        <p class="muted">No luck with the keys? From Windows: <b>Settings › System › Recovery › Advanced startup › Restart now</b>, then <b>Use a device</b> and pick the USB stick.</p>
+        <figure class="shot"><img src="../img/install/03-bootmenu.png" alt="Photo: a PC boot menu listing the USB stick" width="1280" height="800" loading="lazy"></figure>
+      </li>
+
+      <li>
+        <h3 id="step-4">Choose the USB stick</h3>
+        <p>In the boot menu, pick the USB stick with the arrow keys and press <kbd>Enter</kbd>. It is often shown as <b>"UEFI: <i>brand of your stick</i>"</b> (for example "UEFI: SanDisk").</p>
+        <p class="muted">A blue screen saying "Verification failed" instead? That is the one-time Secure Boot step, explained in <a href="#secure-boot">Secure Boot</a> below. It takes about a minute.</p>
+        <figure class="shot"><img src="../img/install/04-choose-usb.png" alt="Photo: the USB stick selected in the boot menu" width="1280" height="800" loading="lazy"></figure>
+      </li>
+
+      <li>
+        <h3 id="step-5">DelayOS starts</h3>
+        <p>A short menu appears. DelayOS starts <b>in English</b> by itself after 5 seconds; for Korean, choose the second entry, <b>DelayOS (한국어)</b>. If the screen stays black or garbled, restart and pick <b>DelayOS safe mode (basic graphics)</b>.</p>
+        <p>DelayOS now runs from the USB stick. Nothing on your PC has changed yet. If a welcome window opens, click <b>Install DelayOS</b> (or <b>Try it first</b> to look around). The <b>Install DelayOS</b> icon is also on the desktop, so you can install later.</p>
+        <figure class="shot"><img src="../img/install/05-live-welcome.png" alt="Screenshot: the DelayOS desktop running from the USB stick, with the Install DelayOS icon" width="1280" height="800" loading="lazy"></figure>
+      </li>
+
+      <li>
+        <h3 id="step-6">Answer a few questions and wait</h3>
+        <p>The installer asks only a few things:</p>
+        <ul>
+          <li><b>Welcome:</b> language.</li>
+          <li><b>Choose your edition</b> (one download, two editions):
+            <ul>
+              <li><b>Full</b> (default, pick this if unsure): everything. Windows apps and games, Steam, Android apps, apps from other Linux systems (.deb/.rpm), the NVIDIA driver on NVIDIA PCs, Firefox and the Store. About X GB on disk<!-- size: measure -->.</li>
+              <li><b>Lite</b>: for older or small PCs. The desktop, the DelayOS apps, Firefox, drivers and Windows apps, with a lighter look. Proton for games is one click in the Store, and the Store can switch you to Full later. About X GB on disk<!-- size: measure -->.</li>
+            </ul>
+          </li>
+          <li><b>Where to install:</b>
+            <ul>
+              <li><b>Install alongside</b> (next to Windows): keeps Windows and your files. Drag the slider to give DelayOS space (20 GB at least; more if you want to install games).</li>
+              <li><b>Erase disk</b>: removes <b>everything</b> on that disk, Windows included. Use it only on an empty disk or if you really want DelayOS alone.</li>
+            </ul>
+          </li>
+          <li><b>Your account:</b> your name, a user name and a password.</li>
+          <li><b>Time zone and keyboard layout.</b></li>
+        </ul>
+        <p>Check the summary and click <b>Install</b>. It took about 7 minutes in our tests; a slow USB stick takes longer. When it says it is done, restart, and <b>remove the USB stick</b> when the screen goes dark.</p>
+        <figure class="shot"><img src="../img/install/06-installer-welcome.png" alt="Screenshot: the DelayOS installer welcome screen" width="1280" height="800" loading="lazy"><figcaption>Welcome</figcaption></figure>
+        <figure class="shot"><img src="../img/install/07-installer-disk.png" alt="Screenshot: choosing where to install, with Install alongside and Erase disk" width="1280" height="800" loading="lazy"><figcaption>Where to install</figcaption></figure>
+        <figure class="shot"><img src="../img/install/08-installer-user.png" alt="Screenshot: entering your name and password" width="1280" height="800" loading="lazy"><figcaption>Your account</figcaption></figure>
+        <figure class="shot"><img src="../img/install/09-installer-progress.png" alt="Screenshot: the installer copying files, with a progress bar" width="1280" height="800" loading="lazy"><figcaption>Installing</figcaption></figure>
+        <figure class="shot"><img src="../img/install/10-first-boot.png" alt="Screenshot: DelayOS after the first restart" width="1280" height="800" loading="lazy"><figcaption>First start of the installed DelayOS</figcaption></figure>
+      </li>
+
+    </ol>
+
+    <h2 id="secure-boot">Secure Boot</h2>
+    <p>Secure Boot is a PC setting that only lets trusted software start. <b>You do not need to turn it off for DelayOS.</b> Instead, the first time you start the USB stick on a PC, you tell that PC once to trust DelayOS. A blue screen with white text appears; use the keyboard:</p>
+    <ol>
+      <li>"Verification failed": press <kbd>Enter</kbd>.</li>
+      <li>"Shim UEFI key management": press any key within 10 seconds.</li>
+      <li>Choose <b>Enroll key from disk</b>.</li>
+      <li>Choose the USB stick (<code>ARCHISO_EFI</code>), then the file <code>delayos-general-ca.cer</code>.</li>
+      <li><b>Continue</b> › <b>Yes</b> › <b>Reboot</b>.</li>
+    </ol>
+    <p>The PC restarts and DelayOS starts. This happens once per PC; the installed DelayOS also starts with Secure Boot on. Full guide with pictures: <a href="https://github.com/robiox-ui/delayos/blob/main/docs/en/secure-boot.md">Secure Boot guide</a>.</p>
+    <div class="note">
+      <p><b>The PC shows its own error ("Secure Boot Violation", "Invalid signature") and no blue screen?</b> Some laptops do not trust third-party software by default. Open the firmware (BIOS) settings and turn on <b>Allow Microsoft 3rd Party UEFI CA</b> (the name varies by brand). Secure Boot itself can stay on.</p>
+      <p><b>Or turn Secure Boot off</b> in the firmware settings: then the USB stick starts without the blue screen. DelayOS installed this way does not start with Secure Boot until you run one command in DelayOS (<code>sudo delay-winsetup sb-setup</code>); after that you can turn Secure Boot back on. If Windows uses BitLocker, have your recovery key ready before changing Secure Boot.</p>
+    </div>
+
+    <h2 id="vm">Try it in a virtual machine first</h2>
+    <p>A virtual machine runs DelayOS in a window on Windows, without touching your disk. Good for looking around; games run slowly there.</p>
+    <ol>
+      <li>Install <b>VMware Workstation</b> (free for personal use) or <b>VirtualBox</b>.</li>
+      <li>Create a new virtual machine. Type: <b>Linux</b>, version: <b>Arch Linux (64-bit)</b> (or "Other Linux 64-bit").</li>
+      <li>Give it <b>4 GB of memory or more</b>, <b>2 or more CPUs</b> and a <b>40 GB or larger</b> disk.</li>
+      <li>Turn on <b>EFI</b> (VirtualBox: Settings › System › Enable EFI; VMware: Options › Advanced › Firmware type UEFI).</li>
+      <li>Attach the DelayOS ISO as the CD/DVD drive and start the virtual machine.</li>
+    </ol>
+
+    <h2 id="faq">Questions</h2>
+    <div class="faq">
+      <details>
+        <summary>Will it erase Windows?</summary>
+        <p>Only if you choose <b>Erase disk</b>. <b>Install alongside</b> keeps Windows and your files and only uses free space. Still, back up first, every time: changing partitions always carries some risk.</p>
+      </details>
+      <details>
+        <summary>Can I keep Windows?</summary>
+        <p>Yes. With <b>Install alongside</b> both stay on the PC (dual boot). When the PC starts, a short menu lets you choose DelayOS or Windows.</p>
+      </details>
+      <details>
+        <summary>How do I go back to Windows only?</summary>
+        <p>Simplest: reinstall Windows with Microsoft's <b>Media Creation Tool</b> (this erases the disk, so back up first). To keep Windows as it is: in Windows, open <b>Disk Management</b>, delete the DelayOS partitions, extend C: into the free space, and remove the DelayOS boot entry. The exact steps are in the <a href="https://github.com/robiox-ui/delayos/blob/main/docs/en/windows-setup.md#removal-deleting-delayos-and-giving-the-space-back-to-windows">removal guide</a>. Deleting partitions cannot be undone, so check each one before you delete it.</p>
+      </details>
+      <details>
+        <summary>Do my Windows games and apps work?</summary>
+        <p>Many do. Double-clicking an <code>.exe</code> or <code>.msi</code> runs it with the built-in Delay Engine (Wine/Proton), and Steam runs Windows games through Proton. Games with <b>kernel-level anti-cheat</b> (for example Valorant) usually do not work, and some online games block Linux. A mode for Easy Anti-Cheat games is prepared but <b>not yet verified on real PCs</b>. Adobe apps do not work. Check a game on <a href="https://www.protondb.com">ProtonDB</a> or <a href="https://areweanticheatyet.com">Are We Anti-Cheat Yet</a> before you switch.</p>
+      </details>
+      <details>
+        <summary>What hardware do I need?</summary>
+        <p>A 64-bit Intel or AMD PC (x86-64), <b>4 GB of RAM or more</b> recommended (it runs from 1 GB with a lighter desktop), and <b>at least 20 GB</b> of disk space (40 GB or more if you want to install games). A PC made in the last 10 years or so is usually fine. Macs with Apple chips (M1 and newer) are not supported.</p>
+      </details>
+      <details>
+        <summary>The PC starts Windows instead of the USB stick.</summary>
+        <p>Use the boot menu key again (<a href="#step-3">step 3</a>), or <b>Settings › System › Recovery › Advanced startup</b>. Try another USB port (a port directly on the PC, not a hub), or make the stick again in Rufus.</p>
+      </details>
+    </div>
+
+    <p class="muted small">Still stuck? Ask on <a href="https://github.com/robiox-ui/delayos/issues">GitHub Issues</a> with your PC model and a photo of the screen.</p>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <img src="../img/logo.svg" alt="" width="28" height="28">
+    <p>DelayOS is built on Arch Linux, KDE Plasma, Wine/Proton, DXVK and many other open-source projects. None of them is affiliated with DelayOS. Rufus, Ventoy, VMware and VirtualBox are made by others. All trademarks belong to their owners.</p>
+    <a href="../">DelayOS</a>
+  </div>
+</footer>
+
+</body>
+</html>
