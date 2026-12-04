@@ -14,7 +14,7 @@ DelayOS는 Arch Linux와 KDE Plasma 6(Wayland) 위에 만든 게이밍 중심 �
 
 ## 받기 (빌드 없이 설치)
 
-> 지금은 테스트 단계입니다. **[ISO 다운로드](https://robiox-ui.github.io/delayos/download/)**(`delayos-YYYY.MM.DD-x86_64.iso`와 `.sha256`, [SourceForge](https://sourceforge.net/projects/delayos/files/)에서 받음: ISO가 GitHub Releases의 파일당 2GB 제한보다 큼). 사이트: [robiox-ui.github.io/delayos](https://robiox-ui.github.io/delayos/). 올리는 방법과 검증 절차는 [docs/ko/release.md](docs/ko/release.md)에 있습니다.
+> 지금은 **베타**입니다. **[ISO 다운로드](https://robiox-ui.github.io/delayos/download/)**(`delayos-YYYY.MM.DD-x86_64.iso`와 `.sha256`, [SourceForge](https://sourceforge.net/projects/delayos/files/)에서 받음: ISO가 GitHub Releases의 파일당 2GB 제한보다 큼). 사이트: [robiox-ui.github.io/delayos](https://robiox-ui.github.io/delayos/). 올리는 방법과 검증 절차는 [docs/ko/release.md](docs/ko/release.md)에 있습니다.
 
 1. ISO를 받고 `.sha256`으로 확인합니다: `sha256sum -c delayos-*.iso.sha256` (Windows: `Get-FileHash`).
 2. Rufus(ISO 모드 또는 DD 모드)나 balenaEtcher로 USB에 굽습니다.
@@ -26,7 +26,7 @@ DelayOS는 Arch Linux와 KDE Plasma 6(Wayland) 위에 만든 게이밍 중심 �
 
 ## English summary
 
-DelayOS is an Arch-based gaming desktop (KDE Plasma 6 on Wayland, custom `linux-delayos` kernel with BORE/BBRv3, sched-ext LAVD "gaming mode", Korean-first defaults, Windows-style shell). Build instructions are below; prebuilt ISOs: https://robiox-ui.github.io/delayos/download/ (SourceForge). Status: testing; anti-cheat (EAC Linux v2) support is set up through CachyOS's Epic-approved signing key, not verified on real hardware yet.
+DelayOS is an Arch-based gaming desktop (KDE Plasma 6 on Wayland, custom `linux-delayos` kernel with BORE/BBRv3, sched-ext LAVD "gaming mode", Korean-first defaults, Windows-style shell). Build instructions are below; prebuilt ISOs: https://robiox-ui.github.io/delayos/download/ (SourceForge). Status: beta; anti-cheat (EAC Linux v2) support is set up through CachyOS's Epic-approved signing key, not verified on real hardware yet.
 ## 빌드 방법
 
 **Windows (WSL2에서 빌드합니다. 창은 뜨지 않습니다):**

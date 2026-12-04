@@ -12,7 +12,7 @@
 
 DelayOS is a gaming-focused distribution built on Arch Linux and KDE Plasma 6 (Wayland). It ships a top bar and dock, Korean-first defaults, its own apps (Notepad, Calculator, Task Manager, Snip, Files, Settings, Store, ...), and the `linux-delayos` kernel (kernel.org Linux 7.3.x with BORE and other patches).
 
-> Status: testing. Features that could not be verified on real hardware (for example Fortnite through EAC Linux v2) are marked as such in the docs.
+> Status: **beta**. Features that could not be verified on real hardware (for example Fortnite through EAC Linux v2) are marked as such in the docs.
 
 ## Download (no build needed)
 
