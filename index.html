@@ -121,14 +121,19 @@
     <h2><span lang="ko">다운로드</span><span lang="en">Download</span></h2>
     <div class="dl">
       <div>
-        <p class="dl-title">delayos-x86_64.iso <span class="muted">· 4.9 GB</span></p>
-        <p class="muted"><span lang="ko">공개 ISO는 준비 중입니다. 지금은 소스에서 직접 빌드할 수 있습니다 (1~2시간).</span><span lang="en">A public ISO is coming soon. For now you can build it from source (1–2 hours).</span></p>
+        <p class="dl-title">delayos-2026.12.04-x86_64.iso <span class="muted">· 4.9 GB · 2026-12-04</span></p>
+        <p class="muted"><span lang="ko">테스트 버전입니다. SourceForge 미러에서 받습니다.</span><span lang="en">Testing release, served from SourceForge mirrors.</span></p>
       </div>
-      <span class="btn disabled" aria-disabled="true"><span lang="ko">준비 중</span><span lang="en">Coming soon</span></span>
+      <a class="btn primary" href="download/"><span lang="ko">ISO 다운로드</span><span lang="en">Download ISO</span></a>
     </div>
-    <pre class="code"><code><span class="c"># Arch Linux</span>
-git clone https://github.com/robiox-ui/delayos
-cd delayos &amp;&amp; sudo ./build.sh</code></pre>
+    <p class="muted small"><span lang="ko">받은 파일 확인 (SHA-256):</span><span lang="en">Verify the download (SHA-256):</span></p>
+    <pre class="code"><code>6cd269a7bb070ea11160f39ac09a5a723d7a4c3bc39da7a9f6bbe3c0f2ebbed9
+
+<span class="c"># Windows (PowerShell)</span>
+Get-FileHash .\delayos-2026.12.04-x86_64.iso
+<span class="c"># Linux</span>
+sha256sum delayos-2026.12.04-x86_64.iso</code></pre>
+    <p class="muted small"><span lang="ko">모든 버전: </span><span lang="en">All releases: </span><a href="https://sourceforge.net/projects/delayos/files/">sourceforge.net/projects/delayos</a> · <span lang="ko">소스에서 직접 빌드: </span><span lang="en">Build from source: </span><a href="https://github.com/robiox-ui/delayos#build">GitHub</a></p>
   </div>
 </section>
 
@@ -158,7 +163,44 @@ cd delayos &amp;&amp; sudo ./build.sh</code></pre>
   </div>
 </footer>
 
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Image" hidden>
+  <button class="lb-close" type="button" aria-label="Close">&times;</button>
+  <button class="lb-nav lb-prev" type="button" aria-label="Previous">&#8249;</button>
+  <figure><img alt=""><figcaption></figcaption></figure>
+  <button class="lb-nav lb-next" type="button" aria-label="Next">&#8250;</button>
+</div>
+
 <script>
+/* click a screenshot to see it large: Esc / click outside closes, arrow keys move */
+(function () {
+  var box = document.getElementById('lightbox'), big = box.querySelector('img'), cap = box.querySelector('figcaption');
+  var shots = [].slice.call(document.querySelectorAll('.hero-shot img, .shots img')), cur = 0, last = null;
+  function caption(img) {
+    var f = img.closest('figure').querySelector('figcaption');
+    return f ? f.innerText : img.alt;
+  }
+  function show(i) {
+    cur = (i + shots.length) % shots.length;
+    big.src = shots[cur].src; big.alt = shots[cur].alt; cap.textContent = caption(shots[cur]);
+  }
+  function open(i) { last = document.activeElement; show(i); box.hidden = false; document.body.style.overflow = 'hidden'; box.querySelector('.lb-close').focus(); }
+  function close() { box.hidden = true; document.body.style.overflow = ''; if (last) last.focus(); }
+  shots.forEach(function (img, i) {
+    img.tabIndex = 0; img.setAttribute('role', 'button');
+    img.addEventListener('click', function () { open(i); });
+    img.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(i); } });
+  });
+  box.addEventListener('click', function (e) { if (e.target === box || e.target.tagName === 'FIGURE') close(); });
+  box.querySelector('.lb-close').addEventListener('click', close);
+  box.querySelector('.lb-prev').addEventListener('click', function () { show(cur - 1); });
+  box.querySelector('.lb-next').addEventListener('click', function () { show(cur + 1); });
+  document.addEventListener('keydown', function (e) {
+    if (box.hidden) return;
+    if (e.key === 'Escape') close();
+    else if (e.key === 'ArrowLeft') show(cur - 1);
+    else if (e.key === 'ArrowRight') show(cur + 1);
+  });
+})();
 (function () {
   var root = document.documentElement, btn = document.getElementById('lang');
   function set(l) {
