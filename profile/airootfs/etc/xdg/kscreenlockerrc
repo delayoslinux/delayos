@@ -2,5 +2,5 @@
 WallpaperPlugin=org.kde.image
 
 [Greeter][Wallpaper][org.kde.image][General]
-Image=/usr/share/wallpapers/DelaySilk/
-PreviewImage=/usr/share/wallpapers/DelaySilk/
+Image=/usr/share/wallpapers/DelayOrbit/
+PreviewImage=/usr/share/wallpapers/DelayOrbit/

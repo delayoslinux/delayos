@@ -1,4 +1,4 @@
-// DelayOS default layout ("Dock and top bar", ui-spec 2 + 3).
+// DelayOS "Dock and top bar" layout (optional; Settings > Personalisation).
 // Panels come from the layout templates so that /usr/local/bin/delay-shell-layout can rebuild them live.
 
 // ---- Desktop: Tide wallpaper, icons that stay where you put them ----
@@ -7,8 +7,8 @@ for (var i = 0; i < allDesktops.length; i++) {
     var d = allDesktops[i];
     d.wallpaperPlugin = "org.kde.image";
     d.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"];
-    d.writeConfig("Image", fileExists("/usr/share/wallpapers/DelaySilk/metadata.json")
-                  ? "file:///usr/share/wallpapers/DelaySilk/" : fileExists("/usr/share/wallpapers/DelayTide/metadata.json") ? "file:///usr/share/wallpapers/DelayTide/" : "file:///usr/share/wallpapers/DelayCurrent/");
+    d.writeConfig("Image", fileExists("/usr/share/wallpapers/DelayOrbit/metadata.json")
+                  ? "file:///usr/share/wallpapers/DelayOrbit/" : "file:///usr/share/wallpapers/DelaySignal/");
     d.writeConfig("FillMode", 2);               // scaled and cropped
     d.currentConfigGroup = ["General"];
     d.writeConfig("arrangement", 0);            // columns, top-left first

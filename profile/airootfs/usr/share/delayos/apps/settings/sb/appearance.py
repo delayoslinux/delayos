@@ -25,11 +25,11 @@ def state():
     if mode not in ("light", "dark", "auto"):
         mode = "light" if "light" in scheme.lower() else "dark"
     # delay-shell-layout owns these keys ("layout", "autohide"); "Layout" is what older builds of this page wrote
-    layout = kread("delayosrc", "Shell", "layout", "") or kread("delayosrc", "Shell", "Layout", "dock")
+    layout = kread("delayosrc", "Shell", "layout", "") or kread("delayosrc", "Shell", "Layout", "taskbar")
     return {
         "mode": mode, "scheme": scheme, "accent": read_accent() or DEFAULT_ACCENT,
         "accentName": _t("AccentName", "블루"),
-        "layout": layout if layout in ("dock", "taskbar") else "dock",
+        "layout": layout if layout in ("dock", "taskbar") else "taskbar",
         "autohide": kread("delayosrc", "Shell", "autohide", "false") == "true",
         "wallpaper": current_wallpaper(),
     }
@@ -215,7 +215,7 @@ def current_wallpaper():
     if not m:
         return ""
     v = m[0].replace("file://", "").rstrip("/")
-    if v and "/" not in v:  # Plasma 6 names a wallpaper package by its name (Image=DelaySilk)
+    if v and "/" not in v:  # Plasma 6 names a wallpaper package by its name (Image=DelayOrbit)
         for d in (os.path.expanduser("~/.local/share/wallpapers"), "/usr/share/wallpapers"):
             if os.path.isdir(os.path.join(d, v)):
                 return os.path.join(d, v)

@@ -19,6 +19,7 @@ etc/systemd/system/delay-eac-facts.timer
 etc/systemd/system/delay-firstboot.service
 etc/systemd/system/delay-medium-apps.service
 etc/systemd/system/sddm.service.d/delay-splash.conf
+etc/systemd/system/sddm.service.d/delay-nopass.conf
 etc/tmpfiles.d/delay-mglru.conf
 etc/tmpfiles.d/delay-performance.conf
 etc/xdg/MangoHud/MangoHud.conf
@@ -75,6 +76,7 @@ usr/lib/delayos/delay-edition
 usr/share/delayos/minimal-remove.list
 usr/lib/delayos/delay-grub-ko
 usr/lib/delayos/delay-splash-handoff
+usr/lib/delayos/delay-nopass-login
 etc/pacman.d/hooks/65-delay-grub-ko.hook
 usr/share/polkit-1/actions/org.delayos.recovery.policy
 # render profile: software rendering without a GPU

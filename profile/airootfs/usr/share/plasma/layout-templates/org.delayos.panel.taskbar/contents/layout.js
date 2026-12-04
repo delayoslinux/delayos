@@ -18,7 +18,7 @@ function pins() {
     var l = ["applications:org.delayos.Files.desktop", "applications:org.delayos.Notepad.desktop",
              "applications:org.delayos.Calculator.desktop", "applications:org.delayos.TaskManager.desktop",
              "applications:org.delayos.Settings.desktop"];
-    if (browser) l.push(browser);
+    if (browser) l.unshift(browser);   // the browser sits first, left of Files
     return l;
 }
 

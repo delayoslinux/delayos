@@ -94,6 +94,7 @@ file_permissions=(
   ["/etc/grub.d/30_delayos-firmware"]="0:0:755"
   ["/usr/lib/delayos/delay-grub-ko"]="0:0:755"
   ["/usr/lib/delayos/delay-splash-handoff"]="0:0:755"
+  ["/usr/lib/delayos/delay-nopass-login"]="0:0:755"
   ["/usr/lib/delayos/delay-render-detect"]="0:0:755"
   ["/usr/lib/delayos/delay-livelang"]="0:0:755"
   ["/usr/lib/delayos/delay-greeter-watch"]="0:0:755"

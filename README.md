@@ -10,7 +10,7 @@
 
 # DelayOS: an Arch-based gaming desktop
 
-DelayOS is a gaming-focused distribution built on Arch Linux and KDE Plasma 6 (Wayland). It ships a top bar and dock, Korean-first defaults, its own apps (Notepad, Calculator, Task Manager, Snip, Files, Settings, Store, ...), and the `linux-delayos` kernel (kernel.org Linux 7.3.x with BORE and other patches).
+DelayOS is a gaming-focused distribution built on Arch Linux and KDE Plasma 6 (Wayland). It ships a bottom taskbar (or an optional top bar and dock), Korean-first defaults, its own apps (Notepad, Calculator, Task Manager, Snip, Files, Settings, Store, ...), and the `linux-delayos` kernel (kernel.org Linux 7.3.x with BORE and other patches).
 
 > Status: **beta**. Features that could not be verified on real hardware (for example Fortnite through EAC Linux v2) are marked as such in the docs.
 
@@ -56,7 +56,7 @@ After the reboot DelayOS starts, and DelayOS installed from this stick boots wit
 | Feature | Implementation |
 |---|---|
 | Translucent glass UI, blue accent (#4D6BFE) | KWin blur, `DelayDark`/`DelayLight` color schemes, DelayOS desktop theme and window decoration |
-| Top bar with centered dock, or taskbar mode | `org.delayos.topbar`, `org.delayos.dock`, `delay-shell-layout` |
+| Bottom taskbar (default), or top bar + dock | `org.delayos.topbar`, `org.delayos.dock`, `delay-shell-layout` |
 | Start menu, command bar (Meta+Space), control center, calendar, clipboard (Meta+V), Win+X menu | `org.delayos.*` widgets and the `DelayShell` QML module |
 | Gaming mode toggle (Meta+G) | `org.delayos.gamingtoggle`, `delay-gamemode` (sched-ext LAVD performance mode) |
 | Own apps | Notepad, Calculator, Task Manager, Snip, Files, Terminal, Settings, Store, Welcome, Drivers |
@@ -107,7 +107,7 @@ The documentation is in [docs/en](docs/en/README.md) (English) and [docs/ko](doc
 
 ## Credits / Inspiration
 
-- **The DelayOS desktop (top bar, dock, apps, themes) was written from scratch for this project.** All code here is open under GPL-3.0.
+- **The DelayOS desktop (taskbar, apps, themes, wallpapers) was written from scratch for this project.** All code here is open under GPL-3.0.
 - **Performance tuning inspired by CachyOS.** Scheduler, sysctl and I/O settings follow CachyOS's published work, and the optional anti-cheat mode uses CachyOS's EAC kernel and certificate.
 - Built on Arch Linux, KDE Plasma, Wine/Proton, DXVK, Sober, and many other open-source projects.
 

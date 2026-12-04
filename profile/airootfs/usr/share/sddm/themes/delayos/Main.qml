@@ -60,7 +60,7 @@ Rectangle {
     Timer { id: loginGuard; interval: 20000; onTriggered: root.loggingIn = false }
 
     // ---- background ----------------------------------------------------------------
-    // background.jpg is the Tide night wallpaper pre-blurred by 40 px (works with the
+    // background.jpg is the Orbit night wallpaper (works with the
     // software renderer too, no shader effect needed).
     Image {
         id: wall

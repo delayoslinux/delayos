@@ -1,0 +1,60 @@
+#!/bin/bash
+# DelayOS: an account without a password never sees a password box (round 16).
+# Runs as root right before SDDM starts (sddm.service.d/delay-nopass.conf):
+#   - an account whose password is empty (or set to "" in the installer) logs in on its own
+#     (SDDM autologin, /etc/sddm.conf.d/20-delay-nopass.conf), and its screen does not lock by
+#     itself or on resume (~/.config/kscreenlockerrc); Meta+L still locks, and Enter unlocks
+#   - once the account has a password again, both are taken back at the next start of SDDM
+# With more than one passwordless account, SDDM shows the user list (autologin needs one user).
+set -u
+[[ -d /run/archiso ]] && exit 0          # live session: it has its own autologin
+CONF=/etc/sddm.conf.d/20-delay-nopass.conf
+MARK=DelayNoPass
+
+# is this crypt(3) hash ($y$ yescrypt, $6$ SHA-512, ...) the hash of the empty string? (libxcrypt)
+empty_hash() {
+  python3 -I - "$1" <<'PY' 2>/dev/null
+import ctypes, sys
+c = ctypes.CDLL("libcrypt.so.2")
+c.crypt.restype = ctypes.c_char_p
+c.crypt.argtypes = [ctypes.c_char_p, ctypes.c_char_p]
+h = sys.argv[1].encode()
+sys.exit(0 if c.crypt(b"", h) == h else 1)
+PY
+}
+
+nopass=()
+while IFS=: read -r user hash _; do
+  uid=$(id -u "$user" 2>/dev/null) || continue
+  (( uid >= 1000 && uid < 60000 )) || continue
+  home=$(getent passwd "$user" | cut -d: -f6)
+  [[ -d $home ]] || continue
+  empty=0
+  if [[ -z $hash ]]; then
+    empty=1
+  elif [[ $hash == '$'* ]] && empty_hash "$hash"; then
+    # the installer stores "" as a hash of the empty string (yescrypt): make it a real empty password
+    passwd -d "$user" >/dev/null 2>&1 && empty=1
+  fi
+  lock="$home/.config/kscreenlockerrc"
+  if (( empty )); then
+    nopass+=("$user")
+    install -d -o "$user" -g "$(id -gn "$user")" "$home/.config"
+    kwriteconfig6 --file "$lock" --group Daemon --key Autolock false
+    kwriteconfig6 --file "$lock" --group Daemon --key LockOnResume false
+    kwriteconfig6 --file "$lock" --group Daemon --key "$MARK" true
+    chown "$user:$(id -gn "$user")" "$lock"
+  elif [[ -f $lock ]] && grep -q "^$MARK=true" "$lock"; then
+    for k in Autolock LockOnResume "$MARK"; do kwriteconfig6 --file "$lock" --group Daemon --key "$k" --delete; done
+  fi
+done < /etc/shadow
+
+if (( ${#nopass[@]} == 1 )); then
+  session=plasma
+  [[ -f /usr/share/wayland-sessions/plasma.desktop ]] || session=plasmawayland
+  printf '# written by delay-nopass-login: %s has no password\n[Autologin]\nUser=%s\nSession=%s\nRelogin=false\n' \
+    "${nopass[0]}" "${nopass[0]}" "$session" > "$CONF.new" && mv -f "$CONF.new" "$CONF"
+else
+  rm -f "$CONF"
+fi
+exit 0

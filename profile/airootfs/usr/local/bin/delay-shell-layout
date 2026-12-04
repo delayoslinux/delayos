@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # DelayOS shell layout switcher (Settings > Personalisation > "Dock and taskbar").
 #
-#   delay-shell-layout dock            top bar + floating dock (default)
-#   delay-shell-layout taskbar         one full-width bottom taskbar, no top bar
+#   delay-shell-layout dock            top bar + floating dock
+#   delay-shell-layout taskbar         one full-width bottom taskbar, no top bar (default)
 #   delay-shell-layout autohide on|off auto-hide the dock (dock look only)
 #   delay-shell-layout reset-pins      put back the apps the dock started with
 #   delay-shell-layout look dark|light glass theme + window frame + colour scheme
@@ -95,7 +95,7 @@ case "${1:-status}" in
       kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme "__aurorae__svg__$dt"
       "$Q" org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null 2>&1
     fi ;;
-  status)    echo "layout=$(get layout dock)"
+  status)    echo "layout=$(get layout taskbar)"
     echo "autohide=$(get autohide false)" ;;
   *)
     sed -n '3,12p' "$0"; exit 1 ;;

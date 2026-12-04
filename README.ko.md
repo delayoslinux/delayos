@@ -10,7 +10,7 @@
 
 # DelayOS: Arch 기반 게이밍 데스크톱
 
-DelayOS는 Arch Linux와 KDE Plasma 6(Wayland) 위에 만든 게이밍 중심 배포판입니다. 상단바와 독, 한국어 기본 설정, 자체 앱(메모장, 계산기, 작업 관리자, 캡처 도구, 파일 탐색기, 설정, 스토어 등), DelayOS 커널 `linux-delayos`(kernel.org 리눅스 7.3.x + BORE 등 패치)를 기본으로 제공합니다.
+DelayOS는 Arch Linux와 KDE Plasma 6(Wayland) 위에 만든 게이밍 중심 배포판입니다. 아래쪽 작업 표시줄(상단 바+독도 선택 가능), 한국어 기본 설정, 자체 앱(메모장, 계산기, 작업 관리자, 캡처 도구, 파일 탐색기, 설정, 스토어 등), DelayOS 커널 `linux-delayos`(kernel.org 리눅스 7.3.x + BORE 등 패치)를 기본으로 제공합니다.
 
 ## 받기 (빌드 없이 설치)
 
@@ -63,7 +63,7 @@ PC마다 처음 한 번만, USB로 부팅했을 때 나오는 파란 화면에�
 | 기능 | 구현 |
 |---|---|
 | 반투명 글래스 UI, 파란 강조색(#4D6BFE) | KWin 블러, `DelayDark`/`DelayLight` 색 구성, DelayOS 데스크톱 테마·창 장식 |
-| 상단바와 가운데 독 / 작업표시줄 모드 | `org.delayos.topbar`, `org.delayos.dock`, `delay-shell-layout` |
+| 아래쪽 작업 표시줄(기본) / 상단 바+독 | `org.delayos.topbar`, `org.delayos.dock`, `delay-shell-layout` |
 | 시작 메뉴, 명령 바(Meta+Space), 제어 센터, 달력, 클립보드(Meta+V), Win+X 메뉴 | `org.delayos.*` 위젯과 `DelayShell` QML 모듈 |
 | 게이밍 모드 버튼(Meta+G) | `org.delayos.gamingtoggle`, `delay-gamemode` (sched-ext LAVD 성능 모드) |
 | 자체 앱 | 메모장, 계산기, 작업 관리자, 캡처 도구, 파일 탐색기, 터미널, 설정, 스토어, 시작하기, 드라이버 |
@@ -110,7 +110,7 @@ profile/              archiso 프로필
 
 ## 출처 / 영감
 
-- **DelayOS 데스크톱(상단 바, 독, 앱, 테마)은 이 프로젝트에서 처음부터 새로 만들었습니다.** 이 저장소의 코드는 모두 GPL-3.0으로 공개됩니다.
+- **DelayOS 데스크톱(작업 표시줄, 앱, 테마, 바탕화면)은 이 프로젝트에서 처음부터 새로 만들었습니다.** 이 저장소의 코드는 모두 GPL-3.0으로 공개됩니다.
 - **성능 튜닝은 CachyOS에서 영감을 받았습니다.** 스케줄러·sysctl·I/O 설정은 CachyOS가 공개한 작업을 따르고, 선택 기능인 안티치트 모드는 CachyOS의 EAC 커널과 인증서를 씁니다.
 - Arch Linux, KDE Plasma, Wine/Proton, DXVK, Sober 등 많은 오픈소스 프로젝트 위에 만들어졌습니다.
 

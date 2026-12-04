@@ -13,7 +13,7 @@ BrowserApplication=google-chrome.desktop
 Theme=DelayOS
 
 [KDE]
-LookAndFeelPackage=org.delayos.dock
+LookAndFeelPackage=org.delayos.taskbar
 widgetStyle=Breeze
 SingleClick=false
 # Snappier animations, same as CachyOS (1.0 = default; lower = faster)

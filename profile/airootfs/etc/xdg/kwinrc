@@ -89,7 +89,7 @@ BorderlessMaximizedWindows=false
 Placement=Centered
 
 [org.kde.kdecoration2]
-# DelayOS Aurorae frame (ui-spec 9.1): 28 px title bar in the body colour, grouped - [] x pill
+# DelayOS Aurorae frame: 28 px title bar in the body colour, three separate round buttons
 library=org.kde.kwin.aurorae
 theme=__aurorae__svg__DelayOS
 # Windows-style buttons on the right

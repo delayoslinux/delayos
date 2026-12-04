@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "DelayOS"
+            }
+        ],
+        "Id": "DelaySignal",
+        "License": "CC-BY-SA-4.0",
+        "Name": "DelayOS Signal",
+        "Name[ko]": "DelayOS 시그널"
+    }
+}
