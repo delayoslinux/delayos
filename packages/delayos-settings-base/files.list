@@ -43,6 +43,7 @@ usr/lib/modules-load.d/
 usr/lib/sysctl.d/
 usr/lib/systemd/
 !usr/lib/systemd/user/plasma-plasmashell.service.d/delayos-osd.conf
+!usr/lib/systemd/user/delay-display-defaults.service
 usr/lib/tmpfiles.d/
 usr/lib/udev/
 !usr/lib/udev/rules.d/61-delayos-winsetup.rules
