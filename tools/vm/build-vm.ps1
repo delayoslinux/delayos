@@ -89,10 +89,11 @@ switch ($Action) {
     $tar = "$Dir\temuos_linux.tar"
     Remove-Item $tar -Force -ErrorAction SilentlyContinue
     # the guest scripts expect the folder name temuos_linux; outputs, git data and internal notes stay out
+    # (assets-src goes in: build.sh makes the Delay Cursor theme from assets-src/cursors)
     $parent = Split-Path $Repo; $leaf = Split-Path $Repo -Leaf
     # Windows' tar.exe (bsdtar 3.x) has no -s: rename only when the checkout has another folder name
     $rename = if ($leaf -ne 'temuos_linux') { @('-s', "/^$leaf/temuos_linux/") } else { @() }
-    tar.exe -cf $tar --exclude=.git --exclude=out --exclude=out-personal --exclude=docs/reports --exclude=docs/video-analysis --exclude=assets-src @rename -C $parent $leaf
+    tar.exe -cf $tar --exclude=.git --exclude=out --exclude=out-personal --exclude=docs/reports --exclude=docs/video-analysis @rename -C $parent $leaf
     if ($LASTEXITCODE) { throw 'tar failed' }
     G put -Src $tar -Dst /root/temuos_linux.tar
     Put-Seed 'iso-build.sh'

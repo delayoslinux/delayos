@@ -137,6 +137,13 @@ class Vnc
                 Send(5, btn, (byte)(x >> 8), (byte)x, (byte)(y >> 8), (byte)y); Thread.Sleep(80);
                 Send(5, 0, (byte)(x >> 8), (byte)x, (byte)(y >> 8), (byte)y); Thread.Sleep(200);
             }
+            else if (a[0] == "move")
+            {
+                // vnc.exe move <port> <x> <y> [password]: only move the pointer (hover: link, window edge, cursor tests)
+                Connect(port, a.Length > 4 ? a[4] : null);
+                int x = int.Parse(a[2]), y = int.Parse(a[3]);
+                Send(5, 0, (byte)(x >> 8), (byte)x, (byte)(y >> 8), (byte)y); Thread.Sleep(300);
+            }
             else if (a[0] == "dblclick")
             {
                 // two clicks on one connection, 100 ms apart: two "vnc click" calls are too slow for a double-click

@@ -22,6 +22,7 @@ SIZES=(24 32 48 64 96)
 FRAMES=24 STEP=15 DELAY=40
 
 die() { printf 'make-delay-cursor: %s\n' "$*" >&2; exit 1; }
+[[ -f $SRC/aliases.txt ]] || die "$SRC is missing (assets-src/cursors/delay-cursor)"
 command -v rsvg-convert >/dev/null || die "rsvg-convert is missing (pacman -S librsvg)"
 command -v xcursorgen >/dev/null || die "xcursorgen is missing (pacman -S xorg-xcursorgen)"
 
