@@ -77,7 +77,7 @@ runtime costs below the measurement limit, so they do not justify a new kernel p
 | `INIT_ON_ALLOC_DEFAULT_ON` | On | Keep (security: new pages from the page allocator are zeroed) |
 | Security mitigations | all `MITIGATION_*`, `mitigations=auto` | Keep (rule) |
 | Module compression | zstd, all | Keep: decompressed once at load |
-| Build: LTO | clang ThinLTO by default, `_use_llvm_lto=full` selectable | Keep. Full LTO multiplies build time and memory, and its gain on the kernel is around 1 % (CachyOS measurement), so it is not the default |
+| Build: LTO | clang full LTO since 7.3.7-2 (was ThinLTO) | Changed in round 17 after measuring it ourselves: against the same kernel with ThinLTO, three alternating boots each, syscall cost -12 % (218-224 ns vs 250-252 ns) and hackbench time -14 %. Build time about +20 % (879 s vs 744 s for the trimmed test kernel) |
 | Build: optimization | `-O3` (`KCFLAGS`), `-Copt-level=3` (Rust) | Keep |
 | Build: CPU level | ISO kernel `generic_v1`, repository `-v3`/`-v4`/`-znver4` | Keep (compatibility.md) |
 | Build: AutoFDO / Propeller | `_autofdo`, `_propeller` (optional), real-PC profile via `delay-kprofile` | Keep: the VM profile is within noise (hackbench 3–4 %). A real 9950X3D profile is needed (waiting for the user to run it) |

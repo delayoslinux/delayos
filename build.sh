@@ -116,8 +116,16 @@ kernel_srcdir() { # $1 = build dir, $2 = kernel/<name> with PKGBUILD + config
 #   DELAYOS_KERNEL_FROM_REPO=1               whatever version is published (the PKGBUILD may be ahead of it)
 #   DELAYOS_KERNEL_FROM_REPO=0               never: always compile
 KERNEL_FETCHED=0
+kwant=$( _major=; _minor=; pkgrel=; eval "$(sed 's/\r$//' "$HERE/kernel/linux-delayos/PKGBUILD" | grep -E '^(_major|_minor|pkgrel)=')"; echo "$_major.$_minor-$pkgrel" )
+# A kernel package left from an earlier build of another version (e.g. the PKGBUILD's pkgrel went up
+# for a config change) is not reused: the build dir is cleared so the kernel is fetched or compiled
+# again. Not with DELAYOS_KERNEL_FROM_REPO=1, which takes whatever version is published on purpose.
+if ls "$KDIR"/linux-delayos-[0-9]*.pkg.tar.zst >/dev/null 2>&1 && ! ls "$KDIR/linux-delayos-$kwant"-*.pkg.tar.zst >/dev/null 2>&1 \
+   && [[ ${DELAYOS_KERNEL_FROM_REPO:-auto} != 1 ]]; then
+  log "The linux-delayos package in $KDIR is not $kwant: building it again"
+  rm -rf "$KDIR"
+fi
 if ! ls "$KDIR"/linux-delayos-[0-9]*.pkg.tar.zst >/dev/null 2>&1 && [[ ${DELAYOS_KERNEL_FROM_REPO:-auto} != 0 ]]; then
-  kwant=$( _major=; _minor=; pkgrel=; eval "$(sed 's/\r$//' "$HERE/kernel/linux-delayos/PKGBUILD" | grep -E '^(_major|_minor|pkgrel)=')"; echo "$_major.$_minor-$pkgrel" )
   khave=$(bash "$HERE/tools/repo-fetch.sh" --version linux-delayos 2>/dev/null || true)
   if [[ -n $khave && ( $khave == "$kwant" || ${DELAYOS_KERNEL_FROM_REPO:-auto} == 1 ) ]]; then
     [[ $khave == "$kwant" ]] || warn "kernel/linux-delayos/PKGBUILD is $kwant, the repository has $khave: this ISO gets $khave (DELAYOS_KERNEL_FROM_REPO=1)"
@@ -162,7 +170,7 @@ pacman -U --noconfirm --needed "$PDIR"/pahole-1[:.]*.pkg.tar.zst
 cp -u "$PDIR"/pahole-1[:.]*.pkg.tar.zst "$LOCALREPO/"
 
 if ! ls "$KDIR"/linux-delayos-[0-9]*.pkg.tar.zst >/dev/null 2>&1; then
-  log "Building linux-delayos kernel (kernel.org Linux + BORE, ThinLTO, -O3) - this takes a while"
+  log "Building linux-delayos kernel (kernel.org Linux + BORE, full LTO, -O3) - this takes a while"
   pacman -S --noconfirm --needed clang llvm lld rust rust-bindgen rust-src bc cpio xmlto   # pahole: CachyOS build above
   if ls -d "$KDIR"/src/linux-[0-9]*/version >/dev/null 2>&1 \
      && ls -d "$KDIR"/src/linux-[0-9]*/.config >/dev/null 2>&1; then
@@ -180,6 +188,8 @@ if ! ls "$KDIR"/linux-delayos-[0-9]*.pkg.tar.zst >/dev/null 2>&1; then
     || die "linux-delayos kernel failed to build"
 fi
 kept_dbg "$KDIR"
+# only this build's kernel in the local repository (an older pkgrel would otherwise stay next to it)
+rm -f "$LOCALREPO"/linux-delayos-[0-9]*.pkg.tar.zst "$LOCALREPO"/linux-delayos-headers-[0-9]*.pkg.tar.zst
 cp -u "$KDIR"/linux-delayos-*.pkg.tar.zst "$LOCALREPO/"
 
 # ------------------- linux-delayos-v3: the same kernel built for x86-64-v3 (optional)

@@ -80,7 +80,7 @@ After the reboot DelayOS starts, and DelayOS installed from this stick boots wit
 
 ## Performance
 
-- **Kernel:** `linux-delayos` - Linux 7.3.x with BORE scheduler, BBRv3, Clang ThinLTO, -O3, 1000 Hz, full preemption, sched-ext; `linux-lts` as a fallback. Patch list and sources: [docs/en/packaging.md](docs/en/packaging.md#2-커널).
+- **Kernel:** `linux-delayos` - Linux 7.3.x with BORE scheduler, BBRv3, Clang full LTO, -O3, 1000 Hz, full preemption, sched-ext; `linux-lts` as a fallback. Patch list and sources: [docs/en/packaging.md](docs/en/packaging.md#2-커널).
 - **Scheduler:** sched-ext `scx_lavd`, ananicy-cpp (CachyOS rules), irqbalance, GameMode.
 - **Memory:** zram (zstd), MGLRU, maximum `vm.max_map_count`.
 - **I/O:** BFQ for HDDs, mq-deadline for SATA SSDs, kyber for NVMe (picked automatically).

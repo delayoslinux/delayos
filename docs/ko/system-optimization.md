@@ -77,7 +77,7 @@
 | `INIT_ON_ALLOC_DEFAULT_ON` | 켜짐 | 유지 (보안: 페이지 할당기에서 나오는 새 페이지를 0으로) |
 | 보안 완화 | `MITIGATION_*` 전부, `mitigations=auto` | 유지 (규칙) |
 | 모듈 압축 | zstd, 전부 | 유지: 로드할 때 한 번 풀기 |
-| 빌드: LTO | clang ThinLTO 기본, `_use_llvm_lto=full` 선택 가능 | 유지. Full LTO는 빌드 시간·메모리가 몇 배인데 커널에서의 이득이 1 % 안팎(CachyOS 측정)이라 기본값으로 두지 않음 |
+| 빌드: LTO | 7.3.7-2부터 clang full LTO (이전 ThinLTO) | 라운드 17에서 직접 측정해 변경: ThinLTO인 같은 커널과 번갈아 3회씩 부팅해 비교하니 시스템 호출 비용 -12 %(218~224 ns 대 250~252 ns), hackbench 시간 -14 %. 빌드 시간 약 +20 %(줄인 시험 커널 879초 대 744초) |
 | 빌드: 최적화 | `-O3`(`KCFLAGS`), `-Copt-level=3`(Rust) | 유지 |
 | 빌드: CPU 수준 | ISO 커널 `generic_v1`, 저장소 `-v3`/`-v4`/`-znver4` | 유지 (compatibility.md) |
 | 빌드: AutoFDO / Propeller | `_autofdo`, `_propeller`(선택), `delay-kprofile`로 실제 PC 프로필 | 유지: VM 프로필은 잡음 안(hackbench 3–4 %). 실제 9950X3D 프로필이 필요(사용자 실행 대기) |

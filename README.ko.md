@@ -87,7 +87,7 @@ PC마다 처음 한 번만, USB로 부팅했을 때 나오는 파란 화면에�
 
 ## 성능 최적화
 
-- **커널:** `linux-delayos` — DelayOS 커널(kernel.org 리눅스 7.3.x + BORE 등 패치: BORE 스케줄러, BBRv3, Clang ThinLTO, -O3, 1000Hz, 완전 선점, sched-ext)과 대체용 `linux-lts`. 패치 목록과 출처는 [docs/ko/packaging.md](docs/ko/packaging.md#2-커널)에 있습니다.
+- **커널:** `linux-delayos` — DelayOS 커널(kernel.org 리눅스 7.3.x + BORE 등 패치: BORE 스케줄러, BBRv3, Clang full LTO, -O3, 1000Hz, 완전 선점, sched-ext)과 대체용 `linux-lts`. 패치 목록과 출처는 [docs/ko/packaging.md](docs/ko/packaging.md#2-커널)에 있습니다.
 - **스케줄러:** sched-ext `scx_lavd`, ananicy-cpp(CachyOS 규칙), irqbalance, GameMode.
 - **메모리:** zram(zstd), MGLRU, `vm.max_map_count` 최대.
 - **I/O:** HDD는 BFQ, SATA SSD는 mq-deadline, NVMe는 kyber 자동 선택.

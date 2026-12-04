@@ -121,7 +121,7 @@ sudo pacman -Sy --overwrite '*' delayos-desktop
 | `0006-rust-Allow-BTF-generation-with-Rust-LTO.patch` | CachyOS/linux `962bee17` (Peter Jung, 원 저작자) | ThinLTO + BTF 커널에서도 `CONFIG_RUST`를 켤 수 있게 함 (패치한 pahole 1:1.32-2 필요). 없으면 Rust 드라이버(Waydroid용 binder, nova-core)와 DRM 패닉 QR 코드가 빠집니다 |
 | `0007-kbuild-rust-support-stabilized-Cprofile-sample-use.patch` | 본선 `1178120c3bed` (Miguel Ojeda, 7.3.x 안정판 대상, 7.3.6에는 아직 없음) | rustc 1.100부터 `-Zprofile-sample-use`가 `-Cprofile-sample-use`로 바뀌어 AutoFDO 프로파일 빌드가 Rust 단계에서 멈추는 문제 수정 |
 
--O3는 패치 없이 `KCFLAGS=-O3 KRUSTFLAGS=-Copt-level=3`로 줍니다(커널의 -O2 뒤에 붙음). sched-ext, ntsync, futex2(Wine/Proton), MGLRU, amd-pstate는 7.3 본선에 있어 패치가 필요 없습니다. `prepare()`는 설정을 다시 쓴 뒤 DelayOS가 기대하는 옵션(BORE, sched-ext, 1000Hz, 완전 선점, ThinLTO, BBRv3 기본, zstd 모듈, 모듈 서명, 잠금 강제 안 함, `uname -r` 끝 `-delayos`, 기본 호스트 이름 `delayos`)을 확인하고 하나라도 빠지면 빌드를 멈춥니다.
+-O3는 패치 없이 `KCFLAGS=-O3 KRUSTFLAGS=-Copt-level=3`로 줍니다(커널의 -O2 뒤에 붙음). sched-ext, ntsync, futex2(Wine/Proton), MGLRU, amd-pstate는 7.3 본선에 있어 패치가 필요 없습니다. `prepare()`는 설정을 다시 쓴 뒤 DelayOS가 기대하는 옵션(BORE, sched-ext, 1000Hz, 완전 선점, full LTO, BBRv3 기본, zstd 모듈, 모듈 서명, 잠금 강제 안 함, `uname -r` 끝 `-delayos`, 기본 호스트 이름 `delayos`)을 확인하고 하나라도 빠지면 빌드를 멈춥니다.
 
 CachyOS 소스 묶음(`cachyos-7.3.6-1`)에 들어 있던 것과 DelayOS의 선택:
 

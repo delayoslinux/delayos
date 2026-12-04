@@ -97,7 +97,9 @@
 : "${_processor_opt:=generic_v1}"
 
 # Clang LTO mode: "none", "full", "thin" or "thin-dist"
-: "${_use_llvm_lto:=thin}"
+# DelayOS: full LTO since 7.3.7-2 (round 17: syscall -12 %, hackbench -14 % against ThinLTO, three alternating
+# boots each on the same VM; docs/reports/round17.md)
+: "${_use_llvm_lto:=full}"
 
 # Clang kCFI (forward-edge control-flow integrity)
 : "${_use_kcfi:=no}"
@@ -140,8 +142,8 @@ _minor=7
 pkgver=${_major}.${_minor}
 # 7.3.6-1 was built from CachyOS's patched tree, 7.3.6-2 was never published,
 # 7.3.6-3 was the first build from the kernel.org release; 7.3.7-1: round 15 config
-# (docs/reports/round15-kernel.md)
-pkgrel=1
+# (docs/reports/round15-kernel.md); 7.3.7-2: full LTO instead of ThinLTO (round 17)
+pkgrel=2
 _srcname=linux-${pkgver}
 case "$_processor_opt" in
     generic_v1|"") _cpudesc="" ;;
