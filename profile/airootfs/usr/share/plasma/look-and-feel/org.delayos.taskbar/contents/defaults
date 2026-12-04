@@ -12,7 +12,7 @@ Theme=DelayOS
 name=DelayOS
 
 [kcminputrc][Mouse]
-cursorTheme=breeze_cursors
+cursorTheme=Delay-Cursor
 
 [kwinrc][WindowSwitcher]
 LayoutName=thumbnail_grid

@@ -385,6 +385,10 @@ if command -v lrelease6 >/dev/null || [[ -x /usr/lib/qt6/bin/lrelease ]] || comm
 else
   warn "lrelease (qt6-tools) is not installed: the committed .qm tables of the apps are used as they are"
 fi
+# The default pointers (Delay Cursor): built from their SVG sources (assets-src/cursors/delay-cursor) into
+# profile/airootfs/usr/share/icons/Delay-Cursor, which delayos-shell ships. Generated, never committed.
+pacman -S --noconfirm --needed librsvg xorg-xcursorgen >/dev/null || die "librsvg/xorg-xcursorgen could not be installed (Delay Cursor)"
+bash "$HERE/tools/make-delay-cursor.sh" "$HERE/profile/airootfs" || die "tools/make-delay-cursor.sh failed"
 DELAYOS_REPO_STATE="$REPO_STATE" bash "$HERE/tools/repo-build.sh" --no-chroot content \
   || die "The DelayOS content packages failed to build"
 CONTENT_NAMES=(delayos-settings-base delayos-branding delayos-shell delayos-apps delayos-winsetup delayos-mirrorlist)
@@ -854,6 +858,11 @@ if grep -q 'customize_airootfs.sh' "$(command -v mkarchiso)"; then
 if [ -f /usr/share/delayos/apps/common/delay-cache-build ]; then
   /bin/sh /usr/share/delayos/apps/common/delay-cache-build
   echo "delay-cache-build: $(find /usr/share/delayos /usr/lib/qt6/qml/DelayUI /usr/lib/qt6/qml/DelayShell /usr/share/plasma/plasmoids -name '*.qmlc' 2>/dev/null | wc -l) .qmlc files"
+fi
+# Delay Cursor as the default pointer theme (68-delay-cursor.hook does this on updates; pacstrap installs the
+# hook in the same transaction as the theme, so it did not run for the image)
+if [ -f /usr/share/icons/Delay-Cursor/index.theme ]; then mkdir -p /usr/share/icons/default; printf '[Icon Theme]\nInherits=Delay-Cursor\n' > /usr/share/icons/default/index.theme
+  echo "default pointer theme: Delay-Cursor"
 fi
 touch -m -d @__DELAY_CLOCK_EPOCH__ /usr/lib/clock-epoch && echo "clock epoch: $(date -u -r /usr/lib/clock-epoch '+%F %T') UTC"
 if [ -f /root/delay-devtools-strip.sh ]; then bash /root/delay-devtools-strip.sh; rm -f /root/delay-devtools-strip.sh; fi

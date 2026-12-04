@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Delay Cursor: progress. Original DelayOS artwork, GPL-3.0-or-later (see LICENSE.md here).
+     Design grid 32x32 (the cursor size); the canvas has 4 units around it for the glow. Hotspot: 3,2 -->
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="-4 -4 40 40">
+<defs>
+  <linearGradient id="rim" x1="0" y1="0" x2="0.6" y2="1"><stop offset="0" stop-color="#b7c4ff"/><stop offset=".35" stop-color="#7d93ff"/><stop offset="1" stop-color="#4D6BFE"/></linearGradient>
+  <linearGradient id="side" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3550e6"/><stop offset="1" stop-color="#1c2a96"/></linearGradient>
+  <linearGradient id="lit" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a2f3e"/><stop offset=".6" stop-color="#6c7488"/><stop offset="1" stop-color="#3b4152"/></linearGradient>
+  <linearGradient id="mid" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2b3040"/><stop offset="1" stop-color="#14161e"/></linearGradient>
+  <linearGradient id="deep" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#181b25"/><stop offset="1" stop-color="#07080c"/></linearGradient>
+  <linearGradient id="face" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3e4456"/><stop offset=".5" stop-color="#1d202b"/><stop offset="1" stop-color="#0b0c11"/></linearGradient>
+  <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+    <feDropShadow dx="1.4" dy="2" stdDeviation="1.2" flood-color="#000" flood-opacity=".5"/>
+    <feDropShadow dx="0" dy="0" stdDeviation="1.1" flood-color="#4D6BFE" flood-opacity=".9"/>
+  </filter>
+  <filter id="line" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="0" stdDeviation=".45" flood-color="#9fb0ff" flood-opacity="1"/></filter>
+</defs>
+<g filter="url(#glow)">
+<path d="M3 2 L4.6 26.5 L10.6 20.2 L22.8 17.6 Z" transform="translate(1.7 1.7)" fill="url(#side)" stroke="url(#side)" stroke-width="2.8" stroke-linejoin="round"/>
+<path d="M3 2 L9.4 14.6 L22.8 17.6 Z" fill="url(#lit)"/>
+<path d="M3 2 L4.6 26.5 L9.4 14.6 Z" fill="url(#mid)"/>
+<path d="M4.6 26.5 L10.6 20.2 L22.8 17.6 L9.4 14.6 Z" fill="url(#deep)"/>
+<g filter="url(#line)" stroke="#8ea2ff" stroke-width="1.1" stroke-linecap="round"><path d="M3 2 L9.4 14.6" stroke-opacity=".55"/><path d="M9.4 14.6 L22.8 17.6"/><path d="M9.4 14.6 L4.6 26.5" stroke-opacity=".8"/></g>
+<path d="M3 2 L4.6 26.5 L10.6 20.2 L22.8 17.6 Z" fill="none" stroke="url(#rim)" stroke-width="2.8" stroke-linejoin="round"/>
+<path d="M4.4 6 L4.9 12" stroke="#fff" stroke-opacity=".45" stroke-width=".7" stroke-linecap="round"/>
+<circle cx="24.19" cy="25.19" r="4.6" fill="none" stroke="url(#side)" stroke-width="4.6"/>
+<circle cx="23" cy="24" r="4.6" fill="none" stroke="url(#face)" stroke-width="3.2"/>
+<g id="spin" transform="rotate(0 23 24)"><circle cx="23" cy="24" r="4.6" fill="none" stroke="url(#rim)" stroke-width="1.984" stroke-dasharray="10.12 18.86" stroke-linecap="round"/><circle cx="23" cy="24" r="4.6" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="0.64" stroke-dasharray="3.68 25.3" stroke-linecap="round"/></g>
+</g>
+</svg>

@@ -1,0 +1,16 @@
+# The default pointer theme of programs that read no setting of their own (X11 programs, some GTK/SDL ones,
+# the root user) is /usr/share/icons/default/index.theme, which belongs to adwaita-cursors (Inherits=Adwaita).
+# DelayOS points it at its own pointers (Delay Cursor), again after every update of either side.
+# Plasma, SDDM and the sway session set the theme themselves (kcminputrc, sddm.conf.d, sway-lite.conf);
+# Settings > 개인 설정 > 마우스 포인터 still offers Breeze and every other installed theme.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Path
+Target = usr/share/icons/default/index.theme
+Target = usr/share/icons/Delay-Cursor/index.theme
+
+[Action]
+Description = Making Delay Cursor the default pointer theme...
+When = PostTransaction
+Exec = /bin/sh -c '[ -f /usr/share/icons/Delay-Cursor/index.theme ] && mkdir -p /usr/share/icons/default && printf "[Icon Theme]\nInherits=Delay-Cursor\n" > /usr/share/icons/default/index.theme'

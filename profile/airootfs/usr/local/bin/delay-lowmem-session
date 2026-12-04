@@ -2,6 +2,8 @@
 # Low-memory session: sway + waybar, same colours/wallpaper, ~120 MB idle.
 export XDG_CURRENT_DESKTOP=sway
 export MOZ_ENABLE_WAYLAND=1
+# the DelayOS pointers for every app of this session (sway itself: seat xcursor_theme in sway-lite.conf)
+export XCURSOR_THEME="${XCURSOR_THEME:-Delay-Cursor}" XCURSOR_SIZE="${XCURSOR_SIZE:-24}"
 # Qt Quick apps (설정, 파일 탐색기, Store and the other DelayOS apps) draw with the CPU scene graph here.
 # With OpenGL their window never appeared in sway on some GPUs ("importing the supplied dmabufs failed":
 # the app exits; seen with vmwgfx, and with the installer on real cards), and this session is for PCs

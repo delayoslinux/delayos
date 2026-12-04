@@ -82,6 +82,8 @@ usr/share/color-schemes/
 usr/share/delayos/shell/
 usr/share/delayos/tier/
 usr/share/icons/DelayOS/
+usr/share/icons/Delay-Cursor/
+etc/pacman.d/hooks/68-delay-cursor.hook
 usr/share/kglobalaccel/
 usr/share/kio/servicemenus/
 usr/share/konsole/
