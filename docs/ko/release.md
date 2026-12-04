@@ -1,0 +1,24 @@
+# 배포 (ISO와 저장소)
+
+이 문서는 DelayOS를 빌드 없이 받을 수 있게 올리는 절차입니다. 올리기(공개)는 계정과 서명 키가 있는 사람이 직접 합니다.
+
+## 1. ISO 올리기 (GitHub Releases)
+
+1. `tools/vm/build-vm.ps1`(Windows) 또는 `sudo ./build.sh`(Arch)로 ISO를 만듭니다. 결과는 `out/delayos-YYYY.MM.DD-x86_64.iso`와 `.sha256`입니다.
+2. 가상 머신에서 부팅과 설치를 확인합니다(`tools/vm/testvm.ps1`, `tools/vm/autotest.ps1`).
+3. 서명 키로 서명한 ISO만 공개합니다(`tools/iso-secureboot.sh`, [docs/ko/secure-boot.md](secure-boot.md)). 테스트용으로 만든 서명 없는 ISO는 공개하지 않습니다.
+4. GitHub Releases에 ISO와 `.sha256`을 올립니다. 용량 제한(파일당 2 GiB)을 넘으면 Cloudflare R2나 SourceForge를 쓰고 Releases에는 링크와 해시만 둡니다.
+
+## 2. 패키지 저장소 `[delayos]`
+
+설치된 시스템이 `pacman -Syu`로 업데이트를 받으려면 저장소가 24시간 켜져 있어야 합니다.
+
+- 정적 파일 호스팅이면 충분합니다(GitHub Pages, Cloudflare R2/Pages). `tools/repo-update.sh`가 만든 디렉터리(`*.pkg.tar.zst`, `delayos.db`, `.sig`)를 그대로 올립니다.
+- 패키지에 서명 키로 서명합니다(`tools/repo-common.sh`). 서명 키는 개인 PC 밖에 백업하고 저장소에 올리지 않습니다.
+- 올린 뒤 새 VM에서 `pacman -Syu`가 되는지 확인합니다.
+
+## 3. 알리기 전에 확인할 것
+
+- README의 "받기"에 실제 링크와 `sha256` 값을 적습니다.
+- 확인하지 못한 기능(예: 포트나이트 실행)을 되는 것처럼 쓰지 않습니다. `docs/ko/eac-linux-v2.md`의 상태 설명과 맞춥니다.
+- 시연 영상/스크린샷은 실제 화면을 녹화합니다(부팅, 게이밍 모드 전환, 설정 앱).

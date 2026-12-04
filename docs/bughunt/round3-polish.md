@@ -2,7 +2,7 @@
 
 Scope: everything left open by `round3-ui.md` §3 and §4 (the Wi-Fi key on nmcli's command line, the Store
 search and the Hangul preedit, the mouse-only parts of Start, every low item of §3, the kernel call trace at
-an unlock), then a measurement pass over the paths of `docs/latency.md`. The motion part of this round was
+an unlock), then a measurement pass over the paths of `docs/ko/latency.md`. The motion part of this round was
 split off to a second agent (OSD, tray, notifications and the app pages it measures itself); the motion that
 was already written in the app files when the split came is listed in §4 so that agent can check and measure
 it. Tests on `t12sb` (installed 2026.12.01 ISO, UEFI + Secure Boot, ko_KR, 4 vCPU, 6 GB), files copied from
@@ -204,7 +204,7 @@ this late (no profiler run of the shell; see §6).
 VM `optapp` (installed DelayOS, 2 vCPU, 3 GB, no 3D: **Qt Quick's CPU scene graph**, the basic render loop,
 1280×800), Plasma session of `test`. Every number is an interleaved A/B in one session (orig, new, new,
 orig; plasmashell restarted under `WAYLAND_DEBUG` for every run, the app started under it for every app),
-as in docs/latency.md; values are the medians of each run, "run 1 / run 2". "→ frame" = from the action (the
+as in docs/ko/latency.md; values are the medians of each run, "run 1 / run 2". "→ frame" = from the action (the
 D-Bus call or the `notify-send`, or the click's release as the client got it) to the next committed buffer.
 "Gaps" = intervals > 25 ms between commits in the 400 ms after the action.
 

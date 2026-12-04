@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds packages for the DelayOS pacman repositories into the local pool (docs/packaging.md).
+# Builds packages for the DelayOS pacman repositories into the local pool (docs/ko/packaging.md).
 # Run as root on Arch Linux (the build VM). Nothing is signed or uploaded here: tools/repo-publish.sh.
 #
 #   tools/repo-build.sh [options] <target>...

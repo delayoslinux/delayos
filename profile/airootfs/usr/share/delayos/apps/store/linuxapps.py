@@ -1,7 +1,7 @@
 """Store page "다른 리눅스 앱": apps of Debian, Ubuntu and Fedora in a Distrobox container (Podman), standard library only.
 
 Used by the Store (qml/LinuxPage.qml, through sys.call) and by /usr/bin/delay-linuxapp (the same code from a terminal,
-and for .deb / .rpm files). Details: docs/android-linux-apps.md
+and for .deb / .rpm files). Details: docs/ko/android-linux-apps.md
 
   create    first use of a distribution: `distrobox create` (image from the registry), first start of the container
   install   package manager inside the container, then every new desktop entry is exported with distrobox-export

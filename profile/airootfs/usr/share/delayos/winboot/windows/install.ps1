@@ -1,13 +1,13 @@
 # DelayOS <-> Windows link: one-time setup, run as administrator through DelayOS-Windows-*.cmd.
 # Keep this file ASCII only (Windows PowerShell 5.1 reads BOM-less scripts in the ANSI code page);
-# Korean text is in messages.ko.json. Documentation: docs/windows-switch.md in DelayOS.
+# Korean text is in messages.ko.json. Documentation: docs/ko/windows-switch.md in DelayOS.
 #
 # Installs %ProgramData%\DelayOS\winboot\agent.ps1 and three scheduled tasks for the current user:
 #   \DelayOS\WinBoot-Agent   at logon and on resume, elevated: launch request -> game -> back to DelayOS
 #   \DelayOS\WinBoot-Launch  on demand, not elevated: starts the game
 #   \DelayOS\WinBoot-Return  on demand, elevated: "back to DelayOS" (Start menu shortcut)
 # Nothing here stores a password. Run again to update or remove.
-#   -Unattended   no questions (used by the DelayOS hidden-Windows setup, docs/windows-switch.md):
+#   -Unattended   no questions (used by the DelayOS hidden-Windows setup, docs/ko/windows-switch.md):
 #                 installs or updates, hides the boot logo, turns Fast Startup off and leaves the
 #                 logon settings alone (that setup already made a password-less auto-logon account).
 param([switch]$Uninstall, [switch]$Unattended)

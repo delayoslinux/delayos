@@ -39,6 +39,7 @@ file_permissions=(
   ["/usr/lib/delayos/delay-desktop-menu"]="0:0:755"
   ["/usr/local/bin/delay-firstboot"]="0:0:755"
   ["/usr/local/bin/delay-lowmem-session"]="0:0:755"
+  ["/usr/local/bin/delay-stock-session"]="0:0:755"
   ["/usr/local/bin/delay-postinstall"]="0:0:755"
   ["/usr/local/bin/delay-eac"]="0:0:755"
   ["/usr/bin/delay-darkmode"]="0:0:755"
@@ -70,16 +71,17 @@ file_permissions=(
   ["/usr/bin/delaystrap"]="0:0:755"
   ["/usr/bin/delay-strap"]="0:0:755"
   ["/usr/lib/delayos/delay-sys-helper"]="0:0:755"
-  # Windows 전환 (dual-boot switch, docs/windows-switch.md)
+  # Windows ?꾪솚 (dual-boot switch, docs/ko/windows-switch.md)
   ["/usr/bin/delay-winboot"]="0:0:755"
   ["/usr/lib/delayos/delay-winboot-session"]="0:0:755"
   ["/usr/lib/delayos/delay-steam-compat-session"]="0:0:755"
   ["/usr/lib/delayos/delay-welcome-session"]="0:0:755"
   ["/usr/lib/delayos/delay-winboot-helper"]="0:0:755"
-  # Hidden Windows for anti-cheat games (delay-winsetup, docs/windows-switch.md)
+  # Hidden Windows for anti-cheat games (delay-winsetup, docs/ko/windows-switch.md)
   ["/usr/local/bin/delay-winsetup"]="0:0:755"
-  # Gaming performance (docs/gaming-performance.md): CPU-optimized packages, GPU drivers, Proton default, benchmark
-  # Snapshots, recovery environment, deployment tool (docs/recovery.md)
+  ["/usr/local/bin/delay-diag"]="0:0:755"
+  # Gaming performance (docs/ko/gaming-performance.md): CPU-optimized packages, GPU drivers, Proton default, benchmark
+  # Snapshots, recovery environment, deployment tool (docs/ko/recovery.md)
   ["/usr/local/bin/delay-snapshot"]="0:0:755"
   ["/usr/local/bin/delay-deploy"]="0:0:755"
   ["/usr/local/bin/delay-recovery-ctl"]="0:0:755"
@@ -93,6 +95,7 @@ file_permissions=(
   ["/usr/lib/delayos/delay-grub-ko"]="0:0:755"
   ["/usr/lib/delayos/delay-splash-handoff"]="0:0:755"
   ["/usr/lib/delayos/delay-render-detect"]="0:0:755"
+  ["/usr/lib/delayos/delay-livelang"]="0:0:755"
   ["/usr/lib/delayos/delay-greeter-watch"]="0:0:755"
   ["/usr/lib/delayos/delay-dmiinfo"]="0:0:755"
   # delay-hwtier.service runs it directly (ExecStart): a 644 file fails with 203/EXEC and /run/delay/hwtier is never written
@@ -101,6 +104,7 @@ file_permissions=(
   ["/usr/lib/delayos/delay-boot-tune"]="0:0:755"
   ["/usr/lib/delayos/delay-initramfs-all"]="0:0:755"
   ["/usr/lib/delayos/delay-wifi-pm"]="0:0:755"
+  ["/usr/lib/delayos/delay-vm-autofit"]="0:0:755"
   ["/usr/lib/delayos/delay-net-latency"]="0:0:755"
   ["/usr/bin/delay-steam-launch"]="0:0:755"
   ["/usr/lib/delayos/delay-rtc-windows"]="0:0:755"

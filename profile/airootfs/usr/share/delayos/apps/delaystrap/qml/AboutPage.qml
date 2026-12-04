@@ -6,7 +6,7 @@ import DelaySys
 // 정보: what this is, who makes which part, licences.
 Page {
     icon: "g:shield"
-    title: "프로그램 정보"
+    title: qsTr("프로그램 정보")
     subtitle: "DelayStrap " + app.version + " · DelayOS"
 
     Rectangle {
@@ -15,17 +15,17 @@ Page {
             id: ab
             x: 18; y: 18; width: parent.width - 36; spacing: 10
             SText { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 13
-                text: "DelayStrap은 DelayOS가 직접 만든 Roblox 실행기입니다(GPL-3.0, DelayOS 저장소). Roblox를 실행하는 부분은 VinegarHQ의 Sober이며, 사용자가 Flathub에서 직접 설치합니다. DelayOS는 Sober를 포함하거나 다시 배포하지 않습니다." }
+                text: qsTr("DelayStrap은 DelayOS가 직접 만든 Roblox 실행기입니다(GPL-3.0, DelayOS 저장소). Roblox를 실행하는 부분은 VinegarHQ의 Sober이며, 사용자가 Flathub에서 직접 설치합니다. DelayOS는 Sober를 포함하거나 다시 배포하지 않습니다.") }
             SText { Layout.fillWidth: true; wrapMode: Text.Wrap; role: "sub"
-                text: "Sober: 무료, 소스 비공개(독점) 소프트웨어. 개인 PC에서 Roblox를 실행하는 용도로만 사용이 허락됩니다. Roblox 및 Roblox 로고는 Roblox Corporation의 상표이며, DelayStrap과 Sober는 Roblox와 관계가 없습니다. DelayStrap 아이콘은 DelayOS가 직접 그렸습니다. DelayStrap은 Bloxstrap/Voidstrap에서 구성 아이디어만 참고했고 코드는 새로 작성했습니다." }
+                text: qsTr("Sober: 무료, 소스 비공개(독점) 소프트웨어. 개인 PC에서 Roblox를 실행하는 용도로만 사용이 허락됩니다. Roblox 및 Roblox 로고는 Roblox Corporation의 상표이며, DelayStrap과 Sober는 Roblox와 관계가 없습니다. DelayStrap 아이콘은 DelayOS가 직접 그렸습니다. DelayStrap은 Bloxstrap/Voidstrap에서 구성 아이디어만 참고했고 코드는 새로 작성했습니다.") }
             Flow { Layout.fillWidth: true; spacing: 8
-                SButton { kind: "link"; text: "Sober 홈페이지"; onClicked: sys.openUrl("https://sober.vinegarhq.org/") }
-                SButton { kind: "link"; text: "Sober 이용 약관"; onClicked: sys.openUrl("https://sober.vinegarhq.org/notice.txt") }
-                SButton { kind: "link"; text: "Sober 설정 문서"; onClicked: sys.openUrl("https://vinegarhq.org/Sober/Configuration/") }
+                SButton { kind: "link"; text: qsTr("Sober 홈페이지"); onClicked: sys.openUrl("https://sober.vinegarhq.org/") }
+                SButton { kind: "link"; text: qsTr("Sober 이용 약관"); onClicked: sys.openUrl("https://sober.vinegarhq.org/notice.txt") }
+                SButton { kind: "link"; text: qsTr("Sober 설정 문서"); onClicked: sys.openUrl("https://vinegarhq.org/Sober/Configuration/") }
                 SButton { kind: "link"; text: "Flathub"; onClicked: sys.openUrl("https://flathub.org/apps/org.vinegarhq.Sober") } }
         }
     }
-    SHeader { text: "Sober로 할 수 없는 것" }
+    SHeader { text: qsTr("Sober로 할 수 없는 것") }
     SText { role: "sub"; Layout.fillWidth: true; wrapMode: Text.Wrap
-        text: "Roblox Studio(VinegarHQ는 Vinegar를 안내합니다), 여러 개 동시 실행(Roblox가 금지), 배포 채널 선택, FPS 해제 Fast Flag(Roblox 허용 목록에 없음). Windows용 Roblox는 Hyperion 안티치트 때문에 Wine으로 실행되지 않습니다." }
+        text: qsTr("Roblox Studio(VinegarHQ는 Vinegar를 안내합니다), 여러 개 동시 실행(Roblox가 금지), 배포 채널 선택, FPS 해제 Fast Flag(Roblox 허용 목록에 없음). Windows용 Roblox는 Hyperion 안티치트 때문에 Wine으로 실행되지 않습니다.") }
 }

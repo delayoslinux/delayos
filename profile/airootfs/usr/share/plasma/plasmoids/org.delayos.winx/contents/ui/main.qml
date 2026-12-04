@@ -5,7 +5,7 @@ import org.kde.plasma.core as PlasmaCore
 import DelayUI
 import DelayShell
 
-// DelayOS Win+X quick menu (docs/ui-spec.md §7.3): 252x513 glass menu centred above the dock.
+// DelayOS Win+X quick menu (docs/ko/ui-spec.md §7.3): 252x513 glass menu centred above the dock.
 PlasmoidItem {
     id: root
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground

@@ -1,0 +1,181 @@
+#!/usr/bin/python3
+"""DelayOS VM display autofit (org.delayos.VmAutofit.desktop, docs/dev-guide.md "VM screen size").
+
+Under Wayland KWin owns the DRM device, so open-vm-tools (resolutionKMS) cannot apply the host window size. vmwgfx
+publishes it as the connector's preferred mode and sends a DRM hotplug uevent; KWin keeps its current mode. This
+switches to the new preferred mode (kscreen-doctor, a custom mode when KWin does not list that size).
+
+- VM only (systemd-detect-virt); on real hardware it exits at once.
+- Idle cost: one blocked recv() on a kernel uevent netlink socket. No timer, no child process while idle.
+- Not fighting the user: it acts only when the connector's preferred size CHANGED since it last looked (the size is
+  remembered in $XDG_STATE_HOME/delayos/vm-autofit). A size picked in Settings > Display stays until the host
+  window is resized again.
+"""
+import json
+import os
+import select
+import socket
+import subprocess
+import sys
+import time
+
+NETLINK_KOBJECT_UEVENT = 15
+DRM = "/sys/class/drm"
+STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"),
+                     "delayos", "vm-autofit")
+
+
+def kd(*args):
+    try:
+        r = subprocess.run(["kscreen-doctor"] + list(args), capture_output=True, text=True, timeout=15)
+        return r.returncode, r.stdout
+    except Exception:
+        return 1, ""
+
+
+def kd_json():
+    rc, o = kd("-j")
+    try:
+        return json.loads(o) if rc == 0 else None
+    except Exception:
+        return None
+
+
+def sysfs_pref(name):
+    """first line of the connector's modes file = its preferred mode (kernel order), 'WxH' or None"""
+    try:
+        for d in os.listdir(DRM):
+            if d.endswith("-" + name) and d.startswith("card"):
+                with open(os.path.join(DRM, d, "modes")) as f:
+                    return f.readline().strip().split("i")[0] or None
+    except Exception:
+        pass
+    return None
+
+
+def load_state():
+    try:
+        with open(STATE) as f:
+            return dict(l.rstrip("\n").split("=", 1) for l in f if "=" in l)
+    except Exception:
+        return None
+
+
+def save_state(st):
+    try:
+        os.makedirs(os.path.dirname(STATE), exist_ok=True)
+        with open(STATE, "w") as f:
+            f.write("".join("%s=%s\n" % kv for kv in sorted(st.items())))
+    except Exception:
+        pass
+
+
+def size(m):
+    return "%dx%d" % (m["size"]["width"], m["size"]["height"])
+
+
+def preferred(op):
+    ids = [str(i) for i in op.get("preferredModes", [])] or [str(op.get("preferredMode", ""))]
+    for m in op.get("modes", []):
+        if str(m["id"]) in ids:
+            return m
+    return None
+
+
+def fit(seen):
+    """one pass: seen = {output: last preferred 'WxH'} (updated). Returns True when something changed."""
+    data = kd_json()
+    changed = False
+    for op in (data or {}).get("outputs", []):
+        name = op.get("name")
+        if not name or not op.get("connected", True) or not op.get("enabled", True):
+            continue
+        pm = preferred(op)
+        want = sysfs_pref(name) or (size(pm) if pm else None)
+        if not want:
+            continue
+        if seen.get(name) == want:
+            continue
+        # KWin has not caught up with the uevent yet: its preferred size is still the old one
+        if pm and size(pm) != want and sysfs_pref(name):
+            pm = None
+        cur = next((m for m in op.get("modes", []) if str(m["id"]) == str(op.get("currentModeId"))), None)
+        if cur and size(cur) == want:
+            seen[name] = want
+            changed = True
+            continue
+        if pm is None:
+            w, h = (int(x) for x in want.split("x"))
+            m = next((m for m in op.get("modes", []) if size(m) == want), None)
+            if m is None:
+                rate = (cur or {}).get("refreshRate") or 60
+                rc, _ = kd("output.%s.addCustomMode.%d.%d.%d.reduced" % (name, w, h, int(round(rate * 1000))))
+                if rc != 0:
+                    continue
+                op2 = next((o for o in (kd_json() or {}).get("outputs", []) if o.get("name") == name), None)
+                # KWin rounds odd sizes (CVT: width multiple of 8), so take the mode that is new, else the same size
+                ids = {str(x["id"]) for x in op.get("modes", [])}
+                m = next((m for m in (op2 or {}).get("modes", []) if str(m["id"]) not in ids), None) \
+                    or next((m for m in (op2 or {}).get("modes", []) if size(m) == want), None)
+                if m is None:
+                    continue
+            pm = m
+        rc, _ = kd("output.%s.mode.%s" % (name, pm["id"]))
+        if rc == 0:
+            seen[name] = want
+            changed = True
+    return changed
+
+
+def settle(seen, tries=8):
+    """after a hotplug KWin needs a moment to read the new mode list; stop as soon as a pass changes something"""
+    for _ in range(tries):
+        before = dict(seen)
+        fit(seen)
+        if seen != before:
+            save_state(seen)
+            return
+        time.sleep(0.4)
+
+
+def main():
+    if subprocess.run(["systemd-detect-virt", "-q"]).returncode != 0:
+        return 0
+    if not os.environ.get("WAYLAND_DISPLAY"):
+        return 0
+    seen = load_state()
+    first_run = seen is None
+    seen = seen or {}
+    try:
+        s = socket.socket(socket.AF_NETLINK, socket.SOCK_DGRAM, NETLINK_KOBJECT_UEVENT)
+        s.bind((0, 1))   # group 1: kernel uevents
+    except Exception as e:
+        print("delay-vm-autofit: no uevent socket:", e, file=sys.stderr)
+        return 1
+    # start: with a saved state a changed preferred size (host window resized while we were not running) is applied;
+    # an output we never saw takes its current preferred size as the baseline, without switching, unless this is the
+    # very first run (KWin may still be on the size of an older boot)
+    data = None
+    for _ in range(10):   # KWin/kscreen may not be up yet
+        data = kd_json()
+        if data:
+            break
+        time.sleep(1)
+    if not first_run:
+        for op in (data or {}).get("outputs", []):
+            n = op.get("name")
+            if n and op.get("connected", True) and n not in seen and sysfs_pref(n):
+                seen[n] = sysfs_pref(n)
+    settle(seen, 3)
+    save_state(seen)
+    while True:
+        data = s.recv(8192)   # blocks: zero CPU while idle
+        if b"SUBSYSTEM=drm\0" not in data or b"HOTPLUG=1" not in data:
+            continue
+        while select.select([s], [], [], 0.3)[0]:   # a hotplug comes as a burst
+            s.recv(8192)
+        settle(seen)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

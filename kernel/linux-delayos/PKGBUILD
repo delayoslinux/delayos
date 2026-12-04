@@ -16,7 +16,7 @@
 # (0007, mainline 1178120c3bed "kbuild: rust: -Cprofile-sample-use", is part of 7.3.7 and was dropped)
 # Everything else is mainline 7.3: sched-ext, ntsync, futex2, MGLRU, amd-pstate.
 # The list of patches CachyOS applies and why each one is kept or dropped is in
-# docs/packaging.md ("2. 커널").
+# docs/ko/packaging.md ("2. 커널").
 #
 # Credit: the build options and this PKGBUILD's structure were originally derived
 # from CachyOS's linux-cachyos PKGBUILD (https://github.com/CachyOS/linux-cachyos,

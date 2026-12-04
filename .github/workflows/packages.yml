@@ -1,6 +1,6 @@
 # Builds the DelayOS content packages (delayos-settings-base, -branding, -shell, -apps, -winboot,
 # -keyring, -mirrorlist, -desktop) whenever their files change, and publishes them to the [delayos]
-# pacman repository (GitHub release "repo-delayos"). docs/packaging.md
+# pacman repository (GitHub release "repo-delayos"). docs/ko/packaging.md
 #
 # Only these light packages are built here: they copy files, nothing is compiled (about a minute).
 # Kernels, Mesa, Qt and Proton need hours and tens of GB and are built on the DelayOS build VM

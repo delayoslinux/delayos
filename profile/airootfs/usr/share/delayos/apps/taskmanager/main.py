@@ -611,7 +611,7 @@ class Backend(QObject):
 
     # ---------- config ----------
     def _load_conf(self):
-        # default refresh: 1 s; 2 s on the potato tier (docs/hw-tier.md: 2 cores or no GPU), where a refresh
+        # default refresh: 1 s; 2 s on the potato tier (docs/ko/hw-tier.md: 2 cores or no GPU), where a refresh
         # and the redraw of the changed cells are a larger share of the machine. A speed the user picked wins.
         self._interval = 2000 if _tier() == "potato" else 1000
         try:

@@ -1,4 +1,4 @@
-"""Windows 전환 (delay-winboot): status and options for 설정 › 앱 지원. See docs/windows-switch.md."""
+"""Windows 전환 (delay-winboot): status and options for 설정 › 앱 지원. See docs/ko/windows-switch.md."""
 import json
 import sys
 

@@ -1,4 +1,4 @@
-﻿# Builds DelayOS-Setup.exe (DelayOS 설치 도우미) from source. docs/windows-setup.md
+﻿# Builds DelayOS-Setup.exe (DelayOS 설치 도우미) from source. docs/ko/windows-setup.md
 #
 #   powershell -ExecutionPolicy Bypass -File windows-setup\build.ps1                 tests + self-contained exe (no .NET needed on the PC)
 #   powershell -ExecutionPolicy Bypass -File windows-setup\build.ps1 -Variant small  framework-dependent exe (~1 MB, needs the .NET 8 Desktop Runtime)
@@ -72,7 +72,7 @@ try {
         & (Find-SignTool) sign /f $env:DELAYOS_SIGN_PFX /p $env:DELAYOS_SIGN_PFX_PASSWORD /fd sha256 /tr $ts /td sha256 /d 'DelayOS 설치 도우미' $exe
         if ($LASTEXITCODE) { throw 'signtool failed' }
     } else {
-        Write-Host '서명하지 않았습니다 (DELAYOS_SIGN_* 없음). Windows SmartScreen이 경고합니다: docs/windows-setup.md'
+        Write-Host '서명하지 않았습니다 (DELAYOS_SIGN_* 없음). Windows SmartScreen이 경고합니다: docs/ko/windows-setup.md'
     }
 
     $h = (Get-FileHash -Algorithm SHA256 $exe).Hash.ToLowerInvariant()

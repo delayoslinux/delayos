@@ -4,7 +4,7 @@
 #   sudo tools/make-delayos-general-key.sh [OUTDIR]        default OUTDIR: /root/delayos-keys
 #
 # These keys sign the normal boot path (GRUB + linux-delayos, package delayos-sb-general) so that
-# DelayOS boots with Secure Boot ON next to the hidden Windows (docs/windows-switch.md).
+# DelayOS boots with Secure Boot ON next to the hidden Windows (docs/ko/windows-switch.md).
 # They are a different CA and key than the anti-cheat keys of tools/make-delayos-sb-key.sh
 # (delayos-sb-ca / delayos-sb-signing): that key may only sign the locked-down linux-delayos-eac,
 # this one signs a kernel that loads unsigned modules, so it can never be a "well-known" key for

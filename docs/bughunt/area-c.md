@@ -84,7 +84,7 @@ Status: PASS, FIXED (bug found, fixed, retested; see "Bugs"), N/T (not tested, r
 |---|---|---|---|
 | A1 | first setup | PASS | 35 s download + extract, container stays disabled |
 | A2 | on-demand start, stop after the last window | PASS | stop 13-14 s after the last window, nothing left |
-| A3 | F-Droid client, F-Droid app, .apk double-click | N/T this round | unchanged code, verified 2026-11-30 (docs/android-linux-apps-test.md) |
+| A3 | F-Droid client, F-Droid app, .apk double-click | N/T this round | unchanged code, verified 2026-11-30 (docs/ko/android-linux-apps-test.md) |
 | A4 | per-app windows, entries | PASS | two windows with Korean titles, `StartupWMClass=waydroid.<pkg>`, actions |
 | A5 | supervisor races (mocked Waydroid: launch during stop, slow window, install) | FIXED | bugs 13, 14 |
 | A6 | leftover `delay-sys-helper android-init` | FIXED | bug 15 |

@@ -20,6 +20,41 @@ done
 cp /tmp/delay-boot/*-ucode.img /boot/ 2>/dev/null || true
 : "$BOOTMNT"
 
+# English install: the image defaults to Korean (ko_KR locale, Korean keyboard, Hangul input method). When the
+# stick was started from the "DelayOS (English)" boot entry (delay.lang=en on the kernel command line), or the
+# user picked a non-Korean language in the installer, the installed system gets English and a US keyboard
+# instead, with no Hangul input method active (it stays installed: Korean can be added in Settings).
+_inst_lang=$(sed -n 's/.*[ ]delay\.lang=\([A-Za-z_]*\).*/\1/p' /proc/cmdline 2>/dev/null || true)
+_sys_lang=$(sed -n 's/^LANG=\(.*\)/\1/p' /etc/locale.conf 2>/dev/null | head -1 || true)
+if [[ $_inst_lang == en* || ( -n $_sys_lang && $_sys_lang != ko* && $_sys_lang != C* ) ]]; then
+  if [[ -z $_sys_lang || $_sys_lang == ko* ]]; then
+    printf 'LANG=en_US.UTF-8\nLC_MESSAGES=en_US.UTF-8\n' > /etc/locale.conf
+    sed -i 's/^#\(en_US.UTF-8 UTF-8\)/\1/' /etc/locale.gen 2>/dev/null || true
+    locale-gen >/dev/null 2>&1 || true
+  fi
+  printf '[Formats]\nLANG=%s\n\n[Translations]\nLANGUAGE=en_US\n' "$(sed -n 's/^LANG=//p' /etc/locale.conf | head -1)" > /etc/xdg/plasma-localerc
+  printf '[Layout]\nDisplayNames=\nLayoutList=us\nVariantList=\nOptions=\nResetOldOptions=true\nUse=true\n' > /etc/xdg/kxkbrc
+  printf 'KEYMAP=us\n' > /etc/vconsole.conf
+  _fc='[Groups/0]
+Name=Default
+Default Layout=us
+DefaultIM=keyboard-us
+
+[Groups/0/Items/0]
+Name=keyboard-us
+Layout=
+
+[GroupOrder]
+0=Default
+'
+  for _d in /etc/skel /home/*; do
+    [[ -d $_d ]] || continue
+    mkdir -p "$_d/.config/fcitx5"
+    printf '%s' "$_fc" > "$_d/.config/fcitx5/profile"
+    [[ $_d == /etc/skel ]] || chown -R "$(stat -c %u:%g "$_d")" "$_d/.config/fcitx5" 2>/dev/null || true
+  done
+fi
+
 # Removing packages below (calamares, mkinitcpio-archiso, unused GPU drivers) would rebuild all four
 # initramfs images each time (90-mkinitcpio-install.hook, about 30 to 60 s per run). Calamares builds
 # them once after this script (initcpio module; delay-deploy: "boot" step), so for the whole script the

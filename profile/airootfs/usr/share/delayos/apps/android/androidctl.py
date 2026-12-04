@@ -3,7 +3,7 @@
 Used by /usr/bin/delay-android-app (desktop entries, .apk double-click, F-Droid) and by androidback.py (the
 "Android 앱" window). Standard library only: no Qt, no D-Bus bindings.
 
-Life cycle (docs/android-linux-apps.md)
+Life cycle (docs/ko/android-linux-apps.md)
   idle        no container, no session, no process: 0 MB. The Android apps keep their desktop entries
               (~/.local/share/applications/waydroid.<package>.desktop, written by Waydroid and then
               rewritten by sync_entries()), so the Start menu shows them while Android is off.

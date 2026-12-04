@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=VM display autofit
+Comment=Follow the VM window size under Wayland (VMware/KVM): switch KWin to the host's preferred mode
+# only inside a VM (the script exits at once on real hardware); blocks on a kernel uevent socket, zero CPU when idle
+Exec=/usr/lib/delayos/delay-vm-autofit
+NoDisplay=true
+X-KDE-autostart-phase=2
+X-KDE-StartupNotify=false

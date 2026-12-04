@@ -2,7 +2,7 @@
 
 Used by /usr/bin/delay-winboot (user), /usr/lib/delayos/delay-winboot-helper (root, via pkexec),
 /usr/bin/delay-winengine (anti-cheat .exe check) and the Settings backend. Keep it import-cheap:
-standard library only, no subprocess at import time. See docs/windows-switch.md.
+standard library only, no subprocess at import time. See docs/ko/windows-switch.md.
 
 Game sources, merged by catalog():
   curated   /usr/share/delayos/winboot/games.json (+ /etc/delayos/winboot/games.d/*.json, root owned)
@@ -39,7 +39,7 @@ BAD_SCHEMES = ("file", "javascript", "vbscript", "data", "shell", "ms-msdt", "se
 LAUNCH_TYPES = ("riot", "uri", "exe")
 _CTRL = re.compile(r"[\x00-\x1f\x7f]")
 
-# installing from DelayOS (docs/windows-switch.md "Windows 게임 설치"). Only curated, root-owned
+# installing from DelayOS (docs/ko/windows-switch.md "Windows 게임 설치"). Only curated, root-owned
 # data ever becomes an install request: the Windows helper downloads and starts installers.
 LAUNCHER_IDS = ("steam", "epic", "riot", "battlenet", "ea", "ubisoft")
 INSTALL_MIN_HELPER = (1, 1)             # agent.ps1 version that understands "type": "install"

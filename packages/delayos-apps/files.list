@@ -24,11 +24,12 @@ usr/share/applications/delay-android.desktop
 usr/share/applications/org.delayos.*.desktop
 !usr/share/applications/org.delayos.WinBoot.desktop
 usr/share/delayos/apps/
+usr/share/delayos/i18n/
 usr/share/delayos/gamecontrols/
 usr/share/delayos/store/
 usr/share/polkit-1/actions/org.delayos.syshelper.policy
 usr/share/mime/packages/delayos-macapps.xml
-# Android on demand (Waydroid, no Google apps) and apps of other Linux distributions (Distrobox): docs/android-linux-apps.md
+# Android on demand (Waydroid, no Google apps) and apps of other Linux distributions (Distrobox): docs/ko/android-linux-apps.md
 usr/bin/delay-android-app
 usr/bin/delay-linuxapp
 usr/lib/delayos/delay-android-helper

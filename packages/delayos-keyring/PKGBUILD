@@ -1,6 +1,6 @@
 # DelayOS repository signing key for pacman.
 # The three keyring files are written by tools/make-delayos-repo-key.sh (public key only: the
-# private key never enters the repository). docs/packaging.md
+# private key never enters the repository). docs/ko/packaging.md
 pkgname=delayos-keyring
 pkgver=${DELAYOS_KEYRING_VER:-20261126}
 pkgrel=1

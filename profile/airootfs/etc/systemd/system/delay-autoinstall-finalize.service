@@ -1,6 +1,6 @@
 # Installed system, first start after delay-autoinstall: delete the DELAYSETUP staging partition
 # and grow DelayOS into its space (then the hidden recovery partition). Enabled by delay-autoinstall
-# only; removes its own link when done. docs/windows-setup.md
+# only; removes its own link when done. docs/ko/windows-setup.md
 [Unit]
 Description=DelayOS: remove the setup partition left by the automatic installation
 ConditionPathExists=/etc/delayos/autoinstall.conf

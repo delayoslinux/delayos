@@ -41,7 +41,7 @@ public static class MockSystem
         {
             IsAdmin = true, IsUefi = true, SecureBoot = secureBoot, BitLockerOn = bitlocker, FastStartup = fastStartup,
             BitLockerText = bitlocker ? "Conversion Status: Fully Encrypted\nProtection Status: Protection On" : "Protection Status: Protection Off",
-            RamBytes = 32 * GiB, EspFree = 68 * MiB, EspSize = 100 * MiB, WindowsVersion = "Windows 11 Pro 25H2 (빌드 26200)",
+            RamBytes = 32 * GiB, EspFree = 68 * MiB, EspSize = 100 * MiB, WindowsVersion = "Windows 11 Pro 26H2 (빌드 26300)",
             C = new WindowsVolume
             {
                 DiskNumber = 0, PartitionNumber = 3, Offset = cOff, PartSize = cSize,

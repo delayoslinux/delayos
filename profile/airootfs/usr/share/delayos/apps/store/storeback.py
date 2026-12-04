@@ -583,7 +583,7 @@ def remove_argv(source, pkg):
     return ["pkexec", HELPER, "remove", pkg]
 
 
-# ---- Windows games (delay-winboot, docs/windows-switch.md) ---------------------------------
+# ---- Windows games (delay-winboot, docs/ko/windows-switch.md) ---------------------------------
 def wingames():
     """Data of the "Windows 게임" page: curated anti-cheat games and launchers that DelayOS can install
     into the real Windows of this PC. available is False without a Windows install + its helper.

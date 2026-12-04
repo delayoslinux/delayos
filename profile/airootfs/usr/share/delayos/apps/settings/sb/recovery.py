@@ -1,4 +1,4 @@
-"""복구 (설정 › 시스템 › 복구): system snapshots, "이 PC 초기화", recovery partition. See docs/recovery.md.
+"""복구 (설정 › 시스템 › 복구): system snapshots, "이 PC 초기화", recovery partition. See docs/ko/recovery.md.
 
 Reading goes through /usr/lib/delayos/delay-recovery-info (pkexec, no password for the active user);
 every change is `pkexec delay-sys-helper recovery ...`, spawned from QML so its output can be shown."""

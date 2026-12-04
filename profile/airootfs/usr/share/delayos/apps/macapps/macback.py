@@ -1,4 +1,4 @@
-"""Mac 앱 열기: what to do with a .dmg / .pkg / .app / Mach-O file on DelayOS (docs/mac-apps.md).
+"""Mac 앱 열기: what to do with a .dmg / .pkg / .app / Mach-O file on DelayOS (docs/ko/mac-apps.md).
 
 macOS GUI apps do not run on Linux, and DelayOS does not ship or automate a macOS virtual machine
 (Apple's licence allows macOS only on Apple hardware). So this module never "runs" a Mac app.

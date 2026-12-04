@@ -6,7 +6,7 @@
 # fails the DelayOS installation.
 #
 # Every installation (with or without the hidden Windows): when the PC was started with Secure
-# Boot ON (signed live medium, docs/secure-boot.md), "delay-winsetup sb-install" makes the new
+# Boot ON (signed live medium, docs/ko/secure-boot.md), "delay-winsetup sb-install" makes the new
 # system start through the same signed chain, so it boots without switching Secure Boot off.
 #
 # GlobalStorage in:  delayos_wingames ("1" when stage 1 made the partitions), delayos_win_edition

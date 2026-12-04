@@ -1,7 +1,7 @@
 # DelayOS 설치 도우미 (Windows용 `DelayOS-Setup.exe`)
 
 Windows에서 실행해 **몇 번만 누르면** DelayOS를 Windows 옆에 설치하는 앱입니다. USB 설치 디스크 만들기, ISO 내려받기도 됩니다.
-소스는 [`windows-setup/`](../windows-setup), 설치 USB 쪽 자동 설치는 `profile/airootfs/usr/local/bin/delay-autoinstall`입니다.
+소스는 [`windows-setup/`](../../windows-setup), 설치 USB 쪽 자동 설치는 `profile/airootfs/usr/local/bin/delay-autoinstall`입니다.
 
 ## 쓰는 사람을 위해
 

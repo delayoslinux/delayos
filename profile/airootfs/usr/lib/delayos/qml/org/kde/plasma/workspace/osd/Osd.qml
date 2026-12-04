@@ -5,7 +5,7 @@ import org.kde.layershell as LayerShell
 import DelayUI
 import DelayShell
 
-// DelayOS replacement for plasmashell's OSD (org.kde.plasma.workspace.osd / Osd), docs/ui-spec.md §6.3.
+// DelayOS replacement for plasmashell's OSD (org.kde.plasma.workspace.osd / Osd), docs/ko/ui-spec.md §6.3.
 // Loaded by plasmashell's Osd C++ class through QML_IMPORT_PATH=/usr/lib/delayos/qml (systemd drop-in
 // plasma-plasmashell.service.d/delayos-osd.conf); the stock module stays untouched.
 // C++ writes: timeout (read once), osdValue, osdMaxValue, osdAdditionalText, icon, showingProgress, visible.

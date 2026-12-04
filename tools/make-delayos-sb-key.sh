@@ -110,5 +110,5 @@ echo
 echo "Next:"
 echo "  1. Back up the whole directory offline (2 copies). Losing the keys = all users re-enroll."
 echo "  2. Move delayos-sb-ca.key offline; the build only needs the signing key + certificates."
-echo "  3. Email delayos-sb-ca.cer to linux-gaming@epicgames.com (see docs/eac-linux-v2.md)."
+echo "  3. Email delayos-sb-ca.cer to linux-gaming@epicgames.com (see docs/ko/eac-linux-v2.md)."
 echo "  4. Build: sudo ./build.sh (picks up $OUT_ABS when it is /root/delayos-keys or \$DELAYOS_KEYS)."

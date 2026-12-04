@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Takes packages out of the PUBLISHED DelayOS repository (GitHub Releases, docs/packaging.md) instead
+# Takes packages out of the PUBLISHED DelayOS repository (GitHub Releases, docs/ko/packaging.md) instead
 # of building them again. build.sh uses it on a fresh build machine for linux-delayos (+headers) and
 # delayos-sb-general: a new machine then needs neither the hours of kernel compile nor the Secure
 # Boot signing keys to rebuild an ISO around the kernel that is already published.

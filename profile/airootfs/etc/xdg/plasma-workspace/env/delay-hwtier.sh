@@ -1,4 +1,5 @@
-# DelayOS hardware tier (docs/hw-tier.md), sourced by startplasma before KWin and plasmashell start.
+if [ -n "$DELAY_STOCK" ]; then return 0; fi  # recovery session: plain KDE
+# DelayOS hardware tier (docs/ko/hw-tier.md), sourced by startplasma before KWin and plasmashell start.
 # /run/delay/hwtier (potato | low | mid | high, missing = high) is written at boot by delay-hwtier.service.
 # low and potato get a config layer above /etc/xdg (KWin effects, KDE animation speed); high and mid are
 # untouched, so the look stays the same there. The user's own ~/.config still wins, nothing is written

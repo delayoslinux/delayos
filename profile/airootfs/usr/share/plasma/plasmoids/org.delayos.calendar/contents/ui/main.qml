@@ -5,7 +5,7 @@ import org.kde.plasma.core as PlasmaCore
 import DelayUI
 import DelayShell
 
-// DelayOS calendar popover (docs/ui-spec.md §6.4): opened by the top-bar clock (delay-shell toggle calendar).
+// DelayOS calendar popover (docs/ko/ui-spec.md §6.4): opened by the top-bar clock (delay-shell toggle calendar).
 PlasmoidItem {
     id: root
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground

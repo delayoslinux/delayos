@@ -123,7 +123,7 @@ VMware, 2 vCPU, 공개 ISO(2026.11.29) + 이번 변경(Lite 막대, unsquashfs �
 | 그 CPU에서 설치(179초) → 설치된 시스템 부팅·로그인 | ✅ `delay-cpu-opt`: generic, 최적화 저장소 꺼짐, 실패한 유닛 0, 코어 덤프 0, SIGILL 0 |
 | RAM 1 GB / 768 MB / 512 MB | 위 "메모리" 표 |
 | 1 GB 라이브에서 설치(가벼운 세션의 설치 버튼) | ✅ (고친 뒤) |
-| Secure Boot / BIOS / UEFI 설치, 복구 환경, 스냅샷, Waydroid, 게임 모드 | ✅ 이전 라운드(docs/latency.md, docs/hw-tier.md, 커밋 8927634) |
+| Secure Boot / BIOS / UEFI 설치, 복구 환경, 스냅샷, Waydroid, 게임 모드 | ✅ 이전 라운드(docs/ko/latency.md, docs/ko/hw-tier.md, 커밋 8927634) |
 
 시험하지 못한 것: 실제 32비트 UEFI 태블릿, RAID(RST) 설치, 실제 무선랜·블루투스·지문·프린터·스캐너 장치,
 하이브리드 노트북, NVIDIA/AMD/Intel 실기기(VM은 vmwgfx), 새 ISO 빌드(이번 패키지·부팅 메뉴 변경은 다음 ISO 빌드에서 들어감).

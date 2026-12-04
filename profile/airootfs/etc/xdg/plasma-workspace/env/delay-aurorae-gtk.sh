@@ -1,3 +1,4 @@
+if [ -n "$DELAY_STOCK" ]; then return 0; fi  # recovery session: plain KDE
 # Sourced by startplasma at every login (no process is started unless a link is missing).
 # KDE's GTK settings module (kded gtkconfig) draws the title-bar buttons of GTK apps from the Aurorae
 # theme of the window frame, but it only looks for that theme under ~/.local/share/aurorae/themes. The

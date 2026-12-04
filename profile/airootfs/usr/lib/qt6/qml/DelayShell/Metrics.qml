@@ -1,7 +1,7 @@
 pragma Singleton
 import QtQuick
 
-// Shell geometry shared by the DelayOS popups (docs/ui-spec.md §3-§7, 1080p logical px).
+// Shell geometry shared by the DelayOS popups (docs/ko/ui-spec.md §3-§7, 1080p logical px).
 // The dock and top bar are drawn by the shell-bar stream; these numbers must match theirs.
 QtObject {
     readonly property int topBarHeight: 28

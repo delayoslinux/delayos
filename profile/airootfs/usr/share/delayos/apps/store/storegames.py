@@ -3,7 +3,7 @@
 Data: /usr/share/delayos/store/games.json (+ /etc/delayos/store/games.d/*.json, same format, for site additions).
 Every game is one of
   native       runs on DelayOS (native Linux build, Steam Proton, Flatpak, Lutris/Heroic)
-  windows      kernel anti-cheat etc.: runs in the real Windows of this PC (delay-winboot, docs/windows-switch.md)
+  windows      kernel anti-cheat etc.: runs in the real Windows of this PC (delay-winboot, docs/ko/windows-switch.md)
   unsupported  neither works
 plus verify = the status is uncertain ("확인 필요").
 

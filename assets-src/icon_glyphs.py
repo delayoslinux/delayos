@@ -4,7 +4,7 @@ Grid: 24 x 24 units, live area 3..21, stroke 1.5, round caps and joins, corner r
 Each entry is the inner SVG markup. Elements inherit fill="none" and stroke=<ink>.
 F  = solid part (filled, no stroke); FS = filled and stroked.
 "off" states: the base glyph at 45 % opacity plus a full-opacity slash from 4,4 to 20,20.
-See docs/icon-style.md.
+See docs/ko/icon-style.md.
 """
 import math
 

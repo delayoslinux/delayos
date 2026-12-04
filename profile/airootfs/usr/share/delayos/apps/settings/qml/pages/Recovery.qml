@@ -4,7 +4,7 @@ import DelayUI
 import DelaySys
 import "../controls"
 
-// 시스템 › 복구: 이 PC 초기화, 고급 시작 옵션, 복구 파티션, 시스템 스냅샷 (docs/recovery.md).
+// 시스템 › 복구: 이 PC 초기화, 고급 시작 옵션, 복구 파티션, 시스템 스냅샷 (docs/ko/recovery.md).
 // Reads through sb.recovery.status (pkexec delay-recovery-info, no password); every change is
 // `pkexec delay-sys-helper <command> ...` (snapshot-create, recovery-reset, ...).
 SPage {

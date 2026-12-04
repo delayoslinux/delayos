@@ -263,7 +263,7 @@ delay-winboot --add [--file X.exe] | --remove <id> | --list [--json]
 delay-winboot --setup                            연동 도우미 설치 안내
 delay-winboot --status                           JSON 상태 (게임 목록 캐시도 갱신)
 delay-winboot --session-start                    로그인 훅 (org.delayos.WinBootSync.desktop → /usr/lib/delayos/delay-winboot-session: 셸이 먼저 판단,
-                                                  Windows가 없으면 종료 코드 10; docs/system-optimization.md 14.6)
+                                                  Windows가 없으면 종료 코드 10; docs/ko/system-optimization.md 14.6)
 ```
 
 | 경로 | 역할 |
@@ -403,8 +403,8 @@ DelayOS는 KMS 에뮬레이터나 인증 우회 도구를 쓰지 않으며 앞�
 
 | 순서 | 출처 | 크기(한국어) | 확인 | 이미지 |
 |---|---|---|---|---|
-| 1 | Media Creation Tool 카탈로그: Download Center "products_25H2" `products.xml`(`download.microsoft.com/download/eb1cc454-…/products.xml`, SHA-256)과 MediaCreationTool.exe 안의 카탈로그 링크 `go.microsoft.com/fwlink/?LinkId=2156292`(`Products-Win11-*.cab`, SHA-1, `bsdtar`로 풂). 둘 중 최신 빌드의 소비자용(CLIENTCONSUMER) x64 ESD, ko-kr, 없으면 en-us | ESD 약 5.1GB | 카탈로그의 해시(카탈로그는 https로 받음; ESD 서버 `dl.delivery.mp.microsoft.com`은 http만 제공하므로 해시가 맞을 때만 씀) | 카탈로그의 빌드(현재 26200.6584) |
-| 2 | Windows Update(UUP): `fe3.delivery.mp.microsoft.com`(파일 목록) / `fe3cr…`(링크) / `tlu.dl.delivery.mp.microsoft.com`(파일). Windows 11 25H2 PC가 업데이트를 묻는 것과 같은 요청. Home·Pro 에디션 파일(`core_/professional_<lang>.esd`)을 먼저 받고, 그 이미지에 설치된 패키지(`Windows\servicing\Packages`) 목록대로 필요한 패키지 ESD/CAB만 받음 | 약 3.8GB | 파일마다 업데이트 메타데이터의 SHA-256. fe3/fe3cr 인증서는 Microsoft 루트 두 개(`/usr/share/delayos/winsetup/ms-wu-roots.crt`)만 믿음 | 그 버전의 기본 빌드(26100.1): 누적 업데이트는 Linux에서 넣을 수 없어 첫 시작 뒤 Windows 업데이트가 받음 |
+| 1 | Media Creation Tool 카탈로그: MediaCreationTool.exe 안의 카탈로그 링크 `go.microsoft.com/fwlink/?LinkId=2156292`(`Products-Win11-*.cab`, SHA-1, `bsdtar`로 풂; Microsoft가 최신 릴리스 26H2를 가리킴)와 대체용 Download Center "products_25H2" `products.xml`(`download.microsoft.com/download/eb1cc454-…/products.xml`, SHA-256). 둘 중 최신 빌드(26H2 우선, 못 받으면 25H2 이전으로 자동 폴백)의 소비자용(CLIENTCONSUMER) x64 ESD, ko-kr, 없으면 en-us | ESD 약 5.1GB | 카탈로그의 해시(카탈로그는 https로 받음; ESD 서버 `dl.delivery.mp.microsoft.com`은 http만 제공하므로 해시가 맞을 때만 씀) | 카탈로그의 빌드(현재 26200.6584) |
+| 2 | Windows Update(UUP): `fe3.delivery.mp.microsoft.com`(파일 목록) / `fe3cr…`(링크) / `tlu.dl.delivery.mp.microsoft.com`(파일). Windows 11 26H2 PC가 업데이트를 묻는 것과 같은 요청(26H2에 대한 답이 없으면 25H2, 24H2 순으로 다시 물음; 목록은 `delay-winsetup`의 `WIN_RELEASES`). Home·Pro 에디션 파일(`core_/professional_<lang>.esd`)을 먼저 받고, 그 이미지에 설치된 패키지(`Windows\servicing\Packages`) 목록대로 필요한 패키지 ESD/CAB만 받음 | 약 3.8GB | 파일마다 업데이트 메타데이터의 SHA-256. fe3/fe3cr 인증서는 Microsoft 루트 두 개(`/usr/share/delayos/winsetup/ms-wu-roots.crt`)만 믿음 | 그 버전의 기본 빌드(26100.1): 누적 업데이트는 Linux에서 넣을 수 없어 첫 시작 뒤 Windows 업데이트가 받음 |
 | 3 | microsoft.com 소프트웨어 다운로드 페이지의 ISO(예전 방법) | 약 8.7GB | 페이지에 공개된 SHA-256 | 페이지의 빌드 |
 | 4 | 모두 실패: "직접 받은 Windows 11 ISO 파일을 지정해 다시 시도하세요" (연결된 USB의 `Win11*.iso`가 있으면 그것을 씀) | | | |
 
@@ -571,7 +571,7 @@ Secure Boot는 PC 전체에 하나뿐인 펌웨어 설정입니다. 발로란트
   리그 오브 레전드, 포트나이트, 배틀그라운드 등은 대부분 Secure Boot 없이 실행됩니다.
 - DelayOS **설치 USB도 같은 키로 서명되어 있어 Secure Boot를 켠 채로 부팅됩니다**([secure-boot.md](secure-boot.md)). USB로 처음 부팅할 때 파란 화면에서 `Enroll key from disk` → `delayos-general-ca.cer`로 DelayOS 키를 등록하면, 그 PC에서는 위의 MOK 등록(암호 `delayos`)을 다시 하지 않아도 되고 설치 뒤에 BIOS에서 할 일도 없습니다. Secure Boot를 끈 채로 설치했다면 위 순서(등록 → BIOS에서 켜기)를 따릅니다.
 
-**EAC Linux v2(안티치트 모드, `docs/eac-linux-v2.md`)와의 관계:** 일반 키는 안티치트 키와 **다른 CA**입니다. 안티치트 키는 잠금 모드가 강제된
+**EAC Linux v2(안티치트 모드, `docs/ko/eac-linux-v2.md`)와의 관계:** 일반 키는 안티치트 키와 **다른 CA**입니다. 안티치트 키는 잠금 모드가 강제된
 `linux-delayos-eac`만 서명한다는 약속을 지키기 위해서입니다. 그 대신 Epic의 "등록된 MOK는 모두 잘 알려진 키여야 한다"는 규칙 때문에,
 일반 CA가 MOK에 들어 있는 동안에는 Linux 쪽 EAC v2 조건을 채울 수 없습니다(`delay-eac status`에 알 수 없는 MOK로 표시).
 Linux에서 EAC v2 게임을 하려면 `sudo mokutil --delete /usr/share/delayos/secureboot/general/delayos-general-ca.cer`로 일반 CA를 빼고

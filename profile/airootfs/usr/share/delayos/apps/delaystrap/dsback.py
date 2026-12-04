@@ -1,7 +1,7 @@
 """DelayStrap back end (org.delayos.delaystrap): Sober status, Sober's config.json, DelayStrap launch options.
 
 Sober (Flathub org.vinegarhq.Sober, VinegarHQ) runs the Roblox Android client on Linux. It is proprietary
-freeware: DelayOS never ships or repackages it, the user installs it from Flathub on demand (docs/delaystrap.md).
+freeware: DelayOS never ships or repackages it, the user installs it from Flathub on demand (docs/ko/delaystrap.md).
 
 Sober's own settings: ~/.var/app/org.vinegarhq.Sober/config/sober/config.json (keys documented at
 https://vinegarhq.org/Sober/Configuration/). Rules for touching it:
@@ -96,7 +96,7 @@ OPT_DEFAULTS = {"vsync": "0", "gamescope": "0", "close": "1", "preset": "latency
 
 
 def tier():
-    """DelayOS hardware tier (docs/hw-tier.md): /run/delay/hwtier holds potato|low|mid|high; missing = high."""
+    """DelayOS hardware tier (docs/ko/hw-tier.md): /run/delay/hwtier holds potato|low|mid|high; missing = high."""
     try:
         with open("/run/delay/hwtier") as f:
             t = f.read().split()[0]
@@ -613,7 +613,7 @@ CURSOR_DIR = "content/textures/Cursors/KeyboardMouse"     # documented in Sober'
 CURSORS = ("ArrowCursor.png", "ArrowFarCursor.png")
 DEATH = "content/sounds/ouch.ogg"                         # Roblox's death sound path (not in Sober's docs)
 MODS_STATE = os.path.join(CONF_DIR, "mods.json")
-# DelayOS's own cursor artwork (original, docs/icon-style.md colours). 64x64, hot spot top-left like Roblox's.
+# DelayOS's own cursor artwork (original, docs/ko/icon-style.md colours). 64x64, hot spot top-left like Roblox's.
 CURSOR_SVG = {
     "delayos": ('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">'
                 '<path d="M17 12v34l9-8.5 6.5 14 6-2.8-6.4-13.6H44Z" fill="#0A1030" opacity=".35" transform="translate(1.5 2)"/>'
@@ -969,8 +969,238 @@ def logs_dir():
     return LOGS if os.path.isdir(LOGS) else (VAR if os.path.isdir(VAR) else HOME)
 
 
+# ---- Roblox's own settings file (GlobalBasicSettings_13.xml) ------------------------------------------
+# Sober keeps the Roblox client's settings here (frame rate cap, graphics level, volume, mouse ...). The file
+# only exists after Roblox ran once, and Sober hangs when it is missing, so it is never created here.
+# The XML is edited as text (one value replaced in place): every other byte stays as Roblox wrote it, and
+# a copy of the first original (.delayos-orig) and of the state before each write (.delayos-bak) is kept.
+# Roblox must not be running: it writes the file back when it exits and would undo the change.
+GBS = os.path.join(VAR, "data/sober/appData/GlobalBasicSettings_13.xml")
+_GLOCK = threading.Lock()
+# friendly name, type, min, max, Korean text (the editor also lists every other simple property in the file)
+GBS_KNOWN = {
+    "FramerateCap": ("int", -1, 100000, "최대 프레임 속도 (0 또는 -1 = 제한 없음)"),
+    "GraphicsQualityLevel": ("int", 1, 21, "그래픽 품질 단계 1~21"),
+    "MasterVolume": ("float", 0, 1, "전체 소리 크기 0~1"),
+    "MouseSensitivity": ("float", 0.01, 10, "마우스 감도"),
+}
+_GBS_PROP = None
+
+
+def _gbs_prop():
+    global _GBS_PROP
+    if _GBS_PROP is None:
+        import re
+        # <int name="FramerateCap">144</int>   (simple one-line properties only; Vector2 and the like are left alone)
+        _GBS_PROP = re.compile(r'<(int|int64|bool|float|double|string|token)\s+name="([A-Za-z0-9_]+)">([^<]*)</\1>')
+    return _GBS_PROP
+
+
+def _gbs_text():
+    with open(GBS, encoding="utf-8", errors="surrogateescape", newline="") as f:
+        return f.read()
+
+
+def gbs_status():
+    """{exists, path, running, items: [{name, type, value, known, hint}]} for the editor page."""
+    res = {"path": GBS, "exists": os.path.exists(GBS), "running": _sober_running(), "items": []}
+    if not res["exists"]:
+        return res
+    try:
+        text = _gbs_text()
+    except OSError as e:
+        res["error"] = str(e)
+        return res
+    import html
+    for m in _gbs_prop().finditer(text):
+        typ, name, val = m.group(1), m.group(2), html.unescape(m.group(3))
+        k = GBS_KNOWN.get(name)
+        res["items"].append({"name": name, "type": typ, "value": val, "known": k is not None, "hint": k[3] if k else ""})
+    return res
+
+
+def _sober_running():
+    import subprocess
+    try:
+        # exact process names (pgrep -f would also match any shell whose command line merely mentions Sober)
+        return subprocess.run(["pgrep", "-x", "sober"], capture_output=True, timeout=5).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def _gbs_fmt(typ, value):
+    value = str(value).strip()
+    if typ in ("int", "int64"):
+        return str(int(float(value)))
+    if typ in ("float", "double"):
+        return repr(round(float(value), 6))
+    if typ == "bool":
+        if value.lower() in ("1", "true", "on", "yes"):
+            return "true"
+        if value.lower() in ("0", "false", "off", "no"):
+            return "false"
+        raise ValueError("bool")
+    if typ == "token":
+        return str(int(value))
+    import html
+    return html.escape(value, quote=False)
+
+
+def gbs_set(name, value):
+    """Replace one property's value in place. Returns {ok, error?}."""
+    import re
+    if not re.fullmatch(r"[A-Za-z0-9_]+", str(name)):
+        return {"ok": False, "error": "이름이 올바르지 않습니다"}
+    with _GLOCK:
+        if not os.path.exists(GBS):
+            return {"ok": False, "error": "Roblox 설정 파일이 아직 없습니다. 게임을 한 번 실행한 뒤 닫고 다시 여세요."}
+        if _sober_running():
+            return {"ok": False, "error": "Roblox가 실행 중입니다. 게임을 끝낸 뒤 바꾸세요(실행 중에 바꾸면 Roblox가 종료할 때 덮어씁니다)."}
+        try:
+            text = _gbs_text()
+        except OSError as e:
+            return {"ok": False, "error": str(e)}
+        hit = None
+        for m in _gbs_prop().finditer(text):
+            if m.group(2) == name:
+                hit = m
+                break
+        if hit is None:
+            return {"ok": False, "error": "이 설정은 파일에 없습니다"}
+        typ = hit.group(1)
+        try:
+            new = _gbs_fmt(typ, value)
+            k = GBS_KNOWN.get(name)
+            if k and typ in ("int", "float"):
+                x = float(new)
+                if not (k[1] <= x <= k[2]):
+                    return {"ok": False, "error": "%s ~ %s 사이여야 합니다" % (k[1], k[2])}
+        except (ValueError, TypeError):
+            return {"ok": False, "error": "값이 올바르지 않습니다"}
+        out = text[:hit.start(3)] + new + text[hit.end(3):]
+        try:
+            orig = GBS + ".delayos-orig"
+            if not os.path.exists(orig):
+                shutil.copy2(GBS, orig)
+            shutil.copy2(GBS, GBS + ".delayos-bak")
+            tmp = GBS + ".delayos-tmp"
+            with open(tmp, "w", encoding="utf-8", errors="surrogateescape", newline="") as f:
+                f.write(out)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, GBS)
+        except OSError as e:
+            return {"ok": False, "error": "저장하지 못했습니다: %s" % e}
+    return {"ok": True}
+
+
+def gbs_restore():
+    bak = GBS + ".delayos-bak"
+    with _GLOCK:
+        if not os.path.exists(bak):
+            return {"ok": False, "error": "백업이 없습니다"}
+        if _sober_running():
+            return {"ok": False, "error": "Roblox가 실행 중입니다"}
+        try:
+            shutil.copy2(bak, GBS)
+        except OSError as e:
+            return {"ok": False, "error": str(e)}
+    return {"ok": True}
+
+
+# ---- diagnosis: why does Sober not start / show a graphics error / a Cloudflare page ---------------------------
+def _nv_ext():
+    """(driver version, flatpak GL extension name it needs, installed?) on an NVIDIA system, else None."""
+    import re
+    import subprocess
+    try:
+        with open("/proc/driver/nvidia/version", encoding="utf-8", errors="replace") as f:
+            m = re.search(r"\b(\d+\.\d+(?:\.\d+)?)\b", f.read().split("\n", 1)[0].split("Module", 1)[-1])
+    except OSError:
+        return None
+    if not m:
+        return None
+    ver = m.group(1)
+    ext = "org.freedesktop.Platform.GL.nvidia-" + ver.replace(".", "-")
+    try:
+        out = subprocess.run(["flatpak", "list", "--runtime", "--columns=application"], capture_output=True,
+                             text=True, timeout=20).stdout.split()
+    except (OSError, subprocess.SubprocessError):
+        out = []
+    return ver, ext, ext in out
+
+
+def _http(url, timeout=8):
+    import urllib.error
+    import urllib.request
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) DelayStrap"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.status, ""
+    except urllib.error.HTTPError as e:
+        return e.code, (e.headers.get("server") or "").lower()
+    except Exception as e:                      # DNS failure, timeout, TLS ...
+        return 0, str(e)[:80]
+
+
+def health():
+    """A list of {level: ok|warn|bad, text, fix?} for the 문제 진단 button. Nothing is changed."""
+    import subprocess
+    res = []
+    try:
+        virt = subprocess.run(["systemd-detect-virt"], capture_output=True, text=True, timeout=5).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        virt = "none"
+    if virt not in ("none", ""):
+        res.append({"level": "bad", "text": "가상 머신(%s) 안에서는 Sober가 그래픽 오류로 켜지지 않습니다. VMware/VirtualBox는 Roblox가 필요한 GPU(Vulkan/GLES)를 주지 않습니다. 실제 PC에 설치해서 쓰세요." % virt})
+    nv = _nv_ext()
+    if nv:
+        ver, ext, have = nv
+        if have:
+            res.append({"level": "ok", "text": "NVIDIA 드라이버 %s 와 Flatpak 그래픽 확장이 일치합니다." % ver})
+        else:
+            res.append({"level": "bad", "fix": "nvidia",
+                        "text": "NVIDIA 드라이버 %s 용 Flatpak 그래픽 확장(%s)이 없습니다. 이것이 'You might have to run flatpak update'/그래픽 오류의 가장 흔한 원인입니다." % (ver, ext)})
+    elif virt in ("none", ""):
+        if not os.path.exists("/dev/dri/renderD128"):
+            res.append({"level": "bad", "text": "그래픽 장치(/dev/dri/renderD128)가 없습니다. GPU 드라이버가 불러와지지 않았습니다."})
+    code, srv = _http("https://sober.vinegarhq.org/")
+    if code == 0:
+        res.append({"level": "bad", "text": "sober.vinegarhq.org에 연결할 수 없습니다(%s). 인터넷/DNS를 확인하세요." % srv, "fix": "dns"})
+    elif code in (403, 429, 503) or "cloudflare" in srv:
+        res.append({"level": "bad", "fix": "dns",
+                    "text": "Cloudflare가 이 연결을 막고 있습니다(HTTP %d). 통신사/공유기 DNS·IP 평판 때문에 생기며 DelayStrap이 우회할 수는 없습니다. DNS를 1.1.1.1로 바꾸거나 다른 네트워크(휴대폰 핫스팟)로 시도하세요." % code})
+    else:
+        res.append({"level": "ok", "text": "sober.vinegarhq.org 연결 정상(HTTP %d)." % code})
+    code, srv = _http("https://www.roblox.com/")
+    res.append({"level": "ok" if 0 < code < 400 else "warn", "text": "roblox.com: HTTP %d %s" % (code, "" if 0 < code < 400 else srv)})
+    return res
+
+
+def fix_nvidia():
+    """Install the Flatpak GL extension that matches the running NVIDIA driver (needs internet, may take minutes)."""
+    import subprocess
+    nv = _nv_ext()
+    if not nv:
+        return {"ok": False, "error": "NVIDIA 드라이버가 없습니다"}
+    ver, ext, have = nv
+    if have:
+        return {"ok": True, "text": "이미 설치되어 있습니다"}
+    try:
+        r = subprocess.run(["flatpak", "install", "-y", "--noninteractive", "flathub", ext],
+                           capture_output=True, text=True, timeout=1800)
+    except (OSError, subprocess.SubprocessError) as e:
+        return {"ok": False, "error": str(e)}
+    if r.returncode != 0:
+        return {"ok": False, "error": (r.stderr or r.stdout)[-300:]}
+    return {"ok": True, "text": ext + " 설치 완료"}
+
+
 if __name__ == "__main__":
     import sys
+    if sys.argv[1:] == ["health"]:
+        print(json.dumps(health(), ensure_ascii=False, indent=1))
+        sys.exit(0)
     if sys.argv[1:] == ["first-run"]:
         r = first_run()
         sys.exit(0 if r.get("ok") else 1)

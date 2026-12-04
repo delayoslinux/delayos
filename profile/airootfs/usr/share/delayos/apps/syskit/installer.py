@@ -131,7 +131,7 @@ class Installer(QObject):
 
     @Slot()
     def restoreFull(self):
-        """Store "추천 구성 다시 설치": delay-sys-helper edition-full (docs/install-edition.md)."""
+        """Store "추천 구성 다시 설치": delay-sys-helper edition-full (docs/ko/install-edition.md)."""
         self._enqueue(("install", "__edition__", "edition", ""))
 
     @Slot(str, result=bool)

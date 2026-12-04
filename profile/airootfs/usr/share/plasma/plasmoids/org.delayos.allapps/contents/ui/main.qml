@@ -7,7 +7,7 @@ import org.kde.kirigami as Kirigami
 import DelayUI
 import DelayShell
 
-// DelayOS All-apps grid (docs/ui-spec.md §7.2): full-screen, near-black over the blurred desktop,
+// DelayOS All-apps grid (docs/ko/ui-spec.md §7.2): full-screen, near-black over the blurred desktop,
 // 281x32 search pill, 7 columns (pitch 149 x 137, 60 px icons), alphabetical, live filter.
 // Opened from Start's "모든 앱" chip (delay-shell show allapps) or its own shortcut.
 PlasmoidItem {

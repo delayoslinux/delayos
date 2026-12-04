@@ -1,0 +1,33 @@
+#!/bin/sh
+# DelayOS live session language, chosen in the boot menu ("DelayOS (English)" adds delay.lang=en to the kernel
+# command line). The image is Korean by default (ko_KR, Korean keyboard, Hangul input method); for English this
+# switches the system locale, the Plasma locale, the keyboard layout and the input method before the login
+# screen starts. Only runs on the live medium (the installed system gets its language from Calamares).
+lang=$(sed -n 's/.*[ ]delay\.lang=\([A-Za-z_]*\).*/\1/p' /proc/cmdline)
+case "$lang" in
+  en|en_US) ;;
+  *) exit 0 ;;
+esac
+printf 'LANG=en_US.UTF-8\nLC_MESSAGES=en_US.UTF-8\n' > /etc/locale.conf
+printf '[Formats]\nLANG=en_US.UTF-8\n\n[Translations]\nLANGUAGE=en_US\n' > /etc/xdg/plasma-localerc
+printf '[Layout]\nDisplayNames=\nLayoutList=us\nVariantList=\nOptions=\nResetOldOptions=true\nUse=true\n' > /etc/xdg/kxkbrc
+printf 'KEYMAP=us\n' > /etc/vconsole.conf
+fc='[Groups/0]
+Name=Default
+Default Layout=us
+DefaultIM=keyboard-us
+
+[Groups/0/Items/0]
+Name=keyboard-us
+Layout=
+
+[GroupOrder]
+0=Default
+'
+for d in /etc/skel /home/live; do
+  [ -d "$d" ] || continue
+  mkdir -p "$d/.config/fcitx5"
+  printf '%s' "$fc" > "$d/.config/fcitx5/profile"
+  [ "$d" = /home/live ] && chown -R live: "$d/.config/fcitx5" 2>/dev/null
+done
+exit 0

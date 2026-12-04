@@ -3,7 +3,7 @@
 #
 # The files stay where every work stream edits them (profile/airootfs/<final path>). Each content
 # package has a list of paths, packages/delayos-<name>/files.list, and its PKGBUILD copies exactly
-# those files out of the tree. Nothing is stored twice. docs/packaging.md has the whole picture.
+# those files out of the tree. Nothing is stored twice. docs/ko/packaging.md has the whole picture.
 #
 #   tools/content-pkgs.sh list                     names of the content packages
 #   tools/content-pkgs.sh files <pkg>              files of one package (relative to airootfs)

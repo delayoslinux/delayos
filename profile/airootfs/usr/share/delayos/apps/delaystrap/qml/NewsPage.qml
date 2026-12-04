@@ -7,8 +7,8 @@ import DelaySys
 Page {
     id: pg
     icon: "g:bag"
-    title: "뉴스"
-    subtitle: "DelayStrap 업데이트 소식"
+    title: qsTr("뉴스")
+    subtitle: qsTr("DelayStrap 업데이트 소식")
     property var items: []
     Component.onCompleted: app.call("dsback.news", [], function(r) { if (Array.isArray(r)) pg.items = r })
 

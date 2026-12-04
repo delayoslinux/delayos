@@ -1,0 +1,209 @@
+# Gaming performance: CPU-optimized packages, Proton, X3D, GPU drivers, gaming mode
+
+This is the configuration for getting the same or higher frame rates than Windows on the same PC. The measurement method is in [benchmark.md](benchmark.md).
+
+| Feature | Files | When it runs |
+|---|---|---|
+| CPU-optimized packages and kernel | `/usr/local/bin/delay-cpu-opt`, `delay-cpu-opt.service` | At install time (if a network is available), otherwise at first boot, and from the Drivers app |
+| Proton default tool | `/usr/bin/delay-steam-compat`, `/etc/xdg/autostart/org.delayos.SteamCompat.desktop` | The shell decides at every login (`delay-steam-compat-session`; Python runs only when the Proton/Steam packages, tool folders, or `config.vdf` changed, 14.6 of system-optimization.md) |
+| Ryzen X3D | `/usr/lib/udev/rules.d/62-delay-x3d.rules`, `delay-gamemode-root` | At boot, gaming mode |
+| GPU drivers | `/usr/local/bin/delay-gpu-setup`, Drivers app | At install time, after turning on the CPU-optimized packages, Drivers app |
+| Gaming mode | `/usr/local/bin/delay-gamemode`, `delay-gamemode-root`, `/usr/bin/delay-game` | Top bar gaming button (Meta+G), GameMode hook |
+| Benchmark | `/usr/bin/delay-bench` | Run manually |
+
+## 1. CPU-optimized packages (`delay-cpu-opt`)
+
+**There are two sources.** The default is DelayOS's own repository, and the CachyOS repository is an option chosen with `--source cachyos`.
+
+| | `--source delayos` (default) | `--source cachyos` |
+|---|---|---|
+| Repositories | `[delayos-v3]` / `[delayos-v4]` / `[delayos-znver4]` | CachyOS repositories such as `[cachyos-v3]` |
+| Scope | Selected core packages (Mesa, Qt, KWin, PipeWire, FFmpeg, zstd, Python, etc.) and `linux-delayos-<level>` | Most Arch packages |
+| Download size | Hundreds of MB | About 2GB |
+| Signing | DelayOS repository key (`delayos-keyring`) | CachyOS key |
+| Proton | `proton-delayos` (when it is in the repository) | `proton-cachyos-slr` |
+| Kernel | `linux-delayos-v3` / `-v4` / `-znver4` | `linux-cachyos` |
+
+With the DelayOS source, it first checks whether a repository for the level the CPU supports is published, and if not, steps down one level at a time (znver4 → v4 → v3). If no level is published, nothing is changed (exit code 3). How to build and publish the repositories, the rebuild list, and the update policy are in [packaging.md](packaging.md). To use the CachyOS source in the installer, boot with the `delayos.cpuopt.source=cachyos` kernel option.
+
+The steps below describe `--source cachyos`. The DelayOS source has no steps 2–3 (the key and mirror list are already installed as the `delayos-keyring` and `delayos-mirrorlist` packages), and the block in step 4 is the single `[delayos-<level>]`.
+
+Arch packages are built to run on every x86-64 CPU. CachyOS rebuilds the same packages for x86-64-v3 (AVX2), x86-64-v4 (AVX-512), and Zen 4/5 (znver4) and provides them as repositories. `delay-cpu-opt` enables these repositories in the same order as CachyOS's `cachyos-repo.sh`.
+
+1. Check the CPU level: only the level for which `/lib/ld-linux-x86-64.so.2 --help` answers `x86-64-v3 (supported, searched)` is used. AMD family 25·26 that supports v4 is znver4. On a CPU that does not support v3, nothing is changed (exit code 3).
+2. Register the CachyOS signing key (`882DCFE48E2051D48E2562ABF3B607488DB35A47`) with `pacman-key` and sign it locally. The key is read from `/usr/share/delayos/trust/cachyos.asc` included in the image; if absent, it is fetched from a key server and the fingerprint is verified to match exactly.
+3. Install `cachyos-keyring`, `cachyos-mirrorlist`, `cachyos-v3-mirrorlist`, and `cachyos-v4-mirrorlist` from the `[cachyos]` repository.
+4. Insert a block above the first repository in `/etc/pacman.conf` (between marker lines; the original is `/etc/pacman.conf.delay-bak`).
+   - v3: `[cachyos-v3] [cachyos-core-v3] [cachyos-extra-v3] [cachyos]`
+   - v4: `[cachyos-v4] [cachyos-core-v4] [cachyos-extra-v4] [cachyos]`
+   - znver4: `[cachyos-znver4] [cachyos-core-znver4] [cachyos-extra-znver4] [cachyos]`
+   - `Architecture = x86_64 x86_64_v3 [x86_64_v4]`: Arch's pacman resolves `auto` only to x86_64, so it is written explicitly. After the upgrade, CachyOS's pacman is installed and understands this line as is.
+   - If `[multilib]` is disabled, enable it.
+5. Run `pacman -Syuw` (download) and `pacman -Su` (install) separately. During installation, shutdown and suspend are blocked and SIGTERM is ignored.
+6. Install `proton-cachyos-slr` and run `delay-gpu-setup` again.
+
+If it fails midway, `pacman.conf` is reverted to the original. If it stopped before pacman started a transaction, the system is unchanged.
+
+**At install time:** `delay-postinstall` calls `delay-cpu-opt enable --install-time`. If there is no network or it fails, only `/var/lib/delay/cpu-opt/pending` is left and the installation ends normally. On the first boot after that with a network, `delay-cpu-opt.service` applies it and shows a notification. If one attempt fails, it does not try again (it can be turned on from the Drivers app). Booting the installer with the `delayos.cpuopt=off` kernel option skips this step. With `delayos.cpuopt=kernel`, the kernel is installed too.
+
+**Turning on and off manually:** Drivers app > Performance optimization > CPU-optimized packages, or
+
+```bash
+sudo delay-cpu-opt status
+sudo delay-cpu-opt enable
+sudo delay-cpu-opt disable      # revert
+```
+
+**What revert (`disable`) does:**
+
+1. Removes `linux-cachyos` and returns the GRUB default to `linux-delayos`.
+2. Deletes the repository block, restores `Architecture = auto`, then `pacman -Sy`.
+3. Reinstalls Arch's pacman first. CachyOS's pacman leaves `%INSTALLED_DB%` entries in the local DB, and Arch's pacman warns for every such package.
+4. Among the packages CachyOS built (architecture `x86_64_v3/v4` or Packager CachyOS), those that exist in the Arch repositories are reinstalled as the Arch build in a single transaction. This downloads about 2GB. `pacman -Syuu` is not used, because it would also downgrade packages DelayOS built itself (such as `pahole`).
+5. Removes the keyring and mirror lists, and deletes the remaining `%INSTALLED_DB%` entries.
+
+Packages that are not in Arch (for example `proton-cachyos-slr`) are left in place and their names are reported. If it is interrupted midway, running `disable` again continues from where it stopped.
+
+When you have to revert manually: delete the part between `# >>> DelayOS CPU-optimized repositories` and `# <<<` in `/etc/pacman.conf`, change it to `Architecture = auto`, and run `sudo delay-cpu-opt disable`.
+
+### CPU-optimized kernel
+
+With the default source (DelayOS), `delay-cpu-opt kernel install` installs `linux-delayos-v3` / `-v4` / `-znver4` for the enabled level from that level's repository. It is the same PKGBUILD as `linux-delayos` compiled per level and is updated through the repository ([packaging.md](packaging.md)). The table below covers `--source cachyos` and the offline path (`linux-delayos-v3` carried on the ISO). Since `linux-delayos` is now updated through the `[delayos]` repository, the reason written in the table, "`linux-delayos` is not updated after installation", applies only to ISOs built without `delayos-keyring`.
+
+There are two routes, and both leave `linux-delayos` (for all x86-64) and `linux-lts` in the GRUB advanced options.
+
+| | `linux-cachyos` (default choice) | `linux-delayos-v3` |
+|---|---|---|
+| Origin | CachyOS optimized repositories | Package put on the ISO with `DELAYOS_KERNEL_V3=1 sudo ./build.sh` |
+| CPU level | Per-level builds in v3 / v4 / znver4 repositories | x86-64-v3 |
+| Updates | Keeps receiving them with `pacman -Syu` | Cannot receive them (stays at the version on the ISO) |
+| Build cost | None | One more kernel compile (about the same time as the first kernel) |
+| Used when | PCs with CPU-optimized packages turned on | PCs that do not use the repository or are offline |
+
+Why `linux-cachyos` is the default choice: `linux-delayos` is installed from a local repository and is not updated after installation, whereas `linux-cachyos` keeps getting per-level builds and security updates from the same source (the basis of our kernel). `linux-delayos-v3` is made from the same PKGBUILD by changing only two values, `_pkgsuffix` and `_processor_opt`.
+
+```bash
+sudo delay-cpu-opt kernel install    # linux-cachyos if the repository is on, otherwise linux-delayos-v3 from the ISO
+sudo delay-cpu-opt kernel remove
+```
+
+In the hidden Secure Boot configuration for Windows (`SB='1'` in `/etc/delayos/winsetup.conf`), unsigned kernels are not installed. Even when the kernel is matched to the CPU level, the game frame difference is usually around 1%. The userspace packages have the larger effect.
+
+## 2. Proton
+
+- When the CPU-optimized packages are turned on, `proton-cachyos-slr` is installed. It is the Steam Linux Runtime build recommended by the CachyOS wiki and is not affected by system library updates. PCs that have not turned it on install GE-Proton with ProtonUp-Qt (included in the ISO).
+- At login, `delay-steam-compat` writes `name` (the tool name), `config ""`, and `priority "75"` to `InstallConfigStore > Software > Valve > Steam > CompatToolMapping > "0"` in `~/.local/share/Steam/config/config.vdf`. `"0"` is the default tool for "all other titles". Priority: `proton-delayos` (DelayOS build, [packaging.md](packaging.md)) → `proton-cachyos-slr` → `proton-cachyos` → the newest GE-Proton. The tool name is read from each tool's `compatibilitytool.vdf`.
+- Steam language: Steam for Linux does not look at the system locale and looks only at `Registry > HKCU > Software > Valve > Steam > language` in `~/.steam/registry.vdf` (English if absent). When that file does not exist yet (= this user has never run Steam), `delay-steam-compat` writes once a value matching the desktop language (`ko` → `koreana`, etc., 21 locales). If the file already exists, it is never touched. Verified in a VM with a new home folder: Korean from the login window of the first run, and `koreana` is kept even after Steam rewrites the file.
+- Rules to avoid breaking Steam: not written while Steam is running, not touched if a `"0"` entry already exists (the user's choice), the rest of the file is left as is and only the needed lines are inserted, and the original is `config.vdf.delay-bak`. To revert, choose another tool in Steam Settings > Compatibility.
+- If `steam_dev.cfg` does not exist, `unShaderBackgroundProcessingThreads` is written as 3/4 of the core count to speed up shader pre-processing. Steam's shader pre-caching setting itself is not changed (default on). The CachyOS wiki recommends turning pre-caching off with Proton-CachyOS, so if "Processing Vulkan shaders" ("Vulkan 셰이더 처리") before game start takes long, it can be turned off in Steam Settings > Downloads.
+- ntsync: the kernel module is loaded at boot (`modules-load.d/ntsync.conf`) and `/dev/ntsync` is usable by anyone. Proton-CachyOS and Proton 11 use it by default, and `PROTON_USE_NTSYNC=1` is set for GE-Proton 10.
+- Not turned on: `PROTON_ENABLE_WAYLAND` (experimental: the Steam overlay and some input do not work), the DXVK async family (not in official DXVK and risky with anti-cheat games; RADV already gets the same effect through GPL). They can be turned on per game in the launch options.
+
+## 3. Ryzen X3D and CPU power
+
+- On dual-CCD X3D parts (7900X3D, 7950X3D, 9900X3D, 9950X3D), the `amd_x3d_vcache` driver provides `/sys/bus/platform/drivers/amd_x3d_vcache/*/amd_x3d_mode`. A udev rule sets it to `cache` at boot so that the V-Cache cores come first in amd-pstate's preferred core ranking. The file exists only if CPPC Dynamic Preferred Cores in the BIOS is "Driver". Single-CCD X3D parts (7800X3D, 9800X3D) do not need it.
+- Gaming mode sets this value to `cache` again, and when turned off returns it to the value from before it was turned on.
+- **Game-only CCD (2026-12-01):** On dual-CCD X3D, while gaming mode is on (button or a GameMode game), the V-Cache CCD is
+  used only by the game. The V-Cache CCD is not assumed to be "CCD0"; it is found from the sysfs cache topology (`size` and
+  `shared_cpu_list` of `cpu*/cache/index3`) as the domain with the largest L3. On CPUs with a single L3 domain or all domains of equal size (7800X3D, 9950X, Intel),
+  nothing is done. What it does (`delay-gamemode-root`, all recorded together with the previous values in `/run/delay-gamemode/ccd`, and restored exactly when turned off and
+  when the game/GameMode dies):
+  - `AllowedCPUs=<the other CCD>` (cgroup cpuset, already delegated to the systemd user manager) on `system.slice`, the user's `background.slice`, and non-game app units (scopes/services in `app.slice`: browsers, messengers, etc.).
+  - `AllowedCPUs=<V-Cache CCD>` on the game's unit (the unit containing a game pid registered with GameMode, or a unit containing Steam, Lutris, Heroic, gamescope, wineserver, or Sober).
+    It is the same set as the cores GameMode's `pin_cores` picks (the same sysfs values).
+  - GPU and network card interrupts (`msi_irqs`) to the other CCD (irqbalance is stopped during games). Kernel-managed interrupts
+    (such as NVMe queues) refuse the write and so stay as they are.
+  - `session.slice` (KWin, plasmashell, PipeWire) is not touched: it is the path the game's picture and sound travel through, so it is not crowded onto the same
+    CCD as background work.
+  - Apps newly started after the button is turned on are split again at the next game start (GameMode hook).
+- Result of checking `scx_lavd --help`: `--cpu-pref-order` is used only for core compaction (balanced/powersave), and `--performance` keeps all cores active. So pinning to the V-Cache cores is done not by a scheduler option but by (1) the kernel preferred core ranking (`amd_x3d_mode=cache`) and (2) GameMode's `pin_cores=yes` (pins the game to the cores with larger cache / P-cores, `/etc/gamemode.ini`). (2) applies to games run with `delay-game %command%` or `gamemoderun`.
+- AMD: the kernel default is `amd_pstate=active` (EPP). Normally it is power-profiles-daemon's balanced profile (powersave governor + balance_performance); in gaming mode, the performance profile + performance governor + EPP performance.
+- Intel: the same EPP path (`intel_pstate`). LAVD handles the P/E core distinction through core capacity, and GameMode `pin_cores` keeps the game on P-cores.
+
+## 4. GPU drivers (`delay-gpu-setup`)
+
+The ISO contains drivers for every vendor, and the installed system trims them to fit the actual GPU.
+
+| GPU | Result |
+|---|---|
+| AMD | `mesa`, `vulkan-radeon`, 32-bit |
+| Intel | `mesa`, `vulkan-intel`, 32-bit, `intel-media-driver` |
+| NVIDIA Turing or newer (GTX 16xx, RTX) | `nvidia-open-dkms`, `nvidia-utils`, `lib32-nvidia-utils`, power-saving services |
+| NVIDIA Maxwell/Pascal/Volta | `nvidia-580xx-dkms` and utils (when in the CachyOS repository). If it cannot be installed, the NVIDIA packages are removed and nouveau is used |
+| NVIDIA Kepler or older | nouveau (the 470xx/390xx drivers do not support Wayland) |
+| No NVIDIA | NVIDIA packages removed (no DKMS build on every kernel update) |
+
+- Unlike CachyOS, `linux-cachyos-nvidia-open` (prebuilt modules) is not used and DKMS is kept. Modules are built for every kernel that has headers installed:
+  `linux-delayos` (`linux-delayos-headers` is installed by default) and, on NVIDIA PCs, the fallback kernel `linux-lts` (at install time `linux-lts-headers` from the USB;
+  on already installed PCs `delay-gpu-setup` installs the same version of headers). Other kernels also need their headers for the module to be built.
+  Prebuilt modules are not used because they have to be rebuilt every time Arch's `nvidia-utils` goes up (updates are blocked until then).
+- Even with Secure Boot on, DKMS modules load (`linux-delayos` does not enforce module signing; the kernel only keeps an "unsigned module" taint marker). The anti-cheat mode kernel uses prebuilt signed modules.
+- For NVIDIA Turing laptop GPUs (GTX 16xx and RTX 20xx mobile), `delay-gpu-setup` adds a setting that powers off the GPU when not in use (`NVreg_DynamicPowerManagement=0x02` and a udev rule). From Ampere on, the driver does this by default.
+- When the CPU-optimized packages are turned on, the Mesa and NVIDIA packages are also replaced with those from the CachyOS repository (the repository order is above Arch).
+- NVIDIA settings (re-reviewed 2026-12-01, NVIDIA's recommended values per GPU generation):
+
+  | Generation | Driver | GSP firmware | `nvidia_drm` | Shader cache |
+  |---|---|---|---|---|
+  | Turing or newer (GTX 16xx, RTX 20xx–50xx) | `nvidia-open-dkms` (recommended by NVIDIA; Blackwell supports only this) | Always on: the open module works only on top of GSP, and `NVreg_EnableGpuFirmware=0` is for the closed module only | `modeset=1 fbdev=1` | 10 GiB, cleaned up if exceeded |
+  | Maxwell/Pascal/Volta | `nvidia-580xx-dkms` | Not applicable (GPUs without GSP) | `modeset=1 fbdev=1` | Same |
+  | Kepler or older | nouveau | - | - | Mesa 10 GB |
+
+  The advice that "turning GSP off reduces stutter" applies to using the closed module on Turing/Ampere. DelayOS does not
+  install the closed module for those GPUs, so there is nothing to choose, and therefore `NVreg_EnableGpuFirmware` was not added (a comment in `/etc/modprobe.d/delay.conf`).
+  `fbdev=1` has been NVIDIA's default since the 570 driver (a console without flicker on screen switches, VT after suspend), and 580xx supports it too.
+  Shader cache: `__GL_SHADER_DISK_CACHE_SIZE=10737418240` stays, and `__GL_SHADER_DISK_CACHE_SKIP_CLEANUP=1` was removed. That value
+  turns off the size check itself, so the cache grew without limit. Other `__GL_*` tweaks give different results per game and were not added.
+
+## 5. Gaming mode
+
+The top bar button (Meta+G) or `delay-gamemode on|off`. When a game that uses GameMode starts, the hardware part and the pausing of background work are applied even without the button (hooks in `gamemode.ini`; pausing background work used to happen only from the button). The hook hands the work off to the background and finishes immediately, so it does not make the game start wait.
+
+| When turned on | When turned off |
+|---|---|
+| Power profile performance | Profile from before it was turned on |
+| All-core governor performance, EPP performance | Per-core values from before it was turned on |
+| `scx_lavd` gaming mode (`--performance`) | Scheduler and mode from before it was turned on |
+| X3D `amd_x3d_mode=cache` | Value from before it was turned on |
+| AMD GPU `power_dpm_force_performance_level=high` (a sleeping discrete GPU is not woken) | Value from before it was turned on (usually auto) |
+| packagekit, fwupd, irqbalance, and maintenance timers stopped: snapper, daily snapshot, fstrim, updatedb/plocate, man-db, pkgfile, logrotate, shadow, paccache, keyring refresh ([system-optimization.md](system-optimization.md)) | Only the timers that were running are restarted (when the button and the last game end) |
+| KWin effects such as blur disabled, Baloo paused, Discover notifications stopped | Only the effects that were loaded are reloaded, resumed |
+| Dual-CCD X3D: game on the V-Cache CCD, system, background, other apps and GPU/NIC interrupts on the other CCD (chapter 3) | Previous `AllowedCPUs` per unit and previous affinity per interrupt |
+| Steam shader pre-processing (`fossilize_replay`) paused (SIGSTOP): those already running when turned on, and all of them when a game starts | Only the same processes (pid + start time verified) get SIGCONT |
+
+`fossilize_replay` normally runs at the lowest priority anyway (ananicy `BG_CPUIO`: nice 16, SCHED_IDLE, idle I/O, confirmed in a VM).
+Ones that Steam newly starts after the button is turned on (the "Processing Vulkan shaders" just before launching a game) are not stopped. Stopping them would make game
+launch hang until a person presses "Skip". When a game actually starts (GameMode hook), all that are running at that time are stopped.
+
+Notifications: only one notification is shown when turning on and off, and the next toggle replaces it (`notify-send -r`, one notification even if pressed quickly 15 times).
+
+Values from before the change are recorded in `/run/delay-gamemode/saved` (check with `sudo delay-gamemode-root status`). If the button and the game hook overlap, everything is restored when the last one ends. Everything returns to defaults after a reboot. Only values actually changed are recorded and restored. GameMode changes the governor (performance) before the hook and restores it before the hook, so items that are already at the target value are not touched (previously that value was saved as the "original value" and the CPU stayed at performance even after the game ended). The AMD GPU power level is handled by this hook, not by GameMode (the GPU setting in `gamemode.ini` is left off: two pkexec calls at every game start).
+
+Blocking deep CPU sleep states (C-states) was not added. It can hurt heat and boost clocks, and the effect differs per game.
+
+### Per-game options (`delay-game`)
+
+Not forced. Put `delay-game %command%` in the Steam launch options of the game you want.
+
+- Always: GameMode (`gamemoderun`: performance power profile, governor, LAVD gaming mode (hook), screen-off prevention, X3D/P-core pinning). With `DELAY_GAMEMODE=0`, `game-performance` instead (keeps the performance power profile + screen-off prevention)
+- `delay-gamemode mangohud on|off|toggle`: show MangoHud from the next game launched
+- `delay-gamemode gamescope on|off|toggle`: run inside gamescope (monitor native resolution, full screen). Extra arguments go in `gamescope_args=-w 1920 -h 1080 -F fsr` in `~/.config/delayos/gaming.conf` or in `DELAY_GAMESCOPE_ARGS`
+- AMD Anti-Lag: RADV in Mesa 26.3 provides `VK_AMD_anti_lag` by itself (confirmed in DelayOS's Mesa 26.3.1 `libvulkan_radeon.so`;
+  there is no environment variable or driconf option to turn it on), and VKD3D-Proton 3.0 or later (Proton's D3D12 games) uses it automatically if the driver
+  provides it. So there is nothing to turn on. External layers (such as low_latency_layer) were not added. For a game whose frame intervals get worse,
+  turn it off with `amd_anti_lag=0` in `gaming.conf` (all games) or `DELAY_AMD_ANTI_LAG=0 delay-game %command%` (that game only):
+  `VKD3D_DISABLE_EXTENSIONS=VK_AMD_anti_lag` (VKD3D-Proton's official switch). VKD3D-Proton states that it does not yet
+  take into account use together with frame generation. DXVK (D3D9–11) does not use this extension. This VM has no AMD GPU, so the latency reduction itself could not
+  be measured.
+- Turning off per game: `DELAY_MANGOHUD=0 DELAY_GAMESCOPE=0 DELAY_GAMEMODE=0 DELAY_AMD_ANTI_LAG=0 delay-game %command%`
+- Game priority: GameMode sets only games at the default nice (0) to nice -5 (`gamemode.ini` `renice=5`, previously -10), and I/O to the best-effort
+  top level (`ioprio=0`). Games started through Steam already get that value from Steam's `reaper` (ananicy: -4), and the 10,000-odd games ananicy knows get it from
+  "Game" (-5) (GameMode does not touch games that are not at the default). Real-time threads only through rtkit
+  (which PipeWire receives). There is no `rtprio` limit for user programs. Wine 11.23's wineserver does not use rtkit and moves Windows
+  thread priorities (including TIME_CRITICAL for audio) to values within the nice limit (down to -15). For measurements see chapter 13 of system-optimization.md.
+
+## Risks and limits
+
+- **Trusting an external repository:** With the CPU-optimized packages on, most system packages come built and signed by CachyOS. If the CachyOS repository stalls or its key changes, updates are blocked. In that case return to Arch with `delay-cpu-opt disable`.
+- **Breakage from updates:** The CachyOS repositories can be a few days ahead of or behind Arch. Packages DelayOS builds itself (such as `kwin-effect-rounded-corners-git`) must be rebuilt when KWin is upgraded. This is a general `pacman -Syu` issue and is the same with the optimized repositories.
+- **When changing CPUs:** A disk that used v4/znver4 packages will not boot if moved to a PC without AVX-512. Run `delay-cpu-opt disable` before moving it.
+- **Virtual machines:** If the host CPU is visible as is, it is installed for that level. The same applies as above when moving a VM to another host.

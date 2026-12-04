@@ -6,7 +6,7 @@
 #       Windows (Git Bash):     tools/make-delayos-repo-key.sh "C:\Users\<you>\Documents\delayos-keys\repo"
 #
 # pacman verifies every package and every database of the [delayos] repositories with this key
-# (docs/packaging.md). It is a third, independent key next to the two Secure Boot key sets
+# (docs/ko/packaging.md). It is a third, independent key next to the two Secure Boot key sets
 # (make-delayos-sb-key.sh, make-delayos-general-key.sh).
 #
 # Layout: a certify-only primary key (the identity users trust, never expires) and a signing

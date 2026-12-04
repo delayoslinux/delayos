@@ -483,6 +483,13 @@ def run_app(app_id, title, qml_file, modules=None, icon=None, extra_ctx=None, ar
     app.setApplicationName(app_id.split(".")[-1].lower())
     app.setApplicationDisplayName(title)
     app.setDesktopFileName(app_id)
+    try:                         # UI language other than Korean (apps/common/i18n.py, docs/ko/i18n.md)
+        if "/usr/share/delayos/apps/common" not in sys.path:
+            sys.path.append("/usr/share/delayos/apps/common")
+        import i18n
+        i18n.install(app)
+    except Exception:            # a missing table must never stop an app
+        pass
     # Outside Plasma (the Lite session: sway) there is no KDE platform theme, and Qt's icon theme is then
     # "hicolor": every row icon that is a theme name (Kirigami.Icon in SIcon) stayed an empty tile.
     # The theme the user has in kdeglobals is named by hand there.

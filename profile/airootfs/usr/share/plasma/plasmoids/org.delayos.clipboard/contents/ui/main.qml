@@ -5,7 +5,7 @@ import org.kde.plasma.core as PlasmaCore
 import DelayUI
 import DelayShell
 
-// DelayOS clipboard history + emoji panel (docs/ui-spec.md §6.5).
+// DelayOS clipboard history + emoji panel (docs/ko/ui-spec.md §6.5).
 // Win+V: this applet's global shortcut (or `delay-shell toggle clipboard`);
 // Win+. : `delay-shell toggle emoji` (kglobalaccel desktop file org.delayos.emoji-panel.desktop).
 PlasmoidItem {

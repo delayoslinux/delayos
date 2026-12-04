@@ -2,7 +2,7 @@ pragma Singleton
 import QtQuick
 import QtCore
 
-// DelayOS design tokens (docs/ui-spec.md §0.3/§0.4). Shared by the shell plasmoids and all DelayOS apps.
+// DelayOS design tokens (docs/ko/ui-spec.md §0.3/§0.4). Shared by the shell plasmoids and all DelayOS apps.
 // Sizes are logical px at the 1920x1080 reference; Qt scales them on HiDPI.
 QtObject {
     id: t
@@ -13,7 +13,7 @@ QtObject {
     // then. Components use it for the cheap look: opaque surfaces instead of glass, no layers or shaders.
     // Motion stays (opacity, a small scale or shift): it is cheap for the CPU scene graph.
     readonly property bool softwareRender: Qt.createComponent("file:///run/delay/SoftwareRender.qml").status === Component.Ready
-    // hardware tier (docs/hw-tier.md): potato | low | mid | high, from /run/delay/HwTier.qml (written at boot by
+    // hardware tier (docs/ko/hw-tier.md): potato | low | mid | high, from /run/delay/HwTier.qml (written at boot by
     // delay-hwtier.service; missing = high). Motion follows it through KDE's animation speed (the tier's
     // config layer: low 40 % shorter, potato instant); `lite` gives the cheap look of software rendering
     // (opaque surfaces, no blur behind them) on potato too.

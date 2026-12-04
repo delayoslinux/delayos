@@ -10,33 +10,33 @@ import DelaySys
 Page {
     id: pg
     icon: "g:cursor"
-    title: "모드"
-    subtitle: "Roblox 클라이언트의 일부 파일을 바꿉니다. 다음에 Roblox를 시작할 때 적용됩니다."
+    title: qsTr("모드")
+    subtitle: qsTr("Roblox 클라이언트의 일부 파일을 바꿉니다. 다음에 Roblox를 시작할 때 적용됩니다.")
     property var m: ({ cursor: "default", death: "", overlayFiles: 0 })
     readonly property var cursorIds: ["default", "delayos", "dot", "file"]
     function load() { app.call("dsback.mods", [], function(r) { if (r && !r.error) pg.m = r }) }
-    function done(r) { toast.show(r && r.ok ? "적용했습니다. Roblox를 다시 시작하면 바뀝니다." : ((r && r.error) || "완료하지 못했습니다"), r && r.ok ? "g:check" : "g:cross"); load() }
+    function done(r) { toast.show(r && r.ok ? qsTr("적용했습니다. Roblox를 다시 시작하면 바뀝니다.") : ((r && r.error) || qsTr("완료하지 못했습니다")), r && r.ok ? "g:check" : "g:cross"); load() }
     Component.onCompleted: load()
 
-    SHeader { text: "프리셋" }
-    SRow { icon: "g:cursor"; title: "마우스 커서"; subtitle: "DelayOS 커서는 DelayOS가 직접 그린 그림입니다. 내 파일은 64×64 PNG를 권장합니다."
-        SDropdown { model: ["Roblox 기본", "DelayOS 화살표", "DelayOS 점", "내 PNG 파일…"]; currentIndex: Math.max(0, pg.cursorIds.indexOf(pg.m.cursor))
+    SHeader { text: qsTr("프리셋") }
+    SRow { icon: "g:cursor"; title: qsTr("마우스 커서"); subtitle: qsTr("DelayOS 커서는 DelayOS가 직접 그린 그림입니다. 내 파일은 64×64 PNG를 권장합니다.")
+        SDropdown { model: [qsTr("Roblox 기본"), qsTr("DelayOS 화살표"), qsTr("DelayOS 점"), qsTr("내 PNG 파일…")]; currentIndex: Math.max(0, pg.cursorIds.indexOf(pg.m.cursor))
             onActivated: function(i) { if (i === 3) pngDlg.open(); else app.call("dsback.set_cursor", [pg.cursorIds[i], ""], pg.done) } } }
-    SRow { icon: "g:speaker"; title: "사망 효과음"; subtitle: pg.m.death ? "내 파일: " + pg.m.death : "Roblox 기본. 내 .ogg 파일로 바꿀 수 있습니다(저작권이 있는 소리는 직접 준비하세요)."
+    SRow { icon: "g:speaker"; title: qsTr("사망 효과음"); subtitle: pg.m.death ? qsTr("내 파일: ") + pg.m.death : qsTr("Roblox 기본. 내 .ogg 파일로 바꿀 수 있습니다(저작권이 있는 소리는 직접 준비하세요).")
         RowLayout { spacing: 8
-            SButton { text: "파일 선택"; onClicked: oggDlg.open() }
-            SButton { visible: !!pg.m.death; text: "기본으로"; onClicked: app.call("dsback.set_death_sound", [""], pg.done) } } }
+            SButton { text: qsTr("파일 선택"); onClicked: oggDlg.open() }
+            SButton { visible: !!pg.m.death; text: qsTr("기본으로"); onClicked: app.call("dsback.set_death_sound", [""], pg.done) } } }
 
-    SHeader { text: "관리" }
-    SRow { icon: "g:hdd"; title: "모드 폴더"; subtitle: (pg.m.overlay || "") + " · 파일 " + (pg.m.overlayFiles || 0) + "개"
-        SButton { text: "폴더 열기"; onClicked: sys.openUrl("file://" + String(pg.m.overlay || "").replace(/\/asset_overlay$/, "")) } }
-    SRow { icon: "g:cross"; title: "모든 모드 지우기"; subtitle: "Roblox의 원래 파일로 돌아갑니다"
-        SButton { kind: "danger"; text: "지우기"; enabled: (pg.m.overlayFiles || 0) > 0; onClicked: app.call("dsback.clear_mods", [], pg.done) } }
+    SHeader { text: qsTr("관리") }
+    SRow { icon: "g:hdd"; title: qsTr("모드 폴더"); subtitle: (pg.m.overlay || "") + qsTr(" · 파일 ") + (pg.m.overlayFiles || 0) + qsTr("개")
+        SButton { text: qsTr("폴더 열기"); onClicked: sys.openUrl("file://" + String(pg.m.overlay || "").replace(/\/asset_overlay$/, "")) } }
+    SRow { icon: "g:cross"; title: qsTr("모든 모드 지우기"); subtitle: qsTr("Roblox의 원래 파일로 돌아갑니다")
+        SButton { kind: "danger"; text: qsTr("지우기"); enabled: (pg.m.overlayFiles || 0) > 0; onClicked: app.call("dsback.clear_mods", [], pg.done) } }
     SText { role: "sub"; Layout.fillWidth: true; Layout.topMargin: 8; wrapMode: Text.Wrap
-        text: "에셋을 바꾸는 도구(Fleasion 등)는 Roblox 이용 약관 위반으로 계정이 제재될 수 있어 넣지 않았습니다." }
+        text: qsTr("에셋을 바꾸는 도구(Fleasion 등)는 Roblox 이용 약관 위반으로 계정이 제재될 수 있어 넣지 않았습니다.") }
 
-    FileDialog { id: pngDlg; title: "커서 PNG 선택"; nameFilters: ["PNG 이미지 (*.png)"]
+    FileDialog { id: pngDlg; title: qsTr("커서 PNG 선택"); nameFilters: [qsTr("PNG 이미지 (*.png)")]
         onAccepted: app.call("dsback.set_cursor", ["file", decodeURIComponent(selectedFile.toString().replace("file://", ""))], pg.done) }
-    FileDialog { id: oggDlg; title: "효과음 선택"; nameFilters: ["Ogg 소리 (*.ogg)"]
+    FileDialog { id: oggDlg; title: qsTr("효과음 선택"); nameFilters: [qsTr("Ogg 소리 (*.ogg)")]
         onAccepted: app.call("dsback.set_death_sound", [decodeURIComponent(selectedFile.toString().replace("file://", ""))], pg.done) }
 }

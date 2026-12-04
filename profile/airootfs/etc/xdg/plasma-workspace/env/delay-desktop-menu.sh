@@ -1,3 +1,4 @@
+if [ -n "$DELAY_STOCK" ]; then return 0; fi  # recovery session: plain KDE
 # DelayOS desktop right-click menu: makes sure the Plasma layout uses it.
 # Sourced by startplasma before plasmashell starts. The mouse actions of the desktop are the root
 # group [ActionPlugins][0] of plasma-org.kde.plasma.desktop-appletsrc; new users get it from

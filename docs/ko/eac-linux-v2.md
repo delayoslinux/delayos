@@ -8,6 +8,22 @@ DelayOS는 이 조건을 갖춘 별도 부팅 항목 **"DelayOS (안티치트 �
 >
 > **기다리지 않는 방법:** CachyOS가 서명한 EAC 커널을 수정 없이 그대로 쓰는 두 번째 방식이 있습니다. 아래 ["CachyOS 서명 커널 방식"](#cachyos-서명-커널-방식)을 보세요.
 
+
+## 권장: CachyOS의 Epic 승인 키로 설정 (`delay-eac cachyos`)
+
+Epic은 새 배포판의 자체 키를 승인하지 않는다고 합니다(`linux-delayos-eac`는 Epic이 모르는 키라서 EAC 게임이 거부됩니다). 그래서 Epic이 이미 승인한 CachyOS의 키를 씁니다([CachyOS 위키](https://wiki.cachyos.org/configuration/easy_anti_cheat/)).
+
+```bash
+sudo delay-eac cachyos          # (= setup --cachyos) CachyOS 키로 검증한 패키지를 따로 받음(/etc/pacman.conf는 그대로) -> CachyOS EAC CA를 Secure Boot db에 등록 -> linux-cachyos-eac + 서명된 systemd-boot 설치 -> EAC 부팅 항목
+sudo delay-eac cachyos boot     # 안티치트 모드로 한 번 재부팅 (끝나면 다음 부팅은 일반 모드)
+sudo delay-eac cachyos status   # 조건 확인
+```
+
+- 일반 부팅(`linux-delayos`)은 그대로입니다. 포트나이트 할 때만 EAC 항목으로 부팅합니다.
+- 이 방식은 Secure Boot db에 `CachyOS EAC CA`를 추가합니다. Windows와 같이 쓰면 BitLocker가 복구 키를 물을 수 있으니 복구 키를 먼저 확인하세요.
+- CachyOS `eac-setup`/`eac-status`의 절차를 `delay-eac` 안에 그대로 옮겼습니다(스크립트 자체는 넣지 않음: `eac-setup`은 GRUB을 `--disable-shim-lock`으로 다시 설치해 DelayOS 부트로더를 덮어씁니다). CachyOS 서명 커널·systemd-boot는 바이트 그대로 쓰고 다시 서명하지 않습니다.
+- 이 PC의 VMware에서는 펌웨어 키 등록과 Epic 검사를 확인할 수 없습니다. 실제 PC에서만 검증됩니다.
+
 ## 무엇이 준비되어 있나요
 
 | Epic 요구 사항 | DelayOS에서 |
@@ -76,6 +92,18 @@ delay-eac status
 - 일반 모드(`linux-delayos`)는 아무것도 바뀌지 않습니다. 다만 **Secure Boot를 켜면 DelayOS 서명 항목(안티치트 모드)과 Windows만 부팅됩니다.** 일반 모드와 `linux-lts`는 커널 잠금이 없는 커널이라 DelayOS 키로 서명하지 않으며, Secure Boot를 끈 상태에서만 부팅됩니다. Secure Boot가 켜져 있으면 GRUB이 안티치트 모드를 자동으로 기본 항목으로 고릅니다. 안티치트 모드는 평소 용도로 써도 괜찮습니다(NVIDIA 드라이버, 유선랜 r8125 포함).
 - **Epic 승인 전에는 Secure Boot를 켤 필요가 없습니다.** 승인 전에는 EAC 게임이 어차피 실행되지 않으므로, 지금처럼 Secure Boot를 끈 채 일반 모드(`linux-delayos`)로 모든 게임을 하세요. 설치와 인증서 등록은 미리 해 두어도 됩니다.
 - NVIDIA: 안티치트 모드의 NVIDIA 모듈은 시스템의 `nvidia-utils`와 버전이 정확히 같아야 합니다. DelayOS 업데이트로 함께 갱신됩니다.
+
+
+## 포트나이트 (Epic Games Launcher)
+
+Epic은 2026년 12월 2일 Linux용 새 런처(Preview)를 AppImage로 배포합니다(https://launcher.epicgames.com). 포트나이트는 이 런처에서 설치하며 Proton으로 실행됩니다. DelayOS에서는 관리자 권한 없이:
+
+```bash
+delay-eac launcher          # 내려받기·설치 (~/.local/share/delayos/epic, 앱 메뉴에 '에픽게임즈 런처' 추가)
+delay-eac launcher --run    # 설치 후 바로 실행
+```
+
+런처 설치는 Epic의 키 승인과 무관합니다. 포트나이트(EAC v2)는 위 8가지 조건과 Epic이 아는 키로 서명된 커널로 부팅했을 때만 실행됩니다(2026-12-02 Epic 공지: Secure Boot `enabled with a key we recognize`).
 
 ## 되돌리기
 

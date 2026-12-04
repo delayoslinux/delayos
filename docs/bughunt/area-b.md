@@ -78,13 +78,13 @@ Status: PASS / FIXED (commit) / OPEN (not fixed, why) / n/t (not tested, why).
 ### Not tested / still open
 - Multi-monitor: VMware headless VM has one virtual output (n/t).
 - Lite session, SDDM wrong password, Task View / Alt+Tab / Meta+↓ / snapping keyboard checks: not re-run this round
-  (unchanged code; last round's results in docs/latency.md).
+  (unchanged code; last round's results in docs/ko/latency.md).
 - Offline Store and disk-full: n/t (the update check offline message was fixed statically and is untested at run time).
 - Notification "Critical" urgency under Focus mode, Wi-Fi tile when wired, accent-text contrast (#2A0F0A on the accent):
   design decisions, left as they are.
 - 계산기 programmer mode shows "0으로 나눌 수 없음" for every error.
 - 15 rapid mode switches = 15 gaming notifications (delay-gamemode, area C).
-- `delay-store`/apps measured +0–10 ms first frame after the deadlock fix (see docs/latency.md); cause not isolated.
+- `delay-store`/apps measured +0–10 ms first frame after the deadlock fix (see docs/ko/latency.md); cause not isolated.
 
 ### Places that would benefit from animation (for the animation round)
 - Start 추천 and search results appear without transition (rows swap in place).
@@ -223,7 +223,7 @@ Same VM (`areab`, headless, 4 vCPU, 6 GB, 3D, 1280×800, Plasma session of user 
 put over the installed one; "before" = the repository HEAD 24edcca, "after" = this round. A/B: the two
 versions take turns in the same session (`use.sh orig|new`, plasmashell restarted under `WAYLAND_DEBUG` for
 every run, pairs in alternating order), input through uinput (`uin.py`), times from the protocol log
-(input event as the client got it → its next committed buffer), as in docs/latency.md.
+(input event as the client got it → its next committed buffer), as in docs/ko/latency.md.
 
 ### Motion added
 
@@ -266,7 +266,7 @@ changes in 작업 관리자 / Store (TPageIn), notification banner, OSD, dock.
 
 ### Optimisation
 
-Numbers (A/B, before → after) are in docs/latency.md, "애니메이션 라운드 2". In short:
+Numbers (A/B, before → after) are in docs/ko/latency.md, "애니메이션 라운드 2". In short:
 
 | Path | Before | After | Change |
 |---|---|---|---|

@@ -1,3 +1,4 @@
+if [ -n "$DELAY_STOCK" ]; then return 0; fi  # recovery session: plain KDE
 # DelayOS render profile, sourced by startplasma before KWin and plasmashell start.
 # /run/delay/render is written at boot by delay-render-detect.service.
 # software = no usable GPU (llvmpipe): a config layer above /etc/xdg turns off what the CPU cannot

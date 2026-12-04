@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the whole DelayOS icon set, with the icon-theme copies of the logo (original artwork, style guide: docs/icon-style.md).
+"""Generate the whole DelayOS icon set, with the icon-theme copies of the logo (original artwork, style guide: docs/ko/icon-style.md).
 
 Usage: python3 gen_icons.py <out-root> [--preview=<file.html>] [--keep]
 <out-root> mirrors profile/airootfs. Written: usr/share/icons/DelayOS (rebuilt from scratch), the hicolor copies of
@@ -72,7 +72,7 @@ def logo_symbolic():
 
 
 # ==========================================================================
-# ICON SET v2 (docs/icon-style.md). Line glyphs live in icon_glyphs.py.
+# ICON SET v2 (docs/ko/icon-style.md). Line glyphs live in icon_glyphs.py.
 # ==========================================================================
 import re  # noqa: E402
 
