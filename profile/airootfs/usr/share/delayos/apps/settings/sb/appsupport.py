@@ -1,4 +1,4 @@
-"""App support: Delay Engine, Android (Waydroid), Mac, Linux containers, anti-cheat (delay-eac) and game controls."""
+"""App support: Delay Engine, Android (Waydroid), Mac, apps from other Linux systems (Distrobox), anti-cheat (delay-eac) and game controls."""
 import json
 import os
 import shutil
@@ -44,20 +44,35 @@ def _boxes():
     return [l.split("|")[1].strip() for l in out(["distrobox", "list", "--no-color"], 10).splitlines()[1:] if "|" in l]
 
 
+def _proton():
+    return any(os.path.isfile("/usr/share/steam/compatibilitytools.d/%s/proton" % d)
+               for d in ("proton-delayos", "proton-cachyos")) or _which("umu-run")
+
+
+def _edition():
+    """lite or full (/var/lib/delay/edition; an older "minimal" installation counts as lite)."""
+    try:
+        with open("/var/lib/delay/edition") as f:
+            return "lite" if f.read().strip() in ("lite", "minimal") else "full"
+    except OSError:
+        return "full"
+
+
 def status():
     # wine and waydroid (a Python program, the slow one) side by side
     wine, wd_state = parallel(lambda: out(["wine", "--version"]) if _which("wine") else "",
                               lambda: out(["waydroid", "status"], 8) if _which("waydroid") and os.path.exists("/var/lib/waydroid/waydroid.cfg") else "")   # not initialized: no session, no need to ask
     prefix = os.path.expanduser("~/.local/share/delay/windows")
-    winboat = _which("winboat") and os.path.isfile(os.path.expanduser("~/.winboat/docker-compose.yml"))
     wd_img = os.path.isdir("/var/lib/waydroid/images") and bool(os.listdir("/var/lib/waydroid/images")) if os.path.isdir("/var/lib/waydroid/images") else False
     return {
-        "windows": {"wine": wine, "umu": _which("umu-run"), "proton": _which("umu-run"),
-                    "prefix": os.path.isdir(prefix + "/drive_c"), "winboatInstalled": _which("winboat"), "winboat": winboat},
+        # proton: a Proton the Delay Engine uses (the system builds, else umu); Lite has none until the one-click
+        # "Install Proton (for games)" (delay-sys-helper proton-install). edition: lite / full (delay-edition status)
+        "windows": {"wine": wine, "umu": _which("umu-run"), "proton": _proton(),
+                    "prefix": os.path.isdir(prefix + "/drive_c"), "edition": _edition()},
         "android": {"installed": _which("waydroid"), "initialized": wd_img,
                     "running": "RUNNING" in wd_state},
         "mac": {"installed": _which("darling")},
-        "linux": {"distrobox": _which("distrobox"), "boxes": _boxes()},
+        "linux": {"distrobox": _which("distrobox") and _which("podman"), "boxes": _boxes()},
     }
 
 

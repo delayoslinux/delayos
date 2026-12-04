@@ -5,8 +5,9 @@
 #   delay-deploy apply <이미지> <파티션> put a system image on a partition (subvolumes, fstab, then "boot")
 #   delay-deploy capture <루트> <이미지> make a system image (read-only snapshot -> btrfs send | zstd)
 #   delay-deploy recovery ...           the hidden recovery partition (DELAYOS-RE)
+#   delay-deploy bios-grub <disk>       BIOS boot partition (bios_grub) of a GPT disk started by BIOS
 #
-# Used by the installer (Calamares modules delayos_recoverypart / delayos_factory), by the recovery
+# Used by the installer (Calamares modules delayos_biosgrub / delayos_recoverypart / delayos_factory), by the recovery
 # environment ("시동 복구" = delay-deploy boot) and by Settings > 시스템 > 복구.
 # It never writes to NTFS/BitLocker/FAT partitions, to the hidden Windows partitions or to a
 # partition the running system uses.
@@ -62,6 +63,10 @@ Usage:
         --no-initramfs     do not rebuild the initramfs
         --no-fstab         do not check/fix fstab
 
+  delay-deploy bios-grub <disk>
+        BIOS boot from a GPT disk: creates the small "BIOS boot" partition (bios_grub) GRUB needs, in the free
+        sectors in front of the first partition. Nothing to do on MBR disks or when it exists ('boot' does it too).
+
   delay-deploy apply <image> <target partition> [--esp <partition>] [--bios <disk>] [--format | --replace-system] [--no-boot]
         Unpacks a system image onto a partition. Creates the subvolumes (@, @home, @cache, @log, @snapshots, @docker)
         and fstab, then runs 'boot'.
@@ -104,6 +109,10 @@ delay-deploy: DelayOS 배포 도구
         --no-nvram         펌웨어 부팅 항목과 부팅 순서를 건드리지 않음
         --no-initramfs     initramfs를 다시 만들지 않음
         --no-fstab         fstab을 점검/수정하지 않음
+
+  delay-deploy bios-grub <디스크>
+        GPT 디스크의 BIOS 부팅: GRUB에 필요한 작은 "BIOS 부팅" 파티션(bios_grub)을 첫 파티션 앞의 빈 섹터에
+        만듭니다. MBR 디스크이거나 이미 있으면 할 일이 없습니다 ('boot'도 이 작업을 합니다).
 
   delay-deploy apply <이미지> <대상 파티션> [--esp <파티션>] [--bios <디스크>] [--format | --replace-system] [--no-boot]
         시스템 이미지를 파티션에 풉니다. 하위 볼륨(@, @home, @cache, @log, @snapshots, @docker)과 fstab을 만들고
@@ -162,6 +171,42 @@ protected_part() { # partitions delay-deploy never formats or fills, whatever th
 }
 find_esp_on() { # the EFI system partition on disk $1
   lsblk -lpno NAME,PARTTYPE "$1" 2>/dev/null | awk -v t="$ESP_TYPE" 'tolower($2) == t { print $1; exit }'
+}
+# BIOS boot on a GPT disk: GRUB i386-pc has no MBR gap to embed its core image in there and needs a
+# small partition of type "BIOS boot" (EF02, bios_grub). Calamares creates none (it makes an msdos table
+# for "erase" on BIOS, but "alongside"/"replace"/manual keep an existing GPT), and grub-install then
+# stops with "embedding is not possible". Every GPT made by a current tool leaves sectors 34..2047 free
+# in front of the first partition (alignment): the BIOS boot partition goes there (about 1007 KiB, GRUB
+# needs well under that). Nothing else on the disk moves. msdos disks and disks that have one already:
+# nothing to do. Exit 0 = ready (or not needed), 1 = not possible (grub-install will fail).
+ensure_bios_grub() { # $1 disk
+  local disk out ss first minstart gap
+  disk=$(readlink -f "$1")
+  [[ $(blkid -p -o value -s PTTYPE "$disk" 2>/dev/null || lsblk -dno PTTYPE "$disk" 2>/dev/null) == gpt ]] || return 0
+  have sgdisk || { lt "sgdisk(gptfdisk)가 없어 BIOS 부팅 파티션을 확인할 수 없습니다" "sgdisk (gptfdisk) is missing: cannot check for a BIOS boot partition"; warn "$LT"; return 1; }
+  out=$(LC_ALL=C sgdisk -p "$disk" 2>/dev/null) || { lt "$disk 의 GPT를 읽지 못했습니다" "Could not read the GPT of $disk"; warn "$LT"; return 1; }
+  if awk '$1 ~ /^[0-9]+$/ && $2 ~ /^[0-9]+$/ && toupper($6) == "EF02" { f = 1 } END { exit !f }' <<<"$out"; then
+    lt "BIOS 부팅 파티션이 있습니다 ($disk)" "BIOS boot partition present ($disk)"; note "$LT"; return 0
+  fi
+  first=$(sed -n 's/^First usable sector is \([0-9]\+\),.*/\1/p' <<<"$out" | head -n1)
+  minstart=$(awk '$1 ~ /^[0-9]+$/ && $2 ~ /^[0-9]+$/ && $3 ~ /^[0-9]+$/ { if (m == "" || $2 + 0 < m + 0) m = $2 } END { print m }' <<<"$out")
+  ss=$(blockdev --getss "$disk" 2>/dev/null); [[ $ss =~ ^[0-9]+$ ]] || ss=512
+  if [[ ! $first =~ ^[0-9]+$ || ! $minstart =~ ^[0-9]+$ ]] || (( (minstart - first) * ss < 65536 )); then
+    lt "$disk 는 GPT 디스크인데 BIOS 부팅 파티션(bios_grub, 1 MiB)이 없고, 첫 파티션 앞에 만들 자리도 없습니다. BIOS 부팅에는 이 파티션이 필요합니다: 디스크를 MBR로 다시 만들거나(전체 지우기) PC를 UEFI로 시작하세요." \
+       "$disk is a GPT disk without a BIOS boot partition (bios_grub, 1 MiB), and there is no room for one in front of the first partition. BIOS boot needs it: recreate the disk as MBR (erase disk) or start the PC in UEFI mode."
+    warn "$LT"; return 1
+  fi
+  gap=$(( minstart - 1 ))
+  lt "GPT 디스크의 BIOS 부팅: BIOS 부팅 파티션을 만듭니다 ($disk, 섹터 $first-$gap)" "BIOS boot on a GPT disk: creating the BIOS boot partition ($disk, sectors $first-$gap)"; note "$LT"
+  (( DRY )) && { note "[dry-run] sgdisk -a 1 -n 0:$first:$gap -t 0:EF02 -c 0:\"BIOS boot\" $disk"; return 0; }
+  # -a 1: no alignment, the space in front of the first partition is not 1 MiB aligned by nature
+  if ! sgdisk -a 1 -n "0:$first:$gap" -t 0:EF02 -c "0:BIOS boot" "$disk" >/dev/null 2>&1; then
+    lt "BIOS 부팅 파티션을 만들지 못했습니다 ($disk)" "Could not create the BIOS boot partition ($disk)"; warn "$LT"; return 1
+  fi
+  # the kernel may keep the old table while partitions of the disk are in use; GRUB reads the GPT itself
+  partx -a "$disk" >/dev/null 2>&1 || true
+  udevadm settle 2>/dev/null || true
+  return 0
 }
 
 # ------------------------------------------------------------------ chroot plumbing
@@ -436,6 +481,7 @@ do_boot() { # ROOT set; $1 esp spec (mount point | device | "")  $2 bios disk ("
     fi
   fi
   if [[ -n $bios_disk ]]; then
+    ensure_bios_grub "$bios_disk" || rc=1
     rrun grub-install --target=i386-pc --recheck "$bios_disk" || { lt "grub-install(BIOS)이 실패했습니다" "grub-install (BIOS) failed"; warn "$LT"; rc=1; }
   fi
 
@@ -960,6 +1006,12 @@ case "$cmd" in
   apply)    cmd_apply "$@" ;;
   capture)  cmd_capture "$@" ;;
   recovery) cmd_recovery "$@" ;;
+  bios-grub)
+    # installer step (Calamares delayos_biosgrub) and by hand: the BIOS boot partition of a GPT disk
+    [[ -n ${1:-} && -b ${1:-} && $(lsblk -dno TYPE "$1" 2>/dev/null) == disk ]] \
+      || { lt "사용법: $PROG bios-grub <디스크>" "Usage: $PROG bios-grub <disk>"; die 2 "$LT"; }
+    need_root
+    ensure_bios_grub "$1" ;;
   "")       usage ;;
   *)        usage >&2; exit 2 ;;
 esac

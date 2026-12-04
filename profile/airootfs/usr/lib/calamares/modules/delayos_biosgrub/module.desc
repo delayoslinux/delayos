@@ -1,0 +1,8 @@
+# DelayOS BIOS boot partition of a GPT disk (delay-deploy bios-grub): runs after "partition", before "mount".
+---
+type:       "job"
+name:       "delayos_biosgrub"
+interface:  "python"
+script:     "main.py"
+noconfig:   true
+weight:     1

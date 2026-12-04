@@ -77,6 +77,7 @@ usr/lib/delayos/delay-online-setup
 usr/lib/delayos/delay-edition
 usr/share/delayos/minimal-remove.list
 usr/lib/delayos/delay-grub-ko
+usr/lib/delayos/delay-grub-bios-reinstall
 # UI language: the shell-script text helper and the Korean/English system setup (docs/ko/i18n.md)
 usr/lib/delayos/delay-lang.sh
 usr/lib/delayos/delay-setlang
@@ -87,6 +88,7 @@ usr/share/delayos/languages.conf
 usr/share/delayos/input-keys.conf
 usr/lib/delayos/delay-splash-handoff
 usr/lib/delayos/delay-nopass-login
+etc/pacman.d/hooks/64-delay-grub-bios.hook
 etc/pacman.d/hooks/65-delay-grub-ko.hook
 usr/share/polkit-1/actions/org.delayos.recovery.policy
 # render profile: software rendering without a GPU

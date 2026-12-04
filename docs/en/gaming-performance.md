@@ -134,7 +134,7 @@ The ISO contains drivers for every vendor, and the installed system trims them t
 | No NVIDIA | NVIDIA packages removed (no DKMS build on every kernel update) |
 
 - Unlike CachyOS, `linux-cachyos-nvidia-open` (prebuilt modules) is not used and DKMS is kept. Modules are built for every kernel that has headers installed:
-  `linux-delayos` (`linux-delayos-headers` is installed by default) and, on NVIDIA PCs, the fallback kernel `linux-lts` (at install time `linux-lts-headers` from the USB;
+  `linux-delayos` (`linux-delayos-headers` and the compilers are in the image, so the module is built offline at install time) and the fallback kernel `linux-lts` (installed from the network at install time together with `linux-lts-headers`;
   on already installed PCs `delay-gpu-setup` installs the same version of headers). Other kernels also need their headers for the module to be built.
   Prebuilt modules are not used because they have to be rebuilt every time Arch's `nvidia-utils` goes up (updates are blocked until then).
 - Even with Secure Boot on, DKMS modules load (`linux-delayos` does not enforce module signing; the kernel only keeps an "unsigned module" taint marker). The anti-cheat mode kernel uses prebuilt signed modules.

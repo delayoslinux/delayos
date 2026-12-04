@@ -1,6 +1,11 @@
 #!/usr/bin/python3 -IS
-# DelayOS Store (org.delayos.Store). Usage: delay-store [--installed | --updates | --windows | --mac | --search TEXT | APP_ID | appstream://ID]
+# DelayOS Store (org.delayos.Store). Usage: delay-store [--installed | --updates | --windows | --mac | --search TEXT |
+#                                                         --linux-file FILE.deb|.rpm | APP_ID | appstream://ID]
+# --linux-file: delay-open hands a double-clicked .deb / .rpm here (the Store asks, installs and shows the progress).
 import sys
+if len(sys.argv) > 2 and sys.argv[1] == "--linux-file":
+    import os
+    sys.argv[2] = os.path.abspath(sys.argv[2])      # an open instance has its own working folder
 sys.path[:0] = ["/usr/share/delayos/apps/syskit", "/usr/share/delayos/apps/store", "/usr/share/delayos/apps/macapps"]
 sys.path.append("/usr/share/delayos/apps/common")
 # Before PySide6 is imported (syskit does that): an open instance takes the arguments, or the pre-started

@@ -629,8 +629,11 @@ SAFE_OPTS=$(echo " $LIVE_OPTS " | sed -e 's/ quiet / /; s/ splash / /; s/ plymou
 f="$PROFILE/syslinux/archiso_sys-linux.cfg"
 if [[ -f $f ]] && ! grep -q '^LABEL delaysafe' "$f"; then
   # archiso 92 named the entry "LABEL arch" (was "arch64") and ends APPEND with %KERNEL_PARAMS%: both forms
-  # are matched, and the placeholder stays at the end of the safe entry too
-  SAFE_OPTS="$SAFE_OPTS" perl -0pi -e 'my $s = $ENV{SAFE_OPTS};
+  # are matched, and the placeholder stays at the end of the safe entry too.
+  # vga=791 (VESA 1024x768, BIOS only): syslinux starts the kernel in VGA text mode, and with nomodeset the
+  # desktop has no screen then (simpledrm needs a VESA framebuffer). A card without that mode shows the
+  # kernel's mode list for 30 s and goes on in text mode, as it would without the option.
+  SAFE_OPTS="$SAFE_OPTS vga=791" perl -0pi -e 'my $s = $ENV{SAFE_OPTS};
     s{(^LABEL arch(?:64)?\n.*?^APPEND [^\n]*\n)}{ my $b = $1; my $c = $b;
       $c =~ s/^LABEL arch(?:64)?$/LABEL delaysafe/m;
       $c =~ s/^MENU LABEL .*$/MENU LABEL DelayOS (safe mode: basic graphics)/m;
@@ -698,6 +701,14 @@ if [[ -f $main_entry ]]; then
   sed -i 's/^title .*/title    Start DelayOS/' "$main_entry"
   # file name sorts right after the main entry ("01-archiso-linux" < "01-archiso-x-ko") and before "02-..."
   sed -e 's/^title .*/title    Start DelayOS in Korean/' -e '/^options/s/$/ delay.lang=ko/' "$main_entry" > "$E/01-archiso-x-ko.conf"
+  # safe graphics (nomodeset) as in the BIOS menu, for an ISO without the signed GRUB (tools/iso-secureboot.sh
+  # has its own safe entry); sorts right after the Korean one
+  if grep -qF -- "$LIVE_OPTS" "$main_entry"; then
+    LIVE_OPTS="$LIVE_OPTS" SAFE_OPTS="$SAFE_OPTS" perl -pe 's/^title .*/title    Start DelayOS (safe graphics)/;
+      s/\Q$ENV{LIVE_OPTS}\E/$ENV{SAFE_OPTS}/ if /^options/' "$main_entry" > "$E/01-archiso-x-safe.conf"
+  else
+    warn "systemd-boot: live options not found in $(basename "$main_entry") (no safe-graphics entry added)"
+  fi
   if grep -q '^default' "$PROFILE/efiboot/loader/loader.conf" 2>/dev/null; then
     sed -i "s/^default .*/default $(basename "$main_entry")/" "$PROFILE/efiboot/loader/loader.conf"
   else
@@ -838,25 +849,31 @@ if [ -f /root/delay-devtools-strip.sh ]; then bash /root/delay-devtools-strip.sh
 exit 0
 CUSTOMIZE
   sed -i "s/@__DELAY_CLOCK_EPOCH__/@$CLOCK_EPOCH/" "$PROFILE/airootfs/root/customize_airootfs.sh"
-  # Kernel headers and compilers out of the live image (about 300 MB compressed). They are installed
-  # while pacstrap runs, so the DKMS packages of the image (v4l2loopback-dkms, xpadneo-dkms) are built for
-  # linux-delayos inside the image; here, after that and before the squashfs is written, the headers and
-  # the toolchain only they need are taken out again with pacman -Rdd. The built modules
-  # (/usr/lib/modules/*/updates/dkms) and DKMS's own records (/var/lib/dkms) stay: dkms status still lists
-  # them as installed. DKMS's remove hook is switched off for this removal (it would unbuild the modules
-  # when the headers go). An installed system gets them back from the network (delay-online-setup: at
-  # install time, at the first start online, and with every update through delay-sys-helper upgrade);
-  # the names removed are in /usr/share/delayos/devtools-removed.list for that.
+  # Kernel headers and compilers STAY in the full image (the user's decision after round 17): DKMS builds
+  # NVIDIA, xpadneo and v4l2loopback offline, at install time and at every kernel update, without waiting
+  # for a network (about 300 MB compressed of the ISO). The strip below is only on for the net ISO (it has
+  # to fit in 2 GB and installs from the network anyway) or with DELAYOS_STRIP_DEVTOOLS=1:
+  # the DKMS packages of the image are built for linux-delayos while pacstrap runs; after that and before
+  # the squashfs is written, the headers and the toolchain only they need are taken out again with
+  # pacman -Rdd. The built modules (/usr/lib/modules/*/updates/dkms) and DKMS's own records (/var/lib/dkms)
+  # stay: dkms status still lists them as installed. DKMS's remove hook is switched off for this removal
+  # (it would unbuild the modules when the headers go). An installed system then gets them back from the
+  # network (delay-online-setup: at install time, at the first start online, and with every update through
+  # delay-sys-helper upgrade); the names removed are in /usr/share/delayos/devtools-removed.list for that.
   # A package of the list that something else in the image needs at run time stays (checked with
-  # "Required By"; dkms itself may lose gcc/make). DELAYOS_KEEP_DEVTOOLS=1 keeps all of them.
-  if [[ ${DELAYOS_KEEP_DEVTOOLS:-0} != 1 ]]; then
+  # "Required By"; dkms itself may lose gcc/make). DELAYOS_STRIP_DEVTOOLS=0 keeps them in the net ISO too.
+  # The Qt WebEngine removal at the top of the script always runs (Firefox does not use it).
+  strip_dev=0
+  [[ $VARIANT == net ]] && strip_dev=1
+  [[ -n ${DELAYOS_STRIP_DEVTOOLS:-} ]] && { [[ $DELAYOS_STRIP_DEVTOOLS == 1 ]] && strip_dev=1 || strip_dev=0; }
+  {
     cat > "$PROFILE/airootfs/root/delay-devtools-strip.sh" <<'STRIP'
 #!/bin/bash
 # build.sh: runs in the image chroot (customize_airootfs.sh), then removed
 set -u
 export LC_ALL=C
-# No browser in the image (round 17): Qt WebEngine (about 280 MB installed) goes too, with KDE's online-accounts
-# pieces that only it needed, unless something else in the image still requires it (logged).
+# Qt WebEngine (about 280 MB installed) goes, with KDE's online-accounts pieces that only it needed, unless
+# something else in the image still requires it (logged). The browser of the image (Firefox) has its own engine.
 # kaccounts-integration stays: purpose (the Share menu) needs it.
 web=(); for p in qt6-webengine qt6-webview signon-ui kaccounts-providers; do pacman -Qq "$p" >/dev/null 2>&1 && web+=("$p"); done
 if (( ${#web[@]} )); then
@@ -865,6 +882,11 @@ if (( ${#web[@]} )); then
   else
     echo "web stack: KEPT ($(echo "$wout" | grep -m3 -iE 'breaks|required' | tr '\n' ' '))"
   fi
+fi
+# build.sh writes 1 here for the net ISO or DELAYOS_STRIP_DEVTOOLS=1
+if [[ @__DELAY_STRIP_DEVTOOLS__ != 1 ]]; then
+  echo "devtools strip: off (kernel headers and compilers stay: DKMS builds offline at install and kernel updates)"
+  exit 0
 fi
 cand=(linux-delayos-headers base-devel gcc clang llvm lld compiler-rt llvm-lit pahole
       autoconf automake bison flex libtool m4 texinfo debugedit fakeroot binutils libmpc libisl)
@@ -904,7 +926,9 @@ echo "devtools strip: DKMS modules $before before, $(kos) after"
 command -v dkms >/dev/null && dkms status 2>/dev/null | sed 's/^/devtools strip: dkms status: /'
 exit 0
 STRIP
-  fi
+    sed -i "s/@__DELAY_STRIP_DEVTOOLS__/$strip_dev/" "$PROFILE/airootfs/root/delay-devtools-strip.sh"
+    (( strip_dev )) && log "Kernel headers and compilers are taken out of the live image (devtools strip)" || true
+  }
 else
   warn "this mkarchiso has no customize_airootfs.sh step any more: the QML cache is not prebuilt (apps compile their QML at first start)"
 fi
@@ -971,6 +995,17 @@ if (( ${#MEDIUM_PKGS[@]} )); then
       hv=$(LC_ALL=C "${mpac[@]}" -Si "$p" 2>/dev/null | awk -F': ' '/^Version/ && !v {v=$2} END {print v}' || true)
       if [[ -z $kv || $kv != "$hv" ]]; then
         warn "$p $hv does not match ${p%-headers} ${kv:-(not in the image)}: left out"
+        unset 'want[-1]'; MEDIUM_LIST=$(grep -v "^$p\( \|$\)" <<<"$MEDIUM_LIST" || true)$'\n'
+      fi
+    fi
+    # lib32-nvidia-utils must be the build of the image's nvidia-utils: a newer one would pull a newer
+    # nvidia-utils onto the medium, and installing it would leave nvidia-open-dkms of the image behind
+    # (driver/library mismatch). Left out, delay-gpu-setup installs it from the network.
+    if [[ $p == lib32-nvidia-utils ]]; then
+      kv=$(pacman --dbpath "$WORK/medium-db" -Q nvidia-utils 2>/dev/null | awk '{print $2}' || true)
+      hv=$(LC_ALL=C "${mpac[@]}" -Si "$p" 2>/dev/null | awk -F': ' '/^Version/ && !v {v=$2} END {print v}' || true)
+      if [[ -z $kv || $kv != "$hv" ]]; then
+        warn "$p $hv does not match nvidia-utils ${kv:-(not in the image)}: left out"
         unset 'want[-1]'; MEDIUM_LIST=$(grep -v "^$p\( \|$\)" <<<"$MEDIUM_LIST" || true)$'\n'
       fi
     fi

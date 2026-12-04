@@ -16,7 +16,7 @@ Rectangle {
     height: 64
 
     readonly property int cur: ViewManager.currentStepIndex
-    readonly property int summaryIndex: 5   // settings.conf: 4 = users, 5 = summaryq
+    readonly property int summaryIndex: 6   // settings.conf: 4 = users, 5 = notesqml (edition), 6 = summaryq
     readonly property bool shown: ViewManager.backAndNextVisible && cur > 0 && cur <= summaryIndex
     readonly property bool isSummary: cur === summaryIndex
 

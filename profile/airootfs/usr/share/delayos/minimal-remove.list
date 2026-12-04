@@ -1,46 +1,65 @@
-# The editions are gone (docs/install-edition.md): the installer no longer removes anything. This list is
-# what the old "최소" (Minimal) choice removed; delay-edition restore (Store "추천 구성 다시 설치") installs it
-# again on PCs that were installed as Minimal before. Packages that are no longer in the image
-# (google-chrome, docker, NVIDIA, linux-lts) are not listed: they come from the Store or the network.
+# DelayOS Lite: what the installer removes from the copied image (and leaves out of the medium packages) when
+# "Lite" is chosen on the edition page (docs/en/install-edition.md). One ISO, one squashfs: Lite = Full minus
+# this list. delay-edition apply lite runs pacman -Rns on the installed names (offline); delay-edition restore
+# (Store "Install everything (switch to Full)") installs them again from the network.
+# (The file keeps its old name, minimal-remove.list: older "Minimal" installations and packaging refer to it.)
 #
-#   name      was removed by Minimal (installed again by restore)
-#   !name     was protected (kept by Minimal); not read any more
+#   name        removed by Lite
+#   name@ko     removed by Lite only when the system language is NOT Korean (language-specific fonts)
+#   !name       protected: made an explicitly installed package before the removal, so pacman -Rns can never
+#               take it along as an unneeded dependency; a removal whose result would contain it is refused
+#
+# Every removed name must not be a dependency of a kept package (pacman -Rns refuses those; delay-edition then
+# tries the names one by one and keeps what cannot go). Not in the image at all, so nothing to remove:
+# Chrome, LibreOffice, GIMP, WinBoat (gone), Docker.
 
-## ───────── Browser and media ─────────
-vlc
+## ───────── Proton (games): Store "Install Proton (for games)" brings it back ─────────
+proton-delayos
+umu-launcher
+protonup-qt
+# Direct3D 12 libraries for Proton/Steam games (Wine 9+ carries its own vkd3d as PE DLLs)
+vkd3d
+lib32-vkd3d
 
-## ───────── Android (Waydroid) ─────────
+## ───────── Steam (Store) ─────────
+steam
+
+## ───────── Android apps (Waydroid) ─────────
 waydroid
 waydroid-helper
 waydroid-script-git
+python-pyclip
 lxc
 
-## ───────── Linux apps in containers ─────────
+## ───────── Apps from other Linux systems (.deb/.rpm): "Linux app support" is one click when needed ─────────
 distrobox
 podman
 fuse-overlayfs
 
-## ───────── Steam, Proton (optional through the Store) ─────────
-steam
-protonup-qt
-vkd3d
-lib32-vkd3d
-
-## ───────── Large KDE apps (Notepad, Task Manager, Files, Calculator are DelayOS's own) ─────────
-okular
+## ───────── Large KDE extras (Notepad, Task Manager, Files, Calculator, Capture are DelayOS's own) ─────────
 kate
+okular
 kdeconnect
 filelight
-partitionmanager
 kweather
 kclock
-plasma-systemmonitor
 kcharselect
+
+## ───────── Other optional ─────────
+# OBS virtual camera module (no OBS in Lite; DKMS build at every kernel update saved)
+v4l2loopback-dkms
+
+## ───────── Fonts beyond the chosen language ─────────
+# office metric fonts (Calibri/Cambria layout; LibreOffice is a Store app)
+ttf-carlito
+ttf-caladea
+# Korean-only font (Noto Sans CJK, the UI font of every CJK language, stays)
+adobe-source-han-sans-kr-fonts@ko
 
 ## ───────── Protected (must stay) ─────────
 # boot, Secure Boot / MOK, recovery, snapshots
 !linux-delayos
-!linux-lts
+!linux-delayos-headers
 !grub
 !grub-btrfs
 !efibootmgr
@@ -53,6 +72,8 @@ kcharselect
 !snapper
 !snap-pac
 !btrfs-progs
+!base-devel
+!dkms
 # DelayOS itself
 !delayos-mirrorlist
 !delayos-settings-base
@@ -70,36 +91,98 @@ kcharselect
 !python-psutil
 !polkit
 !pacman-contrib
-!archlinux-appstream-data
-# desktop, files, terminal, Settings, calculator, input
+!flatpak
+# desktop, Start menu + search, notifications, Files, Terminal, Settings, Calculator, Capture, lock, sleep, screens
 !plasma-desktop
 !plasma-workspace
 !systemsettings
 !kwin
+!milou
+!kdeplasma-addons
+!kscreen
+!kscreenlocker
+!powerdevil
 !sddm
 !konsole
 !dolphin
-!kcalc
 !kio
+!kio-extras
+!ark
+!gwenview
+!spectacle
+!partitionmanager
+!plasma-systemmonitor
+!kcalc
 !kde-cli-tools
 !xdg-utils
 !xdg-desktop-portal-kde
-!flatpak
+!firefox
+!vlc
+# input methods
 !fcitx5
 !fcitx5-hangul
 !fcitx5-qt
 !fcitx5-gtk
+!fcitx5-configtool
+# network (dnsmasq: NetworkManager hotspot; a dependency of waydroid too), Bluetooth, printing, sound
 !networkmanager
 !plasma-nm
-# drivers and gaming mode
-!nvidia-open-dkms
-!mesa
-!lib32-mesa
+!dnsmasq
+!bluez
+!bluez-utils
+!bluedevil
+!cups
+!print-manager
+!system-config-printer
+!pipewire
+!pipewire-pulse
+!wireplumber
+!plasma-pa
+# fonts of the UI
+!noto-fonts
+!noto-fonts-cjk
+!noto-fonts-emoji
+!inter-font
+!ttf-liberation
+!ttf-dejavu
+# Delay Engine (Wine), game mode, drivers
+!wine-staging
+!wine-mono
+!wine-gecko
+!winetricks
+!gst-plugins-good
+!gst-libav
+!lib32-gnutls
+!lib32-libpulse
+!lib32-sdl3
+!vulkan-icd-loader
+!lib32-vulkan-icd-loader
+!vulkan-tools
 !gamemode
 !lib32-gamemode
 !gamescope
 !mangohud
+!lib32-mangohud
+!nvidia-open-dkms
+!nvidia-utils
+!lib32-nvidia-utils
+!libva-nvidia-driver
+!mesa
+!lib32-mesa
 !scx-scheds
 !scx-tools
 !open-vm-tools
 !qemu-guest-agent
+# dependencies of steam that DelayOS scripts or Wine tools use (cmp: delay-deploy, delay-wine-fonts;
+# zenity: winetricks dialogs; lsusb, xrandr, lsb_release: diagnostics)
+!diffutils
+!zenity
+!usbutils
+!xorg-xrandr
+!lsb-release
+# low-memory session (sway) for PCs with very little RAM
+!sway
+!foot
+!waybar
+!fuzzel
+!swaylock

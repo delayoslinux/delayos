@@ -40,8 +40,9 @@ def status():
     s["enabledName"] = LEVELS.get(s.get("enabled", ""), "")
     s["supported"] = s.get("level") in ("v3", "v4", "znver4", "znver5")
     # the Proton package the enabled repositories offer: DelayOS's own build from [delayos] when it is
-    # published there, Proton-CachyOS with the CachyOS repositories, otherwise none (ProtonUp-Qt)
-    if s.get("baseRepo") and sh(["pacman", "-Si", "proton-delayos"], 10)[0] == 0:
+    # published there, Proton-CachyOS with the CachyOS repositories, otherwise none (ProtonUp-Qt).
+    # proton-delayos is an x86-64-v3 build: never offered on an older CPU ("illegal instruction")
+    if s.get("baseRepo") and s["supported"] and sh(["pacman", "-Si", "proton-delayos"], 10)[0] == 0:
         s["protonPkg"] = "proton-delayos"
     elif s.get("enabled") and s.get("source") == "cachyos":
         s["protonPkg"] = "proton-cachyos-slr"

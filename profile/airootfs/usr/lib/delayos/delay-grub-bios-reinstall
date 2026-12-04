@@ -1,0 +1,20 @@
+#!/bin/bash
+# Re-run grub-install --target=i386-pc on the disk that holds /boot (see 64-delay-grub-bios.hook).
+# Quietly does nothing on UEFI, in the live session, or when that disk's boot sector has no GRUB
+# (another boot loader, or a removable disk the PC was not installed to).
+[ -d /sys/firmware/efi ] && exit 0
+[ -d /run/archiso ] && exit 0
+[ -d /boot/grub/i386-pc ] || exit 0
+src=$(findmnt -nvo SOURCE -T /boot 2>/dev/null)
+[ -b "$src" ] || exit 0
+# the whole disk under /boot, through LUKS/LVM/partitions
+disk=$(lsblk -nso NAME,TYPE "$src" 2>/dev/null | awk '$2=="disk"{print $1; exit}')
+[ -n "$disk" ] && [ -b "/dev/$disk" ] || exit 0
+# only a disk GRUB already boots from: its MBR code carries the string "GRUB"
+head -c 440 "/dev/$disk" 2>/dev/null | grep -aq GRUB || exit 0
+if grub-install --target=i386-pc --recheck "/dev/$disk" >/dev/null 2>&1; then
+    echo "BIOS boot loader updated on /dev/$disk"
+else
+    echo "warning: grub-install (BIOS) on /dev/$disk failed; run: sudo grub-install --target=i386-pc /dev/$disk" >&2
+fi
+exit 0

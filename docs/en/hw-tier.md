@@ -34,6 +34,8 @@ QML properties: `tier`, `ramMb`, `cpus`, `cores`, `gpuKind`, `gpuVendor`, `vulka
 
 To force a tier: `TIER=low` in `/etc/delay/hwtier.conf`, or the kernel option `delay.tier=low`.
 
+Lite edition: a Lite installation starts with the potato look whatever the hardware (no blur, no animations, opaque surfaces, no pre-started app interpreter or pre-built popups, background timers wait for idle) and caps zram at 8 GB instead of 16 GB. `TIER=...` in `/etc/delay/hwtier.conf` overrides it; switching to Full in the Store gives the hardware tier back after a restart ([install-edition.md](install-edition.md)).
+
 ### Criteria (the first match from the top)
 
 | Tier | Condition |
@@ -141,8 +143,8 @@ KWin, Plasma, and apps through KConfig change notifications. The shell's opaque 
 Time taken for a switch: `delay-perfmode set` 0.13 s (Minimal → Normal, 8 GB VM; the chip on the confirmation card changes on the frame after the click).
 
 The mode file has one format (`MODE=<normal|gaming|saver|minimal>`, `#` comments allowed). The user's choice is
-`~/.config/delayos/perfmode`, and the system default is `/etc/delay/mode.conf` (when "Minimal" is chosen in the installer,
-`delay-edition` writes `MODE=minimal`, docs/en/install-edition.md). The user's choice wins; if there is none, the system default
+`~/.config/delayos/perfmode`, and the system default is `/etc/delay/mode.conf` (older "Minimal" installations had
+`MODE=saver` there; the Lite edition writes none: its light look comes from delay-hwtier, docs/en/install-edition.md). The user's choice wins; if there is none, the system default
 is followed: on the first login of such a PC, `delay-perfmode login` fully applies that mode once, and from then on it becomes the user's choice.
 
 ### Idle memory in Minimal mode (measured, 60 seconds after login, PSS of all user processes, 2 runs alternating)

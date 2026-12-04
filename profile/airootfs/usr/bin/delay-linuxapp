@@ -17,11 +17,11 @@ if [[ ${1:-} == run && $# -ge 3 ]]; then
   if (( ! known )) && ! podman container exists "$box" 2>/dev/null; then
     . /usr/lib/delayos/delay-lang.sh
     if [[ $DELAY_KO == 1 ]]; then
-      notify-send -a "Linux 앱" -i dialog-warning "이 앱의 컨테이너가 없습니다" \
-        "DelayOS Store의 '다른 리눅스 앱'에서 앱을 제거한 뒤 다시 설치하세요." 2>/dev/null
+      notify-send -a "Linux 앱" -i dialog-warning "이 앱을 시작하지 못했습니다" \
+        "이 앱이 쓰던 Linux 시스템이 지워졌습니다. DelayOS Store의 '리눅스 앱'에서 앱을 제거한 뒤 다시 설치하세요." 2>/dev/null
     else
-      notify-send -a "Linux apps" -i dialog-warning "This app's container is missing" \
-        "Remove the app in 'Other Linux apps' in DelayOS Store, then install it again." 2>/dev/null
+      notify-send -a "Linux apps" -i dialog-warning "This app could not start" \
+        "The Linux system this app used has been removed. Remove the app in 'Linux apps' in DelayOS Store, then install it again." 2>/dev/null
     fi
     exit 1
   fi

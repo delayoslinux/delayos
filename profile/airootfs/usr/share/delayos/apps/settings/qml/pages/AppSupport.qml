@@ -5,7 +5,9 @@ import DelaySys
 import "../components"
 import "../controls"
 
-// 앱 호환성 (was 앱 지원 before round 17; Windows 프로그램 및 Android): Delay Engine, Android, Mac (preview), Linux containers, anti-cheat.
+// 앱 호환성 (was 앱 지원 before round 17; Windows 프로그램 및 Android): Delay Engine, Android, Mac (preview), apps from other
+// Linux systems (plain words; Distrobox/Podman only in the "고급" row), anti-cheat. Lite edition: Proton for games is one
+// click here (delay-sys-helper proton-install), Linux app support too.
 SPage {
     id: pg
     property var st: ({ windows: {}, android: {}, mac: {}, linux: { boxes: [] } })
@@ -22,6 +24,8 @@ SPage {
         win.call("sb.appsupport.eac", [pg.eacMode], function(r) { if (r && r.items) pg.eac = r })
     }
     function install(id, pkgs) { job = id; jobLine = qsTr("설치를 준비하는 중…"); sys.spawn("as-" + id, ["pkexec", sys.helper(), "install"].concat(pkgs)) }
+    // Proton for games: proton-delayos (umu-launcher on a CPU without x86-64-v3), install medium first, then network
+    function installProton() { job = "win"; jobLine = qsTr("설치를 준비하는 중…"); sys.spawn("as-win", ["pkexec", sys.helper(), "proton-install"]) }
     function refresh() { load() }
     Connections {
         target: sys
@@ -39,14 +43,17 @@ SPage {
     SRow {
         icon: "window-duplicate"; iconColor: "#24A77A"
         title: qsTr("딜레이엔진")
-        subtitle: pg.st.windows.wine ? (qsTr("설치됨 · ") + pg.st.windows.wine + (pg.st.windows.umu ? " · Proton(umu)" : "") + qsTr(". .exe와 .msi 파일을 두 번 클릭하면 실행됩니다."))
+        subtitle: pg.st.windows.wine ? (qsTr("설치됨 · ") + pg.st.windows.wine + (pg.st.windows.proton ? " · Proton" : qsTr(" · Proton 없음 (Wine으로 실행)")) + qsTr(". .exe와 .msi 파일을 두 번 클릭하면 실행됩니다."))
                                      : qsTr("Windows 프로그램(.exe, .msi)을 실행하려면 설치하세요")
         Row { spacing: 8
             SText { visible: pg.job === "win"; text: pg.jobLine; role: "sub"; width: 220; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; horizontalAlignment: Text.AlignRight }
             SButton {
-                visible: !pg.st.windows.wine || !pg.st.windows.umu
-                text: pg.st.windows.wine ? qsTr("Proton 추가") : qsTr("설치"); kind: "accent"; busy: pg.job === "win"; enabled: pg.job === ""
-                onClicked: pg.install("win", pg.st.windows.wine ? ["umu-launcher"] : ["wine", "wine-mono", "wine-gecko", "winetricks", "umu-launcher", "lib32-vulkan-icd-loader"])
+                visible: !pg.st.windows.wine || !pg.st.windows.proton
+                text: pg.st.windows.wine ? qsTr("Proton 설치 (게임용)") : qsTr("설치"); kind: "accent"; busy: pg.job === "win"; enabled: pg.job === ""
+                onClicked: {
+                    if (pg.st.windows.wine) pg.installProton()
+                    else pg.install("win", ["wine-staging", "wine-mono", "wine-gecko", "winetricks", "lib32-vulkan-icd-loader"])
+                }
             }
         }
     }
@@ -63,14 +70,8 @@ SPage {
     SRow {
         // the Delay Engine's own window: Proton (default) or Wine per program (apps/winengine/runtimes.py)
         visible: !!pg.st.windows.wine
-        icon: "view-list-details"; title: qsTr("앱별 실행 방식"); subtitle: qsTr("프로그램마다 Proton 또는 Wine을 고릅니다")
+        icon: "view-list-details"; title: qsTr("앱별 실행 방식"); subtitle: pg.st.windows.proton ? qsTr("프로그램마다 Proton 또는 Wine을 고릅니다") : qsTr("Proton이 없어 모든 프로그램이 Wine으로 실행됩니다")
         chevron: true; onClicked: sys.detach(["delay-winengine", "--settings"])
-    }
-    SRow {
-        visible: !!pg.st.windows.winboatInstalled
-        icon: "computer"; title: qsTr("Windows 가상 머신 (WinBoat)")
-        subtitle: pg.st.windows.winboat ? qsTr("설정됨 · 일반 프로그램은 진짜 Windows에서 실행됩니다") : qsTr("Wine으로 실행되지 않는 프로그램을 위해 Windows를 설정합니다")
-        chevron: true; onClicked: sys.detach(["winboat"])
     }
 
     // ---- Anti-cheat --------------------------------------------------------
@@ -187,10 +188,20 @@ SPage {
         SButton { text: qsTr("Mac에서 쓰던 앱 찾기"); onClicked: sys.detach(["delay-store", "--mac"]) }
     }
     SRow {
-        icon: "g:terminal"; title: qsTr("다른 Linux 배포판의 앱")
-        subtitle: pg.st.linux.distrobox ? (qsTr(".deb, .rpm 파일을 두 번 클릭하면 컨테이너에 설치됩니다") + (pg.st.linux.boxes.length ? " · " + pg.st.linux.boxes.join(", ") : ""))
-                                       : qsTr(".deb, .rpm 앱을 설치하려면 컨테이너 지원이 필요합니다")
-        SButton { visible: !pg.st.linux.distrobox; text: qsTr("설치"); busy: pg.job === "lnx"; enabled: pg.job === ""; onClicked: pg.install("lnx", ["distrobox", "podman"]) }
+        icon: "g:terminal"; title: qsTr("다른 Linux 시스템의 앱")
+        subtitle: pg.st.linux.distrobox ? qsTr("Linux 앱 지원 설치됨 · .deb, .rpm 파일을 두 번 클릭하면 설치할 수 있습니다")
+                                       : qsTr("Debian, Ubuntu, Fedora용 앱(.deb, .rpm)을 쓰려면 'Linux 앱 지원'을 한 번 설치하세요")
+        Row { spacing: 8
+            SText { visible: pg.job === "lnx"; text: pg.jobLine; role: "sub"; width: 220; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; horizontalAlignment: Text.AlignRight }
+            SButton { visible: !pg.st.linux.distrobox; text: qsTr("설치 (한 번 클릭)"); kind: "accent"; busy: pg.job === "lnx"; enabled: pg.job === ""; onClicked: pg.install("lnx", ["distrobox", "podman", "fuse-overlayfs"]) }
+            SButton { visible: !!pg.st.linux.distrobox; text: qsTr("Store에서 찾기"); onClicked: sys.detach(["delay-store", "--linux"]) }
+        }
+    }
+    SRow {
+        // technical details only here (the friend's rule: no container words in the normal UI)
+        visible: !!pg.st.linux.distrobox
+        icon: "dialog-information"; title: qsTr("고급")
+        subtitle: qsTr("Linux 앱 지원은 Distrobox와 Podman으로 동작합니다") + (pg.st.linux.boxes.length ? " · " + pg.st.linux.boxes.join(", ") : "")
     }
 
     Loader {

@@ -142,6 +142,12 @@ linux_entry ()
       fi
       echo "	set gfxpayload=$GRUB_GFXPAYLOAD_LINUX" | sed "s/^/$submenu_indentation/"
   fi
+  # Safe mode on a BIOS PC: with nomodeset the only screen the desktop gets is the firmware framebuffer
+  # (simpledrm), and BIOS GRUB starts the kernel in VGA text mode unless it is given a VESA mode: a text
+  # console instead of the light desktop. UEFI always hands over the GOP framebuffer.
+  if [ "x$type" = xsafe ]; then
+      echo '	if [ "x$grub_platform" = xpc ]; then set gfxpayload=1024x768x32,1024x768,auto; fi' | sed "s/^/$submenu_indentation/"
+  fi
 
   echo "	insmod gzio" | sed "s/^/$submenu_indentation/"
 

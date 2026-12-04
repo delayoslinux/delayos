@@ -1,22 +1,92 @@
-# Install editions: gone
+# One download, two editions
 
-The installer used to have a "Software" page ("How much of DelayOS should be installed?", Korean: "DelayOS를 얼마나 설치할까요?") with two choices, Recommended (Full) and Minimal. **That page and the editions are gone.** Every installation is the same.
+There is **one ISO**. The installer has a page "Choose your edition" (Korean: "에디션 선택") with two cards, **Full** and **Lite**. The page is the same on BIOS and UEFI. **Full is the default**: if you just press Next, you get Full.
 
-## Why
+| | Full (default) | Lite |
+|---|---|---|
+| For | most PCs: everything ready, offline | older or small PCs, small disks, people who want only the basics |
+| Installed size | about X GB <!-- size: measure --> | about X GB <!-- size: measure --> |
+| Idle RAM | idle RAM: TODO <!-- size: measure --> | idle RAM: TODO <!-- size: measure --> |
+| Windows apps | yes (Wine) | yes (Wine) |
+| Windows games | yes (Proton) | add Proton in one click from the Store |
+| Steam | yes | from the Store |
+| Android apps | yes | from the Store ("Install everything (switch to Full)") |
+| Apps from other Linux systems (.deb/.rpm) | yes | one click when you open one |
+| Look | the hardware tier's look | the "potato" look (light) |
 
-To make the ISO smaller (about 3.5 GB: 3,482,845,184 bytes for 2026.12.04), the big apps left the image and the install medium: LibreOffice, GIMP, Lutris, Bottles, Docker and the rest install from the Store in one click. There is no web browser in the image either: the welcome wizard offers Chrome, Firefox, Edge, Brave, Opera or Vivaldi, and the Store has them. What the medium still carries next to the live image (`profile/packages-medium.x86_64`) is Wine and Delay Engine's Proton (`proton-delayos`) plus small hardware and file helpers (printers and scanners, fingerprint readers, screen rotation, Windows file sharing, AppImage, metric-compatible fonts). Full and Minimal no longer differed in a way worth a page.
+A Lite installation can become Full later, from the Store (see below).
 
-## What every installation gets
+## Full
 
-- The whole live image, and every package of the medium except the `ondemand` ones (input methods of other languages, installed by `delay-setlang` when that language is chosen): `delay-postinstall` runs `delay-medium install`. What cannot be installed from the medium is queued for `delay-medium-apps.service` (first start with a network).
-- From the network, when there is one (`/usr/lib/delayos/delay-online-setup`):
-  - the kernel headers and compilers (`linux-delayos-headers`, gcc, clang, ...). The image carries its DKMS modules already built and leaves these out; they are needed again for the next kernel update. Offline, `delay-online-setup.service` installs them at the first start with a network, and the update of Settings (`delay-sys-helper upgrade`) adds them to the transaction when they are missing.
-  - the fallback kernel `linux-lts` (+ `linux-lts-headers` when a DKMS package is installed), at install time only ("LTS fallback kernel skipped (offline)" in the log otherwise).
-  - the NVIDIA driver (`nvidia-open-dkms`, `nvidia-utils`, `lib32-nvidia-utils`) on a PC with an NVIDIA GPU of the Turing generation (GTX 16xx / RTX 20xx) or newer (`delay-gpu-setup`). Offline, the same service installs it at the first start with a network and shows a notification before and after. Older NVIDIA GPUs stay on nouveau. `nvidia-settings` and `nvidia-prime` come from the Store.
-- The power mode is not changed by the installer (the old Minimal choice set "saver"; Settings has the power modes).
+Everything:
 
-## PCs installed as Minimal before
+- Windows apps and games through the Delay Engine (Wine + Proton), and Steam.
+- Android apps (Waydroid).
+- Apps from other Linux systems: double-click a `.deb` or `.rpm` file.
+- The NVIDIA driver on a PC with an NVIDIA GPU (Turing / GTX 16xx / RTX 20xx or newer; removed offline on every other PC).
+- Firefox as the default browser. Chrome is not preinstalled: it is one click in the Store (so are Edge, Brave, Opera and Vivaldi).
+- The Store, and all the KDE extras (text editor Kate, document viewer Okular, KDE Connect, disk usage, weather, clock, character map).
 
-`delay-edition` is kept only for them: `delay-edition status` prints `minimal`, and the Store's "추천 구성 다시 설치" (`delay-sys-helper edition-full` -> `delay-edition restore`) installs what Minimal removed (`/var/lib/delay/edition-removed`, `usr/share/delayos/minimal-remove.list`) and the medium packages, and drops `MODE=saver` from `/etc/delay/mode.conf`. `delay-edition apply` does nothing any more.
+## Lite
 
-Callers that still pass `DELAYOS_SOFTWARE=minimal` (`delay-autoinstall`, `delay-deploy`) are ignored by `delay-postinstall`.
+The desktop and what you need every day:
+
+- The core DelayOS apps: Files, Settings, Store, Task Manager, Notepad, Calculator, Terminal, Capture.
+- Firefox (default browser) and VLC (video playback).
+- Drivers, including the NVIDIA driver when the PC has an NVIDIA GPU.
+- Input methods.
+- The Delay Engine on Wine (wine-staging, wine-mono, wine-gecko): Windows apps work; add Proton for games from the Store.
+- Game mode, all DelayOS settings, the Start menu with All apps.
+
+Never removed in Lite: search, notifications, the Store and updates, Bluetooth, printing, network, sound, screen lock, sleep, multiple monitors, the Delay Engine, input methods, game mode.
+
+### What Lite removes
+
+Lite copies the same system as Full and then removes these packages, offline, with `pacman -Rns` (so their unused dependencies go too):
+
+| Removed | Why |
+|---|---|
+| `proton-delayos`, `umu-launcher`, `protonup-qt` | Proton is for games; Wine is enough for Windows apps. One click brings Proton back. |
+| `steam` | Games; one click in the Store. |
+| `vkd3d`, `lib32-vkd3d` | Direct3D 12 for Wine, needed mainly by games. |
+| `waydroid` (+ its helper and script, `python-pyclip`, `lxc`) | Android apps need a whole Android system in the background. |
+| `distrobox`, `podman`, `fuse-overlayfs` | "Linux app support" for .deb/.rpm files; installed in one click when you open one. |
+| `kate`, `okular`, `kdeconnect`, `filelight`, `kweather`, `kclock`, `kcharselect` | KDE extras; Notepad and Firefox (PDF) cover the basics. All in the Store. |
+| `v4l2loopback-dkms` | Virtual camera (screen as webcam); also saves a DKMS build at every kernel update. |
+| `ttf-carlito`, `ttf-caladea` | Office metric fonts, only needed for office documents. |
+| `adobe-source-han-sans-kr-fonts` (only when the language is not Korean) | A second Korean font. Noto CJK stays: it is the UI font. |
+
+### Light defaults
+
+Lite also starts light:
+
+- The "potato" look of the hardware tier: no blur, no animations, opaque surfaces, no pre-started app interpreter and no pre-built popups, and background timers wait until the PC is idle.
+- A smaller zram cap: 8 GB instead of 16 GB.
+
+To use another look anyway, set `TIER=...` in `/etc/delay/hwtier.conf` (see [hw-tier.md](hw-tier.md)).
+
+## Proton in Lite
+
+In Lite the Delay Engine runs Windows programs with Wine, without errors. For games, install Proton in one click:
+
+- in the Store (the games page and the Steam pages; game and Steam entries say "Proton recommended" in Lite), or
+- in Settings > App compatibility: "Install Proton (for games)".
+
+This installs `proton-delayos`; on a CPU without x86-64-v3 it installs `umu-launcher`, which downloads GE-Proton the first time it is used. After that, Proton is the default again, as in Full.
+
+## Switching from Lite to Full
+
+The Store home shows "Install everything (switch to Full)" in Lite. One click (internet needed) installs what Lite removed and the packages of the install medium. After a restart the light defaults go back to what the hardware tier chooses.
+
+## .deb and .rpm files
+
+- Full: double-click the file -> "Install this Linux app?" and a progress bar.
+- Lite: double-click the file -> "This needs 'Linux app support' — Install (one click)", then the app installs.
+
+Technical note: "Linux app support" is Distrobox with Podman (and fuse-overlayfs); the app runs in a container of the Linux system it was made for.
+
+## PCs installed as "Minimal" before
+
+Older installers offered Full and Minimal. A PC installed as Minimal counts as Lite: the Store shows the same "Install everything (switch to Full)" button. The Store button runs `delay-sys-helper edition-full`.
+
+Not to be confused with the low-memory session: a separate sway login session for PCs with very little memory (its login entry was once called "DelayOS Lite"). It has nothing to do with the Lite edition.

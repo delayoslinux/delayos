@@ -1,11 +1,15 @@
 import QtQuick
+import QtQuick.Layouts
 import QtQuick.Controls.Basic as C
 import DelayUI
 import DelaySys
 
-// Store page "다른 리눅스 앱": apps of Debian, Ubuntu and Fedora (Distrobox + Podman, linuxapps.py / delay-linuxapp).
+// Store page "리눅스 앱": apps of Debian, Ubuntu and Fedora (Distrobox + Podman, linuxapps.py / delay-linuxapp).
 // The container is made at the first install of a distribution, every app gets a Start-menu entry, the container
 // runs only while one of its apps is open, and it is removed together with its last app.
+// Plain words on the page ("Linux 앱 지원", "다른 Linux 시스템의 앱"): container, image, Distrobox and Podman are
+// named only under 고급 at the bottom. Without Distrobox + Podman (Lite) one button installs them
+// (installer job "__linuxsupport__").
 Flickable {
     id: page
     property var st: null                // linuxapps.status()
@@ -66,6 +70,21 @@ Flickable {
             page.load()
         }
     }
+    // Linux app support installed from this page (or from the .deb / .rpm dialog): the page can be used now
+    readonly property var supJob: store.jobs["__linuxsupport__"]
+    function installSupport() {
+        if (store.jobs["__linuxsupport__"] !== undefined) return
+        store.setJob("__linuxsupport__", { frac: 0, text: qsTr("대기 중") })
+        installer.install("__linuxsupport__", "repo", "distrobox podman fuse-overlayfs")
+    }
+    Connections {
+        target: installer
+        function onFinished(key, ok, msg) {
+            if (key !== "__linuxsupport__") return
+            page.load()
+            if (ok) toast.show(qsTr("Linux 앱 지원을 설치했습니다"), "g:check")
+        }
+    }
     Timer {
         id: searchTimer; interval: 450
         onTriggered: {
@@ -90,10 +109,11 @@ Flickable {
             SText { anchors.centerIn: parent; text: row.a.name.charAt(0).toUpperCase(); font.pixelSize: 16; font.weight: Font.DemiBold; color: Theme.accent } }
         Column { x: 62; y: 13; width: parent.width - 62 - 220
             SText { width: parent.width; text: row.a.name; font.weight: Font.DemiBold }
-            SText { width: parent.width; role: "sub"; font.pixelSize: 12; text: row.inst ? qsTr("설치됨 · %1 컨테이너").arg(page.ds.label) : row.a.summary } }
+            SText { width: parent.width; role: "sub"; font.pixelSize: 12; text: row.inst ? qsTr("설치됨 · %1용 앱").arg(page.ds.label) : row.a.summary } }
         Item {
             anchors.right: parent.right; anchors.rightMargin: 16; y: 16; width: 200; height: 32
             SButton { visible: !row.job && !row.inst; anchors.right: parent.right; width: 110; height: 32; radius: 8; kind: "accent"; icon: "download"; text: qsTr("설치")
+                enabled: !page.st || page.st.tools
                 onClicked: page.run("install", row.a.pkg) }
             Loader {
                 active: !!row.job; visible: !!row.job
@@ -127,7 +147,27 @@ Flickable {
                 x: 16; y: 14; width: parent.width - 32; spacing: 6
                 SText { width: parent.width; text: qsTr("Debian, Ubuntu, Fedora의 앱을 그대로"); font.pixelSize: 14; font.weight: Font.DemiBold }
                 SText { width: parent.width; role: "sub"; font.pixelSize: 12; wrapMode: Text.Wrap; elide: Text.ElideNone; lineHeight: 1.25
-                    text: qsTr("배포판마다 컨테이너가 하나씩 만들어지고, 설치한 앱은 시작 메뉴에 나타납니다. 컨테이너는 앱을 실행하는 동안만 켜지고 마지막 앱을 닫으면 꺼져서 평소에는 메모리를 쓰지 않습니다. 앱을 모두 제거하면 컨테이너도 함께 지워집니다. 처음 설치할 때는 이미지를 내려받느라 1~2분 걸립니다.") }
+                    text: qsTr("다른 Linux 시스템의 앱을 설치하면 시작 메뉴에 나타나고 다른 앱처럼 열 수 있습니다. 앱을 쓰는 동안에만 켜지고 마지막 앱을 닫으면 꺼져서 평소에는 메모리를 쓰지 않습니다. 시스템마다 처음 설치할 때는 필요한 파일을 내려받느라 1~2분 걸리고, 그 시스템의 앱을 모두 제거하면 쓰던 공간도 돌아옵니다.") }
+            }
+        }
+        // Lite: Linux app support (Distrobox + Podman) is not installed: one click installs it
+        Rectangle {
+            visible: !!page.st && !page.st.tools
+            width: parent.width; height: supCol.implicitHeight + 28; radius: 10
+            color: Theme.card; border.width: 1; border.color: Theme.accentBorder
+            Column {
+                id: supCol
+                x: 16; y: 14; width: parent.width - 32; spacing: 8
+                SText { width: parent.width; wrapMode: Text.Wrap; elide: Text.ElideNone; font.pixelSize: 14; font.weight: Font.DemiBold
+                    text: page.supJob ? qsTr("Linux 앱 지원을 설치하는 중입니다") : qsTr("'Linux 앱 지원'이 설치되어 있지 않습니다") }
+                SText { visible: !page.supJob; width: parent.width; role: "sub"; font.pixelSize: 12; wrapMode: Text.Wrap; elide: Text.ElideNone
+                    text: qsTr("이 화면의 앱과 .deb, .rpm 파일을 쓰려면 한 번 설치해야 합니다. 인터넷 연결이 필요합니다.") }
+                SButton { visible: !page.supJob; implicitHeight: 34; radius: 17; kind: "accent"; icon: "download"; text: qsTr("설치 (한 번 클릭)")
+                    onClicked: page.installSupport() }
+                SText { visible: !!page.supJob; width: parent.width; role: "sub"; font.pixelSize: 12; elide: Text.ElideRight
+                    text: page.supJob && page.supJob.frac > 0 ? qsTr("설치 중 %1%").arg(Math.round(page.supJob.frac * 100)) : qsTr("준비하는 중…") }
+                SProgress { visible: !!page.supJob; width: parent.width; thickness: 3; value: page.supJob ? Math.max(0, page.supJob.frac) : 0
+                    indeterminate: !page.supJob || page.supJob.frac <= 0 }
             }
         }
 
@@ -136,8 +176,6 @@ Flickable {
             width: parent.width; current: page.distro; onPicked: (id) => page.pick(id)
             model: page.st ? page.st.distros.map(function(d) { return { id: d.id, label: d.label, count: d.apps.length } }) : []
         }
-        SText { visible: !!page.st && !page.st.tools; width: parent.width; wrapMode: Text.Wrap; elide: Text.ElideNone; color: Theme.accent
-            text: qsTr("Distrobox와 Podman이 설치되어 있지 않아 이 기능을 쓸 수 없습니다.") }
 
         SField { id: filterField; width: parent.width; implicitHeight: 34; radius: 8
             placeholder: page.ds ? qsTr("%1 패키지 이름으로 찾기 (예: gimp, inkscape, geany)").arg(page.ds.label) : qsTr("패키지 이름으로 찾기")
@@ -170,7 +208,7 @@ Flickable {
         SText { visible: page.q !== "" && !page.searching && page.found.length === 0; width: parent.width; role: "sub"; font.pixelSize: 12; wrapMode: Text.Wrap; elide: Text.ElideNone
             text: qsTr("목록에서 찾지 못했습니다. 패키지 이름을 알면 위의 '직접 설치'로 설치할 수 있습니다. 인터넷에 연결되어 있지 않으면 추천 앱만 검색됩니다.") }
 
-        // disk usage
+        // disk usage, in plain words (the parts are under 고급)
         SText { visible: !!page.usage && page.usage.distros.length > 0; text: qsTr("디스크 사용량"); font.pixelSize: 17; font.weight: Font.DemiBold; topPadding: 8 }
         Rectangle {
             visible: !!page.usage && page.usage.distros.length > 0
@@ -183,12 +221,32 @@ Flickable {
                     Item { width: diskCol.width; height: 22
                         SText { text: modelData.label; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
                         SText { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; role: "sub"; font.pixelSize: 12
-                            text: qsTr("이미지 %1 + 앱 %2 = %3").arg(page.fmt(modelData.image)).arg(page.fmt(modelData.container)).arg(page.fmt(modelData.total)) }
+                            text: page.fmt(modelData.total) }
                     }
                 }
                 SText { width: parent.width; role: "sub"; font.pixelSize: 12; wrapMode: Text.Wrap; elide: Text.ElideNone
-                    text: qsTr("합계 %1. 앱을 모두 제거하면 그 배포판의 컨테이너와 이미지가 함께 삭제되어 이 공간이 돌아옵니다.").arg(page.fmt(page.usage ? page.usage.total : 0)) }
+                    text: qsTr("합계 %1. 한 시스템의 앱을 모두 제거하면 그 시스템이 쓰던 공간이 돌아옵니다.").arg(page.fmt(page.usage ? page.usage.total : 0)) }
             }
+        }
+
+        // 고급: the technical side (Distrobox, Podman, containers, images), for people who want it
+        SExpander {
+            width: parent.width
+            expanded: false
+            icon: "configure"
+            title: qsTr("고급")
+            subtitle: qsTr("기술 정보와 문제 해결")
+            SText { Layout.fillWidth: true; role: "sub"; font.pixelSize: 12; wrapMode: Text.Wrap; elide: Text.ElideNone; lineHeight: 1.25
+                text: qsTr("Linux 앱 지원은 Distrobox와 Podman으로 동작합니다. 시스템마다 컨테이너가 하나씩 만들어지고(이름: delay-debian, delay-ubuntu, delay-fedora), 앱을 실행하는 동안만 켜집니다. 그 시스템의 앱을 모두 제거하면 컨테이너와 이미지도 함께 지워집니다.") }
+            Repeater {
+                model: page.usage ? page.usage.distros : []
+                SText { Layout.fillWidth: true; role: "sub"; font.pixelSize: 12
+                    text: modelData.label + ": " + qsTr("이미지 %1 + 앱 %2 = %3").arg(page.fmt(modelData.image)).arg(page.fmt(modelData.container)).arg(page.fmt(modelData.total)) }
+            }
+            SText { Layout.fillWidth: true; role: "sub"; font.pixelSize: 12; wrapMode: Text.Wrap; elide: Text.ElideNone; lineHeight: 1.25
+                text: qsTr("'저장 공간이 손상되었습니다'라고 나오면 터미널에서 'podman system reset'으로 Podman 저장소를 초기화한 뒤 앱을 다시 설치하세요. 직접 만든 컨테이너도 함께 지워집니다.") }
+            SText { Layout.fillWidth: true; role: "sub"; font.pixelSize: 12; wrapMode: Text.Wrap; elide: Text.ElideNone
+                text: qsTr("설치 기록: %1").arg("~/.cache/delayos/linuxapps.log") }
         }
     }
 }

@@ -84,6 +84,7 @@ Item {
                 Legend { label: qsTr("지원 안 됨"); text: qsTr("안티치트가 Linux를 막는 게임"); tone: "#8E8E95" }
                 Legend { label: qsTr("확인 필요"); text: qsTr("직접 확인하지 못했거나 자주 바뀜"); tone: "#E0A030" }
             }
+            ProtonCard { width: parent.width }
             TabStrip { width: parent.width; model: page.d ? page.d.categories : []; current: page.cat; onPicked: (id) => page.cat = id }
             Item {
                 width: parent.width; height: 32
@@ -204,6 +205,8 @@ Item {
                         }
                     }
                     SText { width: parent.width; visible: text !== ""; text: panel.g.note || ""; font.pixelSize: 13; wrapMode: Text.Wrap; elide: Text.ElideNone; lineHeight: 1.3 }
+                    // Lite without Proton: a Steam game (most are Windows games) wants it
+                    ProtonCard { width: parent.width; compact: true; show: panel.g.howType === "steam" }
                     // only a Windows installer: try it in the Delay Engine
                     Rectangle {
                         visible: panel.a.kind === "manual"

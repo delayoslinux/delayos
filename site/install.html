@@ -59,7 +59,7 @@
 
       <li>
         <h3 id="step-1">Download DelayOS</h3>
-        <p>Go to the <a href="index.html#download">download section</a> and click <b>Download ISO</b>. You get one large file named like <code>delayos-2026.12.04-x86_64.iso</code> (about 5 GB). An <b>ISO</b> is simply a disk image: everything DelayOS needs, packed in one file.</p>
+        <p>Go to the <a href="index.html#download">download section</a> and click <b>Download ISO</b>. You get one large file named like <code>delayos-2026.12.04-x86_64.iso</code> (about 4.3 GB<!-- size: measure -->). An <b>ISO</b> is simply a disk image: everything DelayOS needs, packed in one file.</p>
         <p class="muted">Optional: check that the download is not damaged. Open PowerShell in your Downloads folder (in File Explorer: <b>File › Open Windows PowerShell</b>, or right-click the folder background › <b>Open in Terminal</b>) and run:</p>
         <pre class="code"><code>Get-FileHash .\DelayOS-*.iso</code></pre>
         <p class="muted">The long number it prints should match the SHA-256 shown in the download section.</p>
@@ -122,7 +122,13 @@
         <h3 id="step-6">Answer a few questions and wait</h3>
         <p>The installer asks only a few things:</p>
         <ul>
-          <li><b>Welcome:</b> language. If it asks between a full and a minimal install, choose the full one unless your PC is very small.</li>
+          <li><b>Welcome:</b> language.</li>
+          <li><b>Choose your edition</b> (one download, two editions):
+            <ul>
+              <li><b>Full</b> (default, pick this if unsure): everything. Windows apps and games, Steam, Android apps, apps from other Linux systems (.deb/.rpm), the NVIDIA driver on NVIDIA PCs, Firefox and the Store. About X GB on disk<!-- size: measure -->.</li>
+              <li><b>Lite</b>: for older or small PCs. The desktop, the DelayOS apps, Firefox, drivers and Windows apps, with a lighter look. Proton for games is one click in the Store, and the Store can switch you to Full later. About X GB on disk<!-- size: measure -->.</li>
+            </ul>
+          </li>
           <li><b>Where to install:</b>
             <ul>
               <li><b>Install alongside</b> (next to Windows): keeps Windows and your files. Drag the slider to give DelayOS space (20 GB at least; more if you want to install games).</li>

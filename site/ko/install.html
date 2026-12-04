@@ -59,7 +59,7 @@
 
       <li>
         <h3 id="step-1">DelayOS 받기</h3>
-        <p><a href="index.html#download">다운로드</a>에서 <b>ISO 다운로드</b>를 누릅니다. <code>delayos-2026.12.04-x86_64.iso</code> 같은 이름의 큰 파일(약 5 GB) 하나를 받게 됩니다. <b>ISO</b>는 DelayOS에 필요한 모든 것을 파일 하나에 담은 디스크 이미지입니다.</p>
+        <p><a href="index.html#download">다운로드</a>에서 <b>ISO 다운로드</b>를 누릅니다. <code>delayos-2026.12.04-x86_64.iso</code> 같은 이름의 큰 파일(약 4.3 GB<!-- size: measure -->) 하나를 받게 됩니다. <b>ISO</b>는 DelayOS에 필요한 모든 것을 파일 하나에 담은 디스크 이미지입니다.</p>
         <p class="muted">선택: 받은 파일이 손상되지 않았는지 확인할 수 있습니다. 다운로드 폴더에서 PowerShell을 열고(파일 탐색기에서 폴더 빈 곳을 오른쪽 클릭 › <b>터미널에서 열기</b>) 다음을 실행합니다.</p>
         <pre class="code"><code>Get-FileHash .\DelayOS-*.iso</code></pre>
         <p class="muted">나온 긴 숫자가 다운로드 칸에 적힌 SHA-256과 같으면 됩니다.</p>
@@ -122,7 +122,13 @@
         <h3 id="step-6">몇 가지 질문에 답하고 기다리기</h3>
         <p>설치 프로그램이 묻는 것은 몇 가지뿐입니다.</p>
         <ul>
-          <li><b>환영:</b> 언어. 전체 설치와 최소 설치 중에 물으면, PC 사양이 아주 낮지 않다면 전체 설치를 고르세요.</li>
+          <li><b>환영:</b> 언어.</li>
+          <li><b>에디션 선택</b>(하나의 다운로드, 두 가지 에디션):
+            <ul>
+              <li><b>전체</b>(기본, 잘 모르겠으면 이것): 모든 것이 들어 있습니다. Windows 앱과 게임, Steam, Android 앱, 다른 리눅스용 앱(.deb/.rpm), NVIDIA PC에는 NVIDIA 드라이버, Firefox, Store. 디스크 약 X GB<!-- size: measure -->.</li>
+              <li><b>라이트</b>: 오래되었거나 작은 PC용. 바탕 화면, DelayOS 앱, Firefox, 드라이버, Windows 앱이 들어 있고 화면 효과가 가볍습니다. 게임용 Proton은 Store에서 한 번에 설치하고, 나중에 Store에서 전체로 바꿀 수 있습니다. 디스크 약 X GB<!-- size: measure -->.</li>
+            </ul>
+          </li>
           <li><b>설치할 위치:</b>
             <ul>
               <li><b>함께 설치</b>(Windows 옆에): Windows와 파일을 그대로 둡니다. 슬라이더로 DelayOS에 줄 공간을 정합니다(최소 20 GB, 게임을 설치하려면 더 많이).</li>

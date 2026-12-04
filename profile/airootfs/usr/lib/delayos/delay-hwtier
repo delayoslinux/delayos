@@ -51,7 +51,8 @@ for d in "$S"/bus/pci/devices/*; do
   esac
   case $kind in dgpu) r=3 ;; igpu) r=2 ;; *) r=1 ;; esac
   (( r > best )) || continue
-  best=$r; GPU_KIND=$kind GPU_VENDOR=$v GPU_DRIVER=$drv
+  best=$r; GPU_KIND=$kind GPU_VENDOR=$v GPU_DRIVER=$drv GPU_DEV=0
+  [[ -r $d/device ]] && GPU_DEV=$(<"$d/device")
 done
 RENDER=hardware
 [[ -r $OUT/render ]] && RENDER=$(<"$OUT/render")
@@ -60,6 +61,16 @@ case $GPU_DRIVER in
   amdgpu|i915|xe|nvidia|nouveau) VULKAN=1 ;;
   *) VULKAN=0 ;;
 esac
+# i915 also drives Intel graphics older than Gen 7 (Ivy Bridge), which no Vulkan driver supports (HASVK
+# starts at Gen 7): Sandy Bridge HD 2000/3000 (0x01xx below 0x0150), Ironlake (0x0042/0x0046), GMA
+# X3000-X4500 and GMA 900-3150 (0x2xxx but Cherry View 0x22b0-0x22b3, 0xa0xx Pineview, 0x35xx i830-i855)
+if [[ $GPU_DRIVER == i915 && ${GPU_DEV:-0} == 0x* ]]; then
+  gd=$(( GPU_DEV ))
+  if (( gd < 0x0150 || (gd >= 0x2000 && gd < 0x3000 && !(gd >= 0x22b0 && gd <= 0x22b3)) \
+        || (gd >= 0xa000 && gd < 0xa100) || (gd >= 0x3500 && gd < 0x3600) )); then
+    VULKAN=0
+  fi
+fi
 [[ $RENDER == software ]] && VULKAN=0
 
 # disk of the root file system: nvme | ssd | hdd
@@ -95,6 +106,16 @@ elif (( RAM_MB <= 16896 )) || [[ $GPU_KIND != dgpu ]]; then
   TIER=mid
 fi
 REASON=${REASON%, }    # no subshells: this runs in front of the login screen
+# Lite edition (docs/en/install-edition.md; /var/lib/delay/edition, older installations: minimal): the light
+# defaults are the potato tier's (no blur, no animations, opaque surfaces, no pre-started interpreter or
+# pre-built popups, background timers wait for an idle PC) on any hardware, plus a smaller zram cap below.
+# TIER=... in /etc/delay/hwtier.conf or delay.tier= still wins (the override below).
+EDITION=full
+[[ -r /var/lib/delay/edition ]] && read -r EDITION < /var/lib/delay/edition
+case $EDITION in lite|minimal) EDITION=lite ;; *) EDITION=full ;; esac
+if [[ $EDITION == lite && $TIER != potato ]]; then
+  REASON="Lite edition${REASON:+ ($REASON)}"; TIER=potato
+fi
 want=""
 # TIER=low, TIER="low" or TIER=low with trailing blanks or CR (an editor on Windows) all count
 if [[ -r /etc/delay/hwtier.conf ]]; then
@@ -162,10 +183,14 @@ fi
 # zram: the default (1x RAM, 1.5x under 3 GB, 2x under 1.5 GB, zstd) suits every tier; potato with a
 # slow CPU (2 cores or fewer) uses lz4: about 3x faster to compress, which is what a 2-core PC waits on
 # while it swaps, for ~20 % less room.
-if [[ $TIER == potato ]] && (( CPUS <= 2 )); then
+# Lite: at most 8 GB of zram instead of 16 GB (the slot table is allocated for the whole size: ~35 MB less
+# vmalloc on PCs with 16 GB of RAM or more); PCs below 8 GB keep the same size.
+ZR=""
+if [[ $TIER == potato ]] && (( CPUS <= 2 )); then ZR+=$'\ncompression-algorithm = lz4'; fi
+[[ $EDITION == lite ]] && ZR+=$'\nzram-size = min(ram * (1 + 0.5 * (ram < 3072) + 0.5 * (ram < 1536)), 8192)'
+if [[ -n $ZR ]]; then
   put_file /etc/systemd/zram-generator.conf.d/90-delay-tier.conf "$HEAD
-[zram0]
-compression-algorithm = lz4"
+[zram0]$ZR"
 else
   put_file /etc/systemd/zram-generator.conf.d/90-delay-tier.conf ""
 fi

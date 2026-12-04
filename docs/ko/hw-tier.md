@@ -34,6 +34,8 @@ QML 쪽 속성: `tier`, `ramMb`, `cpus`, `cores`, `gpuKind`, `gpuVendor`, `vulka
 
 강제로 정하기: `/etc/delay/hwtier.conf`에 `TIER=low`, 또는 커널 옵션 `delay.tier=low`.
 
+라이트 에디션: 라이트로 설치하면 하드웨어와 관계없이 "감자" 모습으로 시작하고(블러 없음, 애니메이션 없음, 불투명한 표면, 앱 인터프리터와 팝업을 미리 띄워 두지 않음, 백그라운드 타이머는 한가할 때까지 기다림) zram 상한을 16 GB 대신 8 GB로 둡니다. `/etc/delay/hwtier.conf`의 `TIER=...`가 이것보다 우선하고, Store에서 전체로 바꾸면 다시 시작한 뒤 하드웨어 등급으로 돌아갑니다([install-edition.md](install-edition.md)).
+
 ### 기준 (위에서부터 처음 맞는 것)
 
 | 등급 | 조건 |
@@ -141,8 +143,8 @@ KWin·Plasma·앱이 바로 따릅니다. 셸의 불투명 유리는 `Theme.perf
 전환에 걸리는 시간: `delay-perfmode set` 0.13 s(최소 → 일반, 8 GB VM; 확인 카드의 칩은 누른 다음 프레임에 바뀜).
 
 모드 파일은 한 형식(`MODE=<normal|gaming|saver|minimal>`, `#` 주석 가능)입니다. 사용자의 선택은
-`~/.config/delayos/perfmode`, 시스템 기본값은 `/etc/delay/mode.conf`(설치 프로그램에서 "최소" 설치를 고르면
-`delay-edition`이 `MODE=minimal`을 씀, docs/ko/install-edition.md). 사용자의 선택이 이기고, 없으면 시스템 기본값을
+`~/.config/delayos/perfmode`, 시스템 기본값은 `/etc/delay/mode.conf`(예전 "최소" 설치는
+여기에 `MODE=saver`를 썼고, Lite 에디션은 쓰지 않음: 가벼운 모습은 delay-hwtier가 정함, docs/ko/install-edition.md). 사용자의 선택이 이기고, 없으면 시스템 기본값을
 따릅니다: 그런 PC의 첫 로그인에서 `delay-perfmode login`이 그 모드를 한 번 완전히 적용하고, 그때부터 사용자의 선택이 됩니다.
 
 ### 최소 모드의 대기 메모리 (측정, 로그인 60초 뒤, 사용자 프로세스 전체 PSS, 2회씩 번갈아)

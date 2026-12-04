@@ -106,6 +106,8 @@ Flickable {
                 }
             }
         }
+        // Lite without Proton: Steam (and Lutris, Heroic) runs Windows games with it
+        ProtonCard { width: parent.width; show: !!page.a && win.protonApps.indexOf(page.a.id) >= 0 }
         // screenshots
         ListView {
             id: shots

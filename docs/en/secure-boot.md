@@ -142,7 +142,7 @@ If there is a larger file, Rufus switches to an NTFS partition + the `UEFI:NTFS`
 So we keep every file in the ISO under 4GiB.
 
 - **What was taken out of the live image (`arch/x86_64/airootfs.sfs`) is carried separately in the USB's `/delayos` folder.**
-  - `/delayos/pkgs/`: packages that go into the installed system but are not needed in the live session (Wine, Lutris, Bottles, LibreOffice, GIMP, WinBoat, extra Noto fonts) and
+  - `/delayos/pkgs/`: packages that go into the installed system but are not needed in the live session (for example Wine, the Delay Engine's Proton, printer, scanner and other hardware helpers, metric-compatible fonts) and
     their dependencies. It is in the form of a small pacman repository (`*.pkg.tar.zst`, `delayos-medium.db`, `install.list`), and the list is `profile/packages-medium.x86_64`.
     The installer installs from here right after copying the image (`delay-postinstall` → `/usr/lib/delayos/delay-medium install`). **No internet is needed**, and the versions are those from the same point in time as the image.
     If you choose "Minimal install" in the installer, packages marked `optional` are skipped. Packages that could not be installed because the USB could not be read are downloaded and installed

@@ -271,8 +271,9 @@ prefork_on() { rm -f "$RUNF"; }
 # ---------------------------------------------------------------- mode state
 # Mode files share one format, `MODE=<performance|balanced|saver>` (comments allowed):
 #   ~/.config/delayos/perfmode   the user's choice (this script)
-#   /etc/delay/mode.conf          the system default; the installer's Minimal choice writes MODE=saver
-#                                 (/usr/lib/delayos/delay-edition write_mode, docs/ko/install-edition.md)
+#   /etc/delay/mode.conf          the system default (none by default). Older "Minimal" installations wrote
+#                                 MODE=saver; Lite does not (its light look comes from delay-hwtier), and
+#                                 delay-edition restore (switch to Full) drops an old one (docs/en/install-edition.md)
 # The user's choice wins; without one the system default applies (first login: `login` switches to it).
 # Names from before round 17 are read as their new mode (canon).
 SYSMODE=/etc/delay/mode.conf

@@ -16,16 +16,17 @@ Window {
     color: Theme.dark ? "#1C1C1F" : "#F3F3F5"
 
     property int pageIdx: 0
+    // Firefox is preinstalled and the default browser: "Firefox 계속 쓰기" (first, selected) keeps it and only
+    // sets it as the default again; the others install from the Store in one click and become the default.
     property var browsers: [
+        { id: "org.mozilla.firefox", repo: "firefox", name: qsTr("Firefox 계속 쓰기"), desc: qsTr("이미 설치된 Firefox를 기본 브라우저로 씁니다"), icon: "firefox", keep: true },
         { id: "com.google.Chrome", repo: "", name: "Google Chrome", desc: qsTr("Google 계정과 동기화되는 웹 브라우저"), icon: "/var/lib/flatpak/appstream/flathub/x86_64/active/icons/128x128/com.google.Chrome.png" },
-        { id: "org.mozilla.firefox", repo: "firefox", name: "Firefox", desc: qsTr("빠르고 개인 정보를 보호하는 웹 브라우저"), icon: "firefox" },
-        { id: "com.brave.Browser", repo: "", name: "Brave", desc: qsTr("광고와 추적기를 차단하는 브라우저"), icon: "/var/lib/flatpak/appstream/flathub/x86_64/active/icons/128x128/com.brave.Browser.png" },
         { id: "com.microsoft.Edge", repo: "", name: "Microsoft Edge", desc: qsTr("Windows에서 쓰던 브라우저"), icon: "/var/lib/flatpak/appstream/flathub/x86_64/active/icons/128x128/com.microsoft.Edge.png" },
+        { id: "com.brave.Browser", repo: "", name: "Brave", desc: qsTr("광고와 추적기를 차단하는 브라우저"), icon: "/var/lib/flatpak/appstream/flathub/x86_64/active/icons/128x128/com.brave.Browser.png" },
         { id: "com.opera.Opera", repo: "", name: "Opera", desc: qsTr("무료 VPN과 사이드바가 있는 브라우저"), icon: "/var/lib/flatpak/appstream/flathub/x86_64/active/icons/128x128/com.opera.Opera.png" },
-        { id: "com.vivaldi.Vivaldi", repo: "", name: "Vivaldi", desc: qsTr("탭과 화면을 마음대로 꾸미는 브라우저"), icon: "/var/lib/flatpak/appstream/flathub/x86_64/active/icons/128x128/com.vivaldi.Vivaldi.png" },
-        { id: "", repo: "", name: qsTr("나중에 고르기"), desc: qsTr("브라우저 없이 계속합니다. 딜레이스토어에서 언제든 설치할 수 있습니다."), icon: "", skip: true }
+        { id: "com.vivaldi.Vivaldi", repo: "", name: "Vivaldi", desc: qsTr("탭과 화면을 마음대로 꾸미는 브라우저"), icon: "/var/lib/flatpak/appstream/flathub/x86_64/active/icons/128x128/com.vivaldi.Vivaldi.png" }
     ]
-    property bool online: true   // pkgs.online(): no network means no browser can be installed now
+    property bool online: true   // pkgs.online(): no network means only an installed browser (Firefox) can be chosen
     property int browser: 0
     property bool wantWindows: true
     property bool wantAndroid: false
@@ -47,13 +48,14 @@ Window {
     Component.onCompleted: {
         var _ac = sys.accent(); if (_ac) Theme.accent = _ac; Theme.dark = sys.dark()
         call("storeback.installed_ids", [], function(r) { if (r && r.repo) { win.installedPk = r.repo; win.installedFp = r.flatpak } })
-        call("pkgs.online", [], function(r) { win.online = r !== false; if (!win.online) win.browser = win.browsers.length - 1 })
+        call("pkgs.online", [], function(r) { win.online = r !== false; if (!win.online) win.browser = 0 })
     }
 
     function start() {
         var s = []
         var b = browsers[browser]
-        if (!b.skip && online) {
+        // offline: an installed browser can still become the default (nothing to download)
+        if (online || has(b)) {
             if (!has(b)) s.push({ label: qsTr("%1 설치").arg(b.name), key: "browser", src: b.repo ? "repo" : "flathub", pkg: b.repo || b.id, state: "wait" })
             s.push({ label: qsTr("기본 브라우저로 설정"), key: "default", state: "wait" })
         }
@@ -179,7 +181,7 @@ Window {
             width: parent.width
             spacing: 12
             SText { Layout.alignment: Qt.AlignHCenter; text: qsTr("어떤 웹 브라우저를 쓸까요?"); font.pixelSize: 28; font.weight: Font.DemiBold }
-            SText { Layout.alignment: Qt.AlignHCenter; text: win.online ? qsTr("고른 브라우저가 설치되고 기본 브라우저가 됩니다.") : qsTr("브라우저를 설치하려면 인터넷에 연결하세요. 지금은 건너뛰고 나중에 딜레이스토어에서 설치할 수 있습니다."); role: "sub"; font.pixelSize: 14; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter; Layout.maximumWidth: 560 }
+            SText { Layout.alignment: Qt.AlignHCenter; text: win.online ? qsTr("고른 브라우저가 설치되고 기본 브라우저가 됩니다.") : qsTr("Firefox가 이미 설치되어 있습니다. 다른 브라우저를 설치하려면 인터넷에 연결하세요."); role: "sub"; font.pixelSize: 14; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter; Layout.maximumWidth: 560 }
             Item { height: 8; width: 1 }
             Repeater {
                 model: win.browsers
@@ -187,7 +189,7 @@ Window {
                     id: bcard
                     Layout.fillWidth: true; Layout.preferredHeight: 54; radius: 10
                     readonly property bool sel: win.browser === index
-                    enabled: win.online || !!modelData.skip
+                    enabled: win.online || win.has(modelData)
                     opacity: enabled ? 1 : 0.45
                     // the chosen card has its ring at once and settles from a hair smaller (scale only)
                     onSelChanged: if (sel && Theme.motion > 0) bpop.restart()
@@ -197,7 +199,7 @@ Window {
                     RowLayout {
                         anchors.fill: parent; anchors.leftMargin: 18; anchors.rightMargin: 18; spacing: 14
                         SCheck { radio: true; checked: parent.parent.sel; onToggled: win.browser = index }
-                        SAppIcon { size: 30; source: modelData.icon; fallback: modelData.skip ? "go-next-skip" : "internet-web-browser" }
+                        SAppIcon { size: 30; source: modelData.icon; fallback: "internet-web-browser" }
                         ColumnLayout { spacing: 2; Layout.fillWidth: true
                             SText { text: modelData.name; font.pixelSize: 14; font.weight: Font.DemiBold; Layout.fillWidth: true; elide: Text.ElideRight }
                             SText { text: modelData.desc; role: "sub"; font.pixelSize: 12; Layout.fillWidth: true; elide: Text.ElideRight } }

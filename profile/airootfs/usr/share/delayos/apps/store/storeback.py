@@ -806,10 +806,30 @@ def remove_argv(source, pkg):
     return ["pkexec", HELPER, "remove", pkg]
 
 
+PROTON_TOOLS = ("/usr/share/steam/compatibilitytools.d/proton-delayos/proton",
+                "/usr/share/steam/compatibilitytools.d/proton-cachyos/proton")
+
+
+def proton_present():
+    """Proton for Steam's Windows games (proton-delayos, an older proton-cachyos) or umu-launcher (CPUs without x86-64-v3)."""
+    import shutil
+    return any(os.path.exists(p) for p in PROTON_TOOLS) or bool(shutil.which("umu-run"))
+
+
+def linux_support_present():
+    """Whether "Linux 앱 지원" (apps of other Linux systems, linuxapps.py) is installed."""
+    import shutil
+    return bool(shutil.which("distrobox") and shutil.which("podman"))
+
+
 def edition():
-    """Full or Minimal installation (delay-edition status; /var/lib/delay/edition is written by the installer)."""
+    """Full or Lite installation (delay-edition status; /var/lib/delay/edition is written by the installer; an older
+    "minimal" is Lite), and whether Proton and Linux app support are there (the Store's Lite hints). Cheap: files only."""
+    ed = "full"
     try:
         with open("/var/lib/delay/edition") as f:
-            return {"edition": "minimal" if f.read().strip() == "minimal" else "full"}
+            if f.read().strip() in ("lite", "minimal"):
+                ed = "lite"
     except OSError:
-        return {"edition": "full"}
+        pass
+    return {"edition": ed, "proton": proton_present(), "linux": linux_support_present()}

@@ -10,15 +10,20 @@
 ## network is needed and the versions match the image. An AUR package of ../aur-packages.txt that is
 ## named here goes the same way instead of into the image.
 ##
-## Everything here is installed by every install (there are no editions any more), except "ondemand".
+## Everything here is installed by every Full install, except "ondemand"; Lite leaves out the names of
+## usr/share/delayos/minimal-remove.list (proton-delayos, office fonts: delay-medium, delay-edition names).
 ## Big apps (Chrome, LibreOffice, GIMP, Lutris, Bottles, ...) are NOT carried: apps like Chrome, LibreOffice,
-## GIMP install from the Store in one click. The ISO is about 3.5 GB (3,482,845,184 bytes, 2026.12.04).
+## GIMP install from the Store in one click. The ISO is about 4.2-4.3 GB with the NVIDIA driver, the kernel
+## headers + compilers and Firefox back in the image (an estimate: SIZE-TODO measure the next build; it was
+## 3,482,845,184 bytes without them, 2026.12.04).
 ##
 ## One package per line. A word after the name:
 ##   ondemand   carried, never installed by default: delay-setlang installs it when its language is chosen
 ##              (input methods; docs/en/i18n.md)
-## (the old tags "optional", "nvidia" and "lts" are gone: no editions, NVIDIA and linux-lts are installed
-## from the network by delay-gpu-setup and delay-postinstall)
+##   nvidia     installed only on a PC with an NVIDIA GPU (delay-medium); delay-gpu-setup removes it again
+##              when that GPU cannot use the driver of the image
+## (the old tags "optional" and "lts" are gone: no editions; linux-lts and its headers come from the network
+## at install time, delay-online-setup)
 ##
 ## Do not move here: anything the live session or the installer itself needs, packages that create
 ## users/groups the live user is put into, kernels and drivers.
@@ -35,6 +40,14 @@ gst-libav
 # Delay Engine's Proton (DelayOS build, Proton-CachyOS sources): not in the Arch repositories; build.sh
 # takes it from the published [delayos] repository (tools/repo-fetch.sh). Without it delay-open uses umu/Wine.
 proton-delayos
+
+## ───────── 32-bit NVIDIA libraries (32-bit games; the live desktop is 64-bit) ─────────
+## nvidia-open-dkms + nvidia-utils are in the image; delay-gpu-setup expects this next to nvidia-utils on
+## NVIDIA PCs and removes it elsewhere. build.sh leaves it out (with a warning) when its version is not the one
+## of nvidia-utils in the image; delay-gpu-setup then installs it from the network.
+lib32-nvidia-utils nvidia
+# hardware video decoding (VA-API over NVDEC) for Firefox, Chrome, mpv
+libva-nvidia-driver nvidia
 
 ## ───────── Input methods of other languages (Korean fcitx5-hangul is in the image) ─────────
 ## delay-setlang installs the one of the chosen language from here (installer, live session); an installed

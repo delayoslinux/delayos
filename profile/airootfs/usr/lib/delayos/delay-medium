@@ -18,7 +18,8 @@
 #   delay-medium unstage <root>       undo the bind mount
 #   delay-medium install              inside the new system (delay-postinstall): install the packages
 #                                     of install.list from the staged repository (all of them but the
-#                                     ones marked ondemand; there are no editions). What cannot be installed is
+#                                     ones marked ondemand, and the ones marked nvidia only on a PC with an
+#                                     NVIDIA GPU; on Lite not the Lite list). What cannot be installed is
 #                                     written to /var/lib/delay/medium-pending and
 #                                     delay-medium-apps.service installs it from the network later.
 #   delay-medium apply-pending        that service: wait for a network, install, tell the user
@@ -88,17 +89,45 @@ cmd_unstage() {
   return 0
 }
 
-# names of install.list for this installation: everything but "ondemand". Other tags of older media
-# ("optional": editions) are ignored; "nvidia" and "lts" lines (NVIDIA, linux-lts headers) are left out:
-# delay-gpu-setup and delay-postinstall install those from the network.
+has_nvidia() { lspci -nn 2>/dev/null | grep -Eq '\[03[0-9a-f]{2}\]:.*\[10de:[0-9a-f]{4}\]'; }
+
+# names of install.list for this installation: everything but "ondemand"; "nvidia" lines (lib32-nvidia-utils)
+# only on a PC with an NVIDIA GPU whose image still has nvidia-utils (delay-gpu-setup, which runs after this,
+# removes them again on a GPU the driver cannot drive). Other tags of older media ("optional": editions) are
+# ignored; "lts" lines (linux-lts headers) are left out: delay-online-setup installs linux-lts with its headers.
+# proton-delayos is compiled for x86-64-v3 (AVX2, BMI2, MOVBE: packages/proton-delayos/build-proton.sh): on an
+# older CPU (Core 2, Nehalem, Sandy/Ivy Bridge, Phenom, FX, most Pentium/Celeron) every Windows program it
+# starts would stop with "illegal instruction". Left out there: the Delay Engine uses Wine (or umu's
+# GE-Proton) and Steam its own Proton. glibc's loader answers the same question delay-cpu-opt asks; an
+# answer in an unknown format falls back to the CPU flags.
+cpu_v3() {
+  local h; h=$(/lib/ld-linux-x86-64.so.2 --help 2>/dev/null)
+  [[ $h == *"x86-64-v3 (supported"* ]] && return 0
+  [[ $h == *"x86-64-v3"* ]] && return 1
+  grep -qw avx2 /proc/cpuinfo && grep -qw bmi2 /proc/cpuinfo && grep -qw movbe /proc/cpuinfo
+}
+# Lite (docs/en/install-edition.md; /var/lib/delay/edition is written by delay-edition apply before this runs):
+# the names of the Lite list (delay-edition names: Proton, office fonts, ...) are left out.
+declare -A LITE_SKIP=()
+if grep -qxE 'lite|minimal' /var/lib/delay/edition 2>/dev/null; then
+  while read -r _n; do [[ -n $_n ]] && LITE_SKIP[$_n]=1; done < <(bash /usr/lib/delayos/delay-edition names 2>/dev/null)
+fi
 wanted() { # $1 = list file
-  local n tag
+  local n tag nv= v3=
   while read -r n tag _; do
     n=${n%$'\r'}; tag=${tag%$'\r'}
     [[ -z $n || $n == \#* ]] && continue
     # on demand (input methods of other languages): carried, installed by delay-setlang for that language
-    [[ $tag == ondemand ]] && continue
-    [[ $tag == nvidia || $tag == lts ]] && continue
+    [[ $tag == ondemand || $tag == lts ]] && continue
+    [[ -n ${LITE_SKIP[$n]:-} ]] && { { echo "Lite edition, skipped: $n" >> "$LOG"; } 2>/dev/null; continue; }
+    if [[ $n == proton-delayos* ]]; then
+      [[ -n $v3 ]] || { v3=0; cpu_v3 </dev/null && v3=1; }
+      (( v3 )) || { { echo "not for this CPU (no x86-64-v3), skipped: $n" >> "$LOG"; } 2>/dev/null; continue; }
+    fi
+    if [[ $tag == nvidia ]]; then
+      [[ -n $nv ]] || { nv=0; has_nvidia </dev/null && pacman -Qq nvidia-utils </dev/null >/dev/null 2>&1 && nv=1; }
+      (( nv )) || continue
+    fi
     printf '%s\n' "$n"
   done < "$1"
 }
@@ -267,5 +296,5 @@ case "${1:-}" in
   install) cmd_install ;;
   apply-pending) cmd_apply_pending ;;
   install-pkgs) shift; cmd_install_pkgs "$@" ;;
-  *) sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

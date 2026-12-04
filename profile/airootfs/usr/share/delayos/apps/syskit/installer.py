@@ -4,6 +4,8 @@ Exposed to QML as `installer`:
     installer.install(key, source, pkg)   source = "flathub" | "repo"
     installer.remove(key, source, pkg)
     installer.updateAll()                  flatpak update (all apps)
+    installer.restoreFull()                Lite -> Full (job "__edition__", delay-sys-helper edition-full)
+    installer.installProton()              Proton for games on Lite (job "__proton__", delay-sys-helper proton-install)
 signals: progress(key, frac 0..1 or -1, text), finished(key, ok, message), queueChanged()
 Jobs run one at a time (pacman and flatpak both lock).
 
@@ -135,6 +137,12 @@ class Installer(QObject):
         """Store "추천 구성 다시 설치": delay-sys-helper edition-full (docs/ko/install-edition.md)."""
         self._enqueue(("install", "__edition__", "edition", ""))
 
+    @Slot()
+    def installProton(self):
+        """Store "Proton 설치 (게임용)" on Lite: delay-sys-helper proton-install (proton-delayos, or umu-launcher on CPUs
+        without x86-64-v3; exit 3 = no internet)."""
+        self._enqueue(("install", "__proton__", "proton", ""))
+
     @Slot(str, result=bool)
     def busy(self, key):
         return bool(self._cur and self._cur[1] == key) or any(j[1] == key for j in self._queue)
@@ -200,6 +208,8 @@ class Installer(QObject):
                     "update": ["flatpak", "update", "-y", "--noninteractive"]}[kind]
         elif source == "edition":
             argv = ["pkexec", HELPER, "edition-full"]
+        elif source == "proton":
+            argv = ["pkexec", HELPER, "proton-install"]
         else:
             # one job may name several packages ("wine wine-mono …"): the helper takes them as separate arguments
             argv = ["pkexec", HELPER, "install" if kind == "install" else "remove"] + pkg.split()
@@ -248,6 +258,8 @@ class Installer(QObject):
                 msg = buf["last"]
             elif cancelled:
                 msg = MSG_AUTH
+            elif code == 3 and argv[-1] == "proton-install":
+                msg = MSG_OFFLINE      # the helper found no internet connection
             else:
                 # pacman's last line is the generic one ("Errors occurred, no packages were upgraded"): the
                 # reason is in an "error:" line before it

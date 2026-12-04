@@ -73,7 +73,10 @@ Rectangle {
         Item { width: 1; height: 3 }
         Row {
             spacing: 5
+            width: parent.width; clip: true        // (four badges can be wider than the card)
             Badge { label: card.game.badge || ""; tone: card.tone(card.game.platform) }
+            // Lite without Proton: Steam's Windows games need it (GamesPage has the one-click install)
+            Badge { visible: win.needProton && card.game.howType === "steam"; label: qsTr("Proton 권장"); tone: "#E0A030" }
             Badge { visible: card.game.verify === true; label: qsTr("확인 필요"); tone: "#E0A030" }
             Badge { visible: card.game.installed === true; label: qsTr("설치됨"); tone: Theme.accent }
         }

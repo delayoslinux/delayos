@@ -32,8 +32,22 @@ Window {
     // Asked at start, when the window gets the focus and when the page changes (reads /proc, no traffic).
     property bool offline: false
     function checkNet() { call("storeback.online", [], function(r) { win.offline = !!r && r.online === false }) }
-    onActiveChanged: if (active) checkNet()
+    onActiveChanged: if (active) { checkNet(); loadEdition() }
     Connections { target: win; function onViewChanged() { win.checkNet() } }
+    // Full or Lite (storeback.edition: /var/lib/delay/edition + whether Proton and Linux app support are there).
+    // Lite: the home page offers "모두 설치 (Full로 전환)" (LiteBanner.qml), Steam and Steam games say "Proton 권장".
+    property var ed: ({ edition: "full", proton: true, linux: true })
+    readonly property bool lite: ed.edition === "lite"
+    readonly property bool needProton: lite && ed.proton === false
+    // apps whose games want Proton (Steam's Windows games, Lutris and Heroic through umu)
+    readonly property var protonApps: ["com.valvesoftware.Steam", "net.lutris.Lutris", "com.heroicgameslauncher.hgl"]
+    function wantsProton(id) { return win.needProton && protonApps.indexOf(id) >= 0 }
+    function loadEdition() { call("storeback.edition", [], function(r) { if (r && r.edition && !win.same(r, win.ed)) win.ed = r }) }
+    function installProton() {
+        if (store.jobs["__proton__"] !== undefined) return
+        store.setJob("__proton__", { frac: 0, text: qsTr("대기 중") })
+        installer.installProton()
+    }
 
     function call(name, args, cb) {
         sys.call(name, args || [], function(s) {
@@ -84,6 +98,7 @@ Window {
         else if (a[0] === "--mac") pick("macapps")
         else if (a[0] === "--linux") pick("linuxapps")
         else if (a[0] === "--search" && a.length > 1) search.text = a[1]
+        else if (a[0] === "--linux-file" && a.length > 1) lxFileDlg.start(a[1].replace(/^file:\/\//, ""))
         else if (a[0].indexOf("-") !== 0) { appId = a[0].replace(/^appstream:\/*/, "").replace(/\.desktop$/, ""); go("app") }
     }
     readonly property var railMain: [
@@ -173,6 +188,11 @@ Window {
             delete store.removing[key]
             store.setJob(key, null)
             store.refreshInstalled()       // removeAny() picks Flathub or the repository package from this list
+            if (key === "__edition__" || key === "__proton__" || key === "__linuxsupport__" || key === "com.valvesoftware.Steam") win.loadEdition()
+            var why = msg ? ": " + msg.substr(0, 80) : ""
+            if (key === "__edition__") { toast.show(ok ? qsTr("모두 설치했습니다. 이제 Full 구성입니다.") : qsTr("모두 설치하지 못했습니다") + why, ok ? "g:check" : "g:cross"); return }
+            if (key === "__proton__") { toast.show(ok ? qsTr("Proton을 설치했습니다. Steam에서 Windows용 게임을 실행할 수 있습니다.") : qsTr("Proton을 설치하지 못했습니다") + why, ok ? "g:check" : "g:cross"); return }
+            if (key === "__linuxsupport__") { if (!ok) toast.show(qsTr("Linux 앱 지원을 설치하지 못했습니다") + why, "g:cross"); return }
             if (key === "__update__") { toast.show(ok ? qsTr("앱을 모두 업데이트했습니다") : qsTr("업데이트하지 못했습니다"), ok ? "g:check" : "g:cross"); return }
             var a = store.keySrc[key]
             if (ok) {
@@ -209,6 +229,7 @@ Window {
         var _ac = sys.accent(); if (_ac) Theme.accent = _ac; Theme.dark = sys.dark()
         store.refreshInstalled()
         checkNet()
+        loadEdition()
         call("storeback.home", [], function(r) { if (r && r.categories) win.homeData = r })
         handleArgs(appArgs)
     }
@@ -217,7 +238,8 @@ Window {
     // their end and the Store quits by itself after the last one. Opening the Store again shows the window.
     property bool closeWhenIdle: false
     property bool lxBusy: false          // 리눅스 앱 (LinuxPage.qml): a delay-linuxapp job runs under this Store
-    function busyNow() { return installer.active || lxBusy || store.engBusy > 0 }
+    property bool lxFileBusy: false      // a double-clicked .deb / .rpm installs (LinuxFileDialog.qml)
+    function busyNow() { return installer.active || lxBusy || lxFileBusy || store.engBusy > 0 }
     function quitIfIdle() { if (closeWhenIdle && !busyNow()) Qt.quit() }
     onClosing: (close) => {
         if (!busyNow()) return
@@ -225,6 +247,7 @@ Window {
         quitDlg.open()
     }
     onLxBusyChanged: quitIfIdle()
+    onLxFileBusyChanged: quitIfIdle()
     Connections { target: installer; function onQueueChanged() { win.quitIfIdle() } }
 
     // ---- title area -----------------------------------------------------------------
@@ -403,6 +426,8 @@ Window {
             cardWidth: 420
             onAccepted: { close(); win.closeWhenIdle = true; win.visible = false }
         }
+        // a double-clicked .deb / .rpm (delay-store --linux-file FILE, from delay-open)
+        LinuxFileDialog { id: lxFileDlg; parent: win.contentItem }
         // 게임 catalog state shared by the 게임 page, the Windows 앱 page and the search results (storegames.py)
         GameStore { id: gstore }
     }
@@ -533,6 +558,7 @@ Window {
             Connections { target: win; function onHomeDataChanged() { if (hp.armed && win.homeData) popIn.play() } }
             SAppear { id: popIn; target: popGrid; prop: "fade" }
             Hero { width: content.width; icons: win.homeData && win.homeData.icons ? win.homeData.icons : ({}) }
+            LiteBanner { width: content.width }
             RecommendedRow { width: content.width }
             SectionHead { title: qsTr("카테고리") }
             CategoryTiles { width: content.width }
@@ -737,7 +763,7 @@ Window {
         id: macPage
         MacPage { width: content.width }
     }
-    // "리눅스 앱": Debian / Ubuntu / Fedora apps in a container (linuxapps.py). Built at the first visit only.
+    // "리눅스 앱": apps of Debian / Ubuntu / Fedora (linuxapps.py; the UI says "Linux 앱 지원", never container). Built at the first visit only.
     Component {
         id: linuxPage
         LinuxPage { width: content.width }

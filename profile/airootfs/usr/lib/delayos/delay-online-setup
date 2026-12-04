@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
-# What the live image leaves out to stay small and an installed DelayOS gets from the network:
+# What an installed DelayOS gets from the network when the live image or the medium did not bring it.
+# The full ISO carries the kernel headers, the compilers and the NVIDIA driver again, so for it devtools and
+# nvidia are only a repair/fallback path (an older ISO, the net ISO, something removed by hand); lts is not.
 #
-#   devtools  the kernel headers and compilers (linux-delayos-headers, gcc, clang, ...). The image carries
-#             the DKMS modules (v4l2loopback, xpadneo) already built for linux-delayos, so it does not need
-#             them (build.sh takes them out of the image: /usr/share/delayos/devtools-removed.list). They are
-#             needed again at the next kernel update, so that DKMS can build the modules for the new kernel.
-#   nvidia    the NVIDIA driver (nvidia-open-dkms, nvidia-utils, lib32-nvidia-utils) on a PC with an NVIDIA GPU
-#             of the Turing generation or newer: delay-gpu-setup decides and queues it when it is offline.
-#             Until it is installed, nouveau drives the screen.
+#   devtools  the kernel headers and compilers (linux-delayos-headers, gcc, clang, ...) when they are missing:
+#             the net ISO (and DELAYOS_STRIP_DEVTOOLS=1 builds) take them out of the image after DKMS built its
+#             modules (/usr/share/delayos/devtools-removed.list). They are needed again at the next kernel
+#             update, so that DKMS can build the modules for the new kernel.
+#   nvidia    the parts of the NVIDIA driver (nvidia-open-dkms, nvidia-utils, lib32-nvidia-utils) that are
+#             missing on a PC with an NVIDIA GPU of the Turing generation or newer: delay-gpu-setup decides
+#             and queues it when it is offline. Until the driver is installed, nouveau drives the screen.
 #   lts       the fallback kernel linux-lts (+ linux-lts-headers when a DKMS package is installed): only
 #             at install time, never queued.
 #
@@ -164,6 +166,6 @@ case "${1:-}" in
   queue) shift; queue "$@" ;;
   run) cmd_run ;;
   devtools-targets) cmd_devtools_targets ;;
-  *) sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
 exit 0

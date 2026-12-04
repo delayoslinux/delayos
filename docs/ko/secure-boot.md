@@ -142,7 +142,7 @@ Rufus의 "ISO 모드"처럼 ISO의 파일을 USB에 **복사**하는 도구는 F
 그래서 ISO의 모든 파일을 4GiB 미만으로 유지합니다.
 
 - **라이브 이미지(`arch/x86_64/airootfs.sfs`)에서 뺀 것은 USB의 `/delayos` 폴더에 따로 실립니다.**
-  - `/delayos/pkgs/`: 설치된 시스템에는 들어가지만 라이브 세션에는 필요 없는 패키지(Wine, Lutris, Bottles, LibreOffice, GIMP, WinBoat, 추가 Noto 글꼴)와
+  - `/delayos/pkgs/`: 설치된 시스템에는 들어가지만 라이브 세션에는 필요 없는 패키지(예: Wine, 딜레이엔진의 Proton, 프린터·스캐너 같은 하드웨어 도우미, 호환 글꼴)와
     그 의존성. 작은 pacman 저장소 형태(`*.pkg.tar.zst`, `delayos-medium.db`, `install.list`)이고 목록은 `profile/packages-medium.x86_64`입니다.
     설치 프로그램이 이미지 복사 직후 여기서 설치합니다(`delay-postinstall` → `/usr/lib/delayos/delay-medium install`). **인터넷이 필요 없고**, 버전은 이미지와 같은 시점의 것입니다.
     설치 프로그램에서 "최소 설치"를 고르면 `optional`로 표시한 패키지를 건너뜁니다. USB를 읽지 못해 설치하지 못한 패키지는 인터넷에 연결된 첫 부팅 때

@@ -357,8 +357,13 @@ esac
 # docs/ko/secure-boot.md): the installer bound the medium's package folder to /run/delayos-medium/pkgs
 # (delay-medium stage) and they are installed from there, without a network. Whatever cannot be
 # installed now is installed by delay-medium-apps.service on the first start with a network.
-# Every installation gets all of them (but the "ondemand" input methods): there are no editions any more
-# (docs/ko/install-edition.md). Big apps (Chrome, LibreOffice, GIMP, ...) come from the Store.
+# Edition (installer page "Choose your edition", DELAYOS_EDITION = full | lite, docs/en/install-edition.md):
+# delay-edition records it first; Lite removes usr/share/delayos/minimal-remove.list from the copied image
+# (pacman -Rns, offline) and delay-medium then leaves the Lite names out of the medium packages. Full gets all
+# of them (but the "ondemand" input methods). Big apps (Chrome, LibreOffice, GIMP, ...) come from the Store.
+_edition=${DELAYOS_EDITION:-full}
+[[ $_edition == lite ]] || _edition=full
+bash /usr/lib/delayos/delay-edition apply "$_edition" || true
 /usr/lib/delayos/delay-medium install || true
 # Korean text in Wine: font replacements in wine.inf (docs/reports/wine-korean.md). The pacman hook
 # 75-delay-wine-fonts.hook already did this when Wine came from the medium; idempotent.
@@ -422,13 +427,15 @@ DIET_PY
 fi
 
 # ---- What the live image leaves out and the network brings (delay-online-setup) ----
-# Kernel headers + compilers (DKMS needs them at the next kernel update; the image has its DKMS modules
-# built already) and the fallback kernel linux-lts (+ its headers when a DKMS package is installed): now
-# when the network answers within 5 s, otherwise the headers are queued for delay-online-setup.service
-# and linux-lts is skipped. The NVIDIA driver is the next step (delay-gpu-setup queues it when offline).
+# The fallback kernel linux-lts (+ its headers when a DKMS package is installed): now when the network
+# answers within 5 s, otherwise it is skipped. Kernel headers + compilers are in the full image (DKMS
+# builds offline); only when they are missing (net ISO) they come from here or are queued for
+# delay-online-setup.service.
 /usr/lib/delayos/delay-online-setup install-time || true
 
-# ---- Graphics drivers that match this PC (the image carries every vendor's) ----
+# ---- Graphics drivers that match this PC (the image carries every vendor's, NVIDIA included) ----
+# Offline: the NVIDIA driver of the image stays on PCs with a Turing or newer NVIDIA GPU and is removed on
+# all others; only missing parts come from the network (or are queued for delay-online-setup.service).
 /usr/local/bin/delay-gpu-setup --install-time --quiet || true
 
 # the Proton download started above: wait for it and hand the files to pacman's cache

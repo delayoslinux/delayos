@@ -42,7 +42,7 @@ Rectangle {
             SText {
                 width: Math.min(implicitWidth, card.width - 72 - action.width - 46); elide: Text.ElideRight
                 font.pixelSize: 11; color: Theme.text3
-                text: [card.installed ? qsTr("설치됨") : "", win.fmtSize(card.app.size), win.srcShort(card.app.source),
+                text: [win.wantsProton(card.app.id) ? qsTr("Proton 권장") : "", card.installed ? qsTr("설치됨") : "", win.fmtSize(card.app.size), win.srcShort(card.app.source),
                        card.showDev && card.app.dev ? card.app.dev : ""].filter(function(s) { return !!s }).join(" · ")
             }
         }

@@ -1,7 +1,7 @@
 """Delay Engine launch helper (§10.1).
 
 delay-winengine FILE.exe|.msi|.bat|.lnk
-    starts `delay-open FILE` (Wine/Proton via umu, or WinBoat when one is set up) with DELAY_ENGINE_UI=1, shows
+    starts `delay-open FILE` (Proton, or Wine: Lite without Proton, or the choice per program) with DELAY_ENGINE_UI=1, shows
     the 400x150 "Delay Engine" dialog ~0.8 s after launch unless the app window maps first, and closes
     it as soon as a window of the launched process tree (or a *.exe resourceClass) appears in KWin.
 (Mac files never reach this module: /usr/bin/delay-winengine hands them to delay-macapps.)
@@ -157,7 +157,7 @@ class Engine(QObject):
         if rc.startswith(("wineboot", "winetricks", "zenity")) or caption.strip() == "Wine":
             return
         mine = pid and (pid == self._pid or pid in _children(self._pid))
-        wineish = rc.endswith(".exe") or "wine" in rc or "winboat" in rc or "freerdp" in rc
+        wineish = rc.endswith(".exe") or "wine" in rc
         if mine or wineish:
             self._finish()
 

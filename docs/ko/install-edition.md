@@ -1,22 +1,92 @@
-# 설치 구성(에디션): 없어졌습니다
+# 하나의 다운로드, 두 가지 에디션
 
-예전 설치 프로그램에는 "소프트웨어" 페이지("DelayOS를 얼마나 설치할까요?")가 있어서 추천 구성(전체)과 최소 중 하나를 골랐습니다. **이 페이지와 구성 선택은 없어졌습니다.** 모든 설치가 똑같습니다.
+ISO는 **하나**입니다. 설치 프로그램에 "에디션 선택" 페이지가 있고, **전체(Full)**와 **라이트(Lite)** 두 카드 중 하나를 고릅니다. BIOS와 UEFI에서 똑같이 나옵니다. **기본은 전체**입니다. 그냥 다음을 누르면 전체로 설치됩니다.
 
-## 이유
+| | 전체 (기본) | 라이트 |
+|---|---|---|
+| 이런 분께 | 대부분의 PC: 인터넷 없이도 전부 준비됨 | 오래되었거나 작은 PC, 디스크가 작은 PC, 기본만 원하는 분 |
+| 설치 크기 | 약 X GB <!-- size: measure --> | 약 X GB <!-- size: measure --> |
+| 대기 중 메모리 | 대기 RAM: TODO <!-- size: measure --> | 대기 RAM: TODO <!-- size: measure --> |
+| Windows 앱 | 됨 (Wine) | 됨 (Wine) |
+| Windows 게임 | 됨 (Proton) | Store에서 한 번 눌러 Proton 추가 |
+| Steam | 들어 있음 | Store에서 설치 |
+| Android 앱 | 됨 | Store에서 ("모두 설치 (Full로 전환)") |
+| 다른 리눅스용 앱 (.deb/.rpm) | 됨 | 파일을 열 때 한 번 눌러 준비 |
+| 화면 효과 | 하드웨어 등급에 맞춘 모습 | 가벼운 "감자" 모습 |
 
-ISO를 줄이려고(약 3.5 GB: 2026.12.04 기준 3,482,845,184바이트) 큰 앱을 이미지와 설치 미디어에서 뺐습니다. LibreOffice, GIMP, Lutris, Bottles, Docker 같은 앱은 Store에서 한 번에 설치합니다. 웹 브라우저도 이미지에 없습니다: 환영 마법사에서 Chrome, Firefox, Edge, Brave, Opera, Vivaldi 중 하나를 고르거나 Store에서 설치합니다. 미디어가 라이브 이미지 옆에 아직 싣는 것(`profile/packages-medium.x86_64`)은 Wine과 딜레이엔진의 Proton(`proton-delayos`), 그리고 작은 하드웨어·파일 도우미(프린터와 스캐너, 지문 인식기, 화면 회전, Windows 파일 공유, AppImage, 호환 글꼴)뿐입니다. 전체와 최소의 차이가 페이지 하나를 둘 만큼 크지 않게 되었습니다.
+라이트로 설치한 PC는 나중에 Store에서 전체로 바꿀 수 있습니다(아래 참고).
 
-## 모든 설치에 들어가는 것
+## 전체
 
-- 라이브 이미지 전체와, `ondemand` 패키지(다른 언어의 입력기: 그 언어를 고르면 `delay-setlang`이 설치)를 뺀 미디어의 모든 패키지: `delay-postinstall`이 `delay-medium install`을 실행합니다. 미디어에서 설치하지 못한 것은 `delay-medium-apps.service`가 인터넷에 처음 연결된 시작 때 설치합니다.
-- 인터넷이 있으면 인터넷에서(`/usr/lib/delayos/delay-online-setup`):
-  - 커널 헤더와 컴파일러(`linux-delayos-headers`, gcc, clang 등). 이미지에는 DKMS 모듈이 이미 빌드되어 있고 이것들은 빠져 있습니다. 다음 커널 업데이트 때 다시 필요합니다. 오프라인이면 `delay-online-setup.service`가 인터넷에 처음 연결된 시작 때 설치하고, 설정의 업데이트(`delay-sys-helper upgrade`)도 빠져 있으면 같은 트랜잭션에 넣습니다.
-  - 대체 커널 `linux-lts`(DKMS 패키지가 있으면 `linux-lts-headers`도): 설치할 때만. 오프라인이면 로그에 "LTS fallback kernel skipped (offline)"이 남습니다.
-  - NVIDIA GPU(Turing 세대, GTX 16xx / RTX 20xx 이상)가 있는 PC의 NVIDIA 드라이버(`nvidia-open-dkms`, `nvidia-utils`, `lib32-nvidia-utils`, `delay-gpu-setup`). 오프라인이면 같은 서비스가 인터넷에 처음 연결된 시작 때 설치하고, 시작과 끝에 알림을 띄웁니다("NVIDIA 드라이버를 설치하는 중… 끝나면 다시 시작하세요"). 그 전 세대 NVIDIA GPU는 nouveau를 씁니다. `nvidia-settings`와 `nvidia-prime`은 Store에서 설치합니다.
-- 설치 프로그램은 전원 모드를 바꾸지 않습니다(예전 최소 구성은 '절전'으로 시작했습니다. 전원 모드는 설정에 있습니다).
+모든 것이 들어 있습니다.
 
-## 예전에 최소로 설치한 PC
+- 딜레이엔진(Wine + Proton)으로 Windows 앱과 게임, 그리고 Steam.
+- Android 앱(Waydroid).
+- 다른 리눅스용 앱: `.deb`나 `.rpm` 파일을 두 번 클릭.
+- NVIDIA GPU가 있는 PC에는 NVIDIA 드라이버(Turing / GTX 16xx / RTX 20xx 이상. 다른 PC에서는 인터넷 없이 지웁니다).
+- 기본 브라우저 Firefox. Chrome은 미리 들어 있지 않고 Store에서 한 번 눌러 설치합니다(Edge, Brave, Opera, Vivaldi도 마찬가지).
+- Store와 KDE 부가 앱 전부(텍스트 편집기 Kate, 문서 보기 Okular, KDE Connect, 디스크 사용량, 날씨, 시계, 문자표).
 
-`delay-edition`은 이 PC들 때문에만 남아 있습니다. `delay-edition status`는 `minimal`을 출력하고, Store의 "추천 구성 다시 설치"(`delay-sys-helper edition-full` -> `delay-edition restore`)는 최소 구성이 지운 패키지(`/var/lib/delay/edition-removed`, `usr/share/delayos/minimal-remove.list`)와 미디어 패키지를 설치하고 `/etc/delay/mode.conf`의 `MODE=saver`를 지웁니다. `delay-edition apply`는 이제 아무것도 하지 않습니다.
+## 라이트
 
-아직 `DELAYOS_SOFTWARE=minimal`을 넘기는 호출(`delay-autoinstall`, `delay-deploy`)은 `delay-postinstall`이 무시합니다.
+바탕 화면과 매일 쓰는 것만 들어 있습니다.
+
+- DelayOS 기본 앱: 파일, 설정, Store, 작업 관리자, 메모장, 계산기, 터미널, 캡처.
+- Firefox(기본 브라우저)와 VLC(동영상 재생).
+- 드라이버(NVIDIA GPU가 있는 PC에는 NVIDIA 드라이버도).
+- 입력기.
+- Wine으로 돌아가는 딜레이엔진(wine-staging, wine-mono, wine-gecko): Windows 앱은 그대로 실행되고, 게임용 Proton은 Store에서 추가합니다.
+- 게임 모드, DelayOS 설정 전부, "모든 앱"이 있는 시작 메뉴.
+
+라이트에서도 절대 빠지지 않는 것: 검색, 알림, Store와 업데이트, 블루투스, 인쇄, 네트워크, 소리, 화면 잠금, 절전, 다중 모니터, 딜레이엔진, 입력기, 게임 모드.
+
+### 라이트가 지우는 것
+
+라이트도 전체와 같은 시스템을 복사한 뒤, 아래 패키지를 인터넷 없이 `pacman -Rns`로 지웁니다(따라서 더 이상 쓰이지 않는 의존 패키지도 함께 지워집니다).
+
+| 지우는 것 | 이유 |
+|---|---|
+| `proton-delayos`, `umu-launcher`, `protonup-qt` | Proton은 게임용입니다. Windows 앱에는 Wine으로 충분합니다. 한 번 누르면 다시 설치됩니다. |
+| `steam` | 게임용. Store에서 한 번에 설치합니다. |
+| `vkd3d`, `lib32-vkd3d` | Wine의 Direct3D 12. 주로 게임에 필요합니다. |
+| `waydroid` (+ 도우미와 스크립트, `python-pyclip`, `lxc`) | Android 앱은 뒤에서 Android 시스템 전체를 돌려야 합니다. |
+| `distrobox`, `podman`, `fuse-overlayfs` | .deb/.rpm 파일용 "Linux 앱 지원". 그런 파일을 열 때 한 번 눌러 설치합니다. |
+| `kate`, `okular`, `kdeconnect`, `filelight`, `kweather`, `kclock`, `kcharselect` | KDE 부가 앱. 기본은 메모장과 Firefox(PDF)로 충분합니다. 모두 Store에 있습니다. |
+| `v4l2loopback-dkms` | 가상 카메라(화면을 웹캠으로). 커널 업데이트 때마다 하던 DKMS 빌드도 줄어듭니다. |
+| `ttf-carlito`, `ttf-caladea` | 오피스 문서용 호환 글꼴. 오피스 문서에만 필요합니다. |
+| `adobe-source-han-sans-kr-fonts` (언어가 한국어가 아닐 때만) | 두 번째 한글 글꼴. Noto CJK는 UI 글꼴이라 남습니다. |
+
+### 가벼운 기본값
+
+라이트는 처음부터 가볍게 시작합니다.
+
+- 하드웨어 등급의 "감자" 모습: 블러 없음, 애니메이션 없음, 불투명한 표면, 앱 인터프리터와 팝업을 미리 띄워 두지 않음, 백그라운드 타이머는 PC가 한가할 때까지 기다림.
+- zram 상한을 16 GB 대신 8 GB로.
+
+그래도 다른 모습을 쓰려면 `/etc/delay/hwtier.conf`에 `TIER=...`를 적습니다([hw-tier.md](hw-tier.md) 참고).
+
+## 라이트에서 Proton
+
+라이트에서 딜레이엔진은 Windows 프로그램을 Wine으로 오류 없이 실행합니다. 게임을 하려면 Proton을 한 번 눌러 설치합니다.
+
+- Store에서(게임 페이지와 Steam 페이지. 라이트에서는 게임과 Steam 항목에 "Proton 권장"이 표시됩니다), 또는
+- 설정 > 앱 호환성의 "Proton 설치 (게임용)".
+
+`proton-delayos`가 설치됩니다. x86-64-v3를 지원하지 않는 CPU에는 대신 `umu-launcher`가 설치되고, 처음 쓸 때 GE-Proton을 내려받습니다. 그다음부터는 전체처럼 다시 Proton이 기본입니다.
+
+## 라이트에서 전체로 바꾸기
+
+라이트에서는 Store 첫 화면에 "모두 설치 (Full로 전환)"가 나옵니다. 한 번 누르면(인터넷 필요) 라이트가 지운 것과 설치 미디어의 패키지를 설치합니다. 다시 시작하면 가벼운 기본값이 하드웨어 등급이 고르는 값으로 돌아갑니다.
+
+## .deb와 .rpm 파일
+
+- 전체: 파일을 두 번 클릭 -> "이 Linux 앱을 설치할까요?"와 진행 막대.
+- 라이트: 파일을 두 번 클릭 -> "이 파일을 열려면 'Linux 앱 지원'이 필요합니다 — 설치 (한 번 클릭)", 그다음 앱이 설치됩니다.
+
+기술 참고: "Linux 앱 지원"은 Podman(과 fuse-overlayfs) 위의 Distrobox입니다. 앱은 원래 만들어진 리눅스 시스템의 컨테이너 안에서 실행됩니다.
+
+## 예전에 "최소"로 설치한 PC
+
+예전 설치 프로그램에는 추천 구성(전체)과 최소가 있었습니다. 최소로 설치한 PC는 라이트로 칩니다. Store에 같은 "모두 설치 (Full로 전환)" 버튼이 나오고, 이 버튼은 `delay-sys-helper edition-full`을 실행합니다.
+
+저메모리 세션과 헷갈리지 마세요. 저메모리 세션은 메모리가 아주 적은 PC를 위한 별도의 sway 로그인 세션입니다(로그인 항목 이름이 예전에 "DelayOS Lite"였습니다). 라이트 에디션과는 관계가 없습니다.

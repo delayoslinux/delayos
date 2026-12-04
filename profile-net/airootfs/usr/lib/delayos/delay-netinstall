@@ -47,7 +47,7 @@ CACHE=/var/cache/pacman/pkg
 WAIT_NET=${DELAYOS_NETINSTALL_WAIT:-300}
 TRIES=${DELAYOS_NETINSTALL_TRIES:-4}
 IGNORE=(linux-delayos linux-delayos-headers delayos-sb-general)
-NV_PKGS=(nvidia-open-dkms nvidia-utils nvidia-settings nvidia-prime lib32-nvidia-utils)
+NV_PKGS=(nvidia-open-dkms nvidia-utils nvidia-settings nvidia-prime lib32-nvidia-utils libva-nvidia-driver)
 DELAY_FPR_FILE=/usr/share/pacman/keyrings/delayos-trusted
 # files of the net live session only (profile-net/airootfs) that must not stay in the installed system
 LIVE_ONLY=(/etc/xdg/autostart/org.delayos.NetCheck.desktop /usr/lib/sysusers.d/delayos-net-live.conf
@@ -182,18 +182,20 @@ clean_names() { sed -e 's/\r$//' -e 's/#.*//' "$@" 2>/dev/null | awk 'NF {print 
 
 # the names this installation wants (before the check against the repositories)
 wanted_names() {
-  local n tag
+  local n tag nv=0
   declare -A drop=()
-  if ! has_nvidia; then for n in "${NV_PKGS[@]}"; do drop[$n]=1; done; fi
+  if has_nvidia; then nv=1; else for n in "${NV_PKGS[@]}"; do drop[$n]=1; done; fi
   {
     clean_names "$PKGLIST"
-    # medium packages: all but the "ondemand" input methods (delay-medium; "nvidia" and "lts" lines of an
-    # older list: the network steps of delay-gpu-setup and delay-online-setup install those)
+    # medium packages: all but the "ondemand" input methods; "nvidia" ones (lib32-nvidia-utils,
+    # libva-nvidia-driver) only with an NVIDIA GPU, like delay-medium; "lts" lines of an older list:
+    # delay-online-setup installs linux-lts with its headers
     if [[ -s $MEDIUM_LIST ]]; then
       while read -r n tag _; do
         n=${n%$'\r'}; tag=${tag%$'\r'}
         [[ -z $n || $n == \#* ]] && continue
-        [[ $tag == ondemand || $tag == nvidia || $tag == lts ]] && continue
+        [[ $tag == ondemand || $tag == lts ]] && continue
+        [[ $tag == nvidia ]] && (( ! nv )) && continue
         echo "$n"
       done < "$MEDIUM_LIST"
     fi

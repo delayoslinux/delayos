@@ -8,11 +8,11 @@
     <entry name="mode" type="String"><default>dock</default></entry>
     <!-- pinned apps, in order (same format as the KDE task manager) -->
     <entry name="launchers" type="StringList">
-      <default>applications:org.delayos.Files.desktop,applications:org.delayos.TaskManager.desktop</default>
+      <default>applications:org.delayos.Files.desktop,applications:org.delayos.TaskManager.desktop,applications:org.delayos.Store.desktop</default>
     </entry>
     <!-- the pins the dock started with (Settings > Taskbar pins > Reset) -->
     <entry name="defaultLaunchers" type="StringList">
-      <default>applications:org.delayos.Files.desktop,applications:org.delayos.TaskManager.desktop</default>
+      <default>applications:org.delayos.Files.desktop,applications:org.delayos.TaskManager.desktop,applications:org.delayos.Store.desktop</default>
     </entry>
     <!-- written by delay-shell-activate dock-entry N (Meta+N): "N:<timestamp>" -->
     <entry name="activateRequest" type="String"><default></default></entry>

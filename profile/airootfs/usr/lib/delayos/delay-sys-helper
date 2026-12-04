@@ -12,7 +12,8 @@
 #   enable-service UNIT systemctl enable --now (whitelisted units only)
 #   cpu-opt enable|disable|kernel-install|kernel-remove   delay-cpu-opt (CPU-optimized packages)
 #   gpu-setup           delay-gpu-setup (drivers that match the GPUs)
-#   edition-full        Store "추천 구성 다시 설치": delay-edition restore (installs what the Minimal installation left out)
+#   edition-full        Store "Install everything (switch to Full)": delay-edition restore (installs what Lite left out)
+#   proton-install      Store / Settings "Install Proton (for games)" on Lite: delay-edition proton
 #   recovery SUB ...    snapshots (delay-snapshot) and restart into the recovery environment (delay-recovery-ctl)
 #   snapshot-create|snapshot-delete|snapshot-rollback|snapshots-enable|recovery-reboot|recovery-reset|
 #   firmware-setup|recovery-install   the same as "recovery SUB", one polkit action (prompt text) each
@@ -116,9 +117,10 @@ case "$cmd" in
     ;;
   upgrade)
     wait_lock
-    # The image has its DKMS modules built but no kernel headers and compilers (build.sh takes them out):
-    # a kernel update without them would leave v4l2loopback/xpadneo/NVIDIA unbuilt for the new kernel, so they
-    # come in with the same transaction (nothing when no DKMS package is installed or they are there).
+    # The full image keeps the kernel headers and compilers; a net-ISO install (or one where they were
+    # removed) may lack them, and a kernel update without them would leave v4l2loopback/xpadneo/NVIDIA unbuilt
+    # for the new kernel, so they come in with the same transaction (nothing when no DKMS package is
+    # installed or they are there: the normal case).
     mapfile -t devtools < <(/usr/lib/delayos/delay-online-setup devtools-targets 2>/dev/null)
     (( ${#devtools[@]} )) && echo ":: DKMS: adding ${devtools[*]}"
     exec "${PACMAN[@]}" -Syu --needed "${devtools[@]}"
@@ -393,9 +395,13 @@ case "$cmd" in
     esac
     ;;
   edition-full)
-    # Minimal installation -> Full (docs/install-edition.md): the packages of /usr/share/delayos/minimal-remove.list
+    # Lite (or an older Minimal) installation -> Full (docs/en/install-edition.md): the packages of minimal-remove.list
     # and of the medium come from the repositories (network)
     exec bash /usr/lib/delayos/delay-edition restore
+    ;;
+  proton-install)
+    # Lite: Proton for games (proton-delayos; umu-launcher on a CPU without x86-64-v3), medium first, then network
+    exec bash /usr/lib/delayos/delay-edition proton
     ;;
   gpu-setup)
     # make the installed graphics drivers match the GPUs in this PC
@@ -443,5 +449,5 @@ case "$cmd" in
     esac
     ;;
   *)
-    echo "usage: delay-sys-helper install|remove|upgrade|clean-cache|flatpak-lang|set-lang|enable-service|cpu-opt|gpu-setup|edition-full|recovery|tools-* ..." >&2; exit 2 ;;
+    echo "usage: delay-sys-helper install|remove|upgrade|clean-cache|flatpak-lang|set-lang|enable-service|cpu-opt|gpu-setup|edition-full|proton-install|recovery|tools-* ..." >&2; exit 2 ;;
 esac

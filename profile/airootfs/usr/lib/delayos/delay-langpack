@@ -39,7 +39,7 @@ patterns() { # $1 = ll
     printf '%s ' "$d/*_$l.qm" "$d/*_${l}_*.qm"
   done
   for d in usr/share/qt6/translations/qtwebengine_locales usr/share/qt/translations/qtwebengine_locales \
-           opt/google/chrome/locales opt/winboat/locales; do
+           opt/google/chrome/locales; do
     printf '%s ' "$d/$l.pak" "$d/$l-*.pak"
   done
 }

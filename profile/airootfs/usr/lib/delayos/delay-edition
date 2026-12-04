@@ -1,17 +1,21 @@
 #!/usr/bin/env bash
-# DelayOS edition: what is left of the old Full ("추천 구성") / Minimal ("최소") choice of the installer.
-# The installer no longer asks (docs/ko/install-edition.md: editions are gone): every installation gets the
-# whole image and every medium package. This script only serves PCs that were installed as Minimal
-# before, so that the Store can still bring them back to the full set.
+# DelayOS edition: Full (default) or Lite, chosen on the installer's page "Choose your edition"
+# (docs/en/install-edition.md). One ISO, one image: Lite removes the packages of
+# /usr/share/delayos/minimal-remove.list after the image was copied, and delay-medium leaves them out of the
+# medium packages. Lite's light defaults (potato look, smaller zram) come from delay-hwtier, which reads the state.
 #
-#   delay-edition restore              Store "추천 구성 다시 설치" (root, network): installs what Minimal left
-#                                      out (the packages it removed + the medium packages) and goes back to
-#                                      Full; MODE=saver (or the older minimal) of /etc/delay/mode.conf is dropped
-#   delay-edition status               prints "minimal" (installed as Minimal before) or "full" (no root needed)
-#   delay-edition apply ...            accepted for older callers; does nothing
+#   delay-edition apply lite|full      delay-postinstall (inside the new system, root, offline): record the
+#                                      edition; "lite" also removes the list (pacman -Rns)
+#   delay-edition restore              Store "Install everything (switch to Full)" (root, network): installs what
+#                                      Lite left out (the removed set + the medium packages) and goes to Full
+#   delay-edition proton               Store / Settings "Install Proton (for games)" (root): proton-delayos from
+#                                      the install medium or the network (umu-launcher on a CPU without x86-64-v3)
+#   delay-edition status               prints "lite" or "full" (no root needed; an older "minimal" counts as lite)
+#   delay-edition names                the names Lite leaves out on this system (delay-medium reads it)
+#   delay-edition check                dry run of the Lite removal: what pacman would remove, protected hits
 #
-# State: /var/lib/delay/edition (minimal|full), /var/lib/delay/edition-removed (names pacman really removed
-# on the Minimal installation, which restore installs again).
+# State: /var/lib/delay/edition (lite|full; older installations: minimal), /var/lib/delay/edition-removed
+# (names pacman really removed, which restore installs again). Log: /var/log/delayos-edition.log
 set -u
 . /usr/lib/delayos/delay-lang.sh
 export LC_ALL=C
@@ -20,35 +24,133 @@ MEDIUM_LIST=/usr/share/delayos/medium-packages.list
 STATE=/var/lib/delay/edition
 REMOVED=/var/lib/delay/edition-removed
 MODE_CONF=/etc/delay/mode.conf
+LOG=/var/log/delayos-edition.log
 PACMAN=(pacman --noconfirm --noprogressbar --color never)
 
 say() { printf 'delay-edition: %s\n' "$*"; }
+log() { printf '%s\n' "$*" >> "$LOG" 2>/dev/null; }
 
-# remove-list lines: "name" (what the old Minimal choice removed), "!name" (was protected), "#" comments
-list_remove() { sed -e 's/\r$//' -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' -e '/^!/d' "$LIST" 2>/dev/null; }
+korean() {
+  local l=""
+  [[ -r /etc/locale.conf ]] && l=$(sed -n 's/^LANG=//p' /etc/locale.conf | head -1)
+  [[ $l == ko* ]]
+}
+# remove-list lines: "name", "name@ko" (only when the system language is not Korean), "!name" (protected), "#"
+list_raw() { sed -e 's/\r$//' -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' "$LIST" 2>/dev/null; }
+list_remove() {
+  local ko=0 n; korean && ko=1
+  while read -r n; do
+    [[ $n == !* ]] && continue
+    if [[ $n == *@ko ]]; then (( ko )) && continue; n=${n%@ko}; fi
+    printf '%s\n' "$n"
+  done < <(list_raw)
+}
+# every name of the list (restore brings back the language fonts as well)
+list_all() { list_raw | grep -v '^!' | sed 's/@ko$//'; }
+list_keep() { list_raw | sed -n 's/^!//p'; }
 
 installed() { pacman -Qq "$1" >/dev/null 2>&1; }
-# The names of $@ that are installed (also through a "provides", as pacman -Qq NAME answers), in INST:
-# one pacman -T for the whole list instead of one pacman per name (each reads the whole local
-# database: about 40 ms, so a list of 150 names took 6 s; docs/ko/system-optimization.md, chapter 14).
+# The names of $@ that are installed (also through a "provides"), in INST: one pacman -T for the whole list
+# (docs/ko/system-optimization.md, chapter 14)
 declare -A INST=()
 installed_set() {
   local n out rc; declare -A miss=(); INST=()
   (( $# )) || return 0
   out=$(pacman -T "$@" 2>/dev/null); rc=$?
-  if (( rc != 0 && rc != 127 )); then     # pacman -T itself failed: ask name by name, as before
+  if (( rc != 0 && rc != 127 )); then
     for n; do installed "$n" && INST[$n]=1; done; return 0
   fi
   while read -r n; do [[ -n $n ]] && miss[$n]=1; done <<< "$out"
   for n; do [[ -n ${miss[$n]:-} ]] || INST[$n]=1; done
 }
 
-# drop the MODE=saver (older: minimal) line that the old Minimal installation wrote
-write_mode() {
+# x86-64-v3 (proton-delayos is built for it; delay-medium asks the same)
+cpu_v3() {
+  local h; h=$(/lib/ld-linux-x86-64.so.2 --help 2>/dev/null)
+  [[ $h == *"x86-64-v3 (supported"* ]] && return 0
+  [[ $h == *"x86-64-v3"* ]] && return 1
+  grep -qw avx2 /proc/cpuinfo && grep -qw bmi2 /proc/cpuinfo && grep -qw movbe /proc/cpuinfo
+}
+
+# what "pacman -Rns <names>" would remove (-n and --print cannot be combined; the set is the same)
+would_remove() { pacman -Rs --print --print-format '%n' "$@" 2>/dev/null; }
+
+# the installed names of the list, minus the ones whose removal would fail or take a protected package
+screen() {
+  local keep=() want=() names=() n out k bad ok
+  mapfile -t keep < <(list_keep)
+  mapfile -t names < <(list_remove)
+  installed_set "${names[@]}"
+  for n in "${names[@]}"; do [[ -n ${INST[$n]:-} ]] && want+=("$n"); done
+  SCREENED=() SCREEN_OUT=""
+  (( ${#want[@]} )) || return 0
+  # the whole list at once first: names that need each other (waydroid and waydroid-script-git) go together
+  out=$(would_remove "${want[@]}")
+  ok=1
+  [[ -n $out ]] || ok=0
+  for k in "${keep[@]}"; do grep -qxF "$k" <<< "$out" && ok=0; done
+  if (( ok )); then SCREENED=("${want[@]}") SCREEN_OUT=$out; return 0; fi
+  for n in "${want[@]}"; do
+    out=$(would_remove "$n") || out=""
+    if [[ -z $out ]]; then log "skipped $n (pacman would not remove it alone: needed by something that stays)"; continue; fi
+    bad=""
+    for k in "${keep[@]}"; do grep -qxF "$k" <<< "$out" && { bad=$k; break; }; done
+    if [[ -n $bad ]]; then log "skipped $n (its removal would take the protected $bad)"; continue; fi
+    SCREENED+=("$n")
+  done
+}
+
+cmd_check() {
+  [[ -s $LIST ]] || { say "no list: $LIST"; return 1; }
+  local out k rc=0 keep=()
+  screen
+  say "${#SCREENED[@]} packages of the list would be removed: ${SCREENED[*]:-}"
+  (( ${#SCREENED[@]} )) || return 0
+  out=$(would_remove "${SCREENED[@]}")
+  mapfile -t keep < <(list_keep)
+  for k in "${keep[@]}"; do grep -qxF "$k" <<< "$out" && { say "PROTECTED PACKAGE WOULD GO: $k"; rc=1; }; done
+  say "in total $(wc -l <<< "$out") packages including dependencies"
+  printf '%s\n' "$out"
+  return $rc
+}
+
+# drop the MODE=saver / MODE=minimal line that the old Minimal installation wrote
+drop_old_mode() {
   [[ -f $MODE_CONF ]] || return 0
   sed -i -E '/^MODE=(minimal|saver)$/d' "$MODE_CONF"
-  # nothing but comments left: the file is not needed
   grep -qv '^[[:space:]]*\(#\|$\)' "$MODE_CONF" || rm -f "$MODE_CONF"
+}
+
+cmd_apply() {
+  local ed=${1:-full} out k keep=() rc
+  mkdir -p /var/lib/delay "${LOG%/*}"
+  [[ $ed == lite || $ed == minimal ]] && ed=lite || ed=full
+  echo "$ed" > "$STATE"
+  if [[ $ed == full ]]; then rm -f "$REMOVED"; say "Full"; return 0; fi
+  : > "$LOG"
+  [[ -s $LIST ]] || { say "no list ($LIST): nothing removed"; return 0; }
+  # protected packages become explicit ones: a removal with -s can then never take them along
+  mapfile -t keep < <(list_keep)
+  installed_set "${keep[@]}"
+  for k in "${keep[@]}"; do [[ -n ${INST[$k]:-} ]] && pacman -D --asexplicit "$k" >> "$LOG" 2>&1; done
+  screen
+  if (( ${#SCREENED[@]} )); then
+    out=${SCREEN_OUT:-$(would_remove "${SCREENED[@]}")}
+    for k in "${keep[@]}"; do
+      if grep -qxF "$k" <<< "$out"; then
+        say "the removal would take the protected $k: nothing removed (Lite keeps the Full packages)"
+        log "ABORT: protected $k"; return 0
+      fi
+    done
+    say "Lite: removing ${#SCREENED[@]} packages (and what only they needed)"
+    printf '%s\n' "$out" > "$REMOVED"
+    "${PACMAN[@]}" -Rns "${SCREENED[@]}" >> "$LOG" 2>&1; rc=$?
+    if (( rc )); then say "pacman -Rns failed (rc=$rc, $LOG): nothing removed"; rm -f "$REMOVED"
+    else say "removed $(wc -l < "$REMOVED") packages"; fi
+  fi
+  # services of removed packages that may be enabled by name
+  systemctl disable waydroid-container.service >/dev/null 2>&1 || true
+  return 0
 }
 
 online() {
@@ -59,32 +161,34 @@ online() {
   return 1
 }
 
+wait_lock() { local i; for (( i = 0; i < 60; i++ )); do [[ -e /var/lib/pacman/db.lck ]] || return 0; echo "waiting for another package manager"; sleep 2; done; }
+
 cmd_restore() {
   [[ $(id -u) -eq 0 ]] || { echo "restore needs root (Store: pkexec delay-sys-helper edition-full)" >&2; return 1; }
-  local want=() n have=() miss=() skipped=()
-  for (( i = 0; i < 60; i++ )); do [[ -e /var/lib/pacman/db.lck ]] || break; echo "waiting for another package manager"; sleep 2; done
+  local want=() n skipped=() v3=1
+  wait_lock
   lt "인터넷에 연결되어 있지 않습니다. 연결한 뒤 다시 시도하세요." "Not connected to the internet. Connect and try again."
   online || { echo "$LT" >&2; return 3; }
   lt ":: 패키지 목록을 받는 중" ":: Getting the package lists"; echo "$LT"
   "${PACMAN[@]}" -Sy || return $?
-  # root (pkexec): a private temp file, never a guessable /tmp name (was /tmp/delay-edition.want.$$)
+  cpu_v3 || v3=0
   local wantf; wantf=$(mktemp) || return 1
   {
     [[ -s $REMOVED ]] && cat "$REMOVED"
-    list_remove
+    list_all
     [[ -s $MEDIUM_LIST ]] && sed -e 's/\r$//' -e 's/#.*//' -e '/^[[:space:]]*$/d' "$MEDIUM_LIST" | awk '$2 != "nvidia" && $2 != "lts" && $2 != "ondemand" { print $1 }'
   } | sort -u > "$wantf"
-  # one pacman -T and one list of the repositories instead of pacman -Qq and pacman -Si per name
-  # (-Si reads every sync database: about 170 ms a name, half a minute for the list)
   local all=() n2; declare -A repo=()
   mapfile -t all < "$wantf"
+  rm -f "$wantf"
   installed_set "${all[@]}"
   while read -r n2; do repo[$n2]=1; done < <(pacman -Slq 2>/dev/null)
   for n in "${all[@]}"; do
     [[ -n $n && -z ${INST[$n]:-} ]] || continue
+    # proton-delayos stops with "illegal instruction" on a CPU without x86-64-v3 (umu-launcher takes its place)
+    [[ $n == proton-delayos* ]] && (( ! v3 )) && continue
     if [[ -n ${repo[$n]:-} ]]; then want+=("$n"); else skipped+=("$n"); fi
   done
-  rm -f "$wantf"
   lt ":: 저장소에 없어 건너뜀: " ":: Not in the repositories, skipped: "
   (( ${#skipped[@]} )) && echo "$LT${skipped[*]}"
   if (( ${#want[@]} )); then
@@ -92,37 +196,43 @@ cmd_restore() {
     # a full upgrade with it: installing into an older system without one is a partial upgrade
     "${PACMAN[@]}" -Su --needed "${want[@]}" || return $?
   fi
-  # AUR packages of the image that no repository has: the same app as a Flatpak (the Store offers them so)
-  # (an image of an older ISO had these; this one has neither: Store)
-  local fp
-  for n in "${skipped[@]}"; do
-    case "$n" in
-      google-chrome) fp=com.google.Chrome ;;
-      bottles) fp=com.usebottles.bottles ;;
-      *) continue ;;
-    esac
-    command -v flatpak >/dev/null || continue
-    # (no particle after a name: "$fp 를" read as a spelling mistake, and 을/를 depends on how the id is read)
-    lt ":: $n: Flatpak 앱으로 설치하는 중 ($fp)" ":: $n: installing as a Flatpak app ($fp)"; echo "$LT"
-    lt ":: $fp: 설치하지 못했습니다. Store에서 다시 시도하세요." ":: $fp: could not install. Try again in Store."
-    flatpak install -y --noninteractive --system flathub "$fp" || echo "$LT"
-  done
   [[ -x /usr/lib/delayos/delay-wine-fonts ]] && /usr/lib/delayos/delay-wine-fonts || true
   echo full > "$STATE"; rm -f "$REMOVED"
-  write_mode ""
-  lt ":: 추천 구성으로 돌아왔습니다" ":: Back to the recommended setup"; echo "$LT"
+  drop_old_mode
+  lt ":: Full로 바뀌었습니다. 다시 시작하면 화면 효과도 돌아옵니다." ":: This PC is now Full. Restart to get the visual effects back."; echo "$LT"
+  return 0
+}
+
+cmd_proton() {
+  [[ $(id -u) -eq 0 ]] || { echo "needs root (pkexec delay-sys-helper proton-install)" >&2; return 1; }
+  local pkg=proton-delayos
+  cpu_v3 || pkg=umu-launcher
+  installed "$pkg" && { say "$pkg is installed"; return 0; }
+  wait_lock
+  # the install medium first (no network needed when the USB stick is plugged in)
+  if /usr/lib/delayos/delay-medium install-pkgs "$pkg" >/dev/null 2>&1 && installed "$pkg"; then
+    say "$pkg installed from the install medium"; return 0
+  fi
+  lt "인터넷에 연결되어 있지 않습니다. 연결한 뒤 다시 시도하세요." "Not connected to the internet. Connect and try again."
+  online || { echo "$LT" >&2; return 3; }
+  lt ":: Proton을 설치하는 중 ($pkg)" ":: Installing Proton ($pkg)"; echo "$LT"
+  "${PACMAN[@]}" -Sy || return $?
+  "${PACMAN[@]}" -Su --needed "$pkg" || return $?
   return 0
 }
 
 cmd_status() {
   local s=""
   { read -r s < "$STATE"; } 2>/dev/null     # a read, not a cat process (the Store asks this)
-  [[ $s == minimal ]] && echo minimal || echo full
+  [[ $s == lite || $s == minimal ]] && echo lite || echo full
 }
 
 case "${1:-}" in
-  apply) exit 0 ;;
+  apply) cmd_apply "${2:-full}" ;;
   restore) cmd_restore ;;
+  proton) cmd_proton ;;
   status) cmd_status ;;
-  *) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  names) list_remove ;;
+  check) cmd_check ;;
+  *) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

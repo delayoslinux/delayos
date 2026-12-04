@@ -74,17 +74,56 @@ def _file_of(key):
     return ""
 
 
+def proton_present():
+    """A Proton the Delay Engine can use (delay-open: the system Proton builds, else umu). Lite has none until
+    "Install Proton (for games)" (delay-sys-helper proton-install)."""
+    import shutil
+    return any(os.path.isfile("/usr/share/steam/compatibilitytools.d/%s/proton" % d)
+               for d in ("proton-delayos", "proton-cachyos")) or shutil.which("umu-run") is not None
+
+
 class RuntimeApps(QObject):
-    """The settings window's list: [{key, path, name, runtime}]."""
+    """The settings window's list: [{key, path, name, runtime}], and whether Proton is installed (Lite: not until
+    the one-click install, then the Proton choice is hidden and every program runs with Wine)."""
     itemsChanged = Signal()
+    protonChanged = Signal()
     _rebuild = Signal()             # from the name thread, queued to the GUI thread
 
     def __init__(self):
         super().__init__()
         self._items = []
         self._names = {}                # key -> product name (read from the .exe in a thread)
+        self._proton = proton_present()
+        self._busy = False
+        self._proc = None
         self._rebuild.connect(self._build, Qt.QueuedConnection)
         self.reload()
+
+    def _get_proton(self):
+        return self._proton
+    proton = Property(bool, _get_proton, notify=protonChanged)
+
+    def _get_busy(self):
+        return self._busy
+    busy = Property(bool, _get_busy, notify=protonChanged)
+
+    @Slot()
+    def installProton(self):
+        """One click: pkexec delay-sys-helper proton-install; afterwards Proton is the default again (auto)."""
+        if self._busy or self._proton:
+            return
+        from PySide6.QtCore import QProcess
+        self._proc = QProcess(self)
+        self._proc.finished.connect(self._proton_done)
+        self._proc.errorOccurred.connect(self._proton_done)     # pkexec missing: not stuck "busy"
+        self._busy = True
+        self.protonChanged.emit()
+        self._proc.start("pkexec", ["/usr/lib/delayos/delay-sys-helper", "proton-install"])
+
+    def _proton_done(self, *_):
+        self._busy = False
+        self._proton = proton_present()
+        self.protonChanged.emit()
 
     def _get_items(self):
         return self._items

@@ -16,8 +16,10 @@ Window {
     Component.onCompleted: { var _ac = sys.accent(); if (_ac) Theme.accent = _ac; Theme.dark = sys.dark() }
     // delay-open may have remembered a program while the window was open
     onActiveChanged: if (active) apps.reload()
-    readonly property var values: ["auto", "proton", "wine"]
-    readonly property var labels: [qsTr("자동 선택"), "Proton", "Wine"]
+    // Lite without Proton: the Proton choice is hidden (delay-open runs every program with Wine) and the header
+    // offers "Install Proton (for games)"; once it is installed the list is the full one again
+    readonly property var values: apps.proton ? ["auto", "proton", "wine"] : ["auto", "wine"]
+    readonly property var labels: apps.proton ? [qsTr("자동 선택"), "Proton", "Wine"] : [qsTr("자동 선택"), "Wine"]
 
     Column {
         id: head
@@ -27,8 +29,15 @@ Window {
         SText { width: parent.width; text: qsTr("앱별 실행 방식"); font.pixelSize: 20; font.weight: Font.DemiBold }
         SText {
             width: parent.width
-            text: qsTr("Windows 프로그램마다 Proton과 Wine 중 무엇으로 실행할지 정합니다. 자동 선택은 Proton을 사용합니다.")
+            text: apps.proton ? qsTr("Windows 프로그램마다 Proton과 Wine 중 무엇으로 실행할지 정합니다. 자동 선택은 Proton을 사용합니다.")
+                              : qsTr("Proton이 설치되어 있지 않아 모든 프로그램이 Wine으로 실행됩니다. 게임에는 Proton을 권장합니다.")
             role: "sub"; font.pixelSize: 12; wrapMode: Text.Wrap; maximumLineCount: 3
+        }
+        SButton {
+            visible: !apps.proton
+            kind: "accent"; busy: apps.busy; enabled: !apps.busy
+            text: qsTr("Proton 설치 (게임용)")
+            onClicked: apps.installProton()
         }
     }
     SText {

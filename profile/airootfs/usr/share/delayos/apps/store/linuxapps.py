@@ -289,7 +289,13 @@ def _desktop_files(box):
 
 
 def _fail(msg, last):
+    # The person sees the plain sentence only; the tool's own last lines are in LOG (named under 고급 on the
+    # Store's Linux page) and on stderr for delay-linuxapp in a terminal.
     tail = " ".join(last[-2:]) if last else ""
+    if tail:
+        _log("failed: " + tail)
+        if sys.stderr.isatty():
+            print(tail[:300], file=sys.stderr)
     # the real reason first: "check the internet connection" was shown for a full disk and for a broken
     # Podman storage as well
     text = " ".join(last or []).lower()
@@ -298,9 +304,9 @@ def _fail(msg, last):
     elif any(w in text for w in ("configure storage", "layer not known", "storage is corrupt", "corrupted",
                                  "unexpected end of", "invalid character", "loading primary layer store",
                                  "reading information about layer", "database configuration mismatch")):
-        msg = (tr("Podman 저장소가 손상되었습니다. 터미널에서 'podman system reset'으로 초기화한 뒤 다시 설치하세요"
-               "(직접 만든 컨테이너도 함께 지워집니다)."))
-    say(100, "%s %s" % (msg, tail[:160]))
+        # (plain words: the Podman details and the reset command are under 고급 on the Store's Linux page)
+        msg = tr("Linux 앱 지원의 저장 공간이 손상되었습니다. Store의 '리눅스 앱' 화면 아래 '고급'에서 복구 방법을 확인하세요.")
+    say(100, msg)
     return 1
 
 
@@ -323,19 +329,19 @@ def _ensure_box(k, d, progress=(5, 38)):
     """Create the container (image download) and let it set itself up. True when it is ready."""
     box = d["box"]
     if box not in _box_names():
-        say(progress[0], tr("%s 컨테이너를 만드는 중… (처음 한 번, 이미지 내려받기)") % d["label"])
+        say(progress[0], tr("%s 앱을 쓸 준비를 하는 중… (처음 한 번, 필요한 파일 내려받기)") % d["label"])
         rc, last = stream(["distrobox", "create", "-Y", "--name", box, "--image", d["image"], "--no-entry",
                            "--volume", "/usr/share/fonts:%s:ro" % FONTS], lambda l: None)
         if rc != 0:
-            _fail(tr("컨테이너를 만들지 못했습니다. 인터넷 연결을 확인하세요."), last)
+            _fail(tr("%s 앱을 쓸 준비를 하지 못했습니다. 인터넷 연결을 확인하세요.") % d["label"], last)
             return False
         s = load()
         s.setdefault(k, {"apps": {}})["created"] = int(time.time())
         save(s)
-    say(progress[1] - 18, tr("%s 컨테이너를 처음 준비하는 중… (1분 정도)") % d["label"])
+    say(progress[1] - 18, tr("%s 시스템을 시작하는 중… (처음에는 1분 정도)") % d["label"])
     rc, last = stream(_enter(box, "true"), lambda l: None)
     if rc != 0:
-        _fail(tr("컨테이너를 시작하지 못했습니다."), last)
+        _fail(tr("%s 시스템을 시작하지 못했습니다.") % d["label"], last)
         return False
     return True
 
@@ -394,7 +400,7 @@ def install(distro, pkg, source=None):
         say(100, tr("패키지 이름이 올바르지 않습니다"))
         return 2
     if not _tools():
-        say(100, tr("Distrobox와 Podman이 설치되어 있지 않습니다"))
+        say(100, tr("Linux 앱 지원이 설치되어 있지 않습니다"))
         return 3
     box = d["box"]
     new_box = box not in _box_names()
@@ -413,7 +419,7 @@ def install(distro, pkg, source=None):
     def prog(line):
         if re.match(r"(Get:|Unpacking|Setting up|Installing|Downloading|\s*Installing)", line):
             pct[0] = min(88, pct[0] + 1)
-            say(pct[0], tr("%s 설치하는 중…") % pkg + " " + line[:60])
+            say(pct[0], tr("%s 설치하는 중…") % pkg)      # (not the package manager's own line: plain words only)
     say(45, tr("%s 설치하는 중…") % pkg)
     rc, last = stream(_enter(box, *_pm_install(d, source or pkg)), prog)
     if rc != 0:
@@ -470,6 +476,9 @@ def install_file(distro, path):
     if not d or not os.path.isfile(path):
         say(100, tr("파일을 찾을 수 없습니다"))
         return 2
+    if not _tools():
+        say(100, tr("Linux 앱 지원이 설치되어 있지 않습니다"))
+        return 3
     if not _ensure_box(distro, d):
         return 1
     # the container sees the home folder at the same path; anything else (a USB stick under /run/media, /tmp)
@@ -556,7 +565,7 @@ def remove(distro, pkg):
             s.pop(distro, None)
             save(s)
     elif not s[distro]["apps"]:
-        say(85, tr("남은 앱이 없어 %s 컨테이너를 지우는 중…") % d["label"])
+        say(85, tr("남은 앱이 없어 %s 시스템을 정리하는 중…") % d["label"])
         remove_box(distro)
     else:
         stop_box(box)

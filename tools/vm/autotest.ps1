@@ -71,6 +71,6 @@ switch ($Stage) {
     & "$PSScriptRoot\testvm.ps1" -Name $Name -Firmware $Firmware -SecureBoot:$SecureBoot -NoMedia -Port $Port -MemMB $MemMB -VncPass $VncPass
     Start-Sleep 70; Shot 'installed-login'
     & $vnc type $Port "$TestPass{enter}" $VncPass; Start-Sleep 25; Shot 'installed-desktop'
-    & "$PSScriptRoot\guest.ps1" sh -Vmx $vmx -User test -Pass $TestPass -Cmd '[ -d /sys/firmware/efi ] && mokutil --sb-state || echo BIOS; uname -r; pacman -Q wine-staging libreoffice-fresh gimp lutris bottles winboat-bin qemu-desktop noto-fonts-extra 2>&1 | tr "\n" ";"; echo; ls /usr/share/delayos/recovery/image/delayos-re/x86_64/ 2>&1; lsblk -o NAME,SIZE,FSTYPE,LABEL | grep -v "fd0\|zram"; ls /var/lib/delay | tr "\n" " "; systemctl --failed --no-pager | tail -2'
+    & "$PSScriptRoot\guest.ps1" sh -Vmx $vmx -User test -Pass $TestPass -Cmd '[ -d /sys/firmware/efi ] && mokutil --sb-state || echo BIOS; uname -r; pacman -Q wine-staging proton-delayos steam distrobox; cat /var/lib/delay/edition 2>&1 | tr "\n" ";"; echo; ls /usr/share/delayos/recovery/image/delayos-re/x86_64/ 2>&1; lsblk -o NAME,SIZE,FSTYPE,LABEL | grep -v "fd0\|zram"; ls /var/lib/delay | tr "\n" " "; systemctl --failed --no-pager | tail -2'
   }
 }
