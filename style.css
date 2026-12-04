@@ -130,3 +130,42 @@ h2 { margin: 0 0 36px; font-size: clamp(28px, 3.4vw, 38px); letter-spacing: -0.0
   .lightbox { padding: 64px 8px; }
   .lb-nav { top: auto; bottom: 14px; transform: none; }
 }
+
+/* install guide (install.html, ko/install.html) */
+.guide-head { padding: 64px 0 8px; }
+.guide-head h1 { font-size: clamp(34px, 4.6vw, 52px); margin-bottom: 14px; }
+.guide-head .lead { margin-bottom: 22px; }
+.toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 14px; }
+.toc a { display: inline-block; border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; color: var(--muted); }
+.toc a:hover { border-color: var(--accent); color: var(--text); }
+.guide { padding: 48px 0 72px; }
+.guide h2 { margin: 56px 0 18px; scroll-margin-top: 84px; }
+.guide h2:first-child { margin-top: 0; }
+.guide h3 { margin: 28px 0 8px; font-size: 18px; }
+.guide p, .guide li { color: var(--text); }
+.guide .steps > li { padding-bottom: 40px; }
+.guide .steps > li > h3 { margin: 2px 0 8px; scroll-margin-top: 84px; }
+.guide ul { padding-left: 1.2em; }
+.guide ul li { margin: 4px 0; }
+.shot { margin: 16px 0 0; }
+.shot img { width: 100%; min-height: 140px; border-radius: 12px; border: 1px solid var(--line); background: var(--card);
+  color: var(--muted); font-size: 14px; text-align: center; line-height: 140px; }
+.shot figcaption { margin-top: 8px; color: var(--muted); font-size: 14px; }
+.note { margin: 16px 0; padding: 14px 18px; border-radius: 12px; border: 1px solid rgba(77, 107, 254, 0.4); background: rgba(77, 107, 254, 0.08); }
+.note.warn { border-color: rgba(255, 181, 71, 0.45); background: rgba(255, 181, 71, 0.07); }
+.note > :first-child { margin-top: 0; } .note > :last-child { margin-bottom: 0; }
+.tbl { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 15px; }
+.tbl th, .tbl td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.tbl th { color: var(--muted); font-weight: 600; font-size: 14px; }
+kbd { font: 0.88em ui-monospace, Consolas, monospace; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; padding: 0 0.4em; background: #0b0f20; }
+.faq details { border: 1px solid var(--line); border-radius: 12px; background: var(--card); padding: 0 18px; margin: 10px 0; }
+.faq summary { cursor: pointer; padding: 14px 0; font-weight: 600; }
+.faq details[open] summary { border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+.faq details > p:last-child { margin-bottom: 16px; }
+.dl-help { margin: 14px 0 0; font-size: 15px; }
+.dl-help a { font-weight: 600; }
+
+/* English is the default page; a Korean browser gets a hint, never a redirect */
+.langhint { position: sticky; top: 0; z-index: 60; display: flex; justify-content: center; gap: 12px; align-items: center;
+            padding: 8px 16px; background: #1A2142; border-bottom: 1px solid var(--line); font-size: 14px; }
+.langhint button { font: inherit; color: var(--text); background: transparent; border: 0; cursor: pointer; font-size: 18px; line-height: 1; }
