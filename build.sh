@@ -379,6 +379,7 @@ fi
 # UI translations (docs/ko/i18n.md) are made from i18n/en.json before the content packages are built:
 # the shell's Tr.js table always (bash + perl), the apps' .qm tables when lrelease (qt6-tools) is installed
 bash "$HERE/tools/i18n-jstable.sh" || die "tools/i18n-jstable.sh failed"
+pacman -S --noconfirm --needed qt6-tools python >/dev/null || warn "qt6-tools could not be installed"
 if command -v lrelease6 >/dev/null || [[ -x /usr/lib/qt6/bin/lrelease ]] || command -v lrelease >/dev/null; then
   bash "$HERE/tools/i18n-qm.sh" || warn "tools/i18n-qm.sh failed: the committed .qm tables are used as they are"
 else
