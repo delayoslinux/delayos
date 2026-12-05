@@ -989,13 +989,13 @@
  "확인하지 못했습니다. 암호를 다시 입력하세요.": "Não foi possível verificar. Digite sua senha novamente.",
  "활동": "Atividade",
  "효과와 애니메이션은 이 PC의 기본 그대로": "Os efeitos e animações ficam no padrão deste PC",
- "자동 업데이트": "Atualizações automáticas",
- "자동 업데이트를 켰습니다": "Atualizações automáticas ativadas",
- "자동 업데이트를 껐습니다": "Atualizações automáticas desativadas",
- "자동 업데이트 설정을 바꾸지 못했습니다": "Não foi possível alterar as atualizações automáticas",
- "커널과 시스템, 앱을 하루에 한 번 알아서 업데이트합니다. 게임 중, 배터리 사용 중, 데이터 요금제 연결에서는 기다리고, 설치 전에 스냅샷을 만듭니다.": "Atualiza o kernel, o sistema e os apps uma vez por dia. Aguarda enquanto você joga, usa a bateria ou uma conexão limitada, e cria um snapshot antes de instalar.",
- "꺼져 있습니다. 보안 업데이트와 새 커널을 직접 설치해야 합니다.": "Desativadas. Você precisa instalar as atualizações de segurança e os novos kernels.",
- "%s 자동 설치: 시스템 %d개 · 앱 %d개": "%s instalado automaticamente: %d do sistema · %d apps",
- " · 다시 시작하면 적용됩니다": " · reinicie para aplicar",
- "%s 자동 확인: 최신 상태": "%s verificado automaticamente: atualizado"
+ "업데이트 알림": "Notificações de atualização",
+ "업데이트가 나오면 알림으로 알려 줍니다. 설치는 직접 할 때만 합니다.": "Avisa quando há atualizações. Nada é instalado sem você.",
+ "꺼져 있습니다. 업데이트는 이 화면에서 직접 확인하세요.": "Desativadas. Procure atualizações nesta página.",
+ "최신 상태 · %s": "Atualizado · %s",
+ "업데이트 %s개 사용 가능": "%s atualizações disponíveis",
+ "업데이트를 사용할 수 있습니다": "Há atualizações disponíveis",
+ "업데이트 %s개가 있습니다 (새 커널 %s 포함). 지금 업데이트할까요?": "Há %s atualizações (com o novo kernel %s). Atualizar agora?",
+ "업데이트 %s개가 있습니다. 지금 업데이트할까요?": "Há %s atualizações. Atualizar agora?",
+ "나중에": "Mais tarde"
 }

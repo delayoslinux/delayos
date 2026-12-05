@@ -1,0 +1,70 @@
+#!/bin/bash
+# delay-update-notify: tells the user that updates are available; it installs nothing. Run in the user's
+# session by delay-update-notify.timer (15 minutes after login, then every 12 hours). The notification asks:
+# "업데이트" (or a click on it) opens Settings › 업데이트 및 드라이버, where the user installs them; "나중에" closes it.
+# Settings turns it off: ~/.config/delayosrc [Updates] Notify=false.
+#
+#   - checkupdates looks at a temporary copy of the package database: the system's own is not synced, so
+#     nothing changes until the user installs (no partial upgrade)
+#   - not while a game runs (the next run tells); the same updates are told again only after 3 days,
+#     new ones at the next run
+#   - the result is written for Settings › 시스템 ([Updates] LastResult), as a check there does
+set -u
+. /usr/lib/delayos/delay-lang.sh 2>/dev/null || { lt() { LT=$2; }; }
+export LC_ALL=C
+
+[[ $(kreadconfig6 --file delayosrc --group Updates --key Notify --default true 2>/dev/null) == false ]] && exit 0
+[[ -s ${XDG_RUNTIME_DIR:-/run/user/$UID}/delay-gaming ]] && exit 0
+
+STATE=${XDG_STATE_HOME:-$HOME/.local/state}/delayos/update-notify
+mkdir -p "${STATE%/*}"
+
+# system packages (0: updates, 2: none, anything else: offline or the mirror failed: try at the next run)
+sys=$(checkupdates --nocolor 2>/dev/null); rc=$?
+(( rc == 0 || rc == 2 )) || exit 0
+mapfile -t pk < <(printf '%s\n' "$sys" | awk 'NF >= 4 && $3 == "->" {print $1 " " $4}')
+mapfile -t fp < <(flatpak remote-ls --updates --columns=application 2>/dev/null | grep .)
+n=$(( ${#pk[@]} + ${#fp[@]} ))
+
+stamp=$(date '+%-m/%-d %H:%M')
+if (( n == 0 )); then
+  lt "최신 상태 · %s" "Up to date · %s"
+  kwriteconfig6 --file delayosrc --group Updates --key LastResult "$(printf "$LT" "$stamp")" 2>/dev/null
+  rm -f "$STATE"; exit 0
+fi
+lt "업데이트 %s개 사용 가능" "%s updates available"
+kwriteconfig6 --file delayosrc --group Updates --key LastResult "$(printf "$LT" "$n")" 2>/dev/null
+
+# the same list was told less than 3 days ago: quiet
+sum=$(printf '%s\n' "${pk[@]}" "${fp[@]}" | sort | sha256sum | cut -c1-16)
+if [[ -r $STATE ]]; then
+  read -r old when < "$STATE"
+  [[ $old == "$sum" ]] && (( $(date +%s) - ${when:-0} < 3 * 86400 )) && exit 0
+fi
+printf '%s %s\n' "$sum" "$(date +%s)" > "$STATE"
+
+# a new kernel is worth naming (it needs a restart after installing)
+kernel=""
+for l in "${pk[@]}"; do
+  p=${l%% *}
+  [[ $p =~ ^linux(-[a-z0-9]+)*$ && ! $p =~ ^linux-(firmware|api) && ! $p =~ -headers$ ]] && kernel="$p ${l#* }"
+done
+
+lt "업데이트를 사용할 수 있습니다" "Updates are available"; title=$LT
+if [[ -n $kernel ]]; then
+  lt "업데이트 %s개가 있습니다 (새 커널 %s 포함). 지금 업데이트할까요?" "%s updates are available (with the new kernel %s). Update now?"
+  body=$(printf "$LT" "$n" "$kernel")
+else
+  lt "업데이트 %s개가 있습니다. 지금 업데이트할까요?" "%s updates are available. Update now?"
+  body=$(printf "$LT" "$n")
+fi
+lt "업데이트" "Update"; open=$LT
+lt "나중에" "Later"; later=$LT
+
+# the user chooses: 업데이트 (or a click on the notification) opens the updates in Settings, 나중에 closes it
+# (asked again in 3 days, or at the next run when new updates came); waits up to 6 hours
+act=$(timeout 6h notify-send -a "DelayOS" -i system-software-update -A "default=$open" -A "open=$open" -A "later=$later" "$title" "$body" 2>/dev/null)
+if [[ $act == default || $act == open ]]; then
+  setsid -f delay-settings update >/dev/null 2>&1 < /dev/null
+fi
+exit 0

@@ -2534,13 +2534,13 @@
  "시작 메뉴에서 모든 앱을 누르면 나오는 모양": "What opens when you select All apps in Start",
  "전체 화면 그리드": "Full-screen grid",
  "하드웨어": "Hardware",
- "자동 업데이트": "Automatic updates",
- "자동 업데이트를 켰습니다": "Automatic updates turned on",
- "자동 업데이트를 껐습니다": "Automatic updates turned off",
- "자동 업데이트 설정을 바꾸지 못했습니다": "Could not change automatic updates",
- "커널과 시스템, 앱을 하루에 한 번 알아서 업데이트합니다. 게임 중, 배터리 사용 중, 데이터 요금제 연결에서는 기다리고, 설치 전에 스냅샷을 만듭니다.": "Updates the kernel, the system and apps once a day by itself. Waits while you play, run on battery or use a metered connection, and takes a snapshot before installing.",
- "꺼져 있습니다. 보안 업데이트와 새 커널을 직접 설치해야 합니다.": "Off. You have to install security updates and new kernels yourself.",
- "%s 자동 설치: 시스템 %d개 · 앱 %d개": "%s installed automatically: %d system · %d apps",
- " · 다시 시작하면 적용됩니다": " · restart to apply",
- "%s 자동 확인: 최신 상태": "%s checked automatically: up to date"
+ "업데이트 알림": "Update notifications",
+ "업데이트가 나오면 알림으로 알려 줍니다. 설치는 직접 할 때만 합니다.": "Tells you when updates are available. Nothing is installed unless you do it.",
+ "꺼져 있습니다. 업데이트는 이 화면에서 직접 확인하세요.": "Off. Check for updates on this page yourself.",
+ "최신 상태 · %s": "Up to date · %s",
+ "업데이트 %s개 사용 가능": "%s updates available",
+ "업데이트를 사용할 수 있습니다": "Updates are available",
+ "업데이트 %s개가 있습니다 (새 커널 %s 포함). 지금 업데이트할까요?": "%s updates are available (with the new kernel %s). Update now?",
+ "업데이트 %s개가 있습니다. 지금 업데이트할까요?": "%s updates are available. Update now?",
+ "나중에": "Later"
 }

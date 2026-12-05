@@ -140,7 +140,7 @@ var rows = [
     [qsTr("Android 앱"), "appsupport", "android", "android apk waydroid 안드로이드"],
     [qsTr("안티치트"), "appsupport", "eac", "anti-cheat eac easy anti cheat 안티치트 cachyos fortnite 포트나이트"],
     [qsTr("업데이트 확인"), "update", "check", "update upgrade 업데이트"],
-    [qsTr("자동 업데이트"), "update", "autoupdate", "auto update automatic kernel upgrade 자동 업데이트 커널 자동설치"],
+    [qsTr("업데이트 알림"), "update", "autoupdate", "update notification notify kernel 업데이트 알림 자동 업데이트 커널"],
     [qsTr("드라이버"), "update", "drivers", "drivers nvidia amd intel gpu 그래픽 드라이버"]
 ]
 

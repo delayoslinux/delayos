@@ -1,0 +1,12 @@
+# DelayOS: a notification when updates are available (installs nothing; delay-update-notify)
+[Unit]
+Description=DelayOS: tell when updates are available
+Documentation=file:///usr/lib/delayos/delay-update-notify
+ConditionKernelCommandLine=!archisobasedir
+
+[Service]
+Type=exec
+ExecStart=/usr/lib/delayos/delay-update-notify
+Slice=background.slice
+Nice=19
+IOSchedulingClass=idle

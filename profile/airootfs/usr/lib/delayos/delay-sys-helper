@@ -7,7 +7,6 @@
 #   set-lang LOCALE     the system language (delay-setlang LOCALE <home of the calling user>), Settings › 시간 및 언어
 #   remove PKG...       pacman -Rns
 #   upgrade             pacman -Syu (+ the kernel headers and compilers DKMS needs, delay-online-setup devtools-targets)
-#   autoupdate on|off   automatic updates (delay-autoupdate.timer): /etc/delayos/autoupdate.conf AUTO=1|0
 #   clean-cache         paccache -rk1 + -ruk0 (or pacman -Sc)
 #   android-init        old name of delay-android-helper init (LineageOS without Google apps, container not enabled)
 #   enable-service UNIT systemctl enable --now (whitelisted units only)
@@ -58,6 +57,36 @@ valid_pkgs() {
 
 PACMAN=(pacman --noconfirm --noprogressbar --color never)
 wait_lock() { for _ in $(seq 60); do [[ -e /var/lib/pacman/db.lck ]] || return 0; echo "waiting for another package manager"; sleep 2; done; }
+# upgrade, Secure Boot: a new linux-delayos only together with its DelayOS-signed image. delayos-sb-general carries
+# the signed copy and the SHA-256 of the image it was made from; it is built apart from the kernel, and a kernel
+# that reached the repository first would be unsigned, which Secure Boot refuses to start.
+sb_on() {
+  local v
+  v=$(od -An -tu1 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c 2>/dev/null | awk '{print $NF}')
+  [[ $v == 1 ]]
+}
+cached_pkg() { # name: the downloaded package file of the repository version
+  local ver f
+  ver=$(pacman -Si "$1" 2>/dev/null | sed -n 's/^Version *: //p' | head -1)
+  [[ -n $ver ]] || return 1
+  for f in /var/cache/pacman/pkg/"$1-$ver"-*.pkg.tar.*; do
+    [[ -f $f && $f != *.sig ]] && { echo "$f"; return 0; }
+  done
+  return 1
+}
+kernel_signed_ready() { # 0: the linux-delayos about to be installed has its signed image (or none is needed)
+  local kp have want sp
+  pacman -Qq delayos-sb-general >/dev/null 2>&1 && sb_on || return 0
+  kp=$(cached_pkg linux-delayos) || return 1
+  have=$(bsdtar -xOf "$kp" 'usr/lib/modules/*/vmlinuz' 2>/dev/null | sha256sum | awk '{print $1}')
+  if pacman -Qqu delayos-sb-general >/dev/null 2>&1; then
+    sp=$(cached_pkg delayos-sb-general) || return 1
+    want=$(bsdtar -xOf "$sp" usr/share/delayos/secureboot/general/vmlinuz-linux-delayos.sha256 2>/dev/null | awk '{print $1}')
+  else
+    want=$(awk '{print $1}' /usr/share/delayos/secureboot/general/vmlinuz-linux-delayos.sha256 2>/dev/null)
+  fi
+  [[ -n $want && $have == "$want" ]]
+}
 
 # DelayOS is a Korean system: packages whose translations are split out get their Korean pack too
 # (names checked against the official repositories; apps not listed ship Korean inside the package).
@@ -127,17 +156,12 @@ case "$cmd" in
     # With Secure Boot on, a new linux-delayos must come with its DelayOS-signed image (delayos-sb-general),
     # or it would not start: download first, then hold the kernel back while its signed image is missing.
     "${PACMAN[@]}" -Syuw --needed "${devtools[@]}" || exit $?
-    mapfile -t hold < <(/usr/lib/delayos/delay-autoupdate sb-hold 2>/dev/null)
-    (( ${#hold[@]} )) && echo ":: Secure Boot: the new linux-delayos waits for its signed image"
+    hold=()
+    if pacman -Qqu linux-delayos >/dev/null 2>&1 && ! kernel_signed_ready; then
+      hold=(--ignore linux-delayos --ignore linux-delayos-headers)
+      echo ":: Secure Boot: the new linux-delayos waits for its signed image"
+    fi
     exec "${PACMAN[@]}" -Su --needed "${hold[@]}" "${devtools[@]}"
-    ;;
-  autoupdate)
-    case "${1:-}" in on) v=1 ;; off) v=0 ;; *) echo "usage: delay-sys-helper autoupdate on|off" >&2; exit 2 ;; esac
-    mkdir -p /etc/delayos
-    printf '# DelayOS automatic updates (설정 › 업데이트 및 드라이버): 1 = on, 0 = off
-AUTO=%s
-' "$v" > /etc/delayos/autoupdate.conf.tmp       && chmod 644 /etc/delayos/autoupdate.conf.tmp && exec mv -f /etc/delayos/autoupdate.conf.tmp /etc/delayos/autoupdate.conf
-    exit 1
     ;;
   clean-cache)
     # the newest copy of each installed package stays (a downgrade needs it); nothing of removed ones
@@ -463,5 +487,5 @@ AUTO=%s
     esac
     ;;
   *)
-    echo "usage: delay-sys-helper install|remove|upgrade|autoupdate|clean-cache|flatpak-lang|set-lang|enable-service|cpu-opt|gpu-setup|edition-full|proton-install|recovery|tools-* ..." >&2; exit 2 ;;
+    echo "usage: delay-sys-helper install|remove|upgrade|clean-cache|flatpak-lang|set-lang|enable-service|cpu-opt|gpu-setup|edition-full|proton-install|recovery|tools-* ..." >&2; exit 2 ;;
 esac

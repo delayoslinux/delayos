@@ -1,0 +1,8 @@
+# DelayOS: look for updates 15 minutes after login (the desktop has settled), then every 12 hours
+[Unit]
+Description=DelayOS: look for updates
+
+[Timer]
+OnStartupSec=15min
+OnUnitActiveSec=12h
+RandomizedDelaySec=10min

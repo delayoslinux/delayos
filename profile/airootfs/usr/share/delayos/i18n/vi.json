@@ -988,13 +988,13 @@
  "확인하지 못했습니다. 암호를 다시 입력하세요.": "Không thể xác minh. Hãy nhập lại mật khẩu.",
  "활동": "Hoạt động",
  "효과와 애니메이션은 이 PC의 기본 그대로": "Hiệu ứng và hoạt ảnh giữ theo mặc định của PC này",
- "자동 업데이트": "Cập nhật tự động",
- "자동 업데이트를 켰습니다": "Đã bật cập nhật tự động",
- "자동 업데이트를 껐습니다": "Đã tắt cập nhật tự động",
- "자동 업데이트 설정을 바꾸지 못했습니다": "Không thể thay đổi cập nhật tự động",
- "커널과 시스템, 앱을 하루에 한 번 알아서 업데이트합니다. 게임 중, 배터리 사용 중, 데이터 요금제 연결에서는 기다리고, 설치 전에 스냅샷을 만듭니다.": "Tự cập nhật kernel, hệ thống và ứng dụng mỗi ngày một lần. Chờ khi bạn chơi game, dùng pin hoặc kết nối tính phí theo dung lượng, và tạo bản chụp trước khi cài.",
- "꺼져 있습니다. 보안 업데이트와 새 커널을 직접 설치해야 합니다.": "Đang tắt. Bạn phải tự cài các bản cập nhật bảo mật và kernel mới.",
- "%s 자동 설치: 시스템 %d개 · 앱 %d개": "%s tự động cài: hệ thống %d · ứng dụng %d",
- " · 다시 시작하면 적용됩니다": " · khởi động lại để áp dụng",
- "%s 자동 확인: 최신 상태": "%s tự động kiểm tra: đã mới nhất"
+ "업데이트 알림": "Thông báo cập nhật",
+ "업데이트가 나오면 알림으로 알려 줍니다. 설치는 직접 할 때만 합니다.": "Báo cho bạn khi có bản cập nhật. Không cài gì trừ khi bạn tự làm.",
+ "꺼져 있습니다. 업데이트는 이 화면에서 직접 확인하세요.": "Đang tắt. Hãy tự kiểm tra cập nhật ở trang này.",
+ "최신 상태 · %s": "Đã mới nhất · %s",
+ "업데이트 %s개 사용 가능": "Có %s bản cập nhật",
+ "업데이트를 사용할 수 있습니다": "Có bản cập nhật",
+ "업데이트 %s개가 있습니다 (새 커널 %s 포함). 지금 업데이트할까요?": "Có %s bản cập nhật (gồm kernel mới %s). Cập nhật ngay?",
+ "업데이트 %s개가 있습니다. 지금 업데이트할까요?": "Có %s bản cập nhật. Cập nhật ngay?",
+ "나중에": "Để sau"
 }
