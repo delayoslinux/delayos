@@ -17,7 +17,7 @@ import threading
 import time
 import xml.etree.ElementTree as ET
 
-from syskit import sh, HELPER, flatpak_apps, pacman_names
+from syskit import sh, flatpak_apps, pacman_names
 if "/usr/share/delayos/apps/common" not in sys.path:
     sys.path.append("/usr/share/delayos/apps/common")
 from i18n import tr, KOREAN     # noqa: E402
@@ -791,18 +791,6 @@ def launch_argv(app_id, source, pkg):
     if nat and nat[0] in inst["repo"]:
         did = nat[1]
     return ["gtk-launch", did]
-
-
-def install_argv(source, pkg):
-    if source == "flathub":
-        return ["flatpak", "install", "-y", "--noninteractive", "--system", "flathub", pkg]
-    return ["pkexec", HELPER, "install", pkg]
-
-
-def remove_argv(source, pkg):
-    if source == "flathub":
-        return ["flatpak", "uninstall", "-y", "--noninteractive", "--system", pkg]
-    return ["pkexec", HELPER, "remove", pkg]
 
 
 PROTON_TOOLS = ("/usr/share/steam/compatibilitytools.d/proton-delayos/proton",
