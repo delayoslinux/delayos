@@ -14,7 +14,7 @@ PopupWindow {
     panelWidth: 437
     panelHeight: 80
     radius: Theme.rIsland
-    tint: Theme.dark ? Qt.rgba(14 / 255, 18 / 255, 36 / 255, Theme.lite ? 0.96 : 0.80) : Theme.glassDark
+    tint: Theme.dark ? "#0E1224" : Theme.glassDark
     rimColor: Qt.rgba(1, 1, 1, Theme.dark ? 0.14 : 0.5)
     animation: "island"
     takeFocus: false

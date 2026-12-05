@@ -1,6 +1,6 @@
 # DelayOS "low" tier, layered above /etc/xdg/kwinrc (see kdeglobals next to this file).
-# Keeps the glass (blur) at a lighter strength; drops the effects that cost GPU time on every frame of
-# a weak iGPU without changing the look much (contrast behind the glass).
+# Drops the effects that cost GPU time on every frame of a weak iGPU without changing the look much
+# (there is no glass to blur any more: blur and contrast are off for every tier in /etc/xdg/kwinrc).
 # (No "translucency" line: that effect is off in KWin by default and DelayOS never turns it on, and the
 # old "kwin4_effect_translucencyEnabled" key named it by its Plasma 5 id, so it did nothing.)
 [Plugins]
@@ -10,5 +10,3 @@ wobblywindowsEnabled=false
 # effects that are loaded at every login but rarely seen: not loaded at all (memory, start-up)
 shakecursorEnabled=false
 
-[Effect-blur]
-BlurStrength=4

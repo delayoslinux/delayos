@@ -14,6 +14,8 @@ Rectangle {
     signal doubleClicked(var mouse)
 
     radius: Theme.rCard
+    // Delay Light: the light edge, and the glow while pointed at or chosen
+    SLight { radius: root.radius; lit: root.selected || ((root.hoverable || root.clickable) && ma.containsMouse); strength: root.selected ? 0.7 : 1 }
     color: selected ? Theme.cardHover : ((hoverable || clickable) && ma.containsMouse ? Theme.cardHover : Theme.card)
     border.width: selected ? 1 : 0
     border.color: Theme.accentBorder

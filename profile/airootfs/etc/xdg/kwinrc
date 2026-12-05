@@ -8,9 +8,11 @@
 AllowTearing=true
 
 [Plugins]
-# "Glass" look (the background contrast effect's id is "contrast"; "backgroundcontrast" is no plugin id)
-blurEnabled=true
-contrastEnabled=true
+# No glass: DelayOS surfaces are solid and carry Delay Light (an accent light edge, a soft glow when lit,
+# drawn by the surfaces themselves). So KWin blurs nothing and adds no contrast behind them: no per-frame
+# blur passes behind the bar, the dock and every popup (the background contrast effect's id is "contrast")
+blurEnabled=false
+contrastEnabled=false
 # Genie minimise into the dock
 magiclampEnabled=true
 squashEnabled=false
@@ -34,11 +36,6 @@ wobblywindowsEnabled=false
 # (nightlightEnabled=false is gone: it unloaded KWin's Night Light plugin, so 설정 › 디스플레이 › 야간 모드
 # (kwinrc [NightColor] Active) did nothing. Night Light is a warm colour filter, not a light/dark switch;
 # the plugin is idle while Night Light is off.)
-
-[Effect-blur]
-# glass: ~30-40 px blur behind the top bar, dock and popups, no grain
-BlurStrength=6
-NoiseStrength=0
 
 [Effect-magiclamp]
 # genie minimise into the dock icon. KWin multiplies effect durations by the global animation speed
@@ -64,9 +61,10 @@ BorderActivate=9
 TouchBorderActivate=9
 
 [Round-Corners]
-# 18 px window corners (Theme.rWindow = rLg) (kwin-effect-rounded-corners); shadows come from the DelayOS decoration
-Size=18
-InactiveCornerRadius=18
+# 22 px window corners (Theme.rWindow = rLg) (kwin-effect-rounded-corners), as a squircle (a softer curve
+# than a circle arc: the DelayOS round look); shadows come from the DelayOS decoration
+Size=22
+InactiveCornerRadius=22
 UseNativeDecorationShadows=true
 ActiveOutlineAlpha=0
 InactiveOutlineAlpha=0
@@ -75,7 +73,7 @@ InactiveOutlineThickness=0
 DisableRoundMaximize=true
 DisableRoundFullScreen=true
 DisableRoundTile=false
-UseSquircleShape=false
+UseSquircleShape=true
 
 [Desktops]
 # 4 desktops (Control Center 데스크톱 tiles 1-4, Task View)

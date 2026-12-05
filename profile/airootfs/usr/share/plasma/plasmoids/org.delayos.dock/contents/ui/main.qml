@@ -11,7 +11,7 @@ import DelayShell as DS
 
 // DelayOS dock (ui-spec 3.2) and taskbar centre (3.4).
 // Items: Start, Search, Task View, then the pinned apps (launchers) and running apps from the
-// KDE task model. The panel draws the glass (desktop theme "DelayOS"); this applet draws the
+// KDE task model. The panel draws the solid surface (desktop theme "DelayOS"); this applet draws the
 // tiles, indicators, empty slot, tooltip and the context menu.
 PlasmoidItem {
     id: root
@@ -208,6 +208,7 @@ PlasmoidItem {
         // panel window itself ends up exactly root.dockWidth wide (dock) and the items sit at
         // fixed positions from the window edge.
         readonly property real sceneX: { width; Window.width; return mapToItem(null, 0, 0).x }
+        readonly property real sceneY: { height; Window.height; return mapToItem(null, 0, 0).y }
         // margins = window width - applet width, sampled only when the window has been resized
         // (the panel resizes asynchronously; sampling on our own width changes would run away)
         property real extra: 0
@@ -239,6 +240,14 @@ PlasmoidItem {
                     if (u.endsWith(".desktop")) tasksModel.requestAddLauncher(u)
                 }
             }
+        }
+
+        // Delay Light: the accent light edge along the top of the dock / taskbar window (the panel itself is
+        // a solid surface from the desktop theme; nothing is blurred behind it)
+        Item {
+            x: -full.sceneX; y: -full.sceneY
+            width: full.Window.width; height: 3
+            SLight { radius: root.taskbar ? 0 : Theme.rLg; tone: root.accent }
         }
 
         Row {

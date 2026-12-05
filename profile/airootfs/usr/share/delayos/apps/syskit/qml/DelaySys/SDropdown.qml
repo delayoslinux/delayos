@@ -53,7 +53,7 @@ Rectangle {
         padding: 4
         height: Math.min(list.contentHeight + 8, 320)
         focus: true
-        background: Rectangle { color: Theme.dark ? "#2B2B2F" : "#FFFFFF"; radius: Theme.rMd; border.color: Theme.rim; border.width: 1 }
+        background: Rectangle { color: Theme.dark ? "#2B2B2F" : "#FFFFFF"; radius: Theme.rMd; border.color: Theme.rim; border.width: 1; SLight { radius: Theme.rMd } }
         // opens visible from the first frame and drops 6 px into place; closes back up (opacity + translation)
         enter: Transition { ParallelAnimation {
             NumberAnimation { property: "opacity"; from: 0.3; to: 1; duration: Theme.popMs; easing.type: Easing.OutCubic }

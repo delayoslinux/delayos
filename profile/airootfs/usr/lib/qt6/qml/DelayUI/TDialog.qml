@@ -35,6 +35,7 @@ T.Dialog {
     T.Overlay.modal: Rectangle { color: Theme.scrim; Behavior on opacity { NumberAnimation { duration: Theme.ms(120) } } }
 
     background: Rectangle {
+        SLight { radius: Theme.rDialog }
         color: Theme.popupBg
         radius: Theme.rDialog
         border.width: 1

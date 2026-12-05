@@ -63,11 +63,13 @@ QtObject {
     readonly property color success: "#3FB27F"
     readonly property color danger: "#D93F3F"
 
-    // Mica-like surfaces (round 17): mostly opaque neutral grey, only lightly tinted by the wallpaper that KWin
-    // blurs behind them (BlurStrength 6), and a faint rim instead of a bright one. Without a GPU / in lite they
-    // are fully opaque (KWin does not blur there, a see-through tint would show the wallpaper sharp).
-    readonly property color glassDark: dark ? Qt.rgba(32/255,32/255,36/255, lite ? 0.98 : 0.90) : Qt.rgba(243/255,243/255,245/255, lite ? 0.98 : 0.90)
-    readonly property color glassBar: dark ? Qt.rgba(28/255,28/255,31/255, lite ? 0.97 : 0.86) : Qt.rgba(238/255,238/255,241/255, lite ? 0.97 : 0.88)
+    // Shell surfaces (top bar, dock, popups, menus, banners): solid, never see-through. DelayOS has no glass;
+    // its own look is Delay Light (DelayUI/SLight.qml): an accent light edge along a surface's top and a soft
+    // accent glow around what is lit. Nothing blurs behind a surface (KWin's blur is off), so text always
+    // reads and no frame pays for a blur pass. (The names stay: the shell and apps use them.)
+    readonly property color glassDark: dark ? "#202024" : "#F3F3F5"
+    readonly property color glassBar: dark ? "#1C1C1F" : "#EEEEF1"
+    // tiles on those surfaces (Control Center): a light veil over the solid surface below
     readonly property color glassTile: dark ? Qt.rgba(1,1,1,0.06) : Qt.rgba(1,1,1,0.70)
     readonly property color glassTileHover: dark ? Qt.rgba(1,1,1,0.09) : Qt.rgba(1,1,1,0.85)
     readonly property color rim: dark ? Qt.rgba(1,1,1,0.05) : Qt.rgba(0,0,0,0.06)
@@ -110,11 +112,11 @@ QtObject {
     // radius scale: the one set of corners for the whole system (shell, apps, KWin window corners
     // [Round-Corners] Size, the Aurorae frame and the desktop-theme SVGs use the same numbers).
     // Everything rounds to one of these five steps or is a pill (radius = height / 2).
-    readonly property int rXs: 6      // check boxes, badges, tooltips, small chips inside a control
-    readonly property int rSm: 10     // list rows, menu items, hover highlights, small tiles and icon buttons
-    readonly property int rMd: 14     // cards, menus, dropdown lists, multi-line inputs, notification rows
-    readonly property int rLg: 18     // window corners, dock, Control Center tiles, big cards
-    readonly property int rXl: 24     // popups (Start, Control Center, calendar, command bar), dialogs, banners
+    readonly property int rXs: 8      // check boxes, badges, tooltips, small chips inside a control
+    readonly property int rSm: 12     // list rows, menu items, hover highlights, small tiles and icon buttons
+    readonly property int rMd: 16     // cards, menus, dropdown lists, multi-line inputs, notification rows
+    readonly property int rLg: 22     // window corners, dock, Control Center tiles, big cards
+    readonly property int rXl: 28     // popups (Start, Control Center, calendar, command bar), dialogs, banners
     // pills (buttons, toggles, single-line fields, chips, sliders) use radius = height / 2 directly.
     // (A `pill(h)` function used to sit here next to the colour property `pill` below; nothing called it, and
     // two members with one name made `Theme.pill` ambiguous: qmllint "duplicate member". The colour stays.)

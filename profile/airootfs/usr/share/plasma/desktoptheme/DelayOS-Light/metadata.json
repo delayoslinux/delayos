@@ -2,7 +2,7 @@
     "KPlugin": {
         "Authors": [{ "Name": "DelayOS" }],
         "Category": "",
-        "Description": "DelayOS glass (light)",
+        "Description": "DelayOS (light, solid with Delay Light)",
         "EnabledByDefault": true,
         "Id": "DelayOS-Light",
         "License": "GPL-2.0+",

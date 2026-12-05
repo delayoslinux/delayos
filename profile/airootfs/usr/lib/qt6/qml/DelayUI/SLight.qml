@@ -14,7 +14,8 @@ Item {
     property bool lit: false
     property color tone: Theme.accent
     property real strength: 1.0                 // 0..1: the glow's strength
-    property bool edge: true                    // the top light edge
+    property bool edge: true                    // the light edge
+    property bool atBottom: false                 // the edge along the bottom instead (a bar at the top of the screen)
     anchors.fill: parent
     z: -1
 
@@ -39,7 +40,7 @@ Item {
     Rectangle {
         visible: sl.edge
         z: 2
-        x: sl.radius * 0.8; y: 0.5
+        x: sl.radius * 0.8; y: sl.atBottom ? parent.height - 1.5 : 0.5
         width: parent.width - 2 * x; height: 1
         gradient: Gradient { orientation: Gradient.Horizontal
             GradientStop { position: 0.0; color: Qt.rgba(sl.tone.r, sl.tone.g, sl.tone.b, 0) }

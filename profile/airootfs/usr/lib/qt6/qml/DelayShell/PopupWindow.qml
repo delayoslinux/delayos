@@ -2,11 +2,11 @@ import QtQuick
 import org.kde.plasma.core as PlasmaCore
 import DelayUI
 
-// A free-positioned glass popup living in plasmashell (Start, Command bar, CC, calendar ...).
+// A free-positioned popup living in plasmashell (Start, Command bar, CC, calendar ...).
 // The window is exactly panelWidth x panelHeight logical px at screen position (posX, posY).
 // The desktop-theme "dialogs/background" frame is kept underneath (themeFrame) because KWin
-// takes the blur region and the shadow from it; the DelayOS glass tint, rim and radius are drawn
-// here on top, so the look does not depend on the frame's own colours.
+// takes the shadow from it (it is see-through itself); the DelayOS solid surface, rim, radius and Delay
+// Light edge are drawn here on top, so the look does not depend on the frame's own colours.
 PlasmaCore.Dialog {
     id: win
 
@@ -18,6 +18,7 @@ PlasmaCore.Dialog {
     property color tint: Theme.glassDark
     property color rimColor: Theme.rim
     property bool themeFrame: true
+    property bool lightEdge: true
     property bool takeFocus: true
     // pointer input without taking keyboard focus (the notification banner: hover pauses it, a click opens it)
     property bool acceptInput: takeFocus
@@ -185,6 +186,8 @@ PlasmaCore.Dialog {
                 color: win.tint
                 border.width: 1
                 border.color: win.rimColor
+                // Delay Light: the accent light edge along the top (DelayOS's own look, in place of glass)
+                SLight { radius: glass.radius; visible: win.lightEdge }
             }
             Item {
                 id: body

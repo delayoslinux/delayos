@@ -1,6 +1,5 @@
 # DelayOS "potato" tier, layered above /etc/xdg/kwinrc (see kdeglobals next to this file).
-# No per-frame shader work: no blur or contrast behind the glass (Theme makes the glass nearly opaque,
-# as on software rendering), no rounded-corner shader, no wobbly windows; minimise
+# No per-frame shader work: no blur or contrast (off everywhere now: surfaces are solid), no rounded-corner shader, no wobbly windows; minimise
 # squashes instead of the genie (a third of the CPU). Animations are instant through kdeglobals anyway.
 [Plugins]
 blurEnabled=false

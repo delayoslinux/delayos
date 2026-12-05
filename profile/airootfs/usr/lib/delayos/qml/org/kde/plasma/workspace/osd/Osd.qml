@@ -66,9 +66,10 @@ PlasmaCore.Dialog {
             Rectangle {
                 anchors.fill: parent
                 radius: Theme.rIsland
-                color: Theme.dark ? Qt.rgba(14 / 255, 18 / 255, 36 / 255, Theme.lite ? 0.96 : 0.80) : Theme.glassDark
+                color: Theme.dark ? "#0E1224" : Theme.glassDark
                 border.width: 1
                 border.color: Qt.rgba(1, 1, 1, Theme.dark ? 0.14 : 0.5)
+                SLight { radius: Theme.rIsland }
             }
             Rectangle {
                 id: tile

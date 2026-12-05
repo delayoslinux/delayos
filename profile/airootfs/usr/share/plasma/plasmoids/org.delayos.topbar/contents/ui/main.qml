@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Window
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.kirigami as Kirigami
@@ -57,6 +58,13 @@ PlasmoidItem {
 
         // positions are measured from the panel's left edge (the containment adds its own margin)
         readonly property real sceneX: { width; return mapToItem(null, 0, 0).x }
+        readonly property real sceneY: { height; return mapToItem(null, 0, 0).y }
+        // Delay Light: the accent light edge along the bottom of the whole top bar (solid surface, no glass)
+        Item {
+            x: -full.sceneX; y: -full.sceneY
+            width: full.Window.width; height: full.Window.height
+            SLight { radius: 0; atBottom: true }
+        }
         // right-click on the empty area of the top bar: a small DelayOS menu instead of Plasma's panel menu
         BarContextArea { anchors.fill: parent }
         // logo: 16 px, centre x = 27

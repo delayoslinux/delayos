@@ -37,6 +37,7 @@ T.Menu {
     }
 
     background: Rectangle {
+        SLight { radius: Theme.rMd }
         implicitWidth: c.minWidth
         color: Theme.popupBg
         radius: Theme.rMd
