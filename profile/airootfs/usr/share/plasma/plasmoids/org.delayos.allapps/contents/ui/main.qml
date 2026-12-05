@@ -7,7 +7,7 @@ import org.kde.kirigami as Kirigami
 import DelayUI
 import DelayShell
 
-// DelayOS All-apps grid (docs/ko/ui-spec.md §7.2): full-screen, near-black over the blurred desktop,
+// DelayOS All-apps grid (docs/ko/ui-spec.md §7.2): full-screen, a solid near-black surface (no glass, nothing blurred behind it),
 // 281x32 search pill, 7 columns (pitch 149 x 137, 60 px icons), alphabetical, live filter.
 // Opened from Start's "모든 앱" chip (delay-shell show allapps) or its own shortcut.
 PlasmoidItem {
@@ -98,7 +98,7 @@ PlasmoidItem {
 
     Kicker.DashboardWindow {
         id: dash
-        backgroundColor: Qt.rgba(15 / 255, 19 / 255, 24 / 255, 0.90)
+        backgroundColor: Qt.rgba(15 / 255, 19 / 255, 24 / 255, 0.97)
         keyEventProxy: search
         // DashboardWindow takes Esc itself (keyEscapePressed) and never passes it to the items, so the Keys
         // handlers below did not run: Esc left the grid open (Korean ISO, 2026.12.05). Like Start's search:
