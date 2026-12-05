@@ -112,13 +112,15 @@ declare -A LITE_SKIP=()
 if grep -qxE 'lite|minimal' /var/lib/delay/edition 2>/dev/null; then
   while read -r _n; do [[ -n $_n ]] && LITE_SKIP[$_n]=1; done < <(bash /usr/lib/delayos/delay-edition names 2>/dev/null)
 fi
-wanted() { # $1 = list file
+# $2 = net: only the names tagged "net" (listed, not carried: they come from the network); else the others
+wanted() { # $1 = list file [$2]
   local n tag nv= v3=
   while read -r n tag _; do
     n=${n%$'\r'}; tag=${tag%$'\r'}
     [[ -z $n || $n == \#* ]] && continue
     # on demand (input methods of other languages): carried, installed by delay-setlang for that language
     [[ $tag == ondemand || $tag == lts ]] && continue
+    if [[ ${2:-} == net ]]; then [[ $tag == net ]] || continue; else [[ $tag == net ]] && continue; fi
     [[ -n ${LITE_SKIP[$n]:-} ]] && { { echo "Lite edition, skipped: $n" >> "$LOG"; } 2>/dev/null; continue; }
     if [[ $n == proton-delayos* ]]; then
       [[ -n $v3 ]] || { v3=0; cpu_v3 </dev/null && v3=1; }
@@ -159,14 +161,20 @@ cmd_install() {
   if [[ ! -s $dir/install.list ]]; then
     # no medium packages reachable: an ISO without them has nothing to do; otherwise the image names them
     if [[ -s /usr/share/delayos/medium-packages.list ]]; then
-      mapfile -t want < <(wanted /usr/share/delayos/medium-packages.list)
+      mapfile -t want < <(wanted /usr/share/delayos/medium-packages.list; wanted /usr/share/delayos/medium-packages.list net)
       missing "${want[@]}"; miss=("${MISS[@]}")
       (( ${#miss[@]} )) && queue "${miss[@]}"
     fi
     return 0
   fi
+  # "net" names (Wine, Proton: ISO size) are not on the medium: queued for the first start with a network
+  local net=()
+  mapfile -t net < <(wanted "$dir/install.list" net)
   mapfile -t want < <(wanted "$dir/install.list")
-  (( ${#want[@]} )) || return 0
+  if (( ! ${#want[@]} )); then
+    missing "${net[@]}"; (( ${#MISS[@]} )) && queue "${MISS[@]}"
+    return 0
+  fi
   conf=$(mktemp)
   cat > "$conf" <<EOF
 [options]
@@ -187,8 +195,9 @@ EOF
   rm -f "$conf" /var/lib/pacman/sync/$REPO_NAME.db /var/lib/pacman/sync/$REPO_NAME.db.sig
   # the medium is not a download cache of the installed system
   missing "${want[@]}"; miss=("${MISS[@]}")
+  (( ${#miss[@]} )) && say "pacman could not install everything from the medium (rc=$rc, $LOG)"
+  missing "${net[@]}"; miss+=("${MISS[@]}")
   if (( ${#miss[@]} )); then
-    say "pacman could not install everything from the medium (rc=$rc, $LOG)"
     queue "${miss[@]}"
   else
     rm -f "$PENDING"
