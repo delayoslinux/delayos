@@ -43,11 +43,12 @@ if [[ -r $STATE ]]; then
   [[ $old == "$sum" ]] && (( $(date +%s) - ${when:-0} < 3 * 86400 )) && exit 0
 fi
 
-# a new kernel is worth naming (it needs a restart after installing)
+# a new kernel is worth naming (it needs a restart after installing): its version only, "7.3.8" (the
+# package name and release made the sentence too long for the banner beside its two buttons)
 kernel=""
 for l in "${pk[@]}"; do
   p=${l%% *}
-  [[ $p =~ ^linux(-[a-z0-9]+)*$ && ! $p =~ ^linux-(firmware|api) && ! $p =~ -headers$ ]] && kernel="$p ${l#* }"
+  [[ $p =~ ^linux(-[a-z0-9]+)*$ && ! $p =~ ^linux-(firmware|api) && ! $p =~ -headers$ ]] && { kernel=${l#* }; kernel=${kernel%-*}; }
 done
 
 lt "업데이트를 사용할 수 있습니다" "Updates are available"; title=$LT

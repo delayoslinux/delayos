@@ -277,10 +277,15 @@ PopupWindow {
                 color: Theme.text1
                 textFormat: Text.PlainText
             }
+            // With buttons the text column is about 220 px wide: one line cut the Korean question of
+            // delay-update-notify ("… 지금 업데이트할…"). Two lines fit the 80 px banner (11 + 14 + 2 × 12 px text).
             Text {
                 width: parent.width
                 visible: text !== ""
                 text: island.bodyText
+                wrapMode: island.hasActions ? Text.Wrap : Text.NoWrap
+                maximumLineCount: island.hasActions ? 2 : 1
+                lineHeight: 0.95
                 elide: Text.ElideRight
                 font.family: Theme.font
                 font.pixelSize: 12
