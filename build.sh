@@ -643,9 +643,11 @@ LIVE_OPTS='quiet splash plymouth.use-simpledrm systemd.show_status=false rd.syst
 # language differs. global: English live session (the image as it is), second entry Korean (delay.lang=ko).
 # ko: every live entry carries delay.lang=ko (Korean session, installer, Asia/Seoul, Korean input from the
 # first start: /usr/lib/delayos/delay-livelang), second entry English (delay.lang=en; delay-livelang reads
-# the last delay.lang= of the command line). The file name says which one it is (iso_version below).
+# the last delay.lang= of the command line). delay.flavor=ko: defaults of the Korean ISO that do not follow the
+# language (Start 모든 앱 as the full-screen grid: delay-livelang for the live session, delay-postinstall for the
+# installed system). The file name says which one it is (iso_version below).
 if [[ $FLAVOR == ko ]]; then
-  LIVE_OPTS="$LIVE_OPTS delay.lang=ko"; ALT_LANG=en; ALT_TITLE='Start DelayOS in English'; ALT_HELP='DelayOS in English.'
+  LIVE_OPTS="$LIVE_OPTS delay.lang=ko delay.flavor=ko"; ALT_LANG=en; ALT_TITLE='Start DelayOS in English'; ALT_HELP='DelayOS in English.'
 else
   ALT_LANG=ko; ALT_TITLE='Start DelayOS in Korean'; ALT_HELP='DelayOS in Korean.'
 fi

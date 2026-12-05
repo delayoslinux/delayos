@@ -26,7 +26,7 @@ DelayOS는 Arch Linux와 KDE Plasma 6(Wayland) 위에 만든 게이밍 중심 �
 
 자세한 내용: [docs/ko/install-edition.md](docs/ko/install-edition.md).
 
-**Windows에서 오셨나요?** 부팅 메뉴 키, Rufus 설정, Secure Boot까지 단계별 안내: [DelayOS 설치 방법](https://robiox-ui.github.io/delayos/ko/install.html) ([소스](site/ko/install.html)).
+**Windows에서 오셨나요?** 부팅 메뉴 키, Rufus 설정, Secure Boot까지 단계별 안내: [DelayOS 설치 방법](https://robiox-ui.github.io/delayos/ko/install/) ([소스](site/ko/install/index.html)).
 
 ## 한국어 사용자를 위한 기본 설정
 

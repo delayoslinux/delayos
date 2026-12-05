@@ -28,7 +28,7 @@ DelayOS is a gaming-focused distribution built on Arch Linux and KDE Plasma 6 (W
 
 Details: [docs/en/install-edition.md](docs/en/install-edition.md).
 
-**Coming from Windows?** Step-by-step guide with the boot-menu keys, Rufus settings and Secure Boot: [How to install DelayOS](https://robiox-ui.github.io/delayos/install.html) ([source](site/install.html)).
+**Coming from Windows?** Step-by-step guide with the boot-menu keys, Rufus settings and Secure Boot: [How to install DelayOS](https://robiox-ui.github.io/delayos/install/) ([source](site/install/index.html)).
 
 ## Build
 

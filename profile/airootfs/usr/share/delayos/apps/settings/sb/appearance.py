@@ -32,6 +32,7 @@ def state():
         "layout": layout if layout in ("dock", "taskbar") else "taskbar",
         "autohide": kread("delayosrc", "Shell", "autohide", "false") == "true",
         "wallpaper": current_wallpaper(),
+        "allapps": allapps_style(),
     }
 
 
@@ -242,3 +243,36 @@ def set_autohide(on):
 def reset_pins():
     rc, _ = sh(["delay-shell-layout", "reset-pins"], 30)
     return {"ok": rc == 0}
+
+
+# ---- Start: how 모든 앱 opens ---------------------------------------------------
+# "list": the Windows 11 style list inside Start; "grid": the full-screen app grid (the design before round 17).
+# The user's choice: ~/.config/delayos/StartAllApps.qml; the system default (the Korean ISO writes "grid"):
+# /etc/delayos/StartAllApps.qml; neither: "list". Read by org.delayos.start (main.qml).
+ALLAPPS_USER = os.path.expanduser("~/.config/delayos/StartAllApps.qml")
+ALLAPPS_SYSTEM = "/etc/delayos/StartAllApps.qml"
+
+
+def _allapps_read(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            m = re.search(r'style\s*:\s*"(list|grid)"', f.read())
+        return m.group(1) if m else ""
+    except OSError:
+        return ""
+
+
+def allapps_style():
+    return _allapps_read(ALLAPPS_USER) or _allapps_read(ALLAPPS_SYSTEM) or "list"
+
+
+def set_allapps(style):
+    if style not in ("list", "grid"):
+        return {"ok": False}
+    os.makedirs(os.path.dirname(ALLAPPS_USER), exist_ok=True)
+    tmp = ALLAPPS_USER + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write('import QtQml\nQtObject { property string style: "%s" }\n' % style)
+    os.replace(tmp, ALLAPPS_USER)
+    sh(["delay-shell", "query", "start-allapps", style], 10)
+    return {"ok": True}

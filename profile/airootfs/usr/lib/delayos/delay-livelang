@@ -9,6 +9,12 @@
 # zone Asia/Seoul (here and as the installer's suggestion). Only runs on the live medium: the installed system
 # gets its language from the installer (Calamares starts in the live session's language, so its locale page
 # suggests that language).
+# Korean ISO (build.sh --flavor ko adds delay.flavor=ko to every entry): its defaults that do not follow the
+# language. Start opens 모든 앱 as the full-screen grid (org.delayos.start main.qml; 설정 can switch it back).
+if grep -q 'delay\.flavor=ko' /proc/cmdline; then
+  mkdir -p /etc/delayos
+  printf 'import QtQml\nQtObject { property string style: "grid" }\n' > /etc/delayos/StartAllApps.qml
+fi
 lang=$(sed -n 's/.*[ ]delay\.lang=\([A-Za-z_@-]*\).*/\1/p' /proc/cmdline)
 lang=$(printf '%s' "$lang" | tr - _)
 case "$lang" in

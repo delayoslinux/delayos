@@ -225,7 +225,8 @@ PopupWindow {
                     Keys.onPressed: (e) => { if (Theme.isActivate(e)) { if (!e.isAutoRepeat) clicked(null); e.accepted = true } else panel.typeAhead(e) }
                     // the 모든 앱 list in this popup (the full-screen org.delayos.allapps grid stays for its own
                     // shortcut / `delay-shell show allapps`); from the keyboard the keys go into the list
-                    onClicked: (mouse) => panel.showAllApps(!mouse)
+                    // "grid" (설정 › 개인 설정 › 시작; the Korean ISO's default): the full-screen grid instead
+                    onClicked: (mouse) => { if (panel.applet && panel.applet.allAppsStyle === "grid") { panel.close(); ShellBus.show("allapps") } else panel.showAllApps(!mouse) }
                 }
             }
 

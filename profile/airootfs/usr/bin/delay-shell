@@ -8,6 +8,7 @@
 
 popups: start commandbar controlcenter calendar clipboard emoji winx allapps
         ("query perfmode MODE" is not a popup: DelayShell/PerfModeSync.qml takes the power mode from it)
+        ("query start-allapps list|grid": how Start shows 모든 앱, from 설정 › 개인 설정; start/main.qml)
         ("hide all" closes every popup)
 
 Inside plasmashell the dock/top bar use the in-process DelayShell.ShellBus instead; this script
@@ -19,7 +20,7 @@ which only accepts signals from that well-known name).
 """
 import sys
 
-NAMES = ("start", "commandbar", "controlcenter", "calendar", "clipboard", "emoji", "perfmode",
+NAMES = ("start", "commandbar", "controlcenter", "calendar", "clipboard", "emoji", "perfmode", "start-allapps",
          "winx", "allapps", "all")
 
 

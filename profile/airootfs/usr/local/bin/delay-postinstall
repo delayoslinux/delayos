@@ -357,6 +357,13 @@ esac
 # docs/ko/secure-boot.md): the installer bound the medium's package folder to /run/delayos-medium/pkgs
 # (delay-medium stage) and they are installed from there, without a network. Whatever cannot be
 # installed now is installed by delay-medium-apps.service on the first start with a network.
+# Korean ISO (build.sh --flavor ko: delay.flavor=ko on the live command line, which this chroot shares):
+# Start opens 모든 앱 as the full-screen grid by default (Settings > Personalisation > Start can switch it).
+# The image itself is the same in both ISOs, so the default is written here (and by delay-livelang live).
+if grep -q 'delay\.flavor=ko' /proc/cmdline 2>/dev/null; then
+  mkdir -p /etc/delayos
+  printf 'import QtQml\nQtObject { property string style: "grid" }\n' > /etc/delayos/StartAllApps.qml
+fi
 # Edition (installer page "Choose your edition", DELAYOS_EDITION = full | lite, docs/en/install-edition.md):
 # delay-edition records it first; Lite removes usr/share/delayos/minimal-remove.list from the copied image
 # (pacman -Rns, offline) and delay-medium then leaves the Lite names out of the medium packages. Full gets all

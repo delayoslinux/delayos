@@ -2519,5 +2519,9 @@
  "휴지통을 비웠어요": "Emptied the Trash",
  "휴지통의 항목 %1개를 모두 영구 삭제할까요? 되돌릴 수 없어요.": "Permanently delete all %1 items in the Trash? This can't be undone.",
  "휴지통이 비어 있어요": "The Trash is empty",
- "흰색": "White"
+ "흰색": "White",
+ "모든 앱 보기": "All apps view",
+ "시작 메뉴 안의 목록": "List inside Start",
+ "시작 메뉴에서 모든 앱을 누르면 나오는 모양": "What opens when you select All apps in Start",
+ "전체 화면 그리드": "Full-screen grid"
 }

@@ -101,6 +101,21 @@ SPage {
         subtitle: qsTr("작업 표시줄에 처음 있던 앱을 되돌립니다. 설치된 앱은 그대로 유지됩니다.")
         SButton { text: qsTr("초기화"); onClicked: win.call("sb.appearance.reset_pins", [], function(r) { win.toast(qsTr("고정 항목을 초기화했습니다")) }) }
     }
+    SHeader { text: qsTr("시작"); property string key: "start"; function highlight() {} }
+    SRow {
+        key: "allapps"; icon: "view-list-icons"; iconColor: Theme.accentText
+        title: qsTr("모든 앱 보기")
+        subtitle: qsTr("시작 메뉴에서 모든 앱을 누르면 나오는 모양")
+        SDropdown {
+            readonly property var styles: ["list", "grid"]
+            model: [qsTr("시작 메뉴 안의 목록"), qsTr("전체 화면 그리드")]
+            currentIndex: Math.max(0, styles.indexOf(ap.st.allapps || "list"))
+            onActivated: (i) => {
+                ap.st = Object.assign({}, ap.st, { allapps: styles[i] })
+                win.call("sb.appearance.set_allapps", [styles[i]])
+            }
+        }
+    }
     SHeader { text: qsTr("관련 설정") }
     SRow { icon: "g:font"; title: qsTr("글꼴"); subtitle: qsTr("글꼴 및 크기"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_fonts"]) }
     SRow { icon: "g:cursor"; title: qsTr("마우스 포인터"); subtitle: qsTr("포인터 모양 및 크기"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_cursortheme"]) }
