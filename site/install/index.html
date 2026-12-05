@@ -50,7 +50,7 @@
       <li><a href="#step-5">5. Start DelayOS</a></li>
       <li><a href="#step-6">6. Install</a></li>
       <li><a href="#secure-boot">Secure Boot</a></li>
-      <li><a href="#vm">Try it in a VM</a></li>
+      <li><a href="#vm">Try it in VirtualBox</a></li>
       <li><a href="#faq">FAQ</a></li>
     </ul>
   </div>
@@ -171,15 +171,19 @@
       <p><b>Or turn Secure Boot off</b> in the firmware settings: then the USB stick starts without the blue screen. DelayOS installed this way does not start with Secure Boot until you run one command in DelayOS (<code>sudo delay-winsetup sb-setup</code>); after that you can turn Secure Boot back on. If Windows uses BitLocker, have your recovery key ready before changing Secure Boot.</p>
     </div>
 
-    <h2 id="vm">Try it in a virtual machine first</h2>
-    <p>A virtual machine runs DelayOS in a window on Windows, without touching your disk. Good for looking around; games run slowly there.</p>
-    <ol>
-      <li>Install <b>VMware Workstation</b> (free for personal use) or <b>VirtualBox</b>.</li>
-      <li>Create a new virtual machine. Type: <b>Linux</b>, version: <b>Arch Linux (64-bit)</b> (or "Other Linux 64-bit").</li>
-      <li>Give it <b>4 GB of memory or more</b>, <b>2 or more CPUs</b> and a <b>40 GB or larger</b> disk.</li>
-      <li>Turn on <b>EFI</b> (VirtualBox: Settings › System › Enable EFI; VMware: Options › Advanced › Firmware type UEFI).</li>
-      <li>Attach the DelayOS ISO as the CD/DVD drive and start the virtual machine.</li>
+    <h2 id="vm">Try it in VirtualBox first</h2>
+    <p>A virtual machine runs DelayOS in a window on Windows, without touching your disk or Windows. Good for looking around; games run slowly there. The free <b>VirtualBox</b> works well. The one thing to change from its suggestions is the <b>memory and disk size</b>: with VirtualBox's suggested 1 GB and 8 GB, DelayOS only starts a simple desktop and cannot be installed.</p>
+    <ol class="steps">
+      <li><h3>Install VirtualBox</h3><p>Download it from <a href="https://www.virtualbox.org/wiki/Downloads">virtualbox.org</a> (“Windows hosts”) and install it with the default options.</p></li>
+      <li><h3>Click <b>New</b></h3><p><b>Name</b>: DelayOS. <b>ISO Image</b>: choose the DelayOS ISO you downloaded. <b>Type</b>: Linux, <b>Version</b>: Arch Linux (64-bit). If you see <b>Skip Unattended Installation</b>, tick it.</p></li>
+      <li><h3>Hardware: change two numbers</h3><p><b>Base Memory</b>: <b>4096 MB</b> (at least 2048 MB). <b>Processors</b>: <b>2</b> or more. Leave “Enable EFI” as it is.</p></li>
+      <li><h3>Hard disk: 40 GB</h3><p>Set <b>Disk Size</b> to <b>40 GB</b>. The suggested 8 GB is too small: DelayOS needs at least 20 GB.</p></li>
+      <li><h3>Click <b>Finish</b>, then <b>Start</b></h3><p>DelayOS starts in the window. Click <b>Install DelayOS</b> and follow the same steps as on a PC (<a href="#step-6">step 6</a>). When it is done, the virtual machine restarts into the installed DelayOS; if it starts the DVD again, close the window, open <b>Settings › Storage</b> and remove the ISO from the optical drive.</p></li>
     </ol>
+    <div class="note">
+      <p><b>Started with a plain top bar and a message about memory?</b> The virtual machine has too little memory. Turn it off (Power › Shut down), open <b>Settings › System</b> in VirtualBox, set <b>Base Memory</b> to 4096 MB and start it again.</p>
+      <p><b>VMware Workstation</b> (also free for personal use) works too: Linux › Other Linux 6.x kernel 64-bit, 4 GB memory, 2 CPUs, 40 GB disk.</p>
+    </div>
 
     <h2 id="faq">Questions</h2>
     <div class="faq">

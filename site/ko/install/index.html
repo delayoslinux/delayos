@@ -50,7 +50,7 @@
       <li><a href="#step-5">5. DelayOS 시작</a></li>
       <li><a href="#step-6">6. 설치</a></li>
       <li><a href="#secure-boot">Secure Boot</a></li>
-      <li><a href="#vm">가상 머신에서 먼저 써 보기</a></li>
+      <li><a href="#vm">VirtualBox로 써 보기</a></li>
       <li><a href="#faq">자주 묻는 질문</a></li>
     </ul>
   </div>
@@ -171,15 +171,19 @@
       <p><b>또는 펌웨어 설정에서 Secure Boot를 끄면</b> 파란 화면 없이 USB가 시작됩니다. 이렇게 설치한 DelayOS는 DelayOS에서 명령 하나(<code>sudo delay-winsetup sb-setup</code>)를 실행하기 전까지 Secure Boot로 시작하지 않습니다. 실행한 뒤에는 Secure Boot를 다시 켜도 됩니다. Windows에서 BitLocker를 쓰고 있다면 Secure Boot를 바꾸기 전에 복구 키를 준비해 두세요.</p>
     </div>
 
-    <h2 id="vm">가상 머신에서 먼저 써 보기</h2>
-    <p>가상 머신은 디스크를 건드리지 않고 Windows 안의 창에서 DelayOS를 실행합니다. 둘러보기에는 좋지만 게임은 느립니다.</p>
-    <ol>
-      <li><b>VMware Workstation</b>(개인 사용 무료) 또는 <b>VirtualBox</b>를 설치합니다.</li>
-      <li>새 가상 머신을 만듭니다. 종류: <b>Linux</b>, 버전: <b>Arch Linux (64-bit)</b>(또는 "Other Linux 64-bit").</li>
-      <li>메모리 <b>4 GB 이상</b>, CPU <b>2개 이상</b>, 디스크 <b>40 GB 이상</b>.</li>
-      <li><b>EFI</b>를 켭니다(VirtualBox: 설정 › 시스템 › EFI 활성화, VMware: Options › Advanced › Firmware type UEFI).</li>
-      <li>DelayOS ISO를 CD/DVD 드라이브에 연결하고 가상 머신을 시작합니다.</li>
+    <h2 id="vm">VirtualBox에서 먼저 써 보기</h2>
+    <p>가상 머신은 디스크와 Windows를 건드리지 않고 Windows 안의 창에서 DelayOS를 실행합니다. 둘러보기에는 좋지만 게임은 느립니다. 무료인 <b>VirtualBox</b>로 충분합니다. VirtualBox가 제안하는 값에서 <b>메모리와 디스크 크기</b>만 바꾸세요. 제안값(1 GB, 8 GB)으로는 DelayOS가 간단한 화면으로만 켜지고 설치할 수 없습니다.</p>
+    <ol class="steps">
+      <li><h3>VirtualBox 설치</h3><p><a href="https://www.virtualbox.org/wiki/Downloads">virtualbox.org</a>에서 “Windows hosts”를 받아 기본 옵션 그대로 설치합니다.</p></li>
+      <li><h3><b>새로 만들기</b>(New) 누르기</h3><p><b>이름</b>: DelayOS. <b>ISO 이미지</b>: 받아 둔 DelayOS ISO. <b>종류</b>: Linux, <b>버전</b>: Arch Linux (64-bit). <b>무인 설치 건너뛰기</b>(Skip Unattended Installation)가 보이면 체크합니다.</p></li>
+      <li><h3>하드웨어: 숫자 두 개 바꾸기</h3><p><b>기본 메모리</b>: <b>4096 MB</b>(최소 2048 MB). <b>프로세서</b>: <b>2개</b> 이상. “EFI 활성화”는 그대로 둡니다.</p></li>
+      <li><h3>하드 디스크: 40 GB</h3><p><b>디스크 크기</b>를 <b>40 GB</b>로 정합니다. 제안되는 8 GB는 너무 작습니다. DelayOS는 20 GB 이상이 필요합니다.</p></li>
+      <li><h3><b>완료</b>, 그다음 <b>시작</b></h3><p>창 안에서 DelayOS가 켜집니다. <b>DelayOS 설치</b>를 누르고 PC와 같은 순서로 진행하세요(<a href="#step-6">6단계</a>). 설치가 끝나면 설치된 DelayOS로 다시 시작합니다. DVD 화면이 다시 나오면 창을 닫고 <b>설정 › 저장소</b>에서 광학 드라이브의 ISO를 빼 주세요.</p></li>
     </ol>
+    <div class="note">
+      <p><b>위쪽에 막대 하나만 있는 간단한 화면과 메모리 안내가 나왔나요?</b> 가상 머신의 메모리가 부족한 것입니다. 끄고([전원] › [끄기]) VirtualBox에서 <b>설정 › 시스템</b>을 열어 <b>기본 메모리</b>를 4096 MB로 바꾼 뒤 다시 시작하세요.</p>
+      <p><b>VMware Workstation</b>(개인 사용 무료)도 됩니다: Linux › Other Linux 6.x kernel 64-bit, 메모리 4 GB, CPU 2개, 디스크 40 GB.</p>
+    </div>
 
     <h2 id="faq">자주 묻는 질문</h2>
     <div class="faq">
