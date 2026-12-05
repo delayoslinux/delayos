@@ -3,7 +3,7 @@
   {
    "category": "Browsers",
    "download": 131330199,
-   "icon": "https://dl.flathub.org/media/icons/128x128/org.mozilla.firefox.png",
+   "icon": "/usr/share/delayos/store/icons/org.mozilla.firefox.png",
    "id": "org.mozilla.firefox",
    "name": "Firefox",
    "pkg": "org.mozilla.firefox",
@@ -18,7 +18,7 @@
   {
    "category": "Browsers",
    "download": 162233780,
-   "icon": "https://dl.flathub.org/media/com/google/Chrome/8f82836dd0cd2c34c9fcec60acef2d41/icons/128x128/com.google.Chrome.png",
+   "icon": "/usr/share/delayos/store/icons/com.google.Chrome.png",
    "id": "com.google.Chrome",
    "name": "Google Chrome",
    "pkg": "com.google.Chrome",
@@ -33,7 +33,7 @@
   {
    "category": "Browsers",
    "download": 215954785,
-   "icon": "https://dl.flathub.org/media/com/microsoft/Edge/f08d9c7c583dedf0856bcf30deb5f780/icons/128x128/com.microsoft.Edge.png",
+   "icon": "/usr/share/delayos/store/icons/com.microsoft.Edge.png",
    "id": "com.microsoft.Edge",
    "name": "Microsoft Edge",
    "pkg": "com.microsoft.Edge",
@@ -47,7 +47,7 @@
   {
    "category": "Browsers",
    "download": 236342089,
-   "icon": "https://dl.flathub.org/media/com/brave/Browser/cde943597ad0332b4c5836c45e7fee0a/icons/128x128/com.brave.Browser.png",
+   "icon": "/usr/share/delayos/store/icons/com.brave.Browser.png",
    "id": "com.brave.Browser",
    "name": "Brave",
    "pkg": "com.brave.Browser",
@@ -61,7 +61,7 @@
   {
    "category": "Browsers",
    "download": 205204022,
-   "icon": "https://dl.flathub.org/media/com/opera/Opera/b51e3a94188dba574b10753a6992e53b/icons/128x128/com.opera.Opera.png",
+   "icon": "/usr/share/delayos/store/icons/com.opera.Opera.png",
    "id": "com.opera.Opera",
    "name": "Opera",
    "pkg": "com.opera.Opera",
@@ -75,7 +75,7 @@
   {
    "category": "Browsers",
    "download": 218704209,
-   "icon": "https://dl.flathub.org/media/com/vivaldi/Vivaldi/1e6c2ffaa01c9bf3c423e8807f68f5c5/icons/128x128/com.vivaldi.Vivaldi.png",
+   "icon": "/usr/share/delayos/store/icons/com.vivaldi.Vivaldi.png",
    "id": "com.vivaldi.Vivaldi",
    "name": "Vivaldi",
    "pkg": "com.vivaldi.Vivaldi",
@@ -89,7 +89,7 @@
   {
    "category": "Chat",
    "download": 253410248,
-   "icon": "https://dl.flathub.org/media/com/discordapp/Discord/df9352f454fe2b28fe30f43ee0e3950a/icons/128x128/com.discordapp.Discord.png",
+   "icon": "/usr/share/delayos/store/icons/com.discordapp.Discord.png",
    "id": "com.discordapp.Discord",
    "name": "Discord",
    "pkg": "com.discordapp.Discord",
@@ -104,7 +104,7 @@
   {
    "category": "Chat",
    "download": 118748410,
-   "icon": "https://dl.flathub.org/media/org/telegram/desktop/af33066ba53989ab2853bf732502f6c1/icons/128x128/org.telegram.desktop.png",
+   "icon": "/usr/share/delayos/store/icons/org.telegram.desktop.png",
    "id": "org.telegram.desktop",
    "name": "Telegram",
    "pkg": "org.telegram.desktop",
@@ -119,7 +119,7 @@
   {
    "category": "Chat",
    "download": 145027118,
-   "icon": "https://dl.flathub.org/media/com/rtosta/zapzap/851e317d867f831ae5e68a30ae736e2a/icons/128x128/com.rtosta.zapzap.png",
+   "icon": "/usr/share/delayos/store/icons/com.rtosta.zapzap.png",
    "id": "com.rtosta.zapzap",
    "name": "ZapZap (WhatsApp)",
    "pkg": "com.rtosta.zapzap",
@@ -133,7 +133,7 @@
   {
    "category": "Chat",
    "download": 158165319,
-   "icon": "https://dl.flathub.org/media/org/signal/Signal/c8dfeace83c3bdd013a60d5afdbeb9da/icons/128x128/org.signal.Signal.png",
+   "icon": "/usr/share/delayos/store/icons/org.signal.Signal.png",
    "id": "org.signal.Signal",
    "name": "Signal",
    "pkg": "org.signal.Signal",
@@ -147,7 +147,7 @@
   {
    "category": "Chat",
    "download": 238842595,
-   "icon": "https://dl.flathub.org/media/com/slack/Slack/361882de81967f871060bbabef70d387/icons/128x128/com.slack.Slack.png",
+   "icon": "/usr/share/delayos/store/icons/com.slack.Slack.png",
    "id": "com.slack.Slack",
    "name": "Slack",
    "pkg": "com.slack.Slack",
@@ -161,7 +161,7 @@
   {
    "category": "Chat",
    "download": 311340096,
-   "icon": "https://dl.flathub.org/media/us/zoom/Zoom/4c27847441e36b86260f273a500acbc6/icons/128x128/us.zoom.Zoom.png",
+   "icon": "/usr/share/delayos/store/icons/us.zoom.Zoom.png",
    "id": "us.zoom.Zoom",
    "name": "Zoom",
    "pkg": "us.zoom.Zoom",
@@ -175,7 +175,7 @@
   },
   {
    "category": "Chat",
-   "icon": "internet-web-browser",
+   "icon": "/usr/share/delayos/store/icons/web.teams.jpg",
    "id": "web.teams",
    "name": "Microsoft Teams",
    "source": "web",
@@ -188,7 +188,7 @@
   {
    "category": "Chat",
    "download": 202078156,
-   "icon": "https://dl.flathub.org/media/im/riot/Riot/9bbd3d7fdf46ea030a23febc508c70a1/icons/128x128/im.riot.Riot.png",
+   "icon": "/usr/share/delayos/store/icons/im.riot.Riot.png",
    "id": "im.riot.Riot",
    "name": "Element",
    "pkg": "im.riot.Riot",
@@ -201,7 +201,7 @@
   },
   {
    "category": "Chat",
-   "icon": "internet-chat",
+   "icon": "/usr/share/delayos/store/icons/engine.line.jpg",
    "id": "engine.line",
    "name": "LINE",
    "source": "engine",
@@ -213,7 +213,7 @@
   },
   {
    "category": "Chat",
-   "icon": "internet-chat",
+   "icon": "/usr/share/delayos/store/icons/engine.kakaotalk.jpg",
    "id": "engine.kakaotalk",
    "name": "KakaoTalk",
    "source": "engine",
@@ -226,7 +226,7 @@
   {
    "category": "Media",
    "download": 160581520,
-   "icon": "https://dl.flathub.org/media/com/spotify/Client/2be38d678bbcc0e04cec0c19c60a80fe/icons/128x128/com.spotify.Client.png",
+   "icon": "/usr/share/delayos/store/icons/com.spotify.Client.png",
    "id": "com.spotify.Client",
    "name": "Spotify",
    "pkg": "com.spotify.Client",
@@ -241,7 +241,7 @@
   {
    "category": "Media",
    "desktop": "vlc",
-   "icon": "https://dl.flathub.org/media/org/videolan/VLC/c1c97dde88a22efc4a61b9737d318570/icons/128x128/org.videolan.VLC.png",
+   "icon": "/usr/share/delayos/store/icons/org.videolan.VLC.png",
    "id": "org.videolan.VLC",
    "name": "VLC",
    "pkg": "vlc",
@@ -256,7 +256,7 @@
   {
    "category": "Media",
    "download": 103159638,
-   "icon": "https://dl.flathub.org/media/io/mpv/Mpv/86274097cc75b626eca9fe6de46c1258/icons/128x128/io.mpv.Mpv.png",
+   "icon": "/usr/share/delayos/store/icons/io.mpv.Mpv.png",
    "id": "io.mpv.Mpv",
    "name": "mpv",
    "pkg": "io.mpv.Mpv",
@@ -270,7 +270,7 @@
   {
    "category": "Media",
    "download": 224814184,
-   "icon": "https://dl.flathub.org/media/com/obsproject/Studio/96d6415bfdde18eb1806407f2d4bb361/icons/128x128/com.obsproject.Studio.png",
+   "icon": "/usr/share/delayos/store/icons/com.obsproject.Studio.png",
    "id": "com.obsproject.Studio",
    "name": "OBS Studio",
    "pkg": "com.obsproject.Studio",
@@ -285,7 +285,7 @@
   {
    "category": "Media",
    "download": 23723611,
-   "icon": "https://dl.flathub.org/media/org/audacityteam/Audacity/0ad4a24524b6c06220649dc83a08ae81/icons/128x128/org.audacityteam.Audacity.png",
+   "icon": "/usr/share/delayos/store/icons/org.audacityteam.Audacity.png",
    "id": "org.audacityteam.Audacity",
    "name": "Audacity",
    "pkg": "org.audacityteam.Audacity",
@@ -299,7 +299,7 @@
   {
    "category": "Media",
    "download": 109124114,
-   "icon": "https://dl.flathub.org/media/org/kde/kdenlive.desktop/43ea1daa3a961b305292f8cd7ccae60f/icons/128x128/org.kde.kdenlive.desktop.png",
+   "icon": "/usr/share/delayos/store/icons/org.kde.kdenlive.png",
    "id": "org.kde.kdenlive",
    "name": "Kdenlive",
    "pkg": "org.kde.kdenlive",
@@ -313,7 +313,7 @@
   {
    "category": "Media",
    "download": 107827336,
-   "icon": "https://dl.flathub.org/media/org/shotcut/Shotcut/c6c9911162213f0f4e4f246342019836/icons/128x128/org.shotcut.Shotcut.png",
+   "icon": "/usr/share/delayos/store/icons/org.shotcut.Shotcut.png",
    "id": "org.shotcut.Shotcut",
    "name": "Shotcut",
    "pkg": "org.shotcut.Shotcut",
@@ -327,7 +327,7 @@
   {
    "category": "Media",
    "download": 43720259,
-   "icon": "https://dl.flathub.org/media/fr/handbrake/ghb/ba64e7a37b2b3270d6065fdca313dfa3/icons/128x128/fr.handbrake.ghb.png",
+   "icon": "/usr/share/delayos/store/icons/fr.handbrake.ghb.png",
    "id": "fr.handbrake.ghb",
    "name": "HandBrake",
    "pkg": "fr.handbrake.ghb",
@@ -341,7 +341,7 @@
   {
    "category": "Media",
    "download": 54190040,
-   "icon": "https://dl.flathub.org/media/com/stremio/Stremio/4c15823ec1226bd2af8a279d2f3b768b/icons/128x128/com.stremio.Stremio.png",
+   "icon": "/usr/share/delayos/store/icons/com.stremio.Stremio.png",
    "id": "com.stremio.Stremio",
    "name": "Stremio",
    "pkg": "com.stremio.Stremio",
@@ -355,7 +355,7 @@
   {
    "category": "Media",
    "download": 151216517,
-   "icon": "https://dl.flathub.org/media/tv/plex/PlexDesktop/8f47778b3ea5bdcfc25f82145c6087fb/icons/128x128/tv.plex.PlexDesktop.png",
+   "icon": "/usr/share/delayos/store/icons/tv.plex.PlexDesktop.png",
    "id": "tv.plex.PlexDesktop",
    "name": "Plex",
    "pkg": "tv.plex.PlexDesktop",
@@ -369,7 +369,7 @@
   {
    "category": "Media",
    "download": 142000101,
-   "icon": "https://dl.flathub.org/media/org/jellyfin/JellyfinDesktop/327f0750235154557b9d79138cc59a3f/icons/128x128/org.jellyfin.JellyfinDesktop.png",
+   "icon": "/usr/share/delayos/store/icons/org.jellyfin.JellyfinDesktop.png",
    "id": "org.jellyfin.JellyfinDesktop",
    "name": "Jellyfin Desktop",
    "pkg": "org.jellyfin.JellyfinDesktop",
@@ -383,7 +383,7 @@
   {
    "category": "Office",
    "desktop": "libreoffice-startcenter",
-   "icon": "https://dl.flathub.org/media/org/libreoffice/LibreOffice/341e8fb5e2267b0cdc5e932b3886a08e/icons/128x128/org.libreoffice.LibreOffice.png",
+   "icon": "/usr/share/delayos/store/icons/org.libreoffice.LibreOffice.png",
    "id": "org.libreoffice.LibreOffice",
    "name": "LibreOffice",
    "pkg": "libreoffice-fresh",
@@ -398,7 +398,7 @@
   {
    "category": "Office",
    "download": 415982957,
-   "icon": "https://dl.flathub.org/media/org/onlyoffice/desktopeditors/3760ea2b23912d02a32ae35898f66582/icons/128x128/org.onlyoffice.desktopeditors.png",
+   "icon": "/usr/share/delayos/store/icons/org.onlyoffice.desktopeditors.png",
    "id": "org.onlyoffice.desktopeditors",
    "name": "ONLYOFFICE",
    "pkg": "org.onlyoffice.desktopeditors",
@@ -412,7 +412,7 @@
   {
    "category": "Office",
    "download": 333652947,
-   "icon": "https://dl.flathub.org/media/com/wps/Office/a53ee724e988abadc2128d3f12d45936/icons/128x128/com.wps.Office.png",
+   "icon": "/usr/share/delayos/store/icons/com.wps.Office.png",
    "id": "com.wps.Office",
    "name": "WPS Office",
    "pkg": "com.wps.Office",
@@ -426,7 +426,7 @@
   {
    "category": "Office",
    "desktop": "org.mozilla.Thunderbird",
-   "icon": "https://dl.flathub.org/media/icons/128x128/org.mozilla.Thunderbird.png",
+   "icon": "/usr/share/delayos/store/icons/org.mozilla.Thunderbird.png",
    "id": "org.mozilla.Thunderbird",
    "name": "Thunderbird",
    "pkg": "thunderbird",
@@ -440,7 +440,7 @@
   {
    "category": "Office",
    "download": 238210707,
-   "icon": "https://dl.flathub.org/media/md/obsidian/Obsidian/cf7bc04e771397dee717a90628eeba9d/icons/128x128/md.obsidian.Obsidian.png",
+   "icon": "/usr/share/delayos/store/icons/md.obsidian.Obsidian.png",
    "id": "md.obsidian.Obsidian",
    "name": "Obsidian",
    "pkg": "md.obsidian.Obsidian",
@@ -453,7 +453,7 @@
   },
   {
    "category": "Office",
-   "icon": "internet-web-browser",
+   "icon": "/usr/share/delayos/store/icons/web.notion.jpg",
    "id": "web.notion",
    "name": "Notion",
    "source": "web",
@@ -466,7 +466,7 @@
   {
    "category": "Office",
    "download": 238402086,
-   "icon": "https://dl.flathub.org/media/net/cozic/joplin_desktop/5991ca25fd535982a426198af20dc33e/icons/128x128/net.cozic.joplin_desktop.png",
+   "icon": "/usr/share/delayos/store/icons/net.cozic.joplin_desktop.png",
    "id": "net.cozic.joplin_desktop",
    "name": "Joplin",
    "pkg": "net.cozic.joplin_desktop",
@@ -480,7 +480,7 @@
   {
    "category": "Office",
    "download": 41020617,
-   "icon": "https://dl.flathub.org/media/org/kde/okular.desktop/d7049251f4aaf7c44455349753f209a7/icons/128x128/org.kde.okular.desktop.png",
+   "icon": "/usr/share/delayos/store/icons/org.kde.okular.png",
    "id": "org.kde.okular",
    "name": "Okular",
    "pkg": "org.kde.okular",
@@ -494,7 +494,7 @@
   {
    "category": "Creative",
    "desktop": "gimp",
-   "icon": "https://dl.flathub.org/media/org/gimp/GIMP/800933a572869e1c8daee367dc2287cb/icons/128x128/org.gimp.GIMP.png",
+   "icon": "/usr/share/delayos/store/icons/org.gimp.GIMP.png",
    "id": "org.gimp.GIMP",
    "name": "GIMP",
    "pkg": "gimp",
@@ -509,7 +509,7 @@
   {
    "category": "Creative",
    "download": 269089897,
-   "icon": "https://dl.flathub.org/media/org/kde/krita/fd8997858cedcfabc3b4278d54d5cb47/icons/128x128/org.kde.krita.png",
+   "icon": "/usr/share/delayos/store/icons/org.kde.krita.png",
    "id": "org.kde.krita",
    "name": "Krita",
    "pkg": "org.kde.krita",
@@ -523,7 +523,7 @@
   {
    "category": "Creative",
    "download": 98852638,
-   "icon": "https://dl.flathub.org/media/org/inkscape/Inkscape/d06b79da7ad6df73032683fbcf8c4d56/icons/128x128/org.inkscape.Inkscape.png",
+   "icon": "/usr/share/delayos/store/icons/org.inkscape.Inkscape.png",
    "id": "org.inkscape.Inkscape",
    "name": "Inkscape",
    "pkg": "org.inkscape.Inkscape",
@@ -537,7 +537,7 @@
   {
    "category": "Creative",
    "download": 508837254,
-   "icon": "https://dl.flathub.org/media/org/blender/Blender/01beb69fc29f78483cfd73d724fc8fc8/icons/128x128/org.blender.Blender.png",
+   "icon": "/usr/share/delayos/store/icons/org.blender.Blender.png",
    "id": "org.blender.Blender",
    "name": "Blender",
    "pkg": "org.blender.Blender",
@@ -551,7 +551,7 @@
   {
    "category": "Creative",
    "download": 72754305,
-   "icon": "https://dl.flathub.org/media/org/darktable/Darktable/1b5cfd7af8bcd84fc939759726f1ba7d/icons/128x128/org.darktable.Darktable.png",
+   "icon": "/usr/share/delayos/store/icons/org.darktable.Darktable.png",
    "id": "org.darktable.Darktable",
    "name": "darktable",
    "pkg": "org.darktable.Darktable",
@@ -564,7 +564,7 @@
   },
   {
    "category": "Creative",
-   "icon": "internet-web-browser",
+   "icon": "/usr/share/delayos/store/icons/web.figma.jpg",
    "id": "web.figma",
    "name": "Figma",
    "source": "web",
@@ -577,7 +577,7 @@
   {
    "category": "Development",
    "download": 295837029,
-   "icon": "https://dl.flathub.org/media/com/visualstudio/code/83db1970c0e95973eb6a0e3f2ef12fce/icons/128x128/com.visualstudio.code.png",
+   "icon": "/usr/share/delayos/store/icons/com.visualstudio.code.png",
    "id": "com.visualstudio.code",
    "name": "Visual Studio Code",
    "pkg": "com.visualstudio.code",
@@ -592,7 +592,7 @@
   {
    "category": "Development",
    "download": 220815012,
-   "icon": "https://dl.flathub.org/media/com/vscodium/codium/e0a5c354f394516c7d99300ed5e4fd4a/icons/128x128/com.vscodium.codium.png",
+   "icon": "/usr/share/delayos/store/icons/com.vscodium.codium.png",
    "id": "com.vscodium.codium",
    "name": "VSCodium",
    "pkg": "com.vscodium.codium",
@@ -606,7 +606,7 @@
   {
    "category": "Development",
    "download": 853255616,
-   "icon": "https://dl.flathub.org/media/com/jetbrains/IntelliJ-IDEA-Community/86405ddb6afc35458bb1c2f4474cca56/icons/128x128/com.jetbrains.IntelliJ-IDEA-Community.png",
+   "icon": "/usr/share/delayos/store/icons/com.jetbrains.IntelliJ-IDEA-Community.png",
    "id": "com.jetbrains.IntelliJ-IDEA-Community",
    "name": "IntelliJ IDEA",
    "pkg": "com.jetbrains.IntelliJ-IDEA-Community",
@@ -620,7 +620,7 @@
   {
    "category": "Development",
    "download": 182081862,
-   "icon": "https://dl.flathub.org/media/io/github/shiftey.Desktop/8d98948ef8d3ac80c55f4ef46a38d2d9/icons/128x128/io.github.shiftey.Desktop.png",
+   "icon": "/usr/share/delayos/store/icons/io.github.shiftey.Desktop.png",
    "id": "io.github.shiftey.Desktop",
    "name": "GitHub Desktop",
    "pkg": "io.github.shiftey.Desktop",
@@ -634,7 +634,7 @@
   {
    "category": "Development",
    "download": 170912260,
-   "icon": "https://dl.flathub.org/media/com/axosoft/GitKraken/367b83a571b88f58ade5a236e94f6bd9/icons/128x128/com.axosoft.GitKraken.png",
+   "icon": "/usr/share/delayos/store/icons/com.axosoft.GitKraken.png",
    "id": "com.axosoft.GitKraken",
    "name": "GitKraken",
    "pkg": "com.axosoft.GitKraken",
@@ -648,7 +648,7 @@
   {
    "category": "Development",
    "download": 231757711,
-   "icon": "https://dl.flathub.org/media/com/getpostman/Postman/ddb9a2fd86b596a5b030cba0b09fb943/icons/128x128/com.getpostman.Postman.png",
+   "icon": "/usr/share/delayos/store/icons/com.getpostman.Postman.png",
    "id": "com.getpostman.Postman",
    "name": "Postman",
    "pkg": "com.getpostman.Postman",
@@ -662,7 +662,7 @@
   {
    "category": "Development",
    "download": 177048392,
-   "icon": "https://dl.flathub.org/media/io/podman_desktop/PodmanDesktop/4f9e57cb887db42e408e9508f2ab7383/icons/128x128/io.podman_desktop.PodmanDesktop.png",
+   "icon": "/usr/share/delayos/store/icons/io.podman_desktop.PodmanDesktop.png",
    "id": "io.podman_desktop.PodmanDesktop",
    "name": "Podman Desktop",
    "pkg": "io.podman_desktop.PodmanDesktop",
@@ -677,7 +677,7 @@
    "bin": "docker",
    "category": "Development",
    "cli": true,
-   "icon": "docker",
+   "icon": "/usr/share/delayos/store/icons/docker.png",
    "id": "docker",
    "name": "Docker",
    "pkg": "docker docker-compose",
@@ -692,7 +692,7 @@
    "bin": "podman",
    "category": "Development",
    "cli": true,
-   "icon": "podman",
+   "icon": "/usr/share/delayos/store/icons/podman.png",
    "id": "podman",
    "name": "Podman",
    "pkg": "podman",
@@ -707,7 +707,7 @@
    "bin": "distrobox",
    "category": "Development",
    "cli": true,
-   "icon": "distrobox",
+   "icon": "/usr/share/delayos/store/icons/distrobox.svg",
    "id": "distrobox",
    "name": "Distrobox",
    "pkg": "distrobox podman",
@@ -721,7 +721,7 @@
   {
    "category": "Utilities",
    "download": 14351916,
-   "icon": "https://dl.flathub.org/media/io/github/peazip.PeaZip/192dca837fbb6728cd0ddb879c74b295/icons/128x128/io.github.peazip.PeaZip.png",
+   "icon": "/usr/share/delayos/store/icons/io.github.peazip.PeaZip.png",
    "id": "io.github.peazip.PeaZip",
    "name": "PeaZip",
    "pkg": "io.github.peazip.PeaZip",
@@ -736,7 +736,7 @@
    "bin": "7z",
    "category": "Utilities",
    "cli": true,
-   "icon": "package-x-generic",
+   "icon": "/usr/share/delayos/store/icons/7zip.png",
    "id": "7zip",
    "name": "7-Zip",
    "pkg": "7zip",
@@ -750,7 +750,7 @@
   {
    "category": "Utilities",
    "download": 16074802,
-   "icon": "https://dl.flathub.org/media/org/qbittorrent/qBittorrent/6cee0ee608af55b4fd26e6f86ae7d35e/icons/128x128/org.qbittorrent.qBittorrent.png",
+   "icon": "/usr/share/delayos/store/icons/org.qbittorrent.qBittorrent.png",
    "id": "org.qbittorrent.qBittorrent",
    "name": "qBittorrent",
    "pkg": "org.qbittorrent.qBittorrent",
@@ -764,7 +764,7 @@
   {
    "category": "Utilities",
    "download": 206788952,
-   "icon": "https://dl.flathub.org/media/com/bitwarden/desktop/ebe08c37539ff3ffcf20bbd13a7819ca/icons/128x128/com.bitwarden.desktop.png",
+   "icon": "/usr/share/delayos/store/icons/com.bitwarden.desktop.png",
    "id": "com.bitwarden.desktop",
    "name": "Bitwarden",
    "pkg": "com.bitwarden.desktop",
@@ -778,7 +778,7 @@
   {
    "category": "Utilities",
    "download": 22819129,
-   "icon": "https://dl.flathub.org/media/org/keepassxc/KeePassXC.desktop/8703bd4e659abcb1dac1d6646881bb00/icons/128x128/org.keepassxc.KeePassXC.desktop.png",
+   "icon": "/usr/share/delayos/store/icons/org.keepassxc.KeePassXC.png",
    "id": "org.keepassxc.KeePassXC",
    "name": "KeePassXC",
    "pkg": "org.keepassxc.KeePassXC",
@@ -792,7 +792,7 @@
   {
    "category": "Utilities",
    "download": 33296822,
-   "icon": "https://dl.flathub.org/media/com/protonvpn/www/f47a3f0e37c8bbcd7c3e6861dc5dcd65/icons/128x128/com.protonvpn.www.png",
+   "icon": "/usr/share/delayos/store/icons/com.protonvpn.www.png",
    "id": "com.protonvpn.www",
    "name": "Proton VPN",
    "pkg": "com.protonvpn.www",
@@ -806,7 +806,7 @@
   {
    "category": "Utilities",
    "download": 18004357,
-   "icon": "https://dl.flathub.org/media/com/anydesk/Anydesk.desktop/54dd5bdde68faa95e8e0d769e1bc9c68/icons/128x128/com.anydesk.Anydesk.desktop.png",
+   "icon": "/usr/share/delayos/store/icons/com.anydesk.Anydesk.png",
    "id": "com.anydesk.Anydesk",
    "name": "AnyDesk",
    "pkg": "com.anydesk.Anydesk",
@@ -820,7 +820,7 @@
   {
    "category": "Utilities",
    "download": 37629796,
-   "icon": "https://dl.flathub.org/media/com/rustdesk/RustDesk/917d7582a23a88fdc68380ea4fa546df/icons/128x128/com.rustdesk.RustDesk.png",
+   "icon": "/usr/share/delayos/store/icons/com.rustdesk.RustDesk.png",
    "id": "com.rustdesk.RustDesk",
    "name": "RustDesk",
    "pkg": "com.rustdesk.RustDesk",
@@ -834,7 +834,7 @@
   {
    "category": "Utilities",
    "download": 5661834,
-   "icon": "https://dl.flathub.org/media/io/gitlab/adhami3310.Impression/05aa7f73a71b0cec60d9ba432376066d/icons/128x128/io.gitlab.adhami3310.Impression.png",
+   "icon": "/usr/share/delayos/store/icons/io.gitlab.adhami3310.Impression.png",
    "id": "io.gitlab.adhami3310.Impression",
    "name": "Impression",
    "pkg": "io.gitlab.adhami3310.Impression",
@@ -848,7 +848,7 @@
   {
    "category": "Utilities",
    "download": 1961487,
-   "icon": "https://dl.flathub.org/media/org/fedoraproject/MediaWriter.desktop/c3cef017f3027dbf4d6b42ce15dfc311/icons/128x128/org.fedoraproject.MediaWriter.desktop.png",
+   "icon": "/usr/share/delayos/store/icons/org.fedoraproject.MediaWriter.png",
    "id": "org.fedoraproject.MediaWriter",
    "name": "Fedora Media Writer",
    "pkg": "org.fedoraproject.MediaWriter",
@@ -862,7 +862,7 @@
   {
    "category": "Utilities",
    "download": 3456982,
-   "icon": "https://dl.flathub.org/media/org/bleachbit/BleachBit/d7c1afb3a4bc0128aa9f357ce5c5d94c/icons/128x128/org.bleachbit.BleachBit.png",
+   "icon": "/usr/share/delayos/store/icons/org.bleachbit.BleachBit.png",
    "id": "org.bleachbit.BleachBit",
    "name": "BleachBit",
    "pkg": "org.bleachbit.BleachBit",
@@ -876,7 +876,7 @@
   {
    "category": "Utilities",
    "desktop": "nvidia-settings",
-   "icon": "nvidia-settings",
+   "icon": "/usr/share/delayos/store/icons/nvidia-settings.png",
    "id": "nvidia-settings",
    "name": "NVIDIA Settings",
    "pkg": "nvidia-settings",
@@ -891,7 +891,7 @@
   {
    "category": "Gaming",
    "desktop": "steam",
-   "icon": "https://dl.flathub.org/media/com/valvesoftware/Steam/71bd4338705ac5f74c133bfbaacaa3d8/icons/128x128/com.valvesoftware.Steam.png",
+   "icon": "/usr/share/delayos/store/icons/com.valvesoftware.Steam.png",
    "id": "com.valvesoftware.Steam",
    "name": "Steam",
    "pkg": "steam",
@@ -906,7 +906,7 @@
   {
    "category": "Gaming",
    "desktop": "net.lutris.Lutris",
-   "icon": "https://dl.flathub.org/media/net/lutris/Lutris/741b323ee7610675b78dd1ebd58d9503/icons/128x128/net.lutris.Lutris.png",
+   "icon": "/usr/share/delayos/store/icons/net.lutris.Lutris.png",
    "id": "net.lutris.Lutris",
    "name": "Lutris",
    "pkg": "lutris",
@@ -920,7 +920,7 @@
   {
    "category": "Gaming",
    "download": 323651365,
-   "icon": "https://dl.flathub.org/media/com/heroicgameslauncher/hgl/b85d8b8f75c252861e0ece233bf08af5/icons/128x128/com.heroicgameslauncher.hgl.png",
+   "icon": "/usr/share/delayos/store/icons/com.heroicgameslauncher.hgl.png",
    "id": "com.heroicgameslauncher.hgl",
    "name": "Heroic",
    "pkg": "com.heroicgameslauncher.hgl",
@@ -934,7 +934,7 @@
   {
    "category": "Gaming",
    "download": 178752512,
-   "icon": "https://dl.flathub.org/media/com/usebottles/bottles/12efed6d0c8913aa6ac20973e883c50f/icons/128x128/com.usebottles.bottles.png",
+   "icon": "/usr/share/delayos/store/icons/com.usebottles.bottles.png",
    "id": "com.usebottles.bottles",
    "name": "Bottles",
    "pkg": "com.usebottles.bottles",
@@ -948,7 +948,7 @@
   {
    "category": "Gaming",
    "download": 106211593,
-   "icon": "https://dl.flathub.org/media/net/davidotek/pupgui2/cb80abc806d40793dec0412c81f83c68/icons/128x128/net.davidotek.pupgui2.png",
+   "icon": "/usr/share/delayos/store/icons/net.davidotek.pupgui2.png",
    "id": "net.davidotek.pupgui2",
    "name": "ProtonUp-Qt",
    "pkg": "net.davidotek.pupgui2",
@@ -962,7 +962,7 @@
   {
    "category": "Gaming",
    "download": 271533323,
-   "icon": "https://dl.flathub.org/media/io/itch/itch/f13c38f71c2d4518b0f33d8ef5350f5a/icons/128x128/io.itch.itch.png",
+   "icon": "/usr/share/delayos/store/icons/io.itch.itch.png",
    "id": "io.itch.itch",
    "name": "itch",
    "pkg": "io.itch.itch",
@@ -976,7 +976,7 @@
   {
    "category": "Gaming",
    "download": 42150782,
-   "icon": "https://dl.flathub.org/media/org/prismlauncher/PrismLauncher/c07e5e9a6ba9aaba20f019f3d0c20efb/icons/128x128/org.prismlauncher.PrismLauncher.png",
+   "icon": "/usr/share/delayos/store/icons/org.prismlauncher.PrismLauncher.png",
    "id": "org.prismlauncher.PrismLauncher",
    "name": "Prism Launcher",
    "pkg": "org.prismlauncher.PrismLauncher",
@@ -990,7 +990,7 @@
   {
    "category": "Gaming",
    "download": 415781187,
-   "icon": "https://dl.flathub.org/media/org/libretro/RetroArch/3ee0774bac871b4ff7a8a6927c43b394/icons/128x128/org.libretro.RetroArch.png",
+   "icon": "/usr/share/delayos/store/icons/org.libretro.RetroArch.png",
    "id": "org.libretro.RetroArch",
    "name": "RetroArch",
    "pkg": "org.libretro.RetroArch",
@@ -1004,7 +1004,7 @@
   {
    "category": "Gaming",
    "download": 36702830,
-   "icon": "https://dl.flathub.org/media/org/ppsspp/PPSSPP/4bb769d795ec68561a284c1a5d686b8a/icons/128x128/org.ppsspp.PPSSPP.png",
+   "icon": "/usr/share/delayos/store/icons/org.ppsspp.PPSSPP.png",
    "id": "org.ppsspp.PPSSPP",
    "name": "PPSSPP",
    "pkg": "org.ppsspp.PPSSPP",
@@ -1018,7 +1018,7 @@
   {
    "category": "Gaming",
    "download": 22075764,
-   "icon": "https://dl.flathub.org/media/org/dolphinemu/dolphin-emu/3addcf579c2984c5a782c4d4c8e28353/icons/128x128/org.DolphinEmu.dolphin-emu.png",
+   "icon": "/usr/share/delayos/store/icons/org.DolphinEmu.dolphin-emu.png",
    "id": "org.DolphinEmu.dolphin-emu",
    "name": "Dolphin",
    "pkg": "org.DolphinEmu.dolphin-emu",
@@ -1032,7 +1032,7 @@
   {
    "category": "Gaming",
    "download": 43514047,
-   "icon": "https://dl.flathub.org/media/net/pcsx2/PCSX2/374d48f39b8b90c9f400fdfe2d0b0595/icons/128x128/net.pcsx2.PCSX2.png",
+   "icon": "/usr/share/delayos/store/icons/net.pcsx2.PCSX2.png",
    "id": "net.pcsx2.PCSX2",
    "name": "PCSX2",
    "pkg": "net.pcsx2.PCSX2",
@@ -1046,7 +1046,7 @@
   {
    "category": "Gaming",
    "download": 96738453,
-   "icon": "https://dl.flathub.org/media/org/duckstation/DuckStation/82041c24455e57c0f6e940e3b3a3606d/icons/128x128/org.duckstation.DuckStation.png",
+   "icon": "/usr/share/delayos/store/icons/org.duckstation.DuckStation.png",
    "id": "org.duckstation.DuckStation",
    "name": "DuckStation",
    "pkg": "org.duckstation.DuckStation",
@@ -1061,7 +1061,7 @@
    "bin": "mangohud",
    "category": "Gaming",
    "cli": true,
-   "icon": "utilities-system-monitor",
+   "icon": "/usr/share/delayos/store/icons/mangohud.svg",
    "id": "mangohud",
    "name": "MangoHud",
    "pkg": "mangohud",
@@ -1075,7 +1075,7 @@
   {
    "category": "Gaming",
    "download": 480472494,
-   "icon": "https://dl.flathub.org/media/io/github/benjamimgois.goverlay/ec9a91653d75b0b4ce1e147d065d3ee3/icons/128x128/io.github.benjamimgois.goverlay.png",
+   "icon": "/usr/share/delayos/store/icons/io.github.benjamimgois.goverlay.png",
    "id": "io.github.benjamimgois.goverlay",
    "name": "GOverlay",
    "pkg": "io.github.benjamimgois.goverlay",
@@ -1089,7 +1089,7 @@
   {
    "category": "Utilities",
    "desktop": "Waydroid",
-   "icon": "waydroid",
+   "icon": "/usr/share/delayos/store/icons/id.waydro.waydroid.png",
    "id": "id.waydro.waydroid",
    "name": "Waydroid",
    "pkg": "waydroid",
@@ -1117,7 +1117,7 @@
   {
    "category": "Hardware",
    "download": 5935371,
-   "icon": "https://dl.flathub.org/media/io/github/thetumultuousunicornofdarkness.cpu-x/f6a679131300dfe4dd995ea7f4b201bc/icons/128x128/io.github.thetumultuousunicornofdarkness.cpu-x.png",
+   "icon": "/usr/share/delayos/store/icons/io.github.thetumultuousunicornofdarkness.cpu-x.png",
    "id": "io.github.thetumultuousunicornofdarkness.cpu-x",
    "name": "CPU-X",
    "pkg": "io.github.thetumultuousunicornofdarkness.cpu-x",
@@ -1132,7 +1132,7 @@
   {
    "category": "Hardware",
    "download": 15391778,
-   "icon": "https://dl.flathub.org/media/io/missioncenter/MissionCenter/7794bb57afc07c0aeeaf1a88f93f0f62/icons/128x128/io.missioncenter.MissionCenter.png",
+   "icon": "/usr/share/delayos/store/icons/io.missioncenter.MissionCenter.png",
    "id": "io.missioncenter.MissionCenter",
    "name": "Mission Center",
    "pkg": "io.missioncenter.MissionCenter",
@@ -1147,7 +1147,7 @@
   {
    "category": "Hardware",
    "download": 4998639,
-   "icon": "https://dl.flathub.org/media/net/nokyan/Resources/26207441617772360b43556d7ac89840/icons/128x128/net.nokyan.Resources.png",
+   "icon": "/usr/share/delayos/store/icons/net.nokyan.Resources.png",
    "id": "net.nokyan.Resources",
    "name": "Resources",
    "pkg": "net.nokyan.Resources",
@@ -1161,7 +1161,7 @@
   {
    "category": "Hardware",
    "download": 1022729,
-   "icon": "https://dl.flathub.org/media/io/github/jonmagon.kdiskmark/a79be304c30b362ef9397f650e0d1d93/icons/128x128/io.github.jonmagon.kdiskmark.png",
+   "icon": "/usr/share/delayos/store/icons/io.github.jonmagon.kdiskmark.png",
    "id": "io.github.jonmagon.kdiskmark",
    "name": "KDiskMark",
    "pkg": "io.github.jonmagon.kdiskmark",
@@ -1175,7 +1175,7 @@
   {
    "category": "Hardware",
    "download": 10375700,
-   "icon": "https://dl.flathub.org/media/io/github/ilya_zlobintsev.LACT/dd8395e616ee23884ac69a90e13ae958/icons/128x128/io.github.ilya_zlobintsev.LACT.png",
+   "icon": "/usr/share/delayos/store/icons/io.github.ilya_zlobintsev.LACT.png",
    "id": "io.github.ilya_zlobintsev.LACT",
    "name": "LACT",
    "pkg": "io.github.ilya_zlobintsev.LACT",
@@ -1189,7 +1189,7 @@
   {
    "category": "Hardware",
    "download": 6501482,
-   "icon": "https://dl.flathub.org/media/org/openrgb/OpenRGB/24f61561827f19003c930ac7261ea1ee/icons/128x128/org.openrgb.OpenRGB.png",
+   "icon": "/usr/share/delayos/store/icons/org.openrgb.OpenRGB.png",
    "id": "org.openrgb.OpenRGB",
    "name": "OpenRGB",
    "pkg": "org.openrgb.OpenRGB",
@@ -1204,7 +1204,7 @@
   {
    "category": "Hardware",
    "download": 3055022,
-   "icon": "https://dl.flathub.org/media/org/freedesktop/Piper/45a83a01400dac1877a1523b99824f64/icons/128x128/org.freedesktop.Piper.png",
+   "icon": "/usr/share/delayos/store/icons/org.freedesktop.Piper.png",
    "id": "org.freedesktop.Piper",
    "name": "Piper",
    "pkg": "org.freedesktop.Piper",
@@ -1218,7 +1218,7 @@
   {
    "category": "Hardware",
    "download": 11653282,
-   "icon": "https://dl.flathub.org/media/io/github/radiolamp.mangojuice/83e929b25673cea99b76b941dbac7891/icons/128x128/io.github.radiolamp.mangojuice.png",
+   "icon": "/usr/share/delayos/store/icons/io.github.radiolamp.mangojuice.png",
    "id": "io.github.radiolamp.mangojuice",
    "name": "Mango Juice",
    "pkg": "io.github.radiolamp.mangojuice",
@@ -1232,7 +1232,7 @@
   {
    "category": "Hardware",
    "download": 11466759,
-   "icon": "https://dl.flathub.org/media/io/github/hakandundar34coding.system-monitoring-center/e2fcd8889f0dd0183582407ae91255e7/icons/128x128/io.github.hakandundar34coding.system-monitoring-center.png",
+   "icon": "/usr/share/delayos/store/icons/io.github.hakandundar34coding.system-monitoring-center.png",
    "id": "io.github.hakandundar34coding.system-monitoring-center",
    "name": "System Monitoring Center",
    "pkg": "io.github.hakandundar34coding.system-monitoring-center",
@@ -1246,7 +1246,7 @@
   {
    "category": "Hardware",
    "download": 13037904,
-   "icon": "https://dl.flathub.org/media/io/github/arunsivaramanneo.GPUViewer/6b14fa8d62799b38a966f0cb899443a3/icons/128x128/io.github.arunsivaramanneo.GPUViewer.png",
+   "icon": "/usr/share/delayos/store/icons/io.github.arunsivaramanneo.GPUViewer.png",
    "id": "io.github.arunsivaramanneo.GPUViewer",
    "name": "GPU-Viewer",
    "pkg": "io.github.arunsivaramanneo.GPUViewer",
@@ -1260,7 +1260,7 @@
   {
    "category": "Hardware",
    "download": 1501242,
-   "icon": "https://dl.flathub.org/media/org/gnome/Firmware/8923b9e37d52a23fd9963d58089c70fb/icons/128x128/org.gnome.Firmware.png",
+   "icon": "/usr/share/delayos/store/icons/org.gnome.Firmware.png",
    "id": "org.gnome.Firmware",
    "name": "GNOME Firmware",
    "pkg": "org.gnome.Firmware",
@@ -1274,7 +1274,7 @@
   {
    "category": "Hardware",
    "download": 1352073,
-   "icon": "https://dl.flathub.org/media/io/github/jorchube.monitorets/d149c95f20f77186982461aee2f465a4/icons/128x128/io.github.jorchube.monitorets.png",
+   "icon": "/usr/share/delayos/store/icons/io.github.jorchube.monitorets.png",
    "id": "io.github.jorchube.monitorets",
    "name": "Monitorets",
    "pkg": "io.github.jorchube.monitorets",
@@ -1288,7 +1288,7 @@
   {
    "category": "Hardware",
    "download": 3942522,
-   "icon": "https://dl.flathub.org/media/io/github/antimicrox.antimicrox/25063644a63dcfe656cc2f0cf9d3661b/icons/128x128/io.github.antimicrox.antimicrox.png",
+   "icon": "/usr/share/delayos/store/icons/io.github.antimicrox.antimicrox.png",
    "id": "io.github.antimicrox.antimicrox",
    "name": "AntiMicroX",
    "pkg": "io.github.antimicrox.antimicrox",
@@ -1302,7 +1302,7 @@
   {
    "category": "Hardware",
    "download": 99988384,
-   "icon": "https://dl.flathub.org/media/io/github/berarma.Oversteer/19bc72dc4ddccd19075d88a097fa4816/icons/128x128/io.github.berarma.Oversteer.png",
+   "icon": "/usr/share/delayos/store/icons/io.github.berarma.Oversteer.png",
    "id": "io.github.berarma.Oversteer",
    "name": "Oversteer",
    "pkg": "io.github.berarma.Oversteer",
@@ -1316,7 +1316,7 @@
   {
    "category": "Hardware",
    "download": 15358433,
-   "icon": "https://dl.flathub.org/media/org/linux_hardware/hw-probe/a4aed333094509288f4fd7d6c86ea4fd/icons/128x128/org.linux_hardware.hw-probe.png",
+   "icon": "/usr/share/delayos/store/icons/org.linux_hardware.hw-probe.png",
    "id": "org.linux_hardware.hw-probe",
    "name": "Hardware Probe",
    "pkg": "org.linux_hardware.hw-probe",
@@ -1330,7 +1330,7 @@
   {
    "category": "Hardware",
    "download": 34275817,
-   "icon": "https://dl.flathub.org/media/io/github/wiiznokes.fan-control/5c1594eea8889835eb3d8d189c654ed6/icons/128x128/io.github.wiiznokes.fan-control.png",
+   "icon": "/usr/share/delayos/store/icons/io.github.wiiznokes.fan-control.png",
    "id": "io.github.wiiznokes.fan-control",
    "name": "Fan Control",
    "pkg": "io.github.wiiznokes.fan-control",
@@ -1344,7 +1344,7 @@
   {
    "category": "Hardware",
    "download": 3043918,
-   "icon": "https://dl.flathub.org/media/com/github/d4nj1.tlpui/fc5a06f4c606f66e35d822135df31799/icons/128x128/com.github.d4nj1.tlpui.png",
+   "icon": "/usr/share/delayos/store/icons/com.github.d4nj1.tlpui.png",
    "id": "com.github.d4nj1.tlpui",
    "name": "TLP-UI",
    "pkg": "com.github.d4nj1.tlpui",
@@ -1358,7 +1358,7 @@
   {
    "category": "Hardware",
    "download": 101352625,
-   "icon": "https://dl.flathub.org/media/net/displaycal/DisplayCAL/492b744aae7fa0b84bc0dfa6b4ffb6b1/icons/128x128/net.displaycal.DisplayCAL.png",
+   "icon": "/usr/share/delayos/store/icons/net.displaycal.DisplayCAL.png",
    "id": "net.displaycal.DisplayCAL",
    "name": "DisplayCAL",
    "pkg": "net.displaycal.DisplayCAL",
@@ -1372,7 +1372,7 @@
   {
    "category": "Hardware",
    "download": 410462,
-   "icon": "https://dl.flathub.org/media/com/github/joseexposito.touche/abce8ebf634a2c9cf12488a6316fe0da/icons/128x128/com.github.joseexposito.touche.png",
+   "icon": "/usr/share/delayos/store/icons/com.github.joseexposito.touche.png",
    "id": "com.github.joseexposito.touche",
    "name": "Touché",
    "pkg": "com.github.joseexposito.touche",
@@ -1386,7 +1386,7 @@
   {
    "category": "Hardware",
    "download": 909706,
-   "icon": "https://dl.flathub.org/media/io/github/nokse22.inspector.desktop/e5293b059145d9df17111df71aab9dce/icons/128x128/io.github.nokse22.inspector.desktop.png",
+   "icon": "/usr/share/delayos/store/icons/io.github.nokse22.inspector.png",
    "id": "io.github.nokse22.inspector",
    "name": "Inspector",
    "pkg": "io.github.nokse22.inspector",
@@ -1400,7 +1400,7 @@
   {
    "category": "Hardware",
    "download": 8590617,
-   "icon": "https://dl.flathub.org/media/com/leinardi/gst.desktop/3d30ca471be1c0b30324485be3cec468/icons/128x128/com.leinardi.gst.desktop.png",
+   "icon": "/usr/share/delayos/store/icons/com.leinardi.gst.png",
    "id": "com.leinardi.gst",
    "name": "GtkStressTesting",
    "pkg": "com.leinardi.gst",
@@ -1414,7 +1414,7 @@
   {
    "category": "Hardware",
    "download": 1302931869,
-   "icon": "https://dl.flathub.org/media/com/basemark/BasemarkGPU/56e9407279717d266a4d468604197a43/icons/128x128/com.basemark.BasemarkGPU.png",
+   "icon": "/usr/share/delayos/store/icons/com.basemark.BasemarkGPU.png",
    "id": "com.basemark.BasemarkGPU",
    "name": "Basemark GPU",
    "pkg": "com.basemark.BasemarkGPU",
@@ -1428,7 +1428,7 @@
   {
    "category": "Hardware",
    "download": 779987,
-   "icon": "https://dl.flathub.org/media/xyz/z3ntu/razergenie/98135d7029825691f1066292bf921b57/icons/128x128/xyz.z3ntu.razergenie.png",
+   "icon": "/usr/share/delayos/store/icons/xyz.z3ntu.razergenie.png",
    "id": "xyz.z3ntu.razergenie",
    "name": "RazerGenie",
    "pkg": "xyz.z3ntu.razergenie",
@@ -1442,7 +1442,7 @@
   {
    "category": "Hardware",
    "download": 156886906,
-   "icon": "https://dl.flathub.org/media/app/polychromatic/controller/b0c3d12a7b627ab4910c439e7221be89/icons/128x128/app.polychromatic.controller.png",
+   "icon": "/usr/share/delayos/store/icons/app.polychromatic.controller.png",
    "id": "app.polychromatic.controller",
    "name": "Polychromatic",
    "pkg": "app.polychromatic.controller",
@@ -1456,7 +1456,7 @@
   {
    "category": "Hardware",
    "download": 10019823,
-   "icon": "https://dl.flathub.org/media/net/sourceforge/roccat.roccat-tools/d81d1a72e47ab8abcfd4f47e5b64bb2c/icons/128x128/net.sourceforge.roccat.roccat-tools.png",
+   "icon": "/usr/share/delayos/store/icons/net.sourceforge.roccat.roccat-tools.png",
    "id": "net.sourceforge.roccat.roccat-tools",
    "name": "Roccat-tools",
    "pkg": "net.sourceforge.roccat.roccat-tools",
@@ -1470,7 +1470,7 @@
   {
    "category": "Hardware",
    "download": 152020264,
-   "icon": "https://dl.flathub.org/media/com/dygma/bazecor/cff3972dc70bcc32815c59bc6a11452c/icons/128x128/com.dygma.bazecor.png",
+   "icon": "/usr/share/delayos/store/icons/com.dygma.bazecor.png",
    "id": "com.dygma.bazecor",
    "name": "Bazecor",
    "pkg": "com.dygma.bazecor",
@@ -1484,7 +1484,7 @@
   {
    "category": "Hardware",
    "download": 275767662,
-   "icon": "https://dl.flathub.org/media/com/core447/StreamController/6ec987881f554c7a8bd0442b487d1829/icons/128x128/com.core447.StreamController.png",
+   "icon": "/usr/share/delayos/store/icons/com.core447.StreamController.png",
    "id": "com.core447.StreamController",
    "name": "StreamController",
    "pkg": "com.core447.StreamController",
@@ -1498,7 +1498,7 @@
   {
    "category": "Hardware",
    "download": 1186483,
-   "icon": "https://dl.flathub.org/media/io/github/congard.qnvsm/3970ab5919d2b6ac32a2b8940bf7ca9b/icons/128x128/io.github.congard.qnvsm.png",
+   "icon": "/usr/share/delayos/store/icons/io.github.congard.qnvsm.png",
    "id": "io.github.congard.qnvsm",
    "name": "Nvidia System Monitor",
    "pkg": "io.github.congard.qnvsm",
@@ -1512,7 +1512,7 @@
   {
    "category": "Hardware",
    "download": 1012131,
-   "icon": "https://dl.flathub.org/media/com/sidevesh/Luminance/2330e81b3b5fab9b08653b97224e69d2/icons/128x128/com.sidevesh.Luminance.png",
+   "icon": "/usr/share/delayos/store/icons/com.sidevesh.Luminance.png",
    "id": "com.sidevesh.Luminance",
    "name": "Luminance",
    "pkg": "com.sidevesh.Luminance",
@@ -1526,7 +1526,7 @@
   {
    "category": "Hardware",
    "download": 646328,
-   "icon": "https://dl.flathub.org/media/org/gnome/PowerStats.desktop/21f15ac0824ebb6a5c3803c26c01fb77/icons/128x128/org.gnome.PowerStats.desktop.png",
+   "icon": "/usr/share/delayos/store/icons/org.gnome.PowerStats.png",
    "id": "org.gnome.PowerStats",
    "name": "GNOME Power Statistics",
    "pkg": "org.gnome.PowerStats",
@@ -1540,7 +1540,7 @@
   {
    "category": "Hardware",
    "download": 1589702,
-   "icon": "https://dl.flathub.org/media/io/github/maniacx.BudsLink/be18b1b41cda1f061b47eccda09b6a72/icons/128x128/io.github.maniacx.BudsLink.png",
+   "icon": "/usr/share/delayos/store/icons/io.github.maniacx.BudsLink.png",
    "id": "io.github.maniacx.BudsLink",
    "name": "BudsLink",
    "pkg": "io.github.maniacx.BudsLink",
@@ -1554,7 +1554,7 @@
   {
    "category": "Hardware",
    "download": 16370540,
-   "icon": "https://dl.flathub.org/media/com/oppzippy/OpenSCQ30/46616da18912412f20e99fe9ba00478f/icons/128x128/com.oppzippy.OpenSCQ30.png",
+   "icon": "/usr/share/delayos/store/icons/com.oppzippy.OpenSCQ30.png",
    "id": "com.oppzippy.OpenSCQ30",
    "name": "OpenSCQ30",
    "pkg": "com.oppzippy.OpenSCQ30",
@@ -1568,7 +1568,7 @@
   {
    "category": "Hardware",
    "download": 150881159,
-   "icon": "https://dl.flathub.org/media/pw/mmk/OpenFreebuds/446aba138cb3792eae3b100dbe57ccb7/icons/128x128/pw.mmk.OpenFreebuds.png",
+   "icon": "/usr/share/delayos/store/icons/pw.mmk.OpenFreebuds.png",
    "id": "pw.mmk.OpenFreebuds",
    "name": "OpenFreebuds",
    "pkg": "pw.mmk.OpenFreebuds",
@@ -1582,7 +1582,7 @@
   {
    "category": "Hardware",
    "download": 267378,
-   "icon": "https://dl.flathub.org/media/io/github/ebonjaeger.bluejay/b7b652829ff807da30f4cd05522a741e/icons/128x128/io.github.ebonjaeger.bluejay.png",
+   "icon": "/usr/share/delayos/store/icons/io.github.ebonjaeger.bluejay.png",
    "id": "io.github.ebonjaeger.bluejay",
    "name": "Bluejay",
    "pkg": "io.github.ebonjaeger.bluejay",
@@ -1596,7 +1596,7 @@
   {
    "category": "Hardware",
    "download": 1658091,
-   "icon": "https://dl.flathub.org/media/au/stevetech/yafi/3c5a4d9c7d220e4b3c843327ea1b3f25/icons/128x128/au.stevetech.yafi.png",
+   "icon": "/usr/share/delayos/store/icons/au.stevetech.yafi.png",
    "id": "au.stevetech.yafi",
    "name": "Yet Another Framework Interface",
    "pkg": "au.stevetech.yafi",
@@ -1610,7 +1610,7 @@
   {
    "category": "Hardware",
    "download": 88027825,
-   "icon": "https://dl.flathub.org/media/com/kgurgul/cpuinfo/93f534cd4993731a5df5e43042bca75c/icons/128x128/com.kgurgul.cpuinfo.png",
+   "icon": "/usr/share/delayos/store/icons/com.kgurgul.cpuinfo.png",
    "id": "com.kgurgul.cpuinfo",
    "name": "CPU Info",
    "pkg": "com.kgurgul.cpuinfo",
@@ -1624,7 +1624,7 @@
   {
    "category": "Hardware",
    "download": 12081641,
-   "icon": "https://dl.flathub.org/media/io/github/wivrn.wivrn/b392c1f71f823b0331bee40043de03ef/icons/128x128/io.github.wivrn.wivrn.png",
+   "icon": "/usr/share/delayos/store/icons/io.github.wivrn.wivrn.png",
    "id": "io.github.wivrn.wivrn",
    "name": "WiVRn",
    "pkg": "io.github.wivrn.wivrn",
@@ -1638,7 +1638,7 @@
   {
    "category": "Hardware",
    "desktop": "gparted",
-   "icon": "gparted",
+   "icon": "/usr/share/delayos/store/icons/gparted.svg",
    "id": "gparted",
    "name": "GParted",
    "pkg": "gparted",
@@ -1652,7 +1652,7 @@
   {
    "category": "Hardware",
    "desktop": "org.corectrl.CoreCtrl",
-   "icon": "corectrl",
+   "icon": "/usr/share/delayos/store/icons/org.corectrl.CoreCtrl.svg",
    "id": "org.corectrl.CoreCtrl",
    "name": "CoreCtrl",
    "pkg": "corectrl",
@@ -1666,7 +1666,7 @@
   {
    "category": "Hardware",
    "desktop": "solaar",
-   "icon": "solaar",
+   "icon": "/usr/share/delayos/store/icons/solaar.svg",
    "id": "solaar",
    "name": "Solaar",
    "pkg": "solaar",
@@ -1680,7 +1680,7 @@
   {
    "category": "Hardware",
    "desktop": "btop",
-   "icon": "btop",
+   "icon": "/usr/share/delayos/store/icons/btop.svg",
    "id": "btop",
    "name": "btop",
    "pkg": "btop",
@@ -1694,7 +1694,7 @@
   {
    "category": "Hardware",
    "desktop": "nvtop",
-   "icon": "nvtop",
+   "icon": "/usr/share/delayos/store/icons/nvtop.svg",
    "id": "nvtop",
    "name": "nvtop",
    "pkg": "nvtop",
@@ -1708,7 +1708,7 @@
   {
    "category": "Hardware",
    "desktop": "htop",
-   "icon": "htop",
+   "icon": "/usr/share/delayos/store/icons/htop.svg",
    "id": "htop",
    "name": "htop",
    "pkg": "htop",
@@ -1722,7 +1722,7 @@
   {
    "category": "Hardware",
    "desktop": "hardinfo2",
-   "icon": "hardinfo2",
+   "icon": "/usr/share/delayos/store/icons/hardinfo2.svg",
    "id": "hardinfo2",
    "name": "HardInfo2",
    "pkg": "hardinfo2",
@@ -1736,7 +1736,7 @@
   {
    "category": "Hardware",
    "desktop": "psensor",
-   "icon": "psensor",
+   "icon": "/usr/share/delayos/store/icons/psensor.svg",
    "id": "psensor",
    "name": "Psensor",
    "pkg": "psensor",
@@ -1750,7 +1750,7 @@
   {
    "category": "Hardware",
    "desktop": "ckb-next",
-   "icon": "ckb-next",
+   "icon": "/usr/share/delayos/store/icons/ckb-next.png",
    "id": "ckb-next",
    "name": "ckb-next",
    "pkg": "ckb-next",
@@ -1764,7 +1764,7 @@
   {
    "category": "Hardware",
    "desktop": "gsmartcontrol",
-   "icon": "gsmartcontrol",
+   "icon": "/usr/share/delayos/store/icons/gsmartcontrol.png",
    "id": "gsmartcontrol",
    "name": "GSmartControl",
    "pkg": "gsmartcontrol",
@@ -1778,7 +1778,7 @@
   {
    "category": "Hardware",
    "desktop": "org.coolercontrol.CoolerControl",
-   "icon": "org.coolercontrol.CoolerControl",
+   "icon": "/usr/share/delayos/store/icons/org.coolercontrol.CoolerControl.svg",
    "id": "org.coolercontrol.CoolerControl",
    "name": "CoolerControl",
    "pkg": "coolercontrol coolercontrold",
@@ -1792,7 +1792,7 @@
   {
    "category": "Hardware",
    "desktop": "usbview",
-   "icon": "usbview",
+   "icon": "/usr/share/delayos/store/icons/usbview.svg",
    "id": "usbview",
    "name": "USBView",
    "pkg": "usbview",
@@ -1806,7 +1806,7 @@
   {
    "category": "Hardware",
    "desktop": "org.gnome.DiskUtility",
-   "icon": "org.gnome.DiskUtility",
+   "icon": "/usr/share/delayos/store/icons/org.gnome.DiskUtility.svg",
    "id": "org.gnome.DiskUtility",
    "name": "GNOME Disks",
    "pkg": "gnome-disk-utility",
@@ -1820,7 +1820,7 @@
   {
    "category": "Browsers",
    "download": 163696092,
-   "icon": "https://dl.flathub.org/media/io/gitlab/librewolf-community/025296a7ad2a1cbb081efd6b7ccc3795/icons/128x128/io.gitlab.librewolf-community.png",
+   "icon": "/usr/share/delayos/store/icons/io.gitlab.librewolf-community.png",
    "id": "io.gitlab.librewolf-community",
    "name": "LibreWolf",
    "pkg": "io.gitlab.librewolf-community",
@@ -1834,7 +1834,7 @@
   {
    "category": "Browsers",
    "download": 157754056,
-   "icon": "https://dl.flathub.org/media/one/ablaze/floorp/ee677db7e302b7f04408da7c5aadda00/icons/128x128/one.ablaze.floorp.png",
+   "icon": "/usr/share/delayos/store/icons/one.ablaze.floorp.png",
    "id": "one.ablaze.floorp",
    "name": "Floorp",
    "pkg": "one.ablaze.floorp",
@@ -1848,7 +1848,7 @@
   {
    "category": "Browsers",
    "download": 169121082,
-   "icon": "https://dl.flathub.org/media/app/zen_browser/zen/f7ddf8e6ec97e32d9462fe5a32fbf5a3/icons/128x128/app.zen_browser.zen.png",
+   "icon": "/usr/share/delayos/store/icons/app.zen_browser.zen.png",
    "id": "app.zen_browser.zen",
    "name": "Zen Browser",
    "pkg": "app.zen_browser.zen",
@@ -1863,7 +1863,7 @@
   {
    "category": "Browsers",
    "download": 186045498,
-   "icon": "https://dl.flathub.org/media/org/chromium/Chromium/415007e7a282a35b85ed90d6a369e93d/icons/128x128/org.chromium.Chromium.png",
+   "icon": "/usr/share/delayos/store/icons/org.chromium.Chromium.png",
    "id": "org.chromium.Chromium",
    "name": "Chromium",
    "pkg": "org.chromium.Chromium",
@@ -1878,7 +1878,7 @@
   {
    "category": "Browsers",
    "download": 103680934,
-   "icon": "https://dl.flathub.org/media/org/torproject/torbrowser-launcher/159e561fb04136a254cb33a31f7bed08/icons/128x128/org.torproject.torbrowser-launcher.png",
+   "icon": "/usr/share/delayos/store/icons/org.torproject.torbrowser-launcher.png",
    "id": "org.torproject.torbrowser-launcher",
    "name": "Tor Browser Launcher",
    "pkg": "org.torproject.torbrowser-launcher",
@@ -1892,7 +1892,7 @@
   {
    "category": "Browsers",
    "download": 167275701,
-   "icon": "https://dl.flathub.org/media/net/mullvad/MullvadBrowser/1c7cb73847171478de10a69d66f1ff9b/icons/128x128/net.mullvad.MullvadBrowser.png",
+   "icon": "/usr/share/delayos/store/icons/net.mullvad.MullvadBrowser.png",
    "id": "net.mullvad.MullvadBrowser",
    "name": "Mullvad Browser",
    "pkg": "net.mullvad.MullvadBrowser",
@@ -1906,7 +1906,7 @@
   {
    "category": "Browsers",
    "download": 164506845,
-   "icon": "https://dl.flathub.org/media/net/waterfox/waterfox/3808e75e55365e0e6f649f356ca087c7/icons/128x128/net.waterfox.waterfox.png",
+   "icon": "/usr/share/delayos/store/icons/net.waterfox.waterfox.png",
    "id": "net.waterfox.waterfox",
    "name": "Waterfox",
    "pkg": "net.waterfox.waterfox",
@@ -1920,7 +1920,7 @@
   {
    "category": "Browsers",
    "download": 14623570,
-   "icon": "https://dl.flathub.org/media/org/gnome/Epiphany/29574b7afd021466488755779dcae5e4/icons/128x128/org.gnome.Epiphany.png",
+   "icon": "/usr/share/delayos/store/icons/org.gnome.Epiphany.png",
    "id": "org.gnome.Epiphany",
    "name": "GNOME Web",
    "pkg": "org.gnome.Epiphany",
@@ -1934,7 +1934,7 @@
   {
    "category": "Browsers",
    "download": 135607065,
-   "icon": "https://dl.flathub.org/media/org/kde/falkon.desktop/3aa1ae8e7d9cd13518c1bd8d2703face/icons/128x128/org.kde.falkon.desktop.png",
+   "icon": "/usr/share/delayos/store/icons/org.kde.falkon.png",
    "id": "org.kde.falkon",
    "name": "Falkon",
    "pkg": "org.kde.falkon",
@@ -1948,7 +1948,7 @@
   {
    "category": "Browsers",
    "download": 180231278,
-   "icon": "https://dl.flathub.org/media/io/github/ungoogled_software.ungoogled_chromium/93a78ae86c69031ec8315c2980c89fe4/icons/128x128/io.github.ungoogled_software.ungoogled_chromium.png",
+   "icon": "/usr/share/delayos/store/icons/io.github.ungoogled_software.ungoogled_chromium.png",
    "id": "io.github.ungoogled_software.ungoogled_chromium",
    "name": "Ungoogled Chromium",
    "pkg": "io.github.ungoogled_software.ungoogled_chromium",
@@ -1962,7 +1962,7 @@
   {
    "category": "Chat",
    "download": 146780405,
-   "icon": "https://dl.flathub.org/media/com/github/IsmaelMartinez.teams_for_linux/f8a1caf66b2fa4de075991e6549581ac/icons/128x128/com.github.IsmaelMartinez.teams_for_linux.png",
+   "icon": "/usr/share/delayos/store/icons/com.github.IsmaelMartinez.teams_for_linux.png",
    "id": "com.github.IsmaelMartinez.teams_for_linux",
    "name": "Portal for Teams",
    "pkg": "com.github.IsmaelMartinez.teams_for_linux",
@@ -1976,7 +1976,7 @@
   {
    "category": "Chat",
    "download": 131271699,
-   "icon": "https://dl.flathub.org/media/dev/vencord/Vesktop/1d65969ea2a9bc5eff5f8f5514545a2d/icons/128x128/dev.vencord.Vesktop.png",
+   "icon": "/usr/share/delayos/store/icons/dev.vencord.Vesktop.png",
    "id": "dev.vencord.Vesktop",
    "name": "Vesktop",
    "pkg": "dev.vencord.Vesktop",
@@ -1991,7 +1991,7 @@
   {
    "category": "Chat",
    "download": 24477409,
-   "icon": "https://dl.flathub.org/media/so/libdb/dissent/ed4065709630eab45f6af5b67308e827/icons/128x128/so.libdb.dissent.png",
+   "icon": "/usr/share/delayos/store/icons/so.libdb.dissent.png",
    "id": "so.libdb.dissent",
    "name": "Dissent",
    "pkg": "so.libdb.dissent",
@@ -2005,7 +2005,7 @@
   {
    "category": "Chat",
    "download": 181391968,
-   "icon": "https://dl.flathub.org/media/org/ferdium/Ferdium/5d6ee18734d401c6c2232ee23675c3d8/icons/128x128/org.ferdium.Ferdium.png",
+   "icon": "/usr/share/delayos/store/icons/org.ferdium.Ferdium.png",
    "id": "org.ferdium.Ferdium",
    "name": "Ferdium",
    "pkg": "org.ferdium.Ferdium",
@@ -2019,7 +2019,7 @@
   {
    "category": "Chat",
    "download": 139591089,
-   "icon": "https://dl.flathub.org/media/com/mattermost/Desktop/9a1b5754b6d606dd5c647dc82f9f2194/icons/128x128/com.mattermost.Desktop.png",
+   "icon": "/usr/share/delayos/store/icons/com.mattermost.Desktop.png",
    "id": "com.mattermost.Desktop",
    "name": "Mattermost",
    "pkg": "com.mattermost.Desktop",
@@ -2033,7 +2033,7 @@
   {
    "category": "Chat",
    "download": 134493046,
-   "icon": "https://dl.flathub.org/media/org/zulip/Zulip/bae4f68f7e08c37a990363107b1be8ef/icons/128x128/org.zulip.Zulip.png",
+   "icon": "/usr/share/delayos/store/icons/org.zulip.Zulip.png",
    "id": "org.zulip.Zulip",
    "name": "Zulip",
    "pkg": "org.zulip.Zulip",
@@ -2047,7 +2047,7 @@
   {
    "category": "Chat",
    "download": 110178282,
-   "icon": "https://dl.flathub.org/media/chat/revolt/RevoltDesktop/7c7c0d0ba7d0669217b36ed549f4bfb4/icons/128x128/chat.revolt.RevoltDesktop.png",
+   "icon": "/usr/share/delayos/store/icons/chat.revolt.RevoltDesktop.png",
    "id": "chat.revolt.RevoltDesktop",
    "name": "Revolt",
    "pkg": "chat.revolt.RevoltDesktop",
@@ -2061,7 +2061,7 @@
   {
    "category": "Chat",
    "download": 31229432,
-   "icon": "https://dl.flathub.org/media/org/gnome/Fractal/19ef4d8b6cd6656e77b056a7ee55bc53/icons/128x128/org.gnome.Fractal.png",
+   "icon": "/usr/share/delayos/store/icons/org.gnome.Fractal.png",
    "id": "org.gnome.Fractal",
    "name": "Fractal",
    "pkg": "org.gnome.Fractal",
@@ -2075,7 +2075,7 @@
   {
    "category": "Chat",
    "download": 7639394,
-   "icon": "https://dl.flathub.org/media/org/kde/neochat/b5cb9fd459e4a51641327270a1fbed7c/icons/128x128/org.kde.neochat.png",
+   "icon": "/usr/share/delayos/store/icons/org.kde.neochat.png",
    "id": "org.kde.neochat",
    "name": "NeoChat",
    "pkg": "org.kde.neochat",
@@ -2089,7 +2089,7 @@
   {
    "category": "Chat",
    "download": 98873728,
-   "icon": "https://dl.flathub.org/media/io/github/kukuruzka165.materialgram/a298799d7bc6a57429f4390805743c0c/icons/128x128/io.github.kukuruzka165.materialgram.png",
+   "icon": "/usr/share/delayos/store/icons/io.github.kukuruzka165.materialgram.png",
    "id": "io.github.kukuruzka165.materialgram",
    "name": "materialgram",
    "pkg": "io.github.kukuruzka165.materialgram",
@@ -2103,7 +2103,7 @@
   {
    "category": "Chat",
    "download": 151693792,
-   "icon": "https://dl.flathub.org/media/com/viber/Viber/19a3e0cb73b33a950ddf9412709a704e/icons/128x128/com.viber.Viber.png",
+   "icon": "/usr/share/delayos/store/icons/com.viber.Viber.png",
    "id": "com.viber.Viber",
    "name": "Viber",
    "pkg": "com.viber.Viber",
@@ -2117,7 +2117,7 @@
   {
    "category": "Chat",
    "download": 26309794,
-   "icon": "https://dl.flathub.org/media/org/squidowl/halloy/d9c7087b8f0ca5b3ff1d5d98ef900d54/icons/128x128/org.squidowl.halloy.png",
+   "icon": "/usr/share/delayos/store/icons/org.squidowl.halloy.png",
    "id": "org.squidowl.halloy",
    "name": "Halloy",
    "pkg": "org.squidowl.halloy",
@@ -2131,7 +2131,7 @@
   {
    "category": "Chat",
    "download": 133377426,
-   "icon": "https://dl.flathub.org/media/org/jitsi/jitsi-meet/9995d75e6ba50aea387238ac8bdb5f06/icons/128x128/org.jitsi.jitsi-meet.png",
+   "icon": "/usr/share/delayos/store/icons/org.jitsi.jitsi-meet.png",
    "id": "org.jitsi.jitsi-meet",
    "name": "Jitsi Meet",
    "pkg": "org.jitsi.jitsi-meet",
@@ -2145,7 +2145,7 @@
   {
    "category": "Chat",
    "download": 143122346,
-   "icon": "https://dl.flathub.org/media/com/ktechpit/whatsie/c1b6cf1198ccea12a8e52dbe4119c371/icons/128x128/com.ktechpit.whatsie.png",
+   "icon": "/usr/share/delayos/store/icons/com.ktechpit.whatsie.png",
    "id": "com.ktechpit.whatsie",
    "name": "Whatsie",
    "pkg": "com.ktechpit.whatsie",
@@ -2159,7 +2159,7 @@
   {
    "category": "Chat",
    "download": 171794355,
-   "icon": "https://dl.flathub.org/media/io/github/tobagin.karere/aec6be8c4bbbbf81b4f4e1cee29ec6ad/icons/128x128/io.github.tobagin.karere.png",
+   "icon": "/usr/share/delayos/store/icons/io.github.tobagin.karere.png",
    "id": "io.github.tobagin.karere",
    "name": "Karere",
    "pkg": "io.github.tobagin.karere",
@@ -2173,7 +2173,7 @@
   {
    "category": "Chat",
    "download": 34789430,
-   "icon": "https://dl.flathub.org/media/org/gajim/Gajim/0dde263bf40fe13f265da1210cae2b0e/icons/128x128/org.gajim.Gajim.png",
+   "icon": "/usr/share/delayos/store/icons/org.gajim.Gajim.png",
    "id": "org.gajim.Gajim",
    "name": "Gajim",
    "pkg": "org.gajim.Gajim",
@@ -2187,7 +2187,7 @@
   {
    "category": "Chat",
    "download": 181891082,
-   "icon": "https://dl.flathub.org/media/chat/delta/desktop/10e834a8b660a7b6c077d56b9c617353/icons/128x128/chat.delta.desktop.png",
+   "icon": "/usr/share/delayos/store/icons/chat.delta.desktop.png",
    "id": "chat.delta.desktop",
    "name": "Delta Chat",
    "pkg": "chat.delta.desktop",
@@ -2201,7 +2201,7 @@
   {
    "category": "Chat",
    "download": 164599992,
-   "icon": "https://dl.flathub.org/media/com/teamspeak/TeamSpeak/413cd292b31a2178bb408ec604102c08/icons/128x128/com.teamspeak.TeamSpeak.png",
+   "icon": "/usr/share/delayos/store/icons/com.teamspeak.TeamSpeak.png",
    "id": "com.teamspeak.TeamSpeak",
    "name": "TeamSpeak",
    "pkg": "com.teamspeak.TeamSpeak",
@@ -2215,7 +2215,7 @@
   {
    "category": "Media",
    "download": 299974544,
-   "icon": "https://dl.flathub.org/media/tv/kodi/Kodi/2d9ff3beadcfdbced5b335e92b194717/icons/128x128/tv.kodi.Kodi.png",
+   "icon": "/usr/share/delayos/store/icons/tv.kodi.Kodi.png",
    "id": "tv.kodi.Kodi",
    "name": "Kodi",
    "pkg": "tv.kodi.Kodi",
@@ -2230,7 +2230,7 @@
   {
    "category": "Media",
    "download": 69945618,
-   "icon": "https://dl.flathub.org/media/io/github/celluloid_player.Celluloid/333af58d0a6c38f4a3ec2990f4839d08/icons/128x128/io.github.celluloid_player.Celluloid.png",
+   "icon": "/usr/share/delayos/store/icons/io.github.celluloid_player.Celluloid.png",
    "id": "io.github.celluloid_player.Celluloid",
    "name": "Celluloid",
    "pkg": "io.github.celluloid_player.Celluloid",
@@ -2244,7 +2244,7 @@
   {
    "category": "Media",
    "download": 10967751,
-   "icon": "https://dl.flathub.org/media/org/kde/haruna/e7e8a33323906246d5e9558891fc2bdd/icons/128x128/org.kde.haruna.png",
+   "icon": "/usr/share/delayos/store/icons/org.kde.haruna.png",
    "id": "org.kde.haruna",
    "name": "Haruna",
    "pkg": "org.kde.haruna",
@@ -2258,7 +2258,7 @@
   {
    "category": "Media",
    "download": 5486750,
-   "icon": "https://dl.flathub.org/media/io/bassi/Amberol/33caa3c38e9eac5b83ce58b3cf7080ae/icons/128x128/io.bassi.Amberol.png",
+   "icon": "/usr/share/delayos/store/icons/io.bassi.Amberol.png",
    "id": "io.bassi.Amberol",
    "name": "Amberol",
    "pkg": "io.bassi.Amberol",
@@ -2272,7 +2272,7 @@
   {
    "category": "Media",
    "download": 5981521,
-   "icon": "https://dl.flathub.org/media/org/kde/elisa.desktop/5f8d7ea4bfe6169ff05b70e31221cce3/icons/128x128/org.kde.elisa.desktop.png",
+   "icon": "/usr/share/delayos/store/icons/org.kde.elisa.png",
    "id": "org.kde.elisa",
    "name": "Elisa",
    "pkg": "org.kde.elisa",
@@ -2286,7 +2286,7 @@
   {
    "category": "Media",
    "download": 13271281,
-   "icon": "https://dl.flathub.org/media/org/strawberrymusicplayer/strawberry/89842dfbeda78c0ef4513ed8c232bac3/icons/128x128/org.strawberrymusicplayer.strawberry.png",
+   "icon": "/usr/share/delayos/store/icons/org.strawberrymusicplayer.strawberry.png",
    "id": "org.strawberrymusicplayer.strawberry",
    "name": "Strawberry",
    "pkg": "org.strawberrymusicplayer.strawberry",
@@ -2300,7 +2300,7 @@
   {
    "category": "Media",
    "download": 202565775,
-   "icon": "https://dl.flathub.org/media/com/github/taiko2k.tauonmb/8f6205cfee407f8103625e1d1eedb3a7/icons/128x128/com.github.taiko2k.tauonmb.png",
+   "icon": "/usr/share/delayos/store/icons/com.github.taiko2k.tauonmb.png",
    "id": "com.github.taiko2k.tauonmb",
    "name": "Tauon",
    "pkg": "com.github.taiko2k.tauonmb",
@@ -2314,7 +2314,7 @@
   {
    "category": "Media",
    "download": 161774781,
-   "icon": "https://dl.flathub.org/media/com/mastermindzh/tidal-hifi/00a817bd9f4177ea55fbb82986d83a8a/icons/128x128/com.mastermindzh.tidal-hifi.png",
+   "icon": "/usr/share/delayos/store/icons/com.mastermindzh.tidal-hifi.png",
    "id": "com.mastermindzh.tidal-hifi",
    "name": "TIDAL Hi-Fi",
    "pkg": "com.mastermindzh.tidal-hifi",
@@ -2328,7 +2328,7 @@
   {
    "category": "Media",
    "download": 136237991,
-   "icon": "https://dl.flathub.org/media/app/ytmdesktop/ytmdesktop/26b59c64e8e62db3c947edd115c54fab/icons/128x128/app.ytmdesktop.ytmdesktop.png",
+   "icon": "/usr/share/delayos/store/icons/app.ytmdesktop.ytmdesktop.png",
    "id": "app.ytmdesktop.ytmdesktop",
    "name": "YTMDesktop",
    "pkg": "app.ytmdesktop.ytmdesktop",
@@ -2342,7 +2342,7 @@
   {
    "category": "Media",
    "download": 7062160,
-   "icon": "https://dl.flathub.org/media/org/atheme/audacious/ad52cfc983cefb8b3bbb356fc312e323/icons/128x128/org.atheme.audacious.png",
+   "icon": "/usr/share/delayos/store/icons/org.atheme.audacious.png",
    "id": "org.atheme.audacious",
    "name": "Audacious",
    "pkg": "org.atheme.audacious",
@@ -2356,7 +2356,7 @@
   {
    "category": "Media",
    "download": 57111991,
-   "icon": "https://dl.flathub.org/media/org/ardour/Ardour/50de306acf7e450e28cba7654a1c34aa/icons/128x128/org.ardour.Ardour.png",
+   "icon": "/usr/share/delayos/store/icons/org.ardour.Ardour.png",
    "id": "org.ardour.Ardour",
    "name": "Ardour",
    "pkg": "org.ardour.Ardour",
@@ -2370,7 +2370,7 @@
   {
    "category": "Media",
    "download": 47755549,
-   "icon": "https://dl.flathub.org/media/io/lmms/LMMS/90ac0520dc34fed9f05eaeefe624e3aa/icons/128x128/io.lmms.LMMS.png",
+   "icon": "/usr/share/delayos/store/icons/io.lmms.LMMS.png",
    "id": "io.lmms.LMMS",
    "name": "LMMS",
    "pkg": "io.lmms.LMMS",
@@ -2384,7 +2384,7 @@
   {
    "category": "Media",
    "download": 15646948,
-   "icon": "https://dl.flathub.org/media/fm/reaper/Reaper/04735d0b356cb43c9b58197379eee8bd/icons/128x128/fm.reaper.Reaper.png",
+   "icon": "/usr/share/delayos/store/icons/fm.reaper.Reaper.png",
    "id": "fm.reaper.Reaper",
    "name": "REAPER",
    "pkg": "fm.reaper.Reaper",
@@ -2398,7 +2398,7 @@
   {
    "category": "Media",
    "download": 1567739,
-   "icon": "https://dl.flathub.org/media/org/gnome/gitlab.YaLTeR.VideoTrimmer/45d748bc1bb2fe824c27b28e05b4c01c/icons/128x128/org.gnome.gitlab.YaLTeR.VideoTrimmer.png",
+   "icon": "/usr/share/delayos/store/icons/org.gnome.gitlab.YaLTeR.VideoTrimmer.png",
    "id": "org.gnome.gitlab.YaLTeR.VideoTrimmer",
    "name": "Video Trimmer",
    "pkg": "org.gnome.gitlab.YaLTeR.VideoTrimmer",
@@ -2412,7 +2412,7 @@
   {
    "category": "Media",
    "download": 1160398,
-   "icon": "https://dl.flathub.org/media/io/github/seadve.Kooha/4bae2311a8135a8e07572a95db8cfc7d/icons/128x128/io.github.seadve.Kooha.png",
+   "icon": "/usr/share/delayos/store/icons/io.github.seadve.Kooha.png",
    "id": "io.github.seadve.Kooha",
    "name": "Kooha",
    "pkg": "io.github.seadve.Kooha",
@@ -2426,7 +2426,7 @@
   {
    "category": "Media",
    "download": 26845525,
-   "icon": "https://dl.flathub.org/media/com/dec05eba/gpu_screen_recorder/5422552d1dfa06c8049c3944bf490077/icons/128x128/com.dec05eba.gpu_screen_recorder.png",
+   "icon": "/usr/share/delayos/store/icons/com.dec05eba.gpu_screen_recorder.png",
    "id": "com.dec05eba.gpu_screen_recorder",
    "name": "GPU Screen Recorder",
    "pkg": "com.dec05eba.gpu_screen_recorder",
@@ -2440,7 +2440,7 @@
   {
    "category": "Media",
    "download": 51877942,
-   "icon": "https://dl.flathub.org/media/com/github/wwmm.easyeffects.desktop/8e83ee755b4fcfb7fad5ec3fb106bb58/icons/128x128/com.github.wwmm.easyeffects.desktop.png",
+   "icon": "/usr/share/delayos/store/icons/com.github.wwmm.easyeffects.png",
    "id": "com.github.wwmm.easyeffects",
    "name": "Easy Effects",
    "pkg": "com.github.wwmm.easyeffects",
@@ -2455,7 +2455,7 @@
   {
    "category": "Media",
    "download": 636808,
-   "icon": "https://dl.flathub.org/media/org/rncbc/qpwgraph/9addef77edd124bc09025f013e1b3229/icons/128x128/org.rncbc.qpwgraph.png",
+   "icon": "/usr/share/delayos/store/icons/org.rncbc.qpwgraph.png",
    "id": "org.rncbc.qpwgraph",
    "name": "qpwgraph",
    "pkg": "org.rncbc.qpwgraph",
@@ -2469,7 +2469,7 @@
   {
    "category": "Media",
    "download": 4312264,
-   "icon": "https://dl.flathub.org/media/org/gnome/Showtime/132475895d8f5ddd9b4725da0d1774b7/icons/128x128/org.gnome.Showtime.png",
+   "icon": "/usr/share/delayos/store/icons/org.gnome.Showtime.png",
    "id": "org.gnome.Showtime",
    "name": "Showtime",
    "pkg": "org.gnome.Showtime",
@@ -2483,7 +2483,7 @@
   {
    "category": "Media",
    "download": 6590607,
-   "icon": "https://dl.flathub.org/media/de/haeckerfelix/Shortwave/e985fe5cd7ba623ee1f2957251a74905/icons/128x128/de.haeckerfelix.Shortwave.png",
+   "icon": "/usr/share/delayos/store/icons/de.haeckerfelix.Shortwave.png",
    "id": "de.haeckerfelix.Shortwave",
    "name": "Shortwave",
    "pkg": "de.haeckerfelix.Shortwave",
@@ -2497,7 +2497,7 @@
   {
    "category": "Media",
    "download": 22869560,
-   "icon": "https://dl.flathub.org/media/com/github/rafostar.Clapper/d11355b0b1b5239198cf538c2bf4ddd0/icons/128x128/com.github.rafostar.Clapper.png",
+   "icon": "/usr/share/delayos/store/icons/com.github.rafostar.Clapper.png",
    "id": "com.github.rafostar.Clapper",
    "name": "Clapper",
    "pkg": "com.github.rafostar.Clapper",
@@ -2511,7 +2511,7 @@
   {
    "category": "Media",
    "download": 17761169,
-   "icon": "https://dl.flathub.org/media/org/tenacityaudio/Tenacity/19996380d8c2810beb9e2eceacf05827/icons/128x128/org.tenacityaudio.Tenacity.png",
+   "icon": "/usr/share/delayos/store/icons/org.tenacityaudio.Tenacity.png",
    "id": "org.tenacityaudio.Tenacity",
    "name": "Tenacity",
    "pkg": "org.tenacityaudio.Tenacity",
@@ -2525,7 +2525,7 @@
   {
    "category": "Media",
    "download": 108945100,
-   "icon": "https://dl.flathub.org/media/org/musescore/MuseScore/b1040343a921d781b75a9371abfbf80a/icons/128x128/org.musescore.MuseScore.png",
+   "icon": "/usr/share/delayos/store/icons/org.musescore.MuseScore.png",
    "id": "org.musescore.MuseScore",
    "name": "MuseScore",
    "pkg": "org.musescore.MuseScore",
@@ -2539,7 +2539,7 @@
   {
    "category": "Media",
    "download": 36032393,
-   "icon": "https://dl.flathub.org/media/org/mixxx/Mixxx/d015ccf88220e7e77528a31f92318a32/icons/128x128/org.mixxx.Mixxx.png",
+   "icon": "/usr/share/delayos/store/icons/org.mixxx.Mixxx.png",
    "id": "org.mixxx.Mixxx",
    "name": "Mixxx",
    "pkg": "org.mixxx.Mixxx",
@@ -2553,7 +2553,7 @@
   {
    "category": "Media",
    "download": 134914462,
-   "icon": "https://dl.flathub.org/media/io/freetubeapp/FreeTube/44427f4afbdbb67b6755211d265943f3/icons/128x128/io.freetubeapp.FreeTube.png",
+   "icon": "/usr/share/delayos/store/icons/io.freetubeapp.FreeTube.png",
    "id": "io.freetubeapp.FreeTube",
    "name": "FreeTube",
    "pkg": "io.freetubeapp.FreeTube",
@@ -2567,7 +2567,7 @@
   {
    "category": "Media",
    "download": 297175789,
-   "icon": "https://dl.flathub.org/media/org/nickvision/tubeconverter/f526236e97441b42028566e48c76d56b/icons/128x128/org.nickvision.tubeconverter.png",
+   "icon": "/usr/share/delayos/store/icons/org.nickvision.tubeconverter.png",
    "id": "org.nickvision.tubeconverter",
    "name": "Parabolic",
    "pkg": "org.nickvision.tubeconverter",
@@ -2581,7 +2581,7 @@
   {
    "category": "Media",
    "download": 71533445,
-   "icon": "https://dl.flathub.org/media/com/makemkv/MakeMKV/d28bcebf5a23f116f59a18c631fb921e/icons/128x128/com.makemkv.MakeMKV.png",
+   "icon": "/usr/share/delayos/store/icons/com.makemkv.MakeMKV.png",
    "id": "com.makemkv.MakeMKV",
    "name": "MakeMKV",
    "pkg": "com.makemkv.MakeMKV",
@@ -2595,7 +2595,7 @@
   {
    "category": "Media",
    "download": 20616673,
-   "icon": "https://dl.flathub.org/media/org/avidemux/Avidemux/a4889898e09e45b79b44c698d5236faa/icons/128x128/org.avidemux.Avidemux.png",
+   "icon": "/usr/share/delayos/store/icons/org.avidemux.Avidemux.png",
    "id": "org.avidemux.Avidemux",
    "name": "Avidemux",
    "pkg": "org.avidemux.Avidemux",
@@ -2609,7 +2609,7 @@
   {
    "category": "Media",
    "download": 3846196,
-   "icon": "https://dl.flathub.org/media/org/gnome/Snapshot/8ea640f901efdd4e9178f96ab1e41c9c/icons/128x128/org.gnome.Snapshot.png",
+   "icon": "/usr/share/delayos/store/icons/org.gnome.Snapshot.png",
    "id": "org.gnome.Snapshot",
    "name": "Snapshot",
    "pkg": "org.gnome.Snapshot",
@@ -2623,7 +2623,7 @@
   {
    "category": "Media",
    "download": 16890009,
-   "icon": "https://dl.flathub.org/media/org/bunkus/mkvtoolnix-gui/5841ef8d68695fd3d493a7edea1699cf/icons/128x128/org.bunkus.mkvtoolnix-gui.png",
+   "icon": "/usr/share/delayos/store/icons/org.bunkus.mkvtoolnix-gui.png",
    "id": "org.bunkus.mkvtoolnix-gui",
    "name": "MKVToolNix",
    "pkg": "org.bunkus.mkvtoolnix-gui",
@@ -2637,7 +2637,7 @@
   {
    "category": "Media",
    "download": 5550656,
-   "icon": "https://dl.flathub.org/media/com/github/neithern.g4music/d93db3223240a62a7226f3c899dd5a48/icons/128x128/com.github.neithern.g4music.png",
+   "icon": "/usr/share/delayos/store/icons/com.github.neithern.g4music.png",
    "id": "com.github.neithern.g4music",
    "name": "Gapless",
    "pkg": "com.github.neithern.g4music",
@@ -2651,7 +2651,7 @@
   {
    "category": "Media",
    "download": 88930555,
-   "icon": "https://dl.flathub.org/media/com/github/KRTirtho.Spotube/32620c5a637b200cbe3b9fcbcab5cb6f/icons/128x128/com.github.KRTirtho.Spotube.png",
+   "icon": "/usr/share/delayos/store/icons/com.github.KRTirtho.Spotube.png",
    "id": "com.github.KRTirtho.Spotube",
    "name": "Spotube",
    "pkg": "com.github.KRTirtho.Spotube",
@@ -2665,7 +2665,7 @@
   {
    "category": "Media",
    "download": 130701565,
-   "icon": "https://dl.flathub.org/media/com/plexamp/Plexamp/97483c4f8347e7f2c82a3318b82e651b/icons/128x128/com.plexamp.Plexamp.png",
+   "icon": "/usr/share/delayos/store/icons/com.plexamp.Plexamp.png",
    "id": "com.plexamp.Plexamp",
    "name": "Plexamp",
    "pkg": "com.plexamp.Plexamp",
@@ -2679,7 +2679,7 @@
   {
    "category": "Media",
    "download": 149398948,
-   "icon": "https://dl.flathub.org/media/com/github/vkohaupt.vokoscreenNG/d48f49b890fb05fed082284f5c55aeca/icons/128x128/com.github.vkohaupt.vokoscreenNG.png",
+   "icon": "/usr/share/delayos/store/icons/com.github.vkohaupt.vokoscreenNG.png",
    "id": "com.github.vkohaupt.vokoscreenNG",
    "name": "vokoscreenNG",
    "pkg": "com.github.vkohaupt.vokoscreenNG",
@@ -2693,7 +2693,7 @@
   {
    "category": "Media",
    "download": 49813730,
-   "icon": "https://dl.flathub.org/media/info/febvre/Komikku/3795b75503d6660fdba44bdf1c5929bd/icons/128x128/info.febvre.Komikku.png",
+   "icon": "/usr/share/delayos/store/icons/info.febvre.Komikku.png",
    "id": "info.febvre.Komikku",
    "name": "Komikku",
    "pkg": "info.febvre.Komikku",
@@ -2707,7 +2707,7 @@
   {
    "category": "Media",
    "download": 59765634,
-   "icon": "https://dl.flathub.org/media/org/kde/audiotube/31471aa2391ce943aa7ff85e6e4a2df0/icons/128x128/org.kde.audiotube.png",
+   "icon": "/usr/share/delayos/store/icons/org.kde.audiotube.png",
    "id": "org.kde.audiotube",
    "name": "AudioTube",
    "pkg": "org.kde.audiotube",
@@ -2721,7 +2721,7 @@
   {
    "category": "Media",
    "download": 223998,
-   "icon": "https://dl.flathub.org/media/org/gnome/SoundRecorder.desktop/727f33e332c4af069e6a7056e0fac952/icons/128x128/org.gnome.SoundRecorder.desktop.png",
+   "icon": "/usr/share/delayos/store/icons/org.gnome.SoundRecorder.png",
    "id": "org.gnome.SoundRecorder",
    "name": "GNOME Sound Recorder",
    "pkg": "org.gnome.SoundRecorder",
@@ -2735,7 +2735,7 @@
   {
    "category": "Office",
    "download": 11752557,
-   "icon": "https://dl.flathub.org/media/com/github/johnfactotum.Foliate/50c58d8da7fe3fa08d1fbf5174369d7d/icons/128x128/com.github.johnfactotum.Foliate.png",
+   "icon": "/usr/share/delayos/store/icons/com.github.johnfactotum.Foliate.png",
    "id": "com.github.johnfactotum.Foliate",
    "name": "Foliate",
    "pkg": "com.github.johnfactotum.Foliate",
@@ -2749,7 +2749,7 @@
   {
    "category": "Office",
    "download": 7202245,
-   "icon": "https://dl.flathub.org/media/io/github/alainm23.planify/32d9c7217b59bece5b4acd6a301ae3a0/icons/128x128/io.github.alainm23.planify.png",
+   "icon": "/usr/share/delayos/store/icons/io.github.alainm23.planify.png",
    "id": "io.github.alainm23.planify",
    "name": "Planify",
    "pkg": "io.github.alainm23.planify",
@@ -2763,7 +2763,7 @@
   {
    "category": "Office",
    "download": 151471604,
-   "icon": "https://dl.flathub.org/media/com/super_productivity/SuperProductivity/67bf9d7023904ba1a6f2591ad4f5e3ef/icons/128x128/com.super_productivity.SuperProductivity.png",
+   "icon": "/usr/share/delayos/store/icons/com.super_productivity.SuperProductivity.png",
    "id": "com.super_productivity.SuperProductivity",
    "name": "Super Productivity",
    "pkg": "com.super_productivity.SuperProductivity",
@@ -2777,7 +2777,7 @@
   {
    "category": "Office",
    "download": 26122043,
-   "icon": "https://dl.flathub.org/media/org/gnome/Evolution.desktop/06fae8cb5141c6bb66784ac3f029ea4f/icons/128x128/org.gnome.Evolution.desktop.png",
+   "icon": "/usr/share/delayos/store/icons/org.gnome.Evolution.png",
    "id": "org.gnome.Evolution",
    "name": "Evolution",
    "pkg": "org.gnome.Evolution",
@@ -2791,7 +2791,7 @@
   {
    "category": "Office",
    "download": 352708279,
-   "icon": "https://dl.flathub.org/media/com/calibre_ebook/calibre/edadcf0cc1e8cd096007a062569b8bc2/icons/128x128/com.calibre_ebook.calibre.png",
+   "icon": "/usr/share/delayos/store/icons/com.calibre_ebook.calibre.png",
    "id": "com.calibre_ebook.calibre",
    "name": "calibre",
    "pkg": "com.calibre_ebook.calibre",
@@ -2806,7 +2806,7 @@
   {
    "category": "Office",
    "download": 146571412,
-   "icon": "https://dl.flathub.org/media/org/zotero/Zotero/4464da57ad34c8c6d440cf3177c5e801/icons/128x128/org.zotero.Zotero.png",
+   "icon": "/usr/share/delayos/store/icons/org.zotero.Zotero.png",
    "id": "org.zotero.Zotero",
    "name": "Zotero",
    "pkg": "org.zotero.Zotero",
@@ -2820,7 +2820,7 @@
   {
    "category": "Office",
    "download": 116153763,
-   "icon": "https://dl.flathub.org/media/com/github/xournalpp.xournalpp/f0516ea8c409064337376e947813ec7b/icons/128x128/com.github.xournalpp.xournalpp.png",
+   "icon": "/usr/share/delayos/store/icons/com.github.xournalpp.xournalpp.png",
    "id": "com.github.xournalpp.xournalpp",
    "name": "Xournal++",
    "pkg": "com.github.xournalpp.xournalpp",
@@ -2834,7 +2834,7 @@
   {
    "category": "Office",
    "download": 14484937,
-   "icon": "https://dl.flathub.org/media/org/gnumeric/Gnumeric/8611602f64ed3bd44dbdcd4c46fe8182/icons/128x128/org.gnumeric.Gnumeric.png",
+   "icon": "/usr/share/delayos/store/icons/org.gnumeric.Gnumeric.png",
    "id": "org.gnumeric.Gnumeric",
    "name": "Gnumeric",
    "pkg": "org.gnumeric.Gnumeric",
@@ -2848,7 +2848,7 @@
   {
    "category": "Office",
    "download": 17908126,
-   "icon": "https://dl.flathub.org/media/com/abisource/AbiWord/5a301c8cec2e3dae467023587fa3461d/icons/128x128/com.abisource.AbiWord.png",
+   "icon": "/usr/share/delayos/store/icons/com.abisource.AbiWord.png",
    "id": "com.abisource.AbiWord",
    "name": "AbiWord",
    "pkg": "com.abisource.AbiWord",
@@ -2862,7 +2862,7 @@
   {
    "category": "Office",
    "download": 183921865,
-   "icon": "https://dl.flathub.org/media/com/logseq/Logseq/e9fd7754757f106ceb422f684122ed63/icons/128x128/com.logseq.Logseq.png",
+   "icon": "/usr/share/delayos/store/icons/com.logseq.Logseq.png",
    "id": "com.logseq.Logseq",
    "name": "Logseq",
    "pkg": "com.logseq.Logseq",
@@ -2876,7 +2876,7 @@
   {
    "category": "Office",
    "download": 197285434,
-   "icon": "https://dl.flathub.org/media/io/appflowy/AppFlowy/6b0f32f8732f18dae4dbe5aa3871868c/icons/128x128/io.appflowy.AppFlowy.png",
+   "icon": "/usr/share/delayos/store/icons/io.appflowy.AppFlowy.png",
    "id": "io.appflowy.AppFlowy",
    "name": "AppFlowy",
    "pkg": "io.appflowy.AppFlowy",
@@ -2890,7 +2890,7 @@
   {
    "category": "Office",
    "download": 161678691,
-   "icon": "https://dl.flathub.org/media/org/standardnotes/standardnotes/10f43e6d59323247b89a11cec7c6aae0/icons/128x128/org.standardnotes.standardnotes.png",
+   "icon": "/usr/share/delayos/store/icons/org.standardnotes.standardnotes.png",
    "id": "org.standardnotes.standardnotes",
    "name": "Standard Notes",
    "pkg": "org.standardnotes.standardnotes",
@@ -2904,7 +2904,7 @@
   {
    "category": "Office",
    "download": 147725106,
-   "icon": "https://dl.flathub.org/media/com/simplenote/Simplenote/784e86839f1be52fd9072775a19fe005/icons/128x128/com.simplenote.Simplenote.png",
+   "icon": "/usr/share/delayos/store/icons/com.simplenote.Simplenote.png",
    "id": "com.simplenote.Simplenote",
    "name": "Simplenote",
    "pkg": "com.simplenote.Simplenote",
@@ -2918,7 +2918,7 @@
   {
    "category": "Office",
    "download": 14798927,
-   "icon": "https://dl.flathub.org/media/org/gnome/Papers/e156ae3d2fddc264ca1ce78c2b06ca7d/icons/128x128/org.gnome.Papers.png",
+   "icon": "/usr/share/delayos/store/icons/org.gnome.Papers.png",
    "id": "org.gnome.Papers",
    "name": "Papers",
    "pkg": "org.gnome.Papers",
@@ -2932,7 +2932,7 @@
   {
    "category": "Office",
    "download": 47685320,
-   "icon": "https://dl.flathub.org/media/com/github/jeromerobert.pdfarranger/e4ca6b0caccb8aa65fb40f5c22a3752c/icons/128x128/com.github.jeromerobert.pdfarranger.png",
+   "icon": "/usr/share/delayos/store/icons/com.github.jeromerobert.pdfarranger.png",
    "id": "com.github.jeromerobert.pdfarranger",
    "name": "PDF Arranger",
    "pkg": "com.github.jeromerobert.pdfarranger",
@@ -2946,7 +2946,7 @@
   {
    "category": "Office",
    "download": 113376224,
-   "icon": "https://dl.flathub.org/media/org/gnucash/GnuCash/1a86a3cf1fcb0f8d45f915a88fa02491/icons/128x128/org.gnucash.GnuCash.png",
+   "icon": "/usr/share/delayos/store/icons/org.gnucash.GnuCash.png",
    "id": "org.gnucash.GnuCash",
    "name": "GnuCash",
    "pkg": "org.gnucash.GnuCash",
@@ -2960,7 +2960,7 @@
   {
    "category": "Office",
    "download": 20014698,
-   "icon": "https://dl.flathub.org/media/com/github/flxzt.rnote/93b04722947997f1b9c5cc51f10e3ced/icons/128x128/com.github.flxzt.rnote.png",
+   "icon": "/usr/share/delayos/store/icons/com.github.flxzt.rnote.png",
    "id": "com.github.flxzt.rnote",
    "name": "Rnote",
    "pkg": "com.github.flxzt.rnote",
@@ -2974,7 +2974,7 @@
   {
    "category": "Office",
    "download": 126117853,
-   "icon": "https://dl.flathub.org/media/com/notesnook/Notesnook/f8d7573cf3404bdc2a2909a7251b3dfd/icons/128x128/com.notesnook.Notesnook.png",
+   "icon": "/usr/share/delayos/store/icons/com.notesnook.Notesnook.png",
    "id": "com.notesnook.Notesnook",
    "name": "Notesnook",
    "pkg": "com.notesnook.Notesnook",
@@ -2988,7 +2988,7 @@
   {
    "category": "Office",
    "download": 264728072,
-   "icon": "https://dl.flathub.org/media/io/anytype/anytype/4de7140c22ab1b49269b35352c8a2e79/icons/128x128/io.anytype.anytype.png",
+   "icon": "/usr/share/delayos/store/icons/io.anytype.anytype.png",
    "id": "io.anytype.anytype",
    "name": "Anytype",
    "pkg": "io.anytype.anytype",
@@ -3002,7 +3002,7 @@
   {
    "category": "Office",
    "download": 215366964,
-   "icon": "https://dl.flathub.org/media/org/triliumnotes/Trilium/ae8441fc24c843b07566a0e3c2880592/icons/128x128/org.triliumnotes.Trilium.png",
+   "icon": "/usr/share/delayos/store/icons/org.triliumnotes.Trilium.png",
    "id": "org.triliumnotes.Trilium",
    "name": "Trilium Notes",
    "pkg": "org.triliumnotes.Trilium",
@@ -3016,7 +3016,7 @@
   {
    "category": "Office",
    "download": 251213650,
-   "icon": "https://dl.flathub.org/media/net/xmind/XMind/5b486b82d423cb9dc52c6c88d6865006/icons/128x128/net.xmind.XMind.png",
+   "icon": "/usr/share/delayos/store/icons/net.xmind.XMind.png",
    "id": "net.xmind.XMind",
    "name": "Xmind",
    "pkg": "net.xmind.XMind",
@@ -3030,7 +3030,7 @@
   {
    "category": "Office",
    "download": 11469123,
-   "icon": "https://dl.flathub.org/media/org/gnome/Geary.desktop/684945da4dbb7e357b131078c591470a/icons/128x128/org.gnome.Geary.desktop.png",
+   "icon": "/usr/share/delayos/store/icons/org.gnome.Geary.png",
    "id": "org.gnome.Geary",
    "name": "Geary",
    "pkg": "org.gnome.Geary",
@@ -3044,7 +3044,7 @@
   {
    "category": "Office",
    "download": 136213985,
-   "icon": "https://dl.flathub.org/media/eu/betterbird/Betterbird/581acec323827aad20325f13548f6855/icons/128x128/eu.betterbird.Betterbird.png",
+   "icon": "/usr/share/delayos/store/icons/eu.betterbird.Betterbird.png",
    "id": "eu.betterbird.Betterbird",
    "name": "Betterbird",
    "pkg": "eu.betterbird.Betterbird",
@@ -3058,7 +3058,7 @@
   {
    "category": "Office",
    "download": 185044072,
-   "icon": "https://dl.flathub.org/media/com/getmailspring/Mailspring/e9f18220039f0ef20406c0f51511a78f/icons/128x128/com.getmailspring.Mailspring.png",
+   "icon": "/usr/share/delayos/store/icons/com.getmailspring.Mailspring.png",
    "id": "com.getmailspring.Mailspring",
    "name": "Mailspring",
    "pkg": "com.getmailspring.Mailspring",
@@ -3072,7 +3072,7 @@
   {
    "category": "Office",
    "download": 4445844,
-   "icon": "https://dl.flathub.org/media/io/github/mrvladus.List/e685eb069f0967eb1be2a0973686a1b8/icons/128x128/io.github.mrvladus.List.png",
+   "icon": "/usr/share/delayos/store/icons/io.github.mrvladus.List.png",
    "id": "io.github.mrvladus.List",
    "name": "Errands",
    "pkg": "io.github.mrvladus.List",
@@ -3086,7 +3086,7 @@
   {
    "category": "Office",
    "download": 6167445,
-   "icon": "https://dl.flathub.org/media/org/gnome/Calendar/901c035c47f4a4d84f353fb1408250d4/icons/128x128/org.gnome.Calendar.png",
+   "icon": "/usr/share/delayos/store/icons/org.gnome.Calendar.png",
    "id": "org.gnome.Calendar",
    "name": "GNOME Calendar",
    "pkg": "org.gnome.Calendar",
@@ -3100,7 +3100,7 @@
   {
    "category": "Office",
    "download": 152401721,
-   "icon": "https://dl.flathub.org/media/com/ticktick/TickTick/2cbb55aa3452aca5d16549732cc5dd6a/icons/128x128/com.ticktick.TickTick.png",
+   "icon": "/usr/share/delayos/store/icons/com.ticktick.TickTick.png",
    "id": "com.ticktick.TickTick",
    "name": "TickTick",
    "pkg": "com.ticktick.TickTick",
@@ -3114,7 +3114,7 @@
   {
    "category": "Office",
    "download": 41926822,
-   "icon": "https://dl.flathub.org/media/r/ro/rocks.koreader.koreader/72a553c4e69edb9d1c98df44c07cb01d/icons/128x128/rocks.koreader.KOReader.png",
+   "icon": "/usr/share/delayos/store/icons/rocks.koreader.KOReader.png",
    "id": "rocks.koreader.KOReader",
    "name": "KOReader",
    "pkg": "rocks.koreader.KOReader",
@@ -3128,7 +3128,7 @@
   {
    "category": "Office",
    "download": 1204232892,
-   "icon": "https://dl.flathub.org/media/net/mkiol/SpeechNote/b81fddb4c9ca32a40fc9033344f73251/icons/128x128/net.mkiol.SpeechNote.png",
+   "icon": "/usr/share/delayos/store/icons/net.mkiol.SpeechNote.png",
    "id": "net.mkiol.SpeechNote",
    "name": "Speech Note",
    "pkg": "net.mkiol.SpeechNote",
@@ -3142,7 +3142,7 @@
   {
    "category": "Creative",
    "download": 57475274,
-   "icon": "https://dl.flathub.org/media/com/github/PintaProject.Pinta/6036b596f8f5a6ce7c2dc8a7d9c0565f/icons/128x128/com.github.PintaProject.Pinta.png",
+   "icon": "/usr/share/delayos/store/icons/com.github.PintaProject.Pinta.png",
    "id": "com.github.PintaProject.Pinta",
    "name": "Pinta",
    "pkg": "com.github.PintaProject.Pinta",
@@ -3156,7 +3156,7 @@
   {
    "category": "Creative",
    "download": 105060880,
-   "icon": "https://dl.flathub.org/media/com/rawtherapee/RawTherapee/1690c20ece4741e6dcb2ed7346d3747e/icons/128x128/com.rawtherapee.RawTherapee.png",
+   "icon": "/usr/share/delayos/store/icons/com.rawtherapee.RawTherapee.png",
    "id": "com.rawtherapee.RawTherapee",
    "name": "RawTherapee",
    "pkg": "com.rawtherapee.RawTherapee",
@@ -3170,7 +3170,7 @@
   {
    "category": "Creative",
    "download": 370410532,
-   "icon": "https://dl.flathub.org/media/org/kde/digikam.desktop/4f2a47b6d8d802210a575de395ac3f94/icons/128x128/org.kde.digikam.desktop.png",
+   "icon": "/usr/share/delayos/store/icons/org.kde.digikam.png",
    "id": "org.kde.digikam",
    "name": "digiKam",
    "pkg": "org.kde.digikam",
@@ -3184,7 +3184,7 @@
   {
    "category": "Creative",
    "download": 238097428,
-   "icon": "https://dl.flathub.org/media/org/openshot/OpenShot/70e490a97108be7b86e11ffcf7674bfa/icons/128x128/org.openshot.OpenShot.png",
+   "icon": "/usr/share/delayos/store/icons/org.openshot.OpenShot.png",
    "id": "org.openshot.OpenShot",
    "name": "OpenShot",
    "pkg": "org.openshot.OpenShot",
@@ -3198,7 +3198,7 @@
   {
    "category": "Creative",
    "download": 196164837,
-   "icon": "https://dl.flathub.org/media/org/pitivi/Pitivi/93350cbb70d538d31bf268e90c9b5338/icons/128x128/org.pitivi.Pitivi.png",
+   "icon": "/usr/share/delayos/store/icons/org.pitivi.Pitivi.png",
    "id": "org.pitivi.Pitivi",
    "name": "Pitivi",
    "pkg": "org.pitivi.Pitivi",
@@ -3212,7 +3212,7 @@
   {
    "category": "Creative",
    "download": 215303702,
-   "icon": "https://dl.flathub.org/media/fr/natron/Natron/c26fe849580f8fe521a66b7adf83f9ad/icons/128x128/fr.natron.Natron.png",
+   "icon": "/usr/share/delayos/store/icons/fr.natron.Natron.png",
    "id": "fr.natron.Natron",
    "name": "Natron",
    "pkg": "fr.natron.Natron",
@@ -3226,7 +3226,7 @@
   {
    "category": "Creative",
    "download": 322655007,
-   "icon": "https://dl.flathub.org/media/org/upscayl/Upscayl/d407ddb4cb2ce379a1a84198fbe10b16/icons/128x128/org.upscayl.Upscayl.png",
+   "icon": "/usr/share/delayos/store/icons/org.upscayl.Upscayl.png",
    "id": "org.upscayl.Upscayl",
    "name": "Upscayl",
    "pkg": "org.upscayl.Upscayl",
@@ -3240,7 +3240,7 @@
   {
    "category": "Creative",
    "download": 420002284,
-   "icon": "https://dl.flathub.org/media/org/freecad/FreeCAD/8aed740e69136048ee215e0b23487525/icons/128x128/org.freecad.FreeCAD.png",
+   "icon": "/usr/share/delayos/store/icons/org.freecad.FreeCAD.png",
    "id": "org.freecad.FreeCAD",
    "name": "FreeCAD",
    "pkg": "org.freecad.FreeCAD",
@@ -3254,7 +3254,7 @@
   {
    "category": "Creative",
    "download": 68063192,
-   "icon": "https://dl.flathub.org/media/org/librecad/librecad/9830fc18a21e6728ceeabb2f6079664d/icons/128x128/org.librecad.librecad.png",
+   "icon": "/usr/share/delayos/store/icons/org.librecad.librecad.png",
    "id": "org.librecad.librecad",
    "name": "LibreCAD",
    "pkg": "org.librecad.librecad",
@@ -3268,7 +3268,7 @@
   {
    "category": "Creative",
    "download": 12841874,
-   "icon": "https://dl.flathub.org/media/org/openscad/OpenSCAD/3424be39c64c435a830df964350e8607/icons/128x128/org.openscad.OpenSCAD.png",
+   "icon": "/usr/share/delayos/store/icons/org.openscad.OpenSCAD.png",
    "id": "org.openscad.OpenSCAD",
    "name": "OpenSCAD",
    "pkg": "org.openscad.OpenSCAD",
@@ -3282,7 +3282,7 @@
   {
    "category": "Creative",
    "download": 132880778,
-   "icon": "https://dl.flathub.org/media/com/prusa3d/PrusaSlicer/d345a044bb2f33ba4f02967c0b33bc48/icons/128x128/com.prusa3d.PrusaSlicer.png",
+   "icon": "/usr/share/delayos/store/icons/com.prusa3d.PrusaSlicer.png",
    "id": "com.prusa3d.PrusaSlicer",
    "name": "PrusaSlicer",
    "pkg": "com.prusa3d.PrusaSlicer",
@@ -3296,7 +3296,7 @@
   {
    "category": "Creative",
    "download": 366460025,
-   "icon": "https://dl.flathub.org/media/com/ultimaker/cura.desktop/94b22455423f9270cbeeb5ad7efde85a/icons/128x128/com.ultimaker.cura.desktop.png",
+   "icon": "/usr/share/delayos/store/icons/com.ultimaker.cura.png",
    "id": "com.ultimaker.cura",
    "name": "UltiMaker Cura",
    "pkg": "com.ultimaker.cura",
@@ -3310,7 +3310,7 @@
   {
    "category": "Creative",
    "download": 380193752,
-   "icon": "https://dl.flathub.org/media/com/bambulab/BambuStudio/bad94ccdf453759453ab2f3691beaa52/icons/128x128/com.bambulab.BambuStudio.png",
+   "icon": "/usr/share/delayos/store/icons/com.bambulab.BambuStudio.png",
    "id": "com.bambulab.BambuStudio",
    "name": "Bambu Studio",
    "pkg": "com.bambulab.BambuStudio",
@@ -3324,7 +3324,7 @@
   {
    "category": "Creative",
    "download": 252091234,
-   "icon": "https://dl.flathub.org/media/com/orcaslicer/OrcaSlicer/40ac6a9e24c39c8922f847dbeff3e70b/icons/128x128/com.orcaslicer.OrcaSlicer.png",
+   "icon": "/usr/share/delayos/store/icons/com.orcaslicer.OrcaSlicer.png",
    "id": "com.orcaslicer.OrcaSlicer",
    "name": "OrcaSlicer",
    "pkg": "com.orcaslicer.OrcaSlicer",
@@ -3338,7 +3338,7 @@
   {
    "category": "Creative",
    "download": 15972851,
-   "icon": "https://dl.flathub.org/media/com/github/libresprite.LibreSprite/779296a9d21e39929565196c91dec4f0/icons/128x128/com.github.libresprite.LibreSprite.png",
+   "icon": "/usr/share/delayos/store/icons/com.github.libresprite.LibreSprite.png",
    "id": "com.github.libresprite.LibreSprite",
    "name": "LibreSprite",
    "pkg": "com.github.libresprite.LibreSprite",
@@ -3352,7 +3352,7 @@
   {
    "category": "Creative",
    "download": 45892373,
-   "icon": "https://dl.flathub.org/media/com/orama_interactive/Pixelorama/c5c25be2e9d8bf2d5f094b940fa7dafe/icons/128x128/com.orama_interactive.Pixelorama.png",
+   "icon": "/usr/share/delayos/store/icons/com.orama_interactive.Pixelorama.png",
    "id": "com.orama_interactive.Pixelorama",
    "name": "Pixelorama",
    "pkg": "com.orama_interactive.Pixelorama",
@@ -3366,7 +3366,7 @@
   {
    "category": "Creative",
    "download": 28834371,
-   "icon": "https://dl.flathub.org/media/org/mypaint/MyPaint/7ae5ec387d1933b7b5e5ede0c53a9d32/icons/128x128/org.mypaint.MyPaint.png",
+   "icon": "/usr/share/delayos/store/icons/org.mypaint.MyPaint.png",
    "id": "org.mypaint.MyPaint",
    "name": "MyPaint",
    "pkg": "org.mypaint.MyPaint",
@@ -3380,7 +3380,7 @@
   {
    "category": "Creative",
    "download": 74209248,
-   "icon": "https://dl.flathub.org/media/io/github/jliljebl.Flowblade/836cb65985cfcdb6c4a47fa2ef05aa6f/icons/128x128/io.github.jliljebl.Flowblade.png",
+   "icon": "/usr/share/delayos/store/icons/io.github.jliljebl.Flowblade.png",
    "id": "io.github.jliljebl.Flowblade",
    "name": "Flowblade",
    "pkg": "io.github.jliljebl.Flowblade",
@@ -3394,7 +3394,7 @@
   {
    "category": "Creative",
    "download": 35182156,
-   "icon": "https://dl.flathub.org/media/org/synfig/SynfigStudio/04b93a93fa24d0ecfdb489070af5bcfa/icons/128x128/org.synfig.SynfigStudio.png",
+   "icon": "/usr/share/delayos/store/icons/org.synfig.SynfigStudio.png",
    "id": "org.synfig.SynfigStudio",
    "name": "Synfig Studio",
    "pkg": "org.synfig.SynfigStudio",
@@ -3408,7 +3408,7 @@
   {
    "category": "Creative",
    "download": 1339988,
-   "icon": "https://dl.flathub.org/media/org/kde/kolourpaint.desktop/da47f75a893d15af979b2142fe1300df/icons/128x128/org.kde.kolourpaint.desktop.png",
+   "icon": "/usr/share/delayos/store/icons/org.kde.kolourpaint.png",
    "id": "org.kde.kolourpaint",
    "name": "KolourPaint",
    "pkg": "org.kde.kolourpaint",
@@ -3422,7 +3422,7 @@
   {
    "category": "Creative",
    "download": 6755727,
-   "icon": "https://dl.flathub.org/media/org/gnome/Loupe/7183b05b57ba80578de2f33f174f51b7/icons/128x128/org.gnome.Loupe.png",
+   "icon": "/usr/share/delayos/store/icons/org.gnome.Loupe.png",
    "id": "org.gnome.Loupe",
    "name": "Loupe",
    "pkg": "org.gnome.Loupe",
@@ -3436,7 +3436,7 @@
   {
    "category": "Creative",
    "download": 8107715,
-   "icon": "https://dl.flathub.org/media/org/kde/gwenview.desktop/4dba17ecdbad0aa3964b574cd0018a1a/icons/128x128/org.kde.gwenview.desktop.png",
+   "icon": "/usr/share/delayos/store/icons/org.kde.gwenview.png",
    "id": "org.kde.gwenview",
    "name": "Gwenview",
    "pkg": "org.kde.gwenview",
@@ -3450,7 +3450,7 @@
   {
    "category": "Creative",
    "download": 13955594,
-   "icon": "https://dl.flathub.org/media/org/gnome/Shotwell/8faece4254f6b14f8f739f86b94e889f/icons/128x128/org.gnome.Shotwell.png",
+   "icon": "/usr/share/delayos/store/icons/org.gnome.Shotwell.png",
    "id": "org.gnome.Shotwell",
    "name": "Shotwell",
    "pkg": "org.gnome.Shotwell",
@@ -3464,7 +3464,7 @@
   {
    "category": "Creative",
    "download": 1569476,
-   "icon": "https://dl.flathub.org/media/com/github/huluti.Curtail/577552f7e8f21037288d25d01dfd857f/icons/128x128/com.github.huluti.Curtail.png",
+   "icon": "/usr/share/delayos/store/icons/com.github.huluti.Curtail.png",
    "id": "com.github.huluti.Curtail",
    "name": "Curtail",
    "pkg": "com.github.huluti.Curtail",
@@ -3478,7 +3478,7 @@
   {
    "category": "Creative",
    "download": 149259741,
-   "icon": "https://dl.flathub.org/media/net/scribus/Scribus/48ad39685c76efc094f785ce90f3743e/icons/128x128/net.scribus.Scribus.png",
+   "icon": "/usr/share/delayos/store/icons/net.scribus.Scribus.png",
    "id": "net.scribus.Scribus",
    "name": "Scribus",
    "pkg": "net.scribus.Scribus",
@@ -3492,7 +3492,7 @@
   {
    "category": "Creative",
    "download": 9962166,
-   "icon": "https://dl.flathub.org/media/org/fontforge/FontForge/2b9c2c6e74e1ae49618cc67bd81d693c/icons/128x128/org.fontforge.FontForge.png",
+   "icon": "/usr/share/delayos/store/icons/org.fontforge.FontForge.png",
    "id": "org.fontforge.FontForge",
    "name": "FontForge",
    "pkg": "org.fontforge.FontForge",
@@ -3506,7 +3506,7 @@
   {
    "category": "Creative",
    "download": 603684766,
-   "icon": "https://dl.flathub.org/media/org/kicad/KiCad/883d4a1950a8a021fd2deae742a1daa2/icons/128x128/org.kicad.KiCad.png",
+   "icon": "/usr/share/delayos/store/icons/org.kicad.KiCad.png",
    "id": "org.kicad.KiCad",
    "name": "KiCad",
    "pkg": "org.kicad.KiCad",
@@ -3520,7 +3520,7 @@
   {
    "category": "Creative",
    "download": 73426321,
-   "icon": "https://dl.flathub.org/media/com/sweethome3d/Sweethome3d/40c05b76cc557c371a1b27f0098b8d19/icons/128x128/com.sweethome3d.Sweethome3d.png",
+   "icon": "/usr/share/delayos/store/icons/com.sweethome3d.Sweethome3d.png",
    "id": "com.sweethome3d.Sweethome3d",
    "name": "Sweet Home 3D",
    "pkg": "com.sweethome3d.Sweethome3d",
@@ -3534,7 +3534,7 @@
   {
    "category": "Creative",
    "download": 50090084,
-   "icon": "https://dl.flathub.org/media/io/gitlab/theevilskeleton.Upscaler/72b2efc8ca5ec095a6e7848e75e8eb7e/icons/128x128/io.gitlab.theevilskeleton.Upscaler.png",
+   "icon": "/usr/share/delayos/store/icons/io.gitlab.theevilskeleton.Upscaler.png",
    "id": "io.gitlab.theevilskeleton.Upscaler",
    "name": "Upscaler",
    "pkg": "io.gitlab.theevilskeleton.Upscaler",
@@ -3548,7 +3548,7 @@
   {
    "category": "Creative",
    "download": 4316786,
-   "icon": "https://dl.flathub.org/media/org/kde/glaxnimate/5ef27e7b3258a9b6f8ad9ddfe16a868e/icons/128x128/org.kde.glaxnimate.png",
+   "icon": "/usr/share/delayos/store/icons/org.kde.glaxnimate.png",
    "id": "org.kde.glaxnimate",
    "name": "Glaxnimate",
    "pkg": "org.kde.glaxnimate",
@@ -3562,7 +3562,7 @@
   {
    "category": "Creative",
    "download": 139614566,
-   "icon": "https://dl.flathub.org/media/net/blockbench/Blockbench/48aa8526ee4cfc8bd25ee695035c1323/icons/128x128/net.blockbench.Blockbench.png",
+   "icon": "/usr/share/delayos/store/icons/net.blockbench.Blockbench.png",
    "id": "net.blockbench.Blockbench",
    "name": "Blockbench",
    "pkg": "net.blockbench.Blockbench",
@@ -3576,7 +3576,7 @@
   {
    "category": "Creative",
    "download": 4479352,
-   "icon": "https://dl.flathub.org/media/io/github/guillaumechereau.Goxel/8f71f3128ccac56ba4de830ecce7dfbe/icons/128x128/io.github.guillaumechereau.Goxel.png",
+   "icon": "/usr/share/delayos/store/icons/io.github.guillaumechereau.Goxel.png",
    "id": "io.github.guillaumechereau.Goxel",
    "name": "Goxel",
    "pkg": "io.github.guillaumechereau.Goxel",
@@ -3590,7 +3590,7 @@
   {
    "category": "Development",
    "download": 99803257,
-   "icon": "https://dl.flathub.org/media/dev/zed/Zed/f7df3d3c3d873ccac3146e89e8abc5ad/icons/128x128/dev.zed.Zed.png",
+   "icon": "/usr/share/delayos/store/icons/dev.zed.Zed.png",
    "id": "dev.zed.Zed",
    "name": "Zed",
    "pkg": "dev.zed.Zed",
@@ -3605,7 +3605,7 @@
   {
    "category": "Development",
    "download": 24656169,
-   "icon": "https://dl.flathub.org/media/com/sublimehq/SublimeText/1b5d202232064e6415bad85ed07c19d9/icons/128x128/com.sublimehq.SublimeText.png",
+   "icon": "/usr/share/delayos/store/icons/com.sublimehq.SublimeText.png",
    "id": "com.sublimehq.SublimeText",
    "name": "Sublime Text",
    "pkg": "com.sublimehq.SublimeText",
@@ -3619,7 +3619,7 @@
   {
    "category": "Development",
    "download": 29557697,
-   "icon": "https://dl.flathub.org/media/dev/neovide/neovide/6bacd9b2d0463d241bd6fd351fc74cde/icons/128x128/dev.neovide.neovide.png",
+   "icon": "/usr/share/delayos/store/icons/dev.neovide.neovide.png",
    "id": "dev.neovide.neovide",
    "name": "Neovide",
    "pkg": "dev.neovide.neovide",
@@ -3633,7 +3633,7 @@
   {
    "category": "Development",
    "download": 10156104,
-   "icon": "https://dl.flathub.org/media/org/kde/kate.desktop/6fc5262fd9699b593ad9c9e9c2d6adc9/icons/128x128/org.kde.kate.desktop.png",
+   "icon": "/usr/share/delayos/store/icons/org.kde.kate.png",
    "id": "org.kde.kate",
    "name": "Kate",
    "pkg": "org.kde.kate",
@@ -3647,7 +3647,7 @@
   {
    "category": "Development",
    "download": 152934233,
-   "icon": "https://dl.flathub.org/media/org/gnome/Builder/7edb893f81412b15c8073829cb6bf1e3/icons/128x128/org.gnome.Builder.png",
+   "icon": "/usr/share/delayos/store/icons/org.gnome.Builder.png",
    "id": "org.gnome.Builder",
    "name": "GNOME Builder",
    "pkg": "org.gnome.Builder",
@@ -3661,7 +3661,7 @@
   {
    "category": "Development",
    "download": 1596591333,
-   "icon": "https://dl.flathub.org/media/com/google/AndroidStudio/ebc90e32f0f629c0057620f54862ce70/icons/128x128/com.google.AndroidStudio.png",
+   "icon": "/usr/share/delayos/store/icons/com.google.AndroidStudio.png",
    "id": "com.google.AndroidStudio",
    "name": "Android Studio",
    "pkg": "com.google.AndroidStudio",
@@ -3675,7 +3675,7 @@
   {
    "category": "Development",
    "download": 683102566,
-   "icon": "https://dl.flathub.org/media/com/jetbrains/PyCharm-Community/4e25d0a4a5fcaed551c09827a08a3448/icons/128x128/com.jetbrains.PyCharm-Community.png",
+   "icon": "/usr/share/delayos/store/icons/com.jetbrains.PyCharm-Community.png",
    "id": "com.jetbrains.PyCharm-Community",
    "name": "PyCharm OSS",
    "pkg": "com.jetbrains.PyCharm-Community",
@@ -3689,7 +3689,7 @@
   {
    "category": "Development",
    "download": 2095514310,
-   "icon": "https://dl.flathub.org/media/com/jetbrains/CLion/d8fd81a0725f5635c162bc6d57679b2d/icons/128x128/com.jetbrains.CLion.png",
+   "icon": "/usr/share/delayos/store/icons/com.jetbrains.CLion.png",
    "id": "com.jetbrains.CLion",
    "name": "CLion",
    "pkg": "com.jetbrains.CLion",
@@ -3703,7 +3703,7 @@
   {
    "category": "Development",
    "download": 1220962051,
-   "icon": "https://dl.flathub.org/media/com/jetbrains/WebStorm/069f42ab21d22e4b80a05628341f21d5/icons/128x128/com.jetbrains.WebStorm.png",
+   "icon": "/usr/share/delayos/store/icons/com.jetbrains.WebStorm.png",
    "id": "com.jetbrains.WebStorm",
    "name": "WebStorm",
    "pkg": "com.jetbrains.WebStorm",
@@ -3717,7 +3717,7 @@
   {
    "category": "Development",
    "download": 2754848744,
-   "icon": "https://dl.flathub.org/media/com/jetbrains/Rider/925d7fc9eaf930124cc0c2ce34abe4b6/icons/128x128/com.jetbrains.Rider.png",
+   "icon": "/usr/share/delayos/store/icons/com.jetbrains.Rider.png",
    "id": "com.jetbrains.Rider",
    "name": "Rider",
    "pkg": "com.jetbrains.Rider",
@@ -3731,7 +3731,7 @@
   {
    "category": "Development",
    "download": 1369242865,
-   "icon": "https://dl.flathub.org/media/com/jetbrains/GoLand/e4b4ab900f8e6f3b3f7c6f87d757dba4/icons/128x128/com.jetbrains.GoLand.png",
+   "icon": "/usr/share/delayos/store/icons/com.jetbrains.GoLand.png",
    "id": "com.jetbrains.GoLand",
    "name": "GoLand",
    "pkg": "com.jetbrains.GoLand",
@@ -3745,7 +3745,7 @@
   {
    "category": "Development",
    "download": 1458404380,
-   "icon": "https://dl.flathub.org/media/com/jetbrains/RustRover/6a49ed8e70faec1a7356417f98ada0bd/icons/128x128/com.jetbrains.RustRover.png",
+   "icon": "/usr/share/delayos/store/icons/com.jetbrains.RustRover.png",
    "id": "com.jetbrains.RustRover",
    "name": "RustRover",
    "pkg": "com.jetbrains.RustRover",
@@ -3759,7 +3759,7 @@
   {
    "category": "Development",
    "download": 165804880,
-   "icon": "https://dl.flathub.org/media/io/dbeaver/DBeaverCommunity/49b473071bb5503dd8a28474cf5ad4ea/icons/128x128/io.dbeaver.DBeaverCommunity.png",
+   "icon": "/usr/share/delayos/store/icons/io.dbeaver.DBeaverCommunity.png",
    "id": "io.dbeaver.DBeaverCommunity",
    "name": "DBeaver Community",
    "pkg": "io.dbeaver.DBeaverCommunity",
@@ -3773,7 +3773,7 @@
   {
    "category": "Development",
    "download": 319696509,
-   "icon": "https://dl.flathub.org/media/io/beekeeperstudio/Studio/9e8d7faa427a3a8d8964c071bee763e5/icons/128x128/io.beekeeperstudio.Studio.png",
+   "icon": "/usr/share/delayos/store/icons/io.beekeeperstudio.Studio.png",
    "id": "io.beekeeperstudio.Studio",
    "name": "Beekeeper Studio",
    "pkg": "io.beekeeperstudio.Studio",
@@ -3787,7 +3787,7 @@
   {
    "category": "Development",
    "download": 633141356,
-   "icon": "https://dl.flathub.org/media/rest/insomnia/Insomnia/022bfa713b450b74d4f42f9e453dc497/icons/128x128/rest.insomnia.Insomnia.png",
+   "icon": "/usr/share/delayos/store/icons/rest.insomnia.Insomnia.png",
    "id": "rest.insomnia.Insomnia",
    "name": "Insomnia",
    "pkg": "rest.insomnia.Insomnia",
@@ -3801,7 +3801,7 @@
   {
    "category": "Development",
    "download": 193152391,
-   "icon": "https://dl.flathub.org/media/com/usebruno/Bruno/44e5fedc1465875d8afb8eee8ea7fe1e/icons/128x128/com.usebruno.Bruno.png",
+   "icon": "/usr/share/delayos/store/icons/com.usebruno.Bruno.png",
    "id": "com.usebruno.Bruno",
    "name": "Bruno",
    "pkg": "com.usebruno.Bruno",
@@ -3815,7 +3815,7 @@
   {
    "category": "Development",
    "download": 5699250,
-   "icon": "https://dl.flathub.org/media/org/gnome/meld/8a8b4b0e10bf2716239ac1f332e36279/icons/128x128/org.gnome.meld.png",
+   "icon": "/usr/share/delayos/store/icons/org.gnome.meld.png",
    "id": "org.gnome.meld",
    "name": "Meld",
    "pkg": "org.gnome.meld",
@@ -3829,7 +3829,7 @@
   {
    "category": "Development",
    "download": 13727996,
-   "icon": "https://dl.flathub.org/media/com/sublimemerge/App/b1e7acce59beb0b3ebdd0cf3bd7c49ab/icons/128x128/com.sublimemerge.App.png",
+   "icon": "/usr/share/delayos/store/icons/com.sublimemerge.App.png",
    "id": "com.sublimemerge.App",
    "name": "Sublime Merge",
    "pkg": "com.sublimemerge.App",
@@ -3843,7 +3843,7 @@
   {
    "category": "Development",
    "download": 89329037,
-   "icon": "https://dl.flathub.org/media/org/godotengine/Godot.desktop/7d0473583b3a7a60927f7e289669a20c/icons/128x128/org.godotengine.Godot.desktop.png",
+   "icon": "/usr/share/delayos/store/icons/org.godotengine.Godot.png",
    "id": "org.godotengine.Godot",
    "name": "Godot Engine",
    "pkg": "org.godotengine.Godot",
@@ -3857,7 +3857,7 @@
   {
    "category": "Development",
    "download": 212386241,
-   "icon": "https://dl.flathub.org/media/cc/arduino/IDE2/df1a683eb169923719d432ed89c58ff4/icons/128x128/cc.arduino.IDE2.png",
+   "icon": "/usr/share/delayos/store/icons/cc.arduino.IDE2.png",
    "id": "cc.arduino.IDE2",
    "name": "Arduino IDE",
    "pkg": "cc.arduino.IDE2",
@@ -3871,7 +3871,7 @@
   {
    "category": "Development",
    "download": 306531230,
-   "icon": "https://dl.flathub.org/media/io/qt/QtCreator/4a7e0a9d3835e8ea4e639822a2e00b0e/icons/128x128/io.qt.QtCreator.png",
+   "icon": "/usr/share/delayos/store/icons/io.qt.QtCreator.png",
    "id": "io.qt.QtCreator",
    "name": "Qt Creator",
    "pkg": "io.qt.QtCreator",
@@ -3885,7 +3885,7 @@
   {
    "category": "Development",
    "download": 257857050,
-   "icon": "https://dl.flathub.org/media/dev/pulsar_edit/Pulsar/3a6fdbf8608529cb4f31c7bfbac4280f/icons/128x128/dev.pulsar_edit.Pulsar.png",
+   "icon": "/usr/share/delayos/store/icons/dev.pulsar_edit.Pulsar.png",
    "id": "dev.pulsar_edit.Pulsar",
    "name": "Pulsar",
    "pkg": "dev.pulsar_edit.Pulsar",
@@ -3899,7 +3899,7 @@
   {
    "category": "Development",
    "download": 41646162,
-   "icon": "https://dl.flathub.org/media/org/thonny/Thonny.desktop/752b5453f86b21b5feb72e524a131925/icons/128x128/org.thonny.Thonny.desktop.png",
+   "icon": "/usr/share/delayos/store/icons/org.thonny.Thonny.png",
    "id": "org.thonny.Thonny",
    "name": "Thonny",
    "pkg": "org.thonny.Thonny",
@@ -3913,7 +3913,7 @@
   {
    "category": "Development",
    "download": 194423852,
-   "icon": "https://dl.flathub.org/media/com/mongodb/Compass/406c6e986acc06b6e88f8bb4f07b9ad3/icons/128x128/com.mongodb.Compass.png",
+   "icon": "/usr/share/delayos/store/icons/com.mongodb.Compass.png",
    "id": "com.mongodb.Compass",
    "name": "MongoDB Compass",
    "pkg": "com.mongodb.Compass",
@@ -3927,7 +3927,7 @@
   {
    "category": "Development",
    "download": 58675771,
-   "icon": "https://dl.flathub.org/media/org/wireshark/Wireshark/4311fe4816656e80363c5c62482503bd/icons/128x128/org.wireshark.Wireshark.png",
+   "icon": "/usr/share/delayos/store/icons/org.wireshark.Wireshark.png",
    "id": "org.wireshark.Wireshark",
    "name": "Wireshark",
    "pkg": "org.wireshark.Wireshark",
@@ -3941,7 +3941,7 @@
   {
    "category": "Development",
    "download": 34875411,
-   "icon": "https://dl.flathub.org/media/net/werwolv/ImHex/9991e6ec9a11c938f92c2bb460bdece8/icons/128x128/net.werwolv.ImHex.png",
+   "icon": "/usr/share/delayos/store/icons/net.werwolv.ImHex.png",
    "id": "net.werwolv.ImHex",
    "name": "ImHex",
    "pkg": "net.werwolv.ImHex",
@@ -3955,7 +3955,7 @@
   {
    "category": "Development",
    "download": 8332990,
-   "icon": "https://dl.flathub.org/media/com/github/marhkb.Pods/174d7d5765473728cf0f454457f98b19/icons/128x128/com.github.marhkb.Pods.png",
+   "icon": "/usr/share/delayos/store/icons/com.github.marhkb.Pods.png",
    "id": "com.github.marhkb.Pods",
    "name": "Pods",
    "pkg": "com.github.marhkb.Pods",
@@ -3969,7 +3969,7 @@
   {
    "category": "Development",
    "download": 80461975,
-   "icon": "https://dl.flathub.org/media/org/geany/Geany/cf2391da58e4586f14c5547f9aef5b2a/icons/128x128/org.geany.Geany.png",
+   "icon": "/usr/share/delayos/store/icons/org.geany.Geany.png",
    "id": "org.geany.Geany",
    "name": "Geany",
    "pkg": "org.geany.Geany",
@@ -3983,7 +3983,7 @@
   {
    "category": "Development",
    "download": 115379128,
-   "icon": "https://dl.flathub.org/media/me/iepure/devtoolbox/640a058cc8ec23f49c5b63ac55b669d0/icons/128x128/me.iepure.devtoolbox.png",
+   "icon": "/usr/share/delayos/store/icons/me.iepure.devtoolbox.png",
    "id": "me.iepure.devtoolbox",
    "name": "Dev Toolbox",
    "pkg": "me.iepure.devtoolbox",
@@ -3997,7 +3997,7 @@
   {
    "category": "Development",
    "download": 380972911,
-   "icon": "https://dl.flathub.org/media/org/eclipse/Java/8f8df428be390961929e06c99920d786/icons/128x128/org.eclipse.Java.png",
+   "icon": "/usr/share/delayos/store/icons/org.eclipse.Java.png",
    "id": "org.eclipse.Java",
    "name": "Eclipse IDE",
    "pkg": "org.eclipse.Java",
@@ -4011,7 +4011,7 @@
   {
    "category": "Development",
    "download": 177246747,
-   "icon": "https://dl.flathub.org/media/com/unity/UnityHub/76c1ab9db2f6901ff222f4c24210f33b/icons/128x128/com.unity.UnityHub.png",
+   "icon": "/usr/share/delayos/store/icons/com.unity.UnityHub.png",
    "id": "com.unity.UnityHub",
    "name": "Unity Hub",
    "pkg": "com.unity.UnityHub",
@@ -4025,7 +4025,7 @@
   {
    "category": "Development",
    "download": 5696998,
-   "icon": "https://dl.flathub.org/media/app/devsuite/Ptyxis/5835289f8733bcfd73b072026eae793b/icons/128x128/app.devsuite.Ptyxis.png",
+   "icon": "/usr/share/delayos/store/icons/app.devsuite.Ptyxis.png",
    "id": "app.devsuite.Ptyxis",
    "name": "Ptyxis",
    "pkg": "app.devsuite.Ptyxis",
@@ -4039,7 +4039,7 @@
   {
    "category": "Development",
    "download": 46686712,
-   "icon": "https://dl.flathub.org/media/icons/128x128/org.wezfurlong.wezterm.png",
+   "icon": "/usr/share/delayos/store/icons/org.wezfurlong.wezterm.png",
    "id": "org.wezfurlong.wezterm",
    "name": "WezTerm",
    "pkg": "org.wezfurlong.wezterm",
@@ -4053,7 +4053,7 @@
   {
    "category": "Development",
    "download": 4019819,
-   "icon": "https://dl.flathub.org/media/com/ranfdev/DistroShelf/a795d9521e32f6b32b6e226d368a25c1/icons/128x128/com.ranfdev.DistroShelf.png",
+   "icon": "/usr/share/delayos/store/icons/com.ranfdev.DistroShelf.png",
    "id": "com.ranfdev.DistroShelf",
    "name": "DistroShelf",
    "pkg": "com.ranfdev.DistroShelf",
@@ -4067,7 +4067,7 @@
   {
    "category": "Development",
    "download": 460182196,
-   "icon": "https://dl.flathub.org/media/com/jgraph/drawio.desktop/46c06d50fd91e56fc9cbdc9329dbd63e/icons/128x128/com.jgraph.drawio.desktop.png",
+   "icon": "/usr/share/delayos/store/icons/com.jgraph.drawio.desktop.png",
    "id": "com.jgraph.drawio.desktop",
    "name": "draw.io",
    "pkg": "com.jgraph.drawio.desktop",
@@ -4081,7 +4081,7 @@
   {
    "category": "Development",
    "download": 9785924,
-   "icon": "https://dl.flathub.org/media/org/sqlitebrowser/sqlitebrowser/f936f43dea69ed8f0e3eeb8e936ac8d4/icons/128x128/org.sqlitebrowser.sqlitebrowser.png",
+   "icon": "/usr/share/delayos/store/icons/org.sqlitebrowser.sqlitebrowser.png",
    "id": "org.sqlitebrowser.sqlitebrowser",
    "name": "DB Browser for SQLite",
    "pkg": "org.sqlitebrowser.sqlitebrowser",
@@ -4095,7 +4095,7 @@
   {
    "category": "Development",
    "download": 748390099,
-   "icon": "https://dl.flathub.org/media/com/jeffser/Alpaca/05980b75a516acf84a5d6fad3eee0f32/icons/128x128/com.jeffser.Alpaca.png",
+   "icon": "/usr/share/delayos/store/icons/com.jeffser.Alpaca.png",
    "id": "com.jeffser.Alpaca",
    "name": "Alpaca",
    "pkg": "com.jeffser.Alpaca",
@@ -4109,7 +4109,7 @@
   {
    "category": "Development",
    "download": 47968146,
-   "icon": "https://dl.flathub.org/media/org/gnome/Boxes.desktop/21197cc56a7bd29d89fe91d2bda9b910/icons/128x128/org.gnome.Boxes.desktop.png",
+   "icon": "/usr/share/delayos/store/icons/org.gnome.Boxes.png",
    "id": "org.gnome.Boxes",
    "name": "GNOME Boxes",
    "pkg": "org.gnome.Boxes",
@@ -4123,7 +4123,7 @@
   {
    "category": "Development",
    "desktop": "virt-manager",
-   "icon": "virt-manager",
+   "icon": "/usr/share/delayos/store/icons/virt-manager.png",
    "id": "virt-manager",
    "name": "Virtual Machine Manager",
    "pkg": "virt-manager qemu-desktop dnsmasq",
@@ -4137,7 +4137,7 @@
   {
    "category": "Utilities",
    "download": 930550,
-   "icon": "https://dl.flathub.org/media/com/github/tchx84.Flatseal/462bde383c024a52b3132ae3df79704a/icons/128x128/com.github.tchx84.Flatseal.png",
+   "icon": "/usr/share/delayos/store/icons/com.github.tchx84.Flatseal.png",
    "id": "com.github.tchx84.Flatseal",
    "name": "Flatseal",
    "pkg": "com.github.tchx84.Flatseal",
@@ -4152,7 +4152,7 @@
   {
    "category": "Utilities",
    "download": 858861,
-   "icon": "https://dl.flathub.org/media/io/github/flattool.Warehouse.desktop/e0c756d408a1a2aa2653a7f78004e6b4/icons/128x128/io.github.flattool.Warehouse.desktop.png",
+   "icon": "/usr/share/delayos/store/icons/io.github.flattool.Warehouse.png",
    "id": "io.github.flattool.Warehouse",
    "name": "Warehouse",
    "pkg": "io.github.flattool.Warehouse",
@@ -4166,7 +4166,7 @@
   {
    "category": "Utilities",
    "download": 11597114,
-   "icon": "https://dl.flathub.org/media/it/mijorus/gearlever/b62a60074be3bc956df4f9ab3e5bdadd/icons/128x128/it.mijorus.gearlever.png",
+   "icon": "/usr/share/delayos/store/icons/it.mijorus.gearlever.png",
    "id": "it.mijorus.gearlever",
    "name": "Gear Lever",
    "pkg": "it.mijorus.gearlever",
@@ -4180,7 +4180,7 @@
   {
    "category": "Utilities",
    "download": 23385866,
-   "icon": "https://dl.flathub.org/media/org/localsend/localsend_app/957dab393f795a51d7fa7151e60c9637/icons/128x128/org.localsend.localsend_app.png",
+   "icon": "/usr/share/delayos/store/icons/org.localsend.localsend_app.png",
    "id": "org.localsend.localsend_app",
    "name": "LocalSend",
    "pkg": "org.localsend.localsend_app",
@@ -4195,7 +4195,7 @@
   {
    "category": "Utilities",
    "download": 15475812,
-   "icon": "https://dl.flathub.org/media/io/github/martchus.syncthingtray/92bd3d03e5356e34f12dd844079d8dfc/icons/128x128/io.github.martchus.syncthingtray.png",
+   "icon": "/usr/share/delayos/store/icons/io.github.martchus.syncthingtray.png",
    "id": "io.github.martchus.syncthingtray",
    "name": "Syncthing Tray",
    "pkg": "io.github.martchus.syncthingtray",
@@ -4209,7 +4209,7 @@
   {
    "category": "Utilities",
    "download": 16074590,
-   "icon": "https://dl.flathub.org/media/org/gnome/World.PikaBackup/bed402ded7f6226f1c6d7fc1f72fec9f/icons/128x128/org.gnome.World.PikaBackup.png",
+   "icon": "/usr/share/delayos/store/icons/org.gnome.World.PikaBackup.png",
    "id": "org.gnome.World.PikaBackup",
    "name": "Pika Backup",
    "pkg": "org.gnome.World.PikaBackup",
@@ -4223,7 +4223,7 @@
   {
    "category": "Utilities",
    "download": 55950821,
-   "icon": "https://dl.flathub.org/media/org/gnome/DejaDup/00692dcba561d76fbde09a6cf43b953a/icons/128x128/org.gnome.DejaDup.png",
+   "icon": "/usr/share/delayos/store/icons/org.gnome.DejaDup.png",
    "id": "org.gnome.DejaDup",
    "name": "Déjà Dup",
    "pkg": "org.gnome.DejaDup",
@@ -4237,7 +4237,7 @@
   {
    "category": "Utilities",
    "download": 1453872,
-   "icon": "https://dl.flathub.org/media/com/mattjakeman/ExtensionManager/dd909c1fe4558ffa8d2eaaca9d6400f7/icons/128x128/com.mattjakeman.ExtensionManager.png",
+   "icon": "/usr/share/delayos/store/icons/com.mattjakeman.ExtensionManager.png",
    "id": "com.mattjakeman.ExtensionManager",
    "name": "Extension Manager",
    "pkg": "com.mattjakeman.ExtensionManager",
@@ -4251,7 +4251,7 @@
   {
    "category": "Utilities",
    "download": 10262663,
-   "icon": "https://dl.flathub.org/media/de/haeckerfelix/Fragments/c3b2409955862736af09110e2ca39097/icons/128x128/de.haeckerfelix.Fragments.png",
+   "icon": "/usr/share/delayos/store/icons/de.haeckerfelix.Fragments.png",
    "id": "de.haeckerfelix.Fragments",
    "name": "Fragments",
    "pkg": "de.haeckerfelix.Fragments",
@@ -4265,7 +4265,7 @@
   {
    "category": "Utilities",
    "download": 6550579,
-   "icon": "https://dl.flathub.org/media/com/transmissionbt/Transmission/555db5eb6718f72f8880ae8c4a8773fe/icons/128x128/com.transmissionbt.Transmission.png",
+   "icon": "/usr/share/delayos/store/icons/com.transmissionbt.Transmission.png",
    "id": "com.transmissionbt.Transmission",
    "name": "Transmission",
    "pkg": "com.transmissionbt.Transmission",
@@ -4279,7 +4279,7 @@
   {
    "category": "Utilities",
    "download": 146870446,
-   "icon": "https://dl.flathub.org/media/net/agalwood/Motrix/60cbeca6d3db0a8eacfda731db801ad0/icons/128x128/net.agalwood.Motrix.png",
+   "icon": "/usr/share/delayos/store/icons/net.agalwood.Motrix.png",
    "id": "net.agalwood.Motrix",
    "name": "Motrix",
    "pkg": "net.agalwood.Motrix",
@@ -4293,7 +4293,7 @@
   {
    "category": "Utilities",
    "download": 50365872,
-   "icon": "https://dl.flathub.org/media/io/github/giantpinkrobots.varia/6723f55d497b006b0dc23c6445bfc06b/icons/128x128/io.github.giantpinkrobots.varia.png",
+   "icon": "/usr/share/delayos/store/icons/io.github.giantpinkrobots.varia.png",
    "id": "io.github.giantpinkrobots.varia",
    "name": "Varia",
    "pkg": "io.github.giantpinkrobots.varia",
@@ -4307,7 +4307,7 @@
   {
    "category": "Utilities",
    "download": 16429436,
-   "icon": "https://dl.flathub.org/media/com/github/qarmin.czkawka/a229ad4f1ec70e88b3831c889494e0ae/icons/128x128/com.github.qarmin.czkawka.png",
+   "icon": "/usr/share/delayos/store/icons/com.github.qarmin.czkawka.png",
    "id": "com.github.qarmin.czkawka",
    "name": "Czkawka",
    "pkg": "com.github.qarmin.czkawka",
@@ -4321,7 +4321,7 @@
   {
    "category": "Utilities",
    "download": 521724,
-   "icon": "https://dl.flathub.org/media/org/kde/filelight.desktop/697163d12e2e64afd6b6e01188f7fa24/icons/128x128/org.kde.filelight.desktop.png",
+   "icon": "/usr/share/delayos/store/icons/org.kde.filelight.png",
    "id": "org.kde.filelight",
    "name": "Filelight",
    "pkg": "org.kde.filelight",
@@ -4335,7 +4335,7 @@
   {
    "category": "Utilities",
    "download": 904099,
-   "icon": "https://dl.flathub.org/media/org/gnome/baobab/dd1f4020a8309f35facb5ffb316648bc/icons/128x128/org.gnome.baobab.png",
+   "icon": "/usr/share/delayos/store/icons/org.gnome.baobab.png",
    "id": "org.gnome.baobab",
    "name": "Disk Usage Analyzer",
    "pkg": "org.gnome.baobab",
@@ -4349,7 +4349,7 @@
   {
    "category": "Utilities",
    "download": 8030155,
-   "icon": "https://dl.flathub.org/media/org/kde/ark.desktop/b862a147f06426e1ebf3986c8df19787/icons/128x128/org.kde.ark.desktop.png",
+   "icon": "/usr/share/delayos/store/icons/org.kde.ark.png",
    "id": "org.kde.ark",
    "name": "Ark",
    "pkg": "org.kde.ark",
@@ -4363,7 +4363,7 @@
   {
    "category": "Utilities",
    "download": 3148815,
-   "icon": "https://dl.flathub.org/media/org/flameshot/Flameshot/274c25b4edc1826e788b8068cf8d8b14/icons/128x128/org.flameshot.Flameshot.png",
+   "icon": "/usr/share/delayos/store/icons/org.flameshot.Flameshot.png",
    "id": "org.flameshot.Flameshot",
    "name": "Flameshot",
    "pkg": "org.flameshot.Flameshot",
@@ -4377,7 +4377,7 @@
   {
    "category": "Utilities",
    "download": 10919186,
-   "icon": "https://dl.flathub.org/media/org/ksnip/ksnip/272bf9a5a14220152429c1b678585726/icons/128x128/org.ksnip.ksnip.png",
+   "icon": "/usr/share/delayos/store/icons/org.ksnip.ksnip.png",
    "id": "org.ksnip.ksnip",
    "name": "ksnip",
    "pkg": "org.ksnip.ksnip",
@@ -4391,7 +4391,7 @@
   {
    "category": "Utilities",
    "download": 164978042,
-   "icon": "https://dl.flathub.org/media/me/proton/Pass/616d5e47a644a1d0ae15ee7b620e8739/icons/128x128/me.proton.Pass.png",
+   "icon": "/usr/share/delayos/store/icons/me.proton.Pass.png",
    "id": "me.proton.Pass",
    "name": "Proton Pass",
    "pkg": "me.proton.Pass",
@@ -4405,7 +4405,7 @@
   {
    "category": "Utilities",
    "download": 122033063,
-   "icon": "https://dl.flathub.org/media/me/proton/Mail/c29d742ba868000d394b1a7f7982ee02/icons/128x128/me.proton.Mail.png",
+   "icon": "/usr/share/delayos/store/icons/me.proton.Mail.png",
    "id": "me.proton.Mail",
    "name": "Proton Mail",
    "pkg": "me.proton.Mail",
@@ -4419,7 +4419,7 @@
   {
    "category": "Utilities",
    "download": 27705718,
-   "icon": "https://dl.flathub.org/media/io/ente/auth/fc2ccf03a16c0f05b24b845664babf7c/icons/128x128/io.ente.auth.png",
+   "icon": "/usr/share/delayos/store/icons/io.ente.auth.png",
    "id": "io.ente.auth",
    "name": "Ente Auth",
    "pkg": "io.ente.auth",
@@ -4433,7 +4433,7 @@
   {
    "category": "Utilities",
    "download": 6456827,
-   "icon": "https://dl.flathub.org/media/com/belmoussaoui/Authenticator/cbb66aa59a1a410b7b890236a347dcf2/icons/128x128/com.belmoussaoui.Authenticator.png",
+   "icon": "/usr/share/delayos/store/icons/com.belmoussaoui.Authenticator.png",
    "id": "com.belmoussaoui.Authenticator",
    "name": "Authenticator",
    "pkg": "com.belmoussaoui.Authenticator",
@@ -4447,7 +4447,7 @@
   {
    "category": "Utilities",
    "download": 130471,
-   "icon": "https://dl.flathub.org/media/com/github/ADBeveridge.Raider/1c2d1d3bc7113544417e93d0eb7f63bb/icons/128x128/com.github.ADBeveridge.Raider.png",
+   "icon": "/usr/share/delayos/store/icons/com.github.ADBeveridge.Raider.png",
    "id": "com.github.ADBeveridge.Raider",
    "name": "File Shredder",
    "pkg": "com.github.ADBeveridge.Raider",
@@ -4461,7 +4461,7 @@
   {
    "category": "Utilities",
    "download": 26187361,
-   "icon": "https://dl.flathub.org/media/io/gitlab/metadatacleaner.metadatacleaner/6df6f54fad2c466279f19d12ba44808e/icons/128x128/io.gitlab.metadatacleaner.metadatacleaner.png",
+   "icon": "/usr/share/delayos/store/icons/io.gitlab.metadatacleaner.metadatacleaner.png",
    "id": "io.gitlab.metadatacleaner.metadatacleaner",
    "name": "Metadata Cleaner",
    "pkg": "io.gitlab.metadatacleaner.metadatacleaner",
@@ -4475,7 +4475,7 @@
   {
    "category": "Utilities",
    "download": 1955737,
-   "icon": "https://dl.flathub.org/media/org/gnome/Calculator/e38157e4387ef6a0aef6faed3debf861/icons/128x128/org.gnome.Calculator.png",
+   "icon": "/usr/share/delayos/store/icons/org.gnome.Calculator.png",
    "id": "org.gnome.Calculator",
    "name": "GNOME Calculator",
    "pkg": "org.gnome.Calculator",
@@ -4489,7 +4489,7 @@
   {
    "category": "Utilities",
    "download": 42888699,
-   "icon": "https://dl.flathub.org/media/io/github/Qalculate/d72d6d075aaac9b2d972ed490267f17f/icons/128x128/io.github.Qalculate.png",
+   "icon": "/usr/share/delayos/store/icons/io.github.Qalculate.png",
    "id": "io.github.Qalculate",
    "name": "Qalculate!",
    "pkg": "io.github.Qalculate",
@@ -4503,7 +4503,7 @@
   {
    "category": "Utilities",
    "download": 1841985,
-   "icon": "https://dl.flathub.org/media/xyz/ketok/Speedtest/d1e9fdc9b5a193d5e53ecc87415d4529/icons/128x128/xyz.ketok.Speedtest.png",
+   "icon": "/usr/share/delayos/store/icons/xyz.ketok.Speedtest.png",
    "id": "xyz.ketok.Speedtest",
    "name": "Speedtest",
    "pkg": "xyz.ketok.Speedtest",
@@ -4517,7 +4517,7 @@
   {
    "category": "Utilities",
    "download": 2146336,
-   "icon": "https://dl.flathub.org/media/app/drey/Dialect/e11bf86daeb67a9ae4f777290e4267da/icons/128x128/app.drey.Dialect.png",
+   "icon": "/usr/share/delayos/store/icons/app.drey.Dialect.png",
    "id": "app.drey.Dialect",
    "name": "Dialect",
    "pkg": "app.drey.Dialect",
@@ -4531,7 +4531,7 @@
   {
    "category": "Utilities",
    "download": 13312890,
-   "icon": "https://dl.flathub.org/media/org/remmina/Remmina/ea48d340612ded1f18609a00af2c18e4/icons/128x128/org.remmina.Remmina.png",
+   "icon": "/usr/share/delayos/store/icons/org.remmina.Remmina.png",
    "id": "org.remmina.Remmina",
    "name": "Remmina",
    "pkg": "org.remmina.Remmina",
@@ -4545,7 +4545,7 @@
   {
    "category": "Utilities",
    "download": 1048196,
-   "icon": "https://dl.flathub.org/media/io/github/cboxdoerfer.FSearch/548fbb893d61e3c5d12d70cb74adf8ec/icons/128x128/io.github.cboxdoerfer.FSearch.png",
+   "icon": "/usr/share/delayos/store/icons/io.github.cboxdoerfer.FSearch.png",
    "id": "io.github.cboxdoerfer.FSearch",
    "name": "FSearch",
    "pkg": "io.github.cboxdoerfer.FSearch",
@@ -4559,7 +4559,7 @@
   {
    "category": "Utilities",
    "download": 5269760,
-   "icon": "https://dl.flathub.org/media/com/github/hluk.copyq.desktop/5379de9c9ea85c29c81e621ab5b6c7b5/icons/128x128/com.github.hluk.copyq.desktop.png",
+   "icon": "/usr/share/delayos/store/icons/com.github.hluk.copyq.png",
    "id": "com.github.hluk.copyq",
    "name": "CopyQ",
    "pkg": "com.github.hluk.copyq",
@@ -4573,7 +4573,7 @@
   {
    "category": "Utilities",
    "download": 10712996,
-   "icon": "https://dl.flathub.org/media/com/nextcloud/desktopclient.nextcloud/b08d544c15fb1d6cdafa9411f9d4aa28/icons/128x128/com.nextcloud.desktopclient.nextcloud.png",
+   "icon": "/usr/share/delayos/store/icons/com.nextcloud.desktopclient.nextcloud.png",
    "id": "com.nextcloud.desktopclient.nextcloud",
    "name": "Nextcloud",
    "pkg": "com.nextcloud.desktopclient.nextcloud",
@@ -4587,7 +4587,7 @@
   {
    "category": "Utilities",
    "download": 92119083,
-   "icon": "https://dl.flathub.org/media/com/dropbox/Client.desktop/2447e8deeead78978730ed3801a0febe/icons/128x128/com.dropbox.Client.desktop.png",
+   "icon": "/usr/share/delayos/store/icons/com.dropbox.Client.png",
    "id": "com.dropbox.Client",
    "name": "Dropbox",
    "pkg": "com.dropbox.Client",
@@ -4601,7 +4601,7 @@
   {
    "category": "Utilities",
    "download": 11217213,
-   "icon": "https://dl.flathub.org/media/org/gnome/World.Secrets/565122f3f8074b4db411e622ced8ea8e/icons/128x128/org.gnome.World.Secrets.png",
+   "icon": "/usr/share/delayos/store/icons/org.gnome.World.Secrets.png",
    "id": "org.gnome.World.Secrets",
    "name": "Secrets",
    "pkg": "org.gnome.World.Secrets",
@@ -4615,7 +4615,7 @@
   {
    "category": "Utilities",
    "download": 61490402,
-   "icon": "https://dl.flathub.org/media/org/cryptomator/Cryptomator/802ff06e75263ca22f4a29b5141657e7/icons/128x128/org.cryptomator.Cryptomator.png",
+   "icon": "/usr/share/delayos/store/icons/org.cryptomator.Cryptomator.png",
    "id": "org.cryptomator.Cryptomator",
    "name": "Cryptomator",
    "pkg": "org.cryptomator.Cryptomator",
@@ -4629,7 +4629,7 @@
   {
    "category": "Utilities",
    "download": 19746165,
-   "icon": "https://dl.flathub.org/media/io/gitlab/adhami3310.Converter/827ce5647dd159d9be804b2aeb749aef/icons/128x128/io.gitlab.adhami3310.Converter.png",
+   "icon": "/usr/share/delayos/store/icons/io.gitlab.adhami3310.Converter.png",
    "id": "io.gitlab.adhami3310.Converter",
    "name": "Switcheroo",
    "pkg": "io.gitlab.adhami3310.Converter",
@@ -4643,7 +4643,7 @@
   {
    "category": "Utilities",
    "download": 331916063,
-   "icon": "https://dl.flathub.org/media/net/sapples/LiveCaptions/4133decfc058a8bd11fded4e20d3b99c/icons/128x128/net.sapples.LiveCaptions.png",
+   "icon": "/usr/share/delayos/store/icons/net.sapples.LiveCaptions.png",
    "id": "net.sapples.LiveCaptions",
    "name": "Live Captions",
    "pkg": "net.sapples.LiveCaptions",
@@ -4657,7 +4657,7 @@
   {
    "category": "Utilities",
    "download": 176293548,
-   "icon": "https://dl.flathub.org/media/com/surfshark/Surfshark/b2ee31e8824010f3444c5d06b9af0bec/icons/128x128/com.surfshark.Surfshark.png",
+   "icon": "/usr/share/delayos/store/icons/com.surfshark.Surfshark.png",
    "id": "com.surfshark.Surfshark",
    "name": "Surfshark",
    "pkg": "com.surfshark.Surfshark",
@@ -4671,7 +4671,7 @@
   {
    "category": "Utilities",
    "download": 155935136,
-   "icon": "https://dl.flathub.org/media/com/github/dynobo.normcap/7c93a21fa2fb63d0259cce299ab9a19d/icons/128x128/com.github.dynobo.normcap.png",
+   "icon": "/usr/share/delayos/store/icons/com.github.dynobo.normcap.png",
    "id": "com.github.dynobo.normcap",
    "name": "NormCap",
    "pkg": "com.github.dynobo.normcap",
@@ -4685,7 +4685,7 @@
   {
    "category": "Utilities",
    "download": 27965618,
-   "icon": "https://dl.flathub.org/media/com/github/tenderowl.frog/46b8cf1acf732c4f97a29d1b197ff8f8/icons/128x128/com.github.tenderowl.frog.png",
+   "icon": "/usr/share/delayos/store/icons/com.github.tenderowl.frog.png",
    "id": "com.github.tenderowl.frog",
    "name": "Frog",
    "pkg": "com.github.tenderowl.frog",
@@ -4699,7 +4699,7 @@
   {
    "category": "Utilities",
    "download": 25684998,
-   "icon": "https://dl.flathub.org/media/org/gnome/Maps/b232876aa03df88d938a736897d76ca8/icons/128x128/org.gnome.Maps.png",
+   "icon": "/usr/share/delayos/store/icons/org.gnome.Maps.png",
    "id": "org.gnome.Maps",
    "name": "GNOME Maps",
    "pkg": "org.gnome.Maps",
@@ -4713,7 +4713,7 @@
   {
    "category": "Utilities",
    "download": 62016589,
-   "icon": "https://dl.flathub.org/media/com/google/EarthPro/eb61ad06c540d19953e0a2c52f2b215c/icons/128x128/com.google.EarthPro.png",
+   "icon": "/usr/share/delayos/store/icons/com.google.EarthPro.png",
    "id": "com.google.EarthPro",
    "name": "Google Earth Pro",
    "pkg": "com.google.EarthPro",
@@ -4727,7 +4727,7 @@
   {
    "category": "Utilities",
    "download": 1517703,
-   "icon": "https://dl.flathub.org/media/org/gnome/Weather/e718a6da7f664cb622c882e538821ae6/icons/128x128/org.gnome.Weather.png",
+   "icon": "/usr/share/delayos/store/icons/org.gnome.Weather.png",
    "id": "org.gnome.Weather",
    "name": "GNOME Weather",
    "pkg": "org.gnome.Weather",
@@ -4741,7 +4741,7 @@
   {
    "category": "Utilities",
    "download": 3731639,
-   "icon": "https://dl.flathub.org/media/org/gnome/clocks/cf1afae44c663bad86644cdb9a4cf331/icons/128x128/org.gnome.clocks.png",
+   "icon": "/usr/share/delayos/store/icons/org.gnome.clocks.png",
    "id": "org.gnome.clocks",
    "name": "GNOME Clocks",
    "pkg": "org.gnome.clocks",
@@ -4755,7 +4755,7 @@
   {
    "category": "Utilities",
    "download": 4366638,
-   "icon": "https://dl.flathub.org/media/io/github/nozwock.Packet/b50816b16583fa8a5cd143035aeb6266/icons/128x128/io.github.nozwock.Packet.png",
+   "icon": "/usr/share/delayos/store/icons/io.github.nozwock.Packet.png",
    "id": "io.github.nozwock.Packet",
    "name": "Packet",
    "pkg": "io.github.nozwock.Packet",
@@ -4769,7 +4769,7 @@
   {
    "category": "Utilities",
    "download": 239619,
-   "icon": "https://dl.flathub.org/media/org/kde/isoimagewriter.desktop/e2ec01cf866ec97ccf4744ac53ca47db/icons/128x128/org.kde.isoimagewriter.desktop.png",
+   "icon": "/usr/share/delayos/store/icons/org.kde.isoimagewriter.png",
    "id": "org.kde.isoimagewriter",
    "name": "ISO Image Writer",
    "pkg": "org.kde.isoimagewriter",
@@ -4783,7 +4783,7 @@
   {
    "category": "Utilities",
    "download": 849416,
-   "icon": "https://dl.flathub.org/media/page/tesk/Refine/6eca346a6c532763eca971f2fddf5f2d/icons/128x128/page.tesk.Refine.png",
+   "icon": "/usr/share/delayos/store/icons/page.tesk.Refine.png",
    "id": "page.tesk.Refine",
    "name": "Refine",
    "pkg": "page.tesk.Refine",
@@ -4797,7 +4797,7 @@
   {
    "category": "Utilities",
    "desktop": "timeshift-gtk",
-   "icon": "timeshift",
+   "icon": "/usr/share/delayos/store/icons/timeshift.png",
    "id": "timeshift",
    "name": "Timeshift",
    "pkg": "timeshift",
@@ -4811,7 +4811,7 @@
   {
    "category": "Utilities",
    "desktop": "org.kde.kdeconnect.app",
-   "icon": "kdeconnect",
+   "icon": "/usr/share/delayos/store/icons/org.kde.kdeconnect.svg",
    "id": "org.kde.kdeconnect",
    "name": "KDE Connect",
    "pkg": "kdeconnect",
@@ -4825,7 +4825,7 @@
   {
    "category": "Gaming",
    "download": 8158940,
-   "icon": "https://dl.flathub.org/media/com/moonlight_stream/Moonlight/2bce5d438540c043d749224711ea73db/icons/128x128/com.moonlight_stream.Moonlight.png",
+   "icon": "/usr/share/delayos/store/icons/com.moonlight_stream.Moonlight.png",
    "id": "com.moonlight_stream.Moonlight",
    "name": "Moonlight",
    "pkg": "com.moonlight_stream.Moonlight",
@@ -4840,7 +4840,7 @@
   {
    "category": "Gaming",
    "download": 37208011,
-   "icon": "https://dl.flathub.org/media/dev/lizardbyte/app.Sunshine/219a73dcd1eebd61e3acc9b07d9ab3b8/icons/128x128/dev.lizardbyte.app.Sunshine.png",
+   "icon": "/usr/share/delayos/store/icons/dev.lizardbyte.app.Sunshine.png",
    "id": "dev.lizardbyte.app.Sunshine",
    "name": "Sunshine",
    "pkg": "dev.lizardbyte.app.Sunshine",
@@ -4854,7 +4854,7 @@
   {
    "category": "Gaming",
    "download": 243257253,
-   "icon": "https://dl.flathub.org/media/io/github/streetpea.Chiaki4deck/c84bb6ab501978b4d289eb65e6f7a0c2/icons/128x128/io.github.streetpea.Chiaki4deck.png",
+   "icon": "/usr/share/delayos/store/icons/io.github.streetpea.Chiaki4deck.png",
    "id": "io.github.streetpea.Chiaki4deck",
    "name": "chiaki-ng",
    "pkg": "io.github.streetpea.Chiaki4deck",
@@ -4868,7 +4868,7 @@
   {
    "category": "Gaming",
    "download": 35193942,
-   "icon": "https://dl.flathub.org/media/io/github/ryubing.Ryujinx/96633a0efb58a5753b5714835ab91ee1/icons/128x128/io.github.ryubing.Ryujinx.png",
+   "icon": "/usr/share/delayos/store/icons/io.github.ryubing.Ryujinx.png",
    "id": "io.github.ryubing.Ryujinx",
    "name": "Ryujinx",
    "pkg": "io.github.ryubing.Ryujinx",
@@ -4882,7 +4882,7 @@
   {
    "category": "Gaming",
    "download": 53263159,
-   "icon": "https://dl.flathub.org/media/net/rpcs3/RPCS3/f6db74230e934cf16d60c98d9d46cc2a/icons/128x128/net.rpcs3.RPCS3.png",
+   "icon": "/usr/share/delayos/store/icons/net.rpcs3.RPCS3.png",
    "id": "net.rpcs3.RPCS3",
    "name": "RPCS3",
    "pkg": "net.rpcs3.RPCS3",
@@ -4896,7 +4896,7 @@
   {
    "category": "Gaming",
    "download": 22525353,
-   "icon": "https://dl.flathub.org/media/app/xemu/xemu/5fb681efb7de70e15ae8a3431c8d37b7/icons/128x128/app.xemu.xemu.png",
+   "icon": "/usr/share/delayos/store/icons/app.xemu.xemu.png",
    "id": "app.xemu.xemu",
    "name": "xemu",
    "pkg": "app.xemu.xemu",
@@ -4910,7 +4910,7 @@
   {
    "category": "Gaming",
    "download": 28738352,
-   "icon": "https://dl.flathub.org/media/info/cemu/Cemu/da3bb40975670aef58531f4f125277e4/icons/128x128/info.cemu.Cemu.png",
+   "icon": "/usr/share/delayos/store/icons/info.cemu.Cemu.png",
    "id": "info.cemu.Cemu",
    "name": "Cemu",
    "pkg": "info.cemu.Cemu",
@@ -4924,7 +4924,7 @@
   {
    "category": "Gaming",
    "download": 4142018,
-   "icon": "https://dl.flathub.org/media/net/kuribo64/melonDS/81b115ecef228fbc787c03d4808282f4/icons/128x128/net.kuribo64.melonDS.png",
+   "icon": "/usr/share/delayos/store/icons/net.kuribo64.melonDS.png",
    "id": "net.kuribo64.melonDS",
    "name": "melonDS",
    "pkg": "net.kuribo64.melonDS",
@@ -4938,7 +4938,7 @@
   {
    "category": "Gaming",
    "download": 4372029,
-   "icon": "https://dl.flathub.org/media/io/mgba/mGBA/2f65671469625509ad1786c4cce32b30/icons/128x128/io.mgba.mGBA.png",
+   "icon": "/usr/share/delayos/store/icons/io.mgba.mGBA.png",
    "id": "io.mgba.mGBA",
    "name": "mGBA",
    "pkg": "io.mgba.mGBA",
@@ -4952,7 +4952,7 @@
   {
    "category": "Gaming",
    "download": 34378872,
-   "icon": "https://dl.flathub.org/media/org/azahar_emu/Azahar/4d45f32de7ba244affeb61d1e69662c5/icons/128x128/org.azahar_emu.Azahar.png",
+   "icon": "/usr/share/delayos/store/icons/org.azahar_emu.Azahar.png",
    "id": "org.azahar_emu.Azahar",
    "name": "Azahar",
    "pkg": "org.azahar_emu.Azahar",
@@ -4966,7 +4966,7 @@
   {
    "category": "Gaming",
    "download": 44223764,
-   "icon": "https://dl.flathub.org/media/net/shadps4/shadPS4/c4baceb3ea7cb98dd898fe3dad90e9a5/icons/128x128/net.shadps4.shadPS4.png",
+   "icon": "/usr/share/delayos/store/icons/net.shadps4.shadPS4.png",
    "id": "net.shadps4.shadPS4",
    "name": "shadPS4",
    "pkg": "net.shadps4.shadPS4",
@@ -4980,7 +4980,7 @@
   {
    "category": "Gaming",
    "download": 12249742,
-   "icon": "https://dl.flathub.org/media/org/flycast/Flycast/171b80a8c8f3219d43482fa37e4596be/icons/128x128/org.flycast.Flycast.png",
+   "icon": "/usr/share/delayos/store/icons/org.flycast.Flycast.png",
    "id": "org.flycast.Flycast",
    "name": "Flycast",
    "pkg": "org.flycast.Flycast",
@@ -4994,7 +4994,7 @@
   {
    "category": "Gaming",
    "download": 163899866,
-   "icon": "https://dl.flathub.org/media/org/mamedev/MAME/2f148eb3399537f36adeb744dddcb778/icons/128x128/org.mamedev.MAME.png",
+   "icon": "/usr/share/delayos/store/icons/org.mamedev.MAME.png",
    "id": "org.mamedev.MAME",
    "name": "MAME",
    "pkg": "org.mamedev.MAME",
@@ -5008,7 +5008,7 @@
   {
    "category": "Gaming",
    "download": 70926619,
-   "icon": "https://dl.flathub.org/media/dev/ares/ares/eaa7b995d6830ec9e2a5384d5454a99b/icons/128x128/dev.ares.ares.png",
+   "icon": "/usr/share/delayos/store/icons/dev.ares.ares.png",
    "id": "dev.ares.ares",
    "name": "ares",
    "pkg": "dev.ares.ares",
@@ -5022,7 +5022,7 @@
   {
    "category": "Gaming",
    "download": 270867389,
-   "icon": "https://dl.flathub.org/media/org/scummvm/ScummVM/95f5f2c213a318979e31e8702b5cec0d/icons/128x128/org.scummvm.ScummVM.png",
+   "icon": "/usr/share/delayos/store/icons/org.scummvm.ScummVM.png",
    "id": "org.scummvm.ScummVM",
    "name": "ScummVM",
    "pkg": "org.scummvm.ScummVM",
@@ -5036,7 +5036,7 @@
   {
    "category": "Gaming",
    "download": 145793564,
-   "icon": "https://dl.flathub.org/media/io/github/dosbox-staging/4a32e70600153d65e6e2965868aefa69/icons/128x128/io.github.dosbox-staging.png",
+   "icon": "/usr/share/delayos/store/icons/io.github.dosbox-staging.png",
    "id": "io.github.dosbox-staging",
    "name": "DOSBox Staging",
    "pkg": "io.github.dosbox-staging",
@@ -5050,7 +5050,7 @@
   {
    "category": "Gaming",
    "download": 139970152,
-   "icon": "https://dl.flathub.org/media/io/mrarm/mcpelauncher/3e016c49c4cae862aa5736c2edf6fec0/icons/128x128/io.mrarm.mcpelauncher.png",
+   "icon": "/usr/share/delayos/store/icons/io.mrarm.mcpelauncher.png",
    "id": "io.mrarm.mcpelauncher",
    "name": "Minecraft Bedrock Launcher",
    "pkg": "io.mrarm.mcpelauncher",
@@ -5064,7 +5064,7 @@
   {
    "category": "Gaming",
    "download": 35796714,
-   "icon": "https://dl.flathub.org/media/com/mojang/Minecraft/9a282af0d39b6e88f7b6e5fde00670cd/icons/128x128/com.mojang.Minecraft.png",
+   "icon": "/usr/share/delayos/store/icons/com.mojang.Minecraft.png",
    "id": "com.mojang.Minecraft",
    "name": "Minecraft Launcher",
    "pkg": "com.mojang.Minecraft",
@@ -5078,7 +5078,7 @@
   {
    "category": "Gaming",
    "download": 122934462,
-   "icon": "https://dl.flathub.org/media/com/atlauncher/ATLauncher/c695b380208a66f0f20cbc5e04217de0/icons/128x128/com.atlauncher.ATLauncher.png",
+   "icon": "/usr/share/delayos/store/icons/com.atlauncher.ATLauncher.png",
    "id": "com.atlauncher.ATLauncher",
    "name": "ATLauncher",
    "pkg": "com.atlauncher.ATLauncher",
@@ -5092,7 +5092,7 @@
   {
    "category": "Gaming",
    "download": 57146419,
-   "icon": "https://dl.flathub.org/media/com/modrinth/ModrinthApp/3d051a34ef087cdd94a98a0096e979ed/icons/128x128/com.modrinth.ModrinthApp.png",
+   "icon": "/usr/share/delayos/store/icons/com.modrinth.ModrinthApp.png",
    "id": "com.modrinth.ModrinthApp",
    "name": "Modrinth App",
    "pkg": "com.modrinth.ModrinthApp",
@@ -5106,7 +5106,7 @@
   {
    "category": "Gaming",
    "download": 175400109,
-   "icon": "https://dl.flathub.org/media/com/steamgriddb/steam-rom-manager/d1a6d877259a1f35cd722960bb5f6193/icons/128x128/com.steamgriddb.steam-rom-manager.png",
+   "icon": "/usr/share/delayos/store/icons/com.steamgriddb.steam-rom-manager.png",
    "id": "com.steamgriddb.steam-rom-manager",
    "name": "Steam ROM Manager",
    "pkg": "com.steamgriddb.steam-rom-manager",
@@ -5120,7 +5120,7 @@
   {
    "category": "Gaming",
    "download": 2206761,
-   "icon": "https://dl.flathub.org/media/com/vysp3r/ProtonPlus/d70b2a184ab39eab5f149e64231fd90d/icons/128x128/com.vysp3r.ProtonPlus.png",
+   "icon": "/usr/share/delayos/store/icons/com.vysp3r.ProtonPlus.png",
    "id": "com.vysp3r.ProtonPlus",
    "name": "ProtonPlus",
    "pkg": "com.vysp3r.ProtonPlus",
@@ -5134,7 +5134,7 @@
   {
    "category": "Gaming",
    "download": 13047275,
-   "icon": "https://dl.flathub.org/media/com/github/Matoking.protontricks/e5996179a6e9b36d68abf900073e284f/icons/128x128/com.github.Matoking.protontricks.png",
+   "icon": "/usr/share/delayos/store/icons/com.github.Matoking.protontricks.png",
    "id": "com.github.Matoking.protontricks",
    "name": "Protontricks",
    "pkg": "com.github.Matoking.protontricks",
@@ -5148,7 +5148,7 @@
   {
    "category": "Gaming",
    "download": 43380819,
-   "icon": "https://dl.flathub.org/media/com/github/mtkennerly.ludusavi/b1c67715b5de989f576f3958461edf86/icons/128x128/com.github.mtkennerly.ludusavi.png",
+   "icon": "/usr/share/delayos/store/icons/com.github.mtkennerly.ludusavi.png",
    "id": "com.github.mtkennerly.ludusavi",
    "name": "Ludusavi",
    "pkg": "com.github.mtkennerly.ludusavi",
@@ -5162,7 +5162,7 @@
   {
    "category": "Gaming",
    "download": 15074174,
-   "icon": "https://dl.flathub.org/media/org/vinegarhq/Sober/c03b22f4ee6abe2a92b5ab30186843ca/icons/128x128/org.vinegarhq.Sober.png",
+   "icon": "/usr/share/delayos/store/icons/org.vinegarhq.Sober.png",
    "id": "org.vinegarhq.Sober",
    "name": "Sober",
    "pkg": "org.vinegarhq.Sober",
@@ -5176,7 +5176,7 @@
   {
    "category": "Gaming",
    "download": 2442260,
-   "icon": "https://dl.flathub.org/media/com/parsecgaming/parsec/6c86434c202127805387de778394b943/icons/128x128/com.parsecgaming.parsec.png",
+   "icon": "/usr/share/delayos/store/icons/com.parsecgaming.parsec.png",
    "id": "com.parsecgaming.parsec",
    "name": "Parsec",
    "pkg": "com.parsecgaming.parsec",
@@ -5190,7 +5190,7 @@
   {
    "category": "Gaming",
    "download": 44155100,
-   "icon": "https://dl.flathub.org/media/com/valvesoftware/SteamLink/21488b77fcb07df70636f07dfab3dcdd/icons/128x128/com.valvesoftware.SteamLink.png",
+   "icon": "/usr/share/delayos/store/icons/com.valvesoftware.SteamLink.png",
    "id": "com.valvesoftware.SteamLink",
    "name": "Steam Link",
    "pkg": "com.valvesoftware.SteamLink",
@@ -5204,7 +5204,7 @@
   {
    "category": "Gaming",
    "download": 6431799,
-   "icon": "https://dl.flathub.org/media/io/github/limo_app.limo/34c2ac9c513afca8b56a3b43a550f02d/icons/128x128/io.github.limo_app.limo.png",
+   "icon": "/usr/share/delayos/store/icons/io.github.limo_app.limo.png",
    "id": "io.github.limo_app.limo",
    "name": "Limo",
    "pkg": "io.github.limo_app.limo",
@@ -5218,7 +5218,7 @@
   {
    "category": "Gaming",
    "download": 1898849677,
-   "icon": "https://dl.flathub.org/media/com/play0ad/zeroad/fc68768a9464543510de651f0390401c/icons/128x128/com.play0ad.zeroad.png",
+   "icon": "/usr/share/delayos/store/icons/com.play0ad.zeroad.png",
    "id": "com.play0ad.zeroad",
    "name": "0 A.D.",
    "pkg": "com.play0ad.zeroad",
@@ -5232,7 +5232,7 @@
   {
    "category": "Gaming",
    "download": 741255061,
-   "icon": "https://dl.flathub.org/media/net/supertuxkart/SuperTuxKart/028ae02b599fe94c187b4956f39b6245/icons/128x128/net.supertuxkart.SuperTuxKart.png",
+   "icon": "/usr/share/delayos/store/icons/net.supertuxkart.SuperTuxKart.png",
    "id": "net.supertuxkart.SuperTuxKart",
    "name": "SuperTuxKart",
    "pkg": "net.supertuxkart.SuperTuxKart",
@@ -5246,7 +5246,7 @@
   {
    "category": "Gaming",
    "download": 1204585397,
-   "icon": "https://dl.flathub.org/media/org/xonotic/Xonotic/f2d9cb80cb249597a5c113fcfe95b8e2/icons/128x128/org.xonotic.Xonotic.png",
+   "icon": "/usr/share/delayos/store/icons/org.xonotic.Xonotic.png",
    "id": "org.xonotic.Xonotic",
    "name": "Xonotic",
    "pkg": "org.xonotic.Xonotic",
@@ -5260,7 +5260,7 @@
   {
    "category": "Gaming",
    "download": 22555062,
-   "icon": "https://dl.flathub.org/media/net/veloren/airshipper/c5295ae44dd5ca95861a5532db295cd8/icons/128x128/net.veloren.airshipper.png",
+   "icon": "/usr/share/delayos/store/icons/net.veloren.airshipper.png",
    "id": "net.veloren.airshipper",
    "name": "Airshipper",
    "pkg": "net.veloren.airshipper",
@@ -5274,7 +5274,7 @@
   {
    "category": "Gaming",
    "download": 170104651,
-   "icon": "https://dl.flathub.org/media/com/github/Anuken.Mindustry/d7ceef244b58291d78ddd2b10e347338/icons/128x128/com.github.Anuken.Mindustry.png",
+   "icon": "/usr/share/delayos/store/icons/com.github.Anuken.Mindustry.png",
    "id": "com.github.Anuken.Mindustry",
    "name": "Mindustry",
    "pkg": "com.github.Anuken.Mindustry",
@@ -5288,7 +5288,7 @@
   {
    "category": "Gaming",
    "download": 163225270,
-   "icon": "https://dl.flathub.org/media/org/openttd/OpenTTD/cf50e926adf1b7da3c604ea4a38c39e6/icons/128x128/org.openttd.OpenTTD.png",
+   "icon": "/usr/share/delayos/store/icons/org.openttd.OpenTTD.png",
    "id": "org.openttd.OpenTTD",
    "name": "OpenTTD",
    "pkg": "org.openttd.OpenTTD",
@@ -5302,7 +5302,7 @@
   {
    "category": "Gaming",
    "download": 15752999,
-   "icon": "https://dl.flathub.org/media/org/luanti/luanti/8f1bccd1f9458ad6cf82531e417a3ede/icons/128x128/org.luanti.luanti.png",
+   "icon": "/usr/share/delayos/store/icons/org.luanti.luanti.png",
    "id": "org.luanti.luanti",
    "name": "Luanti",
    "pkg": "org.luanti.luanti",
@@ -5316,7 +5316,7 @@
   {
    "category": "Gaming",
    "download": 504885068,
-   "icon": "https://dl.flathub.org/media/org/wesnoth/Wesnoth/c28ef1cedc39d7dd0725c0d6aaeaaa7e/icons/128x128/org.wesnoth.Wesnoth.png",
+   "icon": "/usr/share/delayos/store/icons/org.wesnoth.Wesnoth.png",
    "id": "org.wesnoth.Wesnoth",
    "name": "Battle for Wesnoth",
    "pkg": "org.wesnoth.Wesnoth",
@@ -5330,7 +5330,7 @@
   {
    "category": "Gaming",
    "download": 84671529,
-   "icon": "https://dl.flathub.org/media/io/openrct2/OpenRCT2/9c5f7f94485e15b474216f7ab4acf743/icons/128x128/io.openrct2.OpenRCT2.png",
+   "icon": "/usr/share/delayos/store/icons/io.openrct2.OpenRCT2.png",
    "id": "io.openrct2.OpenRCT2",
    "name": "OpenRCT2",
    "pkg": "io.openrct2.OpenRCT2",
@@ -5344,7 +5344,7 @@
   {
    "category": "Gaming",
    "download": 203774024,
-   "icon": "https://dl.flathub.org/media/sh/ppy/osu/706836ae186390bb8a8a7e22e112d0c7/icons/128x128/sh.ppy.osu.png",
+   "icon": "/usr/share/delayos/store/icons/sh.ppy.osu.png",
    "id": "sh.ppy.osu",
    "name": "osu!",
    "pkg": "sh.ppy.osu",
@@ -5358,7 +5358,7 @@
   {
    "category": "Gaming",
    "download": 5997475,
-   "icon": "https://dl.flathub.org/media/io/github/trigg.discover_overlay/54221b3ba7a1d6094df91d5460c85c5b/icons/128x128/io.github.trigg.discover_overlay.png",
+   "icon": "/usr/share/delayos/store/icons/io.github.trigg.discover_overlay.png",
    "id": "io.github.trigg.discover_overlay",
    "name": "Discover Overlay",
    "pkg": "io.github.trigg.discover_overlay",
@@ -5372,7 +5372,7 @@
   {
    "category": "Education",
    "download": 162101106,
-   "icon": "https://dl.flathub.org/media/net/ankiweb/Anki/bce3dab5d352e0cd5c3038692cd1d298/icons/128x128/net.ankiweb.Anki.png",
+   "icon": "/usr/share/delayos/store/icons/net.ankiweb.Anki.png",
    "id": "net.ankiweb.Anki",
    "name": "Anki",
    "pkg": "net.ankiweb.Anki",
@@ -5387,7 +5387,7 @@
   {
    "category": "Education",
    "download": 114181565,
-   "icon": "https://dl.flathub.org/media/org/geogebra/GeoGebra/a827e241647ea95613e331aaeb29206c/icons/128x128/org.geogebra.GeoGebra.png",
+   "icon": "/usr/share/delayos/store/icons/org.geogebra.GeoGebra.png",
    "id": "org.geogebra.GeoGebra",
    "name": "GeoGebra",
    "pkg": "org.geogebra.GeoGebra",
@@ -5401,7 +5401,7 @@
   {
    "category": "Education",
    "download": 484837660,
-   "icon": "https://dl.flathub.org/media/org/stellarium/Stellarium/66fc4724e8e6e302e4759a465838d714/icons/128x128/org.stellarium.Stellarium.png",
+   "icon": "/usr/share/delayos/store/icons/org.stellarium.Stellarium.png",
    "id": "org.stellarium.Stellarium",
    "name": "Stellarium",
    "pkg": "org.stellarium.Stellarium",
@@ -5415,7 +5415,7 @@
   {
    "category": "Education",
    "download": 488341417,
-   "icon": "https://dl.flathub.org/media/org/kde/kstars.desktop/7d27896ef9097b95e423b07945699b78/icons/128x128/org.kde.kstars.desktop.png",
+   "icon": "/usr/share/delayos/store/icons/org.kde.kstars.png",
    "id": "org.kde.kstars",
    "name": "KStars",
    "pkg": "org.kde.kstars",
@@ -5429,7 +5429,7 @@
   {
    "category": "Education",
    "download": 60678722,
-   "icon": "https://dl.flathub.org/media/org/kde/gcompris/6b4a73b3e227329bd88ac50017e42bbb/icons/128x128/org.kde.gcompris.png",
+   "icon": "/usr/share/delayos/store/icons/org.kde.gcompris.png",
    "id": "org.kde.gcompris",
    "name": "GCompris",
    "pkg": "org.kde.gcompris",
@@ -5443,7 +5443,7 @@
   {
    "category": "Education",
    "download": 5962410,
-   "icon": "https://dl.flathub.org/media/org/kde/kalzium.desktop/e58ba744eb9e68fe57461a4c98055c10/icons/128x128/org.kde.kalzium.desktop.png",
+   "icon": "/usr/share/delayos/store/icons/org.kde.kalzium.png",
    "id": "org.kde.kalzium",
    "name": "Kalzium",
    "pkg": "org.kde.kalzium",
@@ -5457,7 +5457,7 @@
   {
    "category": "Education",
    "download": 155063252,
-   "icon": "https://dl.flathub.org/media/org/kde/marble.desktop/0feb841c5e33ec422917b3130dd80cba/icons/128x128/org.kde.marble.desktop.png",
+   "icon": "/usr/share/delayos/store/icons/org.kde.marble.png",
    "id": "org.kde.marble",
    "name": "Marble",
    "pkg": "org.kde.marble",
@@ -5471,7 +5471,7 @@
   {
    "category": "Education",
    "download": 133917463,
-   "icon": "https://dl.flathub.org/media/org/tuxpaint/Tuxpaint/a47b8e7203892f5e1adb3ec2933797b6/icons/128x128/org.tuxpaint.Tuxpaint.png",
+   "icon": "/usr/share/delayos/store/icons/org.tuxpaint.Tuxpaint.png",
    "id": "org.tuxpaint.Tuxpaint",
    "name": "Tux Paint",
    "pkg": "org.tuxpaint.Tuxpaint",
@@ -5485,7 +5485,7 @@
   {
    "category": "Education",
    "download": 183549032,
-   "icon": "https://dl.flathub.org/media/org/octave/Octave/1b9d23c5c48717ef0d904047c1271ccb/icons/128x128/org.octave.Octave.png",
+   "icon": "/usr/share/delayos/store/icons/org.octave.Octave.png",
    "id": "org.octave.Octave",
    "name": "GNU Octave",
    "pkg": "org.octave.Octave",
@@ -5499,7 +5499,7 @@
   {
    "category": "Education",
    "download": 176731432,
-   "icon": "https://dl.flathub.org/media/org/kde/labplot/71e59ccaf1b959337ef39cf52c8b5dea/icons/128x128/org.kde.labplot.png",
+   "icon": "/usr/share/delayos/store/icons/org.kde.labplot.png",
    "id": "org.kde.labplot",
    "name": "LabPlot",
    "pkg": "org.kde.labplot",
@@ -5513,7 +5513,7 @@
   {
    "category": "Education",
    "download": 2627152,
-   "icon": "https://dl.flathub.org/media/org/kde/ktouch.desktop/92109a91f2a8fa422a63fc53e4e47a04/icons/128x128/org.kde.ktouch.desktop.png",
+   "icon": "/usr/share/delayos/store/icons/org.kde.ktouch.png",
    "id": "org.kde.ktouch",
    "name": "KTouch",
    "pkg": "org.kde.ktouch",
@@ -5527,7 +5527,7 @@
   {
    "category": "Education",
    "download": 1531964,
-   "icon": "https://dl.flathub.org/media/no/bragefuglseth/Keypunch/2321a50e2c765fcfa7f2f70503e5aabd/icons/128x128/no.bragefuglseth.Keypunch.png",
+   "icon": "/usr/share/delayos/store/icons/no.bragefuglseth.Keypunch.png",
    "id": "no.bragefuglseth.Keypunch",
    "name": "Keypunch",
    "pkg": "no.bragefuglseth.Keypunch",
@@ -5541,7 +5541,7 @@
   {
    "category": "Education",
    "download": 188027052,
-   "icon": "https://dl.flathub.org/media/org/turbowarp/TurboWarp/800be880ff57ef9aa75e3b927db01e4e/icons/128x128/org.turbowarp.TurboWarp.png",
+   "icon": "/usr/share/delayos/store/icons/org.turbowarp.TurboWarp.png",
    "id": "org.turbowarp.TurboWarp",
    "name": "TurboWarp",
    "pkg": "org.turbowarp.TurboWarp",
@@ -5555,7 +5555,7 @@
   {
    "category": "Education",
    "download": 297939995,
-   "icon": "https://dl.flathub.org/media/ch/openboard/OpenBoard/280d907b60dc9bbbb941a8014d90874f/icons/128x128/ch.openboard.OpenBoard.png",
+   "icon": "/usr/share/delayos/store/icons/ch.openboard.OpenBoard.png",
    "id": "ch.openboard.OpenBoard",
    "name": "OpenBoard",
    "pkg": "ch.openboard.OpenBoard",
@@ -5569,7 +5569,7 @@
   {
    "category": "Education",
    "download": 618972737,
-   "icon": "https://dl.flathub.org/media/org/qgis/qgis/bf273de928837960d028ef411154ec9d/icons/128x128/org.qgis.qgis.png",
+   "icon": "/usr/share/delayos/store/icons/org.qgis.qgis.png",
    "id": "org.qgis.qgis",
    "name": "QGIS",
    "pkg": "org.qgis.qgis",
@@ -5583,7 +5583,7 @@
   {
    "category": "Education",
    "download": 457088597,
-   "icon": "https://dl.flathub.org/media/org/jamovi/jamovi/3c902129454a226ff637de4f2d9554ab/icons/128x128/org.jamovi.jamovi.png",
+   "icon": "/usr/share/delayos/store/icons/org.jamovi.jamovi.png",
    "id": "org.jamovi.jamovi",
    "name": "jamovi",
    "pkg": "org.jamovi.jamovi",
@@ -5597,7 +5597,7 @@
   {
    "category": "Education",
    "download": 8701538,
-   "icon": "https://dl.flathub.org/media/com/github/hugolabe.Wike/f05ddcb43aee224d573525c21e1b2b16/icons/128x128/com.github.hugolabe.Wike.png",
+   "icon": "/usr/share/delayos/store/icons/com.github.hugolabe.Wike.png",
    "id": "com.github.hugolabe.Wike",
    "name": "Wike",
    "pkg": "com.github.hugolabe.Wike",
@@ -5611,7 +5611,7 @@
   {
    "category": "Education",
    "download": 432642627,
-   "icon": "https://dl.flathub.org/media/org/texstudio/TeXstudio/825de8b6139a2862173413984a8a1807/icons/128x128/org.texstudio.TeXstudio.png",
+   "icon": "/usr/share/delayos/store/icons/org.texstudio.TeXstudio.png",
    "id": "org.texstudio.TeXstudio",
    "name": "TeXstudio",
    "pkg": "org.texstudio.TeXstudio",
@@ -5625,7 +5625,7 @@
   {
    "category": "Education",
    "download": 88600159,
-   "icon": "https://dl.flathub.org/media/org/lyx/LyX/f1fc0908ab0e68503e2dcf9166a8d2d0/icons/128x128/org.lyx.LyX.png",
+   "icon": "/usr/share/delayos/store/icons/org.lyx.LyX.png",
    "id": "org.lyx.LyX",
    "name": "LyX",
    "pkg": "org.lyx.LyX",
@@ -5639,7 +5639,7 @@
   {
    "category": "Education",
    "download": 140300937,
-   "icon": "https://dl.flathub.org/media/io/github/xiaoyifang.goldendict_ng/7d614997dcbd7f555b033f1fbb28ed57/icons/128x128/io.github.xiaoyifang.goldendict_ng.png",
+   "icon": "/usr/share/delayos/store/icons/io.github.xiaoyifang.goldendict_ng.png",
    "id": "io.github.xiaoyifang.goldendict_ng",
    "name": "GoldenDict-ng",
    "pkg": "io.github.xiaoyifang.goldendict_ng",
@@ -5653,7 +5653,7 @@
   {
    "category": "Education",
    "download": 109692647,
-   "icon": "https://dl.flathub.org/media/se/sjoerd/Graphs/4d4e4a8fb679f00acf85bca23cb990af/icons/128x128/se.sjoerd.Graphs.png",
+   "icon": "/usr/share/delayos/store/icons/se.sjoerd.Graphs.png",
    "id": "se.sjoerd.Graphs",
    "name": "Graphs",
    "pkg": "se.sjoerd.Graphs",
@@ -5667,7 +5667,7 @@
   {
    "category": "Education",
    "download": 237676090,
-   "icon": "https://dl.flathub.org/media/org/kde/kalgebra/828d6b7b8671280e23baa177be60a19e/icons/128x128/org.kde.kalgebra.png",
+   "icon": "/usr/share/delayos/store/icons/org.kde.kalgebra.png",
    "id": "org.kde.kalgebra",
    "name": "KAlgebra",
    "pkg": "org.kde.kalgebra",
@@ -5681,7 +5681,7 @@
   {
    "category": "Education",
    "download": 7365353,
-   "icon": "https://dl.flathub.org/media/org/kde/kgeography.desktop/069cf162facc9236c70d55f85be4fa04/icons/128x128/org.kde.kgeography.desktop.png",
+   "icon": "/usr/share/delayos/store/icons/org.kde.kgeography.png",
    "id": "org.kde.kgeography",
    "name": "KGeography",
    "pkg": "org.kde.kgeography",
@@ -5695,7 +5695,7 @@
   {
    "category": "Education",
    "download": 20285353,
-   "icon": "https://dl.flathub.org/media/com/tux4kids/tuxmath/ae200a17de16452dc06464a557fd15fa/icons/128x128/com.tux4kids.tuxmath.png",
+   "icon": "/usr/share/delayos/store/icons/com.tux4kids.tuxmath.png",
    "id": "com.tux4kids.tuxmath",
    "name": "Tux, of Math Command",
    "pkg": "com.tux4kids.tuxmath",
@@ -5709,7 +5709,7 @@
   {
    "category": "Education",
    "download": 29583852,
-   "icon": "https://dl.flathub.org/media/org/kde/minuet.desktop/f293bffc0eb05f9fd508bd17c308a9ce/icons/128x128/org.kde.minuet.desktop.png",
+   "icon": "/usr/share/delayos/store/icons/org.kde.minuet.png",
    "id": "org.kde.minuet",
    "name": "Minuet",
    "pkg": "org.kde.minuet",
@@ -5723,7 +5723,7 @@
   {
    "category": "Education",
    "download": 134683951,
-   "icon": "https://dl.flathub.org/media/org/kde/parley.desktop/9a8fee26283e7e15b12dd580c9076be5/icons/128x128/org.kde.parley.desktop.png",
+   "icon": "/usr/share/delayos/store/icons/org.kde.parley.png",
    "id": "org.kde.parley",
    "name": "Parley",
    "pkg": "org.kde.parley",

@@ -18,6 +18,7 @@ if "site" not in sys.modules:     # started with -S (the hand-over above needs n
     import site
     site.main()
 from syskit import run_app, single_instance
+from i18n import tr
 if single_instance("org.delayos.Store", sys.argv[1:]):
     sys.exit(0)
 
@@ -27,5 +28,7 @@ def ctx():
     return {"installer": Installer()}
 
 
-sys.exit(run_app("org.delayos.Store", "Delay Store", "/usr/share/delayos/apps/store/qml/main.qml",
+# the app name is the window title (qsTr("딜레이스토어")): Qt adds the name to a title that does not end with
+# it, which made the Korean title bar read "딜레이스토어 — Delay Store"
+sys.exit(run_app("org.delayos.Store", tr("딜레이스토어"), "/usr/share/delayos/apps/store/qml/main.qml",
                  icon="delayos-store", extra_ctx=ctx))

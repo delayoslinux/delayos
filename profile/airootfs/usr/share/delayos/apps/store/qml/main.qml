@@ -75,7 +75,7 @@ Window {
     readonly property var catTones: ({ Browsers: "#2D8CD8", Chat: "#4D6BFE", Media: "#E0464E", Office: "#F07A2E", Creative: "#D9488B",
                                        Development: "#6B5BD6", Utilities: "#7A7F8A", Gaming: "#2FA66A", Education: "#E6A817", Hardware: "#16A3B8",
                                        "@games": "#1E9E9A", "@windows": "#9A5CD0", popular: "#4D6BFE" })
-    readonly property var catIcons: ({ Browsers: "g:web", Chat: "dialog-messages", Media: "media-playback-start", Office: "document-edit",
+    readonly property var catIcons: ({ Browsers: "g:web", Chat: "g:chat", Media: "media-playback-start", Office: "document-edit",
                                        Creative: "insert-image", Development: "g:terminal", Utilities: "configure", Gaming: "g:gamepad",
                                        Education: "g:lang", Hardware: "computer", "@games": "g:gamepad", "@windows": "window-duplicate", popular: "starred-symbolic" })
 
