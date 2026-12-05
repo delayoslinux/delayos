@@ -61,7 +61,6 @@ file_permissions=(
   ["/usr/lib/delayos/delay-wincmd"]="0:0:755"
   ["/usr/bin/delay-settings"]="0:0:755"
   ["/usr/bin/delay-store"]="0:0:755"
-  ["/usr/bin/delay-hub"]="0:0:755"
   ["/usr/bin/delay-macapps"]="0:0:755"
   ["/usr/bin/delay-welcome"]="0:0:755"
   ["/usr/bin/delay-nobrowser"]="0:0:755"
