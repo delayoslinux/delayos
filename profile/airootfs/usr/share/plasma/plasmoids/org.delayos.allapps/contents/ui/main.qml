@@ -100,6 +100,13 @@ PlasmoidItem {
         id: dash
         backgroundColor: Qt.rgba(15 / 255, 19 / 255, 24 / 255, 0.90)
         keyEventProxy: search
+        // DashboardWindow takes Esc itself (keyEscapePressed) and never passes it to the items, so the Keys
+        // handlers below did not run: Esc left the grid open (Korean ISO, 2026.12.05). Like Start's search:
+        // the first Esc clears the text, the next one closes the grid.
+        onKeyEscapePressed: {
+            if (search.text !== "") search.text = ""
+            else dash.toggle()
+        }
 
         mainItem: Item {
             id: content
@@ -119,7 +126,6 @@ PlasmoidItem {
                 anchors.fill: parent
                 onClicked: dash.toggle()
             }
-            Keys.onEscapePressed: dash.toggle()
 
             Rectangle {
                 id: pill
@@ -151,7 +157,6 @@ PlasmoidItem {
                     clip: true
                     focus: true
                     cursorVisible: text.length > 0
-                    Keys.onEscapePressed: dash.toggle()
                     // keyboard: ↓ selects the first app, then ← → ↑ ↓ move the selection over the grid (↑ on the first
                     // row gives the arrows back to the text), Enter starts the selected app (the first when none is
                     // selected), typing filters and drops the selection. Before, only the first match could be started.
