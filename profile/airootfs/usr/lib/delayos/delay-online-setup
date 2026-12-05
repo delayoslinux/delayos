@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # What an installed DelayOS gets from the network when the live image or the medium did not bring it.
-# Since 2026-12-05 (ISO size) neither ISO carries the NVIDIA driver, and the kernel headers and compilers are
-# taken out of the image after DKMS built its modules: devtools and nvidia are the normal path on a PC that
-# needs them (lts was always network-only).
+# The full ISO carries the kernel headers, the compilers and the NVIDIA driver again, so for it devtools and
+# nvidia are only a repair/fallback path (an older ISO, the net ISO, something removed by hand); lts is not.
 #
 #   devtools  the kernel headers and compilers (linux-delayos-headers, gcc, clang, ...) when they are missing:
 #             the net ISO (and DELAYOS_STRIP_DEVTOOLS=1 builds) take them out of the image after DKMS built its

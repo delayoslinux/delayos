@@ -135,10 +135,11 @@ if (( nv_open )); then
     sk "이전 GPU의 580xx 레거시 드라이버 제거: ${old580[*]}" "Removing the 580xx legacy driver of the previous GPU: ${old580[*]}"
     run "${PACMAN[@]}" -Rdd "${old580[@]}"
   fi
-  # From the network (since 2026-12-05 the ISO carries no NVIDIA driver: ISO size); an older ISO had them in
-  # the image and on the medium, then this installs only what is missing. DKMS needs the kernel headers and
-  # compilers, which the image no longer keeps: delay-online-setup devtools-targets adds them to the same
-  # transaction. Offline: queued for the first start online (nouveau until then). nvidia-settings, nvidia-prime: Store.
+  # In the image (nvidia-open-dkms + nvidia-utils, module built for linux-delayos) and on the medium
+  # (lib32-nvidia-utils, libva-nvidia-driver: delay-medium ran before this). The network is only the fallback:
+  # an older ISO without the driver, a medium that left the 32-bit libraries out, a driver removed by hand.
+  # DKMS needs the kernel headers and compilers: in the image too (delay-online-setup devtools-targets lists
+  # what is missing, normally nothing). nvidia-settings and nvidia-prime: Store.
   # libva-nvidia-driver: hardware video decoding (VA-API over NVDEC) for Firefox, Chrome, mpv
   nv_pkgs=(nvidia-open-dkms nvidia-utils lib32-nvidia-utils libva-nvidia-driver)
   # the fallback kernel gets the module too (DKMS builds it once its headers are there; delay-online-setup

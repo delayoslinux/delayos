@@ -119,11 +119,12 @@ xf86-video-nouveau
 xf86-input-libinput
 # OBS virtual camera (linux-delayos has no built-in v4l2loopback since 7.3.6-3, see docs/ko/packaging.md)
 v4l2loopback-dkms
-# NVIDIA (Turing and newer) is not in the image (ISO size, 2026-12-05: about 370 MB of it): on a PC with an
-# NVIDIA GPU delay-gpu-setup installs nvidia-open-dkms + nvidia-utils + lib32-nvidia-utils + libva-nvidia-driver
-# with the kernel headers from the network at install time, or queues them for the first start online
-# (delay-online-setup nvidia, with a notification); nouveau drives the screen until then.
-# nvidia-settings, nvidia-prime: Store.
+# NVIDIA (Turing and newer) in the image again, so an offline install has the driver: DKMS builds the module
+# for linux-delayos while the image is made (headers + compilers stay in the image, build.sh), and at install
+# delay-gpu-setup keeps it only on PCs with an NVIDIA GPU it drives and removes it (offline) everywhere else.
+# lib32-nvidia-utils rides on the medium (packages-medium.x86_64, tag nvidia). nvidia-settings, nvidia-prime: Store.
+nvidia-open-dkms
+nvidia-utils
 # Laptops with two GPUs: "run on the discrete GPU" of KDE launchers (Steam's desktop file asks for
 # it, delay-shell starts apps through kioclient) and of Lutris. delay-gpu-setup enables the
 # service only on PCs with more than one GPU.

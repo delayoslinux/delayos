@@ -71,15 +71,13 @@ mkdir -p "$WORK" "$OUT" "$LOCALREPO"
 install -Dm644 "$HERE/profile/airootfs/etc/makepkg.conf.d/delayos.conf" /etc/makepkg.conf.d/delayos.conf
 
 # ------------------------- packages that ride on the medium, not in the live image
-# profile/packages-medium.x86_64: "name [tag]" per line (tags: ondemand, nvidia, net). They are put on the ISO as a
-# pacman repository in /delayos/pkgs after mkarchiso (below) and installed by the installer. "net" ones are
-# listed (install.list) but not carried: the installed system gets them from the network (delay-medium).
-MEDIUM_PKGS=(); MEDIUM_LIST=""; declare -A MEDIUM_NET=()
+# profile/packages-medium.x86_64: "name [tag]" per line (tag: ondemand). They are put on the ISO as a pacman
+# repository in /delayos/pkgs after mkarchiso (below) and installed by the installer.
+MEDIUM_PKGS=(); MEDIUM_LIST=""
 if [[ -f $HERE/profile/packages-medium.x86_64 ]]; then
   while read -r n tag _; do
     [[ -z $n ]] && continue
     MEDIUM_PKGS+=("$n"); MEDIUM_LIST+="$n${tag:+ $tag}"$'\n'
-    [[ $tag == net ]] && MEDIUM_NET[$n]=1
   done < <(sed -e 's/\r$//' -e 's/#.*//' "$HERE/profile/packages-medium.x86_64")
 fi
 in_medium() { local x; for x in "${MEDIUM_PKGS[@]}"; do [[ $x == "$1" ]] && return 0; done; return 1; }
@@ -444,7 +442,7 @@ done
 # checked). In the local repository the medium step below resolves its dependencies against the Arch
 # repositories like any other medium package; it is not in packages.x86_64, so it stays off the image.
 # Without it the ISO is built anyway: delay-open falls back to umu/Wine.
-if in_medium proton-delayos && [[ -z ${MEDIUM_NET[proton-delayos]:-} ]]; then
+if in_medium proton-delayos; then
   rm -rf "$WORK/proton-fetch"; mkdir -p "$WORK/proton-fetch"
   if bash "$HERE/tools/repo-fetch.sh" --dest "$WORK/proton-fetch" proton-delayos >/dev/null; then
     rm -f "$LOCALREPO"/proton-delayos-[0-9]*.pkg.tar.zst "$LOCALREPO"/proton-delayos-[0-9]*.pkg.tar.zst.sig
@@ -949,11 +947,10 @@ if [ -f /root/delay-devtools-strip.sh ]; then bash /root/delay-devtools-strip.sh
 exit 0
 CUSTOMIZE
   sed -i "s/@__DELAY_CLOCK_EPOCH__/@$CLOCK_EPOCH/" "$PROFILE/airootfs/root/customize_airootfs.sh"
-  # Kernel headers and compilers: kept in the full image after round 17, taken out again on 2026-12-05 (the
-  # user's ISO size target of about 2.9 GB; they were about 270 MB of it). The DKMS modules of the image
-  # (v4l2loopback) are built before the strip, so an offline install works; an installed system gets the
-  # headers back from the network for the next kernel update (delay-online-setup devtools, delay-sys-helper
-  # upgrade) and with the NVIDIA driver (delay-gpu-setup). DELAYOS_STRIP_DEVTOOLS=0 keeps them.
+  # Kernel headers and compilers STAY in the full image (the user's decision after round 17): DKMS builds
+  # NVIDIA, xpadneo and v4l2loopback offline, at install time and at every kernel update, without waiting
+  # for a network (about 300 MB compressed of the ISO). The strip below is only on for the net ISO (it has
+  # to fit in 2 GB and installs from the network anyway) or with DELAYOS_STRIP_DEVTOOLS=1:
   # the DKMS packages of the image are built for linux-delayos while pacstrap runs; after that and before
   # the squashfs is written, the headers and the toolchain only they need are taken out again with
   # pacman -Rdd. The built modules (/usr/lib/modules/*/updates/dkms) and DKMS's own records (/var/lib/dkms)
@@ -964,7 +961,8 @@ CUSTOMIZE
   # A package of the list that something else in the image needs at run time stays (checked with
   # "Required By"; dkms itself may lose gcc/make). DELAYOS_STRIP_DEVTOOLS=0 keeps them in the net ISO too.
   # The Qt WebEngine removal at the top of the script always runs (Firefox does not use it).
-  strip_dev=1
+  strip_dev=0
+  [[ $VARIANT == net ]] && strip_dev=1
   [[ -n ${DELAYOS_STRIP_DEVTOOLS:-} ]] && { [[ $DELAYOS_STRIP_DEVTOOLS == 1 ]] && strip_dev=1 || strip_dev=0; }
   {
     cat > "$PROFILE/airootfs/root/delay-devtools-strip.sh" <<'STRIP'
@@ -1084,8 +1082,6 @@ if (( ${#MEDIUM_PKGS[@]} )); then
   # AUR packages that did not build (optional ones) cannot be installed: leave them out
   want=()
   for p in "${MEDIUM_PKGS[@]}"; do
-    # "net": in install.list, not on the medium (the installed system downloads it)
-    [[ -n ${MEDIUM_NET[$p]:-} ]] && continue
     if "${mpac[@]}" -Si "$p" >/dev/null 2>&1; then want+=("$p"); else warn "$p (packages-medium.x86_64) is in no repository: left out"; MEDIUM_LIST=$(grep -v "^$p\( \|$\)" <<<"$MEDIUM_LIST" || true)$'\n'; continue; fi
     # kernel headers (none on the medium today; once linux-lts-headers rode here) must be those of the
     # kernel in the image; the mirror may have moved on since mkarchiso ran. DKMS would otherwise
@@ -1112,7 +1108,6 @@ if (( ${#MEDIUM_PKGS[@]} )); then
       fi
     fi
   done
-  (( ${#want[@]} )) || die "no package of packages-medium.x86_64 is carried: the medium repository would be empty"
   "${mpac[@]}" -Sw "${NODEPS[@]}" "${want[@]}" >/dev/null || die "could not download the packages for the medium"
   # %l: where pacman takes the file from, a file:// URL once it is in the cache or in the local repo
   while read -r loc; do
