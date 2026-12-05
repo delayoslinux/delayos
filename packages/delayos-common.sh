@@ -13,7 +13,7 @@ _delayos_tool="$_delayos_root/tools/content-pkgs.sh"
 pkgver="${DELAYOS_PKGVER:-$(date -u +%Y.%m.%d)}"
 pkgrel="${DELAYOS_PKGREL:-1}"
 arch=('any')
-url='https://github.com/robiox-ui/delayos'
+url='https://github.com/delayoslinux/delayos'
 license=('GPL-3.0-or-later')
 options=('!strip' '!debug' 'emptydirs')
 

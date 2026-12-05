@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Signs the local pool and publishes it to the DelayOS pacman repositories (docs/ko/packaging.md).
 #
-# Hosting: GitHub Releases of robiox-ui/delayos, one release per repository:
+# Hosting: GitHub Releases of delayoslinux/delayos, one release per repository:
 #   [delayos] -> tag repo-delayos, [delayos-v3] -> repo-delayos-v3, [delayos-v4], [delayos-znver4]
 # Assets of a release: <pkg>.pkg.tar.zst, <pkg>.pkg.tar.zst.sig, <repo>.db(.sig), <repo>.files(.sig).
-# pacman reads them with  Server = https://github.com/robiox-ui/delayos/releases/download/repo-$repo
+# pacman reads them with  Server = https://github.com/delayoslinux/delayos/releases/download/repo-$repo
 #
 #   DELAYOS_REPO_KEY=/root/delayos-keys/repo/delayos-repo-signing.asc \
-#   GITHUB_TOKEN=<token with "contents: write" on robiox-ui/delayos> \
+#   GITHUB_TOKEN=<token with "contents: write" on delayoslinux/delayos> \
 #   tools/repo-publish.sh [--level L[,L]|all] [--sign-only] [--dry-run] [--keep-old]
 #
 #   GITHUB_TOKEN=... tools/repo-publish.sh --upload-only   upload a pool that --sign-only signed earlier

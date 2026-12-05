@@ -28,7 +28,7 @@
     <nav class="links" aria-label="주 메뉴">
       <a href="/ko/#gaming">게임</a>
       <a href="/ko/#desktop">데스크톱</a>
-      <a class="gh" href="https://github.com/robiox-ui/delayos"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+      <a class="gh" href="https://github.com/delayoslinux/delayos"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
       <a class="lang" href="/install/" lang="en" hreflang="en" data-setlang="en">English</a>
       <a class="btn primary" href="/ko/#download">다운로드</a>
     </nav>
@@ -165,7 +165,7 @@
       <li>USB(<code>ARCHISO_EFI</code>)를 고르고, <code>delayos-general-ca.cer</code> 파일을 고릅니다.</li>
       <li><b>Continue</b> › <b>Yes</b> › <b>Reboot</b>.</li>
     </ol>
-    <p>PC가 다시 시작되고 DelayOS가 켜집니다. PC마다 한 번만 하면 되고, 설치한 DelayOS도 Secure Boot를 켠 채로 시작합니다. 그림이 있는 전체 안내: <a href="https://github.com/robiox-ui/delayos/blob/main/docs/ko/secure-boot.md">Secure Boot 안내</a>.</p>
+    <p>PC가 다시 시작되고 DelayOS가 켜집니다. PC마다 한 번만 하면 되고, 설치한 DelayOS도 Secure Boot를 켠 채로 시작합니다. 그림이 있는 전체 안내: <a href="https://github.com/delayoslinux/delayos/blob/main/docs/ko/secure-boot.md">Secure Boot 안내</a>.</p>
     <div class="note">
       <p><b>파란 화면 없이 PC 자체 오류("Secure Boot Violation", "Invalid signature")만 나오나요?</b> 일부 노트북은 기본으로 타사 소프트웨어를 믿지 않습니다. 펌웨어(BIOS) 설정에서 <b>Allow Microsoft 3rd Party UEFI CA</b>(제조사마다 이름이 다름)를 켜세요. Secure Boot는 켜 둔 채로 두면 됩니다.</p>
       <p><b>또는 펌웨어 설정에서 Secure Boot를 끄면</b> 파란 화면 없이 USB가 시작됩니다. 이렇게 설치한 DelayOS는 DelayOS에서 명령 하나(<code>sudo delay-winsetup sb-setup</code>)를 실행하기 전까지 Secure Boot로 시작하지 않습니다. 실행한 뒤에는 Secure Boot를 다시 켜도 됩니다. Windows에서 BitLocker를 쓰고 있다면 Secure Boot를 바꾸기 전에 복구 키를 준비해 두세요.</p>
@@ -193,7 +193,7 @@
       </details>
       <details>
         <summary>Windows만 쓰던 상태로 돌아가려면?</summary>
-        <p>가장 간단한 방법: Microsoft의 <b>미디어 생성 도구</b>로 Windows를 다시 설치합니다(디스크가 지워지니 먼저 백업). Windows를 그대로 두려면: Windows의 <b>디스크 관리</b>에서 DelayOS 파티션을 삭제하고, C:를 빈 공간으로 확장하고, DelayOS 부팅 항목을 지웁니다. 자세한 순서는 <a href="https://github.com/robiox-ui/delayos/blob/main/docs/ko/windows-setup.md#제거-delayos를-지우고-공간을-windows로-돌려주기">제거 안내</a>에 있습니다. 파티션 삭제는 되돌릴 수 없으니 하나씩 확인하고 지우세요.</p>
+        <p>가장 간단한 방법: Microsoft의 <b>미디어 생성 도구</b>로 Windows를 다시 설치합니다(디스크가 지워지니 먼저 백업). Windows를 그대로 두려면: Windows의 <b>디스크 관리</b>에서 DelayOS 파티션을 삭제하고, C:를 빈 공간으로 확장하고, DelayOS 부팅 항목을 지웁니다. 자세한 순서는 <a href="https://github.com/delayoslinux/delayos/blob/main/docs/ko/windows-setup.md#제거-delayos를-지우고-공간을-windows로-돌려주기">제거 안내</a>에 있습니다. 파티션 삭제는 되돌릴 수 없으니 하나씩 확인하고 지우세요.</p>
       </details>
       <details>
         <summary>Windows 게임과 앱이 되나요?</summary>
@@ -209,7 +209,7 @@
       </details>
     </div>
 
-    <p class="muted small">그래도 안 되면 PC 모델명과 화면 사진을 붙여 <a href="https://github.com/robiox-ui/delayos/issues">GitHub Issues</a>에 물어보세요.</p>
+    <p class="muted small">그래도 안 되면 PC 모델명과 화면 사진을 붙여 <a href="https://github.com/delayoslinux/delayos/issues">GitHub Issues</a>에 물어보세요.</p>
   </div>
 </section>
 

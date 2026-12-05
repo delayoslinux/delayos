@@ -175,8 +175,8 @@ DelayOS 파티션을 그 끝까지 늘린 뒤 `btrfs filesystem resize max /`, �
 그래서 주소는 설정 값입니다. 기본값은 GitHub "최신 릴리스"의 다음 두 파일입니다.
 
 ```
-https://github.com/robiox-ui/delayos/releases/latest/download/delayos-x86_64.iso
-https://github.com/robiox-ui/delayos/releases/latest/download/delayos-x86_64.iso.sha256
+https://github.com/delayoslinux/delayos/releases/latest/download/delayos-x86_64.iso
+https://github.com/delayoslinux/delayos/releases/latest/download/delayos-x86_64.iso.sha256
 ```
 
 릴리스를 만들 때 `build.sh`가 만든 `delayos-YYYY.MM.DD-x86_64.iso`와 `.sha256`을 위 이름으로 올리면 됩니다

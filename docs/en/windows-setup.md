@@ -175,8 +175,8 @@ There is **no public ISO download URL yet** (only the `[delayos]` package reposi
 So the URL is a configuration value. The default is the following two files of the GitHub "latest release".
 
 ```
-https://github.com/robiox-ui/delayos/releases/latest/download/delayos-x86_64.iso
-https://github.com/robiox-ui/delayos/releases/latest/download/delayos-x86_64.iso.sha256
+https://github.com/delayoslinux/delayos/releases/latest/download/delayos-x86_64.iso
+https://github.com/delayoslinux/delayos/releases/latest/download/delayos-x86_64.iso.sha256
 ```
 
 When making a release, just upload the `delayos-YYYY.MM.DD-x86_64.iso` and `.sha256` produced by `build.sh` under the names above

@@ -30,7 +30,7 @@ Include = /etc/pacman.d/delayos-mirrorlist
 `/etc/pacman.d/delayos-mirrorlist`(패키지 `delayos-mirrorlist`)는 한 줄입니다.
 
 ```
-Server = https://github.com/robiox-ui/delayos/releases/download/repo-$repo
+Server = https://github.com/delayoslinux/delayos/releases/download/repo-$repo
 ```
 
 ### 호스팅: GitHub Releases
@@ -240,7 +240,7 @@ sudo tools/repo-update.sh --check                     # 무엇이 오래됐는�
 sudo DELAYOS_REPO_KEY=... GITHUB_TOKEN=... tools/repo-update.sh --publish
 ```
 
-토큰은 `robiox-ui/delayos`에 대한 Contents 읽기/쓰기 권한의 fine-grained 토큰이면 됩니다. 게시 순서는 패키지와 서명, 그다음 DB, 마지막으로 DB가 더 이상 가리키지 않는 파일 삭제입니다. 클라이언트가 없는 파일을 가리키는 DB를 받는 일이 없습니다.
+토큰은 `delayoslinux/delayos`에 대한 Contents 읽기/쓰기 권한의 fine-grained 토큰이면 됩니다. 게시 순서는 패키지와 서명, 그다음 DB, 마지막으로 DB가 더 이상 가리키지 않는 파일 삭제입니다. 클라이언트가 없는 파일을 가리키는 DB를 받는 일이 없습니다.
 
 ### 예상 빌드 시간 (빌드 VM: 8 vCPU, RAM 10GB)
 

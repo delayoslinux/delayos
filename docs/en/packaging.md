@@ -30,7 +30,7 @@ Include = /etc/pacman.d/delayos-mirrorlist
 `/etc/pacman.d/delayos-mirrorlist` (package `delayos-mirrorlist`) is a single line.
 
 ```
-Server = https://github.com/robiox-ui/delayos/releases/download/repo-$repo
+Server = https://github.com/delayoslinux/delayos/releases/download/repo-$repo
 ```
 
 ### Hosting: GitHub Releases
@@ -240,7 +240,7 @@ sudo tools/repo-update.sh --check                     # only what is out of date
 sudo DELAYOS_REPO_KEY=... GITHUB_TOKEN=... tools/repo-update.sh --publish
 ```
 
-The token only needs to be a fine-grained token with Contents read/write permission on `robiox-ui/delayos`. The publishing order is packages and signatures, then the DB, and finally deleting files the DB no longer points to. A client never receives a DB that points to a missing file.
+The token only needs to be a fine-grained token with Contents read/write permission on `delayoslinux/delayos`. The publishing order is packages and signatures, then the DB, and finally deleting files the DB no longer points to. A client never receives a DB that points to a missing file.
 
 ### Estimated build times (build VM: 8 vCPUs, 10 GB RAM)
 

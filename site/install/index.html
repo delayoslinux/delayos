@@ -28,7 +28,7 @@
     <nav class="links" aria-label="Main">
       <a href="/#gaming">Gaming</a>
       <a href="/#desktop">Desktop</a>
-      <a class="gh" href="https://github.com/robiox-ui/delayos"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+      <a class="gh" href="https://github.com/delayoslinux/delayos"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
       <a class="lang" href="/ko/install/" lang="ko" hreflang="ko" data-setlang="ko">한국어</a>
       <a class="btn primary" href="/#download">Download</a>
     </nav>
@@ -165,7 +165,7 @@
       <li>Choose the USB stick (<code>ARCHISO_EFI</code>), then the file <code>delayos-general-ca.cer</code>.</li>
       <li><b>Continue</b> › <b>Yes</b> › <b>Reboot</b>.</li>
     </ol>
-    <p>The PC restarts and DelayOS starts. This happens once per PC; the installed DelayOS also starts with Secure Boot on. Full guide with pictures: <a href="https://github.com/robiox-ui/delayos/blob/main/docs/en/secure-boot.md">Secure Boot guide</a>.</p>
+    <p>The PC restarts and DelayOS starts. This happens once per PC; the installed DelayOS also starts with Secure Boot on. Full guide with pictures: <a href="https://github.com/delayoslinux/delayos/blob/main/docs/en/secure-boot.md">Secure Boot guide</a>.</p>
     <div class="note">
       <p><b>The PC shows its own error ("Secure Boot Violation", "Invalid signature") and no blue screen?</b> Some laptops do not trust third-party software by default. Open the firmware (BIOS) settings and turn on <b>Allow Microsoft 3rd Party UEFI CA</b> (the name varies by brand). Secure Boot itself can stay on.</p>
       <p><b>Or turn Secure Boot off</b> in the firmware settings: then the USB stick starts without the blue screen. DelayOS installed this way does not start with Secure Boot until you run one command in DelayOS (<code>sudo delay-winsetup sb-setup</code>); after that you can turn Secure Boot back on. If Windows uses BitLocker, have your recovery key ready before changing Secure Boot.</p>
@@ -193,7 +193,7 @@
       </details>
       <details>
         <summary>How do I go back to Windows only?</summary>
-        <p>Simplest: reinstall Windows with Microsoft's <b>Media Creation Tool</b> (this erases the disk, so back up first). To keep Windows as it is: in Windows, open <b>Disk Management</b>, delete the DelayOS partitions, extend C: into the free space, and remove the DelayOS boot entry. The exact steps are in the <a href="https://github.com/robiox-ui/delayos/blob/main/docs/en/windows-setup.md#removal-deleting-delayos-and-giving-the-space-back-to-windows">removal guide</a>. Deleting partitions cannot be undone, so check each one before you delete it.</p>
+        <p>Simplest: reinstall Windows with Microsoft's <b>Media Creation Tool</b> (this erases the disk, so back up first). To keep Windows as it is: in Windows, open <b>Disk Management</b>, delete the DelayOS partitions, extend C: into the free space, and remove the DelayOS boot entry. The exact steps are in the <a href="https://github.com/delayoslinux/delayos/blob/main/docs/en/windows-setup.md#removal-deleting-delayos-and-giving-the-space-back-to-windows">removal guide</a>. Deleting partitions cannot be undone, so check each one before you delete it.</p>
       </details>
       <details>
         <summary>Do my Windows games and apps work?</summary>
@@ -209,7 +209,7 @@
       </details>
     </div>
 
-    <p class="muted small">Still stuck? Ask on <a href="https://github.com/robiox-ui/delayos/issues">GitHub Issues</a> with your PC model and a photo of the screen.</p>
+    <p class="muted small">Still stuck? Ask on <a href="https://github.com/delayoslinux/delayos/issues">GitHub Issues</a> with your PC model and a photo of the screen.</p>
   </div>
 </section>
 

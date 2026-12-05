@@ -18,7 +18,7 @@
 # pacman, makepkg and gpg answer in the language of the machine; this script reads their output
 export LC_ALL=C LANG=C
 
-GH_OWNER="${DELAYOS_GH_OWNER:-robiox-ui}"
+GH_OWNER="${DELAYOS_GH_OWNER:-delayoslinux}"
 GH_REPO="${DELAYOS_GH_REPO:-delayos}"
 LEVELS=(generic v3 v4 znver4 znver5)
 STATE="${DELAYOS_REPO_STATE:-/var/lib/delayos-repo}"

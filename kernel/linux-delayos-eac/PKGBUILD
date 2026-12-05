@@ -160,7 +160,7 @@
 : "${_eac_sbsign_cert:=${DELAYOS_SB_CERT:-}}"
 
 # Informational URL in the SBAT entry of the kernel image
-: "${_delayos_url:=${DELAYOS_URL:-https://github.com/robiox-ui/delayos}}"
+: "${_delayos_url:=${DELAYOS_URL:-https://github.com/delayoslinux/delayos}}"
 
 
 # Build a debug package with non-stripped vmlinux

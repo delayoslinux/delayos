@@ -13,9 +13,9 @@ public sealed class SetupConfig
 {
     // GitHub "latest release" asset links of the DelayOS repository (the same place the [delayos]
     // package repository is published, docs/packaging.md). The release must carry these two files.
-    public string IsoUrl { get; set; } = "https://github.com/robiox-ui/delayos/releases/latest/download/delayos-x86_64.iso";
-    public string Sha256Url { get; set; } = "https://github.com/robiox-ui/delayos/releases/latest/download/delayos-x86_64.iso.sha256";
-    public string ReleasePage { get; set; } = "https://github.com/robiox-ui/delayos/releases";
+    public string IsoUrl { get; set; } = "https://github.com/delayoslinux/delayos/releases/latest/download/delayos-x86_64.iso";
+    public string Sha256Url { get; set; } = "https://github.com/delayoslinux/delayos/releases/latest/download/delayos-x86_64.iso.sha256";
+    public string ReleasePage { get; set; } = "https://github.com/delayoslinux/delayos/releases";
     /// <summary>Allow an ISO without a published checksum (local file only, after an explicit confirmation).</summary>
     public bool AllowUnverifiedLocalIso { get; set; } = true;
 

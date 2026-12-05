@@ -283,7 +283,7 @@ do_repo_setup() {
 
 delay_server() { # $1 = repository name -> its URL
   local s; s=$(sed -n 's/^[[:space:]]*Server[[:space:]]*=[[:space:]]*//p' "$DELAY_MIRRORLIST" 2>/dev/null | head -n1)
-  [[ -n $s ]] || s='https://github.com/robiox-ui/delayos/releases/download/repo-$repo'
+  [[ -n $s ]] || s='https://github.com/delayoslinux/delayos/releases/download/repo-$repo'
   s=${s//\$repo/$1}; echo "${s//\$arch/x86_64}"
 }
 
