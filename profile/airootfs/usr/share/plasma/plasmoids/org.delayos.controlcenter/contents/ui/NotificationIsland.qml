@@ -9,6 +9,9 @@ import DelayShell
 // §6.2 notification banner ("island"): 437x80, top-centre at y=6 over the top bar,
 // indigo-tinted glass, radius 18; app · 지금 / summary / body; "+N" stack badge.
 // Expands from 0.6 width (island motion), auto-dismisses after 5 s, hover pauses, click opens.
+// A notification with actions (업데이트 / 나중에 of delay-update-notify, an app's reply buttons) shows them as
+// buttons at the bottom right and stays 30 s: put away after 5 s, its sender got "expired" before anyone could
+// choose (the Control Center list cannot run an action of a notification that was closed).
 PopupWindow {
     id: island
     panelWidth: 437
@@ -33,6 +36,7 @@ PopupWindow {
     // failing, an alarm): those still show, as with Windows' "priority only". They are rare and are sent to be seen.
     property bool dnd: false
     readonly property int timeoutMs: 5000
+    readonly property int actionTimeoutMs: 30000
 
     posX: Math.round(screenRect.x + (screenRect.width - panelWidth) / 2)
     posY: Math.round(screenRect.y + 6)
@@ -76,6 +80,10 @@ PopupWindow {
     property string summary
     property string bodyText
     property var iconSource: ""
+    // the notification's actions besides the default one (names and their labels), at most two shown
+    property var actNames: []
+    property var actLabels: []
+    readonly property bool hasActions: actNames.length > 0
     // set by sync() from rowCount(): a binding on the model's `count` lagged behind its rows (with two
     // notifications pending it still gave 0 and the "+1" badge never showed)
     property int extra: 0
@@ -121,6 +129,14 @@ PopupWindow {
         bodyText = String(popups.data(idx, NotificationManager.Notifications.BodyRole) || "").replace(/<[^>]*>/g, "").replace(/\n/g, " ")
         iconSource = popups.data(idx, NotificationManager.Notifications.IconNameRole)
                      || popups.data(idx, NotificationManager.Notifications.ApplicationIconNameRole) || ""
+        const an = popups.data(idx, NotificationManager.Notifications.ActionNamesRole) || []
+        const al = popups.data(idx, NotificationManager.Notifications.ActionLabelsRole) || []
+        const names = [], labels = []
+        for (let i = 0; i < an.length && names.length < 2; i++) {
+            if (an[i] === "default" || !al[i]) continue
+            names.push(an[i]); labels.push(al[i])
+        }
+        actNames = names; actLabels = labels
         if (id !== currentId || !visible || _closing) {
             const swap = visible && !_closing && currentId !== 0
             const newer = id > currentId           // (notification ids only grow)
@@ -174,7 +190,7 @@ PopupWindow {
 
     Timer {
         id: hideTimer
-        interval: island.timeoutMs
+        interval: island.hasActions ? island.actionTimeoutMs : island.timeoutMs
         onTriggered: {
             const r = island.rowOf(island.currentId)
             if (r >= 0)
@@ -190,7 +206,13 @@ PopupWindow {
             onHoveredChanged: hovered ? hideTimer.stop() : hideTimer.restart()
         }
         TapHandler {
-            onTapped: {
+            onTapped: (eventPoint) => {
+                // a press on one of the action buttons is theirs (their own TapHandler runs that action)
+                if (island.hasActions) {
+                    const q = actRow.mapFromItem(parent, eventPoint.position.x, eventPoint.position.y)
+                    if (actRow.contains(q))
+                        return
+                }
                 const r = island.rowOf(island.currentId)
                 if (r < 0)
                     return
@@ -233,7 +255,7 @@ PopupWindow {
             transform: swapShift
             anchors.left: tile.right
             anchors.leftMargin: 12
-            anchors.right: badge.left
+            anchors.right: island.hasActions ? actRow.left : badge.left
             anchors.rightMargin: 8
             anchors.verticalCenter: parent.verticalCenter
             spacing: 1
@@ -264,6 +286,48 @@ PopupWindow {
                 font.pixelSize: 12
                 color: Theme.text2
                 textFormat: Text.PlainText
+            }
+        }
+        // the actions as buttons (bottom right; the "+N" badge keeps the top right)
+        Row {
+            id: actRow
+            visible: island.hasActions
+            anchors.right: parent.right
+            anchors.rightMargin: 14
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 12
+            spacing: 6
+            Repeater {
+                model: island.actNames.length
+                Rectangle {
+                    id: actBtn
+                    required property int index
+                    readonly property bool primary: index === 0
+                    width: Math.max(56, actText.implicitWidth + 20)
+                    height: 26
+                    radius: 13
+                    color: primary ? Theme.accent : (actHover.hovered ? Qt.rgba(1, 1, 1, Theme.dark ? 0.18 : 0.6) : Qt.rgba(1, 1, 1, Theme.dark ? 0.10 : 0.4))
+                    opacity: actHover.hovered && primary ? 0.88 : 1
+                    Text {
+                        id: actText
+                        anchors.centerIn: parent
+                        text: island.actLabels[actBtn.index] || ""
+                        font.family: Theme.font
+                        font.pixelSize: 12
+                        font.weight: Font.DemiBold
+                        color: actBtn.primary ? "#FFFFFF" : Theme.text1
+                    }
+                    HoverHandler { id: actHover }
+                    TapHandler {
+                        // (the banner's TapHandler leaves a press inside actRow alone)
+                        onTapped: {
+                            const r = island.rowOf(island.currentId)
+                            if (r < 0)
+                                return
+                            island.src.invokeAction(island.src.index(r, 0), island.actNames[actBtn.index], NotificationManager.Notifications.Close)
+                        }
+                    }
+                }
             }
         }
         Rectangle {

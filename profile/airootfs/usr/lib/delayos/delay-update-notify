@@ -32,7 +32,7 @@ if (( n == 0 )); then
   kwriteconfig6 --file delayosrc --group Updates --key LastResult "$(printf "$LT" "$stamp")" 2>/dev/null
   rm -f "$STATE"; exit 0
 fi
-lt "업데이트 %s개 사용 가능" "%s updates available"
+lt "업데이트 %s개 사용 가능" "Updates available: %s"
 kwriteconfig6 --file delayosrc --group Updates --key LastResult "$(printf "$LT" "$n")" 2>/dev/null
 
 # the same list was told less than 3 days ago: quiet
@@ -41,7 +41,6 @@ if [[ -r $STATE ]]; then
   read -r old when < "$STATE"
   [[ $old == "$sum" ]] && (( $(date +%s) - ${when:-0} < 3 * 86400 )) && exit 0
 fi
-printf '%s %s\n' "$sum" "$(date +%s)" > "$STATE"
 
 # a new kernel is worth naming (it needs a restart after installing)
 kernel=""
@@ -52,19 +51,26 @@ done
 
 lt "업데이트를 사용할 수 있습니다" "Updates are available"; title=$LT
 if [[ -n $kernel ]]; then
-  lt "업데이트 %s개가 있습니다 (새 커널 %s 포함). 지금 업데이트할까요?" "%s updates are available (with the new kernel %s). Update now?"
+  lt "업데이트 %s개가 있습니다 (새 커널 %s 포함). 지금 업데이트할까요?" "Updates are ready (%s, with the new kernel %s). Update now?"
   body=$(printf "$LT" "$n" "$kernel")
 else
-  lt "업데이트 %s개가 있습니다. 지금 업데이트할까요?" "%s updates are available. Update now?"
+  lt "업데이트 %s개가 있습니다. 지금 업데이트할까요?" "Updates are ready (%s). Update now?"
   body=$(printf "$LT" "$n")
 fi
 lt "업데이트" "Update"; open=$LT
 lt "나중에" "Later"; later=$LT
 
 # the user chooses: 업데이트 (or a click on the notification) opens the updates in Settings, 나중에 closes it
-# (asked again in 3 days, or at the next run when new updates came); waits up to 6 hours
+# (asked again in 3 days, or at the next run when new updates came). No answer (the banner went away
+# unanswered, the notification was closed, 6 hours passed): nothing is remembered, the next run asks again.
 act=$(timeout 6h notify-send -a "DelayOS" -i system-software-update -A "default=$open" -A "open=$open" -A "later=$later" "$title" "$body" 2>/dev/null)
+case $act in
+  default|open|later) printf '%s %s\n' "$sum" "$(date +%s)" > "$STATE" ;;
+esac
 if [[ $act == default || $act == open ]]; then
-  setsid -f delay-settings update >/dev/null 2>&1 < /dev/null
+  # in its own unit, like an app started from the dock: a child of this service would be killed with the
+  # service's cgroup when this script ends (and would inherit background.slice's low priority)
+  systemd-run --user --collect -q -p ExitType=cgroup -u "app-org.delayos.Settings-$RANDOM" delay-settings update \
+    >/dev/null 2>&1 || setsid -f delay-settings update >/dev/null 2>&1 < /dev/null
 fi
 exit 0
