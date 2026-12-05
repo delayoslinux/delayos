@@ -60,6 +60,7 @@ CATEGORIES = [  # id (the catalogue's "category"), label, appstream categories
     ("popular", tr("인기"), None), ("Browsers", tr("브라우저"), ["WebBrowser"]), ("Chat", tr("채팅"), ["Chat", "InstantMessaging"]),
     ("Media", tr("음악과 동영상"), ["AudioVideo", "Audio", "Video"]), ("Office", tr("오피스"), ["Office"]),
     ("Creative", tr("사진과 디자인"), ["Graphics", "Photography"]), ("Development", tr("개발"), ["Development", "IDE"]),
+    ("Hardware", tr("하드웨어"), ["HardwareSettings", "Monitor"]),
     ("Utilities", tr("도구"), ["Utility", "System"]), ("Gaming", tr("게임 도구"), ["Game"]), ("Education", tr("교육"), ["Education", "Science"]),
 ]
 OLD_CATS = {"Game": "Gaming", "Graphics": "Creative", "AudioVideo": "Media", "Network": "Browsers", "Utility": "Utilities"}

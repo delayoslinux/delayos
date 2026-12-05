@@ -46,6 +46,9 @@ cryptsetup
 lvm2
 mdadm
 smartmontools
+# Delay Hub 기기: mouse DPI / report rate (ratbagd) and headset sidetone, lights, EQ
+libratbag
+headsetcontrol
 udisks2
 snapper
 # snapshots before every pacman transaction + GRUB submenu "이전 상태로 부팅" (docs/ko/recovery.md)

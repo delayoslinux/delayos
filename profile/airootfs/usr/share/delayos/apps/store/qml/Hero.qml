@@ -33,7 +33,7 @@ Rectangle {
     color: slide.c0
 
     // not while the window is hidden ("창 닫기" during an install) or minimised: nobody sees the slides then
-    Timer { id: auto; interval: 8000; repeat: true; running: hero.visible && win.visible && win.visibility !== Window.Minimized && Theme.motion > 0 && !hov.hovered; onTriggered: hero.step(1) }
+    Timer { id: auto; interval: 8000; repeat: true; running: hero.visible && win.visible && hero.Window.visibility !== Window.Minimized && hero.Window.visibility !== Window.Hidden && Theme.motion > 0 && !hov.hovered; onTriggered: hero.step(1) }
     HoverHandler { id: hov }
 
     Repeater {

@@ -1,0 +1,28 @@
+#!/usr/bin/python3 -IS
+# Delay Hub (org.delayos.Hub): 홈 (this PC), 앱 (the Delay Store, embedded) and 기기 (mice, keyboards, headsets).
+# Usage: delay-hub [--home | --devices | --apps [store arguments]]
+import sys
+sys.path[:0] = ["/usr/share/delayos/apps/syskit", "/usr/share/delayos/apps/hub", "/usr/share/delayos/apps/store",
+                "/usr/share/delayos/apps/macapps", "/usr/share/delayos/apps/taskmanager"]
+sys.path.append("/usr/share/delayos/apps/common")
+# Before PySide6 is imported: an open instance takes the arguments, or the pre-started interpreter forks.
+import instance
+import prefork
+if instance.forward_syskit("org.delayos.Hub", sys.argv[1:]) or prefork.handoff("/usr/bin/delay-hub"):
+    sys.exit(0)
+if "site" not in sys.modules:
+    import site
+    site.main()
+from syskit import run_app, single_instance
+if single_instance("org.delayos.Hub", sys.argv[1:]):
+    sys.exit(0)
+
+
+def ctx():
+    # the Store's installer is made only when the 앱 page asks for it (it starts no work by itself)
+    from installer import Installer
+    return {"installer": Installer()}
+
+
+sys.exit(run_app("org.delayos.Hub", "Delay Hub", "/usr/share/delayos/apps/hub/qml/main.qml",
+                 icon="delayos-hub", extra_ctx=ctx))

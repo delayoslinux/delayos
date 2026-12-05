@@ -21,7 +21,7 @@ Item {
     property var _pend: undefined
     readonly property real shown: _pend !== undefined ? _pend : value
     function sync() { _pend = undefined }
-    onValueChanged: if (!ma.pressed) _pend = undefined
+    onValueChanged: if (!ma.pressed && _pend !== undefined) _pend = undefined     // (no write when nothing is pending: a write while `shown` reads `value` is a binding loop)
     Timer { id: pendT; interval: 2500; onTriggered: if (!ma.pressed) root._pend = undefined }
     function put(v) { root._pend = v; pendT.restart() }
     readonly property real pos: to > from ? Math.max(0, Math.min(1, (shown - from) / (to - from))) : 0

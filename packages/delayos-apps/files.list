@@ -13,6 +13,7 @@ usr/bin/delay-notepad
 usr/bin/delay-settings
 usr/bin/delay-snip
 usr/bin/delay-store
+usr/bin/delay-hub
 usr/bin/delay-taskmanager
 usr/bin/delay-terminal
 usr/lib/delayos/delay-wincmd
