@@ -1742,8 +1742,8 @@
  "언어 및 지역": "Language & region",
  "언어를 바꾸지 못했습니다": "Couldn't change the language",
  "업데이트": "Update",
- "업데이트 %1개 사용 가능": "%1 updates available",
- "업데이트 %1개를 사용할 수 있습니다": "%1 updates are available",
+ "업데이트 %1개 사용 가능": "Updates available: %1",
+ "업데이트 %1개를 사용할 수 있습니다": "Updates available: %1",
  "업데이트 내려받기가 느릴 때 · ": "When update downloads are slow · ",
  "업데이트 목록": "Update list",
  "업데이트 및 드라이버": "Updates & drivers",
@@ -2538,9 +2538,9 @@
  "업데이트가 나오면 알림으로 알려 줍니다. 설치는 직접 할 때만 합니다.": "Tells you when updates are available. Nothing is installed unless you do it.",
  "꺼져 있습니다. 업데이트는 이 화면에서 직접 확인하세요.": "Off. Check for updates on this page yourself.",
  "최신 상태 · %s": "Up to date · %s",
- "업데이트 %s개 사용 가능": "%s updates available",
+ "업데이트 %s개 사용 가능": "Updates available: %s",
  "업데이트를 사용할 수 있습니다": "Updates are available",
- "업데이트 %s개가 있습니다 (새 커널 %s 포함). 지금 업데이트할까요?": "%s updates are available (with the new kernel %s). Update now?",
- "업데이트 %s개가 있습니다. 지금 업데이트할까요?": "%s updates are available. Update now?",
+ "업데이트 %s개가 있습니다 (새 커널 %s 포함). 지금 업데이트할까요?": "Updates are ready (%s, with the new kernel %s). Update now?",
+ "업데이트 %s개가 있습니다. 지금 업데이트할까요?": "Updates are ready (%s). Update now?",
  "나중에": "Later"
 }

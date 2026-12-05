@@ -11,7 +11,8 @@
 #   - the result is written for Settings › 시스템 ([Updates] LastResult), as a check there does
 set -u
 . /usr/lib/delayos/delay-lang.sh 2>/dev/null || { lt() { LT=$2; }; }
-export LC_ALL=C
+# C.UTF-8: plain parsing, and kwriteconfig6 (Qt) does not warn about a non-UTF-8 locale
+export LC_ALL=C.UTF-8
 
 [[ $(kreadconfig6 --file delayosrc --group Updates --key Notify --default true 2>/dev/null) == false ]] && exit 0
 [[ -s ${XDG_RUNTIME_DIR:-/run/user/$UID}/delay-gaming ]] && exit 0
