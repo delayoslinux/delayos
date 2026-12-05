@@ -67,7 +67,7 @@ Rectangle {
         spacing: 6
         SText { text: qsTr("딜레이스토어"); color: Qt.lighter(Theme.accent, 1.35); font.pixelSize: 12; font.weight: Font.DemiBold }
         SText { width: parent.width; text: qsTr("필요한 모든 일을 위한 앱"); color: "white"; font.pixelSize: 28; font.weight: Font.DemiBold }
-        SText { width: parent.width; text: qsTr("Flathub, DelayOS 저장소, 제작사가 제공하는 앱을 한곳에서 설치하고 업데이트하세요."); color: "#B9BFD2"; font.pixelSize: 13 }
+        SText { width: parent.width; text: qsTr("Flathub, DelayOS 저장소, 제작사가 제공하는 앱을 한곳에서 설치하고 업데이트하세요."); color: "#B9BFD2"; font.pixelSize: 13; wrapMode: Text.Wrap; elide: Text.ElideNone; maximumLineCount: 2 }
         Item { width: 1; height: 10 }
         Grid {
             columns: 2; columnSpacing: 36; rowSpacing: 12
