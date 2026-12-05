@@ -1,0 +1,54 @@
+#!/bin/bash
+# delay-winmenu sync [PREFIX]: Start menu entries for the Windows programs installed into the Delay Engine's
+# Proton prefix (default ~/.local/share/delay/windows).
+# Proton turns Wine's own menu builder off (winemenubuilder.exe=d), so a program installed with Proton (Full:
+# 7-Zip, Notepad++ ...) left its shortcuts inside the prefix only and never showed up in Start. Plain Wine (Lite,
+# the windows-wine prefix) writes its own entries and is not touched here.
+# Each "Start Menu/Programs" shortcut (.lnk) of the prefix becomes ~/.local/share/applications/delayos-win-<id>.desktop
+# with Exec=delay-open <the .lnk> (the same runtime as a double-click). An entry whose shortcut is gone (the
+# program was uninstalled) is removed. Run by delay-open when a Windows program it started has ended.
+set -u
+[[ ${1:-} == sync ]] || { echo "usage: delay-winmenu sync [PREFIX]" >&2; exit 2; }
+pfx=${2:-$HOME/.local/share/delay/windows}
+apps=${XDG_DATA_HOME:-$HOME/.local/share}/applications
+mkdir -p "$apps" || exit 1
+declare -A keep=()
+# desktop entry value escaping (Desktop Entry Specification: \s \n \t \r \\) and, inside Exec's quotes, " ` $ \
+esc_val() { local s=${1//\\/\\\\}; s=${s//$'\n'/ }; printf '%s' "$s"; }
+esc_exec() { local s=${1//\\/\\\\\\\\}; s=${s//\"/\\\\\"}; s=${s//\`/\\\\\`}; s=${s//\$/\\\\\$}; printf '%s' "$s"; }
+if [[ -d $pfx/drive_c ]]; then
+  while IFS= read -r -d '' lnk; do
+    name=${lnk##*/}; name=${name%.[lL][nN][kK]}
+    [[ -n $name ]] || continue
+    # the program itself, not the extra shortcuts installers add next to it (search showed "7-Zip Help"
+    # above "7-Zip File Manager"); uninstalling goes through the program's own uninstaller
+    [[ ${name,,} =~ (^|[^a-z])(help|readme|read\ me|uninstall|website|web\ site|manual|license|changelog)([^a-z]|$) \
+       || $name == *도움말* || $name == *제거* ]] && continue
+    id=$(printf '%s' "$lnk" | md5sum | cut -c1-16)
+    file="$apps/delayos-win-$id.desktop"
+    keep[$file]=1
+    [[ -s $file ]] && continue
+    {
+      echo "[Desktop Entry]"
+      echo "Type=Application"
+      echo "Name=$(esc_val "$name")"
+      echo "Comment=Windows app"
+      echo "Comment[ko]=Windows 앱"
+      echo "Exec=delay-open \"$(esc_exec "$lnk")\""
+      echo "Icon=application-x-ms-dos-executable"
+      echo "Categories=X-DelayOS-WindowsApp;"
+      echo "StartupNotify=true"
+      echo "X-DelayOS-WinLnk=$(esc_val "$lnk")"
+    } > "$file.tmp" && mv -f "$file.tmp" "$file"
+  done < <(find "$pfx/drive_c/ProgramData/Microsoft/Windows/Start Menu/Programs" \
+                "$pfx"/drive_c/users/*/AppData/Roaming/Microsoft/Windows/"Start Menu"/Programs \
+                -type f -iname '*.lnk' -print0 2>/dev/null)
+fi
+# shortcuts that are gone: the program was uninstalled (or the prefix was reset)
+for file in "$apps"/delayos-win-*.desktop; do
+  [[ -f $file && -z ${keep[$file]:-} ]] || continue
+  lnk=$(sed -n 's/^X-DelayOS-WinLnk=//p' "$file" | head -n1)
+  [[ -n $lnk && $lnk != "$pfx/"* ]] && continue   # an entry of another prefix
+  rm -f "$file"
+done
+exit 0

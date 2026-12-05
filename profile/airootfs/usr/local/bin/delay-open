@@ -54,6 +54,10 @@ case "${f,,}" in
     }
     pfx_repair "$prefix"; pfx_room "$prefix"
     mkdir -p "$prefix"
+    # Start menu entries for what was installed into the Proton prefix (Proton has Wine's menu builder off):
+    # when the program ends, also after a Wine retry; plain Wine (exec below) writes its own entries
+    winmenu_pfx=$prefix
+    trap '/usr/lib/delayos/delay-winmenu sync "$winmenu_pfx" >/dev/null 2>&1' EXIT
     ui || nt "$DE" wine "$name 여는 중..." "Opening $name..." "처음 한 번은 시간이 걸릴 수 있습니다." "The first start can take a while."
     export WINEPREFIX="$prefix" WINEDEBUG=-all WINEFSYNC=1 DXVK_LOG_LEVEL=none
     # No Vulkan device (a VM such as VMware or VirtualBox, a GPU too old for Vulkan): DXVK cannot start and
@@ -184,7 +188,10 @@ case "${f,,}" in
       local rc t0=$SECONDS
       "$@" 2> >(tee -p >(cat >&2) | grep -aE "$crash_re" > "$plog" 2>/dev/null)
       rc=$?; prun_s=$((SECONDS - t0))
-      wait $! 2>/dev/null
+      # $! is the process substitution's pid in bash 5.1+, but it is unset when bash did not record one
+      # (bash 5.3 on the 2026.12.05 ISO): under set -u a bare $! stopped delay-open here, skipping the
+      # wineserver wait and the Wine fallback below
+      [[ -n ${!:-} ]] && wait "$!" 2>/dev/null
       return $rc
     }
     if [[ $runtime != wine && ${DELAY_UMU:-0} != 1 ]]; then

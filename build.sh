@@ -475,6 +475,27 @@ find "/home/$BUILDER/.cache/yay" "/home/$BUILDER/yay-bin" -name '*.pkg.tar.zst' 
 rm -f "$LOCALREPO"/delayos-local.db* "$LOCALREPO"/delayos-local.files*
 repo-add -q "$LOCALREPO/delayos-local.db.tar.gz" "$LOCALREPO"/*.pkg.tar.zst
 
+# AUR packages that Lite removes (minimal-remove.list) come back on "switch to Full" (delay-edition restore)
+# only from a repository: the Arch repositories do not have them, so they go into the [delayos] pool
+# (published with tools/repo-publish.sh after the build, like the content packages). A version the pool
+# already has is left alone.
+AURLITE=()
+while read -r n _; do
+  n=${n%%@*}; [[ -z $n || $n == \#* || $n == !* ]] && continue
+  grep -qxE "\??$n" <(sed 's/#.*//; s/ //g' "$HERE/aur-packages.txt") || continue
+  f=""
+  for c in "$LOCALREPO/$n"-*.pkg.tar.zst; do
+    [[ -f $c && $(bsdtar -xOf "$c" .PKGINFO 2>/dev/null | sed -n 's/^pkgname = //p') == "$n" ]] && f=$c
+  done
+  [[ -n $f ]] || { warn "$n (removed by Lite) was not built: switching Lite to Full cannot bring it back"; continue; }
+  v=$(bsdtar -xOf "$f" .PKGINFO | sed -n 's/^pkgver = //p')
+  bsdtar -tf "$CPOOL/delayos.db.tar.gz" 2>/dev/null | grep -qx "$n-$v/" || AURLITE+=("$f")
+done < "$HERE/profile/airootfs/usr/share/delayos/minimal-remove.list"
+if (( ${#AURLITE[@]} )); then
+  DELAYOS_REPO_STATE="$REPO_STATE" bash "$HERE/tools/repo-build.sh" import "${AURLITE[@]}" \
+    || warn "the AUR packages Lite removes could not be put into the [delayos] pool"
+fi
+
 # ------------------------------------------------------- assemble the profile
 log "Assembling profile (Arch releng + DelayOS overlay)"
 rm -rf "$PROFILE"
@@ -746,6 +767,14 @@ if [[ -f $main_entry ]]; then
   else
     warn "systemd-boot: live options not found in $(basename "$main_entry") (no safe-graphics entry added)"
   fi
+  # The order on screen: systemd-boot sorts by sort-key first, and entries with the same sort-key (the
+  # copies above inherit the main entry's) newest id first: the default "Start DelayOS" came last of the
+  # three (2026.12.05 ISOs). Own keys, as in the BIOS menu: Start, safe graphics, the other language.
+  for ek in "$(basename "$main_entry"):01a" 01-archiso-x-safe.conf:01b 01-archiso-x-ko.conf:01c; do
+    ef="$E/${ek%%:*}"; [[ -f $ef ]] || continue
+    if grep -q '^sort-key' "$ef"; then sed -i "s/^sort-key .*/sort-key ${ek##*:}/" "$ef"
+    else sed -i "/^title /a sort-key ${ek##*:}" "$ef"; fi
+  done
   if grep -q '^default' "$PROFILE/efiboot/loader/loader.conf" 2>/dev/null; then
     sed -i "s/^default .*/default $(basename "$main_entry")/" "$PROFILE/efiboot/loader/loader.conf"
   else

@@ -12,6 +12,7 @@ etc/xdg/konsolerc
 etc/xdg/krunnerrc
 etc/xdg/kscreenlockerrc
 etc/xdg/kwinrc
+etc/systemd/user/app-org.fcitx.Fcitx5@autostart.service.d/10-delayos-kwin.conf
 etc/xdg/kwinrulesrc
 etc/xdg/kxkbrc
 etc/xdg/mimeapps.list
@@ -50,6 +51,7 @@ usr/local/bin/delay-screenshot-full
 usr/local/bin/delay-lowmem-session
 usr/local/bin/delay-stock-session
 usr/local/bin/delay-open
+usr/lib/delayos/delay-winmenu
 usr/local/bin/delay-perfmode
 usr/local/bin/delay-shell-activate
 usr/local/bin/delay-shell-layout

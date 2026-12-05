@@ -10,7 +10,7 @@
 
 # DelayOS: Arch 기반 게이밍 데스크톱
 
-DelayOS는 Arch Linux와 KDE Plasma 6(Wayland) 위에 만든 게이밍 중심 배포판입니다. 아래쪽 작업 표시줄(상단 바+독도 선택 가능), 영어 기본 설정(부팅 메뉴의 "DelayOS (한국어)"로 완전한 한국어 환경), 자체 앱(메모장, 계산기, 작업 관리자, 캡처 도구, 파일 탐색기, 설정, 스토어 등), DelayOS 커널 `linux-delayos`(kernel.org 리눅스 7.3.x + BORE 등 패치)를 기본으로 제공합니다.
+DelayOS는 Arch Linux와 KDE Plasma 6(Wayland) 위에 만든 게이밍 중심 배포판입니다. 아래쪽 작업 표시줄(상단 바+독도 선택 가능), 영어 기본 설정(한국어판 ISO 또는 부팅 메뉴의 "Start DelayOS in Korean"으로 완전한 한국어 환경), 자체 앱(메모장, 계산기, 작업 관리자, 캡처 도구, 파일 탐색기, 설정, 스토어 등), DelayOS 커널 `linux-delayos`(kernel.org 리눅스 7.3.x + BORE 등 패치)를 기본으로 제공합니다.
 
 ## 받기 (빌드 없이 설치)
 
@@ -30,7 +30,7 @@ DelayOS는 Arch Linux와 KDE Plasma 6(Wayland) 위에 만든 게이밍 중심 �
 
 ## 한국어 사용자를 위한 기본 설정
 
-부팅 메뉴에서 "DelayOS (한국어)"를 고르거나 설치 프로그램의 지역 화면에서 한국어를 고르면 바로 한국어로 쓰도록 맞춰집니다(기본 언어는 영어): 한글 입력(fcitx5), 한국어 글꼴, 한국어 로케일/시간대, 한국어 설치 화면과 자체 앱(설정·스토어·DelayStrap 등). Windows에서 오는 사용자를 위해 터미널 없이 설정 앱과 DelayShell만으로 드라이버, 게이밍 모드, 안티치트 모드 전환을 할 수 있게 만드는 것이 목표입니다. 아직 안 되는 것(예: 포트나이트 실행 검증)은 아래 표와 [docs/ko/eac-linux-v2.md](docs/ko/eac-linux-v2.md)에 그대로 적었습니다.
+한국어판 ISO로 부팅하거나 부팅 메뉴에서 "Start DelayOS in Korean"을 고르거나 설치 프로그램의 지역 화면에서 한국어를 고르면 바로 한국어로 쓰도록 맞춰집니다(기본 언어는 영어): 한글 입력(fcitx5), 한국어 글꼴, 한국어 로케일/시간대, 한국어 설치 화면과 자체 앱(설정·스토어·DelayStrap 등). Windows에서 오는 사용자를 위해 터미널 없이 설정 앱과 DelayShell만으로 드라이버, 게이밍 모드, 안티치트 모드 전환을 할 수 있게 만드는 것이 목표입니다. 아직 안 되는 것(예: 포트나이트 실행 검증)은 아래 표와 [docs/ko/eac-linux-v2.md](docs/ko/eac-linux-v2.md)에 그대로 적었습니다.
 
 ## English summary
 

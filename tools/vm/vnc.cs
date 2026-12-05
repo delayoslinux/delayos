@@ -101,6 +101,7 @@ class Vnc
     static readonly Dictionary<string, uint> Named = new Dictionary<string, uint> {
         {"enter",0xff0d},{"tab",0xff09},{"esc",0xff1b},{"bs",0xff08},{"del",0xffff},{"up",0xff52},{"down",0xff54},{"left",0xff51},{"right",0xff53},
         {"home",0xff50},{"end",0xff57},{"pgup",0xff55},{"pgdn",0xff56},{"space",0x20},{"super",0xffeb},{"ctrl",0xffe3},{"alt",0xffe9},{"shift",0xffe1},
+        {"ralt",0xffea},{"hangul",0xff31},{"hanja",0xff34},
         {"f1",0xffbe},{"f2",0xffbf},{"f3",0xffc0},{"f4",0xffc1},{"f5",0xffc2},{"f6",0xffc3},{"f7",0xffc4},{"f8",0xffc5},{"f9",0xffc6},{"f10",0xffc7},{"f11",0xffc8},{"f12",0xffc9},
     };
 

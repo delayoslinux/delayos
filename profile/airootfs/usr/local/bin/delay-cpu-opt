@@ -486,6 +486,12 @@ do_enable() {
   systemctl disable delay-cpu-opt.service >/dev/null 2>&1
 
   # 3) extras; a failure here does not undo the switch
+  # Lite (and the older "minimal") gets Proton only on request (Store, delay-edition proton): here only
+  # when it is there already, to switch it to the build for this CPU
+  local ed; ed=$(cat /var/lib/delay/edition 2>/dev/null)
+  if [[ $ed == lite || $ed == minimal ]] && ! pacman -Qq proton-delayos proton-delayos-znver4 2>/dev/null | grep -q .; then
+    OPT_PROTON=0
+  fi
   if (( OPT_PROTON )); then
     if [[ $SOURCE == delayos ]]; then
       # Zen 4/5 (level znver4): the Zen-tuned build of the same tool, when [delayos-znver4] has it

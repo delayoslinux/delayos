@@ -116,7 +116,9 @@ Window {
             Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; font.pixelSize: 12
             color: Theme.text3
             // deliberately not translated: meant for people who read Korean
-            text: "한국어로 쓰려면 PC를 다시 시작한 뒤 부팅 메뉴에서 \"DelayOS (한국어)\"를 고르세요."
+            // boot menu entry names: build.sh (syslinux, systemd-boot), tools/iso-secureboot/grub.cfg; on the
+            // Korean ISO the English session comes from its second entry and the first one is Korean
+            text: "한국어로 쓰려면 PC를 다시 시작한 뒤 부팅 메뉴에서 \"Start DelayOS in Korean\"을 고르세요(한국어판 ISO는 첫 항목)."
         }
     }
 }

@@ -12,13 +12,17 @@ param([string]$Name, [int]$Port, [ValidateSet('mok','live','install','verify')][
 $vnc = "$PSScriptRoot\vnc.exe"; $vmx = "$Root\test\$Name\$Name.vmx"
 New-Item -ItemType Directory -Force $Shots | Out-Null
 function Shot($n) { & $vnc shot $Port "$Shots\$Name-$n.png" $VncPass | Out-Null; "$Shots\$Name-$n.png" }
+# the test VMs are on VMware's NAT network (VMnet8); its subnet is chosen at VMware's install time
+$script:net = '192.168.42'
+$a = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object InterfaceAlias -like '*VMnet8' | Select-Object -First 1
+if ($a) { $script:net = ($a.IPAddress -split '\.')[0..2] -join '.' }
 function Find-Agent {
   for ($t = 0; $t -lt 20; $t++) {
     foreach ($i in 128..254) {
-      try { $r = Invoke-WebRequest "http://192.168.42.$($i):8000/" -Method Post -Body 'cat /sys/class/dmi/id/product_uuid' -UseBasicParsing -TimeoutSec 1
+      try { $r = Invoke-WebRequest "http://$($script:net).$($i):8000/" -Method Post -Body 'cat /sys/class/dmi/id/product_uuid' -UseBasicParsing -TimeoutSec 1
             $u = [Text.Encoding]::UTF8.GetString($r.Content).Split("`n")[0].Trim().ToLower()
             if ($script:uuid -and $u.Replace('-', '') -ne $script:uuid) { continue }
-            return "192.168.42.$i" } catch {}
+            return "$($script:net).$i" } catch {}
     }
     Start-Sleep 3
   }

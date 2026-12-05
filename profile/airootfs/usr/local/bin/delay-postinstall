@@ -346,10 +346,12 @@ done
 # Proton DelayOS (the largest download of "delay-cpu-opt enable" below, about 20 s) comes down in the
 # background while the medium's packages are installed: own package database copy and lock, nothing
 # installed (delay-cpu-opt prefetch). The pacman.conf edits above are done before it starts.
+# Not for Lite: Proton is one click in the Store there (delay-edition proton); "enable" below gets
+# --no-proton as well (it installed proton-delayos into Lite after delay-medium had left it out).
 PREFETCH_DIR=/var/cache/pacman/delay-prefetch
 case "$cpuopt" in
   off|0|no) ;;
-  *) /usr/local/bin/delay-cpu-opt prefetch "$PREFETCH_DIR" & prefetch_pid=$! ;;
+  *) [[ ${DELAYOS_EDITION:-full} == lite ]] || { /usr/local/bin/delay-cpu-opt prefetch "$PREFETCH_DIR" & prefetch_pid=$!; } ;;
 esac
 
 # ---- Apps that ride on the install medium as packages (profile/packages-medium.x86_64) ----
@@ -459,6 +461,7 @@ case "$cpuopt" in
   *)
     cpuflags=(--install-time)
     [[ ${DELAYOS_CPUOPT_KERNEL:-0} == 1 || $cpuopt == kernel ]] && cpuflags+=(--kernel)
+    [[ $_edition == lite ]] && cpuflags+=(--no-proton)
     /usr/local/bin/delay-cpu-opt enable "${cpuflags[@]}" || true
     ;;
 esac

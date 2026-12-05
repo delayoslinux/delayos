@@ -1,6 +1,6 @@
 #!/bin/sh
-# DelayOS live session language, chosen in the boot menu: "DelayOS (English)" (default, no option) or
-# "DelayOS (한국어)" (delay.lang=ko on the kernel command line). Any other language works by hand, as a language
+# DelayOS live session language, chosen in the boot menu: "Start DelayOS" (default, no option) or
+# "Start DelayOS in Korean" (delay.lang=ko on the kernel command line; the last delay.lang= counts). Any other language works by hand, as a language
 # code or a locale: delay.lang=ja, delay.lang=de_AT, delay.lang=pt_BR, delay.lang=sr_RS@latin (docs/en/i18n.md;
 # a locale other than en_US/ko_KR is generated first, a few seconds).
 # The image is English by default (en_US.UTF-8, US keyboard, time zone UTC); delay-setlang switches the system
