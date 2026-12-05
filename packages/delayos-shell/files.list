@@ -10,6 +10,7 @@ etc/xdg/kded5rc
 etc/xdg/kdeglobals
 etc/xdg/konsolerc
 etc/xdg/krunnerrc
+etc/xdg/ksmserverrc
 etc/xdg/kscreenlockerrc
 etc/xdg/kwinrc
 etc/systemd/user/app-org.fcitx.Fcitx5@autostart.service.d/10-delayos-kwin.conf
