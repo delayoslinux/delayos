@@ -2,23 +2,26 @@ import QtQuick
 import DelayUI
 import DelaySys
 
-// Store app tile (DelayOS layout): a wide, low row tile. Icon 44 on the left, name, one-line description and a
-// quiet line with size and where it comes from; the install control sits at the right end and shows its
-// progress inside itself. No ratings. Click anywhere else: the app page.
+// Store app card (the Store's first look, rounder): icon 52 at the top left, the name, one or two lines of
+// description, a quiet line with size and where it comes from, and the install control across the whole
+// bottom (it shows its progress inside itself). A green dot when installed. Pointed at: Delay Light around it.
+// Click anywhere else: the app page.
 Rectangle {
     id: card
     property var app: ({})
     property bool showDev: false
     readonly property bool installed: store.isInstalled(app)
+    readonly property bool busy: app && app.id ? store.jobs[app.id] !== undefined : false
     signal open()
-    width: 320; height: 84
-    radius: Theme.rMd
+    width: 215; height: 210
+    radius: Theme.rLg
     color: ma.pressed ? Theme.card2 : ma.containsMouse ? Theme.cardHover : Theme.card
-    border.width: 1; border.color: Theme.rim
+    border.width: 1; border.color: card.busy ? Theme.accentBorder : Theme.rim
     Behavior on color { ColorAnimation { duration: Theme.ms(80) } }
+    SLight { radius: card.radius; lit: ma.containsMouse || card.activeFocus || card.busy; strength: card.busy && !ma.containsMouse ? 0.6 : 1 }
 
     MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: card.open() }
-    // keyboard: the tile is a Tab stop (Space / Enter open its page), its install control the next one
+    // keyboard: the card is a Tab stop (Space / Enter open its page), its install control the next one
     activeFocusOnTab: true
     onActiveFocusChanged: Theme.focusRing(card, activeFocus)
     Keys.onPressed: (e) => {
@@ -29,27 +32,27 @@ Rectangle {
         e.accepted = true
     }
 
-    SAppIcon { x: 16; anchors.verticalCenter: parent.verticalCenter; size: 44; source: card.app.icon || ""; fallback: "application-x-executable" }
+    Rectangle { visible: card.installed && !card.busy; width: 9; height: 9; radius: 4.5; color: Theme.success
+                anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 14 }
+    SAppIcon { x: 16; y: 16; size: 52; source: card.app.icon || ""; fallback: "application-x-executable" }
     Column {
-        x: 72; anchors.verticalCenter: parent.verticalCenter
-        width: parent.width - 72 - action.width - 28
-        spacing: 2
+        x: 16; y: 78; width: parent.width - 32
+        spacing: 3
         SText { width: parent.width; text: card.app.name || ""; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight }
-        SText { width: parent.width; text: card.app.summary || ""; role: "sub"; font.pixelSize: 12; elide: Text.ElideRight; maximumLineCount: 1 }
-        Row {
-            spacing: 5
-            SIcon { visible: card.installed; name: "g:check"; size: 11; tint: Theme.success; anchors.verticalCenter: parent.verticalCenter }
-            SText {
-                width: Math.min(implicitWidth, card.width - 72 - action.width - 46); elide: Text.ElideRight
-                font.pixelSize: 11; color: Theme.text3
-                text: [win.wantsProton(card.app.id) ? qsTr("Proton 권장") : "", card.installed ? qsTr("설치됨") : "", win.fmtSize(card.app.size), win.srcShort(card.app.source),
-                       card.showDev && card.app.dev ? card.app.dev : ""].filter(function(s) { return !!s }).join(" · ")
-            }
-        }
+        SText { width: parent.width; text: card.app.summary || ""; role: "sub"; font.pixelSize: 12; wrapMode: Text.Wrap
+                maximumLineCount: 2; elide: Text.ElideRight; lineHeight: 1.1 }
+    }
+    SText {
+        x: 16; width: parent.width - 32; elide: Text.ElideRight
+        anchors.bottom: action.top; anchors.bottomMargin: 8
+        font.pixelSize: 11; color: Theme.text3
+        text: [win.wantsProton(card.app.id) ? qsTr("Proton 권장") : "", win.fmtSize(card.app.size), win.srcShort(card.app.source),
+               card.showDev && card.app.dev ? card.app.dev : ""].filter(function(s) { return !!s }).join(" · ")
     }
     InstallAction {
         id: action
         app: card.app
-        anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
+        x: 16; width: parent.width - 32; height: 32
+        anchors.bottom: parent.bottom; anchors.bottomMargin: 14
     }
 }

@@ -2,37 +2,38 @@ import QtQuick
 import DelayUI
 import DelaySys
 
-// Text tabs with a short accent bar under the chosen one (Store: 앱 categories, 게임 categories, 리눅스 배포판).
-// model: [{ id, label, count? }]. Wraps onto a second line when the window is narrow.
+// Pill chips (Store: 홈 categories, 앱 categories, 게임 categories, 리눅스 배포판). The chosen one is an accent
+// gradient pill with Delay Light around it; the others are solid card pills.
+// model: [{ id, label, count?, icon?, tone? }]. Wraps onto further lines when the window is narrow.
 Flow {
     id: ts
     property var model: []
     property string current: ""
     signal picked(string id)
-    spacing: 4
+    spacing: 8
     Repeater {
         model: ts.model
-        Item {
+        Rectangle {
             id: tab
             readonly property bool sel: ts.current === modelData.id
-            width: tabRow.implicitWidth + 24; height: 38
-            Rectangle {
-                anchors.fill: parent; anchors.bottomMargin: 4; radius: Theme.rSm
-                color: tma.pressed ? Theme.pressed : tma.containsMouse ? Theme.hover : "transparent"
-            }
+            readonly property color tone: modelData.tone || Theme.accent
+            width: tabRow.implicitWidth + 30; height: 34
+            radius: height / 2
+            color: sel ? "transparent" : tma.pressed ? Theme.card2 : tma.containsMouse ? Theme.cardHover : Theme.card
+            border.width: sel ? 0 : 1; border.color: Theme.rim
+            gradient: sel ? selGrad : null
+            Gradient { id: selGrad; orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: Qt.darker(Theme.accent, 1.45) } GradientStop { position: 1; color: Theme.accent } }
+            SLight { radius: tab.radius; lit: tab.sel || tma.containsMouse; edge: false; strength: tab.sel ? 0.7 : 0.45 }
             Row {
                 id: tabRow
-                anchors.horizontalCenter: parent.horizontalCenter; y: 8; spacing: 6
+                anchors.centerIn: parent; spacing: 7
+                SIcon { visible: !!modelData.icon; name: modelData.icon || ""; size: 14; anchors.verticalCenter: parent.verticalCenter
+                        tint: tab.sel ? "white" : Theme.dark ? Qt.lighter(tab.tone, 1.3) : Qt.darker(tab.tone, 1.1) }
                 SText { text: modelData.label; font.pixelSize: 13; font.weight: tab.sel ? Font.DemiBold : Font.Normal
-                        color: tab.sel ? Theme.text1 : Theme.text2 }
+                        color: tab.sel ? "white" : Theme.text1; anchors.verticalCenter: parent.verticalCenter }
                 SText { visible: modelData.count !== undefined && modelData.count > 0; text: modelData.count !== undefined ? modelData.count : ""
-                        role: "sub"; font.pixelSize: 11; anchors.baseline: parent.children[0].baseline }
-            }
-            Rectangle {
-                anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom
-                width: tab.sel ? Math.max(16, tabRow.implicitWidth - 8) : 0; height: 3; radius: 1.5
-                color: Theme.accent
-                Behavior on width { NumberAnimation { duration: Theme.fastMs; easing.type: Easing.OutCubic } }
+                        font.pixelSize: 11; color: tab.sel ? Qt.rgba(1, 1, 1, 0.75) : Theme.text3; anchors.verticalCenter: parent.verticalCenter }
             }
             MouseArea {
                 id: tma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor

@@ -38,10 +38,8 @@ RECOMMENDED = os.environ.get("DELAY_STORE_RECOMMENDED", STORE_DATA + "/recommend
 TRENDING = ["com.usebottles.bottles", "io.github.ilya_zlobintsev.LACT", "net.davidotek.pupgui2", "com.vysp3r.ProtonPlus",
             "org.prismlauncher.PrismLauncher", "io.github.flattool.Warehouse", "com.github.tchx84.Flatseal",
             "org.signal.Signal", "md.obsidian.Obsidian", "com.visualstudio.code", "org.blender.Blender", "org.kde.kdenlive"]
-# apps whose icons the home page's carousel draws (Hero.qml)
-HERO_IDS = ["com.valvesoftware.Steam", "net.lutris.Lutris", "com.usebottles.bottles", "org.libreoffice.LibreOffice",
-            "org.gimp.GIMP", "org.kde.krita", "com.google.Chrome", "com.discordapp.Discord", "com.spotify.Client",
-            "id.waydro.waydroid", "com.obsproject.Studio", "org.videolan.VLC"]
+# apps whose icons the home banner draws on its floating tiles (Hero.qml iconApps)
+HERO_IDS = ["com.valvesoftware.Steam", "com.discordapp.Discord", "org.libreoffice.LibreOffice", "org.gimp.GIMP"]
 # catalogue source -> what the installer and the QML call it
 _SRC = {"flathub": "flathub", "flatpak": "flathub", "repo": "repo", "delayos": "repo", "engine": "engine", "web": "web"}
 _ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$")
@@ -597,7 +595,7 @@ def online():
 
 def home():
     """Home page: "전 세계에서 많이 쓰는 앱" (the catalogue's popular apps), a few category rows, the category
-    tiles and the icons the carousel draws."""
+    tiles and the icons the home banner draws."""
     build_index()
     inst = installed_set()
     cat = _cat_apps()

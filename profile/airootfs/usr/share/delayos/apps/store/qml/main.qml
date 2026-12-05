@@ -6,11 +6,12 @@ import DelayUI
 import DelaySys
 
 // 딜레이스토어 (Delay Store), DelayOS's own layout:
-//  - title area (56 px): back arrow when there is somewhere to go back to, the Store mark, the search field in
-//    the middle, and an activity pill while something installs (it opens 라이브러리)
-//  - navigation rail on the left (icon over label; the chosen one sits on an accent pill): 홈, 앱, 게임,
-//    Windows 앱 (딜레이엔진), 라이브러리, then Mac 앱 and 리눅스 앱
-//  - the pages on a near-opaque layer (Mica look) with a rounded top-left corner
+//  - a rounded sidebar on the left: the DelayOS mark, the sections as pills (the chosen one is an accent
+//    gradient with Delay Light around it): 홈, 앱, 게임, Windows 앱 (딜레이엔진), 라이브러리, then Mac 앱 and
+//    리눅스 앱; a note at its foot
+//  - over the pages: back (when there is somewhere to go back to), the search field across the whole width,
+//    and an activity pill while something installs (it opens 라이브러리)
+//  - solid surfaces everywhere (no glass): DelayOS's own Delay Light (SLight) marks edges and what is lit
 Window {
     id: win
     width: Math.min(1200, Screen.desktopAvailableWidth - 40)
@@ -80,7 +81,7 @@ Window {
 
     // ---- navigation ------------------------------------------------------------------
     function go(v) { if (v === view) return; history = history.concat([view]).slice(-30); view = v }
-    function pick(v) { search.text = ""; history = []; view = v }          // the rail: a fresh start in that section
+    function pick(v) { search.text = ""; history = []; view = v }          // the sidebar: a fresh start in that section
     function openApp(a) { appId = a.id; if (view !== "app") go("app") }
     function back() {
         if (!history.length) { view = "home"; return }
@@ -250,40 +251,102 @@ Window {
     onLxFileBusyChanged: quitIfIdle()
     Connections { target: installer; function onQueueChanged() { win.quitIfIdle() } }
 
-    // ---- title area -----------------------------------------------------------------
-    Item {
-        id: titleArea
-        width: parent.width; height: 56
+    // ---- sidebar (232): the DelayOS mark, the sections as pills, a note at the foot -------------------
+    // One solid rounded panel (no glass): Delay Light gives it its top light edge.
+    component NavPill: Item {
+        id: ri
+        required property var modelData
+        property var item: ({})
+        readonly property bool sel: win.view === ri.item.id
+        width: 196; height: 42
         Rectangle {
-            id: backBtn
-            x: 12; anchors.verticalCenter: parent.verticalCenter
-            width: 36; height: 36; radius: Theme.rSm
-            visible: win.canBack
-            color: bma.pressed ? Theme.pressed : bma.containsMouse ? Theme.hover : "transparent"
-            SIcon { anchors.centerIn: parent; name: "go-previous"; size: 16; tint: Theme.text1 }
-            MouseArea { id: bma; anchors.fill: parent; hoverEnabled: true; onClicked: win.back()
-                activeFocusOnTab: true; onActiveFocusChanged: Theme.focusRing(backBtn, activeFocus); Keys.onPressed: (e) => Theme.keyClick(e, bma) }
+            id: pillBg
+            anchors.fill: parent; radius: height / 2
+            color: ri.sel ? "transparent" : rma.pressed ? Theme.pressed : rma.containsMouse ? Theme.hover : "transparent"
+            gradient: ri.sel ? selGrad : null
+            Gradient { id: selGrad; orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: Qt.darker(Theme.accent, 1.45) } GradientStop { position: 1; color: Theme.accent } }
+            SLight { radius: pillBg.radius; lit: ri.sel; edge: false; strength: 0.7 }
         }
         Row {
-            id: mark
-            x: win.canBack ? 56 : 22; anchors.verticalCenter: parent.verticalCenter
-            spacing: 10
-            // the Store mark: an arrow coming down onto a shelf, on an accent tile
+            x: 16; anchors.verticalCenter: parent.verticalCenter; spacing: 12
+            SIcon { name: ri.item.icon; size: 16; tint: ri.sel ? "white" : Theme.text2; anchors.verticalCenter: parent.verticalCenter }
+            SText { text: ri.item.label; font.pixelSize: 13; color: ri.sel ? "white" : Theme.text1
+                    font.weight: ri.sel ? Font.DemiBold : Font.Normal; anchors.verticalCenter: parent.verticalCenter }
+        }
+        MouseArea { id: rma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: win.pick(ri.item.id) }
+        // keyboard: Tab / ↑ ↓ through the sections, Space / Enter open one
+        activeFocusOnTab: true
+        onActiveFocusChanged: Theme.focusRing(ri, activeFocus)
+        Keys.onPressed: (e) => {
+            if (Theme.isActivate(e)) win.pick(ri.item.id)
+            else if (e.key === Qt.Key_Up || e.key === Qt.Key_Down) Theme.focusStep(ri, e.key === Qt.Key_Down)
+            else return
+            e.accepted = true
+        }
+    }
+    Rectangle {
+        id: side
+        x: 10; y: 10; width: 216; height: parent.height - 20
+        radius: Theme.rXl
+        color: Theme.sidebar
+        border.width: 1; border.color: Theme.rim
+        SLight { radius: side.radius }
+        // the mark: the DelayOS logo on a round accent tile, then the name
+        Row {
+            x: 16; y: 18; spacing: 11
             Rectangle {
-                width: 26; height: 26; radius: 8
-                gradient: Gradient { orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: Theme.accent } GradientStop { position: 1; color: Qt.darker(Theme.accent, 1.35) } }
-                SIcon { anchors.centerIn: parent; anchors.verticalCenterOffset: -1; name: "download"; size: 14; tint: Theme.textOnAccent }
-                Rectangle { anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: 5; width: 12; height: 1.5; radius: 1; color: Theme.textOnAccent; opacity: 0.8 }
+                id: logoTile
+                width: 40; height: 40; radius: 20
+                gradient: Gradient {
+                    GradientStop { position: 0; color: Qt.lighter(Theme.accent, 1.15) } GradientStop { position: 1; color: Qt.darker(Theme.accent, 1.5) } }
+                SLight { radius: logoTile.radius; lit: true; edge: false; strength: 0.55 }
+                SIcon { anchors.centerIn: parent; name: "delayos-logo-symbolic"; size: 24; tint: "white" }
             }
-            SText { text: qsTr("딜레이스토어"); font.pixelSize: 13; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
+            Column {
+                anchors.verticalCenter: parent.verticalCenter
+                SText { text: "DelayOS"; font.pixelSize: 15; font.weight: Font.DemiBold }
+                SText { text: qsTr("스토어"); role: "sub"; font.pixelSize: 12 }
+            }
+        }
+        Column {
+            x: 10; y: 78; spacing: 4
+            Repeater { model: win.railMain; NavPill { item: modelData } }
+            SText { x: 16; topPadding: 14; bottomPadding: 6; text: qsTr("다른 운영 체제의 앱"); color: Theme.text3; font.pixelSize: 11; font.weight: Font.DemiBold }
+            Repeater { model: win.railMore; NavPill { item: modelData } }
+        }
+        Rectangle {
+            x: 10; width: parent.width - 20
+            anchors.bottom: parent.bottom; anchors.bottomMargin: 10
+            height: footTxt.implicitHeight + 26; radius: Theme.rLg; color: Theme.card
+            border.width: 1; border.color: Theme.rim
+            SText { id: footTxt; x: 14; y: 13; width: parent.width - 28; role: "sub"; font.pixelSize: 12; wrapMode: Text.Wrap; lineHeight: 1.2
+                    text: qsTr("Flathub, DelayOS 저장소, 제작사 공식 설치 파일에서 가져오는 앱입니다.") }
+        }
+    }
+
+    // ---- top bar: back, the search (the whole width), the activity pill ---------------------------------
+    Item {
+        id: titleArea
+        x: side.x + side.width + 14; y: 14
+        width: win.width - x - 18; height: 40
+        Rectangle {
+            id: backBtn
+            anchors.verticalCenter: parent.verticalCenter
+            width: win.canBack ? 40 : 0; height: 40; radius: 20
+            visible: win.canBack
+            color: bma.pressed ? Theme.pressed : bma.containsMouse ? Theme.cardHover : Theme.card
+            border.width: 1; border.color: Theme.rim
+            SIcon { anchors.centerIn: parent; name: "go-previous"; size: 16; tint: Theme.text1 }
+            MouseArea { id: bma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: win.back()
+                activeFocusOnTab: true; onActiveFocusChanged: Theme.focusRing(backBtn, activeFocus); Keys.onPressed: (e) => Theme.keyClick(e, bma) }
         }
         SField {
             id: search
-            anchors.centerIn: parent
-            width: Math.max(220, Math.min(520, parent.width - 2 * (mark.x + mark.width + 36)))
-            implicitHeight: 34
-            radius: 17
+            x: win.canBack ? 50 : 0; anchors.verticalCenter: parent.verticalCenter
+            width: parent.width - x - (activity.visible ? activity.width + 10 : 0)
+            implicitHeight: 40
+            radius: 20
             placeholder: qsTr("앱, 게임 검색")
             fontSize: 13
             onQueryChanged: searchTimer.restart()
@@ -297,15 +360,16 @@ Window {
                 }
             }
         }
-        // something installs: a pill at the right end (it replaces the old banner over the pages)
+        // something installs: a pill at the right end (it opens 라이브러리)
         Rectangle {
             id: activity
             readonly property int n: Object.keys(store.jobs).filter(function(k) { return k.indexOf("__") !== 0 }).length + (store.jobs["__update__"] ? 1 : 0)
             visible: n > 0
-            anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter
-            height: 30; radius: 15; width: actRow.implicitWidth + 24
-            color: ama.containsMouse ? Theme.hoverStrong : Theme.hover
+            anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+            height: 40; radius: 20; width: actRow.implicitWidth + 30
+            color: ama.containsMouse ? Theme.cardHover : Theme.card
             border.width: 1; border.color: Theme.accentBorder
+            SLight { radius: activity.radius; lit: true; edge: false; strength: 0.6 }
             Row {
                 id: actRow; anchors.centerIn: parent; spacing: 8
                 SSpinner { size: 14; anchors.verticalCenter: parent.verticalCenter }
@@ -315,72 +379,21 @@ Window {
         }
     }
 
-    // ---- navigation rail ---------------------------------------------------------------
-    component RailItem: Item {
-        id: ri
-        required property var modelData
-        property var item: ({})
-        readonly property bool sel: win.view === ri.item.id
-        width: 80; height: 62
-        Rectangle { anchors.fill: parent; anchors.margins: 3; radius: Theme.rMd
-            color: rma.pressed ? Theme.pressed : rma.containsMouse && !ri.sel ? Theme.hover : "transparent" }
-        Rectangle {
-            anchors.horizontalCenter: parent.horizontalCenter; y: 9
-            width: 44; height: 28; radius: 14
-            color: ri.sel ? Theme.accent : "transparent"
-            Behavior on color { ColorAnimation { duration: Theme.fastMs } }
-            SIcon { anchors.centerIn: parent; name: ri.item.icon; size: 16; tint: ri.sel ? Theme.textOnAccent : Theme.text2 }
-        }
-        SText {
-            anchors.horizontalCenter: parent.horizontalCenter; y: 40; width: 76
-            horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
-            text: ri.item.label; font.pixelSize: 11
-            color: ri.sel ? Theme.text1 : Theme.text2; font.weight: ri.sel ? Font.DemiBold : Font.Normal
-        }
-        MouseArea { id: rma; anchors.fill: parent; hoverEnabled: true; onClicked: win.pick(ri.item.id) }
-        // keyboard: Tab / ↑ ↓ through the sections, Space / Enter open one
-        activeFocusOnTab: true
-        onActiveFocusChanged: Theme.focusRing(ri, activeFocus)
-        Keys.onPressed: (e) => {
-            if (Theme.isActivate(e)) win.pick(ri.item.id)
-            else if (e.key === Qt.Key_Up || e.key === Qt.Key_Down) Theme.focusStep(ri, e.key === Qt.Key_Down)
-            else return
-            e.accepted = true
-        }
-    }
-    Column {
-        id: rail
-        x: 4; y: 60; width: 80
-        spacing: 2
-        Repeater { model: win.railMain; RailItem { item: modelData } }
-        Item { width: 80; height: 13; Rectangle { anchors.centerIn: parent; width: 36; height: 1; color: Theme.divider } }
-        Repeater { model: win.railMore; RailItem { item: modelData } }
-    }
-
-    // ---- page layer (Mica look: near-opaque, only its top-left corner shows its rounding) --------------
-    Rectangle {
-        id: layer
-        x: 88; y: 56
-        width: parent.width - x + radius; height: parent.height - y + radius
-        radius: Theme.rLg
-        color: Theme.dark ? Qt.rgba(1, 1, 1, 0.03) : Qt.rgba(1, 1, 1, 0.62)
-        border.width: 1; border.color: Theme.rim
-    }
     Rectangle {
         id: offlineStrip
         visible: win.offline
-        x: layer.x + 24; y: layer.y + 14; width: win.width - x - 24; height: offTxt.implicitHeight + 16
-        radius: Theme.rSm
+        x: titleArea.x; y: titleArea.y + titleArea.height + 12; width: titleArea.width; height: offTxt.implicitHeight + 18
+        radius: height / 2
         color: Qt.rgba(0.90, 0.66, 0.09, Theme.dark ? 0.16 : 0.14)
-        SIcon { x: 12; anchors.verticalCenter: parent.verticalCenter; name: "network-offline"; size: 14; tint: Theme.text2 }
-        SText { id: offTxt; x: 34; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 46; role: "sub"; font.pixelSize: 12; wrapMode: Text.Wrap
+        SIcon { x: 16; anchors.verticalCenter: parent.verticalCenter; name: "network-offline"; size: 14; tint: Theme.text2 }
+        SText { id: offTxt; x: 40; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 56; role: "sub"; font.pixelSize: 12; wrapMode: Text.Wrap
                 text: qsTr("인터넷에 연결되어 있지 않아요. 저장된 목록을 보여 드리고, 설치와 업데이트는 연결한 뒤에 할 수 있어요.") }
     }
     Item {
         id: content
-        x: layer.x + 28
-        y: offlineStrip.visible ? offlineStrip.y + offlineStrip.height + 14 : layer.y + 22
-        width: win.width - x - 22
+        x: titleArea.x
+        y: offlineStrip.visible ? offlineStrip.y + offlineStrip.height + 14 : titleArea.y + titleArea.height + 16
+        width: titleArea.width
         height: win.height - y
 
         // Every page is built at its first visit and then only hidden. A page that is shown again starts as a
@@ -433,12 +446,12 @@ Window {
     }
 
     // ---- page parts ----------------------------------------------------------------------------
-    // tiles in as many columns of at least ~300 px as fit
+    // cards in as many columns of at least ~210 px as fit
     component TileGrid: Flow {
         id: tg
         property var apps: []
         property bool showDev: false
-        readonly property int cols: Math.max(1, Math.floor((width + 12) / 312))
+        readonly property int cols: Math.max(1, Math.floor((width + 12) / 222))
         readonly property int tileW: Math.floor((width - (cols - 1) * 12) / cols)
         spacing: 12
         // Not drawn while it is outside the scrolled view (plus a screen of margin): opacity 0 keeps the layout
@@ -501,39 +514,15 @@ Window {
         SButton { visible: sh.more; anchors.right: parent.right; anchors.bottom: parent.bottom; implicitHeight: 30; radius: 15; kind: "ghost"
                   icon: "go-next"; text: qsTr("모두 보기"); onClicked: sh.moreClicked() }
     }
-    // category tiles of the home page (+ 게임 and Windows 앱)
-    component CategoryTiles: Grid {
-        id: ct
-        readonly property var items: (win.homeData ? win.homeData.categories.filter(function(c) { return c.id !== "popular" }) : [])
-                                     .concat([{ id: "@games", label: qsTr("게임") }, { id: "@windows", label: qsTr("Windows 앱") }])
-        columns: Math.max(2, Math.floor((width + 10) / 190))
-        spacing: 10
-        Repeater {
-            model: ct.items
-            Rectangle {
-                id: tile
-                readonly property color tone: win.catTones[modelData.id] || Theme.accent
-                width: Math.floor((ct.width - (ct.columns - 1) * 10) / ct.columns); height: 64
-                radius: Theme.rMd
-                color: tma.pressed ? Theme.card2 : tma.containsMouse ? Theme.cardHover : Theme.card
-                border.width: 1; border.color: Theme.rim
-                Rectangle {
-                    x: 12; anchors.verticalCenter: parent.verticalCenter
-                    width: 40; height: 40; radius: Theme.rSm
-                    color: Qt.rgba(tile.tone.r, tile.tone.g, tile.tone.b, Theme.dark ? 0.22 : 0.14)
-                    SIcon { anchors.centerIn: parent; name: win.catIcons[modelData.id] || "tag"; size: 19; tint: Theme.dark ? Qt.lighter(tile.tone, 1.3) : Qt.darker(tile.tone, 1.15) }
-                }
-                SText { x: 64; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 74; text: modelData.label; font.pixelSize: 13; font.weight: Font.DemiBold; elide: Text.ElideRight }
-                MouseArea {
-                    id: tma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                    activeFocusOnTab: true; onActiveFocusChanged: Theme.focusRing(tile, activeFocus); Keys.onPressed: (e) => Theme.keyClick(e, tma)
-                    onClicked: {
-                        if (modelData.id === "@games") win.go("games")
-                        else if (modelData.id === "@windows") win.go("windows")
-                        else { win.category = modelData.id; win.go("browse") }
-                    }
-                }
-            }
+    // the home page's categories as pill chips, each with its glyph in its own tone (+ 게임 and Windows 앱)
+    component CategoryTiles: TabStrip {
+        model: (win.homeData ? win.homeData.categories.filter(function(c) { return c.id !== "popular" }) : [])
+               .concat([{ id: "@games", label: qsTr("게임") }, { id: "@windows", label: qsTr("Windows 앱") }])
+               .map(function(c) { return { id: c.id, label: c.label, icon: win.catIcons[c.id] || "tag", tone: win.catTones[c.id] || "" } })
+        onPicked: (id) => {
+            if (id === "@games") win.go("games")
+            else if (id === "@windows") win.go("windows")
+            else { win.category = id; win.go("browse") }
         }
     }
     component Scroller: Flickable {
@@ -610,7 +599,8 @@ Window {
             Connections { target: win; function onCategoryChanged() { if (!bp.visible) bp.apps = []; bp.load() } }
             onContentYChanged: if (contentY + height > contentHeight - 400 && shown < apps.length) shown += 60
             SText { text: qsTr("앱"); font.pixelSize: 28; font.weight: Font.DemiBold }
-            TabStrip { width: content.width; model: win.homeData ? win.homeData.categories : []; current: win.category; onPicked: (id) => win.category = id }
+            TabStrip { width: content.width; current: win.category; onPicked: (id) => win.category = id
+                       model: (win.homeData ? win.homeData.categories : []).map(function(c) { return { id: c.id, label: c.label, count: c.count, icon: win.catIcons[c.id] || "tag", tone: win.catTones[c.id] || "" } }) }
             SSpinner { visible: bp.loading; size: 28; anchors.horizontalCenter: parent.horizontalCenter }
             ChunkGrid { id: bpGrid; width: content.width; showDev: true; apps: bp.apps; shown: bp.shown }
         }
