@@ -2,16 +2,29 @@
 #   autotest.ps1 -Name dd -Port 5924 -Stage mok       first start with Secure Boot on: MokManager > Enroll key from disk
 #                                                     (-CerIndex: position of delayos-general-ca.cer in the file list, 0-based: arch/ boot/ delayos/ come first)
 #   autotest.ps1 -Name dd -Port 5924 -Stage live      wait for the desktop, start the agent, print facts about the live system
-#   autotest.ps1 -Name dd -Port 5924 -Stage install   Calamares with the defaults: erase the disk, user "test", no Windows
+#   autotest.ps1 -Name dd -Port 5924 -Stage install [-Edition Lite]   the installer: erase the disk, user "test", Full (default) or Lite;
+#                                                     every click must change the page, else it stops with a screenshot
 #   autotest.ps1 -Name dd -Port 5924 -Stage verify -Firmware efi [-SecureBoot]   boot the installed system without the medium
 # The click positions are those of the 1280x800 installer window. Screenshots go to -Shots.
+# -LiveWait: seconds the live stage waits for the live desktop before it types into a terminal (default 150).
 # -TestPass: password of the throwaway user "test" that the installation creates in the test VM (default $env:DELAYOS_TEST_PASS).
-param([string]$Name, [int]$Port, [ValidateSet('mok','live','install','verify')][string]$Stage, [int]$CerIndex = 3, [int]$LiveWait = 150,
+param([string]$Name, [int]$Port, [ValidateSet('mok','live','install','verify')][string]$Stage, [int]$CerIndex = 3, [int]$LiveWait = 150, [ValidateSet('Full','Lite')][string]$Edition = 'Full',
       [string]$Firmware = 'efi', [switch]$SecureBoot, [int]$MemMB = 6144, [string]$TestPass = $env:DELAYOS_TEST_PASS,
       [string]$Root = "$env:USERPROFILE\BrookOS-vm", [string]$Shots = "$env:TEMP\delayos-shots", [string]$VncPass = $env:DELAYOS_VNC_PASS)
 $vnc = "$PSScriptRoot\vnc.exe"; $vmx = "$Root\test\$Name\$Name.vmx"
 New-Item -ItemType Directory -Force $Shots | Out-Null
 function Shot($n) { & $vnc shot $Port "$Shots\$Name-$n.png" $VncPass | Out-Null; "$Shots\$Name-$n.png" }
+# share of pixels (sampled every 4th in both directions) that differ between two screenshots: 0..1
+function Get-ShotDiff([string]$a, [string]$b) {
+  Add-Type -AssemblyName System.Drawing
+  $x = [Drawing.Bitmap]::FromFile($a); $y = [Drawing.Bitmap]::FromFile($b)
+  try {
+    if ($x.Width -ne $y.Width -or $x.Height -ne $y.Height) { return 1.0 }
+    $n = 0; $d = 0
+    for ($j = 0; $j -lt $x.Height; $j += 4) { for ($i = 0; $i -lt $x.Width; $i += 4) { $n++; if ($x.GetPixel($i, $j).ToArgb() -ne $y.GetPixel($i, $j).ToArgb()) { $d++ } } }
+    return $d / $n
+  } finally { $x.Dispose(); $y.Dispose() }
+}
 # the test VMs are on VMware's NAT network (VMnet8); its subnet is chosen at VMware's install time
 $script:net = '192.168.42'
 $a = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object InterfaceAlias -like '*VMnet8' | Select-Object -First 1
@@ -57,19 +70,45 @@ switch ($Stage) {
   'install' {
     $ip = Find-Agent
     & "$PSScriptRoot\vm.ps1" put -Ip $ip -Src "$PSScriptRoot\asuser" -Dst /usr/local/bin/asuser | Out-Null
-    Sh $ip 'sed -i "s/\r$//" /usr/local/bin/asuser; chmod +x /usr/local/bin/asuser; pkill konsole; asuser "$(grep -m1 ^Exec= /usr/local/share/applications/calamares.desktop | cut -d= -f2-) >/tmp/cala.out 2>&1 &"; sleep 12; pgrep calamares' | Out-Null
-    & $vnc click $Port 640 493 $VncPass; Start-Sleep 7
-    & $vnc click $Port 140 191 $VncPass; Start-Sleep 3; Shot 'inst-disk'
-    & $vnc click $Port 1082 735 $VncPass; Start-Sleep 4
-    & $vnc click $Port 230 173 $VncPass
-    & $vnc type $Port "test{wait800}{tab}{wait300}{tab}{wait300}{tab}{wait300}$TestPass{tab}{wait300}$TestPass{wait800}" $VncPass
-    foreach ($i in 1..4) { & $vnc click $Port 1082 735 $VncPass; Start-Sleep 4 }
-    Shot 'inst-summary'
-    & $vnc click $Port 1067 735 $VncPass
+    # keep the screen on: a blanked screen makes VMware's VNC server stop answering
+    Sh $ip 'sed -i "s/\r$//" /usr/local/bin/asuser; chmod +x /usr/local/bin/asuser; asuser "kscreen-doctor --dpms on" >/dev/null 2>&1; pkill konsole; pkill -x calamares; sleep 3; asuser "$(grep -m1 ^Exec= /usr/local/share/applications/calamares.desktop | cut -d= -f2-) >/tmp/cala.out 2>&1 &"' | Out-Null
+    # the Welcome page is up once Calamares has checked the requirements (the last one is "partitions")
+    $up = $false
+    for ($i = 0; $i -lt 30 -and -not $up; $i++) { Start-Sleep 3; $up = (Sh $ip 'grep -c "requirement .* \"partitions\" satisfied" /root/.cache/calamares/session.log 2>/dev/null') -match '^[1-9]' }
+    Start-Sleep 4
+    if (-not $up) { Shot 'inst-nowelcome' | Out-Null; throw 'install: the installer did not come up in 90 s' }
+    $script:prev = Shot 'inst-0'
+    # Step: a click, then the screen must change (a new page); otherwise stop with a screenshot, never wait on.
+    function Step([string]$n, [int]$x, [int]$y) {
+      & $vnc click $Port $x $y $VncPass
+      for ($w = 0; $w -lt 5; $w++) {
+        Start-Sleep 2; $s = Shot "inst-$n"
+        if ((Get-ShotDiff $script:prev $s) -gt 0.02) { $script:prev = $s; return }
+      }
+      throw "install: the page did not change after step '$n' (screenshot $s)"
+    }
+    function Field([int]$x, [int]$y, [string]$text) { & $vnc click $Port $x $y $VncPass; Start-Sleep 1; & $vnc type $Port $text $VncPass; Start-Sleep 1 }
+    # positions of the DelayOS installer (Welcome > Region > Keyboard > Drive > User > Edition > Install), 1280x800
+    $next = @(1064, 699)
+    Step 'region'   640 462
+    Step 'keyboard' $next[0] $next[1]
+    Step 'drive'    $next[0] $next[1]
+    & $vnc click $Port 140 157 $VncPass; Start-Sleep 3          # Erase disk
+    Step 'user'     $next[0] $next[1]
+    Field 230 135 'test'                                        # name; login "test" and the computer name follow
+    Field 230 357 $TestPass; Field 436 357 $TestPass
+    Step 'edition'  $next[0] $next[1]
+    if ($Edition -eq 'Lite') { & $vnc click $Port 345 373 $VncPass; Start-Sleep 2 }
+    Step 'summary'  $next[0] $next[1]
+    Step 'progress' 1058 699                                    # Install now
+    $last = ''; $same = 0
     for ($t = 0; $t -lt 120; $t++) {
       Start-Sleep 15
-      $l = Sh $ip 'tail -n 3 /root/.cache/calamares/session.log | cut -c1-120'
+      $l = Sh $ip 'tail -n 3 /root/.cache/calamares/session.log | cut -c1-120; grep -aci "installation failed" /root/.cache/calamares/session.log'
       if ($l -match 'Sleep was never inhibited|uninhibitSleep') { break }
+      if ($l -match '(?m)^[1-9]\d*\s*$') { Shot 'inst-failed' | Out-Null; throw 'install: Calamares reports "Installation failed"' }
+      if ($l -eq $last) { $same++ } else { $same = 0; $last = $l }
+      if ($same -ge 40) { Shot 'inst-stalled' | Out-Null; throw 'install: no progress in session.log for 10 min' }
     }
     Shot 'inst-done'
     Sh $ip 'grep -a "delay-medium\|sb-install" /root/.cache/calamares/session.log /var/log/delayos-winsetup.log | cut -c1-200 | tail -4; grep -aci "installation failed" /root/.cache/calamares/session.log; sync; systemctl poweroff'
@@ -82,7 +121,7 @@ switch ($Stage) {
     $ready = $false
     for ($i = 0; $i -lt 40 -and -not $ready; $i++) {
       Start-Sleep 5
-      $st = & "$PSScriptRoot\guest.ps1" sh -Vmx $vmx -User test -Pass $TestPass -Cmd 'pgrep -x sddm-greeter >/dev/null && echo G; pgrep -u test -x plasmashell >/dev/null && echo S' 2>$null
+      $st = & "$PSScriptRoot\guest.ps1" sh -Vmx $vmx -User test -Pass $TestPass -Cmd 'pgrep -f /usr/bin/sddm-greeter >/dev/null && echo G; pgrep -u test -x plasmashell >/dev/null && echo S' 2>$null
       $ready = ($st -match 'G') -and -not ($st -match 'S')
     }
     Shot 'installed-login'
