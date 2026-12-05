@@ -17,6 +17,10 @@
 #   - the keyrings go first (pacman -S archlinux-keyring delayos-keyring right after the sync: the way Arch
 #     recommends), the rest is one full upgrade (-Su, never a partial one); DKMS kernels get their headers and
 #     compilers in the same transaction (delay-online-setup devtools-targets, as Settings' manual update)
+#   - with Secure Boot on, a new linux-delayos is installed only together with its DelayOS-signed image
+#     (delayos-sb-general carries the signed copy and the SHA-256 of the image it was made from): an
+#     unsigned kernel would not start. Until both are published the kernel waits (with its headers) and
+#     everything else is updated
 #   - the running kernel keeps its modules until the next start: a kernel update deletes
 #     /usr/lib/modules/<running>, so a USB stick, a game pad or a VPN plugged in afterwards would find no
 #     driver; the folder is put back after the transaction and removed once another kernel runs
@@ -118,6 +122,35 @@ clean_modules() {
   done
 }
 
+# --- Secure Boot: the new kernel only with its signed image ---------------------------------------------
+sb_on() {
+  local v
+  v=$(od -An -tu1 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c 2>/dev/null | awk '{print $NF}')
+  [[ $v == 1 ]]
+}
+cached_pkg() { # name: the downloaded package file of the repository version
+  local ver f
+  ver=$(pacman -Si "$1" 2>/dev/null | sed -n 's/^Version *: //p' | head -1)
+  [[ -n $ver ]] || return 1
+  for f in /var/cache/pacman/pkg/"$1-$ver"-*.pkg.tar.*; do
+    [[ -f $f && $f != *.sig ]] && { echo "$f"; return 0; }
+  done
+  return 1
+}
+kernel_signed_ready() { # 0: the linux-delayos about to be installed has its signed image (or none is needed)
+  local kp have want sp
+  pacman -Qq delayos-sb-general >/dev/null 2>&1 && sb_on || return 0
+  kp=$(cached_pkg linux-delayos) || return 1
+  have=$(bsdtar -xOf "$kp" 'usr/lib/modules/*/vmlinuz' 2>/dev/null | sha256sum | awk '{print $1}')
+  if pacman -Qqu delayos-sb-general >/dev/null 2>&1; then
+    sp=$(cached_pkg delayos-sb-general) || return 1
+    want=$(bsdtar -xOf "$sp" usr/share/delayos/secureboot/general/vmlinuz-linux-delayos.sha256 2>/dev/null | awk '{print $1}')
+  else
+    want=$(awk '{print $1}' /usr/share/delayos/secureboot/general/vmlinuz-linux-delayos.sha256 2>/dev/null)
+  fi
+  [[ -n $want && $have == "$want" ]]
+}
+
 run() {
   mkdir -p "$LOGDIR"
   clean_modules
@@ -169,10 +202,21 @@ run() {
       return 0
     fi
     # 2) install from the cache: short, no shutdown or sleep in the middle
+    # 3) Secure Boot: no linux-delayos without its signed image (it would not start)
+    local hold=()
+    if printf '%s
+' "${ups[@]}" | grep -qx linux-delayos && ! kernel_signed_ready; then
+      hold=(--ignore linux-delayos --ignore linux-delayos-headers)
+      kernel=""; reboot=false
+      local kept=()
+      for p in "${ups[@]}"; do [[ $p == linux-delayos || $p == linux-delayos-headers ]] && continue; kept+=("$p"); [[ $p =~ $REBOOT_RE ]] && reboot=true; done
+      ups=("${kept[@]}")
+      log "secure boot: the new linux-delayos waits for its signed image"
+    fi
     keep_modules
     systemd-inhibit --what=shutdown:sleep --who="DelayOS" --mode=block \
       --why="$(lt "시스템 업데이트를 설치하는 중" "Installing system updates"; echo "$LT")" \
-      "${PACMAN[@]}" -Su --needed "${devtools[@]}" >> "$LOG" 2>&1
+      "${PACMAN[@]}" -Su --needed "${hold[@]}" "${devtools[@]}" >> "$LOG" 2>&1
     local rc=$?
     restore_modules
     if (( rc != 0 )); then
@@ -209,5 +253,10 @@ case "${1:-}" in
   run)    [[ $EUID -eq 0 ]] || { echo "run as root" >&2; exit 77; }; run ;;
   status) cat "$STATE" 2>/dev/null || echo '{}' ;;
   clean)  [[ $EUID -eq 0 ]] || exit 77; clean_modules ;;
-  *)      echo "usage: delay-autoupdate run|status|clean" >&2; exit 2 ;;
+  # after a download (pacman -Suw): the pacman options that hold linux-delayos back when its signed image is
+  # not there yet (delay-sys-helper upgrade, Settings' 모두 설치); nothing when it can be installed
+  sb-hold) if pacman -Qqu linux-delayos >/dev/null 2>&1 && ! kernel_signed_ready; then
+             echo "--ignore"; echo "linux-delayos"; echo "--ignore"; echo "linux-delayos-headers"
+           fi ;;
+  *)      echo "usage: delay-autoupdate run|status|clean|sb-hold" >&2; exit 2 ;;
 esac

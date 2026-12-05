@@ -124,7 +124,12 @@ case "$cmd" in
     # installed or they are there: the normal case).
     mapfile -t devtools < <(/usr/lib/delayos/delay-online-setup devtools-targets 2>/dev/null)
     (( ${#devtools[@]} )) && echo ":: DKMS: adding ${devtools[*]}"
-    exec "${PACMAN[@]}" -Syu --needed "${devtools[@]}"
+    # With Secure Boot on, a new linux-delayos must come with its DelayOS-signed image (delayos-sb-general),
+    # or it would not start: download first, then hold the kernel back while its signed image is missing.
+    "${PACMAN[@]}" -Syuw --needed "${devtools[@]}" || exit $?
+    mapfile -t hold < <(/usr/lib/delayos/delay-autoupdate sb-hold 2>/dev/null)
+    (( ${#hold[@]} )) && echo ":: Secure Boot: the new linux-delayos waits for its signed image"
+    exec "${PACMAN[@]}" -Su --needed "${hold[@]}" "${devtools[@]}"
     ;;
   autoupdate)
     case "${1:-}" in on) v=1 ;; off) v=0 ;; *) echo "usage: delay-sys-helper autoupdate on|off" >&2; exit 2 ;; esac
