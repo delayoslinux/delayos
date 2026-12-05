@@ -400,7 +400,7 @@ Window {
         // new one would (scrolled to the top, filters cleared) and asks for its data again; the answer only
         // replaces what is shown when it differs, so an unchanged list is not built again.
         KeptPage { view: "browse"; sourceComponent: browsePage }
-        KeptPage { view: "windows"; sourceComponent: windowsPage }
+        KeptPage { id: windowsL; view: "windows"; sourceComponent: windowsPage }
         KeptPage { view: "installed"; sourceComponent: installedPage }
         KeptPage { view: "macapps"; sourceComponent: macPage }
         KeptPage { view: "linuxapps"; sourceComponent: linuxPage }
@@ -427,6 +427,16 @@ Window {
             // the page asks for the catalog when it is created; a kept page asks again whenever it is shown
             onVisibleChanged: if (visible) { if (active) gstore.reload(); else active = true }
             Component.onCompleted: if (visible) active = true
+        }
+        // 게임 and Windows 앱 are the pages that cost most to build (~50 and ~40 ms of cards): once the Store
+        // has been idle for a moment they are built in the background, a piece per frame (asynchronous
+        // Loader), so the first visit shows them in the next frame instead of a frame late
+        Timer {
+            interval: 1500; running: !Theme.lite          // (not on the light tier: it saves the memory instead)
+            onTriggered: {
+                if (!gamesL.active) { gamesL.asynchronous = true; gamesL.active = true }
+                if (!windowsL.active) { windowsL.asynchronous = true; windowsL.active = true }
+            }
         }
         SToast { id: toast; bottomMargin: 18 }
         SDialog {

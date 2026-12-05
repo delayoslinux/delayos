@@ -141,16 +141,26 @@ def _load():
 
 
 # ---- what is installed (cheap: files only) ------------------------------------------------------
-def _flatpak_installed(ref):
-    return any(os.path.isdir(os.path.join(base, ref)) for base in
-               ("/var/lib/flatpak/app", os.path.expanduser("~/.local/share/flatpak/app")))
+def _flatpaks():
+    """Refs of the installed Flatpak apps (system and user): two directory listings."""
+    refs = set()
+    for base in ("/var/lib/flatpak/app", os.path.expanduser("~/.local/share/flatpak/app")):
+        try:
+            refs.update(os.listdir(base))
+        except OSError:
+            pass
+    return refs
 
 
-def _steam_cmd():
+def _flatpak_installed(ref, have=None):
+    return ref in (have if have is not None else _flatpaks())
+
+
+def _steam_cmd(have=None):
     """argv prefix that starts Steam, or None when Steam is not installed."""
     if shutil.which("steam"):
         return ["steam"]
-    if _flatpak_installed(STEAM_FLATPAK):
+    if _flatpak_installed(STEAM_FLATPAK, have):
         return ["flatpak", "run", STEAM_FLATPAK]
     return None
 
@@ -227,16 +237,16 @@ def _act(g, st):
     if t == "flatpak":
         ref = h["ref"]
         if ref in WRAPPERS and os.path.exists(WRAPPERS[ref][0]):    # DelayOS launcher around the Flatpak
-            if _flatpak_installed(ref):
+            if ref in st["flatpaks"]:
                 return True, {"kind": "run", "label": tr("플레이"), "icon": "media-playback-start", "argv": WRAPPERS[ref], "toast": ""}
             return False, {"kind": "run", "label": tr("설치"), "icon": "download", "argv": [WRAPPERS[ref][0], "--install"], "toast": ""}
-        if _flatpak_installed(ref):
+        if ref in st["flatpaks"]:
             return True, {"kind": "run", "label": tr("플레이"), "icon": "media-playback-start", "argv": ["flatpak", "run", ref], "toast": ""}
         return False, {"kind": "flatpak", "label": tr("설치"), "icon": "download",
                        "app": {"id": ref, "name": g["nameKo"] if KOREAN else g["name"], "source": "flathub", "pkg": ref}}
     if t in LAUNCHERS:
         ref, lname, binary = LAUNCHERS[t]
-        argv = [binary] if shutil.which(binary) else (["flatpak", "run", ref] if _flatpak_installed(ref) else None)
+        argv = st["launchers"][t]
         if argv:
             return False, {"kind": "run", "label": tr("%s 열기") % lname, "icon": "window-new", "argv": argv,
                            "toast": tr("%s에서 %s에 로그인해 설치하세요") % (lname, tr(h.get("service") or "게임"))}
@@ -246,7 +256,11 @@ def _act(g, st):
 
 
 def _state():
-    return {"steam": _steam_cmd(), "steamIds": _steam_installed_ids()}
+    """What is installed, looked up once per answer (not once per game)."""
+    have = _flatpaks()
+    return {"steam": _steam_cmd(have), "steamIds": _steam_installed_ids(), "flatpaks": have,
+            "launchers": {t: [b] if shutil.which(b) else (["flatpak", "run", r] if r in have else None)
+                          for t, (r, _n, b) in LAUNCHERS.items()}}
 
 
 def _lite(g, st):
