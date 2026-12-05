@@ -124,8 +124,10 @@ Secure Boot가 켜진 채로 설치하면 설치 프로그램(Calamares의 `dela
      ISO의 커널을 서명된 이미지로 바꾸고, `/delayos-general-ca.cer`를 넣습니다. BIOS 부팅(syslinux)과 볼륨 UUID·레이블은 그대로입니다. 이 단계에는 개인 키가 필요 없습니다.
      Ventoy처럼 ISO 파일을 자기 GRUB으로 시작하는 도구를 위해 평범한 `/boot/grub/grub.cfg`(커널과 initramfs 한 항목)도 넣습니다. mkarchiso의 systemd-boot 항목(`/loader`)을 지우기 때문에,
      이 파일이 없으면 Ventoy가 고쳐 넣을 initramfs를 찾지 못합니다. DelayOS의 서명된 GRUB은 이 파일을 읽지 않습니다(`/EFI/DelayOS/grub.cfg`만 읽음).
-   - 게시된 `[delayos]` 저장소에 지금 커널로 만든 `delayos-sb-general`이 있으면 키가 없어도 그 패키지를 받아 같은 일을 합니다([packaging.md](packaging.md)의 "새 빌드 장비에서 ISO 다시 만들기").
-   - 키가 없으면 경고를 내고 예전과 같은 ISO(Secure Boot를 꺼야 부팅)를 만듭니다. `shim-signed`(AUR)가 빌드되지 않았을 때도 같습니다.
+   - 게시된 `[delayos]` 저장소에 지금 커널로 만든 `delayos-sb-general`이 있으면 (서명은 이미 되어 있으므로) 그 패키지를 받아 같은 일을 합니다([packaging.md](packaging.md)의 "새 빌드 장비에서 ISO 다시 만들기").
+   - **키가 없으면 빌드가 맨 처음에 멈춥니다**(배포용 ISO는 언제나 서명합니다). 시험용으로만 `sudo ./build.sh --unsigned`(또는 `DELAYOS_UNSIGNED=1`): 파일 이름과 볼륨 레이블에 `UNSIGNED`가 붙고(`delayos-…-UNSIGNED-x86_64.iso`, `DELAYOS_YYYYMM_UNSIGNED`) Secure Boot를 꺼야 부팅합니다. 게시하지 않습니다.
+     키가 있는데도 서명되지 않은 경우(`shim-signed`(AUR)가 빌드되지 않은 경우 등)에는 ISO 이름을 `…-UNSIGNED-x86_64.iso`로 바꾸고 빌드를 실패로 끝냅니다.
+     빌드 VM(`tools/vm/build-vm.ps1 build`)도 시작 전에 `/root/delayos-keys`의 세 파일을 확인합니다(이 VM의 `/root`는 RAM이라 전원을 끄면 키가 사라집니다: 끄지 말고 일시 중지).
 3. 이미 만든 ISO에 나중에 적용할 수도 있습니다(그 ISO의 커널로 만든 `delayos-sb-general` 패키지가 있을 때):
    ```bash
    sudo tools/iso-secureboot.sh --iso delayos-YYYY.MM.DD-x86_64.iso --out delayos-sb.iso \

@@ -124,8 +124,10 @@ and makes the firmware boot entry "DelayOS" point to shim. If the key is already
      replaces the ISO's kernel with the signed image, and adds `/delayos-general-ca.cer`. BIOS boot (syslinux) and the volume UUID and label stay the same. This step does not need the private key.
      For tools like Ventoy that start an ISO file with their own GRUB, it also adds a plain `/boot/grub/grub.cfg` (one entry with the kernel and initramfs). Because mkarchiso's systemd-boot entries (`/loader`) are removed,
      without this file Ventoy cannot find the initramfs it needs to patch in. DelayOS's signed GRUB does not read this file (it reads only `/EFI/DelayOS/grub.cfg`).
-   - If the published `[delayos]` repository has a `delayos-sb-general` built with the current kernel, it downloads that package even without the key and does the same thing ([packaging.md](../ko/packaging.md) (Korean), "Rebuilding the ISO on a new build machine").
-   - If there is no key, it prints a warning and makes the same ISO as before (Secure Boot must be turned off to boot). The same applies when `shim-signed` (AUR) has not been built.
+   - If the published `[delayos]` repository has a `delayos-sb-general` built with the current kernel, it downloads that package (it is already signed) and does the same thing ([packaging.md](../ko/packaging.md) (Korean), "Rebuilding the ISO on a new build machine").
+   - **Without the key the build stops at the very start** (release ISOs are always signed). For tests only: `sudo ./build.sh --unsigned` (or `DELAYOS_UNSIGNED=1`): the file name and volume label get `UNSIGNED` (`delayos-…-UNSIGNED-x86_64.iso`, `DELAYOS_YYYYMM_UNSIGNED`) and it boots with Secure Boot off only. Never publish it.
+     If the key is there but the ISO still ends up unsigned (e.g. `shim-signed` (AUR) was not built), the ISO is renamed `…-UNSIGNED-x86_64.iso` and the build fails.
+     The build VM (`tools/vm/build-vm.ps1 build`) checks the three files in `/root/delayos-keys` before it starts, too (`/root` of that VM is RAM, so the keys are gone after a power-off: suspend it instead).
 3. You can also apply it later to an ISO that is already built (when you have a `delayos-sb-general` package built with that ISO's kernel):
    ```bash
    sudo tools/iso-secureboot.sh --iso delayos-YYYY.MM.DD-x86_64.iso --out delayos-sb.iso \

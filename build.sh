@@ -8,6 +8,10 @@
 #                              and image, Korean by default (live session, installer, Asia/Seoul, Korean input;
 #                              GRUB menu in Korean). Default --flavor global -> out/delayos-YYYY.MM.DD-global-x86_64.iso
 #                              (English, UTC). Each ISO keeps the other language as the second boot entry.
+#   Every ISO is signed for Secure Boot (shim -> GRUB -> linux-delayos, DelayOS general key in
+#   $DELAYOS_KEYS, default /root/delayos-keys): without the keys the build stops before anything else.
+#   sudo ./build.sh --unsigned  (or DELAYOS_UNSIGNED=1) -> a test ISO without Secure Boot, named and labelled
+#                              UNSIGNED (delayos-...-UNSIGNED-x86_64.iso, DELAYOS_YYYYMM_UNSIGNED): never for publishing.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -23,10 +27,11 @@ die()  { printf '\e[1;31m==> ERROR:\e[0m %s\n' "$*"; exit 1; }
 
 [[ $EUID -eq 0 ]] || die "Run as root: sudo $0"
 [[ -f /etc/arch-release ]] || die "This must run on Arch Linux (or Arch in WSL2/VM)."
-CLEAN=0; VARIANT="${DELAYOS_VARIANT:-full}"; FLAVOR="${DELAYOS_FLAVOR:-global}"
+CLEAN=0; UNSIGNED="${DELAYOS_UNSIGNED:-0}"; VARIANT="${DELAYOS_VARIANT:-full}"; FLAVOR="${DELAYOS_FLAVOR:-global}"
 while (( $# )); do
   case $1 in
     --clean) CLEAN=1; shift ;;
+    --unsigned) UNSIGNED=1; shift ;;
     --variant) VARIANT=${2:-}; shift 2 || shift ;;
     --variant=*) VARIANT=${1#--variant=}; shift ;;
     --flavor) FLAVOR=${2:-}; shift 2 || shift ;;
@@ -36,6 +41,17 @@ while (( $# )); do
 done
 [[ $VARIANT == full || $VARIANT == net ]] || die "--variant must be full or net (got '$VARIANT')"
 [[ $FLAVOR == global || $FLAVOR == ko ]] || die "--flavor must be global or ko (got '$FLAVOR')"
+[[ $UNSIGNED == 0 || $UNSIGNED == 1 ]] || die "DELAYOS_UNSIGNED must be 0 or 1 (got '$UNSIGNED')"
+# Release builds are signed. Checked first, before hours of package builds: an ISO built without the keys
+# starts with Secure Boot off only and must not be published (2026.12.05: both ISOs were first built unsigned).
+KEYS="${DELAYOS_KEYS:-/root/delayos-keys}"
+if (( UNSIGNED )); then
+  warn "--unsigned: this ISO is NOT signed for Secure Boot and is named UNSIGNED. Test use only, never publish it."
+else
+  miss=(); for k in delayos-general-signing.key delayos-general-signing.crt delayos-general-ca.crt; do [[ -s $KEYS/$k ]] || miss+=("$k"); done
+  (( ${#miss[@]} == 0 )) || die "No Secure Boot signing keys: $KEYS lacks ${miss[*]}. Copy the DelayOS general key files there (docs/ko/secure-boot.md) and build again, or build a test ISO with --unsigned."
+  log "Secure Boot keys found in $KEYS: this ISO will be signed"
+fi
 if (( CLEAN )); then
   log "Cleaning $WORK"
   # An interrupted mkarchiso/pacstrap leaves /proc, /sys (efivarfs!), /dev and /run of this machine
@@ -672,8 +688,14 @@ if [[ $FLAVOR == ko ]]; then
 else
   ALT_LANG=ko; ALT_TITLE='Start DelayOS in Korean'; ALT_HELP='DelayOS in Korean.'
 fi
-sed -i "s/^iso_version=\"\(.*\)\"\$/iso_version=\"\1-$FLAVOR\"/" "$PROFILE/profiledef.sh"
-grep -q "^iso_version=.*-$FLAVOR\"\$" "$PROFILE/profiledef.sh" || die "profiledef.sh: could not put the flavor ($FLAVOR) into iso_version"
+VTAG=$FLAVOR; (( UNSIGNED )) && VTAG+=-UNSIGNED
+sed -i "s/^iso_version=\"\(.*\)\"\$/iso_version=\"\1-$VTAG\"/" "$PROFILE/profiledef.sh"
+grep -q "^iso_version=.*-$VTAG\"\$" "$PROFILE/profiledef.sh" || die "profiledef.sh: could not put the flavor ($VTAG) into iso_version"
+if (( UNSIGNED )); then
+  # the volume label too (what a file manager shows for the stick): DELAYOS_YYYYMM_UNSIGNED, 23 of 32 characters
+  sed -i 's/^iso_label="\(.*\)"$/iso_label="\1_UNSIGNED"/' "$PROFILE/profiledef.sh"
+  grep -q '^iso_label=.*_UNSIGNED"$' "$PROFILE/profiledef.sh" || die "profiledef.sh: could not mark iso_label UNSIGNED"
+fi
 log "Flavor: $FLAVOR"
 for f in $(grep -rl 'archisobasedir' "$PROFILE/efiboot" "$PROFILE/syslinux" "$PROFILE/grub"); do
   sed -i "s/archisosearchuuid=%ARCHISO_UUID%/& $LIVE_OPTS/" "$f"
@@ -1135,6 +1157,12 @@ if (( SBG_BUILT )); then
   fi
 else
   warn "No general Secure Boot keys: the ISO is not signed and starts with Secure Boot OFF only (docs/ko/secure-boot.md)"
+fi
+# the check at the start found the keys, so a release ISO that still is not signed (shim missing, signing
+# skipped) is an error, not a warning: it is kept for inspection, renamed UNSIGNED so it cannot be published
+if (( ! ISO_SB && ! UNSIGNED )); then
+  mv -f "$ISO" "${ISO%-x86_64.iso}-UNSIGNED-x86_64.iso"
+  die "The ISO was not signed for Secure Boot (see the warnings above). Kept as ${ISO%-x86_64.iso}-UNSIGNED-x86_64.iso: not for publishing."
 fi
 
 # A file of 4 GiB or more (airootfs.sfs grew): a stick made by copying the files (Rufus "ISO mode")

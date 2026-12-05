@@ -86,6 +86,14 @@ switch ($Action) {
     & "$vmw\vmrun.exe" -T ws stop $vmx soft
   }
   'build' {
+    # Release ISOs are signed: /root of this live VM is RAM, so the keys are gone after every power-off.
+    # Checked here first (names and sizes only, never the contents) so no build starts without them;
+    # build.sh checks again. -Env "DELAYOS_UNSIGNED=1" for a test ISO named UNSIGNED.
+    if ($Env -notmatch '(^|\s)DELAYOS_UNSIGNED=1(\s|$)') {
+      $k = G sh -Cmd 'd=${DELAYOS_KEYS:-/root/delayos-keys}; for f in delayos-general-signing.key delayos-general-signing.crt delayos-general-ca.crt; do [ -s "$d/$f" ] || echo "MISSING $f"; done'
+      $miss = @(($k -join "`n") -split "`r?`n" | Where-Object { $_ -match '^MISSING ' } | ForEach-Object { $_.Substring(8) })
+      if ($miss.Count) { throw "build VM has no Secure Boot keys in /root/delayos-keys (missing: $($miss -join ', ')): copy them in first, or -Env 'DELAYOS_UNSIGNED=1' for a test ISO" }
+    }
     $tar = "$Dir\temuos_linux.tar"
     Remove-Item $tar -Force -ErrorAction SilentlyContinue
     # the guest scripts expect the folder name temuos_linux; outputs, git data and internal notes stay out
