@@ -16,6 +16,15 @@ SPage {
     property bool drvLoading: true
     property string drvJob: ""
     property string drvLine: ""
+    property var autoSt: ({ on: true, text: "" })       // automatic updates (sb.system.autoupdate)
+    property bool autoBusy: false
+    property bool autoWant: true
+    function loadAuto() { win.call("sb.system.autoupdate", [], function(r) { if (r && r.on !== undefined) pg.autoSt = r }) }
+    function setAuto(on) {
+        if (autoBusy) return
+        autoBusy = true; autoWant = on
+        sys.spawn("upd-auto", ["pkexec", sys.helper(), "autoupdate", on ? "on" : "off"])
+    }
 
     property string lastCheck: ""       // time of the last check that got an answer (the page showed "now" at every redraw, also before any check and after a failed one)
     // when the last check got an answer (ms): showing the page again within 2 minutes does not check again (each check
@@ -51,7 +60,7 @@ SPage {
         else if (code !== 126 && code !== 127) win.toast(qsTr("업데이트를 완료하지 못했습니다"), "g:cross")      // 126/127: the password prompt was cancelled
     }
     // (not while updates are being installed: the page shows their progress)
-    function refresh() { if (phase === "" && !checking && Date.now() - checkedAt > 120000) check(); if (drvJob === "") loadDrivers() }
+    function refresh() { if (phase === "" && !checking && Date.now() - checkedAt > 120000) check(); if (drvJob === "") loadDrivers(); loadAuto() }
 
     Connections {
         target: sys
@@ -71,6 +80,13 @@ SPage {
         function onProcDone(id, code) {
             if (id === "upd-pacman") { if (code === 0) pg.startFlatpak(); else pg.finish(code) }
             else if (id === "upd-flatpak") pg.finish(code)
+            else if (id === "upd-auto") {
+                pg.autoBusy = false
+                if (code !== 0) autoToggle.sync()
+                if (code === 0) win.toast(pg.autoWant ? qsTr("자동 업데이트를 켰습니다") : qsTr("자동 업데이트를 껐습니다"))
+                else if (code !== 126 && code !== 127) win.toast(qsTr("자동 업데이트 설정을 바꾸지 못했습니다"), "g:cross")      // 126/127: the password prompt was cancelled
+                pg.loadAuto()
+            }
             else if (id === "drv") { pg.drvJob = ""; pg.loadDrivers(); win.toast(code === 0 ? qsTr("드라이버를 설치했습니다. 다시 시작하면 적용됩니다.") : qsTr("드라이버를 설치하지 못했습니다"), code === 0 ? "g:check" : "g:cross") }
         }
     }
@@ -131,6 +147,18 @@ SPage {
                 SText { text: modelData.name; Layout.fillWidth: true; font.pixelSize: 12 }
                 SText { text: (modelData.from ? modelData.from + " → " : "") + (modelData.to || ""); role: "sub"; font.pixelSize: 12 }
             }
+        }
+    }
+    SRow {
+        key: "autoupdate"; icon: "g:autoupdate"; title: qsTr("자동 업데이트")
+        subtitle: pg.autoBusy ? qsTr("바꾸는 중…")
+            : autoToggle.on ? (pg.autoSt.text !== "" ? pg.autoSt.text : qsTr("커널과 시스템, 앱을 하루에 한 번 알아서 업데이트합니다. 게임 중, 배터리 사용 중, 데이터 요금제 연결에서는 기다리고, 설치 전에 스냅샷을 만듭니다."))
+            : qsTr("꺼져 있습니다. 보안 업데이트와 새 커널을 직접 설치해야 합니다.")
+        SToggle {
+            id: autoToggle
+            enabled: !pg.autoBusy
+            checked: !!pg.autoSt.on
+            onToggled: (on) => pg.setAuto(on)
         }
     }
     SRow { icon: "g:bag"; title: qsTr("딜레이스토어"); subtitle: qsTr("앱 업데이트 및 새 앱"); chevron: true; onClicked: sys.detach(["delay-store", "--installed"]) }

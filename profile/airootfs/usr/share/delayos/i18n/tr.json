@@ -988,5 +988,14 @@
  "확인하는 중…": "Denetleniyor…",
  "확인하지 못했습니다. 암호를 다시 입력하세요.": "Doğrulanamadı. Parolanızı yeniden girin.",
  "활동": "Etkinlik",
- "효과와 애니메이션은 이 PC의 기본 그대로": "Efektler ve animasyonlar bu bilgisayarın varsayılanında kalır"
+ "효과와 애니메이션은 이 PC의 기본 그대로": "Efektler ve animasyonlar bu bilgisayarın varsayılanında kalır",
+ "자동 업데이트": "Otomatik güncellemeler",
+ "자동 업데이트를 켰습니다": "Otomatik güncellemeler açıldı",
+ "자동 업데이트를 껐습니다": "Otomatik güncellemeler kapatıldı",
+ "자동 업데이트 설정을 바꾸지 못했습니다": "Otomatik güncellemeler değiştirilemedi",
+ "커널과 시스템, 앱을 하루에 한 번 알아서 업데이트합니다. 게임 중, 배터리 사용 중, 데이터 요금제 연결에서는 기다리고, 설치 전에 스냅샷을 만듭니다.": "Çekirdeği, sistemi ve uygulamaları günde bir kez kendiliğinden günceller. Oyun oynarken, pildeyken veya ölçülü bağlantıda bekler ve kurmadan önce anlık görüntü alır.",
+ "꺼져 있습니다. 보안 업데이트와 새 커널을 직접 설치해야 합니다.": "Kapalı. Güvenlik güncellemelerini ve yeni çekirdekleri kendiniz kurmalısınız.",
+ "%s 자동 설치: 시스템 %d개 · 앱 %d개": "%s otomatik kuruldu: %d sistem · %d uygulama",
+ " · 다시 시작하면 적용됩니다": " · uygulamak için yeniden başlatın",
+ "%s 자동 확인: 최신 상태": "%s otomatik denetlendi: güncel"
 }

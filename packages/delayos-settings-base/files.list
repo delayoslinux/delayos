@@ -74,6 +74,8 @@ usr/lib/delayos/delay-recovery-info
 # what the install medium carries next to the live image (packages, recovery environment)
 usr/lib/delayos/delay-medium
 usr/lib/delayos/delay-online-setup
+# automatic updates: kernel, system, Flatpak apps (units under usr/lib/systemd/; off: /etc/delayos/autoupdate.conf AUTO=0)
+usr/lib/delayos/delay-autoupdate
 # Full / Minimal edition (docs/ko/install-edition.md): the removal list and the tool that applies it
 usr/lib/delayos/delay-edition
 usr/share/delayos/minimal-remove.list

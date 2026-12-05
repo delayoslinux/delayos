@@ -133,6 +133,35 @@ def update_status():
     return {"text": kread("delayosrc", "Updates", "LastResult", "")}
 
 
+def autoupdate():
+    """Automatic updates (delay-autoupdate.timer): on/off (/etc/delayos/autoupdate.conf, on when missing) and the
+    last run (/var/lib/delayos/autoupdate.json, written by delay-autoupdate)."""
+    import json
+    import time
+    on = True
+    for l in _read("/etc/delayos/autoupdate.conf").splitlines():
+        if l.startswith("AUTO="):
+            on = l[5:].strip() != "0"
+    try:
+        st = json.loads(_read("/var/lib/delayos/autoupdate.json", "{}") or "{}")
+    except ValueError:
+        st = {}
+    text = ""
+    if st.get("time"):
+        t = time.localtime(st["time"])
+        when = tr("%1월 %2일 ").replace("%1", str(t.tm_mon)).replace("%2", str(t.tm_mday)) + "%02d:%02d" % (t.tm_hour, t.tm_min)
+        res = st.get("result")
+        if res == "ok":
+            text = tr("%s 자동 설치: 시스템 %d개 · 앱 %d개") % (when, st.get("system", 0), st.get("apps", 0))
+            if st.get("reboot"):
+                text += tr(" · 다시 시작하면 적용됩니다")
+        elif res == "none":
+            text = tr("%s 자동 확인: 최신 상태") % when
+        else:
+            text = when + " · " + (st.get("reason") or "")
+    return {"on": on, "text": text, "result": st.get("result", ""), "reboot": bool(st.get("reboot")),
+            "kernel": st.get("kernel", "")}
+
 def storage():
     drives = []
     seen = set()

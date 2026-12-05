@@ -92,6 +92,20 @@
     <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/delayos/delay-sys-helper</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">upgrade</annotate>
   </action>
+  <action id="org.delayos.syshelper.autoupdate">
+    <description>Turn automatic updates on or off</description>
+    <description xml:lang="ko">자동 업데이트 켜기/끄기</description>
+    <message>Authentication is required to change automatic updates</message>
+    <message xml:lang="ko">자동 업데이트 설정을 바꾸려면 인증이 필요합니다</message>
+    <icon_name>system-software-update</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/delayos/delay-sys-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">autoupdate</annotate>
+  </action>
   <action id="org.delayos.syshelper.clean-cache">
     <description>Clean the update cache</description>
     <description xml:lang="ko">업데이트 캐시 정리</description>

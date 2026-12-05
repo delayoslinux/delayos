@@ -7,6 +7,7 @@
 #   set-lang LOCALE     the system language (delay-setlang LOCALE <home of the calling user>), Settings › 시간 및 언어
 #   remove PKG...       pacman -Rns
 #   upgrade             pacman -Syu (+ the kernel headers and compilers DKMS needs, delay-online-setup devtools-targets)
+#   autoupdate on|off   automatic updates (delay-autoupdate.timer): /etc/delayos/autoupdate.conf AUTO=1|0
 #   clean-cache         paccache -rk1 + -ruk0 (or pacman -Sc)
 #   android-init        old name of delay-android-helper init (LineageOS without Google apps, container not enabled)
 #   enable-service UNIT systemctl enable --now (whitelisted units only)
@@ -124,6 +125,14 @@ case "$cmd" in
     mapfile -t devtools < <(/usr/lib/delayos/delay-online-setup devtools-targets 2>/dev/null)
     (( ${#devtools[@]} )) && echo ":: DKMS: adding ${devtools[*]}"
     exec "${PACMAN[@]}" -Syu --needed "${devtools[@]}"
+    ;;
+  autoupdate)
+    case "${1:-}" in on) v=1 ;; off) v=0 ;; *) echo "usage: delay-sys-helper autoupdate on|off" >&2; exit 2 ;; esac
+    mkdir -p /etc/delayos
+    printf '# DelayOS automatic updates (설정 › 업데이트 및 드라이버): 1 = on, 0 = off
+AUTO=%s
+' "$v" > /etc/delayos/autoupdate.conf.tmp       && chmod 644 /etc/delayos/autoupdate.conf.tmp && exec mv -f /etc/delayos/autoupdate.conf.tmp /etc/delayos/autoupdate.conf
+    exit 1
     ;;
   clean-cache)
     # the newest copy of each installed package stays (a downgrade needs it); nothing of removed ones
@@ -449,5 +458,5 @@ case "$cmd" in
     esac
     ;;
   *)
-    echo "usage: delay-sys-helper install|remove|upgrade|clean-cache|flatpak-lang|set-lang|enable-service|cpu-opt|gpu-setup|edition-full|proton-install|recovery|tools-* ..." >&2; exit 2 ;;
+    echo "usage: delay-sys-helper install|remove|upgrade|autoupdate|clean-cache|flatpak-lang|set-lang|enable-service|cpu-opt|gpu-setup|edition-full|proton-install|recovery|tools-* ..." >&2; exit 2 ;;
 esac

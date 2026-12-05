@@ -1,0 +1,21 @@
+# DelayOS automatic updates (kernel, system, Flatpak apps): delay-autoupdate run, from delay-autoupdate.timer.
+# Lowest CPU and disk priority, never on battery or in the live ISO; snap-pac snapshots the transaction.
+[Unit]
+Description=DelayOS automatic updates
+Documentation=file:///usr/lib/delayos/delay-autoupdate
+Wants=network-online.target
+After=network-online.target snapper-boot.service
+ConditionACPower=true
+ConditionKernelCommandLine=!archisobasedir
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/delayos/delay-autoupdate run
+Nice=19
+CPUWeight=idle
+IOSchedulingClass=idle
+IOWeight=1
+TimeoutStartSec=3h
+# a kill in the middle of pacman would leave the database locked: let the transaction finish
+KillMode=mixed
+KillSignal=SIGINT
