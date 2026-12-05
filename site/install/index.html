@@ -8,27 +8,29 @@
 <meta property="og:locale" content="en_US">
 <meta property="og:title" content="How to install DelayOS">
 <meta property="og:description" content="Download, make a USB stick with Rufus, start from it, install. A guide for Windows users.">
-<meta property="og:image" content="https://robiox-ui.github.io/delayos/img/installer.png">
-<meta name="theme-color" content="#0E1224">
-<link rel="icon" type="image/png" href="../img/favicon.png">
-<link rel="canonical" href="https://robiox-ui.github.io/delayos/install/">
-<meta property="og:url" content="https://robiox-ui.github.io/delayos/install/">
-<link rel="alternate" hreflang="en" href="https://robiox-ui.github.io/delayos/install/">
-<link rel="alternate" hreflang="ko" href="https://robiox-ui.github.io/delayos/ko/install/">
-<link rel="alternate" hreflang="x-default" href="https://robiox-ui.github.io/delayos/install/">
+<meta property="og:image" content="https://delayos.pages.dev/img/installer.png">
+<meta name="theme-color" content="#0B0F1F">
+<link rel="icon" type="image/svg+xml" href="/img/logo.svg">
+<link rel="icon" type="image/png" href="/img/favicon.png">
+<link rel="canonical" href="https://delayos.pages.dev/install/">
+<meta property="og:url" content="https://delayos.pages.dev/install/">
+<link rel="alternate" hreflang="en" href="https://delayos.pages.dev/install/">
+<link rel="alternate" hreflang="ko" href="https://delayos.pages.dev/ko/install/">
+<link rel="alternate" hreflang="x-default" href="https://delayos.pages.dev/install/">
 <script>if(/\/index\.html$/.test(location.pathname))history.replaceState(null,"",location.pathname.replace(/index\.html$/,"")+location.search+location.hash)</script>
-<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="/style.css">
 </head>
-<body>
+<body data-langhint="ko">
 
 <header class="nav">
   <div class="wrap nav-in">
-    <a class="brand" href="../"><img src="../img/lockup.svg" alt="DelayOS" height="28"></a>
-    <nav class="links">
-      <a href="../#features">Features</a>
-      <a href="../#download">Download</a>
-      <a href="https://github.com/robiox-ui/delayos">GitHub</a>
-      <a class="lang" href="../ko/install/" lang="ko" hreflang="ko" onclick="try{localStorage.setItem('delayos-lang','ko')}catch(e){}">한국어</a>
+    <a class="brand" href="/" aria-label="DelayOS home"><img src="/img/lockup.svg" alt="DelayOS" width="94" height="28"></a>
+    <nav class="links" aria-label="Main">
+      <a href="/#gaming">Gaming</a>
+      <a href="/#desktop">Desktop</a>
+      <a class="gh" href="https://github.com/robiox-ui/delayos"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+      <a class="lang" href="/ko/install/" lang="ko" hreflang="ko" data-setlang="ko">한국어</a>
+      <a class="btn primary" href="/#download">Download</a>
     </nav>
   </div>
 </header>
@@ -65,11 +67,11 @@
 
       <li>
         <h3 id="step-1">Download DelayOS</h3>
-        <p>Go to the <a href="../#download">download section</a> and click <b>Download ISO</b>. You get one large file named like <code>delayos-2026.12.04-x86_64.iso</code> (about 4.3 GB<!-- size: measure -->). An <b>ISO</b> is simply a disk image: everything DelayOS needs, packed in one file.</p>
+        <p>Go to the <a href="/#download">download section</a> and click <b>Download Global</b> (or <b>Download Korean</b> for a Korean desktop). You get one large file named like <code>delayos-2026.12.05-global-x86_64.iso</code> (about 4.3 GB<!-- size: measure -->). An <b>ISO</b> is simply a disk image: everything DelayOS needs, packed in one file.</p>
         <p class="muted">Optional: check that the download is not damaged. Open PowerShell in your Downloads folder (in File Explorer: <b>File › Open Windows PowerShell</b>, or right-click the folder background › <b>Open in Terminal</b>) and run:</p>
         <pre class="code"><code>Get-FileHash .\DelayOS-*.iso</code></pre>
         <p class="muted">The long number it prints should match the SHA-256 shown in the download section.</p>
-        <figure class="shot"><img src="../img/install/01-download.png" alt="Screenshot: the Download ISO button on the DelayOS website" width="1280" height="800" loading="lazy"></figure>
+        <figure class="shot"><img src="/img/install/01-download.png" alt="Screenshot: the Download ISO button on the DelayOS website" width="1280" height="800" loading="lazy"></figure>
       </li>
 
       <li>
@@ -84,7 +86,7 @@
         </ol>
         <p class="muted">Why DD mode: it copies the image exactly as it is, which works best for this kind of ISO. <b>Write in ISO Image mode</b> also works; if you use it, keep <b>File system</b> on <b>FAT32</b> (do not change it to NTFS).</p>
         <p class="muted">Alternative: <a href="https://www.ventoy.net">Ventoy</a>. Make a Ventoy stick once, then just copy the ISO file onto it. If your PC has Secure Boot on, Rufus is the simpler choice (see <a href="#secure-boot">Secure Boot</a>).</p>
-        <figure class="shot"><img src="../img/install/02-rufus.png" alt="Screenshot: Rufus with the DelayOS ISO selected, GPT and UEFI (non CSM)" width="1280" height="800" loading="lazy"></figure>
+        <figure class="shot"><img src="/img/install/02-rufus.png" alt="Screenshot: Rufus with the DelayOS ISO selected, GPT and UEFI (non CSM)" width="1280" height="800" loading="lazy"></figure>
       </li>
 
       <li>
@@ -107,21 +109,21 @@
           </tbody>
         </table>
         <p class="muted">No luck with the keys? From Windows: <b>Settings › System › Recovery › Advanced startup › Restart now</b>, then <b>Use a device</b> and pick the USB stick.</p>
-        <figure class="shot"><img src="../img/install/03-bootmenu.png" alt="Photo: a PC boot menu listing the USB stick" width="1280" height="800" loading="lazy"></figure>
+        <figure class="shot"><img src="/img/install/03-bootmenu.png" alt="Photo: a PC boot menu listing the USB stick" width="1280" height="800" loading="lazy"></figure>
       </li>
 
       <li>
         <h3 id="step-4">Choose the USB stick</h3>
         <p>In the boot menu, pick the USB stick with the arrow keys and press <kbd>Enter</kbd>. It is often shown as <b>"UEFI: <i>brand of your stick</i>"</b> (for example "UEFI: SanDisk").</p>
         <p class="muted">A blue screen saying "Verification failed" instead? That is the one-time Secure Boot step, explained in <a href="#secure-boot">Secure Boot</a> below. It takes about a minute.</p>
-        <figure class="shot"><img src="../img/install/04-choose-usb.png" alt="Photo: the USB stick selected in the boot menu" width="1280" height="800" loading="lazy"></figure>
+        <figure class="shot"><img src="/img/install/04-choose-usb.png" alt="Photo: the USB stick selected in the boot menu" width="1280" height="800" loading="lazy"></figure>
       </li>
 
       <li>
         <h3 id="step-5">DelayOS starts</h3>
         <p>A short menu appears. DelayOS starts <b>in English</b> by itself after 5 seconds; for Korean, choose the second entry, <b>DelayOS (한국어)</b>. If the screen stays black or garbled, restart and pick <b>DelayOS safe mode (basic graphics)</b>.</p>
         <p>DelayOS now runs from the USB stick. Nothing on your PC has changed yet. If a welcome window opens, click <b>Install DelayOS</b> (or <b>Try it first</b> to look around). The <b>Install DelayOS</b> icon is also on the desktop, so you can install later.</p>
-        <figure class="shot"><img src="../img/install/05-live-welcome.png" alt="Screenshot: the DelayOS desktop running from the USB stick, with the Install DelayOS icon" width="1280" height="800" loading="lazy"></figure>
+        <figure class="shot"><img src="/img/install/05-live-welcome.png" alt="Screenshot: the DelayOS desktop running from the USB stick, with the Install DelayOS icon" width="1280" height="800" loading="lazy"></figure>
       </li>
 
       <li>
@@ -145,11 +147,11 @@
           <li><b>Time zone and keyboard layout.</b></li>
         </ul>
         <p>Check the summary and click <b>Install</b>. It took about 7 minutes in our tests; a slow USB stick takes longer. When it says it is done, restart, and <b>remove the USB stick</b> when the screen goes dark.</p>
-        <figure class="shot"><img src="../img/install/06-installer-welcome.png" alt="Screenshot: the DelayOS installer welcome screen" width="1280" height="800" loading="lazy"><figcaption>Welcome</figcaption></figure>
-        <figure class="shot"><img src="../img/install/07-installer-disk.png" alt="Screenshot: choosing where to install, with Install alongside and Erase disk" width="1280" height="800" loading="lazy"><figcaption>Where to install</figcaption></figure>
-        <figure class="shot"><img src="../img/install/08-installer-user.png" alt="Screenshot: entering your name and password" width="1280" height="800" loading="lazy"><figcaption>Your account</figcaption></figure>
-        <figure class="shot"><img src="../img/install/09-installer-progress.png" alt="Screenshot: the installer copying files, with a progress bar" width="1280" height="800" loading="lazy"><figcaption>Installing</figcaption></figure>
-        <figure class="shot"><img src="../img/install/10-first-boot.png" alt="Screenshot: DelayOS after the first restart" width="1280" height="800" loading="lazy"><figcaption>First start of the installed DelayOS</figcaption></figure>
+        <figure class="shot"><img src="/img/install/06-installer-welcome.png" alt="Screenshot: the DelayOS installer welcome screen" width="1280" height="800" loading="lazy"><figcaption>Welcome</figcaption></figure>
+        <figure class="shot"><img src="/img/install/07-installer-disk.png" alt="Screenshot: choosing where to install, with Install alongside and Erase disk" width="1280" height="800" loading="lazy"><figcaption>Where to install</figcaption></figure>
+        <figure class="shot"><img src="/img/install/08-installer-user.png" alt="Screenshot: entering your name and password" width="1280" height="800" loading="lazy"><figcaption>Your account</figcaption></figure>
+        <figure class="shot"><img src="/img/install/09-installer-progress.png" alt="Screenshot: the installer copying files, with a progress bar" width="1280" height="800" loading="lazy"><figcaption>Installing</figcaption></figure>
+        <figure class="shot"><img src="/img/install/10-first-boot.png" alt="Screenshot: DelayOS after the first restart" width="1280" height="800" loading="lazy"><figcaption>First start of the installed DelayOS</figcaption></figure>
       </li>
 
     </ol>
@@ -215,11 +217,12 @@
 
 <footer class="foot">
   <div class="wrap foot-in">
-    <img src="../img/logo.svg" alt="" width="28" height="28">
+    <img src="/img/logo.svg" alt="" width="28" height="28">
     <p>DelayOS is built on Arch Linux, KDE Plasma, Wine/Proton, DXVK and many other open-source projects. None of them is affiliated with DelayOS. Rufus, Ventoy, VMware and VirtualBox are made by others. All trademarks belong to their owners.</p>
     <a href="../">DelayOS</a>
   </div>
 </footer>
 
+<script src="/site.js" defer></script>
 </body>
 </html>

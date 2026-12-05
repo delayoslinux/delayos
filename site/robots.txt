@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://delayos.pages.dev/sitemap.xml

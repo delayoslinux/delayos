@@ -8,27 +8,29 @@
 <meta property="og:locale" content="ko_KR">
 <meta property="og:title" content="DelayOS 설치 방법">
 <meta property="og:description" content="다운로드, Rufus로 USB 만들기, USB로 부팅, 설치. Windows 사용자를 위한 안내.">
-<meta property="og:image" content="https://robiox-ui.github.io/delayos/img/installer.png">
-<meta name="theme-color" content="#0E1224">
-<link rel="icon" type="image/png" href="../../img/favicon.png">
-<link rel="canonical" href="https://robiox-ui.github.io/delayos/ko/install/">
-<meta property="og:url" content="https://robiox-ui.github.io/delayos/ko/install/">
-<link rel="alternate" hreflang="en" href="https://robiox-ui.github.io/delayos/install/">
-<link rel="alternate" hreflang="ko" href="https://robiox-ui.github.io/delayos/ko/install/">
-<link rel="alternate" hreflang="x-default" href="https://robiox-ui.github.io/delayos/install/">
+<meta property="og:image" content="https://delayos.pages.dev/img/installer.png">
+<meta name="theme-color" content="#0B0F1F">
+<link rel="icon" type="image/svg+xml" href="/img/logo.svg">
+<link rel="icon" type="image/png" href="/img/favicon.png">
+<link rel="canonical" href="https://delayos.pages.dev/ko/install/">
+<meta property="og:url" content="https://delayos.pages.dev/ko/install/">
+<link rel="alternate" hreflang="en" href="https://delayos.pages.dev/install/">
+<link rel="alternate" hreflang="ko" href="https://delayos.pages.dev/ko/install/">
+<link rel="alternate" hreflang="x-default" href="https://delayos.pages.dev/install/">
 <script>if(/\/index\.html$/.test(location.pathname))history.replaceState(null,"",location.pathname.replace(/index\.html$/,"")+location.search+location.hash)</script>
-<link rel="stylesheet" href="../../style.css">
+<link rel="stylesheet" href="/style.css">
 </head>
 <body>
 
 <header class="nav">
   <div class="wrap nav-in">
-    <a class="brand" href="../"><img src="../../img/lockup.svg" alt="DelayOS" height="28"></a>
-    <nav class="links">
-      <a href="../#features">기능</a>
-      <a href="../#download">다운로드</a>
-      <a href="https://github.com/robiox-ui/delayos">GitHub</a>
-      <a class="lang" href="../../install/" lang="en" hreflang="en" onclick="try{localStorage.setItem('delayos-lang','en')}catch(e){}">English</a>
+    <a class="brand" href="/ko/" aria-label="DelayOS 홈"><img src="/img/lockup-ko.svg" alt="딜레이OS" height="28"></a>
+    <nav class="links" aria-label="주 메뉴">
+      <a href="/ko/#gaming">게임</a>
+      <a href="/ko/#desktop">데스크톱</a>
+      <a class="gh" href="https://github.com/robiox-ui/delayos"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+      <a class="lang" href="/install/" lang="en" hreflang="en" data-setlang="en">English</a>
+      <a class="btn primary" href="/ko/#download">다운로드</a>
     </nav>
   </div>
 </header>
@@ -65,11 +67,11 @@
 
       <li>
         <h3 id="step-1">DelayOS 받기</h3>
-        <p><a href="../#download">다운로드</a>에서 <b>ISO 다운로드</b>를 누릅니다. <code>delayos-2026.12.04-x86_64.iso</code> 같은 이름의 큰 파일(약 4.3 GB<!-- size: measure -->) 하나를 받게 됩니다. <b>ISO</b>는 DelayOS에 필요한 모든 것을 파일 하나에 담은 디스크 이미지입니다.</p>
+        <p><a href="/ko/#download">다운로드</a>에서 <b>한국어판 다운로드</b>를 누릅니다(영어 화면을 원하면 <b>Global 다운로드</b>). <code>delayos-2026.12.05-ko-x86_64.iso</code> 같은 이름의 큰 파일(약 4.3 GB<!-- size: measure -->) 하나를 받게 됩니다. <b>ISO</b>는 DelayOS에 필요한 모든 것을 파일 하나에 담은 디스크 이미지입니다.</p>
         <p class="muted">선택: 받은 파일이 손상되지 않았는지 확인할 수 있습니다. 다운로드 폴더에서 PowerShell을 열고(파일 탐색기에서 폴더 빈 곳을 오른쪽 클릭 › <b>터미널에서 열기</b>) 다음을 실행합니다.</p>
         <pre class="code"><code>Get-FileHash .\DelayOS-*.iso</code></pre>
         <p class="muted">나온 긴 숫자가 다운로드 칸에 적힌 SHA-256과 같으면 됩니다.</p>
-        <figure class="shot"><img src="../../img/install/01-download.png" alt="스크린샷: DelayOS 사이트의 ISO 다운로드 버튼" width="1280" height="800" loading="lazy"></figure>
+        <figure class="shot"><img src="/img/install/01-download.png" alt="스크린샷: DelayOS 사이트의 ISO 다운로드 버튼" width="1280" height="800" loading="lazy"></figure>
       </li>
 
       <li>
@@ -84,7 +86,7 @@
         </ol>
         <p class="muted">DD 모드를 권하는 이유: 이미지를 있는 그대로 복사하므로 이런 종류의 ISO에 가장 잘 맞습니다. <b>ISO 이미지 모드로 쓰기</b>도 됩니다. 이때는 <b>파일 시스템</b>을 <b>FAT32</b>로 두세요(NTFS로 바꾸지 마세요).</p>
         <p class="muted">다른 방법: <a href="https://www.ventoy.net">Ventoy</a>. Ventoy USB를 한 번 만들어 두면 ISO 파일을 복사하기만 하면 됩니다. Secure Boot가 켜진 PC라면 Rufus가 더 간단합니다(<a href="#secure-boot">Secure Boot</a> 참고).</p>
-        <figure class="shot"><img src="../../img/install/02-rufus.png" alt="스크린샷: DelayOS ISO를 고르고 GPT, UEFI (CSM 아님)로 설정한 Rufus" width="1280" height="800" loading="lazy"></figure>
+        <figure class="shot"><img src="/img/install/02-rufus.png" alt="스크린샷: DelayOS ISO를 고르고 GPT, UEFI (CSM 아님)로 설정한 Rufus" width="1280" height="800" loading="lazy"></figure>
       </li>
 
       <li>
@@ -107,21 +109,21 @@
           </tbody>
         </table>
         <p class="muted">키로 안 되면 Windows에서: <b>설정 › 시스템 › 복구 › 고급 시작 › 지금 다시 시작</b> 다음 <b>장치 사용</b>에서 USB를 고릅니다.</p>
-        <figure class="shot"><img src="../../img/install/03-bootmenu.png" alt="사진: USB가 보이는 PC 부팅 메뉴" width="1280" height="800" loading="lazy"></figure>
+        <figure class="shot"><img src="/img/install/03-bootmenu.png" alt="사진: USB가 보이는 PC 부팅 메뉴" width="1280" height="800" loading="lazy"></figure>
       </li>
 
       <li>
         <h3 id="step-4">USB 고르기</h3>
         <p>부팅 메뉴에서 화살표 키로 USB를 고르고 <kbd>Enter</kbd>를 누릅니다. 흔히 <b>"UEFI: <i>USB 제조사 이름</i>"</b>으로 보입니다(예: "UEFI: SanDisk").</p>
         <p class="muted">대신 "Verification failed"라는 파란 화면이 나오나요? 처음 한 번만 하는 Secure Boot 단계입니다. 아래 <a href="#secure-boot">Secure Boot</a>를 보세요. 1분 정도 걸립니다.</p>
-        <figure class="shot"><img src="../../img/install/04-choose-usb.png" alt="사진: 부팅 메뉴에서 USB를 고른 모습" width="1280" height="800" loading="lazy"></figure>
+        <figure class="shot"><img src="/img/install/04-choose-usb.png" alt="사진: 부팅 메뉴에서 USB를 고른 모습" width="1280" height="800" loading="lazy"></figure>
       </li>
 
       <li>
         <h3 id="step-5">DelayOS 시작</h3>
         <p>짧은 메뉴가 나옵니다. 5초 뒤 <b>영어</b>로 저절로 시작합니다. 한국어로 쓰려면 두 번째 항목 <b>DelayOS (한국어)</b>를 고르세요. 화면이 검게 남거나 깨지면 다시 시작해서 <b>DelayOS safe mode (basic graphics)</b>를 고릅니다.</p>
         <p>이제 DelayOS가 USB에서 돌아갑니다. 아직 PC에는 아무것도 바뀌지 않았습니다. 환영 창이 열리면 <b>DelayOS 설치</b>를 누릅니다(둘러보려면 <b>먼저 써 보기</b>). 바탕화면에도 <b>DelayOS 설치</b> 아이콘이 있으니 나중에 설치해도 됩니다.</p>
-        <figure class="shot"><img src="../../img/install/05-live-welcome.png" alt="스크린샷: USB에서 실행 중인 DelayOS 바탕화면과 DelayOS 설치 아이콘" width="1280" height="800" loading="lazy"></figure>
+        <figure class="shot"><img src="/img/install/05-live-welcome.png" alt="스크린샷: USB에서 실행 중인 DelayOS 바탕화면과 DelayOS 설치 아이콘" width="1280" height="800" loading="lazy"></figure>
       </li>
 
       <li>
@@ -145,11 +147,11 @@
           <li><b>시간대와 키보드 배열.</b></li>
         </ul>
         <p>요약을 확인하고 <b>설치</b>를 누릅니다. 테스트에서는 7분 정도 걸렸고, 느린 USB면 더 걸립니다. 끝났다고 나오면 다시 시작하고, 화면이 꺼지면 <b>USB를 뽑습니다</b>.</p>
-        <figure class="shot"><img src="../../img/install/06-installer-welcome.png" alt="스크린샷: DelayOS 설치 프로그램 환영 화면" width="1280" height="800" loading="lazy"><figcaption>환영</figcaption></figure>
-        <figure class="shot"><img src="../../img/install/07-installer-disk.png" alt="스크린샷: 함께 설치와 디스크 지우기가 있는 설치 위치 화면" width="1280" height="800" loading="lazy"><figcaption>설치할 위치</figcaption></figure>
-        <figure class="shot"><img src="../../img/install/08-installer-user.png" alt="스크린샷: 이름과 암호 입력" width="1280" height="800" loading="lazy"><figcaption>계정</figcaption></figure>
-        <figure class="shot"><img src="../../img/install/09-installer-progress.png" alt="스크린샷: 진행 막대와 함께 파일을 복사하는 설치 프로그램" width="1280" height="800" loading="lazy"><figcaption>설치 중</figcaption></figure>
-        <figure class="shot"><img src="../../img/install/10-first-boot.png" alt="스크린샷: 처음 다시 시작한 뒤의 DelayOS" width="1280" height="800" loading="lazy"><figcaption>설치한 DelayOS 첫 시작</figcaption></figure>
+        <figure class="shot"><img src="/img/install/06-installer-welcome.png" alt="스크린샷: DelayOS 설치 프로그램 환영 화면" width="1280" height="800" loading="lazy"><figcaption>환영</figcaption></figure>
+        <figure class="shot"><img src="/img/install/07-installer-disk.png" alt="스크린샷: 함께 설치와 디스크 지우기가 있는 설치 위치 화면" width="1280" height="800" loading="lazy"><figcaption>설치할 위치</figcaption></figure>
+        <figure class="shot"><img src="/img/install/08-installer-user.png" alt="스크린샷: 이름과 암호 입력" width="1280" height="800" loading="lazy"><figcaption>계정</figcaption></figure>
+        <figure class="shot"><img src="/img/install/09-installer-progress.png" alt="스크린샷: 진행 막대와 함께 파일을 복사하는 설치 프로그램" width="1280" height="800" loading="lazy"><figcaption>설치 중</figcaption></figure>
+        <figure class="shot"><img src="/img/install/10-first-boot.png" alt="스크린샷: 처음 다시 시작한 뒤의 DelayOS" width="1280" height="800" loading="lazy"><figcaption>설치한 DelayOS 첫 시작</figcaption></figure>
       </li>
 
     </ol>
@@ -215,11 +217,12 @@
 
 <footer class="foot">
   <div class="wrap foot-in">
-    <img src="../../img/logo.svg" alt="" width="28" height="28">
+    <img src="/img/logo.svg" alt="" width="28" height="28">
     <p>DelayOS는 Arch Linux, KDE Plasma, Wine/Proton, DXVK 등 많은 오픈소스 프로젝트 위에 만들어졌습니다. 이 프로젝트들은 DelayOS와 관계가 없습니다. Rufus, Ventoy, VMware, VirtualBox는 다른 곳에서 만든 프로그램입니다. 모든 상표는 각 소유자의 것입니다.</p>
     <a href="../">DelayOS</a>
   </div>
 </footer>
 
+<script src="/site.js" defer></script>
 </body>
 </html>

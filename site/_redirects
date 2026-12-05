@@ -1,0 +1,5 @@
+# Cloudflare Pages. Old addresses of the GitHub Pages site.
+/install.html      /install/      301
+/ko/install.html   /ko/install/   301
+/index.html        /              301
+/ko/index.html     /ko/           301
