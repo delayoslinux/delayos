@@ -28,6 +28,9 @@ from i18n import tr, KOREAN     # noqa: E402
 
 DATA = "/usr/share/delayos/store/games.json"
 DATA_D = "/etc/delayos/store/games.d"
+# the games' own pictures, shipped: <id>_cover.webp (400x600 poster), <id>_hero.webp (1280x413 banner),
+# <id>_logo.webp (the title logo, transparent); any of them may be missing
+ART = "/usr/share/delayos/store/games"
 STEAM_FLATPAK = "com.valvesoftware.Steam"
 LAUNCHERS = {  # how.type -> (flatpak ref, name, native binary)
     "lutris": ("net.lutris.Lutris", "Lutris", "lutris"),
@@ -43,6 +46,18 @@ IMG_RE = re.compile(r"^https://[a-z0-9.-]+\.steamstatic\.com/[A-Za-z0-9/_.-]{1,2
 PAGE_RE = re.compile(r"^https://[A-Za-z0-9.-]{4,100}(/[A-Za-z0-9/_.~%?=&+-]{0,200})?$")
 
 _cache = {"sig": None, "doc": None}
+_art = []
+
+
+def _art_of(gid):
+    """{cover, hero, logo}: file paths of the pictures this game has (empty for a missing one)."""
+    if not _art:
+        try:
+            _art.append(set(os.listdir(ART)))
+        except OSError:
+            _art.append(set())
+    have = _art[0]
+    return {k: (ART + "/" + gid + "_" + k + ".webp") if (gid + "_" + k + ".webp") in have else "" for k in ("cover", "hero", "logo")}
 
 
 def _s(v, limit=400):
@@ -86,7 +101,7 @@ def _norm(d):
         "cats": [c for c in (_s(x, 24) for x in d.get("cats") or []) if c][:8],
         "platform": plat, "verify": d.get("verify") is True, "free": d.get("free") is True, "how": h,
         "ac": _s(d.get("ac"), 80), "note": _s(d.get("note"), 500), "kw": _s(d.get("kw"), 200).lower(),
-        "image": img if IMG_RE.match(img) else "", "source": _s(d.get("source"), 300),
+        "image": img if IMG_RE.match(img) else "", "source": _s(d.get("source"), 300), **_art_of(gid),
     }
 
 
@@ -236,7 +251,7 @@ def _state():
 
 def _lite(g, st):
     installed, act = _act(g, st)
-    r = {k: g[k] for k in ("id", "name", "nameKo", "pub", "cats", "platform", "verify", "free", "ac", "note", "image", "source")}
+    r = {k: g[k] for k in ("id", "name", "nameKo", "pub", "cats", "platform", "verify", "free", "ac", "note", "image", "source", "cover", "hero", "logo")}
     h = g["how"]
     r.update(installed=installed, act=act, badge=BADGES[g["platform"]], howText=_how_text(g), howType=h["type"],
              page=h.get("page", ""), requires=[])

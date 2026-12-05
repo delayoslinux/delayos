@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import QtQuick.Controls.Basic as C
 import DelayUI
 import DelaySys
@@ -93,10 +94,50 @@ Item {
                 SText { anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; role: "sub"; font.pixelSize: 12
                     text: page.d ? qsTr("게임 %1개 · 전체 %2개 (바로 %3 · 딜레이엔진 %4)").arg(page.shown.length).arg(page.d.games.length).arg(page.d.counts.native).arg(page.d.counts.windows) : "" }
             }
+            // a shelf of posters: the games of the chosen category that have one (the cards below show the rest)
+            ListView {
+                id: shelf
+                width: parent.width; height: 210 + 26
+                visible: count > 0
+                orientation: ListView.Horizontal; spacing: 12; clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                cacheBuffer: 400
+                model: page.shown.filter(function(g) { return !!g.cover }).slice(0, 24)
+                delegate: Item {
+                    width: 140; height: shelf.height
+                    Rectangle {
+                        id: pst
+                        width: 140; height: 210; radius: Theme.rMd; color: Theme.card
+                        border.width: 1; border.color: Theme.rim
+                        scale: pma2.pressed ? 0.97 : 1
+                        Behavior on scale { NumberAnimation { duration: Theme.ms(80) } }
+                        Image {
+                            anchors.fill: parent; anchors.margins: 1
+                            source: "file://" + modelData.cover
+                            sourceSize: Qt.size(Math.ceil(140 * (Screen.devicePixelRatio || 1)), 0)
+                            asynchronous: true; fillMode: Image.PreserveAspectCrop
+                        }
+                        Rectangle { anchors.fill: parent; anchors.margins: -2; radius: Theme.rMd + 2; color: "transparent"; border.width: 3; border.color: Theme.windowBg }
+                        SLight { radius: pst.radius; lit: pma2.containsMouse || pma2.activeFocus; edge: false }
+                        MouseArea { id: pma2; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; activeFocusOnTab: true
+                                    onActiveFocusChanged: Theme.focusRing(pst, activeFocus); Keys.onPressed: (e) => Theme.keyClick(e, pma2)
+                                    onClicked: win.gameId = modelData.id }
+                    }
+                    SText { y: 216; width: parent.width; text: modelData.nameKo; font.pixelSize: 12; elide: Text.ElideRight }
+                }
+                // a mouse wheel scrolls the page (a horizontal row would otherwise eat it); Shift + wheel this row
+                WheelHandler { acceptedDevices: PointerDevice.Mouse
+                    onWheel: (w) => {
+                        if (w.modifiers & Qt.ShiftModifier)
+                            shelf.contentX = Math.max(0, Math.min(shelf.contentWidth - shelf.width, shelf.contentX - w.angleDelta.y))
+                        else
+                            flick.contentY = Math.max(0, Math.min(flick.contentHeight - flick.height, flick.contentY - w.angleDelta.y))
+                    } }
+            }
             SSpinner { visible: !page.d; size: 28; anchors.horizontalCenter: parent.horizontalCenter }
             // The cards sit where the Flow put them (12 px apart, left to right, 256 px high), but only the
             // rows near the visible part of the page exist: a fixed set of cards is handed along while the
-            // page scrolls, so 117 games cost what three screenfuls cost.
+            // page scrolls, so 150 games cost what three screenfuls cost.
             Item {
                 id: grid
                 width: parent.width
@@ -127,7 +168,7 @@ Item {
             }
             SText { visible: !!page.d && page.shown.length === 0; text: qsTr("이 조건에 맞는 게임이 없습니다."); role: "sub"; font.pixelSize: 13 }
             SText { width: parent.width; visible: !!page.d; role: "sub"; font.pixelSize: 11; wrapMode: Text.Wrap; elide: Text.ElideNone; lineHeight: 1.25
-                text: qsTr("실행 여부는 %1 기준이며(Steam, areweanticheatyet.com, Flathub 확인) 게임 업데이트로 달라질 수 있습니다. 게임 그림은 Steam에서 불러오며, 게임 이름과 상표는 각 소유자의 것입니다.").arg(page.d ? page.d.checked : "") }
+                text: qsTr("실행 여부는 %1 기준이며(Steam, areweanticheatyet.com, Flathub 확인) 게임 업데이트로 달라질 수 있습니다. 게임 그림과 이름, 상표는 각 소유자의 것입니다.").arg(page.d ? page.d.checked : "") }
         }
     }
 
@@ -162,17 +203,28 @@ Item {
                 Column {
                     id: pcol
                     width: parent.width; spacing: 10
-                    Item {
-                        width: parent.width; height: Math.round(width * 215 / 460)
-                        visible: dpic.status === Image.Ready
-                        Image { id: dpic; anchors.fill: parent; source: panel.g.image || ""; asynchronous: true; fillMode: Image.PreserveAspectCrop; sourceSize: Qt.size(920, 430) }
-                        Rectangle { anchors.fill: parent; anchors.margins: -3; radius: Theme.rMd; color: "transparent"; border.width: 3; border.color: panel.color }
+                    // the game's banner and title logo (a banner is 1280x413; others are cropped to it)
+                    GameArt {
+                        width: parent.width; height: Math.round(width * 413 / 1280)
+                        game: panel.g; radius: Theme.rMd; maskColor: panel.color
                     }
                     Item {
-                        width: parent.width; height: tcol.implicitHeight
+                        width: parent.width; height: Math.max(tcol.implicitHeight, poster.visible ? poster.height : 0)
+                        // its poster beside the name, when there is one
+                        Image {
+                            id: poster
+                            visible: status === Image.Ready
+                            width: 56; height: 84
+                            source: panel.g.cover ? "file://" + panel.g.cover : ""
+                            sourceSize: Qt.size(112, 168)
+                            asynchronous: true; fillMode: Image.PreserveAspectCrop
+                            Rectangle { anchors.fill: parent; anchors.margins: -2; radius: Theme.rXs + 2; color: "transparent"; border.width: 2; border.color: panel.color }
+                        }
                         Column {
                             id: tcol
-                            width: parent.width - 40; spacing: 2
+                            x: poster.visible ? poster.width + 12 : 0
+                            anchors.verticalCenter: poster.visible ? parent.verticalCenter : undefined
+                            width: parent.width - 40 - x; spacing: 2
                             SText { width: parent.width; text: panel.g.nameKo || ""; font.pixelSize: 20; font.weight: Font.DemiBold; wrapMode: Text.Wrap; elide: Text.ElideNone }
                             SText { width: parent.width; role: "sub"; font.pixelSize: 12
                                 text: [panel.g.name !== panel.g.nameKo ? panel.g.name : "", panel.g.pub, panel.g.free ? qsTr("무료") : ""].filter(function(s) { return !!s }).join(" · ") }

@@ -2,10 +2,9 @@ import QtQuick
 import DelayUI
 import DelaySys
 
-// Game tile of the Store (게임, Windows 앱, search): the header picture inset in the tile (Steam's public header
-// image, loaded at run time; a genre-coloured tile with the first letter when there is none or the PC is
-// offline), Korean name, publisher, the honest platform badge (+ 설치됨), and one pill-shaped action whose
-// progress fills it from the left.
+// Game tile of the Store (게임, Windows 앱, search): the game's banner and title logo inset in the tile
+// (GameArt: shipped pictures, else Steam's header loaded at run time, else a genre-coloured tile), Korean name,
+// publisher, the honest platform badge (+ 설치됨), and one pill-shaped action whose progress fills it from the left.
 Rectangle {
     id: card
     property var game: ({})
@@ -33,37 +32,13 @@ Rectangle {
 
     MouseArea { id: ma; activeFocusOnTab: true; onActiveFocusChanged: Theme.focusRing(parent, activeFocus); Keys.onPressed: (e) => Theme.keyClick(e, ma); anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: card.open() }
 
-    // header: 460x215 picture or the generic tile, inset 6 px
-    Item {
+    // header: the game's banner with its logo (GameArt), inset 6 px
+    GameArt {
         id: head
         x: 6; y: 6; width: parent.width - 12; height: Math.round(width * 215 / 460)
-        Rectangle {
-            id: tile
-            anchors.fill: parent
-            radius: Theme.rSm
-            // generic tile (no third-party artwork is shipped): genre colour + the first letter of the name
-            readonly property string c0: {
-                var c = card.game.cats || [], g = ["fps", "moba", "rpg", "racing", "indie"]
-                for (var i = 0; i < c.length; i++) if (g.indexOf(c[i]) >= 0) return c[i]
-                return c.length ? c[c.length - 1] : ""
-            }
-            readonly property var pal: ({ fps: ["#E0464E", "#6B2430"], moba: ["#6B5BD6", "#2B2560"], rpg: ["#1E9E9A", "#123E44"], racing: ["#F07A2E", "#5A2A12"],
-                                          indie: ["#2FA66A", "#143A26"], korea: ["#4D6BFE", "#1C2A66"], free: ["#2D8CD8", "#123450"] })[c0] || ["#5A5F6B", "#26282E"]
-            gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: tile.pal[1] } GradientStop { position: 1; color: tile.pal[0] } }
-            SIcon { x: 10; y: 10; name: "g:gamepad"; size: 16; tint: Qt.rgba(1, 1, 1, 0.55) }
-            SText { anchors.centerIn: parent; visible: !pic.visible; text: (card.game.nameKo || "").substr(0, 1); color: Qt.rgba(1, 1, 1, 0.92); font.pixelSize: 40; font.weight: Font.Bold }
-        }
-        Image {
-            id: pic
-            anchors.fill: parent
-            visible: status === Image.Ready
-            source: card.game.image || ""
-            sourceSize: Qt.size(460, 215)
-            asynchronous: true
-            fillMode: Image.PreserveAspectCrop
-        }
-        // rounds the picture's corners without an effect layer
-        Rectangle { anchors.fill: parent; anchors.margins: -3; radius: Theme.rSm + 3; color: "transparent"; border.width: 3; border.color: card.color }
+        game: card.game
+        maskColor: card.color
+        logoScale: 1.15
     }
     Column {
         x: 14; y: head.y + head.height + 10; width: parent.width - 28
