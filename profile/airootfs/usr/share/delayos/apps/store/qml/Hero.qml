@@ -8,7 +8,8 @@ import DelaySys
 Rectangle {
     id: hero
     property var icons: ({})            // app id -> icon (storeback.home().icons): a few real apps on the dark tiles
-    readonly property var iconApps: ["com.valvesoftware.Steam", "com.discordapp.Discord", "org.libreoffice.LibreOffice", "org.gimp.GIMP"]
+    readonly property var iconApps: ["com.valvesoftware.Steam", "com.discordapp.Discord", "org.libreoffice.LibreOffice", "org.gimp.GIMP",
+                                      "org.mozilla.firefox", "com.google.Chrome", "org.telegram.desktop", "com.spotify.Client"]
     height: 232
     radius: Theme.rXl
     clip: true
@@ -20,16 +21,17 @@ Rectangle {
     }
     SLight { radius: hero.radius; tone: Qt.lighter(Theme.accent, 1.4) }
 
-    // floating tiles: [x, y (parts of the area), size, kind]; kind 0 dark, 1-3 accent with a glyph, 4 the logo,
-    // 5-8 a dark tile with an app icon
+    // floating tiles: [x, y (parts of the area), size, kind]; kind 1-3 accent with a glyph, 4 the logo,
+    // 5-12 a dark tile with an app icon (iconApps). No empty tile: four plain dark ones looked like icons that
+    // failed to load (install test, 2026-12-06).
     Item {
         anchors.right: parent.right
         width: parent.width * 0.40; height: parent.height
         Repeater {
             model: [
-                [0.05, 0.62, 44, 5], [0.22, 0.30, 40, 0], [0.38, 0.06, 38, 2], [0.40, 0.52, 62, 4], [0.58, 0.24, 42, 6],
-                [0.64, 0.70, 40, 3], [0.72, 0.04, 44, 0], [0.80, 0.40, 50, 1], [0.92, 0.16, 40, 7], [0.90, 0.72, 44, 8],
-                [0.10, 0.08, 36, 0], [0.28, 0.82, 34, 0]
+                [0.05, 0.62, 44, 5], [0.22, 0.30, 40, 9], [0.38, 0.06, 38, 2], [0.40, 0.52, 62, 4], [0.58, 0.24, 42, 6],
+                [0.64, 0.70, 40, 3], [0.72, 0.04, 44, 10], [0.80, 0.40, 50, 1], [0.92, 0.16, 40, 7], [0.90, 0.72, 44, 8],
+                [0.10, 0.08, 36, 11], [0.28, 0.82, 34, 12]
             ]
             Rectangle {
                 readonly property var d: modelData

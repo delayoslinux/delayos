@@ -39,7 +39,8 @@ TRENDING = ["com.usebottles.bottles", "io.github.ilya_zlobintsev.LACT", "net.dav
             "org.prismlauncher.PrismLauncher", "io.github.flattool.Warehouse", "com.github.tchx84.Flatseal",
             "org.signal.Signal", "md.obsidian.Obsidian", "com.visualstudio.code", "org.blender.Blender", "org.kde.kdenlive"]
 # apps whose icons the home banner draws on its floating tiles (Hero.qml iconApps)
-HERO_IDS = ["com.valvesoftware.Steam", "com.discordapp.Discord", "org.libreoffice.LibreOffice", "org.gimp.GIMP"]
+HERO_IDS = ["com.valvesoftware.Steam", "com.discordapp.Discord", "org.libreoffice.LibreOffice", "org.gimp.GIMP",
+            "org.mozilla.firefox", "com.google.Chrome", "org.telegram.desktop", "com.spotify.Client"]
 # catalogue source -> what the installer and the QML call it
 _SRC = {"flathub": "flathub", "flatpak": "flathub", "repo": "repo", "delayos": "repo", "engine": "engine", "web": "web"}
 _ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$")
