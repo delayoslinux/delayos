@@ -1,0 +1,6 @@
+[Unit]
+Description=DelayOS: fetch the Flathub app catalog for the Store after boot
+
+[Timer]
+OnBootSec=90s
+RandomizedDelaySec=30s

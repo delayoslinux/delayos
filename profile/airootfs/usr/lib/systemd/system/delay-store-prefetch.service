@@ -1,0 +1,21 @@
+# DelayOS: fetch the Flathub catalog (AppStream) in the background after boot, so the first start of the
+# Delay Store does not wait for it. Without it the Store downloaded the catalog when it was opened first
+# (up to 25 s of a spinner on a fresh install). Same rule as the Store's own refresh: only when the
+# catalog is missing or older than three days, so most boots make no request at all. Installs nothing.
+[Unit]
+Description=DelayOS: fetch the Flathub app catalog for the Store
+ConditionPathExists=/usr/bin/flatpak
+ConditionKernelCommandLine=!archisobasedir
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=10min
+ExecStart=/bin/sh -c '\
+  flatpak remotes --system --columns=name 2>/dev/null | grep -qx flathub || exit 0; \
+  d=/var/lib/flatpak/appstream/flathub/$$(uname -m)/active; \
+  [ -d "$$d" ] && [ -z "$$(find "$$d/" -maxdepth 0 -mmin +4320)" ] && exit 0; \
+  exec /usr/bin/flatpak update --system --appstream flathub --noninteractive'
