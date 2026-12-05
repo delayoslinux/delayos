@@ -4,6 +4,10 @@
 #   sudo ./build.sh --clean    -> wipe work dir first
 #   sudo ./build.sh --variant net  (or DELAYOS_VARIANT=net) -> out/delayos-YYYY.MM.DD-x86_64-net.iso, the
 #                              small net install ISO (tools/net-variant.sh; the full ISO is unchanged)
+#   sudo ./build.sh --flavor ko    (or DELAYOS_FLAVOR=ko) -> out/delayos-YYYY.MM.DD-ko-x86_64.iso: the same packages
+#                              and image, Korean by default (live session, installer, Asia/Seoul, Korean input;
+#                              GRUB menu in Korean). Default --flavor global -> out/delayos-YYYY.MM.DD-global-x86_64.iso
+#                              (English, UTC). Each ISO keeps the other language as the second boot entry.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -19,16 +23,19 @@ die()  { printf '\e[1;31m==> ERROR:\e[0m %s\n' "$*"; exit 1; }
 
 [[ $EUID -eq 0 ]] || die "Run as root: sudo $0"
 [[ -f /etc/arch-release ]] || die "This must run on Arch Linux (or Arch in WSL2/VM)."
-CLEAN=0; VARIANT="${DELAYOS_VARIANT:-full}"
+CLEAN=0; VARIANT="${DELAYOS_VARIANT:-full}"; FLAVOR="${DELAYOS_FLAVOR:-global}"
 while (( $# )); do
   case $1 in
     --clean) CLEAN=1; shift ;;
     --variant) VARIANT=${2:-}; shift 2 || shift ;;
     --variant=*) VARIANT=${1#--variant=}; shift ;;
+    --flavor) FLAVOR=${2:-}; shift 2 || shift ;;
+    --flavor=*) FLAVOR=${1#--flavor=}; shift ;;
     *) shift ;;   # other arguments were always ignored
   esac
 done
 [[ $VARIANT == full || $VARIANT == net ]] || die "--variant must be full or net (got '$VARIANT')"
+[[ $FLAVOR == global || $FLAVOR == ko ]] || die "--flavor must be global or ko (got '$FLAVOR')"
 if (( CLEAN )); then
   log "Cleaning $WORK"
   # An interrupted mkarchiso/pacstrap leaves /proc, /sys (efivarfs!), /dev and /run of this machine
@@ -632,6 +639,19 @@ done
 # memory and then unmounts the medium. That costs minutes on a USB 2 stick, and the installer needs
 # the medium: the image itself (unpackfs), the kernels and /delayos (packages, recovery environment).
 LIVE_OPTS='quiet splash plymouth.use-simpledrm systemd.show_status=false rd.systemd.show_status=false loglevel=3 rd.udev.log_level=3 vt.global_cursor_default=0 nowatchdog split_lock_detect=off module_blacklist=pcspkr i915.modeset=1 amdgpu.modeset=1 nvme_load=yes copytoram=n cow_spacesize=10G'
+# Flavor (the user's decision, 2026-12-05): two ISOs with the same packages and image, only the default
+# language differs. global: English live session (the image as it is), second entry Korean (delay.lang=ko).
+# ko: every live entry carries delay.lang=ko (Korean session, installer, Asia/Seoul, Korean input from the
+# first start: /usr/lib/delayos/delay-livelang), second entry English (delay.lang=en; delay-livelang reads
+# the last delay.lang= of the command line). The file name says which one it is (iso_version below).
+if [[ $FLAVOR == ko ]]; then
+  LIVE_OPTS="$LIVE_OPTS delay.lang=ko"; ALT_LANG=en; ALT_TITLE='Start DelayOS in English'; ALT_HELP='DelayOS in English.'
+else
+  ALT_LANG=ko; ALT_TITLE='Start DelayOS in Korean'; ALT_HELP='DelayOS in Korean.'
+fi
+sed -i "s/^iso_version=\"\(.*\)\"\$/iso_version=\"\1-$FLAVOR\"/" "$PROFILE/profiledef.sh"
+grep -q "^iso_version=.*-$FLAVOR\"\$" "$PROFILE/profiledef.sh" || die "profiledef.sh: could not put the flavor ($FLAVOR) into iso_version"
+log "Flavor: $FLAVOR"
 for f in $(grep -rl 'archisobasedir' "$PROFILE/efiboot" "$PROFILE/syslinux" "$PROFILE/grub"); do
   sed -i "s/archisosearchuuid=%ARCHISO_UUID%/& $LIVE_OPTS/" "$f"
 done
@@ -662,12 +682,12 @@ fi
 # BIOS: a copy of the main syslinux entry right after it; UEFI without the signed GRUB: a copy of the main
 # systemd-boot entry; UEFI with it: tools/iso-secureboot/grub.cfg has both entries itself.
 if [[ -f $f ]] && ! grep -q '^LABEL delayko' "$f"; then
-  perl -0pi -e '
+  ALT_LANG="$ALT_LANG" perl -0pi -e '
     s{(^LABEL arch(?:64)?\n.*?^APPEND [^\n]*\n)}{ my $b = $1; my $c = $b;
-      $b =~ s/^MENU LABEL .*$/MENU LABEL DelayOS (English)/m;
+      $b =~ s/^MENU LABEL .*$/MENU LABEL DelayOS/m;
       $c =~ s/^LABEL arch(?:64)?$/LABEL delayko/m;
-      $c =~ s/^MENU LABEL .*$/MENU LABEL DelayOS (Korean)/m;
-      $c =~ s/^(APPEND [^\n]*?)( %KERNEL_PARAMS%)?$/$1 delay.lang=ko$2/m;
+      $c =~ s/^MENU LABEL .*$/MENU LABEL DelayOS ($ENV{ALT_LANG})/m;
+      $c =~ s/^(APPEND [^\n]*?)( %KERNEL_PARAMS%)?$/$1 delay.lang=$ENV{ALT_LANG}$2/m;
       $c =~ s/^TEXT HELP\n.*?^ENDTEXT\n//ms;
       "$b\n$c" }mse' "$f"
   grep -q '^LABEL delayko' "$f" || warn "syslinux: no Korean entry added (archiso_sys-linux.cfg changed?)"
@@ -682,7 +702,7 @@ if [[ -f $f && -f $T ]]; then
   perl -0pi -e 's/^MENU TITLE .*$/MENU TITLE DelayOS/m;
     s/^MENU AUTOBOOT .*\n//m; s/^(MENU TITLE .*\n)/$1MENU AUTOBOOT Starting DelayOS in # second{,s}...\n/m;
     s/^MENU MARGIN .*$/MENU MARGIN 6/m' "$H" 2>/dev/null
-  F="$f" T="$T" perl -e '
+  F="$f" T="$T" ALT_TITLE="$ALT_TITLE" ALT_HELP="$ALT_HELP" perl -e '
     sub rd { local $/; open my $h, "<", $_[0] or die "$_[0]: $!"; <$h> }
     sub blocks { my %b; my @o; for my $x (split /(?=^LABEL )/m, $_[0]) { next unless $x =~ /^LABEL (\S+)/; $b{$1} = $x; push @o, $1 } return (\%b, \@o) }
     sub entry { my ($blk, $label, $help) = @_; return "" unless defined $blk; my $c = $blk;
@@ -695,7 +715,7 @@ if [[ -f $f && -f $T ]]; then
     my $help = "Press Enter to start DelayOS. You can install it from the desktop.";
     my $sys = entry($s->{$main}, "Start DelayOS", $help) =~ s/^(LABEL \S+\n)/$1MENU DEFAULT\n/mr;
     $sys .= entry($s->{delaysafe}, "Start DelayOS (safe graphics)", "For a black screen or a frozen logo: basic graphics.");
-    $sys .= entry($s->{delayko}, "Start DelayOS in Korean", "DelayOS in Korean.");
+    $sys .= entry($s->{delayko}, $ENV{ALT_TITLE}, $ENV{ALT_HELP});
     my $tail = entry($t->{existing}, "Boot from hard disk", "Start the system that is installed on this PC.");
     $tail .= entry($t->{reboot}, "Restart", "");
     $tail .= "MENU BEGIN advanced\nMENU TITLE Advanced options\nMENU LABEL Advanced options >\n\n";
@@ -715,7 +735,7 @@ main_entry=$(grep -l 'archisobasedir' "$E"/*.conf 2>/dev/null | grep -v -e speec
 if [[ -f $main_entry ]]; then
   sed -i 's/^title .*/title    Start DelayOS/' "$main_entry"
   # file name sorts right after the main entry ("01-archiso-linux" < "01-archiso-x-ko") and before "02-..."
-  sed -e 's/^title .*/title    Start DelayOS in Korean/' -e '/^options/s/$/ delay.lang=ko/' "$main_entry" > "$E/01-archiso-x-ko.conf"
+  sed -e "s/^title .*/title    $ALT_TITLE/" -e "/^options/s/\$/ delay.lang=$ALT_LANG/" "$main_entry" > "$E/01-archiso-x-ko.conf"
   # safe graphics (nomodeset) as in the BIOS menu, for an ISO without the signed GRUB (tools/iso-secureboot.sh
   # has its own safe entry); sorts right after the Korean one
   if grep -qF -- "$LIVE_OPTS" "$main_entry"; then
@@ -1072,7 +1092,7 @@ if (( SBG_BUILT )); then
   SBG_PKG=$(ls -t "$LOCALREPO"/delayos-sb-general-*.pkg.tar.zst | head -n1)
   if [[ -f $SHIM_PKG ]]; then
     log "Making the ISO start with Secure Boot on (shim + DelayOS general key)"
-    if ! bash "$HERE/tools/iso-secureboot.sh" --iso "$ISO" --out "$ISO.sb" --sb-pkg "$SBG_PKG" --shim-pkg "$SHIM_PKG" --opts "$LIVE_OPTS" --work "$WORK/iso-secureboot"; then
+    if ! bash "$HERE/tools/iso-secureboot.sh" --iso "$ISO" --out "$ISO.sb" --sb-pkg "$SBG_PKG" --shim-pkg "$SHIM_PKG" --opts "$LIVE_OPTS" --flavor "$FLAVOR" --work "$WORK/iso-secureboot"; then
       rm -f "$ISO.sb"
       die "The Secure Boot boot path could not be put on the ISO. $ISO is left as mkarchiso wrote it: it starts with Secure Boot off only."
     fi

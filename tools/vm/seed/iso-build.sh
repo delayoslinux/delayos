@@ -6,12 +6,16 @@ exec > >(tee -a /mnt/work/build.log | tee -a /dev/ttyS0) 2>&1
 echo "### BUILD-VM: build start $(date)"
 rm -rf /mnt/work/build /mnt/work/DONE
 mkdir -p /mnt/work/build /mnt/work/out
-rm -f /mnt/work/out/delayos-*.iso /mnt/work/out/delayos-*.iso.sha256
+set -a; [ -f /root/build.env ] && . /root/build.env; set +a
+# only the ISO of this flavor is replaced: the Global and the Korean ISO are built one after the other
+# and published together (build.sh --flavor); an ISO without a flavor in its name is from an older build
+fl=${DELAYOS_FLAVOR:-global}
+rm -f /mnt/work/out/delayos-*-"$fl"-x86_64.iso /mnt/work/out/delayos-*-"$fl"-x86_64.iso.sha256 \
+      /mnt/work/out/delayos-[0-9][0-9][0-9][0-9].[0-9][0-9].[0-9][0-9]-x86_64.iso /mnt/work/out/delayos-[0-9][0-9][0-9][0-9].[0-9][0-9].[0-9][0-9]-x86_64.iso.sha256
 tar -x -C /mnt/work/build -f /root/temuos_linux.tar || exit 1
 cd /mnt/work/build/temuos_linux || exit 1
 sed -i 's/\r$//' build.sh aur-packages.txt profile/packages.x86_64 profile/packages-medium.x86_64 2>/dev/null
 chmod +x build.sh
-set -a; [ -f /root/build.env ] && . /root/build.env; set +a
 DELAYOS_REPO_STATE=/mnt/work/delayos-repo WORK=/mnt/work/w OUT=/mnt/work/out ./build.sh
 rc=$?
 echo "### BUILD-VM: build.sh exit code $rc"

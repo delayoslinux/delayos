@@ -5,6 +5,7 @@
 #
 #   tools/iso-secureboot.sh --iso IN.iso --out OUT.iso \
 #       --sb-pkg delayos-sb-general-*.pkg.tar.zst --shim-pkg shim-signed*.pkg.tar.zst \
+#       [--flavor global|ko]   ko: Korean menu, the second entry starts the English session (build.sh --flavor)
 #       [--opts "kernel options after archisosearchuuid=..."] [--install-dir arch] [--work DIR]
 #
 # What changes in the ISO (everything else, including BIOS boot through syslinux, is replayed 1:1):
@@ -29,7 +30,7 @@ warn() { printf '\e[1;33m==> WARNING:\e[0m %s\n' "$*" >&2; }
 die()  { printf '\e[1;31m==> ERROR:\e[0m %s\n' "$*" >&2; exit 1; }
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-IN="" OUT="" SBPKG="" SHIMPKG="" OPTS="" INSTALL_DIR=arch ARCH=x86_64 WORK="" FONT=/usr/share/grub/unicode.pf2
+IN="" OUT="" SBPKG="" SHIMPKG="" OPTS="" INSTALL_DIR=arch ARCH=x86_64 WORK="" FONT=/usr/share/grub/unicode.pf2 FLAVOR=global
 while (( $# )); do
   case $1 in
     --iso) IN=$2; shift 2 ;;
@@ -40,11 +41,14 @@ while (( $# )); do
     --install-dir) INSTALL_DIR=$2; shift 2 ;;
     --work) WORK=$2; shift 2 ;;
     --font) FONT=$2; shift 2 ;;
+    --flavor) FLAVOR=$2; shift 2 ;;
     -h|--help) sed -n '2,24p' "${BASH_SOURCE[0]}"; exit 0 ;;
     *) die "unknown argument: $1" ;;
   esac
 done
 [[ -f $IN ]] || die "--iso: no such file: $IN"
+[[ $FLAVOR == global || $FLAVOR == ko ]] || die "--flavor must be global or ko"
+ALT_LANG=ko; ALT_TITLE="Start DelayOS in Korean"; [[ $FLAVOR == ko ]] && { ALT_LANG=en; ALT_TITLE="Start DelayOS in English"; }
 [[ -n $OUT && $OUT != "$IN" ]] || die "--out must be a new file"
 [[ -f $SBPKG ]] || die "--sb-pkg: no delayos-sb-general package: $SBPKG"
 [[ -f $SHIMPKG ]] || die "--shim-pkg: no shim-signed package: $SHIMPKG"
@@ -99,7 +103,7 @@ install -m644 "$G/grubx64.efi"  "$WORK/tree/EFI/BOOT/grubx64.efi"
 SAFE_OPTS=$(echo " ${OPTS//|/ } " | sed -e 's/ quiet / /; s/ splash / /; s/ plymouth.use-simpledrm / /' \
   -e 's/ i915.modeset=1 / /; s/ amdgpu.modeset=1 / /'); SAFE_OPTS="${SAFE_OPTS# }nomodeset"
 sed -e "s|@SEARCH_FILE@|$SEARCH_FILE|g" -e "s|@ISO_UUID@|$UUID|g" -e "s|@INSTALL_DIR@|$INSTALL_DIR|g" -e "s|@ARCH@|$ARCH|g" \
-    -e "s|@LIVE_OPTS@|${OPTS//|/ }|g" -e "s|@SAFE_OPTS@|$SAFE_OPTS|g" -e 's/\r$//' "$HERE/iso-secureboot/grub.cfg" > "$WORK/tree/EFI/DelayOS/grub.cfg"
+    -e "s|@LIVE_OPTS@|${OPTS//|/ }|g" -e "s|@SAFE_OPTS@|$SAFE_OPTS|g" -e "s|@FLAVOR@|$FLAVOR|g" -e "s|@ALT_LANG@|$ALT_LANG|g" -e 's/\r$//' "$HERE/iso-secureboot/grub.cfg" > "$WORK/tree/EFI/DelayOS/grub.cfg"
 grep -q '@[A-Z_]*@' "$WORK/tree/EFI/DelayOS/grub.cfg" && die "grub.cfg still has placeholders"
 if command -v grub-script-check >/dev/null; then
   grub-script-check "$WORK/tree/EFI/DelayOS/grub.cfg" || die "tools/iso-secureboot/grub.cfg has a syntax error"
@@ -135,8 +139,8 @@ menuentry "Start DelayOS" --class delayos --class gnu-linux --class os {
     linux /$INSTALL_DIR/boot/$ARCH/vmlinuz-linux-delayos archisobasedir=$INSTALL_DIR archisosearchuuid=$UUID ${OPTS//|/ }
     initrd /$INSTALL_DIR/boot/$ARCH/initramfs-linux-delayos.img
 }
-menuentry "Start DelayOS in Korean" --class delayos --class gnu-linux --class os {
-    linux /$INSTALL_DIR/boot/$ARCH/vmlinuz-linux-delayos archisobasedir=$INSTALL_DIR archisosearchuuid=$UUID ${OPTS//|/ } delay.lang=ko
+menuentry "$ALT_TITLE" --class delayos --class gnu-linux --class os {
+    linux /$INSTALL_DIR/boot/$ARCH/vmlinuz-linux-delayos archisobasedir=$INSTALL_DIR archisosearchuuid=$UUID ${OPTS//|/ } delay.lang=$ALT_LANG
     initrd /$INSTALL_DIR/boot/$ARCH/initramfs-linux-delayos.img
 }
 EOF
