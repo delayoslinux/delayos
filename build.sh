@@ -503,7 +503,12 @@ while read -r n _; do
   for c in "$LOCALREPO/$n"-*.pkg.tar.zst; do
     [[ -f $c && $(bsdtar -xOf "$c" .PKGINFO 2>/dev/null | sed -n 's/^pkgname = //p') == "$n" ]] && f=$c
   done
-  [[ -n $f ]] || { warn "$n (removed by Lite) was not built: switching Lite to Full cannot bring it back"; continue; }
+  if [[ -z $f ]]; then
+    # moved to the Arch repositories (umu-launcher: multilib, python-pyclip: extra): the AUR step installed it
+    # from there and the switch to Full gets it from there as well
+    pacman -Si "$n" >/dev/null 2>&1 && continue
+    warn "$n (removed by Lite) was not built: switching Lite to Full cannot bring it back"; continue
+  fi
   v=$(bsdtar -xOf "$f" .PKGINFO | sed -n 's/^pkgver = //p')
   bsdtar -tf "$CPOOL/delayos.db.tar.gz" 2>/dev/null | grep -qx "$n-$v/" || AURLITE+=("$f")
 done < "$HERE/profile/airootfs/usr/share/delayos/minimal-remove.list"
