@@ -6,7 +6,7 @@
 #   autotest.ps1 -Name dd -Port 5924 -Stage verify -Firmware efi [-SecureBoot]   boot the installed system without the medium
 # The click positions are those of the 1280x800 installer window. Screenshots go to -Shots.
 # -TestPass: password of the throwaway user "test" that the installation creates in the test VM (default $env:DELAYOS_TEST_PASS).
-param([string]$Name, [int]$Port, [ValidateSet('mok','live','install','verify')][string]$Stage, [int]$CerIndex = 3,
+param([string]$Name, [int]$Port, [ValidateSet('mok','live','install','verify')][string]$Stage, [int]$CerIndex = 3, [int]$LiveWait = 150,
       [string]$Firmware = 'efi', [switch]$SecureBoot, [int]$MemMB = 6144, [string]$TestPass = $env:DELAYOS_TEST_PASS,
       [string]$Root = "$env:USERPROFILE\BrookOS-vm", [string]$Shots = "$env:TEMP\delayos-shots", [string]$VncPass = $env:DELAYOS_VNC_PASS)
 $vnc = "$PSScriptRoot\vnc.exe"; $vmx = "$Root\test\$Name\$Name.vmx"
@@ -44,6 +44,10 @@ switch ($Stage) {
     & $vnc type $Port '{enter}' $VncPass
   }
   'live' {
+    # The agent is typed into a terminal of the live desktop: give the live system time to reach it (-LiveWait s,
+    # from the start of this stage). Typed earlier, the keys went to the GRUB menu ("e" opened its editor) and the
+    # boot never went on. (vmrun checkToolsState is no help: it does not report "running" for the live system.)
+    Start-Sleep $LiveWait; Shot 'live-before-agent'
     & "$PSScriptRoot\vm.ps1" boot -Port $Port -VncPass $VncPass
     Start-Sleep 5
     $ip = Find-Agent; "agent: $ip"
@@ -73,7 +77,16 @@ switch ($Stage) {
   'verify' {
     Start-Sleep 12
     & "$PSScriptRoot\testvm.ps1" -Name $Name -Firmware $Firmware -SecureBoot:$SecureBoot -NoMedia -Port $Port -MemMB $MemMB -VncPass $VncPass
-    Start-Sleep 70; Shot 'installed-login'
+    # Type the password only into the SDDM greeter: wait until it runs and no session of "test" exists.
+    # Typed blind into a desktop, it would land in whatever has the focus (the Start search sent it to the web once).
+    $ready = $false
+    for ($i = 0; $i -lt 40 -and -not $ready; $i++) {
+      Start-Sleep 5
+      $st = & "$PSScriptRoot\guest.ps1" sh -Vmx $vmx -User test -Pass $TestPass -Cmd 'pgrep -x sddm-greeter >/dev/null && echo G; pgrep -u test -x plasmashell >/dev/null && echo S' 2>$null
+      $ready = ($st -match 'G') -and -not ($st -match 'S')
+    }
+    Shot 'installed-login'
+    if (-not $ready) { throw 'verify: no SDDM greeter without a session after 200 s: the password is not typed' }
     & $vnc type $Port "$TestPass{enter}" $VncPass; Start-Sleep 25; Shot 'installed-desktop'
     & "$PSScriptRoot\guest.ps1" sh -Vmx $vmx -User test -Pass $TestPass -Cmd '[ -d /sys/firmware/efi ] && mokutil --sb-state || echo BIOS; uname -r; pacman -Q wine-staging proton-delayos steam distrobox; cat /var/lib/delay/edition 2>&1 | tr "\n" ";"; echo; ls /usr/share/delayos/recovery/image/delayos-re/x86_64/ 2>&1; lsblk -o NAME,SIZE,FSTYPE,LABEL | grep -v "fd0\|zram"; ls /var/lib/delay | tr "\n" " "; systemctl --failed --no-pager | tail -2'
   }
