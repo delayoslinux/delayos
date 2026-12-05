@@ -49,6 +49,7 @@ usr/lib/qt6/qml/org/delayos/
 usr/lib/systemd/user/plasma-plasmashell.service.d/delayos-osd.conf
 usr/local/bin/delay-game-key
 usr/local/bin/delay-screenshot-full
+usr/local/bin/delay-lite-ui
 usr/local/bin/delay-lowmem-session
 usr/local/bin/delay-stock-session
 usr/local/bin/delay-open

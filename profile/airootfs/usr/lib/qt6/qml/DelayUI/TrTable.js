@@ -221,7 +221,8 @@ var T = {
   "확인하는 중…": "جارٍ التحقق…",
   "확인하지 못했습니다. 암호를 다시 입력하세요.": "تعذّر التحقق. أدخل كلمة المرور مرة أخرى.",
   "활동": "النشاط",
-  "효과와 애니메이션은 이 PC의 기본 그대로": "تبقى التأثيرات والحركات على الإعداد الافتراضي لهذا الكمبيوتر"
+  "효과와 애니메이션은 이 PC의 기본 그대로": "تبقى التأثيرات والحركات على الإعداد الافتراضي لهذا الكمبيوتر",
+  "가상 머신(VirtualBox, VMware)에서 설치하고 있다면: 이 가상 머신을 끄고 새로 만드세요. 가상 하드 디스크 크기는 40 GB로 정하세요(처음에 제안되는 8 GB는 너무 작습니다).": "هل تثبّت في جهاز افتراضي (VirtualBox أو VMware)؟ أوقف تشغيل هذا الجهاز الافتراضي وأنشئ جهازًا جديدًا بقرص صلب افتراضي سعته 40 جيجابايت (الـ 8 جيجابايت المقترحة صغيرة جدًا)."
  },
  "de": {
   "  ·  지금": "  ·  jetzt",
@@ -444,7 +445,8 @@ var T = {
   "확인하는 중…": "Wird geprüft…",
   "확인하지 못했습니다. 암호를 다시 입력하세요.": "Überprüfung fehlgeschlagen. Geben Sie Ihr Kennwort erneut ein.",
   "활동": "Aktivität",
-  "효과와 애니메이션은 이 PC의 기본 그대로": "Effekte und Animationen bleiben beim Standard dieses PCs"
+  "효과와 애니메이션은 이 PC의 기본 그대로": "Effekte und Animationen bleiben beim Standard dieses PCs",
+  "가상 머신(VirtualBox, VMware)에서 설치하고 있다면: 이 가상 머신을 끄고 새로 만드세요. 가상 하드 디스크 크기는 40 GB로 정하세요(처음에 제안되는 8 GB는 너무 작습니다).": "Installation in einer virtuellen Maschine (VirtualBox, VMware)? Schalten Sie diese virtuelle Maschine aus und erstellen Sie eine neue mit einer 40-GB-Festplatte (die vorgeschlagenen 8 GB sind zu klein)."
  },
  "en": {
   "Full 에디션: Windows 앱과 게임(Wine + Proton), Steam, Android 앱, 다른 Linux 시스템의 앱이 들어 있습니다.": "Full edition: Windows apps and games (Wine + Proton), Steam, Android apps and apps from other Linux systems are included.",
@@ -677,7 +679,8 @@ var T = {
   "확인하는 중…": "Checking…",
   "확인하지 못했습니다. 암호를 다시 입력하세요.": "Couldn't verify. Enter your password again.",
   "활동": "Activity",
-  "효과와 애니메이션은 이 PC의 기본 그대로": "Effects and animations stay at this PC's default"
+  "효과와 애니메이션은 이 PC의 기본 그대로": "Effects and animations stay at this PC's default",
+  "가상 머신(VirtualBox, VMware)에서 설치하고 있다면: 이 가상 머신을 끄고 새로 만드세요. 가상 하드 디스크 크기는 40 GB로 정하세요(처음에 제안되는 8 GB는 너무 작습니다).": "Installing in a virtual machine (VirtualBox, VMware)? Turn this virtual machine off and create a new one with a 40 GB virtual hard disk (the suggested 8 GB is too small)."
  },
  "es": {
   "  ·  지금": "  ·  ahora",
@@ -900,7 +903,8 @@ var T = {
   "확인하는 중…": "Comprobando…",
   "확인하지 못했습니다. 암호를 다시 입력하세요.": "No se pudo verificar. Vuelve a escribir la contraseña.",
   "활동": "Actividad",
-  "효과와 애니메이션은 이 PC의 기본 그대로": "Los efectos y animaciones se quedan como el predeterminado de este PC"
+  "효과와 애니메이션은 이 PC의 기본 그대로": "Los efectos y animaciones se quedan como el predeterminado de este PC",
+  "가상 머신(VirtualBox, VMware)에서 설치하고 있다면: 이 가상 머신을 끄고 새로 만드세요. 가상 하드 디스크 크기는 40 GB로 정하세요(처음에 제안되는 8 GB는 너무 작습니다).": "¿Instalas en una máquina virtual (VirtualBox, VMware)? Apaga esta máquina virtual y crea una nueva con un disco duro virtual de 40 GB (los 8 GB sugeridos son muy poco)."
  },
  "fr": {
   "  ·  지금": "  ·  maintenant",
@@ -1123,7 +1127,8 @@ var T = {
   "확인하는 중…": "Vérification…",
   "확인하지 못했습니다. 암호를 다시 입력하세요.": "Vérification impossible. Saisissez à nouveau votre mot de passe.",
   "활동": "Activité",
-  "효과와 애니메이션은 이 PC의 기본 그대로": "Les effets et animations restent à la valeur par défaut de ce PC"
+  "효과와 애니메이션은 이 PC의 기본 그대로": "Les effets et animations restent à la valeur par défaut de ce PC",
+  "가상 머신(VirtualBox, VMware)에서 설치하고 있다면: 이 가상 머신을 끄고 새로 만드세요. 가상 하드 디스크 크기는 40 GB로 정하세요(처음에 제안되는 8 GB는 너무 작습니다).": "Installation dans une machine virtuelle (VirtualBox, VMware) ? Éteignez cette machine virtuelle et créez-en une nouvelle avec un disque dur virtuel de 40 Go (les 8 Go proposés sont trop peu)."
  },
  "hi": {
   "  ·  지금": "  ·  अभी",
@@ -1345,7 +1350,8 @@ var T = {
   "확인하는 중…": "जाँच की जा रही है…",
   "확인하지 못했습니다. 암호를 다시 입력하세요.": "सत्यापित नहीं किया जा सका। अपना पासवर्ड फिर से दर्ज करें।",
   "활동": "गतिविधि",
-  "효과와 애니메이션은 이 PC의 기본 그대로": "प्रभाव और एनिमेशन इस PC के डिफ़ॉल्ट पर रहते हैं"
+  "효과와 애니메이션은 이 PC의 기본 그대로": "प्रभाव और एनिमेशन इस PC के डिफ़ॉल्ट पर रहते हैं",
+  "가상 머신(VirtualBox, VMware)에서 설치하고 있다면: 이 가상 머신을 끄고 새로 만드세요. 가상 하드 디스크 크기는 40 GB로 정하세요(처음에 제안되는 8 GB는 너무 작습니다).": "क्या आप वर्चुअल मशीन (VirtualBox, VMware) में इंस्टॉल कर रहे हैं? इस वर्चुअल मशीन को बंद करें और 40 GB वर्चुअल हार्ड डिस्क वाली नई मशीन बनाएँ (सुझाई गई 8 GB बहुत कम है)।"
  },
  "id": {
   "  ·  지금": "  ·  sekarang",
@@ -1567,7 +1573,8 @@ var T = {
   "확인하는 중…": "Memeriksa…",
   "확인하지 못했습니다. 암호를 다시 입력하세요.": "Tidak dapat memverifikasi. Masukkan kata sandi Anda lagi.",
   "활동": "Aktivitas",
-  "효과와 애니메이션은 이 PC의 기본 그대로": "Efek dan animasi tetap pada default PC ini"
+  "효과와 애니메이션은 이 PC의 기본 그대로": "Efek dan animasi tetap pada default PC ini",
+  "가상 머신(VirtualBox, VMware)에서 설치하고 있다면: 이 가상 머신을 끄고 새로 만드세요. 가상 하드 디스크 크기는 40 GB로 정하세요(처음에 제안되는 8 GB는 너무 작습니다).": "Memasang di mesin virtual (VirtualBox, VMware)? Matikan mesin virtual ini dan buat yang baru dengan hard disk virtual 40 GB (8 GB yang disarankan terlalu kecil)."
  },
  "it": {
   "  ·  지금": "  ·  ora",
@@ -1790,7 +1797,8 @@ var T = {
   "확인하는 중…": "Verifica…",
   "확인하지 못했습니다. 암호를 다시 입력하세요.": "Impossibile verificare. Immetti di nuovo la password.",
   "활동": "Attività",
-  "효과와 애니메이션은 이 PC의 기본 그대로": "Effetti e animazioni restano sul valore predefinito di questo PC"
+  "효과와 애니메이션은 이 PC의 기본 그대로": "Effetti e animazioni restano sul valore predefinito di questo PC",
+  "가상 머신(VirtualBox, VMware)에서 설치하고 있다면: 이 가상 머신을 끄고 새로 만드세요. 가상 하드 디스크 크기는 40 GB로 정하세요(처음에 제안되는 8 GB는 너무 작습니다).": "Installi in una macchina virtuale (VirtualBox, VMware)? Spegni questa macchina virtuale e creane una nuova con un disco rigido virtuale da 40 GB (gli 8 GB proposti sono troppo pochi)."
  },
  "ja": {
   "  ·  지금": "  ·  今",
@@ -2013,7 +2021,8 @@ var T = {
   "확인하는 중…": "確認しています…",
   "확인하지 못했습니다. 암호를 다시 입력하세요.": "確認できませんでした。パスワードをもう一度入力してください。",
   "활동": "アクティビティ",
-  "효과와 애니메이션은 이 PC의 기본 그대로": "効果とアニメーションはこの PC の既定のまま"
+  "효과와 애니메이션은 이 PC의 기본 그대로": "効果とアニメーションはこの PC の既定のまま",
+  "가상 머신(VirtualBox, VMware)에서 설치하고 있다면: 이 가상 머신을 끄고 새로 만드세요. 가상 하드 디스크 크기는 40 GB로 정하세요(처음에 제안되는 8 GB는 너무 작습니다).": "仮想マシン（VirtualBox、VMware）にインストールしていますか？この仮想マシンをオフにして、40 GB の仮想ハードディスクで新しく作成してください（最初に提案される 8 GB では足りません）。"
  },
  "nl": {
   "  ·  지금": "  ·  nu",
@@ -2236,7 +2245,8 @@ var T = {
   "확인하는 중…": "Controleren…",
   "확인하지 못했습니다. 암호를 다시 입력하세요.": "Kan niet verifiëren. Voer je wachtwoord opnieuw in.",
   "활동": "Activiteit",
-  "효과와 애니메이션은 이 PC의 기본 그대로": "Effecten en animaties blijven op de standaardinstelling van deze pc"
+  "효과와 애니메이션은 이 PC의 기본 그대로": "Effecten en animaties blijven op de standaardinstelling van deze pc",
+  "가상 머신(VirtualBox, VMware)에서 설치하고 있다면: 이 가상 머신을 끄고 새로 만드세요. 가상 하드 디스크 크기는 40 GB로 정하세요(처음에 제안되는 8 GB는 너무 작습니다).": "Installeer je in een virtuele machine (VirtualBox, VMware)? Zet deze virtuele machine uit en maak een nieuwe met een virtuele harde schijf van 40 GB (de voorgestelde 8 GB is te klein)."
  },
  "pl": {
   "  ·  지금": "  ·  teraz",
@@ -2459,7 +2469,8 @@ var T = {
   "확인하는 중…": "Sprawdzanie…",
   "확인하지 못했습니다. 암호를 다시 입력하세요.": "Nie można zweryfikować. Wprowadź hasło ponownie.",
   "활동": "Aktywność",
-  "효과와 애니메이션은 이 PC의 기본 그대로": "Efekty i animacje bez zmian (domyślne dla tego komputera)"
+  "효과와 애니메이션은 이 PC의 기본 그대로": "Efekty i animacje bez zmian (domyślne dla tego komputera)",
+  "가상 머신(VirtualBox, VMware)에서 설치하고 있다면: 이 가상 머신을 끄고 새로 만드세요. 가상 하드 디스크 크기는 40 GB로 정하세요(처음에 제안되는 8 GB는 너무 작습니다).": "Instalujesz w maszynie wirtualnej (VirtualBox, VMware)? Wyłącz tę maszynę wirtualną i utwórz nową z wirtualnym dyskiem 40 GB (proponowane 8 GB to za mało)."
  },
  "pt-BR": {
   "  ·  지금": "  ·  agora",
@@ -2682,7 +2693,8 @@ var T = {
   "확인하는 중…": "Verificando…",
   "확인하지 못했습니다. 암호를 다시 입력하세요.": "Não foi possível verificar. Digite sua senha novamente.",
   "활동": "Atividade",
-  "효과와 애니메이션은 이 PC의 기본 그대로": "Os efeitos e animações ficam no padrão deste PC"
+  "효과와 애니메이션은 이 PC의 기본 그대로": "Os efeitos e animações ficam no padrão deste PC",
+  "가상 머신(VirtualBox, VMware)에서 설치하고 있다면: 이 가상 머신을 끄고 새로 만드세요. 가상 하드 디스크 크기는 40 GB로 정하세요(처음에 제안되는 8 GB는 너무 작습니다).": "Instalando em uma máquina virtual (VirtualBox, VMware)? Desligue esta máquina virtual e crie uma nova com um disco rígido virtual de 40 GB (os 8 GB sugeridos são pouco)."
  },
  "ru": {
   "  ·  지금": "  ·  сейчас",
@@ -2905,7 +2917,8 @@ var T = {
   "확인하는 중…": "Проверка…",
   "확인하지 못했습니다. 암호를 다시 입력하세요.": "Не удалось проверить. Введите пароль ещё раз.",
   "활동": "Действия",
-  "효과와 애니메이션은 이 PC의 기본 그대로": "Эффекты и анимация — по умолчанию для этого компьютера"
+  "효과와 애니메이션은 이 PC의 기본 그대로": "Эффекты и анимация — по умолчанию для этого компьютера",
+  "가상 머신(VirtualBox, VMware)에서 설치하고 있다면: 이 가상 머신을 끄고 새로 만드세요. 가상 하드 디스크 크기는 40 GB로 정하세요(처음에 제안되는 8 GB는 너무 작습니다).": "Устанавливаете в виртуальную машину (VirtualBox, VMware)? Выключите эту виртуальную машину и создайте новую с виртуальным жёстким диском на 40 ГБ (предложенных 8 ГБ мало)."
  },
  "th": {
   "  ·  지금": "  ·  ตอนนี้",
@@ -3127,7 +3140,8 @@ var T = {
   "확인하는 중…": "กำลังตรวจสอบ…",
   "확인하지 못했습니다. 암호를 다시 입력하세요.": "ไม่สามารถยืนยันได้ ใส่รหัสผ่านของคุณอีกครั้ง",
   "활동": "กิจกรรม",
-  "효과와 애니메이션은 이 PC의 기본 그대로": "เอฟเฟกต์และภาพเคลื่อนไหวคงไว้ตามค่าเริ่มต้นของพีซีนี้"
+  "효과와 애니메이션은 이 PC의 기본 그대로": "เอฟเฟกต์และภาพเคลื่อนไหวคงไว้ตามค่าเริ่มต้นของพีซีนี้",
+  "가상 머신(VirtualBox, VMware)에서 설치하고 있다면: 이 가상 머신을 끄고 새로 만드세요. 가상 하드 디스크 크기는 40 GB로 정하세요(처음에 제안되는 8 GB는 너무 작습니다).": "กำลังติดตั้งในเครื่องเสมือน (VirtualBox, VMware) อยู่หรือไม่? ปิดเครื่องเสมือนนี้แล้วสร้างเครื่องใหม่ที่มีฮาร์ดดิสก์เสมือน 40 GB (8 GB ที่แนะนำมาเล็กเกินไป)"
  },
  "tr": {
   "  ·  지금": "  ·  şimdi",
@@ -3350,7 +3364,8 @@ var T = {
   "확인하는 중…": "Denetleniyor…",
   "확인하지 못했습니다. 암호를 다시 입력하세요.": "Doğrulanamadı. Parolanızı yeniden girin.",
   "활동": "Etkinlik",
-  "효과와 애니메이션은 이 PC의 기본 그대로": "Efektler ve animasyonlar bu bilgisayarın varsayılanında kalır"
+  "효과와 애니메이션은 이 PC의 기본 그대로": "Efektler ve animasyonlar bu bilgisayarın varsayılanında kalır",
+  "가상 머신(VirtualBox, VMware)에서 설치하고 있다면: 이 가상 머신을 끄고 새로 만드세요. 가상 하드 디스크 크기는 40 GB로 정하세요(처음에 제안되는 8 GB는 너무 작습니다).": "Sanal makineye mi kuruyorsunuz (VirtualBox, VMware)? Bu sanal makineyi kapatın ve 40 GB sanal sabit diskli yeni bir tane oluşturun (önerilen 8 GB çok küçük)."
  },
  "uk": {
   "  ·  지금": "  ·  зараз",
@@ -3573,7 +3588,8 @@ var T = {
   "확인하는 중…": "Перевірка…",
   "확인하지 못했습니다. 암호를 다시 입력하세요.": "Не вдалося перевірити. Введіть пароль ще раз.",
   "활동": "Активність",
-  "효과와 애니메이션은 이 PC의 기본 그대로": "Ефекти й анімація — за замовчуванням для цього ПК"
+  "효과와 애니메이션은 이 PC의 기본 그대로": "Ефекти й анімація — за замовчуванням для цього ПК",
+  "가상 머신(VirtualBox, VMware)에서 설치하고 있다면: 이 가상 머신을 끄고 새로 만드세요. 가상 하드 디스크 크기는 40 GB로 정하세요(처음에 제안되는 8 GB는 너무 작습니다).": "Встановлюєте у віртуальну машину (VirtualBox, VMware)? Вимкніть цю віртуальну машину й створіть нову з віртуальним жорстким диском на 40 ГБ (запропонованих 8 ГБ замало)."
  },
  "vi": {
   "  ·  지금": "  ·  bây giờ",
@@ -3795,7 +3811,8 @@ var T = {
   "확인하는 중…": "Đang kiểm tra…",
   "확인하지 못했습니다. 암호를 다시 입력하세요.": "Không thể xác minh. Hãy nhập lại mật khẩu.",
   "활동": "Hoạt động",
-  "효과와 애니메이션은 이 PC의 기본 그대로": "Hiệu ứng và hoạt ảnh giữ theo mặc định của PC này"
+  "효과와 애니메이션은 이 PC의 기본 그대로": "Hiệu ứng và hoạt ảnh giữ theo mặc định của PC này",
+  "가상 머신(VirtualBox, VMware)에서 설치하고 있다면: 이 가상 머신을 끄고 새로 만드세요. 가상 하드 디스크 크기는 40 GB로 정하세요(처음에 제안되는 8 GB는 너무 작습니다).": "Đang cài trong máy ảo (VirtualBox, VMware)? Hãy tắt máy ảo này và tạo máy mới với ổ cứng ảo 40 GB (8 GB được đề xuất là quá nhỏ)."
  },
  "zh-CN": {
   "  ·  지금": "  ·  现在",
@@ -4018,7 +4035,8 @@ var T = {
   "확인하는 중…": "正在检查…",
   "확인하지 못했습니다. 암호를 다시 입력하세요.": "无法验证。请重新输入密码。",
   "활동": "活动",
-  "효과와 애니메이션은 이 PC의 기본 그대로": "效果和动画保持此电脑的默认设置"
+  "효과와 애니메이션은 이 PC의 기본 그대로": "效果和动画保持此电脑的默认设置",
+  "가상 머신(VirtualBox, VMware)에서 설치하고 있다면: 이 가상 머신을 끄고 새로 만드세요. 가상 하드 디스크 크기는 40 GB로 정하세요(처음에 제안되는 8 GB는 너무 작습니다).": "在虚拟机（VirtualBox、VMware）中安装？请关闭此虚拟机，并新建一个虚拟硬盘为 40 GB 的虚拟机（默认建议的 8 GB 太小）。"
  },
  "zh-TW": {
   "  ·  지금": "  ·  現在",
@@ -4241,6 +4259,7 @@ var T = {
   "확인하는 중…": "正在檢查…",
   "확인하지 못했습니다. 암호를 다시 입력하세요.": "無法驗證。請重新輸入密碼。",
   "활동": "活動",
-  "효과와 애니메이션은 이 PC의 기본 그대로": "效果和動畫維持這部電腦的預設值"
+  "효과와 애니메이션은 이 PC의 기본 그대로": "效果和動畫維持這部電腦的預設值",
+  "가상 머신(VirtualBox, VMware)에서 설치하고 있다면: 이 가상 머신을 끄고 새로 만드세요. 가상 하드 디스크 크기는 40 GB로 정하세요(처음에 제안되는 8 GB는 너무 작습니다).": "在虛擬機器（VirtualBox、VMware）中安裝？請關閉此虛擬機器，並建立一台虛擬硬碟為 40 GB 的新虛擬機器（預設建議的 8 GB 太小）。"
  }
 }

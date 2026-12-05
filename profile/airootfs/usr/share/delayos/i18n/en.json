@@ -2542,5 +2542,6 @@
  "업데이트를 사용할 수 있습니다": "Updates are available",
  "업데이트 %s개가 있습니다 (새 커널 %s 포함). 지금 업데이트할까요?": "Updates are ready (%s, with the new kernel %s). Update now?",
  "업데이트 %s개가 있습니다. 지금 업데이트할까요?": "Updates are ready (%s). Update now?",
- "나중에": "Later"
+ "나중에": "Later",
+ "가상 머신(VirtualBox, VMware)에서 설치하고 있다면: 이 가상 머신을 끄고 새로 만드세요. 가상 하드 디스크 크기는 40 GB로 정하세요(처음에 제안되는 8 GB는 너무 작습니다).": "Installing in a virtual machine (VirtualBox, VMware)? Turn this virtual machine off and create a new one with a 40 GB virtual hard disk (the suggested 8 GB is too small)."
 }

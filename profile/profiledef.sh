@@ -39,6 +39,7 @@ file_permissions=(
   ["/usr/lib/delayos/delay-desktop-menu"]="0:0:755"
   ["/usr/lib/delayos/delay-winmenu"]="0:0:755"
   ["/usr/local/bin/delay-firstboot"]="0:0:755"
+  ["/usr/local/bin/delay-lite-ui"]="0:0:755"
   ["/usr/local/bin/delay-lowmem-session"]="0:0:755"
   ["/usr/local/bin/delay-stock-session"]="0:0:755"
   ["/usr/local/bin/delay-postinstall"]="0:0:755"

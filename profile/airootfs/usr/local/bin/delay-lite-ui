@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# The texts of the low-memory session (sway + waybar, /etc/delay/sway-lite.conf) in the session's language:
+# Korean for a Korean session, English for every other one. Before 2026.12.06 the bar, the power menu and
+# the date were Korean on the Global ISO too, so an English beginner in a 1 GB VirtualBox VM saw only
+# Korean words and no explanation.
+#
+#   delay-lite-ui bar        start waybar with the bar of the session language
+#   delay-lite-ui power      the power menu (shut down, restart, log out)
+#   delay-lite-ui logout     ask before logging out (Win+Shift+E)
+#   delay-lite-ui notice     once per boot: why this simple desktop started, and how to get the full one
+set -u
+
+l=${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}
+# no locale in the environment (a session not started through a login shell): the system's
+if [[ -z $l && -r /etc/locale.conf ]]; then
+  while IFS='=' read -r k v; do [[ $k == LANG ]] && l=${v//\"/}; done < /etc/locale.conf
+fi
+ko=0; [[ $l == ko* ]] && ko=1
+say() { (( ko )) && printf '%s' "$1" || printf '%s' "$2"; }   # say "Korean" "English"
+
+case ${1:-} in
+bar)
+  conf=/etc/delay/waybar/config.jsonc
+  (( ko )) && [[ -f /etc/delay/waybar/config-ko.jsonc ]] && conf=/etc/delay/waybar/config-ko.jsonc
+  exec waybar -c "$conf" -s /etc/delay/waybar/style.css
+  ;;
+power)
+  exec swaynag -t warning -m "$(say '어떻게 할까요?' 'What do you want to do?')" \
+    -B "$(say '끄기' 'Shut down')" 'systemctl poweroff' \
+    -B "$(say '다시 시작' 'Restart')" 'systemctl reboot' \
+    -B "$(say '로그아웃' 'Log out')" 'swaymsg exit'
+  ;;
+logout)
+  exec swaynag -t warning -m "$(say '로그아웃할까요?' 'Log out?')" -B "$(say '로그아웃' 'Log out')" 'swaymsg exit'
+  ;;
+notice)
+  mark=${XDG_RUNTIME_DIR:-/tmp}/delay-lite-notice
+  [[ -e $mark ]] && exit 0
+  mem_kb=0
+  while read -r k v _; do [[ $k == MemTotal: ]] && { mem_kb=$v; break; }; done < /proc/meminfo
+  # chosen by hand on the login screen of a PC with enough memory: nothing to explain
+  (( mem_kb > 0 && mem_kb < 2000000 )) || exit 0
+  : > "$mark"
+  gb=$(awk -v k="$mem_kb" 'BEGIN { printf "%g", int(k / 524288 + 0.5) / 2 }')
+  [[ $gb == 0 ]] && gb=0.5
+  virt=$(systemd-detect-virt --vm 2>/dev/null) || virt=none
+  live=0; [[ -d /run/archiso ]] && live=1
+
+  more=$(say "방법 보기" "Show me how")
+  if [[ $virt == none ]]; then
+    more=$(say "자세히 보기" "Details")
+    msg=$(say "이 PC는 메모리가 약 ${gb} GB뿐이라 DelayOS가 간단한 화면으로 시작했습니다." \
+              "This PC has only about ${gb} GB of memory, so DelayOS started a simple desktop.")
+    details=$(say "DelayOS의 일반 화면에는 메모리가 2 GB 이상 필요합니다(4 GB 권장). 메모리가 적은 PC에서는 이 간단한 화면이 더 빠르게 움직입니다." \
+                  "The full DelayOS desktop needs at least 2 GB of memory (4 GB recommended). On a PC with less, this simple desktop runs faster.")
+  else
+    msg=$(say "이 가상 머신은 메모리가 약 ${gb} GB뿐이라 DelayOS가 간단한 화면으로 시작했습니다." \
+              "This virtual machine has only about ${gb} GB of memory, so DelayOS started a simple desktop.")
+    case $virt in
+      oracle) step2=$(say "2. VirtualBox에서 이 가상 머신을 고르고 [설정] › [시스템]을 엽니다." \
+                          "2. In VirtualBox, select this virtual machine and open Settings › System.")
+              step3=$(say "3. [기본 메모리]를 4096 MB로 정하고(최소 2048 MB) [확인]을 누릅니다." \
+                          "3. Set Base Memory to 4096 MB (at least 2048 MB) and click OK.") ;;
+      vmware) step2=$(say "2. VMware에서 이 가상 머신의 [설정] › [메모리]를 엽니다." \
+                          "2. In VMware, open this virtual machine's Settings › Memory.")
+              step3=$(say "3. 메모리를 4096 MB로 정하고(최소 2048 MB) [확인]을 누릅니다." \
+                          "3. Set the memory to 4096 MB (at least 2048 MB) and click OK.") ;;
+      *)      step2=$(say "2. 가상 머신 프로그램에서 이 가상 머신의 메모리 설정을 엽니다." \
+                          "2. In your virtual machine program, open this virtual machine's memory setting.")
+              step3=$(say "3. 메모리를 4096 MB로 정합니다(최소 2048 MB)." \
+                          "3. Set the memory to 4096 MB (at least 2048 MB).") ;;
+    esac
+    details=$(say "일반 DelayOS 화면으로 바꾸는 방법:" "How to get the full DelayOS desktop:")$'\n\n'
+    details+=$(say "1. 가상 머신을 끕니다: 오른쪽 위 [전원] › [끄기]." \
+                   "1. Turn the virtual machine off: Power (top right) › Shut down.")$'\n'
+    details+=$step2$'\n'$step3$'\n'
+    details+=$(say "4. 가상 머신을 다시 시작합니다." "4. Start the virtual machine again.")
+  fi
+  if (( live )); then
+    details+=$'\n\n'$(say "지금 바로 설치해도 됩니다: 왼쪽 위 [DelayOS 설치]를 누르세요." \
+                          "You can also install now: click “Install DelayOS” at the top left.")
+    [[ $virt != none ]] && details+=" "$(say "메모리는 설치한 뒤에도 같은 방법으로 늘릴 수 있습니다." \
+                                             "The memory can be raised the same way after installing.")
+  fi
+  printf '%s\n' "$details" | exec swaynag -t warning -m "$msg" -l \
+    -L "$more" \
+    -Z "$(say '확인' 'OK')" 'true'
+  ;;
+*)
+  echo "usage: delay-lite-ui bar|power|logout|notice" >&2; exit 2 ;;
+esac

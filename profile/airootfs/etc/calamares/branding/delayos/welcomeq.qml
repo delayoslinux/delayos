@@ -94,8 +94,10 @@ Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: 6
             Repeater {
+                id: unmet
                 model: config.unsatisfiedRequirements
                 Rectangle {
+                    readonly property string reqName: name
                     width: 480; height: 36; radius: 8
                     color: ts.card
                     Row {
@@ -105,6 +107,25 @@ Rectangle {
                         Text { text: negatedText; color: ts.text2; font.family: ts.font; font.pixelSize: 12; width: 440; elide: Text.ElideRight }
                     }
                 }
+            }
+            // The storage check says what is wrong but not how to fix it. Most people who meet it are trying
+            // DelayOS in VirtualBox, whose suggested disk for "Arch Linux (64-bit)" is 8 GB; making a disk larger
+            // there takes several steps, so the plain way out for a beginner is a new virtual machine.
+            Text {
+                visible: {
+                    for (var i = 0; i < unmet.count; i++) {
+                        var it = unmet.itemAt(i)
+                        if (it && it.reqName === "storage")
+                            return true
+                    }
+                    return false
+                }
+                width: 480
+                wrapMode: Text.WordWrap
+                lineHeight: 1.2
+                text: Tr.t("가상 머신(VirtualBox, VMware)에서 설치하고 있다면: 이 가상 머신을 끄고 새로 만드세요. 가상 하드 디스크 크기는 40 GB로 정하세요(처음에 제안되는 8 GB는 너무 작습니다).")
+                color: ts.text3
+                font.family: ts.font; font.pixelSize: 12
             }
         }
     }

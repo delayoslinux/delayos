@@ -997,5 +997,6 @@
  "업데이트를 사용할 수 있습니다": "Er zijn updates beschikbaar",
  "업데이트 %s개가 있습니다 (새 커널 %s 포함). 지금 업데이트할까요?": "Er zijn %s updates (met de nieuwe kernel %s). Nu bijwerken?",
  "업데이트 %s개가 있습니다. 지금 업데이트할까요?": "Er zijn %s updates. Nu bijwerken?",
- "나중에": "Later"
+ "나중에": "Later",
+ "가상 머신(VirtualBox, VMware)에서 설치하고 있다면: 이 가상 머신을 끄고 새로 만드세요. 가상 하드 디스크 크기는 40 GB로 정하세요(처음에 제안되는 8 GB는 너무 작습니다).": "Installeer je in een virtuele machine (VirtualBox, VMware)? Zet deze virtuele machine uit en maak een nieuwe met een virtuele harde schijf van 40 GB (de voorgestelde 8 GB is te klein)."
 }
