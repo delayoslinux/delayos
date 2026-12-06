@@ -1,5 +1,5 @@
 [Unit]
-Description=DelayOS: install what the live image leaves out (kernel headers, NVIDIA driver) once online
+Description=DelayOS: install what the live image leaves out (kernel headers, NVIDIA driver, fallback kernel) once online
 Documentation=file:///usr/lib/delayos/delay-online-setup
 # only while something is waiting (delay-online-setup queue writes the marker and enables the unit)
 ConditionPathExists=/var/lib/delay/online-setup.pending

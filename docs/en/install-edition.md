@@ -24,6 +24,7 @@ Everything:
 - Android apps (Waydroid).
 - Apps from other Linux systems: double-click a `.deb` or `.rpm` file.
 - The NVIDIA driver on a PC with an NVIDIA GPU (Turing / GTX 16xx / RTX 20xx or newer; removed offline on every other PC).
+- The fallback kernel `linux-lts` (GRUB advanced options) comes from the network: during the installation, or, when the PC was installed offline, automatically at the first start with a network (`delay-online-setup`, round 18).
 - Firefox as the default browser. Chrome is not preinstalled: it is one click in the Store (so are Edge, Brave, Opera and Vivaldi).
 - The Store, and all the KDE extras (text editor Kate, document viewer Okular, KDE Connect, disk usage, weather, clock, character map).
 

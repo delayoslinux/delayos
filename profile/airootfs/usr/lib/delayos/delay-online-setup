@@ -11,12 +11,13 @@
 #             libva-nvidia-driver) that are missing on a PC with an NVIDIA GPU of the Turing generation or
 #             newer: delay-gpu-setup installs them while DelayOS installs and queues them when it is offline.
 #             Until the driver is installed, nouveau drives the screen.
-#   lts       the fallback kernel linux-lts (+ linux-lts-headers when a DKMS package is installed): only
-#             at install time, never queued.
+#   lts       the fallback kernel linux-lts (+ linux-lts-headers when a DKMS package is installed): at install
+#             time, or (round 18, the user's choice) queued when the installation ran offline, so a PC
+#             installed without a network gets its GRUB fallback kernel at the first start with one.
 #
 #   delay-online-setup install-time    delay-postinstall (chroot): devtools + lts now when the network
 #                                      answers within 5 s, otherwise devtools is queued
-#   delay-online-setup queue TASK...   remember devtools/nvidia for the first start with a network and
+#   delay-online-setup queue TASK...   remember devtools/nvidia/lts for the first start with a network and
 #                                      enable delay-online-setup.service
 #   delay-online-setup run             that service: wait for a network, do the queued tasks, tell the user
 #   delay-online-setup devtools-targets
@@ -82,7 +83,8 @@ cmd_install_time() {
   mkdir -p /var/lib/delay "${LOG%/*}"
   mapfile -t dev < <(cmd_devtools_targets)
   if ! online_quick; then
-    say "LTS fallback kernel skipped (offline)"
+    say "LTS fallback kernel queued (offline)"
+    queue lts
     (( ${#dev[@]} )) && queue devtools
     return 0
   fi
@@ -97,7 +99,8 @@ cmd_install_time() {
   if (( rc )) && (( ${#lts[@]} )); then
     say "pacman failed (rc=$rc): trying again without linux-lts"
     "${PACMAN[@]}" -Su --needed "${dev[@]}" >> "$LOG" 2>&1 || true
-    say "LTS fallback kernel skipped (install failed)"
+    say "LTS fallback kernel queued (install failed)"
+    queue lts
   fi
   mapfile -t dev < <(cmd_devtools_targets)
   (( ${#dev[@]} )) && queue devtools
@@ -132,6 +135,26 @@ cmd_run() {
     mapfile -t dev < <(cmd_devtools_targets)
     (( ${#dev[@]} )) || unqueue devtools
   fi
+  if grep -qx lts "$PENDING"; then
+    # the GRUB fallback kernel of an installation that ran offline (its preset, default + fallback image, is
+    # /etc/mkinitcpio.d/linux-lts.preset already); with a full upgrade, never a partial one
+    local lts=()
+    installed linux-lts || lts+=(linux-lts)
+    has_dkms && ! installed linux-lts-headers && lts+=(linux-lts-headers)
+    if (( ${#lts[@]} )); then
+      say "installing the fallback kernel: ${lts[*]}"
+      if "${PACMAN[@]}" -Syu --needed "${lts[@]}" >> "$LOG" 2>&1; then
+        # its entry in the boot menu (grub.d/10_delayos keeps linux-delayos first and leaves an unsigned
+        # kernel out while Secure Boot verifies)
+        if command -v grub-mkconfig >/dev/null && [[ -e /boot/grub/grub.cfg ]]; then
+          grub-mkconfig -o /boot/grub/grub.cfg >> "$LOG" 2>&1 || say "grub-mkconfig failed (see above)"
+        fi
+      else
+        say "pacman failed: trying again at the next start"
+      fi
+    fi
+    installed linux-lts && unqueue lts
+  fi
   if grep -qx nvidia "$PENDING"; then
     # give the desktop time to come up, so that the message is seen
     sleep 20
@@ -164,6 +187,6 @@ case "${1:-}" in
   queue) shift; queue "$@" ;;
   run) cmd_run ;;
   devtools-targets) cmd_devtools_targets ;;
-  *) sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
 exit 0

@@ -24,6 +24,7 @@ ISO는 **하나**입니다. 설치 프로그램에 "에디션 선택" 페이지�
 - Android 앱(Waydroid).
 - 다른 리눅스용 앱: `.deb`나 `.rpm` 파일을 두 번 클릭.
 - NVIDIA GPU가 있는 PC에는 NVIDIA 드라이버(Turing / GTX 16xx / RTX 20xx 이상. 다른 PC에서는 인터넷 없이 지웁니다).
+- 예비 커널 `linux-lts`(GRUB 고급 옵션)는 인터넷에서 받습니다: 설치 중에, 또는 인터넷 없이 설치한 PC는 처음 인터넷이 연결된 시작 때 자동으로(`delay-online-setup`, 라운드 18).
 - 기본 브라우저 Firefox. Chrome은 미리 들어 있지 않고 Store에서 한 번 눌러 설치합니다(Edge, Brave, Opera, Vivaldi도 마찬가지).
 - Store와 KDE 부가 앱 전부(텍스트 편집기 Kate, 문서 보기 Okular, KDE Connect, 디스크 사용량, 날씨, 시계, 문자표).
 
