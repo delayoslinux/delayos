@@ -467,6 +467,11 @@ def _quit_on_signals(app):
 def run(app_id, qml_path, context=None, widgets=False, single_instance=False, name=None, setup=None,
         light_theme=False):
     themed = light_theme and not widgets and light_platform_theme()
+    # a QGuiApplication opens file dialogs through the portal: the KDE dialog, not Qt's own (portaltheme.py)
+    portal = False
+    if not widgets and not themed:
+        import portaltheme
+        portal = portaltheme.use()
     if widgets:
         from PySide6.QtWidgets import QApplication as App
     else:
@@ -475,6 +480,8 @@ def run(app_id, qml_path, context=None, widgets=False, single_instance=False, na
     app = App(sys.argv)
     if themed:
         os.environ.pop("QT_QPA_PLATFORMTHEME", None)
+    if portal:
+        portaltheme.done(portal)
     app.setOrganizationName("DelayOS")
     app.setApplicationName(name or app_id.split(".")[-1])
     app.setDesktopFileName(app_id)

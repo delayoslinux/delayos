@@ -480,7 +480,14 @@ def run_app(app_id, title, qml_file, modules=None, icon=None, extra_ctx=None, ar
                 os.environ.setdefault("QT_QUICK_BACKEND", "software")
     except OSError:
         pass
+    try:                         # file dialogs through the portal = the KDE dialog (apps/common/portaltheme.py)
+        import portaltheme
+        portal = portaltheme.use()
+    except Exception:
+        portaltheme, portal = None, False
     app = QGuiApplication(argv or sys.argv)
+    if portal:
+        portaltheme.done(portal)
     app.setOrganizationName("DelayOS")
     app.setApplicationName(app_id.split(".")[-1].lower())
     app.setApplicationDisplayName(title)
