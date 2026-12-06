@@ -291,6 +291,52 @@ def boot_next():
     return None
 
 
+def boot_order():
+    for line in efibootmgr_lines():
+        m = re.match(r"^BootOrder:\s*([0-9A-Fa-f,]+)", line)
+        if m:
+            return [n for n in m.group(1).split(",") if n]
+    return []
+
+
+def boot_current():
+    for line in efibootmgr_lines():
+        m = re.match(r"^BootCurrent:\s*([0-9A-Fa-f]{4})", line)
+        if m:
+            return m.group(1)
+    return None
+
+
+def set_boot_order(order):
+    global EFI_LINES
+    rc = run(["efibootmgr", "--quiet", "--bootorder", ",".join(order)])[0]
+    EFI_LINES = None
+    return rc == 0
+
+
+def booted_via_shim():
+    """True when this boot was started by a shim (its firmware entry loads shim*.efi): that shim already
+    shows MokManager for a pending MOK request, so the anti-cheat entry is not needed for the enrollment."""
+    cur = boot_current()
+    for num, _label, line in efi_entries():
+        if num == cur:
+            return "shim" in line.lower()
+    return False
+
+
+def promote_eac_entry():
+    """Root, at boot (delay-eac facts): once the DelayOS CA is enrolled as MOK, put the "DelayOS Secure Boot"
+    firmware entry first in BootOrder. Until then it stays out of the way: shim would refuse its GRUB and
+    every boot would stop at "Verification failed: (0x1A) Security Violation"."""
+    num = eac_nvram_num()
+    if not num or not os.path.isfile(CA_CER) or mok_info()["delayos"] != "enrolled":
+        return False
+    order = boot_order()
+    if order[:1] == [num]:
+        return False
+    return set_boot_order([num] + [n for n in order if n != num])
+
+
 def grub_entry_present():
     if not os.path.exists(GRUB_SCRIPT):
         return False
@@ -413,6 +459,9 @@ def cmd_facts():
     if os.geteuid() != 0:
         print(_("delay-eac facts: root 권한이 필요합니다.", "delay-eac facts: root privileges are required."), file=sys.stderr)
         return 1
+    if pkg_version(EAC_PKG) and shutil.which("efibootmgr") and promote_eac_entry():
+        print(_("delay-eac: DelayOS 인증서가 등록되어 '%s' 항목을 부팅 순서 맨 앞으로 옮겼습니다." % NVRAM_LABEL,
+                "delay-eac: the DelayOS certificate is enrolled: moved '%s' first in the boot order." % NVRAM_LABEL))
     write_facts(collect_root_facts())
     return 0
 
@@ -704,6 +753,8 @@ def gather():
         state = "not_installed"
     elif mok["delayos"] == "pending" or (mok["pending_import"] and mok["delayos"] != "enrolled"):
         state = "mok_pending"
+    elif not eac_running and mok["delayos"] == "absent" and eac_nvram_num():
+        state = "mok_missing"       # set up, but the MokManager prompt was missed: the request has run out
     elif not eac_running:
         state = "firmware_required" if firmware_fail else "reboot_required"
     elif not good and firmware_fail:
@@ -728,6 +779,10 @@ def gather():
         "mok_pending": (_("DelayOS 인증서 등록이 대기 중입니다.", "DelayOS certificate enrollment is pending."),
                         _("재부팅 후 파란 화면(MokManager)에서 'Enroll MOK'를 선택하고 설정한 비밀번호를 입력하세요.",
                           "After rebooting, choose 'Enroll MOK' on the blue screen (MokManager) and enter the password you set.")),
+        "mok_missing": (_("DelayOS 인증서가 등록되지 않았습니다 (파란 화면의 등록 시간이 지났습니다).",
+                          "The DelayOS certificate is not enrolled (the blue-screen enrollment timed out)."),
+                        _("'안티치트 모드 설정'(delay-eac setup)을 다시 실행하고, 재부팅 후 10초 안에 아무 키나 누르세요.",
+                          "Run 'Set up anti-cheat mode' (delay-eac setup) again and press a key within 10 seconds after rebooting.")),
         "firmware_required": firmware_required,
         "reboot_required": (_("안티치트 모드가 준비되었습니다.", "Anti-cheat mode is ready."),
                             _("'%s'로 다시 시작하세요." % ENTRY_TITLE, "Restart into '%s'." % ENTRY_TITLE)),
@@ -1028,10 +1083,12 @@ cat <<EOF
 	initrd	${INITRDS}
 }
 EOF
-# Under Secure Boot (GRUB started by shim sets lockdown=y) only DelayOS-signed kernels start,
-# so make the anti-cheat entry the default there; without Secure Boot the normal default stays.
+# Default only when this menu was reached through the DelayOS-signed GRUB of the "DelayOS Secure Boot"
+# firmware entry (it sets delayos_eac_boot): shim only starts that GRUB once the DelayOS CA is enrolled as
+# MOK. Started any other way (the normal entry, a MOK request that ran out) the normal default stays, so
+# the boot never tries a kernel that shim would refuse ("bad shim loader signature").
 cat <<EOF
-if [ "x\${lockdown}" = "xy" ]; then
+if [ "x\${delayos_eac_boot}" = "x1" ]; then
 	set default="%(id)s"
 fi
 EOF
@@ -1039,6 +1096,10 @@ EOF
 
 ESP_GRUB_CFG = """# DelayOS Secure Boot: the DelayOS-signed GRUB (started by shim) reads this file and
 # shows the normal GRUB menu. Written by "delay-eac setup".
+# delayos_eac_boot=1 tells that menu it was started through this DelayOS-signed GRUB, so the DelayOS CA is
+# enrolled as MOK (else shim refuses this GRUB): only then is the anti-cheat entry the default.
+set delayos_eac_boot=1
+export delayos_eac_boot
 %(crypt)ssearch --no-floppy --fs-uuid --set=root %(uuid)s
 set prefix=($root)%(rel)s
 configfile ($root)%(rel)s/grub.cfg
@@ -1244,6 +1305,7 @@ def cmd_setup(args):
 
     step(_("UEFI 부팅 항목 '%s'" % NVRAM_LABEL, "UEFI boot entry '%s'" % NVRAM_LABEL))
     num = eac_nvram_num()
+    old_order = boot_order()
     if not num:
         disk, part = esp_disk_part(esp)
         sh(["efibootmgr", "--quiet", "--create", "--disk", disk, "--part", part, "--label", NVRAM_LABEL,
@@ -1253,10 +1315,29 @@ def cmd_setup(args):
         num = eac_nvram_num()
     if not num:
         die(_("UEFI 부팅 항목을 만들지 못했습니다.", "Could not create the UEFI boot entry."))
-    run(["efibootmgr", "--quiet", "--bootnext", num])
-    say(_(f"    Boot{num} {NVRAM_LABEL} (부팅 순서 맨 앞, 다음 부팅에 사용)", f"    Boot{num} {NVRAM_LABEL} (first in boot order, used for the next boot)"))
 
     pending = import_mok(args)
+    # The entry goes first in BootOrder only once the DelayOS CA is enrolled (now, or at the first boot after
+    # MokManager: promote_eac_entry in "delay-eac facts"). Before that, shim refuses its GRUB: a MokManager
+    # prompt that is missed would leave every boot at "Verification failed: (0x1A) Security Violation".
+    if promote_eac_entry():
+        run(["efibootmgr", "--quiet", "--bootnext", num])
+        say(_(f"    Boot{num} {NVRAM_LABEL} (부팅 순서 맨 앞, 다음 부팅에 사용)", f"    Boot{num} {NVRAM_LABEL} (first in boot order, used for the next boot)"))
+    elif mok_info()["delayos"] == "enrolled":
+        run(["efibootmgr", "--quiet", "--bootnext", num])
+        say(_(f"    Boot{num} {NVRAM_LABEL} (다음 부팅에 사용)", f"    Boot{num} {NVRAM_LABEL} (used for the next boot)"))
+    else:
+        set_boot_order([n for n in (old_order or boot_order()) if n != num])
+        if booted_via_shim():
+            # the shim of this boot shows MokManager itself; a missed prompt then just boots normally
+            run(["efibootmgr", "--quiet", "--delete-bootnext"])
+            say(_(f"    Boot{num} {NVRAM_LABEL} (인증서 등록 후 부팅 순서 맨 앞으로 옮겨집니다)",
+                  f"    Boot{num} {NVRAM_LABEL} (moved first in the boot order once the certificate is enrolled)"))
+        else:
+            # no shim in the normal boot path: only this entry's shim can show MokManager, for one boot
+            run(["efibootmgr", "--quiet", "--bootnext", num])
+            say(_(f"    Boot{num} {NVRAM_LABEL} (다음 한 번만 사용, 인증서 등록 후 부팅 순서 맨 앞으로 옮겨집니다)",
+                  f"    Boot{num} {NVRAM_LABEL} (used for the next boot only; moved first once the certificate is enrolled)"))
     refresh_facts()
 
     mok = mok_info()
@@ -1280,8 +1361,8 @@ def cmd_setup(args):
     say(_("       - TPM 2.0 켜기 (Intel PTT / AMD fTPM)", "       - Enable TPM 2.0 (Intel PTT / AMD fTPM)"))
     say(_("       - IOMMU 켜기 (Intel VT-d / AMD-Vi, 'IOMMU: Enabled')", "       - Enable IOMMU (Intel VT-d / AMD-Vi, 'IOMMU: Enabled')"))
     n += 1
-    say(_(f"  {n}. 부팅 메뉴에서 '{ENTRY_TITLE}'를 고르세요(Secure Boot가 켜져 있으면 자동 선택).",
-          f"  {n}. Choose '{ENTRY_TITLE}' in the boot menu (selected automatically when Secure Boot is on)."))
+    say(_(f"  {n}. 부팅 메뉴에서 '{ENTRY_TITLE}'를 고르세요(인증서 등록 후 '{NVRAM_LABEL}' 항목으로 부팅하면 자동 선택).",
+          f"  {n}. Choose '{ENTRY_TITLE}' in the boot menu (selected automatically once the certificate is enrolled and '{NVRAM_LABEL}' starts the PC)."))
     say(_("     Secure Boot가 켜져 있으면 안티치트 모드와 Windows만 부팅됩니다. 일반 모드(linux-delayos)는",
           "     With Secure Boot on, only anti-cheat mode and Windows boot. Use normal mode (linux-delayos)"))
     say(_("     Secure Boot를 끈 상태에서 씁니다.", "     with Secure Boot turned off."))
@@ -1361,6 +1442,9 @@ def cmd_remove_cachyos(args):
 
 def cmd_boot(args):
     need_root()
+    if os.path.isfile(CA_CER) and mok_info()["delayos"] != "enrolled":
+        die(_("DelayOS 인증서가 아직 MOK로 등록되지 않았습니다: 이대로는 안티치트 모드가 부팅되지 않습니다. 'delay-eac setup'을 다시 실행하세요.",
+              "The DelayOS certificate is not enrolled as MOK yet: anti-cheat mode would not boot. Run 'delay-eac setup' again."))
     loader = detect_loader()
     num = eac_nvram_num()
     if loader == "grub":
