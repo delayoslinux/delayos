@@ -42,6 +42,8 @@ NIC 인터럽트 같은 항목은 VM에서 측정 자체가 불가능합니다.
 | 마우스 가속 flat | `delay-gamemode` (`mouse_flat=0`으로 끔) | KWin D-Bus로 "adaptive"였던 마우스만 flat으로, 끄면 되돌림(VM에서 확인). raw input 게임은 원래 무관 |
 | NIC 인터럽트 병합 0, EEE 끔 | `delay-gamemode-root` + `ethtool` 패키지 | 수신 패킷을 rx-usecs(보통 20–100 µs, adaptive면 더)만큼 모았다가 인터럽트, EEE는 깨어날 때 16–30 µs. 이전 값을 저장했다가 정확히 복원. 지원하지 않는 드라이버(Wi-Fi, vmxnet3)는 건너뜀 |
 | irqbalance 일시 정지 | `delay-gamemode-root` | 10초마다의 재배치가 게임 중 GPU/USB/NIC 인터럽트를 다른 코어로 옮김(캐시 콜드, 긴 프레임). 게이밍 모드 동안 현재 배치 유지, 끄면 다시 시작 (VM에서 확인) |
+| USB 오디오 자동 절전 끔 (라운드 18) | `usr/lib/udev/rules.d/50-delay-usb-hid-pm.rules` (클래스 01) | USB 헤드셋·동글·DAC·마이크가 마이크가 닫히면 절전에 들어가, 다음 음성 채팅 키나 통화가 USB 깨우기를 먼저 기다렸음(수십 ms, 일부 헤드셋은 깨어날 때 딸깍 소리나 끊김) |
+| 라이브 = 설치본 (라운드 18) | `build.sh` `LIVE_OPTS`, `thermald` 링크 | 라이브 USB도 설치본과 같은 지연 옵션으로 부팅(`usbhid.*poll=1`, `nvme_core.default_ps_max_latency_us=0`, `workqueue.power_efficient=false`, `audit=0`)하고 thermald도 실행. thermald는 이제 Intel CPU에서만 시작(드롭인 `thermald.service.d/10-delay-intel.conf`. AMD에서는 오류로 끝나 실패한 유닛으로 보였음) |
 
 ## 이미 들어 있던 것 (확인만 함)
 

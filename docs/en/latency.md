@@ -42,6 +42,8 @@ polling interval, and NIC interrupts cannot be measured in a VM at all.
 | Mouse acceleration flat | `delay-gamemode` (turn off with `mouse_flat=0`) | Only mice that were "adaptive" are set to flat via KWin D-Bus, and turning it off reverts (confirmed in the VM). Raw-input games are unaffected anyway |
 | NIC interrupt coalescing 0, EEE off | `delay-gamemode-root` + `ethtool` package | Received packets are gathered for rx-usecs (usually 20–100 µs, more if adaptive) before an interrupt; EEE costs 16–30 µs on wake. Previous values are saved and restored exactly. Unsupported drivers (Wi-Fi, vmxnet3) are skipped |
 | irqbalance paused | `delay-gamemode-root` | Its rebalancing every 10 seconds moves GPU/USB/NIC interrupts to other cores during a game (cold cache, long frames). Keeps the current placement while gaming mode is on and restarts when it is turned off (confirmed in the VM) |
+| USB audio autosuspend off (round 18) | `usr/lib/udev/rules.d/50-delay-usb-hid-pm.rules` (class 01) | A USB headset, dongle, DAC or microphone was suspended once its microphone closed: the next voice-chat key press or call first waited for a USB resume (tens of ms; some headsets click or drop out when they wake) |
+| Live system = installed system (round 18) | `build.sh` `LIVE_OPTS`, `thermald` link | The live USB boots with the same latency options as the installed system (`usbhid.*poll=1`, `nvme_core.default_ps_max_latency_us=0`, `workqueue.power_efficient=false`, `audit=0`) and runs thermald too. thermald now starts on Intel CPUs only (drop-in `thermald.service.d/10-delay-intel.conf`; on AMD it exited with an error and showed as a failed unit) |
 
 ## Already present (only verified)
 

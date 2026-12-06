@@ -686,7 +686,10 @@ done
 # copytoram=n: archiso's default (auto) copies an image under 4 GiB into RAM on PCs with enough
 # memory and then unmounts the medium. That costs minutes on a USB 2 stick, and the installer needs
 # the medium: the image itself (unpackfs), the kernels and /delayos (packages, recovery environment).
-LIVE_OPTS='quiet splash plymouth.use-simpledrm systemd.show_status=false rd.systemd.show_status=false loglevel=3 rd.udev.log_level=3 vt.global_cursor_default=0 nowatchdog split_lock_detect=off module_blacklist=pcspkr i915.modeset=1 amdgpu.modeset=1 nvme_load=yes copytoram=n cow_spacesize=10G'
+# Round 18: the latency options of the installed system (delay-postinstall GRUB_CMDLINE_LINUX_DEFAULT) are on the
+# live system too, so it behaves the same before installing: 1 ms USB polling for mice, keyboards and pads, no
+# NVMe power-state exits, per-CPU workqueues, no kernel audit.
+LIVE_OPTS='quiet splash plymouth.use-simpledrm systemd.show_status=false rd.systemd.show_status=false loglevel=3 rd.udev.log_level=3 vt.global_cursor_default=0 nowatchdog split_lock_detect=off module_blacklist=pcspkr i915.modeset=1 amdgpu.modeset=1 nvme_load=yes copytoram=n cow_spacesize=10G nvme_core.default_ps_max_latency_us=0 workqueue.power_efficient=false usbhid.mousepoll=1 usbhid.kbpoll=1 usbhid.jspoll=1 audit=0'
 # Flavor (the user's decision, 2026-12-05): two ISOs with the same packages and image, only the default
 # language differs. global: English live session (the image as it is), second entry Korean (delay.lang=ko).
 # ko: every live entry carries delay.lang=ko (Korean session, installer, Asia/Seoul, Korean input from the
@@ -845,7 +848,8 @@ for s in NetworkManager bluetooth power-profiles-daemon ananicy-cpp irqbalance; 
 done
 ln -sf /etc/systemd/system/delay-firstboot.service "$W/multi-user.target.wants/delay-firstboot.service"
 ln -sf /usr/lib/systemd/system/fstrim.timer "$W/timers.target.wants/fstrim.timer"
-for s in rtkit-daemon scx_loader; do
+# thermald: Intel CPUs only (its drop-in), as on the installed system (delay-postinstall)
+for s in rtkit-daemon scx_loader thermald; do
   ln -sf "/usr/lib/systemd/system/$s.service" "$W/multi-user.target.wants/$s.service"
 done
 # NetworkManager-dispatcher is D-Bus activated (the alias below, what its [Install] section does):

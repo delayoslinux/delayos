@@ -5,3 +5,10 @@
 # HID interface (class 03) stays "on"; other USB devices keep the default.
 ACTION=="add|bind", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_interface", ATTR{bInterfaceClass}=="03", \
     RUN+="/bin/sh -c 'echo on > /sys%p/../power/control'"
+# USB audio (class 01: headsets, wireless headset dongles, DACs, USB microphones), round 18. WirePlumber keeps
+# outputs open (50-delayos-lowlatency.conf), but a microphone closes when nothing records, and snd-usb-audio
+# then lets the whole device autosuspend: the next voice-chat key press or call first waits for a USB resume
+# (tens of ms, and some headsets click or drop out for a second when they wake). Applies to the live system and
+# to the installed one alike (both read this file).
+ACTION=="add|bind", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_interface", ATTR{bInterfaceClass}=="01", \
+    RUN+="/bin/sh -c 'echo on > /sys%p/../power/control'"
