@@ -16,7 +16,7 @@ tar -x -C /mnt/work/build -f /root/temuos_linux.tar || exit 1
 cd /mnt/work/build/temuos_linux || exit 1
 sed -i 's/\r$//' build.sh aur-packages.txt profile/packages.x86_64 profile/packages-medium.x86_64 2>/dev/null
 chmod +x build.sh
-DELAYOS_REPO_STATE=/mnt/work/delayos-repo WORK=/mnt/work/w OUT=/mnt/work/out ./build.sh
+DELAYOS_REPO_STATE=${DELAYOS_REPO_STATE:-/mnt/work/delayos-repo} WORK=/mnt/work/w OUT=/mnt/work/out ./build.sh
 rc=$?
 echo "### BUILD-VM: build.sh exit code $rc"
 ls -la /mnt/work/out
