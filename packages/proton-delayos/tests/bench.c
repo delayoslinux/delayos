@@ -3,7 +3,12 @@
  *   bench.exe file N    N rounds of: write 64 KiB, flush, read it back, in one temporary file
  *   bench.exe sync N    two threads hand a token back and forth N times through two auto-reset events
  *                       (with ntsync: kernel sync objects); then N uncontended mutex lock/unlock pairs
- *   bench.exe heap N    N rounds of 256 HeapAlloc + 128 HeapReAlloc + 256 HeapFree of mixed sizes (ntdll heap)
+ *   bench.exe pingpong N  the first half of "sync" alone (cross-thread wakeups)
+ *   bench.exe mutex N   the second half of "sync" alone (uncontended mutex)
+ *   bench.exe event N   N waits on a set event + reset/set + a zero-timeout poll of an unset event
+ *   bench.exe wfmo N    N WaitForMultipleObjects (wait-all and wait-any) on 4 set events
+ *   bench.exe contend N 4 threads take one mutex N times in all, with a little work inside
+ *   bench.exe heap N   N rounds of 256 HeapAlloc + 128 HeapReAlloc + 256 HeapFree of mixed sizes (ntdll heap)
  *   bench.exe reg N     N rounds of RegSetValueEx + RegQueryValueEx + RegEnumValue in HKCU (wineserver)
  *   bench.exe str N     N rounds of UTF-8 <-> UTF-16 conversion, CharUpperW, CompareStringW and lstrlenW
  *   bench.exe crt N     N rounds of qsort (4096 ints), 64 x snprintf + strtod, memcpy 64 KiB (Wine's msvcrt)
@@ -30,6 +35,18 @@ static DWORD WINAPI pong(LPVOID p)
 {
     (void)p;
     for (int i = 0; i < rounds; i++) { WaitForSingleObject(ev_a, INFINITE); SetEvent(ev_b); }
+    return 0;
+}
+
+static HANDLE contend_mutex; static volatile long contend_counter;
+static DWORD WINAPI contend_worker(LPVOID p)
+{
+    (void)p;
+    for (int i = 0; i < rounds; i++) {
+        WaitForSingleObject(contend_mutex, INFINITE);
+        long c = contend_counter; for (volatile int k = 0; k < 50; k++) {} contend_counter = c + 1;
+        ReleaseMutex(contend_mutex);
+    }
     return 0;
 }
 
@@ -74,6 +91,34 @@ int main(int argc, char **argv)
         WaitForSingleObject(t, INFINITE);
         HANDLE m = CreateMutexA(NULL, FALSE, NULL);
         for (int i = 0; i < n; i++) { WaitForSingleObject(m, INFINITE); ReleaseMutex(m); }
+    } else if (!strcmp(argv[1], "pingpong")) {
+        rounds = n;
+        ev_a = CreateEventA(NULL, FALSE, FALSE, NULL); ev_b = CreateEventA(NULL, FALSE, FALSE, NULL);
+        HANDLE t = CreateThread(NULL, 0, pong, NULL, 0, NULL);
+        for (int i = 0; i < n; i++) { SetEvent(ev_a); WaitForSingleObject(ev_b, INFINITE); }
+        WaitForSingleObject(t, INFINITE);
+    } else if (!strcmp(argv[1], "mutex")) {
+        HANDLE m = CreateMutexA(NULL, FALSE, NULL);
+        for (int i = 0; i < n; i++) { WaitForSingleObject(m, INFINITE); ReleaseMutex(m); }
+    } else if (!strcmp(argv[1], "event")) {
+        /* the common game pattern: wait on an event that is already set, set/reset it, poll an unset one */
+        HANDLE e = CreateEventA(NULL, TRUE, TRUE, NULL), u = CreateEventA(NULL, TRUE, FALSE, NULL);
+        for (int i = 0; i < n; i++) {
+            if (WaitForSingleObject(e, INFINITE) != WAIT_OBJECT_0 || WaitForSingleObject(u, 0) != WAIT_TIMEOUT) { printf("FAIL event\n"); return 1; }
+            ResetEvent(e); SetEvent(e);
+        }
+    } else if (!strcmp(argv[1], "wfmo")) {
+        HANDLE h[4]; for (int k = 0; k < 4; k++) h[k] = CreateEventA(NULL, TRUE, TRUE, NULL);
+        for (int i = 0; i < n; i++) {
+            if (WaitForMultipleObjects(4, h, TRUE, INFINITE) > WAIT_OBJECT_0 + 3) { printf("FAIL wfmo\n"); return 1; }
+            WaitForMultipleObjects(4, h, FALSE, INFINITE);
+        }
+    } else if (!strcmp(argv[1], "contend")) {
+        /* 4 worker threads take turns on one mutex (the main thread waits): contended wakeups */
+        contend_mutex = CreateMutexA(NULL, FALSE, NULL); rounds = n / 4;
+        HANDLE t[4]; for (int k = 0; k < 4; k++) t[k] = CreateThread(NULL, 0, contend_worker, NULL, 0, NULL);
+        WaitForMultipleObjects(4, t, TRUE, INFINITE);
+        if (contend_counter != (long)rounds * 4) { printf("FAIL contend %ld\n", contend_counter); return 1; }
     } else if (!strcmp(argv[1], "heap")) {
         HANDLE h = GetProcessHeap(); void *p[256]; unsigned seed = 1;
         for (int i = 0; i < n; i++) {

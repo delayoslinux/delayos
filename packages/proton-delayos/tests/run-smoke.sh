@@ -78,7 +78,7 @@ if [[ $mode == bench ]]; then
   run "$T/d3d11tri.exe" bench 5 >/dev/null
   [[ -f $T/dotnet.exe ]] && run "$T/dotnet.exe" bench 1 >/dev/null
   for r in $(seq 1 "$rounds"); do
-    for m in "spawn 200" "file 2000" "sync 200000" "heap 20000" "reg 20000" "str 100000" "crt 2000" "gdi 300"; do
+    for m in "spawn 200" "file 2000" "pingpong 100000" "mutex 200000" "event 200000" "wfmo 100000" "contend 100000" "heap 20000" "reg 20000" "str 100000" "crt 2000" "gdi 300"; do
       o=$(run "$T/bench64.exe" $m | tr -d '\r' | tail -n1); echo "$label r$r $o"
     done
     o=$(run "$T/d3d11tri.exe" bench 300 | tr -d '\r' | tail -n1); echo "$label r$r $o"
