@@ -153,6 +153,7 @@ scx_lavd는 nice/SCHED_IDLE을 거의 반영하지 않고(지연 민감도로 �
 |---|---|
 | 켜진 시스템 단위 | sddm, NetworkManager(+dispatcher), bluetooth(어댑터가 있을 때만 시작), irqbalance, ananicy-cpp, power-profiles-daemon, systemd-oomd, scx_loader, rtkit, thermald(Intel만 동작), delay-firstboot/eac-facts/snapshot-boot/boot-ok, VM 도구(조건부). 소켓/경로 활성화: cups, avahi, ModemManager, userdbd, grub-btrfsd, flatpak 정리(앞선 라운드) |
 | 처음 쓸 때까지 기다리는 로그인 프로그램 | kclockd(알람·타이머를 한 번이라도 설정했을 때만), kdeconnectd(라운드 18: 휴대폰을 페어링한 뒤에만. KDE Connect 앱을 열면 그때 시작), 파일 색인 끔(baloofilerc) |
+| Firefox 기본값 (라운드 18) | `browser.sessionstore.interval` 60초(기본 15초: 프로필 쓰기와 유휴 깨우기가 4분의 1), `browser.tabs.unloadOnLowMemory` 켬(2~4 GB PC에서 OOM 킬러보다 먼저 뒤쪽 탭을 내림). `/usr/lib/firefox/browser/defaults/preferences/delayos.js`, 사용자가 바꾼 값이 우선. profile-sync-daemon은 넣지 않음: 프로필을 RAM에 두어 2 GB에 불리하고, 비정상 종료 때 최대 1시간치를 잃음 |
 | 타이머 | 위 표 + delay-boot-ok, systemd-tmpfiles-clean. man-db/plocate는 기본 설치에 없음 |
 | journald | 50 MB, 파일당 10 MB, 1개월, wall 끔. potato/low 등급은 메모리/200 MB(hw-tier.md) |
 | coredump | 덤프당 2 GiB, 합계 1 GiB: 큰 게임이 죽어도 수 GB를 쓰지 않음 |

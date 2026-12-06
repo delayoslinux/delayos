@@ -153,6 +153,7 @@ Verified only:
 |---|---|
 | Enabled system units | sddm, NetworkManager (+dispatcher), bluetooth (starts only when an adapter is present), irqbalance, ananicy-cpp, power-profiles-daemon, systemd-oomd, scx_loader, rtkit, thermald (works on Intel only), delay-firstboot/eac-facts/snapshot-boot/boot-ok, VM tools (conditional). Socket/path activation: cups, avahi, ModemManager, userdbd, grub-btrfsd, flatpak cleanup (earlier rounds) |
 | Login programs that wait for first use | kclockd (only once an alarm or timer was set), kdeconnectd (round 18: only once a phone was paired; the KDE Connect app starts it on demand), file indexing off (baloofilerc) |
+| Firefox defaults (round 18) | `browser.sessionstore.interval` 60 s (default 15 s: a quarter of the profile writes and idle wake-ups), `browser.tabs.unloadOnLowMemory` on (2-4 GB PCs unload background tabs before the OOM killer acts); `/usr/lib/firefox/browser/defaults/preferences/delayos.js`, user values win. profile-sync-daemon was not added: it holds the profile in RAM (bad for 2 GB) and loses up to an hour on a crash |
 | Timers | The table above + delay-boot-ok, systemd-tmpfiles-clean. man-db/plocate are not in the default install |
 | journald | 50 MB, 10 MB per file, 1 month, wall off. For potato/low tiers, memory/200 MB (hw-tier.md) |
 | coredump | 2 GiB per dump, 1 GiB total: even if a large game dies it does not write several GB |
