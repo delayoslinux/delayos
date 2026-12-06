@@ -152,7 +152,7 @@ pkgver=${_major}.${_minor}
 # 7.3.6-1 was built from CachyOS's patched tree, 7.3.6-2 was never published,
 # 7.3.6-3 was the first build from the kernel.org release; 7.3.7-1: round 15 config
 # (docs/reports/round15-kernel.md); 7.3.7-2: full LTO instead of ThinLTO (round 17)
-pkgrel=3
+pkgrel=4
 _srcname=linux-${pkgver}
 case "$_processor_opt" in
     generic_v1|"") _cpudesc="" ;;
@@ -581,6 +581,10 @@ _check_config() {
         # round 15 (docs/reports/round15-kernel.md): per-CPU workqueues and no zswap by default
         '# CONFIG_WQ_POWER_EFFICIENT_DEFAULT is not set'
         '# CONFIG_ZSWAP_DEFAULT_ON is not set'
+        # round 18: BORE/EEVDF minimum slice 1 ms (round 17 measurement) in the kernel itself, not through
+        # debugfs (the anti-cheat kernel's lockdown refuses that write); struct pages set up in parallel later in boot
+        'CONFIG_MIN_BASE_SLICE_NS=1000000'
+        'CONFIG_DEFERRED_STRUCT_PAGE_INIT=y'
     )
     # linux-delayos: lockdown not forced and unsigned (DKMS) modules allowed, as before
     [ "${_eac:-no}" != yes ] && want+=('CONFIG_LOCK_DOWN_KERNEL_FORCE_NONE=y' '# CONFIG_MODULE_SIG_FORCE is not set')
