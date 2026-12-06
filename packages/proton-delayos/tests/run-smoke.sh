@@ -20,7 +20,21 @@ export STEAM_COMPAT_CLIENT_INSTALL_PATH=${STEAM_COMPAT_CLIENT_INSTALL_PATH:-$bas
 lvp=$(ls /usr/share/vulkan/icd.d/lvp_icd*.json 2>/dev/null | head -n1)
 [[ -n $lvp ]] && export VK_ICD_FILENAMES=$lvp
 fails=0
+winpath() { printf 'Z:%s' "$1" | tr / '\\'; }
 run() { # exe args... -> stdout of the program
+  # Proton starts the program through its steam.exe launcher, which does not pass the Unix stdout on: a test
+  # program runs under cmd.exe with its output redirected to a file, which is printed afterwards.
+  if [[ $1 == /*.exe ]]; then
+    local out=$base/.out-$label; rm -f "$out"
+    local cmdline; cmdline="$(winpath "$1")"; shift
+    [[ $# -gt 0 ]] && cmdline+=" $*"
+    launch 'c:\windows\system32\cmd.exe' /c "$cmdline > $(winpath "$out") 2>&1"
+    cat "$out" 2>/dev/null; rm -f "$out"
+  else
+    launch "$@"
+  fi
+}
+launch() {
   if command -v umu-run >/dev/null; then
     PROTONPATH=$P GAMEID=umu-0 WINEPREFIX=$STEAM_COMPAT_DATA_PATH/pfx timeout 600 umu-run "$@" 2>>"$base/$label.stderr"
   else
