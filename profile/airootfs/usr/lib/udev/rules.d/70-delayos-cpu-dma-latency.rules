@@ -1,0 +1,3 @@
+# /dev/cpu_dma_latency for the audio group (DelayOS users are members): a DAW or a low-latency audio
+# program can keep the CPU out of deep sleep states while it runs, without root.
+DEVPATH=="/devices/virtual/misc/cpu_dma_latency", OWNER="root", GROUP="audio", MODE="0660"

@@ -1,3 +1,3 @@
-# /dev/ntsync (module from modules-load.d/ntsync.conf) for every user: Wine/Proton open it from the game's
+# /dev/ntsync (module from modules-load.d/delayos-ntsync.conf) for every user: Wine/Proton open it from the game's
 # process, and without read/write access they fall back to fsync/esync silently (round 17)
 KERNEL=="ntsync", MODE="0666"

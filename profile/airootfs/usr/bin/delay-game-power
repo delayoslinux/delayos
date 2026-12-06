@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# delay-game-power COMMAND [ARG...]
+# Runs a game with the "performance" power profile held for as long as it runs, and keeps the screen
+# and the PC awake meanwhile. delay-game uses it when GameMode is off (with GameMode, its hooks do
+# both). When the game exits, power-profiles-daemon goes back to the profile that was set before.
+# DELAY_GAME_SCREENSAVER=1: do not block screen blanking and sleep.
+# Without power-profiles-daemon, or on a CPU driver with no "performance" profile, the game simply starts.
+(( $# )) || { echo "usage: ${0##*/} COMMAND [ARG...]" >&2; exit 2; }
+
+# asked over D-Bus with busctl (a few ms); powerprofilesctl is a Python start (about 60 ms)
+profiles=$(busctl get-property net.hadess.PowerProfiles /net/hadess/PowerProfiles \
+           net.hadess.PowerProfiles Profiles 2>/dev/null) || exec "$@"
+[[ $profiles == *'"performance"'* ]] && command -v powerprofilesctl >/dev/null || exec "$@"
+
+run=(powerprofilesctl launch -p performance -r "A game is running (delay-game-power)" -- "$@")
+if [[ ${DELAY_GAME_SCREENSAVER:-0} != 1 ]] && command -v systemd-inhibit >/dev/null; then
+  run=(systemd-inhibit --what=idle:sleep --who=delay-game-power --why "A game is running" "${run[@]}")
+fi
+exec "${run[@]}"

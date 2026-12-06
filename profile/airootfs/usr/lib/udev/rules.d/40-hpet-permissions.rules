@@ -1,4 +1,0 @@
-# /dev/hpet for the audio group (MIDI sequencers and other old audio programs use it as a timer).
-# DelayOS: the former "KERNEL=="rtc0", GROUP="audio"" line is gone: systemd's 50-udev-default.rules runs
-# later and sets every RTC to GROUP="clock" again, so it never had an effect (ls -l /dev/rtc0: root clock).
-KERNEL=="hpet", GROUP="audio"

@@ -286,7 +286,7 @@ wl-clipboard
 ## AUR packages are listed in ../aur-packages.txt — build.sh builds them into
 ## the delayos-local repo and appends whatever built successfully below.
 pciutils
-# usr/lib/udev/rules.d/69-hdparm.rules (hard disks: no head parking, no spin-down) calls it
+# usr/lib/udev/rules.d/69-delayos-hdd.rules (hard disks: no head parking, no spin-down) calls it
 hdparm
 scx-scheds
 scx-tools

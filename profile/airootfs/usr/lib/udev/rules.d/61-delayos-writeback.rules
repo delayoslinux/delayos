@@ -1,12 +1,10 @@
-# Cap the dirty page cache of slow disks: USB and removable disks, HDDs and
-# SD/eMMC (mmcblk).
+# Slow disks get their own limit for unwritten data: USB and removable disks, hard disks, SD cards
+# and eMMC.
 #
-# vm.dirty_ratio is sized for fast internal drives. Without a per-device cap a
-# slow disk can buffer gigabytes of dirty data, so a copy "finishes" instantly
-# and sync/umount/suspend then stall for a long time. strict_limit enforces
-# max_bytes for this device even while the global dirty limit has not been
-# reached. max_bytes is converted to a fraction of the global dirty limit when
-# written.
+# vm.dirty_ratio (70-delayos-base.conf) is a share of RAM, sized for internal SSDs. A slow disk
+# could otherwise take gigabytes of unwritten data: the copy looks finished at once, and the wait
+# comes later at "safely remove", sync, or suspend. With strict_limit the disk is held to its own
+# max_bytes even while the system-wide limit is far away.
 #
 # The 256 MB cap is written only when the device's current maximum is larger: the kernel refuses a
 # max_bytes above the global dirty limit (EINVAL), and with less than about 2.5 GB of RAM that limit

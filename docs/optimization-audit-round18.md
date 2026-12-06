@@ -127,12 +127,9 @@ Commits: `ddbe5a7`, `88d5536`, plus this document.
 
 ## Not done, and why
 
-- **Renaming the tuning files that came from CachyOS-Settings** (`60-ioschedulers.rules`, `30-zram.rules`,
-  `20-audio-pm.rules`, `game-performance`, `pci-latency`, …; `packages/delayos-settings-base/PKGBUILD` says
-  they "keep their names" and conflicts with `cachyos-settings`). This audit copied nothing new from there,
-  but about 25 inherited files and the kernel PKGBUILD still carry those names and wording. Renaming them
-  touches `files.list`, package conflicts and every reference, right before the release; it is a decision for
-  the lead, not something to slip into an optimization pass. Flagged in the hand-over.
+- **The kernel PKGBUILD** (`kernel/linux-delayos*`) is derived from linux-cachyos and still shows it in places. It was
+  outside the settings rename below (a change there means a kernel rebuild); `docs/cachyos/` stays as the record of
+  what was studied, including the verbatim upstream copy the licence notice points back to.
 - **`iwlmvm power_scheme=1` on battery**, **Wi-Fi background scans**, **idle governor**, **`commit=120`**,
   **MGLRU `enabled=5` vs `7`**: see the rows above. Each needs a measurement on hardware this session does
   not have; none is changed on a guess.
@@ -276,3 +273,76 @@ No kernel change results from this list, so **no kernel rebuild is requested**.
     → not found, no binder mount (`findmnt -t binder` empty). Open the Android app: it shows the install state in
     Korean and in English; install from it, start an app, close it → the container stops; reboot →
     `systemctl is-active waydroid-container` is inactive until an Android app is opened.
+
+## Own names for the inherited tuning files
+
+About 35 files in `delayos-settings-base` had come from CachyOS-Settings (GPL-3.0) with their names, and most
+with their comments. Every one was compared with the upstream copy in `docs/cachyos/cachyos-settings-src/`,
+then renamed, rewritten in our own words, and its values kept only with a reason of our own. Origins and
+licences are listed in `/usr/share/licenses/delayos-settings-base/NOTICE`; the GPL header of the oomd
+generator names the original copyright holder again (it had been replaced by "DelayOS").
+
+Upgrades: all old names are files of the same package, so pacman removes them when the new package no longer
+has them. No cleanup hook is needed (an `/etc` file the user edited is left as `.pacsave`, which nothing reads).
+
+| Old name | New name | Values | Why |
+|---|---|---|---|
+| `sysctl.d/70-delayos-settings.conf` | `sysctl.d/70-delayos-base.conf` | Kept: swappiness 100, vfs_cache_pressure 50, dirty 3/10 %, page-cluster 0, nmi_watchdog 0, printk 3 3 3 3, sysrq 244, netdev_max_backlog 4096. **Dropped:** `fs.file-max = 2097152` (systemd already sets the maximum at boot, this line lowered it), `kernel.unprivileged_userns_clone` (the key does not exist in our kernels). **Changed:** `kernel.kptr_restrict` 2 → 1 | Each kept value has its reason in the file (zram swap, launcher file walks, download stalls). kptr 1 still hides addresses from users but lets root's perf/bpftrace/sched-ext tools resolve symbols |
+| `tmpfiles.d/coredump.conf` | `tmpfiles.d/delayos-coredump.conf` | 3 days kept | A crashing game leaves a dump per start |
+| `modprobe.d/amdgpu.conf`, `blacklist.conf`, `nvidia.conf` | `delayos-amdgpu.conf`, `delayos-watchdog.conf`, `delayos-nvidia.conf` | Kept | amdgpu for SI/CIK cards is the only way to Vulkan; no watchdog is fed on a desktop |
+| `modules-load.d/ntsync.conf` | `delayos-ntsync.conf` | Kept | Proton uses /dev/ntsync |
+| `30-zram.rules` | `30-delayos-zram.rules` | swappiness 150, zswap off: kept | zram swap-in is a decompression, a dropped file page is a disk read |
+| `60-ioschedulers.rules` | `60-delayos-iosched.rules` | bfq / mq-deadline / kyber, rq_affinity 2: kept | Per disk type, reasons in the file |
+| `61-writeback-limits.rules` | `61-delayos-writeback.rules` | Kept (256 MB / 16 MB caps) | Already reworked in earlier rounds; inherited comment paragraph rewritten |
+| `69-hdparm.rules` | `69-delayos-hdd.rules` | Kept | No spin-up waits |
+| `71-nvidia.rules` | `71-delayos-nvidia-pm.rules` | Kept | Hybrid laptops: the dGPU can power down |
+| `99-cpu-dma-latency.rules` | `70-delayos-cpu-dma-latency.rules` | Kept | DelayOS users are in `audio` (installer `users.conf`); DAWs hold this device |
+| `40-hpet-permissions.rules` | **dropped** | | `/dev/hpet` for the audio group: only very old sequencers use it |
+| `20-audio-pm.rules` + `usr/lib/udev/audio-pm-ctl` (bash) | `62-delay-audio-pm.rules` + `usr/lib/delayos/delay-audio-pm` (sh, own code, same pattern as delay-wifi-pm) | Power save 0 on mains; on battery the saved value comes back. **Changed:** no invented "10" when nothing was saved, and a value the user set on battery is left alone | Tested under dash with a fake /sys: mains → 0 and saved, repeat is a no-op, battery → saved value, desktop → 0 |
+| `system.conf.d/00-timeout.conf`, `10-limits.conf` | `system.conf.d/20-delayos.conf` | `DefaultTimeoutStopSec=10s` kept. **Dropped:** `DefaultLimitNOFILE=2048:2097152` | No DelayOS service needs more than systemd's 1024:524288, and a soft limit of 2048 has no reason; sessions get their limit from `limits.d/99-delay-gaming.conf` |
+| `user.conf.d/00-timeout.conf`, `10-limits.conf` | `user.conf.d/20-delayos.conf` | Both kept (10 s, `1024:1048576`) | Games started by the user manager get the same hard limit as login shells (esync) |
+| `journald.conf.d/00-journal-size.conf` | `05-delayos-size.conf` | 50M kept | |
+| `system.slice.d/10-oomd-per-slice-defaults.conf`, generator output of the same name | `10-delayos-oomd.conf` (both) | Kept | oomd acts before a freeze |
+| `user@.service.d/delegate.conf` | `10-delayos-delegate.conf` | Kept | Gaming mode's `AllowedCPUs=`/`CPUWeight=` need cpuset/cpu in the user tree |
+| `session.slice.d/10-ignore-session-slice.conf` | `10-delayos-oomd-omit.conf` | Kept | oomd must not kill KWin/Plasma |
+| `rtkit-daemon.service.d/override.conf` | `10-delayos-log.conf` | Kept | Debug lines out of the 50 MB journal |
+| `NetworkManager/conf.d/dns.conf` | `10-delayos-dns.conf` | Kept | The DNS choice in Settings is a resolved drop-in |
+| `limits.d/20-audio.conf` | `20-delayos-audio.conf` | Kept | rtprio for PipeWire's FIFO threads |
+| `usr/bin/game-performance` | `usr/bin/delay-game-power` (own code) | powerprofilesctl only (tlp is not shipped); the game now starts even without power-profiles-daemon (the old script exited 1); inhibits idle and sleep, no longer shutdown; `DELAY_GAME_SCREENSAVER=1` replaces `GAME_PERFORMANCE_SCREENSAVER_ON` | Only `delay-game` calls it (GameMode off) |
+| `timesyncd.conf.d/10-timesyncd.conf` | **dropped** | | Another project's choice of NTP servers (Cloudflare, Google); Arch's pool servers are systemd's built-in fallback |
+| `xswap-generator`, `systemd-zram-setup@.service.d/xswap.conf` | **dropped** | | For a kernel feature (xswap) our kernels do not have |
+| `usr/bin/pci-latency`, `pci-latency.service` | **dropped** | | Never enabled; the PCI latency timer does nothing on PCIe |
+| `usr/bin/topmem`, `kerver`, `zink-run`, `dlss-swapper`, `dlss-swapper-dll` | **dropped** | | Nothing calls them; `topmem` needs lua-luv, which is not installed; DLSS is handled by `delay-game` |
+| `xorg.conf.d/20-touchpad.conf` | **dropped** | | Xorg only; the session is Wayland |
+
+Also: "CachyOS default" / "same as CachyOS" comments in `99-delay-performance.conf` and `baloofilerc` now give
+the reason itself. `conflicts=('cachyos-settings')` stays (both packages would set the same keys).
+
+Static checks: `bash -n` / `dash -n` on every changed script, `bash -n profile/profiledef.sh`, and a repository
+grep for every old name (only `docs/cachyos`, `docs/bughunt` and `docs/reports`, the historical records, still
+have them).
+
+### VM tests for the rename
+
+12. Before/after on g2: with the old image `sysctl -a 2>/dev/null | sort > /tmp/before`, with the new one
+    `> /tmp/after`, then `diff`. Expected differences only: `fs.file-max` (larger, systemd's value) and
+    `kernel.kptr_restrict` (2 → 1); addresses/counters that change by themselves aside.
+    `systemd-analyze cat-config sysctl.d | grep -c 70-delayos-settings` → 0.
+13. udev values: `cat /sys/block/*/queue/scheduler` (bfq/mq-deadline/kyber per disk type) and
+    `queue/rq_affinity` = 2; `sysctl vm.swappiness` = 150 and `/sys/module/zswap/parameters/enabled` = N after
+    zram is up; `cat /sys/module/snd_hda_intel/parameters/power_save` = 0 on a VM/desktop (and `udevadm test`
+    of the sound card shows `delay-audio-pm`); `ls -l /dev/cpu_dma_latency` → `root audio 0660`;
+    `udevadm verify` (or `journalctl -b -u systemd-udevd -p warning`) has no complaint about a `*delayos*` rule.
+14. systemd: `systemctl show -p DefaultTimeoutStopUSec -p DefaultLimitNOFILE -p DefaultLimitNOFILESoft` → 10s,
+    524288, 1024; `systemctl --user show` the same → 10s, 1048576, 1024; `ulimit -Hn` in Konsole → 1048576;
+    `journalctl --disk-usage` stays under 50M; `systemctl --user cat app.slice` shows `10-delayos-oomd.conf`;
+    `cat /sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/cgroup.controllers` contains cpuset;
+    `timedatectl timesync-status` shows a server and `timedatectl` says "synchronized: yes".
+15. Upgrade from the previous package (`pacman -U` over an installed older image): none of the old names is
+    left (`ls /usr/lib/udev/rules.d/{20-audio-pm,30-zram,60-ioschedulers,69-hdparm,71-nvidia}.rules
+    /usr/lib/sysctl.d/70-delayos-settings.conf /usr/bin/game-performance` → all "No such file"), no failed
+    unit, `/usr/share/licenses/delayos-settings-base/NOTICE` exists.
+16. `DELAY_GAMEMODE=0 DELAY_GAME_DRYRUN=1 delay-game true` prints a command starting with `delay-game-power`;
+    `DELAY_GAMEMODE=0 delay-game sleep 20 &` then `powerprofilesctl get` → performance, and the earlier profile
+    again after it ends; `systemd-inhibit --list` shows delay-game-power meanwhile. A Steam game with
+    `delay-game %command%` still starts (GameMode on, the default).

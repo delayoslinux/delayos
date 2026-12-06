@@ -45,7 +45,7 @@ NIC 인터럽트 같은 항목은 VM에서 측정 자체가 불가능합니다.
 | USB 오디오 자동 절전 끔 (라운드 18) | `usr/lib/udev/rules.d/50-delay-usb-hid-pm.rules` (클래스 01) | USB 헤드셋·동글·DAC·마이크가 마이크가 닫히면 절전에 들어가, 다음 음성 채팅 키나 통화가 USB 깨우기를 먼저 기다렸음(수십 ms, 일부 헤드셋은 깨어날 때 딸깍 소리나 끊김) |
 | 라이브 = 설치본 (라운드 18) | `build.sh` `LIVE_OPTS`, `thermald` 링크 | 라이브 USB도 설치본과 같은 지연 옵션으로 부팅(`usbhid.*poll=1`, `nvme_core.default_ps_max_latency_us=0`, `workqueue.power_efficient=false`, `audit=0`)하고 thermald도 실행. thermald는 이제 Intel CPU에서만 시작(드롭인 `thermald.service.d/10-delay-intel.conf`. AMD에서는 오류로 끝나 실패한 유닛으로 보였음) |
 | 전원 연결 시 PCIe ASPM 끔, 라이브·설치본 (라운드 18) | `usr/lib/delayos/delay-pcie-pm`, `62-delay-pcie-pm.rules` | GPU·NVMe·USB·사운드 링크가 전송 사이에 잠들지 않음(L1 해제 2~100+ µs), 망가진 ASPM(AER 오류 폭주, NVMe/NIC 끊김) 원인 제거. 배터리: 펌웨어 기본 |
-| `skew_tick=1`, `kernel.timer_migration=0`, `rq_affinity=2` (라운드 18) | 커널 옵션, `99-delay-performance.conf`, `60-ioschedulers.rules` | CPU별 틱 엇갈림(jiffies 잠금 경쟁 감소), 타이머가 제 CPU에 남음(게임 코어로 넘어가지 않음), I/O 완료가 요청한 CPU에서 |
+| `skew_tick=1`, `kernel.timer_migration=0`, `rq_affinity=2` (라운드 18) | 커널 옵션, `99-delay-performance.conf`, `60-delayos-iosched.rules` | CPU별 틱 엇갈림(jiffies 잠금 경쟁 감소), 타이머가 제 CPU에 남음(게임 코어로 넘어가지 않음), I/O 완료가 요청한 CPU에서 |
 | 유선 Xbox 패드(xpad) 자동 절전 안 함 (라운드 18) | `50-delay-usb-hid-pm.rules` | xpad 장치는 HID가 아니라 벤더 클래스 ff: HID 규칙이 놓쳤음 |
 | NVIDIA `NVreg_TemporaryFilePath=/var/tmp` (라운드 18, 안정성) | `etc/modprobe.d/delay.conf` | 절전 때 VRAM을 RAM 기반 /tmp 대신 디스크에 저장(RTX 5080은 16 GB: RAM이 모자라면 절전 실패나 검은 화면 복귀) |
 

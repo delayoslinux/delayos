@@ -3,7 +3,7 @@
 pkgname=delayos-settings-base
 pkgdesc='DelayOS system tuning (sysctl, udev, zram, systemd limits) and gaming tools (delay-cpu-opt, delay-gamemode, delay-gpu-setup)'
 . "${DELAYOS_REPO_ROOT:-$(realpath "${startdir:-$PWD}/../..")}/packages/delayos-common.sh"
-# hdparm: usr/lib/udev/rules.d/69-hdparm.rules (hard disks: no head parking, no spin-down)
+# hdparm: usr/lib/udev/rules.d/69-delayos-hdd.rules (hard disks: no head parking, no spin-down)
 # iw, wireless-regdb: usr/lib/iw-set-regdomain (85-iw-regulatory.rules) runs "iw reg set <country>",
 #   and the kernel needs /usr/lib/firmware/regulatory.db to know any country's Wi-Fi channels
 #   (without it cfg80211 stays in the world domain "00")
@@ -17,7 +17,8 @@ optdepends=('zram-generator: compressed swap in RAM'
             'mangohud: frame-time overlay'
             'irqbalance: IRQ distribution'
             'rt-tests: cyclictest and hackbench for delay-latency-test')
-# the tuning files were taken from CachyOS-Settings and keep their names
+# both packages set the same sysctl, udev and systemd keys; installed together, the result would depend on file names
+# (origins and licences of derived files: /usr/share/licenses/delayos-settings-base/NOTICE)
 conflicts=('cachyos-settings')
 # signon-ui: Okular, Gwenview and Spectacle need purpose (the Share menu), purpose needs kaccounts-integration,
 # and that one needs signon-ui only for the login window of KDE Online Accounts, which pulls in Qt WebEngine

@@ -1,12 +1,15 @@
-# HDD
+# I/O scheduler per kind of disk (docs/en/latency.md).
+# Hard disks: BFQ. Seeks are expensive, and BFQ keeps a game's reads moving while an update or a
+# download writes to the same disk.
 ACTION=="add|change", KERNEL=="sd[a-z]*", ATTR{queue/rotational}=="1", \
     ATTR{queue/scheduler}="bfq"
 
-# SSD
+# SATA SSDs, SD cards and eMMC: mq-deadline. One queue and no seeks: a deadline per request is
+# enough, at a fraction of BFQ's CPU cost.
 ACTION=="add|change", KERNEL=="sd[a-z]*|mmcblk[0-9]*", ATTR{queue/rotational}=="0", \
     ATTR{queue/scheduler}="mq-deadline"
 
-# NVMe SSD
+# NVMe: kyber. It only throttles writes when reads start to wait, and costs almost nothing per request.
 ACTION=="add|change", KERNEL=="nvme[0-9]*", ATTR{queue/rotational}=="0", \
     ATTR{queue/scheduler}="kyber"
 
