@@ -1,8 +1,10 @@
-# DelayOS: PCIe ASPM and NVMe idle power states (APST) off on mains power and on desktops, the firmware's /
-# the kernel's own choice on battery (/usr/lib/delayos/delay-pcie-pm; docs/ko/latency.md).
-# At boot: when the PCI host bridge appears (every PC has 0000:00:00.0) and when an NVMe disk appears (its
-# controller has finished starting by then, so the APST setting exists); later: when a mains supply goes
-# online or offline.
+# DelayOS: PCIe ASPM, NVMe idle power states (APST) and SATA link power management off on mains power and on
+# desktops, the firmware's / the kernel's own choice on battery (/usr/lib/delayos/delay-pcie-pm;
+# docs/optimization-audit-round18.md).
+# At boot: when the PCI host bridge appears (every PC has 0000:00:00.0), when an NVMe disk appears (its
+# controller has finished starting by then, so the APST setting exists) and when a SATA port appears; later:
+# when a mains supply goes online or offline.
 ACTION=="add", SUBSYSTEM=="pci", KERNEL=="0000:00:00.0", RUN+="/usr/lib/delayos/delay-pcie-pm"
 ACTION=="add", SUBSYSTEM=="block", KERNEL=="nvme[0-9]*n[0-9]*", ENV{DEVTYPE}=="disk", RUN+="/usr/lib/delayos/delay-pcie-pm"
+ACTION=="add", SUBSYSTEM=="scsi_host", KERNEL=="host*", TEST=="link_power_management_policy", RUN+="/usr/lib/delayos/delay-pcie-pm"
 ACTION=="change", SUBSYSTEM=="power_supply", ENV{POWER_SUPPLY_TYPE}=="Mains", RUN+="/usr/lib/delayos/delay-pcie-pm"

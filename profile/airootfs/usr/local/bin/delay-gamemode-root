@@ -290,6 +290,8 @@ boost_on() {
   # a deep state answers the first read after a quiet moment 5 to 100 ms late (a hitch while a level streams in).
   # On mains power the value is 0 already and nothing is recorded.
   for f in /sys/class/nvme/nvme*/power/pm_qos_latency_tolerance_us; do remember "$f" 0 && put "$f" 0; done
+  # SATA links the same way (on battery delay-pcie-pm leaves them to the port's own power saving)
+  for f in /sys/class/scsi_host/host*/link_power_management_policy; do remember "$f" max_performance && put "$f" max_performance; done
 
   # ---- khugepaged does not collapse huge pages while gaming: a collapse takes the game's mmap lock and copies
   #      2 MB at a time (a stall of up to a few ms on a thread that faults meanwhile). Huge pages at fault time

@@ -19,8 +19,11 @@
 # their own value keeps it on every power source. Gaming mode switches APST off on battery too
 # (delay-gamemode-root).
 #
-# Called by usr/lib/udev/rules.d/62-delay-pcie-pm.rules at boot (the PCI host bridge), when an NVMe disk
-# appears and when a mains supply goes online or offline.
+# SATA link power management, too (it was "max_performance" on every power source, from a udev rule): a SATA
+# laptop on battery gets its port's own setting back, 0.5 to 1 W on the PCs that have the smallest batteries.
+#
+# Called by usr/lib/udev/rules.d/62-delay-pcie-pm.rules at boot (the PCI host bridge), when an NVMe disk or a
+# SATA port appears and when a mains supply goes online or offline.
 ac=1
 for t in /sys/class/power_supply/*/type; do
   [ -r "$t" ] || continue
@@ -52,4 +55,24 @@ if [ "$boot" = 0 ]; then
     [ "$now" = "$want" ] || echo "$want" > "$f" 2>/dev/null
   done
 fi
+
+# SATA link power management: "max_performance" (the link never sleeps) on mains power and on desktops; on
+# battery the value the kernel or firmware had chosen for that port (mobile chipsets: med_power_with_dipm),
+# kept in /run when it is first replaced. A port that cannot do it has no such file or says "supported: 0".
+for f in /sys/class/scsi_host/host*/link_power_management_policy; do
+  [ -w "$f" ] || continue
+  h=${f%/link_power_management_policy}
+  s=; [ -r "$h/link_power_management_supported" ] && read -r s < "$h/link_power_management_supported"
+  [ "$s" = 0 ] && continue
+  now=; read -r now < "$f"
+  st=/run/delay-sata-lpm.${h##*/}
+  if [ "$ac" = 1 ]; then
+    [ "$now" = max_performance ] && continue
+    [ -e "$st" ] || echo "$now" > "$st"
+    echo max_performance > "$f" 2>/dev/null
+  elif [ -e "$st" ]; then
+    old=; read -r old < "$st"
+    [ -n "$old" ] && [ "$now" != "$old" ] && echo "$old" > "$f" 2>/dev/null
+  fi
+done
 exit 0
