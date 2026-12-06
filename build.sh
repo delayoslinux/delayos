@@ -12,6 +12,8 @@
 #   $DELAYOS_KEYS, default /root/delayos-keys): without the keys the build stops before anything else.
 #   sudo ./build.sh --unsigned  (or DELAYOS_UNSIGNED=1) -> a test ISO without Secure Boot, named and labelled
 #                              UNSIGNED (delayos-...-UNSIGNED-x86_64.iso, DELAYOS_YYYYMM_UNSIGNED): never for publishing.
+#   DELAYOS_ISO_VERSION=2026.12.06.1 sudo ./build.sh -> that version instead of the build date (a second release
+#                              of one day: its own file name and download folder).
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -42,6 +44,12 @@ done
 [[ $VARIANT == full || $VARIANT == net ]] || die "--variant must be full or net (got '$VARIANT')"
 [[ $FLAVOR == global || $FLAVOR == ko ]] || die "--flavor must be global or ko (got '$FLAVOR')"
 [[ $UNSIGNED == 0 || $UNSIGNED == 1 ]] || die "DELAYOS_UNSIGNED must be 0 or 1 (got '$UNSIGNED')"
+# DELAYOS_ISO_VERSION=YYYY.MM.DD.N: a second release of one day (profile/profiledef.sh); default the build date
+if [[ -n ${DELAYOS_ISO_VERSION:-} ]]; then
+  [[ $DELAYOS_ISO_VERSION =~ ^20[0-9]{2}\.[01][0-9]\.[0-3][0-9](\.[1-9][0-9]*)?$ ]] \
+    || die "DELAYOS_ISO_VERSION must be YYYY.MM.DD or YYYY.MM.DD.N (got '$DELAYOS_ISO_VERSION')"
+  export DELAYOS_ISO_VERSION; log "ISO version: $DELAYOS_ISO_VERSION"
+fi
 # Release builds are signed. Checked first, before hours of package builds: an ISO built without the keys
 # starts with Secure Boot off only and must not be published (2026.12.05: both ISOs were first built unsigned).
 KEYS="${DELAYOS_KEYS:-/root/delayos-keys}"
