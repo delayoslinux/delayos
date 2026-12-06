@@ -3,12 +3,19 @@
  *   bench.exe file N    N rounds of: write 64 KiB, flush, read it back, in one temporary file
  *   bench.exe sync N    two threads hand a token back and forth N times through two auto-reset events
  *                       (with ntsync: kernel sync objects); then N uncontended mutex lock/unlock pairs
+ *   bench.exe heap N    N rounds of 256 HeapAlloc + 128 HeapReAlloc + 256 HeapFree of mixed sizes (ntdll heap)
+ *   bench.exe reg N     N rounds of RegSetValueEx + RegQueryValueEx + RegEnumValue in HKCU (wineserver)
+ *   bench.exe str N     N rounds of UTF-8 <-> UTF-16 conversion, CharUpperW, CompareStringW and lstrlenW
+ *   bench.exe crt N     N rounds of qsort (4096 ints), 64 x snprintf + strtod, memcpy 64 KiB (Wine's msvcrt)
+ *   bench.exe gdi N     N rounds of 64 brushes + rectangles + text into a memory DC (Wine's GDI, no window)
  *   bench.exe child     what "spawn" starts: returns at once
  * Prints "<mode> <N> <milliseconds>". */
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+static int cmp_int(const void *a, const void *b) { int x = *(const int *)a, y = *(const int *)b; return (x > y) - (x < y); }
 
 static double now_ms(void)
 {
@@ -67,6 +74,56 @@ int main(int argc, char **argv)
         WaitForSingleObject(t, INFINITE);
         HANDLE m = CreateMutexA(NULL, FALSE, NULL);
         for (int i = 0; i < n; i++) { WaitForSingleObject(m, INFINITE); ReleaseMutex(m); }
+    } else if (!strcmp(argv[1], "heap")) {
+        HANDLE h = GetProcessHeap(); void *p[256]; unsigned seed = 1;
+        for (int i = 0; i < n; i++) {
+            for (int k = 0; k < 256; k++) { seed = seed * 1103515245u + 12345u; p[k] = HeapAlloc(h, 0, 16 + (seed >> 16) % 4096); }
+            for (int k = 0; k < 256; k += 2) p[k] = HeapReAlloc(h, 0, p[k], 64 + k * 8);
+            for (int k = 0; k < 256; k++) { if (!p[k]) { printf("FAIL heap\n"); return 1; } HeapFree(h, 0, p[k]); }
+        }
+    } else if (!strcmp(argv[1], "reg")) {
+        HKEY k; char name[32], data[64]; DWORD type, len, nlen;
+        if (RegCreateKeyExA(HKEY_CURRENT_USER, "Software\\DelayOSBench", 0, NULL, 0, KEY_ALL_ACCESS, NULL, &k, NULL)) { printf("FAIL reg\n"); return 1; }
+        for (int i = 0; i < n; i++) {
+            snprintf(name, sizeof name, "v%d", i % 32); snprintf(data, sizeof data, "value %d", i);
+            RegSetValueExA(k, name, 0, REG_SZ, (const BYTE *)data, (DWORD)strlen(data) + 1);
+            len = sizeof data;
+            if (RegQueryValueExA(k, name, NULL, &type, (BYTE *)data, &len)) { printf("FAIL regquery\n"); return 1; }
+            nlen = sizeof name; len = sizeof data; RegEnumValueA(k, i % 8, name, &nlen, NULL, &type, (BYTE *)data, &len);
+        }
+        RegCloseKey(k); RegDeleteKeyA(HKEY_CURRENT_USER, "Software\\DelayOSBench");
+    } else if (!strcmp(argv[1], "str")) {
+        /* Latin, Korean, accented and Chinese text */
+        static const char *src = "DelayOS \xed\x85\x8c\xec\x8a\xa4\xed\x8a\xb8 benchmark \xc3\xa9\xc3\xa0 \xe4\xb8\xad\xe6\x96\x87 string with some length 0123456789";
+        WCHAR w[256], w2[256]; char back[512]; unsigned acc = 0;
+        for (int i = 0; i < n; i++) {
+            int l = MultiByteToWideChar(CP_UTF8, 0, src, -1, w, 256);
+            memcpy(w2, w, l * sizeof(WCHAR)); CharUpperW(w2);
+            acc += CompareStringW(LOCALE_USER_DEFAULT, NORM_IGNORECASE, w, -1, w2, -1);
+            acc += WideCharToMultiByte(CP_UTF8, 0, w2, -1, back, sizeof back, NULL, NULL) + lstrlenW(w);
+        }
+        if (!acc) { printf("FAIL str\n"); return 1; }
+    } else if (!strcmp(argv[1], "crt")) {
+        static int arr[4096]; static char buf[65536], buf2[65536]; char line[128]; double acc = 0;
+        for (int i = 0; i < n; i++) {
+            for (int k = 0; k < 4096; k++) arr[k] = (int)((k * 2654435761u + i) & 0xffffff);
+            qsort(arr, 4096, sizeof arr[0], cmp_int);
+            for (int k = 0; k < 64; k++) { snprintf(line, sizeof line, "%d %.6f x", arr[k], arr[k] / 3.0); acc += strtod(strchr(line, ' ') + 1, NULL); }
+            memcpy(buf2, buf, sizeof buf); buf[i & 0xffff] = (char)buf2[(i * 7) & 0xffff] + 1;
+        }
+        if (acc < 0) { printf("FAIL crt\n"); return 1; }
+    } else if (!strcmp(argv[1], "gdi")) {
+        HDC dc = CreateCompatibleDC(NULL); BITMAPINFO bi = { { sizeof(BITMAPINFOHEADER), 512, -512, 1, 32, BI_RGB } }; void *bits;
+        HBITMAP bm = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, NULL, 0);
+        if (!bm) { printf("FAIL gdi\n"); return 1; }
+        SelectObject(dc, bm);
+        for (int i = 0; i < n; i++)
+            for (int k = 0; k < 64; k++) {
+                HBRUSH b = CreateSolidBrush(RGB(k * 4, i & 255, 128)); RECT r = { k * 7, k * 5, k * 7 + 100, k * 5 + 60 };
+                FillRect(dc, &r, b); DeleteObject(b);
+                TextOutA(dc, k * 7, k * 5, "DelayOS", 7);
+            }
+        DeleteObject(bm); DeleteDC(dc);
     } else { fprintf(stderr, "unknown mode %s\n", argv[1]); return 2; }
 
     printf("%s %d %.1f\n", argv[1], n, now_ms() - t0);

@@ -21,6 +21,10 @@
 #                 per component after HOST_CFLAGS, with -Db_ndebug=true: what meson's buildtype=release does).
 #                 Wine stays without LTO; Rust stays x86-64-v3 on znver; the result is stripped (no UNSTRIPPED_BUILD).
 #                 Non-default levels build in build-<flavor>-<opt> and give proton-delayos-<ver>-<flavor>-<opt>.tar.
+#   PROTON_LTO    0 (default) | 1: link-time optimisation (meson b_lto) for DXVK, dxvk-nvapi and vkd3d-proton,
+#                 the D3D translation layers a game spends its CPU time in. Set as overrides after the generated
+#                 Makefile's include of Makefile.in, so the source tree stays untouched. Builds in
+#                 build-<flavor>[-<opt>]-lto and gives proton-delayos-<ver>-<flavor>[-<opt>]-lto.tar.
 #   PROTON_CCACHE 1 (default) = ccache in $PROTON_WORK/ccache (upstream's --enable-ccache, mounted into the SDK
 #                 container): a retried or re-run build of the same flavour and level recompiles only what changed,
 #                 instead of 4 to 6 hours from zero. Skipped below 75 GB free (the cache is capped at 12 GB). 0 = off.
@@ -53,7 +57,9 @@ jobs="${PROTON_JOBS:-$jobs}"
 avail_gb=$(( $(df -Pk "$(dirname "$WORK")" | awk 'NR==2{print $4}') / 1048576 ))
 mkdir -p "$WORK"
 OPT="${PROTON_OPT:-O2}"; [[ $OPT == O2 || $OPT == O3 ]] || die "PROTON_OPT must be O2 or O3 (got '$OPT')"
-BDIR="build-${PROTON_FLAVOR:-v3}"; [[ $OPT == O2 ]] || BDIR+="-$OPT"
+LTO="${PROTON_LTO:-0}"; [[ $LTO == 0 || $LTO == 1 ]] || die "PROTON_LTO must be 0 or 1 (got '$LTO')"
+SUFFIX=""; [[ $OPT == O2 ]] || SUFFIX+="-$OPT"; [[ $LTO == 0 ]] || SUFFIX+="-lto"
+BDIR="build-${PROTON_FLAVOR:-v3}$SUFFIX"
 [[ -d $WORK/$BDIR ]] || (( avail_gb >= 60 )) || die "only ${avail_gb} GB free below $(dirname "$WORK"); a Proton build needs about 60 GB"
 
 if [[ ! -d $WORK/src/.git ]]; then
@@ -94,6 +100,16 @@ if [[ ! -f Makefile ]]; then
   CFLAGS="$CF" RUSTFLAGS="$RF" "$WORK/src/configure.sh" --container-engine=podman --build-name="$NAME" $CCACHE_ARG \
     $([[ ${PROTON_TTS:-0} == 1 ]] || echo --without-tts)
 fi
+# overrides after the generated Makefile's "include Makefile.in": the meson arguments are read when a
+# component is configured, so a later += reaches them
+if [[ $LTO == 1 ]] && ! grep -q '^# DelayOS LTO' Makefile; then
+  cat >> Makefile <<'MK'
+# DelayOS LTO: link-time optimisation for the D3D translation layers
+DXVK_MESON_ARGS += -Db_lto=true
+DXVK_NVAPI_MESON_ARGS += -Db_lto=true
+VKD3D_PROTON_MESON_ARGS += -Db_lto=true
+MK
+fi
 echo "==> make redist  (-j$jobs)   log: $WORK/$BDIR.log"
 rm -rf "./$NAME" "./$NAME.tar.xz" ./redist   # the redist target moves redist/ to ./$NAME (BUILD_NAME) and tars it
 make -j"$jobs" redist 2>&1 | tee "$WORK/$BDIR.log" | grep -E --line-buffered '^(:: |make.*Error)|\] Error [0-9]' || true
@@ -107,12 +123,13 @@ tag=$TAG
 commit=$COMMIT
 flavor=$FLAVOR
 opt=$OPT
+lto=$LTO
 tts=${PROTON_TTS:-0}
 ccache=${CCACHE_ARG:+1}
 CFLAGS=$CF
 RUSTFLAGS=$RF
 built=$(date -u +%FT%TZ)
 INFO
-OUT="$WORK/$NAME-$VER-$FLAVOR.tar"; [[ $OPT == O2 ]] || OUT="$WORK/$NAME-$VER-$FLAVOR-$OPT.tar"
+OUT="$WORK/$NAME-$VER-$FLAVOR$SUFFIX.tar"
 tar -cf "$OUT" "$NAME"
 echo "==> $OUT"

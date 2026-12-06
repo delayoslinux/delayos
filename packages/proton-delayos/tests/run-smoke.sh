@@ -2,8 +2,8 @@
 # Proton smoke tests and A/B benchmark for one Proton tree (the redist directory, e.g.
 # /usr/share/steam/compatibilitytools.d/proton-delayos or an unpacked build). Run as the desktop user.
 #
-#   run-smoke.sh smoke <proton-dir> <tests-dir> <label>       winecfg, console 64/32, D3D11 + D3D12 on lavapipe
-#   run-smoke.sh bench <proton-dir> <tests-dir> <label> [R]   R rounds (default 5) of spawn/file/sync + D3D11 frames
+#   run-smoke.sh smoke <proton-dir> <tests-dir> <label>       winecfg, console 64/32, D3D11 + D3D12 on lavapipe, .NET (wine-mono)
+#   run-smoke.sh bench <proton-dir> <tests-dir> <label> [R]   R rounds of the bench64 modes, bench32 crt, D3D11 frames, D3D11/D3D12 draw calls and .NET
 #
 # The programs run through umu-run (Steam Linux Runtime, as games started outside Steam do) when it is
 # installed, else with the proton script directly. Each label gets its own prefix below
@@ -45,6 +45,9 @@ if [[ $mode == smoke ]]; then
     cmp -s "$base/$label-d3d11.ppm" "$base/$label-d3d12.ppm" && echo "PASS d3d11/d3d12 pictures identical" \
       || echo "INFO d3d11/d3d12 pictures differ (rasterisation rules may differ by a pixel row: compared against the reference build instead)"
   fi
+  if [[ -f $T/dotnet.exe ]]; then
+    o=$(run "$T/dotnet.exe" | tr -d '\r' | tail -n1); check dotnet '^OK dotnet [0-9]+ 15000250005 A,B,C,D 5d8386a6fd8f 1[.,]41$' "$o"
+  fi
   # winecfg starts, shows its window and is closed again (a crash ends it early with a non-zero code)
   ( run winecfg >/dev/null & echo $! > "$base/winecfg.pid"; wait ) &
   sleep 25
@@ -59,10 +62,15 @@ fi
 if [[ $mode == bench ]]; then
   run "$T/bench64.exe" child >/dev/null   # prefix creation and first start out of the measurement
   run "$T/d3d11tri.exe" bench 5 >/dev/null
+  [[ -f $T/dotnet.exe ]] && run "$T/dotnet.exe" bench 1 >/dev/null
   for r in $(seq 1 "$rounds"); do
-    for m in "spawn 200" "file 2000" "sync 200000"; do
+    for m in "spawn 200" "file 2000" "sync 200000" "heap 20000" "reg 20000" "str 100000" "crt 2000" "gdi 300"; do
       o=$(run "$T/bench64.exe" $m | tr -d '\r' | tail -n1); echo "$label r$r $o"
     done
     o=$(run "$T/d3d11tri.exe" bench 300 | tr -d '\r' | tail -n1); echo "$label r$r $o"
+    o=$(run "$T/bench32.exe" crt 2000 | tr -d '\r' | tail -n1); echo "$label r$r 32bit $o"
+    o=$(run "$T/d3d11tri.exe" draws 100 3000 | tr -d '\r' | tail -n1); echo "$label r$r $o"
+    o=$(run "$T/d3d12tri.exe" draws 100 3000 | tr -d '\r' | tail -n1); echo "$label r$r $o"
+    [[ -f $T/dotnet.exe ]] && { o=$(run "$T/dotnet.exe" bench 50 | tr -d '\r' | tail -n1); echo "$label r$r $o"; }
   done
 fi
