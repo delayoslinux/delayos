@@ -440,7 +440,7 @@ done
 if in_medium proton-delayos; then
   rm -rf "$WORK/proton-fetch"; mkdir -p "$WORK/proton-fetch"
   if bash "$HERE/tools/repo-fetch.sh" --dest "$WORK/proton-fetch" proton-delayos >/dev/null; then
-    rm -f "$LOCALREPO"/proton-delayos-[0-9]*.pkg.tar.zst "$LOCALREPO"/proton-delayos-[0-9]*.pkg.tar.zst.sig
+    rm -f "$LOCALREPO"/proton-delayos-[0-9]*.pkg.tar.{zst,xz}{,.sig}
     pf=$(ls "$WORK/proton-fetch"/proton-delayos-[0-9]*.pkg.tar.zst | head -n1)
     log "Taking $(basename "$pf") from the published [delayos] repository"
     # Diet for the medium: what Proton does not need at run time goes (debug symbols, import/static
@@ -467,6 +467,16 @@ if in_medium proton-delayos; then
             && LANG=C bsdtar --zstd --options zstd:compression-level=19 -cf "$pf.new" .MTREE "${meta[@]}" *); then
         mv -f "$pf.new" "$pf"
         log "proton-delayos for the medium: $(( psz0 / 1048576 )) MB -> $(( $(stat -c %s "$pf") / 1048576 )) MB (debug files, static libraries, headers removed)"
+        # The medium is not compressed again (the ISO stores it as it is) and this is its largest file: xz -9e
+        # (pacman reads .pkg.tar.xz as well) when that is smaller; unpacking at install time takes a little longer.
+        px_xz=${pf%.zst}.xz
+        if (cd "$px" && LANG=C bsdtar -cf - .MTREE "${meta[@]}" * | xz -9e -T0 -c > "$px_xz") \
+           && (( $(stat -c %s "$px_xz") < $(stat -c %s "$pf") )); then
+          log "proton-delayos: xz $(( $(stat -c %s "$px_xz") / 1048576 )) MB instead of zstd $(( $(stat -c %s "$pf") / 1048576 )) MB"
+          rm -f "$pf"; pf=$px_xz
+        else
+          rm -f "$px_xz"
+        fi
       else
         rm -f "$pf.new"; warn "proton-delayos could not be repacked: the package goes on the medium as published"
       fi
@@ -484,7 +494,7 @@ fi
 log "Collecting built packages into $LOCALREPO"
 find "/home/$BUILDER/.cache/yay" "/home/$BUILDER/yay-bin" -name '*.pkg.tar.zst' ! -name '*-debug-*' -exec cp -u -t "$LOCALREPO/" {} + 2>/dev/null || true
 rm -f "$LOCALREPO"/delayos-local.db* "$LOCALREPO"/delayos-local.files*
-repo-add -q "$LOCALREPO/delayos-local.db.tar.gz" "$LOCALREPO"/*.pkg.tar.zst
+repo-add -q "$LOCALREPO/delayos-local.db.tar.gz" $(compgen -G "$LOCALREPO/*.pkg.tar.zst"; compgen -G "$LOCALREPO/*.pkg.tar.xz")
 
 # AUR packages that Lite removes (minimal-remove.list) come back on "switch to Full" (delay-edition restore)
 # only from a repository: the Arch repositories do not have them, so they go into the [delayos] pool
@@ -594,8 +604,9 @@ sed -i -E -e '/^HOOKS=/ s/ kms\b//' -e '/^HOOKS=/ s/ archiso_pxe_[a-z]+//g' \
   "$PROFILE/airootfs/etc/mkinitcpio.conf.d/archiso.conf"
 grep -E '^HOOKS=.*\barchiso\b.*\bblock\b' "$PROFILE/airootfs/etc/mkinitcpio.conf.d/archiso.conf" >/dev/null \
   || die "live initramfs HOOKS lost archiso/block after the diet edit"
-# Live initramfs: zstd instead of xz (a little bigger, several times faster to unpack on old CPUs)
-sed -i -e 's/^COMPRESSION=.*/COMPRESSION="zstd"/' -e 's/^COMPRESSION_OPTIONS=.*/COMPRESSION_OPTIONS=(-19 -T0)/' \
+# Live initramfs: xz -9e (round 18, ISO size first: smaller than zstd -19; it is unpacked once per live
+# boot, a second or two longer on old CPUs). The kernel's own unpacker needs the CRC32 check.
+sed -i -e 's/^COMPRESSION=.*/COMPRESSION="xz"/' -e 's/^COMPRESSION_OPTIONS=.*/COMPRESSION_OPTIONS=(-9e --check=crc32 -T1)/' \
   "$PROFILE/airootfs/etc/mkinitcpio.conf.d/archiso.conf"
 
 # DelayOS apps: ship Python bytecode, so no app compiles its sources at start (/usr is not writable
@@ -1044,7 +1055,7 @@ if (( ${#MEDIUM_PKGS[@]} )); then
     n=$(basename "$f"); cp "$f" "$MEDIUM/pkgs/${n//[^A-Za-z0-9._+-]/.}"
   done < <("${mpac[@]}" -Sp "${NODEPS[@]}" --print-format '%l' "${want[@]}")
   # a database under the plain name pacman asks for: no symbolic links, FAT32 has none
-  repo-add -q "$MEDIUM/pkgs/delayos-medium.db.tar.gz" "$MEDIUM/pkgs"/*.pkg.tar.zst
+  repo-add -q "$MEDIUM/pkgs/delayos-medium.db.tar.gz" $(compgen -G "$MEDIUM/pkgs/*.pkg.tar.zst"; compgen -G "$MEDIUM/pkgs/*.pkg.tar.xz")
   rm -f "$MEDIUM/pkgs/delayos-medium.db" "$MEDIUM/pkgs"/delayos-medium.files* "$MEDIUM/pkgs"/*.old
   mv "$MEDIUM/pkgs/delayos-medium.db.tar.gz" "$MEDIUM/pkgs/delayos-medium.db"
   sed '/^$/d' <<<"$MEDIUM_LIST" > "$MEDIUM/pkgs/install.list"
