@@ -8,10 +8,19 @@
 # NVMe/NIC drop-outs and freezes: keeping the links up is also the stable setting. It costs about 1 to 3 W on a
 # desktop at idle, nothing under load (the links do not enter ASPM then anyway). The kernel refuses the write
 # when the firmware keeps ASPM to itself (FADT): then nothing changes. Same on the live and installed system.
-# Called by usr/lib/udev/rules.d/62-delay-pcie-pm.rules at boot (the PCI host bridge) and when a mains supply
-# goes online or offline.
-p=/sys/module/pcie_aspm/parameters/policy
-[ -w "$p" ] || exit 0
+#
+# NVMe power states (APST) follow the power source the same way (optimization audit, round 18). DelayOS boots
+# with nvme_core.default_ps_max_latency_us=0: the drive never drops into its idle power states by itself, so
+# the first read after a quiet moment (a level streaming in, a shader cache file) does not wait for the drive to
+# wake (5 to 100 ms for the deepest states of common drives). That option is fixed for the whole boot, so a
+# laptop on battery kept its drive fully awake too: 0.5 to 2 W of a 5 to 10 W idle budget, for nothing while
+# nobody plays. Now: no APST on mains power and on desktops (as before), the kernel's own default (states with
+# up to 100 ms of wake-up time) on battery. Only when the boot option is still DelayOS's 0: someone who set
+# their own value keeps it on every power source. Gaming mode switches APST off on battery too
+# (delay-gamemode-root).
+#
+# Called by usr/lib/udev/rules.d/62-delay-pcie-pm.rules at boot (the PCI host bridge), when an NVMe disk
+# appears and when a mains supply goes online or offline.
 ac=1
 for t in /sys/class/power_supply/*/type; do
   [ -r "$t" ] || continue
@@ -21,7 +30,26 @@ for t in /sys/class/power_supply/*/type; do
   if [ "$online" = 1 ]; then ac=1; break; fi
   ac=0
 done
-if [ "$ac" = 1 ]; then want=performance; else want=default; fi
-case $(cat "$p" 2>/dev/null) in *"[$want]"*) exit 0 ;; esac
-echo "$want" > "$p" 2>/dev/null
+
+p=/sys/module/pcie_aspm/parameters/policy
+if [ -w "$p" ]; then
+  if [ "$ac" = 1 ]; then want=performance; else want=default; fi
+  case $(cat "$p" 2>/dev/null) in
+    *"[$want]"*) ;;
+    *) echo "$want" > "$p" 2>/dev/null ;;
+  esac
+fi
+
+# NVMe: the largest wake-up time (us) of a power state the drive may enter by itself; 0 = none (APST off).
+# 100000 is the kernel's built-in default (drivers/nvme/host/core.c).
+b=/sys/module/nvme_core/parameters/default_ps_max_latency_us
+boot=; [ -r "$b" ] && read -r boot < "$b"      # no file: a PC without NVMe (the module is not loaded)
+if [ "$boot" = 0 ]; then
+  if [ "$ac" = 1 ]; then want=0; else want=100000; fi
+  for f in /sys/class/nvme/nvme*/power/pm_qos_latency_tolerance_us; do
+    [ -w "$f" ] || continue          # a drive without APST has no such file
+    now=; read -r now < "$f"
+    [ "$now" = "$want" ] || echo "$want" > "$f" 2>/dev/null
+  done
+fi
 exit 0

@@ -123,7 +123,10 @@ weight_on() { # $1 = pids (GameMode's registered games of user $ME)
     [[ $seen == *" $unit "* ]] && continue; seen+="$unit "
     grep -qF -- "$(printf '%s\t%s\t' "$ME" "$unit")" "$RUN/weight" 2>/dev/null && continue
     old=$(ucall "$ME" show -P CPUWeight "$unit") || continue
-    ucall "$ME" set-property --runtime "$unit" CPUWeight="$GAME_WEIGHT" && printf '%s\t%s\t%s\n' "$ME" "$unit" "$old" >> "$RUN/weight"
+    if ucall "$ME" set-property --runtime "$unit" CPUWeight="$GAME_WEIGHT"; then
+      printf '%s\t%s\t%s\n' "$ME" "$unit" "$old" >> "$RUN/weight"
+      oom_avoid_on "/sys/fs/cgroup${cg#0::}" "$unit"
+    fi
   done
   return 0
 }
@@ -136,6 +139,33 @@ weight_off() {
     ucall "$u" set-property --runtime "$unit" CPUWeight="$old"
   done < "$RUN/weight"
   rm -f "$RUN/weight"
+  oom_avoid_off
+}
+
+# ---- the game is the last one systemd-oomd ends (optimization audit, round 18) ----
+# When memory runs out, systemd-oomd ends one app unit of the session: under memory pressure the one that is
+# being reclaimed hardest, with swap full the one that holds most swap. With a game running that is nearly always
+# the game's unit (for a Steam game: Steam and every game it started), while the browser and the chat app next
+# to it stay. The mark "user.oomd_avoid" on the unit's cgroup makes oomd pick any other unit first and the game
+# only when nothing else is left (the same thing ManagedOOMPreference=avoid sets; oomd honours it for a cgroup
+# the session's own user owns). Only for the game's run: the cgroup directory is recorded in $RUN/oomavoid and
+# the mark removed with the boost. A mark that was there before (set by the person) is neither recorded nor
+# removed. The kernel's own out-of-memory killer is not changed.
+oom_avoid_on() { # $1 = cgroup directory of a process of the game, $2 = its unit
+  local d=${1%%"/app.slice/$2"*}/app.slice/$2
+  [[ $d == /sys/fs/cgroup/user.slice/* && $d != *..* && -d $d ]] || return 0
+  command -v setfattr >/dev/null && command -v getfattr >/dev/null || return 0
+  getfattr -n user.oomd_avoid "$d" >/dev/null 2>&1 && return 0
+  setfattr -n user.oomd_avoid -v 1 "$d" 2>/dev/null && printf '%s\n' "$d" >> "$RUN/oomavoid"
+  return 0
+}
+oom_avoid_off() {
+  [[ -e $RUN/oomavoid ]] || return 0
+  local d
+  while IFS= read -r d; do
+    [[ $d == /sys/fs/cgroup/user.slice/* && -d $d ]] && setfattr -x user.oomd_avoid "$d" 2>/dev/null
+  done < "$RUN/oomavoid"
+  rm -f "$RUN/oomavoid"
 }
 
 # Power profile over D-Bus directly: powerprofilesctl is a Python program (60 ms per call, two calls per
@@ -256,6 +286,10 @@ boost_on() {
   #      itself (FADT): nothing changes then. ----
   f=/sys/module/pcie_aspm/parameters/policy
   remember "$f" performance && put "$f" performance
+  # NVMe idle power states (APST) off while gaming, also on battery, where delay-pcie-pm allows them: a drive in
+  # a deep state answers the first read after a quiet moment 5 to 100 ms late (a hitch while a level streams in).
+  # On mains power the value is 0 already and nothing is recorded.
+  for f in /sys/class/nvme/nvme*/power/pm_qos_latency_tolerance_us; do remember "$f" 0 && put "$f" 0; done
 
   # ---- khugepaged does not collapse huge pages while gaming: a collapse takes the game's mmap lock and copies
   #      2 MB at a time (a stall of up to a few ms on a thread that faults meanwhile). Huge pages at fault time
@@ -354,6 +388,10 @@ boost_off() {
     prof=$(<"$RUN/profile"); ppd_set "$prof"
   fi
   while IFS=$'\t' read -r f v; do [[ $f == */scaling_governor ]] || put "$f" "$v"; done < "$SAVE"
+  # PCIe ASPM and NVMe APST belong to the power source (delay-pcie-pm). A charger plugged in or pulled during
+  # the game changed them under the boost, and the values recorded at game start would undo that: set them
+  # for the power source of this moment.
+  [[ -x /usr/lib/delayos/delay-pcie-pm ]] && /usr/lib/delayos/delay-pcie-pm
   # the scheduler and the NIC in the background, side by side (independent D-Bus / ioctl round trips)
   if command -v scxctl >/dev/null && [[ -s $RUN/scx ]]; then
     # "running Lavd in Auto mode" -> lavd / auto
@@ -652,6 +690,7 @@ case "${1:-}" in
     [[ -s $RUN/ccd ]] && { echo "  CCD split (V: V-Cache / other CPUs; then each change and the value it restores):"; sed 's/^/    /' "$RUN/ccd"; }
     [[ -s $RUN/fossilize ]] && { mapfile -t p < "$RUN/fossilize"; echo "  shader compiler paused (pid start): ${p[*]}"; }
     [[ -s $RUN/weight ]] && { echo "  game CPU weight $GAME_WEIGHT (uid, unit, value it restores):"; sed 's/^/    /' "$RUN/weight"; }
+    [[ -s $RUN/oomavoid ]] && { echo "  game unit kept from systemd-oomd (cgroup with user.oomd_avoid):"; sed 's/^/    /' "$RUN/oomavoid"; }
     exit 0 ;;
   *) exit 1 ;;
 esac
