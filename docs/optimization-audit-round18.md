@@ -67,7 +67,7 @@ Commits: `ddbe5a7`, `88d5536`, plus this document.
 |---|---|---|---|
 | zram / zswap | zstd, 1× RAM (1.5×/2× for small RAM), cap 16 GB, priority 100; zswap off (boot option + udev) | Rounds 5 and 15 | generator config, udev rule read |
 | swappiness, page-cluster | 150 with zram (100 without), 0 | Round 5 | sysctl, udev read |
-| Dirty limits | 10 % / 3 %, writeback 15 s; slow disks capped per device | Earlier rounds | sysctl, `61-writeback-limits.rules` read |
+| Dirty limits | 10 % / 3 %, writeback 15 s; slow disks capped per device | Earlier rounds | sysctl, `61-delayos-writeback.rules` read |
 | THP | always, `defer+madvise`, `max_ptes_none=409`; khugepaged collapse paused while gaming | Round 6 | tmpfiles, `boost_on` read |
 | MGLRU | `enabled=5`, `min_ttl_ms=1000` from 1.5 GB RAM (set after boot) | Round 4 and the 512 MB fix. `5` leaves the page-table walk off; not re-measured | tmpfiles, `delay-hwtier` read |
 | Compaction, watermarks, KSM | `compaction_proactiveness=0`, `watermark_boost_factor=0`, `watermark_scale_factor=125`, KSM off | Earlier rounds | sysctl read |
