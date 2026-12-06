@@ -3,7 +3,6 @@
 # default browser, so this only shows when every browser was removed (mimeapps.list lists every browser before
 # it): a link then opens this small window instead of nothing. It offers the browsers of the Delay Store (one
 # click each) and copies the link so it can be pasted later.
-import os
 import subprocess
 import sys
 sys.path.append("/usr/share/delayos/apps/common")

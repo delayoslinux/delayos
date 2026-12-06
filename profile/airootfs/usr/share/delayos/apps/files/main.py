@@ -1490,9 +1490,8 @@ class Backend(QObject):
     @Slot("QVariantList")
     def restore(self, paths):
         def fn():
-            last = ""
             for p in paths:
-                last = fileops.restore(os.path.basename(p))
+                fileops.restore(os.path.basename(p))
             return ""
         self._run(fn, tr("원래 위치로 되돌렸어요"))
 

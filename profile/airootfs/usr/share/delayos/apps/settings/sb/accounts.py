@@ -2,7 +2,7 @@
 import os
 import pwd
 import grp
-from syskit import sh, out
+from syskit import sh
 from i18n import tr
 
 AVATAR_PX = 256                      # what is written: a square PNG of this size (SDDM and the lock screen show 128 at 2x)

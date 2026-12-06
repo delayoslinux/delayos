@@ -3,8 +3,7 @@ import json
 import os
 import re
 import glob
-import shutil
-from syskit import sh, out, kread, kwrite, read_accent, CONFIG
+from syskit import sh, out, kread, kwrite, read_accent
 
 DARK_SCHEME = "DelayDark"
 LIGHT_SCHEME = "DelayLight"
