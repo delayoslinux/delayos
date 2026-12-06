@@ -16,6 +16,7 @@
 #                 ms_abi stack alignment); that guard is kept on purpose, so the gain is BMI/BMI2,
 #                 LZCNT, MOVBE and the scheduling model, not 256-bit vector code.
 #   PROTON_MARCH  override the -march value of the chosen flavour
+#   PROTON_MTUNE  override the -mtune value (build dir and tar get a -t<mtune> suffix)
 #   PROTON_OPT    O2 (default) | O3: optimisation level of HOST_CFLAGS, i.e. of Wine (Unix and PE side) and the
 #                 media libraries. DXVK, dxvk-nvapi, vkd3d and vkd3d-proton are -O3 either way (upstream sets it
 #                 per component after HOST_CFLAGS, with -Db_ndebug=true: what meson's buildtype=release does).
@@ -59,6 +60,7 @@ mkdir -p "$WORK"
 OPT="${PROTON_OPT:-O2}"; [[ $OPT == O2 || $OPT == O3 ]] || die "PROTON_OPT must be O2 or O3 (got '$OPT')"
 LTO="${PROTON_LTO:-0}"; [[ $LTO == 0 || $LTO == 1 ]] || die "PROTON_LTO must be 0 or 1 (got '$LTO')"
 SUFFIX=""; [[ $OPT == O2 ]] || SUFFIX+="-$OPT"; [[ $LTO == 0 ]] || SUFFIX+="-lto"
+[[ -z ${PROTON_MTUNE:-} ]] || SUFFIX+="-t$PROTON_MTUNE"
 BDIR="build-${PROTON_FLAVOR:-v3}$SUFFIX"
 [[ -d $WORK/$BDIR ]] || (( avail_gb >= 60 )) || die "only ${avail_gb} GB free below $(dirname "$WORK"); a Proton build needs about 60 GB"
 
@@ -82,7 +84,7 @@ case "$FLAVOR" in
   znver5)  MARCH=znver5;    MTUNE=znver5 ;;
   *) die "unknown PROTON_FLAVOR '$FLAVOR' (generic, v3, znver4, znver5)" ;;
 esac
-MARCH="${PROTON_MARCH:-$MARCH}"
+MARCH="${PROTON_MARCH:-$MARCH}"; MTUNE="${PROTON_MTUNE:-$MTUNE}"
 RMARCH=$MARCH   # the SDK's rustc (old LLVM) crashes on -Ctarget-cpu=znver4/5: Rust code gets x86-64-v3 there
 [[ $FLAVOR == znver4 || $FLAVOR == znver5 ]] && RMARCH=x86-64-v3
 CF="-$OPT -march=$MARCH -mtune=$MTUNE"; RF="-Copt-level=3 -Ctarget-cpu=$RMARCH"
