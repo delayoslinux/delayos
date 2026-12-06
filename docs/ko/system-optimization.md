@@ -152,6 +152,7 @@ scx_lavd는 nice/SCHED_IDLE을 거의 반영하지 않고(지연 민감도로 �
 | 항목 | 상태 |
 |---|---|
 | 켜진 시스템 단위 | sddm, NetworkManager(+dispatcher), bluetooth(어댑터가 있을 때만 시작), irqbalance, ananicy-cpp, power-profiles-daemon, systemd-oomd, scx_loader, rtkit, thermald(Intel만 동작), delay-firstboot/eac-facts/snapshot-boot/boot-ok, VM 도구(조건부). 소켓/경로 활성화: cups, avahi, ModemManager, userdbd, grub-btrfsd, flatpak 정리(앞선 라운드) |
+| 처음 쓸 때까지 기다리는 로그인 프로그램 | kclockd(알람·타이머를 한 번이라도 설정했을 때만), kdeconnectd(라운드 18: 휴대폰을 페어링한 뒤에만. KDE Connect 앱을 열면 그때 시작), 파일 색인 끔(baloofilerc) |
 | 타이머 | 위 표 + delay-boot-ok, systemd-tmpfiles-clean. man-db/plocate는 기본 설치에 없음 |
 | journald | 50 MB, 파일당 10 MB, 1개월, wall 끔. potato/low 등급은 메모리/200 MB(hw-tier.md) |
 | coredump | 덤프당 2 GiB, 합계 1 GiB: 큰 게임이 죽어도 수 GB를 쓰지 않음 |

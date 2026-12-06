@@ -1,4 +1,13 @@
 [Desktop Entry]
 Type=Application
 Name=KDE Connect
-Hidden=true
+# DelayOS (round 18): the KDE Connect daemon (kdeconnectd, ~40 MB, and a discovery broadcast on every network)
+# starts at login only once a phone was paired: KDE Connect writes ~/.config/kdeconnect/trusted_devices then.
+# Opening the KDE Connect app starts it over D-Bus anyway (org.kde.kdeconnect), so the first pairing works
+# without a new login, and every login after it starts the daemon as before.
+Exec=sh -c '[ -s ~/.config/kdeconnect/trusted_devices ] || exit 0; exec /usr/bin/kdeconnectd'
+StartupNotify=false
+X-KDE-autostart-phase=1
+X-GNOME-Autostart-enabled=true
+NoDisplay=true
+Icon=kdeconnect

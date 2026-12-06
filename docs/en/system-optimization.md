@@ -152,6 +152,7 @@ Verified only:
 | Item | State |
 |---|---|
 | Enabled system units | sddm, NetworkManager (+dispatcher), bluetooth (starts only when an adapter is present), irqbalance, ananicy-cpp, power-profiles-daemon, systemd-oomd, scx_loader, rtkit, thermald (works on Intel only), delay-firstboot/eac-facts/snapshot-boot/boot-ok, VM tools (conditional). Socket/path activation: cups, avahi, ModemManager, userdbd, grub-btrfsd, flatpak cleanup (earlier rounds) |
+| Login programs that wait for first use | kclockd (only once an alarm or timer was set), kdeconnectd (round 18: only once a phone was paired; the KDE Connect app starts it on demand), file indexing off (baloofilerc) |
 | Timers | The table above + delay-boot-ok, systemd-tmpfiles-clean. man-db/plocate are not in the default install |
 | journald | 50 MB, 10 MB per file, 1 month, wall off. For potato/low tiers, memory/200 MB (hw-tier.md) |
 | coredump | 2 GiB per dump, 1 GiB total: even if a large game dies it does not write several GB |
