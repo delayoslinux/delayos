@@ -458,6 +458,28 @@ for n in "${CONTENT_NAMES[@]}"; do
   cp "$f" "$LOCALREPO/"; CONTENT_FILES+=("$f")
 done
 
+# Arch packages DelayOS rebuilds from Arch's PKGBUILD with a change of its own (packages/<name>, pkgrel <arch>.1,
+# e.g. mangohud without the mangoplot-only python-matplotlib/python-numpy dependencies, round 18 diet): built
+# into the pool in the clean chroot when the pool lacks that version, then put into the local repository,
+# which is listed before Arch's repositories.
+for n in mangohud lib32-mangohud; do
+  want=$( pkgver=; pkgrel=; eval "$(sed 's/\r$//' "$HERE/packages/$n/PKGBUILD" | grep -E '^(pkgver|pkgrel)=')"; echo "$pkgver-$pkgrel" )
+  archv=$(LC_ALL=C pacman -Si "$n" 2>/dev/null | sed -n 's/^Version *: *//p' | head -n1)
+  [[ ${archv%-*} == "${want%-*}" ]] || warn "$n: Arch has $archv, packages/$n is $want: update packages/$n/PKGBUILD to Arch's release"
+  rm -f "$LOCALREPO/$n"-[0-9]*.pkg.tar.zst
+  f=$(ls "$CPOOL/$n-$want"-*.pkg.tar.zst 2>/dev/null | head -n1 || true)
+  if [[ ! -f $f ]] && bsdtar -tf "$CPOOL/delayos.db.tar.gz" 2>/dev/null | grep -qx "$n-$want/"; then
+    f=$(bash "$HERE/tools/repo-fetch.sh" --dest "$CPOOL" "$n" | tail -n1) || f=""
+  fi
+  if [[ ! -f $f ]]; then
+    log "$n $want: building from packages/$n"
+    DELAYOS_REPO_STATE="$REPO_STATE" bash "$HERE/tools/repo-build.sh" "local:$n" || die "$n failed to build"
+    f=$(ls "$CPOOL/$n-$want"-*.pkg.tar.zst 2>/dev/null | head -n1 || true)
+  fi
+  [[ -f $f ]] || die "$n $want was not built"
+  cp "$f" "$LOCALREPO/"
+done
+
 # Delay Engine's Proton (proton-delayos, packages-medium.x86_64): not in the Arch repositories and too
 # long to build here, so it is taken from the published [delayos] repository (sha256 + repository key
 # checked). In the local repository the medium step below resolves its dependencies against the Arch
