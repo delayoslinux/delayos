@@ -12,5 +12,7 @@ if (( ${#need[@]} )); then
   echo "Installing build tools first: ${need[*]}"
   sudo pacman -S --needed --noconfirm "${need[@]}" || { echo "Could not install the build tools."; exit 1; }
 fi
+# the development files (headers, static libraries) the image leaves out, once (round 18; makepkg would ask too)
+[[ -x /usr/local/bin/delay-devfiles ]] && { /usr/local/bin/delay-devfiles ensure || { echo "Could not get the development files."; exit 1; }; }
 command -v yay >/dev/null || { echo "yay is not installed."; exit 1; }
 exec yay -S --needed "$@"

@@ -1,0 +1,15 @@
+#!/bin/bash
+# DelayOS (round 18, docs/en/diet.md): the image leaves out the development files (headers, static libraries ...);
+# before the first real build they come back once (delay-devfiles ensure: sudo, network). yay calls makepkg
+# through PATH, so its AUR builds pass here too. Steps that build nothing (yay's --printsrcinfo, source
+# downloads) go straight to /usr/bin/makepkg.
+build=1
+for a in "$@"; do
+  case "$a" in
+    --printsrcinfo|--packagelist|-g|--geninteg|--verifysource|-o|--nobuild|--allsource|-S|--source|-V|--version|-h|--help) build=0 ;;
+  esac
+done
+if (( build )) && [[ -x /usr/local/bin/delay-devfiles ]]; then
+  /usr/local/bin/delay-devfiles ensure || echo "DelayOS: the development files are not complete (sudo delay-devfiles on); building anyway" >&2
+fi
+exec /usr/bin/makepkg "$@"

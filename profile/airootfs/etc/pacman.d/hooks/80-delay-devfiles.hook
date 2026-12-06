@@ -1,0 +1,12 @@
+# DelayOS (round 18): a compiler came in while the development files (headers ...) are left out of the image:
+# one line on how to get them (delay-devfiles hint; makepkg and yay get them by themselves)
+[Trigger]
+Operation = Install
+Type = Package
+Target = gcc
+Target = clang
+
+[Action]
+Description = DelayOS: development files
+When = PostTransaction
+Exec = /usr/local/bin/delay-devfiles hint

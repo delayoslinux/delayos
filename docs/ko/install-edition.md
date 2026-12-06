@@ -10,8 +10,8 @@ ISO는 **하나**입니다. 설치 프로그램에 "에디션 선택" 페이지�
 | Windows 앱 | 됨 (Wine) | 됨 (Wine) |
 | Windows 게임 | 됨 (Proton) | Store에서 한 번 눌러 Proton 추가 |
 | Steam | 들어 있음 | Store에서 설치 |
-| Android 앱 | 됨 | Store에서 ("모두 설치 (Full로 전환)") |
-| 다른 리눅스용 앱 (.deb/.rpm) | 됨 | 파일을 열 때 한 번 눌러 준비 |
+| Android 앱 | 처음 쓸 때 한 번 클릭 (18라운드) | 처음 쓸 때 한 번 클릭 |
+| 다른 리눅스용 앱 (.deb/.rpm) | 파일을 열 때 한 번 눌러 준비 (18라운드) | 파일을 열 때 한 번 눌러 준비 |
 | 화면 효과 | 하드웨어 등급에 맞춘 모습 | 가벼운 "감자" 모습 |
 
 라이트로 설치한 PC는 나중에 Store에서 전체로 바꿀 수 있습니다(아래 참고).
@@ -21,8 +21,9 @@ ISO는 **하나**입니다. 설치 프로그램에 "에디션 선택" 페이지�
 모든 것이 들어 있습니다.
 
 - 딜레이엔진(Wine + Proton)으로 Windows 앱과 게임, 그리고 Steam.
-- Android 앱(Waydroid).
-- 다른 리눅스용 앱: `.deb`나 `.rpm` 파일을 두 번 클릭.
+- Android 앱(Waydroid)과 다른 Linux 시스템의 앱(`.deb`·`.rpm` 파일 두 번 클릭). 18라운드부터는 Lite처럼 처음 쓸 때 한 번 클릭으로
+  설치합니다. 둘 다 첫 앱을 실행하기 전에 시스템 이미지를 통째로 내려받아서 그때 어차피 인터넷이 필요하고, 덕분에 ISO와
+  설치된 시스템이 약 160 MB 작아졌습니다([다이어트](diet.md)).
 - NVIDIA GPU가 있는 PC에는 NVIDIA 드라이버(Turing / GTX 16xx / RTX 20xx 이상. 다른 PC에서는 인터넷 없이 지웁니다).
 - 예비 커널 `linux-lts`(GRUB 고급 옵션)는 인터넷에서 받습니다: 설치 중에, 또는 인터넷 없이 설치한 PC는 처음 인터넷이 연결된 시작 때 자동으로(`delay-online-setup`, 라운드 18).
 - 기본 브라우저 Firefox. Chrome은 미리 들어 있지 않고 Store에서 한 번 눌러 설치합니다(Edge, Brave, Opera, Vivaldi도 마찬가지).

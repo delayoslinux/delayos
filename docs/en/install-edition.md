@@ -10,8 +10,8 @@ There is **one ISO**. The installer has a page "Choose your edition" (Korean: "ì
 | Windows apps | yes (Wine) | yes (Wine) |
 | Windows games | yes (Proton) | add Proton in one click from the Store |
 | Steam | yes | from the Store |
-| Android apps | yes | from the Store ("Install everything (switch to Full)") |
-| Apps from other Linux systems (.deb/.rpm) | yes | one click when you open one |
+| Android apps | one click on first use (round 18) | one click on first use |
+| Apps from other Linux systems (.deb/.rpm) | one click when you open one (round 18) | one click when you open one |
 | Look | the hardware tier's look | the "potato" look (light) |
 
 A Lite installation can become Full later, from the Store (see below).
@@ -21,8 +21,10 @@ A Lite installation can become Full later, from the Store (see below).
 Everything:
 
 - Windows apps and games through the Delay Engine (Wine + Proton), and Steam.
-- Android apps (Waydroid).
-- Apps from other Linux systems: double-click a `.deb` or `.rpm` file.
+- Android apps (Waydroid) and apps from other Linux systems (double-click a `.deb` or `.rpm` file). Since round 18
+  both are installed with one click the first time they are used, as in Lite: each downloads a whole system
+  image before the first app runs, so it needs the internet then anyway, and the ISO and the installed system
+  are about 160 MB smaller ([diet](diet.md)).
 - The NVIDIA driver on a PC with an NVIDIA GPU (Turing / GTX 16xx / RTX 20xx or newer; removed offline on every other PC).
 - The fallback kernel `linux-lts` (GRUB advanced options) comes from the network: during the installation, or, when the PC was installed offline, automatically at the first start with a network (`delay-online-setup`, round 18).
 - Firefox as the default browser. Chrome is not preinstalled: it is one click in the Store (so are Edge, Brave, Opera and Vivaldi).

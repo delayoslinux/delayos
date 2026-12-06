@@ -85,6 +85,8 @@ file_permissions=(
   # Secure Boot chain + upkeep of an older hidden Windows (delay-winsetup, docs/ko/secure-boot.md)
   ["/usr/local/bin/delay-winsetup"]="0:0:755"
   ["/usr/local/bin/delay-diag"]="0:0:755"
+  ["/usr/local/bin/delay-devfiles"]="0:0:755"
+  ["/usr/local/bin/makepkg"]="0:0:755"
   # Gaming performance (docs/ko/gaming-performance.md): CPU-optimized packages, GPU drivers, Proton default, benchmark
   # Snapshots, recovery environment, deployment tool (docs/ko/recovery.md)
   ["/usr/local/bin/delay-snapshot"]="0:0:755"

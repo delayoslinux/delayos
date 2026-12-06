@@ -1,13 +1,14 @@
 # AUR packages built by build.sh into the local repo.
 # Lines starting with "?" are optional: if they fail to build, the ISO is built without them.
+# "name@pool": built for the [delayos] pool only, not put into the image (installed on demand, round 18).
 calamares
 ckbcomp
 yay-bin
 protonup-qt
 ?game-devices-udev
-?python-pyclip
-?waydroid-script-git
-?waydroid-helper
+?python-pyclip@pool
+?waydroid-script-git@pool
+?waydroid-helper@pool
 ?kwin-effect-rounded-corners-git
 ?plasma6-applets-window-title
 # Mac apps (Darling) compiles for hours and is experimental: install later with

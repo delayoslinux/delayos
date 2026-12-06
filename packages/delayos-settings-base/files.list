@@ -7,6 +7,7 @@ etc/modprobe.d/delay.conf
 etc/pacman.d/delayos-noextract.conf
 etc/pacman.d/hooks/zz-delay-locale-gen.hook
 etc/pacman.d/hooks/96-delay-eac-cachyos.hook
+etc/pacman.d/hooks/80-delay-devfiles.hook
 etc/scx_loader.toml
 etc/security/limits.d/
 etc/sudoers.d/20-delay-gamemode
@@ -50,6 +51,8 @@ usr/lib/udev/
 usr/local/bin/delay-cpu-opt
 usr/local/bin/delay-eac
 usr/local/bin/delay-diag
+usr/local/bin/delay-devfiles
+usr/local/bin/makepkg
 usr/local/bin/delay-firstboot
 usr/local/bin/delay-gamemode
 usr/local/bin/delay-gamemode-root

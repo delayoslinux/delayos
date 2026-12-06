@@ -8,6 +8,27 @@ _diet() {
        && ! grep -q "^Include *= *$rules" /etc/pacman.conf; then
         sed -i "0,/^\[options\]/s||[options]\nInclude = $rules|" /etc/pacman.conf
     fi
+    # Round 18: development files (headers, static libraries ...) are in delayos-noextract.conf now. Their
+    # switch, delayos-noextract-dev.conf, is read last. A system that already has a compiler keeps them ("on":
+    # its builds go on working, the files are there); any other leaves them out from its next updates
+    # (delay-devfiles on brings them back, by itself before the first makepkg/yay build).
+    dev=/etc/pacman.d/delayos-noextract-dev.conf
+    if [ -f "$rules" ] && [ ! -f "$dev" ]; then
+        if pacman -Qq gcc >/dev/null 2>&1 || pacman -Qq clang >/dev/null 2>&1; then
+            printf '%s\n' "# delay-devfiles on (a compiler was installed when this file was made)" \
+                "NoExtract = !usr/include/* !usr/share/gir-1.0/* !usr/lib/cmake/* !usr/lib32/cmake/* !usr/lib/qt6/metatypes/*" \
+                "NoExtract = !usr/lib/lib*.a !usr/lib32/lib*.a !usr/lib/python3*/config-*/*.a" > "$dev"
+            mkdir -p /var/lib/delay && touch /var/lib/delay/devfiles.done
+        else
+            echo "# delay-devfiles off: development files are left out (delayos-noextract.conf). sudo delay-devfiles on" > "$dev"
+        fi
+    fi
+    if [ -f "$dev" ] && ! grep -q "^Include *= *$dev" /etc/pacman.conf; then
+        last=$(grep -n '^Include *= */etc/pacman.d/delayos-noextract' /etc/pacman.conf | tail -n1 | cut -d: -f1)
+        if [ -n "$last" ]; then
+            sed -i "${last}a Include = $dev" /etc/pacman.conf
+        fi
+    fi
     # SDDM offered a bare "Sway" session next to "DelayOS" and "DelayOS Lite"; the rule above keeps
     # the file away when the sway package is updated
     rm -f /usr/share/wayland-sessions/sway.desktop

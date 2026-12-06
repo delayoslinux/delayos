@@ -103,10 +103,14 @@ if ! command -v yay >/dev/null; then
 fi
 
 BUILT=()
+# "name@pool" (round 18 diet): built for the [delayos] pool only (installed on demand, e.g. the Android
+# helpers with the first Android app), not put into the image
+POOLONLY=()
 while read -r line; do
   line="${line%%#*}"; line="${line// /}"
   [[ -z $line ]] && continue
   optional=0; [[ $line == \?* ]] && { optional=1; line="${line#\?}"; }
+  [[ $line == *@pool ]] && { line="${line%@pool}"; POOLONLY+=("$line"); }
   log "AUR: $line"
   if as_builder "yay -S --noconfirm --needed --answerdiff None --answerclean None --removemake=false $line"; then
     BUILT+=("$line")
@@ -511,7 +515,7 @@ repo-add -q "$LOCALREPO/delayos-local.db.tar.gz" $(compgen -G "$LOCALREPO/*.pkg.
 AURLITE=()
 while read -r n _; do
   n=${n%%@*}; [[ -z $n || $n == \#* || $n == !* ]] && continue
-  grep -qxE "\??$n" <(sed 's/#.*//; s/ //g' "$HERE/aur-packages.txt") || continue
+  grep -qxE "\??$n(@pool)?" <(sed 's/#.*//; s/ //g' "$HERE/aur-packages.txt") || continue
   f=""
   for c in "$LOCALREPO/$n"-*.pkg.tar.zst; do
     [[ -f $c && $(bsdtar -xOf "$c" .PKGINFO 2>/dev/null | sed -n 's/^pkgname = //p') == "$n" ]] && f=$c
@@ -650,6 +654,7 @@ if [[ -n $ours ]]; then
   done < <(find "$PROFILE/airootfs/etc/ananicy.d" -name '*.rules' -print0)
 fi
 for p in "${BUILT[@]}"; do
+  [[ " ${POOLONLY[*]} " == *" $p "* ]] && continue
   in_medium "$p" || printf '%s\n' "$p" >> "$PROFILE/packages.x86_64"
 done
 # the image's package names, read once for the two checks below

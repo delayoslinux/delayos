@@ -124,6 +124,13 @@ case "$cmd" in
     if [[ $rc -eq 0 && ${#ko[@]} -gt 0 ]]; then
       "${PACMAN[@]}" -S --needed "${ko[@]}" || echo ":: Korean language pack not installed: ${ko[*]}"
     fi
+    # Android apps (round 18: on demand in Full too): the helpers Full used to carry, from the [delayos] pool
+    # (waydroid-script: ARM translation and Google apps; waydroid-helper: its settings window). Optional: the
+    # Android apps work without them.
+    if [[ $rc -eq 0 && " $* " == *" waydroid "* ]]; then
+      "${PACMAN[@]}" -S --needed waydroid-helper waydroid-script-git python-pyclip \
+        || echo ":: waydroid helpers not installed (waydroid works without them)"
+    fi
     exit $rc
     ;;
   remove)

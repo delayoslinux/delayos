@@ -1,0 +1,58 @@
+# 디스크 다이어트
+
+DelayOS는 패키지에 든 파일을 전부 설치하지 않습니다. 빼는 규칙은 `/etc/pacman.d/delayos-noextract.conf`(pacman `NoExtract`) 한 파일에 있고, 세 군데에서 쓰입니다.
+
+- `build.sh`가 라이브 이미지를 이 규칙으로 만듭니다.
+- 설치된 시스템도 `/etc/pacman.conf`에서 이 파일을 읽습니다. 그래서 업데이트나 새 패키지도 같은 규칙을 따릅니다.
+- `delay-postinstall`이 설치 매체에서 가져온 패키지에서도 같은 파일들을 지웁니다.
+
+`/usr/share/licenses`는 지우지 않습니다.
+
+## 빠지는 것
+
+| 무엇 | 크기(이미지, 압축 전) | 안전한 이유 |
+|---|---|---|
+| man/info 페이지, 패키지 문서, C·한국어를 뺀 도움말 | (1라운드) | 볼 프로그램이 설치되어 있지 않습니다 |
+| 한국어·영어 외 번역 | (1라운드) | 다른 언어로 쓰면 그 언어 파일을 받습니다 (`delay-langpack`, [i18n](i18n.md)) |
+| Python 테스트 모음 | 약 100 MB | 실행 중에 읽는 곳이 없습니다 |
+| Noto CJK 중 Sans 4개·Serif 5개 굵기 | 약 190 MB | 화면은 Regular·Medium·Bold만 씁니다 |
+| Papirus-Light, Papirus 32/64px 사본 | 약 40 MB | 가까운 크기의 SVG가 손실 없이 확대됩니다 |
+| **18라운드:** 개발 파일(헤더, `.gir`, 정적 라이브러리, CMake 파일, Qt metatypes) | 약 420 MB | 이미지에 컴파일러가 없습니다 (아래 참고) |
+| **18라운드:** `scx_lavd`·`scx_bpfland`·`scx_loader`를 뺀 sched_ext 스케줄러와 `scxtop` | 약 136 MB | 설정에서 고를 수 있는 것은 BORE, lavd, bpfland뿐입니다 |
+| **18라운드:** Marvell Prestera 펌웨어 | 약 71 MB | 데이터센터용 이더넷 스위치 칩 펌웨어입니다 |
+| **18라운드:** nouveau용 NVIDIA GSP 535.113.01 펌웨어 | 약 38 MB | 커널 6.16부터 같은 패키지에 든 570.144를 먼저 읽습니다 |
+| **18라운드:** Noto "UI" 중복본, Noto Serif Display, 옛 문자 5종 | 약 31 MB | 같은 글자는 fontconfig가 기본 글꼴로 그립니다 |
+
+## 이미지에서 빠진 패키지 (18라운드)
+
+| 패키지 | 크기 | 대신 |
+|---|---|---|
+| `qt5-wayland` (Qt 5 전체를 끌고 옴) | 약 108 MB | 이미지 안에 Qt 5를 쓰는 프로그램이 없습니다. 나중에 설치한 Qt 5 앱은 Xwayland로 실행됩니다 |
+| `distrobox`, `podman`, `fuse-overlayfs` | 약 106 MB | 처음 쓸 때 한 번 클릭: 스토어 "Linux 앱 지원 설치", 또는 .deb/.rpm 더블클릭 |
+| `waydroid`, `waydroid-helper`, `waydroid-script-git`, `python-pyclip` | 약 50 MB | 처음 쓸 때 한 번 클릭: Android 창, 설정 › 앱 지원, 환영 앱. 보조 패키지는 `[delayos]` 저장소에서 waydroid와 함께 설치됩니다 |
+| `tesseract-data-afr` | 7.5 MB | `tesseract-data-eng`로 바꿨습니다. Spectacle 글자 인식이 영어를 읽습니다 (예전에는 pacman이 아프리칸스어를 골랐습니다) |
+| 다른 회사 CPU의 마이크로코드 (설치된 시스템) | 최대 34 MB | `delay-postinstall`이 그 PC의 CPU에 맞는 `amd-ucode` 또는 `intel-ucode`만 남깁니다 |
+
+Android 앱과 Linux 앱 지원은 첫 앱을 실행하기 전에 시스템 이미지를 통째로 내려받아야 해서, 어차피 인터넷이 필요합니다. 처음 쓸 때 설치하면 클릭이 한 번 늘 뿐 못 하게 되는 일은 없습니다.
+
+## 개발 파일
+
+이미지에는 컴파일러가 없습니다. DKMS에는 커널 헤더와 gcc 자체의 include 폴더만 있으면 되는데, 둘 다 빠지지 않습니다. 일반 프로그램을 빌드할 때는 헤더가 필요하고, 다음 경우에는 자동으로 다시 받습니다.
+
+- `/usr/local/bin/makepkg`는 PATH에서 `/usr/bin/makepkg`보다 먼저 찾아지므로 `yay`도 이것을 씁니다. 실제로 빌드할 때만 `delay-devfiles ensure`를 먼저 실행하고, 빌드가 아닌 단계(`--printsrcinfo`, `--verifysource`)는 건너뜁니다.
+- `delay-aur`(스토어의 AUR 설치)는 `base-devel`을 설치한 다음 실행합니다.
+- `gcc`나 `clang`이 설치되면 pacman 훅이 직접 컴파일할 때 받는 방법을 한 줄로 알려 줍니다.
+
+```
+delay-devfiles status    # on/off, 개발 파일이 빠진 패키지 수
+sudo delay-devfiles on   # 앞으로 계속 받고, 빠진 패키지를 다시 설치
+sudo delay-devfiles off  # 앞으로 설치·업데이트되는 패키지에서 다시 뺌
+```
+
+`on`은 `/etc/pacman.d/delayos-noextract-dev.conf`를 씁니다. 이 파일은 언어 규칙 다음, 맨 마지막에 읽힙니다. 그다음 해당 패키지들을 대상으로 `pacman -Syu`를 한 번 실행합니다(부분 업그레이드는 하지 않습니다). 처음에는 패키지 약 600개, 다운로드 약 900 MB입니다. AUR 빌드처럼 저장소에 없는 패키지는 건너뜁니다.
+
+이미 `gcc`나 `clang`이 깔린 기존 설치는 `delayos-settings-base`가 업데이트될 때 `on`이 되어, 하던 빌드가 계속 됩니다. 그 밖의 설치는 다음 업데이트부터 개발 파일이 빠집니다.
+
+## 되돌리기
+
+`delayos-noextract.conf`에서 해당 줄을 주석으로 막거나 파일 끝에 `!경로` 규칙을 추가한 다음, 그 패키지를 다시 설치합니다. 예를 들어 man 페이지 전체는 `sudo pacman -S man-db man-pages $(pacman -Qqn)`입니다.

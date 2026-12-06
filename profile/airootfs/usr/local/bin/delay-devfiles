@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# delay-devfiles: the development files the DelayOS image leaves out (round 18, docs/en/diet.md): headers,
+# GObject introspection XML, static libraries, CMake package files, Qt metatypes. About 420 MB that only a
+# compiler reads; the image carries no compiler.
+#
+#   delay-devfiles status    "on" or "off", and how many packages still miss development files
+#   delay-devfiles on        (root, network) keep them from now on (delayos-noextract-dev.conf) and reinstall
+#                            every package whose development files are missing, in one full upgrade
+#                            (pacman -Syu: never a partial upgrade). Runs by itself before the first build:
+#                            /usr/local/bin/makepkg (also when yay calls it) and delay-aur (Store AUR installs).
+#   delay-devfiles off       (root) leave them out again for packages installed or updated from now on (the
+#                            files already there stay)
+#   delay-devfiles ensure    what the makepkg wrapper runs: nothing when they are complete, otherwise "on"
+#                            through sudo, with a line that says why
+#   delay-devfiles hint      the pacman hook after a compiler was installed: one line when they are off
+set -u
+export LC_ALL=C
+DEV=/etc/pacman.d/delayos-noextract-dev.conf
+DONE=/var/lib/delay/devfiles.done
+# what delayos-noextract.conf leaves out (its "development files" block), as an ERE on package paths
+RE='^/usr/(include/|share/gir-1[.]0/|lib(32)?/cmake/|lib/qt6/metatypes/|lib(32)?/lib[^/]*[.]a$|lib/python3[^/]*/config-[^/]*/[^/]*[.]a$)'
+KEEP='^/usr/include/(linux|asm|asm-generic)/'
+
+ko() { [[ ${LANG:-}${LC_MESSAGES:-} == *ko* ]] || grep -qs '^LANG=ko' /etc/locale.conf; }
+t() { if ko; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }
+is_on() { grep -qs '^NoExtract' "$DEV"; }
+
+# packages that own a development file that is not on disk
+missing_pkgs() {
+  pacman -Ql 2>/dev/null | awk -v re="$RE" -v keep="$KEEP" '$2 ~ re && $2 !~ keep && $2 !~ /\/$/' |
+    while read -r p f; do [[ -e $f || -L $f ]] || printf '%s\n' "$p"; done | sort -u
+}
+
+write_on() {
+  cat > "$DEV" <<'EOF'
+# delay-devfiles on: development files are unpacked again (read after delayos-noextract.conf and
+# delayos-noextract-lang.conf; the last pattern that matches decides). `sudo delay-devfiles off` empties this file.
+NoExtract = !usr/include/* !usr/share/gir-1.0/* !usr/lib/cmake/* !usr/lib32/cmake/* !usr/lib/qt6/metatypes/*
+NoExtract = !usr/lib/lib*.a !usr/lib32/lib*.a !usr/lib/python3*/config-*/*.a
+EOF
+  # the Include line (delay-postinstall / delayos-settings-base write it; older pacman.conf files get it here)
+  if ! grep -q "^Include *= *$DEV" /etc/pacman.conf; then
+    if grep -q '^Include *= */etc/pacman.d/delayos-noextract-lang.conf' /etc/pacman.conf; then
+      sed -i "0,\|^Include *= */etc/pacman.d/delayos-noextract-lang.conf|s||&\nInclude = $DEV|" /etc/pacman.conf
+    else
+      sed -i "0,/^\[options\]/s||[options]\nInclude = $DEV|" /etc/pacman.conf
+    fi
+  fi
+}
+
+need_root() { (( EUID == 0 )) || { t "관리자 권한이 필요합니다: sudo delay-devfiles $1" "Needs root: sudo delay-devfiles $1" >&2; exit 1; }; }
+
+cmd="${1:-status}"
+case "$cmd" in
+  status)
+    if is_on; then echo on; else echo off; fi
+    n=$(missing_pkgs | wc -l)
+    t "개발 파일이 빠진 패키지: $n개" "packages missing development files: $n"
+    ;;
+  on)
+    need_root on
+    write_on
+    mapfile -t pk < <(missing_pkgs)
+    # only what a repository still has (a package built here, e.g. from the AUR, cannot be downloaded again)
+    if (( ${#pk[@]} )); then
+      mapfile -t pk < <(comm -12 <(printf '%s\n' "${pk[@]}") <(pacman -Slq 2>/dev/null | sort -u))
+    fi
+    if (( ${#pk[@]} )); then
+      t "개발 파일(헤더 등)을 받는 중: 패키지 ${#pk[@]}개, 한 번만 합니다…" \
+        "Getting the development files (headers ...): ${#pk[@]} packages, only this once…"
+      for i in $(seq 90); do [[ -e /var/lib/pacman/db.lck ]] || break; sleep 2; done
+      pacman -Syu --noconfirm "${pk[@]}" || { t "pacman이 실패했습니다. 인터넷 연결을 확인하고 다시 실행하세요: sudo delay-devfiles on" \
+                                             "pacman failed. Check the network and run again: sudo delay-devfiles on" >&2; exit 1; }
+    fi
+    mkdir -p "${DONE%/*}" && touch "$DONE"
+    t "개발 파일이 준비되었습니다." "The development files are in place."
+    ;;
+  off)
+    need_root off
+    printf '%s\n' "# delay-devfiles off: development files are left out (delayos-noextract.conf). sudo delay-devfiles on" > "$DEV"
+    rm -f "$DONE"
+    t "앞으로 설치·업데이트되는 패키지에서 개발 파일을 빼고 풉니다." "Packages installed or updated from now on come without development files."
+    ;;
+  ensure)
+    [[ -e $DONE ]] && is_on && exit 0
+    t "DelayOS: 처음 빌드하기 전에 개발 파일(헤더 등, 한 번만)을 받습니다." \
+      "DelayOS: getting the development files (headers ...) before the first build, only this once."
+    if (( EUID == 0 )); then exec "$0" on; else exec sudo "$0" on; fi
+    ;;
+  hint)
+    is_on && exit 0
+    t "DelayOS: 컴파일에 필요한 헤더 등 개발 파일은 빠져 있습니다. makepkg/yay는 알아서 받고, 직접 컴파일하려면: sudo delay-devfiles on" \
+      "DelayOS: development files (headers ...) are left out. makepkg/yay get them by themselves; to compile by hand: sudo delay-devfiles on"
+    ;;
+  *) sed -n '2,18p' "$0"; exit 2 ;;
+esac
