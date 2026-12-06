@@ -54,7 +54,6 @@ ISO는 **하나**입니다. 설치 프로그램에 "에디션 선택" 페이지�
 | `kate`, `okular`, `kdeconnect`, `filelight`, `kweather`, `kclock`, `kcharselect` | KDE 부가 앱. 기본은 메모장과 Firefox(PDF)로 충분합니다. 모두 Store에 있습니다. |
 | `linux-delayos-v4l2loopback` | 가상 카메라(화면을 웹캠으로). OBS를 쓸 때만 필요합니다. |
 | `ttf-carlito`, `ttf-caladea` | 오피스 문서용 호환 글꼴. 오피스 문서에만 필요합니다. |
-| `adobe-source-han-sans-kr-fonts` (언어가 한국어가 아닐 때만) | 두 번째 한글 글꼴. Noto CJK는 UI 글꼴이라 남습니다. |
 
 ### 가벼운 기본값
 

@@ -775,6 +775,14 @@ re_install() { # $1 partition  $2 image dir  $3 format (1|0)  $4 root of the sys
   local part=$1 img=$2 fmt=$3 sysroot=${4:-/} m k i s disk n sb a
   [[ -f $img/$RE_DIR/x86_64/airootfs.sfs ]] || { lt "복구 환경 이미지가 없습니다 ($img/$RE_DIR). 이 DelayOS 빌드에는 복구 환경이 들어 있지 않습니다." "No recovery environment image ($img/$RE_DIR). This DelayOS build does not include the recovery environment."; die 5 "$LT"; }
   k=$(ls "$img/$RE_DIR"/boot/x86_64/vmlinuz-* 2>/dev/null | head -n1); i=$(ls "$img/$RE_DIR"/boot/x86_64/initramfs-*.img 2>/dev/null | head -n1)
+  # an image straight from the medium names its kernel by SHA-256 only (build.sh): the linux-delayos of the
+  # system or of the live image, usr/lib/modules/<version>/vmlinuz
+  if [[ ! -f $k && -s $img/$RE_DIR/boot/x86_64/kernel.sha256 ]]; then
+    read -r s _ < "$img/$RE_DIR/boot/x86_64/kernel.sha256"
+    for a in "$sysroot"/usr/lib/modules/*/vmlinuz /usr/lib/modules/*/vmlinuz /run/archiso/airootfs/usr/lib/modules/*/vmlinuz; do
+      [[ -f $a && $(sha256sum "$a" | cut -d' ' -f1) == "$s" ]] && { k=$a; break; }
+    done
+  fi
   [[ -f $k && -f $i ]] || { lt "복구 환경 이미지에 커널이 없습니다" "The recovery environment image has no kernel"; die 5 "$LT"; }
   if (( DRY )); then
     (( fmt )) && note "[dry-run] mkfs.ext4 -L $RE_LABEL $part"

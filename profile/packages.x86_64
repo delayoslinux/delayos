@@ -228,7 +228,8 @@ noto-fonts-emoji
 ttf-liberation
 ttf-dejavu
 ttf-jetbrains-mono
-adobe-source-han-sans-kr-fonts
+# (no adobe-source-han-sans-kr-fonts since round 18: the same glyphs as Noto Sans CJK KR, 31 MB; fontconfig
+#  maps its family names to Noto, etc/fonts/conf.d/60-delayos.conf)
 
 ## ───────── Korean input ─────────
 fcitx5

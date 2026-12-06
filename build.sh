@@ -1055,6 +1055,14 @@ if (( RECOVERY_BUILT )); then
   mkdir -p "$MEDIUM/recovery"
   cp -a "$WORK/recovery/image/delayos-re" "$MEDIUM/recovery/"
   rm -f "$MEDIUM/recovery/delayos-re/.stamp"
+  # The recovery kernel is the linux-delayos of the live image, byte for byte (checked above): the medium
+  # carries only its SHA-256 (19 MB less). delay-medium stage and delay-deploy take the file from
+  # usr/lib/modules/*/vmlinuz of the system that is being installed (or of the live image).
+  for re_k in "$MEDIUM/recovery/delayos-re/boot/x86_64"/vmlinuz-*; do
+    [[ -f $re_k ]] || continue
+    echo "$(sha256sum "$re_k" | cut -d' ' -f1)  $(basename "$re_k")" > "$MEDIUM/recovery/delayos-re/boot/x86_64/kernel.sha256"
+    rm -f "$re_k"
+  done
 fi
 clean_archiso_tmp
 if [[ -n $(ls -A "$MEDIUM") ]]; then

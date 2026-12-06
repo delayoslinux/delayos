@@ -54,7 +54,7 @@ v4l2loopback-dkms
 # office metric fonts (Calibri/Cambria layout; LibreOffice is a Store app)
 ttf-carlito
 ttf-caladea
-# Korean-only font (Noto Sans CJK, the UI font of every CJK language, stays)
+# Korean-only font of older images (Noto Sans CJK, the UI font of every CJK language, stays)
 adobe-source-han-sans-kr-fonts@ko
 
 ## ───────── Protected (must stay) ─────────

@@ -98,7 +98,7 @@ Tested on VMware, 2 vCPUs, with the public ISO (2026.11.29) plus this round's ch
 | Vulkan ICDs 64/32-bit (RADV, ANV, NVK, NVIDIA) | ✅ |
 | Wine (wine-staging), wine-mono, wine-gecko offline (install media) | ✅ |
 | Wine game video (winegstreamer): gst-plugins-good, gst-libav, 32-bit | ☑️ added |
-| CJK fonts (Noto CJK, Source Han Sans KR), metric-compatible fonts (Liberation = Arial/Times/Courier, Carlito/Caladea = Calibri/Cambria added) | ☑️ |
+| CJK fonts (Noto CJK; Source Han Sans names map to it), metric-compatible fonts (Liberation = Arial/Times/Courier, Carlito/Caladea = Calibri/Cambria added) | ☑️ |
 | Codecs: ffmpeg, VLC, VA-API (Intel/AMD/NVIDIA) | ☑️ |
 | Flatpak + Flathub | ✅ (Store install/remove) |
 | AppImage (fuse2/fuse3) | ☑️ fuse2 added |

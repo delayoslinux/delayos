@@ -54,7 +54,6 @@ Lite copies the same system as Full and then removes these packages, offline, wi
 | `kate`, `okular`, `kdeconnect`, `filelight`, `kweather`, `kclock`, `kcharselect` | KDE extras; Notepad and Firefox (PDF) cover the basics. All in the Store. |
 | `linux-delayos-v4l2loopback` | Virtual camera (screen as webcam), only needed with OBS. |
 | `ttf-carlito`, `ttf-caladea` | Office metric fonts, only needed for office documents. |
-| `adobe-source-han-sans-kr-fonts` (only when the language is not Korean) | A second Korean font. Noto CJK stays: it is the UI font. |
 
 ### Light defaults
 
