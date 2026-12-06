@@ -1,0 +1,12 @@
+# Power button: shut down, like Windows (KDE's default opens the logout screen, which waits forever: closing a
+# VirtualBox window with "Send the shutdown signal", or a short press on a PC's power button, then did nothing
+# while the screen sat behind the prompt). PowerDevil still runs a normal session shutdown: apps are asked to close.
+# 8 = Shutdown (PowerDevil::PowerButtonAction). Users change it in 설정 › 시스템 › 전원 및 배터리 › 추가 전원 설정.
+[AC][SuspendAndShutdown]
+PowerButtonAction=8
+
+[Battery][SuspendAndShutdown]
+PowerButtonAction=8
+
+[LowBattery][SuspendAndShutdown]
+PowerButtonAction=8
