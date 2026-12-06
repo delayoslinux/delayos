@@ -110,6 +110,21 @@ SPage {
             }
         }
     }
+    SHeader { text: qsTr("시각 효과") }
+    SRow {
+        key: "motion"; icon: "preferences-desktop-effects"; iconColor: Theme.accentText
+        title: qsTr("애니메이션 효과")
+        subtitle: qsTr("창을 열고 닫거나 최소화·최대화할 때의 움직임")
+        SDropdown {
+            readonly property var levels: ["on", "fast", "off"]
+            model: [qsTr("켬"), qsTr("빠르게"), qsTr("끔")]
+            currentIndex: Math.max(0, levels.indexOf(ap.st.motion || "on"))
+            onActivated: (i) => {
+                ap.st = Object.assign({}, ap.st, { motion: levels[i] })
+                win.call("sb.appearance.set_motion", [levels[i]], function(r) { win.readMotion() })
+            }
+        }
+    }
     SHeader { text: qsTr("관련 설정") }
     SRow { icon: "g:font"; title: qsTr("글꼴"); subtitle: qsTr("글꼴 및 크기"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_fonts"]) }
     SRow { icon: "g:cursor"; title: qsTr("마우스 포인터"); subtitle: qsTr("포인터 모양 및 크기"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_cursortheme"]) }

@@ -317,6 +317,16 @@ class AppBridge(QObject):
         super().__init__()
         self._app = app
 
+    @Slot()
+    def raiseWindow(self):
+        """After a second launch: un-minimise and activate this app's window through KWin (works without an
+        activation token; kwinraise.py)."""
+        try:
+            import kwinraise
+            kwinraise.raise_window(QGuiApplication.desktopFileName())
+        except Exception:
+            pass
+
     @Slot(str, result=str)
     def env(self, name):
         return os.environ.get(name, "")
@@ -430,7 +440,8 @@ def _single_instance(app_id, bridge):
     def ready(*_):
         args = instance.receive()
         if args is not None:
-            bridge.activated.emit(args)
+            bridge.activated.emit(instance.take_token(args))   # raise()/requestActivate() in QML use the token
+            instance.drop_token()
     notifier = QSocketNotifier(srv.fileno(), QSocketNotifier.Type.Read, bridge)
     notifier.activated.connect(ready)
     bridge._server = (srv, notifier)

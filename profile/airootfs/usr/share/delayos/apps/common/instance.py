@@ -67,8 +67,38 @@ def release():
         _bound = None
 
 
+# A second start hands its Wayland activation token over with its arguments: the running instance may only
+# bring its window up (and out of the minimised state) with a token from the launch the user made. Without it
+# KWin's focus-stealing prevention kept a minimised Settings minimised when it was opened again from the
+# desktop menu (GitHub issue #1, round 18).
+TOKEN_ARG = "--delay-activation-token="
+
+
+def with_token(args):
+    t = os.environ.get("XDG_ACTIVATION_TOKEN", "")
+    return list(args) + [TOKEN_ARG + t] if t else list(args)
+
+
+def take_token(args):
+    """The arguments without the token; the token goes to XDG_ACTIVATION_TOKEN, where Qt's requestActivate()
+    takes it from (and removes it). The caller drops it again after handling the start (drop_token)."""
+    rest = []
+    for a in args:
+        if isinstance(a, str) and a.startswith(TOKEN_ARG):
+            if len(a) > len(TOKEN_ARG):
+                os.environ["XDG_ACTIVATION_TOKEN"] = a[len(TOKEN_ARG):]
+        else:
+            rest.append(a)
+    return rest
+
+
+def drop_token():
+    os.environ.pop("XDG_ACTIVATION_TOKEN", None)
+
+
 def forward(app_id, args):
     """True: another instance runs and has been handed `args` (the caller exits). Binds nothing."""
+    args = with_token(args)
     return _send(_path(app_id), ("\x1f".join(args) + "\n").encode("utf-8", "surrogateescape"))
 
 
@@ -89,6 +119,7 @@ def forward_syskit(app_id, args):
     path = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "delayos-%s.sock" % app_id)
     if not os.path.exists(path):
         return False
+    args = with_token(args)
     return _send(path, ("[" + ", ".join(esc(a) for a in args) + "]").encode("utf-8", "replace"))
 
 

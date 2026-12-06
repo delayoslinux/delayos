@@ -29,7 +29,7 @@ TWindow {
     Connections { target: win; enabled: !win.tracked; function onFrameSwapped() { win.track() } }
     Timer { interval: 1500; running: !win.tracked; onTriggered: win.track() }
     onClosing: backend.shutdown()
-    Connections { target: delayApp; function onActivated(args) { win.raise(); win.requestActivate() } }
+    Connections { target: delayApp; function onActivated(args) { win.raise(); win.requestActivate(); delayApp.raiseWindow() } }
     Connections { target: backend; function onToast(msg) { win.toast.show(msg, "info") } }
 
     readonly property var pages: [

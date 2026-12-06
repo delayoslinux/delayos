@@ -32,7 +32,33 @@ def state():
         "autohide": kread("delayosrc", "Shell", "autohide", "false") == "true",
         "wallpaper": current_wallpaper(),
         "allapps": allapps_style(),
+        "motion": motion_level(),
     }
+
+
+# ---- 애니메이션 효과 (GitHub issue #1) -----------------------------------------------------------
+# KDE's animation speed, kdeglobals [KDE] AnimationDurationFactor: KWin's window animations (open, close,
+# minimise, maximise), Plasma and the DelayOS apps follow it. DelayOS default 0.25 (/etc/xdg/kdeglobals);
+# 게임 모드 and 절전 set 0 for a while and put the user's own value back afterwards.
+MOTION = {"on": "0.25", "fast": "0.125", "off": "0"}
+
+
+def motion_level():
+    try:
+        f = float(kread("kdeglobals", "KDE", "AnimationDurationFactor", "0.25"))
+    except ValueError:
+        return "on"
+    return "off" if f <= 0 else "fast" if f < 0.2 else "on"
+
+
+def set_motion(level):
+    v = MOTION.get(level)
+    if v is None:
+        return {"ok": False}
+    # --notify: KWin and Plasma take the new speed at once (no new login)
+    rc, _ = sh(["kwriteconfig6", "--notify", "--file", "kdeglobals", "--group", "KDE",
+                "--key", "AnimationDurationFactor", v], 10)
+    return {"ok": rc == 0}
 
 
 def _scheme_path(name):

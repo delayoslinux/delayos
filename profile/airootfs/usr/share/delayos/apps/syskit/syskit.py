@@ -170,6 +170,16 @@ class Bridge(QObject):
     darkChanged = Signal(bool)
     activated = Signal("QVariantList")   # a second launch passed these args
 
+    @Slot()
+    def raiseWindow(self):
+        """After a second launch: un-minimise and activate this app's window through KWin (works without an
+        activation token; apps/common/kwinraise.py)."""
+        try:
+            import kwinraise
+            kwinraise.raise_window(QGuiApplication.desktopFileName())
+        except Exception:
+            pass
+
     def __init__(self, engine, modules):
         super().__init__()
         self._engine = engine
@@ -382,6 +392,11 @@ def single_instance(app_id, args):
     try:
         s.settimeout(0.3)
         s.connect(path)
+        try:                    # the launch's activation token goes along (apps/common/instance.py)
+            import instance
+            args = instance.with_token(args)
+        except Exception:
+            pass
         s.sendall(json.dumps(list(args)).encode())
         # The instance answers with one byte when it has read this. One that is quitting or was killed
         # still takes the connection for a moment but never answers: then this process is the app.
@@ -431,7 +446,16 @@ def _hook_instance(bridge):
             except OSError:
                 pass
             c.close()
-            bridge.activated.emit(json.loads(data.decode() or "[]"))
+            args = json.loads(data.decode() or "[]")
+            try:
+                import instance
+            except Exception:
+                instance = None
+            if instance:
+                args = instance.take_token(args)
+            bridge.activated.emit(args)     # raise()/requestActivate() in QML use the token
+            if instance:
+                instance.drop_token()
         except Exception:
             pass
     n = QSocketNotifier(srv.fileno(), QSocketNotifier.Read, bridge)

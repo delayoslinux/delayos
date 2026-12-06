@@ -207,7 +207,7 @@ Window {
         target: sys
         function onAccentChanged(a) { if (a) Theme.accent = a }
         function onDarkChanged(d) { Theme.dark = d }
-        function onActivated(a) { win.closeWhenIdle = false; win.visible = true; win.handleArgs(a); win.raise(); win.requestActivate() }
+        function onActivated(a) { win.closeWhenIdle = false; win.visible = true; win.handleArgs(a); win.raise(); win.requestActivate(); sys.raiseWindow() }
         // Delay Engine downloads (store.engineInstall): curl's bar ends in "45.2%"
         function onProcLine(id, l) {
             if (id.indexOf("eng:") !== 0) return

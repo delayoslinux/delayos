@@ -86,7 +86,7 @@ Window {
         target: sys
         function onAccentChanged(a) { if (a) Theme.accent = a }
         function onDarkChanged(d) { Theme.dark = d }
-        function onActivated(a) { win.handleArgs(a); win.raise(); win.requestActivate() }
+        function onActivated(a) { win.handleArgs(a); win.raise(); win.requestActivate(); sys.raiseWindow() }
     }
 
     // ---- pages -----------------------------------------------------------

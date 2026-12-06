@@ -247,7 +247,7 @@ TWindow {
         target: delayApp
         function onActivated(args) {
             if (args.length) { for (const a of args) win.openPath(a) } else win.newTab()
-            win.raise(); win.requestActivate()
+            win.raise(); win.requestActivate(); delayApp.raiseWindow()
         }
     }
 

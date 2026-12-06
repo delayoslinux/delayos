@@ -1,7 +1,7 @@
 # KWin window rules shipped by DelayOS (users' own rules in ~/.config/kwinrulesrc are merged on top)
 [General]
-count=1
-rules=delayos-installer
+count=10
+rules=delayos-installer,delayos-remember-settings,delayos-remember-store,delayos-remember-files,delayos-remember-notepad,delayos-remember-calculator,delayos-remember-taskmanager,delayos-remember-drivers,delayos-remember-android,delayos-remember-delaystrap
 
 # Calamares installer (ui-spec 11.1): a centred card without a title bar; never minimised behind the wallpaper
 [delayos-installer]
@@ -19,3 +19,106 @@ maximizehoriz=false
 maximizehorizrule=3
 maximizevert=false
 maximizevertrule=3
+
+# DelayOS apps (round 18, GitHub issue #1): a window opens where it was closed, at the size it had, maximised again
+# when it was maximised. "Remember" (4): KWin writes the last values into ~/.config/kwinrulesrc itself; until the
+# first close it places the window as usual. Works the same on Wayland, where an app cannot place its own window.
+
+[delayos-remember-settings]
+Description=DelayOS: 설정 창 위치·크기 기억
+wmclass=org.delayos.Settings
+wmclasscomplete=false
+wmclassmatch=1
+types=1
+positionrule=4
+sizerule=4
+maximizehorizrule=4
+maximizevertrule=4
+
+[delayos-remember-store]
+Description=DelayOS: 딜레이스토어 창 위치·크기 기억
+wmclass=org.delayos.Store
+wmclasscomplete=false
+wmclassmatch=1
+types=1
+positionrule=4
+sizerule=4
+maximizehorizrule=4
+maximizevertrule=4
+
+[delayos-remember-files]
+Description=DelayOS: 파일 창 위치·크기 기억
+wmclass=org.delayos.Files
+wmclasscomplete=false
+wmclassmatch=1
+types=1
+positionrule=4
+sizerule=4
+maximizehorizrule=4
+maximizevertrule=4
+
+[delayos-remember-notepad]
+Description=DelayOS: 메모장 창 위치·크기 기억
+wmclass=org.delayos.Notepad
+wmclasscomplete=false
+wmclassmatch=1
+types=1
+positionrule=4
+sizerule=4
+maximizehorizrule=4
+maximizevertrule=4
+
+[delayos-remember-calculator]
+Description=DelayOS: 계산기 창 위치·크기 기억
+wmclass=org.delayos.Calculator
+wmclasscomplete=false
+wmclassmatch=1
+types=1
+positionrule=4
+sizerule=4
+maximizehorizrule=4
+maximizevertrule=4
+
+[delayos-remember-taskmanager]
+Description=DelayOS: 작업 관리자 창 위치·크기 기억
+wmclass=org.delayos.TaskManager
+wmclasscomplete=false
+wmclassmatch=1
+types=1
+positionrule=4
+sizerule=4
+maximizehorizrule=4
+maximizevertrule=4
+
+[delayos-remember-drivers]
+Description=DelayOS: 드라이버 창 위치·크기 기억
+wmclass=org.delayos.Drivers
+wmclasscomplete=false
+wmclassmatch=1
+types=1
+positionrule=4
+sizerule=4
+maximizehorizrule=4
+maximizevertrule=4
+
+[delayos-remember-android]
+Description=DelayOS: Android 앱 창 위치·크기 기억
+wmclass=org.delayos.AndroidApps
+wmclasscomplete=false
+wmclassmatch=1
+types=1
+positionrule=4
+sizerule=4
+maximizehorizrule=4
+maximizevertrule=4
+
+[delayos-remember-delaystrap]
+Description=DelayOS: DelayStrap 창 위치·크기 기억
+wmclass=org.delayos.delaystrap
+wmclasscomplete=false
+wmclassmatch=1
+types=1
+positionrule=4
+sizerule=4
+maximizehorizrule=4
+maximizevertrule=4

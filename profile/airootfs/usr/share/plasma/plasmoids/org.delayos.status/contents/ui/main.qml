@@ -213,7 +213,9 @@ PlasmoidItem {
         id: full
         // margin the panel containment leaves right of this applet (positions are from the screen edge)
         readonly property real rightExtra: { width; Window.width; return Math.max(0, Window.width - mapToItem(null, 0, 0).x - width) }
-        Layout.preferredWidth: (root.taskbar ? tbRow.implicitWidth + 12 : topRow.implicitWidth + 16 - 8)
+        Layout.preferredWidth: (root.taskbar ? tbRow.implicitWidth + 12 + peekWidth : topRow.implicitWidth + 16 - 8)
+        // taskbar: the "show desktop" strip at the very right edge, as on Windows (GitHub issue #1)
+        readonly property real peekWidth: root.taskbar ? 8 : 0
         Layout.minimumWidth: Layout.preferredWidth
         Layout.fillHeight: true
 
@@ -287,7 +289,7 @@ PlasmoidItem {
             id: tbRow
             visible: root.taskbar
             anchors.right: parent.right
-            anchors.rightMargin: 12 - 6 - full.rightExtra
+            anchors.rightMargin: 12 - 6 + full.peekWidth - full.rightExtra
             anchors.verticalCenter: parent.verticalCenter
             spacing: 0
 
@@ -316,6 +318,25 @@ PlasmoidItem {
                 active: root.ccOpen
                 onClicked: act.toggle("controlcenter", root)
                 Glyph { anchors.verticalCenter: parent.verticalCenter; name: "bell"; size: 14; color: root.dnd ? root.accent : root.fg }
+            }
+        }
+        // show desktop: a click on the last pixels of the bar (the screen corner) minimises every window, a
+        // second click brings them back (KWin's "Show Desktop"); a thin line marks it while the pointer is on it
+        MouseArea {
+            visible: root.taskbar
+            anchors.right: parent.right
+            anchors.rightMargin: -full.rightExtra
+            width: full.peekWidth + full.rightExtra
+            height: parent.height
+            hoverEnabled: true
+            acceptedButtons: Qt.LeftButton
+            onClicked: act.run("qdbus6 org.kde.kglobalaccel /component/kwin org.kde.kglobalaccel.Component.invokeShortcut 'Show Desktop'")
+            Rectangle {
+                visible: parent.containsMouse
+                x: 0; width: 1
+                anchors.verticalCenter: parent.verticalCenter
+                height: parent.height * 0.55
+                color: root.fg; opacity: 0.45
             }
         }
     }

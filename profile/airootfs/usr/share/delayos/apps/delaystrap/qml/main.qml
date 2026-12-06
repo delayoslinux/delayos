@@ -88,7 +88,7 @@ Window {
         target: sys
         function onAccentChanged(a) { app.applyTheme() }
         function onDarkChanged(d) { app.applyTheme() }
-        function onActivated(args) { app.handleArgs(args); app.raise(); app.requestActivate()
+        function onActivated(args) { app.handleArgs(args); app.raise(); app.requestActivate(); sys.raiseWindow()
             if (app.pendingUri && app.st.installed && !app.playAfterInstall) app.play(app.pendingUri) }
         function onProcLine(id, l) {
             if (id === "sober-check") { if (l.indexOf("org.vinegarhq.Sober") >= 0) app.updateState = "available"; return }
