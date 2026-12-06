@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DelayOS : le Linux conçu pour le jeu</title>
+<meta name="description" content="DelayOS est un bureau gaming gratuit basé sur Arch Linux et KDE Plasma 6 : un noyau à faible latence, les applications Windows et Android, un bureau familier, Secure Boot et des mises à jour qui demandent votre accord avant de s'installer.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="DelayOS">
+<meta property="og:title" content="DelayOS : le Linux conçu pour le jeu">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:description" content="Un bureau gaming gratuit sur Arch Linux : noyau à faible latence, applications Windows et Android, bureau familier, compatible Secure Boot.">
+<meta property="og:image" content="https://delayos.org/img/shots/global-startmenu.jpg">
+<meta property="og:url" content="https://delayos.org/fr/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0B0F1F">
+<link rel="icon" type="image/svg+xml" href="/img/logo.svg">
+<link rel="icon" type="image/png" href="/img/favicon.png">
+<link rel="canonical" href="https://delayos.org/fr/">
+<link rel="alternate" hreflang="en" href="https://delayos.org/">
+<link rel="alternate" hreflang="ko" href="https://delayos.org/ko/">
+<link rel="alternate" hreflang="ja" href="https://delayos.org/ja/">
+<link rel="alternate" hreflang="zh-CN" href="https://delayos.org/zh-cn/">
+<link rel="alternate" hreflang="zh-TW" href="https://delayos.org/zh-tw/">
+<link rel="alternate" hreflang="de" href="https://delayos.org/de/">
+<link rel="alternate" hreflang="fr" href="https://delayos.org/fr/">
+<link rel="alternate" hreflang="es" href="https://delayos.org/es/">
+<link rel="alternate" hreflang="pt-BR" href="https://delayos.org/pt-br/">
+<link rel="alternate" hreflang="it" href="https://delayos.org/it/">
+<link rel="alternate" hreflang="nl" href="https://delayos.org/nl/">
+<link rel="alternate" hreflang="pl" href="https://delayos.org/pl/">
+<link rel="alternate" hreflang="ru" href="https://delayos.org/ru/">
+<link rel="alternate" hreflang="uk" href="https://delayos.org/uk/">
+<link rel="alternate" hreflang="tr" href="https://delayos.org/tr/">
+<link rel="alternate" hreflang="ar" href="https://delayos.org/ar/">
+<link rel="alternate" hreflang="hi" href="https://delayos.org/hi/">
+<link rel="alternate" hreflang="th" href="https://delayos.org/th/">
+<link rel="alternate" hreflang="vi" href="https://delayos.org/vi/">
+<link rel="alternate" hreflang="id" href="https://delayos.org/id/">
+<link rel="alternate" hreflang="x-default" href="https://delayos.org/">
+<link rel="stylesheet" href="/style.css?v=20261206d">
+<script>document.documentElement.classList.add("js")</script>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap nav-in">
+    <a class="brand" href="/fr/" aria-label="Accueil DelayOS"><img src="/img/lockup.svg" alt="DelayOS" width="94" height="28"></a>
+    <nav class="links" aria-label="Menu principal">
+      <a href="#gaming">Jeu</a>
+      <a href="#desktop">Bureau</a>
+      <a class="opt" href="#updates">Mises à jour</a>
+      <a class="opt" href="/fr/install/">Guide d'installation</a>
+      <a class="gh" href="https://github.com/delayoslinux/delayos"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+      <details class="langs"><summary aria-label="Langue"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></svg><span>Français</span></summary><ul><li><a href="/" lang="en" hreflang="en" data-setlang="en">English</a></li><li><a href="/ko/" lang="ko" hreflang="ko" data-setlang="ko">한국어</a></li><li><a href="/ja/" lang="ja" hreflang="ja" data-setlang="ja">日本語</a></li><li><a href="/zh-cn/" lang="zh-CN" hreflang="zh-CN" data-setlang="zh-CN">简体中文</a></li><li><a href="/zh-tw/" lang="zh-TW" hreflang="zh-TW" data-setlang="zh-TW">繁體中文</a></li><li><a href="/de/" lang="de" hreflang="de" data-setlang="de">Deutsch</a></li><li><a href="/fr/" lang="fr" hreflang="fr" data-setlang="fr" aria-current="true">Français</a></li><li><a href="/es/" lang="es" hreflang="es" data-setlang="es">Español</a></li><li><a href="/pt-br/" lang="pt-BR" hreflang="pt-BR" data-setlang="pt-BR">Português (Brasil)</a></li><li><a href="/it/" lang="it" hreflang="it" data-setlang="it">Italiano</a></li><li><a href="/nl/" lang="nl" hreflang="nl" data-setlang="nl">Nederlands</a></li><li><a href="/pl/" lang="pl" hreflang="pl" data-setlang="pl">Polski</a></li><li><a href="/ru/" lang="ru" hreflang="ru" data-setlang="ru">Русский</a></li><li><a href="/uk/" lang="uk" hreflang="uk" data-setlang="uk">Українська</a></li><li><a href="/tr/" lang="tr" hreflang="tr" data-setlang="tr">Türkçe</a></li><li><a href="/ar/" lang="ar" hreflang="ar" data-setlang="ar">العربية</a></li><li><a href="/hi/" lang="hi" hreflang="hi" data-setlang="hi">हिन्दी</a></li><li><a href="/th/" lang="th" hreflang="th" data-setlang="th">ไทย</a></li><li><a href="/vi/" lang="vi" hreflang="vi" data-setlang="vi">Tiếng Việt</a></li><li><a href="/id/" lang="id" hreflang="id" data-setlang="id">Bahasa Indonesia</a></li></ul></details>
+      <a class="btn primary" href="#download">Télécharger</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+<section class="hero">
+  <div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
+  <div class="wrap hero-in">
+    <div>
+      <p class="tag"><i></i>Bêta · Gratuit · Open source</p>
+      <h1>Moins de latence.<br><em>Plus de jeu.</em></h1>
+      <p class="lead">DelayOS est un bureau gaming basé sur Arch Linux et KDE Plasma 6. Le noyau, l'audio et le réseau sont réglés pour une faible latence, les applications Windows et Android fonctionnent d'emblée, et le bureau vous semble familier dès le premier clic.</p>
+      <div class="cta">
+        <a class="btn primary" href="#download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12m0 0l-5-5m5 5l5-5M5 20h14"/></svg>Télécharger DelayOS</a>
+        <a class="btn ghost" href="/fr/install/">Comment l'installer</a>
+      </div>
+      <ul class="meta">
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>Compatible Secure Boot</li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></svg>Anglais &amp; coréen</li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>Aucune télémétrie</li>
+      </ul>
+    </div>
+    <figure class="hero-shot">
+      <img src="/img/shots/global-startmenu.webp" decoding="async" alt="Le bureau DelayOS avec le menu Démarrer ouvert" width="1280" height="800" fetchpriority="high">
+    </figure>
+  </div>
+  <div class="wrap trace" aria-hidden="true">
+    <span class="lbl l">temps de trame</span>
+    <span class="lbl r">stable</span>
+    <svg viewBox="0 0 1200 150" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="tg" x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stop-color="#FFB547"/><stop offset="0.3" stop-color="#7C93FF"/><stop offset="0.6" stop-color="#4D6BFE"/><stop offset="1" stop-color="#4ADE9B"/>
+        </linearGradient>
+      </defs>
+      <line class="grid-l" x1="0" x2="1200" y1="112" y2="112" vector-effect="non-scaling-stroke"/>
+      <line class="grid-l" x1="0" x2="1200" y1="40" y2="40" vector-effect="non-scaling-stroke"/>
+      <path class="glow" vector-effect="non-scaling-stroke" d="M0 107.1 L12 57.8 L24 52.6 L36 99.8 L48 51.4 L60 120.3 L72 105.1 L84 122.9 L96 109.5 L108 101.4 L120 107.2 L132 103.4 L144 118.9 L156 113.7 L168 109.3 L180 73.0 L192 115.6 L204 108.4 L216 111.1 L228 117.4 L240 107.4 L252 112.4 L264 115.9 L276 70.8 L288 110.7 L300 106.7 L312 105.2 L324 115.8 L336 117.2 L348 114.6 L360 113.0 L372 88.2 L384 111.7 L396 107.1 L408 113.6 L420 115.3 L432 110.9 L444 107.6 L456 109.1 L468 99.4 L480 109.2 L492 111.2 L504 109.2 L516 112.3 L528 113.8 L540 110.9 L552 111.4 L564 113.9 L576 110.8 L588 111.2 L600 112.2 L612 111.0 L624 111.8 L636 112.5 L648 112.0 L660 112.0 L1200 112.0"/>
+      <path class="jit" vector-effect="non-scaling-stroke" d="M0 107.1 L12 57.8 L24 52.6 L36 99.8 L48 51.4 L60 120.3 L72 105.1 L84 122.9 L96 109.5 L108 101.4 L120 107.2 L132 103.4 L144 118.9 L156 113.7 L168 109.3 L180 73.0 L192 115.6 L204 108.4 L216 111.1 L228 117.4 L240 107.4 L252 112.4 L264 115.9 L276 70.8 L288 110.7 L300 106.7 L312 105.2 L324 115.8 L336 117.2 L348 114.6 L360 113.0 L372 88.2 L384 111.7 L396 107.1 L408 113.6 L420 115.3 L432 110.9 L444 107.6 L456 109.1 L468 99.4 L480 109.2 L492 111.2 L504 109.2 L516 112.3 L528 113.8 L540 110.9 L552 111.4 L564 113.9 L576 110.8 L588 111.2 L600 112.2 L612 111.0 L624 111.8 L636 112.5 L648 112.0 L660 112.0 L1200 112.0"/>
+    </svg>
+  </div>
+</section>
+
+<section class="stats" aria-label="En chiffres">
+  <div class="wrap stats-in">
+    <div><b>5,0<small>s</small></b>Démarrage après installation (VM)</div>
+    <div><b>~10<small>min</small></b>Installation neuve, Secure Boot activé</div>
+    <div><b>7.3</b>Noyau linux-delayos (BORE · BBRv3)</div>
+    <div><b>0</b>Télémétrie</div>
+  </div>
+</section>
+
+<section id="gaming" class="section">
+  <div class="wrap">
+    <p class="kicker rv">01 · Jeu</p>
+    <h2 class="rv">Réglé pour le jeu, de bout en bout.</h2>
+    <p class="sub rv">Chaque couche, du planificateur à la carte réseau, est configurée pour garder des temps de trame réguliers et des commandes réactives.</p>
+    <div class="bento">
+      <article class="card big c4 rv">
+        <div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 1v4M15 1v4M9 19v4M15 19v4M1 9h4M1 15h4M19 9h4M19 15h4"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg></div>
+        <h3>Son propre noyau à faible latence</h3>
+        <p><code>linux-delayos</code> est Linux 7.3 avec le planificateur BORE, BBRv3 et sched-ext, compilé avec Clang en LTO complète et -O3 à 1000 Hz. Les PC équipés de processeurs Zen 4 et Zen 5 reçoivent des versions optimisées pour eux, et les mises à jour conservent le même noyau.</p>
+        <ul class="chips"><li>BORE</li><li>sched-ext · scx_lavd</li><li>BBRv3 + fq</li><li>Clang LTO</li><li>1000 Hz</li><li>ntsync</li></ul>
+      </article>
+      <article class="card c2 rv">
+        <div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.3 5H6.7a4 4 0 00-4 3.6L2 15a3 3 0 005.2 2.1L9 15h6l1.8 2.1A3 3 0 0022 15l-.7-6.4A4 4 0 0017.3 5z"/></svg></div>
+        <h3>Mode jeu</h3>
+        <p>Un seul interrupteur : boost du processeur, mode performance du planificateur, réglage des interruptions réseau et priorité aux jeux. Tout redevient comme avant quand vous le désactivez.</p>
+        <div class="gm"><div><b>Mode jeu</b><span><kbd>Win</kbd> + <kbd>G</kbd></span></div><i class="switch" aria-hidden="true"></i></div>
+      </article>
+      <article class="card c2 rv">
+        <div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 8h18M8 21h8"/></svg></div>
+        <h3>Jeux et applications Windows</h3>
+        <p>Double-cliquez sur un <code>.exe</code> ou un <code>.msi</code> et il se lance, grâce à Wine, Proton et DXVK. Steam, Lutris et Bottles sont prêts.</p>
+      </article>
+      <article class="card c2 rv">
+        <div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg></div>
+        <h3>Applications Android</h3>
+        <p>Basées sur Waydroid, avec une surcouche de touches pour jouer aux jeux mobiles au clavier et à la souris.</p>
+      </article>
+      <article class="card c2 rv">
+        <div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h3l3-7 4 14 3-7h5"/></svg></div>
+        <h3>Son et réseau stables</h3>
+        <p>PipeWire à faible latence, pas de mise en veille de l'audio Bluetooth, pas de coupures Ethernet dues aux économies d'énergie, contrôle de congestion BBRv3.</p>
+      </article>
+      <article class="card warn c6 rv">
+        <div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 16H3L12 3z"/><path d="M12 10v4M12 17h.01"/></svg></div>
+        <h3>Anti-triche (EAC Linux v2)</h3>
+        <p>Un mode optionnel démarre le noyau signé de CachyOS, reconnu par Epic, pour les jeux qui en ont besoin. <b>Pas encore vérifié sur du vrai matériel.</b></p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section id="desktop" class="section alt">
+  <div class="wrap">
+    <p class="kicker rv">02 · Bureau</p>
+    <h2 class="rv">Familier dès le premier clic.</h2>
+    <p class="sub rv">Une barre des tâches en bas, les raccourcis Windows que vous connaissez déjà, et des applications pensées pour former un tout, dans leur look comme à l'usage.</p>
+    <div class="bento">
+      <article class="card c3 rv">
+        <div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 16h20M10 18h4"/></svg></div>
+        <h3>Les raccourcis que vous connaissez</h3>
+        <p>Un menu Démarrer, la recherche, les paramètres rapides et l'historique du presse-papiers, avec les mêmes touches que sous Windows 11.</p>
+        <dl class="keys">
+          <dt><kbd>Win</kbd> + <kbd>S</kbd></dt><dd>Rechercher applications, fichiers et paramètres</dd>
+          <dt><kbd>Win</kbd> + <kbd>A</kbd></dt><dd>Centre de contrôle</dd>
+          <dt><kbd>Win</kbd> + <kbd>V</kbd></dt><dd>Historique du presse-papiers</dd>
+          <dt><kbd>Win</kbd> + <kbd>X</kbd></dt><dd>Menu rapide</dd>
+        </dl>
+      </article>
+      <article class="card c3 rv">
+        <div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></div>
+        <h3>Des applications faites pour lui</h3>
+        <p>Écrites pour DelayOS dans un même design, en clair et en sombre.</p>
+        <ul class="chips"><li>Paramètres</li><li>Store</li><li>Fichiers</li><li>Gestionnaire des tâches</li><li>Bloc-notes</li><li>Calculatrice</li><li>Capture</li><li>Terminal</li><li>Pilotes</li></ul>
+      </article>
+      <article class="card c2 rv">
+        <div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8z"/><path d="M9 8V6a3 3 0 016 0v2"/></svg></div>
+        <h3>Store</h3>
+        <p>Des milliers d'applications issues de Flathub et des dépôts Arch. Chrome, Discord, Spotify : un clic chacune, avec une vraie barre de progression.</p>
+      </article>
+      <article class="card c2 rv">
+        <div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h7M7.5 3v2M5.5 5c0 4 2.5 7 6 8M9.5 5c0 3-2 6-5.5 8"/><path d="M13 21l4-10 4 10M14.5 17h5"/></svg></div>
+        <h3>Anglais et coréen</h3>
+        <p>Les deux langues partout, avec la saisie coréenne (fcitx5) et les polices CJK intégrées.</p>
+      </article>
+      <article class="card c2 rv">
+        <div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0"/></svg></div>
+        <h3>Léger sur les anciens PC</h3>
+        <p>Une session plus légère et zram automatique quand la mémoire est limitée. Choisissez Lite à l'installation pour les petits disques.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section id="updates" class="section">
+  <div class="wrap">
+    <p class="kicker rv">03 · Mises à jour &amp; sécurité</p>
+    <h2 class="rv">Rien ne change sans votre accord.</h2>
+    <p class="sub rv">DelayOS se tient à jour sans prendre le contrôle de votre PC.</p>
+    <div class="bento">
+      <article class="card big c3 rv">
+        <h3>Les mises à jour demandent d'abord</h3>
+        <p>DelayOS recherche les mises à jour tout seul et vous prévient quand elles sont prêtes. À vous de choisir : mettre à jour maintenant, ou plus tard. Il n'installe jamais rien de lui-même et reste discret pendant que vous jouez.</p>
+        <div class="notif" aria-label="Exemple de notification">
+          <div class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 11-2.3-5.7"/><path d="M20 4v5h-5"/></svg></div>
+          <span class="app">DelayOS</span>
+          <b>Des mises à jour sont disponibles</b>
+          <p>Des mises à jour sont prêtes (12). Mettre à jour maintenant ?</p>
+          <div class="acts"><span>Mettre à jour</span><span>Plus tard</span></div>
+        </div>
+      </article>
+      <div class="c3" style="display:grid;gap:16px">
+        <article class="card rv">
+          <div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 109-9 9.5 9.5 0 00-6.7 2.8L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></div>
+          <h3>Un instantané avant chaque changement</h3>
+          <p>Chaque modification de paquets est précédée d'un instantané btrfs que vous pouvez démarrer depuis le menu, et il existe un environnement de récupération séparé.</p>
+        </article>
+        <article class="card rv">
+          <div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg></div>
+          <h3>Secure Boot reste activé</h3>
+          <p>Signé de shim jusqu'au noyau. Enregistrez la clé DelayOS une fois par PC (environ une minute) et gardez Secure Boot activé.</p>
+        </article>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="screens" class="section alt">
+  <div class="wrap">
+    <p class="kicker rv">04 · Captures d'écran</p>
+    <h2 class="rv">Voyez par vous-même.</h2>
+    <p class="sub rv">De vrais écrans de la version actuelle, sur une installation neuve. Cliquez sur la grande image pour l'agrandir.</p>
+    <div class="show rv">
+      <figure class="stage">
+        <img src="/img/shots/global-store.webp" alt="Delay Store" width="1280" height="800" loading="lazy" decoding="async">
+        <figcaption aria-live="polite">Delay Store : Flathub, le dépôt DelayOS et les installateurs officiels au même endroit</figcaption>
+      </figure>
+      <div class="thumbs" role="group" aria-label="Choisir une capture d'écran">
+        <button type="button" class="th on" aria-pressed="true" data-full="/img/shots/global-store.webp" data-alt="Delay Store" data-cap="Delay Store : Flathub, le dépôt DelayOS et les installateurs officiels au même endroit"><img src="/img/shots/global-store-640.webp" alt="" width="640" height="400" loading="lazy" decoding="async"><span>Store</span><i class="bar"></i></button>
+        <button type="button" class="th" aria-pressed="false" data-full="/img/shots/global-update-notify.webp" data-alt="Notification de mise à jour" data-cap="Une notification de mise à jour : mettre à jour ou plus tard"><img src="/img/shots/global-update-notify-640.webp" alt="" width="640" height="400" loading="lazy" decoding="async"><span>Mise à jour</span><i class="bar"></i></button>
+        <button type="button" class="th" aria-pressed="false" data-full="/img/shots/global-settings.webp" data-alt="Paramètres, Mises à jour et pilotes" data-cap="Paramètres › Mises à jour &amp; pilotes"><img src="/img/shots/global-settings-640.webp" alt="" width="640" height="400" loading="lazy" decoding="async"><span>Paramètres</span><i class="bar"></i></button>
+        <button type="button" class="th" aria-pressed="false" data-full="/img/shots/global-controlcenter.webp" data-alt="Centre de contrôle" data-cap="Centre de contrôle avec le mode jeu (Win+A)"><img src="/img/shots/global-controlcenter-640.webp" alt="" width="640" height="400" loading="lazy" decoding="async"><span>Centre de contrôle</span><i class="bar"></i></button>
+        <button type="button" class="th" aria-pressed="false" data-full="/img/shots/global-taskmgr.webp" data-alt="Gestionnaire des tâches" data-cap="Gestionnaire des tâches"><img src="/img/shots/global-taskmgr-640.webp" alt="" width="640" height="400" loading="lazy" decoding="async"><span>Gestionnaire des tâches</span><i class="bar"></i></button>
+        <button type="button" class="th" aria-pressed="false" data-full="/img/shots/global-installer.webp" data-alt="Installateur" data-cap="Installateur : choisir Full ou Lite"><img src="/img/shots/global-installer-640.webp" alt="" width="640" height="400" loading="lazy" decoding="async"><span>Installateur</span><i class="bar"></i></button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="download" class="section">
+  <div class="wrap">
+    <p class="kicker rv">05 · Téléchargement</p>
+    <h2 class="rv">Choisissez votre édition.</h2>
+    <p class="sub rv">Deux ISO avec le même système à l'intérieur. Seule change la langue dans laquelle DelayOS démarre.</p>
+    <!-- Release: the file names, sizes, sha256 and /download/ links below change with every release (docs/en/release.md). -->
+    <div class="editions">
+      <article class="ed pri rv">
+        <span class="flag">Recommandé</span>
+        <h3>Global</h3>
+        <p>Démarre en anglais. Le coréen est à une entrée de distance dans le menu de démarrage.</p>
+        <ul class="ticks">
+          <li>Bureau en anglais, clavier US</li>
+          <li>À installer à côté de Windows, ou seul</li>
+          <li>Full ou Lite, au choix pendant l'installation</li>
+        </ul>
+        <div class="file"><span>delayos-2026.12.05-global-x86_64.iso</span><span>4.3 GB</span><span class="beta">BETA</span></div>
+        <a class="btn primary" href="/download/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12m0 0l-5-5m5 5l5-5M5 20h14"/></svg>Télécharger Global</a>
+        <details class="hash"><summary>SHA-256</summary><div class="h"><code>b1d5924535e1065003ddfc276e57504ab2f3429fdb1127b388aff6627fc95315</code><button class="copy" type="button" data-done="Copié">Copier</button></div></details>
+      </article>
+      <article class="ed rv">
+        <h3 lang="ko">한국어</h3>
+        <p>Démarre en coréen, avec la saisie coréenne et le fuseau horaire de Séoul. L'anglais se trouve dans le menu de démarrage.</p>
+        <ul class="ticks">
+          <li>Bureau en coréen et saisie hangul</li>
+          <li>À installer à côté de Windows, ou seul</li>
+          <li>Full ou Lite, au choix pendant l'installation</li>
+        </ul>
+        <div class="file"><span>delayos-2026.12.05-ko-x86_64.iso</span><span>4.3 GB</span><span class="beta">BETA</span></div>
+        <a class="btn ghost" href="/download/ko/">Télécharger la version coréenne</a>
+        <details class="hash"><summary>SHA-256</summary><div class="h"><code>845f2d03c4d42d0a0c7b2806f46590d5959db15f3d6161a52da8b693091aade9</code><button class="copy" type="button" data-done="Copié">Copier</button></div></details>
+      </article>
+    </div>
+    <div class="same rv"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg>
+      <p style="margin:0"><b>Bêta :</b> attendez-vous à des bugs et gardez une sauvegarde de tout ce qui compte. Les ISO sont distribuées par les miroirs SourceForge. Vérifiez votre téléchargement : <code>Get-FileHash .\delayos-*.iso</code> sous Windows, <code>sha256sum</code> sous Linux. Toutes les versions : <a href="https://sourceforge.net/projects/delayos/files/">sourceforge.net/projects/delayos</a>.</p>
+    </div>
+
+    <div id="install" class="split">
+      <div>
+        <h3 style="font-size:26px;margin:0 0 24px;letter-spacing:-0.02em">Installer en quatre étapes</h3>
+        <ol class="steps">
+          <li>Téléchargez une ISO et vérifiez son SHA-256.</li>
+          <li>Copiez-la sur une clé USB (8 Go ou plus) avec Rufus, Ventoy ou balenaEtcher.</li>
+          <li>Démarrez le PC sur la clé. Secure Boot peut rester activé : une fois par PC, choisissez sur l'écran bleu <b>Enroll key from disk</b> (enregistrer une clé depuis le disque) → <code>delayos-general-ca.cer</code>.</li>
+          <li>Essayez le bureau live, puis double-cliquez sur <b>Install DelayOS</b>. Vous pouvez garder Windows.</li>
+        </ol>
+        <a class="btn ghost" href="/fr/install/">Guide pas à pas avec images →</a>
+      </div>
+      <aside class="req rv">
+        <h3>Ce qu'il vous faut</h3>
+        <dl>
+          <dt>Processeur</dt><dd>x86 64 bits (Intel ou AMD)</dd>
+          <dt>Mémoire</dt><dd>4 Go ou plus ; session légère dès 512 Mo</dd>
+          <dt>Stockage</dt><dd>20 Go ou plus</dd>
+          <dt>Firmware</dt><dd>UEFI (Secure Boot activé ou non) ou BIOS</dd>
+          <dt>Carte graphique</dt><dd>AMD, Intel ou NVIDIA (pilote inclus)</dd>
+        </dl>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<section class="final">
+  <div class="wrap">
+    <img src="/img/logo.svg" alt="" width="72" height="72">
+    <h2>Moins de latence. Plus de jeu.</h2>
+    <p>Gratuit et open source, développé ouvertement sur GitHub. Essayez-le depuis une clé USB sans rien modifier sur votre PC.</p>
+    <div class="cta">
+      <a class="btn primary" href="#download">Télécharger DelayOS</a>
+      <a class="btn ghost" href="https://github.com/delayoslinux/delayos">Voir le code source</a>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <img src="/img/logo.svg" alt="" width="28" height="28">
+    <p>DelayOS s'appuie sur Arch Linux, KDE Plasma, Wine/Proton, DXVK, CachyOS (règles ananicy) et de nombreux autres projets open source. Aucun d'entre eux, ni Epic Games, n'est affilié à DelayOS. Toutes les marques appartiennent à leurs propriétaires respectifs.</p>
+    <div class="foot-links"><a href="/fr/install/">Guide d'installation</a><a href="https://github.com/delayoslinux/delayos">GitHub</a></div>
+  </div>
+  <div class="wrap"><nav class="foot-langs" aria-label="Langue"><a href="/" lang="en" hreflang="en" data-setlang="en">English</a><a href="/ko/" lang="ko" hreflang="ko" data-setlang="ko">한국어</a><a href="/ja/" lang="ja" hreflang="ja" data-setlang="ja">日本語</a><a href="/zh-cn/" lang="zh-CN" hreflang="zh-CN" data-setlang="zh-CN">简体中文</a><a href="/zh-tw/" lang="zh-TW" hreflang="zh-TW" data-setlang="zh-TW">繁體中文</a><a href="/de/" lang="de" hreflang="de" data-setlang="de">Deutsch</a><a href="/fr/" lang="fr" hreflang="fr" data-setlang="fr" aria-current="true">Français</a><a href="/es/" lang="es" hreflang="es" data-setlang="es">Español</a><a href="/pt-br/" lang="pt-BR" hreflang="pt-BR" data-setlang="pt-BR">Português (Brasil)</a><a href="/it/" lang="it" hreflang="it" data-setlang="it">Italiano</a><a href="/nl/" lang="nl" hreflang="nl" data-setlang="nl">Nederlands</a><a href="/pl/" lang="pl" hreflang="pl" data-setlang="pl">Polski</a><a href="/ru/" lang="ru" hreflang="ru" data-setlang="ru">Русский</a><a href="/uk/" lang="uk" hreflang="uk" data-setlang="uk">Українська</a><a href="/tr/" lang="tr" hreflang="tr" data-setlang="tr">Türkçe</a><a href="/ar/" lang="ar" hreflang="ar" data-setlang="ar">العربية</a><a href="/hi/" lang="hi" hreflang="hi" data-setlang="hi">हिन्दी</a><a href="/th/" lang="th" hreflang="th" data-setlang="th">ไทย</a><a href="/vi/" lang="vi" hreflang="vi" data-setlang="vi">Tiếng Việt</a><a href="/id/" lang="id" hreflang="id" data-setlang="id">Bahasa Indonesia</a></nav></div>
+</footer>
+
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Capture d'écran" hidden>
+  <button class="lb-close" type="button" aria-label="Fermer">&times;</button>
+  <button class="lb-nav lb-prev" type="button" aria-label="Précédent">&#8249;</button>
+  <figure><img alt=""><figcaption></figcaption></figure>
+  <button class="lb-nav lb-next" type="button" aria-label="Suivant">&#8250;</button>
+</div>
+<script src="/site.js?v=20261206d" defer></script>
+</body>
+</html>

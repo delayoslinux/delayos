@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Installer DelayOS (guide pour les utilisateurs de Windows)</title>
+<meta name="description" content="Guide pas à pas pour les utilisateurs de Windows : téléchargez DelayOS, créez une clé USB avec Rufus, démarrez le PC dessus et installez DelayOS à côté de Windows ou seul.">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Installer DelayOS">
+<meta property="og:description" content="Téléchargez, créez une clé USB avec Rufus, démarrez dessus, installez. Un guide pour les utilisateurs de Windows.">
+<meta property="og:image" content="https://delayos.org/img/shots/global-installer.jpg">
+<meta name="theme-color" content="#0B0F1F">
+<link rel="icon" type="image/svg+xml" href="/img/logo.svg">
+<link rel="icon" type="image/png" href="/img/favicon.png">
+<link rel="canonical" href="https://delayos.org/fr/install/">
+<meta property="og:url" content="https://delayos.org/fr/install/">
+<link rel="alternate" hreflang="en" href="https://delayos.org/install/">
+<link rel="alternate" hreflang="ko" href="https://delayos.org/ko/install/">
+<link rel="alternate" hreflang="ja" href="https://delayos.org/ja/install/">
+<link rel="alternate" hreflang="zh-CN" href="https://delayos.org/zh-cn/install/">
+<link rel="alternate" hreflang="zh-TW" href="https://delayos.org/zh-tw/install/">
+<link rel="alternate" hreflang="de" href="https://delayos.org/de/install/">
+<link rel="alternate" hreflang="fr" href="https://delayos.org/fr/install/">
+<link rel="alternate" hreflang="es" href="https://delayos.org/es/install/">
+<link rel="alternate" hreflang="pt-BR" href="https://delayos.org/pt-br/install/">
+<link rel="alternate" hreflang="it" href="https://delayos.org/it/install/">
+<link rel="alternate" hreflang="nl" href="https://delayos.org/nl/install/">
+<link rel="alternate" hreflang="pl" href="https://delayos.org/pl/install/">
+<link rel="alternate" hreflang="ru" href="https://delayos.org/ru/install/">
+<link rel="alternate" hreflang="uk" href="https://delayos.org/uk/install/">
+<link rel="alternate" hreflang="tr" href="https://delayos.org/tr/install/">
+<link rel="alternate" hreflang="ar" href="https://delayos.org/ar/install/">
+<link rel="alternate" hreflang="hi" href="https://delayos.org/hi/install/">
+<link rel="alternate" hreflang="th" href="https://delayos.org/th/install/">
+<link rel="alternate" hreflang="vi" href="https://delayos.org/vi/install/">
+<link rel="alternate" hreflang="id" href="https://delayos.org/id/install/">
+<link rel="alternate" hreflang="x-default" href="https://delayos.org/install/">
+<script>if(/\/index\.html$/.test(location.pathname))history.replaceState(null,"",location.pathname.replace(/index\.html$/,"")+location.search+location.hash)</script>
+<link rel="stylesheet" href="/style.css?v=20261206d">
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap nav-in">
+    <a class="brand" href="/fr/" aria-label="Accueil DelayOS"><img src="/img/lockup.svg" alt="DelayOS" width="94" height="28"></a>
+    <nav class="links" aria-label="Menu principal">
+      <a href="/fr/#gaming">Jeu</a>
+      <a href="/fr/#desktop">Bureau</a>
+      <a class="gh" href="https://github.com/delayoslinux/delayos"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+      <details class="langs"><summary aria-label="Langue"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></svg><span>Français</span></summary><ul><li><a href="/install/" lang="en" hreflang="en" data-setlang="en">English</a></li><li><a href="/ko/install/" lang="ko" hreflang="ko" data-setlang="ko">한국어</a></li><li><a href="/ja/install/" lang="ja" hreflang="ja" data-setlang="ja">日本語</a></li><li><a href="/zh-cn/install/" lang="zh-CN" hreflang="zh-CN" data-setlang="zh-CN">简体中文</a></li><li><a href="/zh-tw/install/" lang="zh-TW" hreflang="zh-TW" data-setlang="zh-TW">繁體中文</a></li><li><a href="/de/install/" lang="de" hreflang="de" data-setlang="de">Deutsch</a></li><li><a href="/fr/install/" lang="fr" hreflang="fr" data-setlang="fr" aria-current="true">Français</a></li><li><a href="/es/install/" lang="es" hreflang="es" data-setlang="es">Español</a></li><li><a href="/pt-br/install/" lang="pt-BR" hreflang="pt-BR" data-setlang="pt-BR">Português (Brasil)</a></li><li><a href="/it/install/" lang="it" hreflang="it" data-setlang="it">Italiano</a></li><li><a href="/nl/install/" lang="nl" hreflang="nl" data-setlang="nl">Nederlands</a></li><li><a href="/pl/install/" lang="pl" hreflang="pl" data-setlang="pl">Polski</a></li><li><a href="/ru/install/" lang="ru" hreflang="ru" data-setlang="ru">Русский</a></li><li><a href="/uk/install/" lang="uk" hreflang="uk" data-setlang="uk">Українська</a></li><li><a href="/tr/install/" lang="tr" hreflang="tr" data-setlang="tr">Türkçe</a></li><li><a href="/ar/install/" lang="ar" hreflang="ar" data-setlang="ar">العربية</a></li><li><a href="/hi/install/" lang="hi" hreflang="hi" data-setlang="hi">हिन्दी</a></li><li><a href="/th/install/" lang="th" hreflang="th" data-setlang="th">ไทย</a></li><li><a href="/vi/install/" lang="vi" hreflang="vi" data-setlang="vi">Tiếng Việt</a></li><li><a href="/id/install/" lang="id" hreflang="id" data-setlang="id">Bahasa Indonesia</a></li></ul></details>
+      <a class="btn primary" href="/fr/#download">Télécharger</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+<section class="guide-head">
+  <div class="wrap narrow">
+    <p class="tag">Guide pour les utilisateurs de Windows</p>
+    <h1>Comment installer DelayOS</h1>
+    <p class="lead">Il vous faut une clé USB (8 Go ou plus) et environ 30 minutes. Vous pouvez d'abord essayer DelayOS depuis la clé USB sans rien modifier sur votre PC, et vous pouvez garder Windows.</p>
+    <ul class="toc">
+      <li><a href="#step-1">1. Téléchargement</a></li>
+      <li><a href="#step-2">2. Clé USB</a></li>
+      <li><a href="#step-3">3. Menu de démarrage</a></li>
+      <li><a href="#step-4">4. Choisir la clé USB</a></li>
+      <li><a href="#step-5">5. Démarrer DelayOS</a></li>
+      <li><a href="#step-6">6. Installation</a></li>
+      <li><a href="#secure-boot">Secure Boot</a></li>
+      <li><a href="#vm">Essayer dans VirtualBox</a></li>
+      <li><a href="#faq">Questions</a></li>
+    </ul>
+  </div>
+</section>
+
+<section class="guide">
+  <div class="wrap narrow">
+
+    <div class="note warn">
+      <p><b>Avant de commencer : sauvegardez vos fichiers.</b> Installer un système d'exploitation modifie votre disque. Copiez d'abord tout ce qui compte (photos, documents, sauvegardes de jeux) sur un autre disque ou dans le cloud.</p>
+    </div>
+
+    <ol class="steps">
+
+      <li>
+        <h3 id="step-1">Télécharger DelayOS</h3>
+        <p>Allez dans la <a href="/fr/#download">section Téléchargement</a> et cliquez sur <b>Télécharger Global</b> (ou <b>Télécharger la version coréenne</b> pour un bureau en coréen). Vous obtenez un gros fichier nommé par exemple <code>delayos-2026.12.05-global-x86_64.iso</code> (environ 4,3 Go<!-- size: measure -->). Une <b>ISO</b> est simplement une image disque : tout ce dont DelayOS a besoin, réuni dans un seul fichier.</p>
+        <p class="muted">Facultatif : vérifiez que le téléchargement n'est pas endommagé. Ouvrez PowerShell dans votre dossier Téléchargements (dans l'Explorateur de fichiers : <b>Fichier › Ouvrir Windows PowerShell</b>, ou clic droit sur une zone vide du dossier › <b>Ouvrir dans le Terminal</b>) et lancez :</p>
+        <pre class="code"><code>Get-FileHash .\DelayOS-*.iso</code></pre>
+        <p class="muted">Le long nombre affiché doit correspondre au SHA-256 indiqué dans la section Téléchargement.</p>
+        <figure class="shot"><img src="/img/install/01-download.webp" alt="Capture d'écran : le bouton « Download ISO » sur le site de DelayOS" width="1280" height="800" loading="lazy"></figure>
+      </li>
+
+      <li>
+        <h3 id="step-2">La copier sur une clé USB avec Rufus</h3>
+        <p>Utilisez une clé USB de <b>8 Go ou plus</b>. <b>Tout le contenu de la clé sera effacé.</b></p>
+        <ol>
+          <li>Téléchargez Rufus sur <a href="https://rufus.ie">rufus.ie</a> et ouvrez-le (pas besoin de l'installer).</li>
+          <li><b>Device</b> (périphérique) : sélectionnez votre clé USB. Vérifiez bien que c'est la bonne.</li>
+          <li><b>Boot selection</b> (type de démarrage) : cliquez sur <b>SELECT</b> (sélection) et choisissez l'ISO de DelayOS.</li>
+          <li><b>Partition scheme</b> (schéma de partition) : <b>GPT</b>. <b>Target system</b> (système de destination) : <b>UEFI (non CSM)</b>.</li>
+          <li>Cliquez sur <b>START</b>. Quand Rufus vous demande comment écrire l'image, choisissez <b>Write in DD Image mode</b> (écrire en mode image DD) et cliquez sur OK.</li>
+        </ol>
+        <p class="muted">Pourquoi le mode DD : il copie l'image exactement telle quelle, ce qui fonctionne le mieux pour ce type d'ISO. <b>Write in ISO Image mode</b> fonctionne aussi ; dans ce cas, laissez <b>File system</b> (système de fichiers) sur <b>FAT32</b> (ne le passez pas en NTFS).</p>
+        <p class="muted">Autre solution : <a href="https://www.ventoy.net">Ventoy</a>. Préparez une fois une clé Ventoy, puis copiez simplement le fichier ISO dessus. Si Secure Boot est activé sur votre PC, Rufus est le choix le plus simple (voir <a href="#secure-boot">Secure Boot</a>).</p>
+        <figure class="shot"><img src="/img/install/02-rufus.webp" alt="Capture d'écran : Rufus avec l'ISO de DelayOS sélectionnée, GPT et UEFI (non CSM)" width="1280" height="800" loading="lazy"></figure>
+      </li>
+
+      <li>
+        <h3 id="step-3">Redémarrer et ouvrir le menu de démarrage</h3>
+        <p>Laissez la clé USB branchée et redémarrez le PC. Dès que l'écran devient noir, appuyez plusieurs fois sur la touche du menu de démarrage de votre PC. Voici les touches <b>habituelles</b> ; votre modèle peut être différent (cherchez un message comme « Press F12 for boot menu » sur le premier écran).</p>
+        <table class="tbl">
+          <thead><tr><th>Marque du PC</th><th>Touche du menu de démarrage</th></tr></thead>
+          <tbody>
+            <tr><td>Acer</td><td><kbd>F12</kbd></td></tr>
+            <tr><td>ASUS</td><td><kbd>F8</kbd> ou <kbd>Esc</kbd></td></tr>
+            <tr><td>Dell</td><td><kbd>F12</kbd></td></tr>
+            <tr><td>HP</td><td><kbd>F9</kbd> ou <kbd>Esc</kbd></td></tr>
+            <tr><td>Lenovo</td><td><kbd>F12</kbd> (ou le petit bouton Novo)</td></tr>
+            <tr><td>MSI</td><td><kbd>F11</kbd></td></tr>
+            <tr><td>Gigabyte</td><td><kbd>F12</kbd></td></tr>
+            <tr><td>ASRock</td><td><kbd>F11</kbd></td></tr>
+            <tr><td>Samsung</td><td><kbd>F2</kbd> ou <kbd>Esc</kbd></td></tr>
+            <tr><td>LG</td><td><kbd>F10</kbd></td></tr>
+            <tr><td>Microsoft Surface</td><td>Maintenez <b>Volume -</b> enfoncé en appuyant sur le bouton d'alimentation</td></tr>
+          </tbody>
+        </table>
+        <p class="muted">Les touches ne fonctionnent pas ? Depuis Windows : <b>Paramètres › Système › Récupération › Démarrage avancé › Redémarrer maintenant</b>, puis <b>Utiliser un périphérique</b> et choisissez la clé USB.</p>
+        <figure class="shot"><img src="/img/install/03-bootmenu.webp" alt="Photo : le menu de démarrage d'un PC affichant la clé USB" width="1280" height="800" loading="lazy"></figure>
+      </li>
+
+      <li>
+        <h3 id="step-4">Choisir la clé USB</h3>
+        <p>Dans le menu de démarrage, sélectionnez la clé USB avec les flèches et appuyez sur <kbd>Enter</kbd>. Elle apparaît souvent sous la forme <b>« UEFI: <i>marque de votre clé</i> »</b> (par exemple « UEFI: SanDisk »).</p>
+        <p class="muted">Un écran bleu indiquant « Verification failed » à la place ? C'est l'étape Secure Boot, à faire une seule fois, expliquée plus bas dans <a href="#secure-boot">Secure Boot</a>. Elle prend environ une minute.</p>
+        <figure class="shot"><img src="/img/install/04-choose-usb.webp" alt="Photo : la clé USB sélectionnée dans le menu de démarrage" width="1280" height="800" loading="lazy"></figure>
+      </li>
+
+      <li>
+        <h3 id="step-5">DelayOS démarre</h3>
+        <p>Un court menu s'affiche. DelayOS démarre tout seul <b>en anglais</b> au bout de 5 secondes ; pour le coréen, choisissez la deuxième entrée, <b>DelayOS (한국어)</b>. Si l'écran reste noir ou que l'image est brouillée, redémarrez et choisissez <b>DelayOS safe mode (basic graphics)</b> (mode sans échec, affichage de base).</p>
+        <p>DelayOS fonctionne maintenant depuis la clé USB. Rien n'a encore changé sur votre PC. Si une fenêtre de bienvenue s'ouvre, cliquez sur <b>Install DelayOS</b> (ou sur <b>Try it first</b> pour d'abord faire le tour). L'icône <b>Install DelayOS</b> se trouve aussi sur le bureau, vous pouvez donc installer plus tard.</p>
+        <figure class="shot"><img src="/img/install/05-live-welcome.webp" alt="Capture d'écran : le bureau DelayOS lancé depuis la clé USB, avec l'icône « Install DelayOS »" width="1280" height="800" loading="lazy"></figure>
+      </li>
+
+      <li>
+        <h3 id="step-6">Répondre à quelques questions et patienter</h3>
+        <p>L'installateur ne pose que quelques questions :</p>
+        <ul>
+          <li><b>Welcome</b> (bienvenue) : la langue.</li>
+          <li><b>Choose your edition</b> (choix de l'édition ; un seul téléchargement, deux éditions) :
+            <ul>
+              <li><b>Full</b> (par défaut, à choisir en cas de doute) : tout. Applications et jeux Windows, Steam, applications Android, applications d'autres systèmes Linux (.deb/.rpm), le pilote NVIDIA sur les PC NVIDIA, Firefox et le Store. Environ X Go sur le disque<!-- size: measure -->.</li>
+              <li><b>Lite</b> : pour les PC anciens ou modestes. Le bureau, les applications DelayOS, Firefox, les pilotes et les applications Windows, avec une apparence plus légère. Proton pour les jeux s'installe en un clic depuis le Store, et le Store peut vous faire passer à Full plus tard. Environ X Go sur le disque<!-- size: measure -->.</li>
+            </ul>
+          </li>
+          <li><b>Where to install</b> (emplacement de l'installation) :
+            <ul>
+              <li><b>Install alongside</b> (à côté de Windows) : conserve Windows et vos fichiers. Faites glisser le curseur pour donner de l'espace à DelayOS (20 Go minimum ; davantage si vous voulez installer des jeux).</li>
+              <li><b>Erase disk</b> (effacer le disque) : supprime <b>tout</b> le contenu de ce disque, Windows compris. À utiliser uniquement sur un disque vide ou si vous voulez vraiment DelayOS seul.</li>
+            </ul>
+          </li>
+          <li><b>Your account</b> (votre compte) : votre nom, un nom d'utilisateur et un mot de passe.</li>
+          <li><b>Fuseau horaire et disposition du clavier.</b></li>
+        </ul>
+        <p>Vérifiez le récapitulatif et cliquez sur <b>Install</b>. Cela a pris environ 7 minutes lors de nos tests ; avec une clé USB lente, c'est plus long. Quand l'installation est terminée, redémarrez et <b>retirez la clé USB</b> dès que l'écran devient noir.</p>
+        <figure class="shot"><img src="/img/install/06-installer-welcome.webp" alt="Capture d'écran : l'écran de bienvenue de l'installateur DelayOS" width="1280" height="800" loading="lazy"><figcaption>Bienvenue</figcaption></figure>
+        <figure class="shot"><img src="/img/install/07-installer-disk.webp" alt="Capture d'écran : le choix de l'emplacement, avec « Install alongside » et « Erase disk »" width="1280" height="800" loading="lazy"><figcaption>Emplacement de l'installation</figcaption></figure>
+        <figure class="shot"><img src="/img/install/08-installer-user.webp" alt="Capture d'écran : la saisie de votre nom et de votre mot de passe" width="1280" height="800" loading="lazy"><figcaption>Votre compte</figcaption></figure>
+        <figure class="shot"><img src="/img/install/09-installer-progress.webp" alt="Capture d'écran : l'installateur copie les fichiers, avec une barre de progression" width="1280" height="800" loading="lazy"><figcaption>Installation en cours</figcaption></figure>
+        <figure class="shot"><img src="/img/install/10-first-boot.webp" alt="Capture d'écran : DelayOS après le premier redémarrage" width="1280" height="800" loading="lazy"><figcaption>Premier démarrage de DelayOS installé</figcaption></figure>
+      </li>
+
+    </ol>
+
+    <h2 id="secure-boot">Secure Boot</h2>
+    <p>Secure Boot est un réglage du PC qui ne laisse démarrer que des logiciels de confiance. <b>Vous n'avez pas besoin de le désactiver pour DelayOS.</b> À la place, la première fois que vous démarrez la clé USB sur un PC, vous indiquez une fois à ce PC qu'il peut faire confiance à DelayOS. Un écran bleu avec du texte blanc apparaît ; utilisez le clavier :</p>
+    <ol>
+      <li>« Verification failed » : appuyez sur <kbd>Enter</kbd>.</li>
+      <li>« Shim UEFI key management » : appuyez sur n'importe quelle touche dans les 10 secondes.</li>
+      <li>Choisissez <b>Enroll key from disk</b> (enregistrer une clé depuis le disque).</li>
+      <li>Choisissez la clé USB (<code>ARCHISO_EFI</code>), puis le fichier <code>delayos-general-ca.cer</code>.</li>
+      <li><b>Continue</b> › <b>Yes</b> › <b>Reboot</b>.</li>
+    </ol>
+    <p>Le PC redémarre et DelayOS se lance. Cette étape n'a lieu qu'une fois par PC ; DelayOS une fois installé démarre lui aussi avec Secure Boot activé. Guide complet avec images : <a href="https://github.com/delayoslinux/delayos/blob/main/docs/en/secure-boot.md">guide Secure Boot</a> (en anglais).</p>
+    <div class="note">
+      <p><b>Le PC affiche sa propre erreur (« Secure Boot Violation », « Invalid signature ») et pas d'écran bleu ?</b> Certains ordinateurs portables ne font pas confiance par défaut aux logiciels tiers. Ouvrez les réglages du firmware (BIOS) et activez <b>Allow Microsoft 3rd Party UEFI CA</b> (le nom varie selon la marque). Secure Boot lui-même peut rester activé.</p>
+      <p><b>Ou désactivez Secure Boot</b> dans les réglages du firmware : la clé USB démarre alors sans l'écran bleu. Un DelayOS installé de cette façon ne démarre pas avec Secure Boot tant que vous n'avez pas lancé une commande dans DelayOS (<code>sudo delay-winsetup sb-setup</code>) ; ensuite, vous pouvez réactiver Secure Boot. Si Windows utilise BitLocker, gardez votre clé de récupération à portée de main avant de modifier Secure Boot.</p>
+    </div>
+
+    <h2 id="vm">L'essayer d'abord dans VirtualBox</h2>
+    <p>Une machine virtuelle fait tourner DelayOS dans une fenêtre sous Windows, sans toucher à votre disque ni à Windows. Pratique pour découvrir le système ; les jeux y tournent lentement. <b>VirtualBox</b>, gratuit, fonctionne bien. La seule chose à changer par rapport à ses suggestions, c'est <b>la taille de la mémoire et du disque</b> : avec le 1 Go et les 8 Go proposés par VirtualBox, DelayOS ne lance qu'un bureau simplifié et ne peut pas être installé.</p>
+    <ol class="steps">
+      <li><h3>Installer VirtualBox</h3><p>Téléchargez-le sur <a href="https://www.virtualbox.org/wiki/Downloads">virtualbox.org</a> (« Windows hosts ») et installez-le avec les options par défaut.</p></li>
+      <li><h3>Cliquer sur <b>New</b></h3><p><b>Name</b> : DelayOS. <b>ISO Image</b> : choisissez l'ISO de DelayOS téléchargée. <b>Type</b> : Linux, <b>Version</b> : Arch Linux (64-bit). Si vous voyez <b>Skip Unattended Installation</b>, cochez la case.</p></li>
+      <li><h3>Matériel : changer deux valeurs</h3><p><b>Base Memory</b> (mémoire vive) : <b>4096 MB</b> (au moins 2048 MB). <b>Processors</b> (processeurs) : <b>2</b> ou plus. Laissez « Enable EFI » tel quel.</p></li>
+      <li><h3>Disque dur : 40 Go</h3><p>Réglez <b>Disk Size</b> sur <b>40 GB</b>. Les 8 Go proposés sont trop peu : DelayOS a besoin d'au moins 20 Go.</p></li>
+      <li><h3>Cliquer sur <b>Finish</b>, puis sur <b>Start</b></h3><p>DelayOS démarre dans la fenêtre. Cliquez sur <b>Install DelayOS</b> et suivez les mêmes étapes que sur un PC (<a href="#step-6">étape 6</a>). Une fois terminé, la machine virtuelle redémarre sur DelayOS installé ; si elle redémarre sur le DVD, fermez la fenêtre, ouvrez <b>Settings › Storage</b> et retirez l'ISO du lecteur optique.</p></li>
+    </ol>
+    <div class="note">
+      <p><b>Démarrage avec une simple barre en haut et un message sur la mémoire ?</b> La machine virtuelle n'a pas assez de mémoire. Éteignez-la (Power › Shut down), ouvrez <b>Settings › System</b> dans VirtualBox, réglez <b>Base Memory</b> sur 4096 MB et redémarrez-la.</p>
+      <p><b>VMware Workstation</b> (également gratuit pour un usage personnel) fonctionne aussi : Linux › Other Linux 6.x kernel 64-bit, 4 Go de mémoire, 2 processeurs, 40 Go de disque.</p>
+    </div>
+
+    <h2 id="faq">Questions fréquentes</h2>
+    <div class="faq">
+      <details>
+        <summary>Est-ce que Windows sera effacé ?</summary>
+        <p>Seulement si vous choisissez <b>Erase disk</b>. <b>Install alongside</b> conserve Windows et vos fichiers et n'utilise que l'espace libre. Faites quand même une sauvegarde avant, à chaque fois : modifier des partitions comporte toujours un risque.</p>
+      </details>
+      <details>
+        <summary>Puis-je garder Windows ?</summary>
+        <p>Oui. Avec <b>Install alongside</b>, les deux restent sur le PC (dual boot). Au démarrage du PC, un court menu vous permet de choisir DelayOS ou Windows.</p>
+      </details>
+      <details>
+        <summary>Comment revenir à Windows seul ?</summary>
+        <p>Le plus simple : réinstallez Windows avec le <b>Media Creation Tool</b> de Microsoft (cela efface le disque, faites donc une sauvegarde avant). Pour garder Windows tel quel : dans Windows, ouvrez la <b>Gestion des disques</b>, supprimez les partitions DelayOS, étendez C: sur l'espace libéré et supprimez l'entrée de démarrage DelayOS. Les étapes détaillées se trouvent dans le <a href="https://github.com/delayoslinux/delayos/blob/main/docs/en/windows-setup.md#removal-deleting-delayos-and-giving-the-space-back-to-windows">guide de désinstallation</a> (en anglais). La suppression de partitions est irréversible : vérifiez chacune avant de la supprimer.</p>
+      </details>
+      <details>
+        <summary>Mes jeux et applications Windows fonctionnent-ils ?</summary>
+        <p>Beaucoup, oui. Un double-clic sur un <code>.exe</code> ou un <code>.msi</code> le lance avec le Delay Engine intégré (Wine/Proton), et Steam fait tourner les jeux Windows via Proton. Les jeux avec un <b>anti-triche au niveau du noyau</b> (par exemple Valorant) ne fonctionnent généralement pas, et certains jeux en ligne bloquent Linux. Un mode pour les jeux utilisant Easy Anti-Cheat est prêt mais <b>pas encore vérifié sur de vrais PC</b>. Les applications Adobe ne fonctionnent pas. Vérifiez un jeu sur <a href="https://www.protondb.com">ProtonDB</a> ou <a href="https://areweanticheatyet.com">Are We Anti-Cheat Yet</a> avant de changer.</p>
+      </details>
+      <details>
+        <summary>De quel matériel ai-je besoin ?</summary>
+        <p>Un PC 64 bits Intel ou AMD (x86-64), avec <b>4 Go de RAM ou plus</b> recommandés (il fonctionne dès 1 Go avec un bureau plus léger), et <b>au moins 20 Go</b> d'espace disque (40 Go ou plus si vous voulez installer des jeux). Un PC d'une dizaine d'années au plus convient généralement. Les Mac à puce Apple (M1 et plus récents) ne sont pas pris en charge.</p>
+      </details>
+      <details>
+        <summary>Le PC démarre sur Windows au lieu de la clé USB.</summary>
+        <p>Utilisez de nouveau la touche du menu de démarrage (<a href="#step-3">étape 3</a>), ou <b>Paramètres › Système › Récupération › Démarrage avancé</b>. Essayez un autre port USB (directement sur le PC, pas sur un hub), ou recréez la clé avec Rufus.</p>
+      </details>
+    </div>
+
+    <p class="muted small">Toujours bloqué ? Posez votre question sur <a href="https://github.com/delayoslinux/delayos/issues">GitHub Issues</a> en indiquant le modèle de votre PC et avec une photo de l'écran.</p>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <img src="/img/logo.svg" alt="" width="28" height="28">
+    <p>DelayOS s'appuie sur Arch Linux, KDE Plasma, Wine/Proton, DXVK et de nombreux autres projets open source. Aucun d'entre eux n'est affilié à DelayOS. Rufus, Ventoy, VMware et VirtualBox sont développés par d'autres. Toutes les marques appartiennent à leurs propriétaires respectifs.</p>
+    <a href="../">DelayOS</a>
+  </div>
+  <div class="wrap"><nav class="foot-langs" aria-label="Langue"><a href="/install/" lang="en" hreflang="en" data-setlang="en">English</a><a href="/ko/install/" lang="ko" hreflang="ko" data-setlang="ko">한국어</a><a href="/ja/install/" lang="ja" hreflang="ja" data-setlang="ja">日本語</a><a href="/zh-cn/install/" lang="zh-CN" hreflang="zh-CN" data-setlang="zh-CN">简体中文</a><a href="/zh-tw/install/" lang="zh-TW" hreflang="zh-TW" data-setlang="zh-TW">繁體中文</a><a href="/de/install/" lang="de" hreflang="de" data-setlang="de">Deutsch</a><a href="/fr/install/" lang="fr" hreflang="fr" data-setlang="fr" aria-current="true">Français</a><a href="/es/install/" lang="es" hreflang="es" data-setlang="es">Español</a><a href="/pt-br/install/" lang="pt-BR" hreflang="pt-BR" data-setlang="pt-BR">Português (Brasil)</a><a href="/it/install/" lang="it" hreflang="it" data-setlang="it">Italiano</a><a href="/nl/install/" lang="nl" hreflang="nl" data-setlang="nl">Nederlands</a><a href="/pl/install/" lang="pl" hreflang="pl" data-setlang="pl">Polski</a><a href="/ru/install/" lang="ru" hreflang="ru" data-setlang="ru">Русский</a><a href="/uk/install/" lang="uk" hreflang="uk" data-setlang="uk">Українська</a><a href="/tr/install/" lang="tr" hreflang="tr" data-setlang="tr">Türkçe</a><a href="/ar/install/" lang="ar" hreflang="ar" data-setlang="ar">العربية</a><a href="/hi/install/" lang="hi" hreflang="hi" data-setlang="hi">हिन्दी</a><a href="/th/install/" lang="th" hreflang="th" data-setlang="th">ไทย</a><a href="/vi/install/" lang="vi" hreflang="vi" data-setlang="vi">Tiếng Việt</a><a href="/id/install/" lang="id" hreflang="id" data-setlang="id">Bahasa Indonesia</a></nav></div>
+</footer>
+
+<script src="/site.js?v=20261206d" defer></script>
+</body>
+</html>

@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>كيفية تثبيت DelayOS (لمستخدمي Windows)</title>
+<meta name="description" content="دليل خطوة بخطوة لمستخدمي Windows: نزّل DelayOS، وأنشئ ذاكرة USB قابلة للإقلاع باستخدام Rufus، وشغّل الجهاز منها، ثم ثبّت DelayOS بجانب Windows أو وحده.">
+<meta property="og:locale" content="ar_AR">
+<meta property="og:title" content="كيفية تثبيت DelayOS">
+<meta property="og:description" content="نزّل، وأنشئ ذاكرة USB باستخدام Rufus، وأقلِع منها، ثم ثبّت. دليل لمستخدمي Windows.">
+<meta property="og:image" content="https://delayos.org/img/shots/global-installer.jpg">
+<meta name="theme-color" content="#0B0F1F">
+<link rel="icon" type="image/svg+xml" href="/img/logo.svg">
+<link rel="icon" type="image/png" href="/img/favicon.png">
+<link rel="canonical" href="https://delayos.org/ar/install/">
+<meta property="og:url" content="https://delayos.org/ar/install/">
+<link rel="alternate" hreflang="en" href="https://delayos.org/install/">
+<link rel="alternate" hreflang="ko" href="https://delayos.org/ko/install/">
+<link rel="alternate" hreflang="ja" href="https://delayos.org/ja/install/">
+<link rel="alternate" hreflang="zh-CN" href="https://delayos.org/zh-cn/install/">
+<link rel="alternate" hreflang="zh-TW" href="https://delayos.org/zh-tw/install/">
+<link rel="alternate" hreflang="de" href="https://delayos.org/de/install/">
+<link rel="alternate" hreflang="fr" href="https://delayos.org/fr/install/">
+<link rel="alternate" hreflang="es" href="https://delayos.org/es/install/">
+<link rel="alternate" hreflang="pt-BR" href="https://delayos.org/pt-br/install/">
+<link rel="alternate" hreflang="it" href="https://delayos.org/it/install/">
+<link rel="alternate" hreflang="nl" href="https://delayos.org/nl/install/">
+<link rel="alternate" hreflang="pl" href="https://delayos.org/pl/install/">
+<link rel="alternate" hreflang="ru" href="https://delayos.org/ru/install/">
+<link rel="alternate" hreflang="uk" href="https://delayos.org/uk/install/">
+<link rel="alternate" hreflang="tr" href="https://delayos.org/tr/install/">
+<link rel="alternate" hreflang="ar" href="https://delayos.org/ar/install/">
+<link rel="alternate" hreflang="hi" href="https://delayos.org/hi/install/">
+<link rel="alternate" hreflang="th" href="https://delayos.org/th/install/">
+<link rel="alternate" hreflang="vi" href="https://delayos.org/vi/install/">
+<link rel="alternate" hreflang="id" href="https://delayos.org/id/install/">
+<link rel="alternate" hreflang="x-default" href="https://delayos.org/install/">
+<script>if(/\/index\.html$/.test(location.pathname))history.replaceState(null,"",location.pathname.replace(/index\.html$/,"")+location.search+location.hash)</script>
+<link rel="stylesheet" href="/style.css?v=20261206d">
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap nav-in">
+    <a class="brand" href="/ar/" aria-label="الصفحة الرئيسية لـ DelayOS"><img src="/img/lockup.svg" alt="DelayOS" width="94" height="28"></a>
+    <nav class="links" aria-label="القائمة الرئيسية">
+      <a href="/ar/#gaming">الألعاب</a>
+      <a href="/ar/#desktop">سطح المكتب</a>
+      <a class="gh" href="https://github.com/delayoslinux/delayos"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+      <details class="langs"><summary aria-label="اللغة"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></svg><span>العربية</span></summary><ul><li><a href="/install/" lang="en" hreflang="en" data-setlang="en">English</a></li><li><a href="/ko/install/" lang="ko" hreflang="ko" data-setlang="ko">한국어</a></li><li><a href="/ja/install/" lang="ja" hreflang="ja" data-setlang="ja">日本語</a></li><li><a href="/zh-cn/install/" lang="zh-CN" hreflang="zh-CN" data-setlang="zh-CN">简体中文</a></li><li><a href="/zh-tw/install/" lang="zh-TW" hreflang="zh-TW" data-setlang="zh-TW">繁體中文</a></li><li><a href="/de/install/" lang="de" hreflang="de" data-setlang="de">Deutsch</a></li><li><a href="/fr/install/" lang="fr" hreflang="fr" data-setlang="fr">Français</a></li><li><a href="/es/install/" lang="es" hreflang="es" data-setlang="es">Español</a></li><li><a href="/pt-br/install/" lang="pt-BR" hreflang="pt-BR" data-setlang="pt-BR">Português (Brasil)</a></li><li><a href="/it/install/" lang="it" hreflang="it" data-setlang="it">Italiano</a></li><li><a href="/nl/install/" lang="nl" hreflang="nl" data-setlang="nl">Nederlands</a></li><li><a href="/pl/install/" lang="pl" hreflang="pl" data-setlang="pl">Polski</a></li><li><a href="/ru/install/" lang="ru" hreflang="ru" data-setlang="ru">Русский</a></li><li><a href="/uk/install/" lang="uk" hreflang="uk" data-setlang="uk">Українська</a></li><li><a href="/tr/install/" lang="tr" hreflang="tr" data-setlang="tr">Türkçe</a></li><li><a href="/ar/install/" lang="ar" hreflang="ar" data-setlang="ar" aria-current="true">العربية</a></li><li><a href="/hi/install/" lang="hi" hreflang="hi" data-setlang="hi">हिन्दी</a></li><li><a href="/th/install/" lang="th" hreflang="th" data-setlang="th">ไทย</a></li><li><a href="/vi/install/" lang="vi" hreflang="vi" data-setlang="vi">Tiếng Việt</a></li><li><a href="/id/install/" lang="id" hreflang="id" data-setlang="id">Bahasa Indonesia</a></li></ul></details>
+      <a class="btn primary" href="/ar/#download">تنزيل</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+<section class="guide-head">
+  <div class="wrap narrow">
+    <p class="tag">دليل لمستخدمي Windows</p>
+    <h1>كيفية تثبيت DelayOS</h1>
+    <p class="lead">تحتاج إلى ذاكرة USB (‏8 GB أو أكبر) ونحو 30 دقيقة. يمكنك تجربة DelayOS من ذاكرة USB أولًا دون تغيير أي شيء على جهازك، ويمكنك الإبقاء على Windows.</p>
+    <ul class="toc">
+      <li><a href="#step-1">1. التنزيل</a></li>
+      <li><a href="#step-2">2. ذاكرة USB</a></li>
+      <li><a href="#step-3">3. قائمة الإقلاع</a></li>
+      <li><a href="#step-4">4. اختيار ذاكرة USB</a></li>
+      <li><a href="#step-5">5. تشغيل DelayOS</a></li>
+      <li><a href="#step-6">6. التثبيت</a></li>
+      <li><a href="#secure-boot">الإقلاع الآمن</a></li>
+      <li><a href="#vm">جرّبه في VirtualBox</a></li>
+      <li><a href="#faq">الأسئلة الشائعة</a></li>
+    </ul>
+  </div>
+</section>
+
+<section class="guide">
+  <div class="wrap narrow">
+
+    <div class="note warn">
+      <p><b>قبل أن تبدأ: انسخ ملفاتك احتياطيًا.</b> تثبيت نظام تشغيل يُغيّر محتوى القرص. انسخ كل ما هو مهم (الصور والمستندات وحفظ الألعاب) إلى قرص آخر أو إلى السحابة أولًا.</p>
+    </div>
+
+    <ol class="steps">
+
+      <li>
+        <h3 id="step-1">نزّل DelayOS</h3>
+        <p>انتقل إلى <a href="/ar/#download">قسم التنزيل</a> وانقر على <b>تنزيل Global</b> (أو <b>تنزيل النسخة الكورية</b> لسطح مكتب بالكورية). ستحصل على ملف واحد كبير باسم مثل <code>delayos-2026.12.05-global-x86_64.iso</code> (نحو 4.3 GB<!-- size: measure -->). ملف <b>ISO</b> ببساطة هو صورة قرص: كل ما يحتاج إليه DelayOS في ملف واحد.</p>
+        <p class="muted">اختياري: تحقّق من أن الملف المنزَّل غير تالف. افتح PowerShell في مجلد التنزيلات (في مستكشف الملفات: <b>File › Open Windows PowerShell</b>، أو انقر بزر الفأرة الأيمن على خلفية المجلد › <b>Open in Terminal</b>) ثم نفّذ:</p>
+        <pre class="code"><code>Get-FileHash .\DelayOS-*.iso</code></pre>
+        <p class="muted">يجب أن يطابق الرقم الطويل الذي يظهر قيمةَ SHA-256 المعروضة في قسم التنزيل.</p>
+        <figure class="shot"><img src="/img/install/01-download.webp" alt="لقطة شاشة: زر تنزيل ملف ISO على موقع DelayOS" width="1280" height="800" loading="lazy"></figure>
+      </li>
+
+      <li>
+        <h3 id="step-2">انسخه إلى ذاكرة USB باستخدام Rufus</h3>
+        <p>استخدم ذاكرة USB بسعة <b>8 GB أو أكبر</b>. <b>سيُمحى كل ما على الذاكرة.</b></p>
+        <ol>
+          <li>نزّل Rufus من <a href="https://rufus.ie">rufus.ie</a> وافتحه (لا يحتاج إلى تثبيت).</li>
+          <li><b>Device</b> (الجهاز): اختر ذاكرة USB. تأكّد مرة أخرى من أنها الصحيحة.</li>
+          <li><b>Boot selection</b> (اختيار الإقلاع): انقر على <b>SELECT</b> واختر ملف ISO الخاص بـ DelayOS.</li>
+          <li><b>Partition scheme</b> (نظام التقسيم): <b>GPT</b>. <b>Target system</b> (النظام الهدف): <b>UEFI (non CSM)</b>.</li>
+          <li>انقر على <b>START</b>. عندما يسألك Rufus عن طريقة كتابة الصورة، اختر <b>Write in DD Image mode</b> وانقر على OK.</li>
+        </ol>
+        <p class="muted">لماذا وضع DD: لأنه ينسخ الصورة كما هي تمامًا، وهذا أفضل ما يناسب هذا النوع من ملفات ISO. يعمل <b>Write in ISO Image mode</b> أيضًا؛ وإذا استخدمته فأبقِ <b>File system</b> (نظام الملفات) على <b>FAT32</b> (لا تغيّره إلى NTFS).</p>
+        <p class="muted">بديل: <a href="https://www.ventoy.net">Ventoy</a>. أنشئ ذاكرة Ventoy مرة واحدة، ثم انسخ ملف ISO إليها فقط. إذا كان الإقلاع الآمن مفعّلًا على جهازك، فإن Rufus هو الخيار الأبسط (انظر <a href="#secure-boot">الإقلاع الآمن</a>).</p>
+        <figure class="shot"><img src="/img/install/02-rufus.webp" alt="لقطة شاشة: Rufus وقد اختير ملف ISO الخاص بـ DelayOS، مع GPT وUEFI (non CSM)" width="1280" height="800" loading="lazy"></figure>
+      </li>
+
+      <li>
+        <h3 id="step-3">أعد التشغيل وافتح قائمة الإقلاع</h3>
+        <p>اترك ذاكرة USB موصولة وأعد تشغيل الجهاز. بمجرد أن تُظلم الشاشة، اضغط مفتاح قائمة الإقلاع الخاص بجهازك عدة مرات. هذه هي المفاتيح <b>المعتادة</b>، وقد يختلف طرازك (ابحث عن رسالة مثل "Press F12 for boot menu" على الشاشة الأولى).</p>
+        <table class="tbl">
+          <thead><tr><th>الشركة المصنّعة</th><th>مفتاح قائمة الإقلاع</th></tr></thead>
+          <tbody>
+            <tr><td>Acer</td><td><kbd>F12</kbd></td></tr>
+            <tr><td>ASUS</td><td><kbd>F8</kbd> أو <kbd>Esc</kbd></td></tr>
+            <tr><td>Dell</td><td><kbd>F12</kbd></td></tr>
+            <tr><td>HP</td><td><kbd>F9</kbd> أو <kbd>Esc</kbd></td></tr>
+            <tr><td>Lenovo</td><td><kbd>F12</kbd> (أو زر Novo الصغير)</td></tr>
+            <tr><td>MSI</td><td><kbd>F11</kbd></td></tr>
+            <tr><td>Gigabyte</td><td><kbd>F12</kbd></td></tr>
+            <tr><td>ASRock</td><td><kbd>F11</kbd></td></tr>
+            <tr><td>Samsung</td><td><kbd>F2</kbd> أو <kbd>Esc</kbd></td></tr>
+            <tr><td>LG</td><td><kbd>F10</kbd></td></tr>
+            <tr><td>Microsoft Surface</td><td>اضغط مع الاستمرار على <b>خفض الصوت</b> أثناء الضغط على زر التشغيل</td></tr>
+          </tbody>
+        </table>
+        <p class="muted">لم تنجح المفاتيح؟ من Windows: <b>الإعدادات › النظام › الاسترداد › بدء التشغيل المتقدم › إعادة التشغيل الآن</b>، ثم <b>استخدام جهاز</b> واختر ذاكرة USB.</p>
+        <figure class="shot"><img src="/img/install/03-bootmenu.webp" alt="صورة: قائمة إقلاع جهاز تعرض ذاكرة USB" width="1280" height="800" loading="lazy"></figure>
+      </li>
+
+      <li>
+        <h3 id="step-4">اختر ذاكرة USB</h3>
+        <p>في قائمة الإقلاع، اختر ذاكرة USB بمفاتيح الأسهم واضغط <kbd>Enter</kbd>. غالبًا ما تظهر باسم <b>"UEFI: <i>العلامة التجارية لذاكرتك</i>"</b> (مثل "UEFI: SanDisk").</p>
+        <p class="muted">ظهرت بدلًا من ذلك شاشة زرقاء تقول "Verification failed"؟ هذه خطوة الإقلاع الآمن التي تحدث مرة واحدة فقط، وهي مشروحة في قسم <a href="#secure-boot">الإقلاع الآمن</a> أدناه. تستغرق نحو دقيقة.</p>
+        <figure class="shot"><img src="/img/install/04-choose-usb.webp" alt="صورة: ذاكرة USB محددة في قائمة الإقلاع" width="1280" height="800" loading="lazy"></figure>
+      </li>
+
+      <li>
+        <h3 id="step-5">يبدأ DelayOS</h3>
+        <p>تظهر قائمة قصيرة. يبدأ DelayOS <b>بالإنجليزية</b> تلقائيًا بعد 5 ثوانٍ؛ وللكورية اختر الخيار الثاني <b>DelayOS (한국어)</b>. إذا بقيت الشاشة سوداء أو مشوّهة، فأعد التشغيل واختر <b>DelayOS safe mode (basic graphics)</b> (الوضع الآمن برسوميات أساسية).</p>
+        <p>يعمل DelayOS الآن من ذاكرة USB، ولم يتغير شيء على جهازك بعد. إذا فُتحت نافذة ترحيب، فانقر على <b>Install DelayOS</b> (تثبيت DelayOS)، أو على <b>Try it first</b> (جرّبه أولًا) لاستكشافه. توجد أيقونة <b>Install DelayOS</b> أيضًا على سطح المكتب، لذا يمكنك التثبيت لاحقًا.</p>
+        <figure class="shot"><img src="/img/install/05-live-welcome.webp" alt="لقطة شاشة: سطح مكتب DelayOS يعمل من ذاكرة USB، مع أيقونة Install DelayOS" width="1280" height="800" loading="lazy"></figure>
+      </li>
+
+      <li>
+        <h3 id="step-6">أجب عن بضعة أسئلة وانتظر</h3>
+        <p>لا يسأل المثبّت إلا عن أشياء قليلة:</p>
+        <ul>
+          <li><b>Welcome</b> (الترحيب): اللغة.</li>
+          <li><b>Choose your edition</b> (اختيار الإصدار؛ تنزيل واحد وإصداران):
+            <ul>
+              <li><b>Full</b> (الافتراضي، اختره إن لم تكن متأكدًا): كل شيء. تطبيقات Windows وألعابها، وSteam، وتطبيقات Android، وتطبيقات أنظمة Linux الأخرى (.deb/.rpm)، وبرنامج تشغيل NVIDIA على أجهزة NVIDIA، وFirefox والمتجر. نحو X GB على القرص<!-- size: measure -->.</li>
+              <li><b>Lite</b>: للأجهزة القديمة أو الصغيرة. سطح المكتب وتطبيقات DelayOS وFirefox وبرامج التشغيل وتطبيقات Windows، بمظهر أخف. Proton للألعاب على بُعد نقرة في المتجر، ويمكن للمتجر نقلك إلى Full لاحقًا. نحو X GB على القرص<!-- size: measure -->.</li>
+            </ul>
+          </li>
+          <li><b>مكان التثبيت:</b>
+            <ul>
+              <li><b>Install alongside</b> (بجانب Windows): يحتفظ بـ Windows وملفاتك. اسحب شريط التمرير لتمنح DelayOS مساحة (20 GB على الأقل، وأكثر إذا أردت تثبيت ألعاب).</li>
+              <li><b>Erase disk</b> (مسح القرص): يزيل <b>كل شيء</b> على ذلك القرص، بما في ذلك Windows. استخدمه فقط على قرص فارغ أو إذا كنت تريد DelayOS وحده حقًا.</li>
+            </ul>
+          </li>
+          <li><b>حسابك:</b> اسمك واسم المستخدم وكلمة المرور.</li>
+          <li><b>المنطقة الزمنية وتخطيط لوحة المفاتيح.</b></li>
+        </ul>
+        <p>راجع الملخص وانقر على <b>Install</b> (تثبيت). استغرق الأمر نحو 7 دقائق في اختباراتنا، وتستغرق ذاكرة USB البطيئة وقتًا أطول. عندما يُبلغك بالانتهاء، أعد التشغيل، و<b>انزع ذاكرة USB</b> عندما تُظلم الشاشة.</p>
+        <figure class="shot"><img src="/img/install/06-installer-welcome.webp" alt="لقطة شاشة: شاشة الترحيب في مثبّت DelayOS" width="1280" height="800" loading="lazy"><figcaption>الترحيب</figcaption></figure>
+        <figure class="shot"><img src="/img/install/07-installer-disk.webp" alt="لقطة شاشة: اختيار مكان التثبيت، مع Install alongside وErase disk" width="1280" height="800" loading="lazy"><figcaption>مكان التثبيت</figcaption></figure>
+        <figure class="shot"><img src="/img/install/08-installer-user.webp" alt="لقطة شاشة: إدخال اسمك وكلمة المرور" width="1280" height="800" loading="lazy"><figcaption>حسابك</figcaption></figure>
+        <figure class="shot"><img src="/img/install/09-installer-progress.webp" alt="لقطة شاشة: المثبّت ينسخ الملفات، مع شريط التقدّم" width="1280" height="800" loading="lazy"><figcaption>جارٍ التثبيت</figcaption></figure>
+        <figure class="shot"><img src="/img/install/10-first-boot.webp" alt="لقطة شاشة: DelayOS بعد إعادة التشغيل الأولى" width="1280" height="800" loading="lazy"><figcaption>أول تشغيل لـ DelayOS المثبّت</figcaption></figure>
+      </li>
+
+    </ol>
+
+    <h2 id="secure-boot">الإقلاع الآمن (Secure Boot)</h2>
+    <p>الإقلاع الآمن إعداد في الجهاز لا يسمح بالتشغيل إلا للبرامج الموثوقة. <b>لا تحتاج إلى إيقافه من أجل DelayOS.</b> بدلًا من ذلك، في أول مرة تُقلع فيها من ذاكرة USB على جهاز ما، تُخبر ذلك الجهاز مرة واحدة بأن يثق بـ DelayOS. ستظهر شاشة زرقاء بنص أبيض؛ استخدم لوحة المفاتيح:</p>
+    <ol>
+      <li>"Verification failed": اضغط <kbd>Enter</kbd>.</li>
+      <li>"Shim UEFI key management": اضغط أي مفتاح خلال 10 ثوانٍ.</li>
+      <li>اختر <b>Enroll key from disk</b> (تسجيل مفتاح من القرص).</li>
+      <li>اختر ذاكرة USB ‏(<code>ARCHISO_EFI</code>)، ثم الملف <code>delayos-general-ca.cer</code>.</li>
+      <li><b>Continue</b> › <b>Yes</b> › <b>Reboot</b>.</li>
+    </ol>
+    <p>يُعاد تشغيل الجهاز ويبدأ DelayOS. يحدث هذا مرة واحدة لكل جهاز، ويبدأ DelayOS المثبّت أيضًا مع تفعيل الإقلاع الآمن. الدليل الكامل مع الصور: <a href="https://github.com/delayoslinux/delayos/blob/main/docs/en/secure-boot.md">دليل الإقلاع الآمن</a>.</p>
+    <div class="note">
+      <p><b>يعرض الجهاز رسالة خطأ خاصة به ("Secure Boot Violation" أو "Invalid signature") دون الشاشة الزرقاء؟</b> بعض الحواسيب المحمولة لا تثق افتراضيًا ببرامج الجهات الخارجية. افتح إعدادات البرنامج الثابت (BIOS) وفعّل <b>Allow Microsoft 3rd Party UEFI CA</b> (يختلف الاسم حسب الشركة المصنّعة). ويمكن أن يبقى الإقلاع الآمن نفسه مفعّلًا.</p>
+      <p><b>أو أوقف الإقلاع الآمن</b> من إعدادات البرنامج الثابت: عندها تُقلع ذاكرة USB دون الشاشة الزرقاء. لكن DelayOS المثبّت بهذه الطريقة لن يعمل مع الإقلاع الآمن حتى تنفّذ أمرًا واحدًا داخل DelayOS ‏(<code>sudo delay-winsetup sb-setup</code>)؛ وبعدها يمكنك إعادة تفعيل الإقلاع الآمن. إذا كان Windows يستخدم BitLocker، فجهّز مفتاح الاسترداد قبل تغيير إعداد الإقلاع الآمن.</p>
+    </div>
+
+    <h2 id="vm">جرّبه في VirtualBox أولًا</h2>
+    <p>يُشغّل الجهاز الافتراضي DelayOS داخل نافذة على Windows، دون المساس بقرصك أو بـ Windows. مناسب للاستكشاف، لكن الألعاب تعمل ببطء فيه. يعمل برنامج <b>VirtualBox</b> المجاني جيدًا. الشيء الوحيد الذي يجب تغييره من اقتراحاته هو <b>حجم الذاكرة والقرص</b>: مع القيم المقترحة في VirtualBox ‏(1 GB و8 GB) لا يشغّل DelayOS إلا سطح مكتب بسيطًا ولا يمكن تثبيته.</p>
+    <ol class="steps">
+      <li><h3>ثبّت VirtualBox</h3><p>نزّله من <a href="https://www.virtualbox.org/wiki/Downloads">virtualbox.org</a> (“Windows hosts”) وثبّته بالخيارات الافتراضية.</p></li>
+      <li><h3>انقر على <b>New</b></h3><p><b>Name</b>: ‏DelayOS. <b>ISO Image</b>: اختر ملف ISO الخاص بـ DelayOS الذي نزّلته. <b>Type</b>: ‏Linux، <b>Version</b>: ‏Arch Linux (64-bit). إذا ظهر لك <b>Skip Unattended Installation</b>، فحدّده.</p></li>
+      <li><h3>العتاد: غيّر رقمين</h3><p><b>Base Memory</b>: <b>4096 MB</b> (‏2048 MB على الأقل). <b>Processors</b>: <b>2</b> أو أكثر. اترك “Enable EFI” كما هو.</p></li>
+      <li><h3>القرص الصلب: 40 GB</h3><p>اضبط <b>Disk Size</b> على <b>40 GB</b>. القيمة المقترحة 8 GB صغيرة جدًا: يحتاج DelayOS إلى 20 GB على الأقل.</p></li>
+      <li><h3>انقر على <b>Finish</b>، ثم <b>Start</b></h3><p>يبدأ DelayOS داخل النافذة. انقر على <b>Install DelayOS</b> واتبع الخطوات نفسها كما على الجهاز الحقيقي (<a href="#step-6">الخطوة 6</a>). عند الانتهاء، يُعاد تشغيل الجهاز الافتراضي إلى DelayOS المثبّت؛ وإذا أقلع من قرص DVD مرة أخرى، فأغلق النافذة، وافتح <b>Settings › Storage</b> وأزل ملف ISO من محرك الأقراص الضوئية.</p></li>
+    </ol>
+    <div class="note">
+      <p><b>بدأ بشريط علوي بسيط ورسالة عن الذاكرة؟</b> ذاكرة الجهاز الافتراضي قليلة جدًا. أوقفه (Power › Shut down)، وافتح <b>Settings › System</b> في VirtualBox، واضبط <b>Base Memory</b> على 4096 MB ثم شغّله من جديد.</p>
+      <p>يعمل <b>VMware Workstation</b> أيضًا (وهو مجاني للاستخدام الشخصي كذلك): Linux › Other Linux 6.x kernel 64-bit، وذاكرة 4 GB، ومعالجان، وقرص 40 GB.</p>
+    </div>
+
+    <h2 id="faq">الأسئلة الشائعة</h2>
+    <div class="faq">
+      <details>
+        <summary>هل سيمحو Windows؟</summary>
+        <p>فقط إذا اخترت <b>Erase disk</b>. أما <b>Install alongside</b> فيحتفظ بـ Windows وملفاتك ويستخدم المساحة الفارغة فقط. ومع ذلك، انسخ ملفاتك احتياطيًا أولًا في كل مرة: تغيير الأقسام ينطوي دائمًا على بعض المخاطرة.</p>
+      </details>
+      <details>
+        <summary>هل يمكنني الإبقاء على Windows؟</summary>
+        <p>نعم. مع <b>Install alongside</b> يبقى النظامان على الجهاز (إقلاع مزدوج). عند تشغيل الجهاز، تتيح لك قائمة قصيرة اختيار DelayOS أو Windows.</p>
+      </details>
+      <details>
+        <summary>كيف أعود إلى Windows وحده؟</summary>
+        <p>الأبسط: أعد تثبيت Windows باستخدام <b>Media Creation Tool</b> من Microsoft (هذا يمحو القرص، لذا انسخ ملفاتك احتياطيًا أولًا). للإبقاء على Windows كما هو: افتح <b>إدارة الأقراص</b> في Windows، واحذف أقسام DelayOS، ووسّع القرص C: إلى المساحة الفارغة، ثم أزل مُدخل الإقلاع الخاص بـ DelayOS. الخطوات الدقيقة موجودة في <a href="https://github.com/delayoslinux/delayos/blob/main/docs/en/windows-setup.md#removal-deleting-delayos-and-giving-the-space-back-to-windows">دليل الإزالة</a>. لا يمكن التراجع عن حذف الأقسام، لذا تحقّق من كل قسم قبل حذفه.</p>
+      </details>
+      <details>
+        <summary>هل تعمل ألعاب وتطبيقات Windows الخاصة بي؟</summary>
+        <p>كثير منها يعمل. النقر المزدوج على ملف <code>.exe</code> أو <code>.msi</code> يشغّله باستخدام Delay Engine المدمج (Wine/Proton)، ويشغّل Steam ألعاب Windows عبر Proton. أما الألعاب التي تستخدم <b>مكافحة غش على مستوى النواة</b> (مثل Valorant) فلا تعمل عادةً، وبعض الألعاب عبر الإنترنت تحظر Linux. وُضع وضع لألعاب Easy Anti-Cheat لكنه <b>لم يُتحقق منه بعد على أجهزة حقيقية</b>. تطبيقات Adobe لا تعمل. تحقّق من اللعبة على <a href="https://www.protondb.com">ProtonDB</a> أو <a href="https://areweanticheatyet.com">Are We Anti-Cheat Yet</a> قبل أن تنتقل.</p>
+      </details>
+      <details>
+        <summary>ما العتاد الذي أحتاج إليه؟</summary>
+        <p>جهاز Intel أو AMD بمعمارية 64 بت (x86-64)، ويُوصى بـ <b>4 GB من الذاكرة RAM أو أكثر</b> (يعمل بدءًا من 1 GB مع سطح مكتب أخف)، و<b>20 GB على الأقل</b> من مساحة القرص (40 GB أو أكثر إذا أردت تثبيت ألعاب). عادةً ما يكون أي جهاز صُنع في السنوات العشر الأخيرة تقريبًا مناسبًا. أجهزة Mac بشرائح Apple ‏(M1 والأحدث) غير مدعومة.</p>
+      </details>
+      <details>
+        <summary>يبدأ الجهاز Windows بدلًا من ذاكرة USB.</summary>
+        <p>استخدم مفتاح قائمة الإقلاع مرة أخرى (<a href="#step-3">الخطوة 3</a>)، أو <b>الإعدادات › النظام › الاسترداد › بدء التشغيل المتقدم</b>. جرّب منفذ USB آخر (منفذًا في الجهاز مباشرة، لا موزّعًا)، أو أنشئ الذاكرة مرة أخرى في Rufus.</p>
+      </details>
+    </div>
+
+    <p class="muted small">ما زلت عالقًا؟ اسأل في <a href="https://github.com/delayoslinux/delayos/issues">GitHub Issues</a> مع ذكر طراز جهازك وصورة للشاشة.</p>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <img src="/img/logo.svg" alt="" width="28" height="28">
+    <p>DelayOS مبني على Arch Linux وKDE Plasma وWine/Proton وDXVK ومشاريع أخرى كثيرة مفتوحة المصدر. لا يرتبط أيٌّ منها بـ DelayOS. Rufus وVentoy وVMware وVirtualBox من صنع جهات أخرى. جميع العلامات التجارية مملوكة لأصحابها.</p>
+    <a href="../">DelayOS</a>
+  </div>
+  <div class="wrap"><nav class="foot-langs" aria-label="اللغة"><a href="/install/" lang="en" hreflang="en" data-setlang="en">English</a><a href="/ko/install/" lang="ko" hreflang="ko" data-setlang="ko">한국어</a><a href="/ja/install/" lang="ja" hreflang="ja" data-setlang="ja">日本語</a><a href="/zh-cn/install/" lang="zh-CN" hreflang="zh-CN" data-setlang="zh-CN">简体中文</a><a href="/zh-tw/install/" lang="zh-TW" hreflang="zh-TW" data-setlang="zh-TW">繁體中文</a><a href="/de/install/" lang="de" hreflang="de" data-setlang="de">Deutsch</a><a href="/fr/install/" lang="fr" hreflang="fr" data-setlang="fr">Français</a><a href="/es/install/" lang="es" hreflang="es" data-setlang="es">Español</a><a href="/pt-br/install/" lang="pt-BR" hreflang="pt-BR" data-setlang="pt-BR">Português (Brasil)</a><a href="/it/install/" lang="it" hreflang="it" data-setlang="it">Italiano</a><a href="/nl/install/" lang="nl" hreflang="nl" data-setlang="nl">Nederlands</a><a href="/pl/install/" lang="pl" hreflang="pl" data-setlang="pl">Polski</a><a href="/ru/install/" lang="ru" hreflang="ru" data-setlang="ru">Русский</a><a href="/uk/install/" lang="uk" hreflang="uk" data-setlang="uk">Українська</a><a href="/tr/install/" lang="tr" hreflang="tr" data-setlang="tr">Türkçe</a><a href="/ar/install/" lang="ar" hreflang="ar" data-setlang="ar" aria-current="true">العربية</a><a href="/hi/install/" lang="hi" hreflang="hi" data-setlang="hi">हिन्दी</a><a href="/th/install/" lang="th" hreflang="th" data-setlang="th">ไทย</a><a href="/vi/install/" lang="vi" hreflang="vi" data-setlang="vi">Tiếng Việt</a><a href="/id/install/" lang="id" hreflang="id" data-setlang="id">Bahasa Indonesia</a></nav></div>
+</footer>
+
+<script src="/site.js?v=20261206d" defer></script>
+</body>
+</html>

@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DelayOS nasıl kurulur (Windows kullanıcıları için)</title>
+<meta name="description" content="Windows kullanıcıları için adım adım rehber: DelayOS'u indirin, Rufus ile bir USB bellek hazırlayın, bilgisayarı ondan başlatın ve DelayOS'u Windows'un yanına ya da tek başına kurun.">
+<meta property="og:locale" content="tr_TR">
+<meta property="og:title" content="DelayOS nasıl kurulur">
+<meta property="og:description" content="İndirin, Rufus ile bir USB bellek hazırlayın, ondan başlatın, kurun. Windows kullanıcıları için bir rehber.">
+<meta property="og:image" content="https://delayos.org/img/shots/global-installer.jpg">
+<meta name="theme-color" content="#0B0F1F">
+<link rel="icon" type="image/svg+xml" href="/img/logo.svg">
+<link rel="icon" type="image/png" href="/img/favicon.png">
+<link rel="canonical" href="https://delayos.org/tr/install/">
+<meta property="og:url" content="https://delayos.org/tr/install/">
+<link rel="alternate" hreflang="en" href="https://delayos.org/install/">
+<link rel="alternate" hreflang="ko" href="https://delayos.org/ko/install/">
+<link rel="alternate" hreflang="ja" href="https://delayos.org/ja/install/">
+<link rel="alternate" hreflang="zh-CN" href="https://delayos.org/zh-cn/install/">
+<link rel="alternate" hreflang="zh-TW" href="https://delayos.org/zh-tw/install/">
+<link rel="alternate" hreflang="de" href="https://delayos.org/de/install/">
+<link rel="alternate" hreflang="fr" href="https://delayos.org/fr/install/">
+<link rel="alternate" hreflang="es" href="https://delayos.org/es/install/">
+<link rel="alternate" hreflang="pt-BR" href="https://delayos.org/pt-br/install/">
+<link rel="alternate" hreflang="it" href="https://delayos.org/it/install/">
+<link rel="alternate" hreflang="nl" href="https://delayos.org/nl/install/">
+<link rel="alternate" hreflang="pl" href="https://delayos.org/pl/install/">
+<link rel="alternate" hreflang="ru" href="https://delayos.org/ru/install/">
+<link rel="alternate" hreflang="uk" href="https://delayos.org/uk/install/">
+<link rel="alternate" hreflang="tr" href="https://delayos.org/tr/install/">
+<link rel="alternate" hreflang="ar" href="https://delayos.org/ar/install/">
+<link rel="alternate" hreflang="hi" href="https://delayos.org/hi/install/">
+<link rel="alternate" hreflang="th" href="https://delayos.org/th/install/">
+<link rel="alternate" hreflang="vi" href="https://delayos.org/vi/install/">
+<link rel="alternate" hreflang="id" href="https://delayos.org/id/install/">
+<link rel="alternate" hreflang="x-default" href="https://delayos.org/install/">
+<script>if(/\/index\.html$/.test(location.pathname))history.replaceState(null,"",location.pathname.replace(/index\.html$/,"")+location.search+location.hash)</script>
+<link rel="stylesheet" href="/style.css?v=20261206d">
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap nav-in">
+    <a class="brand" href="/tr/" aria-label="DelayOS ana sayfa"><img src="/img/lockup.svg" alt="DelayOS" width="94" height="28"></a>
+    <nav class="links" aria-label="Ana menü">
+      <a href="/tr/#gaming">Oyun</a>
+      <a href="/tr/#desktop">Masaüstü</a>
+      <a class="gh" href="https://github.com/delayoslinux/delayos"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+      <details class="langs"><summary aria-label="Dil"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></svg><span>Türkçe</span></summary><ul><li><a href="/install/" lang="en" hreflang="en" data-setlang="en">English</a></li><li><a href="/ko/install/" lang="ko" hreflang="ko" data-setlang="ko">한국어</a></li><li><a href="/ja/install/" lang="ja" hreflang="ja" data-setlang="ja">日本語</a></li><li><a href="/zh-cn/install/" lang="zh-CN" hreflang="zh-CN" data-setlang="zh-CN">简体中文</a></li><li><a href="/zh-tw/install/" lang="zh-TW" hreflang="zh-TW" data-setlang="zh-TW">繁體中文</a></li><li><a href="/de/install/" lang="de" hreflang="de" data-setlang="de">Deutsch</a></li><li><a href="/fr/install/" lang="fr" hreflang="fr" data-setlang="fr">Français</a></li><li><a href="/es/install/" lang="es" hreflang="es" data-setlang="es">Español</a></li><li><a href="/pt-br/install/" lang="pt-BR" hreflang="pt-BR" data-setlang="pt-BR">Português (Brasil)</a></li><li><a href="/it/install/" lang="it" hreflang="it" data-setlang="it">Italiano</a></li><li><a href="/nl/install/" lang="nl" hreflang="nl" data-setlang="nl">Nederlands</a></li><li><a href="/pl/install/" lang="pl" hreflang="pl" data-setlang="pl">Polski</a></li><li><a href="/ru/install/" lang="ru" hreflang="ru" data-setlang="ru">Русский</a></li><li><a href="/uk/install/" lang="uk" hreflang="uk" data-setlang="uk">Українська</a></li><li><a href="/tr/install/" lang="tr" hreflang="tr" data-setlang="tr" aria-current="true">Türkçe</a></li><li><a href="/ar/install/" lang="ar" hreflang="ar" data-setlang="ar">العربية</a></li><li><a href="/hi/install/" lang="hi" hreflang="hi" data-setlang="hi">हिन्दी</a></li><li><a href="/th/install/" lang="th" hreflang="th" data-setlang="th">ไทย</a></li><li><a href="/vi/install/" lang="vi" hreflang="vi" data-setlang="vi">Tiếng Việt</a></li><li><a href="/id/install/" lang="id" hreflang="id" data-setlang="id">Bahasa Indonesia</a></li></ul></details>
+      <a class="btn primary" href="/tr/#download">İndir</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+<section class="guide-head">
+  <div class="wrap narrow">
+    <p class="tag">Windows kullanıcıları için rehber</p>
+    <h1>DelayOS nasıl kurulur</h1>
+    <p class="lead">Bir USB bellek (8 GB veya daha büyük) ve yaklaşık 30 dakika yeterli. DelayOS'u önce bilgisayarınızda hiçbir şeyi değiştirmeden USB bellekten deneyebilirsiniz ve Windows'u koruyabilirsiniz.</p>
+    <ul class="toc">
+      <li><a href="#step-1">1. İndirme</a></li>
+      <li><a href="#step-2">2. USB bellek</a></li>
+      <li><a href="#step-3">3. Önyükleme menüsü</a></li>
+      <li><a href="#step-4">4. USB'yi seçin</a></li>
+      <li><a href="#step-5">5. DelayOS'u başlatın</a></li>
+      <li><a href="#step-6">6. Kurulum</a></li>
+      <li><a href="#secure-boot">Güvenli Önyükleme</a></li>
+      <li><a href="#vm">VirtualBox'ta deneyin</a></li>
+      <li><a href="#faq">SSS</a></li>
+    </ul>
+  </div>
+</section>
+
+<section class="guide">
+  <div class="wrap narrow">
+
+    <div class="note warn">
+      <p><b>Başlamadan önce: dosyalarınızı yedekleyin.</b> Bir işletim sistemi kurmak diskinizde değişiklik yapar. Önemli olan her şeyi (fotoğraflar, belgeler, oyun kayıtları) önce başka bir sürücüye veya buluta kopyalayın.</p>
+    </div>
+
+    <ol class="steps">
+
+      <li>
+        <h3 id="step-1">DelayOS'u indirin</h3>
+        <p><a href="/tr/#download">İndirme bölümüne</a> gidin ve <b>Global'i indir</b> düğmesine tıklayın (Korece masaüstü için <b>Korece sürümü indir</b>). <code>delayos-2026.12.05-global-x86_64.iso</code> gibi adlandırılmış büyük bir dosya alırsınız (yaklaşık 4.3 GB<!-- size: measure -->). <b>ISO</b> yalnızca bir disk kalıbıdır: DelayOS'un ihtiyaç duyduğu her şey tek bir dosyada.</p>
+        <p class="muted">İsteğe bağlı: indirilen dosyanın bozuk olmadığını kontrol edin. İndirilenler klasörünüzde PowerShell'i açın (Dosya Gezgini'nde: <b>File › Open Windows PowerShell</b> ya da klasörün boş bir yerine sağ tıklayıp › <b>Open in Terminal</b>) ve şunu çalıştırın:</p>
+        <pre class="code"><code>Get-FileHash .\DelayOS-*.iso</code></pre>
+        <p class="muted">Çıkan uzun sayı, indirme bölümünde gösterilen SHA-256 ile aynı olmalıdır.</p>
+        <figure class="shot"><img src="/img/install/01-download.webp" alt="Ekran görüntüsü: DelayOS web sitesindeki ISO indirme düğmesi" width="1280" height="800" loading="lazy"></figure>
+      </li>
+
+      <li>
+        <h3 id="step-2">Rufus ile USB belleğe yazın</h3>
+        <p><b>8 GB veya daha büyük</b> bir USB bellek kullanın. <b>Bellekteki her şey silinecek.</b></p>
+        <ol>
+          <li>Rufus'u <a href="https://rufus.ie">rufus.ie</a> adresinden indirip açın (kurulum gerekmez).</li>
+          <li><b>Device</b> (Aygıt): USB belleğinizi seçin. Doğru bellek olduğundan emin olun.</li>
+          <li><b>Boot selection</b> (Önyükleme seçimi): <b>SELECT</b> düğmesine tıklayın ve DelayOS ISO'sunu seçin.</li>
+          <li><b>Partition scheme</b> (Bölüm düzeni): <b>GPT</b>. <b>Target system</b> (Hedef sistem): <b>UEFI (non CSM)</b>.</li>
+          <li><b>START</b> düğmesine tıklayın. Rufus kalıbın nasıl yazılacağını sorduğunda <b>Write in DD Image mode</b> seçeneğini seçip OK'a tıklayın.</li>
+        </ol>
+        <p class="muted">Neden DD modu: kalıbı olduğu gibi birebir kopyalar; bu tür bir ISO için en iyi sonucu verir. <b>Write in ISO Image mode</b> da çalışır; bunu kullanırsanız <b>File system</b> (Dosya sistemi) ayarını <b>FAT32</b> olarak bırakın (NTFS'ye çevirmeyin).</p>
+        <p class="muted">Alternatif: <a href="https://www.ventoy.net">Ventoy</a>. Bir kez Ventoy belleği hazırlayın, sonra ISO dosyasını içine kopyalamanız yeterli. Bilgisayarınızda Güvenli Önyükleme açıksa Rufus daha basit seçenektir (bkz. <a href="#secure-boot">Güvenli Önyükleme</a>).</p>
+        <figure class="shot"><img src="/img/install/02-rufus.webp" alt="Ekran görüntüsü: DelayOS ISO'su seçili, GPT ve UEFI (non CSM) ayarlı Rufus" width="1280" height="800" loading="lazy"></figure>
+      </li>
+
+      <li>
+        <h3 id="step-3">Yeniden başlatın ve önyükleme menüsünü açın</h3>
+        <p>USB bellek takılıyken bilgisayarı yeniden başlatın. Ekran kararır kararmaz bilgisayarınızın önyükleme menüsü tuşuna birkaç kez basın. Bunlar <b>genellikle</b> kullanılan tuşlardır; sizin modelinizde farklı olabilir (ilk ekranda "Press F12 for boot menu" gibi bir mesaj arayın).</p>
+        <table class="tbl">
+          <thead><tr><th>Bilgisayar markası</th><th>Önyükleme menüsü tuşu</th></tr></thead>
+          <tbody>
+            <tr><td>Acer</td><td><kbd>F12</kbd></td></tr>
+            <tr><td>ASUS</td><td><kbd>F8</kbd> veya <kbd>Esc</kbd></td></tr>
+            <tr><td>Dell</td><td><kbd>F12</kbd></td></tr>
+            <tr><td>HP</td><td><kbd>F9</kbd> veya <kbd>Esc</kbd></td></tr>
+            <tr><td>Lenovo</td><td><kbd>F12</kbd> (veya küçük Novo düğmesi)</td></tr>
+            <tr><td>MSI</td><td><kbd>F11</kbd></td></tr>
+            <tr><td>Gigabyte</td><td><kbd>F12</kbd></td></tr>
+            <tr><td>ASRock</td><td><kbd>F11</kbd></td></tr>
+            <tr><td>Samsung</td><td><kbd>F2</kbd> veya <kbd>Esc</kbd></td></tr>
+            <tr><td>LG</td><td><kbd>F10</kbd></td></tr>
+            <tr><td>Microsoft Surface</td><td>Güç düğmesine basarken <b>Sesi Kısma</b> tuşunu basılı tutun</td></tr>
+          </tbody>
+        </table>
+        <p class="muted">Tuşlarla olmadı mı? Windows'ta: <b>Ayarlar › Sistem › Kurtarma › Gelişmiş başlangıç › Şimdi yeniden başlat</b>, ardından <b>Bir cihaz kullan</b> seçeneğine gidip USB belleği seçin.</p>
+        <figure class="shot"><img src="/img/install/03-bootmenu.webp" alt="Fotoğraf: USB belleği listeleyen bir bilgisayar önyükleme menüsü" width="1280" height="800" loading="lazy"></figure>
+      </li>
+
+      <li>
+        <h3 id="step-4">USB belleği seçin</h3>
+        <p>Önyükleme menüsünde ok tuşlarıyla USB belleği seçin ve <kbd>Enter</kbd> tuşuna basın. Genellikle <b>"UEFI: <i>belleğinizin markası</i>"</b> olarak görünür (örneğin "UEFI: SanDisk").</p>
+        <p class="muted">Bunun yerine "Verification failed" yazan mavi bir ekran mı çıktı? Bu, bir kereye mahsus Güvenli Önyükleme adımıdır ve aşağıda <a href="#secure-boot">Güvenli Önyükleme</a> bölümünde anlatılır. Yaklaşık bir dakika sürer.</p>
+        <figure class="shot"><img src="/img/install/04-choose-usb.webp" alt="Fotoğraf: önyükleme menüsünde seçili USB bellek" width="1280" height="800" loading="lazy"></figure>
+      </li>
+
+      <li>
+        <h3 id="step-5">DelayOS başlar</h3>
+        <p>Kısa bir menü görünür. DelayOS 5 saniye sonra kendiliğinden <b>İngilizce</b> başlar; Korece için ikinci seçeneği, <b>DelayOS (한국어)</b> öğesini seçin. Ekran siyah kalırsa veya bozuk görünürse yeniden başlatıp <b>DelayOS safe mode (basic graphics)</b> (güvenli mod, temel grafik) seçeneğini seçin.</p>
+        <p>DelayOS artık USB bellekten çalışıyor. Bilgisayarınızda henüz hiçbir şey değişmedi. Bir karşılama penceresi açılırsa <b>Install DelayOS</b> (DelayOS'u kur) düğmesine tıklayın (ya da etrafa göz atmak için <b>Try it first</b>, yani önce dene). <b>Install DelayOS</b> simgesi masaüstünde de bulunur, yani daha sonra da kurabilirsiniz.</p>
+        <figure class="shot"><img src="/img/install/05-live-welcome.webp" alt="Ekran görüntüsü: USB bellekten çalışan DelayOS masaüstü ve Install DelayOS simgesi" width="1280" height="800" loading="lazy"></figure>
+      </li>
+
+      <li>
+        <h3 id="step-6">Birkaç soruyu yanıtlayın ve bekleyin</h3>
+        <p>Yükleyici yalnızca birkaç şey sorar:</p>
+        <ul>
+          <li><b>Welcome</b> (Hoş geldiniz): dil.</li>
+          <li><b>Choose your edition</b> (sürümünüzü seçin; tek indirme, iki sürüm):
+            <ul>
+              <li><b>Full</b> (varsayılan, emin değilseniz bunu seçin): her şey. Windows uygulamaları ve oyunları, Steam, Android uygulamaları, diğer Linux sistemlerinin uygulamaları (.deb/.rpm), NVIDIA'lı bilgisayarlarda NVIDIA sürücüsü, Firefox ve Mağaza. Diskte yaklaşık X GB<!-- size: measure -->.</li>
+              <li><b>Lite</b>: eski veya küçük bilgisayarlar için. Masaüstü, DelayOS uygulamaları, Firefox, sürücüler ve Windows uygulamaları; daha hafif bir görünümle. Oyunlar için Proton, Mağaza'da tek tık uzağınızda; Mağaza sizi daha sonra Full'a da geçirebilir. Diskte yaklaşık X GB<!-- size: measure -->.</li>
+            </ul>
+          </li>
+          <li><b>Nereye kurulacak:</b>
+            <ul>
+              <li><b>Install alongside</b> (Windows'un yanına): Windows'u ve dosyalarınızı korur. DelayOS'a yer açmak için kaydırıcıyı sürükleyin (en az 20 GB; oyun kurmak istiyorsanız daha fazla).</li>
+              <li><b>Erase disk</b> (diski sil): o diskteki Windows dahil <b>her şeyi</b> siler. Yalnızca boş bir diskte ya da gerçekten yalnızca DelayOS istiyorsanız kullanın.</li>
+            </ul>
+          </li>
+          <li><b>Hesabınız:</b> adınız, bir kullanıcı adı ve bir parola.</li>
+          <li><b>Saat dilimi ve klavye düzeni.</b></li>
+        </ul>
+        <p>Özeti kontrol edin ve <b>Install</b> (Kur) düğmesine tıklayın. Testlerimizde yaklaşık 7 dakika sürdü; yavaş bir USB bellekte daha uzun sürer. Bittiğini söylediğinde yeniden başlatın ve ekran karardığında <b>USB belleği çıkarın</b>.</p>
+        <figure class="shot"><img src="/img/install/06-installer-welcome.webp" alt="Ekran görüntüsü: DelayOS yükleyicisinin karşılama ekranı" width="1280" height="800" loading="lazy"><figcaption>Hoş geldiniz</figcaption></figure>
+        <figure class="shot"><img src="/img/install/07-installer-disk.webp" alt="Ekran görüntüsü: Install alongside ve Erase disk seçenekleriyle kurulum yerini seçme" width="1280" height="800" loading="lazy"><figcaption>Nereye kurulacak</figcaption></figure>
+        <figure class="shot"><img src="/img/install/08-installer-user.webp" alt="Ekran görüntüsü: adınızı ve parolanızı girme" width="1280" height="800" loading="lazy"><figcaption>Hesabınız</figcaption></figure>
+        <figure class="shot"><img src="/img/install/09-installer-progress.webp" alt="Ekran görüntüsü: yükleyici dosyaları kopyalıyor, ilerleme çubuğuyla" width="1280" height="800" loading="lazy"><figcaption>Kuruluyor</figcaption></figure>
+        <figure class="shot"><img src="/img/install/10-first-boot.webp" alt="Ekran görüntüsü: ilk yeniden başlatmadan sonra DelayOS" width="1280" height="800" loading="lazy"><figcaption>Kurulu DelayOS'un ilk açılışı</figcaption></figure>
+      </li>
+
+    </ol>
+
+    <h2 id="secure-boot">Güvenli Önyükleme (Secure Boot)</h2>
+    <p>Güvenli Önyükleme, yalnızca güvenilir yazılımların başlamasına izin veren bir bilgisayar ayarıdır. <b>DelayOS için onu kapatmanız gerekmez.</b> Bunun yerine, USB belleği bir bilgisayarda ilk kez başlattığınızda o bilgisayara DelayOS'a güvenmesini bir kez söylersiniz. Beyaz yazılı mavi bir ekran görünür; klavyeyi kullanın:</p>
+    <ol>
+      <li>"Verification failed": <kbd>Enter</kbd> tuşuna basın.</li>
+      <li>"Shim UEFI key management": 10 saniye içinde herhangi bir tuşa basın.</li>
+      <li><b>Enroll key from disk</b> (diskten anahtar kaydet) seçeneğini seçin.</li>
+      <li>USB belleği (<code>ARCHISO_EFI</code>), ardından <code>delayos-general-ca.cer</code> dosyasını seçin.</li>
+      <li><b>Continue</b> › <b>Yes</b> › <b>Reboot</b>.</li>
+    </ol>
+    <p>Bilgisayar yeniden başlar ve DelayOS açılır. Bu, her bilgisayar için bir kez yapılır; kurulu DelayOS da Güvenli Önyükleme açıkken başlar. Resimli tam rehber: <a href="https://github.com/delayoslinux/delayos/blob/main/docs/en/secure-boot.md">Güvenli Önyükleme rehberi</a>.</p>
+    <div class="note">
+      <p><b>Bilgisayar mavi ekran yerine kendi hatasını mı gösteriyor ("Secure Boot Violation", "Invalid signature")?</b> Bazı dizüstü bilgisayarlar varsayılan olarak üçüncü taraf yazılımlara güvenmez. Ürün yazılımı (BIOS) ayarlarını açın ve <b>Allow Microsoft 3rd Party UEFI CA</b> seçeneğini etkinleştirin (adı markaya göre değişir). Güvenli Önyüklemenin kendisi açık kalabilir.</p>
+      <p><b>Ya da Güvenli Önyüklemeyi kapatın</b> (ürün yazılımı ayarlarından): bu durumda USB bellek mavi ekran olmadan başlar. Bu şekilde kurulan DelayOS, DelayOS içinde tek bir komut çalıştırana kadar (<code>sudo delay-winsetup sb-setup</code>) Güvenli Önyükleme ile başlamaz; bundan sonra Güvenli Önyüklemeyi yeniden açabilirsiniz. Windows BitLocker kullanıyorsa, Güvenli Önyükleme ayarını değiştirmeden önce kurtarma anahtarınızı hazır bulundurun.</p>
+    </div>
+
+    <h2 id="vm">Önce VirtualBox'ta deneyin</h2>
+    <p>Sanal makine, diskinize veya Windows'a dokunmadan DelayOS'u Windows üzerinde bir pencerede çalıştırır. Etrafa göz atmak için iyidir; oyunlar orada yavaş çalışır. Ücretsiz <b>VirtualBox</b> iyi iş görür. Önerilen ayarlardan değiştirmeniz gereken tek şey <b>bellek ve disk boyutu</b>: VirtualBox'ın önerdiği 1 GB ve 8 GB ile DelayOS yalnızca basit bir masaüstü başlatır ve kurulamaz.</p>
+    <ol class="steps">
+      <li><h3>VirtualBox'ı kurun</h3><p><a href="https://www.virtualbox.org/wiki/Downloads">virtualbox.org</a> adresinden (“Windows hosts”) indirin ve varsayılan seçeneklerle kurun.</p></li>
+      <li><h3><b>New</b> düğmesine tıklayın</h3><p><b>Name</b>: DelayOS. <b>ISO Image</b>: indirdiğiniz DelayOS ISO'sunu seçin. <b>Type</b>: Linux, <b>Version</b>: Arch Linux (64-bit). <b>Skip Unattended Installation</b> seçeneğini görürseniz işaretleyin.</p></li>
+      <li><h3>Donanım: iki sayıyı değiştirin</h3><p><b>Base Memory</b>: <b>4096 MB</b> (en az 2048 MB). <b>Processors</b>: <b>2</b> veya daha fazla. “Enable EFI” seçeneğini olduğu gibi bırakın.</p></li>
+      <li><h3>Sabit disk: 40 GB</h3><p><b>Disk Size</b> değerini <b>40 GB</b> yapın. Önerilen 8 GB çok küçük: DelayOS en az 20 GB ister.</p></li>
+      <li><h3><b>Finish</b>, ardından <b>Start</b> düğmesine tıklayın</h3><p>DelayOS pencerede başlar. <b>Install DelayOS</b> simgesine tıklayın ve bilgisayardakiyle aynı adımları izleyin (<a href="#step-6">6. adım</a>). Kurulum bitince sanal makine kurulu DelayOS ile yeniden başlar; yine DVD'den başlarsa pencereyi kapatın, <b>Settings › Storage</b> bölümünü açın ve ISO'yu optik sürücüden kaldırın.</p></li>
+    </ol>
+    <div class="note">
+      <p><b>Sade bir üst çubuk ve bellekle ilgili bir mesajla mı başladı?</b> Sanal makinenin belleği çok az. Kapatın (Power › Shut down), VirtualBox'ta <b>Settings › System</b> bölümünü açın, <b>Base Memory</b> değerini 4096 MB yapın ve yeniden başlatın.</p>
+      <p><b>VMware Workstation</b> (kişisel kullanım için o da ücretsiz) da çalışır: Linux › Other Linux 6.x kernel 64-bit, 4 GB bellek, 2 işlemci, 40 GB disk.</p>
+    </div>
+
+    <h2 id="faq">Sorular</h2>
+    <div class="faq">
+      <details>
+        <summary>Windows silinir mi?</summary>
+        <p>Yalnızca <b>Erase disk</b> seçerseniz. <b>Install alongside</b>, Windows'u ve dosyalarınızı korur ve yalnızca boş alanı kullanır. Yine de her seferinde önce yedek alın: bölümleri değiştirmek her zaman bir miktar risk taşır.</p>
+      </details>
+      <details>
+        <summary>Windows'u koruyabilir miyim?</summary>
+        <p>Evet. <b>Install alongside</b> ile ikisi de bilgisayarda kalır (çift önyükleme). Bilgisayar açılırken kısa bir menüden DelayOS'u veya Windows'u seçersiniz.</p>
+      </details>
+      <details>
+        <summary>Yalnızca Windows'a nasıl geri dönerim?</summary>
+        <p>En basiti: Windows'u Microsoft'un <b>Media Creation Tool</b> aracıyla yeniden kurun (bu diski siler, o yüzden önce yedek alın). Windows'u olduğu gibi korumak için: Windows'ta <b>Disk Yönetimi</b>'ni açın, DelayOS bölümlerini silin, C: sürücüsünü boş alana genişletin ve DelayOS önyükleme girdisini kaldırın. Tam adımlar için <a href="https://github.com/delayoslinux/delayos/blob/main/docs/en/windows-setup.md#removal-deleting-delayos-and-giving-the-space-back-to-windows">kaldırma rehberine</a> bakın. Bölümleri silmek geri alınamaz, bu yüzden silmeden önce her birini kontrol edin.</p>
+      </details>
+      <details>
+        <summary>Windows oyunlarım ve uygulamalarım çalışır mı?</summary>
+        <p>Birçoğu çalışır. Bir <code>.exe</code> veya <code>.msi</code> dosyasına çift tıklamak onu yerleşik Delay Engine (Wine/Proton) ile çalıştırır; Steam de Windows oyunlarını Proton ile çalıştırır. <b>Çekirdek düzeyinde hile önleme</b> kullanan oyunlar (örneğin Valorant) genellikle çalışmaz ve bazı çevrimiçi oyunlar Linux'u engeller. Easy Anti-Cheat oyunları için bir mod hazırlandı ancak <b>henüz gerçek bilgisayarlarda doğrulanmadı</b>. Adobe uygulamaları çalışmaz. Geçiş yapmadan önce oyununuzu <a href="https://www.protondb.com">ProtonDB</a> veya <a href="https://areweanticheatyet.com">Are We Anti-Cheat Yet</a> üzerinde kontrol edin.</p>
+      </details>
+      <details>
+        <summary>Hangi donanım gerekiyor?</summary>
+        <p>64 bit Intel veya AMD bir bilgisayar (x86-64), önerilen <b>4 GB veya daha fazla RAM</b> (daha hafif bir masaüstüyle 1 GB'tan itibaren çalışır) ve <b>en az 20 GB</b> disk alanı (oyun kurmak istiyorsanız 40 GB veya daha fazla). Son 10 yıl kadar içinde üretilmiş bir bilgisayar genellikle yeterlidir. Apple çipli Mac'ler (M1 ve sonrası) desteklenmez.</p>
+      </details>
+      <details>
+        <summary>Bilgisayar USB bellek yerine Windows'u başlatıyor.</summary>
+        <p>Önyükleme menüsü tuşunu tekrar kullanın (<a href="#step-3">3. adım</a>) ya da <b>Ayarlar › Sistem › Kurtarma › Gelişmiş başlangıç</b> yolunu izleyin. Başka bir USB bağlantı noktası deneyin (hub değil, doğrudan bilgisayardaki bir bağlantı noktası) ya da belleği Rufus ile yeniden hazırlayın.</p>
+      </details>
+    </div>
+
+    <p class="muted small">Hâlâ takıldınız mı? Bilgisayar modelinizi ve ekranın bir fotoğrafını ekleyerek <a href="https://github.com/delayoslinux/delayos/issues">GitHub Issues</a> üzerinden sorun.</p>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <img src="/img/logo.svg" alt="" width="28" height="28">
+    <p>DelayOS; Arch Linux, KDE Plasma, Wine/Proton, DXVK ve diğer pek çok açık kaynak proje üzerine kuruludur. Bunların hiçbiri DelayOS ile bağlantılı değildir. Rufus, Ventoy, VMware ve VirtualBox başkaları tarafından geliştirilmiştir. Tüm ticari markalar sahiplerine aittir.</p>
+    <a href="../">DelayOS</a>
+  </div>
+  <div class="wrap"><nav class="foot-langs" aria-label="Dil"><a href="/install/" lang="en" hreflang="en" data-setlang="en">English</a><a href="/ko/install/" lang="ko" hreflang="ko" data-setlang="ko">한국어</a><a href="/ja/install/" lang="ja" hreflang="ja" data-setlang="ja">日本語</a><a href="/zh-cn/install/" lang="zh-CN" hreflang="zh-CN" data-setlang="zh-CN">简体中文</a><a href="/zh-tw/install/" lang="zh-TW" hreflang="zh-TW" data-setlang="zh-TW">繁體中文</a><a href="/de/install/" lang="de" hreflang="de" data-setlang="de">Deutsch</a><a href="/fr/install/" lang="fr" hreflang="fr" data-setlang="fr">Français</a><a href="/es/install/" lang="es" hreflang="es" data-setlang="es">Español</a><a href="/pt-br/install/" lang="pt-BR" hreflang="pt-BR" data-setlang="pt-BR">Português (Brasil)</a><a href="/it/install/" lang="it" hreflang="it" data-setlang="it">Italiano</a><a href="/nl/install/" lang="nl" hreflang="nl" data-setlang="nl">Nederlands</a><a href="/pl/install/" lang="pl" hreflang="pl" data-setlang="pl">Polski</a><a href="/ru/install/" lang="ru" hreflang="ru" data-setlang="ru">Русский</a><a href="/uk/install/" lang="uk" hreflang="uk" data-setlang="uk">Українська</a><a href="/tr/install/" lang="tr" hreflang="tr" data-setlang="tr" aria-current="true">Türkçe</a><a href="/ar/install/" lang="ar" hreflang="ar" data-setlang="ar">العربية</a><a href="/hi/install/" lang="hi" hreflang="hi" data-setlang="hi">हिन्दी</a><a href="/th/install/" lang="th" hreflang="th" data-setlang="th">ไทย</a><a href="/vi/install/" lang="vi" hreflang="vi" data-setlang="vi">Tiếng Việt</a><a href="/id/install/" lang="id" hreflang="id" data-setlang="id">Bahasa Indonesia</a></nav></div>
+</footer>
+
+<script src="/site.js?v=20261206d" defer></script>
+</body>
+</html>

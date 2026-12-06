@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jak zainstalować DelayOS (dla użytkowników Windows)</title>
+<meta name="description" content="Instrukcja krok po kroku dla użytkowników Windows: pobierz DelayOS, przygotuj pendrive w Rufusie, uruchom z niego komputer i zainstaluj DelayOS obok Windows albo samodzielnie.">
+<meta property="og:locale" content="pl_PL">
+<meta property="og:title" content="Jak zainstalować DelayOS">
+<meta property="og:description" content="Pobierz, przygotuj pendrive w Rufusie, uruchom z niego komputer, zainstaluj. Instrukcja dla użytkowników Windows.">
+<meta property="og:image" content="https://delayos.org/img/shots/global-installer.jpg">
+<meta name="theme-color" content="#0B0F1F">
+<link rel="icon" type="image/svg+xml" href="/img/logo.svg">
+<link rel="icon" type="image/png" href="/img/favicon.png">
+<link rel="canonical" href="https://delayos.org/pl/install/">
+<meta property="og:url" content="https://delayos.org/pl/install/">
+<link rel="alternate" hreflang="en" href="https://delayos.org/install/">
+<link rel="alternate" hreflang="ko" href="https://delayos.org/ko/install/">
+<link rel="alternate" hreflang="ja" href="https://delayos.org/ja/install/">
+<link rel="alternate" hreflang="zh-CN" href="https://delayos.org/zh-cn/install/">
+<link rel="alternate" hreflang="zh-TW" href="https://delayos.org/zh-tw/install/">
+<link rel="alternate" hreflang="de" href="https://delayos.org/de/install/">
+<link rel="alternate" hreflang="fr" href="https://delayos.org/fr/install/">
+<link rel="alternate" hreflang="es" href="https://delayos.org/es/install/">
+<link rel="alternate" hreflang="pt-BR" href="https://delayos.org/pt-br/install/">
+<link rel="alternate" hreflang="it" href="https://delayos.org/it/install/">
+<link rel="alternate" hreflang="nl" href="https://delayos.org/nl/install/">
+<link rel="alternate" hreflang="pl" href="https://delayos.org/pl/install/">
+<link rel="alternate" hreflang="ru" href="https://delayos.org/ru/install/">
+<link rel="alternate" hreflang="uk" href="https://delayos.org/uk/install/">
+<link rel="alternate" hreflang="tr" href="https://delayos.org/tr/install/">
+<link rel="alternate" hreflang="ar" href="https://delayos.org/ar/install/">
+<link rel="alternate" hreflang="hi" href="https://delayos.org/hi/install/">
+<link rel="alternate" hreflang="th" href="https://delayos.org/th/install/">
+<link rel="alternate" hreflang="vi" href="https://delayos.org/vi/install/">
+<link rel="alternate" hreflang="id" href="https://delayos.org/id/install/">
+<link rel="alternate" hreflang="x-default" href="https://delayos.org/install/">
+<script>if(/\/index\.html$/.test(location.pathname))history.replaceState(null,"",location.pathname.replace(/index\.html$/,"")+location.search+location.hash)</script>
+<link rel="stylesheet" href="/style.css?v=20261206d">
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap nav-in">
+    <a class="brand" href="/pl/" aria-label="DelayOS — strona główna"><img src="/img/lockup.svg" alt="DelayOS" width="94" height="28"></a>
+    <nav class="links" aria-label="Menu główne">
+      <a href="/pl/#gaming">Gry</a>
+      <a href="/pl/#desktop">Pulpit</a>
+      <a class="gh" href="https://github.com/delayoslinux/delayos"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+      <details class="langs"><summary aria-label="Język"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></svg><span>Polski</span></summary><ul><li><a href="/install/" lang="en" hreflang="en" data-setlang="en">English</a></li><li><a href="/ko/install/" lang="ko" hreflang="ko" data-setlang="ko">한국어</a></li><li><a href="/ja/install/" lang="ja" hreflang="ja" data-setlang="ja">日本語</a></li><li><a href="/zh-cn/install/" lang="zh-CN" hreflang="zh-CN" data-setlang="zh-CN">简体中文</a></li><li><a href="/zh-tw/install/" lang="zh-TW" hreflang="zh-TW" data-setlang="zh-TW">繁體中文</a></li><li><a href="/de/install/" lang="de" hreflang="de" data-setlang="de">Deutsch</a></li><li><a href="/fr/install/" lang="fr" hreflang="fr" data-setlang="fr">Français</a></li><li><a href="/es/install/" lang="es" hreflang="es" data-setlang="es">Español</a></li><li><a href="/pt-br/install/" lang="pt-BR" hreflang="pt-BR" data-setlang="pt-BR">Português (Brasil)</a></li><li><a href="/it/install/" lang="it" hreflang="it" data-setlang="it">Italiano</a></li><li><a href="/nl/install/" lang="nl" hreflang="nl" data-setlang="nl">Nederlands</a></li><li><a href="/pl/install/" lang="pl" hreflang="pl" data-setlang="pl" aria-current="true">Polski</a></li><li><a href="/ru/install/" lang="ru" hreflang="ru" data-setlang="ru">Русский</a></li><li><a href="/uk/install/" lang="uk" hreflang="uk" data-setlang="uk">Українська</a></li><li><a href="/tr/install/" lang="tr" hreflang="tr" data-setlang="tr">Türkçe</a></li><li><a href="/ar/install/" lang="ar" hreflang="ar" data-setlang="ar">العربية</a></li><li><a href="/hi/install/" lang="hi" hreflang="hi" data-setlang="hi">हिन्दी</a></li><li><a href="/th/install/" lang="th" hreflang="th" data-setlang="th">ไทย</a></li><li><a href="/vi/install/" lang="vi" hreflang="vi" data-setlang="vi">Tiếng Việt</a></li><li><a href="/id/install/" lang="id" hreflang="id" data-setlang="id">Bahasa Indonesia</a></li></ul></details>
+      <a class="btn primary" href="/pl/#download">Pobierz</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+<section class="guide-head">
+  <div class="wrap narrow">
+    <p class="tag">Instrukcja dla użytkowników Windows</p>
+    <h1>Jak zainstalować DelayOS</h1>
+    <p class="lead">Potrzebujesz pendrive’a (8 GB lub większego) i około 30 minut. Najpierw możesz wypróbować DelayOS prosto z pendrive’a, nie zmieniając niczego na komputerze, a Windows możesz zachować.</p>
+    <ul class="toc">
+      <li><a href="#step-1">1. Pobieranie</a></li>
+      <li><a href="#step-2">2. Pendrive</a></li>
+      <li><a href="#step-3">3. Menu rozruchu</a></li>
+      <li><a href="#step-4">4. Wybór pendrive’a</a></li>
+      <li><a href="#step-5">5. Uruchomienie DelayOS</a></li>
+      <li><a href="#step-6">6. Instalacja</a></li>
+      <li><a href="#secure-boot">Secure Boot</a></li>
+      <li><a href="#vm">Wypróbuj w VirtualBox</a></li>
+      <li><a href="#faq">Pytania i odpowiedzi</a></li>
+    </ul>
+  </div>
+</section>
+
+<section class="guide">
+  <div class="wrap narrow">
+
+    <div class="note warn">
+      <p><b>Zanim zaczniesz: zrób kopię zapasową plików.</b> Instalacja systemu operacyjnego zmienia zawartość dysku. Najpierw skopiuj wszystko, co ważne (zdjęcia, dokumenty, zapisy gier), na inny dysk lub do chmury.</p>
+    </div>
+
+    <ol class="steps">
+
+      <li>
+        <h3 id="step-1">Pobierz DelayOS</h3>
+        <p>Przejdź do <a href="/pl/#download">sekcji pobierania</a> i kliknij <b>Pobierz Global</b> (lub <b>Pobierz wersję koreańską</b>, jeśli chcesz koreański pulpit). Dostaniesz jeden duży plik o nazwie w rodzaju <code>delayos-2026.12.05-global-x86_64.iso</code> (około 4.3 GB<!-- size: measure -->). <b>ISO</b> to po prostu obraz dysku: wszystko, czego potrzebuje DelayOS, spakowane w jeden plik.</p>
+        <p class="muted">Opcjonalnie: sprawdź, czy pobrany plik nie jest uszkodzony. Otwórz PowerShell w folderze Pobrane (w Eksploratorze plików: <b>Plik › Otwórz program Windows PowerShell</b> albo kliknij prawym przyciskiem puste miejsce w folderze › <b>Otwórz w terminalu</b>) i wpisz:</p>
+        <pre class="code"><code>Get-FileHash .\DelayOS-*.iso</code></pre>
+        <p class="muted">Długi ciąg znaków, który się pojawi, powinien zgadzać się z SHA-256 podanym w sekcji pobierania.</p>
+        <figure class="shot"><img src="/img/install/01-download.webp" alt="Zrzut ekranu: przycisk pobierania ISO na stronie DelayOS" width="1280" height="800" loading="lazy"></figure>
+      </li>
+
+      <li>
+        <h3 id="step-2">Nagraj obraz na pendrive za pomocą Rufusa</h3>
+        <p>Użyj pendrive’a <b>o pojemności 8 GB lub większej</b>. <b>Wszystko, co jest na pendrivie, zostanie usunięte.</b></p>
+        <ol>
+          <li>Pobierz Rufusa ze strony <a href="https://rufus.ie">rufus.ie</a> i uruchom go (instalacja nie jest potrzebna).</li>
+          <li><b>Device</b> (urządzenie): wybierz swój pendrive. Upewnij się, że to właściwy.</li>
+          <li><b>Boot selection</b> (wybór rozruchu): kliknij <b>SELECT</b> (wybierz) i wskaż obraz ISO DelayOS.</li>
+          <li><b>Partition scheme</b> (schemat partycjonowania): <b>GPT</b>. <b>Target system</b> (system docelowy): <b>UEFI (non CSM)</b>.</li>
+          <li>Kliknij <b>START</b>. Gdy Rufus zapyta, jak zapisać obraz, wybierz <b>Write in DD Image mode</b> (tryb obrazu DD) i kliknij OK.</li>
+        </ol>
+        <p class="muted">Dlaczego tryb DD: kopiuje obraz dokładnie takim, jaki jest, co najlepiej sprawdza się przy tego rodzaju ISO. <b>Write in ISO Image mode</b> (tryb obrazu ISO) też zadziała; wtedy zostaw <b>File system</b> (system plików) na <b>FAT32</b> (nie zmieniaj na NTFS).</p>
+        <p class="muted">Alternatywa: <a href="https://www.ventoy.net">Ventoy</a>. Raz przygotuj pendrive z Ventoy, a potem po prostu kopiuj na niego plik ISO. Jeśli komputer ma włączony Secure Boot, prostszym wyborem jest Rufus (zobacz <a href="#secure-boot">Secure Boot</a>).</p>
+        <figure class="shot"><img src="/img/install/02-rufus.webp" alt="Zrzut ekranu: Rufus z wybranym obrazem ISO DelayOS, GPT i UEFI (non CSM)" width="1280" height="800" loading="lazy"></figure>
+      </li>
+
+      <li>
+        <h3 id="step-3">Uruchom ponownie komputer i otwórz menu rozruchu</h3>
+        <p>Zostaw pendrive w porcie i uruchom komputer ponownie. Gdy tylko ekran zgaśnie, kilka razy naciśnij klawisz menu rozruchu dla swojego komputera. Poniżej są <b>najczęstsze</b> klawisze; w twoim modelu może być inny (na pierwszym ekranie szukaj komunikatu w rodzaju „Press F12 for boot menu”).</p>
+        <table class="tbl">
+          <thead><tr><th>Producent komputera</th><th>Klawisz menu rozruchu</th></tr></thead>
+          <tbody>
+            <tr><td>Acer</td><td><kbd>F12</kbd></td></tr>
+            <tr><td>ASUS</td><td><kbd>F8</kbd> lub <kbd>Esc</kbd></td></tr>
+            <tr><td>Dell</td><td><kbd>F12</kbd></td></tr>
+            <tr><td>HP</td><td><kbd>F9</kbd> lub <kbd>Esc</kbd></td></tr>
+            <tr><td>Lenovo</td><td><kbd>F12</kbd> (lub mały przycisk Novo)</td></tr>
+            <tr><td>MSI</td><td><kbd>F11</kbd></td></tr>
+            <tr><td>Gigabyte</td><td><kbd>F12</kbd></td></tr>
+            <tr><td>ASRock</td><td><kbd>F11</kbd></td></tr>
+            <tr><td>Samsung</td><td><kbd>F2</kbd> lub <kbd>Esc</kbd></td></tr>
+            <tr><td>LG</td><td><kbd>F10</kbd></td></tr>
+            <tr><td>Microsoft Surface</td><td>Przytrzymaj <b>przycisk ściszania</b> i naciśnij przycisk zasilania</td></tr>
+          </tbody>
+        </table>
+        <p class="muted">Klawisze nie działają? Z poziomu Windows: <b>Ustawienia › System › Odzyskiwanie › Uruchamianie zaawansowane › Uruchom ponownie teraz</b>, potem <b>Użyj urządzenia</b> i wybierz pendrive.</p>
+        <figure class="shot"><img src="/img/install/03-bootmenu.webp" alt="Zdjęcie: menu rozruchu komputera z pendrive’em na liście" width="1280" height="800" loading="lazy"></figure>
+      </li>
+
+      <li>
+        <h3 id="step-4">Wybierz pendrive</h3>
+        <p>W menu rozruchu wybierz pendrive strzałkami i naciśnij <kbd>Enter</kbd>. Często jest widoczny jako <b>„UEFI: <i>marka pendrive’a</i>”</b> (na przykład „UEFI: SanDisk”).</p>
+        <p class="muted">Zamiast tego pojawił się niebieski ekran z komunikatem „Verification failed”? To jednorazowy krok związany z Secure Boot, opisany poniżej w sekcji <a href="#secure-boot">Secure Boot</a>. Zajmuje około minuty.</p>
+        <figure class="shot"><img src="/img/install/04-choose-usb.webp" alt="Zdjęcie: pendrive wybrany w menu rozruchu" width="1280" height="800" loading="lazy"></figure>
+      </li>
+
+      <li>
+        <h3 id="step-5">DelayOS się uruchamia</h3>
+        <p>Pojawi się krótkie menu. Po 5 sekundach DelayOS sam uruchomi się <b>po angielsku</b>; dla koreańskiego wybierz drugą pozycję, <b>DelayOS (한국어)</b>. Jeśli ekran pozostaje czarny lub obraz jest zniekształcony, uruchom komputer ponownie i wybierz <b>DelayOS safe mode (basic graphics)</b> (tryb awaryjny z podstawową grafiką).</p>
+        <p>DelayOS działa teraz z pendrive’a. Na twoim komputerze nic się jeszcze nie zmieniło. Jeśli otworzy się okno powitalne, kliknij <b>Install DelayOS</b> (zainstaluj DelayOS) albo <b>Try it first</b> (najpierw wypróbuj), żeby się rozejrzeć. Ikona <b>Install DelayOS</b> jest też na pulpicie, więc możesz zainstalować system później.</p>
+        <figure class="shot"><img src="/img/install/05-live-welcome.webp" alt="Zrzut ekranu: pulpit DelayOS uruchomionego z pendrive’a, z ikoną Install DelayOS" width="1280" height="800" loading="lazy"></figure>
+      </li>
+
+      <li>
+        <h3 id="step-6">Odpowiedz na kilka pytań i poczekaj</h3>
+        <p>Instalator zapyta tylko o kilka rzeczy:</p>
+        <ul>
+          <li><b>Welcome</b> (powitanie): język.</li>
+          <li><b>Choose your edition</b> (wybór wersji; jedno pobieranie, dwie wersje):
+            <ul>
+              <li><b>Full</b> (pełna; domyślna, wybierz ją, jeśli nie masz pewności): wszystko. Programy i gry z Windows, Steam, aplikacje na Androida, aplikacje z innych systemów Linux (.deb/.rpm), sterownik NVIDIA na komputerach z NVIDIA, Firefox i Sklep. Około X GB na dysku<!-- size: measure -->.</li>
+              <li><b>Lite</b> (lekka): dla starszych lub słabszych komputerów. Pulpit, aplikacje DelayOS, Firefox, sterowniki i programy z Windows, z lżejszym wyglądem. Proton do gier zainstalujesz jednym kliknięciem w Sklepie, a Sklep może później przełączyć cię na wersję Full. Około X GB na dysku<!-- size: measure -->.</li>
+            </ul>
+          </li>
+          <li><b>Where to install</b> (gdzie zainstalować):
+            <ul>
+              <li><b>Install alongside</b> (zainstaluj obok Windows): zachowuje Windows i twoje pliki. Przeciągnij suwak, aby dać DelayOS miejsce (co najmniej 20 GB; więcej, jeśli chcesz instalować gry).</li>
+              <li><b>Erase disk</b> (wymaż dysk): usuwa <b>wszystko</b> z tego dysku, łącznie z Windows. Używaj tylko na pustym dysku albo jeśli naprawdę chcesz mieć wyłącznie DelayOS.</li>
+            </ul>
+          </li>
+          <li><b>Twoje konto:</b> imię i nazwisko, nazwa użytkownika i hasło.</li>
+          <li><b>Strefa czasowa i układ klawiatury.</b></li>
+        </ul>
+        <p>Sprawdź podsumowanie i kliknij <b>Install</b> (zainstaluj). W naszych testach trwało to około 7 minut; z wolnym pendrive’em dłużej. Gdy instalacja się zakończy, uruchom komputer ponownie i <b>wyjmij pendrive</b>, gdy ekran zgaśnie.</p>
+        <figure class="shot"><img src="/img/install/06-installer-welcome.webp" alt="Zrzut ekranu: ekran powitalny instalatora DelayOS" width="1280" height="800" loading="lazy"><figcaption>Powitanie</figcaption></figure>
+        <figure class="shot"><img src="/img/install/07-installer-disk.webp" alt="Zrzut ekranu: wybór miejsca instalacji z opcjami Install alongside i Erase disk" width="1280" height="800" loading="lazy"><figcaption>Gdzie zainstalować</figcaption></figure>
+        <figure class="shot"><img src="/img/install/08-installer-user.webp" alt="Zrzut ekranu: wpisywanie nazwy i hasła" width="1280" height="800" loading="lazy"><figcaption>Twoje konto</figcaption></figure>
+        <figure class="shot"><img src="/img/install/09-installer-progress.webp" alt="Zrzut ekranu: instalator kopiuje pliki, widoczny pasek postępu" width="1280" height="800" loading="lazy"><figcaption>Instalowanie</figcaption></figure>
+        <figure class="shot"><img src="/img/install/10-first-boot.webp" alt="Zrzut ekranu: DelayOS po pierwszym ponownym uruchomieniu" width="1280" height="800" loading="lazy"><figcaption>Pierwsze uruchomienie zainstalowanego DelayOS</figcaption></figure>
+      </li>
+
+    </ol>
+
+    <h2 id="secure-boot">Secure Boot</h2>
+    <p>Secure Boot (bezpieczny rozruch) to ustawienie komputera, które pozwala uruchamiać tylko zaufane oprogramowanie. <b>Nie musisz go wyłączać, żeby korzystać z DelayOS.</b> Zamiast tego przy pierwszym uruchomieniu pendrive’a na danym komputerze jednorazowo każesz mu ufać DelayOS. Pojawi się niebieski ekran z białym tekstem; obsługujesz go klawiaturą:</p>
+    <ol>
+      <li>„Verification failed”: naciśnij <kbd>Enter</kbd>.</li>
+      <li>„Shim UEFI key management”: w ciągu 10 sekund naciśnij dowolny klawisz.</li>
+      <li>Wybierz <b>Enroll key from disk</b> (zarejestruj klucz z dysku).</li>
+      <li>Wybierz pendrive (<code>ARCHISO_EFI</code>), a potem plik <code>delayos-general-ca.cer</code>.</li>
+      <li><b>Continue</b> › <b>Yes</b> › <b>Reboot</b>.</li>
+    </ol>
+    <p>Komputer uruchomi się ponownie i wystartuje DelayOS. Robisz to raz na każdym komputerze; zainstalowany DelayOS też uruchamia się z włączonym Secure Boot. Pełna instrukcja z obrazkami: <a href="https://github.com/delayoslinux/delayos/blob/main/docs/en/secure-boot.md">przewodnik po Secure Boot</a>.</p>
+    <div class="note">
+      <p><b>Komputer pokazuje własny błąd („Secure Boot Violation”, „Invalid signature”) zamiast niebieskiego ekranu?</b> Niektóre laptopy domyślnie nie ufają oprogramowaniu firm trzecich. Otwórz ustawienia oprogramowania układowego (BIOS) i włącz <b>Allow Microsoft 3rd Party UEFI CA</b> (nazwa zależy od producenta). Sam Secure Boot może pozostać włączony.</p>
+      <p><b>Możesz też wyłączyć Secure Boot</b> w ustawieniach oprogramowania układowego: wtedy pendrive uruchomi się bez niebieskiego ekranu. Zainstalowany w ten sposób DelayOS nie uruchomi się z Secure Boot, dopóki nie wykonasz w nim jednego polecenia (<code>sudo delay-winsetup sb-setup</code>); potem możesz z powrotem włączyć Secure Boot. Jeśli Windows używa BitLockera, przed zmianą ustawień Secure Boot przygotuj klucz odzyskiwania.</p>
+    </div>
+
+    <h2 id="vm">Najpierw wypróbuj w VirtualBox</h2>
+    <p>Maszyna wirtualna uruchamia DelayOS w oknie w Windows, bez ingerencji w dysk czy Windows. Dobre do rozejrzenia się; gry działają tam wolno. Dobrze sprawdza się darmowy <b>VirtualBox</b>. Jedyne, co trzeba zmienić w jego propozycjach, to <b>ilość pamięci i rozmiar dysku</b>: z proponowanymi przez VirtualBox 1 GB i 8 GB DelayOS uruchamia tylko prosty pulpit i nie da się go zainstalować.</p>
+    <ol class="steps">
+      <li><h3>Zainstaluj VirtualBox</h3><p>Pobierz go ze strony <a href="https://www.virtualbox.org/wiki/Downloads">virtualbox.org</a> („Windows hosts”) i zainstaluj z domyślnymi opcjami.</p></li>
+      <li><h3>Kliknij <b>New</b> (nowa)</h3><p><b>Name</b> (nazwa): DelayOS. <b>ISO Image</b> (obraz ISO): wybierz pobrany obraz ISO DelayOS. <b>Type</b> (typ): Linux, <b>Version</b> (wersja): Arch Linux (64-bit). Jeśli widzisz <b>Skip Unattended Installation</b> (pomiń instalację nienadzorowaną), zaznacz tę opcję.</p></li>
+      <li><h3>Sprzęt: zmień dwie liczby</h3><p><b>Base Memory</b> (pamięć podstawowa): <b>4096 MB</b> (co najmniej 2048 MB). <b>Processors</b> (procesory): <b>2</b> lub więcej. Opcję „Enable EFI” zostaw bez zmian.</p></li>
+      <li><h3>Dysk twardy: 40 GB</h3><p>Ustaw <b>Disk Size</b> (rozmiar dysku) na <b>40 GB</b>. Proponowane 8 GB to za mało: DelayOS potrzebuje co najmniej 20 GB.</p></li>
+      <li><h3>Kliknij <b>Finish</b> (zakończ), a potem <b>Start</b> (uruchom)</h3><p>DelayOS uruchomi się w oknie. Kliknij <b>Install DelayOS</b> i wykonaj te same kroki co na zwykłym komputerze (<a href="#step-6">krok 6</a>). Po zakończeniu maszyna wirtualna uruchomi się ponownie w zainstalowanym DelayOS; jeśli znowu startuje z płyty DVD, zamknij okno, otwórz <b>Settings › Storage</b> (ustawienia › pamięć) i usuń obraz ISO z napędu optycznego.</p></li>
+    </ol>
+    <div class="note">
+      <p><b>Uruchomił się prosty górny pasek i komunikat o pamięci?</b> Maszyna wirtualna ma za mało pamięci. Wyłącz ją (Power › Shut down), w VirtualBox otwórz <b>Settings › System</b>, ustaw <b>Base Memory</b> na 4096 MB i uruchom ją ponownie.</p>
+      <p><b>VMware Workstation</b> (również darmowy do użytku osobistego) też działa: Linux › Other Linux 6.x kernel 64-bit, 4 GB pamięci, 2 procesory, dysk 40 GB.</p>
+    </div>
+
+    <h2 id="faq">Pytania i odpowiedzi</h2>
+    <div class="faq">
+      <details>
+        <summary>Czy to usunie Windows?</summary>
+        <p>Tylko jeśli wybierzesz <b>Erase disk</b>. <b>Install alongside</b> zachowuje Windows i twoje pliki i korzysta tylko z wolnego miejsca. Mimo to zawsze najpierw zrób kopię zapasową: zmiana partycji zawsze wiąże się z pewnym ryzykiem.</p>
+      </details>
+      <details>
+        <summary>Czy mogę zachować Windows?</summary>
+        <p>Tak. Z opcją <b>Install alongside</b> oba systemy zostają na komputerze (dual boot). Przy uruchamianiu komputera krótkie menu pozwala wybrać DelayOS lub Windows.</p>
+      </details>
+      <details>
+        <summary>Jak wrócić do samego Windows?</summary>
+        <p>Najprościej: zainstaluj Windows ponownie za pomocą <b>Media Creation Tool</b> od Microsoftu (to wymaże dysk, więc najpierw zrób kopię zapasową). Aby zachować Windows w obecnym stanie: w Windows otwórz <b>Zarządzanie dyskami</b>, usuń partycje DelayOS, rozszerz dysk C: o wolne miejsce i usuń wpis rozruchowy DelayOS. Dokładne kroki znajdziesz w <a href="https://github.com/delayoslinux/delayos/blob/main/docs/en/windows-setup.md#removal-deleting-delayos-and-giving-the-space-back-to-windows">instrukcji usuwania</a>. Usunięcia partycji nie da się cofnąć, więc sprawdź każdą przed usunięciem.</p>
+      </details>
+      <details>
+        <summary>Czy moje gry i programy z Windows będą działać?</summary>
+        <p>Wiele z nich tak. Dwukrotne kliknięcie pliku <code>.exe</code> lub <code>.msi</code> uruchamia go przez wbudowany Delay Engine (Wine/Proton), a Steam uruchamia gry z Windows przez Proton. Gry z <b>anti-cheatem działającym na poziomie jądra</b> (na przykład Valorant) zwykle nie działają, a niektóre gry online blokują Linuksa. Tryb dla gier z Easy Anti-Cheat jest przygotowany, ale <b>jeszcze niesprawdzony na prawdziwych komputerach</b>. Aplikacje Adobe nie działają. Zanim się przesiądziesz, sprawdź grę w <a href="https://www.protondb.com">ProtonDB</a> lub <a href="https://areweanticheatyet.com">Are We Anti-Cheat Yet</a>.</p>
+      </details>
+      <details>
+        <summary>Jakiego sprzętu potrzebuję?</summary>
+        <p>64-bitowego komputera z procesorem Intel lub AMD (x86-64), zalecane <b>4 GB RAM lub więcej</b> (z lżejszym pulpitem działa już od 1 GB) oraz <b>co najmniej 20 GB</b> miejsca na dysku (40 GB lub więcej, jeśli chcesz instalować gry). Komputer z mniej więcej ostatnich 10 lat zwykle wystarczy. Komputery Mac z procesorami Apple (M1 i nowsze) nie są obsługiwane.</p>
+      </details>
+      <details>
+        <summary>Komputer uruchamia Windows zamiast pendrive’a.</summary>
+        <p>Ponownie użyj klawisza menu rozruchu (<a href="#step-3">krok 3</a>) albo <b>Ustawienia › System › Odzyskiwanie › Uruchamianie zaawansowane</b>. Spróbuj innego portu USB (bezpośrednio w komputerze, nie w hubie) albo przygotuj pendrive w Rufusie od nowa.</p>
+      </details>
+    </div>
+
+    <p class="muted small">Nadal masz problem? Zapytaj w <a href="https://github.com/delayoslinux/delayos/issues">GitHub Issues</a>, podając model komputera i dołączając zdjęcie ekranu.</p>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <img src="/img/logo.svg" alt="" width="28" height="28">
+    <p>DelayOS jest zbudowany na Arch Linux, KDE Plasma, Wine/Proton, DXVK i wielu innych projektach open source. Żaden z nich nie jest powiązany z DelayOS. Rufus, Ventoy, VMware i VirtualBox są tworzone przez inne firmy i osoby. Wszystkie znaki towarowe należą do ich właścicieli.</p>
+    <a href="../">DelayOS</a>
+  </div>
+  <div class="wrap"><nav class="foot-langs" aria-label="Język"><a href="/install/" lang="en" hreflang="en" data-setlang="en">English</a><a href="/ko/install/" lang="ko" hreflang="ko" data-setlang="ko">한국어</a><a href="/ja/install/" lang="ja" hreflang="ja" data-setlang="ja">日本語</a><a href="/zh-cn/install/" lang="zh-CN" hreflang="zh-CN" data-setlang="zh-CN">简体中文</a><a href="/zh-tw/install/" lang="zh-TW" hreflang="zh-TW" data-setlang="zh-TW">繁體中文</a><a href="/de/install/" lang="de" hreflang="de" data-setlang="de">Deutsch</a><a href="/fr/install/" lang="fr" hreflang="fr" data-setlang="fr">Français</a><a href="/es/install/" lang="es" hreflang="es" data-setlang="es">Español</a><a href="/pt-br/install/" lang="pt-BR" hreflang="pt-BR" data-setlang="pt-BR">Português (Brasil)</a><a href="/it/install/" lang="it" hreflang="it" data-setlang="it">Italiano</a><a href="/nl/install/" lang="nl" hreflang="nl" data-setlang="nl">Nederlands</a><a href="/pl/install/" lang="pl" hreflang="pl" data-setlang="pl" aria-current="true">Polski</a><a href="/ru/install/" lang="ru" hreflang="ru" data-setlang="ru">Русский</a><a href="/uk/install/" lang="uk" hreflang="uk" data-setlang="uk">Українська</a><a href="/tr/install/" lang="tr" hreflang="tr" data-setlang="tr">Türkçe</a><a href="/ar/install/" lang="ar" hreflang="ar" data-setlang="ar">العربية</a><a href="/hi/install/" lang="hi" hreflang="hi" data-setlang="hi">हिन्दी</a><a href="/th/install/" lang="th" hreflang="th" data-setlang="th">ไทย</a><a href="/vi/install/" lang="vi" hreflang="vi" data-setlang="vi">Tiếng Việt</a><a href="/id/install/" lang="id" hreflang="id" data-setlang="id">Bahasa Indonesia</a></nav></div>
+</footer>
+
+<script src="/site.js?v=20261206d" defer></script>
+</body>
+</html>
