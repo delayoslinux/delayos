@@ -184,6 +184,7 @@ CacheDir = $dir/
 CacheDir = /var/cache/pacman/pkg/
 $( [[ -s /etc/pacman.d/delayos-noextract.conf ]] && echo 'Include = /etc/pacman.d/delayos-noextract.conf' )
 $( [[ -s /etc/pacman.d/delayos-noextract-lang.conf ]] && echo 'Include = /etc/pacman.d/delayos-noextract-lang.conf' )
+$( [[ -s /etc/pacman.d/delayos-noextract-dev.conf ]] && echo 'Include = /etc/pacman.d/delayos-noextract-dev.conf' )
 [$REPO_NAME]
 Server = file://$dir
 EOF
@@ -222,6 +223,7 @@ CacheDir = $dir/
 CacheDir = /var/cache/pacman/pkg/
 $( [[ -s /etc/pacman.d/delayos-noextract.conf ]] && echo 'Include = /etc/pacman.d/delayos-noextract.conf' )
 $( [[ -s /etc/pacman.d/delayos-noextract-lang.conf ]] && echo 'Include = /etc/pacman.d/delayos-noextract-lang.conf' )
+$( [[ -s /etc/pacman.d/delayos-noextract-dev.conf ]] && echo 'Include = /etc/pacman.d/delayos-noextract-dev.conf' )
 [$REPO_NAME]
 Server = file://$dir
 EOF

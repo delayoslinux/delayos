@@ -65,3 +65,11 @@ updates, so its builds keep working. Any other installation leaves the files out
 
 Comment out the line in `delayos-noextract.conf`, or add a `!path` rule at the end of the file, then reinstall
 the package. For example, all manual pages: `sudo pacman -S man-db man-pages $(pacman -Qqn)`.
+
+## Package cache
+
+pacman keeps every downloaded package version under `/var/cache/pacman/pkg`; after a year of updates that is
+easily more than 10 GB. Since round 18 a pacman hook (`90-delay-paccache.hook`) runs after every transaction
+what Settings' "clean cache" does: `paccache -rk1` (one file per package, the installed version, for a
+reinstall without the network) and `paccache -ruk0` (nothing of removed packages). To roll back the whole
+system, use the btrfs snapshots.

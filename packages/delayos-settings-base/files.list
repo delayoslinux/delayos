@@ -8,6 +8,7 @@ etc/pacman.d/delayos-noextract.conf
 etc/pacman.d/hooks/zz-delay-locale-gen.hook
 etc/pacman.d/hooks/96-delay-eac-cachyos.hook
 etc/pacman.d/hooks/80-delay-devfiles.hook
+etc/pacman.d/hooks/90-delay-paccache.hook
 etc/scx_loader.toml
 etc/security/limits.d/
 etc/sudoers.d/20-delay-gamemode

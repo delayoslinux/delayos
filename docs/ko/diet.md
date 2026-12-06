@@ -56,3 +56,12 @@ sudo delay-devfiles off  # 앞으로 설치·업데이트되는 패키지에서 
 ## 되돌리기
 
 `delayos-noextract.conf`에서 해당 줄을 주석으로 막거나 파일 끝에 `!경로` 규칙을 추가한 다음, 그 패키지를 다시 설치합니다. 예를 들어 man 페이지 전체는 `sudo pacman -S man-db man-pages $(pacman -Qqn)`입니다.
+
+## 패키지 캐시
+
+pacman은 내려받은 모든 패키지 버전을 `/var/cache/pacman/pkg`에 쌓아 둡니다. 1년쯤 업데이트하면 10 GB가 넘기도 합니다. 18라운드부터는 설치·업데이트·제거가 끝날 때마다 pacman 훅(`90-delay-paccache.hook`)이 설정의 "캐시 정리"와 같은 일을 합니다.
+
+- `paccache -rk1`: 패키지마다 지금 설치된 버전 파일 하나만 남깁니다. 인터넷 없이 다시 설치할 때 씁니다.
+- `paccache -ruk0`: 제거한 패키지의 파일은 남기지 않습니다.
+
+시스템 전체를 예전 상태로 되돌릴 때는 btrfs 스냅샷을 쓰세요.
