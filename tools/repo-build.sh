@@ -129,6 +129,14 @@ ensure_chroot() { # $1 = level
     install -m644 "$pc" "$c/root/etc/pacman.conf"
     install -m644 "$mk" "$c/root/etc/makepkg.conf"
   fi
+  # a published pool is signed (repo-publish.sh): pacman in the chroot checks those signatures, so the
+  # chroot trusts the DelayOS repository key as an installed system does (delayos-keyring). Without it a
+  # new chroot stopped at "key F407A5C43C12D54C could not be looked up remotely" (round 18 level kernels).
+  local kr="$SRC/packages/delayos-keyring" fpr
+  fpr=$(cut -d: -f1 "$kr/delayos-trusted" | head -n1)
+  pacman-key --gpgdir "$c/root/etc/pacman.d/gnupg" --add "$kr/delayos.gpg" >/dev/null 2>&1 \
+    && pacman-key --gpgdir "$c/root/etc/pacman.d/gnupg" --lsign-key "$fpr" >/dev/null 2>&1 \
+    || die "cannot add the DelayOS repository key to the $level chroot"
   # makepkg reads /etc/makepkg.conf.d/*.conf after makepkg.conf (Arch keeps RUSTFLAGS in rust.conf
   # there): our settings again, sorted last, so they are the ones that count
   install -Dm644 "$mk.dropin" "$c/root/etc/makepkg.conf.d/zz-delayos.conf"
