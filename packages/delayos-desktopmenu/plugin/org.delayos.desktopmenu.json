@@ -1,0 +1,11 @@
+{
+    "KPlugin": {
+        "Description": "Windows 11 style DelayOS menu for the empty desktop",
+        "Description[ko]": "빈 바탕 화면을 오른쪽 클릭하면 나오는 DelayOS 메뉴",
+        "Icon": "delayos-settings",
+        "License": "GPL-2.0-or-later",
+        "Name": "DelayOS desktop menu",
+        "Name[ko]": "DelayOS 바탕 화면 메뉴"
+    },
+    "X-Plasma-HasConfigurationInterface": false
+}

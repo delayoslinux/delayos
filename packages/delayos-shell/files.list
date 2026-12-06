@@ -43,7 +43,6 @@ etc/xdg/autostart/org.delayos.DisplayDefaults.desktop
 usr/lib/delayos/delay-display-defaults
 usr/lib/systemd/user/delay-display-defaults.service
 usr/lib/delayos/qml/
-usr/lib/qt6/plugins/plasma/containmentactions/org.delayos.desktopmenu.so
 usr/lib/qt6/qml/DelayShell/
 usr/lib/qt6/qml/DelayUI/
 usr/lib/qt6/qml/org/delayos/

@@ -16,6 +16,11 @@
 #                 ms_abi stack alignment); that guard is kept on purpose, so the gain is BMI/BMI2,
 #                 LZCNT, MOVBE and the scheduling model, not 256-bit vector code.
 #   PROTON_MARCH  override the -march value of the chosen flavour
+#   PROTON_OPT    O2 (default) | O3: optimisation level of HOST_CFLAGS, i.e. of Wine (Unix and PE side) and the
+#                 media libraries. DXVK, dxvk-nvapi, vkd3d and vkd3d-proton are -O3 either way (upstream sets it
+#                 per component after HOST_CFLAGS, with -Db_ndebug=true: what meson's buildtype=release does).
+#                 Wine stays without LTO; Rust stays x86-64-v3 on znver; the result is stripped (no UNSTRIPPED_BUILD).
+#                 Non-default levels build in build-<flavor>-<opt> and give proton-delayos-<ver>-<flavor>-<opt>.tar.
 #   PROTON_TTS    1 = build the text-to-speech libraries too (OpenFST, VOSK, Kaldi, Piper). Default 0:
 #                 piper downloads onnxruntime 1.14.1 from github.com/microsoft/onnxruntime, which answers 404 (checked 2026-12-01).
 #
@@ -44,7 +49,9 @@ jobs=$(nproc); cap=$(( mem_kb / 1572864 )); (( cap < 1 )) && cap=1
 jobs="${PROTON_JOBS:-$jobs}"
 avail_gb=$(( $(df -Pk "$(dirname "$WORK")" | awk 'NR==2{print $4}') / 1048576 ))
 mkdir -p "$WORK"
-[[ -d $WORK/build-${PROTON_FLAVOR:-v3} ]] || (( avail_gb >= 60 )) || die "only ${avail_gb} GB free below $(dirname "$WORK"); a Proton build needs about 60 GB"
+OPT="${PROTON_OPT:-O2}"; [[ $OPT == O2 || $OPT == O3 ]] || die "PROTON_OPT must be O2 or O3 (got '$OPT')"
+BDIR="build-${PROTON_FLAVOR:-v3}"; [[ $OPT == O2 ]] || BDIR+="-$OPT"
+[[ -d $WORK/$BDIR ]] || (( avail_gb >= 60 )) || die "only ${avail_gb} GB free below $(dirname "$WORK"); a Proton build needs about 60 GB"
 
 if [[ ! -d $WORK/src/.git ]]; then
   echo "==> Cloning $TAG"
@@ -69,16 +76,16 @@ esac
 MARCH="${PROTON_MARCH:-$MARCH}"
 RMARCH=$MARCH   # the SDK's rustc (old LLVM) crashes on -Ctarget-cpu=znver4/5: Rust code gets x86-64-v3 there
 [[ $FLAVOR == znver4 || $FLAVOR == znver5 ]] && RMARCH=x86-64-v3
-CF="-O2 -march=$MARCH -mtune=$MTUNE"; RF="-Copt-level=3 -Ctarget-cpu=$RMARCH"
+CF="-$OPT -march=$MARCH -mtune=$MTUNE"; RF="-Copt-level=3 -Ctarget-cpu=$RMARCH"
 COMMIT=$(git -C "$WORK/src" rev-parse HEAD)
-mkdir -p "$WORK/build-$FLAVOR"; cd "$WORK/build-$FLAVOR"
+mkdir -p "$WORK/$BDIR"; cd "$WORK/$BDIR"
 if [[ ! -f Makefile ]]; then
   CFLAGS="$CF" RUSTFLAGS="$RF" "$WORK/src/configure.sh" --container-engine=podman --build-name="$NAME" $([[ ${PROTON_TTS:-0} == 1 ]] || echo --without-tts)
 fi
-echo "==> make redist  (-j$jobs)   log: $WORK/build-$FLAVOR.log"
+echo "==> make redist  (-j$jobs)   log: $WORK/$BDIR.log"
 rm -rf "./$NAME" "./$NAME.tar.xz" ./redist   # the redist target moves redist/ to ./$NAME (BUILD_NAME) and tars it
-make -j"$jobs" redist 2>&1 | tee "$WORK/build-$FLAVOR.log" | grep -E --line-buffered '^(:: |make.*Error)|\] Error [0-9]' || true
-[[ -f $NAME/proton && -f $NAME/version ]] || die "the build did not produce redist/ (see $WORK/build-$FLAVOR.log; grep -n '] Error [0-9]')"
+make -j"$jobs" redist 2>&1 | tee "$WORK/$BDIR.log" | grep -E --line-buffered '^(:: |make.*Error)|\] Error [0-9]' || true
+[[ -f $NAME/proton && -f $NAME/version ]] || die "the build did not produce redist/ (see $WORK/$BDIR.log; grep -n '] Error [0-9]')"
 
 # the build note goes straight into the redist tree (the next run deletes ./$NAME before make anyway):
 # no copy of the multi-GB tree just to add one file
@@ -87,11 +94,12 @@ source=https://github.com/CachyOS/proton-cachyos
 tag=$TAG
 commit=$COMMIT
 flavor=$FLAVOR
+opt=$OPT
 tts=${PROTON_TTS:-0}
 CFLAGS=$CF
 RUSTFLAGS=$RF
 built=$(date -u +%FT%TZ)
 INFO
-OUT="$WORK/$NAME-$VER-$FLAVOR.tar"
+OUT="$WORK/$NAME-$VER-$FLAVOR.tar"; [[ $OPT == O2 ]] || OUT="$WORK/$NAME-$VER-$FLAVOR-$OPT.tar"
 tar -cf "$OUT" "$NAME"
 echo "==> $OUT"

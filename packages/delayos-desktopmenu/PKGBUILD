@@ -1,25 +1,28 @@
-# DelayOS desktop menu plugin (Plasma containment action org.delayos.desktopmenu), built from src/.
+# DelayOS desktop menu plugin (Plasma containment action org.delayos.desktopmenu), built from plugin/ (not src/: that is makepkg's own work directory).
 #
-# The ISO currently ships a prebuilt copy of this plugin inside delayos-shell
-# (profile/airootfs/usr/lib/qt6/plugins/plasma/containmentactions/org.delayos.desktopmenu.so, made
-# with src/build-manual.sh on the live system). The plugin links libPlasma/libPlasmaQuick: when
-# their soname changes it must be rebuilt, which is what this package is for
-# (tools/repo-build.sh local:delayos-desktopmenu). When it goes into the [delayos] repository, remove the
-# prebuilt file from profile/airootfs and from packages/delayos-shell/files.list (same path) and make
-# delayos-shell depend on this package.
+# The plugin links libPlasma/libPlasmaQuick, so its version carries the libplasma it was built against
+# (pkgver 1.1.<libplasma version>, set in the build chroot): build.sh builds it again whenever Arch's
+# libplasma moved, and the new build is newer than the old one. Until it is rebuilt after a libPlasma
+# soname change, /etc/xdg/plasma-workspace/env/delay-desktop-menu.sh falls back to KDE's own menu.
 # The menu itself is QML in delayos-shell: /usr/share/delayos/shell/desktopmenu/DesktopMenu.qml.
+# Up to round 18 a hand-built copy of the plugin was committed in profile/airootfs and shipped by
+# delayos-shell; this package replaces it, and delayos-shell depends on it (both update together).
 pkgname=delayos-desktopmenu
-pkgver=1.0
+pkgver=1.1.0
 pkgrel=1
 pkgdesc='DelayOS 바탕 화면 우클릭 메뉴: Plasma containment action that opens the DelayOS glass menu'
 arch=('x86_64')
 url='https://github.com/delayoslinux/delayos'
 license=('GPL-2.0-or-later')
-depends=('libplasma' 'qt6-declarative' 'kcoreaddons')
+depends=('libplasma' 'qt6-base' 'qt6-declarative' 'kcoreaddons')
 makedepends=('cmake' 'extra-cmake-modules')
 
+pkgver() {
+    printf '1.1.%s' "$(pacman -Q libplasma | awk '{print $2}' | sed 's/^[0-9]*://; s/-[^-]*$//')"
+}
+
 build() {
-    cmake -B build -S "$startdir/src" -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+    cmake -B build -S "$startdir/plugin" -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
     cmake --build build
 }
 

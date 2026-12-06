@@ -413,14 +413,17 @@ build_proton() {
     return 0
   fi
   pacman -S --noconfirm --needed podman git make rsync fuse-overlayfs >/dev/null
-  install -d -o "$BUILDER" -g "$BUILDER" "$WORK/proton"
+  # DELAYOS_PROTON_WORK: the Proton work directory (default $WORK/proton); DELAYOS_PROTON_OPT: O2 or O3 (build-proton.sh)
+  local pw="${DELAYOS_PROTON_WORK:-$WORK/proton}" popt="${DELAYOS_PROTON_OPT:-O2}" psfx=""
+  [[ $popt == O2 ]] || psfx="-$popt"
+  install -d -o "$BUILDER" -g "$BUILDER" "$pw"
   grep -q "^$BUILDER:" /etc/subuid 2>/dev/null || usermod --add-subuids 200000-265535 --add-subgids 200000-265535 "$BUILDER"
   for lv in ${sel:-generic znver4}; do
     case $lv in generic) flavor=v3 ;; znver4) flavor=znver4 ;; znver5) flavor=znver5 ;; *) warn "proton: no flavour for level $lv"; continue ;; esac
     log "proton-delayos ($flavor): building Proton from source in the Steam Runtime SDK container (hours)"
-    as_builder "PROTON_WORK='$WORK/proton' PROTON_FLAVOR=$flavor ${DELAYOS_JOBS:+PROTON_JOBS=$DELAYOS_JOBS} bash '$dir/build-proton.sh'" \
-      || { FAILED+=("proton-delayos-$flavor"); warn "the Proton build failed (log: $WORK/proton/build-$flavor.log)"; continue; }
-    tar=$(find "$WORK/proton" -maxdepth 1 -name "proton-delayos-*-$flavor.tar" | sort | tail -n1)
+    as_builder "PROTON_WORK='$pw' PROTON_OPT=$popt PROTON_FLAVOR=$flavor ${DELAYOS_JOBS:+PROTON_JOBS=$DELAYOS_JOBS} bash '$dir/build-proton.sh'" \
+      || { FAILED+=("proton-delayos-$flavor"); warn "the Proton build failed (log: $pw/build-$flavor$psfx.log)"; continue; }
+    tar=$(find "$pw" -maxdepth 1 -name "proton-delayos-*-$flavor$psfx.tar" | sort | tail -n1)
     [[ -f $tar ]] || { FAILED+=("proton-delayos-$flavor"); continue; }
     as_builder "cd '$dir' && DELAYOS_PROTON_FLAVOR=$flavor DELAYOS_PROTON_TARBALL='$tar' makepkg --config '$(gen_makepkg_conf generic)' -f -d --noconfirm" \
       || { FAILED+=("proton-delayos-$flavor"); continue; }

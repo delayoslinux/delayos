@@ -3,7 +3,7 @@
 # "name@pool": built for the [delayos] pool only, not put into the image (installed on demand, round 18).
 calamares
 ckbcomp
-yay-bin
+yay
 protonup-qt
 ?game-devices-udev
 ?python-pyclip@pool

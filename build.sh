@@ -97,9 +97,12 @@ chmod 440 /etc/sudoers.d/90-delaybuilder
 
 as_builder() { sudo -u "$BUILDER" -H bash -c "$*"; }
 
-if ! command -v yay >/dev/null; then
-  log "Building yay (AUR helper)"
-  as_builder "rm -rf ~/yay-bin && git clone -q https://aur.archlinux.org/yay-bin.git ~/yay-bin && cd ~/yay-bin && makepkg -si --noconfirm"
+# yay compiled from its Go source (AUR "yay"), not the prebuilt release binary of "yay-bin" (round 18: everything
+# DelayOS ships is built here). A build machine that still has yay-bin gets the source build in its place.
+if [[ $(pacman -Qq yay 2>/dev/null) != yay ]]; then
+  log "Building yay (AUR helper) from source"
+  pacman -Qq yay-bin >/dev/null 2>&1 && pacman -Rdd --noconfirm yay-bin >/dev/null
+  as_builder "rm -rf ~/yay-bin ~/yay && git clone -q https://aur.archlinux.org/yay.git ~/yay && cd ~/yay && makepkg -si --noconfirm"
 fi
 
 BUILT=()
@@ -421,7 +424,18 @@ fi
 bash "$HERE/tools/content-generate.sh" "$HERE" || die "tools/content-generate.sh failed"
 DELAYOS_CONTENT_GENERATED=1 DELAYOS_REPO_STATE="$REPO_STATE" bash "$HERE/tools/repo-build.sh" --no-chroot content \
   || die "The DelayOS content packages failed to build"
-CONTENT_NAMES=(delayos-settings-base delayos-branding delayos-shell delayos-apps delayos-winsetup delayos-mirrorlist)
+# The desktop right-click menu plugin (C++, packages/delayos-desktopmenu) is compiled from its source in the
+# build chroot of tools/repo-build.sh whenever the pool has no build for Arch's current libplasma: its version
+# carries the libplasma it was built against (1.1.<libplasma version>).
+dmv="1.1.$(LC_ALL=C pacman -Si extra/libplasma | sed -n 's/^Version *: *//p' | head -n1 | sed 's/^[0-9]*://; s/-[^-]*$//')"
+[[ $dmv =~ ^1\.1\.[0-9]+(\.[0-9]+)*$ ]] || die "cannot read Arch's libplasma version (got '$dmv')"
+if ! ls "$CPOOL"/delayos-desktopmenu-"$dmv"-[0-9]*.pkg.tar.zst >/dev/null 2>&1 \
+   && ! bsdtar -tf "$CPOOL/delayos.db.tar.gz" 2>/dev/null | grep -q "^delayos-desktopmenu-$dmv-[0-9]*/\$"; then
+  log "delayos-desktopmenu $dmv: building the desktop menu plugin from source"
+  DELAYOS_REPO_STATE="$REPO_STATE" bash "$HERE/tools/repo-build.sh" local:delayos-desktopmenu \
+    || die "delayos-desktopmenu (the desktop menu plugin) failed to build"
+fi
+CONTENT_NAMES=(delayos-settings-base delayos-branding delayos-shell delayos-desktopmenu delayos-apps delayos-winsetup delayos-mirrorlist)
 HAVE_KEYRING=0
 # (in the pool as a file, or only in its database when the pool was pulled from the published repository)
 if ls "$CPOOL"/delayos-keyring-[0-9]*.pkg.tar.zst >/dev/null 2>&1 \
@@ -504,7 +518,7 @@ if in_medium proton-delayos; then
 fi
 
 log "Collecting built packages into $LOCALREPO"
-find "/home/$BUILDER/.cache/yay" "/home/$BUILDER/yay-bin" -name '*.pkg.tar.zst' ! -name '*-debug-*' -exec cp -u -t "$LOCALREPO/" {} + 2>/dev/null || true
+find "/home/$BUILDER/.cache/yay" "/home/$BUILDER/yay" -name '*.pkg.tar.zst' ! -name '*-debug-*' -exec cp -u -t "$LOCALREPO/" {} + 2>/dev/null || true
 rm -f "$LOCALREPO"/delayos-local.db* "$LOCALREPO"/delayos-local.files*
 repo-add -q "$LOCALREPO/delayos-local.db.tar.gz" $(compgen -G "$LOCALREPO/*.pkg.tar.zst"; compgen -G "$LOCALREPO/*.pkg.tar.xz")
 
