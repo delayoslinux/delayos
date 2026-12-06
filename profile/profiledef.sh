@@ -6,7 +6,9 @@ iso_name="delayos"
 iso_label="DELAYOS_$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y%m)"
 iso_publisher="DelayOS"
 iso_application="DelayOS Live/Install"
-iso_version="$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y.%m.%d)"
+# DELAYOS_ISO_VERSION (build.sh checks it): a second ISO of one day, e.g. 2026.12.06.1, gets its own file name
+# and download folder instead of colliding with the one already published; default the build date
+iso_version="${DELAYOS_ISO_VERSION:-$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y.%m.%d)}"
 install_dir="arch"
 buildmodes=('iso')
 bootmodes=('bios.syslinux'
