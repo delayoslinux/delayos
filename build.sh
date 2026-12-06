@@ -966,7 +966,8 @@ export LC_ALL=C
 # bring it in again, it goes here, with KDE's online-accounts pieces that only it needed, unless something else
 # in the image still requires it (logged). The browser of the image (Firefox) has its own engine.
 # kaccounts-integration stays: purpose (the Share menu) needs it.
-web=(); for p in qt6-webengine qt6-webview signon-ui kaccounts-providers; do pacman -Qq "$p" >/dev/null 2>&1 && web+=("$p"); done
+# only a package installed under its own name: signon-ui is also provided by delayos-settings-base, which must stay
+web=(); for p in qt6-webengine qt6-webview signon-ui kaccounts-providers; do [[ $(pacman -Qq "$p" 2>/dev/null) == "$p" ]] && web+=("$p"); done
 if (( ${#web[@]} )); then
   if wout=$(pacman -Rsp --print-format '%n' "${web[@]}" 2>&1); then
     pacman -Rs --noconfirm --noprogressbar "${web[@]}" >/dev/null && echo "web stack: removed $(echo $wout)"
