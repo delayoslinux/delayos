@@ -109,7 +109,7 @@ case "$cmd" in
     # come in the same transaction (the image has none since round 18)
     for p in "$@"; do
       [[ $p == *-dkms ]] || continue
-      set -- $(pacman -Qq 2>/dev/null | grep -E '^linux-delayos(-v3|-v4|-znver4)?$' | sed 's/$/-headers/') base-devel "$@"
+      set -- $(pacman -Qq 2>/dev/null | grep -E '^linux-delayos(-v3|-v4|-znver4|-znver5)?$' | sed 's/$/-headers/') base-devel "$@"
       break
     done
     if [[ -z "$(ls -A /var/lib/pacman/sync 2>/dev/null)" ]]; then

@@ -116,6 +116,12 @@ sudo delay-cpu-opt kernel remove
     (NVMe 큐 등)는 쓰기를 거부하므로 그대로입니다.
   - `session.slice`(KWin, plasmashell, PipeWire)는 건드리지 않습니다: 게임 화면과 소리가 지나가는 길이라 배경 작업과 같은
     CCD에 몰아넣지 않습니다.
+- Intel(라운드 18): `intel_pstate`에는 cpufreq `boost` 파일이 없어서, 게이밍 모드가 `intel_pstate/no_turbo=0`(터보 부스트 켬)과
+  `hwp_dynamic_boost=1`(I/O를 기다린 뒤, 예를 들어 GPU 펜스에 깨어난 게임 스레드의 CPU 최소 성능을 HWP가 유휴에서 천천히 올리는
+  대신 바로 올림)도 설정합니다. 게임이 끝나면 둘 다 되돌립니다. 하이브리드 CPU(P코어와 E코어, E코어 4개 이상)에서는 위의
+  게임 전용 분리가 같은 방식으로 동작합니다: 게임은 P코어, 시스템·배경 앱과 GPU/NIC 인터럽트는 E코어.
+- Zen 5 커널(라운드 18): `linux-delayos-znver5`(`delay-cpu-opt`, Ryzen 9000의 znver5 레벨)도 다른 레벨처럼 NVIDIA 모듈, DKMS용
+  헤더, 드라이버 앱 커널 목록에 들어갑니다. 전에는 `-v3`, `-v4`, `-znver4`만 찾았습니다.
   - 버튼을 켠 뒤 새로 시작한 앱은 다음 게임 시작(GameMode 훅) 때 다시 나눕니다.
 - `scx_lavd --help` 확인 결과: `--cpu-pref-order`는 코어 압축(balanced/powersave)에서만 쓰이고 `--performance`는 모든 코어를 활성으로 둡니다. 그래서 V-Cache 코어 고정은 스케줄러 옵션이 아니라 ① 커널 선호 코어 순위(`amd_x3d_mode=cache`)와 ② GameMode의 `pin_cores=yes`(캐시가 큰 코어/P-코어에 게임 고정, `/etc/gamemode.ini`)로 합니다. ②는 `delay-game %command%`나 `gamemoderun`으로 실행한 게임에 적용됩니다.
 - AMD: 커널 기본이 `amd_pstate=active`(EPP)입니다. 평소에는 power-profiles-daemon의 균형 프로필(powersave 거버너 + balance_performance), 게이밍 모드에서는 performance 프로필 + performance 거버너 + EPP performance.
@@ -210,7 +216,22 @@ ISO에는 모든 제조사 드라이버가 들어 있고, 설치된 시스템은
   `VKD3D_DISABLE_EXTENSIONS=VK_AMD_anti_lag`(VKD3D-Proton의 공식 스위치). VKD3D-Proton은 프레임 생성과 함께 쓸 때를 아직
   고려하지 않는다고 적고 있습니다. DXVK(D3D9~11)는 이 확장을 쓰지 않습니다. 이 VM에는 AMD GPU가 없어 지연 감소 자체는
   재지 못했습니다.
-- 게임별로 끄기: `DELAY_MANGOHUD=0 DELAY_GAMESCOPE=0 DELAY_GAMEMODE=0 DELAY_AMD_ANTI_LAG=0 delay-game %command%`
+- GPU 제조사의 최신 업스케일러(라운드 18, 기본으로 켜짐. `gaming.conf`의 `upscaler_latest=0` 또는 `DELAY_UPSCALER_LATEST=0`으로 끔):
+  - NVIDIA RTX: Proton의 NGX 업데이터(`PROTON_ENABLE_NGX_UPDATER=1`)가 NVIDIA의 최신 DLSS 파일을 받고, dxvk-nvapi의 드라이버 설정
+    덮어쓰기가 Super Resolution과 Ray Reconstruction에 최신 프리셋(RTX 40/50에서는 DLSS 4 트랜스포머 모델)을 고르고 게임의 프레임
+    생성을 올립니다(RTX 50은 멀티 프레임 생성). Windows에서 NVIDIA 앱의 "DLSS 오버라이드"가 하는 일입니다. DLSS만 끄려면
+    `dlss_latest=0` / `DELAY_DLSS_LATEST=0`. 다른 런처용 `dlss-swapper`는 그대로 있습니다.
+  - AMD RX 9000(RDNA 4: `ip_discovery`의 그래픽 IP 12, 없으면 Navi 48/44 PCI ID): `PROTON_FSR4_UPGRADE=1`. Proton-CachyOS 소스로 만든
+    Proton(proton-delayos, GE)이 FSR 3.1을 넣은 게임에서 FSR 4를 씁니다. 다른 Proton은 무시합니다. RDNA 3 이하는 켜지 않습니다
+    (거기서는 FSR 4가 에뮬레이션으로 돌아 얻는 것보다 드는 것이 큼).
+  - Intel GPU: `PROTON_XESS_UPGRADE=1`(최신 XeSS 라이브러리, 같은 Proton).
+- NVIDIA Smooth Motion(드라이버 590 이상, RTX 40/50): DLSS 프레임 생성이 없는 게임에도 드라이버가 프레임을 만들어 넣습니다. 입력 지연이
+  늘어서 기본은 꺼짐: `gaming.conf`의 `smooth_motion=1` 또는 `DELAY_SMOOTH_MOTION=1 delay-game %command%`
+  (`NVPRESENT_ENABLE_SMOOTH_MOTION=1`).
+- Resizable BAR는 펌웨어(BIOS) 설정입니다("Re-Size BAR Support" + "Above 4G Decoding"). `sudo delay-diag`가 GPU마다 창 크기를
+  보여 줍니다(`resizable bar ...: 16384 MB window, on`. 256 MB면 꺼짐). 드라이버가 BAR를 직접 키우는 `NVreg_EnableResizableBar=1`은
+  넣지 않았습니다: 여기서 시험할 수 없고 BIOS 설정이 지원되는 방법입니다.
+- 게임별로 끄기: `DELAY_MANGOHUD=0 DELAY_GAMESCOPE=0 DELAY_GAMEMODE=0 DELAY_AMD_ANTI_LAG=0 DELAY_UPSCALER_LATEST=0 delay-game %command%`
 - 게임 우선순위: GameMode가 기본 nice(0)인 게임만 nice -5로(`gamemode.ini` `renice=5`, 전에는 -10), I/O는 best-effort
   최고 단계(`ioprio=0`). Steam으로 시작한 게임은 Steam의 `reaper`(ananicy: -4)에서, ananicy가 아는 게임 1만여 개는
   "Game"(-5)에서 이미 그 값을 받습니다(GameMode는 기본값이 아닌 게임은 건드리지 않음). 실시간 스레드는 rtkit으로만

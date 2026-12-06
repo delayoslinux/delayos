@@ -5,7 +5,7 @@
 #   1. the DelayOS base repository [delayos] (linux-delayos, delayos-* packages, proton-delayos):
 #      every installed system has it, this is how DelayOS itself is updated;
 #   2. the repositories built for this CPU's x86-64 level, above everything else:
-#        --source delayos   (default)  [delayos-v3] / [delayos-v4] / [delayos-znver4]: DelayOS's own
+#        --source delayos   (default)  [delayos-v3] / [delayos-v4] / [delayos-znver4] / [delayos-znver5]: DelayOS's own
 #                                      rebuilds of the hot-path packages (Mesa, Qt, KWin, ...)
 #        --source cachyos              the CachyOS repositories (nearly all of Arch rebuilt), set up
 #                                      the way CachyOS's cachyos-repo.sh does it

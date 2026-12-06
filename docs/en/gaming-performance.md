@@ -116,6 +116,12 @@ In the hidden Secure Boot configuration for Windows (`SB='1'` in `/etc/delayos/w
   - `session.slice` (KWin, plasmashell, PipeWire) is not touched: it is the path the game's picture and sound travel through, so it is not crowded onto the same
     CCD as background work.
   - Apps newly started after the button is turned on are split again at the next game start (GameMode hook).
+- Intel (round 18): `intel_pstate` has no cpufreq `boost` file, so gaming mode also sets `intel_pstate/no_turbo=0` (Turbo Boost on) and
+  `hwp_dynamic_boost=1` (after an I/O wait, such as a game thread woken by its GPU fence, the CPU's minimum performance is raised at once
+  instead of HWP ramping up from idle). Both are put back when the game ends. On hybrid CPUs (P- and E-cores, at least 4 E-cores)
+  the game-only split above works the same way: the game on the P-cores, system, background apps and GPU/NIC interrupts on the E-cores.
+- Zen 5 kernel (round 18): `linux-delayos-znver5` (from `delay-cpu-opt`, level znver5 on Ryzen 9000) now gets its NVIDIA module, headers for
+  DKMS and the Drivers app's kernel list like the other levels; before, only `-v3`, `-v4` and `-znver4` were looked for.
 - Result of checking `scx_lavd --help`: `--cpu-pref-order` is used only for core compaction (balanced/powersave), and `--performance` keeps all cores active. So pinning to the V-Cache cores is done not by a scheduler option but by (1) the kernel preferred core ranking (`amd_x3d_mode=cache`) and (2) GameMode's `pin_cores=yes` (pins the game to the cores with larger cache / P-cores, `/etc/gamemode.ini`). (2) applies to games run with `delay-game %command%` or `gamemoderun`.
 - AMD: the kernel default is `amd_pstate=active` (EPP). Normally it is power-profiles-daemon's balanced profile (powersave governor + balance_performance); in gaming mode, the performance profile + performance governor + EPP performance.
 - Intel: the same EPP path (`intel_pstate`). LAVD handles the P/E core distinction through core capacity, and GameMode `pin_cores` keeps the game on P-cores.
@@ -210,7 +216,21 @@ Not forced. Put `delay-game %command%` in the Steam launch options of the game y
   `VKD3D_DISABLE_EXTENSIONS=VK_AMD_anti_lag` (VKD3D-Proton's official switch). VKD3D-Proton states that it does not yet
   take into account use together with frame generation. DXVK (D3D9–11) does not use this extension. This VM has no AMD GPU, so the latency reduction itself could not
   be measured.
-- Turning off per game: `DELAY_MANGOHUD=0 DELAY_GAMESCOPE=0 DELAY_GAMEMODE=0 DELAY_AMD_ANTI_LAG=0 delay-game %command%`
+- Newest upscaler of the GPU's maker (round 18, on by default, `upscaler_latest=0` in `gaming.conf` or `DELAY_UPSCALER_LATEST=0` turns it off):
+  - NVIDIA RTX: Proton's NGX updater (`PROTON_ENABLE_NGX_UPDATER=1`) fetches NVIDIA's newest DLSS files, and dxvk-nvapi's driver-settings
+    overrides choose the latest preset for Super Resolution and Ray Reconstruction (the DLSS 4 transformer model on RTX 40/50) and upgrade
+    the game's Frame Generation (multi frame generation on RTX 50): what the NVIDIA app's "DLSS override" does on Windows. `dlss_latest=0` /
+    `DELAY_DLSS_LATEST=0` for DLSS alone. `dlss-swapper` stays for other launchers.
+  - AMD RX 9000 (RDNA 4: graphics IP 12 in `ip_discovery`, Navi 48/44 PCI ids as a fallback): `PROTON_FSR4_UPGRADE=1`. Protons built from
+    the Proton-CachyOS sources (proton-delayos, GE) run FSR 4 in games that ship FSR 3.1; others ignore it. Not on RDNA 3 and older (FSR 4 runs
+    emulated there and costs more than it gives).
+  - Intel GPU: `PROTON_XESS_UPGRADE=1` (the latest XeSS library, same Protons).
+- NVIDIA Smooth Motion (driver 590+, RTX 40/50): driver frame generation for games without DLSS Frame Generation. Off by default because it adds
+  input latency: `smooth_motion=1` in `gaming.conf` or `DELAY_SMOOTH_MOTION=1 delay-game %command%` (`NVPRESENT_ENABLE_SMOOTH_MOTION=1`).
+- Resizable BAR is a firmware setting ("Re-Size BAR Support" + "Above 4G Decoding"). `sudo delay-diag` shows the window of each GPU
+  (`resizable bar ...: 16384 MB window, on`; 256 MB means off). `NVreg_EnableResizableBar=1` (the driver resizing the BAR itself) is not set:
+  it cannot be tested here and the firmware setting is the supported way.
+- Turning off per game: `DELAY_MANGOHUD=0 DELAY_GAMESCOPE=0 DELAY_GAMEMODE=0 DELAY_AMD_ANTI_LAG=0 DELAY_UPSCALER_LATEST=0 delay-game %command%`
 - Game priority: GameMode sets only games at the default nice (0) to nice -5 (`gamemode.ini` `renice=5`, previously -10), and I/O to the best-effort
   top level (`ioprio=0`). Games started through Steam already get that value from Steam's `reaper` (ananicy: -4), and the 10,000-odd games ananicy knows get it from
   "Game" (-5) (GameMode does not touch games that are not at the default). Real-time threads only through rtkit

@@ -8,7 +8,7 @@
 #   content        delayos-settings-base, -branding, -shell, -apps, -winsetup, -keyring, -mirrorlist,
 #                  -desktop   (arch "any", only into [delayos]; unchanged packages are skipped)
 #   pahole         CachyOS-patched pahole (the kernel needs it)                     -> [delayos]
-#   kernel         linux-delayos (generic) / linux-delayos-v3, -v4, -znver4         -> matching repo
+#   kernel         linux-delayos (generic) / linux-delayos-v3, -v4, -znver4, -znver5        -> matching repo
 #   sb-general     delayos-sb-general for the linux-delayos in the pool (needs DELAYOS_KEYS) -> [delayos]
 #   curated        every package of packages/repo/curated.list, rebuilt per level   -> level repos
 #   pkg:<name>     one Arch package (by pkgbase), rebuilt per level                  -> level repos

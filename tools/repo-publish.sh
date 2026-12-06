@@ -2,7 +2,7 @@
 # Signs the local pool and publishes it to the DelayOS pacman repositories (docs/ko/packaging.md).
 #
 # Hosting: GitHub Releases of delayoslinux/delayos, one release per repository:
-#   [delayos] -> tag repo-delayos, [delayos-v3] -> repo-delayos-v3, [delayos-v4], [delayos-znver4]
+#   [delayos] -> tag repo-delayos, [delayos-v3] -> repo-delayos-v3, [delayos-v4], [delayos-znver4], [delayos-znver5]
 # Assets of a release: <pkg>.pkg.tar.zst, <pkg>.pkg.tar.zst.sig, <repo>.db(.sig), <repo>.files(.sig).
 # pacman reads them with  Server = https://github.com/delayoslinux/delayos/releases/download/repo-$repo
 #

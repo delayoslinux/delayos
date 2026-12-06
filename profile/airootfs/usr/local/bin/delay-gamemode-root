@@ -174,6 +174,12 @@ boost_on() {
   for f in /sys/devices/system/cpu/cpufreq/boost /sys/devices/system/cpu/cpufreq/policy*/boost; do
     remember "$f" 1 && put "$f" 1
   done
+  # Intel (intel_pstate has no cpufreq "boost" file): Turbo Boost through its own switch, no_turbo=0. With HWP,
+  # hwp_dynamic_boost=1: after a task waited for I/O (a game thread woken by its GPU fence, a loading thread),
+  # intel_pstate raises that CPU's minimum performance at once instead of letting HWP ramp up from idle. Both
+  # restored when the game ends.
+  for f in /sys/devices/system/cpu/intel_pstate/no_turbo; do remember "$f" 0 && put "$f" 0; done
+  for f in /sys/devices/system/cpu/intel_pstate/hwp_dynamic_boost; do remember "$f" 1 && put "$f" 1; done
   local mx
   for f in /sys/devices/system/cpu/cpufreq/policy*/scaling_max_freq; do
     mx=''; { read -r mx < "${f%/*}/cpuinfo_max_freq"; } 2>/dev/null
@@ -344,7 +350,8 @@ net_restore() {
 # ---- Ryzen X3D with two CCDs: the V-Cache CCD for the game, everything else on the other one ----
 # The CCD with V-Cache is the L3 domain with the largest L3 (sysfs cache topology, never "CCD0": on the
 # 7950X3D/9950X3D it is CCD0 today, but BIOS core numbering and future parts may differ). A PC whose L3
-# domains are all the same size (one CCD, a 9950X, both CCDs with V-Cache, an Intel CPU) is left alone.
+# domains are all the same size (one CCD, a 9950X, both CCDs with V-Cache) is left alone. Intel hybrid CPUs
+# (P- and E-cores, round 18): the P-cores take the V-Cache CCD's part, the E-cores the other CCD's (ccd_detect).
 # While gaming: system.slice, the person's background.slice and every app outside the game's unit run on the
 # other CCD (AllowedCPUs=, the cpuset controller; the user manager has it delegated), the game's unit gets the
 # V-Cache CCD, and the GPU and network interrupts go to the other CCD. Everything is recorded in $RUN/ccd and
@@ -359,12 +366,26 @@ ccd_detect() { # -> CCD_VC, CCD_OTHER (cpu lists) or rc 1
     [[ $lvl == 3 && $sz =~ ^([0-9]+)K$ ]] || continue
     [[ -n ${size[$list]:-} ]] || { size[$list]=${BASH_REMATCH[1]}; n=$((n + 1)); }
   done
-  (( n >= 2 )) || return 1
-  for list in "${!size[@]}"; do (( size[$list] > max )) && max=${size[$list]}; done
-  for list in "${!size[@]}"; do
-    if (( size[$list] == max )); then vc+=${vc:+,}$list; else other+=${other:+,}$list; fi
-  done
-  [[ -n $other ]] || return 1          # every L3 domain the same size: no V-Cache CCD to keep free
+  if (( n >= 2 )); then
+    for list in "${!size[@]}"; do (( size[$list] > max )) && max=${size[$list]}; done
+    for list in "${!size[@]}"; do
+      if (( size[$list] == max )); then vc+=${vc:+,}$list; else other+=${other:+,}$list; fi
+    done
+  fi
+  # every L3 domain the same size (no V-Cache CCD to keep free): an Intel hybrid CPU (12th gen Core and newer,
+  # Core Ultra) splits the same way, P-cores for the game (the cores GameMode's pin_cores picks there) and the
+  # E-cores for everything else. Only with at least 4 E-cores: fewer could not carry the system and the
+  # background apps without making them wait.
+  if [[ -z $other ]]; then
+    local p='' e='' c ne=0 a b
+    { read -r p < /sys/devices/cpu_core/cpus && read -r e < /sys/devices/cpu_atom/cpus; } 2>/dev/null || return 1
+    [[ -n $p && -n $e ]] || return 1
+    for c in ${e//,/ }; do
+      if [[ $c =~ ^([0-9]+)-([0-9]+)$ ]]; then a=${BASH_REMATCH[1]} b=${BASH_REMATCH[2]}; ne=$((ne + b - a + 1)); else ne=$((ne + 1)); fi
+    done
+    (( ne >= 4 )) || return 1
+    vc=$p other=$e
+  fi
   CCD_VC=$vc CCD_OTHER=$other
 }
 

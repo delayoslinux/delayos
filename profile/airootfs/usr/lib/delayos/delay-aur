@@ -5,7 +5,7 @@
 set -u
 need=()
 pacman -Qq base-devel >/dev/null 2>&1 || need+=(base-devel)
-for k in $(pacman -Qq 2>/dev/null | grep -E '^linux-delayos(-v3|-v4|-znver4)?$'); do
+for k in $(pacman -Qq 2>/dev/null | grep -E '^linux-delayos(-v3|-v4|-znver4|-znver5)?$'); do
   pacman -Qq "$k-headers" >/dev/null 2>&1 || need+=("$k-headers")
 done
 if (( ${#need[@]} )); then

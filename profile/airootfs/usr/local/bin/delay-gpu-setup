@@ -82,9 +82,9 @@ want() { # install the missing ones of "$@" when that is possible right now
   else sk "나중에 설치 필요 (드라이버 앱): ${miss[*]}" "To be installed later (Drivers app): ${miss[*]}"; fi
 }
 NV_580_PKGS=(lib32-nvidia-580xx-utils nvidia-580xx-settings nvidia-580xx-dkms nvidia-580xx-utils)
-# the kernels DelayOS builds NVIDIA modules for: linux-delayos and its CPU-level builds (-v3, -v4, -znver4);
+# the kernels DelayOS builds NVIDIA modules for: linux-delayos and its CPU-level builds (-v3, -v4, -znver4, -znver5);
 # the anti-cheat kernel brings its own (linux-delayos-eac-nvidia-open, delay-eac)
-delay_kernels() { pacman -Qq 2>/dev/null | grep -E '^linux-delayos(-v3|-v4|-znver4)?$'; }
+delay_kernels() { pacman -Qq 2>/dev/null | grep -E '^linux-delayos(-v3|-v4|-znver4|-znver5)?$'; }
 # every installed NVIDIA module package: <kernel>-nvidia-open (DelayOS and anti-cheat kernels) and the DKMS one
 nv_module_pkgs() { pacman -Qq 2>/dev/null | grep -E '^(linux-.*-nvidia-open|nvidia-open-dkms|nvidia-open|nvidia-open-lts)$'; }
 # the developer tools a DKMS driver needs (the ISO has none): headers of every DelayOS kernel + base-devel

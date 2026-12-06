@@ -52,9 +52,9 @@ has_dkms() { pacman -Qq 2>/dev/null | grep -q -- '-dkms$'; }
 cmd_devtools_targets() {
   has_dkms || return 0
   local p k list=()
-  # the headers of every DelayOS kernel (linux-delayos, -v3, -v4, -znver4; the anti-cheat kernel takes no DKMS
+  # the headers of every DelayOS kernel (linux-delayos, -v3, -v4, -znver4, -znver5; the anti-cheat kernel takes no DKMS
   # modules); linux-lts gets linux-lts-headers at install time (cmd_install_time)
-  for k in $(pacman -Qq 2>/dev/null | grep -E '^linux-delayos(-v3|-v4|-znver4)?$'); do list+=("$k-headers"); done
+  for k in $(pacman -Qq 2>/dev/null | grep -E '^linux-delayos(-v3|-v4|-znver4|-znver5)?$'); do list+=("$k-headers"); done
   (( ${#list[@]} )) || return 0
   list+=(base-devel)
   for p in "${list[@]}"; do installed "$p" || printf '%s\n' "$p"; done

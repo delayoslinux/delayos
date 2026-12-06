@@ -20,7 +20,7 @@ def _installed(pkgs):
 
 def _delay_kernels():
     """The installed DelayOS kernels DelayOS builds NVIDIA modules for (generic and CPU-level builds)."""
-    ks = sorted(n for n in pacman_names() if re.fullmatch(r"linux-delayos(-v3|-v4|-znver4)?", n))
+    ks = sorted(n for n in pacman_names() if re.fullmatch(r"linux-delayos(-v3|-v4|-znver4|-znver5)?", n))
     return ks or ["linux-delayos"]
 
 
