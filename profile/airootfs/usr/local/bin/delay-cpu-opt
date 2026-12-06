@@ -528,6 +528,9 @@ do_prefetch() { # $1 = directory (created, mode 755: pacman downloads as its own
   [[ $(target_level) != generic ]] || return 3
   grep -qxF "$BASE_BEGIN" "$CONF" || return 3
   fix_chroot_dns
+  # offline (or a network that answers nothing, e.g. no DNS): stop now; pacman -Syw would try every mirror
+  # until the 40-minute timeout, and the installation waits for it (found by the round 18 offline test)
+  online || return 3
   db=$(mktemp -d /var/lib/delay/cpu-opt-prefetch.XXXXXX) || return 1
   chmod 755 "$db" && mkdir -p "$dir" && chmod 755 "$dir" && cp -a /var/lib/pacman/local "$db/" || { rm -rf "$db"; return 1; }
   timeout --signal=INT --kill-after=30 "${DELAYOS_CPUOPT_DL_TIMEOUT:-2400}" \
