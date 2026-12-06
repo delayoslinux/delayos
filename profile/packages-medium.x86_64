@@ -50,9 +50,10 @@ fcitx5-unikey ondemand
 ## None of these runs at idle: ipp-usb and iio-sensor-proxy start from udev only when such a device is
 ## there, fprintd and the scanner backends on D-Bus / when an app asks.
 # printers and scanners without vendor drivers (IPP-over-USB, eSCL/WSD network scanners) + KDE scan app
+# (Skanlite: Skanpage needs Qt WebEngine, about 200 MB more, and tesseract for its OCR)
 ipp-usb
 sane-airscan
-skanpage
+skanlite
 # fingerprint readers (login, sudo, lock screen through KDE)
 fprintd
 # accelerometer / light sensor: screen rotation on 2-in-1 laptops and tablets
