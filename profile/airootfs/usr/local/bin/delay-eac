@@ -1086,10 +1086,15 @@ EOF
 # Default only when this menu was reached through the DelayOS-signed GRUB of the "DelayOS Secure Boot"
 # firmware entry (it sets delayos_eac_boot): shim only starts that GRUB once the DelayOS CA is enrolled as
 # MOK. Started any other way (the normal entry, a MOK request that ran out) the normal default stays, so
-# the boot never tries a kernel that shim would refuse ("bad shim loader signature").
+# the boot never tries a kernel that shim would refuse ("bad shim loader signature"). Without Secure Boot
+# (no lockdown) the normal default stays as well, and a one-time choice (grub-reboot: boot_once) wins.
 cat <<EOF
 if [ "x\${delayos_eac_boot}" = "x1" ]; then
-	set default="%(id)s"
+	if [ "x\${lockdown}" = "xy" ]; then
+		if [ "x\${boot_once}" != "xtrue" ]; then
+			set default="%(id)s"
+		fi
+	fi
 fi
 EOF
 """
