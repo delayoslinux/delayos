@@ -9,8 +9,8 @@
 #   PROTON_JOBS   parallel jobs (default: cores, at most RAM/1.5 GB)
 #   PROTON_FLAVOR v3 (default) | znver4 | znver5 | generic: compiler target of the Linux-side code
 #                 v3      -march=x86-64-v3 -mtune=generic   (AVX2 CPUs: the default package)
-#                 znver4  -march=znver4 -mtune=znver4       (Zen 4 and Zen 5; package proton-delayos-znver4)
-#                 znver5  -march=znver5 -mtune=znver5       (Zen 5 only)
+#                 znver4  -march=znver4 -mtune=znver4       (Zen 4, and Zen 5 without its own build; proton-delayos-znver4)
+#                 znver5  -march=znver5 -mtune=znver5       (Zen 5 only; package proton-delayos-znver5)
 #                 generic upstream: -march=nocona -mtune=core-avx2 (runs on every 64-bit CPU)
 #                 The upstream Makefile appends -mno-avx -mno-avx2 -mno-avx512f for GCC (Wine's
 #                 ms_abi stack alignment); that guard is kept on purpose, so the gain is BMI/BMI2,

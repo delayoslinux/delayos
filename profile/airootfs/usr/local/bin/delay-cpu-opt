@@ -489,16 +489,23 @@ do_enable() {
   # Lite (and the older "minimal") gets Proton only on request (Store, delay-edition proton): here only
   # when it is there already, to switch it to the build for this CPU
   local ed; ed=$(cat /var/lib/delay/edition 2>/dev/null)
-  if [[ $ed == lite || $ed == minimal ]] && ! pacman -Qq proton-delayos proton-delayos-znver4 2>/dev/null | grep -q .; then
+  if [[ $ed == lite || $ed == minimal ]] && ! pacman -Qq proton-delayos proton-delayos-znver4 proton-delayos-znver5 2>/dev/null | grep -q .; then
     OPT_PROTON=0
   fi
   if (( OPT_PROTON )); then
     if [[ $SOURCE == delayos ]]; then
-      # Zen 4/5 (level znver4): the Zen-tuned build of the same tool, when [delayos-znver4] has it
-      # (it provides and conflicts with proton-delayos; --ask 4 lets pacman swap the two)
-      if [[ $level == znver4 || $level == znver5 ]] && pacman -Si proton-delayos-znver4 >/dev/null 2>&1; then
-        say2 "Proton DelayOS (Zen 4/5 빌드) 설치" "Installing Proton DelayOS (Zen 4/5 build)"
-        "${PACMAN[@]}" -S --needed --ask 4 proton-delayos-znver4 || say2 "proton-delayos-znver4 설치를 건너뜁니다 (나중에 드라이버 앱에서 설치할 수 있습니다)" "Skipping proton-delayos-znver4 (you can install it later in the Drivers app)"
+      # Zen: the Zen-tuned build of the same tool from the enabled level repository. Zen 5 (level znver5) takes
+      # proton-delayos-znver5 and falls back to the Zen 4 build; Zen 4 takes proton-delayos-znver4.
+      # (each provides and conflicts with proton-delayos; --ask 4 lets pacman swap them)
+      local zp="" p
+      case $level in
+        znver5) for p in proton-delayos-znver5 proton-delayos-znver4; do pacman -Si "$p" >/dev/null 2>&1 && { zp=$p; break; }; done ;;
+        znver4) pacman -Si proton-delayos-znver4 >/dev/null 2>&1 && zp=proton-delayos-znver4 ;;
+      esac
+      if [[ -n $zp ]]; then
+        if [[ $zp == *znver5 ]]; then say2 "Proton DelayOS (Zen 5 빌드) 설치" "Installing Proton DelayOS (Zen 5 build)"
+        else say2 "Proton DelayOS (Zen 4/5 빌드) 설치" "Installing Proton DelayOS (Zen 4/5 build)"; fi
+        "${PACMAN[@]}" -S --needed --ask 4 "$zp" || say2 "$zp 설치를 건너뜁니다 (나중에 드라이버 앱에서 설치할 수 있습니다)" "Skipping $zp (you can install it later in the Drivers app)"
       elif pacman -Si proton-delayos >/dev/null 2>&1; then
         say2 "Proton DelayOS 설치" "Installing Proton DelayOS"
         "${PACMAN[@]}" -S --needed proton-delayos || say2 "proton-delayos 설치를 건너뜁니다 (나중에 드라이버 앱에서 설치할 수 있습니다)" "Skipping proton-delayos (you can install it later in the Drivers app)"

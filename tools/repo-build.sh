@@ -401,7 +401,8 @@ build_curated() { # $1 = level filter ("" = every level a line names)
 # ------------------------------------------------------------------ Proton
 build_proton() {
   # Flavours: generic level -> proton-delayos (x86-64-v3 build) in [delayos]; znver4 level ->
-  # proton-delayos-znver4 (Zen 4/5 build) in [delayos-znver4]. --level selects; default both.
+  # proton-delayos-znver4 (Zen 4/5 build) in [delayos-znver4]; znver5 level -> proton-delayos-znver5 (Zen 5
+  # build) in [delayos-znver5]. --level selects; default generic and znver4.
   local dir="$SRC/packages/proton-delayos" tar files lv flavor
   if (( PROTON_REPACK )); then
     log "proton-delayos: repackaging the CachyOS release (not our own build)"
@@ -415,14 +416,14 @@ build_proton() {
   install -d -o "$BUILDER" -g "$BUILDER" "$WORK/proton"
   grep -q "^$BUILDER:" /etc/subuid 2>/dev/null || usermod --add-subuids 200000-265535 --add-subgids 200000-265535 "$BUILDER"
   for lv in ${sel:-generic znver4}; do
-    case $lv in generic) flavor=v3 ;; znver4) flavor=znver4 ;; *) warn "proton: no flavour for level $lv"; continue ;; esac
+    case $lv in generic) flavor=v3 ;; znver4) flavor=znver4 ;; znver5) flavor=znver5 ;; *) warn "proton: no flavour for level $lv"; continue ;; esac
     log "proton-delayos ($flavor): building Proton from source in the Steam Runtime SDK container (hours)"
     as_builder "PROTON_WORK='$WORK/proton' PROTON_FLAVOR=$flavor ${DELAYOS_JOBS:+PROTON_JOBS=$DELAYOS_JOBS} bash '$dir/build-proton.sh'" \
-      || { FAILED+=(proton-delayos-$flavor); warn "the Proton build failed (log: $WORK/proton/build-$flavor.log)"; continue; }
+      || { FAILED+=("proton-delayos-$flavor"); warn "the Proton build failed (log: $WORK/proton/build-$flavor.log)"; continue; }
     tar=$(find "$WORK/proton" -maxdepth 1 -name "proton-delayos-*-$flavor.tar" | sort | tail -n1)
-    [[ -f $tar ]] || { FAILED+=(proton-delayos-$flavor); continue; }
+    [[ -f $tar ]] || { FAILED+=("proton-delayos-$flavor"); continue; }
     as_builder "cd '$dir' && DELAYOS_PROTON_FLAVOR=$flavor DELAYOS_PROTON_TARBALL='$tar' makepkg --config '$(gen_makepkg_conf generic)' -f -d --noconfirm" \
-      || { FAILED+=(proton-delayos-$flavor); continue; }
+      || { FAILED+=("proton-delayos-$flavor"); continue; }
     mapfile -t files < <(built_files "$dir")
     pool_add "$lv" "${files[@]}"
   done
