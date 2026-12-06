@@ -185,3 +185,94 @@ All on a fresh install of the ISO built with this branch merged.
   the option can go (battery gain).
 - Wi-Fi: latency spikes at NetworkManager's scan interval, to decide whether a per-game BSSID lock is worth
   building.
+
+## Additions (requests that arrived after the first pass)
+
+Same method as above: source review and static checks, nothing run. One change; the other requests asked for
+things that are already in the tree, which the tables below record with where they are.
+
+### Boot time
+
+No boot log of the current test VM was available to this session, so this is from the unit graph. The
+measurement itself is in the test list below (five boots each, before and after).
+
+| Item | Before | After | Why | How verified |
+|---|---|---|---|---|
+| `lvm2-monitor.service` | Runs at every boot from `sysinit.target`, ordered before `local-fs-pre.target`: one start of `lvm` (scans every block device) in front of the mounts, also without any LVM | Drop-in `lvm2-monitor.service.d/10-delay-ondemand.conf`: `ConditionPathExistsGlob=/sys/block/dm-*`. Runs only when a device-mapper device exists (LVM or LUKS root activated in the initramfs) | The default install is plain btrfs. Volumes activated later are monitored by their own activation (`activation/monitoring = 1`). Expected gain: tens of ms on an SSD, more on an HDD with a cold cache; **not measured** | Unit ordering and the package's `sysinit.target.wants` link are from my memory of Arch's `lvm2` package, not read from an installed system: VM test 8 checks both |
+| `NetworkManager-wait-online` | Masked in the image (`build.sh`), so `network-online.target` never waits | same | Already done (round 2). The four units that want `network-online.target` are background jobs, none before the login screen | `build.sh`, units read |
+| `systemd-udev-settle` | Wanted only by `delay-autoinstall*` / `delay-winsetup-finalize` (run only for an automatic install) | same | Not on a normal boot | units read |
+| initramfs hooks | Calamares `initcpiocfg` with the systemd hook: `lvm2`, `sd-encrypt`, `mdadm_udev` only when the install uses them; no nfs/iscsi/dmraid hooks | same | Already minimal; the fallback image keeps everything on purpose (recovery) | `initcpiocfg.conf`, `delay-postinstall` read |
+| Plymouth | Kept | same | It is the boot screen and the hand-over to SDDM; `plymouth-quit-wait` waits for SDDM, it is not a cost (round 14) | — |
+| Bluetooth, modem, printing, avahi, userdbd | bluetooth starts only with an adapter; ModemManager, cups, avahi, userdbd are socket/D-Bus/udev activated | same | Already done (rounds 2, 15) | drop-ins read |
+| Wi-Fi/Ethernet at login | NetworkManager starts with `multi-user.target` in parallel with SDDM, hostnamed pre-started | same | Nothing network-related was moved later, so nothing to re-test beyond the regression check | units read |
+| NVIDIA module load, firmware load, fsck of extra disks | Not visible statically | — | Needs a real PC with `systemd-analyze blame`; fstab holds only the installer's partitions, so no extra-disk fsck by default | — |
+
+### Old / low-spec PC detection
+
+Already exists as the hardware tier ([en/hw-tier.md](en/hw-tier.md)); nothing was added.
+
+| Asked for | What exists | Decision |
+|---|---|---|
+| Detect RAM, disk type, CPU count, GPU class | `delay-hwtier` (before the login screen, 5–7 ms): RAM, CPUs/cores, GPU kind/vendor/driver/Vulkan, root disk nvme/ssd/hdd, software rendering from `delay-render-detect` → `potato / low / mid / high` | Kept |
+| Once, at first boot | Every boot. A PC that gets more RAM or a GPU is back to normal defaults after one restart; a first-boot-only choice would stay wrong | Kept as it is (better than once) |
+| Never override the user's choice | Look and animations come from a config layer under the user's own files (`XDG_CONFIG_DIRS`), nothing is written to `~/.config`; system values go to files named `90-delay-tier.conf`, the user's own file names win | Kept |
+| Animation level | `tier/low` and `tier/potato` layers (`kdeglobals`, `kwinrc`): shorter or no animations, effects off | Kept |
+| zram size / algorithm | Size by RAM (1×, 1.5× under 3 GB, 2× under 1.5 GB); lz4 on potato with ≤ 2 CPUs | Kept |
+| I/O scheduler | Per device type by udev (HDD bfq, SATA SSD mq-deadline, NVMe kyber), for every disk, not only the root | Kept |
+| scx_lavd profile per tier | sched-ext is off on every tier (BORE measured better, round 17); when the owner turns scx_lavd on, its "Auto" mode adapts to load and power by itself | Rejected: nothing to choose |
+| Lite (sway) session as the default on weak PCs | Not automatic. The Plasma session in the potato tier was measured at 2 GB: 729 MB session PSS, no swap at idle. The Lite session has no DelayOS shell (no Control Center, dock, Korean menus), and SDDM offers it for those who want it | Rejected: the default stays the DelayOS shell |
+| Log, inspect, revert | Journal line `delay-hwtier: <tier> (<reason>)`; `/usr/lib/delayos/delay-hwtier --print`; `/run/delay/hwtier.env`; `delay-diag`; override with `TIER=` in `/etc/delay/hwtier.conf` or `delay.tier=` | Kept. There is no Settings page for the override; not added (no new UI in this pass) |
+| No daemon | One oneshot unit | Kept |
+
+### Android (Waydroid) on demand
+
+Already done in round 18's diet; nothing was changed.
+
+| Fact | State | Where |
+|---|---|---|
+| In the ISO / installed system | Not installed, in Full as in Lite (about 50 MB of packages saved; no Android image is shipped, it is downloaded on first use) | `profile/packages.x86_64` (comment at "Windows / Android / Linux-distro apps"); `aur-packages.txt` keeps the two helpers only in the medium's package pool (`@pool`) |
+| At boot | Nothing. `waydroid-container.service` is never enabled; the Android app starts it with the first app and stops it with the last window; older installs are migrated once by a pacman hook | `waydroid-container.service.d/10-delay.conf`, `76-delay-android-ondemand.hook`, `delay-android-helper` |
+| Binder | Built into the kernel (`CONFIG_ANDROID_BINDER_IPC_RUST=y`): no module load, no binderfs mount until the container starts | kernel config |
+| Entry point | The Android app reports `installed` / `initialized` and installs with one click | `apps/android/androidback.py` (state only; the QML "설치" page and its translations were not re-read in this pass) |
+
+ISO size, installed size and boot time before/after were not re-measured: the change landed before this audit.
+
+### Kernel ideas (evaluated against `kernel/linux-delayos/config` and the boot options)
+
+No kernel change results from this list, so **no kernel rebuild is requested**.
+
+| Idea | Current | Decision | Reason |
+|---|---|---|---|
+| `NO_HZ_FULL` + `RCU_NOCB_CPU` | Both built in; no `nohz_full=` / `rcu_nocbs=`; `CONTEXT_TRACKING_USER_FORCE` off, `RCU_NOCB_CPU_DEFAULT_ALL` off | Already as proposed | Without `nohz_full=` user context tracking sits behind a static key and the tick is the normal idle tick. Core isolation in gaming mode: **rejected as a default, not built as opt-in** — `nohz_full=` is boot-time only, and a tickless core only helps a single pinned thread, which a game is not |
+| `PREEMPT_DYNAMIC` vs hard `PREEMPT` | `PREEMPT=y` + `PREEMPT_DYNAMIC=y`, default full; `PREEMPT_LAZY` off; no RT | Kept | Dynamic at "full" runs the same code paths (static calls); it only adds the ability to switch at boot |
+| `HZ_1000` + `SCHED_HRTICK` | Both on | Kept | — |
+| Kernel diet: debug options | `DEBUG_VM`, `DEBUG_LIST`, `DEBUG_PREEMPT`, `DEBUG_MUTEXES`, `DEBUG_SPINLOCK`, `LOCK_STAT`, `DEBUG_OBJECTS`, `KMEMLEAK`, `DEBUG_SG`, `DEBUG_NOTIFIERS`, `ACPI_DEBUG`, `PM_DEBUG` all off. On: `DEBUG_INFO_BTF` (sched-ext/BPF need it), `KPROBES`/`UPROBES`/`DYNAMIC_FTRACE` (BPF, perf; no cost while unused), `DEBUG_WX` and `DEBUG_RODATA_TEST` (one check at boot), `DEBUG_BUGVERBOSE` (file/line in a BUG report) | Kept | Nothing left with a runtime cost |
+| Kernel diet: legacy drivers | InfiniBand, ATM, ARCnet, FDDI already off. JFS, HFS, AFFS, NTFS, PCMCIA are modules | Kept | A module that is never loaded costs disk space only; removing them saves a few MB of package and can strand someone's old disk or card |
+| `NUMA=n` | `NUMA=y` | Rejected | As the request says |
+| Module compression / signing | zstd for all modules, in-kernel decompression; signatures ECDSA + SHA-512, `MODULE_SIG_FORCE` off in this kernel (the anti-cheat kernel has its own config) | Kept | Signature check is once per module load |
+| `nowatchdog` / `nmi_watchdog=0` | `nowatchdog` on the command line, `kernel.nmi_watchdog=0`, watchdog modules blacklisted | Already there | — |
+| `tsc=reliable`, `clocksource=tsc` | Not set | Rejected | Breaks PCs with an unstable TSC; the kernel picks TSC when it is stable |
+| `pcie_aspm=off` | Not on the command line; ASPM policy "performance" at runtime on mains power and in gaming mode, firmware's choice on battery | Rejected as a boot option | The runtime policy gives the same links-awake state without the laptop battery cost |
+| `processor.max_cstate=1` | Not set | Rejected, also as opt-in | Deep C-states are what lets the other cores boost; limiting them lowers single-thread clocks on Ryzen and Intel (rule since round 14: no C-state limits) |
+| AutoFDO / Propeller / BOLT | PKGBUILD switches `_autofdo`, `_propeller` exist, off; `delay-kprofile` collects a profile on a real PC | Not doable now | Needs an LBR/branch profile from real hardware under a game-like load; a VM has no LBR, and round 14's VM profile was within noise |
+| Per-generation kernels (Alder/Raptor/Arrow Lake, Zen 3) | generic, v3, v4, znver4, znver5 | Rejected | `-march` beyond the ISA level changes little in kernel code (it uses almost no vector code); each flavour is another kernel + NVIDIA module + Secure Boot signing + test |
+
+### Added VM tests
+
+8. `lvm2-monitor`: on the default (btrfs, no LVM) install, `systemctl status lvm2-monitor` → "condition unmet"
+   (skipped), `systemd-analyze verify lvm2-monitor.service` clean, and `systemctl cat lvm2-monitor` shows the
+   stock unit ordered `Before=local-fs-pre.target` (if it is not on that path, the drop-in is harmless but gains
+   nothing). If an encrypted or LVM install is tested: the unit runs (`active (exited)`).
+9. Boot time, five boots each, alternating old ISO / new ISO (or the same install with and without the drop-in):
+   `systemd-analyze`, `systemd-analyze blame | head -20`, `systemd-analyze critical-chain sddm.service`; record
+   the medians per unit. Wi-Fi/Ethernet connected at the login screen, suspend/resume, the installer and a
+   Secure Boot start still work.
+10. Hardware tier at 2 GB, 4 GB and 8 GB+ RAM, and with an HDD-type vs SSD-type virtual disk:
+    `/usr/lib/delayos/delay-hwtier --print` → potato (≤ 4.5 GB), low (≤ 8.5 GB or HDD root), mid/high above;
+    `journalctl -b -u delay-hwtier` has the reason line; `zramctl` shows the size rule (and lz4 with 2 vCPUs);
+    `cat /sys/block/*/queue/scheduler` per disk type; a value changed in Settings (animation speed) survives a
+    reboot on a potato VM; `TIER=high` in `/etc/delay/hwtier.conf` wins after a reboot.
+11. Android: on the fresh install `pacman -Q waydroid` → not found, `systemctl is-enabled waydroid-container`
+    → not found, no binder mount (`findmnt -t binder` empty). Open the Android app: it shows the install state in
+    Korean and in English; install from it, start an app, close it → the container stops; reboot →
+    `systemctl is-active waydroid-container` is inactive until an Android app is opened.
