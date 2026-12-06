@@ -44,6 +44,10 @@ polling interval, and NIC interrupts cannot be measured in a VM at all.
 | irqbalance paused | `delay-gamemode-root` | Its rebalancing every 10 seconds moves GPU/USB/NIC interrupts to other cores during a game (cold cache, long frames). Keeps the current placement while gaming mode is on and restarts when it is turned off (confirmed in the VM) |
 | USB audio autosuspend off (round 18) | `usr/lib/udev/rules.d/50-delay-usb-hid-pm.rules` (class 01) | A USB headset, dongle, DAC or microphone was suspended once its microphone closed: the next voice-chat key press or call first waited for a USB resume (tens of ms; some headsets click or drop out when they wake) |
 | Live system = installed system (round 18) | `build.sh` `LIVE_OPTS`, `thermald` link | The live USB boots with the same latency options as the installed system (`usbhid.*poll=1`, `nvme_core.default_ps_max_latency_us=0`, `workqueue.power_efficient=false`, `audit=0`) and runs thermald too. thermald now starts on Intel CPUs only (drop-in `thermald.service.d/10-delay-intel.conf`; on AMD it exited with an error and showed as a failed unit) |
+| PCIe ASPM off on mains, live and installed (round 18) | `usr/lib/delayos/delay-pcie-pm`, `62-delay-pcie-pm.rules` | GPU, NVMe, USB and sound links no longer sleep between transfers (an L1 exit is 2–100+ µs), and broken ASPM (AER error floods, NVMe/NIC drop-outs) is out of the picture. Battery: firmware default |
+| `skew_tick=1`, `kernel.timer_migration=0`, `rq_affinity=2` (round 18) | kernel options, `99-delay-performance.conf`, `60-ioschedulers.rules` | Per-CPU ticks offset (less jiffies-lock contention), timers stay on their own CPU (not handed to a game core), I/O completes on the submitting CPU |
+| Wired Xbox pads (xpad) never autosuspend (round 18) | `50-delay-usb-hid-pm.rules` | xpad devices are vendor class ff, not HID: the HID rule missed them |
+| NVIDIA `NVreg_TemporaryFilePath=/var/tmp` (round 18, stability) | `etc/modprobe.d/delay.conf` | VRAM is saved to disk at suspend instead of to the RAM-backed /tmp (16 GB on an RTX 5080: suspend failed or woke black when RAM was short) |
 
 ## Already present (only verified)
 
@@ -70,10 +74,10 @@ polling interval, and NIC interrupts cannot be measured in a VM at all.
 |---|---|
 | `mitigations=off` | Security. Prohibited as a default |
 | `processor.max_cstate=0`, `idle=poll`, pinning `cpu_dma_latency=0` | If cores cannot enter deep C-states, the 9950X3D loses boost headroom (power and thermal budget) and SMT sibling threads get slower. The clock lost is worth more than the wake-up latency (tens of µs for C6) |
-| `pcie_aspm=off` | Costs power/heat on laptops. GPUs and NVMe do not enter ASPM under load anyway. NVMe APST is already `nvme_core.default_ps_max_latency_us=0` |
+| `pcie_aspm=off` (boot option) | Costs power/heat on laptops on battery too. Instead (round 18) the policy follows the power source at run time: `performance` on mains and desktops, the firmware default on battery (`delay-pcie-pm`, see above) |
 | `nohz_full`, `isolcpus` | Even the original guide's author sees no gain. Games use many threads |
 | `threadirqs` + rtirq priorities | Enabling it without priority tuning actually delays interrupt handling, and the tuning differs per device, so it is unsuitable as a general distro default. Not measurable in a VM |
-| `nosoftlockup`, `skew_tick=1`, `tsc=reliable`, `kernel.timer_migration=0` | Gain is noise level (hrtimer every 4 seconds, tick alignment). tsc is already the clocksource |
+| `nosoftlockup`, `tsc=reliable` | `nowatchdog` already turns the soft-lockup detector off; `tsc=reliable` skips the TSC check and is unsafe on firmware with a broken TSC (stability first). (`skew_tick=1` and `kernel.timer_migration=0` were here and are applied since round 18: small gains, no stability risk) |
 | libinput debounce off (`ModelBouncingKeys`) | libinput only enables debouncing when a bouncing switch is detected and does not delay presses. Zero gain on a healthy mouse, and worn switches would produce double clicks |
 | `KWIN_DRM_NO_AMS=1` | AMS is atomic modesetting. Kernel 6.8+ and KWin 6 tear using atomic async flip, so it is unnecessary, and turning it off could break VRR, HDR, and multi-monitor |
 | KWin `LatencyPolicy` | The KWin 6.8 binary does not contain this key (`strings libkwin.so.6`): the setting is already never read. KWin measures render time and chooses the composite time itself, and the safety margin can only be changed with `KWIN_DRM_OVERRIDE_SAFETY_MARGIN`. That margin is used only for desktop compositing; full-screen games use tearing (async flip) + direct scanout and bypass the composite schedule, so it is not reduced (it would only increase missed frames) |

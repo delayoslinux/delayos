@@ -1,0 +1,27 @@
+#!/bin/sh
+# PCIe link power management (ASPM) follows the power source (round 18), for the whole PCIe tree:
+# "performance" (no ASPM: every link stays in L0) on mains power and on desktops, the firmware's own choice
+# ("default") on battery. delay-net-latency already did this for the network card alone; now the GPU, NVMe,
+# USB controllers and sound card links do not sleep either. An L1/L1.x exit costs 2 to 100+ us at the next
+# transfer (a frame submitted after a quiet moment, the first read of a shader cache file, the first USB
+# packet), and broken ASPM in firmware or a device is a known cause of "PCIe Bus Error: Corrected" floods,
+# NVMe/NIC drop-outs and freezes: keeping the links up is also the stable setting. It costs about 1 to 3 W on a
+# desktop at idle, nothing under load (the links do not enter ASPM then anyway). The kernel refuses the write
+# when the firmware keeps ASPM to itself (FADT): then nothing changes. Same on the live and installed system.
+# Called by usr/lib/udev/rules.d/62-delay-pcie-pm.rules at boot (the PCI host bridge) and when a mains supply
+# goes online or offline.
+p=/sys/module/pcie_aspm/parameters/policy
+[ -w "$p" ] || exit 0
+ac=1
+for t in /sys/class/power_supply/*/type; do
+  [ -r "$t" ] || continue
+  read -r type < "$t" || continue
+  [ "$type" = Mains ] || continue
+  online=0; read -r online < "${t%/type}/online" 2>/dev/null
+  if [ "$online" = 1 ]; then ac=1; break; fi
+  ac=0
+done
+if [ "$ac" = 1 ]; then want=performance; else want=default; fi
+case $(cat "$p" 2>/dev/null) in *"[$want]"*) exit 0 ;; esac
+echo "$want" > "$p" 2>/dev/null
+exit 0

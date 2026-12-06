@@ -44,6 +44,10 @@ NIC 인터럽트 같은 항목은 VM에서 측정 자체가 불가능합니다.
 | irqbalance 일시 정지 | `delay-gamemode-root` | 10초마다의 재배치가 게임 중 GPU/USB/NIC 인터럽트를 다른 코어로 옮김(캐시 콜드, 긴 프레임). 게이밍 모드 동안 현재 배치 유지, 끄면 다시 시작 (VM에서 확인) |
 | USB 오디오 자동 절전 끔 (라운드 18) | `usr/lib/udev/rules.d/50-delay-usb-hid-pm.rules` (클래스 01) | USB 헤드셋·동글·DAC·마이크가 마이크가 닫히면 절전에 들어가, 다음 음성 채팅 키나 통화가 USB 깨우기를 먼저 기다렸음(수십 ms, 일부 헤드셋은 깨어날 때 딸깍 소리나 끊김) |
 | 라이브 = 설치본 (라운드 18) | `build.sh` `LIVE_OPTS`, `thermald` 링크 | 라이브 USB도 설치본과 같은 지연 옵션으로 부팅(`usbhid.*poll=1`, `nvme_core.default_ps_max_latency_us=0`, `workqueue.power_efficient=false`, `audit=0`)하고 thermald도 실행. thermald는 이제 Intel CPU에서만 시작(드롭인 `thermald.service.d/10-delay-intel.conf`. AMD에서는 오류로 끝나 실패한 유닛으로 보였음) |
+| 전원 연결 시 PCIe ASPM 끔, 라이브·설치본 (라운드 18) | `usr/lib/delayos/delay-pcie-pm`, `62-delay-pcie-pm.rules` | GPU·NVMe·USB·사운드 링크가 전송 사이에 잠들지 않음(L1 해제 2~100+ µs), 망가진 ASPM(AER 오류 폭주, NVMe/NIC 끊김) 원인 제거. 배터리: 펌웨어 기본 |
+| `skew_tick=1`, `kernel.timer_migration=0`, `rq_affinity=2` (라운드 18) | 커널 옵션, `99-delay-performance.conf`, `60-ioschedulers.rules` | CPU별 틱 엇갈림(jiffies 잠금 경쟁 감소), 타이머가 제 CPU에 남음(게임 코어로 넘어가지 않음), I/O 완료가 요청한 CPU에서 |
+| 유선 Xbox 패드(xpad) 자동 절전 안 함 (라운드 18) | `50-delay-usb-hid-pm.rules` | xpad 장치는 HID가 아니라 벤더 클래스 ff: HID 규칙이 놓쳤음 |
+| NVIDIA `NVreg_TemporaryFilePath=/var/tmp` (라운드 18, 안정성) | `etc/modprobe.d/delay.conf` | 절전 때 VRAM을 RAM 기반 /tmp 대신 디스크에 저장(RTX 5080은 16 GB: RAM이 모자라면 절전 실패나 검은 화면 복귀) |
 
 ## 이미 들어 있던 것 (확인만 함)
 
@@ -70,10 +74,10 @@ NIC 인터럽트 같은 항목은 VM에서 측정 자체가 불가능합니다.
 |---|---|
 | `mitigations=off` | 보안. 기본값 금지 |
 | `processor.max_cstate=0`, `idle=poll`, `cpu_dma_latency=0` 고정 | 코어가 깊은 C-state에 들어가지 못하면 9950X3D의 부스트 여유(전력·온도 예산)가 줄고 SMT 형제 스레드가 느려짐. 깨어남 지연(C6 수십 µs)보다 잃는 클럭이 큼 |
-| `pcie_aspm=off` | 노트북 전력/발열 손해. GPU·NVMe는 부하 중 ASPM에 들어가지 않음. NVMe APST는 이미 `nvme_core.default_ps_max_latency_us=0` |
+| `pcie_aspm=off` (부팅 옵션) | 노트북 배터리에서도 전력/발열 손해. 대신(라운드 18) 실행 중에 전원 따라 바꿈: 전원 연결·데스크톱은 `performance`, 배터리는 펌웨어 기본(`delay-pcie-pm`, 위) |
 | `nohz_full`, `isolcpus` | 원 가이드 저자도 이득 없음. 게임은 많은 스레드를 씀 |
 | `threadirqs` + rtirq 우선순위 | 우선순위 조정 없이 켜면 오히려 인터럽트 처리가 늦어지고, 조정은 장치마다 달라 일반 배포 기본값으로 부적합. VM에서 측정 불가 |
-| `nosoftlockup`, `skew_tick=1`, `tsc=reliable`, `kernel.timer_migration=0` | 이득이 잡음 수준(4초마다의 hrtimer, 틱 정렬). tsc는 이미 클럭소스 |
+| `nosoftlockup`, `tsc=reliable` | `nowatchdog`이 소프트 락업 감지를 이미 끔. `tsc=reliable`은 TSC 검사를 건너뛰어 TSC가 깨진 펌웨어에서 위험(안정성 우선). (`skew_tick=1`, `kernel.timer_migration=0`은 여기 있었고 라운드 18부터 적용: 작은 이득, 안정성 위험 없음) |
 | libinput 디바운스 끔 (`ModelBouncingKeys`) | libinput은 튀는(bouncing) 스위치가 감지될 때만 디바운스를 켜고 누름은 지연하지 않음. 정상 마우스에서 이득 0, 낡은 스위치에서는 더블클릭이 생김 |
 | `KWIN_DRM_NO_AMS=1` | AMS는 atomic modesetting. 커널 6.8+와 KWin 6은 atomic async flip으로 tearing을 하므로 필요 없고, 끄면 VRR·HDR·다중 모니터가 깨질 수 있음 |
 | KWin `LatencyPolicy` | KWin 6.8 바이너리에 이 키가 없음(`strings libkwin.so.6`): 이미 읽히지 않는 설정. KWin은 렌더 시간을 재서 합성 시점을 스스로 잡고, 안전 여유는 `KWIN_DRM_OVERRIDE_SAFETY_MARGIN`으로만 바뀜. 그 여유는 데스크톱 합성에만 쓰이고, 전체 화면 게임은 tearing(비동기 플립) + 직접 스캔아웃으로 합성 일정을 거치지 않으므로 줄이지 않음(놓친 프레임만 늘어남) |

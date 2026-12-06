@@ -258,7 +258,7 @@ grep -q '^GRUB_DISABLE_OS_PROBER' /etc/default/grub || echo 'GRUB_DISABLE_OS_PRO
 # by default), 1 ms USB polling for mice, keyboards and controllers that ask for 4 to 10 ms, and no
 # kernel audit (nothing on DelayOS reads it; it only filled the journal). delayos-settings-base adds
 # the same to systems installed before (_latency_cmdline).
-sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="quiet loglevel=3 rd.udev.log_level=3 systemd.show_status=false rd.systemd.show_status=false vt.global_cursor_default=0 splash nowatchdog nvme_core.default_ps_max_latency_us=0 split_lock_detect=off zswap.enabled=0 mitigations=auto workqueue.power_efficient=false usbhid.mousepoll=1 usbhid.kbpoll=1 usbhid.jspoll=1 audit=0"/' /etc/default/grub
+sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="quiet loglevel=3 rd.udev.log_level=3 systemd.show_status=false rd.systemd.show_status=false vt.global_cursor_default=0 splash nowatchdog nvme_core.default_ps_max_latency_us=0 split_lock_detect=off zswap.enabled=0 mitigations=auto workqueue.power_efficient=false usbhid.mousepoll=1 usbhid.kbpoll=1 usbhid.jspoll=1 audit=0 skew_tick=1"/' /etc/default/grub
 sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="DelayOS"/' /etc/default/grub
 # grub-mkconfig sorts linux-lts before linux-delayos, so the default entry booted the LTS
 # fallback kernel: pin linux-delayos as the top-level entry (GRUB >= 2.12)

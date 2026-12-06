@@ -12,3 +12,7 @@ ACTION=="add|bind", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_interface", ATTR{bInter
 # to the installed one alike (both read this file).
 ACTION=="add|bind", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_interface", ATTR{bInterfaceClass}=="01", \
     RUN+="/bin/sh -c 'echo on > /sys%p/../power/control'"
+# Wired Xbox-type controllers (xpad: vendor class ff, not HID), round 18: never autosuspended either, the first
+# input after a quiet moment would wait for a USB resume.
+ACTION=="add|bind", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_interface", DRIVER=="xpad", \
+    RUN+="/bin/sh -c 'echo on > /sys%p/../power/control'"

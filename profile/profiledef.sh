@@ -119,6 +119,7 @@ file_permissions=(
   ["/usr/lib/delayos/delay-vm-autofit"]="0:0:755"
   ["/usr/lib/delayos/delay-display-defaults"]="0:0:755"
   ["/usr/lib/delayos/delay-net-latency"]="0:0:755"
+  ["/usr/lib/delayos/delay-pcie-pm"]="0:0:755"
   ["/usr/bin/delay-steam-launch"]="0:0:755"
   ["/usr/bin/delay-bench"]="0:0:755"
   ["/usr/lib/delayos/delay-kernel-bench"]="0:0:755"

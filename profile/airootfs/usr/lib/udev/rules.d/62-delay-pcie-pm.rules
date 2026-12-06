@@ -1,0 +1,5 @@
+# DelayOS: PCIe ASPM off on mains power and on desktops, the firmware's choice on battery
+# (/usr/lib/delayos/delay-pcie-pm; docs/ko/latency.md). At boot: when the PCI host bridge appears (every PC has
+# 0000:00:00.0); later: when a mains supply goes online or offline.
+ACTION=="add", SUBSYSTEM=="pci", KERNEL=="0000:00:00.0", RUN+="/usr/lib/delayos/delay-pcie-pm"
+ACTION=="change", SUBSYSTEM=="power_supply", ENV{POWER_SUPPLY_TYPE}=="Mains", RUN+="/usr/lib/delayos/delay-pcie-pm"
