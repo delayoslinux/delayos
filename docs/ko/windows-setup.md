@@ -167,7 +167,7 @@ DelayOS 파티션을 그 끝까지 늘린 뒤 `btrfs filesystem resize max /`, �
 - 서비스 켜기: 이미지에서는 켜지 않고, 설치 도우미가 붙이는 커널 인수 `systemd.wants=delay-autoinstall.service`가 그 한 번의 부팅에서만 시작합니다(`build.sh`는 바꾸지 않음). 서비스에도 `ConditionKernelCommandLine=delay.autoinstall=1`이 있습니다.
 - `packages/delayos-live-only.list`: 새 파일 목록. 서비스 파일은 실행 비트가 없어도 되도록 `python3 …`으로 실행합니다(`profiledef.sh`는 바꾸지 않음).
 - 새 파일: `usr/local/bin/delay-autoinstall`, `usr/lib/delayos/autoinstall/{delay-autoinstall-ui,autoinstall.qml}`,
-  `etc/systemd/system/delay-autoinstall{,-finalize}.service`, `etc/xdg/autostart/org.delayos.AutoInstall.desktop`.
+  `etc/systemd/system/delay-autoinstall{,-finalize}.service`, `etc/xdg/autostart/org.delayos.Session.desktop`.
 
 ## ISO는 어디서 받나
 

@@ -1,8 +1,7 @@
 #!/usr/bin/python3 -I
-# delay-nobrowser [URL]: the last handler for web links (etc/xdg/mimeapps.list). DelayOS ships Firefox as the
-# default browser, so this only shows when every browser was removed (mimeapps.list lists every browser before
-# it): a link then opens this small window instead of nothing. It offers the browsers of the Delay Store (one
-# click each) and copies the link so it can be pasted later.
+# delay-nobrowser [URL]: the last handler for web links (etc/xdg/mimeapps.list). DelayOS ships no web browser:
+# until one is installed (first-start wizard or the Store), a link opens this small window instead of nothing.
+# It offers the browsers of the Delay Store (one click each) and copies the link so it can be pasted later.
 import subprocess
 import sys
 sys.path.append("/usr/share/delayos/apps/common")

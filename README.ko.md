@@ -14,15 +14,15 @@ DelayOS는 Arch Linux와 KDE Plasma 6(Wayland) 위에 만든 게이밍 중심 �
 
 ## 받기 (빌드 없이 설치)
 
-> 지금은 **베타**입니다. **[ISO 다운로드](https://delayos.org/download/)**(`delayos-YYYY.MM.DD-x86_64.iso`와 `.sha256`, [SourceForge](https://sourceforge.net/projects/delayos/files/)에서 받음: ISO가 GitHub Releases의 파일당 2GB 제한보다 큼). 사이트: [delayos.org](https://delayos.org/). 올리는 방법과 검증 절차는 [docs/ko/release.md](docs/ko/release.md)에 있습니다. ISO 크기는 약 4.2~4.3 GB입니다 <!-- size: measure --> (다음 빌드에서 잴 때까지 추정치). NVIDIA 드라이버, DKMS용 커널 헤더, 기본 브라우저 Firefox가 들어 있어 인터넷 없이도 완전히 설치됩니다. Chrome, LibreOffice, GIMP 같은 앱은 Store에서 한 번에 설치합니다.
+> 지금은 **베타**입니다. **[ISO 다운로드](https://delayos.org/download/)**(`delayos-YYYY.MM.DD-x86_64.iso`와 `.sha256`, [SourceForge](https://sourceforge.net/projects/delayos/files/)에서 받음: ISO가 GitHub Releases의 파일당 2GB 제한보다 큼). 사이트: [delayos.org](https://delayos.org/). 올리는 방법과 검증 절차는 [docs/ko/release.md](docs/ko/release.md)에 있습니다. ISO 크기는 약 4.2~4.3 GB입니다 <!-- size: measure --> (다음 빌드에서 잴 때까지 추정치). NVIDIA 드라이버와 DKMS용 커널 헤더가 들어 있어 인터넷 없이도 완전히 설치됩니다. 웹 브라우저는 들어 있지 않고, 시작하기 마법사에서 고른 브라우저(Chrome, Firefox, Edge, Brave, Opera, Vivaldi)를 설치합니다. LibreOffice, GIMP 같은 앱은 Store에서 한 번에 설치합니다.
 
 1. ISO를 받고 `.sha256`으로 확인합니다: `sha256sum -c delayos-*.iso.sha256` (Windows: `Get-FileHash`).
 2. Rufus(ISO 모드 또는 DD 모드)나 balenaEtcher로 USB에 굽습니다.
 3. USB로 부팅해서 "DelayOS 설치"를 실행합니다. 디스크를 건드리지 않고 먼저 써 보려면 설치하지 않고 라이브로 써도 됩니다.
 
 **하나의 다운로드, 두 가지 에디션.** 설치 프로그램의 "에디션 선택"에서 고릅니다.
-- **전체** (기본): 인터넷 없이 모든 것: Windows 앱과 게임(Wine + Proton), Steam, Android 앱, 다른 리눅스용 앱(.deb/.rpm), NVIDIA PC에는 NVIDIA 드라이버, Firefox, Store, KDE 부가 앱 전부. 설치 크기 약 X GB <!-- size: measure -->.
-- **라이트**: 바탕 화면, DelayOS 기본 앱, Firefox, 드라이버, 입력기, Windows 앱(Wine). 화면 효과는 가볍게, zram 상한은 작게 시작합니다. 게임용 Proton은 Store에서 한 번에 설치하고, "모두 설치 (Full로 전환)"로 나머지도 받을 수 있습니다. 설치 크기 약 X GB <!-- size: measure -->.
+- **전체** (기본): 인터넷 없이 모든 것: Windows 앱과 게임(Wine + Proton), Steam, Android 앱, 다른 리눅스용 앱(.deb/.rpm), NVIDIA PC에는 NVIDIA 드라이버, Store, KDE 부가 앱 전부. 설치 크기 약 X GB <!-- size: measure -->.
+- **라이트**: 바탕 화면, DelayOS 기본 앱, PDF 보기, 드라이버, 입력기, Windows 앱(Wine). 화면 효과는 가볍게, zram 상한은 작게 시작합니다. 게임용 Proton은 Store에서 한 번에 설치하고, "모두 설치 (Full로 전환)"로 나머지도 받을 수 있습니다. 설치 크기 약 X GB <!-- size: measure -->.
 
 자세한 내용: [docs/ko/install-edition.md](docs/ko/install-edition.md).
 

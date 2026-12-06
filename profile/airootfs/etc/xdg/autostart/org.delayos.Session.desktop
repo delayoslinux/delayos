@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=DelayOS
+Comment=DelayOS login tasks: display defaults, performance mode, Steam defaults, welcome and notices (each only when needed)
+Icon=delayos-settings
+# one entry for all DelayOS login tasks (usr/lib/delayos/delay-session-start); no "$" here (the xdg-autostart
+# generator escapes it)
+Exec=/usr/lib/delayos/delay-session-start
+Terminal=false
+NoDisplay=true
+StartupNotify=false
+X-KDE-autostart-phase=2
+X-KDE-StartupNotify=false

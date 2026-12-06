@@ -61,7 +61,7 @@ PlasmoidItem {
         launchInPlace: true
         hideActivatedLaunchers: true
         sortMode: TaskManager.TasksModel.SortManual
-        launcherList: Plasmoid.configuration.launchers
+        launcherList: root.cleanLaunchers(Plasmoid.configuration.launchers)
         onLauncherListChanged: {
             if (JSON.stringify(launcherList) !== JSON.stringify(Plasmoid.configuration.launchers))
                 Plasmoid.configuration.launchers = launcherList
@@ -151,6 +151,20 @@ PlasmoidItem {
         }
     }
     function setSearchMode(m) { Plasmoid.configuration.searchMode = m }
+    // one pin per entry: the old Settings "Taskbar pins > Reset" (removed in round 18) could write the whole list as
+    // ONE entry ("applications:a.desktop,applications:b.desktop"), which showed as a single blank, dark slot.
+    // Such an entry is split again here, and the clean list is written back (onLauncherListChanged).
+    function cleanLaunchers(l) {
+        var out = []
+        for (var i = 0; l && i < l.length; i++) {
+            var parts = String(l[i]).split(",")
+            for (var j = 0; j < parts.length; j++) {
+                var p = parts[j].trim()
+                if (p.length && out.indexOf(p) < 0) out.push(p)
+            }
+        }
+        return out
+    }
     function barEntries() {
         var e = [
             { text: Tr.t("검색"), glyph: "search", submenu: [

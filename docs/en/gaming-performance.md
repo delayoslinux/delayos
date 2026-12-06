@@ -5,7 +5,7 @@ This is the configuration for getting the same or higher frame rates than Window
 | Feature | Files | When it runs |
 |---|---|---|
 | CPU-optimized packages and kernel | `/usr/local/bin/delay-cpu-opt`, `delay-cpu-opt.service` | At install time (if a network is available), otherwise at first boot, and from the Drivers app |
-| Proton default tool | `/usr/bin/delay-steam-compat`, `/etc/xdg/autostart/org.delayos.SteamCompat.desktop` | The shell decides at every login (`delay-steam-compat-session`; Python runs only when the Proton/Steam packages, tool folders, or `config.vdf` changed, 14.6 of system-optimization.md) |
+| Proton default tool | `/usr/bin/delay-steam-compat`, `/etc/xdg/autostart/org.delayos.Session.desktop` | The shell decides at every login (`delay-steam-compat-session`; Python runs only when the Proton/Steam packages, tool folders, or `config.vdf` changed, 14.6 of system-optimization.md) |
 | Ryzen X3D | `/usr/lib/udev/rules.d/62-delay-x3d.rules`, `delay-gamemode-root` | At boot, gaming mode |
 | GPU drivers | `/usr/local/bin/delay-gpu-setup`, Drivers app | At install time, after turning on the CPU-optimized packages, Drivers app |
 | Game mode | `/usr/local/bin/delay-gamemode`, `delay-gamemode-root`, `/usr/bin/delay-game` | Control Center switch (Win+G), GameMode hook |

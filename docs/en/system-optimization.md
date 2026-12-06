@@ -684,6 +684,7 @@ window was opened.
 
 Earlier round: `org.delayos.AutoInstall.desktop` has the shell read `/proc/cmdline` and launch Python only when `delay.autoinstall=1` (19 → 1.2 ms),
 and `org.delayos.SnapshotBoot.desktop` uses `case` instead of `grep` (2.2 → 1.2 ms).
+Round 18: the eight DelayOS entries (display defaults, performance mode, Steam defaults, VM autofit, welcome, snapshot notice, Windows setup notice, automatic installation) are one, `org.delayos.Session.desktop` → `/usr/lib/delayos/delay-session-start`. Task Manager's startup apps list one DelayOS line instead of eight, and a login starts one systemd user unit for them instead of eight. Each task keeps its own shell test and runs side by side with the others.
 
 ### 14.7 Minimal ↔ Full (`delay-edition`)
 

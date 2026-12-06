@@ -18,7 +18,6 @@ usr/lib/delayos/unsquashfs-lowmem
 # (first start after the installation); unpackaged because nothing there needs updates of them.
 etc/systemd/system/delay-autoinstall.service
 etc/systemd/system/delay-autoinstall-finalize.service
-etc/xdg/autostart/org.delayos.AutoInstall.desktop
 usr/local/bin/delay-autoinstall
 usr/lib/delayos/autoinstall/
 usr/lib/delayos/delay-calamares-clean

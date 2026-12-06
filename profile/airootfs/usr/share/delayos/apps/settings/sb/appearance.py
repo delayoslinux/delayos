@@ -239,11 +239,6 @@ def set_autohide(on):
     return {"ok": True}
 
 
-def reset_pins():
-    rc, _ = sh(["delay-shell-layout", "reset-pins"], 30)
-    return {"ok": rc == 0}
-
-
 # ---- Start: how 모든 앱 opens ---------------------------------------------------
 # "list": the Windows 11 style list inside Start; "grid": the full-screen app grid (the design before round 17).
 # The user's choice: ~/.config/delayos/StartAllApps.qml; the system default (the Korean ISO writes "grid"):

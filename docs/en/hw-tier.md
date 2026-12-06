@@ -125,7 +125,7 @@ would only mean losing features (Korean XIM, accessibility, secret storage). The
 
 The hardware tier is decided by the PC; the performance mode is chosen by the user. Click once on the "Performance mode" chip in Control Center, or in Settings › System › Power ›
 Performance mode (Korean UI: 제어 센터, 설정 › 시스템 › 전원 › 성능 모드, "성능 모드"), and a confirmation card listing what changes appears; "Switch" ("전환") applies it right away (no logout).
-The mode is saved in `~/.config/delayos/perfmode` and persists across logins (`/etc/xdg/autostart/org.delayos.PerfMode.desktop`
+The mode is saved in `~/.config/delayos/perfmode` and persists across logins (`/etc/xdg/autostart/org.delayos.Session.desktop`
 → `delay-perfmode login`), and when you change to another mode, everything that was changed is restored.
 
 | Mode | What it does (`/usr/local/bin/delay-perfmode`) |

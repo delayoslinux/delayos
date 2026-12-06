@@ -686,6 +686,7 @@ registry 없음)에서 `proton-delayos`가 `"0"`에 쓰이고 `registry.vdf`는 
 
 앞 라운드: `org.delayos.AutoInstall.desktop`은 셸이 `/proc/cmdline`을 읽어 `delay.autoinstall=1`일 때만 Python을 띄움(19 → 1.2 ms),
 `org.delayos.SnapshotBoot.desktop`은 `grep` 대신 `case`(2.2 → 1.2 ms).
+18라운드: DelayOS 항목 8개(디스플레이 기본값, 성능 모드, Steam 기본값, VM 화면 맞춤, 시작하기, 스냅샷 안내, Windows 설치 안내, 자동 설치)를 `org.delayos.Session.desktop` → `/usr/lib/delayos/delay-session-start` 하나로 합쳤습니다. 작업 관리자의 시작 앱에는 DelayOS 한 줄만 보이고, 로그인할 때 systemd 사용자 유닛도 8개가 아니라 1개만 시작합니다. 작업마다 셸 검사는 그대로이고 서로 기다리지 않고 함께 실행됩니다.
 
 ### 14.7 Minimal ↔ Full (`delay-edition`)
 

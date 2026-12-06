@@ -5,7 +5,7 @@ Documentation=file:///usr/lib/delayos/delay-display-defaults
 ConditionVirtualization=no
 
 [Service]
-# started at login (org.delayos.DisplayDefaults.desktop) and by the KWin script delayos_displaydefaults when a
+# started at login (org.delayos.Session.desktop) and by the KWin script delayos_displaydefaults when a
 # display is connected or removed; a start while one runs waits for it (oneshot)
 Type=oneshot
 ExecStart=/usr/lib/delayos/delay-display-defaults

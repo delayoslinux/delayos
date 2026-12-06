@@ -10,7 +10,7 @@ generator and re-run it. Preview: `docs/reports/icons-preview.html`.
 |---|---|---|---|
 | App tile | 64 | `icons/DelayOS/scalable/apps`, copy in `icons/hicolor/scalable/apps` | DelayOS apps, game placeholders, generic utilities |
 | Object | 64 | `scalable/places`, `scalable/mimetypes`, `scalable/devices` | folders, trash, file types, drives |
-| Line glyph | 24 | `symbolic/*`, `delayos/shell/icons`, `syskit/.../glyphs`, `settings/icons` | tray, actions, in-app glyphs |
+| Line glyph | 24 | `symbolic/*`, `tools/shell-icons` (→ `DelayShell/icons.js`), `syskit/.../glyphs`, `settings/icons` | tray, actions, in-app glyphs |
 | Category tile | 64 | `scalable/categories` | `delayos-settings-*` (a line glyph on an ink tile) |
 
 The logo (`delayos-logo`, `start-here*`, `distributor-logo`) is the brand mark and is not part of the set's
@@ -87,8 +87,10 @@ only shadow is the tile's own (the tile shape again, 1.2 units lower, `#0A1030` 
   - icon theme: `class="ColorScheme-Text"` and `currentColor`, default `#e8eaee`. Plasma, Kirigami and
     KIconLoader recolour them for dark and light schemes, so there is one file per glyph and no
     separate dark/light variant.
-  - `shell/icons` (stroke `#000`) and `syskit/.../glyphs` (stroke `#fff`): loaded by path and tinted by
-    the QML (`isMask`).
+  - `tools/shell-icons` (stroke `#000`): sources only. `tools/shell-icons.py` turns them into path data
+    (`DelayShell/icons.js`) that `DelayShell/Glyph.qml` draws with QtQuick.Shapes in any colour (round 18:
+    Kirigami's `isMask` tint left glyphs made of `<path>` elements only black on dark menus).
+  - `syskit/.../glyphs` (stroke `#fff`): loaded by path and tinted by the QML (`isMask`).
   - `settings/icons`: stroke B500, drawn as is inside the sidebar tile.
 - Names: `delayos-sym-<name>` for our own glyphs; freedesktop/KDE names as `<name>-symbolic.svg`, and
   for actions and status also `<name>.svg` (the tray asks for the plain name).
@@ -114,7 +116,7 @@ only shadow is the tile's own (the tile shape again, 1.2 units lower, `#0A1030` 
    then `QT_QPA_PLATFORM=offscreen python3 assets-src/icon_sheet.py <dir>` (needs PySide6): it renders
    the PNG contact sheets with QtSvg and lists any file the renderer rejects.
 
-The generator empties `icons/DelayOS`, `shell/icons` and the syskit `glyphs` folder before writing, so a
+The generator empties `icons/DelayOS` and the syskit `glyphs` folder before writing, so a
 name that is removed from the tables disappears from the image. No icon cache is shipped: Qt and KDE read
 the theme directly, and the theme has no `icon-theme.cache`.
 

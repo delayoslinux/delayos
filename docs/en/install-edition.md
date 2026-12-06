@@ -27,7 +27,7 @@ Everything:
   are about 160 MB smaller ([diet](diet.md)).
 - The NVIDIA driver on a PC with an NVIDIA GPU (Turing / GTX 16xx / RTX 20xx or newer; removed offline on every other PC).
 - The fallback kernel `linux-lts` (GRUB advanced options) comes from the network: during the installation, or, when the PC was installed offline, automatically at the first start with a network (`delay-online-setup`, round 18).
-- Firefox as the default browser. Chrome is not preinstalled: it is one click in the Store (so are Edge, Brave, Opera and Vivaldi).
+- No web browser: a preinstalled one is already old after the first update, and people want different ones. The first-start wizard installs the one you pick (Chrome, Firefox, Edge, Brave, Opera or Vivaldi) in one click; the Store has them all any time.
 - The Store, and all the KDE extras (text editor Kate, document viewer Okular, KDE Connect, disk usage, weather, clock, character map).
 
 ## Lite
@@ -35,7 +35,7 @@ Everything:
 The desktop and what you need every day:
 
 - The core DelayOS apps: Files, Settings, Store, Task Manager, Notepad, Calculator, Terminal, Capture.
-- Firefox (default browser) and VLC (video playback).
+- Okular (PDF viewer) and VLC (video playback). The browser comes from the first-start wizard or the Store, as in Full.
 - Drivers, including the NVIDIA driver when the PC has an NVIDIA GPU.
 - Input methods.
 - The Delay Engine on Wine (wine-staging, wine-mono, wine-gecko): Windows apps work; add Proton for games from the Store.
@@ -54,7 +54,7 @@ Lite copies the same system as Full and then removes these packages, offline, wi
 | `vkd3d`, `lib32-vkd3d` | Direct3D 12 for Wine, needed mainly by games. |
 | `waydroid` (+ its helper and script, `python-pyclip`, `lxc`) | Android apps need a whole Android system in the background. |
 | `distrobox`, `podman`, `fuse-overlayfs` | "Linux app support" for .deb/.rpm files; installed in one click when you open one. |
-| `kate`, `okular`, `kdeconnect`, `filelight`, `kweather`, `kclock`, `kcharselect` | KDE extras; Notepad and Firefox (PDF) cover the basics. All in the Store. |
+| `kate`, `kdeconnect`, `filelight`, `kweather`, `kclock`, `kcharselect` | KDE extras; Notepad covers the basics. All in the Store. (Okular stays: with no browser in the image it is the PDF viewer.) |
 | `linux-delayos-v4l2loopback` | Virtual camera (screen as webcam), only needed with OBS. |
 | `ttf-carlito`, `ttf-caladea` | Office metric fonts, only needed for office documents. |
 

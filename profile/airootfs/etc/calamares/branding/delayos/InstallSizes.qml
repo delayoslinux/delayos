@@ -3,7 +3,7 @@
 // GiB / MiB, rounded. Update the numbers when the image changes much (packages-medium.x86_64,
 // profile/packages.x86_64, usr/share/delayos/minimal-remove.list).
 // SIZE-TODO (size: measure): every number below is an ESTIMATE. Full: measured before the ISO diet, then corrected
-// for Firefox, the kernel headers + compilers for DKMS and the NVIDIA driver; Lite: Full minus the Lite list
+// for the kernel headers + compilers for DKMS and the NVIDIA driver; Lite: Full minus the Lite list
 // (Proton ~1.2 GB, Steam runtime bits, Waydroid, Podman, KDE extras). idle RAM: 0 = not measured (the page then
 // shows no RAM line). Fill all of them from the VM measurements (4 GB and 2 GB VMs, BIOS and UEFI).
 import QtQuick

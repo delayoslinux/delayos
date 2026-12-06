@@ -1,5 +1,5 @@
-// DelayOS round 18: Firefox is the preinstalled default browser again (after round 17 shipped none), and the Store is
-// pinned next to File Explorer and Task Manager (new installations: layout templates, browser first, Store last).
+// DelayOS round 18: the Store is pinned next to File Explorer and Task Manager (new installations: layout templates,
+// browser first when one is installed, Store last).
 // A taskbar that still has exactly a default of round 17 gets the same pins as a new installation:
 //   File Explorer, Task Manager                  -> [Firefox,] File Explorer, Task Manager, Store
 //   <browser>, File Explorer, Task Manager       -> <browser>, File Explorer, Task Manager, Store
@@ -30,7 +30,7 @@ function migrated(v) {
 panels().forEach(function (p) {
     p.widgets("org.delayos.dock").forEach(function (w) {
         w.currentConfigGroup = ["General"];
-        ["launchers", "defaultLaunchers"].forEach(function (k) {
+        ["launchers"].forEach(function (k) {
             var n = migrated(w.readConfig(k));
             if (n) w.writeConfig(k, n);
         });

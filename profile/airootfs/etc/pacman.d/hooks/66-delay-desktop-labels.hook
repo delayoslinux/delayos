@@ -1,0 +1,14 @@
+# Desktop icon names without the black box Plasma puts behind them when the desktop is drawn by the CPU
+# (no usable GPU: VMs without 3D, llvmpipe). /usr/lib/delayos/delay-desktop-labels adds an outline to the label
+# in plasma-desktop's FolderItemDelegate.qml, again after every update of either side.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Path
+Target = usr/share/plasma/plasmoids/org.kde.desktopcontainment/contents/ui/FolderItemDelegate.qml
+Target = usr/lib/delayos/delay-desktop-labels
+
+[Action]
+Description = Applying DelayOS desktop icon labels...
+When = PostTransaction
+Exec = /usr/lib/delayos/delay-desktop-labels

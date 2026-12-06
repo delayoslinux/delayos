@@ -263,12 +263,9 @@ lib32-vkd3d
 libnotify
 
 ## ───────── Everyday apps ─────────
-# Firefox is the preinstalled default browser (etc/xdg/mimeapps.list, pinned on the taskbar). The first-start
-# wizard offers "Keep Firefox" (default) or Chrome, Edge, Brave, Opera, Vivaldi from the Store in one click.
-# firefox-i18n-ko: Korean UI (small); other languages from Firefox's own language settings. delay-nobrowser
-# stays as the last handler for a system where every browser was removed.
-firefox
-firefox-i18n-ko
+# No web browser in the image (round 18, again as in round 17): a preinstalled one is already old after the
+# first update, and people want different ones. The first-start wizard installs the chosen one (Chrome, Firefox,
+# Edge, Brave, Opera, Vivaldi) in one click, the Store any time; until then a web link opens delay-nobrowser.
 vlc
 
 ## ───────── Low-memory session (≤512 MB RAM) ─────────

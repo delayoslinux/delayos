@@ -125,7 +125,7 @@ KDE Plasma 6 Wayland 세션의 바닥은 이 구성에서 약 **600–650 MB PSS
 
 하드웨어 등급은 PC가 정하고, 성능 모드는 사용자가 고릅니다. 제어 센터의 "성능 모드" 칩이나 설정 › 시스템 › 전원 ›
 성능 모드에서 한 번 누르면, 무엇이 바뀌는지 적힌 확인 카드가 뜨고 "전환"으로 바로 적용됩니다(로그아웃 없음).
-모드는 `~/.config/delayos/perfmode`에 남아 다시 로그인해도 유지되고(`/etc/xdg/autostart/org.delayos.PerfMode.desktop`
+모드는 `~/.config/delayos/perfmode`에 남아 다시 로그인해도 유지되고(`/etc/xdg/autostart/org.delayos.Session.desktop`
 → `delay-perfmode login`), 다른 모드로 바꾸면 바꿨던 것이 모두 원래대로 돌아갑니다.
 
 | 모드 | 하는 일 (`/usr/local/bin/delay-perfmode`) |

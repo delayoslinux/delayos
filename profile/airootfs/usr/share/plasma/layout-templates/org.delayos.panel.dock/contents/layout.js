@@ -37,7 +37,6 @@ var dock = dockPanel.addWidget("org.delayos.dock");
 dock.currentConfigGroup = ["General"];
 dock.writeConfig("mode", "dock");
 dock.writeConfig("launchers", savedPins() || pins());
-dock.writeConfig("defaultLaunchers", pins());
 // bar menu options chosen in the other layout (delay-shell-layout saves them next to the pins)
 try {
     var saved = ConfigFile("delayosrc", "Dock");

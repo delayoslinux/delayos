@@ -284,7 +284,7 @@ sudo delay-deploy apply delayos.dimg /dev/nvme0n1p2 --replace-system   # @만 �
 | `/usr/lib/udev/rules.d/62-delayos-recovery.rules` | 복구 파티션 숨기기 |
 | `/usr/lib/delayos/delay-recovery-info`, `org.delayos.recovery.policy` | 설정 앱이 암호 없이 상태를 읽는 통로 (변경은 `delay-sys-helper recovery …`, 암호 필요) |
 | `/usr/share/delayos/apps/settings/{sb/recovery.py,qml/pages/Recovery.qml}` | 설정 › 시스템 › 복구 |
-| `/etc/xdg/autostart/org.delayos.SnapshotBoot.desktop` | 스냅샷으로 부팅했을 때 복구 페이지 열기 |
+| `/etc/xdg/autostart/org.delayos.Session.desktop` | 스냅샷으로 부팅했을 때 복구 페이지 열기 |
 | `/usr/lib/calamares/modules/delayos_recoverypart`, `delayos_factory` | 설치 프로그램 단계 |
 | `recovery/profile`, `recovery/build-recovery.sh` | 복구 환경의 archiso 프로필과 빌드 스크립트 |
 | `/etc/snapper/configs/root`, `/etc/mkinitcpio.conf.d/delayos-snapshots.conf` | `delay-snapshot setup`이 씀 |

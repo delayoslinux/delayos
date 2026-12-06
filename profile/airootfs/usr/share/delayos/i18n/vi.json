@@ -208,7 +208,7 @@
  "가벼운 구성: 데스크톱, 파일 탐색기, 설정, Store, 터미널, 계산기, 한글 입력, 드라이버, 게임 모드만 설치되고 전원 모드는 '절전'으로 시작합니다. 나머지는 Store에서 추가하거나 '추천 구성 다시 설치'로 한 번에 설치할 수 있습니다.": "Nhẹ: chỉ cài màn hình nền, File Explorer, Cài đặt, Store, Terminal, Máy tính, bộ gõ tiếng Hàn, trình điều khiển và Chế độ trò chơi, và chế độ nguồn bắt đầu ở 'Tiết kiệm điện'. Thêm phần còn lại trong Store, hoặc tất cả cùng lúc bằng 'Cài lại bộ đề xuất'.",
  "가벼운 구성으로 설치해도 Store의 '추천 구성 다시 설치' 한 번이면 전체 구성이 됩니다(인터넷 연결 필요).": "Bản cài Nhẹ sẽ thành Đầy đủ chỉ với một lần bấm 'Cài lại bộ đề xuất' trong Store (cần kết nối Internet).",
  "가벼운 구성이라 게임용 Proton, Steam, Android 앱, 다른 Linux 시스템의 앱을 쓰는 기능 등이 빠져 있습니다. 버튼 하나로 모두 설치해 Full로 바꿀 수 있습니다. 인터넷 연결이 필요합니다.": "Lite là bộ nhẹ: không có Proton cho trò chơi, Steam, ứng dụng Android, ứng dụng từ các hệ thống Linux khác và nhiều thứ khác. Một nút sẽ cài tất cả và chuyển sang Full. Cần kết nối Internet.",
- "가벼운 구성입니다: 데스크톱, 파일, 설정, Store, 작업 관리자, 메모장, 계산기, 터미널, 캡처, Firefox, 드라이버, 입력기, 게이밍 모드. 화면 효과를 줄여 오래된 PC에서도 빠릅니다.": "Bộ nhẹ: màn hình nền, File Explorer, Cài đặt, Store, Trình quản lý Tác vụ, Notepad, Máy tính, Terminal, Cắt, Firefox, trình điều khiển, bộ gõ và Chế độ trò chơi. Ít hiệu ứng hình ảnh hơn giúp chạy nhanh cả trên PC cũ.",
+ "가벼운 구성입니다: 데스크톱, 파일, 설정, Store, 작업 관리자, 메모장, 계산기, 터미널, 캡처, 드라이버, 입력기, 게이밍 모드. 화면 효과를 줄여 오래된 PC에서도 빠릅니다.": "Bộ nhẹ: màn hình nền, File Explorer, Cài đặt, Store, Trình quản lý Tác vụ, Notepad, Máy tính, Terminal, Cắt, trình điều khiển, bộ gõ và Chế độ trò chơi. Ít hiệu ứng hình ảnh hơn giúp chạy nhanh cả trên PC cũ.",
  "가변 새로 고침 빈도 (VRR)": "Tốc độ làm mới biến thiên (VRR)",
  "가상 데스크톱": "Màn hình nền ảo",
  "가장 일치하는 항목": "Kết quả phù hợp nhất",

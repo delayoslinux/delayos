@@ -26,7 +26,6 @@ etc/tmpfiles.d/delay-mglru.conf
 etc/tmpfiles.d/delay-performance.conf
 etc/xdg/MangoHud/MangoHud.conf
 etc/xdg/xdg-desktop-portal/kde-portals.conf
-etc/xdg/autostart/org.delayos.SteamCompat.desktop
 usr/bin/delay-bench
 usr/bin/delay-game
 usr/bin/delay-steam-compat
@@ -72,7 +71,6 @@ etc/grub.d/
 usr/local/bin/delay-deploy
 usr/local/bin/delay-recovery-ctl
 usr/local/bin/delay-snapshot
-etc/xdg/autostart/org.delayos.SnapshotBoot.desktop
 usr/lib/delayos/delay-recovery-info
 # what the install medium carries next to the live image (packages, recovery environment)
 usr/lib/delayos/delay-medium
@@ -102,6 +100,10 @@ usr/share/polkit-1/actions/org.delayos.recovery.policy
 # render profile: software rendering without a GPU
 etc/xdg/plasma-workspace/env/delay-render.sh
 usr/lib/delayos/delay-render-detect
+usr/lib/delayos/delay-desktop-labels
+usr/lib/delayos/delay-session-start
+etc/xdg/autostart/org.delayos.Session.desktop
+etc/pacman.d/hooks/66-delay-desktop-labels.hook
 usr/lib/delayos/delay-greeter-watch
 # inbound firewall (nftables rules; unit and NetworkManager drop-in are under usr/lib/systemd/)
 usr/lib/delayos/firewall.nft

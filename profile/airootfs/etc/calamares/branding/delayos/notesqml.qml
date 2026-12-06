@@ -56,7 +56,7 @@ Rectangle {
                 { key: "lite", title: "Lite", badge: "", glyph: "delayos-sym-leaf.svg",
                   gb: sizes.liteGb, plainGb: sizes.litePlainGb, ramMb: sizes.liteIdleMb,
                   sub: Tr.t("Windows 앱 (Wine) · 게임용 Proton은 Store에서 추가"),
-                  body: Tr.t("가벼운 구성입니다: 데스크톱, 파일, 설정, Store, 작업 관리자, 메모장, 계산기, 터미널, 캡처, Firefox, 드라이버, 입력기, 게이밍 모드. 화면 효과를 줄여 오래된 PC에서도 빠릅니다.") }
+                  body: Tr.t("가벼운 구성입니다: 데스크톱, 파일, 설정, Store, 작업 관리자, 메모장, 계산기, 터미널, 캡처, 드라이버, 입력기, 게이밍 모드. 화면 효과를 줄여 오래된 PC에서도 빠릅니다.") }
             ]
             Item {
                 width: 640

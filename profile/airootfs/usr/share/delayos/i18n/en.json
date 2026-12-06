@@ -714,7 +714,7 @@
  "가벼운 구성: 데스크톱, 파일 탐색기, 설정, Store, 터미널, 계산기, 한글 입력, 드라이버, 게임 모드만 설치되고 전원 모드는 '절전'으로 시작합니다. 나머지는 Store에서 추가하거나 '추천 구성 다시 설치'로 한 번에 설치할 수 있습니다.": "Lite: only the desktop, File Explorer, Settings, the Store, Terminal, Calculator, Korean input, drivers and Game mode are installed, and the power mode starts as 'Power saver'. Add the rest in the Store, or all at once with 'Reinstall recommended set'.",
  "가벼운 구성으로 설치해도 Store의 '추천 구성 다시 설치' 한 번이면 전체 구성이 됩니다(인터넷 연결 필요).": "A Lite install becomes Full with one click on 'Reinstall recommended set' in the Store (internet connection needed).",
  "가벼운 구성이라 게임용 Proton, Steam, Android 앱, 다른 Linux 시스템의 앱을 쓰는 기능 등이 빠져 있습니다. 버튼 하나로 모두 설치해 Full로 바꿀 수 있습니다. 인터넷 연결이 필요합니다.": "Lite is the lighter set: Proton for games, Steam, Android apps, apps from other Linux systems and more are not included. One button installs all of it and switches to Full. An internet connection is needed.",
- "가벼운 구성입니다: 데스크톱, 파일, 설정, Store, 작업 관리자, 메모장, 계산기, 터미널, 캡처, Firefox, 드라이버, 입력기, 게이밍 모드. 화면 효과를 줄여 오래된 PC에서도 빠릅니다.": "The light set: desktop, Files, Settings, Store, Task Manager, Notepad, Calculator, Terminal, Capture, Firefox, drivers, input methods and game mode. Fewer visual effects keep it fast on older PCs.",
+ "가벼운 구성입니다: 데스크톱, 파일, 설정, Store, 작업 관리자, 메모장, 계산기, 터미널, 캡처, 드라이버, 입력기, 게이밍 모드. 화면 효과를 줄여 오래된 PC에서도 빠릅니다.": "The light set: desktop, Files, Settings, Store, Task Manager, Notepad, Calculator, Terminal, Capture, drivers, input methods and game mode. Fewer visual effects keep it fast on older PCs.",
  "가벼운 코드 편집기": "Lightweight code editor",
  "가변 새로 고침 빈도 (VRR)": "Variable refresh rate (VRR)",
  "가상 데스크톱": "Virtual desktops",

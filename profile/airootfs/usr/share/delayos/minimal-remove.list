@@ -38,7 +38,6 @@ fuse-overlayfs
 
 ## ───────── Large KDE extras (Notepad, Task Manager, Files, Calculator, Capture are DelayOS's own) ─────────
 kate
-okular
 kdeconnect
 filelight
 kweather

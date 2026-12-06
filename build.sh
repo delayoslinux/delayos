@@ -1017,7 +1017,7 @@ export LC_ALL=C
 # Qt WebEngine (about 280 MB installed) should not be in the image at all: delayos-settings-base provides
 # signon-ui, the only thing that pulled it in (purpose -> kaccounts-integration -> signon-ui). Should anything
 # bring it in again, it goes here, with KDE's online-accounts pieces that only it needed, unless something else
-# in the image still requires it (logged). The browser of the image (Firefox) has its own engine.
+# in the image still requires it (logged). (The image has no web browser; the one users install brings its own engine.)
 # kaccounts-integration stays: purpose (the Share menu) needs it.
 # only a package installed under its own name: signon-ui is also provided by delayos-settings-base, which must stay
 web=(); for p in qt6-webengine qt6-webview signon-ui kaccounts-providers; do [[ $(pacman -Qq "$p" 2>/dev/null) == "$p" ]] && web+=("$p"); done

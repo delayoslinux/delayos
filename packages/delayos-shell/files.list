@@ -28,18 +28,15 @@ etc/xdg/plasma-workspace/env/delay-hwtier.sh
 etc/xdg/plasma-workspace/env/delay-windowkeys.sh
 etc/xdg/spectaclerc
 # performance modes (Control Center chip, 설정 › 시스템 › 전원): the switcher and its login hook
-etc/xdg/autostart/org.delayos.PerfMode.desktop
 usr/bin/delay-darkmode
 usr/bin/delay-run-in-terminal
 usr/bin/delay-shell
 usr/lib/delayos/delay-desktop-menu
 usr/lib/delayos/delay-kcm-route
 # VM display follows the host window size under Wayland (exits at once on real hardware)
-etc/xdg/autostart/org.delayos.VmAutofit.desktop
 usr/lib/delayos/delay-vm-autofit
 # displays: native resolution at the highest refresh rate + VRR "Automatic" (login + hotplug via the KWin script; a
 # setting changed by hand stays)
-etc/xdg/autostart/org.delayos.DisplayDefaults.desktop
 usr/lib/delayos/delay-display-defaults
 usr/lib/systemd/user/delay-display-defaults.service
 usr/lib/delayos/qml/

@@ -52,6 +52,9 @@ _URL_RE = re.compile(r"^https://[A-Za-z0-9.-]+(/[A-Za-z0-9/_.~%?=&+:-]*)?$")
 # the Store offered "설치" for the Chrome that is already there and installed a second copy.
 NATIVE = {
     "com.google.chrome": ("google-chrome", "google-chrome"),
+    # the welcome wizard installs Firefox from the repo (and the first round-18 images shipped it): shown as installed,
+    # opened and removed as that package instead of a second copy from Flathub
+    "org.mozilla.firefox": ("firefox", "firefox"),
 }
 
 

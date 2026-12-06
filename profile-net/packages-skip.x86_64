@@ -38,9 +38,6 @@ switcheroo-control
 mesa-utils
 lib32-pipewire
 ## ───────── Apps of the installed desktop ─────────
-# the default browser: the installed system gets it, the net live session does not need it
-firefox
-firefox-i18n-ko
 kate
 kcalc
 spectacle

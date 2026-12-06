@@ -462,7 +462,7 @@ Code and configuration only; nothing here was measured yet. Items marked **real 
   set. The earlier note here ("KWin 6 default is Automatic") was wrong. `usr/lib/delayos/delay-display-defaults`
   (user unit `delay-display-defaults.service`) sets, once per monitor, the native size at the highest rate and VRR
   "Automatic" (VRR only for full-screen games) on monitors that report VRR.
-- **Triggers, no daemon:** at login (`/etc/xdg/autostart/org.delayos.DisplayDefaults.desktop`) and when a display is
+- **Triggers, no daemon:** at login (`/etc/xdg/autostart/org.delayos.Session.desktop`) and when a display is
   connected or removed (KWin script `delayos_displaydefaults`: `workspace.screensChanged` → systemd `StartUnit`). One
   `kscreen-doctor -j` per run.
 - **A setting changed by hand stays:** per monitor (EDID sha256, else connector name) the script remembers what it set

@@ -80,7 +80,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import icon_glyphs as IG  # noqa: E402
 
 HICOLOR = os.path.join(OUT, 'usr/share/icons/hicolor/scalable/apps')
-SHELL_DIR = os.path.join(OUT, 'usr/share/delayos/shell/icons')
+# round 18: the shell glyph SVGs are sources in the repository (tools/shell-icons); tools/shell-icons.py turns them
+# into DelayShell/icons.js (drawn as paths), the image ships no SVG for them
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SHELL_DIR = os.path.join(REPO, 'tools', 'shell-icons')
 SYSKIT_DIR = os.path.join(OUT, 'usr/share/delayos/apps/syskit/qml/DelaySys/glyphs')
 SETTINGS_DIR = os.path.join(OUT, 'usr/share/delayos/apps/settings/icons')
 FILES_FOLDER = os.path.join(OUT, 'usr/share/delayos/apps/files/qml/folder.svg')
@@ -512,7 +515,7 @@ def build():
                 put(T + 'symbolic/%s/%s.svg' % (ctx, n), svg)
             used.setdefault(g, []).append(n)
     for fn, g in IG.SHELL.items():
-        put('usr/share/delayos/shell/icons/%s.svg' % fn, flat_svg(IG.G[g], '#000'))
+        put(os.path.join(SHELL_DIR, '%s.svg' % fn), flat_svg(IG.G[g], '#000'))
     for fn, g in IG.SYSKIT.items():
         put('usr/share/delayos/apps/syskit/qml/DelaySys/glyphs/%s.svg' % fn, flat_svg(IG.G[g], '#fff'))
     for n in sorted(IG.G):
@@ -592,7 +595,8 @@ def main():
     args = [a for a in sys.argv[2:]]
     files, cat = build()
     # the theme directory is rebuilt from scratch so stale names never survive
-    for d in (THEME, SHELL_DIR, SYSKIT_DIR):
+    # (tools/shell-icons is a source folder with a few hand-drawn glyphs too: it is not emptied)
+    for d in (THEME, SYSKIT_DIR):
         if os.path.isdir(d) and '--keep' not in args:
             shutil.rmtree(d)
     for rel, text in files.items():
@@ -611,6 +615,7 @@ def main():
         dirs[os.path.dirname(rel)] = dirs.get(os.path.dirname(rel), 0) + 1
     for d in sorted(dirs):
         print('%4d  %s' % (dirs[d], d))
+    subprocess.run([sys.executable, os.path.join(REPO, 'tools', 'shell-icons.py')], check=True)
 
 
 if __name__ == '__main__':

@@ -167,7 +167,7 @@ Integration points (nothing else is changed):
 - Enabling the service: it is not enabled in the image; the kernel argument `systemd.wants=delay-autoinstall.service` that the setup helper appends starts it for that one boot only (`build.sh` is unchanged). The service also has `ConditionKernelCommandLine=delay.autoinstall=1`.
 - `packages/delayos-live-only.list`: new file list. The service file is run as `python3 …` so it does not need an executable bit (`profiledef.sh` is unchanged).
 - New files: `usr/local/bin/delay-autoinstall`, `usr/lib/delayos/autoinstall/{delay-autoinstall-ui,autoinstall.qml}`,
-  `etc/systemd/system/delay-autoinstall{,-finalize}.service`, `etc/xdg/autostart/org.delayos.AutoInstall.desktop`.
+  `etc/systemd/system/delay-autoinstall{,-finalize}.service`, `etc/xdg/autostart/org.delayos.Session.desktop`.
 
 ## Where to get the ISO
 

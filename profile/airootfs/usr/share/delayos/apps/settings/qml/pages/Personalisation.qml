@@ -95,12 +95,6 @@ SPage {
         enabled: !pg.isTaskbar
         SToggle { checked: ap.st.autohide; onToggled: (on) => { ap.st = Object.assign({}, ap.st, { autohide: on }); win.call("sb.appearance.set_autohide", [on]) } }
     }
-    SRow {
-        icon: "window-pin"; iconColor: Theme.accentText
-        title: qsTr("작업 표시줄 고정 항목")
-        subtitle: qsTr("작업 표시줄에 처음 있던 앱을 되돌립니다. 설치된 앱은 그대로 유지됩니다.")
-        SButton { text: qsTr("초기화"); onClicked: win.call("sb.appearance.reset_pins", [], function(r) { win.toast(qsTr("고정 항목을 초기화했습니다")) }) }
-    }
     SHeader { text: qsTr("시작"); property string key: "start"; function highlight() {} }
     SRow {
         key: "allapps"; icon: "view-list-icons"; iconColor: Theme.accentText

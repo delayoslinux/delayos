@@ -25,7 +25,7 @@ function migrated(v) {
 panels().forEach(function (p) {
     p.widgets("org.delayos.dock").forEach(function (w) {
         w.currentConfigGroup = ["General"];
-        ["launchers", "defaultLaunchers"].forEach(function (k) {
+        ["launchers"].forEach(function (k) {
             var n = migrated(w.readConfig(k));
             if (n) w.writeConfig(k, n);
         });

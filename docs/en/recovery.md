@@ -284,7 +284,7 @@ sudo delay-deploy apply delayos.dimg /dev/nvme0n1p2 --replace-system   # replace
 | `/usr/lib/udev/rules.d/62-delayos-recovery.rules` | Hiding the recovery partition |
 | `/usr/lib/delayos/delay-recovery-info`, `org.delayos.recovery.policy` | Channel through which the Settings app reads the state without a password (changes go through `delay-sys-helper recovery …`, password required) |
 | `/usr/share/delayos/apps/settings/{sb/recovery.py,qml/pages/Recovery.qml}` | Settings › System › Recovery |
-| `/etc/xdg/autostart/org.delayos.SnapshotBoot.desktop` | Open the recovery page when booted from a snapshot |
+| `/etc/xdg/autostart/org.delayos.Session.desktop` | Open the recovery page when booted from a snapshot |
 | `/usr/lib/calamares/modules/delayos_recoverypart`, `delayos_factory` | Installer steps |
 | `recovery/profile`, `recovery/build-recovery.sh` | The recovery environment's archiso profile and build script |
 | `/etc/snapper/configs/root`, `/etc/mkinitcpio.conf.d/delayos-snapshots.conf` | Written by `delay-snapshot setup` |

@@ -464,7 +464,7 @@ Android 앱 296 / 640, 터미널 146 / 500, 작업 관리자 차가움 648, 계�
   `vrrPolicy … value_or(VrrPolicy::Never)`)이고, 예전 설정이 남긴 느린 모드는 그대로 둡니다. 여기 있던 "KWin 6 기본이
   자동" 설명은 틀렸습니다. `usr/lib/delayos/delay-display-defaults`(사용자 유닛 `delay-display-defaults.service`)가
   모니터마다 한 번, 기본 크기·최고 주사율과 VRR "자동"(전체 화면 게임에서만 VRR)을 설정합니다(VRR은 지원하는 모니터만).
-- **실행 시점, 데몬 없음:** 로그인 때(`/etc/xdg/autostart/org.delayos.DisplayDefaults.desktop`)와 디스플레이를
+- **실행 시점, 데몬 없음:** 로그인 때(`/etc/xdg/autostart/org.delayos.Session.desktop`)와 디스플레이를
   연결·분리할 때(KWin 스크립트 `delayos_displaydefaults`: `workspace.screensChanged` → systemd `StartUnit`). 한 번에
   `kscreen-doctor -j` 한 번.
 - **직접 바꾼 설정은 그대로:** 모니터마다(EDID sha256, 없으면 커넥터 이름) 설정한 값을

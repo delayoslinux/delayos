@@ -1,5 +1,5 @@
 #!/bin/bash
-# DelayOS login hook of the welcome wizard (org.delayos.Welcome.desktop): `delay-welcome --autostart` is Python
+# DelayOS login hook of the welcome wizard (org.delayos.Session.desktop): `delay-welcome --autostart` is Python
 # (it reads delayosrc and ends at once once the wizard was finished). The shell reads the user's own
 # ~/.config/delayosrc first: [Welcome] Done=true there is the answer Python would give (the user's file is
 # the first one of KConfig's cascade), so Python starts only on the first logins, or when the answer is not

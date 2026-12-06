@@ -1,6 +1,6 @@
 #!/usr/bin/python3 -I
 """Full-screen progress of the unattended installation (delay-autoinstall run) in the live session,
-plus the account form. Started by /etc/xdg/autostart/org.delayos.AutoInstall.desktop; does nothing
+plus the account form. Started by /etc/xdg/autostart/org.delayos.Session.desktop; does nothing
 unless the PC was started with delay.autoinstall=1 (DelayOS 설치 도우미). docs/ko/windows-setup.md"""
 import json
 import os

@@ -5,7 +5,7 @@
 | 기능 | 파일 | 언제 동작하나 |
 |---|---|---|
 | CPU 맞춤 패키지와 커널 | `/usr/local/bin/delay-cpu-opt`, `delay-cpu-opt.service` | 설치할 때(네트워크가 있으면), 없으면 첫 부팅 때, 그리고 드라이버 앱 |
-| Proton 기본 도구 | `/usr/bin/delay-steam-compat`, `/etc/xdg/autostart/org.delayos.SteamCompat.desktop` | 로그인할 때마다 셸이 판단(`delay-steam-compat-session`, Proton/Steam 패키지·도구 폴더·`config.vdf`가 바뀌었을 때만 Python, 14.6 of system-optimization.md) |
+| Proton 기본 도구 | `/usr/bin/delay-steam-compat`, `/etc/xdg/autostart/org.delayos.Session.desktop` | 로그인할 때마다 셸이 판단(`delay-steam-compat-session`, Proton/Steam 패키지·도구 폴더·`config.vdf`가 바뀌었을 때만 Python, 14.6 of system-optimization.md) |
 | Ryzen X3D | `/usr/lib/udev/rules.d/62-delay-x3d.rules`, `delay-gamemode-root` | 부팅할 때, 게이밍 모드 |
 | GPU 드라이버 | `/usr/local/bin/delay-gpu-setup`, 드라이버 앱 | 설치할 때, CPU 맞춤 패키지를 켠 뒤, 드라이버 앱 |
 | 게임 모드 | `/usr/local/bin/delay-gamemode`, `delay-gamemode-root`, `/usr/bin/delay-game` | 제어 센터 스위치(Win+G), GameMode 훅 |

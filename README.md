@@ -16,15 +16,15 @@ DelayOS is a gaming-focused distribution built on Arch Linux and KDE Plasma 6 (W
 
 ## Download (no build needed)
 
-**[Download the ISO](https://delayos.org/download/)** (`delayos-YYYY.MM.DD-x86_64.iso` plus `.sha256`, served from [SourceForge](https://sourceforge.net/projects/delayos/files/); the ISO is larger than GitHub's 2 GB release file limit). Website: [delayos.org](https://delayos.org/). Publishing steps and verification: [docs/en/release.md](docs/en/release.md). The ISO is about 4.2-4.3 GB <!-- size: measure --> (estimate until the next build is measured) and installs fully offline: the NVIDIA driver, the kernel headers for DKMS and Firefox (the default browser) are included; apps like Chrome, LibreOffice, GIMP install from the Store in one click.
+**[Download the ISO](https://delayos.org/download/)** (`delayos-YYYY.MM.DD-x86_64.iso` plus `.sha256`, served from [SourceForge](https://sourceforge.net/projects/delayos/files/); the ISO is larger than GitHub's 2 GB release file limit). Website: [delayos.org](https://delayos.org/). Publishing steps and verification: [docs/en/release.md](docs/en/release.md). The ISO is about 4.2-4.3 GB <!-- size: measure --> (estimate until the next build is measured) and installs fully offline: the NVIDIA driver and the kernel headers for DKMS are included. A web browser is not: the first-start wizard installs the one you pick (Chrome, Firefox, Edge, Brave, Opera, Vivaldi), and apps like LibreOffice and GIMP install from the Store in one click.
 
 1. Download the ISO and verify it: `sha256sum -c delayos-*.iso.sha256` (Windows: `Get-FileHash`).
 2. Write it to a USB stick with Rufus (ISO or DD mode), balenaEtcher, or `dd`.
 3. Boot the stick and run "DelayOS Install". You can also just try the live session without installing.
 
 **One download, two editions.** The installer asks "Choose your edition":
-- **Full** (default): everything, offline: Windows apps and games (Wine + Proton), Steam, Android apps, apps from other Linux systems (.deb/.rpm), the NVIDIA driver on NVIDIA PCs, Firefox, the Store and all KDE extras. About X GB installed <!-- size: measure -->.
-- **Lite**: the desktop, the core DelayOS apps, Firefox, drivers, input methods and Windows apps (Wine), with a lighter look and a smaller zram cap; Proton for games is one click in the Store, and "Install everything (switch to Full)" brings the rest. About X GB installed <!-- size: measure -->.
+- **Full** (default): everything, offline: Windows apps and games (Wine + Proton), Steam, Android apps, apps from other Linux systems (.deb/.rpm), the NVIDIA driver on NVIDIA PCs, the Store and all KDE extras. About X GB installed <!-- size: measure -->.
+- **Lite**: the desktop, the core DelayOS apps, a PDF viewer, drivers, input methods and Windows apps (Wine), with a lighter look and a smaller zram cap; Proton for games is one click in the Store, and "Install everything (switch to Full)" brings the rest. About X GB installed <!-- size: measure -->.
 
 Details: [docs/en/install-edition.md](docs/en/install-edition.md).
 

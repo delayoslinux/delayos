@@ -1,0 +1,36 @@
+#!/bin/bash
+# DelayOS login tasks in ONE autostart entry (/etc/xdg/autostart/org.delayos.Session.desktop, round 18).
+# Until round 18 these were eight entries (display defaults, performance mode, Steam defaults, VM autofit, welcome,
+# snapshot notice, Windows setup notice, automatic installation): eight lines in Task Manager's startup apps and
+# eight systemd user units at every login. Each task still decides with shell tests alone whether it has
+# anything to do, and starts its program only then; the tasks run side by side, none waits for another.
+# A task whose package is not installed is skipped (each lives in its own package).
+kde=0; [[ :${XDG_CURRENT_DESKTOP:-}: == *:KDE:* ]] && kde=1
+read -r cmdline < /proc/cmdline
+L=/usr/lib/delayos
+
+# native resolution / highest refresh rate for displays not seen before: a user unit, which the KWin script also
+# starts on a hotplug, so two runs never overlap
+(( kde )) && [[ -e /usr/lib/systemd/user/delay-display-defaults.service ]] \
+  && systemctl --user start --no-block delay-display-defaults.service
+# the performance mode picked in the Control Center, again after a login
+(( kde )) && [[ -x /usr/local/bin/delay-perfmode ]] && /usr/local/bin/delay-perfmode login </dev/null &
+# Proton as Steam's default tool (and Steam's language before its first start): shell tests, Python only on a change
+[[ -x $L/delay-steam-compat-session ]] && $L/delay-steam-compat-session </dev/null &
+# inside a VM: follow the window size (blocks on a kernel uevent socket, no CPU while idle)
+[[ -x $L/delay-vm-autofit ]] && systemd-detect-virt -q && $L/delay-vm-autofit </dev/null &
+# booted from a snapshot (GRUB "boot an earlier state"): show where to keep it
+[[ $cmdline == *subvol=@snapshots/* && -x /usr/bin/delay-settings ]] && /usr/bin/delay-settings recovery </dev/null &
+if (( kde )); then
+  # automatic installation (live medium started with delay.autoinstall=1): its progress screen
+  [[ $cmdline == *delay.autoinstall=1* && -e $L/autoinstall/delay-autoinstall-ui ]] \
+    && /usr/bin/python3 $L/autoinstall/delay-autoinstall-ui </dev/null &
+  # first sign-in: the welcome wizard (reads ~/.config/delayosrc first, Python only until it is done)
+  [[ -x $L/delay-welcome-session ]] && $L/delay-welcome-session </dev/null &
+  # hidden Windows setup: only a failed attempt or a queued MOK enrolment is reported
+  [[ -x /usr/local/bin/delay-winsetup ]] && grep -qs -e '^STATE=.failed' -e '^SB_MOK=.queued' /etc/delayos/winsetup.conf \
+    && /usr/local/bin/delay-winsetup session-notify </dev/null &
+fi
+# the entry's unit ends with its last task (the VM autofit stays for the whole session)
+wait
+exit 0

@@ -26,7 +26,7 @@ ISO는 **하나**입니다. 설치 프로그램에 "에디션 선택" 페이지�
   설치된 시스템이 약 160 MB 작아졌습니다([다이어트](diet.md)).
 - NVIDIA GPU가 있는 PC에는 NVIDIA 드라이버(Turing / GTX 16xx / RTX 20xx 이상. 다른 PC에서는 인터넷 없이 지웁니다).
 - 예비 커널 `linux-lts`(GRUB 고급 옵션)는 인터넷에서 받습니다: 설치 중에, 또는 인터넷 없이 설치한 PC는 처음 인터넷이 연결된 시작 때 자동으로(`delay-online-setup`, 라운드 18).
-- 기본 브라우저 Firefox. Chrome은 미리 들어 있지 않고 Store에서 한 번 눌러 설치합니다(Edge, Brave, Opera, Vivaldi도 마찬가지).
+- 웹 브라우저는 없습니다. 미리 넣은 브라우저는 첫 업데이트 뒤 이미 옛 버전이고, 사람마다 쓰는 브라우저가 다릅니다. 시작하기 마법사에서 고른 브라우저(Chrome, Firefox, Edge, Brave, Opera, Vivaldi)를 한 번에 설치하고, Store에서도 언제든 설치할 수 있습니다.
 - Store와 KDE 부가 앱 전부(텍스트 편집기 Kate, 문서 보기 Okular, KDE Connect, 디스크 사용량, 날씨, 시계, 문자표).
 
 ## 라이트
@@ -34,7 +34,7 @@ ISO는 **하나**입니다. 설치 프로그램에 "에디션 선택" 페이지�
 바탕 화면과 매일 쓰는 것만 들어 있습니다.
 
 - DelayOS 기본 앱: 파일, 설정, Store, 작업 관리자, 메모장, 계산기, 터미널, 캡처.
-- Firefox(기본 브라우저)와 VLC(동영상 재생).
+- Okular(PDF 보기)와 VLC(동영상 재생). 브라우저는 전체와 같이 시작하기 마법사나 Store에서 설치합니다.
 - 드라이버(NVIDIA GPU가 있는 PC에는 NVIDIA 드라이버도).
 - 입력기.
 - Wine으로 돌아가는 딜레이엔진(wine-staging, wine-mono, wine-gecko): Windows 앱은 그대로 실행되고, 게임용 Proton은 Store에서 추가합니다.
@@ -53,7 +53,7 @@ ISO는 **하나**입니다. 설치 프로그램에 "에디션 선택" 페이지�
 | `vkd3d`, `lib32-vkd3d` | Wine의 Direct3D 12. 주로 게임에 필요합니다. |
 | `waydroid` (+ 도우미와 스크립트, `python-pyclip`, `lxc`) | Android 앱은 뒤에서 Android 시스템 전체를 돌려야 합니다. |
 | `distrobox`, `podman`, `fuse-overlayfs` | .deb/.rpm 파일용 "Linux 앱 지원". 그런 파일을 열 때 한 번 눌러 설치합니다. |
-| `kate`, `okular`, `kdeconnect`, `filelight`, `kweather`, `kclock`, `kcharselect` | KDE 부가 앱. 기본은 메모장과 Firefox(PDF)로 충분합니다. 모두 Store에 있습니다. |
+| `kate`, `kdeconnect`, `filelight`, `kweather`, `kclock`, `kcharselect` | KDE 부가 앱. 기본은 메모장으로 충분합니다. 모두 Store에 있습니다. (Okular는 남깁니다: 이미지에 브라우저가 없으니 PDF 보기 앱입니다.) |
 | `linux-delayos-v4l2loopback` | 가상 카메라(화면을 웹캠으로). OBS를 쓸 때만 필요합니다. |
 | `ttf-carlito`, `ttf-caladea` | 오피스 문서용 호환 글꼴. 오피스 문서에만 필요합니다. |
 

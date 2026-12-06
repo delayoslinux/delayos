@@ -1,0 +1,54 @@
+#!/usr/bin/python3 -I
+# delay-desktop-labels: desktop icon names without the dark box behind them (66-delay-desktop-labels.hook, after
+# every plasma-desktop update).
+#
+# Plasma draws the names of desktop icons with PlasmaExtras.ShadowedLabel: a drop shadow when Qt Quick draws with
+# the GPU, and a black box at 45 % behind every name when it draws with the CPU (GraphicsInfo.Software). DelayOS
+# uses the CPU scene graph for plasmashell on PCs and VMs without a usable GPU (delay-render-detect, llvmpipe), so
+# exactly there every name sat on a box. This adds three things to the label in FolderItemDelegate.qml:
+#   style: Text.Outline with the CPU renderer on the desktop (a thin dark edge keeps white names readable on light
+#          wallpapers, as the shadow does with a GPU), styleColor 60 % black,
+#   an invisible Item that hides the label's box (ShadowedLabel's only child below the text, z < 0).
+# With a GPU nothing changes (Text.Normal, and the box is not shown there anyway).
+# The file is changed only when the line we anchor on is there exactly once and no DelayOS edit is in it yet;
+# otherwise it is left as it is (the names then keep Plasma's own look).
+import os
+import sys
+
+F = "/usr/share/plasma/plasmoids/org.kde.desktopcontainment/contents/ui/FolderItemDelegate.qml"
+ANCHOR = "renderShadow: main.isOnRootView && !renaming"
+MARK = "DelayOS (delay-desktop-labels)"
+
+try:
+    with open(F, encoding="utf-8") as f:
+        src = f.read()
+except OSError:
+    sys.exit(0)
+if MARK in src:
+    sys.exit(0)
+lines = src.split("\n")
+hits = [i for i, l in enumerate(lines) if l.strip() == ANCHOR]
+if len(hits) != 1:
+    print("delay-desktop-labels: Plasma changed FolderItemDelegate.qml, left as it is", file=sys.stderr)
+    sys.exit(0)
+i = hits[0]
+pad = lines[i][:len(lines[i]) - len(lines[i].lstrip())]
+add = [
+    "// " + MARK + ": with the CPU renderer an outline instead of the black box behind the name",
+    "style: GraphicsInfo.api === GraphicsInfo.Software && main.isOnRootView ? Text.Outline : Text.Normal",
+    "styleColor: Qt.rgba(0, 0, 0, 0.6)",
+    "Item {",
+    "    visible: false",
+    "    Component.onCompleted: {",
+    "        const c = parent.children",
+    "        for (let k = 0; k < c.length; k++)",
+    "            if (c[k].z < 0) c[k].visible = false",
+    "    }",
+    "}",
+]
+lines[i + 1:i + 1] = [pad + a for a in add]
+tmp = F + ".delayos-tmp"
+with open(tmp, "w", encoding="utf-8") as f:
+    f.write("\n".join(lines))
+os.chmod(tmp, 0o644)
+os.replace(tmp, F)

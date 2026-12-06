@@ -1,5 +1,5 @@
 #!/bin/bash
-# DelayOS login hook of the Steam defaults (org.delayos.SteamCompat.desktop): runs /usr/bin/delay-steam-compat
+# DelayOS login hook of the Steam defaults (org.delayos.Session.desktop): runs /usr/bin/delay-steam-compat
 # (Python, 15 ms) only when its result can have changed since the last time it finished. Shell tests only:
 #   - no Proton folder and no first Steam start to prepare (language): nothing to do;
 #   - a stamp ~/.cache/delayos/steam-compat.stamp (written after a run that was not cut short by a running Steam)

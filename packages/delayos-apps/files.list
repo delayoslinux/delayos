@@ -1,6 +1,5 @@
 # DelayOS apps (PySide6 + QML): Settings, Store, Task Manager, Files, Notepad, Calculator, ...
 etc/pacman.d/hooks/70-delay-pycache.hook
-etc/xdg/autostart/org.delayos.Welcome.desktop
 usr/bin/delay-android-apps
 usr/bin/delay-calc
 usr/bin/delay-drivers

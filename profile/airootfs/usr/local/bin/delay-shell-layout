@@ -4,7 +4,6 @@
 #   delay-shell-layout dock            top bar + floating dock
 #   delay-shell-layout taskbar         one full-width bottom taskbar, no top bar (default)
 #   delay-shell-layout autohide on|off auto-hide the dock (dock look only)
-#   delay-shell-layout reset-pins      put back the apps the dock started with
 #   delay-shell-layout look dark|light glass theme + window frame + colour scheme
 #   delay-shell-layout sync-look       make the glass theme + window frame match the current colour scheme
 #   delay-shell-layout status          prints "layout=dock|taskbar" and "autohide=true|false"
@@ -69,9 +68,6 @@ case "${1:-status}" in
     set_ autohide "$v"
     mode=$([[ $v == true ]] && echo autohide || echo windowsgobelow)
     ps_eval "panels().forEach(function(p){ var w = p.widgets(\"org.delayos.dock\"); if (w.length) { w[0].currentConfigGroup=[\"General\"]; if (w[0].readConfig(\"mode\") != \"taskbar\") p.hiding = \"$mode\"; } });" >/dev/null ;;
-  reset-pins)
-    kwriteconfig6 --file "$CFG" --group Dock --key launchers --delete
-    ps_eval 'panels().forEach(function(p){ p.widgets("org.delayos.dock").forEach(function(w){ w.currentConfigGroup=["General"]; var d = w.readConfig("defaultLaunchers"); if (d) w.writeConfig("launchers", d); w.reloadConfig(); }); });' >/dev/null ;;
   look)
     # dark|light: shell glass theme + window frame + colour scheme in one go (delay-darkmode may call this)
     if [[ ${2:-dark} == light ]]; then dt=DelayOS-Light; deco=DelayOS-Light; cs=DelayLight; else dt=DelayOS; deco=DelayOS; cs=DelayDark; fi

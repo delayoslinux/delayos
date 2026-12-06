@@ -6,7 +6,7 @@ seen, but gives it VRR "Never" (outputconfigurationstore.cpp, generateConfig), a
 earlier configuration or tool had set.
 
 Run by delay-display-defaults.service (user unit), which is started
-  - at login (/etc/xdg/autostart/org.delayos.DisplayDefaults.desktop), and
+  - at login (/etc/xdg/autostart/org.delayos.Session.desktop), and
   - when the list of displays changes (KWin script delayos_displaydefaults: workspace.screensChanged).
 No daemon, no timer: one kscreen-doctor -j and at most one kscreen-doctor change per display per run.
 

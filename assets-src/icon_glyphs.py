@@ -302,7 +302,7 @@ SYM_NAMES += ['arrow-down', 'arrow-up-down', 'arrow-left-right', 'menu', 'fullsc
               'microphone-off', 'battery-missing', 'contrast', 'bell-filled', 'activity', 'scan', 'pin-filled',
               'star-filled', 'touchpad', 'cursor', 'users', 'apk', 'flag', 'lightbulb', 'lang', 'command', 'font']
 
-# /usr/share/delayos/shell/icons/<name>.svg (DelayShell Glyph): file name -> glyph
+# tools/shell-icons/<name>.svg (DelayShell Glyph, via tools/shell-icons.py -> icons.js): file name -> glyph
 SHELL = {
     'activity': 'activity', 'arrow-left-right': 'arrow-left-right', 'ball': 'ball', 'battery-charging': 'battery-charging',
     'battery': 'battery', 'bell-filled': 'bell-filled', 'bell-off': 'bell-off', 'bell': 'bell',
