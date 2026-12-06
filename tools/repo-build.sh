@@ -418,6 +418,15 @@ build_proton() {
   [[ $popt == O2 ]] || psfx="-$popt"
   install -d -o "$BUILDER" -g "$BUILDER" "$pw"
   grep -q "^$BUILDER:" /etc/subuid 2>/dev/null || usermod --add-subuids 200000-265535 --add-subgids 200000-265535 "$BUILDER"
+  # The builder has no systemd user session here (no login, no linger): rootless podman then prints cgroup
+  # warnings into the output that Proton's configure.sh reads as the container's UID ("integer expected",
+  # "File owner's UID doesn't map"). cgroupfs and a file event log need no user session.
+  local bhome; bhome=$(getent passwd "$BUILDER" | cut -d: -f6)
+  if [[ -n $bhome && ! -f $bhome/.config/containers/containers.conf ]]; then
+    install -d -o "$BUILDER" -g "$BUILDER" "$bhome/.config" "$bhome/.config/containers"
+    printf '[engine]\ncgroup_manager = "cgroupfs"\nevents_logger = "file"\n' > "$bhome/.config/containers/containers.conf"
+    chown "$BUILDER:$BUILDER" "$bhome/.config/containers/containers.conf"
+  fi
   for lv in ${sel:-generic znver4}; do
     case $lv in generic) flavor=v3 ;; znver4) flavor=znver4 ;; znver5) flavor=znver5 ;; *) warn "proton: no flavour for level $lv"; continue ;; esac
     log "proton-delayos ($flavor): building Proton from source in the Steam Runtime SDK container (hours)"
