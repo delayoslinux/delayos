@@ -5,7 +5,6 @@ ckbcomp
 yay-bin
 protonup-qt
 ?game-devices-udev
-?xpadneo-dkms
 ?python-pyclip
 ?waydroid-script-git
 ?waydroid-helper

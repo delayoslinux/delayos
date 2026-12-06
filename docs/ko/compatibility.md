@@ -54,7 +54,7 @@ VMware, 2 vCPU, 공개 ISO(2026.11.29) + 이번 변경(Lite 막대, unsquashfs �
 
 | GPU | 드라이버 | 상태 |
 |---|---|---|
-| NVIDIA Turing 이상 (GTX 16xx, RTX) | nvidia-open-dkms + 32비트 + VA-API(`libva-nvidia-driver`, 이번에 추가) | ☑️ `delay-gpu-setup`이 설치. Turing 노트북 런타임 절전 |
+| NVIDIA Turing 이상 (GTX 16xx, RTX) | linux-delayos-nvidia-open(미리 빌드) + 32비트 + VA-API(`libva-nvidia-driver`, 이번에 추가) | ☑️ `delay-gpu-setup`이 설치. Turing 노트북 런타임 절전 |
 | NVIDIA Maxwell/Pascal/Volta (GTX 750–10xx) | nvidia-580xx (CPU 최적화/CachyOS 저장소가 켜지면) 그 전에는 nouveau | ⚠️ |
 | NVIDIA Kepler 이전 (GTX 600/700 일부 이하) | nouveau (+ NVK Vulkan은 Kepler 이상에서 일부) | ⚠️ 470xx/390xx는 Wayland(GBM)를 제대로 못 해 넣지 않음 |
 | AMD GCN 1/2 (HD 7000, R7/R9 200) | amdgpu 강제(`si_support/cik_support=1`) → RADV Vulkan | ☑️ |

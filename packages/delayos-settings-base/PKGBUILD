@@ -19,6 +19,12 @@ optdepends=('zram-generator: compressed swap in RAM'
             'rt-tests: cyclictest and hackbench for delay-latency-test')
 # the tuning files were taken from CachyOS-Settings and keep their names
 conflicts=('cachyos-settings')
+# signon-ui: Okular, Gwenview and Spectacle need purpose (the Share menu), purpose needs kaccounts-integration,
+# and that one needs signon-ui only for the login window of KDE Online Accounts, which pulls in Qt WebEngine
+# (about 280 MB, the image browser is Firefox). Providing the name keeps that chain out of the image; the Share
+# menu works (except the Nextcloud/YouTube targets that need an online account). Installing signon-ui by hand
+# brings the real login window back: nothing conflicts.
+provides=('signon-ui')
 install=delayos-settings-base.install
 backup=($(delayos_backup))
 

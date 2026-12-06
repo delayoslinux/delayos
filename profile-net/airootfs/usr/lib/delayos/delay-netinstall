@@ -18,10 +18,11 @@
 #                              but the sync databases (needs network)
 #
 # No editions any more (docs/install-edition.md): every medium package but the "ondemand" input methods.
-# NVIDIA drivers are only installed on a PC with an NVIDIA GPU (delay-gpu-setup removes them on the
-# others anyway). The kernel linux-delayos, its headers and the Secure Boot package made for exactly
-# that kernel stay as the medium has them (IgnorePkg): the installer copies that kernel image to
-# /boot and DKMS builds against those headers.
+# NVIDIA drivers are in no list since round 18: delay-gpu-setup installs them from [delayos] on a PC with an
+# NVIDIA GPU (and the names below are dropped should an older list still carry them). The kernel
+# linux-delayos and the Secure Boot package made for exactly that kernel stay as the medium has them
+# (IgnorePkg): the installer copies that kernel image to /boot. Its ready-built modules (-xpadneo,
+# -v4l2loopback) depend on exactly that version: a newer one in the repository is skipped like the kernel.
 # pacman answers: --ask 21 = no to "install an IgnorePkg package anyway?", yes to "remove the
 # conflicting package?" and yes to "skip the packages that cannot be upgraded?" (they would need a
 # newer kernel than the medium's).
@@ -46,8 +47,8 @@ CONF=$WORK/pacman.conf
 CACHE=/var/cache/pacman/pkg
 WAIT_NET=${DELAYOS_NETINSTALL_WAIT:-300}
 TRIES=${DELAYOS_NETINSTALL_TRIES:-4}
-IGNORE=(linux-delayos linux-delayos-headers delayos-sb-general)
-NV_PKGS=(nvidia-open-dkms nvidia-utils nvidia-settings nvidia-prime lib32-nvidia-utils libva-nvidia-driver)
+IGNORE=(linux-delayos delayos-sb-general)
+NV_PKGS=(linux-delayos-nvidia-open nvidia-open-dkms nvidia-utils nvidia-settings nvidia-prime lib32-nvidia-utils libva-nvidia-driver)
 DELAY_FPR_FILE=/usr/share/pacman/keyrings/delayos-trusted
 # files of the net live session only (profile-net/airootfs) that must not stay in the installed system
 LIVE_ONLY=(/etc/xdg/autostart/org.delayos.NetCheck.desktop /usr/lib/sysusers.d/delayos-net-live.conf
@@ -187,9 +188,8 @@ wanted_names() {
   if has_nvidia; then nv=1; else for n in "${NV_PKGS[@]}"; do drop[$n]=1; done; fi
   {
     clean_names "$PKGLIST"
-    # medium packages: all but the "ondemand" input methods; "nvidia" ones (lib32-nvidia-utils,
-    # libva-nvidia-driver) only with an NVIDIA GPU, like delay-medium; "lts" lines of an older list:
-    # delay-online-setup installs linux-lts with its headers
+    # medium packages: all but the "ondemand" input methods; "nvidia" lines of an older list only with an
+    # NVIDIA GPU; "lts" lines of an older list: delay-online-setup installs linux-lts with its headers
     if [[ -s $MEDIUM_LIST ]]; then
       while read -r n tag _; do
         n=${n%$'\r'}; tag=${tag%$'\r'}

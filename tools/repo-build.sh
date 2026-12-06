@@ -74,10 +74,11 @@ if [[ ${TARGETS[0]} == import ]]; then
     n=$(pkg_field "$f" pkgname); v=$(pkg_field "$f" pkgver)
     [[ -n $n && -n $v ]] || die "$f is not a pacman package"
     case "$n" in
-      linux-delayos-v3|linux-delayos-v3-headers) l=v3 ;;
-      linux-delayos-v4|linux-delayos-v4-headers) l=v4 ;;
-      linux-delayos-znver4|linux-delayos-znver4-headers) l=znver4 ;;
-      linux-delayos-znver5|linux-delayos-znver5-headers) l=znver5 ;;
+      # the kernel of a level with its headers and ready-built modules (-nvidia-open, -xpadneo, ...)
+      linux-delayos-v3|linux-delayos-v3-*) l=v3 ;;
+      linux-delayos-v4|linux-delayos-v4-*) l=v4 ;;
+      linux-delayos-znver4|linux-delayos-znver4-*) l=znver4 ;;
+      linux-delayos-znver5|linux-delayos-znver5-*) l=znver5 ;;
       *) l=${LEVELSEL:-generic}; valid_level "$l" || die "import takes one level (--level v3), got '$l'" ;;
     esac
     a=$(pkg_field "$f" arch)
@@ -233,8 +234,48 @@ build_pahole() {
 # ------------------------------------------------------------------ kernel
 kernel_version() { ( set +eu; _major=; _minor=; pkgrel=; eval "$(grep -E '^(_major|_minor|pkgrel)=' "$SRC/kernel/linux-delayos/PKGBUILD")"; echo "$_major.$_minor-$pkgrel" ); }
 
+# NVIDIA (round 18): every DelayOS kernel ships the open NVIDIA module ready-built (<kernel>-nvidia-open), and
+# [delayos] carries the NVIDIA user space of exactly that version, so an Arch update of nvidia-utils can never get
+# ahead of the module (pacman takes a package from the first repository that has it, [delayos] is first).
+# The version: the one the generic kernel in the pool was built for, when it is this kernel version; otherwise
+# (a new generic kernel) what Arch's [extra] has now. Every level of one kernel version gets the same one.
+NV_USERSPACE=(extra/nvidia-utils extra/opencl-nvidia extra/nvidia-settings multilib/lib32-nvidia-utils multilib/lib32-opencl-nvidia)
+nv_ver_of() { pkg_field "$1" depend | sed -n 's/^nvidia-utils=//p' | head -n1; }
+kernel_nv_ver() { # $1 = level about to be built
+  local f v
+  if [[ $1 != generic ]] || (( ! FORCE )); then
+    f=$(ls "$(pool_dir generic)"/linux-delayos-nvidia-open-"$(kernel_version)"-*.pkg.tar.zst 2>/dev/null | head -n1)
+    [[ -n $f ]] && { nv_ver_of "$f"; return; }
+  fi
+  pacman -Sy >/dev/null
+  v=$(LC_ALL=C pacman -Si extra/nvidia-utils | sed -n 's/^Version *: *//p' | head -n1)
+  v=${v#*:}; echo "${v%-*}"
+}
+# the NVIDIA user space of version $1 into [delayos] (Arch's signed packages, checked by pacman while they download)
+pin_nvidia() {
+  local nv=$1 have tmp files=() f
+  have=$(pool_version generic nvidia-utils)
+  [[ ${have%-*} == "$nv" ]] && { log "nvidia-utils $have: already pinned in [delayos]"; return 0; }
+  pacman -Sy >/dev/null
+  have=$(LC_ALL=C pacman -Si extra/nvidia-utils | sed -n 's/^Version *: *//p' | head -n1)
+  if [[ ${have%-*} != "$nv" ]]; then
+    FAILED+=(nvidia-userspace)
+    warn "Arch has nvidia-utils $have, the kernel modules are $nv: [delayos] keeps its NVIDIA user space (rebuild the kernel: tools/repo-build.sh --force kernel)"
+    return 1
+  fi
+  tmp=$(mktemp -d)
+  if pacman -Sw --noconfirm --cachedir "$tmp" "${NV_USERSPACE[@]}" >/dev/null; then
+    for f in "$tmp"/*.pkg.tar.zst; do files+=("$f"); done
+    log "NVIDIA user space $have -> [delayos] (${#files[@]} packages)"
+    pool_add generic "${files[@]}"
+  else
+    FAILED+=(nvidia-userspace); warn "could not download the NVIDIA user space $have"
+  fi
+  rm -rf "$tmp"
+}
+
 build_kernel() { # $1 = level
-  local level=$1 suffix kopt dir want have files
+  local level=$1 suffix kopt dir want have files nv
   suffix=$(level_ksuffix "$level"); kopt=$(level_kopt "$level")
   want=$(kernel_version); have=$(pool_version "$level" "linux-$suffix")
   if (( ! FORCE )) && [[ $have == "$want" ]]; then log "linux-$suffix: up to date ($want)"; return 0; fi
@@ -248,13 +289,15 @@ build_kernel() { # $1 = level
   # one PKGBUILD for every level: only the package suffix and the compiler target differ
   # _build_debug=yes: the -dbg package keeps the unstripped vmlinux of this exact build for AutoFDO
   # profiles (tools/profile/delay-kprofile); it is archived in $STATE/kernel-dbg, never published
-  sed -i -e "s/^_pkgsuffix=delayos\$/_pkgsuffix=$suffix/" \
+  # _nv_ver: fixed here (in the chroot, pacman -Si nvidia-utils would answer with the pinned [delayos] one)
+  nv=$(kernel_nv_ver "$level"); [[ $nv =~ ^[0-9]+(\.[0-9]+)+$ ]] || die "no NVIDIA version for linux-$suffix"
+  sed -i -e "s/^_pkgsuffix=delayos\$/_pkgsuffix=$suffix\n_nv_ver=$nv/" \
          -e "s/^: \"\${_processor_opt:=generic_v1}\"/: \"\${_processor_opt:=$kopt}\"/" \
          -e "s/^: \"\${_build_debug:=no}\"/: \"\${_build_debug:=yes}\"/" "$dir/PKGBUILD"
   grep -q "^_pkgsuffix=$suffix\$" "$dir/PKGBUILD" && grep -q "_processor_opt:=$kopt}" "$dir/PKGBUILD" \
-    && grep -q '_build_debug:=yes}' "$dir/PKGBUILD" \
+    && grep -q '_build_debug:=yes}' "$dir/PKGBUILD" && grep -qx "_nv_ver=$nv" "$dir/PKGBUILD" \
     || die "linux-$suffix: could not derive the PKGBUILD from kernel/linux-delayos/PKGBUILD"
-  log "linux-$suffix $want (_processor_opt=$kopt) -> [$(repo_name "$level")]   this takes a while"
+  log "linux-$suffix $want (_processor_opt=$kopt, NVIDIA $nv) -> [$(repo_name "$level")]   this takes a while"
   # the kernel is compiled with clang by its own flags; the generic makepkg.conf is used for every
   # level so the package architecture stays x86_64 (the level is in the package name)
   run_makepkg generic "$dir" || { FAILED+=("linux-$suffix"); warn "linux-$suffix failed to build"; return 1; }
@@ -265,6 +308,7 @@ build_kernel() { # $1 = level
   done
   mapfile -t files < <(built_files "$dir")
   pool_add "$level" "${files[@]}"
+  pin_nvidia "$nv" || true
   [[ $level == generic ]] && build_sb_general "$dir"
   return 0
 }

@@ -154,7 +154,9 @@ if ! ls "$KDIR"/linux-delayos-[0-9]*.pkg.tar.zst >/dev/null 2>&1 && [[ ${DELAYOS
     [[ $khave == "$kwant" ]] || warn "kernel/linux-delayos/PKGBUILD is $kwant, the repository has $khave: this ISO gets $khave (DELAYOS_KERNEL_FROM_REPO=1)"
     log "Taking linux-delayos $khave from the published [delayos] repository"
     mkdir -p "$KDIR.fetch"
-    if bash "$HERE/tools/repo-fetch.sh" --dest "$KDIR.fetch" linux-delayos linux-delayos-headers >/dev/null; then
+    # with the modules built with it (round 18: NVIDIA, xpadneo, v4l2loopback ship ready-built, no DKMS)
+    if bash "$HERE/tools/repo-fetch.sh" --dest "$KDIR.fetch" linux-delayos linux-delayos-headers \
+         linux-delayos-nvidia-open linux-delayos-xpadneo linux-delayos-v4l2loopback >/dev/null; then
       mkdir -p "$KDIR"; mv -f "$KDIR.fetch"/linux-delayos-*.pkg.tar.zst "$KDIR/"; rm -rf "$KDIR.fetch"
       chown -R "$BUILDER:$BUILDER" "$KDIR"
       KERNEL_FETCHED=1
@@ -212,7 +214,7 @@ if ! ls "$KDIR"/linux-delayos-[0-9]*.pkg.tar.zst >/dev/null 2>&1; then
 fi
 kept_dbg "$KDIR"
 # only this build's kernel in the local repository (an older pkgrel would otherwise stay next to it)
-rm -f "$LOCALREPO"/linux-delayos-[0-9]*.pkg.tar.zst "$LOCALREPO"/linux-delayos-headers-[0-9]*.pkg.tar.zst
+rm -f "$LOCALREPO"/linux-delayos-{,headers-,nvidia-open-,xpadneo-,v4l2loopback-}[0-9]*.pkg.tar.zst
 cp -u "$KDIR"/linux-delayos-*.pkg.tar.zst "$LOCALREPO/"
 
 # ------------------- linux-delayos-v3: the same kernel built for x86-64-v3 (optional)
@@ -248,6 +250,12 @@ SDIR="/home/$BUILDER/delayos-sb-signed"
 # version of kernel/linux-delayos-eac/PKGBUILD, and the version of the package built in $EDIR (if any)
 eac_want=$( _major=; _minor=; pkgrel=; eval "$(sed 's/\r$//' "$HERE/kernel/linux-delayos-eac/PKGBUILD" | grep -E '^(_major|_minor|pkgrel)=')"; echo "$_major.$_minor-$pkgrel" )
 eac_have() { local f; f=$(ls "$EDIR"/linux-delayos-eac-[0-9]*.pkg.tar.zst 2>/dev/null | head -n1); [[ -n $f ]] && bsdtar -xOf "$f" .PKGINFO | sed -n 's/^pkgver = //p'; }
+# The NVIDIA version both kernels build for: the one linux-delayos-nvidia-open was built with ([delayos] carries
+# the nvidia-utils of exactly that version, tools/repo-build.sh), else what the Arch repositories have now.
+nv_ver_of() { bsdtar -xOf "$1" .PKGINFO 2>/dev/null | sed -n 's/^depend = nvidia-utils=//p' | head -n1; }
+NVV=$(f=$(ls "$KDIR"/linux-delayos-nvidia-open-[0-9]*.pkg.tar.zst 2>/dev/null | head -n1); [[ -n $f ]] && nv_ver_of "$f" || true)
+[[ -n $NVV ]] || { NVV=$(LC_ALL=C pacman -Si nvidia-utils | sed -n 's/^Version *: *//p' | head -n1); NVV=${NVV#*:}; NVV=${NVV%-*}; }
+eac_nv_ok() { local f; f=$(ls "$EDIR"/linux-delayos-eac-nvidia-open-*.pkg.tar.zst 2>/dev/null | head -1); [[ -n $f && $(nv_ver_of "$f") == "$NVV" ]]; }
 if [[ -f $KEYS/delayos-sb-signing.key && -f $KEYS/delayos-sb-signing.crt && -f $KEYS/delayos-sb-ca.crt ]]; then
   BKEYS="/home/$BUILDER/.delayos-keys"
   # the builder user cannot read /root: give it a private copy, always removed again
@@ -264,10 +272,8 @@ if [[ -f $KEYS/delayos-sb-signing.key && -f $KEYS/delayos-sb-signing.crt && -f $
   as_builder "cd ~/delayos-sb-signed && $SBENV makepkg -f --noconfirm" || die "delayos-sb-signed failed to build"
   cp -u "$SDIR"/delayos-sb-signed-*.pkg.tar.zst "$LOCALREPO/"
 
-  NVV=$(pacman -Si nvidia-utils | sed -n 's/^Version *: *//p' | head -n1)
-  if ls "$EDIR"/linux-delayos-eac-[0-9]*.pkg.tar.zst >/dev/null 2>&1 && \
-     ! bsdtar -xOf "$(ls "$EDIR"/linux-delayos-eac-nvidia-open-*.pkg.tar.zst 2>/dev/null | head -1)" .PKGINFO 2>/dev/null | grep -q "nvidia-utils=${NVV%-*}"; then
-    log "nvidia-utils changed to $NVV: rebuilding linux-delayos-eac"
+  if ls "$EDIR"/linux-delayos-eac-[0-9]*.pkg.tar.zst >/dev/null 2>&1 && ! eac_nv_ok; then
+    log "linux-delayos-nvidia-open is NVIDIA $NVV: rebuilding linux-delayos-eac for it"
     rm -rf "$EDIR"
   fi
   if [[ -n $(eac_have) && $(eac_have) != "$eac_want" ]]; then
@@ -277,7 +283,7 @@ if [[ -f $KEYS/delayos-sb-signing.key && -f $KEYS/delayos-sb-signing.crt && -f $
   if ! ls "$EDIR"/linux-delayos-eac-[0-9]*.pkg.tar.zst >/dev/null 2>&1; then
     log "Building linux-delayos-eac (anti-cheat kernel, NVIDIA $NVV) - this takes a while"
     rm -rf "$EDIR"; kernel_srcdir "$EDIR" linux-delayos-eac
-    as_builder "cd ~/linux-delayos-eac && $SBENV _build_debug=yes MAKEFLAGS=-j$(nproc) makepkg -s --noconfirm" \
+    as_builder "cd ~/linux-delayos-eac && $SBENV DELAYOS_NV_VER=$NVV _build_debug=yes MAKEFLAGS=-j$(nproc) makepkg -s --noconfirm" \
       || die "linux-delayos-eac kernel failed to build"
     kept_dbg "$EDIR"
   fi
@@ -286,9 +292,7 @@ if [[ -f $KEYS/delayos-sb-signing.key && -f $KEYS/delayos-sb-signing.crt && -f $
     case "$p" in *-headers-*) continue ;; esac
     EAC_FILES+=("$p")
   done
-elif [[ $(eac_have) == "$eac_want" ]] && ls "$SDIR"/delayos-sb-signed-*.pkg.tar.zst >/dev/null 2>&1 && \
-     bsdtar -xOf "$(ls "$EDIR"/linux-delayos-eac-nvidia-open-*.pkg.tar.zst 2>/dev/null | head -1)" .PKGINFO 2>/dev/null \
-       | grep -q "nvidia-utils=$(pacman -Si nvidia-utils | sed -n 's/^Version *: *//p' | head -n1 | sed 's/-[^-]*$//')"; then
+elif [[ $(eac_have) == "$eac_want" ]] && ls "$SDIR"/delayos-sb-signed-*.pkg.tar.zst >/dev/null 2>&1 && eac_nv_ok; then
   # Signed earlier on this machine with the same commands as above, the keys were removed again
   # afterwards (the keys only need to be here for the signing step itself)
   log "Using linux-delayos-eac $eac_want and delayos-sb-signed built earlier on this machine (no keys in $KEYS)"
@@ -934,35 +938,22 @@ if [ -f /usr/share/icons/Delay-Cursor/index.theme ]; then mkdir -p /usr/share/ic
   echo "default pointer theme: Delay-Cursor"
 fi
 touch -m -d @__DELAY_CLOCK_EPOCH__ /usr/lib/clock-epoch && echo "clock epoch: $(date -u -r /usr/lib/clock-epoch '+%F %T') UTC"
-if [ -f /root/delay-devtools-strip.sh ]; then bash /root/delay-devtools-strip.sh; rm -f /root/delay-devtools-strip.sh; fi
+if [ -f /root/delay-web-strip.sh ]; then bash /root/delay-web-strip.sh; rm -f /root/delay-web-strip.sh; fi
 exit 0
 CUSTOMIZE
   sed -i "s/@__DELAY_CLOCK_EPOCH__/@$CLOCK_EPOCH/" "$PROFILE/airootfs/root/customize_airootfs.sh"
-  # Kernel headers and compilers STAY in the full image (the user's decision after round 17): DKMS builds
-  # NVIDIA, xpadneo and v4l2loopback offline, at install time and at every kernel update, without waiting
-  # for a network (about 300 MB compressed of the ISO). The strip below is only on for the net ISO (it has
-  # to fit in 2 GB and installs from the network anyway) or with DELAYOS_STRIP_DEVTOOLS=1:
-  # the DKMS packages of the image are built for linux-delayos while pacstrap runs; after that and before
-  # the squashfs is written, the headers and the toolchain only they need are taken out again with
-  # pacman -Rdd. The built modules (/usr/lib/modules/*/updates/dkms) and DKMS's own records (/var/lib/dkms)
-  # stay: dkms status still lists them as installed. DKMS's remove hook is switched off for this removal
-  # (it would unbuild the modules when the headers go). An installed system then gets them back from the
-  # network (delay-online-setup: at install time, at the first start online, and with every update through
-  # delay-sys-helper upgrade); the names removed are in /usr/share/delayos/devtools-removed.list for that.
-  # A package of the list that something else in the image needs at run time stays (checked with
-  # "Required By"; dkms itself may lose gcc/make). DELAYOS_STRIP_DEVTOOLS=0 keeps them in the net ISO too.
-  # The Qt WebEngine removal at the top of the script always runs (Firefox does not use it).
-  strip_dev=0
-  [[ $VARIANT == net ]] && strip_dev=1
-  [[ -n ${DELAYOS_STRIP_DEVTOOLS:-} ]] && { [[ $DELAYOS_STRIP_DEVTOOLS == 1 ]] && strip_dev=1 || strip_dev=0; }
-  {
-    cat > "$PROFILE/airootfs/root/delay-devtools-strip.sh" <<'STRIP'
+  # Kernel headers and compilers are not in the image any more (round 18): the modules DelayOS ships come
+  # ready-built with the kernel (linux-delayos-nvidia-open, -xpadneo, -v4l2loopback), so nothing in the image
+  # needs DKMS. Something installed later that does brings them from the network (delay-online-setup devtools).
+  cat > "$PROFILE/airootfs/root/delay-web-strip.sh" <<'STRIP'
 #!/bin/bash
 # build.sh: runs in the image chroot (customize_airootfs.sh), then removed
 set -u
 export LC_ALL=C
-# Qt WebEngine (about 280 MB installed) goes, with KDE's online-accounts pieces that only it needed, unless
-# something else in the image still requires it (logged). The browser of the image (Firefox) has its own engine.
+# Qt WebEngine (about 280 MB installed) should not be in the image at all: delayos-settings-base provides
+# signon-ui, the only thing that pulled it in (purpose -> kaccounts-integration -> signon-ui). Should anything
+# bring it in again, it goes here, with KDE's online-accounts pieces that only it needed, unless something else
+# in the image still requires it (logged). The browser of the image (Firefox) has its own engine.
 # kaccounts-integration stays: purpose (the Share menu) needs it.
 web=(); for p in qt6-webengine qt6-webview signon-ui kaccounts-providers; do pacman -Qq "$p" >/dev/null 2>&1 && web+=("$p"); done
 if (( ${#web[@]} )); then
@@ -972,52 +963,8 @@ if (( ${#web[@]} )); then
     echo "web stack: KEPT ($(echo "$wout" | grep -m3 -iE 'breaks|required' | tr '\n' ' '))"
   fi
 fi
-# build.sh writes 1 here for the net ISO or DELAYOS_STRIP_DEVTOOLS=1
-if [[ @__DELAY_STRIP_DEVTOOLS__ != 1 ]]; then
-  echo "devtools strip: off (kernel headers and compilers stay: DKMS builds offline at install and kernel updates)"
-  exit 0
-fi
-cand=(linux-delayos-headers base-devel gcc clang llvm lld compiler-rt llvm-lit pahole
-      autoconf automake bison flex libtool m4 texinfo debugedit fakeroot binutils libmpc libisl)
-kos() { find /usr/lib/modules/*/updates/dkms -name '*.ko*' 2>/dev/null | wc -l; }
-dkms_pkgs=$(pacman -Qq | grep -- '-dkms$' || true)
-before=$(kos)
-if [[ -n $dkms_pkgs ]] && (( before == 0 )); then
-  echo "devtools strip: DKMS packages ($(echo $dkms_pkgs)) but no built module in /usr/lib/modules/*/updates/dkms: headers and compilers KEPT"
-  exit 0
-fi
-declare -A rm=()
-for p in "${cand[@]}"; do [[ $(pacman -Qq "$p" 2>/dev/null) == "$p" ]] && rm[$p]=1; done
-required_by() { pacman -Qi "$1" | awk '/^Required By/ { f = 1; sub(/^Required By *: */, "") } /^[A-Z][A-Za-z ]+ *:/ && !/^Required By/ { f = 0 } f' | tr -s ' \t' '\n\n' | sed '/^$/d;/^None$/d'; }
-changed=1
-while (( changed )); do
-  changed=0
-  for p in "${!rm[@]}"; do
-    while read -r r; do
-      [[ -n ${rm[$r]:-} || $r == dkms || $r == *-dkms ]] && continue
-      echo "devtools strip: $p stays (needed by $r)"; unset "rm[$p]"; changed=1; break
-    done < <(required_by "$p")
-  done
-done
-(( ${#rm[@]} )) || { echo "devtools strip: nothing to remove"; exit 0; }
-size=$(du -sm /usr | cut -f1)
-mkdir -p /tmp/delay-nohooks
-# every DKMS hook (71-dkms-remove.hook would unbuild the modules of linux-delayos when its headers go)
-for h in /usr/share/libalpm/hooks/*dkms*.hook /etc/pacman.d/hooks/*dkms*.hook; do [[ -e $h ]] && ln -sf /dev/null "/tmp/delay-nohooks/${h##*/}"; done
-if pacman -Rdd --noconfirm --noprogressbar --hookdir /etc/pacman.d/hooks --hookdir /tmp/delay-nohooks "${!rm[@]}"; then
-  printf '%s\n' "${!rm[@]}" | sort > /usr/share/delayos/devtools-removed.list
-  echo "devtools strip: removed ${#rm[@]} packages ($(sort <<< "$(printf '%s\n' "${!rm[@]}")" | tr '\n' ' ')), /usr $size -> $(du -sm /usr | cut -f1) MB"
-else
-  echo "devtools strip: pacman -Rdd failed: headers and compilers kept"
-fi
-rm -rf /tmp/delay-nohooks
-echo "devtools strip: DKMS modules $before before, $(kos) after"
-command -v dkms >/dev/null && dkms status 2>/dev/null | sed 's/^/devtools strip: dkms status: /'
 exit 0
 STRIP
-    sed -i "s/@__DELAY_STRIP_DEVTOOLS__/$strip_dev/" "$PROFILE/airootfs/root/delay-devtools-strip.sh"
-    (( strip_dev )) && log "Kernel headers and compilers are taken out of the live image (devtools strip)" || true
-  }
 else
   warn "this mkarchiso has no customize_airootfs.sh step any more: the QML cache is not prebuilt (apps compile their QML at first start)"
 fi
@@ -1084,17 +1031,6 @@ if (( ${#MEDIUM_PKGS[@]} )); then
       hv=$(LC_ALL=C "${mpac[@]}" -Si "$p" 2>/dev/null | awk -F': ' '/^Version/ && !v {v=$2} END {print v}' || true)
       if [[ -z $kv || $kv != "$hv" ]]; then
         warn "$p $hv does not match ${p%-headers} ${kv:-(not in the image)}: left out"
-        unset 'want[-1]'; MEDIUM_LIST=$(grep -v "^$p\( \|$\)" <<<"$MEDIUM_LIST" || true)$'\n'
-      fi
-    fi
-    # lib32-nvidia-utils must be the build of the image's nvidia-utils: a newer one would pull a newer
-    # nvidia-utils onto the medium, and installing it would leave nvidia-open-dkms of the image behind
-    # (driver/library mismatch). Left out, delay-gpu-setup installs it from the network.
-    if [[ $p == lib32-nvidia-utils ]]; then
-      kv=$(pacman --dbpath "$WORK/medium-db" -Q nvidia-utils 2>/dev/null | awk '{print $2}' || true)
-      hv=$(LC_ALL=C "${mpac[@]}" -Si "$p" 2>/dev/null | awk -F': ' '/^Version/ && !v {v=$2} END {print v}' || true)
-      if [[ -z $kv || $kv != "$hv" ]]; then
-        warn "$p $hv does not match nvidia-utils ${kv:-(not in the image)}: left out"
         unset 'want[-1]'; MEDIUM_LIST=$(grep -v "^$p\( \|$\)" <<<"$MEDIUM_LIST" || true)$'\n'
       fi
     fi

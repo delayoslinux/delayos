@@ -492,8 +492,8 @@ Code and configuration only; nothing here was measured yet. Items marked **real 
 - Settings › Mouse: new **게이밍 (원시 입력)** switch = libinput flat acceleration profile for every mouse that supports it
   (KWin stores it in kcminputrc). Game mode still switches adaptive mice to flat while it runs; a choice made in
   Settings during game mode is not undone when game mode ends.
-- Controllers: `hid-playstation` (DualShock 4 / DualSense) is in the kernel with its defaults; `xpadneo-dkms` (Xbox
-  over Bluetooth) is an optional AUR package with its defaults. Nothing changed.
+- Controllers: `hid-playstation` (DualShock 4 / DualSense) is in the kernel with its defaults; `linux-delayos-xpadneo` (Xbox
+  over Bluetooth) is built with the kernel and in the image, with its upstream defaults. Nothing changed.
 
 ### Audio
 - Game mode lowers PipeWire's `clock.max-quantum` to 512 (`gaming.conf audio_quantum=`, 0 = off, 256 possible) and

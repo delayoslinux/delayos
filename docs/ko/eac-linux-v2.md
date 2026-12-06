@@ -87,7 +87,7 @@ delay-eac status
 ## 안티치트 모드에서 달라지는 점
 
 - 최대 절전(하이버네이션)을 쓸 수 없습니다. 절전(Suspend)은 됩니다.
-- 서명되지 않은 DKMS 모듈(xpadneo, v4l2loopback-dkms, VirtualBox/VMware 호스트 모듈 등)은 로드되지 않습니다. Xbox 컨트롤러는 커널 기본 드라이버로 동작합니다.
+- 일반 커널용으로 빌드된 모듈(`linux-delayos-xpadneo`, `-v4l2loopback`)과 서명되지 않은 DKMS 모듈(VirtualBox/VMware 호스트 모듈 등)은 로드되지 않습니다. Xbox 컨트롤러는 커널 기본 드라이버로 동작합니다.
 - `/dev/mem`, MSR 쓰기를 쓰는 언더볼트/튜닝 도구는 동작하지 않습니다.
 - 일반 모드(`linux-delayos`)는 아무것도 바뀌지 않습니다. 다만 **Secure Boot를 켜면 DelayOS 서명 항목(안티치트 모드)과 Windows만 부팅됩니다.** 일반 모드와 `linux-lts`는 커널 잠금이 없는 커널이라 DelayOS 키로 서명하지 않으며, Secure Boot를 끈 상태에서만 부팅됩니다. Secure Boot가 켜져 있으면 GRUB이 안티치트 모드를 자동으로 기본 항목으로 고릅니다. 안티치트 모드는 평소 용도로 써도 괜찮습니다(NVIDIA 드라이버, 유선랜 r8125 포함).
 - **Epic 승인 전에는 Secure Boot를 켤 필요가 없습니다.** 승인 전에는 EAC 게임이 어차피 실행되지 않으므로, 지금처럼 Secure Boot를 끈 채 일반 모드(`linux-delayos`)로 모든 게임을 하세요. 설치와 인증서 등록은 미리 해 두어도 됩니다.
@@ -191,7 +191,7 @@ delay-eac setup --cachyos
 
 - 안티치트 모드에서는 DelayOS 커널이 아니라 **CachyOS의 커널**이 돌아갑니다. DelayOS 커널 설정(스케줄러 튜닝 등)과 다를 수 있습니다. 일반 모드는 그대로 `linux-delayos`입니다.
 - **Secure Boot와 일반 DelayOS:** 새 키를 등록하면 펌웨어는 Microsoft·내 키·CachyOS EAC CA로 서명된 것만 시작합니다. 이 PC가 DelayOS Secure Boot 경로(shim, [secure-boot.md](secure-boot.md))로 설치되었으면 일반 DelayOS도 Secure Boot를 켠 채 부팅됩니다. 아니면(서명 없는 GRUB) 일반 DelayOS는 **Secure Boot를 끈 상태에서만** 부팅되므로, EAC 게임을 할 때만 Secure Boot를 켜거나 `sudo delay-winsetup sb-setup`으로 DelayOS Secure Boot 경로를 먼저 설정하세요. `delay-eac status`가 어느 쪽인지 알려 줍니다. DelayOS는 자기 GRUB이나 커널을 내 sbctl 키로 서명하지 않습니다.
-- 서명 없는 DKMS 모듈(xpadneo, v4l2loopback-dkms, VirtualBox 등), 최대 절전, `/dev/mem`·MSR 쓰기 도구는 안티치트 모드에서 동작하지 않습니다.
+- 일반 커널용 모듈(xpadneo, v4l2loopback)과 서명 없는 DKMS 모듈(VirtualBox 등), 최대 절전, `/dev/mem`·MSR 쓰기 도구는 안티치트 모드에서 동작하지 않습니다.
 - **NVIDIA:** CachyOS의 NVIDIA 모듈은 정확히 같은 버전의 드라이버(`nvidia-utils` / `nvidia-580xx-utils`)를 요구합니다. DelayOS는 드라이버를 CachyOS 것으로 바꾸지 않으므로, 버전이 다르면 설정이 아무것도 바꾸지 않고 멈춥니다(지금: Arch 620.73.04, CachyOS 모듈 620.85.02). 버전이 같아질 때까지 기다리거나 CPU 최적화를 CachyOS 저장소로 켜세요(드라이버도 CachyOS 빌드가 됩니다). 설치한 뒤 Arch의 `nvidia-utils`만 먼저 새 버전으로 올라가면 `pacman -Syu`가 "linux-cachyos-eac-nvidia-open이 필요로 함" 오류로 멈출 수 있습니다. 그때는 `sudo delay-eac update --cachyos`(CachyOS가 같은 버전을 냈으면) 또는 `sudo pacman -R linux-cachyos-eac-nvidia-open` 후 업데이트하세요.
 - GRUB 메뉴에 "CachyOS EAC (EFI BootNext)"가 보이면 골라도 됩니다. 단 `GRUB_SAVEDEFAULT=true`이면 그 항목을 기억해 매번 EAC로 시작하므로 고르지 마세요.
 - `/boot`가 암호화된 디스크에 있으면 쓸 수 없습니다(initramfs를 암호화되지 않은 EFI 파티션에 두기 때문). EFI 파티션에 약 100MB의 여유 공간이 필요합니다.

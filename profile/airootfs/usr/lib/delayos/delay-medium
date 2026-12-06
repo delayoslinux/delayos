@@ -18,8 +18,7 @@
 #   delay-medium unstage <root>       undo the bind mount
 #   delay-medium install              inside the new system (delay-postinstall): install the packages
 #                                     of install.list from the staged repository (all of them but the
-#                                     ones marked ondemand, and the ones marked nvidia only on a PC with an
-#                                     NVIDIA GPU; on Lite not the Lite list). What cannot be installed is
+#                                     ones marked ondemand; on Lite not the Lite list). What cannot be installed is
 #                                     written to /var/lib/delay/medium-pending and
 #                                     delay-medium-apps.service installs it from the network later.
 #   delay-medium apply-pending        that service: wait for a network, install, tell the user
@@ -89,12 +88,9 @@ cmd_unstage() {
   return 0
 }
 
-has_nvidia() { lspci -nn 2>/dev/null | grep -Eq '\[03[0-9a-f]{2}\]:.*\[10de:[0-9a-f]{4}\]'; }
-
-# names of install.list for this installation: everything but "ondemand"; "nvidia" lines (lib32-nvidia-utils)
-# only on a PC with an NVIDIA GPU whose image still has nvidia-utils (delay-gpu-setup, which runs after this,
-# removes them again on a GPU the driver cannot drive). Other tags of older media ("optional": editions) are
-# ignored; "lts" lines (linux-lts headers) are left out: delay-online-setup installs linux-lts with its headers.
+# names of install.list for this installation: everything but "ondemand". Lines of the tags older media had are
+# left out: "lts" (linux-lts headers: delay-online-setup installs linux-lts) and "nvidia" (the NVIDIA driver
+# comes from [delayos] since round 18: delay-gpu-setup); "optional" (editions) is ignored.
 # proton-delayos is compiled for x86-64-v3 (AVX2, BMI2, MOVBE: packages/proton-delayos/build-proton.sh): on an
 # older CPU (Core 2, Nehalem, Sandy/Ivy Bridge, Phenom, FX, most Pentium/Celeron) every Windows program it
 # starts would stop with "illegal instruction". Left out there: the Delay Engine uses Wine (or umu's
@@ -113,20 +109,16 @@ if grep -qxE 'lite|minimal' /var/lib/delay/edition 2>/dev/null; then
   while read -r _n; do [[ -n $_n ]] && LITE_SKIP[$_n]=1; done < <(bash /usr/lib/delayos/delay-edition names 2>/dev/null)
 fi
 wanted() { # $1 = list file
-  local n tag nv= v3=
+  local n tag v3=
   while read -r n tag _; do
     n=${n%$'\r'}; tag=${tag%$'\r'}
     [[ -z $n || $n == \#* ]] && continue
     # on demand (input methods of other languages): carried, installed by delay-setlang for that language
-    [[ $tag == ondemand || $tag == lts ]] && continue
+    [[ $tag == ondemand || $tag == lts || $tag == nvidia ]] && continue
     [[ -n ${LITE_SKIP[$n]:-} ]] && { { echo "Lite edition, skipped: $n" >> "$LOG"; } 2>/dev/null; continue; }
     if [[ $n == proton-delayos* ]]; then
       [[ -n $v3 ]] || { v3=0; cpu_v3 </dev/null && v3=1; }
       (( v3 )) || { { echo "not for this CPU (no x86-64-v3), skipped: $n" >> "$LOG"; } 2>/dev/null; continue; }
-    fi
-    if [[ $tag == nvidia ]]; then
-      [[ -n $nv ]] || { nv=0; has_nvidia </dev/null && pacman -Qq nvidia-utils </dev/null >/dev/null 2>&1 && nv=1; }
-      (( nv )) || continue
     fi
     printf '%s\n' "$n"
   done < "$1"

@@ -18,6 +18,12 @@ def _installed(pkgs):
     return {p: p in have for p in pkgs}
 
 
+def _delay_kernels():
+    """The installed DelayOS kernels DelayOS builds NVIDIA modules for (generic and CPU-level builds)."""
+    ks = sorted(n for n in pacman_names() if re.fullmatch(r"linux-delayos(-v3|-v4|-znver4)?", n))
+    return ks or ["linux-delayos"]
+
+
 def _lspci():
     devs, cur = [], None
     for l in out(["lspci", "-nnk"], 10).splitlines():
@@ -57,8 +63,12 @@ def detect():
             item["icon"] = "video-display"
             if ven == "10de":
                 if dev >= NV_OPEN_MIN:
-                    item["packages"] = ["nvidia-open-dkms", "nvidia-utils", "lib32-nvidia-utils", "nvidia-settings"]
+                    # the module built with each DelayOS kernel ([delayos]) and the user space of its version;
+                    # delay-gpu-setup installs them (and swaps a DKMS module of an older install for them)
+                    item["packages"] = [k + "-nvidia-open" for k in _delay_kernels()] + [
+                        "nvidia-utils", "lib32-nvidia-utils", "libva-nvidia-driver"]
                     item["recommended"] = tr("NVIDIA 독점 드라이버 (오픈 커널 모듈)")
+                    item["action"] = "gpu-setup"
                 elif dev >= NV_580_MIN:
                     item["packages"] = ["nvidia-580xx-dkms", "nvidia-580xx-utils", "lib32-nvidia-580xx-utils"]
                     item["recommended"] = tr("NVIDIA 580xx 레거시 드라이버")

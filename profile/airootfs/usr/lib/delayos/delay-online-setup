@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 # What an installed DelayOS gets from the network when the live image or the medium did not bring it.
-# The full ISO carries the kernel headers, the compilers and the NVIDIA driver again, so for it devtools and
-# nvidia are only a repair/fallback path (an older ISO, the net ISO, something removed by hand); lts is not.
+# Since round 18 the ISO carries no kernel headers, no compilers and no NVIDIA driver: the modules DelayOS ships
+# (linux-delayos-nvidia-open, -xpadneo, -v4l2loopback) come ready-built for the kernel, so devtools is only
+# needed next to a DKMS package someone installed (the NVIDIA 580xx legacy driver, broadcom-wl, an AUR one).
 #
-#   devtools  the kernel headers and compilers (linux-delayos-headers, gcc, clang, ...) when they are missing:
-#             the net ISO (and DELAYOS_STRIP_DEVTOOLS=1 builds) take them out of the image after DKMS built its
-#             modules (/usr/share/delayos/devtools-removed.list). They are needed again at the next kernel
-#             update, so that DKMS can build the modules for the new kernel.
-#   nvidia    the parts of the NVIDIA driver (nvidia-open-dkms, nvidia-utils, lib32-nvidia-utils) that are
-#             missing on a PC with an NVIDIA GPU of the Turing generation or newer: delay-gpu-setup decides
-#             and queues it when it is offline. Until the driver is installed, nouveau drives the screen.
+#   devtools  the kernel headers of every installed DelayOS kernel and the compilers (base-devel; clang, llvm
+#             and lld come with linux-delayos-headers) while a DKMS package is installed and they are missing.
+#             They are needed again at every kernel update, so that DKMS can build for the new kernel.
+#   nvidia    the parts of the NVIDIA driver (linux-delayos-nvidia-open, nvidia-utils, lib32-nvidia-utils,
+#             libva-nvidia-driver) that are missing on a PC with an NVIDIA GPU of the Turing generation or
+#             newer: delay-gpu-setup installs them while DelayOS installs and queues them when it is offline.
+#             Until the driver is installed, nouveau drives the screen.
 #   lts       the fallback kernel linux-lts (+ linux-lts-headers when a DKMS package is installed): only
 #             at install time, never queued.
 #
@@ -28,7 +29,6 @@ set -u
 export LC_ALL=C
 PENDING=/var/lib/delay/online-setup.pending
 LOG=/var/log/delayos-online-setup.log
-REMOVED_LIST=/usr/share/delayos/devtools-removed.list
 UNIT=delay-online-setup.service
 PACMAN=(pacman --noconfirm --noprogressbar --color never)
 
@@ -51,15 +51,13 @@ has_dkms() { pacman -Qq 2>/dev/null | grep -q -- '-dkms$'; }
 
 cmd_devtools_targets() {
   has_dkms || return 0
-  local p list=(linux-delayos-headers)
-  if [[ -s $REMOVED_LIST ]]; then
-    mapfile -t -O 1 list < <(sed -e 's/\r$//' -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' "$REMOVED_LIST")
-  else
-    list+=(gcc clang llvm lld make)   # no list (older image): what DKMS needs for the Clang-built kernel
-  fi
-  # only for linux-delayos (other kernels bring their own headers: delay-cpu-opt kernel install)
-  installed linux-delayos || return 0
-  for p in "${list[@]}"; do installed "$p" || printf '%s\n' "$p"; done | awk '!s[$0]++'
+  local p k list=()
+  # the headers of every DelayOS kernel (linux-delayos, -v3, -v4, -znver4; the anti-cheat kernel takes no DKMS
+  # modules); linux-lts gets linux-lts-headers at install time (cmd_install_time)
+  for k in $(pacman -Qq 2>/dev/null | grep -E '^linux-delayos(-v3|-v4|-znver4)?$'); do list+=("$k-headers"); done
+  (( ${#list[@]} )) || return 0
+  list+=(base-devel)
+  for p in "${list[@]}"; do installed "$p" || printf '%s\n' "$p"; done
 }
 
 queue() { # tasks...

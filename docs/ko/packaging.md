@@ -135,10 +135,10 @@ CachyOS 소스 묶음(`cachyos-7.3.6-1`)에 들어 있던 것과 DelayOS의 선�
 | `CONFIG_CACHY` 묶음 (EEVDF 조정, swappiness 100, readahead 256K, 압축·워터마크 부스트 끔, THP 백그라운드 회수, lru-gen 작업 집합 보호, 분할 잠금 완화 끔, BFQ/mq-deadline 기본) | 제외 | BORE가 EEVDF 조정을 대신하고, 대부분은 DelayOS의 sysctl·tmpfiles·udev 규칙이 이미 같은 값을 줍니다(`vm.swappiness`, `vm.compaction_proactiveness=0`, `vm.watermark_boost_factor=0`, `lru_gen/min_ttl_ms=1000`, `kernel.split_lock_mitigate=0`, `60-ioschedulers.rules`). readahead 크기와 THP 백그라운드 회수는 본선 기본값입니다 |
 | ADIOS I/O 스케줄러 | 제외 | DelayOS udev 규칙은 bfq/mq-deadline/kyber만 씁니다 |
 | ACS override | 제외 | VFIO 패스스루를 쓰지 않고, EAC 커널은 원래 끕니다 |
-| v4l2loopback, VHBA 내장 | 대체 / 제외 | v4l2loopback은 이미지에 `v4l2loopback-dkms`로 들어갑니다(OBS 가상 카메라, nvidia-open처럼 DKMS로 빌드). VHBA는 필요하면 `vhba-module-dkms` |
+| v4l2loopback, VHBA 내장 | 대체 / 제외 | v4l2loopback은 이미지에 `linux-delayos-v4l2loopback`으로 들어갑니다(OBS 가상 카메라, `-nvidia-open`·`-xpadneo`처럼 커널과 함께 빌드). VHBA는 필요하면 `vhba-module-dkms` |
 | 비특권 user namespace sysctl, PREEMPT_RT EXPERT 의존 제거, Kconfig.hz 추가 주파수, GCC SMS, LLVM machine pipeliner, 분기 힌트, `list` always_inline, evdev call_rcu, TSC directsync, AMD bus master 검사, Intel 리매핑 NVMe, swap readahead 끔 | 제외 | 본선 기본 동작으로 충분하거나 DelayOS가 쓰지 않는 옵션 |
 | `7.3/sched`, `7.3/fixes`, `7.3/zram`, `7.3/amd-iommu`, `7.3/hdmi`, `7.3/vesa-dsc-bpp`, `7.3/snd-codecs`, `7.3/t2` | 제외 | 본선 안정판으로 들어올 수정·하드웨어 지원(T2 Mac, 갤럭시 북 사운드, HDMI 2.1 VRR 등). DelayOS 대상 하드웨어에 꼭 필요한 것이 생기면 원래 메일링 리스트 패치에서 따로 가져옵니다 |
-| `misc/nvidia/*`, `misc/r8125/0001-Remove-rtltool.patch` | 유지 (`linux-delayos-eac`만) | 패키지 안에서 빌드하는 nvidia-open·r8125 모듈용 |
+| `misc/nvidia/*`, `misc/r8125/0001-Remove-rtltool.patch` | 유지 (`misc/nvidia`는 두 커널 모두, r8125는 `linux-delayos-eac`만) | 패키지 안에서 빌드하는 nvidia-open·r8125 모듈용 |
 
 **커널 프로파일 (AutoFDO / Propeller):** Clang이 실제 실행 경로에 맞춰 커널 코드를 배치·인라인하게 하는 프로파일 기반 빌드입니다(CachyOS 방식, https://docs.kernel.org/dev-tools/autofdo.html).
 
@@ -163,7 +163,9 @@ CachyOS 소스 묶음(`cachyos-7.3.6-1`)에 들어 있던 것과 DelayOS의 선�
 
 이미 빌드한 커널 패키지(`BrookOS-vm/out/kernels/`)는 다시 컴파일하지 말고 `repo-build.sh import`로 풀에 넣으세요. 이름으로 저장소를 찾습니다. 일반 `linux-delayos`와 `pahole`도 ISO 빌드가 만든 파일(`/home/delaybuilder/linux-delayos/`, `/home/delaybuilder/pahole/`)을 같은 방법으로 넣습니다. chroot 없이 호스트에서 바로 빌드하려면(이전 `kbuild.sh`와 같은 방식) `repo-build.sh --no-chroot --level v3,v4,znver4 kernel`입니다.
 
-**새 빌드 장비에서 ISO 다시 만들기:** 커널 패키지가 없는 장비(새 VM, 지운 작업 디스크)에서 `build.sh`는 커널을 다시 컴파일하지 않고 게시된 `[delayos]` 저장소에서 `linux-delayos`, `linux-delayos-headers`, `pahole`을 받아 씁니다(`tools/repo-fetch.sh`: 저장소 DB의 SHA-256과 저장소 키 서명을 확인). `delayos-sb-general`도 게시된 것이 바로 그 커널 이미지로 만든 것이면(버전과 서명 전 이미지의 SHA-256이 같으면) 그대로 쓰므로, **Secure Boot 서명 키 없이** Secure Boot에서 부팅되는 ISO를 다시 만들 수 있습니다. 기본값(`DELAYOS_KERNEL_FROM_REPO=auto`)은 저장소의 버전이 `kernel/linux-delayos/PKGBUILD`와 같을 때만 받고, `=1`이면 PKGBUILD가 앞서 있어도 게시된 버전을 쓰고, `=0`이면 항상 컴파일합니다. `DELAYOS_SBG_FROM_REPO=0`은 항상 이 장비의 키로 다시 서명합니다.
+**새 빌드 장비에서 ISO 다시 만들기:** 커널 패키지가 없는 장비(새 VM, 지운 작업 디스크)에서 `build.sh`는 커널을 다시 컴파일하지 않고 게시된 `[delayos]` 저장소에서 `linux-delayos`, `linux-delayos-headers`, 미리 빌드된 모듈(`-nvidia-open`, `-xpadneo`, `-v4l2loopback`), `pahole`을 받아 씁니다(`tools/repo-fetch.sh`: 저장소 DB의 SHA-256과 저장소 키 서명을 확인). `delayos-sb-general`도 게시된 것이 바로 그 커널 이미지로 만든 것이면(버전과 서명 전 이미지의 SHA-256이 같으면) 그대로 쓰므로, **Secure Boot 서명 키 없이** Secure Boot에서 부팅되는 ISO를 다시 만들 수 있습니다. 기본값(`DELAYOS_KERNEL_FROM_REPO=auto`)은 저장소의 버전이 `kernel/linux-delayos/PKGBUILD`와 같을 때만 받고, `=1`이면 PKGBUILD가 앞서 있어도 게시된 버전을 쓰고, `=0`이면 항상 컴파일합니다. `DELAYOS_SBG_FROM_REPO=0`은 항상 이 장비의 키로 다시 서명합니다.
+
+**커널과 함께 빌드하는 모듈 (18차):** `linux-delayos`(와 CPU 수준별 빌드)는 `<커널>-nvidia-open`, `<커널>-xpadneo`, `<커널>-v4l2loopback`도 만들고, 그 빌드의 모듈 키로 서명합니다. 그래서 이미지에는 DKMS·커널 헤더·컴파일러가 필요 없고 NVIDIA 드라이버도 아예 들어가지 않습니다: NVIDIA GPU가 있는 PC에서 `delay-gpu-setup`이 `[delayos]`에서 설치합니다. `tools/repo-build.sh kernel`은 커널 버전마다 NVIDIA 버전을 한 번 정하고(일반 커널을 빌드할 때 Arch `extra/nvidia-utils`의 버전, 같은 커널 버전의 모든 수준은 같은 버전), 그 버전의 Arch 서명 패키지 `nvidia-utils`, `opencl-nvidia`, `nvidia-settings`, `lib32-nvidia-utils`, `lib32-opencl-nvidia`를 `[delayos]`에 넣습니다. `[delayos]`가 Arch 저장소보다 위에 있어서 사용자는 다음 커널 빌드가 둘을 함께 올릴 때까지 모듈과 정확히 같은 사용자 공간을 받습니다. `build.sh`는 `linux-delayos-eac`도 같은 버전으로 빌드합니다.
 
 `linux-delayos-eac`와 `delayos-sb-signed`는 아직 저장소에 넣지 않았습니다(ISO에 실려 가는 지금 방식 그대로). 안티치트 키로 서명해야 하고 NVIDIA 드라이버 버전에 묶여 있어 별도 작업입니다.
 

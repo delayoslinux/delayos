@@ -54,7 +54,7 @@ Tested on VMware, 2 vCPUs, with the public ISO (2026.11.29) plus this round's ch
 
 | GPU | Driver | Status |
 |---|---|---|
-| NVIDIA Turing and newer (GTX 16xx, RTX) | nvidia-open-dkms + 32-bit + VA-API (`libva-nvidia-driver`, added this time) | ☑️ Installed by `delay-gpu-setup`. Runtime power saving on Turing laptops |
+| NVIDIA Turing and newer (GTX 16xx, RTX) | linux-delayos-nvidia-open (prebuilt) + 32-bit + VA-API (`libva-nvidia-driver`, added this time) | ☑️ Installed by `delay-gpu-setup`. Runtime power saving on Turing laptops |
 | NVIDIA Maxwell/Pascal/Volta (GTX 750-10xx) | nvidia-580xx (once the CPU-optimized/CachyOS repository is enabled), nouveau before that | ⚠️ |
 | NVIDIA older than Kepler (some GTX 600/700 and below) | nouveau (+ NVK Vulkan on some Kepler and newer) | ⚠️ 470xx/390xx cannot do Wayland (GBM) properly, so they are not included |
 | AMD GCN 1/2 (HD 7000, R7/R9 200) | amdgpu forced (`si_support/cik_support=1`) → RADV Vulkan | ☑️ |

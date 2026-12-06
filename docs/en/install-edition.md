@@ -52,7 +52,7 @@ Lite copies the same system as Full and then removes these packages, offline, wi
 | `waydroid` (+ its helper and script, `python-pyclip`, `lxc`) | Android apps need a whole Android system in the background. |
 | `distrobox`, `podman`, `fuse-overlayfs` | "Linux app support" for .deb/.rpm files; installed in one click when you open one. |
 | `kate`, `okular`, `kdeconnect`, `filelight`, `kweather`, `kclock`, `kcharselect` | KDE extras; Notepad and Firefox (PDF) cover the basics. All in the Store. |
-| `v4l2loopback-dkms` | Virtual camera (screen as webcam); also saves a DKMS build at every kernel update. |
+| `linux-delayos-v4l2loopback` | Virtual camera (screen as webcam), only needed with OBS. |
 | `ttf-carlito`, `ttf-caladea` | Office metric fonts, only needed for office documents. |
 | `adobe-source-han-sans-kr-fonts` (only when the language is not Korean) | A second Korean font. Noto CJK stays: it is the UI font. |
 

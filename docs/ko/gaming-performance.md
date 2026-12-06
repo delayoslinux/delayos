@@ -129,23 +129,26 @@ ISO에는 모든 제조사 드라이버가 들어 있고, 설치된 시스템은
 |---|---|
 | AMD | `mesa`, `vulkan-radeon`, 32비트 |
 | Intel | `mesa`, `vulkan-intel`, 32비트, `intel-media-driver` |
-| NVIDIA Turing 이상(GTX 16xx, RTX) | `nvidia-open-dkms`, `nvidia-utils`, `lib32-nvidia-utils`, 절전 서비스 |
+| NVIDIA Turing 이상(GTX 16xx, RTX) | `linux-delayos-nvidia-open`(커널과 함께 빌드), `nvidia-utils`, `lib32-nvidia-utils`, `libva-nvidia-driver`, 절전 서비스 |
 | NVIDIA Maxwell/Pascal/Volta | `nvidia-580xx-dkms`와 utils(CachyOS 저장소에 있을 때). 설치할 수 없으면 NVIDIA 패키지를 지워 nouveau로 동작 |
 | NVIDIA Kepler 이하 | nouveau(470xx/390xx 드라이버는 Wayland를 지원하지 않음) |
-| NVIDIA 없음 | NVIDIA 패키지 제거(커널 업데이트마다 DKMS 빌드하지 않음) |
+| NVIDIA 없음 | NVIDIA 패키지 제거 |
 
-- CachyOS와 달리 `linux-cachyos-nvidia-open`(미리 빌드된 모듈)을 쓰지 않고 DKMS를 유지합니다. 모듈은 헤더가 설치된 커널마다 만들어집니다:
-  `linux-delayos`(`linux-delayos-headers`와 컴파일러가 이미지에 있어 설치할 때 인터넷 없이 모듈을 빌드)와 예비 커널 `linux-lts`(설치할 때 인터넷에서 `linux-lts-headers`와 함께 설치,
-  이미 설치된 PC는 `delay-gpu-setup`이 같은 버전의 헤더를 설치). 다른 커널도 그 헤더가 있어야 모듈이 만들어집니다.
-  미리 빌드된 모듈은 Arch의 `nvidia-utils`가 올라갈 때마다 다시 만들어야 해서(그 전에는 업데이트가 막힘) 쓰지 않습니다.
-- Secure Boot를 켜도 DKMS 모듈은 로드됩니다(`linux-delayos`는 모듈 서명을 강제하지 않음, 커널에 "서명 없는 모듈" 표시만 남음). 안티치트 모드 커널은 미리 빌드된 서명 모듈을 씁니다.
+- CachyOS(`linux-cachyos-nvidia-open`)처럼 NVIDIA 모듈은 커널과 함께 미리 빌드됩니다(18차): DelayOS 커널마다(`linux-delayos`와 CPU 수준별 빌드)
+  DelayOS 모듈 키로 서명한 `<커널>-nvidia-open` 패키지가 있습니다. DKMS·커널 헤더·컴파일러가 필요 없어 ISO에 넣지 않고, 커널 업데이트가 모듈 빌드를 기다리지도 않습니다.
+  드라이버도 ISO에 없습니다: NVIDIA GPU가 있는 PC에 DelayOS를 설치할 때 `delay-gpu-setup`이 `[delayos]`에서 설치하고, 인터넷이 없으면
+  처음 인터넷에 연결된 부팅 때까지 nouveau로 화면을 띄웁니다(`delay-online-setup`). `[delayos]`에는 모듈과 정확히 같은 버전의 `nvidia-utils`,
+  `lib32-nvidia-utils`, `opencl-nvidia`, `nvidia-settings`가 있어서(`tools/repo-build.sh`가 커널을 빌드할 때 고정) Arch 업데이트가 모듈보다 앞서 나가지 않습니다.
+  예비 커널 `linux-lts`는 nouveau를 씁니다. xpadneo와 v4l2loopback도 같은 방식입니다(`linux-delayos-xpadneo`, `linux-delayos-v4l2loopback`).
+- 아직 DKMS가 필요한 드라이버(580xx 레거시, broadcom-wl, AUR)는 설치할 때 커널 헤더와 `base-devel`을 인터넷에서 함께 받습니다.
+  Secure Boot를 켜도 DKMS 모듈은 로드됩니다(`linux-delayos`는 모듈 서명을 강제하지 않음, 커널에 "서명 없는 모듈" 표시만 남음). 안티치트 모드 커널은 자기 서명 모듈을 씁니다.
 - NVIDIA Turing 노트북 GPU(GTX 16xx·RTX 20xx 모바일)는 `delay-gpu-setup`이 쓰지 않을 때 전원을 끄는 설정(`NVreg_DynamicPowerManagement=0x02`와 udev 규칙)을 넣습니다. Ampere 이후는 드라이버가 기본으로 합니다.
 - CPU 맞춤 패키지를 켜면 Mesa와 NVIDIA 패키지도 CachyOS 저장소 것으로 바뀝니다(저장소 순서가 Arch보다 위).
 - NVIDIA 설정 (2026-12-01 재검토, GPU 세대별로 NVIDIA 권장값):
 
   | 세대 | 드라이버 | GSP 펌웨어 | `nvidia_drm` | 셰이더 캐시 |
   |---|---|---|---|---|
-  | Turing 이상(GTX 16xx, RTX 20xx~50xx) | `nvidia-open-dkms` (NVIDIA 권장, Blackwell은 이것만 지원) | 항상 켜짐: 오픈 모듈은 GSP 위에서만 동작하고 `NVreg_EnableGpuFirmware=0`은 닫힌 모듈 전용 | `modeset=1 fbdev=1` | 10 GiB, 넘으면 정리 |
+  | Turing 이상(GTX 16xx, RTX 20xx~50xx) | 오픈 모듈 `linux-delayos-nvidia-open` (NVIDIA 권장, Blackwell은 이것만 지원) | 항상 켜짐: 오픈 모듈은 GSP 위에서만 동작하고 `NVreg_EnableGpuFirmware=0`은 닫힌 모듈 전용 | `modeset=1 fbdev=1` | 10 GiB, 넘으면 정리 |
   | Maxwell/Pascal/Volta | `nvidia-580xx-dkms` | 해당 없음(GSP가 없는 GPU) | `modeset=1 fbdev=1` | 같음 |
   | Kepler 이하 | nouveau | - | - | Mesa 10 GB |
 

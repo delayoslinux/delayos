@@ -52,7 +52,7 @@ ISO는 **하나**입니다. 설치 프로그램에 "에디션 선택" 페이지�
 | `waydroid` (+ 도우미와 스크립트, `python-pyclip`, `lxc`) | Android 앱은 뒤에서 Android 시스템 전체를 돌려야 합니다. |
 | `distrobox`, `podman`, `fuse-overlayfs` | .deb/.rpm 파일용 "Linux 앱 지원". 그런 파일을 열 때 한 번 눌러 설치합니다. |
 | `kate`, `okular`, `kdeconnect`, `filelight`, `kweather`, `kclock`, `kcharselect` | KDE 부가 앱. 기본은 메모장과 Firefox(PDF)로 충분합니다. 모두 Store에 있습니다. |
-| `v4l2loopback-dkms` | 가상 카메라(화면을 웹캠으로). 커널 업데이트 때마다 하던 DKMS 빌드도 줄어듭니다. |
+| `linux-delayos-v4l2loopback` | 가상 카메라(화면을 웹캠으로). OBS를 쓸 때만 필요합니다. |
 | `ttf-carlito`, `ttf-caladea` | 오피스 문서용 호환 글꼴. 오피스 문서에만 필요합니다. |
 | `adobe-source-han-sans-kr-fonts` (언어가 한국어가 아닐 때만) | 두 번째 한글 글꼴. Noto CJK는 UI 글꼴이라 남습니다. |
 

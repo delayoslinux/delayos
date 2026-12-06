@@ -85,7 +85,7 @@ It shows each of the 8 conditions as "met / not met / after boot". The card in t
 ## What changes in anti-cheat mode
 
 - Hibernation is not available. Suspend works.
-- Unsigned DKMS modules (xpadneo, v4l2loopback-dkms, VirtualBox/VMware host modules, etc.) are not loaded. Xbox controllers work with the kernel's default driver.
+- Modules built for the normal kernel (`linux-delayos-xpadneo`, `-v4l2loopback`) and unsigned DKMS modules (VirtualBox/VMware host modules, etc.) are not loaded. Xbox controllers work with the kernel's default driver.
 - Undervolting/tuning tools that use `/dev/mem` or MSR writes do not work.
 - Normal mode (`linux-delayos`) changes in no way. However, **if you turn on Secure Boot, only the DelayOS-signed entry (anti-cheat mode) and Windows will boot.** Normal mode and `linux-lts` are kernels without kernel lockdown, so they are not signed with the DelayOS key and boot only while Secure Boot is off. When Secure Boot is on, GRUB automatically selects anti-cheat mode as the default entry. Anti-cheat mode is fine for everyday use (including the NVIDIA driver and the r8125 wired LAN).
 - **You do not need to turn on Secure Boot until Epic approves the key.** Until approval, EAC games will not run anyway, so keep Secure Boot off and play all your games in normal mode (`linux-delayos`) as you do now. It is fine to do the installation and certificate enrollment in advance.

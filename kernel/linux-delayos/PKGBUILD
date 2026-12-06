@@ -104,9 +104,18 @@
 # Clang kCFI (forward-edge control-flow integrity)
 : "${_use_kcfi:=no}"
 
-# Builds the open nvidia module and package it into a own base
-# (replaces nvidia-open-dkms; linux-delayos-eac needs it, linux-delayos uses DKMS)
-: "${_build_nvidia_open:=no}"
+# Out-of-tree modules built with the kernel and packaged next to it (round 18). An installed DelayOS needs no
+# DKMS, kernel headers or compilers for them: they come ready for exactly this kernel, signed with its key.
+#   ${pkgbase}-nvidia-open    NVIDIA open modules (Turing and newer); replaces nvidia-open-dkms. Its version is the
+#                             nvidia-utils version of the sync database (see _nv_ver); tools/repo-build.sh puts
+#                             that nvidia-utils into [delayos] next to it, so an Arch update of the user space
+#                             cannot get ahead of the module
+#   ${pkgbase}-xpadneo        Xbox wireless controllers over Bluetooth; replaces xpadneo-dkms (the udev rules and
+#                             modprobe aliases are in delayos-settings-base: one copy for every kernel)
+#   ${pkgbase}-v4l2loopback   virtual camera (OBS); replaces v4l2loopback-dkms
+: "${_build_nvidia_open:=yes}"
+: "${_build_xpadneo:=yes}"
+: "${_build_v4l2loopback:=yes}"
 
 # Builds the r8125 module and package it into its own package
 : "${_build_r8125:=no}"
@@ -143,7 +152,7 @@ pkgver=${_major}.${_minor}
 # 7.3.6-1 was built from CachyOS's patched tree, 7.3.6-2 was never published,
 # 7.3.6-3 was the first build from the kernel.org release; 7.3.7-1: round 15 config
 # (docs/reports/round15-kernel.md); 7.3.7-2: full LTO instead of ThinLTO (round 17)
-pkgrel=2
+pkgrel=3
 _srcname=linux-${pkgver}
 case "$_processor_opt" in
     generic_v1|"") _cpudesc="" ;;
@@ -188,8 +197,25 @@ _bore_commit=575c13bd2d8a0d96a2d445a87d5a71d20890b631            # firelzrd/bore
 _bore_patch=0001-linux7.3-rc2-bore-7.0.0.patch
 _cachy_patches_commit=0551280ade71e606d7df08ca56e4af83c0daf9e5   # CachyOS/kernel-patches (dkms-clang, driver patches)
 _patchsource="https://raw.githubusercontent.com/CachyOS/kernel-patches/${_cachy_patches_commit}/${_major}"
-_nv_ver=620.73.04
+# NVIDIA open kernel modules. They must be exactly the version of nvidia-utils (user space), otherwise the
+# driver does not load. By default the version is read from the sync database of the build host (pacman -Si
+# nvidia-utils: [delayos] first, so a rebuild keeps the version users have; run "pacman -Sy" first).
+# Override it with DELAYOS_NV_VER=xxx.yy.zz or _nv_ver=xxx.yy.zz. _nv_ver_pinned is the version whose
+# checksum is pinned below; any other version is downloaded with checksum SKIP (HTTPS from
+# download.nvidia.com) and the CachyOS NVIDIA patches are applied only if they still apply (see prepare()).
+_nv_ver_pinned=620.73.04
+if [ -z "${_nv_ver:-}" ]; then
+    _nv_ver="${DELAYOS_NV_VER:-}"
+fi
+if [ -z "$_nv_ver" ] && command -v pacman >/dev/null 2>&1; then
+    _nv_ver="$(LC_ALL=C pacman -Si nvidia-utils 2>/dev/null | sed -n 's/^Version *: *//p' | head -n1)"
+    _nv_ver="${_nv_ver#*:}"   # drop an epoch
+    _nv_ver="${_nv_ver%-*}"   # drop the pkgrel
+fi
+: "${_nv_ver:=$_nv_ver_pinned}"
 _nv_open_pkg="NVIDIA-kernel-module-source-${_nv_ver}"
+_xpadneo_ver=0.10.5
+_v4l2loopback_ver=0.15.4
 _r8125_commit=7ae458895545f023fc27d8f3d1385e21b6b581cf
 
 # source and b2sums are built together, so that they stay in the same order
@@ -255,10 +281,24 @@ if [ "$_build_nvidia_open" = "yes" ]; then
              "${_patchsource}/misc/nvidia/0001-fix-dsc-correct-RC-parameter-tables-to-match-VESA-DS.patch"
              "${_patchsource}/misc/nvidia/0002-fix-dp-add-Bigscreen-Beyond-VR-headset-to-WAR-databa.patch"
              "${_patchsource}/misc/nvidia/0004-Open-sysfs-config-from-the-userspace-root-on-7.3.patch")
-    b2sums+=('390d1761b0ac3db00db8c8de4fa249aded45f67dcd7ff55d995910862fc968761bedae1f9f0191471c4cbc6bbae76b371c99847c4bbf8789a50fce8e56f49d5a'
-             '43386fb36a975bd5215d477bd2e11d91adbdc20393b9898788ee5734834aaeb6af83e8e493a0d20f6bd7fd6ecbff124f7877ede44c3beafb007b9c7effa44fe6'
+    if [ "$_nv_ver" = "$_nv_ver_pinned" ]; then
+        b2sums+=('390d1761b0ac3db00db8c8de4fa249aded45f67dcd7ff55d995910862fc968761bedae1f9f0191471c4cbc6bbae76b371c99847c4bbf8789a50fce8e56f49d5a')
+    else
+        b2sums+=('SKIP')
+    fi
+    b2sums+=('43386fb36a975bd5215d477bd2e11d91adbdc20393b9898788ee5734834aaeb6af83e8e493a0d20f6bd7fd6ecbff124f7877ede44c3beafb007b9c7effa44fe6'
              '8106fe252012ca17f32c56877a98e047befe15c71adc0e6c97927760e08bfe7f78a8b71721470564514328c470f26345ec81796bd9dedd47a6c330d57205fae8'
              '4731aa2e4bff627c27f61e9ef31a01bf33611b85085a35859b3ed5c903e9e3457ce78b1a7f471f7253b3c4f51ce8914dc299b36c552067ebbc77db091c90c502')
+fi
+
+if [ "$_build_xpadneo" = "yes" ]; then
+    source+=("xpadneo-${_xpadneo_ver}.tar.gz::https://github.com/atar-axis/xpadneo/archive/v${_xpadneo_ver}.tar.gz")
+    b2sums+=('b980c98a92c64dafd459ac98783d2cc2bf4a4af2fef6e72dc89adac0bf304c1c6a1449a40639b4dc75d0ae4733d4d98f6a28d70d992d07053514a04862ddcb25')
+fi
+
+if [ "$_build_v4l2loopback" = "yes" ]; then
+    source+=("v4l2loopback-${_v4l2loopback_ver}.tar.gz::https://github.com/umlaeute/v4l2loopback/archive/v${_v4l2loopback_ver}.tar.gz")
+    b2sums+=('ff4880b04af5ee6f45c4819184f1855868e816638c0d1f81a5887aed295700d687180bfbb0b1700173c1ed6af82a6df4dd2be7593bf2fdee27ab2e63e1603a07')
 fi
 
 # Use generated AutoFDO Profile
@@ -291,6 +331,10 @@ export KBUILD_BUILD_USER="$pkgbase"
 export KBUILD_BUILD_TIMESTAMP="$(date -Ru${SOURCE_DATE_EPOCH:+d @$SOURCE_DATE_EPOCH})"
 
 prepare() {
+    if [ "$_build_nvidia_open" = "yes" ]; then
+        echo "NVIDIA open modules: ${_nv_ver} (must equal the nvidia-utils version users install)"
+    fi
+
     cd "$_srcname"
 
     echo "Setting version..."
@@ -304,7 +348,17 @@ prepare() {
         [[ $src = *.patch ]] || continue
         echo "Applying patch $src..."
         if [[ "$patch" == "${_patchsource}"/misc/nvidia/* ]]; then
-            patch -Np1 < "../$src" -d "${srcdir}/${_nv_open_pkg}"
+            # The CachyOS NVIDIA patches are made for ${_nv_ver_pinned}. With another
+            # driver version they may already be included or no longer apply.
+            if patch -Np1 -f -s --dry-run -d "${srcdir}/${_nv_open_pkg}" < "../$src" >/dev/null 2>&1; then
+                patch -Np1 < "../$src" -d "${srcdir}/${_nv_open_pkg}"
+            elif patch -Rp1 -f -s --dry-run -d "${srcdir}/${_nv_open_pkg}" < "../$src" >/dev/null 2>&1; then
+                warning "$src is already part of NVIDIA ${_nv_ver}, skipping it"
+            elif [ "$_nv_ver" = "$_nv_ver_pinned" ]; then
+                _die "$src does not apply to NVIDIA ${_nv_ver}"
+            else
+                warning "$src (made for NVIDIA ${_nv_ver_pinned}) does not apply to ${_nv_ver}, skipping it"
+            fi
         elif [[ "$patch" == "${_patchsource}"/misc/r8125/* ]]; then
             patch -Np1 < "../$src" -d "${srcdir}/r8125"
         else
@@ -588,6 +642,16 @@ build() {
         cd "${srcdir}/r8125"
         make "${BUILD_FLAGS[@]}" KERNELDIR="$srcdir/$_srcname" modules
     fi
+
+    # kbuild external modules (M=): the kernel's own compiler and flags (clang, LTO), as DKMS would use them
+    if [ "$_build_xpadneo" = "yes" ]; then
+        make -C "${srcdir}/${_srcname}" "${BUILD_FLAGS[@]}" M="${srcdir}/xpadneo-${_xpadneo_ver}/hid-xpadneo/src" \
+            VERSION="v${_xpadneo_ver}" -j"$(nproc)" modules
+    fi
+    if [ "$_build_v4l2loopback" = "yes" ]; then
+        make -C "${srcdir}/${_srcname}" "${BUILD_FLAGS[@]}" M="${srcdir}/v4l2loopback-${_v4l2loopback_ver}" \
+            -j"$(nproc)" modules
+    fi
 }
 
 _package() {
@@ -756,7 +820,10 @@ _package-nvidia-open(){
     pkgdesc="nvidia open modules of ${_nv_ver} driver for the ${pkgdesc}"
     depends=("$pkgbase=$_kernver" "nvidia-utils=${_nv_ver}" "libglvnd")
     provides=('NVIDIA-MODULE')
-    conflicts=("$pkgbase-nvidia")
+    conflicts=("$pkgbase-nvidia" 'nvidia-open-dkms')
+    # only the generic kernel's module takes over a DKMS install (linux-delayos stays installed as the fallback
+    # of every CPU-level kernel; two replacers of one package would make pacman ask)
+    [ "$pkgbase" = linux-delayos ] && replaces=('nvidia-open-dkms')
     license=('MIT AND GPL-2.0-only')
 
     cd "$_srcname"
@@ -766,6 +833,38 @@ _package-nvidia-open(){
     install -dm755 "${modulesdir}"
     install -m644 kernel-open/*.ko "${modulesdir}"
     install -Dt "$pkgdir/usr/share/licenses/${pkgname}" -m644 COPYING
+    _sign_modules "${modulesdir}"
+    find "$pkgdir" -name '*.ko' -exec zstd --rm -19 -T0 {} +
+}
+
+_package-xpadneo() {
+    pkgdesc="xpadneo (Xbox wireless controllers over Bluetooth) module for the ${pkgdesc}"
+    depends=("$pkgbase=$_kernver" 'bluez' 'delayos-settings-base')
+    conflicts=('xpadneo-dkms')
+    [ "$pkgbase" = linux-delayos ] && replaces=('xpadneo-dkms')
+    license=('GPL-2.0-only AND GPL-3.0-or-later')
+
+    cd "$_srcname"
+    local modulesdir="$pkgdir/usr/lib/modules/$(<version)/extramodules"
+    install -Dm644 -t "${modulesdir}" "${srcdir}/xpadneo-${_xpadneo_ver}/hid-xpadneo/src/hid-xpadneo.ko"
+    install -Dm644 -t "$pkgdir/usr/share/licenses/${pkgname}" "${srcdir}/xpadneo-${_xpadneo_ver}/LICENSE.md" \
+        "${srcdir}/xpadneo-${_xpadneo_ver}"/LICENSES/*.txt
+    _sign_modules "${modulesdir}"
+    find "$pkgdir" -name '*.ko' -exec zstd --rm -19 -T0 {} +
+}
+
+_package-v4l2loopback() {
+    pkgdesc="v4l2loopback (virtual camera) module for the ${pkgdesc}"
+    depends=("$pkgbase=$_kernver")
+    provides=('V4L2LOOPBACK-MODULE')
+    conflicts=('v4l2loopback-dkms')
+    [ "$pkgbase" = linux-delayos ] && replaces=('v4l2loopback-dkms')
+    license=('GPL-2.0-or-later')
+
+    cd "$_srcname"
+    local modulesdir="$pkgdir/usr/lib/modules/$(<version)/extramodules"
+    install -Dm644 -t "${modulesdir}" "${srcdir}/v4l2loopback-${_v4l2loopback_ver}/v4l2loopback.ko"
+    install -Dm644 -t "$pkgdir/usr/share/licenses/${pkgname}" "${srcdir}/v4l2loopback-${_v4l2loopback_ver}/COPYING"
     _sign_modules "${modulesdir}"
     find "$pkgdir" -name '*.ko' -exec zstd --rm -19 -T0 {} +
 }
@@ -793,6 +892,8 @@ pkgname=("$pkgbase")
 [ "$_build_debug" = "yes" ] && pkgname+=("$pkgbase-dbg")
 pkgname+=("$pkgbase-headers")
 [ "$_build_nvidia_open" = "yes" ] && pkgname+=("$pkgbase-nvidia-open")
+[ "$_build_xpadneo" = "yes" ] && pkgname+=("$pkgbase-xpadneo")
+[ "$_build_v4l2loopback" = "yes" ] && pkgname+=("$pkgbase-v4l2loopback")
 [ "$_build_r8125" = "yes" ] && pkgname+=("$pkgbase-r8125")
 for _p in "${pkgname[@]}"; do
     eval "package_$_p() {

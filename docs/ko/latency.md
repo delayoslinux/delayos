@@ -494,8 +494,8 @@ Android 앱 296 / 640, 터미널 146 / 500, 작업 관리자 차가움 648, 계�
 - 설정 › 마우스: 새 **게이밍 (원시 입력)** 스위치 = 지원하는 모든 마우스에 libinput flat 가속 프로필(KWin이 kcminputrc에
   저장). 게이밍 모드는 여전히 켜져 있는 동안 adaptive 마우스를 flat으로 두고, 게이밍 모드 중에 설정에서 고른 값은
   게이밍 모드가 끝나도 되돌리지 않습니다.
-- 컨트롤러: `hid-playstation`(DualShock 4 / DualSense)은 커널에 기본값 그대로, `xpadneo-dkms`(블루투스 Xbox)는 선택
-  AUR 패키지로 기본값 그대로. 바꾼 것 없음.
+- 컨트롤러: `hid-playstation`(DualShock 4 / DualSense)은 커널에 기본값 그대로, `linux-delayos-xpadneo`(블루투스 Xbox)는
+  커널과 함께 빌드되어 이미지에 있고 upstream 기본값 그대로. 바꾼 것 없음.
 
 ### 오디오
 - 게이밍 모드는 PipeWire `clock.max-quantum`을 512로 낮추고(`gaming.conf audio_quantum=`, 0 = 끔, 256 가능) 끝나면

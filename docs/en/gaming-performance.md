@@ -128,23 +128,27 @@ The ISO contains drivers for every vendor, and the installed system trims them t
 |---|---|
 | AMD | `mesa`, `vulkan-radeon`, 32-bit |
 | Intel | `mesa`, `vulkan-intel`, 32-bit, `intel-media-driver` |
-| NVIDIA Turing or newer (GTX 16xx, RTX) | `nvidia-open-dkms`, `nvidia-utils`, `lib32-nvidia-utils`, power-saving services |
+| NVIDIA Turing or newer (GTX 16xx, RTX) | `linux-delayos-nvidia-open` (built with the kernel), `nvidia-utils`, `lib32-nvidia-utils`, `libva-nvidia-driver`, power-saving services |
 | NVIDIA Maxwell/Pascal/Volta | `nvidia-580xx-dkms` and utils (when in the CachyOS repository). If it cannot be installed, the NVIDIA packages are removed and nouveau is used |
 | NVIDIA Kepler or older | nouveau (the 470xx/390xx drivers do not support Wayland) |
-| No NVIDIA | NVIDIA packages removed (no DKMS build on every kernel update) |
+| No NVIDIA | NVIDIA packages removed |
 
-- Unlike CachyOS, `linux-cachyos-nvidia-open` (prebuilt modules) is not used and DKMS is kept. Modules are built for every kernel that has headers installed:
-  `linux-delayos` (`linux-delayos-headers` and the compilers are in the image, so the module is built offline at install time) and the fallback kernel `linux-lts` (installed from the network at install time together with `linux-lts-headers`;
-  on already installed PCs `delay-gpu-setup` installs the same version of headers). Other kernels also need their headers for the module to be built.
-  Prebuilt modules are not used because they have to be rebuilt every time Arch's `nvidia-utils` goes up (updates are blocked until then).
-- Even with Secure Boot on, DKMS modules load (`linux-delayos` does not enforce module signing; the kernel only keeps an "unsigned module" taint marker). The anti-cheat mode kernel uses prebuilt signed modules.
+- Like CachyOS (`linux-cachyos-nvidia-open`), the NVIDIA module comes ready-built with the kernel (round 18): every DelayOS kernel
+  (`linux-delayos` and its CPU-level builds) has its `<kernel>-nvidia-open` package, signed with the DelayOS module key. No DKMS, no kernel headers,
+  no compilers, so the ISO carries none of them and a kernel update never waits for a module build. The driver is not on the ISO either:
+  `delay-gpu-setup` installs it from `[delayos]` while DelayOS installs on a PC with an NVIDIA GPU; offline, nouveau drives the screen until
+  the first start with a network (`delay-online-setup`). `[delayos]` carries `nvidia-utils`, `lib32-nvidia-utils`, `opencl-nvidia` and `nvidia-settings`
+  of exactly the module's version (`tools/repo-build.sh` pins them when it builds the kernel), so an Arch update of the user space can never get ahead of
+  the module. The fallback kernel `linux-lts` stays on nouveau. xpadneo and v4l2loopback ship the same way (`linux-delayos-xpadneo`, `linux-delayos-v4l2loopback`).
+- A DKMS driver that is still needed (580xx legacy, broadcom-wl, AUR) brings the kernel headers and `base-devel` from the network with it.
+  DKMS modules load with Secure Boot on (`linux-delayos` does not enforce module signing; the kernel only keeps an "unsigned module" taint marker). The anti-cheat mode kernel uses its own prebuilt signed modules.
 - For NVIDIA Turing laptop GPUs (GTX 16xx and RTX 20xx mobile), `delay-gpu-setup` adds a setting that powers off the GPU when not in use (`NVreg_DynamicPowerManagement=0x02` and a udev rule). From Ampere on, the driver does this by default.
 - When the CPU-optimized packages are turned on, the Mesa and NVIDIA packages are also replaced with those from the CachyOS repository (the repository order is above Arch).
 - NVIDIA settings (re-reviewed 2026-12-01, NVIDIA's recommended values per GPU generation):
 
   | Generation | Driver | GSP firmware | `nvidia_drm` | Shader cache |
   |---|---|---|---|---|
-  | Turing or newer (GTX 16xx, RTX 20xx–50xx) | `nvidia-open-dkms` (recommended by NVIDIA; Blackwell supports only this) | Always on: the open module works only on top of GSP, and `NVreg_EnableGpuFirmware=0` is for the closed module only | `modeset=1 fbdev=1` | 10 GiB, cleaned up if exceeded |
+  | Turing or newer (GTX 16xx, RTX 20xx–50xx) | open module, `linux-delayos-nvidia-open` (recommended by NVIDIA; Blackwell supports only this) | Always on: the open module works only on top of GSP, and `NVreg_EnableGpuFirmware=0` is for the closed module only | `modeset=1 fbdev=1` | 10 GiB, cleaned up if exceeded |
   | Maxwell/Pascal/Volta | `nvidia-580xx-dkms` | Not applicable (GPUs without GSP) | `modeset=1 fbdev=1` | Same |
   | Kepler or older | nouveau | - | - | Mesa 10 GB |
 

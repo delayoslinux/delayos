@@ -2,7 +2,8 @@
 # delay-sys-helper: the only privileged entry point of the DelayOS system apps (Settings, Store, Drivers, Welcome).
 # Run through pkexec (polkit actions org.delayos.syshelper.*, one per command). Arguments are validated; nothing is passed to a shell.
 #   install PKG...      pacman -S --needed (falls back to -Syu --needed when the sync DB is missing/stale);
-#                       also installs the Korean language pack of PKG where it is a separate package
+#                       also installs the Korean language pack of PKG where it is a separate package, and for a
+#                       DKMS package (*-dkms) the kernel headers and compilers it builds with (not in the image)
 #   flatpak-lang        flatpak config (system): languages = <system language>;en (Locale extensions)
 #   set-lang LOCALE     the system language (delay-setlang LOCALE <home of the calling user>), Settings › 시간 및 언어
 #   remove PKG...       pacman -Rns
@@ -104,6 +105,13 @@ case "$cmd" in
   install)
     valid_pkgs "$@"; wait_lock
     mapfile -t ko < <(ko_packs "$@")
+    # a DKMS package builds its module while it installs: the headers of every DelayOS kernel and base-devel
+    # come in the same transaction (the image has none since round 18)
+    for p in "$@"; do
+      [[ $p == *-dkms ]] || continue
+      set -- $(pacman -Qq 2>/dev/null | grep -E '^linux-delayos(-v3|-v4|-znver4)?$' | sed 's/$/-headers/') base-devel "$@"
+      break
+    done
     if [[ -z "$(ls -A /var/lib/pacman/sync 2>/dev/null)" ]]; then
       "${PACMAN[@]}" -Syu --needed "$@"; rc=$?
     else
@@ -147,10 +155,10 @@ case "$cmd" in
     ;;
   upgrade)
     wait_lock
-    # The full image keeps the kernel headers and compilers; a net-ISO install (or one where they were
-    # removed) may lack them, and a kernel update without them would leave v4l2loopback/xpadneo/NVIDIA unbuilt
-    # for the new kernel, so they come in with the same transaction (nothing when no DKMS package is
-    # installed or they are there: the normal case).
+    # The modules DelayOS ships (NVIDIA, xpadneo, v4l2loopback) come ready-built with each kernel. A DKMS
+    # package installed later (580xx legacy NVIDIA, broadcom-wl, AUR) needs the kernel headers and compilers
+    # at every kernel update, so they come in with the same transaction (nothing when no DKMS package is
+    # installed or they are there).
     mapfile -t devtools < <(/usr/lib/delayos/delay-online-setup devtools-targets 2>/dev/null)
     (( ${#devtools[@]} )) && echo ":: DKMS: adding ${devtools[*]}"
     # With Secure Boot on, a new linux-delayos must come with its DelayOS-signed image (delayos-sb-general),
@@ -158,7 +166,8 @@ case "$cmd" in
     "${PACMAN[@]}" -Syuw --needed "${devtools[@]}" || exit $?
     hold=()
     if pacman -Qqu linux-delayos >/dev/null 2>&1 && ! kernel_signed_ready; then
-      hold=(--ignore linux-delayos --ignore linux-delayos-headers)
+      hold=(--ignore linux-delayos --ignore linux-delayos-headers --ignore linux-delayos-nvidia-open
+            --ignore linux-delayos-xpadneo --ignore linux-delayos-v4l2loopback)
       echo ":: Secure Boot: the new linux-delayos waits for its signed image"
     fi
     exec "${PACMAN[@]}" -Su --needed "${hold[@]}" "${devtools[@]}"

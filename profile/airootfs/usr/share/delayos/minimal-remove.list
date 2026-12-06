@@ -46,7 +46,8 @@ kclock
 kcharselect
 
 ## ───────── Other optional ─────────
-# OBS virtual camera module (no OBS in Lite; DKMS build at every kernel update saved)
+# OBS virtual camera module (no OBS in Lite; built with the kernel, linux-delayos-v4l2loopback)
+linux-delayos-v4l2loopback
 v4l2loopback-dkms
 
 ## ───────── Fonts beyond the chosen language ─────────
@@ -59,7 +60,6 @@ adobe-source-han-sans-kr-fonts@ko
 ## ───────── Protected (must stay) ─────────
 # boot, Secure Boot / MOK, recovery, snapshots
 !linux-delayos
-!linux-delayos-headers
 !grub
 !grub-btrfs
 !efibootmgr
@@ -72,8 +72,6 @@ adobe-source-han-sans-kr-fonts@ko
 !snapper
 !snap-pac
 !btrfs-progs
-!base-devel
-!dkms
 # DelayOS itself
 !delayos-mirrorlist
 !delayos-settings-base
@@ -163,7 +161,7 @@ adobe-source-han-sans-kr-fonts@ko
 !gamescope
 !mangohud
 !lib32-mangohud
-!nvidia-open-dkms
+!linux-delayos-nvidia-open
 !nvidia-utils
 !lib32-nvidia-utils
 !libva-nvidia-driver
