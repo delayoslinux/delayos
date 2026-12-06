@@ -158,10 +158,13 @@ RUSTFLAGS="-C opt-level=3 -C target-cpu=$rustcpu -Clink-arg=-z -Clink-arg=pack-r
 MAKEFLAGS="-j${DELAYOS_JOBS:-\$(nproc)}"
 NINJAFLAGS="-j${DELAYOS_JOBS:-\$(nproc)}"
 OPTIONS=(strip docs !libtool !staticlibs emptydirs zipman purge !debug lto)
-COMPRESSZST=(zstd -c -T0 -19 -)
+COMPRESSZST=(zstd -c -T0 -19 --long=27 -)
 PKGEXT='.pkg.tar.zst'
 PACKAGER="$PACKAGER_ID"
 EOF
+    # --long=27: a 128 MiB match window, the most zstd (and so libarchive/pacman) reads without asking for
+    # more memory. It finds the copies far apart in big packages (Proton's dxvk, dxvk-low-latency and
+    # dxvk-sarek trees are near copies): Proton 377 -> 291 MB, unpacking 3.7 -> 2.5 s (2026-12-06).
     [[ -n $go ]] && echo "export GOAMD64=$go"
     if [[ $level != generic ]]; then
       cat <<EOF
