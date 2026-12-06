@@ -42,7 +42,9 @@ proton-delayos
 ## delay-setlang installs the one of the chosen language from here (installer, live session); an installed
 ## system without the medium gets it from the network (delay-langpack.service).
 fcitx5-mozc ondemand
-fcitx5-chinese-addons ondemand
+## fcitx5-chinese-addons (Pinyin) is not carried (round 18): it pulls in Qt WebEngine (about 95 MB on the medium)
+## for its cloud-pinyin/dictionary browser. Choosing Chinese queues it for the network (delay-langpack), as on
+## an installed system without the medium.
 fcitx5-chewing ondemand
 fcitx5-unikey ondemand
 
