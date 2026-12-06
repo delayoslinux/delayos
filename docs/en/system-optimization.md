@@ -203,7 +203,7 @@ Left as an item to re-measure on a real NVMe.
 |---|---|---|
 | amd-pstate | active (EPP), balance_performance normally, performance in gaming | Keep |
 | X3D | `amd_x3d_mode=cache`, GameMode `pin_cores=yes` | Keep |
-| scx_lavd | Auto, `--performance` in gaming, potato uses BORE | Keep (round 1: lavd 238 ms vs BORE 792 ms app launch) |
+| scx_lavd | Opt-in since round 17 (Settings › CPU scheduler); the default is the kernel's BORE (wake-up latency 484 µs avg / 2.8 ms p99 vs lavd 1574 µs / 17.2 ms) | Opt-in (round 1 had measured lavd 238 ms vs BORE 792 ms app launch on the older kernel) |
 | BORE | Default tunables | When sched-ext is loaded, lavd schedules ordinary tasks, so BORE values only matter on the potato tier |
 | Timer slack | Games 1 ns (`delay-game`) | Keep |
 | `sched_autogroup` | On | Keep. No effect when sched-ext is loaded |

@@ -78,6 +78,7 @@ usr/lib/delayos/delay-recovery-info
 # what the install medium carries next to the live image (packages, recovery environment)
 usr/lib/delayos/delay-medium
 usr/lib/delayos/delay-online-setup
+usr/lib/delayos/delay-notify-inhibit
 # update notifications: tells when updates are available, installs nothing (user units under usr/lib/systemd/)
 usr/lib/delayos/delay-update-notify
 # Full / Minimal edition (docs/ko/install-edition.md): the removal list and the tool that applies it

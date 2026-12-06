@@ -349,7 +349,12 @@ case "${1:-toggle}" in
   # game's main()) and waits for it, so the hook only starts the work and returns: the game no longer
   # waits for sudo and the root helper (70 ms in the test VM, more on a busy PC). The root helper
   # takes a lock, so an end hook that comes early still runs after the start hook.
-  hook-start) { sudo -n /usr/local/bin/delay-gamemode-root game-start || powerprofilesctl set performance; } </dev/null >/dev/null 2>&1 & ;;
+  # Round 18: no notification banners while a game runs (critical ones still show; the rest waits in the list).
+  # delay-notify-inhibit holds the server's inhibition and ends by itself with the last game. Off with
+  # ~/.config/delayosrc [Gaming] MuteNotifications=false.
+  hook-start) { sudo -n /usr/local/bin/delay-gamemode-root game-start || powerprofilesctl set performance; } </dev/null >/dev/null 2>&1 &
+              { [[ $(kreadconfig6 --file delayosrc --group Gaming --key MuteNotifications --default true 2>/dev/null) == false ]] \
+                  || setsid -f /usr/lib/delayos/delay-notify-inhibit; } </dev/null >/dev/null 2>&1 & ;;
   hook-end)   { sudo -n /usr/local/bin/delay-gamemode-root game-end || { [[ -e $STATE ]] || powerprofilesctl set balanced; }; } </dev/null >/dev/null 2>&1 & ;;
   # gamemoded itself ended (gamemoded.service.d/10-delayos-exit.conf, ExecStopPost): the same as the end
   # hook, which it could not run any more, but waited for: systemd kills what is left of the service's

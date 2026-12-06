@@ -203,7 +203,7 @@ read-ahead, mq-deadline, 1 GiB 파일, 캐시 비우고 3회 번갈아(VM 디스
 |---|---|---|
 | amd-pstate | active(EPP), 평소 balance_performance, 게이밍 performance | 유지 |
 | X3D | `amd_x3d_mode=cache`, GameMode `pin_cores=yes` | 유지 |
-| scx_lavd | Auto, 게이밍 `--performance`, potato는 BORE | 유지 (라운드 1: lavd 238 ms vs BORE 792 ms 앱 시작) |
+| scx_lavd | 라운드 17부터 선택 사항(설정 › CPU 스케줄러). 기본은 커널의 BORE (깨우기 지연 평균 484 µs / p99 2.8 ms, lavd는 1574 µs / 17.2 ms) | 선택 사항 (라운드 1에는 예전 커널에서 lavd 238 ms vs BORE 792 ms 앱 시작으로 측정) |
 | BORE | 기본 튜너블 | sched-ext가 로드되면 일반 작업은 lavd가 스케줄하므로 BORE 값은 potato 등급에서만 의미 |
 | 타이머 슬랙 | 게임 1 ns(`delay-game`) | 유지 |
 | `sched_autogroup` | 켜짐 | 유지. sched-ext가 로드되면 영향 없음 |

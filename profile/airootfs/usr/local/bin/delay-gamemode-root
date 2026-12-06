@@ -21,7 +21,11 @@ SAVE=$RUN/saved          # "path<TAB>old value", one line per changed sysfs file
 SERVICES=(packagekit.service fwupd.service snapper-timeline.timer snapper-cleanup.timer
           man-db.timer updatedb.timer plocate-updatedb.timer fstrim.timer delay-snapshot-daily.timer
           archlinux-keyring-wkd-sync.timer pkgfile-update.timer logrotate.timer shadow.timer
-          paccache.timer irqbalance.service)
+          paccache.timer irqbalance.service
+          delay-store-prefetch.timer delay-store-prefetch.service delay-eac-facts.timer)
+# (round 18) the Store's background download of popular packages and the anti-cheat facts refresh: a download
+# or a pacman database read in the middle of a game is disk and network the game wants; both timers come back
+# at the end (a stopped prefetch simply runs at its next time)
 # irqbalance: its rebalancing pass (every 10 s) can move the GPU, USB or NIC interrupt to another core in
 # the middle of a game (cold caches, a few long frames). While gaming the affinities simply stay where they
 # are; it starts again when gaming ends (docs/latency.md).
@@ -98,6 +102,40 @@ game_prio_fix() { # $1 = pids
   fi
   (( ${#fix[@]} )) && { renice -n -5 -p "${fix[@]}" >/dev/null 2>&1; ionice -c 2 -n 0 -p "${fix[@]}" >/dev/null 2>&1; }
   return 0
+}
+
+# ---- the game's share of the CPU (round 18, every CPU) ----
+# Under contention the kernel shares CPU time between cgroups by their weight (cpu.weight, 100 for every unit).
+# The app unit that holds a registered game (a Steam game: Steam's unit; delay-game: its own scope) gets 400
+# for the game's run, so a browser, Discord or a compile in another unit gets a quarter of what it took before
+# when they all want the CPU; with idle cores nothing changes. Runtime only (set-property --runtime), the old
+# value is recorded in $RUN/weight and put back with the boost. ccd_on's AllowedCPUs is a separate property.
+GAME_WEIGHT=400
+weight_on() { # $1 = pids (GameMode's registered games of user $ME)
+  local p cg unit seen=' ' old
+  [[ $ME =~ ^[1-9][0-9]*$ && -S /run/user/$ME/bus ]] || return 0
+  for p in $1; do
+    { read -r cg < "/proc/$p/cgroup"; } 2>/dev/null || continue     # "0::/user.slice/.../app.slice/UNIT[/sub]"
+    [[ $cg == *"/user@$ME.service/app.slice/"* ]] || continue
+    unit=${cg#*/app.slice/}; unit=${unit%%/*}
+    # a folder name in the user's delegated cgroup, read by root: unit-name characters only, no leading "-"
+    [[ $unit =~ ^[A-Za-z0-9:_.@\\][A-Za-z0-9:_.@\\-]*$ && ( $unit == *.scope || $unit == *.service ) ]] || continue
+    [[ $seen == *" $unit "* ]] && continue; seen+="$unit "
+    grep -qF -- "$(printf '%s\t%s\t' "$ME" "$unit")" "$RUN/weight" 2>/dev/null && continue
+    old=$(ucall "$ME" show -P CPUWeight "$unit") || continue
+    ucall "$ME" set-property --runtime "$unit" CPUWeight="$GAME_WEIGHT" && printf '%s\t%s\t%s\n' "$ME" "$unit" "$old" >> "$RUN/weight"
+  done
+  return 0
+}
+weight_off() {
+  [[ -e $RUN/weight ]] || return 0
+  local u unit old
+  while IFS=$'\t' read -r u unit old; do
+    [[ $u =~ ^[0-9]+$ && -S /run/user/$u/bus ]] || continue
+    [[ $old =~ ^[0-9]+$ || $old == idle ]] || old=""     # "[not set]" -> back to the default (empty assignment)
+    ucall "$u" set-property --runtime "$unit" CPUWeight="$old"
+  done < "$RUN/weight"
+  rm -f "$RUN/weight"
 }
 
 # Power profile over D-Bus directly: powerprofilesctl is a Python program (60 ms per call, two calls per
@@ -306,6 +344,7 @@ boost_off() {
   # background with the lock (fd 9) held: two dozen systemctl calls, the switch does not wait for them.
   [[ -e $RUN/ccd ]] && { ccd_off </dev/null >/dev/null 2>&1 & }
   [[ -e $RUN/fossilize ]] && { fossil_resume </dev/null >/dev/null 2>&1 & }
+  [[ -e $RUN/weight ]] && { weight_off </dev/null >/dev/null 2>&1 & }
   if [[ ! -e $RUN/boost ]]; then (( ${#jobs[@]} )) && wait "${jobs[@]}"; return 0; fi
   # governors first: EPP cannot be changed while the governor is "performance" (EBUSY). That holds
   # for power-profiles-daemon too: its intel_pstate driver only writes EPP, so switching it back
@@ -597,7 +636,7 @@ case "${1:-}" in
       exit 0
     fi
     pgrep -o -u "$ME" -x gamemoded > "$RUN/game.$ME" 2>/dev/null
-    svc_pause & { ccd_on; fossil_pause; game_prio_fix "${GM_PIDS:-}"; } </dev/null >/dev/null 2>&1 & boost_on ;;
+    svc_pause & { ccd_on; fossil_pause; game_prio_fix "${GM_PIDS:-}"; weight_on "${GM_PIDS:-}"; } </dev/null >/dev/null 2>&1 & boost_on ;;
   game-end)
     if gm_games "$ME" && [[ -n $GM_PIDS ]]; then
       [[ -s $RUN/game.$ME ]] || pgrep -o -u "$ME" -x gamemoded > "$RUN/game.$ME" 2>/dev/null
@@ -612,6 +651,7 @@ case "${1:-}" in
     [[ -s $RUN/services ]] && { mapfile -t p < "$RUN/services"; echo "  paused: ${p[*]}"; }
     [[ -s $RUN/ccd ]] && { echo "  CCD split (V: V-Cache / other CPUs; then each change and the value it restores):"; sed 's/^/    /' "$RUN/ccd"; }
     [[ -s $RUN/fossilize ]] && { mapfile -t p < "$RUN/fossilize"; echo "  shader compiler paused (pid start): ${p[*]}"; }
+    [[ -s $RUN/weight ]] && { echo "  game CPU weight $GAME_WEIGHT (uid, unit, value it restores):"; sed 's/^/    /' "$RUN/weight"; }
     exit 0 ;;
   *) exit 1 ;;
 esac

@@ -95,6 +95,7 @@ file_permissions=(
   ["/usr/lib/delayos/delay-recovery-info"]="0:0:755"
   ["/usr/lib/delayos/delay-medium"]="0:0:755"
   ["/usr/lib/delayos/delay-online-setup"]="0:0:755"
+  ["/usr/lib/delayos/delay-notify-inhibit"]="0:0:755"
   ["/usr/lib/delayos/delay-update-notify"]="0:0:755"
   ["/usr/lib/delayos/delay-docker-setup"]="0:0:755"
   ["/usr/lib/delayos/delay-aur"]="0:0:755"

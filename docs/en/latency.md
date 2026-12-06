@@ -26,7 +26,7 @@ polling interval, and NIC interrupts cannot be measured in a VM at all.
 
 | Item | Where | Rationale / expected gain |
 |---|---|---|
-| `workqueue.power_efficient=false` | Kernel option (`delay-postinstall`; for existing installs `delayos-settings-base`) | The kernel is built with `CONFIG_WQ_POWER_EFFICIENT_DEFAULT=y`, so per-CPU workqueues ran as unbound (`Y` confirmed in the VM). Removes the cache misses and wake-up latency caused by work migrating to other cores |
+| `workqueue.power_efficient=false` | Kernel option (`delay-postinstall`; for existing installs `delayos-settings-base`) | Per-CPU workqueues stay per-CPU: no cache misses and wake-up latency from work migrating to other cores. linux-delayos is built without `CONFIG_WQ_POWER_EFFICIENT_DEFAULT` (round 18 config), so there the option only states the default; it matters on a kernel built with it (the parameter was `Y` in the VM on the earlier build) |
 | `usbhid.mousepoll=1 kbpoll=1 jspoll=1` | Kernel option | usbhid is built into the kernel (`CONFIG_USB_HID=y`), so this must be a kernel option. Verified in the 7.3.6 source (`drivers/hid/usbhid/hid-core.c` `usbhid_start`, `usb_fill_int_urb`): the value replaces the endpoint's bInterval and is interpreted as ms on **full-speed** devices (1 = 1 ms = 1000 Hz) and as an exponent on **high-speed/SuperSpeed** devices (1 → 2^0 microframes = 125 µs = 8000 Hz). So no device gets slower: full-speed keyboards, pads, and ordinary mice that asked for 8 ms (125 Hz) get 1 ms (3.5 ms shorter on average, 7 ms in the worst case); high-speed devices that asked for 1 ms are polled by the host every 125 µs (a report is fetched as soon as it is ready, up to 0.44 ms shorter on average); 8 kHz mice (bInterval 1) stay as they are |
 | `audit=0` | Kernel option | Kernel auditing that nobody reads because there is no auditd. The latency gain is noise level, but the `audit:` lines that piled up in the journal on every boot are gone (1 line after applying). No loss of security features (there were no rules and no consumers) |
 | USB HID autosuspend off | `usr/lib/udev/rules.d/50-delay-usb-hid-pm.rules` | A suspended HID device needs a remote wakeup + port resume (several ms) before its first input. Only keyboards, mice, and pads get `power/control=on` (confirmed in the VM) |
@@ -87,7 +87,7 @@ polling interval, and NIC interrupts cannot be measured in a VM at all.
 | Mesa anti-lag layer (VK_AMD_anti_lag) | Arch's Mesa package has no such layer (the only implicit layer is device_select). DXVK will use it automatically once it appears |
 | low_latency_layer, LatencyFleX | Risk of being blocked by anti-cheat (reported in CS2, The Finals, Overwatch, etc.). Not packaged. Not distributed before the license is checked |
 | dxvk-gplasync, "DXVK low latency" forks | Anti-cheat risk, unofficial builds. The default stays Proton's DXVK (GPL) |
-| `net.core.busy_poll/busy_read` | A gain of a few µs, while a game server round trip is in ms, and it keeps the CPU busy |
+| `net.core.busy_poll/busy_read` (always on) | A gain of a few µs, while a game server round trip is in ms, and it keeps the CPU busy. Applied only while gaming mode is on (50 µs, see below) |
 | `tcp_low_latency` | Does nothing since 4.14 |
 | NVMe scheduler `none` | In an earlier round kyber (a latency-target scheduler) was measured and chosen. The VM disk is SATA, so it cannot be re-measured |
 | THP `madvise` | In 6 rounds of measurement, always was 3–25% faster on allocation-heavy work. Direct compaction stalls are already avoided with defrag `defer+madvise` |

@@ -191,6 +191,9 @@ The Control Center switch (Win+G) or `delay-gamemode on|off`. When a game that u
 | KWin effects such as blur disabled, Baloo paused, Discover notifications stopped | Only the effects that were loaded are reloaded, resumed |
 | Dual-CCD X3D: game on the V-Cache CCD, system, background, other apps and GPU/NIC interrupts on the other CCD (chapter 3) | Previous `AllowedCPUs` per unit and previous affinity per interrupt |
 | Steam shader pre-processing (`fossilize_replay`) paused (SIGSTOP): those already running when turned on, and all of them when a game starts | Only the same processes (pid + start time verified) get SIGCONT |
+| (round 18, every CPU) the app unit that holds the game gets `CPUWeight=400` (100 for every other unit): under contention a browser or a compile gets a quarter of what it took before; with idle cores nothing changes | The unit's weight from before (`/run/delay-gamemode/weight`) |
+| (round 18) the Store's popular-package prefetch and the anti-cheat facts refresh are paused as well | Their timers are restarted |
+| (round 18) notification banners are held back while a game runs (`delay-notify-inhibit`: the notification server's own inhibition; critical ones such as a low battery still show, the rest waits in the list). `MuteNotifications=false` under `[Gaming]` in `~/.config/delayosrc` turns it off | Ends by itself with the last game (GameMode's client count, every 5 s) |
 
 `fossilize_replay` normally runs at the lowest priority anyway (ananicy `BG_CPUIO`: nice 16, SCHED_IDLE, idle I/O, confirmed in a VM).
 Ones that Steam newly starts after the button is turned on (the "Processing Vulkan shaders" just before launching a game) are not stopped. Stopping them would make game

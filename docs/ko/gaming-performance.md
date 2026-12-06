@@ -190,6 +190,9 @@ ISO에는 모든 제조사 드라이버가 들어 있고, 설치된 시스템은
 | packagekit, fwupd, irqbalance와 유지 보수 타이머 정지: snapper, 일일 스냅샷, fstrim, updatedb/plocate, man-db, pkgfile, logrotate, shadow, paccache, 키링 갱신 ([system-optimization.md](system-optimization.md)) | 실행 중이던 타이머만 다시 시작(버튼과 게임 중 마지막 하나가 끝날 때) |
 | KWin 블러 등 효과 해제, Baloo 일시 정지, Discover 알림 정지 | 로드되어 있던 효과만 다시 로드, 재개 |
 | CCD가 둘인 X3D: 게임은 V-Cache CCD, 시스템·배경·다른 앱과 GPU/NIC 인터럽트는 다른 CCD (3장) | 단위별 이전 `AllowedCPUs`와 인터럽트별 이전 친화성 |
+| (라운드 18, 모든 CPU) 게임이 든 앱 유닛의 `CPUWeight=400` (다른 유닛은 100): CPU를 서로 원할 때 브라우저나 컴파일이 가져가던 몫이 4분의 1로 줄어듦. 남는 코어가 있으면 달라지는 것 없음 | 켜기 전 유닛의 가중치 (`/run/delay-gamemode/weight`) |
+| (라운드 18) Store 인기 패키지 미리 받기와 안티치트 정보 갱신도 멈춤 | 타이머 다시 시작 |
+| (라운드 18) 게임 중 알림 배너를 띄우지 않음(`delay-notify-inhibit`: 알림 서버 자체의 억제 기능. 배터리 부족 같은 중요 알림은 그대로 표시되고, 나머지는 알림 목록에 쌓임). `~/.config/delayosrc`의 `[Gaming]`에 `MuteNotifications=false`를 넣으면 끔 | 마지막 게임이 끝나면 저절로 해제 (GameMode 클라이언트 수를 5초마다 확인) |
 | Steam 셰이더 사전 처리(`fossilize_replay`) 일시 정지(SIGSTOP): 켤 때 이미 돌던 것, 게임이 시작될 때는 전부 | 같은 프로세스(pid + 시작 시각 확인)만 SIGCONT |
 
 `fossilize_replay`는 평소에도 가장 낮은 우선순위(ananicy `BG_CPUIO`: nice 16, SCHED_IDLE, 유휴 I/O, VM에서 확인)로 돕니다.

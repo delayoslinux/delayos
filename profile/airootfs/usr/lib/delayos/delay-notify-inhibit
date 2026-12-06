@@ -1,0 +1,84 @@
+#!/usr/bin/python3
+"""delay-notify-inhibit: no notification banners while a game runs (round 18), like Windows' focus assist "when
+I'm playing a game". Started by delay-gamemode hook-start in the user's session; one per session.
+
+It asks the notification server (Plasma, org.freedesktop.Notifications) for an inhibition and holds it: the
+server keeps it while this program's D-Bus connection is open, and drops it by itself when the program ends or
+dies. The DelayOS banner (NotificationIsland) follows the server's "inhibited by an application" state; critical
+notifications (battery, disk failing, alarms) still show, and everything else waits in the notification list.
+
+It ends by itself when GameMode has no game registered any more (asked every 5 s, two answers in a row), when
+gamemoded is gone, or after SIGTERM. Settings: ~/.config/delayosrc [Gaming] MuteNotifications=false turns it off.
+"""
+import os, signal, sys
+
+def main():
+    try:
+        from gi.repository import Gio, GLib
+    except Exception:
+        return 0
+    run = os.environ.get("XDG_RUNTIME_DIR") or "/run/user/%d" % os.getuid()
+    pidf = os.path.join(run, "delay-notify-inhibit.pid")
+    # one holder per session: a live one with our name is enough
+    try:
+        with open(pidf) as f:
+            old = int(f.read().strip() or 0)
+        with open("/proc/%d/cmdline" % old, "rb") as f:
+            if b"delay-notify-inhibit" in f.read():
+                return 0
+    except (OSError, ValueError):
+        pass
+    try:
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        cookie = bus.call_sync("org.freedesktop.Notifications", "/org/freedesktop/Notifications",
+                               "org.freedesktop.Notifications", "Inhibit",
+                               GLib.Variant("(ssa{sv})", ("delayos-gaming", "게임 중 / Playing a game", {})),
+                               GLib.VariantType("(u)"), Gio.DBusCallFlags.NO_AUTO_START, 3000, None)
+    except Exception:
+        return 0            # no notification server, or one without Inhibit: nothing to hold
+    with open(pidf + ".tmp", "w") as f:
+        f.write(str(os.getpid()))
+    os.replace(pidf + ".tmp", pidf)
+
+    loop = GLib.MainLoop()
+    idle = [0]
+
+    def games():
+        """GameMode's registered games: >0, 0, or -1 when gamemoded cannot be asked."""
+        try:
+            r = bus.call_sync("com.feralinteractive.GameMode", "/com/feralinteractive/GameMode",
+                              "org.freedesktop.DBus.Properties", "Get",
+                              GLib.Variant("(ss)", ("com.feralinteractive.GameMode", "ClientCount")),
+                              GLib.VariantType("(v)"), Gio.DBusCallFlags.NO_AUTO_START, 2000, None)
+            return int(r.unpack()[0])
+        except Exception:
+            return -1
+
+    def tick():
+        n = games()
+        idle[0] = idle[0] + 1 if n <= 0 else 0
+        if idle[0] >= 2 or n < 0:
+            loop.quit()
+            return False
+        return True
+
+    GLib.timeout_add_seconds(5, tick)
+    for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, s, lambda *a: (loop.quit(), False)[1])
+    loop.run()
+    try:
+        bus.call_sync("org.freedesktop.Notifications", "/org/freedesktop/Notifications",
+                      "org.freedesktop.Notifications", "UnInhibit", GLib.Variant("(u)", cookie.unpack()),
+                      None, Gio.DBusCallFlags.NO_AUTO_START, 2000, None)
+    except Exception:
+        pass
+    try:
+        with open(pidf) as f:
+            if f.read().strip() == str(os.getpid()):
+                os.unlink(pidf)
+    except OSError:
+        pass
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main())

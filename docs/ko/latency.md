@@ -26,7 +26,7 @@ NIC 인터럽트 같은 항목은 VM에서 측정 자체가 불가능합니다.
 
 | 항목 | 위치 | 근거 / 예상 이득 |
 |---|---|---|
-| `workqueue.power_efficient=false` | 커널 옵션 (`delay-postinstall`, 기존 설치는 `delayos-settings-base`) | 커널이 `CONFIG_WQ_POWER_EFFICIENT_DEFAULT=y`로 빌드되어 있어 per-CPU 워크큐가 unbound로 돌았음(VM에서 `Y` 확인). 작업이 다른 코어로 옮겨 가며 생기는 캐시 미스와 깨우기 지연이 사라짐 |
+| `workqueue.power_efficient=false` | 커널 옵션 (`delay-postinstall`, 기존 설치는 `delayos-settings-base`) | per-CPU 워크큐가 제 코어에서 돌게 함: 작업이 다른 코어로 옮겨 가며 생기는 캐시 미스와 깨우기 지연이 없음. linux-delayos는 `CONFIG_WQ_POWER_EFFICIENT_DEFAULT` 없이 빌드되므로(라운드 18 config) 여기서는 기본값을 적어 두는 것이고, 이 설정으로 빌드된 커널에서 효과가 있음(이전 빌드의 VM에서는 `Y`였음) |
 | `usbhid.mousepoll=1 kbpoll=1 jspoll=1` | 커널 옵션 | usbhid가 커널에 내장(`CONFIG_USB_HID=y`)이라 커널 옵션이어야 함. 7.3.6 소스(`drivers/hid/usbhid/hid-core.c` `usbhid_start`, `usb_fill_int_urb`)로 확인: 값은 엔드포인트의 bInterval을 대신하고, **full-speed** 장치에서는 ms(1 = 1 ms = 1000 Hz), **high-speed/SuperSpeed** 장치에서는 지수(1 → 2^0 마이크로프레임 = 125 µs = 8000 Hz)로 해석됨. 그래서 어떤 장치도 느려지지 않음: 8 ms(125 Hz)를 요구하던 full-speed 키보드·패드·일반 마우스는 1 ms(평균 3.5 ms, 최악 7 ms 단축), 1 ms를 요구하던 high-speed 장치는 호스트가 125 µs마다 묻고(보고가 준비되는 즉시 가져감, 평균 최대 0.44 ms 단축), 8 kHz 마우스(bInterval 1)는 그대로 |
 | `audit=0` | 커널 옵션 | auditd가 없어 아무도 읽지 않는 커널 감사. 지연 이득은 잡음 수준이지만 부팅마다 저널에 쌓이던 `audit:` 줄이 사라짐(적용 후 1줄). 보안 기능 손실 없음(규칙도 소비자도 없었음) |
 | USB HID 자동 절전 끔 | `usr/lib/udev/rules.d/50-delay-usb-hid-pm.rules` | 절전한 HID 장치는 첫 입력 전에 원격 깨우기 + 포트 재개(수 ms)가 필요. 키보드·마우스·패드만 `power/control=on` (VM에서 확인) |
@@ -87,7 +87,7 @@ NIC 인터럽트 같은 항목은 VM에서 측정 자체가 불가능합니다.
 | Mesa anti-lag 레이어 (VK_AMD_anti_lag) | Arch의 Mesa 패키지에 레이어가 없음(implicit layer는 device_select뿐). 들어오면 DXVK가 자동 사용 |
 | low_latency_layer, LatencyFleX | 안티치트 차단 위험(CS2, The Finals, Overwatch 등에서 보고). 패키지하지 않음. 라이선스 확인 전 배포하지 않음 |
 | dxvk-gplasync, "DXVK low latency" 포크 | 안티치트 위험, 비공식 빌드. 기본은 Proton의 DXVK(GPL) 유지 |
-| `net.core.busy_poll/busy_read` | 수 µs 이득인데 게임 서버 왕복은 ms 단위, 대신 CPU를 계속 씀 |
+| `net.core.busy_poll/busy_read` (항상 켜기) | 수 µs 이득인데 게임 서버 왕복은 ms 단위, 대신 CPU를 계속 씀. 게이밍 모드 중에만 적용 (50 µs, 아래 참고) |
 | `tcp_low_latency` | 4.14부터 아무 일도 하지 않음 |
 | NVMe 스케줄러 `none` | 이전 라운드에서 kyber(지연 목표 스케줄러)를 측정해 선택. VM 디스크는 SATA라 다시 측정 불가 |
 | THP `madvise` | 6라운드 측정에서 always가 할당 많은 작업 3–25% 빠름. 직접 compaction 지연은 defrag `defer+madvise`로 이미 피함 |
