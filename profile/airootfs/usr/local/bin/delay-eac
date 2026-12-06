@@ -912,8 +912,10 @@ def plan_packages():
         want.append(EAC_PKG + "-r8125")
     files, repo, missing = [], [], []
     for name in want:
-        installed = pkg_version(name) is not None
         is_kernel = name.startswith(EAC_PKG)
+        # a tool may come from a package of another name that provides it: the ISO installs
+        # shim-signed-bin (AUR, "provides=shim-signed"), not shim-signed. pacman -T resolves provides.
+        installed = pkg_version(name) is not None or (not is_kernel and run(["pacman", "-T", name])[0] == 0)
         if installed and not is_kernel:
             continue                    # tool already there
         f = local_pkg_file(name)        # copy shipped on the ISO (/var/cache/delayos/eac-pkgs)
