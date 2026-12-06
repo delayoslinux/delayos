@@ -74,7 +74,7 @@ After the reboot DelayOS starts, and DelayOS installed from this stick boots wit
 | App store | Flathub |
 | System info | `delayfetch` (fastfetch with the DelayOS logo) |
 | Low-end PCs | Lightweight session and automatic zram when RAM is small |
-| Anti-cheat (EAC Linux v2) | `delay-eac cachyos`: boot entry using CachyOS's Epic-approved EAC kernel (not yet verified on real hardware); `delay-eac launcher`: installs the Epic Games Launcher (Preview) ([docs/en/eac-linux-v2.md](docs/en/eac-linux-v2.md)) |
+| Anti-cheat (EAC Linux v2) | `delay-eac setup`: boot entry with DelayOS's own signed EAC kernel (the DelayOS key is waiting for Epic's approval; not yet verified on real hardware); `delay-eac launcher`: installs the Epic Games Launcher (Preview) ([docs/en/eac-linux-v2.md](docs/en/eac-linux-v2.md)) |
 | Installer | Calamares (install next to Windows, LUKS2 encryption) |
 | No telemetry | KDE user feedback disabled |
 

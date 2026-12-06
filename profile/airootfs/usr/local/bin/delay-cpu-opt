@@ -13,7 +13,6 @@
 #   delay-cpu-opt detect            generic | v3 | v4 | znver4 | znver5   (what this CPU can run)
 #   delay-cpu-opt status [--json]   detected level, enabled level and source, pending flag, kernels
 #   delay-cpu-opt repo-setup        put [delayos] above the Arch repositories (delay-postinstall)
-#   delay-cpu-opt trust-cachyos-key the pinned CachyOS key in pacman's keyring only (delay-eac --cachyos)
 #   delay-cpu-opt prefetch DIR      download Proton DelayOS into DIR, nothing else (delay-postinstall)
 #   delay-cpu-opt enable [opts]     enable the repos for the detected level and upgrade
 #        --source delayos|cachyos   whose packages (default delayos; DELAYOS_CPUOPT_SOURCE)
@@ -596,7 +595,7 @@ do_disable() {
   if pacman -Qq cachyos-keyring >/dev/null 2>&1 || [[ $src == cachyos ]]; then
     "${PACMAN[@]}" -Rns cachyos-v3-mirrorlist cachyos-v4-mirrorlist cachyos-mirrorlist cachyos-keyring >/dev/null 2>&1
     # the CachyOS key is no longer needed: take it out of pacman's trusted keys again, unless the
-    # CachyOS anti-cheat mode (delay-eac setup --cachyos) still verifies its packages with it
+    # old CachyOS anti-cheat mode (rounds 15-17; removed with delay-eac remove --cachyos) is still installed
     pkg_installed linux-cachyos-eac || pacman-key --delete "$KEY_FPR" >/dev/null 2>&1
   fi
   # entries CachyOS's pacman wrote for packages that stay (pacman itself, CachyOS-only packages):
@@ -702,9 +701,6 @@ case "$cmd" in
       { printf '%s\n' "$out" > "$STATUS_CACHE.$$" && mv -f "$STATUS_CACHE.$$" "$STATUS_CACHE"; } 2>/dev/null
     else do_status "${1:-}"; fi ;;
   repo-setup) do_repo_setup ;;
-  # the pinned CachyOS key in pacman's keyring, nothing else (delay-eac setup --cachyos verifies the
-  # CachyOS anti-cheat kernel packages with it; pacman.conf is not touched)
-  trust-cachyos-key) need_root; trust_key ;;
   prefetch) do_prefetch "${1:-}" ;;
   enable)
     while (( $# )); do

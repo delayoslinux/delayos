@@ -7,20 +7,9 @@ DelayOS provides a separate boot entry that meets these conditions, **"DelayOS (
 > **One thing still outstanding (DelayOS has to resolve it):** EAC accepts only kernels signed with a "well-known key" approved by Epic. The keys approved right now are Canonical (Ubuntu), Fedora, Universal Blue, Debian, openSUSE, SUSE, Rocky Linux, AlmaLinux, and the Microsoft UEFI CA. The DelayOS key has been submitted to Epic for approval (linux-gaming@epicgames.com). **Until it is approved, EAC games refuse to run even if you complete all the setup below.** The approval status is shown on the "App Support → Anti-Cheat (EAC Linux v2)" card (앱 지원 → 안티치트) in the Settings app. In the meantime, keep enjoying other games in normal mode (`linux-delayos`).
 
 
-## Recommended: set up with CachyOS's Epic-approved key (`delay-eac cachyos`)
+## Why there is only the DelayOS kernel
 
-Epic reportedly does not approve the own keys of new distributions (`linux-delayos-eac` uses a key Epic does not know, so EAC games reject it). So we use the key of CachyOS, which Epic has already approved ([CachyOS wiki](https://wiki.cachyos.org/configuration/easy_anti_cheat/)).
-
-```bash
-sudo delay-eac cachyos          # (= setup --cachyos) fetch the packages verified with the CachyOS key (/etc/pacman.conf untouched) -> enroll CachyOS EAC CA in the Secure Boot db -> install linux-cachyos-eac + signed systemd-boot -> EAC boot entry
-sudo delay-eac cachyos boot     # reboot once into anti-cheat mode (the next boot after that is normal mode)
-sudo delay-eac cachyos status   # check the conditions
-```
-
-- Normal boot (`linux-delayos`) is unchanged. You boot into the EAC entry only when playing Fortnite.
-- This method adds the `CachyOS EAC CA` to the Secure Boot db. If you share the PC with Windows, BitLocker may ask for the recovery key, so check your recovery key first.
-- The steps of CachyOS's `eac-setup`/`eac-status` are carried over into `delay-eac` (the scripts themselves are not shipped: `eac-setup` reinstalls GRUB with `--disable-shim-lock`, replacing the DelayOS boot loader). The CachyOS-signed kernel and systemd-boot are used byte for byte, never re-signed.
-- In VMware on this PC, firmware key enrollment and the Epic check cannot be verified. It can only be verified on a real PC.
+Rounds 15 to 17 also offered a second way: booting CachyOS's own EAC kernel, signed with CachyOS's key. Since round 18 DelayOS ships only its own signed kernel (`linux-delayos-eac`). Booting another distribution's kernel means the anti-cheat mode does not run DelayOS's kernel settings, and DelayOS cannot fix or update what it did not build. While Epic reviews the DelayOS key, we would rather keep everything you run made and signed by DelayOS.
 
 ## What is prepared
 
@@ -108,3 +97,15 @@ Installing the launcher does not depend on Epic's key approval. Fortnite (EAC v2
 - If you choose a normal entry in the boot menu, you are in normal mode as before.
 - To remove the anti-cheat entry: `sudo rm /etc/grub.d/42_delayos-eac && sudo grub-mkconfig -o /boot/grub/grub.cfg` (for systemd-boot, delete `/boot/loader/entries/delayos-eac.conf`), and for the kernel `sudo pacman -Rns linux-delayos-eac`.
 - To remove the DelayOS certificate enrollment: `sudo mokutil --delete /usr/share/delayos/secureboot/delayos-sb-ca.cer`, then reboot and approve it in MokManager.
+
+## Removing the old CachyOS mode (installs from rounds 15 to 17)
+
+If you set up the CachyOS-signed kernel mode before, the anti-cheat card in Settings shows a **Remove** button, and `delay-eac status` prints a line about it. Or:
+
+```bash
+sudo delay-eac remove --cachyos
+```
+
+This deletes the firmware entry "CachyOS EAC", `linux-cachyos-eac` and its module packages, `cachyos-eac-signing-key`, and `EFI/cachyos-eac`, `/<machine-id>/linux-cachyos-eac` and `loader/entries/cachyos-eac.conf` on the EFI partition. Normal DelayOS and GRUB are unchanged.
+
+The CachyOS EAC CA and your own sbctl keys stay in the firmware (they start nothing on their own). To put the firmware back as it was, choose **Restore Factory Keys** in the BIOS. The factory keys include Microsoft's, so Windows and the DelayOS Secure Boot path (shim) keep booting.

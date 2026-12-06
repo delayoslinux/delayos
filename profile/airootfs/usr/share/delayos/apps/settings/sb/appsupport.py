@@ -123,15 +123,12 @@ def _mock():
     ]}
 
 
-EAC_MODES = ("cachyos", "delayos")      # the two anti-cheat modes of delay-eac (docs/eac-linux-v2.md)
-
-
-def eac(mode=""):
-    """`delay-eac status --json [--mode cachyos|delayos]` (contract in docs/reports/eac.md), tolerant of other
-    shapes; mocked when missing. mode "": delay-eac picks (running / installed mode)."""
+def eac(*_args):
+    """`delay-eac status --json` (contract in docs/reports/eac.md), tolerant of other shapes; mocked when
+    missing. Extra arguments (the mode an older page passed) are ignored: round 18 has one anti-cheat mode."""
     raw, mock = None, False
     if _which("delay-eac") or os.path.exists("/usr/local/bin/delay-eac"):
-        rc, o = sh(["delay-eac", "status", "--json"] + (["--mode", mode] if mode in EAC_MODES else []), 30)
+        rc, o = sh(["delay-eac", "status", "--json"], 30)
         try:
             raw = json.loads(o[o.find("{"):]) if "{" in o else None
         except Exception:
@@ -162,8 +159,7 @@ def eac(mode=""):
     return {"items": items, "state": state, "ready": ready, "playable": bool(raw.get("playable", state == "ready")),
             "summary": raw.get("summary", ""), "next_step": raw.get("next_step", ""),
             "epic": epic.get("detail", ""), "mock": mock, "available": not mock,
-            "mode": raw.get("mode") if raw.get("mode") in EAC_MODES else (mode if mode in EAC_MODES else "delayos"),
-            "modes": raw.get("modes") if isinstance(raw.get("modes"), dict) else {}}
+            "legacyCachyos": bool(raw.get("legacy_cachyos"))}
 
 def gamecontrols():
     try:

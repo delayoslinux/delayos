@@ -81,7 +81,7 @@ PC마다 처음 한 번만, USB로 부팅했을 때 나오는 파란 화면에�
 | 앱 스토어 | Flathub |
 | 시스템 정보 | `delayfetch` (fastfetch, DelayOS 로고) |
 | 저사양 PC | RAM이 적으면 경량 세션과 zram 자동 설정 |
-| 안티치트(EAC Linux v2) | `delay-eac cachyos`: Epic이 승인한 CachyOS 키의 EAC 커널로 부팅 항목 구성(실제 PC 검증 전), `delay-eac launcher`: 에픽게임즈 런처(Preview) 설치 ([docs/ko/eac-linux-v2.md](docs/ko/eac-linux-v2.md)) |
+| 안티치트(EAC Linux v2) | `delay-eac setup`: DelayOS가 직접 서명한 EAC 커널로 부팅 항목 구성(DelayOS 키는 Epic 승인 대기, 실제 PC 검증 전), `delay-eac launcher`: 에픽게임즈 런처(Preview) 설치 ([docs/ko/eac-linux-v2.md](docs/ko/eac-linux-v2.md)) |
 | 설치 | Calamares (Windows 옆 설치, LUKS2 암호화) |
 | 텔레메트리 없음 | KDE 사용자 피드백 끔 |
 
