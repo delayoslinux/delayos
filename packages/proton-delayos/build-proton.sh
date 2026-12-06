@@ -21,6 +21,9 @@
 #                 per component after HOST_CFLAGS, with -Db_ndebug=true: what meson's buildtype=release does).
 #                 Wine stays without LTO; Rust stays x86-64-v3 on znver; the result is stripped (no UNSTRIPPED_BUILD).
 #                 Non-default levels build in build-<flavor>-<opt> and give proton-delayos-<ver>-<flavor>-<opt>.tar.
+#   PROTON_CCACHE 1 (default) = ccache in $PROTON_WORK/ccache (upstream's --enable-ccache, mounted into the SDK
+#                 container): a retried or re-run build of the same flavour and level recompiles only what changed,
+#                 instead of 4 to 6 hours from zero. Skipped below 75 GB free (the cache is capped at 12 GB). 0 = off.
 #   PROTON_TTS    1 = build the text-to-speech libraries too (OpenFST, VOSK, Kaldi, Piper). Default 0:
 #                 piper downloads onnxruntime 1.14.1 from github.com/microsoft/onnxruntime, which answers 404 (checked 2026-12-01).
 #
@@ -78,9 +81,18 @@ RMARCH=$MARCH   # the SDK's rustc (old LLVM) crashes on -Ctarget-cpu=znver4/5: R
 [[ $FLAVOR == znver4 || $FLAVOR == znver5 ]] && RMARCH=x86-64-v3
 CF="-$OPT -march=$MARCH -mtune=$MTUNE"; RF="-Copt-level=3 -Ctarget-cpu=$RMARCH"
 COMMIT=$(git -C "$WORK/src" rev-parse HEAD)
+CCACHE_ARG=""
+if [[ ${PROTON_CCACHE:-1} == 1 ]] && { [[ -d $WORK/ccache ]] || (( avail_gb >= 75 )); }; then
+  CCACHE_ARG=--enable-ccache
+  export CCACHE_DIR="$WORK/ccache" CCACHE_MAXSIZE=12G CCACHE_COMPRESS=1
+  mkdir -p "$CCACHE_DIR"
+fi
 mkdir -p "$WORK/$BDIR"; cd "$WORK/$BDIR"
+# a Makefile from before PROTON_CCACHE does not have ENABLE_CCACHE: configure again (the build tree is kept)
+if [[ -f Makefile && -n $CCACHE_ARG ]] && ! grep -q '^ENABLE_CCACHE' Makefile; then rm -f Makefile; fi
 if [[ ! -f Makefile ]]; then
-  CFLAGS="$CF" RUSTFLAGS="$RF" "$WORK/src/configure.sh" --container-engine=podman --build-name="$NAME" $([[ ${PROTON_TTS:-0} == 1 ]] || echo --without-tts)
+  CFLAGS="$CF" RUSTFLAGS="$RF" "$WORK/src/configure.sh" --container-engine=podman --build-name="$NAME" $CCACHE_ARG \
+    $([[ ${PROTON_TTS:-0} == 1 ]] || echo --without-tts)
 fi
 echo "==> make redist  (-j$jobs)   log: $WORK/$BDIR.log"
 rm -rf "./$NAME" "./$NAME.tar.xz" ./redist   # the redist target moves redist/ to ./$NAME (BUILD_NAME) and tars it
@@ -96,6 +108,7 @@ commit=$COMMIT
 flavor=$FLAVOR
 opt=$OPT
 tts=${PROTON_TTS:-0}
+ccache=${CCACHE_ARG:+1}
 CFLAGS=$CF
 RUSTFLAGS=$RF
 built=$(date -u +%FT%TZ)

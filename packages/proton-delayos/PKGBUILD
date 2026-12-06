@@ -85,7 +85,16 @@ VDF
 package() {
     local d="$pkgdir/usr/share/steam/compatibilitytools.d/$_tool"
     install -d "$d"
-    rsync -a --delete "$srcdir/$_tool/" "$d/"
+    rsync -aH --delete "$srcdir/$_tool/" "$d/"
+    # (round 18) wine-mono's lib/mono/*-api folders are reference assemblies: metadata for compilers that target a
+    # .NET version, which the runtime refuses to load ("reference assemblies should not be loaded for execution").
+    # Programs run from gac/ and 4.5/. 98 MB of the 1.6 GB tree (the 11.0-20261015 build).
+    rm -rf "$d"/files/share/wine/mono/wine-mono-*/lib/mono/*-api
+    # (round 18) identical files become one file with several names: default_pfx/ holds copies of DLLs from
+    # lib/, gecko repeats files, vrclient.so = vrclient_x64.so: 15 MB more (113 MB with the -api folders). Proton copies
+    # or symlinks from these files into each prefix; pacman owns them read-only, so shared data is never changed
+    # through another name. Same mode and owner required (hardlink's default); time stamps may differ.
+    if command -v hardlink >/dev/null; then hardlink --ignore-time --quiet "$d"; fi
     local f
     for f in LICENSE LICENSE.OFL PATENTS.AV1; do
         [[ -f $d/$f ]] && install -Dm644 "$d/$f" "$pkgdir/usr/share/licenses/$_tool/$f"
