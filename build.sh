@@ -399,20 +399,11 @@ if [[ ! -s $CPOOL/delayos.db.tar.gz || -z "$(bsdtar -tf "$CPOOL/delayos.db.tar.g
   DELAYOS_REPO_STATE="$REPO_STATE" bash "$HERE/tools/repo-publish.sh" --pull \
     || warn "The published repositories could not be read: every DelayOS content package gets a new version"
 fi
-# UI translations (docs/ko/i18n.md) are made from i18n/en.json before the content packages are built:
-# the shell's Tr.js table always (bash + perl), the apps' .qm tables when lrelease (qt6-tools) is installed
-bash "$HERE/tools/i18n-jstable.sh" || die "tools/i18n-jstable.sh failed"
-pacman -S --noconfirm --needed qt6-tools python >/dev/null || warn "qt6-tools could not be installed"
-if command -v lrelease6 >/dev/null || [[ -x /usr/lib/qt6/bin/lrelease ]] || command -v lrelease >/dev/null; then
-  bash "$HERE/tools/i18n-qm.sh" || warn "tools/i18n-qm.sh failed: the committed .qm tables are used as they are"
-else
-  warn "lrelease (qt6-tools) is not installed: the committed .qm tables of the apps are used as they are"
-fi
-# The default pointers (Delay Cursor): built from their SVG sources (assets-src/cursors/delay-cursor) into
-# profile/airootfs/usr/share/icons/Delay-Cursor, which delayos-shell ships. Generated, never committed.
-pacman -S --noconfirm --needed librsvg xorg-xcursorgen >/dev/null || die "librsvg/xorg-xcursorgen could not be installed (Delay Cursor)"
-bash "$HERE/tools/make-delay-cursor.sh" "$HERE/profile/airootfs" || die "tools/make-delay-cursor.sh failed"
-DELAYOS_REPO_STATE="$REPO_STATE" bash "$HERE/tools/repo-build.sh" --no-chroot content \
+# Generated content (UI translation tables from i18n/*.json, the Delay Cursor pointers from their SVG sources):
+# into profile/airootfs before the content packages are built and before the overlay goes into the image.
+# tools/content-generate.sh is the one place these steps live; repo-build.sh runs it too when it is used alone.
+bash "$HERE/tools/content-generate.sh" "$HERE" || die "tools/content-generate.sh failed"
+DELAYOS_CONTENT_GENERATED=1 DELAYOS_REPO_STATE="$REPO_STATE" bash "$HERE/tools/repo-build.sh" --no-chroot content \
   || die "The DelayOS content packages failed to build"
 CONTENT_NAMES=(delayos-settings-base delayos-branding delayos-shell delayos-apps delayos-winsetup delayos-mirrorlist)
 HAVE_KEYRING=0

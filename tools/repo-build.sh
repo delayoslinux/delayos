@@ -107,6 +107,8 @@ host_setup() {
   rm -rf "$SRC"; mkdir -p "$SRC/profile"
   cp -a "$REPO_ROOT/packages" "$REPO_ROOT/tools" "$REPO_ROOT/kernel" "$SRC/"
   cp -a "$REPO_ROOT/profile/airootfs" "$REPO_ROOT/profile/profiledef.sh" "$SRC/profile/"
+  # SVG sources of the Delay Cursor (tools/content-generate.sh -> make-delay-cursor.sh)
+  mkdir -p "$SRC/assets-src"; cp -a "$REPO_ROOT/assets-src/cursors" "$SRC/assets-src/"
   find "$SRC/packages" "$SRC/tools" "$SRC/kernel" "$SRC/profile/profiledef.sh" -type f \
     \( -name PKGBUILD -o -name '*.sh' -o -name '*.list' -o -name '*.install' -o -name '*-mirrorlist' \
        -o -name 'delayos-trusted' -o -name 'delayos-revoked' -o -name '*.patch' -o -name '*.template' \) \
@@ -171,6 +173,12 @@ build_content() {
   ver="${DELAYOS_PKGVER:-$(date -u +%Y.%m.%d.%H%M)}"
   hashes="$(pool_dir generic)/content-hashes.txt"; touch "$hashes"
   mk=$(gen_makepkg_conf generic)
+  # translation tables and the Delay Cursor are generated, not committed: build.sh has made them in the tree
+  # it copied (DELAYOS_CONTENT_GENERATED=1); used alone (CI, the build VM) they are made here, the same way
+  if [[ ${DELAYOS_CONTENT_GENERATED:-0} != 1 ]]; then
+    bash "$SRC/tools/content-generate.sh" "$SRC" || die "tools/content-generate.sh failed"
+    chown -R "$BUILDER:$BUILDER" "$SRC/profile"
+  fi
   local crc=0
   DELAYOS_REPO_ROOT="$SRC" bash "$SRC/tools/content-pkgs.sh" check || crc=$?
   (( crc == 1 )) && die "A file is listed in two packages (see above): fix packages/delayos-*/files.list"
@@ -195,6 +203,11 @@ build_content() {
       FAILED+=("$p"); warn "$p failed to build"; continue
     fi
     mapfile -t files < <(built_files "$dir")
+    # delayos-shell without its pointer theme would take the mouse pointers away from every installed PC
+    if [[ $p == delayos-shell ]] && ! { bsdtar -tf "${files[0]}" | grep -qx 'usr/share/icons/Delay-Cursor/index.theme' \
+         && bsdtar -tf "${files[0]}" | grep -q '^usr/share/icons/Delay-Cursor/cursors/.'; }; then
+      FAILED+=("$p"); warn "$p has no usr/share/icons/Delay-Cursor (index.theme + cursors/): not added to the pool"; continue
+    fi
     pool_add generic "${files[@]}"
     sed -i "/^$p /d" "$hashes"; echo "$p $h" >> "$hashes"
   done
