@@ -79,7 +79,11 @@ SPage {
         subtitle: qsTr("성능과 배터리 사용의 균형 · 제어 센터에서도 바꿀 수 있어요")
         Item {
             id: chips
-            implicitWidth: PerfModes.modes.length * 84
+            // each part as wide as the longest name needs ("Best performance", "Höchstleistung" ...): 84 to 150 px;
+            // a name longer than that (Russian) gets two lines or a smaller size inside its part
+            FontMetrics { id: chipFm; font.family: Theme.font; font.pixelSize: 12; font.weight: Font.DemiBold }
+            readonly property real nameW: Math.max.apply(null, PerfModes.modes.map(function (m) { return chipFm.advanceWidth(m.name) }))
+            implicitWidth: PerfModes.modes.length * Math.min(150, Math.max(84, Math.ceil(nameW) + 28))
             implicitHeight: 32
             readonly property real segW: width / PerfModes.modes.length
             Rectangle { anchors.fill: parent; radius: height / 2; color: Theme.dark ? Qt.rgba(1, 1, 1, 0.06) : Qt.rgba(0, 0, 0, 0.05) }
@@ -106,6 +110,10 @@ SPage {
                     }
                     SText {
                         anchors.centerIn: parent
+                        width: parent.width - 12; height: parent.height - 2
+                        horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                        wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideNone
+                        fontSizeMode: Text.Fit; minimumPixelSize: 9; lineHeight: 0.92
                         text: seg.modelData.name
                         font.pixelSize: 12; font.weight: Font.DemiBold
                         color: seg.active ? Theme.textOnAccent : Theme.text1

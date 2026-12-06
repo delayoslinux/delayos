@@ -568,8 +568,19 @@ PopupWindow {
                             }
                             // names only: the Control Center opened 1 to 2 ms later with the mode chip (A/B); icon items are the
                             // costly part, so the glyph is only on the confirmation card
+                            // the tile is 322 px wide in every language: a long name ("Best performance") gets two
+                            // lines or a smaller size inside its part instead of running past the pill
                             Text {
                                     anchors.centerIn: parent
+                                    width: parent.width - 12
+                                    height: parent.height - 4
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                    wrapMode: Text.WordWrap
+                                    maximumLineCount: 2
+                                    fontSizeMode: Text.Fit
+                                    minimumPixelSize: 9
+                                    lineHeight: 0.92
                                     text: seg.modelData.name
                                     font.family: Theme.font
                                     font.pixelSize: 12
