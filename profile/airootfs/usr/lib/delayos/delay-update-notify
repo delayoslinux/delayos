@@ -2,7 +2,8 @@
 # delay-update-notify: tells the user that updates are available; it installs nothing. Run in the user's
 # session by delay-update-notify.timer (15 minutes after login, then every 12 hours). The notification asks:
 # "업데이트" (or a click on it) opens Settings › 업데이트 및 드라이버, where the user installs them; "나중에" closes it.
-# Settings turns it off: ~/.config/delayosrc [Updates] Notify=false.
+# OFF by default (round 18): only Settings › 업데이트 및 드라이버 › 업데이트 알림 turns it on
+# (~/.config/delayosrc [Updates] Notify=true). Off, a run is a few shell reads and ends (no kreadconfig6, no network).
 #
 #   - checkupdates looks at a temporary copy of the package database: the system's own is not synced, so
 #     nothing changes until the user installs (no partial upgrade)
@@ -14,7 +15,17 @@ set -u
 # C.UTF-8: plain parsing, and kwriteconfig6 (Qt) does not warn about a non-UTF-8 locale
 export LC_ALL=C.UTF-8
 
-[[ $(kreadconfig6 --file delayosrc --group Updates --key Notify --default true 2>/dev/null) == false ]] && exit 0
+on=0; inside=
+if [[ -r ${XDG_CONFIG_HOME:-$HOME/.config}/delayosrc ]]; then
+  while IFS= read -r line || [[ -n $line ]]; do
+    case $line in
+      '['*) [[ $line == '[Updates]' ]] && inside=1 || inside= ;;
+      Notify=true|'Notify = true') [[ $inside ]] && on=1 ;;
+      Notify=*|'Notify = '*) [[ $inside ]] && on=0 ;;
+    esac
+  done < "${XDG_CONFIG_HOME:-$HOME/.config}/delayosrc"
+fi
+(( on )) || exit 0
 [[ -s ${XDG_RUNTIME_DIR:-/run/user/$UID}/delay-gaming ]] && exit 0
 
 STATE=${XDG_STATE_HOME:-$HOME/.local/state}/delayos/update-notify

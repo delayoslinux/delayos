@@ -17,7 +17,8 @@ SPage {
     property string drvJob: ""
     property string drvLine: ""
     // a notification when updates are available (delay-update-notify; it installs nothing): [Updates] Notify
-    property bool notifyOn: sys.kread("delayosrc", "Updates", "Notify") !== "false"
+    // off unless turned on here (round 18: off by default)
+    property bool notifyOn: sys.kread("delayosrc", "Updates", "Notify") === "true"
 
     property string lastCheck: ""       // time of the last check that got an answer (the page showed "now" at every redraw, also before any check and after a failed one)
     // when the last check got an answer (ms): showing the page again within 2 minutes does not check again (each check
