@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
-  <url><loc>https://delayos.pages.dev/</loc><xhtml:link rel="alternate" hreflang="en" href="https://delayos.pages.dev/"/><xhtml:link rel="alternate" hreflang="ko" href="https://delayos.pages.dev/ko/"/></url>
-  <url><loc>https://delayos.pages.dev/ko/</loc><xhtml:link rel="alternate" hreflang="en" href="https://delayos.pages.dev/"/><xhtml:link rel="alternate" hreflang="ko" href="https://delayos.pages.dev/ko/"/></url>
-  <url><loc>https://delayos.pages.dev/install/</loc><xhtml:link rel="alternate" hreflang="en" href="https://delayos.pages.dev/install/"/><xhtml:link rel="alternate" hreflang="ko" href="https://delayos.pages.dev/ko/install/"/></url>
-  <url><loc>https://delayos.pages.dev/ko/install/</loc><xhtml:link rel="alternate" hreflang="en" href="https://delayos.pages.dev/install/"/><xhtml:link rel="alternate" hreflang="ko" href="https://delayos.pages.dev/ko/install/"/></url>
+  <url><loc>https://delayos.org/</loc><xhtml:link rel="alternate" hreflang="en" href="https://delayos.org/"/><xhtml:link rel="alternate" hreflang="ko" href="https://delayos.org/ko/"/></url>
+  <url><loc>https://delayos.org/ko/</loc><xhtml:link rel="alternate" hreflang="en" href="https://delayos.org/"/><xhtml:link rel="alternate" hreflang="ko" href="https://delayos.org/ko/"/></url>
+  <url><loc>https://delayos.org/install/</loc><xhtml:link rel="alternate" hreflang="en" href="https://delayos.org/install/"/><xhtml:link rel="alternate" hreflang="ko" href="https://delayos.org/ko/install/"/></url>
+  <url><loc>https://delayos.org/ko/install/</loc><xhtml:link rel="alternate" hreflang="en" href="https://delayos.org/install/"/><xhtml:link rel="alternate" hreflang="ko" href="https://delayos.org/ko/install/"/></url>
 </urlset>

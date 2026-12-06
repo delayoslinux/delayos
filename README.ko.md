@@ -14,7 +14,7 @@ DelayOS는 Arch Linux와 KDE Plasma 6(Wayland) 위에 만든 게이밍 중심 �
 
 ## 받기 (빌드 없이 설치)
 
-> 지금은 **베타**입니다. **[ISO 다운로드](https://delayos.pages.dev/download/)**(`delayos-YYYY.MM.DD-x86_64.iso`와 `.sha256`, [SourceForge](https://sourceforge.net/projects/delayos/files/)에서 받음: ISO가 GitHub Releases의 파일당 2GB 제한보다 큼). 사이트: [delayos.pages.dev](https://delayos.pages.dev/). 올리는 방법과 검증 절차는 [docs/ko/release.md](docs/ko/release.md)에 있습니다. ISO 크기는 약 4.2~4.3 GB입니다 <!-- size: measure --> (다음 빌드에서 잴 때까지 추정치). NVIDIA 드라이버, DKMS용 커널 헤더, 기본 브라우저 Firefox가 들어 있어 인터넷 없이도 완전히 설치됩니다. Chrome, LibreOffice, GIMP 같은 앱은 Store에서 한 번에 설치합니다.
+> 지금은 **베타**입니다. **[ISO 다운로드](https://delayos.org/download/)**(`delayos-YYYY.MM.DD-x86_64.iso`와 `.sha256`, [SourceForge](https://sourceforge.net/projects/delayos/files/)에서 받음: ISO가 GitHub Releases의 파일당 2GB 제한보다 큼). 사이트: [delayos.org](https://delayos.org/). 올리는 방법과 검증 절차는 [docs/ko/release.md](docs/ko/release.md)에 있습니다. ISO 크기는 약 4.2~4.3 GB입니다 <!-- size: measure --> (다음 빌드에서 잴 때까지 추정치). NVIDIA 드라이버, DKMS용 커널 헤더, 기본 브라우저 Firefox가 들어 있어 인터넷 없이도 완전히 설치됩니다. Chrome, LibreOffice, GIMP 같은 앱은 Store에서 한 번에 설치합니다.
 
 1. ISO를 받고 `.sha256`으로 확인합니다: `sha256sum -c delayos-*.iso.sha256` (Windows: `Get-FileHash`).
 2. Rufus(ISO 모드 또는 DD 모드)나 balenaEtcher로 USB에 굽습니다.
@@ -26,7 +26,7 @@ DelayOS는 Arch Linux와 KDE Plasma 6(Wayland) 위에 만든 게이밍 중심 �
 
 자세한 내용: [docs/ko/install-edition.md](docs/ko/install-edition.md).
 
-**Windows에서 오셨나요?** 부팅 메뉴 키, Rufus 설정, Secure Boot까지 단계별 안내: [DelayOS 설치 방법](https://delayos.pages.dev/ko/install/) ([소스](site/ko/install/index.html)).
+**Windows에서 오셨나요?** 부팅 메뉴 키, Rufus 설정, Secure Boot까지 단계별 안내: [DelayOS 설치 방법](https://delayos.org/ko/install/) ([소스](site/ko/install/index.html)).
 
 ## 한국어 사용자를 위한 기본 설정
 
@@ -34,7 +34,7 @@ DelayOS는 Arch Linux와 KDE Plasma 6(Wayland) 위에 만든 게이밍 중심 �
 
 ## English summary
 
-DelayOS is an Arch-based gaming desktop (KDE Plasma 6 on Wayland, custom `linux-delayos` kernel with BBRv3, sched-ext LAVD "gaming mode", Korean-first defaults, Windows-style shell). Build instructions are below; prebuilt ISOs: https://delayos.pages.dev/download/ (SourceForge). Status: beta; anti-cheat (EAC Linux v2) support is set up through CachyOS's Epic-approved signing key, not verified on real hardware yet.
+DelayOS is an Arch-based gaming desktop (KDE Plasma 6 on Wayland, custom `linux-delayos` kernel with BBRv3, sched-ext LAVD "gaming mode", Korean-first defaults, Windows-style shell). Build instructions are below; prebuilt ISOs: https://delayos.org/download/ (SourceForge). Status: beta; anti-cheat (EAC Linux v2) support is set up through CachyOS's Epic-approved signing key, not verified on real hardware yet.
 ## 빌드 방법
 
 **Windows (WSL2에서 빌드합니다. 창은 뜨지 않습니다):**
