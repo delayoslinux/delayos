@@ -1,5 +1,5 @@
 pkgname=delayos-mirrorlist
-pkgver=20261126
+pkgver=20261206
 pkgrel=1
 pkgdesc='DelayOS package repository server list'
 arch=('any')
