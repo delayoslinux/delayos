@@ -1,0 +1,187 @@
+# Optimization audit, round 18 (2026-12-07)
+
+Every system-level tuning item in `profile/airootfs`, `profile/packages*`, `kernel/linux-delayos` and `tools/`
+was read again before the first public release, on branch `opt-audit` (based on `round18` at `32e9850`).
+
+**How this audit was done.** Source review and static checks only: `bash -n` / `sh -n` on every script that
+changed, and the changed power script run under `dash` against a fake `/sys` tree. No VM was started (the build
+session owns the VMs), so nothing here was measured on a running system. "How verified" says, per row, what
+was actually checked; everything that needs a running system is listed under [To test in the VM](#to-test-in-the-vm)
+and [Needs real hardware](#needs-real-hardware). Numbers quoted in "why" come from earlier rounds
+([en/system-optimization.md](en/system-optimization.md), [en/latency.md](en/latency.md),
+[en/gaming-performance.md](en/gaming-performance.md)) or from kernel documentation, not from this audit.
+
+**Result.** The earlier rounds had covered nearly everything. Six changes were made; the rest was confirmed
+as it is. The pattern behind four of the six: settings that are right on mains power were applied on battery
+too, or were restored wrongly when the power source changed during a game.
+
+## Changes
+
+| Item | Before | After | Why | How verified |
+|---|---|---|---|---|
+| NVMe idle power states (APST) on battery | Off on every power source: the boot option `nvme_core.default_ps_max_latency_us=0` is fixed for the whole boot | Off on mains power and on desktops (unchanged); the kernel's default (states with up to 100 ms wake-up) on battery. Only while the boot option is still DelayOS's `0`; a value the owner set is left alone. Gaming mode switches APST off on battery for the game's run | A laptop on battery kept its drive fully awake for nothing while nobody plays (drive-dependent, roughly 0.5 to 2 W). PCIe ASPM, Wi-Fi power saving, EEE and audio power saving already followed the power source; NVMe was the one that did not | `sh -n`; `usr/lib/delayos/delay-pcie-pm` run under `dash` on a fake `/sys`: battery → 100000, mains → 0, desktop without a mains entry → 0, own boot value → untouched, no NVMe module → no error, drive without the APST file → skipped. Not run on a real NVMe |
+| SATA link power management on battery | `max_performance` on every power source (`50-sata.rules`, written once when the port appears) | `max_performance` on mains power and on desktops (unchanged); on battery the port's own value from before (kept in `/run/delay-sata-lpm.hostN`). Rule moved into `62-delay-pcie-pm.rules`, `50-sata.rules` removed. Gaming mode sets `max_performance` on battery for the game's run | SATA laptops are the oldest PCs with the smallest batteries; the link never slept there (about 0.5 to 1 W) | Same fake `/sys` run: mains → `max_performance`, battery → the saved value, four plug/unplug cycles stable, a port with `link_power_management_supported=0` untouched. Not run on real SATA hardware |
+| ASPM/APST/SATA after a game when the charger changed mid-game | Gaming mode put back the values recorded at game start, so a charger plugged in or pulled during the game left the wrong link power setting until the next plug event | `boost_off` runs `delay-pcie-pm` after restoring, so the values match the power source of that moment | The recorded value belongs to the power source at game start, not at game end. The ASPM half of this existed before this audit | `bash -n`; code path read. Not run |
+| Game unit and systemd-oomd | With memory running out, systemd-oomd ends the app unit under the heaviest reclaim or holding the most swap: with a game running, nearly always the game's unit (for a Steam game, Steam and all its games) | While gaming, the game's unit carries `user.oomd_avoid`: oomd picks any other unit first and the game only when nothing else is left. Removed when the game ends; a mark the owner set is neither recorded nor removed. The kernel's own OOM killer is unchanged | The game is what the person is using; the browser or chat app next to it is the better victim. Same effect as `ManagedOOMPreference=avoid`, set as an attribute because the unit's cgroup already exists | `bash -n`; the cgroup path derivation run in bash on a sample `/proc/PID/cgroup` line. **Not run**: whether oomd honours the mark on this systemd version is a VM test (below) |
+| inotify instances per user | 128 (kernel constant; only `max_user_watches` was raised) | `fs.inotify.max_user_instances = 1024` | Steam, each Proton prefix's services, Electron apps, browsers and KDE each open instances; the 129th fails with EMFILE ("Too many open files") although file descriptors are free. An idle instance costs nothing; memory is per watch | File read; value checked in the VM test below |
+| THP settings written three times | `defrag` and `max_ptes_none` written by `etc/tmpfiles.d/delay-performance.conf` and again by `usr/lib/tmpfiles.d/thp.conf` and `thp-shrinker.conf` (same values) | Only `delay-performance.conf` | One place to change; two fewer tmpfiles writes per boot. No value changes | `grep`: nothing else references the removed files; values compared by eye (identical) |
+
+Commits: `ddbe5a7`, `88d5536`, plus this document.
+
+## Audited and kept
+
+"Before" and "after" are the same for every row below; the column shows the current value.
+
+### CPU
+
+| Item | Current | Why it stays | How verified |
+|---|---|---|---|
+| Scheduler | Kernel BORE, `CONFIG_MIN_BASE_SLICE_NS=1000000`; sched-ext only with `/var/lib/delay/scx-on` (Settings) | Round 17 measured BORE ahead of scx_lavd on wake-up latency | `kernel/linux-delayos/config`, `scx_loader.service.d/20-delay-hwtier.conf`, `etc/scx_loader.toml` read |
+| Tick / preemption | HZ 1000, full preempt (dynamic), `NO_HZ_FULL` without `nohz_full=` | Earlier rounds | config read |
+| Governor / EPP | amd-pstate active (mode 3), intel_pstate; power-profiles-daemon balanced; gaming mode: performance governor + EPP, boost on, turbo on, `hwp_dynamic_boost`, `scaling_max_freq` uncapped, all restored | Complete; nothing to add | `delay-gamemode-root` `boost_on`/`boost_off` read |
+| X3D / hybrid | `amd_x3d_mode=cache`; while gaming the V-Cache CCD (or the P-cores) for the game, the rest on the other CCD / E-cores | Round 13 measurement | udev rule and `ccd_*` read |
+| SMT | Left on | No general gain from switching it off; per-game matter | nothing sets it |
+| irqbalance | On; stopped while gaming | Earlier round | `SERVICES` list read |
+| Background units | DelayOS's own background units have `Nice=` 10–19 and idle I/O; session slice weight 300, game unit 400 | Complete | `grep Nice=\|IOSched` over all units |
+| Timer migration, split lock, autogroup | `kernel.timer_migration=0`, `split_lock_detect=off` + `split_lock_mitigate=0`, autogroup on | Earlier rounds. `timer_migration=0` costs a little battery; accepted there | sysctl file, kernel options read |
+| Idle governor | Kernel default (menu) | TEO not measured here; no change without a measurement | config read |
+| NUMA balancing | Kernel default (active only with more than one NUMA node) | No effect on single-node desktops | config read |
+| Kernel config | Reviewed again; the debug candidates listed in round 14 (`ACPI_DEBUG`, `PM_DEBUG`, …) are already off | No change, so no kernel rebuild | config read |
+
+### GPU
+
+| Item | Current | Why it stays | How verified |
+|---|---|---|---|
+| NVIDIA module options | `nvidia_drm modeset=1 fbdev=1`, `PreserveVideoMemoryAllocations=1`, `TemporaryFilePath=/var/tmp`, `RMIntrLockingMode=1`; `InitializeSystemMemoryAllocations` left at NVIDIA's default (1) | Complete; the open question from round 14 is settled (security default kept) | `etc/modprobe.d/delay.conf`, `usr/lib/modprobe.d/nvidia.conf` read |
+| NVIDIA GSP / power | Open modules (GSP always); suspend/resume/hibernate units; `nvidia-powerd` on laptops; `DynamicPowerManagement=0x02` where needed; runtime PM udev rule | Complete | `delay-gpu-setup` read |
+| NVIDIA video decode | `libva-nvidia-driver` installed with the driver | Complete | `delay-gpu-setup` read |
+| AMD | amdgpu for SI/CIK; while gaming `power_dpm_force_performance_level=high` + `3D_FULL_SCREEN` profile, restored | Complete | modprobe file, `boost_on` read |
+| Intel | Defaults; while gaming the minimum GPU clock is raised to RP1/RPe | Complete | `boost_on` read |
+| Shader caches | Mesa 10 GB, NVIDIA 10 GiB with cleanup on, DXVK/VKD3D caches under `~/.cache` outside Steam | Complete | `etc/environment.d/90-delayos.conf` read |
+| Vulkan ICD / hybrid GPUs | Mesa device-select; apps marked for the discrete GPU go through switcheroo-control (enabled only with two GPUs); the shell launches through KIO, which honours it | Complete | `delay-gpu-setup`, `DelayShell/AppLaunch.qml` read |
+| KWin | `AllowTearing=true`; blur and contrast off; VRR "automatic" and highest refresh rate once per display | Round 17 checked each key against KWin's source | `etc/xdg/kwinrc` read |
+
+### Memory
+
+| Item | Current | Why it stays | How verified |
+|---|---|---|---|
+| zram / zswap | zstd, 1× RAM (1.5×/2× for small RAM), cap 16 GB, priority 100; zswap off (boot option + udev) | Rounds 5 and 15 | generator config, udev rule read |
+| swappiness, page-cluster | 150 with zram (100 without), 0 | Round 5 | sysctl, udev read |
+| Dirty limits | 10 % / 3 %, writeback 15 s; slow disks capped per device | Earlier rounds | sysctl, `61-writeback-limits.rules` read |
+| THP | always, `defer+madvise`, `max_ptes_none=409`; khugepaged collapse paused while gaming | Round 6 | tmpfiles, `boost_on` read |
+| MGLRU | `enabled=5`, `min_ttl_ms=1000` from 1.5 GB RAM (set after boot) | Round 4 and the 512 MB fix. `5` leaves the page-table walk off; not re-measured | tmpfiles, `delay-hwtier` read |
+| Compaction, watermarks, KSM | `compaction_proactiveness=0`, `watermark_boost_factor=0`, `watermark_scale_factor=125`, KSM off | Earlier rounds | sysctl read |
+| OOM | systemd-oomd on system and user slices (80 % pressure, swap kill); session slice omitted; kernel OOM by size (`OOMScoreAdjust=0`) | Round 4; extended by the game mark above | slice drop-ins, generator read |
+| Page lock, split lock, `max_map_count`, `stat_interval` | 1, off, 2147483642, 10 | Earlier rounds | sysctl read |
+
+### Storage
+
+| Item | Current | Why it stays | How verified |
+|---|---|---|---|
+| I/O scheduler | NVMe kyber, SATA SSD / eMMC mq-deadline, HDD bfq; `rq_affinity=2` | Earlier rounds; cannot be compared on a VM disk | udev rule read |
+| btrfs mount options | `noatime,compress=zstd:1,space_cache=v2,discard=async,commit=120`; Steam libraries uncompressed | Round 13. `commit=120` means up to two minutes of writes that were not fsync'ed can be lost on a power cut (fsync'ed data, such as most save games, is safe); kept as a known trade-off | `calamares/modules/mount.conf` read |
+| TRIM | `discard=async` + weekly `fstrim.timer` (covers non-btrfs), paused while gaming | Earlier round | units read |
+| journald | 50 MB on disk, 10 MB files, 1 month, no wall; volatile on potato + HDD | Earlier rounds | conf files read |
+| Core dumps | 2 GiB each, 1 GiB total | Round 14 | conf files read |
+| HDD | No head parking / spin-down; 2 MB read-ahead for an HDD root | Earlier rounds | udev rule, `delay-hwtier` read |
+
+### Network
+
+| Item | Current | Why it stays | How verified |
+|---|---|---|---|
+| TCP | BBRv3 (kernel default) + fq; fast open, MTU probing, no slow start after idle, `tcp_notsent_lowat` 128 KiB | Round 13 | sysctl, config read |
+| Buffers | `rmem_max`/`wmem_max` 16 MiB, `netdev_max_backlog` 4096 | Earlier round | sysctl read |
+| Wired NIC | EEE and ASPM off on mains power; coalescing off and busy polling while gaming | Round 15 | `delay-net-latency`, `net_low` read |
+| Wi-Fi power saving | Off on mains power, on on battery, off while gaming | Earlier round | `delay-wifi-pm` read |
+| Wi-Fi driver options | `iwlmvm power_scheme=1`, ASPM off for MediaTek/Realtek cards | Kept. `power_scheme=1` also keeps Intel cards awake on battery; changing it needs a latency measurement on an Intel card (below) | modprobe file read |
+| Wi-Fi background scans | NetworkManager's periodic scan while connected (every two minutes at most) and wpa_supplicant's roaming scan on weak signal stay | **Not changed, and not solvable in configuration**: NetworkManager only stops scanning for a connection locked to one access point, and that cannot be applied to a live connection without reconnecting. Each scan can cost tens of ms of latency | NetworkManager behaviour from its source as I remember it; not re-read, not measured |
+| DNS | systemd-resolved, LLMNR off, stale answers served for a day | Earlier round | conf read |
+
+### Boot
+
+| Item | Current | Why it stays | How verified |
+|---|---|---|---|
+| initramfs | systemd hook, zstd, `delay-boot` hook, `vmd` module; fstab mounts in the initramfs | Rounds 2, 10, 13 | `delay-boot-tune`, hook, `build.sh` read |
+| Unit graph | sddm, NetworkManager, bluetooth, irqbalance, ananicy-cpp, power-profiles-daemon, systemd-oomd, rtkit, thermald (Intel only), scx_loader (conditional); cups, avahi, ModemManager, userdbd on demand; `NetworkManager-wait-online`, `ldconfig`, networkd masked; zram swap off the `sysinit` path | Rounds 2, 3, 14, 15 | `build.sh`, `delay-postinstall`, drop-ins read |
+| Kernel options | `quiet … nowatchdog nvme_core.default_ps_max_latency_us=0 split_lock_detect=off zswap.enabled=0 mitigations=auto workqueue.power_efficient=false usbhid.*poll=1 audit=0 skew_tick=1` | `mitigations=off` stays opt-in. Unchanged | `delay-postinstall` read |
+| Time to desktop | Not re-measured | Needs a VM | — |
+
+### Desktop
+
+| Item | Current | Why it stays | How verified |
+|---|---|---|---|
+| Idle daemons and RAM | Baloo off, unused kded modules off, empty session at login, one DelayOS autostart entry | Audited on 2026-12-04 (`idle-ram.md` in the session notes) with no changes needed; nothing in the packages list changed that since | `packages.x86_64`, `kded5rc`, `baloofilerc`, `ksmserverrc` read |
+| firewalld | Installed, not enabled; DelayOS's nftables unit runs unless the owner enables another firewall | No idle Python daemon | units read |
+| Updates | Notification only, off by default; nothing installs by itself | Rule | timers read |
+
+### Gaming
+
+| Item | Current | Why it stays | How verified |
+|---|---|---|---|
+| GameMode | renice −5, ioprio 0, `pin_cores`, start/end hooks | Round 13 | `etc/gamemode.ini` read |
+| Sync primitives | `ntsync` loaded, `/dev/ntsync` 0666, `PROTON_USE_NTSYNC=1`, fsync fallback | Complete | modules-load, udev, environment read |
+| Proton launch environment | `delay-game`: immediate present, Reflex / one queued frame, Wayland, 1 ns timer slack, Anti-Lag, newest upscaler | Round 17 | header of `usr/bin/delay-game` read (the body was not re-read line by line) |
+| MangoHud | Hidden until Shift_R+F12, compact, `fps_limit_method=late` | Complete | conf read |
+| Background work during games | Timers and package services paused, Fossilize stopped, restored at the end | Round 14 | `SERVICES` list read |
+| Limits | nofile 1048576, memlock unlimited, nice −11/−15 | Earlier rounds | `limits.d` read |
+
+## Not done, and why
+
+- **Renaming the tuning files that came from CachyOS-Settings** (`60-ioschedulers.rules`, `30-zram.rules`,
+  `20-audio-pm.rules`, `game-performance`, `pci-latency`, …; `packages/delayos-settings-base/PKGBUILD` says
+  they "keep their names" and conflicts with `cachyos-settings`). This audit copied nothing new from there,
+  but about 25 inherited files and the kernel PKGBUILD still carry those names and wording. Renaming them
+  touches `files.list`, package conflicts and every reference, right before the release; it is a decision for
+  the lead, not something to slip into an optimization pass. Flagged in the hand-over.
+- **`iwlmvm power_scheme=1` on battery**, **Wi-Fi background scans**, **idle governor**, **`commit=120`**,
+  **MGLRU `enabled=5` vs `7`**: see the rows above. Each needs a measurement on hardware this session does
+  not have; none is changed on a guess.
+- **Kernel config**: no change, so the kernels do not need a rebuild for this branch.
+
+## To test in the VM
+
+All on a fresh install of the ISO built with this branch merged.
+
+1. `sysctl fs.inotify.max_user_instances` → `1024`.
+2. `systemd-tmpfiles --cat-config | grep transparent_hugepage` shows each THP line once, and after boot
+   `cat /sys/kernel/mm/transparent_hugepage/{enabled,defrag,khugepaged/max_ptes_none}` → `[always]`,
+   `[defer+madvise]`, `409`.
+3. `ls /usr/lib/udev/rules.d/50-sata.rules /usr/lib/tmpfiles.d/thp*.conf` → none exist;
+   `udevadm verify /usr/lib/udev/rules.d/62-delay-pcie-pm.rules` → no errors.
+4. `journalctl -b -p warning | grep -i 'delay-pcie-pm\|62-delay'` → empty (the script runs per SATA port, NVMe
+   disk and host bridge at boot; it must stay silent). With the VM's virtual NVMe / SATA disk:
+   `cat /sys/class/nvme/nvme*/power/pm_qos_latency_tolerance_us` (if the file exists) → `0`;
+   `cat /sys/class/scsi_host/host*/link_power_management_policy` → `max_performance` where supported.
+5. Boot time: `systemd-analyze` and `systemd-analyze blame | head` against the previous ISO. The new udev
+   rule starts one short `sh` per SATA port; SDDM start must not move outside run-to-run noise.
+6. Gaming mode, game unit mark. Start a game through GameMode (or `gamemoderun sleep 600` from an app
+   launched from the shell), then:
+   - `sudo delay-gamemode-root status` shows a "game unit kept from systemd-oomd" line with a cgroup path;
+   - `getfattr -n user.oomd_avoid <that path>` → `"1"`;
+   - `stat -c %u <that path>` equals `stat -c %u /sys/fs/cgroup/user.slice/user-UID.slice/user@UID.service`
+     (oomd honours the mark only on a cgroup owned by root or by the owner of the session's subtree);
+   - end the game: the status line is gone and `getfattr` reports no such attribute.
+   - **The check that decides whether the change works** (the attribute being set does not prove oomd reads
+     it): with the game unit marked, fill memory from two places at once, one inside the game's unit and one
+     in another app unit (for example `systemd-run --user --scope stress-ng --vm 1 --vm-bytes 60% --vm-keep`
+     for the other unit, the same started under `gamemoderun` for the game). `journalctl -u systemd-oomd`
+     must show the other unit killed first. If oomd kills the game's unit first, the mark is not honoured on
+     this systemd version: revert the `oom_avoid_*` part of `delay-gamemode-root` (the rest of the commit is
+     independent).
+7. Gaming mode regression: `delay-gamemode on` / `off` and a GameMode game start/end still restore every
+   value (`sudo delay-gamemode-root status` empty afterwards), and `/run/delay-gamemode` has no `oomavoid`
+   file left.
+
+## Needs real hardware
+
+- Laptop with NVMe: on battery `pm_qos_latency_tolerance_us` → `100000`, on mains → `0`, both directions on
+  plug/unplug; idle power draw before/after (`powertop` or the battery's `power_now`).
+- Laptop with a SATA disk: `link_power_management_policy` follows the charger; the disk still works after
+  several plug/unplug cycles and after suspend.
+- Charger pulled or plugged during a game: ASPM policy, APST and SATA policy match the power source after the
+  game ends.
+- Out-of-memory with a game running and a browser open: the browser's unit is ended first.
+- Intel Wi-Fi: ping jitter with `power_scheme=1` vs the default while `power_save` is off, to decide whether
+  the option can go (battery gain).
+- Wi-Fi: latency spikes at NetworkManager's scan interval, to decide whether a per-game BSSID lock is worth
+  building.
