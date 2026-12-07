@@ -1,3 +1,5 @@
+// 하는 일: 기다리는 동안 빙글빙글 도는 표시예요.
+// 부르는 곳: android, drivers, settings, store, welcome의 QML, DelaySys/SButton.qml.
 import QtQuick
 import DelayUI
 
@@ -20,6 +22,7 @@ Item {
             ctx.strokeStyle = root.color
             ctx.beginPath(); ctx.arc(width/2, height/2, width/2 - lw, 0, Math.PI*0.6); ctx.stroke()
         }
+        // 주의(성능): 이걸 바꾸면 느려져요 — 안 보일 때는 회전을 멈춰요. 계속 돌면 가만히 있어도 CPU를 써요.
         RotationAnimation on rotation { running: root.running && root.visible; loops: Animation.Infinite; from: 0; to: 360; duration: 900 }
     }
     onColorChanged: c.requestPaint()

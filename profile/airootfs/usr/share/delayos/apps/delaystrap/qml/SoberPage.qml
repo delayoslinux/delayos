@@ -1,3 +1,5 @@
+// 하는 일: 설정 페이지예요 — 프리셋(저지연/균형/고화질/저사양)과 Sober 설정 파일(config.json)의 모든 항목.
+// 부르는 곳: main.qml 의 페이지 Loader(files.sober), `delaystrap --settings`, 마법사 2단계(Wizard.qml).
 import QtQuick
 import QtQuick.Layouts
 import DelayUI

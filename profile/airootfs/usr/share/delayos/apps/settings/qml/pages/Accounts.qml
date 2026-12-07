@@ -1,3 +1,5 @@
+// 하는 일: 설정 › 계정 페이지예요. 내 이름과 사진을 보여 주고 바꿀 수 있어요.
+// 부르는 곳: settings/qml/main.qml이 registry.js의 accounts 항목(file: "Accounts")을 보고 불러와요.
 import QtQuick
 import QtQuick.Layouts
 import DelayUI
@@ -19,6 +21,7 @@ SPage {
             SText { anchors.centerIn: parent; text: (pg.me.name || "?").charAt(0).toUpperCase(); font.pixelSize: 34; font.weight: Font.DemiBold; color: Theme.text2; visible: !av.visible }
             // the file's time in the URL: a changed picture (same path) is loaded again, an unchanged one is not
             // reloaded at every visit of the page (Date.now() did that); the new one fades in
+            // 사진 주소 끝에 파일이 바뀐 시간을 붙여요. 경로가 같아도 사진이 바뀌면 새로 읽게 하려는 거예요.
             Image { id: av; anchors.fill: parent; source: pg.me.avatar ? "file://" + pg.me.avatar + "?" + (pg.me.avatarRev || 0) : ""; visible: status === Image.Ready; fillMode: Image.PreserveAspectCrop; sourceSize: Qt.size(168, 168); cache: false }
             SSwapIn { target: av; value: pg.me.avatarRev }
             RoundCorners { visible: av.visible; r: 42; bg: Theme.windowBg }
@@ -57,6 +60,7 @@ SPage {
         }
     }
     // the portal file dialog (QtQuick.Dialogs) is loaded at the first use, not with the page
+    // 주의(성능): 이걸 바꾸면 느려져요 — 파일 고르기 창은 처음 누를 때만 불러와요. 미리 만들면 페이지가 늦게 떠요.
     Loader {
         id: picker; active: false
         sourceComponent: Component {

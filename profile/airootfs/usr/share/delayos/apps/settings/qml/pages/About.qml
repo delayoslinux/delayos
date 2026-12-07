@@ -1,3 +1,5 @@
+// 하는 일: 설정 › 시스템 › 정보 페이지예요. PC 이름, 프로세서, 메모리, DelayOS 버전을 보여 줘요.
+// 부르는 곳: settings/qml/main.qml이 registry.js의 about 항목(file: "About")을 보고 불러와요.
 import QtQuick
 import QtQuick.Layouts
 import DelayUI

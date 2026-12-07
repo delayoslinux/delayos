@@ -1,3 +1,5 @@
+// 하는 일: 여러 항목 중 하나를 고르는 드롭다운이에요.
+// 부르는 곳: delaystrap, store, winengine의 QML. 설정 페이지는 settings/qml/controls/의 같은 이름 파일을 대신 써요.
 import QtQuick
 import QtQuick.Controls.Basic as C
 import DelayUI
@@ -7,6 +9,7 @@ Rectangle {
     id: root
     property var model: []
     property int currentIndex: 0
+    // 고른 값을 currentIndex에 직접 쓰지 않아요. 쓰면 페이지가 걸어 둔 바인딩이 끊겨요.
     // Picking an item never writes `currentIndex` (that would end the page's binding to the real state):
     // `index` shows the pick until `currentIndex` changes; a pick the page did not take goes back by itself.
     property int _pend: -2

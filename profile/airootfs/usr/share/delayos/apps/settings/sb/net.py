@@ -1,3 +1,5 @@
+# 하는 일: nmcli로 네트워크 상태와 Wi-Fi 목록을 읽고 연결·끊기를 해요. DelayOS 방화벽 상태도 읽어요.
+# 부르는 곳: settings/qml/pages/Network.qml이 win.call("sb.net.…")로 불러요.
 """Network through nmcli (terse mode), and the state of the DelayOS firewall."""
 import os
 
@@ -38,6 +40,7 @@ def firewall():
             "other": other, "bootOff": boot_off, "rules": rules}
 
 
+# nmcli -t 출력은 ':'로 칸을 나눠요. 값 안에 든 ':'는 앞에 역슬래시가 붙어 있어서 한 글자씩 읽어 나눠요.
 def _split(line):
     # nmcli -t escapes ':' as '\:'
     parts, cur, esc = [], "", False
@@ -57,6 +60,7 @@ def _split(line):
 
 
 def state():
+    # 주의(성능): 이걸 바꾸면 느려져요 — nmcli 네 개와 방화벽 확인을 동시에 돌려요. 차례로 돌리면 걸리는 시간이 다 더해져요.
     # the four independent nmcli calls run side by side (each is its own process and D-Bus round trip)
     # Radio switches in terse mode ("enabled:disabled"): the table of plain `nmcli radio all` is translated
     # (ko: "사용" / "사용 안 함"), so looking for "disabled" in it never matched on a Korean system. 비행기 모드
@@ -93,6 +97,7 @@ def state():
 def wifi_list(rescan=False):
     seen = {}
     args = ["nmcli", "-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list", "--rescan", "yes" if rescan else "auto"]
+    # 주의(성능): 이걸 바꾸면 느려져요 — 저장된 연결 목록은 스캔과 동시에 읽어요 (스캔은 몇 초 걸릴 수 있어요).
     # the saved profiles are listed beside the scan (the scan waits for the radio, up to seconds with a rescan)
     profiles, scan = parallel(lambda: out(["nmcli", "-t", "-f", "NAME,TYPE", "connection"]), lambda: out(args, 25))
     known = set(_split(l)[0] for l in profiles.splitlines() if l.endswith("802-11-wireless"))
@@ -153,6 +158,7 @@ def connect(ssid, password=""):
     if not password:
         rc, o = sh(["nmcli", "device", "wifi", "connect", ssid], 45)
         return {"ok": rc == 0, "msg": o.strip()}
+    # 주의(성능): 이걸 바꾸면 느려져요 — re와 tempfile은 암호로 연결할 때만 불러와요 (맨 위에 두면 페이지 첫 호출이 늦어져요).
     import re
     import tempfile
     env = {"LC_ALL": "C"}
@@ -172,6 +178,7 @@ def connect(ssid, password=""):
     keys = ["802-11-wireless-security.wep-key0"] if km == "none" else ["802-11-wireless-security.psk"]
     if not km:
         keys.append("802-11-wireless-security.wep-key0")     # known profile: whichever it asks for
+    # 암호는 명령줄에 넣지 않아요. 나만 읽을 수 있는 임시 파일에 써서 nmcli에 넘기고, 끝나면 바로 지워요.
     fd, path = tempfile.mkstemp(prefix=".delay-wifi-", dir=os.environ.get("XDG_RUNTIME_DIR") or None)  # 0600, O_EXCL
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:

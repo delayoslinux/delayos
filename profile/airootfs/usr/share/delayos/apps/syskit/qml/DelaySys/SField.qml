@@ -1,3 +1,5 @@
+// 하는 일: 한 줄짜리 글자 입력 칸이에요.
+// 부르는 곳: delaystrap과 store의 QML. 설정 페이지는 settings/qml/controls/의 같은 이름 파일을 대신 써요.
 import QtQuick
 import DelayUI
 
@@ -10,6 +12,7 @@ Rectangle {
     property bool password: false
     property real fontSize: 12.5
     property alias input: input
+    // 검색에는 text 말고 이 값을 써요. 아직 조합 중인 한글 글자까지 들어 있어요.
     // what a search should use: text plus the Hangul syllable still being composed (preedit), as Start and
     // the command bar do. `text` gets the syllable only when it is committed (next syllable, space, Enter).
     readonly property string query: input.displayText

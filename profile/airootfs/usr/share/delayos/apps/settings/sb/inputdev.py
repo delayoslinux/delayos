@@ -1,3 +1,5 @@
+# 하는 일: 마우스와 터치패드 설정을 읽고 바꿔요. 포인터 속도, 스크롤, 왼손 버튼, 탭 클릭, 가속 끄기.
+# 부르는 곳: settings/qml/pages/Mouse.qml ("sb.inputdev.<함수>" 이름으로 불러요).
 """Mouse & touchpad via KWin's InputDevice D-Bus API (live) + kcminputrc (persistent).
 
 KWin reads kcminputrc group [Libinput][<vendor>][<product>][<name>] at start; we set the D-Bus
@@ -64,6 +66,7 @@ def _devices():
              "org.kde.KWin.InputDeviceManager", "devicesSysNames"])
     names = re.findall(r'"([^"]+)"', o)
     paths = ["/org/kde/KWin/InputDevice/" + n for n in names]
+    # 주의(성능): 이걸 바꾸면 느려져요 — 장치마다 값을 한 번에(GetAll) 동시에 읽어요. 값마다 따로 부르면 수십 번 실행돼요.
     alls = parallel(*[(lambda p=p: _all(p)) for p in paths])
     devs = []
     for n, p, props in zip(names, paths, alls):
@@ -118,6 +121,7 @@ KEYS = {  # prop -> (dbus type, kcminputrc key)
 }
 
 
+# 바로 적용하고(D-Bus) 설정 파일(kcminputrc)에도 써요. 그래야 다시 로그인해도 남아요.
 def set_prop(touchpad, prop, value):
     typ, key = KEYS[prop]
     for d in _devices():
@@ -139,6 +143,7 @@ def set_flat(on):
             continue
         _set(d["path"], "pointerAccelerationProfileFlat", "b", bool(on))
         ok = True
+    # 게임 모드 상태 파일에서 flat= 줄을 지워요. 게임 모드가 끝날 때 여기서 고른 값을 되돌리지 않게 하려는 거예요.
     st = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/run/user/%d" % os.getuid(), "delay-gaming")
     try:
         with open(st) as f:

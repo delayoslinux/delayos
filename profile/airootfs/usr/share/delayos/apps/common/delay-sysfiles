@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# 하는 일: 시스템 파일이 깨졌는지 검사하고 패키지를 다시 설치해 고치는 스크립트예요(Windows의 sfc, DISM 역할).
+# 부르는 곳: /usr/lib/delayos/delay-sys-helper(tools-verify, tools-repair), 복구 환경(build-recovery.sh가 /usr/local/bin에 복사, delay-recovery가 실행).
 # delay-sysfiles: "시스템 파일 검사 및 복구" (Windows: sfc /scannow + DISM /RestoreHealth). docs/recovery.md
 #
 # Finds package files that are missing or changed (pacman -Qkk, run in parallel), checks the pacman
@@ -116,6 +118,7 @@ hostpath() { printf '%s' "${ROOT%/}$1"; }             # path inside the system -
 
 # ------------------------------------------------------------------ state files
 mkdir -p "$STATE" && chmod 755 "$STATE"
+# 잠금 파일을 9번 fd로 열어 두 번 동시에 실행되지 않게 해요. 스크립트가 끝나면 저절로 풀려요.
 exec 9>"$STATE/lock"
 flock -n 9 || die "$(t '다른 시스템 파일 검사/복구가 실행 중입니다' 'Another system file check/repair is running')"
 
@@ -212,6 +215,7 @@ $(pmstr) -Qkk "\$@" >> "$W/o.\$\$" 2>&1
 printf '%s\n' "\$#" >> "$W/prog"
 EOF
   chmod 755 "$W/batch.sh"; : > "$W/prog"
+  # 주의(성능): 이걸 바꾸면 느려져요 — pacman 한 번에 100개씩 검사해요. 묶음이 작으면 DB를 읽는 횟수가 늘어요.
   # 100 packages per pacman: every pacman reads the whole local database before it checks anything,
   # so 72 of them (batches of 20, 1425 packages) spent a sixth of the time on that (4 vCPU, cold
   # cache, interleaved: 27.6 and 27.5 s with 20, 22.8 and 23.8 s with 100). Still 15 steps of progress.
@@ -467,6 +471,7 @@ repair_db() {
 TMPDB=""
 sync_tmpdb() {
   [[ -n $TMPDB ]] && return 0
+  # 보안 때문에 mktemp를 써요. 이름을 미리 정하면 다른 사용자가 그 폴더를 먼저 만들 수 있어요.
   # mktemp, not a name with the process number: /var/tmp is world-writable, and a directory made there
   # beforehand by a user would have become the database directory of a root pacman. Mode 755: pacman
   # downloads as its own user (DownloadUser) and must get into the directory.
@@ -581,6 +586,7 @@ do_repair() {
     for p in "${DAMAGED_PKGS[@]}"; do [[ -n ${src[$p]:-} ]] && files+=("$(inroot "${src[$p]}")"); done
     if (( ${#files[@]} )); then
       say ":: $(t "패키지 ${#files[@]}개를 다시 설치합니다" "Reinstalling ${#files[@]} packages")"
+      # 파이프 뒤의 [[ PIPESTATUS ]]가 if의 결과예요. tee/sed가 아니라 pacman이 성공했는지를 봐요.
       if pm -U "${PMOPT[@]}" --overwrite "$ow" "${files[@]}" 2>&1 | tee -a "$STATE/pacman.log" | sed 's/^/   /'; [[ ${PIPESTATUS[0]} -eq 0 ]]; then
         okp=("${!src[@]}")
       else

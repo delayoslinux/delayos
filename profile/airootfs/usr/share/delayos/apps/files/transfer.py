@@ -1,3 +1,5 @@
+# 하는 일: 복사·이동 작업 한 건(Job)이에요. 진행률, 취소, 같은 이름이 있을 때 묻기, 실행 취소용 기록을 맡아요.
+# 부르는 곳: files/main.py 의 Backend.transfer() 와 _drop_mode() (lazy("transfer") 로 처음 쓸 때 불러요).
 """Copy / move job for 파일 탐색기 (drag and drop, paste): progress, cancel, name conflicts, undo records.
 
 A Job runs in a worker thread. It never touches Qt: the owner passes two callables,
@@ -74,12 +76,14 @@ class Job:
         if name is not None:
             self.current = name
         now = time.monotonic()
+        # 주의(성능): 이걸 바꾸면 느려져요 — 진행률은 0.08초에 한 번만 창에 알려요. 조각마다 알리면 창이 신호를 처리하느라 버벅여요
         if force or now - self._last > 0.08:
             self._last = now
             self._progress(self)
 
     def _scan(self):
         """Total size, and how many top-level names already exist in the target."""
+        # 같은 디스크 안에서 옮길 때는 이름만 바꾸면 끝나서(rename), 진행률을 크기가 아니라 개수로 세요
         renames = not self.copy and all(same_device(p, self.dstdir) for p in self.paths)
         self.by_bytes = not renames
         clash = 0
@@ -145,6 +149,7 @@ class Job:
                 while True:
                     self._check()
                     n = 0
+                    # 주의(성능): 이걸 바꾸면 느려져요 — copy_file_range 는 Btrfs 에서 순식간에 복사해요. 못 쓰는 곳이면 아래 else 의 보통 복사로 넘어가요
                     if use_cfr:
                         try:
                             # reflink / server-side copy where the filesystem can (btrfs: instant)
@@ -251,6 +256,7 @@ class Job:
         """Folder onto a folder of the same name: contents are merged, same-named files replaced."""
         with os.scandir(src) as it:
             names = [e.name for e in it]
+        # 폴더를 합치는 동안만 "덮어쓰기"로 정해 두고, 끝나면(finally) 사용자가 고른 원래 방침으로 돌려놔요
         saved, self.policy = self.policy, self.policy or "overwrite"
         try:
             for n in names:

@@ -1,3 +1,6 @@
+# 하는 일: 로블록스 런처(DelayStrap) 창의 뒷일을 해요 — Sober 설정 파일, 실행 옵션, 바로 가기, 모드, 진단.
+# 부르는 곳: /usr/bin/delay-strap(창이 뜨기 전에 ui_get·_deploy_dir·tier), qml 쪽의 app.call("dsback.함수이름"),
+#   /usr/bin/delaystrap 와 launch(launch.c)가 `dsback.py first-run` 으로 한 번 실행.
 """DelayStrap back end (org.delayos.delaystrap): Sober status, Sober's config.json, DelayStrap launch options.
 
 Sober (Flathub org.vinegarhq.Sober, VinegarHQ) runs the Roblox Android client on Linux. It is proprietary
@@ -15,6 +18,7 @@ Fast Flags: Sober passes them to Roblox, which ignores every flag that is not on
 
 DelayOS launch options (read by /usr/bin/delaystrap on every start): ~/.config/delaystrap/launch.conf, key=value.
 """
+# 주의(성능): 이걸 바꾸면 느려져요 — 이 파일은 창이 뜨기 전에 불러와요. 무거운 import(subprocess, re, urllib)는 함수 안에 두세요
 import json
 import os
 import shutil
@@ -223,6 +227,7 @@ def _write_cfg(data):
                 head.append(line.rstrip("\n"))
     except OSError:
         pass
+    # 순서가 중요해요: 원본·백업을 먼저 남기고, 임시 파일에 다 쓴 뒤 한 번에 바꿔치기(os.replace)해요
     if os.path.exists(CFG):
         orig = CFG + ".delayos-orig"
         if not os.path.exists(orig):                      # the user's very first file, kept forever
@@ -401,6 +406,7 @@ def first_run():
     cfg, err = _read_cfg()
     # low-latency preset; on weak PCs (tier low or potato) the 포테이토 preset
     r = {"ok": False, "error": err} if err else apply_preset("potato" if tier() in ("low", "potato") else "latency", only_unset=True)
+    # 주의(성능): 이걸 바꾸면 느려져요 — 이 도장(preset.done)이 없으면 Roblox 를 켤 때마다 파이썬이 한 번 더 떠요
     os.makedirs(CONF_DIR, exist_ok=True)
     with open(STAMP, "w") as f:                 # also on error: never touch a broken file again by ourselves
         f.write("%d %s\n" % (time.time(), "ok" if r.get("ok") else "skipped"))
@@ -962,6 +968,7 @@ def handler_status():
     import subprocess
     # xdg-mime is a shell script that starts several programs of its own each time: both schemes
     # are asked at the same time instead of one after the other
+    # 주의(성능): 이걸 바꾸면 느려져요 — xdg-mime 두 개를 동시에 띄워요. 하나씩 기다리면 시간이 두 배
     procs, res = {}, {}
     for s in SCHEMES:
         try:
@@ -1013,6 +1020,7 @@ GBS_KNOWN = {
 _GBS_PROP = None
 
 
+# 주의(성능): 이걸 바꾸면 느려져요 — re 는 처음 쓸 때만 불러오고, 한 번 만든 패턴은 계속 다시 써요
 def _gbs_prop():
     global _GBS_PROP
     if _GBS_PROP is None:
@@ -1103,6 +1111,7 @@ def gbs_set(name, value):
                     return {"ok": False, "error": tr("%s ~ %s 사이여야 합니다") % (k[1], k[2])}
         except (ValueError, TypeError):
             return {"ok": False, "error": tr("값이 올바르지 않습니다")}
+        # 값 한 군데만 글자 그대로 바꿔 끼워요. XML 을 통째로 다시 만들면 Roblox 가 쓴 나머지 내용이 달라져요
         out = text[:hit.start(3)] + new + text[hit.end(3):]
         try:
             orig = GBS + ".delayos-orig"
@@ -1174,6 +1183,7 @@ def health():
     import subprocess
     res = []
     # the two web checks (up to 8 s each without a network) and the local ones run at the same time
+    # 주의(성능): 이걸 바꾸면 느려져요 — 웹 확인 둘(각각 최대 8초)을 스레드로 동시에 하고, 그동안 PC 쪽 확인을 해요
     web = {}
     threads = [threading.Thread(target=lambda k=k, u=u: web.__setitem__(k, _http(u)), daemon=True)
                for k, u in (("sober", "https://sober.vinegarhq.org/"), ("roblox", "https://www.roblox.com/"))]

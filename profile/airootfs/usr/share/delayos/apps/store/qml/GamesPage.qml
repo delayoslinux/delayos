@@ -1,3 +1,5 @@
+// 하는 일: 스토어 "게임" 화면이에요. 게임 목록, 분류 고르기, 게임을 누르면 뜨는 설명 창.
+// 부르는 곳: store/qml/main.qml (gamesPage)
 import QtQuick
 import QtQuick.Window
 import QtQuick.Controls.Basic as C
@@ -138,6 +140,7 @@ Item {
             // The cards sit where the Flow put them (12 px apart, left to right, 256 px high), but only the
             // rows near the visible part of the page exist: a fixed set of cards is handed along while the
             // page scrolls, so 150 games cost what three screenfuls cost.
+            // 주의(성능): 이걸 바꾸면 느려져요 — 보이는 줄 근처의 카드만 만들어서 돌려 써요 (150장을 다 만들지 않아요)
             Item {
                 id: grid
                 width: parent.width

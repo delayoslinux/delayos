@@ -1,3 +1,5 @@
+// 하는 일: 시스템 앱의 기본 버튼이에요. 강조색 버튼, 아이콘, 바쁨(빙글빙글) 표시를 지원해요.
+// 부르는 곳: 시스템 앱 QML 거의 전부. 설정 페이지는 settings/qml/controls/의 같은 이름 파일을 대신 써요.
 import QtQuick
 import DelayUI
 
@@ -30,6 +32,7 @@ Rectangle {
         id: row
         anchors.centerIn: parent
         spacing: 6
+        // 주의(성능): 이걸 바꾸면 느려져요 — 스피너는 바쁠 때만 만들어요. 늘 만들어 두면 버튼 하나의 비용이 크게 늘어요.
         // built only while busy: a spinner (Canvas + animation) per button was most of a button's cost, and
         // the Store builds one button per card
         Loader {

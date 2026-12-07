@@ -1,3 +1,5 @@
+// 하는 일: 보통 크기 파일용 글 편집 칸이에요. 커서, 찾은 글자 표시, 스크롤을 맡아요.
+// 부르는 곳: notepad/qml/Main.qml.
 import QtQuick
 import QtQuick.Templates as T
 import DelayUI
@@ -15,6 +17,7 @@ Item {
     signal edited()
 
     function focusEditor() { area.forceActiveFocus() }
+    // 주의(성능): 이걸 바꾸면 느려져요 — 줄/칸은 파이썬 쪽이 계산해요. JS로 전체 글을 쪼개면 키마다 수십 ms가 걸려요.
     // asked on every cursor move: the backend looks the block up in the QTextDocument (O(log n)); the old
     // JS version copied the whole text out of the document and split it, tens of ms per key in a large file
     function lineCol() {
@@ -41,6 +44,7 @@ Item {
 
         // other matches: soft accent boxes (the current one is the selection)
         Repeater {
+            // 주의(성능): 이걸 바꾸면 느려져요 — 찾은 곳이 400개를 넘으면 표시 상자를 그리지 않아요.
             model: root.matches.length > 400 ? [] : root.matches
             delegate: Rectangle {
                 required property var modelData
@@ -87,6 +91,7 @@ Item {
                 Timer { id: blink; property bool on: true; interval: 530; running: area.activeFocus; repeat: true; onTriggered: on = !on }
                 Connections { target: area; function onCursorPositionChanged() { blink.on = true; blink.restart() } }
             }
+            // 주의(성능): 이걸 바꾸면 느려져요 — Qt 기본 커서 깜빡임을 꺼요. 켜 두면 0.5초마다 창 전체를 다시 그려요.
             // Qt's own caret blink keeps running under a cursorDelegate: it repainted the window every 500 ms
             // with nothing changed, on top of the delegate's own blink (4 to 5 frames a second while the editor
             // had the focus, instead of 2). The delegate does not depend on it; switch it off once focused.

@@ -1,3 +1,5 @@
+// 하는 일: 게임 목록과 게임 버튼 동작(실행, 설치)을 한곳에서 맡아요. 화면에 보이는 것은 없어요.
+// 부르는 곳: store/qml/main.qml (id: gstore). GamesPage, GameCard, GameResults 가 gstore 라는 이름으로 써요.
 import QtQuick
 import DelayUI
 import DelaySys
@@ -54,6 +56,7 @@ Item {
             open(g)
         }
     }
+    // 버튼을 누르고 5초 뒤에 잠금을 풀고 목록을 다시 읽어요 (Steam이 켜지는 동안 두 번 누르지 않게).
     Timer { id: unlock; interval: 5000; onTriggered: { gs.busyId = ""; gs.reload() } }
     Connections {
         target: installer

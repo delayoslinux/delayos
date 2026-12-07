@@ -1,3 +1,5 @@
+// 하는 일: .deb / .rpm 파일을 두 번 눌렀을 때 "설치할까요?"를 묻고 진행 상황을 보여 주는 창이에요.
+// 부르는 곳: store/qml/main.qml (id: lxFileDlg, "delay-store --linux-file 파일"로 열려요)
 import QtQuick
 import QtQuick.Layouts
 import DelayUI
@@ -23,6 +25,7 @@ SDialog {
     readonly property bool working: phase === "support" || phase === "install"
     cardWidth: 460
 
+    // 순서: 묻기(ask) → 지원 기능이 없으면 먼저 설치(need → support) → 파일 설치(install) → 끝(done / failed)
     function start(f) {
         if (working) {          // one at a time; delay-linuxapp would wait for the first anyway
             toast.show(qsTr("다른 Linux 앱을 설치하는 중입니다. 끝난 뒤 다시 열어 주세요."), "g:cross")

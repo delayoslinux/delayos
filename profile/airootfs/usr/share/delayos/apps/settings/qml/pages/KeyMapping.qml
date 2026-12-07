@@ -1,3 +1,5 @@
+// 하는 일: 설정 › 앱 › 키 매핑 페이지예요. Android 게임을 키보드와 마우스로 하는 게임 컨트롤 설정이에요.
+// 부르는 곳: settings/qml/main.qml이 registry.js의 keymapping 항목(file: "KeyMapping")을 보고 불러와요.
 import QtQuick
 import QtQuick.Layouts
 import DelayUI
@@ -9,6 +11,7 @@ SPage {
     id: pg
     property var gcs: ({ enabled: true, autoOn: true, showKeys: true, aimSpeed: 0.45, games: [] })
     function refresh() { win.call("sb.appsupport.gamecontrols", [], function(r) { if (r && !r.error) pg.gcs = r }) }
+    // 스위치를 누르면 화면 값을 먼저 바꾸고, 파일에 저장한 뒤 돌아온 값으로 다시 맞춰요.
     function setGc(k, v) { var o = Object.assign({}, pg.gcs); o[k] = v; pg.gcs = o; win.call("sb.appsupport.set_gamecontrols", [k, v], function(r) { if (r && !r.error) pg.gcs = r }) }
 
     SRow {

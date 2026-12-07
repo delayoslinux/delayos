@@ -1,3 +1,5 @@
+// 하는 일: 바로 가기 페이지예요 — 바탕화면·시작 메뉴 아이콘, 게임 바로 가기(Place ID, 비공개 서버)를 만들어요.
+// 부르는 곳: main.qml 의 페이지 Loader(files.shortcuts), 마법사 1단계(Wizard.qml).
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Dialogs
@@ -77,6 +79,7 @@ Page {
         }
     }
     function addGame(desk) {
+        // 게임 주소를 통째로 붙여 넣어도 /games/ 뒤의 숫자(Place ID)만 뽑아요
         var place = gplace.text.replace(/.*\/games\/(\d+).*/, "$1").replace(/[^0-9]/g, "")
         var kind = ["game", "private", "instance"][gkind.currentIndex]
         app.call("dsback.add_game", [gname.text, place, kind, gcode.text, ginst.text], function(r) {

@@ -1,3 +1,5 @@
+// 하는 일: "독" 과 "작업 표시줄" 중 하나를 고르는 그림 카드예요.
+// 부르는 곳: 설정 페이지 Personalisation (qml/pages/Personalisation.qml).
 import QtQuick
 import DelayUI
 import DelaySys

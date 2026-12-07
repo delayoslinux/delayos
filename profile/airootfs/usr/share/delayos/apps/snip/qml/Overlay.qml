@@ -1,3 +1,5 @@
+// 하는 일: 화면 전체를 덮는 캡처 화면이에요. 사각형, 자유형, 창, 전체 화면 중에서 찍을 곳을 골라요.
+// 부르는 곳: snip/qml/Main.qml.
 import QtQuick
 import QtQuick.Window
 import DelayUI
@@ -17,6 +19,7 @@ Window {
     signal cancelled()
 
     flags: Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
+    // 일부러 완전히 불투명하게 하지 않았어요. 불투명하면 일부 그래픽 카드에서 화면이 멈춰요.
     // not fully opaque on purpose: keeps KWin from direct-scanning-out this fullscreen surface
     // (vmwgfx and some old GPUs freeze the output when that fails)
     color: Qt.rgba(0, 0, 0, 0.99)
@@ -27,10 +30,12 @@ Window {
         sel.active = false; free.points = []; hoverWin = -1; wins = []
         showFullScreen()
         raise(); requestActivate()
+        // 주의(성능): 이걸 바꾸면 느려져요 — 창 목록은 "창" 모드에서만 받아요. 늘 받으면 캡처 화면이 늦게 떠요.
         // the window list (a KWin script and three D-Bus calls on this thread) only for the 창 mode
         if (mode === "window") backend.requestWindows()
     }
     function finish(x, y, w, h, poly) {
+        // 화면 좌표에 배율(ratio)을 곱해 그림의 실제 픽셀 좌표로 바꿔요.
         const r = ratio
         const out = backend.crop(shot, x * r, y * r, w * r, h * r, poly ? JSON.stringify(poly.map(p => [p[0] * r, p[1] * r])) : "")
         hide()

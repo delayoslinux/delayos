@@ -1,3 +1,5 @@
+# 하는 일: 캡처 도구의 파이썬 쪽이에요. 화면 찍기, 자르기, 클립보드 복사, 스크린샷 폴더 저장을 맡아요.
+# 부르는 곳: /usr/bin/delay-snip.
 """캡처 도구 (DelayOS Snip) — PySide6 backend.
 
 delay-snip            → overlay capture (Win+Shift+S / Print), then the editor
@@ -15,6 +17,7 @@ sys.path.insert(0, "/usr/share/delayos/apps/common")
 from delayapp import run, lazy  # noqa: E402
 from i18n import tr  # noqa: E402
 
+# 주의(성능): 이걸 바꾸면 느려져요 — json과 subprocess는 쓸 때 불러와요. 캡처 화면이 뜨는 데는 필요 없어요.
 json = lazy("json")                 # strokes and crop of a finished snip: not needed to put the overlay up
 subprocess = lazy("subprocess")     # "폴더 열기" only
 
@@ -23,6 +26,7 @@ from PySide6.QtGui import QImage, QPainter, QPainterPath, QPen, QColor, QGuiAppl
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RUN = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
+# 주의(성능): 이걸 바꾸면 느려져요 — PNG 압축 3단계가 기본(6단계)보다 약 두 배 빨라요.
 # The automatic copy under 사진 › 스크린샷 is written right after every snip: zlib level 3 instead of Qt's default
 # (level 6) encodes a screenshot about twice as fast for a file a few percent larger. Same pixels (PNG is
 # lossless). Qt maps "quality" to the level as (100 - quality) * 9 / 91, so 65 is level 3. "다른 이름으로 저장"
@@ -100,6 +104,7 @@ class Backend(QObject):
         self._proc = p
 
     def _grabbed(self, path, code):
+        # 주의(성능): 이걸 바꾸면 느려져요 — 크기만 필요해서 PNG 머리 부분만 읽어요. 통째로 풀면 캡처 화면이 늦게 떠요.
         # only the size is needed here (the overlay loads the picture itself): reading the header instead of
         # decoding the whole screenshot keeps a full-screen PNG decode off the GUI thread before the overlay shows
         from PySide6.QtGui import QImageReader
@@ -145,6 +150,7 @@ class Backend(QObject):
 
     @Slot()
     def requestWindows(self):
+        # 창 목록은 KWin 스크립트와 D-Bus로 받아요. GUI 스레드에서 돌아서 "창" 모드일 때만 불러요.
         try:
             from PySide6.QtDBus import QDBusConnection, QDBusInterface
             bus = QDBusConnection.sessionBus()
@@ -187,6 +193,7 @@ class Backend(QObject):
             out = masked
         self._n += 1
         path = os.path.join(RUN, "delay-snip-%d.png" % self._n)
+        # 주의(성능): 이걸 바꾸면 느려져요 — 편집 창에 넘길 임시 파일은 압축 없이 써요. 압축하면 저장이 몇 배 오래 걸려요.
         # This file only carries the crop to the editor window (the user's copy is written by publish()):
         # stored without compression (quality 100 = zlib level 0), same pixels, a fraction of the time of a
         # compressed PNG while the mouse button has just been released.
@@ -213,6 +220,7 @@ class Backend(QObject):
         """A new snip: to the clipboard and saved under 사진 › 스크린샷, as autoSave() + copy() did, but read and
         written in a thread, so the editor window is on screen before the PNG is encoded. autoSaved(path)
         follows; the clipboard is set in the window's thread."""
+        # 주의(성능): 이걸 바꾸면 느려져요 — PNG 저장은 스레드에서 해요. GUI 스레드에서 하면 편집 창이 늦게 떠요.
         import threading
 
         def work():

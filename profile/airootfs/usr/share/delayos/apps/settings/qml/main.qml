@@ -1,3 +1,5 @@
+// 하는 일: 설정 앱의 창이에요. 왼쪽 메뉴와 검색, 오른쪽 페이지를 바꿔 보여 주는 일을 해요.
+// 부르는 곳: /usr/bin/delay-settings 가 syskit.run_app 으로 이 파일을 열어요.
 import QtQuick
 import QtQuick.Window
 import QtQuick.Layouts
@@ -72,6 +74,7 @@ Window {
         var pm = sys.kread("kdeglobals", "DelayOS", "PerfMode") || "balanced"
         if (Theme.perfMode !== undefined && Theme.perfMode !== pm) Theme.perfMode = pm
     }
+    // 창이 다시 앞으로 올 때마다 애니메이션 속도 설정을 다시 읽어요 (다른 곳에서 바뀌었을 수 있어서).
     onActiveChanged: if (active) readMotion()
 
     Component.onCompleted: {
@@ -90,6 +93,7 @@ Window {
     }
 
     // ---- pages -----------------------------------------------------------
+    // 주의(성능): 이걸 바꾸면 느려져요 — 페이지는 한 번 만들고 계속 둬요. 열 때마다 새로 만들면 2~9ms씩 걸려요.
     // Building a page (its rows) takes 2 to 9 ms, showing a built one again under 1 ms (measured). So a
     // page is built once and kept; going back to it only shows it again (its refresh() reloads the data,
     // see SPage). After the window is up, the pages not built yet are also built in the background, one
@@ -168,6 +172,7 @@ Window {
         }
     }
     // background building: the current page's neighbours first (its sub-pages, its parent's), then the rest
+    // 주의(성능): 이걸 바꾸면 느려져요 — 남은 페이지를 뒤에서 하나씩 미리 만들어 둬서 처음 여는 페이지도 바로 떠요.
     function prebuildNext() {
         if (!prebuild || incubating) return
         var top = topOf(page), ids = []
@@ -206,6 +211,7 @@ Window {
     Timer {
         interval: 600; running: true
         onTriggered: {
+            // 메모리가 적은 PC에서는 미리 만들기를 끄고(약 5.4GB 미만), 더 적으면(약 3.9GB 미만) 페이지를 4개만 남겨 둬요.
             var m = /MemTotal:\s+(\d+)/.exec(sys.readFile("/proc/meminfo"))
             var kb = m ? parseInt(m[1]) : 0
             if (kb && kb < 3900000) { win.keepPages = 4; win.prebuild = false; return }   // the compiled pages alone are 3 MB
@@ -249,6 +255,7 @@ Window {
             x: 13; y: 120
             width: 280
             placeholder: qsTr("설정 찾기")
+            // 글자를 칠 때마다 결과 목록을 통째로 새로 만들어요 (많아야 12줄이라 가벼워요).
             onQueryChanged: { results.model = Reg.search(query); results.currentIndex = -1 }
             onAccepted: if (results.count > 0) results.pick(Math.max(0, results.currentIndex))
             onEscaped: text = ""

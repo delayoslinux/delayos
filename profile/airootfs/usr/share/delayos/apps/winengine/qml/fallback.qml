@@ -1,3 +1,5 @@
+// 하는 일: "Proton으로 열리지 않았어요. Wine으로 다시 해 볼까요?" 하고 묻는 작은 창.
+// 부르는 곳: /usr/local/bin/delay-open 이 delay-winengine --fallback FILE 로 띄우고, 답을 표준 출력으로 받아요.
 import QtQuick
 import QtQuick.Window
 import DelayUI
@@ -15,6 +17,7 @@ Window {
     flags: Qt.Dialog
     Component.onCompleted: { var _ac = sys.accent(); if (_ac) Theme.accent = _ac; Theme.dark = sys.dark(); tryBtn.forceActiveFocus() }
     function reply(a) { ask.answer(a); Qt.quit() }
+    // 창을 그냥 닫아도 '취소'로 답해요. 답은 한 번만 나가요(두 번째부터는 runtimes.py가 무시해요).
     onClosing: ask.answer("cancel")
 
     Shortcut { sequence: "Escape"; onActivated: dlg.reply("cancel") }

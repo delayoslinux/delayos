@@ -1,3 +1,5 @@
+// 하는 일: 확장 기능 페이지예요 — 함께 쓸 수 있는 도구의 링크만 모아 둔 곳이에요(설치·실행은 하지 않아요).
+// 부르는 곳: main.qml 의 페이지 Loader(files.ext).
 import QtQuick
 import QtQuick.Layouts
 import DelayUI

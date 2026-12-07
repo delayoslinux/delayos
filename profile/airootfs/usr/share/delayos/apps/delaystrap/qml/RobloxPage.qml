@@ -1,3 +1,5 @@
+// 하는 일: Roblox 설정 페이지예요 — Roblox 자체 설정 파일(GlobalBasicSettings_13.xml)의 FPS 제한 등을 바꿔요.
+// 부르는 곳: main.qml 의 페이지 Loader(files.roblox). dsback.gbs_status / gbs_set / gbs_restore 를 써요.
 import QtQuick
 import QtQuick.Layouts
 import DelayUI
@@ -74,6 +76,7 @@ Page {
 
     SHeader { text: qsTr("모든 설정 (고급)"); visible: pg.st.exists }
     SField { id: q; visible: pg.st.exists; Layout.fillWidth: true; placeholder: qsTr("설정 이름 검색") }
+    // 파일에 있는 설정이 모두 한 줄씩 만들어져요. 검색 글자마다, 저장할 때마다 전부 새로 만드는 곳이라 느려질 수 있어요
     Repeater {
         model: !pg.st.exists ? [] : (q.text ? pg.items.filter(function(x) { return x.name.toLowerCase().indexOf(q.text.toLowerCase()) >= 0 }) : pg.items)
         SRow {

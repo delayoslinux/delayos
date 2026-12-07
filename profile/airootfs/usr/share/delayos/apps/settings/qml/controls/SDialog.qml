@@ -1,3 +1,5 @@
+// 하는 일: 설정 앱 전용 확인 창이에요. 창 안에 어두운 배경과 카드로 뜨고, 확인/취소 버튼이 있어요.
+// 부르는 곳: 설정 페이지 Accounts, Bluetooth, Display, Installed, Network, Power, Recovery, System, Tools (qml/pages/).
 import QtQuick
 import QtQuick.Layouts
 import DelayUI
@@ -25,9 +27,11 @@ Item {
     anchors.fill: parent
     visible: false
     z: 900
+    // 주의(성능): 이걸 바꾸면 느려져요 — 카드는 처음 열 때 만들어요. 페이지와 같이 만들면 안 여는 창까지 만들어서 페이지가 늦게 떠요.
     function open() {
         if (!card.active) {
             card.active = true
+            // 페이지가 적어 둔 내용물을 방금 만든 카드 안으로 옮겨요. 옮기는 동안 목록이 바뀌니까 먼저 따로 담아 둬요.
             var col = card.item.bodyCol, kids = []
             for (var i = 0; i < holder.children.length; i++) kids.push(holder.children[i])
             for (i = 0; i < kids.length; i++) kids[i].parent = col

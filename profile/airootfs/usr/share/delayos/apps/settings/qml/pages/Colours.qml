@@ -1,3 +1,5 @@
+// 하는 일: 설정 › 개인 설정 › 색 페이지예요. 라이트/다크 모드와 강조색을 골라요.
+// 부르는 곳: settings/qml/main.qml이 registry.js의 colours 항목(file: "Colours")을 보고 불러와요.
 import QtQuick
 import QtQuick.Layouts
 import DelayUI
@@ -22,6 +24,7 @@ SPage {
     readonly property string curName: Theme.accents[curIdx].name
     readonly property var modes: ["light", "dark", "auto"]
 
+    // 색을 화면에 먼저 바꾸고(Theme.accent) 그다음 백엔드에 저장을 맡겨요. 그래서 누르자마자 바뀌어 보여요.
     function apply(i) {
         var a = Theme.accents[i]
         ap.st = Object.assign({}, ap.st, { accent: a.color, accentName: a.name })

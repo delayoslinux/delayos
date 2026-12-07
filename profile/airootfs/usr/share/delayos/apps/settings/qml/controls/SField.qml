@@ -1,3 +1,5 @@
+// 하는 일: 설정 앱 전용 글자 입력 칸이에요. 검색 칸(돋보기/지우기 단추)과 암호 칸으로도 써요.
+// 부르는 곳: settings/qml/main.qml (설정 찾기), 설정 페이지 Accounts, Installed, Network, Recovery, System (qml/pages/).
 import QtQuick
 import DelayUI
 import DelaySys
@@ -14,6 +16,7 @@ Rectangle {
     property alias input: input
     // what a search should use: text plus the Hangul syllable still being composed (preedit), as Start and
     // the command bar do. `text` gets the syllable only when it is committed (next syllable, space, Enter).
+    // 한글은 조합 중인 글자가 text에 아직 없어요. 검색에는 query를 써야 치는 대로 바로 찾아져요.
     readonly property string query: input.displayText
     signal accepted()
     signal escaped()

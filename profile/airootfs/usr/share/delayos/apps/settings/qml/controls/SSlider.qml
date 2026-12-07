@@ -1,3 +1,5 @@
+// 하는 일: 설정 앱 전용 밀기 막대(슬라이더)예요. 끄는 동안 moved, 놓으면 committed 신호를 보내요.
+// 부르는 곳: 설정 페이지 Display, KeyMapping, Mouse, Sound (qml/pages/).
 import QtQuick
 import DelayUI
 import DelaySys
@@ -18,6 +20,7 @@ Item {
     readonly property real shown: _hasPend ? _pend : value
     signal moved(real value)      // while dragging (if live)
     signal committed(real value)  // on release
+    // 끌어도 value는 직접 안 바꿔요. 손잡이는 _pend(끈 자리)를 보여 주고, 진짜 값은 페이지가 바꿔요.
     function sync() { _hasPend = false }
     // after a drag: the backend's answers to earlier writes are ignored until it reports the value that was
     // let go (or 600 ms passed), so the knob does not jump back to a stale position
@@ -52,6 +55,7 @@ Item {
     // write) gets at most one call per 30 ms with the newest value, the last one always on release: a fast drag
     // no longer queues dozens of stale writes in the backend pool.
     property real _lastSent: NaN
+    // 주의(성능): 이걸 바꾸면 느려져요 — 끄는 동안 30ms에 한 번만 알려요. 움직일 때마다 알리면 뒷단에 쓰기 요청이 수십 개 쌓여요.
     function _emit() {
         if (tick.running) return
         if (root._pend !== root._lastSent) { root._lastSent = root._pend; root.moved(root._pend) }

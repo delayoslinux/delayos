@@ -1,3 +1,5 @@
+// 하는 일: 화면을 어둡게 덮고 가운데에 뜨는 대화 상자예요.
+// 부르는 곳: delaystrap, drivers, store의 QML. 설정 페이지는 settings/qml/controls/의 같은 이름 파일을 대신 써요.
 import QtQuick
 import QtQuick.Layouts
 import DelayUI

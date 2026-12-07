@@ -1,3 +1,5 @@
+# 하는 일: 계산기, 메모장, 캡처 도구, 파일 탐색기, 작업 관리자가 같이 쓰는 시작 코드예요. 테마, 아이콘 찾기, 창 띄우기를 맡아요.
+# 부르는 곳: calc/notepad/snip/files/taskmanager의 main.py(run, lazy), syskit/syskit.py(icon_resolver, MotionSync, open_gate_after_first_frame).
 """Shared bootstrap for DelayOS PySide6 + QML apps.
 
     from delayapp import run
@@ -16,6 +18,7 @@ import threading
 os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "Basic")
 
 
+# 주의(성능): 이걸 바꾸면 느려져요 — 모듈을 처음 쓸 때 불러와서 시작할 때 import 시간을 아껴요.
 class lazy:
     """A module that is imported at its first use instead of at start-up.
 
@@ -183,6 +186,7 @@ def read_kde_theme():
     return dark, accent
 
 
+# 파이썬으로 이미지 제공자를 만들면 안 돼요. 그리기 스레드와 GIL이 서로 기다리다 멈춰요(교착).
 # No Python image providers (image://icon, image://thumb): Qt Quick calls a provider in its pixmap-reader
 # thread, which then needs the GIL, while the GUI thread may hold the GIL inside a Python call that makes QML
 # load an image (a model update, a callback) and wait for the reader: a deadlock, the window froze ("응답 없음",
@@ -190,6 +194,7 @@ def read_kde_theme():
 # Instead Python finds the file in a thread of its own and QML loads a plain file:// URL (Qt's reader, no
 # Python). `rev` changes (at most every 30 ms) when lookups have finished, so bindings that read it ask again.
 _RESOLVER = None
+# 주의(성능): 이걸 바꾸면 느려져요 — 아이콘 찾기를 첫 화면 뒤로 미뤄요. 먼저 돌리면 첫 화면이 약 20ms 늦어져요.
 # set after the first frame (open_gate_after_first_frame, from run() and syskit.run_app): the lookup and
 # thumbnail threads start their work then, so they do not take CPU from the first frame (파일 탐색기 started
 # ~20 ms later while the threads ran during its start-up)
@@ -477,6 +482,7 @@ def _quit_on_signals(app):
 
 def run(app_id, qml_path, context=None, widgets=False, single_instance=False, name=None, setup=None,
         light_theme=False):
+    # 주의(성능): 이걸 바꾸면 느려져요 — light_theme이면 가벼운 테마 플러그인을 써서 시작이 18~20ms 빨라요.
     themed = light_theme and not widgets and light_platform_theme()
     # a QGuiApplication opens file dialogs through the portal: the KDE dialog, not Qt's own (portaltheme.py)
     portal = False
@@ -558,6 +564,7 @@ def run(app_id, qml_path, context=None, widgets=False, single_instance=False, na
         QTimer.singleShot(500, _warm)
     rc = app.exec()
     app._delay_sig[2].setEnabled(False)
+    # 끝낼 때는 QML 화면부터 지워요. 순서가 바뀌면 종료할 때 오류 로그가 쏟아져요.
     # destroy the QML tree first, while the context objects (backends) are still alive; otherwise every
     # binding re-evaluates against null during interpreter shutdown and spams the journal
     try:

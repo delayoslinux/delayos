@@ -1,3 +1,5 @@
+# 하는 일: 설치된 앱의 .desktop 파일을 읽어 이름, 아이콘, 실행 명령, 열 수 있는 파일 종류를 찾아 주는 작은 목록이에요.
+# 부르는 곳: files/main.py(연결 프로그램), taskmanager/main.py(앱 이름과 아이콘).
 """Tiny .desktop index (names in the UI language: Name[ko] in a Korean session, else Name; icons, exec, StartupWMClass,
 MIME types)."""
 import os
@@ -41,6 +43,7 @@ def name_of(e):
 
 
 def exec_base(e):
+    # 주의(성능): 이걸 바꾸면 느려져요 — shlex는 쓸 때 불러와요. 맨 위에서 불러오면 창이 뜨기 전 시간이 늘어요.
     import shlex               # here, not at import: the apps load this module before their window is up
     ex = e.get("Exec", "")
     try:
@@ -99,6 +102,7 @@ class DesktopDB:
         return self.by_exec.get((name or "").lower())
 
     def for_mime(self, mime):
+        # 주의(성능): 이걸 바꾸면 느려져요 — 처음 한 번만 표를 만들어요. 매번 만들면 오른쪽 클릭 때마다 모든 항목을 다시 훑어요.
         # MIME type -> entries, made at the first call (파일 탐색기 asks at every right-click; it used to walk
         # and split every entry each time). Same entries in the same order as the walk.
         by = self.__dict__.get("_by_mime")

@@ -1,3 +1,5 @@
+# 하는 일: PySide6를 미리 불러 둔 파이썬을 켜 두고, 앱을 켤 때 그걸 복제(fork)해서 시작 시간을 줄여요.
+# 부르는 곳: /usr/bin의 시작 파일들(prefork.handoff), systemd 임시 유닛 delayos-prefork(prefork.py --serve). delay-perfmode가 이 서버를 꺼요.
 """Pre-started interpreter for the DelayOS apps: an app start without the PySide6 import.
 
 Importing PySide6 (shiboken, QtCore, QtGui, QtQml, QtQuick) is about a third of every app start, and it
@@ -84,6 +86,7 @@ def handoff(script):
     unit = cg.rpartition("/")[2]
     if unit.endswith(".service") and not unit.startswith("app-") and os.environ.get("DELAY_PREFORK") != "force":
         return False
+    # 주의(성능): 이걸 바꾸면 느려져요 — 시작 파일은 C 모듈 _socket만 써요. socket.py는 불러오는 데 1ms가 걸려요.
     import _socket              # the C module is all a launcher needs (socket.py costs 1 ms of imports)
     s = _socket.socket(_socket.AF_UNIX, _socket.SOCK_STREAM)
     try:
@@ -94,6 +97,7 @@ def handoff(script):
         _start_server()
         return False
     try:
+        # 보내는 형식(\0로 구분: 스크립트, 폴더, cgroup, 인자 수, 인자들, 환경 변수). delay-launch.c와 서버 쪽 읽기가 같아야 해요.
         parts = [script, os.getcwd(), cg, str(len(sys.argv))] + sys.argv + ["%s=%s" % kv for kv in os.environ.items()]
         data = "\0".join(parts).encode("utf-8", "surrogateescape")
         fds = b"".join(i.to_bytes(4, sys.byteorder) for i in (0, 1, 2))       # our standard streams go along
@@ -185,6 +189,7 @@ def _retitle(args, comm):
         pass
 
 
+# 주의(성능): 이걸 바꾸면 느려져요 — 앱이 나중에 쓸 라이브러리를 서버가 미리 열어 둬요. 빼면 앱마다 15~25ms 늦어져요.
 # Shared libraries the apps load after their start (Qt platform and QML plugins, the KDE platform theme with
 # its ~130 KDE Frameworks libraries, Mesa, image formats): loading and relocating them is 15 to 25 ms of
 # every start, so the server loads them once and every fork inherits them. The list is not written down
@@ -258,6 +263,7 @@ def _save_libs(paths, off=False):
         pass
 
 
+# 포크는 스레드가 하나일 때만 안전해요. 스레드가 늘어 있으면 서버를 새로 시작해요.
 def _single_threaded_or_restart():
     if _threads() > 1:
         _save_libs((), off=True)
@@ -318,6 +324,7 @@ def serve():
             ctypes.CDLL(None).mallopt(-8, 2)    # M_ARENA_MAX; every app started from here inherits it
         except Exception:
             pass
+    # 주의(성능): 이걸 바꾸면 느려져요 — 여기서 불러 둔 모듈은 포크한 앱이 다시 불러오지 않아요. 빼면 앱 시작이 그만큼 늦어져요.
     import json  # noqa: F401
     # Standard modules the apps import on their window's thread before the first frame: the thread pool of
     # syskit's bridge (its first sys.call is made from Component.onCompleted; concurrent.futures alone is
@@ -351,6 +358,7 @@ def serve():
     os.chmod(path, 0o600)
     srv.listen(8)
     signal.signal(signal.SIGCHLD, signal.SIG_IGN)       # the apps are not ours to wait for
+    # 주의(성능): 이걸 바꾸면 느려져요 — gc.freeze가 없으면 포크한 앱이 메모리 페이지를 더 많이 복사해요.
     gc.collect()
     gc.freeze()                                         # fewer pages copied in the forks
     learned = set()              # launcher scripts whose libraries have been looked at in this session

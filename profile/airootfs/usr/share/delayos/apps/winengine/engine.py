@@ -1,3 +1,5 @@
+# 하는 일: Windows 프로그램을 열 때 뜨는 '딜레이엔진' 대화상자의 뒷단. delay-open을 실행하고 앱 창이 뜨면 닫혀요.
+# 부르는 곳: /usr/bin/delay-winengine (파일을 열 때 Engine을 만들어요). runtimes.py도 이름 읽는 함수를 가져다 써요.
 """Delay Engine launch helper (§10.1).
 
 delay-winengine FILE.exe|.msi|.bat|.lnk
@@ -40,6 +42,7 @@ def product_name(path):
     try:
         size = os.path.getsize(path) if path.lower().endswith((".exe", ".dll")) else -1
         if 0 <= size < 600 * 1024 * 1024:
+            # 파일 끝 4 MB만 읽어요. 제품 이름은 그 안의 '버전 정보'에 UTF-16 글자로 들어 있어요.
             with open(path, "rb") as f:
                 f.seek(max(0, size - 4 * 1024 * 1024))
                 tail = f.read()
@@ -98,6 +101,7 @@ class Engine(QObject):
     def __init__(self, path, anticheat=""):
         super().__init__()
         self._path = os.path.abspath(path)
+        # 주의(성능): 이걸 바꾸면 느려져요 — 여기서 바로 .exe를 읽으면 창과 delay-open 시작이 수십 ms 늦어져요
         # The name is read from the .exe (up to its last 4 MB) in a thread while the QML loads: it was read
         # here, before the window and before delay-open was started (tens of ms from a cold disk). The
         # dialog shows it from 0.8 s on; until the thread is done (well before) it has the tidied file name.
@@ -178,11 +182,13 @@ class Engine(QObject):
         self._launch()
 
     def _launch(self):
+        # KWin 스크립트가 새 창이 뜰 때마다 이 프로그램의 windowAdded를 D-Bus로 불러 줘요(계속 물어보지 않아요).
         bus = QDBusConnection.sessionBus()
         if bus.registerService(self._svc):
             bus.registerObject("/", self, QDBusConnection.ExportAllSlots)
             self._load_script()
         # detached: the Windows app must outlive this helper
+        # 환경 변수를 잠깐 넣었다가 바로 되돌려요: 자식(delay-open)에게만 DELAY_ENGINE_UI=1을 주려고요.
         env = dict(os.environ)
         os.environ["DELAY_ENGINE_UI"] = "1"
         ok, pid = QProcess.startDetached("delay-open", [self._path], os.path.dirname(self._path))

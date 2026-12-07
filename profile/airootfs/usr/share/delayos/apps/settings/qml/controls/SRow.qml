@@ -1,3 +1,5 @@
+// 하는 일: 설정 한 줄(카드)이에요. 왼쪽에 아이콘과 제목/설명, 오른쪽에 스위치나 버튼 같은 조작 단추가 들어가요.
+// 부르는 곳: 설정 페이지 25개 모두 (qml/pages/*.qml)와 controls/SExpander.qml.
 import QtQuick
 import QtQuick.Layouts
 import DelayUI
@@ -42,6 +44,7 @@ Rectangle {
     }
     Behavior on color { enabled: root.clickable; ColorAnimation { duration: (Theme.ms ? Theme.ms(80) : 80) } }
 
+    // 주의(성능): 이걸 바꾸면 느려져요 — 줄 안은 Layout 없이 x, y로 직접 놓아요. 페이지가 거의 이 줄이라 Layout을 쓰면 여는 시간이 늘어요.
     readonly property bool _tile: icon !== "" || appIcon !== ""
     readonly property real _right: width - (chevron ? 20 : 14)
     readonly property real _slotRight: chevron ? _right - 24 : _right
@@ -61,6 +64,7 @@ Rectangle {
             }
         }
     }
+    // 검색 결과로 왔을 때만 반짝이는 테두리를 그때 만들고, 다 사라지면 스스로 지워져요.
     function highlight() { flashComp.createObject(root) }
 
     MouseArea { id: ma; anchors.fill: parent; hoverEnabled: root.clickable; enabled: root.clickable; cursorShape: Qt.PointingHandCursor; onClicked: root.clicked() }

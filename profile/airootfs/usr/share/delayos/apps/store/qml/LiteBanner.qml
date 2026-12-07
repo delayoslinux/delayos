@@ -1,3 +1,5 @@
+// 하는 일: Lite로 설치한 PC의 홈 화면에 나오는 "모두 설치 (Full로 전환)" 안내예요.
+// 부르는 곳: store/qml/main.qml (homePage)
 import QtQuick
 import DelayUI
 import DelaySys

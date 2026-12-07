@@ -1,3 +1,5 @@
+// 하는 일: 네트워크 페이지예요. Wi-Fi 목록과 연결, 이더넷, 비행기 모드, VPN, 방화벽 스위치를 보여 줘요.
+// 부르는 곳: settings/qml/main.qml이 registry.js의 file: "Network"를 보고 pages/Network.qml을 불러와요.
 import QtQuick
 import QtQuick.Layouts
 import DelayUI
@@ -32,12 +34,14 @@ SPage {
             pg.load()
         }
     }
+    // 상태를 먼저 받고, Wi-Fi가 켜져 있을 때만 이어서 주변 네트워크 목록을 불러와요 (순서가 중요해요).
     function load() {
         win.call("sb.net.state", [], function(r) {
             if (r && !r.error) { pg.st = r; fwToggle.sync(); if (r.hasWifi && r.wifiOn) pg.scan(false) }
         })
     }
     function scan(re) { scanning = true; win.call("sb.net.wifi_list", [re], function(r) { pg.scanning = false; if (Array.isArray(r)) pg.nets = r }) }
+    // 암호 없이 먼저 연결해 보고, 실패했는데 보안 네트워크면 그때 암호 창을 띄워요.
     function connect(n, pw) {
         busySsid = n.ssid
         win.call("sb.net.connect", [n.ssid, pw || ""], function(r) {

@@ -1,3 +1,5 @@
+// 하는 일: 카드 모양 배경이에요. 줄이나 내용을 이 안에 담아요.
+// 부르는 곳: delaystrap과 welcome의 QML, DelaySys/SRow.qml. 설정 페이지는 settings/qml/controls/의 같은 이름 파일을 대신 써요.
 import QtQuick
 import DelayUI
 

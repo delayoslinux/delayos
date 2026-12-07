@@ -1,7 +1,10 @@
 #!/usr/bin/python3 -IS
+# 하는 일: 파일 탐색기를 켜는 시작 파일이에요. 미리 켜 둔 파이썬(prefork)이 있으면 거기에 맡기고 바로 끝나요.
+# 부르는 곳: 시작 메뉴와 폴더 열기(org.delayos.Files.desktop, %u), delay-desktop-icons.sh. delay-launch와 prefork.py가 포크한 프로세스도 이 파일을 실행해요.
 # import (not runpy): main.py is then loaded from its precompiled __pycache__ instead of being compiled at every start
 import sys
 sys.path[:0] = ["/usr/share/delayos/apps/files", "/usr/share/delayos/apps/common"]
+# 주의(성능): 이걸 바꾸면 느려져요 — -IS 옵션과 "prefork 먼저, site와 Qt는 나중" 순서가 시작 시간을 줄여요.
 # The pre-started interpreter (prefork.py) forks and runs this script with PySide6 already loaded;
 # without it the app starts here as before.
 import prefork

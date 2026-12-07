@@ -1,3 +1,5 @@
+// 하는 일: 설치/제거 버튼과 그 아래 진행 막대를 한데 묶은 부품이에요.
+// 부르는 곳: 부르는 곳을 찾지 못함 (qmldir에만 등록돼 있어요. 스토어는 store/qml/InstallAction.qml을 써요).
 import QtQuick
 import DelayUI
 

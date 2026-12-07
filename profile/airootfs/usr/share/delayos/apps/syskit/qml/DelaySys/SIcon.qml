@@ -1,3 +1,5 @@
+// 하는 일: 작은 아이콘 하나를 그려요.
+// 부르는 곳: 시스템 앱 QML 거의 전부와 DelaySys의 다른 부품들.
 import QtQuick
 import org.kde.kirigami as Kirigami
 import DelayUI

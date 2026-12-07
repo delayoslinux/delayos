@@ -1,3 +1,5 @@
+// 하는 일: 설정 앱 전용 고르기 상자예요. 누르면 목록이 펼쳐지고 하나를 고르면 activated 신호를 보내요.
+// 부르는 곳: 설정 페이지 Colours, DefaultApps, Display, Installed, Mouse, Personalisation, Power, Sound, Time, Tools (qml/pages/).
 import QtQuick
 import QtQuick.Controls.Basic as C
 import DelayUI
@@ -17,6 +19,7 @@ Rectangle {
     property string displayText: (model && index >= 0 && index < model.length) ? model[index] : ""
     readonly property bool opened: pop.item !== null && pop.item.opened
     signal activated(int index)
+    // 고른 값은 _pend에 잠깐 보여 주기만 해요. currentIndex는 페이지가 바꿔요 (여기서 직접 쓰면 페이지와의 연결이 끊겨요).
     function sync() { _pend = -2 }
     onCurrentIndexChanged: _pend = -2
     onModelChanged: _pend = -2
@@ -55,6 +58,7 @@ Rectangle {
         e.accepted = true
     }
 
+    // 주의(성능): 이걸 바꾸면 느려져요 — 펼쳐지는 목록은 처음 누를 때 만들어요. 한 페이지에 이 상자가 여섯 개까지 있어요.
     Loader {
         id: pop
         active: false

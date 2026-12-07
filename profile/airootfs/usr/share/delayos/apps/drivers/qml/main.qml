@@ -1,3 +1,5 @@
+// 하는 일: '드라이버' 창. 찾은 장치와 권장 드라이버를 보여 주고 설치해요. 아래쪽은 CPU 맞춤 패키지·커널·Proton.
+// 부르는 곳: /usr/bin/delay-drivers. 장치 목록은 syskit/drivers.py, 최적화 상태는 syskit/cpuopt.py 에서 와요.
 import QtQuick
 import QtQuick.Window
 import QtQuick.Layouts
@@ -54,6 +56,7 @@ Window {
             if (id === "opt") { win.optLine = l; return }
             if (id !== "drv") return
             win.line = l
+            // pacman이 찍는 '( 3/12) installing …' 줄에서 진행률을 읽어요: 내려받기가 앞 절반, 설치가 뒤 절반이에요.
             var m = l.match(/^\(\s*(\d+)\/(\d+)\)\s+(installing|upgrading)/)
             if (m) win.frac = 0.5 + 0.5 * (+m[1] / +m[2]); else if (l.indexOf("downloading") >= 0) win.frac = Math.min(0.5, win.frac + 0.02)
         }
@@ -135,6 +138,7 @@ Window {
                             NumberAnimation { target: devShift; property: "y"; to: 0; duration: Theme.listMs; easing.type: Easing.OutCubic }
                         }
                     }
+                    // 장치 종류 글자(번역된 말)로 아이콘을 골라요. drivers.py의 tr()과 여기 qsTr()의 글자가 같아야 맞아요.
                     icon: ({ [qsTr("그래픽")]: "g:monitor", "Wi-Fi": "network-wireless", [qsTr("이더넷")]: "network-wired", [qsTr("오디오")]: "g:speaker", [qsTr("게임")]: "g:gamepad" })[modelData.kind] || "g:package"
                     iconColor: modelData.ok ? Theme.text2 : Theme.accent
                     title: modelData.kind + " · " + modelData.name

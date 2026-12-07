@@ -1,3 +1,5 @@
+# 하는 일: 큰 파일용 편집기의 문서 저장소예요. 글을 줄 단위로 들고 있고 찾기, 바꾸기, 되돌리기, 저장을 해요.
+# 부르는 곳: notepad/main.py의 Backend.newDoc (화면은 notepad/qml/LargeEditor.qml).
 """메모장: the document behind the large-file editor (qml/LargeEditor.qml).
 
 Qt Quick's TextEdit lays out the whole document, so a 50 MB file froze the window for seconds and cost
@@ -48,6 +50,7 @@ _MULTI = re.compile(r"\\[nsSWDrfv]|\[\^|\(\?[a-zA-Z]*s|\\x0[aAdD]|\\u000[aAdD]|\
 
 _registered = False
 
+# 주의(성능): 이걸 바꾸면 느려져요 — 작업 스레드가 GIL을 오래 쥐면 창이 버벅여요. 그래서 스레드 교대 간격을 줄였어요.
 # A worker (find, count, save, replace all) holds the GIL while the window's thread waits for it at every
 # call into Python; the default 5 ms turn would be that much per call while a thread runs.
 sys.setswitchinterval(0.0005)
@@ -246,6 +249,7 @@ def _decode_file(path):
 
 
 def _decode_as(path, enc, errors):
+    # 주의(성능): 이걸 바꾸면 느려져요 — 1MB씩 읽어요. 통째로 읽으면 원본과 풀린 글이 메모리에 같이 올라가요.
     # read and decode 1 MB at a time: the raw file and the whole decoded text never exist at once
     dec = codecs.getincrementaldecoder(enc)(errors)
     rows = []
@@ -433,6 +437,7 @@ class LargeDoc(QObject):
     encoding = Property(str, _p_enc, notify=stateChanged)
 
     # ---- columns: Python characters <-> UTF-16 units
+    # 주의(성능): 이걸 바꾸면 느려져요 — 이모지 같은 글자가 없는 문서는 세지 않고 바로 돌려줘요.
     def _o(self, r, c):
         if not self._astral or c == 0:
             return c
@@ -564,6 +569,7 @@ class LargeDoc(QObject):
     def save(self, path, eol, encoding):
         """Write the file in a thread; saved(token, ok, error, unchanged) follows."""
         self._token += 1
+        # 줄 목록을 복사해서 스레드에 넘겨요. 저장하는 동안 글을 고쳐도 저장 내용이 섞이지 않아요.
         self._start(self._save_job, self._token, path, self._rows[:], bytes(self._soft), eol, encoding, self._rev, True)
         return self._token
 
@@ -874,6 +880,7 @@ class LargeDoc(QObject):
         cr, cc = self._norm(r1 + cur[0], cur[1])
         after = (cr, cc, cr, cc)
         last_rec = self._undo[-1] if self._undo else None
+        # 이어서 친 글자는 되돌리기 한 번으로 묶어요.
         if (kind == "type" and last_rec and last_rec[6] == "type" and last_rec[0] == r1 and n_old == 1
                 and len(new_rows) == 1 and last_rec[3] == 1 and last_rec[5] == before):
             self._undo[-1] = last_rec[:5] + (after, "type")      # one undo step for a run of typing

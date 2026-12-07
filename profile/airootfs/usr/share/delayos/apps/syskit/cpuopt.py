@@ -1,3 +1,5 @@
+# 하는 일: 드라이버 앱의 "성능 최적화" 페이지 뒤쪽 코드예요. CPU에 맞춘 패키지, 커널, Proton의 상태를 읽고 바꿔요.
+# 부르는 곳: drivers/qml/main.qml (sys.call로 불러요).
 """CPU-optimized packages, CPU-matched kernel and Proton (Drivers app › 성능 최적화).
 
 Read-only here; changes go through `pkexec delay-sys-helper cpu-opt ...` (delay-cpu-opt) and
@@ -25,6 +27,7 @@ def _proton():
 
 
 def status():
+    # 주의(성능): 이걸 바꾸면 느려져요 — 두 명령을 동시에 돌려요. 차례로 돌리면 페이지가 두 시간의 합만큼 기다려요.
     # delay-cpu-opt (shell) and delay-steam-compat (Python) run side by side, so the page
     # waits for the slowest instead of their sum.
     from concurrent.futures import ThreadPoolExecutor

@@ -1,3 +1,5 @@
+# 하는 일: 'Android 앱' 창과 게임 컨트롤 오버레이의 뒷단(앱 목록·상태·실행·제거, 키 배치 읽기/저장).
+# 부르는 곳: android/qml/main.qml 과 GameControls.qml 이 sys.call("androidback.…")처럼 이름으로 불러요.
 """Android apps (Waydroid) backend for delay-android-apps and delay-gamecontrols.
 
 The lists and the state are read from files (no Android process, so opening the window starts nothing); starting
@@ -31,6 +33,7 @@ def apps():
 
 def launch(pkg):
     """Starts Android when it is not running (the window shows a spinner on the app meanwhile)."""
+    # 별도 프로그램(delay-android-app)으로 실행하고 끝날 때까지(최대 200초) 기다려요. 창은 그동안 멈추지 않아요.
     rc, _ = sh([androidctl.CLI, "launch", pkg], 200)
     return {"ok": rc == 0}
 
@@ -110,6 +113,7 @@ workspace.windowAdded.connect(fit);
 """
 
 
+# Wayland에서는 창이 자기 자리를 못 정해요. 그래서 KWin에 작은 스크립트를 넣어 오버레이를 전체 화면·항상 위로 둬요.
 def overlay_setup():
     """Load a tiny KWin script that keeps the game-controls overlay full screen, above and out of the task list."""
     import re as _re

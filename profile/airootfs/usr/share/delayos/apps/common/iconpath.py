@@ -1,3 +1,5 @@
+# 하는 일: 아이콘 이름을 실제 파일 경로로 바꿔 주는 코드예요. Qt 없이 파이썬만 써서 다른 스레드에서도 안전해요.
+# 부르는 곳: common/delayapp.py의 icon_resolver, syskit/syskit.py.
 """Thread-safe icon-theme lookup (pure Python): name -> file path. Used by delayapp.icon_resolver (QML iconResolver)."""
 import functools
 import os
@@ -56,6 +58,7 @@ def _chain():
     return out
 
 
+# 주의(성능): 이걸 바꾸면 느려져요 — os.walk 대신 scandir로 직접 돌아요. os.walk는 첫 찾기에 0.6~0.8초가 걸렸어요.
 def _icon_dirs(root, out):
     """Append every directory under `root` that holds icons, in os.walk order (top-down, no symlinked
     directories), where "holds icons" means an icon among its first 50 files.
@@ -105,6 +108,7 @@ def _theme_dirs(theme):
     return dirs
 
 
+# 주의(성능): 이걸 바꾸면 느려져요 — 찾은 것과 못 찾은 것을 기억해 둬요. 없으면 아이콘마다 폴더를 다시 뒤져요.
 _HIT = {}                   # name -> path (dict get/set are atomic: safe from the image threads)
 _MISS = {}                  # name -> time of the last miss: an app installed later is found again (30 s)
 _DIRS = [time.monotonic()]  # when the theme folder lists were last read

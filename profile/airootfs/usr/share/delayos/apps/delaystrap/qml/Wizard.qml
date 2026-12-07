@@ -1,3 +1,5 @@
+// 하는 일: 처음 실행할 때 보이는 설정 마법사예요(시작 → 바로 가기 → 설정 → 모드 → 외관 → 관리자 → 완료).
+// 부르는 곳: main.qml 의 Loader 가 ui.json 의 setupDone 이 false 일 때 불러와요(설정 › 처음 설정 다시 하기도 여기로).
 import QtQuick
 import QtQuick.Layouts
 import DelayUI
@@ -21,9 +23,11 @@ Item {
     Loader {
         id: stepL
         anchors { left: parent.left; right: parent.right; top: parent.top; bottom: bar.top }
+        // 주의(성능): 이걸 바꾸면 느려져요 — 지금 단계의 페이지 하나만 만들어요(지나간 단계는 없애요)
         active: wz.step > 0 && wz.step < wz.last
         source: active ? wz.steps[wz.step] : ""
     }
+    // 주의(성능): 이걸 바꾸면 느려져요 — 투명도만 바꿔요. 크기까지 바꾸면 누른 뒤 첫 프레임이 1.5~2 ms 늦어요(측정함)
     // 다음 / 뒤로: the next step is complete in the first frame and fades up from 35 % (opacity only: growing it
     // from 98.5 % made the first frame of the click 1.5-2 ms slower with the CPU scene graph, measured)
     SAppear { id: stepIn; targets: [endL, stepL]; duration: Theme.pageMs }

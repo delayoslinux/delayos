@@ -1,3 +1,5 @@
+// 하는 일: 홈 화면 맨 위의 큰 배너예요 (떠 있는 아이콘 타일과 소개 글). 움직이지 않아요.
+// 부르는 곳: store/qml/main.qml (homePage)
 import QtQuick
 import DelayUI
 import DelaySys

@@ -1,3 +1,5 @@
+// 하는 일: 뉴스 페이지예요 — DelayOS 에 함께 들어 있는 소식(news.json)을 보여 줘요. 인터넷은 쓰지 않아요.
+// 부르는 곳: main.qml 의 페이지 Loader(files.news). 내용은 dsback.news 가 읽어 줘요.
 import QtQuick
 import QtQuick.Layouts
 import DelayUI

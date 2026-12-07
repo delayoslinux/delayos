@@ -1,3 +1,5 @@
+// 하는 일: 프로세스 페이지예요. 위쪽 단추들(새 작업 실행, 작업 끝내기, 효율성 모드, 보기)과 앱별로 묶은 프로세스 표.
+// 부르는 곳: taskmanager/qml/Main.qml (Component procPage → pageLoader).
 import QtQuick
 import DelayUI
 
@@ -53,6 +55,7 @@ Item {
         onContextMenu: (key, x, y) => page.popup(ctxL).popup()
     }
 
+    // 주의(성능): 이걸 바꾸면 느려져요 — 메뉴 둘과 대화 상자는 처음 열 때 만들어요(Loader). 바로 만들면 이 페이지에 올 때마다 그만큼 더 걸려요
     // the two menus and the dialog are built when first opened, not with every visit of the page
     function popup(loader) { loader.active = true; return loader.item }
     Loader { id: ctxL; active: false; sourceComponent: TMenu {

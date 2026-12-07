@@ -1,3 +1,5 @@
+// 하는 일: 파일을 끌어다 놓을 수 있는 자리 하나예요 (폴더 타일, 사이드바 항목, 탭, 주소 줄 조각, 열린 폴더).
+// 부르는 곳: files/qml/Main.qml, FolderView.qml, Sidebar.qml. 실제 판단(이동/복사)은 ctl 로 받은 창(Main.qml)이 해요.
 import QtQuick
 import DelayUI
 
@@ -16,6 +18,7 @@ DropArea {
     signal sprung()
 
     keys: ["text/uri-list"]
+    // 받을지 말지는 창(ctl.dragEnter)이 정해요. 못 받는 자리면 accepted 를 꺼서 아래에 깔린 다른 놓기 영역이 받게 해요
     onEntered: (d) => {
         hot = !!ctl && ctl.dragEnter(d, target, da)
         if (!hot) d.accepted = false

@@ -1,3 +1,6 @@
+# 하는 일: Mac 앱 파일(.dmg/.pkg/.app)을 실행하지 않고 안만 읽어서 어떤 앱인지 알아내고, 여기서 쓸 방법을 골라요.
+# 부르는 곳: macapps/qml/main.qml 과 store/qml/MacPage.qml 이 sys.call("macback.함수이름")으로,
+#   /usr/bin/delay-macapps --json 이 macback.analyze()로 불러요.
 """Mac 앱 열기: what to do with a .dmg / .pkg / .app / Mach-O file on DelayOS (docs/ko/mac-apps.md).
 
 macOS GUI apps do not run on Linux, and DelayOS does not ship or automate a macOS virtual machine
@@ -94,6 +97,7 @@ def find_entry(bundle_ids=(), names=()):
 
 
 # ---- installed state / Store index ---------------------------------------------------------
+# 어려운 부분: 스토어의 storeback 모듈을 빌려 써요. 필요할 때 처음 한 번만 불러와요 (경로를 먼저 더해요).
 def _storeback():
     d = "/usr/share/delayos/apps/store"
     if d not in sys.path:
@@ -109,6 +113,7 @@ def _installed():
         return {"flatpak": set(), "repo": set()}
 
 
+# 스토어 앱 목록에서 이름·아이콘을 찾아요. build 가 꺼져 있으면 저장된 목록이 있을 때만 봐요 (새로 만들면 오래 걸려요).
 def _index_app(pkg, build=False):
     """Store index entry (name, icon, summary) for a Flatpak id / package; only from the cache unless build."""
     try:
@@ -139,6 +144,7 @@ def _cand(c, inst, build=False, default=""):
 _repo_names = None
 
 
+# pacman -Slq (저장소에 있는 패키지 이름 전부)는 한 번만 실행하고, 결과를 _repo_names 에 기억해 둬요.
 def _offerable(c):
     """A repository package that is neither installed nor in a configured repository cannot be installed:
     google-chrome comes with the install medium only, so after its removal only the Flathub Chrome is offered."""

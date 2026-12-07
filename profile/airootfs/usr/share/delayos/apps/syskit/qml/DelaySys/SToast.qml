@@ -1,3 +1,5 @@
+// 하는 일: 잠깐 떴다 사라지는 알림 글이에요.
+// 부르는 곳: android, delaystrap, drivers, macapps, settings, store의 QML.
 import QtQuick
 import DelayUI
 

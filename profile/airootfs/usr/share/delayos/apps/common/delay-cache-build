@@ -1,4 +1,6 @@
 #!/bin/sh
+# 하는 일: 파이썬(.pyc)과 QML(.qmlc) 캐시를 미리 만들어 소스 옆에 두는 스크립트예요. root로 실행돼요.
+# 부르는 곳: pacman 훅 70-delay-pycache.hook, ISO를 만들 때 build.sh.
 # Rebuilds what DelayOS keeps precompiled next to its sources. Run as root by the pacman hook
 # 70-delay-pycache.hook (after Python, Qt or the DelayOS apps and shell were installed or updated) and once
 # when the image is built:   /bin/sh /usr/share/delayos/apps/common/delay-cache-build
@@ -11,6 +13,7 @@
 #    (measured). The files have to be made here, on the installed system, by the installed Qt; a file that
 #    does not match its source or the Qt version any more is ignored by Qt (checked), never run.
 PATH=/usr/bin:/bin
+# 주의(성능): 이걸 바꾸면 느려져요 — 이 캐시가 없으면 앱 첫 실행이 40~65ms 늦어져요.
 python3 -m compileall -q --invalidation-mode checked-hash /usr/share/delayos >/dev/null 2>&1
 
 set -- /usr/share/delayos/apps /usr/lib/qt6/qml/DelayUI /usr/lib/qt6/qml/DelayShell /usr/lib/qt6/qml/org/delayos \

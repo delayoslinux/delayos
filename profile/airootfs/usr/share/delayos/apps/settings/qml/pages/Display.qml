@@ -1,3 +1,5 @@
+// 하는 일: 설정 › 시스템 › 디스플레이 페이지예요. 밝기, 야간 모드, 배율, 해상도, 주사율, HDR을 바꿔요.
+// 부르는 곳: settings/qml/main.qml이 registry.js의 display 항목(file: "Display")을 보고 불러와요.
 import QtQuick
 import QtQuick.Layouts
 import DelayUI
@@ -9,6 +11,7 @@ SPage {
     id: pg
     // brightness while dragging: one backend write at a time, the newest value next (single writer; the slider
     // itself already sends at most one value per 30 ms)
+    // 주의(성능): 이걸 바꾸면 느려져요 — 밝기는 한 번에 하나만 보내고 마지막 값만 기억해요. 다 보내면 호출이 쌓여요.
     property bool brightBusy: false
     property var brightNext: null
     function setBright(v) {
@@ -46,6 +49,7 @@ SPage {
     // A change goes through kscreen-doctor; afterwards the outputs are read again and the list shows what the
     // output really has (sync() drops the pick). When the change failed, the list used to keep the failed
     // pick (its currentIndex had not changed, so nothing told it); now it goes back, with a toast.
+    // 바꾼 뒤에는 화면 정보를 다시 읽어서 목록을 실제 값에 맞춰요. 실패했으면 고른 값이 원래대로 돌아가요.
     function apply(dd, fn, args, failText) {
         win.call(fn, args, function(r) {
             pg.loadOutputs(function() {
@@ -85,6 +89,7 @@ SPage {
             win.call("sb.display.revert_mode", [pg.keepOut, k.old], function() { pg.loadOutputs(function() { modeDd.sync(); rateDd.sync() }) })
         })
     }
+    // 해상도를 바꾼 뒤 15초를 세는 타이머예요. '유지할까요?' 창이 떠 있을 때만 돌고, 답이 없으면 되돌려요.
     Timer {
         id: keepTimer; interval: 1000; repeat: true
         onTriggered: {

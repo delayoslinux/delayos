@@ -1,3 +1,5 @@
+// 하는 일: 단위 변환 화면이에요.
+// 부르는 곳: calc/qml/Main.qml.
 import QtQuick
 import DelayUI
 import "engine.js" as E

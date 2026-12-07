@@ -1,3 +1,5 @@
+// 하는 일: 'Android 앱' 창. Android 설정, F-Droid·.apk 설치, 설치된 앱 목록과 실행/제거를 보여 줘요.
+// 부르는 곳: /usr/bin/delay-android-apps 가 syskit.run_app 으로 이 파일을 열어요.
 import QtQuick
 import QtQuick.Window
 import QtQuick.Layouts
@@ -33,6 +35,7 @@ Window {
                 win.loading = false
                 if (!Array.isArray(a)) return
                 win.appsIn = win.apps.length === 0      // the first list rises in; a reload (same apps, built again) does not move
+                // 주의(성능): 이걸 바꾸면 느려져요 — 같은 목록을 다시 넣으면 타일(아이콘·메뉴)을 전부 새로 만들어요
                 // after every launch / stop / keep-running switch: an unchanged list keeps its tiles (a new
                 // array destroyed and built every tile with its icon and menu again)
                 if (JSON.stringify(a) !== JSON.stringify(win.apps))
@@ -53,6 +56,7 @@ Window {
         target: sys
         function onProcLine(id, l) {
             if (!win.ours(id)) return
+            // '@@ 퍼센트 글자' 줄은 delay-android-app이 보내는 진행 상황이에요. 그 밖의 줄은 waydroid·pacman이 찍는 글자예요.
             var a = l.match(/^@@ (\d+) (.*)$/)                 // delay-android-app: "@@ percent text"
             if (a) { win.frac = Math.min(1, parseInt(a[1]) / 100); win.line = a[2]; return }
             win.line = l
@@ -201,6 +205,7 @@ Window {
                         SAppIcon { anchors.horizontalCenter: parent.horizontalCenter; y: 16; size: 48; source: modelData.icon; fallback: "android" }
                         SText { anchors.horizontalCenter: parent.horizontalCenter; y: 74; width: parent.width - 16; horizontalAlignment: Text.AlignHCenter; text: modelData.name; font.pixelSize: 12 }
                         SText { visible: modelData.layout; anchors.horizontalCenter: parent.horizontalCenter; y: 92; text: qsTr("게임 컨트롤"); color: Theme.accent; font.pixelSize: 10 }
+                        // 주의(성능): 이걸 바꾸면 느려져요 — 스피너를 타일마다 미리 만들면 앱 수만큼 쓸데없이 만들어져요
                         Loader { active: win.launching === modelData.pkg; visible: active; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 8
                                  sourceComponent: SSpinner { size: 14 } }      // built only while this app starts
                         MouseArea {

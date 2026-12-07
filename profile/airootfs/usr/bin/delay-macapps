@@ -1,4 +1,6 @@
 #!/usr/bin/python3 -IS
+# 하는 일: Mac용 파일(.dmg, .pkg, .app 등)을 열면 어떤 앱인지 알려 주고 Linux/Windows/웹 버전을 권하는 창을 켜요.
+# 부르는 곳: 파일 열기(org.delayos.MacApps.desktop, %f), delay-winengine(--mac), delay-open.
 # Mac 앱 (org.delayos.MacApps): delay-macapps FILE.dmg | FILE.pkg | DIR.app | FILE.zip | mach-o-binary
 # Tells which Mac app the file is and offers the Linux version, a Windows version, a web version or
 # (command-line programs only) Darling. It never runs macOS code itself. Without a file: the Store page "Mac 앱".
@@ -24,6 +26,7 @@ if "--json" in args:
     print(json.dumps(macback.analyze(path), ensure_ascii=False, indent=1))
     sys.exit(0)
 sys.path.append("/usr/share/delayos/apps/common")
+# 주의(성능): 이걸 바꾸면 느려져요 — prefork를 PySide6(syskit)보다 먼저 불러야 포크 시작이 빨라요.
 # the pre-started interpreter (apps/common/prefork.py) forks and runs this script with PySide6 already loaded
 import prefork
 if prefork.handoff("/usr/bin/delay-macapps"):

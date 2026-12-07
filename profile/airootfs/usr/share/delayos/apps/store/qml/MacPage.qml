@@ -1,3 +1,5 @@
+// 하는 일: 스토어 "Mac 앱" 화면이에요. Mac에서 쓰던 앱의 Linux 버전이나 대신 쓸 앱을 찾아 줘요.
+// 부르는 곳: store/qml/main.qml (macPage)
 import QtQuick
 import QtCore
 import QtQuick.Dialogs
@@ -109,6 +111,7 @@ Flickable {
         // Every row is built once; the filter only hides rows (a hidden row takes no room in the Column).
         // It used to hand each category a new filtered list per key, which built all its rows again.
         // (in one Column with the page's spacing, so the table fades up as one when it arrives)
+        // 주의(성능): 이걸 바꾸면 느려져요 — 줄은 한 번만 만들고, 찾기는 줄을 숨기기만 해요 (다시 만들지 않아요)
         Column {
           id: macList
           width: col.width; spacing: 12
@@ -149,6 +152,7 @@ Flickable {
                             SButton { anchors.fill: parent; radius: Theme.rSm; visible: !row.p && row.a.verdict === "web"; icon: "g:web"; text: qsTr("웹 버전 열기"); onClicked: sys.openUrl(row.a.web) }
                         }
                         // details: note, further candidates, Windows / web links (built when the row is opened)
+                        // 주의(성능): 이걸 바꾸면 느려져요 — 자세한 내용은 줄을 펼칠 때만 만들어요 (줄이 160개쯤 있어요)
                         Loader {
                             id: extra
                             active: row.expanded

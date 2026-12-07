@@ -1,3 +1,5 @@
+# 하는 일: Android(Waydroid)를 필요할 때만 켜고, 앱 실행·설치·제거를 하고, 마지막 창이 닫히면 꺼요.
+# 부르는 곳: /usr/bin/delay-android-app (androidctl.main), 그리고 같은 폴더의 androidback.py가 import해요.
 """On-demand Android (Waydroid) for DelayOS: nothing runs until an Android app is opened.
 
 Used by /usr/bin/delay-android-app (desktop entries, .apk double-click, F-Droid) and by androidback.py (the
@@ -146,6 +148,7 @@ def _is_session(pid):
     return len(a) > 3 and a[1].endswith(b"waydroid") and a[2:4] == [b"session", b"start"]
 
 
+# 주의(성능): 이걸 바꾸면 느려져요 — 이 표시 파일이 없으면 앱을 열 때마다 1초쯤 걸리는 'waydroid prop get'을 다시 해요
 # "Android of this session is booted and has the DelayOS properties": the session's pid, written by ensure_up.
 # A launch while Android runs then skips the boot and property checks (each one a `waydroid prop get`, a Python
 # program of about a second) and the fixed 2 s wait: the app starts at once.
@@ -236,6 +239,7 @@ def start_session(timeout=170):
         finally:
             log.close()
     end = time.time() + timeout
+    # 주의(성능): 이걸 바꾸면 느려져요 — 로그 파일을 보는 대신 Android에 직접 물으면 한 번에 1초쯤 걸려요
     ask = time.time() + (5 if mark is not None else 0)     # the slow question: only as a fallback
     while time.time() < end:
         # The session we started has ended already (the container did not come up, /var or the home folder is
@@ -331,6 +335,7 @@ def supervise():
         if job is None:
             gone = None
             continue
+        # 주의(성능): 이걸 바꾸면 느려져요 — 2초마다 /proc 전체를 훑지 않고 파일 하나만 읽어요
         # every 2 s: the session's pid is checked (one file); the walk through /proc only when it has changed
         if not (spid and _is_session(spid)):
             spid = session_pid()
@@ -376,6 +381,7 @@ def supervise():
             break
         job.close()
     print(time.strftime("%H:%M:%S"), "leaving the loop, stop:", stop, flush=True)
+    # 작업 잠금을 쥔 채로 꺼요: 끄는 도중에 온 실행 요청은 기다렸다가 Android를 다시 켜요.
     if stop:
         # Still holding the job lock: a launch, install or removal that comes now waits for the stop and then
         # brings Android up again, instead of starting its app in the session that is being taken down (the
@@ -658,6 +664,7 @@ def full_ui():
 
 # ---- F-Droid -----------------------------------------------------------------------------------------------
 def _download(url, dest, label, lo=5, hi=55):
+    # 주의(성능): 이걸 바꾸면 느려져요 — 파일 맨 위에서 import하면 앱을 열 때마다 안 쓰는 네트워크 모듈까지 불러와요
     import urllib.request       # (only F-Droid downloads: every app launch runs this module, it does not need ssl / http)
     os.makedirs(os.path.dirname(dest), exist_ok=True)
     req = urllib.request.Request(url, headers={"User-Agent": "DelayOS"})

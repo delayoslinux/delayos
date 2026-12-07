@@ -1,3 +1,5 @@
+# 하는 일: 표준 시간대, 자동 시간 맞춤, 표시 언어, 자판 배열을 읽고 바꿔요.
+# 부르는 곳: settings/qml/pages/Time.qml이 win.call("sb.timelang.…")로 불러요.
 """Time & language: timedatectl (system), delay-setlang through delay-sys-helper set-lang (language), kxkbrc (session)."""
 import datetime
 import os
@@ -50,6 +52,7 @@ def state():
     lang = _norm(_sys_lang() or fmt)          # the display language: the one delay-setlang set up
     layouts = kread("kxkbrc", "Layout", "LayoutList", "us")
     tz = d.get("Timezone", "UTC")
+    # 시간대를 바꾼 직후에도 새 시간대의 시각이 보이도록, 시간대를 직접 넘겨서 지금 시각을 만들어요.
     # the time in the system's zone as timedatectl reports it now: this process read its zone once at start
     # (Python caches it), so after a change of 표준 시간대 the clock card stayed in the old zone until restart
     try:

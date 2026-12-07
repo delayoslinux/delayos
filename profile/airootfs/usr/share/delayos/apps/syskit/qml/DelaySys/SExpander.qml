@@ -1,3 +1,5 @@
+// 하는 일: 누르면 아래로 펼쳐지는 접이식 줄이에요.
+// 부르는 곳: delaystrap과 store의 QML. 설정 페이지는 settings/qml/controls/의 같은 이름 파일을 대신 써요.
 import QtQuick
 import QtQuick.Layouts
 import DelayUI

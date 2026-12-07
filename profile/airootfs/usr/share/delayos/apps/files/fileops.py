@@ -1,3 +1,5 @@
+# 하는 일: 파일 탐색기의 파일 작업 모음이에요. 겹치지 않는 이름 짓기, 휴지통 넣기·되돌리기·비우기, 영구 삭제, ZIP 압축·풀기, 폴더 크기 세기.
+# 부르는 곳: files/main.py (lazy("fileops") 로 처음 쓸 때 불러요) 와 files/transfer.py (import fileops).
 """File operations for 파일 탐색기: unique names / trash (freedesktop Trash spec) / restore / delete / zip / extract."""
 import datetime
 import os
@@ -55,6 +57,7 @@ def trash(path):
         base, ext = os.path.splitext(name)
         tname = "%s.%d%s" % (base, n, ext)
         n += 1
+    # 순서가 중요해요: 정보 파일(.trashinfo)을 먼저 쓰고 그다음 파일을 옮겨요. 옮기기가 실패하면 정보 파일을 다시 지워요
     info = os.path.join(TRASH_INFO, tname + ".trashinfo")
     with open(info, "w", encoding="utf-8") as f:
         f.write("[Trash Info]\nPath=%s\nDeletionDate=%s\n" % (
@@ -202,6 +205,7 @@ def extract_here(path):
                 target = os.path.join(dstdir, unique_name(dstdir, base))
                 os.makedirs(target)
             for m in z.infolist():
+                # 안전장치: 압축 파일 안의 ".." 나 절대 경로는 건너뛰어요 (고른 폴더 밖에 풀리지 않게)
                 fn = os.path.normpath(m.filename)
                 if fn.startswith("..") or os.path.isabs(fn):
                     continue
@@ -211,6 +215,7 @@ def extract_here(path):
     return dstdir
 
 
+# 주의(성능): 이걸 바꾸면 느려져요 — 파일 20만 개에서 세기를 멈춰요. 한도를 없애면 아주 큰 폴더의 속성 창이 끝없이 계산해요
 def dir_size(path, limit=200000):
     total, n = 0, 0
     for dp, dns, fns in os.walk(path):

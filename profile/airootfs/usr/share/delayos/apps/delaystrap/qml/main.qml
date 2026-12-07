@@ -1,3 +1,5 @@
+// 하는 일: 로블록스 런처(DelayStrap) 창의 뼈대예요 — 왼쪽 메뉴, 위쪽 검색, 페이지 갈아 끼우기, Sober 설치·업데이트 진행.
+// 부르는 곳: /usr/bin/delay-strap 이 syskit.run_app 으로 열어요(창이 이미 떠 있으면 인자만 넘겨받아요).
 import QtQuick
 import QtQuick.Window
 import QtQuick.Layouts
@@ -124,6 +126,7 @@ Window {
     // ---- optional background (every effect off by default; nothing is built while all are off) ----
     Loader {
         anchors.fill: parent
+        // 주의(성능): 이걸 바꾸면 느려져요 — 효과가 모두 꺼져 있으면 Backdrop.qml 을 아예 만들지 않아요
         active: !app.lowEnd && (app.ui.snow || app.ui.glow || (app.ui.bg !== "" && (app.ui.bgEverywhere || app.wizard || app.page === "home")))
         source: "Backdrop.qml"
     }
@@ -143,6 +146,7 @@ Window {
                                     manager: "ManagerPage.qml", sober: "SoberPage.qml", shortcuts: "ShortcutsPage.qml",
                                     news: "NewsPage.qml", about: "AboutPage.qml" })
     // search index: words -> page (static, so typing costs a filter over ~60 short strings)
+    // 주의(성능): 이걸 바꾸면 느려져요 — 검색 목록은 미리 적어 둔 고정 목록이라 글자마다 짧은 글 몇십 개만 훑어요
     readonly property var index: [
         [qsTr("플레이 실행 게임 시작 Sober 상태"), "home"], [qsTr("Discord 디스코드 상태 표시 참가"), "integr"], [qsTr("서버 위치"), "integr"],
         [qsTr("사용자 정의 연동 프로그램 함께 실행"), "integr"], [qsTr("수직 동기화 vsync 지연"), "deploy"], [qsTr("gamescope 전체 화면"), "deploy"],
@@ -242,6 +246,7 @@ Window {
                     // the first page is built right after the first frame (sidebar and top bar show at once);
                     // later page switches are synchronous, so there is never an empty frame between two pages
                     anchors { left: parent.left; right: parent.right; top: top.bottom; bottom: parent.bottom }
+                    // 주의(성능): 이걸 바꾸면 느려져요 — 지금 보는 페이지 하나만 만들어요. 첫 페이지만 비동기라 창이 먼저 떠요
                     asynchronous: true
                     source: app.files[app.page]
                     // a page switch: the new page is complete in the first frame and fades up from 35 % (Theme.pageMs;
@@ -251,6 +256,7 @@ Window {
                 },
                 // search results: built only while typing
                 Loader {
+                    // 주의(성능): 이걸 바꾸면 느려져요 — 검색 결과 상자는 글자를 치는 동안에만 만들어요
                     active: app.query.length > 0
                     x: search.mapToItem(parent, 0, 0).x; y: top.y + top.height + 4; z: 50
                     sourceComponent: resultsBox

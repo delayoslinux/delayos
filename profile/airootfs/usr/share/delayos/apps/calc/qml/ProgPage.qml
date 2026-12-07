@@ -1,3 +1,5 @@
+// 하는 일: 프로그래머용 계산기 화면이에요. 16/10/8/2진수와 비트 연산을 다뤄요.
+// 부르는 곳: calc/qml/Main.qml.
 import QtQuick
 import DelayUI
 
@@ -22,6 +24,7 @@ Item {
     function bad(r) { return r === "" || r.charAt(0) === "E" }
     property var memory: []
     property var history: null
+    // 주의(성능): 이걸 바꾸면 느려져요 — 아래 두 줄은 키를 누를 때마다 파이썬을 불러요. 더 얹으면 입력이 늦어져요.
     readonly property string dec: backend.progParse(entry, base, bits)
     readonly property var views: backend.progFormat(dec, bits)
 

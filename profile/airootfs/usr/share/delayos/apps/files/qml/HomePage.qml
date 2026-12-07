@@ -1,3 +1,5 @@
+// 하는 일: 파일 탐색기의 홈 화면이에요. 인사말과 날짜, 빠른 액세스 카드 7개, 최근 항목, 드라이브 카드를 보여 줘요.
+// 부르는 곳: files/qml/Main.qml 의 Loader homeLoader (홈에 있을 때만 만들어요).
 import QtQuick
 import QtQuick.Shapes
 import QtQuick.Templates as T
@@ -14,6 +16,7 @@ Flickable {
     boundsBehavior: Flickable.StopAtBounds
     T.ScrollBar.vertical: TScrollBar {}
 
+    // 아래 세 값은 화면을 만들 때 한 번만 읽어요. 그 뒤로는 새로 고침 단추가 refresh() 를 불러야 다시 읽어요
     property var greet: backend.greeting()
     property var recent: backend.recent()
     property var drv: backend.drive()

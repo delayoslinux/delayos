@@ -1,3 +1,5 @@
+// 하는 일: 설정 › Bluetooth 및 장치 › 마우스 및 터치패드 페이지예요. 포인터 속도, 스크롤, 탭 클릭을 바꿔요.
+// 부르는 곳: settings/qml/main.qml이 registry.js의 mouse 항목(file: "Mouse")을 보고 불러와요.
 import QtQuick
 import QtQuick.Layouts
 import DelayUI
@@ -14,6 +16,7 @@ SPage {
     function refresh() { load() }
 
     // accel -1..1 <-> slider 0..1 ; scrollFactor 0.2..3 <-> 0..1
+    // KWin이 쓰는 값(가속 -1~1, 스크롤 0.2~3)과 슬라이더 값(0~1)을 서로 바꾸는 계산이에요.
     function a2s(a) { return (a + 1) / 2 }
     function s2a(s) { return s * 2 - 1 }
     function f2s(f) { return Math.max(0, Math.min(1, (f - 0.2) / 2.8)) }

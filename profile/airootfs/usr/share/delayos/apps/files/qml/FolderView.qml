@@ -1,3 +1,5 @@
+// 하는 일: 폴더 안의 파일을 아이콘(격자)이나 목록으로 보여 줘요. 클릭·끌어서 선택, 끌어다 놓기, 이름 바꾸기 칸, 키보드 이동이 여기 있어요.
+// 부르는 곳: files/qml/Main.qml (FolderView { id: view }).
 import QtQuick
 import QtQuick.Templates as T
 import DelayUI
@@ -38,6 +40,7 @@ FocusScope {
             if (backend.files.isSelected(index)) pendingToggle = index
             else backend.files.select(index, "toggle")
         } else if (!backend.files.isSelected(index)) backend.files.select(index, "single")
+        // suppress: 우리가 currentIndex 를 직접 바꾸는 동안, onCurrentIndexChanged 가 선택을 또 바꾸지 않게 막아요
         suppress = true
         view.currentIndex = index
         suppress = false
@@ -92,6 +95,7 @@ FocusScope {
         dragProxy.Drag.mimeData = { "text/uri-list": backend.beginDrag(paths), "text/plain": paths.join("\n") }
         dragBadge.path = it.path; dragBadge.icon = it.icon; dragBadge.isDir = it.isDir; dragBadge.isImage = it.isImage
         dragBadge.count = paths.length
+        // 순서가 중요해요: 끌기 그림(dragBadge)을 먼저 찍고, 그림이 준비된 다음 박자(callLater)에 끌기를 시작해요
         const go = (url) => {
             dragProxy.Drag.imageSource = url
             Qt.callLater(() => { if (fv.dragging) dragProxy.Drag.active = true })
@@ -153,6 +157,7 @@ FocusScope {
             let c0 = Math.floor((x0 - tileW) / cellW) + 1, c1 = Math.ceil(x1 / cellW) - 1
             const r0 = Math.floor((y0 - top - tileH) / cellH) + 1, r1 = Math.ceil((y1 - top) / cellH) - 1
             if (cols === 1) { c0 = 0; c1 = 0 }
+            // 주의(성능): 이걸 바꾸면 느려져요 — 고른 칸 범위가 그대로면 파이썬(bandSelect)을 부르지 않아요. 마우스 움직임마다 부르면 끌기가 끊겨요
             const key = r0 + "," + r1 + "," + c0 + "," + c1
             if (key === lastKey) return
             lastKey = key
@@ -197,6 +202,7 @@ FocusScope {
         anchors.fill: parent
         anchors.leftMargin: 14
         anchors.topMargin: 10
+        // 주의(성능): 이걸 바꾸면 느려져요 — 지금 보이는 보기(격자/목록)에만 모델을 줘요. 둘 다 주면 타일을 두 벌 만들어요
         model: fv.mode === "grid" ? backend.files : null
         cellWidth: 104
         cellHeight: 104
@@ -205,6 +211,7 @@ FocusScope {
         boundsBehavior: Flickable.StopAtBounds
         keyNavigationEnabled: true
         currentIndex: -1
+        // 주의(성능): 이걸 바꾸면 느려져요 — reuseItems 는 화면 밖으로 나간 타일을 다시 써요. 끄면 스크롤할 때마다 타일을 새로 만들어요
         cacheBuffer: 312
         reuseItems: true
         pixelAligned: true
@@ -474,6 +481,7 @@ FocusScope {
         if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && fv.renaming === "") {
             const i = backend.files.firstSelected(); if (i >= 0) fv.activated(i); e.accepted = true
         } else if (keyMods.shift && (e.key === Qt.Key_Left || e.key === Qt.Key_Right || e.key === Qt.Key_Up || e.key === Qt.Key_Down)) {
+            // callLater: 보기가 currentIndex 를 먼저 옮긴 다음에 범위 선택을 해야 해서 한 박자 늦춰요
             Qt.callLater(() => { if (fv.view.currentIndex >= 0) backend.files.select(fv.view.currentIndex, "range") })
         } else if (fv.renaming === "" && !(e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
                    && (e.key === Qt.Key_Home || e.key === Qt.Key_End || e.key === Qt.Key_PageUp || e.key === Qt.Key_PageDown)) {

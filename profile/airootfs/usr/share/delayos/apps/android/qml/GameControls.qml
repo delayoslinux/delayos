@@ -1,3 +1,5 @@
+// 하는 일: 게임 위에 키 배치(칩)를 보여 주는 투명한 전체 화면 창. 편집 모드에서 버튼을 놓고 키를 정해요.
+// 부르는 곳: /usr/bin/delay-gamecontrols (Win+G·F12는 delay-game-key를 거쳐, Win+Shift+G와 설정 > 키 매핑의 '편집'은 바로).
 import QtQuick
 import QtQuick.Window
 import DelayUI
@@ -12,6 +14,7 @@ Window {
     width: Screen.width; height: Screen.height
     color: "transparent"
     title: "delay-gamecontrols"
+    // 편집 중이 아닐 때는 클릭과 키가 이 창을 그대로 지나 게임으로 가요(입력을 받지 않는 창).
     flags: Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool | (editing ? 0 : (Qt.WindowTransparentForInput | Qt.WindowDoesNotAcceptFocus))
 
     property string pkg: "com.dts.freefiremax"
@@ -31,6 +34,7 @@ Window {
         var edit = a.indexOf("--edit") >= 0
         var p = a.filter(function(s) { return s.indexOf("-") !== 0 })
         if (p.length) pkg = p[0]
+        // 이미 켜져 있는데 --toggle이 또 오면 끄라는 뜻이에요(두 번째 실행은 인자만 이 창에 넘기고 끝나요).
         if (!edit && a.indexOf("--toggle") >= 0 && ov.started) { Qt.quit(); return }
         if (edit) { backup = JSON.parse(JSON.stringify(layout)); editing = true; ov.requestActivate() }
         ov.started = true
@@ -56,6 +60,7 @@ Window {
         var c = { type: tool, x: nx, y: ny, key: "" }
         if (tool === "joystick") { c.r = 0.125; c.keys = ["W", "A", "S", "D"] }
         if (tool === "aim") { c.r = 0.225; c.key = "Mouse" }
+        // 배치를 통째로 복사해서 다시 넣어야 화면이 바뀐 걸 알아요(안의 값만 고치면 다시 그려지지 않아요).
         var l = JSON.parse(JSON.stringify(layout)); l.controls.push(c); layout = l
         if (tool === "tap" || tool === "repeat" || tool === "swipe") pending = l.controls.length - 1
     }

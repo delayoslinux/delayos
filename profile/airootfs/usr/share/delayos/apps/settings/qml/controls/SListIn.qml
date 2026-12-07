@@ -1,3 +1,5 @@
+// 하는 일: 나중에 도착한 목록의 줄(장치, 네트워크 등)이 한꺼번에 툭 나타나지 않고 차례로 부드럽게 올라오게 해요.
+// 부르는 곳: 설정 페이지 AppSupport, Bluetooth, Display, Installed, KeyMapping, Network, Recovery, Startup, Storage, Time, Update.
 import QtQuick
 import DelayUI
 
@@ -19,6 +21,7 @@ QtObject {
     property real rise: 6
     property int _settled: 0             // rows after the last change, once the Repeater has finished it
     property bool _queued: false
+    // 목록이 비어 있다가 채워질 때만 움직여요. _settled가 0이면 "비어 있었다"는 뜻이에요.
     function _settle() { s._queued = false; s._settled = s.repeater ? s.repeater.count : 0 }
     function _queue() { if (!s._queued) { s._queued = true; Qt.callLater(s._settle) } }
 

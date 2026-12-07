@@ -1,3 +1,5 @@
+// 하는 일: 오른쪽 "세부 정보" 창이에요 (Alt+P). 고른 항목의 미리보기, 이름, 종류, 크기, 날짜와 몇 가지 단추를 보여 줘요.
+// 부르는 곳: files/qml/Main.qml (DetailsPane { id: detailsPane }).
 import QtQuick
 import QtQuick.Templates as T
 import DelayUI
@@ -7,6 +9,7 @@ import DelayUI
 Rectangle {
     id: dp
     property string path: ""
+    // 주의(성능): 이걸 바꾸면 느려져요 — 창이 보일 때만 backend.info() 를 불러요. 바인딩으로 바꾸면 창이 숨어 있어도 고를 때마다 폴더·파일을 읽어요
     // Read only while the pane is shown. It was a binding (backend.info() at every selection change, with a
     // directory listing for a folder and a read of a text file, while the pane is hidden, its default), and
     // refresh() assigned to it, which removed the binding: after the first listing the pane stopped

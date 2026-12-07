@@ -1,3 +1,5 @@
+// 하는 일: 좌우로 끌어 값을 고르는 슬라이더예요.
+// 부르는 곳: delaystrap의 QML. 설정 페이지는 settings/qml/controls/의 같은 이름 파일을 대신 써요.
 import QtQuick
 import DelayUI
 
@@ -14,6 +16,7 @@ Item {
     implicitWidth: 150
     implicitHeight: 20
     opacity: enabled ? 1 : 0.45
+    // 끌어도 value에 직접 쓰지 않아요. 쓰면 페이지가 걸어 둔 바인딩이 끊겨요.
     // Moving the knob never writes `value` (that would end the page's binding to the real state): `shown`
     // is the knob's place while it is moved and until `value` follows; a value the page did not take
     // (write failed, "자동" pressed meanwhile) goes back by itself. A slider without a binding sets `value`

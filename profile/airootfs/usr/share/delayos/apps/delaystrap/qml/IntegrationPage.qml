@@ -1,3 +1,5 @@
+// 하는 일: 연동 기능 페이지예요 — Discord 표시, 서버 위치, Roblox 와 함께 켤 프로그램 목록.
+// 부르는 곳: main.qml 의 페이지 Loader(files.integr). dsback.set_key / integrations / set_integrations 를 써요.
 import QtQuick
 import QtQuick.Layouts
 import DelayUI

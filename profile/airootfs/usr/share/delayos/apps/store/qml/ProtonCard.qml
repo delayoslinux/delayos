@@ -1,3 +1,5 @@
+// 하는 일: Lite에서 Proton이 없을 때 나오는 "Proton 권장" 안내와 설치 버튼이에요.
+// 부르는 곳: store/qml/GamesPage.qml, AppPage.qml
 import QtQuick
 import QtQuick.Layouts
 import DelayUI

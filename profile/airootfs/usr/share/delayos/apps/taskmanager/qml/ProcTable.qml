@@ -1,3 +1,5 @@
+// 하는 일: 프로세스 표예요. 머리글(합계, 정렬), 줄, 묶음 펼치기, 사용량에 따라 진해지는 칸, 선택, 키보드 조작이 여기 있어요.
+// 부르는 곳: taskmanager/qml/ProcessesPage.qml 과 SimpleTablePage.qml (ProcTable { id: table }).
 import QtQuick
 import QtQuick.Templates as T
 import DelayUI
@@ -7,6 +9,7 @@ import DelayUI
 Item {
     id: tbl
     property var columns: []          // [{ title, role, w (0 = fill), align: "left"|"right", heat: role, sort: key }]; keep it constant
+    // 주의(성능): 이걸 바꾸면 느려져요 — columns 는 한 번 정하면 바꾸지 마세요. 1초마다 바뀌는 합계는 그래서 totals 에 따로 둬요
     // header totals by role, e.g. { cpu: "1.9%" }. Not part of `columns` on purpose: a new columns array
     // rebuilds every cell of every row (the per-row Repeater), and the totals change at every refresh.
     property var totals: ({})
@@ -83,6 +86,7 @@ Item {
         width: parent.width
         clip: true
         boundsBehavior: Flickable.StopAtBounds
+        // 주의(성능): 이걸 바꾸면 느려져요 — reuseItems 는 화면 밖으로 나간 줄을 다시 써요. 끄면 스크롤할 때마다 줄을 새로 만들어요
         reuseItems: true
         cacheBuffer: 96
         T.ScrollBar.vertical: TScrollBar {}
@@ -128,6 +132,7 @@ Item {
                 color: Theme.text1
             }
 
+            // 주의(성능): 이걸 바꾸면 느려져요 — 칸 일곱 개를 직접 적어 뒀어요. Repeater 로 바꾸면 줄마다 물건이 세 배로 늘어 스크롤·페이지 전환이 느려져요
             // Usage cells: a fixed row of cells (a table has eight columns at most), not a Repeater per row.
             // A Repeater brings a delegate model of its own for every row, and the name column used to be
             // built inside every cell and hidden in all but the first; a row is now a third of the objects,
@@ -228,6 +233,7 @@ Item {
             i = j
         }
     }
+    // 어려운 부분: 목록이 1초마다 바뀌어서 줄 번호(selIndex)는 믿을 수 없어요. 키를 누를 때마다 키 값(selectedKey)으로 줄을 다시 찾아요
     // selIndex is where the selected row was when it was picked. The list refreshes every second, and sorted
     // by CPU or memory the rows trade places: the highlight follows the key, but the remembered index then
     // pointed at another process (Enter opened that one's details, ← → folded another group, ↑ ↓ started

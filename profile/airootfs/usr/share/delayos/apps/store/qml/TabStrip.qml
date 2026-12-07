@@ -1,3 +1,5 @@
+// 하는 일: 알약 모양 고르기 버튼 줄이에요 (분류 고르기, 배포판 고르기).
+// 부르는 곳: store/qml/main.qml, GamesPage.qml, LinuxPage.qml
 import QtQuick
 import DelayUI
 import DelaySys

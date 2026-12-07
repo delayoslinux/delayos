@@ -1,7 +1,10 @@
 #!/usr/bin/python3 -IS
+# 하는 일: 작업 관리자를 켜는 시작 파일이에요. 이미 켜져 있으면 그 창을 앞으로 부르고, 아니면 prefork에 맡겨요.
+# 부르는 곳: 시작 메뉴의 작업 관리자(org.delayos.TaskManager.desktop). delay-launch와 prefork.py가 포크한 프로세스도 이 파일을 실행해요.
 # import (not runpy): main.py is then loaded from its precompiled __pycache__ instead of being compiled at every start
 import sys
 sys.path[:0] = ["/usr/share/delayos/apps/taskmanager", "/usr/share/delayos/apps/common"]
+# 주의(성능): 이걸 바꾸면 느려져요 — -IS 옵션과 "instance, prefork 먼저, site와 Qt는 나중" 순서가 시작 시간을 줄여요.
 # Already open: the arguments go to the running instance. Otherwise the pre-started interpreter (prefork.py)
 # forks and runs this script with PySide6 already loaded. Both leave before Qt is imported here.
 import instance

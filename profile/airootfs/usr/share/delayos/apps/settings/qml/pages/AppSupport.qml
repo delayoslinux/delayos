@@ -1,3 +1,5 @@
+// 하는 일: 설정 › 앱 호환성 페이지예요. Windows·Android·Mac·다른 Linux 앱 지원과 안티치트 상태를 보여 주고 설치해요.
+// 부르는 곳: settings/qml/main.qml이 registry.js의 appsupport 항목(file: "AppSupport")을 보고 불러와요.
 import QtQuick
 import QtQuick.Layouts
 import DelayUI
@@ -22,6 +24,7 @@ SPage {
     // Proton for games: proton-delayos (umu-launcher on a CPU without x86-64-v3), install medium first, then network
     function installProton() { job = "win"; jobLine = qsTr("설치를 준비하는 중…"); sys.spawn("as-win", ["pkexec", sys.helper(), "proton-install"]) }
     function refresh() { load() }
+    // sys.spawn으로 시작한 설치 작업의 진행 글과 끝났다는 신호를 받아요. 이름이 "as-"로 시작하는 작업만 이 페이지 거예요.
     Connections {
         target: sys
         function onProcLine(id, l) { if (id.indexOf("as-") === 0) pg.jobLine = l }
@@ -189,6 +192,7 @@ SPage {
         subtitle: qsTr("Linux 앱 지원은 Distrobox와 Podman으로 동작합니다") + (pg.st.linux.boxes.length ? " · " + pg.st.linux.boxes.join(", ") : "")
     }
 
+    // 파일 고르기 창은 '파일 찾아보기'를 처음 누를 때 만들어요(페이지를 열 때는 만들지 않아요).
     Loader {
         id: apkLoader; active: false
         sourceComponent: Component {

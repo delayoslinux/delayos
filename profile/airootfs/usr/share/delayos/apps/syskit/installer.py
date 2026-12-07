@@ -1,3 +1,5 @@
+# 하는 일: 앱 설치와 제거를 줄 세워 하나씩 처리하고 진행률을 화면에 알려 줘요. Flatpak과 pacman 둘 다 다뤄요.
+# 부르는 곳: /usr/bin의 delay-store, delay-strap, delay-welcome, delay-macapps가 만들어 QML에 넘겨요.
 """Install / remove queue with progress for Flatpak (libflatpak via gi, CLI fallback) and pacman (pkexec helper).
 
 Exposed to QML as `installer`:
@@ -115,6 +117,7 @@ class Installer(QObject):
         self._cur = None
         self._proc = None
         self._state = {}   # key -> (frac, text)
+        # 작업 스레드에서 끝났다고 알릴 때 QueuedConnection으로 GUI 스레드에 넘겨요. 직접 부르면 안 돼요.
         self._fin.connect(self._done, Qt.QueuedConnection)     # from worker threads, and never inside the caller's own call
         self._prog.connect(self._emit_running)
         self._cli.connect(self._run, Qt.QueuedConnection)      # a job thread found no libflatpak: the CLI (QProcess) here
@@ -175,6 +178,7 @@ class Installer(QObject):
 
     def _done(self, key, ok, msg=""):
         global JOBS_DONE
+        # 순서가 중요해요. 개수를 먼저 올리고 finished를 보내야 새로 읽은 목록이 설치 뒤의 것이에요.
         JOBS_DONE += 1          # before finished(): the refresh it starts must not get a list read before the job ended
         self._state.pop(key, None)
         self._cur = None
@@ -196,6 +200,7 @@ class Installer(QObject):
             # not look the app up), which reads as if the app did not exist
             self._fin.emit(key, False, MSG_OFFLINE)
             return
+        # 주의(성능): 이걸 바꾸면 느려져요 — gi(libflatpak)는 작업 스레드에서 처음 불러와요. GUI 스레드에서 부르면 창이 멈춰요.
         if source == "flathub" and kind == "install" and _GI[0] is not False:
             # libflatpak or the CLI is decided in the job's thread: the first `import gi` + Flatpak typelib
             # (30-100 ms) held the window at the first 설치 click
@@ -321,6 +326,7 @@ class Installer(QObject):
                 w["t"] = time.monotonic()
             w["limit"] = limit
 
+        # 감시 스레드: 2초마다 봐요. 네트워크로 받는 게 있으면 느린 것이지 멈춘 게 아니에요.
         def watchdog():
             rx = _tcp_in()
             while not over.wait(2.0):
@@ -402,6 +408,7 @@ class Installer(QObject):
         finally:
             over.set()
 
+    # 진행률은 신호로 GUI 스레드에 넘겨요. 작업 스레드에서 _state를 직접 고치지 않아요.
     # worker thread -> GUI thread (queued: this object lives in the GUI thread). The progress used to be
     # written to _state and emitted straight from the libflatpak thread.
     _prog = Signal(str, float, str)

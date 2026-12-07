@@ -1,3 +1,5 @@
+# 하는 일: 창을 닫을 때의 크기와 최대화 상태를 저장해 두었다가 다음에 켤 때 그대로 돌려놓아요.
+# 부르는 곳: common/delayapp.py의 run, syskit/syskit.py의 run_app.
 """Window size memory for the DelayOS apps: the size and the maximised state a window had when it was closed
 come back at the next start, also after a restart of the PC.
 
@@ -54,6 +56,7 @@ def attach(app, engine, app_id):
             g = scr.availableGeometry()
             w, h = min(w, g.width()), min(h, g.height())
         w, h = max(w, win.minimumWidth()), max(h, win.minimumHeight())
+        # QQmlProperty로 써서 QML의 크기 바인딩을 끊어요. 그냥 쓰면 화면이 바뀔 때 기본 크기로 돌아가요.
         try:                      # a plain write keeps the QML binding (width: Math.min(1091, Screen...)), which
             from PySide6.QtQml import QQmlProperty      # would put the default size back when the screen changes
             QQmlProperty(win, "width").write(w)

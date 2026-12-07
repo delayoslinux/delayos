@@ -1,3 +1,5 @@
+// 하는 일: 성능 페이지예요. 왼쪽에 작은 그래프 목록(CPU, 메모리, 디스크, 네트워크, GPU, 배터리, 센서), 오른쪽에 큰 그래프와 자세한 값.
+// 부르는 곳: taskmanager/qml/Main.qml 의 Loader perfLoader (성능 페이지를 처음 열 때 만들고 그 뒤로는 숨기기만 해요).
 import QtQuick
 import QtQuick.Templates as T
 import DelayUI
@@ -38,6 +40,7 @@ Item {
         height: parent.height - y - 8
         clip: true
         spacing: 4
+        // 주의(성능): 이걸 바꾸면 느려져요 — 모델로 "개수"만 줘요. backend.perf 배열을 그대로 주면 1초마다 목록과 그래프를 전부 새로 만들어요
         // the model is the item count and each delegate looks its item up: backend.perf is a new array at every
         // refresh, and using it as the model rebuilt every delegate (and its graph canvas) once a second
         model: page.items.length

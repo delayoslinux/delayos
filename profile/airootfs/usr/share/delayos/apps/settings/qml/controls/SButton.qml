@@ -1,3 +1,5 @@
+// 하는 일: 설정 앱 전용 버튼이에요. DelaySys의 SButton과 이름과 모양이 같고, 더 가볍게 만든 것이에요.
+// 부르는 곳: 설정 페이지들(qml/pages/*.qml)과 controls/SDialog.qml. 페이지가 "../controls" 를 마지막에 import 해서 이 파일이 쓰여요.
 import QtQuick
 import DelayUI
 import DelaySys
@@ -30,6 +32,7 @@ Rectangle {
          : kind === "link" ? "transparent"
          : (Theme.dark ? Qt.rgba(1,1,1, ma.containsMouse ? 0.13 : 0.08) : Qt.rgba(0,0,0, ma.containsMouse ? 0.09 : 0.05))
     readonly property color fg: kind === "accent" ? Theme.textOnAccent : kind === "danger" ? "#FFFFFF" : kind === "link" ? Theme.accent : Theme.text1
+    // 주의(성능): 이걸 바꾸면 느려져요 — 아이콘과 돌아가는 표시는 보일 때만 만들어요(Loader). 버튼 대부분은 둘 다 안 써요.
     Row {
         id: row
         anchors.centerIn: parent

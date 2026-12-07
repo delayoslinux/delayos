@@ -1,3 +1,5 @@
+# 하는 일: 설치된 앱 목록, 제거 명령, 업데이트 확인, 기본 앱과 시작 프로그램을 다뤄요.
+# 부르는 곳: 설정 페이지 Installed/DefaultApps/Startup/Update.qml, welcome/qml/main.qml (sys.call로 불러요).
 """Installed apps (pacman + flatpak), uninstall command lines, update checks, default/startup apps."""
 import configparser
 import glob
@@ -76,6 +78,7 @@ def _desktop_apps():
 
 
 def installed_apps():
+    # 주의(성능): 이걸 바꾸면 느려져요 — flatpak 목록, .desktop 읽기, pacman 호출을 동시에 돌려요.
     # the flatpak list runs beside the .desktop scan and the two pacman calls below (none needs its answer)
     from concurrent.futures import ThreadPoolExecutor
     ex = ThreadPoolExecutor(max_workers=1)
@@ -85,6 +88,7 @@ def installed_apps():
     sysfiles = [a["file"] for a in apps if a["source"] == "pacman"]
     owners = {}
     if sysfiles:
+        # LC_ALL=C를 빼면 안 돼요. 출력의 영어 단어로 값을 찾아서, 한국어 출력이면 아무것도 못 찾아요.
         # (LC_ALL=C: both answers are read by their English words; on a Korean system no pacman app had a
         # package, a size or a 제거 button)
         rc, o = sh(["pacman", "-Qo"] + sysfiles, 20, {"LC_ALL": "C"})
@@ -165,6 +169,7 @@ BROWSERS = ["firefox", "org.mozilla.firefox", "chromium", "google-chrome", "com.
 
 
 def defaults():
+    # 주의(성능): 이걸 바꾸면 느려져요 — 이 페이지는 .desktop 파일만 읽어요. installed_apps()를 쓰면 pacman과 flatpak까지 돌아요.
     # Only the .desktop files are needed (id, name, icon, categories): installed_apps() also ran pacman -Qo over
     # every app, pacman -Qi and flatpak list for sizes this page never shows. xdg-settings (a shell script)
     # runs beside the scan.

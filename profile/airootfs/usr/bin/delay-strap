@@ -1,4 +1,6 @@
 #!/usr/bin/python3 -IS
+# 하는 일: DelayStrap(Roblox 실행기) 창을 켜는 파이썬 쪽 시작 파일이에요. 게임 실행 자체는 /usr/bin/delaystrap이 해요.
+# 부르는 곳: /usr/bin/delaystrap과 apps/delaystrap/launch(launch.c)가 창이 필요할 때 실행해요. delay-launch, prefork.py도 실행해요.
 # DelayStrap window (org.delayos.delaystrap), the Python side of /usr/bin/delaystrap (it and launch exec this):
 #   delaystrap                 the window (first run: the setup wizard)
 #   delaystrap --settings      the window on its settings pages
@@ -6,6 +8,7 @@
 import sys
 sys.path[:0] = ["/usr/share/delayos/apps/syskit", "/usr/share/delayos/apps/delaystrap"]
 sys.path.append("/usr/share/delayos/apps/common")
+# 주의(성능): 이걸 바꾸면 느려져요 — instance와 prefork를 PySide6보다 먼저 불러야 두 번째 실행과 포크 시작이 빨라요.
 # Before PySide6 is imported: an open window takes the arguments, or the pre-started interpreter
 # (apps/common/prefork.py) forks and runs this script with Qt already loaded.
 import instance

@@ -1,3 +1,5 @@
+# 하는 일: 앱이 이미 켜져 있으면 새로 켜지 않고, 받은 인자만 켜져 있는 앱에 넘겨 주는 코드예요.
+# 부르는 곳: /usr/bin의 시작 파일들(forward, forward_syskit), delayapp.py(_single_instance), syskit.py(with_token, take_token).
 """Single instance for the DelayOS apps, decided before Qt is imported.
 
     import instance
@@ -10,6 +12,7 @@ creating a QGuiApplication just to find out. delayapp.run(single_instance=True) 
 socket into the event loop (signal `activated` of `delayApp`).
 """
 import os
+# 주의(성능): 이걸 바꾸면 느려져요 — socket 대신 C 모듈 _socket을 써요. socket.py는 불러오는 데만 1ms가 걸려요.
 import _socket          # the C module: a second start only connects and sends (socket.py is 1 ms of imports)
 
 _srv = None
@@ -26,6 +29,7 @@ def server():
     return _srv
 
 
+# 받는 쪽이 다 읽으면 1바이트(\x06)로 답해요. 답이 없으면 넘기지 못한 것으로 봐요.
 def _send(path, data):
     """True when a live instance has the data. It answers with one byte once it has read them. An
     instance that is on its way out (killed, quitting) still has the socket open for a moment and takes
@@ -96,12 +100,14 @@ def drop_token():
     os.environ.pop("XDG_ACTIVATION_TOKEN", None)
 
 
+# 보내는 형식: 인자를 \x1f로 이어 붙이고 줄바꿈으로 끝내요. packages/delayos-launch의 delay-launch.c도 같은 형식을 써요.
 def forward(app_id, args):
     """True: another instance runs and has been handed `args` (the caller exits). Binds nothing."""
     args = with_token(args)
     return _send(_path(app_id), ("\x1f".join(args) + "\n").encode("utf-8", "surrogateescape"))
 
 
+# syskit 앱은 형식이 달라요. 인자를 JSON 배열로 보내요(syskit.py의 single_instance와 맞춰야 해요).
 def forward_syskit(app_id, args):
     """The same for the apps built on syskit (설정, Store, 드라이버, ...), which listen on their own socket
     and take the arguments as JSON (syskit.single_instance). Their launchers ask here first, because

@@ -1,3 +1,5 @@
+# 하는 일: Windows·Android·다른 Linux 앱 지원이 깔려 있는지, 안티치트 준비 상태, 게임 컨트롤 설정을 알려 줘요.
+# 부르는 곳: settings/qml/pages/AppSupport.qml과 KeyMapping.qml ("sb.appsupport.<함수>" 이름으로 불러요).
 """App support: Delay Engine, Android (Waydroid), Mac, apps from other Linux systems (Distrobox), anti-cheat (delay-eac) and game controls."""
 import json
 import os
@@ -25,6 +27,7 @@ def _which(b):
     return shutil.which(b) is not None
 
 
+# 컨테이너 기록이 있을 때만 distrobox에 물어봐요. 그냥 물어보면 podman 보조 프로세스가 로그아웃할 때까지 남아요.
 def _boxes():
     """Names of the user's distrobox containers.
     `distrobox list` is only run when a container can exist (podman has a container record, or Docker is
@@ -60,6 +63,7 @@ def _edition():
 
 def status():
     # wine and waydroid (a Python program, the slow one) side by side
+    # 주의(성능): 이걸 바꾸면 느려져요 — wine과 waydroid에 동시에 물어봐요. 차례로 물으면 두 시간이 더해져요.
     wine, wd_state = parallel(lambda: out(["wine", "--version"]) if _which("wine") else "",
                               lambda: out(["waydroid", "status"], 8) if _which("waydroid") and os.path.exists("/var/lib/waydroid/waydroid.cfg") else "")   # not initialized: no session, no need to ask
     prefix = os.path.expanduser("~/.local/share/delay/windows")
@@ -123,6 +127,7 @@ def _mock():
     ]}
 
 
+# delay-eac가 주는 결과 모양이 여러 가지라서, 어떤 모양이든 항목 8개짜리 표로 맞춰요. 프로그램이 없으면 추정값을 써요.
 def eac(*_args):
     """`delay-eac status --json` (contract in docs/reports/eac.md), tolerant of other shapes; mocked when
     missing. Extra arguments (the mode an older page passed) are ignored: round 18 has one anti-cheat mode."""

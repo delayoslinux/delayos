@@ -1,4 +1,6 @@
 #!/usr/bin/python3
+# 하는 일: 앱이 켜지는 시간, 입력 반응 시간, 가만히 있을 때의 CPU 사용을 재는 측정 도구예요.
+# 부르는 곳: tools/vm/meas-idle.sh와 개발자가 직접 실행. 앱 코드에서는 부르지 않고 ISO에도 들어가지 않아요.
 """DelayOS UI benchmark: how long the shell and the apps make the user wait.
 
 Run inside a DelayOS Plasma (Wayland) session, as the logged-in user. Standard library only (the `tm`
@@ -111,6 +113,7 @@ def first_frame(cmd, timeout=30.0):
                     elif msg == "commit" and oid in attached:
                         arrival = (time.time() - t0) * 1000.0
                         logged = ((ts - t0us) % mod) / 1000.0
+                        # 로그의 시계가 우리 시계와 50ms 안에서 맞을 때만 로그 값을 믿어요.
                         # the log's clock is the wall clock modulo something; trust it when it agrees with ours
                         result = logged if 0 <= arrival - logged < 50 else arrival
                         break

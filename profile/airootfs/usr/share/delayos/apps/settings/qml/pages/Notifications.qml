@@ -1,3 +1,5 @@
+// 하는 일: 알림 페이지예요. 방해 금지, 알림 소리, 중요도가 낮은 알림 같은 스위치를 보여 주고 바꿔요.
+// 부르는 곳: settings/qml/main.qml이 registry.js의 file: "Notifications"를 보고 pages/Notifications.qml을 불러와요.
 import QtQuick
 import QtQuick.Layouts
 import DelayUI
@@ -9,6 +11,7 @@ SPage {
     id: pg
     property var n: ({ dnd: false, popups: true, sounds: true, lowPriority: true, badges: true, apps: [] })
     function refresh() { win.call("sb.system.notifications", [], function(r) { if (r && !r.error) pg.n = r }) }
+    // 스위치를 누르면 화면 값부터 바꾸고(바로 보이게), 저장은 뒤에서 해요.
     function put(k, on) { var o = Object.assign({}, pg.n); o[k] = on; pg.n = o }
 
     SRow {

@@ -1,3 +1,5 @@
+// 하는 일: 페이지 하나의 바깥 틀이에요.
+// 부르는 곳: 부르는 곳을 찾지 못함 (SPage를 쓰는 건 설정 페이지뿐인데, 거기서는 settings/qml/controls/SPage.qml이 대신 쓰여요).
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.Basic as C

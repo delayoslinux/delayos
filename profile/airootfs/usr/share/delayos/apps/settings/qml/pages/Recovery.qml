@@ -1,3 +1,5 @@
+// 하는 일: 복구 페이지예요. PC 초기화, 복구 환경으로 다시 시작, 복구 파티션, 시스템 스냅샷을 다뤄요.
+// 부르는 곳: settings/qml/main.qml이 registry.js의 file: "Recovery"를 보고 pages/Recovery.qml을 불러와요.
 import QtQuick
 import QtQuick.Layouts
 import DelayUI
@@ -19,6 +21,7 @@ SPage {
     function load() { win.call("sb.recovery.status", [], function(r) { pg.loading = false; if (r && !r.error) pg.st = r }) }
     // Each change has its own helper command, so the password prompt names it (polkit picks the
     // action by the first argument): snapshot-create, recovery-reset, firmware-setup ...
+    // 페이지 안에서 쓰는 짧은 이름을 delay-sys-helper의 실제 명령 이름으로 바꿔요 (암호 창에 무슨 일인지 나오게).
     function helperArgs(args) {
         var a = args.slice()
         if (a[0] === "reboot") return (a[1] || "").indexOf("reset-") === 0 ? ["recovery-reset", a[1]] : ["recovery-reboot", a[1] || "menu"]

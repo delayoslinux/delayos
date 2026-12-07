@@ -1,3 +1,6 @@
+# 하는 일: PC 정보, 저장소 사용량, 전원·알림 설정, 전원 모드, 게임 모드, PC 이름 바꾸기를 맡아요.
+# 부르는 곳: settings/qml/pages의 System, About, Storage, Power, Notifications.qml이
+#   win.call("sb.system.…")로 불러요.
 """System: about (real hardware), storage, power, notifications, hostname."""
 import os
 import re
@@ -56,6 +59,7 @@ def gpus():
     return res
 
 
+# 주의(성능): 이걸 바꾸면 느려져요 — plasmashell을 띄우지 않고 pacman DB의 폴더 이름에서 버전을 읽어요.
 def _plasma_version():
     """What `plasmashell --version` prints after the name, from pacman's database entry of plasma-workspace
     (the package that ships plasmashell): a directory name instead of starting plasmashell, which loads
@@ -83,6 +87,7 @@ def _qt():
 _STATIC = {}      # values that cannot change while Settings runs (GPU list, Plasma version): asked once
 
 
+# 주의(성능): 이걸 바꾸면 느려져요 — GPU 목록과 Plasma 버전은 한 번만 알아내고 기억해 둬요 (lspci를 매번 띄우지 않게).
 def _once(key, fn):
     if key not in _STATIC:
         _STATIC[key] = fn()
@@ -98,6 +103,7 @@ def _secure_boot():
         return False
 
 
+# 주의(성능): 이걸 바꾸면 느려져요 — 설정을 켤 때마다 불려요. 파일만 읽고 다른 프로그램은 띄우지 않아요.
 def device():
     """PC name and model for the 시스템 page header: file reads only (the page opens with every Settings start)."""
     vendor = _read("/sys/class/dmi/id/sys_vendor")
@@ -175,6 +181,7 @@ def storage():
             return int(o.split()[0])
         except Exception:
             return 0
+    # 주의(성능): 이걸 바꾸면 느려져요 — 폴더마다 du를 동시에 돌려요. 차례로 돌리면 몇 초씩 더해져요.
     # nine folders, one du each, side by side: one after the other the page waited for the sum (the
     # Steam library and the package cache alone take seconds on a cold disk), now for the slowest.
     # A folder that does not exist is skipped without a process.
@@ -230,6 +237,7 @@ def set_timeout(kind, seconds):
     # answered ok always, and the list kept showing a time that was never saved)
     seconds = int(seconds)
     ok = True
+    # 전원 연결, 배터리, 배터리 부족 세 경우 모두에 같은 값을 써요.
     for prof in ("AC", "Battery", "LowBattery"):
         if kind == "screen":
             ok &= kwrite("powerdevilrc", [prof, "Display"], "TurnOffDisplayWhenIdle", "true" if seconds > 0 else "false")
@@ -244,6 +252,7 @@ def set_timeout(kind, seconds):
 
 
 # ---- notifications ------------------------------------------------------------
+# 방해 금지가 끝나는 시각(until)이 지금보다 뒤면 켜져 있는 거예요. 날짜를 적는 두 가지 방식을 모두 읽어요.
 def _dnd_active(until):
     # KConfig stores dates as "Y,M,D,h,m,s"; older DelayOS builds wrote ISO "Y-M-DTh:m:s".
     import re, time

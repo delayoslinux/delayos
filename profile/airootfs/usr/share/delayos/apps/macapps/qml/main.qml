@@ -1,3 +1,5 @@
+// 하는 일: Mac 앱 파일을 열었을 때 뜨는 창이에요. 어떤 앱인지 보여 주고 Linux·Windows·웹 버전 같은 길을 안내해요.
+// 부르는 곳: /usr/bin/delay-macapps (Mac 앱 파일을 두 번 누르면 delay-open 이 불러요)
 import QtQuick
 import QtQuick.Window
 import DelayUI
@@ -61,6 +63,7 @@ Window {
     }
     Component.onCompleted: {
         var _ac = sys.accent(); if (_ac) Theme.accent = _ac; Theme.dark = sys.dark()
+        // 순서: 먼저 파일을 살펴보고, 목록에 없는 앱이면 스토어에서 같은 이름을 한 번 더 찾아요.
         call("macback.analyze", [appArgs[0] || ""], function(r) {
             if (!r) { win.verdict = "none"; return }
             win.info = r

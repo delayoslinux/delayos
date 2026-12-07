@@ -1,3 +1,5 @@
+# 하는 일: 온도, 팬, 전압, 전력, CPU 클럭, 배터리 값을 /sys 에서 읽어요 (관리자 권한 없이).
+# 부르는 곳: taskmanager/main.py 의 Backend._sample_perf() 등 (lazy("sensors"): 성능 페이지에서만), hwinfo.py 의 mem_static() (dmi_memory).
 """Hardware sensors for 성능 and 센서 (temperatures, fans, voltages, power, clocks, battery).
 
 Pure Python, no Qt, no root: everything is read from sysfs as the logged-in user.
@@ -131,6 +133,7 @@ class Sensors:
     # ------------------------------------------------------------ hwmon
     def _scan(self):
         now = self.clock()
+        # 주의(성능): 이걸 바꾸면 느려져요 — 센서 칩 목록은 60초에 한 번만 다시 찾아요. 매번 찾으면 1초마다 폴더를 수십 개 훑어요
         if self._chips is not None and now - self._scan_t < 60:
             return self._chips
         self._scan_t = now
@@ -170,6 +173,7 @@ class Sensors:
                 continue
             v = raw / div
             idx = stem[len(prefix):]
+            # 말이 안 되는 값은 버려요: 없는 센서가 0 °C 로 보이는 것보다 아예 안 보이는 게 나아요
             if kind == "temp" and not (TEMP_MIN < v <= TEMP_MAX):
                 continue
             if kind == "fan" and (v < 0 or v > 30000 or (v == 0 and "pwm" + idx not in fs)):
@@ -240,6 +244,7 @@ class Sensors:
             self._rapl_path = path if _num(path) is not None else False
             if self._rapl_path is False:
                 return None
+        # 어려운 부분: RAPL 은 지금까지 쓴 에너지(µJ)만 알려 줘요. 두 번 읽은 차이를 지난 시간으로 나눠서 W 를 구해요
         e = _num(self._rapl_path)
         if e is None:
             self._rapl_path = False

@@ -1,3 +1,5 @@
+# 하는 일: KDE 설정 파일(kdeglobals 등)에서 값 하나를 읽어요. Qt도 kreadconfig6도 쓰지 않아요.
+# 부르는 곳: syskit/syskit.py(kread, 강조색, 어두운 테마 확인), /usr/bin/delay-welcome.
 """Read one KConfig value without starting kreadconfig6 and without importing Qt.
 
 Used on the start-up path of the DelayOS apps (theme, accent, "welcome done"): a process
@@ -33,6 +35,7 @@ def _unescape(v):
     return "".join(out)
 
 
+# 주의(성능): 이걸 바꾸면 느려져요 — 파일을 직접 읽어요. kreadconfig6을 쓰면 값 하나마다 프로세스를 띄워야 해요.
 def read(name, group, key, default=""):
     """group: "General" or ["A", "B"] for the nested group [A][B]."""
     header = "".join("[%s]" % g for g in (group if isinstance(group, (list, tuple)) else [group]))

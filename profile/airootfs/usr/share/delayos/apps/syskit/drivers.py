@@ -1,3 +1,5 @@
+# 하는 일: 컴퓨터의 하드웨어를 알아내고 어떤 드라이버를 깔면 좋은지 골라 줘요.
+# 부르는 곳: drivers/qml/main.qml, settings/qml/pages/Update.qml (sys.call로 불러요).
 """Hardware detection and driver recommendations (shared by Settings › 업데이트 및 드라이버 and the Drivers app).
 
 lspci -nnk gives vendor:device ids and the kernel driver in use. For each device class we recommend the
@@ -14,6 +16,7 @@ NV_580_MIN = 0x1300    # Maxwell/Pascal/Volta -> legacy 580xx branch
 def _installed(pkgs):
     if not pkgs:
         return {}
+    # 주의(성능): 이걸 바꾸면 느려져요 — pacman을 띄우지 않고 DB 폴더를 직접 읽어요(약 1ms 대 20~40ms).
     have = pacman_names()              # pacman's database read in-process (syskit), no pacman -Q
     return {p: p in have for p in pkgs}
 
@@ -28,6 +31,7 @@ def _lspci():
     devs, cur = [], None
     for l in out(["lspci", "-nnk"], 10).splitlines():
         if l and not l[0].isspace():
+            # lspci 한 줄 모양: "주소 종류 [클래스]: 이름 [제조사ID:기기ID]"
             m = re.match(r"(\S+) (.+?) \[([0-9a-f]{4})\]: (.+) \[([0-9a-f]{4}):([0-9a-f]{4})\]", l)
             if m:
                 cur = {"slot": m.group(1), "cls": m.group(2), "clsId": m.group(3), "name": m.group(4),

@@ -1,3 +1,5 @@
+// 하는 일: 시스템 페이지예요 (설정을 켜면 처음 보이는 화면). PC 이름과 모델, 업데이트 상태, 하위 페이지로 가는 줄을 보여 줘요.
+// 부르는 곳: settings/qml/main.qml이 registry.js의 file: "System"을 보고 pages/System.qml을 불러와요.
 import QtQuick
 import QtQuick.Layouts
 import DelayUI
@@ -11,6 +13,7 @@ SPage {
     property var info: ({})
     property string updText: qsTr("아직 확인하지 않음")
     Appearance { id: ap }
+    // 주의(성능): 이걸 바꾸면 느려져요 — 설정을 켤 때마다 도는 곳이에요. 파일만 읽는 가벼운 호출만 둬요.
     function refresh() {
         win.call("sb.system.device", [], function(r) { if (r && !r.error) pg.info = r })
         win.call("sb.system.update_status", [], function(r) { if (r && r.text) pg.updText = r.text })
@@ -83,6 +86,7 @@ SPage {
         SField { id: renameField; search: false; Layout.fillWidth: true; implicitHeight: 34; onAccepted: renameDlg.accepted() }
         onAccepted: {
             // (a Korean name became "--PC": hostnamectl took that for an option and the page only said it failed)
+            // 영문·숫자·하이픈만 남기고, 앞뒤 하이픈은 떼고, 63자로 잘라요 (PC 이름 규칙).
             var n = renameField.text.trim().replace(/[^A-Za-z0-9-]/g, "-").replace(/^-+|-+$/g, "").substr(0, 63)
             if (!n && renameField.text.trim() !== "") { win.toast(qsTr("영문, 숫자, 하이픈(-)만 쓸 수 있습니다"), "g:cross"); return }
             if (!n || busy) return

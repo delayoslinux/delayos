@@ -1,3 +1,5 @@
+// 하는 일: 설정 항목 한 줄이에요. 왼쪽에 아이콘과 제목, 오른쪽에 스위치나 버튼을 놓아요.
+// 부르는 곳: 시스템 앱 QML 거의 전부. 설정 페이지는 settings/qml/controls/의 같은 이름 파일을 대신 써요.
 import QtQuick
 import QtQuick.Layouts
 import DelayUI

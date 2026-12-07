@@ -1,3 +1,5 @@
+// 하는 일: 계산기 숫자판의 버튼 하나예요.
+// 부르는 곳: calc/qml/CalcPage.qml, ConvPage.qml, ProgPage.qml.
 import QtQuick
 import QtQuick.Templates as T
 import DelayUI

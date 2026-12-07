@@ -1,3 +1,5 @@
+// 하는 일: 편집 창에서 그림을 자를 범위를 정하는 틀이에요.
+// 부르는 곳: snip/qml/Main.qml.
 import QtQuick
 import DelayUI
 

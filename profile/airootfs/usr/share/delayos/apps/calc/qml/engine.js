@@ -1,3 +1,5 @@
+// 하는 일: 계산기의 계산 함수 모음이에요. 숫자 표시, 우선순위 계산, 단위 변환, 날짜 계산이 들어 있어요.
+// 부르는 곳: calc/qml/Main.qml, CalcPage.qml, ConvPage.qml, DatePage.qml, DateField.qml.
 .pragma library
 // Calculator engine helpers (standard / scientific / programmer / converters / dates).
 
@@ -24,6 +26,7 @@ function group(s) {             // "1234567.5" -> "1,234,567.5" (keeps a trailin
 }
 
 // ---------- precedence evaluation (scientific) ----------
+// 맨 위의 값은 꼭 var로 써야 해요. const나 let은 QML 쪽에서 보이지 않아요.
 // top-level data must be var: QML does not export const/let from a JS import
 var PREC = { "+": 1, "−": 1, "×": 2, "÷": 2, "mod": 2, "^": 3, "yroot": 3, "log_y": 3 }
 var DIV0 = qsTr("0으로 나눌 수 없음")
@@ -43,6 +46,7 @@ function apply(op, a, b) {
     return NaN
 }
 // tokens: numbers, operators (strings above), "(" , ")"
+// 숫자 스택(out)과 연산자 스택(ops) 두 개로 우선순위를 계산해요.
 function evaluate(tokens) {
     const out = [], ops = []
     function reduce() {

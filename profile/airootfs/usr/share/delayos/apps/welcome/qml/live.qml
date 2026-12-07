@@ -1,3 +1,5 @@
+// 하는 일: 설치 USB(라이브)로 켰을 때 뜨는 첫 창이에요 — [DelayOS 설치] 또는 [먼저 체험하기].
+// 부르는 곳: /usr/bin/delay-welcome --live (라이브 첫 로그인 때 /usr/lib/delayos/delay-welcome-session 이 실행).
 import QtQuick
 import QtQuick.Window
 import QtQuick.Layouts
@@ -25,6 +27,7 @@ Window {
     Component.onCompleted: { var _ac = sys.accent(); if (_ac) Theme.accent = _ac; Theme.dark = sys.dark() }
 
     function install() {
+        // 두 번 눌러도 설치 프로그램이 두 개 뜨지 않게 막아요
         if (starting) return
         starting = true
         sys.detach(["/usr/lib/delayos/delay-install-start"])

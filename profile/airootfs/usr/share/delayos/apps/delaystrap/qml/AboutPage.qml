@@ -1,3 +1,5 @@
+// 하는 일: 정보 페이지예요 — DelayStrap 과 Sober 가 무엇이고 누가 만들었는지, 약관 링크.
+// 부르는 곳: main.qml 의 페이지 Loader(files.about), 마법사 마지막의 [프로그램 정보].
 import QtQuick
 import QtQuick.Layouts
 import DelayUI

@@ -1,3 +1,5 @@
+// 하는 일: 체크 상자예요.
+// 부르는 곳: welcome과 winengine의 QML.
 import QtQuick
 import DelayUI
 

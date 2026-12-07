@@ -1,3 +1,5 @@
+// 하는 일: 설정 줄 왼쪽에 있는 작은 네모 아이콘 칸이에요.
+// 부르는 곳: controls/SRow.qml (설정 페이지에서 직접 쓰는 곳은 없어요).
 import QtQuick
 import DelayUI
 import DelaySys

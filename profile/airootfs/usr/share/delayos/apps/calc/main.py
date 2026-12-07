@@ -1,3 +1,5 @@
+# 하는 일: 계산기의 파이썬 쪽이에요. 프로그래머 모드의 정수 계산과 마지막 모드 저장을 맡아요.
+# 부르는 곳: /usr/bin/delay-calc.
 """계산기 (DelayOS Calculator) — PySide6 backend (programmer-mode integer maths, settings)."""
 import os
 import sys
@@ -5,6 +7,7 @@ import sys
 sys.path.insert(0, "/usr/share/delayos/apps/common")
 from delayapp import run, lazy  # noqa: E402
 
+# 주의(성능): 이걸 바꾸면 느려져요 — json은 프로그래머 모드에서만 써서 그때 불러와요.
 json = lazy("json")                 # programmer mode only
 
 from PySide6.QtCore import QObject, Slot  # noqa: E402
@@ -61,6 +64,7 @@ class Backend(QObject):
         count, an expression that cannot be read)."""
         out, ops = [], []
 
+        # 숫자 스택(out)과 연산자 스택(ops) 두 개로 우선순위를 계산해요.
         def reduce():
             op = ops.pop()
             b = out.pop() if out else 0
@@ -142,6 +146,7 @@ class Backend(QObject):
 
 
 def main():
+    # 주의(성능): 이걸 바꾸면 느려져요 — light_theme=True를 빼면 시작이 18~20ms 늦어져요.
     return run("org.delayos.Calculator", os.path.join(HERE, "qml", "Main.qml"),
                context={"backend": Backend()}, name="계산기", light_theme=True)
 

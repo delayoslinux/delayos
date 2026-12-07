@@ -1,3 +1,5 @@
+# 하는 일: bluetoothctl 프로그램으로 Bluetooth를 켜고 끄고, 장치를 찾고, 페어링·연결·삭제해요.
+# 부르는 곳: settings/qml/pages/Bluetooth.qml ("sb.bt.<함수>" 이름으로 불러요).
 """Bluetooth through bluetoothctl."""
 import os
 import re
@@ -22,6 +24,7 @@ def _info(mac):
             "battery": (re.findall(r"\((\d+)\)", d.get("Battery Percentage", "")) or [""])[0]}
 
 
+# 주의(성능): 이걸 바꾸면 느려져요 — Bluetooth가 없는 PC에서 bluetoothctl을 부르면 5초씩 멈춰요. 그래서 먼저 확인해요.
 def _adapter():
     """True when the kernel has a Bluetooth controller. Without one bluetooth.service does not run
     (ConditionPathIsDirectory=/sys/class/bluetooth) and every bluetoothctl call would wait for it
@@ -44,6 +47,7 @@ def state():
         m = re.match(r"Device ([0-9A-F:]{17}) (.*)", line.strip())
         if m:
             macs.append(m.group(1))
+    # 주의(성능): 이걸 바꾸면 느려져요 — 장치마다 bluetoothctl을 동시에 돌려요. 차례로 하면 장치 수만큼 느려져요.
     devs = parallel(*[(lambda mac=mac: _info(mac)) for mac in macs])     # one bluetoothctl per device, side by side
     devs.sort(key=lambda d: (not d["connected"], not d["paired"], d["name"].lower()))
     return {"available": True, "powered": powered, "devices": devs}
@@ -70,6 +74,7 @@ _ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|[\x01\x02]")
 _ASKS = ("enter pin code", "enter passkey", "confirm passkey", "passkey:", "pin code:")
 
 
+# 페어링은 bluetoothctl에 명령을 글자로 보내고 답을 읽어서 해요. 코드를 묻는 장치는 "pin"으로 돌려보내요.
 def _pair(mac, timeout=25):
     """Pair `mac` with an agent. The one-shot `bluetoothctl pair MAC` runs without one (bluetoothctl only
     registers its agent in interactive mode), so every device that has to ask something while pairing failed
@@ -137,6 +142,7 @@ def _pair(mac, timeout=25):
             break
     finally:
         # ended, not "quit": with a code prompt open, "quit" would be sent to the device as the code
+        # quit을 보내지 않고 프로세스를 바로 끝내요. 코드를 묻는 중이면 quit이 코드로 장치에 갈 수 있어요.
         try:
             p.terminate()
             p.wait(3)

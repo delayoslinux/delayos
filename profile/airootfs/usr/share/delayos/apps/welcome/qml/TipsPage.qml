@@ -1,3 +1,5 @@
+// 하는 일: 둘러보기 내용이에요 — 시작 버튼·Store·설정·파일 탐색기 안내와 Windows 단축키 표.
+// 부르는 곳: welcome/qml/main.qml 의 마지막 페이지와 tipswin.qml 이 `TipsPage { … }` 로 써요.
 import QtQuick
 import QtQuick.Layouts
 import DelayUI

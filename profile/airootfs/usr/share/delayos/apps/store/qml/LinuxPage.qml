@@ -1,3 +1,5 @@
+// 하는 일: 스토어 "리눅스 앱" 화면이에요. Debian·Ubuntu·Fedora 앱을 찾고 설치하고 지워요.
+// 부르는 곳: store/qml/main.qml (linuxPage)
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.Basic as C
@@ -32,6 +34,7 @@ Flickable {
     function isMine(pkg) { return page.mine.some(function(a) { return a.pkg === pkg }) }
     // keepUsage: another distribution tab; the disk usage (podman ps --size + podman images, all containers)
     // does not depend on the tab and is not asked again
+    // 주의(성능): 이걸 바꾸면 느려져요 — 디스크 사용량은 podman을 실행해야 알 수 있어서 꼭 필요할 때만 물어봐요
     function load(keepUsage) {
         win.call("linuxapps.status", [], function(r) {
             if (r && r.distros && !win.same(r, page.st)) page.st = r
@@ -55,6 +58,7 @@ Flickable {
     function open(a) { if (a.files && a.files.length) sys.detach(["gtk-launch", a.files[0].replace(/\.desktop$/, "")]) }
     Connections {
         target: sys
+        // 어려운 부분: id 는 "lx:종류:배포판:패키지" 모양이에요. 이걸 잘라서 어느 줄의 진행률인지 찾아요.
         function onProcLine(id, l) {
             if (id.indexOf("lx:") !== 0) return
             var p = id.split(":"), k = p[2] + ":" + p.slice(3).join(":")

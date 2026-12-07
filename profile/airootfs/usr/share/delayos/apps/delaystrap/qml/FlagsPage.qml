@@ -1,3 +1,5 @@
+// 하는 일: FastFlag 편집기 페이지예요 — 쓰는 플래그 목록을 보고, 고치고, 지우고, 새로 추가해요.
+// 부르는 곳: main.qml 의 페이지 Loader(files.flags). 저장은 dsback.set_fflag / set_fflags / del_fflag 가 해요.
 import QtQuick
 import QtQuick.Layouts
 import DelayUI
@@ -37,6 +39,7 @@ Page {
         onAccepted: { close(); var m = {}; pg.flags.forEach(function(x) { m[x.name] = null }); app.call("dsback.set_fflags", [m], function() { app.load() }) }
     }
     SText { visible: pg.flags.length === 0; role: "sub"; text: qsTr("아직 설정한 플래그가 없습니다.") }
+    // 검색 글자를 칠 때마다, 저장할 때마다 줄을 전부 새로 만들어요(플래그가 아주 많으면 느려질 수 있는 곳)
     Repeater {
         model: q.text ? pg.flags.filter(function(x) { return x.name.toLowerCase().indexOf(q.text.toLowerCase()) >= 0 }) : pg.flags
         SRow {

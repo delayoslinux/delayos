@@ -1,3 +1,5 @@
+// 하는 일: '앱별 실행 방식' 창. 기억해 둔 Windows 프로그램마다 자동/Proton/Wine을 고르거나 잊게 해요.
+// 부르는 곳: /usr/bin/delay-winengine --settings (설정 > 앱 호환성에서 열어요). 목록은 runtimes.py의 RuntimeApps.
 import QtQuick
 import QtQuick.Window
 import DelayUI
@@ -68,6 +70,7 @@ Window {
                     width: 120
                     anchors.verticalCenter: parent.verticalCenter
                     model: win.labels
+                    // Proton이 없으면 고를 수 있는 칸에 'proton'이 없어요. 그렇게 적힌 프로그램은 첫 칸(자동 선택)으로 보여요.
                     currentIndex: Math.max(0, win.values.indexOf(modelData.runtime))
                     onActivated: (i) => apps.setRuntime(modelData.key, win.values[i])
                 }

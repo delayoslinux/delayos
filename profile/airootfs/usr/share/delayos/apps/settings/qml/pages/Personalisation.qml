@@ -1,3 +1,5 @@
+// 하는 일: 개인 설정 페이지예요. 라이트/다크 모드, 독·작업 표시줄 모양, 시작 메뉴 모양, 애니메이션 효과를 골라요.
+// 부르는 곳: settings/qml/main.qml이 registry.js의 file: "Personalisation"을 보고 pages/Personalisation.qml을 불러와요.
 import QtQuick
 import QtQuick.Layouts
 import DelayUI
@@ -14,6 +16,7 @@ SPage {
 
     function setMode(m) {
         ap.st = Object.assign({}, ap.st, { mode: m })
+        // 자동 모드는 저녁 6시부터 아침 7시 전까지를 다크로 봐요. 화면부터 바꾸고 저장은 뒤에서 해요.
         Theme.dark = (m === "dark") || (m === "auto" && (new Date().getHours() < 7 || new Date().getHours() >= 18))
         win.call("sb.appearance.set_mode", [m])
     }

@@ -1,3 +1,5 @@
+# 하는 일: 성능 페이지 그래프 아래에 나오는 하드웨어 정보를 모아요 (CPU·메모리·디스크·네트워크·GPU 의 이름과 사양, NVIDIA 는 nvidia-smi).
+# 부르는 곳: taskmanager/main.py 의 Backend._sample_perf() 와 _stop_nvsmi() (lazy("hwinfo"): 성능 페이지를 처음 볼 때 불러요).
 """Hardware details for 성능 (what Windows' 작업 관리자 shows under each graph).
 
 Static facts (names, caches, slots, PCI location ...) are read once and cached; they come from sysfs, the udev
@@ -54,6 +56,7 @@ def _dmi():
         return {}
 
 
+# 주의(성능): 이걸 바꾸면 느려져요 — udevadm 프로그램을 띄우지 않고 udev 가 써 둔 파일을 바로 읽어요 (프로그램 실행은 수십 ms)
 def _udev(name):
     """Properties of a device in the udev database (no udevadm process)."""
     d = {}
@@ -103,6 +106,7 @@ def _pci_loc(addr):
 
 
 # ---------------------------------------------------------------- CPU
+# 주의(성능): 이걸 바꾸면 느려져요 — 바뀌지 않는 정보는 한 번만 읽고 기억해요 (_cpu, _mem, _disk, _nic, _gpus). 없애면 1초마다 sysfs 를 수백 번 읽어요
 _cpu = None
 
 
@@ -150,6 +154,7 @@ def cpu_static():
     basemhz = dmi.get("baseMHz") or 0
     if not basemhz:
         basemhz = (_int(base + "/cpu0/cpufreq/base_frequency") // 1000) or _int(base + "/cpu0/acpi_cppc/nominal_freq")
+    # 어려운 부분: AMD(amd-pstate)는 "최대 속도" 값이 진짜 클럭이 아니라서 그 줄을 아예 보여 주지 않아요
     # Highest clock: only where the kernel knows the real one. amd-pstate derives cpuinfo_max_freq from the
     # CPPC "highest performance" value, which on Ryzen is a ranking number for the preferred cores and not
     # the boost clock (a 5.7 GHz Ryzen 9 9950X3D showed "6.00 GHz", round 19). Windows shows no such row.
@@ -349,6 +354,7 @@ def nic_addrs(name):
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         try:
             import fcntl
+            # 어려운 부분: 커널에 직접 물어봐요(ioctl SIOCGIFADDR). 돌려받은 바이트의 20~23번째가 IPv4 주소예요
             r = fcntl.ioctl(s.fileno(), 0x8915, struct.pack("256s", name.encode()[:15]))   # SIOCGIFADDR
             v4 = socket.inet_ntoa(r[20:24])
         finally:
@@ -375,6 +381,7 @@ def nic_addrs(name):
     return v4, v6
 
 
+# 주의(성능): 이걸 바꾸면 느려져요 — iw 프로그램을 실행해요. main.py 가 5초에 한 번만 부르니(_addr_t) 더 자주 부르지 마세요
 def wifi_ssid(name):
     """SSID of a Wi-Fi link (`iw dev X link`; called every few seconds at most): empty when unknown."""
     try:
@@ -463,6 +470,7 @@ class NvSmi:
         self.lock = threading.Lock()
 
     def start(self):
+        # self.proc 의 뜻: None = 안 띄움, False = nvidia-smi 가 없어서 포기함, 그 밖 = 돌고 있는 프로세스
         if self.proc is False:                     # no nvidia-smi (or it could not start): not tried again
             return
         if self.proc is not None and self.proc.poll() is None:

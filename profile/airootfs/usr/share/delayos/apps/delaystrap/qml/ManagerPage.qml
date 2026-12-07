@@ -1,3 +1,5 @@
+// 하는 일: 관리자 페이지예요 — Sober 설치·업데이트·복구·제거, 저장 공간 보기.
+// 부르는 곳: main.qml 의 페이지 Loader(files.manager), 마법사 5단계(Wizard.qml).
 import QtQuick
 import QtQuick.Layouts
 import DelayUI
@@ -39,6 +41,7 @@ Page {
                         text: app.updateState === "checking" ? qsTr("업데이트 확인 중…") : app.updateState === "available" ? qsTr("업데이트가 있습니다") : qsTr("최신 버전입니다") }
                 Item { Layout.fillHeight: true }
                 Flow { Layout.fillWidth: true; spacing: 8
+                    // 설치 대화상자는 HomePage 안에 있어요. HomePage 가 떠 있을 때만 이 숫자(installAsk)가 바뀐 걸 듣고 열어요
                     SButton { visible: !app.st.installed; kind: "accent"; text: qsTr("설치"); icon: "g:package"; enabled: app.job === ""; onClicked: app.installAsk++ }
                     SButton { visible: app.st.installed; kind: app.updateState === "available" ? "accent" : "ghost"; text: app.updateState === "available" ? qsTr("업데이트") : qsTr("업데이트 확인")
                               enabled: app.job === ""; busy: app.updateState === "checking"; onClicked: app.updateState === "available" ? app.updateSober() : app.checkUpdate() }

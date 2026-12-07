@@ -1,3 +1,5 @@
+// 하는 일: 설정 › 앱 › 설치된 앱 페이지예요. 설치된 앱을 찾아보고, 열고, 지워요.
+// 부르는 곳: settings/qml/main.qml이 registry.js의 installed 항목(file: "Installed")을 보고 불러와요.
 import QtQuick
 import QtQuick.Layouts
 import DelayUI
@@ -18,6 +20,7 @@ SPage {
     function refresh() { load() }
     // The rows are built for the sorted list once; typing in the search field only hides rows (it used to
     // hand the Repeater a new filtered list per key, which built every row again).
+    // 주의(성능): 이걸 바꾸면 느려져요 — 검색할 때 목록을 새로 주면 줄을 전부 다시 만들어요. 줄은 그대로 두고 숨기기만 해요.
     readonly property var sorted: {
         var a = apps.slice()
         if (sortMode === 1) a.sort(function(x, y) { return y.bytes - x.bytes })
@@ -25,6 +28,7 @@ SPage {
     }
     function match(x) { var f = filter.toLowerCase(); return !f || x.name.toLowerCase().indexOf(f) >= 0 || (x.pkg || "").toLowerCase().indexOf(f) >= 0 }
     readonly property int shownCount: { var n = 0; for (var i = 0; i < apps.length; i++) if (match(apps[i])) n++; return n }
+    // 앱 지우기는 sys.spawn("uninstall", …)으로 따로 돌아요. 여기서 진행 글과 끝난 결과(성공/실패/취소)를 받아요.
     Connections {
         target: sys
         function onProcLine(id, line) { if (id === "uninstall") pg.log = line }

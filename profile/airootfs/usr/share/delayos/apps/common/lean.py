@@ -1,3 +1,5 @@
+# 하는 일: 창이 안 보일 때(최소화, 다른 데스크톱) 앱이 메모리와 CPU를 덜 쓰게 해요. 다시 보이면 원래대로 돌려요.
+# 부르는 곳: common/delayapp.py의 run, syskit/syskit.py의 run_app.
 """What an app does while nobody can see its window (minimised, other desktop).
 
     import lean
@@ -141,6 +143,7 @@ def attach(app, engine, listeners=()):
             if not self.lost:
                 return
             self.lost = False
+            # 화면을 다시 만들면 선 아이콘(Shapes)이 비어 보여요. dashOffset을 건드려 다시 그리게 해요.
             # Qt Quick Shapes (every line icon) come back empty after the scene graph is rebuilt unless
             # one of their paths is marked changed; dashOffset is the one property nothing binds to.
             n = 0
@@ -171,6 +174,7 @@ def attach(app, engine, listeners=()):
             try:
                 if not self.away or any(w.isVisible() and w.isExposed() for w in wins):
                     return
+                # 주의(성능): 이걸 바꾸면 느려져요 — 메모리가 모자랄 때만 그래픽 자원까지 내려놓아요. 늘 내려놓으면 창이 돌아올 때 20~30ms 늦어져요.
                 full = short_of_memory()
                 if full:
                     self.unpersist = True
@@ -193,6 +197,7 @@ def attach(app, engine, listeners=()):
 
     lean = Lean()
     for w in wins:
+        # 이 신호는 그리기 스레드에서 와요. QueuedConnection이라야 파이썬 코드가 GUI 스레드에서 돌아요.
         w.sceneGraphAboutToStop.connect(lean.stopped, Qt.QueuedConnection)
         w.sceneGraphInvalidated.connect(lean.invalidated, Qt.QueuedConnection)
         w.sceneGraphInitialized.connect(lean.started, Qt.QueuedConnection)

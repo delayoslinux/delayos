@@ -1,3 +1,5 @@
+# 하는 일: 문서, 사진, 다운로드 같은 사용자 폴더의 경로를 알려 줘요.
+# 부르는 곳: notepad/main.py, snip/main.py, store/storeback.py.
 """XDG user directories (문서, 사진, …) without starting the `xdg-user-dir` shell script.
 
     from userdirs import user_dir
@@ -13,6 +15,7 @@ _FALLBACK = {"DESKTOP": "Desktop", "DOCUMENTS": "Documents", "DOWNLOAD": "Downlo
              "PICTURES": "Pictures", "VIDEOS": "Videos", "TEMPLATES": "Templates", "PUBLICSHARE": "Public"}
 
 
+# 주의(성능): 이걸 바꾸면 느려져요 — 설정 파일을 직접 읽어요(0.4ms). xdg-user-dir 스크립트를 띄우면 6ms가 걸려요.
 def user_dir(kind, fallback=None):
     """Path of the XDG user directory `kind` (DOCUMENTS, PICTURES, DOWNLOAD, …).
     Not configured: `fallback`, or ~/<English name> when no fallback is given."""

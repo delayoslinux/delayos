@@ -1,3 +1,6 @@
+// 하는 일: 설정 앱 전용 켬/끔 스위치예요. 누르면 toggled 신호를 보내요.
+// 부르는 곳: 설정 페이지 Bluetooth, Display, KeyMapping, Mouse, Network, Notifications, Personalisation, Power, Sound,
+//   Startup, Time, Tools, Update (qml/pages/).
 import QtQuick
 import DelayUI
 import DelaySys
@@ -14,6 +17,7 @@ Item {
     property int _pend: -1                       // -1: show `checked`; 0/1: the state clicked, until `checked` changes
     readonly property bool on: _pend < 0 ? checked : _pend === 1
     signal toggled(bool on)
+    // 눌러도 checked는 직접 안 바꿔요. 눌린 모습(_pend)만 먼저 보여 주고, 진짜 값은 페이지가 바꿔요.
     function sync() { _pend = -1 }
     onCheckedChanged: _pend = -1
     implicitWidth: (showLabel ? lbl.implicitWidth + 11 : 0) + 40

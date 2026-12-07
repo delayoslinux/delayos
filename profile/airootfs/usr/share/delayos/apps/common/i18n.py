@@ -1,3 +1,5 @@
+# 하는 일: 앱 화면의 글자를 한국어 또는 영어로 바꿔 주는 번역 도구예요. tr()과 QML용 번역기를 제공해요.
+# 부르는 곳: 대부분의 앱 백엔드(from i18n import tr), delayapp.run과 syskit.run_app(i18n.install).
 """UI language for the DelayOS apps (docs/en/i18n.md).
 
 The source texts are Korean and are shown as written only in a Korean session. Every other language looks texts up
@@ -47,6 +49,7 @@ _tables = None
 
 def _load():
     global _tables
+    # 주의(성능): 이걸 바꾸면 느려져요 — json은 번역표를 처음 읽을 때 불러와요.
     import json
     _tables = []
     for name in CHAIN:
@@ -104,6 +107,7 @@ def install(app):
     code = locale_code()
     if KOREAN:
         return code
+    # QML 번역은 Qt의 QTranslator(.qm 파일)로 해요. 파이썬으로 만든 번역기는 그리기 스레드와 GIL 때문에 멈출 수 있어요.
     from PySide6.QtCore import QTranslator
     app._delay_translators = []
     seen = set()

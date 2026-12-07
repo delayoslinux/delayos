@@ -1,3 +1,5 @@
+// 하는 일: 런처 페이지들의 공통 틀이에요(아이콘 + 제목 + 설명, 그 아래 스크롤되는 내용).
+// 부르는 곳: 같은 폴더의 *Page.qml 전부와 Wizard.qml 이 `Page { … }` 로 써요.
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.Basic as C
@@ -27,6 +29,7 @@ Item {
             enabled: app.ui.smooth && !app.lowEnd
             acceptedDevices: PointerDevice.Mouse
             onWheel: function(ev) {
+                // 굴러가는 중에 또 굴리면 지금 위치가 아니라 가려던 곳에서 이어 가요(휠을 빨리 돌려도 밀리지 않게)
                 var to = (glide.running ? glide.to : flick.contentY) - ev.angleDelta.y * 1.2
                 glide.stop(); glide.from = flick.contentY
                 glide.to = Math.max(0, Math.min(to, flick.contentHeight - flick.height)); glide.start()

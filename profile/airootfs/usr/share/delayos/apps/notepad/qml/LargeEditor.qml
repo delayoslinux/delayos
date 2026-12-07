@@ -1,3 +1,5 @@
+// 하는 일: 큰 파일용 편집 칸이에요. 화면에 보이는 줄만 그리고, 글은 파이썬(bigdoc.py)이 들고 있어요.
+// 부르는 곳: notepad/qml/Main.qml (큰 파일을 열 때만 Loader로 불러와요).
 import QtQuick
 import QtQuick.Templates as T
 import DelayUI
@@ -81,6 +83,7 @@ Item {
     readonly property int fontPx: Math.round(14 * zoom)
     FontMetrics { id: fm; font.family: Theme.mono; font.pixelSize: root.fontPx }
     readonly property real lineH: Math.max(8, fm.height)
+    // 주의(성능): 이걸 바꾸면 느려져요 — 화면에 보이는 줄 수만큼만 줄 칸을 만들어요(8개 단위로 올림).
     readonly property int pool: Math.ceil((Math.ceil(view.height / lineH) + 3) / 8) * 8
     property int topRow: 0
     property real topOff: -16              // 16 px of padding above the first row, as in Editor.qml
@@ -92,6 +95,7 @@ Item {
     property bool laying: false
     property int pass: 0
 
+    // 줄 번호 r은 줄 칸 (r % 개수)에 그려요. 스크롤하면 같은 칸을 돌려 써요.
     function slot(r) { return rep.count > 0 ? rep.itemAt(r % rep.count) : null }
     function itemOf(r) { const d = slot(r); return d && d.live && d.row === r ? d : null }
 
@@ -375,6 +379,7 @@ Item {
             if (cb) cb({ ok: ok, error: error, clean: clean })
         }
     }
+    // 주의(성능): 이걸 바꾸면 느려져요 — 선택한 글자 수는 120ms 뒤에 한 번만 물어봐요. 선택이 바뀔 때마다 바로 묻지 않아요.
     Timer { id: selSoon; interval: 120; onTriggered: root.selLength = root.doc ? root.doc.selectedLength() : 0 }
     Timer { id: relaySoon; interval: 0; onTriggered: { root.relayout(); root.clampEnd(); root.ensureBarsHx() } }
     function ensureBarsHx() { if (wrap && hx !== 0) hx = 0 }

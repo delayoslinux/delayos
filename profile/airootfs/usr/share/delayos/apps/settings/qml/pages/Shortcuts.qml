@@ -1,3 +1,5 @@
+// 하는 일: 키보드 단축키 페이지예요. DelayOS의 단축키를 읽기만 하는 목록으로 보여 줘요 (여기서 바꾸지는 않아요).
+// 부르는 곳: settings/qml/main.qml이 registry.js의 file: "Shortcuts"를 보고 pages/Shortcuts.qml을 불러와요.
 import QtQuick
 import QtQuick.Layouts
 import DelayUI

@@ -1,3 +1,5 @@
+// 하는 일: 진행 막대예요. 얼마나 됐는지 모를 때는 띠가 좌우로 움직여요.
+// 부르는 곳: android, delaystrap, drivers, macapps, settings, store, winengine의 QML.
 import QtQuick
 import DelayUI
 
@@ -12,6 +14,7 @@ Item {
     implicitHeight: thickness
     clip: true
     Rectangle { anchors.fill: parent; radius: height / 2; color: root.trackColor }
+    // 주의(성능): 이걸 바꾸면 느려져요 — 채움 막대는 너비를 바꾸지 않고 옆으로 밀어요. 너비를 바꾸면 프레임마다 도형을 다시 만들어요.
     // the fill is full width and slides in from the left (translation; root clips): a growing width
     // re-tessellated the rectangle every frame of the animation
     Rectangle {

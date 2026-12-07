@@ -1,3 +1,5 @@
+// 하는 일: 최근 60번의 값을 선 그래프로 그려요 (필요하면 온도 선을 하나 더 겹쳐 그려요).
+// 부르는 곳: taskmanager/qml/PerformancePage.qml (왼쪽 작은 그래프들과 오른쪽 큰 그래프).
 import QtQuick
 import DelayUI
 
@@ -13,6 +15,7 @@ Canvas {
     property real maxValue2: 100
     property color lineColor2: "#e8743b"
     renderStrategy: Canvas.Cooperative
+    // 주의(성능): 이걸 바꾸면 느려져요 — 값이나 크기·색이 바뀔 때만 다시 그려요. 타이머로 계속 그리게 바꾸면 쉬는 동안에도 CPU 를 써요
     onValuesChanged: requestPaint()
     onWidthChanged: requestPaint()
     onHeightChanged: requestPaint()
@@ -31,6 +34,7 @@ Canvas {
         if (grid) {
             ctx.strokeStyle = Theme.dark ? Qt.rgba(1, 1, 1, 0.06) : Qt.rgba(0, 0, 0, 0.06)
             ctx.lineWidth = 1
+            // 주의(성능): 이걸 바꾸면 느려져요 — 세로줄은 한 번에, 가로줄도 한 번에 그려요 (줄마다 따로 그리면 18번 그려요)
             // one stroke for the vertical lines and one for the horizontal ones (they were 18 strokes): lines of
             // one direction never overlap, and a crossing still gets both strokes, so the pixels are the same
             ctx.beginPath()

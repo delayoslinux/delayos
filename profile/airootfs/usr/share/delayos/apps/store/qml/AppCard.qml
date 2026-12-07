@@ -1,3 +1,5 @@
+// 하는 일: 스토어의 앱 카드 한 장이에요 (아이콘, 이름, 설명, 설치 버튼). 누르면 앱 화면이 열려요.
+// 부르는 곳: store/qml/main.qml 의 TileGrid (홈, 앱, 검색, Windows 앱 화면)
 import QtQuick
 import DelayUI
 import DelaySys

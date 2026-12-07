@@ -1,3 +1,5 @@
+// 하는 일: 앱 하나의 자세한 화면이에요 (이름, 설명, 스크린샷, 설치·열기·제거).
+// 부르는 곳: store/qml/main.qml (appPage, 앱 카드를 누르면 열려요)
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.Basic as C
@@ -22,6 +24,7 @@ Flickable {
     clip: true
     boundsBehavior: Flickable.StopAtBounds
     C.ScrollBar.vertical: C.ScrollBar { contentItem: Rectangle { implicitWidth: 4; radius: 2; color: Qt.rgba(0.5,0.5,0.5,0.4) } }
+    // 어려운 부분: 답이 늦게 오면 그사이 다른 앱으로 바뀌었을 수 있어요. 같은 앱일 때만 답을 받아요.
     function load() { loading = true; var id = appId; win.call("storeback.details", [id], function(r) { if (id !== page.appId) return; page.loading = false; page.a = (r && !r.error) ? r : null; if (page.a) appIn.play() }) }
     SAppear { id: appIn; targets: [head, shots, descBox, infoBox]; fromScale: 0.99 }
     Component.onCompleted: load()

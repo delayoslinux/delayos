@@ -1,3 +1,5 @@
+// 하는 일: FastFlag 설정 페이지예요 — Roblox 가 허용한 플래그를 스위치·슬라이더로 바꿔요.
+// 부르는 곳: main.qml 의 페이지 Loader(files.flagset). 저장은 dsback.set_fflags 가 해요.
 import QtQuick
 import QtQuick.Layouts
 import DelayUI
@@ -10,6 +12,7 @@ Page {
     icon: "g:sun"
     title: qsTr("FastFlag 설정")
     subtitle: qsTr("Roblox가 허용한 Fast Flag만 보여 줍니다. 다음에 Roblox를 시작할 때 적용됩니다.")
+    // app.st.fflags(목록)를 "이름 → 값" 표로 바꿔 둔 거예요. 아래 스위치·슬라이더가 모두 이 표를 봐요. 값에 null 을 보내면 플래그를 지워요(= 자동)
     readonly property var f: { var m = {}; (app.st.fflags || []).forEach(function(x) { m[x.name] = x.value }); return m }
     function has(n) { return pg.f[n] !== undefined }
     function setMany(m) { app.call("dsback.set_fflags", [m], function(r) { if (r && r.ok) app.load(); else toast.show(qsTr("저장하지 못했습니다"), "g:cross") }) }

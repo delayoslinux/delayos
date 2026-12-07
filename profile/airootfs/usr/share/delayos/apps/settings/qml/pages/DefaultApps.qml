@@ -1,3 +1,5 @@
+// 하는 일: 설정 › 앱 › 기본 앱 페이지예요. 기본 웹 브라우저를 고르고, 파일 형식별 기본 앱 설정으로 보내 줘요.
+// 부르는 곳: settings/qml/main.qml이 registry.js의 defaultapps 항목(file: "DefaultApps")을 보고 불러와요.
 import QtQuick
 import QtQuick.Layouts
 import DelayUI

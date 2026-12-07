@@ -1,4 +1,6 @@
 #!/usr/bin/python3 -I
+# 하는 일: 창 없이 Android 앱을 다루는 명령이에요. 앱 실행(launch), apk 설치, 제거, 중지, 상태 확인을 해요.
+# 부르는 곳: Android 앱의 .desktop 항목, delay-open, /usr/local/bin/delay-android, android/androidctl.py와 androidback.py, pacman 훅.
 # DelayOS Android on demand (Waydroid). Desktop entries of Android apps run "delay-android-app launch <package>".
 #   delay-android-app launch PKG | install FILE.apk... | fdroid | fdroid-app PKG | remove PKG | stop | status
 # Nothing is resident: the container and the session start with the first app and stop when its last window is

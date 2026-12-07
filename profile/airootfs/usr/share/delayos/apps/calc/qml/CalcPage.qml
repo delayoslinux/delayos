@@ -1,3 +1,5 @@
+// 하는 일: 표준 계산기와 공학용 계산기 화면이에요. 숫자판과 식 표시, 계산을 맡아요.
+// 부르는 곳: calc/qml/Main.qml.
 import QtQuick
 import DelayUI
 import "engine.js" as E

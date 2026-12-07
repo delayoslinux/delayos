@@ -1,3 +1,5 @@
+// 하는 일: 메모장 창이에요. 탭, 메뉴, 상태 줄을 그리고 파일 열기/저장과 탭 상태 복원을 맡아요.
+// 부르는 곳: notepad/main.py.
 import QtQuick
 import QtQuick.Dialogs
 import DelayUI
@@ -52,6 +54,7 @@ TWindow {
     }
     // A big file: its tab is there at once (the window does not wait for the file), the file is read in a
     // thread, and the editor takes the text when it has arrived. Until then the tab cannot be typed into.
+    // 1MB가 기준이에요. 이보다 큰 파일은 스레드에서 읽고, 이보다 긴 저장 안 한 글은 따로 파일에 보관해요.
     readonly property int bigFile: 1000000          // bytes; also: unsaved text above this goes to a file of its own
     function openLater(p, t) {
         const path = backend.localPath(p)
@@ -234,6 +237,7 @@ TWindow {
     }
 
     onClosing: saveSession(true)
+    // 주의(성능): 이걸 바꾸면 느려져요 — 고친 뒤 3초 있다가 한 번만 저장해요. 주기 타이머를 쓰면 가만히 있어도 CPU를 써요.
     // save a few seconds after the last edit (no periodic timer: idle CPU stays at 0) and when the app quits
     Timer { id: sessionSoon; interval: 3000; onTriggered: win.saveSession() }
     Connections { target: Qt.application; function onAboutToQuit() { win.saveSession(true) } }
@@ -305,6 +309,7 @@ TWindow {
                 required property var model
                 anchors.fill: parent
                 visible: index === win.cur
+                // 주의(성능): 이걸 바꾸면 느려져요 — 큰 파일용 편집기는 큰 파일을 열 때만 불러와요.
                 // LargeEditor.qml (and bigdoc.py behind it) is only loaded when a large file is opened;
                 // newDoc() registers the QML type it imports
                 Component.onCompleted: {

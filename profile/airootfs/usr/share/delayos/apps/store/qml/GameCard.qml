@@ -1,3 +1,5 @@
+// 하는 일: 게임 카드 한 장이에요 (그림, 이름, 실행 방식 배지, 버튼 하나).
+// 부르는 곳: store/qml/GamesPage.qml, GameResults.qml, main.qml (Windows 앱 화면)
 import QtQuick
 import DelayUI
 import DelaySys

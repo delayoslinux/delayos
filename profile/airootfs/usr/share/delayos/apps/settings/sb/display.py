@@ -1,3 +1,5 @@
+# 하는 일: 화면 설정을 읽고 바꿔요. 해상도, 주사율, 배율, 방향, VRR, HDR, 야간 모드, 밝기.
+# 부르는 곳: settings/qml/pages/Display.qml ("sb.display.<함수>" 이름으로 불러요).
 """Display: kscreen-doctor (outputs, modes, scale, rotation), KWin night light, brightness."""
 import json
 import os
@@ -74,6 +76,7 @@ def outputs():
         # One entry per size. It used to be the first mode kscreen-doctor listed for that size, and that is
         # usually the 60 Hz one: picking a resolution dropped a 144/165/240 Hz screen to 60 Hz. The rate is now
         # chosen when the size is set (set_mode: the current rate, else the nearest, else the fastest).
+        # 해상도마다 가장 빠른 주사율의 모드 하나만 남겨요.
         sizes = {}
         for m in allm:
             k = _size(m)
@@ -125,6 +128,7 @@ def _keep_file(token):
     return os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "delay-display-keep." + token)
 
 
+# 되돌리기는 따로 띄운 작은 셸이 맡아요. 화면이 까맣게 나오거나 설정 창이 닫혀도 예전 화면으로 돌아와요.
 def _arm_revert(name, old_id):
     """puts mode old_id back on `name` after REVERT_S s unless confirm_mode(token) ran; a process of its own, so
     it also runs when the screen is black and Settings is closed"""
@@ -154,6 +158,7 @@ def revert_mode(name, old_id):
     return {"ok": rc == 0}
 
 
+# 순서가 중요해요: 지금 모드를 기억 → (모니터에 없는 해상도면 먼저 추가) → 바꾸기 → 되돌리기 예약.
 def set_mode(name, w, h, rate):
     """size w×h at the rate nearest to `rate` (pass the current rate: a resolution change keeps 144/165/240 Hz).
     A size the monitor does not list is added as a custom mode first. Returns the mode it was on before and a
@@ -263,6 +268,7 @@ def _bright_path():
 
 def brightness():
     p = _bright_path()
+    # 주의(성능): 이걸 바꾸면 느려져요 — 최대 밝기와 지금 밝기를 동시에 물어봐요. 차례로 물으면 두 배로 걸려요.
     mx, cur = parallel(lambda: out(p + ["brightnessMax"]), lambda: out(p + ["brightness"]))
     try:
         return {"available": int(mx) > 0, "value": int(cur) / int(mx)}

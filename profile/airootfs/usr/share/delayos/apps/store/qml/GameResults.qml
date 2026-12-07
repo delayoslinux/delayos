@@ -1,3 +1,5 @@
+// 하는 일: 검색 결과 위쪽에 나오는 게임 묶음이에요.
+// 부르는 곳: store/qml/main.qml (searchPage)
 import QtQuick
 import DelayUI
 import DelaySys
@@ -12,6 +14,7 @@ Column {
     visible: count > 0
     spacing: 10
     // swap: another query's games fade up in place (swapMs); the refresh after a catalog reload does not move
+    // 어려운 부분: 늦게 온 답은 버려요 (그사이 검색어가 바뀌었으면 맞지 않는 답이에요).
     function load(swap) {
         var q = query
         win.call("storegames.search", [q], function(r) {

@@ -1,3 +1,5 @@
+// 하는 일: 설정 페이지의 틀이에요. 큰 제목, 스크롤되는 내용 칸, 페이지가 들어오는 움직임, 검색한 줄로 가기를 맡아요.
+// 부르는 곳: 설정 페이지 25개 모두 (qml/pages/*.qml). main.qml 이 reshow()와 highlightKey()를 불러요.
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.Basic as C
@@ -49,6 +51,7 @@ Item {
         if (typeof page.refresh === "function") page.refresh()
         enter(dir)
     }
+    // 주의(성능): 이걸 바꾸면 느려져요 — 움직임은 첫 프레임이 그려진 뒤에 시작해요(startAfterFrame). 바로 시작하면 클릭 반응이 늦어져요.
     function enter(dir) {
         enterDir = dir
         pageIn.stop()
@@ -107,6 +110,7 @@ Item {
     // page-in: short fade (from 35 %, so the new page is there in the first frame) and slide
     opacity: 0.35
     transform: Translate { id: rise; y: 10 }
+    // 뒤에서 미리 만든 페이지(prebuilt)는 여기서 자료를 읽지 않아요. 처음 보일 때 reshow()가 읽어요.
     Component.onCompleted: {
         if (prebuilt) return
         if (typeof page.refresh === "function") page.refresh()

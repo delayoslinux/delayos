@@ -1,3 +1,5 @@
+// 하는 일: 창 배경 꾸미기예요(내 그림/GIF, 포인터를 따라오는 빛, 눈 내리기). 모두 기본은 꺼져 있어요.
+// 부르는 곳: main.qml 의 Loader 가 효과가 하나라도 켜졌을 때만 불러와요(외관 페이지에서 켜요).
 import QtQuick
 import QtQuick.Shapes
 import DelayUI
@@ -16,6 +18,7 @@ Item {
         fillMode: Image.PreserveAspectCrop
         asynchronous: true; cache: false
         opacity: u.bgOpacity
+        // 주의(성능): 이걸 바꾸면 느려져요 — 창이 앞에 있을 때만 움직여요. 뒤에 있으면 멈춰서 CPU 를 안 써요
         playing: visible && app.active
     }
     Rectangle { anchors.fill: parent; visible: u.bg !== ""; color: "black"; opacity: u.bgDim }
@@ -42,6 +45,7 @@ Item {
     }
     HoverHandler { id: hover; enabled: u.glow }
 
+    // 주의(성능): 이걸 바꾸면 느려져요 — 눈은 JS 타이머 없이 애니메이션만으로 움직여요(창이 뒤로 가면 멈춤)
     Repeater {
         model: u.snow ? 40 : 0
         Rectangle {

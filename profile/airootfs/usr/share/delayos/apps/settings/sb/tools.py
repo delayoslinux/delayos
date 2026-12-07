@@ -1,3 +1,6 @@
+# 하는 일: 도구 페이지의 상태(서비스, DNS, 패키지 캐시, 필요 없는 패키지 등)를 읽어요.
+#   바꾸는 일은 페이지(QML)가 pkexec delay-sys-helper로 직접 해요.
+# 부르는 곳: settings/qml/pages/Tools.qml이 win.call("sb.tools.…")로 불러요.
 """도구 (설정 › 시스템 › 도구): service options, DNS server, package repair tools, app shortcuts.
 
 Everything shown here is readable without privileges, so status() needs no pkexec: one call from the
@@ -16,6 +19,7 @@ DNS = {"1.1.1.1": "cloudflare", "8.8.8.8": "google", "9.9.9.9": "quad9", "94.140
 ENV = {"LC_ALL": "C"}
 
 
+# 주의(성능): 이걸 바꾸면 느려져요 — 여러 서비스를 systemctl 한 번으로 물어봐요. 서비스마다 따로 띄우지 않아요.
 def _show(scope, units):
     """systemctl [--user] show -p ... for several units in one process -> {Id: {prop: value}}"""
     rc, o = sh(["systemctl"] + scope + ["show", "-p", "Id,LoadState,UnitFileState,ActiveState", "--"] + units, 10, ENV)
@@ -71,6 +75,7 @@ def _dns():
     return "auto"
 
 
+# /proc의 프로세스 이름을 훑어서 pacman이 돌고 있는지 봐요 (이 앱이 띄운 읽기 전용 pacman은 빼요).
 def _pacman_running():
     """a pacman process is running. (Daemons like packagekitd idle for long and only hold the lock during a
     transaction: the helper checks who has the lock file open, which a user cannot see.)"""
@@ -130,6 +135,7 @@ def _orphans():
 
 
 
+# 주의(성능): 이걸 바꾸면 느려져요 — 여기는 빨라야 해요(약 8ms). pacman을 띄우는 느린 일은 details()에 둬요.
 def status():
     """What the page shows at once (about 8 ms: two systemctl processes side by side, the rest is file
     reads). The slow answer, the orphans (pacman reads its

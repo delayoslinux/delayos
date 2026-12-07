@@ -1,7 +1,10 @@
+// 하는 일: 드라이브 속성 대화 상자예요. 이름, 종류, 파일 시스템, 사용 중·여유 공간, 용량과 도넛 그림을 보여 줘요.
+// 부르는 곳: files/qml/Main.qml 의 Loader drvProps (속성을 처음 열 때 props.showFor() 가 만들어요).
 import QtQuick
 import QtQuick.Shapes
 import DelayUI
 
+// 주의(성능): 이걸 바꾸면 느려져요 — 이 대화 상자는 처음 열 때만 만들어요 (Main.qml 의 Loader). 창을 띄울 때 같이 만들지 마세요
 // 드라이브 속성 (Windows' 로컬 디스크 속성 › 일반): name, 종류, 파일 시스템, 사용 중 / 여유 공간 (bytes and
 // short form, with their colour), 용량, a donut of used vs free, device and mount point.
 // Loaded the first time it is needed (QtQuick.Shapes is not part of the window's start-up).

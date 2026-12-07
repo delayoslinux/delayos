@@ -1,3 +1,5 @@
+// 하는 일: 파일 탐색기 창 전체예요. 탭, 주소 줄, 명령 모음, 사이드바, 내용 영역, 메뉴, 대화 상자, 단축키가 여기 있어요.
+// 부르는 곳: files/main.py 의 main() 이 run(..., "qml/Main.qml") 으로 띄워요.
 import QtQuick
 import QtQuick.Window
 import QtQuick.Templates as T
@@ -43,6 +45,7 @@ TWindow {
         if (path.startsWith(p.endsWith("/") ? p : p + "/")) return -1
         return 0
     }
+    // 폴더로 가는 일은 모두 여기를 거쳐요: 움직임 방향 계산 → 뒤로 가기 기록 → backend.open()
     function go(p, noHistory) {
         if (!p) return
         navDir = dirTo(p)
@@ -100,6 +103,7 @@ TWindow {
     }
     function dragMove(d, target, item) {
         const now = Date.now()
+        // 주의(성능): 이걸 바꾸면 느려져요 — 마우스가 움직일 때마다 파이썬(dropMode)을 부르지 않고 0.15초에 한 번만 물어봐요
         // Ctrl / Shift can change while the pointer rests: ask again a few times a second, not per event
         dragHint(d, target, item, now - hintStamp > 150 || hintItem !== item ? backend.dropMode(target, d.proposedAction, d.supportedActions) : hintMode)
     }
@@ -175,6 +179,7 @@ TWindow {
         onAddRequested: win.newTab("home:")
         onMoveRequested: (a, b) => { tabs.move(a, b, 1); const h = win.hist.splice(a, 1)[0]; win.hist.splice(b, 0, h); if (win.cur === a) win.cur = b }
     }
+    // 탭 위에 겹쳐 놓은 "놓기 영역"이에요. 위치와 너비는 탭 줄(TTabStrip)의 탭 너비 _tabW 를 그대로 따라가요
     Repeater {       // tabs take drops; resting on another tab switches to it
         model: tabs
         delegate: DropTarget {
@@ -278,6 +283,7 @@ TWindow {
             height: 30
             iconName: "search"
             clearable: true
+            // 주의(성능): 이걸 바꾸면 느려져요 — 글자를 칠 때마다 setFilter 가 불려요. 폴더를 다시 읽지 않고 이미 읽어 둔 목록에서만 걸러요
             placeholderText: win.inTrash ? qsTr("휴지통 검색") : win.atHome ? qsTr("내 파일 검색") : qsTr("%1 검색").arg(backend.displayName(win.path))
             onDisplayTextChanged: if (!win.inSearch) backend.setFilter(displayText)     // with the composing syllable
             Keys.onReturnPressed: if (text.trim().length > 1) backend.search(text)
@@ -374,6 +380,7 @@ TWindow {
                 NumberAnimation { target: contentShift; property: "y"; from: contentIn.dy; to: 0; duration: Theme.pageMs; easing.type: Easing.OutCubic }
             }
 
+            // 주의(성능): 이걸 바꾸면 느려져요 — 홈 화면은 홈에 있을 때만 만들어요(Loader). 늘 만들어 두면 폴더만 볼 때도 메모리와 시작 시간을 써요
             Loader {
                 id: homeLoader
                 anchors.fill: parent
@@ -497,6 +504,7 @@ TWindow {
             anchors.rightMargin: 8
             anchors.verticalCenter: parent.verticalCenter
             spacing: 8
+            // (backend.viewRev, 값) 모양은 "viewRev 가 바뀌면 값을 다시 읽어라" 라는 뜻이에요 (쉼표 앞은 읽기만 하고 버려요)
             readonly property var drv: (backend.viewRev, backend.drive())      // viewRev: free space after an operation
             // the free-space text and bar only when the window is wide enough for both sides
             readonly property bool roomy: status.width >= 900
@@ -723,6 +731,7 @@ TWindow {
         }
     }
 
+    // 주의(성능): 이걸 바꾸면 느려져요 — 드라이브 속성 창은 처음 열 때 만들어요 (active: false). 미리 만들면 창을 띄울 때마다 안 쓰는 대화 상자 하나를 더 만들어요
     Loader { id: drvProps; active: false; sourceComponent: DriveProps {} }
     TMenu {
         id: driveMenu

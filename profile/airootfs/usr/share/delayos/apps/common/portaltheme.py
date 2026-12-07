@@ -1,3 +1,5 @@
+# 하는 일: 파일 열기/저장 창이 Qt 기본 창이 아니라 KDE의 평소 창으로 뜨게 환경 변수를 잠깐 바꿔요.
+# 부르는 곳: common/delayapp.py의 run, syskit/syskit.py의 run_app.
 """File dialogs of the DelayOS Qt Quick apps through the XDG portal (round 18).
 
 The apps run a QGuiApplication (no QtWidgets: faster start, less memory). KDE's platform theme only offers its native
@@ -13,6 +15,7 @@ import os
 PLUGIN = "/usr/lib/qt6/plugins/platformthemes/libqxdgdesktopportal.so"
 
 
+# use()는 앱 객체를 만들기 전에, done()은 만든 바로 뒤에 불러야 해요. 순서가 바뀌면 효과가 없어요.
 def use():
     """Returns True when it set QT_QPA_PLATFORMTHEME (pass that to done())."""
     if "QT_QPA_PLATFORMTHEME" in os.environ or not os.path.exists(PLUGIN):

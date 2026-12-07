@@ -1,3 +1,6 @@
+# 하는 일: 파일 탐색기의 본체예요. 폴더 읽기, 선택, 미리보기 그림, 복사·이동·휴지통·실행 취소를 맡아요.
+# 부르는 곳: /usr/bin/delay-files 가 import main 으로 불러요 (앱 메뉴의 org.delayos.Files.desktop → delay-files).
+#            화면은 이 파일의 main() 이 qml/Main.qml 을 띄워서 만들어요.
 """파일 탐색기 (DelayOS Files) — PySide6 backend: directory model, selection, thumbnails, file operations, trash, undo."""
 import datetime
 import json
@@ -13,6 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from delayapp import run, lazy, STARTUP_GATE  # noqa: E402
 from i18n import tr  # noqa: E402
 
+# 주의(성능): 이걸 바꾸면 느려져요 — 아래 모듈을 맨 위에서 바로 import 하면 창이 뜨기 전에 전부 읽느라 시작이 늦어져요
 # Not needed to show a folder, so imported at their first use instead of before the window is up:
 # fileops and transfer pull in shutil and zipfile (zlib, bz2, lzma), subprocess pulls in selectors and signal.
 fileops = lazy("fileops")
@@ -101,6 +105,7 @@ def human_time(ts, long=False):
         h = dt.hour % 12 or 12
         return tr("%(y)d년 %(m)d월 %(d)d일 %(wd)s %(ap)s %(h)d:%(min)02d") % {
             "y": dt.year, "m": dt.month, "d": dt.day, "wd": WEEK[dt.weekday()], "ap": ap, "h": h, "min": dt.minute}
+    # 주의(성능): 이걸 바꾸면 느려져요 — 파일마다 한 번씩 불려서, 오늘·어제 날짜는 1초에 한 번만 계산해 _DAYS 에 넣어 둬요
     # called once per file of a listing: today and yesterday are worked out once a second, not per file
     now = time.time()
     if now - _DAYS[0] > 1.0:
@@ -133,6 +138,7 @@ def _sort_name(item):
     return k
 
 
+# 주의(성능): 이걸 바꾸면 느려져요 — 확장자별로 답을 기억해 둬요. 없애면 큰 폴더에서 파일마다 종류를 다시 찾아요
 # Kind and icon of a file come from its name (QMimeDatabase, by extension). In a big folder most names end
 # alike, so the answer is kept per ending: everything from the first dot on, which is all that patterns
 # like *.jpg or *.tar.gz look at. Names that one of the other patterns matches (README*, makefile, *~, ...)
@@ -259,6 +265,7 @@ class FileModel(QAbstractListModel):
         self._stats = None
         self.selectionChanged.emit()
 
+    # 주의(성능): 이걸 바꾸면 느려져요 — 선택된 줄 번호만 set 으로 따로 들고 있어요. 모든 줄을 훑으면 파일 5만 개 폴더에서 키 한 번에 10 ms 걸려요
     # The rows that are selected, as a set next to the "selected" entry of each item: a click in a folder
     # of 50 000 files then touches the rows that change, not every row (it took 10 ms per key press).
     # None: not known (the items were replaced), built on the next use.
@@ -441,6 +448,7 @@ class FileModel(QAbstractListModel):
         return self._sel_stats()[1]
 
 
+# 주의(성능): 이걸 바꾸면 느려져요 — 휴지통 항목마다 불려요. strptime 은 느려서 흔한 날짜 모양은 손으로 잘라 읽어요
 def _trash_date(s):
     """DeletionDate of a .trashinfo ("2026-12-04T13:05:09") as a local time stamp, the same value as
     time.mktime(time.strptime(s, "%Y-%m-%dT%H:%M:%S")). The common case is taken apart by hand: strptime costs
@@ -553,6 +561,7 @@ class Backend(QObject):
         return self._job_state
     job = Property("QVariant", _get_job, notify=jobChanged)
 
+    # 어려운 부분: sortKey() 같은 슬롯은 QML 이 한 번만 읽어요. QML 쪽에서 viewRev 를 같이 읽게 해서, 값이 바뀌면 다시 읽게 만들어요
     # sortKey() / sortDesc() / showHidden() / drive() are plain slots: QML read them once, and the column
     # chevron, the 정렬/보기 menu checks and the free space stayed as they were at start. The bindings read
     # viewRev with them, which changes whenever one of them may have.
@@ -581,6 +590,7 @@ class Backend(QObject):
         job = None
         if path not in ("home:", TRASH_URL) and not path.startswith("search:"):
             path = os.path.abspath(os.path.expanduser(path))
+            # 주의(성능): 이걸 바꾸면 느려져요 — 폴더는 다른 스레드가 읽고 창은 OPEN_WAIT(0.03초)만 기다려요. 여기서 바로 읽으면 느린 폴더에서 창이 멈춰요
             # The folder is read in a thread, and this one waits for it only briefly: a folder on a
             # network drive that does not answer, or one with tens of thousands of files, must not
             # freeze the window. Nearly every folder is done within the wait and nothing changes for it.
@@ -633,6 +643,7 @@ class Backend(QObject):
         except OSError as ex:
             job.err = str(ex)
         finally:
+            # 주의(성능): 이걸 바꾸면 느려져요 — 큰 폴더(300개 넘음)는 읽는 스레드에서 미리 정렬해요. 창 스레드에서 정렬하면 그동안 창이 멈춰요
             if len(items) > 300:        # a big folder: put it in order here, not in the window's thread
                 try:
                     order = (self._sort, self._desc)
@@ -675,6 +686,7 @@ class Backend(QObject):
                     if self._pending is not None and self._pending.path == p and self._pending.hidden == self._showHidden:
                         return                      # being read right now
                     job = self._start_scan(p)
+                # 어려운 부분: 읽기를 얼마나 기다릴지 정해요. open() 이 이미 기다렸거나 지난번에 오래 걸린 폴더는 기다리지 않고, 끝나면 _scan_done() 이 이어받아요
                 wait = self.OPEN_WAIT if job.opening else self.RELOAD_WAIT
                 if getattr(job, "waited", False):
                     wait = 0            # open() has waited for it already
@@ -707,6 +719,7 @@ class Backend(QObject):
             it["selected"] = it["path"] in keep
         old = self.model._items
         if same and [i["path"] for i in old] == [i["path"] for i in items]:
+            # 주의(성능): 이걸 바꾸면 느려져요 — 항목이 그대로면 목록을 새로 만들지 않고 값만 바꿔요. set_items 로 바꾸면 타일을 전부 다시 만들고 스크롤 위치도 잃어요
             # same entries: update in place (keeps scroll position and selection)
             self.model._items = items
             self.model._sel = None
@@ -784,6 +797,7 @@ class Backend(QObject):
         self._search_gen += 1
         gen, path = self._search_gen, self._path
 
+        # 어려운 부분: 검색마다 번호(gen)를 매겨요. 새 검색이 시작되면 옛 검색 스레드는 번호가 달라진 걸 보고 스스로 그만둬요
         def work():
             res = []
             for dp, dns, fns in os.walk(base):
@@ -1053,6 +1067,7 @@ class Backend(QObject):
         except OSError:
             pass
         out.sort(reverse=True)
+        # 주의(성능): 이걸 바꾸면 느려져요 — 8개를 찾으면 바로 멈춰요. 홈 화면 첫 장면 전에 불리므로 모든 항목을 확인하면 시작이 늦어져요
         # newest first, and only until 8 are found: it used to test every bookmark of the file (GTK apps keep
         # hundreds) before the home page's first frame. Same result: a regular file, newest first, no repeats.
         seen, res = set(), []
@@ -1131,6 +1146,7 @@ class Backend(QObject):
     def openFile(self, path):
         QDesktopServices.openUrl(QUrl.fromLocalFile(path))
 
+    # 주의(성능): 이걸 바꾸면 느려져요 — 앱 목록(.desktop) 읽기는 20~80 ms 라서 스레드에서 미리 해 둬요. 창 스레드로 옮기면 첫 오른쪽 클릭이 멈칫해요
     # The .desktop index for 연결 프로그램 (every .desktop file parsed, 20-80 ms cold) was built on the GUI
     # thread at the first right-click. It is now built by a thread when something is first selected (a
     # right-click selects first), and the menu waits for that thread only if it is still running.
@@ -1396,6 +1412,7 @@ class Backend(QObject):
                            "fraction": min(1.0, frac), "to": display_name(j.dstdir)}
         self.jobChanged.emit()
 
+    # 어려운 부분: 복사 스레드가 여기서 멈춰 기다리고, 창의 대화 상자가 resolveConflict() 로 답을 넣어 주면 다시 움직여요
     def _ask_conflict(self, info):                   # worker thread; blocks until the dialog answers
         def side(st):
             size, mtime, is_dir = st
@@ -1652,6 +1669,7 @@ class Backend(QObject):
     def localPath(self, url):
         return QUrl(url).toLocalFile() if url.startswith("file:") else url
 # ---------- thumbnails (freedesktop cache) ----------
+# 어려운 부분: 미리보기 그림을 "이미지 프로바이더" 방식으로 되돌리면 창이 완전히 멈춰요(서로 기다리는 교착). 아래 영어 설명을 꼭 읽으세요
 # Made by up to four Python threads of our own and written to the freedesktop cache; QML then loads the PNG as a
 # plain file:// URL. (It was a Python image provider: Qt Quick calls a provider in its image thread, the provider
 # needs the GIL, and the GUI thread may hold the GIL while a folder listing makes QML load images and wait for that
@@ -1727,6 +1745,7 @@ def _make_thumbs():
         def url(self, path, big):
             key = (path, big)
             hit = self._ready.get(key)
+            # 주의(성능): 이걸 바꾸면 느려져요 — 보이는 그림마다, rev 가 바뀔 때마다 불려요. 여기서는 기억해 둔 답만 돌려주고 무거운 일은 스레드(_work)가 해요
             # (the local file name is kept next to the URL: this runs for every visible picture at every rev)
             if hit is not None and hit[0] and not os.path.exists(hit[2]):
                 hit = None              # the cached thumbnail was deleted meanwhile (cache cleaned): make it again
@@ -1743,6 +1762,7 @@ def _make_thumbs():
             return hit[0] if hit is not None else ""
 
         def _work(self):
+            # 주의(성능): 이걸 바꾸면 느려져요 — 첫 화면이 그려진 뒤에 일을 시작해요. 이 기다림을 빼면 시작할 때 CPU 를 뺏어서 창이 늦게 떠요
             STARTUP_GATE.wait(2)
             while True:
                 with self._cv:

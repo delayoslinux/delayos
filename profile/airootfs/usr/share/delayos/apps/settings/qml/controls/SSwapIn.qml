@@ -1,3 +1,5 @@
+// 하는 일: 같은 자리의 내용이 바뀔 때(상태 카드, 시계, 새 사진) 툭 바뀌지 않고 살짝 흐렸다가 또렷해지게 해요.
+// 부르는 곳: settings/qml/main.qml (프로필 사진), 설정 페이지 Accounts, Network, Time, Update (qml/pages/).
 import QtQuick
 import DelayUI
 
@@ -16,6 +18,7 @@ QtObject {
     property real fromOpacity: 0.4
     property real rise: 4
     property bool _armed: false
+    // 처음 값에는 움직이지 않도록, 만들어진 바로 다음에야 켜져요(_armed).
     Component.onCompleted: Qt.callLater(function() { s._armed = true })
     onValueChanged: play()
     function play() {

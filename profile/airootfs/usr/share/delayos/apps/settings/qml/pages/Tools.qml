@@ -1,3 +1,5 @@
+// 하는 일: 도구 페이지예요. 시스템 서비스 스위치, DNS 서버, 패키지 문제 해결 도구, 고급 옵션을 모아 놨어요.
+// 부르는 곳: settings/qml/main.qml이 registry.js의 file: "Tools"를 보고 pages/Tools.qml을 불러와요.
 import QtQuick
 import QtQuick.Layouts
 import DelayUI
@@ -29,6 +31,7 @@ SPage {
     readonly property var units: ({ oomd: "systemd-oomd", bluetooth: "bluetooth", ananicy: "ananicy-cpp" })
 
     // two calls side by side: the switches get their state from the fast one (about 8 ms)
+    // 주의(성능): 이걸 바꾸면 느려져요 — 빠른 상태(약 8ms)와 느린 목록(pacman, 약 90ms)을 따로 불러야 스위치가 바로 보여요.
     function load() {
         win.call("sb.tools.status", [], function(r) { pg.loading = false; if (r && !r.error) pg.st = r })
         win.call("sb.tools.details", [], function(r) { if (r && !r.error) pg.det = r })
@@ -63,6 +66,7 @@ SPage {
     function setDns(i) { if (job !== "" || dnsIds[i] === (st.dns || "auto")) return; spawn("dns", helper(["tools-dns", dnsIds[i]])) }
     property var _outBuf: null        // log text not yet shown (see onProcLine)
     function flushOut() { outFlush.stop(); if (_outBuf !== null) { outText = _outBuf; _outBuf = null } }
+    // 주의(성능): 이걸 바꾸면 느려져요 — 로그를 줄마다 화면에 넣으면 매번 글 전체를 다시 배치해요. 50ms에 한 번만 넣어요.
     Timer { id: outFlush; interval: 50; onTriggered: pg.flushOut() }
     function repair(r) {
         outFlush.stop(); _outBuf = null
@@ -98,6 +102,7 @@ SPage {
             pg.flushOut()
             var j = pg.job; pg.job = ""
             var cancelled = code === 126 || code === 127            // pkexec: authentication cancelled
+            // psd는 두 단계예요: 패키지 설치가 끝나면 이어서 서비스를 켜요.
             if (j === "opt-psd-install" && code === 0) { pg.load(); pg.spawn("opt-psd", ["systemctl", "--user", "enable", "--now", "psd.service"]); return }
             if (j.indexOf("rep-") === 0) pg.outCode = code
             if (j.indexOf("opt-") === 0) {
@@ -337,6 +342,7 @@ SPage {
     }
 
     // ---- confirmation (built at the first use, not when the page opens) ---------
+    // 주의(성능): 이걸 바꾸면 느려져요 — 확인 창은 처음 쓸 때 만들어요. 미리 만들면 페이지 여는 시간이 늘어요.
     Loader { id: dlgLoader; active: false; visible: false; sourceComponent: dlgComp }
     Component {
         id: dlgComp

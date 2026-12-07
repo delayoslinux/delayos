@@ -1,3 +1,5 @@
+// 하는 일: 설정 › 개인 설정 › 배경 페이지예요. 배경 화면을 고르거나 내 사진을 배경으로 써요.
+// 부르는 곳: settings/qml/main.qml이 registry.js의 background 항목(file: "Background")을 보고 불러와요.
 import QtQuick
 import QtQuick.Layouts
 import DelayUI
@@ -39,6 +41,7 @@ SPage {
                     radius: Theme.rSm
                     color: "transparent"
                     readonly property bool sel: ap.cur && ap.cur.id === modelData.id
+                    // 배경 그림은 작게 줄여서(sourceSize) 뒤에서(asynchronous) 읽어요. 둘 중 하나라도 빼면 페이지가 멈칫해요.
                     Image {
                         id: wimg
                         clip: true
@@ -54,6 +57,7 @@ SPage {
                     Rectangle { anchors.fill: parent; radius: Theme.rSm; color: Qt.rgba(1,1,1,0.10); visible: wma.containsMouse && !parent.sel }
                     MouseArea {
                         id: wma; activeFocusOnTab: true; onActiveFocusChanged: Theme.focusRing(parent, activeFocus); Keys.onPressed: (e) => Theme.keyClick(e, wma); anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        // 누르면 화면의 선택 표시를 먼저 바꾸고, 그다음 백엔드에 적용을 맡겨요. 실패하면 다시 읽어서 되돌려요.
                         onClicked: {
                             ap.st = Object.assign({}, ap.st, { wallpaper: modelData.id })
                             win.call("sb.appearance.set_wallpaper", [modelData.id], function(r) {

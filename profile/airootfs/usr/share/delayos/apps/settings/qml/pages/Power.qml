@@ -1,3 +1,5 @@
+// 하는 일: 전원 및 배터리 페이지예요. 배터리 상태, 전원 모드, 게임 모드, 화면 끄기·절전 시간을 보여 주고 바꿔요.
+// 부르는 곳: settings/qml/main.qml이 registry.js의 file: "Power"를 보고 pages/Power.qml을 불러와요.
 import QtQuick
 import QtQuick.Layouts
 import DelayUI
@@ -18,6 +20,7 @@ SPage {
     // own entry instead of 10분, which looked as if it were set
     readonly property int screenCur: p.screenOff === 0 ? 0 : (p.screenOff || 600)
     readonly property int sleepCur: p.sleepAction === 0 ? 0 : (p.sleep || 1800)
+    // 목록에 없는 시간(KDE 설정에서 고른 값)은 따로 한 줄로 끼워 넣고, '안 함'(0)은 늘 맨 끝에 둬요.
     function tlist(cur) {
         var l = times.filter(function(s) { return s > 0 })
         if (cur > 0 && l.indexOf(cur) < 0) { l.push(cur); l.sort(function(a, b) { return a - b }) }

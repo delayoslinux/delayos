@@ -1,3 +1,5 @@
+// 하는 일: 시작 프로그램 페이지예요. 로그인할 때 자동으로 켜지는 앱을 보여 주고 켜거나 꺼요.
+// 부르는 곳: settings/qml/main.qml이 registry.js의 file: "Startup"을 보고 pages/Startup.qml을 불러와요.
 import QtQuick
 import QtQuick.Layouts
 import DelayUI

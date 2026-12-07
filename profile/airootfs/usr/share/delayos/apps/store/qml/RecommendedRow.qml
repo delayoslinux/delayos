@@ -1,3 +1,5 @@
+// 하는 일: 홈 화면의 "추천 앱 한 번에 설치" 줄이에요.
+// 부르는 곳: store/qml/main.qml (homePage)
 import QtQuick
 import DelayUI
 import DelaySys

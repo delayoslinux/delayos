@@ -1,3 +1,5 @@
+// 하는 일: 모양 설정(다크/라이트, 강조색, 독 모양, 배경 그림)의 지금 상태를 한곳에 모아 둔 것이에요.
+// 부르는 곳: 설정 페이지 Background, Colours, Personalisation, System (qml/pages/).
 import QtQuick
 import DelayUI
 
@@ -25,6 +27,7 @@ QtObject {
     function thumb(w, dark) { return w ? (dark ? w.night : w.day) : "" }
     // both backend calls at once (they were one after the other: the page waited for the sum); the answers are
     // applied together, so `cur` never shows the first wallpaper of the list before the state has arrived
+    // 주의(성능): 이걸 바꾸면 느려져요 — 두 요청을 한꺼번에 보내요. 차례로 보내면 기다리는 시간이 둘을 더한 만큼 돼요.
     function load() {
         var got = { n: 0, st: null, walls: null }
         function done() {

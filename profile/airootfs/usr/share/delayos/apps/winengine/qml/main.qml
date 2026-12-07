@@ -1,3 +1,5 @@
+// 하는 일: Windows 프로그램을 여는 동안 보이는 작은 '딜레이엔진' 대화상자(여는 중 / 열 수 없음 / 안티치트 안내).
+// 부르는 곳: /usr/bin/delay-winengine FILE.exe (engine.py의 Engine이 'engine'이라는 이름으로 들어와요).
 import QtQuick
 import QtQuick.Window
 import DelayUI
@@ -16,6 +18,7 @@ Window {
     title: qsTr("딜레이엔진")
     color: Theme.windowBg
     flags: Qt.Dialog
+    // 처음엔 숨겨 두고, 0.8초가 지나도 앱 창이 안 떴을 때만 보여요(빨리 뜨는 앱은 이 창을 볼 일이 없어요).
     // no entry animation; appears ~0.8 s after launch unless the app window was faster
     Timer { running: true; interval: 800; onTriggered: { if (engine.state === "waiting" || engine.state === "error") dlg.visible = true } }
     Connections { target: engine; function onStateChanged() { if (engine.state === "error" || engine.state === "blocked") dlg.visible = true } }

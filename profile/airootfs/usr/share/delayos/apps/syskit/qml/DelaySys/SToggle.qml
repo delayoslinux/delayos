@@ -1,3 +1,5 @@
+// 하는 일: 켜고 끄는 스위치예요.
+// 부르는 곳: android와 delaystrap의 QML. 설정 페이지는 settings/qml/controls/의 같은 이름 파일을 대신 써요.
 import QtQuick
 import DelayUI
 
@@ -13,6 +15,7 @@ Item {
     // keyboard: Tab / ↑ ↓ reach it, Space / Enter / ← → switch it
     activeFocusOnTab: true
     onActiveFocusChanged: Theme.focusRing(track, activeFocus)
+    // 눌러도 checked에 직접 쓰지 않아요. 쓰면 페이지가 걸어 둔 바인딩이 끊겨요.
     // A click never writes `checked`: the page binds it to the real state (checked: !!cfg.x), and an
     // assignment would end that binding for good (the switch then no longer followed a preset, a profile
     // import, or a write that failed). `on` shows the pick until `checked` changes; a pick the page did

@@ -1,3 +1,5 @@
+// 하는 일: 왼쪽 사이드바예요. 홈, 고정한 폴더, 즐겨찾기, 드라이브, 휴지통으로 가는 목록이고 끌어다 놓기도 받아요.
+// 부르는 곳: files/qml/Main.qml (Sidebar { id: side }).
 import QtQuick
 import QtQuick.Templates as T
 import DelayUI
@@ -13,6 +15,7 @@ Item {
 
     property var pins: backend.pinned()
     Connections { target: backend; function onPinnedChanged() { sb.pins = backend.pinned() } }
+    // (backend.viewRev, 값): viewRev 가 바뀌면(복사·삭제가 끝난 뒤) 남은 공간을 다시 읽어요
     readonly property var drv: (backend.viewRev, backend.drive())
 
     DropArea {       // empty sidebar space: drop a folder to pin it (the items above it take drops for themselves)

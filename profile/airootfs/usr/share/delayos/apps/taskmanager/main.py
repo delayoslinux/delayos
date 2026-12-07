@@ -1,3 +1,6 @@
+# 하는 일: 작업 관리자의 본체예요. /proc 을 읽어 프로세스 목록과 성능 수치를 만들고, 작업 끝내기·시작 앱·서비스 관리를 맡아요.
+# 부르는 곳: /usr/bin/delay-taskmanager 가 import main 으로 불러요 (앱 메뉴의 org.delayos.TaskManager.desktop → delay-taskmanager).
+#            측정 도구 apps/_bench/uibench.py 의 tm 명령도 이 파일의 Backend 를 직접 불러요.
 """작업 관리자 (DelayOS Task Manager) — PySide6 backend.
 
 Refreshes only while the window is visible (QML sets `active`); 1 s by default.
@@ -29,6 +32,7 @@ from i18n import tr  # noqa: E402
 from PySide6.QtCore import (QObject, Slot, Signal, Property, QTimer, QAbstractListModel, QModelIndex, Qt,  # noqa: E402
                             QByteArray, ClassInfo)
 
+# 주의(성능): 이걸 바꾸면 느려져요 — 아래 모듈은 처음 쓸 때 읽어요(lazy). 맨 위에서 바로 import 하면 창이 뜨기 전에 전부 읽느라 시작이 늦어져요
 # needed for single actions only (end task, run, start-up apps, services), not for showing the window
 json = lazy("json")
 hwinfo = lazy("hwinfo")      # hardware details of the 성능 page (imported when that page is first sampled)
@@ -50,6 +54,7 @@ PROC_STATE = {b"R": "running", b"S": "sleeping", b"D": "disk-sleep", b"T": "stop
 ROLES = ["key", "kind", "depth", "name", "icon", "count", "expanded", "status", "cpu", "mem", "disk", "net",
          "pid", "user", "cmd", "threads", "hcpu", "hmem", "hdisk"]
 
+# 주의(성능): 이걸 바꾸면 느려져요 — /proc 파일을 1초마다 수백 개 읽어요. 보통의 open() 은 파일 객체를 만들고 글자로 바꾸느라 몇 배 느려요
 _open, _osread, _close = os.open, os.read, os.close
 
 
@@ -124,6 +129,7 @@ class RowModel(QAbstractListModel):
                 return i
         return -1
 
+    # 주의(성능): 이걸 바꾸면 느려져요 — 보이는 칸마다 불려요(정렬 한 번에 약 500번). 검사나 계산을 한 줄만 더해도 그만큼 곱해져요
     def data(self, index, role, _key={Qt.UserRole + i: r for i, r in enumerate(ROLES)}.get):
         # called once per visible cell and role after every change (a sort re-reads ~500 of them): one
         # dict lookup for the role name, row() instead of isValid() + row() (an invalid index has row -1)
@@ -135,6 +141,7 @@ class RowModel(QAbstractListModel):
         except IndexError:
             return None
 
+    # 주의(성능): 이걸 바꾸면 느려져요 — 바뀐 줄과 바뀐 칸(역할)만 화면에 알려요. 전부 알리면 1초마다 보이는 칸을 모두 다시 읽어요
     def _emit_changed(self, before, rows):
         """dataChanged for the runs of rows whose content differs, naming the roles that differ.
         On an idle system most rows read the same from one second to the next, and in a row that did change
@@ -168,6 +175,7 @@ class RowModel(QAbstractListModel):
         self._rows = rows
         self._emit_changed(cur, rows)
 
+    # 주의(성능): 이걸 바꾸면 느려져요 — 줄을 필요한 만큼만 넣고 빼요. 모델 전체를 새로 만들면(reset) 1초마다 줄을 다 부수고 스크롤 위치도 잃어요
     def _restructure(self, cur, old, new, rows):
         """Make the model as long as `rows`, with as few structural changes as possible. Returns the rows the
         view now shows at each position (same length as `rows`), for _emit_changed.
@@ -340,6 +348,7 @@ class Sampler:
                     continue
                 pid = int(name)
                 ino = ent.inode()
+                # 주의(성능): 이걸 바꾸면 느려져요 — 커널 스레드(/proc 항목의 대부분)는 한 번 알아낸 뒤로 파일을 열지도 않고 건너뛰어요
                 if kth.get(pid) == ino:                   # known kernel thread (the inode is per process)
                     nkth[pid] = ino
                     continue
@@ -352,6 +361,7 @@ class Sampler:
                         _close(fd)
                 except OSError:
                     continue
+                # 주의(성능): 이걸 바꾸면 느려져요 — stat 내용이 지난번과 똑같으면(자고 있는 프로세스) 다른 파일을 읽지 않고 지난 결과를 그대로 써요
                 # Fast path: /proc/<pid>/stat byte for byte as one sweep ago (same CPU time, state, RSS, page
                 # faults, threads): the process slept through the interval. Most of an idle desktop's processes
                 # do, every second. They cost one read instead of three to four, and nothing is parsed; their
@@ -376,6 +386,7 @@ class Sampler:
                     procs.append(d)
                     continue
                 try:
+                    # 어려운 부분: 프로세스 이름에 괄호나 빈칸이 들어 있을 수 있어서, 마지막 ")" 뒤부터 칸을 나눠요
                     rp = raw.rindex(b")")
                     fs = raw[rp + 2:].split()             # fs[0] = state, the field after "(comm)"
                     ppid = int(fs[1])
@@ -396,6 +407,7 @@ class Sampler:
                 except (OSError, ValueError, IndexError):
                     continue
                 st = old_static.get(pid)
+                # 어려운 부분: 이름·명령줄은 처음 볼 때와 그다음 한 번, 두 번만 읽어요 (막 생긴 프로세스는 곧 이름이 바뀔 수 있어요). st[6] 이 읽은 횟수예요
                 if st is None or st[0] != start or st[6] < 2:
                     comm = raw[raw.index(b"(") + 1:rp].decode("utf-8", "replace")
                     st = self._static(base, comm, start, st)
@@ -660,6 +672,7 @@ class Backend(QObject):
         self._lock = _thread.allocate_lock()
         self._busy = False        # a sweep is running
         self._pending = None      # (procs, totals, perf) from the worker
+        # 어려운 부분: 읽는 스레드 → 창 스레드로 결과를 넘기는 통로예요. QueuedConnection 이라서 _ingest 는 늘 창 스레드에서 돌아요
         self._sampled.connect(self._ingest, Qt.QueuedConnection)
         self._svc_done.connect(self.servicesChanged, Qt.QueuedConnection)
         self.timer = QTimer(self)
@@ -671,6 +684,7 @@ class Backend(QObject):
         self._db_ready.connect(self._schedule, Qt.QueuedConnection)
         self._load_conf()
         self._page = self.startPage if isinstance(self.startPage, str) else "processes"
+        # 주의(성능): 이걸 바꾸면 느려져요 — 창을 만드는 동안 첫 읽기를 미리 시작해요. 빼면 창이 뜬 뒤에야 목록이 채워져요
         self.tick()               # first sweep now, in the background, while Qt and the window are being set up
 
     # ---------- config ----------
@@ -721,6 +735,7 @@ class Backend(QObject):
         self.activeChanged.emit()
     active = Property(bool, _get_active, _set_active, notify=activeChanged)
 
+    # 주의(성능): 이걸 바꾸면 느려져요 — 창이 최소화되거나 가려지면 새로 고침을 멈추는 스위치예요. 없애면 안 보이는 동안에도 1초마다 CPU 를 써요
     def windowExposed(self, exposed):
         # Called by lean.py. QML binds `active` to this, so sampling stops while nobody can see the window
         # and starts again, with a sample at once, before the first frame after it is back.
@@ -952,6 +967,7 @@ class Backend(QObject):
         if not status:
             status = fallback
         one = len(procs) == 1
+        # 주의(성능): 이걸 바꾸면 느려져요 — 화면에 보이는 값이 그대로면 지난번 줄(dict)을 그대로 다시 써요. 숫자를 글자로 바꾸는 일과 비교를 건너뛰어요
         # Most rows read the same as one refresh ago (an idle process: 0 %, the same memory to 0.1 MB). Such a
         # row is the very same dict as last time: no number is formatted again, and RowModel sees `is` and
         # skips comparing its 22 fields. The signature holds everything the dict is made of, at the
@@ -1216,6 +1232,7 @@ class Backend(QObject):
         m = s.mem
         total = m.get("MemTotal", 0)
         avail = m.get("MemAvailable", m.get("MemFree", 0))
+        # 주의(성능): 이걸 바꾸면 느려져요 — 성능 페이지를 보고 있지 않으면 여기서 돌아가요. 아래의 센서·디스크·GPU 읽기는 그 페이지에서만 해요
         if self._page != "performance" and self._perf_built:
             # keep histories warm cheaply (totals only)
             self._push("cpu", totals["cpu"])
@@ -1595,6 +1612,7 @@ class Backend(QObject):
         except OSError:
             pass
         out.sort(key=lambda r: r["name"].lower())
+        # 게시자 이름은 pacman 을 불러야 알 수 있어서 스레드에서 한 번만 찾아요. 페이지(StartupPage.qml)가 2.5초 뒤에 목록을 다시 읽어 채워요
         if not getattr(self, "_pub_started", False):
             self._pub_started = True
             _thread.start_new_thread(self._fill_publishers, (entries,))

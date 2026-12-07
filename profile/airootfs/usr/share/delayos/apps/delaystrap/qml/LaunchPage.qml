@@ -1,3 +1,5 @@
+// 하는 일: 배포 페이지예요 — Roblox 를 켤 때 쓰는 옵션(수직 동기화, gamescope, CPU·메모리 제한), 정리, 문제 진단.
+// 부르는 곳: main.qml 의 페이지 Loader(files.deploy). 옵션은 dsback.set_opt 가 launch.conf 에 저장해요.
 import QtQuick
 import QtQuick.Layouts
 import DelayUI
@@ -51,6 +53,7 @@ Page {
         if (msg === "") app.setOpt(key, v)
         else pg.setOpt(key, v)
     }
+    // 주의(성능): 이걸 바꾸면 느려져요 — 세 가지를 뒤에서 동시에 물어봐요(xdg-mime 과 폴더 크기 재기는 오래 걸려서 화면을 기다리게 하면 안 돼요)
     Component.onCompleted: {
         app.call("dsback.gpu", [], function(r) { if (r) { pg.hw = r; pg.hwKnown = true } })
         app.call("dsback.handler_status", [], function(r) { pg.links = r })
@@ -73,6 +76,7 @@ Page {
     SRow { icon: "g:hdd"; title: qsTr("CPU 코어 제한"); subtitle: qsTr("비우면 자동(GameMode가 X3D/P-코어를 고릅니다). 예: 0-7 (CPU ") + pg.hw.cpus + qsTr("개)")
         SField { id: cpusField; implicitWidth: 120; search: false; text: pg.o.cpus || ""; placeholder: qsTr("자동")
                  onEditingFinished: pg.commit(cpusField, "cpus", pg.cpusOk, pg.hwKnown ? qsTr("CPU 번호는 0부터 ") + (pg.hw.cpus - 1) + qsTr("까지 입력하세요 (예: 0-") + (pg.hw.cpus - 1) + qsTr(" 또는 0,2,4)") : qsTr("CPU 번호를 0-7 또는 0,2,4처럼 입력하세요"))
+                 // 페이지가 닫힐 때도 한 번 더 저장해요(칸에 적어 놓고 바로 다른 페이지를 누른 경우)
                  Component.onDestruction: pg.commit(cpusField, "cpus", pg.cpusOk, "") } }
     SRow { icon: "g:hdd"; title: qsTr("메모리 제한"); subtitle: qsTr("Roblox가 쓸 수 있는 최대 메모리(GB). 비우면 제한 없음 (전체 ") + pg.hw.memGB + " GB)"
         SField { id: memField; implicitWidth: 120; search: false; text: pg.o.mem || ""; placeholder: qsTr("제한 없음")

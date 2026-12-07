@@ -1,3 +1,5 @@
+// 하는 일: 설정 › 앱 페이지예요. 설치된 앱, 기본 앱, 시작 프로그램 같은 아래 페이지로 가는 목록이에요.
+// 부르는 곳: settings/qml/main.qml이 registry.js의 apps 항목(file: "Apps")을 보고 불러와요.
 import QtQuick
 import QtQuick.Layouts
 import DelayUI

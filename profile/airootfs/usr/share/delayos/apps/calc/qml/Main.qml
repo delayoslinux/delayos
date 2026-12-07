@@ -1,3 +1,5 @@
+// 하는 일: 계산기 창이에요. 위쪽 제목 줄, 모드 메뉴, 기록 패널을 그리고 지금 모드의 페이지를 불러와요.
+// 부르는 곳: calc/main.py.
 import QtQuick
 import QtQuick.Templates as T
 import DelayUI
@@ -71,6 +73,7 @@ TWindow {
         }
     }
 
+    // 주의(성능): 이걸 바꾸면 느려져요 — 지금 모드의 페이지 하나만 만들어요. 모든 페이지를 만들면 시작이 늦어져요.
     Loader {
         id: pageLoader
         anchors.top: header.bottom

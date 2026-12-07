@@ -1,3 +1,5 @@
+# 하는 일: 스토어 "게임" 화면의 게임 목록을 읽고, 게임마다 이 PC에서 어떻게 실행되는지와 버튼이 할 일을 정해요.
+# 부르는 곳: store/qml/GameStore.qml, GameResults.qml 이 sys.call("storegames.view" / "storegames.search")로 불러요.
 """DelayOS Store > 게임: the game catalog with an honest "how does it run here" badge.
 
 Data: /usr/share/delayos/store/games.json (+ /etc/delayos/store/games.d/*.json, same format, for site additions).
@@ -105,6 +107,7 @@ def _norm(d):
     }
 
 
+# 주의(성능): 이걸 바꾸면 느려져요 — 파일이 그대로면 읽어 둔 목록을 다시 써요 (매번 JSON을 읽지 않아요)
 def _load():
     files = [DATA] + sorted(glob.glob(DATA_D + "/*.json"))
     sig = []
@@ -218,6 +221,7 @@ def _how_text(g):
     return ""
 
 
+# 어려운 부분: 게임 하나의 버튼이 할 일(실행 / 먼저 Steam 설치 / Flatpak 설치 / 안내)을 여기서 골라요.
 def _act(g, st):
     h, t = g["how"], g["how"]["type"]
     if g["platform"] == "unsupported":
@@ -255,6 +259,7 @@ def _act(g, st):
     return False, {"kind": "manual", "label": tr("설치 방법"), "icon": "help-about"}
 
 
+# 주의(성능): 이걸 바꾸면 느려져요 — 설치 상태는 답 하나에 한 번만 알아봐요 (게임마다 하면 160번이에요)
 def _state():
     """What is installed, looked up once per answer (not once per game)."""
     have = _flatpaks()

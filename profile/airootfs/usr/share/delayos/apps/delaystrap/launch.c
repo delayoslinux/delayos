@@ -1,3 +1,6 @@
+// 하는 일: Roblox 를 가장 빨리 켜는 작은 C 프로그램이에요(Sober 확인 → launch.conf 읽기 → flatpak 실행).
+// 부르는 곳: org.delayos.delaystrap.desktop 의 Exec, roblox:// 링크, 창의 [플레이] 버튼(qml/main.qml), store/storegames.py.
+//   common/delay-cache-build 가 cc 로 빌드해요. /usr/bin/delaystrap(bash)와 같은 일을 하니 둘을 함께 고치세요.
 /* DelayStrap hot path: the desktop entry, roblox:// links and 플레이 start here (docs/delaystrap.md).
  *
  * Same behaviour as /usr/bin/delaystrap (the bash version, kept for the command line and as the fallback),
@@ -94,6 +97,7 @@ int main(int argc, char **argv) {
     if (xc && *xc) snprintf(conf, sizeof conf, "%s/delaystrap", xc); else snprintf(conf, sizeof conf, "%s/.config/delaystrap", home);
 
     /* once per user, after Sober wrote its config: the low-latency (or weak-PC) preset on unset keys */
+    // 주의(성능): 이걸 바꾸면 느려져요 — preset.done 이 있으면 파이썬을 띄우지 않아요(파이썬 한 번이 이 프로그램 전체보다 훨씬 오래 걸림)
     snprintf(path, sizeof path, "%s/preset.done", conf);
     if (!exists(path)) {
         char cfg[4200]; snprintf(cfg, sizeof cfg, "%s/.var/app/" APP "/config/sober/config.json", home);
@@ -148,6 +152,7 @@ int main(int argc, char **argv) {
         while (fgets(line, sizeof line, w)) {
             line[strcspn(line, "\n")] = 0;
             if (!*line || *line == '#') continue;
+            // fork 를 두 번 해요: 손자만 남겨서 좀비 프로세스가 안 생기고, Roblox 실행이 이 명령이 끝나길 기다리지 않아요
             if (fork() == 0) {
                 setsid();
                 int nul = open("/dev/null", O_RDWR);
@@ -160,6 +165,7 @@ int main(int argc, char **argv) {
         fclose(w);
     }
 
+    // 감싸는 순서: systemd-run(메모리 제한) → taskset(CPU) → gamescope → flatpak. bash 판(/usr/bin/delaystrap)과 같아야 해요
     char *v[n + 28]; int k = 0;
     char memprop[64], gw[16], gh[16];
     if (*mem) {

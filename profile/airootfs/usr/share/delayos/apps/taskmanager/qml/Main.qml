@@ -1,3 +1,5 @@
+// 하는 일: 작업 관리자 창 전체예요. 위쪽 검색 칸, 왼쪽 메뉴, 오른쪽에 고른 페이지를 보여 줘요.
+// 부르는 곳: taskmanager/main.py 의 main() 이 run(..., "qml/Main.qml") 으로 띄워요.
 import QtQuick
 import QtQuick.Window
 import DelayUI
@@ -15,11 +17,13 @@ TWindow {
     property bool railOpen: true
     readonly property bool live: page === "processes" || page === "performance" || page === "details" || page === "users" || page === "apphistory"
 
+    // 주의(성능): 이걸 바꾸면 느려져요 — 이 한 줄이 창이 안 보이거나 숫자가 없는 페이지일 때 새로 고침을 멈춰요. 없애면 숨어서도 CPU 를 써요
     // refresh only while visible and on a live page
     Binding { target: backend; property: "active"; value: win.visible && backend.exposed && win.live }
     // The page the Loader holds. On a switch the old page goes first: its table would otherwise follow the
     // list of the new page row by row (other rows, other order) only to be destroyed a moment later.
     property string shown: ""
+    // 순서가 중요해요: 옛 페이지를 먼저 없애고(shown = "") → 백엔드에 새 페이지를 알리고 → 새 페이지를 만들어요
     function showPage() { shown = ""; backend.setPage(page); shown = page }
     onPageChanged: showPage()
     Component.onCompleted: showPage()    // The window list comes from KWin (a script loaded over D-Bus, three round trips): asked for when the
@@ -121,6 +125,7 @@ TWindow {
             }
         }
 
+        // 주의(성능): 이걸 바꾸면 느려져요 — 성능 페이지는 한 번 만들면 숨기기만 해요. 올 때마다 새로 만들면 그래프 여섯 개를 다시 그려서 클릭이 굼떠요
         // 성능 is kept once it was built (it has no rows of the shared table model, and its six graphs were
         // created again at every visit, most of the time of that click). Hidden it costs nothing: the backend
         // only makes its data while it is the page shown.

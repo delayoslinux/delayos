@@ -1,3 +1,5 @@
+# 하는 일: 최소화됐거나 뒤에 있는 내 앱 창을 KWin에 부탁해서 앞으로 꺼내요.
+# 부르는 곳: common/delayapp.py와 syskit/syskit.py의 raiseWindow.
 """Bring this app's window to the front, out of the minimised state, through KWin (round 18, GitHub issue #1).
 
 A second start of a single-instance app (설정 opened again from the desktop menu while it is minimised) hands
@@ -41,6 +43,7 @@ def raise_window(desktop_file_name):
     try:
         with open(path, "w", encoding="utf-8") as f:
             f.write(SCRIPT % json.dumps(desktop_file_name))
+        # 순서가 중요해요. 같은 이름의 예전 스크립트를 내리고(unload), 새로 올리고(load), 실행해요.
         _call("/Scripting", "org.kde.kwin.Scripting", "unloadScript", name)
         r = _call("/Scripting", "org.kde.kwin.Scripting", "loadScript", path, name)
         if not (r and isinstance(r[0], int) and not isinstance(r[0], bool) and r[0] >= 0):

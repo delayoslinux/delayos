@@ -1,3 +1,5 @@
+// 하는 일: 빠른 미리 보기예요 (Space 키). 창 위에 어두운 막을 깔고 사진·글·아이콘을 크게 보여 줘요.
+// 부르는 곳: files/qml/Main.qml (QuickLook { id: quick }; quick.show() / quick.hide()).
 import QtQuick
 import QtQuick.Templates as T
 import DelayUI
@@ -79,6 +81,7 @@ Item {
                 source: ql.shown && ql.info && ql.info.isImage ? backend.toUrl(ql.path) : ""
                 fillMode: Image.PreserveAspectFit
                 asynchronous: true
+                // 주의(성능): 이걸 바꾸면 느려져요 — 그림 크기를 256 px 단위로만 바꿔요. 창 크기에 그대로 맞추면 1 px 움직일 때마다 사진을 다시 풀어요
                 // in steps of 256 px: every pixel of a window resize decoded the whole photo again
                 sourceSize: Qt.size(Math.ceil(card.width * 1.5 / 256) * 256, Math.ceil(card.height * 1.5 / 256) * 256)
                 autoTransform: true

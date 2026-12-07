@@ -1,3 +1,6 @@
+# 하는 일: Debian·Ubuntu·Fedora 앱을 "Linux 앱 지원"(Distrobox + Podman) 안에 설치하고 지우고, 시작 메뉴에 넣어요.
+# 부르는 곳: store/qml/LinuxPage.qml 이 sys.call("linuxapps.함수이름")으로,
+#   /usr/bin/delay-linuxapp 이 linuxapps.main()으로 불러요.
 """Store page "다른 리눅스 앱": apps of Debian, Ubuntu and Fedora in a Distrobox container (Podman), standard library only.
 
 Used by the Store (qml/LinuxPage.qml, through sys.call) and by /usr/bin/delay-linuxapp (the same code from a terminal,
@@ -153,6 +156,7 @@ def _tools():
     return bool(shutil.which("distrobox") and shutil.which("podman"))
 
 
+# 주의(성능): 이걸 바꾸면 느려져요 — podman을 실행하지 않고 파일만 읽어요 (실행하면 느리고 프로세스가 남아요)
 def _box_names():
     """Container names from Podman's own record on disk (no podman process: asking it would start its pause process)."""
     names = set()
@@ -189,6 +193,7 @@ def catalog(distro):
 
 # ---- search ---------------------------------------------------------------------------------------------
 def _get_json(url, timeout=8):
+    # 주의(성능): 이걸 바꾸면 느려져요 — 네트워크 모듈은 검색할 때만 불러와요 (설치·제거 때는 필요 없어요)
     import urllib.request       # only for the search (http.client and ssl are not loaded for install / remove)
     req = urllib.request.Request(url, headers={"User-Agent": "DelayOS-Store", "Accept": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -310,6 +315,7 @@ def _fail(msg, last):
     return 1
 
 
+# 어려운 부분: 설치·제거는 한 번에 하나만 하도록 파일 잠금을 걸어요. 프로그램이 끝날 때까지 잡고 있어요.
 def _job_lock():
     """One install or removal at a time: two .deb files opened together ran two package managers in the same
     container (the second failed on the dpkg lock), and both wrote linuxapps.json from the state they had read
@@ -406,6 +412,7 @@ def install(distro, pkg, source=None):
     new_box = box not in _box_names()
     if not _ensure_box(distro, d):
         return 1
+    # 순서가 중요해요: 설치 전 목록을 먼저 적어 두고, 설치 뒤 목록과 비교해서 새 시작 메뉴 항목을 찾아요.
     before = _desktop_files(box)
     say(42, tr("%s 패키지 목록을 갱신하는 중…") % d["label"])
     upd_failed = False

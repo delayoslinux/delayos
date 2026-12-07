@@ -1,3 +1,5 @@
+// 하는 일: 파일·폴더 아이콘 하나를 그려요. 폴더 그림, 사진 미리보기, 또는 파일 종류에 맞는 아이콘.
+// 부르는 곳: files/qml/FolderView.qml, HomePage.qml, DetailsPane.qml, QuickLook.qml.
 import QtQuick
 import DelayUI
 
@@ -44,9 +46,11 @@ Item {
         anchors.centerIn: parent
         width: Math.min(fi.size, implicitWidth); height: Math.min(fi.size * 0.8, implicitHeight)
         fillMode: Image.PreserveAspectFit
+        // 주의(성능): 이걸 바꾸면 느려져요 — 타일마다 불리는 줄이에요. thumbs.url() 은 기억해 둔 답만 주고, thumbs.rev 가 바뀌면 다시 물어봐요
         // file:// of the cached thumbnail (made by Python threads; no image provider: deadlock)
         source: !fi.isDir && fi.isImage ? (thumbs.rev, thumbs.url(fi.path, fi.size > 96)) : ""
         sourceSize: Qt.size(fi.size > 96 ? 256 : 128, fi.size > 96 ? 256 : 128)
+        // 주의(성능): 이걸 바꾸면 느려져요 — asynchronous 는 그림을 다른 스레드에서 읽어요. 끄면 스크롤할 때 그림 읽느라 화면이 끊겨요
         asynchronous: true
         cache: true
         Rectangle { anchors.fill: parent; color: "transparent"; border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.12); radius: 2 }

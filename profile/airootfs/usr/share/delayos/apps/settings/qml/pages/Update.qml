@@ -1,3 +1,6 @@
+// 하는 일: 업데이트 및 드라이버 페이지예요. 업데이트를 확인만 하고, '모두 설치'를 눌렀을 때만 설치해요.
+//   드라이버 추천 목록도 보여 줘요.
+// 부르는 곳: settings/qml/main.qml이 registry.js의 file: "Update"를 보고 pages/Update.qml을 불러와요.
 import QtQuick
 import QtQuick.Layouts
 import DelayUI
@@ -23,6 +26,7 @@ SPage {
     property string lastCheck: ""       // time of the last check that got an answer (the page showed "now" at every redraw, also before any check and after a failed one)
     // when the last check got an answer (ms): showing the page again within 2 minutes does not check again (each check
     // is checkupdates + flatpak remote-ls over the network; going to another page and back ran both every time)
+    // 주의(성능): 이걸 바꾸면 느려져요 — 2분 안에 다시 열면 확인을 건너뛰어요. 열 때마다 확인하면 매번 네트워크를 써요.
     property real checkedAt: 0
     function stamp() { var d = new Date(); return qsTr("%1월 %2일 ").arg(d.getMonth() + 1).arg(d.getDate()) + ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2) }
     function check() {
@@ -39,6 +43,7 @@ SPage {
         })
     }
     function loadDrivers() { drvLoading = true; win.call("drivers.detect", [], function(r) { pg.drvLoading = false; if (Array.isArray(r)) pg.drv = r }) }
+    // 설치는 '모두 설치' 단추를 눌렀을 때 여기서만 시작해요 (자동 설치 없음). 순서: 시스템(pacman) 다음에 앱(flatpak).
     function updateAll() {
         progress = 0; line = qsTr("업데이트를 준비하는 중…")
         if (upd && upd.pacman.length) { phase = "pacman"; sys.spawn("upd-pacman", ["pkexec", sys.helper(), "upgrade"]) }
@@ -61,6 +66,7 @@ SPage {
         function onProcLine(id, l) {
             if (id === "upd-pacman") {
                 pg.line = l
+                // pacman이 찍는 "( 3/10) upgrading …" 줄에서 진행률을 뽑아요 (내려받기가 45%까지, 설치가 나머지).
                 var m = l.match(/^\(\s*(\d+)\/(\d+)\)\s+(upgrading|installing|checking|loading|reinstalling)/)
                 if (m) pg.progress = 0.45 + 0.5 * (+m[1] / +m[2]) * (m[3] === "upgrading" || m[3] === "installing" || m[3] === "reinstalling" ? 1 : 0.2)
                 else if (l.indexOf("downloading") >= 0) pg.progress = Math.min(0.45, pg.progress + 0.01)

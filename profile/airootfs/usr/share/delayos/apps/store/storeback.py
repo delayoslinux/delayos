@@ -1,3 +1,6 @@
+# 하는 일: 스토어의 뒤쪽 일을 해요. 앱 목록(Flathub + 저장소)을 만들고, 검색하고, 설치됐는지 알려 줘요.
+# 부르는 곳: store/qml/*.qml 이 sys.call("storeback.함수이름")으로 불러요 (delay-store).
+#   macapps/macback.py, macapps/qml/main.qml, welcome/qml/main.qml 도 써요.
 """DelayOS Store backend: AppStream index (Flathub + official Arch repos), search, install/remove with progress.
 
 Sources
@@ -93,6 +96,7 @@ def _txt_all(v):
     return " ".join(str(x) for x in v.values()) if isinstance(v, dict) else (v if isinstance(v, str) else "")
 
 
+# 어려운 부분: 목록 파일의 id·패키지 이름·주소를 여기서 검사해요. 통과한 값만 설치 명령에 들어가요.
 def _entry(e, apps, by_pkg):
     """A catalogue / recommended entry -> (app dict as the index keeps them, the index app it replaces or None).
     The AppStream data of the same app (description, screenshots, local icon) is kept; source and package
@@ -299,6 +303,7 @@ def _shots(el):
 
 def _parse(path, source, icon_dirs):
     # only here (the index is rebuilt when the AppStream files changed): not imported at every start of the Store
+    # 주의(성능): 이걸 바꾸면 느려져요 — gzip·XML 모듈을 파일 맨 위에서 불러오면 스토어를 켤 때마다 시간이 들어요
     import gzip
     import xml.etree.ElementTree as ET
     apps = {}
@@ -443,6 +448,7 @@ def build_index(force=False):
         # First start (no index yet): the window waits for this, so the catalog download gets 25 s here.
         # With a network that swallows packets it used to hold the Store (and this lock) for 300 s; the
         # index is then built from what is on disk and the background refresh below fetches the rest.
+        # 주의(성능): 이걸 바꾸면 느려져요 — 맨 처음 켤 때 창이 이 내려받기를 기다려서 25초까지만 기다리게 했어요
         refresh_appstream(25)
         _refresh_later()
         apps = {}
@@ -492,6 +498,7 @@ def _lite(a, inst=None):
 _PKG_MAPS = [None, {}, {}]      # [the index dict they were made from, package -> app, alt package -> app]
 
 
+# 주의(성능): 이걸 바꾸면 느려져요 — 이 표가 없으면 앱 하나를 찾을 때마다 수천 개를 처음부터 훑어요
 def _pkg_maps():
     """Package name -> app and alternative (repo) package -> app, made once per index. _get() walked all
     the several thousand apps up to twice for every id that is not an AppStream id (repo package names
@@ -528,6 +535,7 @@ def _jobs_done():
     return getattr(sys.modules.get("installer"), "JOBS_DONE", 0)
 
 
+# 주의(성능): 이걸 바꾸면 느려져요 — 동시에 온 두 질문이 디스크를 한 번만 읽도록 0.25초 동안 답을 나눠 써요
 def installed_set():
     # When the Store opens, home() and installed_ids() ask at the same moment from two worker threads; each
     # ran `flatpak list` and `pacman -Qq` (40-60 ms together). The second caller now waits for the first
@@ -691,6 +699,7 @@ def engine_plan(app_id):
 _SEARCH_ROWS = [None, []]       # [the index dict, [(name, id, keywords, summary) lowercased + the app]]
 
 
+# 주의(성능): 이걸 바꾸면 느려져요 — 없으면 검색할 때마다 앱 수천 개의 글자를 소문자로 다시 바꿔요
 def _search_rows():
     """The lowercased search fields of every app, made once per index (search() lowercased four strings of
     each of the several thousand apps at every query)."""

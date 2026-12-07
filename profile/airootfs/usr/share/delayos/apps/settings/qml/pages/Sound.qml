@@ -1,3 +1,5 @@
+// 하는 일: 소리 페이지예요. 출력·입력 장치를 고르고 볼륨과 음소거를 바꿔요.
+// 부르는 곳: settings/qml/main.qml이 registry.js의 file: "Sound"를 보고 pages/Sound.qml을 불러와요.
 import QtQuick
 import QtQuick.Layouts
 import DelayUI
@@ -16,6 +18,7 @@ SPage {
     function refresh() { load() }
     // volume while dragging: one pactl call at a time, the newest value next (calls in parallel could
     // finish out of order and leave an older volume set)
+    // 볼륨을 끄는 동안 pactl은 한 번에 하나만 돌리고, 가장 마지막 값만 다음 차례로 보내요 (순서가 뒤바뀌지 않게).
     property var volBusy: ({})
     property var volNext: ({})
     function setVol(kind, name, v) {

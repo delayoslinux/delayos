@@ -1,3 +1,5 @@
+// 하는 일: 날짜 하나를 고르는 입력 칸이에요.
+// 부르는 곳: calc/qml/DatePage.qml.
 import QtQuick
 import QtQuick.Templates as T
 import DelayUI

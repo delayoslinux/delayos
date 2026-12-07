@@ -1,3 +1,5 @@
+// 하는 일: 설정 앱 전용 펼침 카드예요. 윗줄을 누르면 아래 내용이 펼쳐지거나 접혀요.
+// 부르는 곳: 설정 페이지 About, AppSupport, Background, Colours, Update (qml/pages/).
 import QtQuick
 import QtQuick.Layouts
 import DelayUI
@@ -20,6 +22,7 @@ Item {
     property int bodyPadding: 16
     function highlight() { head.highlight() }
     Layout.fillWidth: true
+    // 주의(성능): 이걸 바꾸면 느려져요 — 높이는 한 번에 바꿔요. 높이를 천천히 늘리면 프레임마다 페이지 전체를 다시 배치해요.
     implicitHeight: head.height + (expanded ? 2 + bodyBox.height : 0)
 
     onExpandedChanged: if (expanded && Theme.motion > 0) { bodyBox.opacity = 0.35; slide.y = -8; Theme.startAfterFrame(bodyBox, openAnim) }

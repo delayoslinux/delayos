@@ -1,3 +1,5 @@
+// 하는 일: 설치 버튼이에요. 설치 → 진행률 → 열기로 바뀌어요.
+// 부르는 곳: store/qml/AppCard.qml, AppPage.qml
 import QtQuick
 import DelayUI
 import DelaySys

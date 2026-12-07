@@ -1,3 +1,5 @@
+// 하는 일: 날짜 계산 화면이에요. 두 날짜의 차이, 날짜에 기간 더하기/빼기를 해요.
+// 부르는 곳: calc/qml/Main.qml.
 import QtQuick
 import DelayUI
 import "engine.js" as E
@@ -12,6 +14,7 @@ Item {
     property int years: 0
     property int months: 0
     property int days: 0
+    // 주의(성능): 이걸 바꾸면 느려져요 — 목록 하나를 드롭다운 세 개가 같이 써요. 따로 만들면 문자열이 3000개가 돼요.
     // "0" … "999" for the three dropdowns below: one list, not one per dropdown
     readonly property var counts: Array.from({ length: 1000 }, (_, i) => String(i))
     readonly property date resultDate: {

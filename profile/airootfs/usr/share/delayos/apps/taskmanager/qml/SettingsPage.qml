@@ -1,3 +1,5 @@
+// 하는 일: 작업 관리자의 설정 페이지예요. 처음 열리는 페이지와 새로 고침 속도를 골라요.
+// 부르는 곳: taskmanager/qml/Main.qml (Component settingsPage → pageLoader).
 import QtQuick
 import DelayUI
 

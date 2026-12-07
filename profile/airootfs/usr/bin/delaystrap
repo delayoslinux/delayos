@@ -1,4 +1,6 @@
 #!/bin/bash
+# 하는 일: Roblox(Sober)를 설정값에 맞춰 실행하는 스크립트예요. 창이 필요하면 delay-strap으로 넘겨요.
+# 부르는 곳: delaystrap.desktop(--settings), roblox 링크 처리(mimeapps), apps/delaystrap/launch가 없을 때 대신 쓰는 경로(delay-cache-build가 연결).
 # DelayStrap, the DelayOS Roblox launcher (docs/ko/delaystrap.md). Roblox runs in Sober (Flathub
 # org.vinegarhq.Sober, VinegarHQ, proprietary freeware, installed on demand and never shipped by DelayOS).
 #   delaystrap                         the DelayStrap window (first run: setup wizard)
@@ -23,6 +25,7 @@
 #   - gamescope=1: full screen in gamescope with immediate flips.
 # Not applied: Proton/DXVK/VKD3D/SDL variables (Sober is none of these), MangoHud (needs the Flatpak
 # MangoHud extension, the host layer is not visible inside the sandbox).
+# 주의(성능): 이걸 바꾸면 느려져요 — 게임 실행 경로는 되도록 bash 내장 명령만 써요. 프로세스를 하나 띄울 때마다 시작이 늦어져요.
 case ${1-} in
   --play) shift ;;
   roblox:*|roblox-player:*) ;;
@@ -36,6 +39,7 @@ C=${XDG_CONFIG_HOME:-$HOME/.config}/delaystrap
 # once per user, after Sober wrote its config: the low-latency preset on the keys nobody set (dsback.py)
 [[ -e $C/preset.done || ! -e $HOME/.var/app/$S/config/sober/config.json ]] ||
   /usr/bin/python3 -I /usr/share/delayos/apps/delaystrap/dsback.py first-run
+# 아래 설정 읽기는 apps/delaystrap/launch.c와 같은 내용이어야 해요. 한쪽만 고치면 동작이 달라져요.
 # launch.conf (written by the window, dsback.py OPT_DEFAULTS); values are [A-Za-z0-9,_-] only
 vsync=0 gamescope=0 cpus='' mem='' kill=0 nvframes=1 nvthreaded=''
 if [[ -r $C/launch.conf ]]; then

@@ -1,3 +1,5 @@
+// 하는 일: 배경 그림 위에 작은 창과 독을 그려서 바탕 화면이 어떻게 보일지 미리 보여 주는 작은 그림이에요.
+// 부르는 곳: 설정 페이지 Background, Colours, Personalisation, System (qml/pages/).
 import QtQuick
 import DelayUI
 import "../controls"
@@ -19,6 +21,7 @@ Rectangle {
         id: wimg
         anchors.fill: parent
         source: root.wallpaper ? "file://" + root.wallpaper : ""
+        // 주의(성능): 이걸 바꾸면 느려져요 — 배경 그림은 작게 줄여서 뒤에서 읽어요. 원래 크기로 바로 읽으면 화면이 멈칫해요.
         sourceSize: Qt.size(440, 268)
         fillMode: Image.PreserveAspectCrop
         asynchronous: true

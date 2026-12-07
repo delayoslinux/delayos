@@ -1,3 +1,5 @@
+// 하는 일: 찾기와 바꾸기 막대예요. 찾은 곳 목록을 만들어 편집 칸에 넘겨요.
+// 부르는 곳: notepad/qml/Main.qml.
 import QtQuick
 import DelayUI
 
@@ -73,6 +75,7 @@ Rectangle {
     function _re() {
         if (findField.text.length === 0) return null
         try {
+            // 정규식 모드가 아니면 특수 문자 앞에 \를 붙여 글자 그대로 찾아요.
             const src = useRegex ? findField.text : findField.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
             return new RegExp(src, matchCase ? "g" : "gi")
         } catch (e) { return null }
@@ -98,6 +101,7 @@ Rectangle {
                 out.push({ s: m.index, e: m.index + m[0].length })
             }
         }
+        // 주의(성능): 이걸 바꾸면 느려져요 — 결과가 같으면 배열을 그대로 둬요. 새로 넣으면 표시 상자를 400개까지 다시 만들어요.
         // the same matches as before (typing away from them, 150 ms after each key): the arrays are kept, so the
         // editor keeps its highlight boxes instead of building up to 400 of them again
         let same = out.length === matches.length && editor.matches === matches
@@ -155,6 +159,7 @@ Rectangle {
         enabled: root.visible
         function onEdited() { refresh.restart() }
     }
+    // 주의(성능): 이걸 바꾸면 느려져요 — 글을 고친 뒤 150ms 기다렸다 다시 찾아요. 키마다 찾으면 입력이 늦어져요.
     Timer { id: refresh; interval: 150; onTriggered: root.recompute(false) }
     Connections {
         target: root.big ? root.editor.doc : null

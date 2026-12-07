@@ -1,3 +1,5 @@
+// 하는 일: 저장소 페이지예요. 드라이브별 사용량과 폴더 종류별 크기를 보여 주고 임시 파일·휴지통·패키지 캐시를 정리해요.
+// 부르는 곳: settings/qml/main.qml이 registry.js의 file: "Storage"를 보고 pages/Storage.qml을 불러와요.
 import QtQuick
 import QtQuick.Layouts
 import DelayUI

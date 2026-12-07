@@ -1,3 +1,5 @@
+// 하는 일: 서비스 페이지예요. 시스템 서비스 목록(이름, 설명, 상태)을 보여 주고 시작·중지·다시 시작을 해요 (암호 창이 떠요).
+// 부르는 곳: taskmanager/qml/Main.qml (Component servicesPage → pageLoader).
 import QtQuick
 import QtQuick.Templates as T
 import DelayUI
@@ -7,6 +9,7 @@ Item {
     id: page
     property var rows: []
     property string sel: ""
+    // 주의(성능): 이걸 바꾸면 느려져요 — 목록은 뒤에서 읽고(loadServices) 다 되면 servicesChanged 로 받아요. 여기서 바로 기다리면 클릭이 0.2초까지 멈춰요
     // systemctl is asked in the background (30 to 200 ms): the page shows the list read last at once and
     // swaps in the fresh one when it arrives, instead of holding the click on "서비스" until systemctl answers
     function reload() { backend.loadServices() }

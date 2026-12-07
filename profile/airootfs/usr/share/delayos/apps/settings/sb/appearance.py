@@ -1,3 +1,6 @@
+# 하는 일: 겉모습 설정을 읽고 바꿔요. 라이트/다크 모드, 강조색, 배경 화면, 독/작업 표시줄, 애니메이션 속도.
+# 부르는 곳: settings/qml/components/Appearance.qml과 pages/Background.qml, Colours.qml, Personalisation.qml
+#   ("sb.appearance.<함수>" 이름으로 불러요).
 """Personalisation: dark/light/auto, accent colour, wallpapers (day/night packages), dock vs taskbar."""
 import json
 import os
@@ -74,6 +77,7 @@ def _hex_rgb(h):
     return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 
 
+# 색 구성표 파일을 내 폴더로 복사하면서, 강조색이 들어가는 줄만 새 색으로 바꿔요.
 def _write_scheme_accent(name, hexcol):
     """Copy the scheme to ~/.local/share/color-schemes with every accent role replaced."""
     src = _scheme_path(name)
@@ -130,6 +134,7 @@ def _apply_scheme(name, hexcol):
     # plasmashell reloads its palette on plasma-apply-colorscheme's own notification, which reaches it
     # before the new colours are in kdeglobals: the dock / top bar then showed the previous accent
     # (always one change behind). Announce the palette once more now that everything is written.
+    # 색을 다 쓴 뒤에 한 번 더 알려요. 안 그러면 독과 상단 바가 한 박자 늦은 색을 보여요.
     sh(["dbus-send", "--session", "--type=signal", "/KGlobalSettings",
         "org.kde.KGlobalSettings.notifyChange", "int32:0", "int32:0"], 5)
     return True
@@ -185,6 +190,7 @@ def _pick(folder):
     return best
 
 
+# 주의(성능): 이걸 바꾸면 느려져요 — 미리 보기에는 1280px에 가까운 작은 그림을 골라요. 큰 원본은 읽는 데 오래 걸려요.
 def _thumb(folder):
     """Smallest raster near 1280 px for fast thumbnails."""
     if not os.path.isdir(folder):
@@ -232,6 +238,7 @@ def wallpapers():
     return res
 
 
+# 지금 배경은 Plasma 설정 파일을 직접 읽어서 알아내요(프로그램을 따로 띄우지 않아요).
 def current_wallpaper():
     p = os.path.expanduser("~/.config/plasma-org.kde.plasma.desktop-appletsrc")
     try:
@@ -290,6 +297,7 @@ def allapps_style():
     return _allapps_read(ALLAPPS_USER) or _allapps_read(ALLAPPS_SYSTEM) or "list"
 
 
+# 시작 메뉴가 읽는 작은 QML 파일을 임시 파일로 쓴 뒤 이름을 바꿔 넣고, 열려 있는 시작 메뉴에도 바로 알려요.
 def set_allapps(style):
     if style not in ("list", "grid"):
         return {"ok": False}

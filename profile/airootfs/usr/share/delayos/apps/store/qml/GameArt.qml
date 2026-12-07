@@ -1,3 +1,5 @@
+// 하는 일: 게임 그림 한 장을 그려요 (배너 + 제목 로고, 없으면 포스터나 Steam 그림, 그것도 없으면 색 타일).
+// 부르는 곳: store/qml/GameCard.qml, GamesPage.qml
 import QtQuick
 import QtQuick.Window
 import DelayUI
@@ -34,6 +36,7 @@ Item {
         SIcon { x: 10; y: 10; name: "g:gamepad"; size: 16; tint: Qt.rgba(1, 1, 1, 0.55) }
         SText { anchors.centerIn: parent; text: (art.game.nameKo || "").substr(0, 1); color: Qt.rgba(1, 1, 1, 0.92); font.pixelSize: Math.round(art.height * 0.4); font.weight: Font.Bold }
     }
+    // 주의(성능): 이걸 바꾸면 느려져요 — 그림은 다른 스레드에서, 그려질 크기로만 읽어요 (asynchronous, sourceSize)
     Image {
         id: img
         anchors.fill: parent

@@ -1,3 +1,5 @@
+// 하는 일: 설정 앱의 목차예요. 왼쪽 메뉴, 페이지 목록, 줄임 이름(alias), 검색에 나오는 줄이 여기 적혀 있어요.
+// 부르는 곳: settings/qml/main.qml 이 `Reg` 라는 이름으로 불러 써요.
 .pragma library
 // Settings information architecture: navigation, pages, search index (§8).
 
@@ -14,6 +16,7 @@ var nav = [
 ]
 
 // id -> { file, title, parent, icon (row glyph shown in search results; default: the category icon), tint }
+// file은 pages/ 폴더의 파일 이름(.qml 빼고)이에요. 새 페이지를 만들면 여기에 적어야 열려요.
 var pages = {
     system:          { file: "System", title: qsTr("시스템") },
     display:         { file: "Display", title: qsTr("디스플레이"), parent: "system", icon: "g:monitor" },
@@ -65,6 +68,7 @@ function crumbOf(id) {
 }
 function iconOf(id) { var p = pages[id]; return p && p.parent ? p.parent : id }
 
+// 여기 key는 그 페이지 파일 안의 key: 와 똑같아야 해요. 다르면 검색 결과를 눌러도 그 줄로 못 가요.
 // [title, page, key, keywords]; order = result order (pages first, like the reference)
 var rows = [
     [qsTr("마우스 및 터치패드"), "mouse", "", "mouse touchpad 마우스 터치패드 포인터"],
@@ -144,6 +148,7 @@ var rows = [
     [qsTr("드라이버"), "update", "drivers", "drivers nvidia amd intel gpu 그래픽 드라이버"]
 ]
 
+// 검색: 제목이나 키워드에 친 글자가 들어 있는 줄을 위에서부터 12개까지만 골라요.
 function search(q) {
     q = (q || "").trim().toLowerCase()
     if (!q) return []

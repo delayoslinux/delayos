@@ -1,3 +1,5 @@
+// 하는 일: 화면 조각이 나타날 때 살짝 올라오며 또렷해지는 등장 애니메이션이에요.
+// 부르는 곳: delaystrap과 store의 QML, DelaySys/SDialog.qml.
 import QtQuick
 import DelayUI
 
@@ -32,6 +34,7 @@ QtObject {
             _all[i].scale = p.fromScale
         }
         if (p.shift) p.shift.y = p.dy
+        // 주의(성능): 이걸 바꾸면 느려져요 — 애니메이션은 다음 프레임부터 시작해요. 바로 시작하면 첫 프레임이 늦어져요.
         Theme.startAfterFrame(_all[0], anim)    // (moves from the next frame: started here it held up the first one)
     }
     function stop() {          // (an animation that was cut stays where it was: set the rest state)

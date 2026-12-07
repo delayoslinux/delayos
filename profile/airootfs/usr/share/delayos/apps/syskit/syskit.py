@@ -1,3 +1,5 @@
+# 하는 일: 설정, 스토어, 드라이버 같은 시스템 앱이 같이 쓰는 시작 코드예요. QML이 파이썬 함수를 부르는 다리(sys)도 여기 있어요.
+# 부르는 곳: /usr/bin의 시작 파일 9개(run_app), 각 앱의 백엔드(from syskit import sh, out 등).
 """DelayOS system-apps kit: shared PySide6 bootstrap + async bridge for QML.
 
 Used by Settings, Store, Welcome, Drivers, Delay Engine and Android helpers.
@@ -31,6 +33,7 @@ CONFIG = os.path.expanduser("~/.config/delayosrc")
 
 def sh(cmd, timeout=20, env=None):
     """Run a command (list or string) and return (rc, stdout). Never raises."""
+    # 주의(성능): 이걸 바꾸면 느려져요 — subprocess는 명령을 처음 돌릴 때 불러와요. 맨 위에서 불러오면 시작이 늦어져요.
     import subprocess
     try:
         if isinstance(cmd, str):
@@ -70,6 +73,7 @@ def pacman_names():
     """Names of the installed pacman packages (what `pacman -Qq` prints), read from pacman's local database:
     one directory "name-version-release" per package. A directory listing instead of a pacman process
     (about 1 ms against 20 to 40). Falls back to pacman when the database cannot be read."""
+    # 주의(성능): 이걸 바꾸면 느려져요 — pacman을 띄우지 않고 DB 폴더 이름만 읽어요(약 1ms 대 20~40ms).
     try:
         names = set()
         for d in os.listdir("/var/lib/pacman/local"):
@@ -208,6 +212,7 @@ class Bridge(QObject):
 
     @property
     def _pool(self):
+        # 주의(성능): 이걸 바꾸면 느려져요 — 스레드 풀은 처음 쓸 때 만들어요. 시작할 때 만들면 첫 화면이 늦어져요.
         if self._pool_obj is None:      # built on the first async call, not at start-up
             from concurrent.futures import ThreadPoolExecutor
             # 8: a few calls wait for long (Wi-Fi connect 45 s, update check, Android start): they must not
@@ -253,6 +258,7 @@ class Bridge(QObject):
         self._cbs[fid] = (cb, name)
         args = list(args or [])
 
+        # 주의(성능): 이걸 바꾸면 느려져요 — 백엔드 모듈은 풀 스레드에서 불러와요. GUI 스레드에서 불러오면 첫 화면이 늦어져요.
         def work():
             # The backend module is imported here, in the pool: the first calls are made from
             # Component.onCompleted, before the first frame, and storeback alone took milliseconds to import.
@@ -397,6 +403,7 @@ def single_instance(app_id, args):
             args = instance.with_token(args)
         except Exception:
             pass
+        # 보내는 형식은 JSON 배열이에요. common/instance.py의 forward_syskit와 같아야 해요.
         s.sendall(json.dumps(list(args)).encode())
         # The instance answers with one byte when it has read this. One that is quitting or was killed
         # still takes the connection for a moment but never answers: then this process is the app.
@@ -585,6 +592,7 @@ def run_app(app_id, title, qml_file, modules=None, icon=None, extra_ctx=None, ar
     except Exception:
         pass
     rc = app.exec()
+    # 끝낼 때는 QML 화면부터 지워요. 순서가 바뀌면 종료할 때 오류 로그가 쏟아져요.
     # tear the QML tree down before the context objects (bridge, extra_ctx) go away,
     # otherwise bindings re-evaluate against null and print TypeErrors at exit
     from PySide6.QtCore import QEvent

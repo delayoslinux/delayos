@@ -1,3 +1,5 @@
+// 하는 일: 처음 로그인하면 뜨는 "시작하기" 마법사예요 — 브라우저와 Windows/Android 앱 지원을 골라 설치해요.
+// 부르는 곳: /usr/bin/delay-welcome (인자 없이. 로그인할 때는 /usr/lib/delayos/delay-welcome-session 이 --autostart 로 실행).
 import QtQuick
 import QtQuick.Window
 import QtQuick.Layouts
@@ -39,6 +41,7 @@ Window {
     // Only the first page is built before the window appears. Pages 1 to 4 are built one after the other
     // once it is up (one per tick, so a click never waits for more than one of them), or at once when
     // they are reached first.
+    // 주의(성능): 이걸 바꾸면 느려져요 — 첫 페이지만 먼저 만들고, 나머지는 창이 뜬 뒤 0.25초마다 하나씩 미리 만들어요(4번 하고 멈춤)
     property int warmed: 0
     Timer { interval: 250; running: true; repeat: true; onTriggered: { win.warmed += 1; if (win.warmed >= 4) stop() } }
 
@@ -63,6 +66,7 @@ Window {
         pageIdx = 3
         runStep(0)
     }
+    // 배열을 새로 만들어 넣어야 화면이 바뀐 걸 알아채요(안의 값만 고치면 화면은 그대로예요)
     function setState(i, st) { var s = steps.slice(); s[i] = Object.assign({}, s[i], { state: st }); steps = s }
     function runStep(i) {
         stepIdx = i; stepFrac = 0
@@ -80,6 +84,7 @@ Window {
         else installer.install(st.key, "flathub", st.pkg)
     }
     function finish() {
+        // 이 값(Welcome/Done)이 true 면 다음 로그인부터 마법사가 다시 뜨지 않아요(delay-welcome --autostart 가 확인해요)
         sys.kwrite("delayosrc", "Welcome", "Done", "true")
         sys.kwrite("delayosrc", "AppSupport", "Windows", wantWindows ? "true" : "false")
         sys.kwrite("delayosrc", "AppSupport", "Android", wantAndroid ? "true" : "false")
@@ -133,6 +138,7 @@ Window {
                 if (Theme.motion > 0) {
                     bodyIn.stop(); bodyIn.dir = win.pageIdx >= body.lastIdx ? 1 : -1
                     body.opacity = 0.3; bodyShift.x = 24 * bodyIn.dir
+                    // 주의(성능): 이걸 바꾸면 느려져요 — 움직임은 다음 프레임부터 시작해요. 여기서 바로 시작하면 새 페이지의 첫 프레임이 늦어요
                     Theme.startAfterFrame(body, bodyIn)       // (moves from the next frame: started here it held up the first one)
                 }
                 body.lastIdx = win.pageIdx

@@ -1,3 +1,5 @@
+# 하는 일: QML 파일을 미리 컴파일한 캐시(.qmlc, .jsc)를 소스 옆에 만들어 둬요. root로 실행돼요.
+# 부르는 곳: common/delay-cache-build.
 """Puts Qt's QML cache files (.qmlc / .jsc) next to the DelayOS QML sources. Run as root by delay-cache-build.
 
     python3 qmlcache.py DIR...
@@ -53,6 +55,7 @@ def main(dirs):
             for fn in files:
                 made[fn] = os.path.join(root, fn)
         for path in sources:                  # .js files are compiled when a .qml file imports them
+            # Qt는 캐시 파일 이름을 소스 경로의 SHA-1로 지어요. 그 이름으로 방금 만든 캐시를 찾아요.
             name = hashlib.sha1(path.encode()).hexdigest() + os.path.splitext(path)[1] + "c"
             if name in made:
                 try:

@@ -1,3 +1,5 @@
+# 하는 일: pactl로 소리 장치 목록을 읽고 볼륨, 음소거, 기본 장치를 바꿔요.
+# 부르는 곳: settings/qml/pages/Sound.qml이 win.call("sb.sound.…")로 불러요.
 """Sound: PipeWire through pactl (JSON output)."""
 import json
 from syskit import sh, out, parallel
@@ -20,6 +22,7 @@ def _vol(d):
 
 
 def devices():
+    # 주의(성능): 이걸 바꾸면 느려져요 — pactl 네 개를 동시에 돌려요. 차례로 돌리면 페이지가 그만큼 늦게 채워져요.
     # four pactl processes, side by side
     dsink, dsrc, lsinks, lsrcs = parallel(lambda: out(["pactl", "get-default-sink"]), lambda: out(["pactl", "get-default-source"]),
                                           lambda: _list("sinks"), lambda: _list("sources"))

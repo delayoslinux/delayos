@@ -1,3 +1,5 @@
+// 하는 일: "DelayOS 사용 팁" 창이에요 — 마법사의 마지막 둘러보기 페이지(TipsPage)만 따로 보여 줘요.
+// 부르는 곳: /usr/bin/delay-welcome --tips (시작 메뉴의 org.delayos.Tips.desktop).
 import QtQuick
 import QtQuick.Window
 import DelayUI

@@ -1,3 +1,5 @@
+// 하는 일: 시간 및 언어 페이지예요. 표준 시간대, 자동 시간 맞춤, 표시 언어, 자판 배열을 바꿔요.
+// 부르는 곳: settings/qml/main.qml이 registry.js의 file: "Time"을 보고 pages/Time.qml을 불러와요.
 import QtQuick
 import QtQuick.Layouts
 import DelayUI
@@ -12,6 +14,7 @@ SPage {
     function load() { win.call("sb.timelang.state", [], function(r) { if (r && !r.error) pg.st = r }) }
     function refresh() {
         load()
+        // 주의(성능): 이걸 바꾸면 느려져요 — 시간대 목록은 바뀌지 않으니 처음 한 번만 불러와요.
         if (!zones.length) win.call("sb.timelang.timezones", [], function(r) { if (Array.isArray(r)) pg.zones = r })
     }
     function langIdx() { for (var i = 0; i < st.langs.length; i++) if (st.langs[i].id === st.lang) return i; return 0 }

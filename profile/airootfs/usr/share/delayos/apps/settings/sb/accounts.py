@@ -1,3 +1,5 @@
+# 하는 일: 지금 로그인한 사람의 이름, 사진, 관리자 여부를 읽고 이름과 사진을 바꿔요.
+# 부르는 곳: settings/qml/main.qml(창을 열 때 "sb.accounts.me")과 pages/Accounts.qml.
 """Accounts: current user info via passwd/groups + AccountsService avatar."""
 import os
 import pwd
@@ -54,6 +56,7 @@ def _avatar_png(src, dst):
     if s.isValid() and s.width() > 0 and s.height() > 0:
         if s.width() * s.height() > AVATAR_MAX_PIXELS:
             return "too large"
+        # 주의(성능): 이걸 바꾸면 느려져요 — 큰 사진은 처음부터 작은 크기로 읽어요. 원본 크기로 읽으면 메모리와 시간이 많이 들어요.
         k = AVATAR_PX / min(s.width(), s.height())
         # decode at the final size: a JPEG is decoded at a fraction, a vector picture is drawn at that size
         if k < 1 or bytes(r.format().data()).lower().startswith(b"svg"):
@@ -66,6 +69,7 @@ def _avatar_png(src, dst):
                          Qt.TransformationMode.SmoothTransformation)
     side = min(img.width(), img.height())
     img = img.copy((img.width() - side) // 2, (img.height() - side) // 2, side, side)
+    # 임시 파일에 먼저 쓰고 이름을 바꿔 넣어요. 로그인 화면이 반쯤 쓰인 사진을 읽지 않게 하려는 거예요.
     tmp = dst + ".tmp"
     if not img.save(tmp, "PNG"):
         return "write failed"

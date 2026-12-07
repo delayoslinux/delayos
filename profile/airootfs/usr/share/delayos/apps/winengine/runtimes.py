@@ -1,3 +1,5 @@
+# 하는 일: Windows 프로그램마다 Proton과 Wine 중 무엇으로 열지 적어 둔 파일(engine-apps.conf)을 읽고 써요.
+# 부르는 곳: /usr/bin/delay-winengine --settings (RuntimeApps) 와 --fallback (FallbackAsk).
 """Runtime per Windows program: Proton (the default) or Wine.
 
 ~/.config/delayos/engine-apps.conf (read by /usr/local/bin/delay-open before it picks a runtime), one line per program:
@@ -46,6 +48,7 @@ def read():
                 v = v.strip().lower()
                 if not k or v not in VALUES:
                     continue
+                # 같은 프로그램이 또 나오면 앞의 줄은 빼고 마지막 줄만 남겨요(대소문자는 따지지 않아요).
                 res = [(a, b) for a, b in res if a.lower() != k.lower()] + [(k, v)]
     except OSError:
         pass
@@ -54,6 +57,7 @@ def read():
 
 def write(entries):
     os.makedirs(os.path.dirname(CONF), exist_ok=True)
+    # 임시 파일에 다 쓴 뒤 이름을 바꿔요: 쓰는 도중에 꺼져도 원래 파일이 반쯤 쓰인 채 남지 않아요.
     tmp = "%s.%d" % (CONF, os.getpid())
     with open(tmp, "w", encoding="utf-8", errors="surrogateescape") as f:
         f.write(HEADER)
@@ -96,6 +100,7 @@ class RuntimeApps(QObject):
         self._proton = proton_present()
         self._busy = False
         self._proc = None
+        # 이름은 다른 스레드에서 읽어요. 목록을 다시 만드는 일은 신호로 넘겨 화면 스레드에서 해요.
         self._rebuild.connect(self._build, Qt.QueuedConnection)
         self.reload()
 

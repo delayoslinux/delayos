@@ -1,3 +1,5 @@
+// 하는 일: 캡처 도구의 편집 창이에요. 찍은 그림을 보여 주고 그리기, 자르기, 저장, 복사를 해요.
+// 부르는 곳: snip/main.py.
 import QtQuick
 import QtQuick.Templates as T
 import QtQuick.Dialogs
@@ -32,6 +34,7 @@ TWindow {
         busy = true
         const wasVisible = win.visible
         win.hide()
+        // 창이 보이고 있었으면 250ms 더 기다려요. 이 창이 사라진 뒤에 화면을 찍어요.
         backend.grabScreen(delay * 1000 + (wasVisible ? 250 : 0))
     }
     function loadImage(url) {
@@ -42,6 +45,7 @@ TWindow {
         imgW = sz[0]; imgH = sz[1]
         fitZoom()
         win.show(); win.raise(); win.requestActivate()
+        // 주의(성능): 이걸 바꾸면 느려져요 — 복사와 자동 저장은 스레드에서 해요. 창은 PNG 저장을 기다리지 않아요.
         // clipboard + 사진 › 스크린샷 in a thread: the window does not wait for the PNG to be written
         backend.publish(image)
     }

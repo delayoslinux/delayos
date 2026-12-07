@@ -1,3 +1,5 @@
+# 하는 일: 메모장의 파이썬 쪽이에요. 파일 읽기와 쓰기, 인코딩 처리, 탭 상태 저장, 줄/칸 계산을 맡아요.
+# 부르는 곳: /usr/bin/delay-notepad.
 """메모장 (DelayOS Notepad) — PySide6 backend."""
 import os
 import sys
@@ -101,6 +103,7 @@ class Backend(QObject):
         """A document for the large-file editor. The module is imported at the first large file only."""
         if HERE not in sys.path:
             sys.path.insert(0, HERE)        # started by the pre-start server: the script's folder is not on the path
+        # 주의(성능): 이걸 바꾸면 느려져요 — bigdoc은 큰 파일을 열 때만 불러와요. 맨 위에서 불러오면 시작이 늦어져요.
         import bigdoc
         bigdoc.register()
         return bigdoc.LargeDoc(self)
@@ -148,6 +151,7 @@ class Backend(QObject):
         except UnicodeEncodeError as e:
             return {"ok": False, "error": ENC_ERR % (encoding, text[e.start])}
         try:
+            # 임시 파일에 먼저 쓰고 나서 원래 파일과 바꿔요. 쓰다가 꺼져도 원래 파일이 남아요.
             tmp = path + ".delay-tmp"
             with open(tmp, "wb") as f:
                 f.write(data)
@@ -192,6 +196,7 @@ class Backend(QObject):
 
     @Slot(result=str)
     def documentsUrl(self):
+        # 주의(성능): 이걸 바꾸면 느려져요 — 설정 파일을 직접 읽어요. xdg-user-dir을 띄우면 켤 때마다 6ms가 더 걸려요.
         # read from user-dirs.dirs: this runs while the window is built (the open dialog's start folder), and
         # starting the xdg-user-dir script for it (plus importing subprocess) was about 6 ms of every launch
         from userdirs import user_dir

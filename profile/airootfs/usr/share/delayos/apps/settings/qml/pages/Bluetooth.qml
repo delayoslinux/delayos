@@ -1,3 +1,5 @@
+// 하는 일: 설정 › Bluetooth 및 장치 페이지예요. Bluetooth를 켜고 끄고, 장치를 찾아 연결하거나 지워요.
+// 부르는 곳: settings/qml/main.qml이 registry.js의 bluetooth 항목(file: "Bluetooth")을 보고 불러와요.
 import QtQuick
 import QtQuick.Layouts
 import DelayUI
@@ -11,6 +13,7 @@ SPage {
     property bool scanning: false
     property string busyMac: ""
     function load() { win.call("sb.bt.state", [], function(r) { if (r && !r.error) pg.st = r }) }
+    // 8초 동안 주변 장치를 찾아요. 찾기가 끝나야 답이 오고, 그동안 버튼은 '찾는 중…'으로 보여요.
     function scan() { scanning = true; win.call("sb.bt.scan", [8], function(r) { pg.scanning = false; if (r && !r.error) pg.st = r }) }
     function refresh() { load() }
 

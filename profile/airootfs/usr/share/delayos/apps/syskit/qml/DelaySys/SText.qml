@@ -1,3 +1,5 @@
+// 하는 일: 시스템 앱의 기본 글자예요. 글꼴과 색을 테마에 맞춰요.
+// 부르는 곳: 시스템 앱 QML 거의 전부와 DelaySys의 다른 부품들.
 import QtQuick
 import DelayUI
 

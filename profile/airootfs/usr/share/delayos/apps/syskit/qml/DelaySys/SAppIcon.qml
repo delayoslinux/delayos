@@ -1,3 +1,5 @@
+// 하는 일: 앱 아이콘을 그려요. 파일 경로면 그대로, 이름이면 아이콘 테마에서 찾아서 보여 줘요.
+// 부르는 곳: android, delaystrap, macapps, settings, store, welcome의 QML, DelaySys/SRow.qml.
 import QtQuick
 import QtQuick.Window
 import org.kde.kirigami as Kirigami
@@ -20,6 +22,7 @@ Item {
     readonly property bool isFile: isPath && (source.indexOf("http") === 0 || sys.exists(source))
     readonly property bool resolver: typeof iconResolver !== "undefined" && iconResolver !== null
     readonly property string themeName: root.isPath || root.source === "" ? root.fallback : root.source
+    // 주의(성능): 이걸 바꾸면 느려져요 — 아이콘을 찾은 뒤에는 rev를 읽지 않아요. 계속 읽으면 모든 아이콘이 다시 계산돼요.
     // file of the theme icon: "" while it is being looked up, "-" when there is none
     // rev is read only while the answer can still change ("" looking, "-" none yet): a found icon no longer
     // depends on it, so the lookups of other icons (a bump every 30 ms while a Store page fills) do not call

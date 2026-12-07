@@ -1,3 +1,5 @@
+// 하는 일: 프로세스 표의 칸 하나예요 (CPU, 메모리 같은 값). 값이 클수록 바탕색이 진해져요.
+// 부르는 곳: taskmanager/qml/ProcTable.qml (줄마다 ProcCell 일곱 개).
 import QtQuick
 import DelayUI
 
@@ -9,6 +11,7 @@ Rectangle {
     visible: !!col
     height: parent ? parent.height - 2 : 0
     anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+    // 주의(성능): 이걸 바꾸면 느려져요 — 줄 수 × 7 개가 만들어지는 칸이에요. 여기에 물건이나 바인딩을 하나 더하면 그만큼 곱해져요
     color: col && col.heat && rowModel ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.35 * (rowModel[col.heat] || 0)) : "transparent"
     Text {
         anchors.verticalCenter: parent.verticalCenter

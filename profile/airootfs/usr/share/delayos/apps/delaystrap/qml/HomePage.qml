@@ -1,3 +1,5 @@
+// 하는 일: 홈 페이지예요 — [플레이] 카드, 내 게임 목록, Sober 설치 대화상자.
+// 부르는 곳: main.qml 의 페이지 Loader(files.home). 창을 열면 맨 처음 보이는 페이지예요.
 import QtQuick
 import QtQuick.Layouts
 import DelayUI
@@ -13,6 +15,7 @@ Page {
     property var games: []
     Component.onCompleted: {
         if (app.playAfterInstall && !app.st.installed && app.job === "") installDlg.open()
+        // 주의(성능): 이걸 바꾸면 느려져요 — 내 게임은 페이지가 뜬 뒤 뒤에서 읽어 와요(첫 화면이 기다리지 않아요)
         app.call("dsback.games", [], function(r) { if (Array.isArray(r) && r.length) { pg.games = r; gamesIn.play() } })
     }
     // 내 게임 arrives after the page is up: the tiles fade up from 35 % (swapMs). The play card's own state
@@ -23,6 +26,7 @@ Page {
     readonly property bool installing: app.job === "install"
     onInstalledChanged: cardIn.play()
     onInstallingChanged: cardIn.play()
+    // 설치 대화상자는 이 페이지에만 있어요. 다른 곳(관리자, 마법사)은 app.installAsk 숫자를 올려서 열어 달라고 해요
     Connections { target: app; function onInstallAskChanged() { if (!app.st.installed && app.job === "") installDlg.open() } }
 
     // play card

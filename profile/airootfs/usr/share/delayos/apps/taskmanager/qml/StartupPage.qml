@@ -1,3 +1,5 @@
+// 하는 일: 시작 앱 페이지예요. 로그인할 때 자동으로 켜지는 앱과 서비스 목록을 보여 주고 켜고 끌 수 있어요.
+// 부르는 곳: taskmanager/qml/Main.qml (Component startupPage → pageLoader).
 import QtQuick
 import QtQuick.Templates as T
 import DelayUI
@@ -10,6 +12,7 @@ Item {
     property string sel: ""
     property bool desc: false
     readonly property var selRow: rows.find(r => r.id === sel)
+    // 목록 전체를 다시 읽어요: backend.startupApps() 가 자동 시작 파일들을 그 자리에서 읽으니 꼭 필요할 때만 부르세요
     function reload() { const r = backend.startupApps(); r.sort((a, b) => desc ? b.name.localeCompare(a.name) : a.name.localeCompare(b.name)); rows = r }
     Component.onCompleted: { reload(); later.start() }
     Timer { id: later; interval: 2500; onTriggered: page.reload() }   // publishers are looked up in the background
