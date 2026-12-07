@@ -14,6 +14,8 @@ SPage {
     property string cleaning: ""
     function load() { loading = true; win.call("sb.system.storage", [], function(r) { pg.loading = false; if (r && r.drives) pg.s = r }) }
     function refresh() { load() }
+    // here and not in the row's button: the answer replaces the rows, and a callback made inside a row loses "win" with it
+    function clean(key) { win.call("sb.system.clean", [key], function(r) { pg.cleaning = ""; if (r && r.drives) pg.s = r; win.toast(qsTr("정리했습니다")) }) }
     Connections {
         target: sys
         function onProcDone(id, code) { if (id === "clean-pkg") { pg.cleaning = ""; pg.load(); if (code === 0) win.toast(qsTr("패키지 캐시를 정리했습니다")) } }
@@ -56,9 +58,7 @@ SPage {
                 onClicked: {
                     pg.cleaning = modelData.key
                     if (modelData.key === "pkg") sys.spawn("clean-pkg", ["pkexec", sys.helper(), "clean-cache"])
-                    else win.call("sb.system.clean", [modelData.key], function(r) {
-                        // the toast first: the new list (pg.s) replaces this row, and "win" is gone with it
-                        pg.cleaning = ""; win.toast(qsTr("정리했습니다")); if (r && r.drives) pg.s = r })
+                    else pg.clean(modelData.key)
                 }
             }
         }
