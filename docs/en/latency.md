@@ -557,3 +557,115 @@ KWin's Thumbnail Grid creates its dialog and every cell (preview, icon, caption,
 - With the switcher hidden, KWin's CPU while a window moves (6.0 % and 6.4 %) and its memory (392 MB and 392 MB) are the same with both layouts.
 - Thumbnail Grid makes KWin log "Failed to allocate a graphics buffer for a swapchain" at every show; delay_grid does not.
 - What is left: without a GPU every frame of the desktop takes llvmpipe 20 to 30 ms, which is the rest of the time to the screen there. The first show after a login still loads the layout (about 90 ms with 3D). KWin still destroys the dialog's window at every hide; keeping it would need a patched KWin for at most 1.5 ms, so KWin is not patched.
+
+## Round 19: every DelayOS program measured again, micro-stutter (2026-12-08)
+
+Target: the time DelayOS code spends between an input and the frame it hands to the compositor is 5 ms or less, and frames arrive evenly. Test VM `k1` (VMware, 4 vCPUs, 5.9 GB, 3D on, 1280×800, kernel 7.3.7-4-delayos, light profile; the VM shows a frame every 12.8 ms). Every number is a median of repeated runs, before and after measured alternately on the same VM while nothing else ran on the host. A change went in only when its gain was larger than the spread between runs.
+
+### What changed
+
+| Action | Before | After | Change |
+|---|---|---|---|
+| Capture tool: mouse released → editor window | 47.3 ms | 34.4 ms | the editor's image is decoded while the area is still being dragged |
+| Calculator: start → first frame | 124.0 / 118.4 ms | 113.3 / 112.5 ms | the history drawer is built after the first frame |
+| Files: start → first frame | 165.9 / 164.1 ms | 152.2 ms | rename field, menus, dialogs and the details pane are built at first use |
+| Files: a key in the filter box, folder with 3,000 files | 21.5 ms | 11 ms | one pass over the names; a hidden window does not reload |
+| Task Manager: first rows of the process list | 11.6 ms | 5.7 ms | no rebuild while the window is hidden |
+| Task Manager: list of startup apps | 0.75 ms | 0.12 ms | |
+| Login tasks (`delay-session-start`), CPU time | 110.2 / 103.7 ms | 102.6 / 98.2 ms | fewer processes started |
+| `delay-gamemode status` | 6.4 / 7.3 ms | 3.9 / 3.1 ms | |
+| Language setup at login (`delay-lang.sh`, pt_BR) | 2.9 / 3.4 ms | 2.2 / 1.7 ms | |
+| `delay-perfmode get` | 4.8 / 4.6 ms | 4.4 / 4.3 ms | |
+| Store, 앱 page: longest frame gap when the next 60 tiles arrive during a scroll | 59–64 ms (4 of 4 runs) | no gap (4 of 4 runs) | the tiles of a new block are made two per frame, one screen earlier |
+
+Task Manager's efficiency mode now sets the I/O priority with one system call instead of loading a library for it. Unused code was removed (an install button component, bridge helpers, three script functions), and every DelayOS source file has a header in Korean that says what it does and who calls it.
+
+### Input → frame handed to the compositor (shipped state)
+
+| Action | Time |
+|---|---|
+| Notepad: a typed key | 0.3–9 ms, median 1.4 |
+| Files: arrow keys in a folder | 1.5–3.9 ms |
+| Task Manager: keys in the list | 1.0–2.7 ms |
+| Drivers: keys | 1.1–4.1 ms |
+| Start menu, panel and desktop: keys | median 1.2 ms |
+| Start menu, all apps: a typed letter | 1.0–4.7 ms |
+| Settings search: a letter after the first | 1.5–7 ms |
+| Store search: a letter after the first | 2.4–5.3 ms |
+| `delay-shell toggle` (what a shortcut runs) | 8.5 ms |
+| Second start of an app that is already open (the window comes to the front) | 8–9 ms |
+
+Over 5 ms, and why:
+
+| Action | Time | Where the time goes |
+|---|---|---|
+| Store: keys on a page of tiles | 5–8 ms | the focus ring moves across tiles with shadows; drawing is 6–8 ms of it |
+| Settings search, first letter | 12–14 ms | the result list is created at the first letter |
+| Store search, first letter | 13–16 ms | the search page is created; results follow 230 ms after the last letter on purpose |
+| Files: filter key, 3,000 files | 11 ms | the model is reset and about 60 visible tiles are filled again |
+| Files: up into a folder with 3,000 files | 38–45 ms | reading the folder and sorting it |
+| Capture tool: release → editor | 34 ms | writing the PNG, cropping, creating the editor window |
+| Store: opening the 앱 page | about 220 ms | the first 60 tiles are built at once (three stalls of 56–86 ms) |
+| Start menu: first open after login | 38 ms | built at first use; later opens 1.2 ms |
+| Desktop menu: first right click | 47 ms | built at first use; later 10–11 ms |
+| `delay-shell toggle`, second app start | 8–9 ms | starting a process and one D-Bus call; about 7 ms is the process start |
+
+### Start → first frame (pre-started interpreter, quiet host)
+
+| App | First frame |
+|---|---|
+| Terminal | 107 ms |
+| Calculator | 113 ms |
+| Capture tool | 133 ms |
+| Task Manager | 135 ms |
+| Notepad | 144 ms |
+| Files | 152 ms |
+| Drivers | 152 ms |
+| Settings | 160–180 ms |
+| Store | 290–300 ms (some starts 200 ms) |
+
+Login: 5.37 s from the kernel to the desktop target on this VM, 3.67 s of it in user space. The two longest units, `delay-grub-btrfs.service` (5.2 s) and `delay-store-prefetch.service` (4.2 s), run beside the login and do not hold it.
+
+### Tried and not included
+
+| Change | Measured | Why it is not in |
+|---|---|---|
+| A loading screen drawn before each app's window is ready | first frame 315 / 342 / 438 → 200 / 298 / 308 ms, but the app became usable later: 260 / 249 / 333 → 277 / 280 / 382 ms; cold start 435 → 515 ms; a variant that waits for the Store catalogue 419–475 ms against 268–287 ms | it shows something sooner and makes the app usable later; decided against. It can be added later from these numbers. Boot screens are unchanged. |
+| Reading the KDE colour file once, loading `json` and regular expressions at first use | no difference outside the spread | nothing gained |
+| Copying to the clipboard in the background | not slower, not faster | the text was lost when the app closed right after copying |
+| A built-in `mkdir` in the boot generator | — | failed on `/tmp` ("cannot chmod directory") |
+| Lazy `tempfile` in `delay-eac` | 205 ms both ways | nothing gained |
+| Settings and Store start changes (13 small ones) | Settings 179.5 / 194 against 177.6 / 205 ms; Store 318 / 334 against 302 / 302 ms | inside the spread on this VM |
+| Shell: `delay-shell toggle` and all-apps typing changes | 8.3–9.2 against 8.5–8.8 ms; 1.0–4.7 ms both | inside the spread; two more need a compiled plugin or a machine with 8 GB |
+| Store tiles of a block created by an asynchronous loader | hitch unchanged | the block still arrived in one frame |
+
+KWin's memory grows by about 4.5 MB whenever any program is killed right after it started (also with Konsole); a normal close does not do it. It is not DelayOS code.
+
+### Frame pacing (micro-stutter)
+
+Measured two ways at once: the program's own frames (times between its buffer commits in the Wayland protocol log) and what reaches the screen (the kernel's page-flip events of KWin). The display interval in the VM is 12.8 ms; a frame counts as late above 25 ms. Wheel and pointer input came from a script at a steady pace (a wheel step every 16 ms, a pointer step every 8 ms), three runs per scene.
+
+| Scene | On screen: p50 / p99 / p99.9 / max (ms) | Late frames | Program's own frames: p99 / max (ms) |
+|---|---|---|---|
+| Files, 3,000 files: wheel scroll | 12.8 / 13.6 / 13.7 / 13.7 | 0 of 675 | 13.8–15.4 / 15.6–17.6 |
+| Task Manager: wheel scroll | 12.7 / 13.6 / 13.7 / 13.7 | 0 of 676 | 13.9–14.4 / 16.5–17.8 |
+| Window moved with the pointer | 12.8 / 13.6 / 14.3 / 15.6 | 0 of 878 | — |
+| Alt+Tab, five times | 12.7 / 13.3 / 13.6 / 13.6 | 0 of 117 | — |
+| Settings: wheel scroll | 12.6 / 13.4 / 13.5 / 13.5 | 0 of 224 | 31 / 31 (6 % of its frames take two intervals; the screen stays even) |
+| Store, 앱 page: wheel scroll, before | 12.8 / 13.8 / 63 / 64 | 2 per run (two gaps of 56–64 ms) | 15–17 / 60–81 |
+| Store, 앱 page: wheel scroll, after | 12.9 / 13.7 / 47 / 47 | 1–2 per run (one gap of 46–63 ms) | 14–15 / 48–59 |
+| Start menu opened and closed, five times | 12.5 / 27–29 / 29 / 29 | 1–3 of 70 | — |
+| Control Center opened and closed, five times | 12.1 / 46–62 / 62 / 62 | 2–3 of 78, all at the first open | — |
+| Notification banner, three times | 13–15 / 27–28 / 28 / 28 | 1–2 of 52 | — |
+| Files: window resized with the pointer | 29 / 30 / 31 / 31 | 60–70 % | 36 / 37–40 (median 15–17) |
+
+What was fixed: the Store's 앱 page built each further block of 60 tiles in one go in the middle of a scroll, a gap of about 60 ms on the screen each time. The tiles of those blocks are now made two per frame and one screen earlier; that gap is gone in 4 of 4 runs (and in 9 of 10 runs before it was there).
+
+What is left, and where it comes from:
+
+- Store, 앱 page: one gap of 46–63 ms about 0.2 s into the first scroll of the page, in most runs, before and after. In a run with Qt's frame timing log the Store did no work at that point (preparing and drawing a frame took 0 to 1 ms, the longest wait for the compositor was 29 ms), so it is not in the tiles; the cause is not found.
+- Control Center: two gaps of 45–62 ms at its first open after login, none at later opens. With 8 GB or more the panel is built invisibly after login (first open 61 to 139 ms otherwise, see above); the test VM has 5.9 GB, where this is left out on purpose to save memory. The Start menu's first open costs 38 ms once.
+- Resizing a window: every size needs a new buffer and a new layout, and the VM's display then shows every second frame. A folder with 14 files and one with 3,000 give the same numbers, so it is not the file list.
+- Half rate in the VM: in some runs the screen is updated only every second interval (29 ms) for the whole scene. It happened with the Store (3 of 3 runs on the home page), Settings (2 of 9), a maximised Files window (2 of 5), a window move (1 of 6), Alt+Tab (1 of 6), and also with `es2gears_wayland`, a stock OpenGL demo with no DelayOS code (1 of 2 runs), and while only the pointer moved. In those runs the programs still hand over a frame every 12.8 ms and spend 0 to 2 ms on one (Store: drawing up to 6–8 ms). It is the compositor's timing on VMware's virtual display, it comes and goes between runs, and it could not be tied to anything DelayOS does. KWin is not patched.
+
+Checked and ruled out on this VM: swap (25 MB used, no swapping during the tests), background timers (the shortest DelayOS or system timer is hourly; `snapper-cleanup` hourly, the rest daily or weekly), work in the programs between frames (GUI thread stalls logged by a 4 ms timer: none above 29 ms outside the cases in the table). Not measurable in a VM and still to be done on a real PC: CPU frequency and idle states, interrupts, variable refresh rate, and a game's frame pacing (the VM has no game; the OpenGL demo above ran at an even 12.8 ms in one run and at half rate in the other).
