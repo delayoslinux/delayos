@@ -1,0 +1,10 @@
+# NVIDIA GPUs: runtime power management while the nvidia driver holds the card, so the dedicated GPU
+# of a hybrid laptop can power down when nothing renders on it (the kernel default "on" keeps it
+# awake: several watts and a running fan on battery). Back to "on" when the driver lets go.
+ACTION=="add|bind", SUBSYSTEM=="pci", DRIVERS=="nvidia", \
+    ATTR{vendor}=="0x10de", ATTR{class}=="0x03[0-9]*", \
+    TEST=="power/control", ATTR{power/control}="auto"
+
+ACTION=="remove|unbind", SUBSYSTEM=="pci", DRIVERS=="nvidia", \
+    ATTR{vendor}=="0x10de", ATTR{class}=="0x03[0-9]*", \
+    TEST=="power/control", ATTR{power/control}="on"

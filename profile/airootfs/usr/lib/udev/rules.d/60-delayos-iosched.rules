@@ -1,0 +1,20 @@
+# I/O scheduler per kind of disk (docs/en/latency.md).
+# Hard disks: BFQ. Seeks are expensive, and BFQ keeps a game's reads moving while an update or a
+# download writes to the same disk.
+ACTION=="add|change", KERNEL=="sd[a-z]*", ATTR{queue/rotational}=="1", \
+    ATTR{queue/scheduler}="bfq"
+
+# SATA SSDs, SD cards and eMMC: mq-deadline. One queue and no seeks: a deadline per request is
+# enough, at a fraction of BFQ's CPU cost.
+ACTION=="add|change", KERNEL=="sd[a-z]*|mmcblk[0-9]*", ATTR{queue/rotational}=="0", \
+    ATTR{queue/scheduler}="mq-deadline"
+
+# NVMe: kyber. It only throttles writes when reads start to wait, and costs almost nothing per request.
+ACTION=="add|change", KERNEL=="nvme[0-9]*", ATTR{queue/rotational}=="0", \
+    ATTR{queue/scheduler}="kyber"
+
+# Round 18: an I/O completes on the CPU that submitted it (rq_affinity 2, the kernel default is 1 = the same
+# cache group). The process that waits for the read wakes on its own CPU with its data in that CPU's cache,
+# and a game's loading thread on the V-Cache CCD / P-cores no longer gets its completions from the other CCD.
+ACTION=="add|change", KERNEL=="nvme[0-9]*n[0-9]*|sd[a-z]*|mmcblk[0-9]*", ENV{DEVTYPE}=="disk", TEST=="queue/rq_affinity", \
+    ATTR{queue/rq_affinity}="2"

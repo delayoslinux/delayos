@@ -167,7 +167,7 @@ put_file() { # $1 path, $2 content ("" = remove); CHANGED=1 when the file change
 }
 HEAD="# DelayOS hardware tier $TIER (delay-hwtier, docs/hw-tier.md). Rewritten at every boot; to keep your own values use another file name."
 
-# journald: the system-wide cap is 50 MB on disk (usr/lib/systemd/journald.conf.d/00-journal-size.conf).
+# journald: the system-wide cap is 50 MB on disk (usr/lib/systemd/journald.conf.d/05-delayos-size.conf).
 # potato on a hard disk keeps it in RAM only (no disk writes on a slow disk; lost at restart). Everything
 # else keeps the persistent journal: "low" used to raise the cap to 200 MB (4x the normal size), and a
 # potato PC with an SSD lost the log of a freeze or a failed boot at the next start (journalctl -b -1 empty).

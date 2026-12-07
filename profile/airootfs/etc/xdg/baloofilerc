@@ -1,4 +1,4 @@
-# File indexing off, same as CachyOS (apps/settings search still works)
+# File indexing off: Baloo reads every new file (game downloads, shader caches); app and settings search still works
 [Basic Settings]
 Indexing-Enabled=false
 

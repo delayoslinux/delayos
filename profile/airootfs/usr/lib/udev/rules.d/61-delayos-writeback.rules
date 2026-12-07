@@ -1,0 +1,35 @@
+# Slow disks get their own limit for unwritten data: USB and removable disks, hard disks, SD cards
+# and eMMC.
+#
+# vm.dirty_ratio (70-delayos-base.conf) is a share of RAM, sized for internal SSDs. A slow disk
+# could otherwise take gigabytes of unwritten data: the copy looks finished at once, and the wait
+# comes later at "safely remove", sync, or suspend. With strict_limit the disk is held to its own
+# max_bytes even while the system-wide limit is far away.
+#
+# The 256 MB cap is written only when the device's current maximum is larger: the kernel refuses a
+# max_bytes above the global dirty limit (EINVAL), and with less than about 2.5 GB of RAM that limit
+# (dirty_ratio 10 % of the available memory) is below 256 MB already. As ATTR{} assignments these
+# lines failed on every boot of such a PC with an HDD, an SD card or a removable disk (a journal
+# warning per disk; the device then simply kept the smaller global limit, as it does now).
+# RUN runs after all rules: a USB disk has its 16 MB from the last rule by then and is left alone.
+SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ACTION=="add|change", GOTO="delay_wb"
+GOTO="delay_wb_end"
+LABEL="delay_wb"
+
+# Removable disks (not optical or floppy drives: nothing is written back to them)
+KERNEL!="sr[0-9]*|fd[0-9]*", ATTR{removable}=="1", ATTR{bdi/strict_limit}="1", ENV{DELAY_WB_CAP}="1"
+
+# HDDs
+KERNEL=="sd[a-z]*", ATTR{queue/rotational}=="1", ATTR{bdi/strict_limit}="1", ENV{DELAY_WB_CAP}="1"
+
+# SD cards and eMMC
+KERNEL=="mmcblk[0-9]*", ATTR{bdi/strict_limit}="1", ENV{DELAY_WB_CAP}="1"
+
+ENV{DELAY_WB_CAP}=="1", \
+    RUN+="/bin/sh -c 'f=/sys%p/bdi/max_bytes; read -r v < $$f && [ $$v -gt 268435456 ] && echo 268435456 > $$f; exit 0'"
+
+# USB disks get a smaller cap so ejecting finishes quickly (always below the global limit). Keep this
+# rule last: USB disks often also match the removable or HDD rules above.
+ENV{ID_BUS}=="usb", ATTR{bdi/strict_limit}="1", ATTR{bdi/max_bytes}="16777216"
+
+LABEL="delay_wb_end"

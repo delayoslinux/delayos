@@ -7,7 +7,7 @@
 #   - GameMode (gamemoderun): performance power profile, governor/EPP and the other game-mode settings (its start
 #     hook, delay-gamemode-root), no screen blanking, renice, I/O priority, pins the game to the
 #     V-Cache cores on Ryzen X3D and to the P-cores on Intel hybrid CPUs (/etc/gamemode.ini)
-#   - without GameMode: performance power profile and no screen blanking (game-performance)
+#   - without GameMode: performance power profile and no screen blanking (delay-game-power)
 #   - MangoHud overlay when it is switched on   (delay-gamemode mangohud on,  or DELAY_MANGOHUD=1)
 #   - gamescope when it is switched on          (delay-gamemode gamescope on, or DELAY_GAMESCOPE=1)
 #       extra gamescope arguments: DELAY_GAMESCOPE_ARGS="-w 1920 -h 1080 -F fsr"
@@ -166,12 +166,12 @@ elif [[ $mangohud == 1 ]] && command -v mangohud >/dev/null; then
   cmd=(mangohud "${cmd[@]}")
 fi
 
-# game-performance only without GameMode. With GameMode its hooks already switch the power profile
+# delay-game-power only without GameMode. With GameMode its hooks already switch the power profile
 # (delay-gamemode-root saves the old one and puts it back) and inhibit_screensaver=1 keeps the screen
 # on. Both together cost two Python starts before the game (powerprofilesctl list, then launch, which
 # stays as the game's parent) and could leave the PC in "performance" after the game: the hook's
 # ActiveProfile write drops powerprofilesctl's hold and saves "performance" as the profile to restore.
-[[ $gamemode == 0 ]] && command -v game-performance >/dev/null && cmd=(game-performance "${cmd[@]}")
+[[ $gamemode == 0 ]] && command -v delay-game-power >/dev/null && cmd=(delay-game-power "${cmd[@]}")
 
 # DELAY_GAME_DRYRUN=1 prints the final command instead of running it
 if [[ ${DELAY_GAME_DRYRUN:-0} == 1 ]]; then

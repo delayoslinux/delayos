@@ -8,14 +8,12 @@ Sources
 The parsed index is cached as JSON in ~/.cache/delayos/store/ and rebuilt when the AppStream files change.
 """
 import glob
-import gzip
 import json
 import os
 import re
 import sys
 import threading
 import time
-import xml.etree.ElementTree as ET
 
 from syskit import sh, flatpak_apps, pacman_names
 if "/usr/share/delayos/apps/common" not in sys.path:
@@ -300,6 +298,9 @@ def _shots(el):
 
 
 def _parse(path, source, icon_dirs):
+    # only here (the index is rebuilt when the AppStream files changed): not imported at every start of the Store
+    import gzip
+    import xml.etree.ElementTree as ET
     apps = {}
     op = gzip.open if path.endswith(".gz") else open
     try:

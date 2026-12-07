@@ -1,0 +1,9 @@
+# Hard disks (rotating, on SATA): no aggressive head parking (APM 254) and no spin-down timer, so a
+# game or an app does not wait for the disk to spin up again.
+# Only when hdparm is there (without the test every boot logged "Failed to find and pin
+# callout binary /usr/bin/hdparm" per disk), and not for a disk that reports 0 rpm (SSDs behind
+# controllers and virtual disks that still say "rotational").
+ACTION=="add|change", KERNEL=="sd[a-z]", ATTR{queue/rotational}=="1", \
+    ENV{ID_USB_DRIVER}=="", \
+    ENV{ID_BUS}=="ata", ENV{ID_ATA_ROTATION_RATE_RPM}!="0", TEST=="/usr/bin/hdparm", \
+    RUN+="/usr/bin/hdparm -B 254 -S 0 /dev/%k"

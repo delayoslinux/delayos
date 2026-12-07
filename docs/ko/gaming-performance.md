@@ -96,7 +96,7 @@ sudo delay-cpu-opt kernel remove
 - Steam 언어: Linux용 Steam은 시스템 로캘을 보지 않고 `~/.steam/registry.vdf`의 `Registry > HKCU > Software > Valve > Steam > language`만 봅니다(없으면 영어). `delay-steam-compat`가 그 파일이 아직 없을 때(= 이 사용자가 Steam을 한 번도 실행하지 않았을 때) 데스크톱 언어에 맞는 값(`ko` → `koreana` 등 21개 로캘)을 한 번 써 둡니다. 파일이 이미 있으면 절대 건드리지 않습니다. VM에서 새 홈 폴더로 확인: 첫 실행의 로그인 창부터 한국어, Steam이 파일을 다시 쓴 뒤에도 `koreana` 유지.
 - Steam을 망가뜨리지 않기 위한 규칙: Steam 실행 중에는 쓰지 않음, 이미 `"0"` 항목이 있으면 건드리지 않음(사용자 선택), 파일의 나머지는 그대로 두고 필요한 줄만 삽입, 원본은 `config.vdf.delay-bak`. 되돌리려면 Steam 설정 > 호환성에서 다른 도구를 고르면 됩니다.
 - `steam_dev.cfg`가 없으면 `unShaderBackgroundProcessingThreads`를 코어 수의 3/4로 적어 셰이더 사전 처리를 빠르게 합니다. Steam의 셰이더 사전 캐싱 설정 자체는 바꾸지 않습니다(기본값 켬). CachyOS 위키는 Proton-CachyOS에서 사전 캐싱을 끄라고 권하므로, 게임 시작 전 "Vulkan 셰이더 처리"가 길면 Steam 설정 > 다운로드에서 끄면 됩니다.
-- ntsync: 커널 모듈은 부팅 때 로드되고(`modules-load.d/ntsync.conf`) `/dev/ntsync`는 누구나 쓸 수 있습니다. Proton-CachyOS와 Proton 11은 기본으로 사용하고, GE-Proton 10을 위해 `PROTON_USE_NTSYNC=1`을 설정했습니다.
+- ntsync: 커널 모듈은 부팅 때 로드되고(`modules-load.d/delayos-ntsync.conf`) `/dev/ntsync`는 누구나 쓸 수 있습니다. Proton-CachyOS와 Proton 11은 기본으로 사용하고, GE-Proton 10을 위해 `PROTON_USE_NTSYNC=1`을 설정했습니다.
 - 켜지 않은 것: `PROTON_ENABLE_WAYLAND`(실험적: Steam 오버레이와 일부 입력이 동작하지 않음), DXVK async 계열(공식 DXVK에 없고 안티치트 게임에서 위험, RADV는 GPL로 이미 같은 효과). 게임별로 시작 옵션에서 켤 수 있습니다.
 
 ## 3. Ryzen X3D와 CPU 전원
@@ -209,7 +209,7 @@ ISO에는 모든 제조사 드라이버가 들어 있고, 설치된 시스템은
 
 강제하지 않습니다. 원하는 게임의 Steam 시작 옵션에 `delay-game %command%`를 넣습니다.
 
-- 항상: GameMode(`gamemoderun`: 성능 전원 프로필·거버너·LAVD 게이밍 모드(훅), 화면 꺼짐 방지, X3D/P-코어 고정). `DELAY_GAMEMODE=0`이면 대신 `game-performance`(성능 전원 프로필 유지 + 화면 꺼짐 방지)
+- 항상: GameMode(`gamemoderun`: 성능 전원 프로필·거버너·LAVD 게이밍 모드(훅), 화면 꺼짐 방지, X3D/P-코어 고정). `DELAY_GAMEMODE=0`이면 대신 `delay-game-power`(성능 전원 프로필 유지 + 화면 꺼짐 방지)
 - `delay-gamemode mangohud on|off|toggle`: 다음에 실행하는 게임부터 MangoHud 표시
 - `delay-gamemode gamescope on|off|toggle`: gamescope 안에서 실행(모니터 기본 해상도, 전체 화면). 추가 인수는 `~/.config/delayos/gaming.conf`의 `gamescope_args=-w 1920 -h 1080 -F fsr` 또는 `DELAY_GAMESCOPE_ARGS`
 - AMD Anti-Lag: Mesa 26.3의 RADV가 `VK_AMD_anti_lag`를 스스로 제공하고(DelayOS의 Mesa 26.3.1 `libvulkan_radeon.so`에서
@@ -223,7 +223,7 @@ ISO에는 모든 제조사 드라이버가 들어 있고, 설치된 시스템은
   - NVIDIA RTX: Proton의 NGX 업데이터(`PROTON_ENABLE_NGX_UPDATER=1`)가 NVIDIA의 최신 DLSS 파일을 받고, dxvk-nvapi의 드라이버 설정
     덮어쓰기가 Super Resolution과 Ray Reconstruction에 최신 프리셋(RTX 40/50에서는 DLSS 4 트랜스포머 모델)을 고르고 게임의 프레임
     생성을 올립니다(RTX 50은 멀티 프레임 생성). Windows에서 NVIDIA 앱의 "DLSS 오버라이드"가 하는 일입니다. DLSS만 끄려면
-    `dlss_latest=0` / `DELAY_DLSS_LATEST=0`. 다른 런처용 `dlss-swapper`는 그대로 있습니다.
+    `dlss_latest=0` / `DELAY_DLSS_LATEST=0`.
   - AMD RX 9000(RDNA 4: `ip_discovery`의 그래픽 IP 12, 없으면 Navi 48/44 PCI ID): `PROTON_FSR4_UPGRADE=1`. Proton-CachyOS 소스로 만든
     Proton(proton-delayos, GE)이 FSR 3.1을 넣은 게임에서 FSR 4를 씁니다. 다른 Proton은 무시합니다. RDNA 3 이하는 켜지 않습니다
     (거기서는 FSR 4가 에뮬레이션으로 돌아 얻는 것보다 드는 것이 큼).

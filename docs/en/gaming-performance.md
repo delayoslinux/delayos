@@ -96,7 +96,7 @@ In the hidden Secure Boot configuration for Windows (`SB='1'` in `/etc/delayos/w
 - Steam language: Steam for Linux does not look at the system locale and looks only at `Registry > HKCU > Software > Valve > Steam > language` in `~/.steam/registry.vdf` (English if absent). When that file does not exist yet (= this user has never run Steam), `delay-steam-compat` writes once a value matching the desktop language (`ko` → `koreana`, etc., 21 locales). If the file already exists, it is never touched. Verified in a VM with a new home folder: Korean from the login window of the first run, and `koreana` is kept even after Steam rewrites the file.
 - Rules to avoid breaking Steam: not written while Steam is running, not touched if a `"0"` entry already exists (the user's choice), the rest of the file is left as is and only the needed lines are inserted, and the original is `config.vdf.delay-bak`. To revert, choose another tool in Steam Settings > Compatibility.
 - If `steam_dev.cfg` does not exist, `unShaderBackgroundProcessingThreads` is written as 3/4 of the core count to speed up shader pre-processing. Steam's shader pre-caching setting itself is not changed (default on). The CachyOS wiki recommends turning pre-caching off with Proton-CachyOS, so if "Processing Vulkan shaders" ("Vulkan 셰이더 처리") before game start takes long, it can be turned off in Steam Settings > Downloads.
-- ntsync: the kernel module is loaded at boot (`modules-load.d/ntsync.conf`) and `/dev/ntsync` is usable by anyone. Proton-CachyOS and Proton 11 use it by default, and `PROTON_USE_NTSYNC=1` is set for GE-Proton 10.
+- ntsync: the kernel module is loaded at boot (`modules-load.d/delayos-ntsync.conf`) and `/dev/ntsync` is usable by anyone. Proton-CachyOS and Proton 11 use it by default, and `PROTON_USE_NTSYNC=1` is set for GE-Proton 10.
 - Not turned on: `PROTON_ENABLE_WAYLAND` (experimental: the Steam overlay and some input do not work), the DXVK async family (not in official DXVK and risky with anti-cheat games; RADV already gets the same effect through GPL). They can be turned on per game in the launch options.
 
 ## 3. Ryzen X3D and CPU power
@@ -209,7 +209,7 @@ Blocking deep CPU sleep states (C-states) was not added. It can hurt heat and bo
 
 Not forced. Put `delay-game %command%` in the Steam launch options of the game you want.
 
-- Always: GameMode (`gamemoderun`: performance power profile, governor, LAVD gaming mode (hook), screen-off prevention, X3D/P-core pinning). With `DELAY_GAMEMODE=0`, `game-performance` instead (keeps the performance power profile + screen-off prevention)
+- Always: GameMode (`gamemoderun`: performance power profile, governor, LAVD gaming mode (hook), screen-off prevention, X3D/P-core pinning). With `DELAY_GAMEMODE=0`, `delay-game-power` instead (keeps the performance power profile + screen-off prevention)
 - `delay-gamemode mangohud on|off|toggle`: show MangoHud from the next game launched
 - `delay-gamemode gamescope on|off|toggle`: run inside gamescope (monitor native resolution, full screen). Extra arguments go in `gamescope_args=-w 1920 -h 1080 -F fsr` in `~/.config/delayos/gaming.conf` or in `DELAY_GAMESCOPE_ARGS`
 - AMD Anti-Lag: RADV in Mesa 26.3 provides `VK_AMD_anti_lag` by itself (confirmed in DelayOS's Mesa 26.3.1 `libvulkan_radeon.so`;
@@ -223,7 +223,7 @@ Not forced. Put `delay-game %command%` in the Steam launch options of the game y
   - NVIDIA RTX: Proton's NGX updater (`PROTON_ENABLE_NGX_UPDATER=1`) fetches NVIDIA's newest DLSS files, and dxvk-nvapi's driver-settings
     overrides choose the latest preset for Super Resolution and Ray Reconstruction (the DLSS 4 transformer model on RTX 40/50) and upgrade
     the game's Frame Generation (multi frame generation on RTX 50): what the NVIDIA app's "DLSS override" does on Windows. `dlss_latest=0` /
-    `DELAY_DLSS_LATEST=0` for DLSS alone. `dlss-swapper` stays for other launchers.
+    `DELAY_DLSS_LATEST=0` for DLSS alone.
   - AMD RX 9000 (RDNA 4: graphics IP 12 in `ip_discovery`, Navi 48/44 PCI ids as a fallback): `PROTON_FSR4_UPGRADE=1`. Protons built from
     the Proton-CachyOS sources (proton-delayos, GE) run FSR 4 in games that ship FSR 3.1; others ignore it. Not on RDNA 3 and older (FSR 4 runs
     emulated there and costs more than it gives).

@@ -1,4 +1,4 @@
-# System tuning and the gaming/driver tools (docs/ko/gaming-performance.md, docs/cachyos/system-tuning.md)
+# System tuning and the gaming/driver tools (docs/ko/gaming-performance.md, docs/optimization-audit-round18.md)
 etc/ananicy.d/00-delayos/
 etc/environment.d/90-delayos.conf
 etc/gamemode.ini
@@ -29,13 +29,7 @@ etc/xdg/xdg-desktop-portal/kde-portals.conf
 usr/bin/delay-bench
 usr/bin/delay-game
 usr/bin/delay-steam-compat
-usr/bin/dlss-swapper
-usr/bin/dlss-swapper-dll
-usr/bin/game-performance
-usr/bin/kerver
-usr/bin/pci-latency
-usr/bin/topmem
-usr/bin/zink-run
+usr/bin/delay-game-power
 usr/lib/NetworkManager/
 usr/lib/iw-set-regdomain
 usr/lib/modprobe.d/
@@ -62,7 +56,7 @@ usr/share/user-tmpfiles.d/delayos-shader-cache.conf
 usr/local/bin/delay-gpu-setup
 usr/local/bin/delay-kprofile
 usr/local/bin/delay-latency-test
-usr/share/X11/xorg.conf.d/20-touchpad.conf
+usr/share/licenses/delayos-settings-base/NOTICE
 usr/share/delayos/eac/
 usr/share/delayos/trust/
 usr/share/polkit-1/actions/org.delayos.eac.policy
@@ -118,6 +112,7 @@ usr/lib/delayos/delay-initramfs-all
 usr/lib/delayos/delay-wifi-pm
 usr/lib/delayos/delay-net-latency
 usr/lib/delayos/delay-pcie-pm
+usr/lib/delayos/delay-audio-pm
 # every Steam game through delay-game (opt-in, 설정 › 도구)
 usr/lib/delayos/delay-system-bench
 usr/lib/delayos/delay-kernel-bench

@@ -23,6 +23,11 @@ from PySide6.QtGui import QImage, QPainter, QPainterPath, QPen, QColor, QGuiAppl
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RUN = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
+# The automatic copy under 사진 › 스크린샷 is written right after every snip: zlib level 3 instead of Qt's default
+# (level 6) encodes a screenshot about twice as fast for a file a few percent larger. Same pixels (PNG is
+# lossless). Qt maps "quality" to the level as (100 - quality) * 9 / 91, so 65 is level 3. "다른 이름으로 저장"
+# keeps the default level.
+AUTO_PNG_QUALITY = 65
 
 
 def pictures_dir():
@@ -215,7 +220,7 @@ class Backend(QObject):
             if not img.isNull():
                 self._toClipboard.emit(img)
             path = self._auto_path()
-            self.autoSaved.emit(path if not img.isNull() and img.save(path) else "")
+            self.autoSaved.emit(path if not img.isNull() and img.save(path, "PNG", AUTO_PNG_QUALITY) else "")
         threading.Thread(target=work, name="snip-publish").start()
 
     @Slot(QImage)
@@ -282,7 +287,7 @@ class Backend(QObject):
     def autoSave(self, url, strokes, crop):
         path = self._auto_path()
         img = self._compose(url, strokes, crop)
-        return path if img.save(path) else ""
+        return path if img.save(path, "PNG", AUTO_PNG_QUALITY) else ""
 
     @Slot(str, str, str, str, result=bool)
     def saveAs(self, url, strokes, crop, dest):
