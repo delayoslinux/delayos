@@ -6,6 +6,7 @@
 - [android-linux-apps.md](android-linux-apps.md)
 - [benchmark.md](benchmark.md)
 - [brand.md](brand.md)
+- [개발-가이드.md](개발-가이드.md): 처음 고치는 사람용. 폴더 지도, 자주 하는 일, 확인 방법, 망가뜨리면 안 되는 것
 - [compatibility.md](compatibility.md)
 - [delaystrap.md](delaystrap.md)
 - [eac-linux-v2.md](eac-linux-v2.md)

@@ -8,6 +8,7 @@ Korean originals: [docs/ko](../ko/README.md).
 - [brand.md](brand.md)
 - [compatibility.md](compatibility.md)
 - [delaystrap.md](delaystrap.md)
+- [developer-guide.md](developer-guide.md): where things are, common changes step by step, how to test, what must not break
 - [eac-linux-v2.md](eac-linux-v2.md)
 - [gaming-performance.md](gaming-performance.md)
 - [hw-tier.md](hw-tier.md)
