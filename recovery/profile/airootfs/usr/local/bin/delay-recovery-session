@@ -20,11 +20,27 @@ h=$(cut -d, -f2 /sys/class/graphics/fb0/virtual_size 2>/dev/null || echo 0)
 (( h >= 1300 )) && size=32
 (( h >= 2800 )) && size=48
 
+# Language of the menu: that of the installed system (/etc/locale.conf on its root, which may have
+# changed since the boot menu was written), else what the boot entry says (delayos.re.lang=), else Korean.
+re_lang() {
+  local w v="" u="" d s m=/run/delay-re-lang
+  for w in $(cat /proc/cmdline); do
+    case $w in delayos.re.lang=*) v=${w#*=} ;; delayos.root=*) u=${w#*=} ;; esac
+  done
+  if [[ -n $u ]] && d=$(blkid -U "$u" 2>/dev/null) && mkdir -p "$m" && mount -o ro,subvol=@ "$d" "$m" 2>/dev/null; then
+    s=$(sed -n 's/^LANG="\{0,1\}\([A-Za-z]*\).*/\1/p' "$m/etc/locale.conf" 2>/dev/null | head -n1)
+    umount "$m" 2>/dev/null
+    [[ -n $s ]] && v=$s
+  fi
+  case $v in ""|ko*) echo ko ;; *) echo en ;; esac
+}
+RL=$(re_lang)
+
 n=$(cat "$FAILS" 2>/dev/null || echo 0)
 if command -v kmscon >/dev/null && (( n < 2 )) && [[ -n $(ls /dev/dri/card* /dev/fb0 2>/dev/null) ]]; then
   start=$SECONDS
   kmscon --vt=tty1 --no-switchvt --font-engine unifont --font-size "$size" --login -- \
-    /usr/bin/env DELAY_RE_LANG=ko DIALOGRC="$DIALOGRC" "$MENU"
+    /usr/bin/env DELAY_RE_LANG="$RL" DIALOGRC="$DIALOGRC" "$MENU"
   rc=$?
   # ended at once = it could not open the display: count it, fall back after two tries
   if (( SECONDS - start < 5 )); then echo $(( n + 1 )) > "$FAILS"; fi

@@ -27,6 +27,8 @@ done
 re_uuid="$(blkid -s UUID -o value "$re_dev" 2>/dev/null)"
 [ -n "$re_uuid" ] || exit 0
 root_uuid="$(blkid -s UUID -o value "$root_dev" 2>/dev/null || true)"
+# language of the recovery menu when it cannot read the system's own /etc/locale.conf (encrypted root)
+re_lang="$(sed -n 's/^LANG="\{0,1\}\([A-Za-z]*\).*/\1/p' /etc/locale.conf 2>/dev/null | head -n1)"
 
 case ${LANG:-} in ko*) echo "DelayOS 복구 환경: $re_dev" >&2 ;; *) echo "DelayOS Recovery: $re_dev" >&2 ;; esac
 
@@ -59,7 +61,7 @@ if search --no-floppy --fs-uuid --set=delay_re ${re_uuid} ; then
     load_video
     set gfxpayload=keep
     echo "\${delay_m_re}"
-    linux /${RE_DIR}/boot/vmlinuz archisobasedir=${RE_DIR} archisodevice=UUID=${re_uuid} nomodeset quiet loglevel=3 rd.udev.log_level=3 nowatchdog delayos.re=1 delayos.root=${root_uuid} "delayos.re.action=\${delay_re_act}"
+    linux /${RE_DIR}/boot/vmlinuz archisobasedir=${RE_DIR} archisodevice=UUID=${re_uuid} nomodeset quiet loglevel=3 rd.udev.log_level=3 nowatchdog delayos.re=1 delayos.root=${root_uuid} delayos.re.lang=${re_lang:-en} "delayos.re.action=\${delay_re_act}"
     initrd /${RE_DIR}/boot/initramfs.img
   }
 

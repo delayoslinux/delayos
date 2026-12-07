@@ -366,7 +366,7 @@ set timeout=0
 search --no-floppy --fs-uuid --set=root $(uuid_of "$re")
 if [ -z "\$root" ]; then search --no-floppy --label --set=root $RE_LABEL; fi
 echo 'DelayOS Recovery...'
-linux /$RE_DIR/boot/vmlinuz archisobasedir=$RE_DIR archisolabel=$RE_LABEL nomodeset quiet loglevel=3 nowatchdog delayos.re=1
+linux /$RE_DIR/boot/vmlinuz archisobasedir=$RE_DIR archisolabel=$RE_LABEL nomodeset quiet loglevel=3 nowatchdog delayos.re=1 delayos.re.lang=$(sed -n 's/^LANG="\{0,1\}\([A-Za-z]*\).*/\1/p' "$ROOT/etc/locale.conf" 2>/dev/null | head -n1)
 initrd /$RE_DIR/boot/initramfs.img
 boot
 EOF

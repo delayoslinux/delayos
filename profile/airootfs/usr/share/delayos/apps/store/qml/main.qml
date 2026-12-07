@@ -377,7 +377,9 @@ Window {
             Row {
                 id: actRow; anchors.centerIn: parent; spacing: 8
                 SSpinner { size: 14; anchors.verticalCenter: parent.verticalCenter }
-                SText { text: qsTr("설치 %1개 진행 중").arg(activity.n); font.pixelSize: 12; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
+                // removals are not counted as installs; only removals running: "제거 중"
+                readonly property int ins: activity.n - Object.keys(store.jobs).filter(function(k) { return store.removing[k] === true }).length
+                SText { text: actRow.ins > 0 ? qsTr("설치 %1개 진행 중").arg(actRow.ins) : qsTr("제거 중"); font.pixelSize: 12; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
             }
             MouseArea { id: ama; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: win.pick("installed") }
         }

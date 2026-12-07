@@ -150,7 +150,16 @@ def rename(name):
 
 def update_status():
     """The last update check (written by 업데이트 및 드라이버) for the 시스템 page; read here, not on the GUI thread."""
-    return {"text": kread("delayosrc", "Updates", "LastResult", "")}
+    t = kread("delayosrc", "Updates", "LastResult", "")
+    # the text was written in the language of that moment: say it in today's (Korean/English texts are recognised)
+    m = re.match(r"(?:최신 상태|Up to date) · (\d+)(?:월 |/)(\d+)일? (\d\d:\d\d)$", t)
+    if m:
+        t = tr("최신 상태 · %s") % (tr("%1월 %2일 ").replace("%1", m[1]).replace("%2", m[2]) + m[3])
+    else:
+        m = re.match(r"(?:업데이트 (\d+)개 사용 가능|Updates available: (\d+))$", t)
+        if m:
+            t = tr("업데이트 %s개 사용 가능") % (m[1] or m[2])
+    return {"text": t}
 
 
 def storage():

@@ -87,7 +87,7 @@ sudo delay-snapshot setup && sudo mkinitcpio -P && sudo grub-mkconfig -o /boot/g
 
 ## 2. DelayOS 복구 (복구 환경)
 
-디스크의 숨겨진 파티션 `DELAYOS-RE`에 들어 있는 작은 Linux입니다(커널 + initramfs + squashfs, 약 380 MB). 설치된 DelayOS가 전혀 시작되지 않아도 따로 시작됩니다. 네트워크와 GPU 드라이버 없이, 펌웨어가 준 화면(`nomodeset`)에서 키보드만으로 씁니다. 한글은 kmscon이 내장 글꼴(GNU Unifont)로 그립니다. kmscon이 화면을 열지 못하면 같은 메뉴가 영어로 나옵니다.
+디스크의 숨겨진 파티션 `DELAYOS-RE`에 들어 있는 작은 Linux입니다(커널 + initramfs + squashfs, 약 380 MB). 설치된 DelayOS가 전혀 시작되지 않아도 따로 시작됩니다. 네트워크와 GPU 드라이버 없이, 펌웨어가 준 화면(`nomodeset`)에서 키보드만으로 씁니다. 한글은 kmscon이 내장 글꼴(GNU Unifont)로 그립니다. kmscon이 화면을 열지 못하면 같은 메뉴가 영어로 나옵니다. 메뉴 언어는 설치된 시스템의 언어(`/etc/locale.conf`)가 한국어면 한국어, 아니면 영어입니다. 시스템 파티션이 암호화되어 있으면 부팅 항목을 만들 때의 언어(`delayos.re.lang=`)를 씁니다.
 
 ### 들어가는 방법
 

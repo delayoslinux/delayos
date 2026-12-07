@@ -87,7 +87,7 @@ To turn it off, run `sudo systemctl disable --now snapper-cleanup.timer delay-sn
 
 ## 2. DelayOS Recovery (recovery environment)
 
-A small Linux (kernel + initramfs + squashfs, about 380 MB) that lives in the hidden disk partition `DELAYOS-RE`. It starts on its own even when the installed DelayOS does not start at all. It is used with the keyboard only, without network or GPU drivers, on the screen the firmware provides (`nomodeset`). Hangul is drawn by kmscon with its built-in font (GNU Unifont). If kmscon cannot open the screen, the same menu is shown in English.
+A small Linux (kernel + initramfs + squashfs, about 380 MB) that lives in the hidden disk partition `DELAYOS-RE`. It starts on its own even when the installed DelayOS does not start at all. It is used with the keyboard only, without network or GPU drivers, on the screen the firmware provides (`nomodeset`). Hangul is drawn by kmscon with its built-in font (GNU Unifont). If kmscon cannot open the screen, the same menu is shown in English. The menu is Korean when the installed system's language (`/etc/locale.conf`) is Korean and English otherwise; with an encrypted system partition it uses the language the boot entry was written with (`delayos.re.lang=`).
 
 ### How to enter
 
