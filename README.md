@@ -36,7 +36,7 @@ What needs a network: the web browser, the NVIDIA driver (`delay-gpu-setup` inst
 
 Details: [docs/en/install-edition.md](docs/en/install-edition.md).
 
-**Coming from Windows?** Step-by-step guide with the boot-menu keys, Rufus settings and Secure Boot: [How to install DelayOS](https://delayos.org/install/) ([source](site/install/index.html)).
+**Coming from Windows?** Step-by-step guide with the boot-menu keys, Rufus settings and Secure Boot: [How to install DelayOS](https://delayos.org/install/).
 
 ## Requirements
 

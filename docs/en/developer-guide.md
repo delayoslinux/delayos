@@ -41,7 +41,8 @@ Top level
 | `tools/vm/` | Scripts that create and drive VMs on Windows + VMware without a window |
 | `docs/ko`, `docs/en` | Documentation |
 | `recovery/` | Recovery environment |
-| `site/` | Web site |
+
+The web site (delayos.org) is not in this repository. Its source is the maintainer's local folder `DelayOS-site-upload/site` (on the Desktop), uploaded directly to the Cloudflare Pages project `delayos`. Edit the site there; `tools/site-langs.py <that folder>` keeps its language parts in step.
 
 Inside `profile/airootfs` (feature → files)
 

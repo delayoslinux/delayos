@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-# 하는 일: 웹사이트(site/) 각 언어 페이지의 언어 메뉴, hreflang, sitemap을 맞춰요.
+# 하는 일: 웹사이트 폴더(저장소 밖, 인자로 받음) 각 언어 페이지의 언어 메뉴, hreflang, sitemap을 맞춰요.
 # 부르는 곳: 부르는 곳을 찾지 못함 (사이트를 고친 뒤 손으로 실행하는 도구).
-"""Keep the language parts of the site (site/) in step across every translated page.
+"""Keep the language parts of the site folder (outside this repository, given as the argument) in step across every translated page.
 
 Every language has a home page (/<path>/) and an install guide (/<path>/install/); English is at /.
 For each page that exists this rewrites, from the table below:
   - <html lang dir>, the hreflang alternates and og:locale in <head>
   - the language menu in the top bar (<details class="langs">) and the language list in the footer
   - data-langhint on English pages (site.js offers the reader's own language, never redirects)
-and it rewrites sitemap.xml. Run it after adding or changing a translated page:  python3 tools/site-langs.py
+and it rewrites sitemap.xml. Run it after adding or changing a translated page:  python3 tools/site-langs.py <site folder>
 """
 import html, os, re, sys
 
-SITE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "site")
+SITE = ""  # set from the command line in main()
 ORIGIN = "https://delayos.org"
 
 # code (hreflang / <html lang>), folder, name in its own language, og:locale, the word "Language"
@@ -110,6 +110,11 @@ def sitemap():
 
 
 def main():
+    global SITE
+    if len(sys.argv) != 2 or not os.path.isfile(os.path.join(sys.argv[1], "index.html")):
+        print("usage: site-langs.py <site folder with index.html>", file=sys.stderr)
+        return 2
+    SITE = sys.argv[1]
     for page in PAGES:
         langs = available(page)
         for l in langs:
