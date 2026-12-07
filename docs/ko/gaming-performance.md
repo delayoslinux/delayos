@@ -99,6 +99,65 @@ sudo delay-cpu-opt kernel remove
 - ntsync: 커널 모듈은 부팅 때 로드되고(`modules-load.d/delayos-ntsync.conf`) `/dev/ntsync`는 누구나 쓸 수 있습니다. Proton-CachyOS와 Proton 11은 기본으로 사용하고, GE-Proton 10을 위해 `PROTON_USE_NTSYNC=1`을 설정했습니다.
 - 켜지 않은 것: `PROTON_ENABLE_WAYLAND`(실험적: Steam 오버레이와 일부 입력이 동작하지 않음), DXVK async 계열(공식 DXVK에 없고 안티치트 게임에서 위험, RADV는 GPL로 이미 같은 효과). 게임별로 시작 옵션에서 켤 수 있습니다.
 
+### Proton 빌드 플래그 (2026-12-06, 2026-12-07 실측)
+
+`proton-delayos`는 `-O3 -march=nocona -mtune=core-avx2`로 소스에서 빌드합니다(`packages/proton-delayos/build-proton.sh`의 `PROTON_FLAVOR=generic`, `PROTON_OPT=O3`). 모든 64비트 CPU에서 실행됩니다.
+
+측정 방법:
+
+- 테스트 VM g2: VMware, vCPU 4개, 8 GB, 호스트 Ryzen 9 9950X3D, 커널 7.3.7-4. 빌드마다 프리픽스를 따로 쓰고, Steam Linux Runtime 안에서 `umu-run`으로 실행했습니다.
+- 5, 10, 10라운드씩 세 번 돌렸습니다. 한 라운드에 빌드마다 한 번씩 실행하고, 순서는 라운드마다 돌려 가며 바꿨습니다.
+- 표는 마지막 실행(10라운드)의 중앙값을 우리의 첫 빌드(`-O2 -march=x86-64-v3 -mtune=generic`)와 비교한 값입니다. 낮을수록 좋습니다.
+- 프로그램은 `packages/proton-delayos/tests`에 있습니다(`run-smoke.sh bench`).
+- Vulkan은 lavapipe입니다(VM에 GPU가 없습니다). 그래서 D3D 행은 DXVK와 VKD3D-Proton의 CPU 쪽만 잽니다.
+
+| 테스트 | `-O3` v3, `-mtune=generic` | `-O3` v3, `-mtune=core-avx2` | **`-O3` generic (배포)** | CachyOS 릴리스 |
+|---|---|---|---|---|
+| 문자열 (UTF-8/UTF-16 변환, 비교, 대문자) | −15.4% | −12.2% | **−13.2%** | −13.5% |
+| 힙 (할당, 재할당, 해제) | −4.0% | −10.4% | **−6.6%** | −6.9% |
+| C 런타임 (qsort, printf, strtod, memcpy) | +0.7% | +0.6% | **−1.5%** | −1.1% |
+| C 런타임, 32비트 | −0.7% | −0.4% | **−2.9%** | −2.7% |
+| 뮤텍스, 경합 없음 | −1.5% | −3.2% | **−2.3%** | −2.9% |
+| WaitForMultipleObjects | −2.0% | −3.5% | **−3.3%** | −3.0% |
+| D3D11, 프레임당 드로우 3000개 (노이즈: 2.1~2.9 ms) | +2.6% | +3.7% | **+1.4%** | −0.4% |
+
+프로세스 시작, 레지스트리, GDI, .NET, D3D11 프레임은 모든 빌드가 ±2% 안이며 노이즈입니다. D3D12 드로우 테스트는 lavapipe에서 쓸 수 없습니다. 어느 빌드든 라운드마다 6~30 ms로 흔들립니다.
+
+결정과 이유:
+
+- **`-O2` 대신 `-O3`: 채택.** 문자열, 힙, 동기화 호출에서 이득이 납니다. DXVK, dxvk-nvapi, vkd3d, VKD3D-Proton은 원래 `-O3`였습니다(업스트림이 구성요소별로 지정).
+- **`-march=x86-64-v3`: 뺌.** 업스트림 Makefile이 Wine에서 AVX를 끕니다(`-mno-avx -mno-avx2 -mno-avx512f`, Wine의 스택 정렬 때문). 그래서 v3로 얻는 것이 거의 없고, C 런타임 테스트는 오히려 느립니다. generic 빌드는 AVX2가 없는 CPU에서도 실행됩니다. `[delayos]`는 x86-64 저장소라서 v3 빌드를 넣으면 그런 CPU에서는 실행되지 않습니다.
+- **Zen 5 빌드(`-O3 -march=znver5 -mtune=znver5`): 기본으로는 만들지 않음.** Zen 5 호스트에서 측정한 결과 힙 −8.6%이고 나머지는 generic 빌드와 같습니다. CPU 수준마다 290 MB 패키지를 하나 더 둘 만큼의 차이가 아닙니다. `repo-build.sh --level znver4 proton`(또는 `znver5`)으로는 여전히 만들 수 있습니다.
+- **DXVK, dxvk-nvapi, VKD3D-Proton의 링크 타임 최적화(`PROTON_LTO=1`): 쓰지 않음.** `d3d12core.dll`이 6.3 MB에서 3.0 MB로 줄고 D3D12 장치 생성에서 죽습니다. DXVK는 LTO를 켜도 D3D11 테스트에서 빨라지지 않았습니다.
+- **프로파일 기반 최적화(PGO): 쓰지 않음.** 프로파일은 실제 GPU에서 실제 게임으로 만들어야 합니다. lavapipe에서 돌린 합성 테스트로 만들면 엉뚱한 코드 경로에 맞춰지고, 소스만으로 같은 빌드를 다시 만들 수도 없게 됩니다.
+- **패키지 압축: `zstd -19 --long=27`** (`[delayos]` 패키지, `tools/repo-common.sh`). Proton 안에는 거의 같은 DXVK 트리가 아카이브의 서로 먼 위치에 여러 벌 있는데, 128 MiB 창이 이를 찾아냅니다. 347 → 288 MB로 줄고, 트리를 푸는 시간도 3.7초에서 2.5초로 줄었습니다. `--ultra -22`는 5 MB를 더 줄이지만 푸는 시간이 3배라서 쓰지 않습니다. CachyOS 릴리스를 재포장한 패키지는 413 MB였습니다.
+
+모든 빌드가 `run-smoke.sh smoke`를 통과합니다: 콘솔 프로그램(64비트, 32비트), D3D11과 D3D12 그림(빌드 간 동일, 체크섬 `32bb031a`), wine-mono의 .NET, winecfg.
+
+### Proton: ntsync와 fsync (2026-12-07 실측)
+
+기본값은 ntsync 그대로입니다. Proton-CachyOS 11은 `/dev/ntsync`가 열리면 ntsync를 씁니다. 게임의 시작 옵션에 `PROTON_NO_NTSYNC=1 %command%`를 넣으면 그 게임만 fsync로 바뀝니다.
+
+같은 VM과 방법, 10라운드, `-O3` 빌드, 테스트 전체에 걸린 밀리초:
+
+| 테스트 | ntsync | fsync |
+|---|---|---|
+| 스레드 4개가 뮤텍스 하나를 모두 합쳐 10만 번 잡기 | 1230 | 23 |
+| 스레드 둘이 이벤트로 서로 깨우기, 10만 번 왕복 | 2148 | 101 |
+| 켜진 이벤트 대기, 리셋 후 다시 켜기, 다른 이벤트 폴링: 20만 번 | 410 | 121 |
+| 켜진 이벤트 4개에 WaitForMultipleObjects, 10만 번 | 150 | 21 |
+| 경합 없는 뮤텍스, 잠금·해제 20만 쌍 | 192 | 95 |
+
+D3D11, D3D12, .NET, 힙, 파일, 프로세스 시작은 차이가 없습니다.
+
+기본값을 바꾸지 않은 이유:
+
+- fsync는 경합 없는 동작을 사용자 공간에서 처리하고, 잠들기 전에 스핀을 돕니다. 이 반복문은 바로 그 부분을 잽니다. VM에서는 스레드를 깨우는 비용이 실제 PC보다 훨씬 커서, 위의 두 행은 과장된 값입니다.
+- 게임이 한 프레임에서 이 호출에 쓰는 시간은 작고, VM에는 GPU가 없어 프레임 속도를 잴 수 없습니다.
+- ntsync는 Windows 동작을 그대로 구현합니다. fsync는 일부를 근사하며, fsync에서 멈추는 게임이 알려져 있습니다. Valve의 Proton 11이 ntsync로 옮긴 이유입니다.
+
+바쁜 스레드 하나와 많은 잠금 때문에 느린 게임이라면 `PROTON_NO_NTSYNC=1`을 써 볼 만합니다.
+
 ## 3. Ryzen X3D와 CPU 전원
 
 - CCD가 두 개인 X3D(7900X3D, 7950X3D, 9900X3D, 9950X3D)는 `amd_x3d_vcache` 드라이버가 `/sys/bus/platform/drivers/amd_x3d_vcache/*/amd_x3d_mode`를 제공합니다. udev 규칙이 부팅 때 `cache`로 설정해 amd-pstate의 선호 코어 순위에서 V-Cache 코어가 앞에 오게 합니다. BIOS의 CPPC Dynamic Preferred Cores가 "Driver"여야 파일이 생깁니다. CCD가 하나인 X3D(7800X3D, 9800X3D)는 필요 없습니다.

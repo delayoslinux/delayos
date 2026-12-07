@@ -99,6 +99,65 @@ In the hidden Secure Boot configuration for Windows (`SB='1'` in `/etc/delayos/w
 - ntsync: the kernel module is loaded at boot (`modules-load.d/delayos-ntsync.conf`) and `/dev/ntsync` is usable by anyone. Proton-CachyOS and Proton 11 use it by default, and `PROTON_USE_NTSYNC=1` is set for GE-Proton 10.
 - Not turned on: `PROTON_ENABLE_WAYLAND` (experimental: the Steam overlay and some input do not work), the DXVK async family (not in official DXVK and risky with anti-cheat games; RADV already gets the same effect through GPL). They can be turned on per game in the launch options.
 
+### Proton build flags (measured 2026-12-06 and 2026-12-07)
+
+`proton-delayos` is built from source with `-O3 -march=nocona -mtune=core-avx2` (`PROTON_FLAVOR=generic`, `PROTON_OPT=O3` in `packages/proton-delayos/build-proton.sh`). It runs on every 64-bit CPU.
+
+How it was measured:
+
+- Test VM g2: VMware, 4 vCPUs, 8 GB, host Ryzen 9 9950X3D, kernel 7.3.7-4. Each build has its own prefix and starts through `umu-run` in the Steam Linux Runtime.
+- Three runs of 5, 10 and 10 rounds. In every round each build runs once, and the order rotates.
+- The table gives medians of the last run (10 rounds) against our first build (`-O2 -march=x86-64-v3 -mtune=generic`). Lower is better.
+- The programs are in `packages/proton-delayos/tests` (`run-smoke.sh bench`).
+- Vulkan is lavapipe (the VM has no GPU), so the D3D rows measure only the CPU side of DXVK and VKD3D-Proton.
+
+| Test | `-O3` v3, `-mtune=generic` | `-O3` v3, `-mtune=core-avx2` | **`-O3` generic (shipped)** | CachyOS release |
+|---|---|---|---|---|
+| Strings (UTF-8/UTF-16, compare, upper case) | −15.4% | −12.2% | **−13.2%** | −13.5% |
+| Heap (alloc, realloc, free) | −4.0% | −10.4% | **−6.6%** | −6.9% |
+| C runtime (qsort, printf, strtod, memcpy) | +0.7% | +0.6% | **−1.5%** | −1.1% |
+| C runtime, 32-bit | −0.7% | −0.4% | **−2.9%** | −2.7% |
+| Mutex, uncontended | −1.5% | −3.2% | **−2.3%** | −2.9% |
+| WaitForMultipleObjects | −2.0% | −3.5% | **−3.3%** | −3.0% |
+| D3D11, 3000 draws per frame (noise: 2.1–2.9 ms) | +2.6% | +3.7% | **+1.4%** | −0.4% |
+
+Process start, registry, GDI, .NET and D3D11 frames are within ±2% for every build, which is noise. The D3D12 draw test is not usable on lavapipe: 6 to 30 ms from round to round for every build.
+
+What was decided, and why:
+
+- **`-O3` instead of `-O2`: kept.** It is the gain in strings, heap and the sync calls. DXVK, dxvk-nvapi, vkd3d and VKD3D-Proton were `-O3` already (upstream sets it per component).
+- **`-march=x86-64-v3`: dropped.** The upstream Makefile turns AVX off for Wine (`-mno-avx -mno-avx2 -mno-avx512f`, for Wine's stack alignment), so v3 adds little, and the C runtime tests are slower with it. The generic build also starts on CPUs without AVX2. A v3 build in `[delayos]`, which is an x86-64 repository, would not.
+- **Zen 5 build (`-O3 -march=znver5 -mtune=znver5`): not built by default.** Measured on the Zen 5 host: heap −8.6%, the rest equal to the generic build. That is too little for a second 290 MB package per CPU level. `repo-build.sh --level znver4 proton` (or `znver5`) still builds one.
+- **Link-time optimisation for DXVK, dxvk-nvapi and VKD3D-Proton (`PROTON_LTO=1`): not used.** `d3d12core.dll` shrinks from 6.3 to 3.0 MB and D3D12 device creation crashes. DXVK with LTO was no faster in the D3D11 tests.
+- **Profile-guided optimisation: not used.** The profile would have to come from real games on a real GPU. A profile from these synthetic tests on lavapipe would tune for the wrong code paths, and the build would no longer be reproducible from the sources alone.
+- **Package compression: `zstd -19 --long=27`** for `[delayos]` packages (`tools/repo-common.sh`). Proton has several near-identical DXVK trees far apart in the archive, and the 128 MiB window finds them: 347 → 288 MB, and the tree unpacks in 2.5 s instead of 3.7 s. `--ultra -22` saves 5 MB more and takes three times as long to unpack, so it is not used. The repackaged CachyOS release was 413 MB.
+
+Every build passes `run-smoke.sh smoke`: console programs (64-bit and 32-bit), D3D11 and D3D12 pictures (identical between the builds, checksum `32bb031a`), .NET on wine-mono, and winecfg.
+
+### Proton: ntsync or fsync (measured 2026-12-07)
+
+ntsync stays the default. Proton-CachyOS 11 uses it whenever `/dev/ntsync` opens. `PROTON_NO_NTSYNC=1 %command%` in a game's launch options switches that game to fsync.
+
+Same VM and method, 10 rounds, `-O3` build, milliseconds for the whole test:
+
+| Test | ntsync | fsync |
+|---|---|---|
+| 4 threads take one mutex, 100 000 times in all | 1230 | 23 |
+| Two threads wake each other through events, 100 000 round trips | 2148 | 101 |
+| Wait on a set event, reset and set it, poll another: 200 000 times | 410 | 121 |
+| WaitForMultipleObjects on 4 set events, 100 000 times | 150 | 21 |
+| Uncontended mutex, 200 000 lock/unlock pairs | 192 | 95 |
+
+D3D11, D3D12, .NET, heap, files and process start show no difference.
+
+Why the default did not change:
+
+- fsync does uncontended operations in user space and spins before it sleeps, and these loops measure exactly that. In a VM a thread wake-up costs far more than on a real PC, so the first two rows are exaggerated.
+- A game spends a small part of a frame in these calls, and the VM has no GPU to measure a frame rate with.
+- ntsync implements the Windows behaviour exactly. fsync approximates parts of it, and games that hang with it are known. That is why Valve's Proton 11 moved to ntsync.
+
+It is worth trying `PROTON_NO_NTSYNC=1` for a game that is limited by one busy thread and many locks.
+
 ## 3. Ryzen X3D and CPU power
 
 - On dual-CCD X3D parts (7900X3D, 7950X3D, 9900X3D, 9950X3D), the `amd_x3d_vcache` driver provides `/sys/bus/platform/drivers/amd_x3d_vcache/*/amd_x3d_mode`. A udev rule sets it to `cache` at boot so that the V-Cache cores come first in amd-pstate's preferred core ranking. The file exists only if CPPC Dynamic Preferred Cores in the BIOS is "Driver". Single-CCD X3D parts (7800X3D, 9800X3D) do not need it.
