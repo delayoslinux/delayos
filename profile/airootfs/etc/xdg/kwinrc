@@ -76,13 +76,10 @@ DisableRoundTile=false
 UseSquircleShape=true
 
 [Desktops]
-# 4 desktops (Control Center 데스크톱 tiles 1-4, Task View)
+# 4 desktops (Control Center 데스크톱 tiles 1-4, Task View). No names here: KWin calls them "Desktop N";
+# the Korean names come from plasma-workspace/env/delay-windowkeys.sh in a Korean session only
 Number=4
 Rows=1
-Name_1=데스크톱 1
-Name_2=데스크톱 2
-Name_3=데스크톱 3
-Name_4=데스크톱 4
 
 [Windows]
 # Windows-style behaviour

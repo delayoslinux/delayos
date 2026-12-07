@@ -308,6 +308,8 @@ tpm2-tools
 kirigami
 python-gobject
 pacman-contrib
+# checkupdates (pacman-contrib) runs pacman under fakeroot: without it Settings > Updates cannot check
+fakeroot
 desktop-file-utils
 xdg-utils
 polkit

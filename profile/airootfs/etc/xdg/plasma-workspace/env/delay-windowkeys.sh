@@ -18,7 +18,30 @@ _k="$_wk_cfg/kdedefaults/kwinrc"
 if [ -f "$_k" ] && [ -d /usr/share/kwin/tabbox/delay_grid ] && grep -q '^LayoutName=thumbnail_grid$' "$_k"; then
     sed -i 's/^LayoutName=thumbnail_grid$/LayoutName=delay_grid/' "$_k"
 fi
+
+# Virtual desktop names: KWin's own "Desktop N" in every language but Korean, where they are "데스크톱 N"
+# like the rest of DelayOS. Written to the user's kwinrc when the session is Korean and no name is set;
+# taken out again when the language is no longer Korean. A name the user typed is never touched.
+_k="$_wk_cfg/kwinrc"
+case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in
+ko*)
+    if ! grep -qs '^Name_[0-9]*=' "$_k"; then
+        for _wk_n in 1 2 3 4; do
+            kwriteconfig6 --file "$_k" --group Desktops --key "Name_$_wk_n" "데스크톱 $_wk_n"
+        done
+    fi ;;
+*)
+    if grep -qs '^Name_[1-4]=데스크톱 [1-4]$' "$_k"; then
+        sed -i '/^Name_\([1-4]\)=데스크톱 \1$/d' "$_k"
+    fi ;;
+esac
 _k="$_wk_cfg/kglobalshortcutsrc"
+
+# Meta+R is Run (org.delayos.run). Spectacle's "record a region" asks for Meta+Shift+R and Meta+R, and its
+# default is in force as long as the user's file has no RecordRegion line: give it Meta+Shift+R only.
+if [ -f "$_k" ] && ! grep -q '^RecordRegion=' "$_k"; then
+    kwriteconfig6 --file "$_k" --group services --group org.kde.spectacle.desktop --key RecordRegion 'Meta+Shift+R'
+fi
 
 # Windows 11 keys (docs/en/keyboard-shortcuts.md), once per user: the marker in ~/.config/delayosrc makes it a
 # one-time change, a normal login costs one grep. New users already have the new keys from /etc/skel, so

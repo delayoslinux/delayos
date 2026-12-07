@@ -33,6 +33,8 @@ _launch=none
 [services][org.kde.spectacle.desktop]
 _launch=none
 ActiveWindowScreenShot=none
+# Spectacle wants Meta+R for "record a region" as well; Meta+R is Run (org.delayos.run)
+RecordRegion=Meta+Shift+R
 
 [services][org.kde.konsole.desktop]
 _launch=none

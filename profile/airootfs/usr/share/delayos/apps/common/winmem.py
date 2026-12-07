@@ -102,6 +102,7 @@ def attach(app, engine, app_id):
         except OSError:
             pass
 
-    win.closing.connect(lambda *_: save())
+    # (not win.closing: PySide cannot convert its QQuickCloseEvent argument and logs a TypeError)
+    win.visibleChanged.connect(lambda *_: None if win.isVisible() else save())
     app.aboutToQuit.connect(save)
     app._delay_winmem = (timer, save)

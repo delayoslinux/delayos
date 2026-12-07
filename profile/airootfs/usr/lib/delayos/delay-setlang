@@ -290,6 +290,15 @@ for d in /etc/skel "$@"; do
   set_keys "$d/.config/fcitx5/config"
   [ "$d" != /etc/skel ] && chown "$(stat -c %u:%g "$d")" "$d/.config/fcitx5/config" 2>/dev/null
 done
+# A running fcitx5 writes its old profile and keys back over these files when it exits (logout),
+# so the new input method would be gone at the next login. Kill it without letting it save;
+# KWin starts it again with the new files. Not inside the installer's chroot.
+if [ "$(stat -c %d:%i / 2>/dev/null)" = "$(stat -c %d:%i /proc/1/root/. 2>/dev/null)" ]; then
+  for d in "$@"; do
+    [ -d "$d/.config/fcitx5" ] || continue
+    pkill -KILL -u "$(stat -c %u "$d")" -x fcitx5 2>/dev/null || :
+  done
+fi
 
 # ---- Flatpak: Locale extensions of the system language and English ----
 if command -v flatpak >/dev/null 2>&1; then
