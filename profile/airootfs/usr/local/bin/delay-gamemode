@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # 하는 일: 게임 모드를 켜고 꺼요 (성능 프로필, 화면 효과 끄기, 백그라운드 작업 멈춤). 끄면 원래대로 돌려요.
 # 부르는 곳: 제어 센터·설정 앱·Win+G (사용자가 누를 때), /etc/gamemode.ini의 훅 (게임 시작·끝), gamemoded.service.d의 ExecStopPost.
 # DelayOS 게임 모드 — its own switch (Control Center, 설정 › 전원 및 배터리, Meta+G), next to the power mode.
@@ -14,7 +14,12 @@
 # Steam launch options for a game (nothing is forced on any game):  delay-game %command%
 set -u
 . /usr/lib/delayos/delay-lang.sh
-lt "게임 모드" "Game mode"; GM_APP=$LT
+# 주의(성능): 이걸 바꾸면 느려져요 — 앱 이름 번역은 알림을 띄울 때만 구해요. 맨 위에서 구하면 게임 시작 훅마다 awk 가 하나씩 떠요.
+# The app name of the notifications, looked up only by the two places that show one (notify, option). At the top
+# of the file it cost one awk run in every call for a language other than Korean/English, also in hook-start,
+# which gamemoded waits for before the game goes on, and in the status asked at login (expected: 2 to 3 ms less
+# per call in those languages; nothing changes for Korean and English, where lt starts no process).
+gm_app() { lt "게임 모드" "Game mode"; GM_APP=$LT; }
 STATE="${XDG_RUNTIME_DIR:-/tmp}/delay-gaming"
 ANIMSAVE="${XDG_STATE_HOME:-$HOME/.local/state}/delayos/gaming-anim"
 OPTS="${XDG_CONFIG_HOME:-$HOME/.config}/delayos/gaming.conf"   # mangohud=0|1, gamescope=0|1, gamescope_args=...
@@ -251,6 +256,7 @@ NOTIFY_ID="$STATE.notify"
 notify() {
   {
     local id='' r=()
+    gm_app
     { read -r id < "$NOTIFY_ID"; } 2>/dev/null
     [[ $id =~ ^[1-9][0-9]*$ ]] && r=(-r "$id")
     id=$(notify-send -p "${r[@]}" -a "$GM_APP" -i input-gaming -h string:x-canonical-private-synchronous:delay-gaming "$1" "$2" 2>/dev/null) &&
@@ -296,7 +302,7 @@ option() { # $1 = mangohud|gamescope  $2 = on|off|toggle|status
     *) echo "usage: $0 $1 on|off|toggle|status"; return 1 ;;
   esac
   v=$(opt_get "$1")
-  if [[ $DELAY_KO != 1 ]]; then case "$1:$v" in
+  if [[ $DELAY_KO != 1 ]]; then gm_app; case "$1:$v" in
     mangohud:1)  notify-send -a "$GM_APP" -i input-gaming "Performance overlay (MangoHud) on" "FPS and frame times show in games started with delay-game." 2>/dev/null ;;
     mangohud:0)  notify-send -a "$GM_APP" -i input-gaming "Performance overlay (MangoHud) off" 2>/dev/null ;;
     gamescope:1) notify-send -a "$GM_APP" -i input-gaming "gamescope on" "Games started with delay-game run inside gamescope." 2>/dev/null ;;

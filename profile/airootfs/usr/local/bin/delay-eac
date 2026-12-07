@@ -944,29 +944,6 @@ def has_nvidia_gpu():
     return False
 
 
-def nvidia_generation():
-    """"open" (Turing and newer), "580xx" (Maxwell/Pascal/Volta), "old" (Kepler and older) or None.
-    The same device-id limits as delay-gpu-setup (NV_OPEN_MIN 0x1e00, NV_580_MIN 0x1300)."""
-    base, best = "/sys/bus/pci/devices", None
-    rank = {"old": 0, "580xx": 1, "open": 2}
-    try:
-        devs = os.listdir(base)
-    except OSError:
-        return None
-    for d in devs:
-        if (read(f"{base}/{d}/vendor") or "").strip() != "0x10de" or \
-                not (read(f"{base}/{d}/class") or "").startswith("0x03"):
-            continue
-        try:
-            dev = int((read(f"{base}/{d}/device") or "0").strip(), 16)
-        except ValueError:
-            continue
-        gen = "open" if dev >= 0x1E00 else "580xx" if dev >= 0x1300 else "old"
-        if best is None or rank[gen] > rank[best]:
-            best = gen
-    return best
-
-
 def plan_packages():
     want = ["mokutil", "sbsigntools", "efibootmgr", "tpm2-tools", "shim-signed", "delayos-sb-signed", EAC_PKG]
     if has_nvidia_gpu() and pkg_version("nvidia-utils"):

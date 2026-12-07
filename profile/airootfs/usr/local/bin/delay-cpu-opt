@@ -114,10 +114,6 @@ read_cpuinfo() {
     case $k in vendor_id) CPU_VENDOR=$v ;; 'cpu family') CPU_FAMILY=$v ;; 'model name') CPU_MODEL=$v ;; esac
   done < /proc/cpuinfo
 }
-cpu_field() {
-  read_cpuinfo
-  case $1 in vendor_id) echo "$CPU_VENDOR" ;; 'cpu family') echo "$CPU_FAMILY" ;; 'model name') echo "$CPU_MODEL" ;; esac
-}
 
 # installed? (exact package name) from pacman's local database directory, without starting pacman
 # 주의(성능): 이걸 바꾸면 느려져요 — pacman 을 띄우면 한 번에 40 ms 넘게 걸려서, 폴더 이름만 보고 설치 여부를 알아내요.

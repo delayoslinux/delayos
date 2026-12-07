@@ -44,12 +44,17 @@ if [ -z "${DELAY_TR+x}" ]; then
   case $_dl_ll in
     ko|en) ;;
     *)
-      for _dl_c in "$DELAY_LANG" "$(printf '%s' "$DELAY_LANG" | tr _ -)" "$_dl_ll"; do
+      # 주의(성능): 이걸 바꾸면 느려져요 — tr 로 바꾸면 이 파일을 읽는 스크립트마다 프로세스가 두 개씩 떠요 (한국어·영어가 아닌 언어에서).
+      # every "_" becomes "-" (pt_BR -> pt-BR) with parameter expansion, which POSIX sh has too; this was
+      # printf | tr, two processes in every script that sources this file (expected: 2 forks less each)
+      _dl_d=$DELAY_LANG
+      while :; do case $_dl_d in *_*) _dl_d=${_dl_d%%_*}-${_dl_d#*_} ;; *) break ;; esac; done
+      for _dl_c in "$DELAY_LANG" "$_dl_d" "$_dl_ll"; do
         if [ -r "/usr/share/delayos/i18n/$_dl_c.json" ]; then DELAY_TR=/usr/share/delayos/i18n/$_dl_c.json; break; fi
       done
       ;;
   esac
-  unset _dl_c _dl_ll
+  unset _dl_c _dl_ll _dl_d
 fi
 
 lt() {

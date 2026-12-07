@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # DelayOS power modes (round 17, Windows-style): one click in the Control Center or 설정 › 시스템 › 전원 및 배터리.
 #
 #   delay-perfmode get                      print the mode: performance | balanced | saver
@@ -42,7 +42,19 @@ if [[ ${1:-} == login ]]; then
       case $_m in performance|balanced|saver|normal|gaming|minimal) break ;; *) _m= ;; esac
     done
     # (also the place where a game mode left over from the last session is cleaned up)
-    if [[ -z $_m || $_m == balanced || $_m == normal ]]; then /usr/local/bin/delay-gamemode status >/dev/null 2>&1 & exit 0; fi
+    if [[ -z $_m || $_m == balanced || $_m == normal ]]; then
+      # 주의(성능): 이걸 바꾸면 느려져요 — 치울 것이 없으면 delay-gamemode(bash 하나 + flock)를 아예 시작하지 않아요.
+      # `delay-gamemode status` (output thrown away here) only acts when its saved animation speed is still there
+      # or a flag of the root helper exists; these are the same two tests it makes itself, with builtins. Without
+      # either it would only print "off" and take its lock (expected: 5 to 10 ms of CPU less at every login).
+      _go=0
+      [[ -e ${XDG_STATE_HOME:-$HOME/.local/state}/delayos/gaming-anim ]] && _go=1
+      for _f in /run/delay-gamemode/toggle /run/delay-gamemode/toggle.* /run/delay-gamemode/game /run/delay-gamemode/game.*; do
+        [[ -e $_f ]] && _go=1
+      done
+      if (( _go )); then /usr/local/bin/delay-gamemode status >/dev/null 2>&1 & fi
+      exit 0
+    fi
   fi
   unset _m _first _f _l _w
 fi
@@ -321,8 +333,6 @@ enter() {
     saver) apply_layer saver; panels_opaque; power_to power-saver; refresh_60; prefork_off ;;
   esac
 }
-
-TIER=high; [[ -r /run/delay/hwtier ]] && read -r TIER < /run/delay/hwtier
 
 case "${1:-get}" in
   get)

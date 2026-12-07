@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # 하는 일: 복구 환경을 다뤄요 (상태 보기, 복구로 재시작, "부팅 성공" 알리기, 펌웨어 설정으로 재시작).
 # 부르는 곳: delay-boot-ok.service / delay-boot-ok-mark.service (부팅 성공 표시), delay-sys-helper, delay-recovery-info, delay-greeter-watch.
 # delay-recovery-ctl: DelayOS 복구 환경 제어 (Windows의 reagentc / shutdown /r /o 에 해당). docs/ko/recovery.md
@@ -98,7 +98,6 @@ re_open() { # $1 = ro|rw
   # 여기서 직접 마운트했을 때만 끝날 때 풀어요. 원래 마운트돼 있던 것은 건드리지 않아요.
   RE_OWNED=1; trap re_close EXIT
 }
-env_get() { grub-editenv "$RE_MNT/$RE_DIR/grubenv" list 2>/dev/null | sed -n "s/^$1=//p" | head -n1; }
 env_set() {
   local f=$RE_MNT/$RE_DIR/grubenv
   [[ -f $f ]] || grub-editenv "$f" create || return 1

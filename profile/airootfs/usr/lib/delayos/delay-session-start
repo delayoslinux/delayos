@@ -21,20 +21,74 @@ L=/usr/lib/delayos
 # the performance mode picked in the Control Center, again after a login
 (( kde )) && [[ -x /usr/local/bin/delay-perfmode ]] && /usr/local/bin/delay-perfmode login </dev/null &
 # Proton as Steam's default tool (and Steam's language before its first start): shell tests, Python only on a change
-[[ -x $L/delay-steam-compat-session ]] && $L/delay-steam-compat-session </dev/null &
+# 주의(성능): 이걸 바꾸면 느려져요 — 도장 파일이 최신이면 여기서 끝나요. 검사를 빼면 로그인할 때마다 bash 가 하나 더 떠요.
+# The tests below are the ones delay-steam-compat-session makes itself before it ends without doing anything
+# (automatic launch options off; no Proton folder and no first Steam start, or a stamp that is still good);
+# keep the two in step. The script starts only when it has work and makes its tests again (expected: one
+# bash start, 2 to 4 ms, less at every login).
+if [[ -x $L/delay-steam-compat-session ]]; then
+  sc_run=1
+  if [[ ! ( -e ${XDG_STATE_HOME:-$HOME/.local/state}/delayos/steam-launch.on && -x /usr/bin/delay-steam-launch ) ]]; then
+    sc_tools=0; sc_steam=$HOME/.local/share/Steam; sc_reg=$HOME/.steam/registry.vdf
+    [[ -d /usr/share/steam/compatibilitytools.d || -d $sc_steam/compatibilitytools.d ]] && sc_tools=1
+    sc_seed=0
+    [[ -x /usr/bin/steam && ! -e $sc_reg && ! -L $sc_reg ]] && sc_seed=1
+    if (( sc_tools || sc_seed )); then
+      sc_st=${XDG_CACHE_HOME:-$HOME/.cache}/delayos/steam-compat.stamp
+      if [[ -e $sc_st ]] && { read -r sc_old < "$sc_st"; } 2>/dev/null && [[ $sc_old == "$LC_ALL|$LC_MESSAGES|$LANG|$sc_tools$sc_seed" ]] \
+         && [[ ! /var/lib/pacman/local -nt $sc_st && ! /usr/share/steam/compatibilitytools.d -nt $sc_st \
+            && ! $sc_steam/compatibilitytools.d -nt $sc_st && ! $sc_steam/config/config.vdf -nt $sc_st ]]; then
+        sc_run=0
+      fi
+    else
+      sc_run=0
+    fi
+  fi
+  if (( sc_run )); then $L/delay-steam-compat-session </dev/null & fi
+fi
 # inside a VM: follow the window size (blocks on a kernel uevent socket, no CPU while idle)
 [[ -x $L/delay-vm-autofit ]] && systemd-detect-virt -q && $L/delay-vm-autofit </dev/null &
 # booted from a snapshot (GRUB "boot an earlier state"): show where to keep it
-[[ $cmdline == *subvol=@snapshots/* && -x /usr/bin/delay-settings ]] && /usr/bin/delay-settings recovery </dev/null &
+# (if ... fi instead of `test && program &`: the & put the test itself into a subshell, one fork at every login)
+if [[ $cmdline == *subvol=@snapshots/* && -x /usr/bin/delay-settings ]]; then /usr/bin/delay-settings recovery </dev/null & fi
 if (( kde )); then
   # automatic installation (live medium started with delay.autoinstall=1): its progress screen
-  [[ $cmdline == *delay.autoinstall=1* && -e $L/autoinstall/delay-autoinstall-ui ]] \
-    && /usr/bin/python3 $L/autoinstall/delay-autoinstall-ui </dev/null &
+  if [[ $cmdline == *delay.autoinstall=1* && -e $L/autoinstall/delay-autoinstall-ui ]]; then
+    /usr/bin/python3 $L/autoinstall/delay-autoinstall-ui </dev/null &
+  fi
   # first sign-in: the welcome wizard (reads ~/.config/delayosrc first, Python only until it is done)
-  [[ -x $L/delay-welcome-session ]] && $L/delay-welcome-session </dev/null &
+  # 주의(성능): 이걸 바꾸면 느려져요 — 마법사를 이미 끝낸 사람은 여기서 설정 파일만 읽어요. 검사를 빼면 로그인할 때마다 bash 가 하나 더 떠요.
+  # The same read as delay-welcome-session's own ([Welcome] Done=true in the user's delayosrc, not on the live
+  # medium): keep the two in step. The script starts only when that answer is not there, and looks again
+  # itself (expected: one bash start, 2 to 4 ms, less at every login after the first).
+  if [[ -x $L/delay-welcome-session ]]; then
+    wl_done=0 wl_f=${XDG_CONFIG_HOME:-$HOME/.config}/delayosrc
+    if [[ ! -e /run/archiso && -r $wl_f ]]; then
+      wl_in=
+      while IFS= read -r wl_l || [[ -n $wl_l ]]; do
+        case $wl_l in
+          '['*) [[ $wl_l == '[Welcome]' ]] && wl_in=1 || wl_in= ;;
+          'Done=true'|'Done = true'|'Done=true '*) [[ $wl_in ]] && { wl_done=1; break; } ;;
+        esac
+      done < "$wl_f"
+    fi
+    if (( ! wl_done )); then $L/delay-welcome-session </dev/null & fi
+  fi
   # hidden Windows setup: only a failed attempt or a queued MOK enrolment is reported
-  [[ -x /usr/local/bin/delay-winsetup ]] && grep -qs -e '^STATE=.failed' -e '^SB_MOK=.queued' /etc/delayos/winsetup.conf \
-    && /usr/local/bin/delay-winsetup session-notify </dev/null &
+  # 주의(성능): 이걸 바꾸면 느려져요 — grep 대신 read 내장 명령으로 읽고, 알릴 것이 없으면 Python(40~80 ms)을 시작하지 않아요.
+  # ws_hit is the old grep test ('^STATE=.failed' or '^SB_MOK=.queued'). ws_act: session-notify only does something
+  # when the STATE it reads is "failed" or "done" (done: together with a queued MOK), so some line must hold
+  # "STATE=" and one of the two words. A PC whose MOK stays queued without a hidden Windows (no STATE line, or
+  # another state) matched the grep at every login and started the 3,900-line Python script for nothing
+  # (expected: one subshell + grep less at every login, 40 to 80 ms of CPU less on such a PC).
+  if [[ -x /usr/local/bin/delay-winsetup && -r /etc/delayos/winsetup.conf ]]; then
+    ws_hit=0 ws_act=0
+    while IFS= read -r ws_l || [[ -n $ws_l ]]; do
+      [[ $ws_l == STATE=?failed* || $ws_l == SB_MOK=?queued* ]] && ws_hit=1
+      [[ $ws_l == *STATE=* && ( $ws_l == *failed* || $ws_l == *done* ) ]] && ws_act=1
+    done < /etc/delayos/winsetup.conf
+    if (( ws_hit && ws_act )); then /usr/local/bin/delay-winsetup session-notify </dev/null & fi
+  fi
 fi
 # the entry's unit ends with its last task (the VM autofit stays for the whole session)
 wait

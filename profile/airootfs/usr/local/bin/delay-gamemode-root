@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # 하는 일: 게임 모드 중 root 권한이 필요한 부분(CPU, 디스크, 네트워크 설정)을 바꾸고, 끝나면 저장해 둔 값으로 돌려요.
 # 부르는 곳: delay-gamemode가 sudo로 불러요 (/etc/sudoers.d/20-delay-gamemode. 게임 모드를 켜고 끌 때, 게임 시작·끝).
 # Privileged half of Gaming mode (allowed via /etc/sudoers.d/20-delay-gamemode).
@@ -353,9 +353,14 @@ net_low() { # the network part of boost_on (background job; its own file $RUN/ne
         fi
         continue
       fi
-      [[ -e $d/device && $(<"$d/type") == 1 ]] || continue
+      # 주의(성능): 이걸 바꾸면 느려져요 — 게임을 켤 때마다 유선 랜카드마다 도는 곳이라 $(<파일)·readlink 대신 read 와 -ef 검사를 써요.
+      # the interface type with the read builtin and the driver with a -ef test, as for the AMD GPU above (were a
+      # subshell and a readlink process per wired NIC; expected: 1 to 3 ms less of the switch, which waits for this job)
+      [[ -e $d/device ]] || continue
+      local ty=""; { read -r ty < "$d/type"; } 2>/dev/null
+      [[ $ty == 1 ]] || continue
       # round 15: ixgbe (10 GbE) resets the card on a coalescing change: 1-3 s without network at game start
-      local drv=""; [[ -L $d/device/driver ]] && drv=$(readlink "$d/device/driver") && drv=${drv##*/}
+      local drv=""; [[ -L $d/device/driver && $d/device/driver -ef /sys/bus/pci/drivers/ixgbe ]] && drv=ixgbe
       c=""; [[ $drv == ixgbe ]] || c=$(ethtool -c "$n" 2>/dev/null) || c=""
       if [[ -n $c ]]; then
         rxu=""; arx=""
@@ -386,7 +391,7 @@ boost_off() {
   [[ -e $RUN/ccd ]] && { ccd_off </dev/null >/dev/null 2>&1 & }
   [[ -e $RUN/fossilize ]] && { fossil_resume </dev/null >/dev/null 2>&1 & }
   [[ -e $RUN/weight ]] && { weight_off </dev/null >/dev/null 2>&1 & }
-  if [[ ! -e $RUN/boost ]]; then (( ${#jobs[@]} )) && wait "${jobs[@]}"; return 0; fi
+  if [[ ! -e $RUN/boost ]]; then return 0; fi
   # governors first: EPP cannot be changed while the governor is "performance" (EBUSY). That holds
   # for power-profiles-daemon too: its intel_pstate driver only writes EPP, so switching it back
   # while the governor was still "performance" failed and left the profile at "performance".
