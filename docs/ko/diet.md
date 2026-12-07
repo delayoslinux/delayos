@@ -31,6 +31,7 @@ DelayOS는 패키지에 든 파일을 전부 설치하지 않습니다. 빼는 �
 | `distrobox`, `podman`, `fuse-overlayfs` | 약 106 MB | 처음 쓸 때 한 번 클릭: 스토어 "Linux 앱 지원 설치", 또는 .deb/.rpm 더블클릭 |
 | `waydroid`, `waydroid-helper`, `waydroid-script-git`, `python-pyclip` | 약 50 MB | 처음 쓸 때 한 번 클릭: Android 창, 설정 › 앱 지원, 환영 앱. 보조 패키지는 `[delayos]` 저장소에서 waydroid와 함께 설치됩니다 |
 | `tesseract-data-afr` | 7.5 MB | `tesseract-data-eng`로 바꿨습니다. Spectacle 글자 인식이 영어를 읽습니다 (예전에는 pacman이 아프리칸스어를 골랐습니다) |
+| `python-matplotlib`, `python-numpy`와 그 의존 패키지 11개 (BLAS/LAPACK, Pillow, fonttools 등) | 약 139 MB | 그래프 스크립트 `mangoplot`만 씁니다. DelayOS의 `mangohud` 빌드에서는 선택 의존성입니다 (`pacman -S python-matplotlib`으로 다시 설치). 오버레이와 로그 기록은 그대로입니다 |
 | 다른 회사 CPU의 마이크로코드 (설치된 시스템) | 최대 34 MB | `delay-postinstall`이 그 PC의 CPU에 맞는 `amd-ucode` 또는 `intel-ucode`만 남깁니다 |
 
 Android 앱과 Linux 앱 지원은 첫 앱을 실행하기 전에 시스템 이미지를 통째로 내려받아야 해서, 어차피 인터넷이 필요합니다. 처음 쓸 때 설치하면 클릭이 한 번 늘 뿐 못 하게 되는 일은 없습니다.

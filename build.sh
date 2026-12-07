@@ -761,6 +761,10 @@ fi
 VTAG=$FLAVOR; (( UNSIGNED )) && VTAG+=-UNSIGNED
 sed -i "s/^iso_version=\"\(.*\)\"\$/iso_version=\"\1-$VTAG\"/" "$PROFILE/profiledef.sh"
 grep -q "^iso_version=.*-$VTAG\"\$" "$PROFILE/profiledef.sh" || die "profiledef.sh: could not put the flavor ($VTAG) into iso_version"
+# The ISO's version goes into the image (and from there into the installed system): Settings › 정보 shows it
+# next to the version of the DelayOS packages (os-release only says "rolling").
+install -d "$PROFILE/airootfs/var/lib/delay"
+( source "$PROFILE/profiledef.sh"; printf '%s\n' "${iso_version%%-*}" ) > "$PROFILE/airootfs/var/lib/delay/image-version"
 if (( UNSIGNED )); then
   # the volume label too (what a file manager shows for the stick): DELAYOS_YYYYMM_UNSIGNED, 23 of 32 characters
   sed -i 's/^iso_label="\(.*\)"$/iso_label="\1_UNSIGNED"/' "$PROFILE/profiledef.sh"

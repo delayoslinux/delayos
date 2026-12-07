@@ -32,6 +32,7 @@ Nothing is removed from `/usr/share/licenses`.
 | `distrobox`, `podman`, `fuse-overlayfs` | ~106 MB | one click on first use: Store "Linux 앱 지원 설치", or a double-clicked .deb/.rpm |
 | `waydroid`, `waydroid-helper`, `waydroid-script-git`, `python-pyclip` | ~50 MB | one click on first use: the Android window, Settings › App support or the Welcome app; the helpers come from the `[delayos]` pool together with waydroid |
 | `tesseract-data-afr` | 7.5 MB | `tesseract-data-eng` (Spectacle's text recognition reads English; pacman used to pick Afrikaans) |
+| `python-matplotlib`, `python-numpy` and their 11 dependencies (BLAS/LAPACK, Pillow, fonttools, ...) | ~139 MB | only the graph script `mangoplot` needs them: optional in our `mangohud` build (`pacman -S python-matplotlib` brings them back); overlay and logging unchanged |
 | Microcode of the other CPU vendor (installed system) | up to 34 MB | `delay-postinstall` keeps `amd-ucode` or `intel-ucode` for the CPU of the PC |
 
 Android apps and Linux app support both download a full system image before the first app runs, so they

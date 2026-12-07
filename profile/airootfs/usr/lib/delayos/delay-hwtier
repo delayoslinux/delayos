@@ -195,8 +195,9 @@ else
   put_file /etc/systemd/zram-generator.conf.d/90-delay-tier.conf ""
 fi
 
-# HDD root: a larger read-ahead (sequential app and library loads are seek-bound); SSDs keep the default
-if [[ $ROOT_DISK == hdd && -w $S/block/$blk/queue/read_ahead_kb ]]; then
+# HDD root: a larger read-ahead (sequential app and library loads are seek-bound); SSDs keep the default.
+# Only ever raised: a disk that already reads further ahead keeps its value (VMware's virtual disk: 8192).
+if [[ $ROOT_DISK == hdd && -w $S/block/$blk/queue/read_ahead_kb ]] && (( $(<"$S/block/$blk/queue/read_ahead_kb") < 2048 )); then
   echo 2048 > "$S/block/$blk/queue/read_ahead_kb" 2>/dev/null
 fi
 

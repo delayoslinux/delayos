@@ -11,7 +11,7 @@ import "../controls"
 SPage {
     id: pg
     property var st: ({ ok: false, opts: {} })
-    property var det: null           // sb.tools.details: orphans, bpftune in a repository (the slow part)
+    property var det: null           // sb.tools.details: orphans (the slow part)
     property bool loading: true
     property var pending: ({})        // option id -> wanted state while its job runs
     property string job: ""           // running job: "opt-<id>", "dns", "rep-<id>"
@@ -26,7 +26,7 @@ SPage {
 
     readonly property var dnsIds: ["auto", "cloudflare", "google", "quad9", "adguard"]
     readonly property var dnsNames: [qsTr("자동 (DHCP)"), "Cloudflare (1.1.1.1)", "Google (8.8.8.8)", "Quad9 (9.9.9.9)", "AdGuard (94.140.14.14)"]
-    readonly property var units: ({ oomd: "systemd-oomd", bpftune: "bpftune", bluetooth: "bluetooth", ananicy: "ananicy-cpp" })
+    readonly property var units: ({ oomd: "systemd-oomd", bluetooth: "bluetooth", ananicy: "ananicy-cpp" })
 
     // two calls side by side: the switches get their state from the fast one (about 8 ms)
     function load() {
@@ -37,7 +37,6 @@ SPage {
 
     function opt(id) {
         var o = (st.opts && st.opts[id]) || { installed: false, enabled: false, active: false, available: false }
-        if (id === "bpftune" && !o.installed && det) o = Object.assign({}, o, { available: !!det.bpftuneAvailable })
         return o
     }
     function shown(id) { return pending[id] !== undefined ? pending[id] : id === "gaming" ? !!st.gaming : id === "steamauto" ? !!st.steamAuto : opt(id).enabled }
@@ -134,12 +133,10 @@ SPage {
               sub: qsTr("브라우저 프로필과 캐시를 RAM에 두고 주기적으로 디스크에 저장합니다. 디스크 쓰기가 줄고 브라우저가 빨라집니다.") },
             { id: "oomd", icon: "g:shield", title: qsTr("메모리 부족 시 자동 정리 (systemd-oomd)"),
               sub: qsTr("메모리가 바닥나 PC가 멈추기 전에 가장 많이 쓰는 앱을 종료합니다. DelayOS 기본값: 켬") },
-            { id: "bpftune", icon: "speedometer", title: qsTr("네트워크 자동 튜닝 (bpftune)"),
-              sub: qsTr("연결 상태에 맞춰 TCP 버퍼와 혼잡 제어를 자동으로 조정합니다") },
             { id: "bluetooth", icon: "network-bluetooth", title: qsTr("Bluetooth 서비스"),
               sub: qsTr("Bluetooth 장치를 쓰지 않으면 꺼서 메모리를 아낄 수 있습니다. DelayOS 기본값: 켬") },
             { id: "ananicy", icon: "system-run", title: qsTr("프로세스 우선순위 자동 조정 (ananicy-cpp)"),
-              sub: qsTr("게임과 앞에 있는 앱에 CPU와 디스크를 먼저 줍니다 (CachyOS 규칙). DelayOS 기본값: 켬") }
+              sub: qsTr("게임과 앞에 있는 앱에 CPU와 디스크를 먼저 줍니다. DelayOS 기본값: 켬") }
         ]
         SRow {
             readonly property var o: pg.opt(modelData.id)
@@ -147,8 +144,7 @@ SPage {
             key: "t-" + modelData.id; icon: modelData.icon; title: modelData.title
             subtitle: busyNow ? (pg.jobLine || qsTr("바꾸는 중…"))
                     : pg.loading ? modelData.sub
-                    : modelData.id === "bpftune" && !o.installed && !pg.det ? qsTr("설치할 수 있는지 확인하는 중…")
-                    : !o.installed && !o.available ? (modelData.id === "bpftune" ? qsTr("설정된 저장소에 없습니다 (CachyOS 저장소를 켜면 설치할 수 있습니다)") : qsTr("설치되어 있지 않습니다"))
+                    : !o.installed && !o.available ? qsTr("설치되어 있지 않습니다")
                     : !o.installed ? modelData.sub + qsTr(" · 켜면 설치합니다")
                     : modelData.id === "bluetooth" && o.enabled && !o.active ? modelData.sub + qsTr(" · 지금은 어댑터가 없습니다")
                     : modelData.sub
@@ -184,7 +180,7 @@ SPage {
             { id: "unlock", icon: "object-unlocked", title: qsTr("패키지 데이터베이스 잠금 해제"), cmd: ["tools-unlock"], btn: qsTr("해제"),
               ask: qsTr("업데이트가 강제로 중단되어 남은 잠금 파일(/var/lib/pacman/db.lck)을 지웁니다. 패키지 관리자가 실행 중이면 지우지 않습니다.") },
             { id: "keyring", icon: "delayos-sym-key", title: qsTr("패키지 서명 키 다시 설정"), cmd: ["tools-keyring"], btn: qsTr("다시 설정"),
-              ask: qsTr("pacman 키링을 새로 만들고 설치된 키링(Arch, DelayOS, CachyOS)의 키를 다시 넣은 뒤 최신 키링 패키지를 설치합니다. 실패하면 이전 키링으로 되돌립니다.") },
+              ask: qsTr("pacman 키링을 새로 만들고 설치된 키링(Arch, DelayOS)의 키를 다시 넣은 뒤 최신 키링 패키지를 설치합니다. 실패하면 이전 키링으로 되돌립니다.") },
             { id: "mirrors", icon: "g:swap", title: qsTr("다운로드 미러 순위 다시 매기기"), cmd: ["tools-mirrors"], btn: qsTr("실행"),
               ask: qsTr("Arch 미러의 속도를 잰 뒤 빠른 미러마다 실제로 파일을 내려받아 확인하고, 오류(429 등)를 내거나 느린 미러는 빼고 빠른 순서로 미러 목록을 다시 씁니다. 이전 목록은 mirrorlist.delay-bak으로 남습니다.") },
             { id: "cache", icon: "drive-harddisk", title: qsTr("패키지 캐시 정리"), cmd: ["clean-cache"], btn: qsTr("정리"),

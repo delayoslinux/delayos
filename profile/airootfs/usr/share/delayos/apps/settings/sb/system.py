@@ -31,6 +31,20 @@ def osrel():
     return d
 
 
+def os_version(o):
+    """What 정보 shows as the version: the DelayOS release on the PC (the version of the delayos-settings-base
+    package, which every DelayOS update replaces) and the ISO it was installed from (build.sh writes
+    /var/lib/delay/image-version). os-release says only "rolling"."""
+    import glob
+    pkg = ""
+    for d in glob.glob("/var/lib/pacman/local/delayos-settings-base-[0-9]*"):
+        pkg = max(pkg, os.path.basename(d)[len("delayos-settings-base-"):].rsplit("-", 1)[0])
+    img = _read("/var/lib/delay/image-version", "").strip()
+    if pkg and img:
+        return "%s (ISO %s)" % (pkg, img)
+    return pkg or img or o.get("VERSION_ID", o.get("BUILD_ID", ""))
+
+
 def gpus():
     res = []
     for l in out(["lspci", "-mm"]).splitlines():
@@ -114,7 +128,7 @@ def summary():
     return {
         "hostname": host, "model": model or "PC", "cpu": cpu, "cores": os.cpu_count(),
         "ram": _human(mem), "ramBytes": mem, "gpus": _once("gpus", gpus),
-        "os": o.get("PRETTY_NAME", "DelayOS"), "osVersion": o.get("VERSION_ID", o.get("BUILD_ID", "")),
+        "os": o.get("PRETTY_NAME", "DelayOS"), "osVersion": os_version(o),
         "kernel": kernel, "plasma": plasma, "qt": _qt(),
         "disk": _human(st.total), "diskUsed": _human(st.used), "diskFrac": st.used / st.total if st.total else 0,
         "uptime": tr("%d시간 %d분") % (up // 3600, (up % 3600) // 60),

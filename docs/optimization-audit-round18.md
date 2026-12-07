@@ -425,3 +425,58 @@ Considered and left:
     → CPU %, wake-ups/s, RSS/PSS per process. Expected: about 0 % and near-zero wake-ups for everything except
     Task Manager while visible; Task Manager about 0 % while minimised. Store: open it after
     `touch /usr/share/swcatalog/xml/*` (as root) → the index rebuilds and the app list fills (the moved imports).
+
+## Full test of ISO 2026.12.06.1 (2026-12-07)
+
+VMware Workstation on a Ryzen 9 9950X3D host; guests with 4 vCPUs. Global ISO: full test. Korean ISO: install,
+first start, input method, Korean texts, Korean packages. The fixes found here are in the final rebuild.
+
+| Check | Result |
+|---|---|
+| Online install, UEFI + Secure Boot, Full (6 GB) | 7.5 min; Secure Boot on; 0 failed system and user units; 4.8 GB on disk, 1168 packages |
+| Offline install, UEFI + Secure Boot, Full (no network) | 7.5 min; Secure Boot on; Wine, Proton and Steam from the medium; 0 failed units; 4.6 GB |
+| Boot, 6 starts (6 GB, HDD-type disk) | median 3.12 s to the login screen target; sddm +94 to 111 ms |
+| Upgrade from the previous test ISO (r18c) | 15 checks pass, 0 failed units, boot 3.20 s before and 3.23 s after |
+| Tests 1–5, 8, 11–14, 16–19 of this file | pass (16: VMware offers no "performance" power profile, so the switch could not be seen) |
+| Test 6, game unit mark | set and removed as designed; no verdict on oomd's choice (see test 6) |
+| Idle, whole system | 0.1 % CPU, about 1.3 GB RAM used |
+| Tier, 2 GB + HDD-type disk | potato; zram 2.9 GB zstd; animations off; 945 MB used; boot 3.9 s; apps 235 ms |
+| Tier, 6 GB + HDD-type disk | low; zram 5.8 GB; animation factor 0.15; bfq |
+| Tier, 8 GB + SSD-type disk | low (RAM 7926 MB, 4 CPUs); zram 7.7 GB; mq-deadline; boot 4.5 s |
+| Welcome | browser choice installed Firefox and made it the default |
+| Android | not installed before; set-up downloads 1.04 GB; F-Droid opens in its own window; closing the last Android window stops the container (RAM used 2.9 → 1.4 GB) |
+| Suspend | enters, wakes on a key, lock screen, network back. VMware only: the guest clock runs on during s2idle, so more than 3 minutes asleep trips systemd's service watchdogs; RTC wake does not work. Needs real hardware |
+| initramfs | zstd default kept: 18.3 MB, unpacked in 59 ms at boot. `-19`: 15.4 MB; lz4 `-9`: 21.4 MB; lz4: 26.3 MB |
+
+App start, first frame, ms (6 GB guest, 5 warm starts median / 3 cold starts):
+
+| App | Warm | Cold |
+|---|---|---|
+| Calculator | 168 | 259–263 |
+| Capture tool (window) | 189 | 328–331 |
+| Settings | 222 | 424–432 |
+| Store | 235 | 399–412 |
+| Files | 216 | 364–366 |
+| Notepad | 206 | 353–360 |
+| Task Manager | 183 | 288–296 |
+| Drivers | 204 | 368–386 |
+| Android apps | 196 | 348–353 |
+| DelayStrap | 204 | 365–374 |
+| Settings, second start (already open) | 6.6 | |
+
+Defects found and fixed: window size and maximised state lost after a restart; Korean names in an English
+session (accent colours, wallpapers, key-mapping label, Android app names, anti-cheat boot entry); Android
+texts that promised Google Play and 450–900 MB; pages and toolbars that clipped at the minimum window width
+(Settings, Store, Task Manager, Notepad); no search result for "animation"; "Version: rolling" in 정보;
+the bpftune row that pointed to another distribution's repositories (removed).
+
+Known limit: a window's position comes back within a session, not after a logout (KWin keeps "remember"
+values in memory only, and a Wayland app cannot place itself).
+
+### Korean ISO subset and the last fixes (2026-12-07)
+
+- Korean ISO: UEFI + Secure Boot install 7.5 min, 0 failed units; ko_KR locale, Asia/Seoul, fcitx5-hangul; Hangul typed in Notepad and the Start menu search (Right Alt / 한영 toggles); every Settings page and app in Korean, no QML errors; Start menu default "grid" present.
+- Boot entry of anti-cheat mode follows the system language ("DelayOS (Anti-Cheat Mode)" on Global); booted once on 7.3.7-2-delayos-eac with Secure Boot on, taint 0, 0 failed units.
+- Settings › About shows the release ("2026.12.07.0216 (ISO 2026.12.06.1)") instead of "rolling".
+- Settings › Tools no longer lists bpftune; the page names no foreign repository.
+- Settings (minimum 1000 px) and Store (minimum 1080 px) fit 1366×768 and 1280×720 at 100 %.

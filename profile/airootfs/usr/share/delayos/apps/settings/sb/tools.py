@@ -9,7 +9,7 @@ import os
 from syskit import sh, have, parallel, pacman_names
 
 # toggle id -> system unit (psd is a user unit and handled apart)
-UNITS = {"oomd": "systemd-oomd.service", "bpftune": "bpftune.service",
+UNITS = {"oomd": "systemd-oomd.service",
          "bluetooth": "bluetooth.service", "ananicy": "ananicy-cpp.service"}
 DNS_FILE = "/etc/systemd/resolved.conf.d/50-delayos-dns.conf"
 DNS = {"1.1.1.1": "cloudflare", "8.8.8.8": "google", "9.9.9.9": "quad9", "94.140.14.14": "adguard"}
@@ -128,15 +128,12 @@ def _orphans():
     return [{"name": l.split()[0], "version": (l.split() + [""])[1]} for l in o.splitlines() if l.strip()]
 
 
-def _in_repos(pkg):
-    """the package can be installed from a configured repository (pacman -Sp reads the sync databases only)"""
-    return sh(["pacman", "-Sp", "--print-format", "%n", pkg], 20, ENV)[0] == 0
 
 
 def status():
     """What the page shows at once (about 8 ms: two systemctl processes side by side, the rest is file
-    reads). The two slow answers, the orphans and whether bpftune can be installed (pacman reads its
-    databases: 90 and 150 ms), come from details(), which the page asks for at the same time."""
+    reads). The slow answer, the orphans (pacman reads its
+    databases: 90 ms), comes from details(), which the page asks for at the same time."""
     names = pacman_names()
     psd_pkg = "profile-sync-daemon" in names
     sysu, useru = parallel(
@@ -145,7 +142,7 @@ def status():
     opts = {k: _unit(sysu.get(u)) for k, u in UNITS.items()}
     opts["psd"] = _unit(useru.get("psd.service")) if psd_pkg else {"installed": False, "enabled": False, "active": False}
     for k in opts:
-        opts[k]["available"] = opts[k]["installed"] or k == "psd"   # psd: [extra]; bpftune: details()
+        opts[k]["available"] = opts[k]["installed"] or k == "psd"   # psd: [extra]
     run = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
     cache = _cache_bytes()
     rings = sorted(f[:-4] for f in os.listdir("/usr/share/pacman/keyrings") if f.endswith(".gpg")) \
@@ -181,11 +178,8 @@ def status():
 
 
 def details():
-    """the slow part of the page state: orphans, and whether bpftune is in a configured repository
-    (CachyOS's; it is not in Arch's)"""
-    bpf_pkg = "bpftune" in pacman_names()
-    orph, bpf = parallel(_orphans, lambda: bpf_pkg or _in_repos("bpftune"))
-    return {"orphans": orph, "bpftuneAvailable": bool(bpf)}
+    """the slow part of the page state: the orphans"""
+    return {"orphans": _orphans()}
 
 
 def orphans():

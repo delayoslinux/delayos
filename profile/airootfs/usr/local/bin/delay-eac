@@ -6,7 +6,7 @@
 #   delay-eac status [--json]  check the 8 EAC requirements (text, or JSON for Settings)
 #   delay-eac setup [--yes] [--loader auto|grub|systemd-boot] [--mok-password-stdin]
 #                              install linux-delayos-eac, shim + the DelayOS-signed boot loader,
-#                              the boot entry "DelayOS (안티치트 모드)" and the MOK import of the DelayOS CA
+#                              the boot entry "DelayOS (Anti-Cheat Mode)" (Korean system: "DelayOS (안티치트 모드)") and the MOK import of the DelayOS CA
 #   delay-eac boot             reboot once into the anti-cheat mode (root, pkexec)
 #   delay-eac remove --cachyos remove what the CachyOS-signed kernel mode of rounds 15-17 installed (root).
 #                              Round 18 dropped that mode: DelayOS ships only its own signed kernel.
@@ -64,7 +64,9 @@ EAC_CMDLINE = " ".join(EAC_OPTS)
 DROP_KEYS = ("BOOT_IMAGE", "initrd", "lockdown", "lsm", "security", "iommu", "iommu.passthrough", "intel_iommu",
              "amd_iommu", "module.sig_enforce", "sysctl.kernel.kexec_load_disabled", "resume", "resume_offset",
              "hibernate", "kexec_load_disabled")
-ENTRY_TITLE = "DelayOS (안티치트 모드)"
+# the boot menu shows the title in the system language (Korean edition: Korean); both are recognised
+ENTRY_TITLES = ("DelayOS (안티치트 모드)", "DelayOS (Anti-Cheat Mode)")
+ENTRY_TITLE = ENTRY_TITLES[0] if KO else ENTRY_TITLES[1]
 ENTRY_ID = "delayos-eac"
 
 SB_SHARE = "/usr/share/delayos/secureboot"
@@ -343,7 +345,7 @@ def grub_entry_present():
     cfg = read(GRUB_CFG)
     if cfg is None:                 # grub.cfg is 0600: as a user, trust the generator script
         return True
-    return ENTRY_TITLE in cfg
+    return any(t in cfg for t in ENTRY_TITLES)
 
 
 def sdboot_entry_present(esp):

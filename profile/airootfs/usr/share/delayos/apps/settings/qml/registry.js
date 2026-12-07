@@ -103,7 +103,6 @@ var rows = [
     [qsTr("도구"), "tools", "", "tools tweaks fix repair 도구 문제 해결 수리 고치기 최적화 서비스"],
     [qsTr("브라우저 프로필 메모리 동기화 (psd)"), "tools", "t-psd", "psd profile sync daemon browser ram 브라우저 프로필 메모리"],
     ["systemd-oomd", "tools", "t-oomd", "oomd out of memory oom 메모리 부족 멈춤"],
-    ["bpftune", "tools", "t-bpftune", "bpftune network tcp tuning 네트워크 튜닝"],
     [qsTr("Bluetooth 서비스"), "tools", "t-bluetooth", "bluetooth service 블루투스 서비스"],
     ["ananicy-cpp", "tools", "t-ananicy", "ananicy nice priority process 우선순위 프로세스"],
     [qsTr("DNS 서버"), "tools", "t-dns", "dns cloudflare google quad9 adguard 1.1.1.1 8.8.8.8 resolved 네임 서버"],
