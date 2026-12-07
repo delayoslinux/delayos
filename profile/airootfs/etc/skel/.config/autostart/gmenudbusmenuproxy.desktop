@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=GMenuDBusMenuProxy
+# DelayOS (round 19): off. gmenudbusmenuproxy hands the menus of GTK apps to a global menu bar (the
+# "Global Menu" widget); the DelayOS taskbar has none, so it only took memory at every login.
+# Someone who adds a global menu widget removes this file (~/.config/autostart/gmenudbusmenuproxy.desktop).
+Exec=gmenudbusmenuproxy
+Hidden=true
+X-DelayOS-Hide=true
+NoDisplay=true

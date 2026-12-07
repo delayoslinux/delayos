@@ -548,6 +548,66 @@ def fmt_rate(bps):
     return "0 MB/s"
 
 
+# Autostart entries of the virtual machine guest tools: they do nothing outside their own hypervisor
+# (delay-postinstall removes the packages on a real PC; the live session still has them).
+_VM_AUTOSTART = {"spice-vdagent.desktop", "vboxclient.desktop", "vmware-user.desktop"}
+
+
+def _in_vm():
+    try:
+        return b" hypervisor" in _readall("/proc/cpuinfo")
+    except OSError:
+        return False
+
+
+def _kconfig_value(fname, group, key):
+    """The value of key in [group] of a KConfig file, the user's copy first, then /etc/xdg (None: not set)."""
+    for d in (os.path.expanduser("~/.config"), "/etc/xdg"):
+        try:
+            with open(os.path.join(d, fname), encoding="utf-8", errors="replace") as f:
+                cur = None
+                for line in f:
+                    line = line.strip()
+                    if line.startswith("["):
+                        cur = line[1:line.find("]")]
+                    elif cur == group and "=" in line and line.split("=", 1)[0].strip() == key:
+                        return line.split("=", 1)[1].strip()
+        except OSError:
+            continue
+    return None
+
+
+def _will_start(fn, e, in_vm):
+    """False for an entry that is never started at login on this PC, so the list shows what really runs:
+    a KDE condition that is off (X-KDE-autostart-condition=file:group:key:default, e.g. Baloo with file
+    indexing off, the backup scheduler without backups), a program that is not installed (TryExec),
+    a DelayOS start-on-use entry whose file is not there yet (X-DelayOS-Needs: KDE Connect without a
+    paired phone, the Clock alarm daemon without an alarm), one DelayOS switched off (X-DelayOS-Hide)
+    and the guest tools of virtual machines on a real PC."""
+    if e.get("X-DelayOS-Hide", "").lower() == "true":
+        return False
+    if fn in _VM_AUTOSTART and not in_vm:
+        return False
+    cond = e.get("X-KDE-autostart-condition", "")
+    if cond.count(":") >= 3:
+        fname, group, key, default = cond.split(":", 3)
+        val = _kconfig_value(fname, group, key)
+        if (val if val is not None else default).strip().lower() not in ("true", "1", "yes", "on"):
+            return False
+    tryexec = e.get("TryExec", "")
+    if tryexec and not (os.path.isabs(tryexec) and os.access(tryexec, os.X_OK)) and not any(
+            os.access(os.path.join(p, tryexec), os.X_OK) for p in os.environ.get("PATH", "/usr/bin").split(":")):
+        return False
+    need = e.get("X-DelayOS-Needs", "")
+    if need:
+        try:
+            if os.path.getsize(os.path.expanduser(need)) == 0:
+                return False
+        except OSError:
+            return False
+    return True
+
+
 class Backend(QObject):
     totalsChanged = Signal()
     perfChanged = Signal()
@@ -1168,7 +1228,10 @@ class Backend(QObject):
         out = []
         freq = self._cpu_freq()
         nthreads = sum(p["threads"] for p in procs)
-        up = int(time.time() - self._boot_time())
+        # Time since boot from the kernel's boot clock (suspend included), not wall clock minus /proc/stat btime:
+        # btime moves whenever the clock is set (network time after Windows left the hardware clock in local
+        # time), so a cached btime gave a negative uptime on a dual-boot PC.
+        up = int(time.clock_gettime(time.CLOCK_BOOTTIME))
         cs = hw.cpu_static()
         if self._sens is None:
             self._sens = sensors.Sensors()
@@ -1462,20 +1525,6 @@ class Backend(QObject):
                 pass
         return sum(vals) / len(vals) if vals else 0
 
-    def _boot_time(self):
-        if not hasattr(self, "_btime"):
-            self._btime = 0.0
-            try:
-                for line in _readall("/proc/stat").split(b"\n"):
-                    if line.startswith(b"btime"):
-                        self._btime = float(line.split()[1])
-                        break
-            except (OSError, ValueError, IndexError):
-                pass
-            if not self._btime:
-                self._btime = time.time() - time.monotonic()
-        return self._btime
-
     def _cores(self):
         """Physical cores (hyper-threads counted once)."""
         if not hasattr(self, "_ncores"):
@@ -1521,8 +1570,11 @@ class Backend(QObject):
                 merged.update(e)
                 entries[fn] = {"_e": merged, "user": d == home_dir or prev.get("user", False), "system": prev.get("system", d != home_dir)}
         out = []
+        in_vm = _in_vm()
         for fn, x in entries.items():
             e = x["_e"]
+            if not _will_start(fn, e, in_vm):
+                continue
             enabled = e.get("Hidden", "false").lower() != "true" and e.get("X-KDE-autostart-enabled", "true") != "false" \
                 and e.get("X-GNOME-Autostart-enabled", "true") != "false"
             out.append({"id": "xdg:" + fn, "name": name_of(e) or fn[:-8], "icon": e.get("Icon", ""),

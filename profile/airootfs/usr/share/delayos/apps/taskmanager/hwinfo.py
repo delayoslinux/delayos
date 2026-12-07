@@ -150,7 +150,11 @@ def cpu_static():
     basemhz = dmi.get("baseMHz") or 0
     if not basemhz:
         basemhz = (_int(base + "/cpu0/cpufreq/base_frequency") // 1000) or _int(base + "/cpu0/acpi_cppc/nominal_freq")
-    maxmhz = _int(base + "/cpu0/cpufreq/cpuinfo_max_freq") // 1000
+    # Highest clock: only where the kernel knows the real one. amd-pstate derives cpuinfo_max_freq from the
+    # CPPC "highest performance" value, which on Ryzen is a ranking number for the preferred cores and not
+    # the boost clock (a 5.7 GHz Ryzen 9 9950X3D showed "6.00 GHz", round 19). Windows shows no such row.
+    drvname = _r(base + "/cpu0/cpufreq/scaling_driver")
+    maxmhz = 0 if drvname.startswith("amd") else _int(base + "/cpu0/cpufreq/cpuinfo_max_freq") // 1000
     virt = tr("사용,사용 안 함").split(",")[0 if (" vmx " in flags or " svm " in flags) else 1]
     if " hypervisor " in flags:
         virt = tr("가상 머신")
@@ -406,7 +410,10 @@ def gpus():
             continue
         seen.add(addr)
         drv = os.path.basename(os.path.realpath(dev + "/driver")) if os.path.exists(dev + "/driver") else ""
-        if drv in ("simpledrm", "efifb", "vkms", "") and not addr.count(":") == 2:
+        # A GPU without a working driver is left out (round 19, real PC): no driver bound, only the firmware
+        # framebuffer, or nouveau, which reports no load, clocks or memory on current NVIDIA cards (the live
+        # session runs on it until delay-gpu-setup installs the NVIDIA driver). It shows once the driver is in.
+        if drv in ("simpledrm", "efifb", "vkms", "nouveau", ""):
             continue
         name = _pci_name(addr) if addr.count(":") == 2 else ""
         if not name:
@@ -415,7 +422,7 @@ def gpus():
         ver = ""
         if drv == "nvidia":
             ver = _r("/sys/module/nvidia/version")
-        elif drv in ("amdgpu", "i915", "xe", "radeon", "nouveau"):
+        elif drv in ("amdgpu", "i915", "xe", "radeon"):
             ver = tr("%s (커널 %s)") % (drv, os.uname().release.split("-")[0])
         res.append({"card": c, "dev": dev, "addr": addr, "name": name, "driver": drv, "version": ver,
                     "loc": _pci_loc(addr) if addr.count(":") == 2 else ""})

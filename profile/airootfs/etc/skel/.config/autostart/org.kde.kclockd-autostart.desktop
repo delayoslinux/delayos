@@ -5,6 +5,7 @@ Name=Clock
 # timer was ever set: it writes ~/.config/kclockdrc the first time one is added. Opening the Clock
 # app starts it over D-Bus anyway (org.kde.kclockd), so the first alarm works without a new login.
 Exec=sh -c '[ -s ~/.config/kclockdrc ] || exit 0; exec kclockd'
+X-DelayOS-Needs=~/.config/kclockdrc
 Icon=kclock
 Terminal=false
 NoDisplay=true
