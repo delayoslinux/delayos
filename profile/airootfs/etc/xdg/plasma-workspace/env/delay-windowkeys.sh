@@ -11,6 +11,15 @@ if [ -f "$_k" ] && grep -q '^Window Minimize=Meta+Down,' "$_k"; then
     sed -i 's/^Window Minimize=Meta+Down,/Window Minimize=Meta+PgDown,/' "$_k"
 fi
 
+# Alt+Tab layout: Plasma copies the look-and-feel defaults to ~/.config/kdedefaults once, and that copy wins
+# over /etc/xdg/kwinrc. Users from before delay_grid have thumbnail_grid there; a layout the user picked is in
+# their own kwinrc and is not touched. docs/en/latency.md, "Alt+Tab".
+_k="$_wk_cfg/kdedefaults/kwinrc"
+if [ -f "$_k" ] && [ -d /usr/share/kwin/tabbox/delay_grid ] && grep -q '^LayoutName=thumbnail_grid$' "$_k"; then
+    sed -i 's/^LayoutName=thumbnail_grid$/LayoutName=delay_grid/' "$_k"
+fi
+_k="$_wk_cfg/kglobalshortcutsrc"
+
 # Windows 11 keys (docs/en/keyboard-shortcuts.md), once per user: the marker in ~/.config/delayosrc makes it a
 # one-time change, a normal login costs one grep. New users already have the new keys from /etc/skel, so
 # nothing matches for them. Only keys still at the old DelayOS or KDE default are changed: a key the user set
