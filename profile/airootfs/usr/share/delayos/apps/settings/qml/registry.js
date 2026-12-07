@@ -128,6 +128,7 @@ var rows = [
     [qsTr("모드 선택"), "colours", "mode", "dark light mode 다크 라이트"],
     [qsTr("독 및 작업 표시줄"), "personalisation", "dock", "dock taskbar top bar 독 작업 표시줄 상단 바"],
     [qsTr("독 자동 숨기기"), "personalisation", "autohide", "auto-hide dock 자동 숨기기"],
+    [qsTr("애니메이션 효과"), "personalisation", "motion", "animation effects motion visual window minimize maximize fast off 애니메이션 효과 시각 효과 움직임 빠르게 끔"],
     [qsTr("설치된 앱"), "installed", "", "installed apps uninstall remove 제거 삭제 앱"],
     [qsTr("기본 앱"), "defaultapps", "", "default apps browser 기본 브라우저"],
     [qsTr("시작 프로그램"), "startup", "", "startup autostart 시작"],
