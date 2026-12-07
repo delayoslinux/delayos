@@ -9,8 +9,10 @@ _r=; [ -r /run/delay/render ] && read -r _r < /run/delay/render   # builtin: no 
 if [ "$_r" = software ]; then
     export DELAY_SOFTWARE_RENDER=1
     export XDG_CONFIG_DIRS="/usr/share/delayos/render-software/xdg:${XDG_CONFIG_DIRS:-/etc/xdg}"
-    export KWIN_EFFECTS_FORCE_ANIMATIONS=1
 else
     export DELAY_SOFTWARE_RENDER=0
 fi
+# Animations on in both cases: KWin turns them off by itself whenever it draws with llvmpipe, also on a
+# PC that keeps the full look without a GPU (delay-render-detect: 16+ threads); with a GPU it changes nothing.
+export KWIN_EFFECTS_FORCE_ANIMATIONS=1
 unset _r

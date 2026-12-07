@@ -11,7 +11,7 @@
 # opaque panels, CPU scene graph for the apps. A machine that gets a working GPU (driver installed,
 # 3D enabled in the VM) is back to the full look by the next login at the latest.
 #
-# Intel, AMD and NVIDIA drivers are decided from sysfs alone. Only vmwgfx, virtio_gpu and unknown
+# Intel, AMD and the NVIDIA driver are decided from sysfs alone. Only nouveau, vmwgfx, virtio_gpu and unknown
 # drivers need Mesa's answer (eglinfo), which costs 0.3 to 1.6 s on a cold disk cache because it loads
 # the whole Mesa + LLVM stack, all of it in front of the login screen. That answer is kept in
 # /var/lib/delay/render.cache together with what it depends on (kernel, PCI ids and drivers of the
@@ -125,7 +125,12 @@ detect() {
     [[ $d == */bus/pci/devices/* ]] && { rd "$c/class"; [[ $REPLY == 0x03* ]] || continue; }
     drvname "$d"; drv=$REPLY
     case $drv in
-      i915|xe|amdgpu|radeon|nouveau|nvidia|nvidia-drm|nvidia_drm) hw=1 ;;
+      i915|xe|amdgpu|radeon|nvidia|nvidia-drm|nvidia_drm) hw=1 ;;
+      # nouveau (round 19, real PC): whether it draws with the GPU depends on the card and Mesa (GL over
+      # NVK/zink on Turing and newer when the GSP firmware and Mesa support it; nothing on the newest cards
+      # with an older Mesa). The live session runs every NVIDIA card on nouveau, and an RTX 5080 there got the
+      # full look drawn by llvmpipe: maximizing a window stuttered. Asked like vmwgfx below (cached).
+      nouveau) ask=1 ;;
       # firmware framebuffers and display-only chips: no 3D at all
       simple-framebuffer|simpledrm|efi-framebuffer|vesa-framebuffer|bochs-drm|bochs|cirrus*|qxl|hyperv_drm|mgag200|ast|gma500|udl|gm12u320|vboxvideo) ;;
       # vmwgfx, virtio_gpu and anything unknown: 3D depends on the host or the chip, ask Mesa
@@ -171,6 +176,22 @@ detect() {
   echo software
 }
 
+# A PC that draws without a GPU (llvmpipe) but has the CPU for it keeps the full look (round 19): blur,
+# rounded corners and the apps on OpenGL. The software profile exists for weak machines: measured in a VM
+# at 1920x1080 its effects cost KWin 1.5 CPU cores while a window moves, which is most of a 2 to 4 core PC
+# but under a tenth of one with 16 or more threads (llvmpipe spreads its tiles over all of them). From
+# 16 hardware threads and 8 GB of RAM the answer "software" becomes "hardware" for the look; MODE= or
+# delay.render= on the command line still force either one.
+full_look() {
+  local r=$1 n=0 mem=0 l
+  if [[ $r == software ]]; then
+    while read -r l; do [[ $l == processor* ]] && n=$((n + 1)); done < /proc/cpuinfo
+    while read -r l; do [[ $l == MemTotal:* ]] && { l=${l#MemTotal:}; l=${l% kB}; mem=$((l / 1024)); break; }; done < /proc/meminfo
+    (( n >= 16 && mem >= 7680 )) && r=hardware
+  fi
+  echo "$r"
+}
+
 write_run() {
   echo "$1" > /run/delay/render
   if [[ $1 == software ]]; then
@@ -195,7 +216,7 @@ if [[ ${1:-} == --verify ]]; then
   rm -f "$PENDING"
   use_cache=0
   [[ $mode == software || $mode == hardware ]] && exit 0
-  result=$(detect)
+  result=$(full_look "$(detect)")
   old=; [[ -r /run/delay/render ]] && read -r old < /run/delay/render
   if [[ $result == "$old" ]]; then echo "delay-render: cached answer $old confirmed"; exit 0; fi
   # changed: switch now unless a user session has started already (it would end up half and half);
@@ -215,7 +236,7 @@ fi
 rm -f "$PENDING"
 case $mode in
   software|hardware) result=$mode ;;
-  *) result=$(detect) ;;
+  *) result=$(full_look "$(detect)") ;;
 esac
 if (( print )); then echo "$result"; exit 0; fi
 
