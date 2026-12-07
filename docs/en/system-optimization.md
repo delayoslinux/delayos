@@ -2,7 +2,7 @@
 
 This is the result of re-auditing every component that can be touched on the Linux side (kernel, boot, services, memory, storage, CPU scheduler, GPU, Wine/Proton,
 network, audio, package builds, DelayOS helpers) from a gaming standpoint. Items already measured and applied in earlier rounds
-([reports/optimize-rounds.md](../reports/optimize-rounds.md), [reports/optimize-system.md](../reports/optimize-system.md),
+(`reports/optimize-rounds.md` (internal, not in the repository), `reports/optimize-system.md` (internal, not in the repository),
 [latency.md](latency.md), [hw-tier.md](hw-tier.md)) were not redone, only verified.
 
 Rules (same as the earlier rounds):

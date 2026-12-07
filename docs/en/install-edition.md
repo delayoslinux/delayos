@@ -5,8 +5,8 @@ There is **one ISO**. The installer has a page "Choose your edition" (Korean: "ì
 | | Full (default) | Lite |
 |---|---|---|
 | For | most PCs: everything ready, offline | older or small PCs, small disks, people who want only the basics |
-| Installed size | about X GB <!-- size: measure --> | about X GB <!-- size: measure --> |
-| Idle RAM | idle RAM: TODO <!-- size: measure --> | idle RAM: TODO <!-- size: measure --> |
+| Installed size | 4.7 GB (measured, fresh install of 2026.12.06.1 Global; 5.0 GB Korean) | not measured for 2026.12.06.1 |
+| Memory in use after login | about 1.4 GB (6 GB VM, 2026.12.06.1 Korean, Welcome window open) | not measured for 2026.12.06.1 |
 | Windows apps | yes (Wine) | yes (Wine) |
 | Windows games | yes (Proton) | add Proton in one click from the Store |
 | Steam | yes | from the Store |

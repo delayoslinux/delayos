@@ -2,7 +2,7 @@
 
 리눅스 쪽에서 손댈 수 있는 모든 구성 요소(커널, 부팅, 서비스, 메모리, 저장 장치, CPU 스케줄러, GPU, Wine/Proton,
 네트워크, 오디오, 패키지 빌드, DelayOS 도우미)를 게임 기준으로 다시 감사한 결과입니다. 앞선 라운드
-([reports/optimize-rounds.md](../reports/optimize-rounds.md), [reports/optimize-system.md](../reports/optimize-system.md),
+(`reports/optimize-rounds.md`(내부 문서, 저장소에 없음), `reports/optimize-system.md`(내부 문서, 저장소에 없음),
 [latency.md](latency.md), [hw-tier.md](hw-tier.md))에서 이미 측정하고 넣은 것은 다시 하지 않고 확인만 했습니다.
 
 규칙(앞선 라운드와 같음):

@@ -2,12 +2,12 @@
 
 이 문서는 DelayOS를 빌드 없이 받을 수 있게 올리는 절차입니다. 올리기(공개)는 계정과 서명 키가 있는 사람이 직접 합니다.
 
-## 1. ISO 올리기 (GitHub Releases)
+## 1. ISO 올리기
 
-1. `tools/vm/build-vm.ps1`(Windows) 또는 `sudo ./build.sh`(Arch)로 ISO를 만듭니다. 결과는 `out/delayos-YYYY.MM.DD-x86_64.iso`와 `.sha256`입니다.
+1. `tools/vm/build-vm.ps1`(Windows) 또는 `sudo ./build.sh`(Arch)로 ISO를 만듭니다. 결과는 `out/delayos-YYYY.MM.DD-<flavor>-x86_64.iso`(`global` 또는 `ko`)와 `.sha256`입니다.
 2. 가상 머신에서 부팅과 설치를 확인합니다(`tools/vm/testvm.ps1`, `tools/vm/autotest.ps1`).
 3. 서명 키로 서명한 ISO만 공개합니다(`tools/iso-secureboot.sh`, [docs/ko/secure-boot.md](secure-boot.md)). 테스트용으로 만든 서명 없는 ISO는 공개하지 않습니다.
-4. GitHub Releases에 ISO와 `.sha256`을 올립니다. 용량 제한(파일당 2 GiB)을 넘으면 Cloudflare R2나 SourceForge를 쓰고 Releases에는 링크와 해시만 둡니다.
+4. ISO는 GitHub Releases 제한(파일당 2 GiB)보다 큽니다. ISO와 `.sha256`은 SourceForge(폴더 이름 = 버전)와 dl.delayos.org에 올리고, GitHub Release `v<버전>`에는 링크와 해시만 둡니다.
 
 ## 2. 패키지 저장소 `[delayos]`
 

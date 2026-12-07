@@ -5,8 +5,8 @@ ISO는 **하나**입니다. 설치 프로그램에 "에디션 선택" 페이지�
 | | 전체 (기본) | 라이트 |
 |---|---|---|
 | 이런 분께 | 대부분의 PC: 인터넷 없이도 전부 준비됨 | 오래되었거나 작은 PC, 디스크가 작은 PC, 기본만 원하는 분 |
-| 설치 크기 | 약 X GB <!-- size: measure --> | 약 X GB <!-- size: measure --> |
-| 대기 중 메모리 | 대기 RAM: TODO <!-- size: measure --> | 대기 RAM: TODO <!-- size: measure --> |
+| 설치 크기 | 4.7 GB (2026.12.06.1 Global을 새로 설치해 잰 값, Korean은 5.0 GB) | 2026.12.06.1에서는 재지 않음 |
+| 로그인 직후 사용 메모리 | 약 1.4 GB (6 GB VM, 2026.12.06.1 Korean, 환영 창이 열린 상태) | 2026.12.06.1에서는 재지 않음 |
 | Windows 앱 | 됨 (Wine) | 됨 (Wine) |
 | Windows 게임 | 됨 (Proton) | Store에서 한 번 눌러 Proton 추가 |
 | Steam | 들어 있음 | Store에서 설치 |

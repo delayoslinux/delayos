@@ -20,6 +20,7 @@
 - [packaging.md](packaging.md)
 - [recovery.md](recovery.md)
 - [release.md](release.md)
+- [release-notes-2026.12.06.1.md](release-notes-2026.12.06.1.md)
 - [secure-boot.md](secure-boot.md)
 - [system-optimization.md](system-optimization.md)
 - [windows-setup.md](windows-setup.md)

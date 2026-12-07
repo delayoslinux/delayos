@@ -1,6 +1,6 @@
 # DelayOS 브랜드 가이드
 
-DelayOS 로고를 쓰는 규칙입니다. 그림으로 한눈에 보려면 [reports/brand-preview.html](../reports/brand-preview.html)을 여세요.
+DelayOS 로고를 쓰는 규칙입니다.
 
 모든 파일은 `assets-src/gen_brand.py`가 만듭니다. 심벌 모양은 `assets-src/brand_mark.py` 한 곳에만 정의되어 있고, 아이콘 테마(`gen_icons.py`)도 그 정의를 씁니다. SVG를 손으로 고치지 말고 생성기를 고친 뒤 다시 실행하세요(맨 아래 "다시 만들기").
 

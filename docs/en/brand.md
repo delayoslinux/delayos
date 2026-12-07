@@ -1,6 +1,6 @@
 # DelayOS Brand Guide
 
-Rules for using the DelayOS logo. To see it all at a glance as pictures, open [reports/brand-preview.html](../reports/brand-preview.html).
+Rules for using the DelayOS logo.
 
 Every file is produced by `assets-src/gen_brand.py`. The symbol shape is defined in only one place, `assets-src/brand_mark.py`, and the icon theme (`gen_icons.py`) uses that definition too. Do not edit the SVGs by hand; fix the generator and run it again (see "10. Regenerating" at the bottom).
 

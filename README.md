@@ -16,19 +16,49 @@ DelayOS is a gaming-focused distribution built on Arch Linux and KDE Plasma 6 (W
 
 ## Download (no build needed)
 
-**[Download the ISO](https://delayos.org/download/)** (`delayos-YYYY.MM.DD-x86_64.iso` plus `.sha256`, served from [SourceForge](https://sourceforge.net/projects/delayos/files/); the ISO is larger than GitHub's 2 GB release file limit). Website: [delayos.org](https://delayos.org/). Publishing steps and verification: [docs/en/release.md](docs/en/release.md). The ISO is about 4.2-4.3 GB <!-- size: measure --> (estimate until the next build is measured) and installs fully offline: the NVIDIA driver and the kernel headers for DKMS are included. A web browser is not: the first-start wizard installs the one you pick (Chrome, Firefox, Edge, Brave, Opera, Vivaldi), and apps like LibreOffice and GIMP install from the Store in one click.
+**[Download the ISO](https://delayos.org/download/)**. Current release: **2026.12.06.1** (2.8 GB each). The files are served from dl.delayos.org and [SourceForge](https://sourceforge.net/projects/delayos/files/2026.12.06.1/) (an ISO is larger than GitHub's 2 GB release file limit). Website: [delayos.org](https://delayos.org/). Release notes: [docs/en/release-notes-2026.12.06.1.md](docs/en/release-notes-2026.12.06.1.md).
+
+| ISO | Starts in | SHA-256 |
+|---|---|---|
+| `delayos-2026.12.06.1-global-x86_64.iso` | English (Korean and 18 partly translated languages follow the system language) | `3d64eb8329635393d952bd52bf45cce4cc94aee1101c381a4a75cf3d8f1eacce` |
+| `delayos-2026.12.06.1-ko-x86_64.iso` | Korean (Hangul input, Korean fonts, Asia/Seoul) | `ecb5305f9256870785394dc74669ebf0279709e60f82f5504abf5996965ea1bd` |
 
 1. Download the ISO and verify it: `sha256sum -c delayos-*.iso.sha256` (Windows: `Get-FileHash`).
 2. Write it to a USB stick with Rufus (ISO or DD mode), balenaEtcher, or `dd`.
-3. Boot the stick and run "DelayOS Install". You can also just try the live session without installing.
+3. Boot the stick (Secure Boot can stay on, see below) and run "DelayOS Install". You can also just try the live session without installing.
+4. The installation takes about 7.5 minutes in our test VM and works without a network. At the first start, the Welcome app installs the web browser you pick and, if you want them, Android app support and other extras.
 
-**One download, two editions.** The installer asks "Choose your edition":
-- **Full** (default): everything, offline: Windows apps and games (Wine + Proton), Steam, Android apps, apps from other Linux systems (.deb/.rpm), the NVIDIA driver on NVIDIA PCs, the Store and all KDE extras. About X GB installed <!-- size: measure -->.
-- **Lite**: the desktop, the core DelayOS apps, a PDF viewer, drivers, input methods and Windows apps (Wine), with a lighter look and a smaller zram cap; Proton for games is one click in the Store, and "Install everything (switch to Full)" brings the rest. About X GB installed <!-- size: measure -->.
+What needs a network: the web browser, the NVIDIA driver (`delay-gpu-setup` installs it from `[delayos]` on PCs with an NVIDIA GPU, during the installation or at the first start with a network), Android app support (about 1 GB download), and Store apps such as LibreOffice and GIMP.
+
+**Two editions in the installer** ("Choose your edition"):
+- **Full** (default): Windows apps and games (Wine + Proton), Steam, the Store and all KDE extras. Measured after a fresh install of 2026.12.06.1: 4.7 GB on disk (Global; 5.0 GB Korean), 1168 packages.
+- **Lite**: the desktop, the core DelayOS apps, a PDF viewer, drivers, input methods and Windows apps (Wine), with a lighter look and a smaller zram cap; Proton for games is one click in the Store, and "Install everything (switch to Full)" brings the rest. Its size was not measured for this release.
 
 Details: [docs/en/install-edition.md](docs/en/install-edition.md).
 
 **Coming from Windows?** Step-by-step guide with the boot-menu keys, Rufus settings and Secure Boot: [How to install DelayOS](https://delayos.org/install/) ([source](site/install/index.html)).
+
+## Requirements
+
+- A 64-bit x86 PC. The default kernel and Proton build run on every x86-64 CPU; faster kernel builds exist for x86-64-v3, x86-64-v4, Zen 4 and Zen 5 (see Kernels).
+- UEFI (tested with Secure Boot on). The ISO also boots on legacy BIOS; that was not retested for this release.
+- Memory and disk: DelayOS picks a hardware tier at boot ([docs/en/hw-tier.md](docs/en/hw-tier.md)). Tested for this release in VMs: 2 GB RAM + HDD (tier "potato": animations off, 2.9 GB zram, boot 3.9 s), 6 GB + HDD and 8 GB + SSD (tier "low", boot 4.5 s). A fresh Full install uses 4.7 GB.
+- These are VM results. Checks on real hardware (suspend and resume, real GPUs, laptops) are still pending.
+
+## Kernels
+
+| Package | For | Version |
+|---|---|---|
+| `linux-delayos` | every x86-64 CPU (installed by default) | 7.3.7-4 |
+| `linux-delayos-v3`, `-v4`, `-znver4`, `-znver5` | the same kernel compiled for that CPU level; `delay-cpu-opt kernel install` picks the one for the PC | 7.3.7-4 |
+| `linux-delayos-eac` | anti-cheat mode (Easy Anti-Cheat Linux v2): signed with the DelayOS key, boots only with Secure Boot, kernel lockdown on | 7.3.7-2 |
+| `linux-lts` | fallback in the boot menu | Arch |
+
+`linux-delayos` is kernel.org Linux 7.3.x with the BORE scheduler, BBRv3, Clang full LTO, -O3, 1000 Hz, full preemption and sched-ext. The NVIDIA, xpadneo and v4l2loopback modules are built with each kernel, so no DKMS and no compiler are needed on the PC. Anti-cheat mode: `delay-eac setup`, then the boot entry "DelayOS (Anti-Cheat Mode)". The DelayOS key is waiting for Epic's approval, so EAC games do not start yet ([docs/en/eac-linux-v2.md](docs/en/eac-linux-v2.md)).
+
+## Proton
+
+`proton-delayos` 11.0.20261015-2 is our build of the Proton-CachyOS sources with `-O3`, for every 64-bit CPU. Measured in a VM against our first `-O2` build (median of 10 rounds, lower is better): strings −13.2 %, heap −6.6 %, WaitForMultipleObjects −3.3 %, C runtime −1.5 %; process start, registry, GDI, .NET and D3D11 frames within ±2 % (noise). The VM has no GPU, so these are CPU-side numbers, not frame rates. ntsync is the default; a Zen 5 build and LTO for the D3D layers were measured and not shipped. Method, full table and reasons: [docs/en/gaming-performance.md](docs/en/gaming-performance.md#2-proton).
 
 ## Build
 
@@ -40,7 +70,7 @@ powershell -ExecutionPolicy Bypass -File .\build-windows.ps1
 ```bash
 sudo ./build.sh
 ```
-The result is `out/delayos-YYYY.MM.DD-x86_64.iso`. The build downloads about 4 GB and takes 1-2 hours.
+The result is `out/delayos-YYYY.MM.DD-global-x86_64.iso` (`DELAYOS_FLAVOR=ko` builds the Korean ISO). Release ISOs are signed for Secure Boot; without the keys, `DELAYOS_UNSIGNED=1` builds a test ISO.
 
 ## Secure Boot
 
@@ -70,8 +100,8 @@ After the reboot DelayOS starts, and DelayOS installed from this stick boots wit
 | Windows 11 keyboard shortcuts (Win = the Windows key) | KDE global shortcuts, KWin script `delayos_windowkeys`, fcitx5 ([docs/en/keyboard-shortcuts.md](docs/en/keyboard-shortcuts.md)) |
 | Own apps | Notepad, Calculator, Task Manager, Snip, Files, Terminal, Settings, Store, Welcome, Drivers |
 | Run .exe/.msi | Delay Engine (Wine/Proton, DXVK) |
-| Android apps | Waydroid-based Android apps with a game-key overlay |
-| App store | Flathub |
+| Android apps | Waydroid-based Android apps with a game-key overlay; apps from F-Droid or .apk files (installed on first use, about 1 GB) |
+| App store | Delay Store: Flathub, the `[delayos]` repository and the makers' official installers |
 | System info | `delayfetch` (fastfetch with the DelayOS logo) |
 | Low-end PCs | Lightweight session and automatic zram when RAM is small |
 | Anti-cheat (EAC Linux v2) | `delay-eac setup`: boot entry with DelayOS's own signed EAC kernel (the DelayOS key is waiting for Epic's approval; not yet verified on real hardware); `delay-eac launcher`: installs the Epic Games Launcher (Preview) ([docs/en/eac-linux-v2.md](docs/en/eac-linux-v2.md)) |
@@ -80,14 +110,14 @@ After the reboot DelayOS starts, and DelayOS installed from this stick boots wit
 
 ## Performance
 
-- **Kernel:** `linux-delayos` - Linux 7.3.x with BORE scheduler, BBRv3, Clang full LTO, -O3, 1000 Hz, full preemption, sched-ext; `linux-lts` as a fallback. Patch list and sources: [docs/en/packaging.md](docs/en/packaging.md#2-커널).
+- **Kernel:** see [Kernels](#kernels). Patch list and sources: [docs/en/packaging.md](docs/en/packaging.md).
 - **Scheduler:** sched-ext `scx_lavd`, ananicy-cpp (CachyOS rules), irqbalance, GameMode.
 - **Memory:** zram (zstd), MGLRU, maximum `vm.max_map_count`.
 - **I/O:** BFQ for HDDs, mq-deadline for SATA SSDs, kyber for NVMe (picked automatically).
 - **GPU:** larger shader cache, ntsync, fullscreen compositor bypass.
 - **Network:** BBRv3 with fq.
 - **Boot:** automatic boot menu choice, unneeded wait services removed.
-- **Own package repository:** the kernel, the DelayOS shell, apps and settings (`delayos-*` packages) and Proton are published in the `[delayos]` repository, so `pacman -Syu` keeps an installed system up to date. On x86-64-v3/v4 and Zen 4/5 CPUs, core packages rebuilt for that level (Mesa, Qt, KWin, ...) are used (`delay-cpu-opt`). The CachyOS repository is optional (`--source cachyos`). Details: [docs/en/packaging.md](docs/en/packaging.md), [docs/en/gaming-performance.md](docs/en/gaming-performance.md).
+- **Own package repository:** the kernel, the DelayOS shell, apps and settings (`delayos-*` packages) and Proton are published in the `[delayos]` repository, so `pacman -Syu` keeps an installed system up to date. For x86-64-v3/v4 and Zen 4/5 CPUs the kernel is published per level (`delay-cpu-opt`); rebuilds of other core packages for those levels are not published yet. The CachyOS repository is optional (`--source cachyos`). Details: [docs/en/packaging.md](docs/en/packaging.md), [docs/en/gaming-performance.md](docs/en/gaming-performance.md).
 - **Gaming mode:** CPU EPP performance, LAVD gaming mode, highest AMD GPU power state, Ryzen X3D V-Cache core preference; restored to the previous values when turned off.
 - **Benchmark:** `delay-bench` compares Windows (PresentMon/CapFrameX) and DelayOS (MangoHud) captures in the same way ([docs/en/benchmark.md](docs/en/benchmark.md)).
 
@@ -112,12 +142,12 @@ profile/              archiso profile
 
 ## Languages
 
-The documentation is in [docs/en](docs/en/README.md) (English) and [docs/ko](docs/ko/README.md) (Korean). The ISO starts in English ("DelayOS (Korean)" in the boot menu starts it in Korean), the installer offers both languages, and the apps follow the system language ([docs/en/i18n.md](docs/en/i18n.md)).
+The documentation is in [docs/en](docs/en/README.md) (English) and [docs/ko](docs/ko/README.md) (Korean). The Global ISO starts in English and the Korean ISO in Korean, the installer offers both languages, and the apps follow the system language ([docs/en/i18n.md](docs/en/i18n.md)).
 
 ## Credits / Inspiration
 
 - **The DelayOS desktop (taskbar, apps, themes, wallpapers) was written from scratch for this project.** All code here is open under GPL-3.0.
-- **Performance tuning inspired by CachyOS.** Scheduler, sysctl and I/O settings follow CachyOS's published work, and the optional anti-cheat mode uses CachyOS's EAC kernel and certificate.
+- **Performance tuning inspired by CachyOS.** Scheduler, sysctl and I/O settings started from CachyOS's published work; every one was measured and kept, changed or dropped ([docs/optimization-audit-round18.md](docs/optimization-audit-round18.md)). The kernels, including the anti-cheat kernel, are DelayOS's own builds signed with DelayOS keys.
 - Built on Arch Linux, KDE Plasma, Wine/Proton, DXVK, Sober, and many other open-source projects.
 
 ## Recovery
