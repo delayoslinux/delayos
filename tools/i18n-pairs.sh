@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# 하는 일: 스크립트 안의 한국어/영어 문장 쌍을 뽑아 번역가용 목록으로 내요.
+# 부르는 곳: 부르는 곳을 찾지 못함 (번역할 때 손으로 실행하는 도구. docs/en/i18n.md에 설명이 있어요).
 # Lists the inline Korean/English text pairs of the scripts (docs/en/i18n.md) as table lines
 #    "Korean": "English",
 # so translators of another language get the English reference for texts that are not in en.json:

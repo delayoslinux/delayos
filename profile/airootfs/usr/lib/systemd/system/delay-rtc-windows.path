@@ -1,3 +1,5 @@
+# 하는 일: 시계가 네트워크로 맞춰지기를 기다려요 (inotify 감시 하나).
+# 부르는 곳: paths.target.d/10-delay-rtc-windows.conf (부팅 때 자동. 이미 끝낸 PC와 라이브에서는 뜨지 않아요).
 # DelayOS: the hardware clock goes to local time next to Windows (once) the moment the clock is
 # synchronised (/usr/lib/delayos/delay-rtc-windows has the reasons). systemd-timesyncd makes
 # /run/systemd/timesync/synchronized at its first synchronisation of a boot; until then, and on a PC

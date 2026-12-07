@@ -1,4 +1,6 @@
 #!/bin/bash
+# 하는 일: 빌드 VM 안에서 소스 tar를 풀고 build.sh를 돌려요.
+# 부르는 곳: tools/vm/build-vm.ps1 build (VM 안에서 systemd 유닛 "build"로).
 # Runs the ISO build inside the build VM with the source tar that the host copied to /root/temuos_linux.tar.
 # Started by tools/vm/build-vm.ps1 as the systemd unit "build". Extra environment for build.sh: /root/build.env
 # Log: /mnt/work/build.log (+ serial.log on the host). Result: /mnt/work/out/*.iso, exit code in /mnt/work/DONE

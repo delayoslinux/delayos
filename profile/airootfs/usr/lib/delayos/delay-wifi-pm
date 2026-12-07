@@ -1,4 +1,6 @@
 #!/bin/sh
+# 하는 일: Wi-Fi 절전을 전원 연결 중엔 끄고(지연 줄이기) 배터리일 땐 켜요.
+# 부르는 곳: udev 규칙 62-delay-wifi-pm.rules (Wi-Fi 장치가 잡힐 때, 충전기를 꽂거나 뺄 때).
 # Wi-Fi power saving follows the power source (docs/reports/optimize-system.md, network):
 # off while on mains power (desktops, laptops plugged in), on while on battery.
 # With power saving on, the card sleeps between beacons and buffers incoming packets for up

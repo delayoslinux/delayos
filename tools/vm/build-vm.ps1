@@ -20,6 +20,8 @@
 param([Parameter(Position = 0)][string]$Action, [string]$Dir = "$env:USERPROFILE\BrookOS-vm",
       [string]$Repo = (Resolve-Path "$PSScriptRoot\..\..").Path, [string]$Env = '', [int]$MemMB = 12288, [int]$Cpus = 16, [int]$DiskGB = 150,
       [string]$ArchVersion = '2026.11.01', [string]$Mirror = 'https://geo.mirror.pkgbuild.com')
+# 하는 일: Windows에서 빌드용 VMware VM을 만들고 켜고, 그 안에서 build.sh를 돌려요 (build-vm.ps1). 사용법 출력(-TotalCount 21) 줄 범위 밖이라 여기 있어요 (usage).
+# 부르는 곳: 개발자가 Windows에서 직접 실행해요 (docs/en/developer-guide.md).
 $ErrorActionPreference = 'Stop'
 $vmw = 'C:\Program Files (x86)\VMware\VMware Workstation'
 $vmx = "$Dir\brookbuild.vmx"

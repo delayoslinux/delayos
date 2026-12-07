@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# 하는 일: 웹사이트(site/) 각 언어 페이지의 언어 메뉴, hreflang, sitemap을 맞춰요.
+# 부르는 곳: 부르는 곳을 찾지 못함 (사이트를 고친 뒤 손으로 실행하는 도구).
 """Keep the language parts of the site (site/) in step across every translated page.
 
 Every language has a home page (/<path>/) and an install guide (/<path>/install/); English is at /.

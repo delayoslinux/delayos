@@ -1,3 +1,5 @@
+# 하는 일: 안티치트 점검에 쓰는 root 전용 정보(TPM 기록, ESP)를 /run/delay-eac/facts.json에 저장해요.
+# 부르는 곳: delay-eac-facts.timer (부팅 1분 뒤).
 [Unit]
 Description=DelayOS anti-cheat mode: cache root-only boot facts (TPM event log, ESP) for delay-eac status
 ConditionPathExists=/sys/firmware/efi

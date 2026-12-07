@@ -1,3 +1,5 @@
+# 하는 일: 창 없는 DelayOS 테스트 VM을 만들고 켜요 (testvm.ps1).
+# 부르는 곳: tools/vm/autotest.ps1, 개발자가 직접 (docs/en/developer-guide.md).
 # Create/start a headless DelayOS test VM (VMware Workstation, never a window on the host).
 #   testvm.ps1 -Name uefi -Firmware efi  -Iso C:\...\delayos.iso                     boot the ISO as a DVD
 #   testvm.ps1 -Name sb   -Firmware efi  -SecureBoot -Iso C:\...\delayos.iso         the same with UEFI Secure Boot on

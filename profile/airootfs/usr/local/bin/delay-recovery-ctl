@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# 하는 일: 복구 환경을 다뤄요 (상태 보기, 복구로 재시작, "부팅 성공" 알리기, 펌웨어 설정으로 재시작).
+# 부르는 곳: delay-boot-ok.service / delay-boot-ok-mark.service (부팅 성공 표시), delay-sys-helper, delay-recovery-info, delay-greeter-watch.
 # delay-recovery-ctl: DelayOS 복구 환경 제어 (Windows의 reagentc / shutdown /r /o 에 해당). docs/ko/recovery.md
 #
 #   status [--json]            recovery partition, boot counter, boot menu entry
@@ -11,6 +13,7 @@
 # The state is a GRUB environment block on the recovery partition (<RE>/delayos-re/grubenv), read by
 # /etc/grub.d/45_delayos-recovery. The partition is mounted only for the moment it is needed.
 set -u
+# 순서 중요: 메시지 언어는 바로 아래에서 LC_ALL을 바꾸기 전에 정해야 해요.
 . /usr/lib/delayos/delay-lang.sh
 export LC_ALL=C.UTF-8 LANGUAGE=en
 PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/usr/sbin:/bin:/sbin
@@ -92,6 +95,7 @@ re_open() { # $1 = ro|rw
   fi
   mkdir -p "$RUN"; RE_MNT=$RUN/re.$$
   mkdir -p "$RE_MNT" && mount -o "$1,noatime" "$dev" "$RE_MNT" 2>/dev/null || { rmdir "$RE_MNT" 2>/dev/null; return 1; }
+  # 여기서 직접 마운트했을 때만 끝날 때 풀어요. 원래 마운트돼 있던 것은 건드리지 않아요.
   RE_OWNED=1; trap re_close EXIT
 }
 env_get() { grub-editenv "$RE_MNT/$RE_DIR/grubenv" list 2>/dev/null | sed -n "s/^$1=//p" | head -n1; }
@@ -194,6 +198,7 @@ cmd_boot_ok() {
   # 512 MB black screen was counted as a good start, 90 s after boot and again at shutdown). delay-greeter-watch
   # notes in /run/delay whether a login screen or a session is up; when it watches this boot and saw neither,
   # the start does not count, so three such starts in a row still open the recovery environment.
+  # 안전장치: 이 검사를 빼면 검은 화면으로 끝난 부팅도 "성공"으로 적혀서 자동 복구가 뜨지 않아요.
   if [[ -e /run/delay/login-watch && ! -e /run/delay/login-seen ]]; then
     sk "로그인 화면이 뜨지 않아 정상 부팅으로 기록하지 않습니다" "The sign-in screen did not appear, so this boot is not recorded as good"; return 0
   fi

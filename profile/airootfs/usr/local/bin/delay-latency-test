@@ -15,8 +15,12 @@
 #   6. DelayOS 도구 (cpu-opt, 게임 모드 상태)          참고값
 # 화면 출력(스캔아웃 1회 = 240 Hz에서 4.17 ms)은 물리적 하한이라 이 도구가 재지 않습니다.
 # root 권한이 필요합니다(실시간 우선순위, uinput). 다른 사용자는 sudo로 다시 실행합니다.
+# 하는 일: 스케줄러·입력 경로의 지연 시간을 재서 목표(0.1 ms)와 비교해요. 시스템 설정은 바꾸지 않아요.
+# 부르는 곳: 부르는 곳을 찾지 못함 (사용자가 터미널에서 직접 실행하는 도구).
+# 참고: 이 머리말은 사용법으로 찍히는 줄 범위(sed -n 으로 $0 을 읽는 줄) 밖에 있어야 해서 여기에 있어요.
 set -u
 . /usr/lib/delayos/delay-lang.sh
+# 순서가 중요해요: 바로 위에서 언어를 먼저 알아낸 다음에(delay-lang.sh) LC_ALL=C로 바꿔요.
 export LC_ALL=C
 QUICK=0 MOUSE=0
 for a in "$@"; do
@@ -91,6 +95,7 @@ if command -v cyclictest >/dev/null; then
     ( while :; do hackbench -s 512 -l 2000 -g "$(( $(nproc) / 2 > 1 ? $(nproc) / 2 : 2 ))" >/dev/null 2>&1; done ) &
     load=$!
     cyclictest -q -m -S -p 90 -i 1000 -h 5000 -D "$D" > "$tmp/c2" 2>/dev/null
+    # 순서가 중요해요: 부하를 계속 만드는 반복문을 먼저 끄고, 그다음에 남은 hackbench를 정리해요.
     kill "$load" 2>/dev/null; pkill -x hackbench 2>/dev/null; wait "$load" 2>/dev/null
     read -r p mx < <(cyc_stats "$tmp/c2"); line "실시간 스레드 p99, 부하 중" "real-time thread p99, under load" "$p" $TARGET "(최대 $mx µs)" "(max $mx µs)"
   else
@@ -206,6 +211,7 @@ fi
 
 lt "[6] DelayOS 도구 (참고)" "[6] DelayOS tools (for reference)"; echo "$LT"
 # $EPOCHREALTIME (µs, builtin): the two "date" processes around every run were counted in the result (about 1 ms)
+# 주의(성능): 이걸 바꾸면 느려져요 — date 프로세스로 시간을 재면 그 실행 시간(약 1 ms)이 측정값에 섞여요
 t() { local s e best=999999 i; for i in 1 2 3; do s=${EPOCHREALTIME/./}; "$@" >/dev/null 2>&1; e=$(( ${EPOCHREALTIME/./} - s )); (( e < best )) && best=$e; done; echo "$best"; }
 lt "delay-cpu-opt status --json (설정 앱)" "delay-cpu-opt status --json (Settings app)"
 printf '  %8s µs  %s\n' "$(t /usr/local/bin/delay-cpu-opt status --json)" "$LT"

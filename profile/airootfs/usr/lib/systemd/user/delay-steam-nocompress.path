@@ -1,3 +1,5 @@
+# 하는 일: Steam 라이브러리 목록 파일이 바뀌는지 지켜봐요.
+# 부르는 곳: default.target.d/10-delay-steam-nocompress.conf (로그인 때, Steam이 설치돼 있을 때만).
 # Wanted by default.target (default.target.d/10-delay-steam-nocompress.conf): a Steam library added later
 # (Steam rewrites libraryfolders.vdf) gets the same treatment at once. The path does not have to exist yet.
 [Unit]

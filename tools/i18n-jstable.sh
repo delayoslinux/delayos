@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# 하는 일: 셸·위젯용 번역 표 DelayUI/TrTable.js를 i18n/*.json에서 만들어요.
+# 부르는 곳: tools/content-generate.sh, tools/i18n-qm.sh (빌드 때). 번역을 고친 뒤 손으로도 돌려요.
 # Writes profile/airootfs/usr/lib/qt6/qml/DelayUI/TrTable.js: for every language table
 # usr/share/delayos/i18n/<lang>.json (en.json, de.json, pt-BR.json, ...) the texts of every Tr.t("...") call
 # in the QML/JS files of profile/airootfs (docs/en/i18n.md), as T["<lang>"] = {Korean: text}. DelayUI/Tr.js

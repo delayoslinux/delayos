@@ -1,4 +1,6 @@
 #!/bin/bash
+# 하는 일: 커널 지연 시간과 스케줄러 성능을 재서 /var/tmp/kbench-<이름>.txt에 적어요 (perf, rt-tests 필요).
+# 부르는 곳: 설치된 시스템에서는 delay-system-bench가 /usr/lib/delayos/delay-kernel-bench로 불러요. 소스에서는 sudo tools/kernel-bench.sh로 직접 실행 (두 파일은 같은 내용).
 # DelayOS kernel benchmark (round 16): the numbers kernel choices are made from.
 #
 #   sudo tools/kernel-bench.sh <label> [runs]      -> one line per run in /var/tmp/kbench-<label>.txt

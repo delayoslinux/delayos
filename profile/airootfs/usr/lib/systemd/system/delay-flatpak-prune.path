@@ -1,3 +1,5 @@
+# 하는 일: 설치된 Flatpak 앱 폴더가 바뀌는지 지켜봐요.
+# 부르는 곳: paths.target.d/10-delay-flatpak-prune.conf (부팅 때 자동으로 걸려요).
 # DelayOS: Flatpak runtimes nobody uses any more are removed after an app was uninstalled.
 #
 # The Store (and "flatpak uninstall") removes the app only; its runtime stays (KMines alone left

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# 하는 일: 게임 모드를 켜고 꺼요 (성능 프로필, 화면 효과 끄기, 백그라운드 작업 멈춤). 끄면 원래대로 돌려요.
+# 부르는 곳: 제어 센터·설정 앱·Win+G (사용자가 누를 때), /etc/gamemode.ini의 훅 (게임 시작·끝), gamemoded.service.d의 ExecStopPost.
 # DelayOS 게임 모드 — its own switch (Control Center, 설정 › 전원 및 배터리, Meta+G), next to the power mode.
 # Frees CPU/RAM/disk for the game: performance power profile, CPU EPP performance, LAVD gaming
 # scheduler, AMD GPU at its highest power state, V-Cache cores first on Ryzen X3D, no desktop
@@ -28,6 +30,7 @@ qdbus_cmd() { command -v qdbus6 >/dev/null && echo qdbus6 || echo qdbus; }
 
 # One KWin effect call ($1 = loadEffect|unloadEffect, $2 = effect). busctl is a few ms per call;
 # qdbus6 (a Qt program, 20 to 30 ms each) is only the fallback.
+# 주의(성능): 이걸 바꾸면 느려져요 — busctl 은 몇 ms 인데 qdbus6 는 한 번에 20~30 ms 라서 busctl 을 먼저 써요.
 kwin_fx() {
   busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects "$1" s "$2" >/dev/null 2>&1 ||
     $(qdbus_cmd) org.kde.KWin /Effects "org.kde.kwin.Effects.$1" "$2" >/dev/null 2>&1
@@ -36,6 +39,7 @@ kwin_fx() {
 # Unload the desktop effects and remember which ones were really loaded: only those come back.
 # One call fetches the list of loaded effects and the unloads run side by side (this was two qdbus6
 # processes per effect, one after the other: 18 process starts for one click).
+# 주의(성능): 이걸 바꾸면 느려져요 — 목록은 한 번만 묻고 효과 끄기는 나란히(&) 해요. 하나씩 하면 프로그램이 18번 떠요.
 kwin_effects_unload() {
   local e loaded q
   if loaded=$(busctl --user get-property org.kde.KWin /Effects org.kde.kwin.Effects loadedEffects 2>/dev/null); then
@@ -211,6 +215,7 @@ mouse_restore() { # $1 = saved state
 # state file before "on" had written into it and removed it, then the rest of "on" wrote into a new
 # one: the switch said 켜짐 while the root helper, the effects and the audio were back to normal.
 # The second press now waits for the first (a few hundred ms) and then sees its result.
+# 꼭 있어야 해요: 이 잠금이 없으면 Win+G 를 빠르게 두 번 누를 때 켜기와 끄기가 뒤섞여요.
 switch_lock() { exec 9>"$STATE.lock"; flock 9; }
 
 # on / off: the state file changes first, so the Control Center switch and 설정 read the new state at once
@@ -218,6 +223,7 @@ switch_lock() { exec 9>"$STATE.lock"; flock 9; }
 # other and run side by side; the switch takes as long as the slowest of them, not their sum.
 on() {
   [[ -e $STATE ]] && return 0
+  # 순서 중요: 상태 파일을 먼저 만들어야 제어 센터가 바로 "켜짐"으로 읽어요. 느린 일은 그 뒤에 나란히 해요.
   : > "$STATE"
   {
     # privileged helper: power profile, governor/EPP, scheduler, GPU power state, background jobs
@@ -254,6 +260,7 @@ notify() {
 
 off() {
   [[ -e $STATE ]] || return 0
+  # 순서 중요: 저장된 내용을 먼저 읽고 나서 상태 파일을 지워야, 되돌릴 값이 남아 있어요.
   local saved e; saved=$(cat "$STATE" 2>/dev/null)
   rm -f "$STATE"
   {
@@ -352,6 +359,7 @@ case "${1:-toggle}" in
   # Round 18: no notification banners while a game runs (critical ones still show; the rest waits in the list).
   # delay-notify-inhibit holds the server's inhibition and ends by itself with the last game. Off with
   # ~/.config/delayosrc [Gaming] MuteNotifications=false.
+  # 주의(성능): 이걸 바꾸면 느려져요 — 게임이 이 훅이 끝나기를 기다리니, 일은 뒤에서(&) 시작만 하고 바로 돌아가야 해요.
   hook-start) { sudo -n /usr/local/bin/delay-gamemode-root game-start || powerprofilesctl set performance; } </dev/null >/dev/null 2>&1 &
               { [[ $(kreadconfig6 --file delayosrc --group Gaming --key MuteNotifications --default true 2>/dev/null) == false ]] \
                   || setsid -f /usr/lib/delayos/delay-notify-inhibit; } </dev/null >/dev/null 2>&1 & ;;

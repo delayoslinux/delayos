@@ -1,9 +1,12 @@
 #!/usr/bin/python3 -IS
+# 하는 일: 펌웨어(SMBIOS) 표에서 메모리 슬롯·속도와 CPU 기본 속도를 읽어 /run/delay/dmi.json에 써요 (작업 관리자용).
+# 부르는 곳: delay-dmiinfo.service (부팅 때 로그인 화면과 나란히. 캐시가 맞으면 이 파일은 실행되지 않아요).
 """Memory and processor facts from the firmware's SMBIOS tables, for 작업 관리자 › 성능 (속도, 사용된 슬롯,
 폼 팩터, 하드웨어 예약, CPU 기본 속도, 소켓). /sys/firmware/dmi/entries is root-only, so delay-dmiinfo.service
 reads it once per boot and writes /run/delay/dmi.json (world-readable). Only the fields below are copied:
 no serial numbers, asset tags or part numbers.
 """
+# 주의(성능): 이걸 바꾸면 느려져요 — 부팅 때 로그인 화면과 같이 돌아서, 가벼운 모듈만 쓰고 파일만 읽어요 (프로그램 실행 없음).
 import glob
 import json
 import os
@@ -84,6 +87,7 @@ def main():
     if sockets and "cpu" in out:
         out["cpu"]["sockets"] = sockets
     os.makedirs("/run/delay", exist_ok=True)
+    # 임시 파일에 쓴 뒤 이름을 바꿔요. 작업 관리자가 반쯤 쓴 파일을 읽는 일이 없어요.
     tmp = "/run/delay/dmi.json.tmp"
     with open(tmp, "w") as f:
         json.dump(out, f)

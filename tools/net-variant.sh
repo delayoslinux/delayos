@@ -25,6 +25,9 @@
 # exactly as out of the full ISO (delay-medium stage, delayos_recoverypart).
 set -euo pipefail
 
+# 하는 일: 전체 ISO 프로필을 작은 네트워크 설치 ISO용으로 바꿔요.
+# 부르는 곳: build.sh --variant net (네트워크 설치 ISO를 만들 때만).
+# 참고: 이 머리말은 사용법으로 찍히는 줄 범위(sed -n 으로 $0 을 읽는 줄) 밖에 있어야 해서 여기에 있어요.
 die() { printf '\e[1;31m==> ERROR:\e[0m net variant: %s\n' "$*" >&2; exit 1; }
 log() { printf '\e[1;36m==>\e[0m net variant: %s\n' "$*"; }
 names() { sed -e 's/\r$//' -e 's/#.*//' "$@" 2>/dev/null | awk 'NF {print $1}'; }

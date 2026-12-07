@@ -1,3 +1,5 @@
+// 하는 일: 설치 프로그램 화면들이 같이 쓰는 색·크기 값 모음이에요.
+// 부르는 곳: 같은 폴더의 qml 파일들이 DelayStyle { id: ts }로 써요 (설치 프로그램이 떠 있는 동안).
 // Shared installer tokens (ui-spec §0.3 / §11). Loaded as a plain QML object by the branding files:
 //   DelayStyle { id: ts }
 // The installer accent is the system accent blue (#4D6BFE).

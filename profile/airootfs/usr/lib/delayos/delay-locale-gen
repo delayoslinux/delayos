@@ -1,4 +1,6 @@
 #!/bin/sh
+# 하는 일: en_US, ko_KR, 시스템 언어의 로캘이 locale.gen에 켜져 있는지 보고, 빠진 게 있을 때만 locale-gen을 돌려요.
+# 부르는 곳: pacman 훅 zz-delay-locale-gen.hook (glibc 설치·업데이트 뒤).
 # delay-locale-gen (root; pacman hook zz-delay-locale-gen.hook after glibc is installed or upgraded):
 # make sure en_US.UTF-8, ko_KR.UTF-8 and the LANG of /etc/locale.conf (any language) are enabled in
 # /etc/locale.gen, and run locale-gen only when one of them had to be enabled (glibc's own hook already

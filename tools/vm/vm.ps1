@@ -1,3 +1,5 @@
+# 하는 일: 테스트 VM에 HTTP 에이전트(agent.py)를 심고 명령 실행·파일 전송을 해요 (vm.ps1).
+# 부르는 곳: tools/vm/autotest.ps1, 개발자가 직접 (docs/en/developer-guide.md).
 # Helper for DelayOS test VMs (live session or installed system) on the VMware NAT network.
 # The live session has no password, so vmrun guest operations do not work there: a tiny HTTP agent
 # (agent.py, root, port 8000) is typed into a terminal through VNC once, then commands go over HTTP.

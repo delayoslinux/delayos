@@ -16,6 +16,9 @@
 # Environment: DELAYOS_REPO_URL (default: the Server line of packages/delayos-mirrorlist).
 set -euo pipefail
 export LC_ALL=C LANG=C
+# 하는 일: 이미 공개된 저장소에서 패키지를 내려받아요 (커널을 다시 빌드하지 않아도 되게).
+# 부르는 곳: build.sh (새 빌드 PC에서 커널과 delayos-sb-general을 가져올 때).
+# 참고: 이 머리말은 사용법으로 찍히는 줄 범위(sed -n 으로 $0 을 읽는 줄) 밖에 있어야 해서 여기에 있어요.
 
 die() { printf '\e[1;31m==> ERROR:\e[0m %s\n' "$*" >&2; exit 1; }
 msg() { printf '\e[1;36m==>\e[0m %s\n' "$*" >&2; }

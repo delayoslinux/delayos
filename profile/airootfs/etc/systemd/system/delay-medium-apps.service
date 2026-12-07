@@ -1,3 +1,5 @@
+# 하는 일: 설치 때 매체에서 못 깐 앱을 네트워크로 설치해요.
+# 부르는 곳: delay-medium install이 켜요 (부팅 때, 예약 파일이 있을 때만).
 [Unit]
 Description=DelayOS: install the apps that could not be installed from the install medium
 Documentation=file:///usr/lib/delayos/delay-medium

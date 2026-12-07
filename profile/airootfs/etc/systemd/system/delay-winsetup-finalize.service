@@ -1,3 +1,5 @@
+# 하는 일: 예전 설치가 만든 숨은 Windows 설정을 마무리하거나 결과를 알려요.
+# 부르는 곳: delay-winsetup이 켜요 (부팅 때 로그인 화면 전, winsetup.conf가 있을 때만).
 # Only for systems whose installer (before round 17) set up a hidden Windows: round 17 removed that option,
 # so new installations have no /etc/delayos/winsetup.conf and the condition skips this unit (no process).
 [Unit]

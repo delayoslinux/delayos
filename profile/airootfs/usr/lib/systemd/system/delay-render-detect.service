@@ -1,3 +1,5 @@
+# 하는 일: GPU를 쓸 수 있는지 판정하는 delay-render-detect를 돌려요.
+# 부르는 곳: sddm.service.d/20-delay-render.conf (부팅 때마다, 로그인 화면 전).
 # DelayOS: decide once per boot whether the desktop is drawn by a GPU or by the CPU (llvmpipe).
 # Pulled in by sddm.service.d/20-delay-render.conf; the result is /run/delay/render.
 [Unit]

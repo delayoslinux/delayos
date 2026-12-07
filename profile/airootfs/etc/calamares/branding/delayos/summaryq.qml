@@ -1,3 +1,5 @@
+// 하는 일: 설치 전에 고른 내용을 확인하는 페이지예요.
+// 부르는 곳: Calamares summaryq 모듈 (settings.conf의 show 단계, 설치 시작 직전).
 // 8. Ready to install (ui-spec §11.2): ~1 s "선택한 내용을 확인하는 중…" spinner, then a checklist.
 import io.calamares.core 1.0
 import io.calamares.ui 1.0

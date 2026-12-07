@@ -1,4 +1,6 @@
 #!/bin/bash
+# 하는 일: 비밀번호가 없는 계정은 암호 창 없이 자동 로그인되게 SDDM 설정을 써요. 비밀번호가 생기면 되돌려요.
+# 부르는 곳: sddm.service.d/delay-nopass.conf의 ExecStartPre (부팅 때 SDDM이 시작되기 직전).
 # DelayOS: an account without a password never sees a password box (round 16).
 # Runs as root right before SDDM starts (sddm.service.d/delay-nopass.conf):
 #   - an account whose password is empty (or set to "" in the installer) logs in on its own

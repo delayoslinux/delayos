@@ -1,3 +1,5 @@
+// 하는 일: 설치 완료 페이지("지금 다시 시작")예요.
+// 부르는 곳: Calamares finishedq 모듈 (settings.conf의 마지막 show 단계).
 // 10. Done (ui-spec §11.2): green 96 px circle with a white check, "DelayOS 준비 완료",
 // "⟳ 지금 다시 시작".
 import io.calamares.core 1.0

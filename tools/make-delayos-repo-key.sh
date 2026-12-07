@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# 하는 일: 패키지 저장소 서명 키를 한 번 만들어요.
+# 부르는 곳: 개발자가 한 번만 직접 실행해요.
 # Creates the DelayOS package repository signing key (run once, keep it forever).
 #
 #   tools/make-delayos-repo-key.sh [OUTDIR]

@@ -20,13 +20,18 @@
 #   - NVIDIA RTX 40/50 Smooth Motion (driver frame generation, more frames, a little more latency): smooth_motion=1
 # Per-game off switches: DELAY_MANGOHUD=0 DELAY_GAMESCOPE=0 DELAY_GAMEMODE=0 DELAY_PRESENT_MODE=fifo DELAY_PROTON_WAYLAND=0 DELAY_AMD_ANTI_LAG=0
 #   DELAY_UPSCALER_LATEST=0 (DELAY_DLSS_LATEST=0 for DLSS alone), DELAY_SMOOTH_MOTION=1 to switch it on
+# 하는 일: 게임을 감싸서 실행해요 (GameMode, MangoHud, gamescope, 지연을 줄이는 환경 변수).
+# 부르는 곳: 사용자가 Steam 시작 옵션에 "delay-game %command%"로 넣어요. delay-steam-launch가 자동으로 넣기도 해요.
+# 참고: 이 머리말은 사용법으로 찍히는 줄 범위(sed -n 으로 $0 을 읽는 줄) 밖에 있어야 해서 여기에 있어요.
 set -u
 [[ $# -gt 0 ]] || { sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 OPTS="${XDG_CONFIG_HOME:-$HOME/.config}/delayos/gaming.conf"
 # gaming.conf is read once, in the shell (was three "sed | tail" pipelines: six processes per launch);
 # the last line for a key wins, as before
+# 주의(성능): 이걸 바꾸면 느려져요 — sed·tail로 키마다 읽으면 게임을 켤 때마다 프로세스가 6개 더 떠요
 o_mangohud='' o_gamescope='' o_gamescope_args='' o_present='' o_pwayland='' o_fps='' o_antilag='' o_dlss='' o_up='' o_smooth=''
 if [[ -r $OPTS ]]; then
+  # 파일의 마지막 줄 끝에 줄바꿈이 없어도 그 줄을 읽으려고 `|| [[ -n $k ]]`를 붙였어요.
   while IFS='=' read -r k v || [[ -n $k ]]; do
     v=${v%$'\r'}     # a file saved with Windows line ends: "fifo\r" was not "fifo"
     case $k in
@@ -127,11 +132,13 @@ if [[ ${DELAY_PROTON_WAYLAND:-${o_pwayland:-1}} == 1 ]] && { [[ $in_gs == 0 ]] |
   export PROTON_ENABLE_WAYLAND=${PROTON_ENABLE_WAYLAND:-1}
 fi
 # SDL2 games: Wayland first, X11 when the game's SDL cannot (a bare "wayland" breaks some of them)
+# 셸에서 `A || B && C`는 왼쪽부터 묶여요: (gamescope 밖이거나 --expose-wayland일 때)만 export 해요.
 [[ $in_gs == 0 ]] || (( gs_wl )) && export SDL_VIDEODRIVER=${SDL_VIDEODRIVER:-wayland,x11}
 # Timer slack 1 ns instead of 50 us for the game and everything it starts (inherited over fork/exec):
 # frame limiters and sleeps wake when they asked to. 0 would mean "back to the default".
 echo 1 > "/proc/$BASHPID/timerslack_ns" 2>/dev/null
 
+# 순서가 중요해요: 게임 명령을 안쪽부터 gamemoderun → gamescope(또는 mangohud) → delay-game-power 순으로 감싸요.
 cmd=("$@")
 gamemode=0
 if [[ ${DELAY_GAMEMODE:-1} == 1 ]] && command -v gamemoderun >/dev/null; then
@@ -148,6 +155,7 @@ if [[ $gamescope == 1 && -z ${GAMESCOPE_WAYLAND_DISPLAY:-} ]]; then
   # output size = the native mode of the first connected display (gamescope defaults to 1280x720)
   if [[ " $gs_args " != *" -W "* ]]; then
     # read builtins (were cat, cat and head: three processes per connector before the game starts)
+    # 주의(성능): 이걸 바꾸면 느려져요 — cat·head로 읽으면 모니터 단자마다 프로세스가 3개씩 떠요 (read는 셸 내장)
     for c in /sys/class/drm/card*-*; do
       st='' en='' mode=''
       { read -r st < "$c/status"; read -r en < "$c/enabled"; } 2>/dev/null
@@ -171,6 +179,7 @@ fi
 # on. Both together cost two Python starts before the game (powerprofilesctl list, then launch, which
 # stays as the game's parent) and could leave the PC in "performance" after the game: the hook's
 # ActiveProfile write drops powerprofilesctl's hold and saves "performance" as the profile to restore.
+# 주의(성능): 이걸 바꾸면 느려져요 — GameMode가 있는데도 delay-game-power를 끼우면 게임 전에 Python이 두 번 떠요
 [[ $gamemode == 0 ]] && command -v delay-game-power >/dev/null && cmd=(delay-game-power "${cmd[@]}")
 
 # DELAY_GAME_DRYRUN=1 prints the final command instead of running it

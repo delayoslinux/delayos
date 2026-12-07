@@ -1,3 +1,5 @@
+// 하는 일: 자동 설치 진행 화면(전체 화면)과 계정 입력 칸을 그려요.
+// 부르는 곳: delay-autoinstall-ui가 불러와요 (라이브 세션 로그인 때, delay.autoinstall=1로 부팅한 경우만).
 // Progress screen of the unattended installation (delay-autoinstall-ui). DelayOS dark glass,
 // accent #4D6BFE (docs/ko/brand.md). The account form sits next to the progress so the user can fill
 // it in while the system is being copied.
@@ -11,6 +13,7 @@ Window {
     id: win
     visible: true
     visibility: Window.FullScreen
+    // 테두리 없이 항상 맨 위에 떠요. 설치하는 동안 다른 창이 이 화면을 가리지 않게 해요.
     flags: Qt.Window | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
     title: Tr.t("DelayOS 설치")
     color: "#0B1022"
@@ -99,6 +102,7 @@ Window {
                     visible: !installer.accountSent
                     Label { text: Tr.t("사용자 계정"); color: win.text1; font.pixelSize: 20; font.bold: true }
                     TextField { id: fullname; Layout.fillWidth: true; placeholderText: Tr.t("이름 (예: 홍길동)"); font.pixelSize: 15 }
+                    // 로그인 이름 규칙은 delay-autoinstall-ui, delay-autoinstall의 검사와 같아야 해요.
                     TextField { id: user; Layout.fillWidth: true; placeholderText: Tr.t("로그인 이름 (영문 소문자, 예: gildong)"); font.pixelSize: 15
                                 validator: RegularExpressionValidator { regularExpression: /[a-z_][a-z0-9_-]{0,30}/ } }
                     TextField { id: pw1; Layout.fillWidth: true; placeholderText: Tr.t("암호"); echoMode: TextInput.Password; font.pixelSize: 15 }

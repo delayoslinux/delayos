@@ -31,6 +31,9 @@
 # Environment: DELAYOS_REPO_STATE (default /var/lib/delayos-repo), DELAYOS_KEYS (Secure Boot keys for
 # delayos-sb-general, default /root/delayos-keys), DELAYOS_PKGVER (version of the content packages).
 set -euo pipefail
+# 하는 일: DelayOS pacman 저장소에 올릴 패키지를 빌드해 로컬 풀에 모아요 (서명과 업로드는 하지 않아요).
+# 부르는 곳: build.sh, tools/repo-update.sh, .github/workflows/packages.yml.
+# 참고: 이 머리말은 사용법으로 찍히는 줄 범위(sed -n 으로 $0 을 읽는 줄) 밖에 있어야 해서 여기에 있어요.
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 # shellcheck source=tools/repo-common.sh

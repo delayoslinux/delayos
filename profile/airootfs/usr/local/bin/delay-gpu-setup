@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# 하는 일: 이 PC의 GPU에 맞게 그래픽 드라이버를 맞춰요 (NVIDIA면 드라이버 설치, 아니면 NVIDIA 패키지 제거).
+# 부르는 곳: delay-postinstall (설치 때), delay-cpu-opt, 드라이버 앱 (delay-sys-helper gpu-setup).
 # DelayOS: make the installed graphics drivers match the GPUs in this PC (the way CachyOS's chwd does it).
 # The ISO carries Mesa for AMD and Intel. The NVIDIA driver is not on it (round 18): on a PC with an NVIDIA GPU
 # it is installed here from [delayos] while DelayOS installs: the open module built for each DelayOS kernel
@@ -63,6 +65,7 @@ case "$chassis" in 8|9|10|14|31|32) laptop=1 ;; esac
 
 # exact name only: pacman -Q also answers for a "provides" (nvidia-open-dkms provides nvidia-open)
 installed() { pacman -Qq "$1" 2>/dev/null | grep -qxF "$1"; }
+# 주의(성능): 이걸 바꾸면 느려져요 — 미러 확인(curl)은 한 번만 하고 답을 기억해요. 매번 물으면 오프라인에서 10초씩 기다려요.
 MIRROR=   # mirror check, asked once per run (was one curl, up to 10 s offline, for every want/can_install)
 can_install() { # sync databases present, package known, mirror reachable
   [[ -n $(ls -A /var/lib/pacman/sync 2>/dev/null) ]] || return 1
@@ -95,6 +98,7 @@ drop_nvidia() { # $1 = reason; $2 = "580" to remove the 580xx legacy driver too 
   if [[ ${2:-} == 580 ]]; then for p in "${NV_580_PKGS[@]}"; do installed "$p" && rm+=("$p"); done; fi
   (( ${#rm[@]} )) || return 0
   sk "$1: ${rm[*]} 제거" "$1: removing ${rm[*]}"
+  # -Rns 가 의존성 때문에 막히면, -Rdd 로 의존성 검사 없이 이 패키지들만 지워요.
   run "${PACMAN[@]}" -Rns "${rm[@]}" || run "${PACMAN[@]}" -Rdd "${rm[@]}"
 }
 
@@ -137,6 +141,7 @@ if (( nv_open )); then
   # nvidia-utils/<kernel>-nvidia-open, and pacman --noconfirm answers its "remove the conflicting package?" question
   # with the default "N", so the install below failed and the new card stayed on nouveau. Taken out first, but only
   # when the new driver can be installed right now (offline, the old driver is still better than none).
+  # 순서 중요: 서로 충돌하는 옛 드라이버를 먼저 지워야 새 드라이버가 깔려요. 새 드라이버를 지금 받을 수 있을 때만 지워요.
   old580=(); for p in "${NV_580_PKGS[@]}"; do installed "$p" && old580+=("$p"); done
   if (( ${#old580[@]} )) && ! installed nvidia-utils && can_install nvidia-utils; then
     sk "이전 GPU의 580xx 레거시 드라이버 제거: ${old580[*]}" "Removing the 580xx legacy driver of the previous GPU: ${old580[*]}"
@@ -230,6 +235,7 @@ if installed switcheroo-control || (( n_gpu >= 2 )); then
       sk "GPU ${n_gpu}개: 외장 GPU 선택 서비스(switcheroo-control) 켬" "${n_gpu} GPUs: turned on the GPU selection service (switcheroo-control)"
       if (( ! DRY )); then
         systemctl enable switcheroo-control.service >/dev/null 2>&1
+        # 설치 중(chroot)이거나 systemd 가 돌고 있지 않으면, 지금 시작하지는 않고 켜 두기만 해요.
         (( INSTALL )) || [[ ! -d /run/systemd/system ]] || systemctl start switcheroo-control.service >/dev/null 2>&1
       fi
     fi

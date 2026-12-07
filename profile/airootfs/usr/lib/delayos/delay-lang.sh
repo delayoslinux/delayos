@@ -1,3 +1,5 @@
+# 하는 일: 셸 스크립트가 보여 줄 글의 언어를 정해요. lt 에 한국어 문장과 영어 문장을 주면 맞는 쪽이 $LT에 들어가요.
+# 부르는 곳: 실행하지 않고 source(.)로 불러 써요 (delay-edition, delay-medium, delay-update-notify, delay-cpu-opt 등 여러 스크립트).
 # DelayOS: language of the texts that shell scripts show (notifications, dialogs, terminal output).
 # Sourced, not run (POSIX sh and bash). docs/en/i18n.md
 #

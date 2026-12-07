@@ -1,3 +1,5 @@
+# 하는 일: 메모리·CPU 정보를 /run/delay/dmi.json에 써요. 하드웨어가 그대로면 캐시를 bash로만 복사해요.
+# 부르는 곳: sddm.service.d/23-delay-dmiinfo.conf (부팅 때 로그인 화면과 나란히).
 # Memory slots / speed / form factor and CPU base speed from SMBIOS for 작업 관리자 › 성능
 # (/run/delay/dmi.json). The tables are root-only; this copies a few fields, no serial numbers.
 # Pulled in by the display manager without ordering: it runs next to the login, never in front of it.

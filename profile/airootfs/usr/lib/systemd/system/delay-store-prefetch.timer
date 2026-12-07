@@ -1,3 +1,5 @@
+# 하는 일: 부팅 약 90초 뒤 delay-store-prefetch.service를 시작해요.
+# 부르는 곳: timers.target.d/10-delay-store-prefetch.conf (부팅 때 자동으로 걸려요).
 [Unit]
 Description=DelayOS: fetch the Flathub app catalog for the Store after boot
 

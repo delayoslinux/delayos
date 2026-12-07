@@ -1,3 +1,5 @@
+# 하는 일: Windows가 있는 PC의 하드웨어 시계를 현지 시각으로 한 번 바꿔요 (delay-rtc-windows).
+# 부르는 곳: delay-rtc-windows.path (시계가 맞춰진 순간, 부팅당 한 번).
 # DelayOS: started by delay-rtc-windows.path once the clock is synchronised. RemainAfterExit: the path
 # unit looks at its path again whenever this service becomes inactive, and the file stays for the whole
 # boot, so without it a PC without Windows (no marker is written there) would start the script in a loop.

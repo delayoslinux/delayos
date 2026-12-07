@@ -17,6 +17,9 @@ set -u
 export LC_ALL=C
 DEV=/etc/pacman.d/delayos-noextract-dev.conf
 DONE=/var/lib/delay/devfiles.done
+# 하는 일: 이미지에서 뺀 개발 파일(헤더, 정적 라이브러리 등 약 420MB)을 필요할 때 다시 받아요 (on/off/status).
+# 부르는 곳: /usr/local/bin/makepkg 래퍼와 delay-aur (첫 빌드 전), pacman 훅 80-delay-devfiles.hook (gcc·clang 설치 때), delayos-settings-base.install.
+# 참고: 이 머리말은 사용법으로 찍히는 줄 범위(sed -n 으로 $0 을 읽는 줄) 밖에 있어야 해서 여기에 있어요.
 # what delayos-noextract.conf leaves out (its "development files" block), as an ERE on package paths
 RE='^/usr/(include/|share/gir-1[.]0/|lib(32)?/cmake/|lib/qt6/metatypes/|lib(32)?/lib[^/]*[.]a$|lib/python3[^/]*/config-[^/]*/[^/]*[.]a$)'
 KEEP='^/usr/include/(linux|asm|asm-generic)/'
@@ -27,6 +30,7 @@ is_on() { grep -qs '^NoExtract' "$DEV"; }
 
 # packages that own a development file that is not on disk
 missing_pkgs() {
+  # pacman -Ql 한 번으로 모든 패키지의 파일 목록을 받아서 걸러요 (패키지마다 따로 부르지 않아요).
   pacman -Ql 2>/dev/null | awk -v re="$RE" -v keep="$KEEP" '$2 ~ re && $2 !~ keep && $2 !~ /\/$/' |
     while read -r p f; do [[ -e $f || -L $f ]] || printf '%s\n' "$p"; done | sort -u
 }
@@ -41,6 +45,7 @@ EOF
   # the Include line (delay-postinstall / delayos-settings-base write it; older pacman.conf files get it here)
   if ! grep -q "^Include *= *$DEV" /etc/pacman.conf; then
     if grep -q '^Include *= */etc/pacman.d/delayos-noextract-lang.conf' /etc/pacman.conf; then
+      # sed의 "0,패턴" 범위는 처음 맞는 한 줄만 바꾸라는 뜻이에요 (GNU sed 요령). 그 줄 바로 아래에 Include를 넣어요.
       sed -i "0,\|^Include *= */etc/pacman.d/delayos-noextract-lang.conf|s||&\nInclude = $DEV|" /etc/pacman.conf
     else
       sed -i "0,/^\[options\]/s||[options]\nInclude = $DEV|" /etc/pacman.conf
@@ -63,11 +68,13 @@ case "$cmd" in
     mapfile -t pk < <(missing_pkgs)
     # only what a repository still has (a package built here, e.g. from the AUR, cannot be downloaded again)
     if (( ${#pk[@]} )); then
+      # comm은 양쪽 목록이 정렬되어 있어야 해요 (missing_pkgs는 sort -u로 끝나고, 맨 위의 LC_ALL=C로 정렬 기준이 같아요).
       mapfile -t pk < <(comm -12 <(printf '%s\n' "${pk[@]}") <(pacman -Slq 2>/dev/null | sort -u))
     fi
     if (( ${#pk[@]} )); then
       t "개발 파일(헤더 등)을 받는 중: 패키지 ${#pk[@]}개, 한 번만 합니다…" \
         "Getting the development files (headers ...): ${#pk[@]} packages, only this once…"
+      # 다른 pacman이 돌고 있으면 끝날 때까지 최대 3분(2초씩 90번) 기다려요.
       for i in $(seq 90); do [[ -e /var/lib/pacman/db.lck ]] || break; sleep 2; done
       pacman -Syu --noconfirm "${pk[@]}" || { t "pacman이 실패했습니다. 인터넷 연결을 확인하고 다시 실행하세요: sudo delay-devfiles on" \
                                              "pacman failed. Check the network and run again: sudo delay-devfiles on" >&2; exit 1; }

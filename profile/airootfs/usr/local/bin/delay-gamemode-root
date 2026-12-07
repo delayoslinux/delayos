@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# 하는 일: 게임 모드 중 root 권한이 필요한 부분(CPU, 디스크, 네트워크 설정)을 바꾸고, 끝나면 저장해 둔 값으로 돌려요.
+# 부르는 곳: delay-gamemode가 sudo로 불러요 (/etc/sudoers.d/20-delay-gamemode. 게임 모드를 켜고 끌 때, 게임 시작·끝).
 # Privileged half of Gaming mode (allowed via /etc/sudoers.d/20-delay-gamemode).
 #   on | off              the Gaming toggle in the top bar (delay-gamemode on/off)
 #   game-start | game-end gamemoded's hooks: a game started / the last game ended
@@ -34,6 +36,7 @@ SERVICES=(packagekit.service fwupd.service snapper-timeline.timer snapper-cleanu
 [[ ${1:-} == status ]] || { exec 9>"$RUN/lock"; flock 9; }
 trap '' HUP     # the unit jobs (svc_pause, svc_resume) may outlive the command that sudo waits for
 
+# 주의(성능): 이걸 바꾸면 느려져요 — 게임을 켤 때 CPU 코어마다 여러 번 부르는 함수라 cat·sed 대신 read 내장 명령을 써요.
 cur() { # current value of a sysfs file; selector files print "a [b] c"
   # read builtin, no cat/sed: boost_on reads two files per CPU policy (64 on a 32-thread CPU)
   local v; { read -r v < "$1"; } 2>/dev/null || [[ -n ${v:-} ]] || return 1
@@ -54,6 +57,7 @@ remember() { # $1 = path, $2 = value the boost sets: keep the value from before 
 put() { echo "$2" > "$1" 2>/dev/null; }
 # A virtual machine: the CPU flags say "hypervisor". Read up to the first flags line only (was a grep over all of
 # /proc/cpuinfo, 50 kB on a 32-thread CPU, at every game start).
+# 주의(성능): 이걸 바꾸면 느려져요 — 첫 flags 줄까지만 읽어요. grep 으로 /proc/cpuinfo 전체(50 kB)를 훑으면 게임 시작이 늦어져요.
 in_vm() {
   local l
   while IFS= read -r l; do [[ $l == flags* ]] && { [[ "$l " == *" hypervisor "* ]]; return; }; done < /proc/cpuinfo
@@ -220,6 +224,7 @@ boost_on() {
   # ---- CPU: performance governor + EPP "performance" (amd-pstate-epp / intel_pstate) ----
   # EPP has to be read before the governor changes: with the performance governor the kernel
   # reports (and forces) EPP=performance.
+  # 순서 중요: EPP 값을 먼저 저장하고 나서 governor 를 바꿔야 해요. 바꾼 뒤에는 원래 값을 읽을 수 없어요.
   for f in /sys/devices/system/cpu/cpufreq/policy*/energy_performance_preference; do remember "$f" performance; done
   for f in /sys/devices/system/cpu/cpufreq/policy*/scaling_governor; do remember "$f" performance; done
   # power-profiles-daemon owns governor and EPP on most machines: let it switch first. Already
@@ -385,6 +390,7 @@ boost_off() {
   # governors first: EPP cannot be changed while the governor is "performance" (EBUSY). That holds
   # for power-profiles-daemon too: its intel_pstate driver only writes EPP, so switching it back
   # while the governor was still "performance" failed and left the profile at "performance".
+  # 순서 중요: governor 를 먼저 되돌려야 그다음에 EPP 와 전원 프로필을 되돌릴 수 있어요.
   while IFS=$'\t' read -r f v; do [[ $f == */scaling_governor ]] && put "$f" "$v"; done < "$SAVE"
   if [[ -s $RUN/profile ]]; then
     prof=$(<"$RUN/profile"); ppd_set "$prof"
@@ -514,6 +520,7 @@ ccd_on() {
       # any name, and this runs as root. Only the characters of a unit name, and never a leading "-": a tab
       # or line break would write lines of its own into $RUN/ccd (read back by ccd_off), a "-" an option
       # for root's systemctl.
+      # 꼭 있어야 해요: 사용자가 만든 폴더 이름이 root 로 도는 명령과 기록 파일에 그대로 들어가지 않게 막는 검사예요.
       [[ $unit =~ ^[A-Za-z0-9:_.@\\][A-Za-z0-9:_.@\\-]*$ ]] || continue
       if ccd_game_unit "$d/app.slice/$unit" "$pid"; then ccd_set "$u" "$unit" "$CCD_VC" &
       else ccd_set "$u" "$unit" "$CCD_OTHER" & fi
@@ -581,6 +588,7 @@ svc_pause() { # stop the background units that are running; once, for the toggle
   # The states of all units in one D-Bus call (busctl: 3 ms; "systemctl is-active" was 9 ms of the 30 ms a
   # game start spent here), one systemctl for the stops. The answer is a(ssssssouso): name, description, load
   # state, active state, ... per unit; a unit's name is followed two strings later by its active state.
+  # 주의(성능): 이걸 바꾸면 느려져요 — 모든 유닛 상태를 busctl 한 번(3 ms)으로 물어요. systemctl is-active 는 9 ms 걸렸어요.
   if r=$(busctl call org.freedesktop.systemd1 /org/freedesktop/systemd1 org.freedesktop.systemd1.Manager \
            ListUnitsByNames as "${#SERVICES[@]}" "${SERVICES[@]}" 2>/dev/null) && [[ $r == 'a(ssssssouso) '* ]]; then
     for i in "${SERVICES[@]}"; do

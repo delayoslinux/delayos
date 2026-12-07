@@ -1,3 +1,5 @@
+# 하는 일: 스토어가 처음 열릴 때 기다리지 않게 Flathub 앱 목록을 미리 받아요 (3일보다 오래됐을 때만).
+# 부르는 곳: delay-store-prefetch.timer (부팅 약 90초 뒤).
 # DelayOS: fetch the Flathub catalog (AppStream) in the background after boot, so the first start of the
 # Delay Store does not wait for it. Without it the Store downloaded the catalog when it was opened first
 # (up to 25 s of a spinner on a fresh install). Same rule as the Store's own refresh: only when the

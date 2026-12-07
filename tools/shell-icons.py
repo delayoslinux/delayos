@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# 하는 일: tools/shell-icons/*.svg를 셸 아이콘 표 DelayShell/icons.js로 바꿔요.
+# 부르는 곳: 부르는 곳을 찾지 못함 (아이콘을 고친 뒤 손으로 실행하는 도구).
 """tools/shell-icons/*.svg -> profile/airootfs/usr/lib/qt6/qml/DelayShell/icons.js (the table DelayShell/Glyph.qml draws).
 
 The shell glyphs are drawn as vector paths (QtQuick.Shapes), not loaded as SVG images and tinted: Kirigami.Icon's mask

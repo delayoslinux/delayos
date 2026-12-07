@@ -1,4 +1,6 @@
 #!/bin/bash
+# 하는 일: zram 스왑 유닛에서 "Before=swap.target" 줄만 빼고 다시 써요. 부팅이 스왑 준비를 기다리지 않게 돼요.
+# 부르는 곳: systemd가 부팅 때(daemon-reload 때도) system-generators 폴더의 파일을 자동으로 실행해요.
 # DelayOS (docs/system-optimization.md, chapter 14): the zram swap units exactly as zram-generator writes
 # them from zram-generator.conf(.d), minus their "Before=swap.target".
 #
@@ -18,11 +20,13 @@ gen=/usr/lib/systemd/system-generators/zram-generator
 [[ -n $early && -d $early && -x $gen ]] || exit 0
 t=/run/delay-zram-swap-gen.$$
 mkdir -m 700 "$t" 2>/dev/null || exit 0
+# 순서 중요: zram-generator를 임시 폴더에 한 번 더 돌린 뒤, 그 결과에서 한 줄만 빼고 복사해요.
 "$gen" "$t" "$t" "$t" >/dev/null 2>&1
 for f in "$t"/dev-zram*.swap; do
   [[ -f $f && ! -L $f ]] || continue
   out=() cut=0
   while IFS= read -r l || [[ -n $l ]]; do
+    # 주의(성능): 이걸 바꾸면 느려져요 — 이 줄이 남으면 부팅 전체가 스왑 준비를 기다려요 (0.1초 이상).
     if [[ $l == Before=swap.target ]]; then cut=1; continue; fi
     out+=("$l")
   done < "$f"

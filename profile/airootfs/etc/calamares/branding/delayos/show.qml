@@ -1,3 +1,5 @@
+// 하는 일: 설치 중 진행 화면(고리 모양 진행 표시와 도움말)이에요.
+// 부르는 곳: branding.desc의 slideshow: "show.qml" (설치가 진행되는 동안).
 // 9. Progress (ui-spec §11.2): 104 px ring (6 px accent arc on #3A3A3F), title + detail,
 // time estimate ("about 10-20 minutes"), rotating tip box (560×44, every ~6 s).
 // Calamares does not hand the job progress to the slideshow, so the ring shows a moving

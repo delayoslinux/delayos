@@ -1,4 +1,6 @@
 #!/bin/bash
+# 하는 일: 부팅 때마다 라이브 사용자와 저메모리 점검을 하고, 설치 후 첫 부팅에는 초기 설정을 한 번 해요.
+# 부르는 곳: delay-firstboot.service (부팅 때마다, 로그인 화면 전).
 # Runs as root on every boot (delay-firstboot.service, before the login screen): the live session's
 # user on the ISO, the low-memory checks below, and once the first-boot setup at the end. Idempotent.
 # The part that runs at every boot starts no process (bash builtins only, /bin/bash directly rather
@@ -7,6 +9,7 @@
 set -u
 STAMP=/var/lib/delay/firstboot.done
 [[ -d /var/lib/delay ]] || mkdir -p /var/lib/delay
+# 주의(성능): 이걸 바꾸면 느려져요 — 로그인 화면 앞에서 도는 부분이라 cat/grep/awk 대신 bash 내장 명령(read)만 써요.
 read -r CMDLINE < /proc/cmdline
 LIVE=0; [[ " $CMDLINE " == *" archisobasedir="* ]] && LIVE=1
 
@@ -58,6 +61,7 @@ fi
 # nothing of this reaches an installed system.
 if (( LIVE && mem_kb < 2200000 )) \
    && [[ -f /usr/lib/delayos/unsquashfs-lowmem && ! -e /usr/bin/unsquashfs.delay-real ]]; then
+  # 순서 중요: 진짜 unsquashfs를 먼저 옆으로 옮겨 두고, 그 자리에 메모리를 덜 쓰는 래퍼를 놓아요.
   mv /usr/bin/unsquashfs /usr/bin/unsquashfs.delay-real \
     && install -m755 /usr/lib/delayos/unsquashfs-lowmem /usr/bin/unsquashfs
 fi
@@ -117,6 +121,7 @@ if [[ -f /usr/lib/systemd/zram-generator.conf && -f /etc/systemd/zram-generator.
   rm -f /etc/systemd/zram-generator.conf
 fi
 
+# 순서 중요: 이 줄 아래는 첫 부팅에만 해요. 위쪽은 부팅 때마다 도니까 무거운 일을 이 줄 위로 올리지 마세요.
 [[ -e $STAMP ]] && exit 0
 
 # ---- Hardware-specific tuning ----
@@ -148,6 +153,7 @@ flatpak_setup() {
   touch "$STAMP"
 }
 if command -v flatpak >/dev/null; then
+  # 주의(성능): 이걸 바꾸면 느려져요 — 끝의 & 를 빼면 flatpak 설정(약 0.3초)이 끝날 때까지 로그인 화면이 기다려요.
   flatpak_setup </dev/null >/dev/null 2>&1 &
 else
   touch "$STAMP"

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# 하는 일: 중간에 끊긴 이전 설치가 남긴 마운트·스왑·암호화 볼륨을 정리하고, 설치 기록 버튼 글자를 바꿔요.
+# 부르는 곳: delay-install-start (라이브에서 "DelayOS 설치"를 누를 때, Calamares가 뜨기 직전).
 # delay-calamares-clean: run (as root) by the "DelayOS 설치" launcher just before Calamares starts.
 # An installation that ended without Calamares' own umount step (the installer was killed, crashed or
 # the session was logged out) left the new system mounted under /tmp/calamares-root-*, its swap file
@@ -6,6 +8,7 @@
 # "수동 파티션 작업": no "디스크 지우기", "파티션 바꾸기" or "함께 설치" until the PC was restarted.
 # Live medium only (packages/delayos-live-only.list). Does nothing while a Calamares is running.
 set -u
+# 안전장치: 설치 프로그램이 돌고 있으면 아무것도 건드리지 않아요 (진행 중인 설치를 망가뜨리지 않게).
 pgrep -x calamares >/dev/null 2>&1 && exit 0
 # $1: the text of the log button in the session language (delay-install-start)
 qss=/etc/calamares/branding/delayos/stylesheet.qss
@@ -22,6 +25,7 @@ for r in "${roots[@]}"; do
   for p in /proc/[0-9]*; do
     [[ $(readlink "$p/root" 2>/dev/null) == "$r" ]] && kill "${p#/proc/}" 2>/dev/null
   done
+  # 순서 중요: 위에서 스왑을 끄고 프로세스를 끝낸 다음이어야 마운트가 풀려요.
   umount -R "$r" 2>/dev/null || umount -R -l "$r" 2>/dev/null
   rmdir "$r" 2>/dev/null
   echo "delay-calamares-clean: unmounted $r"
@@ -29,6 +33,7 @@ done
 # encrypted volumes Calamares opened (luks-<UUID>) that nothing uses any more
 for m in /dev/mapper/luks-*; do
   [[ -b $m ]] || continue
+  # 안전장치: 아직 마운트되어 쓰이고 있는 암호화 볼륨은 닫지 않아요.
   findmnt -rno TARGET -S "$m" >/dev/null 2>&1 && continue
   cryptsetup close "${m##*/}" 2>/dev/null && echo "delay-calamares-clean: closed ${m##*/}"
 done

@@ -25,6 +25,9 @@
 # Limits of GitHub Releases: 2 GiB per asset (checked before anything is uploaded) and 1000 assets
 # per release, i.e. about 490 packages per repository.
 set -euo pipefail
+# 하는 일: 로컬 풀을 서명해서 GitHub Releases의 pacman 저장소로 올려요.
+# 부르는 곳: tools/repo-update.sh, .github/workflows/packages.yml, 개발자가 직접.
+# 참고: 이 머리말은 사용법으로 찍히는 줄 범위(sed -n 으로 $0 을 읽는 줄) 밖에 있어야 해서 여기에 있어요.
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 # shellcheck source=tools/repo-common.sh

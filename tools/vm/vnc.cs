@@ -1,3 +1,5 @@
+// 하는 일: 창 없이 VM 화면을 찍고 키·마우스를 보내는 작은 VNC 클라이언트예요 (vnc.cs).
+// 부르는 곳: tools/vm/testvm.ps1, tools/vm/vm.ps1 (빌드된 tools\vnc.exe를 실행).
 // Minimal headless VNC (RFB 3.8) client for testing VMs without any window.
 //   vnc shot  <port> <out.png> [password]
 //   vnc type  <port> <text> [password]          ("{enter}" "{tab}" "{esc}" "{super}" "{f2}" "{down}" "{up}" "{bs}" "{ctrl+alt+t}" "{wait500}")

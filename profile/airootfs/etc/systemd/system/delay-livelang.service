@@ -1,3 +1,5 @@
+# 하는 일: 라이브 세션 언어를 부팅 메뉴에서 고른 값으로 바꿔요 (delay-livelang).
+# 부르는 곳: multi-user.target (build.sh가 라이브 이미지에 켜 둬요. 커널 명령줄에 delay.lang이 있을 때만 실행).
 [Unit]
 Description=DelayOS live session language from the boot menu (delay.lang=ko, or a locale such as delay.lang=pt_BR)
 ConditionKernelCommandLine=delay.lang

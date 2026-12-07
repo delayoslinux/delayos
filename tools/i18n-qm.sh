@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# 하는 일: 앱들의 Qt 번역 파일(.qm)을 i18n/*.json에서 컴파일해요.
+# 부르는 곳: tools/content-generate.sh (빌드 때).
 # Compiles the Qt tables of the DelayOS apps from usr/share/delayos/i18n/<lang>.json (docs/en/i18n.md):
 #   i18n/<lang>/common.qm   every qsTr("...") text of every app (apps/*/qml, apps/syskit/qml/DelaySys, .js) that
 #                           <lang>.json has: apps/common/i18n.py installs common.qm of the whole chain

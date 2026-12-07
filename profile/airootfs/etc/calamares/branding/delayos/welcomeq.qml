@@ -1,3 +1,5 @@
+// 하는 일: 설치 프로그램 첫 페이지(환영)예요.
+// 부르는 곳: Calamares welcomeq 모듈 (settings.conf의 show 첫 단계).
 // 1. Welcome (ui-spec §11.2): logo 84 px, title, body, time estimate, centred "→ DelayOS 설치" (147×46).
 // Next page: Region (settings.conf, the order of Windows Setup).
 import io.calamares.core 1.0

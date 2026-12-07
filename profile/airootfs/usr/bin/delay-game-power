@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# 하는 일: 게임이 도는 동안 "성능" 전원 프로필을 잡아 두고 화면이 꺼지지 않게 해요.
+# 부르는 곳: delay-game (GameMode를 쓰지 않을 때).
 # delay-game-power COMMAND [ARG...]
 # Runs a game with the "performance" power profile held for as long as it runs, and keeps the screen
 # and the PC awake meanwhile. delay-game uses it when GameMode is off (with GameMode, its hooks do
@@ -8,6 +10,7 @@
 (( $# )) || { echo "usage: ${0##*/} COMMAND [ARG...]" >&2; exit 2; }
 
 # asked over D-Bus with busctl (a few ms); powerprofilesctl is a Python start (about 60 ms)
+# 주의(성능): 이걸 바꾸면 느려져요 — powerprofilesctl로 물으면 Python이 떠서 약 60 ms가 걸려요 (busctl은 몇 ms)
 profiles=$(busctl get-property net.hadess.PowerProfiles /net/hadess/PowerProfiles \
            net.hadess.PowerProfiles Profiles 2>/dev/null) || exec "$@"
 [[ $profiles == *'"performance"'* ]] && command -v powerprofilesctl >/dev/null || exec "$@"

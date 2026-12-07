@@ -1,3 +1,5 @@
+# 하는 일: 들어오는 연결을 막는 방화벽 규칙(/usr/lib/delayos/firewall.nft)을 커널에 올려요.
+# 부르는 곳: NetworkManager.service.d/20-delay-firewall.conf (부팅 때, 네트워크가 올라오기 전).
 [Unit]
 Description=DelayOS firewall (inbound: this PC's home network and game ports only)
 Documentation=file:///usr/lib/delayos/firewall.nft

@@ -1,3 +1,5 @@
+# 하는 일: 테스트 VM이 curl로 올리는 파일을 받는 작은 수신기예요 (recv.ps1).
+# 부르는 곳: 부르는 곳을 찾지 못함 (개발자가 직접 실행하는 도구, run by hand).
 # Tiny upload receiver for test VMs on the VMware NAT network.
 #   In the VM:  curl -T file http://<host address on the NAT network>:8765/name
 # -Listen: the host's address on the VMware NAT network (ipconfig, adapter VMnet8).

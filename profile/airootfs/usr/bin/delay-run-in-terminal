@@ -1,4 +1,6 @@
 #!/bin/bash
+# 하는 일: 명령을 터미널 창에서 실행하고, 끝난 뒤에도 창을 열어 둬요.
+# 부르는 곳: 명령 표시줄 (CommandBar.qml에서 ">명령"을 입력할 때).
 # Run a shell command in a terminal window and keep it open afterwards
 # (Command bar ">cmd", docs/ui-spec.md §5).  Usage: delay-run-in-terminal "<command line>"
 cmd="$*"

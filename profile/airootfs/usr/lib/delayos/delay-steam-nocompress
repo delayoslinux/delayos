@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# 하는 일: btrfs 위의 Steam 라이브러리(steamapps)에 "압축 안 함" 속성을 걸어요 (게임을 불러올 때 CPU를 아껴요).
+# 부르는 곳: delay-steam-nocompress.service (사용자 유닛: 라이브러리 목록이 바뀔 때), delay-steam-compat (로그인 때 한 번).
 # DelayOS: no btrfs compression for game data in Steam libraries (docs/ko/system-optimization.md, "저장 장치").
 # DelayOS mounts btrfs with compress=zstd:1. Game files are mostly compressed by the game itself already
 # (btrfs then stores them as they are after a test), but everything that does compress is decompressed again on

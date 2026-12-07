@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# 하는 일: Windows의 "DelayOS 설치 도우미"가 준비한 무인 설치를 실행해요 (run: 설치, finalize: 설치 뒤 정리).
+# 부르는 곳: delay-autoinstall.service (라이브 부팅, delay.autoinstall=1일 때), delay-autoinstall-finalize.service (설치 후 첫 부팅).
 """delay-autoinstall: the unattended installation that "DelayOS 설치 도우미" (Windows, windows-setup/)
 prepares. docs/ko/windows-setup.md
 
@@ -311,6 +313,7 @@ class Run:
             raise Refuse(T("자동 설치 모드로 시작하지 않았습니다 (delay.autoinstall=1 없음).", "Not started in automatic installation mode (no delay.autoinstall=1)."))
         if not os.path.isdir("/sys/firmware/efi"):
             raise Refuse(T("UEFI로 시작하지 않았습니다.", "Not started with UEFI."))
+        # 부팅 직후라 설치 매체가 아직 안 붙었을 수 있어요. 1초씩, 최대 2분 기다려요.
         for _ in range(120):
             if os.path.ismount(BOOTMNT):
                 break
@@ -347,6 +350,7 @@ class Run:
             # partition stayed between C: and DELAYSETUP, where Windows could not take it back.
             if self.drop_leftover(table, p):
                 table = table_of(self.disk)
+        # 안전 확인: 디스크가 설치 계획과 정확히 맞을 때만 진행해요. 이 검사는 절대 빼면 안 돼요.
         start, end, ss = choose_region(table, self.staging, p)
         self.table, self.region, self.ss = table, (start, end), ss
         log("DelayOS 영역: %s 섹터 %d..%d (%.1f GB)" % (self.disk, start, end, (end - start) * ss / GIB))
@@ -406,6 +410,7 @@ class Run:
     def add_part(self, start, size, ptype, name):
         disk = self.disk
         bak = "%s/ptable-%s.bak" % (STATE, os.path.basename(disk))
+        # 순서 중요: 파티션 표를 바꾸기 전에 원래 표를 먼저 백업해 둬요.
         if not os.path.exists(bak):
             with open(bak, "w") as f:
                 f.write(sh(["sfdisk", "-d", disk], quiet=True))
@@ -454,6 +459,7 @@ class Run:
         start, end = self.region
         ss = self.ss
         status(state="running", percent=3, step=T("DelayOS 파티션을 만드는 중", "Creating the DelayOS partition"), detail="")
+        # 순서 중요: 디스크를 바꾸기 전에 "시작함" 표시를 먼저 남겨요. 전원이 끊기면 다음 시작 때 이걸 보고 정리해요.
         if not DRY:
             mark_started(True)
         if not self.esp_dev:
@@ -813,6 +819,7 @@ def cmd_set_account():
         return 2
     os.makedirs(STATE, exist_ok=True)
     tmp = ACCOUNT + ".tmp"
+    # 안전 확인: 암호 해시가 든 파일이라 처음부터 root만 읽을 수 있게(0600) 만들어요.
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         json.dump({"user": user, "fullname": str(data.get("fullname", ""))[:60], "hash": h}, f, ensure_ascii=False)
@@ -904,6 +911,7 @@ def cmd_finalize():
     if not ours:
         return done("설치 파일 파티션에 설치 계획 파일이 없어 그대로 둡니다")
     sn = partn_of(staging)
+    # 순서 중요: 파티션 표를 백업하고 → DELAYSETUP을 지우고 → DelayOS 파티션을 늘리고 → 파일 시스템을 늘려요.
     with open("/var/log/delay-autoinstall-ptable.bak", "w") as f:
         f.write(sh(["sfdisk", "-d", disk], quiet=True))
     sh(["sfdisk", "-q", "--no-reread", "--no-tell-kernel", "--force", "--delete", disk, str(sn)])

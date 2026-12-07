@@ -1,4 +1,6 @@
 #!/bin/bash
+# 하는 일: 쓸 수 있는 GPU가 있는지 보고 /run/delay/render에 hardware 또는 software를 써요. software면 화면이 가벼운 모양으로 바뀌어요.
+# 부르는 곳: delay-render-detect.service (부팅 때마다, 로그인 화면 전), delay-render-verify.service (--verify, 로그인 화면과 나란히).
 # DelayOS render profile: is there a GPU that Mesa can use, or is everything drawn by the CPU
 # (llvmpipe / softpipe: VMs without 3D, old or unsupported cards, a broken driver, nomodeset)?
 #
@@ -23,6 +25,7 @@
 # Override: MODE=software|hardware in /etc/delay/render.conf, or delay.render=software|hardware on the
 # kernel command line. "delay-render-detect --print" only prints the decision (always asks Mesa).
 set -u
+# 주의(성능): 이걸 바꾸면 느려져요 — 로그인 화면 앞에서 도니까 외부 명령 대신 bash 내장을 불러와요.
 # bash's loadable builtins (package bash) instead of a process each: this runs in front of the login
 # screen, where the first readlink alone took 0.2 s on a cold disk cache. Without them the external
 # commands are used as before.
@@ -152,6 +155,7 @@ detect() {
       sleep 0.02
     done
     fp=$(fingerprint)
+    # 주의(성능): 이걸 바꾸면 느려져요 — 저장해 둔 답을 쓰면 Mesa에 묻는 0.3~1.6초를 건너뛰어요.
     if (( use_cache )) && [[ -r $CACHE ]]; then
       r=$(< "$CACHE")
       cached=${r%%$'\n'*}

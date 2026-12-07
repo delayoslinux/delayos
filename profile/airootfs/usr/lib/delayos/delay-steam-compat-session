@@ -1,4 +1,6 @@
 #!/bin/bash
+# 하는 일: 로그인 때 Steam 기본 Proton 설정을 다시 볼 필요가 있는지 파일 검사만으로 판단하고, 필요할 때만 delay-steam-compat(Python)을 실행해요.
+# 부르는 곳: delay-session-start (로그인할 때마다).
 # DelayOS login hook of the Steam defaults (org.delayos.Session.desktop): runs /usr/bin/delay-steam-compat
 # (Python, 15 ms) only when its result can have changed since the last time it finished. Shell tests only:
 #   - no Proton folder and no first Steam start to prepare (language): nothing to do;
@@ -19,6 +21,7 @@ seed=0
 (( tools || seed )) || exit 0
 st=${XDG_CACHE_HOME:-$HOME/.cache}/delayos/steam-compat.stamp
 key="$LC_ALL|$LC_MESSAGES|$LANG|$tools$seed"
+# 주의(성능): 이걸 바꾸면 느려져요 — 도장 파일이 최신이면 여기서 끝나서 Python을 아예 안 켜요.
 if [[ -e $st ]] && read -r old < "$st" && [[ $old == "$key" ]] \
    && [[ ! /var/lib/pacman/local -nt $st && ! /usr/share/steam/compatibilitytools.d -nt $st \
       && ! $steam/compatibilitytools.d -nt $st && ! $steam/config/config.vdf -nt $st ]]; then

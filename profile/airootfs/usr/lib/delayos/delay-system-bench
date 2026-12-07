@@ -1,4 +1,6 @@
 #!/bin/bash
+# 하는 일: 짧은 시스템 벤치마크(커널 지연 + 3D 프레임)를 돌리고, 공유할 수 있는 요약을 보여 줘요.
+# 부르는 곳: delay-bench system (사용자가 터미널에서 실행할 때).
 # delay-bench system (/usr/lib/delayos/delay-system-bench): a short benchmark whose summary can be shared (round 17).
 #   delay-bench system           kernel latency (sudo, about 2 minutes) + a 3D frame rate run, then a summary
 #   delay-bench system --quick   1 latency run instead of 3
@@ -22,6 +24,7 @@ lat="-"
 if command -v perf >/dev/null && command -v cyclictest >/dev/null; then
   echo "== Kernel latency ($runs run(s), keep the PC idle) =="
   sudo bash /usr/lib/delayos/delay-kernel-bench "$label" "$runs" >/dev/null
+  # label이 결과 파일 이름(/var/tmp/kbench-<label>.txt)이 돼요. 그 파일의 마지막 줄(중앙값)만 읽어요.
   lat=$(tail -1 "/var/tmp/kbench-$label.txt" 2>/dev/null | sed 's/^median //')
 fi
 fps="-"

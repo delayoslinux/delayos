@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# 하는 일: 디스크에 복사된 라이브 이미지를 보통의 설치된 DelayOS로 바꿔요 (커널, 서비스, 언어, 드라이버 등).
+# 부르는 곳: Calamares shellprocess_postinstall.conf (설치 중, 새 시스템 chroot 안에서 root로).
 # Run by Calamares (shellprocess, chroot) after the live image is copied to disk.
 # Turns the live system into a normal installed DelayOS.
 set -eu
@@ -110,6 +112,7 @@ pi_exit() {
   fi
   initcpio_hook_on
 }
+# 순서 중요: 훅을 끄기 전에 trap을 먼저 걸어요. 스크립트가 중간에 멈춰도 훅이 반드시 다시 켜져요.
 trap pi_exit EXIT
 initcpio_hook_off
 
@@ -188,6 +191,7 @@ for p in "${guest_rm[@]}"; do
   esac
 done
 rm_try "${guest_rm[@]}"
+# 주의(성능): 이걸 바꾸면 느려져요 — 패키지를 하나씩 지우면 지울 때마다 pacman 훅(캐시 갱신, depmod 등)이 다시 돌아요.
 (( ${#rm_pkgs[@]} )) && { pacman -Rns --noconfirm "${rm_pkgs[@]}" >/dev/null 2>&1 || true; }
 # unit links of the Arch live medium for packages that are not installed (older images)
 rm -rf /etc/systemd/system/cloud-init.target.wants
@@ -212,6 +216,7 @@ rmdir /etc/systemd/logind.conf.d /etc/systemd/resolved.conf.d /etc/systemd/netwo
 # to gnupg.live (shellprocess_copyboot.conf): the same keys a new "--init" + "--populate" gives
 # (its own local key, every keyring of /usr/share/pacman/keyrings), without the 3 to 7 s that
 # takes. A new keyring is made when the copy is missing or incomplete.
+# 주의(성능): 이걸 바꾸면 느려져요 — 라이브에서 만든 키링을 그대로 가져와서, 새로 만드는 3~7초를 아껴요.
 rm -rf /etc/pacman.d/gnupg
 if [[ -d /etc/pacman.d/gnupg.live ]] && mv /etc/pacman.d/gnupg.live /etc/pacman.d/gnupg \
    && gpg --homedir /etc/pacman.d/gnupg --batch --list-secret-keys --with-colons 2>/dev/null | grep -q '^sec' \
@@ -322,6 +327,7 @@ systemctl enable sddm NetworkManager bluetooth fstrim.timer irqbalance \
 rm -f /etc/systemd/system/multi-user.target.wants/delay-eac-facts.service
 systemctl enable thermald 2>/dev/null || true
 systemctl disable earlyoom 2>/dev/null || true   # systemd-oomd is used instead
+# 이 파일을 지워야 설치 뒤 첫 부팅 때 delay-firstboot의 "한 번만 하는 설정"이 돌아요.
 rm -f /var/lib/delay/firstboot.done
 
 # ---- pacman: Steam and the 32-bit drivers come from multilib (commented out in the stock pacman.conf) ----
@@ -365,6 +371,7 @@ done
 # Not for Lite: Proton is one click in the Store there (delay-edition proton); "enable" below gets
 # --no-proton as well (it installed proton-delayos into Lite after delay-medium had left it out).
 PREFETCH_DIR=/var/cache/pacman/delay-prefetch
+# 주의(성능): 이걸 바꾸면 느려져요 — Proton 내려받기(약 20초)를 뒤에서 돌려 두고, 그동안 다른 패키지를 설치해요.
 case "$cpuopt" in
   off|0|no) ;;
   *) [[ ${DELAYOS_EDITION:-full} == lite ]] || { /usr/local/bin/delay-cpu-opt prefetch "$PREFETCH_DIR" & prefetch_pid=$!; } ;;
@@ -493,6 +500,7 @@ find /var/cache/pacman/pkg -mindepth 1 -delete 2>/dev/null || true
 # one automatic snapshot a day), /.snapshots = @snapshots, GRUB submenu "이전 상태로 부팅" (grub-btrfs).
 # Last step on purpose: the package work above must not fill the new system with snapshots.
 # On ext4/xfs installations this does nothing (exit 3).
+# 순서 중요: 스냅샷 설정은 패키지 작업이 다 끝난 뒤에 해요. 먼저 하면 설치하는 동안 스냅샷이 잔뜩 쌓여요.
 /usr/local/bin/delay-snapshot setup --install-time || true
 # ---- Encrypted installation (Calamares "암호화 시스템"): fast unlock with the key file ----
 # GRUB asks for the passphrase once; the initramfs then opens the disk again with /crypto_keyfile.bin

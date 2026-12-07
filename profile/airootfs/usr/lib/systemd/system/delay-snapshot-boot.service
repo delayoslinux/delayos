@@ -1,3 +1,5 @@
+# 하는 일: 스냅샷으로 되돌린 뒤의 마무리(바뀐 옛 시스템 지우기, 부팅 메뉴 새로 고침)를 해요.
+# 부르는 곳: multi-user.target (delay-snapshot이 켜 둬요. 부팅 때마다 실행).
 [Unit]
 Description=DelayOS: finish a snapshot rollback (remove the replaced system, refresh the boot menu)
 ConditionKernelCommandLine=!archisobasedir

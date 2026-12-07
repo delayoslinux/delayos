@@ -1,4 +1,6 @@
 #!/bin/sh
+# 하는 일: 유선 랜의 절전(EEE, ASPM L1)을 전원 연결 중엔 꺼서 핑이 튀는 것을 줄여요. 배터리일 땐 되돌려요.
+# 부르는 곳: udev 규칙 62-delay-net-latency.rules (랜 카드가 잡힐 때, 충전기를 꽂거나 뺄 때).
 # Wired network: no Energy Efficient Ethernet and no PCIe ASPM L1 on the NIC while on mains power
 # (desktops always). Both are power savings that put the link or the card to sleep in quiet moments and wake
 # it with the next packet: EEE adds 16 to 30 us (more on some Realtek 2.5G chips, which also drop the first

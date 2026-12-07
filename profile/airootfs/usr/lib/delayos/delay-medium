@@ -27,6 +27,9 @@
 #                                     when something is missing (delay-setlang: input methods, tag "ondemand")
 #
 # stage/unstage never fail the installation (exit 0, the reason is printed).
+# 하는 일: 설치 매체의 /delayos 폴더(추가 패키지, 복구 환경)를 새 시스템으로 옮기고 설치해요. 네트워크 없이 돼요.
+# 부르는 곳: Calamares shellprocess_copyboot.conf (stage), delay-postinstall (install), delay-medium-apps.service (못 깐 것을 다음 부팅 때), delay-setlang.
+# 참고: 이 머리말은 사용법으로 찍히는 줄 범위(sed -n 으로 $0 을 읽는 줄) 밖에 있어야 해서 여기에 있어요.
 set -u
 
 STAGE_REL=run/delayos-medium
@@ -68,6 +71,7 @@ cmd_stage() {
   if [[ -s $d/pkgs/install.list ]]; then
     mkdir -p "$root/$STAGE_REL/pkgs"
     if mountpoint -q "$root/$STAGE_REL/pkgs" || mount --bind "$d/pkgs" "$root/$STAGE_REL/pkgs"; then
+      # 안전장치: 읽기 전용으로 다시 마운트해서, 새 시스템 안에서 설치 매체의 패키지를 바꾸지 못하게 해요.
       mount -o remount,bind,ro "$root/$STAGE_REL/pkgs" 2>/dev/null || true
       say "packages of the medium: $d/pkgs"
     else
@@ -131,6 +135,7 @@ wanted() { # $1 = list file
     [[ $tag == ondemand || $tag == lts || $tag == nvidia ]] && continue
     [[ -n ${LITE_SKIP[$n]:-} ]] && { { echo "Lite edition, skipped: $n" >> "$LOG"; } 2>/dev/null; continue; }
     if [[ $n == proton-delayos* ]]; then
+      # CPU 검사는 처음 필요할 때 한 번만 하고, 그 결과를 v3에 기억해 둬요.
       [[ -n $v3 ]] || { v3=0; cpu_v3 </dev/null && v3=1; }
       (( v3 )) || { { echo "not for this CPU (no x86-64-v3), skipped: $n" >> "$LOG"; } 2>/dev/null; continue; }
     fi
@@ -144,6 +149,7 @@ wanted() { # $1 = list file
 missing() {
   local out rc n; MISS=()
   (( $# )) || return 0
+  # 주의(성능): 이걸 바꾸면 느려져요 — 이름마다 pacman -Qq를 부르면 한 번에 0.04초쯤이라 전체가 1~2초 걸려요.
   out=$(pacman -T "$@" 2>/dev/null); rc=$?
   if (( rc != 0 && rc != 127 )); then     # pacman -T itself failed: ask name by name, as before
     for n; do pacman -Qq "$n" >/dev/null 2>&1 || MISS+=("$n"); done; return 0
@@ -213,6 +219,7 @@ cmd_install_pkgs() {
   if [[ -s /$STAGE_REL/pkgs/install.list ]]; then dir=/$STAGE_REL/pkgs
   elif d=$(medium_dir) && [[ -s $d/pkgs/delayos-medium.db ]]; then dir=$d/pkgs
   else say "no install medium: $*"; return 1; fi
+  # 다른 pacman이 돌고 있으면 끝날 때까지 2초마다 확인하면서 최대 2분쯤 기다려요.
   for (( i = 0; i < 60; i++ )); do [[ -e /var/lib/pacman/db.lck ]] || break; sleep 2; done
   conf=$(mktemp)
   cat > "$conf" <<EOF

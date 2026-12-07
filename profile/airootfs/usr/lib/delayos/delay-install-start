@@ -1,4 +1,6 @@
 #!/bin/sh
+# 하는 일: 설치 프로그램(Calamares)을 시작해요. 먼저 이전 설치 찌꺼기를 치워요.
+# 부르는 곳: 바탕 화면 "DelayOS 설치" 아이콘(calamares.desktop)과 라이브 환영 창의 설치 버튼 (라이브에서 사용자가 누를 때).
 # Starts the installer (Calamares) the way the "Install DelayOS" icon always did. Used by the desktop icon
 # (/usr/local/share/applications/calamares.desktop, copied to the live user's desktop by delay-firstboot)
 # and by the live welcome window ("delay-welcome --live", button "Install DelayOS"). Live medium only

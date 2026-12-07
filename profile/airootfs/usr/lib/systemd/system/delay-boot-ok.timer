@@ -1,3 +1,5 @@
+# 하는 일: 부팅 90초 뒤 delay-boot-ok-mark.service를 시작해요.
+# 부르는 곳: timers.target (delay-postinstall이 켜 둬요).
 [Unit]
 Description=DelayOS: report a successful start 90 seconds after boot
 ConditionKernelCommandLine=!archisobasedir

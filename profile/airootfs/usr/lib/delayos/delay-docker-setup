@@ -1,4 +1,6 @@
 #!/bin/bash
+# 하는 일: 일반 사용자를 docker 그룹에 넣고 docker.socket을 켜 둬요.
+# 부르는 곳: pacman 훅 77-delay-docker.hook (docker 패키지를 설치한 직후).
 # Run by 77-delay-docker.hook after docker is installed: every regular user (UID 1000-59999 with a login
 # shell) joins the docker group; docker.socket starts the daemon on first use. Takes effect at next sign-in.
 getent group docker >/dev/null || exit 0

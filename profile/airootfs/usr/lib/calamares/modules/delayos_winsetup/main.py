@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# 하는 일: Secure Boot를 켠 채 설치했으면 새 시스템도 서명된 부팅 체인으로 뜨게 해요 (delay-winsetup sb-install).
+# 부르는 곳: Calamares 설치 단계 (settings.conf의 exec: bootloader 뒤, delayos_factory 전).
 # DelayOS Secure Boot chain for the new system (docs/ko/secure-boot.md). When the PC was started with
 # Secure Boot ON (signed live medium), "delay-winsetup sb-install" makes the new system start through
 # the same signed chain, so it boots without switching Secure Boot off; with Secure Boot off it does
@@ -52,4 +54,5 @@ def run():
         libcalamares.utils.debug("delay-winsetup sb-install: " + r.stdout.strip()[-400:])
     except Exception as e:  # noqa
         libcalamares.utils.warning("delay-winsetup sb-install failed: %s" % e)
+    # 실패해도 None을 돌려줘서 DelayOS 설치는 계속돼요.
     return None

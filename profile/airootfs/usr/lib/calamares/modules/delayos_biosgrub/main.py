@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# 하는 일: BIOS로 부팅했고 디스크가 GPT일 때 GRUB에 필요한 작은 "BIOS boot" 파티션을 만들어요 (delay-deploy bios-grub).
+# 부르는 곳: Calamares 설치 단계 (settings.conf의 exec: partition 다음, mount 전).
 # DelayOS BIOS boot on a GPT disk: the PC was started in BIOS (legacy) mode (no /sys/firmware/efi) and
 # the disk GRUB goes to has a GPT. GRUB i386-pc then needs a small "BIOS boot" partition (bios_grub)
 # for its core image; Calamares makes none ("erase" on BIOS makes an msdos table, but "alongside",
@@ -67,6 +69,7 @@ def _disk_of(dev):
 
 
 def run():
+    # UEFI로 부팅했으면 할 일이 없어요. BIOS 부팅 + GPT 디스크일 때만 필요해요.
     if os.path.isdir("/sys/firmware/efi"):
         return None
     gs = libcalamares.globalstorage
@@ -98,4 +101,5 @@ def run():
         libcalamares.utils.debug("delayos_biosgrub: " + (" | ".join(lines[-2:]) if lines else "ok"))
     else:
         libcalamares.utils.warning("delayos_biosgrub (rc=%d): %s" % (rc, " | ".join(lines[-4:])))
+    # 실패해도 항상 None을 돌려줘요. 다른 값을 돌려주면 Calamares가 설치 전체를 실패로 처리해요.
     return None

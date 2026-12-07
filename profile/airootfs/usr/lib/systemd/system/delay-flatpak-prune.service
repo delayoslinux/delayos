@@ -1,3 +1,5 @@
+# 하는 일: 아무 앱도 쓰지 않는 Flatpak 런타임을 지워요 (Flatpak이 한가해질 때까지 기다린 뒤).
+# 부르는 곳: delay-flatpak-prune.path (Flatpak 앱을 지웠을 때).
 # DelayOS: "flatpak uninstall --unused" after the set of installed Flatpak apps changed
 # (delay-flatpak-prune.path). Runs as root on the system-wide installation, which is where the Store
 # installs.

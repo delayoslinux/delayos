@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
+# 하는 일: Win+X 빠른 도구 메뉴를 띄워요.
+# 부르는 곳: delay-winx.desktop (Win+X 단축키를 누를 때).
 # Win+X quick tools menu
+# kdialog 메뉴는 "꼬리표 보이는글자" 쌍으로 적어요. 고른 항목의 꼬리표가 choice에 들어오고, 아래 case가 그걸 봐요.
 choice=$(kdialog --title "Quick tools" --menu "" \
     apps "Installed apps" power "Power options" sys "System" drv "Drivers" \
     net "Network connections" disk "Disk management" term "Terminal" termadm "Terminal (Admin)" \

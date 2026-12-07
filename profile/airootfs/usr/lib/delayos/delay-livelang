@@ -1,4 +1,6 @@
 #!/bin/sh
+# 하는 일: 라이브 세션 언어를 부팅 메뉴에서 고른 값(delay.lang=)으로 바꿔요. 로그인 화면이 뜨기 전에 끝나요.
+# 부르는 곳: delay-livelang.service (라이브 부팅 때, 커널 명령줄에 delay.lang이 있을 때만).
 # DelayOS live session language, chosen in the boot menu: "Start DelayOS" (default, no option) or
 # "Start DelayOS in Korean" (delay.lang=ko on the kernel command line; the last delay.lang= counts). Any other language works by hand, as a language
 # code or a locale: delay.lang=ja, delay.lang=de_AT, delay.lang=pt_BR, delay.lang=sr_RS@latin (docs/en/i18n.md;
@@ -23,6 +25,7 @@ case "$lang" in
 esac
 home=
 [ -d /home/live ] && home=/home/live
+# $home 에 따옴표가 없는 것은 일부러예요: 비어 있을 때는 인수가 아예 넘어가지 않아야 해요.
 /usr/lib/delayos/delay-setlang "$lang" $home || exit 0
 loc=$(sed -n 's/^LANG=//p' /etc/locale.conf | tail -1)
 case "$loc" in

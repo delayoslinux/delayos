@@ -1,3 +1,5 @@
+# 하는 일: 캐시된 GPU 판정을 로그인 화면이 뜨는 동안 다시 확인해요 (부팅은 이걸 기다리지 않아요).
+# 부르는 곳: sddm.service.d/20-delay-render.conf (/run/delay/render.cached가 있을 때만).
 # DelayOS: when delay-render-detect used its cached answer (VMs and unknown drivers only, see
 # /usr/lib/delayos/delay-render-detect), ask Mesa again while the login screen starts, off the boot
 # path. Pulled in by sddm.service.d/20-delay-render.conf; nothing waits for it.

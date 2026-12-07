@@ -1,4 +1,6 @@
 #!/bin/bash
+# 하는 일: 빌드 VM이 처음 부팅될 때 한 번 준비 작업을 해요 (작업 디스크, 빌드 도구).
+# 부르는 곳: cloud-init (tools/vm/seed/user-data.template), VM 첫 부팅 때.
 # Runs once at boot inside the headless Arch live build VM (started by cloud-init from the CIDATA seed).
 # Prepares the machine and stops: builds are started from the host (tools/vm/build-vm.ps1).
 # Log: /root/setup.log (+ serial.log on the host). Ready marker: /run/brook-ready

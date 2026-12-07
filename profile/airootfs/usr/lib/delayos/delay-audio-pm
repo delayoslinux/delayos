@@ -1,4 +1,6 @@
 #!/bin/sh
+# 하는 일: 내장 사운드 카드 절전을 전원에 맞춰요. 전원 연결 중엔 끄고(딱 소리 방지), 배터리일 땐 원래 값으로 돌려요.
+# 부르는 곳: udev 규칙 62-delay-audio-pm.rules (사운드 카드가 잡힐 때, 충전기를 꽂거나 뺄 때).
 # Power saving of onboard sound (snd_hda_intel) follows the power source:
 # off while on mains power (desktops, laptops plugged in), the earlier value while on battery.
 # With power saving on, the codec is switched off after some seconds of silence (10 by default)

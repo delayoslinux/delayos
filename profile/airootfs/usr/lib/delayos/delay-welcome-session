@@ -1,4 +1,6 @@
 #!/bin/bash
+# 하는 일: 환영 마법사를 띄울지 셸에서 먼저 확인해요. 이미 끝냈으면 Python을 시작하지 않아요.
+# 부르는 곳: delay-session-start (로그인할 때마다, KDE 세션에서).
 # DelayOS login hook of the welcome wizard (org.delayos.Session.desktop): `delay-welcome --autostart` is Python
 # (it reads delayosrc and ends at once once the wizard was finished). The shell reads the user's own
 # ~/.config/delayosrc first: [Welcome] Done=true there is the answer Python would give (the user's file is
@@ -15,6 +17,7 @@ if [[ -e /run/archiso ]]; then
   exec /usr/bin/delay-welcome --live
 fi
 f=${XDG_CONFIG_HOME:-$HOME/.config}/delayosrc
+# 주의(성능): 이걸 바꾸면 느려져요 — 마법사를 이미 끝낸 사람은 셸에서 설정 파일만 읽고 끝내요. Python을 안 켜요.
 if [[ -r $f ]]; then
   inside=
   while IFS= read -r line || [[ -n $line ]]; do

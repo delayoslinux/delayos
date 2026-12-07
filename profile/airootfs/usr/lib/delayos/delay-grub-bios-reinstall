@@ -1,4 +1,6 @@
 #!/bin/bash
+# 하는 일: BIOS(레거시) 부팅 PC에서 GRUB을 디스크 부트 섹터에 다시 설치해요. UEFI나 라이브에서는 아무것도 안 해요.
+# 부르는 곳: pacman 훅 64-delay-grub-bios.hook (grub 패키지 업데이트 뒤).
 # Re-run grub-install --target=i386-pc on the disk that holds /boot (see 64-delay-grub-bios.hook).
 # Quietly does nothing on UEFI, in the live session, or when that disk's boot sector has no GRUB
 # (another boot loader, or a removable disk the PC was not installed to).

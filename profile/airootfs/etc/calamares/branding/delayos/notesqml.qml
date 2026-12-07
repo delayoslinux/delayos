@@ -1,3 +1,5 @@
+// 하는 일: 에디션 선택 페이지(Full/Lite)예요. 고른 값은 delayos_edition에 저장돼요.
+// 부르는 곳: Calamares notesqml 모듈 (settings.conf의 show 단계, 사용자 페이지 다음).
 // Edition page "Choose your edition" (docs/en/install-edition.md), shown through the notesqml module; the same
 // page on BIOS and UEFI. One ISO, two editions: Full (default) or Lite.
 // The choice is stored in GlobalStorage as delayos_edition = "full" | "lite"; shellprocess@postinstall passes it

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# 하는 일: DelayOS ISO를 만들어요 (패키지 빌드, 프로필 조립, mkarchiso, Secure Boot 서명까지).
+# 부르는 곳: 개발자가 Arch Linux에서 sudo ./build.sh로 직접 실행해요. 빌드 VM에서는 tools/vm/seed/iso-build.sh가 불러요.
 # DelayOS ISO builder. Run as root on Arch Linux (real install, VM or WSL2).
 #   sudo ./build.sh            -> out/delayos-YYYY.MM.DD-x86_64.iso
 #   sudo ./build.sh --clean    -> wipe work dir first

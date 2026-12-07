@@ -1,3 +1,5 @@
+# 하는 일: delay-steam-nocompress를 돌려요 (Steam 라이브러리의 btrfs 압축 끄기).
+# 부르는 곳: delay-steam-nocompress.path (라이브러리가 추가될 때), delay-steam-compat (로그인 때 한 번).
 [Unit]
 Description=DelayOS: Steam libraries on btrfs without compression
 Documentation=file:///usr/lib/delayos/delay-steam-nocompress

@@ -1,3 +1,5 @@
+// 하는 일: 설치 프로그램 위쪽 단계 표시줄과 종료 버튼이에요.
+// 부르는 곳: Calamares가 branding.desc의 "sidebar: qml,top" 설정으로 불러와요 (설치 프로그램 시작 때).
 // Top stepper (ui-spec §11.1): "지역 · 드라이브 · 사용자 · 설치" (the order of Windows Setup)
 // + the power button in the top-right corner (quit the installer).
 // Calamares step indexes come from settings.conf "sequence"; STEP_OF maps them to the stepper.

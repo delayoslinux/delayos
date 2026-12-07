@@ -18,6 +18,9 @@
 # FAILS, the stale package is taken out of the level repository, and those PCs get Arch's newer
 # build with their next pacman -Syu (pkgrel N.1 sorts below Arch's next release).
 set -euo pipefail
+# 하는 일: 저장소를 Arch와 이 소스에 맞춰 최신으로 유지해요 (바뀐 것만 다시 빌드).
+# 부르는 곳: 개발자가 빌드 VM에서 직접 또는 타이머로 실행해요. .github/workflows/packages.yml.
+# 참고: 이 머리말은 사용법으로 찍히는 줄 범위(sed -n 으로 $0 을 읽는 줄) 밖에 있어야 해서 여기에 있어요.
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 # shellcheck source=tools/repo-common.sh

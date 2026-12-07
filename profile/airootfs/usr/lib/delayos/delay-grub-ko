@@ -1,4 +1,6 @@
 #!/bin/bash
+# 하는 일: GRUB 부팅 메뉴 글자를 시스템 언어(한국어/영어)에 맞춰요.
+# 부르는 곳: /etc/grub.d/10_delayos (grub-mkconfig 때마다), pacman 훅 65-delay-grub-ko.hook, delay-postinstall (설치 때), delay-snapshot.
 # delay-grub-ko: keeps the GRUB boot menu of an installed DelayOS in the system language (Korean texts for a
 # Korean LANG in /etc/locale.conf, English otherwise; the name is historical).
 #
@@ -36,6 +38,7 @@ setup() {
   done
 
   f=/etc/default/grub
+  # 'delay-grub-ko' 글자는 "이미 고쳤다"는 표시로도 써요. 스크립트 이름을 바꾸더라도 이 글자는 그대로 둬야 두 번 고치지 않아요.
   if [[ -w $f ]] && ! grep -q 'delay-grub-ko' "$f"; then
     printf '%s\n' '# DelayOS (delay-grub-ko): the boot menu uses the system language' \
       '[ -r /etc/locale.conf ] && . /etc/locale.conf && export LANG' >> "$f"
@@ -81,6 +84,7 @@ setup() {
     grep -q '^### BEGIN /etc/grub.d/10_linux ###' "$cfg" && old=1
     if grep -q 'delay_boot_tries' "$cfg" && ! grep -q 'function delay_boot_try' "$cfg" \
        && grep -q 'function delay_boot_try' "$GRUBD/45_delayos-recovery" 2>/dev/null; then old=1; fi
+    # 안전장치: 스냅샷으로 부팅한 상태(systemd.volatile=overlay)에서는 부팅 메뉴를 다시 쓰지 않아요.
     if (( old )) && ! grep -q 'systemd.volatile=overlay' /proc/cmdline 2>/dev/null \
        && command -v grub-mkconfig >/dev/null; then
       grub-mkconfig -o "$cfg" >/dev/null 2>&1 || true
@@ -177,6 +181,7 @@ snapshots() {
     { print }
     END { flush_entry(); flush_snap() }
   ' "$file" > "$tmp" && [[ -s $tmp ]] && { ! command -v grub-script-check >/dev/null || grub-script-check "$tmp"; }; then
+    # 순서 중요: 임시 파일에 먼저 쓰고, 검사(grub-script-check)를 통과했을 때만 원래 파일을 바꿔요.
     cat "$tmp" > "$file"
   fi
   rm -f "$tmp"

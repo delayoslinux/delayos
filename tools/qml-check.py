@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# 하는 일: DelayOS VM 안에서 모든 QML 파일을 실제 Qt로 불러 보고, 열리지 않는 파일을 알려 줘요.
+# 부르는 곳: 부르는 곳을 찾지 못함 (개발자가 VM에서 손으로 실행하는 도구. docs/en/developer-guide.md).
 # tools/qml-check.py [ROOT]: compiles every DelayOS QML file (apps, plasmoids, Qt modules, installer branding)
 # with the real Qt of a DelayOS system and prints the files that do not load. Run it inside a DelayOS VM on a
 # copy of profile/airootfs (tar it to the VM, unpack to ROOT; default /tmp/qt). Catches what a syntax-only

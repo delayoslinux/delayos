@@ -13,6 +13,9 @@
 #                                               $VENTOY_DIR) with the ISO copied onto it
 set -euo pipefail
 die() { echo "usbsim: $*" >&2; exit 1; }
+# 하는 일: ISO로 USB 스틱처럼 보이는 raw 디스크 이미지를 만들어요 (부팅 테스트용).
+# 부르는 곳: 개발자가 빌드 VM에서 root로 직접 실행해요 (그다음 tools/vm/raw2vmdk.ps1).
+# 참고: 이 머리말은 사용법으로 찍히는 줄 범위(sed -n 으로 $0 을 읽는 줄) 밖에 있어야 해서 여기에 있어요.
 mode=${1:-}; iso=${2:-}; out=${3:-}; opt=${4:-}
 [[ -f $iso && -n $out ]] || { sed -n '2,15p' "$0"; exit 2; }
 isosize=$(stat -c %s "$iso")

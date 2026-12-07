@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# 하는 일: Android를 처음 쓸 때 준비(내려받기)하고 Android 전체 화면을 띄워요.
+# 부르는 곳: delay-android.desktop (시작 메뉴에서 누를 때), /usr/bin/delay-shell.
 # Command line entry of the Android layer: sets Android up on first use (no Google apps; F-Droid is the store),
 # then shows the full Android screen. Android apps themselves start from their Start-menu entries
 # (delay-android-app launch PKG): one window each, Android stops with the last window.

@@ -1,4 +1,6 @@
 #!/bin/sh
+# 하는 일: PCIe 링크 절전(ASPM)과 NVMe 절전을 전원 연결 중엔 끄고, 배터리일 땐 펌웨어 기본값으로 둬요.
+# 부르는 곳: udev 규칙 62-delay-pcie-pm.rules (부팅 때 장치가 잡힐 때, 충전기를 꽂거나 뺄 때), delay-gamemode-root.
 # PCIe link power management (ASPM) follows the power source (round 18), for the whole PCIe tree:
 # "performance" (no ASPM: every link stays in L0) on mains power and on desktops, the firmware's own choice
 # ("default") on battery. delay-net-latency already did this for the network card alone; now the GPU, NVMe,

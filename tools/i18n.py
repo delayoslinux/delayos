@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# 하는 일: 번역 도우미예요 (한국어 문장을 qsTr로 감싸기, 뽑기, 빠진 번역 찾기, .ts 파일 만들기).
+# 부르는 곳: tools/i18n-qm.sh (빌드 때). 손으로도 실행해요.
 """DelayOS UI translation helper (docs/ko/i18n.md).
 
   i18n.py wrap    [--func Tr.t] FILE_OR_DIR...   wrap Korean string literals of .qml/.js files in qsTr("...") (in place;

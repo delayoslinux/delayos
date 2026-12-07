@@ -1,3 +1,5 @@
+# 하는 일: 이번 부팅이 정상이라고 부트로더에 알려요 (delay-recovery-ctl boot-ok).
+# 부르는 곳: delay-boot-ok.timer (부팅 90초 뒤).
 [Unit]
 Description=DelayOS: report a successful start to the boot loader
 ConditionKernelCommandLine=!archisobasedir

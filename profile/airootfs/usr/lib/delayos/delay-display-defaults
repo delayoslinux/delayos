@@ -1,4 +1,6 @@
 #!/usr/bin/python3 -IS
+# 하는 일: 처음 보는 모니터를 기본 해상도·최고 주사율·VRR 자동으로 맞춰요. 사용자가 바꾼 값은 건드리지 않아요.
+# 부르는 곳: delay-display-defaults.service (사용자 유닛). 로그인 때 delay-session-start가, 모니터를 꽂거나 뺄 때 KWin 스크립트가 시작해요.
 """DelayOS display defaults (round 17, docs/latency.md "Display defaults"): every monitor runs at its native size
 with the highest refresh rate it offers, and variable refresh rate (VRR) is "Automatic" (KWin turns it on for
 full-screen games only). KWin itself picks the native size at the fastest refresh rate for a monitor it has never
@@ -112,6 +114,7 @@ def plan(op, rec):
     sigs = {sig(m) for m in modes}
     todo = []   # (argument, record key, record value)
     # ---- mode ----
+    # 안전 확인: 사용자가 직접 바꾼 화면(mode_user 표시)은 다시는 건드리지 않아요.
     if not rec.get("mode_user") and cur is not None:
         if rec.get("mode") and rec["mode"] in sigs and rec["mode"] != sig(cur):
             rec["mode_user"] = True      # changed since DelayOS set it: the person's choice, for good
@@ -143,6 +146,7 @@ def plan(op, rec):
 
 def main():
     dry = "--dry-run" in sys.argv[1:]
+    # 가상 머신에서는 아무것도 하지 않아요. 거기서는 delay-vm-autofit이 화면 크기를 맞춰요.
     if not dry and subprocess.run(["systemd-detect-virt", "-q"]).returncode == 0:
         return 0
     # started by systemd at login: the session's Wayland socket may not be in the user manager's environment yet

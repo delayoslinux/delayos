@@ -1,4 +1,6 @@
 #!/bin/bash
+# 하는 일: 로그인할 때 할 일들을 한 번에 시작해요 (화면 기본값, 전원 모드, Steam 기본값, VM 창 맞춤, 환영 창 등). 서로 기다리지 않아요.
+# 부르는 곳: /etc/xdg/autostart/org.delayos.Session.desktop (로그인할 때마다).
 # DelayOS login tasks in ONE autostart entry (/etc/xdg/autostart/org.delayos.Session.desktop, round 18).
 # Until round 18 these were eight entries (display defaults, performance mode, Steam defaults, VM autofit, welcome,
 # snapshot notice, Windows setup notice, automatic installation): eight lines in Task Manager's startup apps and
@@ -6,13 +8,16 @@
 # anything to do, and starts its program only then; the tasks run side by side, none waits for another.
 # A task whose package is not installed is skipped (each lives in its own package).
 kde=0; [[ :${XDG_CURRENT_DESKTOP:-}: == *:KDE:* ]] && kde=1
+# 주의(성능): 이걸 바꾸면 느려져요 — cat 대신 read 내장 명령이라 프로세스를 하나도 안 만들어요.
 read -r cmdline < /proc/cmdline
 L=/usr/lib/delayos
 
+# 주의(성능): 이걸 바꾸면 느려져요 — --no-block이라 화면 설정이 끝나길 기다리지 않고 바로 다음 일로 넘어가요.
 # native resolution / highest refresh rate for displays not seen before: a user unit, which the KWin script also
 # starts on a hotplug, so two runs never overlap
 (( kde )) && [[ -e /usr/lib/systemd/user/delay-display-defaults.service ]] \
   && systemctl --user start --no-block delay-display-defaults.service
+# 주의(성능): 이걸 바꾸면 느려져요 — 아래 일들은 줄 끝의 &로 동시에 돌려요. 하나씩 차례로 돌리면 로그인이 길어져요.
 # the performance mode picked in the Control Center, again after a login
 (( kde )) && [[ -x /usr/local/bin/delay-perfmode ]] && /usr/local/bin/delay-perfmode login </dev/null &
 # Proton as Steam's default tool (and Steam's language before its first start): shell tests, Python only on a change

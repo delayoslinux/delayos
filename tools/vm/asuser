@@ -1,4 +1,6 @@
 #!/bin/bash
+# 하는 일: 라이브 사용자의 Plasma 세션 안에서 명령을 실행해요 (테스트용).
+# 부르는 곳: tools/vm/autotest.ps1이 VM 안의 /usr/local/bin/asuser로 복사해서 써요 (vm.ps1 설명에도 나와요).
 # Run a command inside the live user's Plasma (Wayland) session.
 U=$(id -nu 1000); R=/run/user/1000
 W=$(ls $R 2>/dev/null | grep -E '^wayland-[0-9]+$' | head -1)

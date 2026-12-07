@@ -14,6 +14,9 @@
 # file of 4 GiB or more; it then makes an NTFS stick with a chain loader instead, which many PCs
 # do not start (docs/ko/secure-boot.md). It also prints the largest files.
 set -euo pipefail
+# 하는 일: ISO에 /delayos 폴더(추가 패키지, 복구 환경)를 넣고, 4 GiB 이상인 파일이 없는지 검사해요.
+# 부르는 곳: build.sh (mkarchiso 직후).
+# 참고: 이 머리말은 사용법으로 찍히는 줄 범위(sed -n 으로 $0 을 읽는 줄) 밖에 있어야 해서 여기에 있어요.
 
 log()  { printf '\e[1;36m==>\e[0m %s\n' "$*"; }
 warn() { printf '\e[1;33m==> WARNING:\e[0m %s\n' "$*" >&2; }

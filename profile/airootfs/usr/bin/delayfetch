@@ -1,4 +1,6 @@
 #!/bin/sh
+# 하는 일: DelayOS 로고와 함께 시스템 정보를 보여 줘요 (fastfetch).
+# 부르는 곳: 부르는 곳을 찾지 못함 (사용자가 터미널에서 직접 실행하는 명령).
 # DelayOS system info: fastfetch with the DelayOS logo; labels in the UI language (Korean config in /etc/xdg,
 # English one next to the logo).
 . /usr/lib/delayos/delay-lang.sh

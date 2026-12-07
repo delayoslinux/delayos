@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# 하는 일: 전체 화면을 창 없이 바로 스크린샷 폴더에 저장해요.
+# 부르는 곳: 전역 단축키 org.delayos.screenshot-full.desktop (Win+PrtScn).
 # Win+PrtScn (as on Windows): save the whole screen to the Screenshots folder of the XDG pictures folder,
 # no window. Same folder and file names as the DelayOS capture tool (delay-snip): 사진/그림 -> 스크린샷,
 # anything else (Pictures) -> Screenshots; "스크린샷 YYYY-MM-DD HHMMSS.png". Spectacle takes the picture

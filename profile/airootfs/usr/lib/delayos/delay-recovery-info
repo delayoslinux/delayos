@@ -1,4 +1,6 @@
 #!/bin/bash
+# 하는 일: 설정 > 시스템 > 복구 화면에 보여 줄 상태(스냅샷, 공장 초기화본, 복구 파티션)를 JSON 한 줄로 내요. 아무것도 바꾸지 않아요.
+# 부르는 곳: 설정 앱(settings/sb/recovery.py)이 pkexec로 (복구 페이지를 열 때).
 # delay-recovery-info: read-only status for 설정 > 시스템 > 복구 (snapshots, factory copy, recovery
 # partition). Run through pkexec (polkit action org.delayos.recovery.info: no password for the
 # active local user). Takes no arguments, changes nothing, prints one line of JSON.

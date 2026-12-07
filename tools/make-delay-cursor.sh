@@ -1,4 +1,6 @@
 #!/bin/bash
+# 하는 일: SVG 원본에서 Delay Cursor 마우스 포인터 테마를 만들어요.
+# 부르는 곳: tools/content-generate.sh, tools/repo-build.sh (빌드 때).
 # Builds the Delay Cursor theme (the default mouse pointers of DelayOS) from its SVG sources:
 #   assets-src/cursors/delay-cursor/<name>.svg   one file per pointer shape (original DelayOS artwork)
 #   assets-src/cursors/delay-cursor/aliases.txt  every other cursor name -> one of those shapes

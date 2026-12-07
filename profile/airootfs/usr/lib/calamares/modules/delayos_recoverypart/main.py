@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# 하는 일: 새 루트 파티션 끝에서 2 GiB를 떼어 숨은 복구 파티션을 만들고 복구 환경을 복사해요 (delay-deploy recovery create).
+# 부르는 곳: Calamares 설치 단계 (settings.conf의 exec: delayos_biosgrub 다음, mount 전).
 # DelayOS recovery partition: after Calamares created and formatted the DelayOS partitions and
 # before they are mounted take 2 GiB from the end of the new,
 # still empty btrfs root partition, make the hidden recovery partition there (ext4, label
@@ -66,6 +68,7 @@ def _clear(pw, device):
 
 def run():
     gs = libcalamares.globalstorage
+    # 먼저 "0"(안 만듦)으로 적어 두고, 성공했을 때만 맨 아래에서 "1"로 바꿔요. delayos_factory가 이 값을 읽어요.
     gs.insert("delayos_recovery", "0")
     root = None
     for p in gs.value("partitions") or []:
@@ -88,6 +91,7 @@ def run():
             pw = _clear(pw, root["device"])
             os.makedirs("/run/delayos", 0o700, exist_ok=True)
             passfile = "/run/delayos/luks-pass"
+            # 안전 확인: 암호가 든 파일이라 처음부터 root만 읽을 수 있게(0600) 만들어요.
             fd = os.open(passfile, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
             with os.fdopen(fd, "w") as f:
                 f.write(pw)
@@ -101,6 +105,7 @@ def run():
     except Exception as e:  # noqa
         out, rc = str(e), 1
     finally:
+        # 안전 확인: 암호 파일은 성공하든 실패하든 꼭 지워요.
         if passfile:
             try:
                 os.remove(passfile)

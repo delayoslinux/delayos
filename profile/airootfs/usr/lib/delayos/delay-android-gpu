@@ -1,4 +1,6 @@
 #!/bin/bash
+# 하는 일: Android(Waydroid)가 GPU로 그릴지 소프트웨어로 그릴지 정해서 waydroid_base.prop에 적어요.
+# 부르는 곳: waydroid-container.service.d/10-delay.conf의 ExecStartPre (Android 컨테이너가 켜지기 직전, root).
 # Run by waydroid-container.service before it starts (root). Waydroid takes the GBM + Mesa graphics path whenever a
 # render node exists, but Android's Mesa only has the drivers of real GPUs: on a virtual GPU (vmwgfx, vboxvideo)
 # or with NVIDIA's proprietary driver every Android system process crashes in a loop and no window ever appears.

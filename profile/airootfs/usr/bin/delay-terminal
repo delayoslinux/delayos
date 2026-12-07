@@ -1,4 +1,6 @@
 #!/bin/sh
+# 하는 일: Konsole을 Windows 터미널처럼 꾸며서 열어요. --admin은 관리자(root) 셸이에요.
+# 부르는 곳: org.delayos.Terminal.desktop (시작 메뉴·단축키), delay-winx, delay-run-in-terminal, 파일 탐색기.
 # 터미널 (DelayOS Terminal): Konsole made to work like Windows Terminal (round 17): tabs with a "+" button whose
 # menu lists the profiles, no menu bar or toolbars, Windows Terminal's keys (~/.local/share/kxmlgui5/konsole,
 # from /etc/skel or delay-terminal-keys.sh), right-click paste, copy on select.
@@ -36,6 +38,7 @@ if command -v distrobox >/dev/null 2>&1; then
     # Only when this user has containers at all: a rootless `podman ps` can start podman's pause process
     # (catatonit), which then stays running for the session (seen in round 17 after terminal starts).
     # (the same test as Settings › 앱 호환성, appsupport.py: <driver>-containers/containers.json, "[]" when empty)
+    # 주의(성능): 이걸 바꾸면 느려져요 — distrobox list는 같은 목록을 더 느리게 주고, 컨테이너가 없을 때 podman을 부르면 프로세스가 남아요
     names= has=
     for cj in "${XDG_DATA_HOME:-$HOME/.local/share}"/containers/storage/*-containers/containers.json; do
         [ -s "$cj" ] && [ "$(tr -d ' \n' < "$cj")" != "[]" ] && has=1
@@ -65,6 +68,7 @@ b=$HOME/.bashrc
 old='PS1='"'"'[\u@\h \W]\$ '"'"
 new='PS1='"'"'\[\e[38;2;122;162;255m\]\u@\h\[\e[0m\] \[\e[38;2;154;160;170m\]\w\[\e[0m\] \$ '"'"
 if [ -f "$b" ] && grep -qxF -- "$old" "$b"; then
+    # mv로 바꿔치지 않고 cat으로 내용만 덮어써요: .bashrc가 심볼릭 링크여도, 권한이 달라도 그대로 남아요.
     OLD=$old NEW=$new awk '$0 == ENVIRON["OLD"] { print ENVIRON["NEW"]; next } { print }' "$b" > "$b.delay-new" &&
         cat "$b.delay-new" > "$b"
     rm -f "$b.delay-new"

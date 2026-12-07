@@ -1,3 +1,5 @@
+# 하는 일: 예약된 번역 파일과 입력기를 네트워크에서 받아 설치해요.
+# 부르는 곳: delay-langpack queue가 켜고 시작해요 (부팅 때는 예약 파일이 있을 때만).
 [Unit]
 Description=DelayOS: translation files and input method of the system language
 Documentation=file:///usr/lib/delayos/delay-langpack

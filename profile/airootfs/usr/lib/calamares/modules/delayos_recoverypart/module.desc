@@ -1,3 +1,5 @@
+# 하는 일: Calamares에 delayos_recoverypart 모듈(main.py)을 알려 주는 설명 파일이에요.
+# 부르는 곳: Calamares가 시작할 때 읽어요 (settings.conf의 exec 목록에 있어요).
 # DelayOS recovery partition (docs/recovery.md): runs after "partition", before "mount".
 ---
 type:       "job"

@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
+# 하는 일: 실제 PC의 문제(게임 랙, 소리 지연, 해상도)를 진단해 ~/delay-diag.txt에 적어요. 어디로도 보내지 않아요.
+# 부르는 곳: 부르는 곳을 찾지 못함 (사용자가 터미널에서 sudo delay-diag로 직접 실행하는 도구).
 # DelayOS diagnostics for a REAL PC: network lag in games, audio delay, resolution, Sober graphics errors.
 # Run in a terminal on the installed DelayOS (ideally right after a game lagged):   sudo delay-diag
 # It writes ~/delay-diag.txt (nothing is sent anywhere). Paste the file's content into the chat.
 [[ $EUID -eq 0 ]] || { echo "run with sudo:  sudo bash $0"; exit 1; }
 U=${SUDO_USER:-$(logname 2>/dev/null)}; UH=$(getent passwd "$U" | cut -d: -f6); UID_=$(id -u "$U")
 OUT=$UH/delay-diag.txt
+# RUNU: root가 아니라 로그인한 사용자의 세션(D-Bus, Wayland)에서 명령을 돌려요. 소리와 화면 정보는 그래야 보여요.
 RUNU() { sudo -u "$U" XDG_RUNTIME_DIR=/run/user/$UID_ DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$UID_/bus WAYLAND_DISPLAY=$(ls /run/user/$UID_ 2>/dev/null | grep -E '^wayland-[0-9]+$' | head -1) "$@"; }
 S() { echo; echo "=== $*"; }
 {
@@ -15,6 +18,7 @@ cat /proc/driver/nvidia/version 2>/dev/null | head -2
 # instead of a 256 MB window. Largest prefetchable BAR of each GPU (sysfs "resource", flag 0x2000):
 # 1 GiB or more means it is on.
 for d in /sys/bus/pci/devices/*; do
+  # PCI 클래스가 0x03으로 시작하면 그래픽 카드예요. 나머지 장치는 건너뛰어요.
   read -r c < "$d/class" 2>/dev/null; [[ $c == 0x03* ]] || continue
   big=0
   while read -r s e f; do

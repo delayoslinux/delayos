@@ -1,3 +1,5 @@
+# 하는 일: delay-display-defaults를 한 번 돌려요 (모니터 기본 해상도·주사율).
+# 부르는 곳: delay-session-start (로그인 때), KWin 스크립트 delayos_displaydefaults (모니터를 꽂거나 뺄 때).
 [Unit]
 Description=DelayOS: native resolution at the highest refresh rate and VRR "Automatic" for displays
 Documentation=file:///usr/lib/delayos/delay-display-defaults

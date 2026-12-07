@@ -1,4 +1,6 @@
 #!/bin/bash
+# 하는 일: AUR 패키지를 yay로 빌드해서 설치해요. 컴파일러와 커널 헤더가 없으면 먼저 설치해요.
+# 부르는 곳: 스토어와 Mac 앱 화면이 konsole 창에서 실행해요 (사용자가 AUR 앱 설치를 누를 때).
 # delay-aur PKG...: builds and installs AUR packages with yay, in a terminal the Store opens. The image
 # carries no compilers and no kernel headers (ISO size): they are installed first when they are missing
 # (the headers of every DelayOS kernel too, since an AUR package is often a DKMS module).

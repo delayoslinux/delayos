@@ -19,10 +19,14 @@
 # re-reads its config; plasmashell and the DelayOS apps follow kdeglobals and the shell signal. Switching to
 # another mode first puts every saved value back (only where it still is the value this script wrote: a
 # setting the user changed meanwhile stays). The mode survives a reboot (~/.config/delayos/perfmode).
+# 하는 일: 전원 모드(최고 성능/균형/절전)를 바꾸고 저장해요. login은 저장된 모드를 다시 적용해요.
+# 부르는 곳: delay-session-start (로그인 때 login), 제어 센터와 설정 앱 (사용자가 누를 때), delay-gamemode.
+# 참고: 이 머리말은 사용법으로 찍히는 줄 범위(sed -n 으로 $0 을 읽는 줄) 밖에 있어야 해서 여기에 있어요.
 set -u
 # `login` in the usual case (mode 균형, no power profile left over from another mode) has nothing to put back: decided here,
 # before the rest of this long script is parsed and without sed/tail/cat (6 ms -> about 1). The mode is read as
 # mode_of() below does (last MODE=word line, else a bare word on the first line; own file first, then the system default).
+# 주의(성능): 이걸 바꾸면 느려져요 — 로그인할 때마다 도는 빠른 길이라, 여기서 sed·cat 같은 바깥 프로그램을 부르면 안 돼요.
 if [[ ${1:-} == login ]]; then
   _m='' _first=1 _w=''
   if [[ ! -e ${XDG_STATE_HOME:-$HOME/.local/state}/delayos/perfmode.power ]]; then
@@ -124,6 +128,7 @@ cfg_notify() { # file group key...
   local file=$1 group=$2; shift 2
   local args=() k i c
   # the key's bytes (ASCII key names) with printf builtins (was printf | od: two processes per key)
+  # 주의(성능): 이걸 바꾸면 느려져요 — printf 내장 명령으로 바이트를 구해요. od 를 쓰면 키마다 프로그램 두 개가 떠요.
   for k in "$@"; do
     args+=("${#k}")
     for (( i = 0; i < ${#k}; i++ )); do printf -v c %d "'${k:i:1}"; args+=("$c"); done
@@ -202,6 +207,7 @@ pp_get() { busctl get-property "${PP[@]}" 2>/dev/null | sed -n 's/^s "\(.*\)"$/\
 pp_set() { busctl set-property "${PP[@]}" s "$1" >/dev/null 2>&1 || powerprofilesctl set "$1" >/dev/null 2>&1; }
 power_to() { # profile: performance (최고 성능) | power-saver (절전); the profile before is kept for 균형
   local cur; cur=$(pp_get); [[ -n $cur ]] || return 0
+  # 순서 중요: 원래 전원 프로필을 먼저 파일에 적어 두고 나서 바꿔야, 균형으로 돌아올 때 되돌릴 수 있어요.
   [[ -e $SAVE_PWR ]] || printf '%s\t%s\n' "$cur" "$1" > "$SAVE_PWR"
   [[ $cur == "$1" ]] || pp_set "$1"
 }
@@ -279,6 +285,7 @@ prefork_on() { rm -f "$RUNF"; }
 SYSMODE=/etc/delay/mode.conf
 canon() { case $1 in performance|balanced|saver) echo "$1" ;; normal|gaming) echo balanced ;; minimal) echo saver ;; esac; }
 # the last MODE=word, else the first line (builtins only: was sed | tail, two processes for every Control Center "get")
+# 주의(성능): 이걸 바꾸면 느려져요 — 제어 센터가 열릴 때마다 부르는 함수라 셸 내장 명령(read)만 써요.
 raw_mode() {
   local m="" l
   if [[ -r $1 ]]; then
@@ -328,6 +335,7 @@ case "${1:-get}" in
     [[ -n $m ]] || { echo "usage: $0 set performance|balanced|saver" >&2; exit 2; }
     exec 9> "${XDG_RUNTIME_DIR:-/tmp}/delay-perfmode.lock"; flock 9
     shell_notify "$m"              # the chip and the glass answer at once; the rest follows
+    # 순서 중요: 먼저 이전 모드가 바꾼 것을 모두 되돌리고(leave), 새 모드를 저장한 다음에 적용해요(enter).
     leave
     write_mode "$m"
     enter "$m"

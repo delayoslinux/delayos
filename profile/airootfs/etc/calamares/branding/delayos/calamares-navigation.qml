@@ -1,3 +1,5 @@
+// 하는 일: 설치 프로그램 아래쪽 버튼 줄(뒤로/다음)이에요.
+// 부르는 곳: Calamares가 branding.desc의 "navigation: qml,bottom" 설정으로 불러와요 (설치 프로그램 시작 때).
 // Bottom button row (ui-spec §11.1): ghost "뒤로" + accent primary with a leading glyph,
 // bottom-right, 32 px from the edges. Hidden on Welcome (it has its own centred button),
 // during installation and on the Done page.

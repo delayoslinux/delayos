@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# 하는 일: mkinitcpio -P와 같은 일을 하되 initramfs 이미지를 전부 동시에 만들어요 (걸리는 시간이 절반쯤).
+# 부르는 곳: Calamares shellprocess_initcpio.conf (설치 때), delay-boot-tune, delay-deploy.
 # The same as "mkinitcpio -P", but every image of every preset is built at the same time:
 # mkinitcpio runs one image after the other, and most of its work (collecting and compressing
 # the files of one image) uses one CPU. Each image gets its own copy of its preset with only
@@ -9,6 +11,7 @@
 #   delay-initramfs-all [mkinitcpio options...]     exit status: that of the first image that failed
 set -u
 shopt -s nullglob
+# 임시 폴더를 못 만들면 보통 방식(mkinitcpio -P)으로 대신 만들어요.
 tmp=$(mktemp -d /tmp/delay-initramfs.XXXXXX) || exec mkinitcpio -P "$@"
 trap 'rm -rf "$tmp"' EXIT
 pids=() names=()
@@ -20,12 +23,14 @@ for p in /etc/mkinitcpio.d/*.preset; do
     [[ -n $e ]] || continue
     f="$tmp/$n-$e.preset"
     { cat "$p"; printf "\nPRESETS=('%s')\n" "$e"; } > "$f"
+    # 주의(성능): 이걸 바꾸면 느려져요 — 끝의 & 로 이미지를 동시에 만들어요. 하나씩 만들면 시간이 두 배쯤 걸려요 (65초 대 32초).
     mkinitcpio -p "$f" "$@" > "$tmp/$n-$e.log" 2>&1 &
     pids+=($!); names+=("$n-$e")
   done
 done
 rc=0
 for i in "${!pids[@]}"; do
+  # 시작한 순서대로 끝나기를 기다렸다가 기록을 하나씩 보여 줘요 (여러 이미지의 글이 섞이지 않게).
   wait "${pids[$i]}"; r=$?
   cat "$tmp/${names[$i]}.log"
   (( r != 0 && rc == 0 )) && rc=$r

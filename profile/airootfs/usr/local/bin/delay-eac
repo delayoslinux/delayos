@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# 하는 일: Easy Anti-Cheat용 안티치트 모드를 점검(status)·설치(setup)·부팅(boot)해요.
+# 부르는 곳: 설정 앱 > 앱 지원 (settings/sb/appsupport.py), delay-eac-facts.service (부팅 1분 뒤 facts).
 # DelayOS: Easy Anti-Cheat Linux v2 (EAC) helper (docs/ko/eac-linux-v2.md). The anti-cheat mode is
 # linux-delayos-eac, signed with the DelayOS key (Epic: approval pending), started through shim + the
 # DelayOS-signed GRUB/systemd-boot, with the DelayOS CA as MOK.
@@ -164,6 +166,7 @@ def cpu_vendor():
 
 def pkg_version(name):
     """Installed version ("[epoch:]ver-rel") from pacman's local database, without starting pacman."""
+    # 주의(성능): 이걸 바꾸면 느려져요 — pacman을 실행하지 않고 폴더 이름만 읽어서 버전을 알아내요.
     for d in glob.glob(f"/var/lib/pacman/local/{glob.escape(name)}-*"):
         base = os.path.basename(d)
         parts = base.rsplit("-", 2)
@@ -257,6 +260,7 @@ EFI_LINES = None
 
 def efibootmgr_lines():
     global EFI_LINES
+    # 주의(성능): 이걸 바꾸면 느려져요 — efibootmgr는 한 번만 실행하고 결과를 기억해 둬요.
     if EFI_LINES is None:
         EFI_LINES = run(["efibootmgr"])[1].splitlines()
     return EFI_LINES
@@ -331,6 +335,7 @@ def promote_eac_entry():
     firmware entry first in BootOrder. Until then it stays out of the way: shim would refuse its GRUB and
     every boot would stop at "Verification failed: (0x1A) Security Violation"."""
     num = eac_nvram_num()
+    # 안전 확인: DelayOS 인증서가 MOK에 등록된 뒤에만 부팅 순서 맨 앞으로 옮겨요. 이 검사를 빼면 부팅이 막힐 수 있어요.
     if not num or not os.path.isfile(CA_CER) or mok_info()["delayos"] != "enrolled":
         return False
     order = boot_order()
@@ -545,6 +550,7 @@ def gather():
     if eac_running and shutil.which("sbverify") and os.path.exists(CA_CRT) and os.access(vmlinuz, os.R_OK):
         image_ok = run(["sbverify", "--cert", CA_CRT, vmlinuz])[0] == 0
 
+    # 주의(성능): 이걸 바꾸면 느려져요 — /proc/config.gz 압축 풀기는 앞의 검사를 모두 통과했을 때만 해요.
     def acpi_upgrade():
         # only asked when every earlier kernel check passed (the anti-cheat kernel runs): the normal
         # kernel's status no longer decompresses /proc/config.gz each time
@@ -1132,6 +1138,7 @@ def setup_grub(esp, sbdir):
         f.write(GRUB_SCRIPT_TEXT % {"script": GRUB_SCRIPT, "pkg": EAC_PKG, "opts": EAC_CMDLINE, "drop": drop,
                                     "title": ENTRY_TITLE, "id": ENTRY_ID})
     os.chmod(GRUB_SCRIPT, 0o755)
+    # 순서 중요: GRUB_TOP_LEVEL을 먼저 넣어야 아래 grub-mkconfig가 일반 커널을 기본 항목으로 둬요.
     ensure_grub_top_level()
     sh(["grub-mkconfig", "-o", GRUB_CFG], "grub-mkconfig")
     if ENTRY_TITLE not in (read(GRUB_CFG) or ""):
@@ -1472,6 +1479,7 @@ LAUNCHER_URL = "https://launcher-public-service-prod06.ol.epicgames.com/launcher
 
 
 def cmd_launcher(args):
+    # 주의(성능): 이걸 바꾸면 느려져요 — urllib은 launcher 명령에서만 불러와요. 맨 위로 올리면 status·facts도 느려져요.
     import urllib.request
     home = os.path.expanduser("~")
     d = os.path.join(os.environ.get("XDG_DATA_HOME", os.path.join(home, ".local/share")), "delayos/epic")

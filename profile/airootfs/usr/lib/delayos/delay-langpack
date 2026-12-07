@@ -23,6 +23,9 @@ DIET=/etc/pacman.d/delayos-noextract.conf
 PENDING=/var/lib/delay/langpack-pending
 LOG=/var/log/delayos-langpack.log
 UNIT=delay-langpack.service
+# 하는 일: 시스템 언어의 번역 파일과 입력기를 받아 와요 (rules: pacman 규칙 쓰기, queue: 예약, run: 실제 설치).
+# 부르는 곳: delay-setlang (언어를 바꿀 때 rules/queue), delay-langpack.service (예약이 있을 때 run).
+# 참고: 이 머리말은 사용법으로 찍히는 줄 범위(sed -n 으로 $0 을 읽는 줄) 밖에 있어야 해서 여기에 있어요.
 
 say() { printf 'delay-langpack: %s\n' "$*"; }
 in_chroot() { systemd-detect-virt -q --chroot 2>/dev/null; }
@@ -105,6 +108,7 @@ cmd_missing() {
     rx+="${rx:+|}$l"
   done
   # a quick filter first (pacman -Ql lists about a million paths), then the exact patterns
+  # 주의(성능): 이걸 바꾸면 느려져요 — 백만 줄쯤 되는 목록을 grep 으로 먼저 줄인 뒤에만 느린 셸 비교를 해요.
   LC_ALL=C pacman -Ql 2>/dev/null | grep -E "[/_]($rx)([/_.@-]|\.qm$|\.pak$)" | while read -r pkg path; do
     [[ $path == */ || -e $path ]] && continue
     for p in "${pats[@]}"; do
@@ -137,7 +141,9 @@ finish() { rm -f "$PENDING"; systemctl disable "$UNIT" >/dev/null 2>&1; }
 
 cmd_run() {
   local want=() miss=() re=() files=() n v f i t ok=1
+  # 꼭 있어야 해요: 예약 파일이 없으면 아무 일도 하지 않고 유닛도 꺼요 (부팅 때 헛돌지 않게).
   [[ -e $PENDING ]] || { systemctl disable "$UNIT" >/dev/null 2>&1; return 0; }
+  # 여기부터 이 함수가 찍는 글은 모두 기록 파일($LOG)로 가요.
   exec >> "$LOG" 2>&1
   echo "---- $(date '+%F %T')"
   for i in $(seq 90); do [[ -e /var/lib/pacman/db.lck ]] || break; sleep 2; done

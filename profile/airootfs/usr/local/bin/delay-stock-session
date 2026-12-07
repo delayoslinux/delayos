@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# 하는 일: DelayOS 셸 없이 순정 KDE Plasma로 로그인해요 (업데이트로 화면이 깨졌을 때 쓰는 복구용 세션).
+# 부르는 곳: /usr/share/wayland-sessions/delay-stock.desktop (로그인 화면에서 그 세션을 고를 때).
 # Recovery session: plain KDE Plasma without the DelayOS shell (top bar, dock, widgets).
 # For when an update broke DelayShell and the normal session shows a black or broken desktop: choose
 # "Plasma (stock, recovery)" in the login screen's session menu. It uses its own empty config folder, so

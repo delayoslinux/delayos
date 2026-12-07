@@ -1,4 +1,6 @@
 #!/usr/bin/python3
+# 하는 일: 게임이 도는 동안 알림 배너를 막아요. 마지막 게임이 끝나면 스스로 끝나요.
+# 부르는 곳: delay-gamemode hook-start (게임이 시작될 때, 사용자 세션에서).
 """delay-notify-inhibit: no notification banners while a game runs (round 18), like Windows' focus assist "when
 I'm playing a game". Started by delay-gamemode hook-start in the user's session; one per session.
 
@@ -13,6 +15,7 @@ gamemoded is gone, or after SIGTERM. Settings: ~/.config/delayosrc [Gaming] Mute
 import os, signal, sys
 
 def main():
+    # gi(GLib)가 없으면 아무것도 안 하고 조용히 끝나요. 알림 때문에 게임 시작이 막히면 안 되니까요.
     try:
         from gi.repository import Gio, GLib
     except Exception:
@@ -62,6 +65,7 @@ def main():
             return False
         return True
 
+    # 5초마다 GameMode에 게임 수를 물어요. 게임이 도는 동안에만 떠 있어서 평소에는 비용이 없어요.
     GLib.timeout_add_seconds(5, tick)
     for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, s, lambda *a: (loop.quit(), False)[1])

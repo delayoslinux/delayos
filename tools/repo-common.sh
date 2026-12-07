@@ -1,4 +1,6 @@
 #!/hint/bash
+# 하는 일: repo-build / repo-publish / repo-update가 같이 쓰는 함수와 저장소 정보예요.
+# 부르는 곳: 실행하지 않고 source(.)로 불러 써요 (tools/repo-build.sh, repo-publish.sh, repo-update.sh).
 # Shared by tools/repo-build.sh, repo-publish.sh and repo-update.sh (docs/ko/packaging.md).
 #
 # Repositories and where they live:

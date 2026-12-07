@@ -1,4 +1,6 @@
 #!/bin/sh
+# 하는 일: 터미널에서 Windows 명령 프롬프트(wine cmd)를 열어요. Delay Engine과 같은 Wine 폴더를 써요.
+# 부르는 곳: delay-terminal이 만든 Konsole 프로필 "Windows Command Prompt" (사용자가 그 탭을 열 때).
 # Windows Command Prompt in the terminal (Konsole profile "Windows Command Prompt (Delay Engine)", written by
 # delay-terminal): wine cmd in the Wine prefix Delay Engine uses for its "Wine" runtime
 # (delay-open: ~/.local/share/delay/windows-wine), so files and settings are the same as for Windows apps.

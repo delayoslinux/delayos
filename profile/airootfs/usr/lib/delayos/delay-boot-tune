@@ -11,6 +11,9 @@
 #                                    does "install" and rebuilds the initramfs images
 #   delay-boot-tune status           what "migrate" would do, changes nothing
 #
+# 하는 일: 부팅을 빠르게 하는 설정(fstab 옵션, mkinitcpio 설정)을 설치된 시스템에 넣어요.
+# 부르는 곳: delay-postinstall (설치 때), delay-deploy (복구 때), delayos-settings-base.install (패키지 업데이트 때 한 번).
+# 참고: 이 머리말은 사용법으로 찍히는 줄 범위(sed -n 으로 $0 을 읽는 줄) 밖에 있어야 해서 여기에 있어요.
 # Round 2, fstab. PID 1 stops starting mount jobs for up to a second once the mount table has
 # changed more than five times within a second, and the first moments of userspace always use that
 # up. /home, /var/log, the other btrfs subvolumes, /tmp and the EFI partition were then mounted
@@ -128,6 +131,7 @@ do_migrate() {
     fi
     echo "delay-boot-tune: nothing changed ($why)"; return 0
   fi
+  # 순서 중요: fstab을 고치기 전에 원본을 먼저 백업해요 (백업이 이미 있으면 덮어쓰지 않아요).
   [[ -e $BACKUP ]] || cp -a /etc/fstab "$BACKUP" || { echo "delay-boot-tune: cannot back up /etc/fstab, nothing changed"; return 0; }
   # the new table must pass the same check as the old one
   new=$(mktemp) || return 0
@@ -135,6 +139,7 @@ do_migrate() {
   if command -v findmnt >/dev/null 2>&1; then
     findmnt --verify --tab-file /etc/fstab >/dev/null 2>&1; old=$?
     findmnt --verify --tab-file "$new" >/dev/null 2>&1; rc=$?
+    # 안전장치: 원래 fstab은 검사를 통과했는데 새 fstab만 걸리면 아무것도 바꾸지 않아요.
     if (( rc != 0 && old == 0 )); then
       rm -f "$new"; mkdir -p "${MARK%/*}" && echo "skipped: findmnt --verify rejects the new fstab" > "$MARK"
       echo "delay-boot-tune: nothing changed (findmnt --verify rejects the new fstab)"; return 0
@@ -146,6 +151,7 @@ do_migrate() {
   echo "delay-boot-tune: faster boot set-up applied (previous fstab: $BACKUP), rebuilding the initramfs"
   mkdir -p "${MARK%/*}"
   # all images at once (delay-initramfs-all); on an error once more one by one, for the messages
+  # 주의(성능): 이걸 바꾸면 느려져요 — 이미지를 한꺼번에 만드는 delay-initramfs-all이 mkinitcpio -P보다 두 배쯤 빨라요.
   local all=(mkinitcpio -P); [[ -x /usr/lib/delayos/delay-initramfs-all ]] && all=(/usr/lib/delayos/delay-initramfs-all)
   if "${all[@]}" >/dev/null 2>&1 || mkinitcpio -P; then
     echo "done $(date -u +%F)" > "$MARK"

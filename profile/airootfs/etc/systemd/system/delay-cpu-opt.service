@@ -1,3 +1,5 @@
+# 하는 일: 설치 때 오프라인이라 미뤄 둔 CPU 최적화 패키지 전환을 해요.
+# 부르는 곳: delay-cpu-opt가 미룰 때 켜요 (부팅 때, pending 파일이 있을 때만. 부팅은 이걸 기다리지 않아요).
 [Unit]
 Description=DelayOS: switch to CPU-optimized packages (deferred from the installation)
 Documentation=file:///usr/local/bin/delay-cpu-opt

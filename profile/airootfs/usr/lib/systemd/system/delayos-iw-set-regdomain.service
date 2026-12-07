@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: ISC
 # SPDX-FileCopyrightText: 2025 Thomas Duckworth <tduck@filotimoproject.org>
+# 하는 일: 시간대를 보고 Wi-Fi 지역(규제 도메인)을 맞춰요 (/usr/lib/iw-set-regdomain).
+# 부르는 곳: udev 규칙 85-iw-regulatory.rules (Wi-Fi 장치가 잡힐 때), delayos-iw-set-regdomain.path.
 
 [Unit]
 Description=Set Wireless Regulatory Domain on Timezone Change

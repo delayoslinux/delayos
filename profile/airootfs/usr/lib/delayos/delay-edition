@@ -16,7 +16,10 @@
 #
 # State: /var/lib/delay/edition (lite|full; older installations: minimal), /var/lib/delay/edition-removed
 # (names pacman really removed, which restore installs again). Log: /var/log/delayos-edition.log
+# 하는 일: 에디션(Full/Lite)을 기록하고, Lite면 목록의 패키지를 지워요. 나중에 Full로 되돌리거나 Proton만 설치할 수도 있어요.
+# 부르는 곳: delay-postinstall (설치 때 apply), delay-sys-helper (스토어·설정에서 restore/proton), delay-medium (names).
 set -u
+# 순서 중요: 메시지 언어를 먼저 정하고 나서 LC_ALL=C로 바꿔요 (바꾼 뒤에는 언어를 알 수 없어요).
 . /usr/lib/delayos/delay-lang.sh
 export LC_ALL=C
 LIST=${DELAYOS_EDITION_LIST:-/usr/share/delayos/minimal-remove.list}
@@ -56,6 +59,7 @@ declare -A INST=()
 installed_set() {
   local n out rc; declare -A miss=(); INST=()
   (( $# )) || return 0
+  # 주의(성능): 이걸 바꾸면 느려져요 — 이름마다 pacman -Qq를 부르는 대신 pacman -T 한 번으로 전부 확인해요.
   out=$(pacman -T "$@" 2>/dev/null); rc=$?
   if (( rc != 0 && rc != 127 )); then
     for n; do installed "$n" && INST[$n]=1; done; return 0
@@ -136,6 +140,7 @@ cmd_apply() {
   screen
   if (( ${#SCREENED[@]} )); then
     out=${SCREEN_OUT:-$(would_remove "${SCREENED[@]}")}
+    # 안전장치: 지켜야 할 패키지가 함께 지워지게 되면 아무것도 지우지 않고 그만둬요.
     for k in "${keep[@]}"; do
       if grep -qxF "$k" <<< "$out"; then
         say "the removal would take the protected $k: nothing removed (Lite keeps the Full packages)"
@@ -143,6 +148,7 @@ cmd_apply() {
       fi
     done
     say "Lite: removing ${#SCREENED[@]} packages (and what only they needed)"
+    # 순서 중요: 지우기 전에 지울 목록을 먼저 적어 둬요. 나중에 Full로 바꿀 때 이 목록으로 다시 설치해요.
     printf '%s\n' "$out" > "$REMOVED"
     "${PACMAN[@]}" -Rns "${SCREENED[@]}" >> "$LOG" 2>&1; rc=$?
     if (( rc )); then say "pacman -Rns failed (rc=$rc, $LOG): nothing removed"; rm -f "$REMOVED"
@@ -223,6 +229,7 @@ cmd_proton() {
 
 cmd_status() {
   local s=""
+  # 주의(성능): 이걸 바꾸면 느려져요 — 스토어가 자주 묻는 값이라 cat 프로세스 대신 bash 내장 read로 읽어요.
   { read -r s < "$STATE"; } 2>/dev/null     # a read, not a cat process (the Store asks this)
   [[ $s == lite || $s == minimal ]] && echo lite || echo full
 }

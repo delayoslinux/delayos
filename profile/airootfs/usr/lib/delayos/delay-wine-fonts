@@ -1,4 +1,6 @@
 #!/bin/bash
+# 하는 일: Wine 프로그램에서 한글(일본어·중국어) 글자가 보이도록 wine.inf에 글꼴 대체 규칙을 넣어요.
+# 부르는 곳: pacman 훅 75-delay-wine-fonts.hook (wine.inf가 바뀔 때), delayos-settings-base.install, delay-postinstall.
 # delay-wine-fonts: Korean (and Japanese/Chinese) text in Wine programs (docs/reports/wine-korean.md).
 #
 #   delay-wine-fonts            (root) idempotent; run by the pacman hook 75-delay-wine-fonts.hook
@@ -51,6 +53,7 @@ render() {
   ' "$INF"
 }
 
+# 임시 파일을 같은 폴더에 만들어야 아래의 mv 가 파일을 한 번에 바꿔치기해요 (반쯤 쓰인 파일이 남지 않아요).
 tmp=$(mktemp "${INF%/*}/.wine.inf.XXXXXX" 2>/dev/null) || tmp=$(mktemp)
 trap 'rm -f "$tmp"' EXIT
 if ! render > "$tmp" || [[ ! -s $tmp ]]; then
@@ -58,6 +61,7 @@ if ! render > "$tmp" || [[ ! -s $tmp ]]; then
   [[ $mode == --check ]] && exit 1
   exit 0
 fi
+# 내용이 같으면 파일을 다시 쓰지 않아요. 시간 도장이 바뀌면 Wine 이 프리픽스를 전부 다시 설정하거든요.
 if cmp -s "$tmp" "$INF"; then
   exit 0
 fi

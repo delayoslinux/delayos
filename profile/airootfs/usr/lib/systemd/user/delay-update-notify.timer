@@ -1,3 +1,5 @@
+# 하는 일: 로그인 15분 뒤, 그다음 12시간마다 업데이트 확인을 시작해요.
+# 부르는 곳: timers.target.d/10-delay-update-notify.conf (로그인 때 자동으로 걸려요).
 # DelayOS: look for updates 15 minutes after login (the desktop has settled), then every 12 hours
 [Unit]
 Description=DelayOS: look for updates

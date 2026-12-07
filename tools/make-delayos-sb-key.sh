@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# 하는 일: 안티치트 모드용 Secure Boot 서명 키를 빌드 PC에 한 번 만들어요.
+# 부르는 곳: 개발자가 한 번만 직접 실행해요.
 # Creates the DelayOS Secure Boot keys on the build host (run once, keep them forever).
 #
 #   sudo tools/make-delayos-sb-key.sh [OUTDIR]        default OUTDIR: /root/delayos-keys

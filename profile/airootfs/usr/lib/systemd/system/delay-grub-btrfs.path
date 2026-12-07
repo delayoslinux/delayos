@@ -1,3 +1,5 @@
+# 하는 일: 스냅샷 폴더(/.snapshots)가 바뀌는지 지켜봐요.
+# 부르는 곳: grub-btrfsd.service.d/10-delay-ondemand.conf (grub-btrfsd가 켜져 있으면 부팅 때).
 [Unit]
 Description=DelayOS: refresh the GRUB snapshot menu when a snapshot is created or removed
 Documentation=file:///usr/lib/systemd/system/grub-btrfsd.service.d/10-delay-ondemand.conf

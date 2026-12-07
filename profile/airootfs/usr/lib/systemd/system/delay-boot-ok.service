@@ -1,3 +1,5 @@
+# 하는 일: 정상 종료·재시작 때도 "부팅 성공"을 기록해요 (3번 실패하면 복구가 뜨는 장치). 시작할 때는 프로세스가 없어요.
+# 부르는 곳: multi-user.target (delay-postinstall이 켜 둬요). 실제 일은 종료할 때 ExecStop에서 해요.
 [Unit]
 Description=DelayOS: report a successful start to the boot loader (recovery after 3 failed starts)
 Documentation=file:///etc/grub.d/45_delayos-recovery

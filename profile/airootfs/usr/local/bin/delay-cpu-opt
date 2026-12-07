@@ -33,6 +33,9 @@
 # and the file from before is kept as /etc/pacman.conf.delay-bak.
 # Exit codes: 0 ok, 2 usage, 3 nothing to do (CPU not supported / no repository for it yet),
 #             10 deferred (offline), 1 failed.
+# 하는 일: DelayOS 저장소([delayos])와 이 CPU에 맞춘 최적화 저장소(v3/v4/znver)를 pacman.conf에 넣고 패키지를 바꿔요.
+# 부르는 곳: delay-postinstall (설치 때), delay-cpu-opt.service (오프라인이라 미뤄졌을 때 부팅 뒤), 드라이버 앱 (delay-sys-helper 경유).
+# 참고: 이 머리말은 사용법으로 찍히는 줄 범위(sed -n 으로 $0 을 읽는 줄) 밖에 있어야 해서 여기에 있어요.
 set -u
 # message language (English default, Korean for a Korean session); before LC_ALL=C. Builtins only.
 if [[ -r /usr/lib/delayos/delay-lang.sh ]]; then . /usr/lib/delayos/delay-lang.sh
@@ -46,6 +49,7 @@ export LC_ALL=C
 # (the cache lives in /run or $XDG_RUNTIME_DIR, both empty after a reboot). While the cache is newer
 # than all of them it is printed before bash has even read the rest of this file: 9 ms -> about 1 ms.
 STATUS_CACHE=""
+# 주의(성능): 이걸 바꾸면 느려져요 — 설정 앱이 열릴 때마다 묻는 값이라, 캐시가 새것이면 나머지를 읽기도 전에 답하고 끝나요 (9 ms → 1 ms).
 if [[ ${1:-} == status && ${DELAYOS_CPUOPT_NOCACHE:-0} != 1 ]]; then
   if [[ $EUID -eq 0 ]]; then STATUS_CACHE=/run/delay-cpu-opt.status; else STATUS_CACHE=${XDG_RUNTIME_DIR:-/nonexistent}/delay-cpu-opt.status; fi
   # the text answer is in the caller's language: one cache per language (JSON is the same for all)
@@ -116,6 +120,7 @@ cpu_field() {
 }
 
 # installed? (exact package name) from pacman's local database directory, without starting pacman
+# 주의(성능): 이걸 바꾸면 느려져요 — pacman 을 띄우면 한 번에 40 ms 넘게 걸려서, 폴더 이름만 보고 설치 여부를 알아내요.
 pkg_installed() {
   local d
   for d in /var/lib/pacman/local/"$1"-*; do
@@ -265,6 +270,7 @@ do_repo_setup() {
     return 3
   fi
   # the key first: a [delayos] block whose key pacman does not trust would break pacman -Sy
+  # 순서 중요: 서명 키를 먼저 믿게 한 뒤에 저장소를 적어요. 반대로 하면 pacman -Sy 가 통째로 실패해요.
   if ! trust_delay_key; then
     sed -i "/^$BASE_BEGIN\$/,/^$BASE_END\$/d" "$CONF"
     return 1
@@ -397,6 +403,7 @@ do_enable() {
   # CachyOS publishes no znver5 repositories: Zen 5 uses its znver4 ones
   [[ $SOURCE == cachyos && $level == znver5 ]] && level=znver4
   local isa=$level; [[ $isa == znver4 || $isa == znver5 ]] && isa=v4
+  # 꼭 있어야 해요: CPU 가 못 돌리는 수준의 패키지를 깔면 프로그램이 전부 죽어요. 그래서 켜기 직전에 한 번 더 확인해요.
   isa_supported "$isa" || { fail2 "x86-64-$isa 지원을 확인하지 못했습니다" "Could not confirm x86-64-$isa support"; exit 3; }
   mkdir -p "$VARDIR"
 
@@ -427,6 +434,7 @@ do_enable() {
 
   wait_lock || { fail2 "다른 패키지 작업이 실행 중입니다" "Another package operation is running"; exit 1; }
   say2 "CPU 수준: $level  ($SOURCE 최적화 저장소 사용)" "CPU level: $level  (using the $SOURCE optimized repositories)"
+  # 순서 중요: pacman.conf 를 고치기 전에 원본을 먼저 복사해 둬요. 실패하면 이 복사본으로 되돌려요 (revert_conf).
   [[ -n $was ]] || cp -f "$CONF" "$BACKUP"
   ensure_multilib
 
@@ -577,6 +585,7 @@ do_disable() {
   # Every level-built package that Arch has goes back to the Arch build, in one transaction.
   # Not "pacman -Syuu": that would also downgrade DelayOS's own packages (pahole, AUR builds).
   # the sync list once into a set (was one grep over ~15000 names per package: about 1500 processes)
+  # 주의(성능): 이걸 바꾸면 느려져요 — 저장소 목록을 한 번만 읽어 표에 담아요. 패키지마다 grep 을 돌리면 프로그램이 1500번쯤 떠요.
   local back=() p
   local -A avail=()
   while read -r p; do [[ -n $p ]] && avail[$p]=1; done < <(pacman -Slq 2>/dev/null)

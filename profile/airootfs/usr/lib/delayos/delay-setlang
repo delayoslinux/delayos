@@ -1,4 +1,6 @@
 #!/bin/bash
+# 하는 일: 시스템 언어를 바꿔요 (locale.conf, Plasma 언어, 키보드 배열, 입력기).
+# 부르는 곳: delay-livelang (라이브 부팅 때), delay-postinstall (설치 때), delay-sys-helper set-lang (설정 앱에서 언어를 바꿀 때).
 # delay-setlang [--keep-keyboard] [--no-packages] LANG [HOME...]   (root) the system language of DelayOS
 # (docs/en/i18n.md). Works for every language: the defaults per language are in
 # /usr/share/delayos/languages.conf (locale, keyboard layouts, fcitx5 input method).
@@ -176,6 +178,7 @@ done
 NONLATIN=" am ara bd bg bt by cn eg ge gr il in iq ir jo kg kh kz la lk ma mk mm mn mv np pk rs ru sy th tj tz ua "
 latin_first() { # $1 layouts, $2 variants -> "layouts|variants" with us in front of a non-Latin first layout
   local l=$1 v=$2 first=${1%%,*} fv=${2%%,*}
+  # 꼭 있어야 해요: 한글·키릴 같은 배열만 있으면 로그인 화면에서 영문 비밀번호를 칠 수 없어서, us 를 맨 앞에 둬요.
   if [[ $NONLATIN == *" $first "* && ! ( $first == rs && $fv == latin ) && ! ( $first == cn && -z $fv ) ]]; then
     l=us,$l; v=,$v
   fi
@@ -274,6 +277,7 @@ keys_sec() {   # keys_sec NAME "k1 k2" -> an fcitx5 key list section
 set_keys() {   # set_keys CONFIG
   local c=$1 cur
   cur=$(awk '/^\[/ { s = ($0 == "[Hotkey/TriggerKeys]"); next } s && /^[0-9]+=/ { sub(/^[0-9]+=/, ""); printf "%s%s", n++ ? " " : "", $0 }' "$c" 2>/dev/null)
+  # 사용자가 직접 바꾼 전환 키는 건드리지 않아요. 비어 있거나 DelayOS 가 썼던 값일 때만 새로 써요.
   [ -z "$cur" ] || printf '%s\n' "$ik_ours" | grep -qxF -- "$cur" || return 0
   [ -f "$c" ] || cp /etc/skel/.config/fcitx5/config "$c" 2>/dev/null || : > "$c"
   awk -v rep="$(keys_sec TriggerKeys "$ik_trig"; echo; keys_sec AltTriggerKeys "$ik_alt"; echo; keys_sec ActivateKeys "$ik_on"; echo; keys_sec DeactivateKeys "$ik_off")" '
@@ -290,6 +294,7 @@ done
 # ---- Flatpak: Locale extensions of the system language and English ----
 if command -v flatpak >/dev/null 2>&1; then
   fl="$ll;en"; [ "$ll" = en ] && fl=en
+  # 뒤에서(&) 돌려요: flatpak 설정이 느려도 언어 바꾸기가 기다리지 않게요.
   ( flatpak config --system --set languages "$fl"; flatpak config --system --set extra-languages "$uil" ) >/dev/null 2>&1 </dev/null &
 fi
 
@@ -300,6 +305,7 @@ case $t_ime in
   hangul) imepkg=fcitx5-hangul ;; mozc) imepkg=fcitx5-mozc ;; pinyin) imepkg=fcitx5-chinese-addons ;;
   chewing) imepkg=fcitx5-chewing ;; unikey) imepkg=fcitx5-unikey ;;
 esac
+# 입력기가 이미 깔려 있으면 imepkg 를 비워서, 아래에서 아무것도 설치하지 않게 해요.
 [ -n "$imepkg" ] && pacman -Qq "$imepkg" >/dev/null 2>&1 && imepkg=
 if is_live && ! in_chroot; then
   # live session: only what the install medium carries, in the background (no translations: RAM)

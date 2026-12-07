@@ -21,6 +21,9 @@
 # packages/delayos-live-only.list has the same format: files that only the live ISO needs.
 #
 # DELAYOS_REPO_ROOT overrides the repository root (default: the parent directory of tools/).
+# 하는 일: airootfs의 어느 파일이 어느 delayos-* 패키지에 들어가는지(files.list) 관리하고 검사해요.
+# 부르는 곳: build.sh, packages/delayos-*/PKGBUILD, .github/workflows/packages.yml.
+# 참고: 이 머리말은 사용법으로 찍히는 줄 범위(sed -n 으로 $0 을 읽는 줄) 밖에 있어야 해서 여기에 있어요.
 set -euo pipefail
 export LC_ALL=C.UTF-8
 

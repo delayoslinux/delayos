@@ -1,4 +1,6 @@
 #!/bin/bash
+# 하는 일: Windows가 같이 깔린 PC에서 하드웨어 시계를 현지 시각으로 한 번 바꿔요 (두 OS의 시계가 9시간 어긋나는 문제).
+# 부르는 곳: delay-rtc-windows.service (시계가 네트워크로 맞춰진 순간 .path 유닛이 시작), delayos-settings-base.install (패키지 업데이트 때).
 # DelayOS: hardware clock in local time next to Windows, once, for a system installed before the installer
 # did it (docs/bughunt/area-a.md A12, docs/bughunt/round2-crosscheck.md X1). Windows keeps the hardware clock
 # in local time, Linux in UTC: each system showed a clock 9 hours off after the other one had run.
@@ -15,6 +17,7 @@
 # that package. Without Windows: a few file tests in the shell, no other program.
 # Exit: 0 = done before, done now, or nothing to do; 75 = Windows is there but the clock is not synchronised.
 DONE=/var/lib/delay/rtc-windows.done
+# 주의(성능): 이걸 바꾸면 느려져요 — Windows 가 없는 PC 에서는 셸 검사만 하고 끝나야 해요. 다른 프로그램을 띄우지 않아요.
 [[ -e $DONE || -d /run/archiso || ! -d /run/systemd/system ]] && exit 0
 win=0
 for d in /boot/efi /efi /boot; do
@@ -31,6 +34,7 @@ fi
 (( win )) || exit 0
 command -v timedatectl >/dev/null 2>&1 || exit 0
 if [[ $(timedatectl show -p LocalRTC --value 2>/dev/null) != yes ]]; then
+  # 꼭 있어야 해요: 시계가 네트워크로 맞춰진 뒤에만 바꿔요. 틀린 시각을 하드웨어 시계에 쓰면 안 돼요.
   [[ $(timedatectl show -p NTPSynchronized --value 2>/dev/null) == yes ]] || exit 75
   timedatectl set-local-rtc 1 >/dev/null 2>&1 || exit 75
   [[ $(timedatectl show -p LocalRTC --value 2>/dev/null) == yes ]] || exit 75

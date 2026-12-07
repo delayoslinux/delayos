@@ -15,6 +15,9 @@
 # Only kernel samples are recorded (":k"): no user-space addresses, file names or keystrokes of
 # programs end up in the profile. The folder holds perf.data.zst, the kernel version and build ID,
 # and the commands that were used.
+# 하는 일: 커널이 어디서 시간을 쓰는지 10~20분 기록해요 (AutoFDO/Propeller 최적화용 프로필).
+# 부르는 곳: 사용자가 터미널에서 sudo delay-kprofile로 직접 실행해요. 소스 체크아웃에서는 tools/profile/delay-kprofile이 불러요.
+# 참고: 이 머리말은 사용법으로 찍히는 줄 범위(sed -n 으로 $0 을 읽는 줄) 밖에 있어야 해서 여기에 있어요.
 set -euo pipefail
 . /usr/lib/delayos/delay-lang.sh
 
@@ -58,7 +61,9 @@ restore() {
   return 0
 }
 trap restore EXIT
+# Ctrl+C 같은 신호도 exit로 바꿔요. 그래야 위의 EXIT 트랩(restore)이 꼭 돌아요.
 trap 'exit 130' INT TERM HUP
+# 순서가 중요해요: 예전 값을 위에서 저장하고 되돌리는 트랩을 건 다음에 값을 바꿔요.
 sysctl -q kernel.perf_event_paranoid=-1 kernel.kptr_restrict=0 || true
 
 # ---- which branch-stack event works on this CPU
@@ -155,6 +160,7 @@ zstd -q -T0 -19 --rm "$OUT/perf.data" -o "$OUT/perf.data.zst"
 # only the files written here (was chown -R of the whole folder: "-o /" would have given every file away)
 [[ -n ${SUDO_USER:-} ]] && (cd "$OUT" && chown "$SUDO_USER" kernel-release.txt proc-version.txt info.txt perf-record.log \
   kernel-buildid.txt running-kernel-buildid.txt perf.data.zst) 2>/dev/null || true
+# 결과 폴더가 USB 메모리일 수 있어서, 뽑기 전에 디스크에 다 쓰이도록 해요.
 sync
 if [[ $DELAY_KO != 1 ]]; then
 cat <<EOF

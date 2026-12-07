@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# 하는 일: 일반 부팅용 Secure Boot 서명 키를 빌드 PC에 한 번 만들어요.
+# 부르는 곳: 개발자가 한 번만 직접 실행해요 (build.sh는 만들어진 키만 써요).
 # Creates the DelayOS GENERAL Secure Boot keys on the build host (run once, keep them forever).
 #
 #   sudo tools/make-delayos-general-key.sh [OUTDIR]        default OUTDIR: /root/delayos-keys

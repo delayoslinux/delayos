@@ -15,6 +15,8 @@
 # You should have received a copy of the GNU General Public License along
 # with this program; if not, write to the Free Software Foundation, Inc.,
 # 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
+# 하는 일: 사용자 세션의 모든 slice를 systemd-oomd 감시 대상으로 표시하는 drop-in을 만들어요.
+# 부르는 곳: systemd 사용자 관리자가 시작할 때(로그인할 때마다) user-generators 폴더에서 자동으로 실행돼요.
 
 
 # Mark all slices of the user manager as systemd-oomd kill candidates.
@@ -23,6 +25,7 @@
 # reads /proc/1/cgroup. If procfs hides PID 1 (hidepid=), that fails with
 # ESRCH and makes every slice, and so the whole user session, unloadable.
 [[ -n "$1" ]] || exit 1
+# 주의(성능): 이걸 바꾸면 느려져요 — 로그인할 때마다 도니까 cat 대신 read 내장 명령으로 읽어요.
 # builtins only (no cat/mkdir process: the generator runs at every start of the user manager, i.e. every login)
 { read -r _ < /proc/1/cgroup; } 2>/dev/null || exit 0
 

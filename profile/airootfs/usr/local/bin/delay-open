@@ -1,4 +1,6 @@
 #!/bin/bash
+# 하는 일: 파일을 더블클릭하면 종류에 맞게 실행해요 (.exe는 Delay Engine, .apk는 Android, .deb/.rpm은 스토어 등).
+# 부르는 곳: delay-open.desktop (파일 연결: 사용자가 파일을 열 때), 스토어, delay-winengine.
 # delay-open: double-click any app file and it just runs.
 #   .exe/.msi/.bat  -> Delay Engine (Proton/Wine prefix; Lite without Proton: Wine, docs/en/install-edition.md)
 #   .apk            -> Android layer (Waydroid, on demand: delay-android-app install)
@@ -8,6 +10,7 @@
 #   .AppImage       -> run directly
 set -u
 f="${1:?usage: delay-open FILE [ARGS...]}"; shift   # ARGS: passed to a Windows program (e.g. an installer's /S)
+# 주의(성능): 이걸 바꾸면 느려져요 — basename을 프로세스로 부르면 더블클릭할 때마다 0.7 ms가 더 들어요
 name=${f%/}; name=${name##*/}      # basename without a process (0.7 ms of every double-click)
 note() { notify-send -a "$1" -i "$2" "$3" "${4:-}" 2>/dev/null; }
 . /usr/lib/delayos/delay-lang.sh
@@ -75,6 +78,7 @@ case "${f,,}" in
         echo no > "$vkc"
       fi
     fi
+    # 주의(성능): 이걸 바꾸면 느려져요 — $(<파일)이나 cat은 서브셸·프로세스를 하나 더 만들어요 (read는 셸 안에서 끝나요)
     vk=; { read -r vk < "$vkc"; } 2>/dev/null      # a read, not a $(<file) subshell
     if [[ $vk == no ]]; then
       novk=1
@@ -186,6 +190,7 @@ case "${f,,}" in
     # prun_s: the seconds until the program itself ended (before that wait)
     prun() {
       local rc t0=$SECONDS
+      # 프로그램의 오류 출력은 그대로 내보내면서, 충돌을 뜻하는 줄만 골라 $plog 파일에 적어 둬요.
       "$@" 2> >(tee -p >(cat >&2) | grep -aE "$crash_re" > "$plog" 2>/dev/null)
       rc=$?; prun_s=$((SECONDS - t0))
       # $! is the process substitution's pid in bash 5.1+, but it is unset when bash did not record one
@@ -211,6 +216,7 @@ case "${f,,}" in
           *)           cd "${abs%/*}" 2>/dev/null; prun "$d/proton" run "$abs" "$@" ;;
         esac
         rc=$?
+        # 설치 프로그램이 자기 복사본만 띄우고 먼저 끝날 수 있어서, 프리픽스 안의 프로그램이 모두 끝날 때까지 기다려요.
         [[ -x $ws ]] && WINEPREFIX="$prefix/pfx" "$ws" -w 2>/dev/null
         proton_ended "$rc" "$prun_s" || exit $rc
         retry_wine=1; break
@@ -227,6 +233,7 @@ case "${f,,}" in
         [[ $proton == /* ]] && ready=1
         compgen -G "$data/Steam/compatibilitytools.d/GE-Proton*/proton" >/dev/null && ready=1
       fi
+      # umu에 필요한 파일이 이미 있거나, Wine이 없거나, 인터넷이 될 때만 umu로 열어요. 아니면 아래의 Wine으로 넘어가요.
       if (( ready )) || ! command -v wine >/dev/null || getent ahosts api.github.com >/dev/null 2>&1; then
         export GAMEID=0 PROTONPATH="$proton"
         prun umu-run "$f" "$@"

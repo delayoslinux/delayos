@@ -1,3 +1,5 @@
+# 하는 일: 하루 한 번 시스템 스냅샷을 찍어요.
+# 부르는 곳: delay-snapshot-daily.timer.
 [Unit]
 Description=DelayOS: daily system snapshot
 Documentation=file:///usr/local/bin/delay-snapshot

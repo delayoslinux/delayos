@@ -1,4 +1,6 @@
 #!/bin/bash
+# 하는 일: 업데이트가 있으면 알림만 띄워요. 설치는 하지 않아요. 기본값은 꺼짐이에요.
+# 부르는 곳: delay-update-notify.service (사용자 타이머: 로그인 15분 뒤, 그다음 12시간마다).
 # delay-update-notify: tells the user that updates are available; it installs nothing. Run in the user's
 # session by delay-update-notify.timer (15 minutes after login, then every 12 hours). The notification asks:
 # "업데이트" (or a click on it) opens Settings › 업데이트 및 드라이버, where the user installs them; "나중에" closes it.
@@ -15,6 +17,7 @@ set -u
 # C.UTF-8: plain parsing, and kwriteconfig6 (Qt) does not warn about a non-UTF-8 locale
 export LC_ALL=C.UTF-8
 
+# 주의(성능): 이걸 바꾸면 느려져요 — 기능이 꺼져 있으면 셸 읽기만 하고 끝나야 해요. kreadconfig6 나 네트워크를 쓰면 안 돼요.
 on=0; inside=
 if [[ -r ${XDG_CONFIG_HOME:-$HOME/.config}/delayosrc ]]; then
   while IFS= read -r line || [[ -n $line ]]; do
@@ -26,6 +29,7 @@ if [[ -r ${XDG_CONFIG_HOME:-$HOME/.config}/delayosrc ]]; then
   done < "${XDG_CONFIG_HOME:-$HOME/.config}/delayosrc"
 fi
 (( on )) || exit 0
+# 게임 모드가 켜져 있으면 이번에는 조용히 넘어가요. 다음 차례에 알려요.
 [[ -s ${XDG_RUNTIME_DIR:-/run/user/$UID}/delay-gaming ]] && exit 0
 
 STATE=${XDG_STATE_HOME:-$HOME/.local/state}/delayos/update-notify

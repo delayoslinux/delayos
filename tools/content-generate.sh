@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# 하는 일: 소스에서 만들어지는 파일(번역 표 TrTable.js, .qm 파일, 커서 테마)을 생성해요.
+# 부르는 곳: build.sh (ISO를 만들기 전), tools/repo-build.sh (패키지를 빌드하기 전).
 # Generates the files of the DelayOS content packages that are made from sources, not committed as they are:
 #   - the shell's translation table DelayUI/TrTable.js          (tools/i18n-jstable.sh: bash + perl)
 #   - the apps' Qt translation tables i18n/<lang>/*.qm          (tools/i18n-qm.sh: python3 + lrelease, qt6-tools)

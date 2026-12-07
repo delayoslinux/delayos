@@ -1,4 +1,6 @@
 #!/usr/bin/python3 -IS
+# 하는 일: 설치된 Proton 중 가장 좋은 것을 Steam Play 기본 도구로 정해요. 사용자가 이미 고른 값은 바꾸지 않아요.
+# 부르는 곳: delay-steam-compat-session (로그인 때, 바뀐 게 있을 때만), 드라이버 앱 (syskit/cpuopt.py).
 # DelayOS: make the best installed Proton the default Steam Play compatibility tool.
 #
 #   delay-steam-compat            set the default when the user has none yet (run at login, cheap)
@@ -244,6 +246,7 @@ def current():
 def watch_libraries():
     """Steam libraries on btrfs without compression (/usr/lib/delayos/delay-steam-nocompress): once now, and
     again whenever Steam's library list changes (a library added later). Not waited for."""
+    # 주의(성능): 이걸 바꾸면 느려져요 — subprocess는 꼭 필요한 이 함수 안에서만 불러와요 (--status는 안 써요).
     import subprocess
     try:
         subprocess.Popen(["systemctl", "--user", "--no-block", "start", "delay-steam-nocompress.service",
@@ -268,6 +271,7 @@ def main(argv):
         return 0
     if not tool:
         return 0                       # nothing better than Valve's Proton installed (yet): try again next login
+    # 안전 확인: Steam이 켜져 있으면 쓰지 않아요 (꺼질 때 config.vdf를 덮어써요). 3을 돌려주면 다음 로그인 때 다시 해요.
     if steam_running():
         return 3
     try:

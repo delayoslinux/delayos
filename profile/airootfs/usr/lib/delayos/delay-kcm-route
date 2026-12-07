@@ -1,4 +1,6 @@
 #!/bin/sh
+# 하는 일: KDE 설정 모듈을 여는 요청을 DelayOS 설정 앱의 같은 페이지로 보내요. 맞는 페이지가 없으면 KDE 것을 그대로 실행해요.
+# 부르는 곳: /usr/local/bin/kcmshell6, /usr/local/bin/systemsettings 래퍼 (무언가 KDE 설정을 열려고 할 때).
 # DelayOS: send KDE's "open this settings module" calls to DelayOS Settings.
 #   delay-kcm-route systemsettings|kcmshell6 [args...]      (called by the wrappers in /usr/local/bin)
 #   delay-kcm-route --page <module>                         prints the DelayOS Settings page, exit 1 if none
@@ -11,6 +13,7 @@
 # open the KDE module on purpose.
 
 page_of() {
+    # 경로와 ".desktop"을 떼고 모듈 이름만 남겨요. "kcm_"이 없으면 아래에서 붙여요.
     m=${1##*/}; m=${m%.desktop}
     case "$m" in kcm_*) ;; *) m="kcm_$m" ;; esac
     case "$m" in
@@ -56,4 +59,5 @@ if [ -z "$DELAY_KCM_DIRECT" ] && [ $# -ge 1 ] && { [ $# -eq 1 ] || [ "$2" = --ar
            fi ;;
     esac
 fi
+# 꼭 /usr/bin의 진짜 도구를 불러요. 이름만 쓰면 /usr/local/bin의 래퍼가 다시 이 스크립트를 불러서 끝없이 돌아요.
 exec "/usr/bin/$tool" "$@"

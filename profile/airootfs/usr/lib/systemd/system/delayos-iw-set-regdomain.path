@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: ISC
 # SPDX-FileCopyrightText: 2025 Thomas Duckworth <tduck@filotimoproject.org>
+# 하는 일: 시간대(/etc/localtime)가 바뀌는지 지켜봐요.
+# 부르는 곳: 부르는 곳을 찾지 못함 (WantedBy=multi-user.target이지만 이 유닛을 켜는 곳이 없어요).
 
 [Unit]
 Description=Monitor Timezone Changes to Set Wireless Regulatory Domain

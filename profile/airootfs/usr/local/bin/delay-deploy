@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# 하는 일: 부트로더 설치, 시스템 이미지 적용·만들기, 복구 파티션, BIOS 부트 파티션을 다루는 배포 도구예요.
+# 부르는 곳: Calamares 모듈 delayos_biosgrub / delayos_recoverypart / delayos_factory (설치 때), 복구 환경, delay-sys-helper (설정 > 복구).
 # delay-deploy: DelayOS 배포 도구 (Windows의 bcdboot / dism /apply-image / reagentc 에 해당). docs/ko/recovery.md
 #
 #   delay-deploy boot <루트>            boot loader + boot entries + firmware entry of an installed DelayOS
@@ -220,6 +222,7 @@ cleanup() {
     done
     sleep 0.3
   fi
+  # 순서 중요: 정리는 등록한 순서의 거꾸로 해요 (나중에 마운트한 것부터 풀어야 해요).
   for (( i = ${#CLEAN[@]} - 1; i >= 0; i-- )); do eval "${CLEAN[i]}" >/dev/null 2>&1; done
   CLEAN=()
 }
@@ -473,6 +476,7 @@ do_boot() { # ROOT set; $1 esp spec (mount point | device | "")  $2 bios disk ("
       # removable-media path: firmware that lost its boot entries (CMOS reset) still finds DelayOS.
       # Never replace somebody else's loader there (Windows keeps its own copy in EFI/Microsoft).
       local e=$ROOT$esp_rel/EFI
+      # 안전장치: 그 자리에 다른 OS의 부트로더가 있으면 덮어쓰지 않아요 (비어 있거나 GRUB일 때만 바꿔요).
       if [[ -f $e/DelayOS/grubx64.efi ]] && { [[ ! -e $e/BOOT/BOOTX64.EFI ]] || grep -qa 'GRUB' "$e/BOOT/BOOTX64.EFI"; }; then
         lt "대체 부팅 경로(EFI/BOOT/BOOTX64.EFI)를 갱신했습니다" "Updated the fallback boot path (EFI/BOOT/BOOTX64.EFI)"
         mkdir -p "$e/BOOT" && cp -f "$e/DelayOS/grubx64.efi" "$e/BOOT/BOOTX64.EFI" && note "$LT"
@@ -490,6 +494,7 @@ do_boot() { # ROOT set; $1 esp spec (mount point | device | "")  $2 bios disk ("
   if (( BOOT_INITRAMFS )); then
     lt "mkinitcpio가 오류를 보고했습니다 (fallback 이미지 등 일부가 빠졌을 수 있습니다)" "mkinitcpio reported errors (some images, such as the fallback one, may be missing)"
     # every image at once (delay-initramfs-all, as the installer does): about half the time of mkinitcpio -P
+    # 주의(성능): 이걸 바꾸면 느려져요 — 이미지를 한꺼번에 만들어야 mkinitcpio -P의 절반 시간에 끝나요.
     if [[ -x $ROOT/usr/lib/delayos/delay-initramfs-all ]]; then rrun /usr/lib/delayos/delay-initramfs-all; else rrun mkinitcpio -P; fi \
       || warn "$LT"
     ls "$ROOT"/boot/initramfs-*.img >/dev/null 2>&1 || (( DRY )) || { lt "initramfs가 만들어지지 않았습니다" "No initramfs was created"; warn "$LT"; rc=1; }
@@ -568,6 +573,7 @@ cmd_apply() {
   target=$(readlink -f "$target")
   (( format && replace )) && { lt "--format과 --replace-system은 함께 쓸 수 없습니다" "--format and --replace-system cannot be used together"; die 2 "$LT"; }
   [[ $(lsblk -dno TYPE "$target") == disk ]] && { lt "$target 은(는) 디스크 전체입니다. 파티션을 지정하세요." "$target is a whole disk. Specify a partition."; die "$LT"; }
+  # 안전장치: Windows·EFI·복구 파티션과 사용 중인 파티션에는 절대 쓰지 않아요. 아래 검사들은 지우면 안 돼요.
   a=$(protected_part "$target") && { lt "$target 은(는) 대상으로 쓸 수 없습니다: $a" "$target cannot be used as the target: $a"; die 4 "$LT"; }
   findmnt -S "$target" >/dev/null 2>&1 && { lt "$target 이(가) 마운트되어 있습니다. 먼저 마운트를 해제하세요." "$target is mounted. Unmount it first."; die 4 "$LT"; }
   is_running_dev "$target" && { lt "$target 은(는) 실행 중인 시스템이 쓰고 있습니다." "$target is in use by the running system."; die 4 "$LT"; }
@@ -638,6 +644,7 @@ cmd_apply() {
       # (4 vCPU, the 4 GB live image onto btrfs zstd:1, interleaved runs: 31 and 33 s against 94 and
       # 99 s). On a live session with little memory /usr/bin/unsquashfs is the small-cache wrapper
       # of delay-firstboot. cp stays as the fallback (no unsquashfs, or it reported an error).
+      # 주의(성능): 이걸 바꾸면 느려져요 — cp -a로만 복사하면 unsquashfs보다 3배쯤 오래 걸려요 (94초 대 31초).
       a=1
       if have unsquashfs; then unsquashfs -f -n -d "$top/@" "$image" >/dev/null 2>&1; a=$?; fi
       if (( a != 0 )); then
@@ -871,6 +878,7 @@ re_create() { # $1 mount point or device of the system  $2 image dir
     tmpmp=$(mktemp -d /tmp/delay-shrink.XXXXXX); mount "$fsdev" "$tmpmp" || { lt "시스템 파티션을 마운트하지 못했습니다" "Could not mount the system partition"; die "$LT"; }; mp=$tmpmp
   else busy=(--force); fi
   [[ -n $luks ]] && busy=(--force)
+  # 순서 중요: 파일 시스템을 먼저 줄이고 그다음에 파티션을 줄여요. 거꾸로 하면 데이터가 잘려 나가요.
   if ! btrfs filesystem resize "$fs_target" "$mp" >/dev/null; then
     [[ -n $tmpmp ]] && { umount "$tmpmp"; rmdir "$tmpmp"; }
     lt "시스템 파티션에 빈 공간이 모자라 복구 파티션을 만들지 않습니다" "Not enough free space on the system partition, so no recovery partition is created"; die 3 "$LT"

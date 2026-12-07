@@ -1,4 +1,6 @@
 #!/bin/bash
+# 하는 일: Android(Waydroid) 이미지를 내려받거나(init) 지우고(uninit), 옛 설치를 한 번 고쳐요(migrate). root로 돌아요.
+# 부르는 곳: delay-android, Android 앱, delay-sys-helper가 pkexec로 (필요할 때). pacman 훅 76-delay-android-ondemand.hook (delayos-apps 설치·업데이트 때).
 # Root part of the Android (Waydroid) support, run through pkexec (org.delayos.android.policy).
 #   init       download the Android image (LineageOS, no Google apps; apps come from F-Droid) -- about 1 GB, once
 #   uninit     remove the downloaded Android system and its data of every user (frees about 2 to 3 GB)
@@ -13,6 +15,7 @@ IMG=/var/lib/waydroid/images
 case "${1:-}" in
   init)
     command -v waydroid >/dev/null || { echo "waydroid is not installed" >&2; exit 3; }
+    # 순서 중요: 내려받기 전에 파일이 이미 있었는지 적어 둬요. 실패했을 때 이번에 생긴 것만 지우려고요.
     had_sys=0; [[ -s $IMG/system.img ]] && had_sys=1
     had_ven=0; [[ -s $IMG/vendor.img ]] && had_ven=1
     waydroid init -s VANILLA -f; rc=$?
@@ -58,6 +61,7 @@ case "${1:-}" in
       for c in /home/*/.config/delayos/android.json /root/.config/delayos/android.json; do
         # a regular file only: this runs as root from a pacman hook, and the path belongs to a user (a FIFO
         # there would stop every package update for good, a link would make root read another file)
+        # 꼭 있어야 해요: 일반 파일만 읽어요. 사용자 폴더의 FIFO 나 링크를 root 가 읽으면 업데이트가 멈출 수 있어요.
         [[ -f $c && ! -L $c ]] && timeout 5 grep -Eq '"keepRunning"[[:space:]]*:[[:space:]]*true' "$c" && keep=1
       done
       if (( keep )); then

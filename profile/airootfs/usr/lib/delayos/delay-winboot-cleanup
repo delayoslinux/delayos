@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# 하는 일: 없어진 기능 "Windows 전환"이 남긴 것(부팅 예약, EFI 파일, 캐시)을 지워요.
+# 부르는 곳: delayos-winsetup 패키지의 설치 스크립트 (패키지 설치·업데이트 때, root).
 # Round 17: "Windows 전환" (delay-winboot, a reboot into the real Windows for kernel anti-cheat games) was
 # removed. pacman takes its package files away; this removes what it left elsewhere. Run as root by the
 # delayos-winsetup package (install/upgrade); every step is idempotent and quiet.

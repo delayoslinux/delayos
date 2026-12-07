@@ -23,6 +23,9 @@
 #     delayos-sb-general (the installer copies it to the new system; BIOS boot ignores the signature),
 #     systemd-boot's /loader removed.
 # The volume UUID (archisosearchuuid of the BIOS boot entries) and the label stay the same.
+# 하는 일: ISO가 UEFI Secure Boot를 켠 채로 부팅되게, 서명된 부트로더와 커널로 바꿔요.
+# 부르는 곳: build.sh (mkarchiso 뒤, 서명 키가 있을 때). 완성된 ISO에 손으로도 실행할 수 있어요.
+# 참고: 이 머리말은 사용법으로 찍히는 줄 범위(sed -n 으로 $0 을 읽는 줄) 밖에 있어야 해서 여기에 있어요.
 set -euo pipefail
 
 log()  { printf '\e[1;36m==>\e[0m %s\n' "$*"; }

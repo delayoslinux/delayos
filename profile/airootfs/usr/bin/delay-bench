@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# 하는 일: 게임 벤치마크 도구예요 (MangoHud로 프레임 시간 기록, 평균·1% low 계산, 두 기록 비교).
+# 부르는 곳: 사용자가 터미널에서 직접 실행해요. Steam 시작 옵션에 넣어 쓸 수도 있어요.
 # delay-bench: DelayOS 게임 벤치마크 도구 (docs/ko/benchmark.md)
 #
 #   delay-bench run [-t 초] [-w 초] [-n 이름] -- <명령>   MangoHud로 프레임 시간을 기록하며 명령 실행
@@ -26,6 +28,7 @@ for _v in "${DELAYOS_LANG:-}" "${LC_ALL:-}" "${LC_MESSAGES:-}" "${LANGUAGE:-}" "
   if [[ -n $_v ]]; then _v=${_v,,}; [[ $_v == ko* ]] && _ko=1; break; fi
 done
 t() { if (( _ko )); then printf '%s' "$1"; else printf '%s' "$2"; fi; } # t "한국어" "English"
+# 순서가 중요해요: 위에서 언어를 먼저 정한 다음에 LC_ALL=C로 바꿔요 (숫자 계산과 정렬이 지역 설정에 흔들리지 않게).
 export LC_ALL=C
 OUT_DIR="${DELAY_BENCH_DIR:-$HOME/delay-bench}"
 
@@ -122,6 +125,7 @@ frametimes() { # $1 file  $2 skip(s)  $3 duration(s, 0 = all)  $4 process filter
 # name;frames;seconds;avg;p1;p01;low1avg;low01avg;max_ms
 stats() { # $1 file
   local tmp; tmp=$(mktemp)
+  # 프레임 시간을 작은 것부터 정렬해 둬요. 아래 awk가 뒤쪽(가장 느린 프레임)부터 세기 때문에 정렬이 꼭 필요해요.
   frametimes "$1" "$SKIP" "$DURATION" "$PROCESS" | sort -g > "$tmp" || { rm -f "$tmp"; return 3; }
   [[ -s $tmp ]] || { rm -f "$tmp"; echo "delay-bench: $1: $(t "프레임 기록이 없습니다" "no frame records")" >&2; return 3; }
   awk -v name="$(basename "$1")" '
@@ -219,6 +223,7 @@ cmd_run() {
   (( $# )) || die "$(t "실행할 명령을 지정하세요: delay-bench run -- <명령>" "specify a command to run: delay-bench run -- <command>")"
   command -v mangohud >/dev/null || die "$(t "mangohud가 설치되어 있지 않습니다" "mangohud is not installed")"
   local dir="$OUT_DIR${name:+/$name}"; mkdir -p "$dir"
+  # 빈 임시 파일을 "시각 표시"로 써요: 이 파일보다 나중에 생긴 CSV가 방금 기록한 파일이에요.
   local stamp; stamp=$(mktemp)
   echo "$(t "기록 폴더: $dir   (시작 후 ${warm}초 뒤부터 ${secs}초 동안 기록)" "Log folder: $dir   (recording for ${secs}s, starting ${warm}s after launch)")"
   MANGOHUD=1 MANGOHUD_CONFIG="$(mango_config "$secs" "$warm" "$dir")" mangohud "$@"

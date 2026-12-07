@@ -1,4 +1,6 @@
 #!/usr/bin/python3
+# 하는 일: Secure Boot 서명 체인(sb-setup, sb-kernel, sb-install)을 관리하고, 예전 설치가 만든 숨은 Windows를 유지해요.
+# 부르는 곳: Calamares delayos_winsetup (설치 때), pacman 훅 95-delay-sb-kernel.hook (커널 업데이트 때), delay-winsetup-*.service, delay-session-start (로그인 때 알림), udev 61-delayos-winsetup.rules.
 # DelayOS Secure Boot chain (sb-setup, sb-kernel, sb-install; docs/ko/secure-boot.md) and the upkeep of a
 # hidden Windows 11 that older DelayOS installers set up for kernel anti-cheat games. Round 17 removed
 # "Windows 전환" (delay-winboot) and the installer page, so nothing in DelayOS starts a new hidden Windows any
@@ -81,6 +83,7 @@ def T(ko, en):
     return ko if KO else en
 
 
+# 순서 중요: 위에서 언어(KO)를 먼저 정한 다음에 LC_ALL을 C로 바꿔요. 순서를 바꾸면 늘 영어로만 나와요.
 os.environ["PATH"] = "/usr/local/sbin:/usr/local/bin:/usr/bin:/usr/sbin:/bin:/sbin"
 os.environ["LC_ALL"] = "C"
 os.environ["WIMLIB_IMAGEX_IGNORE_CASE"] = "1"      # Windows paths inside WIM images
@@ -312,6 +315,7 @@ def verify_part(pu, name, disk):
     dev = by_partuuid(pu) if pu else None
     if not dev:
         raise Fail("verify", detail="partuuid %s not found" % pu)
+    # 지우면 안 돼요: 이름과 디스크가 우리가 만든 파티션과 같을 때만 건드려요 (남의 파티션 보호).
     for d in lsblk(dev):
         if d.get("path") == dev and (d.get("partlabel") or "") == name and "/dev/" + (d.get("pkname") or "") == disk:
             return dev
@@ -515,6 +519,7 @@ def facts():
     if rc == 0:
         live_src = out.strip()
     disks = []
+    # 주의(성능): 이걸 바꾸면 느려져요 — lsblk를 한 번만 실행해서 아래 세 목록이 같이 써요.
     blk = lsblk()           # one lsblk run for the three lists below
     for d in blk:
         if d.get("type") != "disk" or (d.get("path") or "").startswith(("/dev/loop", "/dev/zram", "/dev/sr", "/dev/ram", "/dev/fd")):
@@ -620,6 +625,7 @@ def cmd_parts(a):
     # still lies in front of Windows on the disk). Deleting the staging partition later must not
     # leave an empty GPT entry below the Windows entry: Windows then stops with
     # INACCESSIBLE_BOOT_DEVICE (0x7B) on every start (seen in the VM test, docs/reports/wintest.md).
+    # 순서 중요: Windows가 더 낮은 GPT 번호를 받아야 해요. 바꾸면 Windows가 켜질 때마다 0x7B 오류로 멈춰요.
     n_win, n_stg = free[0], free[1]
     fs_uuid, fs_label = blkid(root_dev, "UUID"), blkid(root_dev, "LABEL")
     log("parts: disk=%s root=%s (#%d %s uuid=%s) start=%d size=%d -> %d sectors; staging #%d %d-%d; windows #%d %d-%d (%d GiB)"
@@ -627,6 +633,7 @@ def cmd_parts(a):
 
     # 1. the root file system must be the brand-new, empty one Calamares just made
     new_bytes = new_size * ss
+    # 지우면 안 돼요: 방금 만든 빈 파티션인지 확인한 뒤에만 크기를 줄여요 (자료가 있으면 멈춰요).
     if fstype in ("btrfs", "ext4"):
         with Mount(root_dev, fstype, "ro" if DRY else "rw") as m:
             extra = [n for n in os.listdir(m) if n != "lost+found"]
@@ -787,6 +794,7 @@ class SafeRedirect(urllib.request.HTTPRedirectHandler):
         self.allow_http = allow_http
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
+        # 지우면 안 돼요: microsoft.com이 아닌 주소로 넘어가려 하면 요청을 보내기 전에 막아요.
         if not ms_url_ok(newurl, self.allow_http):
             raise Refused("redirect to %s refused (not microsoft.com)" % newurl.split("?")[0])
         return super().redirect_request(req, fp, code, msg, headers, newurl)
@@ -938,6 +946,7 @@ class RangeDownload:
                 done = sorted(self.done)
         try:
             if not path.startswith(RUN + "/"):
+                # 순서 중요: 받은 내용을 디스크에 먼저 쓰고, 그다음에 "다 받은 조각" 목록을 저장해요.
                 os.fdatasync(fd)            # the data of the parts listed below is on the disk
         except OSError:
             pass
@@ -1118,6 +1127,7 @@ class RangeDownload:
         start_bytes = self.done_bytes
         rate = 0.0
         self.hash_stop, self.hash_hex = False, ""
+        # 주의(성능): 이걸 바꾸면 느려져요 — 받는 동안 해시를 같이 계산해서, 다 받은 뒤에 파일을 다시 읽지 않아요.
         self.hasher = threading.Thread(target=self._hash_loop, daemon=True)
         self.hasher.start()
         workers = [threading.Thread(target=self._worker, args=(cap_fn,), daemon=True) for _ in range(self.conns)]
@@ -1383,6 +1393,7 @@ class EsdSource:
         if have("ionice"):
             cmd = ["ionice", "-c2", "-n7", "nice", "-n", "5"] + cmd
         self.t0 = time.time()
+        # 주의(성능): 이걸 바꾸면 느려져요 — boot.wim 내보내기를 뒤에서 돌려서 Windows 이미지 적용과 동시에 해요.
         self.proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         run(["wimlib-imagex", "extract", self.esd, str(media["index"]), "/efi", "/boot", "/bootmgr", "/bootmgr.efi",
              "--dest-dir=" + self.dir, "--no-acls"] + self.ref_args(), check=True, timeout=900)
@@ -2280,6 +2291,7 @@ def sb_setup(root, esp, disk, esp_n, enroll=True):
                         blob = fh.read()
                 except OSError:
                     blob = b""
+                # 지우면 안 돼요: 다른 OS(Windows 등)의 BOOTX64.EFI는 덮어쓰지 않아요. 덮으면 그 OS가 안 켜져요.
                 if b"GRUB" not in blob and b"UEFI SHIM" not in blob:
                     log("sb: %s belongs to another system and is left alone" % cur)
                     continue
@@ -2344,6 +2356,7 @@ def sb_kernel(root="/"):
     cur = sha256_file(boot)
     if cur == sha256_file(signed):
         return True
+    # 지우면 안 돼요: /boot의 커널이 서명본을 만든 커널과 같을 때만 바꿔요. 다르면 모듈이 안 맞아 부팅이 깨져요.
     if not want or cur != want[0]:
         log("sb: /boot/vmlinuz-linux-delayos is not the kernel the signed image was made from; it stays unsigned "
             "(it will not boot with Secure Boot on)")
@@ -2370,6 +2383,7 @@ def sb_refresh_grub():
         return False
     want, done = sha256_file(src), False
     shim_src = SHIM_DIR + "/shimx64.efi"
+    # 주의(성능): 이걸 바꾸면 느려져요 — shim 해시는 GRUB이 옛것일 때만 한 번 계산해요 (커널 업데이트마다 실행돼요).
     shim_want = None                                   # hashed once, only when a GRUB copy is out of date
     for sub in ("EFI/DelayOS", "EFI/BOOT"):
         d = find_ci(esp, sub)
@@ -3200,6 +3214,7 @@ def cmd_prefetchd(a):
         def _foreign(self):
             # local programs only: a web page in the live session's browser sends Origin (POST) or,
             # through DNS rebinding, a Host other than 127.0.0.1 (this daemon runs as root)
+            # 지우면 안 돼요: 웹 페이지가 보낸 요청을 걸러 내는 검사예요 (이 데몬은 root로 돌아요).
             host = (self.headers.get("Host") or "").lower()
             return bool(self.headers.get("Origin")) or host not in ("127.0.0.1:%d" % PREFETCH_PORT, "127.0.0.1",
                                                                     "localhost:%d" % PREFETCH_PORT, "localhost")
@@ -3666,6 +3681,7 @@ def cmd_finalize(a):
         elif s["pe-done"]:
             target = windows_entry(conf, create=True)
     if target:
+        # 순서 중요: 재시작 횟수(HOPS)를 먼저 저장해요. 그래야 재시작이 끝없이 되풀이되지 않아요.
         conf["HOPS"] = str(hops + 1)
         save_conf(conf)
         log("finalize: Windows setup in progress (step %d of at most %d): restarting into '%s' (Boot%s)"
@@ -3674,6 +3690,7 @@ def cmd_finalize(a):
         if rc == 0 and not DRY:
             run(["plymouth", "display-message", T("--text=Windows 게임 지원을 준비하는 중… 컴퓨터를 끄지 마세요", "--text=Preparing Windows gaming support… Do not turn off the computer")], quiet=True)
             run(["systemctl", "--no-block", "reboot"], mutate=True)
+            # 부팅 요령: 재시작이 시작될 때까지 여기서 기다려서 로그인 화면이 잠깐 뜨는 걸 막아요 (평소 부팅은 여기 안 와요).
             time.sleep(120)         # keep the login screen from appearing while the restart starts
             return 0
         if DRY:

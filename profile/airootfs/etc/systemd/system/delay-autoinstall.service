@@ -1,3 +1,5 @@
+# 하는 일: 라이브 매체에서 무인 설치(delay-autoinstall run)를 돌려요.
+# 부르는 곳: Windows 설치 도우미가 만든 부팅 항목의 systemd.wants= (delay.autoinstall=1로 부팅했을 때만).
 # Live medium: unattended installation prepared by "DelayOS 설치 도우미" (Windows). Not enabled in the
 # image: the boot entry the Windows app makes passes systemd.wants=delay-autoinstall.service.
 # Runs only when the kernel command line has delay.autoinstall=1. docs/ko/windows-setup.md

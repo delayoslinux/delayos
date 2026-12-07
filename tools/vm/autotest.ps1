@@ -1,3 +1,5 @@
+# 하는 일: 테스트 VM을 라이브 부팅부터 기본 설치, 설치 후 부팅 확인까지 자동으로 몰아요 (autotest.ps1).
+# 부르는 곳: 개발자가 Windows에서 직접 실행해요 (docs/en/developer-guide.md).
 # Drives one DelayOS test VM through the live boot and (optionally) a default installation, headless.
 #   autotest.ps1 -Name dd -Port 5924 -Stage mok       first start with Secure Boot on: MokManager > Enroll key from disk
 #                                                     (-CerIndex: position of delayos-general-ca.cer in the file list, 0-based: arch/ boot/ delayos/ come first)

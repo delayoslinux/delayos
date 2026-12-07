@@ -1,4 +1,6 @@
 #!/usr/bin/python3 -IS
+# 하는 일: Steam 게임의 시작 옵션에 "delay-game %command%"를 넣고 빼요 (선택 기능, 기본은 꺼짐).
+# 부르는 곳: 설정 > 시스템 > 도구 (settings/sb/tools.py), delay-steam-compat-session (켜져 있을 때 로그인마다 login).
 # DelayOS: every Steam game through delay-game (opt-in; 설정 › 시스템 › 도구 › "Steam 게임 자동 최적화").
 #
 #   delay-steam-launch on       switch on: games whose launch options are empty get "delay-game %command%"
@@ -33,6 +35,7 @@ HOME = os.path.expanduser("~")
 STEAM_DIRS = [os.path.join(HOME, ".local/share/Steam"), os.path.join(HOME, ".steam/steam")]
 STATE_DIR = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.join(HOME, ".local/state"), "delayos")
 STATE = os.path.join(STATE_DIR, "steam-launch.json")
+# 주의(성능): 이걸 바꾸면 느려져요 — 로그인 때는 이 표시 파일만 확인하고, 없으면 Python을 아예 시작하지 않아요.
 MARK = os.path.join(STATE_DIR, "steam-launch.on")       # the login hook only tests this file (no Python start)
 OPT = "delay-game %command%"
 # compatibility tools and runtimes (launch options make no sense there)
@@ -235,6 +238,7 @@ def write(path, tree):
                 d.write(s.read())
         except OSError:
             pass
+    # 임시 파일에 다 쓴 뒤 이름을 바꿔요. 중간에 꺼져도 반쯤 쓴 설정 파일이 남지 않아요.
     tmp = path + ".delayos-tmp"
     with open(tmp, "w", encoding="utf-8", errors="surrogateescape") as f:
         f.write(dump(tree))
@@ -266,6 +270,7 @@ def apply(quiet=False):
         quiet or print(T("Steam이 아직 설치·실행된 적이 없습니다. 처음 실행한 뒤 다음 로그인 때 적용됩니다.",
                          "Steam has not been installed or run yet. This applies at the next sign-in after its first start."))
         return 0
+    # 안전 확인: Steam이 켜져 있으면 쓰지 않아요. Steam이 꺼질 때 파일을 덮어써서 바꾼 내용이 사라져요.
     if steam_running():
         quiet or print(T("Steam이 실행 중이라 지금은 적용하지 않았습니다. Steam을 끄고 다시 실행하거나, 다음 로그인 때 적용됩니다.",
                          "Steam is running, so nothing was changed now. Quit Steam and try again, or it applies at the next sign-in."))
@@ -317,6 +322,7 @@ def unset(cfg, ids):
     changed = False
     for aid in ids:
         node = child(apps, aid) if apps is not None else None
+        # 안전 확인: 이 도구가 넣은 값 그대로일 때만 비워요. 사용자가 고친 시작 옵션은 건드리지 않아요.
         if node is not None and get(node, "LaunchOptions") == OPT:
             put(node, "LaunchOptions", "")
             changed = True

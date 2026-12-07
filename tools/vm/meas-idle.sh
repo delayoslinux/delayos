@@ -1,4 +1,6 @@
 #!/bin/bash
+# 하는 일: 테스트 VM에서 대기 RAM, 부팅·로그인·앱 실행 시간을 재요.
+# 부르는 곳: 부르는 곳을 찾지 못함 (테스트 VM에서 임시 유닛 kxm.service로 손수 돌린다고 적혀 있어요).
 # idle RAM / boot / login / app launch baseline (run by kxm.service after autologin of benchen)
 # Usage (test VM, root): create an autologin user (default benchen), run this from a Type=simple unit
 # after graphical.target; writes /root/kx/meas-<RAM>M-<time>.txt. Used for docs/reports/round17.md section 6.

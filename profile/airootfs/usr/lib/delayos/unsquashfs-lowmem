@@ -1,4 +1,6 @@
 #!/bin/sh
+# 하는 일: 메모리가 적은 PC에서 설치 프로그램의 unsquashfs를 캐시 작게, 스레드 하나로 돌려요 (메모리 부족으로 죽지 않게).
+# 부르는 곳: delay-firstboot가 저메모리 라이브 부팅 때 /usr/bin/unsquashfs 자리에 놓아요 (그 뒤 Calamares가 실행).
 # DelayOS live medium on a PC with little memory (docs/ko/compatibility.md, "메모리"): the installer copies
 # the system with unsquashfs (Calamares unpackfsc), whose caches default to a quarter of the RAM plus
 # per-CPU queues. At 1 GB the kernel killed it (OOM, ~260 MB resident next to the live desktop) and the

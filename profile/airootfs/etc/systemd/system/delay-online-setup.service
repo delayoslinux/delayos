@@ -1,3 +1,5 @@
+# 하는 일: ISO에 없는 것(커널 헤더, NVIDIA 드라이버, 예비 커널)을 온라인이 되면 설치해요.
+# 부르는 곳: delay-online-setup queue가 켜요 (부팅 때, 예약 파일이 있을 때만).
 [Unit]
 Description=DelayOS: install what the live image leaves out (kernel headers, NVIDIA driver, fallback kernel) once online
 Documentation=file:///usr/lib/delayos/delay-online-setup

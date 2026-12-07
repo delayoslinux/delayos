@@ -14,6 +14,8 @@
 param([Parameter(Position = 0)][string]$Action, [string]$Vmx = "$env:USERPROFILE\BrookOS-vm\brookbuild.vmx",
       [string]$Cmd, [string]$File, [string]$Src, [string]$Dst, [string]$Unit = 'job',
       [string]$User = 'root', [string]$Pass, [int]$TimeoutSec = 600)
+# 하는 일: vmrun으로 VM 안에서 명령 실행, 파일 넣기·꺼내기를 해요 (guest.ps1). 사용법 출력(-TotalCount 14) 줄 범위 밖이라 여기 있어요 (usage).
+# 부르는 곳: tools/vm/build-vm.ps1, tools/vm/autotest.ps1, windows-setup/vmtest (*.ps1).
 $vmrun = 'C:\Program Files (x86)\VMware\VMware Workstation\vmrun.exe'
 if (-not $Pass) { $Pass = $env:DELAYOS_VM_PASS }
 if (-not $Pass) { $pf = Join-Path (Split-Path $Vmx) 'vm-pass.txt'; if (Test-Path $pf) { $Pass = (Get-Content $pf -TotalCount 1).Trim() } }
