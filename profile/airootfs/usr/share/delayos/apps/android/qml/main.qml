@@ -43,7 +43,7 @@ Window {
         })
     }
     // Android without Google apps (F-Droid is the store); the container is not started here: it starts with the first app
-    function setup() { job = "init"; line = qsTr("Android를 내려받는 중… (약 450 MB)"); frac = -1; sys.spawn("android-init", ["pkexec", "/usr/lib/delayos/delay-android-helper", "init"]) }
+    function setup() { job = "init"; line = qsTr("Android를 내려받는 중… (약 1 GB)"); frac = -1; sys.spawn("android-init", ["pkexec", "/usr/lib/delayos/delay-android-helper", "init"]) }
     function fdroid() { job = "fdroid"; line = qsTr("F-Droid를 준비하는 중…"); frac = -1; sys.spawn("android-fdroid", ["delay-android-app", "fdroid"]) }
     function installApk(p) { job = "apk"; line = qsTr("앱을 설치하는 중…"); frac = -1; sys.spawn("android-apk", ["delay-android-app", "install", p]) }
     function ours(id) { return id === "android-init" || id === "android-pkg" || id === "android-fdroid" || id === "android-apk" }
@@ -117,7 +117,7 @@ Window {
                     x: 20; y: 20; width: parent.width - 40; spacing: 10
                     SText { text: !win.st.installed ? qsTr("Android 앱 지원이 설치되어 있지 않습니다") : qsTr("Android 설정"); font.pixelSize: 17; font.weight: Font.DemiBold }
                     SText { Layout.fillWidth: true; wrapMode: Text.Wrap; role: "sub"; font.pixelSize: 13
-                        text: qsTr("Android를 한 번 내려받습니다(약 450 MB, Google 앱 없음). 그다음부터는 Android 앱이 각각 일반 창으로 열리고, 마지막 Android 창을 닫으면 Android도 꺼져 메모리를 쓰지 않습니다.") }
+                        text: qsTr("Android를 한 번 내려받습니다(약 1 GB, Google 앱 없음). 그다음부터는 Android 앱이 각각 일반 창으로 열리고, 마지막 Android 창을 닫으면 Android도 꺼져 메모리를 쓰지 않습니다.") }
                     SProgress { id: setupProg; visible: win.job !== ""; Layout.fillWidth: true; value: Math.max(0, win.frac); indeterminate: win.frac < 0
                         TPageIn { target: setupProg; fromScale: 1 } }
                     SText { visible: win.job !== ""; text: win.line; role: "sub"; Layout.fillWidth: true; elide: Text.ElideRight }

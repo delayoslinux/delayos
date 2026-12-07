@@ -522,7 +522,7 @@ def entry_names():
 # ---- commands ---------------------------------------------------------------------------------------------
 def not_ready(quiet=False):
     if not quiet:
-        notify(tr("Android 앱을 쓰려면 먼저 설정이 필요합니다"), tr("Android 앱 창에서 'Android 설정'을 눌러 주세요(약 450 MB, 한 번만)."))
+        notify(tr("Android 앱을 쓰려면 먼저 설정이 필요합니다"), tr("Android 앱 창에서 'Android 설정'을 눌러 주세요(약 1 GB, 한 번만)."))
         subprocess.Popen(["delay-android-apps"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     return 3
 

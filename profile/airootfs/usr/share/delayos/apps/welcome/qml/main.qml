@@ -227,7 +227,7 @@ Window {
                     { key: "win", title: qsTr("Windows 앱"), badge: qsTr("추천"), icon: "window-duplicate", color: "#24A77A",
                       desc: qsTr("Windows 프로그램(.exe, .msi)과 게임을 두 번 클릭해서 실행합니다. Wine과 Proton을 사용하며 약 700 MB가 필요합니다.") },
                     { key: "and", title: qsTr("Android 앱"), badge: "", icon: "g:apk", color: "#3DDC84",
-                      desc: qsTr("Google Play와 .apk 파일의 Android 앱을 각각의 창에서 실행합니다. 처음 열 때 Android를 내려받습니다(약 900 MB).") }
+                      desc: qsTr("F-Droid와 .apk 파일의 Android 앱을 각각의 창에서 실행합니다. 처음 열 때 Android를 내려받습니다(약 1 GB).") }
                 ]
                 Rectangle {
                     id: acard

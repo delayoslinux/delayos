@@ -1,6 +1,6 @@
 #!/bin/bash
 # Root part of the Android (Waydroid) support, run through pkexec (org.delayos.android.policy).
-#   init       download the Android image (LineageOS, no Google apps; apps come from F-Droid) -- about 450 MB, once
+#   init       download the Android image (LineageOS, no Google apps; apps come from F-Droid) -- about 1 GB, once
 #   uninit     remove the downloaded Android system and its data of every user (frees about 2 to 3 GB)
 #   migrate    once per installation (pacman hook 76-delay-android-ondemand.hook): an installation set up by the
 #              old `delay-sys-helper android-init` has waydroid-container.service enabled at boot (the LXC
