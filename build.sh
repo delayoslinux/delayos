@@ -945,11 +945,13 @@ ln -sf /usr/share/zoneinfo/UTC "$PROFILE/airootfs/etc/localtime"
 
 # Boot menu (round 19): hidden, the first entry starts after one second (UEFI: tools/iso-secureboot/grub.cfg,
 # Esc/F4/Shift shows the menu). BIOS: syslinux shows only its countdown line for that second, any key opens
-# the menu. The systemd-boot entries below are replaced by tools/iso-secureboot.sh.
+# the menu. ALLOWOPTIONS 0: Esc in the syslinux menu otherwise leaves it for the "boot:" prompt, where the PC
+# just waits (seen with Esc pressed repeatedly); the price is no Tab editing of an entry in the BIOS menu.
+# The systemd-boot entries below are replaced by tools/iso-secureboot.sh.
 sed -i 's/^timeout .*/timeout 5/' "$PROFILE/efiboot/loader/loader.conf" 2>/dev/null || true
 grep -q '^timeout' "$PROFILE/efiboot/loader/loader.conf" || echo 'timeout 5' >> "$PROFILE/efiboot/loader/loader.conf"
 for f in "$PROFILE"/syslinux/*.cfg; do
-  sed -i -e 's/^TIMEOUT .*/TIMEOUT 10/' -e 's/^PROMPT .*/PROMPT 0/' -e '/^MENU HIDDEN/d' -e '/^TIMEOUT /a MENU HIDDEN' "$f"
+  sed -i -e 's/^TIMEOUT .*/TIMEOUT 10/' -e 's/^PROMPT .*/PROMPT 0/' -e '/^MENU HIDDEN/d' -e '/^ALLOWOPTIONS /d' \n      -e '/^TIMEOUT /a MENU HIDDEN' -e '/^TIMEOUT /a ALLOWOPTIONS 0' "$f"
 done
 for f in "$PROFILE"/grub/*.cfg; do
   sed -i 's/^\(\s*\)set timeout=.*/\1set timeout=5/' "$f" 2>/dev/null || true
