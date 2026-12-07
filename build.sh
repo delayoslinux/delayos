@@ -512,7 +512,7 @@ if in_medium proton-delayos; then
       meta=(.PKGINFO); for m in .BUILDINFO .INSTALL .CHANGELOG; do [[ -f $px/$m ]] && meta+=("$m"); done
       if (cd "$px" && rm -f .MTREE \
             && LANG=C bsdtar -czf .MTREE --format=mtree --options='!all,use-set,type,uid,gid,mode,time,size,md5,sha256,link' "${meta[@]}" * \
-            && LANG=C bsdtar --zstd --options zstd:compression-level=19 -cf "$pf.new" .MTREE "${meta[@]}" *); then
+            && LANG=C bsdtar -cf - .MTREE "${meta[@]}" * | zstd -q -T0 -19 --long=27 -o "$pf.new"); then
         mv -f "$pf.new" "$pf"
         log "proton-delayos for the medium: $(( psz0 / 1048576 )) MB -> $(( $(stat -c %s "$pf") / 1048576 )) MB (debug files, static libraries, headers removed)"
         # The medium is not compressed again (the ISO stores it as it is) and this is its largest file: xz -9e

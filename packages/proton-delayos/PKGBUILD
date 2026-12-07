@@ -9,7 +9,7 @@
 #                                               fallback when the source build cannot run)
 #
 #   DELAYOS_PROTON_TARBALL=/path/proton-delayos-<ver>-<flavor>.tar   result of build-proton.sh
-#   DELAYOS_PROTON_FLAVOR=v3|znver4|znver5  v3 (default, package proton-delayos); znver4 = proton-delayos-znver4,
+#   DELAYOS_PROTON_FLAVOR=generic|znver4|znver5  generic (default, package proton-delayos); znver4 = proton-delayos-znver4,
 #                                           znver5 = proton-delayos-znver5
 #   DELAYOS_PROTON_REPACK=1                                 download and repackage the CachyOS build
 #
@@ -18,7 +18,7 @@
 # for [delayos-znver4] only; znver5 likewise proton-delayos-znver5 for [delayos-znver5] (Zen 5 only). Each provides
 # proton-delayos and conflicts with the other builds.
 _tool=proton-delayos
-_flavor=${DELAYOS_PROTON_FLAVOR:-v3}
+_flavor=${DELAYOS_PROTON_FLAVOR:-generic}
 [[ ${DELAYOS_PROTON_REPACK:-0} == 1 ]] && _flavor=generic
 pkgname=$_tool
 [[ $_flavor == znver4 || $_flavor == znver5 ]] && pkgname=$_tool-$_flavor

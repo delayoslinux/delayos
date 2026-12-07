@@ -7,25 +7,31 @@
 #   PROTON_TAG    source tag of github.com/CachyOS/proton-cachyos   (default: _srctag of the PKGBUILD)
 #   PROTON_WORK   work directory, needs ~60 GB                       (default: ~/proton-build)
 #   PROTON_JOBS   parallel jobs (default: cores, at most RAM/1.5 GB)
-#   PROTON_FLAVOR v3 (default) | znver4 | znver5 | generic: compiler target of the Linux-side code
-#                 v3      -march=x86-64-v3 -mtune=generic   (AVX2 CPUs: the default package)
+#   PROTON_FLAVOR generic (default) | v3 | znver4 | znver5: compiler target of the Linux-side code
+#                 generic -march=nocona -mtune=core-avx2    (upstream's target, every 64-bit CPU: the package in [delayos])
+#                 v3      -march=x86-64-v3 -mtune=generic   (AVX2 CPUs; measured no faster than generic, see below)
 #                 znver4  -march=znver4 -mtune=znver4       (Zen 4, and Zen 5 without its own build; proton-delayos-znver4)
 #                 znver5  -march=znver5 -mtune=znver5       (Zen 5 only; package proton-delayos-znver5)
-#                 generic upstream: -march=nocona -mtune=core-avx2 (runs on every 64-bit CPU)
 #                 The upstream Makefile appends -mno-avx -mno-avx2 -mno-avx512f for GCC (Wine's
 #                 ms_abi stack alignment); that guard is kept on purpose, so the gain is BMI/BMI2,
 #                 LZCNT, MOVBE and the scheduling model, not 256-bit vector code.
 #   PROTON_MARCH  override the -march value of the chosen flavour
 #   PROTON_MTUNE  override the -mtune value (build dir and tar get a -t<mtune> suffix)
-#   PROTON_OPT    O2 (default) | O3: optimisation level of HOST_CFLAGS, i.e. of Wine (Unix and PE side) and the
+#   PROTON_OPT    O3 (default) | O2: optimisation level of HOST_CFLAGS, i.e. of Wine (Unix and PE side) and the
 #                 media libraries. DXVK, dxvk-nvapi, vkd3d and vkd3d-proton are -O3 either way (upstream sets it
 #                 per component after HOST_CFLAGS, with -Db_ndebug=true: what meson's buildtype=release does).
 #                 Wine stays without LTO; Rust stays x86-64-v3 on znver; the result is stripped (no UNSTRIPPED_BUILD).
-#                 Non-default levels build in build-<flavor>-<opt> and give proton-delayos-<ver>-<flavor>-<opt>.tar.
+#                 Builds in build-<flavor>-<opt> and gives proton-delayos-<ver>-<flavor>-<opt>.tar.
+#                 Measured 2026-12-07 (docs/en/gaming-performance.md, "Proton build flags"): -O3 beats -O2 in the
+#                 string, heap and sync tests; generic -O3 equals or beats the v3 builds and the CachyOS release.
 #   PROTON_LTO    0 (default) | 1: link-time optimisation (meson b_lto) for DXVK, dxvk-nvapi and vkd3d-proton,
 #                 the D3D translation layers a game spends its CPU time in. Set as overrides after the generated
 #                 Makefile's include of Makefile.in, so the source tree stays untouched. Builds in
-#                 build-<flavor>[-<opt>]-lto and gives proton-delayos-<ver>-<flavor>[-<opt>]-lto.tar.
+#                 build-<flavor>-<opt>-lto and gives proton-delayos-<ver>-<flavor>-<opt>-lto.tar.
+#                 NOT for release: with LTO vkd3d-proton's d3d12core.dll crashes at device creation (2026-12-06),
+#                 and DXVK with LTO measured no faster.
+#   PROTON_REUSE  1 = when the result tar of this flavour and level already exists, keep it and build nothing
+#                 (package exactly the tree that was tested).
 #   PROTON_CCACHE 1 (default) = ccache in $PROTON_WORK/ccache (upstream's --enable-ccache, mounted into the SDK
 #                 container): a retried or re-run build of the same flavour and level recompiles only what changed,
 #                 instead of 4 to 6 hours from zero. Skipped below 75 GB free (the cache is capped at 12 GB). 0 = off.
@@ -57,11 +63,14 @@ jobs=$(nproc); cap=$(( mem_kb / 1572864 )); (( cap < 1 )) && cap=1
 jobs="${PROTON_JOBS:-$jobs}"
 avail_gb=$(( $(df -Pk "$(dirname "$WORK")" | awk 'NR==2{print $4}') / 1048576 ))
 mkdir -p "$WORK"
-OPT="${PROTON_OPT:-O2}"; [[ $OPT == O2 || $OPT == O3 ]] || die "PROTON_OPT must be O2 or O3 (got '$OPT')"
+OPT="${PROTON_OPT:-O3}"; [[ $OPT == O2 || $OPT == O3 ]] || die "PROTON_OPT must be O2 or O3 (got '$OPT')"
 LTO="${PROTON_LTO:-0}"; [[ $LTO == 0 || $LTO == 1 ]] || die "PROTON_LTO must be 0 or 1 (got '$LTO')"
-SUFFIX=""; [[ $OPT == O2 ]] || SUFFIX+="-$OPT"; [[ $LTO == 0 ]] || SUFFIX+="-lto"
+SUFFIX="-$OPT"; [[ $LTO == 0 ]] || SUFFIX+="-lto"
 [[ -z ${PROTON_MTUNE:-} ]] || SUFFIX+="-t$PROTON_MTUNE"
-BDIR="build-${PROTON_FLAVOR:-v3}$SUFFIX"
+BDIR="build-${PROTON_FLAVOR:-generic}$SUFFIX"
+if [[ ${PROTON_REUSE:-0} == 1 && -f $WORK/$NAME-$VER-${PROTON_FLAVOR:-generic}$SUFFIX.tar ]]; then
+  echo "==> $WORK/$NAME-$VER-${PROTON_FLAVOR:-generic}$SUFFIX.tar (kept: PROTON_REUSE=1)"; exit 0
+fi
 [[ -d $WORK/$BDIR ]] || (( avail_gb >= 60 )) || die "only ${avail_gb} GB free below $(dirname "$WORK"); a Proton build needs about 60 GB"
 
 if [[ ! -d $WORK/src/.git ]]; then
@@ -76,7 +85,7 @@ fi
 echo "==> Updating submodules (wine, dxvk, vkd3d-proton, gstreamer, ...)"
 git submodule update --init --recursive --filter=tree:0 --jobs 4
 
-FLAVOR="${PROTON_FLAVOR:-v3}"
+FLAVOR="${PROTON_FLAVOR:-generic}"
 case "$FLAVOR" in
   generic) MARCH=nocona;    MTUNE=core-avx2 ;;
   v3)      MARCH=x86-64-v3; MTUNE=generic ;;
