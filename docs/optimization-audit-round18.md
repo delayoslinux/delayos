@@ -480,3 +480,4 @@ values in memory only, and a Wayland app cannot place itself).
 - Settings › About shows the release ("2026.12.07.0216 (ISO 2026.12.06.1)") instead of "rolling".
 - Settings › Tools no longer lists bpftune; the page names no foreign repository.
 - Settings (minimum 1000 px) and Store (minimum 1080 px) fit 1366×768 and 1280×720 at 100 %.
+- Final ISOs (ffb0b60): Global and Korean installed fresh with Secure Boot (7.4 min, 0 failed units), About shows "2026.12.07.0604 (ISO 2026.12.06.1)", Tools page in English without bpftune, Korean anti-cheat entry "DelayOS (안티치트 모드)".
