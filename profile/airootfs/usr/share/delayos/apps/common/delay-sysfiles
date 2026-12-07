@@ -269,6 +269,14 @@ classify() {
       *) continue ;;
     esac
     skip=0; rel=${path#/}
+    if [[ $kind == missing ]]; then
+      # the pictures folder of new users: delay-setlang names it 사진 in a Korean system (moved, not lost)
+      [[ $path == /etc/skel/Pictures* && -d $(hostpath /etc/skel/사진) ]] && continue
+      # translation files of a language that was not kept when the package was installed: delay-langpack
+      # fetches them after a language change, and a package from outside the repositories (yay) cannot be
+      # reinstalled at all. Never damage.
+      [[ $path == /usr/share/locale/* ]] && continue
+    fi
     for g in "${IGNORE[@]}"; do [[ $path == $g ]] && { skip=1; break; }; done
     (( skip )) && continue
     if [[ $kind == modified ]]; then for g in "${MODIFIED_OK[@]}"; do [[ $path == $g ]] && { skip=1; break; }; done; fi
