@@ -346,3 +346,79 @@ have them).
     `DELAY_GAMEMODE=0 delay-game sleep 20 &` then `powerprofilesctl get` → performance, and the earlier profile
     again after it ends; `systemd-inhibit --list` shows delay-game-power meanwhile. A Steam game with
     `delay-game %command%` still starts (GameMode on, the default).
+
+## Apps (capture tool, Settings, Store, Files, Notepad, Calculator, Task Manager, Drivers, Android, DelayStrap, shell)
+
+How this was audited: the shared start-up code (`apps/common/delayapp.py`, `prefork.py`, `lean.py`, `instance.py`,
+`delay-cache-build`), every launcher in `/usr/bin/delay-*`, and the capture tool (`apps/snip`) were read in
+full. The other apps (about 35,000 lines of Python and QML) and the plasmoids were searched for the patterns
+that cost time or CPU: repeating timers, `time.sleep`, synchronous `subprocess` calls, module-level imports,
+QML built without `Loader`. Nothing was measured here (no session on the build host); the numbers come from g2
+(tests 17–19).
+
+### What every app already has (kept)
+
+| Item | State | Why it stays |
+|---|---|---|
+| Interpreter start | `#!/usr/bin/python3 -IS`; `site` is loaded only when the app really starts in this process | No user site-packages scan, no environment influence |
+| PySide6 import | One pre-started interpreter per session (`prefork.py`) forks the app with Qt loaded; off on the potato tier and when under 10 % of RAM is free | The import was about a third of every start |
+| Bytecode | `.pyc` (checked-hash) and `.qmlc`/`.jsc` built on the installed system by `delay-cache-build` (pacman hook and image build) | /usr is read-only for users: nothing would be cached otherwise |
+| Second start | `instance.forward()` in the launcher, before Qt is imported: Capture, Notepad, Settings, Store, Task Manager, Drivers, Android, DelayStrap, Welcome, Game controls. Files and Calculator open a new window each time by design | A second start costs a few ms |
+| Heavy imports | `delayapp.lazy()` (json, subprocess, …), warmed in a thread 0.5 s after the first frame; the Store's backend module is imported after the first frame | Not on the way to the first frame |
+| Theme changes | `QFileSystemWatcher` on kdeglobals, one debounce timer | No polling |
+| Hidden window | `lean.py`: listeners stop (Task Manager stops sampling), Python and C heap trimmed after 3 s, graphics memory given back when RAM is short | No CPU and less RAM while not visible |
+| Icons, thumbnails | Looked up in a thread that starts after the first frame; QML loads plain file URLs | No work before the first frame, no GIL deadlock |
+| Work off the UI thread | Every synchronous `subprocess.run` found (pacman, systemctl, lspci, iw, flatpak, gpg, 7z) runs in a worker thread or in the helper process behind `sys.call(..., callback)` | Checked call site by call site |
+| Timers | Repeating timers found: caret blink (only with focus), rubber-band auto-scroll (only while dragging), volume slider writer (only while pressed), the minute tick of the clock/lock screen, DelayEngine's 1 s "did the launch die" check (only while its dialog is up), Welcome's four 250 ms ticks that build the next pages. `krunner-shim` leaves after 60 s idle | None of them runs in an idle, unfocused app. No polling to replace |
+| Pages | Settings (44 QML files), Store, DelayStrap, Task Manager, Welcome build their pages through `Loader`s on first use | Only the first page is built before the window shows |
+| Shell plasmoids (dock, start, top bar, control center, calendar, clipboard, command bar, status) | No polling timer and no `DataSource` polling; the calendar ticks once a minute while it is open | Event-driven already |
+
+### Capture tool path
+
+`Print` / `Win+Shift+S` → kglobalaccel → `delay-snip` → hand-over to the pre-started interpreter → `spectacle -b -n -f`
+writes the frozen screen to `$XDG_RUNTIME_DIR` (memory) → the overlay loads it (only the PNG header is read in
+Python) → on release `crop()` writes the crop uncompressed → the editor shows → a thread puts the image on the
+clipboard and writes the copy under Pictures › Screenshots. Closing the editor (or Esc in the overlay) ends
+the process and deletes the temporary files; nothing of the tool stays resident (the pre-started interpreter is
+shared by all apps and is not part of it).
+
+| Item | Before | After | Why | How verified |
+|---|---|---|---|---|
+| PNG level of the automatic copy (`publish()`, `autoSave()`) | Qt default (zlib level 6) | zlib level 3 (`AUTO_PNG_QUALITY = 65`) | The file is written after every snip; level 3 is roughly twice as fast for a file a few percent larger, same pixels. "Save as" keeps the default | Qt's mapping `(100 - quality) * 9 / 91` checked by hand; time and size to be measured (test 18) |
+| Store: `gzip`, `xml.etree.ElementTree` | Imported with the Store backend module | Imported inside `_parse()`, the only user (index rebuild after AppStream data changed) | Two imports less on the first backend call of every Store start | Both names are used only in `_parse()` (grep) |
+
+Considered and left:
+
+- **Taking the screen through KWin's ScreenShot2 interface directly** (no Spectacle start, no PNG encode and
+  decode): KWin authorises callers by their executable and desktop file; our app is `/usr/bin/python3`, and
+  allowing that interpreter would allow every Python script to take screenshots. Spectacle stays the grabber.
+  Its share of the hotkey-to-overlay time is measured in test 18.
+- **Pre-encoded PNG on the clipboard** (encode once in the thread for file and clipboard): on Wayland Qt
+  re-encodes from the QImage whenever the clipboard holds one, so this needs a PNG-only clipboard entry, which
+  drops the other image formats Qt offers today. Behaviour change, not done.
+- **Decoding the frozen screen in a thread for `crop()`**: whether PySide6 releases the GIL in `QImage(path)`
+  could not be checked here; without that the overlay would stall instead of the crop.
+- **`Win+PrtScn`** (`delay-screenshot-full`): one bash, `xdg-user-dir`, `date`, then Spectacle. Nothing to gain
+  next to the Spectacle start.
+- **The installer** (Calamares with DelayOS modules) runs once per PC and was not profiled.
+
+### VM tests for the apps (g2, as the logged-in user)
+
+`B=/usr/share/delayos/apps/_bench/uibench.py`
+
+17. Start time per app, warm and cold, 5 runs each (median/min/max):
+    `python3 $B launch -n 5 -- delay-calc` and `python3 $B launch -n 5 --cold -- delay-calc`; the same for
+    `delay-snip --app`, `delay-settings`, `delay-store`, `delay-files`, `delay-notepad`, `delay-taskmanager`,
+    `delay-drivers`, `delay-android-apps`, `delay-strap`. Record the table in this file. Second start of a
+    single-instance app: `python3 $B cmd -n 5 -- delay-settings` while Settings is open (a few ms expected).
+18. Capture tool: `python3 $B cmd -n 5 -- spectacle -b -n -f -o /run/user/1000/t.png` (Spectacle's share) and
+    `ls -l` of that file; `python3 $B launch -n 5 -- delay-snip` (hotkey to overlay, includes Spectacle).
+    Snip a region and the full screen (`delay-snip --full`): the file appears under Pictures › Screenshots,
+    opens in Gwenview, and pastes into Notepad/Firefox; note the size of a full-screen file (before this
+    change about 5–10 % smaller). After closing the editor: `pgrep -af delay-snip` prints nothing and
+    `ls /run/user/1000/delay-snip-*` finds nothing.
+19. Idle cost, each app open and untouched for 30 s, then minimised for 30 s:
+    `python3 $B idle -t 30 delay-settings delay-store delay-files delay-notepad delay-calc delay-taskmanager plasmashell kwin_wayland`
+    → CPU %, wake-ups/s, RSS/PSS per process. Expected: about 0 % and near-zero wake-ups for everything except
+    Task Manager while visible; Task Manager about 0 % while minimised. Store: open it after
+    `touch /usr/share/swcatalog/xml/*` (as root) → the index rebuilds and the app list fills (the moved imports).
