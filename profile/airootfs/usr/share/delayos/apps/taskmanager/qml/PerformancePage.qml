@@ -49,7 +49,7 @@ Item {
             id: d
             required property int index
             readonly property var modelData: page.items[index] || ({ key: "", title: "", sub: "", hist: [], max: 100 })
-            readonly property bool sel: page.cur === modelData.key || (!page.item && false)
+            readonly property bool sel: page.cur === modelData.key
             width: ListView.view.width - 6
             height: 66
             radius: Theme.rSm

@@ -308,7 +308,7 @@ TWindow {
                 variant: "ghost"; text: qsTr("새로 만들기"); iconName: "plus"; iconColor: Theme.accent; chevron: true
                 font.weight: Font.Normal
                 enabled: win.isFolder
-                onClicked: newMenu.popup(newBtn, 0, newBtn.height + 2)
+                onClicked: win.openMenu(newMenuL, newBtn)
             }
             Sep { visible: !win.inTrash }
             TIconButton { visible: !win.inTrash; iconName: "scissors"; tip: qsTr("잘라내기 (Ctrl+X)"); enabled: win.selCount > 0 && !win.atHome; onClicked: backend.setClipboard(win.selected(), true) }
@@ -319,13 +319,13 @@ TWindow {
             TIconButton { visible: !win.inTrash; iconName: "trash"; tip: qsTr("휴지통으로 이동 (Delete)"); enabled: win.selCount > 0 && !win.atHome; onClicked: win.trashSel() }
             // trash
             TButton { visible: win.inTrash; variant: "ghost"; iconName: "rotate-ccw"; text: qsTr("되돌리기"); font.weight: Font.Normal; enabled: win.selCount > 0; onClicked: backend.restore(win.selected()) }
-            TButton { visible: win.inTrash; variant: "ghost"; iconName: "trash"; text: qsTr("영구 삭제"); font.weight: Font.Normal; enabled: win.selCount > 0; onClicked: confirmDelete.ask(win.selected()) }
-            TButton { visible: win.inTrash; variant: "ghost"; iconName: "trash"; text: qsTr("휴지통 비우기"); font.weight: Font.Normal; enabled: backend.files.count > 0; onClicked: confirmEmpty.open() }
+            TButton { visible: win.inTrash; variant: "ghost"; iconName: "trash"; text: qsTr("영구 삭제"); font.weight: Font.Normal; enabled: win.selCount > 0; onClicked: win.askDelete(win.selected()) }
+            TButton { visible: win.inTrash; variant: "ghost"; iconName: "trash"; text: qsTr("휴지통 비우기"); font.weight: Font.Normal; enabled: backend.files.count > 0; onClicked: win.askEmpty() }
             Sep {}
-            TButton { id: sortBtn; variant: "ghost"; text: qsTr("정렬"); iconName: "arrow-up-down"; chevron: true; font.weight: Font.Normal; enabled: !win.atHome; onClicked: sortMenu.popup(sortBtn, 0, sortBtn.height + 2) }
-            TButton { id: viewBtn; variant: "ghost"; text: qsTr("보기"); iconName: "table"; chevron: true; font.weight: Font.Normal; onClicked: viewMenu.popup(viewBtn, 0, viewBtn.height + 2) }
+            TButton { id: sortBtn; variant: "ghost"; text: qsTr("정렬"); iconName: "arrow-up-down"; chevron: true; font.weight: Font.Normal; enabled: !win.atHome; onClicked: win.openMenu(sortMenuL, sortBtn) }
+            TButton { id: viewBtn; variant: "ghost"; text: qsTr("보기"); iconName: "table"; chevron: true; font.weight: Font.Normal; onClicked: win.openMenu(viewMenuL, viewBtn) }
             Sep {}
-            TIconButton { id: moreBtn; iconName: "more"; tip: qsTr("더 보기"); onClicked: moreMenu.popup(moreBtn, 0, moreBtn.height + 2) }
+            TIconButton { id: moreBtn; iconName: "more"; tip: qsTr("더 보기"); onClicked: win.openMenu(moreMenuL, moreBtn) }
         }
         TButton {
             anchors.right: parent.right
@@ -356,7 +356,7 @@ TWindow {
             current: win.path
             ctl: win
             onNavigate: (p) => win.go(p)
-            onContextFor: (p, pinned) => { sideMenu.target = p; sideMenu.pinned = pinned; sideMenu.popup() }
+            onContextFor: (p, pinned) => { const m = win.made(sideMenuL); if (m) { m.target = p; m.pinned = pinned; m.popup() } }
         }
         Rectangle { x: side.width; width: 1; height: parent.height; color: Theme.divider }
 
@@ -402,7 +402,7 @@ TWindow {
                 onSpringOpen: (p) => win.go(p)
                 onActivated: (i) => win.activate(i)
                 onItemMenu: (i) => win.showItemMenu()
-                onEmptyMenu: { if (win.isFolder) emptyMenu.popup() }
+                onEmptyMenu: { if (win.isFolder) win.openMenu(emptyMenuL) }
             }
             // empty states
             Column {
@@ -468,16 +468,27 @@ TWindow {
             }
         }
 
-        DetailsPane {
+        // 주의(성능): 이걸 바꾸면 느려져요 — 세부 정보 창은 처음 켤 때 만들어요(Loader). 꺼 둔 채로(기본값) 미리 만들면 창이 뜰 때 안 보이는 창 하나를 통째로 만들어요
+        // The details pane (about a hundred objects: preview, six icon buttons, the value list) was built at
+        // start although it is hidden by default. It is now built when it is first switched on (or at start,
+        // when it was left on) and kept from then on, so switching it off and on again is as before.
+        // Expected: 2-3 ms off the first frame with the pane off, and less memory.
+        Loader {
             id: detailsPane
+            property bool keep: false
+            active: win.details || keep
+            onLoaded: keep = true
             visible: win.details
             anchors.right: parent.right
             width: 300
             height: parent.height
-            path: win.selPath !== "" ? win.selPath : (win.isFolder ? win.path : "")
-            onOpenRequested: (p) => { const i = backend.files.indexOf(p); if (i >= 0) win.activate(i); else win.go(p) }
-            onRenameRequested: (p) => view.startRename(p)
-            onMoreRequested: props.showFor(detailsPane.path)
+            sourceComponent: DetailsPane {
+                id: detailsItem
+                path: win.selPath !== "" ? win.selPath : (win.isFolder ? win.path : "")
+                onOpenRequested: (p) => { const i = backend.files.indexOf(p); if (i >= 0) win.activate(i); else win.go(p) }
+                onRenameRequested: (p) => view.startRename(p)
+                onMoreRequested: win.showProps(detailsItem.path)
+            }
         }
     }
 
@@ -553,14 +564,26 @@ TWindow {
     function showItemMenu() {
         const paths = selected()
         if (!paths.length) return
-        if (inTrash) { trashMenu.popup(); return }
+        if (inTrash) { openMenu(trashMenuL); return }
         const it = backend.files.get(backend.files.firstSelected())
-        itemMenu.multi = paths.length > 1
-        itemMenu.item = it
-        itemMenu.apps = paths.length === 1 && !it.isDir ? backend.openWith(it.path) : []
-        itemMenu.popup()
+        const m = made(itemMenuL)
+        if (!m) return
+        m.multi = paths.length > 1
+        m.item = it
+        m.apps = paths.length === 1 && !it.isDir ? backend.openWith(it.path) : []
+        m.popup()
     }
-    TMenu {
+    // 주의(성능): 이걸 바꾸면 느려져요 — 메뉴와 대화 상자는 처음 열 때 만들어요(Loader). 미리 만들면 창이 뜨기 전에 안 쓰는 메뉴 아홉 개와 대화 상자 네 개를 다 만들어요
+    // The nine menus (about 45 rows) and the four dialogs were all built before the first frame, although
+    // most are never opened in a session. Each is now in a Loader that made() activates at its first use
+    // and keeps from then on (as ProcessesPage of the task manager and drvProps below do). Expected: 10-20 ms
+    // off the first frame and less memory; the first opening of a menu builds it (1-3 ms).
+    function made(loader) { loader.active = true; return loader.item }
+    function openMenu(loader, below) { const m = made(loader); if (!m) return; if (below) m.popup(below, 0, below.height + 2); else m.popup() }
+    function showProps(p) { const d = made(propsL); if (d) d.showFor(p) }
+    function askDelete(paths) { const d = made(confirmDeleteL); if (d) d.ask(paths) }
+    function askEmpty() { const d = made(confirmEmptyL); if (d) d.open() }
+    Loader { id: itemMenuL; active: false; sourceComponent: TMenu {
         id: itemMenu
         property bool multi: false
         property var item: null
@@ -595,16 +618,16 @@ TWindow {
             TMenuItem { text: qsTr("터미널에서 열기"); iconName: "terminal"; onTriggered: backend.openTerminal(itemMenu.item.path) }
             TMenuItem { text: qsTr("이름 복사"); onTriggered: backend.copyText(itemMenu.item.name) }
         }
-        TMenuItem { text: qsTr("속성"); iconName: "info"; shortcut: "Alt+Enter"; onTriggered: props.showFor(win.selPath) }
-    }
-    TMenu {
+        TMenuItem { text: qsTr("속성"); iconName: "info"; shortcut: "Alt+Enter"; onTriggered: win.showProps(win.selPath) }
+    } }
+    Loader { id: trashMenuL; active: false; sourceComponent: TMenu {
         id: trashMenu
         TMenuItem { text: qsTr("되돌리기"); iconName: "rotate-ccw"; onTriggered: backend.restore(win.selected()) }
-        TMenuItem { text: qsTr("영구 삭제"); iconName: "trash"; danger: true; shortcut: "Shift+Del"; onTriggered: confirmDelete.ask(win.selected()) }
+        TMenuItem { text: qsTr("영구 삭제"); iconName: "trash"; danger: true; shortcut: "Shift+Del"; onTriggered: win.askDelete(win.selected()) }
         TMenuSeparator {}
-        TMenuItem { text: qsTr("속성"); iconName: "info"; shortcut: "Alt+Enter"; onTriggered: props.showFor(win.selPath) }
-    }
-    TMenu {
+        TMenuItem { text: qsTr("속성"); iconName: "info"; shortcut: "Alt+Enter"; onTriggered: win.showProps(win.selPath) }
+    } }
+    Loader { id: emptyMenuL; active: false; sourceComponent: TMenu {
         id: emptyMenu
         TMenu {
             title: qsTr("새로 만들기")
@@ -616,15 +639,15 @@ TWindow {
         TMenuItem { text: qsTr("모두 선택"); shortcut: "Ctrl+A"; onTriggered: backend.files.selectAll() }
         TMenuItem { text: qsTr("새로 고침"); iconName: "refresh"; shortcut: "F5"; onTriggered: backend.reload() }
         TMenuItem { text: qsTr("터미널에서 열기"); iconName: "terminal"; onTriggered: backend.openTerminal(win.path) }
-        TMenuItem { text: qsTr("속성"); iconName: "info"; onTriggered: props.showFor(win.path) }
-    }
-    TMenu {
+        TMenuItem { text: qsTr("속성"); iconName: "info"; onTriggered: win.showProps(win.path) }
+    } }
+    Loader { id: newMenuL; active: false; sourceComponent: TMenu {
         id: newMenu
         TMenuItem { text: qsTr("폴더"); iconName: "folder-plus"; shortcut: "Ctrl+Shift+N"; onTriggered: win.makeNew("folder") }
         TMenuItem { text: qsTr("텍스트 문서"); iconName: "file-plus"; onTriggered: win.makeNew("text") }
-    }
+    } }
     function makeNew(kind) { const p = backend.newItem(path, kind); if (p) Qt.callLater(() => view.startRename(p)) }
-    TMenu {
+    Loader { id: sortMenuL; active: false; sourceComponent: TMenu {
         id: sortMenu
         Repeater {
             model: [[qsTr("이름"), "name"], [qsTr("수정한 날짜"), "date"], [qsTr("유형"), "type"], [qsTr("크기"), "size"]]
@@ -633,16 +656,16 @@ TWindow {
         TMenuSeparator {}
         TMenuItem { text: qsTr("오름차순"); checkable: true; checked: (backend.viewRev, !backend.sortDesc()); onTriggered: backend.setSort(backend.sortKey(), false) }
         TMenuItem { text: qsTr("내림차순"); checkable: true; checked: (backend.viewRev, backend.sortDesc()); onTriggered: backend.setSort(backend.sortKey(), true) }
-    }
-    TMenu {
+    } }
+    Loader { id: viewMenuL; active: false; sourceComponent: TMenu {
         id: viewMenu
         TMenuItem { text: qsTr("아이콘"); iconName: "grid"; checkable: true; checked: win.viewMode === "grid"; onTriggered: win.viewMode = "grid" }
         TMenuItem { text: qsTr("자세히"); iconName: "list"; checkable: true; checked: win.viewMode === "list"; onTriggered: win.viewMode = "list" }
         TMenuSeparator {}
         TMenuItem { text: qsTr("세부 정보 창"); shortcut: "Alt+P"; checkable: true; checked: win.details; onTriggered: win.details = checked }
         TMenuItem { text: qsTr("숨김 항목"); shortcut: "Ctrl+H"; checkable: true; checked: (backend.viewRev, backend.showHidden()); onTriggered: backend.setShowHidden(checked) }
-    }
-    TMenu {
+    } }
+    Loader { id: moreMenuL; active: false; sourceComponent: TMenu {
         id: moreMenu
         TMenuItem { text: qsTr("모두 선택"); shortcut: "Ctrl+A"; onTriggered: backend.files.selectAll() }
         TMenuItem { text: qsTr("선택 취소"); onTriggered: backend.files.clearSelection() }
@@ -651,28 +674,30 @@ TWindow {
         TMenuItem { text: qsTr("터미널에서 열기"); iconName: "terminal"; enabled: win.isFolder; onTriggered: backend.openTerminal(win.path) }
         TMenuItem { text: qsTr("이 폴더를 사이드바에 고정"); iconName: "pin"; enabled: win.isFolder; onTriggered: backend.pin(win.path) }
         TMenuItem { text: qsTr("실행 취소"); iconName: "undo"; shortcut: "Ctrl+Z"; enabled: backend.canUndo; onTriggered: backend.undo() }
-    }
-    TMenu {
+    } }
+    Loader { id: sideMenuL; active: false; sourceComponent: TMenu {
         id: sideMenu
         property string target: ""
         property bool pinned: false
         TMenuItem { text: qsTr("새 탭에서 열기"); onTriggered: win.newTab(sideMenu.target) }
         TMenuItem { text: sideMenu.pinned ? qsTr("고정 해제") : qsTr("사이드바에 고정"); iconName: "pin"; onTriggered: sideMenu.pinned ? backend.unpin(sideMenu.target) : backend.pin(sideMenu.target) }
-        TMenuItem { text: qsTr("속성"); iconName: "info"; onTriggered: props.showFor(sideMenu.target) }
-    }
+        TMenuItem { text: qsTr("속성"); iconName: "info"; onTriggered: win.showProps(sideMenu.target) }
+    } }
 
     // ================= dialogs =================
-    TDialog {
+    // (built at first use like the menus above: made())
+    Loader { id: confirmDeleteL; active: false; sourceComponent: TDialog {
         id: confirmDelete
         property var paths: []
         function ask(p) { paths = p; text = p.length === 1 ? qsTr("“%1”을(를) 영구 삭제할까요? 되돌릴 수 없어요.").arg(p[0].split("/").pop()) : qsTr("항목 %1개를 영구 삭제할까요? 되돌릴 수 없어요.").arg(p.length); open() }
         title: qsTr("영구 삭제")
         buttons: [qsTr("삭제"), qsTr("취소")]
         onButtonClicked: (i) => { if (i === 0) backend.deleteForever(paths) }
-    }
-    TDialog {        // a name that already exists in the target folder
+    } }
+    Loader { id: conflictL; active: false; sourceComponent: TDialog {        // a name that already exists in the target folder
         id: conflictDlg
         property var info: ({})
+        function ask(i) { allBox.checked = false; info = i; open() }
         title: info.isDir ? qsTr("같은 이름의 폴더가 있어요") : qsTr("같은 이름의 파일이 있어요")
         text: qsTr("“%1”에 “%2”이(가) 이미 있어요. 어떻게 할까요?").arg(info.where || "").arg(info.name || "")
         buttons: [info.isDir ? qsTr("합치기") : qsTr("덮어쓰기"), qsTr("건너뛰기"), qsTr("둘 다 유지"), qsTr("취소")]
@@ -690,20 +715,20 @@ TWindow {
             }
         }
         TCheckBox { id: allBox; visible: (conflictDlg.info.more || 0) > 0; height: visible ? implicitHeight : 0; text: qsTr("남은 충돌 %1개에도 똑같이 적용").arg(conflictDlg.info.more || 0) }
-    }
+    } }
     Connections {
         target: backend
-        function onConflict(info) { allBox.checked = false; conflictDlg.info = info; conflictDlg.open() }
-        function onBusyChanged() { if (!backend.busy && conflictDlg.opened) conflictDlg.close() }
+        function onConflict(info) { const d = win.made(conflictL); if (d) d.ask(info) }
+        function onBusyChanged() { if (!backend.busy && conflictL.item && conflictL.item.opened) conflictL.item.close() }
     }
-    TDialog {
+    Loader { id: confirmEmptyL; active: false; sourceComponent: TDialog {
         id: confirmEmpty
         title: qsTr("휴지통 비우기")
         text: qsTr("휴지통의 항목 %1개를 모두 영구 삭제할까요? 되돌릴 수 없어요.").arg(backend.files.count)
         buttons: [qsTr("비우기"), qsTr("취소")]
         onButtonClicked: (i) => { if (i === 0) backend.emptyTrash() }
-    }
-    TDialog {
+    } }
+    Loader { id: propsL; active: false; sourceComponent: TDialog {
         id: props
         property var info: ({})
         property string sizeText: ""
@@ -729,20 +754,20 @@ TWindow {
                 Text { width: parent.width - 90; text: modelData[1] || "—"; font.family: Theme.font; font.pixelSize: 12; color: Theme.text1; wrapMode: Text.WrapAnywhere }
             }
         }
-    }
+    } }
 
     // 주의(성능): 이걸 바꾸면 느려져요 — 드라이브 속성 창은 처음 열 때 만들어요 (active: false). 미리 만들면 창을 띄울 때마다 안 쓰는 대화 상자 하나를 더 만들어요
     Loader { id: drvProps; active: false; sourceComponent: DriveProps {} }
-    TMenu {
+    Loader { id: driveMenuL; active: false; sourceComponent: TMenu {
         id: driveMenu
         property string target: "/"
         TMenuItem { text: qsTr("열기"); iconName: "folder-open"; onTriggered: win.go(driveMenu.target) }
         TMenuItem { text: qsTr("새 탭에서 열기"); onTriggered: win.newTab(driveMenu.target) }
         TMenuItem { text: qsTr("터미널에서 열기"); iconName: "terminal"; onTriggered: backend.openTerminal(driveMenu.target) }
         TMenuSeparator {}
-        TMenuItem { text: qsTr("속성"); iconName: "info"; onTriggered: props.showFor(driveMenu.target) }
-    }
-    function driveContext(p) { driveMenu.target = p; driveMenu.popup() }
+        TMenuItem { text: qsTr("속성"); iconName: "info"; onTriggered: win.showProps(driveMenu.target) }
+    } }
+    function driveContext(p) { const m = made(driveMenuL); if (m) { m.target = p; m.popup() } }
 
     // ================= shortcuts =================
     Shortcut { sequence: "Space"; enabled: !quick.shown && !win.atHome && win.selCount > 0 && !addr.editing && !searchField.activeFocus && view.renaming === ""; onActivated: quick.show(win.selPath) }
@@ -750,14 +775,14 @@ TWindow {
     Shortcut { sequence: "Escape"; enabled: quick.shown; onActivated: quick.hide() }
     Shortcut { sequence: "Alt+P"; onActivated: win.details = !win.details }
     Shortcut { sequence: "F2"; enabled: win.selCount === 1 && !win.inTrash; onActivated: view.startRename(win.selPath) }
-    Shortcut { sequence: "Delete"; enabled: win.selCount > 0 && !searchField.activeFocus && !addr.editing && view.renaming === ""; onActivated: win.inTrash ? confirmDelete.ask(win.selected()) : win.trashSel() }
-    Shortcut { sequence: "Shift+Delete"; enabled: win.selCount > 0 && view.renaming === ""; onActivated: confirmDelete.ask(win.selected()) }
+    Shortcut { sequence: "Delete"; enabled: win.selCount > 0 && !searchField.activeFocus && !addr.editing && view.renaming === ""; onActivated: win.inTrash ? win.askDelete(win.selected()) : win.trashSel() }
+    Shortcut { sequence: "Shift+Delete"; enabled: win.selCount > 0 && view.renaming === ""; onActivated: win.askDelete(win.selected()) }
     Shortcut { sequence: "Ctrl+Z"; enabled: !searchField.activeFocus && view.renaming === ""; onActivated: backend.undo() }
     Shortcut { sequence: "Ctrl+C"; enabled: win.selCount > 0 && !searchField.activeFocus && !addr.editing && view.renaming === ""; onActivated: backend.setClipboard(win.selected(), false) }
     Shortcut { sequence: "Ctrl+X"; enabled: win.selCount > 0 && !searchField.activeFocus && !addr.editing && view.renaming === ""; onActivated: backend.setClipboard(win.selected(), true) }
     Shortcut { sequence: "Ctrl+V"; enabled: win.isFolder && !searchField.activeFocus && !addr.editing && view.renaming === ""; onActivated: backend.paste(win.path) }
     Shortcut { sequence: "Ctrl+A"; enabled: !searchField.activeFocus && !addr.editing && view.renaming === ""; onActivated: backend.files.selectAll() }
-    Shortcut { sequence: "Alt+Return"; onActivated: props.showFor(win.selPath || win.path) }
+    Shortcut { sequence: "Alt+Return"; onActivated: win.showProps(win.selPath || win.path) }
     Shortcut { sequence: "Ctrl+Shift+N"; enabled: win.isFolder; onActivated: win.makeNew("folder") }
     Shortcut { sequences: ["Alt+Left", "Back"]; onActivated: win.back() }
     Shortcut { sequences: ["Alt+Right", "Forward"]; onActivated: win.forward() }
@@ -770,5 +795,5 @@ TWindow {
     Shortcut { sequence: "Ctrl+L"; onActivated: { addr.editing = true; addrEdit.text = win.isFolder ? win.path : ""; addrEdit.forceActiveFocus(); addrEdit.selectAll() } }
     Shortcut { sequence: "Ctrl+F"; onActivated: searchField.forceActiveFocus() }
     Shortcut { sequence: "Ctrl+H"; onActivated: backend.setShowHidden(!backend.showHidden()) }
-    Shortcut { sequence: "Menu"; onActivated: win.selCount > 0 ? win.showItemMenu() : emptyMenu.popup() }
+    Shortcut { sequence: "Menu"; onActivated: win.selCount > 0 ? win.showItemMenu() : win.openMenu(emptyMenuL) }
 }

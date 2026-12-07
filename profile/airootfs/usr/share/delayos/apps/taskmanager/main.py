@@ -13,8 +13,8 @@ Where the time goes, and what keeps it off the GUI thread:
 - The first sweep starts before Qt is loaded (Backend.__init__), so the process list is there when the
   window is built instead of being collected while the user waits for the first frame.
 - Everything comes straight from /proc and /sys (stat, statm, io, meminfo, diskstats, net/dev). psutil is
-  only imported for 효율성 모드 (I/O priority); importing it and building its per-process objects cost more
-  than the whole sweep.
+  not imported at all (효율성 모드 sets nice and the I/O priority with the kernel calls psutil would make);
+  importing it and building its per-process objects cost more than the whole sweep.
 - Kernel threads (most entries of /proc on an idle desktop) are recognised by pid + inode from the second
   sweep on and skipped without being opened.
 """
@@ -110,7 +110,6 @@ class RowModel(QAbstractListModel):
     def __init__(self):
         super().__init__()
         self._rows = []
-        self._base = Qt.UserRole + 0
         self._roles = {Qt.UserRole + i: QByteArray(r.encode()) for i, r in enumerate(ROLES)}
         self._rid = {r: Qt.UserRole + i for i, r in enumerate(ROLES)}
 
@@ -565,11 +564,17 @@ def fmt_rate(bps):
 _VM_AUTOSTART = {"spice-vdagent.desktop", "vboxclient.desktop", "vmware-user.desktop"}
 
 
+_VM = None
+
+
 def _in_vm():
-    try:
-        return b" hypervisor" in _readall("/proc/cpuinfo")
-    except OSError:
-        return False
+    global _VM
+    if _VM is None:               # asked at every read of the 시작 앱 list; the answer cannot change while we run
+        try:
+            _VM = b" hypervisor" in _readall("/proc/cpuinfo")
+        except OSError:
+            _VM = False
+    return _VM
 
 
 def _kconfig_value(fname, group, key):
@@ -620,6 +625,25 @@ def _will_start(fn, e, in_vm):
     return True
 
 
+_NR_IOPRIO_SET = {"x86_64": 251, "aarch64": 30}      # ioprio_set(2); the C library has no wrapper for it
+
+
+# 주의(성능): 이걸 바꾸면 느려져요 — 효율성 모드를 처음 누를 때 psutil 을 import 하면 창이 그동안 멈춰요. 그래서 커널 호출을 직접 불러요
+def _ioprio_idle(pid):
+    """I/O priority class "idle" for one process: ioprio_set(IOPRIO_WHO_PROCESS, pid, IOPRIO_CLASS_IDLE << 13),
+    the very call psutil's Process.ionice(IOPRIO_CLASS_IDLE) makes. Done through ctypes because importing
+    psutil on the GUI thread held the first click on 효율성 모드 (measured: a fresh interpreter with psutil 19.5 ms, with ctypes 9.1 ms; more from
+    a cold disk; ctypes is a few ms). A failure is ignored, as it was. On a CPU architecture whose syscall
+    number is not listed psutil is still used."""
+    nr = _NR_IOPRIO_SET.get(os.uname().machine)
+    if nr is None:
+        import psutil
+        psutil.Process(pid).ionice(psutil.IOPRIO_CLASS_IDLE)
+        return
+    import ctypes
+    ctypes.CDLL(None).syscall(ctypes.c_long(nr), ctypes.c_int(1), ctypes.c_int(pid), ctypes.c_int(3 << 13))
+
+
 class Backend(QObject):
     totalsChanged = Signal()
     perfChanged = Signal()
@@ -630,6 +654,7 @@ class Backend(QObject):
     servicesChanged = Signal()
     toast = Signal(str)
     _sampled = Signal()           # worker thread -> GUI thread: a sweep is ready in _pending
+    _perf_ready = Signal()        # worker thread -> GUI thread: _late_perf is ready
     _svc_done = Signal()
     _db_ready = Signal()
 
@@ -643,6 +668,7 @@ class Backend(QObject):
         self._db_loading = False
         self._active = False
         self._exposed = True        # False while the window is minimised or on another desktop (lean.py)
+        self._stale = False         # the window list changed while not exposed: rebuild when shown again
         self._interval = 1000
         self._page = "processes"
         self._filter = ""
@@ -663,17 +689,18 @@ class Backend(QObject):
         self._addrs, self._addr_t = {}, 0.0   # interface -> (IPv4, IPv6, SSID), every 5 s
         self._sens = None         # sensors.Sensors (worker thread), made at the first sample of the 성능 page
         self._fahr = False        # °F in a US locale
-        self._details = {}
-        self._apps_hist = {}
         self._wcache = {}         # window class -> desktop entry
         self._services = []
+        self._autostart = {}      # autostart .desktop path -> (file signature, parsed entry), see _autostart_entry
         self._kwin_loaded = False
         self._closing = False
         self._lock = _thread.allocate_lock()
         self._busy = False        # a sweep is running
         self._pending = None      # (procs, totals, perf) from the worker
+        self._late_perf = None    # 성능 page data built after the first sweep was handed over (see _work)
         # 어려운 부분: 읽는 스레드 → 창 스레드로 결과를 넘기는 통로예요. QueuedConnection 이라서 _ingest 는 늘 창 스레드에서 돌아요
         self._sampled.connect(self._ingest, Qt.QueuedConnection)
+        self._perf_ready.connect(self._ingest_perf, Qt.QueuedConnection)
         self._svc_done.connect(self.servicesChanged, Qt.QueuedConnection)
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.tick)
@@ -741,6 +768,9 @@ class Backend(QObject):
         # and starts again, with a sample at once, before the first frame after it is back.
         if exposed != self._exposed:
             self._exposed = exposed
+            if exposed and self._stale:           # windows came or went while hidden (see _schedule)
+                self._stale = False
+                self.rebuild()
             self.exposedChanged.emit()
     exposed = Property(bool, lambda self: self._exposed, notify=exposedChanged)
 
@@ -834,14 +864,34 @@ class Backend(QObject):
 
     def _work(self):
         res = None
+        late = None
         try:
             procs, totals = self.sampler.sweep()
-            res = (procs, totals, self._sample_perf(procs, totals))
+            # 주의(성능): 이걸 바꾸면 느려져요 — 첫 읽기에서는 프로세스 목록을 먼저 보내고, 성능 페이지 자료(하드웨어 정보·센서·GPU)는 그 뒤에 만들어요
+            # The very first sample builds the whole 성능 page data (imports hwinfo and sensors, hundreds of
+            # sysfs reads, maybe lspci / iw / nvidia-smi) even when another page is shown. The process list
+            # used to wait for that; now it is handed over first and the same build follows on this thread
+            # (still under _busy, so nothing else samples meanwhile) and arrives through _perf_ready.
+            # Expected: the first rows are there 30-150 ms earlier, usually in the first frame. Not when the
+            # window opens on 성능: that page needs the data together with the first sweep, as before.
+            if not self._perf_built and self._page != "performance":
+                with self._lock:
+                    self._pending = (procs, totals, None)
+                if not self._closing:
+                    try:
+                        self._sampled.emit()
+                    except RuntimeError:          # the application object is gone (quitting)
+                        pass
+                late = self._sample_perf(procs, totals)
+            else:
+                res = (procs, totals, self._sample_perf(procs, totals))
         except Exception as e:  # pragma: no cover
             print("task manager: sampling failed:", repr(e), file=sys.stderr)
         with self._lock:
             if res is not None:
                 self._pending = res
+            if late is not None:
+                self._late_perf = late
             self._busy = False
             load_db = self.db is None and not self._db_loading
             if load_db:
@@ -850,6 +900,11 @@ class Backend(QObject):
             try:
                 self._sampled.emit()
             except RuntimeError:                  # the application object is gone (quitting)
+                pass
+        if late is not None and not self._closing:
+            try:
+                self._perf_ready.emit()
+            except RuntimeError:
                 pass
         if load_db:
             # .desktop index for the "앱" group (names and icons of the apps that have a window): about a
@@ -875,12 +930,31 @@ class Backend(QObject):
         self._have = True
         self.totalsChanged.emit()
         if perf is not None:
+            with self._lock:
+                self._late_perf = None        # older than this one (the build that followed the first sweep)
             self._perf = perf
             self.perfChanged.emit()
         self.rebuild()
 
     @Slot()
+    def _ingest_perf(self):
+        """The 성능 page data that followed the first sweep (see _work)."""
+        with self._lock:
+            perf, self._late_perf = self._late_perf, None
+        if perf is not None:
+            self._perf = perf
+            self.perfChanged.emit()
+
+    @Slot()
     def _schedule(self):
+        # 주의(성능): 이걸 바꾸면 느려져요 — 창이 안 보이는 동안에는 목록을 다시 만들지 않고 표시만 해 둬요. 다시 보일 때 한 번만 만들어요
+        # A window opened or closed somewhere (KWin script) while this window is minimised or on another
+        # desktop: every such event used to regroup, sort and format the whole list for a view nobody sees.
+        # Now it is only noted, and windowExposed() rebuilds once before the first frame after the window is
+        # back. Expected: no work per window event while hidden; the same list on screen.
+        if not self._exposed:
+            self._stale = True
+            return
         self._soon.start()
 
     @Slot(str)
@@ -1168,25 +1242,23 @@ class Backend(QObject):
         pids = self._pids(key)
         if not pids:
             return False
-        import psutil             # only here: nice + I/O priority class
         on = not all(p in self.sampler.efficiency for p in pids)
         for pid in pids:
             try:
-                proc = psutil.Process(pid)
                 if on:
-                    proc.nice(19)
+                    os.setpriority(os.PRIO_PROCESS, pid, 19)
                     try:
-                        proc.ionice(psutil.IOPRIO_CLASS_IDLE)
-                    except (psutil.Error, AttributeError, OSError):
+                        _ioprio_idle(pid)
+                    except Exception:
                         pass
                     self.sampler.efficiency.add(pid)
                 else:
                     try:
-                        proc.nice(0)
-                    except psutil.AccessDenied:
+                        os.setpriority(os.PRIO_PROCESS, pid, 0)
+                    except PermissionError:
                         pass            # raising priority needs root; the process stays calm
                     self.sampler.efficiency.discard(pid)
-            except (psutil.Error, OSError):
+            except OSError:
                 pass
         self.rebuild()
         return on
@@ -1542,25 +1614,6 @@ class Backend(QObject):
                 pass
         return sum(vals) / len(vals) if vals else 0
 
-    def _cores(self):
-        """Physical cores (hyper-threads counted once)."""
-        if not hasattr(self, "_ncores"):
-            seen = set()
-            base = "/sys/devices/system/cpu"
-            try:
-                for d in os.listdir(base):
-                    if d.startswith("cpu") and d[3:].isdigit():
-                        for fn in ("core_cpus_list", "thread_siblings_list"):
-                            try:
-                                seen.add(_read("%s/%s/topology/%s" % (base, d, fn), 256).strip())
-                                break
-                            except OSError:
-                                continue
-            except OSError:
-                pass
-            self._ncores = len(seen) or NCPU
-        return self._ncores
-
     # ---------- startup apps ----------
     @Slot(result="QVariant")
     def startupApps(self):
@@ -1572,7 +1625,7 @@ class Backend(QObject):
             for fn in sorted(os.listdir(d)):
                 if not fn.endswith(".desktop"):
                     continue
-                e = parse_desktop(os.path.join(d, fn))
+                e = self._autostart_entry(os.path.join(d, fn))
                 if not e:
                     continue
                 only = e.get("OnlyShowIn", "")
@@ -1617,19 +1670,37 @@ class Backend(QObject):
             self._pub_started = True
             _thread.start_new_thread(self._fill_publishers, (entries,))
         pubs = getattr(self, "_pubs", {})
+        # 주의(성능): 이걸 바꾸면 느려져요 — 프로세스 이름 표를 한 번만 만들어요. 항목마다 프로세스 전체를 훑으면 (항목 수 × 프로세스 수)만큼 걸려요
+        # memory of the first process with the entry's name (cut at 15 characters, like the kernel's process
+        # names): one pass over the processes instead of one per entry (expected: 1-2 ms less per read of
+        # the list with 40 entries and 300 processes)
+        mem_of = {}
+        for p in self._procs:
+            mem_of.setdefault(p["name"].lower(), p["mem"])
         for r in out:
             if not r["publisher"] and r["id"] in pubs:
                 r["publisher"] = pubs[r["id"]]
-            mem = self._startup_mem(r["name"])
-            r["impact"] = mem
+            mem = mem_of.get(r["name"].lower()[:15])
+            r["impact"] = fmt_mem(mem) if mem is not None else ""
         return out
 
-    def _startup_mem(self, name):
-        n = name.lower()
-        for p in self._procs:
-            if p["name"].lower() == n[:15]:
-                return fmt_mem(p["mem"])
-        return ""
+    # 주의(성능): 이걸 바꾸면 느려져요 — 자동 시작 파일은 바뀌었을 때만 다시 읽어요. 이 목록은 페이지를 열 때, 2.5초 뒤, 켜고 끌 때마다 읽혀요
+    def _autostart_entry(self, path):
+        """parse_desktop(path), kept while the file is the same one (inode, size, mtime in ns). startupApps()
+        runs on the GUI thread at every visit of 시작 앱, again 2.5 s later and after every switch; expected:
+        2-4 ms less per call with 40 entries. The entry dict is shared: callers must not change it."""
+        try:
+            st = os.stat(path)
+        except OSError:
+            return parse_desktop(path)
+        sig = (st.st_ino, st.st_size, st.st_mtime_ns)
+        cache = self._autostart
+        hit = cache.get(path)
+        if hit is not None and hit[0] == sig:
+            return hit[1]
+        e = parse_desktop(path)
+        cache[path] = (sig, e)
+        return e
 
     def _fill_publishers(self, entries):
         pubs = {}

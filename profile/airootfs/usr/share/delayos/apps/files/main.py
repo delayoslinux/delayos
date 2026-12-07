@@ -234,10 +234,19 @@ class FileModel(QAbstractListModel):
     def rowCount(self, parent=QModelIndex()):
         return 0 if parent.isValid() else len(self._items)
 
-    def data(self, index, role):
-        if not index.isValid() or index.row() >= len(self._items):
+    # 주의(성능): 이걸 바꾸면 느려져요 — 보이는 타일마다, 역할마다 불려요(폴더 하나 열 때 약 1000번). 검사나 계산을 한 줄만 더해도 그만큼 곱해져요
+    def data(self, index, role, _key={Qt.UserRole + i: r for i, r in enumerate(ROLES)}.get):
+        # Once per visible tile and role at every folder opened, filter key and scroll step: one dict lookup
+        # for the role name and row() once (an invalid index has row -1), instead of isValid(), row() twice,
+        # len() and an enum subtraction per call (the form RowModel.data of the task manager uses).
+        # Expected: about 1 ms less per 100 tiles built.
+        r = index.row()
+        if r < 0:
             return None
-        return self._items[index.row()].get(ROLES[role - Qt.UserRole])
+        try:
+            return self._items[r].get(_key(role))
+        except IndexError:
+            return None
 
     def set_items(self, items):
         self.beginResetModel()
@@ -370,23 +379,6 @@ class FileModel(QAbstractListModel):
             touched.add(max(a, i))
         self._changed_sel(min(touched), max(touched))
 
-    @Slot("QVariantList", bool)
-    def selectIndexes(self, idx, additive):
-        n = len(self._items)
-        want = set(int(i) for i in idx)
-        want = {k for k in want if 0 <= k < n}
-        s = self._selset()
-        touched = set(want)
-        if not additive:
-            touched |= self._unselect_all()
-        for k in want:
-            self._items[k]["selected"] = True
-        s.update(want)
-        if touched:
-            self._changed_sel(min(touched), max(touched))
-        else:
-            self._changed_sel(0, -1)
-
     @Slot()
     def selectAll(self):
         for it in self._items:
@@ -491,6 +483,13 @@ class Backend(QObject):
         self.model = FileModel()
         self.model.selectionChanged.connect(self.statusChanged)
         self.model.selectionChanged.connect(self._warm_db)
+        # 주의(성능): 이걸 바꾸면 느려져요 — 앱 목록(.desktop)을 창이 뜨고 한가할 때 미리 읽어요. 첫 선택 때 읽기 시작하면 바로 이어지는 첫 오른쪽 클릭이 그 읽기를 기다려요
+        # The .desktop index for 연결 프로그램 used to start building at the first selection only. A right-click
+        # selects and opens the menu in one go, so openWith() then waited for the whole build (expected:
+        # 20-80 ms, more from a cold disk), and the build ran exactly while the user clicked. Now it starts
+        # 1.5 s after start, about a second after the first frame, when the window is idle; a selection
+        # before that still starts it at once (_warm_db starts it only once).
+        QTimer.singleShot(1500, self._warm_db)
         self._path = "home:"
         self._filter = ""
         self._showHidden = False
@@ -503,7 +502,9 @@ class Backend(QObject):
         self._search_gen = 0
         self._undo = []
         self.watcher = QFileSystemWatcher(self)
-        self.watcher.directoryChanged.connect(lambda _p: self._reload_soon.start())
+        self.watcher.directoryChanged.connect(self._dir_changed)
+        self._exposed = True           # False while the window is minimised or on another desktop (lean.py)
+        self._stale = False            # the folder changed while not exposed: read it again when shown
         self._reload_soon = QTimer(self)
         self._reload_soon.setSingleShot(True)
         self._reload_soon.setInterval(200)
@@ -539,6 +540,24 @@ class Backend(QObject):
                 json.dump(self._conf, f, ensure_ascii=False)
         except OSError:
             pass
+
+    # 주의(성능): 이걸 바꾸면 느려져요 — 창이 안 보이는 동안에는 폴더가 바뀌어도 다시 읽지 않고 표시만 해 둬요. 없애면 숨어 있는 동안에도(내려받는 중인 폴더 등) 계속 읽어요
+    # The folder watcher fired while the window is minimised or on another desktop: every change used to read
+    # the folder again and update a list nobody sees (a download writing into the open folder: several times a
+    # second, for as long as it runs). Now it is only noted; windowExposed() reads the folder once, before the
+    # first frame after the window is back. Expected: no work while hidden; the same list on screen.
+    def _dir_changed(self, _path=None):
+        if not self._exposed:
+            self._stale = True
+            return
+        self._reload_soon.start()
+
+    def windowExposed(self, exposed):
+        # called by lean.py (through delayapp.run) when the window stops or starts being shown
+        self._exposed = exposed
+        if exposed and self._stale:
+            self._stale = False
+            self.reload()
 
     # ---------- properties ----------
     def _get_path(self):
@@ -710,8 +729,13 @@ class Backend(QObject):
                 if p not in self.watcher.directories() and scan.isdir:
                     self.watcher.addPath(p)
             f = self._filter.lower()
-            if not f and scan.order == (self._sort, self._desc):
-                items = list(scan.sorted)
+            # 주의(성능): 이걸 바꾸면 느려져요 — 큰 폴더는 이미 정렬해 둔 목록에서 걸러요. 거른 다음 다시 정렬하면 검색 칸에 글자를 칠 때마다 정렬해요
+            # scan.sorted is in the order shown (folders first, each part sorted, made by the reading thread
+            # for folders of more than 300 entries). Picking the matching entries out of it gives the same
+            # list as sorting the matches again (the sort is stable), without sorting at every key typed in
+            # the filter box (expected: 0.5-1.5 ms less per key in a folder of 2,000 files).
+            if scan.order == (self._sort, self._desc):
+                items = [i for i in scan.sorted if f in i["name"].lower()] if f else list(scan.sorted)
             else:
                 items = self._sorted([i for i in scan.items if f in i["name"].lower()] if f else scan.items)
         keep = set(self.model.selectedPaths()) if same else set()
@@ -1242,11 +1266,6 @@ class Backend(QObject):
         QGuiApplication.clipboard().setMimeData(md)
         self.toast.emit("pill", "", (tr("항목 %d개를 잘라냈어요") if cut else tr("항목 %d개를 복사했어요")) % len(paths))
 
-    @Slot(result=bool)
-    def canPaste(self):
-        md = QGuiApplication.clipboard().mimeData()
-        return bool(md and md.hasUrls())
-
     @Slot(str)
     def paste(self, dstdir):
         md = QGuiApplication.clipboard().mimeData()
@@ -1648,10 +1667,6 @@ class Backend(QObject):
             pins.remove(path)
             self._save_conf()
             self.pinnedChanged.emit()
-
-    @Slot(str, result=bool)
-    def isPinned(self, path):
-        return path in self._conf.get("pinned", [])
 
     @Slot(str, result=str)
     def parentOf(self, path):

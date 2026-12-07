@@ -25,13 +25,15 @@ FocusScope {
     signal emptyMenu()
     signal springOpen(string path)
     readonly property var view: mode === "grid" ? grid : list
-    readonly property int currentIndex: view.currentIndex
     readonly property real nameColWidth: Math.max(200, width - 460)
     property bool suppress: false
 
     function focusView() { view.forceActiveFocus() }
     function startRename(path) { renaming = path; const i = backend.files.indexOf(path); if (i >= 0) view.positionViewAtIndex(i, GridView.Contain) }
-    function ensureVisible(i) { view.currentIndex = i; view.positionViewAtIndex(i, GridView.Contain) }
+    // called by the rename field (RenameField, at the end of this file). They run here, in the view's own
+    // scope: the field is unloaded by `renaming = ""`, and nothing of it is used after that
+    function commitRename(path, text) { renaming = ""; backend.rename(path, text); focusView() }
+    function cancelRename() { renaming = ""; focusView() }
 
     function clickSel(index, mods) {
         pendingToggle = -1
@@ -261,7 +263,17 @@ FocusScope {
                 maximumLineCount: 2
                 wrapMode: Text.Wrap
             }
-            RenameField { visible: fv.renaming === tile.path; path: tile.path; name: tile.name; y: 62; x: -6; width: parent.width + 12 }
+            // 주의(성능): 이걸 바꾸면 느려져요 — 이름 바꾸기 칸은 이름을 바꿀 때만 만들어요(Loader). 타일마다 미리 만들어 두면 폴더를 열 때 안 쓰는 입력 칸을 타일 수만큼 만들어요
+            // The rename field (a TField: text input, placeholder, icon, clear button, background) used to be
+            // built hidden inside every tile, 60 to 120 per folder opened and again while scrolling. It is now
+            // loaded for the one tile being renamed; same place and size (expected: 15-30 ms less per folder
+            // opened, and less memory).
+            Loader {
+                active: fv.renaming === tile.path
+                y: 62; x: -6; width: parent.width + 12; height: 26
+                sourceComponent: RenameField { path: tile.path; name: tile.name }
+                onLoaded: if (item) item.begin()
+            }
 
             DropTarget {
                 anchors.fill: parent
@@ -377,7 +389,14 @@ FocusScope {
                         width: fv.nameColWidth; height: parent.height
                         FileIcon { x: 10; anchors.verticalCenter: parent.verticalCenter; size: 18; path: lr.path; icon: lr.icon; isDir: lr.isDir; isImage: false }
                         Text { visible: fv.renaming !== lr.path; x: 38; width: parent.width - 44; anchors.verticalCenter: parent.verticalCenter; text: lr.name; font.family: Theme.font; font.pixelSize: 13; color: Theme.text1; elide: Text.ElideRight }
-                        RenameField { visible: fv.renaming === lr.path; path: lr.path; name: lr.name; x: 34; width: parent.width - 40; anchors.verticalCenter: parent.verticalCenter }
+                        // 주의(성능): 이걸 바꾸면 느려져요 — 이름 바꾸기 칸은 이름을 바꿀 때만 만들어요(Loader). 줄마다 미리 만들면 폴더 열기가 느려져요
+                        // (see the grid tile above: loaded for the one row being renamed, same place and size)
+                        Loader {
+                            active: fv.renaming === lr.path
+                            x: 34; width: parent.width - 40; height: 26; anchors.verticalCenter: parent.verticalCenter
+                            sourceComponent: RenameField { path: lr.path; name: lr.name }
+                            onLoaded: if (item) item.begin()
+                        }
                     }
                     Text { width: 170; leftPadding: 10; anchors.verticalCenter: parent.verticalCenter; text: lr.mtimeText; font.family: Theme.font; font.pixelSize: 12; color: Theme.text2; elide: Text.ElideRight }
                     Text { width: 170; leftPadding: 10; anchors.verticalCenter: parent.verticalCenter; text: fv.inTrash ? lr.orig : lr.kind; font.family: Theme.font; font.pixelSize: 12; color: Theme.text2; elide: Text.ElideRight }
@@ -514,16 +533,17 @@ FocusScope {
         property string name: ""
         height: 26
         font.pixelSize: 12
-        onVisibleChanged: if (visible) {
+        // called by the Loader that made this field (it exists only while its item is being renamed)
+        function begin() {
             text = name
             forceActiveFocus()
             const dot = name.lastIndexOf(".")
             select(0, dot > 0 ? dot : name.length)
         }
-        function commit() { if (fv.renaming === path) { fv.renaming = ""; backend.rename(path, text); fv.focusView() } }
+        function commit() { if (fv.renaming === path) fv.commitRename(path, text) }
         Keys.onReturnPressed: commit()
         Keys.onEnterPressed: commit()
-        Keys.onEscapePressed: { fv.renaming = ""; fv.focusView() }
+        Keys.onEscapePressed: fv.cancelRename()
         onActiveFocusChanged: if (!activeFocus && fv.renaming === path) commit()
     }
 }

@@ -1,5 +1,5 @@
 // 하는 일: 오른쪽 "세부 정보" 창이에요 (Alt+P). 고른 항목의 미리보기, 이름, 종류, 크기, 날짜와 몇 가지 단추를 보여 줘요.
-// 부르는 곳: files/qml/Main.qml (DetailsPane { id: detailsPane }).
+// 부르는 곳: files/qml/Main.qml 의 Loader detailsPane (세부 정보 창을 처음 켤 때 만들어요).
 import QtQuick
 import QtQuick.Templates as T
 import DelayUI

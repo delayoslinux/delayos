@@ -22,14 +22,20 @@ Item {
         source: fi.isDir ? Qt.resolvedUrl("folder.svg") : ""
         sourceSize: Qt.size(fi.size * 2, fi.size * 2)
     }
-    TIcon {
-        visible: fi.isDir && fi.glyph !== ""
+    // 주의(성능): 이걸 바꾸면 느려져요 — 폴더 위의 흰 그림은 쓰는 곳(홈의 빠른 액세스 카드)에서만 만들어요. 늘 만들면 폴더를 열 때 타일마다 안 보이는 아이콘(Shape)을 하나씩 더 만들어요
+    // The glyph is a TIcon (an Item, a Shape, its path and the lookup of the icon). Only the seven quick
+    // access cards of the home page have one; every tile and row of a folder built it too and hid it.
+    // Loaded only where there is a glyph, at the same place and size (expected: 3-5 ms less per 100 tiles).
+    Loader {
+        active: fi.isDir && fi.glyph !== ""
         anchors.centerIn: parent
         anchors.verticalCenterOffset: fi.size * 0.09
-        name: fi.glyph
-        size: Math.round(fi.size * 0.36)
-        stroke: 1.8
-        color: "white"
+        sourceComponent: TIcon {
+            name: fi.glyph
+            size: Math.round(fi.size * 0.36)
+            stroke: 1.8
+            color: "white"
+        }
     }
     // A thumbnail that has to be loaded fades in over the type icon (opacity only, swapMs); one that was
     // already in the cache (Ready at once, e.g. scrolling back) is shown without motion.
