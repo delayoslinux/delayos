@@ -16,7 +16,7 @@ Window {
     id: win
     width: Math.min(1200, Screen.desktopAvailableWidth - 40)
     height: Math.min(820, Screen.desktopAvailableHeight - 40)
-    minimumWidth: 820; minimumHeight: 560
+    minimumWidth: 1080; minimumHeight: 560
     visible: true
     title: qsTr("딜레이스토어")
     color: Theme.windowBg

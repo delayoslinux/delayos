@@ -7,7 +7,7 @@ TWindow {
     id: win
     width: Math.min(1180, Screen.desktopAvailableWidth - 60)
     height: Math.min(768, Screen.desktopAvailableHeight - 60)
-    minimumWidth: 720
+    minimumWidth: 820
     minimumHeight: 460
     title: qsTr("작업 관리자")
 

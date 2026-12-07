@@ -8,7 +8,7 @@ TWindow {
     id: win
     width: 980
     height: 640
-    minimumWidth: 420
+    minimumWidth: 520
     minimumHeight: 260
     title: (tabs.count ? tabs.get(cur).title : qsTr("제목 없음")) + qsTr(" - 메모장")
 
