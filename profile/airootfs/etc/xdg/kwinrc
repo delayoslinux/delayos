@@ -103,7 +103,10 @@ BorderSize=None
 BorderSizeAuto=false
 
 [TabBox]
-LayoutName=thumbnail_grid
+# delay_grid: the look of thumbnail_grid, built once instead of at every Alt+Tab (key -> on screen 55-57 ms ->
+# 9-12 ms with 3D; docs/en/latency.md). /usr/share/kwin/tabbox/delay_grid; KWin falls back to its default
+# layout when the package is missing.
+LayoutName=delay_grid
 HighlightWindows=false
 # The switcher appears at once, like on Windows. KWin waits 90 ms by default; measured key -> first frame
 # 148-175 ms with the default and 61-85 ms with 0 (2026-12-07, docs/en/latency.md).

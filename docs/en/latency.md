@@ -526,4 +526,34 @@ Code and configuration only; nothing here was measured yet. Items marked **real 
 
 - The look is unchanged: the thumbnail grid with window previews.
 - A quick Alt+Tab (released before the switcher would have appeared) now shows the switcher for a moment, as Windows does.
-- Not changed: the first show after a login is still slower (the layout is loaded then); no preload was added. The 60 to 85 ms that remain are KWin building the grid with the previews. Refresh rates above 60 Hz could not be tested: the VM's display offers none.
+- The 60 to 85 ms that remained were KWin building the grid with the previews: see the next section. Refresh rates above 60 Hz could not be tested: the VM's display offers none.
+
+### The switcher is built once (measured 2026-12-08)
+
+Where the time went, from trace points on KWin's own functions (uprobes) and the kernel's vblank events, 3D on, 7 windows:
+
+| Step of one Alt+Tab with Thumbnail Grid | At (ms after the key) |
+|---|---|
+| Key read, shortcut found, window list built | 0.5 |
+| Dialog and all cells created from QML | 22 |
+| Window created, first layout, scene graph built, drawn | 47–51 |
+| On screen (compositing and the wait for the display) | 61–75 |
+
+KWin's Thumbnail Grid creates its dialog and every cell (preview, icon, caption, close button) for each Alt+Tab and deletes them when the keys are released. DelayOS ships its own layout with the same look, `/usr/share/kwin/tabbox/delay_grid` (`[TabBox] LayoutName=delay_grid`): the dialog and the cells live across shows, a cell belongs to a window instead of a row (the usual Alt+Tab only reorders the same windows, so cells move), and a cell keeps its close button once it has shown it.
+
+| Median, two runs each | Thumbnail Grid | delay_grid (shipped) |
+|---|---|---|
+| Key → frame handed to the compositor, 3D on | 47–51 ms | 2.8 ms |
+| Key → switcher on screen, 3D on | 55–57 ms | 9–12 ms |
+| Key → switcher on screen, no 3D, 4 vCPUs (light profile) | 76–81 ms | 21–33 ms |
+| Key → switcher on screen, no 3D, 16 vCPUs (full look by CPU) | 88–96 ms | 31–32 ms |
+| Key → frame handed to the compositor, no 3D, 16 vCPUs | 52 ms | 5.3 ms |
+| Tab → next window highlighted, 3D on | 3–5 ms | 2.1–2.4 ms |
+| Tab → next window highlighted, no 3D | 21–23 ms | 21–22 ms |
+| KWin CPU during the test, 3D on / no 3D 4 vCPUs / no 3D 16 vCPUs | 3 / 11 / 89 % | 1.5 / 6 / 77 % |
+
+- The look is the same in screenshots of both layouts, including where the close buttons appear.
+- Checked: click on a cell, the close button under the pointer, a window closed while the switcher is open (the grid shrinks), windows closed and opened between shows.
+- With the switcher hidden, KWin's CPU while a window moves (6.0 % and 6.4 %) and its memory (392 MB and 392 MB) are the same with both layouts.
+- Thumbnail Grid makes KWin log "Failed to allocate a graphics buffer for a swapchain" at every show; delay_grid does not.
+- What is left: without a GPU every frame of the desktop takes llvmpipe 20 to 30 ms, which is the rest of the time to the screen there. The first show after a login still loads the layout (about 90 ms with 3D). KWin still destroys the dialog's window at every hide; keeping it would need a patched KWin for at most 1.5 ms, so KWin is not patched.

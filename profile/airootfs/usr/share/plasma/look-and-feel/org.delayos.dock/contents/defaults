@@ -15,7 +15,7 @@ name=DelayOS
 cursorTheme=Delay-Cursor
 
 [kwinrc][WindowSwitcher]
-LayoutName=thumbnail_grid
+LayoutName=delay_grid
 
 [kwinrc][org.kde.kdecoration2]
 library=org.kde.kwin.aurorae

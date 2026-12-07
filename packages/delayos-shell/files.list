@@ -91,6 +91,7 @@ usr/share/konsole/
 usr/share/kwin/effects/delayos_launchzoom/
 usr/share/kwin/scripts/delayos_windowkeys/
 usr/share/kwin/scripts/delayos_displaydefaults/
+usr/share/kwin/tabbox/delay_grid/
 usr/share/plasma/
 usr/share/wayland-sessions/delay-lite.desktop
 usr/share/wayland-sessions/delay-stock.desktop

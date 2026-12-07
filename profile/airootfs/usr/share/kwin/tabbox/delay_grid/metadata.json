@@ -1,0 +1,11 @@
+{
+    "KPackageStructure": "KWin/WindowSwitcher",
+    "KPlugin": {
+        "Description": "Thumbnail grid of DelayOS: the look of Thumbnail Grid, built once and shown again",
+        "Id": "delay_grid",
+        "License": "GPL-2.0-or-later",
+        "Name": "DelayOS Thumbnail Grid"
+    },
+    "X-Plasma-API": "declarativeappletscript",
+    "X-Plasma-MainScript": "ui/main.qml"
+}
