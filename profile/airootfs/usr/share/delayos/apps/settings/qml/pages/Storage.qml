@@ -56,7 +56,9 @@ SPage {
                 onClicked: {
                     pg.cleaning = modelData.key
                     if (modelData.key === "pkg") sys.spawn("clean-pkg", ["pkexec", sys.helper(), "clean-cache"])
-                    else win.call("sb.system.clean", [modelData.key], function(r) { pg.cleaning = ""; if (r && r.drives) pg.s = r; win.toast(qsTr("정리했습니다")) })
+                    else win.call("sb.system.clean", [modelData.key], function(r) {
+                        // the toast first: the new list (pg.s) replaces this row, and "win" is gone with it
+                        pg.cleaning = ""; win.toast(qsTr("정리했습니다")); if (r && r.drives) pg.s = r })
                 }
             }
         }
