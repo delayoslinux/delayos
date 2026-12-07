@@ -201,7 +201,11 @@ def wallpapers():
     res = []
     dirs = [os.path.expanduser("~/.local/share/wallpapers"), "/usr/share/wallpapers"]
     seen = set()
-    lang = "ko"
+    try:                       # the wallpaper's Korean name only in a Korean session
+        from i18n import locale_code
+        code = locale_code()
+    except Exception:
+        code = "en_US"
     for d in dirs:
         for pkg in sorted(glob.glob(d + "/*")):
             base = os.path.basename(pkg)
@@ -216,7 +220,7 @@ def wallpapers():
                 try:
                     with open(pkg + "/metadata.json", encoding="utf-8") as f:
                         kp = json.load(f).get("KPlugin", {})
-                        name = kp.get("Name[%s]" % lang) or kp.get("Name") or base
+                        name = (not code.startswith("en") and (kp.get("Name[%s]" % code) or kp.get("Name[%s]" % code.split("_")[0]))) or kp.get("Name") or base
                 except Exception:
                     pass
                 res.append({"id": pkg, "name": name, "day": day or night, "night": night or day,

@@ -47,7 +47,7 @@ SPage {
         key: "accent"
         icon: win.navIcon("personalisation"); iconColor: "transparent"
         title: qsTr("강조색")
-        subtitle: pg.curName + qsTr(". 버튼, 스위치, 선택 및 포커스에 사용됩니다.")
+        subtitle: ap.accentLabel(pg.curName) + qsTr(". 버튼, 스위치, 선택 및 포커스에 사용됩니다.")
         expanded: true
         bodyPadding: 22
         trailing: Rectangle { width: 20; height: 20; radius: Theme.rXs; color: pg.shown }
@@ -89,7 +89,7 @@ SPage {
                 SText {
                     Layout.topMargin: 2
                     role: "sub"; font.pixelSize: 12
-                    text: pg.hover >= 0 && pg.hover !== pg.curIdx ? Theme.accents[pg.hover].name + qsTr(". 클릭하면 사용합니다.") : pg.curName + qsTr(" (현재)")
+                    text: pg.hover >= 0 && pg.hover !== pg.curIdx ? ap.accentLabel(Theme.accents[pg.hover].name) + qsTr(". 클릭하면 사용합니다.") : ap.accentLabel(pg.curName) + qsTr(" (현재)")
                 }
             }
             Item { Layout.fillWidth: true }

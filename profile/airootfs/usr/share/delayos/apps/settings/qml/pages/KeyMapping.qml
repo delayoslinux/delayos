@@ -48,7 +48,7 @@ SPage {
         model: pg.gcs.games || []
         SRow {
             icon: "g:gamepad"; iconColor: Theme.accentText
-            title: modelData.name; subtitle: modelData.layout || qsTr("사용자 배치")
+            title: modelData.name; subtitle: ({ "DelayOS 배치": qsTr("DelayOS 배치"), "사용자 배치": qsTr("사용자 배치") })[modelData.layout] || modelData.layout || qsTr("사용자 배치")
             SButton { text: qsTr("편집"); onClicked: sys.detach(["delay-gamecontrols", "--edit", modelData.package]) }
         }
     }

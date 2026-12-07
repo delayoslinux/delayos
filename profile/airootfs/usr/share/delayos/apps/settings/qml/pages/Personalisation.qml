@@ -77,7 +77,7 @@ SPage {
     }
     SRow {
         icon: win.navIcon("personalisation"); iconColor: "transparent"; title: qsTr("색")
-        subtitle: ap.modeLabel + qsTr(" 모드, ") + ap.st.accentName + qsTr(" 강조색")
+        subtitle: ap.modeLabel + qsTr(" 모드, ") + ap.accentLabel(ap.st.accentName) + qsTr(" 강조색")
         chevron: true; onClicked: pg.navigate("colours")
     }
 

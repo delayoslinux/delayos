@@ -5,6 +5,20 @@ import os
 import re
 from syskit import sh, out, parallel, HELPER
 
+try:                           # Name/Comment in the UI language: Name[ko] only in a Korean session (i18n.py)
+    from i18n import locale_code as _lc
+    _LC = _lc()
+except Exception:
+    _LC = "en_US"
+
+
+def _loc(e, key, d=""):
+    if not _LC.startswith("en"):
+        for k in ("%s[%s]" % (key, _LC), "%s[%s]" % (key, _LC.split("_")[0])):
+            if e.get(k):
+                return e[k]
+    return e.get(key, d)
+
 APP_DIRS = ["/usr/share/applications", "/var/lib/flatpak/exports/share/applications",
             os.path.expanduser("~/.local/share/flatpak/exports/share/applications"),
             os.path.expanduser("~/.local/share/applications")]
@@ -23,8 +37,8 @@ def _desktop(path):
         return None
     if e.get("Type", "Application") != "Application" or e.get("NoDisplay", "false") == "true" or e.get("Hidden", "false") == "true":
         return None
-    name = e.get("Name[ko]") or e.get("Name") or os.path.basename(path)
-    return {"name": name, "icon": e.get("Icon", ""), "exec": e.get("Exec", ""), "comment": e.get("Comment[ko]") or e.get("Comment", ""),
+    name = _loc(e, "Name") or os.path.basename(path)
+    return {"name": name, "icon": e.get("Icon", ""), "exec": e.get("Exec", ""), "comment": _loc(e, "Comment"),
             "file": path, "id": os.path.basename(path)[:-8], "categories": e.get("Categories", "")}
 
 
@@ -192,8 +206,8 @@ def startup():
                 continue
             if "X-KDE-autostart-condition" in e or e.get("X-KDE-autostart-phase"):
                 continue
-            res.append({"file": b, "name": e.get("Name[ko]") or e.get("Name", b), "icon": e.get("Icon", ""),
-                        "comment": e.get("Comment[ko]") or e.get("Comment", ""),
+            res.append({"file": b, "name": _loc(e, "Name", b), "icon": e.get("Icon", ""),
+                        "comment": _loc(e, "Comment"),
                         # the same keys as 작업 관리자 › 시작 앱 reads (and both remove when switching)
                         "enabled": e.get("Hidden", "false").lower() != "true" and e.get("X-KDE-autostart-enabled", "true") != "false"
                         and e.get("X-GNOME-Autostart-enabled", "true") != "false"})

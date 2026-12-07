@@ -17,6 +17,11 @@ QtObject {
         return walls.length ? walls[0] : null
     }
     readonly property string modeLabel: ({ light: qsTr("라이트"), dark: qsTr("다크"), auto: qsTr("자동(일몰)") })[st.mode] || qsTr("다크")
+    // accent names are stored as written in Theme.accents (Korean); shown in the UI language
+    function accentLabel(n) {
+        return ({ "블루": qsTr("블루"), "스카이": qsTr("스카이"), "틸": qsTr("틸"), "그린": qsTr("그린"), "앰버": qsTr("앰버"), "오렌지": qsTr("오렌지"),
+                  "레드": qsTr("레드"), "핑크": qsTr("핑크"), "바이올렛": qsTr("바이올렛"), "인디고": qsTr("인디고"), "그레이": qsTr("그레이") })[n] || n
+    }
     function thumb(w, dark) { return w ? (dark ? w.night : w.day) : "" }
     // both backend calls at once (they were one after the other: the page waited for the sum); the answers are
     // applied together, so `cur` never shows the first wallpaper of the list before the state has arrived
