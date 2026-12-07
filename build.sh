@@ -951,7 +951,8 @@ ln -sf /usr/share/zoneinfo/UTC "$PROFILE/airootfs/etc/localtime"
 sed -i 's/^timeout .*/timeout 5/' "$PROFILE/efiboot/loader/loader.conf" 2>/dev/null || true
 grep -q '^timeout' "$PROFILE/efiboot/loader/loader.conf" || echo 'timeout 5' >> "$PROFILE/efiboot/loader/loader.conf"
 for f in "$PROFILE"/syslinux/*.cfg; do
-  sed -i -e 's/^TIMEOUT .*/TIMEOUT 10/' -e 's/^PROMPT .*/PROMPT 0/' -e '/^MENU HIDDEN/d' -e '/^ALLOWOPTIONS /d' \n      -e '/^TIMEOUT /a MENU HIDDEN' -e '/^TIMEOUT /a ALLOWOPTIONS 0' "$f"
+  sed -i -e 's/^TIMEOUT .*/TIMEOUT 10/' -e 's/^PROMPT .*/PROMPT 0/' -e '/^MENU HIDDEN/d' -e '/^ALLOWOPTIONS /d' \
+      -e '/^TIMEOUT /a MENU HIDDEN' -e '/^TIMEOUT /a ALLOWOPTIONS 0' "$f"
 done
 for f in "$PROFILE"/grub/*.cfg; do
   sed -i 's/^\(\s*\)set timeout=.*/\1set timeout=5/' "$f" 2>/dev/null || true
