@@ -16,7 +16,7 @@ DelayOS is a gaming-focused distribution built on Arch Linux and KDE Plasma 6 (W
 
 ## Download (no build needed)
 
-**[Download the ISO](https://delayos.org/download/)**. Current release: **2026.12.06.1** (2.8 GB each). The files are served from dl.delayos.org and [SourceForge](https://sourceforge.net/projects/delayos/files/2026.12.06.1/) (an ISO is larger than GitHub's 2 GB release file limit). Website: [delayos.org](https://delayos.org/). Release notes: [docs/en/release-notes-2026.12.06.1.md](docs/en/release-notes-2026.12.06.1.md).
+**[Download the ISO](https://delayos.org/download/)**. Current release: **2026.12.06.1** (2.8 GB each). The files are served from dl.delayos.org and [SourceForge](https://sourceforge.net/projects/delayos/files/2026.12.06.1/) (an ISO is larger than GitHub's 2 GB release file limit). Website: [delayos.org](https://delayos.org/). Release notes: [docs/en/release-notes-2026.12.06.1.md](docs/en/release-notes-2026.12.06.1.md). Community: [Discord](https://discord.gg/fVCsG8GNu).
 
 | ISO | Starts in | SHA-256 |
 |---|---|---|
