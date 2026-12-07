@@ -1,3 +1,5 @@
+// 하는 일: 딜레이스토어의 큰 창이에요. 왼쪽 메뉴, 검색창, 각 화면(홈·앱·게임·라이브러리…)과 설치 상태를 맡아요.
+// 부르는 곳: /usr/bin/delay-store (syskit.run_app 이 이 파일을 열어요)
 import QtQuick
 import QtQuick.Window
 import QtQuick.Layouts
@@ -131,6 +133,7 @@ Window {
             if (a.installed !== undefined) return a.installed
             return a.source === "flathub" ? inst.flatpak.indexOf((a.pkg || "").toLowerCase()) >= 0 : inst.repo.indexOf(a.pkg) >= 0
         }
+        // 어려운 부분: jobs 를 통째로 새로 넣어야 화면이 바뀐 걸 알아요 (안의 값만 고치면 화면이 몰라요).
         function setJob(k, v) { var j = Object.assign({}, jobs); if (v) j[k] = v; else delete j[k]; jobs = j }
         function install(a) {
             if (!a || !a.id) return
@@ -351,6 +354,7 @@ Window {
             fontSize: 13
             onQueryChanged: searchTimer.restart()
             onEscaped: text = ""
+            // 글자를 칠 때마다 검색하지 않아요. 0.25초 동안 조용하면 그때 한 번 검색해요.
             Timer {
                 id: searchTimer; interval: 250
                 onTriggered: {
@@ -399,6 +403,7 @@ Window {
         // Every page is built at its first visit and then only hidden. A page that is shown again starts as a
         // new one would (scrolled to the top, filters cleared) and asks for its data again; the answer only
         // replaces what is shown when it differs, so an unchanged list is not built again.
+        // 주의(성능): 이걸 바꾸면 느려져요 — 화면은 처음 들어갈 때만 만들고, 그 뒤로는 숨기기만 해요
         KeptPage { view: "browse"; sourceComponent: browsePage }
         KeptPage { id: windowsL; view: "windows"; sourceComponent: windowsPage }
         KeptPage { view: "installed"; sourceComponent: installedPage }
@@ -431,6 +436,7 @@ Window {
         // 게임 and Windows 앱 are the pages that cost most to build (~50 and ~40 ms of cards): once the Store
         // has been idle for a moment they are built in the background, a piece per frame (asynchronous
         // Loader), so the first visit shows them in the next frame instead of a frame late
+        // 주의(성능): 이걸 바꾸면 느려져요 — 무거운 두 화면을 쉬는 틈에 미리 만들어 둬서 첫 방문이 빨라요
         Timer {
             interval: 1500; running: !Theme.lite          // (not on the light tier: it saves the memory instead)
             onTriggered: {
@@ -480,6 +486,7 @@ Window {
     }
     // 앱 grows by 60 tiles while scrolling; the tiles sit in blocks of 60 (whole rows for 1 to 6 columns) and a
     // step only builds the new block
+    // 주의(성능): 이걸 바꾸면 느려져요 — 타일을 60개씩만 만들어요. 한꺼번에 다 만들면 화면이 멈칫해요
     component ChunkGrid: Column {
         id: chg
         property var apps: []
@@ -506,6 +513,7 @@ Window {
         TPageIn { target: kp }
         Component.onCompleted: if (visible) active = true
     }
+    // 주의(성능): 이걸 바꾸면 느려져요 — 답이 전과 같으면 목록을 다시 만들지 않으려고 여기서 비교해요
     function same(a, b) { return JSON.stringify(a) === JSON.stringify(b) }
     component SectionHead: Item {
         id: sh
