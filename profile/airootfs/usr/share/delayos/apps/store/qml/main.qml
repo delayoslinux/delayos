@@ -482,7 +482,23 @@ Window {
         // `fade`: what SAppear animates when the tiles arrive (opacity itself is bound to inView)
         property real fade: 1
         opacity: inView ? fade : 0
-        Repeater { model: tg.apps; AppCard { app: modelData; showDev: tg.showDev; width: tg.tileW; onOpen: win.openApp(modelData) } }
+        // 주의(성능): 이걸 바꾸면 스크롤이 멈칫해요 — gradual 이면 카드를 한 번에 2장씩, 프레임 사이사이에 만들어요.
+        // `gradual` (the blocks of 앱 after the first, which are built below the view while scrolling): the cards are
+        // made two at a time between frames instead of all 60 in one go, which held the GUI thread for 55 to
+        // 85 ms in the middle of a scroll (docs/en/latency.md, Round 19). Without it all cards are made at once,
+        // as before. `made` counts the cards that exist; the Repeater only ever gets rows appended.
+        property bool gradual: false
+        property int made: 0
+        onAppsChanged: { made = 0; cards.clear(); grow() }
+        function grow() {
+            var n = gradual ? Math.min(apps.length, made + 2) : apps.length
+            for (var i = made; i < n; i++) cards.append({ at: i })
+            made = n
+            if (made < apps.length) growSoon.start()
+        }
+        Timer { id: growSoon; interval: 1; onTriggered: tg.grow() }
+        ListModel { id: cards }
+        Repeater { model: cards; AppCard { readonly property var item: tg.apps[at] || ({}); app: item; showDev: tg.showDev; width: tg.tileW; onOpen: win.openApp(item) } }
     }
     // 앱 grows by 60 tiles while scrolling; the tiles sit in blocks of 60 (whole rows for 1 to 6 columns) and a
     // step only builds the new block
@@ -499,6 +515,7 @@ Window {
                 readonly property bool on: index * 60 < chg.shown
                 width: chg.width; showDev: chg.showDev
                 visible: on
+                gradual: index > 0
                 apps: on ? chg.apps.slice(index * 60, index * 60 + 60) : []
             }
         }
@@ -615,7 +632,8 @@ Window {
             Component.onCompleted: load()
             // hidden: the page is shown next with the new category, as a new page would be (spinner, no old tiles)
             Connections { target: win; function onCategoryChanged() { if (!bp.visible) bp.apps = []; bp.load() } }
-            onContentYChanged: if (contentY + height > contentHeight - 400 && shown < apps.length) shown += 60
+            // (one more screen of margin than before: the next block is built in slices, so it is asked for earlier)
+            onContentYChanged: if (contentY + 2 * height > contentHeight - 400 && shown < apps.length) shown += 60
             SText { text: qsTr("앱"); font.pixelSize: 28; font.weight: Font.DemiBold }
             TabStrip { width: content.width; current: win.category; onPicked: (id) => win.category = id
                        model: (win.homeData ? win.homeData.categories : []).map(function(c) { return { id: c.id, label: c.label, count: c.count, icon: win.catIcons[c.id] || "tag", tone: win.catTones[c.id] || "" } }) }
