@@ -1,3 +1,5 @@
+// 하는 일: glyphs.js 에 있는 선 아이콘을 그려요. 예: Glyph { name: "wifi"; size: 15 }
+// 부르는 곳: plasmoids/org.delayos.dock (main.qml, DockMenu.qml), org.delayos.status/main.qml, BarMenu.qml.
 import QtQuick
 import QtQuick.Shapes
 import "glyphs.js" as Glyphs

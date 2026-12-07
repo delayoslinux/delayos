@@ -1,3 +1,5 @@
+// 하는 일: 상단 바의 오른쪽 절반 / 작업 표시줄의 상태 영역이에요 (전원, 네트워크, 소리, 배터리, 날짜와 시간).
+// 부르는 곳: plasmashell 이 패널 위젯으로 불러요 (layout-templates 의 topbar/taskbar 가 넣어요).
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Window
@@ -40,6 +42,7 @@ PlasmoidItem {
     Timer { id: lookTimer; interval: 300; onTriggered: act.run("/usr/local/bin/delay-shell-layout sync-look") }
 
     // ---------- data ----------
+    // 주의(성능): 이걸 바꾸면 느려져요 — 시계는 1분에 한 번, 분에 맞춰서만 깨어나요. 간격을 줄이면 가만히 있을 때도 CPU 를 써요
     P5Support.DataSource {
         id: timeSrc
         engine: "time"
@@ -101,6 +104,7 @@ PlasmoidItem {
         // a window's app id can arrive after the row (Wayland sets app_id after the surface is mapped): the
         // count stayed short until the next window opened or closed. Titles change all the time; only an app
         // id / launcher change walks the list again (as GamingPill does).
+        // 주의(성능): 이걸 바꾸면 느려져요 — 창 제목은 쉴 새 없이 바뀌어요. 앱 id 나 런처가 바뀔 때만 목록을 다시 세요
         function onDataChanged(topLeft, bottomRight, roles) {
             if (!roles || roles.length === 0 || roles.indexOf(TaskManager.AbstractTasksModel.AppId) >= 0
                     || roles.indexOf(TaskManager.AbstractTasksModel.LauncherUrlWithoutIcon) >= 0)
@@ -131,6 +135,7 @@ PlasmoidItem {
     // Nothing moves while idle; motion 0 (게이밍 / 최소 / potato) keeps the old jump. Not armed until the
     // data sources have answered after shell start (the first fill is no change).
     property bool motionArmed: false
+    // 셸이 막 켜졌을 때 값이 처음 채워지는 건 변화가 아니에요. 2.5초 뒤부터만 움직임을 켜요
     Timer { interval: 2500; running: true; onTriggered: root.motionArmed = true }
     readonly property bool rowMotion: motionArmed && Theme.motion > 0 && Theme.slideMs > 0
     function shiftLeftOf(item, d) {

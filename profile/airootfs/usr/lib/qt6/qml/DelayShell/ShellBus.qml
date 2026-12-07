@@ -1,3 +1,6 @@
+// 하는 일: 셸 플라스모이드끼리 신호(toggle/show/hide/query)를 주고받는 통로예요. 로그인 뒤 팝업을 미리 만들지도 여기서 정해요.
+// 부르는 곳: 싱글턴(DelayShell/qmldir). ShellListener.qml, LazyPopup.qml, PopupWindow.qml, org/delayos/shell/Activator.qml,
+//           StartPanel.qml, winx/main.qml.
 pragma Singleton
 import QtQuick
 import org.kde.plasma.plasma5support as P5Support
@@ -54,6 +57,7 @@ QtObject {
     property PerfModeSync _perfSync: PerfModeSync {}
 
     // one shot, well after the panels are up, so it never competes with login
+    // 주의(성능): 이걸 바꾸면 느려져요 — 로그인과 겹치지 않게 4초 뒤에 딱 한 번만 돌아요. 반복 타이머로 만들지 마세요
     property Timer _warmTimer: Timer {
         interval: 4000
         running: true

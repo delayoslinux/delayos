@@ -1,3 +1,5 @@
+// 하는 일: 가로 슬라이더예요.
+// 부르는 곳: 부르는 곳을 찾지 못함 (DelayUI/qmldir 에 등록만 되어 있어요).
 import QtQuick
 import QtQuick.Templates as T
 import DelayUI

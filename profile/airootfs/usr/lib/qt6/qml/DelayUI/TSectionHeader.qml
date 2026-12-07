@@ -1,3 +1,5 @@
+// 하는 일: 묶음 위에 붙는 작은 제목이에요.
+// 부르는 곳: `import DelayUI` 로 써요. 계산기(Main.qml), 파일 앱(HomePage.qml, Sidebar.qml).
 import QtQuick
 import DelayUI
 

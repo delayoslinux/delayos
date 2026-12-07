@@ -1,3 +1,5 @@
+// 하는 일: 달력 팝업의 내용이에요 (오늘 날짜, 달 넘기기, 7x6 날짜 칸).
+// 부르는 곳: plasmoids/org.delayos.calendar/contents/ui/main.qml (LazyPopup).
 import QtQuick
 import DelayUI
 import DelayShell
@@ -18,6 +20,7 @@ PopupWindow {
     readonly property int firstDow: loc.firstDayOfWeek % 7   // 0 = Sunday (ko_KR)
 
     // only a new day is a change: a new Date object every open / minute re-evaluated the 42 cells and the header
+    // 주의(성능): 이걸 바꾸면 느려져요 — 날짜가 바뀔 때만 today 를 바꿔요. 매번 새 Date 를 넣으면 42칸과 제목을 전부 다시 계산해요
     function syncToday() { const n = new Date(); if (n.toDateString() !== today.toDateString()) today = n }
     onAboutToShow: {
         syncToday()
@@ -66,6 +69,7 @@ PopupWindow {
         return out
     }
     // midnight refresh only while visible (no polling otherwise)
+    // 주의(성능): 이걸 바꾸면 느려져요 — 달력이 보일 때만 도는 타이머예요. 항상 돌게 하면 쉬는 동안에도 1분마다 깨어나요
     Timer {
         running: cal.visible
         interval: 60000
@@ -168,6 +172,7 @@ PopupWindow {
             transform: Translate { id: daysShift }
             // 42 fixed cells that read the month's days: a month change updates them in place (it used to
             // destroy and build all 42 cells, the array being a new model)
+            // 주의(성능): 이걸 바꾸면 느려져요 — 42칸은 고정이고 내용만 바꿔요. 배열을 모델로 쓰면 달을 넘길 때마다 42칸을 새로 만들어요
             Repeater {
                 model: 42
                 delegate: Item {

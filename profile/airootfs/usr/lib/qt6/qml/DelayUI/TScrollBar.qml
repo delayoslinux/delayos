@@ -1,3 +1,5 @@
+// 하는 일: 내용 위에 겹쳐 뜨는 얇은 스크롤 막대예요.
+// 부르는 곳: `import DelayUI` 로 써요. 계산기, 파일, 메모장 등 앱, 시작 메뉴의 AllAppsList.qml, DelayUI/TDropdown.qml, TMenu.qml.
 import QtQuick
 import QtQuick.Templates as T
 import DelayUI

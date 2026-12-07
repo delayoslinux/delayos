@@ -1,3 +1,5 @@
+// 하는 일: 전원 모드 세 가지(최고 성능, 균형, 절전)의 이름, 아이콘, 설명 글이에요. 옛 이름도 새 이름으로 바꿔 줘요.
+// 부르는 곳: 제어 센터(ControlCenter.qml), 설정 앱(apps/settings/qml/pages/Power.qml).
 .pragma library
 .import "Tr.js" as Tr
 // The three power modes (delay-perfmode, round 17): names, glyphs and what each one changes, shown on the

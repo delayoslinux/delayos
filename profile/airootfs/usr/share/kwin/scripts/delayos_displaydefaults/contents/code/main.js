@@ -1,3 +1,5 @@
+// 하는 일: 모니터를 꽂거나 뽑으면 delay-display-defaults.service 를 시작해요 (새 모니터에 기본 해상도/주사율 주기).
+// 부르는 곳: KWin 스크립트예요 (etc/xdg/kwinrc 에서 켜요).
 // DelayOS display defaults (KWin script, GPL-3.0-or-later). KWin emits screensChanged when a display is connected
 // or removed; the user unit delay-display-defaults.service then gives a display DelayOS has not seen its native
 // resolution at the highest refresh rate and VRR "Automatic" (/usr/lib/delayos/delay-display-defaults). Nothing

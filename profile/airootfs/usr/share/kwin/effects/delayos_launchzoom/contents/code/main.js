@@ -10,6 +10,8 @@
     Duration: Duration (default 800) x KDE's animation speed (animationTime): 200 ms at the DelayOS speed
     0.25, 120 ms on the low tier, nothing at all when animations are off (potato, 게이밍, 최소).
 */
+// 하는 일: 독에서 앱을 누르면 새 창이 그 아이콘에서 커지면서 나오는 KWin 효과예요.
+// 부르는 곳: KWin 이 불러요 (etc/xdg/kwinrc 에서 켜요. delay-perfmode 와 potato 단계의 kwinrc 가 끄기도 해요).
 "use strict";
 
 class LaunchZoom {
@@ -34,6 +36,7 @@ class LaunchZoom {
     windowAdded(w) {
         // cheapest tests first: every popup, menu and tooltip of the shell also arrives here (each property
         // read is a call into KWin), and those are never normal windows
+        // 주의(성능): 이걸 바꾸면 느려져요 — 제일 싼 검사를 먼저 해요. 셸의 팝업, 메뉴, 툴팁도 전부 여기로 들어와요
         if (!w.normalWindow) return;
         // per window, not cached in loadConfig: 게이밍 / 최소 mode change the animation speed (to 0) at run time
         const duration = animationTime(this.baseDuration);

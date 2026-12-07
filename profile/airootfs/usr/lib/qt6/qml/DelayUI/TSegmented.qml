@@ -1,3 +1,5 @@
+// 하는 일: 여러 칸 중 하나를 고르는 단추 묶음이에요.
+// 부르는 곳: `import DelayUI` 로 써요. 계산기(DatePage.qml), delaystrap(ShortcutsPage.qml).
 import QtQuick
 import DelayUI
 

@@ -1,3 +1,6 @@
+// 하는 일: 제어 센터 위젯이에요. 패널 자리 잡기, 집중 모드(방해 금지) 상태, 알림 기록 모델, 알림 배너를 맡아요.
+// 부르는 곳: plasmashell 이 패널 위젯으로 불러요 (layout-templates 의 topbar/taskbar 가 넣어요).
+//           여는 곳: Win+A(위젯 단축키), 상태 영역 단추(status/main.qml), `delay-shell toggle controlcenter`.
 import QtQuick
 import QtQuick.Layouts
 import org.kde.plasma.plasmoid
@@ -85,6 +88,7 @@ PlasmoidItem {
 
     // the panel (network, sound, brightness, notification list ...) is built on first use;
     // the notification banner below is always there
+    // 주의(성능): 이걸 바꾸면 느려져요 — warmBig 로 미리 만들어 두지 않으면 제어 센터 첫 열기가 61~139 ms 걸려요
     LazyPopup {
         id: lazy
         warmBig: true        // with 8 GB or more: built and shown once invisibly after login (first open 61 to 139 ms otherwise)
@@ -100,6 +104,7 @@ PlasmoidItem {
     // at the same moment had both rows, the grouped one 0, also 800 ms later). So everything that arrived
     // before the Control Center was first opened, e.g. while the PC was left alone after login, was missing
     // from the list for good.
+    // 이 모델은 꼭 셸 시작 때부터 여기 있어야 해요. 패널과 같이 늦게 만들면 그 전에 온 알림이 목록에서 영영 빠져요
     NotificationManager.Notifications {
         id: historyModel
         showExpired: true

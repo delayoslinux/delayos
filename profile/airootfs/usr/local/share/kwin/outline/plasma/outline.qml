@@ -7,6 +7,8 @@
     moves to a new area by sliding (translation) instead of resizing every frame. Durations follow KDE's
     animation speed: 170 ms at the DelayOS default, nothing when animations are off (potato, 게이밍, 최소).
 */
+// 하는 일: 창을 화면 가장자리로 끌 때 보이는 "여기에 붙어요" 미리보기 틀이에요.
+// 부르는 곳: KWin 이 불러요. /usr/local/share 가 XDG_DATA_DIRS 에서 먼저라서 KWin 기본 outline.qml 대신 이 파일을 찾아요.
 import QtQuick
 import QtQuick.Window as QuickWindow
 import org.kde.kwin

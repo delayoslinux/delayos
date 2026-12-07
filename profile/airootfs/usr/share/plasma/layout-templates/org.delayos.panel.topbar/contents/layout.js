@@ -1,3 +1,5 @@
+// 하는 일: 위쪽 상단 바 패널을 만들고 상단 바, 팝업 위젯들, 트레이, 상태 영역을 넣는 Plasma 배치 스크립트예요.
+// 부르는 곳: usr/local/bin/delay-shell-layout 과 look-and-feel/org.delayos.dock 의 배치 스크립트가 loadTemplate() 로 불러요.
 // DelayOS top bar (ui-spec 3.1): full width, 28 px, glass, no margin.
 //  [logo | app name ............] [tray icons] [게이밍] [status cluster + date/time]
 // plus the zero-width DelayOS popups (Start, command bar, Control Center, calendar, clipboard, Win+X, All apps).
@@ -17,6 +19,7 @@ top.addWidget("org.delayos.topbar");
 // DelayOS popups (shell-popups stream): headless plasmoids that draw their own glass windows.
 // Meta alone opens Start (it provides org.kde.plasma.launchermenu). The panel still gives each of
 // them a small slot, so they sit right after the filling left applet, in the empty middle of the bar.
+// 팝업 위젯은 화면에 안 보이지만 패널에 들어 있어야 살아 있어요. 여기서 빼면 그 팝업과 단축키가 사라져요
 var popups = { "org.delayos.start": "", "org.delayos.commandbar": "Meta+S", "org.delayos.controlcenter": "Meta+A",
                "org.delayos.calendar": "", "org.delayos.clipboard": "Meta+V", "org.delayos.winx": "Meta+X",
                "org.delayos.allapps": "" };

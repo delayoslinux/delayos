@@ -1,3 +1,5 @@
+// 하는 일: DelayOS 앱의 맨 바깥 창이에요 (배경색, 글꼴, 가운데 배치, 공용 토스트).
+// 부르는 곳: `import DelayUI` 로 써요. 계산기, 파일, 메모장, 캡처 도구, 작업 관리자의 Main.qml.
 import QtQuick
 import QtQuick.Window
 import DelayUI

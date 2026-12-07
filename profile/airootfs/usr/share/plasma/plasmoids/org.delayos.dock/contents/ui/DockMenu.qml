@@ -1,3 +1,5 @@
+// 하는 일: 독의 앱 아이콘을 우클릭하면 뜨는 메뉴예요 (고정/해제, 제거, 항상 위에 표시, 창 닫기).
+// 부르는 곳: plasmoids/org.delayos.dock/contents/ui/main.qml (id: menu).
 import QtQuick
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
@@ -40,6 +42,7 @@ PlasmaCore.Dialog {
     function close() { visible = false }
     // the menu acts on a row number: when windows come or go, or the order changes, while it is open that row is
     // another app (창 닫기 closed the wrong window). Close it instead of acting on a stale row.
+    // 메뉴가 떠 있는 동안 창 목록이 바뀌면 닫아요. 줄 번호(row)가 다른 앱을 가리키게 되기 때문이에요
     property Connections _rowWatch: Connections {     // (a property: the Dialog's default property is mainItem)
         target: tasksModel
         enabled: dlg.visible

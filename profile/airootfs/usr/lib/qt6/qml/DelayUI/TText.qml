@@ -1,3 +1,5 @@
+// 하는 일: DelayOS 기본 글꼴과 색이 적용된 Text 예요.
+// 부르는 곳: 부르는 곳을 찾지 못함 (DelayUI/qmldir 에 등록만 되어 있어요).
 import QtQuick
 import DelayUI
 

@@ -1,3 +1,5 @@
+// 하는 일: 시작 메뉴 안의 "모든 앱" 목록이에요 (글자 머리말 #, A-Z, ㄱ-ㅎ 과 글자 점프 격자).
+// 부르는 곳: plasmoids/org.delayos.start/contents/ui/StartPanel.qml 의 Loader (모든 앱을 처음 누를 때 만들어요).
 import QtQuick
 import QtQuick.Templates as T
 import org.kde.kirigami as Kirigami
@@ -67,6 +69,7 @@ Item {
         const prev = apps
         apps = rootModel.modelForRow(0)
         if (!apps) { lm.clear(); _names = []; firstRow = ({}); return }
+        // 주의(성능): 이걸 바꾸면 느려져요 — 앱 목록이 그대로면 다시 만들지 않아요. 매번 만들면 모든 앱을 열 때마다 줄을 전부 새로 그려요
         if (apps === prev && apps.count === _names.length) {
             let same = true
             for (let i = 0; i < apps.count && same; i++)

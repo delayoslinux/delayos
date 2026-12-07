@@ -1,3 +1,5 @@
+// 하는 일: 빈 바탕 화면 우클릭 메뉴의 내용이에요 (보기, 정렬 기준, 새로 고침, 붙여넣기, 새로 만들기, 설정 바로 가기).
+// 부르는 곳: C++ 플러그인 packages/delayos-desktopmenu/plugin/desktopmenu.cpp 가 한 번 만들고 popupAtGlobal() 로 열어요.
 import QtQuick
 import org.delayos.shell as Shell
 import DelayUI
@@ -43,6 +45,7 @@ Shell.BarMenu {
         var url = String(val("url", "desktop:/"))
         if (url === hiddenUrl || reload.running) return
         reload.url = url
+        // 새로 고침 방법: 빈 폴더를 잠깐 보여 줬다가 120 ms 뒤(reload 타이머) 원래 폴더로 돌려서 목록을 다시 읽게 해요
         put("url", hiddenUrl)
         reload.restart()
     }
@@ -104,6 +107,7 @@ Shell.BarMenu {
     function popupAtGlobal(x, y, screen) {
         if (visible) close()
         var k = stateKey()
+        // 주의(성능): 이걸 바꾸면 느려져요 — 항목 배열을 새로 넣으면 메뉴 줄을 전부 다시 만들어요. 우클릭 → 메뉴 시간의 대부분이 그거예요
         if (k !== _key || !entries.length) { entries = build(); _key = k }
         _screen = screen
         posX = Math.round(Math.max(screen.x + 8, Math.min(x, screen.x + screen.width - panelWidth - 8)))

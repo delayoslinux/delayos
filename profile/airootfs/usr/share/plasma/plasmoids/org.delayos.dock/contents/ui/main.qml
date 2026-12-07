@@ -1,3 +1,5 @@
+// 하는 일: 독 / 작업 표시줄 가운데 부분이에요 (시작, 검색, 작업 보기 단추 + 고정 앱과 실행 중인 앱).
+// 부르는 곳: plasmashell 이 패널 위젯으로 불러요 (layout-templates 의 dock/taskbar 가 넣어요).
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Window
@@ -31,6 +33,7 @@ PlasmoidItem {
 
     // KDE's animation speed (0 in 게임 모드) for the DelayOS motion tokens of everything in plasmashell:
     // Kirigami's longDuration is 200 ms x AnimationDurationFactor, DelayOS ships 0.25 (= 50 ms = motion 1)
+    // 셸 전체의 Theme.motion 은 여기(독)와 상단 바에서만 정해요. 지우면 애니메이션 속도가 KDE 설정(게임 모드 등)을 안 따라가요
     Binding { target: Theme; property: "motion"; value: Kirigami.Units.longDuration <= 1 ? 0 : Math.min(2, Kirigami.Units.longDuration / 50) }
 
     // bar menu options (right-click on the empty area), kept in the plasmoid config
@@ -204,6 +207,7 @@ PlasmoidItem {
         if (!m) return
         if (m.visible) { m.close(); return }
         var k = barKey()
+        // 주의(성능): 이걸 바꾸면 느려져요 — 항목 배열을 새로 넣으면 메뉴 줄을 전부 다시 만들어요 (클릭 → 메뉴까지 약 6 ms)
         if (k !== _barKey || !m.entries.length) { m.entries = barEntries(); _barKey = k }
         // above the bar, left edge at the pointer (Windows 11)
         m.popupAt(item, x, -8 - item.mapToItem(null, 0, 0).y, true)
@@ -227,6 +231,7 @@ PlasmoidItem {
         // (the panel resizes asynchronously; sampling on our own width changes would run away)
         property real extra: 0
         readonly property real winW: Window.width
+        // 여백은 창 너비가 바뀔 때만 재요. 내 너비가 바뀔 때마다 재면 값이 서로 물려서 계속 커져요
         onWinWChanged: if (!root.taskbar && winW > 0 && width > 0) extra = Math.max(0, Math.min(64, winW - width))
         readonly property int appletWidth: Math.max(10, root.dockWidth - extra)
         Layout.preferredWidth: root.taskbar ? -1 : appletWidth
@@ -439,6 +444,7 @@ PlasmoidItem {
         onLaunchingChanged: launchSlow = false
         onIsLauncherChanged: if (!isLauncher) launching = false
         Timer { interval: 8000; running: task.launching; onTriggered: task.launching = false }
+        // 주의(성능): 이걸 바꾸면 느려져요 — 350 ms 안에 뜨는 앱은 튀는 애니메이션을 안 그려요. 그리면 시작 중인 앱과 GPU 를 나눠 써요
         Timer { interval: 350; running: task.launching; onTriggered: task.launchSlow = true }
         Kirigami.Icon {
             id: icon
@@ -493,6 +499,7 @@ PlasmoidItem {
 
         // Magic Lamp target: publish the icon rect of this entry to KWin
         function publish() { tasksModel.requestPublishDelegateGeometry(root.idx(index), Qt.rect(0, 0, 0, 0), icon) }
+        // 아이콘 위치를 KWin 에 알려 줘요(최소화 애니메이션의 도착점). 250 ms 동안 모아서 한 번만 보내요
         Timer { id: pubTimer; interval: 250; onTriggered: task.publish() }
         onXChanged: pubTimer.restart()
         onIsRunningChanged: pubTimer.restart()

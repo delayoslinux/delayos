@@ -1,3 +1,5 @@
+// 하는 일: 누르는 단추예요 (기본, 강조, 투명, 위험 모양).
+// 부르는 곳: `import DelayUI` 로 써요. 계산기, 파일, 메모장 등 DelayOS 앱과 DelayUI/TDialog.qml.
 import QtQuick
 import QtQuick.Templates as T
 import DelayUI

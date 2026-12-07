@@ -1,3 +1,5 @@
+// 하는 일: 고정 앱이 17차 기본값 그대로일 때만 스토어(그리고 설치돼 있으면 Firefox)를 더해요.
+// 부르는 곳: Plasma 가 사용자마다 다음 로그인 때 한 번만 실행해요 (updates 폴더의 스크립트).
 // DelayOS round 18: the Store is pinned next to File Explorer and Task Manager (new installations: layout templates,
 // browser first when one is installed, Store last).
 // A taskbar that still has exactly a default of round 17 gets the same pins as a new installation:

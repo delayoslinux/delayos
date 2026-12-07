@@ -1,3 +1,5 @@
+// 하는 일: 독/상단 바의 단추가 다른 셸 팝업(시작, 검색, 제어 센터, 달력 …)을 열고 닫게 해 줘요.
+// 부르는 곳: plasmoids/org.delayos.dock, org.delayos.status, org.delayos.topbar 의 main.qml.
 import QtQuick
 import org.kde.plasma.core as PlasmaCore
 import DelayShell
@@ -35,6 +37,7 @@ Item {
         }
         var ids = { "start": "org.delayos.start", "controlcenter": "org.delayos.controlcenter",
                     "calendar": "org.delayos.calendar", "search": "org.delayos.commandbar" }
+        // 여는 순서: ① 같은 패널에 있는 위젯 ② ShellBus(프로세스 안) ③ delay-shell-activate 스크립트. 앞의 것이 되면 거기서 끝나요
         var a = find(ids[what] || what)
         if (a) { a.activated(); return }
         var popup = what === "search" ? "commandbar" : what

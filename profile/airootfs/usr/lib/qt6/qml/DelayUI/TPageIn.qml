@@ -1,3 +1,5 @@
+// 하는 일: 페이지가 다시 보일 때 살짝 흐리게 시작해서 또렷해지는 전환 효과예요.
+// 부르는 곳: `import DelayUI` 로 써요. 스토어, 드라이버, 시작하기, Android, 작업 관리자, delaystrap 앱, syskit 의 SAppear.qml.
 import QtQuick
 import DelayUI
 
@@ -23,6 +25,7 @@ QtObject {
         anim.stop()
         target.opacity = fromOpacity
         target.scale = fromScale
+        // 주의(성능): 이걸 바꾸면 느려져요 — 여기서 바로 anim.start() 하면 페이지의 첫 프레임이 늦어져요. 다음 프레임부터 움직이게 해요
         Theme.startAfterFrame(target, anim)     // (moves from the next frame: started here it held up the first one)
     }
     property Connections _watch: Connections {

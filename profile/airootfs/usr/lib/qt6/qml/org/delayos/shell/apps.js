@@ -1,3 +1,5 @@
+// 하는 일: 독과 상단 바가 같이 쓰는 작은 함수들이에요 (Windows 앱 창인지 확인, 날짜/시간 글자 만들기).
+// 부르는 곳: plasmoids/org.delayos.dock, org.delayos.status, org.delayos.topbar 의 main.qml (Apps.xxx).
 .pragma library
 .import "../../../DelayUI/Tr.js" as Tr
 // Helpers shared by the top bar and the dock.

@@ -1,3 +1,5 @@
+// 하는 일: "딜레이 라이트" 효과예요. 표면 위쪽 가장자리에 강조색 빛을 그리고, lit 이면 둘레에 은은한 빛을 더해요.
+// 부르는 곳: DelayShell/PopupWindow.qml, Osd.qml, 독과 상단 바(dock/main.qml, topbar/main.qml), TCard/TDialog/TMenu, 스토어 앱 등.
 import QtQuick
 import DelayUI
 
@@ -20,6 +22,7 @@ Item {
     z: -1
 
     // the glow: three rounded rings outside the surface, each fainter (a blur without a blur)
+    // 주의(성능): 이걸 바꾸면 느려져요 — 빛은 테두리 사각형 3개로 흉내 내요. 진짜 블러나 셰이더, 레이어를 쓰면 프레임마다 비용이 들어요
     Item {
         anchors.fill: parent
         opacity: sl.lit ? sl.strength : 0

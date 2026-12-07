@@ -1,4 +1,6 @@
 #!/bin/bash
+# 하는 일: Proton 으로 설치한 Windows 프로그램을 시작 메뉴 항목(.desktop 파일)으로 만들고, 지운 프로그램의 항목은 없애요.
+# 부르는 곳: usr/local/bin/delay-open (Windows 프로그램이 끝난 뒤).
 # delay-winmenu sync [PREFIX]: Start menu entries for the Windows programs installed into the Delay Engine's
 # Proton prefix (default ~/.local/share/delay/windows).
 # Proton turns Wine's own menu builder off (winemenubuilder.exe=d), so a program installed with Proton (Full:

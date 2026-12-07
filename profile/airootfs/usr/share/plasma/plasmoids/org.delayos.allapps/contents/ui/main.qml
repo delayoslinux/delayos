@@ -1,3 +1,6 @@
+// 하는 일: 전체 화면 "모든 앱" 격자예요 (검색 칸, 가나다/알파벳 순 아이콘).
+// 부르는 곳: plasmashell 이 패널 위젯으로 불러요 (layout-templates 의 topbar/taskbar 가 넣어요).
+//           여는 곳: 시작 메뉴의 "모든 앱" 칩(grid 방식일 때, StartPanel.qml), `delay-shell show allapps`.
 import QtQuick
 import QtQuick.Layouts
 import org.kde.plasma.plasmoid
@@ -69,6 +72,7 @@ PlasmoidItem {
         // Same model object with the same names in the same rows: keep the array, so the grid keeps its
         // delegates (a new array reset the GridView and built every 60 px icon again on each open). An install
         // or removal gives a new child model or other names, and then the list is built as before.
+        // 주의(성능): 이걸 바꾸면 느려져요 — 앱 목록이 그대로면 배열을 그대로 둬요. 새 배열이면 격자가 60 px 아이콘을 열 때마다 전부 다시 만들어요
         if (apps === prev && apps.count === _names.length) {
             let same = true
             for (let i = 0; i < apps.count && same; i++)

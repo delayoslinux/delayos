@@ -1,3 +1,5 @@
+# 하는 일: 바탕 화면 우클릭 메뉴 플러그인(org.delayos.desktopmenu)을 빌드하는 설정이에요.
+# 부르는 곳: packages/delayos-desktopmenu/PKGBUILD 의 build() 가 cmake 로 불러요.
 # DelayOS desktop right-click menu: Plasma containment action org.delayos.desktopmenu
 cmake_minimum_required(VERSION 3.22)
 project(delayos-desktopmenu LANGUAGES CXX)

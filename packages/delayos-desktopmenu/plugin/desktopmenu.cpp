@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// 하는 일: 빈 바탕 화면을 우클릭하면 DelayOS 메뉴(DesktopMenu.qml)를 한 번 만들어 두고 띄워 주는 Plasma 플러그인이에요.
+// 부르는 곳: plasmashell 이 바탕 화면 우클릭 때 불러요. 연결은 plasma-org.kde.plasma.desktop-appletsrc 의 [ActionPlugins][0]
+//           (etc/skel 과 etc/xdg/plasma-workspace/env/delay-desktop-menu.sh 가 써 넣어요).
 // DelayOS desktop right-click menu: a Plasma containment action (org.delayos.desktopmenu).
 //
 // Plasma runs a containment action that has exactly one action as a single action: on a right-click of the
@@ -52,6 +55,7 @@ public:
 private:
     QObject *menu(Plasma::Containment *c)
     {
+        // 주의(성능): 이걸 바꾸면 느려져요 — 메뉴 QML 은 한 번만 만들고 계속 다시 써요. 우클릭마다 새로 만들면 훨씬 늦게 떠요
         if (m_menu) {
             return m_menu;
         }
@@ -84,6 +88,7 @@ private:
             return;
         }
         // Folder View updates its actions (paste, undo, ...) for this click
+        // 순서 중요: 이 신호를 먼저 보내야 Folder View 가 붙여넣기/실행 취소 상태를 새로 고쳐요. 목록은 그 다음에 읽어요
         Q_EMIT c->contextualActionsAboutToShow();
         QVariantList actions;
         const auto list = c->contextualActions();

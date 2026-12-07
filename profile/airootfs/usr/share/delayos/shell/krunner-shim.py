@@ -1,4 +1,6 @@
 #!/usr/bin/python3
+# 하는 일: KRunner 자리에 대신 앉아서, 빈 바탕 화면에서 친 글자를 DelayOS 검색 창(command bar)으로 넘겨요. 1분 쉬면 꺼져요.
+# 부르는 곳: D-Bus 세션 버스가 org.kde.krunner 이름으로 시작해요 (usr/local/share/dbus-1/services/org.kde.krunner.service).
 """Stands in for KRunner on the session bus, so that typing on the empty desktop opens the DelayOS command bar.
 
 Plasma's desktop hands what is typed on it to the service org.kde.krunner (Plasma 6.8: the freedesktop

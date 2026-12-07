@@ -1,3 +1,5 @@
+// 하는 일: 전원 메뉴예요 (잠금, 로그아웃, 절전, 다시 시작, 시스템 종료).
+// 부르는 곳: StartPanel.qml(시작 메뉴 전원 단추), ControlCenter.qml(전원 단추), plasmoids/org.delayos.winx/contents/ui/main.qml.
 import QtQuick
 import org.kde.plasma.private.sessions as Sessions
 import DelayUI

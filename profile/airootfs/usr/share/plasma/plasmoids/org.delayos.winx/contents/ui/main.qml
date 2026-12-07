@@ -1,3 +1,6 @@
+// 하는 일: Win+X 빠른 메뉴예요 (설정 바로 가기, 터미널, 작업 관리자, 종료 메뉴 …).
+// 부르는 곳: plasmashell 이 패널 위젯으로 불러요 (layout-templates 의 topbar/taskbar 가 넣어요).
+//           여는 곳: Win+X(위젯 단축키), 시작 단추/로고 우클릭(Activator.toggle("winx")).
 import QtQuick
 import QtQuick.Layouts
 import org.kde.plasma.plasmoid

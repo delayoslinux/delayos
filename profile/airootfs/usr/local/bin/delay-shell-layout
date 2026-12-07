@@ -10,6 +10,10 @@
 #
 # Works live in the running Plasma session (plasmashell evaluateScript); the choice is stored in
 # ~/.config/delayosrc [Shell] so the Settings app can show it.
+# 하는 일: 독 ↔ 작업 표시줄 배치를 바꾸고, 자동 숨기기와 밝은/어두운 모양을 맞춰 줘요.
+# 부르는 곳: 설정 앱(apps/settings/sb/appearance.py), 독 메뉴(dock/main.qml), BarContextArea.qml,
+#           status/main.qml (sync-look: 색 구성이 바뀔 때와 로그인 때 한 번).
+# (이 머리말이 맨 위가 아닌 이유: 맨 아래 *) 분기가 sed 로 이 파일의 3~12번째 줄을 도움말로 찍어요. 줄 번호를 밀면 안 돼요.)
 set -u
 Q=$(command -v qdbus6 || command -v qdbus)
 CFG=delayosrc
@@ -81,6 +85,7 @@ case "${1:-status}" in
     # called by the status plasmoid when the colour scheme flips (delay-darkmode, Settings) and once at
     # every login. Read with awk (/etc/xdg first, the user's file over it, as KConfig cascades): three
     # kreadconfig6 starts were about 60 ms of CPU in the middle of the login.
+    # 주의(성능): 이걸 바꾸면 느려져요 — kreadconfig6 를 세 번 띄우는 대신 awk 로 읽어요. 로그인 중 CPU 약 60 ms 를 아껴요
     cs=$(cfg kdeglobals General ColorScheme DelayDark)
     case "$cs" in *Light*|*light*|BreezeClassic) dt=DelayOS-Light ;; *) dt=DelayOS ;; esac
     cur=$(cfg plasmarc Theme name DelayOS)

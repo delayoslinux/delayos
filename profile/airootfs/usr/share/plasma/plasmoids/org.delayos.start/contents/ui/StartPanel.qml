@@ -1,3 +1,5 @@
+// 하는 일: 시작 메뉴 패널이에요 (검색 칸, 고정됨, 추천, 모든 앱, 검색 결과, 사용자와 전원 단추).
+// 부르는 곳: plasmoids/org.delayos.start/contents/ui/main.qml (LazyPopup).
 import QtQuick
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.private.kicker as Kicker
@@ -14,6 +16,7 @@ PopupWindow {
     radius: Theme.rPopup
 
     // displayText: with the Hangul input method the syllable being composed (preedit) is not in text yet
+    // 한글을 조합하는 중인 글자는 text 에 아직 없어요. 그래서 text 가 아니라 displayText 를 봐요
     readonly property bool searching: search.input.displayText.trim().length > 0
     readonly property int side: 23     // (640 - 594) / 2
 
@@ -32,6 +35,7 @@ PopupWindow {
     // 추천 is read again when Start has closed, not when it opens: the refresh is a query of the activity
     // database and a rebuild of the grid on this (the GUI) thread, and it sat in front of every open's first
     // frame. The model also follows files opened meanwhile by itself.
+    // 주의(성능): 이걸 바꾸면 느려져요 — 추천은 닫을 때 읽어요. 열 때 읽으면 활동 DB 조회가 매번 첫 프레임 앞을 막아요
     onClosed: recent.refresh()
     onShownChanged: if (shown) search.focusInput()
 
@@ -463,6 +467,7 @@ PopupWindow {
                 }
             }
             // built the first time 모든 앱 is opened (Start opens without it), then kept for later opens
+            // 주의(성능): 이걸 바꾸면 느려져요 — 모든 앱 목록은 처음 누를 때만 만들어요. 시작 메뉴를 열 때 같이 만들면 여는 게 늦어져요
             Loader {
                 id: allList
                 x: panel.side
@@ -520,6 +525,7 @@ PopupWindow {
                 }
                 // fixed slots (the most rows that fit), filled from sm.rows: typing changes the rows' content
                 // instead of destroying and building every row per key (ResultRow swaps the content in place)
+                // 주의(성능): 이걸 바꾸면 느려져요 — 줄 수는 고정이고 내용만 바꿔요. sm.rows 를 모델로 쓰면 키마다 모든 줄을 부수고 새로 만들어요
                 Repeater {
                     model: sm.maxRows + 1
                     delegate: ResultRow {

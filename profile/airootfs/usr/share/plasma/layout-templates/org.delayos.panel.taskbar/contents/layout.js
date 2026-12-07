@@ -1,3 +1,5 @@
+// 하는 일: 아래쪽 작업 표시줄 패널 하나를 만들고 독, 팝업 위젯들, 트레이, 상태 영역을 넣는 Plasma 배치 스크립트예요.
+// 부르는 곳: usr/local/bin/delay-shell-layout 과 look-and-feel/org.delayos.taskbar 의 배치 스크립트가 loadTemplate() 로 불러요.
 // DelayOS "Taskbar" look (ui-spec 3.4): no top bar, one full-width 43 px glass bar at the bottom.
 //  [            Start Search TaskView pinned apps (centred on screen)        ] [tray] [⚡ ☼ wifi vol bat] [clock] [bell]
 var known = knownWidgetTypes;
@@ -47,6 +49,7 @@ try {
 // DelayOS popups (shell-popups stream): headless plasmoids that draw their own glass windows.
 // Meta alone opens Start (it provides org.kde.plasma.launchermenu). The panel still gives each of
 // them a small slot, so they sit right after the filling left applet, in the empty middle of the bar.
+// 팝업 위젯은 화면에 안 보이지만 패널에 들어 있어야 살아 있어요. 여기서 빼면 그 팝업과 단축키가 사라져요
 var popups = { "org.delayos.start": "", "org.delayos.commandbar": "Meta+S", "org.delayos.controlcenter": "Meta+A",
                "org.delayos.calendar": "", "org.delayos.clipboard": "Meta+V", "org.delayos.winx": "Meta+X",
                "org.delayos.allapps": "" };

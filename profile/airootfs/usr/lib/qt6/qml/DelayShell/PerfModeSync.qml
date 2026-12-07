@@ -1,3 +1,5 @@
+// 하는 일: 밖에서 전원 모드를 바꾸면(delay-perfmode) plasmashell 의 Theme.perfMode 도 따라 바꿔요.
+// 부르는 곳: DelayShell/ShellBus.qml 이 하나 만들어 둬요. 신호는 `delay-shell query perfmode <모드>` 가 보내요.
 import QtQuick
 import org.kde.plasma.workspace.dbus as DBus
 import DelayUI

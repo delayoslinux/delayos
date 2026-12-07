@@ -1,3 +1,5 @@
+// 하는 일: 검색 결과를 종류(계산, 단위, 웹, 앱, 설정)로 나누고 보여 줄 글자를 다듬는 함수들이에요.
+// 부르는 곳: DelayShell/SearchModel.qml.
 .pragma library
 .import "../DelayUI/Tr.js" as Tr
 

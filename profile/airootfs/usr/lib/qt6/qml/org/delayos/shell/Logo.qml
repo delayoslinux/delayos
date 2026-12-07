@@ -1,3 +1,5 @@
+// 하는 일: DelayOS 로고를 그려요 (그림 파일이 없으면 강조색 동그라미).
+// 부르는 곳: 독의 시작 단추(dock/main.qml), 상단 바의 로고 단추(topbar/main.qml).
 import QtQuick
 import DelayUI
 

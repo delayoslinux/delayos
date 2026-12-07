@@ -1,3 +1,5 @@
+// 하는 일: 작업 표시줄 고정 앱이 옛 기본값 그대로일 때만 새 기본값(브라우저, 파일 탐색기, 작업 관리자)으로 바꿔요.
+// 부르는 곳: Plasma 가 사용자마다 다음 로그인 때 한 번만 실행해요 (updates 폴더의 스크립트).
 // DelayOS round 17: the taskbar starts with the browser, File Explorer and Task Manager, as on Windows 11;
 // Notepad, Calculator and Settings moved to Start's pinned grid. Runs once per user at the next login and
 // changes only pin lists that are still exactly our old default (any pin the user added, removed or moved

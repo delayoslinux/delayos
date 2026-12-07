@@ -1,3 +1,6 @@
+// 하는 일: Windows 11 식 창 단축키를 더해요 (Win+↓, Win+M, Win+Shift+M, Win+Home, Win+Ctrl+D, Win+Ctrl+F4).
+// 부르는 곳: KWin 스크립트예요 (etc/xdg/kwinrc 에서 켜요. 단축키 값은 etc/skel/.config/kglobalshortcutsrc 와
+//           etc/xdg/plasma-workspace/env/delay-windowkeys.sh 가 맞춰요).
 // DelayOS window keys (KWin script, GPL-3.0-or-later): the Windows 11 window and desktop keys KWin has no
 // action of its own for. Nothing runs except when one of the keys is pressed.
 //   Meta+Down        a full-screen, maximised or snapped (quick-tiled) window is restored first; a restored

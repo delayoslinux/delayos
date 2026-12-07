@@ -1,3 +1,5 @@
+// 하는 일: 아래쪽에 떠 있는 독 패널을 만들고 독 위젯(고정 앱 포함)을 넣는 Plasma 배치 스크립트예요.
+// 부르는 곳: usr/local/bin/delay-shell-layout 과 look-and-feel/org.delayos.dock 의 배치 스크립트가 loadTemplate() 로 불러요.
 // DelayOS floating dock (ui-spec 3.2): centred, fit to content (506 x 47 with 9 items),
 // 17 px above the bottom edge, radius 14, glass. It never reserves space and never
 // "unfloats": windows go below it (maximised windows reach the bottom edge under it).

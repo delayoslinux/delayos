@@ -1,3 +1,5 @@
+// 하는 일: 클립보드 기록과 이모지를 고르는 패널이에요 (탭 두 개).
+// 부르는 곳: plasmoids/org.delayos.clipboard/contents/ui/main.qml (LazyPopup).
 import QtQuick
 import org.kde.plasma.private.clipboard as Klipper
 import org.kde.plasma.emoji as Emoji
@@ -26,6 +28,7 @@ PopupWindow {
     // edited that field instead of acting on the selected clip
     function focusTab() {
         if (tab === "emoji") { emojiSearch.forceActiveFocus(); return }
+        // 순서 중요: 이모지 칸의 focus 를 먼저 꺼야 해요. 안 끄면 키 포커스가 곧바로 그 칸으로 돌아가요
         emojiSearch.focus = false       // else the scope hands the focus straight back to it
         keyScope.forceActiveFocus()
     }

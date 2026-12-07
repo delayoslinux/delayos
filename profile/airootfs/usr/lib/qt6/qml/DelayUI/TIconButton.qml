@@ -1,3 +1,5 @@
+// 하는 일: 아이콘만 있는 네모 단추예요.
+// 부르는 곳: `import DelayUI` 로 써요. 계산기, 파일, 메모장 등 앱과 DelayUI/TField.qml, TTabStrip.qml, TToast.qml.
 import QtQuick
 import QtQuick.Templates as T
 import DelayUI

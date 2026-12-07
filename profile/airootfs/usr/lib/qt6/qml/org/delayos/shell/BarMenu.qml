@@ -1,3 +1,5 @@
+// 하는 일: 바와 바탕 화면에서 쓰는 우클릭 메뉴예요 (체크 표시, 하위 메뉴 지원). entries 배열로 내용을 넣어요.
+// 부르는 곳: plasmoids/org.delayos.dock/contents/ui/main.qml, BarContextArea.qml, usr/share/delayos/shell/desktopmenu/DesktopMenu.qml.
 import QtQuick
 import DelayUI
 import DelayShell as DS
@@ -53,6 +55,7 @@ DS.PopupWindow {
         if (e.run) Qt.callLater(e.run)
     }
     function openSub(i, rowItem) {
+        // 하위 메뉴는 처음 필요할 때 이 파일(BarMenu.qml) 자신을 한 번 더 불러서 만들어요
         if (!subLoader.item) subLoader.setSource("BarMenu.qml", { isSubmenu: true, panelWidth: 200 })
         var s = subLoader.item
         if (!s) return

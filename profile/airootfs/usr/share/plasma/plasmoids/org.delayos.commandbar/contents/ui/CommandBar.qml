@@ -1,3 +1,5 @@
+// 하는 일: 검색 창(Win+S)의 내용이에요. 입력 칸, 추천 앱, 검색 결과, ">명령" 실행.
+// 부르는 곳: plasmoids/org.delayos.commandbar/contents/ui/main.qml (LazyPopup).
 import QtQuick
 import org.kde.plasma.private.kicker as Kicker
 import DelayUI
@@ -65,6 +67,7 @@ PopupWindow {
             _own = false                // this key and all later ones are the field's (and the input method's)
         }
     }
+    // 읽기 전용으로 두면 입력기(IME)가 끼어들지 못해요. 바탕 화면에서 시작한 첫 단어의 한글은 hangul.js 로 직접 조합해요
     Binding { target: field.input; property: "readOnly"; value: bar._own }
     // back to the input method: it is attached to a field when the field gets the focus
     on_OwnChanged: if (!_own) Qt.callLater(() => { if (bar.shown) { field.input.focus = false; field.focusInput(); Qt.inputMethod.update(Qt.ImQueryAll) } })
@@ -164,6 +167,7 @@ PopupWindow {
             interactive: false
             // typed text: 8 fixed slots filled from the rows (a key changes their content, ResultRow swaps it
             // in place; before, every key destroyed and built all rows); empty field: the suggestions model
+            // 주의(성능): 이걸 바꾸면 느려져요 — 고정 8칸에 내용만 채워요. 결과 배열을 모델로 쓰면 키마다 모든 줄을 새로 만들어요
             model: bar.rows !== null ? 8 : bar.suggestModel
             currentIndex: bar.current
             function move(d) { const n = bar.shownCount; if (n > 0) bar.current = (bar.current + d + n) % n }

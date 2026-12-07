@@ -1,3 +1,5 @@
+// 하는 일: 고르는 목록(드롭다운)이에요.
+// 부르는 곳: `import DelayUI` 로 써요. 계산기, 캡처 도구, 작업 관리자 앱, DelayUI/TRow.qml 의 예시.
 import QtQuick
 import QtQuick.Templates as T
 import DelayUI

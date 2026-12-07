@@ -1,3 +1,5 @@
+// 하는 일: 검색 입력 칸이에요 (돋보기 아이콘, 안내 글자, Enter 칩).
+// 부르는 곳: plasmoids/org.delayos.start/contents/ui/StartPanel.qml, plasmoids/org.delayos.commandbar/contents/ui/CommandBar.qml.
 import QtQuick
 import DelayUI
 

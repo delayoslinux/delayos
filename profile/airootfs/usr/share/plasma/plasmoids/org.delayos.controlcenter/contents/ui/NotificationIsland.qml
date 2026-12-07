@@ -1,3 +1,5 @@
+// 하는 일: 화면 위 가운데에 뜨는 알림 배너예요 (5초 뒤 사라짐, 단추가 있으면 30초).
+// 부르는 곳: plasmoids/org.delayos.controlcenter/contents/ui/main.qml (셸 시작 때부터 항상 있어요).
 import QtQuick
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.core as PlasmaCore
@@ -105,6 +107,7 @@ PopupWindow {
     }
     // sync() is called from the model's own change signals: the work is done once the model has settled
     // (it expires rows, which must not happen inside rowsInserted)
+    // 순서 중요: 모델 신호 안에서 바로 expire 하면 안 돼요. callLater 로 모델이 정리된 뒤에 한 번만 처리해요
     function sync() { Qt.callLater(_sync) }
     function _sync() {
         const popups = island.src
@@ -158,6 +161,7 @@ PopupWindow {
         tile.opacity = texts.opacity = 0.45
         // started while the first frame with the new content is being made (Theme.startAfterFrame): started
         // here, it made that frame wait for the next animation tick, +4 ms measured
+        // 주의(성능): 이걸 바꾸면 느려져요 — 여기서 바로 swapAnim.start() 하면 새 알림이 그려지는 프레임이 +4 ms 늦어요 (측정)
         Theme.startAfterFrame(island, swapAnim)
     }
     onVisibleChanged: if (!visible) {          // hidden before the motion ran: rest state

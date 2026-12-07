@@ -1,3 +1,5 @@
+// 하는 일: 팝업 하나를 이름으로 열고 닫게 해 주는 수신기예요. 셸 안(ShellBus)과 밖(delay-shell 의 D-Bus 신호) 둘 다 들어요.
+// 부르는 곳: 팝업 플라스모이드의 main.qml (start, commandbar, controlcenter, calendar, clipboard, winx, allapps).
 import QtQuick
 import org.kde.plasma.workspace.dbus as DBus
 

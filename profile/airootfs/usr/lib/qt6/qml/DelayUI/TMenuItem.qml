@@ -1,3 +1,5 @@
+// 하는 일: TMenu 의 한 줄이에요 (아이콘, 글자, 단축키 안내).
+// 부르는 곳: `import DelayUI` 로 써요. TMenu 를 쓰는 앱(계산기, 파일, 메모장, 캡처 도구 …).
 import QtQuick
 import QtQuick.Templates as T
 import DelayUI

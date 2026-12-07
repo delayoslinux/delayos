@@ -1,3 +1,5 @@
+// 하는 일: 작은 어두운 말풍선(툴팁)이에요.
+// 부르는 곳: DelayUI/TIconButton.qml 만 써요.
 import QtQuick
 import QtQuick.Templates as T
 import DelayUI

@@ -1,3 +1,5 @@
+// 하는 일: 카드 모양 바탕이에요 (hover, 선택 표시).
+// 부르는 곳: `import DelayUI` 로 써요. 파일 앱(apps/files/qml/HomePage.qml), DelayUI/TRow.qml.
 import QtQuick
 import DelayUI
 

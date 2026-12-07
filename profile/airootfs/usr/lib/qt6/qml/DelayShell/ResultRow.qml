@@ -1,3 +1,5 @@
+// 하는 일: 검색 결과 한 줄이에요 (아이콘, 제목, 설명). 내용이 바뀌면 그 자리에서 살짝 움직이며 바뀌어요.
+// 부르는 곳: plasmoids/org.delayos.start/contents/ui/StartPanel.qml, plasmoids/org.delayos.commandbar/contents/ui/CommandBar.qml.
 import QtQuick
 import org.kde.kirigami as Kirigami
 import DelayUI
@@ -27,6 +29,7 @@ Rectangle {
     implicitHeight: 56
     radius: Theme.rMd
     // (hover is a plain colour change: an extra layer per row cost key -> frame time)
+    // 주의(성능): 이걸 바꾸면 느려져요 — hover 는 색만 바꿔요. 줄마다 레이어를 하나씩 더 두면 키 → 프레임 시간이 늘어요
     color: selected && !selectionDrawn ? Theme.accentSoft : (mouse.containsMouse && !selected ? Theme.hover : "transparent")
 
     // content changed in place: play the swap (never on the first build of the row, never with motion 0)

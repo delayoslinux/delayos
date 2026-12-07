@@ -1,3 +1,5 @@
+// 하는 일: 로그인 직후 바탕 화면이 뜰 때까지 보이는 화면이에요 (부팅 화면과 같은 로고와 점 3개).
+// 부르는 곳: ksplashqml 이 불러요 (etc/skel/.config/ksplashrc 의 Theme=org.delayos.dock).
 // DelayOS login splash (KSplash): the Plymouth boot splash continued while Plasma starts.
 // Same picture as /usr/share/plymouth/themes/delayos/delayos.script: #0C0C0E + blue glow, logo
 // 132 px (at 1080p) centred at 45 % height, 3-dot pulse 56 px below. KWin's login effect fades

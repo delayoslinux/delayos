@@ -1,3 +1,6 @@
+// 하는 일: 화면 글자 번역이에요. Tr.t("한국어") 를 부르면 세션 언어에 맞는 글자를 돌려줘요 (한국어면 그대로).
+// 부르는 곳: `import DelayUI` 한 셸 QML 전부, 잠금 화면(LockScreen.qml), 로그인 화면(sddm Main.qml),
+//           DelayUI/PerfModes.js, DelayShell/ResultLogic.js, org/delayos/shell/apps.js.
 .pragma library
 .import "TrTable.js" as Table
 // UI texts for QML that runs outside the DelayOS apps (docs/en/i18n.md): the DelayUI controls, the shell

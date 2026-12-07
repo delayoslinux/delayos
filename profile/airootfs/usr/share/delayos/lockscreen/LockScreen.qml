@@ -1,3 +1,6 @@
+// 하는 일: 잠금 화면이에요 (시계, 날짜, 사용자, 암호 칸).
+// 부르는 곳: kscreenlocker_greet 이 불러요. pacman 훅 etc/pacman.d/hooks/66-delay-lockscreen.hook 이
+//           Plasma 의 LockScreen.qml 자리에 이 파일을 덮어 설치해요.
 // DelayOS lock screen (kscreenlocker_greet), installed over Plasma's LockScreen.qml by the pacman
 // hook 66-delay-lockscreen.hook. Same look as the SDDM greeter
 // (/usr/share/sddm/themes/delayos/Main.qml, ui-spec §1): wallpaper blurred 40 px + 30 % black,
@@ -217,6 +220,7 @@ Item {
 
     // ---- background: the SDDM picture (Tide night, blurred beforehand: no shader needed) ----
     Rectangle { anchors.fill: parent; color: "#1C1C1F" }
+    // 주의(성능): 이걸 바꾸면 느려져요 — 배경은 미리 흐리게 만들어 둔 그림이에요. 실시간 블러(셰이더)를 쓰면 프레임마다 비용이 들어요
     Image {
         anchors.fill: parent
         source: "file:///usr/share/sddm/themes/delayos/background.jpg"
@@ -252,6 +256,7 @@ Item {
     // ---- clock ----
     property date now: new Date()
     // HH:mm only: wake at the next minute instead of every second (fewer wake-ups while the screen is locked)
+    // 주의(성능): 이걸 바꾸면 느려져요 — 시계는 다음 분이 될 때만 깨어나요. 1초마다 돌리면 잠긴 화면에서 CPU 가 계속 깨어나요
     Timer {
         running: true; repeat: true
         interval: 60000 - (root.now.getSeconds() * 1000 + root.now.getMilliseconds()) + 20

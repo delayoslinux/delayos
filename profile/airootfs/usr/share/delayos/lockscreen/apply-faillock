@@ -1,4 +1,6 @@
 #!/bin/bash
+# 하는 일: 암호를 5번 틀리면 5분 동안 잠기도록 /etc/security/faillock.conf 를 맞춰요 (관리자가 정한 값은 그대로 둬요).
+# 부르는 곳: pacman 훅 etc/pacman.d/hooks/67-delay-faillock.hook, packages/delayos-branding/delayos-branding.install.
 # DelayOS login lockout policy: five wrong passwords lock the account for five minutes.
 # The pam package's /etc/security/faillock.conf leaves pam_faillock at its built-in values: 3 failures
 # within 15 minutes lock the account for 10 minutes. On a home PC that is mostly a person who mistyped,

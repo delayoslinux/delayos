@@ -1,3 +1,5 @@
+// 하는 일: DelayUI/icons.js 의 선 아이콘을 그려요. 예: TIcon { name: "search" }
+// 부르는 곳: `import DelayUI` 로 써요. DelayOS 앱들과 DelayUI 의 다른 컨트롤(TButton, TField, TMenuItem …).
 import QtQuick
 import QtQuick.Shapes
 import DelayUI

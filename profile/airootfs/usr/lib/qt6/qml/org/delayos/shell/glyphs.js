@@ -1,3 +1,5 @@
+// 하는 일: 셸 선 아이콘의 그림 경로(SVG path) 모음이에요.
+// 부르는 곳: org/delayos/shell/Glyph.qml.
 .pragma library
 // DelayOS shell line glyphs (24x24 grid, Lucide-style 1.5 px strokes). Drawn by Glyph.qml.
 // "f:" prefix = filled shape (odd-even fill), everything else is stroked.

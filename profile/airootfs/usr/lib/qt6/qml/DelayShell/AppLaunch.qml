@@ -1,3 +1,5 @@
+// 하는 일: DelayOS 앱(없으면 KDE 대체 앱)을 plasmashell 안에서 바로 실행해요. 예: AppLaunch.launch("settings")
+// 부르는 곳: 싱글턴(DelayShell/qmldir). 제어 센터(ControlCenter.qml), Win+X 메뉴(winx/main.qml), 독(dock/main.qml), BarContextArea.qml.
 pragma Singleton
 import QtQuick
 import org.kde.plasma.private.kicker as Kicker
@@ -17,6 +19,7 @@ QtObject {
         connectedSources: []
         onNewData: (source) => disconnectSource(source)
     }
+    // 주의(성능): 이걸 바꾸면 느려져요 — 이 프로세스 안에서 KIO 로 바로 실행해요. delay-shell launch 로 돌리면 프로그램이 두 개 더 떠요
     function launch(key) {
         const cands = Metrics.apps[key]
         if (cands) {

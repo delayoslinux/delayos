@@ -1,4 +1,7 @@
 #!/usr/bin/python3 -IS
+# 하는 일: 셸 팝업(시작, 검색, 제어 센터, 달력 …)을 밖에서 열고 닫는 명령이에요. D-Bus 신호를 한 번 보내고 끝나요.
+# 부르는 곳: 전역 단축키(usr/share/kglobalaccel/org.delayos.*.desktop), delay-shell-activate, krunner-shim.py,
+#           delay-perfmode, 설정 앱(apps/settings/sb/appearance.py), DelayShell/AppLaunch.qml(대체 경로).
 # -IS: standard library only, so no site (.pth files, user site) at every hotkey
 """DelayOS shell popups remote control (stream shell-popups).
 
@@ -42,6 +45,7 @@ APPS = {
 
 
 def launch(key, extra):
+    # import 를 함수 안에 둔 건 일부러예요. 안 쓰는 모듈은 읽지 않아서 단축키마다 빨리 시작해요
     import os
     import subprocess
     dirs = os.environ.get("XDG_DATA_DIRS", "/usr/local/share:/usr/share").split(":")
@@ -173,6 +177,7 @@ def _reply(sock, serial):
 
 def _connect():
     import os
+    # 주의(성능): 이걸 바꾸면 느려져요 — socket 대신 C 모듈 _socket 을 써요. socket 은 다른 모듈을 여러 개 더 읽어서 시작이 늦어요
     import _socket as socket      # the C module: `socket` also imports enum, selectors and more (stdlib startup)
     addr = os.environ.get("DBUS_SESSION_BUS_ADDRESS") or \
         "unix:path=%s/bus" % os.environ.get("XDG_RUNTIME_DIR", "/run/user/%d" % os.getuid())

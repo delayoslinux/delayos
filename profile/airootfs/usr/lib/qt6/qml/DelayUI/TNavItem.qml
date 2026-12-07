@@ -1,3 +1,5 @@
+// 하는 일: 옆 메뉴(사이드바)의 한 항목이에요.
+// 부르는 곳: `import DelayUI` 로 써요. 계산기, 파일(Sidebar.qml), 작업 관리자, delaystrap 앱.
 import QtQuick
 import QtQuick.Templates as T
 import DelayUI

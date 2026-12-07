@@ -1,3 +1,6 @@
+// 하는 일: 클립보드/이모지 패널 위젯이에요. 화면 오른쪽 아래에 자리를 잡고 탭을 골라 열어요.
+// 부르는 곳: plasmashell 이 패널 위젯으로 불러요 (layout-templates 의 topbar/taskbar 가 넣어요).
+//           여는 곳: Win+V(위젯 단축키), Win+.(`delay-shell toggle emoji`).
 import QtQuick
 import QtQuick.Layouts
 import org.kde.plasma.plasmoid

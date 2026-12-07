@@ -1,3 +1,5 @@
+// 하는 일: 창 내용을 "왼쪽 사이드바 + 오른쪽 내용" 으로 나누는 틀이에요.
+// 부르는 곳: `import DelayUI` 로 써요. delaystrap 앱(apps/delaystrap/qml/main.qml).
 import QtQuick
 import DelayUI
 

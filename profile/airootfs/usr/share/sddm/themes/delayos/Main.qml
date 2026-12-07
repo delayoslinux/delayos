@@ -1,3 +1,5 @@
+// 하는 일: 로그인 화면(SDDM)이에요 (시계, 사용자, 암호 칸, 세션 고르기, 전원 단추).
+// 부르는 곳: SDDM 이 불러요 (etc/sddm.conf.d/10-delay.conf 의 테마 설정).
 // DelayOS SDDM greeter (ui-spec §1): wallpaper blurred 40 px + 30 % black, clock 72 px Light,
 // date 16 px, 88 px avatar (initial on card-2), name 20 px Semibold, 280×40 password field.
 import QtQuick

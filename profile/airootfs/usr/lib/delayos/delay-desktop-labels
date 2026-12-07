@@ -1,4 +1,6 @@
 #!/usr/bin/python3 -I
+# 하는 일: 바탕 화면 아이콘 이름 뒤에 생기는 검은 상자를 없애도록 Plasma 의 FolderItemDelegate.qml 을 고쳐요.
+# 부르는 곳: pacman 훅 etc/pacman.d/hooks/66-delay-desktop-labels.hook (plasma-desktop 업데이트 뒤).
 # delay-desktop-labels: desktop icon names without the dark box behind them (66-delay-desktop-labels.hook, after
 # every plasma-desktop update).
 #

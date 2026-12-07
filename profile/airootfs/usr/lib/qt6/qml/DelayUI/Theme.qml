@@ -1,3 +1,5 @@
+// 하는 일: 색, 모서리 둥글기, 글꼴, 움직임 시간 같은 디자인 값을 모아 둔 곳이에요. 저사양(lite)·전원 모드 판단도 여기 있어요.
+// 부르는 곳: 싱글턴(DelayUI/qmldir). 셸(플라스모이드, DelayShell)과 모든 DelayOS 앱이 Theme.xxx 로 읽어요.
 pragma Singleton
 import QtQuick
 import QtCore
@@ -186,6 +188,7 @@ QtObject {
         _winProbe.parent = null
         return w
     }
+    // 주의(성능): 이걸 바꾸면 느려져요 — 변화와 같은 이벤트에서 애니메이션을 시작하면 첫 프레임이 +4 ms 늦어요 (측정). 그래서 프레임이 나간 뒤 시작해요
     function startAfterFrame(win, anim) {
         if (!anim) return
         win = windowOf(win)
@@ -212,6 +215,7 @@ QtObject {
     //   onActiveFocusChanged: Theme.focusRing(this, activeFocus)
     //   Keys.onUpPressed: Theme.focusStep(this, false)   (↑/↓ go through the controls like Shift+Tab / Tab)
     // The ring's owner is this singleton (it outlives every page); its visual parent is the control.
+    // 주의(성능): 이걸 바꾸면 느려져요 — 포커스 테두리는 프로그램에 하나만 만들어 옮겨 써요. 컨트롤마다 두면 항목이 수십 개 늘어요
     property Item _ring: null
     function focusRing(item, on) {
         if (!item) return

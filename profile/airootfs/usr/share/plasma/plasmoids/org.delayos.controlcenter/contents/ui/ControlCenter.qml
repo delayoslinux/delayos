@@ -1,3 +1,5 @@
+// 하는 일: 제어 센터 패널이에요 (Wi-Fi, Bluetooth, 다크 모드, 집중 모드, 전원 모드, 밝기, 소리, 데스크톱, 알림 목록, 배터리).
+// 부르는 곳: plasmoids/org.delayos.controlcenter/contents/ui/main.qml (LazyPopup).
 import QtQuick
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.networkmanagement as PlasmaNM
@@ -39,10 +41,12 @@ PopupWindow {
         if (Theme.motion > 0) reveal.start()
     }
     property real openT: 1
+    // 주의(성능): 이걸 바꾸면 느려져요 — nmcli 같은 프로세스를 여는 순간 바로 띄우면 GUI 스레드가 fork 하느라 첫 프레임이 늦어요
     Timer { id: statusLater; interval: 60; onTriggered: { net.refresh(); cc.perfRefresh() } }
     NumberAnimation { id: reveal; target: cc; property: "openT"; from: 0; to: 1; duration: Theme.ms(220); easing.type: Easing.OutCubic }
     // n-th tile from the top: starts 8 px lower and rises, 25 ms after the one above it (translation only:
     // an opacity below 1 on six blocks cost about 1 ms on the first frame of every open, measured)
+    // 주의(성능): 이걸 바꾸면 느려져요 — 타일은 위치(y)만 움직여요. 투명도를 같이 쓰면 열 때마다 첫 프레임이 약 1 ms 늦어요 (측정)
     function revealLift(n) { return openT >= 1 ? 0 : 8 * (1 - Math.max(0, Math.min(1, openT * 1.6 - n * 0.1))) }
 
     Runner { id: runner }
@@ -185,6 +189,7 @@ PopupWindow {
             Behavior on opacity { NumberAnimation { duration: Theme.toggleMs; easing.type: Easing.OutCubic } }
         }
         // one glyph (an icon item is the costly part of a tile): its colour switches with the state
+        // 주의(성능): 이걸 바꾸면 느려져요 — 타일에서 제일 비싼 게 아이콘 항목이에요. 켬/끔 두 개를 두지 말고 하나의 색만 바꿔요
         Glyph {
             anchors.centerIn: parent
             name: circle.glyph
@@ -314,6 +319,7 @@ PopupWindow {
         function _send() { if (Math.abs(local - _sent) > 0.0005) { _sent = local; sc.moved(local) } }
         function finish() { _send(); writer.stop(); release.restart() }
         // single writer: one backend write per tick with the newest value; nothing is queued
+        // 주의(성능): 이걸 바꾸면 느려져요 — 밝기/소리 쓰기는 30 ms 에 한 번, 가장 새 값만 보내요. 움직일 때마다 보내면 밀려서 끊겨요
         Timer { id: writer; interval: 30; repeat: true; onTriggered: { sc._send(); if (!trackMouse.pressed) { stop(); sc.finish() } } }
         Timer { id: release; interval: 500; onTriggered: { sc.holding = false; sc._sent = -1 } }
         onValueChanged: if (holding && !trackMouse.pressed && !writer.running && Math.abs(value - local) < 0.011) { release.stop(); holding = false; _sent = -1 }
@@ -570,6 +576,7 @@ PopupWindow {
                             // costly part, so the glyph is only on the confirmation card
                             // the tile is 322 px wide in every language: a long name ("Best performance") gets two
                             // lines or a smaller size inside its part instead of running past the pill
+                            // 주의(성능): 이걸 바꾸면 느려져요 — 모드 칩에는 글자만 둬요. 아이콘을 넣으면 제어 센터가 1~2 ms 늦게 열려요 (A/B 측정)
                             Text {
                                     anchors.centerIn: parent
                                     width: parent.width - 12

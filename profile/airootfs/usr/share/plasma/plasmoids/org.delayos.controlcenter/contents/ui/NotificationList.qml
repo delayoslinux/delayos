@@ -1,3 +1,5 @@
+// 하는 일: 제어 센터 안의 알림 목록이에요 (앱별 묶음, 모두 지우기, 오른쪽으로 밀어서 지우기).
+// 부르는 곳: plasmoids/org.delayos.controlcenter/contents/ui/ControlCenter.qml.
 import QtQuick
 import org.kde.kirigami as Kirigami
 import org.kde.notificationmanager as NotificationManager

@@ -1,3 +1,5 @@
+// 하는 일: 앱 창 안의 우클릭/펼침 메뉴예요. 안에 TMenuItem, TMenuSeparator 를 넣어요.
+// 부르는 곳: `import DelayUI` 로 써요. 계산기, 파일, 메모장, 캡처 도구 등 앱.
 import QtQuick
 import QtQuick.Templates as T
 import DelayUI

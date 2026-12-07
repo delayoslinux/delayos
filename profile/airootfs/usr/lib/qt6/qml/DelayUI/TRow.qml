@@ -1,3 +1,5 @@
+// 하는 일: 설정 화면의 한 줄이에요 (아이콘, 제목, 설명, 오른쪽에 컨트롤).
+// 부르는 곳: `import DelayUI` 로 써요. 작업 관리자 앱(apps/taskmanager/qml/SettingsPage.qml).
 import QtQuick
 import DelayUI
 

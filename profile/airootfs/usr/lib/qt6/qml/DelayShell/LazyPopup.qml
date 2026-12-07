@@ -1,3 +1,5 @@
+// 하는 일: 팝업을 처음 열 때 만들어 주는 Loader 예요. warm/warmBig 이면 로그인 몇 초 뒤에 미리 만들어 둬요.
+// 부르는 곳: 팝업 플라스모이드의 main.qml (start, commandbar, controlcenter, calendar, clipboard, winx).
 import QtQuick
 import DelayUI
 
@@ -18,6 +20,7 @@ Loader {
     property bool warmBig: false
     readonly property int bigMemoryKb: 7600000
 
+    // 주의(성능): 이걸 바꾸면 느려져요 — 로그인 때 팝업을 전부 만들면 메모리 약 35 MB 와 셸 시작 CPU 의 1/3 쯤을 써요
     active: false
     asynchronous: false
     visible: false
@@ -26,6 +29,7 @@ Loader {
     onLoaded: if (_pre && item && item.warmUp) item.warmUp()
 
     // the popup, created now if needed
+    // 미리 만드는 중(Loading)에 열라고 하면 asynchronous 를 꺼서 지금 바로 끝내요. 그 다음에 item 을 돌려줘요
     function get() {
         if (status === Loader.Loading)
             asynchronous = false          // finish a background build at once

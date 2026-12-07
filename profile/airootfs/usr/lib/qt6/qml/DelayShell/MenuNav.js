@@ -1,3 +1,5 @@
+// 하는 일: 메뉴를 키보드로 쓰게 해 주는 함수들이에요 (↑/↓ 이동, Enter 실행, 표시 지우기).
+// 부르는 곳: DelayShell/PowerMenu.qml, DelayShell/MenuKeyHighlight.qml, plasmoids/org.delayos.winx/contents/ui/main.qml.
 .pragma library
 // Keyboard use of a glass menu (Win+X, power menu): ↑/↓ move a highlight over the visible MenuItem rows of a
 // Column (separators skipped, wrapping), Enter/Space runs the highlighted row. Only Esc worked before.

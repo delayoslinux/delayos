@@ -1,3 +1,5 @@
+// 하는 일: 브라우저처럼 생긴 탭 줄이에요 (닫기 ×, + 단추, 끌어서 순서 바꾸기).
+// 부르는 곳: `import DelayUI` 로 써요. 파일 앱과 메모장(각 Main.qml).
 import QtQuick
 import DelayUI
 

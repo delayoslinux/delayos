@@ -1,3 +1,5 @@
+// 하는 일: 영문 자판 글쇠(예: dkssud)를 두벌식 규칙으로 한글(안녕)로 바꿔 주는 함수들이에요.
+// 부르는 곳: plasmoids/org.delayos.commandbar/contents/ui/CommandBar.qml.
 .pragma library
 // Hangul by the rules of the two-set (두벌식) keyboard, for the command bar.
 //

@@ -1,3 +1,5 @@
+// 하는 일: KRunner 결과를 DelayOS 결과 줄 모양(rows)으로 바꿔요. 계산 답이 있으면 답만, 아니면 결과 + "웹에서 검색".
+// 부르는 곳: plasmoids/org.delayos.start/contents/ui/StartPanel.qml, plasmoids/org.delayos.commandbar/contents/ui/CommandBar.qml.
 import QtQuick
 import org.kde.milou as Milou
 import "ResultLogic.js" as Logic
@@ -33,6 +35,7 @@ Item {
     // are given to KRunner as one query.
     // (an emptied query is applied at once: a popup that opens with a cleared field never shows old rows)
     onQueryChanged: if (sm.query.trim().length === 0) applyQuery(); else queryTimer.restart()
+    // 주의(성능): 이걸 바꾸면 느려져요 — 키 처리 안에서 KRunner 에 바로 넘기면, 친 글자가 그려지는 프레임이 그만큼 늦어져요
     Timer { id: queryTimer; interval: 12; onTriggered: sm.applyQuery() }
     function applyQuery() {
         queryTimer.stop()
@@ -103,6 +106,7 @@ Item {
                      icon: "", glyph: "globe" })
         // nothing visible changed (a runner that finished late with nothing we show, e.g. the web search
         // fallback): keep the old array, or the list would rebuild every row and draw another frame
+        // 주의(성능): 이걸 바꾸면 느려져요 — 보이는 게 안 바뀌었으면 옛 배열을 그대로 둬요. 새 배열을 넣으면 모든 줄을 다시 그려요
         if (r.length === rows.length && r.every((x, k) => x.src === rows[k].src && x.title === rows[k].title
                                                  && x.subtitle === rows[k].subtitle && x.kind === rows[k].kind))
             return

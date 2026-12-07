@@ -1,3 +1,5 @@
+// 하는 일: 창 안 아래쪽에 잠깐 뜨는 알림(토스트)이에요.
+// 부르는 곳: `import DelayUI` 로 써요. DelayUI/TWindow.qml(win.toast), 파일 앱(apps/files/qml/Main.qml).
 import QtQuick
 import DelayUI
 

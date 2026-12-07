@@ -1,3 +1,5 @@
+// 하는 일: 얇은 진행 막대예요.
+// 부르는 곳: `import DelayUI` 로 써요. 파일 앱(apps/files/qml/Main.qml).
 import QtQuick
 import QtQuick.Templates as T
 import DelayUI

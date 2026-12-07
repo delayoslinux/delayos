@@ -1,3 +1,6 @@
+// 하는 일: 음량·밝기를 바꿀 때 화면 위쪽에 잠깐 뜨는 표시(OSD)예요. Plasma 기본 OSD 대신 이 파일이 쓰여요.
+// 부르는 곳: plasmashell 이 불러요. usr/lib/systemd/user/plasma-plasmashell.service.d/delayos-osd.conf 가
+//           QML_IMPORT_PATH=/usr/lib/delayos/qml 로 잡아 줘서 이 파일을 먼저 찾아요.
 import QtQuick
 import org.kde.plasma.core as PlasmaCore
 import org.kde.kirigami as Kirigami
@@ -119,6 +122,7 @@ PlasmaCore.Dialog {
                     // value: the first frame is already 55 % of the way there (the % text is exact at once), the
                     // rest eases out in slideMs; a held volume key keeps retargeting from where the fill is.
                     // A fresh show (or motion 0: 절전 / potato) puts it in place.
+                    // 주의(성능): 이걸 바꾸면 느려져요 — 채움 막대는 너비를 바꾸지 않고 옆으로 밀기만 해요. 너비를 바꾸면 키를 누를 때마다 도형을 다시 만들어요
                     Rectangle {
                         id: fill
                         readonly property real tx: -track.width * (1 - Math.max(0, Math.min(1, osd.percent / Math.max(1, osd.osdMaxValue))))

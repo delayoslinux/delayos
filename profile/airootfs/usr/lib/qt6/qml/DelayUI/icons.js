@@ -1,3 +1,5 @@
+// 하는 일: DelayUI 선 아이콘의 그림 경로(SVG path) 모음이에요.
+// 부르는 곳: DelayUI/TIcon.qml.
 .pragma library
 // DelayOS line-icon set (Lucide/Fluent style, 24x24 grid, drawn as strokes by TIcon.qml).
 // Each entry is an SVG path string. Use TIcon { name: "search" }.

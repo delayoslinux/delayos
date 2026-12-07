@@ -1,3 +1,6 @@
+// 하는 일: "독 + 상단 바" 배치예요. 바탕 화면 설정을 쓰고 상단 바와 독 템플릿을 불러요.
+// 부르는 곳: Plasma 가 look-and-feel org.delayos.dock 을 적용할 때 실행해요.
+//           (저장소 안에서 이 테마를 적용하는 곳은 찾지 못함. 평소 전환은 delay-shell-layout 이 템플릿을 직접 불러요.)
 // DelayOS "Dock and top bar" layout (optional; Settings > Personalisation).
 // Panels come from the layout templates so that /usr/local/bin/delay-shell-layout can rebuild them live.
 

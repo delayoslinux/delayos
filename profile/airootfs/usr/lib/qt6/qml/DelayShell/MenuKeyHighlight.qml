@@ -1,3 +1,5 @@
+// 하는 일: 메뉴에서 ↑/↓ 키로 고른 줄을 표시해요. 알약 모양 하나가 줄 사이를 미끄러져 움직여요.
+// 부르는 곳: DelayShell/PowerMenu.qml, plasmoids/org.delayos.winx/contents/ui/main.qml.
 import QtQuick
 import DelayUI
 import "MenuNav.js" as MenuNav

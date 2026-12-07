@@ -1,3 +1,5 @@
+// 하는 일: 체크 상자예요.
+// 부르는 곳: `import DelayUI` 로 써요. 파일 앱(apps/files/qml/Main.qml).
 import QtQuick
 import QtQuick.Templates as T
 import DelayUI

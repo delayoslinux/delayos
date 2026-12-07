@@ -1,3 +1,5 @@
+// 하는 일: 상단 바의 왼쪽 절반이에요 (로고 단추 + 지금 쓰는 앱 이름).
+// 부르는 곳: plasmashell 이 패널 위젯으로 불러요 (layout-templates 의 topbar 가 넣어요).
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Window
@@ -34,6 +36,7 @@ PlasmoidItem {
     Connections {
         target: tasks
         function onActiveTaskChanged() { root.rev++ }
+        // 바뀐 줄 범위에 지금 활성 창이 들어 있을 때만 앱 이름을 다시 읽어요
         function onDataChanged(tl, br, roles) { if (tasks.activeTask.valid && tl.row <= tasks.activeTask.row && br.row >= tasks.activeTask.row) root.rev++ }
     }
     readonly property string appName: {

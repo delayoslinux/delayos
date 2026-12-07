@@ -1,3 +1,6 @@
+// 하는 일: 달력 팝업 위젯이에요. 화면에서 자리를 잡고 열고 닫아요 (내용은 CalendarPopover.qml).
+// 부르는 곳: plasmashell 이 패널 위젯으로 불러요 (layout-templates 의 topbar/taskbar 가 넣어요).
+//           여는 곳: 시계 단추(status/main.qml), `delay-shell toggle calendar`.
 import QtQuick
 import QtQuick.Layouts
 import org.kde.plasma.plasmoid

@@ -1,3 +1,5 @@
+// 하는 일: 창 안에 뜨는 대화 상자예요 (제목, 본문, 단추들).
+// 부르는 곳: `import DelayUI` 로 써요. 파일, 메모장, 작업 관리자 앱.
 import QtQuick
 import QtQuick.Templates as T
 import DelayUI

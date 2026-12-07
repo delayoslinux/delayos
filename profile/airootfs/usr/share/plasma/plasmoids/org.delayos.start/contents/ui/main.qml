@@ -1,3 +1,6 @@
+// 하는 일: 시작 메뉴 위젯이에요. 화면에서 자리를 잡고 열고 닫아요 (내용은 StartPanel.qml). "모든 앱" 방식(list/grid)도 읽어요.
+// 부르는 곳: plasmashell 이 패널 위젯으로 불러요 (layout-templates 의 topbar/taskbar 가 넣어요).
+//           여는 곳: Win 키(launchermenu), 독/상단 바의 시작 단추, `delay-shell toggle start`.
 import QtQuick
 import QtQuick.Layouts
 import QtCore
@@ -71,5 +74,6 @@ PlasmoidItem {
     }
 
     // built on first use; pre-built a few seconds after login when there is RAM to spare
+    // 주의(성능): 이걸 바꾸면 느려져요 — warm: true 를 빼면 로그인 뒤 미리 만들어 두지 않아서 첫 열기가 느려요 (창 첫 표시 35~140 ms)
     LazyPopup { id: lazy; warm: true; sourceComponent: StartPanel { applet: root } }
 }

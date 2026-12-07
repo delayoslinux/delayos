@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# 하는 일: 저사양 세션(sway + waybar)의 막대, 전원 메뉴, 안내 글을 세션 언어(한국어/영어)에 맞춰 띄워요.
+# 부르는 곳: etc/delay/sway-lite.conf, etc/delay/waybar/config.jsonc, config-ko.jsonc.
 # The texts of the low-memory session (sway + waybar, /etc/delay/sway-lite.conf) in the session's language:
 # Korean for a Korean session, English for every other one. Before 2026.12.06 the bar, the power menu and
 # the date were Korean on the Global ISO too, so an English beginner in a 1 GB VirtualBox VM saw only

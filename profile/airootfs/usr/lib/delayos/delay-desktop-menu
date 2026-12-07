@@ -1,4 +1,6 @@
 #!/bin/sh
+# 하는 일: 바탕 화면 우클릭 메뉴에서 셸이 필요한 동작(새 폴더, 새 텍스트 문서, 터미널에서 열기)을 해요.
+# 부르는 곳: usr/share/delayos/shell/desktopmenu/DesktopMenu.qml (helper 속성).
 # Actions of the DelayOS desktop right-click menu that need a shell
 # (/usr/share/delayos/shell/desktopmenu/DesktopMenu.qml).
 #   delay-desktop-menu new-folder | new-text | terminal

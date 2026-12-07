@@ -1,3 +1,5 @@
+// 하는 일: 바의 빈 곳을 우클릭하면 Plasma 메뉴 대신 작은 DelayOS 메뉴를 띄워요.
+// 부르는 곳: plasmoids/org.delayos.status/contents/ui/main.qml, plasmoids/org.delayos.topbar/contents/ui/main.qml.
 import QtQuick
 import DelayShell as DS
 import DelayUI
@@ -29,6 +31,7 @@ MouseArea {
         if (!menu) return
         if (menu.visible) { menu.close(); return }
         // the rows depend on `taskbar` only: built again only when that changed (a new list rebuilds every row)
+        // 주의(성능): 이걸 바꾸면 느려져요 — 항목 배열은 taskbar 값이 바뀔 때만 새로 만들어요. 새 배열을 넣으면 메뉴 줄을 전부 다시 만들어요
         if (!menu.entries.length || menu._forTaskbar !== area.taskbar) { menu.entries = entries(); menu._forTaskbar = area.taskbar }
         var top = area.mapToItem(null, 0, 0).y      // distance from the bar window's top edge
         if (area.taskbar) menu.popupAt(area, m.x, -8 - top, true)

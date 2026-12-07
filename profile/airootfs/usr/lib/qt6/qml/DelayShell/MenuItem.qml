@@ -1,3 +1,5 @@
+// 하는 일: 메뉴의 한 줄(아이콘 + 글자)이에요. separator: true 면 구분선을 그려요.
+// 부르는 곳: DelayShell/PowerMenu.qml, plasmoids/org.delayos.winx/contents/ui/main.qml.
 import QtQuick
 import DelayUI
 

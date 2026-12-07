@@ -11,6 +11,10 @@
 #   delay-shell-activate uninstall <desktop id>
 set -u
 Q=$(command -v qdbus6 || command -v qdbus)
+# 하는 일: 스크립트, 독, 상단 바에서 셸 화면(시작, 검색, 작업 보기, 제어 센터 …)을 여는 명령이에요.
+# 부르는 곳: org/delayos/shell/Activator.qml(마지막 방법), 독 메뉴의 "제거"(DockMenu.qml),
+#           usr/share/applications/delay-dock-entry-1~9.desktop (Win+1..9).
+# (이 머리말이 맨 위가 아닌 이유: 아래 "" 분기가 sed 로 이 파일의 3~13번째 줄을 도움말로 찍어요. 줄 번호를 밀면 안 돼요.)
 
 # toggles a plasmoid by invoking its "activate widget <id>" global action
 plasmoid() {
@@ -37,6 +41,7 @@ case "${1:-}" in
   dock-entry)
     n=${2:?number}
     [[ $n =~ ^[0-9]+$ ]] || exit 2      # goes into the Plasma script below
+    # Win+1..9: 독 위젯 설정의 activateRequest 에 "번호:시각" 을 써요. 독(dock/main.qml)이 그 변화를 보고 앱을 열어요
     "$Q" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
       "panels().forEach(function(p){ p.widgets('org.delayos.dock').forEach(function(w){ w.currentConfigGroup=['General']; w.writeConfig('activateRequest', '$n:${EPOCHREALTIME/./}'); }); });" >/dev/null ;;
   uninstall)

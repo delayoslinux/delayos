@@ -1,3 +1,5 @@
+// 하는 일: 셸 팝업이 같이 쓰는 치수(바 높이, 여백)와 앱 목록(apps: DelayOS 앱 → KDE 대체 앱)을 모아 둔 곳이에요.
+// 부르는 곳: 싱글턴(DelayShell/qmldir). 팝업 플라스모이드의 main.qml 들, AppLaunch.qml, StartPanel.qml, CommandBar.qml.
 pragma Singleton
 import QtQuick
 import DelayUI

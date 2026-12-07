@@ -1,3 +1,5 @@
+// 하는 일: icons.js 에 있는 선 아이콘을 원하는 색과 크기로 그려요. 예: Glyph { name: "settings"; size: 15 }
+// 부르는 곳: DelayShell 부품(MenuItem, ResultRow, SearchField)과 팝업 플라스모이드들, org/delayos/shell/BarMenu.qml (DS.Glyph).
 import QtQuick
 import QtQuick.Shapes
 import DelayUI
