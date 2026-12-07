@@ -168,3 +168,27 @@ KWin·Plasma·앱이 바로 따릅니다. 셸의 불투명 유리는 `Theme.perf
   오류로 끝나면 pixman으로 한 번 더 시작합니다. 또 `sway-lite.conf`의 배경 경로가 없는 `.jpg`여서 매번 설정 오류 막대(swaynag,
   11 MB)가 떴습니다: DelaySilk의 `.png`로.
 
+
+## CPU로 그리는 전체 효과: 비용 (2026-12-07 측정)
+
+쓸 수 있는 GPU 드라이버가 없어도 CPU 스레드가 16개 이상이고 RAM이 8 GB 이상이면 전체 효과를 유지합니다(`delay-render-detect`의 `full_look`). VMware VM(16 vCPU, 호스트 Ryzen 9 9950X3D, 8 GB, 3D 끔 = llvmpipe, 1280×800, ISO 2026.12.07)에서 쟀습니다. CPU는 스크립트가 창을 움직이는 동안(8초), 최대화·복원을 12번 하는 동안, 시작 메뉴를 8번 여닫는 동안 `kwin_wayland`(와 `plasmashell`)가 쓴 코어 1개 기준 비율입니다. 프레임은 커널의 vblank 이벤트로 셌습니다. 각 줄은 로그인 2~5회의 중앙값이고, 두 번째 회차는 조합 순서를 뒤집었습니다.
+
+| 조합 | 이동: KWin CPU | 이동: 8초 동안 프레임 | 최대화: KWin CPU | 시작 메뉴: KWin / plasmashell CPU |
+|---|---|---|---|---|
+| Mesa 기본값 (llvmpipe 스레드 16개) | 345 % | 265–405 | 73 % | 126 % / 8.6 % |
+| `LP_NUM_THREADS=4` | 208 % | 266–267 | 48 % | 74 % / 5.1 % |
+| `LP_NUM_THREADS=8` | 226 % | 266–267 | 50 % | 95 % / 7.7 % |
+| `LP_NUM_THREADS=12` | 277 % | 389–418 | 63 % | 115 % / 7.7 % |
+| plasmashell만 `QT_QUICK_BACKEND=software` | 335 % | 263–378 | 75 % | 80 % / 1.1 % |
+| **스레드 12개 + plasmashell software (적용)** | **297 %** | 265–317 | **66 %** | **70 % / 1.2 %** |
+| 비교: software 프로필, 4 vCPU | 22–27 % | 373–398 | 9 % | 4 % / 0.7 % |
+| 비교: 같은 VM에서 3D 켬 (GPU) | 5.7 % | 487 | 3.5 % | 1.4 % / 1.2 % |
+
+정한 것:
+
+- **이 경우에도 plasmashell은 Qt Quick의 CPU 씬 그래프로.** 패널, 시작 메뉴, 제어 센터가 스크린샷에서 같은 모양이고, 시작 메뉴를 여는 동안 KWin이 126 % 대신 80 %, plasmashell은 8 % 대신 1 %를 씁니다.
+- **llvmpipe 스레드는 16개 대신 12개.** 모든 테스트에서 CPU가 12~14 % 줄고 프레임 수는 같거나 많습니다. 4개나 8개는 CPU는 더 적게 쓰지만 움직이는 창이 30 ms에 한 프레임(초당 33)을 넘지 못해서 쓰지 않았습니다.
+- 대기 상태는 모든 조합에서 0 %입니다.
+- 한계: llvmpipe로 그리는 전체 효과는 이 VM에서 초당 33~50프레임이고 코어 약 3개를 씁니다. software 프로필은 같은 창 이동을 코어 1/4개로 더 많은 프레임에 그리고, GPU는 코어의 6 %로 그립니다. VM 크기 하나와 해상도 하나만 쟀고, GPU 드라이버 없는 실제 PC에서는 재지 않았습니다.
+
+두 설정은 `delay-render-detect`가 CPU 때문에 전체 효과를 고른 경우에만 적용됩니다: `/run/delay/plasmashell.env`와 `/run/delay/lp-threads`(`/etc/xdg/plasma-workspace/env/delay-render.sh`가 읽음). GPU가 있으면 두 파일 모두 없고, 사용자가 정한 `LP_NUM_THREADS`가 우선합니다.

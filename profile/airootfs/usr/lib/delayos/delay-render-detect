@@ -199,13 +199,24 @@ write_run() {
     # plasmashell on Qt Quick's CPU scene graph: measured 592 -> 275 MB RSS and a quarter of the CPU when
     # a popup opens, against OpenGL on llvmpipe
     echo 'QT_QUICK_BACKEND=software' > /run/delay/plasmashell.env
+  elif (( cpu_look )); then
+    # The full look drawn by the CPU (full_look above). Measured 2026-12-07 in a VM with 16 vCPUs and no
+    # 3D, 1280x800, medians of 3 to 5 logins (docs/en/hw-tier.md): plasmashell on the CPU scene graph looks
+    # the same (panel, Start menu, control center compared) and takes KWin from 126 to 80 % of a core while
+    # the Start menu opens and closes; 12 llvmpipe threads instead of 16 take a window move from 345 (335 with that plasmashell) to
+    # 297 % with the same frames. 4 or 8 threads use less CPU but never get past 33 frames per second.
+    rm -f /run/delay/SoftwareRender.qml
+    echo 'QT_QUICK_BACKEND=software' > /run/delay/plasmashell.env
+    echo 12 > /run/delay/lp-threads
   else
     rm -f /run/delay/SoftwareRender.qml /run/delay/plasmashell.env
   fi
-  chmod 644 /run/delay/render /run/delay/SoftwareRender.qml /run/delay/plasmashell.env 2>/dev/null
+  (( cpu_look )) || rm -f /run/delay/lp-threads
+  chmod 644 /run/delay/render /run/delay/SoftwareRender.qml /run/delay/plasmashell.env /run/delay/lp-threads 2>/dev/null
 }
 
 print=0
+cpu_look=0
 [[ ${1:-} == --print ]] && { print=1; use_cache=0; }
 mkdir -p /run/delay 2>/dev/null
 chmod 755 /run/delay 2>/dev/null
@@ -216,9 +227,10 @@ if [[ ${1:-} == --verify ]]; then
   rm -f "$PENDING"
   use_cache=0
   [[ $mode == software || $mode == hardware ]] && exit 0
-  result=$(full_look "$(detect)")
+  d=$(detect); result=$(full_look "$d"); cpu_look=0; [[ $d == software && $result == hardware ]] && cpu_look=1
   old=; [[ -r /run/delay/render ]] && read -r old < /run/delay/render
-  if [[ $result == "$old" ]]; then echo "delay-render: cached answer $old confirmed"; exit 0; fi
+  oldcpu=0; [[ -e /run/delay/lp-threads ]] && oldcpu=1     # the cached answer may have been "full look by CPU"
+  if [[ $result == "$old" && $cpu_look == "$oldcpu" ]]; then echo "delay-render: cached answer $old confirmed"; exit 0; fi
   # changed: switch now unless a user session has started already (it would end up half and half);
   # the cache has the new answer for the next boot in any case
   for d in /run/user/*; do
@@ -236,7 +248,7 @@ fi
 rm -f "$PENDING"
 case $mode in
   software|hardware) result=$mode ;;
-  *) result=$(full_look "$(detect)") ;;
+  *) d=$(detect); result=$(full_look "$d"); [[ $d == software && $result == hardware ]] && cpu_look=1 ;;
 esac
 if (( print )); then echo "$result"; exit 0; fi
 

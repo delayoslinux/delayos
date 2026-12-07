@@ -15,4 +15,10 @@ fi
 # Animations on in both cases: KWin turns them off by itself whenever it draws with llvmpipe, also on a
 # PC that keeps the full look without a GPU (delay-render-detect: 16+ threads); with a GPU it changes nothing.
 export KWIN_EFFECTS_FORCE_ANIMATIONS=1
+# The full look drawn by a strong CPU: the number of llvmpipe threads delay-render-detect measured as best
+# (less CPU for the same frames). Not set with a GPU or in the software profile; a value of the user wins.
+if [ -z "$LP_NUM_THREADS" ] && [ -r /run/delay/lp-threads ]; then
+    read -r _r < /run/delay/lp-threads
+    case $_r in ''|*[!0-9]*) ;; *) export LP_NUM_THREADS="$_r" ;; esac
+fi
 unset _r

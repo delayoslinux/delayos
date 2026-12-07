@@ -105,6 +105,9 @@ BorderSizeAuto=false
 [TabBox]
 LayoutName=thumbnail_grid
 HighlightWindows=false
+# The switcher appears at once, like on Windows. KWin waits 90 ms by default; measured key -> first frame
+# 148-175 ms with the default and 61-85 ms with 0 (2026-12-07, docs/en/latency.md).
+DelayTime=0
 
 [Xwayland]
 Scale=1

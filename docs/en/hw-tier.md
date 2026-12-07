@@ -167,3 +167,27 @@ is followed: on the first login of such a PC, `delay-perfmode login` fully appli
   on a VM with 3D on. `delay-lowmem-session` now uses `WLR_RENDERER=pixman` (the CPU renderer) on such PCs, and if sway still exits
   with an error within 5 seconds, it starts once more with pixman. Also, the background path in `sway-lite.conf` was a nonexistent `.jpg`, so a config error bar (swaynag,
   11 MB) appeared every time: changed to DelaySilk's `.png`.
+
+## Full look drawn by the CPU: what it costs (measured 2026-12-07)
+
+A PC without a usable GPU driver but with 16 or more CPU threads and 8 GB of RAM keeps the full look (`delay-render-detect`, `full_look`). Measured in a VMware VM with 16 vCPUs (host Ryzen 9 9950X3D), 8 GB, no 3D (llvmpipe), 1280×800, ISO 2026.12.07. CPU is the share of one core used by `kwin_wayland` (and `plasmashell`) while a script moves a window (8 s), maximizes and restores it 12 times, or the Start menu opens and closes 8 times. Frames are counted from the kernel's vblank events. Each line is the median of 2 to 5 logins; the order of the variants was reversed for the second pass.
+
+| Variant | Move: KWin CPU | Move: frames in 8 s | Maximize: KWin CPU | Start menu: KWin / plasmashell CPU |
+|---|---|---|---|---|
+| Mesa default (16 llvmpipe threads) | 345 % | 265–405 | 73 % | 126 % / 8.6 % |
+| `LP_NUM_THREADS=4` | 208 % | 266–267 | 48 % | 74 % / 5.1 % |
+| `LP_NUM_THREADS=8` | 226 % | 266–267 | 50 % | 95 % / 7.7 % |
+| `LP_NUM_THREADS=12` | 277 % | 389–418 | 63 % | 115 % / 7.7 % |
+| plasmashell with `QT_QUICK_BACKEND=software` | 335 % | 263–378 | 75 % | 80 % / 1.1 % |
+| **12 threads + plasmashell software (shipped)** | **297 %** | 265–317 | **66 %** | **70 % / 1.2 %** |
+| For comparison: software profile, 4 vCPUs | 22–27 % | 373–398 | 9 % | 4 % / 0.7 % |
+| For comparison: the same VM with 3D (GPU) | 5.7 % | 487 | 3.5 % | 1.4 % / 1.2 % |
+
+What was decided:
+
+- **plasmashell on Qt Quick's CPU scene graph, also in this case.** The panel, the Start menu and the control center look the same in screenshots, KWin needs 80 instead of 126 % while the Start menu opens, and plasmashell itself 1 instead of 8 %.
+- **12 llvmpipe threads instead of 16.** 12 to 14 % less CPU in every test with the same or more frames. With 4 or 8 threads the CPU share is lower still, but a moving window never gets past one frame in 30 ms (33 per second), so they were not taken.
+- Idle is 0 % in every variant.
+- Limits: on llvmpipe the full look reaches 33 to 50 frames per second in this VM, at about 3 cores. The software profile draws the same window move with a quarter of a core and more frames, and a GPU with 6 % of a core. One VM size and one resolution were measured, no real PC without a GPU driver.
+
+Both settings apply only when `delay-render-detect` chose the full look because of the CPU: `/run/delay/plasmashell.env` and `/run/delay/lp-threads` (read by `/etc/xdg/plasma-workspace/env/delay-render.sh`). With a GPU neither file exists; `LP_NUM_THREADS` set by the user wins.

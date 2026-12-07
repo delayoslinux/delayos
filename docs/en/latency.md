@@ -511,3 +511,19 @@ Code and configuration only; nothing here was measured yet. Items marked **real 
   GPU generation; a CUSTOM profile from LACT/CoreCtrl is left alone; the old index is restored). **Real hardware.**
 - Shader caches, NVIDIA threaded optimisation, DXVK/VKD3D defaults, `RADV_PERFTEST`, gamescope: see
   [gaming-performance.md](gaming-performance.md), chapter 4.
+
+## Alt+Tab: the switcher appears at once (measured 2026-12-07)
+
+`/etc/xdg/kwinrc` `[TabBox] DelayTime=0`. KWin waits 90 ms before it shows the switcher; Windows shows it at once. Measured on ISO 2026.12.07 in a VMware VM (16 vCPUs, 8 GB, 1280×800, 60 Hz) with 7 windows open: a uinput keyboard presses Alt+Tab, and the time to the next frame comes from the kernel's vblank events. 9 switcher shows and 45 Tab steps per run, two runs per setting, alternating.
+
+| | KWin default (90 ms) | `DelayTime=0` (shipped) |
+|---|---|---|
+| Key → switcher on screen, with 3D (GPU), median | 148–154 ms | 61–72 ms |
+| Key → switcher on screen, no 3D (llvmpipe, full look), median | 174–175 ms | 83–86 ms |
+| First show after login, with 3D | 140–255 ms | 53–162 ms |
+| Tab → next window highlighted, median / p95 | 20–22 / 29 ms | 20–22 / 29 ms |
+| KWin CPU during the test, with 3D / no 3D | 3 % / 91–97 % | 3 % / 94 % |
+
+- The look is unchanged: the thumbnail grid with window previews.
+- A quick Alt+Tab (released before the switcher would have appeared) now shows the switcher for a moment, as Windows does.
+- Not changed: the first show after a login is still slower (the layout is loaded then); no preload was added. The 60 to 85 ms that remain are KWin building the grid with the previews. Refresh rates above 60 Hz could not be tested: the VM's display offers none.
