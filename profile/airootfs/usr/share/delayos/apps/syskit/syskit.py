@@ -573,6 +573,11 @@ def run_app(app_id, title, qml_file, modules=None, icon=None, extra_ctx=None, ar
         pass
     if not engine.rootObjects():
         return 1
+    try:                         # size and maximised state of the last time (common/winmem.py)
+        import winmem
+        winmem.attach(app, engine, app_id)
+    except Exception:
+        pass
     app._bridge = bridge  # keep alive
     try:
         import lean

@@ -538,6 +538,11 @@ def run(app_id, qml_path, context=None, widgets=False, single_instance=False, na
     open_gate_after_first_frame(engine)
     if not engine.rootObjects():
         return 1
+    try:                         # size and maximised state of the last time (winmem.py)
+        import winmem
+        winmem.attach(app, engine, app_id)
+    except Exception:
+        pass
     app._delay_engine = engine
     _quit_on_signals(app)
     try:
