@@ -362,6 +362,9 @@ h1, h2, h3 { text-wrap: balance; }
 [dir="rtl"] .hash code, [dir="rtl"] .file, [dir="rtl"] .code { direction: ltr; text-align: left; }
 
 /* ---------- small screens ---------- */
+/* GitHub + Discord in the bar: tighter gaps, and on small tablets the in-page links give way */
+@media (max-width: 1080px) { .links { gap: 18px; } }
+@media (max-width: 800px) { .links > a:not(.btn):not(.gh) { display: none; } }
 @media (max-width: 980px) {
   .split { grid-template-columns: 1fr; gap: 44px; }
   .thumbs { grid-template-columns: repeat(3, 1fr); }
