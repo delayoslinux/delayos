@@ -332,17 +332,9 @@ class AppBridge(QObject):
         except Exception:
             pass
 
-    @Slot(str, result=str)
-    def env(self, name):
-        return os.environ.get(name, "")
-
     @Slot(str)
     def copyText(self, text):
         QGuiApplication.clipboard().setText(text)
-
-    @Slot()
-    def quit(self):
-        self._app.quit()
 
 
 def _stat_sig(path):

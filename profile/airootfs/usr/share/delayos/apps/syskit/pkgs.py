@@ -133,12 +133,6 @@ def uninstall_argv(source, pkg, scope="system"):
     return ["pkexec", HELPER, "remove", pkg]
 
 
-def install_argv(source, pkg):
-    if source == "flatpak":
-        return ["flatpak", "install", "-y", "--noninteractive", "--system", "flathub", pkg]
-    return ["pkexec", HELPER, "install"] + (pkg if isinstance(pkg, list) else pkg.split())
-
-
 def check_updates():
     res = {"pacman": [], "flatpak": [], "checked": True}
     if os.access("/usr/bin/checkupdates", os.X_OK):

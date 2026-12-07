@@ -28,7 +28,6 @@ KIT_DIR = os.path.dirname(os.path.abspath(__file__))
 HELPER = "/usr/lib/delayos/delay-sys-helper"
 if "/usr/share/delayos/apps/common" not in sys.path:      # i18n.tr for the texts made here and in the modules
     sys.path.append("/usr/share/delayos/apps/common")
-CONFIG = os.path.expanduser("~/.config/delayosrc")
 
 
 def sh(cmd, timeout=20, env=None):
@@ -285,14 +284,6 @@ class Bridge(QObject):
             if r.isError():
                 print("qml callback error (%s):" % name, r.toString(), file=sys.stderr)
 
-    @Slot(str, "QVariantList", result=str)
-    def callSync(self, name, args):
-        """Only for very cheap calls (config reads)."""
-        try:
-            return json.dumps(self._resolve(name)(*list(args or [])), ensure_ascii=False)
-        except Exception as e:  # noqa
-            return json.dumps({"error": str(e)})
-
     # ---- processes ----------------------------------------------------
     @Slot(str, "QVariantList")
     def spawn(self, pid, argv):
@@ -327,16 +318,6 @@ class Bridge(QObject):
         self._procs[pid] = p
         p.start(argv[0], argv[1:])
 
-    @Slot(str)
-    def kill(self, pid):
-        p = self._procs.get(pid)
-        if p:
-            p.terminate()
-
-    @Slot(str, result=bool)
-    def running(self, pid):
-        return pid in self._procs
-
     @Slot("QVariantList")
     def detach(self, argv):
         QProcess.startDetached(str(argv[0]), [str(a) for a in argv[1:]])
@@ -356,17 +337,6 @@ class Bridge(QObject):
                 return f.read()
         except Exception:
             return ""
-
-    @Slot(str, str, result=bool)
-    def writeFile(self, path, text):
-        try:
-            path = os.path.expanduser(path)
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(path, "w", encoding="utf-8") as f:
-                f.write(text)
-            return True
-        except Exception:
-            return False
 
     @Slot(str, str, str, result=str)
     def kread(self, file, group, key):

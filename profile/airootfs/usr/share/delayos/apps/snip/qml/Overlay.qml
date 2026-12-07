@@ -41,7 +41,8 @@ Window {
         hide()
         if (out) done(out); else cancelled()
     }
-    function cancel() { hide(); cancelled() }
+    // (dropGrab: the backend lets go of the grab it decoded ahead for crop(), see snip/main.py _decode_ahead)
+    function cancel() { backend.dropGrab(); hide(); cancelled() }
 
     property int hoverWin: -1
     Connections {

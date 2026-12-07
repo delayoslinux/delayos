@@ -172,7 +172,13 @@ TWindow {
     Rectangle {
         id: drawer
         property bool opened: false
-        function open() { opened = true }
+        // 주의(성능): 이걸 바꾸면 느려져요 — 메뉴 항목 16개는 첫 화면이 뜬 뒤에 만들어요. 시작할 때 만들면 닫혀 있는 메뉴 때문에 창이 늦게 떠요.
+        // The drawer's content (16 nav items, each with an icon shape) is built by the Loader below once the
+        // window is up (drawerSoon, 400 ms after start) or at the first open(), whichever comes first, not
+        // with the window: the drawer is closed at start. Expected: a few ms less before the first frame.
+        // The Loader stands where the Flickable stood (same parent, same place among its siblings, same size).
+        property bool built: false
+        function open() { built = true; opened = true }
         function close() { opened = false; keys.forceActiveFocus() }
         width: Math.min(parent.width - 40, 280)
         height: parent.height
@@ -181,39 +187,43 @@ TWindow {
         Behavior on x { NumberAnimation { duration: Theme.ms(160); easing.type: Easing.OutCubic } }
         color: Theme.popupBg
         Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: Theme.popupRim }
-        Flickable {
+        Timer { id: drawerSoon; interval: 400; running: true; onTriggered: drawer.built = true }      // once: no idle work
+        Loader {
             anchors.fill: parent
-            contentHeight: navCol.height + 16
-            clip: true
-            T.ScrollBar.vertical: TScrollBar {}
-            Column {
-                id: navCol
-                width: parent.width
-                Item {
-                    width: parent.width; height: 48
-                    TIconButton { x: 6; anchors.verticalCenter: parent.verticalCenter; iconName: "menu"; box: 36; iconSize: 18; iconColor: Theme.text1; onClicked: drawer.close() }
-                }
-                TSectionHeader { x: 12; width: parent.width - 24; text: qsTr("계산기"); topGap: 6 }
-                Repeater {
-                    model: [["standard", qsTr("표준"), "calculator"], ["scientific", qsTr("공학용"), "function"], ["programmer", qsTr("프로그래머"), "code"], ["date", qsTr("날짜 계산"), "calendar-days"]]
-                    delegate: TNavItem {
-                        required property var modelData
-                        x: 6; width: navCol.width - 12; height: 36
-                        text: modelData[1]; iconName: modelData[2]
-                        selected: win.mode === modelData[0]
-                        onClicked: { win.mode = modelData[0]; drawer.close() }
+            active: drawer.built
+            sourceComponent: Flickable {
+                contentHeight: navCol.height + 16
+                clip: true
+                T.ScrollBar.vertical: TScrollBar {}
+                Column {
+                    id: navCol
+                    width: parent.width
+                    Item {
+                        width: parent.width; height: 48
+                        TIconButton { x: 6; anchors.verticalCenter: parent.verticalCenter; iconName: "menu"; box: 36; iconSize: 18; iconColor: Theme.text1; onClicked: drawer.close() }
                     }
-                }
-                TSectionHeader { x: 12; width: parent.width - 24; text: qsTr("변환기") }
-                Repeater {
-                    model: [["부피", "beaker"], ["길이", "ruler"], ["무게 및 질량", "scale"], ["온도", "thermometer"], ["에너지", "zap"], ["면적", "shapes"],
-                            ["속도", "gauge"], ["시간", "clock"], ["전력", "power"], ["데이터", "drive"], ["압력", "gauge-speed"], ["각도", "rotate-ccw"]]
-                    delegate: TNavItem {
-                        required property var modelData
-                        x: 6; width: navCol.width - 12; height: 36
-                        text: E.catName(modelData[0]); iconName: modelData[1]
-                        selected: win.mode === "conv:" + modelData[0]
-                        onClicked: { win.mode = "conv:" + modelData[0]; drawer.close() }
+                    TSectionHeader { x: 12; width: parent.width - 24; text: qsTr("계산기"); topGap: 6 }
+                    Repeater {
+                        model: [["standard", qsTr("표준"), "calculator"], ["scientific", qsTr("공학용"), "function"], ["programmer", qsTr("프로그래머"), "code"], ["date", qsTr("날짜 계산"), "calendar-days"]]
+                        delegate: TNavItem {
+                            required property var modelData
+                            x: 6; width: navCol.width - 12; height: 36
+                            text: modelData[1]; iconName: modelData[2]
+                            selected: win.mode === modelData[0]
+                            onClicked: { win.mode = modelData[0]; drawer.close() }
+                        }
+                    }
+                    TSectionHeader { x: 12; width: parent.width - 24; text: qsTr("변환기") }
+                    Repeater {
+                        model: [["부피", "beaker"], ["길이", "ruler"], ["무게 및 질량", "scale"], ["온도", "thermometer"], ["에너지", "zap"], ["면적", "shapes"],
+                                ["속도", "gauge"], ["시간", "clock"], ["전력", "power"], ["데이터", "drive"], ["압력", "gauge-speed"], ["각도", "rotate-ccw"]]
+                        delegate: TNavItem {
+                            required property var modelData
+                            x: 6; width: navCol.width - 12; height: 36
+                            text: E.catName(modelData[0]); iconName: modelData[1]
+                            selected: win.mode === "conv:" + modelData[0]
+                            onClicked: { win.mode = "conv:" + modelData[0]; drawer.close() }
+                        }
                     }
                 }
             }

@@ -87,16 +87,6 @@ def T(ko, en):
     return en
 
 
-def lang_dir(code):
-    """The folder with the compiled tables (.qm) for this locale code, or None when the texts stay Korean
-    (kept for older callers; install() uses the whole chain)."""
-    for name in lang_chain(code):
-        d = os.path.join(I18N_DIR, name)
-        if os.path.isdir(d):
-            return d
-    return None
-
-
 def install(app):
     """Install the translators for the current locale (no-op for Korean). Returns the language code.
 

@@ -69,6 +69,7 @@ class Backend(QObject):
     startOverlay = Signal()                 # second launch asked for a new snip
     autoSaved = Signal(str)                 # publish(): path of the copy under 사진 › 스크린샷, "" if it failed
     _toClipboard = Signal(QImage)           # from the publish thread to the window's thread
+    _fullDecoded = Signal(str, QImage)      # from the decode-ahead thread to the window's thread (path, picture)
 
     def __init__(self, mode):
         super().__init__()
@@ -80,6 +81,9 @@ class Backend(QObject):
         self.sink.got.connect(self.windowsReady)
         self._dbus = False
         self._toClipboard.connect(self._setClipboard)
+        self._full = None                   # the grab of _fullPath, decoded ahead for crop() (see _decode_ahead)
+        self._fullPath = ""
+        self._fullDecoded.connect(self._setFull)
         self._grabbedOnce = False
 
     @Slot(result=str)
@@ -93,6 +97,7 @@ class Backend(QObject):
 
     def _grab(self):
         self._n += 1
+        self._full, self._fullPath = None, ""           # a decoded older grab is not needed any more
         path = os.path.join(RUN, "delay-snip-full-%d.png" % self._n)
         self._temps.append(path)
         p = QProcess(self)
@@ -113,10 +118,41 @@ class Backend(QObject):
         if size is None or not size.isValid():
             self.captureFailed.emit(tr("화면을 캡처하지 못했어요"))
             return
+        self._fullPath = path
         self.captured.emit(QUrl.fromLocalFile(path).toString(), size.width(), size.height())
         self._grabbedOnce = True
+        if self._fullPath == path:              # not taken as the snip already (publish(): --full / 전체 화면)
+            self._decode_ahead(path)
         for ms in (1500, 6000, 15000):          # KActivities stores the use a few seconds after spectacle reported it
             QTimer.singleShot(ms, self._forget_temps)
+
+    # 주의(성능): 이걸 바꾸면 느려져요 — 영역을 고르는 동안 스레드에서 화면 그림을 미리 풀어 둬요. 안 그러면 마우스를 뗄 때 PNG를 통째로 다시 풀어요.
+    # While the overlay is up (the person is choosing the area) the grab is decoded in a thread and kept for
+    # crop(), which used to decode the whole screenshot on the GUI thread at the mouse release. The same
+    # file through the same decoder, so the crop has the same pixels. Expected: the full-screen PNG decode
+    # (tens of ms, more on a 4K screen) leaves the release -> editor path. The decoded picture (4 bytes a
+    # pixel) is held only until crop(), a cancel (dropGrab) or the next grab; a release that comes before
+    # the thread has finished decodes the file itself, as before.
+    def _decode_ahead(self, path):
+        import threading
+
+        def work():
+            img = QImage(path)
+            try:
+                self._fullDecoded.emit(path, img)
+            except RuntimeError:            # the app is quitting: the backend is gone
+                pass
+        threading.Thread(target=work, name="snip-decode").start()
+
+    @Slot(str, QImage)
+    def _setFull(self, path, img):
+        if path == self._fullPath and not img.isNull():     # still the grab on the overlay
+            self._full = img
+
+    @Slot()
+    def dropGrab(self):
+        """The overlay was cancelled: the grab decoded for crop() is not needed."""
+        self._full, self._fullPath = None, ""
 
     def _on_quit(self):
         for p in self._temps:           # grabs and crops live in $XDG_RUNTIME_DIR (memory) until the session ends
@@ -174,7 +210,11 @@ class Backend(QObject):
     @Slot(str, float, float, float, float, str, result=str)
     def crop(self, url, x, y, w, h, polygon):
         """Crop the frozen screen (device px). polygon: JSON [[x,y],..] in device px for freeform (outside = transparent)."""
-        src = QImage(QUrl(url).toLocalFile())
+        local = QUrl(url).toLocalFile()
+        src = self._full if local == self._fullPath else None      # decoded ahead (see _decode_ahead)
+        self._full, self._fullPath = None, ""
+        if src is None:
+            src = QImage(local)
         rect = QRectF(x, y, w, h).toAlignedRect().intersected(src.rect())
         if rect.isEmpty():
             return ""
@@ -222,6 +262,7 @@ class Backend(QObject):
         follows; the clipboard is set in the window's thread."""
         # 주의(성능): 이걸 바꾸면 느려져요 — PNG 저장은 스레드에서 해요. GUI 스레드에서 하면 편집 창이 늦게 떠요.
         import threading
+        self._full, self._fullPath = None, ""       # (the whole grab is the snip: no crop() will ask for it)
 
         def work():
             img = self._compose(url, "[]", "null")
@@ -290,12 +331,6 @@ class Backend(QObject):
             n += 1
             name = "%s (%d).png" % (base, n)
         return os.path.join(d, name)
-
-    @Slot(str, str, str, result=str)
-    def autoSave(self, url, strokes, crop):
-        path = self._auto_path()
-        img = self._compose(url, strokes, crop)
-        return path if img.save(path, "PNG", AUTO_PNG_QUALITY) else ""
 
     @Slot(str, str, str, str, result=bool)
     def saveAs(self, url, strokes, crop, dest):
