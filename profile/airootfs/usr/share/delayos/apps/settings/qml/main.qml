@@ -10,7 +10,7 @@ Window {
     id: win
     width: Math.min(1091, Screen.desktopAvailableWidth - 40)       // §8.1: 1091x759 including the 28 px title bar
     height: Math.min(731, Screen.desktopAvailableHeight - 68)
-    minimumWidth: 760
+    minimumWidth: Math.min(1000, Screen.desktopAvailableWidth - 40)   // narrower, the pages clip (measured at 760: buttons and sliders cut off)
     minimumHeight: 520
     visible: true
     title: qsTr("설정")

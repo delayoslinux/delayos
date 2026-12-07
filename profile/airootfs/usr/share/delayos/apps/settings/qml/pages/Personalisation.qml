@@ -23,15 +23,17 @@ SPage {
     }
 
     // live preview 220x134 + "적용할 모드 선택" with three 120x74 thumbnails
-    RowLayout {
+    // side by side; one under the other in a narrow window (the pair needs 626 px, a 760 px window gives 390)
+    GridLayout {
+        columns: pg.column.width < 630 ? 1 : 2
         Layout.fillWidth: true
         Layout.topMargin: 23
         Layout.bottomMargin: 40
-        spacing: 30
+        columnSpacing: 30; rowSpacing: 16
         PreviewThumb { wallpaper: ap.thumb(ap.cur, Theme.dark); dark: Theme.dark; taskbar: pg.isTaskbar }
         ColumnLayout {
             spacing: 12
-            Layout.alignment: Qt.AlignTop
+            Layout.alignment: Qt.AlignTop; Layout.fillWidth: true
             Layout.topMargin: 6
             SText { text: qsTr("적용할 모드 선택"); font.weight: Font.DemiBold }
             Row {
@@ -67,7 +69,6 @@ SPage {
                 }
             }
         }
-        Item { Layout.fillWidth: true }
     }
 
     SRow {
