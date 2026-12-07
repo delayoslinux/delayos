@@ -37,6 +37,18 @@ setup() {
     [[ -x $f ]] && chmod -x "$f" 2>/dev/null
   done
 
+  # GRUB's own catalogue of the menu language. grub.cfg sets lang=ko_KR (00_header) and GRUB then opens
+  # /boot/grub/locale/ko.mo; grub-install copied only the catalogues of the language the system had at
+  # installation, so after a language change every boot showed
+  # "error: file `/boot/grub/locale/ko.gmo' not found" for a moment.
+  local l d=/boot/grub/locale
+  l=$(sed -n 's/^LANG=//p' /etc/locale.conf 2>/dev/null | head -n1); l=${l#\"}; l=${l%%.*}
+  if [[ -d $d && -w $d && -n $l ]]; then
+    for f in "$l" "${l%%_*}"; do
+      [[ -e $d/$f.mo || ! -r /usr/share/locale/$f/LC_MESSAGES/grub.mo ]] || cp "/usr/share/locale/$f/LC_MESSAGES/grub.mo" "$d/$f.mo" 2>/dev/null
+    done
+  fi
+
   f=/etc/default/grub
   # 'delay-grub-ko' 글자는 "이미 고쳤다"는 표시로도 써요. 스크립트 이름을 바꾸더라도 이 글자는 그대로 둬야 두 번 고치지 않아요.
   if [[ -w $f ]] && ! grep -q 'delay-grub-ko' "$f"; then
