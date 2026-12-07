@@ -42,7 +42,18 @@ CLI = "delay-android-app"
 GRACE = 12          # seconds the last window may be gone before Android stops (reopening another app is quick)
 FIRST_WINDOW = 150  # seconds a launch waits for its first window before Android is given up on
 AFTER_JOB = 20      # seconds Android stays up after an install or removal when no window is open
-LOCALE = "ko-KR"
+
+
+def _locale():
+    """Android's language = the session's (ko_KR.UTF-8 -> ko-KR); English when the session has none Android reads."""
+    for k in ("LC_ALL", "LC_MESSAGES", "LANG"):
+        v = (os.environ.get(k) or "").split(".")[0].split("@")[0]
+        if re.fullmatch(r"[a-z]{2,3}_[A-Z]{2}", v):
+            return v.replace("_", "-")
+    return "en-US"
+
+
+LOCALE = _locale()
 PROPS = (("persist.waydroid.multi_windows", "true"), ("persist.waydroid.cursor_on_subsurface", "true"),
          ("persist.waydroid.width_padding", "0"), ("persist.sys.locale", LOCALE))
 FDROID_APK = "https://f-droid.org/F-Droid.apk"
