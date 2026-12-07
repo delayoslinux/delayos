@@ -513,8 +513,15 @@ if in_medium proton-delayos; then
       if (cd "$px" && rm -f .MTREE \
             && LANG=C bsdtar -czf .MTREE --format=mtree --options='!all,use-set,type,uid,gid,mode,time,size,md5,sha256,link' "${meta[@]}" * \
             && LANG=C bsdtar -cf - .MTREE "${meta[@]}" * | zstd -q -T0 -19 --long=27 -o "$pf.new"); then
-        mv -f "$pf.new" "$pf"
-        log "proton-delayos for the medium: $(( psz0 / 1048576 )) MB -> $(( $(stat -c %s "$pf") / 1048576 )) MB (debug files, static libraries, headers removed)"
+        # Our own build is already stripped: the repack then removes nothing and can come out larger than the
+        # published file (2026.12.06.1: 296.6 MB -> 301.7 MB). The smaller one goes on the medium.
+        if (( $(stat -c %s "$pf.new") < psz0 )); then
+          mv -f "$pf.new" "$pf"
+          log "proton-delayos for the medium: $(( psz0 / 1048576 )) MB -> $(( $(stat -c %s "$pf") / 1048576 )) MB (debug files, static libraries, headers removed)"
+        else
+          log "proton-delayos for the medium: the repack is not smaller ($(( $(stat -c %s "$pf.new") / 1048576 )) MB, published $(( psz0 / 1048576 )) MB): kept as published"
+          rm -f "$pf.new"
+        fi
         # The medium is not compressed again (the ISO stores it as it is) and this is its largest file: xz -9e
         # (pacman reads .pkg.tar.xz as well) when that is smaller; unpacking at install time takes a little longer.
         px_xz=${pf%.zst}.xz
