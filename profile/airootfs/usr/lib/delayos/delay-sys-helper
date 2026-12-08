@@ -117,7 +117,16 @@ case "$cmd" in
       set -- $(pacman -Qq 2>/dev/null | grep -E '^linux-delayos(-v3|-v4|-znver4|-znver5)?$' | sed 's/$/-headers/') base-devel "$@"
       break
     done
-    if [[ -z "$(ls -A /var/lib/pacman/sync 2>/dev/null)" ]]; then
+    # the DelayOS packages (DelayStrap, waydroid helpers, ...) are only in [delayos]: the live image has no such
+    # section and an install without a network left it out (delay-postinstall). Add it now (key first, idempotent);
+    # its database is not there yet, so this install syncs.
+    # [delayos] 저장소가 없으면(라이브, 오프라인 설치) 먼저 넣어요. 없으면 DelayStrap 같은 DelayOS 패키지를 못 찾아요.
+    fresh=0
+    if ! grep -q '^\[delayos\]' /etc/pacman.conf && /usr/local/bin/delay-cpu-opt repo-setup >/dev/null 2>&1; then fresh=1; fi
+    if [[ -e /run/archiso ]]; then
+      # live session: never upgrade the whole system into the RAM overlay, only fetch what is asked for
+      "${PACMAN[@]}" -Sy --needed "$@"; rc=$?
+    elif [[ $fresh == 1 || -z "$(ls -A /var/lib/pacman/sync 2>/dev/null)" ]]; then
       "${PACMAN[@]}" -Syu --needed "$@"; rc=$?
     else
       "${PACMAN[@]}" -S --needed "$@"; rc=$?
