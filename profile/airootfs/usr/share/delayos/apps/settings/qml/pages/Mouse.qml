@@ -61,6 +61,12 @@ SPage {
         enabled: pg.st.hasMouse !== false
         SToggle { checked: pg.st.mouse ? pg.st.mouse.natural : false; onToggled: (on) => pg.set(false, "naturalScroll", on) }
     }
+    SRow {
+        key: "m-middle"; icon: "input-mouse"
+        title: qsTr("가운데 클릭 에뮬레이션"); subtitle: qsTr("왼쪽과 오른쪽 버튼을 함께 누르면 가운데 클릭이 됩니다")
+        enabled: pg.st.hasMouse !== false && !!pg.st.mouse && pg.st.mouse.middleSupported
+        SToggle { checked: pg.st.mouse ? !!pg.st.mouse.middle : false; onToggled: (on) => pg.set(false, "middleEmulation", on) }
+    }
 
     SHeader { text: qsTr("터치패드") }
     SText { visible: pg.ready && !pg.st.hasTouchpad; text: qsTr("이 PC에서 터치패드를 찾지 못했습니다."); role: "sub"; Layout.bottomMargin: 4 }
@@ -93,8 +99,15 @@ SPage {
         enabled: !!pg.st.hasTouchpad
         SSlider { value: pg.st.touchpad ? pg.f2s(pg.st.touchpad.scroll) : 0.29; onCommitted: (v) => pg.set(true, "scrollFactor", pg.s2f(v)) }
     }
+    SRow {
+        key: "t-dwt"; icon: "input-keyboard"
+        title: qsTr("입력하는 동안 터치패드 끄기"); subtitle: qsTr("타자를 칠 때 손바닥이 닿아 커서가 움직이지 않게 합니다")
+        enabled: !!pg.st.hasTouchpad && !!pg.st.touchpad && pg.st.touchpad.dwtSupported
+        SToggle { checked: pg.st.touchpad ? !!pg.st.touchpad.dwt : true; onToggled: (on) => pg.set(true, "disableWhileTyping", on) }
+    }
 
     SHeader { text: qsTr("관련 설정") }
     SRow { icon: "input-keyboard"; title: qsTr("키 매핑"); subtitle: qsTr("키보드와 마우스로 Android 게임 플레이"); chevron: true; onClicked: pg.navigate("keymapping") }
-    SRow { icon: "g:cursor"; title: qsTr("추가 마우스 설정"); subtitle: qsTr("포인터 모양, 가속 프로필 및 고급 옵션"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_mouse"]) }
+    // every libinput option of KDE's mouse window is on this page now; only the pointer look is its own window
+    SRow { icon: "g:cursor"; title: qsTr("마우스 포인터 모양"); subtitle: qsTr("포인터 모양 및 크기"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_cursortheme"]) }
 }

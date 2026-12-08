@@ -38,6 +38,7 @@ SPage {
         return l
     }
     readonly property var rots: ["normal", "left", "inverted", "right"]
+    readonly property var sides: ["left", "right", "above", "below"]
     function refresh() { load() }
     function loadNight() { win.call("sb.display.nightlight", [], function(r) { if (r && !r.error) pg.night = r }) }
     function loadOutputs(done) { win.call("sb.display.outputs", [], function(r) { if (r && r.outputs) pg.outs = r.outputs; if (done) done() }) }
@@ -190,6 +191,31 @@ SPage {
         }
     }
 
+    // Several displays: main display, on/off and where it sits, here instead of KDE's own window (user feedback)
+    SHeader { visible: pg.outs.length > 1; text: qsTr("여러 디스플레이") }
+    SRow {
+        visible: pg.outs.length > 1 && !!pg.o
+        key: "d-primary"; icon: "g:monitor"; title: qsTr("주 디스플레이로 사용"); subtitle: qsTr("작업 표시줄, 새 창과 전체 화면 게임이 이 디스플레이에 나타납니다")
+        SToggle { id: primSw; checked: !!pg.o && pg.o.primary; enabled: !!pg.o && !pg.o.primary && pg.o.enabled
+            onToggled: (on) => pg.applyToggle(primSw, "sb.display.set_primary", on, qsTr("주 디스플레이를 바꾸지 못했습니다")) }
+    }
+    SRow {
+        visible: pg.outs.length > 1 && !!pg.o
+        icon: "g:monitor"; title: qsTr("이 디스플레이 사용"); subtitle: qsTr("끄면 이 디스플레이에 아무것도 표시하지 않습니다")
+        SToggle { id: useSw; checked: !!pg.o && pg.o.enabled
+            onToggled: (on) => pg.applyToggle(useSw, "sb.display.set_enabled", on, qsTr("켜져 있는 마지막 디스플레이는 끌 수 없습니다")) }
+    }
+    SRow {
+        visible: pg.outs.length > 1 && !!pg.o && !pg.o.primary && pg.o.enabled
+        key: "d-side"; icon: "view-split-left-right"; title: qsTr("위치"); subtitle: qsTr("마우스가 이 방향으로 넘어갑니다")
+        SDropdown {
+            id: sideDd
+            model: [qsTr("주 디스플레이의 왼쪽"), qsTr("주 디스플레이의 오른쪽"), qsTr("주 디스플레이의 위"), qsTr("주 디스플레이의 아래")]
+            currentIndex: pg.o ? Math.max(0, pg.sides.indexOf(pg.o.side)) : 0
+            onActivated: (i) => pg.apply(sideDd, "sb.display.set_position", [pg.o.name, pg.sides[i]], qsTr("위치를 바꾸지 못했습니다"))
+        }
+    }
+
     SHeader { text: qsTr("고급") }
     SRow {
         key: "d-rate"; icon: "speedometer"; title: qsTr("새로 고침 빈도"); subtitle: qsTr("빈도가 높을수록 움직임이 부드럽고 전력을 더 씁니다")
@@ -224,5 +250,6 @@ SPage {
         icon: "g:monitor"; title: qsTr("넓은 색 영역"); subtitle: qsTr("모니터가 표시할 수 있는 더 넓은 색 범위를 씁니다")
         SToggle { id: wcgSw; checked: !!pg.o && pg.o.wcg; onToggled: (on) => pg.applyToggle(wcgSw, "sb.display.set_wcg", on, qsTr("색 영역 설정을 바꾸지 못했습니다")) }
     }
-    SRow { icon: "g:monitor"; title: qsTr("추가 디스플레이 설정"); subtitle: qsTr("여러 디스플레이 배치, HDR, 색 프로필"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_kscreen"]) }
+    // only the colour profile (ICC file) is left to KDE's display window; everything else is on this page
+    SRow { icon: "g:monitor"; title: qsTr("색 프로필"); subtitle: qsTr("모니터 색 보정 파일(ICC) 지정"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_kscreen"]) }
 }

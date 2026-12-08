@@ -57,10 +57,40 @@ def _pick(modes, w, h, rate):
     return min(c, key=lambda m: (abs(m.get("refreshRate", 0) - rate), -m.get("refreshRate", 0)))
 
 
+def _geom(op):
+    """an output's place on the desktop in logical pixels: x, y, width, height (mode size / scale, turned for portrait)"""
+    allm = op.get("modes", [])
+    cur = str(op.get("currentModeId"))
+    m = next((m for m in allm if str(m["id"]) == cur), None)
+    if m is None:
+        pref = (op.get("preferredModes") or [""])[0] if isinstance(op.get("preferredModes"), list) else ""
+        m = next((m for m in allm if str(m["id"]) == str(pref)), allm[0] if allm else None)
+    w, h = _size(m) if m else (1920, 1080)
+    sc = float(op.get("scale", 1.0) or 1.0)
+    if op.get("rotation", 1) in (2, 8):
+        w, h = h, w
+    pos = op.get("pos") or {}
+    return int(pos.get("x", 0)), int(pos.get("y", 0)), int(round(w / sc)), int(round(h / sc))
+
+
+def _side(g, p):
+    """where output g is next to the main output p: left / right / above / below, "" when they overlap (mirrored)"""
+    x, y, w, h = g
+    px, py, pw, ph = p
+    if x >= px + pw: return "right"
+    if x + w <= px: return "left"
+    if y >= py + ph: return "below"
+    if y + h <= py: return "above"
+    return ""
+
+
 def outputs():
     data = _json()
     if data is None:
         return {"outputs": [], "error": "kscreen-doctor"}
+    conn = [op for op in data.get("outputs", []) if op.get("connected", True)]
+    prim = next((op for op in conn if op.get("priority", 0) == 1), conn[0] if conn else None)
+    pg = _geom(prim) if prim else None
     res = []
     for op in data.get("outputs", []):
         if not op.get("connected", True):
@@ -120,6 +150,8 @@ def outputs():
             "hdr": bool(op.get("hdr", False)), "hdrCapable": "hdr" in op,
             "wcg": bool(op.get("wcg", False)), "wcgCapable": "wcg" in op,
             "type": op.get("type", ""),
+            # several displays: where this one is next to the main display (the page's "위치" list)
+            "side": _side(_geom(op), pg) if pg and op is not prim and op.get("enabled", True) else "",
         })
     return {"outputs": res}
 
@@ -244,6 +276,50 @@ def set_hdr(name, on):
 
 def set_wcg(name, on):
     return _onoff(name, "wcg", on)
+
+
+def set_primary(name, on=True):
+    """the main display: the taskbar, new windows and full-screen games go there (KScreen priority 1)"""
+    rc, _ = sh(["kscreen-doctor", "output.%s.priority.1" % name], 15)
+    return {"ok": rc == 0}
+
+
+def set_enabled(name, on):
+    """turn a display on or off; the last display that is on cannot be turned off (the screen would go black)"""
+    data = _json()
+    op = _out(data, name)
+    if not op:
+        return {"ok": False, "error": "unknown"}
+    if not on:
+        others = [o for o in data.get("outputs", []) if o.get("connected", True) and o.get("enabled", True) and o.get("name") != name]
+        if not others:
+            return {"ok": False, "error": "last"}
+    rc, _ = sh(["kscreen-doctor", "output.%s.%s" % (name, "enable" if on else "disable")], 15)
+    return {"ok": rc == 0}
+
+
+def set_position(name, side):
+    """put a display left of / right of / above / below the main display, edges touching and tops (or left edges)
+    lined up, like dragging it there in Windows. All displays are then moved together so none is at a negative
+    position (KWin's own arrangement starts at 0,0)."""
+    if side not in ("left", "right", "above", "below"):
+        return {"ok": False, "error": "side"}
+    data = _json()
+    conn = [op for op in (data or {}).get("outputs", []) if op.get("connected", True) and op.get("enabled", True)]
+    me = next((op for op in conn if op.get("name") == name), None)
+    prim = next((op for op in conn if op.get("priority", 0) == 1), None)
+    if not me or not prim or me is prim:
+        return {"ok": False, "error": "unknown"}
+    px, py, pw, ph = _geom(prim)
+    _, _, w, h = _geom(me)
+    new = {"left": (px - w, py), "right": (px + pw, py), "above": (px, py - h), "below": (px, py + ph)}[side]
+    pos = {op["name"]: _geom(op)[:2] for op in conn}
+    pos[name] = new
+    dx = -min(p[0] for p in pos.values())
+    dy = -min(p[1] for p in pos.values())
+    args = ["output.%s.position.%d,%d" % (n, x + dx, y + dy) for n, (x, y) in pos.items()]
+    rc, _ = sh(["kscreen-doctor"] + args, 15)
+    return {"ok": rc == 0}
 
 
 def nightlight():

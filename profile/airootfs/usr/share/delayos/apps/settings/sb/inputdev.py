@@ -100,6 +100,9 @@ def state():
             # reports (speed slider still scales it), no acceleration curve
             "flat": bool(_val(d, "pointerAccelerationProfileFlat")),
             "flatSupported": any(bool(_val(m, "supportsPointerAccelerationProfileFlat")) for m in mice),
+            # left + right pressed together = middle click (mice without a wheel button)
+            "middle": bool(_val(d, "middleEmulation")),
+            "middleSupported": any(bool(_val(m, "supportsMiddleEmulation")) for m in mice),
         }
     if pads:
         d = pads[0]
@@ -108,6 +111,8 @@ def state():
             "accel": _val(d, "pointerAcceleration") or 0.0,
             "natural": bool(_val(d, "naturalScroll")),
             "scroll": _val(d, "scrollFactor") or 1.0,
+            "dwt": bool(_val(d, "disableWhileTyping")),
+            "dwtSupported": any(bool(_val(p, "supportsDisableWhileTyping")) for p in pads),
         }
     return res
 
@@ -118,6 +123,8 @@ KEYS = {  # prop -> (dbus type, kcminputrc key)
     "naturalScroll": ("b", "NaturalScroll"),
     "scrollFactor": ("d", "ScrollFactor"),
     "tapToClick": ("b", "TapToClick"),
+    "middleEmulation": ("b", "MiddleButtonEmulation"),
+    "disableWhileTyping": ("b", "DisableWhileTyping"),
 }
 
 
