@@ -72,6 +72,7 @@ usr/local/share/applications/xgps.desktop
 usr/local/share/applications/xgpsspeed.desktop
 usr/local/share/applications/foot-server.desktop
 usr/local/share/applications/footclient.desktop
+usr/local/share/applications/foot.desktop
 usr/local/share/applications/kbd-layout-viewer5.desktop
 usr/local/share/applications/org.fcitx.fcitx5-migrator.desktop
 usr/local/share/applications/org.kde.kdeconnect.nonplasma.desktop

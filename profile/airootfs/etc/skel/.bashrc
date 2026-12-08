@@ -10,3 +10,6 @@ alias grep='grep --color=auto'
 
 # DelayOS prompt: user@computer folder $  (soft blue name, grey folder; red # for root)
 PS1='\[\e[38;2;122;162;255m\]\u@\h\[\e[0m\] \[\e[38;2;154;160;170m\]\w\[\e[0m\] \$ '
+
+# fastfetch in the UI language: the config in /etc/xdg is the Korean one, delayfetch picks it or the English one
+alias fastfetch='delayfetch'

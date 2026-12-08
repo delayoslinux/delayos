@@ -1,0 +1,14 @@
+[Desktop Entry]
+# DelayOS: the terminal of the low-memory session (sway); hidden from Start and search in Plasma, where Terminal
+# (Konsole) is the one (still runs from a terminal)
+NoDisplay=true
+Type=Application
+Exec=foot
+Icon=foot
+Terminal=false
+Categories=System;TerminalEmulator;
+Keywords=shell;prompt;command;commandline;
+
+Name=Foot
+GenericName=Terminal
+Comment=A wayland native terminal emulator
