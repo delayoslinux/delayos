@@ -991,5 +991,14 @@
  "시각 효과": "Hiệu ứng hình ảnh",
  "애니메이션 효과": "Hiệu ứng chuyển động",
  "창을 열고 닫거나 최소화·최대화할 때의 움직임": "Chuyển động khi mở, đóng, thu nhỏ hoặc phóng to cửa sổ",
- "빠르게": "Nhanh"
+ "빠르게": "Nhanh",
+ "추천 앱과 게임": "Ứng dụng và trò chơi nổi bật",
+ "DelayOS 앱": "Ứng dụng DelayOS",
+ "이 PC에서 바로 실행": "Chạy ngay trên PC này",
+ "PC 게임과 실행 방식": "Trò chơi PC và cách chạy",
+ ".exe 앱, 딜레이엔진으로 실행": "Ứng dụng .exe qua Delay Engine",
+ "설치한 앱과 업데이트": "Ứng dụng đã cài và cập nhật",
+ "Mac 앱 대신 쓸 앱 찾기": "Tìm ứng dụng thay thế",
+ "Ubuntu, Fedora용 (.deb, .rpm)": "Cho Ubuntu, Fedora (.deb, .rpm)",
+ "별도 앱에서 열림": "Mở trong ứng dụng riêng"
 }

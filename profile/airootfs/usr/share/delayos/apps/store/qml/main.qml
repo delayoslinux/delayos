@@ -104,17 +104,22 @@ Window {
         else if (a[0] === "--linux-file" && a.length > 1) lxFileDlg.start(a[1].replace(/^file:\/\//, ""))
         else if (a[0].indexOf("-") !== 0) { appId = a[0].replace(/^appstream:\/*/, "").replace(/\.desktop$/, ""); go("app") }
     }
+    // Every section says in one line what it is for (feedback: "many 'apps' places, which is for which?").
+    // Android apps live in their own app ("Android 앱", delay-android-apps: it also installs Android support when it is
+    // missing); its entry opens that app instead of a page.
     readonly property var railMain: [
-        { id: "home", label: qsTr("홈"), icon: "go-home" },
-        { id: "browse", label: qsTr("앱"), icon: "view-app-grid-symbolic" },
-        { id: "games", label: qsTr("게임"), icon: "g:gamepad" },
-        { id: "windows", label: qsTr("Windows 앱"), icon: "window-duplicate" },
-        { id: "installed", label: qsTr("라이브러리"), icon: "view-list-details" }
+        { id: "home", label: qsTr("홈"), hint: qsTr("추천 앱과 게임"), icon: "go-home" },
+        { id: "browse", label: qsTr("DelayOS 앱"), hint: qsTr("이 PC에서 바로 실행"), icon: "view-app-grid-symbolic" },
+        { id: "games", label: qsTr("게임"), hint: qsTr("PC 게임과 실행 방식"), icon: "g:gamepad" },
+        { id: "windows", label: qsTr("Windows 앱"), hint: qsTr(".exe 앱, 딜레이엔진으로 실행"), icon: "window-duplicate" },
+        { id: "installed", label: qsTr("라이브러리"), hint: qsTr("설치한 앱과 업데이트"), icon: "view-list-details" }
     ]
     readonly property var railMore: [
-        { id: "macapps", label: qsTr("Mac 앱"), icon: "g:mac" },
-        { id: "linuxapps", label: qsTr("리눅스 앱"), icon: "g:terminal" }
+        { id: "macapps", label: qsTr("Mac 앱"), hint: qsTr("Mac 앱 대신 쓸 앱 찾기"), icon: "g:mac" },
+        { id: "linuxapps", label: qsTr("리눅스 앱"), hint: qsTr("Ubuntu, Fedora용 (.deb, .rpm)"), icon: "g:terminal" },
+        { id: "android", label: qsTr("Android 앱"), hint: qsTr("별도 앱에서 열림"), icon: "smartphone", run: ["delay-android-apps"] }
     ]
+    function navTo(it) { if (it.run) sys.detach(it.run); else pick(it.id) }
 
     // ---- shared store state --------------------------------------------------
     QtObject {
@@ -261,7 +266,7 @@ Window {
         required property var modelData
         property var item: ({})
         readonly property bool sel: win.view === ri.item.id
-        width: 196; height: 42
+        width: 196; height: ri.item.hint ? 50 : 42
         Rectangle {
             id: pillBg
             anchors.fill: parent; radius: height / 2
@@ -274,15 +279,20 @@ Window {
         Row {
             x: 16; anchors.verticalCenter: parent.verticalCenter; spacing: 12
             SIcon { name: ri.item.icon; size: 16; tint: ri.sel ? "white" : Theme.text2; anchors.verticalCenter: parent.verticalCenter }
-            SText { text: ri.item.label; font.pixelSize: 13; color: ri.sel ? "white" : Theme.text1
-                    font.weight: ri.sel ? Font.DemiBold : Font.Normal; anchors.verticalCenter: parent.verticalCenter }
+            Column {
+                anchors.verticalCenter: parent.verticalCenter
+                SText { text: ri.item.label; font.pixelSize: 13; color: ri.sel ? "white" : Theme.text1
+                        font.weight: ri.sel ? Font.DemiBold : Font.Normal }
+                SText { visible: !!ri.item.hint; text: ri.item.hint || ""; width: 150; elide: Text.ElideRight; font.pixelSize: 11
+                        color: ri.sel ? Qt.rgba(1, 1, 1, 0.8) : Theme.text3 }
+            }
         }
-        MouseArea { id: rma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: win.pick(ri.item.id) }
+        MouseArea { id: rma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: win.navTo(ri.item) }
         // keyboard: Tab / ↑ ↓ through the sections, Space / Enter open one
         activeFocusOnTab: true
         onActiveFocusChanged: Theme.focusRing(ri, activeFocus)
         Keys.onPressed: (e) => {
-            if (Theme.isActivate(e)) win.pick(ri.item.id)
+            if (Theme.isActivate(e)) win.navTo(ri.item)
             else if (e.key === Qt.Key_Up || e.key === Qt.Key_Down) Theme.focusStep(ri, e.key === Qt.Key_Down)
             else return
             e.accepted = true
@@ -313,6 +323,7 @@ Window {
             }
         }
         Column {
+            id: navCol
             x: 10; y: 78; spacing: 4
             Repeater { model: win.railMain; NavPill { item: modelData } }
             SText { x: 16; topPadding: 14; bottomPadding: 6; text: qsTr("다른 운영 체제의 앱"); color: Theme.text3; font.pixelSize: 11; font.weight: Font.DemiBold }
@@ -322,6 +333,8 @@ Window {
             x: 10; width: parent.width - 20
             anchors.bottom: parent.bottom; anchors.bottomMargin: 10
             height: footTxt.implicitHeight + 26; radius: Theme.rLg; color: Theme.card
+            // a short window: the sections first, this note only when it fits under them
+            visible: y >= navCol.y + navCol.height + 10
             border.width: 1; border.color: Theme.rim
             SText { id: footTxt; x: 14; y: 13; width: parent.width - 28; role: "sub"; font.pixelSize: 12; wrapMode: Text.Wrap; lineHeight: 1.2
                     text: qsTr("Flathub, DelayOS 저장소, 제작사 공식 설치 파일에서 가져오는 앱입니다.") }
@@ -636,7 +649,7 @@ Window {
             Connections { target: win; function onCategoryChanged() { if (!bp.visible) bp.apps = []; bp.load() } }
             // (one more screen of margin than before: the next block is built in slices, so it is asked for earlier)
             onContentYChanged: if (contentY + 2 * height > contentHeight - 400 && shown < apps.length) shown += 60
-            SText { text: qsTr("앱"); font.pixelSize: 28; font.weight: Font.DemiBold }
+            SText { text: qsTr("DelayOS 앱"); font.pixelSize: 28; font.weight: Font.DemiBold }
             TabStrip { width: content.width; current: win.category; onPicked: (id) => win.category = id
                        model: (win.homeData ? win.homeData.categories : []).map(function(c) { return { id: c.id, label: c.label, count: c.count, icon: win.catIcons[c.id] || "tag", tone: win.catTones[c.id] || "" } }) }
             SSpinner { visible: bp.loading; size: 28; anchors.horizontalCenter: parent.horizontalCenter }

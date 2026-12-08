@@ -992,5 +992,14 @@
  "시각 효과": "Effetti visivi",
  "애니메이션 효과": "Effetti di animazione",
  "창을 열고 닫거나 최소화·최대화할 때의 움직임": "Movimento all'apertura, chiusura, riduzione o ingrandimento delle finestre",
- "빠르게": "Veloce"
+ "빠르게": "Veloce",
+ "추천 앱과 게임": "App e giochi in evidenza",
+ "DelayOS 앱": "App DelayOS",
+ "이 PC에서 바로 실행": "Funzionano su questo PC",
+ "PC 게임과 실행 방식": "Giochi PC e come funzionano",
+ ".exe 앱, 딜레이엔진으로 실행": "App .exe con Delay Engine",
+ "설치한 앱과 업데이트": "App installate e aggiornamenti",
+ "Mac 앱 대신 쓸 앱 찾기": "Trova app alternative",
+ "Ubuntu, Fedora용 (.deb, .rpm)": "Per Ubuntu, Fedora (.deb, .rpm)",
+ "별도 앱에서 열림": "Si apre nella sua app"
 }
