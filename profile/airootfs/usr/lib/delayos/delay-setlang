@@ -329,7 +329,10 @@ fi
 # 부팅 메뉴(GRUB)와 복구 항목도 새 언어로 다시 써요. 언어가 그대로면 아무것도 하지 않아요.
 if ! in_chroot && [ -f /boot/grub/grub.cfg ] && command -v grub-mkconfig >/dev/null 2>&1 \
    && ! grep -q 'systemd.volatile=overlay' /proc/cmdline 2>/dev/null \
-   && ! grep -q "^  set lang=${ll}_" /boot/grub/grub.cfg 2>/dev/null; then
+   && ! grep -q "^  set lang=${ll}_" /boot/grub/grub.cfg 2>/dev/null \
+   && { [ "$ll" = en ] || [ -e "/boot/grub/locale/$ll.mo" ] || [ -r "/usr/share/locale/$ll/LC_MESSAGES/grub.mo" ]; }; then
+  # (GRUB's catalogue of the language must be there, or every boot shows "ko.gmo not found"; when it
+  #  arrives later with the translations, delay-grub-ko's pacman hook writes the menu)
   grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1 </dev/null || true
 fi
 if [ -n "$imepkg" ]; then
