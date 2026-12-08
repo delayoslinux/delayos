@@ -249,17 +249,21 @@ on() {
   else notify "Game mode on" "CPU and GPU are set to best performance; visual effects and background tasks are paused."; fi
 }
 
-# One notification for the switch, replaced by the next one: 15 quick presses of Meta+G showed 15 bubbles.
-# notify-send -p prints the id, -r replaces that notification (a new one if it was closed meanwhile). The id is
+# One notification for the switch, the next one takes its place: 15 quick presses of Meta+G showed 15 bubbles.
+# notify-send -p prints the id; the next switch closes that notification before it sends its own. The id is
 # kept next to the state file; the switch lock (fd 9, inherited by this job) orders the writers.
 NOTIFY_ID="$STATE.notify"
 notify() {
   {
-    local id='' r=()
+    local id=''
     gm_app
     { read -r id < "$NOTIFY_ID"; } 2>/dev/null
-    [[ $id =~ ^[1-9][0-9]*$ ]] && r=(-r "$id")
-    id=$(notify-send -p "${r[@]}" -a "$GM_APP" -i input-gaming -h string:x-canonical-private-synchronous:delay-gaming "$1" "$2" 2>/dev/null) &&
+    # The one before is taken away and a new one sent. (Replacing it, notify-send -r, changed it unseen: once
+    # it sat in the notification list no banner came, so only the first switch of a session showed one.)
+    [[ $id =~ ^[1-9][0-9]*$ ]] &&
+      gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications \
+        --method org.freedesktop.Notifications.CloseNotification "$id" >/dev/null 2>&1
+    id=$(notify-send -p -a "$GM_APP" -i input-gaming -h string:x-canonical-private-synchronous:delay-gaming "$1" "$2" 2>/dev/null) &&
       [[ $id =~ ^[0-9]+$ ]] && echo "$id" > "$NOTIFY_ID"
   } </dev/null >/dev/null 2>&1 &
 }

@@ -517,11 +517,11 @@ main_menu() {
   local sel items
   while :; do
     items=(
-      1 "$(t '시동 복구                 DelayOS가 시작되지 않는 문제 해결' 'Startup Repair             fix problems that keep DelayOS from starting')"
-      2 "$(t '시스템 파일 검사 및 복구  없어지거나 망가진 시스템 파일 고치기' 'Check and repair system files  fix missing or damaged system files')"
+      1 "$(t '시동 복구                 DelayOS가 시작되지 않는 문제 해결' 'Startup Repair             fix a DelayOS that does not start')"
+      2 "$(t '시스템 파일 검사 및 복구  없어지거나 망가진 시스템 파일 고치기' 'Check system files         fix missing or damaged system files')"
       3 "$(t '이전 상태로 되돌리기      스냅샷으로 시스템 복원' 'Go back to an earlier state  restore the system from a snapshot')"
       4 "$(t '이 PC 초기화              내 파일 유지 또는 모두 제거' 'Reset this PC              keep my files or remove everything')"
-      5 "$(t '명령 프롬프트             고급 문제 해결용 root 셸' 'Command Prompt             root shell for advanced troubleshooting')"
+      5 "$(t '명령 프롬프트             고급 문제 해결용 root 셸' 'Command Prompt             root shell for troubleshooting')"
     )
     [[ -d /sys/firmware/efi ]] && items+=(6 "$(t '펌웨어 설정(UEFI)으로 재부팅' 'Restart into firmware setup (UEFI)')")
     items+=(7 "$(t '계속                      종료하고 DelayOS 시작' 'Continue                   exit and start DelayOS')"
