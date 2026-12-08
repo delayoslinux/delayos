@@ -80,15 +80,22 @@ def _hex_rgb(h):
 # 색 구성표 파일을 내 폴더로 복사하면서, 강조색이 들어가는 줄만 새 색으로 바꿔요.
 def _write_scheme_accent(name, hexcol):
     """Copy the scheme to ~/.local/share/color-schemes with every accent role replaced."""
-    src = _scheme_path(name)
+    # always from the scheme DelayOS ships: a copy made here before kept its old colours for good (the
+    # copy in ~/.local wins over /usr/share), so a new DelayDark never reached anyone who had picked an accent
+    # 원본은 항상 /usr/share 것을 써요. 내 폴더 복사본을 원본으로 쓰면 DelayOS가 색을 고쳐도 영영 안 바뀌어요.
+    src = os.path.join(SCHEME_DIRS[1], name + ".colors")
+    if not os.path.isfile(src):
+        src = _scheme_path(name)
     if not src:
         return False
     r, g, b = _hex_rgb(hexcol)
     acc = "%d,%d,%d" % (r, g, b)
     dark = "light" not in name.lower()
-    base = (14, 16, 24) if dark else (247, 247, 249)
+    # the scheme's View background (DelayUI Theme.card): the soft selection sits on lists
+    base = (42, 42, 46) if dark else (255, 255, 255)
     soft = "%d,%d,%d" % tuple(round(base[i] + ([r, g, b][i] - base[i]) * 0.22) for i in range(3))
-    link = "%d,%d,%d" % tuple(min(255, round(c * 1.0 + (255 - c) * 0.12)) for c in (r, g, b))
+    # links as DelayUI Theme.accentText: lightened on dark surfaces so the blue reads, the accent itself on light ones
+    link = "%d,%d,%d" % tuple(min(255, round(c + (255 - c) * (0.32 if dark else 0))) for c in (r, g, b))
     with open(src, encoding="utf-8") as f:
         lines = f.read().splitlines()
     group = ""
@@ -138,6 +145,22 @@ def _apply_scheme(name, hexcol):
     sh(["dbus-send", "--session", "--type=signal", "/KGlobalSettings",
         "org.kde.KGlobalSettings.notifyChange", "int32:0", "int32:0"], 5)
     return True
+
+
+# DelayOS가 색 구성표를 고친 뒤 로그인할 때 한 번 불려요 (delay-shell-layout sync-look). 지금 모드와 강조색 그대로 다시 적용해요.
+def reapply_scheme():
+    """Apply the shipped DelayDark / DelayLight again with the current accent: kdeglobals keeps a copy of the
+    colours from the last apply, so a changed scheme file shows only after this (delay-shell-layout sync-look,
+    once per scheme revision). Another scheme the user picked is left alone."""
+    scheme = kread("kdeglobals", "General", "ColorScheme", DARK_SCHEME)
+    if scheme not in (DARK_SCHEME, LIGHT_SCHEME):
+        return {"ok": False}
+    acc = read_accent() or DEFAULT_ACCENT
+    if not re.match(r"^#?[0-9A-Fa-f]{6}$", acc):
+        acc = DEFAULT_ACCENT
+    if not acc.startswith("#"):
+        acc = "#" + acc
+    return {"ok": bool(_apply_scheme(scheme, acc.upper()))}
 
 
 def set_accent(hexcol, name=""):

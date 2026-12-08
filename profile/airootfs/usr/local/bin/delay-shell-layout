@@ -87,6 +87,14 @@ case "${1:-status}" in
     # kreadconfig6 starts were about 60 ms of CPU in the middle of the login.
     # 주의(성능): 이걸 바꾸면 느려져요 — kreadconfig6 를 세 번 띄우는 대신 awk 로 읽어요. 로그인 중 CPU 약 60 ms 를 아껴요
     cs=$(cfg kdeglobals General ColorScheme DelayDark)
+    # once per revision of DelayDark / DelayLight (2: the DelayUI colours of DelayOS Settings, so KDE's own windows
+    # look like it): kdeglobals and an accent copy from Settings hold the colours of the old scheme until applied again
+    # 색 구성표를 고친 뒤 한 번만: kdeglobals 와 강조색 복사본에 남은 예전 색을 새 색으로 바꿔요.
+    if [[ $cs == DelayDark || $cs == DelayLight ]] && [[ $(cfg delayosrc Appearance SchemeRev 0) != 2 ]]; then
+      python3 -I -c 'import sys; sys.path[:0] = ["/usr/share/delayos/apps/syskit", "/usr/share/delayos/apps/settings"]
+from sb import appearance; appearance.reapply_scheme()' >/dev/null 2>&1
+      kwriteconfig6 --file delayosrc --group Appearance --key SchemeRev 2
+    fi
     case "$cs" in *Light*|*light*|BreezeClassic) dt=DelayOS-Light ;; *) dt=DelayOS ;; esac
     cur=$(cfg plasmarc Theme name DelayOS)
     case "$cur" in DelayOS|DelayOS-Light) ;; *) exit 0 ;; esac          # the user picked another Plasma style: leave it
