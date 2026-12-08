@@ -55,7 +55,7 @@ SPage {
             visible: pg.match(modelData)
             appIcon: modelData.icon || "application-x-executable"
             title: modelData.name
-            subtitle: [modelData.source === "flatpak" ? "Flathub" : modelData.source === "pacman" ? qsTr("DelayOS 저장소") : qsTr("사용자"), modelData.version, modelData.size].filter(function(x) { return x }).join("  ·  ")
+            subtitle: [modelData.source === "flatpak" ? "Flathub" : modelData.source === "pacman" ? (/delayos/.test(modelData.pkg || "") ? qsTr("DelayOS 저장소") : qsTr("Arch Linux 저장소")) : qsTr("사용자"), modelData.version, modelData.size].filter(function(x) { return x }).join("  ·  ")
             Row {
                 spacing: 8
                 SText { visible: pg.removing === modelData.name; text: pg.log; role: "sub"; width: 200; anchors.verticalCenter: parent.verticalCenter; horizontalAlignment: Text.AlignRight }

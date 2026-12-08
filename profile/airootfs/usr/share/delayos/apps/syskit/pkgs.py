@@ -26,7 +26,7 @@ APP_DIRS = ["/usr/share/applications", "/var/lib/flatpak/exports/share/applicati
             os.path.expanduser("~/.local/share/applications")]
 # never offer to remove these (desktop/core)
 PROTECTED = re.compile(r"^(plasma-|kwin|systemd|linux|glibc|pacman|filesystem|sddm|kde-|kio|dolphin|konsole|"
-                       r"xdg-|qt6-|python|bash|coreutils|mesa|pipewire|networkmanager|delayos)")
+                       r"xdg-|qt6-|python|bash|coreutils|mesa|pipewire|networkmanager|delayos(?!-delaystrap))")   # DelayStrap: a Store app, removable
 
 
 def _desktop(path):
