@@ -212,6 +212,8 @@ SPage {
             id: sideDd
             model: [qsTr("주 디스플레이의 왼쪽"), qsTr("주 디스플레이의 오른쪽"), qsTr("주 디스플레이의 위"), qsTr("주 디스플레이의 아래")]
             currentIndex: pg.o ? Math.max(0, pg.sides.indexOf(pg.o.side)) : 0
+            // "" = mirrored or overlapping: none of the four sides
+            displayText: pg.o && pg.o.side === "" ? qsTr("미러링") : (index >= 0 && index < model.length ? model[index] : "")
             onActivated: (i) => pg.apply(sideDd, "sb.display.set_position", [pg.o.name, pg.sides[i]], qsTr("위치를 바꾸지 못했습니다"))
         }
     }

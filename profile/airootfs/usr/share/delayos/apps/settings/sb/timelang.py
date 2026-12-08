@@ -159,7 +159,9 @@ def _generated():
 
 def _sample(loc):
     """How a date, a number and an amount of money look in loc (strftime / printf of that locale)."""
-    rc, o = sh(["bash", "-c", "printf '%s  ·  %'\''.2f  ·  %s' \"$(date '+%x %X')\" 1234567.89 \"$(locale currency_symbol)\""],
+    # the format in double quotes, so its ' (thousands grouping) needs no shell quoting trick: the old '\'' idiom in a
+    # plain Python string reached bash as three quotes and the command always failed (no sample shown)
+    rc, o = sh(["bash", "-c", 'printf "%s  ·  %\'.2f  ·  %s" "$(date "+%x %X")" 1234567.89 "$(locale currency_symbol)"'],
                5, {"LC_ALL": loc})
     return o.strip() if rc == 0 else ""
 

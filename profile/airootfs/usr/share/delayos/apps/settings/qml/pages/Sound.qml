@@ -98,7 +98,7 @@ SPage {
             }
         }
     }
-    Timer { interval: 3000; repeat: true; running: pg.visible && !pg.prebuilt && Qt.application.state === Qt.ApplicationActive; onTriggered: pg.loadApps() }
+    Timer { interval: 3000; repeat: true; running: pg.visible && Qt.application.state === Qt.ApplicationActive; onTriggered: pg.loadApps() }
 
     // ---- 장치 프로필 (pactl cards): stereo / surround / HDMI / headset, or the card off
     SHeader { text: qsTr("장치 프로필"); visible: pg.cards.length > 0; property string key: "s-profile"; function highlight() {} }
