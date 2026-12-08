@@ -48,6 +48,15 @@ setup() {
       [[ -e $d/$f.mo || ! -r /usr/share/locale/$f/LC_MESSAGES/grub.mo ]] || cp "/usr/share/locale/$f/LC_MESSAGES/grub.mo" "$d/$f.mo" 2>/dev/null
     done
   fi
+  # the snapshot submenu's name (set by delay-snapshot setup at installation) follows the language too;
+  # a name the owner wrote themself is left alone
+  f=/etc/default/grub-btrfs/config
+  if [[ -w $f ]]; then
+    case $l in
+      ko*) sed -i 's|^GRUB_BTRFS_SUBMENUNAME="Boot an earlier state"$|GRUB_BTRFS_SUBMENUNAME="이전 상태로 부팅"|' "$f" ;;
+      *) sed -i 's|^GRUB_BTRFS_SUBMENUNAME="이전 상태로 부팅"$|GRUB_BTRFS_SUBMENUNAME="Boot an earlier state"|' "$f" ;;
+    esac
+  fi
 
   f=/etc/default/grub
   # 'delay-grub-ko' 글자는 "이미 고쳤다"는 표시로도 써요. 스크립트 이름을 바꾸더라도 이 글자는 그대로 둬야 두 번 고치지 않아요.

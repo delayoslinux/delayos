@@ -323,6 +323,15 @@ if is_live && ! in_chroot; then
 fi
 # installed system / installer: keep the language's translation files from now on, then fetch the missing ones
 /usr/lib/delayos/delay-langpack rules "$ll" || true
+# installed system: the boot menu follows the new language now, not at the next kernel update (the
+# installer writes its own menu later; a booted snapshot never rewrites it). grub-mkconfig replaces
+# grub.cfg only when the new file is valid.
+# 부팅 메뉴(GRUB)와 복구 항목도 새 언어로 다시 써요. 언어가 그대로면 아무것도 하지 않아요.
+if ! in_chroot && [ -f /boot/grub/grub.cfg ] && command -v grub-mkconfig >/dev/null 2>&1 \
+   && ! grep -q 'systemd.volatile=overlay' /proc/cmdline 2>/dev/null \
+   && ! grep -q "^  set lang=${ll}_" /boot/grub/grub.cfg 2>/dev/null; then
+  grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1 </dev/null || true
+fi
 if [ -n "$imepkg" ]; then
   if in_chroot; then
     /usr/lib/delayos/delay-medium install-pkgs "$imepkg" || /usr/lib/delayos/delay-langpack queue "$imepkg"
