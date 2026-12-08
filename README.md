@@ -16,12 +16,12 @@ DelayOS is a gaming-focused distribution built on Arch Linux and KDE Plasma 6 (W
 
 ## Download (no build needed)
 
-**[Download the ISO](https://delayos.org/download/)**. Current release: **2026.12.06.1** (2.8 GB each). The files are served from dl.delayos.org and [SourceForge](https://sourceforge.net/projects/delayos/files/2026.12.06.1/) (an ISO is larger than GitHub's 2 GB release file limit). Website: [delayos.org](https://delayos.org/). Release notes: [docs/en/release-notes-2026.12.06.1.md](docs/en/release-notes-2026.12.06.1.md). Community: [Discord](https://discord.gg/fVCsG8GNu).
+**[Download the ISO](https://delayos.org/download/)**. Current release: **2026.12.07** (2.8 GB each). The files are served from dl.delayos.org and [SourceForge](https://sourceforge.net/projects/delayos/files/2026.12.07/) (an ISO is larger than GitHub's 2 GB release file limit). Website: [delayos.org](https://delayos.org/). Release notes: [docs/en/release-notes-2026.12.07.md](docs/en/release-notes-2026.12.07.md). Community: [Discord](https://discord.gg/fVCsG8GNu).
 
 | ISO | Starts in | SHA-256 |
 |---|---|---|
-| `delayos-2026.12.06.1-global-x86_64.iso` | English (Korean and 18 partly translated languages follow the system language) | `3d64eb8329635393d952bd52bf45cce4cc94aee1101c381a4a75cf3d8f1eacce` |
-| `delayos-2026.12.06.1-ko-x86_64.iso` | Korean (Hangul input, Korean fonts, Asia/Seoul) | `ecb5305f9256870785394dc74669ebf0279709e60f82f5504abf5996965ea1bd` |
+| `delayos-2026.12.07-global-x86_64.iso` | English (Korean and 18 partly translated languages follow the system language) | `29a816cb2c40ed23abf8df18a26cd1c86ae86d72746b1531fd33064ea0c5df49` |
+| `delayos-2026.12.07-ko-x86_64.iso` | Korean (Hangul input, Korean fonts, Asia/Seoul) | `0f63fd25c0b263cc8d4c51c2687efd6e04103d2759a86eb476c841355cb2d5b4` |
 
 1. Download the ISO and verify it: `sha256sum -c delayos-*.iso.sha256` (Windows: `Get-FileHash`).
 2. Write it to a USB stick with Rufus (ISO or DD mode), balenaEtcher, or `dd`.

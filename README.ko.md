@@ -16,12 +16,12 @@ DelayOS는 Arch Linux와 KDE Plasma 6(Wayland) 위에 만든 게이밍 중심 �
 
 > 지금은 **베타**입니다. 실제 하드웨어에서 확인하지 못한 기능은 문서에 그렇게 적어 두었습니다.
 
-**[ISO 다운로드](https://delayos.org/download/)**. 현재 릴리스: **2026.12.06.1** (각 2.8 GB). 파일은 dl.delayos.org와 [SourceForge](https://sourceforge.net/projects/delayos/files/2026.12.06.1/)에서 받습니다(ISO가 GitHub Releases의 파일당 2 GB 제한보다 큽니다). 사이트: [delayos.org](https://delayos.org/ko/). 릴리스 노트: [docs/ko/release-notes-2026.12.06.1.md](docs/ko/release-notes-2026.12.06.1.md). 커뮤니티: [Discord](https://discord.gg/fVCsG8GNu).
+**[ISO 다운로드](https://delayos.org/download/)**. 현재 릴리스: **2026.12.07** (각 2.8 GB). 파일은 dl.delayos.org와 [SourceForge](https://sourceforge.net/projects/delayos/files/2026.12.07/)에서 받습니다(ISO가 GitHub Releases의 파일당 2 GB 제한보다 큽니다). 사이트: [delayos.org](https://delayos.org/ko/). 릴리스 노트: [docs/ko/release-notes-2026.12.07.md](docs/ko/release-notes-2026.12.07.md). 커뮤니티: [Discord](https://discord.gg/fVCsG8GNu).
 
 | ISO | 시작 언어 | SHA-256 |
 |---|---|---|
-| `delayos-2026.12.06.1-ko-x86_64.iso` | 한국어 (한글 입력기, 한글 글꼴, Asia/Seoul) | `ecb5305f9256870785394dc74669ebf0279709e60f82f5504abf5996965ea1bd` |
-| `delayos-2026.12.06.1-global-x86_64.iso` | 영어 (한국어와 일부 번역된 18개 언어는 시스템 언어를 따름) | `3d64eb8329635393d952bd52bf45cce4cc94aee1101c381a4a75cf3d8f1eacce` |
+| `delayos-2026.12.07-ko-x86_64.iso` | 한국어 (한글 입력기, 한글 글꼴, Asia/Seoul) | `0f63fd25c0b263cc8d4c51c2687efd6e04103d2759a86eb476c841355cb2d5b4` |
+| `delayos-2026.12.07-global-x86_64.iso` | 영어 (한국어와 일부 번역된 18개 언어는 시스템 언어를 따름) | `29a816cb2c40ed23abf8df18a26cd1c86ae86d72746b1531fd33064ea0c5df49` |
 
 1. ISO를 받고 `.sha256`으로 확인합니다: `sha256sum -c delayos-*.iso.sha256` (Windows: `Get-FileHash`).
 2. Rufus(ISO 모드 또는 DD 모드), balenaEtcher, `dd`로 USB에 굽습니다.
