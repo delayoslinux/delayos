@@ -1,0 +1,13 @@
+# DelayOS content package: the files are listed in files.list and come from profile/airootfs
+# (tools/content-pkgs.sh). Build: tools/repo-build.sh content   (docs/ko/packaging.md)
+# DelayStrap is not part of the image: the Delay Store installs and removes it (catalog entry
+# org.delayos.delaystrap). delayos-desktop does not depend on it.
+pkgname=delayos-delaystrap
+pkgdesc='DelayStrap: Roblox launcher for DelayOS (starts Sober, its settings, roblox:// links)'
+. "${DELAYOS_REPO_ROOT:-$(realpath "${startdir:-$PWD}/../..")}/packages/delayos-common.sh"
+depends=('delayos-apps' 'flatpak' 'python' 'pyside6')
+backup=($(delayos_backup))
+
+package() {
+    delayos_package
+}

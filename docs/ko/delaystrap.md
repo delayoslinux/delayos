@@ -4,6 +4,15 @@ DelayStrap(`delaystrap`, 앱 ID `org.delayos.delaystrap`, 시작 메뉴 › 게�
 DelayOS가 직접 만든 Roblox 실행기입니다. Roblox 자체는 **Sober**가 실행합니다. Bloxstrap/Voidstrap에서는 화면
 구성 아이디어만 참고했고 코드는 새로 작성했습니다.
 
+## 설치와 제거
+
+DelayStrap은 DelayOS 이미지에 들어 있지 않습니다(2026.12.07부터). `[delayos]` 저장소의 `delayos-delaystrap` 패키지입니다.
+
+- 설치: 딜레이스토어 › "DelayStrap"(또는 "Roblox") 검색 › 설치. 그다음 열기, 또는 시작 메뉴.
+- 제거: 같은 페이지 › 제거. 패키지와 roblox:// 링크 연결, 시작 메뉴 항목이 사라지고 `~/.config`의 설정은 남습니다.
+- DelayStrap이 없으면 스토어 게임 페이지의 Roblox 항목은 Sober를 직접 설치하고 실행합니다.
+- 2026.12.06.1로 설치한 PC는 업데이트하면 DelayStrap이 사라집니다(`delayos-apps`에 더 이상 들어 있지 않습니다). 스토어에서 다시 설치하면 설정은 그대로입니다.
+
 ## Sober (제3자, 독점 소프트웨어)
 
 | 항목 | 내용 | 출처 |

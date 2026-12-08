@@ -6,8 +6,6 @@ usr/bin/delay-drivers
 usr/bin/delay-files
 usr/bin/delay-gamecontrols
 usr/bin/delay-macapps
-usr/bin/delaystrap
-usr/bin/delay-strap
 usr/bin/delay-notepad
 usr/bin/delay-settings
 usr/bin/delay-snip
@@ -24,8 +22,12 @@ usr/lib/delayos/delay-sys-helper
 usr/local/bin/delay-android
 usr/share/applications/delay-android.desktop
 usr/share/applications/org.delayos.*.desktop
+!usr/share/applications/org.delayos.delaystrap.desktop
 usr/share/delayos/apps/
+# DelayStrap is its own package (delayos-delaystrap, installed from the Store)
+!usr/share/delayos/apps/delaystrap/
 usr/share/delayos/i18n/
+!usr/share/delayos/i18n/en/delaystrap.qm
 usr/share/delayos/gamecontrols/
 usr/share/delayos/store/
 usr/share/polkit-1/actions/org.delayos.syshelper.policy

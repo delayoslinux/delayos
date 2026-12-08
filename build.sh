@@ -459,6 +459,15 @@ for n in "${CONTENT_NAMES[@]}"; do
   [[ -f $f ]] || die "$n was not built"
   cp "$f" "$LOCALREPO/"; CONTENT_FILES+=("$f")
 done
+# Content packages the Delay Store installs on demand (DelayStrap): built and published with the others, but not
+# in packages.x86_64, so they stay off the image. Their files leave the overlay like the rest (strip below).
+STORE_ONLY_FILES=()
+for n in delayos-delaystrap; do
+  f=$(ls "$CPOOL/$n"-[0-9]*.pkg.tar.zst 2>/dev/null | head -n1 || true)
+  if [[ ! -f $f ]]; then f=$(bash "$HERE/tools/repo-fetch.sh" --dest "$CPOOL" "$n" | tail -n1) || f=""; fi
+  [[ -f $f ]] || die "$n was not built"
+  STORE_ONLY_FILES+=("$f")
+done
 
 # Arch packages DelayOS rebuilds from Arch's PKGBUILD with a change of its own (packages/<name>, pkgrel <arch>.1,
 # e.g. mangohud without the mangoplot-only python-matplotlib/python-numpy dependencies, round 18 diet): built
@@ -593,7 +602,7 @@ sed -i "s|@LOCALREPO@|$LOCALREPO|" "$PROFILE/pacman.conf"
 # What the content packages ship leaves the overlay (pacstrap would stop on a file that exists
 # already) together with its file_permissions entry. What stays in airootfs is live-ISO-only:
 # installer configuration, live autologin (packages/delayos-live-only.list).
-bash "$HERE/tools/content-pkgs.sh" strip "$PROFILE/airootfs" "$PROFILE/profiledef.sh" "${CONTENT_FILES[@]}"
+bash "$HERE/tools/content-pkgs.sh" strip "$PROFILE/airootfs" "$PROFILE/profiledef.sh" "${CONTENT_FILES[@]}" "${STORE_ONLY_FILES[@]}"
 # packages.x86_64 lists the content packages; the keyring and the meta package need the repository key
 (( HAVE_KEYRING )) && printf '%s\n' delayos-keyring delayos-desktop >> "$PROFILE/packages.x86_64"
 

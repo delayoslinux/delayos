@@ -4,6 +4,15 @@ DelayStrap (`delaystrap`, app ID `org.delayos.delaystrap`, Start menu › Games 
 a Roblox launcher built by DelayOS itself. Roblox itself is run by **Sober**. From Bloxstrap/Voidstrap we took only ideas for the screen
 layout; the code was written from scratch.
 
+## Installing and removing
+
+DelayStrap is not part of the DelayOS image (from 2026.12.07). It is the package `delayos-delaystrap` in the `[delayos]` repository:
+
+- Install: Delay Store › search "DelayStrap" (or "Roblox") › Install. Then Open, or the Start menu.
+- Remove: the same page › Remove. The package, its roblox:// link handler and its Start menu entry go; your settings in `~/.config` stay.
+- Without DelayStrap, the Roblox entry of the Store's Games page installs and starts Sober directly.
+- A PC installed from 2026.12.06.1 loses DelayStrap with the update (`delayos-apps` no longer contains it): install it again from the Store, the settings are kept.
+
 ## Sober (third party, proprietary software)
 
 | Item | Details | Source |

@@ -31,5 +31,10 @@ if [ -f $ds/launch.c ]; then
   # static: no dynamic loader at every start (about 0.1 ms less, measured)
   cc -O2 -s -static -o $ds/launch $ds/launch.c >/dev/null 2>&1 || cc -O2 -s -o $ds/launch $ds/launch.c >/dev/null 2>&1 ||
     ln -sf /usr/bin/delaystrap $ds/launch
+elif [ -d $ds ]; then
+  # DelayStrap (package delayos-delaystrap, installed from the Store) is not there or was removed: what
+  # was generated next to it (launch, QML cache) goes too, or a later install would stop on "launch exists".
+  # DelayStrap 패키지가 없으면, 그 옆에 만들어 둔 파일(launch, QML 캐시)도 지워요.
+  rm -rf $ds
 fi
 exit 0

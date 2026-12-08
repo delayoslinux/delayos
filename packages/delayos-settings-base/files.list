@@ -1,5 +1,6 @@
 # System tuning and the gaming/driver tools (docs/ko/gaming-performance.md, docs/optimization-audit-round18.md)
 etc/ananicy.d/00-delayos/
+!etc/ananicy.d/00-delayos/delaystrap.rules
 etc/environment.d/90-delayos.conf
 etc/gamemode.ini
 etc/makepkg.conf.d/delayos.conf

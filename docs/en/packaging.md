@@ -67,6 +67,7 @@ Previously all DelayOS-specific files were baked into the ISO's `airootfs` and d
 | `delayos-branding` | logo, `os-release`, Plymouth, SDDM theme, wallpapers, `delayfetch` |
 | `delayos-shell` | Plasmoids, `DelayShell`/`DelayUI` QML, look-and-feel, window decorations, color schemes, the `DelayOS` icon theme, KDE defaults (`/etc/xdg`, `/etc/skel/.config`) |
 | `delayos-apps` | PySide6 apps (Settings, Store, Task Manager, File Explorer, Notepad, Calculator, etc.) and `delay-sys-helper` |
+| `delayos-delaystrap` | DelayStrap (Roblox launcher). Not in the image and not a dependency of `delayos-desktop`: the Delay Store installs and removes it |
 | `delayos-winsetup` | Secure Boot chain (`delay-winsetup`, kernel hook), upkeep of an older hidden Windows; replaces `delayos-winboot` and cleans up after the removed "Windows switch" (round 17) |
 | `delayos-keyring` | The repository's public key |
 | `delayos-mirrorlist` | `/etc/pacman.d/delayos-mirrorlist` |

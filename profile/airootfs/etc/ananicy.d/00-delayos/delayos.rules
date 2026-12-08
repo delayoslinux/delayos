@@ -12,5 +12,4 @@
 { "name": "delay-winengine", "type": "Doc-View" }
 { "name": "delay-store", "type": "Doc-View" }
 { "name": "delay-macapps", "type": "Doc-View" }
-{ "name": "delay-strap", "type": "Doc-View" }
 { "name": "delay-nobrowser", "type": "Doc-View" }

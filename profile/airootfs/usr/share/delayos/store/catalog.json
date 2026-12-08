@@ -5175,6 +5175,20 @@
   },
   {
    "category": "Gaming",
+   "desktop": "org.delayos.delaystrap",
+   "icon": "/usr/share/icons/hicolor/scalable/apps/delayos-delaystrap.svg",
+   "id": "org.delayos.delaystrap",
+   "name": "DelayStrap",
+   "pkg": "delayos-delaystrap",
+   "size": 253472,
+   "source": "repo",
+   "summary": {
+    "en": "Roblox launcher for DelayOS: starts Sober, FPS and graphics settings, roblox:// links",
+    "ko": "DelayOS용 Roblox 런처: Sober 실행, FPS·그래픽 설정, roblox:// 링크 연결"
+   }
+  },
+  {
+   "category": "Gaming",
    "download": 2442260,
    "icon": "/usr/share/delayos/store/icons/com.parsecgaming.parsec.png",
    "id": "com.parsecgaming.parsec",
