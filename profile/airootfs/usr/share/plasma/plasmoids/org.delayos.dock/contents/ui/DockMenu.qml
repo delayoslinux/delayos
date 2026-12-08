@@ -112,7 +112,8 @@ PlasmaCore.Dialog {
             MenuRow {
                 glyph: "trash"
                 text: Tr.t("제거")
-                visible: dlg.desktopId() !== ""
+                // not for the built-in DelayOS apps (part of the system, nothing to remove); DelayStrap is a Store app
+                visible: dlg.desktopId() !== "" && !/^(org.delayos.(?!delaystrap)|delay-)/.test(dlg.desktopId())
                 onTriggered: sh.run("/usr/local/bin/delay-shell-activate uninstall '" + dlg.desktopId().replace(/'/g, "") + "'")
             }
             MenuRow {
