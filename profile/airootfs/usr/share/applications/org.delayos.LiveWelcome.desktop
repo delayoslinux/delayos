@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Install DelayOS
+Name[ko]=DelayOS 설치
+Comment=Install DelayOS or try it first
+Comment[ko]=DelayOS를 설치하거나 먼저 써 봅니다
+Icon=delayos-welcome
+Exec=delay-welcome --live
+Terminal=false
+NoDisplay=true
+StartupWMClass=org.delayos.LiveWelcome

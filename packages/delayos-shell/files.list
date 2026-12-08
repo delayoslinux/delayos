@@ -53,6 +53,7 @@ usr/local/bin/delay-open
 usr/lib/delayos/delay-winmenu
 usr/local/bin/delay-perfmode
 usr/local/bin/delay-shell-activate
+usr/local/bin/delay-endtask
 usr/local/bin/delay-shell-layout
 usr/local/bin/delay-winx
 usr/local/bin/kcmshell6

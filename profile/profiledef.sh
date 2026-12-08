@@ -51,6 +51,7 @@ file_permissions=(
   ["/usr/bin/delay-shell"]="0:0:755"
   ["/usr/local/bin/delay-shell-layout"]="0:0:755"
   ["/usr/local/bin/delay-shell-activate"]="0:0:755"
+  ["/usr/local/bin/delay-endtask"]="0:0:755"
   ["/usr/local/bin/delay-game-key"]="0:0:755"
   ["/usr/local/bin/delay-screenshot-full"]="0:0:755"
   # DelayOS apps

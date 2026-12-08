@@ -1,0 +1,26 @@
+#!/bin/bash
+# 하는 일: 작업 표시줄(독) 우클릭 메뉴의 "작업 끝내기"예요. 창의 프로세스를 끝내요 (Windows의 "작업 끝내기"처럼).
+# 부르는 곳: plasmoids/org.delayos.dock/contents/ui/DockMenu.qml
+# delay-endtask PID...  SIGTERM, then SIGKILL whatever is still running after 2 s. Only the user's own
+# processes, never the session itself (kwin, plasmashell, ksmserver, ...).
+me=$(id -u)
+pids=()
+for p in "$@"; do
+  [[ $p =~ ^[0-9]+$ ]] && (( p > 1 && p != $$ )) || continue
+  [[ -r /proc/$p/status ]] || continue
+  [[ $(awk '/^Uid:/{print $2}' /proc/$p/status) == "$me" ]] || continue
+  case $(cat /proc/$p/comm 2>/dev/null) in
+    kwin_wayland|kwin_x11|plasmashell|ksmserver|kded6|startplasma-*|plasma_session|systemd|dbus-*|Xwayland|xdg-desktop-por*) continue ;;
+  esac
+  pids+=("$p")
+done
+(( ${#pids[@]} )) || exit 1
+kill -TERM "${pids[@]}" 2>/dev/null
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  alive=()
+  for p in "${pids[@]}"; do [[ -e /proc/$p ]] && alive+=("$p"); done
+  (( ${#alive[@]} )) || exit 0
+  sleep 0.2
+done
+kill -KILL "${alive[@]}" 2>/dev/null
+exit 0

@@ -1,4 +1,4 @@
-// 하는 일: 독의 앱 아이콘을 우클릭하면 뜨는 메뉴예요 (고정/해제, 제거, 항상 위에 표시, 창 닫기).
+// 하는 일: 독의 앱 아이콘을 우클릭하면 뜨는 메뉴예요 (고정/해제, 제거, 항상 위에 표시, 창 닫기, 작업 끝내기).
 // 부르는 곳: plasmoids/org.delayos.dock/contents/ui/main.qml (id: menu).
 import QtQuick
 import org.kde.plasma.plasmoid
@@ -9,7 +9,7 @@ import org.delayos.shell
 import DelayUI
 
 // Dock right-click menu (ui-spec 3.2, [W 3:45.5]): about 242 px wide, glass-dark, radius Theme.rMd.
-//   [icon] App name (Semibold) / 작업 표시줄에서 고정 해제 | 작업 표시줄에 고정 / 제거 / 항상 위에 표시 [✓] / 창 닫기
+//   [icon] App name (Semibold) / 작업 표시줄에서 고정 해제 | 작업 표시줄에 고정 / 제거 / 항상 위에 표시 [✓] / 창 닫기 / 작업 끝내기
 PlasmaCore.Dialog {
     id: dlg
     type: PlasmaCore.Dialog.PopupMenu
@@ -54,6 +54,20 @@ PlasmaCore.Dialog {
     }
 
     property Exec sh: Exec {}
+
+    // process ids of the app's windows (all windows of a group), numbers only
+    function pids() {
+        rev
+        if (!hasWindow) return []
+        var out = [], idx = [mi]
+        var n = tasksModel.data(mi, TaskManager.AbstractTasksModel.IsGroupParent) ? tasksModel.rowCount(mi) : 0
+        if (n > 0) { idx = []; for (var i = 0; i < n; i++) idx.push(tasksModel.makeModelIndex(row, i)) }
+        for (var j = 0; j < idx.length; j++) {
+            var p = parseInt(tasksModel.data(idx[j], TaskManager.AbstractTasksModel.AppPid))
+            if (p > 1 && out.indexOf(p) < 0) out.push(p)
+        }
+        return out
+    }
 
     function desktopId() {
         var m = url.match(/([^\/:]+)\.desktop$/)
@@ -113,6 +127,12 @@ PlasmaCore.Dialog {
                 text: Tr.t("창 닫기")
                 visible: dlg.hasWindow
                 onTriggered: tasksModel.requestClose(dlg.mi)
+            }
+            MenuRow {          // like Windows' "End task": ends the app's processes (/usr/local/bin/delay-endtask)
+                glyph: "ban"
+                text: Tr.t("작업 끝내기")
+                visible: dlg.hasWindow && dlg.pids().length > 0
+                onTriggered: sh.run("/usr/local/bin/delay-endtask " + dlg.pids().join(" "))
             }
         }
     }

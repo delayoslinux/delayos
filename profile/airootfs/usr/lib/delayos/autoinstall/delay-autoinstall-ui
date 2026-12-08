@@ -123,6 +123,8 @@ class Bridge(QObject):
 
 app = QGuiApplication(sys.argv)
 app.setApplicationName(T("DelayOS 설치", "DelayOS Setup"))
+app.setApplicationDisplayName(T("DelayOS 설치", "DelayOS Setup"))
+app.setDesktopFileName("org.delayos.LiveWelcome")   # taskbar name and icon (usr/share/applications/org.delayos.LiveWelcome.desktop), not "python3"
 bridge = Bridge()
 engine = QQmlApplicationEngine()
 engine.rootContext().setContextProperty("installer", bridge)
