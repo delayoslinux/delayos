@@ -66,12 +66,14 @@ Window {
         return b >= 1073741824 ? (b / 1073741824).toFixed(1) + " GB" : Math.max(1, Math.round(b / 1048576)) + " MB"
     }
     // where an app comes from, in plain words (app page) and short (tiles)
-    function srcWords(s) {
-        return s === "flathub" ? qsTr("Flathub에서 제공") : s === "repo" ? qsTr("DelayOS 저장소에서 제공")
+    // "repo" = pacman: DelayOS's own packages (delayos-*, linux-delayos, proton-delayos ...) or Arch Linux's
+    function srcRepoOwn(pkg) { return /delayos/.test(pkg || "") }
+    function srcWords(s, pkg) {
+        return s === "flathub" ? qsTr("Flathub에서 제공") : s === "repo" ? (srcRepoOwn(pkg) ? qsTr("DelayOS 저장소에서 제공") : qsTr("Arch Linux 저장소에서 제공"))
             : s === "engine" ? qsTr("딜레이엔진으로 실행") : s === "web" ? qsTr("웹에서 실행 · 브라우저 필요") : s === "aur" ? qsTr("AUR에서 제공") : ""
     }
-    function srcShort(s) {
-        return s === "flathub" ? "Flathub" : s === "repo" ? qsTr("DelayOS 저장소") : s === "engine" ? qsTr("딜레이엔진")
+    function srcShort(s, pkg) {
+        return s === "flathub" ? "Flathub" : s === "repo" ? (srcRepoOwn(pkg) ? qsTr("DelayOS 저장소") : qsTr("Arch Linux 저장소")) : s === "engine" ? qsTr("딜레이엔진")
             : s === "web" ? qsTr("웹") : s === "aur" ? "AUR" : ""
     }
     readonly property var catTones: ({ Browsers: "#2D8CD8", Chat: "#4D6BFE", Media: "#E0464E", Office: "#F07A2E", Creative: "#D9488B",
@@ -788,7 +790,7 @@ Window {
                             SAppIcon { x: 18; anchors.verticalCenter: parent.verticalCenter; size: 34; source: modelData.icon || ""; fallback: "application-x-executable" }
                             Column { x: 66; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 66 - 330
                                 SText { text: modelData.name; font.weight: Font.DemiBold; width: parent.width; elide: Text.ElideRight }
-                                SText { text: win.srcShort(modelData.source) + (modelData.dev ? " · " + modelData.dev : ""); role: "sub"; font.pixelSize: 12; width: parent.width; elide: Text.ElideRight } }
+                                SText { text: win.srcShort(modelData.source, modelData.pkg) + (modelData.dev ? " · " + modelData.dev : ""); role: "sub"; font.pixelSize: 12; width: parent.width; elide: Text.ElideRight } }
                             Row { anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; spacing: 8
                                 SText { visible: !!row.job; text: row.job ? row.job.text : ""; role: "sub"; width: 150; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter }
                                 SButton { implicitHeight: 30; radius: 15; icon: "window-new"; text: qsTr("열기"); onClicked: store.launch(modelData) }

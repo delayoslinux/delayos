@@ -79,7 +79,7 @@ Flickable {
                         Layout.fillWidth: true; Layout.topMargin: 6
                         spacing: 6
                         Repeater {
-                            model: page.a ? [win.srcWords(page.target ? page.target.source : page.a.source), win.fmtSize(page.a.size)].concat(page.a.catLabels || []).filter(function(s) { return !!s }) : []
+                            model: page.a ? [win.srcWords(page.target ? page.target.source : page.a.source, page.target ? page.target.pkg : page.a.pkg), win.fmtSize(page.a.size)].concat(page.a.catLabels || []).filter(function(s) { return !!s }) : []
                             Rectangle {
                                 height: 24; radius: 12; width: factTxt.implicitWidth + 20
                                 color: Theme.dark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(0, 0, 0, 0.05)
@@ -95,7 +95,7 @@ Flickable {
                     SDropdown {
                         visible: !!page.a && !!page.a.alt && !page.installed && !page.job && page.a.source !== "engine" && page.a.source !== "web"
                         Layout.preferredWidth: 210; implicitHeight: 32
-                        model: page.a && page.a.alt ? [win.srcWords(page.a.source), win.srcWords(page.a.alt.source)] : []
+                        model: page.a && page.a.alt ? [win.srcWords(page.a.source, page.a.pkg), win.srcWords(page.a.alt.source, page.a.alt.pkg)] : []
                         currentIndex: page.srcIdx
                         onActivated: (i) => page.srcIdx = i
                     }
@@ -151,7 +151,7 @@ Flickable {
                     width: parent.width
                     Repeater {
                         model: page.a ? [
-                            [qsTr("출처"), win.srcWords(page.a.source) + (page.a.source === "engine" && page.a.url ? " · " + page.a.url.split("/")[2] : "")],
+                            [qsTr("출처"), win.srcWords(page.a.source, page.a.pkg) + (page.a.source === "engine" && page.a.url ? " · " + page.a.url.split("/")[2] : "")],
                             [qsTr("크기"), win.fmtSize(page.a.size) || qsTr("설치할 때 확인")],
                             [qsTr("버전"), page.a.version || "—"],
                             [qsTr("라이선스"), page.a.license || "—"],

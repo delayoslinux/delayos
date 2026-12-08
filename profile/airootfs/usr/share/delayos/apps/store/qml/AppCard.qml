@@ -48,7 +48,7 @@ Rectangle {
         x: 16; width: parent.width - 32; elide: Text.ElideRight
         anchors.bottom: action.top; anchors.bottomMargin: 8
         font.pixelSize: 11; color: Theme.text3
-        text: [win.wantsProton(card.app.id) ? qsTr("Proton 권장") : "", win.fmtSize(card.app.size), win.srcShort(card.app.source),
+        text: [win.wantsProton(card.app.id) ? qsTr("Proton 권장") : "", win.fmtSize(card.app.size), win.srcShort(card.app.source, card.app.pkg),
                card.showDev && card.app.dev ? card.app.dev : ""].filter(function(s) { return !!s }).join(" · ")
     }
     InstallAction {

@@ -81,7 +81,7 @@ Rectangle {
                             text: chip.job ? (chip.frac > 0 ? qsTr("설치 중 %1%").arg(Math.round(chip.frac * 100)) : (chip.job.text || qsTr("대기 중")))
                                 : chip.inst ? qsTr("설치됨")
                                 : modelData.source === "aur" ? qsTr("터미널에서 설치")
-                                : [win.fmtSize(modelData.size), win.srcShort(modelData.source)].filter(function(s) { return !!s }).join(" · ")
+                                : [win.fmtSize(modelData.size), win.srcShort(modelData.source, modelData.pkg)].filter(function(s) { return !!s }).join(" · ")
                         }
                     }
                     MouseArea { id: cma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
