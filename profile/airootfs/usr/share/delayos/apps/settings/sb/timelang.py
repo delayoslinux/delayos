@@ -3,7 +3,7 @@
 """Time & language: timedatectl (system), delay-setlang through delay-sys-helper set-lang (language), kxkbrc (session)."""
 import datetime
 import os
-from syskit import sh, out, kread, kwrite, have
+from syskit import sh, out, kread, kwrite, have, parallel
 from i18n import tr
 
 LANG_TABLE = "/usr/share/delayos/languages.conf"   # every language Plasma is translated into (delay-setlang)
@@ -78,6 +78,8 @@ def state():
             choices.append((x, x))
     return {
         "timezone": tz, "ntp": d.get("NTP") == "yes",
+        # 날짜 및 시간 직접 설정: the fields start at the time now
+        "date": now.strftime("%Y-%m-%d"), "time": now.strftime("%H:%M"),
         "now": now.strftime(tr("%Y년 %-m월 %-d일 %H:%M")),
         "lang": lang, "langs": langs,
         "layouts": cur,
@@ -119,3 +121,79 @@ def set_layouts(lst):
     kwrite("kxkbrc", "Layout", "Use", "true")
     sh(["dbus-send", "--session", "--type=signal", "--reply-timeout=100", "/Layouts", "org.kde.keyboard.reloadConfig"])
     return {"ok": True}
+
+
+# ---- 날짜와 시간 직접 설정 (KDE's date and time window had this) -------------------------------------------
+def set_time(date, hm):
+    """Set the clock by hand: date "YYYY-MM-DD", time "HH:MM" (24 h). Only while 자동으로 시간 설정 is off:
+    timedatectl refuses it while NTP runs. The password prompt comes from polkit (org.freedesktop.timedate1)."""
+    import re
+    if not re.match(r"^\d{4}-\d{2}-\d{2}$", str(date)) or not re.match(r"^\d{1,2}:\d{2}$", str(hm)):
+        return {"ok": False, "msg": "format"}
+    try:
+        t = datetime.datetime.strptime("%s %s" % (date, hm), "%Y-%m-%d %H:%M")
+    except ValueError:
+        return {"ok": False, "msg": "format"}
+    if not 2000 <= t.year <= 2099:
+        return {"ok": False, "msg": "format"}
+    rc, _ = sh(["timedatectl", "set-time", t.strftime("%Y-%m-%d %H:%M:00")], 60)
+    return {"ok": rc == 0}
+
+
+# ---- 지역 형식 (KDE's region window had this): plasma-localerc [Formats] ------------------------------------
+_LC_KEYS = ("LC_NUMERIC", "LC_TIME", "LC_MONETARY", "LC_MEASUREMENT", "LC_COLLATE", "LC_CTYPE", "LC_PAPER",
+            "LC_ADDRESS", "LC_NAME", "LC_TELEPHONE")
+
+
+def _generated():
+    """UTF-8 locales this system has (locale -a): only those can be used without generating one first."""
+    res = []
+    for l in out(["locale", "-a"]).splitlines():
+        l = l.strip()
+        if "." in l and l.split(".", 1)[1].lower().replace("-", "").startswith("utf8") and "_" in l:
+            n = _norm(l)
+            if n not in res:
+                res.append(n)
+    return res
+
+
+def _sample(loc):
+    """How a date, a number and an amount of money look in loc (strftime / printf of that locale)."""
+    rc, o = sh(["bash", "-c", "printf '%s  ·  %'\''.2f  ·  %s' \"$(date '+%x %X')\" 1234567.89 \"$(locale currency_symbol)\""],
+               5, {"LC_ALL": loc})
+    return o.strip() if rc == 0 else ""
+
+
+def formats():
+    """The format choices: "" (the same as the display language) and every generated UTF-8 locale, each with a
+    sample; cur = plasma-localerc [Formats] LANG ("" when it follows the language)."""
+    names = {p[0]: p[4] for p in _table()}
+    cur = _norm(kread("plasma-localerc", "Formats", "LANG", ""))
+    detailed = any(kread("plasma-localerc", "Formats", k, "") for k in _LC_KEYS)
+    lang = _norm(_sys_lang() or os.environ.get("LANG", "") or "en_US.UTF-8")
+    if cur == lang and not detailed:
+        cur = ""
+    locs = _generated()
+    if cur and cur not in locs:
+        locs.insert(0, cur)
+    locs.sort(key=lambda x: (names.get(x, x)).lower())
+    # 주의(성능): 이걸 바꾸면 느려져요 — 보기 글(날짜, 숫자, 통화)은 로캘마다 셸을 띄우니 동시에 만들어요.
+    samples = parallel(*[(lambda l=l: _sample(l)) for l in [lang] + locs])
+    lst = [{"id": "", "label": tr("표시 언어와 같게"), "sample": samples[0]}]
+    for l, s in zip(locs, samples[1:]):
+        lst.append({"id": l, "label": "%s (%s)" % (names[l], l.split(".")[0]) if names.get(l) else l.split(".")[0], "sample": s})
+    return {"cur": cur, "detailed": detailed, "list": lst}
+
+
+def set_formats(loc):
+    """One locale for every format (dates, numbers, money, measurement, paper ...), "" = the display language.
+    Formats set one by one in KDE's window are replaced. Plasma applies [Formats] at the next login."""
+    loc = str(loc)
+    if loc and loc not in _generated():
+        return {"ok": False}
+    if not loc:
+        loc = _norm(_sys_lang() or "en_US.UTF-8")
+    ok = kwrite("plasma-localerc", "Formats", "LANG", loc)
+    for k in _LC_KEYS:
+        sh(["kwriteconfig6", "--file", "plasma-localerc", "--group", "Formats", "--key", k, "--delete"])
+    return {"ok": bool(ok)}

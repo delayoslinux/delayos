@@ -10,7 +10,10 @@ import "../controls"
 SPage {
     id: pg
     property var n: ({ dnd: false, popups: true, sounds: true, lowPriority: true, badges: true, apps: [] })
-    function refresh() { win.call("sb.system.notifications", [], function(r) { if (r && !r.error) pg.n = r }) }
+    function refresh() { win.call("sb.system.notifications", [], function(r) { if (r && !r.error) pg.n = r }); loadApps() }
+    property var apps: []
+    property bool appsRead: false
+    function loadApps() { win.call("sb.system.notify_apps", [], function(r) { if (Array.isArray(r)) { pg.appsRead = true; pg.apps = r } }) }
     // 스위치를 누르면 화면 값부터 바꾸고(바로 보이게), 저장은 뒤에서 해요.
     function put(k, on) { var o = Object.assign({}, pg.n); o[k] = on; pg.n = o }
 
@@ -34,6 +37,22 @@ SPage {
         icon: "emblem-important"; title: qsTr("독에 읽지 않은 알림 수 표시")
         SToggle { checked: pg.n.badges; onToggled: (on) => { pg.put("badges", on); win.call("sb.system.set_notify", ["badges", on]) } }
     }
-    SHeader { text: qsTr("앱 및 다른 보낸 사람의 알림") }
-    SRow { icon: "notifications"; title: qsTr("앱별 알림 설정"); subtitle: qsTr("앱마다 알림을 켜거나 끄고 소리를 바꿉니다"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_notifications"]) }
+    SHeader { text: qsTr("앱 및 다른 보낸 사람의 알림"); property string key: "n-apps"; function highlight() {} }
+    // every app that sends notifications, one switch each (plasmanotifyrc [Applications][<app>]); the list is read
+    // when the page shows
+    SText { visible: pg.appsRead && !pg.apps.length; text: qsTr("알림을 보내는 앱이 아직 없습니다."); role: "sub"; Layout.bottomMargin: 4 }
+    SListIn { repeater: napRep }
+    Repeater {
+        id: napRep
+        model: pg.apps
+        SRow {
+            appIcon: modelData.icon; icon: modelData.icon ? "" : "notifications"
+            title: modelData.name
+            subtitle: modelData.on ? "" : qsTr("꺼짐 · 이 앱의 알림은 표시되지도, 기록에 남지도 않습니다")
+            SToggle { checked: modelData.on
+                onToggled: (on) => win.call("sb.system.set_app_notify", [modelData.id, "on", on], function(r) { if (!r || r.ok !== true) win.toast(qsTr("알림 설정을 바꾸지 못했습니다"), "g:cross"); pg.loadApps() }) }
+        }
+    }
+    // KDE's own window keeps the sounds and events of the system parts (battery low, device plugged in ...)
+    SRow { icon: "configure"; title: qsTr("시스템 이벤트 알림"); subtitle: qsTr("배터리 부족, 장치 연결 같은 시스템 알림의 소리와 동작"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_notifications"]) }
 }

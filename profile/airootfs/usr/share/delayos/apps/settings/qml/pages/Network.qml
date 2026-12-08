@@ -74,7 +74,7 @@ SPage {
                 SText { text: pg.connText + (pg.st.ip ? "  ·  IP " + pg.st.ip : ""); role: "sub"; font.pixelSize: 12 } }
             // connected / disconnected / another network: the card's text fades up in place
             SSwapIn { target: connInfo; shift: connShift; value: pg.connText }
-            SButton { text: qsTr("속성"); visible: !!pg.st.active; onClicked: sys.detach(["kcmshell6", "kcm_networkmanagement"]) }
+            SButton { text: qsTr("속성"); visible: !!pg.st.active; onClicked: pg.navigate("netprops") }
         }
     }
 
@@ -147,7 +147,8 @@ SPage {
         }
     }
     SHeader { text: qsTr("관련 설정") }
-    SRow { icon: "configure"; title: qsTr("고급 네트워크 설정"); subtitle: qsTr("IP, DNS, 프록시, 핫스팟"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_networkmanagement"]) }
+    SRow { key: "netprops"; icon: "g:web"; title: qsTr("네트워크 속성"); subtitle: qsTr("IP, DNS, 데이터 통신 연결, 프록시, 모바일 핫스팟"); chevron: true; onClicked: pg.navigate("netprops") }
+    SRow { icon: "configure"; title: qsTr("고급 네트워크 설정"); subtitle: qsTr("VPN, IPv6, 회사 Wi-Fi(802.1X) 및 기타 옵션"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_networkmanagement"]) }
 
     SDialog {
         id: fwDlg

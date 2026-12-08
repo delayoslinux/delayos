@@ -14,9 +14,28 @@ SPage {
     function load() { win.call("sb.timelang.state", [], function(r) { if (r && !r.error) pg.st = r }) }
     function refresh() {
         load()
+        loadFormats()
         // 주의(성능): 이걸 바꾸면 느려져요 — 시간대 목록은 바뀌지 않으니 처음 한 번만 불러와요.
         if (!zones.length) win.call("sb.timelang.timezones", [], function(r) { if (Array.isArray(r)) pg.zones = r })
     }
+    // 날짜 및 시간 직접 설정
+    property bool timeBusy: false
+    function setTime() {
+        if (timeBusy) return
+        timeBusy = true
+        win.call("sb.timelang.set_time", [dateField.text.trim(), timeField.text.trim()], function(r) {
+            pg.timeBusy = false
+            if (r && r.ok) win.toast(qsTr("날짜와 시간을 바꿨습니다"))
+            else if (r && r.msg === "format") win.toast(qsTr("날짜나 시간 형식이 맞지 않습니다"), "g:cross")
+            else win.toast(qsTr("날짜와 시간을 바꾸지 못했습니다"), "g:cross")
+            pg.load()
+        })
+    }
+    // 지역 형식 (plasma-localerc [Formats])
+    property var fmt: ({ cur: "", list: [] })
+    function loadFormats() { win.call("sb.timelang.formats", [], function(r) { if (r && r.list) pg.fmt = r }) }
+    function fmtIdx() { for (var i = 0; i < fmt.list.length; i++) if (fmt.list[i].id === fmt.cur) return i; return 0 }
+    readonly property string fmtSample: fmt.list.length ? (fmt.list[fmtIdx()].sample || "") : ""
     function langIdx() { for (var i = 0; i < st.langs.length; i++) if (st.langs[i].id === st.lang) return i; return 0 }
     function hasLayout(id) { return st.layouts.indexOf(id) >= 0 }
 
@@ -51,7 +70,17 @@ SPage {
             })
         }
     }
-    SRow { icon: "view-calendar"; title: qsTr("날짜 및 시간 직접 설정"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_clock"]) }
+    // 날짜 및 시간 직접 설정 (KDE's date and time window had this): only while the automatic time is off
+    SRow {
+        key: "t-manual"; icon: "view-calendar"; title: qsTr("날짜 및 시간 직접 설정")
+        subtitle: pg.st.ntp ? qsTr("자동으로 시간 설정을 끄면 바꿀 수 있습니다") : qsTr("날짜는 2026-12-31, 시간은 24시간제 14:30처럼 입력")
+        enabled: !pg.st.ntp
+        Row { spacing: 8
+            SField { id: dateField; anchors.verticalCenter: parent.verticalCenter; width: 118; implicitHeight: 34; search: false; placeholder: "YYYY-MM-DD"; text: pg.st.date || "" }
+            SField { id: timeField; anchors.verticalCenter: parent.verticalCenter; width: 74; implicitHeight: 34; search: false; placeholder: "HH:MM"; text: pg.st.time || ""; onAccepted: pg.setTime() }
+            SButton { anchors.verticalCenter: parent.verticalCenter; text: qsTr("변경"); kind: "accent"; busy: pg.timeBusy; onClicked: pg.setTime() }
+        }
+    }
 
     SHeader { text: qsTr("언어 및 지역") }
     SRow {
@@ -63,7 +92,17 @@ SPage {
             onActivated: (i) => win.call("sb.timelang.set_lang", [pg.st.langs[i].id], function(r) { pg.load(); if (r && r.ok) win.toast(qsTr("다시 로그인하면 적용됩니다")); else win.toast(qsTr("언어를 바꾸지 못했습니다"), "g:cross") })
         }
     }
-    SRow { icon: "g:lang"; title: qsTr("지역 형식"); subtitle: qsTr("날짜, 시간, 숫자 및 통화 표시 형식"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_regionandlang"]) }
+    // 지역 형식 (KDE's region window had this): one locale for dates, numbers and money; the generated locales only
+    SRow {
+        key: "t-formats"; icon: "g:lang"; title: qsTr("지역 형식")
+        subtitle: pg.fmtSample !== "" ? qsTr("예: %1").arg(pg.fmtSample) : qsTr("날짜, 시간, 숫자 및 통화 표시 형식")
+        SDropdown { id: fmtDd; implicitWidth: 240; model: pg.fmt.list.map(function(f) { return f.label }); currentIndex: pg.fmtIdx()
+            onActivated: (i) => win.call("sb.timelang.set_formats", [pg.fmt.list[i].id], function(r) {
+                if (r && r.ok) win.toast(qsTr("다시 로그인하면 적용됩니다")); else { fmtDd.sync(); win.toast(qsTr("지역 형식을 바꾸지 못했습니다"), "g:cross") }
+                pg.loadFormats()
+            }) }
+    }
+    SRow { icon: "configure"; title: qsTr("다른 지역 형식"); subtitle: qsTr("목록에 없는 지역, 숫자나 통화만 따로 바꾸기"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_regionandlang"]) }
 
     SHeader { text: qsTr("키보드"); property string key: "kbd"; function highlight() {} }
     SListIn { repeater: layoutRep }

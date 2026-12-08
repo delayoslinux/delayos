@@ -344,6 +344,20 @@
     <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/delayos/delay-sys-helper</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">mitigations</annotate>
   </action>
+  <action id="org.delayos.syshelper.charge-limit">
+    <description>Change the battery charge limit</description>
+    <description xml:lang="ko">배터리 충전 한도 변경</description>
+    <message>Authentication is required to change the battery charge limit</message>
+    <message xml:lang="ko">배터리 충전 한도를 바꾸려면 인증이 필요합니다</message>
+    <icon_name>battery</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/delayos/delay-sys-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">charge-limit</annotate>
+  </action>
   <action id="org.delayos.syshelper.tools-dns">
     <description>Change the DNS server</description>
     <description xml:lang="ko">DNS 서버 변경</description>

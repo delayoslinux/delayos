@@ -29,8 +29,8 @@ page_of() {
         kcm_mouse)                                echo mouse ;;
         kcm_touchpad)                             echo 'mouse#t-tap' ;;
         kcm_keyboard)                             echo 'time#kbd' ;;
-        kcm_clock)                                echo 'time#tz' ;;
-        kcm_regionandlang)                        echo 'time#lang' ;;
+        kcm_clock)                                echo 'time#t-manual' ;;
+        kcm_regionandlang)                        echo 'time#t-formats' ;;
         kcm_users)                                echo accounts ;;
         kcm_componentchooser)                     echo defaultapps ;;
         kcm_notifications)                        echo notifications ;;

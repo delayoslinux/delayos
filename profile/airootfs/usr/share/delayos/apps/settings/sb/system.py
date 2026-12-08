@@ -223,14 +223,18 @@ def clean(what):
 # the battery and the timeouts here, no busctl / powerprofilesctl any more)
 def power():
     bat = None
+    bat_dir = ""
     for d in sorted(os.listdir("/sys/class/power_supply")) if os.path.isdir("/sys/class/power_supply") else []:
         base = "/sys/class/power_supply/" + d
         if _read(base + "/type") == "Battery":
             bat = {"percent": int(_read(base + "/capacity", "0") or 0), "status": _read(base + "/status")}
+            bat_dir = base
             break
 
     def g(group, key, dflt):
         return int(kread("powerdevilrc", ["AC", group], key, dflt) or dflt)
+    # 충전 한도: 배터리가 지원할 때만 (charge_control_end_threshold, 노트북 대부분)
+    limit = _read(bat_dir + "/charge_control_end_threshold", "") if bat_dir else ""
     return {
         "battery": bat,
         # 안 함 is written as TurnOffDisplayWhenIdle=false with the old timeout left in place
@@ -238,7 +242,65 @@ def power():
         else g("Display", "TurnOffDisplayIdleTimeoutSec", 600),
         "sleep": g("SuspendAndShutdown", "AutoSuspendIdleTimeoutSec", 1800),
         "sleepAction": int(kread("powerdevilrc", ["AC", "SuspendAndShutdown"], "AutoSuspendAction", 1) or 1),
+        # power button and lid (PowerDevil::PowerButtonAction numbers; DelayOS's power button default is 8, shut
+        # down: /etc/xdg/powerdevilrc). The AC profile is shown; a change is written to all three profiles.
+        "button": g("SuspendAndShutdown", "PowerButtonAction", 16),
+        "lid": g("SuspendAndShutdown", "LidAction", 1),
+        "hasLid": os.path.isdir("/proc/acpi/button/lid") and bool(os.listdir("/proc/acpi/button/lid")),
+        "canHibernate": _can_hibernate(),
+        "chargeLimit": int(limit) if limit.isdigit() else 0,
     }
+
+
+# 최대 절전(디스크에 저장)을 쓸 수 있을 때만 그 항목을 보여 줘요. 프로세스를 띄우지 않고 파일만 읽어요.
+def _can_hibernate():
+    """The kernel can write memory to disk and there is a swap partition or file for it (zram lives in memory:
+    it cannot hold a hibernation image). Read from /sys and /proc, no logind call (this page opens often)."""
+    if "disk" not in _read("/sys/power/state").split():
+        return False
+    for line in _read("/proc/swaps").splitlines()[1:]:
+        p = line.split()
+        if p and not p[0].startswith("/dev/zram"):
+            return True
+    return False
+
+
+# PowerDevil's numbers (powerdevilenums.h): 0 nothing, 1 sleep, 2 hibernate, 8 shut down, 16 ask (logout screen),
+# 32 lock the screen, 64 turn the screen off
+_BUTTON_ACTIONS = (0, 1, 2, 8, 16, 32, 64)
+
+
+def _write_all_profiles(key, value):
+    ok = True
+    for prof in ("AC", "Battery", "LowBattery"):
+        ok &= kwrite("powerdevilrc", [prof, "SuspendAndShutdown"], key, int(value))
+    sh(["qdbus6", "org.kde.Solid.PowerManagement", "/org/kde/Solid/PowerManagement", "refreshStatus"])
+    return {"ok": bool(ok)}
+
+
+def set_button(action):
+    """설정 › 전원 › 전원 단추를 누르면 (KDE's power window had this)."""
+    if int(action) not in _BUTTON_ACTIONS:
+        return {"ok": False}
+    return _write_all_profiles("PowerButtonAction", action)
+
+
+def set_lid(action):
+    """설정 › 전원 › 노트북 덮개를 닫으면. The logout screen (16) is no lid choice: nobody sees it."""
+    if int(action) not in _BUTTON_ACTIONS or int(action) == 16:
+        return {"ok": False}
+    return _write_all_profiles("LidAction", action)
+
+
+def set_charge_limit(pct):
+    """Stop charging at pct % (100 = no limit): pkexec delay-sys-helper charge-limit, which writes the battery's
+    charge_control_end_threshold and keeps the value for the next boots (/etc/tmpfiles.d)."""
+    pct = int(pct)
+    if pct not in (60, 70, 80, 90, 100):
+        return {"ok": False}
+    rc, _ = sh(["pkexec", "/usr/lib/delayos/delay-sys-helper", "charge-limit", str(pct)], 120)
+    return {"ok": rc == 0, "cancelled": rc in (126, 127)}
+
 
 
 def set_timeout(kind, seconds):
@@ -302,6 +364,74 @@ def set_notify(key, on):
                 "sounds": ("Notifications", "PlaySound")}[key]
     _kwrite_notify("plasmanotifyrc", group, k, "true" if on else "false")
     return {"ok": True}
+
+
+# ---- 앱별 알림 (KDE's notification window had this; 설정 › 시스템 › 알림 › 앱) -------------------------------
+# plasmanotifyrc [Applications][<desktop file name>]: ShowPopups, ShowInHistory, ShowBadges (Plasma's notification
+# server watches the file, a change applies at once). Listed: the apps that already sent a notification (they
+# have a group) and the installed apps that say they send some (X-GNOME-UsesNotifications, X-KDE-... in their
+# .desktop file). DelayOS's own background parts are not listed.
+_NOTIFY_HIDE = ("org.kde.plasmashell", "org.kde.kded6", "org.kde.kdeconnect.daemon", "org.kde.polkit-kde-authentication-agent-1")
+
+
+def _notify_desktop_files():
+    from desktopdb import DIRS, parse_desktop
+    seen = {}
+    for d in DIRS:
+        try:
+            names = os.listdir(d)
+        except OSError:
+            continue
+        for n in names:
+            if n.endswith(".desktop") and n[:-8] not in seen:
+                seen[n[:-8]] = os.path.join(d, n)
+    return seen, parse_desktop
+
+
+def notify_apps():
+    from desktopdb import name_of
+    files, parse = _notify_desktop_files()
+    rc = os.path.expanduser("~/.config/plasmanotifyrc")
+    used = set(re.findall(r"^\[Applications\]\[([^\]]+)\]", _read(rc), re.M))
+    res = []
+    for app_id, path in files.items():
+        if app_id in _NOTIFY_HIDE:
+            continue
+        e = None
+        if app_id not in used:
+            # 주의(성능): 이걸 바꾸면 느려져요 — 알림을 쓴다는 줄이 파일에 없으면 파싱하지 않고 건너뛰어요.
+            try:
+                with open(path, encoding="utf-8", errors="replace") as f:
+                    txt = f.read()
+            except OSError:
+                continue
+            if "UsesNotifications=true" not in txt:
+                continue
+        e = parse(path) or {}
+        if e.get("NoDisplay") == "true" and app_id not in used:
+            continue
+        name = name_of(e) or app_id
+        g = ["Applications", app_id]
+        res.append({"id": app_id, "name": name, "icon": e.get("Icon", ""),
+                    "on": kread("plasmanotifyrc", g, "ShowPopups", "true") != "false",
+                    "history": kread("plasmanotifyrc", g, "ShowInHistory", "true") != "false",
+                    "badges": kread("plasmanotifyrc", g, "ShowBadges", "true") != "false"})
+    res.sort(key=lambda a: a["name"].lower())
+    return res
+
+
+def set_app_notify(app_id, key, on):
+    """key: on (popups and the notification history together: off = nothing from this app is shown),
+    badges (the count on its dock / taskbar icon)."""
+    if not re.match(r"^[A-Za-z0-9._+-]+$", str(app_id)) or key not in ("on", "badges"):
+        return {"ok": False}
+    v = "true" if on else "false"
+    keys = ("ShowPopups", "ShowInHistory") if key == "on" else ("ShowBadges",)
+    ok = True
+    for k in keys:
+        ok &= sh(["kwriteconfig6", "--notify", "--file", "plasmanotifyrc", "--group", "Applications",
+                  "--group", app_id, "--key", k, v])[0] == 0
+    return {"ok": bool(ok)}
 
 
 # ---- power mode (delay-perfmode; 시스템 › 전원 및 배터리 › 전원 모드, also the Control Center chip) ------

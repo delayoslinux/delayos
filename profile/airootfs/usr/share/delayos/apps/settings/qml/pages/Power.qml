@@ -30,6 +30,15 @@ SPage {
     function tmodel(l) { return l.map(function(s) { return pg.tlabel(s) + (pg.times.indexOf(s) < 0 ? qsTr(" (사용자 지정)") : "") }) }
     readonly property var screenTimes: tlist(screenCur)
     readonly property var sleepTimes: tlist(sleepCur)
+    // power button / lid choices (PowerDevil numbers): 최대 절전 only where it can work, the logout screen only
+    // for the button
+    readonly property var btnActs: [8, 1].concat(p.canHibernate ? [2] : []).concat([16, 32, 64, 0])
+    readonly property var lidActs: [1].concat(p.canHibernate ? [2] : []).concat([32, 64, 8, 0])
+    readonly property var limits: [100, 90, 80, 70, 60]
+    function actLabel(a) {
+        return ({ 0: qsTr("아무것도 안 함"), 1: qsTr("절전"), 2: qsTr("최대 절전"), 8: qsTr("시스템 종료"), 16: qsTr("무엇을 할지 묻기"),
+                  32: qsTr("화면 잠금"), 64: qsTr("화면 끄기") })[a] || qsTr("사용자 지정")
+    }
     function load() { win.call("sb.system.power", [], function(r) { if (r && !r.error) pg.p = r }) }
     function refresh() { load(); refreshMode() }
     // a value that was not saved goes back to the saved one (fresh read, sync() drops the pick), with a toast
@@ -164,5 +173,33 @@ SPage {
         SDropdown { id: sleepDd; model: pg.tmodel(pg.sleepTimes); currentIndex: Math.max(0, pg.sleepTimes.indexOf(pg.sleepCur))
             onActivated: (i) => pg.apply(sleepDd, "sb.system.set_timeout", ["sleep", pg.sleepTimes[i]], qsTr("절전 시간을 바꾸지 못했습니다")) }
     }
-    SRow { icon: "g:power"; title: qsTr("추가 전원 설정"); subtitle: qsTr("전원 단추, 덮개 닫기, 배터리 충전 한도"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_powerdevilprofilesconfig"]) }
+
+    // ---- 전원 단추와 덮개, 충전 한도 (KDE's power window had these). powerdevilrc, all three profiles at once.
+    SHeader { text: qsTr("전원 단추 및 덮개") }
+    SRow {
+        key: "p-button"; icon: "g:power"; title: qsTr("전원 단추를 누르면")
+        SDropdown { id: btnDd; implicitWidth: 220; model: pg.btnActs.map(function(a) { return pg.actLabel(a) })
+            currentIndex: pg.btnActs.indexOf(pg.p.button === undefined ? 8 : pg.p.button)
+            displayText: pg.actLabel(pg.p.button === undefined ? 8 : pg.p.button)
+            onActivated: (i) => pg.apply(btnDd, "sb.system.set_button", [pg.btnActs[i]], qsTr("전원 단추 동작을 바꾸지 못했습니다")) }
+    }
+    SRow {
+        key: "p-lid"; visible: !!pg.p.hasLid; icon: "computer-laptop"; title: qsTr("노트북 덮개를 닫으면")
+        SDropdown { id: lidDd; implicitWidth: 220; model: pg.lidActs.map(function(a) { return pg.actLabel(a) })
+            currentIndex: pg.lidActs.indexOf(pg.p.lid === undefined ? 1 : pg.p.lid)
+            displayText: pg.actLabel(pg.p.lid === undefined ? 1 : pg.p.lid)
+            onActivated: (i) => pg.apply(lidDd, "sb.system.set_lid", [pg.lidActs[i]], qsTr("덮개 동작을 바꾸지 못했습니다")) }
+    }
+    SRow {
+        key: "p-charge"; visible: (pg.p.chargeLimit || 0) > 0; icon: "battery-full"
+        title: qsTr("충전 한도"); subtitle: qsTr("늘 전원을 꽂아 쓰는 노트북은 80%에서 멈추면 배터리가 오래갑니다")
+        SDropdown { id: chgDd; implicitWidth: 220; model: pg.limits.map(function(v) { return v === 100 ? qsTr("끝까지 충전 (100%)") : qsTr("%1%에서 충전 멈춤").arg(v) })
+            currentIndex: pg.limits.indexOf(pg.p.chargeLimit >= 100 ? 100 : pg.p.chargeLimit)
+            displayText: (pg.p.chargeLimit || 100) >= 100 ? qsTr("끝까지 충전 (100%)") : qsTr("%1%에서 충전 멈춤").arg(pg.p.chargeLimit)
+            onActivated: (i) => win.call("sb.system.set_charge_limit", [pg.limits[i]], function(r) {
+                if (!r || r.ok !== true) { chgDd.sync(); if (!r || !r.cancelled) win.toast(qsTr("충전 한도를 바꾸지 못했습니다"), "g:cross") }
+                pg.load()
+            }) }
+    }
+    SRow { icon: "configure"; title: qsTr("고급 전원 설정"); subtitle: qsTr("배터리 사용 중, 배터리 부족일 때 따로 정하는 옵션"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_powerdevilprofilesconfig"]) }
 }

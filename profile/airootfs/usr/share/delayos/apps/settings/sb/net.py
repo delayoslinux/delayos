@@ -3,7 +3,7 @@
 """Network through nmcli (terse mode), and the state of the DelayOS firewall."""
 import os
 
-from syskit import sh, out, parallel
+from syskit import sh, out, parallel, kread, kwrite
 
 FW_UNIT = "delay-firewall.service"
 
@@ -207,3 +207,193 @@ def forget(ssid):
 def vpn(name, on):
     rc, _ = sh(["nmcli", "connection", "up" if on else "down", "id", name], 30)
     return {"ok": rc == 0}
+
+
+# ---- 네트워크 속성 (KDE's network window had these; 설정 › 네트워크 및 인터넷 › 속성) ------------------------
+# The connection in use (Wi-Fi or Ethernet): IPv4 automatic / manual, DNS servers, metered. Changes go through
+# `nmcli connection modify` and are applied to the device at once (`device reapply`, without dropping the link).
+HOTSPOT = "DelayOS-Hotspot"
+
+
+def _active():
+    """(name, uuid, type, device) of the Wi-Fi / Ethernet connection in use, the hotspot left out."""
+    for line in out(["nmcli", "-t", "-f", "NAME,UUID,TYPE,DEVICE", "connection", "show", "--active"]).splitlines():
+        p = _split(line)
+        if len(p) >= 4 and p[2] in ("802-11-wireless", "802-3-ethernet") and p[0] != HOTSPOT:
+            return p[0], p[1], p[2], p[3]
+    return None
+
+
+def _fields(args):
+    d = {}
+    for line in out(args).splitlines():
+        k, _, v = line.partition(":")
+        v = v.replace("\\:", ":")          # nmcli -t escapes ':' inside values
+        d.setdefault(k, v)
+        if k.startswith("IP4.DNS"):
+            d.setdefault("_dns", []).append(v)
+    return d
+
+
+def props():
+    a = _active()
+    if not a:
+        return {"conn": None}
+    name, uuid, typ, dev = a
+    c, live = parallel(
+        lambda: _fields(["nmcli", "-t", "-f", "ipv4.method,ipv4.addresses,ipv4.gateway,ipv4.dns,ipv4.ignore-auto-dns,connection.metered",
+                         "connection", "show", "uuid", uuid]),
+        lambda: _fields(["nmcli", "-t", "-f", "IP4.ADDRESS,IP4.GATEWAY,IP4.DNS", "device", "show", dev]))
+    addr = (c.get("ipv4.addresses") or "").split(",")[0].strip()
+    ip, _, prefix = addr.partition("/")
+    now_ip, _, now_prefix = (live.get("IP4.ADDRESS[1]") or "").partition("/")
+    return {
+        "conn": {"name": name, "uuid": uuid, "type": "wifi" if typ == "802-11-wireless" else "ethernet", "dev": dev},
+        "manual": c.get("ipv4.method") == "manual",
+        "ip": ip or now_ip, "prefix": int(prefix or now_prefix or 24), "gateway": c.get("ipv4.gateway") or live.get("IP4.GATEWAY", ""),
+        "dns": [x.strip() for x in (c.get("ipv4.dns") or "").split(",") if x.strip()],
+        "dnsNow": live.get("_dns", []),
+        "metered": c.get("connection.metered") == "yes",
+    }
+
+
+def _ip4(s):
+    import ipaddress
+    try:
+        return str(ipaddress.IPv4Address(str(s).strip()))
+    except ValueError:
+        return ""
+
+
+def _apply(uuid, mods):
+    """nmcli connection modify + device reapply (the link stays up; up again when reapply is refused)."""
+    rc, o = sh(["nmcli", "connection", "modify", "uuid", uuid] + mods, 30, {"LC_ALL": "C"})
+    if rc != 0:
+        return {"ok": False, "msg": o.strip()}
+    a = _active()
+    if a and a[1] == uuid:
+        if sh(["nmcli", "device", "reapply", a[3]], 30)[0] != 0:
+            sh(["nmcli", "connection", "up", "uuid", uuid], 45)
+    return {"ok": True}
+
+
+def set_ipv4(uuid, manual, ip="", prefix=24, gateway=""):
+    """IP 할당: automatic (DHCP) or a fixed address / prefix / gateway."""
+    if not manual:
+        return _apply(uuid, ["ipv4.method", "auto", "ipv4.addresses", "", "ipv4.gateway", ""])
+    ip, gw = _ip4(ip), _ip4(gateway) if gateway else ""
+    try:
+        prefix = int(prefix)
+    except (TypeError, ValueError):
+        prefix = -1
+    if not ip or not 1 <= prefix <= 32 or (gateway and not gw):
+        return {"ok": False, "msg": "format"}
+    return _apply(uuid, ["ipv4.method", "manual", "ipv4.addresses", "%s/%d" % (ip, prefix), "ipv4.gateway", gw])
+
+
+def set_dns(uuid, servers):
+    """DNS 서버: [] = the ones the network gives (DHCP); else these, and the network's own are ignored."""
+    if isinstance(servers, str):
+        servers = [x for x in servers.replace(",", " ").split() if x]
+    ips = [_ip4(s) for s in servers]
+    if not all(ips) or len(ips) > 3:
+        return {"ok": False, "msg": "format"}
+    if not ips:
+        return _apply(uuid, ["ipv4.dns", "", "ipv4.ignore-auto-dns", "no"])
+    return _apply(uuid, ["ipv4.dns", ",".join(ips), "ipv4.ignore-auto-dns", "yes"])
+
+
+def set_metered(uuid, on):
+    """데이터 통신 연결: apps that care (updates, Store downloads, Flatpak) hold back their big downloads."""
+    rc, o = sh(["nmcli", "connection", "modify", "uuid", uuid, "connection.metered", "yes" if on else "no"], 30)
+    return {"ok": rc == 0}
+
+
+# ---- 프록시: KDE's system proxy (kioslaverc [Proxy Settings]), read by KDE apps, Chromium-based browsers and
+# Firefox set to "use system proxy settings"
+def proxy():
+    t = kread("kioslaverc", "Proxy Settings", "ProxyType", "0")
+    mode = {"1": "manual", "2": "pac"}.get(t, "none")
+    # "http://host 8080" (KDE's own form) or "http://host:8080"
+    hp = kread("kioslaverc", "Proxy Settings", "httpProxy", "").split("://", 1)[-1].strip()
+    sep = " " if " " in hp else ":"
+    host, _, port = hp.rpartition(sep) if sep in hp else (hp, "", "")
+    return {"mode": mode, "host": host.strip(), "port": port.strip(),
+            "pac": kread("kioslaverc", "Proxy Settings", "Proxy Config Script", ""),
+            "noProxy": kread("kioslaverc", "Proxy Settings", "NoProxyFor", "")}
+
+
+def set_proxy(mode, host="", port="", pac="", no_proxy=""):
+    import re
+    if mode not in ("none", "manual", "pac"):
+        return {"ok": False}
+    g = "Proxy Settings"
+    if mode == "manual":
+        host, port = str(host).strip(), str(port).strip()
+        if not re.match(r"^[A-Za-z0-9.-]{1,253}$", host) or not port.isdigit() or not 0 < int(port) < 65536:
+            return {"ok": False, "msg": "format"}
+        v = "http://%s %s" % (host, port)
+        for k in ("httpProxy", "httpsProxy", "ftpProxy"):
+            kwrite("kioslaverc", g, k, v)
+        if not re.match(r"^[A-Za-z0-9.,*_ -]*$", str(no_proxy)):
+            return {"ok": False, "msg": "format"}
+        kwrite("kioslaverc", g, "NoProxyFor", str(no_proxy).strip() or "localhost,127.0.0.1")
+    elif mode == "pac":
+        pac = str(pac).strip()
+        if not re.match(r"^(https?|file)://\S+$", pac):
+            return {"ok": False, "msg": "format"}
+        kwrite("kioslaverc", g, "Proxy Config Script", pac)
+    ok = kwrite("kioslaverc", g, "ProxyType", {"none": 0, "manual": 1, "pac": 2}[mode])
+    # running KDE programs read the proxy again
+    sh(["dbus-send", "--session", "--type=signal", "/KIO/Scheduler", "org.kde.KIO.Scheduler.reparseSlaveConfiguration", "string:"], 5)
+    return {"ok": bool(ok)}
+
+
+# ---- 모바일 핫스팟: share this PC's connection over its Wi-Fi (a NetworkManager access point, shared IPv4) ----
+def hotspot():
+    devs = [_split(l) for l in out(["nmcli", "-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device"]).splitlines()]
+    wifi = [p for p in devs if len(p) >= 4 and p[1] == "wifi"]
+    on = any(p[3] == HOTSPOT for p in wifi)
+    import socket
+    ssid = kread("delayosrc", "Hotspot", "SSID", "") or socket.gethostname() or "DelayOS"
+    return {"hasWifi": bool(wifi), "on": on, "ssid": ssid,
+            # with one Wi-Fi card the hotspot takes it over: the Wi-Fi connection drops while it is on
+            "dropsWifi": len(wifi) < 2 and any(p[2].startswith("connected") and p[3] != HOTSPOT for p in wifi)}
+
+
+def set_hotspot(on, ssid="", password=""):
+    """Start (ssid, WPA2 password of 8-63 characters) or stop the hotspot. The password never goes on a command
+    line: as in connect(), nmcli gets it from a 0600 file in the runtime folder and NetworkManager stores it."""
+    if not on:
+        rc, _ = sh(["nmcli", "connection", "down", "id", HOTSPOT], 20)
+        return {"ok": rc == 0}
+    ssid, password = str(ssid).strip(), str(password)
+    if not 1 <= len(ssid.encode("utf-8")) <= 32 or not 8 <= len(password) <= 63 or "\n" in password:
+        return {"ok": False, "msg": "format"}
+    dev = next((p[0] for p in (_split(l) for l in out(["nmcli", "-t", "-f", "DEVICE,TYPE", "device"]).splitlines())
+                if len(p) >= 2 and p[1] == "wifi"), "")
+    if not dev:
+        return {"ok": False, "msg": "nowifi"}
+    import tempfile
+    env = {"LC_ALL": "C"}
+    sh(["nmcli", "connection", "delete", "id", HOTSPOT], 15)          # a new profile each time: new name / password
+    rc, o = sh(["nmcli", "connection", "add", "type", "wifi", "ifname", dev, "con-name", HOTSPOT, "autoconnect", "no",
+                "ssid", ssid, "802-11-wireless.mode", "ap", "802-11-wireless.band", "bg", "ipv4.method", "shared",
+                "ipv6.method", "ignore", "wifi-sec.key-mgmt", "wpa-psk", "wifi-sec.proto", "rsn",
+                "wifi-sec.pairwise", "ccmp", "wifi-sec.group", "ccmp"], 20, env)
+    if rc != 0:
+        return {"ok": False, "msg": o.strip()}
+    kwrite("delayosrc", "Hotspot", "SSID", ssid)
+    fd, path = tempfile.mkstemp(prefix=".delay-hotspot-", dir=os.environ.get("XDG_RUNTIME_DIR") or None)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write("802-11-wireless-security.psk:%s\n" % password)
+        rc, o = sh(["nmcli", "--wait", "40", "connection", "up", "id", HOTSPOT, "passwd-file", path], 45, env)
+    finally:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+    if rc != 0:
+        sh(["nmcli", "connection", "delete", "id", HOTSPOT], 15)
+    return {"ok": rc == 0, "msg": o.strip()}
