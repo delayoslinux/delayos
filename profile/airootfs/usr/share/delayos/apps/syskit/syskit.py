@@ -486,6 +486,7 @@ def run_app(app_id, title, qml_file, modules=None, icon=None, extra_ctx=None, ar
         portal = portaltheme.use()
     except Exception:
         portaltheme, portal = None, False
+    QGuiApplication.setDesktopFileName(app_id)   # before the object: the portal theme registers the id then (common/delayapp.py)
     app = QGuiApplication(argv or sys.argv)
     if portal:
         portaltheme.done(portal)

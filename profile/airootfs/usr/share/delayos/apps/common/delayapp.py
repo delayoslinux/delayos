@@ -486,6 +486,9 @@ def run(app_id, qml_path, context=None, widgets=False, single_instance=False, na
     else:
         App = QGuiApplication
     QGuiApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
+    # the app id before the application object: the portal platform theme registers it with the portal while the
+    # object is created; set afterwards, Qt tried again and the portal refused ("already associated")
+    QGuiApplication.setDesktopFileName(app_id)
     app = App(sys.argv)
     if themed:
         os.environ.pop("QT_QPA_PLATFORMTHEME", None)
