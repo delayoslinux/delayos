@@ -1,0 +1,40 @@
+#!/usr/bin/python3 -I
+# 하는 일: 종료/다시 시작/로그아웃 화면의 카운트다운(몇 초 뒤 자동 실행)을 없애요. 사용자가 고를 때까지 기다려요.
+# 부르는 곳: pacman 훅 etc/pacman.d/hooks/66-delay-logout.hook (plasma-desktop 업데이트 뒤).
+# delay-logout-nocountdown: the leave screen (shut down / restart / log out) without its countdown
+# (66-delay-logout.hook, after every plasma-desktop update).
+#
+# Plasma 6.8 shows the leave screen from the desktop shell package (contents/logout/Logout.qml) and starts a
+# timer there that runs the chosen action by itself after a few seconds ("Shutting down in 30 seconds").
+# User feedback: nobody wants that; the screen should wait for a click (Escape or a click outside still cancels).
+# This sets the countdown timer's `running` to false: the remaining time never goes down, the "... in N seconds"
+# line stays hidden (it is shown only while counting down), and nothing happens without a click.
+# The file is changed only when the line we anchor on is there exactly once and no DelayOS edit is in it yet;
+# otherwise it is left as it is (the screen then keeps Plasma's own countdown).
+import os
+import sys
+
+F = "/usr/share/plasma/shells/org.kde.plasma.desktop/contents/logout/Logout.qml"
+ANCHOR = "running: !showAllOptions"
+MARK = "DelayOS (delay-logout-nocountdown)"
+
+try:
+    with open(F, encoding="utf-8") as f:
+        src = f.read()
+except OSError:
+    sys.exit(0)
+if MARK in src:
+    sys.exit(0)
+lines = src.split("\n")
+hits = [i for i, l in enumerate(lines) if l.strip() == ANCHOR]
+if len(hits) != 1 or "countDownTimer" not in "\n".join(lines[max(0, hits[0] - 3):hits[0]]):
+    print("delay-logout-nocountdown: Plasma changed Logout.qml, left as it is", file=sys.stderr)
+    sys.exit(0)
+i = hits[0]
+pad = lines[i][:len(lines[i]) - len(lines[i].lstrip())]
+lines[i] = pad + "running: false // " + MARK + ": no automatic action, wait for a click"
+tmp = F + ".delayos-tmp"
+with open(tmp, "w", encoding="utf-8") as f:
+    f.write("\n".join(lines))
+os.chmod(tmp, 0o644)
+os.replace(tmp, F)

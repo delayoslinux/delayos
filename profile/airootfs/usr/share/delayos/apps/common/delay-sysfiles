@@ -60,10 +60,11 @@ IGNORE=('/var/*' '/home/*' '/root/*' '/run/*' '/tmp/*' '/proc/*' '/sys/*' '/dev/
 # older ones still have them without files.
 # Package files that DelayOS (or a package hook) rewrites on purpose after every install of their package:
 # a CHANGED one is expected (a missing one is still damage; the hooks put them back after a repair).
-#   /etc/pacman.d/hooks/50-delay-os-release.hook, 66-delay-lockscreen.hook, 66-delay-desktop-labels.hook, 75-delay-wine-fonts.hook, vlc-cache-gen,
+#   /etc/pacman.d/hooks/50-delay-os-release.hook, 66-delay-lockscreen.hook, 66-delay-desktop-labels.hook, 66-delay-logout.hook, 75-delay-wine-fonts.hook, vlc-cache-gen,
 #   and the __pycache__ files that 70-delay-pycache.hook and Python write at run time
 MODIFIED_OK=(/usr/lib/os-release /usr/share/plasma/shells/org.kde.plasma.desktop/contents/lockscreen/LockScreen.qml
              /usr/share/plasma/plasmoids/org.kde.desktopcontainment/contents/ui/FolderItemDelegate.qml
+             /usr/share/plasma/shells/org.kde.plasma.desktop/contents/logout/Logout.qml
              /usr/share/wine/wine.inf /usr/lib/vlc/plugins/plugins.dat '*/__pycache__/*.pyc')
 # Packages that put the system in a state that cannot boot when damaged: initramfs and GRUB are rebuilt after them.
 BOOT_RE='^(linux|linux-[a-z0-9._+-]+|mkinitcpio|mkinitcpio-[a-z0-9._+-]+|grub|grub-[a-z0-9._+-]+|efibootmgr|systemd|kmod|cryptsetup|lvm2|btrfs-progs|e2fsprogs|dosfstools|xfsprogs|busybox|amd-ucode|intel-ucode|linux-firmware[a-z0-9._+-]*|filesystem|glibc|bash|coreutils|util-linux|util-linux-libs|delayos-boot[a-z0-9._+-]*)$'

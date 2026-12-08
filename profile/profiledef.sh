@@ -110,6 +110,7 @@ file_permissions=(
   ["/usr/lib/delayos/delay-nopass-login"]="0:0:755"
   ["/usr/lib/delayos/delay-render-detect"]="0:0:755"
   ["/usr/lib/delayos/delay-desktop-labels"]="0:0:755"
+  ["/usr/lib/delayos/delay-logout-nocountdown"]="0:0:755"
   ["/usr/lib/delayos/delay-session-start"]="0:0:755"
   ["/usr/lib/delayos/delay-livelang"]="0:0:755"
   ["/usr/lib/delayos/delay-setlang"]="0:0:755"

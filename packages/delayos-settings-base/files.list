@@ -96,9 +96,11 @@ usr/share/polkit-1/actions/org.delayos.recovery.policy
 etc/xdg/plasma-workspace/env/delay-render.sh
 usr/lib/delayos/delay-render-detect
 usr/lib/delayos/delay-desktop-labels
+usr/lib/delayos/delay-logout-nocountdown
 usr/lib/delayos/delay-session-start
 etc/xdg/autostart/org.delayos.Session.desktop
 etc/pacman.d/hooks/66-delay-desktop-labels.hook
+etc/pacman.d/hooks/66-delay-logout.hook
 usr/lib/delayos/delay-greeter-watch
 # inbound firewall (nftables rules; unit and NetworkManager drop-in are under usr/lib/systemd/)
 usr/lib/delayos/firewall.nft
