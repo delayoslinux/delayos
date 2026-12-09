@@ -30,7 +30,7 @@ Page {
             SButton { visible: !!pg.m.death; text: qsTr("기본으로"); onClicked: app.call("dsback.set_death_sound", [""], pg.done) } } }
 
     SHeader { text: qsTr("관리") }
-    SRow { icon: "g:hdd"; title: qsTr("모드 폴더"); subtitle: (pg.m.overlay || "") + qsTr(" · 파일 ") + (pg.m.overlayFiles || 0) + qsTr("개")
+    SRow { icon: "g:hdd"; title: qsTr("모드 폴더"); subtitle: (pg.m.overlay || "") + qsTr(" · 파일 %1개").arg(pg.m.overlayFiles || 0)
         SButton { text: qsTr("폴더 열기"); onClicked: sys.openUrl("file://" + String(pg.m.overlay || "").replace(/\/asset_overlay$/, "")) } }
     SRow { icon: "g:cross"; title: qsTr("모든 모드 지우기"); subtitle: qsTr("Roblox의 원래 파일로 돌아갑니다")
         SButton { kind: "danger"; text: qsTr("지우기"); enabled: (pg.m.overlayFiles || 0) > 0; onClicked: app.call("dsback.clear_mods", [], pg.done) } }

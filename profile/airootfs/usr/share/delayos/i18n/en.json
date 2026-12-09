@@ -94,7 +94,7 @@
  " · 처리하는 중이에요…": " · Working…",
  " · 최신 파일 하나만 남깁니다": " · Keeps only the latest file",
  " · 켜면 설치합니다": " · Installed when turned on",
- " · 파일 ": " · file ",
+ " · 파일 %1개": " · %1 files",
  " — 나중에 설정에서 다시 시도하세요": " — try again later in Settings",
  " 강조색": " accent",
  " 남음 · ": " free · ",
