@@ -47,7 +47,7 @@ Item {
             { title: "CPU", role: "cpu", w: 80, align: "right", heat: "hcpu", sort: "cpu" },
             { title: qsTr("메모리"), role: "mem", w: 96, align: "right", heat: "hmem", sort: "mem" },
             { title: qsTr("디스크"), role: "disk", w: 90, align: "right", heat: "hdisk", sort: "disk" },
-            { title: qsTr("네트워크"), role: "net", w: 84, align: "right" }
+            { title: qsTr("네트워크"), role: "net", w: 84, align: "right", sort: "net" }
         ]
         totals: ({ cpu: Math.round(backend.totals.cpu * 10) / 10 + "%", mem: Math.round(backend.totals.mem) + "%",
                    disk: Math.round(backend.totals.disk) + "%", net: Math.round(backend.totals.net) + "%" })

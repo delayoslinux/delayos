@@ -24,10 +24,9 @@ SPage {
     property bool notifyOn: sys.kread("delayosrc", "Updates", "Notify") === "true"
 
     property string lastCheck: ""       // time of the last check that got an answer (the page showed "now" at every redraw, also before any check and after a failed one)
-    // when the last check got an answer (ms): showing the page again within 2 minutes does not check again (each check
-    // is checkupdates + flatpak remote-ls over the network; going to another page and back ran both every time)
-    // 주의(성능): 이걸 바꾸면 느려져요 — 2분 안에 다시 열면 확인을 건너뛰어요. 열 때마다 확인하면 매번 네트워크를 써요.
     property real checkedAt: 0
+    // the result of the last check (any earlier session), shown until 업데이트 확인 is pressed
+    property string lastResult: sys.kread("delayosrc", "Updates", "LastResult")
     function stamp() { var d = new Date(); return qsTr("%1월 %2일 ").arg(d.getMonth() + 1).arg(d.getDate()) + ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2) }
     function check() {
         checking = true
@@ -59,7 +58,8 @@ SPage {
         else if (code !== 126 && code !== 127) win.toast(qsTr("업데이트를 완료하지 못했습니다"), "g:cross")      // 126/127: the password prompt was cancelled
     }
     // (not while updates are being installed: the page shows their progress)
-    function refresh() { if (phase === "" && !checking && Date.now() - checkedAt > 120000) check(); if (drvJob === "") loadDrivers() }
+    // nothing is checked by itself (2026-12-09): opening the page shows the last result; 업데이트 확인 looks again
+    function refresh() { if (drvJob === "") loadDrivers() }
 
     Connections {
         target: sys
@@ -113,7 +113,8 @@ SPage {
                         role: "sub"; font.pixelSize: 12; Layout.fillWidth: true
                         text: pg.phase !== "" ? pg.line
                             : pg.upd && pg.upd.count ? qsTr("시스템 ") + pg.upd.pacman.length + qsTr("개 · 앱 ") + pg.upd.flatpak.length + qsTr("개") + (pg.upd.kernel ? qsTr(" · 설치 후 다시 시작해야 합니다") : "")
-                            : pg.lastCheck !== "" ? qsTr("마지막 확인: ") + pg.lastCheck : pg.checking ? qsTr("확인하는 중…") : qsTr("아직 확인하지 않았습니다")
+                            : pg.lastCheck !== "" ? qsTr("마지막 확인: ") + pg.lastCheck : pg.checking ? qsTr("확인하는 중…")
+                            : pg.lastResult !== "" ? pg.lastResult : qsTr("아직 확인하지 않았습니다")
                     }
                 }
                 SButton {

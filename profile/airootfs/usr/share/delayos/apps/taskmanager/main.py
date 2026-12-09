@@ -285,6 +285,53 @@ class Sampler:
         self._nic_t = 0.0
         self._whole = set()       # block devices that are whole disks (/sys/block)
         self._disk_names = None
+        self.pnet = {}            # pid -> network bytes/s of its TCP connections (the 네트워크 column)
+        self._socks = None        # (local, peer) -> (pid, bytes sent + received) of the last sweep
+
+    def net_sweep(self, dt):
+        """Network rate of each process from its TCP connections (`ss -tinp`: bytes_acked and bytes_received
+        per connection, the process that owns it). Only the person's own processes are named by ss, as in
+        Windows for a standard user. UDP (QUIC, games) has no byte counters there and is not counted."""
+        socks = {}
+        try:
+            out = subprocess.run(["ss", "-tinpHn"], capture_output=True, timeout=3).stdout.decode("utf-8", "replace")
+        except (OSError, subprocess.SubprocessError):
+            self.pnet = {}
+            return
+        key = pid = None
+        for line in out.split("\n"):
+            if not line:
+                continue
+            if not line[0].isspace():
+                f = line.split()
+                key = pid = None
+                if len(f) >= 5 and "pid=" in line:
+                    try:
+                        pid = int(line.split("pid=", 1)[1].split(",", 1)[0].split(")", 1)[0])
+                        key = (f[3], f[4])
+                    except ValueError:
+                        pid = None
+                continue
+            if pid is None:
+                continue
+            b = 0
+            for w in line.split():
+                if w.startswith(("bytes_acked:", "bytes_received:")):
+                    try:
+                        b += int(w.split(":", 1)[1])
+                    except ValueError:
+                        pass
+            socks[key] = (pid, b)
+        rates = {}
+        if self._socks is not None and dt:
+            prev = self._socks
+            for k, (p, b) in socks.items():
+                o = prev.get(k)
+                d = b - o[1] if (o is not None and o[0] == p) else b    # a new connection: all of it is new
+                if d > 0:
+                    rates[p] = rates.get(p, 0.0) + d / dt
+        self._socks = socks
+        self.pnet = rates
 
     def _user(self, uid):
         u = self.users.get(uid)
@@ -447,6 +494,7 @@ class Sampler:
         self.static = static
         self.rawstat = nraw
         self.kthreads = nkth
+        self.net_sweep(dt)
         return procs, self._totals(now, dt)
 
     # ---------- system totals (the same sources and arithmetic psutil uses) ----------
@@ -1023,12 +1071,15 @@ class Backend(QObject):
     def _row(self, key, kind, depth, name, icon, procs, count=0, expanded=False, status="", fallback=""):
         """One table row. `status` is shown as given; otherwise 효율성 모드 / 일시 중단됨 when that applies, else
         `fallback`. Rows may be shared with the previous refresh (see below): never change one afterwards."""
-        cpu = mem = disk = 0.0
+        cpu = mem = disk = net = 0.0
         threads = pidsum = 0
+        pnet = self.sampler.pnet
         for p in procs:
             cpu += p["cpu"]
             mem += p["mem"]
             disk += p["disk"]
+            if pnet:
+                net += pnet.get(p["pid"], 0.0)
             threads += p["threads"]
             pidsum += p["pid"]
         if not status and procs:
@@ -1047,23 +1098,23 @@ class Backend(QObject):
         # skips comparing its 22 fields. The signature holds everything the dict is made of, at the
         # resolution it is shown with (sort keys `_cpu` etc. may then lag by less than a shown digit).
         sig = (kind, depth, name, icon, count, expanded, status, int(cpu * 10 + 0.5), int(mem / 52428.8),
-               int(disk / 1024), threads, len(procs), pidsum,
+               int(disk / 1024), int(net / 1250), threads, len(procs), pidsum,
                procs[0]["user"] if procs else "", procs[0]["cmd"] if one else "")
         hit = self._rcache.get(key)
         if hit is not None and hit[0] == sig:
             self._rnext[key] = hit
             return hit[1]
-        r = self._make_row(key, kind, depth, name, icon, procs, count, expanded, status, cpu, mem, disk, threads, one)
+        r = self._make_row(key, kind, depth, name, icon, procs, count, expanded, status, cpu, mem, disk, net, threads, one)
         self._rnext[key] = (sig, r)
         return r
 
-    def _make_row(self, key, kind, depth, name, icon, procs, count, expanded, status, cpu, mem, disk, threads, one):
+    def _make_row(self, key, kind, depth, name, icon, procs, count, expanded, status, cpu, mem, disk, net, threads, one):
         return {"key": key, "kind": kind, "depth": depth, "name": name, "icon": icon, "count": count,
                 "expanded": expanded, "status": status,
-                "cpu": "%.1f%%" % cpu if cpu >= 0.05 else "0%", "mem": fmt_mem(mem), "disk": fmt_rate(disk), "net": "0 Mbps",
+                "cpu": "%.1f%%" % cpu if cpu >= 0.05 else "0%", "mem": fmt_mem(mem), "disk": fmt_rate(disk), "net": fmt_bps(net * 8) if net >= 125 else "0 Mbps",
                 "pid": procs[0]["pid"] if one else 0, "user": procs[0]["user"] if procs else "",
                 "cmd": procs[0]["cmd"] if one else "", "threads": threads,
-                "_cpu": cpu, "_mem": mem, "_disk": disk, "_pids": [p["pid"] for p in procs],
+                "_cpu": cpu, "_mem": mem, "_disk": disk, "_net": net, "_pids": [p["pid"] for p in procs],
                 "hcpu": round(min(1.0, cpu / 30.0), 2), "hmem": round(min(1.0, mem / (1024 ** 3)), 2),
                 "hdisk": round(min(1.0, disk / (20 * 1048576)), 2)}
 

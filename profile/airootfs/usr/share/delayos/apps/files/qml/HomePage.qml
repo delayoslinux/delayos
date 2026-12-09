@@ -21,6 +21,8 @@ Flickable {
     property var recent: backend.recent()
     property var drv: backend.drive()
     function refresh() { greet = backend.greeting(); recent = backend.recent(); drv = backend.drive() }
+    // as in Windows Explorer: one click selects a folder, drive or file, a double click opens it
+    property string sel: ""
 
     Column {
         id: col
@@ -47,7 +49,9 @@ Flickable {
                     clickable: true
                     border.width: 1
                     border.color: hovered ? Theme.divider : Qt.rgba(1, 1, 1, Theme.dark ? 0.04 : 0)
-                    onClicked: home.navigate(modelData.path)
+                    selected: home.sel === modelData.path
+                    onClicked: home.sel = modelData.path
+                    onDoubleClicked: (m) => { if (m.button === Qt.LeftButton) home.navigate(modelData.path) }
                     FileIcon { x: 12; y: 10; size: 36; isDir: true; glyph: modelData.glyph }
                     Column {
                         x: 12; y: 46
@@ -83,12 +87,12 @@ Flickable {
                     delegate: Rectangle {
                         required property var modelData
                         width: recentCol.width; height: 36
-                        color: rma.containsMouse ? Theme.hover : "transparent"
+                        color: home.sel === "r:" + modelData.path ? Theme.accentSoft : rma.containsMouse ? Theme.hover : "transparent"
                         radius: Theme.rSm
                         FileIcon { x: 12; anchors.verticalCenter: parent.verticalCenter; size: 20; path: modelData.path; icon: modelData.icon; isImage: modelData.isImage }
                         Text { x: 44; anchors.verticalCenter: parent.verticalCenter; width: parent.width * 0.5; text: modelData.name; font.family: Theme.font; font.pixelSize: 13; color: Theme.text1; elide: Text.ElideRight }
                         Text { x: parent.width * 0.55; anchors.verticalCenter: parent.verticalCenter; text: modelData.mtimeText; font.family: Theme.font; font.pixelSize: 12; color: Theme.text2 }
-                        MouseArea { id: rma; anchors.fill: parent; hoverEnabled: true; onDoubleClicked: home.openFile(modelData.path); onClicked: home.openFile(modelData.path) }
+                        MouseArea { id: rma; anchors.fill: parent; hoverEnabled: true; onDoubleClicked: home.openFile(modelData.path); onClicked: home.sel = "r:" + modelData.path }
                     }
                 }
             }
@@ -99,7 +103,9 @@ Flickable {
             width: Math.min(col.width, 360)
             height: 84
             clickable: true
-            onClicked: home.navigate("/")
+            selected: home.sel === "d:/"
+            onClicked: home.sel = "d:/"
+            onDoubleClicked: (m) => { if (m.button === Qt.LeftButton) home.navigate("/") }
             onRightClicked: home.driveMenu("/")
             // donut ring (56 px), accent arc = used %
             Item {

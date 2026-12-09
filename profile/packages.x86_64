@@ -200,7 +200,6 @@ konsole
 dolphin
 dolphin-plugins
 ark
-kate
 kcalc
 spectacle
 # its text recognition (tesseract) needs one language pack: English (~16 MB more than Afrikaans, which pacman

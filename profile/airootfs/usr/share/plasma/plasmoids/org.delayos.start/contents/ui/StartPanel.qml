@@ -564,6 +564,26 @@ PopupWindow {
                 height: 1
                 color: Qt.rgba(1, 1, 1, Theme.dark ? 0.06 : 0.5)
             }
+            // the person's name and picture: a button to 설정 > 계정, as in Windows' Start menu
+            Rectangle {
+                id: userBtn
+                x: 19
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(userName.x + userName.implicitWidth - x + 10, powerBtn.x - x - 8)
+                height: 40
+                radius: Theme.rSm
+                color: userMouse.containsMouse ? Theme.hoverStrong : "transparent"
+                MouseArea {
+                    id: userMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    activeFocusOnTab: true
+                    onActiveFocusChanged: Theme.focusRing(userBtn, activeFocus)
+                    Keys.onPressed: (e) => { if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) { panel.launchCmd("delay-settings accounts"); e.accepted = true } }
+                    onClicked: panel.launchCmd("delay-settings accounts")
+                }
+            }
             Rectangle {
                 id: avatar
                 x: 27
@@ -592,9 +612,12 @@ PopupWindow {
                 }
             }
             Text {
+                id: userName
                 anchors.left: avatar.right
                 anchors.leftMargin: 10
                 anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(implicitWidth, powerBtn.x - x - 16)
+                elide: Text.ElideRight
                 text: kuser.fullName || kuser.loginName
                 font.family: Theme.font
                 font.pixelSize: 13

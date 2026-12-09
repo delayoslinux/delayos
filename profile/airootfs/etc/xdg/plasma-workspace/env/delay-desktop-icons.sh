@@ -1,14 +1,15 @@
 if [ -n "$DELAY_STOCK" ]; then return 0; fi  # recovery session: plain KDE
-# "This PC", "Recycle Bin" and "Delay Store" on the desktop, top left, as on Windows (round 17).
+# "This PC" and "Recycle Bin" on the desktop, top left, as on Windows (round 17; their order: the desktop layout).
 # Sourced by startplasma before
 # plasmashell starts; once per user (marker in ~/.config/delayosrc: a normal login costs one grep). Icons the
 # user deletes afterwards stay deleted. Names follow the session language (Name / Name[ko]: 내 PC, 휴지통,
 # 딜레이스토어). desktopicons=1: the first two (round 17); =2 adds the Store icon, also for those who had 1;
 # =3: versions 1 and 2 did not expand $HOME of user-dirs.dirs and wrote the icons to ~/$HOME/Desktop, where
-# Plasma never showed them: they move to the real desktop folder.
+# Plasma never showed them: they move to the real desktop folder. =4 (2026-12-09): no Store icon on the desktop
+# (it is in the Start menu and on the taskbar); the one DelayOS made is removed, a copy the person made stays.
 _di_cfg="${XDG_CONFIG_HOME:-$HOME/.config}"
 _di_v=$(sed -n 's/^desktopicons=\([0-9]*\)$/\1/p' "$_di_cfg/delayosrc" 2>/dev/null | head -n1)
-if [ "${_di_v:-0}" -lt 3 ]; then
+if [ "${_di_v:-0}" -lt 4 ]; then
     # the desktop folder from user-dirs.dirs (바탕 화면 on Korean folder names), without starting a process
     _di_dir=$(sed -n 's/^XDG_DESKTOP_DIR="\(.*\)"$/\1/p' "$_di_cfg/user-dirs.dirs" 2>/dev/null)
     _di_dir=${_di_dir:-'$HOME/Desktop'}
@@ -47,21 +48,13 @@ Icon=user-trash-full
 EmptyIcon=user-trash
 DESK
     fi
-    if [ "${_di_v:-0}" -lt 2 ]; then
-    [ -e "$_di_dir/delay-store.desktop" ] || cat > "$_di_dir/delay-store.desktop" <<'DESK'
-[Desktop Entry]
-Type=Application
-Name=Delay Store
-Name[ko]=딜레이스토어
-Comment=Get apps and games
-Comment[ko]=앱과 게임 받기
-Exec=delay-store
-Icon=delayos-store
-Terminal=false
-DESK
+    # the Store icon of versions 2 and 3: only when it is still DelayOS's own file
+    _di_f="$_di_dir/delay-store.desktop"
+    if [ -f "$_di_f" ] && grep -qx 'Exec=delay-store' "$_di_f" && grep -qx 'Comment=Get apps and games' "$_di_f"; then
+        rm -f "$_di_f"
     fi
-    chmod +x "$_di_dir/this-pc.desktop" "$_di_dir/delay-store.desktop" 2>/dev/null
-    kwriteconfig6 --file "$_di_cfg/delayosrc" --group Migrations --key desktopicons 3
+    chmod +x "$_di_dir/this-pc.desktop" 2>/dev/null
+    kwriteconfig6 --file "$_di_cfg/delayosrc" --group Migrations --key desktopicons 4
     unset _di_dir _di_bad _di_f
 fi
 unset _di_cfg _di_v

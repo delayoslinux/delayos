@@ -1,9 +1,8 @@
 #!/usr/bin/python3 -IS
 # 하는 일: "시작하기" 창을 켜는 시작 파일이에요. 첫 로그인 안내와 라이브 화면의 "설치/먼저 써 보기"를 보여 줘요.
-# 부르는 곳: 시작 메뉴(org.delayos.Welcome.desktop, Tips), delay-welcome-session(--live, --autostart), delay-install-start.
+# 부르는 곳: 시작 메뉴(org.delayos.Welcome.desktop), delay-welcome-session(--live, --autostart), delay-install-start.
 # DelayOS 시작하기 (org.delayos.Welcome). `delay-welcome --autostart` exits at once when the wizard was finished or in the live session.
 #   delay-welcome --live   live medium: "Install DelayOS" / "Try it first" (delay-welcome-session, first login)
-#   delay-welcome --tips   the short "Getting around" tips (Start menu entry org.delayos.Tips.desktop)
 import os
 import sys
 sys.path[:0] = ["/usr/share/delayos/apps/syskit", "/usr/share/delayos/apps/store"]
@@ -15,8 +14,6 @@ if "--autostart" in sys.argv:
 QML = "/usr/share/delayos/apps/welcome/qml/"
 if "--live" in sys.argv:
     APP_ID, QML_FILE = "org.delayos.LiveWelcome", QML + "live.qml"
-elif "--tips" in sys.argv:
-    APP_ID, QML_FILE = "org.delayos.Tips", QML + "tipswin.qml"
 else:
     APP_ID, QML_FILE = "org.delayos.Welcome", QML + "main.qml"
 sys.path.append("/usr/share/delayos/apps/common")
@@ -43,5 +40,5 @@ def ctx():
     return {"installer": Installer()}
 
 
-title = {"org.delayos.LiveWelcome": tr("DelayOS 설치"), "org.delayos.Tips": tr("DelayOS 사용 팁")}.get(APP_ID) or tr("시작하기")
+title = {"org.delayos.LiveWelcome": tr("DelayOS 설치")}.get(APP_ID) or tr("시작하기")
 sys.exit(run_app(APP_ID, title, QML_FILE, icon="delayos-welcome", extra_ctx=ctx))

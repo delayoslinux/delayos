@@ -739,11 +739,15 @@ Window {
             id: ip
             property var apps: []
             property var upd: []
-            property string updState: "checking"      // checking | ok | failed (offline: not "all up to date")
+            // idle | checking | ok | failed (offline: not "all up to date"). Updates are looked for only when the
+            // person presses 업데이트 확인 (2026-12-09: nothing checks by itself, no network use on opening the page)
+            property string updState: "idle"
             property bool loading: true
             function load(quiet) {
                 if (!quiet) loading = true
                 win.call("storeback.installed_apps", [], function(r) { ip.loading = false; if (Array.isArray(r) && !win.same(r, ip.apps)) { ip.apps = r; if (!quiet) listIn.play() } })
+            }
+            function checkUpd() {
                 ip.updState = "checking"
                 win.call("storeback.updates", [], function(r) {
                     ip.updState = Array.isArray(r) ? "ok" : "failed"
@@ -753,19 +757,23 @@ Window {
             Component.onCompleted: load()
             // hidden: reshow() loads the list when the page is shown again (the update check is a network
             // query, not something to run after every install while another page is up)
-            Connections { target: installer; function onFinished() { if (ip.visible) ip.load() } }
+            // after an install or update: the list again, and the updates again only if they were looked for
+            Connections { target: installer; function onFinished() { if (ip.visible) { ip.load(); if (ip.updState === "ok") ip.checkUpd() } } }
             Item { width: content.width; height: 44
                 SText { text: qsTr("라이브러리"); font.pixelSize: 28; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
                 SButton { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; implicitHeight: 34; radius: 17
                     visible: ip.upd.length > 0; kind: "accent"; icon: "view-refresh"; text: qsTr("모두 업데이트 (") + ip.upd.length + ")"
                     busy: store.jobs["__update__"] !== undefined; onClicked: { store.setJob("__update__", { frac: 0, text: "" }); installer.updateAll() } }
+                SButton { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; implicitHeight: 34; radius: 17
+                    visible: ip.upd.length === 0; kind: "ghost"; icon: "view-refresh"; text: qsTr("업데이트 확인")
+                    busy: ip.updState === "checking"; onClicked: ip.checkUpd() }
             }
             // update state as a quiet line with an icon
             Row {
                 spacing: 8
-                SIcon { name: ip.upd.length ? "view-refresh" : ip.updState === "failed" ? "network-offline" : "g:check"; size: 14
+                SIcon { name: ip.upd.length ? "view-refresh" : ip.updState === "failed" ? "network-offline" : ip.updState === "idle" ? "view-refresh" : "g:check"; size: 14
                         tint: ip.upd.length ? Theme.accentText : ip.updState === "ok" ? Theme.success : Theme.text3; anchors.verticalCenter: parent.verticalCenter }
-                SText { text: ip.loading ? qsTr("불러오는 중…") : ip.upd.length ? qsTr("업데이트 %1개를 사용할 수 있습니다").arg(ip.upd.length) : ip.updState === "checking" ? qsTr("업데이트를 확인하는 중…") : ip.updState === "failed" ? qsTr("업데이트를 확인하지 못했습니다. 인터넷 연결을 확인하세요.") : qsTr("모든 앱이 최신 상태입니다"); role: "sub"; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter }
+                SText { text: ip.loading ? qsTr("불러오는 중…") : ip.upd.length ? qsTr("업데이트 %1개를 사용할 수 있습니다").arg(ip.upd.length) : ip.updState === "idle" ? qsTr("업데이트는 [업데이트 확인]을 누를 때만 확인합니다") : ip.updState === "checking" ? qsTr("업데이트를 확인하는 중…") : ip.updState === "failed" ? qsTr("업데이트를 확인하지 못했습니다. 인터넷 연결을 확인하세요.") : qsTr("모든 앱이 최신 상태입니다"); role: "sub"; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter }
             }
             SText { visible: !ip.loading; text: qsTr("설치된 앱 %1개").arg(ip.apps.length); font.pixelSize: 18; font.weight: Font.DemiBold; topPadding: 6 }
             // one panel with a row per app (fades up as one when the list arrives, swapMs)

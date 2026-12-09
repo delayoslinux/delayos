@@ -21,6 +21,12 @@ for (var i = 0; i < allDesktops.length; i++) {
     d.writeConfig("textLines", 2);
     d.writeConfig("previews", true);
     d.writeConfig("sortMode", -1);              // manual: positions persist
+    // first icons: 내 PC, then 휴지통 below it (Windows order). Plasma takes the positions of its last screen
+    // size ("lastResolution") for a new screen size without positions of its own; "delayos" is no real size,
+    // so this list is only the starting point. [stripes, per stripe, file, column, row, ...]
+    d.writeConfig("lastResolution", "delayos");
+    d.writeConfig("positions", JSON.stringify({ "delayos": ["1", "2", "desktop:/this-pc.desktop", "0", "0",
+                                                            "desktop:/trash.desktop", "0", "1"] }));
     d.writeConfig("toolTips", false);
     d.writeConfig("selectionMarkers", false);
     d.writeConfig("popups", false);
