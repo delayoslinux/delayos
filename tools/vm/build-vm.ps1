@@ -101,9 +101,16 @@ switch ($Action) {
     # the guest scripts expect the folder name temuos_linux; outputs, git data and internal notes stay out
     # (assets-src goes in: build.sh makes the Delay Cursor theme from assets-src/cursors)
     $parent = Split-Path $Repo; $leaf = Split-Path $Repo -Leaf
-    # Windows' tar.exe (bsdtar 3.x) has no -s: rename only when the checkout has another folder name
-    $rename = if ($leaf -ne 'temuos_linux') { @('-s', "/^$leaf/temuos_linux/") } else { @() }
-    tar.exe -cf $tar --exclude=.git --exclude=out --exclude=out-personal --exclude=docs/reports --exclude=docs/video-analysis @rename -C $parent $leaf
+    # Windows' tar.exe (bsdtar 3.x) has no -s: a checkout with another folder name (a git worktree) is packed
+    # through a junction named temuos_linux (bsdtar follows it)
+    if ($leaf -ne 'temuos_linux') {
+        $parent = "$Dir\tarroot"; New-Item -ItemType Directory -Force $parent | Out-Null
+        if (Test-Path "$parent\temuos_linux") { cmd /c rmdir "$parent\temuos_linux" | Out-Null }
+        cmd /c mklink /J "$parent\temuos_linux" $Repo | Out-Null
+        if ($LASTEXITCODE) { throw "junction $parent\temuos_linux failed" }
+        $leaf = 'temuos_linux'
+    }
+    tar.exe -cf $tar --exclude=.git --exclude=out --exclude=out-personal --exclude=docs/reports --exclude=docs/video-analysis -C $parent $leaf
     if ($LASTEXITCODE) { throw 'tar failed' }
     G put -Src $tar -Dst /root/temuos_linux.tar
     Put-Seed 'iso-build.sh'
