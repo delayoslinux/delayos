@@ -31,6 +31,9 @@ SPage {
         function onProcDone(id, code) {
             if (id.indexOf("as-") !== 0) return
             pg.job = ""; pg.load()
+            // installed here after 앱 지원 left it out: the Store section and the Start entries come back
+            var kind = { "as-win": "Windows", "as-and": "Android", "as-lnx": "Linux" }[id]
+            if (code === 0 && kind) win.call("pkgs.support_add", [kind], function() {})
             if (code === 0) win.toast(qsTr("완료했습니다"), "g:check")
             else if (code !== 126 && code !== 127) win.toast(qsTr("작업을 완료하지 못했습니다"), "g:cross")      // 126/127: the password prompt was cancelled
         }

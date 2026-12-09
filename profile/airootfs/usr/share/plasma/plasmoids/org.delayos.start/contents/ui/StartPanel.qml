@@ -37,7 +37,7 @@ PopupWindow {
     // frame. The model also follows files opened meanwhile by itself.
     // 주의(성능): 이걸 바꾸면 느려져요 — 추천은 닫을 때 읽어요. 열 때 읽으면 활동 DB 조회가 매번 첫 프레임 앞을 막아요
     onClosed: recent.refresh()
-    onShownChanged: if (shown) search.focusInput()
+    onShownChanged: if (shown) { search.focusInput(); hidRun.exec(hidCmd) }
 
     // 고정됨/추천 <-> 모든 앱 <-> results: the pane that comes is drawn in the frame of the key and settles from
     // 50 % opacity and 6 px lower (opacity + translation); the pane that goes is hidden at once
@@ -100,6 +100,18 @@ PopupWindow {
     readonly property var pinnedKeys: ["files", "store", "notepad", "calculator", "settings", "taskmanager",
                                        "android", "terminal", "snip", "drivers", "welcome"]
     property var pinnedLabels: []
+    // 앱 지원 (delay-welcome) hides the entries of the app support that was not chosen with a NoDisplay copy in
+    // ~/.local/share/applications; the favorites model still finds the system file, so they are left out here
+    property var hiddenPins: []
+    readonly property string hidCmd: "grep -l '^X-DelayOS-HiddenBy=delay-welcome' \"$HOME\"/.local/share/applications/*.desktop 2>/dev/null; true"
+    Runner {
+        id: hidRun
+        onFinished: (cmd, code, out) => {
+            const h = out.split("\n").filter(l => l).map(l => l.replace(/^.*\//, ""))
+            if (String(h) !== String(panel.hiddenPins)) { panel.hiddenPins = h; panel.resolvePinned() }
+        }
+        Component.onCompleted: exec(panel.hidCmd)
+    }
     Kicker.SimpleFavoritesModel {
         id: probe
         // every candidate desktop id; the model keeps only those that exist
@@ -117,6 +129,7 @@ PopupWindow {
         for (const k of pinnedKeys) {
             const cands = Metrics.apps[k]
             for (let i = 0; i < cands.length; i++) {
+                if (hiddenPins.indexOf(cands[i]) >= 0) break
                 if (valid.indexOf(cands[i]) >= 0) {
                     ids.push(cands[i])
                     // DelayOS apps carry their own Korean Name; KDE fallbacks get the DelayOS label

@@ -14,7 +14,13 @@ Rectangle {
     readonly property var todo: apps.filter(function(a) { return !store.isInstalled(a) && a.source !== "aur" })
     readonly property int running: apps.filter(function(a) { return store.jobs[a.id] !== undefined }).length
     readonly property int doneCount: apps.filter(function(a) { return store.isInstalled(a) }).length
-    function load() { win.call("storeback.recommended", [], function(r) { if (r && Array.isArray(r.apps) && !win.same(r.apps, rr.apps)) rr.apps = r.apps }) }
+    // an app support left out in 앱 지원 is not offered here either: Waydroid (Android), Bottles (Windows programs)
+    function wanted(a) {
+        var k = (a.id + " " + (a.pkg || "")).toLowerCase()
+        return !(win.chosen.android === false && k.indexOf("waydroid") >= 0)
+            && !(win.chosen.windows === false && k.indexOf("bottles") >= 0)
+    }
+    function load() { win.call("storeback.recommended", [], function(r) { if (!r || !Array.isArray(r.apps)) return; var l = r.apps.filter(rr.wanted); if (!win.same(l, rr.apps)) rr.apps = l }) }
     function installAll() {
         var l = rr.todo
         for (var i = 0; i < l.length; i++)

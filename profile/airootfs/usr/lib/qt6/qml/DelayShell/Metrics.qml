@@ -34,6 +34,6 @@ QtObject {
     readonly property var appLabels: ({
         files: Tr.t("파일 탐색기"), store: Tr.t("딜레이스토어"), notepad: Tr.t("메모장"), calculator: Tr.t("계산기"),
         settings: Tr.t("설정"), taskmanager: Tr.t("작업 관리자"), android: Tr.t("Android 앱"), terminal: Tr.t("터미널"),
-        snip: Tr.t("캡처 도구"), drivers: Tr.t("드라이버"), welcome: Tr.t("시작하기")
+        snip: Tr.t("캡처 도구"), drivers: Tr.t("드라이버"), welcome: Tr.t("앱 지원")
     })
 }

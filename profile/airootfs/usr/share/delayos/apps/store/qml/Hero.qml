@@ -9,6 +9,7 @@ import DelaySys
 // Static: nothing moves while it is on screen. Delay Light draws its top light edge.
 Rectangle {
     id: hero
+    property bool windows: true        // Windows app support chosen in 앱 지원: else the games line leaves Windows out
     property var icons: ({})            // app id -> icon (storeback.home().icons): a few real apps on the dark tiles
     readonly property var iconApps: ["com.valvesoftware.Steam", "com.discordapp.Discord", "org.libreoffice.LibreOffice", "org.gimp.GIMP",
                                       "org.mozilla.firefox", "com.google.Chrome", "org.telegram.desktop", "com.spotify.Client"]
@@ -77,7 +78,7 @@ Rectangle {
             columns: 2; columnSpacing: 36; rowSpacing: 12
             Repeater {
                 model: [["g:shield", qsTr("믿을 수 있는 출처"), qsTr("Flathub와 제작사 공식 파일")], ["view-refresh", qsTr("한곳에서 업데이트"), qsTr("한 번에 모두 업데이트")],
-                        ["g:check", qsTr("클릭 한 번"), qsTr("설치 파일을 찾을 필요 없음")], ["g:gamepad", qsTr("게임과 Windows 앱도"), qsTr("Steam부터 딜레이엔진까지")]]
+                        ["g:check", qsTr("클릭 한 번"), qsTr("설치 파일을 찾을 필요 없음")], windows ? ["g:gamepad", qsTr("게임과 Windows 앱도"), qsTr("Steam부터 딜레이엔진까지")] : ["g:gamepad", qsTr("게임"), qsTr("PC 게임과 실행 방식")]]
                 Row {
                     spacing: 9
                     Rectangle {

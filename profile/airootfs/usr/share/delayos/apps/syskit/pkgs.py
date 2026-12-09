@@ -314,3 +314,14 @@ def set_support(choice):
                 pass
     sh(["kbuildsycoca6"], 60)
     return {"ok": True}
+
+
+def support_add(kind):
+    """A support installed somewhere else (Settings > 앱 호환성) after 앱 지원 left it out: chosen again, so that
+    the Store shows its section and the Start menu its entries. Nothing changes where it was never left out."""
+    import kcfg
+    if kind not in SUPPORT_KEYS or kcfg.read("delayosrc", "AppChoice", kind, "") != "false":
+        return {"ok": True}
+    choice = {k: kcfg.read("delayosrc", "AppChoice", k, "") != "false" for k in SUPPORT_KEYS}
+    choice[kind] = True
+    return set_support(choice)

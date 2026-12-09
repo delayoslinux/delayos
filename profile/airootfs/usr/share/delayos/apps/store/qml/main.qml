@@ -208,6 +208,13 @@ Window {
             store.refreshInstalled()       // removeAny() picks Flathub or the repository package from this list
             if (key === "__edition__" || key === "__proton__" || key === "__linuxsupport__" || key === "com.valvesoftware.Steam") win.loadEdition()
             var why = msg ? ": " + msg.substr(0, 80) : ""
+            // an app support installed from here after 앱 지원 left it out is chosen again (its section, Start entries)
+            if (ok && !wasRemove) {
+                var ks = (key + " " + ((store.keySrc[key] || {}).pkg || "")).toLowerCase()
+                var kind = key === "__linuxsupport__" || ks.indexOf("distrobox") >= 0 ? "Linux"
+                         : ks.indexOf("waydroid") >= 0 ? "Android" : /\bwine(-staging)?\b/.test(ks) ? "Windows" : ""
+                if (kind) win.call("pkgs.support_add", [kind], function() {})
+            }
             if (key === "__edition__") { toast.show(ok ? qsTr("모두 설치했습니다. 이제 Full 구성입니다.") : qsTr("모두 설치하지 못했습니다") + why, ok ? "g:check" : "g:cross"); return }
             if (key === "__proton__") { toast.show(ok ? qsTr("Proton을 설치했습니다. Steam에서 Windows용 게임을 실행할 수 있습니다.") : qsTr("Proton을 설치하지 못했습니다") + why, ok ? "g:check" : "g:cross"); return }
             if (key === "__linuxsupport__") { if (!ok) toast.show(qsTr("Linux 앱 지원을 설치하지 못했습니다") + why, "g:cross"); return }
@@ -576,7 +583,7 @@ Window {
     // the home page's categories as pill chips, each with its glyph in its own tone (+ 게임 and Windows 앱)
     component CategoryTiles: TabStrip {
         model: (win.homeData ? win.homeData.categories.filter(function(c) { return c.id !== "popular" }) : [])
-               .concat([{ id: "@games", label: qsTr("게임") }, { id: "@windows", label: qsTr("Windows 앱") }])
+               .concat([{ id: "@games", label: qsTr("게임") }]).concat(win.chosen.windows ? [{ id: "@windows", label: qsTr("Windows 앱") }] : [])
                .map(function(c) { return { id: c.id, label: c.label, icon: win.catIcons[c.id] || "tag", tone: win.catTones[c.id] || "" } })
         onPicked: (id) => {
             if (id === "@games") win.go("games")
@@ -605,7 +612,7 @@ Window {
             Component.onCompleted: Qt.callLater(function() { hp.armed = true })
             Connections { target: win; function onHomeDataChanged() { if (hp.armed && win.homeData) popIn.play() } }
             SAppear { id: popIn; target: popGrid; prop: "fade" }
-            Hero { width: content.width; icons: win.homeData && win.homeData.icons ? win.homeData.icons : ({}) }
+            Hero { width: content.width; windows: win.chosen.windows; icons: win.homeData && win.homeData.icons ? win.homeData.icons : ({}) }
             LiteBanner { width: content.width }
             RecommendedRow { width: content.width }
             SectionHead { title: qsTr("카테고리") }
