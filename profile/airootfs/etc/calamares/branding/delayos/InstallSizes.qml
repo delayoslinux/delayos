@@ -1,6 +1,7 @@
-// 하는 일: 에디션별 디스크 사용량과 대기 RAM 숫자예요 (지금은 추정값).
-// 부르는 곳: notesqml.qml, summaryq.qml (설치 프로그램의 에디션 선택·확인 페이지).
-// Disk use and idle RAM of an installation per edition (edition page notesqml.qml, Ready page summaryq.qml;
+// 하는 일: 설치했을 때의 디스크 사용량과 대기 RAM 숫자예요 (지금은 추정값).
+// 부르는 곳: summaryq.qml (설치 프로그램의 확인 페이지). 에디션은 2026-12-09부터 하나(Full)예요.
+// Disk use and idle RAM of an installation (Ready page summaryq.qml; one edition since 2026-12-09, the Lite numbers
+// stay for older installations;
 // docs/en/install-edition.md). "df" of / and "free -m" (used, 90 s after the first login) of a test installation;
 // GiB / MiB, rounded. Update the numbers when the image changes much (packages-medium.x86_64,
 // profile/packages.x86_64, usr/share/delayos/minimal-remove.list).
