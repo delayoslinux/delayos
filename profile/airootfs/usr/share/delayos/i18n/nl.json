@@ -1133,5 +1133,11 @@
  " — 인터넷 연결이 필요합니다": " — internetverbinding nodig",
  "일부를 바꾸지 못했습니다": "Sommige wijzigingen zijn niet gelukt",
  "인터넷 연결을 확인한 뒤 시작 메뉴의 '앱 지원'에서 다시 시도하세요.": "Controleer de internetverbinding en probeer het opnieuw via 'App-ondersteuning' in het Startmenu.",
- "앱은 딜레이스토어에서 설치하세요. 앱 지원은 시작 메뉴의 '앱 지원'에서 언제든 바꿀 수 있습니다.": "Installeer apps via Delay Store. Je kunt de app-ondersteuning altijd wijzigen via 'App-ondersteuning' in het Startmenu."
+ "앱은 딜레이스토어에서 설치하세요. 앱 지원은 시작 메뉴의 '앱 지원'에서 언제든 바꿀 수 있습니다.": "Installeer apps via Delay Store. Je kunt de app-ondersteuning altijd wijzigen via 'App-ondersteuning' in het Startmenu.",
+ "꺼내기": "Uitwerpen",
+ "USB 드라이브": "USB-station",
+ "두 번 눌러 연결": "Dubbelklik om te verbinden",
+ "드라이브를 연결하지 못했어요": "Kon het station niet verbinden",
+ "이제 안전하게 뺄 수 있어요": "Kan nu veilig worden verwijderd",
+ "사용 중인 파일이 있어 꺼낼 수 없어요. 열린 파일을 닫고 다시 해 보세요": "Bestanden erop zijn in gebruik, dus uitwerpen lukt niet. Sluit ze en probeer het opnieuw"
 }

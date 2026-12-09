@@ -1030,6 +1030,20 @@ if [ -f /usr/share/icons/Delay-Cursor/index.theme ]; then mkdir -p /usr/share/ic
 fi
 touch -m -d @__DELAY_CLOCK_EPOCH__ /usr/lib/clock-epoch && echo "clock epoch: $(date -u -r /usr/lib/clock-epoch '+%F %T') UTC"
 if [ -f /root/delay-web-strip.sh ]; then bash /root/delay-web-strip.sh; rm -f /root/delay-web-strip.sh; fi
+# No broken links in the image: a NoExtract rule that drops the target of a link (2026-12-09: nvidia
+# bootloader-570.144 -> bootloader-535.113.01 broke mkinitcpio on NVIDIA PCs) stops the build here.
+# Allowed: links into /dev, /proc, /run (exist at run time), the recovery image link (made on the medium by
+# delay-medium), the Papirus 32x32/64x64 folders (left out on purpose, delayos-noextract.conf) and two links
+# Arch's own packages ship broken (qt6-connectivity sdpscanner6, python-jaraco.collections LICENSE).
+broken=$(find / -xdev -xtype l 2>/dev/null | while IFS= read -r l; do
+  t=$(readlink "$l")
+  case $t in /dev/*|/proc/*|/run/*|../proc/*|../run/*) continue ;; esac
+  case $l in /usr/share/delayos/recovery/image|/usr/share/icons/Papirus/*|/usr/share/icons/Papirus-Dark/*) continue ;; esac
+  case $l in /usr/bin/sdpscanner6|/usr/share/licenses/python-jaraco.collections/LICENSE|/usr/share/licenses/lib32-e2fsprogs) continue ;; esac
+  echo "$l -> $t"
+done)
+if [ -n "$broken" ]; then echo "BROKEN LINKS in the image:"; echo "$broken"; exit 1; fi
+echo "broken links: none"
 exit 0
 CUSTOMIZE
   sed -i "s/@__DELAY_CLOCK_EPOCH__/@$CLOCK_EPOCH/" "$PROFILE/airootfs/root/customize_airootfs.sh"

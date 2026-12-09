@@ -1133,5 +1133,11 @@
  " — 인터넷 연결이 필요합니다": " — internet bağlantısı gerekiyor",
  "일부를 바꾸지 못했습니다": "Bazı değişiklikler yapılamadı",
  "인터넷 연결을 확인한 뒤 시작 메뉴의 '앱 지원'에서 다시 시도하세요.": "İnternet bağlantısını denetleyin ve Başlat menüsündeki 'Uygulama desteği'nden yeniden deneyin.",
- "앱은 딜레이스토어에서 설치하세요. 앱 지원은 시작 메뉴의 '앱 지원'에서 언제든 바꿀 수 있습니다.": "Uygulamaları Delay Store'dan kurun. Uygulama desteğini istediğiniz zaman Başlat menüsündeki 'Uygulama desteği'nden değiştirebilirsiniz."
+ "앱은 딜레이스토어에서 설치하세요. 앱 지원은 시작 메뉴의 '앱 지원'에서 언제든 바꿀 수 있습니다.": "Uygulamaları Delay Store'dan kurun. Uygulama desteğini istediğiniz zaman Başlat menüsündeki 'Uygulama desteği'nden değiştirebilirsiniz.",
+ "꺼내기": "Çıkar",
+ "USB 드라이브": "USB sürücü",
+ "두 번 눌러 연결": "Bağlamak için çift tıklayın",
+ "드라이브를 연결하지 못했어요": "Sürücü bağlanamadı",
+ "이제 안전하게 뺄 수 있어요": "Artık güvenle çıkarılabilir",
+ "사용 중인 파일이 있어 꺼낼 수 없어요. 열린 파일을 닫고 다시 해 보세요": "Üzerindeki dosyalar kullanımda olduğu için çıkarılamıyor. Kapatıp yeniden deneyin"
 }

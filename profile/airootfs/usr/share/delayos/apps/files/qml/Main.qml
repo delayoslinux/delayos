@@ -389,6 +389,7 @@ TWindow {
                     onNavigate: (p) => win.go(p)
                     onOpenFile: (p) => backend.openFile(p)
                     onDriveMenu: (p) => win.driveContext(p)
+                    onOpenDrive: (d) => win.openDrive(d)
                 }
             }
             FolderView {
@@ -765,9 +766,22 @@ TWindow {
         TMenuItem { text: qsTr("새 탭에서 열기"); onTriggered: win.newTab(driveMenu.target) }
         TMenuItem { text: qsTr("터미널에서 열기"); iconName: "terminal"; onTriggered: backend.openTerminal(driveMenu.target) }
         TMenuSeparator {}
+        // 꺼내기 (Windows: 꺼내기 / 하드웨어 안전하게 제거): every drive but the system's own
+        TMenuItem { text: qsTr("꺼내기"); iconName: "upload"; visible: driveMenu.target !== "/"; onTriggered: win.ejectDrive(driveMenu.target) }
         TMenuItem { text: qsTr("속성"); iconName: "info"; onTriggered: win.showProps(driveMenu.target) }
     } }
     function driveContext(p) { const m = made(driveMenuL); if (m) { m.target = p; m.popup() } }
+    // a drive of backend.driveList: open it, mounting it first when it is not mounted yet
+    function openDrive(d) {
+        if (d.mounted) { go(d.path); return }
+        const where = backend.mountDrive(d.device)
+        if (where !== "") go(where)
+    }
+    // leave the drive first (a folder open on it keeps it busy), then unmount and power it off
+    function ejectDrive(p) {
+        if (win.path === p || win.path.indexOf(p + "/") === 0) go("home:")
+        Qt.callLater(function() { backend.ejectDrive(p) })
+    }
 
     // ================= shortcuts =================
     Shortcut { sequence: "Space"; enabled: !quick.shown && !win.atHome && win.selCount > 0 && !addr.editing && !searchField.activeFocus && view.renaming === ""; onActivated: quick.show(win.selPath) }

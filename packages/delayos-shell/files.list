@@ -7,6 +7,7 @@ etc/xdg/baloofilerc
 etc/xdg/breezerc
 etc/xdg/dolphinrc
 etc/xdg/kded5rc
+etc/xdg/kded_device_automounterrc
 etc/xdg/kdeglobals
 etc/xdg/konsolerc
 etc/xdg/krunnerrc

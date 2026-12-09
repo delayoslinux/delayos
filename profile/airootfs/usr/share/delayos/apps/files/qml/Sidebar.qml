@@ -104,16 +104,18 @@ Item {
                 }
             }
             Repeater {
-                model: backend.drives()
+                model: backend.driveList          // follows plugging in, mounting and 꺼내기 (Backend._drv_poll)
                 delegate: TNavItem {
                     required property var modelData
                     width: col.width
                     text: modelData.name
                     iconName: "drive"
-                    selected: sb.current === modelData.path
-                    onClicked: sb.navigate(modelData.path)
-                    onRightClicked: sb.ctl.driveContext(modelData.path)
-                    DropTarget { anchors.fill: parent; ctl: sb.ctl; target: modelData.path; springLoaded: sb.current !== modelData.path; onSprung: sb.navigate(modelData.path) }
+                    opacity: modelData.mounted ? 1 : 0.6
+                    selected: modelData.mounted && sb.current === modelData.path
+                    // not mounted yet (plugged in before login, or after 꺼내기): a click mounts it first
+                    onClicked: sb.ctl.openDrive(modelData)
+                    onRightClicked: if (modelData.mounted) sb.ctl.driveContext(modelData.path)
+                    DropTarget { anchors.fill: parent; ctl: sb.ctl; target: modelData.path; enabled: modelData.mounted; springLoaded: sb.current !== modelData.path; onSprung: sb.navigate(modelData.path) }
                 }
             }
             Item { width: 1; height: 8 }

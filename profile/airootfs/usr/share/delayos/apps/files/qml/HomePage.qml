@@ -11,6 +11,7 @@ Flickable {
     signal navigate(string path)
     signal openFile(string path)
     signal driveMenu(string path)
+    signal openDrive(var drive)
     contentHeight: col.height + 40
     clip: true
     boundsBehavior: Flickable.StopAtBounds
@@ -99,40 +100,86 @@ Flickable {
         }
 
         TSectionHeader { text: qsTr("드라이브"); iconName: "drive"; topGap: 26 }
-        TCard {
-            width: Math.min(col.width, 360)
-            height: 84
-            clickable: true
-            selected: home.sel === "d:/"
-            onClicked: home.sel = "d:/"
-            onDoubleClicked: (m) => { if (m.button === Qt.LeftButton) home.navigate("/") }
-            onRightClicked: home.driveMenu("/")
-            // donut ring (56 px), accent arc = used %
-            Item {
-                id: ring
-                x: 14; anchors.verticalCenter: parent.verticalCenter
-                width: 56; height: 56
-                Shape {
-                    anchors.fill: parent
-                    preferredRendererType: Shape.CurveRenderer
-                    ShapePath {
-                        strokeColor: Theme.sliderTrack; strokeWidth: 6; fillColor: "transparent"
-                        PathAngleArc { centerX: 28; centerY: 28; radiusX: 25; radiusY: 25; startAngle: 0; sweepAngle: 360 }
+        Flow {
+            width: col.width
+            spacing: 12
+            TCard {
+                width: Math.min(col.width, 360)
+                height: 84
+                clickable: true
+                selected: home.sel === "d:/"
+                onClicked: home.sel = "d:/"
+                onDoubleClicked: (m) => { if (m.button === Qt.LeftButton) home.navigate("/") }
+                onRightClicked: home.driveMenu("/")
+                // donut ring (56 px), accent arc = used %
+                Item {
+                    id: ring
+                    x: 14; anchors.verticalCenter: parent.verticalCenter
+                    width: 56; height: 56
+                    Shape {
+                        anchors.fill: parent
+                        preferredRendererType: Shape.CurveRenderer
+                        ShapePath {
+                            strokeColor: Theme.sliderTrack; strokeWidth: 6; fillColor: "transparent"
+                            PathAngleArc { centerX: 28; centerY: 28; radiusX: 25; radiusY: 25; startAngle: 0; sweepAngle: 360 }
+                        }
+                        ShapePath {
+                            strokeColor: Theme.accent; strokeWidth: 6; fillColor: "transparent"; capStyle: ShapePath.RoundCap
+                            PathAngleArc { centerX: 28; centerY: 28; radiusX: 25; radiusY: 25; startAngle: -90; sweepAngle: 360 * (home.drv.used || 0) }
+                        }
                     }
-                    ShapePath {
-                        strokeColor: Theme.accent; strokeWidth: 6; fillColor: "transparent"; capStyle: ShapePath.RoundCap
-                        PathAngleArc { centerX: 28; centerY: 28; radiusX: 25; radiusY: 25; startAngle: -90; sweepAngle: 360 * (home.drv.used || 0) }
+                    TIcon { anchors.centerIn: parent; name: "drive"; size: 18; color: Theme.text1 }
+                }
+                Column {
+                    anchors.left: ring.right; anchors.leftMargin: 14
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 2
+                    Text { text: qsTr("이 컴퓨터"); font.family: Theme.font; font.pixelSize: 13; font.weight: Font.DemiBold; color: Theme.text1 }
+                    Text { text: home.drv.text || ""; font.family: Theme.font; font.pixelSize: 12; color: Theme.text2 }
+                    Text { text: home.drv.pct || ""; font.family: Theme.font; font.pixelSize: 12; color: Theme.text2 }
+                }
+            }
+            // USB sticks and other drives (backend.driveList), like Windows' 이 PC: double-click opens (mounts first
+            // when needed), right-click gives the drive menu with 꺼내기
+            Repeater {
+                model: backend.driveList
+                delegate: TCard {
+                    required property var modelData
+                    width: Math.min(col.width, 360)
+                    height: 84
+                    clickable: true
+                    opacity: modelData.mounted ? 1 : 0.7
+                    selected: home.sel === "d:" + modelData.device
+                    onClicked: home.sel = "d:" + modelData.device
+                    onDoubleClicked: (m) => { if (m.button === Qt.LeftButton) home.openDrive(modelData) }
+                    onRightClicked: if (modelData.mounted) home.driveMenu(modelData.path)
+                    Item {
+                        id: uring
+                        x: 14; anchors.verticalCenter: parent.verticalCenter
+                        width: 56; height: 56
+                        Shape {
+                            anchors.fill: parent
+                            preferredRendererType: Shape.CurveRenderer
+                            ShapePath {
+                                strokeColor: Theme.sliderTrack; strokeWidth: 6; fillColor: "transparent"
+                                PathAngleArc { centerX: 28; centerY: 28; radiusX: 25; radiusY: 25; startAngle: 0; sweepAngle: 360 }
+                            }
+                            ShapePath {
+                                strokeColor: Theme.accent; strokeWidth: 6; fillColor: "transparent"; capStyle: ShapePath.RoundCap
+                                PathAngleArc { centerX: 28; centerY: 28; radiusX: 25; radiusY: 25; startAngle: -90; sweepAngle: 360 * (modelData.used || 0) }
+                            }
+                        }
+                        TIcon { anchors.centerIn: parent; name: "drive"; size: 18; color: Theme.text1 }
+                    }
+                    Column {
+                        anchors.left: uring.right; anchors.leftMargin: 14
+                        anchors.right: parent.right; anchors.rightMargin: 10
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 2
+                        Text { width: parent.width; text: modelData.name; elide: Text.ElideRight; font.family: Theme.font; font.pixelSize: 13; font.weight: Font.DemiBold; color: Theme.text1 }
+                        Text { width: parent.width; text: modelData.text || ""; elide: Text.ElideRight; font.family: Theme.font; font.pixelSize: 12; color: Theme.text2 }
                     }
                 }
-                TIcon { anchors.centerIn: parent; name: "drive"; size: 18; color: Theme.text1 }
-            }
-            Column {
-                anchors.left: ring.right; anchors.leftMargin: 14
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 2
-                Text { text: qsTr("이 컴퓨터"); font.family: Theme.font; font.pixelSize: 13; font.weight: Font.DemiBold; color: Theme.text1 }
-                Text { text: home.drv.text || ""; font.family: Theme.font; font.pixelSize: 12; color: Theme.text2 }
-                Text { text: home.drv.pct || ""; font.family: Theme.font; font.pixelSize: 12; color: Theme.text2 }
             }
         }
     }

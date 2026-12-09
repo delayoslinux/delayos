@@ -7,6 +7,12 @@ autoload=false
 [Module-donationmessage]
 autoload=false
 
+# USB sticks and other removable drives are mounted when plugged in (kded_device_automounterrc). KDE loads this
+# module only once its settings page has switched automounting on, so it is switched on here; without it nothing
+# mounted a stick and 파일 탐색기 did not show it (found on a real PC, 2026-12-09).
+[Module-device_automounter]
+autoload=true
+
 # Printing is on demand (docs/reports/diet.md, round 2): cupsd is started through cups.socket when
 # the printer page of Settings, a print dialog or lp talks to it, and it leaves again after a
 # minute without clients. This module connects to CUPS at every login and keeps the connection

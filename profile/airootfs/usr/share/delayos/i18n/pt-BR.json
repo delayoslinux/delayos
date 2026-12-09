@@ -1133,5 +1133,11 @@
  " — 인터넷 연결이 필요합니다": " — precisa de conexão com a internet",
  "일부를 바꾸지 못했습니다": "Algumas alterações não foram feitas",
  "인터넷 연결을 확인한 뒤 시작 메뉴의 '앱 지원'에서 다시 시도하세요.": "Verifique a conexão com a internet e tente de novo em \"Suporte a apps\" no menu Iniciar.",
- "앱은 딜레이스토어에서 설치하세요. 앱 지원은 시작 메뉴의 '앱 지원'에서 언제든 바꿀 수 있습니다.": "Instale apps pela Delay Store. Você pode mudar o suporte a apps a qualquer momento em \"Suporte a apps\" no menu Iniciar."
+ "앱은 딜레이스토어에서 설치하세요. 앱 지원은 시작 메뉴의 '앱 지원'에서 언제든 바꿀 수 있습니다.": "Instale apps pela Delay Store. Você pode mudar o suporte a apps a qualquer momento em \"Suporte a apps\" no menu Iniciar.",
+ "꺼내기": "Ejetar",
+ "USB 드라이브": "Unidade USB",
+ "두 번 눌러 연결": "Clique duas vezes para conectar",
+ "드라이브를 연결하지 못했어요": "Não foi possível conectar a unidade",
+ "이제 안전하게 뺄 수 있어요": "Já pode ser removida com segurança",
+ "사용 중인 파일이 있어 꺼낼 수 없어요. 열린 파일을 닫고 다시 해 보세요": "Há arquivos em uso, então não dá para ejetar. Feche-os e tente de novo"
 }

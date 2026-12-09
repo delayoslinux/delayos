@@ -49,11 +49,13 @@ PopupWindow {
         close()
         actionTaken()
         Qt.callLater(function() {
+            // 0 = SessionManagement.ConfirmationMode.Skip: like Windows' Start menu, the choice in this menu is
+            // the confirmation; without it Plasma showed its logout screen ("지금 다시 시작 / 취소") as well
             if (what === "lock") sm.lock()
-            else if (what === "logout") sm.requestLogout()
+            else if (what === "logout") sm.requestLogout(0)
             else if (what === "sleep") sm.suspend()
-            else if (what === "reboot") sm.requestReboot()
-            else if (what === "shutdown") sm.requestShutdown()
+            else if (what === "reboot") sm.requestReboot(0)
+            else if (what === "shutdown") sm.requestShutdown(0)
         })
     }
 

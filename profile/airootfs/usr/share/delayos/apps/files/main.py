@@ -477,6 +477,7 @@ class Backend(QObject):
     _searchFinished = Signal()
     _scanFinished = Signal()
     viewChanged = Signal()                # sort order, hidden files or free space may have changed (viewRev)
+    driveListChanged = Signal()           # a drive was plugged in, mounted, unmounted or pulled out
 
     def __init__(self):
         super().__init__()
@@ -509,6 +510,16 @@ class Backend(QObject):
         self._reload_soon.setSingleShot(True)
         self._reload_soon.setInterval(200)
         self._reload_soon.timeout.connect(self.reload)
+        # USB sticks and other drives: the list follows plugging, mounting and ejecting while the window is open.
+        # Every 2 s it compares /proc/mounts and /dev/disk/by-id (two small reads, no process); only a change
+        # reads the drives again (lsblk). Nothing while the window is hidden; windowExposed() looks at once.
+        self._drv_sig = None
+        self._drv_list = []
+        self._drv_timer = QTimer(self)
+        self._drv_timer.setInterval(2000)
+        self._drv_timer.timeout.connect(self._drv_poll)
+        self._drv_timer.start()
+        self._drv_poll()
         self._conf = {"pinned": [], "view": "grid", "showHidden": False, "sort": "name", "desc": False, "details": False}
         try:
             with open(CONF, encoding="utf-8") as f:
@@ -555,6 +566,8 @@ class Backend(QObject):
     def windowExposed(self, exposed):
         # called by lean.py (through delayapp.run) when the window stops or starts being shown
         self._exposed = exposed
+        if exposed:
+            self._drv_poll()
         if exposed and self._stale:
             self._stale = False
             self.reload()
@@ -948,26 +961,131 @@ class Backend(QObject):
                 "text": tr("%(total)s 중 %(free)s 사용 가능") % {"total": human_size(total), "free": human_size(free)},
                 "pct": tr("%d%% 사용됨") % round(used * 100)}
 
-    @Slot(result="QVariantList")
-    def drives(self):
-        out = []
+    # ---------- drives: USB sticks, card readers, other disks ----------
+    def _drv_poll(self):
+        if not self._exposed:
+            return
         try:
             with open("/proc/mounts") as f:
-                for line in f:
-                    dev, mnt = line.split()[:2]
-                    mnt = mnt.replace("\\040", " ")
-                    if mnt.startswith(("/run/media/", "/media/", "/mnt/")) and dev.startswith("/dev/"):
-                        try:
-                            st = os.statvfs(mnt)
-                        except OSError:
-                            continue        # one unreadable mount must not drop the others
-                        total = st.f_blocks * st.f_frsize
-                        free = st.f_bavail * st.f_frsize
-                        out.append({"name": os.path.basename(mnt), "path": mnt, "used": 1 - free / total if total else 0,
-                                    "text": tr("%(total)s 중 %(free)s 사용 가능") % {"total": human_size(total), "free": human_size(free)}})
+                m = f.read()
         except OSError:
-            pass
+            m = ""
+        try:
+            ids = tuple(sorted(os.listdir("/dev/disk/by-id")))
+        except OSError:
+            ids = ()
+        if (m, ids) == self._drv_sig:
+            return
+        self._drv_sig = (m, ids)
+        self._drv_list = self._read_drives(m)
+        self.driveListChanged.emit()
+
+    def _read_drives(self, mounts):
+        """Mounted disks (/run/media, /media, /mnt) and the partitions of USB / removable disks that are not
+        mounted yet (plugged in before login, or after 꺼내기 without pulling the stick out)."""
+        out, seen = [], set()
+        for line in mounts.splitlines():
+            parts = line.split()
+            if len(parts) < 2:
+                continue
+            dev, mnt = parts[0], parts[1].replace("\\040", " ")
+            if mnt.startswith(("/run/media/", "/media/", "/mnt/")) and dev.startswith("/dev/"):
+                try:
+                    st = os.statvfs(mnt)
+                except OSError:
+                    continue        # one unreadable mount must not drop the others
+                total = st.f_blocks * st.f_frsize
+                free = st.f_bavail * st.f_frsize
+                seen.add(dev)
+                out.append({"name": os.path.basename(mnt), "path": mnt, "device": dev, "mounted": True,
+                            "used": 1 - free / total if total else 0,
+                            "text": tr("%(total)s 중 %(free)s 사용 가능") % {"total": human_size(total), "free": human_size(free)}})
+        try:
+            r = subprocess.run(["lsblk", "-J", "-b", "-p", "-o", "PATH,LABEL,SIZE,FSTYPE,MOUNTPOINT,RM,HOTPLUG,TRAN,TYPE,PKNAME"],
+                               capture_output=True, text=True, timeout=5)
+            devs = json.loads(r.stdout or "{}").get("blockdevices", [])
+        except (OSError, ValueError, subprocess.SubprocessError):
+            devs = []
+        flat = []
+        def walk(lst):
+            for d in lst:
+                flat.append(d)
+                walk(d.get("children") or [])
+        walk(devs)
+        byp = {d.get("path"): d for d in flat}
+        for d in flat:
+            if d.get("type") not in ("part", "disk") or d.get("mountpoint") or d.get("path") in seen:
+                continue
+            fs = d.get("fstype") or ""
+            if not fs or fs in ("swap", "crypto_LUKS", "LVM2_member", "linux_raid_member", "iso9660", "udf"):
+                continue
+            top = byp.get(d.get("pkname")) or d
+            if not (d.get("rm") or d.get("hotplug") or top.get("rm") or top.get("hotplug") or top.get("tran") == "usb"):
+                continue
+            out.append({"name": d.get("label") or tr("USB 드라이브"), "path": "", "device": d.get("path"),
+                        "mounted": False, "used": 0, "text": "%s  ·  %s" % (human_size(int(d.get("size") or 0)), tr("두 번 눌러 연결"))})
         return out
+
+    @Property("QVariantList", notify=driveListChanged)
+    def driveList(self):
+        return self._drv_list
+
+    @Slot(result="QVariantList")
+    def drives(self):
+        return self._drv_list
+
+    @Slot(str, result=str)
+    def mountDrive(self, dev):
+        """Mounts a drive of driveList that is not mounted yet (udisks, as the desktop's automounter does) and
+        returns where; "" and a message when it could not."""
+        try:
+            r = subprocess.run(["udisksctl", "mount", "-b", dev, "--no-user-interaction"],
+                               capture_output=True, text=True, timeout=30)
+        except (OSError, subprocess.SubprocessError):
+            r = None
+        mnt = ""
+        if r is not None and r.returncode == 0:
+            mt = re.search(r" at (/.+?)\.?$", r.stdout.strip())
+            mnt = mt.group(1) if mt else ""
+        self._drv_sig = None
+        self._drv_poll()
+        if not mnt:
+            self.error.emit(tr("드라이브를 연결하지 못했어요") + ((": " + r.stderr.strip().splitlines()[-1]) if r is not None and r.stderr.strip() else ""))
+        return mnt
+
+    @Slot(str, result=bool)
+    def ejectDrive(self, path):
+        """꺼내기: unmounts the drive mounted at path (or the device path) and, for a USB / removable disk,
+        powers it off, so it can be pulled out (like Windows' "하드웨어 안전하게 제거")."""
+        dev = path if path.startswith("/dev/") else ""
+        if not dev:
+            for d in self._drv_list:
+                if d.get("path") == path:
+                    dev = d.get("device") or ""
+        if not dev:
+            return False
+        if path.startswith("/") and not path.startswith("/dev/"):
+            self.watcher.removePaths([p for p in self.watcher.directories() if p == path or p.startswith(path + "/")] or [path])
+        try:
+            r = subprocess.run(["udisksctl", "unmount", "-b", dev, "--no-user-interaction"],
+                               capture_output=True, text=True, timeout=30)
+            ok = r.returncode == 0 or "not mounted" in (r.stderr or "").lower()
+        except (OSError, subprocess.SubprocessError):
+            ok = False
+        if ok:
+            try:
+                pk = subprocess.run(["lsblk", "-n", "-p", "-o", "PKNAME", dev], capture_output=True, text=True, timeout=5).stdout.strip()
+                subprocess.run(["udisksctl", "power-off", "-b", pk or dev, "--no-user-interaction"],
+                               capture_output=True, text=True, timeout=30)
+            except (OSError, subprocess.SubprocessError):
+                pass
+        self._drv_sig = None
+        self._drv_poll()
+        if ok:
+            self.toast.emit("pill", tr("이제 안전하게 뺄 수 있어요"), "")
+        else:
+            self.error.emit(tr("사용 중인 파일이 있어 꺼낼 수 없어요. 열린 파일을 닫고 다시 해 보세요"))
+        return ok
 
     @Slot(str, result=bool)
     def isDrive(self, path):

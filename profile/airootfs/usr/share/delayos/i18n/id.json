@@ -1132,5 +1132,11 @@
  " — 인터넷 연결이 필요합니다": " — perlu koneksi internet",
  "일부를 바꾸지 못했습니다": "Beberapa perubahan tidak berhasil",
  "인터넷 연결을 확인한 뒤 시작 메뉴의 '앱 지원'에서 다시 시도하세요.": "Periksa koneksi internet, lalu coba lagi di 'Dukungan aplikasi' pada menu Start.",
- "앱은 딜레이스토어에서 설치하세요. 앱 지원은 시작 메뉴의 '앱 지원'에서 언제든 바꿀 수 있습니다.": "Pasang aplikasi dari Delay Store. Dukungan aplikasi bisa diubah kapan saja di 'Dukungan aplikasi' pada menu Start."
+ "앱은 딜레이스토어에서 설치하세요. 앱 지원은 시작 메뉴의 '앱 지원'에서 언제든 바꿀 수 있습니다.": "Pasang aplikasi dari Delay Store. Dukungan aplikasi bisa diubah kapan saja di 'Dukungan aplikasi' pada menu Start.",
+ "꺼내기": "Keluarkan",
+ "USB 드라이브": "Drive USB",
+ "두 번 눌러 연결": "Klik dua kali untuk menghubungkan",
+ "드라이브를 연결하지 못했어요": "Tidak dapat menghubungkan drive",
+ "이제 안전하게 뺄 수 있어요": "Sekarang aman untuk dicabut",
+ "사용 중인 파일이 있어 꺼낼 수 없어요. 열린 파일을 닫고 다시 해 보세요": "Ada file yang sedang digunakan, jadi tidak bisa dikeluarkan. Tutup lalu coba lagi"
 }
