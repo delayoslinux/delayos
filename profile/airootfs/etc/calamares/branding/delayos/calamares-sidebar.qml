@@ -15,10 +15,10 @@ Rectangle {
     implicitHeight: 56
     height: 56
 
-    // settings.conf show order: 0 welcomeq, 1 locale, 2 keyboard, 3 partition, 4 users, 5 notesqml (edition:
-    // Full / Lite), 6 summaryq, 7 (exec), 8 finishedq. (The "네트워크" step was never a page.)
-    readonly property var labels: [Tr.t("지역"), Tr.t("드라이브"), Tr.t("사용자"), Tr.t("에디션"), Tr.t("설치")]
-    readonly property var stepOf: [-1, 0, 0, 1, 2, 3, 4, -1, -1]
+    // settings.conf show order: 0 welcomeq, 1 locale, 2 keyboard, 3 partition, 4 users, 5 summaryq,
+    // 6 (exec), 7 finishedq. (The "네트워크" step was never a page; the edition page is gone: one edition.)
+    readonly property var labels: [Tr.t("지역"), Tr.t("드라이브"), Tr.t("사용자"), Tr.t("설치")]
+    readonly property var stepOf: [-1, 0, 0, 1, 2, 3, -1, -1]
     readonly property int cur: ViewManager.currentStepIndex
     readonly property int curStep: (cur >= 0 && cur < stepOf.length) ? stepOf[cur] : -1
     // The stepper is shown only on the Region … Ready pages.

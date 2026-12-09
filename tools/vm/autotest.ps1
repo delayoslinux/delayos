@@ -4,7 +4,7 @@
 #   autotest.ps1 -Name dd -Port 5924 -Stage mok       first start with Secure Boot on: MokManager > Enroll key from disk
 #                                                     (-CerIndex: position of delayos-general-ca.cer in the file list, 0-based: arch/ boot/ delayos/ come first)
 #   autotest.ps1 -Name dd -Port 5924 -Stage live      wait for the desktop, start the agent, print facts about the live system
-#   autotest.ps1 -Name dd -Port 5924 -Stage install [-Edition Lite]   the installer: erase the disk, user "test", Full (default) or Lite;
+#   autotest.ps1 -Name dd -Port 5924 -Stage install   the installer: erase the disk, user "test" (one edition);
 #                                                     every click must change the page, else it stops with a screenshot
 #   autotest.ps1 -Name dd -Port 5924 -Stage verify -Firmware efi [-SecureBoot]   boot the installed system without the medium
 # The click positions are those of the 1280x800 installer window. Screenshots go to -Shots.
@@ -90,7 +90,7 @@ switch ($Stage) {
       throw "install: the page did not change after step '$n' (screenshot $s)"
     }
     function Field([int]$x, [int]$y, [string]$text) { & $vnc click $Port $x $y $VncPass; Start-Sleep 1; & $vnc type $Port $text $VncPass; Start-Sleep 1 }
-    # positions of the DelayOS installer (Welcome > Region > Keyboard > Drive > User > Edition > Install), 1280x800
+    # positions of the DelayOS installer (Welcome > Region > Keyboard > Drive > User > Install; one edition since 2026-12-09), 1280x800
     $next = @(1064, 699)
     Step 'region'   640 462
     Step 'keyboard' $next[0] $next[1]
@@ -99,8 +99,6 @@ switch ($Stage) {
     Step 'user'     $next[0] $next[1]
     Field 230 135 'test'                                        # name; login "test" and the computer name follow
     Field 230 357 $TestPass; Field 436 357 $TestPass
-    Step 'edition'  $next[0] $next[1]
-    if ($Edition -eq 'Lite') { & $vnc click $Port 345 373 $VncPass; Start-Sleep 2 }
     Step 'summary'  $next[0] $next[1]
     Step 'progress' 1058 699                                    # Install now
     $last = ''; $same = 0

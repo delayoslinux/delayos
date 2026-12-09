@@ -255,10 +255,9 @@ vkd3d
 lib32-vkd3d
 
 ## ───────── Windows / Android / Linux-distro apps ─────────
-# Round 18 diet: Android apps (waydroid and its helpers, ~50 MB) and "Linux app support" (distrobox, podman,
-# fuse-overlayfs, ~106 MB) are installed with one click when they are first used, in Full as in Lite: both
-# download a whole system image from the internet before the first app runs anyway (Android window "설치",
-# Store "Linux 앱 지원 설치", a double-clicked .deb/.rpm).
+# Android apps (waydroid and its helpers, ~50 MB) are installed with one click when chosen in the first-start
+# window (delay-welcome) or first used. "Linux app support" (distrobox, podman, fuse-overlayfs, ~106 MB) comes
+# with every installation again, from the medium (packages-medium.x86_64), not in the live image.
 libnotify
 
 ## ───────── Everyday apps ─────────

@@ -245,3 +245,72 @@ def online():
             return True
     except OSError:
         return False
+
+
+# ---- app support chosen in the first-start window (delay-welcome, 2026-12-09) ---------------------------------
+# What the system runs besides its own apps: Windows (Wine, Delay Engine), Android (Waydroid), apps of other Linux
+# systems (Distrobox + Podman) and Mac (the Store's "use this instead" page). The choice is [AppChoice] in
+# delayosrc; the Store shows only the chosen sections and the Start menu only the chosen apps. A key that is not
+# there yet counts as chosen (systems from before this window keep everything they had).
+SUPPORT_KEYS = ("Windows", "Android", "Linux", "Mac")
+SUPPORT_PKGS = {"Windows": ["wine-staging", "wine-mono", "wine-gecko", "winetricks"],
+                "Android": ["waydroid", "waydroid-helper", "waydroid-script-git", "python-pyclip"],
+                "Linux": ["distrobox", "podman", "fuse-overlayfs"]}
+# the Start menu entries of a support (hidden through a copy in ~/.local/share/applications with NoDisplay=true)
+SUPPORT_APPS = {"Android": ["org.delayos.AndroidApps.desktop"]}
+
+
+def support():
+    """{Windows: {chosen, installed: [names], missing: [names]}, ...} for the first-start window."""
+    import kcfg
+    allp = [p for v in SUPPORT_PKGS.values() for p in v]
+    rc, o = sh(["pacman", "-Qq"] + allp, 10)
+    have = set(o.split())
+    res = {}
+    for k in SUPPORT_KEYS:
+        pk = SUPPORT_PKGS.get(k, [])
+        res[k] = {"chosen": kcfg.read("delayosrc", "AppChoice", k, "") != "false",
+                  "asked": kcfg.read("delayosrc", "AppChoice", k, "") != "",
+                  "installed": [p for p in pk if p in have],
+                  # the main package decides whether the support is there (the helpers are optional)
+                  "present": bool(pk) and pk[0] in have}
+    return res
+
+
+def set_support(choice):
+    """Write the choice ({Windows: bool, ...}) and show / hide the Start menu entries of each support."""
+    import configparser
+    appdir = os.path.expanduser("~/.local/share/applications")
+    for k in SUPPORT_KEYS:
+        on = bool(choice.get(k, True))
+        sh(["kwriteconfig6", "--file", "delayosrc", "--group", "AppChoice", "--key", k, "true" if on else "false"])
+        for app in SUPPORT_APPS.get(k, []):
+            mine = os.path.join(appdir, app)
+            if on:
+                # only the copy this function made (it says so) goes; one the person made stays
+                try:
+                    with open(mine, encoding="utf-8") as f:
+                        if "X-DelayOS-HiddenBy=delay-welcome" in f.read():
+                            os.remove(mine)
+                except OSError:
+                    pass
+                continue
+            src = os.path.join("/usr/share/applications", app)
+            cp = configparser.RawConfigParser(strict=False, interpolation=None)
+            cp.optionxform = str
+            try:
+                cp.read(src, encoding="utf-8")
+            except (OSError, configparser.Error):
+                continue
+            if not cp.has_section("Desktop Entry"):
+                continue
+            cp.set("Desktop Entry", "NoDisplay", "true")
+            cp.set("Desktop Entry", "X-DelayOS-HiddenBy", "delay-welcome")
+            try:
+                os.makedirs(appdir, exist_ok=True)
+                with open(mine, "w", encoding="utf-8") as f:
+                    cp.write(f, space_around_delimiters=False)
+            except OSError:
+                pass
+    sh(["kbuildsycoca6"], 60)
+    return {"ok": True}

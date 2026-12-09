@@ -25,6 +25,14 @@
 ## Do not move here: anything the live session or the installer itself needs, packages that create
 ## users/groups the live user is put into, kernels and drivers.
 
+## ───────── Apps of other Linux systems ─────────
+# "Linux app support" (Store > 리눅스 앱, .deb / .rpm): installed with the system (2026-12-09, LiuBang: it has
+# to be there without a click, ~106 MB); removed after the first sign-in when Linux apps are not chosen in
+# the first-start window (delay-welcome). Each distribution's image still downloads on first use.
+distrobox
+podman
+fuse-overlayfs
+
 ## ───────── Windows apps (Wine) ─────────
 wine-staging
 wine-mono

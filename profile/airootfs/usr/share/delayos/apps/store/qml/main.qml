@@ -122,6 +122,13 @@ Window {
         { id: "android", label: qsTr("Android 앱"), hint: qsTr("별도 앱에서 열림"), icon: "smartphone", run: ["delay-android-apps"] }
     ]
     function navTo(it) { if (it.run) sys.detach(it.run); else pick(it.id) }
+    // the sections of the kinds of apps chosen in "앱 지원" (delay-welcome, [AppChoice] in delayosrc; a key not
+    // written yet counts as chosen). Read when the Store starts.
+    readonly property var chosen: ({ windows: sys.kread("delayosrc", "AppChoice", "Windows") !== "false",
+                                     android: sys.kread("delayosrc", "AppChoice", "Android") !== "false",
+                                     linuxapps: sys.kread("delayosrc", "AppChoice", "Linux") !== "false",
+                                     macapps: sys.kread("delayosrc", "AppChoice", "Mac") !== "false" })
+    function shown(list) { return list.filter(function(it) { return win.chosen[it.id] !== false }) }
 
     // ---- shared store state --------------------------------------------------
     QtObject {
@@ -327,9 +334,9 @@ Window {
         Column {
             id: navCol
             x: 10; y: 78; spacing: 4
-            Repeater { model: win.railMain; NavPill { item: modelData } }
-            SText { x: 16; topPadding: 14; bottomPadding: 6; text: qsTr("다른 운영 체제의 앱"); color: Theme.text3; font.pixelSize: 11; font.weight: Font.DemiBold }
-            Repeater { model: win.railMore; NavPill { item: modelData } }
+            Repeater { model: win.shown(win.railMain); NavPill { item: modelData } }
+            SText { visible: win.shown(win.railMore).length > 0; x: 16; topPadding: 14; bottomPadding: 6; text: qsTr("다른 운영 체제의 앱"); color: Theme.text3; font.pixelSize: 11; font.weight: Font.DemiBold }
+            Repeater { model: win.shown(win.railMore); NavPill { item: modelData } }
         }
         Rectangle {
             x: 10; width: parent.width - 20

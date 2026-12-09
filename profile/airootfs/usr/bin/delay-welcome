@@ -1,7 +1,7 @@
 #!/usr/bin/python3 -IS
-# 하는 일: "시작하기" 창을 켜는 시작 파일이에요. 첫 로그인 안내와 라이브 화면의 "설치/먼저 써 보기"를 보여 줘요.
+# 하는 일: "앱 지원" 창(Windows·Android·Linux·Mac 앱 고르기)을 켜는 시작 파일이에요. 라이브 화면의 "설치/먼저 써 보기"도 보여 줘요.
 # 부르는 곳: 시작 메뉴(org.delayos.Welcome.desktop), delay-welcome-session(--live, --autostart), delay-install-start.
-# DelayOS 시작하기 (org.delayos.Welcome). `delay-welcome --autostart` exits at once when the wizard was finished or in the live session.
+# DelayOS 앱 지원 (org.delayos.Welcome). `delay-welcome --autostart` exits at once when it was finished or skipped or in the live session.
 #   delay-welcome --live   live medium: "Install DelayOS" / "Try it first" (delay-welcome-session, first login)
 import os
 import sys
@@ -40,5 +40,5 @@ def ctx():
     return {"installer": Installer()}
 
 
-title = {"org.delayos.LiveWelcome": tr("DelayOS 설치")}.get(APP_ID) or tr("시작하기")
+title = {"org.delayos.LiveWelcome": tr("DelayOS 설치")}.get(APP_ID) or tr("앱 지원")
 sys.exit(run_app(APP_ID, title, QML_FILE, icon="delayos-welcome", extra_ctx=ctx))
