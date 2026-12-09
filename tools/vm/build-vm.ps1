@@ -133,7 +133,14 @@ switch ($Action) {
     G sh -Cmd 'systemctl is-active -q filesrv || systemd-run --unit=filesrv --collect --working-directory=/mnt/work python3 -m http.server 8080' | Out-Null
     # wait until the file server answers (2 s were not always enough: the .sha256 download failed first and "fetch" left only a .iso.new)
     for ($i = 0; $i -lt 30; $i++) { curl.exe -fsI "http://${ip}:8080/$sub/" -o NUL 2>$null; if ($LASTEXITCODE -eq 0) { break }; Start-Sleep 1 }
-    $names = (G sh -Cmd "cd /mnt/work/$sub && ls -t delayos-*.iso | head -n 1") -split "`n" | Where-Object { $_ -match '\.iso$' }
+    # every ISO whose copy here is missing or differs (a global and a ko build in a row: both), not only the newest
+    $list = (G sh -Cmd "cd /mnt/work/$sub && cat delayos-*.iso.sha256 2>/dev/null") -split "`n" | Where-Object { $_ -match '^[0-9a-f]{64}\s+\S+\.iso\s*$' }
+    $names = foreach ($l in $list) {
+      $h, $f = $l.Trim() -split '\s+'
+      $local = "$Dir\$sub\$f.sha256"
+      if (-not (Test-Path "$Dir\$sub\$f") -or -not (Test-Path $local) -or ((Get-Content $local -TotalCount 1) -split '\s+')[0] -ne $h) { $f }
+    }
+    if (-not $names) { "every ISO of the build VM is here already" }
     foreach ($n in $names) {
       $n = $n.Trim()
       curl.exe -fsS -o "$Dir\$sub\$n.sha256.new" "http://${ip}:8080/$sub/$n.sha256"
