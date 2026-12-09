@@ -16,23 +16,21 @@ DelayOS는 Arch Linux와 KDE Plasma 6(Wayland) 위에 만든 게이밍 중심 �
 
 > 지금은 **베타**입니다. 실제 하드웨어에서 확인하지 못한 기능은 문서에 그렇게 적어 두었습니다.
 
-**[ISO 다운로드](https://delayos.org/download/)**. 현재 릴리스: **2026.12.07** (각 2.8 GB). 파일은 dl.delayos.org와 [SourceForge](https://sourceforge.net/projects/delayos/files/2026.12.07/)에서 받습니다(ISO가 GitHub Releases의 파일당 2 GB 제한보다 큽니다). 사이트: [delayos.org](https://delayos.org/ko/). 릴리스 노트: [docs/ko/release-notes-2026.12.07.md](docs/ko/release-notes-2026.12.07.md). 커뮤니티: [Discord](https://discord.gg/fVCsG8GNu).
+**[ISO 다운로드](https://delayos.org/download/)**. 현재 릴리스: **2026.12.09** (각 2.7 GB). 파일은 dl.delayos.org와 [SourceForge](https://sourceforge.net/projects/delayos/files/2026.12.09/)에서 받습니다(ISO가 GitHub Releases의 파일당 2 GB 제한보다 큽니다). 사이트: [delayos.org](https://delayos.org/ko/). 릴리스 노트: [docs/ko/release-notes-2026.12.09.md](docs/ko/release-notes-2026.12.09.md). 커뮤니티: [Discord](https://discord.gg/fVCsG8GNu).
 
 | ISO | 시작 언어 | SHA-256 |
 |---|---|---|
-| `delayos-2026.12.07-ko-x86_64.iso` | 한국어 (한글 입력기, 한글 글꼴, Asia/Seoul) | `0f63fd25c0b263cc8d4c51c2687efd6e04103d2759a86eb476c841355cb2d5b4` |
-| `delayos-2026.12.07-global-x86_64.iso` | 영어 (한국어와 일부 번역된 18개 언어는 시스템 언어를 따름) | `29a816cb2c40ed23abf8df18a26cd1c86ae86d72746b1531fd33064ea0c5df49` |
+| `delayos-2026.12.09-ko-x86_64.iso` | 한국어 (한글 입력기, 한글 글꼴, Asia/Seoul) | `7c12a5ea112beedbf9bcce85587964b66e168f1c293eb44ede3da7cf360e1ea4` |
+| `delayos-2026.12.09-global-x86_64.iso` | 영어 (한국어와 일부 번역된 18개 언어는 시스템 언어를 따름) | `f677a56f75d0a7240d02789d34a14e52f3c07d1e1c22088290f0e7ab805f9816` |
 
 1. ISO를 받고 `.sha256`으로 확인합니다: `sha256sum -c delayos-*.iso.sha256` (Windows: `Get-FileHash`).
 2. Rufus(ISO 모드 또는 DD 모드), balenaEtcher, `dd`로 USB에 굽습니다.
 3. USB로 부팅해서(Secure Boot는 켠 채로 됩니다, 아래 참고) "DelayOS 설치"를 실행합니다. 설치하지 않고 라이브로 먼저 써 봐도 됩니다.
-4. 설치는 테스트 VM에서 약 7.5분 걸리고 인터넷 없이도 됩니다. 첫 시작 때 환영 앱이 고른 웹 브라우저와, 원하면 Android 앱 지원 등을 설치합니다.
+4. 설치는 테스트 VM에서 약 7.5분 걸리고 인터넷 없이도 됩니다. 처음 로그인하면 "앱 지원" 창에서 Windows, Android, Linux, Mac 앱 중 쓸 것을 고릅니다. 웹 브라우저와 다른 앱은 딜레이스토어에서 설치합니다.
 
 인터넷이 필요한 것: 웹 브라우저, NVIDIA 드라이버(NVIDIA GPU가 있는 PC에서 `delay-gpu-setup`이 설치 중 또는 인터넷이 연결된 첫 시작 때 `[delayos]`에서 설치), Android 앱 지원(약 1 GB 다운로드), LibreOffice·GIMP 같은 스토어 앱.
 
-**설치 프로그램의 두 가지 에디션** ("에디션 선택"):
-- **전체** (기본): Windows 앱과 게임(Wine + Proton), Steam, 스토어, KDE 부가 앱 전부. 2026.12.06.1을 새로 설치해 잰 값: 디스크 4.7 GB(Global, Korean은 5.0 GB), 패키지 1168개.
-- **라이트**: 바탕 화면, DelayOS 기본 앱, PDF 보기, 드라이버, 입력기, Windows 앱(Wine). 화면 효과는 가볍게, zram 상한은 작게 시작합니다. 게임용 Proton은 스토어에서 한 번에 설치하고, "모두 설치 (Full로 전환)"로 나머지도 받을 수 있습니다. 이번 릴리스에서는 크기를 재지 않았습니다.
+**에디션은 하나입니다** (2026.12.09부터): Windows 앱과 게임(Wine + Proton), Steam, Linux 앱 지원(Distrobox + Podman), 스토어, KDE 부가 앱이 함께 설치됩니다. 처음 로그인할 때 "앱 지원" 창에서 고르지 않은 것(Windows, Android, Linux, Mac 앱 지원)은 지워지고, 스토어와 시작 메뉴에서도 빠집니다. 시작 메뉴의 "앱 지원"에서 언제든 바꿀 수 있습니다. 2026.12.06.1을 새로 설치해 잰 값: 디스크 4.7 GB(Global, Korean은 5.0 GB), 패키지 1168개.
 
 자세한 내용: [docs/ko/install-edition.md](docs/ko/install-edition.md).
 

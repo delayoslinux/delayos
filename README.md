@@ -16,23 +16,21 @@ DelayOS is a gaming-focused distribution built on Arch Linux and KDE Plasma 6 (W
 
 ## Download (no build needed)
 
-**[Download the ISO](https://delayos.org/download/)**. Current release: **2026.12.07** (2.8 GB each). The files are served from dl.delayos.org and [SourceForge](https://sourceforge.net/projects/delayos/files/2026.12.07/) (an ISO is larger than GitHub's 2 GB release file limit). Website: [delayos.org](https://delayos.org/). Release notes: [docs/en/release-notes-2026.12.07.md](docs/en/release-notes-2026.12.07.md). Community: [Discord](https://discord.gg/fVCsG8GNu).
+**[Download the ISO](https://delayos.org/download/)**. Current release: **2026.12.09** (2.7 GB each). The files are served from dl.delayos.org and [SourceForge](https://sourceforge.net/projects/delayos/files/2026.12.09/) (an ISO is larger than GitHub's 2 GB release file limit). Website: [delayos.org](https://delayos.org/). Release notes: [docs/en/release-notes-2026.12.09.md](docs/en/release-notes-2026.12.09.md). Community: [Discord](https://discord.gg/fVCsG8GNu).
 
 | ISO | Starts in | SHA-256 |
 |---|---|---|
-| `delayos-2026.12.07-global-x86_64.iso` | English (Korean and 18 partly translated languages follow the system language) | `29a816cb2c40ed23abf8df18a26cd1c86ae86d72746b1531fd33064ea0c5df49` |
-| `delayos-2026.12.07-ko-x86_64.iso` | Korean (Hangul input, Korean fonts, Asia/Seoul) | `0f63fd25c0b263cc8d4c51c2687efd6e04103d2759a86eb476c841355cb2d5b4` |
+| `delayos-2026.12.09-global-x86_64.iso` | English (Korean and 18 partly translated languages follow the system language) | `f677a56f75d0a7240d02789d34a14e52f3c07d1e1c22088290f0e7ab805f9816` |
+| `delayos-2026.12.09-ko-x86_64.iso` | Korean (Hangul input, Korean fonts, Asia/Seoul) | `7c12a5ea112beedbf9bcce85587964b66e168f1c293eb44ede3da7cf360e1ea4` |
 
 1. Download the ISO and verify it: `sha256sum -c delayos-*.iso.sha256` (Windows: `Get-FileHash`).
 2. Write it to a USB stick with Rufus (ISO or DD mode), balenaEtcher, or `dd`.
 3. Boot the stick (Secure Boot can stay on, see below) and run "DelayOS Install". You can also just try the live session without installing.
-4. The installation takes about 7.5 minutes in our test VM and works without a network. At the first start, the Welcome app installs the web browser you pick and, if you want them, Android app support and other extras.
+4. The installation takes about 7.5 minutes in our test VM and works without a network. At the first sign-in, the "App support" window asks which of Windows, Android, Linux and Mac apps this PC runs. The web browser and other apps install from Delay Store.
 
 What needs a network: the web browser, the NVIDIA driver (`delay-gpu-setup` installs it from `[delayos]` on PCs with an NVIDIA GPU, during the installation or at the first start with a network), Android app support (about 1 GB download), and Store apps such as LibreOffice and GIMP.
 
-**Two editions in the installer** ("Choose your edition"):
-- **Full** (default): Windows apps and games (Wine + Proton), Steam, the Store and all KDE extras. Measured after a fresh install of 2026.12.06.1: 4.7 GB on disk (Global; 5.0 GB Korean), 1168 packages.
-- **Lite**: the desktop, the core DelayOS apps, a PDF viewer, drivers, input methods and Windows apps (Wine), with a lighter look and a smaller zram cap; Proton for games is one click in the Store, and "Install everything (switch to Full)" brings the rest. Its size was not measured for this release.
+**One edition** (since 2026.12.09): Windows apps and games (Wine + Proton), Steam, Linux app support (Distrobox + Podman), the Store and the KDE extras are installed together. At the first sign-in, the "App support" window removes the supports that are not chosen (Windows, Android, Linux, Mac apps) and takes them out of the Store and Start too; "App support" in Start changes it at any time. Measured after a fresh install of 2026.12.06.1: 4.7 GB on disk (Global; 5.0 GB Korean), 1168 packages.
 
 Details: [docs/en/install-edition.md](docs/en/install-edition.md).
 
