@@ -109,12 +109,15 @@ switch ($Action) {
     Put-Seed 'iso-build.sh'
     [IO.File]::WriteAllText("$Dir\build.env", (($Env -split '\s+' | Where-Object { $_ }) -join "`n") + "`n")
     G put -Src "$Dir\build.env" -Dst /root/build.env | Out-Null
+    # the last build's exit code goes first: "wait" right after this must not report the previous build as ended
+    G sh -Cmd 'rm -f /mnt/work/DONE' | Out-Null
     G bg -Unit build -Cmd 'bash /root/iso-build.sh'
   }
   'status' { G sh -Cmd ' systemctl is-active build 2>/dev/null; cat /mnt/work/DONE 2>/dev/null; tail -n 15 /mnt/work/build.log | cut -c1-300' }
   'wait' {
     while ($true) {
-      $r = G sh -Cmd 'systemctl is-active build >/dev/null 2>&1 && echo RUNNING || { echo ENDED; cat /mnt/work/DONE 2>/dev/null; }'
+      # ended = unit stopped AND exit code written (a unit that is still starting has neither)
+      $r = G sh -Cmd 'systemctl is-active build >/dev/null 2>&1 && echo RUNNING || { [ -s /mnt/work/DONE ] && { echo ENDED; cat /mnt/work/DONE; } || echo STARTING; }'
       if ($r -match 'ENDED') { $r; break }
       Start-Sleep 60
     }
