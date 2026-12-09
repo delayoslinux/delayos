@@ -1082,7 +1082,7 @@ class Backend(QObject):
         self._drv_sig = None
         self._drv_poll()
         if ok:
-            self.toast.emit("pill", tr("이제 안전하게 뺄 수 있어요"), "")
+            self.toast.emit("pill", "", tr("이제 안전하게 뺄 수 있어요"))
         else:
             self.error.emit(tr("사용 중인 파일이 있어 꺼낼 수 없어요. 열린 파일을 닫고 다시 해 보세요"))
         return ok
