@@ -128,7 +128,8 @@ switch ($Action) {
     # destroys an ISO that is already there.
     $sub = 'out'
     New-Item -ItemType Directory -Force "$Dir\$sub" | Out-Null
-    $ip = (& "$vmw\vmrun.exe" -T ws getGuestIPAddress $vmx).Trim()
+    # right after "start" the guest has no address yet: up to a minute
+    for ($i = 0; $i -lt 12; $i++) { $ip = (& "$vmw\vmrun.exe" -T ws getGuestIPAddress $vmx).Trim(); if ($ip -match '^\d+\.\d+\.\d+\.\d+$') { break }; Start-Sleep 5 }
     if ($ip -notmatch '^\d+\.\d+\.\d+\.\d+$') { throw "no guest IP address: $ip" }
     G sh -Cmd 'systemctl is-active -q filesrv || systemd-run --unit=filesrv --collect --working-directory=/mnt/work python3 -m http.server 8080' | Out-Null
     # wait until the file server answers (2 s were not always enough: the .sha256 download failed first and "fetch" left only a .iso.new)
