@@ -630,6 +630,9 @@ do_kernel_install() {
   if [[ -n $en && $src == cachyos ]]; then
     say2 "linux-cachyos ($en) 설치" "Installing linux-cachyos ($en)"
     local cx=(); pkg_installed linux-delayos-nvidia-open && cx+=(linux-cachyos-nvidia-open)
+    if (( ${#cx[@]} )) && ! pacman -Si linux-cachyos-nvidia-open >/dev/null 2>&1; then
+      fail2 "linux-cachyos용 NVIDIA 모듈을 찾지 못해 설치하지 않습니다 (화면이 안 나올 수 있음)" "No NVIDIA module for linux-cachyos was found, so it is not installed (there could be no picture)"; return 1
+    fi
     "${PACMAN[@]}" -S --needed linux-cachyos linux-cachyos-headers "${cx[@]}" || { fail2 "linux-cachyos 설치 실패" "Installing linux-cachyos failed"; return 1; }
     grub_default_kernel linux-cachyos
   elif [[ -n $en && $src == delayos ]] && pacman -Si "linux-delayos-$en" >/dev/null 2>&1; then
@@ -649,7 +652,18 @@ do_kernel_install() {
     grub_default_kernel "$k"
   elif ls "$LOCAL_KERNEL_DIR"/linux-delayos-v3-[0-9]*.pkg.tar.zst >/dev/null 2>&1; then
     say2 "linux-delayos-v3 (ISO에 포함된 x86-64-v3 빌드) 설치" "Installing linux-delayos-v3 (the x86-64-v3 build included in the ISO)"
-    "${PACMAN[@]}" -U --needed "$LOCAL_KERNEL_DIR"/linux-delayos-v3-*.pkg.tar.zst || { fail2 "linux-delayos-v3 설치 실패" "Installing linux-delayos-v3 failed"; return 1; }
+    # 12-10: the directory holds every split package of the build (-nvidia-open on any GPU, -dbg of about 1 GB):
+    # only the kernel, its headers and the modules linux-delayos has here, like the repository branch above
+    local lf=() m p
+    for p in "$LOCAL_KERNEL_DIR"/linux-delayos-v3-[0-9]*.pkg.tar.zst "$LOCAL_KERNEL_DIR"/linux-delayos-v3-headers-[0-9]*.pkg.tar.zst; do [[ -e $p ]] && lf+=("$p"); done
+    for m in nvidia-open xpadneo v4l2loopback r8125; do
+      pkg_installed "linux-delayos-$m" || continue
+      for p in "$LOCAL_KERNEL_DIR"/linux-delayos-v3-$m-[0-9]*.pkg.tar.zst; do [[ -e $p ]] && lf+=("$p"); done
+    done
+    if pkg_installed linux-delayos-nvidia-open && ! compgen -G "$LOCAL_KERNEL_DIR/linux-delayos-v3-nvidia-open-[0-9]*.pkg.tar.zst" >/dev/null; then
+      fail2 "ISO에 linux-delayos-v3용 NVIDIA 모듈이 없어 설치하지 않습니다" "The ISO has no NVIDIA module for linux-delayos-v3, so it is not installed"; return 1
+    fi
+    "${PACMAN[@]}" -U --needed "${lf[@]}" || { fail2 "linux-delayos-v3 설치 실패" "Installing linux-delayos-v3 failed"; return 1; }
     grub_default_kernel linux-delayos-v3
   elif [[ -n $en ]]; then
     fail2 "이 CPU 수준($en)용 커널이 저장소에 아직 없습니다. linux-delayos를 그대로 사용합니다." "The repository has no kernel for this CPU level ($en) yet. Keeping linux-delayos."; return 1
@@ -747,6 +761,11 @@ case "$cmd" in
     net=0
     for (( i = 0; i < 61; i++ )); do online && { net=1; break; }; (( i < 60 )) && sleep 10; done
     (( net )) || { say2 "네트워크 없음: 다음 부팅 때 다시 시도합니다" "No network: trying again at the next boot"; exit 0; }
+    # 12-10: another package operation (the user, delay-online-setup) may hold the lock for long on a slow link:
+    # wait up to 30 min, and when it is still held stay pending for the next boot (do_enable gives up after 3 min
+    # with rc 1, which dropped the request for good)
+    for (( i = 0; i < 360; i++ )); do [[ -e /var/lib/pacman/db.lck ]] || break; sleep 5; done
+    [[ -e /var/lib/pacman/db.lck ]] && { say2 "다른 패키지 작업이 계속 실행 중: 다음 부팅 때 다시 시도합니다" "Another package operation is still running: trying again at the next boot"; exit 0; }
     if [[ $DELAY_KO == 1 ]]; then notify_users "CPU 최적화 패키지 설치 중" "이 PC의 CPU에 맞춘 패키지로 바꾸고 있습니다. 끝날 때까지 PC를 끄지 마세요."
     else notify_users "Installing CPU-optimized packages" "Switching to packages built for this PC's CPU. Do not turn off the PC until it is done."; fi
     ( do_enable ) >> "$LOG" 2>&1

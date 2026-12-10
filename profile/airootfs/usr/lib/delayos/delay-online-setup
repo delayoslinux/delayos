@@ -130,6 +130,9 @@ cmd_run() {
   for i in $(seq 60); do online && break; sleep 10; done
   online || { say "no network: trying again at the next start"; return 0; }
   . /usr/lib/delayos/delay-lang.sh
+  # 12-10: the first boot can also run delay-cpu-opt.service (Type=exec, so After= only orders the starts):
+  # wait while it switches packages (up to 1 h), else both raced for the pacman lock and one of them failed
+  for i in $(seq 720); do systemctl -q is-active delay-cpu-opt.service || break; sleep 5; done
   wait_lock
   if grep -qx devtools "$PENDING"; then
     mapfile -t dev < <(cmd_devtools_targets)
@@ -172,7 +175,9 @@ cmd_run() {
     # fresh package lists with a full upgrade (delay-gpu-setup installs with -S: no partial upgrade)
     "${PACMAN[@]}" -Syu >> "$LOG" 2>&1 || true
     /usr/local/bin/delay-gpu-setup --quiet >> "$LOG" 2>&1
-    if installed nvidia-utils; then
+    # 12-10: done only when delay-gpu-setup did not queue it again (nvidia-utils alone said "installed" while a
+    # kernel's -nvidia-open module was still missing)
+    if installed nvidia-utils && ! grep -qx nvidia "$PENDING" 2>/dev/null; then
       say "NVIDIA driver installed"
       lt "NVIDIA 드라이버 설치 완료" "NVIDIA driver installed"; t=$LT
       lt "PC를 다시 시작하면 NVIDIA 드라이버가 사용됩니다." "Restart the PC to use the NVIDIA driver."

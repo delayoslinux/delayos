@@ -86,8 +86,9 @@ want() { # install the missing ones of "$@" when that is possible right now
 }
 NV_580_PKGS=(lib32-nvidia-580xx-utils nvidia-580xx-settings nvidia-580xx-dkms nvidia-580xx-utils)
 # the kernels DelayOS builds NVIDIA modules for: linux-delayos and its CPU-level builds (-v3, -v4, -znver4, -znver5);
-# the anti-cheat kernel brings its own (linux-delayos-eac-nvidia-open, delay-eac)
-delay_kernels() { pacman -Qq 2>/dev/null | grep -E '^linux-delayos(-v3|-v4|-znver4|-znver5)?$'; }
+# the anti-cheat kernel brings its own (linux-delayos-eac-nvidia-open, delay-eac). 12-10: also linux-cachyos (delay-cpu-opt
+# --source cachyos): its linux-cachyos-nvidia-open was removed with the driver but never installed when the driver came later
+delay_kernels() { pacman -Qq 2>/dev/null | grep -E '^(linux-delayos(-v3|-v4|-znver4|-znver5)?|linux-cachyos)$'; }
 # every installed NVIDIA module package: <kernel>-nvidia-open (DelayOS and anti-cheat kernels) and the DKMS one
 nv_module_pkgs() { pacman -Qq 2>/dev/null | grep -E '^(linux-.*-nvidia-open|nvidia-open-dkms|nvidia-open|nvidia-open-lts)$'; }
 # the developer tools a DKMS driver needs (the ISO has none): headers of every DelayOS kernel + base-devel
@@ -200,7 +201,11 @@ elif (( nv_old )); then
 else
   # also the 580xx legacy driver of a card that is gone (it was left: a DKMS build at every kernel update and
   # nouveau blacklisted for nothing)
-  lt "NVIDIA GPU 없음" "No NVIDIA GPU"; drop_nvidia "$LT" 580
+  # 12-10: not in an automatic run (--quiet: delay-cpu-opt, the first boot) on a laptop: a dGPU switched off in the
+  # firmware (iGPU-only / Eco mode) is not on the PCI bus, and the whole driver was gone when it came back
+  if (( QUIET )) && compgen -G '/sys/class/power_supply/BAT*' >/dev/null && installed nvidia-utils; then
+    lt "NVIDIA GPU가 보이지 않음 (노트북: 꺼져 있을 수 있어 드라이버는 그대로 둠)" "No NVIDIA GPU visible (laptop: it may be switched off, so the driver stays)"
+  else lt "NVIDIA GPU 없음" "No NVIDIA GPU"; drop_nvidia "$LT" 580; fi
 fi
 
 # ---- Broadcom Wi-Fi chips only the proprietary "wl" driver runs (docs/ko/compatibility.md) ----
