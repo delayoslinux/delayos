@@ -1,5 +1,5 @@
 // 하는 일: 설정 페이지예요 — 프리셋(저지연/균형/고화질/저사양), Sober 설정 파일(config.json)의 모든 항목, 실행 방식(MangoHud·XWayland).
-// 부르는 곳: main.qml 의 페이지 Loader(files.sober), `delaystrap --settings`, 마법사 2단계(Wizard.qml).
+// 부르는 곳: main.qml 의 페이지 Loader(files.sober), `delaystrap --settings`.
 import QtQuick
 import QtQuick.Layouts
 import DelayUI

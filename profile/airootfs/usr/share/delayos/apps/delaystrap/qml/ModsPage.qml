@@ -1,5 +1,5 @@
 // 하는 일: 모드 페이지예요 — 마우스 커서와 사망 효과음을 바꾸고, 모드 폴더를 열거나 비워요.
-// 부르는 곳: main.qml 의 페이지 Loader(files.mods), 마법사 3단계(Wizard.qml).
+// 부르는 곳: main.qml 의 페이지 Loader(files.mods).
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Dialogs

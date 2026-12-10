@@ -1,5 +1,5 @@
 // 하는 일: 관리자 페이지예요 — Sober 설치·업데이트·복구·제거, 저장 공간 보기.
-// 부르는 곳: main.qml 의 페이지 Loader(files.manager), 마법사 5단계(Wizard.qml).
+// 부르는 곳: main.qml 의 페이지 Loader(files.manager).
 import QtQuick
 import QtQuick.Layouts
 import DelayUI

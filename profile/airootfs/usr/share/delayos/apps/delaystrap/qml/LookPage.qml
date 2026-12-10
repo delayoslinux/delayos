@@ -1,5 +1,5 @@
 // 하는 일: 외관 페이지예요 — 눈·빛 효과, 배경 그림, 테마(밝게/어둡게), 확대/축소.
-// 부르는 곳: main.qml 의 페이지 Loader(files.look), 마법사 4단계(Wizard.qml).
+// 부르는 곳: main.qml 의 페이지 Loader(files.look).
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Dialogs

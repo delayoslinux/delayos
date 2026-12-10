@@ -2,7 +2,7 @@
 # 하는 일: DelayStrap(Roblox 실행기) 창을 켜는 파이썬 쪽 시작 파일이에요. 게임 실행 자체는 /usr/bin/delaystrap이 해요.
 # 부르는 곳: /usr/bin/delaystrap과 apps/delaystrap/launch(launch.c)가 창이 필요할 때 실행해요. delay-launch, prefork.py도 실행해요.
 # DelayStrap window (org.delayos.delaystrap), the Python side of /usr/bin/delaystrap (it and launch exec this):
-#   delaystrap                 the window (first run: the setup wizard)
+#   delaystrap                 the window (first run: the one-screen welcome)
 #   delaystrap --settings      the window on its settings pages
 #   delaystrap --install [URI] Sober is missing: install it, then start Roblox (with the link)
 import sys

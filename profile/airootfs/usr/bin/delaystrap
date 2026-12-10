@@ -3,7 +3,7 @@
 # 부르는 곳: delaystrap.desktop(--settings), roblox 링크 처리(mimeapps), apps/delaystrap/launch가 없을 때 대신 쓰는 경로(delay-cache-build가 연결).
 # DelayStrap, the DelayOS Roblox launcher (docs/ko/delaystrap.md). Roblox runs in Sober (Flathub
 # org.vinegarhq.Sober, VinegarHQ, proprietary freeware, installed on demand and never shipped by DelayOS).
-#   delaystrap                         the DelayStrap window (first run: setup wizard)
+#   delaystrap                         the DelayStrap window (first run: the one-screen welcome)
 #   delaystrap --settings              the window on its settings pages
 #   delaystrap --play [URI]            start Roblox now
 #   delaystrap roblox://... | roblox-player:...    the browser's "Play" button (x-scheme-handler)

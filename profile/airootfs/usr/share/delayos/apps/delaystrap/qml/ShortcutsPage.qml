@@ -1,5 +1,5 @@
 // 하는 일: 바로 가기 페이지예요 — 바탕화면·시작 메뉴 아이콘, 게임 바로 가기(Place ID, 비공개 서버)를 만들어요.
-// 부르는 곳: main.qml 의 페이지 Loader(files.shortcuts), 마법사 1단계(Wizard.qml).
+// 부르는 곳: main.qml 의 페이지 Loader(files.shortcuts).
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Dialogs
