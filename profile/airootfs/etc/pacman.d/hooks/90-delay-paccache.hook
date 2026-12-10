@@ -1,5 +1,5 @@
-# DelayOS (round 18 diet): the package cache keeps one file per installed package (the installed version,
-# for a reinstall without the network) and nothing of removed ones. pacman itself keeps every downloaded
+# DelayOS (round 18 diet, 12-11: nothing kept): once installed, a package file is not needed any more, like
+# an installer after the program is set up. The cache is emptied after every transaction. pacman itself keeps every downloaded
 # version forever: a year of updates is easily 10+ GB under /var/cache/pacman/pkg. Rolling back the
 # whole system is what the btrfs snapshots are for (snapper). The same as Settings' "clean cache"
 # (delay-sys-helper clean-cache), after every transaction.
@@ -13,4 +13,4 @@ Target = *
 [Action]
 Description = DelayOS: trimming the package cache...
 When = PostTransaction
-Exec = /bin/sh -c 'command -v paccache >/dev/null || exit 0; paccache -rqk1; paccache -rquk0; exit 0'
+Exec = /bin/sh -c 'command -v paccache >/dev/null || exit 0; paccache -rqk0; exit 0'

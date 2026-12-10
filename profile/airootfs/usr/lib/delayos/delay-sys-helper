@@ -10,7 +10,7 @@
 #   set-lang LOCALE     the system language (delay-setlang LOCALE <home of the calling user>), Settings › 시간 및 언어
 #   remove PKG...       pacman -Rns
 #   upgrade             pacman -Syu (+ the kernel headers and compilers DKMS needs, delay-online-setup devtools-targets)
-#   clean-cache         paccache -rk1 + -ruk0 (or pacman -Sc)
+#   clean-cache         paccache -rk0: the cache emptied (or pacman -Sc)
 #   android-init        old name of delay-android-helper init (LineageOS without Google apps, container not enabled)
 #   enable-service UNIT systemctl enable --now (whitelisted units only)
 #   cpu-opt enable|disable|kernel-install|kernel-remove   delay-cpu-opt (CPU-optimized packages)
@@ -215,7 +215,7 @@ case "$cmd" in
     ;;
   clean-cache)
     # the newest copy of each installed package stays (a downgrade needs it); nothing of removed ones
-    if command -v paccache >/dev/null; then paccache -rk1 || exit $?; exec paccache -ruk0; else exec "${PACMAN[@]}" -Sc; fi
+    if command -v paccache >/dev/null; then exec paccache -rk0; else exec "${PACMAN[@]}" -Sc; fi
     ;;
   tools-service)
     unit="${1:-}"; act="${2:-}"

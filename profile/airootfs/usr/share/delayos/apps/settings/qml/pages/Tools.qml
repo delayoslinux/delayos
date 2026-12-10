@@ -189,7 +189,7 @@ SPage {
             { id: "mirrors", icon: "g:swap", title: qsTr("다운로드 미러 순위 다시 매기기"), cmd: ["tools-mirrors"], btn: qsTr("실행"),
               ask: qsTr("Arch 미러의 속도를 잰 뒤 빠른 미러마다 실제로 파일을 내려받아 확인하고, 오류(429 등)를 내거나 느린 미러는 빼고 빠른 순서로 미러 목록을 다시 씁니다. 이전 목록은 mirrorlist.delay-bak으로 남습니다.") },
             { id: "cache", icon: "drive-harddisk", title: qsTr("패키지 캐시 정리"), cmd: ["clean-cache"], btn: qsTr("정리"),
-              ask: qsTr("설치된 패키지마다 최신 파일 하나만 남기고, 제거된 패키지의 파일은 모두 지웁니다.") },
+              ask: qsTr("내려받아 둔 패키지 파일을 모두 지웁니다. 이미 설치된 프로그램에는 영향이 없습니다.") },
             { id: "orphans", icon: "edit-delete", title: qsTr("필요 없는 패키지 제거"), cmd: ["tools-orphans"], btn: qsTr("제거"),
               ask: qsTr("다른 패키지를 위해 설치되었지만 이제 아무것도 쓰지 않는 패키지를 제거합니다.") },
             { id: "reinstall", icon: "view-refresh", title: qsTr("모든 패키지 다시 설치"), cmd: ["tools-reinstall"], btn: qsTr("다시 설치"),
