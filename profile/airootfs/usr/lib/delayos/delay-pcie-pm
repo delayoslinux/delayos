@@ -26,6 +26,16 @@
 #
 # Called by usr/lib/udev/rules.d/62-delay-pcie-pm.rules at boot (the PCI host bridge), when an NVMe disk or a
 # SATA port appears and when a mains supply goes online or offline.
+#
+# Round 19: an event only does its own part. A board with eight SATA ports used to run the whole script eight
+# times at boot, each run looking at every port and every NVMe drive again. $1 = "sata" with the host name in
+# $2 (only that port), "nvme" (the drives, no SATA ports); the ASPM policy is one read and is checked every
+# time. No argument (the host bridge at boot, a mains supply going online or offline, delay-gamemode-root):
+# everything, as before.
+what=${1:-all}
+hosts="host*"
+if [ "$what" = sata ]; then hosts=${2:-host*}; fi
+if [ "$what" = nvme ]; then hosts=; fi
 ac=1
 for t in /sys/class/power_supply/*/type; do
   [ -r "$t" ] || continue
@@ -35,11 +45,26 @@ for t in /sys/class/power_supply/*/type; do
   if [ "$online" = 1 ]; then ac=1; break; fi
   ac=0
 done
+# "On battery" needs a battery. A PC without one (a desktop or mini PC whose firmware still lists an AC
+# adapter that reads "offline") is on mains power: it got the battery settings (latency) for nothing.
+# Batteries of mice, keyboards and headsets (scope "Device") do not count. Only looked at when the mains
+# supply reads offline, so a desktop without such an adapter never gets here.
+if [ "$ac" = 0 ]; then
+  ac=1
+  for t in /sys/class/power_supply/*/type; do
+    [ -r "$t" ] || continue
+    read -r type < "$t" || continue
+    [ "$type" = Battery ] || continue
+    scope=; [ -r "${t%/type}/scope" ] && read -r scope < "${t%/type}/scope"
+    [ "$scope" = Device ] || { ac=0; break; }
+  done
+fi
 
 p=/sys/module/pcie_aspm/parameters/policy
 if [ -w "$p" ]; then
   if [ "$ac" = 1 ]; then want=performance; else want=default; fi
-  case $(cat "$p" 2>/dev/null) in
+  cur=; read -r cur < "$p" 2>/dev/null       # one line: "default [performance] powersave ..." (read, no cat)
+  case $cur in
     *"[$want]"*) ;;
     *) echo "$want" > "$p" 2>/dev/null ;;
   esac
@@ -49,7 +74,7 @@ fi
 # 100000 is the kernel's built-in default (drivers/nvme/host/core.c).
 b=/sys/module/nvme_core/parameters/default_ps_max_latency_us
 boot=; [ -r "$b" ] && read -r boot < "$b"      # no file: a PC without NVMe (the module is not loaded)
-if [ "$boot" = 0 ]; then
+if [ "$boot" = 0 ] && [ "$what" != sata ]; then
   if [ "$ac" = 1 ]; then want=0; else want=100000; fi
   for f in /sys/class/nvme/nvme*/power/pm_qos_latency_tolerance_us; do
     [ -w "$f" ] || continue          # a drive without APST has no such file
@@ -61,7 +86,7 @@ fi
 # SATA link power management: "max_performance" (the link never sleeps) on mains power and on desktops; on
 # battery the value the kernel or firmware had chosen for that port (mobile chipsets: med_power_with_dipm),
 # kept in /run when it is first replaced. A port that cannot do it has no such file or says "supported: 0".
-for f in /sys/class/scsi_host/host*/link_power_management_policy; do
+for f in /sys/class/scsi_host/$hosts/link_power_management_policy; do
   [ -w "$f" ] || continue
   h=${f%/link_power_management_policy}
   s=; [ -r "$h/link_power_management_supported" ] && read -r s < "$h/link_power_management_supported"

@@ -206,16 +206,27 @@ if [[ $ROOT_DISK == hdd && -w $S/block/$blk/queue/read_ahead_kb ]] && (( $(<"$S/
 fi
 
 # Background jobs that wake the disk and CPU while the user works: on potato and low they wait for an
-# idle PC: no catch-up run right after boot (Persistent=false) and up to 6 h of random delay
+# idle PC: no catch-up run right after boot (Persistent=false) and up to 6 h of random delay.
+# fstrim.timer keeps its catch-up (round 19): it is due once a week at Monday 00:00, and without the catch-up
+# it only ran on a PC that happened to be switched on in the six hours after that, which a home PC is not: the
+# weekly TRIM (the one that covers ext4, xfs and FAT partitions; btrfs has discard=async) never ran on these
+# tiers. systemd applies the random delay to a catch-up run too (systemd.timer, Persistent=), so it still
+# does not start with the boot but at some moment of the next six hours of use.
 TIMERS=(archlinux-keyring-wkd-sync.timer fstrim.timer delay-snapshot-daily.timer)
 CHANGED=0
 for t in "${TIMERS[@]}"; do
   f=/etc/systemd/system/$t.d/90-delay-tier.conf
   if [[ $TIER == potato || $TIER == low ]]; then
-    put_file "$f" "$HEAD
+    if [[ $t == fstrim.timer ]]; then
+      put_file "$f" "$HEAD
+[Timer]
+RandomizedDelaySec=6h"
+    else
+      put_file "$f" "$HEAD
 [Timer]
 RandomizedDelaySec=6h
 Persistent=false"
+    fi
   else
     put_file "$f" ""
   fi

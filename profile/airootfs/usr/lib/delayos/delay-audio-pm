@@ -22,6 +22,20 @@ for t in /sys/class/power_supply/*/type; do
   if [ "$online" = 1 ]; then mains=yes; break; fi
   mains=no                      # stays "no" only if every mains supply is offline
 done
+# "On battery" needs a battery. A PC without one (a desktop or mini PC whose firmware still lists an AC
+# adapter that reads "offline") is on mains power: it got the battery settings (latency) for nothing.
+# Batteries of mice, keyboards and headsets (scope "Device") do not count. Only looked at when the mains
+# supply reads offline, so a desktop without such an adapter never gets here.
+if [ "$mains" = no ]; then
+  mains=yes
+  for t in /sys/class/power_supply/*/type; do
+    [ -r "$t" ] || continue
+    read -r type < "$t" || continue
+    [ "$type" = Battery ] || continue
+    scope=; [ -r "${t%/type}/scope" ] && read -r scope < "${t%/type}/scope"
+    [ "$scope" = Device ] || { mains=no; break; }
+  done
+fi
 read -r cur < "$p" || exit 0
 if [ "$mains" = yes ]; then
   [ "$cur" = 0 ] && exit 0

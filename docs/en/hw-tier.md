@@ -54,7 +54,7 @@ The RAM thresholds allow for the fact that a PC with "4 GB / 8 GB / 16 GB module
 | sched-ext (scx_lavd) | Not loaded, kernel BORE | Not loaded, kernel BORE | Not loaded, kernel BORE | Round 17: BORE is the default on every tier (measured wake-up latency 484 µs avg / 2.8 ms p99 against scx_lavd 1574 µs / 17.2 ms, docs/reports/round17.md). sched-ext only starts when chosen in Settings › System › Tools › CPU scheduler (experimental) |
 | zram compression | lz4 (when CPUs ≤ 2) | zstd | zstd | What a 2-core PC waits on during swapping is compression speed (lz4 is about 3x faster). Size follows the existing rule (RAM×1, ×1.5 under 3 GB, ×2 under 1.5 GB) |
 | journald | Memory only (volatile), max 24 MB, only when the root is on an HDD (or unknown). Default on SSD | Default | Default (50 MB on disk) | Avoids writing to a slow disk; logs are lost on reboot. 2026-12-01: fixed low raising the limit to 200 MB instead, and records of hangs and boot failures disappearing at the next boot on an SSD potato PC (bughunt D-10) |
-| Timers (keyring sync, fstrim, daily snapshot) | No catch-up right after boot, random delay up to 6 hours | Same | Default | So the disk and CPU are not woken up during use |
+| Timers (keyring sync, fstrim, daily snapshot) | No catch-up right after boot, random delay up to 6 hours. fstrim (round 19) keeps its catch-up, delayed by the same random time: without it the weekly TRIM only ran on a PC that was on at Monday 00:00 to 06:00 | Same | Default | So the disk and CPU are not woken up during use |
 | HDD root read-ahead | 2 MB | 2 MB | — | Sequential loading is bound by seeks |
 | App pre-start server (prefork) | None (the app-side `prefork.py` reads this file) | Yes | Yes | About 60 MB resident |
 | MGLRU `min_ttl_ms` | 0 if RAM is under 1.5 GB, 1000 above that | Same | 1000 | Protecting a 1-second working set during boot (when every page is younger than 1 second) invokes the OOM killer on small RAM: the cause of the 512 MB black screen (bughunt D-1). It is based on RAM, separate from the tier |
@@ -62,6 +62,34 @@ The RAM thresholds allow for the fact that a PC with "4 GB / 8 GB / 16 GB module
 zram and journald are settings read only at boot, so they apply from the boot after the tier changes (`/etc/systemd/*.conf.d/90-delay-tier.conf`,
 rewritten on every boot; use a different file name for values you set yourself). No kernel options were changed (no measured benefit).
 Per-tier adjustment of KWin effects, animations, and widgets is done on the shell side (`etc/xdg/plasma-workspace/env/delay-hwtier.sh`), which reads the same files.
+
+## Power source (mains power / battery)
+
+Next to the tier, a few settings follow the power source. Each is a small script under `/usr/lib/delayos` started by a udev rule
+(`62-delay-*.rules`) when the device appears and when a mains supply goes online or offline; nothing polls.
+A PC counts as "on battery" only when a mains supply reads offline **and** it has a battery of its own (round 19: batteries of mice,
+keyboards and headsets, scope `Device`, do not count). A desktop or mini PC whose firmware lists an AC adapter that reads "offline"
+used to get the battery settings.
+
+| Setting | Mains power, desktops | Battery | Script |
+|---|---|---|---|
+| PCIe ASPM policy | `performance` | firmware default | `delay-pcie-pm` |
+| NVMe idle power states (APST) | off | kernel default (up to 100 ms wake-up) | `delay-pcie-pm` |
+| SATA link power management | `max_performance` | the port's own value | `delay-pcie-pm` |
+| Wired NIC: EEE, ASPM L1, USB adapter autosuspend | off | as before | `delay-net-latency` |
+| Wi-Fi power saving | off | on (Intel cards: see `etc/modprobe.d/delay.conf`) | `delay-wifi-pm` |
+| Onboard sound power saving | off | as before | `delay-audio-pm` |
+| USB Bluetooth adapter autosuspend (round 19) | never | never while a device is connected; allowed with nothing connected | `delay-power-bt` |
+| PCI devices' runtime power management (round 19, **opt-in**) | untouched | `auto` for devices that say `on`, except graphics, network, NVMe, USB controllers, Intel ME | `delay-power-pci` |
+
+- Bluetooth: `options btusb enable_autosuspend=0` alone did not keep the adapter awake. systemd's hardware database lists most Intel,
+  Realtek, MediaTek and Qualcomm adapters, and `60-autosuspend.rules` switched autosuspend on for them when the USB device appeared,
+  on desktops too. `62-delay-power-bt.rules` runs after that and has the last word.
+- PCI runtime power management is off unless `/etc/delayos/battery-pci-pm` exists (`sudo mkdir -p /etc/delayos && sudo touch
+  /etc/delayos/battery-pci-pm`; remove the file to turn it off). It needs a real laptop to judge (which devices misbehave when they
+  sleep differs per model), so it is not a default. What it changed is listed in `/run/delay-power-pci` and put back on mains power.
+- `delay-pcie-pm` now gets told what appeared (`nvme`, `sata hostN`) and only looks at that; a board with eight SATA ports ran the
+  whole script eight times at boot.
 
 ## All tiers: reducing idle memory
 

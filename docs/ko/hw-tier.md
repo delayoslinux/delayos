@@ -54,7 +54,7 @@ RAM 기준은 "4 GB / 8 GB / 16 GB 모듈" PC가 MemTotal로 조금 덜 보이�
 | sched-ext (scx_lavd) | 로드 안 함, 커널 BORE | 로드 안 함, 커널 BORE | 로드 안 함, 커널 BORE | Round 17부터 모든 등급에서 BORE가 기본(측정: 깨우기 지연 평균 484 µs / p99 2.8 ms, scx_lavd는 1574 µs / 17.2 ms, docs/reports/round17.md). sched-ext는 설정 › 시스템 › 도구 › CPU 스케줄러 (실험)에서 고를 때만 켜짐 |
 | zram 압축 | lz4 (CPU ≤ 2일 때) | zstd | zstd | 2코어 PC가 스왑 중 기다리는 것은 압축 속도(lz4가 약 3배 빠름). 크기는 기존 규칙(RAM×1, 3 GB 미만 ×1.5, 1.5 GB 미만 ×2) |
 | journald | 루트가 HDD(또는 알 수 없음)일 때만 메모리에만(volatile), 최대 24 MB. SSD면 기본 | 기본 | 기본 (디스크 50 MB) | 느린 디스크에 쓰지 않음; 로그는 재부팅 시 사라짐. 2026-12-01: low가 한도를 200 MB로 오히려 올리던 것과, SSD인 potato PC에서 멈춤·부팅 실패의 기록이 다음 부팅에 사라지던 것을 고침(bughunt D-10) |
-| 타이머 (keyring 동기화, fstrim, 일일 스냅샷) | 부팅 직후 따라잡기 없음, 최대 6시간 무작위 지연 | 같음 | 기본 | 사용 중에 디스크·CPU를 깨우지 않게 |
+| 타이머 (keyring 동기화, fstrim, 일일 스냅샷) | 부팅 직후 따라잡기 없음, 최대 6시간 무작위 지연. fstrim(19차)은 따라잡기를 유지하되 같은 무작위 시간만큼 늦춰요: 따라잡기가 없으면 월요일 0~6시에 켜져 있던 PC에서만 주간 TRIM이 돌았어요 | 같음 | 기본 | 사용 중에 디스크·CPU를 깨우지 않게 |
 | HDD 루트 read-ahead | 2 MB | 2 MB | — | 순차 로드가 탐색(seek)에 묶임 |
 | 앱 미리 시작 서버(prefork) | 없음 (앱 쪽 `prefork.py`가 이 파일을 읽음) | 있음 | 있음 | 상주 약 60 MB |
 | MGLRU `min_ttl_ms` | RAM 1.5 GB 미만이면 0, 그 이상 1000 | 같음 | 1000 | 1초 작업 집합 보호는 부팅 중(모든 페이지가 1초보다 젊음) 작은 RAM에서 OOM 킬러를 부름: 512 MB 검은 화면의 원인(bughunt D-1). RAM 기준이라 등급과 따로 |
@@ -62,6 +62,32 @@ RAM 기준은 "4 GB / 8 GB / 16 GB 모듈" PC가 MemTotal로 조금 덜 보이�
 zram과 journald는 부팅할 때만 읽히는 설정이라 등급이 바뀐 다음 부팅부터 적용됩니다(`/etc/systemd/*.conf.d/90-delay-tier.conf`,
 매 부팅 다시 씀; 직접 바꿀 값은 다른 파일 이름으로). 커널 옵션은 바꾸지 않았습니다(측정된 이득이 없음).
 KWin 효과·애니메이션·위젯의 등급별 조정은 셸 쪽(`etc/xdg/plasma-workspace/env/delay-hwtier.sh`)이 같은 파일을 읽어 합니다.
+
+## 전원 (전원 연결 / 배터리)
+
+등급과 별도로, 몇 가지 설정은 전원 상태를 따라가요. 각각 `/usr/lib/delayos` 아래의 작은 스크립트이고, 장치가 잡힐 때와 충전기를 꽂거나 뺄 때
+udev 규칙(`62-delay-*.rules`)이 한 번씩 실행해요. 주기적으로 확인하는 것은 없어요.
+"배터리 사용 중"은 전원 어댑터가 꺼짐으로 읽히고 **동시에** PC 자체의 배터리가 있을 때만이에요 (19차: 마우스·키보드·헤드셋 배터리, scope `Device`는
+세지 않아요). 펌웨어가 "꺼짐"으로 읽히는 AC 어댑터를 보여 주는 데스크톱·미니 PC가 예전에는 배터리 설정을 받았어요.
+
+| 설정 | 전원 연결, 데스크톱 | 배터리 | 스크립트 |
+|---|---|---|---|
+| PCIe ASPM 정책 | `performance` | 펌웨어 기본값 | `delay-pcie-pm` |
+| NVMe 대기 절전 (APST) | 끔 | 커널 기본값 (깨어나는 데 최대 100 ms) | `delay-pcie-pm` |
+| SATA 링크 절전 | `max_performance` | 포트의 원래 값 | `delay-pcie-pm` |
+| 유선 랜: EEE, ASPM L1, USB 랜 어댑터 자동 절전 | 끔 | 원래대로 | `delay-net-latency` |
+| Wi-Fi 절전 | 끔 | 켬 (Intel 카드는 `etc/modprobe.d/delay.conf` 참고) | `delay-wifi-pm` |
+| 내장 사운드 절전 | 끔 | 원래대로 | `delay-audio-pm` |
+| USB 블루투스 어댑터 자동 절전 (19차) | 안 함 | 기기가 연결돼 있으면 안 함, 연결된 기기가 없을 때만 허용 | `delay-power-bt` |
+| PCI 장치 런타임 절전 (19차, **선택 기능**) | 건드리지 않음 | `on`인 장치를 `auto`로 (그래픽, 네트워크, NVMe, USB 컨트롤러, Intel ME 제외) | `delay-power-pci` |
+
+- 블루투스: `options btusb enable_autosuspend=0`만으로는 어댑터가 깨어 있지 않았어요. systemd 하드웨어 데이터베이스에 Intel, Realtek, MediaTek,
+  Qualcomm 어댑터 대부분이 들어 있어서, USB 장치가 잡힐 때 `60-autosuspend.rules`가 자동 절전을 켰어요 (데스크톱에서도). `62-delay-power-bt.rules`가
+  그 뒤에 실행돼서 마지막 값을 정해요.
+- PCI 런타임 절전은 `/etc/delayos/battery-pci-pm` 파일이 있을 때만 동작해요 (`sudo mkdir -p /etc/delayos && sudo touch /etc/delayos/battery-pci-pm`,
+  끄려면 파일 삭제). 어떤 장치가 잠들면 문제를 일으키는지는 노트북마다 달라서 실제 노트북에서 확인이 필요해요. 그래서 기본값이 아니에요. 바꾼 장치는
+  `/run/delay-power-pci`에 적어 두고 전원을 연결하면 되돌려요.
+- `delay-pcie-pm`은 이제 무엇이 잡혔는지(`nvme`, `sata hostN`) 전달받아 그 부분만 봐요. SATA 포트가 8개인 보드는 부팅 때 스크립트 전체를 8번 돌렸어요.
 
 ## 모든 등급: 대기 메모리 줄이기
 

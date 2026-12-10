@@ -1,0 +1,11 @@
+# DelayOS: the USB Bluetooth adapter is not autosuspended on mains power, on desktops, or while a Bluetooth
+# device is connected; on battery with nothing connected it may sleep (/usr/lib/delayos/delay-power-bt).
+# "options btusb enable_autosuspend=0" alone did not do it: systemd's 60-autosuspend.rules switches
+# autosuspend on for the adapters in its hardware database when the USB device appears. The interface events
+# below come after that one, so this is the value that stays.
+# Interface class e0/01/01 = wireless controller, radio frequency, Bluetooth (what btusb binds to).
+ACTION=="add|bind", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_interface", ATTR{bInterfaceClass}=="e0", \
+    ATTR{bInterfaceSubClass}=="01", ATTR{bInterfaceProtocol}=="01", RUN+="/usr/lib/delayos/delay-power-bt %p"
+# a Bluetooth device connects or disconnects (only matters on battery; the script is a few sysfs reads)
+ACTION=="add|remove", SUBSYSTEM=="bluetooth", ENV{DEVTYPE}=="link", RUN+="/usr/lib/delayos/delay-power-bt"
+ACTION=="change", SUBSYSTEM=="power_supply", ENV{POWER_SUPPLY_TYPE}=="Mains", TEST=="/sys/class/bluetooth", RUN+="/usr/lib/delayos/delay-power-bt"
