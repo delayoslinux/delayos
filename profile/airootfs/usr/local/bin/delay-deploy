@@ -469,7 +469,8 @@ do_boot() { # ROOT set; $1 esp spec (mount point | device | "")  $2 bios disk ("
   if [[ -n $esp_dev ]]; then
     local nv=(); (( BOOT_NVRAM )) || nv=(--no-nvram)
     rrun grub-install --target=x86_64-efi --efi-directory="$esp_rel" --bootloader-id=DelayOS --recheck "${nv[@]}" || { lt "grub-install(UEFI)이 실패했습니다" "grub-install (UEFI) failed"; warn "$LT"; rc=1; }
-    if grep -Eq "^SB=['\"]?1" "$ROOT/etc/delayos/winsetup.conf" 2>/dev/null && [[ -x $ROOT/usr/local/bin/delay-winsetup ]]; then
+    # 12-10: also when the ESP already boots through shim (the conf can be missing, e.g. an image without it)
+    if { grep -Eq "^SB=['\"]?1" "$ROOT/etc/delayos/winsetup.conf" 2>/dev/null || [[ -f $ROOT$esp_rel/EFI/DelayOS/shimx64.efi ]]; } && [[ -x $ROOT/usr/local/bin/delay-winsetup ]]; then
       lt "Secure Boot 구성: 서명된 GRUB과 커널을 다시 설치합니다" "Secure Boot setup: reinstalling the signed GRUB and kernel"; note "$LT"
       rrun /usr/bin/python3 /usr/local/bin/delay-winsetup sb-setup || { lt "Secure Boot 부팅 파일을 다시 설치하지 못했습니다" "Could not reinstall the Secure Boot boot files"; warn "$LT"; rc=1; }
     elif (( ! DRY )); then
@@ -580,12 +581,15 @@ cmd_apply() {
   if (( ! FORCE )) && running_devs | grep -qxF "$(disk_of "$target")"; then
     lt "$target 은(는) 실행 중인 시스템과 같은 디스크에 있습니다. 맞다면 --force를 붙이세요." "$target is on the same disk as the running system. If that is right, add --force."; die 4 "$LT"
   fi
-  local kind fst tdisk top r e sv mp old="" live=0
+  local kind fst tdisk top r e sv mp old="" live=0 ps=()
   kind=$(image_kind "$image"); fst=$(fstype_of "$target"); tdisk=$(disk_of "$target")
   case "$kind" in
     stream) have btrfs && have zstd || { lt "btrfs-progs와 zstd가 필요합니다" "btrfs-progs and zstd are required"; die "$LT"; } ;;
     tar) have bsdtar || { lt "bsdtar(libarchive)가 필요합니다" "bsdtar (libarchive) is required"; die "$LT"; } ;;
   esac
+  # 12-10: a removable target (USB stick) gets no firmware entry: grub-install --bootloader-id=DelayOS replaced the
+  # internal disk's "DelayOS" entry, and that PC no longer started DelayOS once the stick was out
+  [[ $(lsblk -dno RM "$tdisk" 2>/dev/null | tr -d ' ') == 1 ]] && BOOT_NVRAM=0
   if is_uefi && (( ! noboot )); then
     [[ -n $esp ]] || esp=$(find_esp_on "$tdisk")
     [[ -b ${esp:-} ]] || { lt "EFI 시스템 파티션을 찾지 못했습니다. --esp <파티션>으로 지정하세요." "EFI system partition not found. Specify it with --esp <partition>."; die "$LT"; }
@@ -619,7 +623,14 @@ cmd_apply() {
     sv=${e%%:*}; [[ $sv == @ ]] && continue
     [[ -d $top/$sv ]] || btrfs subvolume create "$top/$sv" >/dev/null || { lt "$sv 하위 볼륨을 만들지 못했습니다" "Could not create the $sv subvolume"; die "$LT"; }
   done
-  fail_apply() { [[ -d $top/@ ]] && btrfs subvolume delete "$top/@" >/dev/null 2>&1; [[ -n $old ]] && mv "$old" "$top/@"; die "$*"; }
+  # 12-10: the old system goes back only where the half-written one is gone (mv into an existing @ put it inside)
+  fail_apply() {
+    [[ -d $top/@ ]] && btrfs subvolume delete "$top/@" >/dev/null 2>&1
+    if [[ -n $old ]]; then
+      if [[ -e $top/@ ]]; then lt "이전 시스템은 $old 에 그대로 있습니다" "The previous system is kept as $old"; warn "$LT"
+      else mv -T "$old" "$top/@"; fi
+    fi
+    die "$*"; }
   lt "이미지를 푸는 중… (몇 분 걸릴 수 있습니다)" "Unpacking the image… (this can take a few minutes)"; msg "$LT"
   lt "@ 하위 볼륨을 만들지 못했습니다" "Could not create the @ subvolume"; local e_sv=$LT
   case "$kind" in
@@ -627,7 +638,9 @@ cmd_apply() {
       mkdir -p "$top/.delay-recv"
       lt "이미지를 풀지 못했습니다 (btrfs receive)" "Could not unpack the image (btrfs receive)"
       if [[ $(head -c4 "$image" | od -An -tx1 | tr -d ' ') == 28b52ffd ]]; then zstd -dc "$image"; else cat "$image"; fi \
-        | btrfs receive "$top/.delay-recv" >/dev/null || { btrfs subvolume delete "$top"/.delay-recv/* >/dev/null 2>&1; rmdir "$top/.delay-recv"; fail_apply "$LT"; }
+        | btrfs receive "$top/.delay-recv" >/dev/null; ps=("${PIPESTATUS[@]}")
+      # 12-10: a truncated or corrupt .zst also fails (receive alone could end at a command boundary with exit 0)
+      (( ps[0] == 0 && ps[1] == 0 )) || { btrfs subvolume delete "$top"/.delay-recv/* >/dev/null 2>&1; rmdir "$top/.delay-recv"; fail_apply "$LT"; }
       sv=$(ls "$top/.delay-recv" | head -n1)
       lt "받은 이미지를 시스템으로 만들지 못했습니다" "Could not turn the received image into the system"
       btrfs subvolume snapshot "$top/.delay-recv/$sv" "$top/@" >/dev/null || fail_apply "$LT"
@@ -668,6 +681,10 @@ cmd_apply() {
   mkdir -p "$top/@/boot/efi"
   # fstab: the replaced system's own when there is one, otherwise a new one
   if [[ -n $old && -s $old/etc/fstab ]]; then cp -a "$old/etc/fstab" "$top/@/etc/fstab"; else gen_fstab "$top/@" "$target" "$esp"; fi
+  # 12-10: and its Secure Boot setting (shim chain): without it the boot setup put an unsigned GRUB in place
+  if [[ -n $old && -s $old/etc/delayos/winsetup.conf && ! -s $top/@/etc/delayos/winsetup.conf ]]; then
+    mkdir -p "$top/@/etc/delayos" && cp -a "$old/etc/delayos/winsetup.conf" "$top/@/etc/delayos/"
+  fi
   if [[ -n $overlay ]]; then
     [[ -d $overlay ]] || { lt "$overlay: 폴더가 없습니다" "$overlay: no such folder"; fail_apply "$LT"; }
     # entry by entry, so the folder's own owner and mode do not land on /
@@ -677,8 +694,8 @@ cmd_apply() {
   if (( live )); then
     # the live medium's own image: kernels are on the medium, the rest is what the installer would do
     [[ -d /run/archiso/bootmnt/arch/boot ]] || { lt "라이브 이미지(airootfs.sfs)는 DelayOS 설치 미디어로 부팅한 상태에서만 적용할 수 있습니다" "The live image (airootfs.sfs) can only be applied while booted from DelayOS installation media"; fail_apply "$LT"; }
-    mkdir -p "$top/@/tmp/delay-boot" && cp -a /run/archiso/bootmnt/arch/boot/. "$top/@/tmp/delay-boot/"
-    cp -a "$top/@/tmp/delay-boot" "$top/.delay-boot"
+    # 12-10: straight next to @ (the copy in @/tmp stayed on disk under the tmpfs enter_root mounts there, in snapshots too)
+    mkdir -p "$top/.delay-boot" && cp -a /run/archiso/bootmnt/arch/boot/. "$top/.delay-boot/"
   fi
   sync
   # --- mount it the way it will run and install the boot files
@@ -712,7 +729,12 @@ cmd_apply() {
   if (( ! noboot )); then
     FORCE=1 do_boot "$esp" "$bios" || a=1
   fi
-  [[ -n $old ]] && { btrfs subvolume delete "$old" >/dev/null 2>&1 || { lt "이전 시스템($old)을 지우지 못했습니다" "Could not delete the previous system ($old)"; warn "$LT"; }; }
+  # 12-10: only when the new system got its boot files; otherwise it stays as the way back
+  if [[ -n $old ]] && (( a == 0 )); then
+    btrfs subvolume delete "$old" >/dev/null 2>&1 || { lt "이전 시스템($old)을 지우지 못했습니다" "Could not delete the previous system ($old)"; warn "$LT"; }
+  elif [[ -n $old ]]; then
+    lt "부팅 설정이 실패해 이전 시스템을 $old 에 남겼습니다 (되돌리기: btrfs subvolume delete @ 후 mv -T $old @)" "The boot setup failed, so the previous system is kept as $old (to go back: btrfs subvolume delete @, then mv -T $old @)"; warn "$LT"
+  fi
   (( live )) && { lt "사용자 계정은 아직 없습니다: arch-chroot <루트> useradd -m -G wheel <이름> && passwd <이름>" "There is no user account yet: arch-chroot <root> useradd -m -G wheel <name> && passwd <name>"; note "$LT"; }
   cleanup
   (( a == 0 )) && { lt "완료: 이미지를 $target 에 적용했습니다." "Done: the image is applied to $target."; msg "$LT"; }
