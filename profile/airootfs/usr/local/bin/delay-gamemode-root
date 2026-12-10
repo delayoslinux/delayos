@@ -330,6 +330,11 @@ boost_on() {
   #      (THP "always") stay; collapsing simply waits until the game ends. ----
   f=/sys/kernel/mm/transparent_hugepage/khugepaged/defrag
   remember "$f" 0 && put "$f" 0
+  # defrag=0 only stops khugepaged from compacting; it still collapses whenever a free 2 MB block exists. A long
+  # sleep between scans is what really stops it (round 19). Writing the file wakes the thread, so the old
+  # interval is back at once when the game ends. Bounded: scans 4096 pages per wake-up, nothing else changes.
+  f=/sys/kernel/mm/transparent_hugepage/khugepaged/scan_sleep_millisecs
+  remember "$f" 3600000 && put "$f" 3600000
 
   # ---- Intel GPU (i915 / xe): lowest clock raised to the efficient one (RP1 / RPe) while gaming, so a frame
   #      after a light moment does not start at the idle clock (a ramp-up of 5 to 20 ms = one long frame). Not the
@@ -448,7 +453,7 @@ boost_off() {
     jobs+=($!)
   fi
   [[ -s $RUN/net ]] && { net_restore & jobs+=($!); }
-  [[ -e $RUN/nvclock ]] && { { nvidia-smi -rgc >/dev/null 2>&1; rm -f "$RUN/nvclock"; } </dev/null >/dev/null 2>&1 & jobs+=($!); }
+  [[ -e $RUN/nvclock ]] && { { nvidia-smi -rgc >/dev/null 2>&1; rm -f "$RUN/nvclock"; [[ -e /etc/delayos/nv-desktop-clock ]] && systemctl restart delay-nv-clock.service; } </dev/null >/dev/null 2>&1 & jobs+=($!); }
   (( ${#jobs[@]} )) && wait "${jobs[@]}"
   rm -f "$RUN/boost" "$SAVE" "$RUN/profile" "$RUN/scx" "$RUN/net"
 }

@@ -1,0 +1,5 @@
+# 하는 일: 충전기를 꽂거나 뺄 때 선택 옵션(cpu-performance)의 전원 모드를 다시 맞춰요. 옵션 파일이 없으면 아무것도 안 해요.
+# DelayOS opt-in "performance power profile on mains" (usr/lib/delayos/delay-cpu-profile): re-run when a mains supply
+# goes online or offline. The unit has ConditionPathExists=/etc/delayos/cpu-performance, so without the file this
+# only costs one failed condition check, and the TEST here keeps even that from happening.
+ACTION=="change", SUBSYSTEM=="power_supply", ENV{POWER_SUPPLY_TYPE}=="Mains", TEST=="/etc/delayos/cpu-performance", RUN+="/usr/bin/systemctl --no-block start delay-cpu-performance.service"

@@ -60,6 +60,20 @@ if [ "$ac" = 0 ]; then
   done
 fi
 
+# Intel (opt 19 CPU audit): HWP dynamic boost on mains power, off on battery (the kernel's own default is off
+# everywhere). With it, a CPU whose task has just waited for I/O (an app reading its files, a game thread woken by
+# its GPU fence or a shader-cache read) gets its minimum performance raised at once instead of HWP ramping up from
+# the idle floor: the first frames after a quiet moment and cold starts of apps. Costs a little power while
+# I/O-bound work runs. Only with intel_pstate in active mode + HWP (the file does not exist otherwise: AMD, VMs,
+# passive mode). Left alone while gaming mode is on: delay-gamemode-root has set it and puts it back at its end,
+# then calls this script again. Only on the "all" run (boot, mains change); an NVMe or SATA event does not need it.
+h=/sys/devices/system/cpu/intel_pstate/hwp_dynamic_boost
+if [ "$what" = all ] && [ -w "$h" ] && [ ! -e /run/delay-gamemode/boost ]; then
+  now=; read -r now < "$h" 2>/dev/null
+  if [ "$ac" = 1 ]; then want=1; else want=0; fi
+  [ "$now" = "$want" ] || echo "$want" > "$h" 2>/dev/null
+fi
+
 p=/sys/module/pcie_aspm/parameters/policy
 if [ -w "$p" ]; then
   if [ "$ac" = 1 ]; then want=performance; else want=default; fi

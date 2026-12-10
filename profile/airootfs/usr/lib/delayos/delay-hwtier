@@ -244,6 +244,50 @@ if [[ -w $S/kernel/mm/lru_gen/min_ttl_ms ]]; then
   if (( RAM_MB >= 1536 )); then echo 1000; else echo 0; fi > "$S/kernel/mm/lru_gen/min_ttl_ms" 2>/dev/null
 fi
 
+# Opt 19, opt-in memory settings (each needs a measurement on the PC itself, so none is on by default).
+# Touch the file and reboot; remove it and reboot to go back.
+#   /etc/delayos/mthp      anonymous 16 KiB and 64 KiB "multi-size" huge pages (kernel 6.8+) next to the 2 MB ones:
+#                          one TLB entry and one page fault per 16/64 KiB instead of 4 KiB (a game that touches
+#                          GBs of heap faults 4-16x less often). Costs a little memory when a mapping uses only part
+#                          of a 64 KiB block; memory pressure splits them again. Ryzen coalesces 4 x 4 KiB in the TLB anyway.
+#   /etc/delayos/min-free  vm.min_free_kbytes raised to 0.4 % of RAM (64 MB..512 MB; never lowered): more free memory is
+#                          kept for sudden allocations (a level load), so fewer of them wait in direct reclaim. Costs that RAM.
+if [[ -e /etc/delayos/mthp ]]; then
+  for sz in 16kB 64kB; do
+    [[ -w $S/kernel/mm/transparent_hugepage/hugepages-$sz/enabled ]] && echo inherit > "$S/kernel/mm/transparent_hugepage/hugepages-$sz/enabled" 2>/dev/null
+  done
+fi
+if [[ -e /etc/delayos/min-free ]] && (( RAM_MB >= 4096 )) && [[ -r /proc/sys/vm/min_free_kbytes ]]; then
+  mf=$(( RAM_MB * 1024 * 4 / 1000 )); (( mf < 65536 )) && mf=65536; (( mf > 524288 )) && mf=524288
+  read -r cur_mf < /proc/sys/vm/min_free_kbytes
+  [[ $cur_mf =~ ^[0-9]+$ ]] && (( cur_mf < mf )) && echo "$mf" > /proc/sys/vm/min_free_kbytes 2>/dev/null
+fi
+
+# Opt 19 CPU audit, opt-in CPU settings (each trades power, heat or throughput for latency, and the result differs per
+# CPU and game, so none is on by default: measure 1 % lows, three runs each way). Touch the file and reboot; remove it
+# and reboot to go back.
+#   /etc/delayos/smt-off          SMT off (one thread per core) on CPUs with 8 or more cores. A game thread no longer
+#                                 shares its core's caches, scheduler slots and power budget with a sibling, and the
+#                                 Zen/Core boost clock holds a little longer; compiles, encodes and every
+#                                 many-thread job lose up to 25 to 35 %. Not applied below 8 cores (the PC would
+#                                 fall to the "low" tier next boot) or where the kernel reports SMT as unsupported/forced.
+#   /etc/delayos/cpuidle-no-deep  CPU idle states with an exit latency over N us (file content, default 10; C1 stays) are
+#                                 switched off for the whole session, not only while gaming
+#                                 (gamemode-no-deep-idle does that). A core woken by an interrupt answers at once
+#                                 instead of after tens to hundreds of us; costs idle power (desktops: 5 to 20 W),
+#                                 heat, and on Ryzen/Core possibly some boost headroom. Not for laptops on battery.
+if [[ -e /etc/delayos/smt-off ]] && (( CORES >= 8 )) && [[ -w $S/devices/system/cpu/smt/control ]]; then
+  read -r smt_now < "$S/devices/system/cpu/smt/control"
+  [[ $smt_now == on ]] && echo off > "$S/devices/system/cpu/smt/control" 2>/dev/null
+fi
+if [[ -e /etc/delayos/cpuidle-no-deep ]]; then
+  nd_max=10; read -r nd_user < /etc/delayos/cpuidle-no-deep 2>/dev/null; [[ ${nd_user:-} =~ ^[0-9]+$ ]] && nd_max=$nd_user
+  for f in "$S"/devices/system/cpu/cpu[0-9]*/cpuidle/state[1-9]*/disable; do
+    nd_lat=''; { read -r nd_lat < "${f%/*}/latency"; } 2>/dev/null
+    [[ $nd_lat =~ ^[0-9]+$ ]] && (( nd_lat > nd_max )) && echo 1 > "$f" 2>/dev/null
+  done
+fi
+
 # sched-ext: off on every tier since round 17 (BORE is the default; scx_loader only starts with
 # /var/lib/delay/scx-on, set in Settings). /run/delay/scx-off is gone; an old one is removed.
 rm -f /run/delay/scx-off

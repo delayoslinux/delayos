@@ -18,3 +18,14 @@ ACTION=="add|change", KERNEL=="nvme[0-9]*", ATTR{queue/rotational}=="0", \
 # and a game's loading thread on the V-Cache CCD / P-cores no longer gets its completions from the other CCD.
 ACTION=="add|change", KERNEL=="nvme[0-9]*n[0-9]*|sd[a-z]*|mmcblk[0-9]*", ENV{DEVTYPE}=="disk", TEST=="queue/rq_affinity", \
     ATTR{queue/rq_affinity}="2"
+
+# Round 20, opt-in (off unless /etc/delayos/nowbt exists): write-back throttling off on SSDs.
+# The kernel's WBT (queue/wbt_lat_usec, 2 ms on SSDs) delays buffered write-back whenever a read takes longer than
+# its target. On NVMe it stacks on top of kyber, which throttles writes for the same reason. With both active a
+# shader-cache flush or a Steam install is slowed twice to protect read latency that kyber already protects.
+# Off: write-back bursts finish sooner, kyber/mq-deadline alone guard the reads. Not the default: it needs an A/B
+# on a real disk (frame-time 1% lows during a download), and a slow SSD without WBT can show longer read waits
+# behind a write burst. Hard disks keep WBT (BFQ turns it off by itself), SD/eMMC keep it. Undo: remove the file,
+# restart.   sudo touch /etc/delayos/nowbt
+ACTION=="add|change", KERNEL=="nvme[0-9]*n[0-9]*|sd[a-z]*", ENV{DEVTYPE}=="disk", ATTR{queue/rotational}=="0", \
+    TEST=="/etc/delayos/nowbt", TEST=="queue/wbt_lat_usec", ATTR{queue/wbt_lat_usec}="0"

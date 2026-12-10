@@ -1,0 +1,49 @@
+#!/bin/sh
+# 하는 일: 선택 옵션이에요. /etc/delayos/cpu-performance 파일이 있으면 전원이 연결된 동안 전원 모드를 "performance"로 둬요 (게이밍 모드가 없어도).
+# 부르는 곳: delay-cpu-performance.service (부팅 때 power-profiles-daemon 다음, 충전기를 꽂거나 뺄 때 udev 규칙 62-delay-cpu-profile.rules).
+# DelayOS opt-in (opt 19 CPU audit): power profile "performance" all the time while on mains power, not only in gaming
+# mode. On Ryzen (amd-pstate-epp) and Intel (HWP) that moves the hardware's energy-performance preference from
+# balance_performance to performance: idle and lightly loaded cores wake to a higher clock and ramp up faster, so
+# the first frame after a quiet moment and every short burst (UI, loading) finish sooner. It costs idle power
+# (desktop: roughly 5 to 20 W more) and a little heat; a laptop on battery gets its previous profile back.
+#   on:   sudo install -D /dev/null /etc/delayos/cpu-performance     (then restart, or: sudo systemctl start delay-cpu-performance)
+#   off:  sudo rm /etc/delayos/cpu-performance                       (then restart; the profile you had before comes back)
+# Not touched while gaming mode is on (delay-gamemode-root owns the profile then and puts it back itself). A profile
+# the user picked by hand after this ran stays: this only moves it from "what it was" to "performance" and back.
+# Verify: powerprofilesctl get; cat /sys/devices/system/cpu/cpu0/cpufreq/energy_performance_preference
+[ -e /etc/delayos/cpu-performance ] || exit 0
+[ -e /run/delay-gamemode/boost ] && exit 0
+ac=1
+for t in /sys/class/power_supply/*/type; do
+  [ -r "$t" ] || continue
+  read -r type < "$t" || continue
+  [ "$type" = Mains ] || continue
+  online=0; read -r online < "${t%/type}/online" 2>/dev/null
+  if [ "$online" = 1 ]; then ac=1; break; fi
+  ac=0
+done
+# a PC without a battery of its own is on mains power, whatever its (fake) adapter says (same rule as delay-pcie-pm)
+if [ "$ac" = 0 ]; then
+  ac=1
+  for t in /sys/class/power_supply/*/type; do
+    [ -r "$t" ] || continue
+    read -r type < "$t" || continue
+    [ "$type" = Battery ] || continue
+    scope=; [ -r "${t%/type}/scope" ] && read -r scope < "${t%/type}/scope"
+    [ "$scope" = Device ] || { ac=0; break; }
+  done
+fi
+PPD="net.hadess.PowerProfiles /net/hadess/PowerProfiles net.hadess.PowerProfiles ActiveProfile"
+cur=$(busctl get-property $PPD 2>/dev/null) || exit 0     # no power-profiles-daemon: nothing to do
+case $cur in 's "'*'"') cur=${cur#s \"}; cur=${cur%\"} ;; *) exit 0 ;; esac
+st=/run/delay-cpu-profile
+if [ "$ac" = 1 ]; then
+  [ "$cur" = performance ] && exit 0
+  [ -e "$st" ] || printf '%s\n' "$cur" > "$st"
+  busctl set-property $PPD s performance 2>/dev/null || rm -f "$st"   # this PC has no "performance" profile
+else
+  [ -e "$st" ] || exit 0
+  old=; read -r old < "$st"; rm -f "$st"
+  [ "$cur" = performance ] && [ -n "$old" ] && busctl set-property $PPD s "$old" 2>/dev/null
+fi
+exit 0

@@ -1,0 +1,23 @@
+# DelayOS (round 20, I/O audit): disk-heavy background programs get the CachyOS "BG_CPUIO" class (nice 16, SCHED_IDLE,
+# idle I/O class). The CachyOS rules (00-default) do not know these names, so they ran at nice 0 / best-effort 4,
+# the same as a game's loading thread: a file indexer or a database refresh reads the whole disk in parallel to the
+# game's asset streaming. Idle I/O is honoured by BFQ (hard disks) and mq-deadline (SATA SSD, SD, eMMC); kyber (NVMe)
+# ignores I/O classes, so there only the CPU side applies (this is the reason nice/SCHED_IDLE are set as well).
+# Not listed on purpose: pacman, makepkg, flatpak, fwupd, btrfs (started by the owner on purpose, or a half-done
+# transaction must not crawl: idle-class I/O under a lock held by another program can wait for a long time).
+# Indexers (KDE's baloo is off by default; these cover whoever turns it on, and GNOME-style apps pulled in as deps)
+{ "name": "baloo_file", "type": "BG_CPUIO" }
+{ "name": "baloo_file_extr", "type": "BG_CPUIO" }
+{ "name": "tracker-miner-f", "type": "BG_CPUIO" }
+{ "name": "tracker-extract", "type": "BG_CPUIO" }
+{ "name": "localsearch-3", "type": "BG_CPUIO" }
+{ "name": "localsearch-ext", "type": "BG_CPUIO" }
+# File databases / caches rebuilt by maintenance timers (the timers are stopped during a game, a manual run is not)
+{ "name": "updatedb.plocat", "type": "BG_CPUIO" }
+{ "name": "updatedb", "type": "BG_CPUIO" }
+{ "name": "mandb", "type": "BG_CPUIO" }
+{ "name": "pkgfile", "type": "BG_CPUIO" }
+{ "name": "appstreamcli", "type": "BG_CPUIO" }
+{ "name": "fstrim", "type": "BG_CPUIO" }
+{ "name": "duperemove", "type": "BG_CPUIO" }
+{ "name": "packagekitd", "type": "BG_CPUIO" }

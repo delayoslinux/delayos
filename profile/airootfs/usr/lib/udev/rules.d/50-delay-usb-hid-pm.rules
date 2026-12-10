@@ -16,3 +16,10 @@ ACTION=="add|bind", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_interface", ATTR{bInter
 # input after a quiet moment would wait for a USB resume.
 ACTION=="add|bind", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_interface", DRIVER=="xpad", \
     RUN+="/bin/sh -c 'echo on > /sys%p/../power/control'"
+# Opt-in (opt 19): no USB 2 hardware LPM (L1 link sleep) for HID devices. A high-speed mouse that polls at
+# 1000 to 8000 Hz can sit in L1 between polls; the exit takes the host's BESL time (tens to hundreds of us),
+# which is added to the first packet after a pause. Off only while the file /etc/delayos/usb-no-lpm exists
+# (the setting is per device and per boot: replug or reboot after creating the file). Devices without LPM
+# have no such attribute; the write then fails and nothing changes. Measure with delay-latency-test --mouse.
+ACTION=="add|bind", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_interface", ATTR{bInterfaceClass}=="03", TEST=="/etc/delayos/usb-no-lpm", \
+    RUN+="/bin/sh -c 'echo 0 > /sys%p/../power/usb2_hardware_lpm 2>/dev/null; :'"

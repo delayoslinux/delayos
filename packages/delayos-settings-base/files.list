@@ -120,6 +120,8 @@ etc/mkinitcpio.conf.d/delayos-opt.conf
 usr/lib/delayos/delay-wifi-pm
 usr/lib/delayos/delay-net-latency
 usr/lib/delayos/delay-pcie-pm
+# opt 19 CPU audit: opt-in performance power profile on mains (/etc/delayos/cpu-performance); unit, drop-in and udev rule are under usr/lib/
+usr/lib/delayos/delay-cpu-profile
 usr/lib/delayos/delay-audio-pm
 # round 19: Bluetooth adapter autosuspend by power source, PCI runtime PM on battery (opt-in); rules under usr/lib/udev/
 usr/lib/delayos/delay-power-bt
@@ -141,3 +143,4 @@ usr/share/delayos/initrd/
 usr/lib/delayos/delay-wine-fonts
 etc/pacman.d/hooks/75-delay-wine-fonts.hook
 usr/share/delayos/wine/
+usr/lib/delayos/delay-nv-clock

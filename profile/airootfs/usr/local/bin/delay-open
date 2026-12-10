@@ -199,6 +199,8 @@ case "${f,,}" in
       [[ -n ${!:-} ]] && wait "$!" 2>/dev/null
       return $rc
     }
+    # 12-11: NVIDIA: DLSS and Reflex through dxvk-nvapi for programs opened here too (as delay-game does)
+    [[ -e /proc/driver/nvidia/version ]] && export PROTON_ENABLE_NVAPI=${PROTON_ENABLE_NVAPI:-1} DXVK_ENABLE_NVAPI=${DXVK_ENABLE_NVAPI:-1}
     if [[ $runtime != wine && ${DELAY_UMU:-0} != 1 ]]; then
       for d in /usr/share/steam/compatibilitytools.d/{proton-delayos,proton-cachyos}; do
         [[ -x $d/proton ]] || continue

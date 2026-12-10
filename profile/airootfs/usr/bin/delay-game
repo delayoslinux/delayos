@@ -14,7 +14,7 @@
 #       (or gamescope_args=... in ~/.config/delayos/gaming.conf)
 #   - low latency (docs/ko/latency.md): immediate present mode, NVIDIA Reflex / 1 queued frame, Proton
 #     on Wayland, SDL on Wayland (not CS2), 1 ns timer slack; gaming.conf present_mode=fifo, proton_wayland=0, sdl_wayland=0,
-#     fps_cap=N, frame_queue=1 (one queued frame for D3D9-11, opt-in)
+#     fps_cap=N|auto (auto: just below the refresh rate on VRR), frame_queue=1 (one queued frame for D3D9-11, opt-in)
 #   - AMD Anti-Lag where RADV offers it (VKD3D-Proton uses it by itself); gaming.conf amd_anti_lag=0 turns it off
 #   - the newest upscaler of the GPU's maker, as their Windows apps do: NVIDIA RTX the latest DLSS (preset and Frame
 #     Generation), AMD RX 9000 FSR 4 in FSR 3.1 games, Intel the latest XeSS; gaming.conf upscaler_latest=0 turns it off
@@ -121,6 +121,25 @@ fi
 # Frame cap from DXVK/VKD3D-Proton themselves (they pace frames inside the presentation; MangoHud's
 # limiter sleeps in the layer and adds its own jitter)
 fps=${DELAY_FPS_CAP:-$o_fps}
+# fps_cap=auto (opt-in, 12-11, to be measured on a VRR monitor): a few fps below the refresh rate of the main display,
+# refresh - refresh²/3600 (240 Hz -> 224, 165 -> 157, 144 -> 138), so a game that runs faster than the display stays
+# inside the VRR range (no tearing above it, no vsync queue) instead of tearing at the top. Only when that display has
+# VRR switched on (kscreen-doctor's vrrPolicy 1 = Always, 2 = Automatic); otherwise no cap. Costs one kscreen-doctor and
+# one Python start (about 50-80 ms) before the game, so only when asked for. Steam's runtime library path is dropped
+# for these host programs.
+# 하는 일: fps_cap=auto 이면 주 모니터 주사율보다 조금 낮게 프레임을 묶어 VRR 범위 안에 머물게 해요 (VRR이 켜진 모니터만).
+# 주의(성능): 이걸 바꾸면 느려져요 — 기본값(auto 아님)에서는 프로세스를 하나도 띄우지 않아야 해요.
+if [[ $fps == auto ]]; then
+  fps=$(LD_LIBRARY_PATH='' LD_PRELOAD='' timeout 3 kscreen-doctor -j 2>/dev/null | LD_LIBRARY_PATH='' LD_PRELOAD='' python3 -I -c '
+import json, sys
+outs = [o for o in json.load(sys.stdin).get("outputs", []) if o.get("enabled") and o.get("connected")]
+outs.sort(key=lambda o: o.get("priority") or 99)
+if not outs or outs[0].get("vrrPolicy", 0) not in (1, 2):
+    sys.exit(1)
+r = [float(m.get("refreshRate", 0)) for m in outs[0].get("modes", []) if str(m.get("id")) == str(outs[0].get("currentModeId"))]
+if r and r[0] >= 48:
+    print(int(r[0] - r[0] * r[0] / 3600))' 2>/dev/null) || fps=''
+fi
 if [[ $fps =~ ^[0-9]+$ ]] && (( fps > 0 )); then
   export DXVK_FRAME_RATE=${DXVK_FRAME_RATE:-$fps} VKD3D_FRAME_RATE=${VKD3D_FRAME_RATE:-$fps}
 fi
@@ -151,13 +170,57 @@ if [[ $sdl_wl == 1 ]] && { [[ $in_gs == 0 ]] || (( gs_wl )); }; then
 fi
 # Timer slack 1 ns instead of 50 us for the game and everything it starts (inherited over fork/exec):
 # frame limiters and sleeps wake when they asked to. 0 would mean "back to the default".
-echo 1 > "/proc/$BASHPID/timerslack_ns" 2>/dev/null
+echo 1 2>/dev/null > "/proc/$BASHPID/timerslack_ns"   # stderr first: a failed open is not printed
 
 # 순서가 중요해요: 게임 명령을 안쪽부터 gamemoderun → gamescope(또는 mangohud) → delay-game-power 순으로 감싸요.
 cmd=("$@")
 gamemode=0
 if [[ ${DELAY_GAMEMODE:-1} == 1 ]] && command -v gamemoderun >/dev/null; then
   gamemode=1; cmd=(gamemoderun "${cmd[@]}")
+fi
+# Wine/Proton sees only the game's cores (opt-in, 12-11, to be measured on real hardware): with GameMode the start
+# hook keeps the game on the V-Cache CCD of a dual-CCD Ryzen X3D (on Intel hybrid CPUs the P-cores) and pin_cores
+# pins it there, but Wine still reports every logical CPU of the PC (32 on a 9950X3D), and a game sizes its worker
+# threads by that count: twice as many threads as cores it may run on. WINE_CPU_TOPOLOGY makes Wine report the game's
+# cores only. Same detection as ccd_detect in delay-gamemode-root (largest L3 domain; P-cores with at least 4
+# E-cores). Not a default: a game whose work scales past 16 threads may lose, and Windows itself reports all cores.
+# On with the file /etc/delayos/game-cpu-topology; a WINE_CPU_TOPOLOGY the user set wins. Builtins only.
+# 하는 일: 표식 파일이 있으면 Wine에 게임이 쓰는 코어(V-Cache CCD 또는 P코어)만 보이게 해요.
+if (( gamemode )) && [[ -e /etc/delayos/game-cpu-topology && -z ${WINE_CPU_TOPOLOGY:-} ]]; then
+  declare -A l3=(); l3n=0 l3max=0 vc='' other='' lvl='' sz='' list=''
+  for d in /sys/devices/system/cpu/cpu[0-9]*/cache/index3; do
+    { read -r lvl < "$d/level" && read -r sz < "$d/size" && read -r list < "$d/shared_cpu_list"; } 2>/dev/null || continue
+    [[ $lvl == 3 && $sz =~ ^([0-9]+)K$ ]] || continue
+    [[ -n ${l3[$list]:-} ]] || { l3[$list]=${BASH_REMATCH[1]}; l3n=$((l3n + 1)); }
+  done
+  if (( l3n >= 2 )); then
+    for list in "${!l3[@]}"; do (( l3[$list] > l3max )) && l3max=${l3[$list]}; done
+    for list in "${!l3[@]}"; do
+      if (( l3[$list] == l3max )); then vc+=${vc:+,}$list; else other+=${other:+,}$list; fi
+    done
+  fi
+  if [[ -z $other ]]; then
+    vc='' pc='' ec='' ne=0
+    { read -r pc < /sys/devices/cpu_core/cpus && read -r ec < /sys/devices/cpu_atom/cpus; } 2>/dev/null
+    for c in ${ec//,/ }; do
+      if [[ $c =~ ^([0-9]+)-([0-9]+)$ ]]; then ne=$((ne + BASH_REMATCH[2] - BASH_REMATCH[1] + 1)); else ne=$((ne + 1)); fi
+    done
+    [[ -n $pc ]] && (( ne >= 4 )) && vc=$pc
+  fi
+  if [[ -n $vc ]]; then
+    # CPU numbers as indexes of a sparse array: "${!ids[@]}" lists them sorted and once each (the L3 lists come
+    # out of an unordered map), without a sort process
+    ids=()
+    for c in ${vc//,/ }; do
+      if [[ $c =~ ^([0-9]+)-([0-9]+)$ ]]; then
+        for (( i = BASH_REMATCH[1]; i <= BASH_REMATCH[2]; i++ )); do ids[i]=1; done
+      elif [[ $c =~ ^[0-9]+$ ]]; then ids[c]=1; fi
+    done
+    ids=("${!ids[@]}")
+    printf -v list '%s,' "${ids[@]}"
+    (( ${#ids[@]} >= 2 )) && export WINE_CPU_TOPOLOGY="${#ids[@]}:${list%,}"
+  fi
+  unset l3
 fi
 
 # already inside gamescope (Steam Big Picture session, nested launch): do not nest another one

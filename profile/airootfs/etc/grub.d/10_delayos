@@ -65,6 +65,31 @@ case x"$GRUB_FS" in
 	fi;;
 esac
 
+# Opt-in kernel options (round 19). Each is off unless its marker file exists; then
+#   sudo touch /etc/delayos/<marker> && sudo grub-mkconfig -o /boot/grub/grub.cfg      (off: remove it, same command)
+# None is a default: each gain depends on the PC (not measurable in a VM) or trades something away.
+#   no-5level         no5lvl: Zen 4/5 CPUs (the CPU must support LA57) walk 4 page-table levels instead of 5 on a TLB miss;
+#                     no program of a PC needs addresses above 128 TiB. No effect on CPUs without LA57.
+#   rcu-expedited     rcupdate.rcu_expedited=1: grace periods of module loads, mounts, namespaces (Steam's sandbox) and
+#                     device changes finish in microseconds instead of milliseconds (faster boot and game start);
+#                     cost: short IPIs to busy CPUs while one runs.
+#   cpuidle-teo       cpuidle.governor=teo: the idle-state governor tuned for short sleeps (menu is the default). Whether
+#                     it wakes faster depends on the CPU; compare with delay-latency-test.
+#   iommu-passthrough iommu=pt: devices DMA without IOMMU translation (less work per NVMe/GPU/NIC transfer); the IOMMU
+#                     stays for VFIO and for untrusted (external) devices. Gives up DMA isolation of built-in devices.
+#   kfence-off        kfence.sample_interval=0: no KFENCE memory-error sampling and no 2 MB pool; the bug detector
+#                     that catches use-after-free and overflows in the kernel is gone.
+delay_opt_in() { # $1 = marker, $2 = kernel option
+  if [ -e "/etc/delayos/$1" ]; then
+    echo "DelayOS: /etc/delayos/$1 is set, the kernel option $2 is added" >&2
+    GRUB_CMDLINE_LINUX_DEFAULT="${GRUB_CMDLINE_LINUX_DEFAULT} $2"
+  fi
+}
+delay_opt_in no-5level no5lvl
+delay_opt_in rcu-expedited rcupdate.rcu_expedited=1
+delay_opt_in iommu-passthrough iommu=pt
+delay_opt_in kfence-off kfence.sample_interval=0
+
 # Texts: Korean with the graphical terminal, ASCII without. Exported: submenus are a new context.
 cat << 'EOF'
 if [ "x${lang}" = xko_KR -o "x${lang}" = xko ]; then
