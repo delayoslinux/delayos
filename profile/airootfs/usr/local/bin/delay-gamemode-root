@@ -272,6 +272,20 @@ boost_on() {
     done
   fi
 
+  # ---- NVIDIA: lower limit for the graphics clock while gaming: opt-in only (12-10, to be measured on real
+  #      hardware). On Wayland GameMode's nv_powermizer_mode does nothing (it needs an X server), and a light game
+  #      lets the clock fall and climb between frames, which can show in the 1 % lows. Costs power and heat, so it
+  #      is not a default. On with the file /etc/delayos/gamemode-nv-minclock: the clock stays between 2/3 of the
+  #      card's maximum and its maximum; boost_off resets it (nvidia-smi -rgc). In the background (nvidia-smi is
+  #      slow to start). ----
+  if [[ -e /etc/delayos/gamemode-nv-minclock && -e /proc/driver/nvidia/version ]] && command -v nvidia-smi >/dev/null; then
+    { local mx; mx=$(nvidia-smi --query-gpu=clocks.max.graphics --format=csv,noheader,nounits 2>/dev/null | head -n1)
+      mx=${mx//[^0-9]/}
+      # the mark first: a game that ends at once still gets its reset (-rgc on an unlocked clock is harmless)
+      [[ $mx =~ ^[0-9]+$ ]] && (( mx > 300 )) && : > "$RUN/nvclock" && nvidia-smi -lgc $(( mx * 2 / 3 )),"$mx" >/dev/null 2>&1
+    } </dev/null >/dev/null 2>&1 &
+  fi
+
   # ---- AMD X3D (two CCDs, one with V-Cache): rank the V-Cache cores first ----
   for f in /sys/bus/platform/drivers/amd_x3d_vcache/*/amd_x3d_mode; do remember "$f" cache && put "$f" cache; done
 
@@ -434,6 +448,7 @@ boost_off() {
     jobs+=($!)
   fi
   [[ -s $RUN/net ]] && { net_restore & jobs+=($!); }
+  [[ -e $RUN/nvclock ]] && { { nvidia-smi -rgc >/dev/null 2>&1; rm -f "$RUN/nvclock"; } </dev/null >/dev/null 2>&1 & jobs+=($!); }
   (( ${#jobs[@]} )) && wait "${jobs[@]}"
   rm -f "$RUN/boost" "$SAVE" "$RUN/profile" "$RUN/scx" "$RUN/net"
 }

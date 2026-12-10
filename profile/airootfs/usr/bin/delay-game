@@ -13,7 +13,8 @@
 #       extra gamescope arguments: DELAY_GAMESCOPE_ARGS="-w 1920 -h 1080 -F fsr"
 #       (or gamescope_args=... in ~/.config/delayos/gaming.conf)
 #   - low latency (docs/ko/latency.md): immediate present mode, NVIDIA Reflex / 1 queued frame, Proton
-#     on Wayland, SDL on Wayland, 1 ns timer slack; gaming.conf present_mode=fifo, proton_wayland=0, fps_cap=N
+#     on Wayland, SDL on Wayland (not CS2), 1 ns timer slack; gaming.conf present_mode=fifo, proton_wayland=0, sdl_wayland=0,
+#     fps_cap=N, frame_queue=1 (one queued frame for D3D9-11, opt-in)
 #   - AMD Anti-Lag where RADV offers it (VKD3D-Proton uses it by itself); gaming.conf amd_anti_lag=0 turns it off
 #   - the newest upscaler of the GPU's maker, as their Windows apps do: NVIDIA RTX the latest DLSS (preset and Frame
 #     Generation), AMD RX 9000 FSR 4 in FSR 3.1 games, Intel the latest XeSS; gaming.conf upscaler_latest=0 turns it off
@@ -29,7 +30,7 @@ OPTS="${XDG_CONFIG_HOME:-$HOME/.config}/delayos/gaming.conf"
 # gaming.conf is read once, in the shell (was three "sed | tail" pipelines: six processes per launch);
 # the last line for a key wins, as before
 # 주의(성능): 이걸 바꾸면 느려져요 — sed·tail로 키마다 읽으면 게임을 켤 때마다 프로세스가 6개 더 떠요
-o_mangohud='' o_gamescope='' o_gamescope_args='' o_present='' o_pwayland='' o_fps='' o_antilag='' o_dlss='' o_up='' o_smooth=''
+o_mangohud='' o_gamescope='' o_gamescope_args='' o_present='' o_pwayland='' o_fps='' o_antilag='' o_dlss='' o_up='' o_smooth='' o_sdlwl='' o_queue=''
 if [[ -r $OPTS ]]; then
   # 파일의 마지막 줄 끝에 줄바꿈이 없어도 그 줄을 읽으려고 `|| [[ -n $k ]]`를 붙였어요.
   while IFS='=' read -r k v || [[ -n $k ]]; do
@@ -38,6 +39,7 @@ if [[ -r $OPTS ]]; then
       mangohud) o_mangohud=$v ;; gamescope) o_gamescope=$v ;; gamescope_args) o_gamescope_args=$v ;;
       present_mode) o_present=$v ;; proton_wayland) o_pwayland=$v ;; fps_cap) o_fps=$v ;; amd_anti_lag) o_antilag=$v ;;
       dlss_latest) o_dlss=$v ;; upscaler_latest) o_up=$v ;; smooth_motion) o_smooth=$v ;;
+      sdl_wayland) o_sdlwl=$v ;; frame_queue) o_queue=$v ;;
     esac
   done < "$OPTS"
 fi
@@ -122,6 +124,12 @@ fps=${DELAY_FPS_CAP:-$o_fps}
 if [[ $fps =~ ^[0-9]+$ ]] && (( fps > 0 )); then
   export DXVK_FRAME_RATE=${DXVK_FRAME_RATE:-$fps} VKD3D_FRAME_RATE=${VKD3D_FRAME_RATE:-$fps}
 fi
+# One queued frame for D3D9/10/11 games without Reflex: opt-in (12-10, to be measured): lower input latency when
+# the GPU is the limit, fewer FPS when the CPU is. gaming.conf frame_queue=1 / DELAY_FRAME_QUEUE=1; added to
+# a DXVK_CONFIG the user set.
+if [[ ${DELAY_FRAME_QUEUE:-${o_queue:-0}} == 1 ]]; then
+  export DXVK_CONFIG="${DXVK_CONFIG:+$DXVK_CONFIG;}dxgi.maxFrameLatency=1;d3d9.maxFrameLatency=1"
+fi
 # Proton's native Wayland driver (no XWayland in the path). proton_wayland=0 / DELAY_PROTON_WAYLAND=0
 # turns it off for a game whose launcher, overlay or Korean text input misbehaves under it.
 # Not inside gamescope: its clients get an Xwayland display only (a Wayland socket needs --expose-wayland),
@@ -133,7 +141,14 @@ if [[ ${DELAY_PROTON_WAYLAND:-${o_pwayland:-1}} == 1 ]] && { [[ $in_gs == 0 ]] |
 fi
 # SDL2 games: Wayland first, X11 when the game's SDL cannot (a bare "wayland" breaks some of them)
 # 셸에서 `A || B && C`는 왼쪽부터 묶여요: (gamescope 밖이거나 --expose-wayland일 때)만 export 해요.
-[[ $in_gs == 0 ]] || (( gs_wl )) && export SDL_VIDEODRIVER=${SDL_VIDEODRIVER:-wayland,x11}
+# 12-10: not for Counter-Strike 2 (Steam app 730): with SDL on Wayland it reads the refresh rate as 0 Hz ("the
+# display supports 0Hz mode but is running at 0Hz") and paces its frames by that. gaming.conf sdl_wayland=0 /
+# DELAY_SDL_WAYLAND=0 does the same for any other game.
+sdl_wl=${DELAY_SDL_WAYLAND:-${o_sdlwl:-1}}
+[[ ${SteamAppId:-${SteamGameId:-}} == 730 ]] && sdl_wl=0
+if [[ $sdl_wl == 1 ]] && { [[ $in_gs == 0 ]] || (( gs_wl )); }; then
+  export SDL_VIDEODRIVER=${SDL_VIDEODRIVER:-wayland,x11}
+fi
 # Timer slack 1 ns instead of 50 us for the game and everything it starts (inherited over fork/exec):
 # frame limiters and sleeps wake when they asked to. 0 would mean "back to the default".
 echo 1 > "/proc/$BASHPID/timerslack_ns" 2>/dev/null

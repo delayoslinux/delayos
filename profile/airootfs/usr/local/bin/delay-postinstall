@@ -245,7 +245,18 @@ grub_set() { # KEY VALUE: set KEY=VALUE in /etc/default/grub (uncomment or appen
   else printf '%s=%s\n' "$1" "$2" >> /etc/default/grub; fi
 }
 others=$(os-prober 2>/dev/null || true)
-if [[ -n $others ]]; then
+# 12-10: an operating system on a disk of its own (Windows on another SSD) has its own entry in the firmware's
+# boot menu, where it is picked; the GRUB menu then only showed up for 3 s at every DelayOS start. The menu
+# stays visible only when another system shares DelayOS's disk; Esc still shows the hidden one (Windows is in it).
+disk_of() { lsblk -sprno NAME,TYPE "$1" 2>/dev/null | awk '$2 == "disk" { print $1; exit }'; }   # through LUKS and partitions
+root_disk=$(disk_of "$(findmnt -no SOURCE / | sed 's/\[.*//')")
+same_disk=0
+while IFS=: read -r odev _; do
+  [[ -n $odev ]] || continue
+  odev=${odev%%@*}
+  [[ -n $root_disk && $(disk_of "$odev") != "$root_disk" ]] || same_disk=1
+done <<< "$others"
+if [[ -n $others ]] && (( same_disk )); then
   grub_set GRUB_TIMEOUT 3; grub_set GRUB_TIMEOUT_STYLE menu
 else
   grub_set GRUB_TIMEOUT 1; grub_set GRUB_TIMEOUT_STYLE hidden
