@@ -21,6 +21,19 @@ browserhistoryEnabled=false
 browsertabsEnabled=false
 # global shortcuts ("Toggle Touchpad - 터치패드" for a "z"): noise between the apps of every short query
 krunner_keysEnabled=false
+# Round 19: runners that can never give a useful row in Start / the command bar are not loaded at all
+# (each enabled runner is a plugin in plasmashell that is asked on every query):
+#   org.kde.activities2    switches Plasma activities; DelayOS has one activity and no activity switcher
+#   krunner_dictionary     "define word": looks the word up on dict.org over the network
+#   krunner_charrunner     "#2318": Unicode characters by hex code (the emoji panel of Win+V covers symbols)
+#   krunner_plasma-desktop "desktop console": Plasma's scripting console (plasma-interactiveconsole still starts by name)
+#   krunner_kwin           "kwin": KWin's debug console (qdbus6 org.kde.KWin /KWin showDebugConsole still works)
+# Back on: <id>Enabled=true in ~/.config/krunnerrc [Plugins].
+org.kde.activities2Enabled=false
+krunner_dictionaryEnabled=false
+krunner_charrunnerEnabled=false
+krunner_plasma-desktopEnabled=false
+krunner_kwinEnabled=false
 # Plugin ids are those of KF6 (krunner_shell, krunner_webshortcuts; "shellEnabled"/"webshortcutsEnabled" were
 # read by nobody). The web-search engine is not set here: the runner reads kuriikwsfilterrc [General]
 # DefaultWebShortcut, whose default is duckduckgo.

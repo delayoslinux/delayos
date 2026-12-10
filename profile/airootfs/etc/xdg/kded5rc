@@ -52,3 +52,13 @@ autoload=false
 
 [Module-baloosearchmodule]
 autoload=false
+
+# Round 19: the application-menu registrar (com.canonical.AppMenu.Registrar / org.kde.kappmenu). It exists for a
+# global menu bar and for the "application menu" title-bar button; DelayOS has neither (the title bar has the
+# window menu "M", /etc/xdg/kwinrc ButtonsOnLeft, and gmenudbusmenuproxy is already off for the same reason).
+# While the registrar is on the bus, every Qt program with a menu bar also exports that whole menu over D-Bus
+# (plasma-integration checks for the registrar when the menu bar is created); without it the programs just keep
+# their own menu bar, as they do today. Someone who adds a global menu widget sets autoload=true here (and
+# /etc/delayos/always-on/gmenu-proxy for GTK programs), then logs in again.
+[Module-appmenu]
+autoload=false
