@@ -10,7 +10,7 @@
 #       the two compatibilitytools.d folders  a tool was added or removed (ProtonUp-Qt),
 #       Steam's config.vdf                   Steam rewrote it (it does so on every exit): the default may be gone.
 #     A normal login then costs a few file tests.
-# "Steam 게임 자동 최적화" (delay-steam-launch, opt-in): games installed since the last login get delay-game too.
+# "Steam 게임 자동 최적화" (delay-steam-launch, on by default for new users): games installed since the last login get delay-game too.
 # One file test when it is off; in the background when on (Python), it never holds the login up.
 [[ -e ${XDG_STATE_HOME:-$HOME/.local/state}/delayos/steam-launch.on && -x /usr/bin/delay-steam-launch ]] \
   && { /usr/bin/delay-steam-launch login </dev/null >/dev/null 2>&1 & }

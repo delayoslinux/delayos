@@ -1,7 +1,7 @@
 #!/usr/bin/python3 -IS
-# 하는 일: Steam 게임의 시작 옵션에 "delay-game %command%"를 넣고 빼요 (선택 기능, 기본은 꺼짐).
+# 하는 일: Steam 게임의 시작 옵션에 "delay-game %command%"를 넣고 빼요 (12-10부터 새 사용자는 기본으로 켜짐: /etc/skel 의 표시 파일).
 # 부르는 곳: 설정 > 시스템 > 도구 (settings/sb/tools.py), delay-steam-compat-session (켜져 있을 때 로그인마다 login).
-# DelayOS: every Steam game through delay-game (opt-in; 설정 › 시스템 › 도구 › "Steam 게임 자동 최적화").
+# DelayOS: every Steam game through delay-game (on by default for new users since 12-10: /etc/skel/.local/state/delayos/steam-launch.on; switch: 설정 › 시스템 › 도구 › "Steam 게임 자동 최적화").
 #
 #   delay-steam-launch on       switch on: games whose launch options are empty get "delay-game %command%"
 #   delay-steam-launch off      switch off: exactly the games this tool set go back to empty launch options
