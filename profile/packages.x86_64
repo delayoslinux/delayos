@@ -114,9 +114,8 @@ lib32-vulkan-icd-loader
 vulkan-tools
 intel-media-driver
 libva-intel-driver
-xf86-video-amdgpu
-xf86-video-ati
-xf86-video-nouveau
+# no xf86-video-amdgpu / -ati / -nouveau (round 19 diet): Xorg drivers, and nothing starts an Xorg server (SDDM
+# and every session are Wayland; Xwayland needs none of them; the net-install image never carried them)
 xf86-input-libinput
 # OBS virtual camera and Xbox wireless controllers: modules built with linux-delayos (kernel/linux-delayos/PKGBUILD)
 linux-delayos-v4l2loopback
@@ -295,8 +294,8 @@ open-vm-tools
 qemu-guest-agent
 spice-vdagent
 virtualbox-guest-utils
-mkinitcpio-nfs-utils
-nbd
+# no mkinitcpio-nfs-utils, nbd (round 19 diet): only the PXE hooks of the live initramfs used them, and build.sh
+# takes those hooks out (round 15: this ISO does not offer network boot)
 pyside6
 python-psutil
 plymouth

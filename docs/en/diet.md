@@ -23,6 +23,9 @@ Nothing is removed from `/usr/share/licenses`.
 | **Round 18:** Marvell Prestera firmware | ~71 MB | it is for data-centre Ethernet switch chips |
 | **Round 18:** NVIDIA GSP 535.113.01 firmware for nouveau | ~38 MB | kernels since 6.16 load 570.144 first, and it ships in the same package |
 | **Round 18:** Noto "UI" duplicates, Noto Serif Display, five historic scripts | ~31 MB | fontconfig uses the plain family for the same text |
+| **Round 19:** more development files: qmake `mkspecs`, `aclocal` macros, Vala `.vapi`, Python type stubs (`.pyi`), sanitizer runtimes (`libasan`, `libtsan`, `liblsan`, `libubsan`, `libhwasan`) | ~25 MB (estimate, not measured on an image yet) | only a build, an IDE or a program built with `-fsanitize` reads them; `delay-devfiles on` brings them back |
+| **Round 19:** the stock Plasma wallpaper "Next" (package `breeze`) | to be measured (PNG: the same size in the ISO) | every DelayOS screen names its own wallpaper |
+| **Round 19:** Qt's SBOM files (`/usr/lib/qt6/sbom`) | a few MB | text for licence audits; nothing reads them at run time |
 
 ## Packages that are no longer in the image (round 18)
 
@@ -34,6 +37,8 @@ Nothing is removed from `/usr/share/licenses`.
 | `tesseract-data-afr` | 7.5 MB | `tesseract-data-eng` (Spectacle's text recognition reads English; pacman used to pick Afrikaans) |
 | `python-matplotlib`, `python-numpy` and their 11 dependencies (BLAS/LAPACK, Pillow, fonttools, ...) | ~139 MB | only the graph script `mangoplot` needs them: optional in our `mangohud` build (`pacman -S python-matplotlib` brings them back); overlay and logging unchanged |
 | Microcode of the other CPU vendor (installed system) | up to 34 MB | `delay-postinstall` keeps `amd-ucode` or `intel-ucode` for the CPU of the PC |
+| **Round 19:** `xf86-video-amdgpu`, `xf86-video-ati`, `xf86-video-nouveau` | ~1 MB | Xorg drivers; SDDM and every session are Wayland, and the net-install image never had them |
+| **Round 19:** `mkinitcpio-nfs-utils`, `nbd` | under 1 MB | only the PXE hooks of the live initramfs used them, and `build.sh` removes those hooks |
 
 Android apps and Linux app support both download a full system image before the first app runs, so they
 need the internet anyway. Installing them on first use costs one extra click and no capability.

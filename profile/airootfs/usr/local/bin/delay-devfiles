@@ -21,12 +21,17 @@ DONE=/var/lib/delay/devfiles.done
 # 부르는 곳: /usr/local/bin/makepkg 래퍼와 delay-aur (첫 빌드 전), pacman 훅 80-delay-devfiles.hook (gcc·clang 설치 때), delayos-settings-base.install.
 # 참고: 이 머리말은 사용법으로 찍히는 줄 범위(sed -n 으로 $0 을 읽는 줄) 밖에 있어야 해서 여기에 있어요.
 # what delayos-noextract.conf leaves out (its "development files" block), as an ERE on package paths
-RE='^/usr/(include/|share/gir-1[.]0/|lib(32)?/cmake/|lib/qt6/metatypes/|lib(32)?/lib[^/]*[.]a$|lib/python3[^/]*/config-[^/]*/[^/]*[.]a$)'
+# (round 19: mkspecs, aclocal, .vapi, .pyi and the sanitizer runtimes joined the block; an "on" file written
+# before that lacks their lines, see is_current)
+RE='^/usr/(include/|share/gir-1[.]0/|lib(32)?/cmake/|lib/qt6/metatypes/|lib(32)?/lib[^/]*[.]a$|lib/python3[^/]*/config-[^/]*/[^/]*[.]a$|lib/qt6/mkspecs/|share/aclocal/|share/vala(-[^/]*)?/vapi/|lib/python3[^/]*/site-packages/.*[.]pyi$|lib(32)?/lib(a|t|l|ub|hwa)san[.]so)'
 KEEP='^/usr/include/(linux|asm|asm-generic)/'
 
 ko() { [[ ${LANG:-}${LC_MESSAGES:-} == *ko* ]] || grep -qs '^LANG=ko' /etc/locale.conf; }
 t() { if ko; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }
 is_on() { grep -qs '^NoExtract' "$DEV"; }
+# the "on" file names everything the block leaves out today (round 19 added paths: a file from before keeps
+# the headers but lets the next update drop qmake's mkspecs or libasan again); "on" writes it anew
+is_current() { grep -qs 'usr/lib/qt6/mkspecs' "$DEV"; }
 
 # packages that own a development file that is not on disk
 missing_pkgs() {
@@ -41,6 +46,8 @@ write_on() {
 # delayos-noextract-lang.conf; the last pattern that matches decides). `sudo delay-devfiles off` empties this file.
 NoExtract = !usr/include/* !usr/share/gir-1.0/* !usr/lib/cmake/* !usr/lib32/cmake/* !usr/lib/qt6/metatypes/*
 NoExtract = !usr/lib/lib*.a !usr/lib32/lib*.a !usr/lib/python3*/config-*/*.a
+NoExtract = !usr/lib/qt6/mkspecs/* !usr/share/aclocal/* !usr/share/vala/vapi/* !usr/share/vala-*/vapi/* !usr/lib/python3*/site-packages/*.pyi
+NoExtract = !usr/lib/libasan.so* !usr/lib/libtsan.so* !usr/lib/liblsan.so* !usr/lib/libubsan.so* !usr/lib/libhwasan.so* !usr/lib32/libasan.so* !usr/lib32/libubsan.so*
 EOF
   # the Include line (delay-postinstall / delayos-settings-base write it; older pacman.conf files get it here)
   if ! grep -q "^Include *= *$DEV" /etc/pacman.conf; then
@@ -89,7 +96,7 @@ case "$cmd" in
     t "앞으로 설치·업데이트되는 패키지에서 개발 파일을 빼고 풉니다." "Packages installed or updated from now on come without development files."
     ;;
   ensure)
-    [[ -e $DONE ]] && is_on && exit 0
+    [[ -e $DONE ]] && is_on && is_current && exit 0
     t "DelayOS: 처음 빌드하기 전에 개발 파일(헤더 등, 한 번만)을 받습니다." \
       "DelayOS: getting the development files (headers ...) before the first build, only this once."
     if (( EUID == 0 )); then exec "$0" on; else exec sudo "$0" on; fi

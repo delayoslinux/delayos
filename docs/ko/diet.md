@@ -22,6 +22,9 @@ DelayOS는 패키지에 든 파일을 전부 설치하지 않습니다. 빼는 �
 | **18라운드:** Marvell Prestera 펌웨어 | 약 71 MB | 데이터센터용 이더넷 스위치 칩 펌웨어입니다 |
 | **18라운드:** nouveau용 NVIDIA GSP 535.113.01 펌웨어 | 약 38 MB | 커널 6.16부터 같은 패키지에 든 570.144를 먼저 읽습니다 |
 | **18라운드:** Noto "UI" 중복본, Noto Serif Display, 옛 문자 5종 | 약 31 MB | 같은 글자는 fontconfig가 기본 글꼴로 그립니다 |
+| **19라운드:** 개발 파일 추가분: qmake `mkspecs`, `aclocal` 매크로, Vala `.vapi`, Python 타입 스텁(`.pyi`), 새니타이저 런타임(`libasan`, `libtsan`, `liblsan`, `libubsan`, `libhwasan`) | 약 25 MB (추정, 이미지에서 아직 재지 않았습니다) | 빌드, IDE, `-fsanitize`로 만든 프로그램만 읽습니다. `delay-devfiles on`으로 돌아옵니다 |
+| **19라운드:** 순정 Plasma 배경 화면 "Next" (`breeze` 패키지) | 측정 예정 (PNG라서 ISO에서도 같은 크기) | DelayOS의 모든 화면은 자기 배경 화면을 직접 지정합니다 |
+| **19라운드:** Qt SBOM 파일 (`/usr/lib/qt6/sbom`) | 몇 MB | 라이선스 점검용 텍스트이고, 실행 중에 읽는 곳이 없습니다 |
 
 ## 이미지에서 빠진 패키지 (18라운드)
 
@@ -33,6 +36,8 @@ DelayOS는 패키지에 든 파일을 전부 설치하지 않습니다. 빼는 �
 | `tesseract-data-afr` | 7.5 MB | `tesseract-data-eng`로 바꿨습니다. Spectacle 글자 인식이 영어를 읽습니다 (예전에는 pacman이 아프리칸스어를 골랐습니다) |
 | `python-matplotlib`, `python-numpy`와 그 의존 패키지 11개 (BLAS/LAPACK, Pillow, fonttools 등) | 약 139 MB | 그래프 스크립트 `mangoplot`만 씁니다. DelayOS의 `mangohud` 빌드에서는 선택 의존성입니다 (`pacman -S python-matplotlib`으로 다시 설치). 오버레이와 로그 기록은 그대로입니다 |
 | 다른 회사 CPU의 마이크로코드 (설치된 시스템) | 최대 34 MB | `delay-postinstall`이 그 PC의 CPU에 맞는 `amd-ucode` 또는 `intel-ucode`만 남깁니다 |
+| **19라운드:** `xf86-video-amdgpu`, `xf86-video-ati`, `xf86-video-nouveau` | 약 1 MB | Xorg 드라이버입니다. SDDM과 모든 세션이 Wayland이고, 네트워크 설치 이미지에는 원래 없었습니다 |
+| **19라운드:** `mkinitcpio-nfs-utils`, `nbd` | 1 MB 미만 | 라이브 initramfs의 PXE 훅만 썼는데, `build.sh`가 그 훅을 뺍니다 |
 
 Android 앱과 Linux 앱 지원은 첫 앱을 실행하기 전에 시스템 이미지를 통째로 내려받아야 해서, 어차피 인터넷이 필요합니다. 처음 쓸 때 설치하면 클릭이 한 번 늘 뿐 못 하게 되는 일은 없습니다.
 
