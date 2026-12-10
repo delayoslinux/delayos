@@ -451,6 +451,11 @@ case "$cmd" in
         else
           sed -i "/^GRUB_CMDLINE_LINUX_DEFAULT=/ s/\"\$/ mitigations=$v\"/" "$g"
         fi
+        # 12-10: the same opt-in also drops two hardening defaults of the kernel that cost a little on every
+        # allocation / system call (Wine makes many): zeroing new memory (init_on_alloc) and the random kernel
+        # stack offset. "on" takes them out again, so the kernel's own defaults come back.
+        sed -i '/^GRUB_CMDLINE_LINUX_DEFAULT=/ { s/ init_on_alloc=[0-9]//g; s/ randomize_kstack_offset=[a-z0-9]*//g }' "$g"
+        [[ $v == off ]] && sed -i '/^GRUB_CMDLINE_LINUX_DEFAULT=/ s/"$/ init_on_alloc=0 randomize_kstack_offset=off"/' "$g"
         exec grub-mkconfig -o /boot/grub/grub.cfg ;;
       *) echo "usage: delay-sys-helper mitigations on|off|status" >&2; exit 2 ;;
     esac
