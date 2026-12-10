@@ -629,13 +629,23 @@ do_kernel_install() {
   wait_lock || return 1
   if [[ -n $en && $src == cachyos ]]; then
     say2 "linux-cachyos ($en) 설치" "Installing linux-cachyos ($en)"
-    "${PACMAN[@]}" -S --needed linux-cachyos linux-cachyos-headers || { fail2 "linux-cachyos 설치 실패" "Installing linux-cachyos failed"; return 1; }
+    local cx=(); pkg_installed linux-delayos-nvidia-open && cx+=(linux-cachyos-nvidia-open)
+    "${PACMAN[@]}" -S --needed linux-cachyos linux-cachyos-headers "${cx[@]}" || { fail2 "linux-cachyos 설치 실패" "Installing linux-cachyos failed"; return 1; }
     grub_default_kernel linux-cachyos
   elif [[ -n $en && $src == delayos ]] && pacman -Si "linux-delayos-$en" >/dev/null 2>&1; then
     # the same PKGBUILD as linux-delayos, compiled for this level; updated through the repository
     k="linux-delayos-$en"
+    # 12-10: the modules built with the kernel come along, one for each one linux-delayos has (NVIDIA above all:
+    # without <kernel>-nvidia-open the new default kernel started without the NVIDIA driver, no picture or nouveau)
+    local extra=() m
+    for m in nvidia-open xpadneo v4l2loopback r8125; do
+      pkg_installed "linux-delayos-$m" && pacman -Si "$k-$m" >/dev/null 2>&1 && extra+=("$k-$m")
+    done
+    if pkg_installed linux-delayos-nvidia-open && [[ " ${extra[*]} " != *" $k-nvidia-open "* ]]; then
+      fail2 "$k용 NVIDIA 모듈이 저장소에 없어 설치하지 않습니다 (화면이 안 나올 수 있음)" "The repository has no NVIDIA module for $k, so it is not installed (there could be no picture)"; return 1
+    fi
     say2 "$k 설치" "Installing $k"
-    "${PACMAN[@]}" -S --needed "$k" "$k-headers" || { fail2 "$k 설치 실패" "Installing $k failed"; return 1; }
+    "${PACMAN[@]}" -S --needed "$k" "$k-headers" "${extra[@]}" || { fail2 "$k 설치 실패" "Installing $k failed"; return 1; }
     grub_default_kernel "$k"
   elif ls "$LOCAL_KERNEL_DIR"/linux-delayos-v3-[0-9]*.pkg.tar.zst >/dev/null 2>&1; then
     say2 "linux-delayos-v3 (ISO에 포함된 x86-64-v3 빌드) 설치" "Installing linux-delayos-v3 (the x86-64-v3 build included in the ISO)"
@@ -653,9 +663,10 @@ do_kernel_remove() {
   need_root
   pkg_installed linux-delayos || { fail2 "linux-delayos가 설치되어 있지 않아 다른 커널을 지우지 않습니다" "linux-delayos is not installed, so the other kernels are not removed"; return 1; }
   grub_default_kernel linux-delayos
-  local rm=() p
+  local rm=() p m
   for p in "${OPT_KERNELS[@]}"; do
     pkg_installed "$p-headers" && rm+=("$p-headers")
+    for m in nvidia-open xpadneo v4l2loopback r8125; do pkg_installed "$p-$m" && rm+=("$p-$m"); done
     pkg_installed "$p" && rm+=("$p")
   done
   (( ${#rm[@]} )) && { "${PACMAN[@]}" -Rns "${rm[@]}" || return 1; }
