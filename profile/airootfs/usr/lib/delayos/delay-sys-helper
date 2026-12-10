@@ -93,6 +93,32 @@ kernel_signed_ready() { # 0: the linux-delayos about to be installed has its sig
   [[ -n $want && $have == "$want" ]]
 }
 
+# 12-10: every full upgrade goes through here (Update, a Store install that needs one, Reinstall all): it used to be
+# only "upgrade", so a Store install's -Syu could bring an unsigned linux-delayos with Secure Boot on (no start) or a
+# new kernel without the headers a DKMS driver needs (black screen). $1 = --needed or --reinstall, then targets.
+# With Secure Boot on, a new linux-delayos must come with its DelayOS-signed image (delayos-sb-general), or it would
+# not start: download first, then hold the kernel back while its signed image is missing. Its NVIDIA module pins
+# the exact nvidia-utils, so those wait with it (else the whole -Su failed on "breaks dependency").
+# 순서 중요: 먼저 내려받기만(-w) 하고, 서명된 커널이 준비됐는지 확인한 다음에 설치해요.
+full_upgrade() {
+  local mode=$1; shift
+  local devtools=() hold=() need=(--needed)
+  [[ $mode == --reinstall ]] && need=()
+  # DKMS packages (580xx legacy NVIDIA, broadcom-wl, AUR) need the kernel headers and compilers at every kernel update
+  mapfile -t devtools < <(/usr/lib/delayos/delay-online-setup devtools-targets 2>/dev/null)
+  (( ${#devtools[@]} )) && echo ":: DKMS: adding ${devtools[*]}"
+  "${PACMAN[@]}" -Syuw "${need[@]}" "${devtools[@]}" "$@" || return $?
+  if pacman -Qqu linux-delayos >/dev/null 2>&1 && ! kernel_signed_ready; then
+    hold=(--ignore linux-delayos --ignore linux-delayos-headers --ignore linux-delayos-nvidia-open
+          --ignore linux-delayos-xpadneo --ignore linux-delayos-v4l2loopback
+          --ignore nvidia-utils --ignore lib32-nvidia-utils)
+    # a held package named as a target would be installed anyway (--noconfirm answers "Install anyway?" with yes)
+    local t keep=(); for t in "$@"; do [[ " ${hold[*]} " == *" $t "* ]] || keep+=("$t"); done
+    set -- "${keep[@]}"
+  fi
+  "${PACMAN[@]}" -Su "${need[@]}" "${hold[@]}" "${devtools[@]}" "$@"
+}
+
 # DelayOS is a Korean system: packages whose translations are split out get their Korean pack too
 # (names checked against the official repositories; apps not listed ship Korean inside the package).
 ko_packs() {
@@ -126,13 +152,15 @@ case "$cmd" in
     if [[ -e /run/archiso ]]; then
       # live session: never upgrade the whole system into the RAM overlay, only fetch what is asked for
       "${PACMAN[@]}" -Sy --needed "$@"; rc=$?
-    elif [[ $fresh == 1 || -z "$(ls -A /var/lib/pacman/sync 2>/dev/null)" ]]; then
-      "${PACMAN[@]}" -Syu --needed "$@"; rc=$?
+    # 12-10: also when the package lists are newer than the system (an Update that stopped after downloading, the
+    # keyring tool): -S alone would then be a partial upgrade (newer libraries for one app only)
+    elif [[ $fresh == 1 || -z "$(ls -A /var/lib/pacman/sync 2>/dev/null)" ]] || [[ -n $(pacman -Qqu 2>/dev/null | head -n1) ]]; then
+      full_upgrade --needed "$@"; rc=$?
     else
       "${PACMAN[@]}" -S --needed "$@"; rc=$?
       if [[ $rc -ne 0 ]]; then
         echo ":: retrying with a full sync"
-        "${PACMAN[@]}" -Syu --needed "$@"; rc=$?
+        full_upgrade --needed "$@"; rc=$?
       fi
     fi
     if [[ $rc -eq 0 && ${#ko[@]} -gt 0 ]]; then
@@ -180,19 +208,7 @@ case "$cmd" in
     # package installed later (580xx legacy NVIDIA, broadcom-wl, AUR) needs the kernel headers and compilers
     # at every kernel update, so they come in with the same transaction (nothing when no DKMS package is
     # installed or they are there).
-    mapfile -t devtools < <(/usr/lib/delayos/delay-online-setup devtools-targets 2>/dev/null)
-    (( ${#devtools[@]} )) && echo ":: DKMS: adding ${devtools[*]}"
-    # With Secure Boot on, a new linux-delayos must come with its DelayOS-signed image (delayos-sb-general),
-    # or it would not start: download first, then hold the kernel back while its signed image is missing.
-    # 순서 중요: 먼저 내려받기만(-w) 하고, 서명된 커널이 준비됐는지 확인한 다음에 설치해요.
-    "${PACMAN[@]}" -Syuw --needed "${devtools[@]}" || exit $?
-    hold=()
-    if pacman -Qqu linux-delayos >/dev/null 2>&1 && ! kernel_signed_ready; then
-      hold=(--ignore linux-delayos --ignore linux-delayos-headers --ignore linux-delayos-nvidia-open
-            --ignore linux-delayos-xpadneo --ignore linux-delayos-v4l2loopback)
-      echo ":: Secure Boot: the new linux-delayos waits for its signed image"
-    fi
-    exec "${PACMAN[@]}" -Su --needed "${hold[@]}" "${devtools[@]}"
+    full_upgrade --needed; exit $?
     ;;
   clean-cache)
     # the newest copy of each installed package stays (a downgrade needs it); nothing of removed ones
@@ -391,7 +407,7 @@ case "$cmd" in
     mapfile -t all < <(pacman -Sl | awk '!seen[$2]++ && $4 == "[installed]" { print $2 }')
     [[ ${#all[@]} -gt 0 ]] || { echo "no packages" >&2; exit 1; }
     echo ":: reinstalling ${#all[@]} packages"
-    exec "${PACMAN[@]}" -Su "${all[@]}"
+    full_upgrade --reinstall "${all[@]}"; exit $?   # 12-10: with the Secure Boot hold and the DKMS headers
     ;;
   tools-verify|tools-repair)
     # system file check and repair (docs/recovery.md): one tool, the recovery environment runs it too
