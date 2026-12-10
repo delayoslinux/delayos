@@ -14,7 +14,6 @@ windowAdded (no polling, idle CPU 0).
 import os
 import re
 import sys
-import tempfile
 import threading
 
 from PySide6.QtCore import QObject, Slot, Signal, Property, QProcess, QTimer, ClassInfo
@@ -182,11 +181,12 @@ class Engine(QObject):
         self._launch()
 
     def _launch(self):
-        # KWin 스크립트가 새 창이 뜰 때마다 이 프로그램의 windowAdded를 D-Bus로 불러 줘요(계속 물어보지 않아요).
-        bus = QDBusConnection.sessionBus()
-        if bus.registerService(self._svc):
-            bus.registerObject("/", self, QDBusConnection.ExportAllSlots)
-            self._load_script()
+        # 주의(성능): 이걸 바꾸면 느려져요 — delay-open을 먼저 시작하고, 그 뒤에 KWin 스크립트를 올려요. 순서를 바꾸면 프로그램이 D-Bus 왕복 시간만큼 늦게 시작돼요
+        # delay-open is started first, the window watch (session bus connection, service name, KWin script:
+        # four or more blocking round trips) is set up while it starts. It used to be the other way round,
+        # so every Windows program started that much later. Expected: the program starts 5 to 20 ms sooner.
+        # Nothing is missed: Wine or Proton needs far longer than that for its first window, and
+        # windowAdded() only counts once _pid is set, which is before the script exists.
         # detached: the Windows app must outlive this helper
         # 환경 변수를 잠깐 넣었다가 바로 되돌려요: 자식(delay-open)에게만 DELAY_ENGINE_UI=1을 주려고요.
         env = dict(os.environ)
@@ -199,6 +199,14 @@ class Engine(QObject):
             self.stateChanged.emit()
             return
         self._pid = int(pid)
+        # KWin 스크립트가 새 창이 뜰 때마다 이 프로그램의 windowAdded를 D-Bus로 불러 줘요(계속 물어보지 않아요).
+        try:
+            bus = QDBusConnection.sessionBus()
+            if bus.registerService(self._svc):
+                bus.registerObject("/", self, QDBusConnection.ExportAllSlots)
+                self._load_script()
+        except Exception as e:      # the program is running already: without the watch the dialog closes by its timers
+            print("delay-winengine: window watch unavailable:", e, file=sys.stderr)
         self._state = "waiting"
         self.stateChanged.emit()
         # only while the dialog is up: notice a launch that died without ever showing a window
@@ -232,28 +240,47 @@ class Engine(QObject):
         self._unload_script()
         self.closeRequested.emit()
 
+    @staticmethod
+    def _kwin(path, iface, method, *args):
+        """One blocking call to KWin; returns the reply arguments. A plain message where possible: a
+        QDBusInterface first introspects the object, which is a second round trip per object (the same
+        helper as in taskmanager/main.py). Expected: two round trips less before the watch is ready."""
+        bus = QDBusConnection.sessionBus()
+        try:
+            from PySide6.QtDBus import QDBusMessage
+            msg = QDBusMessage.createMethodCall("org.kde.KWin", path, iface, method)
+            if args:
+                msg.setArguments(list(args))
+            return bus.call(msg).arguments()
+        except (AttributeError, TypeError):
+            return QDBusInterface("org.kde.KWin", path, iface, bus).call(method, *args).arguments()
+
     def _load_script(self):
-        fd, path = tempfile.mkstemp(prefix="delay-winengine-", suffix=".js")
+        # In the user's runtime folder under this process's own name (as 작업 관리자 does): tempfile is not
+        # imported for one file (it pulls in random, hashlib and more before the program is started).
+        rt = os.environ.get("XDG_RUNTIME_DIR")
+        if rt and os.path.isdir(rt):
+            path = os.path.join(rt, "delay-winengine-%d.js" % os.getpid())
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
+        else:
+            import tempfile
+            fd, path = tempfile.mkstemp(prefix="delay-winengine-", suffix=".js")
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write(SCRIPT % {"svc": self._svc, "mypid": os.getpid(), "title": tr("딜레이엔진")})
         os.chmod(path, 0o644)
         self._script_path = path
-        kw = QDBusInterface("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", QDBusConnection.sessionBus())
-        r = kw.call("loadScript", path, "delay-winengine-%d" % os.getpid())
         try:
-            self._script_id = int(r.arguments()[0])
+            self._script_id = int(self._kwin("/Scripting", "org.kde.kwin.Scripting", "loadScript",
+                                             path, "delay-winengine-%d" % os.getpid())[0])
         except Exception:
             self._script_id = None
         if self._script_id is not None and self._script_id >= 0:
-            s = QDBusInterface("org.kde.KWin", "/Scripting/Script%d" % self._script_id, "org.kde.kwin.Script",
-                               QDBusConnection.sessionBus())
-            s.call("run")
+            self._kwin("/Scripting/Script%d" % self._script_id, "org.kde.kwin.Script", "run")
 
     def _unload_script(self):
         if self._script_id is None:
             return
-        kw = QDBusInterface("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", QDBusConnection.sessionBus())
-        kw.call("unloadScript", "delay-winengine-%d" % os.getpid())
+        self._kwin("/Scripting", "org.kde.kwin.Scripting", "unloadScript", "delay-winengine-%d" % os.getpid())
         self._script_id = None
         try:
             os.unlink(self._script_path)

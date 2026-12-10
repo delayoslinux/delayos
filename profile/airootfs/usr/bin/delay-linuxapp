@@ -47,4 +47,5 @@ if [[ ${1:-} == run && $# -ge 3 ]]; then
   [[ -z $busy ]] && podman stop -t 1 "$box" >/dev/null 2>&1
   exit $rc
 fi
-exec /usr/bin/python3 -I -c 'import sys; sys.path[:0] = ["/usr/share/delayos/apps/store"]; import linuxapps; sys.exit(linuxapps.main(sys.argv[1:]))' "$@"
+# -IS: linuxapps.py is standard library only, so no site (.pth files, site-packages) is read (1 to 2 ms)
+exec /usr/bin/python3 -IS -c 'import sys; sys.path[:0] = ["/usr/share/delayos/apps/store"]; import linuxapps; sys.exit(linuxapps.main(sys.argv[1:]))' "$@"

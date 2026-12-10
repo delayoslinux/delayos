@@ -511,14 +511,20 @@ class Backend(QObject):
         self._reload_soon.setInterval(200)
         self._reload_soon.timeout.connect(self.reload)
         # USB sticks and other drives: the list follows plugging, mounting and ejecting while the window is open.
-        # Every 2 s it compares /proc/mounts and /dev/disk/by-id (two small reads, no process); only a change
+        # _drv_poll compares /proc/mounts and /dev/disk/by-id (two small reads, no process); only a change
         # reads the drives again (lsblk). Nothing while the window is hidden; windowExposed() looks at once.
+        # 주의(성능): 이걸 바꾸면 느려져요 — 2초마다 확인하지 않고, 커널이 "마운트가 바뀌었다 / 디스크가 꽂혔다"고 알려 줄 때만 확인해요
+        # It is asked for by the kernel now (_drv_watch), not by a timer: the 2 s timer woke this process
+        # for as long as it ran, also while minimised (the poll returned at once then, the wake-up stayed).
+        # Expected: 0 wake-ups of an idle 파일 탐색기 (was 0.5 per second); a drive shows up 0.3 s after it
+        # is there (was up to 2 s). Where the watch cannot be set up the 2 s timer runs as before.
         self._drv_sig = None
         self._drv_list = []
         self._drv_timer = QTimer(self)
         self._drv_timer.setInterval(2000)
         self._drv_timer.timeout.connect(self._drv_poll)
-        self._drv_timer.start()
+        if not self._drv_watch():
+            self._drv_timer.start()
         self._drv_poll()
         self._conf = {"pinned": [], "view": "grid", "showHidden": False, "sort": "name", "desc": False, "details": False}
         try:
@@ -962,6 +968,52 @@ class Backend(QObject):
                 "pct": tr("%d%% 사용됨") % round(used * 100)}
 
     # ---------- drives: USB sticks, card readers, other disks ----------
+    def _drv_watch(self):
+        """Ask for _drv_poll when its two inputs change, instead of every 2 s. True when both watches are set:
+          - /proc/self/mounts: the kernel reports a changed mount table on the open file as an "exception"
+            (POLLPRI), once per change, which is what systemd and udisks wait for too;
+          - /dev/disk/by-id (and /dev/disk, for a by-id folder that udev removed and made again): inotify.
+        udev adds a disk's links one by one, so the poll runs 0.3 s after the last event."""
+        byid = "/dev/disk/by-id"
+        fd, notifier = -1, None
+        try:
+            if not os.path.isdir(byid):
+                return False
+            from PySide6.QtCore import QSocketNotifier
+            fd = os.open("/proc/self/mounts", os.O_RDONLY | getattr(os, "O_CLOEXEC", 0))
+            soon = QTimer(self)
+            soon.setSingleShot(True)
+            soon.setInterval(300)
+            soon.timeout.connect(self._drv_poll)
+            dirs = QFileSystemWatcher(self)
+            dirs.addPath(byid)
+            dirs.addPath("/dev/disk")
+            if byid not in dirs.directories():
+                os.close(fd)
+                dirs.deleteLater()
+                soon.deleteLater()
+                return False
+
+            def changed(*_):
+                if byid not in dirs.directories() and os.path.isdir(byid):
+                    dirs.addPath(byid)
+                if self._exposed:           # hidden: windowExposed() polls when the window is back
+                    soon.start()
+            notifier = QSocketNotifier(fd, QSocketNotifier.Type.Exception, self)
+            notifier.activated.connect(changed)
+            dirs.directoryChanged.connect(changed)
+            self._drv_events = (fd, notifier, dirs, soon, changed)       # kept alive with the backend
+            return True
+        except Exception:
+            try:
+                if notifier is not None:
+                    notifier.setEnabled(False)
+                if fd >= 0:
+                    os.close(fd)
+            except Exception:
+                pass
+            return False
+
     def _drv_poll(self):
         if not self._exposed:
             return

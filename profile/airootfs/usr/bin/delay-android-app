@@ -1,10 +1,12 @@
-#!/usr/bin/python3 -I
+#!/usr/bin/python3 -IS
 # 하는 일: 창 없이 Android 앱을 다루는 명령이에요. 앱 실행(launch), apk 설치, 제거, 중지, 상태 확인을 해요.
 # 부르는 곳: Android 앱의 .desktop 항목, delay-open, /usr/local/bin/delay-android, android/androidctl.py와 androidback.py, pacman 훅.
 # DelayOS Android on demand (Waydroid). Desktop entries of Android apps run "delay-android-app launch <package>".
 #   delay-android-app launch PKG | install FILE.apk... | fdroid | fdroid-app PKG | remove PKG | stop | status
 # Nothing is resident: the container and the session start with the first app and stop when its last window is
 # closed. Standard library only. Details: usr/share/delayos/apps/android/androidctl.py, docs/ko/android-linux-apps.md
+# 주의(성능): 이걸 바꾸면 느려져요 — -S: 표준 라이브러리만 쓰니까 site(.pth 파일, site-packages)를 읽지 않아요. Android 앱을 켤 때마다 1~2ms
+# -IS: androidctl is standard library only, so no site (.pth files, site-packages) at every Android app start
 import sys
 sys.path[:0] = ["/usr/share/delayos/apps/android"]
 import androidctl

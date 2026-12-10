@@ -15,8 +15,17 @@ prof=DelayOS.profile
 if [ "${1:-}" = --admin ]; then prof=DelayOS-Root.profile; shift; fi
 
 d=${XDG_DATA_HOME:-$HOME/.local/share}/konsole
+# 주의(성능): 이걸 바꾸면 느려져요 — 파일을 cat/grep 없이 셸 내장 read로 읽어요. 터미널을 열 때마다 프로세스 두 개(cat, grep)가 덜 떠요
+# The files are compared with the shell's own read, not $(cat) and grep: two processes less at every
+# terminal start (expected: 1 to 2 ms). Same result: a profile is written only when its text differs.
 put() {   # put FILE CONTENT: writes only when different
-    [ "$(cat "$d/$1" 2>/dev/null)" = "$2" ] && return
+    _c=
+    if [ -r "$d/$1" ]; then
+        while IFS= read -r _l || [ -n "$_l" ]; do _c="$_c$_l
+"; done < "$d/$1"
+    fi
+    [ "$_c" = "$2
+" ] && return
     mkdir -p "$d" && printf '%s\n' "$2" > "$d/$1"
 }
 if command -v wine >/dev/null 2>&1; then
@@ -69,7 +78,13 @@ fi
 b=$HOME/.bashrc
 old='PS1='"'"'[\u@\h \W]\$ '"'"
 new='PS1='"'"'\[\e[38;2;122;162;255m\]\u@\h\[\e[0m\] \[\e[38;2;154;160;170m\]\w\[\e[0m\] \$ '"'"
-if [ -f "$b" ] && grep -qxF -- "$old" "$b"; then
+hit=
+if [ -f "$b" ] && [ -r "$b" ]; then
+    while IFS= read -r _l || [ -n "$_l" ]; do
+        [ "$_l" = "$old" ] && { hit=1; break; }
+    done < "$b"
+fi
+if [ -n "$hit" ]; then
     # mv로 바꿔치지 않고 cat으로 내용만 덮어써요: .bashrc가 심볼릭 링크여도, 권한이 달라도 그대로 남아요.
     OLD=$old NEW=$new awk '$0 == ENVIRON["OLD"] { print ENVIRON["NEW"]; next } { print }' "$b" > "$b.delay-new" &&
         cat "$b.delay-new" > "$b"

@@ -1,4 +1,4 @@
-#!/usr/bin/python3 -I
+#!/usr/bin/python3 -IS
 # 하는 일: 종료/다시 시작/로그아웃 화면의 카운트다운(몇 초 뒤 자동 실행)을 없애요. 사용자가 고를 때까지 기다려요.
 # 부르는 곳: pacman 훅 etc/pacman.d/hooks/66-delay-logout.hook (plasma-desktop 업데이트 뒤).
 # delay-logout-nocountdown: the leave screen (shut down / restart / log out) without its countdown

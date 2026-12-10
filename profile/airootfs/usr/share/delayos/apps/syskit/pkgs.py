@@ -1,7 +1,6 @@
 # 하는 일: 설치된 앱 목록, 제거 명령, 업데이트 확인, 기본 앱과 시작 프로그램을 다뤄요.
 # 부르는 곳: 설정 페이지 Installed/DefaultApps/Startup/Update.qml, welcome/qml/main.qml (sys.call로 불러요).
 """Installed apps (pacman + flatpak), uninstall command lines, update checks, default/startup apps."""
-import configparser
 import glob
 import os
 import re
@@ -30,12 +29,15 @@ PROTECTED = re.compile(r"^(plasma-|kwin|systemd|linux|glibc|pacman|filesystem|sd
 
 
 def _desktop(path):
-    cp = configparser.RawConfigParser(strict=False, interpolation=None)
-    cp.optionxform = str
-    try:
-        cp.read(path, encoding="utf-8")
-        e = cp["Desktop Entry"]
-    except Exception:
+    # 주의(성능): 이걸 바꾸면 느려져요 — configparser 대신 공용 desktopdb.parse_desktop으로 읽어요. 앱 파일 150개쯤을 읽는 "설치된 앱" 목록이 그만큼 빨리 채워져요
+    # The [Desktop Entry] keys through desktopdb.parse_desktop (apps/common, on sys.path since syskit was
+    # imported) instead of a configparser object per file: configparser builds every section and every one
+    # of the ~280 translated lines of a KDE .desktop file through regular expressions. Expected: the
+    # .desktop scan of 설치된 앱 (about 150 files) several times faster, and no configparser import on that
+    # page. The same keys are read; a file without a [Desktop Entry] group is still left out.
+    from desktopdb import parse_desktop
+    e = parse_desktop(path)
+    if not e:
         return None
     if e.get("Type", "Application") != "Application" or e.get("NoDisplay", "false") == "true" or e.get("Hidden", "false") == "true":
         return None
@@ -182,6 +184,7 @@ def set_browser(desktop_id):
 
 
 def startup():
+    import configparser
     res = []
     user = os.path.expanduser("~/.config/autostart")
     seen = set()

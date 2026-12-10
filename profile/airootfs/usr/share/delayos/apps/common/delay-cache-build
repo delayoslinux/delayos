@@ -16,8 +16,17 @@ PATH=/usr/bin:/bin
 # 주의(성능): 이걸 바꾸면 느려져요 — 이 캐시가 없으면 앱 첫 실행이 40~65ms 늦어져요.
 python3 -m compileall -q --invalidation-mode checked-hash /usr/share/delayos >/dev/null 2>&1
 
+# The DelayOS QML outside the apps and the shell modules too: the desktop right-click menu and the OSD
+# (plasmashell), the login screen theme (sddm-greeter keeps its own cache in /var/lib/sddm, empty at the
+# first boot and stale after every update), the Alt+Tab grid and the window outline (kwin), the login
+# splash. Each was compiled at its first use by every new user and again after every update (expected:
+# a few ms to a few tens of ms, once each). A file whose imports only exist inside its program (kwin's
+# own types) gets no cache file here and is compiled there as before.
+# 로그인 화면, 바탕 화면 메뉴, OSD, Alt+Tab, 시작 화면의 QML도 미리 컴파일해 둬요.
 set -- /usr/share/delayos/apps /usr/lib/qt6/qml/DelayUI /usr/lib/qt6/qml/DelayShell /usr/lib/qt6/qml/org/delayos \
-       /usr/share/plasma/plasmoids/org.delayos.*
+       /usr/share/plasma/plasmoids/org.delayos.* \
+       /usr/share/delayos/shell /usr/lib/delayos/qml /usr/share/sddm/themes/delayos \
+       /usr/share/kwin/tabbox/delay_grid /usr/local/share/kwin/outline /usr/share/plasma/look-and-feel/org.delayos.*
 for d in "$@"; do
   [ -d "$d" ] && find "$d" -type f \( -name '*.qmlc' -o -name '*.jsc' -o -name '*.mjsc' -o -name '*.aotstats' \) -delete
 done

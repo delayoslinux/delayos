@@ -21,7 +21,17 @@ def parse_desktop(path):
                 if section != "[Desktop Entry]" or "=" not in line or line.startswith("#"):
                     continue
                 k, v = line.split("=", 1)
-                entry[k.strip()] = v.strip()
+                k = k.strip()
+                # 주의(성능): 이걸 바꾸면 느려져요 — 다른 언어의 번역 줄(Name[de], Comment[ja] …)은 담지 않아요. KDE 앱 파일은 줄의 9할이 그런 줄이에요
+                # Translations for other languages than the session's are not kept: a KDE .desktop file is
+                # ~300 lines of which ~280 are Name[xx] / GenericName[xx] / Comment[xx] / Keywords[xx], and
+                # nothing reads them (name_of and the callers' own lookups use Key[ll_CC], Key[ll] or Key).
+                # Expected: the app index of 파일 탐색기 / 작업 관리자 holds ~40 000 strings less (a few MB) and is
+                # built faster. Kept as before: plain keys, the session's language, KConfig markers (Key[$e]).
+                i = k.find("[")
+                if i > 0 and k[i:] not in _KEEP and k[i + 1:i + 2] != "$":
+                    continue
+                entry[k] = v.strip()
     except OSError:
         return None
     return entry
@@ -31,8 +41,11 @@ try:                           # Name[<lang>] of the UI language (pt_BR -> Name[
     from i18n import locale_code as _lc
     _code = _lc()
     _NAME_KEYS = ("Name[%s]" % _code, "Name[%s]" % _code.split("_")[0], "Name") if not _code.startswith("en") else ("Name",)
+    # the "[...]" endings parse_desktop keeps: the session's language, also for the other translated keys
+    _KEEP = frozenset(("[%s]" % _code, "[%s]" % _code.split("_")[0], "[%s]" % _code.replace("_", "-")))
 except Exception:              # i18n.py missing: plain Name (English is the default language)
     _NAME_KEYS = ("Name",)
+    _KEEP = frozenset()
 
 
 def name_of(e):

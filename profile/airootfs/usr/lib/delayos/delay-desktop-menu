@@ -4,7 +4,22 @@
 # Actions of the DelayOS desktop right-click menu that need a shell
 # (/usr/share/delayos/shell/desktopmenu/DesktopMenu.qml).
 #   delay-desktop-menu new-folder | new-text | terminal
-d=$(xdg-user-dir DESKTOP 2>/dev/null)
+# 주의(성능): 이걸 바꾸면 느려져요 — 바탕 화면 폴더를 xdg-user-dir(셸 스크립트 하나 더) 없이 설정 파일에서 바로 읽어요
+# The desktop folder straight from user-dirs.dirs (XDG_DESKTOP_DIR="$HOME/..." or an absolute path, the
+# two forms the format allows), which is all xdg-user-dir does: one fork and one more shell start less
+# per menu action (expected: 1 to 2 ms). A line in any other form is still given to xdg-user-dir.
+d=${XDG_DESKTOP_DIR:-}
+_f=${XDG_CONFIG_HOME:-$HOME/.config}/user-dirs.dirs
+if [ -r "$_f" ]; then
+    while IFS= read -r _l || [ -n "$_l" ]; do
+        case $_l in
+            'XDG_DESKTOP_DIR="$HOME/'*'"') _l=${_l#'XDG_DESKTOP_DIR="$HOME/'}; d=$HOME/${_l%'"'} ;;
+            'XDG_DESKTOP_DIR="/'*'"')      _l=${_l#'XDG_DESKTOP_DIR="'}; d=${_l%'"'} ;;
+            XDG_DESKTOP_DIR=*)             d=$(xdg-user-dir DESKTOP 2>/dev/null); break ;;
+        esac
+        case $d in *'$'*|*'\'*|*'`'*) d=$(xdg-user-dir DESKTOP 2>/dev/null); break ;; esac
+    done < "$_f"
+fi
 [ -n "$d" ] && [ "$d" != "$HOME" ] || d="$HOME/Desktop"
 mkdir -p "$d"
 
