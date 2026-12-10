@@ -70,8 +70,10 @@ sysctl -q kernel.perf_event_paranoid=-1 kernel.kptr_restrict=0 || true
 VENDOR=$(awk -F': ' '/^vendor_id/{print $2; exit}' /proc/cpuinfo)
 MODEL=$(awk -F': ' '/^model name/{print $2; exit}' /proc/cpuinfo)
 PROBE=$(mktemp /tmp/delay-kprofile.XXXXXX) || fk "임시 파일을 만들지 못했습니다" "Could not create a temporary file"
+# 12-10: grep reads from a process substitution, not a pipe: with "set -o pipefail" grep -q stopped at the first
+# match, perf script got SIGPIPE (141) and every candidate "failed" even on a Zen 5 that records branch stacks.
 try() { perf record -q -o "$PROBE" -a "$@" -- sleep 1 >/dev/null 2>&1 && \
-        perf script -i "$PROBE" -F brstack 2>/dev/null | grep -q '0x[0-9a-f]*/0x'; }
+        grep -q '0x[0-9a-f]*/0x' < <(perf script -i "$PROBE" -F brstack 2>/dev/null); }
 EVENT=()
 case $VENDOR in
   AuthenticAMD)
