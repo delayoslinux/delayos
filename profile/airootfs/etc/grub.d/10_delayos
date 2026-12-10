@@ -198,6 +198,9 @@ reverse_sorted_list=$(echo $list | tr ' ' '\n' | sed -e 's/\.old$/ 1/; / 1$/! s/
 
 # The DelayOS kernel is the everyday entry (version sort would put linux-lts first)
 : ${GRUB_TOP_LEVEL:=/boot/vmlinuz-linux-delayos}
+# 12-10: a level kernel removed with pacman -R (not delay-cpu-opt kernel remove) leaves its path behind: back to
+# linux-delayos, else version sort put linux-lts first, the everyday entry without the Secure Boot guard
+[ -e "$GRUB_TOP_LEVEL" ] || GRUB_TOP_LEVEL=/boot/vmlinuz-linux-delayos
 if [ "x$GRUB_TOP_LEVEL" != x ] && [ -e "$GRUB_TOP_LEVEL" ]; then
   reverse_sorted_list=$(grub_move_to_front "$GRUB_TOP_LEVEL" ${reverse_sorted_list})
 fi

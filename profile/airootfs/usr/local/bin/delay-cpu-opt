@@ -617,12 +617,21 @@ do_disable() {
 }
 
 # ------------------------------------------------------------------ kernel
-sb_signed_boot() { grep -qs "^SB='1'" /etc/delayos/winsetup.conf; }
+# 12-10: also when the firmware verifies right now: at install time winsetup.conf is written only after
+# delay-postinstall (Calamares delayos_winsetup), so an unsigned level kernel became the default entry and the first
+# boot ended in "bad shim signature"
+sb_signed_boot() {
+  grep -qs "^SB='1'" /etc/delayos/winsetup.conf && return 0
+  local v; for v in /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c; do
+    [[ -r $v ]] && [[ $(od -An -tu1 -j4 -N1 "$v" 2>/dev/null | tr -d ' ') == 1 ]] && return 0
+  done
+  return 1
+}
 
 do_kernel_install() {
   need_root
   if sb_signed_boot; then
-    fail2 "Secure Boot(숨겨진 Windows)용으로 서명된 linux-delayos를 쓰는 중입니다. 서명되지 않은 커널은 설치하지 않습니다." "The linux-delayos signed for Secure Boot (hidden Windows) is in use. Unsigned kernels are not installed."; return 1
+    fail2 "Secure Boot가 켜져 있습니다. 서명된 linux-delayos만 부팅되므로 서명되지 않은 최적화 커널은 설치하지 않습니다." "Secure Boot is on. Only the signed linux-delayos starts, so the unsigned optimized kernel is not installed."; return 1
   fi
   local level en src k; level=$(target_level); en=$(enabled_level); src=$(enabled_source)
   [[ $level == generic ]] && { say2 "이 CPU에 맞는 최적화 커널이 없습니다." "There is no optimized kernel for this CPU."; return 3; }

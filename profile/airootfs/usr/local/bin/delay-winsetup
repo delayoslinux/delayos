@@ -2306,8 +2306,13 @@ def sb_setup(root, esp, disk, esp_n, enroll=True):
         shutil.copyfile(j(SB_DIR + "/delayos-general-ca.cer"), os.path.join(d, "delayos-general-ca.cer"))
         write_file(os.path.join(d, "grub.cfg"), stub)
     sb_kernel(root)
+    # 12-10: only the entries of this ESP (or without a disk path): a "DelayOS" entry of another disk (an older
+    # installation on another NVMe) was deleted from the firmware menu too
+    _rc, pu = run(["lsblk", "-no", "PARTUUID", "%sp%d" % (disk, esp_n) if disk[-1:].isdigit() else "%s%d" % (disk, esp_n)], quiet=True)
+    pu = pu.strip().lower()
     for e in efi_entries()[2]:
-        if e["label"] == "DelayOS":
+        p = e["path"].lower()
+        if e["label"] == "DelayOS" and (not pu or pu in p or "hd(" not in p):
             run(["efibootmgr", "-q", "-b", e["num"], "-B"], mutate=True)
     run(["efibootmgr", "-q", "-c", "-d", disk, "-p", str(esp_n), "-L", "DelayOS", "-l", "\\EFI\\DelayOS\\shimx64.efi"], mutate=True)
     if enroll:
