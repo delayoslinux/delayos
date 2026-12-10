@@ -32,6 +32,13 @@ if (( LIVE )) && ! id live >/dev/null 2>&1; then
   # Installed systems log in with a password and kwallet-pam opens the wallet without asking.
   printf '[Wallet]\nEnabled=false\nFirst Use=false\n' > /home/live/.config/kwalletrc
   chown live:live /home/live/.config/kwalletrc
+  # No automounting in the live session: the live user may mount without a password, so Plasma's
+  # device_automounter (on for installed systems, /etc/xdg/kded_device_automounterrc) mounted the
+  # partitions the installer had just made on the target disk, and the installation stopped at
+  # "새 파티션 만들기". A USB stick still opens with a double-click in Files there.
+  printf '[General]\nAutomountEnabled=false\nAutomountOnLogin=false\nAutomountOnPlugin=false\n' > /home/live/.config/kded_device_automounterrc
+  printf '[Module-device_automounter]\nautoload=false\n' > /home/live/.config/kded5rc
+  chown live:live /home/live/.config/kded_device_automounterrc /home/live/.config/kded5rc
 fi
 
 # ---- Low-memory desktop profile (under ~3 GB RAM), checked on every boot ----
