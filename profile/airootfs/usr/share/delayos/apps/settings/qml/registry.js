@@ -30,6 +30,7 @@ var pages = {
     bluetooth:       { file: "Bluetooth", title: qsTr("Bluetooth 및 장치") },
     mouse:           { file: "Mouse", title: qsTr("마우스 및 터치패드"), parent: "bluetooth", icon: "input-mouse" },
     network:         { file: "Network", title: qsTr("네트워크 및 인터넷") },
+    poweradv:        { file: "PowerAdvanced", title: qsTr("고급 전원 설정"), parent: "power", icon: "configure" },
     netprops:        { file: "NetworkProps", title: qsTr("네트워크 속성"), parent: "network", icon: "g:web" },
     personalisation: { file: "Personalisation", title: qsTr("개인 설정") },
     background:      { file: "Background", title: qsTr("배경"), parent: "personalisation", icon: "insert-image", tint: "accent" },

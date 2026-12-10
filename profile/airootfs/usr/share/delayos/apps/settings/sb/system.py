@@ -331,6 +331,87 @@ def set_timeout(kind, seconds):
     return {"ok": bool(ok)}
 
 
+# ---- 고급 전원 설정 (12-10: replaces KDE's kcm_powerdevilprofilesconfig window) ---------------------------------
+# Each of PowerDevil's three profiles on its own: 전원 연결 (AC), 배터리 사용 (Battery), 배터리 부족 (LowBattery).
+# The main page writes the same value to all three; here one profile changes. Defaults are Plasma 6's own
+# (powerdevil's profile defaults) where powerdevilrc has no value yet.
+_PROFILES = ("AC", "Battery", "LowBattery")
+_PDEF = {   # profile: (dim s, screen off s, sleep s)
+    "AC": (300, 600, 1800), "Battery": (120, 300, 900), "LowBattery": (60, 120, 300),
+}
+
+
+def _flag(prof, group, key, dflt):
+    return str(kread("powerdevilrc", [prof, group], key, "true" if dflt else "false")).lower() != "false"
+
+
+def power_adv():
+    out = {"profiles": {}}
+    for prof in _PROFILES:
+        d_dim, d_off, d_sleep = _PDEF[prof]
+
+        def num(group, key, dflt):
+            try:
+                return int(kread("powerdevilrc", [prof, group], key, dflt) or dflt)
+            except (TypeError, ValueError):
+                return dflt
+        out["profiles"][prof] = {
+            "dim": num("Display", "DimDisplayIdleTimeoutSec", d_dim) if _flag(prof, "Display", "DimDisplayWhenIdle", True) else 0,
+            "screen": num("Display", "TurnOffDisplayIdleTimeoutSec", d_off) if _flag(prof, "Display", "TurnOffDisplayWhenIdle", True) else 0,
+            "sleep": num("SuspendAndShutdown", "AutoSuspendIdleTimeoutSec", d_sleep)
+            if num("SuspendAndShutdown", "AutoSuspendAction", 1) != 0 else 0,
+        }
+
+    def bm(key, dflt):
+        try:
+            return int(kread("powerdevilrc", ["BatteryManagement"], key, dflt) or dflt)
+        except (TypeError, ValueError):
+            return dflt
+    out["lowLevel"] = bm("BatteryLowLevel", 10)
+    out["criticalLevel"] = bm("BatteryCriticalLevel", 5)
+    out["criticalAction"] = bm("BatteryCriticalAction", 1)
+    out["battery"] = power().get("battery") is not None
+    out["canHibernate"] = _can_hibernate()
+    return out
+
+
+def set_power_adv(prof, kind, seconds):
+    """One profile's dim / screen off / sleep time (0 = 안 함)."""
+    seconds = int(seconds)
+    if prof not in _PROFILES or kind not in ("dim", "screen", "sleep") or seconds < 0 or seconds > 86400:
+        return {"ok": False}
+    if kind == "dim":
+        ok = kwrite("powerdevilrc", [prof, "Display"], "DimDisplayWhenIdle", "true" if seconds > 0 else "false")
+        if seconds > 0:
+            ok &= kwrite("powerdevilrc", [prof, "Display"], "DimDisplayIdleTimeoutSec", seconds)
+    elif kind == "screen":
+        ok = kwrite("powerdevilrc", [prof, "Display"], "TurnOffDisplayWhenIdle", "true" if seconds > 0 else "false")
+        if seconds > 0:
+            ok &= kwrite("powerdevilrc", [prof, "Display"], "TurnOffDisplayIdleTimeoutSec", seconds)
+    else:
+        ok = kwrite("powerdevilrc", [prof, "SuspendAndShutdown"], "AutoSuspendAction", 1 if seconds > 0 else 0)
+        if seconds > 0:
+            ok &= kwrite("powerdevilrc", [prof, "SuspendAndShutdown"], "AutoSuspendIdleTimeoutSec", seconds)
+    sh(["qdbus6", "org.kde.Solid.PowerManagement", "/org/kde/Solid/PowerManagement", "refreshStatus"])
+    return {"ok": bool(ok)}
+
+
+def set_battery_level(kind, value):
+    """배터리 부족 / 위험 기준 (%) and what happens at the critical level (0 nothing, 1 sleep, 2 hibernate, 8 shut down)."""
+    value = int(value)
+    if kind == "low" and 5 <= value <= 50:
+        key = "BatteryLowLevel"
+    elif kind == "critical" and 1 <= value <= 30:
+        key = "BatteryCriticalLevel"
+    elif kind == "action" and value in (0, 1, 2, 8):
+        key = "BatteryCriticalAction"
+    else:
+        return {"ok": False}
+    ok = kwrite("powerdevilrc", ["BatteryManagement"], key, value)
+    sh(["qdbus6", "org.kde.Solid.PowerManagement", "/org/kde/Solid/PowerManagement", "refreshStatus"])
+    return {"ok": bool(ok)}
+
+
 # ---- notifications ------------------------------------------------------------
 # 방해 금지가 끝나는 시각(until)이 지금보다 뒤면 켜져 있는 거예요. 날짜를 적는 두 가지 방식을 모두 읽어요.
 def _dnd_active(until):

@@ -201,5 +201,5 @@ SPage {
                 pg.load()
             }) }
     }
-    SRow { icon: "configure"; title: qsTr("고급 전원 설정"); subtitle: qsTr("배터리 사용 중, 배터리 부족일 때 따로 정하는 옵션"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_powerdevilprofilesconfig"]) }
+    SRow { icon: "configure"; title: qsTr("고급 전원 설정"); subtitle: qsTr("배터리 사용 중, 배터리 부족일 때 따로 정하는 옵션"); chevron: true; onClicked: pg.navigate("poweradv") }
 }
