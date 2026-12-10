@@ -3,6 +3,7 @@ etc/ananicy.d/00-delayos/
 !etc/ananicy.d/00-delayos/delaystrap.rules
 etc/environment.d/90-delayos.conf
 etc/gamemode.ini
+etc/skel/.local/state/delayos/steam-launch.on
 etc/makepkg.conf.d/delayos.conf
 etc/modprobe.d/delay.conf
 etc/pacman.d/delayos-noextract.conf

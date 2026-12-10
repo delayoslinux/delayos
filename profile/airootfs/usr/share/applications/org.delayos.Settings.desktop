@@ -15,6 +15,7 @@ Categories=Settings;System;Qt;
 Keywords=settings;preferences;control panel;display;wifi;bluetooth;wallpaper;theme;
 Keywords[ko]=설정;제어판;디스플레이;와이파이;블루투스;배경;테마;settings;preferences;control;display;wifi;bluetooth;wallpaper;theme;
 MimeType=x-scheme-handler/delay-settings;
+X-KDE-Shortcuts=Meta+I
 Actions=Personalisation;Display;Network;Update;
 
 [Desktop Action Personalisation]
