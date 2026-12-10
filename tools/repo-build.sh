@@ -364,10 +364,17 @@ build_arch_pkg() { # $1 = level, $2 = pkgbase, $3 = flags (comma separated: noch
   fi
   dir="$WORK/$level/$name"
   rm -rf "$dir"; mkdir -p "$(dirname "$dir")"
-  git clone -q "https://gitlab.archlinux.org/archlinux/packaging/packages/$(gitlab_name "$name").git" "$dir" \
-    || { warn "$name: cannot clone the Arch packaging repository"; FAILED+=("$name@$level"); return 1; }
   # the release that is in the Arch repositories right now (the branch head may be ahead of it)
   tag=${archver//:/-}
+  # Only that release (--depth 1 --branch <tag>): one commit instead of the package's whole history, for
+  # every package and every level. Without such a tag the full clone is made, as before, and the checkout
+  # below reports it.
+  local url; url="https://gitlab.archlinux.org/archlinux/packaging/packages/$(gitlab_name "$name").git"
+  if ! git -c advice.detachedHead=false clone -q --depth 1 --branch "$tag" "$url" "$dir" 2>/dev/null; then
+    rm -rf "$dir"
+    git clone -q "$url" "$dir" \
+      || { warn "$name: cannot clone the Arch packaging repository"; FAILED+=("$name@$level"); return 1; }
+  fi
   if ! git -C "$dir" -c advice.detachedHead=false checkout -q "$tag" 2>/dev/null; then
     warn "$name: no tag $tag in the packaging repository, using the branch head"
   fi

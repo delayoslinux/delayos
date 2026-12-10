@@ -31,6 +31,11 @@ fi
 (( on )) || exit 0
 # 게임 모드가 켜져 있으면 이번에는 조용히 넘어가요. 다음 차례에 알려요.
 [[ -s ${XDG_RUNTIME_DIR:-/run/user/$UID}/delay-gaming ]] && exit 0
+# A metered connection (phone tethering, a mobile modem: NetworkManager's own answer, "yes" or "yes (guessed)"):
+# the check downloads every package database again (and Flathub's summary), megabytes of a paid allowance for
+# a notification that would only offer a larger download. The next run on another network tells. No nmcli, or
+# an answer in another form: checked as before.
+case $(nmcli -t -f METERED general 2>/dev/null) in yes*) exit 0 ;; esac
 
 STATE=${XDG_STATE_HOME:-$HOME/.local/state}/delayos/update-notify
 mkdir -p "${STATE%/*}"
@@ -39,7 +44,17 @@ mkdir -p "${STATE%/*}"
 sys=$(checkupdates --nocolor 2>/dev/null); rc=$?
 (( rc == 0 || rc == 2 )) || exit 0
 mapfile -t pk < <(printf '%s\n' "$sys" | awk 'NF >= 4 && $3 == "->" {print $1 " " $4}')
-mapfile -t fp < <(flatpak remote-ls --updates --columns=application 2>/dev/null | grep .)
+# Flatpak: only when something is installed from it. "remote-ls --updates" downloads Flathub's summary first,
+# also to answer "nothing" on a PC without a single Flatpak app or runtime. Looked up with globs (no process):
+# the system and the user installation; with a custom installation (installations.d) flatpak is always asked.
+fp=()
+shopt -s nullglob
+_fpd=${XDG_DATA_HOME:-$HOME/.local/share}/flatpak
+_fpi=(/var/lib/flatpak/app/* /var/lib/flatpak/runtime/* "$_fpd"/app/* "$_fpd"/runtime/* /etc/flatpak/installations.d/*)
+shopt -u nullglob
+if (( ${#_fpi[@]} )); then
+  mapfile -t fp < <(flatpak remote-ls --updates --columns=application 2>/dev/null | grep .)
+fi
 n=$(( ${#pk[@]} + ${#fp[@]} ))
 
 stamp=$(date '+%-m/%-d %H:%M')

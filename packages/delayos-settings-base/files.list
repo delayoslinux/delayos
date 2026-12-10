@@ -8,6 +8,8 @@ etc/makepkg.conf.d/delayos.conf
 etc/modprobe.d/delay.conf
 etc/pacman.d/delayos-noextract.conf
 etc/pacman.d/hooks/zz-delay-locale-gen.hook
+# boot time: no repeat of pacman's own work at the first start after an update (ConditionNeedsUpdate units)
+etc/pacman.d/hooks/99-delay-update-done.hook
 etc/pacman.d/hooks/80-delay-devfiles.hook
 etc/pacman.d/hooks/90-delay-paccache.hook
 etc/scx_loader.toml
@@ -113,10 +115,15 @@ usr/share/delayos/render-software/
 usr/lib/initcpio/install/delay-boot
 usr/lib/delayos/delay-boot-tune
 usr/lib/delayos/delay-initramfs-all
+# opt-in: unpacked kernel modules in the initramfs (/etc/delayos/initramfs-modules-decompress)
+etc/mkinitcpio.conf.d/delayos-opt.conf
 usr/lib/delayos/delay-wifi-pm
 usr/lib/delayos/delay-net-latency
 usr/lib/delayos/delay-pcie-pm
 usr/lib/delayos/delay-audio-pm
+# round 19: Bluetooth adapter autosuspend by power source, PCI runtime PM on battery (opt-in); rules under usr/lib/udev/
+usr/lib/delayos/delay-power-bt
+usr/lib/delayos/delay-power-pci
 # every Steam game through delay-game (opt-in, 설정 › 도구)
 usr/lib/delayos/delay-system-bench
 usr/lib/delayos/delay-kernel-bench

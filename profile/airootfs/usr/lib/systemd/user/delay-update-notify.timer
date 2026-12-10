@@ -3,8 +3,14 @@
 # DelayOS: look for updates 15 minutes after login (the desktop has settled), then every 12 hours
 [Unit]
 Description=DelayOS: look for updates
+# not in the login screen's own session (user sddm): its timers.target pulled this in too, and a login screen
+# left alone woke the user manager after 15 minutes and every 12 hours to start a script that can only end
+ConditionUser=!sddm
 
 [Timer]
 OnStartupSec=15min
 OnUnitActiveSec=12h
 RandomizedDelaySec=10min
+# Nothing depends on the minute this runs: within 15 minutes systemd may fire it together with another timer
+# that is due (one wake-up of the user manager instead of two; the default window is 1 minute).
+AccuracySec=15min

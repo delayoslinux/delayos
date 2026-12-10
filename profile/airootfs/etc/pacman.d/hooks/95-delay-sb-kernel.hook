@@ -2,6 +2,10 @@
 # DelayOS-signed image back when it belongs to the installed kernel, and after an update of
 # delayos-sb-general copy its signed GRUB to the EFI partition. Does nothing unless
 # /etc/delayos/winsetup.conf says SB='1'.
+# The shell looks for that line first: on a PC without the Secure Boot chain (no file, or no SB='1' / SB=1
+# line) the 4000-line Python tool is not started at all (63 to 98 ms of every kernel update, measured in
+# docs/en/system-optimization.md 14.8). The pattern is wider than the tool's own reading of the file
+# (any one character around the 1), so a PC with the chain always reaches the tool, which decides.
 [Trigger]
 Type = Path
 Operation = Install
@@ -12,4 +16,4 @@ Target = usr/share/delayos/secureboot/general/*
 [Action]
 Description = DelayOS Secure Boot: installing the signed kernel image and boot loader...
 When = PostTransaction
-Exec = /usr/bin/python3 /usr/local/bin/delay-winsetup sb-kernel
+Exec = /bin/sh -c 'grep -qsxE "[[:space:]]*SB=.?1.?[[:space:]]*" /etc/delayos/winsetup.conf || exit 0; exec /usr/bin/python3 /usr/local/bin/delay-winsetup sb-kernel'

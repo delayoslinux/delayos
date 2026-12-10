@@ -695,7 +695,15 @@ cmd_apply() {
     # the live medium's own image: kernels are on the medium, the rest is what the installer would do
     [[ -d /run/archiso/bootmnt/arch/boot ]] || { lt "라이브 이미지(airootfs.sfs)는 DelayOS 설치 미디어로 부팅한 상태에서만 적용할 수 있습니다" "The live image (airootfs.sfs) can only be applied while booted from DelayOS installation media"; fail_apply "$LT"; }
     # 12-10: straight next to @ (the copy in @/tmp stayed on disk under the tmpfs enter_root mounts there, in snapshots too)
-    mkdir -p "$top/.delay-boot" && cp -a /run/archiso/bootmnt/arch/boot/. "$top/.delay-boot/"
+    # 주의(성능): 이걸 바꾸면 느려져요 — 커널과 마이크로코드만 가져와요. 폴더를 통째로 복사하면 라이브 initramfs(수백 MB)를
+    # USB에서 읽어 디스크에 쓰고, 다시 /tmp(메모리)로 복사했다가 안 쓰고 지워요.
+    # Only what delay-postinstall takes (the kernels x86_64/vmlinuz-* and the CPU microcode), as the Calamares
+    # path does since round 15 (shellprocess_copyboot.conf). The whole boot folder also carries the live
+    # initramfs images and the memory test: read from the USB stick, written to the new disk, copied once
+    # more into the tmpfs /tmp of the new system (RAM) and deleted unread.
+    mkdir -p "$top/.delay-boot/x86_64" \
+      && cp -a /run/archiso/bootmnt/arch/boot/x86_64/vmlinuz-* "$top/.delay-boot/x86_64/"
+    cp -a /run/archiso/bootmnt/arch/boot/*-ucode.img "$top/.delay-boot/" 2>/dev/null
   fi
   sync
   # --- mount it the way it will run and install the boot files
@@ -822,7 +830,12 @@ re_install() { # $1 partition  $2 image dir  $3 format (1|0)  $4 root of the sys
     case "$a" in ""|ext4) ;; *) [[ $(blkid -s LABEL -o value "$part") == "$RE_LABEL" ]] || { lt "$part 에 $a 파일 시스템이 있습니다. 복구 파티션이 아닙니다." "$part has a $a file system. It is not a recovery partition."; die 4 "$LT"; } ;; esac
     lt "복구 파티션을 포맷하지 못했습니다" "Could not format the recovery partition"
     # GRUB reads the kernel from here and writes its boot counter here: keep to features every GRUB knows
-    mkfs.ext4 -q -F -L "$RE_LABEL" -m 0 -O '^metadata_csum_seed,^orphan_file' "$part" 2>/dev/null \
+    # -i 262144: one inode per 256 KiB (about 8000 on the 2 GiB partition) instead of one per 16 KiB (131 072).
+    # The partition holds a handful of files (image, kernel, initramfs, version, logs): the inode tables
+    # shrink from 32 MB to 2 MB, which is space for the image and less for mkfs and the kernel's lazy
+    # inode-table initialisation to write. The last attempt is the plain command, as before.
+    mkfs.ext4 -q -F -L "$RE_LABEL" -m 0 -i 262144 -O '^metadata_csum_seed,^orphan_file' "$part" 2>/dev/null \
+      || mkfs.ext4 -q -F -L "$RE_LABEL" -m 0 -O '^metadata_csum_seed,^orphan_file' "$part" 2>/dev/null \
       || mkfs.ext4 -q -F -L "$RE_LABEL" -m 0 "$part" || die "$LT"
     udevadm settle 2>/dev/null
   fi

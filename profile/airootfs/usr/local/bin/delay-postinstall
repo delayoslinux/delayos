@@ -129,7 +129,8 @@ rm -f /usr/lib/delayos/unsquashfs-lowmem
 # and icon caches, depmod ...). rm_try keeps a package that another one still needs, as the
 # removals one by one did before (pacman -Rs --print changes nothing; --print refuses -n).
 rm_pkgs=()
-rm_try() { local p; for p; do pacman -Rs --print "$p" >/dev/null 2>&1 && rm_pkgs+=("$p"); done; return 0; }
+# (a name with no folder in the local database is not installed: no pacman start for it, about 40 ms each)
+rm_try() { local p; for p; do compgen -G "/var/lib/pacman/local/$p-*" >/dev/null || continue; pacman -Rs --print "$p" >/dev/null 2>&1 && rm_pkgs+=("$p"); done; return 0; }
 rm_try calamares mkinitcpio-archiso
 rm -f /usr/local/share/applications/calamares.desktop
 

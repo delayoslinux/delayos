@@ -102,6 +102,7 @@ file_permissions=(
   ["/usr/lib/delayos/delay-aur"]="0:0:755"
   ["/usr/lib/delayos/delay-edition"]="0:0:755"
   ["/etc/grub.d/45_delayos-recovery"]="0:0:755"
+  ["/etc/grub.d/46_delayos-nowait"]="0:0:755"
   # Korean boot menu (10_delayos replaces grub's 10_linux, 30_delayos-firmware its 30_uefi-firmware)
   ["/etc/grub.d/10_delayos"]="0:0:755"
   ["/etc/grub.d/30_delayos-firmware"]="0:0:755"
@@ -129,6 +130,9 @@ file_permissions=(
   ["/usr/lib/delayos/delay-display-defaults"]="0:0:755"
   ["/usr/lib/delayos/delay-net-latency"]="0:0:755"
   ["/usr/lib/delayos/delay-pcie-pm"]="0:0:755"
+  # round 19: Bluetooth adapter autosuspend by power source; PCI runtime PM on battery (opt-in). udev RUN needs the exec bit
+  ["/usr/lib/delayos/delay-power-bt"]="0:0:755"
+  ["/usr/lib/delayos/delay-power-pci"]="0:0:755"
   ["/usr/bin/delay-steam-launch"]="0:0:755"
   ["/usr/bin/delay-bench"]="0:0:755"
   ["/usr/lib/delayos/delay-kernel-bench"]="0:0:755"

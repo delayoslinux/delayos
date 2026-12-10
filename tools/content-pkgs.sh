@@ -151,21 +151,39 @@ cmd_hash() { # stable over checkouts: path, mode and content of every file + the
 }
 
 cmd_install() {
-  local p=$1 dest=$2 f n=0 MODE d lastdir=
+  local p=$1 dest=$2 f n=0 MODE d lastdir= bmode=
+  local -a batch=()
   [[ -d $dest ]] || die "no such directory: $dest"
   load_modes
+  # 주의(성능): 이걸 바꾸면 느려져요 — 파일마다 install을 따로 띄우지 않고, 같은 폴더·같은 권한의 파일을 모아 한 번에 복사해요.
+  # One "install" per run of files that share a folder and a mode (install -t), not one per file: the
+  # packages are about 1800 files in about 250 folders, and each install is a process to start.
+  # flush copies the collected files into $lastdir, so it runs before lastdir or the mode changes.
+  flush() {
+    if (( ${#batch[@]} )); then
+      install -m "$bmode" -t "$dest/$lastdir" -- "${batch[@]}"
+      batch=()
+    fi
+  }
   while IFS= read -r f; do
     # the list is sorted: one install -d per directory, not per file
     d=.; [[ $f == */* ]] && d=${f%/*}
-    [[ $d == "$lastdir" ]] || { install -d "$dest/$d"; lastdir=$d; }
     if [[ -L $TREE/$f ]]; then
+      flush
+      [[ $d == "$lastdir" ]] || { install -d "$dest/$d"; lastdir=$d; }
       cp -P "$TREE/$f" "$dest/$f"
     else
       mode_of "$f"
-      install -m "$MODE" "$TREE/$f" "$dest/$f"
+      if [[ $d != "$lastdir" || $MODE != "$bmode" ]]; then
+        flush
+        [[ $d == "$lastdir" ]] || { install -d "$dest/$d"; lastdir=$d; }
+        bmode=$MODE
+      fi
+      batch+=("$TREE/$f")
     fi
     n=$((n + 1))
   done < <(pkg_files "$p")
+  flush
   (( n )) || die "$p: files.list matches nothing in $TREE"
   # the directories other packages own with special modes
   [[ -d $dest/etc/sudoers.d ]] && chmod 750 "$dest/etc/sudoers.d"
@@ -193,20 +211,40 @@ cmd_backup() {
 
 cmd_strip() {
   local airootfs=$1 profiledef=$2; shift 2
-  local pkg f n=0
+  local pkg f n=0 tmp
+  local -A seen=()
   [[ -d $airootfs ]] || die "no such directory: $airootfs"
+  # 주의(성능): 이걸 바꾸면 느려져요 — 파일마다 rm, rmdir, sed -i를 따로 띄우지 않고 목록을 모아 끝에서 한 번씩만 실행해요.
+  # The loop only collects (bash builtins): the files to delete, their folders, and one sed line per path.
+  # Then one rm, one rmdir and one sed do the work. Before, every path of every package started a rm, a
+  # subshell with rmdir and a sed -i that rewrote profiledef.sh: thousands of processes per ISO build.
+  tmp=$(mktemp -d)
+  : > "$tmp/files"; : > "$tmp/dirs"; : > "$tmp/sed"
   for pkg in "$@"; do
     while IFS= read -r f; do
       [[ $f == .* || $f == */ ]] && continue
-      if [[ -e $airootfs/$f || -L $airootfs/$f ]]; then
-        rm -f "${airootfs:?}/$f"; n=$((n + 1))
-        ( cd "$airootfs" && rmdir -p --ignore-fail-on-non-empty "$(dirname "$f")" 2>/dev/null ) || true
+      if [[ -z ${seen[$f]:-} && ( -e $airootfs/$f || -L $airootfs/$f ) ]]; then
+        seen[$f]=1
+        printf '%s\0' "$f" >> "$tmp/files"; n=$((n + 1))
+        # (a file directly in / has no folder to remove)
+        [[ $f == */* ]] && printf '%s\0' "${f%/*}" >> "$tmp/dirs"
       fi
       # mkarchiso stops when a file_permissions entry points into a directory that is gone
-      [[ -f $profiledef ]] && sed -i "\|^[[:space:]]*\[\"/$f\"\]=|d" "$profiledef"
+      printf '%s\n' "\\|^[[:space:]]*\\[\"/$f\"\\]=|d" >> "$tmp/sed"
     done < <(bsdtar -tf "$pkg")
   done
-  :
+  if [[ -s $tmp/files ]]; then
+    ( cd "${airootfs:?}" && xargs -0 rm -f -- < "$tmp/files" )
+  fi
+  if [[ -s $tmp/dirs ]]; then
+    # rmdir -p walks up from each folder and stops at the first one that still has something in it; a
+    # folder an earlier argument already removed is an error it reports and goes on from (hence || true)
+    ( cd "$airootfs" && sort -zu "$tmp/dirs" | xargs -0 rmdir -p --ignore-fail-on-non-empty -- 2>/dev/null ) || true
+  fi
+  if [[ -f $profiledef && -s $tmp/sed ]]; then
+    sed -i -f "$tmp/sed" "$profiledef"
+  fi
+  rm -rf "$tmp"
   echo "content-pkgs: $n files now come from packages instead of the ISO overlay"
 }
 
