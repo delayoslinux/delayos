@@ -80,7 +80,7 @@ BDIR="build-${PROTON_FLAVOR:-generic}$SUFFIX"
 if [[ ${PROTON_REUSE:-0} == 1 && -f $WORK/$NAME-$VER-${PROTON_FLAVOR:-generic}$SUFFIX.tar ]]; then
   echo "==> $WORK/$NAME-$VER-${PROTON_FLAVOR:-generic}$SUFFIX.tar (kept: PROTON_REUSE=1)"; exit 0
 fi
-[[ -d $WORK/$BDIR ]] || (( avail_gb >= 60 )) || die "only ${avail_gb} GB free below $(dirname "$WORK"); a Proton build needs about 60 GB"
+[[ -d $WORK/$BDIR ]] || (( avail_gb >= ${PROTON_MIN_GB:-60} )) || die "only ${avail_gb} GB free below $(dirname "$WORK"); a Proton build needs about ${PROTON_MIN_GB:-60} GB (a Valve-source build peaked at ~24 GB; PROTON_MIN_GB lowers the check)"
 
 if [[ ! -d $WORK/$SRC/.git ]]; then
   echo "==> Cloning $TAG from $REPO"
