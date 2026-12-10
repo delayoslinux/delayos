@@ -39,17 +39,19 @@ if command -v distrobox >/dev/null 2>&1; then
     # (catatonit), which then stays running for the session (seen in round 17 after terminal starts).
     # (the same test as Settings › 앱 호환성, appsupport.py: <driver>-containers/containers.json, "[]" when empty)
     # 주의(성능): 이걸 바꾸면 느려져요 — distrobox list는 같은 목록을 더 느리게 주고, 컨테이너가 없을 때 podman을 부르면 프로세스가 남아요
-    names= has=
+    names= has= keep=
     for cj in "${XDG_DATA_HOME:-$HOME/.local/share}"/containers/storage/*-containers/containers.json; do
         [ -s "$cj" ] && [ "$(tr -d ' \n' < "$cj")" != "[]" ] && has=1
     done
     if [ -n "$has" ]; then
-        names=$(podman ps -a --format '{{.Names}} {{.Labels}}' 2>/dev/null | awk '/manager:distrobox/ { print $1 }')
+        # 12-10: podman failing for a moment (its storage locked by an update) is not "no containers": the profiles stay
+        names=$(podman ps -a --format '{{.Names}} {{.Labels}}' 2>/dev/null) || keep=1
+        names=$(printf '%s\n' "$names" | awk '/manager:distrobox/ { print $1 }')
     elif [ -S /run/docker.sock ] && [ -w /run/docker.sock ]; then
         names=$(docker ps -a --format '{{.Names}} {{.Labels}}' 2>/dev/null | awk '/manager:distrobox/ { print $1 }')
     fi
     for f in "$d"/distrobox-*.profile; do
-        [ -e "$f" ] || continue
+        [ -e "$f" ] && [ -z "$keep" ] || continue
         n=${f##*/distrobox-}; n=${n%.profile}
         printf '%s\n' "$names" | grep -qxF -- "$n" || rm -f "$f"
     done

@@ -24,7 +24,7 @@ set_() { kwriteconfig6 --file "$CFG" --group Shell --key "$1" "$2"; }
 # [group] key of a KConfig file without a Qt program: $1 file $2 group $3 key $4 default
 cfg() {
   local v
-  v=$(awk -v g="[$2]" -v k="$3" '/^\[/ { s = $0; next } s == g { i = index($0, "="); if (i && substr($0, 1, i - 1) == k) v = substr($0, i + 1) } END { print v }' \
+  v=$(awk -v g="[$2]" -v k="$3" 'FNR == 1 { s = "" } /^\[/ { s = $0; next } s == g { i = index($0, "="); if (i && substr($0, 1, i - 1) == k) v = substr($0, i + 1) } END { print v }' \
       "/etc/xdg/$1" "${XDG_CONFIG_HOME:-$HOME/.config}/$1" 2>/dev/null)
   printf '%s\n' "${v:-$4}"
 }
@@ -58,6 +58,12 @@ apply_layout() { # $1 = dock|taskbar
     tpl='loadTemplate("org.delayos.panel.topbar"); loadTemplate("org.delayos.panel.dock");'
     [[ $ah == true ]] && tpl+=' panels().forEach(function(p){ if (p.widgets("org.delayos.dock").length && p.location == "bottom") p.hiding = "autohide"; });'
   fi
+  # 12-10: the panels are removed before the templates load: never without the templates (a partial update or a
+  # deleted package left the desktop with no panel at all)
+  local t
+  for t in $(grep -o 'org\.delayos\.panel\.[a-z]*' <<<"$tpl"); do
+    [[ -f /usr/share/plasma/layout-templates/$t/contents/layout.js ]] || { echo "delay-shell-layout: missing $t" >&2; return 1; }
+  done
   ps_eval "$JS_KEEP
 panels().forEach(function (p) { p.remove(); });
 $tpl" >/dev/null

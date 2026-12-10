@@ -77,6 +77,7 @@ cyc_stats() { # $1 = output file
        /# Max Latencies:/ { for (i = 4; i <= NF; i++) if ($i + 0 > mx) mx = $i + 0 }
        END { if (!n) { print "- -"; exit } c = 0
              for (u = 0; u <= m; u++) { c += h[u]; if (c >= 0.99 * n) { p = u; break } }
+             if (p == "") p = ">" m   # 12-10: p99 beyond the histogram (busy VM): the max went into p, mx was empty
              print p, mx }' "$1"
 }
 

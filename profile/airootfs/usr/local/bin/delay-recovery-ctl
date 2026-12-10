@@ -83,14 +83,22 @@ re_dev() {
   return 1
 }
 RE_MNT=""; RE_OWNED=0
-re_close() { (( RE_OWNED )) && { umount "$RE_MNT" 2>/dev/null; rmdir "$RE_MNT" 2>/dev/null; RE_OWNED=0; }; return 0; }
+re_close() {
+  (( RE_OWNED )) && { umount "$RE_MNT" 2>/dev/null; rmdir "$RE_MNT" 2>/dev/null; RE_OWNED=0; }
+  # 12-10: a mount that was read-only before (file manager, delay-recovery-info) goes back to read-only
+  (( ${RE_WAS_RO:-0} )) && { mount -o remount,ro "$RE_MNT" 2>/dev/null; RE_WAS_RO=0; }
+  return 0
+}
 re_open() { # $1 = ro|rw
   local dev m
   dev=$(re_dev) || return 1
   m=$(findmnt -fno TARGET -S "$dev" 2>/dev/null | head -n1)
   if [[ -n $m ]]; then
     RE_MNT=$m
-    [[ $1 == rw ]] && { mount -o remount,rw "$m" 2>/dev/null || return 1; }
+    if [[ $1 == rw ]] && findmnt -no OPTIONS "$m" 2>/dev/null | grep -qE '(^|,)ro(,|$)'; then
+      mount -o remount,rw "$m" 2>/dev/null || return 1
+      RE_WAS_RO=1; trap re_close EXIT
+    fi
     return 0
   fi
   mkdir -p "$RUN"; RE_MNT=$RUN/re.$$

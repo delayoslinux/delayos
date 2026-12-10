@@ -958,11 +958,13 @@ def plan_packages():
         installed = pkg_version(name) is not None or (not is_kernel and run(["pacman", "-T", name])[0] == 0)
         if installed and not is_kernel:
             continue                    # tool already there
-        f = local_pkg_file(name)        # copy shipped on the ISO (/var/cache/delayos/eac-pkgs)
-        if f:
-            files.append(f)
-        elif run(["pacman", "-Si", name])[0] == 0:
+        # 12-10: the repository first: the copy shipped on the ISO (/var/cache/delayos/eac-pkgs, kept for good) is only
+        # for an offline setup; a setup run again after updates downgraded the kernel with it and its NVIDIA module
+        # never matched the updated nvidia-utils
+        if run(["pacman", "-Si", name])[0] == 0:
             repo.append(name)
+        elif local_pkg_file(name):
+            files.append(local_pkg_file(name))
         elif not installed:
             missing.append(name)
     return files, repo, missing

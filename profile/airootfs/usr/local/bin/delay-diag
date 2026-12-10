@@ -5,7 +5,11 @@
 # Run in a terminal on the installed DelayOS (ideally right after a game lagged):   sudo delay-diag
 # It writes ~/delay-diag.txt (nothing is sent anywhere). Paste the file's content into the chat.
 [[ $EUID -eq 0 ]] || { echo "run with sudo:  sudo bash $0"; exit 1; }
-U=${SUDO_USER:-$(logname 2>/dev/null)}; UH=$(getent passwd "$U" | cut -d: -f6); UID_=$(id -u "$U")
+U=${SUDO_USER:-$(logname 2>/dev/null)}
+# 12-10: a root shell (su -) has neither: the user of the graphical session, else stop (it wrote /delay-diag.txt as "")
+[[ -n $U ]] || U=$(loginctl list-sessions --no-legend 2>/dev/null | awk '$3 != "root" && $3 != "" { print $3; exit }')
+[[ -n $U ]] || { echo "run with sudo from your user account:  sudo bash $0"; exit 1; }
+UH=$(getent passwd "$U" | cut -d: -f6); UID_=$(id -u "$U")
 OUT=$UH/delay-diag.txt
 # RUNU: root가 아니라 로그인한 사용자의 세션(D-Bus, Wayland)에서 명령을 돌려요. 소리와 화면 정보는 그래야 보여요.
 RUNU() { sudo -u "$U" XDG_RUNTIME_DIR=/run/user/$UID_ DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$UID_/bus WAYLAND_DISPLAY=$(ls /run/user/$UID_ 2>/dev/null | grep -E '^wayland-[0-9]+$' | head -1) "$@"; }

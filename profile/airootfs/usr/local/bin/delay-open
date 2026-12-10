@@ -236,7 +236,12 @@ case "${f,,}" in
       # umu에 필요한 파일이 이미 있거나, Wine이 없거나, 인터넷이 될 때만 umu로 열어요. 아니면 아래의 Wine으로 넘어가요.
       if (( ready )) || ! command -v wine >/dev/null || getent ahosts api.github.com >/dev/null 2>&1; then
         export GAMEID=0 PROTONPATH="$proton"
-        prun umu-run "$f" "$@"
+        # 12-10: .msi / .bat / .lnk like the Proton branch above (umu-run with the file itself: "Bad EXE format")
+        case "${f,,}" in
+          *.msi)       prun umu-run msiexec /i "Z:${abs//\//\\}" "$@" ;;
+          *.bat|*.lnk) prun umu-run start /wait /unix "$abs" "$@" ;;
+          *)           prun umu-run "$f" "$@" ;;
+        esac
         rc=$?
         proton_ended "$rc" "$prun_s" || exit $rc
         retry_wine=1
@@ -265,6 +270,7 @@ case "${f,,}" in
     }
     case "${f,,}" in
       *.msi) exec gamemoderun wine msiexec /i "$abs" "$@" ;;
+      *.bat|*.lnk) exec gamemoderun wine start /wait /unix "$abs" "$@" ;;   # 12-10: "wine x.lnk" is no program
       *)     exec gamemoderun wine "$abs" "$@" ;;
     esac
     ;;

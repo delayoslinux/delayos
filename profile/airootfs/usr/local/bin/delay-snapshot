@@ -372,7 +372,9 @@ cmd_rollback() {
   if (( backup )) && is_subvol "$TOP/$SYS"; then
     # the description is stored (snapper, boot menu): in the system's language; snap_kind knows both prefixes
     lt "되돌리기 전 상태 (스냅샷 $n(으)로 되돌림)" "Before rollback (rolled back to snapshot $n)"
-    b=$(snap_create "$LT" number yes) && { lt "지금 상태를 스냅샷 $b(으)로 남겼습니다" "Saved the current state as snapshot $b"; say "$LT"; }
+    # 12-10: no rollback without its undo point (disk full): the old system would be deleted after the restart
+    b=$(snap_create "$LT" number yes) || { lt "지금 상태를 스냅샷으로 남기지 못해 되돌리지 않았습니다 (디스크 공간 확인). 시스템은 바뀌지 않았습니다." "Could not save the current state as a snapshot, so nothing was rolled back (check the free space). The system was not changed."; die "$LT"; }
+    lt "지금 상태를 스냅샷 $b(으)로 남겼습니다" "Saved the current state as snapshot $b"; say "$LT"
   fi
   btrfs subvolume snapshot "$src" "$TOP/@.new" >/dev/null || { lt "스냅샷 $n에서 새 시스템을 만들지 못했습니다" "Could not create a new system from snapshot $n"; die "$LT"; }
   mkdir -p "$TOP/@.new/var/lib/delay" && printf 'rollback %s %s\n' "$n" "$(date '+%F %T')" > "$TOP/@.new/var/lib/delay/snapshot-restored"

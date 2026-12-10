@@ -908,8 +908,16 @@ re_create() { # $1 mount point or device of the system  $2 image dir
   for p in /sys/class/block/"$(basename "$disk")"/*/start; do
     [[ -f $p && $(<"$p") == $(( re_start_b / 512 )) ]] && newpart=/dev/$(basename "$(dirname "$p")")
   done
-  # the system partition got its final size: let the file system use all of it again
-  if [[ -n $luks ]]; then
+  # the system partition got its final size: let the file system use all of it again. 12-10: only when the kernel
+  # really sees the smaller partition: when partx could not tell it, "resize max" grew btrfs over the new recovery
+  # area and after a restart btrfs did not mount (total_bytes larger than the device)
+  local ksz='' q
+  for q in /sys/class/block/"$(basename "$disk")"/*/partition; do
+    [[ -f $q && $(<"$q") == "$n" ]] && ksz=$(<"${q%/partition}/size")
+  done
+  if [[ $ksz != "$(( new_b / 512 ))" ]]; then
+    lt "커널이 아직 새 파티션 크기를 모릅니다. 다시 시작한 뒤 '$PROG recovery install'을 실행하세요." "The kernel does not know the new partition size yet. Restart, then run '$PROG recovery install'."; note "$LT"
+  elif [[ -n $luks ]]; then
     # the mapping's name, not the node: $luks went through readlink (/dev/dm-0), and "cryptsetup
     # resize dm-0" answered "Device dm-0 is not active", so the encrypted volume kept its old size
     # in the installer session and the file system stayed 64 MiB short of it afterwards
