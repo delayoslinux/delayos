@@ -132,9 +132,9 @@ fi
 # configure.sh is given (12-10: the first Valve-source builds came out with Valve's -O2 nocona). The
 # overrides go after its include, like the LTO lines below; recipes expand them when they run.
 # -O3 inlines more and GCC then warns where -O2 did not; Wine's tools are built with -Werror (12-11: widl's
-# typegen.c stopped on maybe-uninitialized). Those warnings stay warnings; a specific -Wno-error= wins over
-# -Werror wherever it stands on the command line.
-WNOERR=; [[ $OPT == O2 ]] || WNOERR=" -Wno-error=maybe-uninitialized -Wno-error=array-bounds -Wno-error=stringop-overflow -Wno-error=stringop-overread -Wno-error=restrict -Wno-error=format-overflow -Wno-error=format-truncation"
+# typegen.c stopped on maybe-uninitialized, then ntdll's server.c on nonnull). Warnings stay warnings there:
+# the override is appended, so -Wno-error stands after Wine's -Werror and wins.
+WNOERR=; [[ $OPT == O2 ]] || WNOERR=" -Wno-error"
 if grep -q '^CFLAGS  = -O2 ' "$WORK/$SRC/Makefile.in" && ! grep -q '^# DelayOS CFLAGS' Makefile; then
   cat >> Makefile <<MK
 # DelayOS CFLAGS ($CF)
