@@ -47,7 +47,17 @@ if [[ -x $L/delay-steam-compat-session ]]; then
   if (( sc_run )); then $L/delay-steam-compat-session </dev/null & fi
 fi
 # inside a VM: follow the window size (blocks on a kernel uevent socket, no CPU while idle)
-[[ -x $L/delay-vm-autofit ]] && systemd-detect-virt -q && $L/delay-vm-autofit </dev/null &
+# 주의(성능): 이걸 바꾸면 느려져요 — 실제 PC는 CPU 플래그에 "hypervisor"가 없어서 여기서 끝나요. 검사를 빼면 로그인할 때마다 서브셸과 systemd-detect-virt가 떠요.
+# Every x86 hypervisor sets the CPU flag "hypervisor"; a real PC does not have it, and there this is decided by
+# reading the first "flags" line of /proc/cpuinfo with builtins (was: a subshell and systemd-detect-virt at every
+# login, also on real hardware). With the flag, or without any flags line, systemd-detect-virt decides as before.
+if [[ -x $L/delay-vm-autofit ]]; then
+  vm=1
+  while read -r vm_k vm_rest; do
+    if [[ $vm_k == flags ]]; then [[ " $vm_rest " == *" hypervisor "* ]] || vm=0; break; fi
+  done < /proc/cpuinfo
+  if (( vm )); then { systemd-detect-virt -q && $L/delay-vm-autofit; } </dev/null & fi
+fi
 # booted from a snapshot (GRUB "boot an earlier state"): show where to keep it
 # (if ... fi instead of `test && program &`: the & put the test itself into a subshell, one fork at every login)
 if [[ $cmdline == *subvol=@snapshots/* && -x /usr/bin/delay-settings ]]; then /usr/bin/delay-settings recovery </dev/null & fi

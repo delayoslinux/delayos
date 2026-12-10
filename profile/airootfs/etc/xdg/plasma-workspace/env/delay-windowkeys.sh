@@ -3,6 +3,18 @@ if [ -n "$DELAY_STOCK" ]; then return 0; fi  # recovery session: plain KDE
 _wk_cfg="${XDG_CONFIG_HOME:-$HOME/.config}"
 _k="$_wk_cfg/kglobalshortcutsrc"
 
+# 주의(성능): 이걸 바꾸면 느려져요 — 작은 설정 파일은 grep 대신 셸 내장 read로 읽어요 (로그인할 때마다 프로세스 세 개를 덜 만들어요).
+# _wk_line FILE LINE: is LINE (whole line, no pattern) in FILE? Shell builtins only. Used for the small files
+# (~/.config/delayosrc, kdedefaults/kwinrc: a few lines each); kglobalshortcutsrc has hundreds of lines and kwinrc
+# can grow long, where one grep is faster than a shell loop, so those keep it.
+_wk_line() {
+    [ -r "$1" ] || return 1
+    while IFS= read -r _wk_v || [ -n "$_wk_v" ]; do
+        [ "$_wk_v" = "$2" ] && return 0
+    done < "$1"
+    return 1
+}
+
 # Meta+Down belongs to the KWin script delayos_windowkeys (restore a maximised/snapped window first, then
 # minimise, as on Windows). Older user configs gave Meta+Down to KWin's own "Window Minimize"; two actions
 # cannot share a key, so move that one to Meta+PgDown (its KDE default). One grep per login; the file is only
@@ -15,7 +27,7 @@ fi
 # over /etc/xdg/kwinrc. Users from before delay_grid have thumbnail_grid there; a layout the user picked is in
 # their own kwinrc and is not touched. docs/en/latency.md, "Alt+Tab".
 _k="$_wk_cfg/kdedefaults/kwinrc"
-if [ -f "$_k" ] && [ -d /usr/share/kwin/tabbox/delay_grid ] && grep -q '^LayoutName=thumbnail_grid$' "$_k"; then
+if [ -f "$_k" ] && [ -d /usr/share/kwin/tabbox/delay_grid ] && _wk_line "$_k" LayoutName=thumbnail_grid; then
     sed -i 's/^LayoutName=thumbnail_grid$/LayoutName=delay_grid/' "$_k"
 fi
 
@@ -44,11 +56,11 @@ if [ -f "$_k" ] && ! grep -q '^RecordRegion=' "$_k"; then
 fi
 
 # Windows 11 keys (docs/en/keyboard-shortcuts.md), once per user: the marker in ~/.config/delayosrc makes it a
-# one-time change, a normal login costs one grep. New users already have the new keys from /etc/skel, so
+# one-time change, a normal login reads the marker with shell builtins. New users already have the new keys from /etc/skel, so
 # nothing matches for them. Only keys still at the old DelayOS or KDE default are changed: a key the user set
 # stays. The command bar's Meta+Space -> Meta+S is a widget setting and is moved by Plasma's update script
 # /usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates/delayos-win11-keys.js.
-if ! grep -qs '^win11keys=1$' "$_wk_cfg/delayosrc"; then
+if ! _wk_line "$_wk_cfg/delayosrc" win11keys=1; then
     if [ -f "$_k" ]; then
         # Overview gives up Meta+W (Widgets on Windows); F11 and Ctrl+F1..F4 go back to the apps; Meta+Q
         # (activities) becomes search; KWin's tile editor moves from Meta+T (taskbar key) to Meta+Z (Snap
@@ -103,7 +115,7 @@ fi
 
 # 12-10 Windows keys, second set: Win+Shift+Up (maximize vertically), Win+Alt+K (microphone). Once per user;
 # a key the user already set stays (only written while kglobalacceld still has the action at its default).
-if ! grep -qs '^win11keys2=1$' "$_wk_cfg/delayosrc"; then
+if ! _wk_line "$_wk_cfg/delayosrc" win11keys2=1; then
     if [ -f "$_k" ]; then
         grep -q '^Window Maximize Vertical=' "$_k" && ! grep -q '^Window Maximize Vertical=none,' "$_k" ||
             kwriteconfig6 --file "$_k" --group kwin --key "Window Maximize Vertical" "Meta+Shift+Up,none,Maximize Window Vertically"
@@ -132,4 +144,5 @@ if ! grep -qs '^win11keys2=1$' "$_wk_cfg/delayosrc"; then
     fi
     kwriteconfig6 --file "$_wk_cfg/delayosrc" --group Migrations --key win11keys2 1
 fi
+unset -f _wk_line
 unset _k _wk_cfg _wk_f _wk_n _wk_v _wk_t

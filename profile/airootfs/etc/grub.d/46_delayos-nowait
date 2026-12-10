@@ -1,0 +1,23 @@
+#!/bin/sh
+# 하는 일: /etc/delayos/grub-no-wait 파일이 있으면 숨은 부팅 메뉴의 1초 대기를 0초로 줄여요 (선택 옵션, 기본은 꺼짐).
+# 부르는 곳: grub-mkconfig가 grub.cfg를 만들 때 (커널·GRUB 업데이트, 스냅샷 메뉴 갱신 때).
+# DelayOS, opt-in: no one-second wait in the hidden boot menu.
+#   on:  sudo touch /etc/delayos/grub-no-wait && sudo grub-mkconfig -o /boot/grub/grub.cfg
+#   off: sudo rm /etc/delayos/grub-no-wait    && sudo grub-mkconfig -o /boot/grub/grub.cfg
+# Every start is one second shorter. Not the default, because that second is when Esc opens the menu with
+# "DelayOS 복구" and "이전 상태로 부팅" (docs/ko/recovery.md): with 0 the key has to be held down already
+# when GRUB starts (Esc, or Shift where the firmware reports it: the keystatus test of 45_delayos-recovery).
+# What still works without the menu: the automatic start of the recovery environment after three failed
+# starts, and "복구 환경으로 다시 시작" in Settings.
+# Only the hidden one-second menu is changed. A visible menu (another system on the same disk: 3 s), a
+# start of the recovery environment that was asked for (0 s already) and Shift held down (menu, no timeout)
+# keep their values: this file runs after 45_delayos-recovery and looks at what is set by then.
+set -e
+[ -e /etc/delayos/grub-no-wait ] || exit 0
+echo "DelayOS: /etc/delayos/grub-no-wait is set, the hidden boot menu does not wait" >&2
+cat <<'EOF2'
+# /etc/delayos/grub-no-wait (46_delayos-nowait)
+if [ "${timeout_style}" = "hidden" -a "${timeout}" = "1" ]; then
+  set timeout=0
+fi
+EOF2

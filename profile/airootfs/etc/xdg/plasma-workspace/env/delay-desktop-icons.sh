@@ -1,14 +1,26 @@
 if [ -n "$DELAY_STOCK" ]; then return 0; fi  # recovery session: plain KDE
 # "This PC" and "Recycle Bin" on the desktop, top left, as on Windows (round 17; their order: the desktop layout).
 # Sourced by startplasma before
-# plasmashell starts; once per user (marker in ~/.config/delayosrc: a normal login costs one grep). Icons the
+# plasmashell starts; once per user (marker in ~/.config/delayosrc: a normal login reads that small file with
+# shell builtins, no process). Icons the
 # user deletes afterwards stay deleted. Names follow the session language (Name / Name[ko]: 내 PC, 휴지통,
 # 딜레이스토어). desktopicons=1: the first two (round 17); =2 adds the Store icon, also for those who had 1;
 # =3: versions 1 and 2 did not expand $HOME of user-dirs.dirs and wrote the icons to ~/$HOME/Desktop, where
 # Plasma never showed them: they move to the real desktop folder. =4 (2026-12-09): no Store icon on the desktop
 # (it is in the Start menu and on the taskbar); the one DelayOS made is removed, a copy the person made stays.
 _di_cfg="${XDG_CONFIG_HOME:-$HOME/.config}"
-_di_v=$(sed -n 's/^desktopicons=\([0-9]*\)$/\1/p' "$_di_cfg/delayosrc" 2>/dev/null | head -n1)
+# 주의(성능): 이걸 바꾸면 느려져요 — sed | head 대신 셸 내장 read로 읽어서 로그인할 때마다 프로세스 두 개를 덜 만들어요.
+# the first "desktopicons=<number>" line (was sed | head: two programs and a subshell at every login)
+_di_v=
+if [ -r "$_di_cfg/delayosrc" ]; then
+    while IFS= read -r _di_l || [ -n "$_di_l" ]; do
+        case $_di_l in
+            desktopicons=*)
+                _di_l=${_di_l#desktopicons=}
+                case $_di_l in *[!0-9]*) ;; *) _di_v=$_di_l; break ;; esac ;;
+        esac
+    done < "$_di_cfg/delayosrc"
+fi
 if [ "${_di_v:-0}" -lt 4 ]; then
     # the desktop folder from user-dirs.dirs (바탕 화면 on Korean folder names), without starting a process
     _di_dir=$(sed -n 's/^XDG_DESKTOP_DIR="\(.*\)"$/\1/p' "$_di_cfg/user-dirs.dirs" 2>/dev/null)
@@ -57,4 +69,4 @@ DESK
     kwriteconfig6 --file "$_di_cfg/delayosrc" --group Migrations --key desktopicons 4
     unset _di_dir _di_bad _di_f
 fi
-unset _di_cfg _di_v
+unset _di_cfg _di_v _di_l

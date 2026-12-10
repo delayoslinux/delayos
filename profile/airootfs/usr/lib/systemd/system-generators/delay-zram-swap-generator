@@ -19,6 +19,12 @@ early=${2:-}
 gen=/usr/lib/systemd/system-generators/zram-generator
 [[ -n $early && -d $early && -x $gen ]] || exit 0
 t=/run/delay-zram-swap-gen.$$
+# 주의(성능): 이걸 바꾸면 느려져요 — mkdir와 rm을 bash 내장으로 불러와서 부팅 맨 앞(제너레이터 단계)에 프로그램 두 개를 덜 띄워요.
+# bash's loadable mkdir and rm (the bash package, as delay-splash-handoff uses its sleep): PID 1 waits for the
+# generators before it starts the first unit, and /usr/bin/mkdir and /usr/bin/rm were two programs to load from a
+# cold disk there. Without the loadables (enable fails) the programs are used, as before.
+enable -f /usr/lib/bash/mkdir mkdir 2>/dev/null
+enable -f /usr/lib/bash/rm rm 2>/dev/null
 mkdir -m 700 "$t" 2>/dev/null || exit 0
 # 순서 중요: zram-generator를 임시 폴더에 한 번 더 돌린 뒤, 그 결과에서 한 줄만 빼고 복사해요.
 "$gen" "$t" "$t" "$t" >/dev/null 2>&1

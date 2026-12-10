@@ -30,10 +30,19 @@ _dm_ok() {
     mkdir -p "${_dm_st%/*}" 2>/dev/null && echo "$_dm_r" > "$_dm_st" 2>/dev/null
     [ "$_dm_r" = ok ]
 }
+# 주의(성능): 이걸 바꾸면 느려져요 — grep 대신 셸 내장 read로 표시 줄을 찾아요 (로그인할 때마다 프로세스 하나 덜 만들어요).
+# the marker line "desktopmenu=1" in ~/.config/delayosrc, read with shell builtins (was a grep at every login)
+_dm_done() {
+    [ -r "$_dm_cfg/delayosrc" ] || return 1
+    while IFS= read -r _dm_r || [ -n "$_dm_r" ]; do
+        [ "$_dm_r" = desktopmenu=1 ] && return 0
+    done < "$_dm_cfg/delayosrc"
+    return 1
+}
 if _dm_ok; then
     if [ ! -e "$_dm_rc" ]; then
         mkdir -p "$_dm_cfg" && cp /etc/skel/.config/plasma-org.kde.plasma.desktop-appletsrc "$_dm_rc" 2>/dev/null
-    elif ! grep -qs '^desktopmenu=1$' "$_dm_cfg/delayosrc"; then
+    elif ! _dm_done; then
         _dm_set org.delayos.desktopmenu
         kwriteconfig6 --file "$_dm_cfg/delayosrc" --group Migrations --key desktopmenu 1
     fi
@@ -41,5 +50,5 @@ elif grep -qs '^RightButton;NoModifier=org.delayos.desktopmenu$' "$_dm_rc"; then
     _dm_set org.kde.contextmenu
     kwriteconfig6 --file "$_dm_cfg/delayosrc" --group Migrations --key desktopmenu --delete
 fi
-unset -f _dm_set _dm_ok
+unset -f _dm_set _dm_ok _dm_done
 unset _dm_cfg _dm_rc _dm_so _dm_st _dm_r

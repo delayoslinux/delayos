@@ -92,14 +92,25 @@ if search --no-floppy --fs-uuid --set=delay_re ${re_uuid} ; then
   # the DelayOS entries (10_delayos) count their start with delay_boot_try below
   set delay_boot_mark=1
   export delay_boot_mark
+  # for delay_boot_try: the partition found above is not searched for a second time
+  # (exported like delay_boot_mark: a submenu is a new variable context)
+  export delay_re
 fi
 # Counted only when a DelayOS entry is really started (10_delayos calls this from each entry):
 # counting every start of GRUB opened the recovery environment after three starts of Windows
 # (os-prober entry) from this menu, which never report a good start.
 # delay_boot_tries = DelayOS starts since the last good one. A function is global, so it also
 # works in the "고급 옵션" submenu (a new variable context).
+# The recovery partition is the one the search at the top found (delay_re, exported). Before, every start
+# of DelayOS searched for it a second time here: a search without a hint reads every partition of every
+# disk through the firmware, which costs time on a PC with several drives. Only when delay_re is empty is
+# it searched for again, as before.
 function delay_boot_try {
-  if search --no-floppy --fs-uuid --set=delay_re_t ${re_uuid} ; then
+  set delay_re_t="\${delay_re}"
+  if [ -z "\${delay_re_t}" ]; then
+    search --no-floppy --fs-uuid --set=delay_re_t ${re_uuid}
+  fi
+  if [ -n "\${delay_re_t}" ]; then
     set delay_env_t="(\${delay_re_t})/${RE_DIR}/grubenv"
     set delay_boot_ok=
     set delay_boot_tries=

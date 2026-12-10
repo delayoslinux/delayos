@@ -14,6 +14,7 @@ CONF=/etc/sddm.conf.d/20-delay-nopass.conf
 MARK=DelayNoPass
 
 # is this crypt(3) hash ($y$ yescrypt, $6$ SHA-512, ...) the hash of the empty string? (libxcrypt)
+# exit status: 0 = hash of the empty string, 3 = checked and it is a real password, anything else = could not check
 empty_hash() {
   python3 -I - "$1" <<'PY' 2>/dev/null
 import ctypes, sys
@@ -21,7 +22,7 @@ c = ctypes.CDLL("libcrypt.so.2")
 c.crypt.restype = ctypes.c_char_p
 c.crypt.argtypes = [ctypes.c_char_p, ctypes.c_char_p]
 h = sys.argv[1].encode()
-sys.exit(0 if c.crypt(b"", h) == h else 1)
+sys.exit(0 if c.crypt(b"", h) == h else 3)
 PY
 }
 
@@ -29,6 +30,26 @@ PY
 # accounts, and getent | cut per user: some 45 processes in front of the login screen at every start)
 declare -A UID_OF=() HOME_OF=()
 while IFS=: read -r pu _ puid _ _ phome _; do [[ -n $pu ]] && { UID_OF[$pu]=$puid; HOME_OF[$pu]=$phome; }; done < /etc/passwd
+# 주의(성능): 이걸 바꾸면 느려져요 — 비밀번호가 있는 계정은 /etc/shadow가 그대로면 Python을 다시 띄우지 않아요 (로그인 화면 바로 앞이라 부팅마다 수십 ms).
+# Python (a cold start in front of the login screen: 30 to 60 ms on an SSD, several hundred on a hard disk) was
+# started at every boot for every account that has a password, only to learn again that the password is not the
+# empty one. The names of the accounts found to have a real password are kept in $STAMP, and the stamp gets the
+# modification time of /etc/shadow (touch -r). While the two times are equal, /etc/shadow has not been written
+# since the check and those accounts are not asked again. Equal, not "newer": a clock that was wrong at one boot
+# cannot make an old answer look fresh. The stamp holds names only, no hashes; a wrong or missing stamp only
+# means Python runs as before, and an account listed in it by mistake gets the password box (never an autologin).
+STAMP=/var/lib/delay/nopass.checked
+declare -A KNOWN=()
+if [[ -f $STAMP && ! -L $STAMP && ! $STAMP -nt /etc/shadow && ! $STAMP -ot /etc/shadow ]]; then
+  while IFS= read -r ku; do [[ -n $ku ]] && KNOWN[$ku]=1; done < "$STAMP"
+fi
+checked=() dirty=0
+# "^$MARK=true" in the lock screen's config, read with builtins (was a grep per account at every boot)
+marked() {
+  local l
+  while IFS= read -r l || [[ -n $l ]]; do [[ $l == "$MARK=true"* ]] && return 0; done < "$1"
+  return 1
+}
 nopass=()
 while IFS=: read -r user hash _; do
   [[ -n $user ]] || continue
@@ -39,9 +60,19 @@ while IFS=: read -r user hash _; do
   empty=0
   if [[ -z $hash ]]; then
     empty=1
-  elif [[ $hash == '$'* ]] && empty_hash "$hash"; then
-    # the installer stores "" as a hash of the empty string (yescrypt): make it a real empty password
-    passwd -d "$user" >/dev/null 2>&1 && empty=1
+  elif [[ $hash == '$'* ]]; then
+    if [[ -n ${KNOWN[$user]:-} ]]; then
+      checked+=("$user")                   # a real password, and /etc/shadow is as it was at that check
+    else
+      empty_hash "$hash"; rc=$?
+      if (( rc == 0 )); then
+        # the installer stores "" as a hash of the empty string (yescrypt): make it a real empty password
+        passwd -d "$user" >/dev/null 2>&1 && empty=1
+        dirty=1                            # /etc/shadow was written: the stamp needs its new time
+      elif (( rc == 3 )); then
+        checked+=("$user"); dirty=1
+      fi
+    fi
   fi
   lock="$home/.config/kscreenlockerrc"
   if (( empty )); then
@@ -51,10 +82,22 @@ while IFS=: read -r user hash _; do
     kwriteconfig6 --file "$lock" --group Daemon --key LockOnResume false
     kwriteconfig6 --file "$lock" --group Daemon --key "$MARK" true
     chown "$user:$(id -gn "$user")" "$lock"
-  elif [[ -f $lock ]] && grep -q "^$MARK=true" "$lock"; then
+  elif [[ -f $lock ]] && marked "$lock"; then
     for k in Autolock LockOnResume "$MARK"; do kwriteconfig6 --file "$lock" --group Daemon --key "$k" --delete; done
   fi
 done < /etc/shadow
+
+# the stamp of the accounts checked above, with the time of /etc/shadow as it is now (after any passwd -d)
+if (( dirty )); then
+  [[ -d /var/lib/delay ]] || mkdir -p /var/lib/delay
+  rm -f "$STAMP.new"
+  if ( umask 077; printf '%s\n' "${checked[@]}" > "$STAMP.new" ) 2>/dev/null \
+     && touch -r /etc/shadow "$STAMP.new" 2>/dev/null; then
+    mv -f "$STAMP.new" "$STAMP"
+  else
+    rm -f "$STAMP.new" "$STAMP"
+  fi
+fi
 
 if (( ${#nopass[@]} == 1 )); then
   session=plasma
