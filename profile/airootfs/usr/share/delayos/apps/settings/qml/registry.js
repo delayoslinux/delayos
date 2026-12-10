@@ -54,6 +54,7 @@ var pages = {
     keymapping:      { file: "KeyMapping", title: qsTr("키 매핑"), parent: "apps", icon: "g:gamepad", tint: "accent" },
     accounts:        { file: "Accounts", title: qsTr("계정") },
     loginopts:       { file: "LoginOptions", title: qsTr("로그인 옵션"), parent: "accounts", icon: "lock" },
+    users:           { file: "Users", title: qsTr("다른 사용자"), parent: "accounts", icon: "system-users" },
     time:            { file: "Time", title: qsTr("시간 및 언어") },
     regionfmt:       { file: "RegionFormats", title: qsTr("지역 형식"), parent: "time", icon: "g:lang" },
     shortcuts:       { file: "Shortcuts", title: qsTr("키보드 단축키"), parent: "time", icon: "input-keyboard" },
@@ -66,13 +67,13 @@ var alias = {
     "personalization": "personalisation", "wallpaper": "background", "colors": "colours", "theme": "colours",
     "dock": "personalisation", "taskbar": "personalisation", "touchpad": "mouse", "wifi": "network",
     "drivers": "update", "updates": "update", "autoupdate": "update#autoupdate", "language": "time", "hotkeys": "shortcuts", "keys": "shortcuts", "keymap": "keymapping", "gamecontrols": "keymapping",
-    "battery": "power", "hotspot": "netprops#np-hotspot", "proxy": "netprops#np-proxy", "firewall": "network#firewall", "security": "network#firewall", "reset": "recovery", "snapshots": "recovery", "snapshot": "recovery", "restore": "recovery", "tweaks": "tools", "fix": "tools", "repair": "tools", "dns": "tools", "users": "accounts", "windows": "appsupport", "android": "appsupport", "anticheat": "appsupport",
+    "battery": "power", "hotspot": "netprops#np-hotspot", "proxy": "netprops#np-proxy", "firewall": "network#firewall", "security": "network#firewall", "reset": "recovery", "snapshots": "recovery", "snapshot": "recovery", "restore": "recovery", "tweaks": "tools", "fix": "tools", "repair": "tools", "dns": "tools", "users": "users", "windows": "appsupport", "android": "appsupport", "anticheat": "appsupport",
     // KDE module names: delay-winx and others call "delay-settings kcm_x" directly (delay-kcm-route has the same map)
     "kcm_kscreen": "display", "kcm_nightlight": "display#d-night", "kcm_nightcolor": "display#d-night", "kcm_wallpaper": "background",
     "kcm_colors": "colours", "kcm_lookandfeel": "personalisation", "kcm_desktoptheme": "personalisation", "kcm_style": "personalisation",
     "kcm_pulseaudio": "sound", "kcm_networkmanagement": "network", "kcm_mobile_wifi": "network", "kcm_mobile_wired": "network",
     "kcm_bluetooth": "bluetooth", "kcm_powerdevilprofilesconfig": "power", "kcm_mobile_power": "power", "kcm_mouse": "mouse",
-    "kcm_touchpad": "mouse#t-tap", "kcm_keyboard": "time#kbd", "kcm_clock": "time#t-manual", "kcm_regionandlang": "time#t-formats", "kcm_users": "accounts",
+    "kcm_touchpad": "mouse#t-tap", "kcm_keyboard": "time#kbd", "kcm_clock": "time#t-manual", "kcm_regionandlang": "time#t-formats", "kcm_users": "users",
     "kcm_componentchooser": "defaultapps", "kcm_notifications": "notifications", "kcm_about-distro": "about", "fonts": "fonts", "cursor": "cursors", "kcm_fonts": "fonts", "kcm_cursortheme": "cursors", "kcm_filetypes": "filetypes", "kcm_printer_manager": "printers", "kcm_gamecontroller": "gamepads", "kinfocenter": "hwinfo", "access": "accessibility", "a11y": "accessibility", "kcm_access": "accessibility", "login": "loginopts", "password": "loginopts#lo-password", "autologin": "loginopts#lo-autologin", "lockscreen": "loginopts#lo-autolock", "kcm_screenlocker": "loginopts#lo-autolock",
     "kcm_autostart": "startup", "kcm_updates": "update"
 }
@@ -163,6 +164,8 @@ var rows = [
     [qsTr("ICC 프로필 파일"), "colorprofile", "cp-file", "icc icm profile file 색 프로필 파일"],
     [qsTr("시스템 이벤트 알림"), "notifyevents", "", "system notification events sound popup battery 소리 팝업 배터리 장치 연결"],
     [qsTr("로그인 옵션"), "loginopts", "", "login options password autologin lock screen 로그인 옵션 암호 비밀번호 자동 로그인 잠금"],
+    [qsTr("다른 사용자"), "users", "", "other users family accounts add user 다른 사용자 가족 계정 추가 삭제"],
+    [qsTr("계정 추가"), "users", "us-add", "add user account new 계정 추가 사용자 추가"],
     [qsTr("암호 변경"), "loginopts", "lo-password", "change password 암호 비밀번호 변경 바꾸기"],
     [qsTr("자동 로그인"), "loginopts", "lo-autologin", "automatic login autologin 자동 로그인"],
     [qsTr("자리를 비우면 화면 잠그기"), "loginopts", "lo-autolock", "lock screen auto lock timeout 화면 잠금 자동 잠금"],

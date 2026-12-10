@@ -484,4 +484,74 @@
     <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/delayos/delay-sys-helper</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">autologin</annotate>
   </action>
+  <action id="org.delayos.syshelper.user-add">
+    <description>Add a user account</description>
+    <description xml:lang="ko">사용자 계정 추가</description>
+    <message>Authentication is required to add a user account</message>
+    <message xml:lang="ko">사용자 계정을 추가하려면 인증이 필요합니다</message>
+    <icon_name>list-add-user</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/delayos/delay-sys-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">user-add</annotate>
+  </action>
+  <action id="org.delayos.syshelper.user-type">
+    <description>Change the account type</description>
+    <description xml:lang="ko">계정 유형 변경</description>
+    <message>Authentication is required to change the account type</message>
+    <message xml:lang="ko">계정 유형을 바꾸려면 인증이 필요합니다</message>
+    <icon_name>system-users</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/delayos/delay-sys-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">user-type</annotate>
+  </action>
+  <action id="org.delayos.syshelper.user-name">
+    <description>Change a user's name</description>
+    <description xml:lang="ko">사용자 이름 변경</description>
+    <message>Authentication is required to change a user's name</message>
+    <message xml:lang="ko">사용자 이름을 바꾸려면 인증이 필요합니다</message>
+    <icon_name>system-users</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/delayos/delay-sys-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">user-name</annotate>
+  </action>
+  <action id="org.delayos.syshelper.user-password">
+    <description>Change another user's password</description>
+    <description xml:lang="ko">다른 사용자의 암호 변경</description>
+    <message>Authentication is required to change another user's password</message>
+    <message xml:lang="ko">다른 사용자의 암호를 바꾸려면 인증이 필요합니다</message>
+    <icon_name>dialog-password</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/delayos/delay-sys-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">user-password</annotate>
+  </action>
+  <action id="org.delayos.syshelper.user-delete">
+    <description>Delete a user account</description>
+    <description xml:lang="ko">사용자 계정 삭제</description>
+    <message>Authentication is required to delete a user account</message>
+    <message xml:lang="ko">사용자 계정을 삭제하려면 인증이 필요합니다</message>
+    <icon_name>list-remove-user</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/delayos/delay-sys-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">user-delete</annotate>
+  </action>
 </policyconfig>

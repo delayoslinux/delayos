@@ -37,7 +37,7 @@ page_of() {
         kcm_keyboard)                             echo 'time#kbd' ;;
         kcm_clock)                                echo 'time#t-manual' ;;
         kcm_regionandlang)                        echo 'time#t-formats' ;;
-        kcm_users)                                echo loginopts ;;
+        kcm_users)                                echo users ;;
         kcm_access)                               echo accessibility ;;
         kcm_screenlocker)                         echo loginopts ;;
         kcm_componentchooser)                     echo defaultapps ;;

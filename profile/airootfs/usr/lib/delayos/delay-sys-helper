@@ -28,6 +28,8 @@
 #   charge-limit 60|70|80|90|100   battery charge limit (charge_control_end_threshold, kept in /etc/tmpfiles.d)
 #   tools-dns auto|cloudflare|google|quad9|adguard   systemd-resolved drop-in 50-delayos-dns.conf
 #   autologin on|off            SDDM autologin of the calling user (/etc/sddm.conf.d/15-delay-autologin.conf), 설정 › 계정 › 로그인 옵션
+#   user-add|user-type|user-name|user-password|user-delete   설정 › 계정 › 다른 사용자: add an account, administrator or
+#                               standard (wheel), full name, another account's password (on stdin), delete an account
 #   tools-unlock                remove a stale /var/lib/pacman/db.lck (refused while pacman runs)
 #   tools-keyring               new pacman keyring from the installed keyrings + latest keyring packages
 #   tools-mirrors               rank the Arch mirrors (cachyos-rate-mirrors, rate-mirrors or reflector;
@@ -473,11 +475,13 @@ case "$cmd" in
         command -v grub-mkconfig >/dev/null || { echo "grub-mkconfig is missing" >&2; exit 3; }
         v=auto; opts="mitigations=auto"
         # the same opt-in also drops two hardening defaults that cost a little on every allocation / system call
-        # (Wine makes many): zeroing new memory and the random kernel stack offset; "on" takes them out again
-        [[ $1 == off ]] && { v=off; opts="mitigations=off init_on_alloc=0 randomize_kstack_offset=off"; }
+        # (Wine makes many): zeroing new memory and the random kernel stack offset; "on" takes them out again.
+        # Opt 19: and the bounds check of every copy between the kernel and a program (hardened usercopy: each
+        # read/write/recv/send of a non-constant size looks up the slab object it copies from or to)
+        [[ $1 == off ]] && { v=off; opts="mitigations=off init_on_alloc=0 randomize_kstack_offset=off hardened_usercopy=off"; }
         bak=$(mktemp /etc/default/.grub.delay-XXXXXX) && cp -p "$g" "$bak" || { echo "cannot back up $g" >&2; exit 1; }
         sed -i -E "/^GRUB_CMDLINE_LINUX_DEFAULT=/ {
-          s/([\"' ])(mitigations|init_on_alloc|randomize_kstack_offset)=[^\"' ]*/\1/g
+          s/([\"' ])(mitigations|init_on_alloc|randomize_kstack_offset|hardened_usercopy)=[^\"' ]*/\1/g
           s/ {2,}/ /g; s/=([\"']) /=\1/; s/ ([\"'])\$/\1/
           s/^(GRUB_CMDLINE_LINUX_DEFAULT=[\"'])(.*)([\"'])\$/\1\2 $opts\3/
           s/=([\"']) /=\1/ }" "$g"
@@ -598,6 +602,159 @@ case "$cmd" in
     printf '# DelayOS Settings › 로그인 옵션 › 자동 로그인 (delay-sys-helper autologin)\n[Autologin]\nUser=%s\nSession=%s\nRelogin=false\n' \
       "$user" "$session" > "$A.new" && mv -f "$A.new" "$A"
     ;;
+  user-add|user-type|user-name|user-password|user-delete)
+    # 설정 › 계정 › 다른 사용자 (sb/users.py). One polkit action each (auth_admin: a standard user needs an
+    # administrator's password). Every argument is checked again here; nothing reaches a shell.
+    #   user-add NAME admin|standard password|nopass REALNAME   (password: one line on stdin)
+    #   user-type NAME admin|standard       wheel membership; the last administrator stays one
+    #   user-name NAME REALNAME             the full name (first GECOS field)
+    #   user-password NAME                  new password of ANOTHER account, one line on stdin
+    #   user-delete NAME keep|remove        keep or delete /home/NAME; never the caller, the last
+    #                                       administrator or an account that is signed in / has processes
+    # Exit: 2 invalid, 3 not possible here, 4 signed in, 5 name taken, 6 last administrator, 7 own account,
+    #       8 password, 9 /home/NAME exists, 11 account deleted but its home folder is still there
+    # 꼭 있어야 해요: 암호는 stdin 한 줄로만 받아요. 인자로 받으면 ps, pkexec 기록, 저널에 그대로 남아요.
+    [[ -d /run/archiso ]] && { echo "live session: accounts are fixed" >&2; exit 3; }
+    [[ ${PKEXEC_UID:-} =~ ^[1-9][0-9]{3,4}$ ]] && (( PKEXEC_UID >= 1000 && PKEXEC_UID < 60000 )) || { echo "no calling user" >&2; exit 2; }
+    u_die() { echo "$2" >&2; exit "$1"; }
+    u_shell() { case "${1##*/}" in nologin|false|"") return 1 ;; esac; return 0; }   # a login shell
+    # a human account (what the page lists): valid name, uid 1000..59999, a login shell. Sets U_UID U_GID U_GECOS U_HOME.
+    u_human() {
+      local n=$1 e pn px sh
+      [[ $n =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || u_die 2 "invalid user name"
+      e=$(getent passwd "$n") || u_die 2 "no such user"
+      IFS=: read -r pn px U_UID U_GID U_GECOS U_HOME sh <<< "$e"
+      [[ $pn == "$n" && $U_UID =~ ^[1-9][0-9]{3,4}$ ]] && (( U_UID >= 1000 && U_UID < 60000 )) || u_die 2 "not a user account"
+      u_shell "$sh" || u_die 2 "not a user account"
+    }
+    # the human accounts in wheel (supplementary or primary group), one name per line
+    u_admins() {
+      local wg n px uid gid gecos home sh
+      wg=$(getent group wheel | cut -d: -f3)
+      while IFS=: read -r n px uid gid gecos home sh; do
+        [[ $uid =~ ^[1-9][0-9]{3,4}$ ]] && (( uid >= 1000 && uid < 60000 )) || continue
+        u_shell "$sh" || continue
+        if [[ -n $wg && $gid == "$wg" ]] || id -nG -- "$n" 2>/dev/null | tr ' ' '\n' | grep -qx wheel; then echo "$n"; fi
+      done < <(getent passwd)
+    }
+    u_is_admin() { u_admins | grep -qxF -- "$1"; }
+    u_not_last() { (( $(u_admins | wc -l) > 1 )) || u_die 6 "the last administrator has to stay one"; }
+    # full name: 1..120 bytes of valid UTF-8, no control characters, none of : , = (passwd / chfn separators)
+    u_realname() {
+      local r=$1
+      [[ -n $r && ${#r} -le 120 && $r != *[[:cntrl:]]* && $r != *[:,=]* && $r != -* && $r != " "* && $r != *" " ]] || u_die 2 "invalid full name"
+      printf '%s' "$r" | iconv -f UTF-8 -t UTF-8 >/dev/null 2>&1 || u_die 2 "invalid full name"
+    }
+    # the new password: one line on stdin (1..512 bytes, no control characters); kept in $pw only
+    u_readpw() {
+      pw=""
+      IFS= read -r -t 20 pw || [[ -n $pw ]] || u_die 8 "no password on stdin"
+      [[ -n $pw && ${#pw} -le 512 && $pw != *[[:cntrl:]]* ]] || u_die 8 "invalid password"
+    }
+    case "$cmd" in
+      user-add)
+        [[ $# -eq 4 ]] || u_die 2 "usage: delay-sys-helper user-add NAME admin|standard password|nopass REALNAME"
+        name=$1; kind=$2; pwmode=$3; real=$4
+        # (30 + 1: the same rule as the installer; useradd's own limit is 32)
+        [[ $name =~ ^[a-z_][a-z0-9_-]{0,30}$ ]] || u_die 2 "invalid login name"
+        case "$kind" in admin|standard) ;; *) u_die 2 "invalid account type" ;; esac
+        case "$pwmode" in password|nopass) ;; *) u_die 2 "invalid password mode" ;; esac
+        u_realname "$real"
+        # "games", "git", "video" ...: valid by the pattern, but taken by the system
+        getent passwd "$name" >/dev/null && u_die 5 "the name is taken"
+        getent group "$name" >/dev/null && u_die 5 "the name is taken"
+        # a folder left by a deleted account is not handed to a new one (its files belong to another uid)
+        [[ -e /home/$name || -L /home/$name ]] && u_die 9 "/home/$name exists"
+        [[ $pwmode == password ]] && u_readpw
+        # the installer's groups (delay-autoinstall GROUPS), wheel only for an administrator
+        groups=()
+        if [[ $kind == admin ]]; then getent group wheel >/dev/null || u_die 3 "no wheel group"; groups+=(wheel); fi
+        for g in audio video input storage network gamemode kvm; do getent group "$g" >/dev/null && groups+=("$g"); done
+        gopt=(); (( ${#groups[@]} )) && gopt=(-G "$(IFS=,; echo "${groups[*]}")")
+        useradd -m -c "$real" "${gopt[@]}" -s /bin/bash "$name" || u_die 1 "useradd failed"
+        # 순서 중요: 계정을 만든 뒤 암호를 넣어요. 암호가 안 들어가면 방금 만든 계정을 다시 지워요 (잠긴 계정이 남지 않게).
+        if [[ $pwmode == password ]]; then
+          printf '%s:%s\n' "$name" "$pw" | chpasswd; rc=$?
+        else
+          passwd -d "$name" >/dev/null 2>&1; rc=$?
+        fi
+        pw=""
+        if (( rc != 0 )); then
+          userdel -r "$name" >/dev/null 2>&1     # ours: made a few lines above
+          u_die 8 "the password could not be set; the account was not created"
+        fi
+        echo "user: $name added ($kind)"; exit 0 ;;
+      user-type)
+        [[ $# -eq 2 ]] || u_die 2 "usage: delay-sys-helper user-type NAME admin|standard"
+        u_human "$1"
+        getent group wheel >/dev/null || u_die 3 "no wheel group"
+        case "$2" in
+          admin)
+            u_is_admin "$1" && exit 0
+            gpasswd -a "$1" wheel >/dev/null || u_die 1 "gpasswd failed" ;;
+          standard)
+            u_is_admin "$1" || exit 0
+            u_not_last
+            [[ $U_GID == "$(getent group wheel | cut -d: -f3)" ]] && u_die 3 "wheel is the primary group of $1"
+            gpasswd -d "$1" wheel >/dev/null || u_die 1 "gpasswd failed" ;;
+          *) u_die 2 "invalid account type" ;;
+        esac
+        echo "user: $1 is $2"; exit 0 ;;
+      user-name)
+        [[ $# -eq 2 ]] || u_die 2 "usage: delay-sys-helper user-name NAME REALNAME"
+        u_human "$1"; u_realname "$2"
+        rest=""; [[ $U_GECOS == *,* ]] && rest=",${U_GECOS#*,}"     # room, phone ...: kept as they are
+        usermod -c "$2$rest" "$1" || u_die 1 "usermod failed"
+        exit 0 ;;
+      user-password)
+        [[ $# -eq 1 ]] || u_die 2 "usage: delay-sys-helper user-password NAME   (the password on stdin)"
+        u_human "$1"
+        # the own password is changed with passwd, which asks for the current one (설정 › 로그인 옵션)
+        (( U_UID != PKEXEC_UID )) || u_die 7 "this is the calling account"
+        u_readpw
+        printf '%s:%s\n' "$1" "$pw" | chpasswd; rc=$?
+        pw=""
+        (( rc == 0 )) || u_die 8 "the password could not be set"
+        exit 0 ;;
+      user-delete)
+        [[ $# -eq 2 ]] || u_die 2 "usage: delay-sys-helper user-delete NAME keep|remove"
+        u_human "$1"; name=$1; mode=$2
+        case "$mode" in keep|remove) ;; *) u_die 2 "invalid mode" ;; esac
+        (( U_UID != PKEXEC_UID )) || u_die 7 "this is the calling account"
+        if u_is_admin "$name"; then u_not_last; fi
+        # signed in (a session of any kind), or processes left behind: never deleted under a running session
+        if [[ -n $(loginctl list-sessions --no-legend 2>/dev/null | awk -v u="$U_UID" '$2 == u') ]] || pgrep -U "$U_UID" >/dev/null 2>&1; then
+          u_die 4 "$name is signed in or has running programs"
+        fi
+        own=0     # 1: the home folder is /home/NAME, a real folder that belongs to this account
+        [[ $U_HOME == "/home/$name" && -d $U_HOME && ! -L $U_HOME && $(stat -c %u "$U_HOME" 2>/dev/null) == "$U_UID" ]] && own=1
+        if [[ $mode == remove && ( -e $U_HOME || -L $U_HOME ) ]]; then
+          # 꼭 있어야 해요: 홈 폴더를 지우기 전에 확인해요. 그 안에 다른 디스크가 연결돼 있으면 그 디스크 내용까지 지워져요.
+          (( own )) || u_die 3 "the home folder is not /home/$name (or not this account's): delete the account and keep the files"
+          awk -v h="$U_HOME" '$2 == h || index($2, h "/") == 1 { f = 1 } END { exit !f }' /proc/self/mounts \
+            && u_die 3 "a drive is mounted inside $U_HOME: unmount it, or keep the files"
+          [[ -z $(getent passwd | awk -F: -v h="$U_HOME" -v n="$name" '$6 == h && $1 != n') ]] || u_die 3 "another account uses $U_HOME"
+        else
+          mode=keep
+        fi
+        if [[ $mode == remove ]]; then userdel -r "$name" 2>&1; else userdel "$name" 2>&1; fi; rc=$?
+        (( rc == 8 )) && u_die 4 "$name is signed in"
+        if getent passwd "$name" >/dev/null; then u_die 1 "userdel failed ($rc)"; fi
+        # what the account leaves behind: its login picture and settings, and an automatic login as it
+        rm -f "/var/lib/AccountsService/users/$name" "/var/lib/AccountsService/icons/$name"
+        for f in /etc/sddm.conf.d/15-delay-autologin.conf /etc/sddm.conf.d/20-delay-nopass.conf; do
+          [[ -f $f ]] && grep -qxF "User=$name" "$f" && rm -f "$f"
+        done
+        if [[ $mode == keep ]]; then
+          # the kept folder is closed to everyone but root: the next new account gets the same uid number
+          # and would own (and read) these files
+          (( own )) && [[ -d $U_HOME && ! -L $U_HOME ]] && { chown root:root "$U_HOME"; chmod 700 "$U_HOME"; }
+          echo "user: $name deleted, $U_HOME kept"; exit 0
+        fi
+        [[ -e $U_HOME ]] && { echo "user: $name deleted, but $U_HOME could not be removed" >&2; exit 11; }
+        echo "user: $name deleted with $U_HOME"; exit 0 ;;
+    esac
+    ;;
   *)
-    echo "usage: delay-sys-helper install|remove|upgrade|clean-cache|flatpak-lang|set-lang|enable-service|cpu-opt|gpu-setup|edition-full|proton-install|recovery|charge-limit|autologin|tools-* ..." >&2; exit 2 ;;
+    echo "usage: delay-sys-helper install|remove|upgrade|clean-cache|flatpak-lang|set-lang|enable-service|cpu-opt|gpu-setup|edition-full|proton-install|recovery|charge-limit|autologin|user-*|tools-* ..." >&2; exit 2 ;;
 esac

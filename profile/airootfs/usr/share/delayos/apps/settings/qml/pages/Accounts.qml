@@ -7,7 +7,7 @@ import DelaySys
 import "../components"
 import "../controls"
 
-// 계정 (AccountsService + kcm_users for passwords/other users)
+// 계정 (AccountsService; 다른 사용자 = Users.qml, 암호·로그인 = LoginOptions.qml)
 SPage {
     id: pg
     property var me: win.me
@@ -42,7 +42,7 @@ SPage {
     }
     SHeader { text: qsTr("계정 설정") }
     SRow { icon: "lock"; title: qsTr("로그인 옵션"); subtitle: qsTr("암호 변경, 자동 로그인, 화면 잠금"); chevron: true; onClicked: pg.navigate("loginopts") }
-    SRow { icon: "system-users"; title: qsTr("다른 사용자"); subtitle: (pg.me.others && pg.me.others.length ? pg.me.others.join(", ") : qsTr("이 PC를 쓰는 다른 사람 추가")); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_users"]) }
+    SRow { icon: "system-users"; title: qsTr("다른 사용자"); subtitle: (pg.me.others && pg.me.others.length ? pg.me.others.join(", ") : qsTr("이 PC를 쓰는 다른 사람 추가")); chevron: true; onClicked: pg.navigate("users") }
     SRow { icon: "user-identity"; title: qsTr("온라인 계정"); subtitle: qsTr("Google, Nextcloud 등"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_kaccounts"]) }
 
     SDialog {
