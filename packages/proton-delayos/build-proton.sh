@@ -131,10 +131,14 @@ fi
 # Valve's Makefile.in sets CFLAGS (-O2) and each arch's -march/-mtune itself and ignores the CFLAGS that
 # configure.sh is given (12-10: the first Valve-source builds came out with Valve's -O2 nocona). The
 # overrides go after its include, like the LTO lines below; recipes expand them when they run.
+# -O3 inlines more and GCC then warns where -O2 did not; Wine's tools are built with -Werror (12-11: widl's
+# typegen.c stopped on maybe-uninitialized). Those warnings stay warnings; a specific -Wno-error= wins over
+# -Werror wherever it stands on the command line.
+WNOERR=; [[ $OPT == O2 ]] || WNOERR=" -Wno-error=maybe-uninitialized -Wno-error=array-bounds -Wno-error=stringop-overflow -Wno-error=stringop-overread -Wno-error=restrict -Wno-error=format-overflow -Wno-error=format-truncation"
 if grep -q '^CFLAGS  = -O2 ' "$WORK/$SRC/Makefile.in" && ! grep -q '^# DelayOS CFLAGS' Makefile; then
   cat >> Makefile <<MK
 # DelayOS CFLAGS ($CF)
-CFLAGS := \$(patsubst -O2,-$OPT,\$(CFLAGS))
+CFLAGS := \$(patsubst -O2,-$OPT,\$(CFLAGS))$WNOERR
 x86_64_CFLAGS := \$(subst -march=nocona -mtune=core-avx2,-march=$MARCH -mtune=$MTUNE,\$(x86_64_CFLAGS))
 i386_CFLAGS := \$(subst -march=nocona -mtune=core-avx2,-march=$MARCH -mtune=$MTUNE,\$(i386_CFLAGS))
 MK
