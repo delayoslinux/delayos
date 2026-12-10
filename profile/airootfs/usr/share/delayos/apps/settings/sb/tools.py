@@ -57,7 +57,7 @@ def _mitig_next():
         with open("/etc/default/grub", encoding="utf-8", errors="replace") as f:
             for line in f:
                 if line.startswith("GRUB_CMDLINE_LINUX_DEFAULT="):
-                    return "mitigations=off" not in line.replace('"', " ").split()
+                    return "mitigations=off" not in line.replace('"', " ").replace("'", " ").split()
     except OSError:
         pass
     return True
@@ -179,7 +179,8 @@ def status():
         # CPU security protections: "off" only when the user turned them off (next start)
         "mitigNext": _mitig_next(),
         "mitigRunning": "mitigations=off" not in _read1("/proc/cmdline").split(),
-        "mitigCan": os.path.exists("/etc/default/grub"),
+        # not in the live session: its /etc/default/grub is the ISO's RAM overlay (the helper refuses there too)
+        "mitigCan": os.path.exists("/etc/default/grub") and not os.path.exists("/run/archiso"),
     }
 
 

@@ -429,7 +429,10 @@ case "$cmd" in
         sed -i "s/^default_sched = .*/default_sched = \"scx_$1\"/" /etc/scx_loader.toml
         systemctl restart scx_loader.service || exit $?
         command -v scxctl >/dev/null && scxctl switch -s "$1" -m auto >/dev/null 2>&1
-        echo "scheduler: $1"; exit 0 ;;
+        # 12-10: a restarted scx_loader is not a loaded scheduler: wait up to 5 s for sched_ext to report it, else
+        # the Settings page said "changed" while BORE kept running
+        for _ in 1 2 3 4 5 6 7 8 9 10; do [[ $(</sys/kernel/sched_ext/state) == enabled ]] 2>/dev/null && { echo "scheduler: $1"; exit 0; }; sleep 0.5; done
+        echo "sched_ext did not start scx_$1" >&2; exit 1 ;;
       *) echo "usage: delay-sys-helper cpu-scheduler bore|lavd|bpfland|status" >&2; exit 2 ;;
     esac
     ;;
@@ -444,19 +447,27 @@ case "$cmd" in
         printf 'next=%s\n' "$(grep '^GRUB_CMDLINE_LINUX_DEFAULT=' "$g" 2>/dev/null | grep -o 'mitigations=[a-z,]*' | cut -d= -f2 || true)"
         exit 0 ;;
       on|off)
+        # 12-10: refused in the live session (its /etc/default/grub is the RAM overlay of the ISO); the old file
+        # comes back when grub-mkconfig fails (the toggle showed "off, applies at the next start" although the
+        # boot menu was unchanged); the options are found in any position and with either quote; and the result is
+        # checked before grub-mkconfig runs.
+        [[ -e /run/archiso ]] && { echo "live session: nothing to change" >&2; exit 3; }
         [[ -w $g ]] || { echo "no $g" >&2; exit 3; }
-        v=auto; [[ $1 == off ]] && v=off
-        if grep -q '^GRUB_CMDLINE_LINUX_DEFAULT=.*mitigations=' "$g"; then
-          sed -i "/^GRUB_CMDLINE_LINUX_DEFAULT=/ s/mitigations=[a-z,]*/mitigations=$v/" "$g"
-        else
-          sed -i "/^GRUB_CMDLINE_LINUX_DEFAULT=/ s/\"\$/ mitigations=$v\"/" "$g"
+        command -v grub-mkconfig >/dev/null || { echo "grub-mkconfig is missing" >&2; exit 3; }
+        v=auto; opts="mitigations=auto"
+        # the same opt-in also drops two hardening defaults that cost a little on every allocation / system call
+        # (Wine makes many): zeroing new memory and the random kernel stack offset; "on" takes them out again
+        [[ $1 == off ]] && { v=off; opts="mitigations=off init_on_alloc=0 randomize_kstack_offset=off"; }
+        bak=$(mktemp /etc/default/.grub.delay-XXXXXX) && cp -p "$g" "$bak" || { echo "cannot back up $g" >&2; exit 1; }
+        sed -i -E "/^GRUB_CMDLINE_LINUX_DEFAULT=/ {
+          s/([\"' ])(mitigations|init_on_alloc|randomize_kstack_offset)=[^\"' ]*/\1/g
+          s/ {2,}/ /g; s/=([\"']) /=\1/; s/ ([\"'])\$/\1/
+          s/^(GRUB_CMDLINE_LINUX_DEFAULT=[\"'])(.*)([\"'])\$/\1\2 $opts\3/
+          s/=([\"']) /=\1/ }" "$g"
+        if ! grep -qE "^GRUB_CMDLINE_LINUX_DEFAULT=.*[\"' ]mitigations=$v([\"' ]|\$)" "$g" || ! grub-mkconfig -o /boot/grub/grub.cfg; then
+          cp -p "$bak" "$g"; rm -f "$bak"; echo "could not change the boot options; nothing changed" >&2; exit 1
         fi
-        # 12-10: the same opt-in also drops two hardening defaults of the kernel that cost a little on every
-        # allocation / system call (Wine makes many): zeroing new memory (init_on_alloc) and the random kernel
-        # stack offset. "on" takes them out again, so the kernel's own defaults come back.
-        sed -i '/^GRUB_CMDLINE_LINUX_DEFAULT=/ { s/ init_on_alloc=[0-9]//g; s/ randomize_kstack_offset=[a-z0-9]*//g }' "$g"
-        [[ $v == off ]] && sed -i '/^GRUB_CMDLINE_LINUX_DEFAULT=/ s/"$/ init_on_alloc=0 randomize_kstack_offset=off"/' "$g"
-        exec grub-mkconfig -o /boot/grub/grub.cfg ;;
+        rm -f "$bak"; exit 0 ;;
       *) echo "usage: delay-sys-helper mitigations on|off|status" >&2; exit 2 ;;
     esac
     ;;
@@ -530,7 +541,7 @@ case "$cmd" in
       [[ $(cat "$b/type" 2>/dev/null) == Battery && -w $b/charge_control_end_threshold ]] || continue
       found=1
       if [[ -w $b/charge_control_start_threshold ]]; then
-        if (( pct == 100 )); then start=95; else start=$((pct - 5)); fi
+        if (( pct == 100 )); then start=0; else start=$((pct - 5)); fi   # 0 = charge whenever below the end (no limit)
         echo "$start" > "$b/charge_control_start_threshold" 2>/dev/null
         echo "$pct" > "$b/charge_control_end_threshold" 2>/dev/null || fail=1
         echo "$start" > "$b/charge_control_start_threshold" 2>/dev/null
@@ -539,7 +550,9 @@ case "$cmd" in
       fi
     done
     (( found )) || { echo "no battery with a charge limit" >&2; exit 3; }
-    if (( pct == 100 )); then rm -f "$T"
+    # 12-10: a value the firmware refused is not kept for every boot (it failed there at each start)
+    if (( fail )); then :              # the boot-time setting stays what it was
+    elif (( pct == 100 )); then rm -f "$T"
     else
       printf '# DelayOS Settings › 전원 및 배터리 › 충전 한도 (delay-sys-helper charge-limit)\nw- /sys/class/power_supply/*/charge_control_end_threshold - - - - %s\n' "$pct" > "$T"
     fi

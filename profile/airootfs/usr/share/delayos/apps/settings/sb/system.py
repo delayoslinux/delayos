@@ -298,7 +298,7 @@ def set_charge_limit(pct):
     pct = int(pct)
     if pct not in (60, 70, 80, 90, 100):
         return {"ok": False}
-    rc, _ = sh(["pkexec", "/usr/lib/delayos/delay-sys-helper", "charge-limit", str(pct)], 120)
+    rc, _ = sh(["pkexec", "/usr/lib/delayos/delay-sys-helper", "charge-limit", str(pct)], 600)   # 12-10: 120 s timed out (127 = "cancelled") while the password prompt was still open
     return {"ok": rc == 0, "cancelled": rc in (126, 127)}
 
 
