@@ -117,7 +117,19 @@ def set_lang(loc):
 
 
 def set_layouts(lst):
+    import re
+    lst = [str(x) for x in (lst or [])]
+    if not lst or not all(re.match(r"^[A-Za-z0-9_-]+$", x) for x in lst):
+        return {"ok": False}
+    # VariantList goes by position (kr + kr104 for Korean): keep each layout's own variant, else a removed first
+    # layout leaves "us" with the variant "kr104" and the keyboard breaks
+    old = kread("kxkbrc", "Layout", "LayoutList", "").split(",")
+    oldv = kread("kxkbrc", "Layout", "VariantList", "").split(",")
+    vmap = {}
+    for i, x in enumerate(old):
+        vmap.setdefault(x, oldv[i] if i < len(oldv) else "")
     kwrite("kxkbrc", "Layout", "LayoutList", ",".join(lst))
+    kwrite("kxkbrc", "Layout", "VariantList", ",".join(vmap.get(x, "") for x in lst))
     kwrite("kxkbrc", "Layout", "Use", "true")
     sh(["dbus-send", "--session", "--type=signal", "--reply-timeout=100", "/Layouts", "org.kde.keyboard.reloadConfig"])
     return {"ok": True}

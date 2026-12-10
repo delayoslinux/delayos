@@ -324,7 +324,10 @@ def set_position(name, side):
 
 def nightlight():
     active = kread("kwinrc", "NightColor", "Active", "false") == "true"
-    temp = int(kread("kwinrc", "NightColor", "NightTemperature", "4500") or 4500)
+    try:
+        temp = int(kread("kwinrc", "NightColor", "NightTemperature", "4500") or 4500)
+    except ValueError:
+        temp = 4500
     mode = kread("kwinrc", "NightColor", "Mode", "Automatic")
     return {"active": active, "temp": temp, "mode": mode}
 

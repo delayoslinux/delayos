@@ -241,7 +241,10 @@ def power():
             break
 
     def g(group, key, dflt):
-        return int(kread("powerdevilrc", ["AC", group], key, dflt) or dflt)
+        try:
+            return int(kread("powerdevilrc", ["AC", group], key, dflt) or dflt)
+        except ValueError:
+            return dflt
     # 충전 한도: 배터리가 지원할 때만 (charge_control_end_threshold, 노트북 대부분)
     limit = _read(bat_dir + "/charge_control_end_threshold", "") if bat_dir else ""
     return {
@@ -250,7 +253,7 @@ def power():
         "screenOff": 0 if str(kread("powerdevilrc", ["AC", "Display"], "TurnOffDisplayWhenIdle", "true")).lower() == "false"
         else g("Display", "TurnOffDisplayIdleTimeoutSec", 600),
         "sleep": g("SuspendAndShutdown", "AutoSuspendIdleTimeoutSec", 1800),
-        "sleepAction": int(kread("powerdevilrc", ["AC", "SuspendAndShutdown"], "AutoSuspendAction", 1) or 1),
+        "sleepAction": g("SuspendAndShutdown", "AutoSuspendAction", 1),
         # power button and lid (PowerDevil::PowerButtonAction numbers; DelayOS's power button default is 8, shut
         # down: /etc/xdg/powerdevilrc). The AC profile is shown; a change is written to all three profiles.
         "button": g("SuspendAndShutdown", "PowerButtonAction", 16),
@@ -312,6 +315,17 @@ def set_charge_limit(pct):
 
 
 
+def _suspend_action(prof, seconds):
+    """the action to write with a sleep time: the one already chosen (2 hibernate, 8 shut down) stays; 0 is no sleep"""
+    if seconds <= 0:
+        return 0
+    try:
+        a = int(kread("powerdevilrc", [prof, "SuspendAndShutdown"], "AutoSuspendAction", 1) or 1)
+    except (TypeError, ValueError):
+        a = 1
+    return a or 1
+
+
 def set_timeout(kind, seconds):
     # ok only when every write went through: the page goes back to the value in the file otherwise (it
     # answered ok always, and the list kept showing a time that was never saved)
@@ -324,7 +338,7 @@ def set_timeout(kind, seconds):
             if seconds > 0:
                 ok &= kwrite("powerdevilrc", [prof, "Display"], "TurnOffDisplayIdleTimeoutSec", seconds)
         else:
-            ok &= kwrite("powerdevilrc", [prof, "SuspendAndShutdown"], "AutoSuspendAction", 1 if seconds > 0 else 0)
+            ok &= kwrite("powerdevilrc", [prof, "SuspendAndShutdown"], "AutoSuspendAction", _suspend_action(prof, seconds))
             if seconds > 0:
                 ok &= kwrite("powerdevilrc", [prof, "SuspendAndShutdown"], "AutoSuspendIdleTimeoutSec", seconds)
     sh(["qdbus6", "org.kde.Solid.PowerManagement", "/org/kde/Solid/PowerManagement", "refreshStatus"])
@@ -389,7 +403,7 @@ def set_power_adv(prof, kind, seconds):
         if seconds > 0:
             ok &= kwrite("powerdevilrc", [prof, "Display"], "TurnOffDisplayIdleTimeoutSec", seconds)
     else:
-        ok = kwrite("powerdevilrc", [prof, "SuspendAndShutdown"], "AutoSuspendAction", 1 if seconds > 0 else 0)
+        ok = kwrite("powerdevilrc", [prof, "SuspendAndShutdown"], "AutoSuspendAction", _suspend_action(prof, seconds))
         if seconds > 0:
             ok &= kwrite("powerdevilrc", [prof, "SuspendAndShutdown"], "AutoSuspendIdleTimeoutSec", seconds)
     sh(["qdbus6", "org.kde.Solid.PowerManagement", "/org/kde/Solid/PowerManagement", "refreshStatus"])

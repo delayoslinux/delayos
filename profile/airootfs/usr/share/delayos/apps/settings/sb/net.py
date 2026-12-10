@@ -332,11 +332,11 @@ def set_proxy(mode, host="", port="", pac="", no_proxy=""):
         host, port = str(host).strip(), str(port).strip()
         if not re.match(r"^[A-Za-z0-9.-]{1,253}$", host) or not port.isdigit() or not 0 < int(port) < 65536:
             return {"ok": False, "msg": "format"}
+        if not re.match(r"^[A-Za-z0-9.,*_ -]*$", str(no_proxy)):      # checked before anything is written
+            return {"ok": False, "msg": "format"}
         v = "http://%s %s" % (host, port)
         for k in ("httpProxy", "httpsProxy", "ftpProxy"):
             kwrite("kioslaverc", g, k, v)
-        if not re.match(r"^[A-Za-z0-9.,*_ -]*$", str(no_proxy)):
-            return {"ok": False, "msg": "format"}
         kwrite("kioslaverc", g, "NoProxyFor", str(no_proxy).strip() or "localhost,127.0.0.1")
     elif mode == "pac":
         pac = str(pac).strip()

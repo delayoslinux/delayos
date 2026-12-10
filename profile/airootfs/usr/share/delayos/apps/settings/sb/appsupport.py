@@ -181,6 +181,8 @@ def set_gamecontrols(key, value):
     d = gamecontrols()
     d[key] = value
     os.makedirs(os.path.dirname(GC_FILE), exist_ok=True)
-    with open(GC_FILE, "w", encoding="utf-8") as f:
+    # a temporary file renamed over it: delay-gamecontrols reads this file while Settings writes it
+    with open(GC_FILE + ".tmp", "w", encoding="utf-8") as f:
         json.dump(d, f, ensure_ascii=False, indent=1)
+    os.replace(GC_FILE + ".tmp", GC_FILE)
     return d

@@ -313,7 +313,13 @@ def _parse(path, source, icon_dirs):
     except Exception:
         return apps
     with f:
-        for ev, el in ET.iterparse(f, events=("end",)):
+        # a half-downloaded or damaged AppStream file (EOFError, BadGzipFile, ParseError) ends the list instead of the whole index build
+        def _safe(it):
+            try:
+                yield from it
+            except Exception:
+                return
+        for ev, el in _safe(ET.iterparse(f, events=("end",))):
             if el.tag != "component":
                 continue
             typ = el.get("type", "")

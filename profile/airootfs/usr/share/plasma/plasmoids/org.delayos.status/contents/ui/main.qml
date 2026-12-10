@@ -239,7 +239,7 @@ PlasmoidItem {
             Btn {   // Delay Engine indicator
                 shown: root.winApps > 0
                 padX: 8
-                onClicked: act.run("delay-windows-engine --show >/dev/null 2>&1 || true")
+                onClicked: act.run("delay-winengine --settings >/dev/null 2>&1 || true")
                 Row {
                     spacing: 4
                     anchors.verticalCenter: parent.verticalCenter
