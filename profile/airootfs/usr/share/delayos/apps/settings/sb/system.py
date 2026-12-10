@@ -144,7 +144,7 @@ def summary():
 
 
 def rename(name):
-    rc, _ = sh(["hostnamectl", "set-hostname", "--", name], 60)
+    rc, _ = sh(["hostnamectl", "set-hostname", "--", name], 600)   # 12-10: 60 s cut off a password prompt still open
     return {"ok": rc == 0}
 
 
@@ -165,10 +165,17 @@ def update_status():
 def storage():
     drives = []
     seen = set()
-    for l in out(["df", "-B1", "--output=source,target,size,used,avail,fstype", "-x", "tmpfs", "-x", "devtmpfs",
+    # 12-10: the mount point last and split at most 5 times: a path with a space ("/mnt/Game Drive") shifted the
+    # columns and int() failed for the whole page; a line that still does not parse is skipped
+    for l in out(["df", "-B1", "--output=source,size,used,avail,fstype,target", "-x", "tmpfs", "-x", "devtmpfs",
                   "-x", "efivarfs", "-x", "squashfs", "-x", "overlay"]).splitlines()[1:]:
-        p = l.split()
-        if len(p) < 6 or p[1].startswith(("/boot", "/efi", "/run", "/var/lib/docker")):
+        q = l.split(None, 5)
+        if len(q) < 6:
+            continue
+        p = [q[0], q[5], q[1], q[2], q[3], q[4]]   # source, target, size, used, avail, fstype as before
+        if not (p[2].isdigit() and p[3].isdigit() and p[4].isdigit()):
+            continue
+        if p[1].startswith(("/boot", "/efi", "/run", "/var/lib/docker")):
             continue
         # the btrfs subvolumes of one partition (/, /home, /.snapshots, /var/log, ...) share its
         # space: one row per device, the first mount point (df lists "/" first)
@@ -226,7 +233,9 @@ def power():
     bat_dir = ""
     for d in sorted(os.listdir("/sys/class/power_supply")) if os.path.isdir("/sys/class/power_supply") else []:
         base = "/sys/class/power_supply/" + d
-        if _read(base + "/type") == "Battery":
+        # 12-10: not a wireless mouse or gamepad (hidpp, DualSense, xpadneo: type Battery, scope Device), which a desktop PC
+        # showed as its own battery
+        if _read(base + "/type") == "Battery" and _read(base + "/scope") != "Device":
             bat = {"percent": int(_read(base + "/capacity", "0") or 0), "status": _read(base + "/status")}
             bat_dir = base
             break

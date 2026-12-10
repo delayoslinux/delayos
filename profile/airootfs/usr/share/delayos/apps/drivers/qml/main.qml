@@ -48,7 +48,15 @@ Window {
         optJob = what; optLine = qsTr("준비하는 중…")
         sys.spawn("opt", what === "proton" ? ["pkexec", sys.helper(), "install", (win.opt && win.opt.protonPkg) || "proton-delayos"] : ["pkexec", sys.helper(), "cpu-opt", what])
     }
-    function installAll() { var p = []; missing.forEach(function(d) { p = p.concat(d.missing) }); if (p.length) install("__all__", p) }
+    // 12-10: rows that need delay-gpu-setup (NVIDIA: 580xx legacy, DKMS to prebuilt) go through it first, the rest after it
+    // (one plain install of everything stopped at the driver conflict and took the other packages down with it)
+    property var allRest: []
+    function installAll() {
+        var p = [], gpu = false
+        missing.forEach(function(d) { if (d.action === "gpu-setup") gpu = true; else p = p.concat(d.missing) })
+        if (gpu) { allRest = p; install("__all__", [], "gpu-setup") }
+        else if (p.length) { allRest = []; install("__all__", p) }
+    }
     Component.onCompleted: { var _ac = sys.accent(); if (_ac) Theme.accent = _ac; Theme.dark = sys.dark(); load(); loadOpt() }
     Connections {
         target: sys
@@ -63,6 +71,7 @@ Window {
         function onProcDone(id, code) {
             if (id === "opt") {
                 var what = win.optJob; win.optJob = ""
+                if (code === 126 || code === 127) { win.loadOpt(); return }   // pkexec: password prompt cancelled
                 if (code === 0 && (what === "proton" || what === "enable")) sys.detach(["/usr/bin/delay-steam-compat"])
                 win.loadOpt(); win.load()
                 toast.show(code === 0 ? ({ "enable": qsTr("CPU 최적화 패키지로 바꿨습니다. 다시 시작하면 적용됩니다."), "disable": qsTr("기본 패키지로 되돌렸습니다. 다시 시작하세요."),
@@ -74,7 +83,9 @@ Window {
                 return
             }
             if (id !== "drv") return
-            win.job = ""; win.load()
+            if (code === 0 && win.job === "__all__" && win.allRest.length) { var rest = win.allRest; win.allRest = []; win.install("__all__", rest); return }
+            win.job = ""; win.allRest = []; win.load()
+            if (code === 126 || code === 127) return          // pkexec: password prompt cancelled
             toast.show(code === 0 ? qsTr("드라이버를 설치했습니다. 다시 시작하면 적용됩니다.") : qsTr("드라이버를 설치하지 못했습니다"), code === 0 ? "g:check" : "g:cross")
         }
     }

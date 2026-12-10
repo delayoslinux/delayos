@@ -94,12 +94,12 @@ def timezones():
 
 
 def set_timezone(tz):
-    rc, _ = sh(["timedatectl", "set-timezone", tz], 60)
+    rc, _ = sh(["timedatectl", "set-timezone", tz], 600)   # 12-10: 60 s cut off a password prompt still open
     return {"ok": rc == 0}
 
 
 def set_ntp(on):
-    rc, _ = sh(["timedatectl", "set-ntp", "true" if on else "false"], 60)
+    rc, _ = sh(["timedatectl", "set-ntp", "true" if on else "false"], 600)   # 12-10: 60 s cut off a password prompt still open
     return {"ok": rc == 0}
 
 
@@ -136,7 +136,7 @@ def set_time(date, hm):
         return {"ok": False, "msg": "format"}
     if not 2000 <= t.year <= 2099:
         return {"ok": False, "msg": "format"}
-    rc, _ = sh(["timedatectl", "set-time", t.strftime("%Y-%m-%d %H:%M:00")], 60)
+    rc, _ = sh(["timedatectl", "set-time", t.strftime("%Y-%m-%d %H:%M:00")], 600)   # 12-10: 60 s cut off a password prompt still open
     return {"ok": rc == 0}
 
 
