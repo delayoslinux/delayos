@@ -126,7 +126,7 @@ mkdir -p "$WORK/$BDIR"; cd "$WORK/$BDIR"
 if [[ -f Makefile && -n $CCACHE_ARG ]] && ! grep -q '^ENABLE_CCACHE' Makefile; then rm -f Makefile; fi
 if [[ ! -f Makefile ]]; then
   CFLAGS="$CF" RUSTFLAGS="$RF" "$WORK/$SRC/configure.sh" --container-engine=podman --build-name="$NAME" $CCACHE_ARG \
-    $([[ ${PROTON_TTS:-0} == 1 ]] || echo --without-tts)
+    $([[ ${PROTON_TTS:-0} == 1 ]] || ! grep -q -- --without-tts "$WORK/$SRC/configure.sh" || echo --without-tts)   # Valve's configure has no such option
 fi
 # overrides after the generated Makefile's "include Makefile.in": the meson arguments are read when a
 # component is configured, so a later += reaches them
