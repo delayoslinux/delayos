@@ -306,6 +306,7 @@ def apply(quiet=False):
                 write(cfg, tree)
             except OSError as e:
                 print(T("쓰지 못했습니다: %s (%s)", "Could not write: %s (%s)") % (cfg, e), file=sys.stderr)
+                save_state(st)   # 12-10: the files written before this one stay recorded, so "off" removes the option there
                 return 1
         st["set"][cfg] = sorted(mine)
     save_state(st)

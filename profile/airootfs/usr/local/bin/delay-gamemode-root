@@ -410,7 +410,9 @@ boost_off() {
   # while the governor was still "performance" failed and left the profile at "performance".
   # 순서 중요: governor 를 먼저 되돌려야 그다음에 EPP 와 전원 프로필을 되돌릴 수 있어요.
   while IFS=$'\t' read -r f v; do [[ $f == */scaling_governor ]] && put "$f" "$v"; done < "$SAVE"
-  if [[ -s $RUN/profile ]]; then
+  # 12-10: only while the profile is still the boost's "performance": a mode the user chose during the game
+  # (delay-perfmode) was overwritten with the one from before the game
+  if [[ -s $RUN/profile ]] && [[ $(ppd_get 2>/dev/null) == performance ]]; then
     prof=$(<"$RUN/profile"); ppd_set "$prof"
   fi
   while IFS=$'\t' read -r f v; do [[ $f == */scaling_governor ]] || put "$f" "$v"; done < "$SAVE"
@@ -551,6 +553,9 @@ ccd_on() {
 # queues, some MSI-X vectors) refuse the write and stay where the kernel put them.
 ccd_irq_on() {
   local dev i irq old seen=' '
+  # 12-10: svc_pause stops irqbalance at the same time (both run in the background): wait up to 3 s for it, else a
+  # rebalancing pass in between moved an interrupt again
+  for i in 1 2 3 4 5 6; do systemctl -q is-active irqbalance.service 2>/dev/null || break; sleep 0.5; done
   for dev in /sys/class/drm/card[0-9]*/device /sys/class/net/*/device; do
     [[ -e $dev ]] || continue
     for i in "$dev"/msi_irqs/* "$dev/irq"; do
@@ -624,6 +629,8 @@ svc_resume() { # timers and irqbalance come back (one systemctl); packagekit and
   [[ -e $RUN/services ]] || return 0
   local s back=()
   while read -r s; do [[ $s == *.timer || $s == irqbalance.service ]] && back+=("$s"); done < "$RUN/services"
+  # 12-10: ccd_off runs in the background too: irqbalance comes back only after the interrupts are restored (up to 3 s)
+  for _ in 1 2 3 4 5 6; do [[ -e $RUN/ccd ]] || break; sleep 0.5; done
   # systemd refuses the sixth start of a unit within 10 s (StartLimitBurst): six quick presses of Meta+G, or a
   # game that starts and ends six times in a row, left fstrim, the keyring and shadow timers and irqbalance
   # "failed (start-limit-hit)" until the next boot, and the next pause no longer saw them as running.
@@ -708,7 +715,14 @@ case "${1:-}" in
       [[ -s $RUN/game.$ME ]] || pgrep -o -u "$ME" -x gamemoded > "$RUN/game.$ME" 2>/dev/null
       exit 0
     fi
-    rm -f "$RUN/game.$ME" "$RUN/game"; game_running || toggle_on || { svc_resume & boost_off; } ;;
+    rm -f "$RUN/game.$ME" "$RUN/game"; game_running || toggle_on || { svc_resume & boost_off; }
+    # 12-10: the toggle keeps the boost, but GameMode has just put back the governor it found at game start
+    # (powersave when the toggle came on during the game): the boost's governor again, not recorded
+    if ! game_running && toggle_on; then
+      for f in /sys/devices/system/cpu/cpufreq/policy*/scaling_governor; do
+        grep -qw performance "${f%/*}/scaling_available_governors" 2>/dev/null && echo performance > "$f" 2>/dev/null
+      done
+    fi ;;
   status)
     echo "toggle: $(compgen -G "$RUN/toggle*" >/dev/null && echo on || echo off)   game: $(compgen -G "$RUN/game*" >/dev/null && echo on || echo off)   boost: $([[ -e $RUN/boost ]] && echo on || echo off)"
     [[ -s $SAVE ]] && { echo "restored on off:"; sed 's/^/  /' "$SAVE"; }
