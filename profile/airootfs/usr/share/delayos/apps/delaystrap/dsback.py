@@ -363,7 +363,7 @@ def set_fflag(name, value):
         return {"ok": False, "error": tr("이름이 올바르지 않습니다")}
     try:
         v = _coerce_flag(name, value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return {"ok": False, "error": tr("값이 올바르지 않습니다")}
 
     def f(ff, man, _cfg):
@@ -384,7 +384,7 @@ def set_fflags(changes):
                 return {"ok": False, "error": tr("이름이 올바르지 않습니다")}
             try:
                 vals[n] = _coerce_flag(n, v)
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError):
                 return {"ok": False, "error": n}
     kept = []
 
@@ -959,7 +959,7 @@ def game_desktop(uri, name):
         os.makedirs(dd, exist_ok=True)
         with open(p, "w", encoding="utf-8") as f:
             f.write("[Desktop Entry]\nType=Application\nName=%s\nIcon=delayos-delaystrap\nExec=/usr/share/delayos/apps/delaystrap/launch --play \"%s\"\n"
-                    "Categories=Game;\n" % (name.replace("\n", " ")[:80], uri.replace('"', "")))
+                    "Categories=Game;\n" % (name.replace("\n", " ")[:80], "".join(c for c in uri if c.isalnum() or c in ":/?&=._-")))
         os.chmod(p, 0o755)
         return {"ok": True}
     except OSError as e:
@@ -1209,6 +1209,8 @@ def _gbs_fmt(typ, value):
     if typ in ("int", "int64"):
         return str(int(float(value)))
     if typ in ("float", "double"):
+        if float(value) != float(value) or abs(float(value)) == float("inf"):
+            raise ValueError("finite")
         return repr(round(float(value), 6))
     if typ == "bool":
         if value.lower() in ("1", "true", "on", "yes"):
@@ -1251,7 +1253,7 @@ def gbs_set(name, value):
                 x = float(new)
                 if not (k[1] <= x <= k[2]):
                     return {"ok": False, "error": tr("%s ~ %s 사이여야 합니다") % (k[1], k[2])}
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, OverflowError):
             return {"ok": False, "error": tr("값이 올바르지 않습니다")}
         # 값 한 군데만 글자 그대로 바꿔 끼워요. XML 을 통째로 다시 만들면 Roblox 가 쓴 나머지 내용이 달라져요
         out = text[:hit.start(3)] + new + text[hit.end(3):]

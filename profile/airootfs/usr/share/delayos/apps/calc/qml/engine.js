@@ -154,11 +154,16 @@ function diffText(a, b) {
     if (b < a) { const t = a; a = b; b = t }
     const total = daysBetween(a, b)
     if (total === 0) return qsTr("같은 날짜")
-    let y = b.getFullYear() - a.getFullYear()
-    let m = b.getMonth() - a.getMonth()
-    let d = b.getDate() - a.getDate()
-    if (d < 0) { m -= 1; d += new Date(b.getFullYear(), b.getMonth(), 0).getDate() }
-    if (m < 0) { y -= 1; m += 12 }
+    // whole months from a (a day that does not exist in a month, e.g. Jan 31 + 1 month, counts as its last day), the rest in days
+    const da = new Date(a.getFullYear(), a.getMonth(), a.getDate()), db = new Date(b.getFullYear(), b.getMonth(), b.getDate())
+    const plus = (n) => {
+        const f = new Date(da.getFullYear(), da.getMonth() + n, 1)
+        return new Date(f.getFullYear(), f.getMonth(), Math.min(da.getDate(), new Date(f.getFullYear(), f.getMonth() + 1, 0).getDate()))
+    }
+    let tm = (db.getFullYear() - da.getFullYear()) * 12 + db.getMonth() - da.getMonth()
+    while (tm > 0 && plus(tm) > db) tm--
+    let y = Math.floor(tm / 12), m = tm % 12
+    let d = daysBetween(plus(tm), db)
     const w = Math.floor(d / 7); d = d % 7
     const parts = []
     if (y) parts.push(one(y, qsTr("%1년").arg(y)))

@@ -106,6 +106,25 @@ def _storeback():
     return storeback
 
 
+# 하는 일: 스토어 앱 목록(수천 개 앱 사전과 검색용 표, 100 MB 넘게 차지해요)을 이 창이 다 쓰고 나면 메모리에서 내려놓아요.
+def _free_index():
+    """The dialog needs the Store index for a moment (icons and names of 1-3 candidates, or one name search), then
+    drops it: left in the process it was the biggest part of the 193 MB of this window."""
+    sb = sys.modules.get("storeback")
+    if sb is None:
+        return
+    try:
+        sb._index.update({"apps": {}, "ready": False, "order": []})
+        sb._PKG_MAPS[:] = [None, {}, {}]
+        sb._SEARCH_ROWS[:] = [None, []]
+        import gc
+        gc.collect()
+        import ctypes
+        ctypes.CDLL(None).malloc_trim(0)
+    except Exception:
+        pass
+
+
 def _installed():
     try:
         return _storeback().installed_set()
@@ -219,7 +238,10 @@ def store_search(name):
         elif want in n:            # the name contains it; keyword and description hits are too far off to show
             similar.append(c)
     exact.sort(key=lambda c: (not c["verified"], c["source"] != "flathub"))
-    return {"exact": exact[:2], "similar": similar[:3]}
+    ex, sim = exact[:2], similar[:3]
+    res = a = c = None
+    _free_index()
+    return {"exact": ex, "similar": sim}
 
 
 # ---- Darling (command-line Mac programs only) ---------------------------------------------
@@ -588,4 +610,5 @@ def analyze(path):
     else:
         info["verdict"] = "unknown"      # the dialog now asks store_search(appName)
     info.pop("names", None)
+    _free_index()              # the dialog is a separate process: it keeps nothing of the Store index afterwards
     return info

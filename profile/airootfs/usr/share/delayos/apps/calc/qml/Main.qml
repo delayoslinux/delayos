@@ -24,7 +24,7 @@ TWindow {
     property bool stateLoaded: false
     Component.onCompleted: {
         const s = backend.loadState()
-        if (s) { try { const o = JSON.parse(s); if (o.mode) mode = o.mode } catch (e) {} }
+        if (s) { try { const o = JSON.parse(s); if (typeof o.mode === "string" && (["standard", "scientific", "programmer", "date"].indexOf(o.mode) >= 0 || (o.mode.startsWith("conv:") && E.CATS.indexOf(o.mode.substring(5)) >= 0))) mode = o.mode } catch (e) {} }
         stateLoaded = true
         keys.forceActiveFocus()
     }

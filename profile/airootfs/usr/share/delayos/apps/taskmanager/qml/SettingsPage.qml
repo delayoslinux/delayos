@@ -27,7 +27,7 @@ Flickable {
             TDropdown {
                 readonly property var vals: [500, 1000, 4000, 0]
                 model: [qsTr("높음"), qsTr("보통"), qsTr("낮음"), qsTr("일시 중지")]
-                currentIndex: Math.max(0, vals.indexOf(backend.interval))
+                currentIndex: Math.max(0, vals.indexOf(backend.interval === 2000 ? 1000 : backend.interval))     // 2 s: the weak PC's "보통"
                 onActivated: (i) => backend.interval = vals[i]
             }
         }

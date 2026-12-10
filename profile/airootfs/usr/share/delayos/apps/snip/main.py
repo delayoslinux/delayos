@@ -152,7 +152,15 @@ class Backend(QObject):
     @Slot()
     def dropGrab(self):
         """The overlay was cancelled: the grab decoded for crop() is not needed."""
+        old = self._fullPath
         self._full, self._fullPath = None, ""
+        if old:                         # nor is the file: it would stay in $XDG_RUNTIME_DIR (memory) with every cancelled snip
+            try:
+                os.unlink(old)
+            except OSError:
+                pass
+            if old in self._temps:
+                self._temps.remove(old)
 
     def _on_quit(self):
         for p in self._temps:           # grabs and crops live in $XDG_RUNTIME_DIR (memory) until the session ends
@@ -263,13 +271,24 @@ class Backend(QObject):
         # 주의(성능): 이걸 바꾸면 느려져요 — PNG 저장은 스레드에서 해요. GUI 스레드에서 하면 편집 창이 늦게 떠요.
         import threading
         self._full, self._fullPath = None, ""       # (the whole grab is the snip: no crop() will ask for it)
+        keep = QUrl(url).toLocalFile()
+        for p in [p for p in self._temps if p != keep]:      # a full-screen snip never goes through crop(): drop the older grabs and crops here
+            try:
+                os.unlink(p)
+            except OSError:
+                pass
+        self._temps = [p for p in self._temps if p == keep]
 
         def work():
             img = self._compose(url, "[]", "null")
             if not img.isNull():
                 self._toClipboard.emit(img)
-            path = self._auto_path()
-            self.autoSaved.emit(path if not img.isNull() and img.save(path, "PNG", AUTO_PNG_QUALITY) else "")
+            try:
+                path = self._auto_path()
+                ok = not img.isNull() and img.save(path, "PNG", AUTO_PNG_QUALITY)
+            except OSError:             # Pictures folder not writable: the clipboard copy stands
+                path, ok = "", False
+            self.autoSaved.emit(path if ok else "")
         threading.Thread(target=work, name="snip-publish").start()
 
     @Slot(QImage)

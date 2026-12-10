@@ -274,8 +274,11 @@ case "${f,,}" in
     if (( novk )); then
       # Wine's own Direct3D (OpenGL), also where DXVK was installed into this prefix before
       export WINEDLLOVERRIDES="${WINEDLLOVERRIDES:+$WINEDLLOVERRIDES;}d3d9,d3d10core,d3d11,dxgi=b"
-    elif [[ ! -f "$prefix/.delay-dxvk" ]] && winetricks -q dxvk vkd3d >/dev/null 2>&1; then
-      touch "$prefix/.delay-dxvk"
+    # 12-11: only with internet, and at most once an hour per prefix (offline, every open waited for winetricks)
+    elif [[ ! -f "$prefix/.delay-dxvk" ]] && { [[ ! -e "$prefix/.delay-dxvk-try" ]] || [[ -n $(find "$prefix/.delay-dxvk-try" -mmin +60 2>/dev/null) ]]; } \
+         && getent ahosts github.com >/dev/null 2>&1; then
+      touch "$prefix/.delay-dxvk-try"
+      winetricks -q dxvk vkd3d >/dev/null 2>&1 && touch "$prefix/.delay-dxvk"
     fi
     command -v wine >/dev/null || {
       nt "$DE" dialog-error "$name 열 수 없습니다" "Cannot open $name" "Wine이 설치되어 있지 않습니다. 설정의 앱 호환성에서 딜레이엔진을 설치하세요." "Wine is not installed. Install the Delay Engine in Settings > App compatibility."

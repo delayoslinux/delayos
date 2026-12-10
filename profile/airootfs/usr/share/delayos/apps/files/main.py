@@ -530,7 +530,7 @@ class Backend(QObject):
         try:
             with open(CONF, encoding="utf-8") as f:
                 self._conf.update(json.load(f))
-        except (OSError, ValueError):
+        except (OSError, ValueError, TypeError):      # (TypeError: the file holds a list or null, not an object)
             pass
         self._showHidden = bool(self._conf.get("showHidden"))
         self._sort = self._conf.get("sort", "name")
@@ -936,7 +936,7 @@ class Backend(QObject):
             if p == HOME or p == "/":
                 break
             p = os.path.dirname(p)
-        if not path.startswith(HOME):
+        if path != HOME and not path.startswith(HOME.rstrip("/") + "/"):       # (not "/home/ab" for the home "/home/a")
             out[-1]["name"] = tr("이 컴퓨터")
         return list(reversed(out))
 

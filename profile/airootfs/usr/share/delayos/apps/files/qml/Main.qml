@@ -737,6 +737,7 @@ TWindow {
             if (!p || p === "home:") return
             if (backend.isDrive(p)) { drvProps.active = true; drvProps.item.showFor(p); return }
             info = backend.info(p)
+            if (!info.path) return          // gone meanwhile (info() gives {} when it cannot read the item)
             sizeText = info.isDir ? qsTr("계산 중…") : qsTr("%1 (%2바이트)").arg(info.size).arg(info.bytes.toLocaleString(Qt.locale("ko_KR"), "f", 0))
             if (info.isDir) backend.computeSize(p)
             title = info.name

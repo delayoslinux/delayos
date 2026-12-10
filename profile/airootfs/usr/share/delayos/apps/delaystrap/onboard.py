@@ -26,6 +26,14 @@ import subprocess
 import sys
 import time
 
+if "/usr/share/delayos/apps/common" not in sys.path:
+    sys.path.append("/usr/share/delayos/apps/common")
+try:                                     # texts the window shows (qml/main.qml setupEvent) in the session language
+    from i18n import tr
+except ImportError:
+    def tr(text):
+        return text
+
 APP = "org.vinegarhq.Sober"
 VAR = os.path.expanduser("~/.var/app/" + APP)
 PKG_GLOB = os.path.join(VAR, "data/sober/packages/*/com.roblox.client")
@@ -304,7 +312,7 @@ def run():
         s.sober = subprocess.Popen(["flatpak", "run", APP], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                    stderr=subprocess.DEVNULL, start_new_session=True)
     except OSError:
-        return fail("Sober를 시작하지 못했습니다")
+        return fail(tr("Sober를 시작하지 못했습니다"))
     if not assist:
         s.show()
         ev("manual")
@@ -337,16 +345,16 @@ def run():
         if apks:
             if _ready() and now - moved > 1.5:
                 break
-            ev("manual" if not assist else "download", -1, "Roblox를 내려받는 중… %dMB" % (total >> 20))
+            ev("manual" if not assist else "download", -1, tr("Roblox를 내려받는 중…") + " %dMB" % (total >> 20))
         if s.sober.poll() is not None and not apks:
             # closed before the download began: by the person (Sober's own window), or it could not start
             s.cleanup(False)
             if assist:
-                ev("error", -1, "Sober가 설정 도중 꺼졌습니다. 다시 시도하세요.")
+                ev("error", -1, tr("Sober가 설정 도중 꺼졌습니다. 다시 시도하세요."))
                 return 1
             return 2
         if s.sober.poll() is not None and apks and not _ready():
-            return fail("Roblox 내려받기가 끝나기 전에 Sober가 꺼졌습니다. 인터넷 연결을 확인한 뒤 다시 시도하세요.")
+            return fail(tr("Roblox 내려받기가 끝나기 전에 Sober가 꺼졌습니다. 인터넷 연결을 확인한 뒤 다시 시도하세요."))
         if assist:
             found, button, terms, installing = _page(Atspi)
             _dbg("page", (found, button is not None, terms, installing, presses))

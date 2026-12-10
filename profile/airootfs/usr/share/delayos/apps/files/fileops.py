@@ -171,18 +171,25 @@ def zip_paths(paths, dstdir):
         base = tr("압축")
     name = unique_name(dstdir, base + ".zip")
     out = os.path.join(dstdir, name)
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-        for p in paths:
-            root = os.path.dirname(os.path.abspath(p))
-            if os.path.isdir(p) and not os.path.islink(p):
-                for dp, dns, fns in os.walk(p):
-                    rel = os.path.relpath(dp, root)
-                    z.write(dp, rel)
-                    for fn in fns:
-                        fp = os.path.join(dp, fn)
-                        z.write(fp, os.path.relpath(fp, root))
-            else:
-                z.write(p, os.path.basename(p))
+    try:
+        with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+            for p in paths:
+                root = os.path.dirname(os.path.abspath(p))
+                if os.path.isdir(p) and not os.path.islink(p):
+                    for dp, dns, fns in os.walk(p):
+                        rel = os.path.relpath(dp, root)
+                        z.write(dp, rel)
+                        for fn in fns:
+                            fp = os.path.join(dp, fn)
+                            z.write(fp, os.path.relpath(fp, root))
+                else:
+                    z.write(p, os.path.basename(p))
+    except BaseException:           # an unreadable file or a full disk: no half-written .zip is left behind
+        try:
+            os.remove(out)
+        except OSError:
+            pass
+        raise
     return out
 
 

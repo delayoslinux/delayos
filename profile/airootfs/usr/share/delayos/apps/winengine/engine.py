@@ -55,6 +55,8 @@ def product_name(path):
                     end = tail.find(b"\0\0", j)
                     while end > 0 and (end - j) % 2:
                         end = tail.find(b"\0\0", end + 1)
+                    if end < 0:
+                        continue
                     s = tail[j:end].decode("utf-16-le", "ignore").strip()
                     if 1 < len(s) < 60 and s.isprintable():
                         return s
@@ -278,14 +280,16 @@ class Engine(QObject):
             self._kwin("/Scripting/Script%d" % self._script_id, "org.kde.kwin.Script", "run")
 
     def _unload_script(self):
-        if self._script_id is None:
-            return
-        self._kwin("/Scripting", "org.kde.kwin.Scripting", "unloadScript", "delay-winengine-%d" % os.getpid())
-        self._script_id = None
-        try:
-            os.unlink(self._script_path)
-        except Exception:
-            pass
+        sp = getattr(self, "_script_path", None)
+        if self._script_id is not None:
+            self._kwin("/Scripting", "org.kde.kwin.Scripting", "unloadScript", "delay-winengine-%d" % os.getpid())
+            self._script_id = None
+        if sp:                      # also when KWin refused to load it: the file in the runtime folder goes
+            self._script_path = None
+            try:
+                os.unlink(sp)
+            except Exception:
+                pass
 
     @Slot()
     def cancel(self):

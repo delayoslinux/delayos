@@ -18,7 +18,7 @@ Item {
     Behavior on opacity { NumberAnimation { duration: ql.shown ? Theme.ms(140) : Theme.ms(100) } }
     z: 100
 
-    function show(p) { info = backend.info(p); path = p }
+    function show(p) { const i = backend.info(p); if (!i.path) return; info = i; path = p }   // {} = the item is gone
     function hide() { path = "" }
 
     Rectangle {

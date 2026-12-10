@@ -20,7 +20,7 @@ SPage {
             if (!r || r.error) return
             pg.pads = r
             var still = r.some(function(p) { return p.js === pg.sel })
-            if (!still) pg.select(r.length ? r[0].js : "")
+            if (!still || (pg.sel !== "" && pg.live.error === "gone")) pg.select(still ? pg.sel : (r.length ? r[0].js : ""))   // (an unplugged one that is back: read it again)
         })
     }
     function refresh() { load() }
@@ -35,8 +35,8 @@ SPage {
         var js = sel
         win.call("sb.gamepad.poll", [js], function(r) {
             pg.polling = false
-            if (!r || r.error || js !== pg.sel) return
-            if (!r.running && r.error) { pg.live = r; return }                              // could not open / unplugged
+            if (!r || js !== pg.sel) return
+            if (r.error) { if (r.running !== undefined) pg.live = r; return }               // could not open / unplugged (a bridge error has no "running")
             if (!r.running) { if (pg.shown) win.call("sb.gamepad.start", [js]); return }   // reader timed out: open it again
             pg.live = r
         })
@@ -58,7 +58,7 @@ SPage {
     }
     Component.onDestruction: win.call("sb.gamepad.stop", [])
     Timer { interval: 2000; repeat: true; running: pg.shown; onTriggered: pg.load() }        // plugged in / out
-    Timer { interval: 50; repeat: true; running: pg.shown && pg.sel !== ""; onTriggered: pg.poll() }
+    Timer { interval: 50; repeat: true; running: pg.shown && pg.sel !== "" && !pg.live.error; onTriggered: pg.poll() }     // (stops when the reader reports an error: 20 polls a second, each logged, for nothing)
 
     SText {
         visible: pg.pads.length === 0; role: "sub"; Layout.fillWidth: true; wrapMode: Text.Wrap; Layout.bottomMargin: 6

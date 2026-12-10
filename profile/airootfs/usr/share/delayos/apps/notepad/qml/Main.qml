@@ -559,8 +559,11 @@ TWindow {
         title: qsTr("메모장")
         buttons: [qsTr("저장"), qsTr("저장 안 함"), qsTr("취소")]
         onButtonClicked: (i) => {
-            if (i === 0) win.save(tabIndex, () => win.closeTab(tabIndex, true))
-            else if (i === 1) win.closeTab(tabIndex, true)
+            if (i === 0) {
+                // a large file is written in a thread: by then the tab may have another number (another tab closed or moved)
+                const uid = tabs.get(tabIndex).uid
+                win.save(tabIndex, () => { for (let j = 0; j < tabs.count; ++j) if (tabs.get(j).uid === uid) { win.closeTab(j, true); break } })
+            } else if (i === 1) win.closeTab(tabIndex, true)
             else if (win.ed) win.ed.focusEditor()
         }
     }

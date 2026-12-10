@@ -3340,5 +3340,8 @@
  "미국": "United States",
  "베네수엘라": "Venezuela",
  "베트남": "Vietnam",
- "남아프리카 공화국": "South Africa"
+ "남아프리카 공화국": "South Africa",
+ "Sober를 시작하지 못했습니다": "Could not start Sober",
+ "Sober가 설정 도중 꺼졌습니다. 다시 시도하세요.": "Sober closed during setup. Try again.",
+ "Roblox 내려받기가 끝나기 전에 Sober가 꺼졌습니다. 인터넷 연결을 확인한 뒤 다시 시도하세요.": "Sober closed before the Roblox download finished. Check your internet connection and try again."
 }

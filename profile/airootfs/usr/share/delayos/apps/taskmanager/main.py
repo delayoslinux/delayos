@@ -536,7 +536,10 @@ class Sampler:
             if names != self._disk_names:                 # a disk appeared or went away: which are whole disks?
                 self._disk_names = names
                 try:
-                    self._whole = {n.replace("!", "/") for n in os.listdir("/sys/block")}
+                    # not loop / zram / ram / device-mapper / md / nbd / optical: their busy time is that of the disks under
+                    # them (LUKS or LVM counted a disk twice) or none at all (zram swap showed as disk activity)
+                    self._whole = {n.replace("!", "/") for n in os.listdir("/sys/block")
+                                   if not n.startswith(("loop", "zram", "ram", "dm-", "md", "nbd", "sr", "fd"))}
                 except OSError:
                     self._whole = set(n for n in disks if _is_disk(n))
             whole = self._whole
@@ -772,7 +775,7 @@ class Backend(QObject):
                 c = json.load(f)
             self._interval = int(c.get("interval", self._interval))
             self.startPage = c.get("startPage", "processes")
-        except (OSError, ValueError):
+        except (OSError, ValueError, TypeError, AttributeError):    # (a hand-edited file: null, a list ...)
             self.startPage = "processes"
 
     def _save_conf(self):
@@ -976,6 +979,9 @@ class Backend(QObject):
             return
         self._procs, self._totals, perf = res
         self._have = True
+        eff = self.sampler.efficiency
+        if eff:                       # a pid that ended (and may be given to a new process) is no longer in 효율성 모드
+            eff.intersection_update(p["pid"] for p in self._procs)
         self.totalsChanged.emit()
         if perf is not None:
             with self._lock:
@@ -1703,14 +1709,30 @@ class Backend(QObject):
                         "impact": "", "kind": tr("자동 시작")})
         # systemd user units enabled by the user (default.target.wants)
         wants = os.path.expanduser("~/.config/systemd/user/default.target.wants")
+        # a unit whose switch was just flipped: systemctl (setStartupEnabled) is still on its way, so the symlink in
+        # `wants` is not changed yet. What the switch said counts, and every unit is listed once (it showed twice
+        # after "사용 안 함", and was missing after "사용" until the page was opened again)
+        want = getattr(self, "_unit_want", {})
+        seen_u = set()
         if os.path.isdir(wants):
             for u in sorted(os.listdir(wants)):
+                if want.get(u) is False or u in seen_u:
+                    continue
+                seen_u.add(u)
+                out.append({"id": "unit:" + u, "name": u.rsplit(".", 1)[0], "icon": "", "publisher": "systemd", "enabled": True,
+                            "impact": "", "kind": tr("서비스")})
+        for u, on in list(want.items()):
+            if on and u not in seen_u:
+                seen_u.add(u)
                 out.append({"id": "unit:" + u, "name": u.rsplit(".", 1)[0], "icon": "", "publisher": "systemd", "enabled": True,
                             "impact": "", "kind": tr("서비스")})
         disabled = os.path.expanduser("~/.config/delayos-taskmanager-disabled-units")
         try:
             with open(disabled) as f:
                 for u in f.read().split():
+                    if u in seen_u:
+                        continue
+                    seen_u.add(u)
                     out.append({"id": "unit:" + u, "name": u.rsplit(".", 1)[0], "icon": "", "publisher": "systemd",
                                 "enabled": False, "impact": "", "kind": tr("서비스")})
         except OSError:
@@ -1820,8 +1842,15 @@ class Backend(QObject):
                 pass
             # systemctl takes 50 to 100 ms: run it beside the window instead of holding the click (the list
             # above, which the page shows, is already up to date)
+            if not hasattr(self, "_unit_want"):
+                self._unit_want = {}
+            self._unit_want[unit] = bool(on)          # startupApps() lists it as switched until systemctl is done
+
             def work():
-                r = subprocess.run(["systemctl", "--user", "enable" if on else "disable", unit], capture_output=True)
+                try:
+                    r = subprocess.run(["systemctl", "--user", "enable" if on else "disable", unit], capture_output=True)
+                finally:
+                    self._unit_want.pop(unit, None)
                 if r.returncode != 0 and not self._closing:
                     try:
                         self.toast.emit(tr("시작 앱 설정을 바꾸지 못했어요."))
@@ -1874,6 +1903,9 @@ class Backend(QObject):
 
     @Slot(str, str)
     def serviceAction(self, unit, action):
+        # the arguments go to a root systemctl: only these actions, and a unit name (never an option)
+        if action not in ("start", "stop", "restart") or not unit.endswith(".service") or unit.startswith("-") or "/" in unit:
+            return
         subprocess.Popen(["pkexec", "systemctl", action, unit], start_new_session=True)
 
 
