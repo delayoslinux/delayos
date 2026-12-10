@@ -25,6 +25,7 @@ Window {
     property string pendingUri: ""
     property bool playAfterInstall: false
     property int installAsk: 0                    // HomePage opens its install dialog when this changes
+    property bool authCancelled: false            // the password prompt of a Sober update/repair/removal was dismissed
     property string job: ""                       // "install" | "update" | "repair" | "check" | ""
     property real frac: -1
     property string line: ""
@@ -96,6 +97,7 @@ Window {
             if (id === "sober-check") { if (l.indexOf("org.vinegarhq.Sober") >= 0) app.updateState = "available"; return }
             if (id !== "sober-update" && id !== "sober-repair" && id !== "sober-remove") return
             app.line = l
+            if (/not authorized|dismissed|authentication.*(cancel|fail)/i.test(l)) app.authCancelled = true   // 12-10: flatpak's own polkit prompt
             var m = l.match(/(\d{1,3})%/)
             if (m) app.frac = Math.min(1, parseInt(m[1]) / 100)
         }
@@ -103,6 +105,8 @@ Window {
             if (id === "sober-check") { if (app.updateState === "checking") app.updateState = code === 0 ? "none" : ""; return }
             if (id !== "sober-update" && id !== "sober-repair" && id !== "sober-remove") return
             app.job = ""; app.updateState = code === 0 ? "none" : app.updateState
+            if (code !== 0 && app.authCancelled) { app.authCancelled = false; toast.show(qsTr("인증을 취소했어요"), "g:cross"); app.load(); return }
+            app.authCancelled = false
             var msg = code === 0 ? ({ "sober-update": qsTr("Sober가 최신 버전입니다"), "sober-repair": qsTr("Sober를 다시 설치했습니다"), "sober-remove": qsTr("Sober를 제거했습니다") })[id] : qsTr("완료하지 못했습니다")
             toast.show(msg, code === 0 ? "g:check" : "g:cross"); app.notify(msg)
             app.load()
@@ -258,7 +262,8 @@ Window {
                 Loader {
                     // 주의(성능): 이걸 바꾸면 느려져요 — 검색 결과 상자는 글자를 치는 동안에만 만들어요
                     active: app.query.length > 0
-                    x: search.mapToItem(parent, 0, 0).x; y: top.y + top.height + 4; z: 50
+                    // 12-10: mapToItem() is not a binding: the widths make it follow a resized window or a new scale
+                    x: (top.width, search.width, app.width, search.mapToItem(parent, 0, 0).x); y: top.y + top.height + 4; z: 50
                     sourceComponent: resultsBox
                 }
             ]
