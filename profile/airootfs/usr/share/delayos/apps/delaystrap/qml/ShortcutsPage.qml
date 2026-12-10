@@ -23,7 +23,7 @@ Page {
     GridLayout {
         Layout.fillWidth: true; columns: 2; columnSpacing: 8; rowSpacing: 8
         SRow { title: qsTr("바탕화면 아이콘"); Layout.fillWidth: true
-            SToggle { checked: !!(pg.s && pg.s.main.desktop); onToggled: function(on) { pg.setDesk("main", on, pg.s.main.name, pg.s.main.icon) } } }
+            SToggle { checked: !!(pg.s && pg.s.main.desktop); onToggled: function(on) { if (pg.s && pg.s.main) pg.setDesk("main", on, pg.s.main.name, pg.s.main.icon) } } }
         SRow { title: qsTr("시작 메뉴 아이콘"); Layout.fillWidth: true
             SToggle { checked: !pg.s || pg.s.startMenu; onToggled: function(on) { app.call("dsback.set_start_menu", [on], function() { pg.load() }) } } }
     }

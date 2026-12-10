@@ -42,7 +42,7 @@ Page {
                 Item { Layout.fillHeight: true }
                 Flow { Layout.fillWidth: true; spacing: 8
                     // 설치 대화상자는 HomePage 안에 있어요. HomePage 가 떠 있을 때만 이 숫자(installAsk)가 바뀐 걸 듣고 열어요
-                    SButton { visible: !app.st.installed; kind: "accent"; text: qsTr("설치"); icon: "g:package"; enabled: app.job === ""; onClicked: app.installAsk++ }
+                    SButton { visible: !app.st.installed; kind: "accent"; text: qsTr("설치"); icon: "g:package"; enabled: app.job === ""; onClicked: { app.wizard = false; app.go("home"); Qt.callLater(function() { app.installAsk++ }) } }   // 12-10: the dialog lives in HomePage, which only exists while it is shown
                     SButton { visible: app.st.installed; kind: app.updateState === "available" ? "accent" : "ghost"; text: app.updateState === "available" ? qsTr("업데이트") : qsTr("업데이트 확인")
                               enabled: app.job === ""; busy: app.updateState === "checking"; onClicked: app.updateState === "available" ? app.updateSober() : app.checkUpdate() }
                     SButton { visible: app.st.installed; text: qsTr("복구"); enabled: app.job === ""; onClicked: repairDlg.open() }

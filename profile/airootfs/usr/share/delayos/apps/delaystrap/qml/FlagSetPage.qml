@@ -15,14 +15,13 @@ Page {
     // app.st.fflags(목록)를 "이름 → 값" 표로 바꿔 둔 거예요. 아래 스위치·슬라이더가 모두 이 표를 봐요. 값에 null 을 보내면 플래그를 지워요(= 자동)
     readonly property var f: { var m = {}; (app.st.fflags || []).forEach(function(x) { m[x.name] = x.value }); return m }
     function has(n) { return pg.f[n] !== undefined }
-    function setMany(m) { app.call("dsback.set_fflags", [m], function(r) { if (r && r.ok) app.load(); else toast.show(qsTr("저장하지 못했습니다"), "g:cross") }) }
+    function setMany(m, okMsg) { app.call("dsback.set_fflags", [m], function(r) { if (r && r.ok) { app.load(); if (okMsg) toast.show(okMsg, "g:check") } else toast.show(qsTr("저장하지 못했습니다"), "g:cross") }) }
     function set(n, v) { var m = {}; m[n] = v; setMany(m) }
     function profile(p) {
         var all = { perf: { FIntDebugForceMSAASamples: 1, DFIntCSGLevelOfDetailSwitchingDistance: 0, FIntFRMMaxGrassDistance: 0, FIntFRMMinGrassDistance: 0, DFFlagDebugPauseVoxelizer: true },
                     balanced: { FIntDebugForceMSAASamples: 1, DFIntCSGLevelOfDetailSwitchingDistance: null, FIntFRMMaxGrassDistance: null, FIntFRMMinGrassDistance: null, DFFlagDebugPauseVoxelizer: null },
                     quality: { FIntDebugForceMSAASamples: 4, DFIntCSGLevelOfDetailSwitchingDistance: null, FIntFRMMaxGrassDistance: null, FIntFRMMinGrassDistance: null, DFFlagDebugPauseVoxelizer: null } }[p]
-        pg.setMany(all)
-        toast.show(qsTr("프로필을 적용했습니다"), "g:check")
+        pg.setMany(all, qsTr("프로필을 적용했습니다"))   // 12-10: the toast after the write, not before it
     }
 
     SHeader { text: qsTr("프로필") }

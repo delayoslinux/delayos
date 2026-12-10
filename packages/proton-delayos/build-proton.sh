@@ -141,6 +141,8 @@ fi
 echo "==> make redist  (-j$jobs)   log: $WORK/$BDIR.log"
 rm -rf "./$NAME" "./$NAME.tar.xz" ./redist   # the redist target moves redist/ to ./$NAME (BUILD_NAME) and tars it
 make -j"$jobs" redist 2>&1 | tee "$WORK/$BDIR.log" | grep -E --line-buffered '^(:: |make.*Error)|\] Error [0-9]' || true
+# Valve's Makefile leaves the tree in ./redist (Proton-CachyOS moves it to ./$NAME)
+[[ ! -e $NAME && -f redist/proton ]] && mv redist "$NAME"
 [[ -f $NAME/proton && -f $NAME/version ]] || die "the build did not produce redist/ (see $WORK/$BDIR.log; grep -n '] Error [0-9]')"
 
 # the build note goes straight into the redist tree (the next run deletes ./$NAME before make anyway):

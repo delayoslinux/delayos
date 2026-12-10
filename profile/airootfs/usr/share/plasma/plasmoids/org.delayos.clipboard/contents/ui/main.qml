@@ -21,11 +21,13 @@ PlasmoidItem {
         Layout.minimumHeight: 0; Layout.preferredHeight: 0
     }
 
+    readonly property bool bottomBar: Plasmoid.location === PlasmaCore.Types.BottomEdge
     Item { id: geo; readonly property rect r: Qt.rect(Screen.virtualX, Screen.virtualY, Screen.width, Screen.height) }
     function place() {
         const g = geo.r, panel = lazy.get()
         panel.posX = Math.round(g.x + g.width - Metrics.edgeMargin - panel.panelWidth)
-        panel.posY = Math.round(g.y + g.height - Metrics.edgeMargin - panel.panelHeight)
+        // 12-10: above the bottom bar of the taskbar layout (it covered the tray and the clock), like the calendar
+        panel.posY = Math.round(g.y + g.height - (bottomBar ? Metrics.taskbarTop : Metrics.edgeMargin) - panel.panelHeight)
         return panel
     }
     function toggleTab(tab) {

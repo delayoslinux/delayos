@@ -15,6 +15,7 @@ Page {
     readonly property var o: app.st.opts || {}
     property var links: null
     property var hw: ({ nvidia: false, cpus: 1, memGB: 0 })
+    property bool fixing: false
     property var disk: null
     property var diag: null
     function setOpt(k, v) { app.call("dsback.set_opt", [k, typeof v === "boolean" ? (v ? "1" : "0") : String(v)], function() { app.load() }) }
@@ -105,11 +106,11 @@ Page {
 
     SHeader { text: qsTr("문제 해결") }
     SRow { icon: "g:check"; title: qsTr("문제 진단"); subtitle: pg.diag === null ? qsTr("그래픽 오류·Cloudflare 차단·연결 문제를 확인합니다") : (pg.diag.length === 0 ? qsTr("확인 중…") : "")
-        SButton { text: qsTr("진단"); onClicked: { pg.diag = []; app.call("dsback.health", [], function(r) { pg.diag = r || [] }) } } }
+        SButton { text: qsTr("진단"); onClicked: { pg.diag = []; app.call("dsback.health", [], function(r) { pg.diag = Array.isArray(r) ? r : [] }) } } }
     Repeater { model: pg.diag || []
         delegate: SRow { icon: modelData.level === "ok" ? "g:check" : "g:cross"; title: modelData.text.split(". ")[0]; subtitle: modelData.text.split(". ").slice(1).join(". ") + (modelData.fix === "dns" ? qsTr("  해결: 네트워크 설정에서 DNS를 1.1.1.1 / 1.0.0.1 로 바꾸세요") : "")
-            SButton { visible: modelData.fix === "nvidia"; kind: "accent"; text: qsTr("확장 설치")
-                onClicked: { toast.show(qsTr("설치 중… 몇 분 걸릴 수 있습니다"), "g:check"); app.call("dsback.fix_nvidia", [], function(r) { toast.show(r && r.ok ? qsTr("설치했습니다. 다시 실행해 보세요") : qsTr("실패: ") + (r && r.error || ""), r && r.ok ? "g:check" : "g:cross") }) } } } }
+            SButton { visible: modelData.fix === "nvidia"; kind: "accent"; text: qsTr("확장 설치"); busy: pg.fixing   // 12-10: one flatpak install at a time
+                onClicked: { if (pg.fixing) return; pg.fixing = true; toast.show(qsTr("설치 중… 몇 분 걸릴 수 있습니다"), "g:check"); app.call("dsback.fix_nvidia", [], function(r) { pg.fixing = false; toast.show(r && r.ok ? qsTr("설치했습니다. 다시 실행해 보세요") : qsTr("실패: ") + (r && r.error || ""), r && r.ok ? "g:check" : "g:cross") }) } } } }
     SRow { icon: "g:terminal"; title: qsTr("로그 열기"); subtitle: "~/.var/app/org.vinegarhq.Sober/data/sober/sober_logs"; chevron: true
         onClicked: app.call("dsback.logs_dir", [], function(p) { if (p) sys.openUrl("file://" + p) }) }
     SRow { icon: "g:monitor"; title: qsTr("Sober 자체 설정 창"); subtitle: qsTr("Sober에 들어 있는 설정 창을 엽니다"); chevron: true; enabled: !!app.st.installed

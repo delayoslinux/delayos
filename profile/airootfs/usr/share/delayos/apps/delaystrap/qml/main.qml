@@ -117,7 +117,7 @@ Window {
             app.load(function() {
                 app.notify(ok ? qsTr("Sober를 설치했습니다") : qsTr("Sober를 설치하지 못했습니다"))
                 if (ok) { toast.show(qsTr("Sober를 설치했습니다"), "g:check"); if (app.playAfterInstall) { app.playAfterInstall = false; app.play(app.pendingUri) } }
-                else toast.show(app.installWhy(msg) || qsTr("설치하지 못했습니다"), "g:cross")
+                else { app.playAfterInstall = false; toast.show(app.installWhy(msg) || qsTr("설치하지 못했습니다"), "g:cross") }   // 12-10: a later Play from the website starts again
             })
             if (!ok) app.line = app.installWhy(msg) || msg
         }

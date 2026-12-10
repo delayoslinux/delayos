@@ -39,7 +39,7 @@ Flickable {
         win.call("linuxapps.status", [], function(r) {
             if (r && r.distros && !win.same(r, page.st)) page.st = r
             if (keepUsage) return
-            var any = !!r && r.distros.some(function(d) { return d.exists })
+            var any = !!(r && r.distros) && r.distros.some(function(d) { return d.exists })
             if (any) win.call("linuxapps.usage", [], function(u) { if (u && u.distros && !win.same(u, page.usage)) page.usage = u })
             else page.usage = null
         })

@@ -925,7 +925,8 @@ def import_profile(path):
             return r
     if isinstance(doc.get("opts"), dict):
         o = read_opts()
-        o.update({k: str(v) for k, v in doc["opts"].items() if k in OPT_DEFAULTS})
+        # 12-10: checked like set_opt: a profile from another PC (cpus=8-15 on a 4-core PC) made taskset fail and Play did nothing
+        o.update({k: str(v) for k, v in doc["opts"].items() if k in OPT_DEFAULTS and _opt_ok(k, str(v))})
         write_opts(o)
     if isinstance(doc.get("ui"), dict):
         for k, v in doc["ui"].items():
