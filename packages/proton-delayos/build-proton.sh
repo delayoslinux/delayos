@@ -35,6 +35,12 @@
 #   PROTON_CCACHE 1 (default) = ccache in $PROTON_WORK/ccache (upstream's --enable-ccache, mounted into the SDK
 #                 container): a retried or re-run build of the same flavour and level recompiles only what changed,
 #                 instead of 4 to 6 hours from zero. Skipped below 75 GB free (the cache is capped at 12 GB). 0 = off.
+#   PROTON_REPO   source repository (default https://github.com/CachyOS/proton-cachyos). 12-10: Valve's own
+#                 https://github.com/ValveSoftware/Proton with PROTON_TAG=experimental_11.0 (a branch works too)
+#                 builds the plain Valve Proton for the A/B test against the Proton-CachyOS patch set.
+#   PROTON_DXVK, PROTON_VKD3D   tags of DXVK / vkd3d-proton to check out in their submodules after the update
+#                 (e.g. v3.2.1 / v3.2): the D3D11 and D3D12 translation layers, newer than the tag's own.
+#   PROTON_LABEL  extra name part of the build directory and the tar (keeps the A/B builds apart)
 #   PROTON_TTS    1 = build the text-to-speech libraries too (OpenFST, VOSK, Kaldi, Piper). Default 0:
 #                 piper downloads onnxruntime 1.14.1 from github.com/microsoft/onnxruntime, which answers 404 (checked 2026-12-01).
 #
@@ -48,8 +54,10 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 TAG="${PROTON_TAG:-cachyos-$(sed -n 's/^_srctag=//p' "$HERE/PKGBUILD" | head -n1)-slr}"
+REPO="${PROTON_REPO:-https://github.com/CachyOS/proton-cachyos}"
+SRC=src; [[ $REPO == */proton-cachyos ]] || SRC="src-$(basename "$REPO" | tr '[:upper:]' '[:lower:]')"
 WORK="${PROTON_WORK:-$HOME/proton-build}"
-VER="${TAG#cachyos-}"; VER="${VER%-slr}"
+VER="${TAG#cachyos-}"; VER="${VER%-slr}"; VER="${VER//\//-}"
 NAME="proton-delayos"
 
 die() { printf 'build-proton: %s\n' "$*" >&2; exit 1; }
@@ -67,23 +75,32 @@ OPT="${PROTON_OPT:-O3}"; [[ $OPT == O2 || $OPT == O3 ]] || die "PROTON_OPT must 
 LTO="${PROTON_LTO:-0}"; [[ $LTO == 0 || $LTO == 1 ]] || die "PROTON_LTO must be 0 or 1 (got '$LTO')"
 SUFFIX="-$OPT"; [[ $LTO == 0 ]] || SUFFIX+="-lto"
 [[ -z ${PROTON_MTUNE:-} ]] || SUFFIX+="-t$PROTON_MTUNE"
+[[ -z ${PROTON_LABEL:-} ]] || SUFFIX+="-$PROTON_LABEL"
 BDIR="build-${PROTON_FLAVOR:-generic}$SUFFIX"
 if [[ ${PROTON_REUSE:-0} == 1 && -f $WORK/$NAME-$VER-${PROTON_FLAVOR:-generic}$SUFFIX.tar ]]; then
   echo "==> $WORK/$NAME-$VER-${PROTON_FLAVOR:-generic}$SUFFIX.tar (kept: PROTON_REUSE=1)"; exit 0
 fi
 [[ -d $WORK/$BDIR ]] || (( avail_gb >= 60 )) || die "only ${avail_gb} GB free below $(dirname "$WORK"); a Proton build needs about 60 GB"
 
-if [[ ! -d $WORK/src/.git ]]; then
-  echo "==> Cloning $TAG"
-  git clone --filter=tree:0 --branch "$TAG" https://github.com/CachyOS/proton-cachyos "$WORK/src"
+if [[ ! -d $WORK/$SRC/.git ]]; then
+  echo "==> Cloning $TAG from $REPO"
+  git clone --filter=tree:0 --branch "$TAG" "$REPO" "$WORK/$SRC"
 fi
-cd "$WORK/src"
-if [[ $(git describe --tags --exact-match 2>/dev/null || true) != "$TAG" ]]; then
+cd "$WORK/$SRC"
+if git ls-remote --exit-code --heads origin "$TAG" >/dev/null 2>&1; then
+  { git fetch --filter=tree:0 origin "$TAG" && git checkout -f FETCH_HEAD; } || die "cannot check out $TAG"   # a branch (Valve's experimental_11.0)
+elif [[ $(git describe --tags --exact-match 2>/dev/null || true) != "$TAG" ]]; then
   git fetch --filter=tree:0 origin "refs/tags/$TAG:refs/tags/$TAG"
   git checkout -f "$TAG"
 fi
 echo "==> Updating submodules (wine, dxvk, vkd3d-proton, gstreamer, ...)"
 git submodule update --init --recursive --filter=tree:0 --jobs 4
+for sub in dxvk:${PROTON_DXVK:-} vkd3d-proton:${PROTON_VKD3D:-}; do
+  d=${sub%%:*} t=${sub#*:}
+  [[ -n $t ]] || continue
+  echo "==> $d -> $t"
+  git -C "$d" fetch --filter=tree:0 origin "refs/tags/$t:refs/tags/$t" && git -C "$d" checkout -f "$t" && git -C "$d" submodule update --init --recursive --filter=tree:0 || die "cannot check out $d $t"
+done
 
 FLAVOR="${PROTON_FLAVOR:-generic}"
 case "$FLAVOR" in
@@ -97,7 +114,7 @@ MARCH="${PROTON_MARCH:-$MARCH}"; MTUNE="${PROTON_MTUNE:-$MTUNE}"
 RMARCH=$MARCH   # the SDK's rustc (old LLVM) crashes on -Ctarget-cpu=znver4/5: Rust code gets x86-64-v3 there
 [[ $FLAVOR == znver4 || $FLAVOR == znver5 ]] && RMARCH=x86-64-v3
 CF="-$OPT -march=$MARCH -mtune=$MTUNE"; RF="-Copt-level=3 -Ctarget-cpu=$RMARCH"
-COMMIT=$(git -C "$WORK/src" rev-parse HEAD)
+COMMIT=$(git -C "$WORK/$SRC" rev-parse HEAD)
 CCACHE_ARG=""
 if [[ ${PROTON_CCACHE:-1} == 1 ]] && { [[ -d $WORK/ccache ]] || (( avail_gb >= 75 )); }; then
   CCACHE_ARG=--enable-ccache
@@ -108,7 +125,7 @@ mkdir -p "$WORK/$BDIR"; cd "$WORK/$BDIR"
 # a Makefile from before PROTON_CCACHE does not have ENABLE_CCACHE: configure again (the build tree is kept)
 if [[ -f Makefile && -n $CCACHE_ARG ]] && ! grep -q '^ENABLE_CCACHE' Makefile; then rm -f Makefile; fi
 if [[ ! -f Makefile ]]; then
-  CFLAGS="$CF" RUSTFLAGS="$RF" "$WORK/src/configure.sh" --container-engine=podman --build-name="$NAME" $CCACHE_ARG \
+  CFLAGS="$CF" RUSTFLAGS="$RF" "$WORK/$SRC/configure.sh" --container-engine=podman --build-name="$NAME" $CCACHE_ARG \
     $([[ ${PROTON_TTS:-0} == 1 ]] || echo --without-tts)
 fi
 # overrides after the generated Makefile's "include Makefile.in": the meson arguments are read when a
@@ -129,8 +146,10 @@ make -j"$jobs" redist 2>&1 | tee "$WORK/$BDIR.log" | grep -E --line-buffered '^(
 # the build note goes straight into the redist tree (the next run deletes ./$NAME before make anyway):
 # no copy of the multi-GB tree just to add one file
 cat > "$NAME/delayos-build.txt" <<INFO
-source=https://github.com/CachyOS/proton-cachyos
+source=$REPO
 tag=$TAG
+dxvk=$(git -C "$WORK/$SRC/dxvk" describe --tags 2>/dev/null || echo ?)
+vkd3d_proton=$(git -C "$WORK/$SRC/vkd3d-proton" describe --tags 2>/dev/null || echo ?)
 commit=$COMMIT
 flavor=$FLAVOR
 opt=$OPT
