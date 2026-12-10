@@ -26,6 +26,12 @@ settings (`kcmshell6 kcm_keys`, also linked from that page).
 | Win+P | Display mode (duplicate, extend, …) | KDE (kscreen OSD) |
 | Win+Pause | Settings › About (PC specs) | `org.delayos.about.desktop` |
 | Win+Alt+K | Microphone on/off | plasma-pa |
+| Ctrl+Esc | Start (same as the Win key) | plasmashell |
+| Alt+Space | Window menu (restore, move, size, minimize, maximize, close) | KWin |
+| Win+Alt+Up / Win+Alt+Down | Snap the window to the top / bottom half | KWin |
+| Win+, | Peek at the desktop (press again to come back, like Win+D) | KWin |
+| Win+Alt+PrtScn | Screenshot of the active window | Spectacle |
+| Win+Alt+R | Start or stop recording the screen | Spectacle |
 
 ## Windows
 

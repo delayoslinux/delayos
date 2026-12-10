@@ -26,6 +26,12 @@ DelayOS는 Windows 11과 같은 단축키를 씁니다. **Win**은 키보드의 
 | Win+P | 디스플레이 모드 (복제, 확장 …) | KDE (kscreen OSD) |
 | Win+Pause | 설정 › 정보 (PC 사양) | `org.delayos.about.desktop` |
 | Win+Alt+K | 마이크 켜기·끄기 | plasma-pa |
+| Ctrl+Esc | 시작 (Win 키와 같음) | plasmashell |
+| Alt+Space | 창 메뉴 (복원, 이동, 크기, 최소화, 최대화, 닫기) | KWin |
+| Win+Alt+↑ / Win+Alt+↓ | 창을 화면 위쪽 / 아래쪽 절반에 붙이기 | KWin |
+| Win+, | 바탕 화면 잠깐 보기 (Win+D처럼 다시 누르면 돌아옴) | KWin |
+| Win+Alt+PrtScn | 활성 창 스크린샷 | Spectacle |
+| Win+Alt+R | 화면 녹화 시작·중지 | Spectacle |
 
 ## 창
 

@@ -115,6 +115,20 @@ if ! grep -qs '^win11keys2=1$' "$_wk_cfg/delayosrc"; then
         esac
         grep -q '^Switch to Next Keyboard Layout=Meta+Alt+K,' "$_k" && sed -i 's/^Switch to Next Keyboard Layout=Meta+Alt+K,/Switch to Next Keyboard Layout=none,/' "$_k"
         grep -q '^Switch to Next Keyboard Layout=' "$_k" || kwriteconfig6 --file "$_k" --group "KDE Keyboard Layout Switcher" --key "Switch to Next Keyboard Layout" "none,Meta+Alt+K,Switch to Next Keyboard Layout"
+        # group, key, the KDE default "active" part, new value: written only while the key is unset or at the default
+        _wk_def() {
+            _wk_v=$(kreadconfig6 --file "$_k" --group "$1" --key "$2")
+            case "$_wk_v" in ""|"$3,"*) kwriteconfig6 --file "$_k" --group "$1" --key "$2" "$(printf "$4")" ;; esac
+        }
+        _wk_def kwin "Window Operations Menu" "Alt+F3" 'Alt+Space\tAlt+F3,Alt+F3,Window Menu'
+        _wk_def kwin "Window Quick Tile Top" "none" 'Meta+Alt+Up,Meta+Up,Quick Tile Window to the Top'
+        _wk_def kwin "Window Quick Tile Bottom" "none" 'Meta+Alt+Down,Meta+Down,Quick Tile Window to the Bottom'
+        _wk_def kwin "Show Desktop" "Meta+D" 'Meta+D\tMeta+\,,Meta+D,Peek at Desktop'
+        _wk_def plasmashell "activate application launcher" "Meta${_wk_t}Alt+F1" 'Meta\tAlt+F1\tCtrl+Esc,Meta\tAlt+F1,Activate Application Launcher'
+        # Spectacle: the window shot was turned off for Meta+Print (first set); Win+Alt+PrtScn and Win+Alt+R
+        _wk_v=$(kreadconfig6 --file "$_k" --group services --group org.kde.spectacle.desktop --key ActiveWindowScreenShot)
+        [ "$_wk_v" = none ] && kwriteconfig6 --file "$_k" --group services --group org.kde.spectacle.desktop --key ActiveWindowScreenShot 'Meta+Alt+Print'
+        unset -f _wk_def
     fi
     kwriteconfig6 --file "$_wk_cfg/delayosrc" --group Migrations --key win11keys2 1
 fi

@@ -33,7 +33,9 @@ _launch=none
 # Meta+Print is the Windows "save a full screenshot" key (org.delayos.screenshot-full), not Spectacle's window shot
 [services][org.kde.spectacle.desktop]
 _launch=none
-ActiveWindowScreenShot=none
+# Win+Alt+PrtScn = screenshot of the active window (Windows: Game Bar capture), Win+Alt+R = record the screen
+ActiveWindowScreenShot=Meta+Alt+Print
+RecordScreen=Meta+Alt+R
 # Spectacle wants Meta+R for "record a region" as well; Meta+R is Run (org.delayos.run)
 RecordRegion=Meta+Shift+R
 
@@ -82,6 +84,8 @@ next activity=none,Meta+A,Walk through activities
 previous activity=none,Meta+Shift+A,Walk through activities (Reverse)
 manage activities=none,Meta+Q,Show Activity Switcher
 show system tray=none,none,Show System Tray
+# Ctrl+Esc opens Start as on Windows (next to the Meta tap and Alt+F1)
+activate application launcher=Meta\tAlt+F1\tCtrl+Esc,Meta\tAlt+F1,Activate Application Launcher
 # Meta+1..9 = dock apps by position (delay-dock-entry-N.desktop), not the stock task manager
 activate task manager entry 1=none,Meta+1,Activate Task Manager Entry 1
 activate task manager entry 2=none,Meta+2,Activate Task Manager Entry 2
@@ -100,6 +104,8 @@ Walk Through Windows=Alt+Tab,Alt+Tab\tMeta+Tab,Walk Through Windows
 Walk Through Windows (Reverse)=Alt+Shift+Tab,Alt+Shift+Tab\tMeta+Shift+Tab,Walk Through Windows (Reverse)
 # Win+Shift+Up = stretch the window to the top and bottom of the screen (Windows: maximize vertically)
 Window Maximize Vertical=Meta+Shift+Up,none,Maximize Window Vertically
+# Alt+Space = the window menu (restore, move, size, minimize, maximize, close) as on Windows
+Window Operations Menu=Alt+Space\tAlt+F3,Alt+F3,Window Menu
 Window One Screen Up=none,none,Move Window One Screen Up
 # Meta+G belongs to 게임 모드 / game controls (delay-game-key)
 Grid View=none,Meta+G,Toggle Grid View
@@ -109,8 +115,8 @@ Window Minimize=Meta+PgDown,Meta+PgDown,Minimize Window
 Window Quick Tile Left=Meta+Left,Meta+Left,Quick Tile Window to the Left
 Window Quick Tile Right=Meta+Right,Meta+Right,Quick Tile Window to the Right
 # Meta+Up/Down above replace the stock quick-tile keys
-Window Quick Tile Top=none,Meta+Up,Quick Tile Window to the Top
-Window Quick Tile Bottom=none,Meta+Down,Quick Tile Window to the Bottom
+Window Quick Tile Top=Meta+Alt+Up,Meta+Up,Quick Tile Window to the Top
+Window Quick Tile Bottom=Meta+Alt+Down,Meta+Down,Quick Tile Window to the Bottom
 # Win+Shift+Left/Right: window to the other monitor
 Window to Next Screen=Meta+Shift+Right,Meta+Shift+Right,Window to Next Screen
 Window to Previous Screen=Meta+Shift+Left,Meta+Shift+Left,Window to Previous Screen
@@ -119,7 +125,8 @@ Window Fullscreen=none,none,Make Window Fullscreen
 Window Above Other Windows=Meta+Ctrl+T,none,Keep Window Above Others
 # Win+Z: KWin's tile layout editor is the closest thing to Snap layouts (Meta+T is the taskbar key on Windows)
 Edit Tiles=Meta+Z,Meta+T,Toggle Tiles Editor
-Show Desktop=Meta+D,Meta+D,Peek at Desktop
+# Win+, peeks at the desktop on Windows (Win+D shows it)
+Show Desktop=Meta+D\tMeta+\,,Meta+D,Peek at Desktop
 Switch to Next Desktop=Meta+Ctrl+Right,none,Switch to Next Desktop
 Switch to Previous Desktop=Meta+Ctrl+Left,none,Switch to Previous Desktop
 Switch One Desktop to the Left=none,Meta+Ctrl+Left,Switch One Desktop to the Left
