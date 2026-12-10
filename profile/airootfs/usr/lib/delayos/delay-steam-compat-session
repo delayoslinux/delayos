@@ -14,6 +14,41 @@
 # One file test when it is off; in the background when on (Python), it never holds the login up.
 [[ -e ${XDG_STATE_HOME:-$HOME/.local/state}/delayos/steam-launch.on && -x /usr/bin/delay-steam-launch ]] \
   && { /usr/bin/delay-steam-launch login </dev/null >/dev/null 2>&1 & }
+# Opt-in (12-11, to be measured on NVIDIA): Steam's web views (store, library, friends: Chromium) without GPU
+# compositing. Steam is an XWayland window; its steamwebhelper GPU process composites on the GPU it shares with the
+# game, and a Steam window dragged sideways stutters on NVIDIA. On with the file /etc/delayos/steam-cef-flags: an
+# empty file = -cef-disable-gpu-compositing; its first line may name other flags (-cef-disable-gpu is the harder one).
+# Done as a copy of Steam's launcher entry in the user's own applications folder (marked, regenerated when the
+# package's entry or the flags file is newer, removed again when the file is gone); takes effect at the next Steam
+# start. Builtins only; without the file: one stat (and one read when a copy of ours is there).
+# 하는 일: 표식 파일 /etc/delayos/steam-cef-flags 가 있으면 Steam 시작 항목에 CEF 플래그를 붙인 사용자용 복사본을 만들어요.
+# 주의(성능): 이걸 바꾸면 느려져요 — 표식 파일이 없으면 파일 검사 한두 번으로 끝나야 해요.
+sd=${XDG_DATA_HOME:-$HOME/.local/share}/applications/steam.desktop
+if [[ -e /etc/delayos/steam-cef-flags ]]; then
+  if [[ -r /usr/share/applications/steam.desktop ]] \
+     && [[ ! -e $sd || /usr/share/applications/steam.desktop -nt $sd || /etc/delayos/steam-cef-flags -nt $sd ]]; then
+    first=''; [[ -e $sd ]] && { read -r first < "$sd"; } 2>/dev/null
+    if [[ ! -e $sd || $first == '# delayos-steam-cef' ]]; then
+      fl=''; { read -r fl < /etc/delayos/steam-cef-flags; } 2>/dev/null
+      re='^-[-A-Za-z0-9_= .]*$'
+      [[ $fl =~ $re ]] || fl='-cef-disable-gpu-compositing'
+      mkdir -p "${sd%/*}" && {
+        inmain=1 patched=0
+        echo '# delayos-steam-cef'
+        while IFS= read -r l || [[ -n $l ]]; do
+          [[ $l == '[Desktop Action'* ]] && inmain=0
+          if (( inmain && !patched )) && [[ $l =~ ^Exec=([^\ ]*steam[^\ ]*)(\ .*)?$ ]]; then
+            l="Exec=${BASH_REMATCH[1]} $fl${BASH_REMATCH[2]}"; patched=1
+          fi
+          printf '%s\n' "$l"
+        done < /usr/share/applications/steam.desktop
+      } > "$sd.tmp" && mv -f "$sd.tmp" "$sd"
+    fi
+  fi
+elif [[ -e $sd ]]; then
+  first=''; { read -r first < "$sd"; } 2>/dev/null
+  [[ $first == '# delayos-steam-cef' ]] && rm -f "$sd"
+fi
 tools=0; steam=$HOME/.local/share/Steam; reg=$HOME/.steam/registry.vdf
 [[ -d /usr/share/steam/compatibilitytools.d || -d $steam/compatibilitytools.d ]] && tools=1
 seed=0

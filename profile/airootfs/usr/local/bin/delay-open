@@ -201,6 +201,17 @@ case "${f,,}" in
     }
     # 12-11: NVIDIA: DLSS and Reflex through dxvk-nvapi for programs opened here too (as delay-game does)
     [[ -e /proc/driver/nvidia/version ]] && export PROTON_ENABLE_NVAPI=${PROTON_ENABLE_NVAPI:-1} DXVK_ENABLE_NVAPI=${DXVK_ENABLE_NVAPI:-1}
+    # Opt-in (12-11, to be measured): programs opened here run through delay-game like a Steam game does (GameMode,
+    # immediate present mode, Wayland, 1 ns timer slack, newest upscaler, gaming.conf; docs/en/latency.md). Without it
+    # a game started from an .exe (Epic, GOG, Battle.net, an installed game's .exe) got none of that.
+    # Off by default because everything opened here, launchers and tools too, would switch the power profile and the
+    # other GameMode settings. On with the file /etc/delayos/engine-delay-game (or DELAY_ENGINE_GAME=1); installers
+    # (.msi, "setup"/"install") never. Only the Proton / umu paths: plain Wine already runs under gamemoderun.
+    # 하는 일: 표식 파일이 있으면 딜레이엔진으로 연 프로그램도 delay-game을 거쳐 실행해요 (GameMode, 즉시 표시 모드 등).
+    gw=()
+    if [[ ${DELAY_ENGINE_GAME:-0} == 1 || -e /etc/delayos/engine-delay-game ]] && (( !installer )) && command -v delay-game >/dev/null; then
+      gw=(delay-game)
+    fi
     if [[ $runtime != wine && ${DELAY_UMU:-0} != 1 ]]; then
       for d in /usr/share/steam/compatibilitytools.d/{proton-delayos,proton-cachyos}; do
         [[ -x $d/proton ]] || continue
@@ -213,9 +224,9 @@ case "${f,,}" in
         # installer was still starting: wait for the prefix's wineserver, i.e. for every program in it.
         ws=$d/files/bin/wineserver
         case "${f,,}" in
-          *.msi)       prun "$d/proton" run msiexec /i "Z:${abs//\//\\}" "$@" ;;
-          *.bat|*.lnk) prun "$d/proton" run start /wait /unix "$abs" "$@" ;;
-          *)           cd "${abs%/*}" 2>/dev/null; prun "$d/proton" run "$abs" "$@" ;;
+          *.msi)       prun "${gw[@]}" "$d/proton" run msiexec /i "Z:${abs//\//\\}" "$@" ;;
+          *.bat|*.lnk) prun "${gw[@]}" "$d/proton" run start /wait /unix "$abs" "$@" ;;
+          *)           cd "${abs%/*}" 2>/dev/null; prun "${gw[@]}" "$d/proton" run "$abs" "$@" ;;
         esac
         rc=$?
         # 설치 프로그램이 자기 복사본만 띄우고 먼저 끝날 수 있어서, 프리픽스 안의 프로그램이 모두 끝날 때까지 기다려요.
@@ -240,9 +251,9 @@ case "${f,,}" in
         export GAMEID=0 PROTONPATH="$proton"
         # 12-10: .msi / .bat / .lnk like the Proton branch above (umu-run with the file itself: "Bad EXE format")
         case "${f,,}" in
-          *.msi)       prun umu-run msiexec /i "Z:${abs//\//\\}" "$@" ;;
-          *.bat|*.lnk) prun umu-run start /wait /unix "$abs" "$@" ;;
-          *)           prun umu-run "$f" "$@" ;;
+          *.msi)       prun "${gw[@]}" umu-run msiexec /i "Z:${abs//\//\\}" "$@" ;;
+          *.bat|*.lnk) prun "${gw[@]}" umu-run start /wait /unix "$abs" "$@" ;;
+          *)           prun "${gw[@]}" umu-run "$f" "$@" ;;
         esac
         rc=$?
         proton_ended "$rc" "$prun_s" || exit $rc

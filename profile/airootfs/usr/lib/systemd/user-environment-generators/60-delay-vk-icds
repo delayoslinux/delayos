@@ -1,0 +1,38 @@
+#!/bin/sh
+# 하는 일: (선택 사항) 이 PC에 없는 GPU의 Vulkan 드라이버(ICD)를 로더가 읽지 않게 환경 변수를 만들어 줘요.
+# 부르는 곳: systemd 사용자 매니저가 로그인 때 자동으로 실행해요. 파일 /etc/delayos/vk-icd-trim 이 있을 때만 일해요.
+# DelayOS (opt 21, opt-in): Vulkan driver trim.
+# The Vulkan loader opens EVERY driver listed in /usr/share/vulkan/icd.d at the start of every Vulkan program (a
+# Proton game, Steam's web helpers, vulkaninfo): radeon, intel (+ hasvk), nouveau, lavapipe, virtio, and the 32-bit
+# twins in a 32-bit game. Each is a shared library of several MB (lavapipe and RADV pull in LLVM) that is
+# loaded, relocated and asked to create an instance, only to report "no device" on a PC without that GPU. This
+# lists the drivers the loader can skip (VK_LOADER_DRIVERS_DISABLE, loader 1.3.234 and newer; a loader that does not
+# know the variable ignores it): a vendor's ICD when no device of that driver is bound (amdgpu -> radeon_icd,
+# i915/xe -> intel_icd and intel_hasvk_icd, nouveau -> nouveau_icd), and lavapipe and virtio when a real GPU
+# driver (amdgpu, i915, xe, nvidia) is bound, since no game wants a CPU renderer next to a real GPU.
+# Not a default because the saving (load time of each Vulkan program, some RAM) was not measured on a real GPU yet.
+#   on:   sudo touch /etc/delayos/vk-icd-trim      (next login)         off: remove the file
+#   check: VK_LOADER_DEBUG=driver vulkaninfo --summary 2>&1 | grep -ci 'disabled'
+# Nothing is written on a PC with none of these drivers bound (a virtual machine, an unknown GPU).
+[ -e /etc/delayos/vk-icd-trim ] || exit 0
+amd=0 intel=0 nouv=0 nv=0
+for d in /sys/class/drm/card[0-9] /sys/class/drm/card[0-9][0-9]; do
+  [ -e "$d/device/driver" ] || continue
+  if   [ "$d/device/driver" -ef /sys/bus/pci/drivers/amdgpu ];  then amd=1
+  elif [ "$d/device/driver" -ef /sys/bus/pci/drivers/i915 ];    then intel=1
+  elif [ "$d/device/driver" -ef /sys/bus/pci/drivers/xe ];      then intel=1
+  elif [ "$d/device/driver" -ef /sys/bus/pci/drivers/nouveau ]; then nouv=1
+  fi
+done
+[ -e /proc/driver/nvidia/version ] && nv=1
+[ $((amd + intel + nouv + nv)) -gt 0 ] || exit 0
+dis=
+add() { dis=${dis:+$dis,}$1; }
+[ $amd = 0 ]   && add 'radeon_icd*'
+[ $intel = 0 ] && add 'intel_icd*' && add 'intel_hasvk_icd*'
+[ $nouv = 0 ]  && add 'nouveau_icd*'
+if [ $((amd + intel + nv)) -gt 0 ]; then add 'lvp_icd*'; add 'virtio_icd*'; fi
+[ -n "$dis" ] || exit 0
+# a list the user set in environment.d is kept and extended
+echo "VK_LOADER_DRIVERS_DISABLE=${VK_LOADER_DRIVERS_DISABLE:+$VK_LOADER_DRIVERS_DISABLE,}$dis"
+exit 0

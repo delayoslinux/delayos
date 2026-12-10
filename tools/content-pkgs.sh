@@ -197,8 +197,20 @@ cmd_install() {
   # checked-hash stays valid whatever happens to file times; 70-delay-pycache.hook redoes it
   # when Python itself is upgraded.
   if [[ -d $dest/usr/share/delayos ]] && find "$dest/usr/share/delayos" -name '*.py' -print -quit | grep -q .; then
-    python3 -m compileall -q -s "$dest" -p / --invalidation-mode checked-hash "$dest/usr/share/delayos" >/dev/null \
+    python3 -X no_debug_ranges -m compileall -q -s "$dest" -p / --invalidation-mode checked-hash "$dest/usr/share/delayos" >/dev/null \
       || echo "content-pkgs: bytecode precompile failed for $p (apps compile at start)" >&2
+  fi
+  # DelayStrap's play path is C (delaystrap/launch.c). The installed system has no compiler (round 18 diet), so
+  # delay-cache-build could only link it to the bash version; the package ships the program instead, built
+  # here (static: no loader at start, glibc updates cannot break it). No compiler on this machine: bash version.
+  local lc=$dest/usr/share/delayos/apps/delaystrap
+  if [[ -f $lc/launch.c ]]; then
+    if command -v cc >/dev/null 2>&1 &&
+       { cc -O2 -s -static -o "$lc/launch" "$lc/launch.c" || cc -O2 -s -o "$lc/launch" "$lc/launch.c"; } >/dev/null 2>&1; then
+      chmod 755 "$lc/launch"
+    else
+      echo "content-pkgs: launch.c not built for $p (no compiler here; the bash version is used)" >&2
+    fi
   fi
   echo "$p: $n files"
 }

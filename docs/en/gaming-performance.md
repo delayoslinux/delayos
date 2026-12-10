@@ -98,6 +98,7 @@ In the hidden Secure Boot configuration for Windows (`SB='1'` in `/etc/delayos/w
 - If `steam_dev.cfg` does not exist, `unShaderBackgroundProcessingThreads` is written as 3/4 of the core count to speed up shader pre-processing. Steam's shader pre-caching setting itself is not changed (default on). The CachyOS wiki recommends turning pre-caching off with Proton-CachyOS, so if "Processing Vulkan shaders" ("Vulkan 셰이더 처리") before game start takes long, it can be turned off in Steam Settings > Downloads.
 - ntsync: the kernel module is loaded at boot (`modules-load.d/delayos-ntsync.conf`) and `/dev/ntsync` is usable by anyone. Proton-CachyOS and Proton 11 use it by default, and `PROTON_USE_NTSYNC=1` is set for GE-Proton 10.
 - Not turned on: `PROTON_ENABLE_WAYLAND` (experimental: the Steam overlay and some input do not work), the DXVK async family (not in official DXVK and risky with anti-cheat games; RADV already gets the same effect through GPL). They can be turned on per game in the launch options.
+- Opt-in, not measured yet (round 2 audit, 2026-12-11): `/etc/delayos/steam-cef-flags` (Steam's web views without GPU compositing: `-cef-disable-gpu-compositing`, or the flags on the file's first line; a copy of Steam's launcher entry in `~/.local/share/applications`, made at login; for a Steam window that stutters when dragged on NVIDIA); `/etc/delayos/engine-delay-game` (programs opened by the Delay Engine through Proton/umu also run through `delay-game`); `steam_overlay=0` and `steam_fossilize=0` in `gaming.conf` (the game without Steam's overlay hook / its Fossilize pipeline recorder). `DXVK_LOG_LEVEL`, `VKD3D_DEBUG` and `VKD3D_SHADER_DEBUG` are `none` for every user session (no log files and no logging from hot paths outside Steam's own Proton).
 
 ### Proton build flags (measured 2026-12-06 and 2026-12-07)
 
@@ -233,6 +234,13 @@ The ISO contains drivers for every vendor, and the installed system trims them t
 | `RADV_PERFTEST` | Not set: its options are experiments whose effect could not be measured here (`gpl` is gone, GPL is RADV's default) |
 | AMD `pp_power_profile_mode` = `3D_FULL_SCREEN` | New in game mode (chapter 5). Real hardware check needed |
 | gamescope | Opt-in only: `DELAY_GAMESCOPE=1 delay-game %command%` or `delay-gamemode gamescope on` (chapter 5) |
+
+### Round 21: GPU selection and Vulkan loader
+
+| Item | Result |
+|---|---|
+| Hybrid graphics (iGPU + discrete): `delay-game` asks switcheroo-control for the discrete GPU's environment (`DRI_PRIME` / NVIDIA offload variables) | On by default, only with two GPU cards and only when the game has no GPU choice yet; `dgpu=0` in `gaming.conf` or `DELAY_DGPU=0` turns it off. Before, only games started through KDE's launcher (Steam's desktop entry) ran on the discrete GPU |
+| Vulkan loader skips ICDs of GPUs that are not there (`/etc/delayos/vk-icd-trim`, user environment generator `60-delay-vk-icds`) | Opt-in, unmeasured: radeon/intel/nouveau ICD when that driver is not bound, lavapipe and virtio when a real GPU driver is bound. Check: `VK_LOADER_DEBUG=driver vulkaninfo --summary` |
 
 ## 5. Gaming mode
 

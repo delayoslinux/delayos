@@ -682,7 +682,7 @@ sed -i -e 's/^COMPRESSION=.*/COMPRESSION="xz"/' -e 's/^COMPRESSION_OPTIONS=.*/CO
 # anything under /usr/share/delayos that is still in the overlay.
 if [[ -d $PROFILE/airootfs/usr/share/delayos ]]; then
   log "Precompiling DelayOS app bytecode"
-  python3 -m compileall -q -s "$PROFILE/airootfs" -p / --invalidation-mode checked-hash \
+  python3 -X no_debug_ranges -m compileall -q -s "$PROFILE/airootfs" -p / --invalidation-mode checked-hash \
     "$PROFILE/airootfs/usr/share/delayos" || warn "bytecode precompile failed - apps will compile at start"
 fi
 

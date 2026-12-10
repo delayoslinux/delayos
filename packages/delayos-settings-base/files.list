@@ -5,6 +5,7 @@ etc/environment.d/90-delayos.conf
 etc/gamemode.ini
 etc/skel/.local/state/delayos/steam-launch.on
 etc/makepkg.conf.d/delayos.conf
+etc/makepkg.conf.d/zz-delayos-native.conf
 etc/modprobe.d/delay.conf
 etc/pacman.d/delayos-noextract.conf
 etc/pacman.d/hooks/zz-delay-locale-gen.hook
@@ -115,8 +116,10 @@ usr/share/delayos/render-software/
 usr/lib/initcpio/install/delay-boot
 usr/lib/delayos/delay-boot-tune
 usr/lib/delayos/delay-initramfs-all
-# opt-in: unpacked kernel modules in the initramfs (/etc/delayos/initramfs-modules-decompress)
+# opt-in: unpacked kernel modules in the initramfs (/etc/delayos/initramfs-modules-decompress), no vconsole hook (initramfs-no-vconsole)
 etc/mkinitcpio.conf.d/delayos-opt.conf
+# opt-in: GRUB without its graphical terminal (/etc/delayos/grub-console)
+etc/default/grub.d/20-delayos-console.cfg
 usr/lib/delayos/delay-wifi-pm
 usr/lib/delayos/delay-net-latency
 usr/lib/delayos/delay-pcie-pm

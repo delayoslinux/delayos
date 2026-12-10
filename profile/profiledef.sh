@@ -21,7 +21,15 @@ airootfs_image_type="squashfs"
 # while the LIVE system reads it and while the installer unpacks it once (unsquashfs uses every core).
 # The installed system is not affected: it lives on its own file system, not in this image.
 # The image must stay under 4 GiB (FAT32 file size limit, Rufus "ISO mode": build.sh checks it).
-airootfs_image_tool_options=('-comp' 'xz' '-Xbcj' 'x86' '-Xdict-size' '1M' '-b' '1M')
+# DELAYOS_SQUASH=zstd (build.sh environment, default xz): a live image that reads faster. xz decodes at about 100 MB/s per core,
+# zstd at about 1 GB/s: every file the live desktop and the installer's unsquashfs touch is cheaper. Measured on the recovery
+# image (recovery/profile/profiledef.sh, docs/en/system-optimization.md 14.4): xz 4.3 s -> zstd -19 3.3 s to the menu for +4 % size.
+# For this image the size is about +10-12 %: the ISO (2.86 GB at 2026.12.09) stays far below 4 GiB, build.sh checks it.
+if [[ ${DELAYOS_SQUASH:-xz} == zstd ]]; then
+  airootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '19' '-b' '1M')
+else
+  airootfs_image_tool_options=('-comp' 'xz' '-Xbcj' 'x86' '-Xdict-size' '1M' '-b' '1M')
+fi
 bootstrap_tarball_compression=('zstd' '-c' '-T0' '--auto-threads=logical' '--long' '-19')
 file_permissions=(
   ["/etc/shadow"]="0:0:400"
@@ -151,4 +159,5 @@ file_permissions=(
   ["/usr/lib/delayos/delay-audio-pm"]="0:0:755"
   ["/usr/lib/systemd/system-generators/delay-zram-swap-generator"]="0:0:755"
   ["/usr/lib/systemd/user-generators/delayos-oomd-generator"]="0:0:755"
+  ["/usr/lib/systemd/user-environment-generators/60-delay-vk-icds"]="0:0:755"
 )

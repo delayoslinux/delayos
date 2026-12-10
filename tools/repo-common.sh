@@ -146,6 +146,11 @@ gen_makepkg_conf() { # $1 = level -> prints the path
     znver4) extra=" -mpclmul"; mtune="-mtune=znver4"; rustcpu=x86-64-v4; go=v4 ;;
     znver5) extra=" -mpclmul"; mtune="-mtune=znver5"; rustcpu=znver5; go=v4 ;;
   esac
+  # Opt-in, not measured (round 20): DELAYOS_FNOSI=1 adds -fno-semantic-interposition. With -fPIC GCC must assume that a
+  # shared library function can be replaced by another library at run time, so it does not inline or direct-call it
+  # inside its own library (even with LTO); CPython and Fedora/Clear Linux builds turn this off. Libraries that
+  # rely on LD_PRELOAD overriding their internal calls would stop doing so, hence off until measured per package.
+  [[ ${DELAYOS_FNOSI:-0} == 1 ]] && extra+=" -fno-semantic-interposition"
   {
     cat <<EOF
 

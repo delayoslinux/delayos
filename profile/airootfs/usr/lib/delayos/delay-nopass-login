@@ -50,6 +50,22 @@ marked() {
   while IFS= read -r l || [[ -n $l ]]; do [[ $l == "$MARK=true"* ]] && return 0; done < "$1"
   return 1
 }
+# 주의(성능): 이걸 바꾸면 느려져요 — 이미 이 스크립트가 써 둔 파일이면 kwriteconfig6(Qt 프로그램)를 3번 띄우지 않고 내장 명령으로 읽기만 해요.
+# The three keys are already in [Daemon] of $1 (an earlier start wrote them): nothing to write, and no kwriteconfig6
+# (a Qt program, three of them per start, in front of the login screen) is started. Builtins only.
+daemon_ready() {
+  local l g="" a=0 b=0 c=0
+  [[ -f $1 && ! -L $1 ]] || return 1
+  while IFS= read -r l || [[ -n $l ]]; do
+    case $l in
+      "["*) g=$l ;;
+      Autolock=false) [[ $g == "[Daemon]" ]] && a=1 ;;
+      LockOnResume=false) [[ $g == "[Daemon]" ]] && b=1 ;;
+      "$MARK=true") [[ $g == "[Daemon]" ]] && c=1 ;;
+    esac
+  done < "$1"
+  (( a && b && c ))
+}
 nopass=()
 while IFS=: read -r user hash _; do
   [[ -n $user ]] || continue
@@ -77,11 +93,13 @@ while IFS=: read -r user hash _; do
   lock="$home/.config/kscreenlockerrc"
   if (( empty )); then
     nopass+=("$user")
-    install -d -o "$user" -g "$(id -gn "$user")" "$home/.config"
-    kwriteconfig6 --file "$lock" --group Daemon --key Autolock false
-    kwriteconfig6 --file "$lock" --group Daemon --key LockOnResume false
-    kwriteconfig6 --file "$lock" --group Daemon --key "$MARK" true
-    chown "$user:$(id -gn "$user")" "$lock"
+    if ! daemon_ready "$lock"; then
+      install -d -o "$user" -g "$(id -gn "$user")" "$home/.config"
+      kwriteconfig6 --file "$lock" --group Daemon --key Autolock false
+      kwriteconfig6 --file "$lock" --group Daemon --key LockOnResume false
+      kwriteconfig6 --file "$lock" --group Daemon --key "$MARK" true
+      chown "$user:$(id -gn "$user")" "$lock"
+    fi
   elif [[ -f $lock ]] && marked "$lock"; then
     for k in Autolock LockOnResume "$MARK"; do kwriteconfig6 --file "$lock" --group Daemon --key "$k" --delete; done
   fi

@@ -30,7 +30,7 @@ OPTS="${XDG_CONFIG_HOME:-$HOME/.config}/delayos/gaming.conf"
 # gaming.conf is read once, in the shell (was three "sed | tail" pipelines: six processes per launch);
 # the last line for a key wins, as before
 # 주의(성능): 이걸 바꾸면 느려져요 — sed·tail로 키마다 읽으면 게임을 켤 때마다 프로세스가 6개 더 떠요
-o_mangohud='' o_gamescope='' o_gamescope_args='' o_present='' o_pwayland='' o_fps='' o_antilag='' o_dlss='' o_up='' o_smooth='' o_sdlwl='' o_queue=''
+o_dgpu='' o_mangohud='' o_gamescope='' o_gamescope_args='' o_present='' o_pwayland='' o_fps='' o_antilag='' o_dlss='' o_up='' o_smooth='' o_sdlwl='' o_queue='' o_overlay='' o_fossil=''
 if [[ -r $OPTS ]]; then
   # 파일의 마지막 줄 끝에 줄바꿈이 없어도 그 줄을 읽으려고 `|| [[ -n $k ]]`를 붙였어요.
   while IFS='=' read -r k v || [[ -n $k ]]; do
@@ -39,7 +39,7 @@ if [[ -r $OPTS ]]; then
       mangohud) o_mangohud=$v ;; gamescope) o_gamescope=$v ;; gamescope_args) o_gamescope_args=$v ;;
       present_mode) o_present=$v ;; proton_wayland) o_pwayland=$v ;; fps_cap) o_fps=$v ;; amd_anti_lag) o_antilag=$v ;;
       dlss_latest) o_dlss=$v ;; upscaler_latest) o_up=$v ;; smooth_motion) o_smooth=$v ;;
-      sdl_wayland) o_sdlwl=$v ;; frame_queue) o_queue=$v ;;
+      sdl_wayland) o_sdlwl=$v ;; frame_queue) o_queue=$v ;; dgpu) o_dgpu=$v ;; steam_overlay) o_overlay=$v ;; steam_fossilize) o_fossil=$v ;;
     esac
   done < "$OPTS"
 fi
@@ -118,6 +118,43 @@ if [[ -e /proc/driver/nvidia/version ]]; then
     export NVPRESENT_ENABLE_SMOOTH_MOTION=${NVPRESENT_ENABLE_SMOOTH_MOTION:-1}
   fi
 fi
+# Hybrid graphics (laptop with an integrated and a discrete GPU, or a desktop whose screen is on the iGPU): the game
+# runs on the DISCRETE GPU. Mesa's device_select layer and the loader put the GPU that drives the screen (boot_vga,
+# the iGPU) first, so a game that was not started through KDE's launcher (which asks switcheroo-control for the
+# discrete GPU's environment: Steam's PrefersNonDefaultGPU, "Run using dedicated GPU") ran on the iGPU: a third to a
+# tenth of the frame rate. The same answer is asked of switcheroo-control here, so a game started from a terminal,
+# Lutris, a Steam entry whose launch options run delay-game on a Steam that was started on the iGPU, or DelayStrap
+# gets the same GPU. Only with two GPU cards in /sys, and only a non-default GPU the service calls Discrete (on a
+# desktop whose card is the default there is nothing to switch). Nothing is set when the game already has a choice
+# (DRI_PRIME, __NV_PRIME_RENDER_OFFLOAD, MESA_VK_DEVICE_SELECT, DXVK/VKD3D device filter). gaming.conf dgpu=0 or
+# DELAY_DGPU=0 turns it off. One busctl call (about 5 ms), and only on a PC with two GPUs.
+# 하는 일: GPU가 두 개(내장+외장)인 PC에서 게임이 외장 GPU로 돌게 switcheroo-control이 알려 주는 환경 변수를 넣어요.
+# 주의(성능): 이걸 바꾸면 느려져요 — GPU가 하나인 PC에서는 프로세스를 하나도 띄우지 않아야 해요.
+if [[ ${DELAY_DGPU:-${o_dgpu:-1}} == 1 && -z ${DRI_PRIME:-}${__NV_PRIME_RENDER_OFFLOAD:-}${MESA_VK_DEVICE_SELECT:-}${DXVK_FILTER_DEVICE_NAME:-}${VKD3D_FILTER_DEVICE_NAME:-}${__VK_LAYER_NV_optimus:-} ]]; then
+  dg_n=0
+  for c in /sys/class/drm/card[0-9] /sys/class/drm/card[0-9][0-9]; do
+    dg_cl=''; { read -r dg_cl < "$c/device/class"; } 2>/dev/null
+    [[ $dg_cl == 0x03* ]] && dg_n=$((dg_n + 1))
+  done
+  if (( dg_n >= 2 )) && command -v busctl >/dev/null; then
+    # the property as JSON: {"type":"aa{sv}","data":[[{"Name":{..},"Environment":{"type":"as","data":["k","v",..]},
+    # "Default":{"type":"b","data":false},"Discrete":{"type":"b","data":true}},{..}]]}; one GPU per line after the split
+    dg_json=$(LD_LIBRARY_PATH='' LD_PRELOAD='' timeout 2 busctl --system --json=short get-property net.hadess.SwitcherooControl /net/hadess/SwitcherooControl net.hadess.SwitcherooControl GPUs 2>/dev/null)
+    dg_json=${dg_json//'}},{"'/$'\n'}
+    dg_re_env='"Environment":\{"type":"as","data":\[([^]]*)\]'
+    dg_re_pair='^"([^"]*)","([^"]*)",?(.*)$'
+    while IFS= read -r dg_line; do
+      [[ $dg_line == *'"Default":{"type":"b","data":false}'* && $dg_line == *'"Discrete":{"type":"b","data":true}'* ]] || continue
+      [[ $dg_line =~ $dg_re_env ]] || continue
+      dg_rest=${BASH_REMATCH[1]}
+      while [[ $dg_rest =~ $dg_re_pair ]]; do
+        dg_k=${BASH_REMATCH[1]} dg_v=${BASH_REMATCH[2]} dg_rest=${BASH_REMATCH[3]}
+        [[ $dg_k =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] && export "$dg_k=$dg_v"
+      done
+      break
+    done <<< "$dg_json"
+  fi
+fi
 # Frame cap from DXVK/VKD3D-Proton themselves (they pace frames inside the presentation; MangoHud's
 # limiter sleeps in the layer and adds its own jitter)
 fps=${DELAY_FPS_CAP:-$o_fps}
@@ -148,6 +185,29 @@ fi
 # a DXVK_CONFIG the user set.
 if [[ ${DELAY_FRAME_QUEUE:-${o_queue:-0}} == 1 ]]; then
   export DXVK_CONFIG="${DXVK_CONFIG:+$DXVK_CONFIG;}dxgi.maxFrameLatency=1;d3d9.maxFrameLatency=1"
+fi
+# Steam's two Vulkan/GL hooks in the game, both opt-in (12-11, to be measured): the overlay (gameoverlayrenderer.so in
+# LD_PRELOAD plus its Vulkan layer: hooks every swapchain present and input event, Shift+Tab, screenshots, friends)
+# and the Fossilize layer (records every pipeline the game creates, so Steam can share shader caches; costs CPU on
+# each pipeline compile, which is where compile stutters come from). gaming.conf steam_overlay=0 / steam_fossilize=0
+# (DELAY_STEAM_OVERLAY=0 / DELAY_STEAM_FOSSILIZE=0) switch them off for the game; the shader cache Steam downloads
+# for the game is still used. Only reads LD_PRELOAD when it is switched on. The Vulkan loader's own
+# DISABLE_VK_LAYER_<name>=1 switch is used (the layers' manifests name it) next to dropping the enable variable.
+# 하는 일: steam_overlay=0 / steam_fossilize=0 이면 Steam 오버레이 / 셰이더 기록 레이어를 이 게임에서만 꺼요 (기본은 그대로).
+# 주의(성능): 이걸 바꾸면 느려져요 — 켜지 않았을 때는 아무것도 읽거나 띄우지 않아야 해요 (셸 내장만).
+if [[ ${DELAY_STEAM_OVERLAY:-${o_overlay:-1}} == 0 ]]; then
+  if [[ ${LD_PRELOAD:-} == *gameoverlayrenderer* ]]; then
+    lp=() keep=''
+    IFS=': ' read -ra lp <<< "$LD_PRELOAD"
+    for p in "${lp[@]}"; do [[ $p == *gameoverlayrenderer* ]] || keep+=${keep:+:}$p; done
+    if [[ -n $keep ]]; then export LD_PRELOAD=$keep; else unset LD_PRELOAD; fi
+  fi
+  unset ENABLE_VK_LAYER_VALVE_steam_overlay_1
+  export DISABLE_VK_LAYER_VALVE_steam_overlay_1=1
+fi
+if [[ ${DELAY_STEAM_FOSSILIZE:-${o_fossil:-1}} == 0 ]]; then
+  unset ENABLE_VK_LAYER_VALVE_steam_fossilize_1
+  export DISABLE_VK_LAYER_VALVE_steam_fossilize_1=1
 fi
 # Proton's native Wayland driver (no XWayland in the path). proton_wayland=0 / DELAY_PROTON_WAYLAND=0
 # turns it off for a game whose launcher, overlay or Korean text input misbehaves under it.
@@ -221,6 +281,17 @@ if (( gamemode )) && [[ -e /etc/delayos/game-cpu-topology && -z ${WINE_CPU_TOPOL
     (( ${#ids[@]} >= 2 )) && export WINE_CPU_TOPOLOGY="${#ids[@]}:${list%,}"
   fi
   unset l3
+fi
+
+# Opt-in (file /etc/delayos/game-malloc, round 20, not measured): glibc's malloc keeps freed memory instead of
+# giving it back and re-asking the kernel. Setting trim_threshold/top_pad/mmap_threshold fixes the limits that
+# glibc otherwise adapts by itself: blocks below 32 MiB come from the arenas (no mmap + page faults for every
+# 128 KiB+ block), the heap is trimmed only above 256 MiB free and grows 16 MiB at a time. Fewer mmap/munmap/brk
+# calls and page faults in native code of the game, Mesa and the driver (Wine's own heap is not glibc's);
+# cost: the game's process keeps up to 256 MiB more of freed memory. A GLIBC_TUNABLES the user set wins.
+# Builtins only.
+if [[ -e /etc/delayos/game-malloc && -z ${GLIBC_TUNABLES:-} ]]; then
+  export GLIBC_TUNABLES=glibc.malloc.mmap_threshold=33554432:glibc.malloc.trim_threshold=268435456:glibc.malloc.top_pad=16777216
 fi
 
 # already inside gamescope (Steam Big Picture session, nested launch): do not nest another one
