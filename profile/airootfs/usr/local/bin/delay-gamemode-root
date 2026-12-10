@@ -259,6 +259,19 @@ boost_on() {
     [[ $mx =~ ^[0-9]+$ ]] && remember "$f" "$mx" && put "$f" "$mx"
   done
 
+  # ---- Deep CPU idle states off while gaming: opt-in only (12-10, to be measured on real hardware) ----
+  # A core that wakes from a deep idle state (exit latency tens of µs) answers later; with the state off it
+  # answers at once. But a core that never sleeps deeply leaves less power and heat budget for the busy
+  # cores: on a Ryzen (X3D above all) the boost clock can drop, so this is not a default. On with the file
+  # /etc/delayos/gamemode-no-deep-idle; only states with an exit latency over 10 µs (C1 stays); restored after.
+  if [[ -e /etc/delayos/gamemode-no-deep-idle ]]; then
+    local lat
+    for f in /sys/devices/system/cpu/cpu[0-9]*/cpuidle/state[1-9]*/disable; do
+      lat=''; { read -r lat < "${f%/*}/latency"; } 2>/dev/null
+      [[ $lat =~ ^[0-9]+$ ]] && (( lat > 10 )) && remember "$f" 1 && put "$f" 1
+    done
+  fi
+
   # ---- AMD X3D (two CCDs, one with V-Cache): rank the V-Cache cores first ----
   for f in /sys/bus/platform/drivers/amd_x3d_vcache/*/amd_x3d_mode; do remember "$f" cache && put "$f" cache; done
 
