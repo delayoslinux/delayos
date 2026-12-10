@@ -41,7 +41,8 @@ Window {
     signal setupConsentManual()                   // [Sober에서 직접 설정]
     signal setupConsentCancelled()                // [취소], Esc, or 홈 was left while the dialog was open
     onSetupConsentAgreed: startSetup()
-    onSetupConsentManual: launch(pendingUri)      // Sober's own first-start window, as before
+    // Sober's own first-start window, as before. Not through launch: it would send the start back here (--setup).
+    onSetupConsentManual: { sys.detach(["flatpak", "run", "org.vinegarhq.Sober"].concat(pendingUri ? [pendingUri] : [])); pendingUri = "" }
     // stage "" or "done" ends the setup view; every other stage shows it ("error" keeps the text with a 닫기 button)
     function setupEvent(stage, text, percent) {
         var s = String(stage || "")
@@ -77,6 +78,7 @@ Window {
             if (a.indexOf("roblox:") === 0 || a.indexOf("roblox-player:") === 0) pendingUri = a
             if (a === "--install") { playAfterInstall = true; wizard = false; page = "home"; if (!st.installed) installAsk++ }
             if (a === "--settings") { wizard = false; page = "sober" }
+            if (a === "--setup") { wizard = false; page = "home"; setupWanted = true }   // launch: Sober has no Roblox yet
         }
     }
     function play(uri) {
@@ -86,6 +88,7 @@ Window {
         call("onboard.need", [], function(r) {
             if (r && r.need) { pendingUri = uri || ""; openSetupConsent() } else launch(uri) })
     }
+    property bool setupWanted: false              // started with --setup: 플레이 (and so the consent dialog) once the state is read
     property bool setupStopped: false             // 취소 was pressed during the guided setup
     function startSetup() {
         setupStopped = false; setupEvent("terms", "", -1)
@@ -125,12 +128,13 @@ Window {
     function checkUpdate() { updateState = "checking"
         sys.spawn("sober-check", ["flatpak", "remote-ls", "--updates", scopeArg(), "--app", "--columns=application"]) }
 
-    Component.onCompleted: { applyTheme(); handleArgs(appArgs); load() }
+    Component.onCompleted: { applyTheme(); handleArgs(appArgs); load(function() { if (app.setupWanted) { app.setupWanted = false; app.play(app.pendingUri) } }) }
     Connections {
         target: sys
         function onAccentChanged(a) { app.applyTheme() }
         function onDarkChanged(d) { app.applyTheme() }
         function onActivated(args) { app.handleArgs(args); app.raise(); app.requestActivate(); sys.raiseWindow()
+            if (app.setupWanted) { app.setupWanted = false; app.play(app.pendingUri); return }
             if (app.pendingUri && app.st.installed && !app.playAfterInstall) app.play(app.pendingUri) }
         function onProcLine(id, l) {
             if (id === "sober-setup") {            // "EV <tab> stage <tab> percent <tab> text"

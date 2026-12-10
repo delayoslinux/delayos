@@ -237,6 +237,11 @@ int main(int argc, char **argv) {
     if (xd && *xd) snprintf(path, sizeof path, "%s/flatpak/app/" APP "/current/active", xd);
     else snprintf(path, sizeof path, "%s/.local/share/flatpak/app/" APP "/current/active", home);
     if (!exists("/var/lib/flatpak/app/" APP "/current/active") && !exists(path)) ui(args, n, "--install");
+    /* Sober is installed but has not downloaded Roblox yet (its first start): the window's guided setup
+     * (onboard.py) instead of Sober's own terms and options windows. One stat() on later starts. */
+    char apk[4200];
+    snprintf(apk, sizeof apk, "%s/.var/app/" APP "/data/sober/packages/x86_64/com.roblox.client/base.apk", home);
+    if (!exists(apk)) ui(args, n, "--setup");
 
     char conf[4096];
     const char *xc = getenv("XDG_CONFIG_HOME");

@@ -100,6 +100,8 @@ sober_running() {
 if [[ ! -e /var/lib/flatpak/app/$S/current/active && ! -e ${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/app/$S/current/active ]]; then
   exec /usr/bin/delay-strap --install "$@"
 fi
+# Sober is installed but has not downloaded Roblox yet: the window's guided setup (onboard.py), like launch.c
+[[ -e $HOME/.var/app/$S/data/sober/packages/x86_64/com.roblox.client/base.apk ]] || exec /usr/bin/delay-strap --setup "$@"
 C=${XDG_CONFIG_HOME:-$HOME/.config}/delaystrap
 # once per user, after Sober wrote its config: the low-latency preset on the keys nobody set (dsback.py)
 [[ -e $C/preset.done || ! -e $HOME/.var/app/$S/config/sober/config.json ]] ||
