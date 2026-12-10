@@ -202,7 +202,7 @@ pkgver=${_major}.${_minor}
 # enqueue, dequeue and context switch whenever either was built in), SCHED_STACK_END_CHECK (VMAP_STACK guard pages
 # already catch overflows), DEBUG_MEMORY_INIT (a check per struct page at boot), X86_CPA_STATISTICS, and the debug-message
 # switches on hot paths: SCSI_LOGGING, SND_DEBUG, IWLWIFI/ATH10K/11K/12K/RTW88/RTW89/RTLWIFI/BRCM/MLX4 _DEBUG.
-pkgrel=2
+pkgrel=3
 _srcname=linux-${pkgver}
 case "$_processor_opt" in
     generic_v1|"") _cpudesc="" ;;
