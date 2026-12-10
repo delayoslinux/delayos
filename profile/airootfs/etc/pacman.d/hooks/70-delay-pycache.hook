@@ -17,6 +17,12 @@ Target = usr/lib/qt6/qml/DelayUI/*
 Target = usr/lib/qt6/qml/DelayShell/*
 Target = usr/lib/qt6/qml/org/delayos/*
 Target = usr/share/plasma/plasmoids/org.delayos.*
+Target = usr/share/sddm/themes/delayos/*
+Target = usr/share/kwin/tabbox/delay_grid/*
+Target = usr/local/share/kwin/outline/*
+Target = usr/share/delayos/shell/*
+Target = usr/lib/delayos/qml/*
+Target = usr/share/plasma/look-and-feel/org.delayos.*
 
 [Action]
 Description = Compiling DelayOS app bytecode (Python, QML)...
