@@ -20,6 +20,7 @@
 #   Meta+M, Meta+Shift+M, Meta+Home, Meta+Down, Meta+Ctrl+D, Meta+Ctrl+F4: KWin script delayos_windowkeys
 #   Meta+E, Meta+Shift+S, Print, Ctrl+Shift+Esc, Ctrl+Alt+T: X-KDE-Shortcuts of the DelayOS apps
 #   Meta+Space, Ctrl+Space  한/영 (with the 한/영 key and Right Alt): fcitx5 (~/.config/fcitx5/config)
+#   Meta+Pause        설정 › 정보                        /usr/share/kglobalaccel/org.delayos.about.desktop
 #   Meta+P            display mode (KDE's own kscreen OSD, its default)
 
 # ---- KDE apps give their keys to the DelayOS apps ----
@@ -97,6 +98,9 @@ activate task manager entry 9=none,Meta+9,Activate Task Manager Entry 9
 Overview=Meta+Tab,Meta+W,Toggle Overview
 Walk Through Windows=Alt+Tab,Alt+Tab\tMeta+Tab,Walk Through Windows
 Walk Through Windows (Reverse)=Alt+Shift+Tab,Alt+Shift+Tab\tMeta+Shift+Tab,Walk Through Windows (Reverse)
+# Win+Shift+Up = stretch the window to the top and bottom of the screen (Windows: maximize vertically)
+Window Maximize Vertical=Meta+Shift+Up,none,Maximize Window Vertically
+Window One Screen Up=none,none,Move Window One Screen Up
 # Meta+G belongs to 게임 모드 / game controls (delay-game-key)
 Grid View=none,Meta+G,Toggle Grid View
 Window Close=Alt+F4,Alt+F4,Close Window
@@ -134,3 +138,11 @@ view_actual_size=Meta+0\tMeta+Esc,Meta+0,Zoom to Actual Size
 Lock Session=Meta+L\tScreensaver,Meta+L\tScreensaver,Lock Session
 # Ctrl+Alt+Del: the session screen (lock, sign out, restart, shut down)
 Log Out=Ctrl+Alt+Del,Ctrl+Alt+Del,Show Logout Screen
+
+# Win+Alt+K = microphone on/off (Windows 11 call mute), next to the keyboard's mic key (plasma-pa)
+[kmix]
+mic_mute=Microphone Mute\tMeta+Volume Mute\tMeta+Alt+K,Microphone Mute\tMeta+Volume Mute,Mute Microphone
+
+# KDE's layout switch gives Meta+Alt+K to the microphone ([kmix] above): 한/영 is fcitx5's (Meta+Space, 한/영 key)
+[KDE Keyboard Layout Switcher]
+Switch to Next Keyboard Layout=none,Meta+Alt+K,Switch to Next Keyboard Layout

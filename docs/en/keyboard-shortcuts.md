@@ -11,7 +11,7 @@ settings (`kcmshell6 kcm_keys`, also linked from that page).
 | Win | Start menu | `org.delayos.start` (Plasma launcher menu) |
 | Win+S, Win+Q | Search (command bar) | Win+S: command bar widget shortcut (panel layout); Win+Q: `delay-search.desktop` |
 | Win+R | Run: the command bar opened in command mode (`>`, runs in the terminal) | `kglobalaccel/org.delayos.run.desktop` |
-| Win+I | Settings | `kglobalshortcutsrc` |
+| Win+I | Settings | `org.delayos.Settings.desktop` |
 | Win+E | File Explorer | `org.delayos.Files.desktop` |
 | Win+A | Quick settings (Control Center) | Control Center widget shortcut |
 | Win+N | Notifications (Control Center, which holds the notification list) | `kglobalaccel/org.delayos.notifications.desktop` |
@@ -24,6 +24,8 @@ settings (`kcmshell6 kcm_keys`, also linked from that page).
 | Win+L | Lock | KDE (ksmserver) |
 | Ctrl+Alt+Del | Session screen: lock, sign out, restart, shut down | KDE (ksmserver "Log Out") |
 | Win+P | Display mode (duplicate, extend, …) | KDE (kscreen OSD) |
+| Win+Pause | Settings › About (PC specs) | `org.delayos.about.desktop` |
+| Win+Alt+K | Microphone on/off | plasma-pa |
 
 ## Windows
 
@@ -34,6 +36,7 @@ settings (`kcmshell6 kcm_keys`, also linked from that page).
 | Alt+F4 | Close the window | KWin |
 | Win+Left / Win+Right | Snap to the left / right half | KWin quick tile |
 | Win+Up | Maximize | KWin |
+| Win+Shift+Up | Maximize vertically (stretch top to bottom) | KWin |
 | Win+Down | Restore a maximized or snapped window, minimize a restored one | KWin script `delayos_windowkeys` |
 | Win+Shift+Left / Right | Move the window to the other monitor | KWin |
 | Win+M, Win+Shift+M | Minimize all windows, bring them back | `delayos_windowkeys` |

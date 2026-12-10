@@ -100,4 +100,22 @@ if ! grep -qs '^win11keys=1$' "$_wk_cfg/delayosrc"; then
     rm -f "$_wk_f.delay-new"
     kwriteconfig6 --file "$_wk_cfg/delayosrc" --group Migrations --key win11keys 1
 fi
-unset _k _wk_cfg _wk_f _wk_n _wk_v
+
+# 12-10 Windows keys, second set: Win+Shift+Up (maximize vertically), Win+Alt+K (microphone). Once per user;
+# a key the user already set stays (only written while kglobalacceld still has the action at its default).
+if ! grep -qs '^win11keys2=1$' "$_wk_cfg/delayosrc"; then
+    if [ -f "$_k" ]; then
+        grep -q '^Window Maximize Vertical=' "$_k" && ! grep -q '^Window Maximize Vertical=none,' "$_k" ||
+            kwriteconfig6 --file "$_k" --group kwin --key "Window Maximize Vertical" "Meta+Shift+Up,none,Maximize Window Vertically"
+        grep -q '^Window One Screen Up=Meta+Shift+Up,' "$_k" && sed -i 's/^Window One Screen Up=Meta+Shift+Up,/Window One Screen Up=none,/' "$_k"
+        _wk_v=$(kreadconfig6 --file "$_k" --group kmix --key mic_mute); _wk_t=$(printf "\t")
+        case "$_wk_v" in
+            ""|"Microphone Mute${_wk_t}Meta+Volume Mute"|"Microphone Mute${_wk_t}Meta+Volume Mute,"*)
+                kwriteconfig6 --file "$_k" --group kmix --key mic_mute "$(printf 'Microphone Mute\tMeta+Volume Mute\tMeta+Alt+K,Microphone Mute\tMeta+Volume Mute,Mute Microphone')" ;;
+        esac
+        grep -q '^Switch to Next Keyboard Layout=Meta+Alt+K,' "$_k" && sed -i 's/^Switch to Next Keyboard Layout=Meta+Alt+K,/Switch to Next Keyboard Layout=none,/' "$_k"
+        grep -q '^Switch to Next Keyboard Layout=' "$_k" || kwriteconfig6 --file "$_k" --group "KDE Keyboard Layout Switcher" --key "Switch to Next Keyboard Layout" "none,Meta+Alt+K,Switch to Next Keyboard Layout"
+    fi
+    kwriteconfig6 --file "$_wk_cfg/delayosrc" --group Migrations --key win11keys2 1
+fi
+unset _k _wk_cfg _wk_f _wk_n _wk_v _wk_t

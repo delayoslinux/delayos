@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=About this PC
+Name[ko]=PC 정보
+Comment=Win+Pause: Settings › System › About
+Comment[ko]=Win+Pause: 설정 › 시스템 › 정보
+Icon=help-about
+Exec=delay-settings about
+StartupNotify=false
+X-KDE-Shortcuts=Meta+Pause

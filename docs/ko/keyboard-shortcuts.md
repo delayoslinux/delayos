@@ -11,7 +11,7 @@ DelayOS는 Windows 11과 같은 단축키를 씁니다. **Win**은 키보드의 
 | Win | 시작 메뉴 | `org.delayos.start` (Plasma 런처 메뉴) |
 | Win+S, Win+Q | 검색 (명령 표시줄) | Win+S: 명령 표시줄 위젯 단축키(패널 레이아웃), Win+Q: `delay-search.desktop` |
 | Win+R | 실행: 명령 표시줄을 명령 입력 상태(`>`)로 열기, 터미널에서 실행 | `kglobalaccel/org.delayos.run.desktop` |
-| Win+I | 설정 | `kglobalshortcutsrc` |
+| Win+I | 설정 | `org.delayos.Settings.desktop` |
 | Win+E | 파일 탐색기 | `org.delayos.Files.desktop` |
 | Win+A | 빠른 설정 (제어 센터) | 제어 센터 위젯 단축키 |
 | Win+N | 알림 (알림 목록이 있는 제어 센터) | `kglobalaccel/org.delayos.notifications.desktop` |
@@ -24,6 +24,8 @@ DelayOS는 Windows 11과 같은 단축키를 씁니다. **Win**은 키보드의 
 | Win+L | 잠금 | KDE (ksmserver) |
 | Ctrl+Alt+Del | 세션 화면: 잠금, 로그아웃, 다시 시작, 시스템 종료 | KDE (ksmserver "Log Out") |
 | Win+P | 디스플레이 모드 (복제, 확장 …) | KDE (kscreen OSD) |
+| Win+Pause | 설정 › 정보 (PC 사양) | `org.delayos.about.desktop` |
+| Win+Alt+K | 마이크 켜기·끄기 | plasma-pa |
 
 ## 창
 
@@ -34,6 +36,7 @@ DelayOS는 Windows 11과 같은 단축키를 씁니다. **Win**은 키보드의 
 | Alt+F4 | 창 닫기 | KWin |
 | Win+← / Win+→ | 화면 왼쪽/오른쪽 절반에 맞추기 | KWin 빠른 타일 |
 | Win+↑ | 최대화 | KWin |
+| Win+Shift+↑ | 세로로 최대화 (위아래로 늘리기) | KWin |
 | Win+↓ | 최대화·맞춘 창은 복원, 복원된 창은 최소화 | KWin 스크립트 `delayos_windowkeys` |
 | Win+Shift+← / → | 창을 다른 모니터로 옮기기 | KWin |
 | Win+M, Win+Shift+M | 모든 창 최소화, 다시 열기 | `delayos_windowkeys` |
