@@ -155,6 +155,10 @@ pkgver=${_major}.${_minor}
 # Opt 19 (config only, takes effect with the next build; pkgrel not raised here): PRINTK_INDEX, BLK_DEBUG_FS and
 # SHRINKER_DEBUG off: the printk format index kept in kernel memory, and the debugfs trees made for every disk
 # queue and for every mount (one shrinker directory per superblock: each container/Flatpak/Proton mount).
+# Opt 19b (same, config only): SCHEDSTATS and TASK_DELAY_ACCT off (the scheduler's sched_info bookkeeping ran on every
+# enqueue, dequeue and context switch whenever either was built in), SCHED_STACK_END_CHECK (VMAP_STACK guard pages
+# already catch overflows), DEBUG_MEMORY_INIT (a check per struct page at boot), X86_CPA_STATISTICS, and the debug-message
+# switches on hot paths: SCSI_LOGGING, SND_DEBUG, IWLWIFI/ATH10K/11K/12K/RTW88/RTW89/RTLWIFI/BRCM/MLX4 _DEBUG.
 pkgrel=4
 _srcname=linux-${pkgver}
 case "$_processor_opt" in
@@ -236,7 +240,7 @@ source=(
 )
 b2sums=('3a1e78505f93384354c0e0561b88e46dbbb92e35d0a0187a65c385324a5c3491363dbba9fd7bf4f95a12e8b878fbdd74fbc216f1b461a1f4c1df516edd597efd'
         'SKIP'
-        '3e0146201b7ceffda1bce0111adc078bfd6eba3e96efbcfba9380a31fba0a6677d6773f4dca855d3be94f0c77e7da85797ad145e93f18981ea4baf6bb4e960f7'
+        '64676e5405cf9a649537abcbf7869c790aa7660d33ca44c5eae0642934b00f0090dd1a61ccc0ec3edc17de0feea5516250258bfb469b3f92f2c0236c20ab5618'
         '881dd404d7004c96c935785b6e648531515825b490e190a2b1a1ee9a0ba7071d0a1fc1724e95e61e6df3be05c6e4166e615dc1bfb24103b74af8b2692ca353aa'
         'ea8744b83bd4f711e41730a81a7fadb5b299a88f17d6b64f662c2fb8f7e07c9cd1af55284119783627926e169ebd987befdade79809f3d11b8fb20176461fbd2'
         '0d8aff8120ad9d3ce784da4a04802326d0a5d8d76893456d2a6fbdc53a10af94bb337fdd4066ff047c4140fe1563d0a47644293a8f25b81e112e3d526810c262'
@@ -584,6 +588,9 @@ _check_config() {
         # round 15 (docs/reports/round15-kernel.md): per-CPU workqueues and no zswap by default
         '# CONFIG_WQ_POWER_EFFICIENT_DEFAULT is not set'
         '# CONFIG_ZSWAP_DEFAULT_ON is not set'
+        # opt 19b: no always-on sched_info (SCHED_INFO is selected only by SCHEDSTATS and TASK_DELAY_ACCT)
+        '# CONFIG_SCHEDSTATS is not set'
+        '# CONFIG_TASK_DELAY_ACCT is not set'
         # round 18: BORE/EEVDF minimum slice 1 ms (round 17 measurement) in the kernel itself, not through
         # debugfs (the anti-cheat kernel's lockdown refuses that write); struct pages set up in parallel later in boot
         'CONFIG_MIN_BASE_SLICE_NS=1000000'
