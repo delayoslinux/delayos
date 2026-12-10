@@ -13,6 +13,10 @@ AllowTearing=true
 # blur passes behind the bar, the dock and every popup (the background contrast effect's id is "contrast")
 blurEnabled=false
 contrastEnabled=false
+# Shake-to-find-cursor reads every pointer event to detect a shake; with a 4000-8000 Hz mouse that is that
+# many checks a second inside the compositor while a window is dragged. Off (the low tiers already had it
+# off); back on: kwriteconfig6 --file kwinrc --group Plugins --key shakecursorEnabled true
+shakecursorEnabled=false
 # Genie minimise into the dock
 magiclampEnabled=true
 squashEnabled=false
