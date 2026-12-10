@@ -90,6 +90,9 @@ package() {
     # .NET version, which the runtime refuses to load ("reference assemblies should not be loaded for execution").
     # Programs run from gac/ and 4.5/. 98 MB of the 1.6 GB tree (the 11.0-20261015 build).
     rm -rf "$d"/files/share/wine/mono/wine-mono-*/lib/mono/*-api
+    # lib/mono/4.0/{mscorlib,Mono.Posix}.dll are links into 4.0-api: without that folder they point nowhere
+    # (seen in an installed system, 2026-12-10). Nothing can load them anyway, so the dangling links go too.
+    find "$d"/files/share/wine/mono -xtype l -delete
     # (round 18) identical files become one file with several names: default_pfx/ holds copies of DLLs from
     # lib/, gecko repeats files, vrclient.so = vrclient_x64.so: 15 MB more (113 MB with the -api folders). Proton copies
     # or symlinks from these files into each prefix; pacman owns them read-only, so shared data is never changed
