@@ -22,6 +22,11 @@ KERNEL!="sr[0-9]*|fd[0-9]*", ATTR{removable}=="1", ATTR{bdi/strict_limit}="1", E
 # HDDs
 KERNEL=="sd[a-z]*", ATTR{queue/rotational}=="1", ATTR{bdi/strict_limit}="1", ENV{DELAY_WB_CAP}="1"
 
+# Internal SATA SSDs (12-10): ~500 MB/s, so 10 % of a 32-64 GB RAM is 6 s or more of writing that a sync,
+# a Steam install or a shader-cache flush then waits for at once; 256 MB is half a second. NVMe is fast
+# enough that its global limit drains quickly, and it keeps it.
+KERNEL=="sd[a-z]*", ATTR{queue/rotational}=="0", ATTR{removable}=="0", ENV{ID_BUS}=="ata", ATTR{bdi/strict_limit}="1", ENV{DELAY_WB_CAP}="1"
+
 # SD cards and eMMC
 KERNEL=="mmcblk[0-9]*", ATTR{bdi/strict_limit}="1", ENV{DELAY_WB_CAP}="1"
 

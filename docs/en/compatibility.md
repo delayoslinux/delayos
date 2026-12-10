@@ -83,7 +83,7 @@ Tested on VMware, 2 vCPUs, with the public ISO (2026.11.29) plus this round's ch
 |---|---|
 | Touchpad, touchscreen, pen tablet (Wacom) | ☑️ libinput, hid-wacom |
 | 2-in-1 automatic screen rotation | ☑️ iio-sensor-proxy (added; runs only when a sensor is present) |
-| Gamepads: Xbox wired (xpad), Xbox Bluetooth (xpadneo DKMS), DS4/DS5 (hid-playstation), Switch Pro/Joy-Con (hid-nintendo), Steam Controller/Deck (hid-steam), 8BitDo etc. (game-devices-udev, steam udev rules) | ✅ xpadneo loaded (Secure Boot) / ☑️ the rest |
+| Gamepads: Xbox wired (xpad), Xbox Bluetooth (xpadneo DKMS), DS4/DS5 (hid-playstation), Switch Pro/Joy-Con (hid-nintendo), Steam Controller/Deck (hid-steam), 8BitDo etc. (steam udev rules from the steam package) | ✅ xpadneo loaded (Secure Boot) / ☑️ the rest |
 | Xbox wireless dongle (xone) | ❌ AUR DKMS + Microsoft firmware (cannot be redistributed) |
 | Printers | ☑️ CUPS (socket-activated), driverless IPP Everywhere/AirPrint, USB IPP (ipp-usb, added) |
 | Scanners | ☑️ SANE + sane-airscan (network and USB eSCL/WSD, added) + Skanpage (added) |

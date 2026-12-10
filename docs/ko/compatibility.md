@@ -83,7 +83,7 @@ VMware, 2 vCPU, 공개 ISO(2026.11.29) + 이번 변경(Lite 막대, unsquashfs �
 |---|---|
 | 터치패드, 터치스크린, 펜 태블릿(Wacom) | ☑️ libinput, hid-wacom |
 | 2-in-1 화면 자동 회전 | ☑️ iio-sensor-proxy (추가; 센서가 있을 때만 실행) |
-| 게임패드: Xbox 유선(xpad), Xbox 블루투스(xpadneo DKMS), DS4/DS5(hid-playstation), Switch Pro/Joy-Con(hid-nintendo), Steam Controller/Deck(hid-steam), 8BitDo 등(game-devices-udev, steam udev 규칙) | ✅ xpadneo 로드(Secure Boot) / ☑️ 나머지 |
+| 게임패드: Xbox 유선(xpad), Xbox 블루투스(xpadneo DKMS), DS4/DS5(hid-playstation), Switch Pro/Joy-Con(hid-nintendo), Steam Controller/Deck(hid-steam), 8BitDo 등(steam 패키지의 udev 규칙) | ✅ xpadneo 로드(Secure Boot) / ☑️ 나머지 |
 | Xbox 무선 동글(xone) | ❌ AUR DKMS + Microsoft 펌웨어(재배포 불가) |
 | 프린터 | ☑️ CUPS(소켓 활성화), 드라이버 없는 IPP Everywhere/AirPrint, USB IPP(ipp-usb, 추가) |
 | 스캐너 | ☑️ SANE + sane-airscan(네트워크·USB eSCL/WSD, 추가) + Skanpage(추가) |

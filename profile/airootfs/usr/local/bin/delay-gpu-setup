@@ -233,6 +233,14 @@ fi
 # D-Bus; without it KDE falls back to DRI_PRIME=1, which does nothing for the NVIDIA driver.
 # The service has no hardware condition of its own, so it is enabled only where there are two GPUs
 # and switched off again elsewhere (no idle process on a PC with one card).
+# 12-10: a desktop whose screen is on the NVIDIA card (boot_vga) does not want it: there the "non-default"
+# GPU that Steam's PrefersNonDefaultGPU asks for is the CPU's integrated one (9950X3D, Intel iGPU), and its
+# DRI_PRIME reaches the games through Steam (Mesa's device_select can then put the iGPU first for DXVK).
+boot_nv=0
+for b in /sys/bus/pci/devices/*/boot_vga; do
+  [[ $(<"$b") == 1 && $(<"${b%/boot_vga}/vendor") == 0x10de ]] 2>/dev/null && boot_nv=1
+done
+(( n_gpu >= 2 && ! laptop && boot_nv )) && { sk "GPU ${n_gpu}개, 화면이 NVIDIA에 연결된 데스크톱: GPU 선택 서비스는 쓰지 않음 (게임이 내장 GPU로 가지 않게)" "${n_gpu} GPUs, desktop with the screen on NVIDIA: no GPU selection service (games stay off the integrated GPU)"; n_gpu=1; }
 if installed switcheroo-control || (( n_gpu >= 2 )); then
   if (( n_gpu >= 2 )); then
     want switcheroo-control

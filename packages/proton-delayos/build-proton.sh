@@ -128,6 +128,20 @@ if [[ ! -f Makefile ]]; then
   CFLAGS="$CF" RUSTFLAGS="$RF" "$WORK/$SRC/configure.sh" --container-engine=podman --build-name="$NAME" $CCACHE_ARG \
     $([[ ${PROTON_TTS:-0} == 1 ]] || ! grep -q -- --without-tts "$WORK/$SRC/configure.sh" || echo --without-tts)   # Valve's configure has no such option
 fi
+# Valve's Makefile.in sets CFLAGS (-O2) and each arch's -march/-mtune itself and ignores the CFLAGS that
+# configure.sh is given (12-10: the first Valve-source builds came out with Valve's -O2 nocona). The
+# overrides go after its include, like the LTO lines below; recipes expand them when they run.
+if grep -q '^CFLAGS  = -O2 ' "$WORK/$SRC/Makefile.in" && ! grep -q '^# DelayOS CFLAGS' Makefile; then
+  cat >> Makefile <<MK
+# DelayOS CFLAGS ($CF)
+CFLAGS := \$(patsubst -O2,-$OPT,\$(CFLAGS))
+x86_64_CFLAGS := \$(subst -march=nocona -mtune=core-avx2,-march=$MARCH -mtune=$MTUNE,\$(x86_64_CFLAGS))
+i386_CFLAGS := \$(subst -march=nocona -mtune=core-avx2,-march=$MARCH -mtune=$MTUNE,\$(i386_CFLAGS))
+MK
+fi
+if grep -q '^CFLAGS  = -O2 ' "$WORK/$SRC/Makefile.in"; then
+  grep -q "^# DelayOS CFLAGS ($CF)" Makefile || die "the CFLAGS override in $WORK/$BDIR/Makefile is not for $CF: remove the Makefile and build again"
+fi
 # overrides after the generated Makefile's "include Makefile.in": the meson arguments are read when a
 # component is configured, so a later += reaches them
 if [[ $LTO == 1 ]] && ! grep -q '^# DelayOS LTO' Makefile; then
