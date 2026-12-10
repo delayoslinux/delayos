@@ -18,6 +18,8 @@ L=${1:?label}; N=${2:-5}
 out=/var/tmp/kbench-$L.txt
 cpus=$(nproc)
 hdr="label=$L kernel=$(uname -r) scx=$(cat /sys/kernel/sched_ext/state 2>/dev/null || echo -)/$(cat /sys/kernel/sched_ext/root/ops 2>/dev/null || echo -) bore=$(sysctl -n kernel.sched_bore 2>/dev/null || echo -) slice=$(cat /sys/kernel/debug/sched/base_slice_ns 2>/dev/null || echo -)/$(cat /sys/kernel/debug/sched/min_base_slice_ns 2>/dev/null || echo -) preempt=$(grep -o '([a-z]*)' /sys/kernel/debug/sched/preempt 2>/dev/null | tr -d '()' || echo -) cmdline=$(tr ' ' '\n' < /proc/cmdline | grep -E '^(init_on_alloc|preempt|mitigations|nohz)' | tr '\n' ',')"
+cyc=$(mktemp) || exit 1; trap 'rm -f "$cyc"' EXIT   # root writes here: no fixed name in the shared /tmp
+rm -f "$out"                          # (a link planted at the fixed result name would be followed by tee)
 echo "$hdr" | tee "$out"
 for i in $(seq "$N"); do
   sync; echo 3 > /proc/sys/vm/drop_caches; sleep 2
@@ -25,14 +27,14 @@ for i in $(seq "$N"); do
   ( end=$((SECONDS + 22)); while (( SECONDS < end )); do perf bench sched messaging -g 1 -l 2000 >/dev/null 2>&1; done ) &
   load=$!
   sleep 1
-  cyclictest -q -m --policy=other -t "$cpus" -i 1000 -D 20 -h 20000 > /tmp/kb-cyc.txt 2>/dev/null
+  cyclictest -q -m --policy=other -t "$cpus" -i 1000 -D 20 -h 20000 > "$cyc" 2>/dev/null
   wait "$load" 2>/dev/null
   # histogram -> avg / p99 / max over all threads
   read -r lavg lp99 lmax < <(awk '
     /^[0-9]/ { us = $1 + 0; for (c = 2; c <= NF; c++) { n[us] += $c; tot += $c; sum += us * $c } }
     /# Max Latencies/ { for (c = 4; c <= NF; c++) if ($c + 0 > mx) mx = $c + 0 }
     END { acc = 0; p = 0; for (us = 0; us <= 20000; us++) { acc += n[us]; if (!p && acc >= tot * 0.99) p = us }
-          printf "%.1f %d %d\n", (tot ? sum / tot : 0), p, mx }' /tmp/kb-cyc.txt)
+          printf "%.1f %d %d\n", (tot ? sum / tot : 0), p, mx }' "$cyc")
   msg=$(perf bench sched messaging -g 10 -l 1000 2>/dev/null | awk '/Total time/ {print $3}')
   pipe=$(perf bench sched pipe -l 200000 2>/dev/null | awk '/usecs\/op/ {print $1}')
   sysn=$(perf bench syscall basic -l 5000000 2>/dev/null | awk '/usecs\/op/ {printf "%.1f", $1 * 1000}')

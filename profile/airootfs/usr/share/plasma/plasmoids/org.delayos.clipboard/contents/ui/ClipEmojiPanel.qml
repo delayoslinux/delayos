@@ -99,7 +99,7 @@ PopupWindow {
         Keys.onEscapePressed: panel.close()
         Keys.onPressed: event => {
             if (panel.tab !== "clipboard") return
-            if (event.key === Qt.Key_Down) { panel.clipCurrent = Math.min(history.count - 1, panel.clipCurrent + 1); event.accepted = true }
+            if (event.key === Qt.Key_Down) { panel.clipCurrent = Math.max(0, Math.min(history.count - 1, panel.clipCurrent + 1)); event.accepted = true }
             else if (event.key === Qt.Key_Up) { panel.clipCurrent = Math.max(0, panel.clipCurrent - 1); event.accepted = true }
             else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                 const item = clipList.itemAtIndex(panel.clipCurrent)

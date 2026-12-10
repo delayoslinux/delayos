@@ -62,11 +62,11 @@ line() { # name-ko name-en value(us) target(us) [note-ko note-en]
   local name note ok
   lt "$1" "$2"; name=$LT; lt "${5:-}" "${6:-}"; note=$LT; shift 2
   if [[ $DELAY_KO == 1 ]]; then
-    ok="통과"; [[ $1 == "-" ]] && ok="건너뜀" || { awk -v v="$1" -v t="$2" 'BEGIN{exit !(v+0 <= t+0)}' || { ok="미달"; FAILS=$((FAILS+1)); }; }
+    ok="통과"; [[ $1 == "-" ]] && ok="건너뜀" || { awk -v v="$1" -v t="$2" 'BEGIN{exit !(v !~ /^>/ && v+0 <= t+0)}' || { ok="미달"; FAILS=$((FAILS+1)); }; }
     # value first: Hangul is two columns wide, so a padded name column does not line up
     printf '  [%s] %8s µs  (목표 ≤ %s µs)  %s %s\n' "$ok" "$1" "$2" "$name" "$note"
   else
-    ok="pass"; [[ $1 == "-" ]] && ok="skip" || { awk -v v="$1" -v t="$2" 'BEGIN{exit !(v+0 <= t+0)}' || { ok="FAIL"; FAILS=$((FAILS+1)); }; }
+    ok="pass"; [[ $1 == "-" ]] && ok="skip" || { awk -v v="$1" -v t="$2" 'BEGIN{exit !(v !~ /^>/ && v+0 <= t+0)}' || { ok="FAIL"; FAILS=$((FAILS+1)); }; }
     printf '  [%s] %8s µs  (target ≤ %s µs)  %s %s\n' "$ok" "$1" "$2" "$name" "$note"
   fi
 }

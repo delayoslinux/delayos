@@ -2310,11 +2310,15 @@ def sb_setup(root, esp, disk, esp_n, enroll=True):
     # installation on another NVMe) was deleted from the firmware menu too
     _rc, pu = run(["lsblk", "-no", "PARTUUID", "%sp%d" % (disk, esp_n) if disk[-1:].isdigit() else "%s%d" % (disk, esp_n)], quiet=True)
     pu = pu.strip().lower()
-    for e in efi_entries()[2]:
-        p = e["path"].lower()
-        if e["label"] == "DelayOS" and (not pu or pu in p or "hd(" not in p):
-            run(["efibootmgr", "-q", "-b", e["num"], "-B"], mutate=True)
-    run(["efibootmgr", "-q", "-c", "-d", disk, "-p", str(esp_n), "-L", "DelayOS", "-l", "\\EFI\\DelayOS\\shimx64.efi"], mutate=True)
+    # the new entry first, the old ones only when it exists: a failed "-c" used to leave no DelayOS entry at all
+    old_nums = [e["num"] for e in efi_entries()[2]
+                if e["label"] == "DelayOS" and (not pu or pu in e["path"].lower() or "hd(" not in e["path"].lower())]
+    rc_new, _o = run(["efibootmgr", "-q", "-c", "-d", disk, "-p", str(esp_n), "-L", "DelayOS", "-l", "\\EFI\\DelayOS\\shimx64.efi"], mutate=True)
+    if rc_new == 0:
+        for num in old_nums:
+            run(["efibootmgr", "-q", "-b", num, "-B"], mutate=True)
+    else:
+        log("sb: could not create the firmware entry 'DelayOS' (shim); the existing entries stay")
     if enroll:
         sb_enroll(root)
     return True
@@ -2427,7 +2431,9 @@ def cmd_sb_kernel(a):
 def cmd_sb_setup(a):
     esp, esp_dev = find_esp("/")
     info = next((d for d in lsblk(esp_dev) if d.get("path") == esp_dev), {})
-    ok = sb_setup("/", esp, "/dev/" + info.get("pkname", ""), partnum(esp_dev))
+    if not info.get("pkname"):
+        raise Fail("esp", detail="no parent disk for " + esp_dev)   # else the old firmware entry was deleted for a new one on "/dev/"
+    ok = sb_setup("/", esp, "/dev/" + info["pkname"], partnum(esp_dev))
     if ok:
         conf = load_conf()
         conf["SB"] = "1"
