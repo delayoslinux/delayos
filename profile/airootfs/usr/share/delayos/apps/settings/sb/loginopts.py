@@ -182,6 +182,10 @@ def change_password(cur, new):
             pass
         os.close(master)
     if p.returncode == 0 and not retry:
+        # the account has a password now: the page asks for it at the next change, and the lock screen too
+        # (delay-nopass-login sets the marker again from the real state at the next start)
+        if kread("kscreenlockerrc", "Daemon", "DelayNoPass", "false").lower() == "true":
+            sh(["kwriteconfig6", "--file", "kscreenlockerrc", "--group", "Daemon", "--key", "DelayNoPass", "--notify", "false"], 10)
         _wallet_follow()
         return {"ok": True}
     msg = _bad(buf, news)

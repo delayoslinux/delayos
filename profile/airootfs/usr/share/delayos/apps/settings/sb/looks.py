@@ -356,8 +356,15 @@ def set_cursor(theme, size):
         return {"ok": False}
     if not any(os.path.isdir(os.path.join(d, theme, "cursors")) for d in ICON_DIRS):
         return {"ok": False}
-    rc, _ = sh(["plasma-apply-cursortheme", "--size", str(size), theme], 20)
-    # plasma-apply-cursortheme exits 0 also when the theme is already set; check what it saved
-    ok = rc == 0 or (kread("kcminputrc", "Mouse", "cursorTheme", "") == theme
-                     and kread("kcminputrc", "Mouse", "cursorSize", "") == str(size))
+    # plasma-apply-cursortheme has no size option (12-11: "--size N" was ignored and the size never saved):
+    # the size is written to kcminputrc and announced with KGlobalSettings' CursorChanged first, then the theme
+    if str(kread("kcminputrc", "Mouse", "cursorSize", "24")) != str(size):
+        rc, _ = sh(["kwriteconfig6", "--file", "kcminputrc", "--group", "Mouse", "--key", "cursorSize", "--notify", str(size)], 10)
+        if rc != 0:
+            return {"ok": False}
+        sh(["busctl", "--user", "emit", "/KGlobalSettings", "org.kde.KGlobalSettings", "notifyChange", "ii", "5", "0"], 5)
+    rc, _ = sh(["plasma-apply-cursortheme", theme], 20)
+    # plasma-apply-cursortheme exits 0 also when the theme is already set; check what is saved
+    ok = (rc == 0 or kread("kcminputrc", "Mouse", "cursorTheme", "") == theme) \
+        and str(kread("kcminputrc", "Mouse", "cursorSize", "")) == str(size)
     return {"ok": ok}
