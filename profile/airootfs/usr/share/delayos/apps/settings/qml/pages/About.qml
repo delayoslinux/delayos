@@ -59,5 +59,5 @@ SPage {
     }
     SHeader { text: qsTr("관련 설정") }
     SRow { icon: "view-refresh"; title: qsTr("업데이트 및 드라이버"); chevron: true; onClicked: pg.navigate("update") }
-    SRow { icon: "computer"; title: qsTr("자세한 하드웨어 정보"); subtitle: qsTr("PCI, USB, 메모리 및 센서"); chevron: true; onClicked: sys.detach(["kinfocenter"]) }
+    SRow { icon: "computer"; title: qsTr("자세한 하드웨어 정보"); subtitle: qsTr("PCI, USB, 메모리 및 센서"); chevron: true; onClicked: pg.navigate("hwinfo") }
 }

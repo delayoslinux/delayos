@@ -130,6 +130,6 @@ SPage {
         }
     }
     SHeader { text: qsTr("관련 설정") }
-    SRow { icon: "g:font"; title: qsTr("글꼴"); subtitle: qsTr("글꼴 및 크기"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_fonts"]) }
-    SRow { icon: "g:cursor"; title: qsTr("마우스 포인터"); subtitle: qsTr("포인터 모양 및 크기"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_cursortheme"]) }
+    SRow { icon: "g:font"; title: qsTr("글꼴"); subtitle: qsTr("글꼴 및 크기"); chevron: true; onClicked: pg.navigate("fonts") }
+    SRow { icon: "g:cursor"; title: qsTr("마우스 포인터"); subtitle: qsTr("포인터 모양 및 크기"); chevron: true; onClicked: pg.navigate("cursors") }
 }

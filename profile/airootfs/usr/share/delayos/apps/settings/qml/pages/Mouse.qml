@@ -108,6 +108,6 @@ SPage {
 
     SHeader { text: qsTr("관련 설정") }
     SRow { icon: "input-keyboard"; title: qsTr("키 매핑"); subtitle: qsTr("키보드와 마우스로 Android 게임 플레이"); chevron: true; onClicked: pg.navigate("keymapping") }
-    // every libinput option of KDE's mouse window is on this page now; only the pointer look is its own window
-    SRow { icon: "g:cursor"; title: qsTr("마우스 포인터 모양"); subtitle: qsTr("포인터 모양 및 크기"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_cursortheme"]) }
+    // every libinput option of KDE's mouse window is on this page; the pointer look is the cursors page
+    SRow { icon: "g:cursor"; title: qsTr("마우스 포인터 모양"); subtitle: qsTr("포인터 모양 및 크기"); chevron: true; onClicked: pg.navigate("cursors") }
 }

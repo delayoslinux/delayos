@@ -73,6 +73,6 @@ SPage {
     SHeader { text: qsTr("기타 장치") }
     SRow { icon: "input-mouse"; title: qsTr("마우스 및 터치패드"); subtitle: qsTr("버튼, 포인터 속도, 스크롤"); chevron: true; onClicked: pg.navigate("mouse") }
     SRow { icon: "input-keyboard"; title: qsTr("키보드"); subtitle: qsTr("입력 언어 및 자판 배열"); chevron: true; onClicked: pg.navigate("time#kbd") }
-    SRow { icon: "g:gamepad"; title: qsTr("게임 컨트롤러"); subtitle: qsTr("게임패드 및 조이스틱"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_gamecontroller"]) }
-    SRow { icon: "printer"; title: qsTr("프린터 및 스캐너"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_printer_manager"]) }
+    SRow { icon: "g:gamepad"; title: qsTr("게임 컨트롤러"); subtitle: qsTr("게임패드 및 조이스틱"); chevron: true; onClicked: pg.navigate("gamepads") }
+    SRow { icon: "printer"; title: qsTr("프린터 및 스캐너"); chevron: true; onClicked: pg.navigate("printers") }
 }

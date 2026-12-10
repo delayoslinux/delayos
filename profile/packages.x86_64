@@ -67,6 +67,8 @@ thermald
 
 ## ───────── Network ─────────
 networkmanager
+# OpenVPN files (.ovpn) in 설정 › 네트워크 › 고급 네트워크 설정 (WireGuard is built into NetworkManager)
+networkmanager-openvpn
 network-manager-applet
 # Wi-Fi backend and DHCP client of NetworkManager: wpa_supplicant and its built-in client
 # (iwd and dhcpcd were installed but never used)

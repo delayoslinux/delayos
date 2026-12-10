@@ -116,7 +116,5 @@ SPage {
     }
 
     SHeader { text: qsTr("고급") }
-    // KDE's sound window keeps only the rarer options now: the volume of system sounds, per-device ports and the
-    // volume limit above 100 %
-    SRow { icon: "g:speaker"; title: qsTr("고급 소리 설정"); subtitle: qsTr("시스템 소리 볼륨, 장치 포트, 100% 넘는 볼륨"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_pulseaudio"]) }
+    SRow { icon: "g:speaker"; title: qsTr("고급 소리 설정"); subtitle: qsTr("시스템 소리 볼륨, 장치 포트, 100% 넘는 볼륨"); chevron: true; onClicked: pg.navigate("soundadv") }
 }

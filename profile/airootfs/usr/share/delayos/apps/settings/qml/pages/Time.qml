@@ -102,7 +102,7 @@ SPage {
                 pg.loadFormats()
             }) }
     }
-    SRow { icon: "configure"; title: qsTr("다른 지역 형식"); subtitle: qsTr("목록에 없는 지역, 숫자나 통화만 따로 바꾸기"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_regionandlang"]) }
+    SRow { icon: "configure"; title: qsTr("다른 지역 형식"); subtitle: qsTr("숫자, 시간, 통화, 측정 단위, 용지 크기를 따로 바꾸기"); chevron: true; onClicked: pg.navigate("regionfmt") }
 
     SHeader { text: qsTr("키보드"); property string key: "kbd"; function highlight() {} }
     SListIn { repeater: layoutRep }

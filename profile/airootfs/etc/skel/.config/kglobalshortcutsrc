@@ -21,6 +21,7 @@
 #   Meta+E, Meta+Shift+S, Print, Ctrl+Shift+Esc, Ctrl+Alt+T: X-KDE-Shortcuts of the DelayOS apps
 #   Meta+Space, Ctrl+Space  한/영 (with the 한/영 key and Right Alt): fcitx5 (~/.config/fcitx5/config)
 #   Meta+Pause        설정 › 정보                        /usr/share/kglobalaccel/org.delayos.about.desktop
+#   Meta+U            설정 › 접근성                      /usr/share/kglobalaccel/org.delayos.accessibility.desktop
 #   Meta+P            display mode (KDE's own kscreen OSD, its default)
 
 # ---- KDE apps give their keys to the DelayOS apps ----

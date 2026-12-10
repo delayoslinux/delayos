@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Accessibility
+Name[ko]=접근성
+Comment=Win+U: Settings › Accessibility
+Comment[ko]=Win+U: 설정 › 접근성
+Icon=preferences-desktop-accessibility
+Exec=delay-settings accessibility
+StartupNotify=false
+X-KDE-Shortcuts=Meta+U

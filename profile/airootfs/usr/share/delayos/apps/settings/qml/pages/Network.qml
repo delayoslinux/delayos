@@ -127,7 +127,7 @@ SPage {
     SRow {
         key: "vpn"; icon: "network-vpn"; title: "VPN"
         subtitle: pg.st.vpns.length ? pg.st.vpns.map(function(v) { return v.name + (v.active ? qsTr(" (연결됨)") : "") }).join(", ") : qsTr("VPN 연결 추가, 연결 및 관리")
-        chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_networkmanagement"])
+        chevron: true; onClicked: pg.navigate("netadv")
     }
     SHeader { text: qsTr("보안"); visible: pg.fw.installed }
     SRow {
@@ -148,7 +148,7 @@ SPage {
     }
     SHeader { text: qsTr("관련 설정") }
     SRow { key: "netprops"; icon: "g:web"; title: qsTr("네트워크 속성"); subtitle: qsTr("IP, DNS, 데이터 통신 연결, 프록시, 모바일 핫스팟"); chevron: true; onClicked: pg.navigate("netprops") }
-    SRow { icon: "configure"; title: qsTr("고급 네트워크 설정"); subtitle: qsTr("VPN, IPv6, 회사 Wi-Fi(802.1X) 및 기타 옵션"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_networkmanagement"]) }
+    SRow { icon: "configure"; title: qsTr("고급 네트워크 설정"); subtitle: qsTr("VPN, IPv6, 회사 Wi-Fi(802.1X) 및 기타 옵션"); chevron: true; onClicked: pg.navigate("netadv") }
 
     SDialog {
         id: fwDlg

@@ -252,6 +252,6 @@ SPage {
         icon: "g:monitor"; title: qsTr("넓은 색 영역"); subtitle: qsTr("모니터가 표시할 수 있는 더 넓은 색 범위를 씁니다")
         SToggle { id: wcgSw; checked: !!pg.o && pg.o.wcg; onToggled: (on) => pg.applyToggle(wcgSw, "sb.display.set_wcg", on, qsTr("색 영역 설정을 바꾸지 못했습니다")) }
     }
-    // only the colour profile (ICC file) is left to KDE's display window; everything else is on this page
-    SRow { icon: "g:monitor"; title: qsTr("색 프로필"); subtitle: qsTr("모니터 색 보정 파일(ICC) 지정"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_kscreen"]) }
+    // the colour profile (ICC file) is its own page (colorprofile)
+    SRow { icon: "g:monitor"; title: qsTr("색 프로필"); subtitle: qsTr("모니터 색 보정 파일(ICC) 지정"); chevron: true; onClicked: pg.navigate("colorprofile") }
 }

@@ -53,6 +53,6 @@ SPage {
                 onToggled: (on) => win.call("sb.system.set_app_notify", [modelData.id, "on", on], function(r) { if (!r || r.ok !== true) win.toast(qsTr("알림 설정을 바꾸지 못했습니다"), "g:cross"); pg.loadApps() }) }
         }
     }
-    // KDE's own window keeps the sounds and events of the system parts (battery low, device plugged in ...)
-    SRow { icon: "configure"; title: qsTr("시스템 이벤트 알림"); subtitle: qsTr("배터리 부족, 장치 연결 같은 시스템 알림의 소리와 동작"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_notifications"]) }
+    // the sounds and popups of the system parts' events (battery low, device plugged in ...): notifyevents page
+    SRow { icon: "configure"; title: qsTr("시스템 이벤트 알림"); subtitle: qsTr("배터리 부족, 장치 연결 같은 시스템 알림의 소리와 동작"); chevron: true; onClicked: pg.navigate("notifyevents") }
 }

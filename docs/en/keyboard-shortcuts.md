@@ -25,6 +25,7 @@ settings (`kcmshell6 kcm_keys`, also linked from that page).
 | Ctrl+Alt+Del | Session screen: lock, sign out, restart, shut down | KDE (ksmserver "Log Out") |
 | Win+P | Display mode (duplicate, extend, …) | KDE (kscreen OSD) |
 | Win+Pause | Settings › About (PC specs) | `org.delayos.about.desktop` |
+| Win+U | Settings › Accessibility | `org.delayos.accessibility.desktop` |
 | Win+Alt+K | Microphone on/off | plasma-pa |
 | Ctrl+Esc | Start (same as the Win key) | plasmashell |
 | Alt+Space | Window menu (restore, move, size, minimize, maximize, close) | KWin |

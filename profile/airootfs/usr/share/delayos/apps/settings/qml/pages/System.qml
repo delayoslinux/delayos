@@ -74,6 +74,7 @@ SPage {
     SRow { icon: "battery-full"; title: qsTr("전원 및 배터리"); subtitle: qsTr("전원 모드, 게임 모드, 화면 및 절전"); chevron: true; onClicked: pg.navigate("power") }
     SRow { icon: "drive-harddisk"; title: qsTr("저장소"); subtitle: qsTr("사용 공간, 임시 파일 정리"); chevron: true; onClicked: pg.navigate("storage") }
     SRow { icon: "configure"; title: qsTr("도구"); subtitle: qsTr("시스템 옵션, DNS 서버, 업데이트 문제 해결"); chevron: true; onClicked: pg.navigate("tools") }
+    SRow { icon: "preferences-desktop-accessibility"; title: qsTr("접근성"); subtitle: qsTr("텍스트 크기, 돋보기, 색 필터, 키보드"); chevron: true; onClicked: pg.navigate("accessibility") }
     SRow { icon: "view-refresh"; title: qsTr("복구"); subtitle: qsTr("이 PC 초기화, 고급 시작 옵션, 시스템 스냅샷"); chevron: true; onClicked: pg.navigate("recovery") }
     SRow { icon: "help-about"; title: qsTr("정보"); subtitle: qsTr("장치 사양, PC 이름 바꾸기, DelayOS 버전"); chevron: true; onClicked: pg.navigate("about") }
 

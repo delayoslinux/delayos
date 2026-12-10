@@ -6,7 +6,7 @@ import DelayUI
 import DelaySys
 import "../controls"
 
-// 네트워크 및 인터넷 › 속성 (nmcli, kioslaverc). These were in KDE's network window; VPN, IPv6 and 802.1X stay there.
+// 네트워크 및 인터넷 › 속성 (nmcli, kioslaverc). These were in KDE's network window; VPN, IPv6 and 802.1X are on the 고급 네트워크 설정 page (netadv).
 SPage {
     id: pg
     property var pr: ({ conn: null })
@@ -138,7 +138,7 @@ SPage {
     }
 
     SHeader { text: qsTr("고급") }
-    SRow { icon: "configure"; title: qsTr("고급 네트워크 설정"); subtitle: qsTr("VPN, IPv6, 회사 Wi-Fi(802.1X) 및 기타 옵션"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_networkmanagement"]) }
+    SRow { icon: "configure"; title: qsTr("고급 네트워크 설정"); subtitle: qsTr("VPN, IPv6, 회사 Wi-Fi(802.1X) 및 기타 옵션"); chevron: true; onClicked: pg.navigate("netadv") }
 
     SDialog {
         id: hsDlg

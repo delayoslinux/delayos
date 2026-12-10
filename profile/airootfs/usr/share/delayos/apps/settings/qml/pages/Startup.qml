@@ -23,5 +23,5 @@ SPage {
             SToggle { checked: modelData.enabled; onToggled: (on) => win.call("pkgs.set_startup", [modelData.file, on]) }
         }
     }
-    SRow { icon: "list-add"; title: qsTr("앱 또는 스크립트 추가"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_autostart"]) }
+    SRow { icon: "list-add"; title: qsTr("앱 또는 스크립트 추가"); chevron: true; onClicked: pg.navigate("startupadd") }
 }

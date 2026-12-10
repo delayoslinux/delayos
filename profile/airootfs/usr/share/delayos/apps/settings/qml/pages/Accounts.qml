@@ -41,7 +41,7 @@ SPage {
         SButton { text: qsTr("파일 찾아보기"); onClicked: { picker.active = true; picker.item.open() } }
     }
     SHeader { text: qsTr("계정 설정") }
-    SRow { icon: "lock"; title: qsTr("로그인 옵션"); subtitle: qsTr("암호 변경, 자동 로그인"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_users"]) }
+    SRow { icon: "lock"; title: qsTr("로그인 옵션"); subtitle: qsTr("암호 변경, 자동 로그인, 화면 잠금"); chevron: true; onClicked: pg.navigate("loginopts") }
     SRow { icon: "system-users"; title: qsTr("다른 사용자"); subtitle: (pg.me.others && pg.me.others.length ? pg.me.others.join(", ") : qsTr("이 PC를 쓰는 다른 사람 추가")); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_users"]) }
     SRow { icon: "user-identity"; title: qsTr("온라인 계정"); subtitle: qsTr("Google, Nextcloud 등"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_kaccounts"]) }
 

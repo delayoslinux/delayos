@@ -27,7 +27,7 @@ SPage {
             })
         }
     }
-    SRow { icon: "starred-symbolic"; title: qsTr("파일 형식별 기본 앱"); subtitle: qsTr("이메일, 음악, 동영상, 사진, 문서 등"); chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_componentchooser"]) }
+    SRow { icon: "starred-symbolic"; title: qsTr("파일 형식별 기본 앱"); subtitle: qsTr("이메일, 음악, 동영상, 사진, 문서 등"); chevron: true; onClicked: pg.navigate("filetypes") }
     SRow { icon: "window-duplicate"; title: qsTr("Windows 프로그램 (.exe, .msi)"); subtitle: qsTr("딜레이엔진으로 엽니다"); chevron: true; onClicked: pg.navigate("appsupport#windows") }
     SRow { icon: "g:apk"; title: qsTr("Android 앱 (.apk)"); subtitle: qsTr("Android 앱 지원으로 설치합니다"); chevron: true; onClicked: pg.navigate("appsupport#android") }
 }
