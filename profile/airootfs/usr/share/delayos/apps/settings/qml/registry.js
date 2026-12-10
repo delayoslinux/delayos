@@ -58,6 +58,7 @@ var pages = {
     time:            { file: "Time", title: qsTr("시간 및 언어") },
     regionfmt:       { file: "RegionFormats", title: qsTr("지역 형식"), parent: "time", icon: "g:lang" },
     shortcuts:       { file: "Shortcuts", title: qsTr("키보드 단축키"), parent: "time", icon: "input-keyboard" },
+    shortcutedit:    { file: "ShortcutEdit", title: qsTr("단축키 바꾸기"), parent: "shortcuts", icon: "configure-shortcuts" },
     appsupport:      { file: "AppSupport", title: qsTr("앱 호환성") },
     update:          { file: "Update", title: qsTr("업데이트 및 드라이버") }
 }
@@ -73,7 +74,7 @@ var alias = {
     "kcm_colors": "colours", "kcm_lookandfeel": "personalisation", "kcm_desktoptheme": "personalisation", "kcm_style": "personalisation",
     "kcm_pulseaudio": "sound", "kcm_networkmanagement": "network", "kcm_mobile_wifi": "network", "kcm_mobile_wired": "network",
     "kcm_bluetooth": "bluetooth", "kcm_powerdevilprofilesconfig": "power", "kcm_mobile_power": "power", "kcm_mouse": "mouse",
-    "kcm_touchpad": "mouse#t-tap", "kcm_keyboard": "time#kbd", "kcm_clock": "time#t-manual", "kcm_regionandlang": "time#t-formats", "kcm_users": "users",
+    "kcm_touchpad": "mouse#t-tap", "kcm_keyboard": "time#kbd", "kcm_clock": "time#t-manual", "kcm_regionandlang": "time#t-formats", "kcm_users": "users", "kcm_keys": "shortcutedit",
     "kcm_componentchooser": "defaultapps", "kcm_notifications": "notifications", "kcm_about-distro": "about", "fonts": "fonts", "cursor": "cursors", "kcm_fonts": "fonts", "kcm_cursortheme": "cursors", "kcm_filetypes": "filetypes", "kcm_printer_manager": "printers", "kcm_gamecontroller": "gamepads", "kinfocenter": "hwinfo", "access": "accessibility", "a11y": "accessibility", "kcm_access": "accessibility", "login": "loginopts", "password": "loginopts#lo-password", "autologin": "loginopts#lo-autologin", "lockscreen": "loginopts#lo-autolock", "kcm_screenlocker": "loginopts#lo-autolock",
     "kcm_autostart": "startup", "kcm_updates": "update"
 }
@@ -164,6 +165,7 @@ var rows = [
     [qsTr("ICC 프로필 파일"), "colorprofile", "cp-file", "icc icm profile file 색 프로필 파일"],
     [qsTr("시스템 이벤트 알림"), "notifyevents", "", "system notification events sound popup battery 소리 팝업 배터리 장치 연결"],
     [qsTr("로그인 옵션"), "loginopts", "", "login options password autologin lock screen 로그인 옵션 암호 비밀번호 자동 로그인 잠금"],
+    [qsTr("단축키 바꾸기"), "shortcutedit", "", "shortcut hotkey keybinding 단축키 키 바꾸기 명령"],
     [qsTr("다른 사용자"), "users", "", "other users family accounts add user 다른 사용자 가족 계정 추가 삭제"],
     [qsTr("계정 추가"), "users", "us-add", "add user account new 계정 추가 사용자 추가"],
     [qsTr("암호 변경"), "loginopts", "lo-password", "change password 암호 비밀번호 변경 바꾸기"],

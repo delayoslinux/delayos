@@ -19,7 +19,7 @@ SPage {
 
     SRow {
         icon: "input-keyboard"; title: qsTr("Windows와 같은 단축키")
-        subtitle: qsTr("Win은 키보드의 Windows 키입니다. 단축키는 KDE 단축키 설정에서 바꾸거나 끌 수 있습니다.")
+        subtitle: qsTr("Win은 키보드의 Windows 키입니다. 단축키는 아래 [단축키 바꾸기]에서 바꾸거나 끌 수 있습니다.")
     }
 
     SHeader { text: qsTr("기본") }
@@ -71,7 +71,7 @@ SPage {
     KeyRow { title: qsTr("게임 컨트롤 켜기 또는 끄기 (Android 실행 중)"); keys: "F12" }
 
     SRow {
-        key: "k-change"; icon: "configure-shortcuts"; title: qsTr("단축키 바꾸기"); subtitle: qsTr("KDE 단축키 설정에서 키를 바꾸거나 끕니다")
-        chevron: true; onClicked: sys.detach(["kcmshell6", "kcm_keys"])
+        key: "k-change"; icon: "configure-shortcuts"; title: qsTr("단축키 바꾸기"); subtitle: qsTr("키를 바꾸거나 끄고, 명령 단축키를 추가합니다")
+        chevron: true; onClicked: pg.navigate("shortcutedit")
     }
 }

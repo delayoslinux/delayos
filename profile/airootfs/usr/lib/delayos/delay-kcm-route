@@ -38,6 +38,7 @@ page_of() {
         kcm_clock)                                echo 'time#t-manual' ;;
         kcm_regionandlang)                        echo 'time#t-formats' ;;
         kcm_users)                                echo users ;;
+        kcm_keys)                                 echo shortcutedit ;;
         kcm_access)                               echo accessibility ;;
         kcm_screenlocker)                         echo loginopts ;;
         kcm_componentchooser)                     echo defaultapps ;;
