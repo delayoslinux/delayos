@@ -751,3 +751,29 @@ Verified on a VM freshly installed from the public ISO `delayos-2026.11.30` (Cal
 - NVIDIA: frame-pacing registry options, and the performance difference of `InitializeSystemMemoryAllocations`.
 - Real-time latency p99 target (< 100 µs), USB polling, audio quantum (`delay-latency-test` in latency.md).
 - AutoFDO/Propeller kernel: a `sudo delay-kprofile` profile is needed on a real 9950X3D.
+
+## Round 20–21 opt-in switches (2026-12-11)
+
+Each switch is off by default. Turn it on with `sudo touch /etc/delayos/<name>` and turn it off with `sudo rm /etc/delayos/<name>`. Switches marked (reboot) take effect after a reboot; (grub) needs `sudo grub-mkconfig -o /boot/grub/grub.cfg` and a reboot; (initramfs) needs `sudo mkinitcpio -P` and a reboot. None is measured on real hardware yet.
+
+| Switch | What it does | Cost |
+|---|---|---|
+| `game-cpu-topology` | Wine is told only the game's CCD/P-core threads exist | Games that scale past 16 threads may lose |
+| `nv-desktop-clock` | NVIDIA graphics clock floor at 1/3 of max on the desktop (`mem` in the file also pins memory) | 15–40 W idle |
+| `usb-no-lpm` | USB 2 link sleep off for mice and keyboards (replug) | Slightly more power |
+| `nowbt` | Write-back throttling off on SSDs (reboot) | Reads may wait behind write bursts |
+| `mthp` | 16/64 KiB anonymous huge pages (reboot) | A little more RAM |
+| `min-free` | More free memory kept for allocation bursts (reboot) | 0.4 % of RAM |
+| `smt-off` | SMT off on 8+ core CPUs (reboot) | Up to 30 % less multi-thread speed |
+| `cpuidle-no-deep` | Idle states slower than 10 µs off on the desktop (reboot) | More idle power and heat |
+| `cpu-performance` | Performance power profile on mains | 5–20 W idle |
+| `vk-icd-trim` | Vulkan drivers for absent GPUs not loaded (log in again) | None on a fixed PC |
+| `steam-cef-flags` | Steam starts with `-cef-disable-gpu-compositing` (log in again) | Steam pages draw on the CPU |
+| `engine-delay-game` | Programs opened with Delay Engine get delay-game's game settings | Launchers also switch power mode |
+| `game-malloc` | Larger glibc malloc thresholds for games | Up to 256 MiB more per game |
+| `aur-native` | AUR builds use `-march=native` | Packages crash if the disk moves to another CPU |
+| `no-5level`, `rcu-expedited`, `iommu-passthrough`, `kfence-off` | Kernel options (grub) | See the kernel notes |
+| `grub-console` | GRUB in text mode, no font load (grub) | Plain-text menu |
+| `initramfs-no-vconsole` | No keymap/font in the initramfs, plain root only (initramfs) | Emergency shell keeps the US keymap |
+
+gaming.conf keys: `fps_cap=auto` (VRR cap just below the refresh rate), `steam_overlay=0`, `steam_fossilize=0`, `dgpu=0`.

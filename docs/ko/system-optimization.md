@@ -769,3 +769,28 @@ docs/reports/round15-system.md, round15-iso.md, round15-apps.md, round15-kernel.
   부팅 5.0 s(커널 1.07 + initrd 0.64 + 사용자 공간 3.29), scx_lavd·BBRv3 동작, ananicy 규칙 이름 중복 0,
   게이밍 모드 켜기 0.09 s, 끄면 scx_lavd 복원, 설정·앱 지원(EAC) 페이지 정상. journal 오류는 VM 전용 vmwgfx
   `vmw_kms_fb_create -22`뿐(bughunt D25와 같음).
+## 라운드 20~21 선택 스위치 (2026-12-11)
+
+모두 기본은 꺼짐입니다. 켜기: `sudo touch /etc/delayos/<이름>`, 끄기: `sudo rm /etc/delayos/<이름>`. (재부팅)은 재부팅 뒤, (grub)은 `sudo grub-mkconfig -o /boot/grub/grub.cfg` 후 재부팅, (initramfs)는 `sudo mkinitcpio -P` 후 재부팅해야 적용됩니다. 아직 실제 PC에서 측정하지 않았습니다.
+
+| 스위치 | 하는 일 | 대가 |
+|---|---|---|
+| `game-cpu-topology` | Wine에 게임이 쓰는 CCD·P코어 스레드만 알림 | 16스레드 넘게 쓰는 게임은 손해일 수 있음 |
+| `nv-desktop-clock` | 데스크톱에서 NVIDIA 그래픽 클럭 하한을 최대의 1/3로 (파일에 `mem`이 있으면 메모리 클럭도 고정) | 대기 전력 15~40W |
+| `usb-no-lpm` | 마우스·키보드 USB 2 링크 절전 끄기 (다시 꽂기) | 전력 조금 더 |
+| `nowbt` | SSD 쓰기 조절 끄기 (재부팅) | 쓰기가 몰릴 때 읽기가 기다릴 수 있음 |
+| `mthp` | 16/64KiB 대형 페이지 (재부팅) | 메모리 조금 더 |
+| `min-free` | 할당이 몰릴 때를 위한 여유 메모리 늘리기 (재부팅) | RAM의 0.4% |
+| `smt-off` | 8코어 이상에서 SMT 끄기 (재부팅) | 멀티스레드 속도 최대 30% 감소 |
+| `cpuidle-no-deep` | 데스크톱에서 10µs보다 느린 절전 상태 끄기 (재부팅) | 대기 전력·발열 증가 |
+| `cpu-performance` | 전원 연결 시 최고 성능 전원 프로필 | 대기 전력 5~20W |
+| `vk-icd-trim` | 없는 그래픽카드의 Vulkan 드라이버를 불러오지 않음 (다시 로그인) | 고정된 PC에서는 없음 |
+| `steam-cef-flags` | Steam을 `-cef-disable-gpu-compositing`으로 실행 (다시 로그인) | Steam 화면을 CPU가 그림 |
+| `engine-delay-game` | Delay 엔진으로 연 프로그램에 delay-game 게임 설정 적용 | 런처도 전원 모드를 바꿈 |
+| `game-malloc` | 게임의 glibc 메모리 할당 기준값 키우기 | 게임마다 최대 256MiB 더 |
+| `aur-native` | AUR 빌드에 `-march=native` | 디스크를 다른 CPU로 옮기면 그 패키지가 멈춤 |
+| `no-5level`, `rcu-expedited`, `iommu-passthrough`, `kfence-off` | 커널 옵션 (grub) | 커널 설명 참고 |
+| `grub-console` | GRUB 텍스트 모드, 글꼴 안 불러옴 (grub) | 메뉴가 일반 텍스트 |
+| `initramfs-no-vconsole` | 암호화 없는 루트에서 initramfs 키맵·글꼴 생략 (initramfs) | 비상 셸은 미국 키맵 |
+
+gaming.conf 키: `fps_cap=auto`(VRR에서 주사율 바로 아래로 제한), `steam_overlay=0`, `steam_fossilize=0`, `dgpu=0`.
