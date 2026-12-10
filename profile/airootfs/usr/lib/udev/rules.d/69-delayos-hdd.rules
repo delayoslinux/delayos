@@ -7,3 +7,14 @@ ACTION=="add|change", KERNEL=="sd[a-z]", ATTR{queue/rotational}=="1", \
     ENV{ID_USB_DRIVER}=="", \
     ENV{ID_BUS}=="ata", ENV{ID_ATA_ROTATION_RATE_RPM}!="0", TEST=="/usr/bin/hdparm", \
     RUN+="/usr/bin/hdparm -B 254 -S 0 /dev/%k"
+
+# Opt 19: read-ahead 2 MiB instead of 128 KiB on the same disks (internal SATA hard disks). A game library or a
+# Windows data partition on an HDD is read as long sequential runs (asset packs, videos), and with several
+# readers at once every 128 KiB window ends in a seek to the next reader; 2 MiB per window is 16 times fewer
+# seeks for the same data. delay-hwtier did this for the disk of / only. btrfs is not affected either way (it
+# sets 4 MiB for its own file systems); this is for ext4, NTFS and exFAT. Only ever raised: a disk that already
+# reads further ahead keeps its value. No program is started when the value is already there ("change" events).
+ACTION=="add|change", KERNEL=="sd[a-z]", ATTR{queue/rotational}=="1", \
+    ENV{ID_USB_DRIVER}=="", \
+    ENV{ID_BUS}=="ata", ENV{ID_ATA_ROTATION_RATE_RPM}!="0", ATTR{queue/read_ahead_kb}!="2048", \
+    RUN+="/bin/sh -c 'f=/sys%p/queue/read_ahead_kb; read -r v < $$f && [ $$v -lt 2048 ] && echo 2048 > $$f; exit 0'"

@@ -1,0 +1,18 @@
+# 하는 일: 선택 옵션이에요. /etc/delayos/cpuidle-teo 파일이 있으면 CPU 대기 상태 선택기를 teo로 바꿔요 (기본은 커널의 menu).
+# 부르는 곳: udev가 부팅 때 cpu0 장치를 잡을 때 읽어요. 파일이 없으면 아무것도 하지 않아요.
+# DelayOS opt-in (opt 19): the "teo" cpuidle governor instead of the kernel default "menu".
+# The governor picks how deep an idle core sleeps. menu predicts from the next timer and a history of recent
+# idle times; teo (timer events oriented) counts how often each state was the right one and is quicker to stop
+# choosing a deep state when wake-ups come from a device (GPU, network, mouse) rather than a timer: a core that
+# a game thread is about to need is less often caught in a deep state (wake-up 50 to 400+ us). It can also cost:
+# on Ryzen X3D and Intel hybrid CPUs deep idle on the other cores is what lets the game cores boost, and the
+# difference between the two is small and depends on the CPU. So it is not the default until it has been
+# measured on a real PC (1 % low frame rate, three runs each way):
+#   on:   sudo install -D /dev/null /etc/delayos/cpuidle-teo     (then restart, or: echo teo | sudo tee /sys/devices/system/cpu/cpuidle/current_governor)
+#   off:  sudo rm /etc/delayos/cpuidle-teo        (then restart, or write "menu" to the same file)
+#   now:  cat /sys/devices/system/cpu/cpuidle/current_governor
+# Both governors are built into linux-delayos (CONFIG_CPU_IDLE_GOV_MENU/TEO); a kernel without teo refuses the
+# write and keeps its own. A virtual machine that uses the haltpoll governor is left alone.
+ACTION=="add", SUBSYSTEM=="cpu", KERNEL=="cpu0", TEST=="/etc/delayos/cpuidle-teo", \
+    TEST=="/sys/devices/system/cpu/cpuidle/current_governor", \
+    RUN+="/bin/sh -c 'g=/sys/devices/system/cpu/cpuidle/current_governor; read -r c < $$g; [ $$c = menu ] && echo teo > $$g; exit 0'"

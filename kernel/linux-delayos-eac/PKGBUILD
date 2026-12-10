@@ -195,6 +195,9 @@ pkgver=${_major}.${_minor}
 # 7.3.6-1 was built from CachyOS's patched tree, 7.3.6-2 was never published,
 # 7.3.6-3 was the first build from the kernel.org release; 7.3.7-1: round 15 config
 # (docs/reports/round15-kernel.md)
+# Opt 19 (config only, takes effect with the next build; pkgrel not raised here): PRINTK_INDEX, BLK_DEBUG_FS and
+# SHRINKER_DEBUG off: the printk format index kept in kernel memory, and the debugfs trees made for every disk
+# queue and for every mount (one shrinker directory per superblock: each container/Flatpak/Proton mount).
 pkgrel=2
 _srcname=linux-${pkgver}
 case "$_processor_opt" in
@@ -277,7 +280,7 @@ source=(
 )
 b2sums=('3a1e78505f93384354c0e0561b88e46dbbb92e35d0a0187a65c385324a5c3491363dbba9fd7bf4f95a12e8b878fbdd74fbc216f1b461a1f4c1df516edd597efd'
         'SKIP'
-        '9df09a13a45dcccd44cbeccd0f78ac76a86ec3429ce20aa4342ad834b119da26408a01a0e0c858766516b15ad49f23f083d12ea8d2a102af61b2a4b02ea13263'
+        '7c4b270cba335a0f3517f53f14220ff498cc59fedf0b99238a3224884c39cc6691940e3dc54cc72d3170b745525403b737b199b46cb115cecf4fbe0bc2811af2'
         '881dd404d7004c96c935785b6e648531515825b490e190a2b1a1ee9a0ba7071d0a1fc1724e95e61e6df3be05c6e4166e615dc1bfb24103b74af8b2692ca353aa'
         'ea8744b83bd4f711e41730a81a7fadb5b299a88f17d6b64f662c2fb8f7e07c9cd1af55284119783627926e169ebd987befdade79809f3d11b8fb20176461fbd2'
         '0d8aff8120ad9d3ce784da4a04802326d0a5d8d76893456d2a6fbdc53a10af94bb337fdd4066ff047c4140fe1563d0a47644293a8f25b81e112e3d526810c262'
