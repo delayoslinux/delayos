@@ -1,6 +1,7 @@
 # 하는 일: 로블록스 런처(DelayStrap) 창의 뒷일을 해요 — Sober 설정 파일, 실행 옵션, 바로 가기, 모드, 진단.
 # 부르는 곳: /usr/bin/delay-strap(창이 뜨기 전에 ui_get·_deploy_dir·tier), qml 쪽의 app.call("dsback.함수이름"),
 #   /usr/bin/delaystrap 와 launch(launch.c)가 `dsback.py first-run` 으로 한 번 실행.
+#   최근 게임 기록(history*)은 watch.py(로그 감시)가 쓴 파일을 읽어요.
 """DelayStrap back end (org.delayos.delaystrap): Sober status, Sober's config.json, DelayStrap launch options.
 
 Sober (Flathub org.vinegarhq.Sober, VinegarHQ) runs the Roblox Android client on Linux. It is proprietary
@@ -103,8 +104,16 @@ PRESETS = {
 #   vsync gamescope   0|1        cpus  "" or a CPU list (taskset -c), mem "" or GB (systemd scope MemoryMax)
 #   kill 0|1 (end a running Sober first)   nvframes 1|2|3|app (NVIDIA queued frames)   nvthreaded ""|0|1
 #   close 0|1 (close the window after 플레이)   notify 0|1   preset latency|balanced|quality
+#   history 0|1 (recent games, watch.py)   notify_join 0|1 (join / leave notifications)   history_names 0|1
+#   (the game's name from Roblox's public web API)   mangohud 0|1 (MANGOHUD=1 in the sandbox, needs the Flatpak
+#   MangoHud extension)   xwayland 0|1 (flatpak run --nosocket=wayland --socket=x11)
 OPT_DEFAULTS = {"vsync": "0", "gamescope": "0", "close": "1", "preset": "latency", "cpus": "", "mem": "",
-                "kill": "0", "nvframes": "1", "nvthreaded": "", "notify": "1"}
+                "kill": "0", "nvframes": "1", "nvthreaded": "", "notify": "1",
+                "history": "1", "notify_join": "0", "history_names": "1", "mangohud": "0", "xwayland": "0"}
+SWITCH_OPTS = ("history", "notify_join", "history_names", "mangohud", "xwayland")      # 0|1 and nothing else
+# what DelayStrap itself keeps (not settings): the Fast Flags it wrote, the recent games (watch.py)
+STATE_DIR = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.join(HOME, ".local/state"), "delayos/delaystrap")
+MANIFEST = os.path.join(STATE_DIR, "flags-manifest.json")
 
 
 
@@ -168,7 +177,7 @@ def status():
             "fflags": _fflag_view(cfg), "known": [{"name": k, "type": v[0], "min": v[1], "max": v[2], "desc": v[3]}
                                                 for k, v in FFLAGS.items()],
             "logs": os.path.isdir(LOGS), "cfgPath": CFG, "presetApplied": os.path.exists(STAMP),
-            "hasBackup": os.path.exists(CFG + ".delayos-bak")}
+            "hasBackup": os.path.exists(CFG + ".delayos-bak"), "mangohud": mangohud_info(d)}
 
 
 # ---- config.json ----------------------------------------------------------------------------------
@@ -212,8 +221,60 @@ def _fflag_view(cfg):
     ff = cfg.get("fflags")
     if not isinstance(ff, dict):
         return []
+    man = _manifest(ff)
     return [{"name": k, "value": ff[k] if isinstance(ff[k], (bool, int, float, str)) else json.dumps(ff[k]),
-             "known": k in FFLAGS} for k in sorted(ff)]
+             "known": k in FFLAGS, "managed": k in man} for k in sorted(ff)]
+
+
+# ---- Fast Flag manifest: which flags in config.json are DelayStrap's --------------------------------------
+# config.json's "fflags" may also hold flags the user typed into the file by hand. DelayStrap removes a flag by
+# itself (a preset, "자동" on the FastFlag page, 모두 삭제) only when it wrote that flag; the names are kept here.
+def _manifest(ff):
+    """Names DelayStrap wrote. No manifest yet (a DelayStrap from before it existed): every flag that is in
+    the file now counts as ours, because until then nothing else told them apart."""
+    try:
+        with open(MANIFEST, encoding="utf-8") as f:
+            d = json.load(f)
+        names = d.get("flags") if isinstance(d, dict) else None
+        if isinstance(names, list):
+            return {n for n in names if isinstance(n, str)}
+    except (OSError, ValueError):
+        pass
+    return set(ff)
+
+
+def _save_manifest(names):
+    try:
+        os.makedirs(STATE_DIR, exist_ok=True)
+        tmp = MANIFEST + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"flags": sorted(names)}, f, ensure_ascii=False)
+        os.replace(tmp, MANIFEST)
+    except OSError:
+        pass                        # config.json was written; the next write stores the names again
+
+
+def _modify_flags(fn):
+    """One write of config.json that changes Fast Flags. fn(flags dict, manifest set, whole config) changes all
+    three in place; the manifest is saved with the names that are still in the file."""
+    box = {}
+
+    def f(cfg):
+        ff = cfg.get("fflags")
+        if not isinstance(ff, dict):
+            ff = cfg["fflags"] = {}
+        man = _manifest(ff)
+        fn(ff, man, cfg)
+        box["man"] = man & set(ff)
+    with _LOCK:
+        r = _modify_locked(f)
+        if r["ok"]:
+            _save_manifest(box["man"])
+    return r
+
+
+def _flag_name_ok(n):
+    return isinstance(n, str) and bool(n) and len(n) <= 120 and n.isascii() and n.replace("_", "").isalnum()
 
 
 def _write_cfg(data):
@@ -298,53 +359,121 @@ def _coerce_flag(name, value):
 
 def set_fflag(name, value):
     name = str(name).strip()
-    if not name or len(name) > 120 or not name.replace("_", "").isalnum():
+    if not _flag_name_ok(name):
         return {"ok": False, "error": tr("이름이 올바르지 않습니다")}
     try:
         v = _coerce_flag(name, value)
     except (TypeError, ValueError):
         return {"ok": False, "error": tr("값이 올바르지 않습니다")}
 
-    def f(cfg):
-        ff = cfg.get("fflags")
-        if not isinstance(ff, dict):
-            ff = cfg["fflags"] = {}
+    def f(ff, man, _cfg):
         ff[name] = v
-    r = _modify(f)
+        man.add(name)               # also a flag the user had typed in by hand: changed here, it is ours from now on
+    r = _modify_flags(f)
     r["known"] = name in FFLAGS
     return r
 
 
 def set_fflags(changes):
-    """Several flags in one write: {name: value or None (= remove)}."""
+    """Several flags in one write: {name: value or None (= remove)}. A flag the user put into config.json
+    by hand is not removed; the reply lists those names in "kept"."""
     vals = {}
     for n, v in (changes or {}).items():
         if v is not None:               # same name rule as set_fflag for new values (removing any name is fine)
-            if not isinstance(n, str) or not n or len(n) > 120 or not n.replace("_", "").isalnum():
+            if not _flag_name_ok(n):
                 return {"ok": False, "error": tr("이름이 올바르지 않습니다")}
             try:
                 vals[n] = _coerce_flag(n, v)
             except (TypeError, ValueError):
                 return {"ok": False, "error": n}
+    kept = []
 
-    def f(cfg):
-        ff = cfg.get("fflags")
-        if not isinstance(ff, dict):
-            ff = cfg["fflags"] = {}
+    def f(ff, man, _cfg):
         for n, v in (changes or {}).items():
             if v is None:
-                ff.pop(n, None)
+                if n in ff and n not in man:
+                    kept.append(n)
+                else:
+                    ff.pop(n, None)
             else:
                 ff[n] = vals[n]
-    return _modify(f)
+                man.add(n)
+    r = _modify_flags(f)
+    r["kept"] = kept if r["ok"] else []
+    return r
 
 
-def del_fflag(name):
-    def f(cfg):
+def del_fflag(name, force=False):
+    """Remove one flag. A flag DelayStrap did not write is only removed with force (the page asks first)."""
+    if not force:                   # looked at before anything is written: a refused delete must not make a backup
+        cfg, err = _read_cfg()
         ff = cfg.get("fflags")
-        if isinstance(ff, dict):
-            ff.pop(name, None)
-    return _modify(f)
+        if not err and isinstance(ff, dict) and name in ff and name not in _manifest(ff):
+            return {"ok": False, "manual": True, "error": tr("config.json에 직접 넣은 플래그입니다")}
+
+    def f(ff, _man, _cfg):
+        ff.pop(name, None)
+    return _modify_flags(f)
+
+
+def export_fflags(path):
+    """Every flag of config.json as one JSON object {name: value} (the form other Roblox launchers read)."""
+    cfg, err = _read_cfg()
+    if err:
+        return {"ok": False, "error": err}
+    ff = cfg.get("fflags")
+    ff = ff if isinstance(ff, dict) else {}
+    try:
+        with open(str(path), "w", encoding="utf-8") as f:
+            json.dump(ff, f, ensure_ascii=False, indent=4, sort_keys=True)
+            f.write("\n")
+    except OSError as e:
+        return {"ok": False, "error": str(e)}
+    return {"ok": True, "count": len(ff)}
+
+
+def import_fflags(path):
+    """Flags from a JSON file: {name: value} or {"fflags": {name: value}}. Each one is checked like a flag typed
+    into the editor (name rule, allowlisted flags clamped to their range); what does not pass is left out and
+    counted. Flags that are already set and not in the file stay."""
+    try:
+        if os.path.getsize(str(path)) > 1 << 20:
+            return {"ok": False, "error": tr("파일이 너무 큽니다")}
+        with open(str(path), encoding="utf-8-sig") as f:
+            doc = json.load(f)
+    except (OSError, ValueError) as e:
+        return {"ok": False, "error": tr("FastFlag JSON 파일을 읽을 수 없습니다(%s)") % type(e).__name__}
+    if isinstance(doc, dict) and isinstance(doc.get("fflags"), dict):
+        doc = doc["fflags"]
+    if not isinstance(doc, dict):
+        return {"ok": False, "error": tr("FastFlag JSON 파일이 아닙니다")}
+    vals, skipped = {}, 0
+    for n, v in doc.items():
+        if len(vals) >= 500:
+            skipped += 1
+            continue
+        if isinstance(n, str):
+            n = n.strip()
+        ok = _flag_name_ok(n) and isinstance(v, (bool, int, float, str)) and not (isinstance(v, str) and len(v) > 200)
+        if ok and isinstance(v, float) and (v != v or abs(v) == float("inf")):      # NaN, Infinity: not JSON
+            ok = False
+        if ok:
+            try:
+                vals[n] = _coerce_flag(n, v)
+            except (TypeError, ValueError, OverflowError):
+                ok = False
+        if not ok:
+            skipped += 1
+    if not vals:
+        return {"ok": False, "error": tr("가져올 수 있는 플래그가 없습니다")}
+
+    def f(ff, man, _cfg):
+        ff.update(vals)
+        man.update(vals)
+    r = _modify_flags(f)
+    if r["ok"]:
+        r.update({"count": len(vals), "skipped": skipped, "ignored": len([n for n in vals if n not in FFLAGS])})
+    return r
 
 
 def apply_preset(name, only_unset=False):
@@ -353,7 +482,7 @@ def apply_preset(name, only_unset=False):
     if not p:
         return {"ok": False, "error": "unknown preset"}
 
-    def f(cfg):
+    def f(ff, man, cfg):
         for k, v in p["sober"].items():
             if not only_unset or cfg.get(k, SOBER_DEFAULTS[k]) == SOBER_DEFAULTS[k]:
                 cfg[k] = v
@@ -361,21 +490,20 @@ def apply_preset(name, only_unset=False):
         if hw.get("VULKAN") == "0" or hw.get("RENDER") == "software":
             if not only_unset or cfg.get("use_opengl", False) is False:
                 cfg["use_opengl"] = True
-        ff = cfg.get("fflags")
-        if not isinstance(ff, dict):
-            ff = cfg["fflags"] = {}
         for k, v in p["fflags"].items():
             if only_unset and k in ff:
                 continue
             if v is None:
-                ff.pop(k, None)
+                if k in man:        # a flag the user typed into config.json by hand stays
+                    ff.pop(k, None)
             else:
                 ff[k] = v
+                man.add(k)
         if not only_unset:          # switching away from 포테이토: its extra flags go too
             for k in PRESETS["potato"]["fflags"]:
-                if k not in p["fflags"]:
+                if k not in p["fflags"] and k in man:
                     ff.pop(k, None)
-    r = _modify(f)
+    r = _modify_flags(f)
     if r["ok"]:
         o = read_opts()
         for k, v in p["opts"].items():
@@ -404,6 +532,8 @@ def first_run():
     if not os.path.exists(CFG):     # Sober has not written its own file yet: wait for it (next start)
         return {"ok": True, "later": True}
     cfg, err = _read_cfg()
+    if not os.path.exists(MANIFEST):    # DelayStrap never wrote a flag here: what Sober's file holds now is the user's own
+        _save_manifest(set())
     # low-latency preset; on weak PCs (tier low or potato) the 포테이토 preset
     r = {"ok": False, "error": err} if err else apply_preset("potato" if tier() in ("low", "potato") else "latency", only_unset=True)
     # 주의(성능): 이걸 바꾸면 느려져요 — 이 도장(preset.done)이 없으면 Roblox 를 켤 때마다 파이썬이 한 번 더 떠요
@@ -421,6 +551,7 @@ def reset_config():
             if not os.path.exists(CFG + ".delayos-orig"):
                 shutil.copy2(CFG, CFG + ".delayos-orig")
             os.remove(CFG)
+        _save_manifest(set())       # no flags left; whatever is typed into Sober's new file later is the user's
         return {"ok": True}
     except OSError as e:
         return {"ok": False, "error": str(e)}
@@ -432,10 +563,15 @@ def restore_backup():
         return {"ok": False, "error": tr("백업이 없습니다")}
     try:
         with open(b, encoding="utf-8") as f:
-            _parse_cfg(f.read())        # Sober's file starts with // comment lines: plain json.load refused every backup
+            _head, old = _parse_cfg(f.read())   # Sober's file starts with // comment lines: plain json.load refused every backup
         tmp = CFG + ".delayos-tmp"
         shutil.copy2(b, tmp)
         os.replace(tmp, CFG)
+        # the backup is the file as it was before a DelayStrap write: a flag deleted in DelayStrap and brought back
+        # here must stay removable, so the flags of the restored file count as DelayStrap's
+        ff = old.get("fflags") if isinstance(old, dict) else None
+        if isinstance(ff, dict):
+            _save_manifest(set(ff))
         return {"ok": True}
     except (OSError, ValueError) as e:
         return {"ok": False, "error": str(e)}
@@ -459,6 +595,7 @@ def write_opts(o):
     os.makedirs(CONF_DIR, exist_ok=True)
     tmp = OPTS + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
+        # 주의(성능): launch.c 는 이 파일의 처음 2047바이트만 읽어요. 머리말을 길게 늘이지 마세요
         f.write("# DelayOS 로블록스 실행 옵션 (delaystrap). vsync=0|1 gamescope=0|1 close=0|1 preset=latency|balanced|quality\n")
         for k in OPT_DEFAULTS:
             v = str(o.get(k, OPT_DEFAULTS[k]))
@@ -471,6 +608,8 @@ def _opt_ok(key, value):
     """mem: whole GB, at least 1 (0 was written as it was: a 0 GB cap); cpus: "0-7,9" naming cores this PC has.
     The page checks the same with a message; this keeps a wrong value out of launch.conf from any caller."""
     v = str(value)
+    if key in SWITCH_OPTS:      # switches: 0 or 1; MangoHud only where the sandbox can load it
+        return v == "0" or (v == "1" and (key != "mangohud" or mangohud_info()["available"]))
     if v == "":
         return True
     if not v.isascii():         # ("²".isdigit() is True, int("²") fails)
@@ -923,6 +1062,8 @@ def import_profile(path):
         r = _modify(f)
         if not r["ok"]:
             return r
+        ff = doc["sober"].get("fflags")     # a profile the user chose to import: its flags are DelayStrap's
+        _save_manifest(set(ff) if isinstance(ff, dict) else set())
     if isinstance(doc.get("opts"), dict):
         o = read_opts()
         # 12-10: checked like set_opt: a profile from another PC (cpus=8-15 on a 4-core PC) made taskset fail and Play did nothing
@@ -1142,6 +1283,91 @@ def gbs_restore():
         except OSError as e:
             return {"ok": False, "error": str(e)}
     return {"ok": True}
+
+
+# ---- MangoHud overlay inside the sandbox --------------------------------------------------------------------
+# The host's MangoHud (/usr/lib/mangohud, packages mangohud / lib32-mangohud) is not visible inside a Flatpak
+# sandbox. The overlay there comes from the Flathub runtime extension org.freedesktop.Platform.VulkanLayer.MangoHud,
+# in the branch of the runtime Sober uses (read from Sober's own metadata); the launcher then starts Sober with
+# MANGOHUD=1 (flatpak run --env) and lets the sandbox read ~/.config/MangoHud. It is a Vulkan layer: with
+# Sober's OpenGL renderer nothing is drawn.
+MANGOHUD_EXT = "org.freedesktop.Platform.VulkanLayer.MangoHud"
+
+
+def _sober_runtime(d):
+    """Branch of the Freedesktop runtime Sober runs on ("24.08"), from its deployment's metadata file."""
+    try:
+        with open(os.path.join(d, "current/active/metadata"), encoding="utf-8") as f:
+            for line in f:
+                if line.startswith("runtime="):         # runtime=org.freedesktop.Platform/x86_64/24.08
+                    br = line.strip().rsplit("/", 1)[-1]
+                    return br if br and br.isascii() and br.replace(".", "").isalnum() else ""
+    except OSError:
+        pass
+    return ""
+
+
+def mangohud_info(d=None):
+    """{available, branch, ext, reason} for the MangoHud row of the 설정 page. Files only, no process."""
+    d = _deploy_dir() if d is None else d
+    if not d:
+        return {"available": False, "branch": "", "ext": "", "reason": tr("Sober가 설치되어 있지 않습니다")}
+    br = _sober_runtime(d)
+    if not br:
+        return {"available": False, "branch": "", "ext": "", "reason": tr("Sober가 쓰는 런타임 버전을 알 수 없습니다")}
+    ext = "%s//%s" % (MANGOHUD_EXT, br)
+    for base in ("/var/lib/flatpak", os.path.join(DATA, "flatpak")):
+        if os.path.exists(os.path.join(base, "runtime", MANGOHUD_EXT, os.uname().machine, br, "active")):
+            return {"available": True, "branch": br, "ext": ext, "reason": ""}
+    return {"available": False, "branch": br, "ext": ext,
+            "reason": tr("Flatpak용 MangoHud 확장(%s)이 없습니다. DelayOS에 깔린 MangoHud는 Sober 안에서 보이지 않습니다.") % ext}
+
+
+def mangohud_install():
+    """Install the Flatpak MangoHud extension for Sober's runtime from Flathub, where Sober itself is installed
+    (system or this user). Only on the button in the 설정 page; needs internet, may take a minute."""
+    import subprocess
+    d = _deploy_dir()
+    info = mangohud_info(d)
+    if info["available"]:
+        return {"ok": True, "text": tr("이미 설치되어 있습니다")}
+    if not info["ext"]:
+        return {"ok": False, "error": info["reason"]}
+    scope = "--system" if d.startswith("/var/") else "--user"
+    try:
+        r = subprocess.run(["flatpak", "install", "-y", "--noninteractive", scope, "flathub", info["ext"]],
+                           capture_output=True, text=True, timeout=1800)
+    except (OSError, subprocess.SubprocessError) as e:
+        return {"ok": False, "error": str(e)}
+    if r.returncode != 0:
+        return {"ok": False, "error": (r.stderr or r.stdout)[-300:]}
+    return {"ok": True, "text": tr("MangoHud 확장을 설치했습니다")}
+
+
+# ---- recent games (written by watch.py while Roblox runs) ------------------------------------------------------
+def _watch():
+    try:
+        import watch                # next to this file (not on sys.path when run as `python3 -I dsback.py`)
+    except ImportError:
+        here = os.path.dirname(os.path.abspath(__file__))
+        if here not in sys.path:
+            sys.path.append(here)
+        import watch
+    return watch
+
+
+def history():
+    """Recent games, most recent first: [{place, name, last, secs, count}] (name "" when it is not known)."""
+    return [{"place": e["place"], "name": e["name"], "last": e["last"], "secs": e["secs"], "count": e["count"]}
+            for e in _watch().hist_load()]
+
+
+def history_clear():
+    return {"ok": bool(_watch().hist_clear())}
+
+
+def history_remove(place):
+    return {"ok": bool(_watch().hist_remove(place))}
 
 
 # ---- diagnosis: why does Sober not start / show a graphics error / a Cloudflare page ---------------------------

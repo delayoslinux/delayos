@@ -23,8 +23,15 @@
 #     DELAY_PRESENT_MODE=fifo keeps vsync. NVIDIA: one queued frame.
 #   - 1 ns timer slack, inherited by flatpak, bwrap and Sober.
 #   - gamescope=1: full screen in gamescope with immediate flips.
-# Not applied: Proton/DXVK/VKD3D/SDL variables (Sober is none of these), MangoHud (needs the Flatpak
-# MangoHud extension, the host layer is not visible inside the sandbox).
+#   - mangohud=1: MANGOHUD=1 inside the sandbox. The host's MangoHud is not visible there; the overlay is the
+#     Flatpak extension org.freedesktop.Platform.VulkanLayer.MangoHud (the window only offers the switch when it
+#     is installed). xwayland=1: flatpak run --nosocket=wayland --socket=x11.
+# Not applied: Proton/DXVK/VKD3D/SDL variables (Sober is none of these).
+# Besides the settings (the same as launch.c, keep both in step):
+#   - a website's roblox-player: play link becomes a roblox://experiences/start link (ds_convert);
+#   - two clicks within 2 s start Roblox once ($XDG_RUNTIME_DIR/delaystrap-launch.lock holds the last launch time);
+#   - a link given while Sober runs closes it first (flatpak kill, waits up to 5 s);
+#   - watch.py is started detached (recent games, join/leave and start-up failure notifications).
 # 주의(성능): 이걸 바꾸면 느려져요 — 게임 실행 경로는 되도록 bash 내장 명령만 써요. 프로세스를 하나 띄울 때마다 시작이 늦어져요.
 case ${1-} in
   --play) shift ;;
@@ -32,6 +39,64 @@ case ${1-} in
   *) exec /usr/bin/delay-strap "$@" ;;
 esac
 S=org.vinegarhq.Sober
+
+# The 플레이 button of roblox.com: roblox-player:1+launchmode:play+...+placelauncherurl:<URL-encoded
+# https://.../PlaceLauncher.ashx?request=RequestGame|RequestGameJob|RequestPrivateGame|RequestFollowUser&placeId=..>
+# -> REPLY = roblox://experiences/start?placeId=.. (+gameInstanceId / accessCode or linkCode; or userId=..), with
+# launchData, joinAttemptId, joinAttemptOrigin, eventId when present. The text comes from a web page: every value
+# passed on is checked. Returns 1 (the link goes to Sober as it came) when it is not such a play link.
+# 아래 규칙은 apps/delaystrap/launch.c 의 convert() 와 글자 하나까지 같아야 해요. 내장 명령만 써요.
+ds_convert() {
+  local LC_ALL=C u=$1 f p k v mode='' plu='' dec pre q re
+  local req='' place='' game='' access='' linkc='' user='' ldata='' jid='' jorg='' event=''
+  local -a parts ps
+  re='^[!-~]+$'; [[ ${#u} -lt 4096 && $u =~ $re ]] || return 1
+  IFS=+ read -r -a parts <<< "$u"
+  for f in "${parts[@]}"; do
+    case $f in launchmode:*) mode=${f#launchmode:} ;; placelauncherurl:*) plu=${f#placelauncherurl:} ;; esac
+  done
+  [[ $mode == play && -n $plu ]] || return 1
+  re='^([A-Za-z0-9._~:/?&=-]|%[2-7][0-9A-Fa-f])+$'; [[ $plu =~ $re ]] || return 1     # only %20..%7F may be encoded
+  printf -v dec '%b' "${plu//%/\\x}"                                                   # URL-decode once
+  [[ $dec == *\?* ]] || return 1
+  pre=${dec%%\?*} q=${dec#*\?}; pre=${pre,,}
+  [[ $pre == https://*placelauncher.ashx ]] || return 1
+  IFS='&' read -r -a ps <<< "$q"
+  for p in "${ps[@]}"; do
+    [[ $p == *=* ]] || continue
+    k=${p%%=*} v=${p#*=}
+    case ${k,,} in
+      request) req=${v,,} ;; placeid) place=$v ;; gameid) game=$v ;; accesscode) access=$v ;; linkcode) linkc=$v ;;
+      userid) user=$v ;; launchdata) ldata=$v ;; joinattemptid) jid=$v ;; joinattemptorigin) jorg=$v ;; eventid) event=$v ;;
+    esac
+  done
+  local num='^[0-9]{1,19}$' code='^[A-Za-z0-9_-]{1,64}$' data='^[A-Za-z0-9%._~-]+$'
+  case $req in
+    requestfollowuser) [[ $user =~ $num ]] || return 1; REPLY="roblox://experiences/start?userId=$user" ;;
+    requestgame|requestgamejob|requestprivategame)
+      [[ $place =~ $num ]] || return 1; REPLY="roblox://experiences/start?placeId=$place"
+      if [[ $req == requestgamejob ]]; then [[ $game =~ $code ]] && REPLY+="&gameInstanceId=$game"
+      elif [[ $req == requestprivategame ]]; then
+        if [[ $access =~ $code ]]; then REPLY+="&accessCode=$access"; elif [[ $linkc =~ $code ]]; then REPLY+="&linkCode=$linkc"; fi
+      fi ;;
+    *) return 1 ;;
+  esac
+  [[ ${#ldata} -le 1024 && $ldata =~ $data ]] && REPLY+="&launchData=$ldata"
+  [[ $jid =~ $code ]] && REPLY+="&joinAttemptId=$jid"
+  [[ $jorg =~ $code ]] && REPLY+="&joinAttemptOrigin=$jorg"
+  [[ $event =~ $code ]] && REPLY+="&eventId=$event"
+  return 0
+}
+[[ ${1-} == roblox-player:* ]] && ds_convert "$1" && set -- "$REPLY" "${@:2}"
+# a process named exactly "sober" (what pkill -x sober matches); only looked for when a link is given
+sober_running() {
+  local p c
+  for p in /proc/[0-9]*/comm; do
+    c=''; { read -r c < "$p"; } 2>/dev/null
+    [[ $c == sober ]] && return 0
+  done
+  return 1
+}
 if [[ ! -e /var/lib/flatpak/app/$S/current/active && ! -e ${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/app/$S/current/active ]]; then
   exec /usr/bin/delay-strap --install "$@"
 fi
@@ -42,12 +107,14 @@ C=${XDG_CONFIG_HOME:-$HOME/.config}/delaystrap
 # 아래 설정 읽기는 apps/delaystrap/launch.c와 같은 내용이어야 해요. 한쪽만 고치면 동작이 달라져요.
 # launch.conf (written by the window, dsback.py OPT_DEFAULTS); values are [A-Za-z0-9,_-] only
 vsync=0 gamescope=0 cpus='' mem='' kill=0 nvframes=1 nvthreaded=''
+mangohud=0 xwayland=0 hist=1 notify_join=0 notify=1
 if [[ -r $C/launch.conf ]]; then
   while IFS='=' read -r k v || [[ -n $k ]]; do    # also a last line without a line end (launch.c reads it too)
     [[ $v =~ ^[A-Za-z0-9,_-]*$ ]] || continue     # as launch.c: a hand-edited bad value is ignored, not passed on
     case $k in
       vsync) vsync=$v ;; gamescope) gamescope=$v ;; cpus) cpus=$v ;; mem) mem=$v ;; kill) kill=$v ;;
-      nvframes) nvframes=$v ;; nvthreaded) nvthreaded=$v ;;
+      nvframes) nvframes=$v ;; nvthreaded) nvthreaded=$v ;; mangohud) mangohud=$v ;; xwayland) xwayland=$v ;;
+      history) hist=$v ;; notify_join) notify_join=$v ;; notify) notify=$v ;;
     esac
   done < "$C/launch.conf"
 fi
@@ -61,12 +128,42 @@ if [[ -e /proc/driver/nvidia/version ]]; then
 fi
 echo 1 2>/dev/null > /proc/$$/timerslack_ns
 [[ ${DELAYSTRAP_DRYRUN-} == 1 ]] && exec /usr/bin/true
+# One launch at a time: the lock file holds the time (epoch seconds) of the last launch; a second one within 2 s
+# (a double click, a page that opens the link twice) ends here. launch.c reads and writes the same file.
+L=${XDG_RUNTIME_DIR:+$XDG_RUNTIME_DIR/delaystrap-launch.lock}
+if [[ -n $L ]]; then
+  printf -v now '%(%s)T' -1; was=''
+  [[ -r $L ]] && { read -r was < "$L"; } 2>/dev/null
+  [[ $was =~ ^[0-9]{1,18}$ ]] && (( was > 0 && now >= was && now - was < 2 )) && exit 0
+  echo "$now" 2>/dev/null > "$L"
+fi
+# A link while Roblox is open: Sober would keep the game it is in. Close it (flatpak kill), wait until it is gone
+# (5 s at most), then start with the link. Without a link nothing is looked up and nothing is closed.
+closed=0
+if [[ -n ${1-} ]] && sober_running; then
+  /usr/bin/flatpak kill "$S"
+  for ((i = 0; i < 50; i++)); do
+    sober_running || break
+    /usr/bin/sleep 0.1
+    [[ -n $L ]] && { printf -v now '%(%s)T' -1; echo "$now" 2>/dev/null > "$L"; }
+  done
+  [[ -n $L ]] && { printf -v now '%(%s)T' -1; echo "$now" 2>/dev/null > "$L"; }
+  closed=1
+fi
 # opt-in extras (each costs a process, so only when switched on in the window)
-[[ $kill == 1 ]] && /usr/bin/pkill -u "$UID" -x sober
+[[ $kill == 1 && $closed == 0 ]] && /usr/bin/pkill -u "$UID" -x sober
 if [[ -s $C/with.list ]]; then          # 사용자 정의 연동: programs started with Roblox, one per line
   while IFS= read -r l; do [[ -n $l && $l != \#* ]] && /usr/bin/setsid -f /bin/sh -c "$l" </dev/null >/dev/null 2>&1; done < "$C/with.list"
 fi
-run=(/usr/bin/flatpak run "$S" "$@")
+# watch.py (recent games, join/leave and start-up failure notifications): in the background and in its own session,
+# so the start of Roblox does not wait for Python; it ends by itself when Sober is gone
+if [[ $hist == 1 || $notify_join == 1 || $notify != 0 ]]; then
+  /usr/bin/setsid /usr/bin/python3 -I /usr/share/delayos/apps/delaystrap/watch.py </dev/null >/dev/null 2>&1 &
+fi
+run=(/usr/bin/flatpak run)
+[[ $mangohud == 1 ]] && run+=(--env=MANGOHUD=1 --filesystem=xdg-config/MangoHud:ro)   # the Flatpak MangoHud extension
+[[ $xwayland == 1 ]] && run+=(--nosocket=wayland --socket=x11)                        # XWayland로 실행
+run+=("$S" "$@")
 if [[ $gamescope == 1 && -z ${GAMESCOPE_WAYLAND_DISPLAY-} && -x /usr/bin/gamescope ]]; then
   gs=(/usr/bin/gamescope -f --immediate-flips --force-grab-cursor)
   # the native mode of the first connected display (gamescope's own default output is 1280x720)

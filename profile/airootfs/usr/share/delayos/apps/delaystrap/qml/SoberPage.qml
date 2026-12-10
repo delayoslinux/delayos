@@ -1,4 +1,4 @@
-// 하는 일: 설정 페이지예요 — 프리셋(저지연/균형/고화질/저사양)과 Sober 설정 파일(config.json)의 모든 항목.
+// 하는 일: 설정 페이지예요 — 프리셋(저지연/균형/고화질/저사양), Sober 설정 파일(config.json)의 모든 항목, 실행 방식(MangoHud·XWayland).
 // 부르는 곳: main.qml 의 페이지 Loader(files.sober), `delaystrap --settings`, 마법사 2단계(Wizard.qml).
 import QtQuick
 import QtQuick.Layouts
@@ -15,7 +15,26 @@ Page {
     subtitle: qsTr("Sober 설정 파일(config.json)을 바꿉니다. 바꾸기 전 파일은 자동으로 백업됩니다.")
     readonly property var c: app.st.cfg || {}
     readonly property string preset: (app.st.opts || {}).preset || "latency"
+    readonly property var o: app.st.opts || {}
+    // MangoHud inside the sandbox needs the Flatpak extension of Sober's runtime (dsback.mangohud_info)
+    readonly property var mh: app.st.mangohud || ({ available: false, ext: "", reason: "" })
+    property bool mhBusy: false
 
+    // launch.conf switches (0|1), read by the launcher on every start
+    function setOpt(k, on) {
+        app.call("dsback.set_opt", [k, on ? "1" : "0"], function(r) {
+            if (!(r && r.ok)) toast.show(qsTr("저장하지 못했습니다"), "g:cross")
+            app.load()
+        })
+    }
+    function installMangoHud() {
+        pg.mhBusy = true
+        app.call("dsback.mangohud_install", [], function(r) {
+            pg.mhBusy = false
+            toast.show(r && r.ok ? (r.text || qsTr("MangoHud 확장을 설치했습니다")) : ((r && r.error) || qsTr("설치하지 못했습니다")), r && r.ok ? "g:check" : "g:cross")
+            app.load()
+        })
+    }
     function setKey(k, v) {
         app.call("dsback.set_key", [k, v], function(r) {
             if (r && r.ok) app.load(); else toast.show((r && r.error) || qsTr("저장하지 못했습니다"), "g:cross")
@@ -80,6 +99,18 @@ Page {
             SButton { text: qsTr("Roblox 설정 · FPS"); onClicked: app.go("roblox") }
             SButton { text: qsTr("실행 옵션"); onClicked: app.go("deploy") } } }
 
+    // 실행 방식: how the launcher starts Sober (launch.conf, not Sober's config.json)
+    SHeader { text: qsTr("실행 방식") }
+    // Without the extension the row says why and offers the install; the switch only shows when it can work.
+    SRow { icon: "g:monitor"; title: qsTr("MangoHud 오버레이")
+        subtitle: pg.mh.available ? qsTr("게임 화면에 FPS·프레임 시간·CPU/GPU 사용량을 보여 줍니다. Vulkan 렌더러에서만 보이고, 다음에 Roblox를 시작할 때 적용됩니다.")
+                                  : (pg.mh.reason || qsTr("지금은 쓸 수 없습니다")) + (pg.mh.ext ? " " + qsTr("[설치]를 누르면 Flathub에서 받습니다(인터넷 필요).") : "")
+        RowLayout { spacing: 8
+            SButton { visible: !pg.mh.available && !!pg.mh.ext; text: qsTr("설치"); busy: pg.mhBusy; enabled: !pg.mhBusy; onClicked: pg.installMangoHud() }
+            SToggle { visible: !!pg.mh.available; checked: !!pg.mh.available && pg.o.mangohud === "1"; onToggled: function(on) { pg.setOpt("mangohud", on) } } } }
+    SRow { icon: "g:monitor"; title: qsTr("XWayland로 실행"); subtitle: qsTr("Wayland 대신 X11(XWayland)로 Roblox를 엽니다. 화면이 뜨지 않거나 창·마우스가 이상할 때 켜 보세요. HiDPI는 Wayland에서만 동작합니다.")
+        SToggle { checked: pg.o.xwayland === "1"; onToggled: function(on) { pg.setOpt("xwayland", on) } } }
+
     SHeader { text: qsTr("게임") }
     SRow { icon: "g:web"; title: qsTr("서버 위치 표시"); subtitle: qsTr("게임에 들어갈 때 접속한 서버의 위치를 보여 줍니다")
         SToggle { checked: !!pg.c.server_location_indicator_enabled; onToggled: function(on) { pg.setKey("server_location_indicator_enabled", on) } } }
@@ -112,7 +143,7 @@ Page {
         SButton { text: qsTr("폴더 열기"); onClicked: sys.openUrl("file://" + String(app.st.cfgPath || "").replace(/\/[^\/]*$/, "")) } }
 
     SHeader { text: "DelayStrap" }
-    SRow { icon: "g:speaker"; title: qsTr("알림"); subtitle: qsTr("Sober 설치·업데이트가 끝나면 알림을 보냅니다(창이 뒤에 있을 때)")
+    SRow { icon: "g:speaker"; title: qsTr("알림"); subtitle: qsTr("Sober 설치·업데이트가 끝나면(창이 뒤에 있을 때), 그리고 Roblox가 시작하지 못하면 알림을 보냅니다")
         SToggle { checked: (app.st.opts || {}).notify !== "0"; onToggled: function(on) { app.call("dsback.set_opt", ["notify", on ? "1" : "0"], function() { app.load() }) } } }
     SRow { icon: "g:swap"; title: qsTr("설정 프로필"); subtitle: qsTr("DelayStrap과 Sober 설정 전체를 파일로 내보내거나 가져옵니다")
         RowLayout { spacing: 8

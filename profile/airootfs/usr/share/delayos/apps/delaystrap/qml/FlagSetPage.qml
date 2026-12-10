@@ -15,7 +15,14 @@ Page {
     // app.st.fflags(목록)를 "이름 → 값" 표로 바꿔 둔 거예요. 아래 스위치·슬라이더가 모두 이 표를 봐요. 값에 null 을 보내면 플래그를 지워요(= 자동)
     readonly property var f: { var m = {}; (app.st.fflags || []).forEach(function(x) { m[x.name] = x.value }); return m }
     function has(n) { return pg.f[n] !== undefined }
-    function setMany(m, okMsg) { app.call("dsback.set_fflags", [m], function(r) { if (r && r.ok) { app.load(); if (okMsg) toast.show(okMsg, "g:check") } else toast.show(qsTr("저장하지 못했습니다"), "g:cross") }) }
+    // r.kept: flags the user typed into config.json by hand are not removed by "자동" (dsback's flags-manifest.json);
+    // the FastFlag 편집기 can delete them after asking
+    function setMany(m, okMsg) { app.call("dsback.set_fflags", [m], function(r) {
+        if (r && r.ok) {
+            app.load()
+            if (r.kept && r.kept.length) toast.show(qsTr("config.json에 직접 넣은 플래그는 그대로 두었습니다: ") + r.kept.join(", "), "g:check")
+            else if (okMsg) toast.show(okMsg, "g:check")
+        } else toast.show(qsTr("저장하지 못했습니다"), "g:cross") }) }
     function set(n, v) { var m = {}; m[n] = v; setMany(m) }
     function profile(p) {
         var all = { perf: { FIntDebugForceMSAASamples: 1, DFIntCSGLevelOfDetailSwitchingDistance: 0, FIntFRMMaxGrassDistance: 0, FIntFRMMinGrassDistance: 0, DFFlagDebugPauseVoxelizer: true },

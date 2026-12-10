@@ -6,9 +6,9 @@ import QtQuick.Layouts
 import DelayUI
 import DelaySys
 
-// 로블록스 (org.delayos.delaystrap): DelayOS's own launcher for Roblox in Sober. First run: setup wizard;
-// after that: 홈 (play, Sober status) and the settings pages. Pages are Loaders: only the open one exists,
-// the first frame builds the sidebar and 홈 (or the wizard's first page) and nothing else.
+// 로블록스 (org.delayos.delaystrap): DelayOS's own launcher for Roblox in Sober. First run: one welcome screen
+// (Wizard.qml); after that: 홈 (play, recent games, Sober status) and the settings pages. Pages are Loaders: only
+// the open one exists, the first frame builds the sidebar and 홈 (or the welcome screen) and nothing else.
 Window {
     id: app
     width: 980; height: Math.min(680, Screen.desktopAvailableHeight - 40)
@@ -30,6 +30,34 @@ Window {
     property real frac: -1
     property string line: ""
     property string updateState: ""               // "" | "checking" | "none" | "available"
+    // ---- guided Sober setup (first start): the backend drives these through setupEvent(); 홈's play card shows
+    // them in place of the 플레이 button. Nothing here starts a process: this is only what the window shows.
+    property bool setupActive: false
+    property string setupStage: ""                // "install" | "terms" | "download" | "configure" | "start" | "manual" | "error"
+    property string setupText: ""                 // the line under "Roblox Player" ("" = the stage's own default text)
+    property real setupPercent: -1                // 0..100, below 0 = not known (the bar runs without a value)
+    property bool consentWanted: false            // 홈 opens the consent dialog while this is true
+    signal setupConsentAgreed()                   // [동의하고 계속]
+    signal setupConsentManual()                   // [Sober에서 직접 설정]
+    signal setupConsentCancelled()                // [취소], Esc, or 홈 was left while the dialog was open
+    onSetupConsentAgreed: startSetup()
+    onSetupConsentManual: launch(pendingUri)      // Sober's own first-start window, as before
+    // stage "" or "done" ends the setup view; every other stage shows it ("error" keeps the text with a 닫기 button)
+    function setupEvent(stage, text, percent) {
+        var s = String(stage || "")
+        if (s === "" || s === "done") { setupActive = false; setupStage = ""; setupText = ""; setupPercent = -1; return }
+        var p = Number(percent)
+        setupStage = s; setupText = String(text || ""); setupPercent = isNaN(p) || percent === undefined || percent === null ? -1 : Math.min(100, p)
+        // 홈 is shown once, when the setup begins: later events do not pull a person back from another page
+        if (!setupActive) { wizard = false; if (page !== "home") page = "home" }
+        setupActive = true
+    }
+    function setupCancel() {
+        var wasError = setupStage === "error"
+        setupActive = false; setupStage = ""; setupText = ""; setupPercent = -1
+        if (!wasError) { setupStopped = true; call("onboard.cancel", []) }
+    }
+    function openSetupConsent() { wizard = false; if (page !== "home") page = "home"; consentWanted = true }
     // weak PCs (DelayOS hardware tier low / potato): no background effects, no animated scrolling
     readonly property bool lowEnd: hwTier === "low" || hwTier === "potato"
     readonly property real zoom: Math.max(0.8, Math.min(1.5, (ui.zoom || 100) / 100))
@@ -53,6 +81,17 @@ Window {
     }
     function play(uri) {
         if (!st.installed) { playAfterInstall = true; pendingUri = uri || ""; page = "home"; wizard = false; installAsk++; return }
+        if (setupActive) return
+        // Roblox not downloaded by Sober yet: the guided setup (apps/delaystrap/onboard.py) after the consent dialog
+        call("onboard.need", [], function(r) {
+            if (r && r.need) { pendingUri = uri || ""; openSetupConsent() } else launch(uri) })
+    }
+    property bool setupStopped: false             // 취소 was pressed during the guided setup
+    function startSetup() {
+        setupStopped = false; setupEvent("terms", "", -1)
+        sys.spawn("sober-setup", ["/usr/bin/python3", "/usr/share/delayos/apps/delaystrap/onboard.py", "--agreed"])
+    }
+    function launch(uri) {
         sys.detach(["/usr/share/delayos/apps/delaystrap/launch", "--play"].concat(uri ? [uri] : []))
         // the link from the website has been used: before, every later 플레이 joined it again, and so did
         // starting DelayStrap from the menu (onActivated without arguments)
@@ -94,6 +133,11 @@ Window {
         function onActivated(args) { app.handleArgs(args); app.raise(); app.requestActivate(); sys.raiseWindow()
             if (app.pendingUri && app.st.installed && !app.playAfterInstall) app.play(app.pendingUri) }
         function onProcLine(id, l) {
+            if (id === "sober-setup") {            // "EV <tab> stage <tab> percent <tab> text"
+                var e = l.split("\t")
+                if (e[0] === "EV" && !app.setupStopped) app.setupEvent(e[1], e[3] || "", parseFloat(e[2]))
+                return
+            }
             if (id === "sober-check") { if (l.indexOf("org.vinegarhq.Sober") >= 0) app.updateState = "available"; return }
             if (id !== "sober-update" && id !== "sober-repair" && id !== "sober-remove") return
             app.line = l
@@ -102,6 +146,13 @@ Window {
             if (m) app.frac = Math.min(1, parseInt(m[1]) / 100)
         }
         function onProcDone(id, code) {
+            if (id === "sober-setup") {            // onboard.py: 0 = Roblox is downloaded, 2 = stopped, else failed
+                var stopped = app.setupStopped; app.setupStopped = false
+                if (code === 0) { app.setupEvent("done"); app.load(function() { app.launch(app.pendingUri) }) }
+                else if (stopped || code === 2) app.setupEvent("done")
+                else if (app.setupStage !== "error") app.setupEvent("error", qsTr("Sober 설정을 끝내지 못했습니다. 다시 시도하세요."), -1)
+                return
+            }
             if (id === "sober-check") { if (app.updateState === "checking") app.updateState = code === 0 ? "none" : ""; return }
             if (id !== "sober-update" && id !== "sober-repair" && id !== "sober-remove") return
             app.job = ""; app.updateState = code === 0 ? "none" : app.updateState
@@ -152,7 +203,8 @@ Window {
     // search index: words -> page (static, so typing costs a filter over ~60 short strings)
     // 주의(성능): 이걸 바꾸면 느려져요 — 검색 목록은 미리 적어 둔 고정 목록이라 글자마다 짧은 글 몇십 개만 훑어요
     readonly property var index: [
-        [qsTr("플레이 실행 게임 시작 Sober 상태"), "home"], [qsTr("Discord 디스코드 상태 표시 참가"), "integr"], [qsTr("서버 위치"), "integr"],
+        [qsTr("플레이 실행 게임 시작 Sober 상태"), "home"],  [qsTr("MangoHud 오버레이 FPS 표시"), "sober"], [qsTr("XWayland로 실행 X11"), "sober"], [qsTr("최근 플레이 최근에 한 게임 플레이 시간 기록 지우기"), "home"],
+        [qsTr("최근 플레이 기록 게임 이름 가져오기 roblox.com"), "integr"], [qsTr("게임 참가 나가기 알림"), "integr"], [qsTr("Discord 디스코드 상태 표시 참가"), "integr"], [qsTr("서버 위치"), "integr"],
         [qsTr("사용자 정의 연동 프로그램 함께 실행"), "integr"], [qsTr("수직 동기화 vsync 지연"), "deploy"], [qsTr("gamescope 전체 화면"), "deploy"],
         [qsTr("CPU 코어 제한 affinity"), "deploy"], [qsTr("메모리 제한"), "deploy"], [qsTr("다른 Roblox 종료"), "deploy"], [qsTr("캐시 정리 로그 정리"), "deploy"],
         [qsTr("NVIDIA 대기 프레임 스레드 최적화"), "deploy"], [qsTr("눈 효과 그러데이션 배경 이미지 GIF"), "look"], [qsTr("테마 강조 색 확대 축소 스크롤"), "look"],
@@ -191,7 +243,7 @@ Window {
             id: mainUi
             anchors.fill: parent
             visible: !app.wizard
-            TPageIn { target: mainUi }          // the wizard's 마침 / 닫기: the launcher fades up instead of popping in
+            TPageIn { target: mainUi }          // leaving the welcome screen: the launcher fades up instead of popping in
             sidebarWidth: 232
             sidebarColor: "transparent"; contentColor: "transparent"
             sidebar: [

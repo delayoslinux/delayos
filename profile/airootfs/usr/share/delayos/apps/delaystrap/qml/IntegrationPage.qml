@@ -1,5 +1,5 @@
-// 하는 일: 연동 기능 페이지예요 — Discord 표시, 서버 위치, Roblox 와 함께 켤 프로그램 목록.
-// 부르는 곳: main.qml 의 페이지 Loader(files.integr). dsback.set_key / integrations / set_integrations 를 써요.
+// 하는 일: 연동 기능 페이지예요 — 서버 위치, 플레이 기록·알림, Discord 표시, Roblox 와 함께 켤 프로그램 목록.
+// 부르는 곳: main.qml 의 페이지 Loader(files.integr). dsback.set_key / set_opt / integrations / set_integrations 를 써요.
 import QtQuick
 import QtQuick.Layouts
 import DelayUI
@@ -14,7 +14,9 @@ Page {
     title: qsTr("연동 기능")
     subtitle: qsTr("Roblox와 함께 동작하는 기능입니다.")
     readonly property var c: app.st.cfg || {}
+    readonly property var o: app.st.opts || {}
     property var cmds: []
+    function setOpt(k, on) { app.call("dsback.set_opt", [k, on ? "1" : "0"], function(r) { if (!(r && r.ok)) toast.show(qsTr("저장하지 못했습니다"), "g:cross"); app.load() }) }
     function setKey(k, v) { app.call("dsback.set_key", [k, v], function(r) { if (r && r.ok) app.load(); else toast.show((r && r.error) || qsTr("저장하지 못했습니다"), "g:cross") }) }
     function saveCmds() { app.call("dsback.set_integrations", [pg.cmds], function(r) { toast.show(r && r.ok ? qsTr("저장했습니다") : qsTr("저장하지 못했습니다"), r && r.ok ? "g:check" : "g:cross") }) }
     Component.onCompleted: app.call("dsback.integrations", [], function(r) { if (Array.isArray(r)) pg.cmds = r })
@@ -24,6 +26,15 @@ Page {
         SToggle { checked: !!pg.c.server_location_indicator_enabled; onToggled: function(on) { pg.setKey("server_location_indicator_enabled", on) } } }
     SRow { icon: "g:power"; title: qsTr("게임을 나가면 Sober 닫기"); subtitle: qsTr("끄면 게임에서 나와도 Roblox 앱 화면에 머뭅니다")
         SToggle { checked: !!pg.c.close_on_leave; onToggled: function(on) { pg.setKey("close_on_leave", on) } } }
+
+    // 플레이 기록: launch.conf options (dsback.set_opt), read by the log watcher and by 홈's 최근 플레이
+    SHeader { text: qsTr("플레이 기록") }
+    SRow { icon: "g:gamepad"; title: qsTr("최근 플레이 기록"); subtitle: qsTr("홈에 최근에 플레이한 게임과 플레이 시간을 보여 줍니다")
+        SToggle { checked: pg.o.history !== "0"; onToggled: function(on) { pg.setOpt("history", on) } } }
+    SRow { icon: "g:web"; title: qsTr("게임 이름 가져오기"); subtitle: qsTr("roblox.com에 장소 번호를 보내 공개된 게임 이름을 물어봅니다. 끄면 '장소 번호'로만 보입니다"); enabled: pg.o.history !== "0"
+        SToggle { checked: pg.o.history_names !== "0"; onToggled: function(on) { pg.setOpt("history_names", on) } } }
+    SRow { icon: "g:speaker"; title: qsTr("게임 참가·나가기 알림"); subtitle: qsTr("게임에 들어가거나 나올 때 바탕 화면 알림으로 알려 줍니다")
+        SToggle { checked: pg.o.notify_join === "1"; onToggled: function(on) { pg.setOpt("notify_join", on) } } }
 
     SHeader { text: "Discord" }
     SRow { icon: "g:web"; title: qsTr("게임 활동 표시 (Rich Presence)"); subtitle: qsTr("Discord 프로필에 지금 하는 게임을 보여 줍니다(Sober 기능, Discord 앱 필요)")
