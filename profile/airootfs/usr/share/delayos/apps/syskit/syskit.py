@@ -191,6 +191,7 @@ class Bridge(QObject):
         self._cbs = {}
         self._ids = itertools.count(1)
         self._pool_obj = None
+        self._trim = None
         self._procs = {}
         self._done.connect(self._deliver)
         self._accent = read_accent()
@@ -283,6 +284,29 @@ class Bridge(QObject):
             r = cb.call([QJSValue(payload)])
             if r.isError():
                 print("qml callback error (%s):" % name, r.toString(), file=sys.stderr)
+        if not self._cbs:
+            self._trim_later()
+
+    def _trim_later(self):
+        # Each pool thread gets its own C heap (glibc arena); what a call leaves there (the Store
+        # catalogue, package lists) stays mapped after the call: 64 MB in the Store. Two seconds after
+        # the last pending call, malloc_trim hands the free pages of every arena back (about 1 ms).
+        if self._trim is None:
+            from PySide6.QtCore import QTimer
+            self._trim = QTimer(self)
+            self._trim.setSingleShot(True)
+            self._trim.setInterval(2000)
+            self._trim.timeout.connect(self._do_trim)
+        self._trim.start()
+
+    def _do_trim(self):
+        if self._cbs:
+            return
+        try:
+            import ctypes
+            ctypes.CDLL(None).malloc_trim(0)
+        except Exception:
+            pass
 
     # ---- processes ----------------------------------------------------
     @Slot(str, "QVariantList")
