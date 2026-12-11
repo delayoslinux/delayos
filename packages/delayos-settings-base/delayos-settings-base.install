@@ -87,15 +87,15 @@ _wine_fonts() {
 _latency_cmdline() {
     f=/etc/default/grub
     [ -d /run/archiso ] && return 0
-    [ -f "$f" ] && [ ! -e /var/lib/delay/latency-cmdline-2.done ] || return 0
+    [ -f "$f" ] && [ ! -e /var/lib/delay/latency-cmdline-3.done ] || return 0
     grep -q '^GRUB_CMDLINE_LINUX_DEFAULT=.*split_lock_detect=off' "$f" || return 0
     changed=0
-    for o in workqueue.power_efficient=false usbhid.mousepoll=1 usbhid.kbpoll=1 usbhid.jspoll=1 audit=0 skew_tick=1; do
+    for o in workqueue.power_efficient=false usbhid.mousepoll=1 usbhid.kbpoll=1 usbhid.jspoll=1 audit=0 skew_tick=1 cgroup.memory=nokmem,nosocket; do
         k=${o%%=*}
         grep -q "^GRUB_CMDLINE_LINUX_DEFAULT=.*[\" ]$k=" "$f" && continue
         sed -i "s/^\(GRUB_CMDLINE_LINUX_DEFAULT=[\"']\)\(.*\)\([\"']\)\$/\1\2 $o\3/" "$f" && changed=1
     done
-    mkdir -p /var/lib/delay && : > /var/lib/delay/latency-cmdline-2.done
+    mkdir -p /var/lib/delay && : > /var/lib/delay/latency-cmdline-3.done
     if [ $changed = 1 ] && command -v grub-mkconfig >/dev/null && [ -e /boot/grub/grub.cfg ]; then
         grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1 || true
     fi
