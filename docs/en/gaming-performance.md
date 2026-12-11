@@ -286,7 +286,7 @@ Not forced. Put `delay-game %command%` in the Steam launch options of the game y
   `VKD3D_DISABLE_EXTENSIONS=VK_AMD_anti_lag` (VKD3D-Proton's official switch). VKD3D-Proton states that it does not yet
   take into account use together with frame generation. DXVK (D3D9–11) does not use this extension. This VM has no AMD GPU, so the latency reduction itself could not
   be measured.
-- Newest upscaler of the GPU's maker (round 18, on by default, `upscaler_latest=0` in `gaming.conf` or `DELAY_UPSCALER_LATEST=0` turns it off):
+- Newest upscaler of the GPU's maker (round 18; off by default since 2026-12-11 to match Windows, where the game's own upscaler runs: `upscaler_latest=1` in `gaming.conf` or `DELAY_UPSCALER_LATEST=1` turns it on):
   - NVIDIA RTX: Proton's NGX updater (`PROTON_ENABLE_NGX_UPDATER=1`) fetches NVIDIA's newest DLSS files, and dxvk-nvapi's driver-settings
     overrides choose the latest preset for Super Resolution and Ray Reconstruction (the DLSS 4 transformer model on RTX 40/50) and upgrade
     the game's Frame Generation (multi frame generation on RTX 50): what the NVIDIA app's "DLSS override" does on Windows. `dlss_latest=0` /

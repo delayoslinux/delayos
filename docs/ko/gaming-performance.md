@@ -278,7 +278,7 @@ ISO에는 모든 제조사 드라이버가 들어 있고, 설치된 시스템은
   `VKD3D_DISABLE_EXTENSIONS=VK_AMD_anti_lag`(VKD3D-Proton의 공식 스위치). VKD3D-Proton은 프레임 생성과 함께 쓸 때를 아직
   고려하지 않는다고 적고 있습니다. DXVK(D3D9~11)는 이 확장을 쓰지 않습니다. 이 VM에는 AMD GPU가 없어 지연 감소 자체는
   재지 못했습니다.
-- GPU 제조사의 최신 업스케일러(라운드 18, 기본으로 켜짐. `gaming.conf`의 `upscaler_latest=0` 또는 `DELAY_UPSCALER_LATEST=0`으로 끔):
+- GPU 제조사의 최신 업스케일러(라운드 18. 2026-12-11부터 윈도우처럼 기본으로 꺼짐(게임에 들어 있는 업스케일러 사용). `gaming.conf`의 `upscaler_latest=1` 또는 `DELAY_UPSCALER_LATEST=1`로 켬):
   - NVIDIA RTX: Proton의 NGX 업데이터(`PROTON_ENABLE_NGX_UPDATER=1`)가 NVIDIA의 최신 DLSS 파일을 받고, dxvk-nvapi의 드라이버 설정
     덮어쓰기가 Super Resolution과 Ray Reconstruction에 최신 프리셋(RTX 40/50에서는 DLSS 4 트랜스포머 모델)을 고르고 게임의 프레임
     생성을 올립니다(RTX 50은 멀티 프레임 생성). Windows에서 NVIDIA 앱의 "DLSS 오버라이드"가 하는 일입니다. DLSS만 끄려면

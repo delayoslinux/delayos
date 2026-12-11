@@ -72,8 +72,10 @@ fi
 if [[ ${DELAY_AMD_ANTI_LAG:-${o_antilag:-1}} == 0 ]]; then
   export VKD3D_DISABLE_EXTENSIONS=${VKD3D_DISABLE_EXTENSIONS:+$VKD3D_DISABLE_EXTENSIONS,}VK_AMD_anti_lag
 fi
-# Newest upscaler of the GPU's maker (gaming.conf upscaler_latest=0 / DELAY_UPSCALER_LATEST=0: the game's own)
-up_latest=${DELAY_UPSCALER_LATEST:-${o_up:-1}}
+# Newest upscaler of the GPU's maker: off by default (2026-12-11), as on Windows the game's own DLSS/FSR/XeSS runs
+# unless the user turns the override on; the newest models (DLSS 4 transformer) look better but cost frames.
+# gaming.conf upscaler_latest=1 / DELAY_UPSCALER_LATEST=1 turns it on (dlss_latest=1 for DLSS only).
+up_latest=${DELAY_UPSCALER_LATEST:-${o_up:-0}}
 # AMD RDNA 4 (RX 9000: graphics IP 12, PCI ids of Navi 48/44 as a fallback for kernels without ip_discovery):
 # Proton-CachyOS based Protons (proton-delayos, GE) fetch AMD's FSR 4 library and run it in games that ship
 # FSR 3.1, as AMD Software's "FSR 4 upgrade" does on Windows; other Protons ignore the variable. Not on RDNA 3
