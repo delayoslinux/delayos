@@ -1,5 +1,3 @@
-  # a licence link into /usr/share/doc (dropped by NoExtract; 2026-12-11: openvpn COPYING, COPYRIGHT.GPL) is harmless
-  case $l:$t in /usr/share/licenses/*:/usr/share/doc/*) continue ;; esac
 #!/usr/bin/env bash
 # 하는 일: DelayOS ISO를 만들어요 (패키지 빌드, 프로필 조립, mkarchiso, Secure Boot 서명까지).
 # 부르는 곳: 개발자가 Arch Linux에서 sudo ./build.sh로 직접 실행해요. 빌드 VM에서는 tools/vm/seed/iso-build.sh가 불러요.
@@ -1045,6 +1043,8 @@ broken=$(find / -xdev -xtype l 2>/dev/null | while IFS= read -r l; do
   t=$(readlink "$l")
   case $t in /dev/*|/proc/*|/run/*|../proc/*|../run/*) continue ;; esac
   case $l in /usr/share/delayos/recovery/image|/usr/share/icons/Papirus/*|/usr/share/icons/Papirus-Dark/*) continue ;; esac
+  # a licence link into /usr/share/doc (dropped by NoExtract; 2026-12-11: openvpn COPYING, COPYRIGHT.GPL) is harmless
+  case $l:$t in /usr/share/licenses/*:/usr/share/doc/*) continue ;; esac
   case $l in /usr/bin/sdpscanner6|/usr/share/licenses/python-jaraco.collections/LICENSE|/usr/share/licenses/lib32-e2fsprogs) continue ;; esac
   echo "$l -> $t"
 done)
