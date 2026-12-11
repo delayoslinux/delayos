@@ -557,6 +557,16 @@ def run(app_id, qml_path, context=None, widgets=False, single_instance=False, na
             import _thread
             _thread.start_new_thread(lazy.warm, ())
         QTimer.singleShot(500, _warm)
+
+    def _trim():
+        # what start-up freed (QML compile, module imports, the warm-up thread's arena) goes back to the
+        # system once, after the window is up
+        try:
+            import ctypes
+            ctypes.CDLL(None).malloc_trim(0)
+        except Exception:
+            pass
+    QTimer.singleShot(4000, _trim)
     rc = app.exec()
     app._delay_sig[2].setEnabled(False)
     # 끝낼 때는 QML 화면부터 지워요. 순서가 바뀌면 종료할 때 오류 로그가 쏟아져요.
