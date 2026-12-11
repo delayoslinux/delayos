@@ -166,7 +166,15 @@ pkgver=${_major}.${_minor}
 # cluster/server file systems and block drivers (GFS2, OCFS2, DLM, Ceph, DRBD, ORANGEFS, CODA, AFS, ZONEFS, OMFS, BEFS,
 # AFFS, MINIX, ROMFS) dropped. vmlinux 66.7 -> 61.8 MB (text+data+bss), bzImage 18.3 -> 17.3 MB.
 # Not changeable without EXPERT: DEBUG_MEMORY_INIT, MLX4_DEBUG; SCHED_INFO stays (selected by KVM).
-pkgrel=6
+# 7.3.7-7 (kopt, 12-12): PREEMPT_DYNAMIC off (full preemption fixed at build time; nothing in DelayOS switches preempt=,
+# and the static-call indirection on every preemption point goes: VM cyclictest avg -3%, syscall -2%); DYNAMIC_DEBUG,
+# MODULE_FORCE_UNLOAD, HWPOISON_INJECT, the hung-task/soft-/hard-lockup detectors (nowatchdog already stopped the last two
+# at boot), PROFILING, BLK_DEV_IO_TRACE, STACK_TRACER, HIST_TRIGGERS, blk-throttle and iocost (systemd IOWeight here goes
+# to BFQ; nothing sets io.max), the bzip2/lzma/lzo initramfs decompressors (mkinitcpio uses zstd, recovery xz). Measured
+# as groups on ThinLTO test builds, 2 alternating rounds: no group regressed. Kept: SCHED_CORE and UCLAMP_TASK (removing
+# them gained nothing measurable), the sha512 module hash (sha256 forces an RSA signing key type, the key is ECDSA).
+# Not changeable without EXPERT: DEBUG_BUGVERBOSE, SLUB_DEBUG; FUNCTION_GRAPH_TRACER stays (selected).
+pkgrel=7
 _srcname=linux-${pkgver}
 case "$_processor_opt" in
     generic_v1|"") _cpudesc="" ;;
@@ -247,7 +255,7 @@ source=(
 )
 b2sums=('3a1e78505f93384354c0e0561b88e46dbbb92e35d0a0187a65c385324a5c3491363dbba9fd7bf4f95a12e8b878fbdd74fbc216f1b461a1f4c1df516edd597efd'
         'SKIP'
-        '7e604b646e691db7fb68db1ede811763934406d2f4358e9e1723d28b5d4769cd06225e56282fbe66173f1b53b414fc37c612c1d6170c22c964f9f4b74d6569f6'
+        '9c70c1d26533bb71d1af2ccd27a9f2c9deb89b62ee64464a03b32aaf5ea71e31799f6bc9ad9ddce9152bd062798e16b2681492cee92525503e112504ccd7256e'
         '881dd404d7004c96c935785b6e648531515825b490e190a2b1a1ee9a0ba7071d0a1fc1724e95e61e6df3be05c6e4166e615dc1bfb24103b74af8b2692ca353aa'
         'ea8744b83bd4f711e41730a81a7fadb5b299a88f17d6b64f662c2fb8f7e07c9cd1af55284119783627926e169ebd987befdade79809f3d11b8fb20176461fbd2'
         '0d8aff8120ad9d3ce784da4a04802326d0a5d8d76893456d2a6fbdc53a10af94bb337fdd4066ff047c4140fe1563d0a47644293a8f25b81e112e3d526810c262'

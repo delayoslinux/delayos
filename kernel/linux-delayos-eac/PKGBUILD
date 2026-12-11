@@ -203,7 +203,8 @@ pkgver=${_major}.${_minor}
 # already catch overflows), DEBUG_MEMORY_INIT (a check per struct page at boot), X86_CPA_STATISTICS, and the debug-message
 # switches on hot paths: SCSI_LOGGING, SND_DEBUG, IWLWIFI/ATH10K/11K/12K/RTW88/RTW89/RTLWIFI/BRCM/MLX4 _DEBUG.
 # 7.3.7-4 (eac): the same kopt config changes as linux-delayos 7.3.7-6 (see its PKGBUILD).
-pkgrel=4
+# 7.3.7-5 (eac): the same config changes as linux-delayos 7.3.7-7 (see its PKGBUILD).
+pkgrel=5
 _srcname=linux-${pkgver}
 case "$_processor_opt" in
     generic_v1|"") _cpudesc="" ;;
@@ -285,7 +286,7 @@ source=(
 )
 b2sums=('3a1e78505f93384354c0e0561b88e46dbbb92e35d0a0187a65c385324a5c3491363dbba9fd7bf4f95a12e8b878fbdd74fbc216f1b461a1f4c1df516edd597efd'
         'SKIP'
-        '4939b4e6461eb38c4519a71e22b640b0a2caefbbf16fac409ac5870b2db7e5ccf9c40566211040d3950c5496688876704f811fee484553857b3fa57814dd08a5'
+        '8393d4056585d55c8d310d1897773983169f40daeb1dd80889bcc9fa020dc721511b5f32d28d01bcbbb7059349f6beaf59fbbeb2100d50b5ce74bde67ced7506'
         '881dd404d7004c96c935785b6e648531515825b490e190a2b1a1ee9a0ba7071d0a1fc1724e95e61e6df3be05c6e4166e615dc1bfb24103b74af8b2692ca353aa'
         'ea8744b83bd4f711e41730a81a7fadb5b299a88f17d6b64f662c2fb8f7e07c9cd1af55284119783627926e169ebd987befdade79809f3d11b8fb20176461fbd2'
         '0d8aff8120ad9d3ce784da4a04802326d0a5d8d76893456d2a6fbdc53a10af94bb337fdd4066ff047c4140fe1563d0a47644293a8f25b81e112e3d526810c262'
