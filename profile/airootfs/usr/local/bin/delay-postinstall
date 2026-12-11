@@ -259,8 +259,12 @@ while IFS=: read -r odev _; do
 done <<< "$others"
 if [[ -n $others ]] && (( same_disk )); then
   grub_set GRUB_TIMEOUT 3; grub_set GRUB_TIMEOUT_STYLE menu
-else
+elif [[ -n $others ]]; then
   grub_set GRUB_TIMEOUT 1; grub_set GRUB_TIMEOUT_STYLE hidden
+else
+  # DelayOS alone: no wait at all (1 s less per start). The recovery menu still comes up when Shift is
+  # held (keystatus in 45_delayos-recovery) and on its own after a start that did not finish.
+  grub_set GRUB_TIMEOUT 0; grub_set GRUB_TIMEOUT_STYLE hidden
 fi
 # Windows keeps the hardware clock in local time, Linux in UTC: next to Windows (found by os-prober)
 # every start of the other system showed a clock 9 hours
