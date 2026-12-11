@@ -159,7 +159,14 @@ pkgver=${_major}.${_minor}
 # enqueue, dequeue and context switch whenever either was built in), SCHED_STACK_END_CHECK (VMAP_STACK guard pages
 # already catch overflows), DEBUG_MEMORY_INIT (a check per struct page at boot), X86_CPA_STATISTICS, and the debug-message
 # switches on hot paths: SCSI_LOGGING, SND_DEBUG, IWLWIFI/ATH10K/11K/12K/RTW88/RTW89/RTLWIFI/BRCM/MLX4 _DEBUG.
-pkgrel=5
+# 7.3.7-6 (kopt, 12-11): KALLSYMS_ALL off (data symbols in kallsyms), the LSMs that are built in but never in the LSM list
+# (TOMOYO, SMACK, IPE, SAFESETID, LOADPIN), Xen and TDX guest support (Xen also took PARAVIRT_XXL: plain CPU instructions
+# instead of patched paravirt calls), DEBUG_WX (a page-table walk at boot), CPU_FREQ_STAT, GDB_SCRIPTS, FUNCTION_PROFILER,
+# CMA_DEBUGFS, RTW89_DEBUGFS (it selected RTW89_DEBUG, so opt 19b's RTW89_DEBUG off never held); NTSYNC built in;
+# cluster/server file systems and block drivers (GFS2, OCFS2, DLM, Ceph, DRBD, ORANGEFS, CODA, AFS, ZONEFS, OMFS, BEFS,
+# AFFS, MINIX, ROMFS) dropped. vmlinux 66.7 -> 61.8 MB (text+data+bss), bzImage 18.3 -> 17.3 MB.
+# Not changeable without EXPERT: DEBUG_MEMORY_INIT, MLX4_DEBUG; SCHED_INFO stays (selected by KVM).
+pkgrel=6
 _srcname=linux-${pkgver}
 case "$_processor_opt" in
     generic_v1|"") _cpudesc="" ;;
@@ -240,7 +247,7 @@ source=(
 )
 b2sums=('3a1e78505f93384354c0e0561b88e46dbbb92e35d0a0187a65c385324a5c3491363dbba9fd7bf4f95a12e8b878fbdd74fbc216f1b461a1f4c1df516edd597efd'
         'SKIP'
-        '64676e5405cf9a649537abcbf7869c790aa7660d33ca44c5eae0642934b00f0090dd1a61ccc0ec3edc17de0feea5516250258bfb469b3f92f2c0236c20ab5618'
+        '7e604b646e691db7fb68db1ede811763934406d2f4358e9e1723d28b5d4769cd06225e56282fbe66173f1b53b414fc37c612c1d6170c22c964f9f4b74d6569f6'
         '881dd404d7004c96c935785b6e648531515825b490e190a2b1a1ee9a0ba7071d0a1fc1724e95e61e6df3be05c6e4166e615dc1bfb24103b74af8b2692ca353aa'
         'ea8744b83bd4f711e41730a81a7fadb5b299a88f17d6b64f662c2fb8f7e07c9cd1af55284119783627926e169ebd987befdade79809f3d11b8fb20176461fbd2'
         '0d8aff8120ad9d3ce784da4a04802326d0a5d8d76893456d2a6fbdc53a10af94bb337fdd4066ff047c4140fe1563d0a47644293a8f25b81e112e3d526810c262'
@@ -572,7 +579,7 @@ _check_config() {
         "CONFIG_LOCALVERSION=\"${pkgbase#linux}\""
         'CONFIG_DEFAULT_HOSTNAME="delayos"'
         'CONFIG_SCHED_CLASS_EXT=y'
-        'CONFIG_NTSYNC=m'
+        'CONFIG_NTSYNC=y'
         'CONFIG_FUTEX=y'
         'CONFIG_LRU_GEN=y'
         'CONFIG_X86_AMD_PSTATE=y'
