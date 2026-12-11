@@ -1,6 +1,7 @@
 # DelayStrap (Roblox launcher around Sober): installed from the Delay Store, not part of the image.
-# What is generated next to these files on the PC (QML cache, the compiled launch program) is removed
-# with the package by delay-cache-build (delayos-apps).
+# The compiled launch program is shipped as usr/lib/delayos/delaystrap-launch (tools/content-pkgs.sh builds
+# it), never as apps/delaystrap/launch: 12.11 systems have that path unowned. delay-cache-build (delayos-apps)
+# links apps/delaystrap/launch to it and removes what it generated (QML cache, the link) with the package.
 usr/bin/delaystrap
 usr/bin/delay-strap
 usr/share/applications/org.delayos.delaystrap.desktop

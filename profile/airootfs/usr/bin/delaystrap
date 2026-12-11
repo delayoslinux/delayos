@@ -8,7 +8,7 @@
 #   delaystrap --play [URI]            start Roblox now
 #   delaystrap roblox://... | roblox-player:...    the browser's "Play" button (x-scheme-handler)
 # The desktop entry, roblox:// links and 플레이 use the C version of this file instead
-# (/usr/share/delayos/apps/delaystrap/launch, built from launch.c by delay-cache-build): the same steps
+# (/usr/share/delayos/apps/delaystrap/launch, a link delay-cache-build makes to /usr/lib/delayos/delaystrap-launch, built from launch.c): the same steps
 # without the ~0.8 ms that starting bash costs. Keep both in step. This one is the command-line version and
 # the fallback where no compiler is installed.
 # The play path is builtins only (no process before the exec of flatpak): stat Sober, read launch.conf,

@@ -203,11 +203,15 @@ cmd_install() {
   # DelayStrap's play path is C (delaystrap/launch.c). The installed system has no compiler (round 18 diet), so
   # delay-cache-build could only link it to the bash version; the package ships the program instead, built
   # here (static: no loader at start, glibc updates cannot break it). No compiler on this machine: bash version.
-  local lc=$dest/usr/share/delayos/apps/delaystrap
+  # It goes to /usr/lib/delayos/delaystrap-launch, never to apps/delaystrap/launch: 12.11 systems have that
+  # path already (delay-cache-build's link, owned by no package), and pacman stops the whole update on a
+  # file that exists. delay-cache-build links apps/delaystrap/launch (the path everything calls) to it.
+  local lc=$dest/usr/share/delayos/apps/delaystrap lb=$dest/usr/lib/delayos/delaystrap-launch
   if [[ -f $lc/launch.c ]]; then
+    mkdir -p "${lb%/*}"
     if command -v cc >/dev/null 2>&1 &&
-       { cc -O2 -s -static -o "$lc/launch" "$lc/launch.c" || cc -O2 -s -o "$lc/launch" "$lc/launch.c"; } >/dev/null 2>&1; then
-      chmod 755 "$lc/launch"
+       { cc -O2 -s -static -o "$lb" "$lc/launch.c" || cc -O2 -s -o "$lb" "$lc/launch.c"; } >/dev/null 2>&1; then
+      chmod 755 "$lb"
     else
       echo "content-pkgs: launch.c not built for $p (no compiler here; the bash version is used)" >&2
     fi

@@ -37,17 +37,17 @@ HOME=/root python3 /usr/share/delayos/apps/common/qmlcache.py "$@" >/dev/null 2>
 #    bash version /usr/bin/delaystrap takes its place
 ds=/usr/share/delayos/apps/delaystrap
 if [ -f $ds/launch.c ]; then
-  if command -v cc >/dev/null 2>&1; then
-    rm -f $ds/launch
+  rm -f $ds/launch
+  if [ -x /usr/lib/delayos/delaystrap-launch ]; then
+    # the package ships the program, built with it (tools/content-pkgs.sh; no compiler here since round 18).
+    # It lives outside $ds: 12.11 systems have $ds/launch from this script, owned by no package, and a
+    # package bringing that path stops pacman before any hook runs ("exists in filesystem").
+    ln -sf /usr/lib/delayos/delaystrap-launch $ds/launch
+  elif command -v cc >/dev/null 2>&1; then
     # static: no dynamic loader at every start (about 0.1 ms less, measured)
     cc -O2 -s -static -o $ds/launch $ds/launch.c >/dev/null 2>&1 || cc -O2 -s -o $ds/launch $ds/launch.c >/dev/null 2>&1 ||
       ln -sf /usr/bin/delaystrap $ds/launch
-  elif [ -x $ds/launch ] && [ ! -L $ds/launch ]; then
-    # round 20: no compiler on the installed system (round 18 diet), so the package ships the program, built with it
-    # (tools/content-pkgs.sh install). A static file does not depend on glibc or Python: it stays as it is.
-    :
   else
-    rm -f $ds/launch
     ln -sf /usr/bin/delaystrap $ds/launch
   fi
 elif [ -d $ds ]; then
