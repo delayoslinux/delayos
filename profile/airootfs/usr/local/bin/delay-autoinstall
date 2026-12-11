@@ -639,6 +639,20 @@ class Run:
                 self.chroot(["locale-gen"], check=False)
         with open(TARGET + "/etc/locale.conf", "w") as f:
             f.write("LANG=%s\nLC_MESSAGES=%s\n" % (lang, lang))
+        # keyboard layout, input method, Plasma language: delay-postinstall (inside delay-deploy apply) ran before
+        # this locale.conf existed and set up English, so the chosen language is applied here (as delay-postinstall
+        # does for the installer: Korean gets kr104 + Hangul, others keep the keyboard with "us" first)
+        if lang != "en_US.UTF-8" and os.path.exists(TARGET + "/usr/lib/delayos/delay-setlang"):
+            ko = lang.lower().startswith("ko")
+            self.chroot(["/usr/lib/delayos/delay-setlang"] + ([] if ko else ["--keep-keyboard"]) + [lang], check=False)
+            conf = TARGET + "/etc/pacman.conf"
+            if ko and os.path.exists(conf):
+                with open(conf, encoding="utf-8") as f:
+                    pc = f.read()
+                if not re.search(r"^NoExtract *= *etc/skel/Pictures/\*", pc, re.M):
+                    pc = pc.replace("[options]", "[options]\nNoExtract = etc/skel/Pictures/*", 1)
+                    with open(conf, "w", encoding="utf-8") as f:
+                        f.write(pc)
         # time zone: the plan's; without one Asia/Seoul for Korean, UTC otherwise (as the installer, docs/en/i18n.md)
         dtz = "Asia/Seoul" if lang.startswith("ko") else "UTC"
         tz = p.get("TIMEZONE") or dtz
