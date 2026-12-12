@@ -18,7 +18,8 @@ import DelayUI
 
 // Right half of the DelayOS top bar (ui-spec 3.1) or the taskbar tray + clock (3.4).
 //  top bar, left -> right: [Delay Engine n] [power] [focus bell] [bluetooth] [(wifi vol battery%)] [date] [time]
-//  taskbar, left -> right: [power] [display] [wifi] [vol] [battery] [time/date] [bell]
+//  taskbar / system pill, left -> right: [vol] [battery] (part "left") | tray icons, 한/A last | [network]
+//  [time/date] [bell] (part "right"); part "all" (layouts made before 12-12): [vol] [battery] [network] [time/date] [bell]
 // The wifi/sound/battery cluster opens the Control Center (org.delayos.controlcenter, Meta+A),
 // the date/time opens the calendar (org.delayos.calendar).
 PlasmoidItem {
@@ -27,6 +28,9 @@ PlasmoidItem {
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
 
     readonly property bool taskbar: Plasmoid.configuration.mode === "taskbar"
+    // taskbar / pill only: which side of the tray this instance is ("left", "right" or "all": one instance right of it)
+    readonly property string part: Plasmoid.configuration.part || "all"
+    readonly property bool leftPart: taskbar && part === "left"
     readonly property bool dark: Kirigami.Theme.backgroundColor.hslLightness < 0.5
     readonly property color fg: dark ? Theme.text1 : "#1F1F23"
     readonly property color fg2: dark ? "#D5D9E0" : "#2A2D33"
@@ -213,9 +217,9 @@ PlasmoidItem {
         id: full
         // margin the panel containment leaves right of this applet (positions are from the screen edge)
         readonly property real rightExtra: { width; Window.width; return Math.max(0, Window.width - mapToItem(null, 0, 0).x - width) }
-        Layout.preferredWidth: (root.taskbar ? tbRow.implicitWidth + 12 + peekWidth : topRow.implicitWidth + 16 - 8)
+        Layout.preferredWidth: (root.taskbar ? tbRow.implicitWidth + (root.leftPart ? 0 : 12) + peekWidth : topRow.implicitWidth + 16 - 8)
         // taskbar: the "show desktop" strip at the very right edge, as on Windows (GitHub issue #1)
-        readonly property real peekWidth: root.taskbar ? 8 : 0
+        readonly property real peekWidth: root.taskbar && !root.leftPart ? 8 : 0
         Layout.minimumWidth: Layout.preferredWidth
         Layout.fillHeight: true
 
@@ -289,22 +293,28 @@ PlasmoidItem {
             id: tbRow
             visible: root.taskbar
             anchors.right: parent.right
-            anchors.rightMargin: 12 - 6 + full.peekWidth - full.rightExtra
+            anchors.rightMargin: root.leftPart ? 0 : 12 - 6 + full.peekWidth - full.rightExtra
             anchors.verticalCenter: parent.verticalCenter
             spacing: 0
 
-            Btn {
+            Btn {   // volume + battery (left of the tray icons in the pill)
                 padX: 8
+                shown: root.part !== "right"
                 active: root.ccOpen
                 onClicked: act.toggle("controlcenter", root)
-                Glyph { anchors.verticalCenter: parent.verticalCenter; name: "zap"; size: 13; stroke: 1.4; color: root.profile === "performance" ? root.accent : root.fg }
-                Glyph { anchors.verticalCenter: parent.verticalCenter; name: "sun"; size: 14; color: root.fg }
-                Glyph { anchors.verticalCenter: parent.verticalCenter; name: root.netGlyph; size: 14; color: root.fg }
                 Glyph { anchors.verticalCenter: parent.verticalCenter; name: root.muted ? "volume-x" : (root.volPercent < 0.34 ? "volume-low" : "volume"); size: 14; color: root.fg }
                 BatteryGlyph { visible: root.hasBattery; anchors.verticalCenter: parent.verticalCenter }
             }
+            Btn {   // network, right next to the clock (the tray's last icon, 한/A, is left of it)
+                padX: 8
+                shown: !root.leftPart
+                active: root.ccOpen
+                onClicked: act.toggle("controlcenter", root)
+                Glyph { anchors.verticalCenter: parent.verticalCenter; name: root.netGlyph; size: 14; color: root.fg }
+            }
             Btn {
                 padX: 6
+                shown: !root.leftPart
                 active: root.calOpen
                 onClicked: act.toggle("calendar")
                 Column {
@@ -315,6 +325,7 @@ PlasmoidItem {
             }
             Btn {
                 padX: 6
+                shown: !root.leftPart
                 active: root.ccOpen
                 onClicked: act.toggle("controlcenter", root)
                 Glyph { anchors.verticalCenter: parent.verticalCenter; name: "bell"; size: 14; color: root.dnd ? root.accent : root.fg }
@@ -323,7 +334,7 @@ PlasmoidItem {
         // show desktop: a click on the last pixels of the bar (the screen corner) minimises every window, a
         // second click brings them back (KWin's "Show Desktop"); a thin line marks it while the pointer is on it
         MouseArea {
-            visible: root.taskbar
+            visible: root.taskbar && !root.leftPart
             anchors.right: parent.right
             anchors.rightMargin: -full.rightExtra
             width: full.peekWidth + full.rightExtra

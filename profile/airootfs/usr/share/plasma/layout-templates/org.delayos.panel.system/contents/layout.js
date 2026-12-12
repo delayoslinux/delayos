@@ -26,6 +26,11 @@ for (var pid in popups) {
     if (popups[pid]) pw.globalShortcut = popups[pid];
 }
 
+// right end, left -> right (user, 12-12): [volume battery] [tray icons, fcitx5 한/A last] [network clock bell]
+var statusL = sys.addWidget("org.delayos.status");
+statusL.currentConfigGroup = ["General"];
+statusL.writeConfig("mode", "taskbar");
+statusL.writeConfig("part", "left");      // volume + battery, left of the tray
 var tray = sys.addWidget("org.kde.plasma.systemtray");
 tray.currentConfigGroup = ["General"];
 tray.writeConfig("knownItems", known);     // never auto-add a tray plasmoid later
@@ -35,3 +40,4 @@ tray.reloadConfig();
 var status = sys.addWidget("org.delayos.status");
 status.currentConfigGroup = ["General"];
 status.writeConfig("mode", "taskbar");     // tray-side status buttons + the two-line clock
+status.writeConfig("part", "right");     // network, clock, bell: right of the tray

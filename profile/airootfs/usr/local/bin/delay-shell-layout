@@ -97,6 +97,18 @@ case "${1:-status}" in
     "$Q" org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null 2>&1
     set_ look "${2:-dark}" ;;
   sync-look)
+    # once (12-12): the pill became [volume battery] [tray icons, 한/A] [network clock bell] — two status widgets
+    # around the tray. A split/taskbar layout made before that has one status widget right of the tray: rebuild
+    # it from its template (pins are kept) so it gets the new order.
+    # 한 번만: 예전 배치(상태 위젯 하나)를 새 순서(소리·배터리 | 트레이·한/A | 네트워크·시계)로 다시 만들어요
+    if [[ $(cfg delayosrc Shell PillRev 0) != 1 ]]; then
+      lay=$(get layout taskbar)
+      if [[ $lay == split || $lay == taskbar ]]; then
+        old=$(ps_eval 'var n = 0; panels().forEach(function (p) { p.widgets("org.delayos.status").forEach(function (w) { w.currentConfigGroup = ["General"]; if (w.readConfig("mode") == "taskbar" && !w.readConfig("part")) n++; }); }); print(n);' 2>/dev/null)
+        [[ $old =~ ^[1-9] ]] && apply_layout "$lay"
+      fi
+      set_ PillRev 1
+    fi
     # called by the status plasmoid when the colour scheme flips (delay-darkmode, Settings) and once at
     # every login. Read with awk (/etc/xdg first, the user's file over it, as KConfig cascades): three
     # kreadconfig6 starts were about 60 ms of CPU in the middle of the login.

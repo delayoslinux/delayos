@@ -6,5 +6,7 @@
   <group name="General">
     <!-- "topbar" (dock + top bar look) or "taskbar" (full-width bottom bar) -->
     <entry name="mode" type="String"><default>topbar</default></entry>
+    <!-- taskbar / pill: "left" (volume, battery: left of the tray), "right" (network, clock, bell), "all" -->
+    <entry name="part" type="String"><default>all</default></entry>
   </group>
 </kcfg>
