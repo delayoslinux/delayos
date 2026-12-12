@@ -169,10 +169,19 @@ Window {
             }
         }
 
-        // 1: choose (several at once)
-        ColumnLayout {
+        // 1: choose (several at once). Scrolls inside the page area: at 125/150 % or in a small window the cards
+        // used to run on under the 적용 button and out of the window. (6 px each side keep focus rings and the
+        // select pop unclipped.)
+        Flickable {
             visible: win.pageIdx === 1
-            width: parent.width
+            x: -6; width: parent.width + 12; height: parent.height
+            contentHeight: choose.implicitHeight + 12
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+        ColumnLayout {
+            id: choose
+            x: 6; y: 6
+            width: parent.width - 12
             spacing: 10
             SText { Layout.alignment: Qt.AlignHCenter; text: qsTr("이 PC에서 어떤 앱을 실행할까요?"); font.pixelSize: 28; font.weight: Font.DemiBold }
             SText { Layout.alignment: Qt.AlignHCenter; Layout.maximumWidth: 600; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; role: "sub"; font.pixelSize: 14
@@ -204,6 +213,7 @@ Window {
                     MouseArea { id: ama; anchors.fill: parent; z: -1; hoverEnabled: true; onClicked: win.setWant(modelData.key, !acard.sel) }
                 }
             }
+        }
         }
 
         // 2: applying

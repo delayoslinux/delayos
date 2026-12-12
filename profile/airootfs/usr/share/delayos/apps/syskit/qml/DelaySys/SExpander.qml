@@ -19,7 +19,7 @@ Rectangle {
     function highlight() { head.highlight() }
     Layout.fillWidth: true
     radius: Theme.rMd
-    SLight { radius: root.radius }
+    SLight { z: 0; radius: root.radius }
     color: Theme.card
     border.width: Theme.dark ? 0 : 1
     border.color: "#E9E9EC"

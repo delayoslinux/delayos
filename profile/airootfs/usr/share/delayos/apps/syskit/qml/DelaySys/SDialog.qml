@@ -29,7 +29,7 @@ Item {
     Rectangle { id: backdrop; anchors.fill: parent; color: Qt.rgba(0,0,0,0.45); MouseArea { anchors.fill: parent } }
     Rectangle {
         id: card
-        SLight { radius: Theme.rDialog }
+        SLight { z: 0; radius: Theme.rDialog }
         anchors.centerIn: parent
         width: root.cardWidth
         height: lay.implicitHeight + 48
