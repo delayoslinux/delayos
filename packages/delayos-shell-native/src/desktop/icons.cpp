@@ -321,7 +321,8 @@ public:
             else if (int(i) == hover_) c.round(bg, theme::T::rXs, Color::white(.14f));
             if (pixman_image_t *im = icon::get(e.icon, px)) {
                 int iw = pixman_image_get_width(im), ih = pixman_image_get_height(im);
-                c.image(im, c.px(r.x + r.w / 2) - iw / 2, c.px(r.y + 6) + (px - ih) / 2);
+                // image() takes logical coordinates; centre in device pixels, then divide back
+                c.image(im, float(c.px(r.x + r.w / 2) - iw / 2) / c.scale(), float(c.px(r.y + 6) + (px - ih) / 2) / c.scale());
             }
             float y = r.y + 6 + isize_ + 6 + e.l1.ascent();
             label(c, e.l1, r, y);
