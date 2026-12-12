@@ -1,0 +1,21 @@
+// 하는 일: 바탕 화면 (네이티브 셸에서는 plasmashell 이 없어서 여기서 그려요):
+//          모니터마다 배경 그림(맨 아래 층), 주 모니터에는 바탕 화면 아이콘(바탕 화면 폴더), 빈 곳 오른쪽 클릭 메뉴,
+//          빈 바탕 화면에서 글자를 치면 검색 창(commandbar)으로 넘기기.
+// 부르는 곳: 시작 훅(init phase 1). 배경 고르기·그리기는 wallpaper.cpp, 아이콘과 메뉴는 icons.cpp.
+#pragma once
+#include <string>
+#include <pixman.h>
+#include "wl/wl.h"
+
+namespace ds::desktop {
+void start();
+// wallpaper.cpp: the image to show on a screen of this size (DT-01/02), "" when none is installed
+std::string wallpaper_file(int device_w, int device_h, bool dark);
+// decode `path` (JPEG or PNG) and draw it scaled and cropped (fill mode 2) over the w x h target
+bool draw_cover(const std::string &path, pixman_image_t *dst, int w, int h);
+// icons.cpp
+void icons_start();
+void desktop_menu(Output *o, float x, float y);   // CM-50: right-click on the empty desktop
+void type_to_search(const char *utf8);             // DT-08: typing on the empty desktop
+void deselect();                                   // left click on the empty desktop
+}
