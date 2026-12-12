@@ -92,8 +92,10 @@ mode_of() { # $1 = path relative to airootfs
     /etc/grub.d/*) MODE=755 ;;
     *) MODE=644
        if [[ -x $TREE/$1 && ! -d $TREE/$1 ]]; then
-         IFS= read -r -n2 sb < "$TREE/$1" 2>/dev/null || true
-         if [[ $sb == '#!' ]]; then MODE=755; fi
+         # "#!/hint/bash" (makepkg.conf.d) only names the syntax: sourced, never run, so 644. Git keeps the
+         # scripts as 100755 (a clone gives the same modes as the Windows tar, which marks every #! file)
+         IFS= read -r -n7 sb < "$TREE/$1" 2>/dev/null || true
+         if [[ $sb == '#!'* && $sb != '#!/hint' ]]; then MODE=755; fi
        fi ;;
   esac
   return 0
