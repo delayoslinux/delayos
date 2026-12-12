@@ -9,6 +9,8 @@ namespace ds {
 extern bool g_debug, g_perf;
 // time of the input event that started the work now being drawn (0 = none)
 extern uint64_t g_input_us;
+// true while a key or button handler runs: damage it causes is committed without waiting for the frame callback
+extern bool g_input_urgent;
 void perf_mark_input();               // call at the top of an input/D-Bus handler
 void perf_report(const char *what);   // call right after wl_surface.commit
 }

@@ -86,7 +86,9 @@ struct WlListeners {
         perf_mark_input();
         Wl &w = Wl::get();
         w.last_serial = serial;
+        g_input_urgent = true;
         if (w.pointer_focus) w.pointer_focus->pointer_button(button, state == WL_POINTER_BUTTON_STATE_PRESSED, float(w.px_), float(w.py_));
+        g_input_urgent = false;
     }
     static void p_axis(void *, wl_pointer *, uint32_t, uint32_t axis, wl_fixed_t v) {
         Wl &w = Wl::get();
@@ -149,7 +151,9 @@ struct WlListeners {
         e.super = xkb_state_mod_name_is_active(w.xkb, XKB_MOD_NAME_LOGO, XKB_STATE_MODS_EFFECTIVE) > 0;
         if (e.pressed && w.keymap_ && xkb_keymap_key_repeats(w.keymap_, e.keycode)) w.start_repeat(e);
         else if (!e.pressed && w.repeat_ev_.keycode == e.keycode) w.stop_repeat();
+        g_input_urgent = true;
         if (w.keyboard_focus) w.keyboard_focus->key(e);
+        g_input_urgent = false;
     }
     static void k_mods(void *, wl_keyboard *, uint32_t, uint32_t dep, uint32_t lat, uint32_t lock, uint32_t group) {
         Wl &w = Wl::get();
@@ -273,7 +277,9 @@ void Wl::start_repeat(const KeyEvent &e) {
 
 void Wl::repeat_tick() {
     repeat_timer_ = -1;
+    g_input_urgent = true;
     if (keyboard_focus) keyboard_focus->key(repeat_ev_);
+    g_input_urgent = false;
     if (repeat_ev_.keycode) repeat_timer_ = Loop::get().after(1000 / repeat_rate, [this] { repeat_tick(); });
 }
 

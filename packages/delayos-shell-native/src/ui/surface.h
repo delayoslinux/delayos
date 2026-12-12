@@ -73,7 +73,7 @@ public:
     // internal (called by the Wayland listeners)
     void on_configure(uint32_t serial, uint32_t w, uint32_t h);
     void on_scale(float s);
-    void on_frame();
+    void on_frame(wl_callback *cb);
     void on_release(wl_buffer *b);
     void render();
 
@@ -101,6 +101,7 @@ private:
     pixman_region32_t damage_;          // device pixels, since the last commit
     bool configured_ = false, mapped_ = false, want_map_ = false;
     bool frame_pending_ = false, render_queued_ = false;
+    wl_callback *frame_cb_ = nullptr;   // the newest frame request; older ones (an input commit came between) are ignored
     int bw_ = 0, bh_ = 0;               // buffer size in device pixels
     void create();
     void queue_render();

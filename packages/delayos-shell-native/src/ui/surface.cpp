@@ -35,8 +35,7 @@ void surf_pref_transform(void *, wl_surface *, uint32_t) {}
 const wl_surface_listener surf_l = {surf_enter, surf_leave, surf_pref_scale, surf_pref_transform};
 
 void frame_done(void *d, wl_callback *cb, uint32_t) {
-    wl_callback_destroy(cb);
-    static_cast<Surface *>(d)->on_frame();
+    static_cast<Surface *>(d)->on_frame(cb);
 }
 const wl_callback_listener frame_l = {frame_done};
 
@@ -46,6 +45,7 @@ const wl_buffer_listener buf_l = {buf_release};
 } // namespace
 
 Surface::~Surface() {
+    if (frame_cb_) wl_callback_destroy(frame_cb_);   // no frame_done into a deleted surface (menus, popups)
     for (auto &b : buf_) free_buf(b);
     if (blur_) org_kde_kwin_blur_release(blur_);
     if (frac_) wp_fractional_scale_v1_destroy(frac_);
@@ -143,7 +143,9 @@ void Surface::invalidate(const Rect &r) {
 }
 
 void Surface::queue_render() {
-    if (render_queued_ || frame_pending_ || !configured_) return;
+    // a key press or a click draws at once even while the last frame is still on screen (S2: 12 ms -> paint
+    // time); animation ticks and pointer motion wait for the frame callback as before
+    if (render_queued_ || !configured_ || (frame_pending_ && !g_input_urgent)) return;
     render_queued_ = true;
     Loop::get().defer([this] { render_queued_ = false; render(); });
 }
@@ -170,7 +172,10 @@ void Surface::on_scale(float s) {
     if (configured_ && mapped_) { resized(); invalidate(); }
 }
 
-void Surface::on_frame() {
+void Surface::on_frame(wl_callback *cb) {
+    wl_callback_destroy(cb);
+    if (cb != frame_cb_) return;   // superseded by a later commit: only the newest one paces animation
+    frame_cb_ = nullptr;
     frame_pending_ = false;
     if (animating()) invalidate();
     if (pixman_region32_not_empty(&damage_)) render();
@@ -249,8 +254,8 @@ void Surface::render() {
     pixman_region32_clear(&damage_);
     if (viewport_) wp_viewport_set_destination(viewport_, w_, h_);
     else wl_surface_set_buffer_scale(surf_, int(scale_));
-    wl_callback *cb = wl_surface_frame(surf_);
-    wl_callback_add_listener(cb, &frame_l, this);
+    frame_cb_ = wl_surface_frame(surf_);   // an older pending one stays alive and is ignored when it fires
+    wl_callback_add_listener(frame_cb_, &frame_l, this);
     frame_pending_ = true;
     b->busy = true;
     wl_surface_commit(surf_);
