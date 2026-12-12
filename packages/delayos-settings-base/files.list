@@ -95,6 +95,7 @@ usr/lib/delayos/delay-splash-handoff
 usr/lib/delayos/delay-nopass-login
 etc/pacman.d/hooks/64-delay-grub-bios.hook
 etc/pacman.d/hooks/65-delay-grub-ko.hook
+etc/pacman.d/hooks/96-delay-grub-regen.hook
 usr/share/polkit-1/actions/org.delayos.recovery.policy
 # render profile: software rendering without a GPU
 etc/xdg/plasma-workspace/env/delay-render.sh

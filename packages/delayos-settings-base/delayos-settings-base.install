@@ -96,9 +96,11 @@ _latency_cmdline() {
         sed -i "s/^\(GRUB_CMDLINE_LINUX_DEFAULT=[\"']\)\(.*\)\([\"']\)\$/\1\2 $o\3/" "$f" && changed=1
     done
     mkdir -p /var/lib/delay && : > /var/lib/delay/latency-cmdline-3.done
-    if [ $changed = 1 ] && command -v grub-mkconfig >/dev/null && [ -e /boot/grub/grub.cfg ]; then
-        grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1 || true
-    fi
+    # never grub-mkconfig here: in the same transaction as a kernel upgrade the kernel image is not in /boot
+    # yet (mkinitcpio's remove hook took it, 90-mkinitcpio-install brings it back at the end), and the menu
+    # came out with linux-lts first (unsigned: "bad shim signature" with Secure Boot). 96-delay-grub-regen.hook
+    # writes the menu after the kernel hooks.
+    [ $changed = 1 ] && : > /var/lib/delay/grub-regen
     return 0
 }
 

@@ -109,9 +109,11 @@ setup() {
     # transaction: the menu is written in the new language now
     if [[ -n $l && ${l%%_*} != en && -e $d/${l%%_*}.mo ]] && ! grep -q "^  set lang=${l%%_*}_" "$cfg"; then old=1; fi
     # 안전장치: 스냅샷으로 부팅한 상태(systemd.volatile=overlay)에서는 부팅 메뉴를 다시 쓰지 않아요.
-    if (( old )) && ! grep -q 'systemd.volatile=overlay' /proc/cmdline 2>/dev/null \
-       && command -v grub-mkconfig >/dev/null; then
-      grub-mkconfig -o "$cfg" >/dev/null 2>&1 || true
+    # --migrate runs from 65-delay-grub-ko.hook, before 90-mkinitcpio-install: in a transaction that also
+    # upgrades the kernel its image is not in /boot yet, and a menu written now put linux-lts first. Only a
+    # flag here; 96-delay-grub-regen.hook writes the menu after the kernel hooks.
+    if (( old )); then
+      mkdir -p /var/lib/delay && : > /var/lib/delay/grub-regen
     fi
   fi
   return 0

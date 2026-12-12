@@ -226,6 +226,17 @@ reverse_sorted_list=$(echo $list | tr ' ' '\n' | sed -e 's/\.old$/ 1/; / 1$/! s/
 # 12-10: a level kernel removed with pacman -R (not delay-cpu-opt kernel remove) leaves its path behind: back to
 # linux-delayos, else version sort put linux-lts first, the everyday entry without the Secure Boot guard
 [ -e "$GRUB_TOP_LEVEL" ] || GRUB_TOP_LEVEL=/boot/vmlinuz-linux-delayos
+# 12-12: the image is missing but its package is installed (/usr/lib/modules/*/pkgbase): grub-mkconfig runs in
+# the middle of a kernel upgrade (mkinitcpio took the image, 90-mkinitcpio-install has not brought it back).
+# A menu written now starts linux-lts by default (unsigned: "bad shim signature" with Secure Boot), so none is:
+# this script fails, grub-mkconfig stops and keeps the grub.cfg there is (it only replaces it at the end).
+if [ ! -e "$GRUB_TOP_LEVEL" ] && grep -qsx "${GRUB_TOP_LEVEL##*/vmlinuz-}" /usr/lib/modules/*/pkgbase; then
+  case ${LANG:-} in
+    ko*) echo "DelayOS: ${GRUB_TOP_LEVEL##*/vmlinuz-} 커널 파일이 /boot에 없습니다(업데이트 중?). 부팅 메뉴를 지금은 바꾸지 않습니다: mkinitcpio -P 후 다시 실행하세요." >&2 ;;
+    *) echo "DelayOS: the ${GRUB_TOP_LEVEL##*/vmlinuz-} kernel image is not in /boot (being upgraded?). The boot menu is left as it is: run mkinitcpio -P, then this again." >&2 ;;
+  esac
+  exit 1
+fi
 if [ "x$GRUB_TOP_LEVEL" != x ] && [ -e "$GRUB_TOP_LEVEL" ]; then
   reverse_sorted_list=$(grub_move_to_front "$GRUB_TOP_LEVEL" ${reverse_sorted_list})
 fi
