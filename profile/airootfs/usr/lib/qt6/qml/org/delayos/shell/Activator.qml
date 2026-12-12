@@ -30,6 +30,9 @@ Item {
     // what = start | search | taskview | controlcenter | calendar | <plugin id>
     // src (optional): the bar button that was clicked; the popup grows out of it (DelayShell PopupWindow)
     function toggle(what, src) {
+        // this Activator lives in the clicking plasmoid's panel: open the popup on that screen
+        ShellBus.clickScreen = Qt.rect(act.Screen.virtualX, act.Screen.virtualY, act.Screen.width, act.Screen.height)
+        ShellBus.clickScreenAt = Date.now()
         if (src) {
             const p = src.mapToGlobal(src.width / 2, src.height / 2)
             ShellBus.origin = Qt.point(p.x, p.y)

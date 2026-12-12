@@ -27,6 +27,8 @@ function pins() {
 
 // every screen gets its own copy (12-12: a second monitor had no dock/bar); screen 0 = the primary one
 for (var scr = 0; scr < Math.max(1, screenCount); scr++) (function (scr) {
+    // already there (delay-shell-layout screens: a monitor plugged in later gets only what it lacks)
+    if (panels().some(function (p) { return p.screen === scr && p.widgets("org.delayos.dock").length > 0; })) return;
     var bar = new Panel("org.kde.panel");
     bar.screen = scr;
     bar.location = "bottom";

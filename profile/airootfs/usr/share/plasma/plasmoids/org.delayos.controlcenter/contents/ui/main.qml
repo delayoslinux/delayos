@@ -30,21 +30,27 @@ PlasmoidItem {
 
 
     Item { id: geo; readonly property rect r: Qt.rect(Screen.virtualX, Screen.virtualY, Screen.width, Screen.height) }
-    function place() {
-        const g = geo.r, cc = lazy.get()
-        cc.maxHeight = g.height - (bottomBar ? Metrics.taskbarTop : Metrics.popupTop) - Metrics.edgeMargin
+    // place(true): its height changed while open: stay on the screen it opened on (a click on another screen's pill)
+    property rect _openRect: Qt.rect(0, 0, 0, 0)
+    function place(again) {
+        const g = again && _openRect.width > 0 ? _openRect : (_openRect = ShellBus.screenRect(geo.r)), cc = lazy.get()
+        // first open: the panel gets its real height only after this; place it again once that is in
+        if (!again) Qt.callLater(function () { root.place(true) })
+        cc.maxHeight = g.height - (bottomBar ? root.bottomGap : Metrics.popupTop) - Metrics.edgeMargin
         cc.posX = Math.round(g.x + g.width - Metrics.edgeMargin - cc.panelWidth)
         // taskbar layout (panel at the bottom): sit above the taskbar instead of under the top bar
-        cc.posY = bottomBar ? Math.round(g.y + g.height - Metrics.taskbarTop - cc.panelHeight)
+        cc.posY = bottomBar ? Math.round(g.y + g.height - root.bottomGap - cc.panelHeight)
                             : Math.round(g.y + Metrics.popupTop)
         return cc
     }
     readonly property bool bottomBar: Plasmoid.location === PlasmaCore.Types.BottomEdge
+    // 10 px above the bar the status applet measured (the floating pill stands higher than the taskbar)
+    readonly property int bottomGap: ShellBus.barTop > 0 ? ShellBus.barTop + 10 : Metrics.taskbarTop
     // bottom-anchored: follow the height (notification list, sound device list ...)
     Connections {
         target: lazy.item
         enabled: root.bottomBar
-        function onPanelHeightChanged() { root.place() }
+        function onPanelHeightChanged() { root.place(true) }
     }
     function toggle() { place().toggle() }
 

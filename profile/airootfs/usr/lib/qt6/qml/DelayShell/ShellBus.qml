@@ -24,6 +24,17 @@ QtObject {
     // where the last bar click that opens a popup was (screen px) and when: the popup grows out of that point
     property point origin: Qt.point(0, 0)
     property double originAt: 0
+    // the screen of the bar / dock that asked for a popup (Activator.toggle): the popup opens on that screen, not
+    // on the primary one where the popup applets live (12-12: a dock / pill on every screen). Shortcuts (no click)
+    // fall back to the popup's own screen.
+    property rect clickScreen: Qt.rect(0, 0, 0, 0)
+    property double clickScreenAt: 0
+    // how far the top of the bottom bar / system pill is from the screen bottom (logical px), measured by the status
+    // applet: the bottom-anchored popups (CC, calendar, clipboard) end 10 px above it. 0 = not known yet.
+    property int barTop: 0
+    function screenRect(fallback) {
+        return clickScreenAt > 0 && Date.now() - clickScreenAt < 1500 && clickScreen.width > 0 ? clickScreen : fallback
+    }
 
     // names with a live ShellListener in this plasmashell
     property var _names: ({})

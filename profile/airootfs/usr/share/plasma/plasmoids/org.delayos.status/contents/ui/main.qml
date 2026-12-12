@@ -119,6 +119,14 @@ PlasmoidItem {
     Component.onCompleted: { recountWin(); lookTimer.start() }
 
     Activator { id: act; containment: Plasmoid.containment }
+    // a monitor plugged in later gets its own dock / pill / bar (delay-shell-layout screens adds only what a screen
+    // lacks). Only the instance in the panel that holds the popups (the primary screen) asks, 2 s after the change.
+    Instantiator {
+        model: Qt.application.screens
+        delegate: QtObject {}
+        onObjectAdded: { if (root.part !== "left" && act.find("org.delayos.controlcenter")) screensTimer.restart() }
+    }
+    Timer { id: screensTimer; interval: 2000; onTriggered: act.run("delay-shell-layout screens >/dev/null 2>&1") }
     readonly property var ccApplet: { if (!Plasmoid.containment) return null; Plasmoid.containment.applets; return act.find("org.delayos.controlcenter") }
     readonly property var calApplet: { if (!Plasmoid.containment) return null; Plasmoid.containment.applets; return act.find("org.delayos.calendar") }
     readonly property bool ccOpen: act.isOpen(ccApplet)
@@ -221,6 +229,16 @@ PlasmoidItem {
 
     fullRepresentation: Item {
         id: full
+        // publish the bar top for the popups (ShellBus.barTop); the pill floats 17 px up, the taskbar sits on the edge
+        function measureTop() {
+            if (!root.taskbar || root.leftPart || !full.Window.window) return
+            const t = Math.round(full.Screen.virtualY + full.Screen.height - full.mapToGlobal(0, 0).y)
+            if (t > 0 && t < 200) DS.ShellBus.barTop = t
+        }
+        // once the panel has settled (a floating pill slides into place after it is shown; 1.5 s read it 17 px low)
+        Timer { interval: 4000; running: true; onTriggered: full.measureTop() }
+        onHeightChanged: measureLater.restart()
+        Timer { id: measureLater; interval: 1000; onTriggered: full.measureTop() }
         // margin the panel containment leaves right of this applet (positions are from the screen edge)
         readonly property real rightExtra: { width; Window.width; return Math.max(0, Window.width - mapToItem(null, 0, 0).x - width) }
         Layout.preferredWidth: (root.taskbar ? tbRow.implicitWidth + (root.leftPart ? 0 : (root.joinR > 0 ? 6 : 12)) - root.joinL - root.joinR + root.padL + peekWidth : topRow.implicitWidth + 16 - 8)

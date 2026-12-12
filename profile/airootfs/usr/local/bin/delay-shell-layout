@@ -81,6 +81,18 @@ $tpl" >/dev/null
 case "${1:-status}" in
   split|dock|taskbar)
     apply_layout "$1" ;;
+  screens)
+    # a monitor plugged in later (the status plasmoid calls this): the current layout's templates again, nothing
+    # removed; each template adds a screen's panels only where they are missing
+    # 나중에 꽂은 모니터: 지금 배치의 틀을 다시 불러 없는 화면에만 패널을 더해요
+    case $(get layout taskbar) in
+      taskbar) t='loadTemplate("org.delayos.panel.taskbar");' ;;
+      split)   t='loadTemplate("org.delayos.panel.dock"); loadTemplate("org.delayos.panel.system");' ;;
+      dock)    t='loadTemplate("org.delayos.panel.topbar"); loadTemplate("org.delayos.panel.dock");' ;;
+      *) exit 0 ;;
+    esac
+    [[ $(get layout taskbar) != taskbar && $(get autohide false) == true ]] && t+=' panels().forEach(function(p){ if (p.location == "bottom" && (p.widgets("org.delayos.dock").length || p.floating)) p.hiding = "autohide"; });'
+    ps_eval "$t" >/dev/null ;;
   autohide)
     v=false; [[ ${2:-} == on || ${2:-} == true ]] && v=true
     set_ autohide "$v"

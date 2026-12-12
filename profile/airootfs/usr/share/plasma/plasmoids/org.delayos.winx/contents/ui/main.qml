@@ -26,7 +26,7 @@ PlasmoidItem {
 
     Item { id: geo; readonly property rect r: Qt.rect(Screen.virtualX, Screen.virtualY, Screen.width, Screen.height) }
     function place() {
-        const g = geo.r, menu = lazy.get()
+        const g = ShellBus.screenRect(geo.r), menu = lazy.get()
         menu.posX = Math.round(g.x + (g.width - menu.panelWidth) / 2)
         menu.posY = Math.max(g.y + Metrics.topBarHeight + 6, Math.round(g.y + g.height - Metrics.dockTop - 17 - menu.panelHeight))
         return menu

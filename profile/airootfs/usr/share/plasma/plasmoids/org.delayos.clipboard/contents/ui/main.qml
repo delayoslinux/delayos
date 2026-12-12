@@ -27,12 +27,18 @@ PlasmoidItem {
     }
 
     readonly property bool bottomBar: Plasmoid.location === PlasmaCore.Types.BottomEdge
+    // 10 px above the bar the status applet measured (the floating pill stands higher than the taskbar)
+    readonly property int bottomGap: ShellBus.barTop > 0 ? ShellBus.barTop + 10 : Metrics.taskbarTop
     Item { id: geo; readonly property rect r: Qt.rect(Screen.virtualX, Screen.virtualY, Screen.width, Screen.height) }
-    function place() {
-        const g = geo.r, panel = lazy.get()
+    // place(true): its height changed while open: stay on the screen it opened on (a click on another screen's pill)
+    property rect _openRect: Qt.rect(0, 0, 0, 0)
+    function place(again) {
+        const g = again && _openRect.width > 0 ? _openRect : (_openRect = ShellBus.screenRect(geo.r)), panel = lazy.get()
+        // first open: the panel gets its real height only after this; place it again once that is in
+        if (!again) Qt.callLater(function () { root.place(true) })
         panel.posX = Math.round(g.x + g.width - Metrics.edgeMargin - panel.panelWidth)
         // 12-10: above the bottom bar of the taskbar layout (it covered the tray and the clock), like the calendar
-        panel.posY = Math.round(g.y + g.height - (bottomBar ? Metrics.taskbarTop : Metrics.edgeMargin) - panel.panelHeight)
+        panel.posY = Math.round(g.y + g.height - (bottomBar ? root.bottomGap : Metrics.edgeMargin) - panel.panelHeight)
         return panel
     }
     function toggleTab(tab) {

@@ -35,7 +35,7 @@ PlasmoidItem {
     Item { id: geo; readonly property rect r: Qt.rect(Screen.virtualX, Screen.virtualY, Screen.width, Screen.height) }
 
     function place() {
-        const g = geo.r, panel = lazy.get()
+        const g = ShellBus.screenRect(geo.r), panel = lazy.get()
         // 628 px as in the spec; shorter on a short screen (1280x800 at 150 % is 533 px): 추천 and the results shrink
         panel.panelHeight = Math.min(628, Math.round(g.height - Metrics.topBarHeight - 12))
         panel.posX = Math.round(g.x + (g.width - panel.panelWidth) / 2)

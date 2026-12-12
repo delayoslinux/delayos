@@ -26,7 +26,7 @@ PlasmoidItem {
 
     Item { id: geo; readonly property rect r: Qt.rect(Screen.virtualX, Screen.virtualY, Screen.width, Screen.height) }
     function place() {
-        const g = geo.r, bar = lazy.get()
+        const g = ShellBus.screenRect(geo.r), bar = lazy.get()
         bar.posX = Math.round(g.x + (g.width - bar.panelWidth) / 2)
         bar.posY = Math.round(g.y + g.height * 225 / 1080)   // top edge at y=225 on 1080p
         return bar
