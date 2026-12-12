@@ -164,6 +164,7 @@ public:
         s.exclusive = -1;                 // the whole screen, under the bar
         s.keyboard = LayerSpec::KbOnDemand;   // typing on the empty desktop (DT-08)
         s.ns = "delayos-desktop";
+        s.static_content = true;          // shm freed once KWin has the picture (8–33 MB per screen)
         s.output = o;
         return s;
     }()) {

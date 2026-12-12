@@ -1,0 +1,77 @@
+# S4: desktop (wallpaper, desktop icons, desktop menu). Korean = the QML shell's DesktopMenu.qml strings.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ko\n"
+
+msgid "Open"
+msgstr "열기"
+
+msgid "Move to Trash"
+msgstr "휴지통으로 이동"
+
+msgid "Large icons"
+msgstr "큰 아이콘"
+
+msgid "Medium icons"
+msgstr "보통 아이콘"
+
+msgid "Small icons"
+msgstr "작은 아이콘"
+
+msgid "Auto arrange icons"
+msgstr "아이콘 자동 정렬"
+
+msgid "Align icons to grid"
+msgstr "그리드에 맞춤"
+
+msgid "Show desktop icons"
+msgstr "바탕 화면 아이콘 표시"
+
+msgid "Name"
+msgstr "이름"
+
+msgid "Size"
+msgstr "크기"
+
+msgid "Item type"
+msgstr "항목 유형"
+
+msgid "Date modified"
+msgstr "수정한 날짜"
+
+msgid "View"
+msgstr "보기"
+
+msgid "Sort by"
+msgstr "정렬 기준"
+
+msgid "Refresh"
+msgstr "새로 고침"
+
+msgid "Undo"
+msgstr "실행 취소"
+
+msgid "Paste"
+msgstr "붙여넣기"
+
+msgid "New"
+msgstr "새로 만들기"
+
+msgid "Folder"
+msgstr "폴더"
+
+msgid "Text document"
+msgstr "텍스트 문서"
+
+msgid "Display settings"
+msgstr "디스플레이 설정"
+
+msgid "Personalization"
+msgstr "개인 설정"
+
+msgid "Change background"
+msgstr "배경 바꾸기"
+
+msgid "Open in Terminal"
+msgstr "터미널에서 열기"

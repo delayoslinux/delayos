@@ -1,9 +1,11 @@
 // 하는 일: monitor.h 구현. 주 모니터는 KWin 설정(kwinoutputconfig.json)의 우선순위 1번 출력,
-//          그게 없으면 처음 알려진 출력이에요. 설정 파일은 모니터가 바뀔 때만 읽어요.
+//          그게 없으면 맨 위 왼쪽 출력이에요. 설정 파일은 모니터가 바뀔 때만 읽어요.
 #include "monitor/monitor.h"
 #include "settings/settings.h"
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <utility>
 #include <string>
 
 namespace ds::monitor {
@@ -63,7 +65,9 @@ Output *primary() {
     Output *first = nullptr;
     for (auto *o : Wl::get().outputs) {
         if (!o->done) continue;
-        if (!first) first = o;
+        // no KWin priority: the top-left screen (xdg-output logical position, else wl_output geometry)
+        auto key = [](const Output *x) { return x->lw ? std::pair(x->ly, x->lx) : std::pair(x->y, x->x); };
+        if (!first || key(o) < key(first)) first = o;
         if (!g_primary_name.empty() && o->name == g_primary_name) return o;
     }
     return first;

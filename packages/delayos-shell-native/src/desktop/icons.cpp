@@ -41,6 +41,21 @@ namespace {
 constexpr const char *kRc = "delayosrc", *kGroup = "Desktop", *kPos = "delayos/desktop-positions";
 constexpr float kLabel = theme::T::fsSmall, kLine = 16, kPad = 4;
 
+std::string home() { const char *h = getenv("HOME"); return h ? h : ""; }
+
+std::string trash_files() {
+    const char *x = getenv("XDG_DATA_HOME");
+    return (x && *x ? std::string(x) : home() + "/.local/share") + "/Trash/files";
+}
+bool trash_empty() {
+    DIR *d = opendir(trash_files().c_str());
+    if (!d) return true;
+    bool empty = true;
+    while (dirent *e = readdir(d)) if (strcmp(e->d_name, ".") && strcmp(e->d_name, "..")) { empty = false; break; }
+    closedir(d);
+    return empty;
+}
+
 struct Entry {
     std::string file, path, label, icon;
     bool dir = false, desktop = false;
@@ -49,8 +64,6 @@ struct Entry {
     int col = -1, row = -1;
     TextLayout l1, l2;
 };
-
-std::string home() { const char *h = getenv("HOME"); return h ? h : ""; }
 
 std::string desktop_dir() {
     std::string f = settings::config_dir() + "/user-dirs.dirs", d;
@@ -75,7 +88,7 @@ void read_desktop(Entry &e) {
     if (!f) return;
     std::string lang = i18n::lang(), full;
     if (const char *l = getenv("LANGUAGE"); l && *l) full.assign(l, strcspn(l, ":."));
-    std::string name, lname, fname;
+    std::string name, lname, fname, empty_icon;
     char line[1024];
     bool in = false;
     while (fgets(line, sizeof line, f)) {
@@ -85,6 +98,7 @@ void read_desktop(Entry &e) {
         if (!in) continue;
         if (!strncmp(line, "Name=", 5)) name = line + 5;
         else if (!strncmp(line, "Icon=", 5)) e.icon = line + 5;
+        else if (!strncmp(line, "EmptyIcon=", 10)) empty_icon = line + 10;
         else if (!strncmp(line, "Name[", 5)) {
             char *c = strchr(line, ']');
             if (!c || c[1] != '=') continue;
@@ -95,6 +109,7 @@ void read_desktop(Entry &e) {
     }
     fclose(f);
     e.label = !fname.empty() ? fname : !lname.empty() ? lname : !name.empty() ? name : e.file;
+    if (!empty_icon.empty() && trash_empty()) e.icon = empty_icon;
 }
 
 const char *mime_icon(const Entry &e) {
@@ -136,13 +151,15 @@ public:
     }()) {
         dir_ = desktop_dir();
         watch_ = fswatch::add(dir_, "", [this] { rescan(); }, 150);
+        // the Recycle Bin icon shows full/empty (EmptyIcon= of trash.desktop), like Folder View
+        trash_watch_ = fswatch::add(trash_files(), "", [this] { rescan(); }, 300);
         // language (Name[ko] of .desktop files), font or scale changed: read the names again (a small folder)
         theme_ = theme::changed.connect([this] { rescan(); });
         load_options();
         rescan();
         if (shown_) show();
     }
-    ~Icons() override { fswatch::remove(watch_); theme::changed.disconnect(theme_); }
+    ~Icons() override { fswatch::remove(watch_); fswatch::remove(trash_watch_); theme::changed.disconnect(theme_); }
 
     // ---- options (CM-52/53, kept in delayosrc [Desktop]; plasmashell's containment config is not used here)
     void load_options() {
@@ -165,8 +182,8 @@ public:
     }
     void refresh() { rescan(); }
 
-    float cell_w() const { return std::max(76.f, isize_ * 1.5f + 12); }
-    float cell_h() const { return 6 + isize_ + 6 + 2 * kLine + 6; }
+    float cell_w() const { return std::max(80.f, isize_ * 1.5f + 16); }   // 88 at 48 px (Folder View pitch)
+    float cell_h() const { return isize_ + 59; }                          // 107 at 48 px: icon, gap, two lines
     int rows() const { return std::max(1, int((h_ - 2 * kPad) / cell_h())); }
 
     // ---- folder contents
@@ -387,6 +404,7 @@ public:
         bool taken = false;
         for (auto &o : e_) taken |= o.get() != &e && o->col == c && o->row == r;
         if (!taken) {
+            mkdir((settings::config_dir() + "/delayos").c_str(), 0755);   // first save on a fresh (or live) home
             // dragging switches to manual placement (Plasma does the same); every position is kept
             if (sort_ >= 0) { for (auto &o : e_) config::set(kPos, "Positions", o->file, std::to_string(o->col) + "," + std::to_string(o->row));
                               config::set(kRc, kGroup, "sortMode", "-1"); sort_ = -1; }
@@ -411,7 +429,7 @@ public:
 private:
     std::vector<std::unique_ptr<Entry>> e_;
     std::string dir_;
-    int watch_ = -1, theme_ = -1;
+    int watch_ = -1, theme_ = -1, trash_watch_ = -1;
     int isize_ = 48, sort_ = -1;
     bool shown_ = true;
     int hover_ = -1, sel_ = -1, press_ = -1, last_click_ = -1;
@@ -478,7 +496,7 @@ void desktop_menu(Output *o, float x, float y) {
         {"", "", false, false, true, true, {}, nullptr},
         {_("Open in Terminal"), "s:terminal", false, false, true, false, {}, helper("terminal")},
     };
-    menu::popup(o, x, y, std::move(m));
+    menu::popup(o, x, y, std::move(m), false, 248);   // CM-51: 248 wide
 #else
     (void)o; (void)x; (void)y;
 #endif
