@@ -23,6 +23,7 @@
 #include "ui/popup.h"
 #include "ui/surface.h"
 #include "ui/theme.h"
+#include "wl/wl.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -174,6 +175,7 @@ public:
     }
     ~Icons() override {
         files::drop_target_remove(this);
+        files::drag_forget();
         ime::detach(this);
         if (thumb_job_ >= 0) Loop::get().cancel(thumb_job_);
         fswatch::remove(watch_); fswatch::remove(trash_watch_); theme::changed.disconnect(theme_);
@@ -402,7 +404,7 @@ public:
         for (size_t i = 0; i < e_.size(); i++) {
             const Entry &e = *e_[i];
             Rect r = cell(e);
-            if (drag_ && int(i) == press_) { r.x = drag_x_ - grab_dx_; r.y = drag_y_ - grab_dy_; }
+            if (drag_ && !out_ && int(i) == press_) { r.x = drag_x_ - grab_dx_; r.y = drag_y_ - grab_dy_; }
             if (r.x > dirty.x + dirty.w || r.y > dirty.y + dirty.h || r.x + r.w < dirty.x || r.y + r.h < dirty.y) continue;
             Rect bg = r.inset(2);
             if (int(i) == sel_) c.round(bg, theme::T::rXs, t.accent.with_alpha(drag_ && int(i) == press_ ? .25f : .38f));
@@ -437,8 +439,10 @@ public:
                 drag_ = true;
                 Rect r = cell(*e_[size_t(press_)]);
                 grab_dx_ = press_x_ - r.x; grab_dy_ = press_y_ - r.y;
+                out_ = start_out_drag(r);
+                if (out_) { inval(press_); return; }
             }
-            if (drag_) {
+            if (drag_ && !out_) {
                 invalidate(Rect{drag_x_ - grab_dx_, drag_y_ - grab_dy_, cell_w(), cell_h()});
                 drag_x_ = x; drag_y_ = y;
                 invalidate(Rect{x - grab_dx_, y - grab_dy_, cell_w(), cell_h()});
@@ -447,6 +451,27 @@ public:
         }
         int h = hit(x, y);
         if (h != hover_) { inval(hover_); hover_ = h; inval(hover_); }
+    }
+    // DT-09 out: the icon leaves as a real drag (text/uri-list), so Dolphin, apps and the dock take it; dropped back
+    // on this desktop it only gets a new place (drop()), as the in-surface drag did before
+    bool start_out_drag(const Rect &r) {
+        const Entry &e = *e_[size_t(press_)];
+        int bs = std::max(1, int(std::ceil(scale_ - 0.01f)));
+        pixman_image_t *im = e.thumb ? e.thumb : icon::get(e.icon, isize_ * bs);
+        float ix = r.x + (r.w - isize_) / 2, iy = r.y + 6;
+        int hx = int(std::lround(press_x_ - ix)), hy = int(std::lround(press_y_ - iy));
+        return files::start_drag(this, press_serial_, {e.path}, im, isize_, bs, hx, hy,
+            [this, f = e.file](Surface *s, float x, float y) {
+                if (s->output() != output()) return;
+                // the list may have been scanned again meanwhile: find the icon by name
+                for (size_t i = 0; i < e_.size(); i++) if (e_[i]->file == f) { press_ = int(i); drop(x, y); return; }
+            },
+            [this] {
+                int was = press_;
+                drag_ = out_ = pressing_ = false;
+                press_ = -1;
+                inval(was);
+            });
     }
     void pointer_leave() override { if (!pressing_) { inval(hover_); hover_ = -1; } }
     void pointer_button(uint32_t b, bool pressed, float x, float y) override {
@@ -461,6 +486,7 @@ public:
         if (b != BTN_LEFT || (edit_ >= 0 && h == edit_)) return;
         if (pressed) {
             pressing_ = true; press_ = h; press_x_ = drag_x_ = x; press_y_ = drag_y_ = y;
+            press_serial_ = Wl::get().last_serial;   // the button press: a drag out must name it
             select(h);
             return;
         }
@@ -623,7 +649,8 @@ private:
     int isize_ = 48, sort_ = -1;
     bool shown_ = true;
     int hover_ = -1, sel_ = -1, press_ = -1, last_click_ = -1;
-    bool pressing_ = false, drag_ = false;
+    bool pressing_ = false, drag_ = false, out_ = false;   // out_: the drag is a real (Wayland) drag now
+    uint32_t press_serial_ = 0;
     float press_x_ = 0, press_y_ = 0, drag_x_ = 0, drag_y_ = 0, grab_dx_ = 0, grab_dy_ = 0;
     uint64_t last_click_us_ = 0;
     int edit_ = -1, thumb_job_ = -1;   // entry being renamed; pending preview decode

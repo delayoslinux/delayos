@@ -8,7 +8,10 @@
 #include "core/loop.h"
 #include "wl/protocols.h"
 #include "wl/wl.h"
+#include <algorithm>
 #include <cerrno>
+#include <climits>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -16,6 +19,7 @@
 #include <dirent.h>
 #include <fcntl.h>
 #include <sys/epoll.h>
+#include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <wayland-client.h>
@@ -297,12 +301,93 @@ void end_ask() {
     if (g_asking) { if (g_asking == g_drag) g_drag = nullptr; free_drag(g_asking); g_asking = nullptr; }
 }
 
+// ---------------------------------------------------------------- dragging out (our own wl_data_source)
+struct OwnDrag {
+    wl_data_source *src = nullptr;
+    wl_surface *icon = nullptr;
+    wl_buffer *buf = nullptr;
+    std::string uris, plain, dir;
+    std::function<void(Surface *, float, float)> self;
+    std::function<void()> ended;
+};
+OwnDrag *g_own;
+
+void own_end(OwnDrag *o) {
+    if (!o) return;
+    if (g_own == o) g_own = nullptr;
+    wl_data_source_destroy(o->src);
+    if (o->icon) wl_surface_destroy(o->icon);
+    if (o->buf) wl_buffer_destroy(o->buf);
+    auto ended = std::move(o->ended);
+    delete o;
+    if (ended) ended();
+}
+void os_target(void *, wl_data_source *, const char *) {}
+void os_send(void *p, wl_data_source *, const char *mime, int32_t fd) {
+    auto *o = static_cast<OwnDrag *>(p);
+    const std::string &s = !strcmp(mime, "text/uri-list") ? o->uris : o->plain;
+    fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) & ~O_NONBLOCK);
+    size_t off = 0;
+    while (off < s.size()) { ssize_t n = write(fd, s.data() + off, s.size() - off); if (n <= 0) break; off += size_t(n); }
+    close(fd);
+}
+void os_cancelled(void *p, wl_data_source *) { own_end(static_cast<OwnDrag *>(p)); }
+void os_performed(void *, wl_data_source *) {}
+void os_finished(void *p, wl_data_source *) { own_end(static_cast<OwnDrag *>(p)); }   // the target moves/copies itself
+void os_action(void *, wl_data_source *, uint32_t) {}
+const wl_data_source_listener os_l{os_target, os_send, os_cancelled, os_performed, os_finished, os_action};
+
+// the drag image: a plain wl_surface with one shm buffer (drawn once; the compositor moves it with the pointer)
+wl_buffer *icon_buffer(pixman_image_t *img, int size) {
+    int stride = size * 4;
+    size_t bytes = size_t(stride) * size_t(size);
+    int fd = memfd_create("delay-drag", MFD_CLOEXEC);
+    if (fd < 0) return nullptr;
+    if (ftruncate(fd, off_t(bytes)) < 0) { close(fd); return nullptr; }
+    void *mem = mmap(nullptr, bytes, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    if (mem == MAP_FAILED) { close(fd); return nullptr; }
+    pixman_image_t *dst = pixman_image_create_bits(PIXMAN_a8r8g8b8, size, size, static_cast<uint32_t *>(mem), stride);
+    int iw = pixman_image_get_width(img), ih = pixman_image_get_height(img);
+    double k = std::min(double(size) / iw, double(size) / ih);
+    if (std::fabs(k - 1) > 1e-3) {
+        pixman_transform_t t;
+        pixman_transform_init_scale(&t, pixman_double_to_fixed(1 / k), pixman_double_to_fixed(1 / k));
+        pixman_image_set_transform(img, &t);
+        pixman_image_set_filter(img, PIXMAN_FILTER_GOOD, nullptr, 0);
+    }
+    int w = int(iw * k), h = int(ih * k);
+    // 70 % opacity, like a dragged Folder View icon
+    pixman_color_t a{0, 0, 0, 0xB333};
+    pixman_image_t *mask = pixman_image_create_solid_fill(&a);
+    pixman_image_composite32(PIXMAN_OP_SRC, img, mask, dst, 0, 0, 0, 0, (size - w) / 2, (size - h) / 2, w, h);
+    pixman_image_unref(mask);
+    pixman_image_set_transform(img, nullptr);
+    pixman_image_set_filter(img, PIXMAN_FILTER_NEAREST, nullptr, 0);
+    pixman_image_unref(dst);
+    munmap(mem, bytes);
+    wl_shm_pool *pool = wl_shm_create_pool(Wl::get().shm, fd, int32_t(bytes));
+    wl_buffer *b = wl_shm_pool_create_buffer(pool, 0, size, size, stride, WL_SHM_FORMAT_ARGB8888);
+    wl_shm_pool_destroy(pool);
+    close(fd);
+    return b;
+}
+
 void dd_drop(void *, wl_data_device *) {
     DragOffer *d = g_drag;
     Target *t = nullptr;
     for (auto &tt : g_targets) if (g_over && tt.s == g_over) t = &tt;
     LOGD("dnd: drop offer=%p target=%d action=%u", (void *)d, t != nullptr, d ? d->action : 0);
     if (!d || !t || !d->uri) return;
+    // our own icons dropped back on the desktop they came from: only a new place, no copy and no question
+    if (g_own && t->dir == g_own->dir) {
+        if (d->action == WL_DATA_DEVICE_MANAGER_DND_ACTION_ASK)
+            wl_data_offer_set_actions(d->o, WL_DATA_DEVICE_MANAGER_DND_ACTION_MOVE, WL_DATA_DEVICE_MANAGER_DND_ACTION_MOVE);
+        wl_data_offer_finish(d->o);
+        if (g_own->self) g_own->self(t->s, g_dx, g_dy);
+        free_drag(d);
+        g_drag = nullptr;
+        return;
+    }
     int fds[2];
     if (pipe2(fds, O_CLOEXEC | O_NONBLOCK) < 0) return;
     wl_data_offer_receive(d->o, "text/uri-list", fds[1]);
@@ -405,6 +490,45 @@ std::string base_name(const std::string &u) {
     size_t s = p.rfind('/');
     return s == std::string::npos ? p : p.substr(s + 1);
 }
+
+bool start_drag(Surface *origin, uint32_t serial, const std::vector<std::string> &paths, pixman_image_t *img, int lsize, int bs,
+                int hx, int hy, std::function<void(Surface *, float, float)> self, std::function<void()> ended) {
+    if (!g_dd || !origin || paths.empty()) return false;
+    if (g_own) own_end(g_own);
+    auto *o = new OwnDrag;
+    for (auto &p : paths) { o->uris += uri_of(p) + "\r\n"; o->plain += (o->plain.empty() ? "" : "\n") + p; }
+    o->dir = parent_of(paths[0]);
+    o->self = std::move(self);
+    o->ended = std::move(ended);
+    o->src = wl_data_device_manager_create_data_source(g_ddm);
+    wl_data_source_add_listener(o->src, &os_l, o);
+    wl_data_source_offer(o->src, "text/uri-list");
+    wl_data_source_offer(o->src, "text/plain;charset=utf-8");
+    wl_data_source_offer(o->src, "text/plain");
+    // Folder View offers copy, move and link: the target (Dolphin, an app, the dock) decides or asks
+    wl_data_source_set_actions(o->src, WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY | WL_DATA_DEVICE_MANAGER_DND_ACTION_MOVE |
+                                           WL_DATA_DEVICE_MANAGER_DND_ACTION_ASK);
+    if (img && bs > 0 && lsize > 0) {
+        int size = lsize * bs;                             // whole logical pixels at buffer scale bs
+        if ((o->buf = icon_buffer(img, size))) {
+            o->icon = wl_compositor_create_surface(Wl::get().compositor);
+            wl_surface_set_buffer_scale(o->icon, bs);
+        }
+    }
+    g_own = o;
+    wl_data_device_start_drag(g_dd, o->src, origin->wl(), o->icon, serial);
+    if (o->icon) {
+        // the image hangs where it was grabbed (hotspot hx/hy, logical)
+        if (Wl::get().compositor_version >= 5) { wl_surface_attach(o->icon, o->buf, 0, 0); wl_surface_offset(o->icon, -hx, -hy); }
+        else wl_surface_attach(o->icon, o->buf, -hx, -hy);
+        wl_surface_damage_buffer(o->icon, 0, 0, INT32_MAX, INT32_MAX);
+        wl_surface_commit(o->icon);
+    }
+    wl_display_flush(Wl::get().display);
+    return true;
+}
+
+void drag_forget() { if (g_own) { g_own->self = nullptr; g_own->ended = nullptr; } }
 
 void init() {
     Wl &w = Wl::get();
