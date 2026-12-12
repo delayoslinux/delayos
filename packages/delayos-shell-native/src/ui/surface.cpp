@@ -107,6 +107,7 @@ void Surface::hide() {
     want_map_ = false;
     if (!mapped_) return;
     mapped_ = false;
+    map_changed();
     wl_surface_attach(surf_, nullptr, 0, 0);
     wl_surface_commit(surf_);
     // S3: a re-mapped layer surface kept its old place in KWin's stack, under windows opened while it was hidden
@@ -166,6 +167,7 @@ void Surface::on_configure(uint32_t serial, uint32_t w, uint32_t h) {
     configured_ = true;
     if (!want_map_) return;
     mapped_ = true;
+    map_changed();
     if (changed || bw_ == 0) resized();
     invalidate();
     // draw now, inside this dispatch: the first frame of a popup must not wait a loop turn

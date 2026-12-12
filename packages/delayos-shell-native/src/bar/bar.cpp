@@ -71,9 +71,11 @@ StatusRow::StatusRow(std::function<void(const Rect &)> inval, std::function<void
         items_.emplace_back(r.first, s);
     }
     minute_id_ = Loop::get().on_minute([this] { update_clock(); });
+    // a popup opened or closed: the clock and the buttons that show it as open repaint now, not at the next hover
+    pop_conn_ = popups::changed.connect([this] { if (w_ > 0) inval_(Rect{x_, 0, w_, h_}); });
 }
 
-StatusRow::~StatusRow() { Loop::get().off_minute(minute_id_); tip_cancel(); }
+StatusRow::~StatusRow() { Loop::get().off_minute(minute_id_); popups::changed.disconnect(pop_conn_); tip_cancel(); }
 
 void StatusRow::tip_cancel() {
     if (tip_timer_ >= 0) { Loop::get().cancel(tip_timer_); tip_timer_ = -1; }
@@ -143,14 +145,16 @@ void StatusRow::paint(Canvas &c, const Rect &dirty) {
     for (size_t i = 0; i < ent_.size(); i++) {
         const E &e = ent_[i];
         if (e.x > dirty.x + dirty.w || e.x + e.w < dirty.x) continue;
-        e.s->paint(c, Rect{e.x, (h_ - kBtnH) / 2, e.w, kBtnH}, int(i) == hover_, int(i) == press_);
+        // 1 px in on both sides: two highlights side by side (hover on one, an open popup on the next) keep a 2 px
+        // gap instead of touching, where their rounded corners left a dark notch (S3 "1 px line left of the clock")
+        e.s->paint(c, Rect{e.x + 1, (h_ - kBtnH) / 2, e.w - 2, kBtnH}, int(i) == hover_, int(i) == press_);
     }
     if (clock_x_ > dirty.x + dirty.w || clock_x_ + clock_w_ < dirty.x) return;
     // clock: time over date, right aligned; the date one step quieter than the time
     bool open = false;
     if (Popup *p = popups::get("calendar", false)) open = p->visible();
     Color bg = press_ == kClock ? t.pressed() : (hover_ == kClock || open) ? t.hover() : Color{};
-    if (bg.a) c.round(Rect{clock_x_, (h_ - kBtnH) / 2, clock_w_, kBtnH}, theme::T::rSm, bg);
+    if (bg.a) c.round(Rect{clock_x_ + 1, (h_ - kBtnH) / 2, clock_w_ - 2, kBtnH}, theme::T::rSm, bg);
     Color fg = t.dark ? Color::rgb(0xF7F7F8) : Color::rgb(0x1B1B1F);
     float lh = time_.height();
     float top = (h_ - lh * 2) / 2;
@@ -169,7 +173,7 @@ void StatusRow::motion(float x, float y) {
     if (tip && h >= 0 && h < int(ent_.size()) && !ent_[size_t(h)].s->tooltip().empty())
         tip_timer_ = Loop::get().after(500, [this, h] {
             tip_timer_ = -1;
-            if (hover_ != h || press_ >= 0 || h >= int(ent_.size())) return;
+            if (hover_ != h || press_ >= 0 || h >= int(ent_.size()) || popups::any_open()) return;   // never over a popup
             const E &e = ent_[size_t(h)];
             tip(e.x + e.w / 2, e.s->tooltip());
         });

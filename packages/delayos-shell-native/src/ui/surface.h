@@ -74,6 +74,7 @@ public:
     virtual void keyboard_enter() {}
     virtual void keyboard_leave() {}
     virtual void closed() {}                                 // the compositor closed the layer surface
+    virtual void map_changed() {}                          // after visible() turned true (first frame) or false
 
     // internal (called by the Wayland listeners)
     void on_configure(uint32_t serial, uint32_t w, uint32_t h);

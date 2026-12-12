@@ -79,6 +79,7 @@ private:
     float x_ = 0, w_ = 0, h_ = 0, scale_ = 1, clock_x_ = 0, clock_w_ = 0;
     int hover_ = -1, press_ = -1, minute_id_ = -1;
     int tip_timer_ = -1;
+    int pop_conn_ = -1;
     void tip_cancel();
     std::function<void(const Rect &)> inval_;
     std::function<void()> relayout_;

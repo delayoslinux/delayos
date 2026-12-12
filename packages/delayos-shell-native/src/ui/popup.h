@@ -8,6 +8,7 @@
 #include <functional>
 #include <string>
 #include <string_view>
+#include "core/signal.h"
 #include "ui/surface.h"
 
 namespace ds {
@@ -31,6 +32,7 @@ public:
 
     void key(const KeyEvent &e) override;
     void keyboard_leave() override;
+    void map_changed() override;
 };
 
 namespace popups {
@@ -47,6 +49,9 @@ void query(std::string_view name, std::string_view text);
 void alias(const char *alias, const char *target);
 // popups not shown for a while are destroyed on low tiers (memory); called from main
 void trim();
+// a popup was mapped or unmapped: the bar repaints the buttons that show "open" (clock, Control Center …)
+extern Signal<> changed;
+bool any_open();                                          // a registered popup is on screen
 }
 
 } // namespace ds

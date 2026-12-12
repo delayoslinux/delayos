@@ -2,6 +2,7 @@
 #include "ui/popup.h"
 #include "core/log.h"
 #include "ui/theme.h"
+#include "ui/tooltip.h"
 #include <memory>
 #include <string>
 #include <vector>
@@ -15,6 +16,7 @@ Popup::Popup(const LayerSpec &s) : Surface(s) {
 
 void Popup::open() {
     if (visible()) return;
+    tooltip::hide();   // a bar tooltip never stays over a popup
     opened();
     show();
     if (on_visible) on_visible(true);
@@ -31,11 +33,14 @@ void Popup::key(const KeyEvent &e) {
     if (e.pressed && e.sym == XKB_KEY_Escape) close();
 }
 
+void Popup::map_changed() { popups::changed.emit(); }
+
 void Popup::keyboard_leave() {
     if (close_on_focus_loss) close();
 }
 
 namespace popups {
+Signal<> changed;
 namespace {
 struct Entry { std::string name; Factory f; std::unique_ptr<Popup> p; };
 std::vector<Entry> &reg() { static std::vector<Entry> r; return r; }
@@ -45,6 +50,11 @@ Entry *find(std::string_view n) {
     for (auto &e : reg()) if (e.name == n) return &e;
     return nullptr;
 }
+}
+
+bool any_open() {
+    for (auto &e : reg()) if (e.p && e.p->visible()) return true;
+    return false;
 }
 
 void alias(const char *a, const char *target) { aliases().push_back({a, target}); }
