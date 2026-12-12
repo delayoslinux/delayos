@@ -372,8 +372,11 @@ case "${1:-toggle}" in
   # 주의(성능): 이걸 바꾸면 느려져요 — 게임이 이 훅이 끝나기를 기다리니, 일은 뒤에서(&) 시작만 하고 바로 돌아가야 해요.
   hook-start) { sudo -n /usr/local/bin/delay-gamemode-root game-start || powerprofilesctl set performance; } </dev/null >/dev/null 2>&1 &
               { [[ $(kreadconfig6 --file delayosrc --group Gaming --key MuteNotifications --default true 2>/dev/null) == false ]] \
-                  || setsid -f /usr/lib/delayos/delay-notify-inhibit; } </dev/null >/dev/null 2>&1 & ;;
-  hook-end)   { sudo -n /usr/local/bin/delay-gamemode-root game-end || { [[ -e $STATE ]] || powerprofilesctl set balanced; }; } </dev/null >/dev/null 2>&1 & ;;
+                  || setsid -f /usr/lib/delayos/delay-notify-inhibit; } </dev/null >/dev/null 2>&1 &
+              # 12-12: hardware hints (delay-hwhints): heat and the GPU's PCIe link sampled while the game runs
+              /usr/lib/delayos/delay-hwhints game-start </dev/null >/dev/null 2>&1 & ;;
+  hook-end)   { sudo -n /usr/local/bin/delay-gamemode-root game-end || { [[ -e $STATE ]] || powerprofilesctl set balanced; }; } </dev/null >/dev/null 2>&1 &
+              /usr/lib/delayos/delay-hwhints game-end </dev/null >/dev/null 2>&1 & ;;
   # gamemoded itself ended (gamemoded.service.d/10-delayos-exit.conf, ExecStopPost): the same as the end
   # hook, which it could not run any more, but waited for: systemd kills what is left of the service's
   # processes when this command returns.

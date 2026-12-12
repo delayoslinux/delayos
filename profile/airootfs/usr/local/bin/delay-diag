@@ -64,6 +64,7 @@ RUNU pactl info 2>&1 | grep -E 'Default Sink|Server Name'
 RUNU pw-top -b -n 2 2>&1 | tail -10
 S "display"; RUNU kscreen-doctor -o 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | grep -E 'Output|enabled|Modes|Geometry|Scale|Vrr' | cut -c1-300 | head -12
 echo "session: $XDG_SESSION_TYPE $(RUNU printenv XDG_SESSION_TYPE 2>/dev/null)"
+S "hardware hints (delay-hwhints check)"; RUNU /usr/lib/delayos/delay-hwhints check 2>&1 | head -30
 S "recent kernel messages (errors)"; dmesg --level=err,warn 2>/dev/null | grep -i -E 'nvme|r8169|r8125|igc|e1000|iwlwifi|mt79|rtw|amdgpu|nvidia|xrun|hda|usb.*reset|aspm|thermal|throttl' | tail -25
 S "done"; date
 } > "$OUT" 2>&1

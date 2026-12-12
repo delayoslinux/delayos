@@ -20,6 +20,9 @@ L=/usr/lib/delayos
 # 주의(성능): 이걸 바꾸면 느려져요 — 아래 일들은 줄 끝의 &로 동시에 돌려요. 하나씩 차례로 돌리면 로그인이 길어져요.
 # the performance mode picked in the Control Center, again after a login
 (( kde )) && [[ -x /usr/local/bin/delay-perfmode ]] && /usr/local/bin/delay-perfmode login </dev/null &
+# hardware hints (XMP/EXPO off, single channel, NTFS game folder, ignored module options): 2 minutes after the
+# login, each one shown once (delay-hwhints)
+[[ -x $L/delay-hwhints ]] && { sleep 120; exec nice -n 10 $L/delay-hwhints login; } </dev/null >/dev/null 2>&1 &
 # Proton as Steam's default tool (and Steam's language before its first start): shell tests, Python only on a change
 # 주의(성능): 이걸 바꾸면 느려져요 — 도장 파일이 최신이면 여기서 끝나요. 검사를 빼면 로그인할 때마다 bash 가 하나 더 떠요.
 # The tests below are the ones delay-steam-compat-session makes itself before it ends without doing anything

@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/python3 -IS
 # 하는 일: Easy Anti-Cheat용 안티치트 모드를 점검(status)·설치(setup)·부팅(boot)해요.
 # 부르는 곳: 설정 앱 > 앱 지원 (settings/sb/appsupport.py), delay-eac-facts.service (부팅 1분 뒤 facts).
 # DelayOS: Easy Anti-Cheat Linux v2 (EAC) helper (docs/ko/eac-linux-v2.md). The anti-cheat mode is

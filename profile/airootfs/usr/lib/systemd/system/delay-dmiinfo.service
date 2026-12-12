@@ -21,7 +21,7 @@ Type=oneshot
 RemainAfterExit=yes
 ExecStart=/bin/bash -c 'c=/var/cache/delay-dmi t=/sys/firmware/dmi/tables/DMI j=""; \
   { IFS= read -r -d "" j < "$$c/dmi.json"; } 2>/dev/null; \
-  if [[ $$j == "{"* && -r $$t ]] && cmp -s "$$t" "$$c/table"; then \
+  if [[ $$j == "{\"v\": 2"* && -r $$t ]] && cmp -s "$$t" "$$c/table"; then \
     umask 022; [[ -d /run/delay ]] || mkdir -p /run/delay; \
     echo "$$j" > /run/delay/dmi.json.tmp && mv -f /run/delay/dmi.json.tmp /run/delay/dmi.json && exit 0; \
   fi; \

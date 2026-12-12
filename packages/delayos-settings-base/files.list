@@ -75,6 +75,7 @@ usr/lib/delayos/delay-recovery-info
 usr/lib/delayos/delay-medium
 usr/lib/delayos/delay-online-setup
 usr/lib/delayos/delay-notify-inhibit
+usr/lib/delayos/delay-hwhints
 usr/lib/firefox/browser/defaults/preferences/delayos.js
 # update notifications: tells when updates are available, installs nothing (user units under usr/lib/systemd/)
 usr/lib/delayos/delay-update-notify

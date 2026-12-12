@@ -10,6 +10,7 @@ no serial numbers, asset tags or part numbers.
 import glob
 import json
 import os
+import re
 import struct
 
 BASE = "/sys/firmware/dmi/entries"
@@ -45,13 +46,22 @@ def string(raw, idx):
     return strs[idx - 1].decode("utf-8", "replace").strip() if idx - 1 < len(strs) else ""
 
 
+def channel(raw):
+    """the memory channel letter from the slot names (ChannelA-DIMM0, P0 CHANNEL B, DIMM_A1, A2...), else ''"""
+    for idx in (raw[0x11] if len(raw) > 0x11 else 0, raw[0x10] if len(raw) > 0x10 else 0):
+        m = re.search(r"CHANNEL\s*([A-H])\b|\bCH[-_ ]?([A-H])\b|DIMM[-_ ]?([A-H])\d|^([A-H])\d", string(raw, idx).upper())
+        if m:
+            return next(g for g in m.groups() if g)
+    return ""
+
+
 def main():
-    out = {}
+    out = {"v": 2}                                # the unit keeps a cached result only of this layout
     slots = 0
     for raw in entries(16):                       # physical memory array (system memory only)
         if len(raw) > 0x0E and raw[0x05] == 0x03:
             slots += word(raw, 0x0D)
-    used, total_mb, speeds, forms, types = 0, 0, [], [], []
+    used, total_mb, speeds, forms, types, rated, chans = 0, 0, [], [], [], [], []
     devices = 0
     for raw in entries(17):
         devices += 1
@@ -71,6 +81,12 @@ def main():
             sp = dword(raw, 0x58) or dword(raw, 0x54)
         if sp:
             speeds.append(sp)
+        r = word(raw, 0x15)                       # the module's rated speed (delay-hwhints: XMP/EXPO off)
+        if r == 0xFFFF:
+            r = dword(raw, 0x54)
+        if r:
+            rated.append(r)
+        chans.append(channel(raw))
         if raw[1] > 0x0E:
             forms.append(FORM.get(raw[0x0E], ""))
         if raw[1] > 0x12:
@@ -78,7 +94,8 @@ def main():
     if used:
         out["mem"] = {"slotsUsed": used, "slots": slots or devices, "installedMB": total_mb,
                       "speed": min(speeds) if speeds else 0,
-                      "form": next((f for f in forms if f), ""), "type": next((t for t in types if t), "")}
+                      "form": next((f for f in forms if f), ""), "type": next((t for t in types if t), ""),
+                      "ratedSpeed": min(rated) if rated else 0, "channels": chans if all(chans) else []}
     for raw in entries(4):                        # processor
         if raw[1] > 0x17:
             out["cpu"] = {"maxMHz": word(raw, 0x14), "baseMHz": word(raw, 0x16), "socket": string(raw, raw[0x04])}

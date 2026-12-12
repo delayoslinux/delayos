@@ -1,0 +1,414 @@
+#!/usr/bin/python3 -IS
+# 하는 일: 게임을 느리게 하는 하드웨어 설정을 찾아 알려 줘요 (RAM 정격보다 느림, 단일 채널, GPU PCIe 링크 저하,
+#          게임 중 과열, NTFS 게임 폴더, 커널이 모르는 모듈 옵션). 고치지는 않고 안내만 해요.
+# 부르는 곳: delay-session-start (로그인 2분 뒤 login), delay-gamemode (hook-start/hook-end의 game-start/game-end),
+#            delay-diag (check).
+"""DelayOS hardware hints: settings outside the OS that cost game performance.
+
+  delay-hwhints check        print every current hint (id, then the text), also the last game's heat hints
+  delay-hwhints login        notify the hints not shown yet (each one once; again only when its facts change)
+  delay-hwhints game-start   start the game sampler: every 20 s the GPU's PCIe link (under load), the throttle
+                             counters and temperatures; ends with game-end or after 6 hours
+  delay-hwhints game-end     stop the sampler; a game with heat throttling gets one notification (at most daily)
+
+Reads only world-readable files: /run/delay/dmi.json (delay-dmiinfo), sysfs, /proc/self/mounts, the kernel
+journal when the user may read it. Nothing is changed and nothing is sent anywhere.
+"""
+# 주의(성능): 이걸 바꾸면 느려져요 — 로그인과 게임 시작 때 도니, 표준 모듈만 쓰고 파일만 읽어요 (게임 중 표본은
+# 20초에 한 번, 프로그램 실행은 NVIDIA의 nvidia-smi 하나뿐).
+import glob
+import json
+import os
+import re
+import signal
+import subprocess
+import sys
+import time
+
+UID = os.getuid()
+RUN = "/run/user/%d" % UID
+STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "delayos")
+SEEN = os.path.join(STATE, "hwhints-seen.json")
+GAME = os.path.join(STATE, "hwhints-game.json")
+PIDF = os.path.join(RUN, "delay-hwhints.pid")
+SNAP = os.path.join(RUN, "delay-hwhints-game.json")
+
+
+def lang():
+    for k in ("DELAYOS_LANG", "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"):
+        v = (os.environ.get(k) or "").split(":")[0]
+        if v and v not in ("C", "POSIX") and not v.startswith("C."):
+            return re.split(r"[.@]", v)[0]
+    return "en_US"
+
+
+LANG = lang()
+_TR = None
+
+
+def lt(ko, en):
+    """the Korean text in a Korean session, else the language's table entry (keys: Korean text), else English"""
+    global _TR
+    if LANG.startswith("ko"):
+        return ko
+    if LANG.startswith("en"):
+        return en
+    if _TR is None:
+        _TR = {}
+        ll = LANG.split("_")[0]
+        for n in (LANG, LANG.replace("_", "-"), ll):
+            try:
+                with open("/usr/share/delayos/i18n/%s.json" % n, encoding="utf-8") as f:
+                    _TR = json.load(f)
+                break
+            except (OSError, ValueError):
+                continue
+    return _TR.get(ko) or en
+
+
+def rd(p, default=""):
+    try:
+        with open(p) as f:
+            return f.read().strip()
+    except OSError:
+        return default
+
+
+def load(p, default):
+    try:
+        with open(p) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def save(p, obj):
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p + ".tmp", "w") as f:
+        json.dump(obj, f)
+    os.replace(p + ".tmp", p)
+
+
+# ---------------------------------------------------------------- RAM (SMBIOS through delay-dmiinfo)
+def ram_hints():
+    if " hypervisor" in rd("/proc/cpuinfo")[:8192]:
+        return []                                      # a VM's slot table is made up (VMware: 64 slots, one used)
+    m = load("/run/delay/dmi.json", {}).get("mem") or {}
+    out = []
+    cfg, rated = m.get("speed") or 0, m.get("ratedSpeed") or 0
+    # XMP/EXPO off: the modules run below the speed they report. Desktop modules only (laptops rarely offer it).
+    if cfg and rated and cfg < rated * 0.97 and m.get("form") == "DIMM":
+        out.append(("ram-speed:%d/%d" % (cfg, rated), lt(
+            "RAM이 정격보다 느리게 돌고 있어요 (%d / %d MT/s). BIOS에서 XMP(인텔) 또는 EXPO(AMD)를 켜면 "
+            "CPU 한계 게임이 빨라질 수 있어요." % (cfg, rated),
+            "Your RAM runs below its rated speed (%d of %d MT/s). Turning on XMP (Intel) or EXPO (AMD) in the "
+            "BIOS can make CPU-bound games faster." % (cfg, rated))))
+    used, slots, chans = m.get("slotsUsed") or 0, m.get("slots") or 0, m.get("channels") or []
+    soldered = m.get("form") in ("칩", "다이") or (m.get("type") or "").startswith("LPDDR")
+    single = False
+    if not soldered:
+        if used == 1 and slots >= 2:
+            single = True
+        elif used >= 2 and len(chans) == used and len(set(chans)) == 1:
+            single = True                              # every module on the same channel (wrong slots)
+    if single:
+        out.append(("ram-channel:%d/%d/%s" % (used, slots, "".join(chans)), lt(
+            "RAM이 단일 채널로 돌고 있어요. 같은 RAM을 하나 더 꽂거나(빈 슬롯) 메인보드 설명서의 권장 슬롯"
+            "(보통 A2·B2)으로 옮기면 내장 그래픽과 CPU 한계 게임이 크게 빨라질 수 있어요.",
+            "Your RAM runs in single channel. A second matching module (free slot), or the slots the board "
+            "manual recommends (usually A2 and B2), can make integrated graphics and CPU-bound games much faster.")))
+    return out
+
+
+# ---------------------------------------------------------------- GPU PCIe link
+def gpu_links():
+    """(name, the slot's link) of each discrete GPU: the device right below the root port is the card's
+    upstream port (AMD cards have a switch inside; the GPU behind it reports a virtual link)."""
+    res = []
+    for d in glob.glob("/sys/bus/pci/devices/*"):
+        if not rd(d + "/class").startswith("0x03"):
+            continue
+        path = os.path.realpath(d).split("/")
+        pci = [i for i, p in enumerate(path) if re.match(r"^[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]$", p)]
+        if len(pci) < 2:
+            continue                                   # on the root complex: integrated graphics
+        slot = "/".join(path[:pci[1] + 1])
+        try:
+            cs = float(rd(slot + "/current_link_speed").split()[0])
+            ms = float(rd(slot + "/max_link_speed").split()[0])
+            cw, mw = int(rd(slot + "/current_link_width")), int(rd(slot + "/max_link_width"))
+        except (ValueError, IndexError):
+            continue
+        # the root port caps it too: a Gen3 board with a Gen4 card is normal, not a fault
+        root = "/".join(path[:pci[0] + 1])
+        try:
+            ms = min(ms, float(rd(root + "/max_link_speed").split()[0]))
+            mw = min(mw, int(rd(root + "/max_link_width")))
+        except (ValueError, IndexError):
+            pass
+        res.append((os.path.basename(d), cs, ms, cw, mw))
+    return res
+
+
+def gen(gts):
+    return {2.5: 1, 5.0: 2, 8.0: 3, 16.0: 4, 32.0: 5, 64.0: 6}.get(gts, 0)
+
+
+def pcie_hint(dev, cs, ms, cw, mw):
+    return ("pcie:%s:%g/%g:%d/%d" % (dev, cs, ms, cw, mw), lt(
+        "그래픽 카드가 게임 중에 PCIe Gen%d x%d로 연결돼 있어요 (가능: Gen%d x%d). 카드를 맨 위 x16 슬롯에 "
+        "꽂았는지, 라이저 케이블과 BIOS의 PCIe 설정(Auto/Gen)을 확인해 보세요." % (gen(cs), cw, gen(ms), mw),
+        "Your graphics card is linked at PCIe Gen%d x%d during games (possible: Gen%d x%d). Check that it is in "
+        "the top x16 slot, the riser cable, and the PCIe setting (Auto/Gen) in the BIOS." % (gen(cs), cw, gen(ms), mw)))
+
+
+# ---------------------------------------------------------------- game folders on NTFS
+def mounts():
+    res = []
+    for line in rd("/proc/self/mounts").splitlines():
+        p = line.split()
+        if len(p) > 2:
+            res.append((p[1].replace("\\040", " "), p[2]))
+    return sorted(res, key=lambda m: len(m[0]), reverse=True)
+
+
+def fstype(path, mt):
+    path = os.path.realpath(path)
+    for mp, t in mt:
+        if path == mp or path.startswith(mp.rstrip("/") + "/"):
+            return t
+    return ""
+
+
+def game_dirs():
+    h = os.path.expanduser("~")
+    dirs = []
+    for vdf in (h + "/.local/share/Steam/steamapps/libraryfolders.vdf", h + "/.steam/steam/steamapps/libraryfolders.vdf"):
+        dirs += re.findall(r'"path"\s+"([^"]+)"', rd(vdf))
+    hc = load(h + "/.config/heroic/config.json", {})
+    p = (hc.get("defaultSettings") or {}).get("defaultInstallPath")
+    if p:
+        dirs.append(p)
+    dirs.append(h + "/Games")
+    return [d for d in dict.fromkeys(dirs) if os.path.isdir(d)]
+
+
+def ntfs_hints():
+    mt = mounts()
+    bad = [d for d in game_dirs() if fstype(d, mt) in ("ntfs3", "ntfs", "fuseblk")]
+    if not bad:
+        return []
+    return [("ntfs:" + "|".join(bad), lt(
+        "게임 폴더가 NTFS(Windows) 디스크에 있어요: %s. 리눅스에서는 로딩과 셰이더 캐시가 느리고 일부 게임이 "
+        "실행되지 않을 수 있어요. 리눅스 디스크(btrfs)의 라이브러리로 옮기는 걸 권해요 (Steam › 설정 › 저장 공간)."
+        % ", ".join(bad),
+        "A game folder is on an NTFS (Windows) disk: %s. On Linux loading and the shader cache are slower and some "
+        "games do not start. Moving it to a library on a Linux (btrfs) disk is recommended (Steam › Settings › "
+        "Storage)." % ", ".join(bad)))]
+
+
+# ---------------------------------------------------------------- module options the kernel ignored
+def modparam_hints():
+    try:
+        r = subprocess.run(["journalctl", "-k", "-b", "-q", "-o", "cat", "--no-pager", "-g", "unknown parameter"],
+                           capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    bad = sorted(set(re.findall(r"(\w+): unknown parameter '([^']+)'", r.stdout)))
+    if not bad:
+        return []
+    names = ", ".join("%s.%s" % b for b in bad)
+    return [("modparam:" + names, lt(
+        "커널 모듈이 모르는 옵션을 무시했어요: %s. 드라이버가 바뀌어 효과가 없는 설정이에요 "
+        "(/etc/modprobe.d에서 지워도 돼요)." % names,
+        "Kernel modules ignored options they do not know: %s. The driver changed and these settings do "
+        "nothing (they can be removed from /etc/modprobe.d)." % names))]
+
+
+# ---------------------------------------------------------------- game sampler (heat, PCIe under load)
+def throttle_counts():
+    t = 0
+    for f in glob.glob("/sys/devices/system/cpu/cpu*/thermal_throttle/*_throttle_count"):
+        try:
+            t += int(rd(f, "0"))
+        except ValueError:
+            pass
+    return t
+
+
+def temps():
+    """(CPU °C, GPU °C, NVIDIA thermal slowdown)"""
+    cpu = gpu = 0
+    for h in glob.glob("/sys/class/hwmon/hwmon*"):
+        n = rd(h + "/name")
+        for lf in glob.glob(h + "/temp*_label"):
+            lab = rd(lf)
+            try:
+                v = int(rd(lf[:-5] + "input", "0")) // 1000
+            except ValueError:
+                continue
+            if n == "k10temp" and lab == "Tctl" or n == "coretemp" and lab.startswith("Package"):
+                cpu = max(cpu, v)
+            elif n == "amdgpu" and lab == "junction":
+                gpu = max(gpu, v)
+    slow = False
+    if os.path.exists("/proc/driver/nvidia/version"):
+        try:
+            r = subprocess.run(["nvidia-smi", "--query-gpu=temperature.gpu,clocks_event_reasons.hw_thermal_slowdown,"
+                                "clocks_event_reasons.sw_thermal_slowdown", "--format=csv,noheader"],
+                               capture_output=True, text=True, timeout=5)
+            for line in r.stdout.splitlines():
+                p = [x.strip() for x in line.split(",")]
+                gpu = max(gpu, int(p[0]))
+                slow = slow or "Active" in p[1:]
+        except (OSError, subprocess.SubprocessError, ValueError, IndexError):
+            pass
+    return cpu, gpu, slow
+
+
+def sampler():
+    snap = {"start": time.time(), "thr0": throttle_counts(), "cpuHot": 0, "gpuHot": 0, "nvSlow": 0, "cpuMax": 0,
+            "gpuMax": 0, "links": {}}
+    stop = []
+    signal.signal(signal.SIGTERM, lambda *a: stop.append(1))
+    time.sleep(20)                                     # past loading screens
+    while not stop and time.time() - snap["start"] < 6 * 3600:
+        cpu, gpu, slow = temps()
+        snap["cpuMax"], snap["gpuMax"] = max(snap["cpuMax"], cpu), max(snap["gpuMax"], gpu)
+        snap["cpuHot"] += cpu >= 95                    # the limit Ryzen and Core CPUs hold at, under a game
+        snap["gpuHot"] += gpu >= 105                   # amdgpu junction: throttles at 110
+        snap["nvSlow"] += slow
+        for dev, cs, ms, cw, mw in gpu_links():        # cards drop the link at idle: only under load counts
+            k = snap["links"].setdefault(dev, {"low": 0, "n": 0, "worst": [cs, ms, cw, mw]})
+            k["n"] += 1
+            if cs < ms or cw < mw:
+                k["low"] += 1
+                if (cs, cw) <= (k["worst"][0], k["worst"][2]):
+                    k["worst"] = [cs, ms, cw, mw]
+            else:
+                k["low"] = -10 ** 6                    # reached the full link once: the slot is fine
+        save(SNAP, snap)
+        for _ in range(20):
+            if stop:
+                break
+            time.sleep(1)
+    snap["thr1"] = throttle_counts()
+    save(SNAP, snap)
+
+
+def game_start():
+    if os.path.exists(PIDF):
+        try:
+            os.kill(int(rd(PIDF)), 0)
+            return                                     # a game is already sampled
+        except (OSError, ValueError):
+            pass
+    if os.fork():
+        return
+    os.setsid()
+    with open(PIDF, "w") as f:
+        f.write(str(os.getpid()))
+    try:
+        os.nice(10)
+        sampler()
+    finally:
+        try:
+            os.unlink(PIDF)
+        except OSError:
+            pass
+
+
+def game_end():
+    try:
+        pid = int(rd(PIDF))
+        os.kill(pid, signal.SIGTERM)
+        for _ in range(30):
+            time.sleep(0.1)
+            os.kill(pid, 0)
+    except (OSError, ValueError):
+        pass
+    snap = load(SNAP, None)
+    if not snap:
+        return
+    hints = game_hints(snap)
+    g = load(GAME, {})
+    g.update({"time": int(time.time()), "hints": hints})
+    save(GAME, g)
+    notify([h for h in hints if h[0].startswith("pcie")] + daily(hints))
+
+
+def game_hints(snap):
+    out = []
+    thr = snap.get("thr1", snap["thr0"]) - snap["thr0"]
+    if thr > 0 or snap["cpuHot"] >= 2:
+        out.append(("heat-cpu", lt(
+            "게임 중에 CPU가 너무 뜨거워져 속도를 낮췄어요 (최고 %d°C). 쿨러 먼지, 서멀 그리스, 케이스 공기 흐름을 "
+            "확인해 보세요." % snap["cpuMax"],
+            "The CPU got too hot during the game and slowed down (up to %d°C). Check the cooler for dust, the "
+            "thermal paste and the case airflow." % snap["cpuMax"])))
+    if snap["gpuHot"] >= 2 or snap["nvSlow"] >= 1:
+        out.append(("heat-gpu", lt(
+            "게임 중에 그래픽 카드가 너무 뜨거워져 속도를 낮췄어요 (최고 %d°C). 카드 팬의 먼지와 케이스 공기 흐름을 "
+            "확인해 보세요." % snap["gpuMax"],
+            "The graphics card got too hot during the game and slowed down (up to %d°C). Check its fans for dust "
+            "and the case airflow." % snap["gpuMax"])))
+    for dev, k in snap.get("links", {}).items():
+        if k["n"] >= 3 and k["low"] >= 3:
+            out.append(pcie_hint(dev, *k["worst"]))
+    return out
+
+
+def daily(hints):
+    """heat hints: at most once a day each"""
+    seen, now, res = load(SEEN, {}), int(time.time()), []
+    for h in hints:
+        if h[0].startswith("heat") and now - seen.get(h[0], 0) > 86400:
+            seen[h[0]] = now
+            res.append(h)
+    save(SEEN, seen)
+    return res
+
+
+# ---------------------------------------------------------------- output
+def notify(hints):
+    seen = load(SEEN, {})
+    for hid, text in hints:
+        if not hid.startswith("heat"):
+            if hid in seen:
+                continue
+            seen[hid] = int(time.time())
+        try:
+            subprocess.run(["notify-send", "-a", "DelayOS", "-i", "dialog-information", "-t", "0",
+                            lt("하드웨어 확인", "Hardware check"), text], timeout=10,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except (OSError, subprocess.SubprocessError):
+            pass
+    save(SEEN, seen)
+
+
+def current():
+    return ram_hints() + ntfs_hints() + modparam_hints()
+
+
+def main():
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "check"
+    if cmd == "check":
+        for hid, text in current() + [tuple(h) for h in load(GAME, {}).get("hints", [])]:
+            print("%s\n  %s" % (hid, text))
+        for dev, cs, ms, cw, mw in gpu_links():
+            print("pcie-now %s: Gen%d x%d of Gen%d x%d (at idle cards lower it; game-time samples decide)"
+                  % (dev, gen(cs), cw, gen(ms), mw))
+    elif cmd == "login":
+        notify(current())
+    elif cmd == "game-start":
+        game_start()
+    elif cmd == "game-end":
+        game_end()
+    else:
+        print(__doc__)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
