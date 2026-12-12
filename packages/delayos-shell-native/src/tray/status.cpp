@@ -1,5 +1,5 @@
 // 하는 일: 바 오른쪽 그룹(트레이 · 상태 · 입력기 · 시계)의 S3 칸들 (SA-01..29, 독/작업 표시줄 모드):
-//            500 Delay Engine 표시 (Windows 앱이 떠 있을 때만), 600 상태 묶음 (전원 프로필 · 네트워크 · 소리 · 배터리),
+//            270 Delay Engine 표시 (Windows 앱이 떠 있을 때만), 280 소리 · 배터리, (300.. 트레이, 한/A 맨 끝), 990 네트워크,
 //            1100 종 (방해 금지면 강조색). 누르면 제어 센터, 오른쪽 클릭은 작은 바 메뉴(CM-40).
 //          처음 만들어질 때 S3 의 모든 백엔드(알림 서버, OSD, 상태 구독)를 켜요 (s3::boot).
 // 부르는 곳: bar (StatusReg 로 등록, 모니터마다 하나씩 만들어져요).
@@ -17,6 +17,7 @@
 #include "ui/popup.h"
 #include <cmath>
 #include <cstdio>
+#include <algorithm>
 #include <cstring>
 #include <linux/input-event-codes.h>
 #include <memory>
@@ -86,7 +87,7 @@ public:
     const char *popup() override { return "controlcenter"; }
 };
 
-// ---- 500: Delay Engine indicator (SA-07/08)
+// ---- 270: Delay Engine indicator (SA-07/08)
 bool win_app(const std::string &a) {
     static const char *pre[] = {"delay-win", "delaywin", "org.delayos.win", "winapps", "xfreerdp", "wlfreerdp", "sdl-freerdp", "sdl3-freerdp", "freerdp"};
     for (const char *p : pre) if (!strncasecmp(a.c_str(), p, strlen(p))) return true;
@@ -132,24 +133,21 @@ public:
     const char *popup() override { return nullptr; }
 };
 
-// ---- 600: the status cluster (SA-11..14, SA-19): [zap] network volume [battery NN%]
-class Cluster : public Btn {
+// ---- 280: volume and battery at the pill's left end (a638efe order: [volume battery] [tray, 한/A] [network clock bell])
+class Power : public Btn {
 public:
     TextLayout pct;
-    int c1, c2, c3, c4;
-    Cluster() {
+    int c1, c2, c3;
+    float last_w = -1;
+    Power() {
         boot();
         auto inv = [this] { update(); };
-        c1 = st::net_changed.connect(inv);
-        c2 = st::audio_changed.connect(inv);
-        c3 = st::bat_changed.connect(inv);
-        c4 = theme::changed.connect(inv);
+        c1 = st::audio_changed.connect(inv);
+        c2 = st::bat_changed.connect(inv);
+        c3 = theme::changed.connect(inv);
         update();
     }
-    ~Cluster() override {
-        st::net_changed.disconnect(c1); st::audio_changed.disconnect(c2); st::bat_changed.disconnect(c3); theme::changed.disconnect(c4);
-    }
-    float last_w = -1;
+    ~Power() override { st::audio_changed.disconnect(c1); st::bat_changed.disconnect(c2); theme::changed.disconnect(c3); }
     void rescale() override {
         char b[8];
         snprintf(b, sizeof b, "%d%%", st::bat().pct);
@@ -161,29 +159,13 @@ public:
         if (w != last_w && relayout) { last_w = w; relayout(); }
         else if (invalidate) invalidate();
     }
-    bool perf() const { return theme::get().perf_mode == "performance"; }
-    const char *net_glyph() const {
-        const auto &n = st::net();
-        if (n.wired) return "ethernet";
-        if (!n.connected) return n.wifi_hw ? "wifi-off" : "ethernet";   // no Wi-Fi: the cable is what is missing
-        return "wifi";
-    }
-    // hover text (the bar shows it once StatusItem has tooltip()): connection name and speed, never the IP
-    std::string tooltip() {
-        const auto &n = st::net();
-        if (!n.connected) return n.wifi_hw ? _("Not connected") : _("Network cable unplugged");
-        std::string t = n.name.empty() ? (n.wired ? std::string(_("Ethernet")) : std::string("Wi-Fi")) : n.name;
-        if (n.mbps) { char b[32]; snprintf(b, sizeof b, " \u00b7 %u Mb/s", n.mbps); t += b; }
-        return t;
-    }
     const char *vol_glyph() const {
         const auto &a = st::audio();
         if (!a.sink || a.muted || a.vol <= 0.f) return "volume-x";
         return a.vol < .34f ? "volume-low" : "volume";
     }
     float width(float) override {
-        float w = 8 + 14 + 14 + 14;
-        if (perf()) w += 13 + 14;
+        float w = 8 + 14;
         if (st::bat().present) w += 14 + 16 + 5 + pct.width();
         return w + 8;
     }
@@ -193,13 +175,6 @@ public:
         if (bg.a) c.round(r, theme::T::rSm, bg);
         Color f = fg();
         float x = r.x + 8;
-        if (perf()) { glyph(c, "zap", Rect{x, r.y, 13, r.h}, 13, theme::get().accent, 1.4f); x += 13 + 14; }
-        {
-            const auto &n = st::net();
-            bool off = !n.connected && !n.wifi_hw;   // wired-only machine, cable out: dimmed
-            glyph(c, net_glyph(), Rect{x, r.y, 14, r.h}, 14, off ? f.with_alpha(.4f) : f);
-        }
-        x += 14 + 14;
         glyph(c, vol_glyph(), Rect{x, r.y, 14, r.h}, 14, f); x += 14;
         const auto &b = st::bat();
         if (b.present) {
@@ -210,6 +185,46 @@ public:
             x += 16 + 5;
             c.text(pct, x, baseline_mid(pct, r.y, r.h), f);
         }
+    }
+    void scroll(float dy) override {   // wheel on the speaker: ±5 %
+        const auto &a = st::audio();
+        if (!a.sink || dy == 0) return;
+        st::vol_set(std::clamp(a.vol + (dy < 0 ? .05f : -.05f), 0.f, 1.f));
+    }
+};
+
+// ---- 990: network, directly left of the clock. Ethernet when wired (dimmed when a wired-only PC has no
+// cable), Wi-Fi otherwise. The hover text has name and speed only, never the IP.
+class Net : public Btn {
+public:
+    int c1, c2;
+    Net() {
+        boot();
+        c1 = st::net_changed.connect([this] { if (invalidate) invalidate(); });
+        c2 = theme::changed.connect([this] { if (invalidate) invalidate(); });
+    }
+    ~Net() override { st::net_changed.disconnect(c1); theme::changed.disconnect(c2); }
+    const char *glyph_name() const {
+        const auto &n = st::net();
+        if (n.wired) return "ethernet";
+        if (!n.connected) return n.wifi_hw ? "wifi-off" : "ethernet";
+        return "wifi";
+    }
+    std::string tooltip() {
+        const auto &n = st::net();
+        if (!n.connected) return n.wifi_hw ? _("Not connected") : _("Network cable unplugged");
+        std::string t = n.name.empty() ? (n.wired ? std::string(_("Ethernet")) : std::string("Wi-Fi")) : n.name;
+        if (n.mbps) { char b[32]; snprintf(b, sizeof b, " · %u Mb/s", n.mbps); t += b; }
+        return t;
+    }
+    float width(float) override { return 6 + 14 + 6; }
+    void paint(Canvas &c, const Rect &r, bool hover, bool press) override {
+        note(c, r);
+        Color bg = btn_bg(popup_open("controlcenter"), hover, press);
+        if (bg.a) c.round(r, theme::T::rSm, bg);
+        const auto &n = st::net();
+        Color f = fg();
+        glyph(c, glyph_name(), r, 14, !n.connected && !n.wifi_hw ? f.with_alpha(.4f) : f);
     }
 };
 
@@ -229,8 +244,9 @@ public:
     }
 };
 
-bar::StatusReg r_engine(500, [] { return (StatusItem *)new Engine; });
-bar::StatusReg r_cluster(600, [] { return (StatusItem *)new Cluster; });
+bar::StatusReg r_engine(270, [] { return (StatusItem *)new Engine; });
+bar::StatusReg r_power(280, [] { return (StatusItem *)new Power; });
+bar::StatusReg r_net(990, [] { return (StatusItem *)new Net; });
 bar::StatusReg r_bell(1100, [] { return (StatusItem *)new Bell; });
 }
 }

@@ -2,8 +2,8 @@
 //          바 오른쪽 그룹 맨 앞(300..)에 그려요. X11 트레이 앱은 xembedsniproxy 가 SNI 로 바꿔 줘서 똑같이 보여요.
 //          왼쪽 클릭 Activate (메뉴뿐인 앱은 메뉴), 가운데 SecondaryActivate, 오른쪽 메뉴(com.canonical.dbusmenu → S3 메뉴),
 //          휠 Scroll. 아이콘이 바뀌면 신호로만 다시 읽어요 (주기 질의 없음). 상태가 Passive 인 항목은 숨겨요.
-//          고정한 항목만 알약(오른쪽 묶음)에 보이고, 나머지는 ^ 단추(290)의 펼침 창에 있어요 ([Tray] Pinned).
-// 부르는 곳: bar (StatusReg 290 ^ 단추, 300..307: 고정한 트레이 항목 하나씩), s3::boot (start).
+//          모든 항목을 알약 안에 바로 보여요 (fcitx 한/A 는 맨 끝, 네트워크 바로 왼쪽). 8 칸을 넘는 것만 ^ 단추(290)의 펼침 창에.
+// 부르는 곳: bar (StatusReg 290 ^ 단추, 300..307: 트레이 항목 하나씩), s3::boot (start).
 #include "bar/bar.h"
 #include "bus/bus.h"
 #include "core/config.h"
@@ -30,7 +30,6 @@ void boot();
 namespace sni {
 namespace {
 constexpr const char *W = "org.kde.StatusNotifierWatcher", *WP = "/StatusNotifierWatcher", *IF = "org.kde.StatusNotifierItem";
-constexpr int kSlots = 16;
 
 struct Item {
     std::string key, service, path;
@@ -47,9 +46,9 @@ struct Item {
     }
 };
 std::vector<std::unique_ptr<Item>> g_items;
-std::vector<Item *> g_shown;            // pinned visible ones (the pill), in registration order
-std::vector<Item *> g_over;             // visible, not pinned: the overflow flyout
-bool is_pinned(const Item *it);
+std::vector<Item *> g_shown;            // shown in the pill, registration order, the IME (fcitx 한/A) last
+std::vector<Item *> g_over;             // past the pill's slots: behind the ^ overflow flyout
+constexpr size_t kSlots = 8;            // SlotReg 300..307
 Signal<> changed;
 std::string g_host;
 std::unique_ptr<Menu> g_menu;
@@ -57,11 +56,15 @@ std::unique_ptr<Menu> g_menu;
 void publish() {
     g_shown.clear();
     g_over.clear();
+    Item *ime = nullptr;
     for (auto &i : g_items) {
         if (i->status == "Passive" || (i->icon_name.empty() && !i->pix && i->att_name.empty())) continue;
-        if (i->id == "Fcitx") continue;   // the IME indicator (한/A) in the pill stands for it
-        (is_pinned(i.get()) ? g_shown : g_over).push_back(i.get());
+        if (i->id == "Fcitx") { ime = i.get(); continue; }   // 한/A: last, right next to the network icon
+        g_shown.push_back(i.get());
     }
+    size_t room = kSlots - (ime ? 1 : 0);
+    if (g_shown.size() > room) { g_over.assign(g_shown.begin() + long(room), g_shown.end()); g_shown.resize(room); }
+    if (ime) g_shown.push_back(ime);
     changed.emit();
 }
 
@@ -244,31 +247,6 @@ MenuItem parse_node(sd_bus_message *m, const std::string &svc, const std::string
     return mi;
 }
 
-// ---- pins: the SNI Ids shown in the pill itself (delayosrc [Tray] Pinned); every other item lives in the
-// overflow flyout behind the ^ chevron
-std::vector<std::string> g_pins;
-bool g_pins_read = false;
-
-const std::vector<std::string> &pins() {
-    if (!g_pins_read) { g_pins = config::get_list("delayosrc", "Tray", "Pinned"); g_pins_read = true; }
-    return g_pins;
-}
-bool is_pinned(const Item *it) {
-    const auto &p = pins();
-    return !it->id.empty() && std::find(p.begin(), p.end(), it->id) != p.end();
-}
-void set_pinned(const std::string &id, bool on) {
-    if (id.empty()) return;
-    pins();
-    auto p = std::find(g_pins.begin(), g_pins.end(), id);
-    if (on && p == g_pins.end()) g_pins.push_back(id);
-    else if (!on && p != g_pins.end()) g_pins.erase(p);
-    else return;
-    std::string v;
-    for (auto &s : g_pins) v += (v.empty() ? "" : ",") + s;
-    config::set("delayosrc", "Tray", "Pinned", v);
-    publish();
-}
 bool alive(const Item *it) { for (auto &i : g_items) if (i.get() == it) return true; return false; }
 
 // ---- geometry: the bar slot's x is relative to its surface (the system group in split mode, the full-width
@@ -316,17 +294,8 @@ void wrap_close(std::vector<MenuItem> &v, Popup *owner) {
     }
 }
 
-void open_menu(std::vector<MenuItem> rows, Item *it, float left, int bottom, Popup *owner) {
-    MenuItem sep; sep.separator = true;
-    std::string id = it->id;
-    bool pin = is_pinned(it);
-    MenuItem p;
-    p.text = pin ? _("Unpin from taskbar") : _("Pin to taskbar");
-    p.glyph = pin ? "pin-off" : "pin";
-    p.visible = !id.empty();
-    p.act = [id, pin] { set_pinned(id, !pin); };
-    if (!rows.empty() && p.visible) rows.push_back(sep);
-    rows.push_back(std::move(p));
+void open_menu(std::vector<MenuItem> rows, Item *, float left, int bottom, Popup *owner) {
+    if (rows.empty()) return;
     wrap_close(rows, owner);
     if (!g_menu) g_menu = std::make_unique<Menu>();
     MenuStyle st = MenuStyle::tray();
