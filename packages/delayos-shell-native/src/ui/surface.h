@@ -1,0 +1,109 @@
+// 하는 일: 화면에 붙는 모든 셸 표면(바, 팝업)의 바탕 클래스예요. layer-shell 표면 하나와
+//          공유 메모리 버퍼 2개, 손상 영역, 분수 배율, 프레임 콜백, 애니메이션 진행을 맡아요.
+//          바뀐 곳(invalidate)만 다시 그리고, 바뀐 게 없으면 아무 일도 하지 않아요.
+// 부르는 곳: bar/bar.cpp, ui/popup.cpp, 모든 팝업 모듈(Popup 을 상속).
+#pragma once
+#include <cstdint>
+#include <string>
+#include <pixman.h>
+#include "gfx/canvas.h"
+#include "wl/wl.h"
+
+struct zwlr_layer_surface_v1;
+struct wp_viewport;
+struct wp_fractional_scale_v1;
+struct org_kde_kwin_blur;
+
+namespace ds {
+
+struct LayerSpec {
+    enum Layer { Background = 0, Bottom = 1, Top = 2, Overlay = 3 };
+    enum Anchor { AnchorTop = 1, AnchorBottom = 2, AnchorLeft = 4, AnchorRight = 8 };
+    enum Keyboard { KbNone = 0, KbExclusive = 1, KbOnDemand = 2 };
+    Layer layer = Top;
+    uint32_t anchor = 0;
+    int width = 0, height = 0;         // logical; 0 along an anchored pair = stretch
+    int exclusive = 0;                 // exclusive zone (bar height), -1 = ignore others
+    int margin[4] = {0, 0, 0, 0};      // top right bottom left
+    Keyboard keyboard = KbNone;
+    const char *ns = "delayos";        // layer namespace (KWin rules, screenshots)
+    Output *output = nullptr;          // nullptr = the compositor picks (active screen)
+    bool blur = false;                 // ask KWin to blur behind the translucent parts
+};
+
+class Surface {
+public:
+    explicit Surface(const LayerSpec &s) : spec_(s) {}
+    virtual ~Surface();
+    Surface(const Surface &) = delete;
+    Surface &operator=(const Surface &) = delete;
+
+    void show();                       // create (first time) or map again; reuses buffers
+    void hide();                       // unmap; keeps buffers and caches for a fast reopen
+    bool visible() const { return mapped_; }
+    void release_buffers();            // free the shm buffers (low-RAM tiers, long hidden)
+    void set_size(int w, int h);       // logical
+    void set_margin(int top, int right, int bottom, int left);
+    void set_exclusive(int zone);
+    void invalidate();                 // whole surface
+    void invalidate(const Rect &r);    // logical rectangle
+    int width() const { return w_; }
+    int height() const { return h_; }
+    float scale() const { return scale_; }
+    Output *output() const { return spec_.output; }
+    wl_surface *wl() const { return surf_; }
+
+    // --- for subclasses
+    virtual void paint(Canvas &c, const Rect &dirty) = 0;   // draw everything that meets `dirty`
+    virtual void resized() {}                                // after a configure changed w/h/scale
+    virtual bool animating() { return false; }               // keep frame callbacks coming
+    virtual void pointer_enter(float, float) {}
+    virtual void pointer_motion(float, float) {}
+    virtual void pointer_leave() {}
+    virtual void pointer_button(uint32_t /*button*/, bool /*pressed*/, float, float) {}
+    virtual void pointer_axis(float /*dx*/, float /*dy*/) {}
+    virtual void key(const KeyEvent &) {}
+    virtual void keyboard_enter() {}
+    virtual void keyboard_leave() {}
+    virtual void closed() {}                                 // the compositor closed the layer surface
+
+    // internal (called by the Wayland listeners)
+    void on_configure(uint32_t serial, uint32_t w, uint32_t h);
+    void on_scale(float s);
+    void on_frame();
+    void on_release(wl_buffer *b);
+    void render();
+
+protected:
+    LayerSpec spec_;
+    int w_ = 0, h_ = 0;                 // logical size
+    float scale_ = 1.f;
+
+private:
+    struct Buf {
+        wl_buffer *wl = nullptr;
+        void *data = nullptr;
+        size_t size = 0;
+        pixman_image_t *img = nullptr;
+        bool busy = false;
+        pixman_region32_t stale;        // area this buffer still has to catch up on
+        int bw = 0, bh = 0;
+    };
+    wl_surface *surf_ = nullptr;
+    zwlr_layer_surface_v1 *layer_ = nullptr;
+    wp_viewport *viewport_ = nullptr;
+    wp_fractional_scale_v1 *frac_ = nullptr;
+    org_kde_kwin_blur *blur_ = nullptr;
+    Buf buf_[2];
+    pixman_region32_t damage_;          // device pixels, since the last commit
+    bool configured_ = false, mapped_ = false, want_map_ = false;
+    bool frame_pending_ = false, render_queued_ = false;
+    int bw_ = 0, bh_ = 0;               // buffer size in device pixels
+    void create();
+    void queue_render();
+    Buf *take_buffer();
+    void alloc(Buf &b);
+    void free_buf(Buf &b);
+};
+
+} // namespace ds

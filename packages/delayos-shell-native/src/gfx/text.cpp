@@ -1,0 +1,347 @@
+// 하는 일: text.h 구현.
+//  1. UTF-8 → UTF-32, FriBidi 로 문단 방향과 단계(level)를 구해요.
+//  2. 글자마다 그 글자가 있는 첫 글꼴(fontconfig 정렬 목록)을 골라, (단계, 글꼴)이 같은 구간으로 나눠요.
+//  3. 구간마다 HarfBuzz 로 셰이핑하고, 단계 규칙(L2)대로 구간 순서를 화면 순서로 뒤집어요.
+#include "gfx/text.h"
+#include "gfx/canvas.h"
+#include "core/i18n.h"
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <memory>
+#include <unordered_map>
+#include <ft2build.h>
+#include FT_FREETYPE_H
+#include <fontconfig/fontconfig.h>
+#include <fribidi.h>
+#include <hb-ft.h>
+#include <hb.h>
+
+namespace ds {
+
+struct Face {
+    FT_Face ft = nullptr;
+    hb_font_t *hb = nullptr;
+    float k = 1.f;          // bitmap (colour emoji) faces: strike px -> wanted px
+    bool color = false;
+    int px = 0;
+    uint32_t id = 0;
+};
+
+namespace {
+FT_Library g_ft;
+std::string g_family = "Inter";
+uint32_t g_next_face = 1;
+
+struct FontSet {           // fontconfig's sorted fallback list for one weight
+    FcFontSet *set = nullptr;
+    std::vector<FcCharSet *> cs;
+};
+std::unordered_map<int, FontSet> g_sets;                   // weight -> list
+std::unordered_map<std::string, std::unique_ptr<Face>> g_faces;  // file#index@px
+std::unordered_map<uint64_t, int> g_cp_font;               // (weight<<32|cp) -> index in set
+
+void init_ft() {
+    if (!g_ft) { FT_Init_FreeType(&g_ft); FcInit(); }
+}
+
+FontSet &fontset(int weight) {
+    auto it = g_sets.find(weight);
+    if (it != g_sets.end()) return it->second;
+    init_ft();
+    FcPattern *p = FcPatternCreate();
+    FcPatternAddString(p, FC_FAMILY, reinterpret_cast<const FcChar8 *>(g_family.c_str()));
+    FcPatternAddString(p, FC_FAMILY, reinterpret_cast<const FcChar8 *>("sans-serif"));
+    FcPatternAddString(p, FC_LANG, reinterpret_cast<const FcChar8 *>(i18n::lang()));
+    FcPatternAddInteger(p, FC_WEIGHT, FcWeightFromOpenType(weight));
+    FcConfigSubstitute(nullptr, p, FcMatchPattern);
+    FcDefaultSubstitute(p);
+    FcResult r;
+    FontSet fs;
+    fs.set = FcFontSort(nullptr, p, FcTrue, nullptr, &r);
+    FcPatternDestroy(p);
+    if (fs.set)
+        for (int i = 0; i < fs.set->nfont; i++) {
+            FcCharSet *c = nullptr;
+            FcPatternGetCharSet(fs.set->fonts[i], FC_CHARSET, 0, &c);
+            fs.cs.push_back(c);
+        }
+    return g_sets.emplace(weight, std::move(fs)).first->second;
+}
+
+// index of the first font in the weight's list that has cp (0 when none has it)
+int font_for(int weight, uint32_t cp) {
+    uint64_t key = uint64_t(weight) << 32 | cp;
+    auto it = g_cp_font.find(key);
+    if (it != g_cp_font.end()) return it->second;
+    FontSet &fs = fontset(weight);
+    int found = 0;
+    for (size_t i = 0; i < fs.cs.size(); i++)
+        if (fs.cs[i] && FcCharSetHasChar(fs.cs[i], cp)) { found = int(i); break; }
+    if (g_cp_font.size() > 8192) g_cp_font.clear();
+    g_cp_font.emplace(key, found);
+    return found;
+}
+
+Face *face(int weight, int idx, int px) {
+    FontSet &fs = fontset(weight);
+    if (!fs.set || idx >= fs.set->nfont) return nullptr;
+    FcPattern *pat = fs.set->fonts[idx];
+    FcChar8 *file = nullptr;
+    int index = 0;
+    if (FcPatternGetString(pat, FC_FILE, 0, &file) != FcResultMatch) return nullptr;
+    FcPatternGetInteger(pat, FC_INDEX, 0, &index);
+    std::string key = std::string(reinterpret_cast<char *>(file)) + "#" + std::to_string(index) + "@" + std::to_string(px);
+    auto it = g_faces.find(key);
+    if (it != g_faces.end()) return it->second.get();
+    auto f = std::make_unique<Face>();
+    if (FT_New_Face(g_ft, reinterpret_cast<char *>(file), index, &f->ft)) return nullptr;
+    f->px = px;
+    f->id = g_next_face++;
+    f->color = FT_HAS_COLOR(f->ft);
+    if (!FT_IS_SCALABLE(f->ft) && f->ft->num_fixed_sizes > 0) {
+        // colour emoji (CBDT): pick the strike closest to (and above) the wanted size, scale down
+        int best = 0;
+        for (int i = 0; i < f->ft->num_fixed_sizes; i++)
+            if (std::abs(f->ft->available_sizes[i].y_ppem / 64 - px) < std::abs(f->ft->available_sizes[best].y_ppem / 64 - px)) best = i;
+        FT_Select_Size(f->ft, best);
+        f->k = float(px) / float(f->ft->available_sizes[best].y_ppem / 64);
+    } else {
+        FT_Set_Pixel_Sizes(f->ft, 0, FT_UInt(px));
+    }
+    f->hb = hb_ft_font_create_referenced(f->ft);
+    hb_ft_font_set_load_flags(f->hb, FT_LOAD_DEFAULT | FT_LOAD_TARGET_LIGHT | (f->color ? FT_LOAD_COLOR : 0));
+    return g_faces.emplace(key, std::move(f)).first->second.get();
+}
+
+// ---- glyph cache
+struct GKey { uint32_t face, gid; bool operator==(const GKey &o) const { return face == o.face && gid == o.gid; } };
+struct GHash { size_t operator()(const GKey &k) const { return size_t(k.face) * 0x9E3779B1u ^ k.gid; } };
+struct Glyph { pixman_image_t *img = nullptr; int left = 0, top = 0; bool color = false; };
+std::unordered_map<GKey, Glyph, GHash> g_glyphs;
+
+const Glyph &glyph(Face *f, uint32_t gid) {
+    GKey k{f->id, gid};
+    auto it = g_glyphs.find(k);
+    if (it != g_glyphs.end()) return it->second;
+    if (g_glyphs.size() > 6000) text::trim();
+    Glyph g;
+    FT_Int32 flags = FT_LOAD_DEFAULT | FT_LOAD_TARGET_LIGHT | (f->color ? FT_LOAD_COLOR : 0);
+    if (!FT_Load_Glyph(f->ft, gid, flags) &&
+        (f->ft->glyph->format == FT_GLYPH_FORMAT_BITMAP || !FT_Render_Glyph(f->ft->glyph, FT_RENDER_MODE_LIGHT))) {
+        FT_GlyphSlot s = f->ft->glyph;
+        FT_Bitmap &b = s->bitmap;
+        if (b.width && b.rows) {
+            if (b.pixel_mode == FT_PIXEL_MODE_BGRA) {
+                // premultiplied BGRA == pixman a8r8g8b8 on little endian; scale to the wanted size
+                pixman_image_t *src = pixman_image_create_bits(PIXMAN_a8r8g8b8, int(b.width), int(b.rows), nullptr, 0);
+                auto *d = reinterpret_cast<uint8_t *>(pixman_image_get_data(src));
+                int st = pixman_image_get_stride(src);
+                for (unsigned y = 0; y < b.rows; y++) memcpy(d + y * st, b.buffer + y * b.pitch, b.width * 4);
+                int w = std::max(1, int(std::lround(b.width * f->k))), h = std::max(1, int(std::lround(b.rows * f->k)));
+                g.img = pixman_image_create_bits(PIXMAN_a8r8g8b8, w, h, nullptr, 0);
+                pixman_transform_t t;
+                pixman_transform_init_scale(&t, pixman_double_to_fixed(1.0 / f->k), pixman_double_to_fixed(1.0 / f->k));
+                pixman_image_set_transform(src, &t);
+                pixman_image_set_filter(src, PIXMAN_FILTER_GOOD, nullptr, 0);
+                pixman_image_composite32(PIXMAN_OP_SRC, src, nullptr, g.img, 0, 0, 0, 0, 0, 0, w, h);
+                pixman_image_unref(src);
+                g.left = int(std::lround(s->bitmap_left * f->k));
+                g.top = int(std::lround(s->bitmap_top * f->k));
+                g.color = true;
+            } else if (b.pixel_mode == FT_PIXEL_MODE_GRAY) {
+                g.img = pixman_image_create_bits(PIXMAN_a8, int(b.width), int(b.rows), nullptr, 0);
+                auto *d = reinterpret_cast<uint8_t *>(pixman_image_get_data(g.img));
+                int st = pixman_image_get_stride(g.img);
+                for (unsigned y = 0; y < b.rows; y++) memcpy(d + y * st, b.buffer + y * b.pitch, b.width);
+                g.left = s->bitmap_left;
+                g.top = s->bitmap_top;
+            }
+        }
+    }
+    return g_glyphs.emplace(k, g).first->second;
+}
+
+hb_buffer_t *g_buf;
+size_t utf8_decode(const char *s, size_t n, size_t i, uint32_t &cp) {
+    auto u = reinterpret_cast<const uint8_t *>(s);
+    uint8_t c = u[i];
+    if (c < 0x80) { cp = c; return 1; }
+    int len = c >= 0xF0 ? 4 : c >= 0xE0 ? 3 : c >= 0xC0 ? 2 : 1;
+    if (len == 1 || i + size_t(len) > n) { cp = 0xFFFD; return 1; }
+    cp = c & (0xFF >> (len + 1));
+    for (int k = 1; k < len; k++) cp = cp << 6 | (u[i + size_t(k)] & 0x3F);
+    return size_t(len);
+}
+} // namespace
+
+void TextLayout::set(std::string_view text, float size, Weight w, float scale, float max_width) {
+    init_ft();
+    if (!g_buf) g_buf = hb_buffer_create();
+    text_.assign(text);
+    size_ = size; w_ = w; scale_ = scale; maxw_ = max_width;
+    g_.clear();
+    width_ = 0;
+    elided_ = false;
+    int px = std::max(1, int(std::lround(size * scale)));
+    int weight = int(w);
+
+    // UTF-32 + byte offsets (clusters are byte offsets into text_)
+    static thread_local std::vector<FriBidiChar> u32;
+    static thread_local std::vector<uint32_t> off;
+    static thread_local std::vector<FriBidiLevel> lv;
+    static thread_local std::vector<FriBidiCharType> ty;
+    static thread_local std::vector<FriBidiBracketType> br;
+    static thread_local std::vector<int> fi;
+    u32.clear(); off.clear();
+    for (size_t i = 0; i < text_.size();) {
+        uint32_t cp;
+        size_t n = utf8_decode(text_.data(), text_.size(), i, cp);
+        u32.push_back(cp);
+        off.push_back(uint32_t(i));
+        i += n;
+    }
+    size_t n = u32.size();
+    Face *primary = face(weight, 0, px);
+    if (primary && primary->ft->size) {
+        ascent_ = float(primary->ft->size->metrics.ascender) / 64.f;
+        descent_ = -float(primary->ft->size->metrics.descender) / 64.f;
+    }
+    if (!n) return;
+    lv.resize(n); ty.resize(n); br.resize(n); fi.resize(n);
+    fribidi_get_bidi_types(u32.data(), FriBidiStrIndex(n), ty.data());
+    fribidi_get_bracket_types(u32.data(), FriBidiStrIndex(n), ty.data(), br.data());
+    FriBidiParType dir = i18n::rtl() ? FRIBIDI_PAR_RTL : FRIBIDI_PAR_ON;
+    fribidi_get_par_embedding_levels_ex(ty.data(), br.data(), FriBidiStrIndex(n), &dir, lv.data());
+    rtl_ = FRIBIDI_IS_RTL(dir);
+
+    // font per character; spaces, marks and joiners stay with the previous run's font
+    for (size_t i = 0; i < n; i++) {
+        uint32_t cp = u32[i];
+        bool neutral = cp == ' ' || cp == 0x200D || cp == 0xFE0F || (cp >= 0x300 && cp < 0x370) || (cp >= 0x1F3FB && cp <= 0x1F3FF);
+        fi[i] = (neutral && i > 0) ? fi[i - 1] : font_for(weight, cp);
+    }
+    if (n > 1 && u32[0] == ' ') fi[0] = fi[1];
+
+    // logical runs of the same (level, font)
+    struct Run { size_t a, b; FriBidiLevel l; int f; std::vector<G> g; float w; };
+    std::vector<Run> runs;
+    for (size_t i = 0; i < n;) {
+        size_t j = i + 1;
+        while (j < n && lv[j] == lv[i] && fi[j] == fi[i]) j++;
+        runs.push_back({i, j, lv[i], fi[i], {}, 0});
+        i = j;
+    }
+    for (auto &r : runs) {
+        Face *f = face(weight, r.f, px);
+        if (!f) continue;
+        hb_buffer_clear_contents(g_buf);
+        uint32_t a = off[r.a], b = r.b < n ? off[r.b] : uint32_t(text_.size());
+        hb_buffer_add_utf8(g_buf, text_.data(), int(text_.size()), a, int(b - a));
+        hb_buffer_set_direction(g_buf, (r.l & 1) ? HB_DIRECTION_RTL : HB_DIRECTION_LTR);
+        hb_buffer_guess_segment_properties(g_buf);
+        hb_shape(f->hb, g_buf, nullptr, 0);
+        unsigned gn;
+        hb_glyph_info_t *gi = hb_buffer_get_glyph_infos(g_buf, &gn);
+        hb_glyph_position_t *gp = hb_buffer_get_glyph_positions(g_buf, &gn);
+        float x = 0;
+        for (unsigned k = 0; k < gn; k++) {
+            r.g.push_back({f, gi[k].codepoint, x + gp[k].x_offset * f->k / 64.f, -gp[k].y_offset * f->k / 64.f, gi[k].cluster});
+            x += gp[k].x_advance * f->k / 64.f;
+        }
+        r.w = x;
+    }
+    // L2: from the highest level down to the lowest odd level, reverse every sequence of runs at
+    // that level or higher
+    FriBidiLevel maxl = 0, minodd = 255;
+    for (auto &r : runs) { maxl = std::max(maxl, r.l); if (r.l & 1) minodd = std::min(minodd, r.l); }
+    for (int L = maxl; L >= int(minodd) && L > 0; L--)
+        for (size_t i = 0; i < runs.size();) {
+            if (runs[i].l < L) { i++; continue; }
+            size_t j = i;
+            while (j < runs.size() && runs[j].l >= L) j++;
+            std::reverse(runs.begin() + long(i), runs.begin() + long(j));
+            i = j;
+        }
+    float x = 0;
+    for (auto &r : runs) {
+        for (auto &g : r.g) { g.x += x; g_.push_back(g); }
+        x += r.w;
+    }
+    width_ = x;
+
+    // elide with "…" when wider than max_width
+    float lim = max_width * scale;
+    if (lim > 0 && width_ > lim) {
+        TextLayout ell;
+        ell.set("\xE2\x80\xA6", size, w, scale);
+        float ew = ell.width_;
+        std::vector<G> keep;
+        if (!rtl_) {
+            float end = 0;
+            for (size_t i = 0; i < g_.size(); i++) {
+                float adv_end = i + 1 < g_.size() ? g_[i + 1].x : width_;
+                if (adv_end > lim - ew) break;
+                keep.push_back(g_[i]);
+                end = adv_end;
+            }
+            for (auto g : ell.g_) { g.x += end; keep.push_back(g); }
+            width_ = end + ew;
+        } else {
+            float cut = width_ - (lim - ew);
+            size_t first = 0;
+            while (first < g_.size() && g_[first].x < cut) first++;
+            float start = first < g_.size() ? g_[first].x : width_;
+            for (auto g : ell.g_) keep.push_back(g);
+            for (size_t i = first; i < g_.size(); i++) { G g = g_[i]; g.x = g.x - start + ew; keep.push_back(g); }
+            width_ = (width_ - start) + ew;
+        }
+        g_.swap(keep);
+        elided_ = true;
+    }
+}
+
+float TextLayout::caret_x(size_t byte_index) const {
+    // the glyph whose cluster starts at byte_index (visual x); end of text = width
+    for (auto &g : g_) if (g.cluster == byte_index) return g.x / scale_;
+    return rtl_ ? 0 : width();
+}
+
+void TextLayout::draw(Canvas &c, float x, float baseline, const Color &col) const {
+    int ox = c.px(x), oy = c.px(baseline);
+    for (auto &g : g_) {
+        const Glyph &gl = glyph(g.face, g.gid);
+        if (!gl.img) continue;
+        int dx = ox + int(std::lround(g.x)) + gl.left, dy = oy + int(std::lround(g.y)) - gl.top;
+        if (gl.color)
+            pixman_image_composite32(PIXMAN_OP_OVER, gl.img, nullptr, c.image(), 0, 0, 0, 0, dx, dy,
+                                     pixman_image_get_width(gl.img), pixman_image_get_height(gl.img));
+        else
+            c.mask(gl.img, dx, dy, col);
+    }
+}
+
+void TextLayout::warm() const {
+    for (auto &g : g_) glyph(g.face, g.gid);
+}
+
+namespace text {
+void set_family(const char *family) {
+    g_family = family;
+    for (auto &s : g_sets) if (s.second.set) FcFontSetDestroy(s.second.set);
+    g_sets.clear();
+    g_cp_font.clear();
+    trim();
+}
+void trim() {
+    for (auto &g : g_glyphs) if (g.second.img) pixman_image_unref(g.second.img);
+    g_glyphs.clear();
+}
+void prewarm(std::string_view s, float size, Weight w, float scale) {
+    TextLayout t;
+    t.set(s, size, w, scale);
+    t.warm();
+}
+} // namespace text
+
+} // namespace ds

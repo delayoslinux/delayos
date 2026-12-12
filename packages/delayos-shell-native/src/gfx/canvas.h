@@ -1,0 +1,62 @@
+// 하는 일: CPU 그리기(pixman). 사각형, 둥근 사각형, 테두리, 이미지, 글자를 그려요.
+//          좌표는 논리 픽셀(배율 적용 전)이고, 배율(HiDPI, 분수 배율)은 Canvas 가 곱해요.
+// 부르는 곳: ui/surface.cpp (그릴 때 만들어서 위젯의 paint() 에 넘겨요), 모든 모듈의 paint().
+#pragma once
+#include <cstdint>
+#include <pixman.h>
+
+namespace ds {
+
+struct Color {
+    uint8_t r = 0, g = 0, b = 0, a = 0;
+    static constexpr Color rgb(uint32_t v, float alpha = 1.f) {
+        return {uint8_t(v >> 16), uint8_t(v >> 8), uint8_t(v), uint8_t(alpha * 255.f + .5f)};
+    }
+    static constexpr Color white(float alpha) { return {255, 255, 255, uint8_t(alpha * 255.f + .5f)}; }
+    static constexpr Color black(float alpha) { return {0, 0, 0, uint8_t(alpha * 255.f + .5f)}; }
+    Color with_alpha(float k) const { return {r, g, b, uint8_t(a * k + .5f)}; }
+    bool operator==(const Color &o) const { return r == o.r && g == o.g && b == o.b && a == o.a; }
+    pixman_color_t px() const {   // pixman wants premultiplied 16-bit
+        return {uint16_t(r * a / 255 * 257), uint16_t(g * a / 255 * 257), uint16_t(b * a / 255 * 257), uint16_t(a * 257)};
+    }
+};
+
+struct Rect {
+    float x = 0, y = 0, w = 0, h = 0;
+    bool contains(float px, float py) const { return px >= x && py >= y && px < x + w && py < y + h; }
+    Rect inset(float d) const { return {x + d, y + d, w - 2 * d, h - 2 * d}; }
+    bool empty() const { return w <= 0 || h <= 0; }
+};
+
+class TextLayout;
+
+class Canvas {
+public:
+    Canvas(pixman_image_t *target, float scale) : img_(target), s_(scale) {}
+    float scale() const { return s_; }
+    pixman_image_t *image() const { return img_; }
+    // logical -> device pixels (the same rounding everywhere, so edges meet without seams)
+    int px(float v) const { return int(v * s_ + (v >= 0 ? .5f : -.5f)); }
+
+    void clear(const Rect &r);                                     // transparent
+    void fill(const Rect &r, Color c);                             // OVER
+    void fill_src(const Rect &r, Color c);                         // SRC (replaces)
+    void round(const Rect &r, float radius, Color c);              // anti-aliased rounded rectangle
+    void border(const Rect &r, float radius, float width, Color c); // ring inside r
+    void image(pixman_image_t *src, float x, float y, float alpha = 1.f); // src is in device pixels
+    void image_scaled(pixman_image_t *src, const Rect &dst, float alpha = 1.f);
+    // text at baseline y (logical); returns the logical x after the text
+    float text(const TextLayout &t, float x, float baseline, Color c);
+    // a mask (a8) drawn in colour c, device-pixel position
+    void mask(pixman_image_t *a8, int dx, int dy, Color c);
+
+    // clip to a device-pixel region (the damaged area of this frame); nullptr = none
+    void clip(pixman_region32_t *r) { pixman_image_set_clip_region32(img_, r); }
+
+private:
+    pixman_image_t *img_;
+    float s_;
+    void corners(int x, int y, int w, int h, int r, int bw, Color c);
+};
+
+} // namespace ds

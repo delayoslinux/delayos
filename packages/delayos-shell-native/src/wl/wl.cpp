@@ -1,0 +1,260 @@
+// 하는 일: wl.h 구현. Wayland 이벤트를 받아 포커스가 있는 Surface 로 넘겨요.
+#include "wl/wl.h"
+#include "core/log.h"
+#include "core/loop.h"
+#include "ui/surface.h"
+#include <cstring>
+#include <sys/epoll.h>
+#include <sys/mman.h>
+#include <unistd.h>
+#include <linux/input-event-codes.h>
+#include "wl/protocols.h"
+#include "fractional-scale-v1-client-protocol.h"
+#include "cursor-shape-v1-client-protocol.h"
+#include "text-input-unstable-v3-client-protocol.h"
+#include "plasma-window-management-client-protocol.h"
+#include "blur-client-protocol.h"
+
+namespace ds {
+
+Wl &Wl::get() { static Wl w; return w; }
+
+static Surface *from(wl_surface *s) {
+    return s ? static_cast<Surface *>(wl_surface_get_user_data(s)) : nullptr;
+}
+
+struct WlListeners {
+    // ---------------------------------------------------------------- outputs
+    static void out_geometry(void *, wl_output *, int32_t, int32_t, int32_t, int32_t, int32_t, const char *, const char *, int32_t t) {}
+    static void out_mode(void *d, wl_output *, uint32_t flags, int32_t w, int32_t h, int32_t) {
+        auto *o = static_cast<Output *>(d);
+        if (flags & WL_OUTPUT_MODE_CURRENT) { o->width = w; o->height = h; }
+    }
+    static void out_done(void *d, wl_output *) {
+        auto *o = static_cast<Output *>(d);
+        if (!o->done) {
+            o->done = true;
+            for (auto &f : Wl::get().on_output_added) f(o);
+        }
+    }
+    static void out_scale(void *d, wl_output *, int32_t s) { static_cast<Output *>(d)->scale = s; }
+    static void out_name(void *d, wl_output *, const char *n) { static_cast<Output *>(d)->name = n; }
+    static void out_desc(void *d, wl_output *, const char *n) { static_cast<Output *>(d)->desc = n; }
+    static constexpr wl_output_listener output_l = {out_geometry, out_mode, out_done, out_scale, out_name, out_desc};
+
+    // ---------------------------------------------------------------- pointer
+    static void p_enter(void *, wl_pointer *p, uint32_t serial, wl_surface *s, wl_fixed_t x, wl_fixed_t y) {
+        Wl &w = Wl::get();
+        w.last_serial = serial;
+        if (w.cursor_shape) {
+            if (!w.cursor_dev_) w.cursor_dev_ = wp_cursor_shape_manager_v1_get_pointer(w.cursor_shape, p);
+            wp_cursor_shape_device_v1_set_shape(w.cursor_dev_, serial, WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_DEFAULT);
+        }
+        w.pointer_focus = from(s);
+        w.px_ = wl_fixed_to_double(x); w.py_ = wl_fixed_to_double(y);
+        if (w.pointer_focus) w.pointer_focus->pointer_enter(float(w.px_), float(w.py_));
+    }
+    static void p_leave(void *, wl_pointer *, uint32_t, wl_surface *) {
+        Wl &w = Wl::get();
+        if (w.pointer_focus) w.pointer_focus->pointer_leave();
+        w.pointer_focus = nullptr;
+    }
+    static void p_motion(void *, wl_pointer *, uint32_t, wl_fixed_t x, wl_fixed_t y) {
+        perf_mark_input();
+        Wl &w = Wl::get();
+        w.px_ = wl_fixed_to_double(x); w.py_ = wl_fixed_to_double(y);
+        if (w.pointer_focus) w.pointer_focus->pointer_motion(float(w.px_), float(w.py_));
+    }
+    static void p_button(void *, wl_pointer *, uint32_t serial, uint32_t, uint32_t button, uint32_t state) {
+        perf_mark_input();
+        Wl &w = Wl::get();
+        w.last_serial = serial;
+        if (w.pointer_focus) w.pointer_focus->pointer_button(button, state == WL_POINTER_BUTTON_STATE_PRESSED, float(w.px_), float(w.py_));
+    }
+    static void p_axis(void *, wl_pointer *, uint32_t, uint32_t axis, wl_fixed_t v) {
+        Wl &w = Wl::get();
+        if (!w.pointer_focus) return;
+        float d = float(wl_fixed_to_double(v));
+        if (axis == WL_POINTER_AXIS_VERTICAL_SCROLL) w.pointer_focus->pointer_axis(0, d);
+        else w.pointer_focus->pointer_axis(d, 0);
+    }
+    static void p_frame(void *, wl_pointer *) {}
+    static void p_source(void *, wl_pointer *, uint32_t) {}
+    static void p_stop(void *, wl_pointer *, uint32_t, uint32_t) {}
+    static void p_discrete(void *, wl_pointer *, uint32_t, int32_t) {}
+    static void p_v120(void *, wl_pointer *, uint32_t, int32_t) {}
+    static void p_relative(void *, wl_pointer *, uint32_t, uint32_t) {}
+    static constexpr wl_pointer_listener pointer_l = {p_enter, p_leave, p_motion, p_button, p_axis, p_frame,
+                                                      p_source, p_stop, p_discrete, p_v120, p_relative};
+
+    // ---------------------------------------------------------------- keyboard
+    static void k_keymap(void *, wl_keyboard *, uint32_t format, int32_t fd, uint32_t size) {
+        Wl &w = Wl::get();
+        if (format != WL_KEYBOARD_KEYMAP_FORMAT_XKB_V1) { close(fd); return; }
+        void *m = mmap(nullptr, size, PROT_READ, MAP_PRIVATE, fd, 0);
+        close(fd);
+        if (m == MAP_FAILED) return;
+        if (!w.xkb_ctx_) w.xkb_ctx_ = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
+        xkb_keymap *km = xkb_keymap_new_from_string(w.xkb_ctx_, static_cast<const char *>(m), XKB_KEYMAP_FORMAT_TEXT_V1, XKB_KEYMAP_COMPILE_NO_FLAGS);
+        munmap(m, size);
+        if (!km) return;
+        if (w.xkb) xkb_state_unref(w.xkb);
+        if (w.keymap_) xkb_keymap_unref(w.keymap_);
+        w.keymap_ = km;
+        w.xkb = xkb_state_new(km);
+    }
+    static void k_enter(void *, wl_keyboard *, uint32_t serial, wl_surface *s, wl_array *) {
+        Wl &w = Wl::get();
+        w.last_serial = serial;
+        w.keyboard_focus = from(s);
+        if (w.keyboard_focus) w.keyboard_focus->keyboard_enter();
+    }
+    static void k_leave(void *, wl_keyboard *, uint32_t, wl_surface *) {
+        Wl &w = Wl::get();
+        w.stop_repeat();
+        Surface *f = w.keyboard_focus;
+        w.keyboard_focus = nullptr;
+        if (f) f->keyboard_leave();
+    }
+    static void k_key(void *, wl_keyboard *, uint32_t serial, uint32_t, uint32_t key, uint32_t state) {
+        perf_mark_input();
+        Wl &w = Wl::get();
+        w.last_serial = serial;
+        if (!w.xkb) return;
+        KeyEvent e{};
+        e.keycode = key + 8;
+        e.sym = xkb_state_key_get_one_sym(w.xkb, e.keycode);
+        xkb_state_key_get_utf8(w.xkb, e.keycode, e.utf8, sizeof e.utf8);
+        e.pressed = state == WL_KEYBOARD_KEY_STATE_PRESSED;
+        e.ctrl = xkb_state_mod_name_is_active(w.xkb, XKB_MOD_NAME_CTRL, XKB_STATE_MODS_EFFECTIVE) > 0;
+        e.shift = xkb_state_mod_name_is_active(w.xkb, XKB_MOD_NAME_SHIFT, XKB_STATE_MODS_EFFECTIVE) > 0;
+        e.alt = xkb_state_mod_name_is_active(w.xkb, XKB_MOD_NAME_ALT, XKB_STATE_MODS_EFFECTIVE) > 0;
+        e.super = xkb_state_mod_name_is_active(w.xkb, XKB_MOD_NAME_LOGO, XKB_STATE_MODS_EFFECTIVE) > 0;
+        if (e.pressed && w.keymap_ && xkb_keymap_key_repeats(w.keymap_, e.keycode)) w.start_repeat(e);
+        else if (!e.pressed && w.repeat_ev_.keycode == e.keycode) w.stop_repeat();
+        if (w.keyboard_focus) w.keyboard_focus->key(e);
+    }
+    static void k_mods(void *, wl_keyboard *, uint32_t, uint32_t dep, uint32_t lat, uint32_t lock, uint32_t group) {
+        Wl &w = Wl::get();
+        if (w.xkb) xkb_state_update_mask(w.xkb, dep, lat, lock, 0, 0, group);
+    }
+    static void k_repeat(void *, wl_keyboard *, int32_t rate, int32_t delay) {
+        Wl::get().repeat_rate = rate;
+        Wl::get().repeat_delay = delay;
+    }
+    static constexpr wl_keyboard_listener keyboard_l = {k_keymap, k_enter, k_leave, k_key, k_mods, k_repeat};
+
+    // ---------------------------------------------------------------- seat / registry
+    static void seat_caps(void *, wl_seat *s, uint32_t caps) {
+        Wl &w = Wl::get();
+        if ((caps & WL_SEAT_CAPABILITY_POINTER) && !w.pointer_) {
+            w.pointer_ = wl_seat_get_pointer(s);
+            wl_pointer_add_listener(w.pointer_, &pointer_l, nullptr);
+        } else if (!(caps & WL_SEAT_CAPABILITY_POINTER) && w.pointer_) {
+            wl_pointer_release(w.pointer_);
+            w.pointer_ = nullptr;
+        }
+        if ((caps & WL_SEAT_CAPABILITY_KEYBOARD) && !w.keyboard_) {
+            w.keyboard_ = wl_seat_get_keyboard(s);
+            wl_keyboard_add_listener(w.keyboard_, &keyboard_l, nullptr);
+        } else if (!(caps & WL_SEAT_CAPABILITY_KEYBOARD) && w.keyboard_) {
+            wl_keyboard_release(w.keyboard_);
+            w.keyboard_ = nullptr;
+        }
+    }
+    static void seat_name(void *, wl_seat *, const char *) {}
+    static constexpr wl_seat_listener seat_l = {seat_caps, seat_name};
+
+    static void wm_ping(void *, xdg_wm_base *b, uint32_t serial) { xdg_wm_base_pong(b, serial); }
+    static constexpr xdg_wm_base_listener wm_l = {wm_ping};
+
+    static void global(void *, wl_registry *r, uint32_t name, const char *iface, uint32_t ver) {
+        Wl &w = Wl::get();
+        auto bind = [&](const wl_interface *i, uint32_t max) { return wl_registry_bind(r, name, i, ver < max ? ver : max); };
+        if (!strcmp(iface, wl_compositor_interface.name)) {
+            w.compositor_version = ver < 6 ? ver : 6;
+            w.compositor = static_cast<wl_compositor *>(bind(&wl_compositor_interface, 6));
+        } else if (!strcmp(iface, wl_shm_interface.name)) w.shm = static_cast<wl_shm *>(bind(&wl_shm_interface, 1));
+        else if (!strcmp(iface, wl_seat_interface.name) && !w.seat) {
+            w.seat = static_cast<wl_seat *>(bind(&wl_seat_interface, 8));
+            wl_seat_add_listener(w.seat, &seat_l, nullptr);
+        } else if (!strcmp(iface, wl_output_interface.name)) {
+            auto *o = new Output;
+            o->global = name;
+            o->wl = static_cast<wl_output *>(bind(&wl_output_interface, 4));
+            wl_output_add_listener(o->wl, &output_l, o);
+            w.outputs.push_back(o);
+        } else if (!strcmp(iface, zwlr_layer_shell_v1_interface.name))
+            w.layer_shell = static_cast<zwlr_layer_shell_v1 *>(bind(&zwlr_layer_shell_v1_interface, 4));
+        else if (!strcmp(iface, xdg_wm_base_interface.name)) {
+            w.wm_base = static_cast<xdg_wm_base *>(bind(&xdg_wm_base_interface, 5));
+            xdg_wm_base_add_listener(w.wm_base, &wm_l, nullptr);
+        } else if (!strcmp(iface, wp_viewporter_interface.name))
+            w.viewporter = static_cast<wp_viewporter *>(bind(&wp_viewporter_interface, 1));
+        else if (!strcmp(iface, wp_fractional_scale_manager_v1_interface.name))
+            w.fractional = static_cast<wp_fractional_scale_manager_v1 *>(bind(&wp_fractional_scale_manager_v1_interface, 1));
+        else if (!strcmp(iface, wp_cursor_shape_manager_v1_interface.name))
+            w.cursor_shape = static_cast<wp_cursor_shape_manager_v1 *>(bind(&wp_cursor_shape_manager_v1_interface, 1));
+        else if (!strcmp(iface, zwp_text_input_manager_v3_interface.name))
+            w.text_input_mgr = static_cast<zwp_text_input_manager_v3 *>(bind(&zwp_text_input_manager_v3_interface, 1));
+        else if (!strcmp(iface, org_kde_plasma_window_management_interface.name))
+            w.windows = static_cast<org_kde_plasma_window_management *>(bind(&org_kde_plasma_window_management_interface, 16));
+        else if (!strcmp(iface, org_kde_kwin_blur_manager_interface.name))
+            w.blur = static_cast<org_kde_kwin_blur_manager *>(bind(&org_kde_kwin_blur_manager_interface, 1));
+    }
+    static void global_remove(void *, wl_registry *, uint32_t name) {
+        Wl &w = Wl::get();
+        for (size_t i = 0; i < w.outputs.size(); i++)
+            if (w.outputs[i]->global == name) {
+                Output *o = w.outputs[i];
+                w.outputs.erase(w.outputs.begin() + long(i));
+                for (auto &f : w.on_output_removed) f(o);
+                wl_output_release(o->wl);
+                delete o;
+                return;
+            }
+    }
+    static constexpr wl_registry_listener registry_l = {global, global_remove};
+};
+
+bool Wl::connect() {
+    display = wl_display_connect(nullptr);
+    if (!display) { LOGE("cannot connect to the Wayland display"); return false; }
+    wl_registry_add_listener(wl_display_get_registry(display), &WlListeners::registry_l, nullptr);
+    wl_display_roundtrip(display);
+    if (!compositor || !shm || !layer_shell) { LOGE("the compositor lacks wl_compositor, wl_shm or wlr-layer-shell"); return false; }
+    wl_display_roundtrip(display);   // output names/modes, seat capabilities
+    Loop &l = Loop::get();
+    l.watch(wl_display_get_fd(display), EPOLLIN, [this](uint32_t ev) {
+        if (ev & (EPOLLERR | EPOLLHUP)) { LOGE("Wayland connection lost"); Loop::get().quit(1); return; }
+        if (wl_display_dispatch(display) < 0) { LOGE("Wayland dispatch failed"); Loop::get().quit(1); }
+    });
+    l.before_sleep([this] {
+        wl_display_dispatch_pending(display);
+        wl_display_flush(display);
+    });
+    return true;
+}
+
+void Wl::start_repeat(const KeyEvent &e) {
+    stop_repeat();
+    if (repeat_rate <= 0) return;
+    repeat_ev_ = e;
+    repeat_ev_.repeat = true;
+    // one-shot timers chained while the key is held; none at all once it is released
+    repeat_timer_ = Loop::get().after(repeat_delay, [this] { repeat_tick(); });
+}
+
+void Wl::repeat_tick() {
+    repeat_timer_ = -1;
+    if (keyboard_focus) keyboard_focus->key(repeat_ev_);
+    if (repeat_ev_.keycode) repeat_timer_ = Loop::get().after(1000 / repeat_rate, [this] { repeat_tick(); });
+}
+
+void Wl::stop_repeat() {
+    if (repeat_timer_ >= 0) Loop::get().cancel(repeat_timer_);
+    repeat_timer_ = -1;
+    repeat_ev_.keycode = 0;
+}
+
+} // namespace ds

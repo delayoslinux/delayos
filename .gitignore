@@ -16,6 +16,7 @@ work/
 *.tar
 *.tar.gz
 src/
+!packages/delayos-shell-native/src/
 pkg/
 # personal ISOs (made by hand with third-party software inside): never published
 *personal*
