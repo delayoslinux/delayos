@@ -78,7 +78,7 @@ gm_games() {
   return 0
 }
 
-# A game that starts with a launcher's low priority. Some CachyOS ananicy rules put launchers into background
+# A game that starts with a launcher's low priority. Some ananicy rule sets put launchers into background
 # classes (Steam "Launcher": nice 16 + idle I/O; Ubisoft Connect, the EA app, gogdl, EAC's start_protected_game.exe:
 # SCHED_IDLE + nice 16 + idle I/O), and a game started by one inherits that over fork/exec. GameMode renices only a
 # game with nice 0, so such a game kept SCHED_IDLE/nice 16 for its whole run (under BORE it then gets a core only

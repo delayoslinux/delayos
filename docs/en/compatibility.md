@@ -7,7 +7,7 @@ Legend: ✅ supported and tested in a VM · ☑️ supported (configuration chec
 
 | Item | Status | Details |
 |---|---|---|
-| x86-64-v1 (SSE2 only: no SSE3/SSSE3/SSE4/POPCNT/AVX) | ✅ | The `linux-delayos` kernel uses `CONFIG_GENERIC_CPU=y`, `X86_64_VERSION=1` (PKGBUILD `_processor_opt=generic_v1`). Official Arch packages, the default DelayOS repository `[delayos]` (`-march=x86-64`), and AUR builds (`makepkg.conf.d/delayos.conf` `-march=x86-64`) are all v1. The optimized repositories (`[delayos-v3/v4/znver4]`, CachyOS) and `linux-delayos-v3` are enabled by `delay-cpu-opt` only on CPUs whose support it has confirmed through the glibc loader (`ld.so --help`) |
+| x86-64-v1 (SSE2 only: no SSE3/SSSE3/SSE4/POPCNT/AVX) | ✅ | The `linux-delayos` kernel uses `CONFIG_GENERIC_CPU=y`, `X86_64_VERSION=1` (PKGBUILD `_processor_opt=generic_v1`). Official Arch packages, the default DelayOS repository `[delayos]` (`-march=x86-64`), and AUR builds (`makepkg.conf.d/delayos.conf` `-march=x86-64`) are all v1. The optimized repositories (`[delayos-v3/v4/znver4]`) and `linux-delayos-v3` are enabled by `delay-cpu-opt` only on CPUs whose support it has confirmed through the glibc loader (`ld.so --help`) |
 | x86-64-v2/v3/v4, Zen 4/5 | ✅ | At install time `delay-cpu-opt` detects the level and enables the matching repository (znver4 in a VM on a 9950X3D host) |
 | 32-bit-only CPU (i686) | ❌ | Arch Linux supports x86_64 only |
 | Cost | — | Because the kernel is v1, instructions that only exist in v3 are used through runtime branching inside the kernel (the kernel inspects the CPU and picks AVX2 memcpy, crypto, etc.). The v3/v4/znver4 repositories replace the user-space hot paths (Mesa, Qt, KWin) |
@@ -55,7 +55,7 @@ Tested on VMware, 2 vCPUs, with the public ISO (2026.11.29) plus this round's ch
 | GPU | Driver | Status |
 |---|---|---|
 | NVIDIA Turing and newer (GTX 16xx, RTX) | linux-delayos-nvidia-open (prebuilt) + 32-bit + VA-API (`libva-nvidia-driver`, added this time) | ☑️ Installed by `delay-gpu-setup`. Runtime power saving on Turing laptops |
-| NVIDIA Maxwell/Pascal/Volta (GTX 750-10xx) | nvidia-580xx (once the CPU-optimized/CachyOS repository is enabled), nouveau before that | ⚠️ |
+| NVIDIA Maxwell/Pascal/Volta (GTX 750-10xx) | nvidia-580xx (AUR only), nouveau until it is installed | ⚠️ |
 | NVIDIA older than Kepler (some GTX 600/700 and below) | nouveau (+ NVK Vulkan on some Kepler and newer) | ⚠️ 470xx/390xx cannot do Wayland (GBM) properly, so they are not included |
 | AMD GCN 1/2 (HD 7000, R7/R9 200) | amdgpu forced (`si_support/cik_support=1`) → RADV Vulkan | ☑️ |
 | AMD GCN 3 and newer, RDNA | amdgpu + RADV | ☑️ |

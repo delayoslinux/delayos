@@ -813,12 +813,11 @@ def launch_argv(app_id, source, pkg):
     return ["gtk-launch", did]
 
 
-PROTON_TOOLS = ("/usr/share/steam/compatibilitytools.d/proton-delayos/proton",
-                "/usr/share/steam/compatibilitytools.d/proton-cachyos/proton")
+PROTON_TOOLS = ("/usr/share/steam/compatibilitytools.d/proton-delayos/proton",)
 
 
 def proton_present():
-    """Proton for Steam's Windows games (proton-delayos, an older proton-cachyos) or umu-launcher (CPUs without x86-64-v3)."""
+    """Proton for Steam's Windows games (proton-delayos) or umu-launcher (CPUs without x86-64-v3)."""
     import shutil
     return any(os.path.exists(p) for p in PROTON_TOOLS) or bool(shutil.which("umu-run"))
 

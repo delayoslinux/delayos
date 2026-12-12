@@ -63,7 +63,6 @@ usr/local/bin/delay-kprofile
 usr/local/bin/delay-latency-test
 usr/share/licenses/delayos-settings-base/NOTICE
 usr/share/delayos/eac/
-usr/share/delayos/trust/
 usr/share/polkit-1/actions/org.delayos.eac.policy
 # snapshots and recovery (docs/ko/recovery.md)
 etc/grub.d/

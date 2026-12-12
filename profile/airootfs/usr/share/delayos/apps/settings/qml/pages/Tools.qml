@@ -6,7 +6,7 @@ import DelayUI
 import DelaySys
 import "../controls"
 
-// 시스템 › 도구: service options, DNS server, package repair, app shortcuts (like CachyOS Hello's tweaks
+// 시스템 › 도구: service options, DNS server, package repair, app shortcuts (tweaks
 // and apps tabs). State comes from one asynchronous call (sb.tools.status: no privileges needed, nothing
 // runs on the GUI thread while the page opens); every change is `pkexec delay-sys-helper tools-... `
 // (install / clean-cache), spawned so its output can be shown. One job at a time.

@@ -29,7 +29,7 @@ CONFIG = os.path.join(STEAM, "config/config.vdf")
 TOOL_DIRS = ["/usr/share/steam/compatibilitytools.d", os.path.join(STEAM, "compatibilitytools.d")]
 # best first; GE-Proton (ProtonUp-Qt) is matched by prefix, newest version wins
 # proton-delayos: DelayOS's own build (packages/proton-delayos), when it is installed
-PREFER = ["proton-delayos", "proton-cachyos-slr", "proton-cachyos"]   # then any other proton-cachyos* (native build)
+PREFER = ["proton-delayos"]
 PATH = ["InstallConfigStore", "Software", "Valve", "Steam"]
 
 
@@ -80,10 +80,7 @@ def pick_tool():
     for n in PREFER:
         if n in names:
             return n
-    # newest version (was the first in text order, i.e. the oldest of two side by side)
-    cachy = sorted((n for n in names if n.lower().startswith("proton-cachyos")), key=_ver)
-    if cachy:
-        return cachy[-1]
+    # GE-Proton: the newest version (not the first in text order, i.e. the oldest of two side by side)
     ge = sorted((n for n in names if n.lower().startswith(("ge-proton", "proton-ge"))), key=_ver)
     return ge[-1] if ge else ""
 

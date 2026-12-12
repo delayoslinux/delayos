@@ -172,7 +172,7 @@ Window {
                 title: qsTr("CPU 맞춤 패키지")
                 subtitle: !win.opt ? "" : win.optJob === "enable" || win.optJob === "disable" ? win.optLine
                     : (win.opt.cpu + "\n" + (!win.opt.supported ? qsTr("이 CPU는 기본 패키지를 사용합니다 (x86-64-v3 미지원)")
-                       : win.opt.enabled ? qsTr("사용 중: %1 최적화 빌드 (%2 저장소)").arg(win.opt.enabledName).arg(win.opt.source === "cachyos" ? "CachyOS" : "DelayOS")
+                       : win.opt.enabled ? qsTr("사용 중: %1 최적화 빌드 (%2 저장소)").arg(win.opt.enabledName).arg("DelayOS")
                        : win.opt.pending ? qsTr("네트워크에 연결되면 자동으로 적용됩니다: ") + win.opt.levelName
                        : qsTr("사용 가능: ") + win.opt.levelName + qsTr(" · 그래픽·데스크톱 핵심 패키지를 이 CPU용 DelayOS 빌드로 바꿉니다")))
                 Row { spacing: 8
@@ -201,7 +201,7 @@ Window {
                 icon: "g:gamepad"; title: qsTr("Proton (Windows 게임 호환 도구)")
                 subtitle: !win.opt ? "" : win.optJob === "proton" ? win.optLine
                     : win.opt.proton.preferred !== "" ? qsTr("Steam Play 기본 도구: ") + (win.opt.proton.default || win.opt.proton.preferred + qsTr(" (다음 로그인부터)"))
-                    : win.opt.protonPkg !== "" ? qsTr("%1를 설치하면 Steam Play 기본 도구로 지정됩니다").arg(win.opt.protonPkg === "proton-delayos" ? "Proton DelayOS" : "Proton-CachyOS")
+                    : win.opt.protonPkg !== "" ? qsTr("%1를 설치하면 Steam Play 기본 도구로 지정됩니다").arg("Proton DelayOS")
                     : qsTr("ProtonUp-Qt로 GE-Proton을 설치할 수 있습니다")
                 Row { spacing: 8
                     // protonPkg: the Proton package the enabled repositories offer ("" = none), syskit/cpuopt.py

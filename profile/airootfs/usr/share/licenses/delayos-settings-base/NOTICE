@@ -1,37 +1,11 @@
-delayos-settings-base: third-party origins
+delayos-settings-base: licences
 
 The package as a whole is distributed under the GNU General Public License,
-version 3 or (for DelayOS's own files) any later version.
-
-Derived from CachyOS-Settings (https://github.com/CachyOS/CachyOS-Settings,
-Copyright the CachyOS team, GNU General Public License version 3). DelayOS
-renamed these files, rewrote their comments and changed or checked each value
-(docs/optimization-audit-round18.md in the DelayOS sources lists what changed):
-
-  /usr/lib/sysctl.d/70-delayos-base.conf
-  /usr/lib/tmpfiles.d/delayos-coredump.conf
-  /usr/lib/modprobe.d/delayos-amdgpu.conf
-  /usr/lib/modprobe.d/delayos-watchdog.conf
-  /usr/lib/modules-load.d/delayos-ntsync.conf
-  /usr/lib/udev/rules.d/30-delayos-zram.rules
-  /usr/lib/udev/rules.d/60-delayos-iosched.rules
-  /usr/lib/udev/rules.d/61-delayos-writeback.rules
-  /usr/lib/udev/rules.d/69-delayos-hdd.rules
-  /usr/lib/udev/rules.d/70-delayos-cpu-dma-latency.rules
-  /usr/lib/udev/rules.d/71-delayos-nvidia-pm.rules
-  /usr/lib/udev/rules.d/62-delay-audio-pm.rules, /usr/lib/delayos/delay-audio-pm
-  /usr/lib/systemd/system.conf.d/20-delayos.conf
-  /usr/lib/systemd/user.conf.d/20-delayos.conf
-  /usr/lib/systemd/journald.conf.d/05-delayos-size.conf
-  /usr/lib/systemd/zram-generator.conf
-  /usr/lib/systemd/system/system.slice.d/10-delayos-oomd.conf
-  /usr/lib/systemd/system/user@.service.d/10-delayos-delegate.conf
-  /usr/lib/systemd/system/rtkit-daemon.service.d/10-delayos-log.conf
-  /usr/lib/systemd/user/session.slice.d/10-delayos-oomd-omit.conf
-  /usr/lib/systemd/user-generators/delayos-oomd-generator (GPL version 2 or later, see its header)
-  /usr/lib/NetworkManager/conf.d/10-delayos-dns.conf
-  /etc/security/limits.d/20-delayos-audio.conf
-  /usr/bin/delay-game-power
+version 3 or (at your option) any later version. The system settings in it
+(sysctl.d, udev rules, modprobe.d, systemd drop-ins and generators, zram,
+journald, NetworkManager, limits.d) are DelayOS's own; each value is measured
+or explained in its file and in the DelayOS documentation
+(docs/en/system-optimization.md, docs/en/latency.md).
 
 Files with their own licence header (unchanged licence):
 

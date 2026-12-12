@@ -25,8 +25,8 @@ This is what is left of the problem behind kernel commit 5daa0c35a1f0
 ("rust: Disallow BTF generation with Rust + LTO"), which keeps RUST off
 when LTO and BTF are both on. With pahole 1.32 a ThinLTO vmlinux with
 Rust built in gets clean BTF, but its Rust modules fail as above, so
-that restriction can't be relaxed yet. Distributions with LTO kernels,
-such as CachyOS's default kernel, keep BTF for sched_ext and BPF tools
+that restriction can't be relaxed yet. Distributions with LTO kernels
+keep BTF for sched_ext and BPF tools
 and go without Rust; out-of-tree modules that build their own Rust
 objects there hit this today.
 

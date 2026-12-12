@@ -1,5 +1,5 @@
 # DelayOS apps and helpers (process name = launcher name, cut to 15 characters by the kernel).
-# Interactive apps: same class as other document viewers / editors in the CachyOS rules.
+# Interactive apps: class "Doc-View" (00-types.types).
 { "name": "delay-notepad", "type": "Doc-View" }
 { "name": "delay-calc", "type": "Doc-View" }
 { "name": "delay-files", "type": "Doc-View" }

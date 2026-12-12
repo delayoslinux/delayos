@@ -1,210 +1,69 @@
 # DelayOS anti-cheat kernel (linux-delayos-eac) for Easy Anti-Cheat Linux v2
 #
-# The same kernel.org sources, patches and options as linux-delayos (this file is
-# kernel/linux-delayos/PKGBUILD plus the blocks marked "EAC"); the local patch files
-# live in kernel/linux-delayos/ and are copied next to this PKGBUILD by build.sh.
-# EAC configuration (originally derived from CachyOS's linux-cachyos-eac):
-#   - out-of-tree modules built in this package: nvidia-open and r8125 (DKMS modules do not load under
-#     module.sig_enforce=1)
-#   - nvidia-open follows the nvidia-utils version of the Arch repos at build time (see _nv_ver)
-#   - the kernel image is signed with sbsign using the DelayOS Secure Boot key, and every module (in-tree,
-#     nvidia-open, r8125) is signed with the same DelayOS key instead of a throw-away build key
-#   - forced lockdown (integrity), enforced module signatures, IOMMU on, no hibernation
-#   - SBAT entry "linux.delayos"
-#   - PKCS#11 tokens are not supported (module signing needs a PEM key)
+# kernel/linux-delayos/PKGBUILD plus the lines marked "EAC"; the local patch files live in kernel/linux-delayos/
+# and build.sh / tools/repo-build.sh copy them next to this PKGBUILD. Its own "config" (ThinLTO).
+# What Epic's Easy Anti-Cheat Linux v2 asks of the kernel
+# (https://onlineservices.epicgames.com/news/introducing-easy-anti-cheat-linux-v2) and how this package does it:
+#   - the kernel image and every loaded module signed with a well-known key: sbsign with the DelayOS Secure Boot
+#     key (DELAYOS_SB_KEY / DELAYOS_SB_CERT, the build stops without them), the modules with the same key
+#     through the kernel's sign-file; out-of-tree modules (nvidia-open) are built here, DKMS modules do not load
+#   - lockdown in integrity mode from early boot, enforced module signatures that trust only built-in keys,
+#     the BPF LSM, the IOMMU on with DMA translation, no hibernation, no ACPI table upgrade from the initramfs
+#   - an SBAT section for shim revocation
+# The EAC boot entry sets on the kernel command line (EAC checks the measured command line):
+#   lockdown=integrity lsm=landlock,lockdown,yama,integrity,bpf
+#   iommu.passthrough=0 intel_iommu=on module.sig_enforce=1 sysctl.kernel.kexec_load_disabled=1
 #
-# Build (as the build user, keys created by tools/make-delayos-sb-key.sh):
-#   cp ../linux-delayos/*.patch . && gpg --import ../pgp-keys/*.asc
-#   DELAYOS_SB_KEY=/path/delayos-sb-signing.key DELAYOS_SB_CERT=/path/delayos-sb-signing.crt makepkg -s
-# NEVER commit the private key. prepare() writes key+certificate to $srcdir/delayos-module-signing.pem
-# (mode 600) because the kernel's module signing wants both in one PEM file. Delete src/ (or that file)
-# after the build; build.sh does it.
-#
-# The boot entry of this kernel must use (EAC checks the measured command line):
-#   lockdown=integrity lsm=landlock,lockdown,yama,integrity,bpf iommu.passthrough=0 intel_iommu=on
-#   module.sig_enforce=1 sysctl.kernel.kexec_load_disabled=1
-# delay-eac setup creates that entry ("DelayOS (안티치트 모드)").
-#
-# ---- linux-delayos description:
-# Source: the official Linux stable release from kernel.org, verified with the
-# kernel.org PGP signature (.tar.sign over the uncompressed tar). On top of it
-# DelayOS applies a small set of patches, each taken from its original upstream
-# and pinned by commit and checksum:
-#   0001  graysky2/kernel_compiler_patch   x86-64 ISA levels + CPU families (rebased onto 7.3, local file)
-#   0002  DelayOS                          allow x86-64-v4 for the -v4 package (local file)
-#   BORE  firelzrd/bore-scheduler          Burst-Oriented Response Enhancer 7.0.0 (stable, for 7.3)
-#   0003  google/bbr                       TCP BBRv3 (branch bbr-v3-2026-09-16-01, local export;
-#                                          one context line refreshed for 7.3.7)
-#   0004  DelayOS                          make CONFIG_DEFAULT_BBR3 select "bbr3" (local file)
-#   0005  DelayOS                          drm/gud: one file with -O2 (FORTIFY false positive at -O3)
-#   0006  CachyOS/linux 962bee17 (P. Jung)  rust: allow BTF with Rust + LTO (keeps CONFIG_RUST on)
-#   dkms-clang  CachyOS/kernel-patches     lets DKMS build modules for this Clang-built kernel
-# (0007, mainline 1178120c3bed "kbuild: rust: -Cprofile-sample-use", is part of 7.3.7 and was dropped)
-# Everything else is mainline 7.3: sched-ext, ntsync, futex2, MGLRU, amd-pstate.
-# The list of patches CachyOS applies and why each one is kept or dropped is in
-# docs/ko/packaging.md ("2. 커널").
-#
-# Credit: the build options and this PKGBUILD's structure were originally derived
-# from CachyOS's linux-cachyos PKGBUILD (https://github.com/CachyOS/linux-cachyos,
-# GPL-2.0), which in turn builds on Arch Linux's linux PKGBUILD.
-#
-# One PKGBUILD builds every CPU level; tools/repo-build.sh (and build.sh) change only
-# _pkgsuffix and _processor_opt:
-#   linux-delayos         generic_v1   (ISO kernel, runs on every x86-64 CPU)
-#   linux-delayos-v3      generic_v3
-#   linux-delayos-v4      generic_v4
-#   linux-delayos-znver4  zen4
-#   linux-delayos-znver5  zen5
-#
-# Build: makepkg -s   (import the kernel.org keys first: gpg --import ../pgp-keys/*.asc)
-#
+# The package functions follow Arch Linux's linux PKGBUILD.
 # Maintainer: DelayOS
-# Contributor: Peter Jung ptr1337 <admin@ptr1337.dev>             (linux-cachyos)
-# Contributor: Vasiliy Stelmachenok <ventureo@cachyos.org>        (linux-cachyos)
-# Contributor: Piotr Gorski <piotrgorski@cachyos.org>             (linux-cachyos)
 # Contributor: Jan Alexander Steffens (heftig) <jan.steffens@gmail.com>  (Arch linux)
 # Contributor: Tobias Powalowski <tpowa@archlinux.org>            (Arch linux)
 # Contributor: Thomas Baechler <thomas@archlinux.org>             (Arch linux)
 
-### BUILD OPTIONS
-# Set these variables to ANYTHING that is not null or choose proper variable to enable them
-
-### Selecting the CPU scheduler
-# 'bore'    - Burst-Oriented Response Enhancer on top of EEVDF (DelayOS default)
-# 'eevdf'   - plain mainline EEVDF
-# 'rt'      - EEVDF with mainline PREEMPT_RT
-# 'rt-bore' - BORE with mainline PREEMPT_RT
-# sched-ext (scx_lavd etc.) works with every choice; it is mainline since 6.12.
-: "${_cpusched:=bore}"
-
-### Tweak kernel options prior to a build via nconfig
-: "${_makenconfig:=no}"
-
-### Tweak kernel options prior to a build via xconfig
-: "${_makexconfig:=no}"
-
-# Compile ONLY used modules to VASTLY reduce the number of modules built
-# and the build time (https://wiki.archlinux.org/index.php/Modprobed-db)
-: "${_localmodcfg:=no}"
-
-# Path to the list of used modules
-: "${_localmodcfg_path:="$XDG_DATA_HOME/modprobed-db/modprobed.db"}"
-
-# Use the current kernel's .config file instead of ./config
-: "${_use_current:=no}"
-
-### Build with -O3 (KCFLAGS=-O3 KRUSTFLAGS=-Copt-level=3, appended after kbuild's -O2)
-: "${_cc_harder:=yes}"
-
-### Set performance governor as default
-: "${_per_gov:=no}"
-
-### TCP BBRv3 (google/bbr) built in and default, with the fq qdisc
-: "${_tcp_bbr3:=yes}"
-
-### Tick rate: 1000, 500, 300, 250 or 100 Hz (mainline values)
-: "${_HZ_ticks:=1000}"
-
-## Choose between periodic, idle or full
-: "${_tickrate:=full}"
-
-## Choose between full or lazy preemption
-: "${_preempt:=full}"
-
-### Transparent Hugepages: 'always' or 'madvise'
-: "${_hugepage:=always}"
-
-# CPU compiler optimizations
-# - "generic_v1".."generic_v4" (x86-64 ISA level, the package runs on every CPU of that level)
-# - "zen4" (-march=znver4)
-# - "zen5" (-march=znver5)
-# - "native" (-march=native, only for a kernel that stays on the build machine)
-# DelayOS: generic_v1 so the ISO kernel runs on every x86-64 CPU
+### Build options (environment or makepkg.conf)
+# CPU level: generic_v1..generic_v4 (x86-64 ISA level), zen4, zen5, native (only for a kernel that stays on
+# the build machine)
 : "${_processor_opt:=generic_v1}"
-
-# Clang LTO mode: "none", "full", "thin" or "thin-dist"
-: "${_use_llvm_lto:=thin}"
-
-# Clang kCFI (forward-edge control-flow integrity)
-: "${_use_kcfi:=no}"
-
-# Builds the open nvidia module and package it into a own base
-# (replaces nvidia-open-dkms; linux-delayos-eac needs it, linux-delayos uses DKMS)
+# Preemption model: full (the shipped kernels) or lazy (test builds)
+: "${_preempt:=full}"
+# -O3: KCFLAGS=-O3 KRUSTFLAGS=-Copt-level=3, appended after kbuild's -O2 (mainline has no -O3 option)
+: "${_O3:=yes}"
+# Out-of-tree modules built with the kernel and packaged next to it (round 18). An installed DelayOS needs no
+# DKMS, kernel headers or compilers for them: they come ready for exactly this kernel, signed with its key.
+#   ${pkgbase}-nvidia-open    NVIDIA open modules (Turing and newer); replaces nvidia-open-dkms. Its version is the
+#                             nvidia-utils version of the sync database (see _nv_ver); tools/repo-build.sh puts
+#                             that nvidia-utils into [delayos] next to it, so an Arch update of the user space
+#                             cannot get ahead of the module
+#   ${pkgbase}-xpadneo        Xbox wireless controllers over Bluetooth; replaces xpadneo-dkms (the udev rules and
+#                             modprobe aliases are in delayos-settings-base: one copy for every kernel)
+#   ${pkgbase}-v4l2loopback   virtual camera (OBS); replaces v4l2loopback-dkms
 : "${_build_nvidia_open:=yes}"
-
-# Builds the r8125 module and package it into its own package
-# EAC: rtltool is removed (0001-Remove-rtltool.patch), it gives root raw write access to the PCI
-# config space and MMIO registers of the NIC, which lockdown is meant to prevent
-: "${_build_r8125:=yes}"
-
-# Easy Anti-Cheat Linux v2 compatible configuration
-# https://onlineservices.epicgames.com/news/introducing-easy-anti-cheat-linux-v2
-# Forces lockdown integrity mode, disables hibernation, enables the IOMMU on
-# Intel and AMD and enforces module signatures.
-# Out-of-tree modules have to be built from this PKGBUILD (see _build_nvidia_open,
-# _build_nvidia_580xx and _build_r8125),
-# DKMS modules will not load.
-# The EAC boot entry has to set these on the kernel command line, EAC checks
-# the measured command line for them:
-#   lockdown=integrity lsm=landlock,lockdown,yama,integrity,bpf
-#   iommu.passthrough=0 intel_iommu=on module.sig_enforce=1
-#   sysctl.kernel.kexec_load_disabled=1
-: "${_eac:=yes}"
-
-# DelayOS Secure Boot signing key and certificate (PEM files), normally passed as
-# DELAYOS_SB_KEY / DELAYOS_SB_CERT in the environment. The kernel image is signed
-# with sbsign, the modules with the kernel's sign-file. With _eac enabled, the
-# build stops without them, so that no unsigned EAC kernel gets packaged.
-# Only images signed with a key on Epic's well-known list pass the EAC checks.
+: "${_build_xpadneo:=no}"          # EAC: not in this package
+: "${_build_v4l2loopback:=no}"     # EAC: not in this package
+# -dbg package: the unstripped vmlinux of this exact build (AutoFDO profiles, tools/profile; archived, never published)
+: "${_build_debug:=no}"
+# EAC: the DelayOS Secure Boot key and certificate (PEM files; no PKCS#11: sign-file needs both in one PEM).
+# Without them the build stops: an unsigned anti-cheat kernel would be useless.
 : "${_eac_sbsign_key:=${DELAYOS_SB_KEY:-}}"
 : "${_eac_sbsign_cert:=${DELAYOS_SB_CERT:-}}"
-
-# Informational URL in the SBAT entry of the kernel image
+# EAC: informational URL in the SBAT entry of the kernel image
 : "${_delayos_url:=${DELAYOS_URL:-https://github.com/delayoslinux/delayos}}"
 
-
-# Build a debug package with non-stripped vmlinux
-: "${_build_debug:=no}"
-
-# Clang AutoFDO / Propeller (mainline AUTOFDO_CLANG / PROPELLER_CLANG), see
-# https://docs.kernel.org/dev-tools/autofdo.html
-: "${_autofdo:=no}"
-: "${_autofdo_profile_name:=}"
-: "${_propeller:=no}"
-: "${_propeller_profiles:=no}"
-
-# ATTENTION: Do not modify after this line
-_die() { error "$@" ; exit 1; }
-
-_is_lto_kernel() {
-    [[ "$_use_llvm_lto" = "thin" || "$_use_llvm_lto" = "full"  || "$_use_llvm_lto" = "thin-dist" ]]
-    return $?
-}
-
-_is_ci_build() {
-    [[ -n "$CI" || -n "$GITHUB_RUN_ID" ]]
-    return $?
-}
+_die() { error "$@"; exit 1; }
+_in_ci() { [[ -n ${CI:-} || -n ${GITHUB_RUN_ID:-} ]]; }
 
 _pkgsuffix=delayos-eac
-
 pkgbase="linux-$_pkgsuffix"
 _major=7.3
 _minor=7
 pkgver=${_major}.${_minor}
-# 7.3.6-1 was built from CachyOS's patched tree, 7.3.6-2 was never published,
-# 7.3.6-3 was the first build from the kernel.org release; 7.3.7-1: round 15 config
-# (docs/reports/round15-kernel.md)
-# Opt 19 (config only, takes effect with the next build; pkgrel not raised here): PRINTK_INDEX, BLK_DEBUG_FS and
-# SHRINKER_DEBUG off: the printk format index kept in kernel memory, and the debugfs trees made for every disk
-# queue and for every mount (one shrinker directory per superblock: each container/Flatpak/Proton mount).
-# Opt 19b (same, config only): SCHEDSTATS and TASK_DELAY_ACCT off (the scheduler's sched_info bookkeeping ran on every
-# enqueue, dequeue and context switch whenever either was built in), SCHED_STACK_END_CHECK (VMAP_STACK guard pages
-# already catch overflows), DEBUG_MEMORY_INIT (a check per struct page at boot), X86_CPA_STATISTICS, and the debug-message
-# switches on hot paths: SCSI_LOGGING, SND_DEBUG, IWLWIFI/ATH10K/11K/12K/RTW88/RTW89/RTLWIFI/BRCM/MLX4 _DEBUG.
-# 7.3.7-4 (eac): the same kopt config changes as linux-delayos 7.3.7-6 (see its PKGBUILD).
-# 7.3.7-5 (eac): the same config changes as linux-delayos 7.3.7-7 (see its PKGBUILD).
-pkgrel=5
+# History: 7.3.6-3 was the first build from the kernel.org release; 7.3.7-1: round 15 config
+# (docs/reports/round15-kernel.md); 7.3.7-2: full LTO instead of ThinLTO (round 17, docs/reports/round17.md).
+# Opt 19/19b, 7.3.7-6 and 7.3.7-7 (kopt): config only, see docs/reports (debug/statistics options off, unused file
+# systems and LSMs off, PREEMPT_DYNAMIC off: full preemption fixed at build time).
+# linux-delayos-eac 7.3.7-6: this PKGBUILD (12-12): own patch 0006, NVIDIA fixes as local files, no r8125 (mainline
+# r8169 drives RTL8125/8126); same config.
+pkgrel=6
 _srcname=linux-${pkgver}
 case "$_processor_opt" in
     generic_v1|"") _cpudesc="" ;;
@@ -212,67 +71,40 @@ case "$_processor_opt" in
     zen4) _cpudesc=" (AMD Zen 4)" ;;
     zen5) _cpudesc=" (AMD Zen 5)" ;;
     native) _cpudesc=" (native)" ;;
-    *) _cpudesc=" (${_processor_opt})" ;;
+    *) _die "unknown _processor_opt '$_processor_opt'" ;;
 esac
 pkgdesc="DelayOS anti-cheat kernel${_cpudesc}"
 _kernver="$pkgver-$pkgrel"
-# uname -r: 7.3.7-1-delayos (pkgrel from localversion.10-pkgrel, the suffix from CONFIG_LOCALVERSION)
 _kernuname="${pkgver}-${pkgrel}-${_pkgsuffix}"
 arch=('x86_64')
 url="https://www.kernel.org"
 license=('GPL-2.0-only')
 options=('!strip' '!debug' '!lto')
-makedepends=(
-  bc
-  binutils
-  cpio
-  gettext
-  glibc
-  libelf
-  libgcc
-  openssl
-  pahole
-  perl
-  python
-  rust
-  rust-bindgen
-  rust-src
-  tar
-  xxhash
-  xz
-  zlib
-  zstd
-)
+makedepends=(bc binutils cpio gettext glibc libelf libgcc openssl perl python rust rust-bindgen rust-src tar
+             xxhash xz zlib zstd clang llvm lld
+             # 0006: pahole with the merged-CU language fix (DelayOS build, packages/pahole)
+             'pahole>=1:1.32-3')
 
-# Pinned upstream sources of the remote patches
 _bore_commit=575c13bd2d8a0d96a2d445a87d5a71d20890b631            # firelzrd/bore-scheduler, 2026-11-23
 _bore_patch=0001-linux7.3-rc2-bore-7.0.0.patch
-_cachy_patches_commit=0551280ade71e606d7df08ca56e4af83c0daf9e5   # CachyOS/kernel-patches (dkms-clang, driver patches)
-_patchsource="https://raw.githubusercontent.com/CachyOS/kernel-patches/${_cachy_patches_commit}/${_major}"
-# NVIDIA open kernel modules. They must be exactly the version of nvidia-utils
-# (user space) that the Arch repos ship, otherwise the driver does not load.
-# By default the version is read from the sync database of the build host
-# (pacman -Si nvidia-utils, run "pacman -Sy" first). Override it with
-# DELAYOS_NV_VER=xxx.yy.zz or _nv_ver=xxx.yy.zz.
-# _nv_ver_pinned is the version whose
-# checksum is pinned below. Any other version is downloaded with checksum SKIP
-# (HTTPS from download.nvidia.com) and the CachyOS NVIDIA patches are applied
-# only if they still apply (see prepare()).
+# NVIDIA open kernel modules. They must be exactly the version of nvidia-utils (user space), otherwise the
+# driver does not load. By default the version is read from the sync database of the build host (pacman -Si
+# nvidia-utils: [delayos] first, so a rebuild keeps the version users have; run "pacman -Sy" first).
+# Override it with DELAYOS_NV_VER=xxx.yy.zz or _nv_ver=xxx.yy.zz. _nv_ver_pinned is the version whose
+# checksum is pinned below; any other version is downloaded with checksum SKIP (HTTPS from
+# download.nvidia.com), and the nvidia-* patches are applied only where they still apply (see prepare()).
 _nv_ver_pinned=620.73.04
-if [ -z "${_nv_ver:-}" ]; then
-    _nv_ver="${DELAYOS_NV_VER:-}"
-fi
+: "${_nv_ver:=${DELAYOS_NV_VER:-}}"
 if [ -z "$_nv_ver" ] && command -v pacman >/dev/null 2>&1; then
     _nv_ver="$(LC_ALL=C pacman -Si nvidia-utils 2>/dev/null | sed -n 's/^Version *: *//p' | head -n1)"
-    _nv_ver="${_nv_ver#*:}"   # drop an epoch
-    _nv_ver="${_nv_ver%-*}"   # drop the pkgrel
+    _nv_ver="${_nv_ver#*:}"; _nv_ver="${_nv_ver%-*}"     # without epoch and pkgrel
 fi
 : "${_nv_ver:=$_nv_ver_pinned}"
 _nv_open_pkg="NVIDIA-kernel-module-source-${_nv_ver}"
-_r8125_commit=7ae458895545f023fc27d8f3d1385e21b6b581cf
+_xpadneo_ver=0.10.5
+_v4l2loopback_ver=0.15.4
 
-# source and b2sums are built together, so that they stay in the same order
-# whatever options are set
+# source and b2sums grow together, so they stay in the same order whatever is enabled
 source=(
     "https://cdn.kernel.org/pub/linux/kernel/v${pkgver%%.*}.x/${_srcname}.tar.xz"
     "https://cdn.kernel.org/pub/linux/kernel/v${pkgver%%.*}.x/${_srcname}.tar.sign"
@@ -282,7 +114,8 @@ source=(
     "0003-tcp-bbr3-google-bbr-v3-2026-09-16-01.patch"
     "0004-tcp-DEFAULT_BBR3-sets-DEFAULT_TCP_CONG.patch"
     "0005-drm-gud-build-gud_connector-with-O2.patch"
-    "0006-rust-Allow-BTF-generation-with-Rust-LTO.patch"
+    "0006-rust-keep-RUST-with-LTO-and-BTF.patch"
+    "${_bore_patch}::https://raw.githubusercontent.com/firelzrd/bore-scheduler/${_bore_commit}/patches/stable/${_bore_patch}"
 )
 b2sums=('3a1e78505f93384354c0e0561b88e46dbbb92e35d0a0187a65c385324a5c3491363dbba9fd7bf4f95a12e8b878fbdd74fbc216f1b461a1f4c1df516edd597efd'
         'SKIP'
@@ -291,49 +124,25 @@ b2sums=('3a1e78505f93384354c0e0561b88e46dbbb92e35d0a0187a65c385324a5c3491363dbba
         'ea8744b83bd4f711e41730a81a7fadb5b299a88f17d6b64f662c2fb8f7e07c9cd1af55284119783627926e169ebd987befdade79809f3d11b8fb20176461fbd2'
         '0d8aff8120ad9d3ce784da4a04802326d0a5d8d76893456d2a6fbdc53a10af94bb337fdd4066ff047c4140fe1563d0a47644293a8f25b81e112e3d526810c262'
         '7f33f036add74b563d1be9557fc5fcdaa4d29f3774911492202aed01470b867f39c42c89300be4b365a423efcc944d42cbac6b369cc2c921203fe076c204f729'
-        '53c2b80d18dcf725bb1bb632f4b0921800a4f0a0bc6f977f2227e9c47f37a1de3c95bc2e8f5a7afdcfad3b158506498e6e351001321501287a14abbb41cb8a5d'
-        '2d477c99e2e3f1f4702f4699ec1c2cdb6674960dd203bc9c434d42f51e00b803b96c9809e80192691e0a469fc56a378060b4f68badeb887d040053a65464e1da')
+        'e3d7c148bfae0f903c9ee424b3c639730e75ec6b3fb809378ba8785a716bf10fc987cbb0fc66bec66c039c5c0a39e582641264f785729d80ba7f7e9d7dfeec2c'
+        '3b28eca8f8874dfabbc696b7914e3204e9f24aab1395e6bb22df3791e7d9aaf2bc4317e4f8637f2e612ed4f56c7b56af04e6d1c98711504a7fe79cecdeb2a8fa'
+        'cdff5790d6698313cf3e007257a13fd575b3e5c0d6a9661a69ccb66908b5aada4c1e18afecdea38fdf4ff0d0a0b00d9c42fac44443be43170f41ea332bbcbe8e')
 validpgpkeys=(
   ABAF11C65A2970B130ABE3C479BE3E4300411886  # Linus Torvalds
   647F28654894E3BD457199BE38DBBDC86092693E  # Greg Kroah-Hartman
 )
 
-## Scheduler patch
-case "$_cpusched" in
-    bore|rt-bore)
-        source+=("${_bore_patch}::https://raw.githubusercontent.com/firelzrd/bore-scheduler/${_bore_commit}/patches/stable/${_bore_patch}")
-        b2sums+=('cdff5790d6698313cf3e007257a13fd575b3e5c0d6a9661a69ccb66908b5aada4c1e18afecdea38fdf4ff0d0a0b00d9c42fac44443be43170f41ea332bbcbe8e');;
-    eevdf|rt) ;;
-    *) _die "The value $_cpusched is invalid. Choose bore, eevdf, rt or rt-bore.";;
-esac
-
-BUILD_FLAGS=()
-# LLVM makedepends
-if _is_lto_kernel; then
-    # pahole needs the --lang_exclude fix for merged LTO CUs to generate
-    # BTF for Rust modules
-    makedepends+=(clang llvm lld 'pahole>=1:1.32-2')
-    source+=("${_patchsource}/misc/dkms-clang.patch")
-    b2sums+=('c992567bd7dd8553432be496ffa1c17e2f5ebe9c7edb51945cf977e1b742dd6517c210d8843bb82744ca705efd07f8027cd7dde41b50215ebd707a34aa81462e')
-    BUILD_FLAGS+=(
-        CC=clang
-        LD=ld.lld
-        LLVM=1
-        LLVM_IAS=1
-    )
+# The kernel is built with Clang and full LTO (in the config); -O3 through KCFLAGS/KRUSTFLAGS
+_make=(CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1)
+if [ "$_O3" = yes ] && ! _in_ci; then
+    _make+=(KCFLAGS=-O3 KRUSTFLAGS=-Copt-level=3)
 fi
 
-# -O3: kbuild appends KCFLAGS / KRUSTFLAGS after its own -O2 / -Copt-level=2 (mainline
-# has no O3 Kconfig option; CachyOS patched one in, these flags give the same result)
-if [ "$_cc_harder" = "yes" ] && ! _is_ci_build; then
-    BUILD_FLAGS+=(KCFLAGS=-O3 KRUSTFLAGS=-Copt-level=3)
-fi
-
+_nv_patches=(nvidia-0001-fix-dsc-correct-RC-parameter-tables-to-match-VESA-DS.patch
+             nvidia-0002-fix-dp-add-Bigscreen-Beyond-VR-headset-to-WAR-databa.patch
+             nvidia-0003-Open-sysfs-config-from-the-userspace-root-on-7.3.patch)
 if [ "$_build_nvidia_open" = "yes" ]; then
-    source+=("https://download.nvidia.com/XFree86/${_nv_open_pkg%"-$_nv_ver"}/${_nv_open_pkg}.tar.xz"
-             "${_patchsource}/misc/nvidia/0001-fix-dsc-correct-RC-parameter-tables-to-match-VESA-DS.patch"
-             "${_patchsource}/misc/nvidia/0002-fix-dp-add-Bigscreen-Beyond-VR-headset-to-WAR-databa.patch"
-             "${_patchsource}/misc/nvidia/0004-Open-sysfs-config-from-the-userspace-root-on-7.3.patch")
+    source+=("https://download.nvidia.com/XFree86/${_nv_open_pkg%"-$_nv_ver"}/${_nv_open_pkg}.tar.xz" "${_nv_patches[@]}")
     if [ "$_nv_ver" = "$_nv_ver_pinned" ]; then
         b2sums+=('390d1761b0ac3db00db8c8de4fa249aded45f67dcd7ff55d995910862fc968761bedae1f9f0191471c4cbc6bbae76b371c99847c4bbf8789a50fce8e56f49d5a')
     else
@@ -343,34 +152,16 @@ if [ "$_build_nvidia_open" = "yes" ]; then
              '8106fe252012ca17f32c56877a98e047befe15c71adc0e6c97927760e08bfe7f78a8b71721470564514328c470f26345ec81796bd9dedd47a6c330d57205fae8'
              '4731aa2e4bff627c27f61e9ef31a01bf33611b85085a35859b3ed5c903e9e3457ce78b1a7f471f7253b3c4f51ce8914dc299b36c552067ebbc77db091c90c502')
 fi
-
-# Use generated AutoFDO Profile
-if [ "$_autofdo" = "yes" ] && [ -n "$_autofdo_profile_name" ]; then
-    if [ -e "$_autofdo_profile_name" ]; then
-        source+=("$_autofdo_profile_name")
-        b2sums+=('SKIP')
-    else
-        _die "Failed to find file ${_autofdo_profile_name}"
-    fi
+if [ "$_build_xpadneo" = "yes" ]; then
+    source+=("xpadneo-${_xpadneo_ver}.tar.gz::https://github.com/atar-axis/xpadneo/archive/v${_xpadneo_ver}.tar.gz")
+    b2sums+=('b980c98a92c64dafd459ac98783d2cc2bf4a4af2fef6e72dc89adac0bf304c1c6a1449a40639b4dc75d0ae4733d4d98f6a28d70d992d07053514a04862ddcb25')
+fi
+if [ "$_build_v4l2loopback" = "yes" ]; then
+    source+=("v4l2loopback-${_v4l2loopback_ver}.tar.gz::https://github.com/umlaeute/v4l2loopback/archive/v${_v4l2loopback_ver}.tar.gz")
+    b2sums+=('ff4880b04af5ee6f45c4819184f1855868e816638c0d1f81a5887aed295700d687180bfbb0b1700173c1ed6af82a6df4dd2be7593bf2fdee27ab2e63e1603a07')
 fi
 
-# Use generated Propeller Profile
-if [ "$_propeller" = "yes" ] && [ "$_propeller_profiles" = "yes" ]; then
-    source+=(propeller_cc_profile.txt
-             propeller_ld_profile.txt)
-    b2sums+=('SKIP' 'SKIP')
-fi
-
-if [ "$_build_r8125" = "yes" ]; then
-    makedepends+=(git)
-    source+=("git+https://github.com/aravance/r8125.git#commit=${_r8125_commit}"
-             "${_patchsource}/misc/r8125/0001-Remove-rtltool.patch")
-    b2sums+=('150f8afcf4fc62b5078ecd29c56debe561ec7294525e187b6102a6b2fa98c4aaee9df4e9ae8e62805f4dfc149266e568fc226cd0bfcb2bec5072f980a478ca07'
-             '9fc1c5b6a1ebc8ef1f3ae67beae3b1f3d19aae3775486659ef55574de77db5026a9c0832c137f30292609c98178458bc00e1a976993f1dd7075a0e163ab03c91')
-fi
-
-# DelayOS Secure Boot key: a PEM key file (no PKCS#11, the module signing of the
-# kernel needs key and certificate as PEM)
+# EAC: signing key
 if [ -n "$_eac_sbsign_key" ] && [ -n "$_eac_sbsign_cert" ]; then
     [[ "$_eac_sbsign_key" = pkcs11:* ]] && _die "PKCS#11 keys are not supported, use a PEM key file"
     [ -e "$_eac_sbsign_cert" ] || _die "Failed to find file ${_eac_sbsign_cert}"
@@ -379,409 +170,147 @@ if [ -n "$_eac_sbsign_key" ] && [ -n "$_eac_sbsign_cert" ]; then
     _eac_sbsign_key="$(realpath "$_eac_sbsign_key")"
     makedepends+=(sbsigntools)
 fi
+# EAC: the PEM (key + certificate) that CONFIG_MODULE_SIG_KEY points to
+_module_sig_pem() { echo "${srcdir}/delayos-module-signing.pem"; }
 
 export KBUILD_BUILD_HOST=delayos
 export KBUILD_BUILD_USER="$pkgbase"
 export KBUILD_BUILD_TIMESTAMP="$(date -Ru${SOURCE_DATE_EPOCH:+d @$SOURCE_DATE_EPOCH})"
 
-# EAC: the PEM with the DelayOS key and certificate that CONFIG_MODULE_SIG_KEY points to
-_module_sig_pem() { echo "${srcdir}/delayos-module-signing.pem"; }
-
 prepare() {
-    if [ "$_eac" = "yes" ] && { [ -z "$_eac_sbsign_key" ] || [ -z "$_eac_sbsign_cert" ]; }; then
-        _die "DELAYOS_SB_KEY and DELAYOS_SB_CERT have to be set, an unsigned kernel does not pass the Easy Anti-Cheat checks"
-    fi
-
-    if [ "$_build_nvidia_open" = "yes" ]; then
-        echo "NVIDIA open modules: ${_nv_ver} (must equal the nvidia-utils version users install)"
-    fi
-
+    # EAC
+    [ -n "$_eac_sbsign_key" ] && [ -n "$_eac_sbsign_cert" ] \
+        || _die "DELAYOS_SB_KEY and DELAYOS_SB_CERT have to be set, an unsigned kernel does not pass the Easy Anti-Cheat checks"
     cd "$_srcname"
-
-    echo "Setting version..."
     echo "-$pkgrel" > localversion.10-pkgrel
 
-    local src
-    for patch in "${source[@]}"; do
-        patch="${patch%%::*}"
-        src="${patch##*/}"
-        src="${src%.zst}"
-        [[ $src = *.patch ]] || continue
-        echo "Applying patch $src..."
-        if [[ "$patch" == "${_patchsource}"/misc/nvidia/* ]]; then
-            # The CachyOS NVIDIA patches are made for ${_nv_ver_pinned}. With another
-            # driver version they may already be included or no longer apply.
-            if patch -Np1 -f -s --dry-run -d "${srcdir}/${_nv_open_pkg}" < "../$src" >/dev/null 2>&1; then
-                patch -Np1 < "../$src" -d "${srcdir}/${_nv_open_pkg}"
-            elif patch -Rp1 -f -s --dry-run -d "${srcdir}/${_nv_open_pkg}" < "../$src" >/dev/null 2>&1; then
-                warning "$src is already part of NVIDIA ${_nv_ver}, skipping it"
-            elif [ "$_nv_ver" = "$_nv_ver_pinned" ]; then
-                _die "$src does not apply to NVIDIA ${_nv_ver}"
-            else
-                warning "$src (made for NVIDIA ${_nv_ver_pinned}) does not apply to ${_nv_ver}, skipping it"
-            fi
-        elif [[ "$patch" == "${_patchsource}"/misc/r8125/* ]]; then
-            patch -Np1 < "../$src" -d "${srcdir}/r8125"
-        else
-            patch -Np1 < "../$src"
-        fi
+    local p
+    for p in 0001-more-ISA-levels-and-uarches-for-kernel-7.3.patch 0002-x86-Kconfig.cpu-allow-x86-64-v4.patch \
+             0003-tcp-bbr3-google-bbr-v3-2026-09-16-01.patch 0004-tcp-DEFAULT_BBR3-sets-DEFAULT_TCP_CONG.patch \
+             0005-drm-gud-build-gud_connector-with-O2.patch 0006-rust-keep-RUST-with-LTO-and-BTF.patch "$_bore_patch"; do
+        echo "Applying $p"
+        patch -Np1 < "../$p"
     done
 
-    echo "Setting config..."
-    cp ../config .config
-
-    ### DelayOS identity: uname -r <pkgver>-<pkgrel>-delayos, default hostname
-    scripts/config --set-str LOCALVERSION "${pkgbase#linux}" \
-        -e LOCALVERSION_AUTO \
-        --set-str DEFAULT_HOSTNAME delayos
-
-    ### Select CPU optimization
-    MARCH="${_processor_opt^^}"
-    case "$MARCH" in
-        GENERIC_V[1-4]) scripts/config -e GENERIC_CPU -d MZEN4 -d MZEN5 -d X86_NATIVE_CPU \
-            --set-val X86_64_VERSION "${MARCH//GENERIC_V}";;
-        ZEN4) scripts/config -d GENERIC_CPU -d MZEN5 -e MZEN4 -d X86_NATIVE_CPU;;
-        ZEN5) scripts/config -d GENERIC_CPU -d MZEN4 -e MZEN5 -d X86_NATIVE_CPU;;
-        NATIVE) scripts/config -d GENERIC_CPU -d MZEN4 -d MZEN5 -e X86_NATIVE_CPU;;
-        *) _die "The value '$_processor_opt' is invalid.";;
-    esac
-
-    ### Selecting the CPU scheduler
-    case "$_cpusched" in
-        bore) scripts/config -e SCHED_BORE;;
-        eevdf) ;;
-        rt) scripts/config -e PREEMPT_RT;;
-        rt-bore) scripts/config -e SCHED_BORE -e PREEMPT_RT;;
-    esac
-    scripts/config -e SCHED_CLASS_EXT
-
-    echo "Selecting ${_cpusched^^} CPU scheduler..."
-
-    ### Enable KCFI
-    if [ "$_use_kcfi" = "yes" ]; then
-        echo "Enabling kCFI"
-        scripts/config -e CFI
-    fi
-
-    ### Select LLVM level
-    case "$_use_llvm_lto" in
-        thin) scripts/config -e LTO_CLANG_THIN;;
-        thin-dist) scripts/config -e LTO_CLANG_THIN_DIST;;
-        full) scripts/config -e LTO_CLANG_FULL;;
-        none) scripts/config -e LTO_NONE;;
-        *) _die "The value '$_use_llvm_lto' is invalid. Choose the correct one again.";;
-    esac
-
-    echo "Selecting '$_use_llvm_lto' LLVM level..."
-
-    echo "Enabling QR Code Panic"
-    scripts/config --set-str DRM_PANIC_SCREEN qr_code -e DRM_PANIC_SCREEN_QR_CODE \
-        --set-str DRM_PANIC_SCREEN_QR_CODE_URL https://panic.archlinux.org/panic_report# \
-        --set-val CONFIG_DRM_PANIC_SCREEN_QR_VERSION 40
-
-    ### Select tick rate
-    case "$_HZ_ticks" in
-        100|250|300|1000)
-            scripts/config -d HZ_100 -d HZ_250 -d HZ_300 -d HZ_1000 \
-                -e "HZ_${_HZ_ticks}" --set-val HZ "${_HZ_ticks}";;
-        *)
-            _die "The value $_HZ_ticks is invalid. Choose 100, 250, 300 or 1000."
-    esac
-
-    echo "Setting tick rate to ${_HZ_ticks}Hz..."
-
-    ### Select performance governor
-    if [ "$_per_gov" = "yes" ]; then
-        echo "Setting performance governor..."
-        scripts/config -d CPU_FREQ_DEFAULT_GOV_SCHEDUTIL \
-            -e CPU_FREQ_DEFAULT_GOV_PERFORMANCE
-    fi
-
-    ### Select tick type
-    case "$_tickrate" in
-        periodic) scripts/config -d NO_HZ_IDLE -d NO_HZ_FULL -d NO_HZ -d NO_HZ_COMMON -e HZ_PERIODIC;;
-        idle) scripts/config -d HZ_PERIODIC -d NO_HZ_FULL -e NO_HZ_IDLE  -e NO_HZ -e NO_HZ_COMMON;;
-        full) scripts/config -d HZ_PERIODIC -d NO_HZ_IDLE -d CONTEXT_TRACKING_FORCE -e NO_HZ_FULL_NODEF -e NO_HZ_FULL -e NO_HZ -e NO_HZ_COMMON -e CONTEXT_TRACKING;;
-        *) _die "The value '$_tickrate' is invalid. Choose the correct one again.";;
-    esac
-
-    echo "Selecting '$_tickrate' tick type..."
-
-    ### Select preempt type (not for RT kernels)
-    if [[ "$_cpusched" != "rt" && "$_cpusched" != "rt-bore" ]]; then
-        case "$_preempt" in
-            full) scripts/config -e PREEMPT -d PREEMPT_LAZY;;
-            lazy) scripts/config -d PREEMPT -e PREEMPT_LAZY;;
-            *) _die "The value '$_preempt' is invalid. Choose the correct one again.";;
-        esac
-
-        echo "Selecting '$_preempt' preempt type..."
-    fi
-
-    ### -O2 in the config, -O3 comes from KCFLAGS (see BUILD_FLAGS)
-    scripts/config -e CC_OPTIMIZE_FOR_PERFORMANCE -d CC_OPTIMIZE_FOR_SIZE
-
-    ### CI-only stuff
-    if _is_ci_build; then
-        echo "Detected build inside CI"
-        scripts/config \
-            -e CC_OPTIMIZE_FOR_SIZE \
-            -d DEBUG_KERNEL \
-            -e DEBUG_INFO_REDUCED
-    fi
-
-    ### TCP BBRv3 (google/bbr) built in and default; BBRv1 and CUBIC stay as modules
-    if [ "$_tcp_bbr3" = "yes" ]; then
-        echo "Making BBRv3 the default TCP congestion control..."
-        scripts/config -m TCP_CONG_CUBIC \
-            -d DEFAULT_CUBIC \
-            -m TCP_CONG_BBR \
-            -e TCP_CONG_BBR3 \
-            -e DEFAULT_BBR3 \
-            -m NET_SCH_FQ_CODEL \
-            -e NET_SCH_FQ \
-            -d DEFAULT_FQ_CODEL \
-            -e DEFAULT_FQ
-    fi
-
-    ### Select THP
-    case "$_hugepage" in
-        always) scripts/config -d TRANSPARENT_HUGEPAGE_MADVISE -e TRANSPARENT_HUGEPAGE_ALWAYS;;
-        madvise) scripts/config -d TRANSPARENT_HUGEPAGE_ALWAYS -e TRANSPARENT_HUGEPAGE_MADVISE;;
-        *) _die "The value '$_hugepage' is invalid. Choose the correct one again.";;
-    esac
-
-    echo "Selecting '$_hugepage' TRANSPARENT_HUGEPAGE config..."
-
-    # Enable Clang AutoFDO
-    if [ "$_autofdo" = "yes" ]; then
-        scripts/config -e AUTOFDO_CLANG
-    fi
-
-    if [ "$_autofdo" = "yes" ] && [ -n "$_autofdo_profile_name" ]; then
-        echo "AutoFDO profile has been found..."
-        BUILD_FLAGS+=(CLANG_AUTOFDO_PROFILE="${srcdir}/${_autofdo_profile_name}")
-    fi
-
-    # Propeller Optimization
-    if [ "$_propeller" = "yes" ]; then
-        scripts/config -e PROPELLER_CLANG
-    fi
-
-    if [ "$_propeller" = "yes" ] && [ "$_propeller_profiles" = "yes" ]; then
-        echo "Propeller profile has been found..."
-        BUILD_FLAGS+=(CLANG_PROPELLER_PROFILE_PREFIX="${srcdir}/propeller")
-    fi
-
-    ### Optionally use running kernel's config
-    if [ "$_use_current" = "yes" ]; then
-        if [[ -s /proc/config.gz ]]; then
-            echo "Extracting config from /proc/config.gz..."
-            zcat /proc/config.gz > ./.config
-        else
-            _die "Your kernel was not compiled with IKPROC, cannot read the current config"
-        fi
-    fi
-
-    ### Optionally load needed modules for the make localmodconfig
-    if [ "$_localmodcfg" = "yes" ]; then
-        if [ -e "$_localmodcfg_path" ]; then
-            echo "Running Steven Rostedt's make localmodconfig now"
-            make "${BUILD_FLAGS[@]}" LSMOD="${_localmodcfg_path}" localmodconfig
-        else
-            _die "No modprobed.db data found"
-        fi
-    fi
-
-    ### Easy Anti-Cheat Linux v2 requirements
-    if [ "$_eac" = "yes" ]; then
-        echo "Applying Easy Anti-Cheat Linux v2 configuration..."
-
-        # Lockdown in integrity mode, armed before early params are parsed
-        # BPF LSM has to be active for the anti-cheat eBPF programs
-        scripts/config -e SECURITY_LOCKDOWN_LSM \
-            -e SECURITY_LOCKDOWN_LSM_EARLY \
-            -d LOCK_DOWN_KERNEL_FORCE_NONE \
-            -e LOCK_DOWN_KERNEL_FORCE_INTEGRITY \
-            -d LOCK_DOWN_KERNEL_FORCE_CONFIDENTIALITY \
-            -e BPF_LSM
-
-        # Signed modules only, trusting nothing but keys built into the kernel.
-        # MOKs must not be able to sign modules, they would allow user built
-        # modules to load under lockdown.
-        scripts/config -e MODULE_SIG -e MODULE_SIG_ALL -e MODULE_SIG_FORCE \
-            -d INTEGRITY_MACHINE_KEYRING \
-            -e SECONDARY_TRUSTED_KEYRING_SIGNED_BY_BUILTIN
-
-        # DelayOS: every module is signed with the DelayOS key, so the built-in
-        # keyring holds the DelayOS signing certificate (Epic: "kernel and every
-        # loaded module signed with a well-known key"). sign-file wants key and
-        # certificate in one PEM file.
-        (
-            umask 077
-            cat "$_eac_sbsign_key" "$_eac_sbsign_cert" > "$(_module_sig_pem)"
-        )
-        scripts/config --set-str MODULE_SIG_KEY "$(_module_sig_pem)"
-
-        # Lockdown blocks hibernation anyway
-        scripts/config -d HIBERNATION
-
-        # ACPI tables from the initramfs are loaded before the lockdown hook is
-        # registered, so lockdown does not stop them. The initramfs is not signed.
-        scripts/config -d ACPI_TABLE_UPGRADE
-
-        # IOMMU enabled with DMA translation, no passthrough. (linux-delayos has no ACS
-        # override patch, so IOMMU groups stay as the hardware isolates them.)
-        scripts/config -e INTEL_IOMMU_DEFAULT_ON \
-            -d IOMMU_DEFAULT_PASSTHROUGH
-
-        # SBAT section for shim based Secure Boot revocation
-        printf '%s\n' \
-            'sbat,1,SBAT Version,sbat,1,https://github.com/rhboot/shim/blob/main/SBAT.md' \
-            "linux,1,The Linux Developers,linux,${pkgver},https://www.kernel.org" \
-            "linux.delayos,1,DelayOS,${pkgbase},${pkgver}-${pkgrel},${_delayos_url}" \
-            > "${srcdir}/sbat.csv"
-        scripts/config --set-str EFI_SBAT_FILE "${srcdir}/sbat.csv"
-
-        grep -q '^CONFIG_LSM=".*bpf' .config || _die "CONFIG_LSM does not contain bpf"
-    fi
-
-    ### Rewrite configuration
-    echo "Rewrite configuration..."
-    make "${BUILD_FLAGS[@]}" prepare
-    yes "" | make "${BUILD_FLAGS[@]}" config >/dev/null
-    diff -u ../config .config || :
-
-    ### Prepared version
-    make -s kernelrelease > version
-    echo "Prepared $pkgbase version $(<version)"
-    [ "$(<version)" = "${pkgver}-${pkgrel}${pkgbase#linux}" ] \
-        || _die "kernelrelease is '$(<version)', expected '${pkgver}-${pkgrel}${pkgbase#linux}'"
-
-    ### Running make nconfig
-    [ "$_makenconfig" = "yes" ] && make "${BUILD_FLAGS[@]}" nconfig
-
-    ### Running make xconfig
-    [ "$_makexconfig" = "yes" ] &&  make "${BUILD_FLAGS[@]}" xconfig
-
-    ### Check that the options DelayOS depends on survived the config rewrite
-    _check_config
-
-    ### Verify the Easy Anti-Cheat configuration survived the config rewrite
-    if [ "$_eac" = "yes" ]; then
-        local opt
-        for opt in LOCK_DOWN_KERNEL_FORCE_INTEGRITY SECURITY_LOCKDOWN_LSM_EARLY BPF_LSM \
-                   MODULE_SIG MODULE_SIG_ALL MODULE_SIG_FORCE INTEL_IOMMU_DEFAULT_ON; do
-            grep -q "^CONFIG_${opt}=y" .config || _die "CONFIG_${opt} is not enabled"
-        done
-        for opt in HIBERNATION IOMMU_DEFAULT_PASSTHROUGH INTEGRITY_MACHINE_KEYRING \
-                   ACPI_TABLE_UPGRADE; do
-            if grep -q "^CONFIG_${opt}=y" .config; then
-                _die "CONFIG_${opt} is still enabled"
+    if [ "$_build_nvidia_open" = "yes" ]; then
+        echo "NVIDIA open modules ${_nv_ver} (must equal the nvidia-utils version users install)"
+        # The nvidia-* patches are made for ${_nv_ver_pinned}; a newer driver may already contain them
+        for p in "${_nv_patches[@]}"; do
+            if patch -Np1 -f -s --dry-run -d "../${_nv_open_pkg}" < "../$p" >/dev/null 2>&1; then
+                patch -Np1 -s -d "../${_nv_open_pkg}" < "../$p"
+            elif patch -Rp1 -f -s --dry-run -d "../${_nv_open_pkg}" < "../$p" >/dev/null 2>&1; then
+                warning "$p is already part of NVIDIA ${_nv_ver}"
+            elif [ "$_nv_ver" = "$_nv_ver_pinned" ]; then
+                _die "$p does not apply to NVIDIA ${_nv_ver}"
+            else
+                warning "$p (made for NVIDIA ${_nv_ver_pinned}) does not apply to ${_nv_ver}, left out"
             fi
         done
-        grep -qxF "CONFIG_MODULE_SIG_KEY=\"$(_module_sig_pem)\"" .config \
-            || _die "CONFIG_MODULE_SIG_KEY does not point to the DelayOS key"
     fi
 
-    ### Save configuration for later reuse
-    echo "Save configuration for later reuse..."
-    local basedir="$(dirname "$(readlink "${srcdir}/config")")"
-    cat .config > "${basedir}/config-${pkgver}-${pkgrel}${pkgbase#linux}"
+    cp ../config .config
+    scripts/config --set-str LOCALVERSION "${pkgbase#linux}" -e LOCALVERSION_AUTO --set-str DEFAULT_HOSTNAME delayos
+    case "${_processor_opt^^}" in
+        GENERIC_V[1-4]) scripts/config -e GENERIC_CPU -d MZEN4 -d MZEN5 -d X86_NATIVE_CPU \
+                            --set-val X86_64_VERSION "${_processor_opt#generic_v}" ;;
+        ZEN4)   scripts/config -d GENERIC_CPU -d MZEN5 -e MZEN4 -d X86_NATIVE_CPU ;;
+        ZEN5)   scripts/config -d GENERIC_CPU -d MZEN4 -e MZEN5 -d X86_NATIVE_CPU ;;
+        NATIVE) scripts/config -d GENERIC_CPU -d MZEN4 -d MZEN5 -e X86_NATIVE_CPU ;;
+    esac
+    case "$_preempt" in
+        full) scripts/config -e PREEMPT -d PREEMPT_LAZY ;;
+        lazy) scripts/config -d PREEMPT -e PREEMPT_LAZY ;;
+        *) _die "unknown _preempt '$_preempt'" ;;
+    esac
+    _in_ci && scripts/config -e CC_OPTIMIZE_FOR_SIZE -d DEBUG_KERNEL -e DEBUG_INFO_REDUCED
+
+    # EAC: lockdown (integrity) armed before the early parameters, the BPF LSM for the anti-cheat's eBPF programs
+    scripts/config -e SECURITY_LOCKDOWN_LSM -e SECURITY_LOCKDOWN_LSM_EARLY -d LOCK_DOWN_KERNEL_FORCE_NONE \
+        -e LOCK_DOWN_KERNEL_FORCE_INTEGRITY -d LOCK_DOWN_KERNEL_FORCE_CONFIDENTIALITY -e BPF_LSM
+    # EAC: only signed modules, and only keys built into the kernel may sign them (a machine-owner key could
+    # otherwise sign a home-built module that loads under lockdown). The built-in key is the DelayOS key, so the
+    # kernel and every module carry the same well-known signature.
+    scripts/config -e MODULE_SIG -e MODULE_SIG_ALL -e MODULE_SIG_FORCE -d INTEGRITY_MACHINE_KEYRING \
+        -e SECONDARY_TRUSTED_KEYRING_SIGNED_BY_BUILTIN
+    ( umask 077; cat "$_eac_sbsign_key" "$_eac_sbsign_cert" > "$(_module_sig_pem)" )
+    scripts/config --set-str MODULE_SIG_KEY "$(_module_sig_pem)"
+    # EAC: lockdown forbids hibernation anyway; ACPI tables from the (unsigned) initramfs load before lockdown
+    # starts; the IOMMU translates DMA (no passthrough)
+    scripts/config -d HIBERNATION -d ACPI_TABLE_UPGRADE -e INTEL_IOMMU_DEFAULT_ON -d IOMMU_DEFAULT_PASSTHROUGH
+    # EAC: SBAT section, so shim can revoke this kernel generation
+    printf '%s\n' 'sbat,1,SBAT Version,sbat,1,https://github.com/rhboot/shim/blob/main/SBAT.md' \
+        "linux,1,The Linux Developers,linux,${pkgver},https://www.kernel.org" \
+        "linux.delayos,1,DelayOS,${pkgbase},${pkgver}-${pkgrel},${_delayos_url}" > "$srcdir/sbat.csv"
+    scripts/config --set-str EFI_SBAT_FILE "$srcdir/sbat.csv"
+
+    make "${_make[@]}" olddefconfig
+    diff -u ../config .config || :
+    make -s kernelrelease > version
+    [ "$(<version)" = "$_kernuname" ] || _die "kernelrelease is '$(<version)', expected '$_kernuname'"
+    _check_config
+    cat .config > "$(dirname "$(readlink -f ../config)")/config-$_kernuname"
 }
 
-# Fails the build when an option DelayOS relies on is missing from the final .config
+# The build fails when an option DelayOS relies on did not survive olddefconfig
 _check_config() {
     local opt want=(
-        "CONFIG_LOCALVERSION=\"${pkgbase#linux}\""
-        'CONFIG_DEFAULT_HOSTNAME="delayos"'
-        'CONFIG_SCHED_CLASS_EXT=y'
-        'CONFIG_NTSYNC=y'
-        'CONFIG_FUTEX=y'
-        'CONFIG_LRU_GEN=y'
-        'CONFIG_X86_AMD_PSTATE=y'
-        'CONFIG_MODULE_SIG=y'
-        'CONFIG_MODULE_SIG_ALL=y'
-        'CONFIG_MODULE_COMPRESS_ZSTD=y'
-        'CONFIG_SECURITY_LOCKDOWN_LSM=y'
-        'CONFIG_LOCK_DOWN_KERNEL_FORCE_INTEGRITY=y'
-        'CONFIG_MODULE_SIG_FORCE=y'
-        'CONFIG_BPF_LSM=y'
-        'CONFIG_DEBUG_INFO_BTF=y'
-        'CONFIG_RUST=y'
-        'CONFIG_ANDROID_BINDER_IPC_RUST=y'
-        'CONFIG_DRM_PANIC_SCREEN_QR_CODE=y'
+        "CONFIG_LOCALVERSION=\"${pkgbase#linux}\"" 'CONFIG_DEFAULT_HOSTNAME="delayos"'
+        CONFIG_SCHED_BORE=y CONFIG_SCHED_CLASS_EXT=y CONFIG_NTSYNC=y CONFIG_FUTEX=y CONFIG_LRU_GEN=y
+        CONFIG_X86_AMD_PSTATE=y CONFIG_MODULE_SIG=y CONFIG_MODULE_SIG_ALL=y CONFIG_MODULE_COMPRESS_ZSTD=y
+        CONFIG_SECURITY_LOCKDOWN_LSM=y CONFIG_BPF_LSM=y CONFIG_DEBUG_INFO_BTF=y CONFIG_RUST=y
+        CONFIG_ANDROID_BINDER_IPC_RUST=y CONFIG_DRM_PANIC_SCREEN_QR_CODE=y CONFIG_LTO_CLANG_THIN=y CONFIG_HZ_1000=y
+        CONFIG_TCP_CONG_BBR3=y 'CONFIG_DEFAULT_TCP_CONG="bbr3"' 'CONFIG_DEFAULT_NET_SCH="fq"'
         # round 15 (docs/reports/round15-kernel.md): per-CPU workqueues and no zswap by default
-        '# CONFIG_WQ_POWER_EFFICIENT_DEFAULT is not set'
-        '# CONFIG_ZSWAP_DEFAULT_ON is not set'
-        # opt 19b: no always-on sched_info (SCHED_INFO is selected only by SCHEDSTATS and TASK_DELAY_ACCT)
-        '# CONFIG_SCHEDSTATS is not set'
-        '# CONFIG_TASK_DELAY_ACCT is not set'
-        # round 18: BORE/EEVDF minimum slice 1 ms (round 17 measurement) in the kernel itself, not through
-        # debugfs (the anti-cheat kernel's lockdown refuses that write); struct pages set up in parallel later in boot
-        'CONFIG_MIN_BASE_SLICE_NS=1000000'
-        'CONFIG_DEFERRED_STRUCT_PAGE_INIT=y'
+        '# CONFIG_WQ_POWER_EFFICIENT_DEFAULT is not set' '# CONFIG_ZSWAP_DEFAULT_ON is not set'
+        # opt 19b: no always-on sched_info
+        '# CONFIG_SCHEDSTATS is not set' '# CONFIG_TASK_DELAY_ACCT is not set'
+        # round 18: minimum slice 1 ms in the kernel itself (the anti-cheat kernel's lockdown refuses the debugfs
+        # write); struct pages set up in parallel later in boot
+        CONFIG_MIN_BASE_SLICE_NS=1000000 CONFIG_DEFERRED_STRUCT_PAGE_INIT=y
+        # EAC: forced integrity lockdown, signed modules only (DelayOS key), IOMMU translating, no hibernation
+        CONFIG_LOCK_DOWN_KERNEL_FORCE_INTEGRITY=y CONFIG_SECURITY_LOCKDOWN_LSM_EARLY=y CONFIG_MODULE_SIG_FORCE=y
+        CONFIG_INTEL_IOMMU_DEFAULT_ON=y "CONFIG_MODULE_SIG_KEY=\"$(_module_sig_pem)\""
+        '# CONFIG_HIBERNATION is not set' '# CONFIG_IOMMU_DEFAULT_PASSTHROUGH is not set'
+        '# CONFIG_INTEGRITY_MACHINE_KEYRING is not set' '# CONFIG_ACPI_TABLE_UPGRADE is not set'
+        'CONFIG_LSM="landlock,lockdown,yama,integrity,bpf"'
     )
-    # linux-delayos: lockdown not forced and unsigned (DKMS) modules allowed, as before
-    [ "${_eac:-no}" != yes ] && want+=('CONFIG_LOCK_DOWN_KERNEL_FORCE_NONE=y' '# CONFIG_MODULE_SIG_FORCE is not set')
-    case "$_cpusched" in bore|rt-bore) want+=('CONFIG_SCHED_BORE=y');; esac
-    [ "$_tcp_bbr3" = "yes" ] && want+=('CONFIG_TCP_CONG_BBR3=y' 'CONFIG_DEFAULT_TCP_CONG="bbr3"' 'CONFIG_DEFAULT_NET_SCH="fq"')
-    [ "$_HZ_ticks" = 1000 ] && want+=('CONFIG_HZ_1000=y')
-    [ "$_preempt" = full ] && [[ "$_cpusched" != rt* ]] && want+=('CONFIG_PREEMPT=y')
-    case "$_use_llvm_lto" in thin) want+=('CONFIG_LTO_CLANG_THIN=y');; full) want+=('CONFIG_LTO_CLANG_FULL=y');; esac
+    [ "$_preempt" = full ] && want+=(CONFIG_PREEMPT=y) || want+=(CONFIG_PREEMPT_LAZY=y)
     case "${_processor_opt^^}" in
-        GENERIC_V[1-4]) want+=('CONFIG_GENERIC_CPU=y' "CONFIG_X86_64_VERSION=${_processor_opt#generic_v}");;
-        ZEN4) want+=('CONFIG_MZEN4=y');;
-        ZEN5) want+=('CONFIG_MZEN5=y');;
+        GENERIC_V[1-4]) want+=(CONFIG_GENERIC_CPU=y "CONFIG_X86_64_VERSION=${_processor_opt#generic_v}") ;;
+        ZEN4) want+=(CONFIG_MZEN4=y) ;;
+        ZEN5) want+=(CONFIG_MZEN5=y) ;;
     esac
     for opt in "${want[@]}"; do
         grep -qxF -- "$opt" .config || _die "Kernel config: '$opt' is missing"
     done
 }
 
+# strip and sign the external modules with the kernel's module key
 _sign_modules() {
-    msg2 "Signing modules in $1"
-    local sign_script="${srcdir}/${_srcname}/scripts/sign-file"
-    local sign_key="$(grep -Po 'CONFIG_MODULE_SIG_KEY="\K[^"]*' "${srcdir}/${_srcname}/.config")"
-    if [[ ! "$sign_key" =~ ^/ ]]; then
-        sign_key="${srcdir}/${_srcname}/${sign_key}"
-    fi
-    local sign_cert="${srcdir}/${_srcname}/certs/signing_key.x509"
-    local hash_algo="$(grep -Po 'CONFIG_MODULE_SIG_HASH="\K[^"]*' "${srcdir}/${_srcname}/.config")"
-    [ -r "$sign_key" ] || _die "The module signing key $sign_key is missing (was src/ cleaned between build and package?)"
-    if [ "$_use_llvm_lto" != "none" ]; then
-        local strip_bin="llvm-strip"
-    else
-        local strip_bin="strip"
-    fi
-
-    find "$1" -type f -name '*.ko' -print \
-        -exec "${strip_bin}" --strip-debug '{}' \; \
-        -exec "${sign_script}" "${hash_algo}" "${sign_key}" "${sign_cert}" '{}' \;
+    local k="$srcdir/$_srcname" key hash
+    key="$(grep -Po 'CONFIG_MODULE_SIG_KEY="\K[^"]*' "$k/.config")"
+    [[ $key == /* ]] || key="$k/$key"
+    hash="$(grep -Po 'CONFIG_MODULE_SIG_HASH="\K[^"]*' "$k/.config")"
+    find "$1" -type f -name '*.ko' -print -exec llvm-strip --strip-debug '{}' \; \
+        -exec "$k/scripts/sign-file" "$hash" "$key" "$k/certs/signing_key.x509" '{}' \;
 }
 
 build() {
     cd "$_srcname"
-    make "${BUILD_FLAGS[@]}" -j"$(nproc)" all
-    if ! _is_ci_build; then
-        make -C tools/bpf/bpftool vmlinux.h feature-clang-bpf-co-re=1
-    fi
+    make "${_make[@]}" -j"$(nproc)" all
+    _in_ci || make -C tools/bpf/bpftool vmlinux.h feature-clang-bpf-co-re=1
 
-    local MODULE_FLAGS=(
-       KERNEL_UNAME="${_kernuname}"
-       IGNORE_PREEMPT_RT_PRESENCE=1
-       SYSSRC="${srcdir}/${_srcname}"
-       SYSOUT="${srcdir}/${_srcname}"
-    )
     if [ "$_build_nvidia_open" = "yes" ]; then
-        cd "${srcdir}/${_nv_open_pkg}"
-        MODULE_FLAGS+=(IGNORE_CC_MISMATCH=yes)
-        CFLAGS= CXXFLAGS= LDFLAGS= make "${BUILD_FLAGS[@]}" "${MODULE_FLAGS[@]}" -j"$(nproc)" modules
+        CFLAGS= CXXFLAGS= LDFLAGS= make -C "$srcdir/$_nv_open_pkg" "${_make[@]}" KERNEL_UNAME="$_kernuname" \
+            IGNORE_PREEMPT_RT_PRESENCE=1 IGNORE_CC_MISMATCH=yes SYSSRC="$srcdir/$_srcname" SYSOUT="$srcdir/$_srcname" \
+            -j"$(nproc)" modules
     fi
-
-    if [ "$_build_r8125" = "yes" ]; then
-        cd "${srcdir}/r8125"
-        make "${BUILD_FLAGS[@]}" KERNELDIR="$srcdir/$_srcname" modules
+    # kbuild external modules (M=): the kernel's own compiler and flags, as DKMS would use them
+    if [ "$_build_xpadneo" = "yes" ]; then
+        make "${_make[@]}" M="$srcdir/xpadneo-${_xpadneo_ver}/hid-xpadneo/src" VERSION="v${_xpadneo_ver}" -j"$(nproc)" modules
+    fi
+    if [ "$_build_v4l2loopback" = "yes" ]; then
+        make "${_make[@]}" M="$srcdir/v4l2loopback-${_v4l2loopback_ver}" -j"$(nproc)" modules
     fi
 }
 
@@ -790,227 +319,150 @@ _package() {
     depends=('coreutils' 'kmod' 'initramfs')
     optdepends=('wireless-regdb: to set the correct wireless channels of your country'
                 'linux-firmware: firmware images needed for some devices'
-                'modprobed-db: Keeps track of EVERY kernel module that has ever been probed - useful for those of us who make localmodconfig'
                 'scx-scheds: to use sched-ext schedulers')
     provides=(VIRTUALBOX-GUEST-MODULES WIREGUARD-MODULE KSMBD-MODULE NTSYNC-MODULE)
 
     cd "$_srcname"
-
     local modulesdir="$pkgdir/usr/lib/modules/$(<version)"
-
-    echo "Installing boot image..."
-    # systemd expects to find the kernel here to allow hibernation
-    # https://github.com/systemd/systemd/commit/edda44605f06a41fb86b7ab8128dcf99161d2344
-    if [ -n "$_eac_sbsign_key" ] && [ -n "$_eac_sbsign_cert" ]; then
-        echo "Signing boot image with the DelayOS Secure Boot key..."
-        install -dm755 "$modulesdir"
-        sbsign --key "$_eac_sbsign_key" --cert "$_eac_sbsign_cert" \
-            --output "$modulesdir/vmlinuz" "$(make -s image_name)"
-        chmod 644 "$modulesdir/vmlinuz"
-        sbverify --cert "$_eac_sbsign_cert" "$modulesdir/vmlinuz" \
-            || _die "The signature of the kernel image does not verify"
-    else
-        # prepare() already stops here, this covers builds that skip it
-        [ "$_eac" = "yes" ] && _die "The kernel image is not signed, it does not pass the Easy Anti-Cheat checks"
-        install -Dm644 "$(make -s image_name)" "$modulesdir/vmlinuz"
-    fi
-
-    # Used by mkinitcpio to name the kernel
+    # systemd looks for the kernel here (hibernation); mkinitcpio names the image after pkgbase
+    # EAC: the image signed with the DelayOS Secure Boot key, checked right away
+    install -dm755 "$modulesdir"
+    sbsign --key "$_eac_sbsign_key" --cert "$_eac_sbsign_cert" --output "$modulesdir/vmlinuz" "$(make -s image_name)"
+    chmod 644 "$modulesdir/vmlinuz"
+    sbverify --cert "$_eac_sbsign_cert" "$modulesdir/vmlinuz" || _die "The signature of the kernel image does not verify"
     echo "$pkgbase" | install -Dm644 /dev/stdin "$modulesdir/pkgbase"
-
-    echo "Installing modules..."
-    ZSTD_CLEVEL=19 make "${BUILD_FLAGS[@]}" INSTALL_MOD_PATH="$pkgdir/usr" INSTALL_MOD_STRIP=1 \
-        DEPMOD=/doesnt/exist  modules_install  # Suppress depmod
-
-    # remove build links
+    ZSTD_CLEVEL=19 make "${_make[@]}" INSTALL_MOD_PATH="$pkgdir/usr" INSTALL_MOD_STRIP=1 DEPMOD=/doesnt/exist modules_install
     rm "$modulesdir"/build
 }
 
 _package-headers() {
     pkgdesc="Headers and scripts for building modules for the ${pkgdesc}"
-    depends=(binutils
-      glibc
-      libelf
-      libgcc
-      openssl
-      pahole
-      xxhash
-      zlib
-      zstd
-     "${pkgbase}=${_kernver}")
+    depends=(binutils glibc libelf libgcc openssl xxhash zlib zstd "${pkgbase}=${_kernver}"
+             # DKMS builds modules for this kernel with LLVM, BTF with the same pahole as the kernel
+             clang llvm lld 'pahole>=1:1.32-3')
     provides=(LINUX-HEADERS)
 
-    if _is_lto_kernel; then
-        # DKMS builds modules for this kernel with LLVM (dkms-clang.patch)
-        depends+=(clang llvm lld 'pahole>=1:1.32-2')
-    fi
-
-    cd "${_srcname}"
+    cd "$_srcname"
     local builddir="$pkgdir/usr/lib/modules/$(<version)/build"
-
-    echo "Installing build files..."
-    install -Dt "$builddir" -m644 .config Makefile Module.symvers System.map \
-        localversion.* version vmlinux
-    if ! _is_ci_build; then
-        install -Dt "$builddir" -m644 tools/bpf/bpftool/vmlinux.h
-    fi
+    install -Dt "$builddir" -m644 .config Makefile Module.symvers System.map localversion.* version vmlinux
+    _in_ci || install -Dt "$builddir" -m644 tools/bpf/bpftool/vmlinux.h
     install -Dt "$builddir/kernel" -m644 kernel/Makefile
     install -Dt "$builddir/arch/x86" -m644 arch/x86/Makefile
     cp -t "$builddir" -a scripts
     ln -srt "$builddir" "$builddir/scripts/gdb/vmlinux-gdb.py"
-
-    # required when STACK_VALIDATION is enabled
     install -Dt "$builddir/tools/objtool" tools/objtool/objtool
+    [ -f tools/bpf/resolve_btfids/resolve_btfids ] \
+        && install -Dt "$builddir/tools/bpf/resolve_btfids" tools/bpf/resolve_btfids/resolve_btfids
 
-    # required when DEBUG_INFO_BTF_MODULES is enabled
-    if [ -f tools/bpf/resolve_btfids/resolve_btfids ]; then
-        install -Dt "$builddir/tools/bpf/resolve_btfids" tools/bpf/resolve_btfids/resolve_btfids
-    fi
+    # Out-of-tree modules (DKMS) for this Clang kernel: sources written for GCC use warning options Clang does
+    # not know, pass flags Clang ignores, and still have old-style prototypes and pointer casts. kbuild makes
+    # these four errors; for external module builds from this tree they are warnings again (a later -Wno-error=
+    # wins over the earlier -Werror=). The kernel itself was built with the stock flags.
+    printf '\n# DelayOS (linux-delayos-headers): external modules, see the PKGBUILD\n%s\n' \
+        'CLANG_FLAGS += -Wno-error=unknown-warning-option -Wno-error=unused-command-line-argument' \
+        >> "$builddir/scripts/Makefile.clang"
+    printf '\n# DelayOS (linux-delayos-headers): external modules, see the PKGBUILD\n%s\n' \
+        'KBUILD_CFLAGS += -Wno-error=strict-prototypes -Wno-error=incompatible-pointer-types' \
+        >> "$builddir/scripts/Makefile.warn"
 
-    echo "Installing headers..."
     cp -t "$builddir" -a include
     cp -t "$builddir/arch/x86" -a arch/x86/include
     install -Dt "$builddir/arch/x86/kernel" -m644 arch/x86/kernel/asm-offsets.s
-
     install -Dt "$builddir/drivers/md" -m644 drivers/md/*.h
     install -Dt "$builddir/net/mac80211" -m644 net/mac80211/*.h
-
-    # https://bugs.archlinux.org/task/13146
-    install -Dt "$builddir/drivers/media/i2c" -m644 drivers/media/i2c/msp3400-driver.h
-
-    # https://bugs.archlinux.org/task/20402
-    install -Dt "$builddir/drivers/media/usb/dvb-usb" -m644 drivers/media/usb/dvb-usb/*.h
+    install -Dt "$builddir/drivers/media/i2c" -m644 drivers/media/i2c/msp3400-driver.h           # FS#13146
+    install -Dt "$builddir/drivers/media/usb/dvb-usb" -m644 drivers/media/usb/dvb-usb/*.h        # FS#20402
     install -Dt "$builddir/drivers/media/dvb-frontends" -m644 drivers/media/dvb-frontends/*.h
     install -Dt "$builddir/drivers/media/tuners" -m644 drivers/media/tuners/*.h
-
-    # https://bugs.archlinux.org/task/71392
-    install -Dt "$builddir/drivers/iio/common/hid-sensors" -m644 drivers/iio/common/hid-sensors/*.h
-
-    echo "Installing KConfig files..."
+    install -Dt "$builddir/drivers/iio/common/hid-sensors" -m644 drivers/iio/common/hid-sensors/*.h  # FS#71392
     find . -name 'Kconfig*' -exec install -Dm644 {} "$builddir/{}" \;
-
-    # Install .rmeta files if they exist
-    if compgen -G "rust/*.rmeta" 1>/dev/null; then
-        install -Dt "$builddir/rust" -m644 rust/*.rmeta
-    fi
-
-    # Install .so files if they exist
-    if compgen -G "rust/*.so" 1>/dev/null; then
-        install -Dt "$builddir/rust" rust/*.so
-    fi
-
-    # Install generated Rust files
+    compgen -G "rust/*.rmeta" >/dev/null && install -Dt "$builddir/rust" -m644 rust/*.rmeta
+    compgen -G "rust/*.so" >/dev/null && install -Dt "$builddir/rust" rust/*.so
     if [ -d rust/kernel ]; then
-        while IFS= read -r -d "" _gen; do
-            install -Dm644 "$_gen" "$builddir/$_gen"
-        done < <(find rust -type f -name 'generated_*.rs' -print0)
+        local g
+        while IFS= read -r -d "" g; do install -Dm644 "$g" "$builddir/$g"; done \
+            < <(find rust -type f -name 'generated_*.rs' -print0)
     fi
+    make INSTALL_MOD_PATH="$pkgdir/usr" vdso_install link=
 
-    echo "Installing unstripped VDSO..."
-    make INSTALL_MOD_PATH="$pkgdir/usr" vdso_install \
-      link=  # Suppress build-id symlinks
-
-    echo "Removing unneeded architectures..."
-    local arch
-    for arch in "$builddir"/arch/*/; do
-        [[ $arch = */x86/ ]] && continue
-        echo "Removing $(basename "$arch")"
-        rm -r "$arch"
-    done
-
-    echo "Removing documentation..."
+    local a f
+    for a in "$builddir"/arch/*/; do [[ $a = */x86/ ]] || rm -r "$a"; done
     rm -r "$builddir/Documentation"
-
-    echo "Removing broken symlinks..."
-    find -L "$builddir" -type l -printf 'Removing %P\n' -delete
-
-    echo "Removing loose objects..."
-    find "$builddir" -type f -name '*.o' -printf 'Removing %P\n' -delete
-
-    echo "Stripping build tools..."
-    local file
-    while read -rd '' file; do
-        case "$(file -Sib "$file")" in
-            application/x-sharedlib\;*)      # Libraries (.so)
-                strip -v $STRIP_SHARED "$file" ;;
-            application/x-archive\;*)        # Libraries (.a)
-                strip -v $STRIP_STATIC "$file" ;;
-            application/x-executable\;*)     # Binaries
-                strip -v $STRIP_BINARIES "$file" ;;
-            application/x-pie-executable\;*) # Relocatable binaries
-                strip -v $STRIP_SHARED "$file" ;;
+    find -L "$builddir" -type l -delete
+    find "$builddir" -type f -name '*.o' -delete
+    while read -rd '' f; do
+        case "$(file -Sib "$f")" in
+            application/x-sharedlib\;*|application/x-pie-executable\;*) strip $STRIP_SHARED "$f" ;;
+            application/x-archive\;*) strip $STRIP_STATIC "$f" ;;
+            application/x-executable\;*) strip $STRIP_BINARIES "$f" ;;
         esac
     done < <(find "$builddir" -type f -perm -u+x ! -name vmlinux -print0)
-
-    echo "Stripping vmlinux..."
-    strip -v $STRIP_STATIC "$builddir/vmlinux"
-
-    # Never ship the DelayOS private key in the headers package (look for its
-    # first base64 line)
-    if [ -n "$_eac_sbsign_key" ] && [ -r "$_eac_sbsign_key" ]; then
-        local keyline
-        keyline="$(sed -n '2p' "$_eac_sbsign_key")"
-        if [ -n "$keyline" ] && grep -rqF -- "$keyline" "$builddir"; then
-            _die "The DelayOS private key ended up in the headers package"
-        fi
+    strip $STRIP_STATIC "$builddir/vmlinux"
+    # EAC: the private key must never end up in the headers package (look for its first base64 line)
+    local keyline
+    keyline="$(sed -n 2p "$_eac_sbsign_key")"
+    if [ -n "$keyline" ] && grep -rqF -- "$keyline" "$builddir"; then
+        _die "The DelayOS private key ended up in the headers package"
     fi
-
-    echo "Adding symlink..."
     mkdir -p "$pkgdir/usr/src"
     ln -sr "$builddir" "$pkgdir/usr/src/$pkgbase"
 }
 
-_package-dbg(){
+_package-dbg() {
     pkgdesc="Non-stripped vmlinux file for the ${pkgdesc}"
     depends=("${pkgbase}-headers")
-
-    cd "${_srcname}"
-    mkdir -p "$pkgdir/usr/src/debug/${pkgbase}"
+    cd "$_srcname"
     install -Dt "$pkgdir/usr/src/debug/${pkgbase}" -m644 vmlinux
 }
 
-_package-nvidia-open(){
+_package-nvidia-open() {
     pkgdesc="nvidia open modules of ${_nv_ver} driver for the ${pkgdesc}"
     depends=("$pkgbase=$_kernver" "nvidia-utils=${_nv_ver}" "libglvnd")
     provides=('NVIDIA-MODULE')
     conflicts=("$pkgbase-nvidia")
     license=('MIT AND GPL-2.0-only')
-
     cd "$_srcname"
-    local modulesdir="$pkgdir/usr/lib/modules/$(<version)/extramodules"
-
-    cd "${srcdir}/${_nv_open_pkg}"
-    install -dm755 "${modulesdir}"
-    install -m644 kernel-open/*.ko "${modulesdir}"
-    install -Dt "$pkgdir/usr/share/licenses/${pkgname}" -m644 COPYING
-    _sign_modules "${modulesdir}"
+    local m="$pkgdir/usr/lib/modules/$(<version)/extramodules"
+    install -Dm644 -t "$m" "$srcdir/$_nv_open_pkg"/kernel-open/*.ko
+    install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" "$srcdir/$_nv_open_pkg/COPYING"
+    _sign_modules "$m"
     find "$pkgdir" -name '*.ko' -exec zstd --rm -19 -T0 {} +
 }
 
-_package-r8125() {
-    pkgdesc="r8125 modules for the ${pkgdesc}"
+_package-xpadneo() {
+    pkgdesc="xpadneo (Xbox wireless controllers over Bluetooth) module for the ${pkgdesc}"
+    depends=("$pkgbase=$_kernver" 'bluez' 'delayos-settings-base')
+    conflicts=('xpadneo-dkms')
+    [ "$pkgbase" = linux-delayos ] && replaces=('xpadneo-dkms')
+    license=('GPL-2.0-only AND GPL-3.0-or-later')
+    cd "$_srcname"
+    local m="$pkgdir/usr/lib/modules/$(<version)/extramodules" s="$srcdir/xpadneo-${_xpadneo_ver}"
+    install -Dm644 -t "$m" "$s/hid-xpadneo/src/hid-xpadneo.ko"
+    install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" "$s/LICENSE.md" "$s"/LICENSES/*.txt
+    _sign_modules "$m"
+    find "$pkgdir" -name '*.ko' -exec zstd --rm -19 -T0 {} +
+}
+
+_package-v4l2loopback() {
+    pkgdesc="v4l2loopback (virtual camera) module for the ${pkgdesc}"
     depends=("$pkgbase=$_kernver")
-    license=('GPL-2.0-only')
-
+    provides=('V4L2LOOPBACK-MODULE')
+    conflicts=('v4l2loopback-dkms')
+    [ "$pkgbase" = linux-delayos ] && replaces=('v4l2loopback-dkms')
+    license=('GPL-2.0-or-later')
     cd "$_srcname"
-    local modulesdir="$pkgdir/usr/lib/modules/$(<version)/extramodules"
-
-    cd "${srcdir}/r8125"
-    install -dm755 "${modulesdir}"
-    install -m644 src/*.ko "${modulesdir}"
-    _sign_modules "${modulesdir}"
+    local m="$pkgdir/usr/lib/modules/$(<version)/extramodules" s="$srcdir/v4l2loopback-${_v4l2loopback_ver}"
+    install -Dm644 -t "$m" "$s/v4l2loopback.ko"
+    install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" "$s/COPYING"
+    _sign_modules "$m"
     find "$pkgdir" -name '*.ko' -exec zstd --rm -19 -T0 {} +
-
-    # Prefer r8125 over r8169 (falls back to r8169 on kernels without r8125)
-    install -dm755 "${pkgdir}/usr/lib/modprobe.d"
-    echo "install r8169 /usr/bin/modprobe r8125 || /usr/bin/modprobe --ignore-install r8169" > "${pkgdir}/usr/lib/modprobe.d/${pkgname}.conf"
 }
 
-pkgname=("$pkgbase")
+pkgname=("$pkgbase" "$pkgbase-headers")
 [ "$_build_debug" = "yes" ] && pkgname+=("$pkgbase-dbg")
-pkgname+=("$pkgbase-headers")
 [ "$_build_nvidia_open" = "yes" ] && pkgname+=("$pkgbase-nvidia-open")
-[ "$_build_r8125" = "yes" ] && pkgname+=("$pkgbase-r8125")
+[ "$_build_xpadneo" = "yes" ] && pkgname+=("$pkgbase-xpadneo")
+[ "$_build_v4l2loopback" = "yes" ] && pkgname+=("$pkgbase-v4l2loopback")
 for _p in "${pkgname[@]}"; do
     eval "package_$_p() {
     $(declare -f "_package${_p#$pkgbase}")

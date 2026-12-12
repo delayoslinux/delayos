@@ -127,4 +127,4 @@ delay-bench table ~/delay-bench/game_*.csv
 - 평균은 비슷한데 1% low만 낮다면 셰이더 컴파일이 덜 끝났을 수 있습니다. 같은 장면을 한 번 더 돌리고 다시 잽니다.
 - 결과는 게임과 GPU에 따라 갈립니다. DX12 게임은 NVIDIA에서 Windows보다 낮게 나오는 일이 알려져 있으니(vkd3d-proton과 NVIDIA 드라이버 조합), API별로 나눠 적으세요.
 - 커널 안티치트를 쓰는 게임은 DelayOS에서 실행되지 않으므로 비교 대상에서 뺍니다.
-- DelayOS 쪽 조건을 바꿔 가며 볼 것: 게이밍 모드 켬/끔, CPU 맞춤 패키지 켬/끔(드라이버 앱), Proton-CachyOS와 Valve Proton, `delay-game %command%` 사용 여부, X3D CPU라면 `delay-bench sysinfo`의 X3D 모드. 한 번에 한 가지만 바꿉니다.
+- DelayOS 쪽 조건을 바꿔 가며 볼 것: 게이밍 모드 켬/끔, CPU 맞춤 패키지 켬/끔(드라이버 앱), proton-delayos와 다른 Proton 빌드, `delay-game %command%` 사용 여부, X3D CPU라면 `delay-bench sysinfo`의 X3D 모드. 한 번에 한 가지만 바꿉니다.

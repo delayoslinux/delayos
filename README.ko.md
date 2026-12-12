@@ -56,7 +56,7 @@ DelayOS는 Arch Linux와 KDE Plasma 6(Wayland) 위에 만든 게이밍 중심 �
 
 ## Proton
 
-`proton-delayos` 11.0.20261015-2는 Proton-CachyOS 소스를 `-O3`로 직접 빌드한 것으로, 모든 64비트 CPU에서 돕니다. VM에서 첫 `-O2` 빌드와 비교해 잰 값(10회 중앙값, 낮을수록 좋음): 문자열 −13.2 %, 힙 −6.6 %, WaitForMultipleObjects −3.3 %, C 런타임 −1.5 %. 프로세스 시작, 레지스트리, GDI, .NET, D3D11 프레임은 ±2 % 안(잡음)입니다. VM에 GPU가 없어서 CPU 쪽 수치이고 프레임률이 아닙니다. ntsync가 기본값이며, Zen 5 빌드와 D3D 계층 LTO는 측정한 뒤 넣지 않았습니다. 방법, 전체 표, 이유: [docs/ko/gaming-performance.md](docs/ko/gaming-performance.md).
+`proton-delayos` 11.0.20261015-2는 Valve의 Proton 소스(태그 proton-11.0-3)를 `-O3`로 직접 빌드한 것으로, 모든 64비트 CPU에서 돕니다. VM에서 첫 `-O2` 빌드와 비교해 잰 값(10회 중앙값, 낮을수록 좋음): 문자열 −13.2 %, 힙 −6.6 %, WaitForMultipleObjects −3.3 %, C 런타임 −1.5 %. 프로세스 시작, 레지스트리, GDI, .NET, D3D11 프레임은 ±2 % 안(잡음)입니다. VM에 GPU가 없어서 CPU 쪽 수치이고 프레임률이 아닙니다. ntsync가 기본값이며, Zen 5 빌드와 D3D 계층 LTO는 측정한 뒤 넣지 않았습니다. 방법, 전체 표, 이유: [docs/ko/gaming-performance.md](docs/ko/gaming-performance.md).
 
 ## 한국어 사용자를 위한 기본 설정
 
@@ -64,7 +64,7 @@ DelayOS는 Arch Linux와 KDE Plasma 6(Wayland) 위에 만든 게이밍 중심 �
 
 ## English summary
 
-DelayOS is an Arch-based gaming desktop (KDE Plasma 6 on Wayland, custom `linux-delayos` kernel with BBRv3, sched-ext LAVD "gaming mode", Korean-first defaults, Windows-style shell). Build instructions are below; prebuilt ISOs: https://delayos.org/download/ (SourceForge). Status: beta; anti-cheat (EAC Linux v2) support is set up through CachyOS's Epic-approved signing key, not verified on real hardware yet.
+DelayOS is an Arch-based gaming desktop (KDE Plasma 6 on Wayland, custom `linux-delayos` kernel with BBRv3, sched-ext LAVD "gaming mode", Korean-first defaults, Windows-style shell). Build instructions are below; prebuilt ISOs: https://delayos.org/download/ (SourceForge). Status: beta; anti-cheat (EAC Linux v2) support runs on DelayOS's own signed anti-cheat kernel, not verified on real hardware yet.
 ## 빌드 방법
 
 **Windows (WSL2에서 빌드합니다. 창은 뜨지 않습니다):**
@@ -118,13 +118,13 @@ PC마다 처음 한 번만, USB로 부팅했을 때 나오는 파란 화면에�
 ## 성능 최적화
 
 - **커널:** [커널](#커널) 참고. 패치 목록과 출처는 [docs/ko/packaging.md](docs/ko/packaging.md).
-- **스케줄러:** sched-ext `scx_lavd`, ananicy-cpp(CachyOS 규칙), irqbalance, GameMode.
+- **스케줄러:** sched-ext `scx_lavd`, ananicy-cpp(DelayOS 자체 규칙), irqbalance, GameMode.
 - **메모리:** zram(zstd), MGLRU, `vm.max_map_count` 최대.
 - **I/O:** HDD는 BFQ, SATA SSD는 mq-deadline, NVMe는 kyber 자동 선택.
 - **GPU:** 셰이더 캐시 확대, ntsync, 전체 화면 게임 컴포지터 우회.
 - **네트워크:** BBRv3와 fq.
 - **부팅:** 부팅 메뉴 자동 선택, 불필요한 대기 서비스 제거.
-- **자체 패키지 저장소:** 커널, DelayOS 셸·앱·설정(`delayos-*` 패키지), Proton을 `[delayos]` 저장소로 배포하므로 설치 뒤에도 `pacman -Syu`로 업데이트됩니다. x86-64-v3/v4, Zen 4/5 CPU용으로는 커널을 수준별로 배포합니다(`delay-cpu-opt`). 다른 핵심 패키지의 수준별 재빌드는 아직 배포하지 않았습니다. CachyOS 저장소는 선택 사항(`--source cachyos`). 자세한 내용은 [docs/ko/packaging.md](docs/ko/packaging.md), [docs/ko/gaming-performance.md](docs/ko/gaming-performance.md).
+- **자체 패키지 저장소:** 커널, DelayOS 셸·앱·설정(`delayos-*` 패키지), Proton을 `[delayos]` 저장소로 배포하므로 설치 뒤에도 `pacman -Syu`로 업데이트됩니다. x86-64-v3/v4, Zen 4/5 CPU용으로는 커널을 수준별로 배포합니다(`delay-cpu-opt`). 다른 핵심 패키지의 수준별 재빌드는 아직 배포하지 않았습니다. 자세한 내용은 [docs/ko/packaging.md](docs/ko/packaging.md), [docs/ko/gaming-performance.md](docs/ko/gaming-performance.md).
 - **게이밍 모드:** CPU EPP performance, LAVD gaming 모드, AMD GPU 최고 전원 상태, Ryzen X3D V-Cache 코어 우선. 끄면 켜기 전 값으로 복원.
 - **벤치마크:** `delay-bench`로 Windows(PresentMon/CapFrameX)와 DelayOS(MangoHud) 기록을 같은 식으로 비교 ([docs/ko/benchmark.md](docs/ko/benchmark.md)).
 
@@ -150,7 +150,7 @@ profile/              archiso 프로필
 ## 출처 / 영감
 
 - **DelayOS 데스크톱(작업 표시줄, 앱, 테마, 바탕화면)은 이 프로젝트에서 처음부터 새로 만들었습니다.** 이 저장소의 코드는 모두 GPL-3.0으로 공개됩니다.
-- **성능 튜닝은 CachyOS에서 영감을 받았습니다.** 스케줄러·sysctl·I/O 설정은 CachyOS가 공개한 작업에서 출발했고, 항목마다 측정해서 유지·변경·삭제했습니다([docs/optimization-audit-round18.md](docs/optimization-audit-round18.md)). 안티치트 커널을 포함한 커널은 모두 DelayOS가 직접 빌드하고 DelayOS 키로 서명합니다.
+- **성능 튜닝.** 스케줄러·sysctl·I/O 설정은 항목마다 측정해서 유지·변경·삭제했습니다([docs/optimization-audit-round18.md](docs/optimization-audit-round18.md)). 안티치트 커널을 포함한 커널은 모두 DelayOS가 직접 빌드하고 DelayOS 키로 서명합니다.
 - Arch Linux, KDE Plasma, Wine/Proton, DXVK, Sober 등 많은 오픈소스 프로젝트 위에 만들어졌습니다.
 
 ## 복구

@@ -49,7 +49,7 @@ def _boxes():
 
 def _proton():
     return any(os.path.isfile("/usr/share/steam/compatibilitytools.d/%s/proton" % d)
-               for d in ("proton-delayos", "proton-cachyos")) or _which("umu-run")
+               for d in ("proton-delayos",)) or _which("umu-run")
 
 
 def _edition():
@@ -163,8 +163,7 @@ def eac(*_args):
     epic = raw.get("epic_key") if isinstance(raw.get("epic_key"), dict) else {}
     return {"items": items, "state": state, "ready": ready, "playable": bool(raw.get("playable", state == "ready")),
             "summary": raw.get("summary", ""), "next_step": raw.get("next_step", ""),
-            "epic": epic.get("detail", ""), "mock": mock, "available": not mock,
-            "legacyCachyos": bool(raw.get("legacy_cachyos"))}
+            "epic": epic.get("detail", ""), "mock": mock, "available": not mock}
 
 def gamecontrols():
     try:

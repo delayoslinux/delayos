@@ -15,7 +15,7 @@ Theme=DelayOS
 LookAndFeelPackage=org.delayos.taskbar
 widgetStyle=Breeze
 SingleClick=false
-# Snappier animations, same as CachyOS (1.0 = default; lower = faster)
+# Snappier animations (1.0 = default; lower = faster)
 AnimationDurationFactor=0.25
 ShowDeleteCommand=false
 # buttons are words only, as in DelayOS Settings and the other DelayOS apps (KDE dialogs drew an icon on most)

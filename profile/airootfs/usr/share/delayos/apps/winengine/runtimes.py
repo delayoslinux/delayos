@@ -83,7 +83,7 @@ def proton_present():
     "Install Proton (for games)" (delay-sys-helper proton-install)."""
     import shutil
     return any(os.path.isfile("/usr/share/steam/compatibilitytools.d/%s/proton" % d)
-               for d in ("proton-delayos", "proton-cachyos")) or shutil.which("umu-run") is not None
+               for d in ("proton-delayos",)) or shutil.which("umu-run") is not None
 
 
 class RuntimeApps(QObject):

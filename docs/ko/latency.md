@@ -33,7 +33,7 @@ NIC 인터럽트 같은 항목은 VM에서 측정 자체가 불가능합니다.
 | 게임만 즉시 표시(`MESA_VK_WSI_PRESENT_MODE=immediate`, `vblank_mode=0`, `__GL_SYNC_TO_VBLANK=0`) | `delay-game` | vsync 대기열 1–2 프레임 제거. KWin의 "전체 화면 tearing 허용"(`kwinrc AllowTearing=true`, 이미 기본값)과 함께 완성된 프레임이 바로 나감. 데스크톱 앱이 찢어지므로 시스템 전체에는 넣지 않음. `present_mode=fifo`로 끔. gamescope 안에서는 설정하지 않음 |
 | NVIDIA: `__GL_MaxFramesAllowed=1`, Reflex (`PROTON_ENABLE_NVAPI=1`, `DXVK_ENABLE_NVAPI=1`) | `delay-game` (NVIDIA 드라이버가 있을 때만) | GL 대기열 1프레임, D3D11/12 게임은 dxvk-nvapi를 통해 Reflex 사용 |
 | 프레임 제한 `fps_cap=N` → `DXVK_FRAME_RATE`, `VKD3D_FRAME_RATE` | `delay-game` | VRR에서 주사율보다 몇 fps 낮게 묶을 때 MangoHud의 sleep 방식 대신 DXVK/VKD3D-Proton 자체 제한(프레임 페이싱이 더 고름) |
-| `PROTON_ENABLE_WAYLAND=1` | `delay-game` (`proton_wayland=0`으로 끔, gamescope 안에서는 `--expose-wayland`가 없으면 설정하지 않음) | XWayland를 거치지 않음. Proton 10+/GE/CachyOS에서 동작. 실행기·오버레이·한글 입력이 안 되는 게임은 끄면 X11 경로로 돌아감 |
+| `PROTON_ENABLE_WAYLAND=1` | `delay-game` (`proton_wayland=0`으로 끔, gamescope 안에서는 `--expose-wayland`가 없으면 설정하지 않음) | XWayland를 거치지 않음. Proton 10+/GE에서 동작. 실행기·오버레이·한글 입력이 안 되는 게임은 끄면 X11 경로로 돌아감 |
 | `SDL_VIDEODRIVER=wayland,x11` | `delay-game` (gamescope 안에서는 위와 같이 설정하지 않음: 게임이 gamescope 밖 데스크톱에 열리지 않도록) | SDL2 게임을 Wayland로, 안 되면 X11로. 단독 `wayland`는 일부 SDL2 게임을 깨뜨림. SDL3는 원래 Wayland 우선 |
 | 타이머 슬랙 1 ns | `delay-game` (`/proc/<pid>/timerslack_ns`, fork/exec로 상속) | 기본 50 µs. 프레임 제한기와 sleep이 요청한 시각에 깨어남(0은 "기본값으로"라서 1) |
 | gamescope 사전 설정 `--immediate-flips --force-grab-cursor` | `delay-game` (gamescope를 켰을 때만) | gamescope는 기본으로 vblank를 기다려 최대 1프레임 추가. 기본으로는 쓰지 않음(주사율에 묶이는 게임에서만 켜는 선택 사항) |
@@ -449,7 +449,7 @@ Android 앱 296 / 640, 터미널 146 / 500, 작업 관리자 차가움 648, 계�
 - **오디오:** pipewire-pulse의 하한(`pulse.min.req/min.frag/min.quantum`)을 128에서 PipeWire 기본값 256/48000으로 되돌렸습니다. 2~10 ms를 요청하는 pulse 클라이언트 하나가 그래프 전체를 128프레임(2.7 ms)까지 끌어내려 실제 사운드카드에서 지직거림이 났습니다. 효과가 없던 `stream.properties node.latency` 줄은 지웠습니다(pipewire-pulse가 연결할 때 덮어씀). `delay-gamemode`의 max-quantum 설명은 실제 값 1024로 고쳤습니다.
 - **블루투스:** `btusb enable_autosuspend=0`. 커널의 2초 자동 절전 때문에 컨트롤러·마우스·헤드셋의 첫 입력이 USB 깨우기(수~20 ms 이상)를 기다렸습니다.
 - **유선랜 EEE:** EEE를 바꾸면 링크가 다시 협상되어 1~3초 동안 네트워크가 끊깁니다. `delay-net-latency`는 링크가 내려가 있을 때(부팅 직후, 케이블이 빠졌을 때)만 EEE를 바꾸고, `delay-gamemode-root`는 링크가 올라와 있으면 EEE를 건드리지 않습니다. ixgbe(10 GbE)는 코얼레싱 변경에 카드를 리셋하므로 게이밍 모드에서 건너뜁니다. USB 랜 어댑터는 전원 연결 중에 USB 자동 절전을 끕니다.
-- **게임 우선순위:** CachyOS ananicy 규칙이 일부 런처(Steam, Ubisoft Connect, EA app, Heroic, Wine explorer/services, EAC start_protected_game 등)를 배경 등급에 두어, 런처에서 시작한 게임이 SCHED_IDLE·nice 16·idle I/O를 물려받았습니다. `00-delayos/launchers.rules`(런처 26개 중립 값)와 게임 시작 훅의 `game_prio_fix`(nice -5, I/O best-effort 0, 타이머 슬랙 1 ns)로 고쳤습니다. build.sh는 DelayOS 규칙과 이름이 같은 CachyOS 규칙을 지워 읽는 순서에 기대지 않습니다.
+- **게임 우선순위:** 옛 ananicy 규칙이 일부 런처(Steam, Ubisoft Connect, EA app, Heroic, Wine explorer/services, EAC start_protected_game 등)를 배경 등급에 두어, 런처에서 시작한 게임이 SCHED_IDLE·nice 16·idle I/O를 물려받았습니다. `00-delayos/launchers.rules`(런처 26개 중립 값)와 게임 시작 훅의 `game_prio_fix`(nice -5, I/O best-effort 0, 타이머 슬랙 1 ns)로 고쳤습니다. 이제 ananicy-cpp는 DelayOS 자체 규칙만 씁니다.
 - **게이밍 모드:** 훅 순서 경쟁(시작/끝이 뒤바뀌어 부스트가 게임 중 풀리던 문제)은 GameMode의 실제 게임 목록으로 판단합니다. sched-ext가 없던 PC에서 게임 뒤에 scx_lavd를 켜던 버그를 고쳤습니다.
 - **커널 7.3.7-1:** `WQ_POWER_EFFICIENT_DEFAULT`, `ZSWAP_DEFAULT_ON`, `ACPI_DEBUG`, `PM_DEBUG`, `X86_BOOTPARAM_MEMORY_CORRUPTION_CHECK`(60초 타이머), `DEBUG_SHIRQ`, `MMIOTRACE`, `DM_DEBUG` 끔. `NR_CPUS` 8192 → 512(MAXSMP 끔: CPU 마스크가 스택에 놓임).
 

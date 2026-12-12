@@ -131,7 +131,7 @@ pool_remove() { # $1 = level ; $2.. = package names
 }
 
 # ------------------------------------------------------------------ makepkg.conf / pacman.conf per level
-# CachyOS's repo builders (studied 2026-11): -O3, Arch's hardening set, LTO,
+# Package flags: -O3, Arch's hardening set, LTO,
 # no frame pointers, no debug packages. CARCH stays x86_64 so every PKGBUILD works unchanged;
 # only the architecture stamped on the package differs (PACKAGECARCH, see below).
 gen_makepkg_conf() { # $1 = level -> prints the path
@@ -176,7 +176,7 @@ EOF
     if [[ $level != generic ]]; then
       cat <<EOF
 # The architecture written into the package (and its file name). Stock makepkg only knows CARCH;
-# CachyOS patches makepkg for this (PACKAGECARCH). makepkg reads this file after its own
+# makepkg reads this file after its own
 # functions are defined, so the same thing is done here by replacing get_pkg_arch.
 # tools/repo-build.sh checks the result of every build (arch in .PKGINFO).
 PACKAGECARCH="$(level_arch "$level")"

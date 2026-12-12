@@ -17,9 +17,6 @@ optdepends=('zram-generator: compressed swap in RAM'
             'mangohud: frame-time overlay'
             'irqbalance: IRQ distribution'
             'rt-tests: cyclictest and hackbench for delay-latency-test')
-# both packages set the same sysctl, udev and systemd keys; installed together, the result would depend on file names
-# (origins and licences of derived files: /usr/share/licenses/delayos-settings-base/NOTICE)
-conflicts=('cachyos-settings')
 # signon-ui: Okular, Gwenview and Spectacle need purpose (the Share menu), purpose needs kaccounts-integration,
 # and that one needs signon-ui only for the login window of KDE Online Accounts, which pulls in Qt WebEngine
 # (about 280 MB). Providing the name keeps that chain out of the image; the Share

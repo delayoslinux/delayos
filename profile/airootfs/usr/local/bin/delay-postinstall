@@ -372,14 +372,12 @@ fi
 # anything fails) nothing is changed here and delay-cpu-opt.service does it on the first boot that
 # has a network. Opt out: boot the installer with delayos.cpuopt=off (or DELAYOS_CPUOPT=off).
 # DELAYOS_CPUOPT_KERNEL=1 / delayos.cpuopt=kernel also installs the CPU-matched kernel.
-# delayos.cpuopt.source=cachyos (or DELAYOS_CPUOPT_SOURCE=cachyos) uses the CachyOS repositories instead.
 cpuopt="${DELAYOS_CPUOPT:-auto}"
 # the words of the kernel command line without cat and without file-name expansion of an unquoted $(...)
 _cmdw=(); read -r -a _cmdw < /proc/cmdline 2>/dev/null || true
 for w in "${_cmdw[@]}"; do
   case "$w" in
     delayos.cpuopt=*) cpuopt="${w#delayos.cpuopt=}" ;;
-    delayos.cpuopt.source=*) export DELAYOS_CPUOPT_SOURCE="${w#delayos.cpuopt.source=}" ;;
   esac
 done
 

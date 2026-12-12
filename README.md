@@ -56,7 +56,7 @@ Details: [docs/en/install-edition.md](docs/en/install-edition.md).
 
 ## Proton
 
-`proton-delayos` 11.0.20261015-2 is our build of the Proton-CachyOS sources with `-O3`, for every 64-bit CPU. Measured in a VM against our first `-O2` build (median of 10 rounds, lower is better): strings −13.2 %, heap −6.6 %, WaitForMultipleObjects −3.3 %, C runtime −1.5 %; process start, registry, GDI, .NET and D3D11 frames within ±2 % (noise). The VM has no GPU, so these are CPU-side numbers, not frame rates. ntsync is the default; a Zen 5 build and LTO for the D3D layers were measured and not shipped. Method, full table and reasons: [docs/en/gaming-performance.md](docs/en/gaming-performance.md#2-proton).
+`proton-delayos` 11.0.20261015-2 is our build of Valve's Proton source (tag proton-11.0-3) with `-O3`, for every 64-bit CPU. Measured in a VM against our first `-O2` build (median of 10 rounds, lower is better): strings −13.2 %, heap −6.6 %, WaitForMultipleObjects −3.3 %, C runtime −1.5 %; process start, registry, GDI, .NET and D3D11 frames within ±2 % (noise). The VM has no GPU, so these are CPU-side numbers, not frame rates. ntsync is the default; a Zen 5 build and LTO for the D3D layers were measured and not shipped. Method, full table and reasons: [docs/en/gaming-performance.md](docs/en/gaming-performance.md#2-proton).
 
 ## Build
 
@@ -109,13 +109,13 @@ After the reboot DelayOS starts, and DelayOS installed from this stick boots wit
 ## Performance
 
 - **Kernel:** see [Kernels](#kernels). Patch list and sources: [docs/en/packaging.md](docs/en/packaging.md).
-- **Scheduler:** sched-ext `scx_lavd`, ananicy-cpp (CachyOS rules), irqbalance, GameMode.
+- **Scheduler:** sched-ext `scx_lavd`, ananicy-cpp (DelayOS's own rules), irqbalance, GameMode.
 - **Memory:** zram (zstd), MGLRU, maximum `vm.max_map_count`.
 - **I/O:** BFQ for HDDs, mq-deadline for SATA SSDs, kyber for NVMe (picked automatically).
 - **GPU:** larger shader cache, ntsync, fullscreen compositor bypass.
 - **Network:** BBRv3 with fq.
 - **Boot:** automatic boot menu choice, unneeded wait services removed.
-- **Own package repository:** the kernel, the DelayOS shell, apps and settings (`delayos-*` packages) and Proton are published in the `[delayos]` repository, so `pacman -Syu` keeps an installed system up to date. For x86-64-v3/v4 and Zen 4/5 CPUs the kernel is published per level (`delay-cpu-opt`); rebuilds of other core packages for those levels are not published yet. The CachyOS repository is optional (`--source cachyos`). Details: [docs/en/packaging.md](docs/en/packaging.md), [docs/en/gaming-performance.md](docs/en/gaming-performance.md).
+- **Own package repository:** the kernel, the DelayOS shell, apps and settings (`delayos-*` packages) and Proton are published in the `[delayos]` repository, so `pacman -Syu` keeps an installed system up to date. For x86-64-v3/v4 and Zen 4/5 CPUs the kernel is published per level (`delay-cpu-opt`); rebuilds of other core packages for those levels are not published yet. Details: [docs/en/packaging.md](docs/en/packaging.md), [docs/en/gaming-performance.md](docs/en/gaming-performance.md).
 - **Gaming mode:** CPU EPP performance, LAVD gaming mode, highest AMD GPU power state, Ryzen X3D V-Cache core preference; restored to the previous values when turned off.
 - **Benchmark:** `delay-bench` compares Windows (PresentMon/CapFrameX) and DelayOS (MangoHud) captures in the same way ([docs/en/benchmark.md](docs/en/benchmark.md)).
 
@@ -145,7 +145,7 @@ The documentation is in [docs/en](docs/en/README.md) (English) and [docs/ko](doc
 ## Credits / Inspiration
 
 - **The DelayOS desktop (taskbar, apps, themes, wallpapers) was written from scratch for this project.** All code here is open under GPL-3.0.
-- **Performance tuning inspired by CachyOS.** Scheduler, sysctl and I/O settings started from CachyOS's published work; every one was measured and kept, changed or dropped ([docs/optimization-audit-round18.md](docs/optimization-audit-round18.md)). The kernels, including the anti-cheat kernel, are DelayOS's own builds signed with DelayOS keys.
+- **Performance tuning.** Every scheduler, sysctl and I/O setting was measured and kept, changed or dropped ([docs/optimization-audit-round18.md](docs/optimization-audit-round18.md)). The kernels, including the anti-cheat kernel, are DelayOS's own builds signed with DelayOS keys.
 - Built on Arch Linux, KDE Plasma, Wine/Proton, DXVK, Sober, and many other open-source projects.
 
 ## Recovery

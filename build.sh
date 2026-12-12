@@ -77,7 +77,7 @@ log "Preparing build host"
 grep -q '^\[multilib\]' /etc/pacman.conf || printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' >> /etc/pacman.conf
 pacman -Syu --noconfirm --needed archiso git base-devel sudo
 mkdir -p "$WORK" "$OUT" "$LOCALREPO"
-# Build AUR packages with the same CachyOS-style flags the ISO ships for users
+# Build AUR packages with the same flags the ISO ships for users
 install -Dm644 "$HERE/profile/airootfs/etc/makepkg.conf.d/delayos.conf" /etc/makepkg.conf.d/delayos.conf
 
 # ------------------------- packages that ride on the medium, not in the live image
@@ -203,9 +203,9 @@ if ! ls "$KDIR"/linux-delayos-[0-9]*.pkg.tar.zst >/dev/null 2>&1 && [[ ${DELAYOS
   fi
 fi
 
-# CachyOS pahole 1:1.32-2 (BTF fix for Rust modules in Clang-LTO kernels): the kernel is compiled
+# DelayOS pahole (packages/pahole: BTF fix for Rust modules in Clang-LTO kernels): the kernel is compiled
 # with it and linux-delayos-headers depends on it, so it is installed in the image as well. Taken
-# from the published repository like the kernel (there the file is called pahole-1.1.32-2: GitHub
+# from the published repository like the kernel (there the file is called pahole-1.1.32-3: GitHub
 # has no ":" in names), otherwise built here.
 PDIR="/home/$BUILDER/pahole"
 have_pahole() { ls "$PDIR"/pahole-1[:.]*.pkg.tar.zst >/dev/null 2>&1; }
@@ -218,7 +218,7 @@ if ! have_pahole && [[ ${DELAYOS_KERNEL_FROM_REPO:-auto} != 0 ]]; then
   rm -rf "$PDIR.fetch"
 fi
 if ! have_pahole; then
-  log "Building pahole (CachyOS patched)"
+  log "Building pahole (packages/pahole)"
   pacman -S --noconfirm --needed cmake git ninja python python-matplotlib
   rm -rf "$PDIR"; cp -r "$HERE/packages/pahole" "$PDIR"
   sed -i 's/\r$//' "$PDIR/PKGBUILD"
@@ -230,7 +230,7 @@ cp -u "$PDIR"/pahole-1[:.]*.pkg.tar.zst "$LOCALREPO/"
 
 if ! ls "$KDIR"/linux-delayos-[0-9]*.pkg.tar.zst >/dev/null 2>&1; then
   log "Building linux-delayos kernel (kernel.org Linux + BORE, full LTO, -O3) - this takes a while"
-  pacman -S --noconfirm --needed clang llvm lld rust rust-bindgen rust-src bc cpio xmlto   # pahole: CachyOS build above
+  pacman -S --noconfirm --needed clang llvm lld rust rust-bindgen rust-src bc cpio xmlto   # pahole: built above
   if ls -d "$KDIR"/src/linux-[0-9]*/version >/dev/null 2>&1 \
      && ls -d "$KDIR"/src/linux-[0-9]*/.config >/dev/null 2>&1; then
     # An earlier run already extracted + configured the tree: continue the compile where it stopped
@@ -255,7 +255,7 @@ cp -u "$KDIR"/linux-delayos-*.pkg.tar.zst "$LOCALREPO/"
 # Opt-in with DELAYOS_KERNEL_V3=1: a second full kernel compile (about as long as the first).
 # It is the same PKGBUILD with two values changed, so the two can never drift apart. The packages
 # ride along on the ISO in /var/cache/delayos/kernel-v3; `delay-cpu-opt kernel install` installs
-# them on CPUs with x86-64-v3 when the CachyOS repositories (linux-cachyos) are not in use.
+# them on CPUs with x86-64-v3 (when no level repository has a newer one).
 # linux-delayos (generic x86-64) always stays installed as the GRUB fallback.
 V3_FILES=()
 if [[ ${DELAYOS_KERNEL_V3:-0} == 1 ]]; then
@@ -703,27 +703,6 @@ if [[ -d $PROFILE/airootfs/usr/share/delayos ]]; then
     "$PROFILE/airootfs/usr/share/delayos" || warn "bytecode precompile failed - apps will compile at start"
 fi
 
-# ananicy-cpp needs a rule set: use CachyOS's (same as CachyOS ships)
-log "Adding CachyOS ananicy-cpp rules"
-rm -rf "$WORK/ananicy-rules"
-git clone -q --depth 1 https://github.com/CachyOS/ananicy-rules.git "$WORK/ananicy-rules"
-mkdir -p "$PROFILE/airootfs/etc/ananicy.d"
-cp -r "$WORK/ananicy-rules/." "$PROFILE/airootfs/etc/ananicy.d/"
-rm -rf "$PROFILE/airootfs/etc/ananicy.d/.git" "$PROFILE/airootfs/etc/ananicy.d/.github"
-# Round 15: ananicy-cpp reads rule files in directory order, not sorted, so a name that is in the CachyOS
-# set AND in 00-delayos/*.rules (launchers.rules, services.rules) only got DelayOS's value by luck of the
-# order. The CachyOS copies of those names are taken out: the DelayOS rule is the only one left.
-# The names come from the source tree: the 00-delayos files ship in a content package and are no longer
-# in the profile overlay at this point.
-ours=$(cat "$HERE/profile/airootfs/etc/ananicy.d/00-delayos/"*.rules 2>/dev/null | sed -e 's/\r$//' | grep -o '"name"[[:space:]]*:[[:space:]]*"[^"]*"' | sed 's/.*"\([^"]*\)"$/\1/' | sort -u || true)
-if [[ -n $ours ]]; then
-  while IFS= read -r -d '' rf; do
-    [[ $rf == */00-delayos/* ]] && continue
-    awk -v names="$ours" 'BEGIN { n = split(names, a, "\n"); for (i = 1; i <= n; i++) skip[a[i]] = 1 }
-      { if (match($0, /"name"[[:space:]]*:[[:space:]]*"[^"]*"/)) { s = substr($0, RSTART, RLENGTH); sub(/.*"name"[[:space:]]*:[[:space:]]*"/, "", s); sub(/"$/, "", s); if (s in skip) next } print }' \
-      "$rf" > "$rf.tmp" && mv "$rf.tmp" "$rf"
-  done < <(find "$PROFILE/airootfs/etc/ananicy.d" -name '*.rules' -print0)
-fi
 for p in "${BUILT[@]}"; do
   [[ " ${POOLONLY[*]} " == *" $p "* ]] && continue
   in_medium "$p" || printf '%s\n' "$p" >> "$PROFILE/packages.x86_64"

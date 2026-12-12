@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Builds Proton for DelayOS from the public Proton-CachyOS sources (Valve Proton + the CachyOS/GE
-# patch set), the way upstream documents it (BUILDING.md): inside Valve's Proton SDK container
+# Builds Proton for DelayOS from Valve's Proton sources (github.com/ValveSoftware/Proton, a release tag), the way
+# upstream documents it (BUILDING.md):
 # (Steam Linux Runtime), driven by podman. Run as a normal user with rootless podman; called by
 # tools/repo-build.sh proton.
 #
-#   PROTON_TAG    source tag of github.com/CachyOS/proton-cachyos   (default: _srctag of the PKGBUILD)
+#   PROTON_TAG    tag or branch of the source repository           (default: proton-<_srctag of the PKGBUILD>)
 #   PROTON_WORK   work directory, needs ~60 GB                       (default: ~/proton-build)
 #   PROTON_JOBS   parallel jobs (default: cores, at most RAM/1.5 GB)
 #   PROTON_FLAVOR generic (default) | v3 | znver4 | znver5: compiler target of the Linux-side code
@@ -23,7 +23,7 @@
 #                 Wine stays without LTO; Rust stays x86-64-v3 on znver; the result is stripped (no UNSTRIPPED_BUILD).
 #                 Builds in build-<flavor>-<opt> and gives proton-delayos-<ver>-<flavor>-<opt>.tar.
 #                 Measured 2026-12-07 (docs/en/gaming-performance.md, "Proton build flags"): -O3 beats -O2 in the
-#                 string, heap and sync tests; generic -O3 equals or beats the v3 builds and the CachyOS release.
+#                 string, heap and sync tests; generic -O3 equals or beats the v3 builds.
 #   PROTON_LTO    0 (default) | 1: link-time optimisation (meson b_lto) for DXVK, dxvk-nvapi and vkd3d-proton,
 #                 the D3D translation layers a game spends its CPU time in. Set as overrides after the generated
 #                 Makefile's include of Makefile.in, so the source tree stays untouched. Builds in
@@ -35,9 +35,8 @@
 #   PROTON_CCACHE 1 (default) = ccache in $PROTON_WORK/ccache (upstream's --enable-ccache, mounted into the SDK
 #                 container): a retried or re-run build of the same flavour and level recompiles only what changed,
 #                 instead of 4 to 6 hours from zero. Skipped below 75 GB free (the cache is capped at 12 GB). 0 = off.
-#   PROTON_REPO   source repository (default https://github.com/CachyOS/proton-cachyos). 12-10: Valve's own
-#                 https://github.com/ValveSoftware/Proton with PROTON_TAG=experimental_11.0 (a branch works too)
-#                 builds the plain Valve Proton for the A/B test against the Proton-CachyOS patch set.
+#   PROTON_REPO   source repository (default https://github.com/ValveSoftware/Proton); a fork with the same layout
+#                 works too (PROTON_TAG then names its tag or branch, e.g. Valve's experimental_11.0).
 #   PROTON_DXVK, PROTON_VKD3D   tags of DXVK / vkd3d-proton to check out in their submodules after the update
 #                 (e.g. v3.2.1 / v3.2): the D3D11 and D3D12 translation layers, newer than the tag's own.
 #   PROTON_LABEL  extra name part of the build directory and the tar (keeps the A/B builds apart)
@@ -53,11 +52,11 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
-TAG="${PROTON_TAG:-cachyos-$(sed -n 's/^_srctag=//p' "$HERE/PKGBUILD" | head -n1)-slr}"
-REPO="${PROTON_REPO:-https://github.com/CachyOS/proton-cachyos}"
-SRC=src; [[ $REPO == */proton-cachyos ]] || SRC="src-$(basename "$REPO" | tr '[:upper:]' '[:lower:]')"
+TAG="${PROTON_TAG:-proton-$(sed -n 's/^_srctag=\([^ ]*\).*/\1/p' "$HERE/PKGBUILD" | head -n1)}"
+REPO="${PROTON_REPO:-https://github.com/ValveSoftware/Proton}"
+SRC="src-$(basename "$REPO" | tr '[:upper:]' '[:lower:]')"
 WORK="${PROTON_WORK:-$HOME/proton-build}"
-VER="${TAG#cachyos-}"; VER="${VER%-slr}"; VER="${VER//\//-}"
+VER="${TAG#proton-}"; VER="${VER//\//-}"
 NAME="proton-delayos"
 
 die() { printf 'build-proton: %s\n' "$*" >&2; exit 1; }
@@ -157,9 +156,9 @@ VKD3D_PROTON_MESON_ARGS += -Db_lto=true
 MK
 fi
 echo "==> make redist  (-j$jobs)   log: $WORK/$BDIR.log"
-rm -rf "./$NAME" "./$NAME.tar.xz" ./redist   # the redist target moves redist/ to ./$NAME (BUILD_NAME) and tars it
+rm -rf "./$NAME" "./$NAME.tar.xz" ./redist
 make -j"$jobs" redist 2>&1 | tee "$WORK/$BDIR.log" | grep -E --line-buffered '^(:: |make.*Error)|\] Error [0-9]' || true
-# Valve's Makefile leaves the tree in ./redist (Proton-CachyOS moves it to ./$NAME)
+# Valve's Makefile leaves the tree in ./redist; forks may move it to ./$NAME (BUILD_NAME)
 [[ ! -e $NAME && -f redist/proton ]] && mv redist "$NAME"
 [[ -f $NAME/proton && -f $NAME/version ]] || die "the build did not produce redist/ (see $WORK/$BDIR.log; grep -n '] Error [0-9]')"
 

@@ -3,7 +3,7 @@
 """CPU-optimized packages, CPU-matched kernel and Proton (Drivers app › 성능 최적화).
 
 Read-only here; changes go through `pkexec delay-sys-helper cpu-opt ...` (delay-cpu-opt) and
-`delay-sys-helper install proton-delayos` (proton-cachyos-slr with the CachyOS repositories).
+`delay-sys-helper install proton-delayos`.
 See docs/ko/gaming-performance.md and docs/ko/packaging.md.
 """
 import glob
@@ -43,12 +43,10 @@ def status():
     s["enabledName"] = LEVELS.get(s.get("enabled", ""), "")
     s["supported"] = s.get("level") in ("v3", "v4", "znver4", "znver5")
     # the Proton package the enabled repositories offer: DelayOS's own build from [delayos] when it is
-    # published there, Proton-CachyOS with the CachyOS repositories, otherwise none (ProtonUp-Qt).
+    # published there, otherwise none (ProtonUp-Qt).
     # proton-delayos is an x86-64-v3 build: never offered on an older CPU ("illegal instruction")
     if s.get("baseRepo") and s["supported"] and sh(["pacman", "-Si", "proton-delayos"], 10)[0] == 0:
         s["protonPkg"] = "proton-delayos"
-    elif s.get("enabled") and s.get("source") == "cachyos":
-        s["protonPkg"] = "proton-cachyos-slr"
     else:
         s["protonPkg"] = ""
     s["proton"] = proton.result()

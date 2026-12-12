@@ -2648,7 +2648,6 @@
  "업데이트 %s개가 있습니다. 지금 업데이트할까요?": "Updates are ready (%s). Update now?",
  "나중에": "Later",
  "가상 머신(VirtualBox, VMware)에서 설치하고 있다면: 이 가상 머신을 끄고 새로 만드세요. 가상 하드 디스크 크기는 40 GB로 정하세요(처음에 제안되는 8 GB는 너무 작습니다).": "Installing in a virtual machine (VirtualBox, VMware)? Turn this virtual machine off and create a new one with a 40 GB virtual hard disk (the suggested 8 GB is too small).",
- "예전 CachyOS 서명 커널 방식이 남아 있습니다. DelayOS는 이제 자체 서명 커널만 씁니다.": "The old CachyOS-signed kernel mode is still installed. DelayOS now uses only its own signed kernel.",
  "시각 효과": "Visual effects",
  "애니메이션 효과": "Animation effects",
  "창을 열고 닫거나 최소화·최대화할 때의 움직임": "Motion when windows open, close, minimize or maximize",

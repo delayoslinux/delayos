@@ -1,0 +1,5 @@
+# DelayOS process classes for ananicy-cpp (the two type names come from the original Ananicy project).
+# BG_CPUIO: background work that may use idle CPU and disk time only (index builders, updaters, backups)
+{ "type": "BG_CPUIO", "nice": 16, "ioclass": "idle", "sched": "idle" }
+# Doc-View: interactive desktop apps, a little ahead of background work
+{ "type": "Doc-View", "nice": -4 }

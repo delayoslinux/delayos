@@ -4,27 +4,22 @@
 # Two things live here because both edit /etc/pacman.conf:
 #   1. the DelayOS base repository [delayos] (linux-delayos, delayos-* packages, proton-delayos):
 #      every installed system has it, this is how DelayOS itself is updated;
-#   2. the repositories built for this CPU's x86-64 level, above everything else:
-#        --source delayos   (default)  [delayos-v3] / [delayos-v4] / [delayos-znver4] / [delayos-znver5]: DelayOS's own
-#                                      rebuilds of the hot-path packages (Mesa, Qt, KWin, ...)
-#        --source cachyos              the CachyOS repositories (nearly all of Arch rebuilt), set up
-#                                      the way CachyOS's cachyos-repo.sh does it
+#   2. the repositories built for this CPU's x86-64 level, above everything else: [delayos-v3] / [delayos-v4] /
+#      [delayos-znver4] / [delayos-znver5], DelayOS's own rebuilds of the hot-path packages (Mesa, Qt, KWin, ...)
 #
 #   delay-cpu-opt detect            generic | v3 | v4 | znver4 | znver5   (what this CPU can run)
 #   delay-cpu-opt status [--json]   detected level, enabled level and source, pending flag, kernels
 #   delay-cpu-opt repo-setup        put [delayos] above the Arch repositories (delay-postinstall)
 #   delay-cpu-opt prefetch DIR      download Proton DelayOS into DIR, nothing else (delay-postinstall)
 #   delay-cpu-opt enable [opts]     enable the repos for the detected level and upgrade
-#        --source delayos|cachyos   whose packages (default delayos; DELAYOS_CPUOPT_SOURCE)
 #        --install-time   called by delay-postinstall (chroot): bounded download time, and when
 #                         there is no network or anything fails, leave the system untouched and
 #                         defer to the first boot with a network (delay-cpu-opt.service)
 #        --no-upgrade     only set the repos up (no pacman -Syu)
-#        --no-proton      do not install Proton (proton-delayos / proton-cachyos-slr)
+#        --no-proton      do not install Proton (proton-delayos)
 #        --kernel         also install the CPU-matched kernel (see "kernel install")
 #   delay-cpu-opt disable           back to plain Arch packages (removes the level repos, downgrades)
-#   delay-cpu-opt kernel install    CPU-matched kernel: linux-delayos-<level> (source delayos),
-#                                   linux-cachyos (source cachyos), or the linux-delayos-v3 the ISO carries
+#   delay-cpu-opt kernel install    CPU-matched kernel: linux-delayos-<level>, or the linux-delayos-v3 the ISO carries
 #   delay-cpu-opt kernel remove     remove it again; GRUB boots linux-delayos by default
 #   delay-cpu-opt apply-pending     first boot: do what --install-time had to defer
 #
@@ -69,9 +64,6 @@ CONF=/etc/pacman.conf
 BACKUP=/etc/pacman.conf.delay-bak
 VARDIR=/var/lib/delay/cpu-opt
 LOG=/var/log/delay-cpu-opt.log
-KEY_FPR=882DCFE48E2051D48E2562ABF3B607488DB35A47   # CachyOS <admin@cachyos.org>, the key cachyos-repo.sh trusts
-KEY_FILE=/usr/share/delayos/trust/cachyos.asc
-BOOT_SERVER='https://mirror.cachyos.org/repo/$arch/$repo'
 BEGIN='# >>> DelayOS CPU-optimized repositories (managed by delay-cpu-opt, do not edit) >>>'
 END='# <<< DelayOS CPU-optimized repositories <<<'
 # the DelayOS base repository: its own block, never removed by enable/disable
@@ -84,7 +76,7 @@ LOCAL_KERNEL_DIR=/var/cache/delayos/kernel-v3
 PACMAN=(pacman --noconfirm --noprogressbar --color never)
 LD_SO=/lib/ld-linux-x86-64.so.2
 # kernels this tool installs and removes (linux-delayos itself always stays)
-OPT_KERNELS=(linux-cachyos linux-delayos-znver5 linux-delayos-znver4 linux-delayos-v4 linux-delayos-v3)
+OPT_KERNELS=(linux-delayos-znver5 linux-delayos-znver4 linux-delayos-v4 linux-delayos-v3)
 
 say()  { printf ':: %s\n' "$*"; }
 fail() { printf 'error: %s\n' "$*" >&2; }
@@ -130,7 +122,7 @@ pkg_installed() {
 
 detect_level() {
   # Zen 4 / Zen 5: AMD family 25 or 26 with AVX-512 (Zen 3 is family 25 too, but has no AVX-512).
-  # CachyOS asks gcc -march=native for this; DelayOS has to work without a compiler.
+  # From /proc/cpuinfo and the loader: DelayOS has to work without a compiler (no gcc -march=native).
   read_cpuinfo
   if isa_supported v4; then
     # round 15: Zen 5 (family 26) gets its own level, znver5 (falls back to znver4 when unpublished)
@@ -153,52 +145,34 @@ target_level() {
 }
 
 level_block() { sed -n "/^$BEGIN\$/,/^$END\$/p" "$CONF" 2>/dev/null; }
-# "<source> <level>" of the first [cachyos-*]/[delayos-*] section inside the level block (bash only)
+# "delayos <level>" of the first [delayos-*] section inside the level block (bash only)
 enabled_pair() {
   local l in=0
   [[ -r $CONF ]] || return 0
   while IFS= read -r l; do
     if [[ $l == "$BEGIN" ]]; then in=1
     elif [[ $l == "$END" ]]; then in=0
-    elif (( in )) && [[ $l =~ ^\[(cachyos|delayos)-(v3|v4|znver4|znver5)\]$ ]]; then echo "${BASH_REMATCH[1]} ${BASH_REMATCH[2]}"; return 0
+    elif (( in )) && [[ $l =~ ^\[delayos-(v3|v4|znver4|znver5)\]$ ]]; then echo "delayos ${BASH_REMATCH[1]}"; return 0
     fi
   done < "$CONF"
 }
 enabled_level()  { local p; p=$(enabled_pair); echo "${p#* }"; }
 enabled_source() { local p; p=$(enabled_pair); echo "${p% *}"; }
 
-# whose packages: --source, else what is enabled, else what was asked for before, else delayos
-SOURCE=""
-resolve_source() {
-  local s=${SOURCE:-${DELAYOS_CPUOPT_SOURCE:-}}
-  [[ -n $s ]] || s=$(enabled_source)
-  [[ -n $s ]] || s=$(cat "$VARDIR/source" 2>/dev/null)
-  case "$s" in cachyos|delayos) ;; *) s=delayos ;; esac
-  SOURCE=$s
-}
+# whose packages: DelayOS's own level repositories (the only source; "--source delayos" is still accepted)
+SOURCE=delayos
+resolve_source() { SOURCE=delayos; }
 
 # ------------------------------------------------------------------ pacman.conf
-repo_block() { # $1 = level | bootstrap
+repo_block() { # $1 = level
   echo "$BEGIN"
-  if [[ $SOURCE == delayos ]]; then
-    printf '[delayos-%s]\nInclude = %s\n' "$1" "$DELAY_MIRRORLIST"
-    echo "$END"
-    return
-  fi
-  case "$1" in
-    bootstrap) ;;
-    znver4) printf '[cachyos-znver4]\nInclude = /etc/pacman.d/cachyos-v4-mirrorlist\n[cachyos-core-znver4]\nInclude = /etc/pacman.d/cachyos-v4-mirrorlist\n[cachyos-extra-znver4]\nInclude = /etc/pacman.d/cachyos-v4-mirrorlist\n' ;;
-    v3|v4)  printf '[cachyos-%s]\nInclude = /etc/pacman.d/cachyos-%s-mirrorlist\n[cachyos-core-%s]\nInclude = /etc/pacman.d/cachyos-%s-mirrorlist\n[cachyos-extra-%s]\nInclude = /etc/pacman.d/cachyos-%s-mirrorlist\n' "$1" "$1" "$1" "$1" "$1" "$1" ;;
-  esac
-  if [[ $1 == bootstrap ]]; then printf '[cachyos]\nServer = %s\n' "$BOOT_SERVER"
-  else printf '[cachyos]\nInclude = /etc/pacman.d/cachyos-mirrorlist\n'; fi
+  printf '[delayos-%s]\nInclude = %s\n' "$1" "$DELAY_MIRRORLIST"
   echo "$END"
 }
 
 strip_block() { sed -i "/^$BEGIN\$/,/^$END\$/d" "$CONF"; }
 
 # Stock pacman only accepts packages whose architecture is listed; "auto" means x86_64 there.
-# CachyOS's own pacman also understands the explicit list, so this works with either.
 set_arch() { # $1 = level | auto
   local a
   case "$1" in v3) a='x86_64 x86_64_v3' ;; v4|znver4|znver5) a='x86_64 x86_64_v3 x86_64_v4' ;; *) a=auto ;; esac
@@ -223,7 +197,7 @@ insert_above_repos() { # stdin = text ; goes above the first repository section 
   cat "$tmp" > "$CONF"; rm -f "$tmp"
 }
 
-write_block() { # $1 = level | bootstrap ; the block goes above the first repository section
+write_block() { # $1 = level ; the block goes above the first repository section
   strip_block
   repo_block "$1" | insert_above_repos
 }
@@ -304,11 +278,7 @@ delay_best_level() { # $1 = wanted level -> prints the level to use, nothing whe
 # ------------------------------------------------------------------ helpers
 online() {
   local u
-  if [[ $SOURCE == delayos ]]; then
-    set -- https://github.com/ https://archlinux.org/
-  else
-    set -- https://mirror.cachyos.org/repo/x86_64/cachyos/cachyos.db https://cdn77.cachyos.org/repo/x86_64/cachyos/cachyos.db
-  fi
+  set -- https://github.com/ https://archlinux.org/
   for u in "$@"; do
     curl -fsI --connect-timeout 6 --max-time 12 -o /dev/null "$u" 2>/dev/null && return 0
   done
@@ -328,24 +298,6 @@ wait_lock() {
   local i
   for (( i = 0; i < 90; i++ )); do [[ -e /var/lib/pacman/db.lck ]] || return 0; say2 "다른 패키지 작업이 끝나기를 기다리는 중" "Waiting for another package operation to finish"; sleep 2; done
   return 1
-}
-
-trust_key() {
-  [[ -d /etc/pacman.d/gnupg && -n "$(ls -A /etc/pacman.d/gnupg 2>/dev/null)" ]] || { pacman-key --init && pacman-key --populate; } >/dev/null 2>&1
-  if ! pacman-key --list-keys "$KEY_FPR" >/dev/null 2>&1; then
-    if [[ -s $KEY_FILE ]]; then
-      pacman-key --add "$KEY_FILE" >/dev/null 2>&1
-    fi
-  fi
-  if ! pacman-key --list-keys "$KEY_FPR" >/dev/null 2>&1; then
-    local ks
-    for ks in keyserver.ubuntu.com keys.openpgp.org; do
-      pacman-key --recv-keys "$KEY_FPR" --keyserver "$ks" >/dev/null 2>&1 && break
-    done
-  fi
-  # the key in the keyring must be exactly the pinned one
-  pacman-key --finger "$KEY_FPR" 2>/dev/null | tr -d ' ' | grep -qi "$KEY_FPR" || { fail2 "CachyOS 서명 키를 가져오지 못했습니다" "Could not import the CachyOS signing key"; return 1; }
-  pacman-key --lsign-key "$KEY_FPR" >/dev/null 2>&1 || { fail2 "CachyOS 서명 키를 신뢰 목록에 넣지 못했습니다" "Could not trust the CachyOS signing key"; return 1; }
 }
 
 # tell the people at the desktop (the first-boot service runs without a terminal)
@@ -369,8 +321,7 @@ grub_default_kernel() { # $1 = kernel package name whose image becomes the top G
 }
 
 drop_level_dbs() {
-  rm -f /var/lib/pacman/sync/cachyos*.db /var/lib/pacman/sync/cachyos*.db.sig \
-        /var/lib/pacman/sync/delayos-v[34].db* /var/lib/pacman/sync/delayos-znver[45].db*
+  rm -f /var/lib/pacman/sync/delayos-v[34].db* /var/lib/pacman/sync/delayos-znver[45].db*
 }
 
 # ------------------------------------------------------------------ enable
@@ -396,8 +347,6 @@ do_enable() {
     rm -f "$VARDIR/pending"; exit 3
   fi
   # belt and braces: the level we are about to enable must be one the loader reports as supported
-  # CachyOS publishes no znver5 repositories: Zen 5 uses its znver4 ones
-  [[ $SOURCE == cachyos && $level == znver5 ]] && level=znver4
   local isa=$level; [[ $isa == znver4 || $isa == znver5 ]] && isa=v4
   # 꼭 있어야 해요: CPU 가 못 돌리는 수준의 패키지를 깔면 프로그램이 전부 죽어요. 그래서 켜기 직전에 한 번 더 확인해요.
   isa_supported "$isa" || { fail2 "x86-64-$isa 지원을 확인하지 못했습니다" "Could not confirm x86-64-$isa support"; exit 3; }
@@ -409,24 +358,18 @@ do_enable() {
     fail2 "패키지 저장소에 연결할 수 없습니다. 네트워크를 확인하세요." "Cannot reach the package repositories. Check the network."; exit 1
   fi
 
-  local was was_src; was=$(enabled_level); was_src=$(enabled_source)
-  if [[ -n $was_src && $was_src != "$SOURCE" ]]; then
-    fail2 "지금은 $was_src 최적화 저장소를 사용 중입니다. 먼저 'delay-cpu-opt disable'로 되돌린 뒤 --source $SOURCE 로 켜세요." "The $was_src optimized repositories are in use now. Revert with 'delay-cpu-opt disable' first, then enable with --source $SOURCE."; exit 1
+  local was; was=$(enabled_level)
+  if [[ ! -s $DELAY_KEYRING || ! -s $DELAY_MIRRORLIST ]]; then
+    say2 "delayos-keyring / delayos-mirrorlist 패키지가 없습니다." "The delayos-keyring / delayos-mirrorlist packages are missing."
+    rm -f "$VARDIR/pending"; exit 3
   fi
-
-  if [[ $SOURCE == delayos ]]; then
-    if [[ ! -s $DELAY_KEYRING || ! -s $DELAY_MIRRORLIST ]]; then
-      say2 "delayos-keyring / delayos-mirrorlist 패키지가 없습니다. CachyOS 저장소를 쓰려면 --source cachyos 를 붙이세요." "The delayos-keyring / delayos-mirrorlist packages are missing. To use the CachyOS repositories, add --source cachyos."
-      rm -f "$VARDIR/pending"; exit 3
-    fi
-    local best
-    if ! best=$(delay_best_level "$level"); then
-      say2 "이 CPU($level)용 DelayOS 최적화 저장소가 아직 게시되지 않았습니다. 일반 패키지를 그대로 사용합니다. (CachyOS 저장소: --source cachyos)" "No DelayOS optimized repository has been published for this CPU ($level) yet. Keeping the regular packages. (CachyOS repositories: --source cachyos)"
-      rm -f "$VARDIR/pending"; exit 3
-    fi
-    [[ $best == "$level" ]] || say2 "$level 저장소가 아직 없어 $best 저장소를 사용합니다." "There is no $level repository yet; using the $best repository."
-    level=$best
+  local best
+  if ! best=$(delay_best_level "$level"); then
+    say2 "이 CPU($level)용 DelayOS 최적화 저장소가 아직 게시되지 않았습니다. 일반 패키지를 그대로 사용합니다." "No DelayOS optimized repository has been published for this CPU ($level) yet. Keeping the regular packages."
+    rm -f "$VARDIR/pending"; exit 3
   fi
+  [[ $best == "$level" ]] || say2 "$level 저장소가 아직 없어 $best 저장소를 사용합니다." "There is no $level repository yet; using the $best repository."
+  level=$best
 
   wait_lock || { fail2 "다른 패키지 작업이 실행 중입니다" "Another package operation is running"; exit 1; }
   say2 "CPU 수준: $level  ($SOURCE 최적화 저장소 사용)" "CPU level: $level  (using the $SOURCE optimized repositories)"
@@ -440,51 +383,8 @@ do_enable() {
     fail2 "$1" "${2:-$1}"; exit 1
   }
 
-  if [[ $SOURCE == delayos ]]; then
-    # 1) the base repository and its key (both come with the system: nothing to download)
-    do_repo_setup >/dev/null || bail "[delayos] 저장소 설정 실패" "Setting up the [delayos] repository failed"
-  else
-    trust_key || bail "서명 키 준비 실패" "Preparing the signing key failed"
-    # 1) keyring + mirrorlists from the generic [cachyos] repo (only that database is touched)
-    if ! pacman -Qq cachyos-keyring cachyos-mirrorlist cachyos-v3-mirrorlist cachyos-v4-mirrorlist >/dev/null 2>&1; then
-      local boot; boot=$(mktemp)
-      { sed -n '1,/^\[options\]/p' "$CONF"; sed -n '/^\[options\]/,/^\[/p' "$CONF" | grep -E '^(SigLevel|LocalFileSigLevel|ParallelDownloads|DisableSandbox|DownloadUser)\b'
-        echo 'Architecture = x86_64'; printf '[cachyos]\nServer = %s\n' "$BOOT_SERVER"; } > "$boot"
-      "${PACMAN[@]}" --config "$boot" -Sy --needed cachyos-keyring cachyos-mirrorlist cachyos-v3-mirrorlist cachyos-v4-mirrorlist
-      local rc=$?; rm -f "$boot"
-      (( rc == 0 )) || bail "CachyOS 키링/미러 목록 설치 실패" "Installing the CachyOS keyring/mirror list failed"
-    fi
-  fi
-
-  # 2) the optimized repos above everything else
-  write_block "$level"
-  set_arch "$level"
-  echo "$level" > "$VARDIR/level"
-  echo "$SOURCE" > "$VARDIR/source"
-
-  if (( OPT_UPGRADE )); then
-    say2 "최적화 패키지를 내려받는 중 (시간이 걸립니다)" "Downloading the optimized packages (this takes a while)"
-    local dl=("${PACMAN[@]}" -Syuw)
-    (( OPT_INSTALL )) && dl=(timeout --signal=INT --kill-after=30 "${DELAYOS_CPUOPT_DL_TIMEOUT:-2400}" "${dl[@]}")
-    "${dl[@]}" || bail "패키지 내려받기 실패" "Package download failed"
-    say2 "최적화 패키지로 바꾸는 중" "Switching to the optimized packages"
-    # never let a shutdown or a closed window cut the transaction in half
-    trap '' TERM HUP INT
-    lt "CPU 최적화 패키지 설치 중" "Installing CPU-optimized packages"
-    local inh=(); command -v systemd-inhibit >/dev/null && [[ -d /run/systemd/system ]] && (( ! OPT_INSTALL )) &&
-      inh=(systemd-inhibit --what=shutdown:sleep --who=DelayOS --why="$LT" --mode=block)
-    "${inh[@]}" "${PACMAN[@]}" -Su
-    local rc=$?
-    trap - TERM HUP INT
-    if (( rc != 0 )); then
-      # nothing was changed when pacman stops before the transaction; go back to the repos from before
-      [[ -n $was ]] || { revert_conf; "${PACMAN[@]}" -Sy >/dev/null 2>&1; }
-      (( OPT_INSTALL )) && defer "업그레이드 실패" "Upgrade failed"
-      fail2 "업그레이드 실패 (저장소 설정을 되돌렸습니다)" "Upgrade failed (the repository settings were reverted)"; exit 1
-    fi
-  else
-    "${PACMAN[@]}" -Sy || bail "저장소 동기화 실패" "Repository sync failed"
-  fi
+  # 1) the base repository and its key (both come with the system: nothing to download)
+  do_repo_setup >/dev/null || bail "[delayos] 저장소 설정 실패" "Setting up the [delayos] repository failed"
   rm -f "$VARDIR/pending"
   systemctl disable delay-cpu-opt.service >/dev/null 2>&1
 
@@ -496,26 +396,21 @@ do_enable() {
     OPT_PROTON=0
   fi
   if (( OPT_PROTON )); then
-    if [[ $SOURCE == delayos ]]; then
-      # Zen: the Zen-tuned build of the same tool from the enabled level repository. Zen 5 (level znver5) takes
-      # proton-delayos-znver5 and falls back to the Zen 4 build; Zen 4 takes proton-delayos-znver4.
-      # (each provides and conflicts with proton-delayos; --ask 4 lets pacman swap them)
-      local zp="" p
-      case $level in
-        znver5) for p in proton-delayos-znver5 proton-delayos-znver4; do pacman -Si "$p" >/dev/null 2>&1 && { zp=$p; break; }; done ;;
-        znver4) pacman -Si proton-delayos-znver4 >/dev/null 2>&1 && zp=proton-delayos-znver4 ;;
-      esac
-      if [[ -n $zp ]]; then
-        if [[ $zp == *znver5 ]]; then say2 "Proton DelayOS (Zen 5 빌드) 설치" "Installing Proton DelayOS (Zen 5 build)"
-        else say2 "Proton DelayOS (Zen 4/5 빌드) 설치" "Installing Proton DelayOS (Zen 4/5 build)"; fi
-        "${PACMAN[@]}" -S --needed --ask 4 "$zp" || say2 "$zp 설치를 건너뜁니다 (나중에 드라이버 앱에서 설치할 수 있습니다)" "Skipping $zp (you can install it later in the Drivers app)"
-      elif pacman -Si proton-delayos >/dev/null 2>&1; then
-        say2 "Proton DelayOS 설치" "Installing Proton DelayOS"
-        "${PACMAN[@]}" -S --needed proton-delayos || say2 "proton-delayos 설치를 건너뜁니다 (나중에 드라이버 앱에서 설치할 수 있습니다)" "Skipping proton-delayos (you can install it later in the Drivers app)"
-      fi
-    else
-      say2 "Proton-CachyOS 설치" "Installing Proton-CachyOS"
-      "${PACMAN[@]}" -S --needed proton-cachyos-slr || say2 "proton-cachyos-slr 설치를 건너뜁니다 (나중에 드라이버 앱에서 설치할 수 있습니다)" "Skipping proton-cachyos-slr (you can install it later in the Drivers app)"
+    # Zen: the Zen-tuned build of the same tool from the enabled level repository. Zen 5 (level znver5) takes
+    # proton-delayos-znver5 and falls back to the Zen 4 build; Zen 4 takes proton-delayos-znver4.
+    # (each provides and conflicts with proton-delayos; --ask 4 lets pacman swap them)
+    local zp="" p
+    case $level in
+      znver5) for p in proton-delayos-znver5 proton-delayos-znver4; do pacman -Si "$p" >/dev/null 2>&1 && { zp=$p; break; }; done ;;
+      znver4) pacman -Si proton-delayos-znver4 >/dev/null 2>&1 && zp=proton-delayos-znver4 ;;
+    esac
+    if [[ -n $zp ]]; then
+      if [[ $zp == *znver5 ]]; then say2 "Proton DelayOS (Zen 5 빌드) 설치" "Installing Proton DelayOS (Zen 5 build)"
+      else say2 "Proton DelayOS (Zen 4/5 빌드) 설치" "Installing Proton DelayOS (Zen 4/5 build)"; fi
+      "${PACMAN[@]}" -S --needed --ask 4 "$zp" || say2 "$zp 설치를 건너뜁니다 (나중에 드라이버 앱에서 설치할 수 있습니다)" "Skipping $zp (you can install it later in the Drivers app)"
+    elif pacman -Si proton-delayos >/dev/null 2>&1; then
+      say2 "Proton DelayOS 설치" "Installing Proton DelayOS"
+      "${PACMAN[@]}" -S --needed proton-delayos || say2 "proton-delayos 설치를 건너뜁니다 (나중에 드라이버 앱에서 설치할 수 있습니다)" "Skipping proton-delayos (you can install it later in the Drivers app)"
     fi
   fi
   (( OPT_KERNEL )) && { do_kernel_install || true; }
@@ -551,17 +446,15 @@ do_prefetch() { # $1 = directory (created, mode 755: pacman downloads as its own
 }
 
 # ------------------------------------------------------------------ disable
-# packages built for a CPU level (optimized architecture) or by CachyOS, one per line
-cachy_built() {
-  pacman -Qi 2>/dev/null | awk -F' *: *' '
-    $1=="Name"{n=$2} $1=="Architecture"{a=$2} $1=="Packager"{ if (a ~ /_v[34]$/ || $2 ~ /[Cc]achy[Oo][Ss]/) print n }'
+# packages built for a CPU level (optimized architecture), one per line
+level_built() {
+  pacman -Qi 2>/dev/null | awk -F' *: *' '$1=="Name"{n=$2} $1=="Architecture"{ if ($2 ~ /_v[34]$/) print n }'
 }
 
 do_disable() {
   need_root
-  local src; src=$(enabled_source)
   rm -f "$VARDIR/pending"; systemctl disable delay-cpu-opt.service >/dev/null 2>&1
-  if [[ -z $(enabled_level) ]] && ! grep -q "^$BEGIN\$" "$CONF" && [[ -z $(cachy_built) ]]; then
+  if [[ -z $(enabled_level) ]] && ! grep -q "^$BEGIN\$" "$CONF" && [[ -z $(level_built) ]]; then
     say2 "CPU 최적화 저장소를 사용하고 있지 않습니다." "The CPU-optimized repositories are not in use."; return 0
   fi
   wait_lock || { fail2 "다른 패키지 작업이 실행 중입니다" "Another package operation is running"; exit 1; }
@@ -573,11 +466,6 @@ do_disable() {
   strip_block; set_arch auto
   drop_level_dbs
   "${PACMAN[@]}" -Sy || { fail2 "되돌리기 실패: 네트워크를 확인한 뒤 다시 실행하세요 (저장소 설정은 이미 Arch로 돌아갔습니다)" "Revert failed: check the network and run it again (the repository settings are already back to Arch)"; exit 1; }
-  # Arch's own pacman first: CachyOS's pacman writes an extra field (%INSTALLED_DB%) into the local
-  # database for everything it installs, and Arch's pacman then warns about each such package
-  if pacman -Qi pacman 2>/dev/null | grep -q '^Packager *: .*[Cc]achy[Oo][Ss]'; then
-    "${PACMAN[@]}" -S pacman || { fail2 "되돌리기 실패: 다시 실행하세요 (저장소 설정은 이미 Arch로 돌아갔습니다)" "Revert failed: run it again (the repository settings are already back to Arch)"; exit 1; }
-  fi
   # Every level-built package that Arch has goes back to the Arch build, in one transaction.
   # Not "pacman -Syuu": that would also downgrade DelayOS's own packages (pahole, AUR builds).
   # the sync list once into a set (was one grep over ~15000 names per package: about 1500 processes)
@@ -587,7 +475,7 @@ do_disable() {
   while read -r p; do [[ -n $p ]] && avail[$p]=1; done < <(pacman -Slq 2>/dev/null)
   while read -r p; do
     [[ -n $p && -n ${avail[$p]:-} ]] && back+=("$p")
-  done < <(cachy_built)
+  done < <(level_built)
   if (( ${#back[@]} )); then
     say2 "Arch 패키지로 되돌리는 중 (${#back[@]}개)" "Reverting to Arch packages (${#back[@]})"
     "${PACMAN[@]}" -Sw "${back[@]}" || { fail2 "되돌리기 실패: 내려받지 못했습니다. 다시 실행하세요 (저장소 설정은 이미 Arch로 돌아갔습니다)" "Revert failed: download failed. Run it again (the repository settings are already back to Arch)"; exit 1; }
@@ -597,21 +485,8 @@ do_disable() {
     trap - TERM HUP INT
     (( rc == 0 )) || { fail2 "되돌리기 실패: 다시 실행하세요 (저장소 설정은 이미 Arch로 돌아갔습니다)" "Revert failed: run it again (the repository settings are already back to Arch)"; exit 1; }
   fi
-  if pacman -Qq cachyos-keyring >/dev/null 2>&1 || [[ $src == cachyos ]]; then
-    "${PACMAN[@]}" -Rns cachyos-v3-mirrorlist cachyos-v4-mirrorlist cachyos-mirrorlist cachyos-keyring >/dev/null 2>&1
-    # the CachyOS key is no longer needed: take it out of pacman's trusted keys again, unless the
-    # old CachyOS anti-cheat mode (rounds 15-17; removed with delay-eac remove --cachyos) is still installed
-    pkg_installed linux-cachyos-eac || pacman-key --delete "$KEY_FPR" >/dev/null 2>&1
-  fi
-  # entries CachyOS's pacman wrote for packages that stay (pacman itself, CachyOS-only packages):
-  # drop the field Arch's pacman does not know, so it stops warning on every run
-  if ! pacman -Qi pacman 2>/dev/null | grep -q '^Packager *: .*[Cc]achy[Oo][Ss]'; then
-    grep -lsx '%INSTALLED_DB%' /var/lib/pacman/local/*/desc 2>/dev/null | while read -r p; do
-      sed -i '/^%INSTALLED_DB%$/,/^$/d' "$p"
-    done
-  fi
   rm -f "$BACKUP" "$VARDIR/level" "$VARDIR/source"
-  local left; left=$(cachy_built | tr '\n' ' ')
+  local left; left=$(level_built | tr '\n' ' ')
   [[ -n ${left// /} ]] && say2 "최적화 저장소에만 있는 패키지는 남겨 두었습니다 (업데이트되지 않음): $left" "Packages that exist only in the optimized repositories were kept (they will not be updated): $left"
   say2 "완료: Arch 기본 패키지로 돌아왔습니다. 다시 시작하세요." "Done: back to the standard Arch packages. Restart your PC."
 }
@@ -633,18 +508,10 @@ do_kernel_install() {
   if sb_signed_boot; then
     fail2 "Secure Boot가 켜져 있습니다. 서명된 linux-delayos만 부팅되므로 서명되지 않은 최적화 커널은 설치하지 않습니다." "Secure Boot is on. Only the signed linux-delayos starts, so the unsigned optimized kernel is not installed."; return 1
   fi
-  local level en src k; level=$(target_level); en=$(enabled_level); src=$(enabled_source)
+  local level en k; level=$(target_level); en=$(enabled_level)
   [[ $level == generic ]] && { say2 "이 CPU에 맞는 최적화 커널이 없습니다." "There is no optimized kernel for this CPU."; return 3; }
   wait_lock || return 1
-  if [[ -n $en && $src == cachyos ]]; then
-    say2 "linux-cachyos ($en) 설치" "Installing linux-cachyos ($en)"
-    local cx=(); pkg_installed linux-delayos-nvidia-open && cx+=(linux-cachyos-nvidia-open)
-    if (( ${#cx[@]} )) && ! pacman -Si linux-cachyos-nvidia-open >/dev/null 2>&1; then
-      fail2 "linux-cachyos용 NVIDIA 모듈을 찾지 못해 설치하지 않습니다 (화면이 안 나올 수 있음)" "No NVIDIA module for linux-cachyos was found, so it is not installed (there could be no picture)"; return 1
-    fi
-    "${PACMAN[@]}" -S --needed linux-cachyos linux-cachyos-headers "${cx[@]}" || { fail2 "linux-cachyos 설치 실패" "Installing linux-cachyos failed"; return 1; }
-    grub_default_kernel linux-cachyos
-  elif [[ -n $en && $src == delayos ]] && pacman -Si "linux-delayos-$en" >/dev/null 2>&1; then
+  if [[ -n $en ]] && pacman -Si "linux-delayos-$en" >/dev/null 2>&1; then
     # the same PKGBUILD as linux-delayos, compiled for this level; updated through the repository
     k="linux-delayos-$en"
     # 12-10: the modules built with the kernel come along, one for each one linux-delayos has (NVIDIA above all:
@@ -752,7 +619,7 @@ case "$cmd" in
       esac
       shift
     done
-    case "$SOURCE" in ""|delayos|cachyos) ;; *) fail "--source delayos|cachyos"; exit 2 ;; esac
+    case "$SOURCE" in ""|delayos) SOURCE=delayos ;; *) fail "--source: only delayos"; exit 2 ;; esac
     do_enable ;;
   disable) do_disable ;;
   kernel)
@@ -789,5 +656,5 @@ case "$cmd" in
          else notify_users "CPU optimization could not be applied" "You can try again in the Drivers app. Log: $LOG"; fi ;;
     esac
     exit 0 ;;
-  *) sed -n '2,35p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

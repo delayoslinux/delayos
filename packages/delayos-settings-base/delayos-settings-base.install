@@ -120,6 +120,24 @@ _rtc_windows() {
     return 0
 }
 
+# 12-12: ananicy-cpp uses only DelayOS's own rules (etc/ananicy.d/00-delayos, with their own 00-types.types).
+# ISOs up to 2026.12.12 copied a third-party rule set into /etc/ananicy.d (owned by no package): thousands of
+# rules ananicy rescanned every few seconds (PSS 11 MB instead of 4 MB, measured 12-12) and cgroup errors at start.
+# Those exact names go, once, and only while no package owns them; rule files the user added stay.
+_ananicy_own() {
+    local d=/etc/ananicy.d f n=0
+    [ -e /var/lib/delay/ananicy-own.migrated ] && return 0
+    for f in 00-default 00-types.types 00-cgroups.cgroups ananicy.conf ananicy.schema.json \
+             ananicy-cgroups.schema.json LICENSE lint.py Makefile README.md; do
+        [ -e "$d/$f" ] || continue
+        pacman -Qqo "$d/$f" >/dev/null 2>&1 && continue
+        rm -rf "${d:?}/$f" && n=1
+    done
+    mkdir -p /var/lib/delay && : > /var/lib/delay/ananicy-own.migrated
+    [ $n = 1 ] && [ -d /run/systemd/system ] && systemctl try-restart ananicy-cpp.service >/dev/null 2>&1
+    return 0
+}
+
 post_install() {
     _diet
     _wine_fonts
@@ -142,6 +160,7 @@ post_upgrade() {
     _tmp_fstab || true
     _latency_cmdline
     _rtc_windows || true
+    _ananicy_own || true
     # round 15: delay-eac-facts runs from its timer 1 minute after boot (timers.target.d drop-in),
     # no longer at boot itself: the link older installs made in multi-user.target.wants goes
     rm -f /etc/systemd/system/multi-user.target.wants/delay-eac-facts.service

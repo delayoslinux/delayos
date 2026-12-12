@@ -9,7 +9,7 @@ DelayOS는 이 조건을 갖춘 별도 부팅 항목 **"DelayOS (안티치트 �
 
 ## DelayOS 커널만 있는 이유
 
-15~17라운드에는 CachyOS가 자기 키로 서명한 EAC 커널로 부팅하는 두 번째 방식도 있었습니다. 18라운드부터 DelayOS는 직접 만들고 서명한 커널(`linux-delayos-eac`)만 제공합니다. 다른 배포판의 커널로 부팅하면 안티치트 모드에서는 DelayOS 커널 설정이 적용되지 않고, DelayOS가 만들지 않은 것은 DelayOS가 고치거나 업데이트할 수도 없습니다. Epic이 DelayOS 키를 검토하는 동안에도, 여러분이 실행하는 것은 모두 DelayOS가 만들고 서명한 것으로 두려고 합니다.
+DelayOS는 직접 만들고 서명한 커널(`linux-delayos-eac`)만 제공합니다. 다른 배포판의 커널로 부팅하면 안티치트 모드에서는 DelayOS 커널 설정이 적용되지 않고, DelayOS가 만들지 않은 것은 DelayOS가 고치거나 업데이트할 수도 없습니다. Epic이 DelayOS 키를 검토하는 동안에도, 여러분이 실행하는 것은 모두 DelayOS가 만들고 서명한 것으로 두려고 합니다.
 
 ## 무엇이 준비되어 있나요
 
@@ -97,15 +97,3 @@ delay-eac launcher --run    # 설치 후 바로 실행
 - 부팅 메뉴에서 일반 항목을 고르면 그대로 일반 모드입니다.
 - 안티치트 항목을 지우려면: `sudo rm /etc/grub.d/42_delayos-eac && sudo grub-mkconfig -o /boot/grub/grub.cfg` (systemd-boot는 `/boot/loader/entries/delayos-eac.conf` 삭제), 커널은 `sudo pacman -Rns linux-delayos-eac`.
 - DelayOS 인증서 등록 해제: `sudo mokutil --delete /usr/share/delayos/secureboot/delayos-sb-ca.cer` 후 재부팅해서 MokManager에서 승인.
-
-## 예전 CachyOS 방식 지우기 (15~17라운드에 설정한 경우)
-
-예전에 CachyOS 서명 커널 방식을 설정했다면 설정 앱의 안티치트 카드에 **제거** 버튼이 나오고, `delay-eac status`에도 안내가 한 줄 나옵니다. 직접 지우려면:
-
-```bash
-sudo delay-eac remove --cachyos
-```
-
-펌웨어 항목 "CachyOS EAC", `linux-cachyos-eac`와 모듈 패키지, `cachyos-eac-signing-key`, EFI 파티션의 `EFI/cachyos-eac`·`/<machine-id>/linux-cachyos-eac`·`loader/entries/cachyos-eac.conf`를 지웁니다. 일반 DelayOS와 GRUB은 그대로입니다.
-
-CachyOS EAC CA와 sbctl로 등록한 내 키는 펌웨어에 남습니다(그것만으로는 아무것도 시작하지 않습니다). 펌웨어도 원래대로 돌리려면 BIOS에서 **Restore Factory Keys(공장 키 복원)**를 고르세요. 공장 키에는 Microsoft 키가 들어 있어 Windows와 DelayOS Secure Boot 경로(shim)는 계속 부팅됩니다.

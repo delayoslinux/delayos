@@ -65,7 +65,7 @@ runtime costs below the measurement limit, so they do not justify a new kernel p
 |---|---|---|
 | HZ | 1000 | Keep. Most favorable for game frame limiters and sleep precision |
 | Preemption | `PREEMPT` full + `PREEMPT_DYNAMIC`, not lazy | Keep (latency.md) |
-| Tick | `NO_HZ_FULL` (+ `NO_HZ_FULL_NODEF`: off unless `nohz_full=` is given), `CONTEXT_TRACKING_USER` | Keep. Without `nohz_full=`, user context tracking is disabled via a static key and costs nothing (same as CachyOS) |
+| Tick | `NO_HZ_FULL` (+ `NO_HZ_FULL_NODEF`: off unless `nohz_full=` is given), `CONTEXT_TRACKING_USER` | Keep. Without `nohz_full=`, user context tracking is disabled via a static key and costs nothing |
 | RCU | `PREEMPT_RCU`, `RCU_BOOST`, `RCU_NOCB_CPU` (off by default), `RCU_LAZY` + off by default | Keep |
 | Scheduler | BORE 7.0.0 + `SCHED_CLASS_EXT` (scx_lavd), `SCHED_AUTOGROUP`, `SCHED_CORE`, `UCLAMP` | Keep |
 | THP / MGLRU | `TRANSPARENT_HUGEPAGE_ALWAYS`, `LRU_GEN_ENABLED` | Keep (measured in round 6) |
@@ -157,7 +157,7 @@ Verified only:
 | Timers | The table above + delay-boot-ok, systemd-tmpfiles-clean. man-db/plocate are not in the default install |
 | journald | 50 MB, 10 MB per file, 1 month, wall off. For potato/low tiers, memory/200 MB (hw-tier.md) |
 | coredump | 2 GiB per dump, 1 GiB total: even if a large game dies it does not write several GB |
-| ananicy-cpp | CachyOS rules + DelayOS rules that remove D-Bus, NM, ppd, and kded6 from SCHED_IDLE. Game processes are reniced by GameMode |
+| ananicy-cpp | DelayOS's own rules (in `/etc/ananicy.d/00-delayos`) that remove D-Bus, NM, ppd, and kded6 from SCHED_IDLE. Game processes are reniced by GameMode |
 
 ## 4. Memory
 
@@ -218,7 +218,7 @@ Left as an item to re-measure on a real NVMe.
 | Item | State | Verdict |
 |---|---|---|
 | AMD | Mesa 26.3 RADV (ACO, GPL by default), `power_dpm_force_performance_level=high` while gaming | Keep. The VM has no AMD GPU, so comparison with the profile mode (`pp_power_profile_mode` 3D_FULL_SCREEN) needs real hardware |
-| NVIDIA | Open kernel module (GSP), `nvidia_drm modeset=1 fbdev=1`, `PreserveVideoMemoryAllocations=1`, shader cache 10 GiB, per-game Reflex/`__GL_MaxFramesAllowed=1` | Keep. Frame-pacing tweaks such as `NVreg_RegistryDwords` differ by driver version and there is no GPU to verify them, so they were not added. **Open question:** `NVreg_InitializeSystemMemoryAllocations=0` in `usr/lib/modprobe.d/nvidia.conf` (a value from cachyos-settings) stops the driver from clearing system memory for the GPU. The kernel's `init_on_alloc` clears pages coming from the page allocator, but it could not be confirmed whether that also covers pages the driver reuses internally. It may conflict with the "security is not traded for speed" rule, so it was left as is and the decision is passed on |
+| NVIDIA | Open kernel module (GSP), `nvidia_drm modeset=1 fbdev=1`, `PreserveVideoMemoryAllocations=1`, shader cache 10 GiB, per-game Reflex/`__GL_MaxFramesAllowed=1` | Keep. Frame-pacing tweaks such as `NVreg_RegistryDwords` differ by driver version and there is no GPU to verify them, so they were not added. **Open question:** `NVreg_InitializeSystemMemoryAllocations=0` in `usr/lib/modprobe.d/nvidia.conf` stops the driver from clearing system memory for the GPU. The kernel's `init_on_alloc` clears pages coming from the page allocator, but it could not be confirmed whether that also covers pages the driver reuses internally. It may conflict with the "security is not traded for speed" rule, so it was left as is and the decision is passed on |
 | Intel | i915/xe defaults (GuC submission by default) | Defaults are best; no options to change |
 | Vulkan implicit layers | `MESA_device_select` (always, lightweight), MangoHud (only when `MANGOHUD=1`), gamescope WSI (only inside gamescope) | No unnecessary layers on the hot path |
 | gamescope | Installed, not used by default (latency.md) | Keep |
@@ -412,7 +412,7 @@ so "Steam only" cannot be selected (the game's own traffic would be limited too)
   Lutris, umu) they go to `~/.cache/dxvk`, `~/.cache/vkd3d-proton` (`environment.d`). User tmpfiles
   (`/usr/share/user-tmpfiles.d/delayos-shader-cache.conf`) only create the folders (no deletion by age: with `noatime`, "not used for 90 days" becomes "not modified for 90 days", so files of games with a fully populated cache were deleted even if played daily. The files are tens of MB per game). Steam's
   Proton specifies `steamapps/shadercache` per game and Steam manages it, so it is unchanged.
-- Fossilize (`fossilize_replay`): the CachyOS ananicy rule (`BG_CPUIO`) already runs it at nice 16 + SCHED_IDLE + idle I/O (to confirm it matches even though the name is
+- Fossilize (`fossilize_replay`): the DelayOS ananicy rule (`BG_CPUIO`) already runs it at nice 16 + SCHED_IDLE + idle I/O (to confirm it matches even though the name is
   truncated to 15 characters, a process with the same name was checked in the VM: `IDL`). In Gaming Mode it is paused (SIGSTOP), and when Gaming Mode is turned off only the same
   processes are continued (SIGCONT). For the detailed rules see gaming-performance.md Chapter 5. The VM has no GPU, so actual shader stutter could not be measured.
 

@@ -153,8 +153,7 @@ def status():
     cache = _cache_bytes()
     rings = sorted(f[:-4] for f in os.listdir("/usr/share/pacman/keyrings") if f.endswith(".gpg")) \
         if os.path.isdir("/usr/share/pacman/keyrings") else []
-    mirror = "cachyos-rate-mirrors" if have("cachyos-rate-mirrors") and "cachyos-mirrorlist" in names \
-        else "rate-mirrors" if have("rate-mirrors") else "reflector" if have("reflector") else ""
+    mirror = "rate-mirrors" if have("rate-mirrors") else "reflector" if have("reflector") else ""
     return {
         "ok": True,
         "opts": opts,

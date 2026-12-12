@@ -77,8 +77,9 @@ fi
 # gaming.conf upscaler_latest=1 / DELAY_UPSCALER_LATEST=1 turns it on (dlss_latest=1 for DLSS only).
 up_latest=${DELAY_UPSCALER_LATEST:-${o_up:-0}}
 # AMD RDNA 4 (RX 9000: graphics IP 12, PCI ids of Navi 48/44 as a fallback for kernels without ip_discovery):
-# Proton-CachyOS based Protons (proton-delayos, GE) fetch AMD's FSR 4 library and run it in games that ship
-# FSR 3.1, as AMD Software's "FSR 4 upgrade" does on Windows; other Protons ignore the variable. Not on RDNA 3
+# GE-Proton based Protons fetch AMD's FSR 4 library and run it in games that ship
+# FSR 3.1, as AMD Software's "FSR 4 upgrade" does on Windows; other Protons (Valve's, proton-delayos) ignore the
+# variable. Not on RDNA 3
 # and older: FSR 4 there runs emulated and costs more than it gives.
 # Intel Arc / Xe: the latest XeSS library in place of the game's (same Protons).
 if [[ $up_latest == 1 ]]; then

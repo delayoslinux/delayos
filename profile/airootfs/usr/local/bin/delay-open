@@ -92,11 +92,11 @@ case "${f,,}" in
       fi
     fi
     # Prefer Valve's Proton-based runtime (umu) when available: DXVK/VKD3D included.
-    # A Proton that is installed system-wide is used as it is (DelayOS's own, then CachyOS's); otherwise umu
+    # A Proton that is installed system-wide is used as it is (DelayOS's own); otherwise umu
     # takes GE-Proton. umu also needs its Steam Runtime. Both are downloads (about 2.3 GB the first time):
     # without the internet and without them umu stopped with "PROTONPATH not set" and the file did not open
     # at all, although Wine, wine-mono and wine-gecko are installed. Then plain Wine opens it.
-    # A system Proton built for the host (DelayOS's own, CachyOS's non-SLR build) is started directly, without
+    # A system Proton built for the host (DelayOS's own) is started directly, without
     # umu and its Steam Runtime container (round 17, VMware, same prefix and program): 2.55 s instead of 4.0 s
     # per start, 3.2 s instead of 13.4 s for the very first one, and no 174 MB download / 0.7 GB runtime
     # (umu also asked the Steam servers for a runtime update at every start). The prefix keeps umu's layout
@@ -213,7 +213,7 @@ case "${f,,}" in
       gw=(delay-game)
     fi
     if [[ $runtime != wine && ${DELAY_UMU:-0} != 1 ]]; then
-      for d in /usr/share/steam/compatibilitytools.d/{proton-delayos,proton-cachyos}; do
+      for d in /usr/share/steam/compatibilitytools.d/proton-delayos; do
         [[ -x $d/proton ]] || continue
         [[ -e $prefix/pfx || -L $prefix/pfx ]] || ln -s . "$prefix/pfx"
         # UMU_ID: Proton starts the program with its umu.exe, as under umu. Without it Proton used its steam.exe,
@@ -238,7 +238,7 @@ case "${f,,}" in
     if [[ $runtime != wine ]] && (( !retry_wine )) && command -v umu-run >/dev/null; then
       data=${XDG_DATA_HOME:-$HOME/.local/share}
       proton=GE-Proton
-      for d in /usr/share/steam/compatibilitytools.d/{proton-delayos,proton-cachyos-slr,proton-cachyos}; do
+      for d in /usr/share/steam/compatibilitytools.d/proton-delayos; do
         [[ -x $d/proton ]] && { proton=$d; break; }
       done
       ready=0

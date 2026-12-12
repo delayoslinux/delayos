@@ -13,7 +13,7 @@ import "../controls"
 SPage {
     id: pg
     property var st: ({ windows: {}, android: {}, mac: {}, linux: { boxes: [] } })
-    property var eac: ({ items: [], ready: false, playable: false, mock: true, state: "", summary: "", next_step: "", epic: "", legacyCachyos: false })
+    property var eac: ({ items: [], ready: false, playable: false, mock: true, state: "", summary: "", next_step: "", epic: "" })
     property string job: ""
     property string jobLine: ""
     function load() {
@@ -86,18 +86,6 @@ SPage {
                 : qsTr("안티치트를 쓰는 게임은 아래 요구 사항 8개가 모두 충족되어야 합니다") + (pg.eac.mock ? qsTr(" (delay-eac 없음: 추정값)") : "")
         expanded: !pg.eac.playable
         SText { visible: (pg.eac.next_step || pg.eac.epic || "") !== ""; text: pg.eac.next_step || pg.eac.epic || ""; Layout.fillWidth: true; Layout.leftMargin: 48; wrapMode: Text.Wrap; font.pixelSize: 13 }
-        // round 18: the CachyOS-signed kernel mode (rounds 15-17) is gone; an install that still has it gets one button to remove it
-        RowLayout {
-            Layout.fillWidth: true; Layout.leftMargin: 48
-            visible: !!pg.eac.legacyCachyos
-            SText { role: "sub"; Layout.fillWidth: true; wrapMode: Text.Wrap
-                text: qsTr("예전 CachyOS 서명 커널 방식이 남아 있습니다. DelayOS는 이제 자체 서명 커널만 씁니다.") }
-            SButton {
-                implicitHeight: 32; busy: pg.job === "eacrm"; enabled: pg.job === ""
-                text: qsTr("제거")
-                onClicked: { pg.job = "eacrm"; pg.jobLine = ""; sys.spawn("as-eacrm", ["konsole", "--hide-menubar", "-e", "pkexec", "/usr/local/bin/delay-eac", "remove", "--cachyos"]) }
-            }
-        }
         Grid {
             Layout.fillWidth: true
             Layout.leftMargin: 48

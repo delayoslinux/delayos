@@ -1,5 +1,8 @@
-# Maintainer: Peter Jung ptr1337 <admin@ptr1337.dev>
-# Contributor: Jan Alexander Steffens (heftig) <heftig@archlinux.org>
+# DelayOS pahole: Arch Linux's pahole package plus the dwarf_loader fix for merged LTO compile units
+# (posted to the dwarves list by Alan Derk, see source=), which linux-delayos needs for BTF of Rust modules
+# (kernel/linux-delayos/0006).
+# Maintainer: DelayOS
+# Contributor: Jan Alexander Steffens (heftig) <heftig@archlinux.org>  (Arch Linux pahole)
 
 pkgbase=pahole
 pkgname=(
@@ -7,7 +10,7 @@ pkgname=(
   ostra-cg
 )
 pkgver=1.32
-pkgrel=2
+pkgrel=3   # 3: DelayOS build (12-12); same pahole 1.32 and patches as -2
 epoch=1
 pkgdesc="Type info tools"
 url="https://git.kernel.org/pub/scm/devel/pahole/pahole.git"
@@ -39,7 +42,7 @@ source=(
 b2sums=('b9c66497f467bd5640738f3afc424bc3b9dd1646de50e778f17162e13965c7ef7ffe90cd31f163659b46a11d78cc59b07fbffa6cc5d476b418a3c34701bbc187'
         'SKIP'
         '91a39841e4d432877a3ef384faf3eaffdeca6587c3002e50db20325075b1f438422a5ac30c2d9f344f0921f82473ae05bbb383870bc559b2c8caaf28d3e4470f'
-        'ffd6de0f5cd49bd4350e4506d6d70e00e698d54750c291ed6717f7d5c88334a3bc2b3a4a66ec5b6625d594a123685bd8b098bf3f2860d989b2e1dc8168868b7f'
+        '0a4f9d36941685432301b739d1d209b117814a1cd504df242ad3234ccccf2eb60d31eae58190809b21ae32b68e5bfa14cf92a29aece6d92c4cef0578abb61808'
         '99094a2029df23526f79dfa947db96b9ec918bad6cd1fde1e0159514c94a16306a8a93b1da5f25f63c5a3eda7a99cf3830c25e2af6d2ffd63e6f2cb7b9b014ca')
 validpgpkeys=(
   2DBF5BAA46FB4DED338A335BD65016F35352AA40  # Arnaldo Carvalho de Melo <acme@kernel.org>

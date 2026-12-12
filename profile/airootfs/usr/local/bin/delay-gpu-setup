@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # 하는 일: 이 PC의 GPU에 맞게 그래픽 드라이버를 맞춰요 (NVIDIA면 드라이버 설치, 아니면 NVIDIA 패키지 제거).
 # 부르는 곳: delay-postinstall (설치 때), delay-cpu-opt, 드라이버 앱 (delay-sys-helper gpu-setup).
-# DelayOS: make the installed graphics drivers match the GPUs in this PC (the way CachyOS's chwd does it).
+# DelayOS: make the installed graphics drivers match the GPUs in this PC.
 # The ISO carries Mesa for AMD and Intel. The NVIDIA driver is not on it (round 18): on a PC with an NVIDIA GPU
 # it is installed here from [delayos] while DelayOS installs: the open module built for each DelayOS kernel
 # (linux-delayos-nvidia-open; no DKMS, no compiler) and the nvidia-utils of exactly its version, which [delayos]
 # carries next to it. Offline, nouveau drives the screen until delay-online-setup.service installs the driver at
 # the first start with a network. On a PC without an NVIDIA GPU it can drive, NVIDIA packages are removed.
-# Run by delay-postinstall (--install-time), by delay-cpu-opt after the CachyOS repos are enabled, and from the
+# Run by delay-postinstall (--install-time), by delay-cpu-opt after the level repositories are enabled, and from the
 # Drivers app (delay-sys-helper gpu-setup).
 #
 #   delay-gpu-setup [--install-time] [--quiet] [--dry-run]
@@ -15,7 +15,7 @@
 #   NVIDIA Turing and newer (GTX 16xx / RTX)   <kernel>-nvidia-open for every DelayOS kernel + nvidia-utils +
 #                                              lib32-nvidia-utils + libva-nvidia-driver ([delayos], network).
 #                                              nvidia-settings, nvidia-prime: Store
-#   NVIDIA Maxwell / Pascal / Volta            nvidia-580xx-dkms + utils (CachyOS repo or AUR) with the kernel
+#   NVIDIA Maxwell / Pascal / Volta            nvidia-580xx-dkms + utils (when a repository has them) with the kernel
 #                                              headers and compilers DKMS needs; until that is possible:
 #                                              nouveau (the NVIDIA packages are removed, because nvidia-utils
 #                                              blacklists nouveau)
@@ -24,8 +24,8 @@
 #                                              build, nouveau blacklist gone)
 #   AMD                                        mesa + vulkan-radeon (+ lib32)
 #   Intel                                      mesa + vulkan-intel (+ lib32) + intel-media-driver
-# With the CachyOS repositories enabled, mesa and the NVIDIA packages come from there automatically
-# (they are ordered above the Arch repositories).
+# With a level repository enabled ([delayos-v3] ...), its mesa build comes from there automatically
+# (it is ordered above the Arch repositories).
 # Packages are only installed when the sync databases exist and the mirror answers; removing works
 # offline. Nothing here fails the installation: the exit code is always 0 with --install-time.
 set -u
@@ -86,9 +86,8 @@ want() { # install the missing ones of "$@" when that is possible right now
 }
 NV_580_PKGS=(lib32-nvidia-580xx-utils nvidia-580xx-settings nvidia-580xx-dkms nvidia-580xx-utils)
 # the kernels DelayOS builds NVIDIA modules for: linux-delayos and its CPU-level builds (-v3, -v4, -znver4, -znver5);
-# the anti-cheat kernel brings its own (linux-delayos-eac-nvidia-open, delay-eac). 12-10: also linux-cachyos (delay-cpu-opt
-# --source cachyos): its linux-cachyos-nvidia-open was removed with the driver but never installed when the driver came later
-delay_kernels() { pacman -Qq 2>/dev/null | grep -E '^(linux-delayos(-v3|-v4|-znver4|-znver5)?|linux-cachyos)$'; }
+# the anti-cheat kernel brings its own (linux-delayos-eac-nvidia-open, delay-eac).
+delay_kernels() { pacman -Qq 2>/dev/null | grep -E '^linux-delayos(-v3|-v4|-znver4|-znver5)?$'; }
 # every installed NVIDIA module package: <kernel>-nvidia-open (DelayOS and anti-cheat kernels) and the DKMS one
 nv_module_pkgs() { pacman -Qq 2>/dev/null | grep -E '^(linux-.*-nvidia-open|nvidia-open-dkms|nvidia-open|nvidia-open-lts)$'; }
 # the developer tools a DKMS driver needs (the ISO has none): headers of every DelayOS kernel + base-devel
@@ -192,7 +191,7 @@ elif (( nv_580 )); then
     run "${PACMAN[@]}" -S --needed $(dkms_tools) nvidia-580xx-dkms nvidia-580xx-utils lib32-nvidia-580xx-utils ||
       sk "580xx 드라이버 설치 실패: 오픈소스 nouveau 드라이버로 동작합니다" "Could not install the 580xx driver: running on the open-source nouveau driver"
   else
-    lt "이 GPU는 580xx 레거시 드라이버가 필요함 (CPU 최적화 저장소를 켜면 드라이버 앱에서 설치 가능). 그때까지 nouveau 사용" "This GPU needs the 580xx legacy driver (installable in the Drivers app once the CPU-optimized repository is on). Using nouveau until then"
+    lt "이 GPU는 580xx 레거시 드라이버가 필요함 (저장소에 없음, AUR에서 직접 설치 가능). 그때까지 nouveau 사용" "This GPU needs the 580xx legacy driver (not in the repositories; it can be installed from the AUR). Using nouveau until then"
     drop_nvidia "$LT"
   fi
 elif (( nv_old )); then

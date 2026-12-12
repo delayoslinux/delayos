@@ -13,34 +13,25 @@ This is the configuration for getting the same or higher frame rates than Window
 
 ## 1. CPU-optimized packages (`delay-cpu-opt`)
 
-**There are two sources.** The default is DelayOS's own repository, and the CachyOS repository is an option chosen with `--source cachyos`.
+**One source: DelayOS's own repositories.** `delay-cpu-opt` uses only the level repositories `[delayos-v3]`, `[delayos-v4]`, `[delayos-znver4]` and `[delayos-znver5]`. `--source delayos` is still accepted (it is the default). No third-party repository, key or keyring is handled.
 
-| | `--source delayos` (default) | `--source cachyos` |
-|---|---|---|
-| Repositories | `[delayos-v3]` / `[delayos-v4]` / `[delayos-znver4]` | CachyOS repositories such as `[cachyos-v3]` |
-| Scope | Selected core packages (Mesa, Qt, KWin, PipeWire, FFmpeg, zstd, Python, etc.) and `linux-delayos-<level>` | Most Arch packages |
-| Download size | Hundreds of MB | About 2GB |
-| Signing | DelayOS repository key (`delayos-keyring`) | CachyOS key |
-| Proton | `proton-delayos` (when it is in the repository) | `proton-cachyos-slr` |
-| Kernel | `linux-delayos-v3` / `-v4` / `-znver4` | `linux-cachyos` |
+- Scope: selected core packages (Mesa, Qt, KWin, PipeWire, FFmpeg, zstd, Python, etc.) and `linux-delayos-<level>`.
+- Download size: hundreds of MB.
+- Signing: DelayOS repository key (`delayos-keyring`).
+- Proton: `proton-delayos` (when it is in the repository).
+- Kernel: `linux-delayos-v3` / `-v4` / `-znver4`.
 
-With the DelayOS source, it first checks whether a repository for the level the CPU supports is published, and if not, steps down one level at a time (znver4 → v4 → v3). If no level is published, nothing is changed (exit code 3). How to build and publish the repositories, the rebuild list, and the update policy are in [packaging.md](packaging.md). To use the CachyOS source in the installer, boot with the `delayos.cpuopt.source=cachyos` kernel option.
+It first checks whether a repository for the level the CPU supports is published, and if not, steps down one level at a time (znver4 → v4 → v3). If no level is published, nothing is changed (exit code 3). How to build and publish the repositories, the rebuild list, and the update policy are in [packaging.md](packaging.md).
 
-The steps below describe `--source cachyos`. The DelayOS source has no steps 2–3 (the key and mirror list are already installed as the `delayos-keyring` and `delayos-mirrorlist` packages), and the block in step 4 is the single `[delayos-<level>]`.
-
-Arch packages are built to run on every x86-64 CPU. CachyOS rebuilds the same packages for x86-64-v3 (AVX2), x86-64-v4 (AVX-512), and Zen 4/5 (znver4) and provides them as repositories. `delay-cpu-opt` enables these repositories in the same order as CachyOS's `cachyos-repo.sh`.
+Arch packages are built to run on every x86-64 CPU. DelayOS rebuilds selected packages for x86-64-v3 (AVX2), x86-64-v4 (AVX-512), and Zen 4/5 (znver4/znver5) and provides them as repositories.
 
 1. Check the CPU level: only the level for which `/lib/ld-linux-x86-64.so.2 --help` answers `x86-64-v3 (supported, searched)` is used. AMD family 25·26 that supports v4 is znver4. On a CPU that does not support v3, nothing is changed (exit code 3).
-2. Register the CachyOS signing key (`882DCFE48E2051D48E2562ABF3B607488DB35A47`) with `pacman-key` and sign it locally. The key is read from `/usr/share/delayos/trust/cachyos.asc` included in the image; if absent, it is fetched from a key server and the fingerprint is verified to match exactly.
-3. Install `cachyos-keyring`, `cachyos-mirrorlist`, `cachyos-v3-mirrorlist`, and `cachyos-v4-mirrorlist` from the `[cachyos]` repository.
-4. Insert a block above the first repository in `/etc/pacman.conf` (between marker lines; the original is `/etc/pacman.conf.delay-bak`).
-   - v3: `[cachyos-v3] [cachyos-core-v3] [cachyos-extra-v3] [cachyos]`
-   - v4: `[cachyos-v4] [cachyos-core-v4] [cachyos-extra-v4] [cachyos]`
-   - znver4: `[cachyos-znver4] [cachyos-core-znver4] [cachyos-extra-znver4] [cachyos]`
-   - `Architecture = x86_64 x86_64_v3 [x86_64_v4]`: Arch's pacman resolves `auto` only to x86_64, so it is written explicitly. After the upgrade, CachyOS's pacman is installed and understands this line as is.
+2. The signing key and mirror list are already installed as the `delayos-keyring` and `delayos-mirrorlist` packages.
+3. Insert the block `[delayos-<level>]` above the first repository in `/etc/pacman.conf` (between marker lines; the original is `/etc/pacman.conf.delay-bak`).
+   - `Architecture = x86_64 x86_64_v3 [x86_64_v4]`: Arch's pacman resolves `auto` only to x86_64, so it is written explicitly.
    - If `[multilib]` is disabled, enable it.
-5. Run `pacman -Syuw` (download) and `pacman -Su` (install) separately. During installation, shutdown and suspend are blocked and SIGTERM is ignored.
-6. Install `proton-cachyos-slr` and run `delay-gpu-setup` again.
+4. Run `pacman -Syuw` (download) and `pacman -Su` (install) separately. During installation, shutdown and suspend are blocked and SIGTERM is ignored.
+5. Run `delay-gpu-setup` again.
 
 If it fails midway, `pacman.conf` is reverted to the original. If it stopped before pacman started a transaction, the system is unchanged.
 
@@ -56,34 +47,32 @@ sudo delay-cpu-opt disable      # revert
 
 **What revert (`disable`) does:**
 
-1. Removes `linux-cachyos` and returns the GRUB default to `linux-delayos`.
+1. Removes the CPU-level kernel and returns the GRUB default to `linux-delayos`.
 2. Deletes the repository block, restores `Architecture = auto`, then `pacman -Sy`.
-3. Reinstalls Arch's pacman first. CachyOS's pacman leaves `%INSTALLED_DB%` entries in the local DB, and Arch's pacman warns for every such package.
-4. Among the packages CachyOS built (architecture `x86_64_v3/v4` or Packager CachyOS), those that exist in the Arch repositories are reinstalled as the Arch build in a single transaction. This downloads about 2GB. `pacman -Syuu` is not used, because it would also downgrade packages DelayOS built itself (such as `pahole`).
-5. Removes the keyring and mirror lists, and deletes the remaining `%INSTALLED_DB%` entries.
+3. Among the packages built for the level (architecture `x86_64_v3/v4`), those that exist in the Arch repositories are reinstalled as the Arch build in a single transaction. `pacman -Syuu` is not used, because it would also downgrade packages DelayOS built itself (such as `pahole`).
 
-Packages that are not in Arch (for example `proton-cachyos-slr`) are left in place and their names are reported. If it is interrupted midway, running `disable` again continues from where it stopped.
+Packages that are not in Arch (for example `proton-delayos`) are left in place and their names are reported. If it is interrupted midway, running `disable` again continues from where it stopped.
 
 When you have to revert manually: delete the part between `# >>> DelayOS CPU-optimized repositories` and `# <<<` in `/etc/pacman.conf`, change it to `Architecture = auto`, and run `sudo delay-cpu-opt disable`.
 
 ### CPU-optimized kernel
 
-With the default source (DelayOS), `delay-cpu-opt kernel install` installs `linux-delayos-v3` / `-v4` / `-znver4` for the enabled level from that level's repository. It is the same PKGBUILD as `linux-delayos` compiled per level and is updated through the repository ([packaging.md](packaging.md)). The table below covers `--source cachyos` and the offline path (`linux-delayos-v3` carried on the ISO). Since `linux-delayos` is now updated through the `[delayos]` repository, the reason written in the table, "`linux-delayos` is not updated after installation", applies only to ISOs built without `delayos-keyring`.
+With the default source (DelayOS), `delay-cpu-opt kernel install` installs `linux-delayos-v3` / `-v4` / `-znver4` for the enabled level from that level's repository. It is the same PKGBUILD as `linux-delayos` compiled per level and is updated through the repository ([packaging.md](packaging.md)). The table below compares it with the offline path (`linux-delayos-v3` carried on the ISO). Since `linux-delayos` is now updated through the `[delayos]` repository, the reason written in the table, "`linux-delayos` is not updated after installation", applies only to ISOs built without `delayos-keyring`.
 
 There are two routes, and both leave `linux-delayos` (for all x86-64) and `linux-lts` in the GRUB advanced options.
 
-| | `linux-cachyos` (default choice) | `linux-delayos-v3` |
+| | `linux-delayos-<level>` from the repository (default choice) | `linux-delayos-v3` |
 |---|---|---|
-| Origin | CachyOS optimized repositories | Package put on the ISO with `DELAYOS_KERNEL_V3=1 sudo ./build.sh` |
+| Origin | DelayOS level repositories | Package put on the ISO with `DELAYOS_KERNEL_V3=1 sudo ./build.sh` |
 | CPU level | Per-level builds in v3 / v4 / znver4 repositories | x86-64-v3 |
 | Updates | Keeps receiving them with `pacman -Syu` | Cannot receive them (stays at the version on the ISO) |
 | Build cost | None | One more kernel compile (about the same time as the first kernel) |
 | Used when | PCs with CPU-optimized packages turned on | PCs that do not use the repository or are offline |
 
-Why `linux-cachyos` is the default choice: `linux-delayos` is installed from a local repository and is not updated after installation, whereas `linux-cachyos` keeps getting per-level builds and security updates from the same source (the basis of our kernel). `linux-delayos-v3` is made from the same PKGBUILD by changing only two values, `_pkgsuffix` and `_processor_opt`.
+Why the repository kernel is the default choice: `linux-delayos` is installed from a local repository and is not updated after installation, whereas the repository kernel keeps getting per-level builds and security updates. `linux-delayos-v3` is made from the same PKGBUILD by changing only two values, `_pkgsuffix` and `_processor_opt`.
 
 ```bash
-sudo delay-cpu-opt kernel install    # linux-cachyos if the repository is on, otherwise linux-delayos-v3 from the ISO
+sudo delay-cpu-opt kernel install    # linux-delayos-<level> if the repository is on, otherwise linux-delayos-v3 from the ISO
 sudo delay-cpu-opt kernel remove
 ```
 
@@ -91,12 +80,12 @@ In the hidden Secure Boot configuration for Windows (`SB='1'` in `/etc/delayos/w
 
 ## 2. Proton
 
-- The Full edition installs `proton-delayos` (11.0.20261015-2 in release 2026.12.06.1) from `[delayos]`. With `--source cachyos`, `proton-cachyos-slr` is installed instead. It is the Steam Linux Runtime build recommended by the CachyOS wiki and is not affected by system library updates. PCs that have not turned it on install GE-Proton with ProtonUp-Qt (included in the ISO).
-- At login, `delay-steam-compat` writes `name` (the tool name), `config ""`, and `priority "75"` to `InstallConfigStore > Software > Valve > Steam > CompatToolMapping > "0"` in `~/.local/share/Steam/config/config.vdf`. `"0"` is the default tool for "all other titles". Priority: `proton-delayos` (DelayOS build, [packaging.md](packaging.md)) → `proton-cachyos-slr` → `proton-cachyos` → the newest GE-Proton. The tool name is read from each tool's `compatibilitytool.vdf`.
+- The Full edition installs `proton-delayos` (11.0.20261015-2 in release 2026.12.06.1) from `[delayos]`. PCs that have not turned it on install GE-Proton with ProtonUp-Qt (included in the ISO).
+- At login, `delay-steam-compat` writes `name` (the tool name), `config ""`, and `priority "75"` to `InstallConfigStore > Software > Valve > Steam > CompatToolMapping > "0"` in `~/.local/share/Steam/config/config.vdf`. `"0"` is the default tool for "all other titles". Priority: `proton-delayos` (DelayOS build, [packaging.md](packaging.md)) → the newest GE-Proton. The tool name is read from each tool's `compatibilitytool.vdf`.
 - Steam language: Steam for Linux does not look at the system locale and looks only at `Registry > HKCU > Software > Valve > Steam > language` in `~/.steam/registry.vdf` (English if absent). When that file does not exist yet (= this user has never run Steam), `delay-steam-compat` writes once a value matching the desktop language (`ko` → `koreana`, etc., 21 locales). If the file already exists, it is never touched. Verified in a VM with a new home folder: Korean from the login window of the first run, and `koreana` is kept even after Steam rewrites the file.
 - Rules to avoid breaking Steam: not written while Steam is running, not touched if a `"0"` entry already exists (the user's choice), the rest of the file is left as is and only the needed lines are inserted, and the original is `config.vdf.delay-bak`. To revert, choose another tool in Steam Settings > Compatibility.
-- If `steam_dev.cfg` does not exist, `unShaderBackgroundProcessingThreads` is written as 3/4 of the core count to speed up shader pre-processing. Steam's shader pre-caching setting itself is not changed (default on). The CachyOS wiki recommends turning pre-caching off with Proton-CachyOS, so if "Processing Vulkan shaders" ("Vulkan 셰이더 처리") before game start takes long, it can be turned off in Steam Settings > Downloads.
-- ntsync: the kernel module is loaded at boot (`modules-load.d/delayos-ntsync.conf`) and `/dev/ntsync` is usable by anyone. Proton-CachyOS and Proton 11 use it by default, and `PROTON_USE_NTSYNC=1` is set for GE-Proton 10.
+- If `steam_dev.cfg` does not exist, `unShaderBackgroundProcessingThreads` is written as 3/4 of the core count to speed up shader pre-processing. Steam's shader pre-caching setting itself is not changed (default on). If "Processing Vulkan shaders" ("Vulkan 셰이더 처리") before game start takes long, it can be turned off in Steam Settings > Downloads.
+- ntsync: the kernel module is loaded at boot (`modules-load.d/delayos-ntsync.conf`) and `/dev/ntsync` is usable by anyone. Proton 11 uses it by default, and `PROTON_USE_NTSYNC=1` is set for GE-Proton 10.
 - Not turned on: `PROTON_ENABLE_WAYLAND` (experimental: the Steam overlay and some input do not work), the DXVK async family (not in official DXVK and risky with anti-cheat games; RADV already gets the same effect through GPL). They can be turned on per game in the launch options.
 - Opt-in, not measured yet (round 2 audit, 2026-12-11): `/etc/delayos/steam-cef-flags` (Steam's web views without GPU compositing: `-cef-disable-gpu-compositing`, or the flags on the file's first line; a copy of Steam's launcher entry in `~/.local/share/applications`, made at login; for a Steam window that stutters when dragged on NVIDIA); `/etc/delayos/engine-delay-game` (programs opened by the Delay Engine through Proton/umu also run through `delay-game`); `steam_overlay=0` and `steam_fossilize=0` in `gaming.conf` (the game without Steam's overlay hook / its Fossilize pipeline recorder). `DXVK_LOG_LEVEL`, `VKD3D_DEBUG` and `VKD3D_SHADER_DEBUG` are `none` for every user session (no log files and no logging from hot paths outside Steam's own Proton).
 
@@ -112,15 +101,15 @@ How it was measured:
 - The programs are in `packages/proton-delayos/tests` (`run-smoke.sh bench`).
 - Vulkan is lavapipe (the VM has no GPU), so the D3D rows measure only the CPU side of DXVK and VKD3D-Proton.
 
-| Test | `-O3` v3, `-mtune=generic` | `-O3` v3, `-mtune=core-avx2` | **`-O3` generic (shipped)** | CachyOS release |
-|---|---|---|---|---|
-| Strings (UTF-8/UTF-16, compare, upper case) | −15.4% | −12.2% | **−13.2%** | −13.5% |
-| Heap (alloc, realloc, free) | −4.0% | −10.4% | **−6.6%** | −6.9% |
-| C runtime (qsort, printf, strtod, memcpy) | +0.7% | +0.6% | **−1.5%** | −1.1% |
-| C runtime, 32-bit | −0.7% | −0.4% | **−2.9%** | −2.7% |
-| Mutex, uncontended | −1.5% | −3.2% | **−2.3%** | −2.9% |
-| WaitForMultipleObjects | −2.0% | −3.5% | **−3.3%** | −3.0% |
-| D3D11, 3000 draws per frame (noise: 2.1–2.9 ms) | +2.6% | +3.7% | **+1.4%** | −0.4% |
+| Test | `-O3` v3, `-mtune=generic` | `-O3` v3, `-mtune=core-avx2` | **`-O3` generic (shipped)** |
+|---|---|---|---|
+| Strings (UTF-8/UTF-16, compare, upper case) | −15.4% | −12.2% | **−13.2%** |
+| Heap (alloc, realloc, free) | −4.0% | −10.4% | **−6.6%** |
+| C runtime (qsort, printf, strtod, memcpy) | +0.7% | +0.6% | **−1.5%** |
+| C runtime, 32-bit | −0.7% | −0.4% | **−2.9%** |
+| Mutex, uncontended | −1.5% | −3.2% | **−2.3%** |
+| WaitForMultipleObjects | −2.0% | −3.5% | **−3.3%** |
+| D3D11, 3000 draws per frame (noise: 2.1–2.9 ms) | +2.6% | +3.7% | **+1.4%** |
 
 Process start, registry, GDI, .NET and D3D11 frames are within ±2% for every build, which is noise. The D3D12 draw test is not usable on lavapipe: 6 to 30 ms from round to round for every build.
 
@@ -131,13 +120,13 @@ What was decided, and why:
 - **Zen 5 build (`-O3 -march=znver5 -mtune=znver5`): not built by default.** Measured on the Zen 5 host: heap −8.6%, the rest equal to the generic build. That is too little for a second 290 MB package per CPU level. `repo-build.sh --level znver4 proton` (or `znver5`) still builds one.
 - **Link-time optimisation for DXVK, dxvk-nvapi and VKD3D-Proton (`PROTON_LTO=1`): not used.** `d3d12core.dll` shrinks from 6.3 to 3.0 MB and D3D12 device creation crashes. DXVK with LTO was no faster in the D3D11 tests.
 - **Profile-guided optimisation: not used.** The profile would have to come from real games on a real GPU. A profile from these synthetic tests on lavapipe would tune for the wrong code paths, and the build would no longer be reproducible from the sources alone.
-- **Package compression: `zstd -19 --long=27`** for `[delayos]` packages (`tools/repo-common.sh`). Proton has several near-identical DXVK trees far apart in the archive, and the 128 MiB window finds them: 347 → 288 MB, and the tree unpacks in 2.5 s instead of 3.7 s. `--ultra -22` saves 5 MB more and takes three times as long to unpack, so it is not used. The repackaged CachyOS release was 413 MB.
+- **Package compression: `zstd -19 --long=27`** for `[delayos]` packages (`tools/repo-common.sh`). Proton has several near-identical DXVK trees far apart in the archive, and the 128 MiB window finds them: 347 → 288 MB, and the tree unpacks in 2.5 s instead of 3.7 s. `--ultra -22` saves 5 MB more and takes three times as long to unpack, so it is not used.
 
 Every build passes `run-smoke.sh smoke`: console programs (64-bit and 32-bit), D3D11 and D3D12 pictures (identical between the builds, checksum `32bb031a`), .NET on wine-mono, and winecfg.
 
 ### Proton: ntsync or fsync (measured 2026-12-07)
 
-ntsync stays the default. Proton-CachyOS 11 uses it whenever `/dev/ntsync` opens. `PROTON_NO_NTSYNC=1 %command%` in a game's launch options switches that game to fsync.
+ntsync stays the default. Proton 11 uses it whenever `/dev/ntsync` opens. `PROTON_NO_NTSYNC=1 %command%` in a game's launch options switches that game to fsync.
 
 Same VM and method, 10 rounds, `-O3` build, milliseconds for the whole test:
 
@@ -195,11 +184,11 @@ The ISO contains drivers for every vendor, and the installed system trims them t
 | AMD | `mesa`, `vulkan-radeon`, 32-bit |
 | Intel | `mesa`, `vulkan-intel`, 32-bit, `intel-media-driver` |
 | NVIDIA Turing or newer (GTX 16xx, RTX) | `linux-delayos-nvidia-open` (built with the kernel), `nvidia-utils`, `lib32-nvidia-utils`, `libva-nvidia-driver`, power-saving services |
-| NVIDIA Maxwell/Pascal/Volta | `nvidia-580xx-dkms` and utils (when in the CachyOS repository). If it cannot be installed, the NVIDIA packages are removed and nouveau is used |
+| NVIDIA Maxwell/Pascal/Volta | `nvidia-580xx-dkms` and utils (AUR only; nouveau until it is installed). If it cannot be installed, the NVIDIA packages are removed and nouveau is used |
 | NVIDIA Kepler or older | nouveau (the 470xx/390xx drivers do not support Wayland) |
 | No NVIDIA | NVIDIA packages removed |
 
-- Like CachyOS (`linux-cachyos-nvidia-open`), the NVIDIA module comes ready-built with the kernel (round 18): every DelayOS kernel
+- The NVIDIA module comes ready-built with the kernel (round 18): every DelayOS kernel
   (`linux-delayos` and its CPU-level builds) has its `<kernel>-nvidia-open` package, signed with the DelayOS module key. No DKMS, no kernel headers,
   no compilers, so the ISO carries none of them and a kernel update never waits for a module build. The driver is not on the ISO either:
   `delay-gpu-setup` installs it from `[delayos]` while DelayOS installs on a PC with an NVIDIA GPU; offline, nouveau drives the screen until
@@ -209,7 +198,7 @@ The ISO contains drivers for every vendor, and the installed system trims them t
 - A DKMS driver that is still needed (580xx legacy, broadcom-wl, AUR) brings the kernel headers and `base-devel` from the network with it.
   DKMS modules load with Secure Boot on (`linux-delayos` does not enforce module signing; the kernel only keeps an "unsigned module" taint marker). The anti-cheat mode kernel uses its own prebuilt signed modules.
 - For NVIDIA Turing laptop GPUs (GTX 16xx and RTX 20xx mobile), `delay-gpu-setup` adds a setting that powers off the GPU when not in use (`NVreg_DynamicPowerManagement=0x02` and a udev rule). From Ampere on, the driver does this by default.
-- When the CPU-optimized packages are turned on, the Mesa and NVIDIA packages are also replaced with those from the CachyOS repository (the repository order is above Arch).
+- When the CPU-optimized packages are turned on, the Mesa packages are also replaced with those from the DelayOS level repository (the repository order is above Arch).
 - NVIDIA settings (re-reviewed 2026-12-01, NVIDIA's recommended values per GPU generation):
 
   | Generation | Driver | GSP firmware | `nvidia_drm` | Shader cache |
@@ -291,10 +280,9 @@ Not forced. Put `delay-game %command%` in the Steam launch options of the game y
     overrides choose the latest preset for Super Resolution and Ray Reconstruction (the DLSS 4 transformer model on RTX 40/50) and upgrade
     the game's Frame Generation (multi frame generation on RTX 50): what the NVIDIA app's "DLSS override" does on Windows. `dlss_latest=0` /
     `DELAY_DLSS_LATEST=0` for DLSS alone.
-  - AMD RX 9000 (RDNA 4: graphics IP 12 in `ip_discovery`, Navi 48/44 PCI ids as a fallback): `PROTON_FSR4_UPGRADE=1`. Protons built from
-    the Proton-CachyOS sources (proton-delayos, GE) run FSR 4 in games that ship FSR 3.1; others ignore it. Not on RDNA 3 and older (FSR 4 runs
+  - AMD RX 9000 (RDNA 4: graphics IP 12 in `ip_discovery`, Navi 48/44 PCI ids as a fallback): `PROTON_FSR4_UPGRADE=1`. Only GE-Proton honours it: it runs FSR 4 in games that ship FSR 3.1; other Protons (including proton-delayos) ignore it. Not on RDNA 3 and older (FSR 4 runs
     emulated there and costs more than it gives).
-  - Intel GPU: `PROTON_XESS_UPGRADE=1` (the latest XeSS library, same Protons).
+  - Intel GPU: `PROTON_XESS_UPGRADE=1` (the latest XeSS library, GE-Proton only).
 - NVIDIA Smooth Motion (driver 590+, RTX 40/50): driver frame generation for games without DLSS Frame Generation. Off by default because it adds
   input latency: `smooth_motion=1` in `gaming.conf` or `DELAY_SMOOTH_MOTION=1 delay-game %command%` (`NVPRESENT_ENABLE_SMOOTH_MOTION=1`).
 - Resizable BAR is a firmware setting ("Re-Size BAR Support" + "Above 4G Decoding"). `sudo delay-diag` shows the window of each GPU
@@ -309,7 +297,7 @@ Not forced. Put `delay-game %command%` in the Steam launch options of the game y
 
 ## Risks and limits
 
-- **Trusting an external repository:** With the CPU-optimized packages on, most system packages come built and signed by CachyOS. If the CachyOS repository stalls or its key changes, updates are blocked. In that case return to Arch with `delay-cpu-opt disable`.
-- **Breakage from updates:** The CachyOS repositories can be a few days ahead of or behind Arch. Packages DelayOS builds itself (such as `kwin-effect-rounded-corners-git`) must be rebuilt when KWin is upgraded. This is a general `pacman -Syu` issue and is the same with the optimized repositories.
+- **Trusting the level repositories:** With the CPU-optimized packages on, the rebuilt packages come built and signed by DelayOS. If a level repository stalls or its key changes, updates are blocked. In that case return to Arch with `delay-cpu-opt disable`.
+- **Breakage from updates:** The level repositories can be a few days behind Arch. Packages DelayOS builds itself (such as `kwin-effect-rounded-corners-git`) must be rebuilt when KWin is upgraded. This is a general `pacman -Syu` issue and is the same with the optimized repositories.
 - **When changing CPUs:** A disk that used v4/znver4 packages will not boot if moved to a PC without AVX-512. Run `delay-cpu-opt disable` before moving it.
 - **Virtual machines:** If the host CPU is visible as is, it is installed for that level. The same applies as above when moving a VM to another host.

@@ -7,7 +7,7 @@ DelayOS가 어떤 PC에서 설치·실행되는지, 무엇을 시험했는지, �
 
 | 항목 | 상태 | 내용 |
 |---|---|---|
-| x86-64-v1 (SSE2만: SSE3/SSSE3/SSE4/POPCNT/AVX 없음) | ✅ | 커널 `linux-delayos`는 `CONFIG_GENERIC_CPU=y`, `X86_64_VERSION=1`(PKGBUILD `_processor_opt=generic_v1`), Arch 공식 패키지와 DelayOS 기본 저장소 `[delayos]`(`-march=x86-64`), AUR 빌드(`makepkg.conf.d/delayos.conf` `-march=x86-64`) 모두 v1. 최적화 저장소(`[delayos-v3/v4/znver4]`, CachyOS)와 `linux-delayos-v3`는 `delay-cpu-opt`가 glibc 로더(`ld.so --help`)로 지원을 확인한 CPU에서만 켬 |
+| x86-64-v1 (SSE2만: SSE3/SSSE3/SSE4/POPCNT/AVX 없음) | ✅ | 커널 `linux-delayos`는 `CONFIG_GENERIC_CPU=y`, `X86_64_VERSION=1`(PKGBUILD `_processor_opt=generic_v1`), Arch 공식 패키지와 DelayOS 기본 저장소 `[delayos]`(`-march=x86-64`), AUR 빌드(`makepkg.conf.d/delayos.conf` `-march=x86-64`) 모두 v1. 최적화 저장소(`[delayos-v3/v4/znver4]`)와 `linux-delayos-v3`는 `delay-cpu-opt`가 glibc 로더(`ld.so --help`)로 지원을 확인한 CPU에서만 켬 |
 | x86-64-v2/v3/v4, Zen 4/5 | ✅ | 설치 때 `delay-cpu-opt`가 수준을 감지해 맞는 저장소를 켬(9950X3D 호스트 VM에서 znver4) |
 | 32비트 전용 CPU (i686) | ❌ | Arch Linux가 x86_64만 지원 |
 | 비용 | — | 커널이 v1이라 v3 전용 명령은 커널에서 런타임 분기(AVX2 memcpy, crypto 등은 커널이 CPU를 보고 고름)로 씀. 사용자 공간의 핫패스(Mesa, Qt, KWin)는 v3/v4/znver4 저장소가 대체 |
@@ -55,7 +55,7 @@ VMware, 2 vCPU, 공개 ISO(2026.11.29) + 이번 변경(Lite 막대, unsquashfs �
 | GPU | 드라이버 | 상태 |
 |---|---|---|
 | NVIDIA Turing 이상 (GTX 16xx, RTX) | linux-delayos-nvidia-open(미리 빌드) + 32비트 + VA-API(`libva-nvidia-driver`, 이번에 추가) | ☑️ `delay-gpu-setup`이 설치. Turing 노트북 런타임 절전 |
-| NVIDIA Maxwell/Pascal/Volta (GTX 750–10xx) | nvidia-580xx (CPU 최적화/CachyOS 저장소가 켜지면) 그 전에는 nouveau | ⚠️ |
+| NVIDIA Maxwell/Pascal/Volta (GTX 750–10xx) | nvidia-580xx (AUR 전용), 설치 전에는 nouveau | ⚠️ |
 | NVIDIA Kepler 이전 (GTX 600/700 일부 이하) | nouveau (+ NVK Vulkan은 Kepler 이상에서 일부) | ⚠️ 470xx/390xx는 Wayland(GBM)를 제대로 못 해 넣지 않음 |
 | AMD GCN 1/2 (HD 7000, R7/R9 200) | amdgpu 강제(`si_support/cik_support=1`) → RADV Vulkan | ☑️ |
 | AMD GCN 3 이상, RDNA | amdgpu + RADV | ☑️ |

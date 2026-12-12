@@ -1,9 +1,7 @@
 # DelayOS: desktop services that must answer while a game keeps every core busy.
-# The CachyOS rules (00-default) put the D-Bus brokers in "Service" (nice 10) and NetworkManager,
-# power-profiles-daemon and kded6 in "BG_CPUIO" (nice 16, SCHED_IDLE, idle I/O). Under full load a
-# SCHED_IDLE task only runs when a core is free, so D-Bus round trips (volume keys, notifications,
-# the gaming-mode switch, GameMode's own registration) waited behind the game.
-# This directory is read after 00-default, and a later rule with the same name replaces the earlier one.
+# Under full load a SCHED_IDLE or nice 10+ task only runs when a core is free, so D-Bus round trips (volume keys,
+# notifications, the gaming-mode switch, GameMode's own registration) would wait behind the game: the brokers stay at
+# nice 0, NetworkManager, power-profiles-daemon and kded6 just below.
 { "name": "dbus-broker", "nice": 0, "sched": "normal", "ioclass": "best-effort", "ionice": 4 }
 { "name": "dbus-broker-launch", "nice": 0, "sched": "normal", "ioclass": "best-effort", "ionice": 4 }
 { "name": "dbus-daemon", "nice": 0, "sched": "normal", "ioclass": "best-effort", "ionice": 4 }

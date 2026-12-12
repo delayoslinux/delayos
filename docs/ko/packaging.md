@@ -108,7 +108,7 @@ sudo pacman -Sy --overwrite '*' delayos-desktop
 
 이름이 다르므로 `linux-delayos`(모든 x86-64용)는 항상 설치된 채로 GRUB의 대체 항목으로 남습니다. 수준별 커널은 `delay-cpu-opt kernel install`로 고릅니다. 커널을 CPU 수준에 맞춰 얻는 프레임 차이는 보통 1% 안팎이므로 v4와 znver4 커널은 빌드 시간이 남을 때만 만들어도 됩니다.
 
-**소스와 패치 (7.3.6-3부터):** DelayOS 커널은 kernel.org의 공식 안정판(`linux-7.3.7.tar.xz`)을 받아 kernel.org PGP 서명(`.tar.sign`, Linus Torvalds·Greg Kroah-Hartman 키, `kernel/pgp-keys/`)으로 확인한 뒤 아래 패치만 얹습니다. 7.3.6-1까지는 CachyOS가 패치를 미리 적용한 소스 묶음을 썼습니다. 빌드 옵션과 PKGBUILD 구조는 원래 CachyOS의 `linux-cachyos` PKGBUILD에서 가져왔습니다(GPL-2.0, PKGBUILD 머리말에 출처 표기). 패치는 모두 원 저작자의 머리말(저작자·서명)을 그대로 둡니다. 7.3.7-1(라운드 15)에서 `0007`(Rust `-Cprofile-sample-use`)은 본선에 들어가 빠졌고, `0003`(BBRv3)은 `tcp_disconnect()`의 문맥 한 줄만 7.3.7에 맞췄습니다(docs/reports/round15-kernel.md).
+**소스와 패치 (7.3.6-3부터):** DelayOS 커널은 kernel.org의 공식 안정판(`linux-7.3.7.tar.xz`)을 받아 kernel.org PGP 서명(`.tar.sign`, Linus Torvalds·Greg Kroah-Hartman 키, `kernel/pgp-keys/`)으로 확인한 뒤 아래 패치만 얹습니다. 빌드 옵션과 PKGBUILD 구조는 DelayOS 자체 것입니다. 패치는 모두 원 저작자의 머리말(저작자·서명)을 그대로 둡니다. 7.3.7-1(라운드 15)에서 `0007`(Rust `-Cprofile-sample-use`)은 본선에 들어가 빠졌고, `0003`(BBRv3)은 `tcp_disconnect()`의 문맥 한 줄만 7.3.7에 맞췄습니다(docs/reports/round15-kernel.md).
 
 | 패치 | 출처(고정) | 하는 일 |
 |---|---|---|
@@ -117,31 +117,31 @@ sudo pacman -Sy --overwrite '*' delayos-desktop
 | BORE `0001-linux7.3-rc2-bore-7.0.0.patch` | firelzrd/bore-scheduler `575c13bd`, stable | BORE 스케줄러 7.0.0 (`CONFIG_SCHED_BORE`, `/proc/sys/kernel/sched_bore`) |
 | `0003-tcp-bbr3-google-bbr-v3-2026-09-16-01.patch` | google/bbr 브랜치 `bbr-v3-2026-09-16-01` (커밋 14개, `git format-patch`) | TCP BBRv3 (`tcp_bbr3`, 이름 `bbr3`) |
 | `0004-tcp-DEFAULT_BBR3-sets-DEFAULT_TCP_CONG.patch` | DelayOS | `CONFIG_DEFAULT_BBR3`가 기본값을 `"bbr3"`로 만들게 함 (Google 패치에 빠진 한 줄) |
-| `dkms-clang.patch` | CachyOS/kernel-patches `0551280a` | Clang으로 빌드한 커널에 DKMS 모듈(nvidia-open 등)이 빌드되도록 경고-오류 몇 개를 끔 |
-| `0005-drm-gud-build-gud_connector-with-O2.patch` | DelayOS | -O3에서 `gud_connector.c`의 FORTIFY 검사가 거짓 양성으로 링크를 멈추게 해 이 파일만 -O2로 빌드 (CachyOS는 해당 안정판 커밋을 되돌림) |
-| `0006-rust-Allow-BTF-generation-with-Rust-LTO.patch` | CachyOS/linux `962bee17` (Peter Jung, 원 저작자) | ThinLTO + BTF 커널에서도 `CONFIG_RUST`를 켤 수 있게 함 (패치한 pahole 1:1.32-2 필요). 없으면 Rust 드라이버(Waydroid용 binder, nova-core)와 DRM 패닉 QR 코드가 빠집니다 |
+| `0005-drm-gud-build-gud_connector-with-O2.patch` | DelayOS | -O3에서 `gud_connector.c`의 FORTIFY 검사가 거짓 양성으로 링크를 멈추게 해 이 파일만 -O2로 빌드 |
+| `0006-rust-Allow-BTF-generation-with-Rust-LTO.patch` | DelayOS 자체 패치(RUST를 Clang LTO + BTF와 함께 유지) | ThinLTO + BTF 커널에서도 `CONFIG_RUST`를 켤 수 있게 함 (`packages/pahole`의 DelayOS pahole 빌드 필요: Arch pahole에 Alan Derk의 업스트림 dwarf_loader 패치를 더한 것). 없으면 Rust 드라이버(Waydroid용 binder, nova-core)와 DRM 패닉 QR 코드가 빠집니다 |
 | `0007-kbuild-rust-support-stabilized-Cprofile-sample-use.patch` | 본선 `1178120c3bed` (Miguel Ojeda, 7.3.x 안정판 대상, 7.3.6에는 아직 없음) | rustc 1.100부터 `-Zprofile-sample-use`가 `-Cprofile-sample-use`로 바뀌어 AutoFDO 프로파일 빌드가 Rust 단계에서 멈추는 문제 수정 |
 
 -O3는 패치 없이 `KCFLAGS=-O3 KRUSTFLAGS=-Copt-level=3`로 줍니다(커널의 -O2 뒤에 붙음). sched-ext, ntsync, futex2(Wine/Proton), MGLRU, amd-pstate는 7.3 본선에 있어 패치가 필요 없습니다. `prepare()`는 설정을 다시 쓴 뒤 DelayOS가 기대하는 옵션(BORE, sched-ext, 1000Hz, 완전 선점, full LTO, BBRv3 기본, zstd 모듈, 모듈 서명, 잠금 강제 안 함, `uname -r` 끝 `-delayos`, 기본 호스트 이름 `delayos`)을 확인하고 하나라도 빠지면 빌드를 멈춥니다.
 
-CachyOS 소스 묶음(`cachyos-7.3.6-1`)에 들어 있던 것과 DelayOS의 선택:
+Clang 커널의 DKMS(nvidia-open 등)는 커널 헤더 패키지 `linux-delayos-headers`가 처리합니다. 외부 모듈에 한해 kbuild `-Werror` 플래그 4개(unknown-warning-option, unused-command-line-argument, strict-prototypes, incompatible-pointer-types)를 경고로 바꾸므로 이를 위한 커널 패치는 필요 없습니다.
 
-| CachyOS 브랜치/패치 | 선택 | 이유 |
+그 밖의 옵션·패치에 대한 DelayOS의 선택:
+
+| 옵션 또는 패치 | 선택 | 이유 |
 |---|---|---|
-| BORE (`0001-bore-cachy.patch`) | 유지 (원본: firelzrd) | DelayOS 기본 스케줄러 |
-| BBRv3 (`7.3/bbr3`, Natalenko 이식본) | 유지 (원본: google/bbr) | 기본 혼잡 제어. CachyOS 이식본은 `bbr3`라는 별도 모듈이라 이전 설정의 `DEFAULT_TCP_CONG="bbr"`은 실제로 BBRv1이었습니다. 이제 `bbr3`가 기본이고 sysctl도 `bbr3`입니다 |
+| BORE | 유지 (원본: firelzrd) | DelayOS 기본 스케줄러 |
+| BBRv3 (`7.3/bbr3` 이식본) | 유지 (원본: google/bbr) | 기본 혼잡 제어. BBRv3는 `bbr3`라는 별도 모듈이라 이전 설정의 `DEFAULT_TCP_CONG="bbr"`은 실제로 BBRv1이었습니다. 이제 `bbr3`가 기본이고 sysctl도 `bbr3`입니다 |
 | x86-64 ISA/Zen 4 옵션 (`arch/x86: Add x86_64 ISA and Zen4…`) | 유지 (원본: graysky) | v3/v4/znver4 패키지 |
 | `-O3` Kconfig (`Restore CONFIG_OPTIMIZE_FOR_PERFORMANCE_O3`) | 대체 | `KCFLAGS`/`KRUSTFLAGS`로 같은 결과 |
-| `dkms-clang.patch` | 유지 | nvidia-open DKMS |
-| `CONFIG_CACHY` 묶음 (EEVDF 조정, swappiness 100, readahead 256K, 압축·워터마크 부스트 끔, THP 백그라운드 회수, lru-gen 작업 집합 보호, 분할 잠금 완화 끔, BFQ/mq-deadline 기본) | 제외 | BORE가 EEVDF 조정을 대신하고, 대부분은 DelayOS의 sysctl·tmpfiles·udev 규칙이 이미 같은 값을 줍니다(`vm.swappiness`, `vm.compaction_proactiveness=0`, `vm.watermark_boost_factor=0`, `lru_gen/min_ttl_ms=1000`, `kernel.split_lock_mitigate=0`, `60-ioschedulers.rules`). readahead 크기와 THP 백그라운드 회수는 본선 기본값입니다 |
+| 추가 커널 조정 묶음 (EEVDF 조정, swappiness 100, readahead 256K, 압축·워터마크 부스트 끔, THP 백그라운드 회수, lru-gen 작업 집합 보호, 분할 잠금 완화 끔, BFQ/mq-deadline 기본) | 제외 | BORE가 EEVDF 조정을 대신하고, 대부분은 DelayOS의 sysctl·tmpfiles·udev 규칙이 이미 같은 값을 줍니다(`vm.swappiness`, `vm.compaction_proactiveness=0`, `vm.watermark_boost_factor=0`, `lru_gen/min_ttl_ms=1000`, `kernel.split_lock_mitigate=0`, `60-ioschedulers.rules`). readahead 크기와 THP 백그라운드 회수는 본선 기본값입니다 |
 | ADIOS I/O 스케줄러 | 제외 | DelayOS udev 규칙은 bfq/mq-deadline/kyber만 씁니다 |
 | ACS override | 제외 | VFIO 패스스루를 쓰지 않고, EAC 커널은 원래 끕니다 |
 | v4l2loopback, VHBA 내장 | 대체 / 제외 | v4l2loopback은 이미지에 `linux-delayos-v4l2loopback`으로 들어갑니다(OBS 가상 카메라, `-nvidia-open`·`-xpadneo`처럼 커널과 함께 빌드). VHBA는 필요하면 `vhba-module-dkms` |
 | 비특권 user namespace sysctl, PREEMPT_RT EXPERT 의존 제거, Kconfig.hz 추가 주파수, GCC SMS, LLVM machine pipeliner, 분기 힌트, `list` always_inline, evdev call_rcu, TSC directsync, AMD bus master 검사, Intel 리매핑 NVMe, swap readahead 끔 | 제외 | 본선 기본 동작으로 충분하거나 DelayOS가 쓰지 않는 옵션 |
-| `7.3/sched`, `7.3/fixes`, `7.3/zram`, `7.3/amd-iommu`, `7.3/hdmi`, `7.3/vesa-dsc-bpp`, `7.3/snd-codecs`, `7.3/t2` | 제외 | 본선 안정판으로 들어올 수정·하드웨어 지원(T2 Mac, 갤럭시 북 사운드, HDMI 2.1 VRR 등). DelayOS 대상 하드웨어에 꼭 필요한 것이 생기면 원래 메일링 리스트 패치에서 따로 가져옵니다 |
+| NVIDIA open 모듈 수정 | 유지 (로컬 파일, 원 저작자 표기 그대로, 두 커널 모두) | 패키지 안에서 빌드하는 nvidia-open 모듈용. r8125 모듈은 이제 없습니다: 메인라인 r8169가 RTL8125/8126을 구동합니다 |
 | `misc/nvidia/*`, `misc/r8125/0001-Remove-rtltool.patch` | 유지 (`misc/nvidia`는 두 커널 모두, r8125는 `linux-delayos-eac`만) | 패키지 안에서 빌드하는 nvidia-open·r8125 모듈용 |
 
-**커널 프로파일 (AutoFDO / Propeller):** Clang이 실제 실행 경로에 맞춰 커널 코드를 배치·인라인하게 하는 프로파일 기반 빌드입니다(CachyOS 방식, https://docs.kernel.org/dev-tools/autofdo.html).
+**커널 프로파일 (AutoFDO / Propeller):** Clang이 실제 실행 경로에 맞춰 커널 코드를 배치·인라인하게 하는 프로파일 기반 빌드입니다(참고: https://docs.kernel.org/dev-tools/autofdo.html).
 
 1. **프로파일 수집 (실제 PC):** `sudo tools/profile/delay-kprofile [-m 10..20]`. 분기 기록(AMD Zen 4/5 LBRv2, Zen 3 BRS, Intel LBR)이 되는지 먼저 확인하고(`--check`), 평소 사용과 게임을 하는 동안 커널 샘플만(`:k`) 시스템 전체에서 녹화합니다. 결과 폴더(`~/delay-kprofile-<날짜>`, 라이브 USB에서는 꽂혀 있는 쓰기 가능한 USB)에는 `perf.data.zst`, 커널 버전(`kernel-release.txt`), 빌드 ID, 사용한 이벤트가 들어갑니다. 가상 머신에서는 분기 기록이 없어 쓸 수 없습니다(VMware vPMU 확인: 사이클 샘플은 되지만 `perf record -b` 실패).
 2. **vmlinux 보관:** 프로파일은 **그 PC가 실행한 바로 그 커널의 디버그 정보 있는 vmlinux**로만 변환됩니다. `build.sh`와 `repo-build.sh kernel`은 모든 커널(일반, 수준별, EAC)을 `_build_debug=yes`로 빌드하고 `linux-delayos-dbg`(`/usr/src/debug/linux-delayos/vmlinux`)를 ISO/저장소에 넣지 않고 따로 보관합니다: `build.sh`는 `$WORK/../kernel-dbg/`(빌드 VM에서는 `/mnt/work/kernel-dbg/`), `repo-build.sh`는 `$DELAYOS_REPO_STATE/kernel-dbg/`. 이 파일은 지우지 마세요. 7.3.6-3은 보관되지 않았습니다(헤더 패키지의 vmlinux는 strip되어 있고 `src/`는 빌드 뒤 지웠습니다). 7.3.6-3 프로파일을 쓰려면 같은 PKGBUILD·같은 툴체인(clang 23.1.5, rust 1.100, pahole 1:1.32-2)으로 `_build_debug=yes` 빌드를 한 번 더 해서 vmlinux를 다시 만드세요(코드 주소가 같아야 하므로 `perf buildid-list`의 빌드 ID 대신 주소로 확인).
@@ -172,18 +172,17 @@ CachyOS 소스 묶음(`cachyos-7.3.6-1`)에 들어 있던 것과 DelayOS의 선�
 
 ### 3. Proton (`proton-delayos`)
 
-소스는 Proton-CachyOS(Valve Proton + CachyOS/GE 패치)입니다. 업스트림 문서(`BUILDING.md`)대로 Valve의 Proton SDK 컨테이너(Steam Linux Runtime) 안에서 podman으로 빌드합니다: `packages/proton-delayos/build-proton.sh`. makepkg는 결과물(`redist`)을 `/usr/share/steam/compatibilitytools.d/proton-delayos`로 포장만 합니다.
+소스는 Valve의 Proton(github.com/ValveSoftware/Proton, 태그 `proton-11.0-3`)이고 DelayOS 플래그로 빌드합니다. 업스트림 문서(`BUILDING.md`)대로 Valve의 Proton SDK 컨테이너(Steam Linux Runtime) 안에서 podman으로 빌드합니다: `packages/proton-delayos/build-proton.sh`. makepkg는 결과물(`redist`)을 `/usr/share/steam/compatibilitytools.d/proton-delayos`로 포장만 합니다. 재포장(repack) 모드는 없어졌고, FSR4/XeSS "업그레이드" 변수는 GE-Proton에서만 적용됩니다.
 
 - 필요한 것: 소스 약 15GB, 빌드 트리 약 40GB, SDK 이미지 약 6GB, 합쳐 60GB 이상의 빈 디스크. Wine을 64비트와 32비트로 두 번, DXVK, vkd3d-proton, GStreamer, FFmpeg을 컴파일합니다.
 - 우리 VM에서의 예상: 첫 빌드 4~6시간. RAM 10GB는 최소선이어서 스크립트가 작업 수를 RAM/1.5GB로 제한합니다(8코어 중 6개). 스왑이 있어야 합니다. 24 vCPU, 24 GB 빌드 VM(작업 15개)에서 실측: 첫 빌드 60분, ccache가 있으면 25~50분.
-- 소스 빌드가 기본입니다(2026-12-01 실측). 소스는 `CachyOS/proton-cachyos` 태그 `cachyos-11.0-20261015-slr`(커밋 `26827b131c93a1ef9e29f27e0260f1051fccbff5`)이며 빌드 정보는 설치된 `delayos-build.txt`에 남습니다. `[delayos]`의 `proton-delayos`는 `-O3 -march=nocona -mtune=core-avx2`로 빌드합니다(모든 64비트 CPU. x86-64-v3, znver5, LTO, CachyOS 릴리스와의 A/B 수치는 [gaming-performance.md](gaming-performance.md)의 "Proton 빌드 플래그"). 수준별 빌드 두 가지는 `--level`로 만들 수 있지만 기본으로는 만들거나 게시하지 않습니다(Zen 5에서 generic 대비 힙 −2%, 나머지 동일): `proton-delayos-znver4`(`-march=znver4 -mtune=znver4`, `[delayos-znver4]`, Zen 4/5), `proton-delayos-znver5`(`-march=znver5 -mtune=znver5`, `[delayos-znver5]`, Zen 5 전용). 모두 같은 경로와 같은 도구 이름 `proton-delayos`로 설치되고 서로 충돌하므로 `delay-steam-compat`와 Steam은 그대로 씁니다. `delay-cpu-opt`는 CPU 수준이 znver5이면 `proton-delayos-znver5`로(켜진 저장소에 Zen 5 빌드가 없으면 `proton-delayos-znver4`로), znver4이면 `proton-delayos-znver4`로 바꿉니다. 컴파일러가 GCC일 때 업스트림 Makefile이 `-mno-avx -mno-avx2 -mno-avx512f`를 덧붙이므로 이득은 BMI/BMI2와 스케줄링 모델 쪽이고 256비트 벡터 코드가 아닙니다. SDK의 rustc가 `-Ctarget-cpu=znver4`에서 죽어서 Rust 코드는 znver4에서도 x86-64-v3로 컴파일합니다.
+- 소스 빌드가 기본입니다(2026-12-01 실측). 소스는 Valve의 `ValveSoftware/Proton` 태그 `proton-11.0-3`이며 빌드 정보는 설치된 `delayos-build.txt`에 남습니다. `[delayos]`의 `proton-delayos`는 `-O3 -march=nocona -mtune=core-avx2`로 빌드합니다(모든 64비트 CPU. x86-64-v3, znver5, LTO와의 A/B 수치는 [gaming-performance.md](gaming-performance.md)의 "Proton 빌드 플래그"). 수준별 빌드 두 가지는 `--level`로 만들 수 있지만 기본으로는 만들거나 게시하지 않습니다(Zen 5에서 generic 대비 힙 −2%, 나머지 동일): `proton-delayos-znver4`(`-march=znver4 -mtune=znver4`, `[delayos-znver4]`, Zen 4/5), `proton-delayos-znver5`(`-march=znver5 -mtune=znver5`, `[delayos-znver5]`, Zen 5 전용). 모두 같은 경로와 같은 도구 이름 `proton-delayos`로 설치되고 서로 충돌하므로 `delay-steam-compat`와 Steam은 그대로 씁니다. `delay-cpu-opt`는 CPU 수준이 znver5이면 `proton-delayos-znver5`로(켜진 저장소에 Zen 5 빌드가 없으면 `proton-delayos-znver4`로), znver4이면 `proton-delayos-znver4`로 바꿉니다. 컴파일러가 GCC일 때 업스트림 Makefile이 `-mno-avx -mno-avx2 -mno-avx512f`를 덧붙이므로 이득은 BMI/BMI2와 스케줄링 모델 쪽이고 256비트 벡터 코드가 아닙니다. SDK의 rustc가 `-Ctarget-cpu=znver4`에서 죽어서 Rust 코드는 znver4에서도 x86-64-v3로 컴파일합니다.
 - 텍스트 음성(OpenFST, VOSK, Kaldi, Piper)은 뺐습니다(`--without-tts`, `PROTON_TTS=1`로 켬): Piper가 받는 onnxruntime 1.14.1 주소(github.com/microsoft/onnxruntime)가 2026-12-01에 404였습니다. 설치 크기는 재포장본 1.69GB에서 1.59GB로, 패키지는 545MB에서 504MB로 줄었습니다.
 - (18라운드) 패키지 다이어트. 11.0-20261015 트리(1612 MiB)에서 측정했습니다. `package()`가 wine-mono의 `lib/mono/*-api` 폴더(98 MiB)를 지웁니다. 컴파일러가 .NET 버전을 맞출 때 쓰는 참조용 어셈블리이고, 런타임은 이 파일을 실행하지 않습니다. 프로그램은 `gac/`와 `4.5/`에서 실행됩니다. 그다음 내용이 같은 파일을 하드 링크로 합칩니다(`hardlink --ignore-time`). `default_pfx/`에는 `lib/`의 DLL 사본이 있고, gecko에도 같은 파일이 반복되며, `vrclient.so`와 `vrclient_x64.so`는 같은 파일입니다. 둘을 합쳐 113 MiB가 줄어 1499 MiB가 됩니다(위의 텍스트 음성 제외분과 별도). 링크는 `rsync -aH`로 유지됩니다. Proton은 이 파일을 각 프리픽스로 복사하거나 링크하고, pacman은 읽기 전용으로 설치하므로, 다른 이름을 통해 공유 파일이 바뀌는 일은 없습니다.
 - (18라운드) 빌드 시간. `PROTON_CCACHE=1`(기본)이면 업스트림의 `--enable-ccache`를 쓰고, 캐시는 `$PROTON_WORK/ccache`(최대 12 GB, 압축)에 둡니다. 같은 수준·같은 최적화 단계를 다시 빌드하거나 실패 후 재시도할 때 4~6시간을 처음부터 다시 하지 않고 바뀐 부분만 컴파일합니다. 빈 공간이 75 GB보다 적으면 쓰지 않습니다.
 - 일부러 남긴 것: 추가 구성요소(`dxvk-sarek`은 Vulkan 1.3 + descriptor indexing이 없는 GPU에서 자동으로 쓰여 오래된 GPU가 계속 돌아갑니다. d7vk, 저지연 DXVK/vkd3d, vkBasalt, pyroveil, Discord 브리지는 게임별 옵션), wine-gecko와 wine-mono 자체(런처와 .NET 게임), 글꼴, 32비트 Unix 쪽(`--enable-wow64`로 뺄 수 있지만 모든 32비트 게임이 WoW64 변환을 거치게 되고, 여기서는 검증하지 않았습니다).
 - 실측(Ryzen 9 9950X3D, VMware, plink.exe -V 콜드 스타트, 교차 A/B 16회): 재포장 중앙값 1143ms, v3 1144ms, znver4 1148ms. 시작 시간 차이는 없습니다(오차 범위).
-- `tools/repo-build.sh proton --proton-repack`: CachyOS가 배포한 SLR 빌드를 우리 이름으로 다시 포장합니다(몇 분). 우리 빌드가 아니라는 점이 Steam에 보이는 이름("CachyOS build")에 적힙니다. 소스 빌드를 돌리기 전까지의 임시 수단입니다.
-- `delay-steam-compat`의 우선순위: `proton-delayos` → `proton-cachyos-slr` → `proton-cachyos` → 최신 GE-Proton.
+- `delay-steam-compat`의 우선순위: `proton-delayos` → 최신 GE-Proton.
 
 ### 4. 수준별 선별 재빌드 (`packages/repo/curated.list`)
 
@@ -199,15 +198,15 @@ CachyOS 소스 묶음(`cachyos-7.3.6-1`)에 들어 있던 것과 DelayOS의 선�
 넣지 않은 것:
 
 - `glibc`, `gcc`, `llvm`: 잘못되면 시스템 전체가 망가지고, glibc는 이미 실행 중에 CPU별 구현을 고릅니다(IFUNC).
-- `wine`, `dxvk`, `vkd3d`: 게임은 Proton 안의 것을 씁니다. CachyOS도 Wine/Proton은 일부러 일반 타깃으로 빌드합니다.
+- `wine`, `dxvk`, `vkd3d`: 게임은 Proton 안의 것을 씁니다.
 - `plasma-workspace`: Qt와 KWin에 비해 뜨거운 경로가 적고 KDE 릴리스마다 다시 빌드해야 합니다.
 
 빌드 방식:
 
 - Arch의 PKGBUILD를 그대로 씁니다. `gitlab.archlinux.org/archlinux/packaging/packages/<이름>`에서 Arch 저장소에 지금 있는 버전의 태그를 체크아웃합니다.
 - devtools의 깨끗한 chroot(`makechrootpkg -c`)에서 빌드합니다. chroot의 `pacman.conf`에는 우리 풀이 맨 위에 있어서 `qt6-declarative`는 우리 `qt6-base`를 상대로 빌드됩니다. `curated.list`의 순서가 빌드 순서입니다.
-- `makepkg.conf`는 수준별로 생성합니다(`tools/repo-common.sh`의 `gen_makepkg_conf`). CachyOS 빌더와 같은 값입니다: `-O3`, Arch의 보안 플래그, `-flto=auto`, 프레임 포인터 없음, 디버그 패키지 없음, v3 이상에 `-mpclmul`과 `GOAMD64`, Rust `target-cpu`.
-- `CARCH`는 `x86_64` 그대로 두고 패키지에 찍히는 아키텍처만 바꿉니다. CachyOS는 이것 때문에 makepkg를 패치했지만(`PACKAGECARCH`), 여기서는 생성한 `makepkg.conf`가 makepkg의 `get_pkg_arch` 함수를 다시 정의합니다. makepkg가 바뀌어 이 방법이 통하지 않게 되면 `repo-build.sh`가 빌드 결과의 아키텍처를 확인하다가 멈춥니다.
+- `makepkg.conf`는 수준별로 생성합니다(`tools/repo-common.sh`의 `gen_makepkg_conf`). 값은 다음과 같습니다: `-O3`, Arch의 보안 플래그, `-flto=auto`, 프레임 포인터 없음, 디버그 패키지 없음, v3 이상에 `-mpclmul`과 `GOAMD64`, Rust `target-cpu`.
+- `CARCH`는 `x86_64` 그대로 두고 패키지에 찍히는 아키텍처만 바꿉니다. 여기서는 생성한 `makepkg.conf`가 makepkg의 `get_pkg_arch` 함수를 다시 정의합니다. makepkg가 바뀌어 이 방법이 통하지 않게 되면 `repo-build.sh`가 빌드 결과의 아키텍처를 확인하다가 멈춥니다.
 - 소스의 PGP 서명 검사는 건너뜁니다(`--skippgpcheck`). 체크섬은 Arch의 PKGBUILD에 고정된 값으로 검사합니다.
 
 **버전 규칙:** `pkgrel`에 `.1`을 붙입니다(`1.5.7-2` → `1.5.7-2.1`, 같은 버전을 다시 빌드하면 `.2`). pacman의 비교에서 Arch의 같은 릴리스보다 크고 다음 릴리스보다 작습니다. `.delayos1` 같은 글자 접미사는 쓸 수 없습니다. pacman은 글자로 끝나는 쪽을 더 **낮은** 버전으로 보기 때문에(`2.delayos1` < `2`) 저장소를 켠 직후 Arch 빌드가 "더 새것"으로 남습니다. DelayOS 빌드는 아키텍처(`x86_64_v3`)와 Packager(`DelayOS Build`)로 구분합니다.
@@ -275,7 +274,7 @@ sudo DELAYOS_REPO_KEY=... GITHUB_TOKEN=... tools/repo-update.sh --publish
 
 - `delay-cpu-opt repo-setup`: `[delayos]` 블록을 넣고 키를 확인합니다. 설치할 때 한 번 실행됩니다.
 - `delay-cpu-opt enable`: 기본 소스가 `delayos`입니다. CPU가 지원하는 수준의 저장소가 게시되어 있는지 확인하고(Zen 5는 znver5 → znver4 → v4 → v3, 그 밖에는 znver4 → v4 → v3 순으로 내려가며 찾음) 수준 블록을 넣은 뒤 `pacman -Syu`를 실행합니다. 게시된 수준이 없으면 아무것도 바꾸지 않고 종료 코드 3으로 끝납니다.
-- `delay-cpu-opt enable --source cachyos`: 이전 동작(CachyOS 저장소)입니다. 설치 프로그램에서는 커널 옵션 `delayos.cpuopt.source=cachyos`로 고릅니다. 두 소스를 동시에 켤 수는 없습니다(`disable` 뒤에 바꿉니다).
+- `delay-cpu-opt enable --source delayos`: 여전히 받아들입니다(기본값). DelayOS 자체 수준별 저장소(`[delayos-v3]`, `[delayos-v4]`, `[delayos-znver4]`, `[delayos-znver5]`)만 쓰고, 외부 저장소·키·키링은 다루지 않습니다.
 - `delay-cpu-opt disable`: 수준 블록을 지우고 아키텍처가 `x86_64_v3/v4`인 패키지를 Arch 빌드로 되돌립니다. `[delayos]`는 그대로 둡니다.
 
 ## 위험과 한계
@@ -287,4 +286,3 @@ sudo DELAYOS_REPO_KEY=... GITHUB_TOKEN=... tools/repo-update.sh --publish
 - **`get_pkg_arch` 재정의**는 makepkg 내부 함수에 기대고 있습니다. pacman 대규모 업데이트 뒤에는 `repo-build.sh --level v3 pkg:zstd`로 먼저 확인하세요.
 - **v4/znver4 빌드에는 AVX-512가 있는 빌드 호스트가 필요합니다**(테스트와 빌드 중 실행되는 도구 때문). 지금 호스트(Zen 5)는 됩니다.
 - **`/usr/local/bin`과 `/etc/systemd/system`, `/etc/pacman.d/hooks`에 패키지 파일이 있습니다.** Arch 패키징 지침과는 다르지만, 다른 스크립트와 유닛이 이 경로를 참조하고 있어 옮기지 않았습니다.
-- **`cachyos-settings`와 충돌:** `delayos-settings-base`는 CachyOS-Settings에서 가져온 파일을 같은 이름으로 갖고 있어 두 패키지를 함께 설치할 수 없습니다(`conflicts`로 표시).

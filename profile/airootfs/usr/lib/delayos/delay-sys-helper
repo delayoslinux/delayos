@@ -32,7 +32,7 @@
 #                               standard (wheel), full name, another account's password (on stdin), delete an account
 #   tools-unlock                remove a stale /var/lib/pacman/db.lck (refused while pacman runs)
 #   tools-keyring               new pacman keyring from the installed keyrings + latest keyring packages
-#   tools-mirrors               rank the Arch mirrors (cachyos-rate-mirrors, rate-mirrors or reflector;
+#   tools-mirrors               rank the Arch mirrors (rate-mirrors or reflector;
 #                               then each candidate is checked with real downloads, see below;
 #                               rate-mirrors is installed when there is none)
 #   tools-orphans [PKG...]      pacman -Rns of the orphans (pacman -Qdtq); with PKG only those of them
@@ -293,8 +293,8 @@ case "$cmd" in
     # installed keyring package, then their latest versions. The old keyring stays until that worked.
     wait_lock
     G=/etc/pacman.d/gnupg; B=/etc/pacman.d/gnupg.delay-bak
-    rings=(); for k in archlinux cachyos delayos; do [[ -s /usr/share/pacman/keyrings/$k.gpg ]] && rings+=("$k"); done
-    pkgs=(); for k in archlinux-keyring cachyos-keyring delayos-keyring; do pacman -Qq "$k" >/dev/null 2>&1 && pkgs+=("$k"); done
+    rings=(); for k in archlinux delayos; do [[ -s /usr/share/pacman/keyrings/$k.gpg ]] && rings+=("$k"); done
+    pkgs=(); for k in archlinux-keyring delayos-keyring; do pacman -Qq "$k" >/dev/null 2>&1 && pkgs+=("$k"); done
     # 순서 중요: 옛 키링을 옆으로 옮겨 두고 나서 새로 만들어요. 실패하면 아래 restore 가 옛 것을 되돌려요.
     rm -rf "$B"; [[ -d $G ]] && { mv "$G" "$B" || exit 1; }
     restore() { echo ":: failed, the previous keyring is restored" >&2; rm -rf "$G"; [[ -d $B ]] && mv "$B" "$G"; exit 1; }
@@ -308,7 +308,7 @@ case "$cmd" in
     exit 0
     ;;
   tools-mirrors)
-    # 1. rank (rate-mirrors, reflector or CachyOS's tool), 2. check the fastest ones with real downloads,
+    # 1. rank (rate-mirrors or reflector), 2. check the fastest ones with real downloads,
     # 3. write only mirrors that passed, fastest first, with Arch's own CDN mirrors as the last fallbacks.
     # A speed ranking alone is not enough: it once put first mirror.funami.tech, which is fast for one file
     # but answers HTTP 429 to the many downloads of an update, and a later pacman run failed. Each candidate
@@ -318,24 +318,18 @@ case "$cmd" in
     # nothing is written when no mirror passed.
     M=/etc/pacman.d/mirrorlist; N=$M.delay-new; W=$(mktemp -d /tmp/delay-mirrors.XXXXXX) || exit 1
     trap 'rm -rf "$W"; rm -f "$N"' EXIT
-    if command -v cachyos-rate-mirrors >/dev/null && pacman -Qq cachyos-mirrorlist >/dev/null 2>&1; then
-      cp -a "$M" "$W/before"
-      cachyos-rate-mirrors || exit $?      # ranks the Arch and the CachyOS mirrors and writes both lists itself
-      cp "$M" "$W/ranked"; cp -a "$W/before" "$M"   # the Arch list is checked below like the others
+    if ! command -v rate-mirrors >/dev/null && ! command -v reflector >/dev/null; then
+      wait_lock
+      echo ":: installing rate-mirrors"
+      "${PACMAN[@]}" -S --needed rate-mirrors || exit $?
+    fi
+    if command -v rate-mirrors >/dev/null; then
+      cc=(); [[ $(readlink /etc/localtime) == */Asia/Seoul ]] && cc=(--entry-country KR)
+      echo ":: rate-mirrors"
+      rate-mirrors --allow-root --protocol https "${cc[@]}" --save "$W/ranked" arch >/dev/null || exit 1
     else
-      if ! command -v rate-mirrors >/dev/null && ! command -v reflector >/dev/null; then
-        wait_lock
-        echo ":: installing rate-mirrors"
-        "${PACMAN[@]}" -S --needed rate-mirrors || exit $?
-      fi
-      if command -v rate-mirrors >/dev/null; then
-        cc=(); [[ $(readlink /etc/localtime) == */Asia/Seoul ]] && cc=(--entry-country KR)
-        echo ":: rate-mirrors"
-        rate-mirrors --allow-root --protocol https "${cc[@]}" --save "$W/ranked" arch >/dev/null || exit 1
-      else
-        echo ":: reflector"
-        reflector --protocol https --latest 40 --sort rate --number 24 --save "$W/ranked" || exit 1
-      fi
+      echo ":: reflector"
+      reflector --protocol https --latest 40 --sort rate --number 24 --save "$W/ranked" || exit 1
     fi
     mapfile -t cand < <(sed -nE 's/^[[:space:]]*Server[[:space:]]*=[[:space:]]*(https:\/\/[^[:space:]]+)[[:space:]]*$/\1/p' "$W/ranked" | awk '!s[$0]++' | head -n 24)
     [[ ${#cand[@]} -gt 0 ]] || { echo "no mirrors found, the list was not changed" >&2; exit 1; }
@@ -493,7 +487,7 @@ case "$cmd" in
     esac
     ;;
   cpu-opt)
-    # CPU-optimized (CachyOS x86-64-v3/v4/znver4) repositories and the matching kernel
+    # CPU-optimized ([delayos-v3/v4/znver4/znver5]) repositories and the matching kernel
     case "${1:-}" in
       enable)         exec /usr/local/bin/delay-cpu-opt enable ;;
       disable)        exec /usr/local/bin/delay-cpu-opt disable ;;

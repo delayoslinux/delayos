@@ -9,7 +9,7 @@ DelayOS provides a separate boot entry that meets these conditions, **"DelayOS (
 
 ## Why there is only the DelayOS kernel
 
-Rounds 15 to 17 also offered a second way: booting CachyOS's own EAC kernel, signed with CachyOS's key. Since round 18 DelayOS ships only its own signed kernel (`linux-delayos-eac`). Booting another distribution's kernel means the anti-cheat mode does not run DelayOS's kernel settings, and DelayOS cannot fix or update what it did not build. While Epic reviews the DelayOS key, we would rather keep everything you run made and signed by DelayOS.
+DelayOS ships only its own signed kernel (`linux-delayos-eac`). Booting another distribution's kernel means the anti-cheat mode does not run DelayOS's kernel settings, and DelayOS cannot fix or update what it did not build. While Epic reviews the DelayOS key, we would rather keep everything you run made and signed by DelayOS.
 
 ## What is prepared
 
@@ -97,15 +97,3 @@ Installing the launcher does not depend on Epic's key approval. Fortnite (EAC v2
 - If you choose a normal entry in the boot menu, you are in normal mode as before.
 - To remove the anti-cheat entry: `sudo rm /etc/grub.d/42_delayos-eac && sudo grub-mkconfig -o /boot/grub/grub.cfg` (for systemd-boot, delete `/boot/loader/entries/delayos-eac.conf`), and for the kernel `sudo pacman -Rns linux-delayos-eac`.
 - To remove the DelayOS certificate enrollment: `sudo mokutil --delete /usr/share/delayos/secureboot/delayos-sb-ca.cer`, then reboot and approve it in MokManager.
-
-## Removing the old CachyOS mode (installs from rounds 15 to 17)
-
-If you set up the CachyOS-signed kernel mode before, the anti-cheat card in Settings shows a **Remove** button, and `delay-eac status` prints a line about it. Or:
-
-```bash
-sudo delay-eac remove --cachyos
-```
-
-This deletes the firmware entry "CachyOS EAC", `linux-cachyos-eac` and its module packages, `cachyos-eac-signing-key`, and `EFI/cachyos-eac`, `/<machine-id>/linux-cachyos-eac` and `loader/entries/cachyos-eac.conf` on the EFI partition. Normal DelayOS and GRUB are unchanged.
-
-The CachyOS EAC CA and your own sbctl keys stay in the firmware (they start nothing on their own). To put the firmware back as it was, choose **Restore Factory Keys** in the BIOS. The factory keys include Microsoft's, so Windows and the DelayOS Secure Boot path (shim) keep booting.

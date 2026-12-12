@@ -1,17 +1,13 @@
 # proton-delayos: DelayOS's Proton (Steam Play compatibility tool).
-# Sources: Proton-CachyOS (https://github.com/CachyOS/proton-cachyos = Valve Proton + CachyOS/GE
-# patches), built by packages/proton-delayos/build-proton.sh in Valve's Proton SDK container.
-# makepkg only packages the result:
+# Source: Valve's Proton (https://github.com/ValveSoftware/Proton, a release tag, see _srctag) with its own Wine,
+# DXVK, vkd3d-proton and media submodules, built by packages/proton-delayos/build-proton.sh in Valve's Proton SDK
+# container (Steam Linux Runtime) with DelayOS's compiler flags. makepkg only packages the result:
 #
 #   tools/repo-build.sh proton                  build from source (hours), then package
-#   tools/repo-build.sh proton --proton-repack  package CachyOS's released Steam-Linux-Runtime build
-#                                               under our name (minutes; NOT our own build: stopgap
-#                                               fallback when the source build cannot run)
 #
 #   DELAYOS_PROTON_TARBALL=/path/proton-delayos-<ver>-<flavor>.tar   result of build-proton.sh
 #   DELAYOS_PROTON_FLAVOR=generic|znver4|znver5  generic (default, package proton-delayos); znver4 = proton-delayos-znver4,
 #                                           znver5 = proton-delayos-znver5
-#   DELAYOS_PROTON_REPACK=1                                 download and repackage the CachyOS build
 #
 # delay-steam-compat prefers this tool (internal name "proton-delayos") when it is installed.
 # DELAYOS_PROTON_FLAVOR=znver4 builds proton-delayos-znver4: same tool (same install path and tool name),
@@ -19,13 +15,13 @@
 # proton-delayos and conflicts with the other builds.
 _tool=proton-delayos
 _flavor=${DELAYOS_PROTON_FLAVOR:-generic}
-[[ ${DELAYOS_PROTON_REPACK:-0} == 1 ]] && _flavor=generic
 pkgname=$_tool
 [[ $_flavor == znver4 || $_flavor == znver5 ]] && pkgname=$_tool-$_flavor
-_srctag=11.0-20261015
+_srctag=11.0-3   # Valve tag proton-11.0-3
 pkgver=${_srctag//-/.}
-pkgrel=2   # 2: our source build replaces the repackaged CachyOS release (-1) in [delayos] (round 18)
-pkgdesc='DelayOS Proton: Steam Play compatibility tool (Proton-CachyOS sources, Steam Linux Runtime build)'
+epoch=1    # 1: Valve-source versions (11.0.3) sort below the earlier date-based 11.0.20261015
+pkgrel=1
+pkgdesc='DelayOS Proton: Steam Play compatibility tool (Valve Proton sources, Steam Linux Runtime build)'
 url='https://github.com/delayoslinux/delayos'
 arch=('x86_64')
 options=('!strip' '!debug' 'emptydirs')
@@ -41,29 +37,17 @@ optdepends=('steam: the Steam client' 'umu-launcher: run Proton outside Steam' '
 provides=('proton')
 [[ $pkgname != "$_tool" ]] && { provides+=("$_tool=$pkgver"); conflicts=("$_tool"); for _z in znver4 znver5; do [[ $pkgname == "$_tool-$_z" ]] || conflicts+=("$_tool-$_z"); done; }
 backup=("usr/share/steam/compatibilitytools.d/$_tool/user_settings.py")
-_cachy="proton-cachyos-${_srctag}-slr-x86_64"
-if [[ ${DELAYOS_PROTON_REPACK:-0} == 1 ]]; then
-    pkgdesc='DelayOS Proton: Steam Play compatibility tool (repackaged Proton-CachyOS release, Steam Linux Runtime build)'
-    source=("https://github.com/CachyOS/proton-cachyos/releases/download/cachyos-${_srctag}-slr/${_cachy}.tar.xz")
-    # the same file and checksum CachyOS's own proton-cachyos-slr package pins
-    b2sums=('11f639f5b48f06e8664f3bfe8f766cc166a66f2f9f612b62b52f7a0b88e58fe08a2acf34d7615916c39077da5c328381feff67bed1193b1ddb7b4979c6340f05')
-fi
 
 prepare() {
     cd "$srcdir"
-    if [[ ${DELAYOS_PROTON_REPACK:-0} == 1 ]]; then
-        rm -rf "$_tool"; mv "$_cachy" "$_tool"
-    else
-        [[ -r ${DELAYOS_PROTON_TARBALL:-} ]] || { error "Set DELAYOS_PROTON_TARBALL (build-proton.sh) or DELAYOS_PROTON_REPACK=1"; return 1; }
-        rm -rf "$_tool"; bsdtar -xf "$DELAYOS_PROTON_TARBALL"
-    fi
+    [[ -r ${DELAYOS_PROTON_TARBALL:-} ]] || { error "Set DELAYOS_PROTON_TARBALL (result of build-proton.sh)"; return 1; }
+    rm -rf "$_tool"; bsdtar -xf "$DELAYOS_PROTON_TARBALL"
     [[ -f $_tool/proton && -f $_tool/version ]] || { error "This is not a Proton redist tree"; return 1; }
 }
 
 build() {
     cd "$srcdir/$_tool"
     local how="DelayOS build, $_flavor"
-    [[ ${DELAYOS_PROTON_REPACK:-0} == 1 ]] && how='CachyOS build'
     # Steam lists the tool by display_name; delay-steam-compat selects it by the internal name
     cat > compatibilitytool.vdf <<VDF
 "compatibilitytools"
@@ -88,7 +72,7 @@ package() {
     rsync -aH --delete "$srcdir/$_tool/" "$d/"
     # (round 18) wine-mono's lib/mono/*-api folders are reference assemblies: metadata for compilers that target a
     # .NET version, which the runtime refuses to load ("reference assemblies should not be loaded for execution").
-    # Programs run from gac/ and 4.5/. 98 MB of the 1.6 GB tree (the 11.0-20261015 build).
+    # Programs run from gac/ and 4.5/. 98 MB of the 1.6 GB tree (measured on the 2026-10 build).
     rm -rf "$d"/files/share/wine/mono/wine-mono-*/lib/mono/*-api
     # lib/mono/4.0/{mscorlib,Mono.Posix}.dll are links into 4.0-api: without that folder they point nowhere
     # (seen in an installed system, 2026-12-10). Nothing can load them anyway, so the dangling links go too.

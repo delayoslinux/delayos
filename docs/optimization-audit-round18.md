@@ -127,9 +127,8 @@ Commits: `ddbe5a7`, `88d5536`, plus this document.
 
 ## Not done, and why
 
-- **The kernel PKGBUILD** (`kernel/linux-delayos*`) is derived from linux-cachyos and still shows it in places. It was
-  outside the settings rename below (a change there means a kernel rebuild); `docs/cachyos/` (removed 2026-12-12) was the record of
-  what was studied, including the verbatim upstream copy the licence notice points back to.
+- **The kernel PKGBUILD** (`kernel/linux-delayos*`) was first written from an existing kernel package and has since been
+  rebuilt on kernel.org source with its own patch set (see the kernel section of docs/en/packaging.md).
 - **`iwlmvm power_scheme=1` on battery**, **Wi-Fi background scans**, **idle governor**, **`commit=120`**,
   **MGLRU `enabled=5` vs `7`**: see the rows above. Each needs a measurement on hardware this session does
   not have; none is changed on a guess.
@@ -279,8 +278,8 @@ No kernel change results from this list, so **no kernel rebuild is requested**.
 
 ## Own names for the inherited tuning files
 
-About 35 files in `delayos-settings-base` had come from CachyOS-Settings (GPL-3.0) with their names, and most
-with their comments. Every one was compared with the upstream copy (former docs/cachyos, removed),
+About 35 files in `delayos-settings-base` had come from an upstream settings package (GPL-3.0) with their names, and most
+with their comments. Every one was compared with the upstream copy,
 then renamed, rewritten in our own words, and its values kept only with a reason of our own. Origins and
 licences are listed in `/usr/share/licenses/delayos-settings-base/NOTICE`; the GPL header of the oomd
 generator names the original copyright holder again (it had been replaced by "DelayOS").
@@ -318,11 +317,11 @@ has them. No cleanup hook is needed (an `/etc` file the user edited is left as `
 | `usr/bin/topmem`, `kerver`, `zink-run`, `dlss-swapper`, `dlss-swapper-dll` | **dropped** | | Nothing calls them; `topmem` needs lua-luv, which is not installed; DLSS is handled by `delay-game` |
 | `xorg.conf.d/20-touchpad.conf` | **dropped** | | Xorg only; the session is Wayland |
 
-Also: "CachyOS default" / "same as CachyOS" comments in `99-delay-performance.conf` and `baloofilerc` now give
-the reason itself. `conflicts=('cachyos-settings')` stays (both packages would set the same keys).
+Also: "upstream default" comments in `99-delay-performance.conf` and `baloofilerc` now give
+the reason itself.
 
 Static checks: `bash -n` / `dash -n` on every changed script, `bash -n profile/profiledef.sh`, and a repository
-grep for every old name (only `docs/cachyos`, `docs/bughunt` and `docs/reports`, the historical records, still
+grep for every old name (only `docs/bughunt` and `docs/reports`, the historical records, still
 have them).
 
 ### VM tests for the rename

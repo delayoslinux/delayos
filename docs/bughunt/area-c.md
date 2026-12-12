@@ -122,7 +122,7 @@ Status: PASS, FIXED (bug found, fixed, retested; see "Bugs"), N/T (not tested, r
 | 3 | medium | delay-gamemode | session ended while gaming mode on: root side stayed boosted after the next login | `status` switches the root side off when the user state is gone | 5ed9f7a |
 | 4 | low | delay-gamemode, delay-game | gaming.conf with CRLF: every value ignored ("fifo\r") | strip `\r` | 5ed9f7a, 2f21499 |
 | 5 | medium | delay-game | inside gamescope PROTON_ENABLE_WAYLAND / SDL wayland made games fail or open outside gamescope; present mode set in the Steam gamescope session against the doc | not set inside gamescope unless `--expose-wayland` | 2f21499 |
-| 6 | low | delay-steam-compat | oldest of two proton-cachyos builds picked | newest by version | e449d19 |
+| 6 | low | delay-steam-compat | oldest of two proton-delayos builds picked | newest by version | e449d19 |
 | 7 | low | delay-steam-compat | `--force` edited a game's entry before `"0"`; parse-back refused, nothing changed | replace the `"0"` value by position | e449d19 |
 | 8 | high | delay-open | with umu-launcher installed every `.exe` went to umu/GE-Proton; offline without a cached Proton + runtime nothing opened (Wine, mono, gecko installed); winetricks marker written even when the download failed | system Proton first; umu only when it can start; else Wine (own prefix when the shared one is Proton-made) | 58714b4 |
 | 9 | medium | dsback | 백업 복원 always failed for Sober's own file (`//` header vs `json.load`) | parse like the config itself | 8518183 |

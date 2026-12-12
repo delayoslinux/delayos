@@ -1,14 +1,11 @@
 # DelayOS: programs that START games run with neutral priorities (docs/reports/round15-gaming.md).
-# The CachyOS rules (00-default) put several of them into background classes: Steam "Launcher" (nice 16, idle I/O),
-# Heroic and bwrap "Service" (nice 10), and the Ubisoft/EA/GOG/Arc launchers, EAC's start_protected_game.exe and
-# Wine's explorer.exe/services.exe "BG_CPUIO" (nice 16 + SCHED_IDLE + idle I/O). nice, the scheduling policy and the
-# I/O class are inherited over fork/exec, and the game is a child of these processes: a game started from Ubisoft
-# Connect, from Heroic's gogdl, behind EAC's bootstrapper or in a Lutris virtual desktop (wine explorer /desktop=...)
-# ran SCHED_IDLE at nice 16 unless ananicy happened to know its own .exe. GameMode does not help there (it renices
-# only a game whose nice is still 0). Neutral = what a program started from the desktop gets: nice 0, SCHED_OTHER,
-# best-effort I/O 4 (the kernel's default for nice 0, which is also what GameMode expects before it applies its own
-# ioprio=0 and renice). The launchers' own windows are idle while a game runs; Steam stops its downloads during a
-# game by default. This directory is read after 00-default; a later rule with the same name replaces the earlier one.
+# nice, the scheduling policy and the I/O class are inherited over fork/exec, and the game is a child of these
+# processes: a launcher left in a background class (by an older rule set, a user rule or a wrapper) would pass it on
+# to a game started from Ubisoft Connect, Heroic's gogdl, EAC's bootstrapper or a Lutris virtual desktop (wine
+# explorer /desktop=...). GameMode does not help there (it renices only a game whose nice is still 0). Neutral = what
+# a program started from the desktop gets: nice 0, SCHED_OTHER, best-effort I/O 4 (the kernel's default for nice 0,
+# which is also what GameMode expects before it applies its own ioprio=0 and renice). The launchers' own windows are
+# idle while a game runs; Steam stops its downloads during a game by default.
 # delay-gamemode-root (game_prio_fix) catches launchers that are not listed here, for GameMode games.
 { "name": "steam", "nice": 0, "sched": "normal", "ioclass": "best-effort", "ionice": 4 }
 { "name": "steam.sh", "nice": 0, "sched": "normal", "ioclass": "best-effort", "ionice": 4 }

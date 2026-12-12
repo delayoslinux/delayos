@@ -65,7 +65,7 @@
 |---|---|---|
 | HZ | 1000 | 유지. 게임 프레임 제한기·sleep 정밀도에 가장 유리 |
 | 선점 | `PREEMPT` full + `PREEMPT_DYNAMIC`, lazy 아님 | 유지 (latency.md) |
-| 틱 | `NO_HZ_FULL`(+ `NO_HZ_FULL_NODEF`처럼 `nohz_full=` 없으면 꺼진 상태), `CONTEXT_TRACKING_USER` | 유지. `nohz_full=`가 없으면 사용자 컨텍스트 추적은 static key로 꺼져 있어 비용 없음 (CachyOS와 같음) |
+| 틱 | `NO_HZ_FULL`(+ `NO_HZ_FULL_NODEF`처럼 `nohz_full=` 없으면 꺼진 상태), `CONTEXT_TRACKING_USER` | 유지. `nohz_full=`가 없으면 사용자 컨텍스트 추적은 static key로 꺼져 있어 비용 없음 |
 | RCU | `PREEMPT_RCU`, `RCU_BOOST`, `RCU_NOCB_CPU`(기본 꺼짐), `RCU_LAZY`+기본 꺼짐 | 유지 |
 | 스케줄러 | BORE 7.0.0 + `SCHED_CLASS_EXT`(scx_lavd), `SCHED_AUTOGROUP`, `SCHED_CORE`, `UCLAMP` | 유지 |
 | THP / MGLRU | `TRANSPARENT_HUGEPAGE_ALWAYS`, `LRU_GEN_ENABLED` | 유지 (라운드 6 측정) |
@@ -157,7 +157,7 @@ scx_lavd는 nice/SCHED_IDLE을 거의 반영하지 않고(지연 민감도로 �
 | 타이머 | 위 표 + delay-boot-ok, systemd-tmpfiles-clean. man-db/plocate는 기본 설치에 없음 |
 | journald | 50 MB, 파일당 10 MB, 1개월, wall 끔. potato/low 등급은 메모리/200 MB(hw-tier.md) |
 | coredump | 덤프당 2 GiB, 합계 1 GiB: 큰 게임이 죽어도 수 GB를 쓰지 않음 |
-| ananicy-cpp | CachyOS 규칙 + D-Bus·NM·ppd·kded6를 SCHED_IDLE에서 뺀 DelayOS 규칙. 게임 프로세스는 GameMode가 renice |
+| ananicy-cpp | DelayOS 자체 규칙(`/etc/ananicy.d/00-delayos`)으로 D-Bus·NM·ppd·kded6를 SCHED_IDLE에서 뺌. 게임 프로세스는 GameMode가 renice |
 
 ## 4. 메모리
 
@@ -218,7 +218,7 @@ read-ahead, mq-deadline, 1 GiB 파일, 캐시 비우고 3회 번갈아(VM 디스
 | 항목 | 상태 | 판정 |
 |---|---|---|
 | AMD | Mesa 26.3 RADV(ACO, GPL 기본), 게이밍 중 `power_dpm_force_performance_level=high` | 유지. VM에는 AMD GPU가 없어 프로필 모드(`pp_power_profile_mode` 3D_FULL_SCREEN)와의 비교는 실기기 필요 |
-| NVIDIA | open 커널 모듈(GSP), `nvidia_drm modeset=1 fbdev=1`, `PreserveVideoMemoryAllocations=1`, 셰이더 캐시 10 GiB, 게임별 Reflex/`__GL_MaxFramesAllowed=1` | 유지. `NVreg_RegistryDwords` 류의 프레임 페이싱 조정은 드라이버 버전마다 다르고 검증할 GPU가 없어 넣지 않음. **열린 질문:** `usr/lib/modprobe.d/nvidia.conf`의 `NVreg_InitializeSystemMemoryAllocations=0`(cachyos-settings에서 온 값)은 드라이버가 GPU용 시스템 메모리를 지우지 않게 함. 커널의 `init_on_alloc`이 페이지 할당기에서 나온 페이지는 지우지만 드라이버 안에서 재사용하는 페이지까지 덮는지는 확인하지 못함. "보안과 속도를 바꾸지 않음" 규칙에 걸릴 수 있어 그대로 두고 결정을 넘김 |
+| NVIDIA | open 커널 모듈(GSP), `nvidia_drm modeset=1 fbdev=1`, `PreserveVideoMemoryAllocations=1`, 셰이더 캐시 10 GiB, 게임별 Reflex/`__GL_MaxFramesAllowed=1` | 유지. `NVreg_RegistryDwords` 류의 프레임 페이싱 조정은 드라이버 버전마다 다르고 검증할 GPU가 없어 넣지 않음. **열린 질문:** `usr/lib/modprobe.d/nvidia.conf`의 `NVreg_InitializeSystemMemoryAllocations=0`은 드라이버가 GPU용 시스템 메모리를 지우지 않게 함. 커널의 `init_on_alloc`이 페이지 할당기에서 나온 페이지는 지우지만 드라이버 안에서 재사용하는 페이지까지 덮는지는 확인하지 못함. "보안과 속도를 바꾸지 않음" 규칙에 걸릴 수 있어 그대로 두고 결정을 넘김 |
 | Intel | i915/xe 기본값(GuC 제출 기본) | 기본값이 최선; 바꿀 옵션 없음 |
 | Vulkan 암시적 레이어 | `MESA_device_select`(항상, 가벼움), MangoHud(`MANGOHUD=1`일 때만), gamescope WSI(gamescope 안에서만) | 핫패스에 불필요한 레이어 없음 |
 | gamescope | 설치됨, 기본 사용 안 함(latency.md) | 유지 |
@@ -413,7 +413,7 @@ Lutris, 버튼만 켠 경우)을 위한 cgroup 방식은 넣지 않았습니다:
   Lutris, umu)에서는 `~/.cache/dxvk`, `~/.cache/vkd3d-proton`(`environment.d`). 사용자 tmpfiles
   (`/usr/share/user-tmpfiles.d/delayos-shader-cache.conf`)가 폴더만 만듭니다(나이로 지우지 않음: `noatime`이라 "90일 동안 안 씀"이 "90일 동안 안 바뀜"이 되어, 캐시가 다 채워진 게임의 파일이 매일 해도 지워졌습니다. 파일은 게임당 수십 MB). Steam의
   Proton은 게임별로 `steamapps/shadercache`를 지정하고 Steam이 관리하므로 그대로입니다.
-- Fossilize(`fossilize_replay`): CachyOS ananicy 규칙(`BG_CPUIO`)이 이미 nice 16 + SCHED_IDLE + 유휴 I/O로 돌립니다(이름이
+- Fossilize(`fossilize_replay`): DelayOS ananicy 규칙(`BG_CPUIO`)이 이미 nice 16 + SCHED_IDLE + 유휴 I/O로 돌립니다(이름이
   15자로 잘려도 맞는지 VM에서 같은 이름의 프로세스로 확인: `IDL`). 게이밍 모드에서 일시 정지(SIGSTOP)하고 끌 때 같은
   프로세스만 계속(SIGCONT)합니다. 자세한 규칙은 gaming-performance.md 5장. GPU가 없는 VM이라 실제 셰이더 끊김은 재지 못했습니다.
 

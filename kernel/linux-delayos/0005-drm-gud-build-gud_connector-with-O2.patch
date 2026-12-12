@@ -11,7 +11,7 @@ FORTIFY_SOURCE check of memchr() then fails the link of gud.o:
 The loop is bounded by the size of the buffer at run time, so this is a
 false positive of the compile-time check on the unrolled copy. Build this
 one file with -O2 (per-file CFLAGS come after KCFLAGS) instead of
-reverting the validation of the TV mode names, as CachyOS does.
+reverting the validation of the TV mode names.
 
 SPDX-License-Identifier: GPL-2.0-only
 ---

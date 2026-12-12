@@ -42,7 +42,7 @@ winetricks
 gst-plugins-good
 gst-libav
 # (lib32-gst-plugins-good/-base are only in the AUR, not in aur-packages.txt, and were left out of every ISO with a warning: removed)
-# Delay Engine's Proton (DelayOS build, Proton-CachyOS sources): not in the Arch repositories; build.sh
+# Delay Engine's Proton (DelayOS build of Valve's Proton sources): not in the Arch repositories; build.sh
 # takes it from the published [delayos] repository (tools/repo-fetch.sh). Without it delay-open uses umu/Wine.
 proton-delayos
 

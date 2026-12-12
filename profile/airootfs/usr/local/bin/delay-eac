@@ -10,8 +10,6 @@
 #                              install linux-delayos-eac, shim + the DelayOS-signed boot loader,
 #                              the boot entry "DelayOS (Anti-Cheat Mode)" (Korean system: "DelayOS (안티치트 모드)") and the MOK import of the DelayOS CA
 #   delay-eac boot             reboot once into the anti-cheat mode (root, pkexec)
-#   delay-eac remove --cachyos remove what the CachyOS-signed kernel mode of rounds 15-17 installed (root).
-#                              Round 18 dropped that mode: DelayOS ships only its own signed kernel.
 #   delay-eac launcher [--run] [--update]
 #                              install/run the Epic Games Launcher (Preview) AppImage for the user (no root)
 #   delay-eac facts             root only, run after boot by delay-eac-facts.service: caches the facts that
@@ -92,19 +90,6 @@ EFI_GLOBAL = "8be4df61-93ca-11d2-aa0d-00e098032b8c"
 SHIM_GUID = "605dab50-e046-4300-abb6-3dd810dd8b23"
 TAINT_UNSIGNED_MODULE = 1 << 13
 
-# ---- what the CachyOS mode of rounds 15-17 left behind (only for "remove --cachyos")
-CY_PKG = "linux-cachyos-eac"
-CY_KEYPKG = "cachyos-eac-signing-key"
-CY_MODULE_PKGS = [CY_PKG + "-nvidia-open", CY_PKG + "-nvidia-580xx", CY_PKG + "-r8125", CY_PKG + "-zfs"]
-CY_CA_NAME = "CachyOS EAC CA"
-CY_KEY_FPR = "882DCFE48E2051D48E2562ABF3B607488DB35A47"   # CachyOS <admin@cachyos.org>; = KEY_FPR in delay-cpu-opt
-CY_STATE = "/var/lib/delayos/eac-cachyos"
-CY_CACHE = "/var/cache/delayos/eac-cachyos"
-CY_LABEL = "CachyOS EAC"
-CY_ESP_DIR = "EFI/cachyos-eac"
-CY_ENTRY = "cachyos-eac.conf"
-CY_PRESET = "/etc/mkinitcpio.d/linux-cachyos-eac.preset"
-CY_MARK = "# DelayOS delay-eac --cachyos"
 UCODE_IMGS = ("intel-ucode.img", "amd-ucode.img")
 # Keys Epic accepts today (subject/issuer substrings, lower case). DelayOS is handled separately.
 WELL_KNOWN = [("canonical", "Canonical"), ("fedora", "Fedora"), ("universal blue", "Universal Blue"),
@@ -283,12 +268,6 @@ def eac_nvram_num():
     return None
 
 
-def cy_nvram_nums():
-    """Firmware entries "CachyOS EAC" (preferably the ones that point to EFI/cachyos-eac)."""
-    exact = [n for n, label, line in efi_entries() if label == CY_LABEL and "cachyos-eac" in line.lower()]
-    return exact or [n for n, label, _ in efi_entries() if label == CY_LABEL]
-
-
 def boot_next():
     for line in efibootmgr_lines():
         m = re.match(r"^BootNext:\s*([0-9A-Fa-f]{4})", line)
@@ -367,18 +346,6 @@ def shim_present(esp):
     if not esp or not os.access(esp, os.X_OK):
         return None
     return os.path.isfile(os.path.join(esp, "EFI", ESP_SUBDIR, "shimx64.efi"))
-
-
-# ------------------------------------------- CachyOS mode leftovers (remove)
-def machine_id():
-    mid = (read("/etc/machine-id") or "").strip()
-    return mid if re.fullmatch(r"[0-9a-f]{32}", mid) else None
-
-
-def cy_rel_dir():
-    """Where the CachyOS mode put the EAC kernel on the ESP: /<machine-id>/linux-cachyos-eac."""
-    mid = machine_id()
-    return f"/{mid}/linux-cachyos-eac" if mid else None
 
 
 # ------------------------------------------------------------------- MOK
@@ -811,8 +778,6 @@ def gather():
     return {
         "schema": 1,
         "mode": "delayos",
-        # the CachyOS-signed kernel mode of rounds 15-17 is still installed: Settings offers "remove --cachyos"
-        "legacy_cachyos": bool(pkg_version(CY_PKG)),
         "state": state,
         "ready": state in ("ready", "ready_waiting_epic"),
         "playable": state == "ready",
@@ -870,10 +835,6 @@ def cmd_status(as_json):
             f"shim: {'installed' if b['shim_installed'] else 'no'}, DelayOS certificate (MOK): ")
           + {"enrolled": _("등록됨", "enrolled"), "pending": _("등록 대기", "pending"),
              "absent": _("미등록", "not enrolled")}.get(data["mok"]["delayos"], _("확인 불가", "unknown")))
-    if data["legacy_cachyos"]:
-        print(_(" 예전 CachyOS 서명 커널 방식이 남아 있습니다. DelayOS는 이제 자체 커널만 씁니다. 지우기: sudo delay-eac remove --cachyos",
-                " The old CachyOS-signed kernel mode is still installed. DelayOS now uses only its own kernel. "
-                "Remove it: sudo delay-eac remove --cachyos"))
     e = data["epic_key"]
     print(" Epic: " + ({"accepted": _("승인됨", "approved"), "pending": _("승인 대기", "waiting for approval")}
                        .get(e["status"], e["status"]))
@@ -992,7 +953,7 @@ def base_options_sdboot(esp):
     edir = os.path.join(esp, "loader", "entries")
     try:
         for f in sorted(os.listdir(edir)):
-            if f in (SDBOOT_ENTRY, CY_ENTRY) or not f.endswith(".conf"):
+            if f == SDBOOT_ENTRY or not f.endswith(".conf"):
                 continue
             txt = read(os.path.join(edir, f)) or ""
             if re.search(r"^linux\s+\S*vmlinuz-%s\s*$" % re.escape(NORMAL_PKG), txt, re.M):
@@ -1369,70 +1330,6 @@ def cmd_setup(args):
     return 0
 
 
-# ------------------------------------- CachyOS mode of rounds 15-17: removal
-def cmd_remove_cachyos(args):
-    global EFI_LINES
-    need_root()
-    say(_("예전 CachyOS 서명 커널 방식 제거 (DelayOS는 18라운드부터 자체 서명 커널만 씁니다)",
-          "Removing the old CachyOS-signed kernel mode (since round 18 DelayOS uses only its own signed kernel)"))
-    if not confirm(args, _("CachyOS EAC 커널, 부팅 항목, ESP의 파일을 지울까요?",
-                           "Delete the CachyOS EAC kernel, its boot entries and its files on the ESP?")):
-        die(_("취소했습니다.", "Cancelled."))
-    esp = find_esp()
-    nums = cy_nvram_nums()
-    if nums and boot_next() in nums:
-        run(["efibootmgr", "--quiet", "--delete-bootnext"])
-    for num in nums:
-        sh(["efibootmgr", "--quiet", "--delete-bootnum", "--bootnum", num], "efibootmgr --delete-bootnum")
-    EFI_LINES = None
-    pkgs = [p for p in CY_MODULE_PKGS + [CY_PKG, CY_KEYPKG] if pkg_version(p)]
-    if pkgs:
-        # the mkinitcpio hook deletes the kernel and initramfs the preset names (on the ESP)
-        sh(["pacman", "-Rn", "--noconfirm"] + pkgs, "pacman -R")
-    for f in (CY_PRESET, CY_PRESET + ".pacsave"):
-        if os.path.exists(f):
-            os.unlink(f)
-    if esp:
-        rel = cy_rel_dir()
-        for d in (os.path.join(esp, CY_ESP_DIR), esp + rel if rel else None):
-            if d and os.path.isdir(d):
-                shutil.rmtree(d, ignore_errors=True)
-        if rel:
-            try:
-                os.rmdir(os.path.dirname(esp + rel))       # /<machine-id>, when nothing else is in it
-            except OSError:
-                pass
-        entry = os.path.join(esp, "loader", "entries", CY_ENTRY)
-        if os.path.exists(entry):
-            os.unlink(entry)
-        lc = os.path.join(esp, "loader", "loader.conf")
-        if CY_MARK in (read(lc) or ""):
-            if os.path.exists(lc + ".delay-bak"):
-                os.replace(lc + ".delay-bak", lc)
-            else:
-                os.unlink(lc)
-        for d in (os.path.join(esp, "loader", "entries"), os.path.join(esp, "loader")):
-            try:
-                os.rmdir(d)
-            except OSError:
-                pass
-    for d in (CY_STATE, CY_CACHE):
-        shutil.rmtree(d, ignore_errors=True)
-    # the CachyOS key stays trusted only while delay-cpu-opt uses the CachyOS repositories
-    if not pkg_version("cachyos-keyring") and "[cachyos" not in (read("/etc/pacman.conf") or ""):
-        run(["pacman-key", "--delete", CY_KEY_FPR])
-    refresh_facts()
-    say("")
-    say(_("완료. 일반 DelayOS(GRUB)는 그대로입니다.", "Done. Normal DelayOS (GRUB) is unchanged."))
-    say(_(f"  - {CY_CA_NAME}는 펌웨어의 Secure Boot db에 남아 있습니다(아무것도 시작하지 않으면 영향 없음).",
-          f"  - The {CY_CA_NAME} stays in the firmware's Secure Boot db (no effect as long as it starts nothing)."))
-    say(_("    지우려면 BIOS에서 'Restore Factory Keys'(공장 키 복원)를 고르세요. 공장 키에는 Microsoft 키가",
-          "    To remove it, choose 'Restore Factory Keys' in the BIOS. The factory keys include Microsoft's keys,"))
-    say(_("    들어 있어 Windows는 계속 부팅됩니다. sbctl로 만든 내 키(/var/lib/sbctl)도 그때부터 쓰이지 않습니다.",
-          "    so Windows keeps booting. Your own sbctl keys (/var/lib/sbctl) are no longer used from then on."))
-    return 0
-
-
 def cmd_boot(args):
     need_root()
     if os.path.isfile(CA_CER) and mok_info()["delayos"] != "enrolled":
@@ -1516,9 +1413,6 @@ def main():
     p.add_argument("--loader", choices=("auto", "grub", "systemd-boot"), default="auto")
     p.add_argument("--mok-password-stdin", action="store_true", help=_("MOK 일회용 비밀번호를 표준 입력에서 읽기", "read the one-time MOK password from stdin"))
     sub.add_parser("boot", help=_("안티치트 모드로 한 번 다시 시작 (root)", "reboot once into anti-cheat mode (root)"))
-    p = sub.add_parser("remove", help=_("예전 CachyOS 서명 커널 방식 지우기 (root)", "remove the old CachyOS-signed kernel mode (root)"))
-    p.add_argument("--cachyos", action="store_true", required=True)
-    p.add_argument("--yes", "-y", action="store_true", help=_("묻지 않고 진행", "do not ask, just proceed"))
     sub.add_parser("facts", help=_("(root, 부팅 시 서비스용) TPM 기록 확인 결과 저장", "(root, for the boot-time service) save the TPM log check results"))
     args = ap.parse_args()
     if args.cmd in (None, "status"):
@@ -1529,8 +1423,6 @@ def main():
         return cmd_setup(args)
     if args.cmd == "boot":
         return cmd_boot(args)
-    if args.cmd == "remove":
-        return cmd_remove_cachyos(args)
     if args.cmd == "facts":
         return cmd_facts()
     return 2

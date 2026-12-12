@@ -76,10 +76,9 @@ def detect():
                 elif dev >= NV_580_MIN:
                     item["packages"] = ["nvidia-580xx-dkms", "nvidia-580xx-utils", "lib32-nvidia-580xx-utils"]
                     item["recommended"] = tr("NVIDIA 580xx 레거시 드라이버")
-                    # not in the Arch repos: CachyOS repo (delay-cpu-opt) or AUR; delay-gpu-setup swaps the
-                    # conflicting nvidia-utils for it (a plain "install" would stop at the conflict)
+                    # not in the Arch repositories (AUR only); delay-gpu-setup installs it when a repository has it
+                    # and swaps the conflicting nvidia-utils for it (a plain "install" would stop at the conflict)
                     item["action"] = "gpu-setup"
-                    item["note"] = tr("CPU 최적화 저장소를 켜면 설치할 수 있습니다")
                 else:
                     item["recommended"] = tr("오픈소스 nouveau 드라이버 (이 GPU는 최신 NVIDIA 드라이버를 지원하지 않습니다)")
                     item["packages"] = ["mesa", "vulkan-nouveau", "lib32-mesa"]

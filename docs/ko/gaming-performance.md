@@ -13,34 +13,25 @@
 
 ## 1. CPU 맞춤 패키지 (`delay-cpu-opt`)
 
-**소스는 두 가지입니다.** 기본은 DelayOS 자체 저장소이고, CachyOS 저장소는 `--source cachyos`로 고르는 선택 사항입니다.
+**소스는 하나: DelayOS 자체 저장소.** `delay-cpu-opt`는 수준별 저장소 `[delayos-v3]`, `[delayos-v4]`, `[delayos-znver4]`, `[delayos-znver5]`만 씁니다. `--source delayos`는 여전히 받아들입니다(기본값). 외부 저장소·키·키링은 다루지 않습니다.
 
-| | `--source delayos` (기본) | `--source cachyos` |
-|---|---|---|
-| 저장소 | `[delayos-v3]` / `[delayos-v4]` / `[delayos-znver4]` | `[cachyos-v3]` 등 CachyOS 저장소 |
-| 범위 | 선별한 핵심 패키지(Mesa, Qt, KWin, PipeWire, FFmpeg, zstd, Python 등)와 `linux-delayos-<수준>` | Arch 패키지 대부분 |
-| 내려받는 양 | 수백 MB | 약 2GB |
-| 서명 | DelayOS 저장소 키(`delayos-keyring`) | CachyOS 키 |
-| Proton | `proton-delayos`(저장소에 있을 때) | `proton-cachyos-slr` |
-| 커널 | `linux-delayos-v3` / `-v4` / `-znver4` | `linux-cachyos` |
+- 범위: 선별한 핵심 패키지(Mesa, Qt, KWin, PipeWire, FFmpeg, zstd, Python 등)와 `linux-delayos-<수준>`.
+- 내려받는 양: 수백 MB.
+- 서명: DelayOS 저장소 키(`delayos-keyring`).
+- Proton: `proton-delayos`(저장소에 있을 때).
+- 커널: `linux-delayos-v3` / `-v4` / `-znver4`.
 
-DelayOS 소스에서는 CPU가 지원하는 수준의 저장소가 게시되어 있는지 먼저 확인하고, 없으면 한 단계씩 내려갑니다(znver4 → v4 → v3). 게시된 수준이 하나도 없으면 아무것도 바꾸지 않습니다(종료 코드 3). 저장소를 만들고 게시하는 방법, 재빌드 목록과 업데이트 정책은 [packaging.md](packaging.md)에 있습니다. 설치 프로그램에서 CachyOS 소스를 쓰려면 `delayos.cpuopt.source=cachyos` 커널 옵션으로 부팅합니다.
+CPU가 지원하는 수준의 저장소가 게시되어 있는지 먼저 확인하고, 없으면 한 단계씩 내려갑니다(znver4 → v4 → v3). 게시된 수준이 하나도 없으면 아무것도 바꾸지 않습니다(종료 코드 3). 저장소를 만들고 게시하는 방법, 재빌드 목록과 업데이트 정책은 [packaging.md](packaging.md)에 있습니다.
 
-아래 순서는 `--source cachyos`의 동작입니다. DelayOS 소스는 2~3단계가 없고(키와 미러 목록이 `delayos-keyring`, `delayos-mirrorlist` 패키지로 이미 설치되어 있음) 4단계의 블록이 `[delayos-<수준>]` 하나입니다.
-
-Arch 패키지는 모든 x86-64 CPU에서 돌도록 빌드됩니다. CachyOS는 같은 패키지를 x86-64-v3(AVX2), x86-64-v4(AVX-512), Zen 4/5(znver4)용으로 다시 빌드해 저장소로 제공합니다. `delay-cpu-opt`는 CachyOS의 `cachyos-repo.sh`와 같은 순서로 이 저장소를 켭니다.
+Arch 패키지는 모든 x86-64 CPU에서 돌도록 빌드됩니다. DelayOS는 선별한 패키지를 x86-64-v3(AVX2), x86-64-v4(AVX-512), Zen 4/5(znver4/znver5)용으로 다시 빌드해 저장소로 제공합니다.
 
 1. CPU 수준 확인: `/lib/ld-linux-x86-64.so.2 --help`가 `x86-64-v3 (supported, searched)`라고 답하는 수준만 사용합니다. AMD family 25·26이면서 v4를 지원하면 znver4입니다. v3를 지원하지 않는 CPU에서는 아무것도 바꾸지 않습니다(종료 코드 3).
-2. CachyOS 서명 키(`882DCFE48E2051D48E2562ABF3B607488DB35A47`)를 `pacman-key`로 등록하고 로컬 서명합니다. 키는 이미지에 들어 있는 `/usr/share/delayos/trust/cachyos.asc`에서 읽고, 없으면 키 서버에서 받은 뒤 지문이 정확히 같은지 확인합니다.
-3. `[cachyos]` 저장소에서 `cachyos-keyring`, `cachyos-mirrorlist`, `cachyos-v3-mirrorlist`, `cachyos-v4-mirrorlist`를 설치합니다.
-4. `/etc/pacman.conf`의 첫 저장소 위에 블록을 넣습니다(표시 줄 사이, 원본은 `/etc/pacman.conf.delay-bak`).
-   - v3: `[cachyos-v3] [cachyos-core-v3] [cachyos-extra-v3] [cachyos]`
-   - v4: `[cachyos-v4] [cachyos-core-v4] [cachyos-extra-v4] [cachyos]`
-   - znver4: `[cachyos-znver4] [cachyos-core-znver4] [cachyos-extra-znver4] [cachyos]`
-   - `Architecture = x86_64 x86_64_v3 [x86_64_v4]`: Arch의 pacman은 `auto`를 x86_64로만 풀기 때문에 직접 적습니다. 업그레이드 뒤에는 CachyOS의 pacman이 설치되며 이 줄을 그대로 이해합니다.
+2. 서명 키와 미러 목록은 `delayos-keyring`, `delayos-mirrorlist` 패키지로 이미 설치되어 있습니다.
+3. `/etc/pacman.conf`의 첫 저장소 위에 `[delayos-<수준>]` 블록을 넣습니다(표시 줄 사이, 원본은 `/etc/pacman.conf.delay-bak`).
+   - `Architecture = x86_64 x86_64_v3 [x86_64_v4]`: Arch의 pacman은 `auto`를 x86_64로만 풀기 때문에 직접 적습니다.
    - `[multilib]`이 꺼져 있으면 켭니다.
-5. `pacman -Syuw`(내려받기)와 `pacman -Su`(설치)를 나눠 실행합니다. 설치 중에는 종료·절전을 막고 SIGTERM을 무시합니다.
-6. `proton-cachyos-slr`을 설치하고 `delay-gpu-setup`을 다시 실행합니다.
+4. `pacman -Syuw`(내려받기)와 `pacman -Su`(설치)를 나눠 실행합니다. 설치 중에는 종료·절전을 막고 SIGTERM을 무시합니다.
+5. `delay-gpu-setup`을 다시 실행합니다.
 
 중간에 실패하면 `pacman.conf`를 원본으로 되돌립니다. pacman이 트랜잭션을 시작하기 전에 멈춘 경우 시스템은 그대로입니다.
 
@@ -56,34 +47,32 @@ sudo delay-cpu-opt disable      # 되돌리기
 
 **되돌리기(`disable`)가 하는 일:**
 
-1. `linux-cachyos`를 제거하고 GRUB 기본값을 `linux-delayos`로 돌립니다.
+1. CPU 수준 커널을 제거하고 GRUB 기본값을 `linux-delayos`로 돌립니다.
 2. 저장소 블록을 지우고 `Architecture = auto`로 되돌린 뒤 `pacman -Sy`.
-3. Arch의 pacman을 먼저 다시 설치합니다. CachyOS의 pacman은 로컬 DB에 `%INSTALLED_DB%` 항목을 남기는데, Arch의 pacman은 그런 패키지마다 경고를 내기 때문입니다.
-4. CachyOS가 빌드한 패키지(아키텍처가 `x86_64_v3/v4`이거나 Packager가 CachyOS) 가운데 Arch 저장소에 있는 것을 한 번의 트랜잭션으로 Arch 빌드로 다시 설치합니다. 약 2GB를 받습니다. `pacman -Syuu`는 쓰지 않습니다. DelayOS가 직접 빌드한 패키지(`pahole` 등)까지 내려 버리기 때문입니다.
-5. 키링과 미러 목록을 제거하고, 남은 `%INSTALLED_DB%` 항목을 지웁니다.
+3. 그 수준용으로 빌드한 패키지(아키텍처가 `x86_64_v3/v4`) 가운데 Arch 저장소에 있는 것을 한 번의 트랜잭션으로 Arch 빌드로 다시 설치합니다. `pacman -Syuu`는 쓰지 않습니다. DelayOS가 직접 빌드한 패키지(`pahole` 등)까지 내려 버리기 때문입니다.
 
-Arch에 없는 패키지(예: `proton-cachyos-slr`)는 남겨 두고 이름을 알려 줍니다. 중간에 끊겨도 `disable`을 다시 실행하면 이어서 진행합니다.
+Arch에 없는 패키지(예: `proton-delayos`)는 남겨 두고 이름을 알려 줍니다. 중간에 끊겨도 `disable`을 다시 실행하면 이어서 진행합니다.
 
 수동으로 되돌려야 할 때: `/etc/pacman.conf`에서 `# >>> DelayOS CPU-optimized repositories`와 `# <<<` 사이를 지우고 `Architecture = auto`로 바꾼 뒤 `sudo delay-cpu-opt disable`을 실행합니다.
 
 ### CPU 맞춤 커널
 
-기본 소스(DelayOS)에서는 `delay-cpu-opt kernel install`이 켜져 있는 수준의 `linux-delayos-v3` / `-v4` / `-znver4`를 그 수준 저장소에서 설치합니다. `linux-delayos`와 같은 PKGBUILD를 수준별로 컴파일한 것이고 저장소로 업데이트됩니다([packaging.md](packaging.md)). 아래 표는 `--source cachyos`와 오프라인(ISO에 실린 `linux-delayos-v3`) 경로입니다. `linux-delayos`가 이제 `[delayos]` 저장소로 업데이트되므로, 표에 적힌 "`linux-delayos`는 설치 뒤 업데이트되지 않는다"는 이유는 `delayos-keyring` 없이 만든 ISO에만 해당합니다.
+기본 소스(DelayOS)에서는 `delay-cpu-opt kernel install`이 켜져 있는 수준의 `linux-delayos-v3` / `-v4` / `-znver4`를 그 수준 저장소에서 설치합니다. `linux-delayos`와 같은 PKGBUILD를 수준별로 컴파일한 것이고 저장소로 업데이트됩니다([packaging.md](packaging.md)). 아래 표는 이것을 오프라인(ISO에 실린 `linux-delayos-v3`) 경로와 비교한 것입니다. `linux-delayos`가 이제 `[delayos]` 저장소로 업데이트되므로, 표에 적힌 "`linux-delayos`는 설치 뒤 업데이트되지 않는다"는 이유는 `delayos-keyring` 없이 만든 ISO에만 해당합니다.
 
 두 가지 길이 있고, 둘 다 `linux-delayos`(모든 x86-64용)와 `linux-lts`를 GRUB 고급 옵션에 남깁니다.
 
-| | `linux-cachyos` (기본 선택) | `linux-delayos-v3` |
+| | 저장소의 `linux-delayos-<수준>` (기본 선택) | `linux-delayos-v3` |
 |---|---|---|
-| 출처 | CachyOS 최적화 저장소 | `DELAYOS_KERNEL_V3=1 sudo ./build.sh`로 ISO에 넣은 패키지 |
+| 출처 | DelayOS 수준별 저장소 | `DELAYOS_KERNEL_V3=1 sudo ./build.sh`로 ISO에 넣은 패키지 |
 | CPU 수준 | v3 / v4 / znver4 저장소별 빌드 | x86-64-v3 |
 | 업데이트 | `pacman -Syu`로 계속 받음 | 받지 못함(ISO에 든 버전 그대로) |
 | 빌드 비용 | 없음 | 커널 컴파일 한 번 더(첫 커널과 비슷한 시간) |
 | 쓰는 경우 | CPU 맞춤 패키지를 켠 PC | 저장소를 쓰지 않거나 오프라인인 PC |
 
-`linux-cachyos`를 기본으로 고른 이유: `linux-delayos`는 로컬 저장소에서 설치되어 설치 뒤에는 업데이트되지 않지만, `linux-cachyos`는 같은 소스(우리 커널의 기반)에 수준별 빌드와 보안 업데이트가 계속 나옵니다. `linux-delayos-v3`는 같은 PKGBUILD에서 `_pkgsuffix`와 `_processor_opt` 두 값만 바꿔 만듭니다.
+저장소 커널을 기본으로 고른 이유: `linux-delayos`는 로컬 저장소에서 설치되어 설치 뒤에는 업데이트되지 않지만, 저장소 커널은 수준별 빌드와 보안 업데이트가 계속 나옵니다. `linux-delayos-v3`는 같은 PKGBUILD에서 `_pkgsuffix`와 `_processor_opt` 두 값만 바꿔 만듭니다.
 
 ```bash
-sudo delay-cpu-opt kernel install    # 저장소가 켜져 있으면 linux-cachyos, 아니면 ISO의 linux-delayos-v3
+sudo delay-cpu-opt kernel install    # 저장소가 켜져 있으면 linux-delayos-<수준>, 아니면 ISO의 linux-delayos-v3
 sudo delay-cpu-opt kernel remove
 ```
 
@@ -91,12 +80,12 @@ sudo delay-cpu-opt kernel remove
 
 ## 2. Proton
 
-- 전체 에디션은 `[delayos]`의 `proton-delayos`(릴리스 2026.12.06.1에서는 11.0.20261015-2)를 설치합니다. `--source cachyos`를 쓰면 대신 `proton-cachyos-slr`이 설치됩니다. CachyOS 위키가 권장하는 Steam Linux Runtime 빌드로, 시스템 라이브러리 업데이트의 영향을 받지 않습니다. 켜지 않은 PC는 ProtonUp-Qt(ISO에 포함)로 GE-Proton을 설치합니다.
-- `delay-steam-compat`가 로그인할 때 `~/.local/share/Steam/config/config.vdf`의 `InstallConfigStore > Software > Valve > Steam > CompatToolMapping > "0"`에 `name`(도구 이름), `config ""`, `priority "75"`를 씁니다. `"0"`은 "다른 모든 타이틀"의 기본 도구입니다. 우선순위: `proton-delayos`(DelayOS 빌드, [packaging.md](packaging.md)) → `proton-cachyos-slr` → `proton-cachyos` → 가장 최신 GE-Proton. 도구 이름은 각 도구의 `compatibilitytool.vdf`에서 읽습니다.
+- 전체 에디션은 `[delayos]`의 `proton-delayos`(릴리스 2026.12.06.1에서는 11.0.20261015-2)를 설치합니다. 켜지 않은 PC는 ProtonUp-Qt(ISO에 포함)로 GE-Proton을 설치합니다.
+- `delay-steam-compat`가 로그인할 때 `~/.local/share/Steam/config/config.vdf`의 `InstallConfigStore > Software > Valve > Steam > CompatToolMapping > "0"`에 `name`(도구 이름), `config ""`, `priority "75"`를 씁니다. `"0"`은 "다른 모든 타이틀"의 기본 도구입니다. 우선순위: `proton-delayos`(DelayOS 빌드, [packaging.md](packaging.md)) → 가장 최신 GE-Proton. 도구 이름은 각 도구의 `compatibilitytool.vdf`에서 읽습니다.
 - Steam 언어: Linux용 Steam은 시스템 로캘을 보지 않고 `~/.steam/registry.vdf`의 `Registry > HKCU > Software > Valve > Steam > language`만 봅니다(없으면 영어). `delay-steam-compat`가 그 파일이 아직 없을 때(= 이 사용자가 Steam을 한 번도 실행하지 않았을 때) 데스크톱 언어에 맞는 값(`ko` → `koreana` 등 21개 로캘)을 한 번 써 둡니다. 파일이 이미 있으면 절대 건드리지 않습니다. VM에서 새 홈 폴더로 확인: 첫 실행의 로그인 창부터 한국어, Steam이 파일을 다시 쓴 뒤에도 `koreana` 유지.
 - Steam을 망가뜨리지 않기 위한 규칙: Steam 실행 중에는 쓰지 않음, 이미 `"0"` 항목이 있으면 건드리지 않음(사용자 선택), 파일의 나머지는 그대로 두고 필요한 줄만 삽입, 원본은 `config.vdf.delay-bak`. 되돌리려면 Steam 설정 > 호환성에서 다른 도구를 고르면 됩니다.
-- `steam_dev.cfg`가 없으면 `unShaderBackgroundProcessingThreads`를 코어 수의 3/4로 적어 셰이더 사전 처리를 빠르게 합니다. Steam의 셰이더 사전 캐싱 설정 자체는 바꾸지 않습니다(기본값 켬). CachyOS 위키는 Proton-CachyOS에서 사전 캐싱을 끄라고 권하므로, 게임 시작 전 "Vulkan 셰이더 처리"가 길면 Steam 설정 > 다운로드에서 끄면 됩니다.
-- ntsync: 커널 모듈은 부팅 때 로드되고(`modules-load.d/delayos-ntsync.conf`) `/dev/ntsync`는 누구나 쓸 수 있습니다. Proton-CachyOS와 Proton 11은 기본으로 사용하고, GE-Proton 10을 위해 `PROTON_USE_NTSYNC=1`을 설정했습니다.
+- `steam_dev.cfg`가 없으면 `unShaderBackgroundProcessingThreads`를 코어 수의 3/4로 적어 셰이더 사전 처리를 빠르게 합니다. Steam의 셰이더 사전 캐싱 설정 자체는 바꾸지 않습니다(기본값 켬). 게임 시작 전 "Vulkan 셰이더 처리"가 길면 Steam 설정 > 다운로드에서 끄면 됩니다.
+- ntsync: 커널 모듈은 부팅 때 로드되고(`modules-load.d/delayos-ntsync.conf`) `/dev/ntsync`는 누구나 쓸 수 있습니다. Proton 11은 기본으로 사용하고, GE-Proton 10을 위해 `PROTON_USE_NTSYNC=1`을 설정했습니다.
 - 켜지 않은 것: `PROTON_ENABLE_WAYLAND`(실험적: Steam 오버레이와 일부 입력이 동작하지 않음), DXVK async 계열(공식 DXVK에 없고 안티치트 게임에서 위험, RADV는 GPL로 이미 같은 효과). 게임별로 시작 옵션에서 켤 수 있습니다.
 
 ### Proton 빌드 플래그 (2026-12-06, 2026-12-07 실측)
@@ -111,15 +100,15 @@ sudo delay-cpu-opt kernel remove
 - 프로그램은 `packages/proton-delayos/tests`에 있습니다(`run-smoke.sh bench`).
 - Vulkan은 lavapipe입니다(VM에 GPU가 없습니다). 그래서 D3D 행은 DXVK와 VKD3D-Proton의 CPU 쪽만 잽니다.
 
-| 테스트 | `-O3` v3, `-mtune=generic` | `-O3` v3, `-mtune=core-avx2` | **`-O3` generic (배포)** | CachyOS 릴리스 |
-|---|---|---|---|---|
-| 문자열 (UTF-8/UTF-16 변환, 비교, 대문자) | −15.4% | −12.2% | **−13.2%** | −13.5% |
-| 힙 (할당, 재할당, 해제) | −4.0% | −10.4% | **−6.6%** | −6.9% |
-| C 런타임 (qsort, printf, strtod, memcpy) | +0.7% | +0.6% | **−1.5%** | −1.1% |
-| C 런타임, 32비트 | −0.7% | −0.4% | **−2.9%** | −2.7% |
-| 뮤텍스, 경합 없음 | −1.5% | −3.2% | **−2.3%** | −2.9% |
-| WaitForMultipleObjects | −2.0% | −3.5% | **−3.3%** | −3.0% |
-| D3D11, 프레임당 드로우 3000개 (노이즈: 2.1~2.9 ms) | +2.6% | +3.7% | **+1.4%** | −0.4% |
+| 테스트 | `-O3` v3, `-mtune=generic` | `-O3` v3, `-mtune=core-avx2` | **`-O3` generic (배포)** |
+|---|---|---|---|
+| 문자열 (UTF-8/UTF-16 변환, 비교, 대문자) | −15.4% | −12.2% | **−13.2%** |
+| 힙 (할당, 재할당, 해제) | −4.0% | −10.4% | **−6.6%** |
+| C 런타임 (qsort, printf, strtod, memcpy) | +0.7% | +0.6% | **−1.5%** |
+| C 런타임, 32비트 | −0.7% | −0.4% | **−2.9%** |
+| 뮤텍스, 경합 없음 | −1.5% | −3.2% | **−2.3%** |
+| WaitForMultipleObjects | −2.0% | −3.5% | **−3.3%** |
+| D3D11, 프레임당 드로우 3000개 (노이즈: 2.1~2.9 ms) | +2.6% | +3.7% | **+1.4%** |
 
 프로세스 시작, 레지스트리, GDI, .NET, D3D11 프레임은 모든 빌드가 ±2% 안이며 노이즈입니다. D3D12 드로우 테스트는 lavapipe에서 쓸 수 없습니다. 어느 빌드든 라운드마다 6~30 ms로 흔들립니다.
 
@@ -130,13 +119,13 @@ sudo delay-cpu-opt kernel remove
 - **Zen 5 빌드(`-O3 -march=znver5 -mtune=znver5`): 기본으로는 만들지 않음.** Zen 5 호스트에서 측정한 결과 힙 −8.6%이고 나머지는 generic 빌드와 같습니다. CPU 수준마다 290 MB 패키지를 하나 더 둘 만큼의 차이가 아닙니다. `repo-build.sh --level znver4 proton`(또는 `znver5`)으로는 여전히 만들 수 있습니다.
 - **DXVK, dxvk-nvapi, VKD3D-Proton의 링크 타임 최적화(`PROTON_LTO=1`): 쓰지 않음.** `d3d12core.dll`이 6.3 MB에서 3.0 MB로 줄고 D3D12 장치 생성에서 죽습니다. DXVK는 LTO를 켜도 D3D11 테스트에서 빨라지지 않았습니다.
 - **프로파일 기반 최적화(PGO): 쓰지 않음.** 프로파일은 실제 GPU에서 실제 게임으로 만들어야 합니다. lavapipe에서 돌린 합성 테스트로 만들면 엉뚱한 코드 경로에 맞춰지고, 소스만으로 같은 빌드를 다시 만들 수도 없게 됩니다.
-- **패키지 압축: `zstd -19 --long=27`** (`[delayos]` 패키지, `tools/repo-common.sh`). Proton 안에는 거의 같은 DXVK 트리가 아카이브의 서로 먼 위치에 여러 벌 있는데, 128 MiB 창이 이를 찾아냅니다. 347 → 288 MB로 줄고, 트리를 푸는 시간도 3.7초에서 2.5초로 줄었습니다. `--ultra -22`는 5 MB를 더 줄이지만 푸는 시간이 3배라서 쓰지 않습니다. CachyOS 릴리스를 재포장한 패키지는 413 MB였습니다.
+- **패키지 압축: `zstd -19 --long=27`** (`[delayos]` 패키지, `tools/repo-common.sh`). Proton 안에는 거의 같은 DXVK 트리가 아카이브의 서로 먼 위치에 여러 벌 있는데, 128 MiB 창이 이를 찾아냅니다. 347 → 288 MB로 줄고, 트리를 푸는 시간도 3.7초에서 2.5초로 줄었습니다. `--ultra -22`는 5 MB를 더 줄이지만 푸는 시간이 3배라서 쓰지 않습니다.
 
 모든 빌드가 `run-smoke.sh smoke`를 통과합니다: 콘솔 프로그램(64비트, 32비트), D3D11과 D3D12 그림(빌드 간 동일, 체크섬 `32bb031a`), wine-mono의 .NET, winecfg.
 
 ### Proton: ntsync와 fsync (2026-12-07 실측)
 
-기본값은 ntsync 그대로입니다. Proton-CachyOS 11은 `/dev/ntsync`가 열리면 ntsync를 씁니다. 게임의 시작 옵션에 `PROTON_NO_NTSYNC=1 %command%`를 넣으면 그 게임만 fsync로 바뀝니다.
+기본값은 ntsync 그대로입니다. Proton 11은 `/dev/ntsync`가 열리면 ntsync를 씁니다. 게임의 시작 옵션에 `PROTON_NO_NTSYNC=1 %command%`를 넣으면 그 게임만 fsync로 바뀝니다.
 
 같은 VM과 방법, 10라운드, `-O3` 빌드, 테스트 전체에 걸린 밀리초:
 
@@ -195,11 +184,11 @@ ISO에는 모든 제조사 드라이버가 들어 있고, 설치된 시스템은
 | AMD | `mesa`, `vulkan-radeon`, 32비트 |
 | Intel | `mesa`, `vulkan-intel`, 32비트, `intel-media-driver` |
 | NVIDIA Turing 이상(GTX 16xx, RTX) | `linux-delayos-nvidia-open`(커널과 함께 빌드), `nvidia-utils`, `lib32-nvidia-utils`, `libva-nvidia-driver`, 절전 서비스 |
-| NVIDIA Maxwell/Pascal/Volta | `nvidia-580xx-dkms`와 utils(CachyOS 저장소에 있을 때). 설치할 수 없으면 NVIDIA 패키지를 지워 nouveau로 동작 |
+| NVIDIA Maxwell/Pascal/Volta | `nvidia-580xx-dkms`와 utils(AUR 전용, 설치 전에는 nouveau). 설치할 수 없으면 NVIDIA 패키지를 지워 nouveau로 동작 |
 | NVIDIA Kepler 이하 | nouveau(470xx/390xx 드라이버는 Wayland를 지원하지 않음) |
 | NVIDIA 없음 | NVIDIA 패키지 제거 |
 
-- CachyOS(`linux-cachyos-nvidia-open`)처럼 NVIDIA 모듈은 커널과 함께 미리 빌드됩니다(18차): DelayOS 커널마다(`linux-delayos`와 CPU 수준별 빌드)
+- NVIDIA 모듈은 커널과 함께 미리 빌드됩니다(18차): DelayOS 커널마다(`linux-delayos`와 CPU 수준별 빌드)
   DelayOS 모듈 키로 서명한 `<커널>-nvidia-open` 패키지가 있습니다. DKMS·커널 헤더·컴파일러가 필요 없어 ISO에 넣지 않고, 커널 업데이트가 모듈 빌드를 기다리지도 않습니다.
   드라이버도 ISO에 없습니다: NVIDIA GPU가 있는 PC에 DelayOS를 설치할 때 `delay-gpu-setup`이 `[delayos]`에서 설치하고, 인터넷이 없으면
   처음 인터넷에 연결된 부팅 때까지 nouveau로 화면을 띄웁니다(`delay-online-setup`). `[delayos]`에는 모듈과 정확히 같은 버전의 `nvidia-utils`,
@@ -208,7 +197,7 @@ ISO에는 모든 제조사 드라이버가 들어 있고, 설치된 시스템은
 - 아직 DKMS가 필요한 드라이버(580xx 레거시, broadcom-wl, AUR)는 설치할 때 커널 헤더와 `base-devel`을 인터넷에서 함께 받습니다.
   Secure Boot를 켜도 DKMS 모듈은 로드됩니다(`linux-delayos`는 모듈 서명을 강제하지 않음, 커널에 "서명 없는 모듈" 표시만 남음). 안티치트 모드 커널은 자기 서명 모듈을 씁니다.
 - NVIDIA Turing 노트북 GPU(GTX 16xx·RTX 20xx 모바일)는 `delay-gpu-setup`이 쓰지 않을 때 전원을 끄는 설정(`NVreg_DynamicPowerManagement=0x02`와 udev 규칙)을 넣습니다. Ampere 이후는 드라이버가 기본으로 합니다.
-- CPU 맞춤 패키지를 켜면 Mesa와 NVIDIA 패키지도 CachyOS 저장소 것으로 바뀝니다(저장소 순서가 Arch보다 위).
+- CPU 맞춤 패키지를 켜면 Mesa 패키지도 DelayOS 수준별 저장소 것으로 바뀝니다(저장소 순서가 Arch보다 위).
 - NVIDIA 설정 (2026-12-01 재검토, GPU 세대별로 NVIDIA 권장값):
 
   | 세대 | 드라이버 | GSP 펌웨어 | `nvidia_drm` | 셰이더 캐시 |
@@ -283,10 +272,10 @@ ISO에는 모든 제조사 드라이버가 들어 있고, 설치된 시스템은
     덮어쓰기가 Super Resolution과 Ray Reconstruction에 최신 프리셋(RTX 40/50에서는 DLSS 4 트랜스포머 모델)을 고르고 게임의 프레임
     생성을 올립니다(RTX 50은 멀티 프레임 생성). Windows에서 NVIDIA 앱의 "DLSS 오버라이드"가 하는 일입니다. DLSS만 끄려면
     `dlss_latest=0` / `DELAY_DLSS_LATEST=0`.
-  - AMD RX 9000(RDNA 4: `ip_discovery`의 그래픽 IP 12, 없으면 Navi 48/44 PCI ID): `PROTON_FSR4_UPGRADE=1`. Proton-CachyOS 소스로 만든
-    Proton(proton-delayos, GE)이 FSR 3.1을 넣은 게임에서 FSR 4를 씁니다. 다른 Proton은 무시합니다. RDNA 3 이하는 켜지 않습니다
+  - AMD RX 9000(RDNA 4: `ip_discovery`의 그래픽 IP 12, 없으면 Navi 48/44 PCI ID): `PROTON_FSR4_UPGRADE=1`. GE-Proton만 이를 따릅니다:
+    FSR 3.1을 넣은 게임에서 FSR 4를 쓰고, 다른 Proton(proton-delayos 포함)은 무시합니다. RDNA 3 이하는 켜지 않습니다
     (거기서는 FSR 4가 에뮬레이션으로 돌아 얻는 것보다 드는 것이 큼).
-  - Intel GPU: `PROTON_XESS_UPGRADE=1`(최신 XeSS 라이브러리, 같은 Proton).
+  - Intel GPU: `PROTON_XESS_UPGRADE=1`(최신 XeSS 라이브러리, GE-Proton 전용).
 - NVIDIA Smooth Motion(드라이버 590 이상, RTX 40/50): DLSS 프레임 생성이 없는 게임에도 드라이버가 프레임을 만들어 넣습니다. 입력 지연이
   늘어서 기본은 꺼짐: `gaming.conf`의 `smooth_motion=1` 또는 `DELAY_SMOOTH_MOTION=1 delay-game %command%`
   (`NVPRESENT_ENABLE_SMOOTH_MOTION=1`).
@@ -302,7 +291,7 @@ ISO에는 모든 제조사 드라이버가 들어 있고, 설치된 시스템은
 
 ## 위험과 한계
 
-- **외부 저장소 신뢰:** CPU 맞춤 패키지를 켜면 시스템 패키지 대부분을 CachyOS가 빌드하고 서명한 것으로 받습니다. CachyOS 저장소가 멈추거나 키가 바뀌면 업데이트가 막힙니다. 이때 `delay-cpu-opt disable`로 Arch로 돌아갑니다.
-- **업데이트로 인한 고장:** CachyOS 저장소는 Arch보다 며칠 앞서거나 늦을 수 있습니다. DelayOS가 직접 빌드한 패키지(`kwin-effect-rounded-corners-git` 등)는 KWin이 올라가면 다시 빌드해야 합니다. 이는 `pacman -Syu` 전반의 문제이며 최적화 저장소에서도 같습니다.
+- **수준별 저장소 신뢰:** CPU 맞춤 패키지를 켜면 다시 빌드한 패키지를 DelayOS가 빌드하고 서명한 것으로 받습니다. 수준별 저장소가 멈추거나 키가 바뀌면 업데이트가 막힙니다. 이때 `delay-cpu-opt disable`로 Arch로 돌아갑니다.
+- **업데이트로 인한 고장:** 수준별 저장소는 Arch보다 며칠 늦을 수 있습니다. DelayOS가 직접 빌드한 패키지(`kwin-effect-rounded-corners-git` 등)는 KWin이 올라가면 다시 빌드해야 합니다. 이는 `pacman -Syu` 전반의 문제이며 최적화 저장소에서도 같습니다.
 - **CPU를 바꿀 때:** v4/znver4 패키지를 쓰던 디스크를 AVX-512가 없는 PC에 옮기면 부팅되지 않습니다. 옮기기 전에 `delay-cpu-opt disable`을 실행하세요.
 - **가상 머신:** 호스트 CPU가 그대로 보이면 그 수준으로 설치됩니다. VM을 다른 호스트로 옮길 때도 위와 같습니다.

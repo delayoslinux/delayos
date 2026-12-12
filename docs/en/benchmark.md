@@ -127,4 +127,4 @@ Notes: (Proton version, whether shaders were warmed up, anything unusual)
 - If the average is similar but only the 1% low is lower, shader compilation may not have finished. Run the same scene once more and measure again.
 - Results vary by game and GPU. DX12 games are known to sometimes score lower than on Windows on NVIDIA (the vkd3d-proton and NVIDIA driver combination), so report them separately by API.
 - Games that use kernel anti-cheat do not run on DelayOS, so exclude them from the comparison.
-- Conditions to vary on the DelayOS side: Gaming Mode on/off, CPU-tuned packages on/off (Driver app), Proton-CachyOS vs. Valve Proton, with or without `delay-game %command%`, and for X3D CPUs the X3D mode in `delay-bench sysinfo`. Change only one thing at a time.
+- Conditions to vary on the DelayOS side: Gaming Mode on/off, CPU-tuned packages on/off (Driver app), proton-delayos vs. another Proton build, with or without `delay-game %command%`, and for X3D CPUs the X3D mode in `delay-bench sysinfo`. Change only one thing at a time.

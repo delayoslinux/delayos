@@ -7,7 +7,7 @@
 # Targets
 #   content        delayos-settings-base, -branding, -shell, -apps, -winsetup, -keyring, -mirrorlist,
 #                  -desktop   (arch "any", only into [delayos]; unchanged packages are skipped)
-#   pahole         CachyOS-patched pahole (the kernel needs it)                     -> [delayos]
+#   pahole         pahole with the merged-LTO-CU fix (the kernel needs it)          -> [delayos]
 #   kernel         linux-delayos (generic) / linux-delayos-v3, -v4, -znver4, -znver5        -> matching repo
 #   sb-general     delayos-sb-general for the linux-delayos in the pool (needs DELAYOS_KEYS) -> [delayos]
 #   curated        every package of packages/repo/curated.list, rebuilt per level   -> level repos
@@ -26,7 +26,6 @@
 #   --force        rebuild even when the pool already has this version (pkgrel .N goes up)
 #   --nocheck      skip check() (also automatic when this CPU cannot run the level)
 #   --jobs N       parallel compile jobs (default: all cores)
-#   --proton-repack   proton target: repackage CachyOS's released build instead of compiling
 #
 # Environment: DELAYOS_REPO_STATE (default /var/lib/delayos-repo), DELAYOS_KEYS (Secure Boot keys for
 # delayos-sb-general, default /root/delayos-keys), DELAYOS_PKGVER (version of the content packages).
@@ -39,7 +38,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 # shellcheck source=tools/repo-common.sh
 . "$HERE/repo-common.sh"
 
-USE_CHROOT=1; FORCE=0; NOCHECK=0; LEVELSEL=""; PROTON_REPACK=0
+USE_CHROOT=1; FORCE=0; NOCHECK=0; LEVELSEL=""
 TARGETS=()
 while (( $# )); do
   case "$1" in
@@ -49,7 +48,6 @@ while (( $# )); do
     --force) FORCE=1 ;;
     --nocheck) NOCHECK=1 ;;
     --jobs) export DELAYOS_JOBS=${2:?}; shift ;;
-    --proton-repack) PROTON_REPACK=1 ;;
     -h|--help) sed -n '2,33p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) die "unknown option $1" ;;
     *) TARGETS+=("$1") ;;
@@ -414,14 +412,6 @@ build_proton() {
   # proton-delayos-znver4 (Zen 4/5 build) in [delayos-znver4]; znver5 level -> proton-delayos-znver5 (Zen 5
   # build) in [delayos-znver5]. --level selects; default generic and znver4.
   local dir="$SRC/packages/proton-delayos" tar files lv flavor
-  if (( PROTON_REPACK )); then
-    log "proton-delayos: repackaging the CachyOS release (not our own build)"
-    as_builder "cd '$dir' && DELAYOS_PROTON_REPACK=1 makepkg --config '$(gen_makepkg_conf generic)' -f -s --noconfirm" \
-      || { FAILED+=(proton-delayos); return 1; }
-    mapfile -t files < <(built_files "$dir")
-    pool_add generic "${files[@]}"
-    return 0
-  fi
   pacman -S --noconfirm --needed podman git make rsync fuse-overlayfs >/dev/null
   # DELAYOS_PROTON_WORK: the Proton work directory (default $WORK/proton); DELAYOS_PROTON_OPT: O3 or O2;
   # DELAYOS_PROTON_LTO: 0 or 1; DELAYOS_PROTON_REUSE=1: package the result tar that is already there (build-proton.sh)

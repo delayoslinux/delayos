@@ -2,7 +2,7 @@
 <!DOCTYPE policyconfig PUBLIC
  "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
-<!-- DelayOS: pkexec /usr/local/bin/delay-eac setup|boot|remove --cachyos (anti-cheat mode, EAC Linux v2) -->
+<!-- DelayOS: pkexec /usr/local/bin/delay-eac setup|boot (anti-cheat mode, EAC Linux v2) -->
 <policyconfig>
   <vendor>DelayOS</vendor>
   <action id="org.delayos.eac">
