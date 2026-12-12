@@ -281,8 +281,12 @@ def current_wallpaper():
 
 
 def set_wallpaper(path):
-    rc, o = sh(["plasma-apply-wallpaperimage", path], 30)
     kwrite("delayosrc", "Appearance", "Wallpaper", path)
+    # the native shell (delay-shell-switch native) draws the wallpaper itself from the key above and has
+    # no plasmashell to ask: plasma-apply-wallpaperimage would fail with "not activatable"
+    if os.path.exists(os.path.expanduser("~/.config/delayos/shell-native")):
+        return {"ok": True}
+    rc, o = sh(["plasma-apply-wallpaperimage", path], 30)
     return {"ok": rc == 0}
 
 
