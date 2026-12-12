@@ -33,6 +33,7 @@ public:
     void key(const KeyEvent &e) override;
     void keyboard_leave() override;
     void map_changed() override;
+    void output_changed() override;   // the screen is known only after the map (wl_surface.enter): buttons again
 };
 
 namespace popups {
@@ -52,6 +53,8 @@ void trim();
 // a popup was mapped or unmapped: the bar repaints the buttons that show "open" (clock, Control Center …)
 extern Signal<> changed;
 bool any_open();                                          // a registered popup is on screen
+// `name` is on screen on output `o` (the clock / start button of each screen lights only for its own popup)
+bool open_on(std::string_view name, Output *o);
 }
 
 } // namespace ds

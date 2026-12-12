@@ -70,6 +70,7 @@ public:
     static constexpr int kClock = 1000;
     // the host shows a tooltip for the item centred at `cx` (host-surface x); set by Bar / SysGroup
     std::function<void(float cx, const std::string &text)> tip;
+    Output *out = nullptr;                  // the screen of the host bar (the clock lights for its own calendar)
 
 private:
     struct E { StatusItem *s; float x, w; };

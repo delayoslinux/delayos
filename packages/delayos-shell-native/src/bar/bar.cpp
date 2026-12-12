@@ -3,6 +3,7 @@
 //          split 배치(기본): 가운데 떠 있는 독(앱만) + 오른쪽 아래 떠 있는 SysGroup(StatusRow 만).
 #include "bar/bar.h"
 #include "bar/tasks.h"
+#include "ui/menu.h"
 #include "ui/tooltip.h"
 #include "core/config.h"
 #include "core/i18n.h"
@@ -152,7 +153,7 @@ void StatusRow::paint(Canvas &c, const Rect &dirty) {
     if (clock_x_ > dirty.x + dirty.w || clock_x_ + clock_w_ < dirty.x) return;
     // clock: time over date, right aligned; the date one step quieter than the time
     bool open = false;
-    if (Popup *p = popups::get("calendar", false)) open = p->visible();
+    open = popups::open_on("calendar", out);
     Color bg = press_ == kClock ? t.pressed() : (hover_ == kClock || open) ? t.hover() : Color{};
     if (bg.a) c.round(Rect{clock_x_ + 1, (h_ - kBtnH) / 2, clock_w_ - 2, kBtnH}, theme::T::rSm, bg);
     Color fg = t.dark ? Color::rgb(0xF7F7F8) : Color::rgb(0x1B1B1F);
@@ -232,6 +233,7 @@ static LayerSpec bar_spec(Output *o, bool split) {
 Bar::Bar(Output *o) : Bar(o, split_layout()) {}
 
 Bar::Bar(Output *o, bool split) : Surface(bar_spec(o, split)), split_(split) {
+    menu::bottom_reserve = float(split ? kDockH + kDockGap : kHeight);   // desktop / app menus stay above the bar
     pins_ = config::get_list("delayosrc", "Dock", "launchers");
     if (pins_.empty()) pins_ = {"applications:org.delayos.Files.desktop", "applications:org.delayos.TaskManager.desktop", "applications:org.delayos.Store.desktop"};
     for (auto &p : pins_) {
@@ -241,6 +243,7 @@ Bar::Bar(Output *o, bool split) : Surface(bar_spec(o, split)), split_(split) {
     if (split_) sys_ = std::make_unique<SysGroup>(o);
     else row_ = std::make_unique<StatusRow>([this](const Rect &r) { invalidate(r); }, [this] { layout(); invalidate(); });
     // full-width bar: the tip's centre from the right edge, 6 px above the bar
+    if (row_) row_->out = o;
     if (row_) row_->tip = [this](float cx, const std::string &t) { tooltip::show(shown_on(), t, float(width()) - cx, float(kHeight) + 6); };
     task_conn_ = tasks::changed.connect([this] { rebuild(); });
     theme_conn_ = theme::changed.connect([this] { invalidate(); });
@@ -336,7 +339,7 @@ void Bar::paint_item(Canvas &c, const Item &it, int idx) {
     const auto &t = theme::get();
     Rect r = tile(it);
     bool open = false;
-    if (it.kind == Start) if (Popup *p = popups::get("start", false)) open = p->visible();
+    if (it.kind == Start) open = popups::open_on("start", shown_on());
     Color bg = idx == press_ ? t.pressed() : (idx == hover_ || open) ? t.hover() : Color{};
     if (bg.a && it.kind != Trailing) c.round(r, it.kind == App ? theme::T::rSm : 10, bg);
     float s = c.scale();
@@ -490,6 +493,7 @@ SysGroup::SysGroup(Output *o) : Surface([o] {
     return s;
 }()), row_([this](const Rect &r) { invalidate(r); }, [this] { fit(); invalidate(); }) {
     // the group floats kDockGap from the right and bottom edges
+    row_.out = o;
     row_.tip = [this](float cx, const std::string &t) { tooltip::show(shown_on(), t, float(Bar::kDockGap) + float(width()) - cx, float(Bar::kDockGap + Bar::kDockH) + 6); };
     theme_conn_ = theme::changed.connect([this] { invalidate(); });
     fit();

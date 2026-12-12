@@ -79,6 +79,10 @@ public:
     // focus and input state
     Surface *pointer_focus = nullptr, *keyboard_focus = nullptr;
     uint32_t last_serial = 0;            // latest input serial (for activation tokens, popups)
+    // pointer shape over the focused surface: a wp_cursor_shape_device_v1_shape value (include
+    // "cursor-shape-v1-client-protocol.h"; e.g. WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_POINTER for a hand). Reset to DEFAULT
+    // on every pointer enter; a no-op when unchanged or without the protocol (S2: ST-29)
+    void set_cursor(uint32_t shape);
     xkb_state *xkb = nullptr;
     int repeat_rate = 25, repeat_delay = 600;
 
@@ -87,6 +91,7 @@ private:
     wl_pointer *pointer_ = nullptr;
     wl_keyboard *keyboard_ = nullptr;
     wp_cursor_shape_device_v1 *cursor_dev_ = nullptr;
+    uint32_t enter_serial_ = 0, cursor_now_ = 1;
     xkb_context *xkb_ctx_ = nullptr;
     xkb_keymap *keymap_ = nullptr;
     int repeat_timer_ = -1;

@@ -203,7 +203,7 @@ private:
         float h = rows_height(it.sub);
         float left = float(spec_.margin[3]) + float(w_) - 4;
         if (left + kSubW > g.ow - 8) left = float(spec_.margin[3]) - kSubW + 4;   // no room right: open left
-        float top = std::min(float(spec_.margin[0]) + y_[size_t(r)] - kInset, g.oh - h - 8);
+        float top = std::min(float(spec_.margin[0]) + y_[size_t(r)] - kInset, g.oh - menu::bottom_reserve - h - 8);
         child_ = std::make_unique<MenuLevel>(output(), std::max(8.f, left), std::max(8.f, top), kSubW, it.sub, this);
         child_row_ = r;
         child_->open();
@@ -230,6 +230,7 @@ void close_all() {
 } // namespace
 
 namespace menu {
+float bottom_reserve = 0;
 void popup(Output *o, float x, float y, std::vector<MenuItem> items, bool above, int width) {
     close_all();
     if (items.empty()) return;
@@ -238,8 +239,11 @@ void popup(Output *o, float x, float y, std::vector<MenuItem> items, bool above,
     float h = rows_height(items);
     // CM-02: clamped 8 px inside the screen; above = the bottom edge at y
     float left = std::clamp(x, 8.f, std::max(8.f, g.ow - float(width) - 8));
+    // S4: never over the bar / dock. A menu that does not fit below the click opens upwards from it instead.
+    float bottom = g.oh - (above ? 0.f : bottom_reserve) - 8;   // above: bar menus, the caller puts y at the bar
     float top = above ? y - h : y;
-    top = std::clamp(top, 8.f, std::max(8.f, g.oh - h - 8));
+    if (!above && top + h > bottom && y - h >= 8) top = y - h;
+    top = std::clamp(top, 8.f, std::max(8.f, bottom - h));
     g_root = std::make_unique<MenuLevel>(o, left, top, width, std::move(items), nullptr);
     g_root->open();
 }

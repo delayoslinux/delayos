@@ -63,9 +63,11 @@ struct WlListeners {
     static void p_enter(void *, wl_pointer *p, uint32_t serial, wl_surface *s, wl_fixed_t x, wl_fixed_t y) {
         Wl &w = Wl::get();
         w.last_serial = serial;
+        w.enter_serial_ = serial;
         if (w.cursor_shape) {
             if (!w.cursor_dev_) w.cursor_dev_ = wp_cursor_shape_manager_v1_get_pointer(w.cursor_shape, p);
             wp_cursor_shape_device_v1_set_shape(w.cursor_dev_, serial, WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_DEFAULT);
+            w.cursor_now_ = WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_DEFAULT;
         }
         w.pointer_focus = from(s);
         w.px_ = wl_fixed_to_double(x); w.py_ = wl_fixed_to_double(y);
@@ -289,4 +291,12 @@ void Wl::stop_repeat() {
     repeat_ev_.keycode = 0;
 }
 
+} // namespace ds
+
+namespace ds {
+void Wl::set_cursor(uint32_t shape) {
+    if (!cursor_dev_ || shape == cursor_now_ || !pointer_focus) return;
+    cursor_now_ = shape;
+    wp_cursor_shape_device_v1_set_shape(cursor_dev_, enter_serial_, shape);
+}
 } // namespace ds

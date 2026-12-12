@@ -29,5 +29,7 @@ namespace menu {
 void popup(Output *o, float x, float y, std::vector<MenuItem> items, bool above = false, int width = 244);
 void close();                       // close the open menu, if any
 bool open();
+// logical px at the bottom of every screen that menus keep clear of (the bar / dock: set by bar.cpp)
+extern float bottom_reserve;
 }
 } // namespace ds

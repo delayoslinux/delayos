@@ -34,6 +34,7 @@ void Popup::key(const KeyEvent &e) {
 }
 
 void Popup::map_changed() { popups::changed.emit(); }
+void Popup::output_changed() { Surface::output_changed(); popups::changed.emit(); }
 
 void Popup::keyboard_leave() {
     if (close_on_focus_loss) close();
@@ -55,6 +56,11 @@ Entry *find(std::string_view n) {
 bool any_open() {
     for (auto &e : reg()) if (e.p && e.p->visible()) return true;
     return false;
+}
+
+bool open_on(std::string_view name, Output *o) {
+    Popup *p = get(name, false);
+    return p && p->visible() && (!o || p->shown_on() == o);
 }
 
 void alias(const char *a, const char *target) { aliases().push_back({a, target}); }
