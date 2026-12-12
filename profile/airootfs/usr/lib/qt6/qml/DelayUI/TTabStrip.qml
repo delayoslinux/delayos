@@ -21,6 +21,9 @@ Item {
     signal moveRequested(int from, int to)
 
     implicitHeight: 36
+    // the tab background reaches 8 px below the strip to square off its bottom corners: the clip ends it at the
+    // strip's own bottom edge (before, the active tab drew into the row below, under the back button's hover)
+    clip: true
     property bool _shown: false            // tabs of the first fill appear at once, later ones animate
     Component.onCompleted: Qt.callLater(function() { root._shown = true })
     readonly property int _count: rep.count
