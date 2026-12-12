@@ -74,6 +74,13 @@ int main(int argc, char **argv) {
         bool gi = glyph::has("lock", glyph::Set::Icons) && glyph::has("search") && glyph::mask("bell-off", 18, 1.5f, glyph::Set::Icons);
         printf("icons.js glyphs %s\n", gi ? "PASS" : "FAIL");
         fails += !gi;
+        // emoji ZWJ sequences shape to one glyph (heart on fire, couple with heart, shaking head)
+        const char *zwj[] = {"\u2764\uFE0F\u200D\U0001F525", "\U0001F469\u200D\u2764\uFE0F\u200D\U0001F468", "\U0001F642\u200D\u2194\uFE0F"};
+        TextLayout one; one.set("\U0001F525", 16, Weight::Normal, 1);
+        bool zok = true;
+        for (auto z : zwj) { TextLayout t; t.set(z, 16, Weight::Normal, 1); zok = zok && t.width() < one.width() * 1.2f; printf("zwj w=%.1f (one %.1f) ", double(t.width()), double(one.width())); }
+        printf("%s\n", zok ? "PASS" : "FAIL");
+        fails += !zok;
     }
     // second pass: glyph cache warm (into a scratch image)
     pixman_image_t *scratch = pixman_image_create_bits(PIXMAN_a8r8g8b8, W, H, nullptr, 0);

@@ -215,11 +215,30 @@ void TextLayout::set(std::string_view text, float size, Weight w, float scale, f
     fribidi_get_par_embedding_levels_ex(ty.data(), br.data(), FriBidiStrIndex(n), &dir, lv.data());
     rtl_ = FRIBIDI_IS_RTL(dir);
 
-    // font per character; spaces, marks and joiners stay with the previous run's font
+    // font per character; spaces, marks, joiners, variation selectors, skin tones and tag characters stay with
+    // the previous run's font. Emoji sequences (S2: ❤️‍🔥, 👩‍❤️‍👨, 🙂‍↔️) must be one run in the emoji font or
+    // HarfBuzz cannot form the ligature: a base followed by VS16/ZWJ/skin tone takes the emoji font even when
+    // a text font has it (❤ U+2764, 🙂 U+1F642 are in text fonts too), and the character after a ZWJ joins the font before it when
+    // that font has it.
+    int emoji = -1;   // index of the colour emoji font, looked up on the first VS16
     for (size_t i = 0; i < n; i++) {
         uint32_t cp = u32[i];
-        bool neutral = cp == ' ' || cp == 0x200D || cp == 0xFE0F || (cp >= 0x300 && cp < 0x370) || (cp >= 0x1F3FB && cp <= 0x1F3FF);
-        fi[i] = (neutral && i > 0) ? fi[i - 1] : font_for(weight, cp);
+        bool neutral = cp == ' ' || cp == 0x200D || cp == 0xFE0F || cp == 0xFE0E || (cp >= 0x300 && cp < 0x370) ||
+                       (cp >= 0x1F3FB && cp <= 0x1F3FF) || (cp >= 0xE0020 && cp <= 0xE007F) || cp == 0x20E3;
+        if (neutral && i > 0) { fi[i] = fi[i - 1]; continue; }
+        // a base that starts an emoji sequence (VS16, ZWJ, skin tone or keycap after it) prefers the emoji font
+        uint32_t nx = i + 1 < n ? u32[i + 1] : 0;
+        if (nx == 0xFE0F || nx == 0x200D || nx == 0x20E3 || (nx >= 0x1F3FB && nx <= 0x1F3FF)) {
+            if (emoji < 0) emoji = font_for(weight, 0x1F600);
+            FontSet &fs = fontset(weight);
+            if (size_t(emoji) < fs.cs.size() && fs.cs[emoji] && FcCharSetHasChar(fs.cs[emoji], cp)) { fi[i] = emoji; continue; }
+        }
+        if (i > 0 && u32[i - 1] == 0x200D) {
+            FontSet &fs = fontset(weight);
+            int p = fi[i - 1];
+            if (size_t(p) < fs.cs.size() && fs.cs[p] && FcCharSetHasChar(fs.cs[p], cp)) { fi[i] = p; continue; }
+        }
+        fi[i] = font_for(weight, cp);
     }
     if (n > 1 && u32[0] == ' ') fi[0] = fi[1];
 
