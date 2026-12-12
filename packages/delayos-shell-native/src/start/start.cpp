@@ -16,6 +16,7 @@
 #include "search/ime.h"
 #include "search/kit.h"
 #include "search/rows.h"
+#include "start/unload.h"
 #include "start/applist.h"
 #include "start/powermenu.h"
 #include "start/recent.h"
@@ -103,6 +104,7 @@ public:
     }
 
     void opened() override {
+        unload::cancel("start");
         place();
         // ST-06 / ST-07: cleared search, first result, grid cursor 0, home pane, list at the top; hidden pins re-read
         field_.clear();
@@ -121,6 +123,7 @@ public:
         power_.close();
         // ST-08: the recommended list is refreshed when Start closes
         Loop::get().defer([this] { docs_ = recent::load(6); doc_lay_ok_ = false; });
+        unload::later("start");   // buffers go back 20 s after closing (reopen repaints in ~1 ms)
     }
 
     void query(std::string_view text) override { field_.set_text(text); }   // ST-05: cursor at the end

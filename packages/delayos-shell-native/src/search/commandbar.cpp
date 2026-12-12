@@ -3,6 +3,7 @@
 //          바탕 화면 타자(krunner-shim)가 한글 입력기 상태에서 영문으로 오면 두벌식으로 직접 조합해요 (CB-16..18).
 // 부르는 곳: 팝업 등록부 (DS_POPUP "commandbar"), delay-shell toggle|show|hide|query commandbar.
 #include "core/i18n.h"
+#include "start/unload.h"
 #include "search/apps.h"
 #include "search/calc.h"
 #include "search/engine.h"
@@ -47,6 +48,7 @@ public:
     static int height_for(int n) { return 6 + 48 + (n > 0 ? 7 + n * 52 + 6 : 6); }
 
     void opened() override {
+        unload::cancel("commandbar");
         // CB-04: cleared field, first row, no desktop-typing state
         own_ = false;
         latin_.clear();
@@ -81,6 +83,7 @@ public:
         field_.set_text(t);
     }
 
+    void about_to_hide() override { unload::later("commandbar"); }   // buffers go back 20 s after closing
     void resized() override {
         const float s = scale();
         field_.layout(theme::T::fsRow, s);

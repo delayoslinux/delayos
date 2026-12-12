@@ -57,6 +57,9 @@ void TextField::insert(std::string_view s) {
 }
 
 void TextField::set_preedit(std::string_view s, int cursor_byte) {
+    // text-input-v3 sends done after each of our commits: an unchanged preedit must not redraw or
+    // re-commit (that loop repainted the field every frame while a popup was open)
+    if (s == preedit_ && cursor_byte == pre_cur_) return;
     if (!s.empty() && has_sel()) erase_sel();
     preedit_.assign(s);
     pre_cur_ = cursor_byte;
