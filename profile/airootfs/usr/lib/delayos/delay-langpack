@@ -36,7 +36,7 @@ patterns() { # $1 = ll
   printf '%s ' "usr/share/locale/$l/*" "usr/share/locale/${l}_*/*" "usr/share/locale/$l@*/*" \
     "usr/share/help/$l/*" "usr/share/help/${l}_*/*" \
     "usr/share/sddm/translations-qt6/$l.qm" "usr/share/sddm/translations-qt6/${l}_*.qm" \
-    "usr/lib/gimp/*/extensions/*/locale/$l/*"
+    "usr/lib/gimp/*/extensions/*/locale/$l/*" "usr/share/plasma/emoji/$l.dict" "usr/share/plasma/emoji/${l}_*.dict"
   for d in usr/share/qt6/translations usr/share/qt/translations usr/share/kvantummanager/translations \
            usr/share/kvantumpreview/translations usr/share/kImageAnnotator/translations usr/share/kColorPicker/translations; do
     printf '%s ' "$d/*_$l.qm" "$d/*_${l}_*.qm"
