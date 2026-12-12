@@ -91,17 +91,22 @@ private:
     GlassMenu menu_;
     PowerMenu power_;
     std::vector<int> acts_;
-    float oy_ = 0, extra_ = 0;   // oy_: the menu always sits at the top of the surface
+    float oy_ = 0, extra_ = 0, lift_ = 0;   // oy_: the menu always sits at the top of the surface; lift_: power menu raised on a short screen
     bool wide_ = false;
 
     float base_h() const { return 543; }
 
     kit::Placed placed_;
-    void place() {
+    int base_bottom() {
         kit::Size sc = kit::screen_of(*this);
         // WX-02: centred, bottom 17 px above the dock top (64), never above the top bar + 6
         int bottom = 64 + 17;
         if (sc.h - bottom - base_h() < 34) bottom = int(sc.h - 34 - base_h());
+        return std::max(0, bottom);
+    }
+    void place() {
+        kit::Size sc = kit::screen_of(*this);
+        int bottom = base_bottom();
         bottom -= int(extra_);                 // the power menu hangs below the last rows (widen)
         if (bottom < 0) bottom = 0;
         if (!placed_.changed(0, 0, 0, 0, bottom, int((sc.w - kW) / 2))) return;
@@ -114,7 +119,10 @@ private:
         // further down by `extra_` (bottom margin smaller by as much); the dock gap below is 81 px, the overhang 77
         wide_ = on;
         float pm_h = 12 + 9 + 32 * 5;
-        extra_ = on ? std::max(0.f, row_y(14) - 6 + pm_h - base_h()) : 0.f;
+        float want = on ? std::max(0.f, row_y(14) - 6 + pm_h - base_h()) : 0.f;
+        // a short screen has no room below: the power menu is raised by the rest instead (stays on screen)
+        extra_ = std::min(want, float(base_bottom()));
+        lift_ = want - extra_;
         menu_.place(0, 0);
         set_size(on ? int(kW + 4 + 200) : int(kW), int(base_h() + extra_));
         place();
@@ -143,7 +151,7 @@ private:
             widen(true);
             Rect r = menu_.row_rect(row);
             menu_.hold(row);
-            power_.open_at(r.x + r.w + 4 + 200, r.y - 6, false);
+            power_.open_at(r.x + r.w + 4 + 200, r.y - 6 - lift_, false);
             break;
         }
         case Desktop:

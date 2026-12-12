@@ -391,9 +391,10 @@ private:
     kit::Placed placed_;
     void place() {
         kit::Size sc = kit::screen_of(*this);
-        int H = int(std::min(628.f, sc.h - 28 - 12));
-        int bottom = 86;                                         // ST-03: 22 px above the dock top (64)
-        if (sc.h - bottom - H < 34) bottom = int(sc.h) - 34 - H; // never above the top bar + 6
+        // ST-03: 22 px above the dock top (64), never above the top bar + 6; a short screen makes Start shorter
+        // (QML let it cover the dock there; VP-01)
+        int bottom = 86;
+        int H = int(std::min(628.f, sc.h - bottom - 34));
         if (!placed_.changed(int(kW), H, 0, 0, bottom, 0)) return;
         set_size(int(kW), H);
         set_margin(0, 0, bottom, 0);

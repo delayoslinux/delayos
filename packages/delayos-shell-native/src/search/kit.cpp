@@ -139,9 +139,7 @@ std::string fold(std::string_view s) {
 #include "ui/surface.h"
 namespace ds::kit {
 Size screen_of(const Surface &s) {
-    Output *o = s.output();
-    auto &outs = Wl::get().outputs;
-    if (!o && !outs.empty()) o = outs[0];
+    Output *o = s.shown_on();   // the screen the compositor put it on (wl_surface.enter), kept across reopenings
     if (o && o->lw > 0 && o->lh > 0) return {float(o->lw), float(o->lh)};   // xdg-output
     if (!o || o->width <= 0) return {1920, 1080};
     float sc = s.scale() > 1.01f ? s.scale() : float(o->scale > 0 ? o->scale : 1);
