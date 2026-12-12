@@ -1,4 +1,4 @@
-#!/usr/bin/python3
+#!/usr/bin/python3 -IS
 # 하는 일: 게임이 도는 동안 알림 배너를 막아요. 마지막 게임이 끝나면 스스로 끝나요.
 # 부르는 곳: delay-gamemode hook-start (게임이 시작될 때, 사용자 세션에서).
 """delay-notify-inhibit: no notification banners while a game runs (round 18), like Windows' focus assist "when
@@ -11,15 +11,169 @@ notifications (battery, disk failing, alarms) still show, and everything else wa
 
 It ends by itself when GameMode has no game registered any more (asked every 5 s, two answers in a row), when
 gamemoded is gone, or after SIGTERM. Settings: ~/.config/delayosrc [Gaming] MuteNotifications=false turns it off.
+
+Memory (12-12): it stays up for the whole game, so it speaks D-Bus itself with the standard library (a plain
+socket, -I -S) instead of importing gi/GLib: about 20 MB less while a game runs. Only what it needs is here:
+EXTERNAL authentication, method calls with string/uint32/empty-dict arguments, and uint32/int32 replies.
 """
-import os, signal, sys
+import os, signal, socket, struct, sys, time
+
+# 메시지 머리의 필드 번호(D-Bus 명세): PATH, INTERFACE, MEMBER, ERROR_NAME, REPLY_SERIAL, DESTINATION, SIGNATURE
+F_PATH, F_IFACE, F_MEMBER, F_ERROR, F_REPLY, F_DEST, F_SIG = 1, 2, 3, 4, 5, 6, 8
+NO_AUTO_START = 0x2
+
+
+class Bus:
+    def __init__(self):
+        addr = os.environ.get("DBUS_SESSION_BUS_ADDRESS") or \
+            "unix:path=%s/bus" % (os.environ.get("XDG_RUNTIME_DIR") or "/run/user/%d" % os.getuid())
+        path = None
+        for part in addr.split(";"):
+            if not part.startswith("unix:"):
+                continue
+            kv = dict(x.split("=", 1) for x in part[5:].split(",") if "=" in x)
+            if "path" in kv:
+                path = kv["path"]
+            elif "abstract" in kv:
+                path = "\0" + kv["abstract"]
+            if path:
+                break
+        if not path:
+            raise OSError("no unix session bus address")
+        self.s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.s.settimeout(5)
+        self.s.connect(path)
+        self.buf = b""
+        self.serial = 0
+        self.s.sendall(b"\0AUTH EXTERNAL " + str(os.getuid()).encode().hex().encode() + b"\r\n")
+        line = self._line()
+        if not line.startswith(b"OK"):
+            raise OSError("D-Bus authentication refused")
+        self.s.sendall(b"BEGIN\r\n")
+        self.call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "Hello")
+
+    def _line(self):
+        while b"\r\n" not in self.buf:
+            d = self.s.recv(4096)
+            if not d:
+                raise OSError("bus closed")
+            self.buf += d
+        line, self.buf = self.buf.split(b"\r\n", 1)
+        return line
+
+    def _read(self, n):
+        while len(self.buf) < n:
+            d = self.s.recv(65536)
+            if not d:
+                raise OSError("bus closed")
+            self.buf += d
+        out, self.buf = self.buf[:n], self.buf[n:]
+        return out
+
+    @staticmethod
+    def _pad(b, a):
+        return b + b"\0" * (-len(b) % a)
+
+    @classmethod
+    def _body(cls, sig, args):
+        """Marshal the few argument types used here: s, u, a{sv} (always empty)."""
+        b = b""
+        i = 0
+        args = list(args)
+        while i < len(sig):                  # walk the signature: a{sv} takes no argument
+            t = sig[i]
+            if t == "s":
+                e = args.pop(0).encode()
+                b = cls._pad(b, 4) + struct.pack("<I", len(e)) + e + b"\0"
+                i += 1
+            elif t == "u":
+                b = cls._pad(b, 4) + struct.pack("<I", args.pop(0))
+                i += 1
+            elif sig.startswith("a{sv}", i):
+                b = cls._pad(cls._pad(b, 4) + struct.pack("<I", 0), 8)   # empty array, then entry alignment
+                i += 5
+            else:
+                raise ValueError(sig)
+        return b
+
+    def call(self, dest, path, iface, member, sig="", args=(), timeout=3.0):
+        self.serial += 1
+        body = self._body(sig, args)
+        fields = [(F_PATH, "o", path), (F_IFACE, "s", iface), (F_MEMBER, "s", member), (F_DEST, "s", dest)]
+        if sig:
+            fields.append((F_SIG, "g", sig))
+        hf = b""
+        for code, t, v in fields:
+            e = v.encode()
+            hf = self._pad(hf, 8) + struct.pack("<B", code) + struct.pack("<B", 1) + t.encode() + b"\0"
+            if t == "g":
+                hf += struct.pack("<B", len(e)) + e + b"\0"
+            else:
+                hf = self._pad(hf, 4) + struct.pack("<I", len(e)) + e + b"\0"
+        head = struct.pack("<cBBBIII", b"l", 1, NO_AUTO_START, 1, len(body), self.serial, len(hf)) + hf
+        self.s.sendall(self._pad(head, 8) + body)
+        want = self.serial
+        end = time.monotonic() + timeout
+        while True:
+            self.s.settimeout(max(0.1, end - time.monotonic()))
+            mtype, reply, rsig, rbody, le = self._message()
+            if reply != want:
+                continue                     # a signal (NameAcquired) or an old reply
+            if mtype == 3:
+                raise OSError("D-Bus error from %s.%s" % (iface, member))
+            return rsig, rbody, le
+
+    def _message(self):
+        fixed = self._read(16)
+        le = fixed[:1] == b"l"
+        e = "<" if le else ">"
+        _, mtype, _, _, blen, _, flen = struct.unpack(e + "cBBBIII", fixed)
+        hf = self._read(flen + (-(16 + flen) % 8))[:flen]
+        body = self._read(blen)
+        reply = None
+        rsig = ""
+        o = 0
+        while o + 4 <= len(hf):
+            o += -o % 8
+            if o + 4 > len(hf):
+                break
+            code = hf[o]
+            tlen = hf[o + 1]
+            t = hf[o + 2:o + 2 + tlen].decode()
+            o += 3 + tlen
+            if t == "u":
+                o += -o % 4
+                v = struct.unpack(e + "I", hf[o:o + 4])[0]
+                o += 4
+            elif t == "g":
+                n = hf[o]
+                v = hf[o + 1:o + 1 + n].decode()
+                o += 2 + n
+            else:                            # s, o
+                o += -o % 4
+                n = struct.unpack(e + "I", hf[o:o + 4])[0]
+                v = hf[o + 4:o + 4 + n].decode(errors="replace")
+                o += 5 + n
+            if code == F_REPLY:
+                reply = v
+            elif code == F_SIG:
+                rsig = v
+        return mtype, reply, rsig, body, le
+
+    @staticmethod
+    def first_int(rsig, body, le):
+        """The first value of a reply: u or i, or a variant (v) holding one."""
+        e = "<" if le else ">"
+        if rsig.startswith("v"):
+            n = body[0]
+            t = body[1:1 + n].decode()
+            o = 2 + n
+            o += -o % 4
+            return struct.unpack(e + ("i" if t == "i" else "I"), body[o:o + 4])[0]
+        return struct.unpack(e + ("i" if rsig[:1] == "i" else "I"), body[:4])[0]
+
 
 def main():
-    # gi(GLib)가 없으면 아무것도 안 하고 조용히 끝나요. 알림 때문에 게임 시작이 막히면 안 되니까요.
-    try:
-        from gi.repository import Gio, GLib
-    except Exception:
-        return 0
     run = os.environ.get("XDG_RUNTIME_DIR") or "/run/user/%d" % os.getuid()
     pidf = os.path.join(run, "delay-notify-inhibit.pid")
     # one holder per session: a live one with our name is enough
@@ -31,57 +185,55 @@ def main():
                 return 0
     except (OSError, ValueError):
         pass
+    # 알림 서버가 없거나 Inhibit이 안 되면 조용히 끝나요. 알림 때문에 게임 시작이 막히면 안 되니까요.
     try:
-        bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
-        cookie = bus.call_sync("org.freedesktop.Notifications", "/org/freedesktop/Notifications",
-                               "org.freedesktop.Notifications", "Inhibit",
-                               GLib.Variant("(ssa{sv})", ("delayos-gaming", "게임 중 / Playing a game", {})),
-                               GLib.VariantType("(u)"), Gio.DBusCallFlags.NO_AUTO_START, 3000, None)
-    except Exception:
-        return 0            # no notification server, or one without Inhibit: nothing to hold
+        bus = Bus()
+        cookie = bus.first_int(*bus.call("org.freedesktop.Notifications", "/org/freedesktop/Notifications",
+                                          "org.freedesktop.Notifications", "Inhibit", "ssa{sv}",
+                                          ("delayos-gaming", "게임 중 / Playing a game")))
+    except (OSError, ValueError, struct.error, IndexError):
+        return 0
     with open(pidf + ".tmp", "w") as f:
         f.write(str(os.getpid()))
     os.replace(pidf + ".tmp", pidf)
 
-    loop = GLib.MainLoop()
-    idle = [0]
+    def stop(*_):
+        raise SystemExit
+    for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(s, stop)
 
     def games():
         """GameMode's registered games: >0, 0, or -1 when gamemoded cannot be asked."""
         try:
-            r = bus.call_sync("com.feralinteractive.GameMode", "/com/feralinteractive/GameMode",
-                              "org.freedesktop.DBus.Properties", "Get",
-                              GLib.Variant("(ss)", ("com.feralinteractive.GameMode", "ClientCount")),
-                              GLib.VariantType("(v)"), Gio.DBusCallFlags.NO_AUTO_START, 2000, None)
-            return int(r.unpack()[0])
-        except Exception:
+            return bus.first_int(*bus.call("com.feralinteractive.GameMode", "/com/feralinteractive/GameMode",
+                                           "org.freedesktop.DBus.Properties", "Get", "ss",
+                                           ("com.feralinteractive.GameMode", "ClientCount"), timeout=2.0))
+        except (OSError, ValueError, struct.error, IndexError):
             return -1
 
-    def tick():
-        n = games()
-        idle[0] = idle[0] + 1 if n <= 0 else 0
-        if idle[0] >= 2 or n < 0:
-            loop.quit()
-            return False
-        return True
-
     # 5초마다 GameMode에 게임 수를 물어요. 게임이 도는 동안에만 떠 있어서 평소에는 비용이 없어요.
-    GLib.timeout_add_seconds(5, tick)
-    for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
-        GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, s, lambda *a: (loop.quit(), False)[1])
-    loop.run()
     try:
-        bus.call_sync("org.freedesktop.Notifications", "/org/freedesktop/Notifications",
-                      "org.freedesktop.Notifications", "UnInhibit", GLib.Variant("(u)", cookie.unpack()),
-                      None, Gio.DBusCallFlags.NO_AUTO_START, 2000, None)
-    except Exception:
+        idle = 0
+        while True:
+            time.sleep(5)
+            n = games()
+            idle = idle + 1 if n <= 0 else 0
+            if idle >= 2 or n < 0:
+                break
+    except SystemExit:
         pass
-    try:
-        with open(pidf) as f:
-            if f.read().strip() == str(os.getpid()):
-                os.unlink(pidf)
-    except OSError:
-        pass
+    finally:
+        try:
+            bus.call("org.freedesktop.Notifications", "/org/freedesktop/Notifications",
+                     "org.freedesktop.Notifications", "UnInhibit", "u", (cookie,), timeout=2.0)
+        except (OSError, ValueError, struct.error, IndexError):
+            pass
+        try:
+            with open(pidf) as f:
+                if f.read().strip() == str(os.getpid()):
+                    os.unlink(pidf)
+        except OSError:
+            pass
     return 0
 
 if __name__ == "__main__":
