@@ -86,6 +86,8 @@ usr/share/aurorae/themes/
 usr/share/color-schemes/
 usr/share/delayos/shell/
 usr/share/delayos/tier/
+usr/share/fcitx5/inputmethod/keyboard-kr-kr104.conf
+usr/share/fcitx5/inputmethod/keyboard-us.conf
 usr/share/icons/DelayOS/
 usr/share/icons/Delay-Cursor/
 etc/pacman.d/hooks/68-delay-cursor.hook
