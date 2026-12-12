@@ -7,8 +7,8 @@ pkgdesc='DelayOS native desktop shell (Wayland layer-shell, no QML): bar, Start,
 arch=('x86_64')
 url='https://github.com/delayoslinux/delayos'
 license=('GPL-2.0-or-later')
-depends=('wayland' 'libxkbcommon' 'pixman' 'freetype2' 'harfbuzz' 'fontconfig' 'fribidi' 'systemd-libs' 'libpng' 'libjpeg-turbo' 'libpulse' 'nanosvg' 'kio')
-makedepends=('meson' 'ninja' 'wayland-protocols' 'wlr-protocols' 'plasma-wayland-protocols' 'python' 'gettext')
+depends=('wayland' 'libxkbcommon' 'pixman' 'freetype2' 'harfbuzz' 'fontconfig' 'fribidi' 'systemd-libs' 'libpng' 'libjpeg-turbo' 'libpulse' 'kio')
+makedepends=('meson' 'nanosvg' 'ninja' 'wayland-protocols' 'wlr-protocols' 'plasma-wayland-protocols' 'python' 'gettext')
 optdepends=('delayos-shell: glyphs and the QML shell to switch back to' 'noto-fonts-emoji: colour emoji' 'noto-fonts-cjk: CJK text')
 options=('!debug' 'strip' 'lto')
 

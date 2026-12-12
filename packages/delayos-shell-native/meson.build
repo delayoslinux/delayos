@@ -27,8 +27,6 @@ deps = [
   dependency('fribidi'),
   dependency('libsystemd'),
   dependency('libpng'),
-  cxx.find_library('nanosvg'),
-  cxx.find_library('nanosvgrast'),
   cxx.find_library('m'),
 ]
 
@@ -88,7 +86,7 @@ executable('delay-shell-native', src, proto_src, glyph_table,
 
 # render test: draws mixed-script text and glyphs into a PNG without Wayland (tests/README)
 executable('delay-shell-native-textshot', 'tests/textshot.cpp', 'src/gfx/canvas.cpp', 'src/gfx/text.cpp',
-  'src/gfx/image.cpp', 'src/gfx/glyphs.cpp', 'src/core/i18n.cpp', glyph_table,
+  'src/gfx/image.cpp', 'src/gfx/glyphs.cpp', 'src/gfx/nanosvg.cpp', 'src/core/i18n.cpp', glyph_table,
   include_directories: inc, dependencies: deps, install: true,
   install_dir: get_option('libexecdir') / 'delayos',
   cpp_args: ['-DLOCALEDIR="' + get_option('prefix') / get_option('localedir') + '"'])

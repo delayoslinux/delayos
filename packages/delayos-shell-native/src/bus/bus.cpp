@@ -11,7 +11,9 @@
 
 namespace ds::bus {
 namespace {
-struct Conn { sd_bus *b = nullptr; int watch = -1; int timer = -1; };
+// ev/due: what the loop is armed with now. before_sleep re-arms every iteration, and Loop::cancel queues a
+// defer, so re-creating an unchanged timer kept run() from ever reaching epoll_wait (100 % CPU, no replies).
+struct Conn { sd_bus *b = nullptr; int watch = -1; int timer = -1; uint64_t due = 0; uint32_t ev = EPOLLIN; };
 Conn g_user, g_sys;
 std::vector<std::pair<std::string, std::function<void(std::string_view)>>> g_query;
 
@@ -21,14 +23,17 @@ void rearm(Conn &c) {
     uint32_t e = 0;
     if (ev & POLLIN) e |= EPOLLIN;
     if (ev & POLLOUT) e |= EPOLLOUT;
-    Loop::get().modify(c.watch, e);
-    if (c.timer >= 0) { Loop::get().cancel(c.timer); c.timer = -1; }
+    if (e != c.ev) { Loop::get().modify(c.watch, e); c.ev = e; }
     uint64_t usec;
     // a timeout exists only while a method call waits for its reply
-    if (sd_bus_get_timeout(c.b, &usec) >= 0 && usec != UINT64_MAX) {
+    if (sd_bus_get_timeout(c.b, &usec) < 0) usec = UINT64_MAX;
+    if (c.timer >= 0 && usec == c.due) return;
+    if (c.timer >= 0) { Loop::get().cancel(c.timer); c.timer = -1; }
+    c.due = usec;
+    if (usec != UINT64_MAX) {
         uint64_t now = Loop::now_us();
         int ms = usec > now ? int((usec - now) / 1000) + 1 : 0;
-        c.timer = Loop::get().after(ms, [&c] { c.timer = -1; pump(c); });
+        c.timer = Loop::get().after(ms, [&c] { c.timer = -1; c.due = 0; pump(c); });
     }
 }
 void pump(Conn &c) {
