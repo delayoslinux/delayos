@@ -35,6 +35,8 @@ PlasmoidItem {
     // volume|first tray icon and 한/A|network are as far apart as two tray icons (VP: even spacing)
     readonly property real joinL: taskbar && part === "left" ? 9 : 0
     readonly property real joinR: taskbar && part === "right" ? 19 : 0
+    // pill start: the panel leaves 13 px before the volume icon, the bell ends 20 px from the other end
+    readonly property real padL: taskbar && part === "left" ? 7 : 0
     readonly property bool dark: Kirigami.Theme.backgroundColor.hslLightness < 0.5
     readonly property color fg: dark ? Theme.text1 : "#1F1F23"
     readonly property color fg2: dark ? "#D5D9E0" : "#2A2D33"
@@ -221,7 +223,7 @@ PlasmoidItem {
         id: full
         // margin the panel containment leaves right of this applet (positions are from the screen edge)
         readonly property real rightExtra: { width; Window.width; return Math.max(0, Window.width - mapToItem(null, 0, 0).x - width) }
-        Layout.preferredWidth: (root.taskbar ? tbRow.implicitWidth + (root.leftPart ? 0 : (root.joinR > 0 ? 6 : 12)) - root.joinL - root.joinR + peekWidth : topRow.implicitWidth + 16 - 8)
+        Layout.preferredWidth: (root.taskbar ? tbRow.implicitWidth + (root.leftPart ? 0 : (root.joinR > 0 ? 6 : 12)) - root.joinL - root.joinR + root.padL + peekWidth : topRow.implicitWidth + 16 - 8)
         // taskbar: the "show desktop" strip at the very right edge, as on Windows (GitHub issue #1)
         readonly property real peekWidth: root.taskbar && !root.leftPart ? 8 : 0
         Layout.minimumWidth: Layout.preferredWidth
