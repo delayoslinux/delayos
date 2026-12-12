@@ -93,9 +93,9 @@ PlasmoidItem {
     }
     Component.onCompleted: recount()
 
-    // outer width of the dock = 506 px for 9 items (ui-spec 3.2): 1 + 50 per item + 55 (empty slot)
+    // outer width of the dock = 456 px for 9 items: 1 + 50 per item + 5 (end padding); no empty-slot hint (user, 12-12)
     readonly property int dockWidth: 1 + leadW + tasksModel.count * pitch
-                                     + (unpinnedCount > 0 ? unpinnedGap + 5 : 55)
+                                     + (unpinnedCount > 0 ? unpinnedGap + 5 : 5)
 
     Activator { id: act; containment: Plasmoid.containment }
     readonly property var startApplet: { if (!Plasmoid.containment) return null; Plasmoid.containment.applets; return act.find("org.delayos.start") }
@@ -330,18 +330,8 @@ PlasmoidItem {
                 delegate: Task {}
             }
 
-            // the empty slot at the right end (reserves room for running apps)
-            Item {
-                width: root.unpinnedCount > 0 ? 5 : 55
-                height: parent.height
-                Rectangle {
-                    visible: root.unpinnedCount === 0
-                    x: 14; width: 20; height: 30
-                    anchors.verticalCenter: parent.verticalCenter
-                    radius: Theme.rXs
-                    color: root.dark ? Qt.rgba(0, 0, 0, 0.13) : Qt.rgba(0, 0, 0, 0.05)
-                }
-            }
+            // 5 px end padding (the dark empty-slot hint was removed at the user's request)
+            Item { width: 5; height: parent.height }
         }
 
     }

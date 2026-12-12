@@ -196,7 +196,7 @@ static LayerSpec bar_spec(Output *o, bool split) {
     if (split) {
         // floating dock: bottom centre, as wide as its row (set in layout), reserves nothing (B-02/B-03)
         s.anchor = LayerSpec::AnchorBottom;
-        s.width = 506;
+        s.width = 456;
         s.height = Bar::kDockH;
         s.exclusive = 0;
         s.margin[2] = Bar::kDockGap;
@@ -262,7 +262,7 @@ void Bar::layout() {
     for (auto &i : items_) if (i.kind == App && !i.pinned) unpinned = true;
     float row = 1;
     for (auto &i : items_) {
-        i.w = i.kind == Trailing ? (unpinned ? 5 : 55) : kPitch;
+        i.w = i.kind == Trailing ? 5 : kPitch;   // 5 px end padding (B-12: no empty-slot hint)
         row += i.w;
     }
     if (unpinned) row += 8;
@@ -345,9 +345,7 @@ void Bar::paint_item(Canvas &c, const Item &it, int idx) {
         }
         break;
     }
-    case Trailing:
-        // B-12: the empty slot hint, only when no unpinned app runs
-        if (it.w > 10) c.round(Rect{it.x + 14, (h_ - 30) / 2.f, 20, 30}, theme::T::rXs, t.dark ? Color::black(.13f) : Color::black(.05f));
+    case Trailing:   // 5 px end padding, nothing drawn (B-12)
         break;
     }
 }
