@@ -139,3 +139,6 @@ msgstr "터미널"
 
 msgid "Travel and places"
 msgstr "여행 및 장소"
+
+msgid "No search results"
+msgstr "검색 결과가 없습니다"

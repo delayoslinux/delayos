@@ -403,6 +403,8 @@ private:
         max_rows_ = std::clamp(int(std::floor((H - 178) / 60)) - 1, 2, 6);
         list_.configure(23, 122, 594, max_rows_ + 1, ResultList::Style{56, 60, 36, 36, 12});
         all_.configure(Rect{23, 118, 600, H - 60 - 118});
+        // a query that came before the first layout (delay-shell query start 'text' on a fresh shell) had no slots
+        if (searching()) refresh_results();
     }
 
     // ---------------------------------------------------------------- state changes

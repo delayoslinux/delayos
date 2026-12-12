@@ -199,10 +199,12 @@ private:
         } else if (a == std::string::npos) {
             suggestions(rows);
         } else {
+            kit::Prof pq("cb-query");
             search::query(q, kSlots - 1, true, rows);
         }
         int n = int(rows.size());
-        bool changed = list_.set(std::move(rows));
+        bool changed;
+        { kit::Prof pr("cb-rows"); changed = list_.set(std::move(rows)); }
         int want = height_for(n);
         if (want != h_ || spec_.height != want) { set_size(kW, want); invalidate(); }
         else if (changed) invalidate(Rect{0, 56, float(w_), 2});

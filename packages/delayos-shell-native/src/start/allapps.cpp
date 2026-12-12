@@ -52,7 +52,7 @@ public:
         float s = scale();
         field_.layout(theme::T::fsBody, s);
         kit::set_text(ph_, _("Search"), theme::T::fsSmall, Weight::Normal, s);
-        kit::set_text(empty_, _("No results"), 14, Weight::Normal, s);
+        kit::set_text(empty_, _("No search results"), 14, Weight::Normal, s);
         for (auto &it : all_) it.laid = false;
         layout();
     }
@@ -80,8 +80,8 @@ public:
         float k = fade_.value();
         // search pill (AA-23)
         Rect pr = pill();
-        c.round(pr, 16, Color::white(.06f * k));
-        c.round(pr.inset(1), 15, Color::white(.08f * k));
+        c.round(pr.inset(1), 15, Color::white(.08f * k));   // Qt draws the fill inside the border, not under it
+        c.border(pr, 16, 1, Color::white(.06f * k));
         if (field_.empty()) {
             float w = 13 + 6 + ph_.width(), x = pr.x + (pr.w - w) / 2, cy = pr.y + pr.h / 2;
             kit::glyph(c, "search", x + 6.5f, cy, 13, kit::pal().text3.with_alpha(k));
