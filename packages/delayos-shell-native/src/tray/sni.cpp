@@ -542,6 +542,7 @@ public:
     bool had = false;
     Item *item() const { return k < int(g_shown.size()) ? g_shown[size_t(k)] : nullptr; }
     float width(float) override { return item() ? 30 : 0; }
+    std::string tooltip() override { Item *it = item(); return it ? it->title : std::string(); }
     void paint(Canvas &c, const Rect &r, bool hover, bool press) override {
         bar_w = float(pixman_image_get_width(c.image())) / c.scale();
         bar_h = float(pixman_image_get_height(c.image())) / c.scale();

@@ -210,7 +210,7 @@ public:
         if (!n.connected) return n.wifi_hw ? "wifi-off" : "ethernet";
         return "wifi";
     }
-    std::string tooltip() {
+    std::string tooltip() override {
         const auto &n = st::net();
         if (!n.connected) return n.wifi_hw ? _("Not connected") : _("Network cable unplugged");
         std::string t = n.name.empty() ? (n.wired ? std::string(_("Ethernet")) : std::string("Wi-Fi")) : n.name;
