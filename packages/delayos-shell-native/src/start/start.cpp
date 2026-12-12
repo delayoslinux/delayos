@@ -18,7 +18,7 @@
 #include "search/rows.h"
 #include "start/unload.h"
 #include "start/applist.h"
-#include "start/powermenu.h"
+#include "power/powermenu.h"
 #include "start/recent.h"
 #include "ui/popup.h"
 #include <algorithm>
@@ -146,7 +146,6 @@ public:
         doc_lay_ok_ = false;
         list_.scale_changed(s);
         all_.scale_changed(s);
-        power_.scale_changed(s);
         if (avatar_) { pixman_image_unref(avatar_); avatar_ = nullptr; }
         avatar_tried_ = false;
         configure_layout();
@@ -155,7 +154,6 @@ public:
     bool animating() override {
         bool a = list_.tick();
         a |= all_.tick();
-        a |= power_.tick();
         if (pane_k_.running()) { a = true; invalidate(Rect{0, 70, kW, float(h_) - 70 - 57}); }
         for (int i = 0; i < kPins; i++) if (hover_k_[size_t(i)].running()) { a = true; invalidate(tile_rect(i)); }
         if (ring_.running()) { a = true; invalidate(ring_area()); }
@@ -296,7 +294,6 @@ public:
         if (doc_hover_ >= 0) { invalidate(doc_rect(doc_hover_)); doc_hover_ = -1; }
         list_.pointer_leave();
         all_.pointer_leave();
-        power_.pointer_leave();
         set_flag(chip_hover_, false, chip_rect());
         set_flag(user_hover_, false, user_rect());
         set_flag(power_hover_, false, power_rect());
@@ -340,7 +337,7 @@ private:
     TextLayout placeholder_, h_pinned_, h_rec_, h_best_, h_all_, chip_all_, chip_back_, rec_empty_, user_name_, user_letter_;
     ResultList list_;
     AppList all_;
-    PowerMenu power_;
+    power::Menu power_;
     std::vector<const apps::App *> pins_;
     std::vector<int> pin_idx_;          // pin -> key index (for the label)
     TextLayout pin_lay_[kPins];

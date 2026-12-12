@@ -1,7 +1,7 @@
 // 하는 일: 유리 메뉴 줄 목록 (예전 DelayShell/MenuItem.qml + MenuKeyHighlight). Win+X 메뉴(36 px 줄)와
 //          시작 메뉴 안의 전원 메뉴(32 px 줄)가 써요. ↑/↓ 는 구분선을 건너뛰며 돌고(처음 ↓ 는 첫 줄, 처음 ↑ 는 끝 줄),
 //          키보드 강조는 막대 하나가 줄 사이를 미끄러지고, 마우스 강조는 바로 나타나 140 ms 에 사라져요.
-// 부르는 곳: start/winx.cpp, start/powermenu.cpp.
+// 부르는 곳: start/winx.cpp.
 #pragma once
 #include <functional>
 #include <string>

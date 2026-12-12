@@ -8,7 +8,7 @@
 #include "search/apps.h"
 #include "search/kit.h"
 #include "start/menu.h"
-#include "start/powermenu.h"
+#include "power/powermenu.h"
 #include "start/unload.h"
 #include "ui/popup.h"
 #include <xkbcommon/xkbcommon-keysyms.h>
@@ -55,8 +55,8 @@ public:
     }
     void about_to_hide() override { power_.close(); unload::later("winx"); }   // WX-08
 
-    void resized() override { menu_.scale_changed(scale()); power_.scale_changed(scale()); if (visible()) place(); }
-    bool animating() override { bool a = menu_.tick(); a |= power_.tick(); return a; }
+    void resized() override { menu_.scale_changed(scale()); if (visible()) place(); }
+    bool animating() override { bool a = menu_.tick(); return a; }
 
     void paint(Canvas &c, const Rect &dirty) override {
         kit::Prof prof_("paint-winx");
@@ -78,7 +78,7 @@ public:
         Popup::key(e);
     }
     void pointer_motion(float x, float y) override { menu_.pointer_motion(x, y); power_.pointer_motion(x, y); }
-    void pointer_leave() override { menu_.pointer_leave(); power_.pointer_leave(); }
+    void pointer_leave() override { menu_.pointer_leave(); }
     void pointer_button(uint32_t b, bool pressed, float x, float y) override {
         if (power_.visible()) {
             if (power_.pointer_button(b, pressed, x, y)) return;
@@ -89,7 +89,7 @@ public:
 
 private:
     GlassMenu menu_;
-    PowerMenu power_;
+    power::Menu power_;
     std::vector<int> acts_;
     float oy_ = 0, extra_ = 0, lift_ = 0;   // oy_: the menu always sits at the top of the surface; lift_: power menu raised on a short screen
     bool wide_ = false;
@@ -118,7 +118,7 @@ private:
         // right and down around it: the menu stays where it is (its top edge is fixed) and the surface reaches
         // further down by `extra_` (bottom margin smaller by as much); the dock gap below is 81 px, the overhang 77
         wide_ = on;
-        float pm_h = 12 + 9 + 32 * 5;
+        float pm_h = s3::power_menu_height();   // rows follow logind capabilities
         float want = on ? std::max(0.f, row_y(14) - 6 + pm_h - base_h()) : 0.f;
         // a short screen has no room below: the power menu is raised by the rest instead (stays on screen)
         extra_ = std::min(want, float(base_bottom()));

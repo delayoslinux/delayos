@@ -83,7 +83,13 @@ void t_delete(void *, zwp_text_input_v3 *, uint32_t before, uint32_t after) { p_
 void t_done(void *, zwp_text_input_v3 *, uint32_t serial) {
     Client *c = g_entered ? client_of(g_entered) : nullptr;
     bool had = !p_commit.empty() || p_has_preedit || p_del_before || p_del_after;
-    if (c && g_enabled) apply(*c);
+    if (c && g_enabled) {
+        // typed text (commit/preedit) is input like a key: drawn at once, not after the next frame callback
+        if (had) perf_mark_input();
+        g_input_urgent = had;
+        apply(*c);
+        g_input_urgent = false;
+    }
     p_preedit.clear(); p_commit.clear(); p_has_preedit = false; p_pre_cur = -1; p_del_before = p_del_after = 0;
     // the state we sent is current again only when the compositor saw every commit we made
     if (had && c && g_enabled && serial == g_commits) {
