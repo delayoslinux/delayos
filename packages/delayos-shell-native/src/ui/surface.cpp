@@ -26,7 +26,7 @@ const zwlr_layer_surface_v1_listener layer_l = {layer_configure, layer_closed};
 void frac_scale(void *d, wp_fractional_scale_v1 *, uint32_t s120) { static_cast<Surface *>(d)->on_scale(float(s120) / 120.f); }
 const wp_fractional_scale_v1_listener frac_l = {frac_scale};
 
-void surf_enter(void *, wl_surface *, wl_output *) {}
+void surf_enter(void *d, wl_surface *, wl_output *o) { static_cast<Surface *>(d)->on_enter(o); }
 void surf_leave(void *, wl_surface *, wl_output *) {}
 void surf_pref_scale(void *d, wl_surface *, int32_t s) {
     if (!Wl::get().fractional) static_cast<Surface *>(d)->on_scale(float(s));
@@ -263,4 +263,20 @@ void Surface::render() {
     perf_report("commit");
 }
 
+} // namespace ds
+
+namespace ds {
+Output *Surface::shown_on() const {
+    auto &outs = Wl::get().outputs;
+    if (entered_) for (Output *o : outs) if (o->wl == entered_) return o;
+    if (spec_.output) return spec_.output;
+    return outs.empty() ? nullptr : outs.front();
+}
+
+void Surface::on_enter(wl_output *o) {
+    if (o == entered_) return;
+    Output *before = shown_on();
+    entered_ = o;
+    if (shown_on() != before) output_changed();
+}
 } // namespace ds

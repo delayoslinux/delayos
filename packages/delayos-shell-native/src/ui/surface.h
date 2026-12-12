@@ -54,11 +54,16 @@ public:
     int height() const { return h_; }
     float scale() const { return scale_; }
     Output *output() const { return spec_.output; }
+    // the output the compositor actually shows this surface on (wl_surface.enter), else output(), else the first
+    // one; a change calls output_changed() (S2: Start/Win+X/command bar land on the active screen, not outs[0])
+    Output *shown_on() const;
+    void on_enter(wl_output *o);
     wl_surface *wl() const { return surf_; }
 
     // --- for subclasses
     virtual void paint(Canvas &c, const Rect &dirty) = 0;   // draw everything that meets `dirty`
     virtual void resized() {}                                // after a configure changed w/h/scale
+    virtual void output_changed() { if (mapped_) { resized(); invalidate(); } }   // shown_on() changed
     virtual bool animating() { return false; }               // keep frame callbacks coming
     virtual void pointer_enter(float, float) {}
     virtual void pointer_motion(float, float) {}
@@ -102,6 +107,7 @@ private:
     bool configured_ = false, mapped_ = false, want_map_ = false;
     bool frame_pending_ = false, render_queued_ = false;
     wl_callback *frame_cb_ = nullptr;   // the newest frame request; older ones (an input commit came between) are ignored
+    wl_output *entered_ = nullptr;      // last wl_surface.enter
     int bw_ = 0, bh_ = 0;               // buffer size in device pixels
     void create();
     void queue_render();
