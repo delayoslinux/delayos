@@ -58,6 +58,7 @@ public:
     bool animating() override { bool a = menu_.tick(); a |= power_.tick(); return a; }
 
     void paint(Canvas &c, const Rect &dirty) override {
+        kit::Prof prof_("paint-winx");
         c.clear(Rect{0, 0, float(w_), float(h_)});
         // the menu surface (PW-02 with radius rMd); the rest of a widened surface stays transparent
         const kit::Pal &p = kit::pal();

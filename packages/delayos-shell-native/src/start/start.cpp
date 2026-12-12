@@ -158,6 +158,7 @@ public:
     }
 
     void paint(Canvas &c, const Rect &dirty) override {
+        kit::Prof prof_("paint-start");
         const kit::Pal &p = kit::pal();
         const float W = kW, H = float(h_);
         kit::frame(c, W, H, theme::T::rXl);
@@ -460,6 +461,7 @@ private:
         if (!ring_rect_.empty()) invalidate(ring_area());
     }
     void refresh_results() {
+        kit::Prof prof_("search-start");
         std::vector<search::Row> rows;
         search::query(field_.display(), size_t(max_rows_), true, rows);
         list_.set(std::move(rows));

@@ -90,6 +90,7 @@ public:
     }
 
     void paint(Canvas &c, const Rect &dirty) override {
+        kit::Prof prof_("paint-commandbar");
         const kit::Pal &p = kit::pal();
         kit::frame(c, float(w_), float(h_), theme::T::rXl);
         Rect fr = field_rect();

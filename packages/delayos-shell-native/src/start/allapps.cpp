@@ -65,6 +65,7 @@ public:
     }
 
     void paint(Canvas &c, const Rect &dirty) override {
+        kit::Prof prof_("paint-allapps");
         const float W = float(w_), H = float(h_);
         // AA-21: rgba(15,19,24,0.97) and a vertical vignette: black 25 % -> clear (middle) -> black 35 %
         c.fill_src(dirty, Color::rgb(0x0F1318, .97f));

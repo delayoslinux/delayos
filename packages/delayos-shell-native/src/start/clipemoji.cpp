@@ -137,7 +137,7 @@ class ClipEmoji : public Popup {
 public:
     enum Tab { Emoji, Clipboard };
 
-    explicit ClipEmoji(Tab t, const char *name) : Popup([] {
+    ClipEmoji() : Popup([] {
         LayerSpec s;
         s.anchor = LayerSpec::AnchorBottom | LayerSpec::AnchorRight;
         s.width = int(kW);
@@ -146,13 +146,19 @@ public:
         s.margin[2] = 53;
         s.ns = "delayos-popup";
         return s;
-    }()), name_(name), home_(t), tab_(t) {
+    }()) {
         field_.changed = [this] { emoji_sel_ = -1; filter(); invalidate(page_rect()); ime::update(this); };
         field_.moved = [this] { invalidate(search_rect()); ime::update(this); };
         ime::attach(this, [this]() -> TextField * { return tab_ == Emoji ? &field_ : nullptr; });
         conn_ = clip::changed.connect([this] { if (visible()) { sync_cards(true); invalidate(page_rect()); } else cards_dirty_ = true; });
     }
     ~ClipEmoji() override { ime::detach(this); clip::changed.disconnect(conn_); }
+
+    // "clipboard" or its alias "emoji" (popups::alias): before the first frame, or while open = switch tabs
+    void opened_as(std::string_view name) override {
+        Tab t = name == "emoji" ? Emoji : Clipboard;
+        if (visible()) switch_tab(t); else home_ = t;
+    }
 
     void opened() override {
         unload::cancel(name_);
@@ -209,6 +215,7 @@ public:
 
     // ------------------------------------------------------------------ drawing
     void paint(Canvas &c, const Rect &dirty) override {
+        kit::Prof prof_("paint-clipemoji");
         const kit::Pal &p = kit::pal();
         c.clear(Rect{0, 0, float(w_), float(h_)});
         kit::frame(c, kW, kH, theme::T::rXl);
@@ -695,8 +702,8 @@ public:
     }
 
 private:
-    const char *name_;
-    Tab home_, tab_;
+    const char *name_ = "clipboard";
+    Tab home_ = Clipboard, tab_ = Clipboard;
     float scale_ = 1;
     TextField field_;
     int conn_ = -1;
@@ -719,11 +726,8 @@ private:
     kit::Tween esel_x_, esel_y_;
 };
 
-// two names, one look: "clipboard" opens on the clipboard tab, "emoji" on the emoji tab (CE-01, CE-02)
-struct ClipPanel : ClipEmoji { ClipPanel() : ClipEmoji(Clipboard, "clipboard") {} };
-struct EmojiPanel : ClipEmoji { EmojiPanel() : ClipEmoji(Emoji, "emoji") {} };
-
+// one panel, two names (CE-01, CE-02): "emoji" opens or switches to the emoji tab, "clipboard" to the clipboard tab
+struct Alias { Alias() { popups::alias("emoji", "clipboard"); } } g_alias;
 } // namespace
-DS_POPUP("clipboard", ClipPanel);
-DS_POPUP("emoji", EmojiPanel);
+DS_POPUP("clipboard", ClipEmoji);
 } // namespace ds

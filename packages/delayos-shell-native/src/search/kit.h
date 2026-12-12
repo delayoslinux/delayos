@@ -100,3 +100,14 @@ namespace ds::kit {
 // app icon decoded once at `size` and drawn scaled by k about its centre (press/hover scale)
 void icon_scaled(Canvas &c, std::string_view name, float cx, float cy, float size, float k, float alpha = 1.f);
 }
+
+#include "core/log.h"
+namespace ds::kit {
+// DELAY_SHELL_PERF=1: prints "s2 <what> N us" for the scope (search, paint) next to S1's "perf commit" lines
+struct Prof {
+    const char *what;
+    uint64_t t0;
+    explicit Prof(const char *w) : what(w), t0(g_perf ? Loop::now_us() : 0) {}
+    ~Prof() { if (g_perf) std::fprintf(stderr, "s2 %s %llu us\n", what, (unsigned long long)(Loop::now_us() - t0)); }
+};
+}
