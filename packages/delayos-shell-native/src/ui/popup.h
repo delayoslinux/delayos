@@ -6,6 +6,7 @@
 //   DS_POPUP("start", StartMenu)          // in start/start.cpp: created on first use, never before
 #pragma once
 #include <functional>
+#include <string>
 #include <string_view>
 #include "ui/surface.h"
 
@@ -16,6 +17,10 @@ public:
     explicit Popup(const LayerSpec &s);
     virtual void query(std::string_view /*text*/) {}     // delay-shell query <name> "<text>"
     virtual void opened() {}                              // before the first frame of each open
+    // opened (or, while already open, re-asked) under `name`: the popup itself or one of its aliases
+    // (popups::alias). S2: "clipboard" and "emoji" are two tabs of one panel.
+    virtual void opened_as(std::string_view /*name*/) {}
+    std::string shown_as;                                  // the name of the last open/switch
     virtual void about_to_hide() {}
     void open();
     void close();
@@ -37,6 +42,9 @@ void show(std::string_view name);
 void hide(std::string_view name);                         // "all" closes every open popup
 void toggle(std::string_view name);
 void query(std::string_view name, std::string_view text);
+// another name for a registered popup: show/toggle(alias) open `target` and call opened_as(alias); toggle(alias)
+// closes it only when it is showing as that alias, otherwise it switches (emoji tab ↔ clipboard tab)
+void alias(const char *alias, const char *target);
 // popups not shown for a while are destroyed on low tiers (memory); called from main
 void trim();
 }

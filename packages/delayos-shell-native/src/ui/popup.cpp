@@ -39,11 +39,15 @@ namespace popups {
 namespace {
 struct Entry { std::string name; Factory f; std::unique_ptr<Popup> p; };
 std::vector<Entry> &reg() { static std::vector<Entry> r; return r; }
+std::vector<std::pair<std::string, std::string>> &aliases() { static std::vector<std::pair<std::string, std::string>> a; return a; }
 Entry *find(std::string_view n) {
+    for (auto &a : aliases()) if (a.first == n) { n = a.second; break; }
     for (auto &e : reg()) if (e.name == n) return &e;
     return nullptr;
 }
 }
+
+void alias(const char *a, const char *target) { aliases().push_back({a, target}); }
 
 Reg::Reg(const char *name, Factory f) { reg().push_back({name, f, nullptr}); }
 
@@ -59,6 +63,9 @@ void show(std::string_view name) {
     if (Popup *p = get(name)) {
         // one popup at a time, like the QML shell
         for (auto &e : reg()) if (e.p && e.p.get() != p) e.p->close();
+        if (p->visible() && p->shown_as == name) return;
+        p->shown_as.assign(name);
+        p->opened_as(name);   // before open(): the first frame already shows the right tab
         p->open();
     } else LOGD("no popup %.*s", int(name.size()), name.data());
 }
@@ -69,7 +76,7 @@ void hide(std::string_view name) {
 void toggle(std::string_view name) {
     Popup *p = get(name);
     if (!p) return;
-    if (p->visible()) p->close(); else show(name);
+    if (p->visible() && p->shown_as == name) p->close(); else show(name);
 }
 void query(std::string_view name, std::string_view text) {
     if (!exists(name)) { LOGD("query for unknown %.*s", int(name.size()), name.data()); return; }
