@@ -309,7 +309,6 @@ void item_menu(Item *it, float left, int bottom, Popup *owner, int sx, int sy) {
         // no exported menu: the app draws its own (xembedsniproxy forwards a right click to the X11 icon)
         MenuItem o;
         o.text = _("Open menu");
-        o.glyph = "menu";
         o.act = [svc, path, sx, sy] {
             call(bus::session(), svc.c_str(), path.c_str(), IF, "ContextMenu", [sx, sy](sd_bus_message *m) { sd_bus_message_append(m, "ii", sx, sy); }, {});
         };
