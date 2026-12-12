@@ -1,0 +1,53 @@
+# 하는 일: 음량/밝기 OSD(S3) 한국어 번역.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ko\n"
+
+msgid "Volume"
+msgstr "음량"
+
+msgid "Microphone"
+msgstr "마이크"
+
+msgid "Brightness"
+msgstr "밝기"
+
+msgid "Keyboard backlight"
+msgstr "키보드 백라이트"
+
+msgid "Wi-Fi on"
+msgstr "Wi-Fi 켬"
+
+msgid "Wi-Fi off"
+msgstr "Wi-Fi 끔"
+
+msgid "Bluetooth on"
+msgstr "블루투스 켬"
+
+msgid "Bluetooth off"
+msgstr "블루투스 끔"
+
+msgid "Touchpad on"
+msgstr "터치패드 켬"
+
+msgid "Touchpad off"
+msgstr "터치패드 끔"
+
+msgid "Mobile data on"
+msgstr "모바일 데이터 켬"
+
+msgid "Mobile data off"
+msgstr "모바일 데이터 끔"
+
+msgid "On-screen keyboard on"
+msgstr "화상 키보드 켬"
+
+msgid "On-screen keyboard off"
+msgstr "화상 키보드 끔"
+
+msgid "Automatic sleep off"
+msgstr "자동 절전 끔"
+
+msgid "Automatic sleep on"
+msgstr "자동 절전 켬"

@@ -1,0 +1,222 @@
+// 하는 일: 바 오른쪽 그룹(트레이 · 상태 · 입력기 · 시계)의 S3 칸들 (SA-01..29, 독/작업 표시줄 모드):
+//            500 Delay Engine 표시 (Windows 앱이 떠 있을 때만), 600 상태 묶음 (전원 프로필 · 네트워크 · 소리 · 배터리),
+//            1100 종 (방해 금지면 강조색). 누르면 제어 센터, 오른쪽 클릭은 작은 바 메뉴(CM-40).
+//          처음 만들어질 때 S3 의 모든 백엔드(알림 서버, OSD, 상태 구독)를 켜요 (s3::boot).
+// 부르는 곳: bar (StatusReg 로 등록, 모니터마다 하나씩 만들어져요).
+#include "bar/bar.h"
+#include "bar/tasks.h"
+#include "core/config.h"
+#include "core/i18n.h"
+#include "core/launch.h"
+#include "bus/bus.h"
+#include "notify/server.h"
+#include "power/menu.h"
+#include "session/kit.h"
+#include "session/session.h"
+#include "tray/state.h"
+#include "ui/popup.h"
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <linux/input-event-codes.h>
+#include <memory>
+
+namespace ds::s3 {
+void boot();   // s3.cpp
+
+namespace {
+Color fg() { return theme::get().dark ? text1() : Color::rgb(0x1F1F23); }
+Color btn_bg(bool active, bool hover, bool press) {
+    bool d = theme::get().dark;
+    if (active) return d ? Color::white(.12f) : Color::black(.08f);
+    if (press) return d ? Color::white(.10f) : Color::black(.08f);
+    if (hover) return d ? Color::white(.06f) : Color::black(.05f);
+    return {};
+}
+bool popup_open(const char *n) {
+    Popup *p = popups::get(n, false);
+    return p && p->visible();
+}
+
+// ---- CM-40: the small bar menu of the status area
+std::unique_ptr<Menu> g_bar_menu;
+void bar_menu(float x, float bar_w) {
+    if (g_bar_menu && g_bar_menu->visible()) { g_bar_menu->dismiss(); return; }
+    if (!g_bar_menu) g_bar_menu = std::make_unique<Menu>();
+    std::string layout = config::get("delayosrc", "Shell", "layout", "taskbar");
+    std::vector<MenuItem> v;
+    auto add = [&v](const char *t, const char *g, std::function<void()> f) {
+        MenuItem m; m.text = t; m.glyph = g; m.act = std::move(f); v.push_back(std::move(m));
+    };
+    add(_("Task Manager"), "activity", [] { launch::app("org.delayos.TaskManager"); });
+    add(_("Show desktop"), "monitor", [] {
+        call(bus::session(), "org.kde.kglobalaccel", "/component/kwin", "org.kde.kglobalaccel.Component", "invokeShortcut",
+             [](sd_bus_message *m) { sd_bus_message_append(m, "s", "Show Desktop"); }, {});
+    });
+    MenuItem sep; sep.separator = true; v.push_back(sep);
+    bool taskbar = layout == "taskbar";
+    add(taskbar ? _("Switch to dock") : _("Switch to taskbar"), "arrow-left-right",
+        [taskbar] { launch::run({"setsid", "-f", "delay-shell-layout", taskbar ? "split" : "taskbar"}); });
+    add(_("Settings"), "settings", [] { launch::app("org.delayos.Settings"); });
+    MenuStyle st = MenuStyle::tray();
+    st.width = 216;
+    float h = 12 + 34 * 4 + 9;
+    (void)h;
+    // CM-41: above the bar (bottom 8 px above it), left edge at the pointer, kept on screen
+    int left = int(std::min(x, bar_w - st.width - 8));
+    g_bar_menu->popup(std::move(v), st, LayerSpec::AnchorBottom | LayerSpec::AnchorLeft, std::max(8, left), 8);
+}
+
+// common base: hover/press colours, CC/calendar toggle, right-click menu
+class Btn : public StatusItem {
+public:
+    float bar_w = 1920, x = 0, scale = 1;
+    void note(Canvas &c, const Rect &r) {
+        bar_w = float(pixman_image_get_width(c.image())) / c.scale();
+        x = r.x;
+        if (c.scale() != scale) { scale = c.scale(); rescale(); }
+    }
+    virtual void rescale() {}
+    void click(uint32_t b) override {
+        if (b == BTN_RIGHT) { bar_menu(x, bar_w); return; }
+        if (b == BTN_LEFT) left();
+    }
+    virtual void left() { popups::toggle("controlcenter"); }
+    const char *popup() override { return "controlcenter"; }
+};
+
+// ---- 500: Delay Engine indicator (SA-07/08)
+bool win_app(const std::string &a) {
+    static const char *pre[] = {"delay-win", "delaywin", "org.delayos.win", "winapps", "xfreerdp", "wlfreerdp", "sdl-freerdp", "sdl3-freerdp", "freerdp"};
+    for (const char *p : pre) if (!strncasecmp(a.c_str(), p, strlen(p))) return true;
+    return false;
+}
+class Engine : public Btn {
+public:
+    int n = 0;
+    TextLayout num;
+    int conn;
+    Engine() {
+        boot();
+        conn = tasks::changed.connect([this] { recount(); });
+        recount();
+    }
+    ~Engine() override { tasks::changed.disconnect(conn); }
+    void recount() {
+        std::vector<const std::string *> ids;
+        for (auto *w : tasks::all()) {
+            if (!win_app(w->app_id)) continue;
+            bool seen = false;
+            for (auto *s : ids) if (*s == w->app_id) seen = true;
+            if (!seen) ids.push_back(&w->app_id);
+        }
+        int k = int(ids.size());
+        if (k == n) return;   // titles change all the time: nothing to do unless the count changed
+        bool vis_change = (k > 0) != (n > 0);
+        n = k;
+        rescale();
+        if (vis_change && relayout) relayout(); else if (invalidate) invalidate();
+    }
+    void rescale() override { char b[8]; snprintf(b, sizeof b, "%d", n); num.set(b, theme::T::fsBody, Weight::Medium, scale); }
+    float width(float) override { return n > 0 ? 8 + 13 + 5 + num.width() + 8 : 0; }
+    void paint(Canvas &c, const Rect &r, bool hover, bool press) override {
+        note(c, r);
+        if (!n) return;
+        Color bg = btn_bg(false, hover, press);
+        if (bg.a) c.round(r, theme::T::rSm, bg);
+        glyph_at(c, "windows", r.x + 8, r.y + (r.h - 13) / 2, 13, theme::get().accent);
+        c.text(num, r.x + 8 + 13 + 5, baseline_mid(num, r.y, r.h), fg());
+    }
+    void left() override { launch::run({"delay-winengine", "--settings"}); }
+    const char *popup() override { return nullptr; }
+};
+
+// ---- 600: the status cluster (SA-11..14, SA-19): [zap] network volume [battery NN%]
+class Cluster : public Btn {
+public:
+    TextLayout pct;
+    int c1, c2, c3, c4;
+    Cluster() {
+        boot();
+        auto inv = [this] { update(); };
+        c1 = st::net_changed.connect(inv);
+        c2 = st::audio_changed.connect(inv);
+        c3 = st::bat_changed.connect(inv);
+        c4 = theme::changed.connect(inv);
+        update();
+    }
+    ~Cluster() override {
+        st::net_changed.disconnect(c1); st::audio_changed.disconnect(c2); st::bat_changed.disconnect(c3); theme::changed.disconnect(c4);
+    }
+    float last_w = -1;
+    void rescale() override {
+        char b[8];
+        snprintf(b, sizeof b, "%d%%", st::bat().pct);
+        pct.set(st::bat().present ? b : "", theme::T::fsSmall, Weight::Normal, scale);
+    }
+    void update() {
+        rescale();
+        float w = width(0);
+        if (w != last_w && relayout) { last_w = w; relayout(); }
+        else if (invalidate) invalidate();
+    }
+    bool perf() const { return theme::get().perf_mode == "performance"; }
+    const char *net_glyph() const {
+        const auto &n = st::net();
+        if (n.wired) return "wired";
+        if (!n.connected) return "wifi-off";
+        return "wifi";
+    }
+    const char *vol_glyph() const {
+        const auto &a = st::audio();
+        if (!a.sink || a.muted || a.vol <= 0.f) return "volume-x";
+        return a.vol < .34f ? "volume-low" : "volume";
+    }
+    float width(float) override {
+        float w = 8 + 14 + 14 + 14;
+        if (perf()) w += 13 + 14;
+        if (st::bat().present) w += 14 + 16 + 5 + pct.width();
+        return w + 8;
+    }
+    void paint(Canvas &c, const Rect &r, bool hover, bool press) override {
+        note(c, r);
+        Color bg = btn_bg(popup_open("controlcenter"), hover, press);
+        if (bg.a) c.round(r, theme::T::rSm, bg);
+        Color f = fg();
+        float x = r.x + 8;
+        if (perf()) { glyph(c, "zap", Rect{x, r.y, 13, r.h}, 13, theme::get().accent, 1.4f); x += 13 + 14; }
+        glyph(c, net_glyph(), Rect{x, r.y, 14, r.h}, 14, f); x += 14 + 14;
+        glyph(c, vol_glyph(), Rect{x, r.y, 14, r.h}, 14, f); x += 14;
+        const auto &b = st::bat();
+        if (b.present) {
+            x += 14;
+            // SA-14: battery outline, plus the small bolt while on AC
+            glyph(c, "battery", Rect{x, r.y, 16, r.h}, 16, f);
+            if (b.ac) glyph(c, "bolt-small", Rect{x, r.y, 16, r.h}, 16, f, 1.3f);
+            x += 16 + 5;
+            c.text(pct, x, baseline_mid(pct, r.y, r.h), f);
+        }
+    }
+};
+
+// ---- 1100: bell (SA-19), accent while DND
+class Bell : public Btn {
+public:
+    int conn;
+    Bell() { boot(); conn = notify::dnd_changed.connect([this] { if (invalidate) invalidate(); }); }
+    ~Bell() override { notify::dnd_changed.disconnect(conn); }
+    float width(float) override { return 6 + 14 + 6; }
+    void paint(Canvas &c, const Rect &r, bool hover, bool press) override {
+        note(c, r);
+        Color bg = btn_bg(popup_open("controlcenter"), hover, press);
+        if (bg.a) c.round(r, theme::T::rSm, bg);
+        bool d = notify::dnd();
+        glyph(c, d ? "bell-filled" : "bell", r, 14, d ? theme::get().accent : fg());
+    }
+};
+
+bar::StatusReg r_engine(500, [] { return (StatusItem *)new Engine; });
+bar::StatusReg r_cluster(600, [] { return (StatusItem *)new Cluster; });
+bar::StatusReg r_bell(1100, [] { return (StatusItem *)new Bell; });
+}
+}

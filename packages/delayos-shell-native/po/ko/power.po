@@ -1,0 +1,158 @@
+# 하는 일: 전원 메뉴, 제어 센터, 전원 모드(S3) 한국어 번역. S3 의 다른 파일과 같은 문장은 여기에 한 번만 있어요.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ko\n"
+
+msgid "Lock"
+msgstr "잠금"
+
+msgid "Sign out"
+msgstr "로그아웃"
+
+msgid "Sleep"
+msgstr "절전 모드"
+
+msgid "Restart"
+msgstr "다시 시작"
+
+msgid "Shut down"
+msgstr "시스템 종료"
+
+msgid "Ethernet"
+msgstr "이더넷"
+
+msgid "Connected"
+msgstr "연결됨"
+
+msgid "Connected · Wi-Fi on"
+msgstr "연결됨 · Wi-Fi 켬"
+
+msgid "Connected · Wi-Fi off"
+msgstr "연결됨 · Wi-Fi 끔"
+
+msgid "Unavailable"
+msgstr "사용할 수 없음"
+
+msgid "Off"
+msgstr "끔"
+
+msgid "On"
+msgstr "켬"
+
+msgid "Not connected"
+msgstr "연결 안 됨"
+
+msgid "Bluetooth"
+msgstr "블루투스"
+
+msgid "Dark mode"
+msgstr "다크 모드"
+
+msgid "Focus"
+msgstr "집중 모드"
+
+msgid "Do not disturb"
+msgstr "방해 금지"
+
+msgid "Power mode"
+msgstr "전원 모드"
+
+msgid "Best performance"
+msgstr "최고 성능"
+
+msgid "Balanced"
+msgstr "균형"
+
+msgid "Power saver"
+msgstr "절전"
+
+msgid "Recommended"
+msgstr "권장"
+
+msgid "Longer battery"
+msgstr "배터리 오래"
+
+msgid "Power profile: performance (the CPU runs faster, at higher clocks)"
+msgstr "전원 프로필: 성능 (CPU가 더 빨리, 더 높은 클럭으로)"
+
+msgid "Effects and animations as this PC's default"
+msgstr "효과와 애니메이션은 이 PC의 기본 그대로"
+
+msgid "Uses the battery faster"
+msgstr "배터리를 더 빨리 씁니다"
+
+msgid "Balance of performance and power use (this PC's default)"
+msgstr "성능과 전력 소비의 균형 (이 PC의 기본)"
+
+msgid "All effects and animations on"
+msgstr "모든 효과와 애니메이션 켬"
+
+msgid "Power profile and refresh rate as before"
+msgstr "전원 프로필과 화면 주사율은 원래대로"
+
+msgid "Power profile: power saver, screen 60 Hz (if it runs faster now)"
+msgstr "전원 프로필: 절전, 화면 60Hz (더 높은 주사율로 쓰는 중이면)"
+
+msgid "Blur, window effects and animations off, opaque panels"
+msgstr "블러 · 창 효과 · 애니메이션 끔, 불투명한 패널"
+
+msgid "No app prelaunch: about 70 MB less standby memory"
+msgstr "앱 미리 시작 끔: 대기 메모리 약 70 MB 적게"
+
+msgid "Game mode"
+msgstr "게임 모드"
+
+msgid "On · Win+G"
+msgstr "켬 · Win+G"
+
+msgid "Off · Win+G"
+msgstr "끔 · Win+G"
+
+msgid "Display"
+msgstr "디스플레이"
+
+msgid "Sound"
+msgstr "소리"
+
+msgid "Muted"
+msgstr "음소거"
+
+msgid "Capture"
+msgstr "캡처"
+
+msgid "Settings"
+msgstr "설정"
+
+msgid "Power"
+msgstr "전원"
+
+msgid "Desktops"
+msgstr "데스크톱"
+
+msgid "Battery"
+msgstr "배터리"
+
+msgid "Charging"
+msgstr "충전 중"
+
+msgid "Fully charged"
+msgstr "완전히 충전됨"
+
+msgid "Not charging"
+msgstr "충전 안 함"
+
+msgid "On battery"
+msgstr "배터리 사용 중"
+
+msgid "Switch to %s mode?"
+msgstr "%s 모드로 바꿀까요?"
+
+msgid "Applied at once · you can always switch back"
+msgstr "바로 적용돼요 · 언제든 되돌릴 수 있어요"
+
+msgid "Cancel"
+msgstr "취소"
+
+msgid "Switch"
+msgstr "전환"

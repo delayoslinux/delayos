@@ -1,0 +1,17 @@
+# 하는 일: 상태 칸과 작은 바 메뉴(S3) 한국어 번역.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ko\n"
+
+msgid "Task Manager"
+msgstr "작업 관리자"
+
+msgid "Show desktop"
+msgstr "바탕 화면 보기"
+
+msgid "Switch to dock"
+msgstr "독으로 전환"
+
+msgid "Switch to taskbar"
+msgstr "작업 표시줄로 전환"
