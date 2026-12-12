@@ -121,7 +121,8 @@ switch ($Stage) {
     $ready = $false
     for ($i = 0; $i -lt 40 -and -not $ready; $i++) {
       Start-Sleep 5
-      $st = & "$PSScriptRoot\guest.ps1" sh -Vmx $vmx -User test -Pass $TestPass -Cmd 'pgrep -f /usr/bin/sddm-greeter >/dev/null && echo G; pgrep -u test -x plasmashell >/dev/null && echo S' 2>$null
+      # right after the start VMware Tools in the guest may not answer yet: guest.ps1 throws, try again
+      $st = try { & "$PSScriptRoot\guest.ps1" sh -Vmx $vmx -User test -Pass $TestPass -Cmd 'pgrep -f /usr/bin/sddm-greeter >/dev/null && echo G; pgrep -u test -x plasmashell >/dev/null && echo S' 2>$null } catch { '' }
       $ready = ($st -match 'G') -and -not ($st -match 'S')
     }
     Shot 'installed-login'

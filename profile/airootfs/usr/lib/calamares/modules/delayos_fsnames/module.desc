@@ -1,0 +1,9 @@
+# 하는 일: Calamares에 delayos_fsnames 모듈(main.py)을 알려 주는 설명 파일이에요.
+# 부르는 곳: Calamares가 시작할 때 읽어요 (settings.conf의 exec 목록, partition 바로 다음).
+---
+type:       "job"
+name:       "delayos_fsnames"
+interface:  "python"
+script:     "main.py"
+noconfig:   true
+weight:     1
