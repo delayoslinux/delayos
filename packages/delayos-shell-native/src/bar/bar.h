@@ -23,6 +23,8 @@ public:
     virtual void click(uint32_t button) = 0;                    // BTN_LEFT / BTN_RIGHT / BTN_MIDDLE
     virtual void scroll(float) {}
     virtual const char *popup() { return nullptr; }             // name of the popup it opens (active colour)
+    // one line shown after the pointer rests on the item (empty = none). S3: network name + speed, never the IP.
+    virtual std::string tooltip() { return {}; }
     // call to repaint this item (state changed); set by the bar
     std::function<void()> invalidate;
     std::function<void()> relayout;                             // width changed
@@ -66,6 +68,8 @@ public:
     void button(uint32_t button, bool pressed, float x, float y);
     void axis(float dy);
     static constexpr int kClock = 1000;
+    // the host shows a tooltip for the item centred at `cx` (host-surface x); set by Bar / SysGroup
+    std::function<void(float cx, const std::string &text)> tip;
 
 private:
     struct E { StatusItem *s; float x, w; };
@@ -74,6 +78,8 @@ private:
     TextLayout time_, date_;
     float x_ = 0, w_ = 0, h_ = 0, scale_ = 1, clock_x_ = 0, clock_w_ = 0;
     int hover_ = -1, press_ = -1, minute_id_ = -1;
+    int tip_timer_ = -1;
+    void tip_cancel();
     std::function<void(const Rect &)> inval_;
     std::function<void()> relayout_;
     void arrange();

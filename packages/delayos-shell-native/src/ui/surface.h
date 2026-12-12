@@ -110,6 +110,7 @@ private:
     wl_output *entered_ = nullptr;      // last wl_surface.enter
     int bw_ = 0, bh_ = 0;               // buffer size in device pixels
     void create();
+    void make_layer();
     void queue_render();
     Buf *take_buffer();
     void alloc(Buf &b);

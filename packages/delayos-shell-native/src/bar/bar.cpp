@@ -3,6 +3,7 @@
 //          split 배치(기본): 가운데 떠 있는 독(앱만) + 오른쪽 아래 떠 있는 SysGroup(StatusRow 만).
 #include "bar/bar.h"
 #include "bar/tasks.h"
+#include "ui/tooltip.h"
 #include "core/config.h"
 #include "core/i18n.h"
 #include "core/launch.h"
@@ -72,7 +73,12 @@ StatusRow::StatusRow(std::function<void(const Rect &)> inval, std::function<void
     minute_id_ = Loop::get().on_minute([this] { update_clock(); });
 }
 
-StatusRow::~StatusRow() { Loop::get().off_minute(minute_id_); }
+StatusRow::~StatusRow() { Loop::get().off_minute(minute_id_); tip_cancel(); }
+
+void StatusRow::tip_cancel() {
+    if (tip_timer_ >= 0) { Loop::get().cancel(tip_timer_); tip_timer_ = -1; }
+    tooltip::hide();
+}
 
 void StatusRow::update_clock() {
     time_t now = time(nullptr);
@@ -158,9 +164,19 @@ void StatusRow::motion(float x, float y) {
     inval(hover_);
     hover_ = h;
     inval(hover_);
+    // tooltip after the pointer rests 500 ms on an item that has one
+    tip_cancel();
+    if (tip && h >= 0 && h < int(ent_.size()) && !ent_[size_t(h)].s->tooltip().empty())
+        tip_timer_ = Loop::get().after(500, [this, h] {
+            tip_timer_ = -1;
+            if (hover_ != h || press_ >= 0 || h >= int(ent_.size())) return;
+            const E &e = ent_[size_t(h)];
+            tip(e.x + e.w / 2, e.s->tooltip());
+        });
 }
 
 void StatusRow::leave() {
+    tip_cancel();
     inval(hover_);
     hover_ = -1;
     if (press_ >= 0) { inval(press_); press_ = -1; }
@@ -168,6 +184,7 @@ void StatusRow::leave() {
 
 void StatusRow::button(uint32_t button, bool pressed, float x, float y) {
     int h = hit(x, y);
+    tip_cancel();
     if (pressed) { press_ = h; inval(h); return; }
     int p = press_;
     press_ = -1;
@@ -219,6 +236,8 @@ Bar::Bar(Output *o, bool split) : Surface(bar_spec(o, split)), split_(split) {
     }
     if (split_) sys_ = std::make_unique<SysGroup>(o);
     else row_ = std::make_unique<StatusRow>([this](const Rect &r) { invalidate(r); }, [this] { layout(); invalidate(); });
+    // full-width bar: the tip's centre from the right edge, 6 px above the bar
+    if (row_) row_->tip = [this](float cx, const std::string &t) { tooltip::show(shown_on(), t, float(width()) - cx, float(kHeight) + 6); };
     task_conn_ = tasks::changed.connect([this] { rebuild(); });
     theme_conn_ = theme::changed.connect([this] { invalidate(); });
     rebuild();
@@ -466,6 +485,8 @@ SysGroup::SysGroup(Output *o) : Surface([o] {
     s.output = o;
     return s;
 }()), row_([this](const Rect &r) { invalidate(r); }, [this] { fit(); invalidate(); }) {
+    // the group floats kDockGap from the right and bottom edges
+    row_.tip = [this](float cx, const std::string &t) { tooltip::show(shown_on(), t, float(Bar::kDockGap) + float(width()) - cx, float(Bar::kDockGap + Bar::kDockH) + 6); };
     theme_conn_ = theme::changed.connect([this] { invalidate(); });
     fit();
     show();

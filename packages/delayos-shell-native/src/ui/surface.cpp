@@ -74,7 +74,11 @@ void Surface::create() {
     } else if (spec_.output) {
         scale_ = float(spec_.output->scale);
     }
-    layer_ = zwlr_layer_shell_v1_get_layer_surface(w.layer_shell, surf_, spec_.output ? spec_.output->wl : nullptr,
+    make_layer();
+}
+
+void Surface::make_layer() {
+    layer_ = zwlr_layer_shell_v1_get_layer_surface(Wl::get().layer_shell, surf_, spec_.output ? spec_.output->wl : nullptr,
                                                    uint32_t(spec_.layer), spec_.ns);
     zwlr_layer_surface_v1_add_listener(layer_, &layer_l, this);
 }
@@ -82,6 +86,7 @@ void Surface::create() {
 void Surface::show() {
     if (mapped_ || want_map_) return;
     if (!surf_) create();
+    if (!layer_) make_layer();   // a new layer surface each time: KWin stacks it above windows opened meanwhile
     zwlr_layer_surface_v1_set_size(layer_, uint32_t(spec_.width), uint32_t(spec_.height));
     zwlr_layer_surface_v1_set_anchor(layer_, spec_.anchor);
     zwlr_layer_surface_v1_set_exclusive_zone(layer_, spec_.exclusive);
@@ -104,6 +109,9 @@ void Surface::hide() {
     mapped_ = false;
     wl_surface_attach(surf_, nullptr, 0, 0);
     wl_surface_commit(surf_);
+    // S3: a re-mapped layer surface kept its old place in KWin's stack, under windows opened while it was hidden
+    // (Control Center under "App support", the tray flyout not seen at all). Destroyed here, made again in show().
+    if (layer_) { zwlr_layer_surface_v1_destroy(layer_); layer_ = nullptr; }
     for (auto &b : buf_) pixman_region32_union_rect(&b.stale, &b.stale, 0, 0, uint32_t(bw_), uint32_t(bh_));
 }
 
