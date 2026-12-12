@@ -17,6 +17,8 @@
 #include "search/kit.h"
 #include "search/rows.h"
 #include "start/unload.h"
+#include "wl/protocols.h"
+#include "wl/wl.h"
 #include "start/applist.h"
 #include "power/powermenu.h"
 #include "start/recent.h"
@@ -286,6 +288,8 @@ public:
         } else if (pn == Pane::Results) list_.pointer_motion(x, y);
         else all_.pointer_motion(x, y);
         set_flag(chip_hover_, pn != Pane::Results && chip_rect().contains(x, y), chip_rect());
+        bool uh = user_rect().contains(x, y);
+        if (uh != user_hover_) Wl::get().set_cursor(uh ? WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_POINTER : WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_DEFAULT);   // ST-29
         set_flag(user_hover_, user_rect().contains(x, y), user_rect());
         set_flag(power_hover_, power_rect().contains(x, y), power_rect());
     }
