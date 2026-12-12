@@ -25,6 +25,28 @@ namespace {
 std::vector<std::pair<int, StatusFactory>> &status_reg() { static std::vector<std::pair<int, StatusFactory>> r; return r; }
 }
 StatusReg::StatusReg(int order, StatusFactory f) { status_reg().push_back({order, f}); }
+
+Signal<> room_changed;
+namespace { std::vector<std::pair<Output *, float>> &rooms() { static std::vector<std::pair<Output *, float>> r; return r; } }
+float tray_room(Output *o) {
+    for (auto &r : rooms()) if (r.first == o) return r.second;
+    return -1;
+}
+static void set_room(Output *o, float v) {
+    v = std::floor(v);
+    for (auto &r : rooms()) if (r.first == o) {
+        if (r.second == v) return;
+        r.second = v;
+        room_changed.emit();
+        return;
+    }
+    rooms().push_back({o, v});
+    room_changed.emit();
+}
+static void drop_room(Output *o) {
+    auto &r = rooms();
+    r.erase(std::remove_if(r.begin(), r.end(), [o](auto &e) { return e.first == o; }), r.end());
+}
 void (*app_menu)(const AppMenuReq &) = nullptr;
 }
 
@@ -103,7 +125,12 @@ float StatusRow::measure(float h, float scale) {
     if (time_.str().empty()) { clock_w_ = 0; update_clock(); }
     clock_w_ = std::max(time_.width(), date_.width()) + 16;
     float w = clock_w_;
-    for (auto &s : items_) w += s.second->width(h);
+    tray_w_ = 0;
+    for (auto &s : items_) {
+        float iw = s.second->width(h);
+        w += iw;
+        if (s.first >= 290 && s.first < 400) tray_w_ += iw;
+    }
     w_ = w;
     return w;
 }
@@ -241,6 +268,7 @@ Bar::Bar(Output *o, bool split) : Surface(bar_spec(o, split)), split_(split) {
         if (p.size() > 8 && !p.compare(p.size() - 8, 8, ".desktop")) p.resize(p.size() - 8);
     }
     if (split_) sys_ = std::make_unique<SysGroup>(o);
+    if (sys_) sys_->on_fit = [this] { publish_room(); };
     else row_ = std::make_unique<StatusRow>([this](const Rect &r) { invalidate(r); }, [this] { layout(); invalidate(); });
     // full-width bar: the tip's centre from the right edge, 6 px above the bar
     if (row_) row_->out = o;
@@ -252,6 +280,7 @@ Bar::Bar(Output *o, bool split) : Surface(bar_spec(o, split)), split_(split) {
 }
 
 Bar::~Bar() {
+    bar::drop_room(output());
     tasks::changed.disconnect(task_conn_);
     theme::changed.disconnect(theme_conn_);
 }
@@ -304,10 +333,12 @@ void Bar::layout() {
     if (split_) {
         int want = int(std::ceil(row));
         if (want != spec_.width) set_size(want, kDockH);
+        publish_room();
         return;
     }
     // taskbar: the status row and the clock at the right, 8 px from the edge
     if (w_ > 0) row_->place(w_ - 8 - row_->measure(float(h_), scale()));
+    publish_room();
 }
 
 void Bar::resized() {
@@ -507,9 +538,28 @@ void SysGroup::fit() {
     row_.place(kSysPad);
     int want = int(std::ceil(w));
     if (want != spec_.width) set_size(want, Bar::kDockH);
+    if (on_fit) on_fit();
 }
 
 void SysGroup::resized() { fit(); }
+
+// bar::tray_room: what is left between the dock / task list (+16 px) and the rest of the status row
+void Bar::publish_room() {
+    Output *o = output();
+    if (!o) return;
+    if (split_) {
+        if (!sys_) return;
+        float W = o->lw > 0 ? float(o->lw) : (o->width > 0 ? float(o->width) / scale() : 0.f);
+        if (W <= 0) return;
+        float dock_right = (W + row_w_) / 2;                // the dock is centred on the screen
+        float pill_fixed = sys_->row().fixed_width() + 2 * kSysPad;
+        bar::set_room(o, std::max(0.f, (W - kDockGap - pill_fixed) - (dock_right + 16)));
+    } else {
+        if (w_ <= 0 || !row_) return;
+        float tasks_right = std::round((w_ - row_w_) / 2) + row_w_;
+        bar::set_room(o, std::max(0.f, (float(w_) - 8 - row_->fixed_width()) - (tasks_right + 16)));
+    }
+}
 
 void SysGroup::paint(Canvas &c, const Rect &dirty) {
     paint_panel(c, float(w_), float(h_), theme::T::rLg);

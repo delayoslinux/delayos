@@ -6,6 +6,7 @@ pkgdesc='DelayOS desktop shell: top bar, dock, Start, control center, DelayUI/De
 depends=('delayos-branding' 'delayos-desktopmenu' 'plasma-workspace' 'kwin' 'qt6-declarative' 'kirigami' 'python' 'pyside6')
 optdepends=('sway: low-memory session' 'fcitx5-hangul: Korean input' 'inter-font: UI font')
 backup=($(delayos_backup))
+install=delayos-shell.install   # restarts an fcitx5 that still shows "en" instead of A
 
 package() {
     delayos_package

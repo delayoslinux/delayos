@@ -7,6 +7,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include "core/signal.h"
 #include "gfx/text.h"
 #include "ui/surface.h"
 
@@ -34,6 +35,12 @@ using StatusFactory = StatusItem *(*)();
 // order: lower first (left). Below 1000 left of the clock (tray 300, network/volume/battery 600, IME …);
 // 1000 and up right of the clock (notification bell 1100).
 struct StatusReg { StatusReg(int order, StatusFactory f); };
+// Logical px that the tray items (order 290..399, all of them together) may take on output `o` before the pill
+// (split) or the status row (taskbar) comes within 16 px of the dock / task list. It counts everything except
+// those items, so it does not change when the tray changes its own width. -1 = not laid out yet.
+// room_changed: the dock width, layout, scale or another status item changed it (S3: tray overflow).
+float tray_room(Output *o);
+extern Signal<> room_changed;
 
 // right-click on an app in the dock: the app menu (S3, session/appmenu). S3 sets `app_menu` from a static
 // initializer; nullptr = no menu yet. Coordinates are logical, relative to the output.
@@ -70,6 +77,7 @@ public:
     static constexpr int kClock = 1000;
     // the host shows a tooltip for the item centred at `cx` (host-surface x); set by Bar / SysGroup
     std::function<void(float cx, const std::string &text)> tip;
+    float fixed_width() const { return w_ - tray_w_; }   // measured width without the tray items (290..399)
     Output *out = nullptr;                  // the screen of the host bar (the clock lights for its own calendar)
 
 private:
@@ -78,6 +86,7 @@ private:
     std::vector<E> ent_;
     TextLayout time_, date_;
     float x_ = 0, w_ = 0, h_ = 0, scale_ = 1, clock_x_ = 0, clock_w_ = 0;
+    float tray_w_ = 0;
     int hover_ = -1, press_ = -1, minute_id_ = -1;
     int tip_timer_ = -1;
     int pop_conn_ = -1;
@@ -135,6 +144,7 @@ private:
     int hover_ = -1, press_ = -1;
     int task_conn_ = -1, theme_conn_ = -1;
     float row_w_ = 0;                     // width of the item row (the dock's width in split mode)
+    void publish_room();                // bar::tray_room for this output
     void rebuild();                     // items from pins + windows
     void layout();
     int hit(float x, float y) const;
@@ -148,6 +158,8 @@ private:
 class SysGroup : public Surface {
 public:
     explicit SysGroup(Output *o);
+    const StatusRow &row() const { return row_; }
+    std::function<void()> on_fit;      // the bar republishes tray_room
     ~SysGroup() override;
     void paint(Canvas &c, const Rect &dirty) override;
     void resized() override;
