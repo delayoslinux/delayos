@@ -4,7 +4,6 @@
 #include "gfx/glyphs.h"
 #include "gfx/image.h"
 #include "search/clip.h"
-#include "search/icons.h"
 #include <cmath>
 #include <utility>
 #include <algorithm>
@@ -68,7 +67,8 @@ void frame(Canvas &c, float w, float h, float radius) {
 
 void glyph(Canvas &c, std::string_view name, float cx, float cy, float size, Color col, float stroke) {
     int px = c.px(size);
-    pixman_image_t *m = icon_mask(name, px, stroke * c.scale());
+    // stroke: screen px (Glyph.qml) -> 24-grid units of glyph::mask; icons.js names first, then glyphs.js
+    pixman_image_t *m = glyph::mask(name, px, stroke * c.scale() * 24.f / float(px > 0 ? px : 1));
     if (!m) return;
     c.mask(m, c.px(cx) - px / 2, c.px(cy) - px / 2, col);
 }
@@ -151,23 +151,14 @@ Size screen_of(const Surface &s) {
 }
 
 namespace ds::kit {
-namespace {
-void set_clip(Canvas &c, float x, float y, float x2, float y2) {
-    pixman_region32_t r;
-    int a = c.px(x), b = c.px(y), e = c.px(x2), f = c.px(y2);
-    pixman_region32_init_rect(&r, a, b, unsigned(e > a ? e - a : 0), unsigned(f > b ? f - b : 0));
-    c.clip(&r);
-    pixman_region32_fini(&r);
-}
-}
 ClipScope::ClipScope(Canvas &c, const Rect &box, const Rect &dirty) : c_(c), dirty_(dirty) {
     float x = std::max(box.x, dirty.x), y = std::max(box.y, dirty.y);
     float x2 = std::min(box.x + box.w, dirty.x + dirty.w), y2 = std::min(box.y + box.h, dirty.y + dirty.h);
     empty_ = x2 <= x || y2 <= y;
-    if (!empty_) set_clip(c, x, y, x2, y2);
+    if (!empty_) c.push_clip(box);   // nests with the damage clip and any outer scope
 }
 ClipScope::~ClipScope() {
-    if (!empty_) set_clip(c_, dirty_.x, dirty_.y, dirty_.x + dirty_.w, dirty_.y + dirty_.h);
+    if (!empty_) c_.pop_clip();
 }
 
 void set_text_mid(TextLayout &t, std::string_view s, float size, Weight w, float scale, float max_w) {

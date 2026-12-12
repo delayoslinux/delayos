@@ -2,7 +2,6 @@
 #include "start/unload.h"
 #include "core/loop.h"
 #include "gfx/text.h"
-#include "search/icons.h"
 #include "ui/popup.h"
 #include <malloc.h>
 #include <string>
@@ -27,11 +26,6 @@ void later(std::string_view name, std::function<void()> drop) {
         if (!pp || pp->visible()) return;
         if (drop) drop();
         pp->release_buffers();
-        // nothing of S2 is open any more: its line-glyph masks go too
-        bool any = false;
-        for (const char *o : {"start", "commandbar", "winx", "clipboard", "emoji", "allapps"})
-            if (Popup *q = popups::get(o, false)) any |= q->visible();
-        if (!any) kit::icon_trim();
         malloc_trim(0);
     });
     g.push_back({n, t, std::move(drop)});

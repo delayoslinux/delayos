@@ -1,0 +1,141 @@
+# 하는 일: 시작 메뉴, 모든 앱, Win+X, 전원 메뉴, 클립보드/이모지 패널 한국어 번역 (S2).
+#          시작 메뉴와 검색이 같이 쓰는 글자("All apps", "Pinned" …)는 search.po, "Search" 는 core.po 에 있어요.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ko\n"
+
+msgid "Activities"
+msgstr "활동"
+
+msgid "Android apps"
+msgstr "Android 앱"
+
+msgid "Animals and nature"
+msgstr "동물 및 자연"
+
+msgid "App support"
+msgstr "앱 지원"
+
+msgid "Back"
+msgstr "뒤로"
+
+msgid "Best match"
+msgstr "가장 일치하는 항목"
+
+msgid "Calculator"
+msgstr "계산기"
+
+msgid "Clear all"
+msgstr "모두 지우기"
+
+msgid "Click to copy, then paste with Ctrl+V"
+msgstr "클릭하여 복사한 다음 Ctrl+V로 붙여넣기"
+
+msgid "Clipboard history"
+msgstr "클립보드 기록"
+
+msgid "Clipboard"
+msgstr "클립보드"
+
+msgid "Delay Store"
+msgstr "딜레이스토어"
+
+msgid "Desktop"
+msgstr "바탕 화면"
+
+msgid "Disk management"
+msgstr "디스크 관리"
+
+msgid "Drivers"
+msgstr "드라이버"
+
+msgid "Emoji"
+msgstr "이모지"
+
+msgid "File Explorer"
+msgstr "파일 탐색기"
+
+msgid "Files you open will show up here."
+msgstr "파일을 열면 여기에 표시됩니다."
+
+msgid "Flags"
+msgstr "깃발"
+
+msgid "Food and drink"
+msgstr "음식 및 음료"
+
+msgid "Installed apps"
+msgstr "설치된 앱"
+
+msgid "Items you copy will appear here."
+msgstr "복사한 항목이 여기에 표시됩니다."
+
+msgid "Lock"
+msgstr "잠금"
+
+msgid "Network connections"
+msgstr "네트워크 연결"
+
+msgid "No recently used emoji."
+msgstr "최근 사용한 이모지가 없습니다."
+
+msgid "No results"
+msgstr "결과 없음"
+
+msgid "Notepad"
+msgstr "메모장"
+
+msgid "Objects"
+msgstr "사물"
+
+msgid "Power options"
+msgstr "전원 옵션"
+
+msgid "Recently used"
+msgstr "최근 사용"
+
+msgid "Restart"
+msgstr "다시 시작"
+
+msgid "Search emoji"
+msgstr "이모지 검색"
+
+msgid "Search results"
+msgstr "검색 결과"
+
+msgid "Shut down or sign out"
+msgstr "종료 또는 로그아웃"
+
+msgid "Shut down"
+msgstr "시스템 종료"
+
+msgid "Sign out"
+msgstr "로그아웃"
+
+msgid "Sleep"
+msgstr "절전 모드"
+
+msgid "Smileys and people"
+msgstr "스마일리 및 사람"
+
+msgid "Snipping Tool"
+msgstr "캡처 도구"
+
+msgid "Symbols"
+msgstr "기호"
+
+msgid "System"
+msgstr "시스템"
+
+msgid "Task Manager"
+msgstr "작업 관리자"
+
+msgid "Terminal (admin)"
+msgstr "터미널(관리자)"
+
+msgid "Terminal"
+msgstr "터미널"
+
+msgid "Travel and places"
+msgstr "여행 및 장소"

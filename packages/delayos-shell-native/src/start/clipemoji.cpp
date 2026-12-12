@@ -119,57 +119,18 @@ const Cat kCats[9] = {
 
 Color dim(Color c, float a) { return c.with_alpha(a); }
 
-// greedy wrap of a clip into at most 3 lines (first 300 characters, CE-12); the last line ends in "…" when cut
-void wrap(std::string_view src, float size, float scale, float maxw, std::vector<TextLayout> &out) {
-    out.clear();
+// CE-12: a card shows the first 300 characters (tabs as spaces, CR dropped), wrapped into 3 lines by TextBlock
+std::string first300(std::string_view src) {
     std::string s;
     size_t i = 0;
     for (int n = 0; i < src.size() && n < 300; n++) {
         size_t j = kit::utf8_next(src, i);
-        char ch = src[i];
-        if (ch == '\r') {}
-        else if (ch == '\t') s += ' ';
-        else s.append(src.substr(i, j - i));
+        if (src[i] == '\t') s += ' ';
+        else if (src[i] != '\r') s.append(src.substr(i, j - i));
         i = j;
     }
-    bool cut = i < src.size();
-    std::string_view rest(s);
-    TextLayout m;
-    while (out.size() < 3) {
-        size_t nl = rest.find('\n');
-        std::string_view para = rest.substr(0, nl);
-        bool more_after = nl != std::string_view::npos || cut;
-        if (out.size() == 2) {
-            // last line: everything left, elided at the end
-            std::string last(para);
-            if (more_after) last += "…";
-            out.emplace_back().set(last, size, Weight::Normal, scale, maxw);
-            return;
-        }
-        m.set(para, size, Weight::Normal, scale);
-        if (m.width() <= maxw) {
-            out.emplace_back().set(para, size, Weight::Normal, scale);
-            if (nl == std::string_view::npos) return;
-            rest.remove_prefix(nl + 1);
-            continue;
-        }
-        // longest prefix (in characters) that fits
-        std::vector<size_t> b;
-        for (size_t k = kit::utf8_next(para, 0); k < para.size(); k = kit::utf8_next(para, k)) b.push_back(k);
-        size_t lo = 0, hi = b.size();       // b[lo-1] fits; answer in [0, hi)
-        while (lo < hi) {
-            size_t mid = (lo + hi) / 2;
-            m.set(para.substr(0, b[mid]), size, Weight::Normal, scale);
-            if (m.width() <= maxw) lo = mid + 1; else hi = mid;
-        }
-        size_t brk = lo == 0 ? (b.empty() ? para.size() : b[0]) : b[lo - 1];
-        size_t sp = para.substr(0, brk).find_last_of(' ');
-        if (sp != std::string_view::npos && sp > 0) brk = sp + 1;
-        out.emplace_back().set(para.substr(0, brk), size, Weight::Normal, scale);
-        rest.remove_prefix(brk);
-        while (!rest.empty() && rest.front() == ' ') rest.remove_prefix(1);
-        if (rest.empty()) return;
-    }
+    if (i < src.size()) s += "…";
+    return s;
 }
 
 class ClipEmoji : public Popup {
@@ -287,16 +248,15 @@ public:
     struct Card {
         std::string text;
         bool starred = false, dying = false, wrapped = false;
-        std::vector<TextLayout> lines;
-        float h = 40, lh = 16;
+        TextBlock block;
+        float h = 40;
         kit::Tween y, op, dx;
     };
 
     void layout_card(Card &cd) {
         if (cd.wrapped) return;
-        wrap(cd.text, theme::T::fsBody, scale_, kPW - 12 - 64, cd.lines);
-        cd.lh = cd.lines.empty() ? 16.f : std::ceil(cd.lines[0].height());
-        float th = float(cd.lines.size()) * cd.lh;
+        cd.block.set(first300(cd.text), theme::T::fsBody, Weight::Normal, scale_, kPW - 12 - 64, 3);
+        float th = cd.block.height();
         cd.h = std::max(40.f, std::min(th, 54.f) + 24.f);
         cd.wrapped = true;
     }
@@ -404,13 +364,7 @@ public:
             Color fill = p.dark ? Color::white(hov ? .10f : .07f) : Color::white(hov ? .80f : .65f);
             c.round(r, theme::T::rMd, dim(fill, ca));
             if (me >= 0 && me == clip_sel_ && kb_clip_) c.border(r, theme::T::rMd, 1.5f, dim(p.accent, ca));
-            float ty = r.y + 12;
-            float tw = kPW - 12 - 64;
-            for (auto &ln : cd.lines) {
-                float x = ln.rtl() ? r.x + 12 + tw - ln.width() : r.x + 12;
-                c.text(ln, x, ty + ln.ascent(), dim(p.text1, ca));
-                ty += cd.lh;
-            }
+            cd.block.draw(c, r.x + 12, r.y + 12, dim(p.text1, ca));
             Rect pr = pin_rect(r), tr = trash_rect(r);
             Color pc = cd.starred ? p.accent : (me == hover_pin_ ? p.text1 : p.text2);
             kit::glyph(c, cd.starred ? "pin-filled" : "pin", pr.x + 10, pr.y + 10, 16, dim(pc, ca));

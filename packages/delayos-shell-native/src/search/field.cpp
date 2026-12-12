@@ -156,12 +156,10 @@ void TextField::paint(Canvas &c, const Rect &box, const Rect &dirty, Color col, 
     if (tw - scroll_ < box.w - 2) scroll_ = std::max(0.f, tw - box.w + 2);
     float x = x0 - scroll_;
 
-    pixman_region32_t r;
     float ix = std::max(box.x, dirty.x), iy = std::max(box.y, dirty.y);
     float ix2 = std::min(box.x + box.w, dirty.x + dirty.w), iy2 = std::min(box.y + box.h, dirty.y + dirty.h);
     if (ix2 <= ix || iy2 <= iy) { caret_ = Rect{x + cx, box.y + 4, 1, box.h - 8}; return; }
-    pixman_region32_init_rect(&r, c.px(ix), c.px(iy), unsigned(c.px(ix2) - c.px(ix)), unsigned(c.px(iy2) - c.px(iy)));
-    c.clip(&r);
+    c.push_clip(box);
     if (display_.empty()) {
         if (placeholder) c.text(*placeholder, center ? box.x + (box.w - placeholder->width()) / 2.f : box.x, base, ph_col);
     } else {
@@ -178,12 +176,7 @@ void TextField::paint(Canvas &c, const Rect &box, const Rect &dirty, Color col, 
         }
     }
     if (focused && !read_only) c.fill(Rect{x + cx, box.y + box.h / 2.f - size_ * .62f, 1, size_ * 1.24f}, col);
-    pixman_region32_fini(&r);
-    pixman_region32_t d;
-    pixman_region32_init_rect(&d, c.px(dirty.x), c.px(dirty.y), unsigned(c.px(dirty.x + dirty.w) - c.px(dirty.x)),
-                              unsigned(c.px(dirty.y + dirty.h) - c.px(dirty.y)));
-    c.clip(&d);
-    pixman_region32_fini(&d);
+    c.pop_clip();
     caret_ = Rect{x + cx, box.y + 4, 1, box.h - 8};
 }
 

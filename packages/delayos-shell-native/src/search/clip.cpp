@@ -1,10 +1,10 @@
-// 하는 일: clip.h 구현. 자체 wl_registry 로 zwlr_data_control_manager_v1 을 묶어요 (S1 의 wl.cpp 는 건드리지 않음).
+// 하는 일: clip.h 구현. S1 의 wl.cpp 가 묶어 둔 zwlr_data_control_manager_v1 (v2) 을 써요.
 //          받은 글자는 파이프를 이벤트 루프로 비동기로 읽고, 기록은 ~/.local/share/delayos/clipboard 에 2 초 뒤 한 번 저장해요.
 #include "search/clip.h"
 #include "core/log.h"
 #include "core/loop.h"
 #include "wl/wl.h"
-#include "search/wlr-data-control-unstable-v1-client-protocol.h"
+#include "wl/protocols.h"
 #include <cerrno>
 #include <cstdlib>
 #include <cstring>
@@ -194,21 +194,12 @@ void s_cancelled(void *, zwlr_data_control_source_v1 *s) {
 }
 const zwlr_data_control_source_v1_listener src_l{s_send, s_cancelled};
 
-void reg_global(void *, wl_registry *r, uint32_t name, const char *iface, uint32_t ver) {
-    if (!strcmp(iface, zwlr_data_control_manager_v1_interface.name))
-        g_mgr = static_cast<zwlr_data_control_manager_v1 *>(wl_registry_bind(r, name, &zwlr_data_control_manager_v1_interface, ver < 2 ? ver : 2));
-}
-void reg_remove(void *, wl_registry *, uint32_t) {}
-const wl_registry_listener reg_l{reg_global, reg_remove};
 } // namespace
 
 bool init() {
     Wl &w = Wl::get();
     if (g_mgr || !w.display || !w.seat) return g_mgr != nullptr;
-    wl_registry *r = wl_display_get_registry(w.display);
-    wl_registry_add_listener(r, &reg_l, nullptr);
-    wl_display_roundtrip(w.display);
-    wl_registry_destroy(r);
+    g_mgr = w.data_control_wlr;
     if (!g_mgr) { LOGD("no wlr data-control: clipboard history off"); return false; }
     g_dev = zwlr_data_control_manager_v1_get_data_device(g_mgr, w.seat);
     zwlr_data_control_device_v1_add_listener(g_dev, &dev_l, nullptr);
