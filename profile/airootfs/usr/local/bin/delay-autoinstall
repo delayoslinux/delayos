@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/python3 -IS
 # 하는 일: Windows의 "DelayOS 설치 도우미"가 준비한 무인 설치를 실행해요 (run: 설치, finalize: 설치 뒤 정리).
 # 부르는 곳: delay-autoinstall.service (라이브 부팅, delay.autoinstall=1일 때), delay-autoinstall-finalize.service (설치 후 첫 부팅).
 """delay-autoinstall: the unattended installation that "DelayOS 설치 도우미" (Windows, windows-setup/)

@@ -1,4 +1,4 @@
-#!/usr/bin/python3
+#!/usr/bin/python3 -IS
 # 하는 일: Secure Boot 서명 체인(sb-setup, sb-kernel, sb-install)을 관리하고, 예전 설치가 만든 숨은 Windows를 유지해요.
 # 부르는 곳: Calamares delayos_winsetup (설치 때), pacman 훅 95-delay-sb-kernel.hook (커널 업데이트 때), delay-winsetup-*.service, delay-session-start (로그인 때 알림), udev 61-delayos-winsetup.rules.
 # DelayOS Secure Boot chain (sb-setup, sb-kernel, sb-install; docs/ko/secure-boot.md) and the upkeep of a
