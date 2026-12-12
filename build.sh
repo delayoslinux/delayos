@@ -1116,6 +1116,38 @@ log "Building ISO (this takes a while)"
 # no -r: the package database of the image is needed below (clean_archiso_tmp removes the directory)
 # (net: its own folder first, mkarchiso names it like the full ISO; renamed to *-net.iso at the end)
 ISO_OUT=$OUT; [[ $VARIANT == net ]] && { ISO_OUT=$WORK/out-net; rm -rf "$ISO_OUT"; mkdir -p "$ISO_OUT"; }
+# Kernel pins (12-12: the 2026.12.12 ISO had linux-delayos 7.3.7-7, [delayos] still 7.3.7-4, so installing
+# the NVIDIA driver after setup wanted to downgrade the kernel and failed). Two checks before the image is made:
+#  1. every package this ISO carries that requires linux-delayos*=V has that kernel at V next to it;
+#  2. the module packages installed from the network after setup (only -nvidia-open: the ISO carries no NVIDIA
+#     driver) require the kernel this ISO installs. If not, publish the kernel set with the ISO first
+#     (tools/repo-publish.sh); DELAYOS_KERNEL_REPO_GAP_OK=1 builds anyway (test ISOs only).
+kpin_check() {
+  local f d k v have bad=0 dirs=("$LOCALREPO" "$PROFILE/airootfs/var/cache/delayos/eac-pkgs" "$PROFILE/airootfs/var/cache/delayos/kernel-v3")
+  declare -A kv=()
+  for f in $(find "${dirs[@]}" -maxdepth 1 -name 'linux-delayos*.pkg.tar.zst' 2>/dev/null); do
+    k=$(bsdtar -xOf "$f" .PKGINFO | sed -n 's/^pkgname = //p'); v=$(bsdtar -xOf "$f" .PKGINFO | sed -n 's/^pkgver = //p')
+    [[ -z ${kv[$k]:-} || $(vercmp "$v" "${kv[$k]}") -gt 0 ]] && kv[$k]=$v
+  done
+  for f in $(find "${dirs[@]}" -maxdepth 1 -name '*.pkg.tar.zst' 2>/dev/null); do
+    while read -r d; do
+      k=${d%%=*}; v=${d#*=}; have=${kv[$k]:-}
+      [[ $have == "$v" ]] || { warn "$(basename "$f") requires $k=$v, this ISO has ${have:-no $k}"; bad=1; }
+    done < <(bsdtar -xOf "$f" .PKGINFO | sed -n 's/^depend = \(linux-delayos[a-z0-9-]*=.*\)/\1/p' | grep -v -E -- '-(headers)=')
+  done
+  (( bad )) && die "kernel module packages pinned to another kernel version would be installed (above)"
+  local want=${kv[linux-delayos]:-} pub
+  [[ -n $want ]] || return 0
+  pub=$(bash "$HERE/tools/repo-fetch.sh" --depends linux-delayos-nvidia-open 2>/dev/null | sed -n 's/^linux-delayos=//p' | head -n1) || true
+  if [[ -z $pub ]]; then
+    warn "could not read linux-delayos-nvidia-open from the published [delayos] (offline?): kernel pin not checked"
+  elif [[ $pub != "$want" ]]; then
+    local m="the published linux-delayos-nvidia-open requires linux-delayos=$pub, this ISO installs $want: the NVIDIA driver could not be installed after setup. Publish the linux-delayos $want set (+ delayos-sb-general) first"
+    [[ ${DELAYOS_KERNEL_REPO_GAP_OK:-0} == 1 ]] && warn "$m (DELAYOS_KERNEL_REPO_GAP_OK=1: building anyway)" || die "$m, or set DELAYOS_KERNEL_REPO_GAP_OK=1 for a test ISO"
+  fi
+}
+kpin_check
+
 mkarchiso -v -w "$WORK/archiso-tmp" -o "$ISO_OUT" "$PROFILE"
 # The clock epoch of the image must not be later than the build (CLOCK_EPOCH above). A mkarchiso that sets
 # it after the customize step, or has no such step, would bring the future date back without a word.
