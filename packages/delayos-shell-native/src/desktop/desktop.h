@@ -13,9 +13,12 @@ void start();
 std::string wallpaper_file(int device_w, int device_h, bool dark);
 // decode `path` (JPEG or PNG) and draw it scaled and cropped (fill mode 2) over the w x h target
 bool draw_cover(const std::string &path, pixman_image_t *dst, int w, int h);
+// DT-03 preview of a JPEG/PNG file in a px x px square (device pixels), nullptr when it is not one
+pixman_image_t *thumbnail(const std::string &path, int px);
 // icons.cpp
 void icons_start();
 void desktop_menu(Output *o, float x, float y);   // CM-50: right-click on the empty desktop
 void type_to_search(const char *utf8);             // DT-08: typing on the empty desktop
 void deselect();                                   // left click on the empty desktop
+void backdrop_drop(Surface *s, bool on);           // DT-09: register / unregister a wallpaper as a drop target
 }

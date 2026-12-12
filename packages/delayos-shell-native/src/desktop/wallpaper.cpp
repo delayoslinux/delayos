@@ -168,8 +168,10 @@ public:
         s.output = o;
         return s;
     }()) {
+        backdrop_drop(this, true);
         show();
     }
+    ~Backdrop() override { backdrop_drop(this, false); }
     void paint(Canvas &c, const Rect &) override {
         int W = c.px(float(w_)), H = c.px(float(h_));
         uint64_t t0 = Loop::now_us();
@@ -221,6 +223,41 @@ std::string wallpaper_file(int w, int h, bool dark) {
     }
     std::string f = pick(v + "/contents/images", w, h);
     return f.empty() ? pick(v, w, h) : f;
+}
+
+// DT-03 previews on: a JPEG/PNG shown as itself, fitted (aspect kept) and centred in a px x px square.
+// JPEG decodes at 1/2..1/8 in the DCT, so even a 12 MP photo costs a few ms; big PNGs are skipped.
+pixman_image_t *thumbnail(const std::string &path, int px) {
+    struct stat st;
+    if (px < 8 || stat(path.c_str(), &st) || !S_ISREG(st.st_mode)) return nullptr;
+    FILE *f = fopen(path.c_str(), "rbe");
+    if (!f) return nullptr;
+    unsigned char magic[4] = {};
+    size_t n = fread(magic, 1, 4, f);
+    pixman_image_t *src = nullptr;
+    if (n >= 2 && magic[0] == 0xFF && magic[1] == 0xD8 && st.st_size <= 40 << 20) { rewind(f); src = decode_jpeg(f, px, px); fclose(f); }
+    else { fclose(f); if (n == 4 && magic[0] == 0x89 && magic[1] == 'P' && st.st_size <= 6 << 20) src = decode_png(path); }
+    if (!src) return nullptr;
+    int sw = pixman_image_get_width(src), sh = pixman_image_get_height(src);
+    double k = std::min(double(px) / sw, double(px) / sh);
+    if (k > 1) k = 1;                                    // small pictures stay pixel-exact
+    int w = std::max(1, int(std::lround(sw * k))), h = std::max(1, int(std::lround(sh * k)));
+    pixman_image_t *dst = pixman_image_create_bits(PIXMAN_a8r8g8b8, px, px, nullptr, 0);
+    if (!dst) { pixman_image_unref(src); return nullptr; }
+    pixman_transform_t t;
+    pixman_transform_init_scale(&t, pixman_double_to_fixed(1 / k), pixman_double_to_fixed(1 / k));
+    pixman_image_set_transform(src, &t);
+    if (k < 1) {   // box-filtered downscale: no aliasing in fine detail (bilinear alone skips pixels)
+        int np = 0;
+        pixman_fixed_t *fp = pixman_filter_create_separable_convolution(&np, pixman_double_to_fixed(1 / k), pixman_double_to_fixed(1 / k),
+                                                                         PIXMAN_KERNEL_IMPULSE, PIXMAN_KERNEL_IMPULSE,
+                                                                         PIXMAN_KERNEL_BOX, PIXMAN_KERNEL_BOX, 4, 4);
+        pixman_image_set_filter(src, PIXMAN_FILTER_SEPARABLE_CONVOLUTION, fp, np);
+        free(fp);
+    }
+    pixman_image_composite32(PIXMAN_OP_SRC, src, nullptr, dst, 0, 0, 0, 0, (px - w) / 2, (px - h) / 2, w, h);
+    pixman_image_unref(src);
+    return dst;
 }
 
 bool draw_cover(const std::string &path, pixman_image_t *dst, int w, int h) {

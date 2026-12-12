@@ -10,10 +10,14 @@
 #include "core/launch.h"
 #include "core/log.h"
 #include "core/loop.h"
+#include "bus/bus.h"
 #include "desktop/desktop.h"
+#include "desktop/files.h"
 #include "gfx/image.h"
 #include "gfx/text.h"
 #include "monitor/monitor.h"
+#include "search/field.h"
+#include "search/ime.h"
 #include "settings/fswatch.h"
 #include "settings/settings.h"
 #include "ui/popup.h"
@@ -63,6 +67,10 @@ struct Entry {
     time_t mtime = 0;
     int col = -1, row = -1;
     TextLayout l1, l2;
+    pixman_image_t *thumb = nullptr;   // DT-03 preview (JPEG/PNG), made after the scan
+    int thumb_px = 0;
+    bool thumb_tried = false;
+    ~Entry() { if (thumb) pixman_image_unref(thumb); }
 };
 
 std::string desktop_dir() {
@@ -157,9 +165,19 @@ public:
         theme_ = theme::changed.connect([this] { rescan(); });
         load_options();
         rescan();
+        // rename (F2): the IME (Hangul …) writes into the name field only while it is open
+        ime::attach(this, [this] { return edit_ >= 0 ? &field_ : nullptr; });
+        field_.changed = field_.moved = [this] { inval_edit(); ime::update(this); };
+        // DT-09: files dropped on the icon strip land in the desktop folder at that place
+        files::drop_target(this, dir_, [this](float x, float y, const std::vector<std::string> &n) { reserve(n, x, y); });
         if (shown_) show();
     }
-    ~Icons() override { fswatch::remove(watch_); fswatch::remove(trash_watch_); theme::changed.disconnect(theme_); }
+    ~Icons() override {
+        files::drop_target_remove(this);
+        ime::detach(this);
+        if (thumb_job_ >= 0) Loop::get().cancel(thumb_job_);
+        fswatch::remove(watch_); fswatch::remove(trash_watch_); theme::changed.disconnect(theme_);
+    }
 
     // ---- options (CM-52/53, kept in delayosrc [Desktop]; plasmashell's containment config is not used here)
     void load_options() {
@@ -211,13 +229,75 @@ public:
             }
             closedir(d);
         }
-        // keep the selection across a rescan
+        // previews already made stay (same file, same time, same size): a rescan decodes only new pictures
+        for (auto &e : e_)
+            for (auto &o : old)
+                if (o->file == e->file && o->mtime == e->mtime && o->thumb_tried) {
+                    std::swap(e->thumb, o->thumb); e->thumb_px = o->thumb_px; e->thumb_tried = true; break;
+                }
+        // keep the selection (and an open rename) across a rescan
         std::string sel = sel_ >= 0 && sel_ < int(old.size()) ? old[size_t(sel_)]->file : "";
         sel_ = -1;
         for (size_t i = 0; i < e_.size(); i++) if (e_[i]->file == sel) sel_ = int(i);
+        if (edit_ >= 0) {
+            edit_ = -1;
+            for (size_t i = 0; i < e_.size(); i++) if (e_[i]->file == edit_file_) edit_ = int(i);
+            if (edit_ < 0) ime::update(this);   // the file went away: the field closes
+        }
         hover_ = -1;
         place();
         relabel();
+        invalidate();
+        queue_thumbs();
+    }
+
+    // ---- DT-03 previews: one picture per loop turn, so a folder of photos never stalls input
+    static bool is_picture(const std::string &f) {
+        const char *x = strrchr(f.c_str(), '.');
+        return x && (!strcasecmp(x, ".jpg") || !strcasecmp(x, ".jpeg") || !strcasecmp(x, ".png"));
+    }
+    void queue_thumbs() {
+        if (thumb_job_ >= 0) return;
+        int px = int(std::lround(isize_ * scale_));
+        for (size_t i = 0; i < e_.size(); i++) {
+            Entry &e = *e_[i];
+            if (e.dir || !is_picture(e.file) || (e.thumb_tried && e.thumb_px == px)) continue;
+            std::string file = e.file;
+            thumb_job_ = Loop::get().after(1, [this, file, px] {
+                thumb_job_ = -1;
+                for (size_t k = 0; k < e_.size(); k++)
+                    if (e_[k]->file == file) {
+                        Entry &t = *e_[k];
+                        if (t.thumb) pixman_image_unref(t.thumb);
+                        t.thumb = thumbnail(t.path, px);
+                        t.thumb_px = px;
+                        t.thumb_tried = true;
+                        inval(int(k));
+                        break;
+                    }
+                queue_thumbs();
+            });
+            return;
+        }
+    }
+
+    // pasted / dropped files: in manual placement they take the free cells from the click point down
+    void reserve(const std::vector<std::string> &names, float x, float y) {
+        if (sort_ >= 0 || names.empty()) return;
+        int R = rows();
+        int c = std::max(0, int((x - kPad) / cell_w())), r = std::clamp(int((y - kPad) / cell_h()), 0, R - 1);
+        mkdir((settings::config_dir() + "/delayos").c_str(), 0755);
+        auto taken = [this](int cc, int rr, const std::string &self) {
+            for (auto &o : e_) if (o->file != self && o->col == cc && o->row == rr) return true;
+            return false;
+        };
+        for (auto &n : names) {
+            while (taken(c, r, n)) { if (++r >= R) { r = 0; c++; } }
+            config::set(kPos, "Positions", n, std::to_string(c) + "," + std::to_string(r));
+            for (auto &o : e_) if (o->file == n) { o->col = c; o->row = r; }
+            if (++r >= R) { r = 0; c++; }
+        }
+        place();
         invalidate();
     }
 
@@ -305,9 +385,16 @@ public:
         return -1;
     }
     void inval(int i) { if (i >= 0 && i < int(e_.size())) invalidate(cell(*e_[size_t(i)])); }
+    void inval_edit() { if (edit_ >= 0 && edit_ < int(e_.size())) { inval(edit_); invalidate(edit_box(*e_[size_t(edit_)])); } }
 
     // ---- Surface
-    void resized() override { place(); relabel(); }
+    void resized() override { place(); relabel(); field_.layout(kLabel, scale_); queue_thumbs(); }
+    // the rename field: one line where the label was, a little wider than the cell when the strip allows
+    Rect edit_box(const Entry &e) const {
+        Rect r = cell(e);
+        float w = std::min(float(spec_.width) - 2, r.w + 24), x = std::clamp(r.x + (r.w - w) / 2, 1.f, float(spec_.width) - 1 - w);
+        return {x, r.y + 6 + isize_ + 3, w, kLine + 6};
+    }
     void paint(Canvas &c, const Rect &dirty) override {
         c.clear(dirty);
         const auto &t = theme::get();
@@ -320,10 +407,18 @@ public:
             Rect bg = r.inset(2);
             if (int(i) == sel_) c.round(bg, theme::T::rXs, t.accent.with_alpha(drag_ && int(i) == press_ ? .25f : .38f));
             else if (int(i) == hover_) c.round(bg, theme::T::rXs, Color::white(.14f));
-            if (pixman_image_t *im = icon::get(e.icon, px)) {
+            pixman_image_t *im = e.thumb && e.thumb_px == px ? e.thumb : icon::get(e.icon, px);
+            if (im) {
                 int iw = pixman_image_get_width(im), ih = pixman_image_get_height(im);
                 // image() takes logical coordinates; centre in device pixels, then divide back
                 c.image(im, float(c.px(r.x + r.w / 2) - iw / 2) / c.scale(), float(c.px(r.y + 6) + (px - ih) / 2) / c.scale());
+            }
+            if (int(i) == edit_) {
+                Rect b = edit_box(e);
+                c.round(b, 4, Color::rgb(0x1C1C1F).with_alpha(.96f));
+                c.border(b, 4, 1, t.accent);
+                field_.paint(c, Rect{b.x + 4, b.y, b.w - 8, b.h}, dirty, Color::rgb(0xF7F7F8), Color::white(.5f), t.accent.with_alpha(.45f), nullptr, true);
+                continue;
             }
             float y = r.y + 6 + isize_ + 6 + e.l1.ascent();
             label(c, e.l1, r, y);
@@ -356,12 +451,14 @@ public:
     void pointer_leave() override { if (!pressing_) { inval(hover_); hover_ = -1; } }
     void pointer_button(uint32_t b, bool pressed, float x, float y) override {
         int h = hit(x, y);
+        // a click anywhere but the open name field ends the rename, like Folder View (focus out = accept)
+        if (pressed && edit_ >= 0 && !edit_box(*e_[size_t(edit_)]).contains(x, y)) end_rename(true);
         if (b == BTN_RIGHT && pressed) {
             if (h >= 0) { select(h); item_menu(h, x, y); }
             else { select(-1); desktop_menu(output(), x, y); }
             return;
         }
-        if (b != BTN_LEFT) return;
+        if (b != BTN_LEFT || (edit_ >= 0 && h == edit_)) return;
         if (pressed) {
             pressing_ = true; press_ = h; press_x_ = drag_x_ = x; press_y_ = drag_y_ = y;
             select(h);
@@ -374,12 +471,29 @@ public:
         else { last_click_ = h; last_click_us_ = now; }
         press_ = -1;
     }
+    void keyboard_leave() override { if (edit_ >= 0) end_rename(true); }
     void key(const KeyEvent &k) override {
         if (!k.pressed) return;
+        if (edit_ >= 0) {   // the name field has the keys (the IME writes Hangul into it directly)
+            if (k.sym == XKB_KEY_Return || k.sym == XKB_KEY_KP_Enter) end_rename(true);
+            else if (k.sym == XKB_KEY_Escape) end_rename(false);
+            else field_.key(k);
+            return;
+        }
         int R = rows();
+        if (k.ctrl && !k.alt && !k.super) {   // Folder View shortcuts
+            switch (xkb_keysym_to_lower(k.sym)) {
+            case XKB_KEY_c: if (sel_ >= 0) files::copy({e_[size_t(sel_)]->path}, false); return;
+            case XKB_KEY_x: if (sel_ >= 0 && !e_[size_t(sel_)]->desktop) files::copy({e_[size_t(sel_)]->path}, true); return;
+            case XKB_KEY_v: paste_at(-1, -1); return;
+            case XKB_KEY_z: files::undo(); return;
+            default: return;
+            }
+        }
         switch (k.sym) {
         case XKB_KEY_Return: case XKB_KEY_KP_Enter: if (sel_ >= 0) open(sel_); return;
         case XKB_KEY_Delete: if (sel_ >= 0) trash(sel_); return;
+        case XKB_KEY_F2: if (sel_ >= 0) start_rename(sel_); return;
         case XKB_KEY_Escape: select(-1); return;
         case XKB_KEY_Up: case XKB_KEY_Down: case XKB_KEY_Left: case XKB_KEY_Right: {
             if (e_.empty()) return;
@@ -392,12 +506,58 @@ public:
         }
         default: break;
         }
-        if (k.utf8[0] && uint8_t(k.utf8[0]) >= 0x20 && k.utf8[0] != 0x7f && !k.ctrl && !k.alt && !k.super) type_to_search(k.utf8);
+        if (k.utf8[0] && uint8_t(k.utf8[0]) >= 0x20 && k.utf8[0] != 0x7f && !k.alt && !k.super) type_to_search(k.utf8);
     }
 
     void select(int i) { if (i == sel_) return; inval(sel_); sel_ = i; inval(sel_); }
     void open(int i) { launch::run({"kioclient", "exec", e_[size_t(i)]->path}); }
-    void trash(int i) { launch::run({"kioclient", "move", e_[size_t(i)]->path, "trash:/"}); }
+    // the desktop's own links (내 PC, 휴지통, DelayOS 설치) are .desktop files: they are never cut, renamed or trashed here
+    bool special(int i) const { return e_[size_t(i)]->desktop; }
+    void trash(int i) {
+        if (special(i)) return;
+        std::string p = e_[size_t(i)]->path;
+        launch::run({"kioclient", "move", p, "trash:/"});
+        files::did_trash(p);
+    }
+    void paste_at(float x, float y) {
+        if (!files::can_paste()) return;
+        files::paste(dir_, [this, x, y](const std::vector<std::string> &n) {
+            if (x >= 0) reserve(n, x, y);
+        });
+    }
+
+    // ---- rename (F2 / menu): an inline one-line field in place of the label
+    void start_rename(int i) {
+        if (special(i)) return;
+        if (edit_ >= 0) end_rename(true);
+        edit_ = i;
+        edit_file_ = e_[size_t(i)]->file;
+        field_.focused = true;
+        field_.set_text(edit_file_);
+        field_.layout(kLabel, scale_);
+        inval_edit();
+        ime::update(this);
+    }
+    void end_rename(bool accept) {
+        if (edit_ < 0) return;
+        inval_edit();
+        std::string from = dir_ + "/" + edit_file_, name = field_.text();
+        while (!name.empty() && (name.back() == ' ' || name.back() == '\t')) name.pop_back();
+        while (!name.empty() && (name[0] == ' ' || name[0] == '\t')) name.erase(0, 1);
+        edit_ = -1;
+        field_.clear();
+        ime::update(this);
+        if (!accept || name.empty() || name == edit_file_ || name == "." || name == ".." || name.find('/') != std::string::npos) return;
+        std::string to = dir_ + "/" + name;
+        struct stat st;
+        if (lstat(to.c_str(), &st) == 0) return;           // never over another file
+        if (rename(from.c_str(), to.c_str())) return;
+        files::did_rename(from, to);
+        // the icon keeps its place under the new name
+        std::string pos = config::get(kPos, "Positions", edit_file_);
+        if (!pos.empty()) config::set(kPos, "Positions", name, pos);
+    }
+
 
     void drop(float x, float y) {
         Entry &e = *e_[size_t(press_)];
@@ -416,16 +576,44 @@ public:
         invalidate();
     }
 
+    // DT-06: the icon menu (Folder View's: open, cut/copy/paste, rename, trash, properties)
     void item_menu(int i, float x, float y) {
 #ifdef DS_HAVE_MENU
-        std::string path = e_[size_t(i)]->path;
+        const Entry &e = *e_[size_t(i)];
+        std::string path = e.path, file = e.file;
+        bool sp = e.desktop, trash_link = file == "trash.desktop", dir = e.dir;
+        auto idx = [this, file] { for (size_t k = 0; k < e_.size(); k++) if (e_[k]->file == file) return int(k); return -1; };
         std::vector<MenuItem> m;
         m.push_back({_("Open"), "", false, false, true, false, {}, [path] { launch::run({"kioclient", "exec", path}); }});
-        m.push_back({_("Move to Trash"), "trash", false, false, true, false, {}, [path] { launch::run({"kioclient", "move", path, "trash:/"}); }});
+        if (trash_link)
+            m.push_back({_("Empty Trash"), "", false, false, !trash_empty(), false, {}, [this, x, y] {
+                // a second, explicit choice before anything is deleted for good (ktrash6 itself never asks)
+                std::vector<MenuItem> ok = {
+                    {_("Delete All Items Permanently"), "", false, false, true, false, {}, [] { launch::run({"ktrash6", "--empty"}); }},
+                    {_("Cancel"), "", false, false, true, false, {}, nullptr},
+                };
+                menu::popup(output(), x, y, std::move(ok));
+            }});
+        m.push_back({"", "", false, false, true, true, {}, nullptr});
+        m.push_back({_("Cut"), "", false, false, !sp, false, {}, [path] { files::copy({path}, true); }});
+        m.push_back({_("Copy"), "", false, false, true, false, {}, [path] { files::copy({path}, false); }});
+        if (dir)
+            m.push_back({_("Paste Into Folder"), "", false, false, files::can_paste(), false, {}, [path] { files::paste(path); }});
+        m.push_back({"", "", false, false, true, true, {}, nullptr});
+        m.push_back({_("Rename"), "", false, false, !sp, false, {}, [this, idx] { int k = idx(); if (k >= 0) start_rename(k); }});
+        m.push_back({_("Move to Trash"), "", false, false, !sp, false, {}, [this, idx] { int k = idx(); if (k >= 0) trash(k); }});
+        m.push_back({"", "", false, false, true, true, {}, nullptr});
+        m.push_back({_("Properties"), "", false, false, true, false, {}, [path] { properties(path); }});
         menu::popup(output(), x, y, std::move(m));
 #else
         (void)i; (void)x; (void)y;
 #endif
+    }
+    // Dolphin's properties dialog through the FileManager1 D-Bus interface (activated on demand)
+    static void properties(const std::string &path) {
+        std::string uri = files::uri_of(path);
+        sd_bus_call_method_async(bus::session(), nullptr, "org.freedesktop.FileManager1", "/org/freedesktop/FileManager1",
+                                 "org.freedesktop.FileManager1", "ShowItemProperties", nullptr, nullptr, "ass", 1, uri.c_str(), "");
     }
 
 private:
@@ -438,6 +626,9 @@ private:
     bool pressing_ = false, drag_ = false;
     float press_x_ = 0, press_y_ = 0, drag_x_ = 0, drag_y_ = 0, grab_dx_ = 0, grab_dy_ = 0;
     uint64_t last_click_us_ = 0;
+    int edit_ = -1, thumb_job_ = -1;   // entry being renamed; pending preview decode
+    std::string edit_file_;
+    TextField field_;
 };
 
 // the icons live on the primary screen; a hotplug that changes it moves them
@@ -450,16 +641,67 @@ void rebuild_surface() {
 } // namespace
 
 void icons_start() {
+    files::init();
     monitor::changed.connect([] { Loop::get().defer(rebuild_surface); });
     rebuild_surface();
 }
 
 void deselect() { if (g_icons) g_icons->select(-1); }
 
-void type_to_search(const char *utf8) {
-    if (popups::exists("commandbar")) popups::query("commandbar", utf8);
+// DT-09 on the wallpaper of any screen: the files go into the desktop folder (placed by the icon strip)
+void backdrop_drop(Surface *s, bool on) {
+    // the icon strip is anchored at the output's top-left, so a drop on the backdrop beside it lands in the same
+    // coordinates: the new icons go where they were dropped (on the strip's output; others keep the auto place)
+    if (on) files::drop_target(s, desktop_dir(), [s](float x, float y, const std::vector<std::string> &n) {
+        if (g_icons && g_icons->output() == s->output()) g_icons->reserve(n, x, y);
+    });
+    else files::drop_target_remove(s);
 }
 
+// DT-08 / CB-43: keys typed on the empty desktop open the command bar with them. The desktop has no IME
+// attached, so with fcitx5's Hangul engine on the keys arrive as Latin letters: they go with the U+001E
+// prefix and the command bar composes the Hangul itself (CB-16). The engine is asked once per burst.
+namespace {
+std::string g_typed;          // keys of this burst not yet handed over
+int g_burst_timer = -1;
+enum { ImUnknown, ImAsking, ImHangul, ImOther } g_im = ImUnknown;
+
+bool has_latin(const std::string &s) {
+    for (unsigned char c : s) if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) return true;
+    return false;
+}
+void hand_over() {
+    if (g_typed.empty() || !popups::exists("commandbar")) return;
+    std::string t = g_im == ImHangul && has_latin(g_typed) ? "\x1e" + g_typed : g_typed;
+    popups::query("commandbar", t);
+}
+int im_reply(sd_bus_message *m, void *, sd_bus_error *) {
+    const char *im = nullptr;
+    g_im = !sd_bus_message_is_method_error(m, nullptr) && sd_bus_message_read(m, "s", &im) >= 0 && im && !strcmp(im, "hangul")
+         ? ImHangul : ImOther;
+    hand_over();
+    return 0;
+}
+}
+
+void type_to_search(const char *utf8) {
+    if (!popups::exists("commandbar")) return;
+    g_typed += utf8;
+    // CB-42: keys < 0.7 s apart are one growing text; after a pause the next key starts a new one
+    if (g_burst_timer >= 0) Loop::get().cancel(g_burst_timer);
+    g_burst_timer = Loop::get().after(700, [] { g_burst_timer = -1; g_typed.clear(); g_im = ImUnknown; });
+    if (g_im == ImAsking) return;                       // sent together when the answer comes
+    if (g_im != ImUnknown || !has_latin(g_typed)) { hand_over(); return; }
+    g_im = ImAsking;
+    sd_bus_message *call = nullptr;
+    if (sd_bus_message_new_method_call(bus::session(), &call, "org.fcitx.Fcitx5", "/controller",
+                                       "org.fcitx.Fcitx.Controller1", "CurrentInputMethod") < 0 ||
+        sd_bus_call_async(bus::session(), nullptr, call, im_reply, nullptr, 150000) < 0) {
+        g_im = ImOther;                                  // no fcitx5: plain text
+        hand_over();
+    }
+    sd_bus_message_unref(call);
+}
 void desktop_menu(Output *o, float x, float y) {
 #ifdef DS_HAVE_MENU
     Icons *ic = g_icons.get();
@@ -486,8 +728,8 @@ void desktop_menu(Output *o, float x, float y) {
         {_("Sort by"), "s:sort", false, false, true, false, sortby, nullptr},
         {_("Refresh"), "s:refresh", false, false, shown, false, {}, [] { if (g_icons) g_icons->refresh(); }},
         {"", "", false, false, true, true, {}, nullptr},
-        {_("Undo"), "s:undo", false, false, false, false, {}, nullptr},
-        {_("Paste"), "s:clipboard", false, false, false, false, {}, nullptr},
+        {_("Undo"), "s:undo", false, false, files::can_undo(), false, {}, [] { files::undo(); }},
+        {_("Paste"), "s:clipboard", false, false, files::can_paste() && shown, false, {}, [x, y] { if (g_icons) g_icons->paste_at(x, y); }},
         {_("New"), "s:file-plus", false, false, true, false, {
             {_("Folder"), "s:folder", false, false, true, false, {}, helper("new-folder")},
             {_("Text document"), "s:file-text", false, false, true, false, {}, helper("new-text")}}, nullptr},

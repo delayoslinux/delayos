@@ -75,3 +75,36 @@ msgstr "배경 바꾸기"
 
 msgid "Open in Terminal"
 msgstr "터미널에서 열기"
+
+msgid "Empty Trash"
+msgstr "휴지통 비우기"
+
+msgid "Delete All Items Permanently"
+msgstr "모든 항목 영구 삭제"
+
+msgid "Cut"
+msgstr "잘라내기"
+
+msgid "Copy"
+msgstr "복사"
+
+msgid "Paste Into Folder"
+msgstr "폴더에 붙여넣기"
+
+msgid "Rename"
+msgstr "이름 바꾸기"
+
+msgid "Properties"
+msgstr "속성"
+
+msgid "Copy Here"
+msgstr "여기에 복사"
+
+msgid "Move Here"
+msgstr "여기로 이동"
+
+msgid "Link Here"
+msgstr "여기에 링크"
+
+msgid "Cancel"
+msgstr "취소"
