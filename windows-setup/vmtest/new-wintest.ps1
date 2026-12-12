@@ -1,12 +1,12 @@
 ﻿# Creates (and installs) the Windows 11 test VM for DelayOS 설치 도우미. docs/ko/windows-setup.md "시험용 VM"
-#   new-wintest.ps1 -WinIso C:\Users\asdf\BrookOS-vm\iso\win11-ent-eval-26h2-en-us.iso
+#   new-wintest.ps1 -WinIso C:\Users\asdf\DelayOS-vm\iso\win11-ent-eval-26h2-en-us.iso
 # UEFI + Secure Boot, 4 vCPU, 8 GB, 80 GB SATA disk (the same controller as the DelayOS test VMs),
 # no vTPM (Workstation only adds one to an encrypted VM; setup skips the check through LabConfig).
 # The Windows password is generated once into vm-pass.txt next to the .vmx (tools/vm/guest.ps1
 # reads it from there) and only written into the config CD; it is never printed.
 # Headless: vmrun -T ws start ... nogui, VNC on 127.0.0.1:<Port> for screenshots and keys.
 param([Parameter(Mandatory)][string]$WinIso, [string]$Name = 'wintest', [int]$Port = 5938,
-      [string]$Root = "$env:USERPROFILE\BrookOS-vm\test", [int]$MinFreeGB = 8, [switch]$NoStart)
+      [string]$Root = "$env:USERPROFILE\DelayOS-vm\test", [int]$MinFreeGB = 8, [switch]$NoStart)
 $ErrorActionPreference = 'Stop'
 $vmw = 'C:\Program Files (x86)\VMware\VMware Workstation'
 $dir = Join-Path $Root $Name; $vmx = Join-Path $dir "$Name.vmx"

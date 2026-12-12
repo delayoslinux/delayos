@@ -6,7 +6,7 @@
 #   repo-publish.ps1            start
 #   repo-publish.ps1 -Status    the log; "rc=0" at the end = done
 param([switch]$Status, [string]$Keys = "$env:USERPROFILE\Documents\delayos-keys\delayos-keys",
-      [string]$Vmx = "$env:USERPROFILE\BrookOS-vm\brookbuild.vmx")
+      [string]$Vmx = "$env:USERPROFILE\DelayOS-vm\brookbuild.vmx")
 $ErrorActionPreference = 'Stop'
 $guest = "$PSScriptRoot\guest.ps1"
 if ($Status) { & $guest sh -Vmx $Vmx -Cmd 'systemctl is-active repopub 2>/dev/null; tail -n 12 /mnt/work/repopub.log 2>/dev/null'; return }

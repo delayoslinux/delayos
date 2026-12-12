@@ -259,9 +259,9 @@ EV 인증서가 아니면 SmartScreen 평판이 쌓일 때까지 경고가 계�
 
 ## 시험용 Windows VM
 
-`C:\Users\asdf\BrookOS-vm\test\wintest\wintest.vmx` (꺼 둔 상태로 보관). 만들기: `windows-setup\vmtest\new-wintest.ps1 -WinIso <Windows 11 평가판 ISO>`.
+`C:\Users\asdf\DelayOS-vm\test\wintest\wintest.vmx` (꺼 둔 상태로 보관). 만들기: `windows-setup\vmtest\new-wintest.ps1 -WinIso <Windows 11 평가판 ISO>`.
 UEFI + Secure Boot, 4 vCPU, 8 GB, SATA 80 GB(+ 빈 SATA 40 GB `otherdisk.vmdk`, USB 16 GB `usbstick.vmdk`), vTPM 없음(Workstation은 암호화한 VM에만 붙임; 설치는 LabConfig로 TPM 검사를 건너뜀),
-VMware Tools, 계정 `tester`(관리자, UAC 확인 없음, 자동 로그인), VNC 127.0.0.1:5938. 암호는 `.vmx` 옆의 `vm-pass.txt`(저장소에는 없음). 공유 폴더 `iso`(호스트 `BrookOS-vm\iso`).
+VMware Tools, 계정 `tester`(관리자, UAC 확인 없음, 자동 로그인), VNC 127.0.0.1:5938. 암호는 `.vmx` 옆의 `vm-pass.txt`(저장소에는 없음). 공유 폴더 `iso`(호스트 `DelayOS-vm\iso`).
 게스트 명령: `windows-setup\vmtest\wguest.ps1 ps -Cmd "..."` / `put` / `get` / `gui`. 마법사는 `gui -Cmd C:\Windows\explorer.exe -ProgArgs C:\DelayOS\DelayOS-Setup.exe`로 엽니다
 (관리자 manifest 때문에 직접 실행은 안 됨).
 현재 상태: Windows 옆에 DelayOS(20 GB → 25.2 GB, Secure Boot 체인, DelayOS 키 MOK 등록됨)가 설치되어 있고 펌웨어 부팅 순서는 DelayOS가 먼저입니다. Windows로 시작하려면 DelayOS에서

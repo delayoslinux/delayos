@@ -12,7 +12,7 @@
 # -TestPass: password of the throwaway user "test" that the installation creates in the test VM (default $env:DELAYOS_TEST_PASS).
 param([string]$Name, [int]$Port, [ValidateSet('mok','live','install','verify')][string]$Stage, [int]$CerIndex = 3, [int]$LiveWait = 150, [ValidateSet('Full','Lite')][string]$Edition = 'Full',
       [string]$Firmware = 'efi', [switch]$SecureBoot, [int]$MemMB = 6144, [string]$TestPass = $env:DELAYOS_TEST_PASS,
-      [string]$Root = "$env:USERPROFILE\BrookOS-vm", [string]$Shots = "$env:TEMP\delayos-shots", [string]$VncPass = $env:DELAYOS_VNC_PASS)
+      [string]$Root = "$env:USERPROFILE\DelayOS-vm", [string]$Shots = "$env:TEMP\delayos-shots", [string]$VncPass = $env:DELAYOS_VNC_PASS)
 $vnc = "$PSScriptRoot\vnc.exe"; $vmx = "$Root\test\$Name\$Name.vmx"
 New-Item -ItemType Directory -Force $Shots | Out-Null
 function Shot($n) { & $vnc shot $Port "$Shots\$Name-$n.png" $VncPass | Out-Null; "$Shots\$Name-$n.png" }

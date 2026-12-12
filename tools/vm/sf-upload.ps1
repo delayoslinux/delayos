@@ -6,7 +6,7 @@
 #   sf-upload.ps1 -Version 2026.12.09          start the upload
 #   sf-upload.ps1 -Version 2026.12.09 -Status  the log; "rc=0" at the end = done
 param([Parameter(Mandatory)][string]$Version, [switch]$Status,
-      [string]$Vmx = "$env:USERPROFILE\BrookOS-vm\brookbuild.vmx")
+      [string]$Vmx = "$env:USERPROFILE\DelayOS-vm\brookbuild.vmx")
 $ErrorActionPreference = 'Stop'
 if ($Version -notmatch '^\d{4}\.\d{2}\.\d{2}(\.\d+)?$') { throw "version like 2026.12.09, not '$Version'" }
 $guest = "$PSScriptRoot\guest.ps1"

@@ -259,9 +259,9 @@ Unless it is an EV certificate, the warning may continue until SmartScreen reput
 
 ## Test Windows VM
 
-`C:\Users\asdf\BrookOS-vm\test\wintest\wintest.vmx` (kept powered off). To create it: `windows-setup\vmtest\new-wintest.ps1 -WinIso <Windows 11 evaluation ISO>`.
+`C:\Users\asdf\DelayOS-vm\test\wintest\wintest.vmx` (kept powered off). To create it: `windows-setup\vmtest\new-wintest.ps1 -WinIso <Windows 11 evaluation ISO>`.
 UEFI + Secure Boot, 4 vCPU, 8 GB, SATA 80 GB (+ an empty SATA 40 GB `otherdisk.vmdk`, USB 16 GB `usbstick.vmdk`), no vTPM (Workstation attaches one only to encrypted VMs; the installation skipped the TPM check with LabConfig),
-VMware Tools, account `tester` (administrator, no UAC prompt, auto-login), VNC 127.0.0.1:5938. The password is in `vm-pass.txt` next to the `.vmx` (not in the repository). Shared folder `iso` (host `BrookOS-vm\iso`).
+VMware Tools, account `tester` (administrator, no UAC prompt, auto-login), VNC 127.0.0.1:5938. The password is in `vm-pass.txt` next to the `.vmx` (not in the repository). Shared folder `iso` (host `DelayOS-vm\iso`).
 Guest commands: `windows-setup\vmtest\wguest.ps1 ps -Cmd "..."` / `put` / `get` / `gui`. Open the wizard with `gui -Cmd C:\Windows\explorer.exe -ProgArgs C:\DelayOS\DelayOS-Setup.exe`
 (it cannot be run directly because of the administrator manifest).
 Current state: DelayOS (20 GB → 25.2 GB, Secure Boot chain, DelayOS key enrolled in MOK) is installed next to Windows, and the firmware boot order has DelayOS first. To start Windows, run

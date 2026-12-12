@@ -5,7 +5,7 @@
 #   wguest.ps1 get  -Src C:\guest\file -Dst C:\host\file
 #   wguest.ps1 gui  -Cmd "C:\DelayOS\DelayOS-Setup.exe" [-ProgArgs "..."]   start on the desktop, return at once
 param([Parameter(Position = 0)][string]$Action, [string]$Cmd, [string]$ProgArgs = '', [string]$Src, [string]$Dst,
-      [string]$Vmx = "$env:USERPROFILE\BrookOS-vm\test\wintest\wintest.vmx", [int]$TimeoutSec = 900)
+      [string]$Vmx = "$env:USERPROFILE\DelayOS-vm\test\wintest\wintest.vmx", [int]$TimeoutSec = 900)
 $ErrorActionPreference = 'Stop'
 $vmrun = 'C:\Program Files (x86)\VMware\VMware Workstation\vmrun.exe'
 $pw = (Get-Content -Raw (Join-Path (Split-Path $Vmx) 'vm-pass.txt')).Trim()

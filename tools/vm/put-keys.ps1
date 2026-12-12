@@ -5,7 +5,7 @@
 # from the files.
 #   put-keys.ps1 [-Keys C:\path\to\delayos-keys]
 param([string]$Keys = "$env:USERPROFILE\Documents\delayos-keys\delayos-keys",
-      [string]$Vmx = "$env:USERPROFILE\BrookOS-vm\brookbuild.vmx")
+      [string]$Vmx = "$env:USERPROFILE\DelayOS-vm\brookbuild.vmx")
 $ErrorActionPreference = 'Stop'
 $names = 'delayos-general-signing.key', 'delayos-general-signing.crt', 'delayos-general-ca.crt', 'delayos-general-ca.cer',
          'delayos-sb-signing.key', 'delayos-sb-signing.crt', 'delayos-sb-ca.crt', 'delayos-sb-ca.cer'

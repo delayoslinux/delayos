@@ -3,7 +3,7 @@
 # Tiny upload receiver for test VMs on the VMware NAT network.
 #   In the VM:  curl -T file http://<host address on the NAT network>:8765/name
 # -Listen: the host's address on the VMware NAT network (ipconfig, adapter VMnet8).
-param([Parameter(Mandatory)][string]$Listen, [int]$Port = 8765, [string]$Out = "$env:USERPROFILE\BrookOS-vm\test\inbox")
+param([Parameter(Mandatory)][string]$Listen, [int]$Port = 8765, [string]$Out = "$env:USERPROFILE\DelayOS-vm\test\inbox")
 New-Item -ItemType Directory -Force $Out | Out-Null
 $l = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Parse($Listen), $Port)
 $l.Start(); Write-Output "listening"

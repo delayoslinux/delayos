@@ -11,7 +11,7 @@
 #
 # -Vmx: the VM (default: the build VM). -User/-Pass: guest account; the password comes from the
 # parameter, else $env:DELAYOS_VM_PASS, else the file vm-pass.txt next to the .vmx (never in the repository).
-param([Parameter(Position = 0)][string]$Action, [string]$Vmx = "$env:USERPROFILE\BrookOS-vm\brookbuild.vmx",
+param([Parameter(Position = 0)][string]$Action, [string]$Vmx = "$env:USERPROFILE\DelayOS-vm\brookbuild.vmx",
       [string]$Cmd, [string]$File, [string]$Src, [string]$Dst, [string]$Unit = 'job',
       [string]$User = 'root', [string]$Pass, [int]$TimeoutSec = 600)
 # 하는 일: vmrun으로 VM 안에서 명령 실행, 파일 넣기·꺼내기를 해요 (guest.ps1). 사용법 출력(-TotalCount 14) 줄 범위 밖이라 여기 있어요 (usage).

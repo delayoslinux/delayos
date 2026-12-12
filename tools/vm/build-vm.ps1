@@ -9,7 +9,7 @@
 #   build-vm.ps1 wait                   wait for the build to end, print its exit code
 #   build-vm.ps1 fetch                  copy the ISO + .sha256 to <Dir>\out, verify sha256
 #
-# -Dir   where the VM lives (default %USERPROFILE%\BrookOS-vm; this script's seed\ folder is copied there)
+# -Dir   where the VM lives (default %USERPROFILE%\DelayOS-vm; this script's seed\ folder is copied there)
 # -Repo  the DelayOS checkout (default: two folders above this script)
 # The guest root password is only for vmrun guest operations inside this NAT-only VM. It is read
 # from <Dir>\vm-pass.txt (created with a random value by "create"), never stored in the repository.
@@ -17,7 +17,7 @@
 # Layout in the guest: /mnt/work (work disk: swapfile 16 GB, home/ and pkgcache/ bound to /home and the
 # pacman cache, w/ = WORK, out/ = OUT, delayos-repo/ = DELAYOS_REPO_STATE, build.log).
 # The host has 32 GB RAM and no page file: 12 GB / 16 vCPU for this VM, mainMem.useNamedFile.
-param([Parameter(Position = 0)][string]$Action, [string]$Dir = "$env:USERPROFILE\BrookOS-vm",
+param([Parameter(Position = 0)][string]$Action, [string]$Dir = "$env:USERPROFILE\DelayOS-vm",
       [string]$Repo = (Resolve-Path "$PSScriptRoot\..\..").Path, [string]$Env = '', [int]$MemMB = 12288, [int]$Cpus = 16, [int]$DiskGB = 150,
       [string]$ArchVersion = '2026.11.01', [string]$Mirror = 'https://geo.mirror.pkgbuild.com')
 # 하는 일: Windows에서 빌드용 VMware VM을 만들고 켜고, 그 안에서 build.sh를 돌려요 (build-vm.ps1). 사용법 출력(-TotalCount 21) 줄 범위 밖이라 여기 있어요 (usage).

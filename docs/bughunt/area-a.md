@@ -1,6 +1,6 @@
 # Bug hunt, area A: install, boot, recovery, update, Windows-side installer
 
-ISO under test: `delayos-2026.12.01-x86_64.iso` (public). VMs: headless VMware Workstation under `BrookOS-vm\test\a-*`
+ISO under test: `delayos-2026.12.01-x86_64.iso` (public). VMs: headless VMware Workstation under `DelayOS-vm\test\a-*`
 (4 vCPU, 6 GB, SATA SSD 70/80 GB): `a-uefi` (UEFI), `a-luks` (UEFI, LUKS2 + swap file), `a-bios` (BIOS, ext4, Minimal,
 offline). Driven over VNC and the root HTTP agent (`tools/vm`). Static tools ran inside the live ISO: shellcheck
 (`-S warning`), pyflakes 4.1, qmllint (Qt 6). Fixes were tested by copying the changed files into the VMs; the
@@ -91,8 +91,8 @@ Status: PASS, FIXED (bug found, fixed, retested), NOTE (works, remark below), N/
 
 - Fixes in delay-snapshot / delay-deploy reach the recovery environment only through a rebuilt recovery image (ISO build).
 - Earlier installs keep the old GRUB counter until a package update brings 10_delayos/45_delayos-recovery and runs grub-mkconfig, and keep a UTC hardware clock next to Windows (no migration written).
-- `BrookOS-vm\tools\autotest.ps1` (the day-to-day copy) still has the old .128-.160 range; the repository copy is fixed.
-- The test VM `BrookOS-vm\test\a-uefi` (installed DelayOS, powered off) is kept; a-luks and a-bios were deleted.
+- `DelayOS-vm\tools\autotest.ps1` (the day-to-day copy) still has the old .128-.160 range; the repository copy is fixed.
+- The test VM `DelayOS-vm\test\a-uefi` (installed DelayOS, powered off) is kept; a-luks and a-bios were deleted.
 
 ---
 
@@ -197,5 +197,5 @@ Measured and left alone:
 - Fixes inside the recovery environment still need a rebuilt recovery image; the migrations reach installed PCs
   with the next `delayos-settings-base` package.
 
-Test VM kept: `BrookOS-vm\test\a2-win` (27 GB, powered off, snapshot `base` taken while off: clean Windows with the
+Test VM kept: `DelayOS-vm\test\a2-win` (27 GB, powered off, snapshot `base` taken while off: clean Windows with the
 ISO and DelayOS-Setup.exe in `C:\DelayOS`). `a2-live` was deleted.

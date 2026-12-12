@@ -149,7 +149,7 @@ With an installed DelayOS in a VM, copy only the changed files in.
 
 ```powershell
 # start the VM without a window; only one VM at a time
-& "C:\Program Files (x86)\VMware\VMware Workstation\vmrun.exe" -T ws start C:\Users\<name>\BrookOS-vm\test\k1\k1.vmx nogui
+& "C:\Program Files (x86)\VMware\VMware Workstation\vmrun.exe" -T ws start C:\Users\<name>\DelayOS-vm\test\k1\k1.vmx nogui
 # copy a file, run a command
 tools\vm\guest.ps1 put -Vmx <path to .vmx> -User test -Src <changed file> -Dst /tmp/file
 tools\vm\guest.ps1 sh  -Vmx <path to .vmx> -User test -Cmd "command"

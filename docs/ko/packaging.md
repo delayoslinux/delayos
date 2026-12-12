@@ -162,7 +162,7 @@ CachyOS 소스 묶음(`cachyos-7.3.6-1`)에 들어 있던 것과 DelayOS의 선�
 
 **Secure Boot:** `delayos-sb-general`에는 특정 `linux-delayos` 빌드를 서명한 이미지가 들어 있습니다. 그래서 이 패키지는 `linux-delayos=<그 버전>`에 의존하고, `repo-build.sh kernel`은 일반 Secure Boot 키(`$DELAYOS_KEYS`)가 있으면 둘을 함께 빌드합니다. `repo-publish.sh`는 풀의 두 버전이 맞지 않으면 게시하지 않습니다. 키 없이 커널만 게시하면 `delayos-sb-general`이 설치된 PC는 pacman이 커널 업그레이드를 거부합니다(부팅 불가보다 안전한 쪽).
 
-이미 빌드한 커널 패키지(`BrookOS-vm/out/kernels/`)는 다시 컴파일하지 말고 `repo-build.sh import`로 풀에 넣으세요. 이름으로 저장소를 찾습니다. 일반 `linux-delayos`와 `pahole`도 ISO 빌드가 만든 파일(`/home/delaybuilder/linux-delayos/`, `/home/delaybuilder/pahole/`)을 같은 방법으로 넣습니다. chroot 없이 호스트에서 바로 빌드하려면(이전 `kbuild.sh`와 같은 방식) `repo-build.sh --no-chroot --level v3,v4,znver4 kernel`입니다.
+이미 빌드한 커널 패키지(`DelayOS-vm/out/kernels/`)는 다시 컴파일하지 말고 `repo-build.sh import`로 풀에 넣으세요. 이름으로 저장소를 찾습니다. 일반 `linux-delayos`와 `pahole`도 ISO 빌드가 만든 파일(`/home/delaybuilder/linux-delayos/`, `/home/delaybuilder/pahole/`)을 같은 방법으로 넣습니다. chroot 없이 호스트에서 바로 빌드하려면(이전 `kbuild.sh`와 같은 방식) `repo-build.sh --no-chroot --level v3,v4,znver4 kernel`입니다.
 
 **새 빌드 장비에서 ISO 다시 만들기:** 커널 패키지가 없는 장비(새 VM, 지운 작업 디스크)에서 `build.sh`는 커널을 다시 컴파일하지 않고 게시된 `[delayos]` 저장소에서 `linux-delayos`, `linux-delayos-headers`, 미리 빌드된 모듈(`-nvidia-open`, `-xpadneo`, `-v4l2loopback`), `pahole`을 받아 씁니다(`tools/repo-fetch.sh`: 저장소 DB의 SHA-256과 저장소 키 서명을 확인). `delayos-sb-general`도 게시된 것이 바로 그 커널 이미지로 만든 것이면(버전과 서명 전 이미지의 SHA-256이 같으면) 그대로 쓰므로, **Secure Boot 서명 키 없이** Secure Boot에서 부팅되는 ISO를 다시 만들 수 있습니다. 기본값(`DELAYOS_KERNEL_FROM_REPO=auto`)은 저장소의 버전이 `kernel/linux-delayos/PKGBUILD`와 같을 때만 받고, `=1`이면 PKGBUILD가 앞서 있어도 게시된 버전을 쓰고, `=0`이면 항상 컴파일합니다. `DELAYOS_SBG_FROM_REPO=0`은 항상 이 장비의 키로 다시 서명합니다.
 

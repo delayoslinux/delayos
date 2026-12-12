@@ -15,7 +15,7 @@
 # The host has no page file: mainMem.useNamedFile keeps the guest memory in a file instead.
 param([string]$Name = 'uefi', [ValidateSet('efi','bios')][string]$Firmware = 'efi', [int]$MemMB = 8192, [int]$Cpus = 4,
       [int]$Port = 5911, [string]$Iso, [string]$Stick, [switch]$Usb, [switch]$SecureBoot, [switch]$NoMedia, [switch]$No3D, [switch]$Fresh,
-      [int]$DiskGB = 60, [string]$VncPass = $env:DELAYOS_VNC_PASS, [string]$Root = "$env:USERPROFILE\BrookOS-vm\test")
+      [int]$DiskGB = 60, [string]$VncPass = $env:DELAYOS_VNC_PASS, [string]$Root = "$env:USERPROFILE\DelayOS-vm\test")
 $vmw = 'C:\Program Files (x86)\VMware\VMware Workstation'
 $dir = Join-Path $Root $Name
 $vmx = "$dir\$Name.vmx"

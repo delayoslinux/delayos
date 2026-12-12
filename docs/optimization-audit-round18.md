@@ -128,7 +128,7 @@ Commits: `ddbe5a7`, `88d5536`, plus this document.
 ## Not done, and why
 
 - **The kernel PKGBUILD** (`kernel/linux-delayos*`) is derived from linux-cachyos and still shows it in places. It was
-  outside the settings rename below (a change there means a kernel rebuild); `docs/cachyos/` stays as the record of
+  outside the settings rename below (a change there means a kernel rebuild); `docs/cachyos/` (removed 2026-12-12) was the record of
   what was studied, including the verbatim upstream copy the licence notice points back to.
 - **`iwlmvm power_scheme=1` on battery**, **Wi-Fi background scans**, **idle governor**, **`commit=120`**,
   **MGLRU `enabled=5` vs `7`**: see the rows above. Each needs a measurement on hardware this session does
@@ -280,7 +280,7 @@ No kernel change results from this list, so **no kernel rebuild is requested**.
 ## Own names for the inherited tuning files
 
 About 35 files in `delayos-settings-base` had come from CachyOS-Settings (GPL-3.0) with their names, and most
-with their comments. Every one was compared with the upstream copy in `docs/cachyos/cachyos-settings-src/`,
+with their comments. Every one was compared with the upstream copy (former docs/cachyos, removed),
 then renamed, rewritten in our own words, and its values kept only with a reason of our own. Origins and
 licences are listed in `/usr/share/licenses/delayos-settings-base/NOTICE`; the GPL header of the oomd
 generator names the original copyright holder again (it had been replaced by "DelayOS").

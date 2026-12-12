@@ -131,7 +131,7 @@ pool_remove() { # $1 = level ; $2.. = package names
 }
 
 # ------------------------------------------------------------------ makepkg.conf / pacman.conf per level
-# CachyOS's repo builders (docs/cachyos/build-toolchain.md): -O3, Arch's hardening set, LTO,
+# CachyOS's repo builders (studied 2026-11): -O3, Arch's hardening set, LTO,
 # no frame pointers, no debug packages. CARCH stays x86_64 so every PKGBUILD works unchanged;
 # only the architecture stamped on the package differs (PACKAGECARCH, see below).
 gen_makepkg_conf() { # $1 = level -> prints the path
