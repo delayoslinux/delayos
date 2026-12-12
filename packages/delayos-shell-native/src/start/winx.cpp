@@ -26,6 +26,7 @@ public:
         s.width = int(kW);
         s.height = 543;
         s.margin[2] = 64 + 17;
+        s.exclusive = -1;          // margins count from the screen edge, not from the dock's reserved strip
         s.ns = "delayos-popup";
         return s;
     }()) {
@@ -54,7 +55,7 @@ public:
     }
     void about_to_hide() override { power_.close(); unload::later("winx"); }   // WX-08
 
-    void resized() override { menu_.scale_changed(scale()); power_.scale_changed(scale()); }
+    void resized() override { menu_.scale_changed(scale()); power_.scale_changed(scale()); if (visible()) place(); }
     bool animating() override { bool a = menu_.tick(); a |= power_.tick(); return a; }
 
     void paint(Canvas &c, const Rect &dirty) override {
@@ -90,29 +91,32 @@ private:
     GlassMenu menu_;
     PowerMenu power_;
     std::vector<int> acts_;
-    float oy_ = 0;
+    float oy_ = 0, extra_ = 0;   // oy_: the menu always sits at the top of the surface
     bool wide_ = false;
 
     float base_h() const { return 543; }
 
+    kit::Placed placed_;
     void place() {
         kit::Size sc = kit::screen_of(*this);
         // WX-02: centred, bottom 17 px above the dock top (64), never above the top bar + 6
         int bottom = 64 + 17;
-        float h = float(h_ > 0 ? h_ : 543);
-        if (sc.h - bottom - h < 34) bottom = int(sc.h - 34 - h);
+        if (sc.h - bottom - base_h() < 34) bottom = int(sc.h - 34 - base_h());
+        bottom -= int(extra_);                 // the power menu hangs below the last rows (widen)
+        if (bottom < 0) bottom = 0;
+        if (!placed_.changed(0, 0, 0, 0, bottom, int((sc.w - kW) / 2))) return;
         set_margin(0, 0, bottom, int((sc.w - kW) / 2));
     }
 
     void widen(bool on) {
         // the power menu opens to the right of its row (x = row right + 4, y = row top - 6): the surface grows
-        // right and down around it; the bottom edge stays, so the menu part moves down by oy
+        // right and down around it: the menu stays where it is (its top edge is fixed) and the surface reaches
+        // further down by `extra_` (bottom margin smaller by as much); the dock gap below is 81 px, the overhang 77
         wide_ = on;
         float pm_h = 12 + 9 + 32 * 5;
-        float need_h = on ? std::max(base_h(), row_y(14) - 6 + pm_h) : base_h();
-        oy_ = need_h - base_h();
-        menu_.place(0, oy_);
-        set_size(on ? int(kW + 4 + 200) : int(kW), int(need_h));
+        extra_ = on ? std::max(0.f, row_y(14) - 6 + pm_h - base_h()) : 0.f;
+        menu_.place(0, 0);
+        set_size(on ? int(kW + 4 + 200) : int(kW), int(base_h() + extra_));
         place();
         invalidate();
     }

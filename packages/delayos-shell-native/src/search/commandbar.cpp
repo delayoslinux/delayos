@@ -26,6 +26,7 @@ public:
         s.anchor = LayerSpec::AnchorTop;
         s.width = kW;
         s.height = height_for(0);
+        s.exclusive = -1;          // margins count from the screen edge, not from the dock's reserved strip
         s.ns = "delayos-popup";
         return s;
     }()) {
@@ -151,9 +152,12 @@ private:
 
     Rect field_rect() const { return Rect{6, 6, float(w_ - 12), 48}; }
 
+    kit::Placed placed_;
     void place() {
         kit::Size sc = kit::screen_of(*this);
-        set_margin(int(sc.h * 225.f / 1080.f), 0, 0, 0);   // CB-03: centred, top at 225/1080 of the height
+        int top = int(sc.h * 225.f / 1080.f);
+        if (!placed_.changed(0, 0, top, 0, 0, 0)) return;
+        set_margin(top, 0, 0, 0);   // CB-03: centred, top at 225/1080 of the height
     }
 
     void end_own() {

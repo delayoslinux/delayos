@@ -111,3 +111,17 @@ struct Prof {
     ~Prof() { if (g_perf) std::fprintf(stderr, "s2 %s %llu us\n", what, (unsigned long long)(Loop::now_us() - t0)); }
 };
 }
+
+namespace ds::kit {
+// last size/margins a popup asked for: place() runs again from resized() once the real output is known
+// (the first place() before mapping only knows the first output) and changes nothing when equal
+struct Placed {
+    int v[6] = {-1, -1, -1, -1, -1, -1};
+    bool changed(int w, int h, int t, int r, int b, int l) {
+        int n[6] = {w, h, t, r, b, l};
+        bool c = false;
+        for (int i = 0; i < 6; i++) if (n[i] != v[i]) { v[i] = n[i]; c = true; }
+        return c;
+    }
+};
+}

@@ -1,4 +1,4 @@
-// 하는 일: clip.h 구현. S1 의 wl.cpp 가 묶어 둔 zwlr_data_control_manager_v1 (v2) 을 써요.
+// 하는 일: clip.h 구현. S1 의 wl.cpp 가 묶어 둔 ext_data_control_manager_v1 을 써요 (KWin 6 은 wlr 판을 주지 않아요).
 //          받은 글자는 파이프를 이벤트 루프로 비동기로 읽고, 기록은 ~/.local/share/delayos/clipboard 에 2 초 뒤 한 번 저장해요.
 #include "search/clip.h"
 #include "core/log.h"
@@ -19,20 +19,20 @@ namespace {
 constexpr size_t kMax = 30;              // history length (Klipper default 20; starred items do not count)
 constexpr size_t kMaxBytes = 256 * 1024; // longer copies are kept cut (the cards show 300 chars)
 
-zwlr_data_control_manager_v1 *g_mgr;
-zwlr_data_control_device_v1 *g_dev;
+ext_data_control_manager_v1 *g_mgr;
+ext_data_control_device_v1 *g_dev;
 std::vector<Item> g_items;
 bool g_loaded = false;
 int g_save_timer = -1;
 
 struct Offer {
-    zwlr_data_control_offer_v1 *o;
+    ext_data_control_offer_v1 *o;
     std::string mime;                     // best text type seen
     bool secret = false;
 };
 Offer *g_pending;                        // offer of the next selection event
 // our own source
-zwlr_data_control_source_v1 *g_src;
+ext_data_control_source_v1 *g_src;
 std::string g_src_text;
 bool g_own = false;                     // the next selection event is the one set_text made
 
@@ -102,10 +102,10 @@ void add(std::string t) {
 // ---- reading an offer
 void read_offer(Offer *of) {
     int fds[2];
-    if (pipe2(fds, O_CLOEXEC | O_NONBLOCK) < 0) { zwlr_data_control_offer_v1_destroy(of->o); delete of; return; }
-    zwlr_data_control_offer_v1_receive(of->o, of->mime.c_str(), fds[1]);
+    if (pipe2(fds, O_CLOEXEC | O_NONBLOCK) < 0) { ext_data_control_offer_v1_destroy(of->o); delete of; return; }
+    ext_data_control_offer_v1_receive(of->o, of->mime.c_str(), fds[1]);
     close(fds[1]);
-    zwlr_data_control_offer_v1_destroy(of->o);
+    ext_data_control_offer_v1_destroy(of->o);
     delete of;
     wl_display_flush(Wl::get().display);
     auto *buf = new std::string;
@@ -137,46 +137,46 @@ int mime_rank(const char *m) {
     if (!strcmp(m, "STRING") || !strcmp(m, "TEXT")) return 1;
     return 0;
 }
-void o_offer(void *d, zwlr_data_control_offer_v1 *, const char *mime) {
+void o_offer(void *d, ext_data_control_offer_v1 *, const char *mime) {
     auto *of = static_cast<Offer *>(d);
     if (!strcmp(mime, "x-kde-passwordManagerHint")) { of->secret = true; return; }
     int r = mime_rank(mime);
     if (r && (of->mime.empty() || r > mime_rank(of->mime.c_str()))) of->mime = mime;
 }
-const zwlr_data_control_offer_v1_listener offer_l{o_offer};
+const ext_data_control_offer_v1_listener offer_l{o_offer};
 
-void d_offer(void *, zwlr_data_control_device_v1 *, zwlr_data_control_offer_v1 *o) {
+void d_offer(void *, ext_data_control_device_v1 *, ext_data_control_offer_v1 *o) {
     auto *of = new Offer;
     of->o = o;
-    zwlr_data_control_offer_v1_add_listener(o, &offer_l, of);
+    ext_data_control_offer_v1_add_listener(o, &offer_l, of);
     g_pending = of;
 }
-void d_selection(void *, zwlr_data_control_device_v1 *, zwlr_data_control_offer_v1 *o) {
+void d_selection(void *, ext_data_control_device_v1 *, ext_data_control_offer_v1 *o) {
     Offer *of = g_pending && g_pending->o == o ? g_pending : nullptr;
     g_pending = nullptr;
     if (!o) return;
-    if (!of) { zwlr_data_control_offer_v1_destroy(o); return; }
+    if (!of) { ext_data_control_offer_v1_destroy(o); return; }
     if (g_own) {   // our own selection (set_text): already in the history
         g_own = false;
-        zwlr_data_control_offer_v1_destroy(o);
+        ext_data_control_offer_v1_destroy(o);
         delete of;
         return;
     }
-    if (of->mime.empty() || of->secret) { zwlr_data_control_offer_v1_destroy(o); delete of; return; }
+    if (of->mime.empty() || of->secret) { ext_data_control_offer_v1_destroy(o); delete of; return; }
     read_offer(of);
 }
-void d_finished(void *, zwlr_data_control_device_v1 *dev) {
-    zwlr_data_control_device_v1_destroy(dev);
+void d_finished(void *, ext_data_control_device_v1 *dev) {
+    ext_data_control_device_v1_destroy(dev);
     g_dev = nullptr;
 }
-void d_primary(void *, zwlr_data_control_device_v1 *, zwlr_data_control_offer_v1 *o) {
+void d_primary(void *, ext_data_control_device_v1 *, ext_data_control_offer_v1 *o) {
     if (g_pending && g_pending->o == o) { delete g_pending; g_pending = nullptr; }
-    if (o) zwlr_data_control_offer_v1_destroy(o);
+    if (o) ext_data_control_offer_v1_destroy(o);
 }
-const zwlr_data_control_device_v1_listener dev_l{d_offer, d_selection, d_finished, d_primary};
+const ext_data_control_device_v1_listener dev_l{d_offer, d_selection, d_finished, d_primary};
 
 // ---- our source
-void s_send(void *, zwlr_data_control_source_v1 *, const char *, int32_t fd) {
+void s_send(void *, ext_data_control_source_v1 *, const char *, int32_t fd) {
     // small texts fit the pipe buffer; a long one is written blocking but bounded (256 KiB)
     int fl = fcntl(fd, F_GETFL);
     fcntl(fd, F_SETFL, fl & ~O_NONBLOCK);
@@ -188,21 +188,21 @@ void s_send(void *, zwlr_data_control_source_v1 *, const char *, int32_t fd) {
     }
     close(fd);
 }
-void s_cancelled(void *, zwlr_data_control_source_v1 *s) {
-    zwlr_data_control_source_v1_destroy(s);
+void s_cancelled(void *, ext_data_control_source_v1 *s) {
+    ext_data_control_source_v1_destroy(s);
     if (s == g_src) { g_src = nullptr; g_src_text.clear(); g_src_text.shrink_to_fit(); }
 }
-const zwlr_data_control_source_v1_listener src_l{s_send, s_cancelled};
+const ext_data_control_source_v1_listener src_l{s_send, s_cancelled};
 
 } // namespace
 
 bool init() {
     Wl &w = Wl::get();
     if (g_mgr || !w.display || !w.seat) return g_mgr != nullptr;
-    g_mgr = w.data_control_wlr;
-    if (!g_mgr) { LOGD("no wlr data-control: clipboard history off"); return false; }
-    g_dev = zwlr_data_control_manager_v1_get_data_device(g_mgr, w.seat);
-    zwlr_data_control_device_v1_add_listener(g_dev, &dev_l, nullptr);
+    g_mgr = w.data_control;          // ext-data-control-v1 (KWin 6 offers this one, not the wlr protocol)
+    if (!g_mgr) { LOGD("no ext-data-control: clipboard history off"); return false; }
+    g_dev = ext_data_control_manager_v1_get_data_device(g_mgr, w.seat);
+    ext_data_control_device_v1_add_listener(g_dev, &dev_l, nullptr);
     return true;
 }
 
@@ -210,13 +210,13 @@ bool available() { return g_dev != nullptr; }
 
 bool set_text(std::string_view s) {
     if (!g_dev) return false;
-    if (g_src) zwlr_data_control_source_v1_destroy(g_src);
-    g_src = zwlr_data_control_manager_v1_create_data_source(g_mgr);
+    if (g_src) ext_data_control_source_v1_destroy(g_src);
+    g_src = ext_data_control_manager_v1_create_data_source(g_mgr);
     g_src_text.assign(s);
-    zwlr_data_control_source_v1_add_listener(g_src, &src_l, nullptr);
+    ext_data_control_source_v1_add_listener(g_src, &src_l, nullptr);
     for (const char *m : {"text/plain;charset=utf-8", "text/plain", "UTF8_STRING", "STRING", "TEXT"})
-        zwlr_data_control_source_v1_offer(g_src, m);
-    zwlr_data_control_device_v1_set_selection(g_dev, g_src);
+        ext_data_control_source_v1_offer(g_src, m);
+    ext_data_control_device_v1_set_selection(g_dev, g_src);
     g_own = true;
     wl_display_flush(Wl::get().display);
     add(std::string(s));

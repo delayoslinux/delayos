@@ -144,6 +144,7 @@ public:
         s.height = int(kH);
         s.margin[1] = 12;
         s.margin[2] = 53;
+        s.exclusive = -1;          // margins count from the screen edge, not from the dock's reserved strip
         s.ns = "delayos-popup";
         return s;
     }()) {

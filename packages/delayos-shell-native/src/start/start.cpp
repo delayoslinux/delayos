@@ -75,6 +75,7 @@ public:
         s.width = int(kW);
         s.height = 628;
         s.margin[2] = 86;
+        s.exclusive = -1;          // margins count from the screen edge, not from the dock's reserved strip
         s.ns = "delayos-popup";
         return s;
     }()) {
@@ -126,6 +127,7 @@ public:
 
     void resized() override {
         const float s = scale();
+        if (visible()) place();
         field_.layout(theme::T::fsBody, s);
         kit::set_text(placeholder_, _("Search for apps, files and the web"), theme::T::fsBody, Weight::Normal, s);
         kit::set_text(h_pinned_, _("Pinned"), theme::T::fsBody, Weight::SemiBold, s);
@@ -383,11 +385,13 @@ private:
     }
     Pane pane() const { return searching() ? Pane::Results : all_open_ ? Pane::All : Pane::Home; }
 
+    kit::Placed placed_;
     void place() {
         kit::Size sc = kit::screen_of(*this);
         int H = int(std::min(628.f, sc.h - 28 - 12));
         int bottom = 86;                                         // ST-03: 22 px above the dock top (64)
         if (sc.h - bottom - H < 34) bottom = int(sc.h) - 34 - H; // never above the top bar + 6
+        if (!placed_.changed(int(kW), H, 0, 0, bottom, 0)) return;
         set_size(int(kW), H);
         set_margin(0, 0, bottom, 0);
     }
