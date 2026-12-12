@@ -3,6 +3,7 @@
 // 부르는 곳: 모든 모듈의 paint().
 #pragma once
 #include <string>
+#include <string_view>
 #include "core/signal.h"
 #include "gfx/canvas.h"
 
@@ -28,6 +29,8 @@ struct T {
 };
 const T &get();
 void reload();                         // re-read the files above + kdeglobals
+// PerfModeSync (S4): sets perf_mode and re-derives motion; does not emit `changed` (the caller does)
+void set_perf_mode(std::string_view m);
 extern Signal<> changed;
 // cubic ease-out used everywhere for 0..1 progress
 inline float ease_out(float t) { t = t < 0 ? 0 : t > 1 ? 1 : t; float u = 1 - t; return 1 - u * u * u; }

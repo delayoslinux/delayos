@@ -23,6 +23,7 @@ namespace {
 std::vector<std::pair<int, StatusFactory>> &status_reg() { static std::vector<std::pair<int, StatusFactory>> r; return r; }
 }
 StatusReg::StatusReg(int order, StatusFactory f) { status_reg().push_back({order, f}); }
+void (*app_menu)(const AppMenuReq &) = nullptr;
 }
 
 static constexpr float kPitch = 50, kTile = 40, kBtnH = 36;
@@ -66,7 +67,7 @@ StatusRow::StatusRow(std::function<void(const Rect &)> inval, std::function<void
             for (auto &e : ent_) if (e.s == s) { inval_(Rect{e.x - 2, 0, e.w + 4, h_}); return; }
         };
         s->relayout = [this] { relayout_(); };
-        items_.emplace_back(s);
+        items_.emplace_back(r.first, s);
     }
     minute_id_ = Loop::get().on_minute([this] { update_clock(); });
 }
@@ -93,20 +94,29 @@ float StatusRow::measure(float h, float scale) {
     if (time_.str().empty()) { clock_w_ = 0; update_clock(); }
     clock_w_ = std::max(time_.width(), date_.width()) + 16;
     float w = clock_w_;
-    for (auto &s : items_) w += s->width(h);
+    for (auto &s : items_) w += s.second->width(h);
     w_ = w;
     return w;
 }
 
 void StatusRow::arrange() {
+    // items below 1000, the clock, then 1000 and up (the bell)
     ent_.clear();
     float x = x_;
     for (auto &s : items_) {
-        float w = s->width(h_);
-        ent_.push_back({s.get(), x, w});
+        if (s.first >= 1000) continue;
+        float w = s.second->width(h_);
+        ent_.push_back({s.second.get(), x, w});
         x += w;
     }
     clock_x_ = x;
+    x += clock_w_;
+    for (auto &s : items_) {
+        if (s.first < 1000) continue;
+        float w = s.second->width(h_);
+        ent_.push_back({s.second.get(), x, w});
+        x += w;
+    }
 }
 
 int StatusRow::hit(float x, float y) const {
@@ -386,6 +396,7 @@ void Bar::pointer_button(uint32_t button, bool pressed, float x, float y) {
     case Search: if (button == BTN_LEFT) popups::toggle("commandbar"); break;
     case TaskView: if (button == BTN_LEFT) launch::run({"delay-shell-activate", "taskview"}); break;
     case App:
+        if (button == BTN_RIGHT) { open_app_menu(it); break; }
         if (button == BTN_MIDDLE || (button == BTN_LEFT && it.wins.empty())) launch::app(it.app);
         else if (button == BTN_LEFT) {
             // B-36/B-37: single active window minimises; otherwise cycle to the next window
@@ -399,6 +410,41 @@ void Bar::pointer_button(uint32_t button, bool pressed, float x, float y) {
         break;
     default: break;
     }
+}
+
+void Bar::save_pins() {
+    // same format as the QML dock: applications:<id>.desktop, comma separated
+    std::string v;
+    for (auto &p : pins_) { if (!v.empty()) v += ','; v += "applications:" + p + ".desktop"; }
+    config::set("delayosrc", "Dock", "launchers", v);
+}
+
+void Bar::open_app_menu(const Item &it) {
+    if (!bar::app_menu) return;
+    bar::AppMenuReq r;
+    r.app = it.app;
+    r.icon = it.icon;
+    r.pinned = it.pinned;
+    r.wins = it.wins;
+    std::string d = launch::desktop_path(it.app);
+    r.has_launcher = !d.empty();
+    r.name = d.empty() ? it.app : config::get(d, "Desktop Entry", "Name", it.app);
+    std::string app = it.app;
+    r.toggle_pin = [this, app] {
+        auto p = std::find(pins_.begin(), pins_.end(), app);
+        if (p != pins_.end()) pins_.erase(p);
+        else pins_.push_back(app);
+        save_pins();
+        rebuild();
+    };
+    Output *o = output();
+    r.output = o;
+    float ow = o && o->lw ? float(o->lw) : o && o->width ? float(o->width) / scale() : float(w_);
+    float left = split_ ? (ow - float(w_)) / 2 : 0;   // the dock is centred on its output
+    r.x = left + it.x;
+    r.w = it.w;
+    r.bar_top = float(h_) + (split_ ? kDockGap : 0);
+    bar::app_menu(r);
 }
 
 void Bar::pointer_axis(float, float dy) {

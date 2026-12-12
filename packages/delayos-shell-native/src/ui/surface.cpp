@@ -5,6 +5,7 @@
 #include "ui/surface.h"
 #include "core/log.h"
 #include "core/loop.h"
+#include "ui/theme.h"
 #include <cmath>
 #include <cstring>
 #include <sys/mman.h>
@@ -86,7 +87,8 @@ void Surface::show() {
     zwlr_layer_surface_v1_set_exclusive_zone(layer_, spec_.exclusive);
     zwlr_layer_surface_v1_set_margin(layer_, spec_.margin[0], spec_.margin[1], spec_.margin[2], spec_.margin[3]);
     zwlr_layer_surface_v1_set_keyboard_interactivity(layer_, uint32_t(spec_.keyboard));
-    if (spec_.blur && Wl::get().blur && !blur_) {
+    // no blur on llvmpipe / potato / saver: KWin pays for it in CPU every frame
+    if (spec_.blur && Wl::get().blur && !blur_ && !theme::get().lite()) {
         blur_ = org_kde_kwin_blur_manager_create(Wl::get().blur, surf_);
         org_kde_kwin_blur_commit(blur_);   // no region = the whole surface
     }
@@ -106,8 +108,8 @@ void Surface::hide() {
 }
 
 void Surface::release_buffers() {
-    if (mapped_) return;
-    for (auto &b : buf_) free_buf(b);
+    if (mapped_ && !spec_.static_content) return;
+    for (auto &b : buf_) if (!b.busy || !mapped_) free_buf(b);
 }
 
 void Surface::set_size(int w, int h) {
@@ -172,10 +174,14 @@ void Surface::on_frame() {
     frame_pending_ = false;
     if (animating()) invalidate();
     if (pixman_region32_not_empty(&damage_)) render();
+    else if (spec_.static_content) for (auto &x : buf_) if (!x.busy) free_buf(x);   // released before the frame came
 }
 
 void Surface::on_release(wl_buffer *b) {
     for (auto &x : buf_) if (x.wl == b) x.busy = false;
+    // static content: the compositor has its copy; keep no shm until the next change
+    if (spec_.static_content && !frame_pending_ && !render_queued_ && !pixman_region32_not_empty(&damage_))
+        for (auto &x : buf_) if (!x.busy) free_buf(x);
 }
 
 void Surface::free_buf(Buf &b) {

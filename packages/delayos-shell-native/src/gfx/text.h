@@ -48,6 +48,25 @@ private:
     bool rtl_ = false, elided_ = false;
 };
 
+// Several lines: greedy wrap at spaces (and between CJK characters; inside a word only when the word
+// alone is too wide), at most max_lines lines, the last one cut with "…". Clipboard cards, notification
+// bodies. Build it only when the text changes (it shapes O(lines · log n) candidates).
+class TextBlock {
+public:
+    void set(std::string_view text, float size, Weight w, float scale, float max_width, int max_lines = 0);
+    const std::vector<TextLayout> &lines() const { return lines_; }
+    float line_height() const { return lh_; }
+    float height() const { return lh_ * float(lines_.size()); }
+    float width() const;                                  // widest line
+    bool elided() const { return !lines_.empty() && lines_.back().elided(); }
+    // top-left at (x, top); right-to-left lines are right-aligned in max_width
+    void draw(Canvas &c, float x, float top, const Color &col) const;
+
+private:
+    std::vector<TextLayout> lines_;
+    float lh_ = 0, maxw_ = 0;
+};
+
 namespace text {
 // UI font family (Theme.font = "Inter"); call again when Settings change the font.
 void set_family(const char *family);

@@ -29,8 +29,23 @@ public:
 };
 namespace bar {
 using StatusFactory = StatusItem *(*)();
-// order: lower first (left). The clock is 1000 and the notification bell 1100.
+// order: lower first (left). Below 1000 left of the clock (tray 300, network/volume/battery 600, IME …);
+// 1000 and up right of the clock (notification bell 1100).
 struct StatusReg { StatusReg(int order, StatusFactory f); };
+
+// right-click on an app in the dock: the app menu (S3, session/appmenu). S3 sets `app_menu` from a static
+// initializer; nullptr = no menu yet. Coordinates are logical, relative to the output.
+struct AppMenuReq {
+    std::string app;                      // desktop id ("org.delayos.Files")
+    std::string name, icon;               // Name= and Icon= of its .desktop file (name falls back to the id)
+    bool pinned = false, has_launcher = false;
+    std::vector<tasks::Window *> wins;
+    std::function<void()> toggle_pin;     // pin / unpin (the bar saves delayosrc [Dock] launchers)
+    Output *output = nullptr;
+    float x = 0, w = 0;                   // the app tile, output-logical
+    float bar_top = 0;                    // distance from the output bottom edge to the top of the bar
+};
+extern void (*app_menu)(const AppMenuReq &);
 }
 
 // The system row: the registered status items (tray, IME 한/A, network, volume, battery …) and the
@@ -54,7 +69,7 @@ public:
 
 private:
     struct E { StatusItem *s; float x, w; };
-    std::vector<std::unique_ptr<StatusItem>> items_;
+    std::vector<std::pair<int, std::unique_ptr<StatusItem>>> items_;   // (order, item), sorted
     std::vector<E> ent_;
     TextLayout time_, date_;
     float x_ = 0, w_ = 0, h_ = 0, scale_ = 1, clock_x_ = 0, clock_w_ = 0;
@@ -93,6 +108,7 @@ private:
     enum Kind { Start, Search, TaskView, App, Trailing };
     struct Item {
         Kind kind;
+        Item(Kind k) : kind(k) {}
         float x = 0, w = 0;
         std::string app;                  // desktop id (pinned or running)
         std::string icon;                 // Icon= of its .desktop file (else the id)
@@ -106,6 +122,8 @@ private:
     std::unique_ptr<StatusRow> row_;      // taskbar mode only
     std::unique_ptr<SysGroup> sys_;       // split mode only
     std::vector<std::string> pins_;
+    void save_pins();
+    void open_app_menu(const Item &it);
     int hover_ = -1, press_ = -1;
     int task_conn_ = -1, theme_conn_ = -1;
     float row_w_ = 0;                     // width of the item row (the dock's width in split mode)

@@ -325,6 +325,88 @@ void TextLayout::warm() const {
     for (auto &g : g_) glyph(g.face, g.gid);
 }
 
+// ---------------------------------------------------------------- TextBlock (multi-line)
+
+static bool cjk(uint32_t cp) {
+    return (cp >= 0x2E80 && cp <= 0x9FFF) || (cp >= 0xF900 && cp <= 0xFAFF) || (cp >= 0xFF00 && cp <= 0xFFEF) ||
+           (cp >= 0x20000 && cp <= 0x3FFFF);   // Han, kana, fullwidth (Hangul wraps at spaces like Latin)
+}
+
+void TextBlock::set(std::string_view text, float size, Weight w, float scale, float max_width, int max_lines) {
+    lines_.clear();
+    maxw_ = max_width;
+    TextLayout probe;
+    probe.set("Ag", size, w, scale);
+    lh_ = std::ceil(probe.height() * 1.25f);
+    std::string_view rest = text;
+    while (!rest.empty()) {
+        // a hard line break ends the line
+        size_t nl = rest.find('\n');
+        std::string_view para = nl == std::string_view::npos ? rest : rest.substr(0, nl);
+        bool last = max_lines > 0 && int(lines_.size()) + 1 >= max_lines;
+        TextLayout t;
+        t.set(para, size, w, scale);
+        if (last || max_width <= 0 || t.width() <= max_width) {
+            if (last) {   // the last allowed line: cut with "…", and mark that more lines follow
+                if (nl == std::string_view::npos) t.set(para, size, w, scale, max_width);
+                else t.set(std::string(para) + "…", size, w, scale, max_width);
+            }
+            lines_.push_back(std::move(t));
+            if (last || nl == std::string_view::npos) break;
+            rest = rest.substr(nl + 1);
+            continue;
+        }
+        // break opportunities: after a space, before/after a CJK character; fallback: any character
+        std::vector<size_t> brk, chars;
+        uint32_t prev = 0;
+        for (size_t i = 0; i < para.size();) {
+            uint32_t cp;
+            size_t n = utf8_decode(para.data(), para.size(), i, cp);
+            if (i > 0) {
+                chars.push_back(i);
+                if (prev == ' ' || cjk(cp) || cjk(prev)) brk.push_back(i);
+            }
+            prev = cp;
+            i += n;
+        }
+        auto fits = [&](size_t end) {
+            std::string_view s = para.substr(0, end);
+            while (!s.empty() && s.back() == ' ') s.remove_suffix(1);
+            t.set(s, size, w, scale);
+            return t.width() <= max_width;
+        };
+        auto best = [&](const std::vector<size_t> &cand) -> size_t {
+            size_t lo = 0, hi = cand.size();          // largest index i with fits(cand[i])
+            while (lo < hi) { size_t mid = (lo + hi) / 2; if (fits(cand[mid])) lo = mid + 1; else hi = mid; }
+            return lo == 0 ? 0 : cand[lo - 1];
+        };
+        size_t end = best(brk);
+        if (!end) end = best(chars);
+        if (!end) end = chars.empty() ? para.size() : chars[0];   // one character per line at least
+        std::string_view line = para.substr(0, end);
+        while (!line.empty() && line.back() == ' ') line.remove_suffix(1);
+        t.set(line, size, w, scale);
+        lines_.push_back(std::move(t));
+        rest = rest.substr(end);
+        while (!rest.empty() && rest.front() == ' ') rest.remove_prefix(1);
+    }
+}
+
+float TextBlock::width() const {
+    float m = 0;
+    for (auto &l : lines_) m = std::max(m, l.width());
+    return m;
+}
+
+void TextBlock::draw(Canvas &c, float x, float top, const Color &col) const {
+    float y = top;
+    for (auto &l : lines_) {
+        float lx = l.rtl() && maxw_ > 0 ? x + maxw_ - l.width() : x;
+        l.draw(c, lx, y + (lh_ - l.height()) / 2 + l.ascent(), col);
+        y += lh_;
+    }
+}
+
 namespace text {
 void set_family(const char *family) {
     g_family = family;

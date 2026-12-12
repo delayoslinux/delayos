@@ -19,6 +19,10 @@ struct zwp_text_input_v3;
 struct org_kde_plasma_window_management;
 struct org_kde_kwin_blur_manager;
 struct xdg_wm_base;
+struct zxdg_output_manager_v1;
+struct zxdg_output_v1;
+struct ext_data_control_manager_v1;
+struct zwlr_data_control_manager_v1;
 
 namespace ds {
 
@@ -32,6 +36,9 @@ struct Output {
     int scale = 1;             // integer output scale (fallback when fractional scale is missing)
     int width = 0, height = 0; // current mode, device pixels
     int transform = 0;
+    int x = 0, y = 0;          // wl_output.geometry position (compositor space; fallback for picking the primary)
+    int lx = 0, ly = 0, lw = 0, lh = 0;   // xdg-output logical position and size (0 until known)
+    zxdg_output_v1 *xdg = nullptr;
     bool done = false;
 };
 
@@ -59,6 +66,10 @@ public:
     zwp_text_input_manager_v3 *text_input_mgr = nullptr;   // S2: search fields
     org_kde_plasma_window_management *windows = nullptr;   // S1: task list in the bar
     org_kde_kwin_blur_manager *blur = nullptr;
+    zxdg_output_manager_v1 *xdg_output = nullptr;          // Output::lx/ly/lw/lh (S4 desktop)
+    // clipboard without Klipper (S2): ext-data-control-v1 when the compositor has it, else the wlr one
+    ext_data_control_manager_v1 *data_control = nullptr;
+    zwlr_data_control_manager_v1 *data_control_wlr = nullptr;
     uint32_t compositor_version = 0;
 
     std::vector<Output *> outputs;

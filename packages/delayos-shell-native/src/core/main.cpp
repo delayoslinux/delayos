@@ -7,6 +7,7 @@
 #include "core/i18n.h"
 #include "core/log.h"
 #include "core/loop.h"
+#include "core/module.h"
 #include "gfx/image.h"
 #include "gfx/text.h"
 #include "ui/popup.h"
@@ -45,6 +46,7 @@ int main(int argc, char **argv) {
     theme::reload();
     tasks::init();
     bus::init();
+    init::run(0);
 
     // SIGTERM/SIGINT end the loop cleanly; SIGUSR1 = re-read settings (theme, language)
     sigset_t m;
@@ -79,6 +81,7 @@ int main(int argc, char **argv) {
         float s = 1.f;
         text::prewarm("0123456789:- abcdefghijklmnopqrstuvwxyz ABCDEFGHIJKLMNOPQRSTUVWXYZ", theme::T::fsBody, Weight::Normal, s);
         text::prewarm(_("Search apps, settings and the web"), theme::T::fsBody, Weight::Normal, s);
+        init::run(1);
         malloc_trim(0);
     });
     int rc = loop.run();

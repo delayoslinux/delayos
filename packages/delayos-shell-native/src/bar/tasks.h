@@ -14,15 +14,18 @@ struct Window {
     org_kde_plasma_window *w = nullptr;
     std::string uuid, title, app_id, icon;
     uint32_t state = 0;
+    uint32_t pid = 0;        // pid_changed (0 until known)
     bool ready = false;      // initial_state arrived
     bool active() const;
     bool minimized() const;
     bool skip_taskbar() const;
+    bool keep_above() const;
 };
 void init();
 const std::vector<Window *> &all();        // in creation order
 void activate(Window *w);                   // raise + focus (un-minimize)
 void minimize(Window *w);
 void close(Window *w);
+void set_keep_above(Window *w, bool on);   // dock app menu "always on top" (CM-26/28)
 extern Signal<> changed;
 }

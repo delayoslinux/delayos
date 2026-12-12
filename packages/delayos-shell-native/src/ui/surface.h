@@ -29,6 +29,9 @@ struct LayerSpec {
     const char *ns = "delayos";        // layer namespace (KWin rules, screenshots)
     Output *output = nullptr;          // nullptr = the compositor picks (active screen)
     bool blur = false;                 // ask KWin to blur behind the translucent parts
+    // drawn once and rarely changed (wallpaper): after the compositor releases the committed buffer both
+    // shm buffers are freed (it keeps its own copy); the next invalidate allocates again
+    bool static_content = false;
 };
 
 class Surface {
@@ -41,7 +44,7 @@ public:
     void show();                       // create (first time) or map again; reuses buffers
     void hide();                       // unmap; keeps buffers and caches for a fast reopen
     bool visible() const { return mapped_; }
-    void release_buffers();            // free the shm buffers (low-RAM tiers, long hidden)
+    void release_buffers();            // free the shm buffers (low-RAM tiers, long hidden; static_content: any time)
     void set_size(int w, int h);       // logical
     void set_margin(int top, int right, int bottom, int left);
     void set_exclusive(int zone);

@@ -47,12 +47,19 @@ File &load(const std::string &f) {
 }
 }
 
-std::string get(const std::string &file, const std::string &group, const std::string &key, const std::string &def) {
-    File &f = load(file);
+static const std::string *lookup(File &f, const std::string &group, const std::string &key) {
     auto g = f.g.find(group);
-    if (g == f.g.end()) return def;
+    if (g == f.g.end()) return nullptr;
     auto k = g->second.find(key);
-    return k == g->second.end() ? def : k->second;
+    return k == g->second.end() ? nullptr : &k->second;
+}
+
+// like KConfig: the user file first, then the system default /etc/xdg/<file> (kdeglobals AccentColor, delayosrc …)
+std::string get(const std::string &file, const std::string &group, const std::string &key, const std::string &def) {
+    if (const std::string *v = lookup(load(file), group, key)) return *v;
+    if (!file.empty() && file[0] != '/')
+        if (const std::string *v = lookup(load("/etc/xdg/" + file), group, key)) return *v;
+    return def;
 }
 bool get_bool(const std::string &file, const std::string &group, const std::string &key, bool def) {
     std::string v = get(file, group, key);
@@ -93,5 +100,8 @@ bool set(const std::string &file, const std::string &group, const std::string &k
     if (stat(p.c_str(), &st) == 0) f.mtime = st.st_mtime;
     return true;
 }
-void forget(const std::string &file) { g_files.erase(path_of(file)); }
+void forget(const std::string &file) {
+    g_files.erase(path_of(file));
+    if (!file.empty() && file[0] != '/') g_files.erase("/etc/xdg/" + file);
+}
 }

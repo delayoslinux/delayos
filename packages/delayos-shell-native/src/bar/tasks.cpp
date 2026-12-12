@@ -28,6 +28,7 @@ int win_dispatch(const void *, void *target, uint32_t opcode, const wl_message *
     else if (!strcmp(n, "app_id_changed")) w->app_id = a[0].s ? a[0].s : "";
     else if (!strcmp(n, "themed_icon_name_changed")) w->icon = a[0].s ? a[0].s : "";
     else if (!strcmp(n, "state_changed")) w->state = a[0].u;
+    else if (!strcmp(n, "pid_changed")) w->pid = a[0].u;
     else if (!strcmp(n, "initial_state")) w->ready = true;
     else if (!strcmp(n, "unmapped")) {
         for (size_t i = 0; i < g_all.size(); i++) if (g_all[i] == w) { g_all.erase(g_all.begin() + long(i)); break; }
@@ -59,6 +60,7 @@ void defer_changed() {
 bool Window::active() const { return state & ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_ACTIVE; }
 bool Window::minimized() const { return state & ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_MINIMIZED; }
 bool Window::skip_taskbar() const { return state & ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_SKIPTASKBAR; }
+bool Window::keep_above() const { return state & ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_KEEP_ABOVE; }
 
 void init() {
     if (!Wl::get().windows) return;
@@ -73,4 +75,8 @@ void minimize(Window *w) {
     org_kde_plasma_window_set_state(w->w, ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_MINIMIZED, ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_MINIMIZED);
 }
 void close(Window *w) { org_kde_plasma_window_close(w->w); }
+void set_keep_above(Window *w, bool on) {
+    org_kde_plasma_window_set_state(w->w, ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_KEEP_ABOVE | ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_KEEP_BELOW,
+                                    on ? ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_KEEP_ABOVE : 0);
+}
 }

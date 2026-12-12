@@ -43,7 +43,10 @@ protocols = [
   wp_dir / 'unstable/text-input/text-input-unstable-v3.xml',
   wp_dir / 'staging/cursor-shape/cursor-shape-v1.xml',
   wp_dir / 'unstable/tablet/tablet-unstable-v2.xml',   # cursor-shape-v1 refers to it
+  wp_dir / 'unstable/xdg-output/xdg-output-unstable-v1.xml',
+  wp_dir / 'staging/ext-data-control/ext-data-control-v1.xml',
   wlr_dir / 'unstable/wlr-layer-shell-unstable-v1.xml',
+  wlr_dir / 'unstable/wlr-data-control-unstable-v1.xml',
   plasma_dir / 'plasma-window-management.xml',
   plasma_dir / 'blur.xml',
 ]
@@ -61,8 +64,9 @@ glyphs_js = get_option('glyphs_js')
 if glyphs_js == ''
   glyphs_js = meson.project_source_root() / '../../profile/airootfs/usr/lib/qt6/qml/org/delayos/shell/glyphs.js'
 endif
-glyph_table = custom_target('glyph-table', input: glyphs_js, output: 'glyph-table.inc',
-  command: [find_program('python3'), files('tools/glyphs2cpp.py'), '@INPUT@', '@OUTPUT@'])
+icons_js = meson.project_source_root() / '../../profile/airootfs/usr/lib/qt6/qml/DelayShell/icons.js'
+glyph_table = custom_target('glyph-table', input: [glyphs_js, icons_js], output: ['glyph-table.inc', 'icon-table.inc'],
+  command: [find_program('python3'), files('tools/glyphs2cpp.py'), '@INPUT0@', '@OUTPUT0@', '@INPUT1@', '@OUTPUT1@'])
 
 inc = include_directories('src')
 src = []
@@ -91,9 +95,22 @@ executable('delay-shell-native-textshot', 'tests/textshot.cpp', 'src/gfx/canvas.
 
 # translations: one .po per module and language (po/<lang>/<module>.po), merged into one catalog
 msgfmt = find_program('msgfmt')
-foreach lang : ['ko']
-  subdir('po' / lang)
-endforeach
+msgcat = find_program('msgcat')
+subdir('po/ko')
+# the other 19 languages: English msgid -> the Korean text of po/ko -> that language, from the same
+# tables as the QML shell (usr/share/delayos/i18n/<lang>.json), built by S4's tr-catalog.py
+i18n_json = get_option('i18n_json')
+if i18n_json == ''
+  i18n_json = meson.project_source_root() / '../../profile/airootfs/usr/share/delayos/i18n'
+endif
+if fs.exists('src/settings/tr-catalog.py')
+  foreach lang : ['ar', 'de', 'es', 'fr', 'hi', 'id', 'it', 'ja', 'nl', 'pl', 'pt_BR', 'ru', 'th', 'tr', 'uk', 'vi', 'zh_CN', 'zh_TW']
+    json = i18n_json / lang.replace('_', '-') + '.json'
+    if fs.exists(json)
+      subdir('po' / lang)   # one folder per language: every catalog is called delay-shell-native.mo
+    endif
+  endforeach
+endif
 
 install_data('data/delay-shell-native.service', install_dir: get_option('prefix') / 'lib/systemd/user')
 install_data('data/60-delay-shell-native.conf', install_dir: get_option('prefix') / 'lib/systemd/user/plasma-plasmashell.service.d')

@@ -25,7 +25,10 @@ static Surface *from(wl_surface *s) {
 
 struct WlListeners {
     // ---------------------------------------------------------------- outputs
-    static void out_geometry(void *, wl_output *, int32_t, int32_t, int32_t, int32_t, int32_t, const char *, const char *, int32_t t) {}
+    static void out_geometry(void *d, wl_output *, int32_t x, int32_t y, int32_t, int32_t, int32_t, const char *, const char *, int32_t t) {
+        auto *o = static_cast<Output *>(d);
+        o->x = x; o->y = y; o->transform = t;
+    }
     static void out_mode(void *d, wl_output *, uint32_t flags, int32_t w, int32_t h, int32_t) {
         auto *o = static_cast<Output *>(d);
         if (flags & WL_OUTPUT_MODE_CURRENT) { o->width = w; o->height = h; }
@@ -41,6 +44,20 @@ struct WlListeners {
     static void out_name(void *d, wl_output *, const char *n) { static_cast<Output *>(d)->name = n; }
     static void out_desc(void *d, wl_output *, const char *n) { static_cast<Output *>(d)->desc = n; }
     static constexpr wl_output_listener output_l = {out_geometry, out_mode, out_done, out_scale, out_name, out_desc};
+
+    // xdg-output: logical geometry of each output (desktop icons, primary screen)
+    static void xo_pos(void *d, zxdg_output_v1 *, int32_t x, int32_t y) { auto *o = static_cast<Output *>(d); o->lx = x; o->ly = y; }
+    static void xo_size(void *d, zxdg_output_v1 *, int32_t w, int32_t h) { auto *o = static_cast<Output *>(d); o->lw = w; o->lh = h; }
+    static void xo_done(void *, zxdg_output_v1 *) {}
+    static void xo_name(void *, zxdg_output_v1 *, const char *) {}
+    static void xo_desc(void *, zxdg_output_v1 *, const char *) {}
+    static constexpr zxdg_output_v1_listener xdg_output_l = {xo_pos, xo_size, xo_done, xo_name, xo_desc};
+    static void watch_xdg(Output *o) {
+        Wl &w = Wl::get();
+        if (!w.xdg_output || o->xdg) return;
+        o->xdg = zxdg_output_manager_v1_get_xdg_output(w.xdg_output, o->wl);
+        zxdg_output_v1_add_listener(o->xdg, &xdg_output_l, o);
+    }
 
     // ---------------------------------------------------------------- pointer
     static void p_enter(void *, wl_pointer *p, uint32_t serial, wl_surface *s, wl_fixed_t x, wl_fixed_t y) {
@@ -184,6 +201,7 @@ struct WlListeners {
             o->wl = static_cast<wl_output *>(bind(&wl_output_interface, 4));
             wl_output_add_listener(o->wl, &output_l, o);
             w.outputs.push_back(o);
+            watch_xdg(o);
         } else if (!strcmp(iface, zwlr_layer_shell_v1_interface.name))
             w.layer_shell = static_cast<zwlr_layer_shell_v1 *>(bind(&zwlr_layer_shell_v1_interface, 4));
         else if (!strcmp(iface, xdg_wm_base_interface.name)) {
@@ -201,6 +219,13 @@ struct WlListeners {
             w.windows = static_cast<org_kde_plasma_window_management *>(bind(&org_kde_plasma_window_management_interface, 16));
         else if (!strcmp(iface, org_kde_kwin_blur_manager_interface.name))
             w.blur = static_cast<org_kde_kwin_blur_manager *>(bind(&org_kde_kwin_blur_manager_interface, 1));
+        else if (!strcmp(iface, zxdg_output_manager_v1_interface.name)) {
+            w.xdg_output = static_cast<zxdg_output_manager_v1 *>(bind(&zxdg_output_manager_v1_interface, 3));
+            for (auto *o : w.outputs) watch_xdg(o);
+        } else if (!strcmp(iface, ext_data_control_manager_v1_interface.name))
+            w.data_control = static_cast<ext_data_control_manager_v1 *>(bind(&ext_data_control_manager_v1_interface, 1));
+        else if (!strcmp(iface, zwlr_data_control_manager_v1_interface.name))
+            w.data_control_wlr = static_cast<zwlr_data_control_manager_v1 *>(bind(&zwlr_data_control_manager_v1_interface, 2));
     }
     static void global_remove(void *, wl_registry *, uint32_t name) {
         Wl &w = Wl::get();
@@ -209,6 +234,7 @@ struct WlListeners {
                 Output *o = w.outputs[i];
                 w.outputs.erase(w.outputs.begin() + long(i));
                 for (auto &f : w.on_output_removed) f(o);
+                if (o->xdg) zxdg_output_v1_destroy(o->xdg);
                 wl_output_release(o->wl);
                 delete o;
                 return;

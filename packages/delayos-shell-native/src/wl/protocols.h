@@ -12,3 +12,6 @@
 #include "text-input-unstable-v3-client-protocol.h"
 #include "plasma-window-management-client-protocol.h"
 #include "blur-client-protocol.h"
+#include "xdg-output-unstable-v1-client-protocol.h"
+#include "ext-data-control-v1-client-protocol.h"
+#include "wlr-data-control-unstable-v1-client-protocol.h"

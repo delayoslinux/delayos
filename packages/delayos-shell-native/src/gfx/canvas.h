@@ -4,6 +4,7 @@
 #pragma once
 #include <cstdint>
 #include <pixman.h>
+#include <vector>
 
 namespace ds {
 
@@ -33,6 +34,8 @@ class TextLayout;
 class Canvas {
 public:
     Canvas(pixman_image_t *target, float scale) : img_(target), s_(scale) {}
+    Canvas(const Canvas &) = delete;
+    Canvas &operator=(const Canvas &) = delete;
     float scale() const { return s_; }
     pixman_image_t *image() const { return img_; }
     // logical -> device pixels (the same rounding everywhere, so edges meet without seams)
@@ -50,12 +53,22 @@ public:
     // a mask (a8) drawn in colour c, device-pixel position
     void mask(pixman_image_t *a8, int dx, int dy, Color c);
 
-    // clip to a device-pixel region (the damaged area of this frame); nullptr = none
-    void clip(pixman_region32_t *r) { pixman_image_set_clip_region32(img_, r); }
+    // clip to a device-pixel region (the damaged area of this frame); nullptr = none. Set by Surface.
+    void clip(pixman_region32_t *r) { base_ = r; apply_clip(); }
+    // narrow the clip to a logical rectangle (scroll lists, cards) until the matching pop_clip();
+    // nests (each push intersects with the one before)
+    void push_clip(const Rect &r);
+    void pop_clip();
+    ~Canvas();
 
 private:
     pixman_image_t *img_;
     float s_;
+    pixman_region32_t *base_ = nullptr;
+    std::vector<Rect> clips_;
+    pixman_region32_t cur_;
+    bool cur_init_ = false;
+    void apply_clip();
     void corners(int x, int y, int w, int h, int r, int bw, Color c);
 };
 

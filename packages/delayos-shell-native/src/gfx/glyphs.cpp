@@ -15,32 +15,63 @@ struct Entry { const char *name; bool filled; const char *d; };
 const Entry table[] = {
 #include "glyph-table.inc"
 };
+struct IconEntry { const char *name, *s, *f, *fs, *ff; };
+const IconEntry icons[] = {
+#include "icon-table.inc"
+};
 const Entry *find(std::string_view n) {
     for (auto &e : table) if (n == e.name) return &e;
     return nullptr;
 }
+const IconEntry *find_icon(std::string_view n) {
+    for (auto &e : icons) if (n == e.name) return &e;
+    return nullptr;
+}
 std::unordered_map<std::string, pixman_image_t *> cache;
 NSVGrasterizer *rast;
+
+void stroked(std::string &svg, const char *d, float stroke, const char *op) {
+    char tail[200];
+    svg += "<path d='";
+    svg += d;
+    snprintf(tail, sizeof tail, "' fill='none' stroke='#fff' stroke-opacity='%s' stroke-width='%.2f' stroke-linecap='round' stroke-linejoin='round'/>", op, double(stroke));
+    svg += tail;
+}
+void filled(std::string &svg, const char *d, const char *op) {
+    svg += "<path d='";
+    svg += d;
+    svg += "' fill='#fff' fill-opacity='";
+    svg += op;
+    svg += "' fill-rule='evenodd'/>";
+}
 }
 
-bool has(std::string_view name) { return find(name) != nullptr; }
+bool has(std::string_view name, Set set) {
+    if (set == Set::Glyphs) return find(name);
+    if (set == Set::Icons) return find_icon(name) || find(name);
+    return find(name) || find_icon(name);
+}
 
-pixman_image_t *mask(std::string_view name, int px, float stroke) {
+pixman_image_t *mask(std::string_view name, int px, float stroke, Set set) {
     if (px <= 0) return nullptr;
-    char key[96];
-    snprintf(key, sizeof key, "%.*s@%d/%.2f", int(name.size()), name.data(), px, double(stroke));
+    char key[112];
+    snprintf(key, sizeof key, "%d:%.*s@%d/%.2f", int(set), int(name.size()), name.data(), px, double(stroke));
     auto it = cache.find(key);
     if (it != cache.end()) return it->second;
-    const Entry *e = find(name);
-    if (!e) return nullptr;
-    std::string svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='24' height='24'><path d='";
-    svg += e->d;
-    if (e->filled) svg += "' fill='#fff' fill-rule='evenodd'/></svg>";
-    else {
-        char tail[160];
-        snprintf(tail, sizeof tail, "' fill='none' stroke='#fff' stroke-width='%.2f' stroke-linecap='round' stroke-linejoin='round'/></svg>", double(stroke));
-        svg += tail;
+    const Entry *e = set == Set::Icons && find_icon(name) ? nullptr : find(name);
+    const IconEntry *ic = e || set == Set::Glyphs ? nullptr : find_icon(name);
+    if (!e && !ic) return nullptr;
+    std::string svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='24' height='24'>";
+    if (e) {
+        if (e->filled) filled(svg, e->d, "1");
+        else stroked(svg, e->d, stroke, "1");
+    } else {
+        if (ic->ff) filled(svg, ic->ff, ".45");
+        if (ic->fs) stroked(svg, ic->fs, stroke, ".45");
+        if (ic->f) filled(svg, ic->f, "1");
+        if (ic->s) stroked(svg, ic->s, stroke, "1");
     }
+    svg += "</svg>";
     NSVGimage *im = nsvgParse(svg.data(), "px", 96);   // nsvgParse edits the string in place
     if (!im) return nullptr;
     if (!rast) rast = nsvgCreateRasterizer();

@@ -1,6 +1,7 @@
 // 하는 일: canvas.h 구현. 둥근 모서리는 반지름별로 한 번 만든 마스크를 재사용해요 (매 프레임 할당 없음).
 #include "gfx/canvas.h"
 #include "gfx/text.h"
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <unordered_map>
@@ -161,3 +162,27 @@ float Canvas::text(const TextLayout &t, float x, float baseline, Color c) {
 }
 
 } // namespace ds
+
+namespace ds {
+Canvas::~Canvas() {
+    if (cur_init_) pixman_region32_fini(&cur_);
+}
+
+void Canvas::push_clip(const Rect &r) { clips_.push_back(r); apply_clip(); }
+void Canvas::pop_clip() { if (!clips_.empty()) clips_.pop_back(); apply_clip(); }
+
+void Canvas::apply_clip() {
+    if (clips_.empty()) { pixman_image_set_clip_region32(img_, base_); return; }
+    if (!cur_init_) { pixman_region32_init(&cur_); cur_init_ = true; }
+    if (base_) pixman_region32_copy(&cur_, base_);
+    else { pixman_region32_fini(&cur_); pixman_region32_init_rect(&cur_, 0, 0, unsigned(pixman_image_get_width(img_)), unsigned(pixman_image_get_height(img_))); }
+    for (auto &r : clips_) {
+        int x0 = px(r.x), y0 = px(r.y), x1 = px(r.x + r.w), y1 = px(r.y + r.h);
+        pixman_region32_t q;
+        pixman_region32_init_rect(&q, x0, y0, unsigned(std::max(0, x1 - x0)), unsigned(std::max(0, y1 - y0)));
+        pixman_region32_intersect(&cur_, &cur_, &q);
+        pixman_region32_fini(&q);
+    }
+    pixman_image_set_clip_region32(img_, &cur_);
+}
+}
