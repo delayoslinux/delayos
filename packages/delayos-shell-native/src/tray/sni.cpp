@@ -2,7 +2,7 @@
 //          바 오른쪽 그룹 맨 앞(300..)에 그려요. X11 트레이 앱은 xembedsniproxy 가 SNI 로 바꿔 줘서 똑같이 보여요.
 //          왼쪽 클릭 Activate (메뉴뿐인 앱은 메뉴), 가운데 SecondaryActivate, 오른쪽 메뉴(com.canonical.dbusmenu → S3 메뉴),
 //          휠 Scroll. 아이콘이 바뀌면 신호로만 다시 읽어요 (주기 질의 없음). 상태가 Passive 인 항목은 숨겨요.
-//          모든 항목을 알약 안에 바로 보여요 (fcitx 한/A 는 맨 끝, 네트워크 바로 왼쪽). 8 칸을 넘는 것만 ^ 단추(290)의 펼침 창에.
+//          모든 항목을 알약 안에 바로 보여요 (fcitx 한/A 는 맨 끝, 네트워크 바로 왼쪽). 자리(bar::tray_room, 최대 8 칸)를 넘는 것만 ^ 단추(290)의 펼침 창에.
 // 부르는 곳: bar (StatusReg 290 ^ 단추, 300..307: 트레이 항목 하나씩), s3::boot (start).
 #include "bar/bar.h"
 #include "bus/bus.h"
@@ -49,6 +49,20 @@ std::vector<std::unique_ptr<Item>> g_items;
 std::vector<Item *> g_shown;            // shown in the pill, registration order, the IME (fcitx 한/A) last
 std::vector<Item *> g_over;             // past the pill's slots: behind the ^ overflow flyout
 constexpr size_t kSlots = 8;            // SlotReg 300..307
+size_t g_cap = kSlots;                  // slots that fit (bar::tray_room), the IME included
+bool g_room_queued = false;
+// slots that fit in the narrowest bar for `total` icons: 30 px each, 24 more for the ^ when some do not fit
+size_t room_slots(size_t total) {
+    float room = -1;
+    for (Output *o : Wl::get().outputs) {
+        float r = bar::tray_room(o);
+        if (r >= 0) room = room < 0 ? r : std::min(room, r);
+    }
+    if (room < 0) return kSlots;           // not laid out yet
+    size_t n = size_t(room / 30);
+    if (total > n) n = size_t(std::max(0.f, room - 24) / 30);
+    return std::min(n, kSlots);
+}
 Signal<> changed;
 std::string g_host;
 std::unique_ptr<Menu> g_menu;
@@ -62,10 +76,20 @@ void publish() {
         if (i->id == "Fcitx") { ime = i.get(); continue; }   // 한/A: last, right next to the network icon
         g_shown.push_back(i.get());
     }
-    size_t room = kSlots - (ime ? 1 : 0);
+    g_cap = room_slots(g_shown.size() + (ime ? 1 : 0));
+    size_t room = g_cap > 0 && ime ? g_cap - 1 : g_cap;   // 한/A always stays in the pill
     if (g_shown.size() > room) { g_over.assign(g_shown.begin() + long(room), g_shown.end()); g_shown.resize(room); }
     if (ime) g_shown.push_back(ime);
     changed.emit();
+}
+
+// the room may change without the items changing (dock, scale, layout); the first layout can come before room_changed
+void check_room() {
+    if (g_room_queued) return;
+    size_t total = g_shown.size() + g_over.size();
+    if (room_slots(total) == g_cap) return;
+    g_room_queued = true;
+    Loop::get().defer([] { g_room_queued = false; publish(); });
 }
 
 pixman_image_t *read_pixmap(sd_bus_message *m, int want) {
@@ -494,7 +518,7 @@ public:
         had_ = !g_over.empty();
     }
     ~Chevron() override { changed.disconnect(conn_); }
-    float width(float) override { return g_over.empty() ? 0 : 24; }
+    float width(float) override { check_room(); return g_over.empty() ? 0 : 24; }
     void paint(Canvas &c, const Rect &r, bool hover, bool press) override {
         bar_w_ = float(pixman_image_get_width(c.image())) / c.scale();
         x_ = r.x + r.w / 2;
@@ -540,7 +564,7 @@ public:
     ~Slot() override { changed.disconnect(conn); }
     bool had = false;
     Item *item() const { return k < int(g_shown.size()) ? g_shown[size_t(k)] : nullptr; }
-    float width(float) override { return item() ? 30 : 0; }
+    float width(float) override { if (k == 0) check_room(); return item() ? 30 : 0; }
     std::string tooltip() override { Item *it = item(); return it ? it->title : std::string(); }
     void paint(Canvas &c, const Rect &r, bool hover, bool press) override {
         bar_w = float(pixman_image_get_width(c.image())) / c.scale();
@@ -587,6 +611,7 @@ SlotReg<0> s0; SlotReg<1> s1; SlotReg<2> s2; SlotReg<3> s3_; SlotReg<4> s4; Slot
 void start() {
     sd_bus *b = bus::session();
     if (!b || !g_host.empty()) return;
+    bar::room_changed.connect([] { check_room(); });
     g_host = "org.kde.StatusNotifierHost-" + std::to_string(getpid());
     sd_bus_request_name_async(b, nullptr, g_host.c_str(), 0, [](sd_bus_message *, void *, sd_bus_error *) { register_host(); return 0; }, nullptr);
     sd_bus_match_signal_async(b, nullptr, W, WP, W, "StatusNotifierItemRegistered", [](sd_bus_message *m, void *, sd_bus_error *) {
