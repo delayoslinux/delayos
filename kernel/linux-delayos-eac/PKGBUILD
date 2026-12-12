@@ -357,9 +357,10 @@ _package-headers() {
     # Out-of-tree modules (DKMS) for this Clang kernel: sources written for GCC use warning options Clang does
     # not know, pass flags Clang ignores, and still have old-style prototypes and pointer casts. kbuild makes
     # these four errors; for external module builds from this tree they are warnings again (a later -Wno-error=
-    # wins over the earlier -Werror=). The kernel itself was built with the stock flags.
+    # wins over the earlier -Werror=; Makefile.clang has already copied CLANG_FLAGS into KBUILD_CPPFLAGS, so the
+    # override goes there). The kernel itself was built with the stock flags.
     printf '\n# DelayOS (linux-delayos-headers): external modules, see the PKGBUILD\n%s\n' \
-        'CLANG_FLAGS += -Wno-error=unknown-warning-option -Wno-error=unused-command-line-argument' \
+        'KBUILD_CPPFLAGS += -Wno-error=unknown-warning-option -Wno-error=unused-command-line-argument' \
         >> "$builddir/scripts/Makefile.clang"
     printf '\n# DelayOS (linux-delayos-headers): external modules, see the PKGBUILD\n%s\n' \
         'KBUILD_CFLAGS += -Wno-error=strict-prototypes -Wno-error=incompatible-pointer-types' \
