@@ -128,7 +128,7 @@ _ananicy_own() {
     local d=/etc/ananicy.d f n=0
     [ -e /var/lib/delay/ananicy-own.migrated ] && return 0
     for f in 00-default 00-types.types 00-cgroups.cgroups ananicy.conf ananicy.schema.json \
-             ananicy-cgroups.schema.json LICENSE lint.py Makefile README.md; do
+             ananicy-cgroups.schema.json LICENSE lint.py Makefile README.md sort-games.sh; do
         [ -e "$d/$f" ] || continue
         pacman -Qqo "$d/$f" >/dev/null 2>&1 && continue
         rm -rf "${d:?}/$f" && n=1
