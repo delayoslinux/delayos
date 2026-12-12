@@ -32,8 +32,8 @@ QtObject {
     function has(name) { return (_names[name] || 0) > 0 }
 
     // RAM below ~3 GB: nothing is pre-built, every popup is only built when first opened.
-    // (Popups are never destroyed again: measured, a destroyed popup gives almost no memory
-    // back and each rebuild grows the heap, so they stay once built.)
+    // (Popups that are not kept warm are unloaded after they close, and the freed heap is handed back with
+    // trimSoon(): see LazyPopup.qml.)
     property int memoryKb: 0
     property bool lowMemory: false
     readonly property string _probeCmd: "awk '/^MemTotal:/{print $2; exit}' /proc/meminfo"
@@ -53,6 +53,25 @@ QtObject {
                 bus.prewarm()
         }
     }
+    // Hand the heap that closed or unloaded popups freed back to the OS, a few seconds later: JS gc, then glibc
+    // malloc_trim(0) through org.delayos.native (package delayos-desktopmenu; without it only the gc runs).
+    // 12-12, 4 GB VM: every popup opened once left plasmashell at 278 MB PSS, with this 220 MB. A few ms each.
+    function trimSoon() { _trimTimer.restart() }
+    function cancelTrim() { _trimTimer.stop() }
+    property Timer _trimTimer: Timer { interval: 3000; onTriggered: { gc(); bus._trimNow() } }
+    property var _mem: undefined
+    function _trimNow() {
+        if (_mem === undefined) {
+            try {
+                _mem = Qt.createQmlObject("import QtQuick\nimport org.delayos.native\nQtObject { function trim() { return Mem.trim() } }", bus, "memtrim")
+            } catch (e) {
+                _mem = null
+            }
+        }
+        if (_mem)
+            _mem.trim()
+    }
+
     // performance mode switches made outside the shell (delay-perfmode)
     property PerfModeSync _perfSync: PerfModeSync {}
 

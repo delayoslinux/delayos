@@ -3,6 +3,7 @@ singleton Metrics 1.0 Metrics.qml
 singleton ShellBus 1.0 ShellBus.qml
 singleton SearchCore 1.0 SearchCore.qml
 singleton AppLaunch 1.0 AppLaunch.qml
+singleton WindowTasks 1.0 WindowTasks.qml
 LazyPopup 1.0 LazyPopup.qml
 PopupWindow 1.0 PopupWindow.qml
 Glyph 1.0 Glyph.qml

@@ -9,7 +9,7 @@
 # delayos-shell; this package replaces it, and delayos-shell depends on it (both update together).
 pkgname=delayos-desktopmenu
 pkgver=1.1.0
-pkgrel=1
+pkgrel=2
 pkgdesc='DelayOS 바탕 화면 우클릭 메뉴: Plasma containment action that opens the DelayOS glass menu'
 arch=('x86_64')
 url='https://github.com/delayoslinux/delayos'

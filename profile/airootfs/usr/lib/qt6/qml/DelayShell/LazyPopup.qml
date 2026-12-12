@@ -10,7 +10,7 @@ import DelayUI
 //   function toggle() { const p = lazy.get(); place(p); p.toggle() }
 // warm: also build it in the background a few seconds after login (not on low-memory PCs),
 // so the first open is as fast as every later one.
-// Once built a popup stays: destroying it frees almost nothing and rebuilding grows the heap.
+// A popup that is not kept warm is unloaded unloadAfterMs after it closes (see below).
 Loader {
     id: ld
     property bool warm: false
@@ -46,13 +46,30 @@ Loader {
         }
     }
     Timer { id: later; interval: 1500; onTriggered: ld._prebuild() }
-    Connections {
-        target: (ld.warm || ld.warmBig) ? ShellBus : null
-        function onPrewarm() {
-            if (ld.warm)
-                ld._prebuild()
-            else if (ShellBus.memoryKb >= ld.bigMemoryKb && Theme.tier !== "low" && Theme.tier !== "potato")
-                later.start()
+
+    // Popups that are not kept warm are taken down again a while after they close (12-12: every popup
+    // opened once kept ~125 MB PSS in plasmashell for the rest of the session). Kept: warm ones, and warmBig
+    // ones on the PCs where they are pre-built (there the RAM was spent on purpose for a fast first open).
+    // 주의: 닫힌 뒤에만 내려요. 다시 열면 처음 열 때처럼 새로 만들어요 (QML 캐시가 있어서 수십 ms).
+    property int unloadAfterMs: 20000
+    readonly property bool keep: warm || (warmBig && ShellBus.memoryKb >= bigMemoryKb && Theme.tier !== "low" && Theme.tier !== "potato")
+    Timer {
+        id: unloadTimer
+        interval: ld.unloadAfterMs
+        onTriggered: {
+            if (ld.keep || !ld.item || ld.item.visible) return
+            ld._pre = false
+            ld.active = false
+            ld.asynchronous = false
+            ShellBus.trimSoon()
         }
+    }
+    // closing also frees memory (search results, the closed window's buffers): ShellBus.trimSoon() gives it back
+    Connections {
+        target: ld.item
+        ignoreUnknownSignals: true
+        function onClosed() { if (!ld.keep) unloadTimer.restart(); ShellBus.trimSoon() }
+        function onAboutToShow() { unloadTimer.stop(); ShellBus.cancelTrim() }
+        function onVisibleChanged() { if (ld.item && ld.item.visible) { unloadTimer.stop(); ShellBus.cancelTrim() } }
     }
 }

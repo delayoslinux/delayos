@@ -28,3 +28,11 @@ target_link_libraries(org.delayos.desktopmenu
     Plasma::Plasma
     Plasma::PlasmaQuick
 )
+
+# QML module org.delayos.native (Mem.trim(): malloc_trim inside plasmashell, see memtrim.h). In this package
+# because it is the one DelayOS C++ package already built for the installed Qt; DelayShell loads it only if present.
+include(ECMQmlModule)
+ecm_add_qml_module(delayosnative URI org.delayos.native VERSION 1.0 GENERATE_PLUGIN_SOURCE)
+target_sources(delayosnative PRIVATE memtrim.h)
+target_link_libraries(delayosnative PRIVATE Qt6::Qml)
+ecm_finalize_qml_module(delayosnative)

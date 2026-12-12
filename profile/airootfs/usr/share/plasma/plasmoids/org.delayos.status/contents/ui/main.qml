@@ -13,6 +13,7 @@ import org.kde.plasma.networkmanagement as PlasmaNM
 import org.kde.bluezqt as BluezQt
 import org.kde.notificationmanager as NotificationManager
 import org.delayos.shell
+import DelayShell as DS
 import DelayUI
 
 // Right half of the DelayOS top bar (ui-spec 3.1) or the taskbar tray + clock (3.4).
@@ -81,13 +82,7 @@ PlasmoidItem {
     NotificationManager.Settings { id: notifSettings; live: true }
     readonly property bool dnd: (notifSettings.notificationsInhibitedUntil > now) || notifSettings.notificationsInhibitedByApplication
 
-    TaskManager.TasksModel {
-        id: tasks
-        groupMode: TaskManager.TasksModel.GroupDisabled
-        filterByVirtualDesktop: false
-        filterByActivity: false
-        filterByScreen: false
-    }
+    readonly property var tasks: DS.WindowTasks      // shared with the other bar (DelayShell/WindowTasks.qml)
     property int winApps: 0
     function recountWin() {
         var ids = {}, n = 0

@@ -91,6 +91,22 @@ PlasmoidItem {
         all = list
     }
     property var _names: []          // display names by source row at the last rebuild
+    // 20 s after the grid closed its icon tiles go (12-12: ~15 MB PSS kept for the session); the next open
+    // builds the list again like the first one. The freed heap goes back through ShellBus.trimSoon().
+    Connections {
+        target: dash
+        function onVisibleChanged() { if (dash.visible) freeLater.stop(); else freeLater.restart() }
+    }
+    Timer {
+        id: freeLater
+        interval: 20000
+        onTriggered: {
+            if (dash.visible) return
+            root.all = []
+            root._names = []
+            ShellBus.trimSoon()
+        }
+    }
     readonly property var shown: {
         const q = search.displayText.trim().toLowerCase()      // with the composing Hangul syllable
         return q ? all.filter(a => a.name.toLowerCase().indexOf(q) >= 0) : all

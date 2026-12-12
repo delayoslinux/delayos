@@ -8,6 +8,7 @@ import org.kde.plasma.core as PlasmaCore
 import org.kde.kirigami as Kirigami
 import org.kde.taskmanager as TaskManager
 import org.delayos.shell
+import DelayShell as DS
 import DelayUI
 
 // Left half of the DelayOS top bar (ui-spec 3.1): logo button (opens Start) + active app name.
@@ -25,13 +26,7 @@ PlasmoidItem {
     // KDE animation speed -> DelayOS motion (same binding as the dock: either bar may be the only one)
     Binding { target: Theme; property: "motion"; value: Kirigami.Units.longDuration <= 1 ? 0 : Math.min(2, Kirigami.Units.longDuration / 50) }
 
-    TaskManager.TasksModel {
-        id: tasks
-        groupMode: TaskManager.TasksModel.GroupDisabled
-        filterByVirtualDesktop: false
-        filterByActivity: false
-        filterByScreen: false
-    }
+    readonly property var tasks: DS.WindowTasks      // shared with the other bar (DelayShell/WindowTasks.qml)
     property int rev: 0
     Connections {
         target: tasks
