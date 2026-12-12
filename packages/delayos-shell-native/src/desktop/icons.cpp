@@ -287,7 +287,8 @@ public:
             }
             size_t cut = lo ? cuts[lo - 1] : (cuts.empty() ? e.label.size() : cuts[0]);
             size_t sp = e.label.rfind(' ', cut);
-            if (sp != std::string::npos && sp > cut / 2) cut = sp + 1;
+            // break at the last space that fits, like Folder View ("Install DelayO|S" -> "Install|DelayOS")
+            if (sp != std::string::npos && sp > 0) cut = sp + 1;
             std::string_view a = std::string_view(e.label).substr(0, cut), b = std::string_view(e.label).substr(cut);
             while (!a.empty() && a.back() == ' ') a.remove_suffix(1);
             e.l1.set(a, kLabel, Weight::Normal, s);

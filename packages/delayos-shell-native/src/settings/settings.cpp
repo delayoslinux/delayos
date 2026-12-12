@@ -37,8 +37,11 @@ std::string font_family() {
 // the UI language chain: plasma-localerc [Translations] LANGUAGE (written by delay-setlang for this
 // user), else /etc/locale.conf. Applied to the environment, then gettext looks again.
 bool apply_language() {
-    config::forget("plasma-localerc");
-    std::string chain = config::get("plasma-localerc", "Translations", "LANGUAGE");
+    // the user's own file only: the /etc/xdg default (LANGUAGE=en_US on the image) must not override
+    // the session's LANG / LANGUAGE, which startplasma already took from the full cascade
+    std::string user = config_dir() + "/plasma-localerc";
+    config::forget(user);
+    std::string chain = config::get(user, "Translations", "LANGUAGE");
     std::string sys = config::get("/etc/locale.conf", "", "LANG");
     static bool first = true;
     if (!first && chain == g_lang_chain) return false;
