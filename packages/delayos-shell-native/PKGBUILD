@@ -1,0 +1,30 @@
+# 하는 일: 네이티브 Delay Shell(QML/JS 엔진 없는 셸)을 빌드해요. 예전 셸(delayos-shell) 옆에 깔리고,
+#          delay-shell-switch native 로 켤 때만 쓰여요. 소스는 이 폴더(meson.build, src/) 에 있어요.
+pkgname=delayos-shell-native
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='DelayOS native desktop shell (Wayland layer-shell, no QML): bar, Start, search, popups'
+arch=('x86_64')
+url='https://github.com/delayoslinux/delayos'
+license=('GPL-2.0-or-later')
+depends=('wayland' 'libxkbcommon' 'pixman' 'freetype2' 'harfbuzz' 'fontconfig' 'fribidi' 'systemd-libs' 'libpng' 'nanosvg' 'kio')
+makedepends=('meson' 'ninja' 'wayland-protocols' 'wlr-protocols' 'plasma-wayland-protocols' 'python')
+optdepends=('delayos-shell: glyphs and the QML shell to switch back to' 'noto-fonts-emoji: colour emoji' 'noto-fonts-cjk: CJK text')
+options=('!debug' 'strip' 'lto')
+
+build() {
+    local march=x86-64-v2
+    [[ ${DELAYOS_MARCH:-} == x86-64-v3 ]] && march=x86-64-v3
+    arch-meson "$startdir" build -Dmarch=$march -Db_lto=true \
+        -Dglyphs_js="$(realpath "$startdir/../../profile/airootfs/usr/lib/qt6/qml/org/delayos/shell/glyphs.js")"
+    meson compile -C build
+}
+
+check() {
+    # mixed-script render test (no Wayland needed)
+    ./build/delay-shell-native-textshot "$srcdir/textshot.png" 1.25
+}
+
+package() {
+    meson install -C build --destdir "$pkgdir"
+}

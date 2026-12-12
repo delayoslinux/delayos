@@ -1,0 +1,17 @@
+# 하는 일: 코어/바/예시 팝업(S1) 한국어 번역. 모듈마다 po/ko/<모듈>.po 파일이 따로 있어요.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ko\n"
+
+msgid "Search apps, settings and the web"
+msgstr "앱, 설정, 웹 검색"
+
+msgid "Start"
+msgstr "시작"
+
+msgid "Search"
+msgstr "검색"
+
+msgid "Task View"
+msgstr "작업 보기"

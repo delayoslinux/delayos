@@ -1,0 +1,2 @@
+option('march', type: 'string', value: 'x86-64-v2', description: 'x86-64-v2 for [delayos], x86-64-v3 for [delayos-v3]')
+option('glyphs_js', type: 'string', value: '', description: 'path of glyphs.js (default: the one in the repository profile)')
