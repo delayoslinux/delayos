@@ -31,7 +31,7 @@ def state():
     return {
         "mode": mode, "scheme": scheme, "accent": read_accent() or DEFAULT_ACCENT,
         "accentName": _t("AccentName", "블루"),
-        "layout": layout if layout in ("dock", "taskbar") else "taskbar",
+        "layout": layout if layout in ("split", "dock", "taskbar") else "taskbar",
         "autohide": kread("delayosrc", "Shell", "autohide", "false") == "true",
         "wallpaper": current_wallpaper(),
         "allapps": allapps_style(),

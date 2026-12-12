@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # DelayOS shell layout switcher (Settings > Personalisation > "Dock and taskbar").
 #
+#   delay-shell-layout split           floating dock in the middle + system group (tray, status, clock) at the right (default)
 #   delay-shell-layout dock            top bar + floating dock
-#   delay-shell-layout taskbar         one full-width bottom taskbar, no top bar (default)
+#   delay-shell-layout taskbar         one full-width bottom taskbar, no top bar
 #   delay-shell-layout autohide on|off auto-hide the dock (dock look only)
 #   delay-shell-layout look dark|light glass theme + window frame + colour scheme
 #   delay-shell-layout sync-look       make the glass theme + window frame match the current colour scheme
-#   delay-shell-layout status          prints "layout=dock|taskbar" and "autohide=true|false"
+#   delay-shell-layout status          prints "layout=split|dock|taskbar" and "autohide=true|false"
 #
 # Works live in the running Plasma session (plasmashell evaluateScript); the choice is stored in
 # ~/.config/delayosrc [Shell] so the Settings app can show it.
@@ -23,9 +24,12 @@ get() { cfg "$CFG" Shell "$1" "$2"; }      # awk (cfg below), not a kreadconfig6
 set_() { kwriteconfig6 --file "$CFG" --group Shell --key "$1" "$2"; }
 # [group] key of a KConfig file without a Qt program: $1 file $2 group $3 key $4 default
 cfg() {
-  local v
+  local v f files=()
+  # only files that exist: gawk stops at a missing one, so a missing /etc/xdg copy hid the user's value
+  for f in "/etc/xdg/$1" "${XDG_CONFIG_HOME:-$HOME/.config}/$1"; do [[ -r $f ]] && files+=("$f"); done
+  ((${#files[@]})) || { printf '%s\n' "$4"; return; }
   v=$(awk -v g="[$2]" -v k="$3" 'FNR == 1 { s = "" } /^\[/ { s = $0; next } s == g { i = index($0, "="); if (i && substr($0, 1, i - 1) == k) v = substr($0, i + 1) } END { print v }' \
-      "/etc/xdg/$1" "${XDG_CONFIG_HOME:-$HOME/.config}/$1" 2>/dev/null)
+      "${files[@]}" 2>/dev/null)
   printf '%s\n' "${v:-$4}"
 }
 
@@ -49,14 +53,18 @@ panels().forEach(function (p) {
     p.widgetIds.forEach(function (id) { try { var w = p.widgetById(id); if (w && w.globalShortcut) w.globalShortcut = ""; } catch (e) {} });
 });'
 
-apply_layout() { # $1 = dock|taskbar
+apply_layout() { # $1 = split|dock|taskbar
   local tpl ah
   ah=$(get autohide false)
   if [[ $1 == taskbar ]]; then
     tpl='loadTemplate("org.delayos.panel.taskbar");'
   else
-    tpl='loadTemplate("org.delayos.panel.topbar"); loadTemplate("org.delayos.panel.dock");'
-    [[ $ah == true ]] && tpl+=' panels().forEach(function(p){ if (p.widgets("org.delayos.dock").length && p.location == "bottom") p.hiding = "autohide"; });'
+    if [[ $1 == split ]]; then
+      tpl='loadTemplate("org.delayos.panel.dock"); loadTemplate("org.delayos.panel.system");'
+    else
+      tpl='loadTemplate("org.delayos.panel.topbar"); loadTemplate("org.delayos.panel.dock");'
+    fi
+    [[ $ah == true ]] && tpl+=' panels().forEach(function(p){ if (p.location == "bottom" && (p.widgets("org.delayos.dock").length || p.floating)) p.hiding = "autohide"; });'
   fi
   # 12-10: the panels are removed before the templates load: never without the templates (a partial update or a
   # deleted package left the desktop with no panel at all)
@@ -71,13 +79,14 @@ $tpl" >/dev/null
 }
 
 case "${1:-status}" in
-  dock|taskbar)
+  split|dock|taskbar)
     apply_layout "$1" ;;
   autohide)
     v=false; [[ ${2:-} == on || ${2:-} == true ]] && v=true
     set_ autohide "$v"
     mode=$([[ $v == true ]] && echo autohide || echo windowsgobelow)
-    ps_eval "panels().forEach(function(p){ var w = p.widgets(\"org.delayos.dock\"); if (w.length) { w[0].currentConfigGroup=[\"General\"]; if (w[0].readConfig(\"mode\") != \"taskbar\") p.hiding = \"$mode\"; } });" >/dev/null ;;
+    # the dock, and in the split layout also the system group (the other floating bottom panel)
+    ps_eval "panels().forEach(function(p){ var w = p.widgets(\"org.delayos.dock\"); var dock = false; if (w.length) { w[0].currentConfigGroup=[\"General\"]; dock = w[0].readConfig(\"mode\") != \"taskbar\"; } if (dock || (p.location == \"bottom\" && p.floating && p.widgets(\"org.delayos.status\").length)) p.hiding = \"$mode\"; });" >/dev/null ;;
   look)
     # dark|light: shell glass theme + window frame + colour scheme in one go (delay-darkmode may call this)
     if [[ ${2:-dark} == light ]]; then dt=DelayOS-Light; deco=DelayOS-Light; cs=DelayLight; else dt=DelayOS; deco=DelayOS; cs=DelayDark; fi
@@ -110,7 +119,7 @@ from sb import appearance; appearance.reapply_scheme()' >/dev/null 2>&1
       kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme "__aurorae__svg__$dt"
       "$Q" org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null 2>&1
     fi ;;
-  status)    echo "layout=$(get layout taskbar)"
+  status)    echo "layout=$(get layout taskbar)"   # no key: an install from before 12.12 (taskbar default); new users get "split" from the look-and-feel
     echo "autohide=$(get autohide false)" ;;
   *)
     sed -n '3,12p' "$0"; exit 1 ;;

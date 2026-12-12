@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [{ "Name": "DelayOS" }],
+        "Category": "",
+        "Description": "Floating dock in the middle, system group on the right",
+        "Description[ko]": "가운데 떠 있는 독, 오른쪽 시스템 묶음",
+        "Id": "org.delayos.split",
+        "License": "GPL-2.0+",
+        "Name": "DelayOS (Dock)",
+        "Name[ko]": "DelayOS (독)",
+        "Version": "2.0"
+    },
+    "X-Plasma-APIVersion": "2"
+}

@@ -89,8 +89,9 @@ SPage {
     Row {
         spacing: 10
         Layout.bottomMargin: 6
+        LayoutCard { label: qsTr("독"); split: true; selected: ap.st.layout === "split"; onClicked: pg.setLayout("split") }
         LayoutCard { label: qsTr("작업 표시줄"); taskbar: true; selected: pg.isTaskbar; onClicked: pg.setLayout("taskbar") }
-        LayoutCard { label: qsTr("독 및 상단 바"); selected: !pg.isTaskbar; onClicked: pg.setLayout("dock") }
+        LayoutCard { label: qsTr("독 및 상단 바"); selected: ap.st.layout === "dock"; onClicked: pg.setLayout("dock") }
     }
     SRow {
         key: "autohide"; icon: "view-fullscreen"; iconColor: Theme.accentText

@@ -1,4 +1,4 @@
-// 하는 일: "독" 과 "작업 표시줄" 중 하나를 고르는 그림 카드예요.
+// 하는 일: 배치("독", "작업 표시줄", "독 및 상단 바")를 고르는 그림 카드예요.
 // 부르는 곳: 설정 페이지 Personalisation (qml/pages/Personalisation.qml).
 import QtQuick
 import DelayUI
@@ -9,6 +9,7 @@ import "../controls"
 Rectangle {
     id: root
     property bool taskbar: false
+    property bool split: false     // dock in the middle + a separate system group at the right
     property bool selected: false
     property string label: ""
     signal clicked()
@@ -35,6 +36,12 @@ Rectangle {
             visible: !root.taskbar
             anchors.horizontalCenter: parent.horizontalCenter; y: 66
             width: 66; height: 10; radius: Theme.rXs; color: Qt.tint(Theme.accent, Qt.rgba(1, 1, 1, 0.42))
+        }
+        // system group (split): its own small pill at the right edge, same look as the dock
+        Rectangle {
+            visible: root.split
+            anchors.right: parent.right; anchors.rightMargin: 6; y: 66
+            width: 24; height: 10; radius: Theme.rXs; color: Qt.tint(Theme.accent, Qt.rgba(1, 1, 1, 0.42))
         }
         // taskbar
         Item {

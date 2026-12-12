@@ -1,6 +1,6 @@
-// 하는 일: 기본 배치("작업 표시줄")예요. 바탕 화면 설정을 쓰고 작업 표시줄 템플릿을 불러요.
+// 하는 일: "작업 표시줄" 배치예요 (설정에서 고를 수 있음; 기본은 org.delayos.split). 바탕 화면 설정을 쓰고 작업 표시줄 템플릿을 불러요.
 // 부르는 곳: Plasma 가 새 사용자의 첫 로그인 때 실행해요 (etc/xdg/kdeglobals 의 LookAndFeelPackage=org.delayos.taskbar).
-// DelayOS default layout ("Taskbar"): one full-width bar at the bottom.
+// DelayOS "Taskbar" layout (Settings › Personalisation): one full-width bar at the bottom.
 // Panels come from the layout templates so that /usr/local/bin/delay-shell-layout can rebuild them live.
 
 // ---- Desktop: Tide wallpaper, icons that stay where you put them ----
@@ -37,3 +37,6 @@ for (var i = 0; i < allDesktops.length; i++) {
 
 // ---- Full-width taskbar ----
 loadTemplate("org.delayos.panel.taskbar");
+
+// the Settings page and delay-shell-layout read the current layout from here
+try { ConfigFile("delayosrc", "Shell").writeEntry("layout", "taskbar"); } catch (e) {}

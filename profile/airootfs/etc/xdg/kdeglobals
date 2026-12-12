@@ -12,7 +12,7 @@ TerminalApplication=delay-terminal
 Theme=DelayOS
 
 [KDE]
-LookAndFeelPackage=org.delayos.taskbar
+LookAndFeelPackage=org.delayos.split
 widgetStyle=Breeze
 SingleClick=false
 # Snappier animations (1.0 = default; lower = faster)

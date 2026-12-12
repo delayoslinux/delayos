@@ -17,6 +17,9 @@ PlasmoidItem {
 
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
     preferredRepresentation: compactRepresentation
+    // 1 px slot in the panel (0 makes Plasma fall back to the panel thickness, 45 px): the popup host must
+    // not widen the "fit" system group of the split layout
+    Layout.minimumWidth: 1; Layout.preferredWidth: 1; Layout.maximumWidth: 1
     activationTogglesExpanded: false
     compactRepresentation: Item {
         Layout.minimumWidth: 0
