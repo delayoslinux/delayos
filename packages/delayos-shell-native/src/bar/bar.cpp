@@ -1,4 +1,6 @@
 // 하는 일: bar.h 구현. 치수와 색은 체크리스트 B-xx (shell-native-parity.md) 를 따라요.
+//          작업 표시줄 배치: 전체 너비 바 하나(앱 줄 가운데 + 오른쪽 StatusRow).
+//          split 배치(기본): 가운데 떠 있는 독(앱만) + 오른쪽 아래 떠 있는 SysGroup(StatusRow 만).
 #include "bar/bar.h"
 #include "bar/tasks.h"
 #include "core/config.h"
@@ -23,40 +25,191 @@ std::vector<std::pair<int, StatusFactory>> &status_reg() { static std::vector<st
 StatusReg::StatusReg(int order, StatusFactory f) { status_reg().push_back({order, f}); }
 }
 
-static constexpr float kPitch = 50, kTile = 40;
+static constexpr float kPitch = 50, kTile = 40, kBtnH = 36;
 static const Color kPanelDark = Color::rgb(0x1C1C1F), kPanelLight = Color::rgb(0xEEEEF1);
+
+static Color panel_colour() { return theme::get().dark ? kPanelDark : kPanelLight; }
+
+// Delay Light edge (B-06): 1 px accent line, alpha 0 → peak → 0, inset `inset` from both ends
+static void light_edge(Canvas &c, float w, float inset) {
+    const auto &t = theme::get();
+    float peak = t.dark ? .45f : .35f;
+    float len = w - 2 * inset;
+    if (len <= 0) return;
+    int steps = 64;
+    for (int i = 0; i < steps; i++) {
+        float u = (i + .5f) / steps;
+        float a = peak * (1 - std::fabs(u * 2 - 1));
+        c.fill(Rect{inset + len * float(i) / steps, 0, len / float(steps) + .5f, 1}, t.accent.with_alpha(a));
+    }
+}
+
+void paint_panel(Canvas &c, float w, float h, float radius) {
+    c.clear(Rect{0, 0, w, h});
+    c.round(Rect{0, 0, w, h}, radius, panel_colour());
+    light_edge(c, w, radius * .8f);
+}
+
+bool Bar::split_layout() {
+    return config::get("delayosrc", "Shell", "layout", "split") != "taskbar";
+}
+
+// ---------------------------------------------------------------- StatusRow
+
+StatusRow::StatusRow(std::function<void(const Rect &)> inval, std::function<void()> relayout)
+    : inval_(std::move(inval)), relayout_(std::move(relayout)) {
+    auto regs = bar::status_reg();
+    std::stable_sort(regs.begin(), regs.end(), [](auto &a, auto &b) { return a.first < b.first; });
+    for (auto &r : regs) {
+        StatusItem *s = r.second();
+        s->invalidate = [this, s] {
+            for (auto &e : ent_) if (e.s == s) { inval_(Rect{e.x - 2, 0, e.w + 4, h_}); return; }
+        };
+        s->relayout = [this] { relayout_(); };
+        items_.emplace_back(s);
+    }
+    minute_id_ = Loop::get().on_minute([this] { update_clock(); });
+}
+
+StatusRow::~StatusRow() { Loop::get().off_minute(minute_id_); }
+
+void StatusRow::update_clock() {
+    time_t now = time(nullptr);
+    tm t;
+    localtime_r(&now, &t);
+    char a[32], b[32];
+    strftime(a, sizeof a, "%H:%M", &t);
+    strftime(b, sizeof b, "%Y-%m-%d", &t);
+    time_.set(a, theme::T::fsSmall, Weight::Medium, scale_);
+    date_.set(b, theme::T::fsSmall, Weight::Normal, scale_);
+    float w = std::max(time_.width(), date_.width()) + 16;
+    if (clock_w_ > 0 && std::fabs(w - clock_w_) > .5f) { relayout_(); return; }   // width changed (rare)
+    inval_(Rect{clock_x_, 0, clock_w_, h_});
+}
+
+float StatusRow::measure(float h, float scale) {
+    h_ = h;
+    if (scale != scale_) { scale_ = scale; time_ = TextLayout(); }
+    if (time_.str().empty()) { clock_w_ = 0; update_clock(); }
+    clock_w_ = std::max(time_.width(), date_.width()) + 16;
+    float w = clock_w_;
+    for (auto &s : items_) w += s->width(h);
+    w_ = w;
+    return w;
+}
+
+void StatusRow::arrange() {
+    ent_.clear();
+    float x = x_;
+    for (auto &s : items_) {
+        float w = s->width(h_);
+        ent_.push_back({s.get(), x, w});
+        x += w;
+    }
+    clock_x_ = x;
+}
+
+int StatusRow::hit(float x, float y) const {
+    if (y < 0 || y >= h_) return -1;
+    for (size_t i = 0; i < ent_.size(); i++)
+        if (x >= ent_[i].x && x < ent_[i].x + ent_[i].w) return int(i);
+    if (x >= clock_x_ && x < clock_x_ + clock_w_) return kClock;
+    return -1;
+}
+
+void StatusRow::inval(int i) {
+    if (i == kClock) inval_(Rect{clock_x_, 0, clock_w_, h_});
+    else if (i >= 0 && i < int(ent_.size())) inval_(Rect{ent_[size_t(i)].x - 2, 0, ent_[size_t(i)].w + 4, h_});
+}
+
+void StatusRow::paint(Canvas &c, const Rect &dirty) {
+    const auto &t = theme::get();
+    for (size_t i = 0; i < ent_.size(); i++) {
+        const E &e = ent_[i];
+        if (e.x > dirty.x + dirty.w || e.x + e.w < dirty.x) continue;
+        e.s->paint(c, Rect{e.x, (h_ - kBtnH) / 2, e.w, kBtnH}, int(i) == hover_, int(i) == press_);
+    }
+    if (clock_x_ > dirty.x + dirty.w || clock_x_ + clock_w_ < dirty.x) return;
+    // clock: time over date, right aligned; the date one step quieter than the time
+    bool open = false;
+    if (Popup *p = popups::get("calendar", false)) open = p->visible();
+    Color bg = press_ == kClock ? t.pressed() : (hover_ == kClock || open) ? t.hover() : Color{};
+    if (bg.a) c.round(Rect{clock_x_, (h_ - kBtnH) / 2, clock_w_, kBtnH}, theme::T::rSm, bg);
+    Color fg = t.dark ? Color::rgb(0xF7F7F8) : Color::rgb(0x1B1B1F);
+    float lh = time_.height();
+    float top = (h_ - lh * 2) / 2;
+    c.text(time_, clock_x_ + clock_w_ - 8 - time_.width(), top + time_.ascent(), fg);
+    c.text(date_, clock_x_ + clock_w_ - 8 - date_.width(), top + lh + date_.ascent(), fg.with_alpha(.72f));
+}
+
+void StatusRow::motion(float x, float y) {
+    int h = hit(x, y);
+    if (h == hover_) return;
+    inval(hover_);
+    hover_ = h;
+    inval(hover_);
+}
+
+void StatusRow::leave() {
+    inval(hover_);
+    hover_ = -1;
+    if (press_ >= 0) { inval(press_); press_ = -1; }
+}
+
+void StatusRow::button(uint32_t button, bool pressed, float x, float y) {
+    int h = hit(x, y);
+    if (pressed) { press_ = h; inval(h); return; }
+    int p = press_;
+    press_ = -1;
+    inval(p);
+    if (p != h || h < 0) return;
+    if (h == kClock) { if (button == BTN_LEFT) popups::toggle("calendar"); return; }
+    ent_[size_t(h)].s->click(button);
+}
+
+void StatusRow::axis(float dy) {
+    if (hover_ >= 0 && hover_ < int(ent_.size())) ent_[size_t(hover_)].s->scroll(dy);
+}
+
+// ---------------------------------------------------------------- Bar
 
 bool Bar::Item::active() const {
     for (auto *w : wins) if (w->active()) return true;
     return false;
 }
 
-Bar::Bar(Output *o) : Surface([o] {
+static LayerSpec bar_spec(Output *o, bool split) {
     LayerSpec s;
     s.layer = LayerSpec::Top;
-    s.anchor = LayerSpec::AnchorBottom | LayerSpec::AnchorLeft | LayerSpec::AnchorRight;
-    s.height = kHeight;
-    s.exclusive = kHeight;
-    s.ns = "delayos-bar";
     s.output = o;
+    s.ns = "delayos-bar";
+    if (split) {
+        // floating dock: bottom centre, as wide as its row (set in layout), reserves nothing (B-02/B-03)
+        s.anchor = LayerSpec::AnchorBottom;
+        s.width = 506;
+        s.height = Bar::kDockH;
+        s.exclusive = 0;
+        s.margin[2] = Bar::kDockGap;
+    } else {
+        s.anchor = LayerSpec::AnchorBottom | LayerSpec::AnchorLeft | LayerSpec::AnchorRight;
+        s.height = Bar::kHeight;
+        s.exclusive = Bar::kHeight;
+    }
     return s;
-}()) {
+}
+
+Bar::Bar(Output *o) : Bar(o, split_layout()) {}
+
+Bar::Bar(Output *o, bool split) : Surface(bar_spec(o, split)), split_(split) {
     pins_ = config::get_list("delayosrc", "Dock", "launchers");
     if (pins_.empty()) pins_ = {"applications:org.delayos.Files.desktop", "applications:org.delayos.TaskManager.desktop", "applications:org.delayos.Store.desktop"};
     for (auto &p : pins_) {
         if (!p.compare(0, 13, "applications:")) p = p.substr(13);
         if (p.size() > 8 && !p.compare(p.size() - 8, 8, ".desktop")) p.resize(p.size() - 8);
     }
-    auto regs = bar::status_reg();
-    std::sort(regs.begin(), regs.end(), [](auto &a, auto &b) { return a.first < b.first; });
-    for (auto &r : regs) {
-        StatusItem *s = r.second();
-        s->invalidate = [this] { invalidate(); };
-        s->relayout = [this] { layout(); invalidate(); };
-        status_.emplace_back(s);
-    }
+    if (split_) sys_ = std::make_unique<SysGroup>(o);
+    else row_ = std::make_unique<StatusRow>([this](const Rect &r) { invalidate(r); }, [this] { layout(); invalidate(); });
     task_conn_ = tasks::changed.connect([this] { rebuild(); });
-    minute_id_ = Loop::get().on_minute([this] { update_clock(); });
     theme_conn_ = theme::changed.connect([this] { invalidate(); });
     rebuild();
     show();
@@ -65,7 +218,6 @@ Bar::Bar(Output *o) : Surface([o] {
 Bar::~Bar() {
     tasks::changed.disconnect(task_conn_);
     theme::changed.disconnect(theme_conn_);
-    Loop::get().off_minute(minute_id_);
 }
 
 void Bar::rebuild() {
@@ -94,80 +246,55 @@ void Bar::rebuild() {
     invalidate();
 }
 
-void Bar::update_clock() {
-    time_t now = time(nullptr);
-    tm t;
-    localtime_r(&now, &t);
-    char a[32], b[32];
-    strftime(a, sizeof a, "%H:%M", &t);
-    strftime(b, sizeof b, "%Y-%m-%d", &t);
-    float s = scale();
-    time_.set(a, theme::T::fsSmall, Weight::Normal, s);
-    date_.set(b, theme::T::fsSmall, Weight::Normal, s);
-    invalidate(Rect{clock_x_, 0, clock_w_, float(h_)});
-}
-
 void Bar::layout() {
-    // centred row (B-10): Start, Search, Task View, apps, trailing slot (B-12/B-13)
+    // row (B-08/B-10): Start, Search, Task View, apps, trailing slot (B-12/B-13)
     bool unpinned = false;
     for (auto &i : items_) if (i.kind == App && !i.pinned) unpinned = true;
     float row = 1;
     for (auto &i : items_) {
-        if (i.kind == Trailing) i.w = unpinned ? 5 : 55;
-        else if (i.kind != Status) i.w = kPitch;
+        i.w = i.kind == Trailing ? (unpinned ? 5 : 55) : kPitch;
         row += i.w;
     }
     if (unpinned) row += 8;
-    float x = std::round((w_ - row) / 2) + 1;
+    row_w_ = row;
+    // split: the dock window is exactly the row (B-09), items from x = 1; taskbar: row centred on the screen
+    float x = split_ ? 1 : std::round((w_ - row) / 2) + 1;
     bool gap_done = false;
     for (auto &i : items_) {
         if (i.kind == App && !i.pinned && !gap_done) { x += 8; gap_done = true; }
         i.x = x;
         x += i.w;
     }
-    // right side: status items then the clock, 8 px from the edge
-    float s = scale();
-    if (time_.str().empty()) update_clock();
-    clock_w_ = std::max(time_.width(), date_.width()) + 16;
-    clock_x_ = w_ - 8 - clock_w_;
-    float rx = clock_x_;
-    for (auto it = status_.rbegin(); it != status_.rend(); ++it) rx -= (*it)->width(float(h_));
-    // status items are appended as Status entries for hit testing (kept after Trailing)
-    items_.erase(std::remove_if(items_.begin(), items_.end(), [](const Item &i) { return i.kind == Status; }), items_.end());
-    for (auto &st : status_) {
-        Item i{Status};
-        i.status = st.get();
-        i.x = rx;
-        i.w = st->width(float(h_));
-        rx += i.w;
-        items_.push_back(i);
+    if (split_) {
+        int want = int(std::ceil(row));
+        if (want != spec_.width) set_size(want, kDockH);
+        return;
     }
+    // taskbar: the status row and the clock at the right, 8 px from the edge
+    if (w_ > 0) row_->place(w_ - 8 - row_->measure(float(h_), scale()));
 }
 
 void Bar::resized() {
-    time_ = TextLayout();
     layout();
 }
 
 bool Bar::animating() { return false; }
 
 Rect Bar::tile(const Item &it) const {
-    if (it.kind == Status) return {it.x, (h_ - 36) / 2.f, it.w, 36};
     return {it.x + (it.w - kTile) / 2, (h_ - kTile) / 2.f, kTile, kTile};
 }
 
 int Bar::hit(float x, float y) const {
+    if (y < 0 || y >= h_) return -1;
     for (size_t i = 0; i < items_.size(); i++) {
         const Item &it = items_[i];
         if (it.kind == Trailing) continue;
-        if (x >= it.x && x < it.x + it.w && y >= 0 && y < h_) return int(i);
+        if (x >= it.x && x < it.x + it.w) return int(i);
     }
-    if (x >= clock_x_ && x < clock_x_ + clock_w_) return 1000;   // clock
     return -1;
 }
 
 void Bar::item_rect_invalidate(int i) {
-    if (i == 1000) { invalidate(Rect{clock_x_, 0, clock_w_, float(h_)}); return; }
     if (i < 0 || i >= int(items_.size())) return;
     invalidate(Rect{items_[size_t(i)].x - 2, 0, items_[size_t(i)].w + 4, float(h_)});
 }
@@ -178,11 +305,7 @@ void Bar::paint_item(Canvas &c, const Item &it, int idx) {
     bool open = false;
     if (it.kind == Start) if (Popup *p = popups::get("start", false)) open = p->visible();
     Color bg = idx == press_ ? t.pressed() : (idx == hover_ || open) ? t.hover() : Color{};
-    if (it.kind == Status) {
-        it.status->paint(c, r, idx == hover_, idx == press_);
-        return;
-    }
-    if (bg.a) c.round(r, it.kind == App ? theme::T::rSm : 10, bg);
+    if (bg.a && it.kind != Trailing) c.round(r, it.kind == App ? theme::T::rSm : 10, bg);
     float s = c.scale();
     auto draw_glyph = [&](const char *name, float size, float stroke) {
         int px = int(std::lround(size * s));
@@ -212,38 +335,29 @@ void Bar::paint_item(Canvas &c, const Item &it, int idx) {
         }
         break;
     }
-    default: break;
+    case Trailing:
+        // B-12: the empty slot hint, only when no unpinned app runs
+        if (it.w > 10) c.round(Rect{it.x + 14, (h_ - 30) / 2.f, 20, 30}, theme::T::rXs, t.dark ? Color::black(.13f) : Color::black(.05f));
+        break;
     }
 }
 
 void Bar::paint(Canvas &c, const Rect &dirty) {
-    const auto &t = theme::get();
-    c.fill_src(Rect{0, 0, float(w_), float(h_)}, t.dark ? kPanelDark : kPanelLight);
-    // Delay Light edge along the top (B-06, radius 0 in taskbar mode): accent, alpha 0 → .45 → 0
-    float peak = t.dark ? .45f : .35f;
-    int steps = 64;
-    for (int i = 0; i < steps; i++) {
-        float u = (i + .5f) / steps;
-        float a = peak * (1 - std::fabs(u * 2 - 1));
-        c.fill(Rect{w_ * float(i) / steps, 0, w_ / float(steps) + .5f, 1}, t.accent.with_alpha(a));
+    if (split_) paint_panel(c, float(w_), float(h_), theme::T::rLg);
+    else {
+        c.fill_src(Rect{0, 0, float(w_), float(h_)}, panel_colour());
+        light_edge(c, float(w_), 0);   // radius 0 in taskbar mode (B-06)
     }
     for (size_t i = 0; i < items_.size(); i++) {
         const Item &it = items_[i];
         if (it.x > dirty.x + dirty.w || it.x + it.w < dirty.x) continue;
         paint_item(c, it, int(i));
     }
-    // clock: time over date, right aligned (SA taskbar)
-    if (clock_x_ < dirty.x + dirty.w) {
-        Color fg = t.dark ? Color::rgb(0xF7F7F8) : Color::rgb(0x1B1B1F);
-        if (hover_ == 1000) c.round(Rect{clock_x_, (h_ - 36) / 2.f, clock_w_, 36}, theme::T::rSm, t.hover());
-        float lh = time_.height();
-        float top = (h_ - lh * 2) / 2;
-        c.text(time_, clock_x_ + clock_w_ - 8 - time_.width(), top + time_.ascent(), fg);
-        c.text(date_, clock_x_ + clock_w_ - 8 - date_.width(), top + lh + date_.ascent(), fg);
-    }
+    if (row_) row_->paint(c, dirty);
 }
 
 void Bar::pointer_motion(float x, float y) {
+    if (row_) row_->motion(x, y);
     int h = hit(x, y);
     if (h == hover_) return;
     item_rect_invalidate(hover_);
@@ -252,19 +366,20 @@ void Bar::pointer_motion(float x, float y) {
 }
 
 void Bar::pointer_leave() {
+    if (row_) row_->leave();
     item_rect_invalidate(hover_);
     hover_ = -1;
     if (press_ >= 0) { item_rect_invalidate(press_); press_ = -1; }
 }
 
 void Bar::pointer_button(uint32_t button, bool pressed, float x, float y) {
+    if (row_) row_->button(button, pressed, x, y);
     int h = hit(x, y);
     if (pressed) { press_ = h; item_rect_invalidate(h); return; }
     int p = press_;
     press_ = -1;
     item_rect_invalidate(p);
     if (p != h || h < 0) return;
-    if (h == 1000) { if (button == BTN_LEFT) popups::toggle("calendar"); return; }
     Item &it = items_[size_t(h)];
     switch (it.kind) {
     case Start: popups::toggle(button == BTN_RIGHT ? "winx" : "start"); break;
@@ -282,13 +397,50 @@ void Bar::pointer_button(uint32_t button, bool pressed, float x, float y) {
             }
         }
         break;
-    case Status: it.status->click(button); break;
     default: break;
     }
 }
 
 void Bar::pointer_axis(float, float dy) {
-    if (hover_ >= 0 && hover_ < int(items_.size()) && items_[size_t(hover_)].kind == Status) items_[size_t(hover_)].status->scroll(dy);
+    if (row_) row_->axis(dy);
+}
+
+// ---------------------------------------------------------------- SysGroup
+
+static constexpr float kSysPad = 6;   // inner padding left/right, like the dock's tiles inside their 50 px slots
+
+SysGroup::SysGroup(Output *o) : Surface([o] {
+    LayerSpec s;
+    s.layer = LayerSpec::Top;
+    s.anchor = LayerSpec::AnchorBottom | LayerSpec::AnchorRight;
+    s.width = 200;
+    s.height = Bar::kDockH;
+    s.exclusive = 0;
+    s.margin[1] = Bar::kDockGap;
+    s.margin[2] = Bar::kDockGap;
+    s.ns = "delayos-system";
+    s.output = o;
+    return s;
+}()), row_([this](const Rect &r) { invalidate(r); }, [this] { fit(); invalidate(); }) {
+    theme_conn_ = theme::changed.connect([this] { invalidate(); });
+    fit();
+    show();
+}
+
+SysGroup::~SysGroup() { theme::changed.disconnect(theme_conn_); }
+
+void SysGroup::fit() {
+    float w = row_.measure(float(Bar::kDockH), scale()) + 2 * kSysPad;
+    row_.place(kSysPad);
+    int want = int(std::ceil(w));
+    if (want != spec_.width) set_size(want, Bar::kDockH);
+}
+
+void SysGroup::resized() { fit(); }
+
+void SysGroup::paint(Canvas &c, const Rect &dirty) {
+    paint_panel(c, float(w_), float(h_), theme::T::rLg);
+    row_.paint(c, dirty);
 }
 
 } // namespace ds

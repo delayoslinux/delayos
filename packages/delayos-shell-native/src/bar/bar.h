@@ -1,4 +1,5 @@
 // 하는 일: 아래쪽 작업 표시줄/독(모니터마다 하나). 시작, 검색, 작업 보기, 고정/실행 중 앱, 오른쪽 상태 영역, 시계.
+//          "split" 배치(기본)에서는 독에 앱만 있고, 상태 영역과 시계는 오른쪽 끝의 따로 떠 있는 시스템 묶음(SysGroup)에 있어요.
 //          오른쪽 상태 영역 칸은 다른 모듈이 bar::add_status() 로 끼워 넣어요 (S3 트레이/네트워크/소리, S4 게임 모드 …).
 // 부르는 곳: core/main.cpp (출력마다 Bar 를 만들어요).
 #pragma once
@@ -32,6 +33,42 @@ using StatusFactory = StatusItem *(*)();
 struct StatusReg { StatusReg(int order, StatusFactory f); };
 }
 
+// The system row: the registered status items (tray, IME 한/A, network, volume, battery …) and the
+// two-line clock (time over date). Lives at the right end of the taskbar, or alone in the system group
+// surface of the split layout. Not a surface itself: the owner forwards pointer events and paints it.
+class StatusRow {
+public:
+    StatusRow(std::function<void(const Rect &)> inval, std::function<void()> relayout);
+    ~StatusRow();
+    float measure(float h, float scale);    // logical width of the whole row (items + clock)
+    void place(float x) { x_ = x; arrange(); }
+    float x() const { return x_; }
+    float width() const { return w_; }
+    bool contains(float x) const { return x >= x_ && x < x_ + w_; }
+    void paint(Canvas &c, const Rect &dirty);
+    void motion(float x, float y);
+    void leave();
+    void button(uint32_t button, bool pressed, float x, float y);
+    void axis(float dy);
+    static constexpr int kClock = 1000;
+
+private:
+    struct E { StatusItem *s; float x, w; };
+    std::vector<std::unique_ptr<StatusItem>> items_;
+    std::vector<E> ent_;
+    TextLayout time_, date_;
+    float x_ = 0, w_ = 0, h_ = 0, scale_ = 1, clock_x_ = 0, clock_w_ = 0;
+    int hover_ = -1, press_ = -1, minute_id_ = -1;
+    std::function<void(const Rect &)> inval_;
+    std::function<void()> relayout_;
+    void arrange();
+    void update_clock();
+    int hit(float x, float y) const;
+    void inval(int i);
+};
+
+class SysGroup;
+
 class Bar : public Surface {
 public:
     explicit Bar(Output *o);
@@ -44,10 +81,16 @@ public:
     void pointer_leave() override;
     void pointer_button(uint32_t button, bool pressed, float x, float y) override;
     void pointer_axis(float dx, float dy) override;
-    static constexpr int kHeight = 43;   // taskbar mode (B-04)
+    static constexpr int kHeight = 43;     // taskbar mode (B-04)
+    static constexpr int kDockH = 47;      // dock / system group (B-02)
+    static constexpr int kDockGap = 17;    // floating gap to the screen edge (B-03)
+    // delayosrc [Shell] layout: "taskbar" = one full-width bar; anything else = split (centred dock with
+    // the apps only + the separate system group at the right). "dock" (top bar + dock) is split too until
+    // the native top bar exists.
+    static bool split_layout();
 
 private:
-    enum Kind { Start, Search, TaskView, App, Trailing, Status };
+    enum Kind { Start, Search, TaskView, App, Trailing };
     struct Item {
         Kind kind;
         float x = 0, w = 0;
@@ -55,24 +98,46 @@ private:
         std::string icon;                 // Icon= of its .desktop file (else the id)
         bool pinned = false;
         std::vector<tasks::Window *> wins;
-        StatusItem *status = nullptr;
         bool active() const;
     };
+    Bar(Output *o, bool split);
+    const bool split_;
     std::vector<Item> items_;
-    std::vector<std::unique_ptr<StatusItem>> status_;
+    std::unique_ptr<StatusRow> row_;      // taskbar mode only
+    std::unique_ptr<SysGroup> sys_;       // split mode only
     std::vector<std::string> pins_;
     int hover_ = -1, press_ = -1;
-    int task_conn_ = -1, minute_id_ = -1, theme_conn_ = -1;
-    TextLayout time_, date_;
-    float clock_x_ = 0, clock_w_ = 0;
-    uint64_t anim_start_ = 0;
+    int task_conn_ = -1, theme_conn_ = -1;
+    float row_w_ = 0;                     // width of the item row (the dock's width in split mode)
     void rebuild();                     // items from pins + windows
     void layout();
-    void update_clock();
     int hit(float x, float y) const;
     void item_rect_invalidate(int i);
     Rect tile(const Item &it) const;
     void paint_item(Canvas &c, const Item &it, int idx);
 };
+
+// split layout: the floating system group at the bottom-right, same height, colour, radius and light
+// edge as the dock, as wide as its row
+class SysGroup : public Surface {
+public:
+    explicit SysGroup(Output *o);
+    ~SysGroup() override;
+    void paint(Canvas &c, const Rect &dirty) override;
+    void resized() override;
+    void pointer_motion(float x, float y) override { row_.motion(x, y); }
+    void pointer_enter(float x, float y) override { row_.motion(x, y); }
+    void pointer_leave() override { row_.leave(); }
+    void pointer_button(uint32_t b, bool p, float x, float y) override { row_.button(b, p, x, y); }
+    void pointer_axis(float, float dy) override { row_.axis(dy); }
+
+private:
+    StatusRow row_;
+    int theme_conn_ = -1;
+    void fit();
+};
+
+// floating DelayOS panel body: rounded panel colour + Delay Light top edge (B-05/B-06)
+void paint_panel(Canvas &c, float w, float h, float radius);
 
 } // namespace ds
