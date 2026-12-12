@@ -108,6 +108,18 @@ if [[ $(pacman -Qq yay 2>/dev/null) != yay ]]; then
 fi
 
 BUILT=()
+# First ELF file of installed package $1 that needs a library no package provides any more. yay reuses the
+# package it built earlier (~/.cache/yay) as long as the AUR version is the same, even after an Arch library it
+# links got a new soname: 2026.12.12, kpmcore 26.12 has libkpmcore.so.14, the calamares 3.4.2-2 built on 12-03
+# still wanted .13 and the installer of the ISO did not start.
+aur_missing_lib() {
+  local f
+  while read -r f; do
+    [[ -f $f && ! -L $f && $(head -c4 "$f" 2>/dev/null) == $'\x7fELF' ]] || continue
+    [[ $(ldd "$f" 2>/dev/null) == *'not found'* ]] && { echo "$f"; return 0; }
+  done < <(pacman -Qlq "$1" 2>/dev/null)
+  return 1
+}
 # "name@pool" (round 18 diet): built for the [delayos] pool only (installed on demand, e.g. the Android
 # helpers with the first Android app), not put into the image
 POOLONLY=()
@@ -118,6 +130,11 @@ while read -r line; do
   [[ $line == *@pool ]] && { line="${line%@pool}"; POOLONLY+=("$line"); }
   log "AUR: $line"
   if as_builder "yay -S --noconfirm --needed --answerdiff None --answerclean None --removemake=false $line"; then
+    if bad=$(aur_missing_lib "$line"); then
+      log "$line was built against libraries that are gone ($bad): building it again"
+      as_builder "yay -S --noconfirm --rebuild --answerdiff None --answerclean None --removemake=false $line" \
+        && ! aur_missing_lib "$line" >/dev/null || die "$line still needs a library that is gone after building it again"
+    fi
     BUILT+=("$line")
   elif (( optional )); then
     warn "$line failed to build - skipping (optional)"
