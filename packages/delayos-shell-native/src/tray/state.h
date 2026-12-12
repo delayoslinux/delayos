@@ -19,6 +19,8 @@ struct Net {
     bool wired = false;         // the shown active connection is ethernet
     bool connected = false;     // any active connection
     std::string name;           // active connection name (first wireless wins, else first ethernet)
+    uint32_t mbps = 0;          // link speed of that connection's device (wired Speed, Wi-Fi Bitrate), 0 = unknown
+    std::string ip4, ip6;       // first address of each (shown masked until clicked)
 };
 struct Bt { bool available = false, on = false; };
 struct Bat {

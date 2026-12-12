@@ -1,10 +1,12 @@
 // 하는 일: kit.h 구현.
 #include "session/kit.h"
+#include "bar/bar.h"
 #include "core/config.h"
 #include "core/log.h"
 #include "core/loop.h"
 #include "gfx/glyphs.h"
 #include "gfx/image.h"
+#include "wl/wl.h"
 #include <cerrno>
 #include <csignal>
 #include <cmath>
@@ -363,3 +365,25 @@ bool authorized(const char *action) {
 }
 
 } // namespace ds::s3
+
+namespace ds::s3 {
+BarEdge bar_edge() {
+    bool split = config::get("delayosrc", "Shell", "layout", "split") != "taskbar";
+    if (split) return {true, Bar::kDockGap + Bar::kDockH + 10, Bar::kDockGap};
+    return {false, Bar::kHeight + 10, 12};
+}
+}
+namespace ds::s3 {
+float out_lw() {
+    auto &o = Wl::get().outputs;
+    if (o.empty()) return 1920;
+    if (o[0]->lw) return float(o[0]->lw);
+    return o[0]->width ? float(o[0]->width) : 1920.f;
+}
+float out_lh() {
+    auto &o = Wl::get().outputs;
+    if (o.empty()) return 1080;
+    if (o[0]->lh) return float(o[0]->lh);
+    return o[0]->height ? float(o[0]->height) : 1080.f;
+}
+}

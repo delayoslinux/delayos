@@ -63,7 +63,8 @@ void Menu::popup(std::vector<MenuItem> items, const MenuStyle &st, uint32_t anch
     set_size(int(st_.width), int(content_height() + .5f));
     text_.assign(items_.size(), TextLayout());
     header_ = TextLayout();
-    if (visible()) { resized(); invalidate(); }
+    resized();                            // texts: a same-size reopen gets no configure (no resized call)
+    if (visible()) invalidate();
     open();
 }
 

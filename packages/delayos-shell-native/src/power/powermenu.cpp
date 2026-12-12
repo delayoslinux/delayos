@@ -52,7 +52,7 @@ void power_menu(uint32_t anchor, int mx, int my, Popup *owner) {
     session::refresh();   // logind answers before a human can move to a row; the menu follows changed
     if (!g_menu) g_menu = std::make_unique<Menu>();
     // capabilities were fetched at shell start (status area), so the rows are right on the first open
-    g_menu->popup(items(owner), MenuStyle::power(), anchor, mx, my, owner);
+    g_menu->popup(items(owner), MenuStyle::power(), anchor, mx, my, owner, nullptr, true);
 }
 bool power_menu_open() { return g_menu && g_menu->visible(); }
 bool power_menu_key(const KeyEvent &e) { return g_menu && g_menu->forward_key(e); }

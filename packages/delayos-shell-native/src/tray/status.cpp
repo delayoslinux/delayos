@@ -43,7 +43,7 @@ std::unique_ptr<Menu> g_bar_menu;
 void bar_menu(float x, float bar_w) {
     if (g_bar_menu && g_bar_menu->visible()) { g_bar_menu->dismiss(); return; }
     if (!g_bar_menu) g_bar_menu = std::make_unique<Menu>();
-    std::string layout = config::get("delayosrc", "Shell", "layout", "taskbar");
+    BarEdge e = bar_edge();
     std::vector<MenuItem> v;
     auto add = [&v](const char *t, const char *g, std::function<void()> f) {
         MenuItem m; m.text = t; m.glyph = g; m.act = std::move(f); v.push_back(std::move(m));
@@ -54,7 +54,7 @@ void bar_menu(float x, float bar_w) {
              [](sd_bus_message *m) { sd_bus_message_append(m, "s", "Show Desktop"); }, {});
     });
     MenuItem sep; sep.separator = true; v.push_back(sep);
-    bool taskbar = layout == "taskbar";
+    bool taskbar = !e.split;
     add(taskbar ? _("Switch to dock") : _("Switch to taskbar"), "arrow-left-right",
         [taskbar] { launch::run({"setsid", "-f", "delay-shell-layout", taskbar ? "split" : "taskbar"}); });
     add(_("Settings"), "settings", [] { launch::app("org.delayos.Settings"); });
@@ -62,9 +62,10 @@ void bar_menu(float x, float bar_w) {
     st.width = 216;
     float h = 12 + 34 * 4 + 9;
     (void)h;
-    // CM-41: above the bar (bottom 8 px above it), left edge at the pointer, kept on screen
-    int left = int(std::min(x, bar_w - st.width - 8));
-    g_bar_menu->popup(std::move(v), st, LayerSpec::AnchorBottom | LayerSpec::AnchorLeft, std::max(8, left), 8);
+    // CM-41: above the bar / system group, left edge at the pointer, kept on screen (x is bar-surface relative)
+    float ox = e.split ? out_lw() - float(e.right) - bar_w + x : x;
+    int left = int(std::min(ox, out_lw() - st.width - 8));
+    g_bar_menu->popup(std::move(v), st, LayerSpec::AnchorBottom | LayerSpec::AnchorLeft, std::max(8, left), e.bottom, nullptr, nullptr, true);
 }
 
 // common base: hover/press colours, CC/calendar toggle, right-click menu
@@ -163,9 +164,17 @@ public:
     bool perf() const { return theme::get().perf_mode == "performance"; }
     const char *net_glyph() const {
         const auto &n = st::net();
-        if (n.wired) return "wired";
-        if (!n.connected) return "wifi-off";
+        if (n.wired) return "ethernet";
+        if (!n.connected) return n.wifi_hw ? "wifi-off" : "ethernet";   // no Wi-Fi: the cable is what is missing
         return "wifi";
+    }
+    // hover text (the bar shows it once StatusItem has tooltip()): connection name and speed, never the IP
+    std::string tooltip() {
+        const auto &n = st::net();
+        if (!n.connected) return n.wifi_hw ? _("Not connected") : _("Network cable unplugged");
+        std::string t = n.name.empty() ? (n.wired ? std::string(_("Ethernet")) : std::string("Wi-Fi")) : n.name;
+        if (n.mbps) { char b[32]; snprintf(b, sizeof b, " \u00b7 %u Mb/s", n.mbps); t += b; }
+        return t;
     }
     const char *vol_glyph() const {
         const auto &a = st::audio();
@@ -185,7 +194,12 @@ public:
         Color f = fg();
         float x = r.x + 8;
         if (perf()) { glyph(c, "zap", Rect{x, r.y, 13, r.h}, 13, theme::get().accent, 1.4f); x += 13 + 14; }
-        glyph(c, net_glyph(), Rect{x, r.y, 14, r.h}, 14, f); x += 14 + 14;
+        {
+            const auto &n = st::net();
+            bool off = !n.connected && !n.wifi_hw;   // wired-only machine, cable out: dimmed
+            glyph(c, net_glyph(), Rect{x, r.y, 14, r.h}, 14, off ? f.with_alpha(.4f) : f);
+        }
+        x += 14 + 14;
         glyph(c, vol_glyph(), Rect{x, r.y, 14, r.h}, 14, f); x += 14;
         const auto &b = st::bat();
         if (b.present) {

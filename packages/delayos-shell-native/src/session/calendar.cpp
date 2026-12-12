@@ -71,10 +71,10 @@ public:
         vy_ = ty_; vm_ = tm_;                // CA-09: reset to the current month
         hover_ = press_ = -1;
         swap_ = Anim();
-        std::string layout = config::get("delayosrc", "Shell", "layout", "taskbar");
-        bool top = layout == "dock";
-        spec_.anchor = (top ? LayerSpec::AnchorTop : LayerSpec::AnchorBottom) | LayerSpec::AnchorRight;
-        set_margin(top ? 6 : 0, 12, top ? 0 : 10, 0);
+        BarEdge e = bar_edge();
+        spec_.anchor = LayerSpec::AnchorBottom | LayerSpec::AnchorRight;
+        set_exclusive(-1);
+        set_margin(0, e.right, e.bottom, 0);
         if (minute_ < 0) minute_ = Loop::get().on_minute([this] {
             int d = td_;
             today();

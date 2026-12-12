@@ -44,10 +44,10 @@ int mode_index(const std::string &m) {   // CC-45: old names map to the new ones
 
 enum Hot {
     H_NONE = 0, H_WIFI_C, H_WIFI_T, H_BT_C, H_BT_T, H_DARK, H_FOCUS, H_SEG0, H_SEG1, H_SEG2, H_GAME_C, H_GAME_T,
-    H_BR, H_SND, H_SND_GLYPH, H_SND_TITLE, H_CAP, H_SET, H_LOCK, H_POWER, H_DESK_ADD, H_SCRIM, H_CANCEL, H_OK,
+    H_BR, H_SND, H_SND_GLYPH, H_SND_TITLE, H_CAP, H_SET, H_LOCK, H_POWER, H_DESK_ADD, H_SCRIM, H_CANCEL, H_OK, H_IP,
     H_SINK = 100, H_DESK = 200,
 };
-enum BlockKind { B_TOP, B_POWER, B_BRIGHT, B_SOUND, B_SINKS, B_BUTTONS, B_DESK, B_NOTES, B_BATTERY };
+enum BlockKind { B_TOP, B_NET, B_POWER, B_BRIGHT, B_SOUND, B_SINKS, B_BUTTONS, B_DESK, B_NOTES, B_BATTERY };
 
 struct Slider {
     float local = 0;         // shown value 0..1
@@ -72,7 +72,7 @@ public:
         boot();
         st::start();
         auto relay = [this] { if (visible()) relayout(); else dirty_ = true; };
-        conns_[0] = st::net_changed.connect([this] { if (visible()) { texts(); invalidate_block(B_TOP); } else dirty_ = true; });
+        conns_[0] = st::net_changed.connect([this] { if (visible()) relayout(); else dirty_ = true; });
         conns_[1] = st::bt_changed.connect([this] { if (visible()) { texts(); invalidate_block(B_TOP); } else dirty_ = true; });
         conns_[2] = st::audio_changed.connect([this, relay] { if (!snd_.holding) snd_.local = std::min(1.f, st::audio().vol); relay(); });
         conns_[3] = st::bright_changed.connect([this, relay] {
@@ -100,14 +100,16 @@ public:
     void opened() override {
         banner::hold();                     // NT-15: no banners while open, pending ones go to the list
         sinks_open_ = false;                // CC-07
+        reveal_ip_ = false;                // privacy: masked again on every open (screenshots, streaming)
         pending_ = -1; card_out_ = false;
         scroll_ = 0;
         hover_ = press_ = -1;
-        // placement (CC-03): dock layout (top bar) → below it; else above the bottom bar
-        std::string layout = config::get("delayosrc", "Shell", "layout", "taskbar");
-        top_ = layout == "dock";
-        spec_.anchor = (top_ ? LayerSpec::AnchorTop : LayerSpec::AnchorBottom) | LayerSpec::AnchorRight;
-        set_margin(top_ ? 6 : 0, 12, top_ ? 0 : 10, 0);
+        // placement (CC-03): above the system group / taskbar, right edges aligned
+        edge_ = bar_edge();
+        top_ = false;
+        spec_.anchor = LayerSpec::AnchorBottom | LayerSpec::AnchorRight;
+        set_exclusive(-1);
+        set_margin(0, edge_.right, edge_.bottom, 0);
         mode_ = mode_index(theme::get().perf_mode.empty() ? mode_name_ : theme::get().perf_mode);
         seg_from_ = float(mode_);
         const auto &a = st::audio();
@@ -142,6 +144,7 @@ public:
     std::vector<HotR> hots_;
     float content_h_ = 0, scroll_ = 0;
     bool dirty_ = true, top_ = false;
+    BarEdge edge_ = bar_edge();
 
     float block_y(BlockKind k) const { for (auto &b : blocks_) if (b.k == k) return b.y; return -1; }
     // taller than the screen: blocks scroll and are clipped to the inner edge, which needs the whole
@@ -166,6 +169,7 @@ public:
         float y = 0;
         auto add = [&](BlockKind k, float h, int rv) { blocks_.push_back({k, y, h, rv}); y += h + kSp; };
         add(B_TOP, 150, 0);
+        { const auto &n = st::net(); if (n.connected && !n.name.empty()) add(B_NET, 44, 0); }
         add(B_POWER, 126, 1);
         if (st::bright().avail) add(B_BRIGHT, 75, 2);
         if (st::audio().sink) add(B_SOUND, 75, 2);
@@ -176,7 +180,7 @@ public:
         if (lh > 0) add(B_NOTES, lh, 5);
         if (st::bat().present) add(B_BATTERY, 50, 5);
         content_h_ = y - kSp;
-        float maxh = screen_h() - (top_ ? 38 : 53) - 12;
+        float maxh = screen_h() - float(edge_.bottom) - 12;
         float h = std::min(maxh, content_h_ + 2 * kPad);
         if (!keep_scroll) scroll_ = 0;
         scroll_ = std::max(0.f, std::min(scroll_, content_h_ + 2 * kPad - h));
@@ -189,6 +193,13 @@ public:
     // ------------------------------------------------------------------ text
     TextLayout wifi_t_, wifi_s_, bt_t_, bt_s_, dark_t_, dark_s_, foc_t_, foc_s_;
     TextLayout pm_t_, pm_short_, seg_[3], game_t_, game_s_;
+    TextLayout net_t_, ip_t_;
+    bool reveal_ip_ = false;          // IP addresses stay masked until clicked; masked again on every open
+    static std::string mask_ip(const std::string &ip) {
+        std::string m;
+        for (char ch : ip) m += (ch == '.' || ch == ':') ? std::string(1, ch) : std::string("\u2022");
+        return m;
+    }
     TextLayout br_t_, br_v_, snd_t_, snd_v_;
     std::vector<TextLayout> sink_t_;
     TextLayout btn_[4], desk_t_, bat_t_, bat_v_;
@@ -213,6 +224,13 @@ public:
         else if (n.connected && !n.name.empty()) ws = n.name;
         else ws = _("Not connected");
         row(wifi_t_, wifi_s_, n.wired ? _("Ethernet") : "Wi-Fi", ws, 155 - 55 - 8);
+        {
+            std::string nt = n.name;
+            if (n.mbps) { char sp[32]; snprintf(sp, sizeof sp, " \u00b7 %u Mb/s", n.mbps); nt += sp; }
+            const std::string &ip = n.ip4.empty() ? n.ip6 : n.ip4;
+            ip_t_.set(ip.empty() ? std::string() : reveal_ip_ ? ip : mask_ip(ip), 12, Weight::Normal, s, 170);
+            net_t_.set(nt, 12, Weight::Normal, s, kCol - 34 - 12 - (ip_t_.width() > 0 ? ip_t_.width() + 24 : 0));
+        }
         row(bt_t_, bt_s_, _("Bluetooth"), !b.available ? _("Unavailable") : b.on ? _("On") : _("Off"), 155 - 55 - 8);
         row(dark_t_, dark_s_, _("Dark mode"), dark ? _("On") : _("Off"), 155 - 55 - 8);
         row(foc_t_, foc_s_, _("Focus"), notify::dnd() ? _("Do not disturb") : _("Off"), 155 - 55 - 8);
@@ -260,6 +278,9 @@ public:
                 add({11, y + 27, 34, 34}, H_WIFI_C); add({55, y + 27, 100, 34}, H_WIFI_T);
                 add({11, y + 89, 34, 34}, H_BT_C); add({55, y + 89, 100, 34}, H_BT_T);
                 add({167, y, 155, 70}, H_DARK); add({167, y + 80, 155, 70}, H_FOCUS);
+                break;
+            case B_NET:
+                if (ip_t_.width() > 0) add({kCol - 12 - ip_t_.width() - 6, y + 8, ip_t_.width() + 12, 28}, H_IP);
                 break;
             case B_POWER:
                 for (int i = 0; i < 3; i++) add({8 + 306 / 3.f * i, y + 38, 306 / 3.f, 36}, H_SEG0 + i);
@@ -386,6 +407,19 @@ public:
                 bool dnd = notify::dnd();
                 toggle(c, ox + 167 + 11, y + 98, dnd ? "bell-filled" : "bell", dnd, true, press_ == H_FOCUS);
                 trow(c, ox + 167 + 55, y + 98, foc_t_, foc_s_);
+                break;
+            }
+            case B_NET: {
+                // name · speed, and the IP on the right: masked dots until clicked (privacy)
+                const auto &n = st::net();
+                tile(c, {ox, y, kCol, 44}, false);
+                glyph(c, n.wired ? "ethernet" : "wifi", Rect{ox + 12, y, 14, 44}, 14, text2());
+                c.text(net_t_, ox + 34, baseline_mid(net_t_, y, 44), text1());
+                if (ip_t_.width() > 0) {
+                    Rect ir{ox + kCol - 12 - ip_t_.width() - 6, y + 8, ip_t_.width() + 12, 28};
+                    if (hover_ == H_IP) c.round(ir, theme::T::rSm, hover_strong());
+                    c.text(ip_t_, ir.x + 6, baseline_mid(ip_t_, ir.y, ir.h), text2());
+                }
                 break;
             }
             case B_POWER: {
@@ -661,6 +695,7 @@ public:
         auto detach = [this](std::vector<std::string> argv) { launch::run(std::move(argv)); close(); };
         switch (h) {
         case H_WIFI_C: if (st::net().wifi_hw) st::wifi_set(!st::net().wifi_on); break;
+        case H_IP: reveal_ip_ = !reveal_ip_; texts(); hots(); invalidate_block(B_NET); break;
         case H_WIFI_T: detach({"kcmshell6", "kcm_networkmanagement"}); break;
         case H_BT_C: if (st::bt().available) st::bt_set(!st::bt().on); break;
         case H_BT_T: detach({"kcmshell6", "kcm_bluetooth"}); break;
@@ -684,10 +719,10 @@ public:
             // CC-29: power menu right-aligned to the button, 6 px gap; above it when the panel sits at the bottom
             Rect r = hot_rect(H_POWER);
             float right_x = r.x + r.w - 4;           // hot_rect adds 4 px
-            int mx = 12 + int(kW - right_x);
+            int mx = edge_.right + int(kW - right_x);
             close_on_focus_loss = false;
             if (top_) power_menu(LayerSpec::AnchorTop | LayerSpec::AnchorRight, mx, 6 + int(r.y + r.h - 4 + 6), this);
-            else power_menu(LayerSpec::AnchorBottom | LayerSpec::AnchorRight, mx, 10 + int(h_ - (r.y + 4) + 6), this);
+            else power_menu(LayerSpec::AnchorBottom | LayerSpec::AnchorRight, mx, edge_.bottom + int(h_ - (r.y + 4) + 6), this);
             break;
         }
         case H_DESK_ADD: st::desk_add(); break;

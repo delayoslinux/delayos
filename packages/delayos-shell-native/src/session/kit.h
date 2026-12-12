@@ -90,3 +90,14 @@ void on_props(sd_bus *bus, const char *sender, const char *path, const char *ifa
 bool authorized(const char *action);
 
 } // namespace ds::s3
+
+namespace ds::s3 {
+// Where popups of the bar's right end sit (CC, calendar, tray menus): margins from the output's bottom and right
+// edges, used with exclusive zone -1. split (default): above the floating system group; taskbar: above the bar.
+struct BarEdge { bool split; int bottom; int right; };
+BarEdge bar_edge();
+}
+namespace ds::s3 {
+float out_lw();   // logical size of the first output (1920 / 1080 until known)
+float out_lh();
+}

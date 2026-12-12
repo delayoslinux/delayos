@@ -34,9 +34,50 @@ struct Scan {
     int pending = 0;
     bool wen = false, whw = false, wifi_dev = false;
     std::string wl_name, eth_name;
+    // object paths of the shown connection's device and IP configs, per kind (details read after the scan)
+    std::string wl_dev, wl_ip4, wl_ip6, eth_dev, eth_ip4, eth_ip6;
     bool any = false;
     bool nm = false;
 };
+// first "address" of an IP4Config/IP6Config AddressData (v of aa{sv})
+std::string first_address(sd_bus_message *m) {
+    std::string a;
+    if (!m || sd_bus_message_enter_container(m, 'v', "aa{sv}") <= 0) return a;
+    if (sd_bus_message_enter_container(m, 'a', "a{sv}") > 0) {
+        if (!sd_bus_message_at_end(m, 0))
+            each_dict(m, [&a](const char *k, sd_bus_message *m) { if (!strcmp(k, "address")) var_str(m, a); });
+        sd_bus_message_exit_container(m);
+    }
+    sd_bus_message_exit_container(m);
+    return a;
+}
+// link speed and addresses of the shown connection; each answer updates g_net if the scan is still current
+void read_details(int gen, bool wired, const std::string &dev, const std::string &ip4, const std::string &ip6) {
+    sd_bus *b = bus::system();
+    auto upd = [gen](auto f) {
+        return [gen, f](sd_bus_message *m) {
+            if (gen != net_gen) return;
+            Net n = g_net;
+            f(m, n);
+            bool ch = n.mbps != g_net.mbps || n.ip4 != g_net.ip4 || n.ip6 != g_net.ip6;
+            g_net = n;
+            if (ch) net_changed.emit();
+        };
+    };
+    if (dev.size() > 1)
+        get_prop(b, NM, dev.c_str(), wired ? "org.freedesktop.NetworkManager.Device.Wired" : "org.freedesktop.NetworkManager.Device.Wireless",
+                 wired ? "Speed" : "Bitrate", upd([wired](sd_bus_message *m, Net &n) {
+                     uint32_t v = 0;
+                     if (m && var_u32(m, v)) n.mbps = wired ? v : v / 1000;   // Bitrate is kbit/s
+                 }));
+    if (ip4.size() > 1)
+        get_prop(b, NM, ip4.c_str(), "org.freedesktop.NetworkManager.IP4Config", "AddressData",
+                 upd([](sd_bus_message *m, Net &n) { n.ip4 = first_address(m); }));
+    if (ip6.size() > 1)
+        get_prop(b, NM, ip6.c_str(), "org.freedesktop.NetworkManager.IP6Config", "AddressData",
+                 upd([](sd_bus_message *m, Net &n) { n.ip6 = first_address(m); }));
+}
+
 void finish(const std::shared_ptr<Scan> &s) {
     if (--s->pending > 0 || s->gen != net_gen) return;
     Net n;
@@ -44,12 +85,15 @@ void finish(const std::shared_ptr<Scan> &s) {
     n.wifi_hw = s->wifi_dev && s->whw;
     n.wifi_on = s->wen && s->whw;
     n.connected = s->any;
-    if (!s->wl_name.empty()) n.name = s->wl_name;
-    else if (!s->eth_name.empty()) { n.name = s->eth_name; n.wired = true; }
+    std::string dev, ip4, ip6;
+    if (!s->wl_name.empty()) { n.name = s->wl_name; dev = s->wl_dev; ip4 = s->wl_ip4; ip6 = s->wl_ip6; }
+    else if (!s->eth_name.empty()) { n.name = s->eth_name; n.wired = true; dev = s->eth_dev; ip4 = s->eth_ip4; ip6 = s->eth_ip6; }
+    if (n.name == g_net.name && n.wired == g_net.wired) { n.mbps = g_net.mbps; n.ip4 = g_net.ip4; n.ip6 = g_net.ip6; }
     bool ch = n.nm != g_net.nm || n.wifi_hw != g_net.wifi_hw || n.wifi_on != g_net.wifi_on || n.connected != g_net.connected ||
-              n.name != g_net.name || n.wired != g_net.wired;
+              n.name != g_net.name || n.wired != g_net.wired || n.mbps != g_net.mbps || n.ip4 != g_net.ip4 || n.ip6 != g_net.ip6;
     g_net = n;
     if (ch) net_changed.emit();
+    if (!n.name.empty()) read_details(s->gen, n.wired, dev, ip4, ip6);
 }
 void scan_net() {
     net_queued = false;
@@ -67,14 +111,20 @@ void scan_net() {
             for (auto &p : ac) {
                 s->pending++;
                 auto type = std::make_shared<std::string>(), id = std::make_shared<std::string>();
+                auto ip4 = std::make_shared<std::string>(), ip6 = std::make_shared<std::string>();
+                auto devs = std::make_shared<std::vector<std::string>>();
                 get_all(b, NM, p.c_str(), "org.freedesktop.NetworkManager.Connection.Active",
-                        [type, id](const char *k, sd_bus_message *m) {
+                        [type, id, ip4, ip6, devs](const char *k, sd_bus_message *m) {
                             if (!strcmp(k, "Type")) var_str(m, *type);
                             else if (!strcmp(k, "Id")) var_str(m, *id);
+                            else if (!strcmp(k, "Ip4Config")) var_str(m, *ip4);
+                            else if (!strcmp(k, "Ip6Config")) var_str(m, *ip6);
+                            else if (!strcmp(k, "Devices")) var_strv(m, *devs);
                         },
-                        [s, type, id](bool) {
-                            if (*type == "802-11-wireless") { s->any = true; if (s->wl_name.empty()) s->wl_name = *id; }
-                            else if (*type == "802-3-ethernet") { s->any = true; if (s->eth_name.empty()) s->eth_name = *id; }
+                        [s, type, id, ip4, ip6, devs](bool) {
+                            std::string dev = devs->empty() ? "" : devs->front();
+                            if (*type == "802-11-wireless") { s->any = true; if (s->wl_name.empty()) { s->wl_name = *id; s->wl_dev = dev; s->wl_ip4 = *ip4; s->wl_ip6 = *ip6; } }
+                            else if (*type == "802-3-ethernet") { s->any = true; if (s->eth_name.empty()) { s->eth_name = *id; s->eth_dev = dev; s->eth_ip4 = *ip4; s->eth_ip6 = *ip6; } }
                             else if (*type == "vpn" || *type == "wireguard" || type->empty()) {}
                             else s->any = true;
                             finish(s);

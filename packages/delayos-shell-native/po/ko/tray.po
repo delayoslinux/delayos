@@ -15,3 +15,9 @@ msgstr "독으로 전환"
 
 msgid "Switch to taskbar"
 msgstr "작업 표시줄로 전환"
+
+msgid "Open menu"
+msgstr "메뉴 열기"
+
+msgid "Network cable unplugged"
+msgstr "네트워크 케이블이 빠져 있음"
