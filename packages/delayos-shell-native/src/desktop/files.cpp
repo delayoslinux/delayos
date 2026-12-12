@@ -185,7 +185,15 @@ const ext_data_control_source_v1_listener src_l{src_send, src_cancelled};
 wl_registry *g_reg;
 wl_data_device_manager *g_ddm;
 wl_data_device *g_dd;
-struct Target { Surface *s; std::string dir; std::function<void(float, float, const std::vector<std::string> &)> dropped; };
+struct Target {
+    Surface *s;
+    std::string dir;                                                          // "" = a drop_uris target
+    std::function<void(float, float, const std::vector<std::string> &)> dropped;
+    std::function<bool(float, float, const std::vector<std::string> &)> uris; // drop_uris: the list itself
+    std::function<bool(float, float)> motion;                                 // drop_uris: may it drop here?
+};
+uint32_t g_enter_serial;  // accept() during motion names the enter
+bool g_accepting;         // what the offer was last told (only changes are sent)
 std::vector<Target> g_targets;
 struct DragOffer {
     wl_data_offer *o = nullptr;
@@ -227,7 +235,14 @@ void dd_enter(void *, wl_data_device *, uint32_t serial, wl_surface *s, wl_fixed
     g_dx = float(wl_fixed_to_double(x)); g_dy = float(wl_fixed_to_double(y));
     if (!o) return;
     LOGD("dnd: enter target=%d offer=%p uri=%d", tg != nullptr, (void *)o, g_drag ? int(g_drag->uri) : -1);
-    if (tg && g_drag && g_drag->uri) {
+    g_enter_serial = serial;
+    g_accepting = false;
+    if (tg && tg->uris && g_drag && g_drag->uri) {
+        // the dock and others take a list of files to open: "copy" (the source keeps its files)
+        g_accepting = !tg->motion || tg->motion(g_dx, g_dy);
+        wl_data_offer_accept(o, serial, g_accepting ? "text/uri-list" : nullptr);
+        wl_data_offer_set_actions(o, WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY, WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY);
+    } else if (tg && g_drag && g_drag->uri) {
         wl_data_offer_accept(o, serial, "text/uri-list");
         wl_data_offer_set_actions(o, WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY | WL_DATA_DEVICE_MANAGER_DND_ACTION_MOVE |
                                      WL_DATA_DEVICE_MANAGER_DND_ACTION_ASK, WL_DATA_DEVICE_MANAGER_DND_ACTION_ASK);
@@ -236,12 +251,19 @@ void dd_enter(void *, wl_data_device *, uint32_t serial, wl_surface *s, wl_fixed
     }
 }
 void dd_leave(void *, wl_data_device *) {
+    for (auto &t : g_targets) if (g_over && t.s == g_over && t.motion) t.motion(-1, -1);   // left: no hover any more
     if (g_drag && g_drag != g_asking) free_drag(g_drag);
     g_drag = nullptr;
     g_over = nullptr;
 }
 void dd_motion(void *, wl_data_device *, uint32_t, wl_fixed_t x, wl_fixed_t y) {
     g_dx = float(wl_fixed_to_double(x)); g_dy = float(wl_fixed_to_double(y));
+    if (!g_drag || !g_drag->uri || !g_over) return;
+    for (auto &t : g_targets)
+        if (t.s == g_over && t.uris && t.motion) {
+            bool ok = t.motion(g_dx, g_dy);
+            if (ok != g_accepting) { g_accepting = ok; wl_data_offer_accept(g_drag->o, g_enter_serial, ok ? "text/uri-list" : nullptr); }
+        }
 }
 
 // a name in dir that nothing has yet: "memo.txt" -> "memo (2).txt"
@@ -378,8 +400,31 @@ void dd_drop(void *, wl_data_device *) {
     for (auto &tt : g_targets) if (g_over && tt.s == g_over) t = &tt;
     LOGD("dnd: drop offer=%p target=%d action=%u", (void *)d, t != nullptr, d ? d->action : 0);
     if (!d || !t || !d->uri) return;
+    if (t->uris) {   // drop_uris: hand over the list; a place that takes nothing cancels the drag
+        bool ok = !t->motion || t->motion(g_dx, g_dy);
+        if (t->motion) t->motion(-1, -1);                       // the drag is over: no hover any more
+        if (!ok) { free_drag(d); g_drag = nullptr; return; }
+        int p[2];
+        if (pipe2(p, O_CLOEXEC | O_NONBLOCK) < 0) return;
+        wl_data_offer_receive(d->o, "text/uri-list", p[1]);
+        close(p[1]);
+        wl_display_flush(Wl::get().display);
+        g_drag = nullptr;
+        float x = g_dx, y = g_dy;
+        Surface *s = t->s;
+        read_all(p[0], [d, x, y, s](std::string data) {
+            Target *tt = nullptr;
+            for (auto &q : g_targets) if (q.s == s) tt = &q;     // it may have gone meanwhile
+            std::vector<std::string> uris = parse_uri_list(data);
+            if (tt && tt->uris && !uris.empty()) tt->uris(x, y, uris);
+            wl_data_offer_finish(d->o);
+            free_drag(d);
+            wl_display_flush(Wl::get().display);
+        });
+        return;
+    }
     // our own icons dropped back on the desktop they came from: only a new place, no copy and no question
-    if (g_own && t->dir == g_own->dir) {
+    if (g_own && !t->dir.empty() && t->dir == g_own->dir) {
         if (d->action == WL_DATA_DEVICE_MANAGER_DND_ACTION_ASK)
             wl_data_offer_set_actions(d->o, WL_DATA_DEVICE_MANAGER_DND_ACTION_MOVE, WL_DATA_DEVICE_MANAGER_DND_ACTION_MOVE);
         wl_data_offer_finish(d->o);
@@ -618,7 +663,13 @@ void did_trash(const std::string &path) { push({Op::Trash, {{path, ""}}}); }
 void drop_target(Surface *s, std::string dir, std::function<void(float, float, const std::vector<std::string> &)> dropped) {
     init();
     drop_target_remove(s);
-    g_targets.push_back({s, std::move(dir), std::move(dropped)});
+    g_targets.push_back({s, std::move(dir), std::move(dropped), nullptr, nullptr});
+}
+void drop_uris(Surface *s, std::function<bool(float, float, const std::vector<std::string> &)> dropped,
+               std::function<bool(float, float)> motion) {
+    init();
+    drop_target_remove(s);
+    g_targets.push_back({s, "", nullptr, std::move(dropped), std::move(motion)});
 }
 void drop_target_remove(Surface *s) {
     for (size_t i = 0; i < g_targets.size(); i++)

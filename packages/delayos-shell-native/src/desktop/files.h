@@ -34,6 +34,13 @@ void did_trash(const std::string &path);            // path was moved to the tra
 void drop_target(Surface *s, std::string dir, std::function<void(float, float, const std::vector<std::string> &)> dropped);
 void drop_target_remove(Surface *s);
 
+// ---- a drop place that takes the file list itself (the dock: open with the app under the pointer)
+// dropped(x, y, uris): the drop (file:// and other URLs); its result is not needed after the drop.
+// motion(x, y): may it be dropped here (hover); called again as the drag moves, and with (-1, -1) once it
+// leaves or ends (clear the hover). No motion = anywhere on s. Same removal: drop_target_remove(s).
+void drop_uris(Surface *s, std::function<bool(float, float, const std::vector<std::string> &)> dropped,
+               std::function<bool(float, float)> motion = {});
+
 // ---- dragging files out (to Dolphin, apps, the dock): a real drag of text/uri-list with copy/move/link.
 // Called while the left button of the press `serial` is held on `origin`. img = drag image (any size, drawn
 // lsize x lsize logical at buffer scale bs, grabbed at hx/hy logical). self(s, x, y): dropped back on a desktop surface of this shell showing
