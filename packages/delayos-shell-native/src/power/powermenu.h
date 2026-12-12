@@ -5,6 +5,9 @@
 // 부르는 곳: power/controlcenter.cpp, start(S2), winx(S2).
 #pragma once
 #include <cstdint>
+#include <functional>
+#include <vector>
+#include "gfx/text.h"
 #include "ui/popup.h"
 
 namespace ds::s3 {
@@ -16,4 +19,36 @@ bool power_menu_open();
 bool power_menu_key(const KeyEvent &e);   // true when the menu used the key
 void power_menu_close();
 float power_menu_height();               // PM-02 height for the current capabilities
+}
+
+// ---- the same power menu drawn inside the host's own surface (Start ST-30/31, Win+X WX-06): a separate popup
+// would take the focus and close the host. The host forwards input and paints it last; coordinates are the
+// host surface's logical ones. on_action runs first (the host closes), then the chosen action.
+namespace ds::power {
+class Menu {
+public:
+    void open_at(float rightX, float edgeY, bool above);   // right edge at rightX; bottom (above) or top at edgeY
+    bool visible() const { return open_; }
+    Rect bounds() const { return {x_, y_, kW, h_}; }
+    void paint(Canvas &c, const Rect &dirty);
+    bool key(const KeyEvent &e);                             // true: used (Up/Down/Home/End/Enter/Space/Esc)
+    bool pointer_motion(float x, float y);                   // true: inside the menu
+    bool pointer_button(uint32_t button, bool pressed, float x, float y);   // true: used (outside closes and eats it)
+    void close();
+    std::function<void(const Rect &)> invalidate;
+    std::function<void()> on_closed, on_action;
+    static constexpr float kW = 200;
+private:
+    struct Row { const char *text, *glyph; void (*act)(); bool sep; };
+    std::vector<Row> rows_;
+    std::vector<TextLayout> text_;
+    float x_ = 0, y_ = 0, h_ = 0, scale_ = 0;
+    int hover_ = -1, press_ = -1, kb_ = -1;
+    bool open_ = false;
+    Rect row_rect(int i) const;
+    int hit(float x, float y) const;
+    void inval_row(int i) { if (i >= 0 && invalidate) invalidate(row_rect(i)); }
+    void set_kb(int i);
+    void run(int i);
+};
 }

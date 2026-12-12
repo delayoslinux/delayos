@@ -40,7 +40,8 @@ float Menu::content_height() const {
     return h;
 }
 
-void Menu::popup(std::vector<MenuItem> items, const MenuStyle &st, uint32_t anchor, int mx, int my, Popup *owner) {
+void Menu::popup(std::vector<MenuItem> items, const MenuStyle &st, uint32_t anchor, int mx, int my, Popup *owner,
+                 Output *out, bool absolute) {
     if (visible()) dismiss();
     items_ = std::move(items);
     st_ = st;
@@ -51,6 +52,8 @@ void Menu::popup(std::vector<MenuItem> items, const MenuStyle &st, uint32_t anch
     spec_.keyboard = owner || parent_ ? LayerSpec::KbNone : LayerSpec::KbOnDemand;
     close_on_focus_loss = !owner && !parent_;
     spec_.anchor = anchor;
+    if (out && !visible()) spec_.output = out;
+    set_exclusive(absolute ? -1 : 0);
     int m[4] = {0, 0, 0, 0};
     if (anchor & LayerSpec::AnchorTop) m[0] = my;
     if (anchor & LayerSpec::AnchorBottom) m[2] = my;

@@ -41,7 +41,9 @@ public:
     ~Menu() override;
     // anchor: LayerSpec::Anchor bits of the corner to place from (e.g. AnchorBottom|AnchorRight);
     // mx/my: logical distances from those screen edges (the usable area: bars are already left out)
-    void popup(std::vector<MenuItem> items, const MenuStyle &st, uint32_t anchor, int mx, int my, Popup *owner = nullptr);
+    // absolute: margins from the output edge, ignoring the bar's exclusive zone (the caller knows where the bar is)
+    void popup(std::vector<MenuItem> items, const MenuStyle &st, uint32_t anchor, int mx, int my, Popup *owner = nullptr,
+               Output *out = nullptr, bool absolute = false);
     void dismiss();                          // closes this menu and its submenus
     bool forward_key(const KeyEvent &e);     // the owner hands its keys here while the menu is open
     float content_height() const;

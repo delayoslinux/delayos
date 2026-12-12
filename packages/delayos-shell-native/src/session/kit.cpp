@@ -40,8 +40,12 @@ Color accent_text() {
 }
 
 void surface_bg(Canvas &c, float w, float h, float radius, Color tint, Color rim_c, bool light_edge) {
-    c.round(Rect{0, 0, w, h}, radius, tint);
-    c.border(Rect{0, 0, w, h}, radius, 1, rim_c);
+    surface_bg_at(c, Rect{0, 0, w, h}, radius, tint, rim_c, light_edge);
+}
+void surface_bg_at(Canvas &c, const Rect &b, float radius, Color tint, Color rim_c, bool light_edge) {
+    float w = b.w;
+    c.round(b, radius, tint);
+    c.border(b, radius, 1, rim_c);
     if (!light_edge) return;
     // SLight edge: 1 px line at y .5, inset radius*0.8, accent alpha 0 → peak → 0
     const auto &t = theme::get();
@@ -52,7 +56,7 @@ void surface_bg(Canvas &c, float w, float h, float radius, Color tint, Color rim
     for (int i = 0; i < steps; i++) {
         float u = (i + .5f) / steps;
         float a = peak * (1 - std::fabs(u * 2 - 1));
-        c.fill(Rect{x0 + ew * float(i) / steps, 0, ew / float(steps) + .25f, 1}, t.accent.with_alpha(a));
+        c.fill(Rect{b.x + x0 + ew * float(i) / steps, b.y, ew / float(steps) + .25f, 1}, t.accent.with_alpha(a));
     }
 }
 

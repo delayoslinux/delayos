@@ -34,6 +34,7 @@ Color mix(Color a, Color b, float t);   // a→b
 // ---- drawing
 // popup/menu/banner surface: solid tint, 1 px rim, Delay Light edge along the top
 void surface_bg(Canvas &c, float w, float h, float radius, Color tint, Color rim_c, bool light_edge = true);
+void surface_bg_at(Canvas &c, const Rect &b, float radius, Color tint, Color rim_c, bool light_edge = true);   // inside another surface
 // glyphs.js line icon centred in box r (size logical px). Returns false when the name is unknown.
 bool glyph(Canvas &c, std::string_view name, const Rect &r, float size, Color col, float stroke = 1.5f);
 // glyph with its top-left at x,y

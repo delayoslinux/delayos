@@ -4,8 +4,7 @@
 #include "core/i18n.h"
 #include "core/launch.h"
 #include "power/menu.h"
-#include "ui/surface.h"
-#include "plasma-window-management-client-protocol.h"
+#include "wl/wl.h"
 #include <algorithm>
 #include <memory>
 
@@ -13,6 +12,7 @@ namespace ds::s3 {
 namespace {
 std::unique_ptr<Menu> g_menu;
 int g_conn = -1;
+std::vector<tasks::Window *> g_snap;
 
 bool removable(const std::string &id) {
     // CM-25: not the system's own apps (DelayStrap is an app like any other)
@@ -20,9 +20,13 @@ bool removable(const std::string &id) {
     if (!id.compare(0, 6, "delay-")) return false;
     return !id.empty();
 }
+bool alive(tasks::Window *w) { auto a = tasks::all(); return std::find(a.begin(), a.end(), w) != a.end(); }
+
+// the bar calls through bar::app_menu; set before main() runs (bar::app_menu is constant-initialised)
+struct Hook { Hook() { bar::app_menu = &app_menu; } } g_hook;
 }
 
-void app_menu(const AppMenuReq &r) {
+void app_menu(const bar::AppMenuReq &r) {
     if (!g_menu) g_menu = std::make_unique<Menu>();
     if (g_menu->visible()) { g_menu->dismiss(); return; }
     std::vector<MenuItem> v;
@@ -31,44 +35,39 @@ void app_menu(const AppMenuReq &r) {
     };
     if (r.has_launcher && r.toggle_pin)
         add(r.pinned ? _("Unpin from taskbar") : _("Pin to taskbar"), r.pinned ? "pin-off" : "pin", r.toggle_pin);
-    if (r.has_launcher && removable(r.app_id)) {
-        std::string id = r.app_id;
+    if (r.has_launcher && removable(r.app)) {
+        std::string id = r.app;
         add(_("Uninstall"), "trash", [id] { launch::run({"delay-shell-activate", "uninstall", id}); });
     }
     if (!r.wins.empty()) {
         tasks::Window *w0 = r.wins[0];
-        bool above = w0->state & ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_KEEP_ABOVE;
-        MenuItem *m = add(_("Always on top"), "", [w0, above] {
-            for (auto *w : tasks::all())
-                if (w == w0) {
-                    org_kde_plasma_window_set_state(w->w, ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_KEEP_ABOVE,
-                                                    above ? 0 : ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_KEEP_ABOVE);
-                    return;
-                }
-        });
+        bool above = w0->keep_above();
+        MenuItem *m = add(_("Always on top"), "", [w0, above] { if (alive(w0)) tasks::set_keep_above(w0, !above); });
         m->checkable = true;
         m->checked = above;
         std::vector<tasks::Window *> wins = r.wins;
-        add(_("Close window"), "x", [wins] {
-            for (auto *w : tasks::all()) if (std::find(wins.begin(), wins.end(), w) != wins.end()) tasks::close(w);
-        });
-#ifdef DS_TASKS_HAVE_PID
+        add(_("Close window"), "x", [wins] { for (auto *w : wins) if (alive(w)) tasks::close(w); });
         std::vector<std::string> pids;
-        for (auto *w : r.wins) if (w->pid > 1) { std::string p = std::to_string(w->pid); if (std::find(pids.begin(), pids.end(), p) == pids.end()) pids.push_back(p); }
+        for (auto *w : r.wins)
+            if (w->pid > 1) {
+                std::string p = std::to_string(w->pid);
+                if (std::find(pids.begin(), pids.end(), p) == pids.end()) pids.push_back(p);
+            }
         if (!pids.empty())
             add(_("End task"), "ban", [pids] { std::vector<std::string> a{"delay-endtask"}; a.insert(a.end(), pids.begin(), pids.end()); launch::run(a); });
-#endif
     }
     if (v.empty()) return;
     MenuStyle st = MenuStyle::dock_app(r.name, r.icon);
-    int left = int(std::max(8.f, std::min(r.x, r.bar_w - st.width - 8)));
-    g_menu->popup(std::move(v), st, LayerSpec::AnchorBottom | LayerSpec::AnchorLeft, left, 6);
+    // centred over the tile, kept on the output; 6 px above the bar (margins from the output edge)
+    float ow = r.output && r.output->lw ? float(r.output->lw) : 1920.f;
+    float left = std::max(8.f, std::min(r.x + r.w / 2 - st.width / 2, ow - st.width - 8));
+    g_menu->popup(std::move(v), st, LayerSpec::AnchorBottom | LayerSpec::AnchorLeft, int(left), int(r.bar_top + 6.5f),
+                  nullptr, r.output, true);
     // CM-30: rows inserted/removed while open → close (never act on a stale row)
     // (tasks::changed also fires for title changes: compare the window list itself)
-    static std::vector<tasks::Window *> snap;
-    snap = tasks::all();
+    g_snap = tasks::all();
     if (g_conn < 0) g_conn = tasks::changed.connect([] {
-        if (g_menu && g_menu->visible() && tasks::all() != snap) g_menu->dismiss();
+        if (g_menu && g_menu->visible() && tasks::all() != g_snap) g_menu->dismiss();
     });
 }
 }
