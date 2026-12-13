@@ -340,7 +340,7 @@ int main(int argc, char **argv) {
     win->set_root(root);
 
     st.nav_changed = [sh] { sh->show_view(); };
-    st.set_search_text = [root](const std::string &t) { if (root->search->text() != t) root->search->set_text(t); };
+    st.set_search_text = [root, sh](const std::string &t) { if (root->search->text() != t) { root->search->set_text(t); sh->on_search_changed(); } };
     st.search_text = [root] { return root->search->text(); };
     st.on_change([root, sh] {
         bool a = S().n_activity() > 0;
@@ -376,7 +376,7 @@ int main(int argc, char **argv) {
     sh->show_view();
     win->show();
     st.handle_args(args);
-    if (!st.lite()) ds::Loop::get().after(1500, [sh] { if (!th().lite()) { sh->ensure(View::Games); sh->ensure(View::Windows); } });
+    if (!st.lite() && !getenv("DELAY_STORE_NOPRE")) ds::Loop::get().after(1500, [sh] { if (!th().lite()) { sh->ensure(View::Games); sh->ensure(View::Windows); } });
     int rc = ds::ui::app::run();
     sk::instance::release();
     return rc;
