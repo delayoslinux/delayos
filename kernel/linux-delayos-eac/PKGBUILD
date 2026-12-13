@@ -67,7 +67,8 @@ pkgver=${_major}.${_minor}
 # linux-delayos-eac 7.3.7-6: this PKGBUILD (12-12): own patch 0006, NVIDIA fixes as local files, no r8125 (mainline
 # r8169 drives RTL8125/8126); same config.
 # linux-delayos-eac 7.3.7-7: the NVIDIA 580 legacy modules (${pkgbase}-nvidia-580xx); same config.
-pkgrel=7
+# linux-delayos-eac 7.3.7-8: replaces the old $pkgbase-r8125 (an installed one blocked the upgrade); same config.
+pkgrel=8
 _srcname=linux-${pkgver}
 case "$_processor_opt" in
     generic_v1|"") _cpudesc="" ;;
@@ -351,6 +352,10 @@ _package() {
                 'linux-firmware: firmware images needed for some devices'
                 'scx-scheds: to use sched-ext schedulers')
     provides=(VIRTUALBOX-GUEST-MODULES WIREGUARD-MODULE KSMBD-MODULE NTSYNC-MODULE)
+    # 7.3.7-8: the r8125 module package ended with 7.3.7-5 (mainline r8169 drives RTL8125/8126); an installed
+    # one pins the old kernel (depends=$pkgbase=7.3.7-5), so pacman -Syu replaces it instead of failing
+    conflicts=("$pkgbase-r8125")
+    replaces=("$pkgbase-r8125")
 
     cd "$_srcname"
     local modulesdir="$pkgdir/usr/lib/modules/$(<version)"

@@ -913,8 +913,7 @@ def plan_packages():
             want.append(EAC_PKG + "-nvidia-open")
         elif pkg_version("nvidia-580xx-utils"):
             want.append(EAC_PKG + "-nvidia-580xx")
-    if pkg_version("r8125-dkms") or os.path.isdir("/sys/module/r8125"):
-        want.append(EAC_PKG + "-r8125")
+    # no r8125 package since 7.3.7-6: the kernel's own r8169 drives RTL8125/8126 (an old one is replaced by the kernel)
     files, repo, missing = [], [], []
     for name in want:
         is_kernel = name.startswith(EAC_PKG)
