@@ -11,6 +11,10 @@ add_project_link_arguments('-Wl,--gc-sections', '-Wl,-O1', '-Wl,--as-needed', '-
 delayui = dependency('delayui')
 subdir('src/common')
 common_ui_src = files('src/common/uikit.cpp')
-subdir('src/settings')
-subdir('src/calc')
-subdir('src/nobrowser')
+# every app folder that exists, in this order (no shared list to edit: an app adds its folder with a meson.build)
+fs = import('fs')
+foreach a : ['settings', 'nobrowser', 'calc', 'android', 'notepad', 'files', 'store', 'taskmanager', 'drivers', 'welcome', 'macapps']
+  if fs.exists('src' / a / 'meson.build')
+    subdir('src' / a)
+  endif
+endforeach
