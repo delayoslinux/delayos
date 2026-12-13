@@ -102,8 +102,6 @@ Roblox가 2026년 12월 11일 서드파티 앱·실행기 규칙을 다시 알�
 
 - **모드**(Sober `asset_overlay`로 커서·사망 효과음 바꾸기): 업데이트 후 처음 실행할 때, DelayStrap이 넣었던 파일만 한 번 지웁니다
   (`mods.json`에 기록된 커서 두 파일과 `content/sounds/ouch.ogg`, 그 뒤에 바뀌지 않은 것만). 사용자가 직접 넣은 다른 파일은 그대로 둡니다.
-- **Roblox 설정 · FPS**(GlobalBasicSettings_13.xml 직접 편집): 최대 프레임 속도, 소리, 마우스 감도는 Roblox 게임 안의 설정에서 바꿉니다.
-  예전에 만든 백업(`.delayos-orig`, `.delayos-bak`)은 지우지 않습니다.
 - **FastFlag 편집기의 직접 입력**: 허용 목록의 플래그만 고를 수 있습니다.
 
 ## 하지 않는 것과 이유
@@ -119,7 +117,8 @@ Roblox가 2026년 12월 11일 서드파티 앱·실행기 규칙을 다시 알�
 | 서버 고르기(Matchmaker), 계정 전환, 아바타 카탈로그, 최근 게임 | Roblox 웹 API와 로그인 쿠키(.ROBLOSECURITY)가 필요. 쿠키를 다루지 않습니다 |
 | Snap Tap(SOCD) | uinput 입력 재매핑 데몬이 필요하고 안티치트가 문제 삼을 수 있음 |
 | 포커스 없을 때 음소거, 헤드셋 음량, 음악 플레이어, 게임 기록, 활동 추적 | 상주 감시 프로세스가 필요(게임 중 CPU 0% 원칙). Sober 로그 형식이 문서화되어 있지 않음 |
-| Roblox 전역 설정(GlobalBasicSettings_13.xml) 편집, 커서·효과음 모드, GameBanana 모드 팩 | Roblox 서드파티 앱 규칙(2026-12-11). 위 "없앤 기능" 참고 |
+| Roblox 전역 설정(GlobalBasicSettings_13.xml) | DelayStrap의 "Roblox 설정 · FPS" 페이지에서 편집합니다(프레임 제한 30~240/해제, 소리·마우스 감도 등, 전체 항목 검색 편집, 원본 복원). Roblox가 꺼져 있을 때만 저장하며 원본은 `.delayos-orig`로 백업합니다 |
+| 커서·효과음 모드, GameBanana 모드 팩 | Roblox 서드파티 앱 규칙(2026-12-11). 위 "없앤 기능" 참고 |
 | 오버레이(크로스헤어, 시계, 색 필터, 프레임 생성) | 아직 없음. 프레임 생성은 지연 목표에 반하므로 넣지 않습니다 |
 | 창 배경 효과(Mica/Acrylic) | Windows 전용. DelayOS 강조색과 밝게/어둡게를 따릅니다 |
 

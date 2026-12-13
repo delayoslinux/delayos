@@ -102,8 +102,6 @@ DelayStrap 1.1 therefore removed:
 
 - **Mods** (cursor and death sound through Sober's `asset_overlay`): on the first start after the update, only the files DelayStrap had put there
   are deleted once (the two cursor files and `content/sounds/ouch.ogg` recorded in `mods.json`, and only if unchanged since). Other files the user put there stay.
-- **Roblox Settings · FPS** (editing GlobalBasicSettings_13.xml directly): set the max frame rate, sound and mouse sensitivity in Roblox's in-game settings.
-  Earlier backups (`.delayos-orig`, `.delayos-bak`) are not deleted.
 - **Free-text names in the FastFlag editor**: only allowlisted flags can be chosen.
 
 ## What it does not do, and why
@@ -119,7 +117,8 @@ DelayStrap 1.1 therefore removed:
 | Server picker (Matchmaker), account switching, avatar catalog, recent games | Needs the Roblox web API and the login cookie (.ROBLOSECURITY). We do not handle cookies |
 | Snap Tap (SOCD) | Needs a uinput input-remapping daemon and anti-cheat may object |
 | Mute when unfocused, headset volume, music player, game history, activity tracking | Needs a resident watcher process (principle of 0% CPU during games). The Sober log format is not documented |
-| Editing Roblox global settings (GlobalBasicSettings_13.xml), cursor and sound mods, GameBanana mod packs | Roblox's third-party app rules (2026-12-11). See "Removed features" above |
+| Roblox global settings (GlobalBasicSettings_13.xml) | Edited in DelayStrap's "Roblox Settings · FPS" page (Korean: "Roblox 설정 · FPS") (frame cap 30–240/unlimited, sound, mouse sensitivity, etc., full-item search editing, restoring the original). It saves only while Roblox is closed and backs up the original as `.delayos-orig` |
+| Cursor and sound mods, GameBanana mod packs | Roblox's third-party app rules (2026-12-11). See "Removed features" above |
 | Overlays (crosshair, clock, color filter, frame generation) | Not available yet. Frame generation works against the latency goal, so it is not included |
 | Window background effects (Mica/Acrylic) | Windows only. It follows the DelayOS accent color and light/dark |
 

@@ -194,14 +194,14 @@ Window {
     readonly property var nav: [
         { g: qsTr("기본"), items: [{ id: "home", t: qsTr("홈"), i: "g:gamepad" }, { id: "integr", t: qsTr("연동 기능"), i: "g:web" },
                              { id: "deploy", t: qsTr("배포"), i: "g:power" }, { id: "look", t: qsTr("외관"), i: "g:contrast" }] },
-        { g: qsTr("구성"), items: [{ id: "flagset", t: qsTr("FastFlag 설정"), i: "g:sun" }, { id: "flags", t: qsTr("FastFlag 편집기"), i: "g:terminal" },
+        { g: qsTr("구성"), items: [{ id: "roblox", t: qsTr("Roblox 설정 · FPS"), i: "g:sun" }, { id: "flagset", t: qsTr("FastFlag 설정"), i: "g:sun" }, { id: "flags", t: qsTr("FastFlag 편집기"), i: "g:terminal" },
                              { id: "ext", t: qsTr("확장 기능"), i: "g:package" },
                              { id: "manager", t: qsTr("관리자"), i: "g:hdd" }, { id: "sober", t: qsTr("설정"), i: "g:monitor" }] },
         { g: qsTr("더 보기"), items: [{ id: "shortcuts", t: qsTr("바로 가기"), i: "g:swap" }, { id: "news", t: qsTr("뉴스"), i: "g:bag" },
                                { id: "about", t: qsTr("정보"), i: "g:shield" }] }
     ]
     readonly property var files: ({ home: "HomePage.qml", integr: "IntegrationPage.qml", deploy: "LaunchPage.qml", look: "LookPage.qml",
-                                    flagset: "FlagSetPage.qml", flags: "FlagsPage.qml", ext: "ExtPage.qml",
+                                    roblox: "RobloxPage.qml", flagset: "FlagSetPage.qml", flags: "FlagsPage.qml", ext: "ExtPage.qml",
                                     manager: "ManagerPage.qml", sober: "SoberPage.qml", shortcuts: "ShortcutsPage.qml",
                                     news: "NewsPage.qml", about: "AboutPage.qml" })
     // search index: words -> page (static, so typing costs a filter over ~60 short strings)
@@ -216,7 +216,7 @@ Window {
         [qsTr("Rojo Vinegar 확장"), "ext"], [qsTr("Sober 설치 업데이트 복구 제거 버전 저장 공간"), "manager"],
         [qsTr("프리셋 저지연 렌더러 Vulkan OpenGL 그래픽 최적화 GameMode HiDPI"), "sober"], [qsTr("게임패드 콘솔 모바일 터치 libsecret 로그인"), "sober"],
         [qsTr("설정 파일 백업 초기화 내보내기 가져오기 프로필 알림"), "sober"], [qsTr("바탕화면 시작 메뉴 바로 가기 Place ID 비공개 서버"), "shortcuts"],
-        [qsTr("FPS 제한 프레임 속도 게임 안 설정"), "sober"], [qsTr("모드 커서 사망 효과음 없어진 기능 Roblox 규칙"), "about"],
+        [qsTr("FPS 제한 해제 프레임 속도 FramerateCap GlobalBasicSettings Roblox 설정 파일 마우스 감도 소리"), "roblox"], [qsTr("모드 커서 사망 효과음 없어진 기능 Roblox 규칙"), "about"],
         [qsTr("뉴스 업데이트 소식"), "news"], [qsTr("정보 라이선스 약관"), "about"]
     ]
     property var back: []

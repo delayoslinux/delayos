@@ -1087,6 +1087,149 @@ def logs_dir():
     return LOGS if os.path.isdir(LOGS) else (VAR if os.path.isdir(VAR) else HOME)
 
 
+# ---- Roblox's own settings file (GlobalBasicSettings_13.xml) ------------------------------------------
+# Sober keeps the Roblox client's settings here (frame rate cap, graphics level, volume, mouse ...). The file
+# only exists after Roblox ran once, and Sober hangs when it is missing, so it is never created here.
+# The XML is edited as text (one value replaced in place): every other byte stays as Roblox wrote it, and
+# a copy of the first original (.delayos-orig) and of the state before each write (.delayos-bak) is kept.
+# Roblox must not be running: it writes the file back when it exits and would undo the change.
+GBS = os.path.join(VAR, "data/sober/appData/GlobalBasicSettings_13.xml")
+_GLOCK = threading.Lock()
+# friendly name, type, min, max, Korean text (the editor also lists every other simple property in the file)
+GBS_KNOWN = {
+    "FramerateCap": ("int", -1, 100000, tr("최대 프레임 속도 (0 또는 -1 = 제한 없음)")),
+    "GraphicsQualityLevel": ("int", 1, 21, tr("그래픽 품질 단계 1~21")),
+    "MasterVolume": ("float", 0, 1, tr("전체 소리 크기 0~1")),
+    "MouseSensitivity": ("float", 0.01, 10, tr("마우스 감도")),
+}
+_GBS_PROP = None
+
+
+# 주의(성능): 이걸 바꾸면 느려져요 — re 는 처음 쓸 때만 불러오고, 한 번 만든 패턴은 계속 다시 써요
+def _gbs_prop():
+    global _GBS_PROP
+    if _GBS_PROP is None:
+        import re
+        # <int name="FramerateCap">144</int>   (simple one-line properties only; Vector2 and the like are left alone)
+        _GBS_PROP = re.compile(r'<(int|int64|bool|float|double|string|token)\s+name="([A-Za-z0-9_]+)">([^<]*)</\1>')
+    return _GBS_PROP
+
+
+def _gbs_text():
+    with open(GBS, encoding="utf-8", errors="surrogateescape", newline="") as f:
+        return f.read()
+
+
+def gbs_status():
+    """{exists, path, running, items: [{name, type, value, known, hint}]} for the editor page."""
+    res = {"path": GBS, "exists": os.path.exists(GBS), "running": _sober_running(), "items": []}
+    if not res["exists"]:
+        return res
+    try:
+        text = _gbs_text()
+    except OSError as e:
+        res["error"] = str(e)
+        return res
+    import html
+    for m in _gbs_prop().finditer(text):
+        typ, name, val = m.group(1), m.group(2), html.unescape(m.group(3))
+        k = GBS_KNOWN.get(name)
+        res["items"].append({"name": name, "type": typ, "value": val, "known": k is not None, "hint": k[3] if k else ""})
+    return res
+
+
+def _sober_running():
+    import subprocess
+    try:
+        # exact process names (pgrep -f would also match any shell whose command line merely mentions Sober)
+        return subprocess.run(["pgrep", "-x", "sober"], capture_output=True, timeout=5).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def _gbs_fmt(typ, value):
+    value = str(value).strip()
+    if typ in ("int", "int64"):
+        return str(int(float(value)))
+    if typ in ("float", "double"):
+        if float(value) != float(value) or abs(float(value)) == float("inf"):
+            raise ValueError("finite")
+        return repr(round(float(value), 6))
+    if typ == "bool":
+        if value.lower() in ("1", "true", "on", "yes"):
+            return "true"
+        if value.lower() in ("0", "false", "off", "no"):
+            return "false"
+        raise ValueError("bool")
+    if typ == "token":
+        return str(int(value))
+    import html
+    return html.escape(value, quote=False)
+
+
+def gbs_set(name, value):
+    """Replace one property's value in place. Returns {ok, error?}."""
+    import re
+    if not re.fullmatch(r"[A-Za-z0-9_]+", str(name)):
+        return {"ok": False, "error": tr("이름이 올바르지 않습니다")}
+    with _GLOCK:
+        if not os.path.exists(GBS):
+            return {"ok": False, "error": tr("Roblox 설정 파일이 아직 없습니다. 게임을 한 번 실행한 뒤 닫고 다시 여세요.")}
+        if _sober_running():
+            return {"ok": False, "error": tr("Roblox가 실행 중입니다. 게임을 끝낸 뒤 바꾸세요(실행 중에 바꾸면 Roblox가 종료할 때 덮어씁니다).")}
+        try:
+            text = _gbs_text()
+        except OSError as e:
+            return {"ok": False, "error": str(e)}
+        hit = None
+        for m in _gbs_prop().finditer(text):
+            if m.group(2) == name:
+                hit = m
+                break
+        if hit is None:
+            return {"ok": False, "error": tr("이 설정은 파일에 없습니다")}
+        typ = hit.group(1)
+        try:
+            new = _gbs_fmt(typ, value)
+            k = GBS_KNOWN.get(name)
+            if k and typ in ("int", "float"):
+                x = float(new)
+                if not (k[1] <= x <= k[2]):
+                    return {"ok": False, "error": tr("%s ~ %s 사이여야 합니다") % (k[1], k[2])}
+        except (ValueError, TypeError, OverflowError):
+            return {"ok": False, "error": tr("값이 올바르지 않습니다")}
+        # 값 한 군데만 글자 그대로 바꿔 끼워요. XML 을 통째로 다시 만들면 Roblox 가 쓴 나머지 내용이 달라져요
+        out = text[:hit.start(3)] + new + text[hit.end(3):]
+        try:
+            orig = GBS + ".delayos-orig"
+            if not os.path.exists(orig):
+                shutil.copy2(GBS, orig)
+            shutil.copy2(GBS, GBS + ".delayos-bak")
+            tmp = GBS + ".delayos-tmp"
+            with open(tmp, "w", encoding="utf-8", errors="surrogateescape", newline="") as f:
+                f.write(out)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, GBS)
+        except OSError as e:
+            return {"ok": False, "error": tr("저장하지 못했습니다: %s") % e}
+    return {"ok": True}
+
+
+def gbs_restore():
+    bak = GBS + ".delayos-bak"
+    with _GLOCK:
+        if not os.path.exists(bak):
+            return {"ok": False, "error": tr("백업이 없습니다")}
+        if _sober_running():
+            return {"ok": False, "error": tr("Roblox가 실행 중입니다")}
+        try:
+            shutil.copy2(bak, GBS)
+        except OSError as e:
+            return {"ok": False, "error": str(e)}
+    return {"ok": True}
+
+
 # ---- MangoHud overlay inside the sandbox --------------------------------------------------------------------
 # The host's MangoHud (/usr/lib/mangohud, packages mangohud / lib32-mangohud) is not visible inside a Flatpak
 # sandbox. The overlay there comes from the Flathub runtime extension org.freedesktop.Platform.VulkanLayer.MangoHud,

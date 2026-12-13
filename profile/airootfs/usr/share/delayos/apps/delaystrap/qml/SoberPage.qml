@@ -94,9 +94,10 @@ Page {
         SToggle { checked: !!pg.c.enable_gamemode; onToggled: function(on) { pg.setKey("enable_gamemode", on) } } }
     SRow { icon: "g:monitor"; title: "HiDPI"; subtitle: qsTr("고해상도 화면에서 선명하게(Wayland 전용)")
         SToggle { checked: !!pg.c.enable_hidpi; onToggled: function(on) { pg.setKey("enable_hidpi", on) } } }
-    // 12-13: the GlobalBasicSettings_13.xml editor is gone (Roblox's third-party app rules of 2026-12-11)
-    SRow { icon: "g:sun"; title: qsTr("FPS 제한"); subtitle: qsTr("최대 프레임 속도는 Roblox 게임 안의 설정(Esc › 설정 › 최대 프레임 속도)에서 바꿉니다. 수직 동기화는 실행 옵션에서 끕니다.")
-        SButton { text: qsTr("실행 옵션"); onClicked: app.go("deploy") } }
+    SRow { icon: "g:sun"; title: qsTr("FPS 제한 / 해제"); subtitle: qsTr("Roblox 설정 파일(GlobalBasicSettings_13.xml)의 최대 프레임 속도를 원하는 값으로 바꾸거나 제한을 풉니다. 수직 동기화는 실행 옵션에서 끕니다.")
+        RowLayout { spacing: 8
+            SButton { text: qsTr("Roblox 설정 · FPS"); onClicked: app.go("roblox") }
+            SButton { text: qsTr("실행 옵션"); onClicked: app.go("deploy") } } }
 
     // 실행 방식: how the launcher starts Sober (launch.conf, not Sober's config.json)
     SHeader { text: qsTr("실행 방식") }
