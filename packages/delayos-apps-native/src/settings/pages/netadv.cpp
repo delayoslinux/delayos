@@ -115,8 +115,6 @@ public:
 
     void render() {
         bool idle = busy.empty();
-        const Json &plugins = st["plugins"];
-        (void)plugins;
         import_row->set_subtitle(has_ovpn() ? tr("WireGuard 설정 파일(.conf) 또는 OpenVPN 파일(.ovpn)") : tr("WireGuard 설정 파일(.conf)"));
         import_btn->set_text(busy == "import" ? tr("가져오는 중…") : tr("파일 찾아보기"));
         import_btn->set_enabled(idle);

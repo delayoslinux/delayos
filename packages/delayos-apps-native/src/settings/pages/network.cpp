@@ -96,7 +96,7 @@ public:
         card->fixed_h = 92;
         bool wifi_link = act.is_obj() ? act["type"].str() == "wifi" : has_wifi;
         auto *ic = card->add<Icon>(wifi_link ? "network-wireless" : "network-wired", 40);
-        ic->valign = Align::Center;
+        ic->valign = Align::Center; ic->full_colour = true;
         auto *col = card->add<Box>(Box::Column, 2);
         col->stretch = 1; col->valign = Align::Center;
         col->add<Label>(act.is_obj() ? act["conn"].str() : tr("연결 안 됨"), 17, Weight::SemiBold);
