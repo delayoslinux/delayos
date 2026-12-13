@@ -28,6 +28,7 @@ settings_sb_src = files(
   'keys.cpp',
   'users.cpp',
   'system.cpp',
+  'display.cpp',
   'hwinfo.cpp',
   'installed.cpp',
 )
