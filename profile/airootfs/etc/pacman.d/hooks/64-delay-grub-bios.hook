@@ -1,0 +1,12 @@
+# Legacy BIOS installs: the grub package updates the modules in /boot/grub/i386-pc, but the core image in
+# the disk's boot sector is only written by grub-install. An old core image with new modules can fail at
+# boot ("symbol not found"), so write it again after every grub update. UEFI PCs: nothing to do.
+[Trigger]
+Operation = Upgrade
+Type = Package
+Target = grub
+
+[Action]
+Description = Updating the BIOS boot loader...
+When = PostTransaction
+Exec = /usr/lib/delayos/delay-grub-bios-reinstall

@@ -1,0 +1,6 @@
+# DelayOS, opt-in (off unless /etc/delayos/battery-pci-pm exists): PCI devices may sleep while idle on battery,
+# and are kept awake again on mains power (/usr/lib/delayos/delay-power-pci; docs/en/hw-tier.md, "Power source").
+# "add" is the AC adapter appearing at boot (a laptop started on battery); a desktop has no such supply.
+# The second line puts the devices back after the opt-in file was removed.
+ACTION=="add|change", SUBSYSTEM=="power_supply", ENV{POWER_SUPPLY_TYPE}=="Mains", TEST=="/etc/delayos/battery-pci-pm", RUN+="/usr/lib/delayos/delay-power-pci"
+ACTION=="add|change", SUBSYSTEM=="power_supply", ENV{POWER_SUPPLY_TYPE}=="Mains", TEST!="/etc/delayos/battery-pci-pm", TEST=="/run/delay-power-pci", RUN+="/usr/lib/delayos/delay-power-pci"

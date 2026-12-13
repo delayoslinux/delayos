@@ -1,0 +1,18 @@
+# 하는 일: 하드웨어 등급을 정하는 delay-hwtier를 돌려요.
+# 부르는 곳: sddm.service.d/21-delay-hwtier.conf (부팅 때마다, 로그인 화면 전).
+# DelayOS hardware tier: potato | low | mid | high in /run/delay/hwtier (docs/ko/hw-tier.md).
+# Pulled in by the display manager (sddm.service.d/21-delay-hwtier.conf) and by scx_loader, after the
+# render detection it reads. Reads sysfs and /proc only (a few ms); a failure never blocks the login.
+[Unit]
+Description=DelayOS hardware tier (potato/low/mid/high)
+DefaultDependencies=no
+After=delay-render-detect.service local-fs.target
+Wants=delay-render-detect.service
+Before=display-manager.service scx_loader.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# through bash: a file that lost its exec bit (a checkout or copy without modes) still runs
+ExecStart=/bin/bash /usr/lib/delayos/delay-hwtier
+TimeoutStartSec=10

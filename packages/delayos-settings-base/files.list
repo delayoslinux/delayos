@@ -1,0 +1,150 @@
+# System tuning and the gaming/driver tools (docs/ko/gaming-performance.md, docs/optimization-audit-round18.md)
+etc/ananicy.d/00-delayos/
+!etc/ananicy.d/00-delayos/delaystrap.rules
+etc/environment.d/90-delayos.conf
+etc/gamemode.ini
+etc/skel/.local/state/delayos/steam-launch.on
+etc/makepkg.conf.d/delayos.conf
+etc/makepkg.conf.d/zz-delayos-native.conf
+etc/modprobe.d/delay.conf
+etc/pacman.d/delayos-noextract.conf
+etc/pacman.d/hooks/zz-delay-locale-gen.hook
+# boot time: no repeat of pacman's own work at the first start after an update (ConditionNeedsUpdate units)
+etc/pacman.d/hooks/99-delay-update-done.hook
+etc/pacman.d/hooks/80-delay-devfiles.hook
+etc/pacman.d/hooks/90-delay-paccache.hook
+etc/scx_loader.toml
+etc/security/limits.d/
+etc/sudoers.d/20-delay-gamemode
+etc/sysctl.d/99-delay-performance.conf
+etc/systemd/journald.conf.d/10-delay.conf
+etc/systemd/system.conf.d/10-delay.conf
+etc/systemd/system/delay-cpu-opt.service
+etc/systemd/system/delay-eac-facts.service
+etc/systemd/system/delay-eac-facts.timer
+etc/systemd/system/delay-firstboot.service
+etc/systemd/system/delay-medium-apps.service
+etc/systemd/system/delay-online-setup.service
+etc/systemd/system/sddm.service.d/delay-splash.conf
+etc/systemd/system/sddm.service.d/delay-nopass.conf
+etc/tmpfiles.d/delay-mglru.conf
+etc/tmpfiles.d/delay-performance.conf
+etc/xdg/MangoHud/MangoHud.conf
+etc/xdg/xdg-desktop-portal/kde-portals.conf
+usr/bin/delay-bench
+usr/bin/delay-game
+usr/bin/delay-steam-compat
+usr/bin/delay-game-power
+usr/lib/NetworkManager/
+usr/lib/iw-set-regdomain
+usr/lib/modprobe.d/
+usr/lib/modules-load.d/
+usr/lib/sysctl.d/
+usr/lib/systemd/
+!usr/lib/systemd/user/plasma-plasmashell.service.d/delayos-osd.conf
+!usr/lib/systemd/user/delay-display-defaults.service
+usr/lib/tmpfiles.d/
+usr/lib/udev/
+!usr/lib/udev/rules.d/61-delayos-winsetup.rules
+usr/local/bin/delay-cpu-opt
+usr/local/bin/delay-eac
+usr/local/bin/delay-diag
+usr/local/bin/delay-devfiles
+usr/local/bin/makepkg
+usr/local/bin/delay-firstboot
+usr/local/bin/delay-gamemode
+usr/local/bin/delay-gamemode-root
+# Steam libraries on btrfs without compression (user units under usr/lib/systemd/), shader cache folders
+usr/lib/delayos/delay-steam-nocompress
+usr/lib/delayos/delay-steam-compat-session
+usr/share/user-tmpfiles.d/delayos-shader-cache.conf
+usr/local/bin/delay-gpu-setup
+usr/local/bin/delay-kprofile
+usr/local/bin/delay-latency-test
+usr/share/licenses/delayos-settings-base/NOTICE
+usr/share/delayos/eac/
+usr/share/polkit-1/actions/org.delayos.eac.policy
+# snapshots and recovery (docs/ko/recovery.md)
+etc/grub.d/
+usr/local/bin/delay-deploy
+usr/local/bin/delay-recovery-ctl
+usr/local/bin/delay-snapshot
+usr/lib/delayos/delay-recovery-info
+# what the install medium carries next to the live image (packages, recovery environment)
+usr/lib/delayos/delay-medium
+usr/lib/delayos/delay-online-setup
+usr/lib/delayos/delay-notify-inhibit
+usr/lib/delayos/delay-hwhints
+usr/lib/firefox/browser/defaults/preferences/delayos.js
+# update notifications: tells when updates are available, installs nothing (user units under usr/lib/systemd/)
+usr/lib/delayos/delay-update-notify
+# Full / Minimal edition (docs/ko/install-edition.md): the removal list and the tool that applies it
+usr/lib/delayos/delay-edition
+usr/share/delayos/minimal-remove.list
+usr/lib/delayos/delay-grub-ko
+usr/lib/delayos/delay-grub-bios-reinstall
+# UI language: the shell-script text helper and the Korean/English system setup (docs/ko/i18n.md)
+usr/lib/delayos/delay-lang.sh
+usr/lib/delayos/delay-setlang
+usr/lib/delayos/delay-langpack
+usr/lib/delayos/delay-locale-gen
+etc/systemd/system/delay-langpack.service
+usr/share/delayos/languages.conf
+usr/share/delayos/input-keys.conf
+usr/lib/delayos/delay-splash-handoff
+usr/lib/delayos/delay-nopass-login
+etc/pacman.d/hooks/64-delay-grub-bios.hook
+etc/pacman.d/hooks/65-delay-grub-ko.hook
+etc/pacman.d/hooks/96-delay-grub-regen.hook
+usr/share/polkit-1/actions/org.delayos.recovery.policy
+# render profile: software rendering without a GPU
+etc/xdg/plasma-workspace/env/delay-render.sh
+usr/lib/delayos/delay-render-detect
+usr/lib/delayos/delay-desktop-labels
+usr/lib/delayos/delay-logout-nocountdown
+usr/lib/delayos/delay-session-start
+etc/xdg/autostart/org.delayos.Session.desktop
+etc/pacman.d/hooks/66-delay-desktop-labels.hook
+etc/pacman.d/hooks/66-delay-logout.hook
+usr/lib/delayos/delay-greeter-watch
+# inbound firewall (nftables rules; unit and NetworkManager drop-in are under usr/lib/systemd/)
+usr/lib/delayos/firewall.nft
+usr/lib/delayos/delay-hwtier
+# SMBIOS memory/CPU facts for the task manager (unit under usr/lib/systemd/)
+usr/lib/delayos/delay-dmiinfo
+usr/share/delayos/render-software/
+# boot time: initramfs hook (docs/reports/optimize-rounds.md, round 10)
+usr/lib/initcpio/install/delay-boot
+usr/lib/delayos/delay-boot-tune
+usr/lib/delayos/delay-initramfs-all
+# opt-in: unpacked kernel modules in the initramfs (/etc/delayos/initramfs-modules-decompress), no vconsole hook (initramfs-no-vconsole)
+etc/mkinitcpio.conf.d/delayos-opt.conf
+# opt-in: GRUB without its graphical terminal (/etc/delayos/grub-console)
+etc/default/grub.d/20-delayos-console.cfg
+usr/lib/delayos/delay-wifi-pm
+usr/lib/delayos/delay-net-latency
+usr/lib/delayos/delay-pcie-pm
+# opt 19 CPU audit: opt-in performance power profile on mains (/etc/delayos/cpu-performance); unit, drop-in and udev rule are under usr/lib/
+usr/lib/delayos/delay-cpu-profile
+usr/lib/delayos/delay-audio-pm
+# round 19: Bluetooth adapter autosuspend by power source, PCI runtime PM on battery (opt-in); rules under usr/lib/udev/
+usr/lib/delayos/delay-power-bt
+usr/lib/delayos/delay-power-pci
+# every Steam game through delay-game (opt-in, 설정 › 도구)
+usr/lib/delayos/delay-system-bench
+usr/lib/delayos/delay-kernel-bench
+usr/bin/delay-steam-launch
+# audio latency: PipeWire quantum, pipewire-pulse buffers (games), no sink suspend (docs/ko/latency.md)
+usr/share/pipewire/pipewire.conf.d/50-delayos-lowlatency.conf
+usr/share/pipewire/pipewire-pulse.conf.d/50-delayos-lowlatency.conf
+usr/share/wireplumber/wireplumber.conf.d/50-delayos-lowlatency.conf
+# virtual machines only: smaller ALSA buffer of the virtual sound card (sorts after WirePlumber's alsa-vm.conf)
+usr/share/wireplumber/wireplumber.conf.d/zz-delayos-vm-audio.conf
+# hardware clock in local time next to Windows, once the clock is synchronised (units under usr/lib/systemd/)
+usr/lib/delayos/delay-rtc-windows
+usr/share/delayos/initrd/
+# Wine: Korean/CJK font replacements in wine.inf (docs/reports/wine-korean.md)
+usr/lib/delayos/delay-wine-fonts
+etc/pacman.d/hooks/75-delay-wine-fonts.hook
+usr/share/delayos/wine/
+usr/lib/delayos/delay-nv-clock

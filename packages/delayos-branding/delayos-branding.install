@@ -1,0 +1,12 @@
+_apply() {
+    # /usr/lib/os-release belongs to Arch's "filesystem" package; 50-delay-os-release.hook puts the
+    # DelayOS identity back whenever that package changes, this covers our own changes
+    install -m644 /usr/share/delayos/os-release /usr/lib/os-release
+    if command -v plymouth-set-default-theme >/dev/null 2>&1; then
+        plymouth-set-default-theme delayos >/dev/null 2>&1 || true
+    fi
+    # login lockout policy: 5 wrong passwords, 5 minutes (keys the administrator set are kept)
+    bash /usr/share/delayos/lockscreen/apply-faillock || true
+}
+post_install() { _apply; }
+post_upgrade() { _apply; }

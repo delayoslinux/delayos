@@ -1,0 +1,14 @@
+# 하는 일: 선택 옵션이에요. /etc/delayos/cpu-performance 파일이 있으면 전원 연결 중에 전원 모드를 performance로 맞춰요.
+# 부르는 곳: power-profiles-daemon.service.d/20-delay-cpu-performance.conf (부팅 때), udev 규칙 62-delay-cpu-profile.rules (충전기).
+# Opt-in "performance power profile on mains" (usr/lib/delayos/delay-cpu-profile). No file = the condition fails and
+# nothing runs. Not RemainAfterExit: every start (boot, charger plugged in or out) runs the script again.
+[Unit]
+Description=DelayOS performance power profile on mains power (opt-in)
+ConditionPathExists=/etc/delayos/cpu-performance
+Wants=power-profiles-daemon.service
+After=power-profiles-daemon.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /usr/lib/delayos/delay-cpu-profile
+TimeoutStartSec=10

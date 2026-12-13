@@ -1,0 +1,541 @@
+// 하는 일: surface.h 구현.
+//  그리기 순서: invalidate() → (이번 루프 끝에서) render() → 빈 버퍼를 골라 그 버퍼가 놓친 영역 +
+//  새 손상 영역만 다시 그림 → attach/damage/commit. 프레임 콜백이 오기 전에는 다음 그리기를 미뤄요.
+//  버퍼 2개 + 버퍼별 "밀린 영역" 방식이라 전체를 다시 그리거나 복사하는 일이 없어요.
+#include "ui/surface.h"
+#include "core/log.h"
+#include "core/loop.h"
+#include "ui/theme.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <cstring>
+#include <sys/mman.h>
+#include <unistd.h>
+#include "wl/protocols.h"
+#include "fractional-scale-v1-client-protocol.h"
+#include "blur-client-protocol.h"
+#include <vector>
+
+namespace ds {
+
+namespace {
+void layer_configure(void *d, zwlr_layer_surface_v1 *, uint32_t serial, uint32_t w, uint32_t h) {
+    static_cast<Surface *>(d)->on_configure(serial, w, h);
+}
+void layer_closed(void *d, zwlr_layer_surface_v1 *) { static_cast<Surface *>(d)->closed(); }
+const zwlr_layer_surface_v1_listener layer_l = {layer_configure, layer_closed};
+
+void frac_scale(void *d, wp_fractional_scale_v1 *, uint32_t s120) { static_cast<Surface *>(d)->on_scale(float(s120) / 120.f); }
+const wp_fractional_scale_v1_listener frac_l = {frac_scale};
+
+void surf_enter(void *d, wl_surface *, wl_output *o) { static_cast<Surface *>(d)->on_enter(o); }
+void surf_leave(void *, wl_surface *, wl_output *) {}
+void surf_pref_scale(void *d, wl_surface *, int32_t s) {
+    if (!Wl::get().fractional) static_cast<Surface *>(d)->on_scale(float(s));
+}
+void surf_pref_transform(void *, wl_surface *, uint32_t) {}
+const wl_surface_listener surf_l = {surf_enter, surf_leave, surf_pref_scale, surf_pref_transform};
+
+void frame_done(void *d, wl_callback *cb, uint32_t) {
+    static_cast<Surface *>(d)->on_frame(cb);
+}
+const wl_callback_listener frame_l = {frame_done};
+
+struct BufRef { Surface *s; };
+void buf_release(void *d, wl_buffer *b) { static_cast<Surface *>(d)->on_release(b); }
+const wl_buffer_listener buf_l = {buf_release};
+} // namespace
+
+Surface::~Surface() {
+    if (frame_cb_) wl_callback_destroy(frame_cb_);   // no frame_done into a deleted surface (menus, popups)
+    for (auto &b : buf_) free_buf(b);
+    if (blur_) org_kde_kwin_blur_release(blur_);
+    if (shadow_) org_kde_kwin_shadow_destroy(shadow_);
+    if (frac_) wp_fractional_scale_v1_destroy(frac_);
+    if (viewport_) wp_viewport_destroy(viewport_);
+    if (layer_) zwlr_layer_surface_v1_destroy(layer_);
+    if (surf_) {
+        Wl &w = Wl::get();
+        if (w.pointer_focus == this) w.pointer_focus = nullptr;
+        if (w.keyboard_focus == this) w.keyboard_focus = nullptr;
+        wl_surface_destroy(surf_);
+    }
+    if (snap_) pixman_image_unref(snap_);
+    if (configured_ || surf_) { pixman_region32_fini(&damage_); pixman_region32_fini(&snap_dirty_); }
+}
+
+void Surface::create() {
+    Wl &w = Wl::get();
+    surf_ = wl_compositor_create_surface(w.compositor);
+    wl_surface_set_user_data(surf_, this);
+    wl_surface_add_listener(surf_, &surf_l, this);
+    pixman_region32_init(&damage_);
+    pixman_region32_init(&snap_dirty_);
+    for (auto &b : buf_) pixman_region32_init(&b.stale);
+    if (w.fractional && w.viewporter) {
+        viewport_ = wp_viewporter_get_viewport(w.viewporter, surf_);
+        frac_ = wp_fractional_scale_manager_v1_get_fractional_scale(w.fractional, surf_);
+        wp_fractional_scale_v1_add_listener(frac_, &frac_l, this);
+    } else if (spec_.output) {
+        scale_ = float(spec_.output->scale);
+    }
+    make_layer();
+}
+
+void Surface::make_layer() {
+    layer_ = zwlr_layer_shell_v1_get_layer_surface(Wl::get().layer_shell, surf_, spec_.output ? spec_.output->wl : nullptr,
+                                                   uint32_t(spec_.layer), spec_.ns);
+    zwlr_layer_surface_v1_add_listener(layer_, &layer_l, this);
+}
+
+void Surface::show() {
+    if (mapped_ || want_map_) return;
+    if (!surf_) create();
+    if (!layer_) make_layer();   // a new layer surface each time: KWin stacks it above windows opened meanwhile
+    zwlr_layer_surface_v1_set_size(layer_, uint32_t(spec_.width), uint32_t(spec_.height));
+    zwlr_layer_surface_v1_set_anchor(layer_, spec_.anchor);
+    zwlr_layer_surface_v1_set_exclusive_zone(layer_, spec_.exclusive);
+    zwlr_layer_surface_v1_set_margin(layer_, spec_.margin[0], spec_.margin[1], spec_.margin[2], spec_.margin[3]);
+    zwlr_layer_surface_v1_set_keyboard_interactivity(layer_, uint32_t(spec_.keyboard));
+    // no blur on llvmpipe / potato / saver: KWin pays for it in CPU every frame
+    if (spec_.blur && Wl::get().blur && !blur_ && !theme::get().lite()) {
+        blur_ = org_kde_kwin_blur_manager_create(Wl::get().blur, surf_);
+        org_kde_kwin_blur_commit(blur_);   // no region = the whole surface
+    }
+    if (spec_.shadow && Wl::get().shadow && !shadow_ && !theme::get().lite()) make_shadow();
+    // initial commit without a buffer: the compositor answers with configure, then we draw
+    configured_ = false;
+    want_map_ = true;
+    wl_surface_commit(surf_);
+}
+
+void Surface::hide() {
+    end_anim(false);   // a running open/close motion stops here; its done() does not run
+    want_map_ = false;
+    if (!mapped_) return;
+    mapped_ = false;
+    map_changed();
+    wl_surface_attach(surf_, nullptr, 0, 0);
+    wl_surface_commit(surf_);
+    // S3: a re-mapped layer surface kept its old place in KWin's stack, under windows opened while it was hidden
+    // (Control Center under "App support", the tray flyout not seen at all). Destroyed here, made again in show().
+    if (layer_) { zwlr_layer_surface_v1_destroy(layer_); layer_ = nullptr; }
+    for (auto &b : buf_) pixman_region32_union_rect(&b.stale, &b.stale, 0, 0, uint32_t(bw_), uint32_t(bh_));
+}
+
+void Surface::release_buffers() {
+    if (mapped_ && !spec_.static_content) return;
+    for (auto &b : buf_) if (!b.busy || !mapped_) free_buf(b);
+}
+
+void Surface::set_size(int w, int h) {
+    spec_.width = w;
+    spec_.height = h;
+    if (layer_) { zwlr_layer_surface_v1_set_size(layer_, uint32_t(w), uint32_t(h)); if (mapped_) wl_surface_commit(surf_); }
+}
+
+void Surface::set_margin(int t, int r, int b, int l) {
+    spec_.margin[0] = t; spec_.margin[1] = r; spec_.margin[2] = b; spec_.margin[3] = l;
+    if (layer_) { zwlr_layer_surface_v1_set_margin(layer_, t, r, b, l); if (mapped_) wl_surface_commit(surf_); }
+}
+
+void Surface::set_anchor(uint32_t a) {
+    if (spec_.anchor == a) return;
+    spec_.anchor = a;
+    if (layer_) { zwlr_layer_surface_v1_set_anchor(layer_, a); if (mapped_) wl_surface_commit(surf_); }
+}
+
+void Surface::set_exclusive(int zone) {
+    spec_.exclusive = zone;
+    if (layer_) { zwlr_layer_surface_v1_set_exclusive_zone(layer_, zone); if (mapped_) wl_surface_commit(surf_); }
+}
+
+void Surface::invalidate() {
+    if (!surf_) return;
+    pixman_region32_union_rect(&damage_, &damage_, 0, 0, uint32_t(bw_), uint32_t(bh_));
+    queue_render();
+}
+
+void Surface::invalidate(const Rect &r) {
+    if (!surf_ || r.empty()) return;
+    int x0 = int(std::floor(r.x * scale_)) - 1, y0 = int(std::floor(r.y * scale_)) - 1;
+    int x1 = int(std::ceil((r.x + r.w) * scale_)) + 1, y1 = int(std::ceil((r.y + r.h) * scale_)) + 1;
+    pixman_region32_union_rect(&damage_, &damage_, x0, y0, uint32_t(x1 - x0), uint32_t(y1 - y0));
+    queue_render();
+}
+
+void Surface::queue_render() {
+    // a key press or a click draws at once even while the last frame is still on screen (S2: 12 ms -> paint
+    // time); animation ticks and pointer motion wait for the frame callback as before
+    if (render_queued_ || !configured_ || (frame_pending_ && !g_input_urgent)) return;
+    render_queued_ = true;
+    Loop::get().defer([this] { render_queued_ = false; render(); });
+}
+
+void Surface::on_configure(uint32_t serial, uint32_t w, uint32_t h) {
+    zwlr_layer_surface_v1_ack_configure(layer_, serial);
+    int nw = w ? int(w) : spec_.width, nh = h ? int(h) : spec_.height;
+    bool changed = nw != w_ || nh != h_;
+    w_ = nw; h_ = nh;
+    configured_ = true;
+    if (!want_map_) return;
+    mapped_ = true;
+    map_changed();
+    if (changed || bw_ == 0) resized();
+    invalidate();
+    // draw now, inside this dispatch: the first frame of a popup must not wait a loop turn
+    render_queued_ = false;
+    frame_pending_ = false;
+    render();
+}
+
+void Surface::on_scale(float s) {
+    if (s <= 0 || s == scale_) return;
+    scale_ = s;
+    if (configured_ && mapped_) { resized(); invalidate(); }
+}
+
+void Surface::on_frame(wl_callback *cb) {
+    wl_callback_destroy(cb);
+    if (cb != frame_cb_) return;   // superseded by a later commit: only the newest one paces animation
+    frame_cb_ = nullptr;
+    frame_pending_ = false;
+    if (animating()) invalidate();
+    if (anim_.kind != Motion::None) { render(); return; }
+    if (pixman_region32_not_empty(&damage_)) render();
+    else if (spec_.static_content) for (auto &x : buf_) if (!x.busy) free_buf(x);   // released before the frame came
+}
+
+void Surface::on_release(wl_buffer *b) {
+    for (auto &x : buf_) if (x.wl == b) x.busy = false;
+    if (anim_.kind != Motion::None && frame_pending_ && !frame_cb_) { frame_pending_ = false; render(); return; }   // waited for a free buffer
+    // static content: the compositor has its copy; keep no shm until the next change
+    if (spec_.static_content && !frame_pending_ && !render_queued_ && !pixman_region32_not_empty(&damage_))
+        for (auto &x : buf_) if (!x.busy) free_buf(x);
+}
+
+void Surface::free_buf(Buf &b) {
+    if (b.img) pixman_image_unref(b.img);
+    if (b.wl) wl_buffer_destroy(b.wl);
+    if (b.data) munmap(b.data, b.size);
+    b.img = nullptr; b.wl = nullptr; b.data = nullptr; b.size = 0; b.busy = false; b.bw = b.bh = 0;
+}
+
+void Surface::alloc(Buf &b) {
+    free_buf(b);
+    int stride = bw_ * 4;
+    b.size = size_t(stride) * size_t(bh_);
+    int fd = memfd_create("delay-shell", MFD_CLOEXEC | MFD_ALLOW_SEALING);
+    if (fd < 0 || ftruncate(fd, off_t(b.size)) < 0) { if (fd >= 0) close(fd); return; }
+    b.data = mmap(nullptr, b.size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    if (b.data == MAP_FAILED) { b.data = nullptr; close(fd); return; }
+    wl_shm_pool *pool = wl_shm_create_pool(Wl::get().shm, fd, int32_t(b.size));
+    b.wl = wl_shm_pool_create_buffer(pool, 0, bw_, bh_, stride, WL_SHM_FORMAT_ARGB8888);
+    wl_buffer_add_listener(b.wl, &buf_l, this);
+    wl_shm_pool_destroy(pool);
+    close(fd);
+    b.img = pixman_image_create_bits(PIXMAN_a8r8g8b8, bw_, bh_, static_cast<uint32_t *>(b.data), stride);
+    b.bw = bw_; b.bh = bh_;
+    pixman_region32_fini(&b.stale);
+    pixman_region32_init_rect(&b.stale, 0, 0, uint32_t(bw_), uint32_t(bh_));
+}
+
+Surface::Buf *Surface::take_buffer() {
+    for (auto &b : buf_) if (!b.busy && b.img && b.bw == bw_ && b.bh == bh_) return &b;
+    for (auto &b : buf_) if (!b.busy) { alloc(b); return b.img ? &b : nullptr; }
+    return nullptr;   // both held by the compositor: the frame callback will retry
+}
+
+void Surface::render() {
+    if (!mapped_ || !configured_ || w_ <= 0 || h_ <= 0) return;
+    if (anim_.kind != Motion::None) { if (!frame_pending_) render_anim(); return; }   // one commit per frame
+    int nbw = int(std::lround(w_ * scale_)), nbh = int(std::lround(h_ * scale_));
+    if (nbw != bw_ || nbh != bh_) {
+        bw_ = nbw; bh_ = nbh;
+        pixman_region32_union_rect(&damage_, &damage_, 0, 0, uint32_t(bw_), uint32_t(bh_));
+    }
+    pixman_region32_intersect_rect(&damage_, &damage_, 0, 0, uint32_t(bw_), uint32_t(bh_));
+    if (!pixman_region32_not_empty(&damage_)) return;
+    Buf *b = take_buffer();
+    if (!b) { frame_pending_ = true; return; }
+    // every buffer learns about this frame's damage; this one repaints what it missed too
+    for (auto &x : buf_) if (x.img) pixman_region32_union(&x.stale, &x.stale, &damage_);
+    Canvas c(b->img, scale_);
+    c.clip(&b->stale);
+    pixman_box32_t ext = *pixman_region32_extents(&b->stale);
+    // clear to transparent first: widgets draw with OVER
+    pixman_color_t z{0, 0, 0, 0};
+    int nbox;
+    pixman_box32_t *boxes = pixman_region32_rectangles(&b->stale, &nbox);
+    pixman_image_fill_boxes(PIXMAN_OP_SRC, b->img, &z, nbox, boxes);
+    Rect dirty{ext.x1 / scale_, ext.y1 / scale_, (ext.x2 - ext.x1) / scale_, (ext.y2 - ext.y1) / scale_};
+    paint(c, dirty);
+    c.clip(nullptr);
+    pixman_region32_clear(&b->stale);
+
+    wl_surface_attach(surf_, b->wl, 0, 0);
+    boxes = pixman_region32_rectangles(&damage_, &nbox);
+    for (int i = 0; i < nbox; i++)
+        wl_surface_damage_buffer(surf_, boxes[i].x1, boxes[i].y1, boxes[i].x2 - boxes[i].x1, boxes[i].y2 - boxes[i].y1);
+    pixman_region32_clear(&damage_);
+    if (viewport_) wp_viewport_set_destination(viewport_, w_, h_);
+    else wl_surface_set_buffer_scale(surf_, int(scale_));
+    frame_cb_ = wl_surface_frame(surf_);   // an older pending one stays alive and is ignored when it fires
+    wl_callback_add_listener(frame_cb_, &frame_l, this);
+    frame_pending_ = true;
+    b->busy = true;
+    wl_surface_commit(surf_);
+    wl_display_flush(Wl::get().display);
+    perf_report("commit");
+}
+
+} // namespace ds
+
+namespace ds {
+Output *Surface::shown_on() const {
+    auto &outs = Wl::get().outputs;
+    if (entered_) for (Output *o : outs) if (o->wl == entered_) return o;
+    if (spec_.output) return spec_.output;
+    return outs.empty() ? nullptr : outs.front();
+}
+
+void Surface::on_enter(wl_output *o) {
+    if (o == entered_) return;
+    Output *before = shown_on();
+    entered_ = o;
+    if (shown_on() != before) output_changed();
+}
+} // namespace ds
+
+// ---------------------------------------------------------------- placement + PW-04..06 motion
+namespace ds {
+Rect Surface::placed() const {
+    Output *o = shown_on();
+    float ow = o ? float(o->lw ? o->lw : o->width / std::max(1, o->scale)) : 0;
+    float oh = o ? float(o->lh ? o->lh : o->height / std::max(1, o->scale)) : 0;
+    float w = float(spec_.width ? spec_.width : w_), h = float(spec_.height ? spec_.height : h_);
+    const int *m = spec_.margin;
+    uint32_t a = spec_.anchor;
+    bool L = a & LayerSpec::AnchorLeft, R = a & LayerSpec::AnchorRight;
+    bool T = a & LayerSpec::AnchorTop, B = a & LayerSpec::AnchorBottom;
+    if (L && R && !spec_.width) w = ow - float(m[1] + m[3]);
+    if (T && B && !spec_.height) h = oh - float(m[0] + m[2]);
+    float x = L && !R ? float(m[3]) : R && !L ? ow - w - float(m[1]) : L && R ? float(m[3]) + (ow - float(m[1] + m[3]) - w) / 2 : (ow - w) / 2;
+    float y = T && !B ? float(m[0]) : B && !T ? oh - h - float(m[2]) : T && B ? float(m[0]) + (oh - float(m[0] + m[2]) - h) / 2 : (oh - h) / 2;
+    return {x, y, w, h};
+}
+
+void Surface::animate(Motion kind, bool closing, float ox, float oy, std::function<void()> done) {
+    end_anim(false);
+    if (kind == Motion::None || theme::get().motion <= 0 || !surf_ || !want_map_) { if (done) done(); return; }
+    anim_.kind = kind;
+    anim_.closing = closing;
+    anim_.t0 = 0;
+    anim_.ox = ox;
+    anim_.oy = oy;
+    anim_.done = std::move(done);
+    drop_shadow();   // KWin draws it at full strength around a fading or scaling panel: a dark box for ~0.1 s
+    if (mapped_ && configured_) queue_render();   // an opening popup draws its first frame at configure
+}
+
+void Surface::end_anim(bool run_done) {
+    if (anim_.kind == Motion::None) return;
+    anim_.kind = Motion::None;
+    if (snap_) { pixman_image_unref(snap_); snap_ = nullptr; }
+    pixman_region32_clear(&snap_dirty_);
+    auto d = std::move(anim_.done);
+    anim_.done = nullptr;
+    if (!anim_.closing && mapped_) invalidate();   // the real content goes back into the buffers
+    if (!anim_.closing && mapped_ && spec_.shadow && Wl::get().shadow && !shadow_ && !theme::get().lite()) make_shadow();
+    if (run_done && d) d();
+}
+
+void Surface::render_anim() {
+    using namespace theme;
+    bw_ = int(std::lround(w_ * scale_));
+    bh_ = int(std::lround(h_ * scale_));
+    if (!snap_ || pixman_image_get_width(snap_) != bw_ || pixman_image_get_height(snap_) != bh_) {
+        if (snap_) pixman_image_unref(snap_);
+        snap_ = pixman_image_create_bits(PIXMAN_a8r8g8b8, bw_, bh_, nullptr, 0);   // zeroed by pixman
+        if (!snap_) { end_anim(true); return; }
+        pixman_region32_union_rect(&snap_dirty_, &snap_dirty_, 0, 0, uint32_t(bw_), uint32_t(bh_));
+    }
+    pixman_region32_union(&snap_dirty_, &snap_dirty_, &damage_);
+    pixman_region32_clear(&damage_);
+    pixman_region32_intersect_rect(&snap_dirty_, &snap_dirty_, 0, 0, uint32_t(bw_), uint32_t(bh_));
+    Buf *b = take_buffer();
+    if (!b) { frame_pending_ = true; return; }   // on_release draws again
+    pixman_color_t z{0, 0, 0, 0};
+    if (pixman_region32_not_empty(&snap_dirty_)) {   // the content changed (or first frame): paint it once
+        Canvas c(snap_, scale_);
+        c.clip(&snap_dirty_);
+        int nbox;
+        pixman_box32_t *boxes = pixman_region32_rectangles(&snap_dirty_, &nbox);
+        pixman_image_fill_boxes(PIXMAN_OP_SRC, snap_, &z, nbox, boxes);
+        pixman_box32_t ext = *pixman_region32_extents(&snap_dirty_);
+        paint(c, Rect{ext.x1 / scale_, ext.y1 / scale_, (ext.x2 - ext.x1) / scale_, (ext.y2 - ext.y1) / scale_});
+        c.clip(nullptr);
+        pixman_region32_clear(&snap_dirty_);
+    }
+    uint64_t now = Loop::now_us();
+    if (!anim_.t0) anim_.t0 = now;
+    float ms = float(now - anim_.t0) / 1000.f;
+    // test hook: DELAY_SHELL_ANIM_HOLD=<ms> freezes every motion at that time (screenshots of a mid frame)
+    static const char *hold = getenv("DELAY_SHELL_ANIM_HOLD");
+    if (hold) ms = std::min(ms, float(atof(hold)));
+    const auto &t = theme::get();
+    auto prog = [&](int base) { float d = float(t.ms(base)); return d <= 0 ? 1.f : std::min(1.f, ms / d); };
+    bool origin = anim_.ox >= 0 && anim_.oy >= 0;
+    float op = 1, sx = 1, sy = 1, dy = 0, p = 1;
+    switch (anim_.kind) {
+    case Motion::Pop:
+        if (!anim_.closing) {
+            p = prog(theme::T::popMs);
+            float e = ease_pop(p);
+            op = e; sx = sy = origin ? .9f + .1f * e : .96f + .04f * e; dy = origin ? 0 : 8 * (1 - e);
+        } else { p = prog(theme::T::closeMs); float e = ease_pop(p); op = 1 - e; sx = sy = 1 - .03f * e; }
+        break;
+    case Motion::Slide:
+        if (!anim_.closing) { p = prog(180); float e = ease_pop(p); op = e; dy = 40 * (1 - e); }
+        else { p = prog(theme::T::closeMs); op = 1 - ease_pop(p); }
+        break;
+    case Motion::Fade:
+        p = prog(anim_.closing ? theme::T::closeMs : 150);
+        op = anim_.closing ? 1 - ease_pop(p) : ease_pop(p);
+        break;
+    case Motion::Island:
+        if (!anim_.closing) { p = prog(theme::T::islandMs); sx = .6f + .4f * out_back(p, .9f); op = ease_out(prog(220)); }
+        else { p = prog(200); float e = ease_out(p); sx = 1 - .4f * e; op = 1 - e; }
+        break;
+    case Motion::None: break;
+    }
+    float ox = origin ? std::clamp(anim_.ox, 0.f, float(w_)) : float(w_) / 2;
+    float oy = origin ? std::clamp(anim_.oy, 0.f, float(h_)) : float(h_) / 2;
+    pixman_box32_t full{0, 0, bw_, bh_};
+    pixman_image_fill_boxes(PIXMAN_OP_SRC, b->img, &z, 1, &full);
+    if (op > .002f) {
+        // destination → source: src = (dst − c − d) / s + c, in device pixels
+        double cx = double(ox * scale_), cy = double(oy * scale_), ddy = double(dy * scale_);
+        pixman_transform tr;
+        pixman_transform_init_identity(&tr);
+        tr.matrix[0][0] = pixman_double_to_fixed(1.0 / double(sx));
+        tr.matrix[0][2] = pixman_double_to_fixed(cx - cx / double(sx));
+        tr.matrix[1][1] = pixman_double_to_fixed(1.0 / double(sy));
+        tr.matrix[1][2] = pixman_double_to_fixed(cy - (cy + ddy) / double(sy));
+        pixman_image_set_transform(snap_, &tr);
+        bool exact = sx == 1 && sy == 1 && ddy == std::floor(ddy);
+        pixman_image_set_filter(snap_, exact ? PIXMAN_FILTER_NEAREST : PIXMAN_FILTER_BILINEAR, nullptr, 0);
+        pixman_color_t mc{0, 0, 0, uint16_t(std::lround(std::min(1.f, op) * 65535))};
+        pixman_image_t *mask = op < 1 ? pixman_image_create_solid_fill(&mc) : nullptr;
+        pixman_image_composite32(PIXMAN_OP_OVER, snap_, mask, b->img, 0, 0, 0, 0, 0, 0, bw_, bh_);
+        if (mask) pixman_image_unref(mask);
+        pixman_image_set_transform(snap_, nullptr);
+    }
+    // both buffers hold a transformed frame, not the content: repainted in full after the animation
+    for (auto &x : buf_) if (x.img) pixman_region32_union_rect(&x.stale, &x.stale, 0, 0, uint32_t(bw_), uint32_t(bh_));
+    wl_surface_attach(surf_, b->wl, 0, 0);
+    wl_surface_damage_buffer(surf_, 0, 0, bw_, bh_);
+    if (viewport_) wp_viewport_set_destination(viewport_, w_, h_);
+    else wl_surface_set_buffer_scale(surf_, int(scale_));
+    frame_cb_ = wl_surface_frame(surf_);
+    wl_callback_add_listener(frame_cb_, &frame_l, this);
+    frame_pending_ = true;
+    b->busy = true;
+    wl_surface_commit(surf_);
+    wl_display_flush(Wl::get().display);
+    if (p >= 1) end_anim(true);
+}
+} // namespace ds
+
+namespace ds {
+void Surface::grab_keyboard() {
+    if (!layer_ || !mapped_ || spec_.keyboard == LayerSpec::KbNone) return;
+    zwlr_layer_surface_v1_set_keyboard_interactivity(layer_, uint32_t(LayerSpec::KbExclusive));
+    wl_surface_commit(surf_);
+    Loop::get().after(30, [this] {   // the compositor has moved the focus; on-demand again (clicks elsewhere work)
+        if (!layer_) return;
+        zwlr_layer_surface_v1_set_keyboard_interactivity(layer_, uint32_t(spec_.keyboard));
+        wl_surface_commit(surf_);
+    });
+}
+} // namespace ds
+
+// PW-02: the dialog shadow KWin draws around popups (the QML popups kept the desktop theme's frame only for it).
+// Eight pieces of one soft shadow image, made once and shared by every surface (≈ 37 KB of shm).
+namespace ds {
+namespace {
+constexpr int kT = 48;                                 // tile size
+constexpr int kL = 30, kR = 30, kTop = 24, kBot = 36;  // how far it reaches outside the surface
+wl_buffer *g_sh[8];                                    // left, top_left, top, top_right, right, bottom_right, bottom, bottom_left
+bool g_sh_made = false;
+
+wl_buffer *sh_piece(const uint32_t *img, int iw, int x0, int y0, int w, int h) {
+    size_t size = size_t(w) * size_t(h) * 4;
+    int fd = memfd_create("delay-shadow", MFD_CLOEXEC);
+    if (fd < 0 || ftruncate(fd, off_t(size)) < 0) { if (fd >= 0) close(fd); return nullptr; }
+    void *p = mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    if (p == MAP_FAILED) { close(fd); return nullptr; }
+    auto *d = static_cast<uint32_t *>(p);
+    for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) d[y * w + x] = img[(y0 + y) * iw + x0 + x];
+    munmap(p, size);
+    wl_shm_pool *pool = wl_shm_create_pool(Wl::get().shm, fd, int32_t(size));
+    wl_buffer *b = wl_shm_pool_create_buffer(pool, 0, w, h, w * 4, WL_SHM_FORMAT_ARGB8888);
+    wl_shm_pool_destroy(pool);
+    close(fd);
+    return b;
+}
+
+void make_pieces() {
+    g_sh_made = true;
+    const int n = 2 * kT + 1;
+    std::vector<uint32_t> img(size_t(n * n));
+    // the "window" inside the image, the shadow source a little lower and narrower than it
+    float x0 = kL + 2, x1 = float(n - kR) - 2, y0 = kTop + 4, y1 = float(n - kBot) + 2, rad = 20, sigma = 11;
+    for (int y = 0; y < n; y++)
+        for (int x = 0; x < n; x++) {
+            float px = x + .5f, py = y + .5f;
+            float qx = std::max({x0 + rad - px, 0.f, px - (x1 - rad)}), qy = std::max({y0 + rad - py, 0.f, py - (y1 - rad)});
+            float d = std::sqrt(qx * qx + qy * qy) - rad;   // signed distance to the rounded rect (outside > 0)
+            float a = .30f * (d <= 0 ? 1.f : std::exp(-d * d / (2 * sigma * sigma)));
+            uint32_t A = uint32_t(a * 255 + .5f);
+            img[size_t(y * n + x)] = A << 24;   // black, premultiplied
+        }
+    const uint32_t *I = img.data();
+    g_sh[0] = sh_piece(I, n, 0, kT, kT, 1);           // left
+    g_sh[1] = sh_piece(I, n, 0, 0, kT, kT);           // top left
+    g_sh[2] = sh_piece(I, n, kT, 0, 1, kT);           // top
+    g_sh[3] = sh_piece(I, n, kT + 1, 0, kT, kT);      // top right
+    g_sh[4] = sh_piece(I, n, kT + 1, kT, kT, 1);      // right
+    g_sh[5] = sh_piece(I, n, kT + 1, kT + 1, kT, kT); // bottom right
+    g_sh[6] = sh_piece(I, n, kT, kT + 1, 1, kT);      // bottom
+    g_sh[7] = sh_piece(I, n, 0, kT + 1, kT, kT);      // bottom left
+}
+} // namespace
+
+void Surface::drop_shadow() {
+    if (!shadow_) return;
+    org_kde_kwin_shadow_manager_unset(Wl::get().shadow, surf_);   // applied with the next commit
+    org_kde_kwin_shadow_destroy(shadow_);
+    shadow_ = nullptr;
+}
+
+void Surface::make_shadow() {
+    if (!g_sh_made) make_pieces();
+    for (auto *b : g_sh) if (!b) return;
+    shadow_ = org_kde_kwin_shadow_manager_create(Wl::get().shadow, surf_);
+    org_kde_kwin_shadow_attach_left(shadow_, g_sh[0]);
+    org_kde_kwin_shadow_attach_top_left(shadow_, g_sh[1]);
+    org_kde_kwin_shadow_attach_top(shadow_, g_sh[2]);
+    org_kde_kwin_shadow_attach_top_right(shadow_, g_sh[3]);
+    org_kde_kwin_shadow_attach_right(shadow_, g_sh[4]);
+    org_kde_kwin_shadow_attach_bottom_right(shadow_, g_sh[5]);
+    org_kde_kwin_shadow_attach_bottom(shadow_, g_sh[6]);
+    org_kde_kwin_shadow_attach_bottom_left(shadow_, g_sh[7]);
+    org_kde_kwin_shadow_set_left_offset(shadow_, wl_fixed_from_int(kL));
+    org_kde_kwin_shadow_set_top_offset(shadow_, wl_fixed_from_int(kTop));
+    org_kde_kwin_shadow_set_right_offset(shadow_, wl_fixed_from_int(kR));
+    org_kde_kwin_shadow_set_bottom_offset(shadow_, wl_fixed_from_int(kBot));
+    org_kde_kwin_shadow_commit(shadow_);
+}
+} // namespace ds

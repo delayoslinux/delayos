@@ -1,0 +1,31 @@
+# DelayOS content package: the files are listed in files.list and come from profile/airootfs
+# (tools/content-pkgs.sh). Build: tools/repo-build.sh content   (docs/ko/packaging.md)
+pkgname=delayos-settings-base
+pkgdesc='DelayOS system tuning (sysctl, udev, zram, systemd limits) and gaming tools (delay-cpu-opt, delay-gamemode, delay-gpu-setup)'
+. "${DELAYOS_REPO_ROOT:-$(realpath "${startdir:-$PWD}/../..")}/packages/delayos-common.sh"
+# hdparm: usr/lib/udev/rules.d/69-delayos-hdd.rules (hard disks: no head parking, no spin-down)
+# iw, wireless-regdb: usr/lib/iw-set-regdomain (85-iw-regulatory.rules) runs "iw reg set <country>",
+#   and the kernel needs /usr/lib/firmware/regulatory.db to know any country's Wi-Fi channels
+#   (without it cfg80211 stays in the world domain "00")
+# ethtool: delay-gamemode-root turns NIC interrupt coalescing and Energy Efficient Ethernet off while gaming
+depends=('bash' 'python' 'systemd' 'pacman' 'curl' 'sudo' 'delayos-mirrorlist' 'hdparm' 'iw' 'wireless-regdb' 'ethtool')
+optdepends=('zram-generator: compressed swap in RAM'
+            'ananicy-cpp: process priorities'
+            'scx-scheds: sched-ext schedulers (LAVD gaming mode)'
+            'gamemode: per-game optimizations'
+            'power-profiles-daemon: power profiles used by the gaming mode'
+            'mangohud: frame-time overlay'
+            'irqbalance: IRQ distribution'
+            'rt-tests: cyclictest and hackbench for delay-latency-test')
+# signon-ui: Okular, Gwenview and Spectacle need purpose (the Share menu), purpose needs kaccounts-integration,
+# and that one needs signon-ui only for the login window of KDE Online Accounts, which pulls in Qt WebEngine
+# (about 280 MB). Providing the name keeps that chain out of the image; the Share
+# menu works (except the Nextcloud/YouTube targets that need an online account). Installing signon-ui by hand
+# brings the real login window back: nothing conflicts.
+provides=('signon-ui')
+install=delayos-settings-base.install
+backup=($(delayos_backup))
+
+package() {
+    delayos_package
+}

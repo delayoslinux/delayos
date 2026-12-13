@@ -1,0 +1,14 @@
+# 하는 일: 부팅 때마다 delay-firstboot를 한 번 돌려요 (로그인 화면 전에 끝나요).
+# 부르는 곳: multi-user.target (build.sh와 delay-postinstall이 켜 둬요).
+[Unit]
+Description=DelayOS first-boot setup
+After=local-fs.target network-pre.target
+Before=display-manager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/delay-firstboot
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

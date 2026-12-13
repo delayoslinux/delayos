@@ -1,0 +1,18 @@
+# DelayOS: sched-ext is off by default; the kernel's BORE scheduler runs (round 17: it measured lower
+# wake-up latency than scx_lavd, docs/reports/round17.md). scx_loader.service only starts when the user picks
+# an experimental scheduler in Settings › System › Tools › CPU scheduler, which sets default_sched here
+# (delay-sys-helper cpu-scheduler lavd|bpfland) and writes /var/lib/delay/scx-on.
+default_sched = "scx_lavd"
+default_mode = "Auto"
+
+[scheds.scx_lavd]
+auto_mode = []
+gaming_mode = ["--performance"]
+lowlatency_mode = ["--performance"]
+powersave_mode = ["--powersave"]
+
+[scheds.scx_bpfland]
+auto_mode = []
+gaming_mode = []
+lowlatency_mode = []
+powersave_mode = []

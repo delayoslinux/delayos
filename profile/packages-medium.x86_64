@@ -1,0 +1,79 @@
+## Packages that the installed system gets but the live image does not carry.
+##
+## Why: every file on the install medium must stay under 4 GiB (FAT32). Rufus in "ISO mode" and
+## similar tools copy the files of the ISO to a FAT32 stick; with a larger airootfs.sfs they fall
+## back to NTFS and a chain loader, and the stick no longer starts on many PCs (docs/ko/secure-boot.md).
+##
+## How: build.sh downloads these packages and everything they need that the live image does not
+## have, and puts them on the medium as a small pacman repository (/delayos/pkgs). The installer
+## installs them from there (delay-postinstall -> /usr/lib/delayos/delay-medium install): no
+## network is needed and the versions match the image. An AUR package of ../aur-packages.txt that is
+## named here goes the same way instead of into the image.
+##
+## Everything here is installed by every Full install, except "ondemand"; Lite leaves out the names of
+## usr/share/delayos/minimal-remove.list (proton-delayos, office fonts: delay-medium, delay-edition names).
+## Big apps (Chrome, LibreOffice, GIMP, Lutris, Bottles, ...) are NOT carried: apps like Chrome, LibreOffice,
+## GIMP install from the Store in one click. The NVIDIA driver is not carried either (round 18): it comes from
+## [delayos] on PCs with an NVIDIA GPU (delay-gpu-setup).
+##
+## One package per line. A word after the name:
+##   ondemand   carried, never installed by default: delay-setlang installs it when its language is chosen
+##              (input methods; docs/en/i18n.md)
+## (the old tags "optional" and "lts" are gone: no editions; linux-lts and its headers come from the network
+## at install time, delay-online-setup)
+##
+## Do not move here: anything the live session or the installer itself needs, packages that create
+## users/groups the live user is put into, kernels and drivers.
+
+## ───────── Apps of other Linux systems ─────────
+# "Linux app support" (Store > 리눅스 앱, .deb / .rpm): installed with the system (2026-12-09, LiuBang: it has
+# to be there without a click, ~106 MB); removed after the first sign-in when Linux apps are not chosen in
+# the first-start window (delay-welcome). Each distribution's image still downloads on first use.
+distrobox
+podman
+fuse-overlayfs
+
+## ───────── Windows apps (Wine) ─────────
+wine-staging
+wine-mono
+wine-gecko
+winetricks
+# Wine's winegstreamer: video cutscenes and in-game movies of plain-Wine games (Proton brings its own)
+gst-plugins-good
+gst-libav
+# (lib32-gst-plugins-good/-base are only in the AUR, not in aur-packages.txt, and were left out of every ISO with a warning: removed)
+# Delay Engine's Proton (DelayOS build of Valve's Proton sources): not in the Arch repositories; build.sh
+# takes it from the published [delayos] repository (tools/repo-fetch.sh). Without it delay-open uses umu/Wine.
+proton-delayos
+
+## ───────── Input methods of other languages (Korean fcitx5-hangul is in the image) ─────────
+## delay-setlang installs the one of the chosen language from here (installer, live session); an installed
+## system without the medium gets it from the network (delay-langpack.service).
+fcitx5-mozc ondemand
+## fcitx5-chinese-addons (Pinyin) is not carried (round 18): it pulls in Qt WebEngine (about 95 MB on the medium)
+## for its cloud-pinyin/dictionary browser. Choosing Chinese queues it for the network (delay-langpack), as on
+## an installed system without the medium.
+fcitx5-chewing ondemand
+fcitx5-unikey ondemand
+
+## ───────── Hardware and file compatibility (docs/ko/compatibility.md) ─────────
+## None of these runs at idle: ipp-usb and iio-sensor-proxy start from udev only when such a device is
+## there, fprintd and the scanner backends on D-Bus / when an app asks.
+# printers and scanners without vendor drivers (IPP-over-USB, eSCL/WSD network scanners) + KDE scan app
+# (Skanlite: Skanpage needs Qt WebEngine, about 200 MB more, and tesseract for its OCR)
+ipp-usb
+sane-airscan
+skanlite
+# fingerprint readers (login, sudo, lock screen through KDE)
+fprintd
+# accelerometer / light sensor: screen rotation on 2-in-1 laptops and tablets
+iio-sensor-proxy
+# Windows file sharing: smb:// in the file manager, mounting shares
+kio-extras
+smbclient
+cifs-utils
+# AppImage (type 2 images need libfuse 2)
+fuse2
+# metric-compatible replacements for Calibri and Cambria (documents and game launchers keep their layout)
+ttf-carlito
+ttf-caladea

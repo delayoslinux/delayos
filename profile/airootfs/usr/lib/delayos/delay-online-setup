@@ -1,0 +1,204 @@
+#!/usr/bin/env bash
+# What an installed DelayOS gets from the network when the live image or the medium did not bring it.
+# Since round 18 the ISO carries no kernel headers, no compilers and no NVIDIA driver: the modules DelayOS ships
+# (linux-delayos-nvidia-open, -nvidia-580xx, -xpadneo, -v4l2loopback) come ready-built for the kernel, so devtools
+# is only needed next to a DKMS package someone installed (broadcom-wl, an AUR one).
+#
+#   devtools  the kernel headers of every installed DelayOS kernel and the compilers (base-devel; clang, llvm
+#             and lld come with linux-delayos-headers) while a DKMS package is installed and they are missing.
+#             They are needed again at every kernel update, so that DKMS can build for the new kernel.
+#   nvidia    the parts of the NVIDIA driver (linux-delayos-nvidia-open, nvidia-utils, lib32-nvidia-utils,
+#             libva-nvidia-driver; on Maxwell/Pascal/Volta the 580 legacy branch: <kernel>-nvidia-580xx,
+#             nvidia-580xx-utils, lib32-nvidia-580xx-utils) that are missing on a PC with an NVIDIA GPU:
+#             delay-gpu-setup installs them while DelayOS installs and queues them when it is offline.
+#             Until the driver is installed, nouveau drives the screen.
+#   lts       the fallback kernel linux-lts (+ linux-lts-headers when a DKMS package is installed): at install
+#             time, or (round 18, the user's choice) queued when the installation ran offline, so a PC
+#             installed without a network gets its GRUB fallback kernel at the first start with one.
+#
+#   delay-online-setup install-time    delay-postinstall (chroot): devtools + lts now when the network
+#                                      answers within 5 s, otherwise devtools is queued
+#   delay-online-setup queue TASK...   remember devtools/nvidia/lts for the first start with a network and
+#                                      enable delay-online-setup.service
+#   delay-online-setup run             that service: wait for a network, do the queued tasks, tell the user
+#   delay-online-setup devtools-targets
+#                                      the packages a pacman transaction must add so that DKMS can build
+#                                      (nothing when no DKMS package is installed or all are there);
+#                                      delay-sys-helper upgrade adds them to pacman -Syu
+#
+# Never fails an installation or the boot (exit 0). Log: /var/log/delayos-online-setup.log
+# 하는 일: ISO에 없는 것(커널 헤더·컴파일러, NVIDIA 드라이버, linux-lts)을 네트워크가 될 때 설치해요.
+# 부르는 곳: delay-online-setup.service (예약이 있을 때 부팅 뒤), delay-postinstall (설치 때), delay-gpu-setup, delay-sys-helper.
+# 참고: 이 머리말은 사용법으로 찍히는 줄 범위(sed -n 으로 $0 을 읽는 줄) 밖에 있어야 해서 여기에 있어요.
+set -u
+export LC_ALL=C
+PENDING=/var/lib/delay/online-setup.pending
+LOG=/var/log/delayos-online-setup.log
+UNIT=delay-online-setup.service
+PACMAN=(pacman --noconfirm --noprogressbar --color never)
+
+say() { printf 'delay-online-setup: %s\n' "$*"; printf '%s %s\n' "$(date '+%F %T')" "$*" >> "$LOG" 2>/dev/null; }
+installed() { pacman -Qq "$1" 2>/dev/null | grep -qxF "$1"; }
+
+# a quick answer: at most 5 seconds in all (install time), then the mirror is taken as unreachable
+online_quick() {
+  curl -fsI --connect-timeout 3 --max-time 5 -o /dev/null https://geo.mirror.pkgbuild.com/core/os/x86_64/core.db 2>/dev/null
+}
+online() {
+  local u
+  for u in https://geo.mirror.pkgbuild.com/ https://archlinux.org/ https://github.com/; do
+    curl -fsI --connect-timeout 6 --max-time 12 -o /dev/null "$u" 2>/dev/null && return 0
+  done
+  return 1
+}
+
+has_dkms() { pacman -Qq 2>/dev/null | grep -q -- '-dkms$'; }
+
+cmd_devtools_targets() {
+  has_dkms || return 0
+  local p k list=()
+  # the headers of every DelayOS kernel (linux-delayos, -v3, -v4, -znver4, -znver5; the anti-cheat kernel takes no DKMS
+  # modules); linux-lts gets linux-lts-headers at install time (cmd_install_time)
+  for k in $(pacman -Qq 2>/dev/null | grep -E '^linux-delayos(-v3|-v4|-znver4|-znver5)?$'); do list+=("$k-headers"); done
+  (( ${#list[@]} )) || return 0
+  list+=(base-devel)
+  for p in "${list[@]}"; do installed "$p" || printf '%s\n' "$p"; done
+}
+
+queue() { # tasks...
+  local t
+  mkdir -p "${PENDING%/*}"
+  touch "$PENDING"
+  for t in "$@"; do grep -qxF "$t" "$PENDING" || echo "$t" >> "$PENDING"; done
+  systemctl enable "$UNIT" >/dev/null 2>&1
+  say "queued for the first start with a network: $*"
+}
+unqueue() { # task
+  [[ -f $PENDING ]] || return 0
+  sed -i "/^$1\$/d" "$PENDING"
+  [[ -s $PENDING ]] || { rm -f "$PENDING"; systemctl disable "$UNIT" >/dev/null 2>&1; }
+  return 0
+}
+
+wait_lock() { local i; for i in $(seq 90); do [[ -e /var/lib/pacman/db.lck ]] || return 0; sleep 2; done; }
+
+cmd_install_time() {
+  local dev=() lts=() rc
+  mkdir -p /var/lib/delay "${LOG%/*}"
+  mapfile -t dev < <(cmd_devtools_targets)
+  # 설치 화면을 오래 붙잡지 않으려고, 5초 안에 답이 없으면 오프라인으로 보고 예약만 해요.
+  if ! online_quick; then
+    say "LTS fallback kernel queued (offline)"
+    queue lts
+    (( ${#dev[@]} )) && queue devtools
+    return 0
+  fi
+  # linux-lts: the fallback kernel of GRUB's advanced options; its headers only when DKMS needs them
+  installed linux-lts || lts+=(linux-lts)
+  has_dkms && ! installed linux-lts-headers && lts+=(linux-lts-headers)
+  (( ${#dev[@]} + ${#lts[@]} )) || return 0
+  say "installing from the network: ${dev[*]} ${lts[*]}"
+  wait_lock
+  # a full upgrade with it: new packages on an older system would be a partial upgrade
+  "${PACMAN[@]}" -Syu --needed "${dev[@]}" "${lts[@]}" >> "$LOG" 2>&1; rc=$?
+  if (( rc )) && (( ${#lts[@]} )); then
+    say "pacman failed (rc=$rc): trying again without linux-lts"
+    "${PACMAN[@]}" -Su --needed "${dev[@]}" >> "$LOG" 2>&1 || true
+    say "LTS fallback kernel queued (install failed)"
+    queue lts
+  fi
+  mapfile -t dev < <(cmd_devtools_targets)
+  (( ${#dev[@]} )) && queue devtools
+  return 0
+}
+
+# tell the people at the desktop (a system service has no terminal)
+notify_users() { # $1 title  $2 text
+  local d uid user
+  for d in /run/user/*; do
+    [[ -S $d/bus ]] || continue
+    uid=${d##*/}; (( uid >= 1000 )) || continue
+    user=$(id -nu "$uid" 2>/dev/null) || continue
+    runuser -u "$user" -- env XDG_RUNTIME_DIR="$d" DBUS_SESSION_BUS_ADDRESS="unix:path=$d/bus" \
+      notify-send -a "DelayOS" -i system-software-install "$1" "$2" 2>/dev/null
+  done
+}
+
+cmd_run() {
+  local i dev=() t
+  [[ -s $PENDING ]] || { rm -f "$PENDING"; systemctl disable "$UNIT" >/dev/null 2>&1; return 0; }
+  # 네트워크가 될 때까지 10초 간격으로 60번까지 다시 물어봐요. 끝내 안 되면 다음 부팅 때 또 해요.
+  for i in $(seq 60); do online && break; sleep 10; done
+  online || { say "no network: trying again at the next start"; return 0; }
+  . /usr/lib/delayos/delay-lang.sh
+  # 12-10: the first boot can also run delay-cpu-opt.service (Type=exec, so After= only orders the starts):
+  # wait while it switches packages (up to 1 h), else both raced for the pacman lock and one of them failed
+  for i in $(seq 720); do systemctl -q is-active delay-cpu-opt.service || break; sleep 5; done
+  wait_lock
+  if grep -qx devtools "$PENDING"; then
+    mapfile -t dev < <(cmd_devtools_targets)
+    if (( ${#dev[@]} )); then
+      say "installing the kernel headers and compilers: ${dev[*]}"
+      "${PACMAN[@]}" -Syu --needed "${dev[@]}" >> "$LOG" 2>&1 || say "pacman failed: trying again at the next start"
+    fi
+    mapfile -t dev < <(cmd_devtools_targets)
+    (( ${#dev[@]} )) || unqueue devtools
+  fi
+  if grep -qx lts "$PENDING"; then
+    # the GRUB fallback kernel of an installation that ran offline (its preset, default + fallback image, is
+    # /etc/mkinitcpio.d/linux-lts.preset already); with a full upgrade, never a partial one
+    local lts=()
+    installed linux-lts || lts+=(linux-lts)
+    has_dkms && ! installed linux-lts-headers && lts+=(linux-lts-headers)
+    if (( ${#lts[@]} )); then
+      say "installing the fallback kernel: ${lts[*]}"
+      if "${PACMAN[@]}" -Syu --needed "${lts[@]}" >> "$LOG" 2>&1; then
+        # its entry in the boot menu (grub.d/10_delayos keeps linux-delayos first and leaves an unsigned
+        # kernel out while Secure Boot verifies)
+        if command -v grub-mkconfig >/dev/null && [[ -e /boot/grub/grub.cfg ]]; then
+          grub-mkconfig -o /boot/grub/grub.cfg >> "$LOG" 2>&1 || say "grub-mkconfig failed (see above)"
+        fi
+      else
+        say "pacman failed: trying again at the next start"
+      fi
+    fi
+    installed linux-lts && unqueue lts
+  fi
+  if grep -qx nvidia "$PENDING"; then
+    # give the desktop time to come up, so that the message is seen
+    sleep 20
+    lt "NVIDIA 드라이버를 설치하는 중… 끝나면 다시 시작하세요" "Installing the NVIDIA driver… restart when it's done"; t=$LT
+    lt "설치가 끝날 때까지 PC를 끄지 마세요." "Do not turn off the PC until it finishes."
+    notify_users "$t" "$LT"
+    # delay-gpu-setup queues the task again when it still cannot install the driver
+    # 순서 중요: 먼저 예약에서 빼요. 설치가 또 안 되면 delay-gpu-setup 이 스스로 다시 예약해요.
+    unqueue nvidia
+    # fresh package lists with a full upgrade (delay-gpu-setup installs with -S: no partial upgrade)
+    "${PACMAN[@]}" -Syu >> "$LOG" 2>&1 || true
+    /usr/local/bin/delay-gpu-setup --quiet >> "$LOG" 2>&1
+    # 12-10: done only when delay-gpu-setup did not queue it again (nvidia-utils alone said "installed" while a
+    # kernel's -nvidia-open module was still missing)
+    if { installed nvidia-utils || installed nvidia-580xx-utils; } && ! grep -qx nvidia "$PENDING" 2>/dev/null; then
+      say "NVIDIA driver installed"
+      lt "NVIDIA 드라이버 설치 완료" "NVIDIA driver installed"; t=$LT
+      lt "PC를 다시 시작하면 NVIDIA 드라이버가 사용됩니다." "Restart the PC to use the NVIDIA driver."
+      notify_users "$t" "$LT"
+    else
+      say "the NVIDIA driver could not be installed (see above)"
+      queue nvidia
+      lt "NVIDIA 드라이버를 설치하지 못했습니다" "Could not install the NVIDIA driver"; t=$LT
+      lt "다음에 PC를 켤 때 다시 시도합니다. 기록: $LOG" "It will try again the next time the PC starts. Log: $LOG"
+      notify_users "$t" "$LT"
+    fi
+  fi
+  return 0
+}
+
+case "${1:-}" in
+  install-time) cmd_install_time ;;
+  queue) shift; queue "$@" ;;
+  run) cmd_run ;;
+  devtools-targets) cmd_devtools_targets ;;
+  *) sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac
+exit 0

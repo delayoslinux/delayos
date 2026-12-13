@@ -1,0 +1,14 @@
+# Android (Waydroid) is on demand: delay-android-app starts the container with the first Android app and
+# stops it with the last window. Installations set up before that (delay-sys-helper android-init) still
+# have waydroid-container.service enabled at boot. Once per installation it is disabled again, unless a
+# user chose "Android 켜 두기" (delay-android-helper migrate keeps a stamp in /var/lib/delayos/migrations).
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = delayos-apps
+
+[Action]
+Description = Android on demand (no container at boot)...
+When = PostTransaction
+Exec = /usr/lib/delayos/delay-android-helper migrate

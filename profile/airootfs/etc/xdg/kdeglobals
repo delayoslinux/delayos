@@ -1,0 +1,31 @@
+[General]
+ColorScheme=DelayDark
+AccentColor=77,107,254
+font=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+fixed=JetBrains Mono,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+smallestReadableFont=Inter,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+toolBarFont=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+menuFont=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+TerminalApplication=delay-terminal
+
+[Icons]
+Theme=DelayOS
+
+[KDE]
+LookAndFeelPackage=org.delayos.split
+widgetStyle=Breeze
+SingleClick=false
+# Snappier animations (1.0 = default; lower = faster)
+AnimationDurationFactor=0.25
+ShowDeleteCommand=false
+# buttons are words only, as in DelayOS Settings and the other DelayOS apps (KDE dialogs drew an icon on most)
+ShowIconsOnPushButtons=false
+
+[WM]
+activeFont=Inter,9,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+
+[KFileDialog Settings]
+Show hidden files=false
+
+[PreviewSettings]
+MaximumRemoteSize=0

@@ -1,0 +1,665 @@
+#!/usr/bin/env bash
+# DelayOS package repositories and CPU-optimized packages (docs/ko/gaming-performance.md, docs/ko/packaging.md).
+#
+# Two things live here because both edit /etc/pacman.conf:
+#   1. the DelayOS base repository [delayos] (linux-delayos, delayos-* packages, proton-delayos):
+#      every installed system has it, this is how DelayOS itself is updated;
+#   2. the repositories built for this CPU's x86-64 level, above everything else: [delayos-v3] / [delayos-v4] /
+#      [delayos-znver4] / [delayos-znver5], DelayOS's own rebuilds of the hot-path packages (Mesa, Qt, KWin, ...)
+#
+#   delay-cpu-opt detect            generic | v3 | v4 | znver4 | znver5   (what this CPU can run)
+#   delay-cpu-opt status [--json]   detected level, enabled level and source, pending flag, kernels
+#   delay-cpu-opt repo-setup        put [delayos] above the Arch repositories (delay-postinstall)
+#   delay-cpu-opt prefetch DIR      download Proton DelayOS into DIR, nothing else (delay-postinstall)
+#   delay-cpu-opt enable [opts]     enable the repos for the detected level and upgrade
+#        --install-time   called by delay-postinstall (chroot): bounded download time, and when
+#                         there is no network or anything fails, leave the system untouched and
+#                         defer to the first boot with a network (delay-cpu-opt.service)
+#        --no-upgrade     only set the repos up (no pacman -Syu)
+#        --no-proton      do not install Proton (proton-delayos)
+#        --kernel         also install the CPU-matched kernel (see "kernel install")
+#   delay-cpu-opt disable           back to plain Arch packages (removes the level repos, downgrades)
+#   delay-cpu-opt kernel install    CPU-matched kernel: linux-delayos-<level>, or the linux-delayos-v3 the ISO carries
+#   delay-cpu-opt kernel remove     remove it again; GRUB boots linux-delayos by default
+#   delay-cpu-opt apply-pending     first boot: do what --install-time had to defer
+#
+# Safety: a level is only used when glibc's loader reports it as "supported" on this CPU
+# (/lib/ld-linux-x86-64.so.2 --help). The repo blocks in pacman.conf sit between marker lines
+# and the file from before is kept as /etc/pacman.conf.delay-bak.
+# Exit codes: 0 ok, 2 usage, 3 nothing to do (CPU not supported / no repository for it yet),
+#             10 deferred (offline), 1 failed.
+# 하는 일: DelayOS 저장소([delayos])와 이 CPU에 맞춘 최적화 저장소(v3/v4/znver)를 pacman.conf에 넣고 패키지를 바꿔요.
+# 부르는 곳: delay-postinstall (설치 때), delay-cpu-opt.service (오프라인이라 미뤄졌을 때 부팅 뒤), 드라이버 앱 (delay-sys-helper 경유).
+# 참고: 이 머리말은 사용법으로 찍히는 줄 범위(sed -n 으로 $0 을 읽는 줄) 밖에 있어야 해서 여기에 있어요.
+set -u
+# message language (English default, Korean for a Korean session); before LC_ALL=C. Builtins only.
+if [[ -r /usr/lib/delayos/delay-lang.sh ]]; then . /usr/lib/delayos/delay-lang.sh
+else DELAY_KO=0; lt() { LT=$2; }; fi
+LT=
+export LC_ALL=C
+
+# ---- fast path: "status" / "status --json" from a per-boot cache --------------------------------
+# The Settings app asks for "status --json" whenever its page opens. The answer only changes with
+# pacman.conf, the installed packages, the pending flag, the hidden-Windows SB state or a reboot
+# (the cache lives in /run or $XDG_RUNTIME_DIR, both empty after a reboot). While the cache is newer
+# than all of them it is printed before bash has even read the rest of this file: 9 ms -> about 1 ms.
+STATUS_CACHE=""
+# 주의(성능): 이걸 바꾸면 느려져요 — 설정 앱이 열릴 때마다 묻는 값이라, 캐시가 새것이면 나머지를 읽기도 전에 답하고 끝나요 (9 ms → 1 ms).
+if [[ ${1:-} == status && ${DELAYOS_CPUOPT_NOCACHE:-0} != 1 ]]; then
+  if [[ $EUID -eq 0 ]]; then STATUS_CACHE=/run/delay-cpu-opt.status; else STATUS_CACHE=${XDG_RUNTIME_DIR:-/nonexistent}/delay-cpu-opt.status; fi
+  # the text answer is in the caller's language: one cache per language (JSON is the same for all)
+  if [[ ${2:-} == --json ]]; then STATUS_CACHE+=.json; elif [[ $DELAY_KO == 1 ]]; then STATUS_CACHE+=.ko; fi
+  fresh=1
+  for dep in /etc/pacman.conf /var/lib/pacman/local /var/lib/delay/cpu-opt /etc/delayos/winsetup.conf /var/cache/delayos/kernel-v3; do
+    [[ -e $dep && ! $STATUS_CACHE -nt $dep ]] && { fresh=0; break; }
+  done
+  if (( fresh )) && [[ -s $STATUS_CACHE ]]; then
+    # read builtin, not "$(<file)": a command substitution forks a subshell even for that form
+    out=""; { IFS= read -r -d '' out < "$STATUS_CACHE"; } 2>/dev/null
+    printf '%s\n' "${out%$'\n'}"; exit 0
+  fi
+fi
+
+CONF=/etc/pacman.conf
+BACKUP=/etc/pacman.conf.delay-bak
+VARDIR=/var/lib/delay/cpu-opt
+LOG=/var/log/delay-cpu-opt.log
+BEGIN='# >>> DelayOS CPU-optimized repositories (managed by delay-cpu-opt, do not edit) >>>'
+END='# <<< DelayOS CPU-optimized repositories <<<'
+# the DelayOS base repository: its own block, never removed by enable/disable
+BASE_BEGIN='# >>> DelayOS repository (managed by delay-cpu-opt, do not edit) >>>'
+BASE_END='# <<< DelayOS repository <<<'
+DELAY_MIRRORLIST=/etc/pacman.d/delayos-mirrorlist
+DELAY_KEYRING=/usr/share/pacman/keyrings/delayos.gpg
+DELAY_TRUSTED=/usr/share/pacman/keyrings/delayos-trusted
+LOCAL_KERNEL_DIR=/var/cache/delayos/kernel-v3
+PACMAN=(pacman --noconfirm --noprogressbar --color never)
+LD_SO=/lib/ld-linux-x86-64.so.2
+# kernels this tool installs and removes (linux-delayos itself always stays)
+OPT_KERNELS=(linux-delayos-znver5 linux-delayos-znver4 linux-delayos-v4 linux-delayos-v3)
+
+say()  { printf ':: %s\n' "$*"; }
+fail() { printf 'error: %s\n' "$*" >&2; }
+need_root() { [[ $EUID -eq 0 ]] || { lt "root 권한이 필요합니다" "root privileges are required"; fail "$LT"; exit 1; }; }
+# say/fail with a Korean and an English text
+say2()  { lt "$1" "$2"; say "$LT"; }
+fail2() { lt "$1" "$2"; fail "$LT"; }
+
+# ------------------------------------------------------------------ CPU level
+# The read-only paths (status, detect: the Settings app calls "status --json" every time its page
+# opens) run no pacman and no awk: one "pacman -Qq" reads the whole local database (40 ms in a VM,
+# seconds with a cold disk cache), and status used to run four of them.
+LD_HELP=""
+isa_supported() {
+  [[ -n $LD_HELP ]] || LD_HELP=$("$LD_SO" --help 2>/dev/null)
+  [[ $LD_HELP == *"x86-64-$1 (supported, searched)"* ]]
+}
+
+# the first processor block of /proc/cpuinfo: CPU_VENDOR, CPU_FAMILY, CPU_MODEL
+CPU_VENDOR="" CPU_FAMILY="" CPU_MODEL=""
+read_cpuinfo() {
+  [[ -n $CPU_VENDOR ]] && return 0
+  local k v
+  while IFS=: read -r k v; do
+    [[ -z $k ]] && break
+    k=${k%"${k##*[![:space:]]}"}; v=${v# }
+    case $k in vendor_id) CPU_VENDOR=$v ;; 'cpu family') CPU_FAMILY=$v ;; 'model name') CPU_MODEL=$v ;; esac
+  done < /proc/cpuinfo
+}
+
+# installed? (exact package name) from pacman's local database directory, without starting pacman
+# 주의(성능): 이걸 바꾸면 느려져요 — pacman 을 띄우면 한 번에 40 ms 넘게 걸려서, 폴더 이름만 보고 설치 여부를 알아내요.
+pkg_installed() {
+  local d
+  for d in /var/lib/pacman/local/"$1"-*; do
+    [[ -e $d/desc ]] || continue
+    # name-version-release: the name is everything before the last two "-" fields
+    d=${d##*/}; d=${d%-*}; d=${d%-*}
+    [[ $d == "$1" ]] && return 0
+  done
+  return 1
+}
+
+detect_level() {
+  # Zen 4 / Zen 5: AMD family 25 or 26 with AVX-512 (Zen 3 is family 25 too, but has no AVX-512).
+  # From /proc/cpuinfo and the loader: DelayOS has to work without a compiler (no gcc -march=native).
+  read_cpuinfo
+  if isa_supported v4; then
+    # round 15: Zen 5 (family 26) gets its own level, znver5 (falls back to znver4 when unpublished)
+    if [[ $CPU_VENDOR == AuthenticAMD && $CPU_FAMILY == 26 ]]; then echo znver5
+    elif [[ $CPU_VENDOR == AuthenticAMD && $CPU_FAMILY == 25 ]]; then echo znver4; else echo v4; fi
+  elif isa_supported v3; then
+    echo v3
+  else
+    echo generic
+  fi
+}
+
+# the level to use: the detected one, or a lower one forced with DELAYOS_CPUOPT_LEVEL (never a higher one)
+target_level() {
+  local det want; det=$(detect_level); want=${DELAYOS_CPUOPT_LEVEL:-}
+  case "$det:$want" in
+    znver5:znver4|znver5:v4|znver5:v3|znver4:v4|znver4:v3|v4:v3) echo "$want" ;;
+    *) echo "$det" ;;
+  esac
+}
+
+level_block() { sed -n "/^$BEGIN\$/,/^$END\$/p" "$CONF" 2>/dev/null; }
+# "delayos <level>" of the first [delayos-*] section inside the level block (bash only)
+enabled_pair() {
+  local l in=0
+  [[ -r $CONF ]] || return 0
+  while IFS= read -r l; do
+    if [[ $l == "$BEGIN" ]]; then in=1
+    elif [[ $l == "$END" ]]; then in=0
+    elif (( in )) && [[ $l =~ ^\[delayos-(v3|v4|znver4|znver5)\]$ ]]; then echo "delayos ${BASH_REMATCH[1]}"; return 0
+    fi
+  done < "$CONF"
+}
+enabled_level()  { local p; p=$(enabled_pair); echo "${p#* }"; }
+enabled_source() { local p; p=$(enabled_pair); echo "${p% *}"; }
+
+# whose packages: DelayOS's own level repositories (the only source; "--source delayos" is still accepted)
+SOURCE=delayos
+resolve_source() { SOURCE=delayos; }
+
+# ------------------------------------------------------------------ pacman.conf
+repo_block() { # $1 = level
+  echo "$BEGIN"
+  printf '[delayos-%s]\nInclude = %s\n' "$1" "$DELAY_MIRRORLIST"
+  echo "$END"
+}
+
+strip_block() { sed -i "/^$BEGIN\$/,/^$END\$/d" "$CONF"; }
+
+# Stock pacman only accepts packages whose architecture is listed; "auto" means x86_64 there.
+set_arch() { # $1 = level | auto
+  local a
+  case "$1" in v3) a='x86_64 x86_64_v3' ;; v4|znver4|znver5) a='x86_64 x86_64_v3 x86_64_v4' ;; *) a=auto ;; esac
+  if grep -q '^[# ]*Architecture *=' "$CONF"; then
+    sed -i "0,/^[# ]*Architecture *=.*/s//Architecture = $a/" "$CONF"
+  else
+    sed -i "s/^\[options\]/[options]\nArchitecture = $a/" "$CONF"
+  fi
+}
+
+insert_above_repos() { # stdin = text ; goes above the first repository section of pacman.conf
+  local tmp first
+  tmp=$(mktemp)
+  first=$(grep -n '^\[' "$CONF" | grep -v '^[0-9]*:\[options\]' | head -n1 | cut -d: -f1)
+  # a marker comment directly above that section belongs to it
+  if [[ -n $first ]] && (( first > 1 )) && sed -n "$((first - 1))p" "$CONF" | grep -q '^# >>> DelayOS'; then first=$((first - 1)); fi
+  if [[ -n $first ]]; then
+    { head -n $((first - 1)) "$CONF"; cat; echo; tail -n +"$first" "$CONF"; } > "$tmp"
+  else
+    { cat "$CONF"; echo; cat; } > "$tmp"
+  fi
+  cat "$tmp" > "$CONF"; rm -f "$tmp"
+}
+
+write_block() { # $1 = level ; the block goes above the first repository section
+  strip_block
+  repo_block "$1" | insert_above_repos
+}
+
+# DelayOS needs multilib (Steam, lib32 drivers); stock pacman.conf has it commented out
+ensure_multilib() {
+  grep -q '^\[multilib\]' "$CONF" && return 0
+  if grep -q '^#\[multilib\]' "$CONF"; then
+    sed -i '/^#\[multilib\]/,/^#Include/ s/^#//' "$CONF"
+  else
+    printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' >> "$CONF"
+  fi
+}
+
+# ------------------------------------------------------------------ DelayOS repositories
+delay_fpr() { cut -d: -f1 "$DELAY_TRUSTED" 2>/dev/null | head -n1; }
+
+# pacman's keyring knows and trusts the DelayOS repository key (from the delayos-keyring package)
+trust_delay_key() {
+  local fpr; fpr=$(delay_fpr)
+  [[ -s $DELAY_KEYRING && -n $fpr ]] || { fail2 "delayos-keyring 패키지가 없습니다" "The delayos-keyring package is missing"; return 1; }
+  [[ -d /etc/pacman.d/gnupg && -n "$(ls -A /etc/pacman.d/gnupg 2>/dev/null)" ]] || { pacman-key --init && pacman-key --populate; } >/dev/null 2>&1
+  delay_key_trusted "$fpr" || pacman-key --populate delayos >/dev/null 2>&1
+  # Present is not enough: pacman rejects packages of a key it does not trust. (--populate cannot
+  # sign while the keyring's own master key is "from the future", e.g. right after the clock of a
+  # PC with a local-time RTC was corrected; it works again once the clock has passed that time.)
+  delay_key_trusted "$fpr" || { fail2 "DelayOS 서명 키를 신뢰 목록에 넣지 못했습니다 (시계를 확인한 뒤 'pacman-key --populate delayos')" "Could not trust the DelayOS signing key (check the clock, then run 'pacman-key --populate delayos')"; return 1; }
+}
+
+delay_key_trusted() { # $1 = fingerprint: in pacman's keyring with full (or ultimate) validity
+  gpg --homedir /etc/pacman.d/gnupg --batch --no-permission-warning --with-colons --list-keys "$1" 2>/dev/null | awk -F: '$1=="pub"{ok=($2=="f"||$2=="u")} END{exit !ok}'
+}
+
+# [delayos] above the Arch repositories. Without the key or the server list nothing is written:
+# a repository pacman cannot verify would break every pacman -Sy.
+do_repo_setup() {
+  need_root
+  if [[ ! -s $DELAY_KEYRING || ! -s $DELAY_MIRRORLIST ]]; then
+    say2 "delayos-keyring / delayos-mirrorlist 패키지가 없어 [delayos] 저장소를 설정하지 않습니다." "The delayos-keyring / delayos-mirrorlist packages are missing, so the [delayos] repository is not set up."
+    return 3
+  fi
+  # the key first: a [delayos] block whose key pacman does not trust would break pacman -Sy
+  # 순서 중요: 서명 키를 먼저 믿게 한 뒤에 저장소를 적어요. 반대로 하면 pacman -Sy 가 통째로 실패해요.
+  if ! trust_delay_key; then
+    sed -i "/^$BASE_BEGIN\$/,/^$BASE_END\$/d" "$CONF"
+    return 1
+  fi
+  ensure_multilib
+  if ! grep -q "^$BASE_BEGIN\$" "$CONF"; then
+    # below the level block when there is one, above everything else otherwise
+    local had; had=$(level_block)
+    [[ -n $had ]] && strip_block
+    printf '%s\n[delayos]\nInclude = %s\n%s\n' "$BASE_BEGIN" "$DELAY_MIRRORLIST" "$BASE_END" | insert_above_repos
+    [[ -n $had ]] && printf '%s\n' "$had" | insert_above_repos
+  fi
+  say2 "[delayos] 저장소 사용" "Using the [delayos] repository"
+}
+
+delay_server() { # $1 = repository name -> its URL
+  local s; s=$(sed -n 's/^[[:space:]]*Server[[:space:]]*=[[:space:]]*//p' "$DELAY_MIRRORLIST" 2>/dev/null | head -n1)
+  [[ -n $s ]] || s='https://github.com/delayoslinux/delayos/releases/download/repo-$repo'
+  s=${s//\$repo/$1}; echo "${s//\$arch/x86_64}"
+}
+
+repo_published() { # $1 = repository name: its database can be downloaded
+  curl -fsIL --connect-timeout 6 --max-time 15 -o /dev/null "$(delay_server "$1")/$1.db" 2>/dev/null
+}
+
+# DelayOS builds a curated set per level on one build machine; a level may not be published (yet).
+# Use the best published level this CPU can run: znver5 -> znver4 -> v4 -> v3.
+delay_best_level() { # $1 = wanted level -> prints the level to use, nothing when none is published
+  local l
+  case "$1" in znver5) set -- znver5 znver4 v4 v3 ;; znver4) set -- znver4 v4 v3 ;; v4) set -- v4 v3 ;; *) set -- v3 ;; esac
+  for l in "$@"; do repo_published "delayos-$l" && { echo "$l"; return 0; }; done
+  return 1
+}
+
+# ------------------------------------------------------------------ helpers
+online() {
+  local u
+  set -- https://github.com/ https://archlinux.org/
+  for u in "$@"; do
+    curl -fsI --connect-timeout 6 --max-time 12 -o /dev/null "$u" 2>/dev/null && return 0
+  done
+  return 1
+}
+
+# Calamares runs delay-postinstall in a chroot with an empty /run: /etc/resolv.conf (a link to
+# systemd-resolved's stub file) dangles there. Give the chroot a resolver for the time being
+# (the file lives on the chroot's tmpfs /run and is gone after the installation).
+fix_chroot_dns() {
+  [[ -e /etc/resolv.conf ]] && return 0
+  local t; t=$(readlink -m /etc/resolv.conf 2>/dev/null) || return 0
+  case "$t" in /run/*) mkdir -p "$(dirname "$t")" && printf 'nameserver 127.0.0.53\nnameserver 1.1.1.1\nnameserver 8.8.8.8\n' > "$t" ;; esac
+}
+
+wait_lock() {
+  local i
+  for (( i = 0; i < 90; i++ )); do [[ -e /var/lib/pacman/db.lck ]] || return 0; say2 "다른 패키지 작업이 끝나기를 기다리는 중" "Waiting for another package operation to finish"; sleep 2; done
+  return 1
+}
+
+# tell the people at the desktop (the first-boot service runs without a terminal)
+notify_users() { # $1 title  $2 text
+  local d uid user
+  for d in /run/user/*; do
+    [[ -S $d/bus ]] || continue
+    uid=${d##*/}; (( uid >= 1000 )) || continue
+    user=$(id -nu "$uid" 2>/dev/null) || continue
+    runuser -u "$user" -- env XDG_RUNTIME_DIR="$d" DBUS_SESSION_BUS_ADDRESS="unix:path=$d/bus" \
+      notify-send -a "DelayOS" -i cpu "$1" "$2" 2>/dev/null
+  done
+}
+
+grub_default_kernel() { # $1 = kernel package name whose image becomes the top GRUB entry
+  [[ -f /etc/default/grub ]] || return 0
+  sed -i '/^GRUB_TOP_LEVEL=/d' /etc/default/grub
+  echo "GRUB_TOP_LEVEL=\"/boot/vmlinuz-$1\"" >> /etc/default/grub
+  [[ -d /boot/grub ]] && grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1
+  return 0
+}
+
+drop_level_dbs() {
+  rm -f /var/lib/pacman/sync/delayos-v[34].db* /var/lib/pacman/sync/delayos-znver[45].db*
+}
+
+# ------------------------------------------------------------------ enable
+revert_conf() {
+  if [[ -f $BACKUP ]]; then cat "$BACKUP" > "$CONF"; rm -f "$BACKUP"; else strip_block; set_arch auto; fi
+  drop_level_dbs
+}
+
+defer() { # $1 $2 = reason (Korean, English) ; remember the request for delay-cpu-opt.service
+  mkdir -p "$VARDIR"
+  printf 'proton=%s\nkernel=%s\nsource=%s\n' "$OPT_PROTON" "$OPT_KERNEL" "$SOURCE" > "$VARDIR/pending"
+  systemctl enable delay-cpu-opt.service >/dev/null 2>&1
+  lt "$1: 네트워크에 연결된 첫 부팅 때 자동으로 적용합니다" "${2:-$1}: applied automatically at the first boot with a network"; say "$LT"
+  exit 10
+}
+
+do_enable() {
+  need_root
+  resolve_source
+  local level; level=$(target_level)
+  if [[ $level == generic ]]; then
+    say2 "이 CPU는 x86-64-v3를 지원하지 않습니다. 일반 패키지를 그대로 사용합니다." "This CPU does not support x86-64-v3. Keeping the regular packages."
+    rm -f "$VARDIR/pending"; exit 3
+  fi
+  # belt and braces: the level we are about to enable must be one the loader reports as supported
+  local isa=$level; [[ $isa == znver4 || $isa == znver5 ]] && isa=v4
+  # 꼭 있어야 해요: CPU 가 못 돌리는 수준의 패키지를 깔면 프로그램이 전부 죽어요. 그래서 켜기 직전에 한 번 더 확인해요.
+  isa_supported "$isa" || { fail2 "x86-64-$isa 지원을 확인하지 못했습니다" "Could not confirm x86-64-$isa support"; exit 3; }
+  mkdir -p "$VARDIR"
+
+  (( OPT_INSTALL )) && fix_chroot_dns
+  if ! online; then
+    (( OPT_INSTALL || OPT_PENDING )) && defer "네트워크 없음" "No network"
+    fail2 "패키지 저장소에 연결할 수 없습니다. 네트워크를 확인하세요." "Cannot reach the package repositories. Check the network."; exit 1
+  fi
+
+  local was; was=$(enabled_level)
+  if [[ ! -s $DELAY_KEYRING || ! -s $DELAY_MIRRORLIST ]]; then
+    say2 "delayos-keyring / delayos-mirrorlist 패키지가 없습니다." "The delayos-keyring / delayos-mirrorlist packages are missing."
+    rm -f "$VARDIR/pending"; exit 3
+  fi
+  local best
+  if ! best=$(delay_best_level "$level"); then
+    say2 "이 CPU($level)용 DelayOS 최적화 저장소가 아직 게시되지 않았습니다. 일반 패키지를 그대로 사용합니다." "No DelayOS optimized repository has been published for this CPU ($level) yet. Keeping the regular packages."
+    rm -f "$VARDIR/pending"; exit 3
+  fi
+  [[ $best == "$level" ]] || say2 "$level 저장소가 아직 없어 $best 저장소를 사용합니다." "There is no $level repository yet; using the $best repository."
+  level=$best
+
+  wait_lock || { fail2 "다른 패키지 작업이 실행 중입니다" "Another package operation is running"; exit 1; }
+  say2 "CPU 수준: $level  ($SOURCE 최적화 저장소 사용)" "CPU level: $level  (using the $SOURCE optimized repositories)"
+  # 순서 중요: pacman.conf 를 고치기 전에 원본을 먼저 복사해 둬요. 실패하면 이 복사본으로 되돌려요 (revert_conf).
+  [[ -n $was ]] || cp -f "$CONF" "$BACKUP"
+  ensure_multilib
+
+  bail() { # $1 $2 message (Korean, English) ; undo and stop (or defer at install time)
+    [[ -n $was ]] || revert_conf
+    (( OPT_INSTALL )) && defer "$1" "${2:-$1}"
+    fail2 "$1" "${2:-$1}"; exit 1
+  }
+
+  # 1) the base repository and its key (both come with the system: nothing to download)
+  do_repo_setup >/dev/null || bail "[delayos] 저장소 설정 실패" "Setting up the [delayos] repository failed"
+  rm -f "$VARDIR/pending"
+  systemctl disable delay-cpu-opt.service >/dev/null 2>&1
+
+  # 3) extras; a failure here does not undo the switch
+  # Lite (and the older "minimal") gets Proton only on request (Store, delay-edition proton): here only
+  # when it is there already, to switch it to the build for this CPU
+  local ed; ed=$(cat /var/lib/delay/edition 2>/dev/null)
+  if [[ $ed == lite || $ed == minimal ]] && ! pacman -Qq proton-delayos proton-delayos-znver4 proton-delayos-znver5 2>/dev/null | grep -q .; then
+    OPT_PROTON=0
+  fi
+  if (( OPT_PROTON )); then
+    # Zen: the Zen-tuned build of the same tool from the enabled level repository. Zen 5 (level znver5) takes
+    # proton-delayos-znver5 and falls back to the Zen 4 build; Zen 4 takes proton-delayos-znver4.
+    # (each provides and conflicts with proton-delayos; --ask 4 lets pacman swap them)
+    local zp="" p
+    case $level in
+      znver5) for p in proton-delayos-znver5 proton-delayos-znver4; do pacman -Si "$p" >/dev/null 2>&1 && { zp=$p; break; }; done ;;
+      znver4) pacman -Si proton-delayos-znver4 >/dev/null 2>&1 && zp=proton-delayos-znver4 ;;
+    esac
+    if [[ -n $zp ]]; then
+      if [[ $zp == *znver5 ]]; then say2 "Proton DelayOS (Zen 5 빌드) 설치" "Installing Proton DelayOS (Zen 5 build)"
+      else say2 "Proton DelayOS (Zen 4/5 빌드) 설치" "Installing Proton DelayOS (Zen 4/5 build)"; fi
+      "${PACMAN[@]}" -S --needed --ask 4 "$zp" || say2 "$zp 설치를 건너뜁니다 (나중에 드라이버 앱에서 설치할 수 있습니다)" "Skipping $zp (you can install it later in the Drivers app)"
+    elif pacman -Si proton-delayos >/dev/null 2>&1; then
+      say2 "Proton DelayOS 설치" "Installing Proton DelayOS"
+      "${PACMAN[@]}" -S --needed proton-delayos || say2 "proton-delayos 설치를 건너뜁니다 (나중에 드라이버 앱에서 설치할 수 있습니다)" "Skipping proton-delayos (you can install it later in the Drivers app)"
+    fi
+  fi
+  (( OPT_KERNEL )) && { do_kernel_install || true; }
+  command -v delay-gpu-setup >/dev/null && { delay-gpu-setup --quiet || true; }
+  say2 "완료: x86-64 $level 최적화 패키지를 사용합니다. 다시 시작하면 모두 적용됩니다." "Done: using the x86-64 $level optimized packages. Everything takes effect after a restart."
+  return 0
+}
+
+# ------------------------------------------------------------------ prefetch
+# Installation only (delay-postinstall, in the background while the medium's packages are installed):
+# download Proton DelayOS, the largest download of "enable" (about 20 s of the installation was spent
+# waiting for it, after everything else), into DIR. Own copy of the package database and its own lock,
+# so pacman keeps working on the system next to it; nothing is installed and pacman.conf is not
+# touched. Only when "enable" will install it: DelayOS source, a v3 CPU or better, [delayos] set up.
+do_prefetch() { # $1 = directory (created, mode 755: pacman downloads as its own user)
+  need_root
+  local dir=${1:?directory} db rc
+  resolve_source
+  [[ $SOURCE == delayos ]] || return 3
+  [[ $(target_level) != generic ]] || return 3
+  grep -qxF "$BASE_BEGIN" "$CONF" || return 3
+  fix_chroot_dns
+  # offline (or a network that answers nothing, e.g. no DNS): stop now; pacman -Syw would try every mirror
+  # until the 40-minute timeout, and the installation waits for it (found by the round 18 offline test)
+  online || return 3
+  db=$(mktemp -d /var/lib/delay/cpu-opt-prefetch.XXXXXX) || return 1
+  chmod 755 "$db" && mkdir -p "$dir" && chmod 755 "$dir" && cp -a /var/lib/pacman/local "$db/" || { rm -rf "$db"; return 1; }
+  timeout --signal=INT --kill-after=30 "${DELAYOS_CPUOPT_DL_TIMEOUT:-2400}" \
+    "${PACMAN[@]}" --dbpath "$db" --cachedir "$dir" -Syw proton-delayos >/dev/null 2>&1
+  rc=$?
+  rm -rf "$db"
+  return $rc
+}
+
+# ------------------------------------------------------------------ disable
+# packages built for a CPU level (optimized architecture), one per line
+level_built() {
+  pacman -Qi 2>/dev/null | awk -F' *: *' '$1=="Name"{n=$2} $1=="Architecture"{ if ($2 ~ /_v[34]$/) print n }'
+}
+
+do_disable() {
+  need_root
+  rm -f "$VARDIR/pending"; systemctl disable delay-cpu-opt.service >/dev/null 2>&1
+  if [[ -z $(enabled_level) ]] && ! grep -q "^$BEGIN\$" "$CONF" && [[ -z $(level_built) ]]; then
+    say2 "CPU 최적화 저장소를 사용하고 있지 않습니다." "The CPU-optimized repositories are not in use."; return 0
+  fi
+  wait_lock || { fail2 "다른 패키지 작업이 실행 중입니다" "Another package operation is running"; exit 1; }
+  local k have_opt=0
+  for k in "${OPT_KERNELS[@]}"; do pkg_installed "$k" && have_opt=1; done
+  if (( have_opt )) && pkg_installed linux-delayos; then
+    do_kernel_remove || true
+  fi
+  strip_block; set_arch auto
+  drop_level_dbs
+  "${PACMAN[@]}" -Sy || { fail2 "되돌리기 실패: 네트워크를 확인한 뒤 다시 실행하세요 (저장소 설정은 이미 Arch로 돌아갔습니다)" "Revert failed: check the network and run it again (the repository settings are already back to Arch)"; exit 1; }
+  # Every level-built package that Arch has goes back to the Arch build, in one transaction.
+  # Not "pacman -Syuu": that would also downgrade DelayOS's own packages (pahole, AUR builds).
+  # the sync list once into a set (was one grep over ~15000 names per package: about 1500 processes)
+  # 주의(성능): 이걸 바꾸면 느려져요 — 저장소 목록을 한 번만 읽어 표에 담아요. 패키지마다 grep 을 돌리면 프로그램이 1500번쯤 떠요.
+  local back=() p
+  local -A avail=()
+  while read -r p; do [[ -n $p ]] && avail[$p]=1; done < <(pacman -Slq 2>/dev/null)
+  while read -r p; do
+    [[ -n $p && -n ${avail[$p]:-} ]] && back+=("$p")
+  done < <(level_built)
+  if (( ${#back[@]} )); then
+    say2 "Arch 패키지로 되돌리는 중 (${#back[@]}개)" "Reverting to Arch packages (${#back[@]})"
+    "${PACMAN[@]}" -Sw "${back[@]}" || { fail2 "되돌리기 실패: 내려받지 못했습니다. 다시 실행하세요 (저장소 설정은 이미 Arch로 돌아갔습니다)" "Revert failed: download failed. Run it again (the repository settings are already back to Arch)"; exit 1; }
+    trap '' TERM HUP INT
+    "${PACMAN[@]}" -S "${back[@]}"
+    local rc=$?
+    trap - TERM HUP INT
+    (( rc == 0 )) || { fail2 "되돌리기 실패: 다시 실행하세요 (저장소 설정은 이미 Arch로 돌아갔습니다)" "Revert failed: run it again (the repository settings are already back to Arch)"; exit 1; }
+  fi
+  rm -f "$BACKUP" "$VARDIR/level" "$VARDIR/source"
+  local left; left=$(level_built | tr '\n' ' ')
+  [[ -n ${left// /} ]] && say2 "최적화 저장소에만 있는 패키지는 남겨 두었습니다 (업데이트되지 않음): $left" "Packages that exist only in the optimized repositories were kept (they will not be updated): $left"
+  say2 "완료: Arch 기본 패키지로 돌아왔습니다. 다시 시작하세요." "Done: back to the standard Arch packages. Restart your PC."
+}
+
+# ------------------------------------------------------------------ kernel
+# 12-10: also when the firmware verifies right now: at install time winsetup.conf is written only after
+# delay-postinstall (Calamares delayos_winsetup), so an unsigned level kernel became the default entry and the first
+# boot ended in "bad shim signature"
+sb_signed_boot() {
+  grep -qs "^SB='1'" /etc/delayos/winsetup.conf && return 0
+  local v; for v in /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c; do
+    [[ -r $v ]] && [[ $(od -An -tu1 -j4 -N1 "$v" 2>/dev/null | tr -d ' ') == 1 ]] && return 0
+  done
+  return 1
+}
+
+do_kernel_install() {
+  need_root
+  if sb_signed_boot; then
+    fail2 "Secure Boot가 켜져 있습니다. 서명된 linux-delayos만 부팅되므로 서명되지 않은 최적화 커널은 설치하지 않습니다." "Secure Boot is on. Only the signed linux-delayos starts, so the unsigned optimized kernel is not installed."; return 1
+  fi
+  local level en k; level=$(target_level); en=$(enabled_level)
+  [[ $level == generic ]] && { say2 "이 CPU에 맞는 최적화 커널이 없습니다." "There is no optimized kernel for this CPU."; return 3; }
+  wait_lock || return 1
+  if [[ -n $en ]] && pacman -Si "linux-delayos-$en" >/dev/null 2>&1; then
+    # the same PKGBUILD as linux-delayos, compiled for this level; updated through the repository
+    k="linux-delayos-$en"
+    # 12-10: the modules built with the kernel come along, one for each one linux-delayos has (NVIDIA above all:
+    # without <kernel>-nvidia-open the new default kernel started without the NVIDIA driver, no picture or nouveau)
+    local extra=() m
+    for m in nvidia-open nvidia-580xx xpadneo v4l2loopback r8125; do
+      pkg_installed "linux-delayos-$m" && pacman -Si "$k-$m" >/dev/null 2>&1 && extra+=("$k-$m")
+    done
+    local nvm
+    for nvm in nvidia-open nvidia-580xx; do
+      if pkg_installed linux-delayos-$nvm && [[ " ${extra[*]} " != *" $k-$nvm "* ]]; then
+        fail2 "$k용 NVIDIA 모듈이 저장소에 없어 설치하지 않습니다 (화면이 안 나올 수 있음)" "The repository has no NVIDIA module for $k, so it is not installed (there could be no picture)"; return 1
+      fi
+    done
+    say2 "$k 설치" "Installing $k"
+    "${PACMAN[@]}" -S --needed "$k" "$k-headers" "${extra[@]}" || { fail2 "$k 설치 실패" "Installing $k failed"; return 1; }
+    grub_default_kernel "$k"
+  elif ls "$LOCAL_KERNEL_DIR"/linux-delayos-v3-[0-9]*.pkg.tar.zst >/dev/null 2>&1; then
+    say2 "linux-delayos-v3 (ISO에 포함된 x86-64-v3 빌드) 설치" "Installing linux-delayos-v3 (the x86-64-v3 build included in the ISO)"
+    # 12-10: the directory holds every split package of the build (-nvidia-open on any GPU, -dbg of about 1 GB):
+    # only the kernel, its headers and the modules linux-delayos has here, like the repository branch above
+    local lf=() m p
+    for p in "$LOCAL_KERNEL_DIR"/linux-delayos-v3-[0-9]*.pkg.tar.zst "$LOCAL_KERNEL_DIR"/linux-delayos-v3-headers-[0-9]*.pkg.tar.zst; do [[ -e $p ]] && lf+=("$p"); done
+    for m in nvidia-open nvidia-580xx xpadneo v4l2loopback r8125; do
+      pkg_installed "linux-delayos-$m" || continue
+      for p in "$LOCAL_KERNEL_DIR"/linux-delayos-v3-$m-[0-9]*.pkg.tar.zst; do [[ -e $p ]] && lf+=("$p"); done
+    done
+    for m in nvidia-open nvidia-580xx; do
+      if pkg_installed linux-delayos-$m && ! compgen -G "$LOCAL_KERNEL_DIR/linux-delayos-v3-$m-[0-9]*.pkg.tar.zst" >/dev/null; then
+        fail2 "ISO에 linux-delayos-v3용 NVIDIA 모듈이 없어 설치하지 않습니다" "The ISO has no NVIDIA module for linux-delayos-v3, so it is not installed"; return 1
+      fi
+    done
+    "${PACMAN[@]}" -U --needed "${lf[@]}" || { fail2 "linux-delayos-v3 설치 실패" "Installing linux-delayos-v3 failed"; return 1; }
+    grub_default_kernel linux-delayos-v3
+  elif [[ -n $en ]]; then
+    fail2 "이 CPU 수준($en)용 커널이 저장소에 아직 없습니다. linux-delayos를 그대로 사용합니다." "The repository has no kernel for this CPU level ($en) yet. Keeping linux-delayos."; return 1
+  else
+    fail2 "먼저 CPU 최적화 저장소를 켜세요 (delay-cpu-opt enable)" "Turn on the CPU-optimized repositories first (delay-cpu-opt enable)"; return 1
+  fi
+  say2 "새 커널은 다시 시작하면 사용됩니다. linux-delayos(설치되어 있으면 linux-lts도)는 GRUB의 고급 옵션에 그대로 남습니다." "The new kernel is used after a restart. linux-delayos (and linux-lts, if installed) stay under GRUB's advanced options."
+}
+
+do_kernel_remove() {
+  need_root
+  pkg_installed linux-delayos || { fail2 "linux-delayos가 설치되어 있지 않아 다른 커널을 지우지 않습니다" "linux-delayos is not installed, so the other kernels are not removed"; return 1; }
+  grub_default_kernel linux-delayos
+  local rm=() p m
+  for p in "${OPT_KERNELS[@]}"; do
+    pkg_installed "$p-headers" && rm+=("$p-headers")
+    for m in nvidia-open nvidia-580xx xpadneo v4l2loopback r8125; do pkg_installed "$p-$m" && rm+=("$p-$m"); done
+    pkg_installed "$p" && rm+=("$p")
+  done
+  (( ${#rm[@]} )) && { "${PACMAN[@]}" -Rns "${rm[@]}" || return 1; }
+  grub_default_kernel linux-delayos
+  say2 "기본 커널을 linux-delayos로 되돌렸습니다." "The default kernel is back to linux-delayos."
+}
+
+# ------------------------------------------------------------------ status
+do_status() {
+  local det en src pend=false kern="" k model base=false
+  local pair; det=$(detect_level); pair=$(enabled_pair); en=${pair#* }; src=${pair% *}
+  [[ -e $VARDIR/pending ]] && pend=true
+  grep -q "^$BASE_BEGIN\$" "$CONF" 2>/dev/null && base=true
+  for k in "${OPT_KERNELS[@]}"; do pkg_installed "$k" && kern=$k; done
+  read_cpuinfo; model=$CPU_MODEL
+  local localk=false; compgen -G "$LOCAL_KERNEL_DIR/linux-delayos-v3-[0-9]*.pkg.tar.zst" >/dev/null && localk=true
+  local running; running=$(</proc/sys/kernel/osrelease)
+  local sb=false; sb_signed_boot && sb=true
+  if [[ ${1:-} == --json ]]; then
+    printf '{"cpu":"%s","level":"%s","enabled":"%s","source":"%s","baseRepo":%s,"pending":%s,"kernel":"%s","running":"%s","localKernel":%s,"signedBoot":%s}\n' \
+      "${model//\"/}" "$det" "$en" "$src" "$base" "$pend" "$kern" "$running" "$localk" "$sb"
+  elif [[ $DELAY_KO != 1 ]]; then
+    echo "CPU:              $model"
+    echo "Supported level:  $det"
+    echo "DelayOS repo:     $([[ $base == true ]] && echo "in use" || echo "not set up")"
+    if [[ -n $en ]]; then echo "Optimized repos:  $src-$en"; else echo "Optimized repos:  off (standard Arch packages)"; fi
+    echo "First-boot wait:  $pend"
+    echo "Optimized kernel: ${kern:-none}  (running: $running)"
+  else
+    echo "CPU:            $model"
+    echo "지원 수준:      $det"
+    echo "DelayOS 저장소: $([[ $base == true ]] && echo 사용 || echo "설정 안 됨")"
+    if [[ -n $en ]]; then echo "최적화 저장소:  $src-$en"; else echo "최적화 저장소:  꺼짐 (Arch 기본 패키지)"; fi
+    echo "첫 부팅 대기:   $pend"
+    echo "최적화 커널:    ${kern:-없음}  (실행 중: $running)"
+  fi
+}
+
+# ------------------------------------------------------------------ main
+OPT_INSTALL=0; OPT_UPGRADE=1; OPT_PROTON=1; OPT_KERNEL=0; OPT_PENDING=0
+cmd=${1:-}; shift || true
+case "$cmd" in
+  detect) detect_level ;;
+  status)
+    if [[ -n $STATUS_CACHE ]] && out=$(do_status "${1:-}"); then
+      printf '%s\n' "$out"
+      # written atomically (the next call may read it at any moment); /run or the user's runtime dir
+      { printf '%s\n' "$out" > "$STATUS_CACHE.$$" && mv -f "$STATUS_CACHE.$$" "$STATUS_CACHE"; } 2>/dev/null
+    else do_status "${1:-}"; fi ;;
+  repo-setup) do_repo_setup ;;
+  prefetch) do_prefetch "${1:-}" ;;
+  enable)
+    while (( $# )); do
+      case "$1" in
+        --install-time) OPT_INSTALL=1 ;; --no-upgrade) OPT_UPGRADE=0 ;; --no-proton) OPT_PROTON=0 ;;
+        --kernel) OPT_KERNEL=1 ;;
+        --source) SOURCE=${2:-}; shift ;;
+        --source=*) SOURCE=${1#*=} ;;
+        *) fail "unknown option $1"; exit 2 ;;
+      esac
+      shift
+    done
+    case "$SOURCE" in ""|delayos) SOURCE=delayos ;; *) fail "--source: only delayos"; exit 2 ;; esac
+    do_enable ;;
+  disable) do_disable ;;
+  kernel)
+    case "${1:-}" in install) do_kernel_install ;; remove) do_kernel_remove ;; *) fail "usage: delay-cpu-opt kernel install|remove"; exit 2 ;; esac ;;
+  apply-pending)
+    need_root
+    [[ -e $VARDIR/pending ]] || exit 0
+    grep -q '^proton=0' "$VARDIR/pending" && OPT_PROTON=0
+    grep -q '^kernel=1' "$VARDIR/pending" && OPT_KERNEL=1
+    SOURCE=$(sed -n 's/^source=//p' "$VARDIR/pending" | head -n1)
+    resolve_source
+    OPT_PENDING=1
+    # wait for a network (up to 10 minutes); none -> stay pending and try again at the next boot
+    # (the last check's answer is kept: asking again after a success cost another HTTPS round trip)
+    net=0
+    for (( i = 0; i < 61; i++ )); do online && { net=1; break; }; (( i < 60 )) && sleep 10; done
+    (( net )) || { say2 "네트워크 없음: 다음 부팅 때 다시 시도합니다" "No network: trying again at the next boot"; exit 0; }
+    # 12-10: another package operation (the user, delay-online-setup) may hold the lock for long on a slow link:
+    # wait up to 30 min, and when it is still held stay pending for the next boot (do_enable gives up after 3 min
+    # with rc 1, which dropped the request for good)
+    for (( i = 0; i < 360; i++ )); do [[ -e /var/lib/pacman/db.lck ]] || break; sleep 5; done
+    [[ -e /var/lib/pacman/db.lck ]] && { say2 "다른 패키지 작업이 계속 실행 중: 다음 부팅 때 다시 시도합니다" "Another package operation is still running: trying again at the next boot"; exit 0; }
+    if [[ $DELAY_KO == 1 ]]; then notify_users "CPU 최적화 패키지 설치 중" "이 PC의 CPU에 맞춘 패키지로 바꾸고 있습니다. 끝날 때까지 PC를 끄지 마세요."
+    else notify_users "Installing CPU-optimized packages" "Switching to packages built for this PC's CPU. Do not turn off the PC until it is done."; fi
+    ( do_enable ) >> "$LOG" 2>&1
+    rc=$?
+    case $rc in
+      0) if [[ $DELAY_KO == 1 ]]; then notify_users "CPU 최적화 완료" "다시 시작하면 최적화된 패키지를 모두 사용합니다."
+         else notify_users "CPU optimization complete" "All optimized packages are used after a restart."; fi ;;
+      3|10) ;;
+      *) # tried and failed: do not retry on every boot; the Drivers app still offers it
+         rm -f "$VARDIR/pending"; systemctl disable delay-cpu-opt.service >/dev/null 2>&1
+         if [[ $DELAY_KO == 1 ]]; then notify_users "CPU 최적화를 적용하지 못했습니다" "드라이버 앱에서 다시 시도할 수 있습니다. 기록: $LOG"
+         else notify_users "CPU optimization could not be applied" "You can try again in the Drivers app. Log: $LOG"; fi ;;
+    esac
+    exit 0 ;;
+  *) sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

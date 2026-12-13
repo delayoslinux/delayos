@@ -1,0 +1,38 @@
+#!/bin/sh
+# 하는 일: (선택 사항) NVIDIA 그래픽 클럭이 바탕화면에서 250 MHz까지 떨어지지 않게 아래쪽 한계를 올려 둬요.
+# 부르는 곳: delay-nv-clock.service (파일 /etc/delayos/nv-desktop-clock 이 있을 때만), nvidia-resume.service 뒤.
+# DelayOS (opt 19): opt-in lower limit for the NVIDIA graphics clock on the desktop.
+# At idle the driver parks the GPU at about 250 MHz (P8). A window drag, a Steam (CEF) page scroll or a popup
+# is a short, light burst: the clock climbs one step at a time while the compositor already needs the frame, and
+# the climb shows as a stutter (the window "judders" sideways at 144-360 Hz). With the lower limit at a third of
+# the card's maximum the GPU answers at once. It costs idle power (about 15 to 40 W on a desktop RTX card) and
+# heat, so it is not a default: it is on only while the file /etc/delayos/nv-desktop-clock exists
+#   sudo touch /etc/delayos/nv-desktop-clock && sudo systemctl restart delay-nv-clock     (off: remove it, restart)
+# Words in the file: "mem" also keeps the memory clock at its maximum (a P8 memory clock of 405 MHz is the other
+# half of the ramp), "laptop" allows it on a notebook (skipped there by default: battery). Gaming mode
+# (/etc/delayos/gamemode-nv-minclock) sets its own, higher limit while a game runs; its "-rgc" at the end of the
+# game also lifts this one, and "systemctl restart delay-nv-clock" puts it back.
+# Usage: delay-nv-clock apply | reset
+MARK=/etc/delayos/nv-desktop-clock
+command -v nvidia-smi >/dev/null 2>&1 && [ -e /proc/driver/nvidia/version ] || exit 0
+case $1 in
+  reset) nvidia-smi -rgc >/dev/null 2>&1; nvidia-smi -rmc >/dev/null 2>&1; exit 0 ;;
+  apply) ;;
+  *) echo "usage: ${0##*/} apply|reset" >&2; exit 2 ;;
+esac
+[ -r "$MARK" ] || exit 0
+opts=$(cat "$MARK" 2>/dev/null)
+# a notebook (battery present) keeps the driver's own power management unless the file says "laptop"
+case $opts in *laptop*) ;; *) for b in /sys/class/power_supply/BAT*; do [ -e "$b" ] && exit 0; done ;; esac
+mx=$(nvidia-smi --query-gpu=clocks.max.graphics --format=csv,noheader,nounits 2>/dev/null | head -n1)
+mx=${mx%%[!0-9]*}
+case $mx in ''|*[!0-9]*) exit 0 ;; esac
+[ "$mx" -gt 600 ] || exit 0
+nvidia-smi -lgc "$((mx / 3)),$mx" >/dev/null 2>&1
+case $opts in
+  *mem*)
+    mm=$(nvidia-smi --query-gpu=clocks.max.memory --format=csv,noheader,nounits 2>/dev/null | head -n1)
+    mm=${mm%%[!0-9]*}
+    case $mm in ''|*[!0-9]*) ;; *) nvidia-smi -lmc "$mm,$mm" >/dev/null 2>&1 ;; esac ;;
+esac
+exit 0

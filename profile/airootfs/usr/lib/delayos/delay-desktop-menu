@@ -1,0 +1,39 @@
+#!/bin/sh
+# 하는 일: 바탕 화면 우클릭 메뉴에서 셸이 필요한 동작(새 폴더, 새 텍스트 문서, 터미널에서 열기)을 해요.
+# 부르는 곳: usr/share/delayos/shell/desktopmenu/DesktopMenu.qml (helper 속성).
+# Actions of the DelayOS desktop right-click menu that need a shell
+# (/usr/share/delayos/shell/desktopmenu/DesktopMenu.qml).
+#   delay-desktop-menu new-folder | new-text | terminal
+# 주의(성능): 이걸 바꾸면 느려져요 — 바탕 화면 폴더를 xdg-user-dir(셸 스크립트 하나 더) 없이 설정 파일에서 바로 읽어요
+# The desktop folder straight from user-dirs.dirs (XDG_DESKTOP_DIR="$HOME/..." or an absolute path, the
+# two forms the format allows), which is all xdg-user-dir does: one fork and one more shell start less
+# per menu action (expected: 1 to 2 ms). A line in any other form is still given to xdg-user-dir.
+d=${XDG_DESKTOP_DIR:-}
+_f=${XDG_CONFIG_HOME:-$HOME/.config}/user-dirs.dirs
+if [ -r "$_f" ]; then
+    while IFS= read -r _l || [ -n "$_l" ]; do
+        case $_l in
+            'XDG_DESKTOP_DIR="$HOME/'*'"') _l=${_l#'XDG_DESKTOP_DIR="$HOME/'}; d=$HOME/${_l%'"'} ;;
+            'XDG_DESKTOP_DIR="/'*'"')      _l=${_l#'XDG_DESKTOP_DIR="'}; d=${_l%'"'} ;;
+            XDG_DESKTOP_DIR=*)             d=$(xdg-user-dir DESKTOP 2>/dev/null); break ;;
+        esac
+        case $d in *'$'*|*'\'*|*'`'*) d=$(xdg-user-dir DESKTOP 2>/dev/null); break ;; esac
+    done < "$_f"
+fi
+[ -n "$d" ] && [ "$d" != "$HOME" ] || d="$HOME/Desktop"
+mkdir -p "$d"
+
+# first free "<base><ext>", "<base> (2)<ext>", ... in the desktop folder
+free_name() {
+    n="$1$2"; i=2
+    while [ -e "$d/$n" ]; do n="$1 ($i)$2"; i=$((i + 1)); done
+    printf '%s' "$d/$n"
+}
+
+. /usr/lib/delayos/delay-lang.sh
+case "$1" in
+    new-folder) lt "새 폴더" "New folder"; mkdir -- "$(free_name "$LT" "")" ;;
+    new-text)   lt "새 텍스트 문서" "New Text Document"; : > "$(free_name "$LT" ".txt")" ;;
+    terminal)   cd "$d" && exec setsid -f delay-terminal --workdir "$d" ;;
+    *)          echo "usage: delay-desktop-menu new-folder|new-text|terminal" >&2; exit 2 ;;
+esac

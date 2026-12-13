@@ -1,0 +1,164 @@
+#!/usr/bin/env bash
+# DelayOS shell layout switcher (Settings > Personalisation > "Dock and taskbar").
+#
+#   delay-shell-layout split           floating dock in the middle + system group (tray, status, clock) at the right (default)
+#   delay-shell-layout dock            top bar + floating dock
+#   delay-shell-layout taskbar         one full-width bottom taskbar, no top bar
+#   delay-shell-layout autohide on|off auto-hide the dock (dock look only)
+#   delay-shell-layout look dark|light glass theme + window frame + colour scheme
+#   delay-shell-layout sync-look       make the glass theme + window frame match the current colour scheme
+#   delay-shell-layout status          prints "layout=split|dock|taskbar" and "autohide=true|false"
+#
+# Works live in the running Plasma session (plasmashell evaluateScript); the choice is stored in
+# ~/.config/delayosrc [Shell] so the Settings app can show it.
+# 하는 일: 독 ↔ 작업 표시줄 배치를 바꾸고, 자동 숨기기와 밝은/어두운 모양을 맞춰 줘요.
+# 부르는 곳: 설정 앱(apps/settings/sb/appearance.py), 독 메뉴(dock/main.qml), BarContextArea.qml,
+#           status/main.qml (sync-look: 색 구성이 바뀔 때와 로그인 때 한 번).
+# (이 머리말이 맨 위가 아닌 이유: 맨 아래 *) 분기가 sed 로 이 파일의 3~12번째 줄을 도움말로 찍어요. 줄 번호를 밀면 안 돼요.)
+set -u
+Q=$(command -v qdbus6 || command -v qdbus)
+CFG=delayosrc
+
+ps_eval() { "$Q" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$1"; }
+get() { cfg "$CFG" Shell "$1" "$2"; }      # awk (cfg below), not a kreadconfig6 start: status asks twice
+set_() { kwriteconfig6 --file "$CFG" --group Shell --key "$1" "$2"; }
+# [group] key of a KConfig file without a Qt program: $1 file $2 group $3 key $4 default
+cfg() {
+  local v f files=()
+  # only files that exist: gawk stops at a missing one, so a missing /etc/xdg copy hid the user's value
+  for f in "/etc/xdg/$1" "${XDG_CONFIG_HOME:-$HOME/.config}/$1"; do [[ -r $f ]] && files+=("$f"); done
+  ((${#files[@]})) || { printf '%s\n' "$4"; return; }
+  v=$(awk -v g="[$2]" -v k="$3" 'FNR == 1 { s = "" } /^\[/ { s = $0; next } s == g { i = index($0, "="); if (i && substr($0, 1, i - 1) == k) v = substr($0, i + 1) } END { print v }' \
+      "${files[@]}" 2>/dev/null)
+  printf '%s\n' "${v:-$4}"
+}
+
+# keep the user's pins across the switch: saved to ~/.config/delayosrc [Dock] launchers,
+# which the panel templates read back
+JS_KEEP='
+panels().forEach(function (p) {
+    p.widgets("org.delayos.dock").forEach(function (w) {
+        w.currentConfigGroup = ["General"];
+        var pins = w.readConfig("launchers");
+        var c = ConfigFile("delayosrc", "Dock");
+        if (pins && String(pins).length)
+            c.writeEntry("launchers", String(pins));
+        // bar menu options (right-click on the empty area of the dock / taskbar)
+        ["showTaskView", "searchMode", "locked"].forEach(function (k) {
+            var v = w.readConfig(k);
+            if (v !== undefined && v !== null && String(v).length) c.writeEntry(k, String(v));
+        });
+    });
+    // free the widget shortcuts (Meta+S/A/V/X) so the widgets of the new panel can take them
+    p.widgetIds.forEach(function (id) { try { var w = p.widgetById(id); if (w && w.globalShortcut) w.globalShortcut = ""; } catch (e) {} });
+});'
+
+apply_layout() { # $1 = split|dock|taskbar
+  local tpl ah
+  ah=$(get autohide false)
+  if [[ $1 == taskbar ]]; then
+    tpl='loadTemplate("org.delayos.panel.taskbar");'
+  else
+    if [[ $1 == split ]]; then
+      tpl='loadTemplate("org.delayos.panel.dock"); loadTemplate("org.delayos.panel.system");'
+    else
+      tpl='loadTemplate("org.delayos.panel.topbar"); loadTemplate("org.delayos.panel.dock");'
+    fi
+    [[ $ah == true ]] && tpl+=' panels().forEach(function(p){ if (p.location == "bottom" && (p.widgets("org.delayos.dock").length || p.floating)) p.hiding = "autohide"; });'
+  fi
+  # 12-10: the panels are removed before the templates load: never without the templates (a partial update or a
+  # deleted package left the desktop with no panel at all)
+  local t
+  for t in $(grep -o 'org\.delayos\.panel\.[a-z]*' <<<"$tpl"); do
+    [[ -f /usr/share/plasma/layout-templates/$t/contents/layout.js ]] || { echo "delay-shell-layout: missing $t" >&2; return 1; }
+  done
+  ps_eval "$JS_KEEP
+panels().forEach(function (p) { p.remove(); });
+$tpl" >/dev/null
+  set_ layout "$1"
+}
+
+# native shell (delay-shell-switch native): no Plasma panels. It reads delayosrc itself and re-reads it on SIGUSR1
+# (LY-03 live switch, B-49 auto-hide); look, sync-look and status work the same for both shells.
+# 네이티브 셸: 설정 파일만 바꾸고 셸에 SIGUSR1 을 보내요 (셸이 바를 다시 만들어요)
+if [[ -e "${XDG_CONFIG_HOME:-$HOME/.config}/delayos/shell-native" ]] && systemctl --user -q is-active delay-shell-native.service 2>/dev/null; then
+  case "${1:-status}" in
+    split|dock|taskbar|autohide)
+      if [[ $1 == autohide ]]; then v=false; [[ ${2:-} == on || ${2:-} == true ]] && v=true; set_ autohide "$v"
+      else set_ layout "$1"; fi
+      exec systemctl --user kill --kill-whom=main -s USR1 delay-shell-native.service ;;   # only the shell, not its children
+    screens) exit 0 ;;   # the native shell follows monitors itself
+  esac
+fi
+
+case "${1:-status}" in
+  split|dock|taskbar)
+    apply_layout "$1" ;;
+  screens)
+    # a monitor plugged in later (the status plasmoid calls this): the current layout's templates again, nothing
+    # removed; each template adds a screen's panels only where they are missing
+    # 나중에 꽂은 모니터: 지금 배치의 틀을 다시 불러 없는 화면에만 패널을 더해요
+    case $(get layout taskbar) in
+      taskbar) t='loadTemplate("org.delayos.panel.taskbar");' ;;
+      split)   t='loadTemplate("org.delayos.panel.dock"); loadTemplate("org.delayos.panel.system");' ;;
+      dock)    t='loadTemplate("org.delayos.panel.topbar"); loadTemplate("org.delayos.panel.dock");' ;;
+      *) exit 0 ;;
+    esac
+    [[ $(get layout taskbar) != taskbar && $(get autohide false) == true ]] && t+=' panels().forEach(function(p){ if (p.location == "bottom" && (p.widgets("org.delayos.dock").length || p.floating)) p.hiding = "autohide"; });'
+    ps_eval "$t" >/dev/null ;;
+  autohide)
+    v=false; [[ ${2:-} == on || ${2:-} == true ]] && v=true
+    set_ autohide "$v"
+    mode=$([[ $v == true ]] && echo autohide || echo windowsgobelow)
+    # the dock, and in the split layout also the system group (the other floating bottom panel)
+    ps_eval "panels().forEach(function(p){ var w = p.widgets(\"org.delayos.dock\"); var dock = false; if (w.length) { w[0].currentConfigGroup=[\"General\"]; dock = w[0].readConfig(\"mode\") != \"taskbar\"; } if (dock || (p.location == \"bottom\" && p.floating && p.widgets(\"org.delayos.status\").length)) p.hiding = \"$mode\"; });" >/dev/null ;;
+  look)
+    # dark|light: shell glass theme + window frame + colour scheme in one go (delay-darkmode may call this)
+    if [[ ${2:-dark} == light ]]; then dt=DelayOS-Light; deco=DelayOS-Light; cs=DelayLight; else dt=DelayOS; deco=DelayOS; cs=DelayDark; fi
+    plasma-apply-desktoptheme "$dt" >/dev/null 2>&1
+    plasma-apply-colorscheme "$cs" >/dev/null 2>&1
+    kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key library org.kde.kwin.aurorae
+    kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme "__aurorae__svg__$deco"
+    "$Q" org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null 2>&1
+    set_ look "${2:-dark}" ;;
+  sync-look)
+    # once (12-12): the pill became [volume battery] [tray icons, 한/A] [network clock bell] — two status widgets
+    # around the tray. A split/taskbar layout made before that has one status widget right of the tray: rebuild
+    # it from its template (pins are kept) so it gets the new order.
+    # rev 2: also when there are several screens but panels only on the first (the templates now fill every screen).
+    # 한 번만: 예전 배치(상태 위젯 하나)를 새 순서(소리·배터리 | 트레이·한/A | 네트워크·시계)로 다시 만들어요
+    if [[ $(cfg delayosrc Shell PillRev 0) != 2 ]]; then
+      lay=$(get layout taskbar)
+      if [[ $lay == split || $lay == taskbar || $lay == dock ]]; then
+        old=$(ps_eval 'var n = 0; panels().forEach(function (p) { p.widgets("org.delayos.status").forEach(function (w) { w.currentConfigGroup = ["General"]; if (w.readConfig("mode") == "taskbar" && !w.readConfig("part")) n++; }); }); var other = false; panels().forEach(function (p) { if (p.screen > 0) other = true; }); if (screenCount > 1 && !other) n++; print(n);' 2>/dev/null)
+        [[ $old =~ ^[1-9] ]] && apply_layout "$lay"
+      fi
+      set_ PillRev 2
+    fi
+    # called by the status plasmoid when the colour scheme flips (delay-darkmode, Settings) and once at
+    # every login. Read with awk (/etc/xdg first, the user's file over it, as KConfig cascades): three
+    # kreadconfig6 starts were about 60 ms of CPU in the middle of the login.
+    # 주의(성능): 이걸 바꾸면 느려져요 — kreadconfig6 를 세 번 띄우는 대신 awk 로 읽어요. 로그인 중 CPU 약 60 ms 를 아껴요
+    cs=$(cfg kdeglobals General ColorScheme DelayDark)
+    # once per revision of DelayDark / DelayLight (2: the DelayUI colours of DelayOS Settings, so KDE's own windows
+    # look like it): kdeglobals and an accent copy from Settings hold the colours of the old scheme until applied again
+    # 색 구성표를 고친 뒤 한 번만: kdeglobals 와 강조색 복사본에 남은 예전 색을 새 색으로 바꿔요.
+    if [[ $cs == DelayDark || $cs == DelayLight ]] && [[ $(cfg delayosrc Appearance SchemeRev 0) != 2 ]]; then
+      python3 -I -c 'import sys; sys.path[:0] = ["/usr/share/delayos/apps/syskit", "/usr/share/delayos/apps/settings"]
+from sb import appearance; appearance.reapply_scheme()' >/dev/null 2>&1
+      kwriteconfig6 --file delayosrc --group Appearance --key SchemeRev 2
+    fi
+    case "$cs" in *Light*|*light*|BreezeClassic) dt=DelayOS-Light ;; *) dt=DelayOS ;; esac
+    cur=$(cfg plasmarc Theme name DelayOS)
+    case "$cur" in DelayOS|DelayOS-Light) ;; *) exit 0 ;; esac          # the user picked another Plasma style: leave it
+    [[ $cur == "$dt" ]] || plasma-apply-desktoptheme "$dt" >/dev/null 2>&1
+    deco=$(cfg kwinrc org.kde.kdecoration2 theme __aurorae__svg__DelayOS)
+    if [[ $deco == __aurorae__svg__DelayOS* && $deco != "__aurorae__svg__$dt" ]]; then
+      kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme "__aurorae__svg__$dt"
+      "$Q" org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null 2>&1
+    fi ;;
+  status)    echo "layout=$(get layout taskbar)"   # no key: an install from before 12.12 (taskbar default); new users get "split" from the look-and-feel
+    echo "autohide=$(get autohide false)" ;;
+  *)
+    sed -n '3,12p' "$0"; exit 1 ;;
+esac

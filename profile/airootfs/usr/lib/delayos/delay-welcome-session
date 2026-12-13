@@ -1,0 +1,30 @@
+#!/bin/bash
+# 하는 일: 환영 마법사를 띄울지 셸에서 먼저 확인해요. 이미 끝냈으면 Python을 시작하지 않아요.
+# 부르는 곳: delay-session-start (로그인할 때마다, KDE 세션에서).
+# DelayOS login hook of the welcome wizard (org.delayos.Session.desktop): `delay-welcome --autostart` is Python
+# (it reads delayosrc and ends at once once the wizard was finished). The shell reads the user's own
+# ~/.config/delayosrc first: [Welcome] Done=true there is the answer Python would give (the user's file is
+# the first one of KConfig's cascade), so Python starts only on the first logins, or when the answer is not
+# in that file (system default, live medium: the Python side decides as before).
+# Live medium: the "Install DelayOS / Try it first" window (delay-welcome --live), once per start of the medium
+# (the live home is in memory), not during an automatic installation (delay.autoinstall=1 has its own screen).
+if [[ -e /run/archiso ]]; then
+  read -r cmdline < /proc/cmdline
+  [[ " $cmdline " == *" delay.autoinstall=1 "* ]] && exit 0
+  stamp=${XDG_CACHE_HOME:-$HOME/.cache}/delayos-live-welcome
+  [[ -e $stamp ]] && exit 0
+  mkdir -p "${stamp%/*}" && : > "$stamp"
+  exec /usr/bin/delay-welcome --live
+fi
+f=${XDG_CONFIG_HOME:-$HOME/.config}/delayosrc
+# 주의(성능): 이걸 바꾸면 느려져요 — 마법사를 이미 끝낸 사람은 셸에서 설정 파일만 읽고 끝내요. Python을 안 켜요.
+if [[ -r $f ]]; then
+  inside=
+  while IFS= read -r line || [[ -n $line ]]; do
+    case $line in
+      '['*) [[ $line == '[Welcome]' ]] && inside=1 || inside= ;;
+      'Done=true'|'Done = true'|'Done=true '*) [[ $inside ]] && exit 0 ;;
+    esac
+  done < "$f"
+fi
+exec /usr/bin/delay-welcome --autostart

@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- DelayOS 설치 도우미 (DelayOS-Setup.exe). Build: windows-setup/build.ps1, docs/windows-setup.md -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>DelayOS-Setup</AssemblyName>
+    <RootNamespace>DelayOS.Setup</RootNamespace>
+    <StartupObject>DelayOS.Setup.Program</StartupObject>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\..\profile\airootfs\usr\share\delayos\logo\delayos.ico</ApplicationIcon>
+    <Version>1.0.0</Version>
+    <Product>DelayOS 설치 도우미</Product>
+    <Company>DelayOS</Company>
+    <Copyright>DelayOS</Copyright>
+    <Description>DelayOS 설치 도우미</Description>
+    <NeutralLanguage>ko-KR</NeutralLanguage>
+    <SatelliteResourceLanguages>ko</SatelliteResourceLanguages>
+    <InvariantGlobalization>false</InvariantGlobalization>
+
+    <!-- reproducible: same source + same SDK = same IL; no machine paths in the binary -->
+    <Deterministic>true</Deterministic>
+    <ContinuousIntegrationBuild Condition="'$(CI)' == 'true' or '$(DELAYOS_REPRO)' == '1'">true</ContinuousIntegrationBuild>
+    <PathMap>$(MSBuildProjectDirectory)=/delayos-setup</PathMap>
+    <DebugType>embedded</DebugType>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+
+    <!-- one self-contained exe: no .NET install needed on the PC -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <PublishReadyToRun>false</PublishReadyToRun>
+    <UseAppHost>true</UseAppHost>
+  </PropertyGroup>
+
+</Project>

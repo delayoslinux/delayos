@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Save a screenshot
+Name[ko]=스크린샷 저장
+Comment=Win+PrtScn: save the whole screen to Pictures › Screenshots
+Comment[ko]=Win+PrtScn: 전체 화면을 사진 › 스크린샷 폴더에 저장
+Icon=delayos-snip
+Exec=/usr/local/bin/delay-screenshot-full
+StartupNotify=false
+X-KDE-Shortcuts=Meta+Print

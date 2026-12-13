@@ -1,0 +1,59 @@
+# 하는 일: 코어/바/예시 팝업(S1) 한국어 번역. 모듈마다 po/ko/<모듈>.po 파일이 따로 있어요.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ko\n"
+
+msgid "Search apps, settings and the web"
+msgstr "앱, 설정, 웹 검색"
+
+msgid "Start"
+msgstr "시작"
+
+msgid "Search"
+msgstr "검색"
+
+msgid "Task View"
+msgstr "작업 보기"
+
+msgid "Show search box"
+msgstr "검색 상자 표시"
+
+msgid "Icon only"
+msgstr "아이콘만"
+
+msgid "Hide"
+msgstr "숨기기"
+
+msgid "Show Task View button"
+msgstr "작업 보기 단추 표시"
+
+msgid "Show desktop"
+msgstr "바탕 화면 보기"
+
+msgid "Task Manager"
+msgstr "작업 관리자"
+
+msgid "Lock the taskbar"
+msgstr "작업 표시줄 잠금"
+
+msgid "Switch to dock"
+msgstr "독으로 전환"
+
+msgid "Switch to taskbar"
+msgstr "작업 표시줄로 전환"
+
+msgid "Auto-hide"
+msgstr "자동 숨기기"
+
+msgid "Taskbar settings"
+msgstr "작업 표시줄 설정"
+
+msgid "Settings"
+msgstr "설정"
+
+msgid "Windows app"
+msgstr "Windows 앱"
+
+msgid "Desktop"
+msgstr "바탕 화면"

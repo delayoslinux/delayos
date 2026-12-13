@@ -1,0 +1,24 @@
+# 하는 일: 들어오는 연결을 막는 방화벽 규칙(/usr/lib/delayos/firewall.nft)을 커널에 올려요.
+# 부르는 곳: NetworkManager.service.d/20-delay-firewall.conf (부팅 때, 네트워크가 올라오기 전).
+[Unit]
+Description=DelayOS firewall (inbound: this PC's home network and game ports only)
+Documentation=file:///usr/lib/delayos/firewall.nft
+DefaultDependencies=no
+Wants=network-pre.target
+Before=network-pre.target shutdown.target
+After=systemd-modules-load.service local-fs.target
+Conflicts=shutdown.target
+ConditionKernelCommandLine=!delay.firewall=off
+ConditionPathExists=/usr/bin/nft
+# another firewall chosen by the owner: that one decides (links made by "systemctl enable")
+ConditionPathExists=!/etc/systemd/system/multi-user.target.wants/firewalld.service
+ConditionPathExists=!/etc/systemd/system/multi-user.target.wants/ufw.service
+ConditionPathExists=!/etc/systemd/system/multi-user.target.wants/nftables.service
+ConditionPathExists=!/etc/systemd/system/sysinit.target.wants/nftables.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/nft -f /usr/lib/delayos/firewall.nft
+ExecReload=/usr/bin/nft -f /usr/lib/delayos/firewall.nft
+ExecStop=-/usr/bin/nft delete table inet delay_fw

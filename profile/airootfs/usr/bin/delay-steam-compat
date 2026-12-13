@@ -1,0 +1,304 @@
+#!/usr/bin/python3 -IS
+# 하는 일: 설치된 Proton 중 가장 좋은 것을 Steam Play 기본 도구로 정해요. 사용자가 이미 고른 값은 바꾸지 않아요.
+# 부르는 곳: delay-steam-compat-session (로그인 때, 바뀐 게 있을 때만), 드라이버 앱 (syskit/cpuopt.py).
+# DelayOS: make the best installed Proton the default Steam Play compatibility tool.
+#
+#   delay-steam-compat            set the default when the user has none yet (run at login, cheap)
+#   delay-steam-compat --status   print the tool that would be used and what Steam has now
+#   delay-steam-compat --force    replace an existing default too
+#
+# Steam keeps the choice of "Steam Play > 다른 모든 타이틀에 Steam Play 사용 > 실행 도구" in
+#   ~/.local/share/Steam/config/config.vdf
+#   InstallConfigStore > Software > Valve > Steam > CompatToolMapping > "0" > name
+# ("0" = every title without its own setting; priority 75 is what the Steam client writes for the
+# global default, 250 for a per-game choice). Rules, so Steam is never broken:
+#   - nothing is written while Steam runs (it rewrites config.vdf when it exits);
+#   - an existing "0" entry is the user's choice and is left alone;
+#   - the file is edited in place (text insertion, everything else byte for byte), with a backup;
+#   - only a tool that is really installed is named, by the name in its compatibilitytool.vdf.
+# Also writes steam_dev.cfg once so Steam compiles shaders in the background on most cores, and, before the
+# first Steam start of a user, the client language of the desktop (Steam on Linux starts in English otherwise).
+import glob
+import os
+import re
+import sys
+
+HOME = os.path.expanduser("~")
+STEAM = os.path.join(HOME, ".local/share/Steam")
+CONFIG = os.path.join(STEAM, "config/config.vdf")
+TOOL_DIRS = ["/usr/share/steam/compatibilitytools.d", os.path.join(STEAM, "compatibilitytools.d")]
+# best first; GE-Proton (ProtonUp-Qt) is matched by prefix, newest version wins
+# proton-delayos: DelayOS's own build (packages/proton-delayos), when it is installed
+PREFER = ["proton-delayos"]
+PATH = ["InstallConfigStore", "Software", "Valve", "Steam"]
+
+
+def _ko():
+    # UI language (English is the default): the first set, non C/POSIX one of these; else LANG= of /etc/locale.conf
+    for k in ("DELAYOS_LANG", "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"):
+        v = os.environ.get(k, "")
+        if v and v not in ("C", "POSIX") and not v.startswith("C."):
+            return v.startswith("ko")
+    try:
+        with open("/etc/locale.conf", encoding="utf-8") as f:
+            for line in f:
+                if line.startswith("LANG="):
+                    return line[5:].strip().strip('"').startswith("ko")
+    except OSError:
+        pass
+    return False
+
+
+KO = _ko()
+
+
+def T(ko, en):
+    return ko if KO else en
+
+
+def tool_names():
+    """Internal names of the installed compatibility tools ({name: directory})."""
+    found = {}
+    for base in TOOL_DIRS:
+        for vdf in glob.glob(os.path.join(base, "*", "compatibilitytool.vdf")):
+            try:
+                text = open(vdf, encoding="utf-8", errors="replace").read()
+            except OSError:
+                continue
+            m = re.search(r'"compat_tools"\s*\{\s*"([^"]+)"', text)
+            if m:
+                found[m.group(1)] = os.path.dirname(vdf)
+    return found
+
+
+def _ver(name):
+    return [int(x) for x in re.findall(r"\d+", name)]
+
+
+def pick_tool():
+    names = tool_names()
+    for n in PREFER:
+        if n in names:
+            return n
+    # GE-Proton: the newest version (not the first in text order, i.e. the oldest of two side by side)
+    ge = sorted((n for n in names if n.lower().startswith(("ge-proton", "proton-ge"))), key=_ver)
+    return ge[-1] if ge else ""
+
+
+def steam_running():
+    uid = os.getuid()
+    for pid in filter(str.isdigit, os.listdir("/proc")):
+        try:
+            if os.stat("/proc/" + pid).st_uid != uid:
+                continue
+            with open("/proc/%s/comm" % pid) as f:
+                if f.read().strip() in ("steam", "steamwebhelper"):
+                    return True
+        except OSError:
+            pass
+    return False
+
+
+def scan(text):
+    """Walk the VDF text. Returns {"steam": offset after the '{' of ...>Steam, "map": same for
+    CompatToolMapping, "zero": current name of the "0" entry or None, "ok": balanced}."""
+    res = {"steam": -1, "map": -1, "zero": None, "zero_at": None, "has_zero": False, "ok": False}
+    stack, key, i, n = [], None, 0, len(text)
+    low = [p.lower() for p in PATH]
+    while i < n:
+        c = text[i]
+        if c == '"':
+            start = i + 1
+            j = i + 1
+            buf = []
+            while j < n and text[j] != '"':
+                if text[j] == "\\" and j + 1 < n:
+                    buf.append(text[j + 1])
+                    j += 2
+                else:
+                    buf.append(text[j])
+                    j += 1
+            tok = "".join(buf)
+            i = j + 1
+            if key is None:
+                key = tok
+            else:                      # key value pair
+                here = [s.lower() for s in stack]
+                if here == low + ["compattoolmapping", "0"] and key.lower() == "name":
+                    res["zero"] = tok
+                    res["zero_at"] = (start, j)     # the value's characters in text
+                key = None
+            continue
+        if c == "{":
+            stack.append(key if key is not None else "")
+            key = None
+            here = [s.lower() for s in stack]
+            if here == low:
+                res["steam"] = i + 1
+            elif here == low + ["compattoolmapping"]:
+                res["map"] = i + 1
+            elif here == low + ["compattoolmapping", "0"]:
+                res["has_zero"] = True
+            i += 1
+            continue
+        if c == "}":
+            if not stack:
+                return res
+            stack.pop()
+            key = None
+            i += 1
+            continue
+        if c == "/" and text[i:i + 2] == "//":
+            j = text.find("\n", i)
+            i = n if j < 0 else j
+            continue
+        i += 1
+    res["ok"] = not stack
+    return res
+
+
+def entry(tool, indent):
+    t = "\t" * indent
+    return ('\n%s"0"\n%s{\n%s\t"name"\t\t"%s"\n%s\t"config"\t\t""\n%s\t"priority"\t\t"75"\n%s}'
+            % (t, t, t, tool, t, t, t))
+
+
+def new_text(text, tool, force):
+    """config.vdf with the default tool set, or None when there is nothing (safe) to do."""
+    if not text.strip():
+        return ('"InstallConfigStore"\n{\n\t"Software"\n\t{\n\t\t"Valve"\n\t\t{\n\t\t\t"Steam"\n\t\t\t{\n'
+                '\t\t\t\t"CompatToolMapping"\n\t\t\t\t{%s\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n}\n' % entry(tool, 5))
+    s = scan(text)
+    if not s["ok"] or s["steam"] < 0:
+        return None                    # not the layout we know: leave it to Steam
+    if s["has_zero"]:
+        if not force or s["zero"] is None or s["zero"] == tool:
+            return None
+        # exactly the value of the "0" block (a game's own entry with the same tool before it stays as it is)
+        a, b = s["zero_at"]
+        return text[:a] + tool + text[b:]
+    if s["map"] >= 0:
+        return text[:s["map"]] + entry(tool, 5) + text[s["map"]:]
+    block = '\n\t\t\t\t"CompatToolMapping"\n\t\t\t\t{%s\n\t\t\t\t}' % entry(tool, 5)
+    return text[:s["steam"]] + block + text[s["steam"]:]
+
+
+def write_shader_threads():
+    """Steam compiles Vulkan shaders with one thread by default while a game could start; let it use
+    most cores (only when the user has no steam_dev.cfg of their own)."""
+    path = os.path.join(STEAM, "steam_dev.cfg")
+    # only into a Steam folder Steam made itself (never a folder of its own for a user without Steam)
+    if os.path.exists(path) or not os.path.isdir(STEAM):
+        return
+    threads = max(1, (os.cpu_count() or 2) * 3 // 4)
+    try:
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("unShaderBackgroundProcessingThreads %d\n" % threads)
+    except OSError:
+        pass
+
+
+# Steam client language names (Steam > 설정 > 인터페이스) by locale; anything else stays English.
+STEAM_LANG = {"ko": "koreana", "ja": "japanese", "zh_CN": "schinese", "zh_SG": "schinese", "zh_TW": "tchinese",
+              "zh_HK": "tchinese", "de": "german", "fr": "french", "es": "spanish", "es_MX": "latam", "it": "italian",
+              "pt": "portuguese", "pt_BR": "brazilian", "ru": "russian", "pl": "polish", "tr": "turkish",
+              "th": "thai", "vi": "vietnamese", "uk": "ukrainian", "nl": "dutch", "sv": "swedish", "id": "indonesian"}
+REGISTRY = os.path.join(HOME, ".steam/registry.vdf")
+
+
+def seed_language():
+    """First Steam start in the language of the desktop. Steam for Linux keeps its client language in
+    ~/.steam/registry.vdf (Registry > HKCU > Software > Valve > Steam > language) and does not look at the
+    locale: on a Korean DelayOS the login window and the whole client came up in English. Written only while
+    the file does not exist yet (= Steam never ran for this user); afterwards the file is Steam's alone."""
+    if os.path.lexists(REGISTRY) or not os.path.exists("/usr/bin/steam"):
+        return
+    loc = ""
+    for k in ("LC_ALL", "LC_MESSAGES", "LANG"):
+        loc = os.environ.get(k, "")
+        if loc:
+            break
+    loc = loc.split(".")[0].split("@")[0]
+    lang = STEAM_LANG.get(loc) or STEAM_LANG.get(loc.split("_")[0])
+    if not lang:
+        return
+    try:
+        os.makedirs(os.path.dirname(REGISTRY), exist_ok=True)
+        # O_EXCL: a Steam that starts at this very moment keeps its own file
+        fd = os.open(REGISTRY, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write('"Registry"\n{\n\t"HKCU"\n\t{\n\t\t"Software"\n\t\t{\n\t\t\t"Valve"\n\t\t\t{\n\t\t\t\t"Steam"\n\t\t\t\t{\n'
+                    '\t\t\t\t\t"language"\t\t"%s"\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n}\n' % lang)
+    except OSError:
+        pass
+
+
+def current():
+    try:
+        return scan(open(CONFIG, encoding="utf-8", errors="surrogateescape").read())["zero"] or ""
+    except OSError:
+        return ""
+
+
+def watch_libraries():
+    """Steam libraries on btrfs without compression (/usr/lib/delayos/delay-steam-nocompress): once now, and
+    again whenever Steam's library list changes (a library added later). Not waited for."""
+    # 주의(성능): 이걸 바꾸면 느려져요 — subprocess는 꼭 필요한 이 함수 안에서만 불러와요 (--status는 안 써요).
+    import subprocess
+    try:
+        subprocess.Popen(["systemctl", "--user", "--no-block", "start", "delay-steam-nocompress.service",
+                          "delay-steam-nocompress.path"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        pass
+
+
+def main(argv):
+    if "--status" not in argv:
+        watch_libraries()
+        seed_language()
+        # Before the early returns below: it used to be written only on the login that also set the default tool,
+        # so a user who already had a default (or no DelayOS Proton yet) never got it. Only while the file is
+        # missing; Steam reads it when it starts.
+        write_shader_threads()
+    tool = pick_tool()
+    if "--status" in argv:
+        print("available: %s" % (", ".join(sorted(tool_names())) or "-"))
+        print("preferred: %s" % (tool or "-"))
+        print("steam default: %s" % (current() or T("(Steam 기본값)", "(Steam default)")))
+        return 0
+    if not tool:
+        return 0                       # nothing better than Valve's Proton installed (yet): try again next login
+    # 안전 확인: Steam이 켜져 있으면 쓰지 않아요 (꺼질 때 config.vdf를 덮어써요). 3을 돌려주면 다음 로그인 때 다시 해요.
+    if steam_running():
+        return 3
+    try:
+        text = open(CONFIG, encoding="utf-8", errors="surrogateescape").read()
+    except FileNotFoundError:
+        text = ""
+    except OSError:
+        return 1
+    out = new_text(text, tool, "--force" in argv)
+    if out is None:
+        return 0
+    if scan(out)["zero"] != tool:      # the result must parse back to what we meant
+        return 1
+    try:
+        os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
+        if text:
+            with open(CONFIG + ".delay-bak", "w", encoding="utf-8", errors="surrogateescape") as f:
+                f.write(text)
+        tmp = CONFIG + ".delay-new"
+        with open(tmp, "w", encoding="utf-8", errors="surrogateescape") as f:
+            f.write(out)
+        if steam_running():            # started while this ran: Steam owns the file now
+            os.unlink(tmp)
+            return 3
+        os.replace(tmp, CONFIG)
+    except OSError:
+        return 1
+    print(T("Steam Play 기본 호환 도구: %s", "Steam Play default compatibility tool: %s") % tool)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,51 @@
+#!/bin/bash
+# 하는 일: Debian/Ubuntu/Fedora 앱을 Distrobox 컨테이너 안에 설치, 제거, 검색, 실행하는 스크립트예요.
+# 부르는 곳: delay-open, 스토어(store/linuxapps.py와 QML), 시작 메뉴에 내보낸 앱 항목("run BOX CMD").
+# DelayOS "다른 리눅스 앱": Debian, Ubuntu and Fedora apps in a Distrobox container (Podman).
+#   delay-linuxapp install DISTRO PKG | install-file FILE.deb|.rpm | remove DISTRO PKG | list | usage | search DISTRO TEXT
+# Exported Start-menu entries run "delay-linuxapp run BOX COMMAND...": that part is plain bash (3 MB while the app
+# runs) and stops the container when the last app of it has been closed. Everything else is Python (standard library
+# only): usr/share/delayos/apps/store/linuxapps.py, docs/ko/android-linux-apps.md
+if [[ ${1:-} == run && $# -ge 3 ]]; then
+  box=$2; shift 2
+  # The container is gone (deleted by hand, `podman system reset`, a new home folder with the old Start-menu
+  # entries): say so. distrobox-enter would answer its own "create it now?" with yes when there is no terminal
+  # and download its default image under this name, and the app still would not be in it. Podman's own record
+  # is read (no podman process: about 60 ms and a pause process saved on every app start).
+  # 주의(성능): 이걸 바꾸면 느려져요 — podman을 띄우지 않고 기록 파일만 읽어요. 앱을 켤 때마다 약 60ms를 아껴요.
+  known=0
+  for j in "${XDG_DATA_HOME:-$HOME/.local/share}"/containers/storage/*-containers/containers.json; do
+    [[ -r $j ]] && grep -qF "\"$box\"" "$j" && { known=1; break; }
+  done
+  if (( ! known )) && ! podman container exists "$box" 2>/dev/null; then
+    . /usr/lib/delayos/delay-lang.sh
+    if [[ $DELAY_KO == 1 ]]; then
+      notify-send -a "Linux 앱" -i dialog-warning "이 앱을 시작하지 못했습니다" \
+        "이 앱이 쓰던 Linux 시스템이 지워졌습니다. DelayOS Store의 '리눅스 앱'에서 앱을 제거한 뒤 다시 설치하세요." 2>/dev/null
+    else
+      notify-send -a "Linux apps" -i dialog-warning "This app could not start" \
+        "The Linux system this app used has been removed. Remove the app in 'Linux apps' in DelayOS Store, then install it again." 2>/dev/null
+    fi
+    exit 1
+  fi
+  d=${XDG_RUNTIME_DIR:-/tmp}/delay-linuxapp/$box
+  mkdir -p "$d"; : > "$d/$$"           # one marker per running app of this box
+  # the marker goes also when the session ends under the app (logout sends SIGTERM/SIGHUP): a marker left
+  # behind whose pid was given to another process kept the container running after the last app
+  # 신호(TERM, HUP, INT)를 받으면 exit로 끝내고, 그때 EXIT trap이 표시 파일을 지워요.
+  trap 'rm -f "$d/$$"' EXIT
+  trap 'exit 143' TERM HUP INT
+  # started from the Start menu (no terminal): "n" for a question distrobox-enter may still ask (its "create
+  # it now?" when Podman cannot read its own storage); a terminal app keeps the terminal
+  if [[ -t 0 ]]; then "$@"; else "$@" <<<n; fi; rc=$?
+  rm -f "$d/$$"
+  sleep 1.5
+  busy=
+  for f in "$d"/*; do [[ -e $f ]] && kill -0 "${f##*/}" 2>/dev/null && busy=1 && break; done
+  # a terminal session in the container (distrobox enter BOX) keeps it too
+  [[ -z $busy ]] && pgrep -f "^[^ ]*sh [^ ]*/distrobox(-enter)? .*$box" >/dev/null && busy=1
+  [[ -z $busy ]] && podman stop -t 1 "$box" >/dev/null 2>&1
+  exit $rc
+fi
+# -IS: linuxapps.py is standard library only, so no site (.pth files, site-packages) is read (1 to 2 ms)
+exec /usr/bin/python3 -IS -c 'import sys; sys.path[:0] = ["/usr/share/delayos/apps/store"]; import linuxapps; sys.exit(linuxapps.main(sys.argv[1:]))' "$@"

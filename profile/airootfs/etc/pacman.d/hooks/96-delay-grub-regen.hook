@@ -1,0 +1,20 @@
+# 하는 일: 업데이트 중에 부팅 메뉴를 다시 써야 한다고 표시(/var/lib/delay/grub-regen)된 경우, 커널 훅이 모두 끝난 뒤에 한 번 다시 써요.
+# 부르는 곳: pacman (모든 트랜잭션 끝). 표시는 delayos-settings-base.install(_latency_cmdline)과 delay-grub-ko --migrate가 남겨요.
+# Nothing inside a transaction writes grub.cfg itself: a package script or an earlier hook runs while
+# a kernel being upgraded has no image in /boot (mkinitcpio's remove hook took it; 90-mkinitcpio-install
+# brings it back), and the menu came out with linux-lts first. They leave the flag; this hook sorts after
+# 90-mkinitcpio-install and 95-delay-sb-kernel (the signed image), so the menu sees the final /boot.
+# The flag stays when grub-mkconfig fails (tried again after the next update). Not on the live medium,
+# not on a booted snapshot (systemd.volatile=overlay).
+[Trigger]
+Type = Path
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Target = usr/*
+Target = etc/*
+
+[Action]
+Description = Writing the boot menu again (DelayOS)...
+When = PostTransaction
+Exec = /bin/sh -c 'f=/var/lib/delay/grub-regen; [ -e $f ] || exit 0; [ -d /run/archiso ] && exit 0; grep -q systemd.volatile=overlay /proc/cmdline 2>/dev/null && exit 0; [ -e /boot/grub/grub.cfg ] && command -v grub-mkconfig >/dev/null || { rm -f $f; exit 0; }; grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1 && rm -f $f; exit 0'

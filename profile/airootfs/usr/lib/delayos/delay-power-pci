@@ -1,0 +1,58 @@
+#!/bin/sh
+# 하는 일: (선택 기능) 배터리로 쓸 때 PCI 장치가 쉬는 동안 잠들 수 있게 하고, 충전기를 꽂으면 원래대로 돌려요.
+# 부르는 곳: udev 규칙 62-delay-power-pci.rules (/etc/delayos/battery-pci-pm 파일이 있을 때만; 충전기를 꽂거나 뺄 때, 부팅 때).
+# Opt-in: runtime power management of PCI devices while on battery.
+#   on:  sudo mkdir -p /etc/delayos && sudo touch /etc/delayos/battery-pci-pm     (from the next plug/unplug or start)
+#   off: sudo rm /etc/delayos/battery-pci-pm                                       (devices go back at the next plug-in or start)
+# The kernel leaves power/control of most PCI devices at "on": the device stays in D0 while idle, and on a
+# laptop a card reader, a SATA controller or a bridge that never sleeps can keep the whole CPU package out of
+# its deep idle states (0.2 to 1+ W, depends on the hardware). On battery this writes "auto" to the devices
+# whose control still says "on", and "on" again to exactly those on mains power (the list is kept in /run).
+# Never on mains power and never on a PC without a battery: a desktop does not get here at all.
+# Left alone, because a wake-up there is felt or the driver decides for itself:
+#   graphics (class 03: the drivers manage it; NVIDIA has 71-delayos-nvidia-pm.rules), network cards (02: first
+#   packet after a quiet moment), NVMe (0108), USB controllers (0c03: mice and keyboards), Intel's ME (mei_me).
+# Not a default: which devices misbehave in D3 differs per laptop and cannot be checked in a VM
+# (docs/en/hw-tier.md, "Power source").
+st=/run/delay-power-pci
+ac=1
+for t in /sys/class/power_supply/*/type; do
+  [ -r "$t" ] || continue
+  read -r type < "$t" || continue
+  [ "$type" = Mains ] || continue
+  online=0; read -r online < "${t%/type}/online" 2>/dev/null
+  if [ "$online" = 1 ]; then ac=1; break; fi
+  ac=0
+done
+# "on battery" needs a battery (not one of a mouse, keyboard or headset: scope "Device"); see delay-pcie-pm
+if [ "$ac" = 0 ]; then
+  ac=1
+  for t in /sys/class/power_supply/*/type; do
+    [ -r "$t" ] || continue
+    read -r type < "$t" || continue
+    [ "$type" = Battery ] || continue
+    scope=; [ -r "${t%/type}/scope" ] && read -r scope < "${t%/type}/scope"
+    [ "$scope" = Device ] || { ac=0; break; }
+  done
+fi
+if [ "$ac" = 0 ] && [ -e /etc/delayos/battery-pci-pm ]; then
+  for d in /sys/bus/pci/devices/*; do
+    c=$d/power/control
+    [ -w "$c" ] || continue
+    v=; read -r v < "$c"
+    [ "$v" = on ] || continue
+    class=; read -r class < "$d/class" 2>/dev/null
+    case $class in 0x03*|0x02*|0x0108*|0x0c03*) continue ;; esac
+    drv=; [ -e "$d/driver" ] && drv=$(readlink "$d/driver")
+    case ${drv##*/} in mei_me|mei_txe) continue ;; esac
+    echo auto > "$c" 2>/dev/null && echo "${d##*/}" >> "$st"
+  done
+elif [ -e "$st" ]; then
+  # mains power again, or the opt-in file was removed: back to "on" for what this script changed
+  while read -r n; do
+    c=/sys/bus/pci/devices/$n/power/control
+    [ -w "$c" ] && echo on > "$c" 2>/dev/null
+  done < "$st"
+  rm -f "$st"
+fi
+exit 0

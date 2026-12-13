@@ -1,0 +1,5 @@
+# DelayOS "low" tier (<= 8 GB, <= 4 CPUs, iGPU without Vulkan or HDD root): layered above /etc/xdg by
+# /etc/xdg/plasma-workspace/env/delay-hwtier.sh. Animations 40 % shorter than the DelayOS speed (0.25):
+# KWin, Plasma and the DelayOS apps (Theme.motion 0.6: a 120 ms popup takes 72 ms).
+[KDE]
+AnimationDurationFactor=0.15

@@ -1,0 +1,64 @@
+# KDE's own first-run window ("Welcome to Arch Linux running KDE Plasma") and the yearly
+# KDE donation pop-up are started by kded modules: DelayOS has its own welcome app.
+# (kded6 still reads its module settings from kded5rc.)
+[Module-kded_plasma_welcome]
+autoload=false
+
+[Module-donationmessage]
+autoload=false
+
+# USB sticks and other removable drives are mounted when plugged in (kded_device_automounterrc). KDE loads this
+# module only once its settings page has switched automounting on, so it is switched on here; without it nothing
+# mounted a stick and 파일 탐색기 did not show it (found on a real PC, 2026-12-09).
+[Module-device_automounter]
+autoload=true
+
+# Printing is on demand (docs/reports/diet.md, round 2): cupsd is started through cups.socket when
+# the printer page of Settings, a print dialog or lp talks to it, and it leaves again after a
+# minute without clients. This module connects to CUPS at every login and keeps the connection
+# open (it listens for "new printer" events), so cupsd would run all the time. Without it printers
+# are set up and used as before; only KDE's "new printer found" notification is not shown.
+# Back on: 고급 설정 (KDE) > 세션 > 백그라운드 서비스 > "인쇄 관리자", or autoload=true here.
+[Module-printmanager]
+autoload=false
+
+# Idle memory (docs/hw-tier.md, "memory"): kded6 modules that do nothing on DelayOS. Each one is
+# loaded into the session's kded6 at every login and stays resident.
+#   kded_bolt          Thunderbolt device approval; needs boltd, which DelayOS does not ship
+#   kameleon           keyboard RGB LEDs in the accent colour; starts a root helper at every login
+#   screenreader       Orca on/off shortcut; Orca is not installed
+#   smbwatcher         Samba share notifications; no Samba user shares on DelayOS
+#   wpad_detector      proxy auto-configuration (WPAD) lookups on the local network
+#   kded_accounts      KDE online accounts (KAccounts); no account providers are installed
+#   baloosearchmodule  file-index search notifications; indexing is off (baloofilerc)
+# Each comes back with autoload=true here (or in ~/.config/kded5rc).
+[Module-kded_bolt]
+autoload=false
+
+[Module-kameleon]
+autoload=false
+
+[Module-screenreader]
+autoload=false
+
+[Module-smbwatcher]
+autoload=false
+
+[Module-wpad_detector]
+autoload=false
+
+[Module-kded_accounts]
+autoload=false
+
+[Module-baloosearchmodule]
+autoload=false
+
+# Round 19: the application-menu registrar (com.canonical.AppMenu.Registrar / org.kde.kappmenu). It exists for a
+# global menu bar and for the "application menu" title-bar button; DelayOS has neither (the title bar has the
+# window menu "M", /etc/xdg/kwinrc ButtonsOnLeft, and gmenudbusmenuproxy is already off for the same reason).
+# While the registrar is on the bus, every Qt program with a menu bar also exports that whole menu over D-Bus
+# (plasma-integration checks for the registrar when the menu bar is created); without it the programs just keep
+# their own menu bar, as they do today. Someone who adds a global menu widget sets autoload=true here (and
+# /etc/delayos/always-on/gmenu-proxy for GTK programs), then logs in again.
+[Module-appmenu]
+autoload=false

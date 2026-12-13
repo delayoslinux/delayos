@@ -1,0 +1,11 @@
+#cloud-config
+# cloud-init NoCloud seed of the DelayOS build VM (tools/vm/build-vm.ps1 create fills in the password
+# and writes the seed ISO, volume label CIDATA). The root password is only for vmrun guest operations.
+chpasswd:
+  expire: false
+  users:
+    - name: root
+      password: @ROOT_PASSWORD@
+      type: text
+runcmd:
+  - [bash, -c, "mkdir -p /root/seed /mnt/cidata && mount -o ro /dev/disk/by-label/CIDATA /mnt/cidata || mount -o ro /dev/disk/by-label/cidata /mnt/cidata; cp /mnt/cidata/* /root/seed/; systemd-run --unit=brooksetup bash /root/seed/setup.sh"]

@@ -1,0 +1,11 @@
+# 하는 일: "최근 문서" 기록(활동 관리자 DB)을 12개월까지만 남겨요. 그보다 오래된 기록은 스스로 지워요.
+# 부르는 곳: kactivitymanagerd 의 기록 플러그인(org.kde.ActivityManager.Resources.Scoring)이 로그인 때 읽어요.
+# DelayOS (round 19): the usage database behind Start's "추천" list (recent documents,
+# ~/.local/share/kactivitymanagerd/resources/database) kept every file ever opened: KDE's default is
+# "forever" (0). Start only shows the newest few, and it queries this database every time it has been
+# closed (docs/en/latency.md), so rows older than a year only make the file and the query bigger.
+# The value is in months; the plugin removes older rows by itself. Pinned entries are links, not history:
+# they stay. Users change it in KDE's "Recent Files" settings page (keep history), or keep-history-for=0 in
+# ~/.config/kactivitymanagerd-pluginsrc for "forever".
+[Plugin-org.kde.ActivityManager.Resources.Scoring]
+keep-history-for=12

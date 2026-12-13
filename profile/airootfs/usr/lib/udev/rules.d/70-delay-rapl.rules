@@ -1,0 +1,7 @@
+# DelayOS: CPU package power for the task manager (성능 > CPU, 센서) without a root daemon.
+# The kernel makes RAPL's energy_uj root-only (0400) since 5.10: readable by everyone it was a side channel
+# (PLATYPUS, CVE-2020-8694 — power figures that leak what another process computes). So it is not opened to all
+# users here, only to the group wheel (the administrators; the first user is in it), read-only: mode 0440.
+# Users outside wheel see no CPU power figure; nothing else changes.
+# GROUP/MODE only apply to device nodes, hence chgrp/chmod on the sysfs attribute at "add" (coldplug included).
+ACTION=="add", SUBSYSTEM=="powercap", KERNEL=="intel-rapl:*", TEST=="energy_uj", RUN+="/usr/bin/chgrp wheel /sys%p/energy_uj", RUN+="/usr/bin/chmod 0440 /sys%p/energy_uj"

@@ -1,0 +1,21 @@
+# 하는 일: 정상 종료·재시작 때도 "부팅 성공"을 기록해요 (3번 실패하면 복구가 뜨는 장치). 시작할 때는 프로세스가 없어요.
+# 부르는 곳: multi-user.target (delay-postinstall이 켜 둬요). 실제 일은 종료할 때 ExecStop에서 해요.
+[Unit]
+Description=DelayOS: report a successful start to the boot loader (recovery after 3 failed starts)
+Documentation=file:///etc/grub.d/45_delayos-recovery
+ConditionKernelCommandLine=!archisobasedir
+After=local-fs.target
+# stopped (= ExecStop runs) before the file systems go away at shutdown
+DefaultDependencies=yes
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# no ExecStart= (allowed for oneshot): starting only marks the unit active, without a process
+# (it was /usr/bin/true, a fork + exec in the middle of the boot; round 15)
+# a clean shutdown or restart counts as a good start too
+ExecStop=/usr/local/bin/delay-recovery-ctl boot-ok --quiet
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target

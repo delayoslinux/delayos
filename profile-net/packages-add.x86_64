@@ -1,0 +1,19 @@
+## Net install ISO (build.sh --variant net): packages the live image of the net ISO carries in
+## addition to ../profile/packages.x86_64 minus packages-skip.x86_64. One name per line.
+
+# mirror ranking before the download (delay-sys-helper tools-mirrors, the same tool Settings uses)
+rate-mirrors
+# Firmware the live session needs to show the desktop and to get online: graphics (AMD, Intel),
+# Wi-Fi and Ethernet of the common chips (Intel, Realtek, MediaTek, Qualcomm Atheros, Broadcom).
+# NVIDIA's GSP firmware (linux-firmware-nvidia) is not here: without it nouveau cannot start on
+# Turing and newer, so the net live session leaves nouveau off (delayos-net-live.conf in
+# /etc/modprobe.d) and shows the desktop on the firmware framebuffer. The installed system gets
+# the full linux-firmware and the NVIDIA driver.
+linux-firmware-whence
+linux-firmware-amdgpu
+linux-firmware-radeon
+linux-firmware-intel
+linux-firmware-realtek
+linux-firmware-mediatek
+linux-firmware-atheros
+linux-firmware-broadcom

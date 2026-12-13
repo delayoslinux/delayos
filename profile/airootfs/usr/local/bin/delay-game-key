@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# 하는 일: Win+G 한 키로, Android가 켜져 있으면 게임 조작 오버레이를, 아니면 게임 모드를 켜고 꺼요.
+# 부르는 곳: 전역 단축키 org.delayos.game-key.desktop (Win+G), org.delayos.gamecontrols-toggle.desktop (F12).
+# One key, two jobs: Win+G (Windows' Game Bar key) is 게임 모드, ui-spec 13 also uses it for the Android game controls.
+#
+#   delay-game-key            Win+G: while Android (Waydroid) is running -> game controls on/off,
+#                            otherwise -> 게임 모드 on/off (the Control Center switch)
+#   delay-game-key controls   F12: game controls on/off, only while Android is running (else nothing)
+#
+# Bound in /usr/share/kglobalaccel/org.delayos.game-key.desktop and
+# org.delayos.gamecontrols-toggle.desktop; Win+Shift+G (edit) calls delay-gamecontrols --edit directly.
+set -u
+
+android_running() {
+  # the overlay itself, or a Waydroid session of this user
+  # one look at the process names (the overlay's is cut to 15 characters) instead of two searches through
+  # every command line: this runs before every Win+G
+  pgrep -u "$UID" -x 'delay-gamecontr|waydroid' >/dev/null 2>&1
+}
+
+if android_running && command -v delay-gamecontrols >/dev/null; then
+  exec delay-gamecontrols --toggle
+fi
+[[ ${1:-} == controls ]] && exit 0
+exec /usr/local/bin/delay-gamemode toggle

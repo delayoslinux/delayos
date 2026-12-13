@@ -1,0 +1,11 @@
+[Desktop Entry]
+# DelayOS: a developer/test tool pulled in as a dependency; hidden from Start and search (still runs from a terminal)
+NoDisplay=true
+Name=Qt Linguist
+Comment=Add translations to Qt applications
+Exec=linguist6 %F
+Icon=linguist
+MimeType=text/vnd.trolltech.linguist;application/x-linguist;
+Terminal=false
+Type=Application
+Categories=Qt;Development;

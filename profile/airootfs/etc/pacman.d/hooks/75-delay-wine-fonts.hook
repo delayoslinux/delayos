@@ -1,0 +1,20 @@
+# Wine's own fonts have no Hangul: without the font replacements of
+# /usr/share/delayos/wine/cjk-fonts.reg in /usr/share/wine/wine.inf, Korean menus and dialogs of
+# Windows programs show as empty boxes (docs/reports/wine-korean.md). A Wine update puts the stock
+# wine.inf back: write the block again. Also when this package brings a new list or helper.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Path
+Target = usr/share/wine/wine.inf
+
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = delayos-settings-base
+
+[Action]
+Description = Korean fonts for Windows programs (Wine)...
+When = PostTransaction
+Exec = /usr/lib/delayos/delay-wine-fonts

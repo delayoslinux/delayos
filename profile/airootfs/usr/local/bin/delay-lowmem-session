@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# 하는 일: 저메모리용 가벼운 세션(sway + waybar)을 시작해요.
+# 부르는 곳: /usr/share/wayland-sessions/delay-lite.desktop (로그인 화면에서 그 세션을 고를 때).
+# Low-memory session: sway + waybar, same colours/wallpaper, ~120 MB idle.
+export XDG_CURRENT_DESKTOP=sway
+export MOZ_ENABLE_WAYLAND=1
+# the DelayOS pointers for every app of this session (sway itself: seat xcursor_theme in sway-lite.conf)
+export XCURSOR_THEME="${XCURSOR_THEME:-Delay-Cursor}" XCURSOR_SIZE="${XCURSOR_SIZE:-24}"
+# Qt Quick apps (설정, 파일 탐색기, Store and the other DelayOS apps) draw with the CPU scene graph here.
+# With OpenGL their window never appeared in sway on some GPUs ("importing the supplied dmabufs failed":
+# the app exits; seen with vmwgfx, and with the installer on real cards), and this session is for PCs
+# under 1.5 GB, where the CPU scene graph also saves memory (파일 탐색기: 137 MB less, apps/common/delayapp.py).
+export QT_QUICK_BACKEND="${QT_QUICK_BACKEND:-software}"
+# No usable GPU (delay-render-detect wrote "software": a VM without 3D, no driver for the card, a broken
+# driver): wlroots' GL and Vulkan renderers cannot start there ("EGL_NOT_INITIALIZED ... Failed to create
+# renderer") and sway exited in the same second, back to the login screen. Its CPU renderer (pixman) works
+# everywhere; on a PC without a GPU it is also cheaper than llvmpipe.
+# 주의(성능): 이걸 바꾸면 느려져요 — cat으로 읽으면 로그인할 때 프로세스가 하나 더 떠요 (read는 셸 내장)
+render=; { read -r render < /run/delay/render; } 2>/dev/null      # a read, not a cat process
+if [[ -z ${WLR_RENDERER:-} && $render == software ]]; then
+  export WLR_RENDERER=pixman
+fi
+# sway가 켜지자마자(5초 안에) 오류로 끝났는지 아래에서 보려고, 시작한 시각을 적어 둬요.
+start=$SECONDS
+sway --config /etc/delay/sway-lite.conf
+rc=$?
+# the render check did not catch it (no /run/delay/render yet, a GPU that fails only in wlroots):
+# sway gave up at start with an error -> once more on the CPU renderer
+if (( rc != 0 && SECONDS - start < 5 )) && [[ ${WLR_RENDERER:-} != pixman ]]; then
+  export WLR_RENDERER=pixman
+  exec sway --config /etc/delay/sway-lite.conf
+fi
+exit $rc

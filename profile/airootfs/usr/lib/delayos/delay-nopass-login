@@ -1,0 +1,128 @@
+#!/bin/bash
+# 하는 일: 비밀번호가 없는 계정은 암호 창 없이 자동 로그인되게 SDDM 설정을 써요. 비밀번호가 생기면 되돌려요.
+# 부르는 곳: sddm.service.d/delay-nopass.conf의 ExecStartPre (부팅 때 SDDM이 시작되기 직전).
+# DelayOS: an account without a password never sees a password box (round 16).
+# Runs as root right before SDDM starts (sddm.service.d/delay-nopass.conf):
+#   - an account whose password is empty (or set to "" in the installer) logs in on its own
+#     (SDDM autologin, /etc/sddm.conf.d/20-delay-nopass.conf), and its screen does not lock by
+#     itself or on resume (~/.config/kscreenlockerrc); Meta+L still locks, and Enter unlocks
+#   - once the account has a password again, both are taken back at the next start of SDDM
+# With more than one passwordless account, SDDM shows the user list (autologin needs one user).
+set -u
+[[ -d /run/archiso ]] && exit 0          # live session: it has its own autologin
+CONF=/etc/sddm.conf.d/20-delay-nopass.conf
+MARK=DelayNoPass
+
+# is this crypt(3) hash ($y$ yescrypt, $6$ SHA-512, ...) the hash of the empty string? (libxcrypt)
+# exit status: 0 = hash of the empty string, 3 = checked and it is a real password, anything else = could not check
+empty_hash() {
+  python3 -I - "$1" <<'PY' 2>/dev/null
+import ctypes, sys
+c = ctypes.CDLL("libcrypt.so.2")
+c.crypt.restype = ctypes.c_char_p
+c.crypt.argtypes = [ctypes.c_char_p, ctypes.c_char_p]
+h = sys.argv[1].encode()
+sys.exit(0 if c.crypt(b"", h) == h else 3)
+PY
+}
+
+# uid and home of every local account, read once (was "id -u" for every line of /etc/shadow, about 40 system
+# accounts, and getent | cut per user: some 45 processes in front of the login screen at every start)
+declare -A UID_OF=() HOME_OF=()
+while IFS=: read -r pu _ puid _ _ phome _; do [[ -n $pu ]] && { UID_OF[$pu]=$puid; HOME_OF[$pu]=$phome; }; done < /etc/passwd
+# 주의(성능): 이걸 바꾸면 느려져요 — 비밀번호가 있는 계정은 /etc/shadow가 그대로면 Python을 다시 띄우지 않아요 (로그인 화면 바로 앞이라 부팅마다 수십 ms).
+# Python (a cold start in front of the login screen: 30 to 60 ms on an SSD, several hundred on a hard disk) was
+# started at every boot for every account that has a password, only to learn again that the password is not the
+# empty one. The names of the accounts found to have a real password are kept in $STAMP, and the stamp gets the
+# modification time of /etc/shadow (touch -r). While the two times are equal, /etc/shadow has not been written
+# since the check and those accounts are not asked again. Equal, not "newer": a clock that was wrong at one boot
+# cannot make an old answer look fresh. The stamp holds names only, no hashes; a wrong or missing stamp only
+# means Python runs as before, and an account listed in it by mistake gets the password box (never an autologin).
+STAMP=/var/lib/delay/nopass.checked
+declare -A KNOWN=()
+if [[ -f $STAMP && ! -L $STAMP && ! $STAMP -nt /etc/shadow && ! $STAMP -ot /etc/shadow ]]; then
+  while IFS= read -r ku; do [[ -n $ku ]] && KNOWN[$ku]=1; done < "$STAMP"
+fi
+checked=() dirty=0
+# "^$MARK=true" in the lock screen's config, read with builtins (was a grep per account at every boot)
+marked() {
+  local l
+  while IFS= read -r l || [[ -n $l ]]; do [[ $l == "$MARK=true"* ]] && return 0; done < "$1"
+  return 1
+}
+# 주의(성능): 이걸 바꾸면 느려져요 — 이미 이 스크립트가 써 둔 파일이면 kwriteconfig6(Qt 프로그램)를 3번 띄우지 않고 내장 명령으로 읽기만 해요.
+# The three keys are already in [Daemon] of $1 (an earlier start wrote them): nothing to write, and no kwriteconfig6
+# (a Qt program, three of them per start, in front of the login screen) is started. Builtins only.
+daemon_ready() {
+  local l g="" a=0 b=0 c=0
+  [[ -f $1 && ! -L $1 ]] || return 1
+  while IFS= read -r l || [[ -n $l ]]; do
+    case $l in
+      "["*) g=$l ;;
+      Autolock=false) [[ $g == "[Daemon]" ]] && a=1 ;;
+      LockOnResume=false) [[ $g == "[Daemon]" ]] && b=1 ;;
+      "$MARK=true") [[ $g == "[Daemon]" ]] && c=1 ;;
+    esac
+  done < "$1"
+  (( a && b && c ))
+}
+nopass=()
+while IFS=: read -r user hash _; do
+  [[ -n $user ]] || continue
+  uid=${UID_OF[$user]:-}; [[ $uid =~ ^[0-9]+$ ]] || continue
+  (( uid >= 1000 && uid < 60000 )) || continue
+  home=${HOME_OF[$user]}
+  [[ -d $home ]] || continue
+  empty=0
+  if [[ -z $hash ]]; then
+    empty=1
+  elif [[ $hash == '$'* ]]; then
+    if [[ -n ${KNOWN[$user]:-} ]]; then
+      checked+=("$user")                   # a real password, and /etc/shadow is as it was at that check
+    else
+      empty_hash "$hash"; rc=$?
+      if (( rc == 0 )); then
+        # the installer stores "" as a hash of the empty string (yescrypt): make it a real empty password
+        passwd -d "$user" >/dev/null 2>&1 && empty=1
+        dirty=1                            # /etc/shadow was written: the stamp needs its new time
+      elif (( rc == 3 )); then
+        checked+=("$user"); dirty=1
+      fi
+    fi
+  fi
+  lock="$home/.config/kscreenlockerrc"
+  if (( empty )); then
+    nopass+=("$user")
+    if ! daemon_ready "$lock"; then
+      install -d -o "$user" -g "$(id -gn "$user")" "$home/.config"
+      kwriteconfig6 --file "$lock" --group Daemon --key Autolock false
+      kwriteconfig6 --file "$lock" --group Daemon --key LockOnResume false
+      kwriteconfig6 --file "$lock" --group Daemon --key "$MARK" true
+      chown "$user:$(id -gn "$user")" "$lock"
+    fi
+  elif [[ -f $lock ]] && marked "$lock"; then
+    for k in Autolock LockOnResume "$MARK"; do kwriteconfig6 --file "$lock" --group Daemon --key "$k" --delete; done
+  fi
+done < /etc/shadow
+
+# the stamp of the accounts checked above, with the time of /etc/shadow as it is now (after any passwd -d)
+if (( dirty )); then
+  [[ -d /var/lib/delay ]] || mkdir -p /var/lib/delay
+  rm -f "$STAMP.new"
+  if ( umask 077; printf '%s\n' "${checked[@]}" > "$STAMP.new" ) 2>/dev/null \
+     && touch -r /etc/shadow "$STAMP.new" 2>/dev/null; then
+    mv -f "$STAMP.new" "$STAMP"
+  else
+    rm -f "$STAMP.new" "$STAMP"
+  fi
+fi
+
+if (( ${#nopass[@]} == 1 )); then
+  session=plasma
+  [[ -f /usr/share/wayland-sessions/plasma.desktop ]] || session=plasmawayland
+  printf '# written by delay-nopass-login: %s has no password\n[Autologin]\nUser=%s\nSession=%s\nRelogin=false\n' \
+    "${nopass[0]}" "${nopass[0]}" "$session" > "$CONF.new" && mv -f "$CONF.new" "$CONF"
+else
+  rm -f "$CONF"
+fi
+exit 0

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Delay Cursor: nesw-resize. Original DelayOS artwork, GPL-3.0-or-later (see LICENSE.md here).
+     Design grid 32x32 (the cursor size); the canvas has 4 units around it for the glow. Hotspot: 16,16 -->
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="-4 -4 40 40">
+<defs>
+  <linearGradient id="rim" x1="0" y1="0" x2="0.6" y2="1"><stop offset="0" stop-color="#b7c4ff"/><stop offset=".35" stop-color="#7d93ff"/><stop offset="1" stop-color="#4D6BFE"/></linearGradient>
+  <linearGradient id="side" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3550e6"/><stop offset="1" stop-color="#1c2a96"/></linearGradient>
+  <linearGradient id="lit" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a2f3e"/><stop offset=".6" stop-color="#6c7488"/><stop offset="1" stop-color="#3b4152"/></linearGradient>
+  <linearGradient id="mid" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2b3040"/><stop offset="1" stop-color="#14161e"/></linearGradient>
+  <linearGradient id="deep" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#181b25"/><stop offset="1" stop-color="#07080c"/></linearGradient>
+  <linearGradient id="face" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3e4456"/><stop offset=".5" stop-color="#1d202b"/><stop offset="1" stop-color="#0b0c11"/></linearGradient>
+  <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+    <feDropShadow dx="1.4" dy="2" stdDeviation="1.2" flood-color="#000" flood-opacity=".5"/>
+    <feDropShadow dx="0" dy="0" stdDeviation="1.1" flood-color="#4D6BFE" flood-opacity=".9"/>
+  </filter>
+  <filter id="line" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="0" stdDeviation=".45" flood-color="#9fb0ff" flood-opacity="1"/></filter>
+</defs>
+<g filter="url(#glow)">
+<path d="M3.5 3.5h11.5L3.5 15z" transform="translate(1.7 1.7) matrix(-1 0 0 1 32 0)" fill="url(#side)" stroke="url(#side)" stroke-width="2.6" stroke-linejoin="round"/>
+<path d="M3.5 3.5h11.5L3.5 15z" transform="matrix(-1 0 0 1 32 0)" fill="url(#face)"/>
+<path d="M3.5 3.5h11.5L3.5 15z" transform="matrix(-1 0 0 1 32 0)" fill="none" stroke="url(#rim)" stroke-width="2.6" stroke-linejoin="round"/>
+<path d="M28.5 28.5H17L28.5 17z" transform="translate(1.7 1.7) matrix(-1 0 0 1 32 0)" fill="url(#side)" stroke="url(#side)" stroke-width="2.6" stroke-linejoin="round"/>
+<path d="M28.5 28.5H17L28.5 17z" transform="matrix(-1 0 0 1 32 0)" fill="url(#face)"/>
+<path d="M28.5 28.5H17L28.5 17z" transform="matrix(-1 0 0 1 32 0)" fill="none" stroke="url(#rim)" stroke-width="2.6" stroke-linejoin="round"/>
+</g>
+</svg>

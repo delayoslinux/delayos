@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# 하는 일: 소스 체크아웃에 있는 delay-kprofile(커널 프로필 기록)을 실행하는 얇은 래퍼예요.
+# 부르는 곳: 개발자가 sudo tools/profile/delay-kprofile로 직접 실행해요.
+# DelayOS kernel profile for AutoFDO / Propeller (docs/ko/packaging.md, "커널 프로파일"), from a source checkout:
+#   sudo tools/profile/delay-kprofile [-m MINUTES] [-o DIR] [--check]
+# The script itself is profile/airootfs/usr/local/bin/delay-kprofile (shipped in delayos-settings-base: on the
+# live USB and on an installed DelayOS it is simply "sudo delay-kprofile"). This runs the checkout's copy of it,
+# so there is one script, not a second copy that falls behind (this file used to be one, without English text).
+# It needs DelayOS (the live USB or an installed system): its messages come from /usr/lib/delayos/delay-lang.sh.
+set -euo pipefail
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)
+[[ -r /usr/lib/delayos/delay-lang.sh ]] || {
+  echo "delay-kprofile: run it on DelayOS (live USB or installed): /usr/lib/delayos/delay-lang.sh is missing" >&2; exit 1; }
+exec bash "$here/profile/airootfs/usr/local/bin/delay-kprofile" "$@"

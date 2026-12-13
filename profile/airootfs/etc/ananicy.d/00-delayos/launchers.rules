@@ -1,0 +1,34 @@
+# DelayOS: programs that START games run with neutral priorities (docs/reports/round15-gaming.md).
+# nice, the scheduling policy and the I/O class are inherited over fork/exec, and the game is a child of these
+# processes: a launcher left in a background class (by an older rule set, a user rule or a wrapper) would pass it on
+# to a game started from Ubisoft Connect, Heroic's gogdl, EAC's bootstrapper or a Lutris virtual desktop (wine
+# explorer /desktop=...). GameMode does not help there (it renices only a game whose nice is still 0). Neutral = what
+# a program started from the desktop gets: nice 0, SCHED_OTHER, best-effort I/O 4 (the kernel's default for nice 0,
+# which is also what GameMode expects before it applies its own ioprio=0 and renice). The launchers' own windows are
+# idle while a game runs; Steam stops its downloads during a game by default.
+# delay-gamemode-root (game_prio_fix) catches launchers that are not listed here, for GameMode games.
+{ "name": "steam", "nice": 0, "sched": "normal", "ioclass": "best-effort", "ionice": 4 }
+{ "name": "steam.sh", "nice": 0, "sched": "normal", "ioclass": "best-effort", "ionice": 4 }
+{ "name": "Steam.exe", "nice": 0, "sched": "normal", "ioclass": "best-effort", "ionice": 4 }
+{ "name": "bwrap", "nice": 0, "sched": "normal", "ioclass": "best-effort", "ionice": 4 }
+{ "name": "heroic", "nice": 0, "sched": "normal", "ioclass": "best-effort", "ionice": 4 }
+{ "name": "legendary", "nice": 0, "sched": "normal", "ioclass": "best-effort", "ionice": 4 }
+{ "name": "gogdl", "nice": 0, "sched": "normal", "ioclass": "best-effort", "ionice": 4 }
+{ "name": "bottles", "nice": 0, "sched": "normal", "ioclass": "best-effort", "ionice": 4 }
+{ "name": "Hydra", "nice": 0, "sched": "normal", "ioclass": "best-effort", "ionice": 4 }
+{ "name": "modrinth-app", "nice": 0, "sched": "normal", "ioclass": "best-effort", "ionice": 4 }
+{ "name": "modrinth-app-wrapped", "nice": 0, "sched": "normal", "ioclass": "best-effort", "ionice": 4 }
+{ "name": "alvr-launcher", "nice": 0, "sched": "normal", "ioclass": "best-effort", "ionice": 4 }
+{ "name": "EpicGamesLauncher.exe", "nice": 0, "sched": "normal", "ioclass": "best-effort", "ionice": 4 }
+{ "name": "EALauncher.exe", "nice": 0, "sched": "normal", "ioclass": "best-effort", "ionice": 4 }
+{ "name": "EALaunchHelper.exe", "nice": 0, "sched": "normal", "ioclass": "best-effort", "ionice": 4 }
+{ "name": "Link2EA.exe", "nice": 0, "sched": "normal", "ioclass": "best-effort", "ionice": 4 }
+{ "name": "upc.exe", "nice": 0, "sched": "normal", "ioclass": "best-effort", "ionice": 4 }
+{ "name": "UbisoftGameLaun", "nice": 0, "sched": "normal", "ioclass": "best-effort", "ionice": 4 }
+{ "name": "Arc.exe", "nice": 0, "sched": "normal", "ioclass": "best-effort", "ionice": 4 }
+{ "name": "GameCenter.exe", "nice": 0, "sched": "normal", "ioclass": "best-effort", "ionice": 4 }
+{ "name": "samp.exe", "nice": 0, "sched": "normal", "ioclass": "best-effort", "ionice": 4 }
+{ "name": "nikke_launcher.exe", "nice": 0, "sched": "normal", "ioclass": "best-effort", "ionice": 4 }
+{ "name": "start_protected_game.exe", "nice": 0, "sched": "normal", "ioclass": "best-effort", "ionice": 4 }
+{ "name": "explorer.exe", "nice": 0, "sched": "normal", "ioclass": "best-effort", "ionice": 4 }
+{ "name": "services.exe", "nice": 0, "sched": "normal", "ioclass": "best-effort", "ionice": 4 }

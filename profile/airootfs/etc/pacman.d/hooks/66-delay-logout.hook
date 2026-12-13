@@ -1,0 +1,14 @@
+# The leave screen (shut down / restart / log out) without the countdown that runs the action by itself:
+# /usr/lib/delayos/delay-logout-nocountdown stops the timer in plasma-desktop's logout/Logout.qml, again after
+# every update of either side.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Path
+Target = usr/share/plasma/shells/org.kde.plasma.desktop/contents/logout/Logout.qml
+Target = usr/lib/delayos/delay-logout-nocountdown
+
+[Action]
+Description = Applying the DelayOS leave screen...
+When = PostTransaction
+Exec = /usr/lib/delayos/delay-logout-nocountdown

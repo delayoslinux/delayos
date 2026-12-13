@@ -1,0 +1,46 @@
+# DelayOS apps (PySide6 + QML): Settings, Store, Task Manager, Files, Notepad, Calculator, ...
+etc/pacman.d/hooks/70-delay-pycache.hook
+usr/bin/delay-android-apps
+usr/bin/delay-calc
+usr/bin/delay-drivers
+usr/bin/delay-files
+usr/bin/delay-gamecontrols
+usr/bin/delay-macapps
+usr/bin/delay-notepad
+usr/bin/delay-settings
+usr/bin/delay-snip
+usr/bin/delay-store
+usr/bin/delay-taskmanager
+usr/bin/delay-terminal
+usr/lib/delayos/delay-wincmd
+usr/share/delayos/konsole/
+usr/bin/delay-welcome
+usr/bin/delay-nobrowser
+usr/lib/delayos/delay-welcome-session
+usr/bin/delay-winengine
+usr/lib/delayos/delay-sys-helper
+usr/local/bin/delay-android
+usr/share/applications/delay-android.desktop
+usr/share/applications/org.delayos.*.desktop
+!usr/share/applications/org.delayos.delaystrap.desktop
+usr/share/delayos/apps/
+# DelayStrap is its own package (delayos-delaystrap, installed from the Store)
+!usr/share/delayos/apps/delaystrap/
+usr/share/delayos/i18n/
+!usr/share/delayos/i18n/en/delaystrap.qm
+usr/share/delayos/gamecontrols/
+usr/share/delayos/store/
+usr/share/polkit-1/actions/org.delayos.syshelper.policy
+usr/share/mime/packages/delayos-macapps.xml
+# Android on demand (Waydroid, no Google apps) and apps of other Linux distributions (Distrobox): docs/ko/android-linux-apps.md
+usr/bin/delay-android-app
+usr/bin/delay-linuxapp
+usr/lib/delayos/delay-android-helper
+usr/lib/delayos/delay-android-gpu
+usr/share/polkit-1/actions/org.delayos.android.policy
+etc/polkit-1/rules.d/50-delayos-android.rules
+etc/systemd/system/waydroid-container.service.d/10-delay.conf
+etc/pacman.d/hooks/76-delay-android-ondemand.hook
+etc/pacman.d/hooks/77-delay-docker.hook
+usr/lib/delayos/delay-docker-setup
+usr/lib/delayos/delay-aur

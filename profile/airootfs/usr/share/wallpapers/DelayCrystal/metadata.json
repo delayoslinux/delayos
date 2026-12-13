@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "DelayOS"
+            }
+        ],
+        "Id": "DelayCrystal",
+        "License": "CC-BY-SA-4.0",
+        "Name": "DelayOS Crystal",
+        "Name[ko]": "DelayOS 크리스털"
+    }
+}

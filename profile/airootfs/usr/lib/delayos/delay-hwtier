@@ -1,0 +1,294 @@
+#!/bin/bash
+# 하는 일: PC 성능 등급(potato/low/mid/high)을 정해 /run/delay/hwtier* 파일에 쓰고, 등급에 맞는 시스템 설정을 적용해요.
+# 부르는 곳: delay-hwtier.service (부팅 때마다, 로그인 화면 전), delay-render-detect (렌더 판정이 바뀌었을 때 다시).
+# DelayOS hardware tier (docs/hw-tier.md): potato | low | mid | high, decided once per boot by
+# delay-hwtier.service (after delay-render-detect, before the display manager) and again when a GPU
+# appears. Other components read the result instead of probing the hardware themselves:
+#   /run/delay/hwtier        one word
+#   /run/delay/hwtier.env    KEY=value (shell)
+#   /run/delay/HwTier.qml    QtObject with the same values (QML: Loader { source: "file:///run/delay/HwTier.qml" })
+# Then the tier's system settings are applied (apply_tier below): runtime values at once, settings
+# that only take effect at boot (zram size, journald storage) for the next boot.
+#
+#   delay-hwtier            detect, write the files, apply the settings
+#   delay-hwtier --print    print the env file contents only (changes nothing)
+# Override: TIER=potato|low|mid|high in /etc/delay/hwtier.conf, or delay.tier=... on the kernel command line.
+set -u
+export LC_ALL=C
+umask 022
+# 주의(성능): 이걸 바꾸면 느려져요 — 로그인 화면 앞에서 도니까 realpath, rm, mkdir, ln을 bash 내장으로 불러와요.
+# bash's loadable builtins (package bash) instead of a process each: this runs in front of the login screen
+for b in realpath rm mkdir ln; do enable -f /usr/lib/bash/$b $b 2>/dev/null; done
+OUT=/run/delay
+S=${DELAY_SYSFS:-/sys}
+
+# ---- facts (sysfs and /proc only: this runs before the login screen) ----
+ram_kb=0
+while read -r k v _; do [[ $k == MemTotal: ]] && { ram_kb=$v; break; }; done < /proc/meminfo
+RAM_MB=$(( ram_kb / 1024 ))
+CPUS=0; declare -A cores=()
+for c in "$S"/devices/system/cpu/cpu[0-9]*; do
+  [[ -r $c/online ]] && [[ $(<"$c/online") == 0 ]] && continue
+  CPUS=$((CPUS + 1))
+  [[ -r $c/topology/core_cpus_list ]] && cores[$(<"$c/topology/core_cpus_list")]=1
+done
+CORES=${#cores[@]}; (( CORES )) || CORES=$CPUS
+
+GPU_KIND=none GPU_VENDOR=none GPU_DRIVER=none VULKAN=0
+best=0     # dgpu 3 > igpu 2 > virtual 1
+for d in "$S"/bus/pci/devices/*; do
+  [[ -r $d/class && $(<"$d/class") == 0x03* ]] || continue
+  ven=$(<"$d/vendor"); drv=none
+  [[ -e $d/driver ]] && { drv=$(realpath "$d/driver"); drv=${drv##*/}; }
+  kind=dgpu
+  case $ven in
+    0x10de) v=nvidia ;;
+    0x8086) v=intel; [[ ${d##*/} == 0000:00:02.0 ]] && kind=igpu ;;
+    0x1002) v=amd
+            # an APU's "VRAM" is a carve-out of system memory (512 MB to 2 GB); a card has its own
+            vram=0; [[ -r $d/mem_info_vram_total ]] && vram=$(<"$d/mem_info_vram_total")
+            (( vram > 0 && vram <= 2147483648 )) && kind=igpu ;;
+    0x15ad) v=vmware; kind=virtual ;;
+    0x1af4|0x1234|0x1b36) v=virtio; kind=virtual ;;
+    *) v=other ;;
+  esac
+  case $kind in dgpu) r=3 ;; igpu) r=2 ;; *) r=1 ;; esac
+  (( r > best )) || continue
+  best=$r; GPU_KIND=$kind GPU_VENDOR=$v GPU_DRIVER=$drv GPU_DEV=0
+  [[ -r $d/device ]] && GPU_DEV=$(<"$d/device")
+done
+RENDER=hardware
+[[ -r $OUT/render ]] && RENDER=$(<"$OUT/render")
+# Vulkan: Mesa (RADV, ANV/HASVK, NVK) or NVIDIA's driver for the bound driver; never in software mode
+case $GPU_DRIVER in
+  amdgpu|i915|xe|nvidia|nouveau) VULKAN=1 ;;
+  *) VULKAN=0 ;;
+esac
+# i915 also drives Intel graphics older than Gen 7 (Ivy Bridge), which no Vulkan driver supports (HASVK
+# starts at Gen 7): Sandy Bridge HD 2000/3000 (0x01xx below 0x0150), Ironlake (0x0042/0x0046), GMA
+# X3000-X4500 and GMA 900-3150 (0x2xxx but Cherry View 0x22b0-0x22b3, 0xa0xx Pineview, 0x35xx i830-i855)
+if [[ $GPU_DRIVER == i915 && ${GPU_DEV:-0} == 0x* ]]; then
+  gd=$(( GPU_DEV ))
+  if (( gd < 0x0150 || (gd >= 0x2000 && gd < 0x3000 && !(gd >= 0x22b0 && gd <= 0x22b3)) \
+        || (gd >= 0xa000 && gd < 0xa100) || (gd >= 0x3500 && gd < 0x3600) )); then
+    VULKAN=0
+  fi
+fi
+[[ $RENDER == software ]] && VULKAN=0
+
+# disk of the root file system: nvme | ssd | hdd
+ROOT_DISK=unknown
+src=""
+while read -r dev mnt _; do [[ $mnt == / ]] && { src=$dev; break; }; done < /proc/self/mounts
+blk=""
+if [[ $src == /dev/* ]]; then
+  blk=$(realpath "$src"); blk=${blk##*/}
+  # device mapper (LUKS): the disk below it
+  for i in 1 2 3; do
+    [[ -d $S/class/block/$blk/slaves ]] || break
+    s=""; for s in "$S/class/block/$blk/slaves/"*; do break; done; [[ -e $s ]] || break; blk=${s##*/}
+  done
+  # a partition -> its disk
+  [[ -e $S/class/block/$blk/partition ]] && { p=$(realpath "$S/class/block/$blk/.."); blk=${p##*/}; }
+fi
+if [[ -n $blk && -r $S/block/$blk/queue/rotational ]]; then
+  if [[ $(<"$S/block/$blk/queue/rotational") == 1 ]]; then ROOT_DISK=hdd
+  elif [[ $blk == nvme* ]]; then ROOT_DISK=nvme
+  else ROOT_DISK=ssd; fi
+fi
+
+# ---- the tier (first rule that matches) ----
+TIER=high REASON="RAM ${RAM_MB} MB, ${CPUS} CPUs, ${GPU_KIND}"
+if (( RAM_MB <= 4608 )) || (( CPUS <= 2 )) || [[ $RENDER == software ]]; then
+  TIER=potato
+  REASON=""; (( RAM_MB <= 4608 )) && REASON+="RAM ${RAM_MB} MB, "; (( CPUS <= 2 )) && REASON+="${CPUS} CPUs, "; [[ $RENDER == software ]] && REASON+="software rendering, "
+elif (( RAM_MB <= 8704 )) || (( CPUS <= 4 )) || [[ $GPU_KIND == igpu && $VULKAN == 0 ]] || [[ $ROOT_DISK == hdd ]]; then
+  TIER=low
+  REASON=""; (( RAM_MB <= 8704 )) && REASON+="RAM ${RAM_MB} MB, "; (( CPUS <= 4 )) && REASON+="${CPUS} CPUs, "; [[ $GPU_KIND == igpu && $VULKAN == 0 ]] && REASON+="old iGPU, "; [[ $ROOT_DISK == hdd ]] && REASON+="HDD, "
+elif (( RAM_MB <= 16896 )) || [[ $GPU_KIND != dgpu ]]; then
+  TIER=mid
+fi
+REASON=${REASON%, }    # no subshells: this runs in front of the login screen
+# Lite edition (docs/en/install-edition.md; /var/lib/delay/edition, older installations: minimal): the light
+# defaults are the potato tier's (no blur, no animations, opaque surfaces, no pre-started interpreter or
+# pre-built popups, background timers wait for an idle PC) on any hardware, plus a smaller zram cap below.
+# TIER=... in /etc/delay/hwtier.conf or delay.tier= still wins (the override below).
+EDITION=full
+[[ -r /var/lib/delay/edition ]] && read -r EDITION < /var/lib/delay/edition
+case $EDITION in lite|minimal) EDITION=lite ;; *) EDITION=full ;; esac
+if [[ $EDITION == lite && $TIER != potato ]]; then
+  REASON="Lite edition${REASON:+ ($REASON)}"; TIER=potato
+fi
+want=""
+# TIER=low, TIER="low" or TIER=low with trailing blanks or CR (an editor on Windows) all count
+if [[ -r /etc/delay/hwtier.conf ]]; then
+  while IFS='=' read -r k v; do k=${k//[[:space:]]/}; v=${v//[[:space:]]/}; v=${v//\"/}; v=${v//\'/}; [[ $k == TIER ]] && want=$v; done < /etc/delay/hwtier.conf
+fi
+read -ra cmdline < /proc/cmdline    # words without pathname expansion (a "*" on the command line)
+for a in "${cmdline[@]}"; do [[ $a == delay.tier=* ]] && want=${a#delay.tier=}; done
+case $want in potato|low|mid|high) TIER=$want REASON="override ($want)" ;; esac
+
+printf -v ENV_TEXT 'VERSION=1\nTIER=%s\nRAM_MB=%s\nCPUS=%s\nCORES=%s\nGPU_KIND=%s\nGPU_VENDOR=%s\nGPU_DRIVER=%s\nVULKAN=%s\nRENDER=%s\nROOT_DISK=%s\nREASON="%s"\n' \
+  "$TIER" "$RAM_MB" "$CPUS" "$CORES" "$GPU_KIND" "$GPU_VENDOR" "$GPU_DRIVER" "$VULKAN" "$RENDER" "$ROOT_DISK" "$REASON"
+if [[ ${1:-} == --print ]]; then printf '%s' "$ENV_TEXT"; exit 0; fi
+
+[[ -d $OUT ]] || mkdir -p "$OUT"     # mode 755 from the umask
+# 순서 중요: 임시 파일에 다 쓴 뒤 이름을 붙여요. 읽는 쪽이 반쯤 쓰인 파일을 보면 안 돼요.
+# Atomic: readers never see half a file. A file that is not there yet (every boot: /run is empty) is
+# published with a hard link (the ln builtin), one that is replaced (a GPU appeared) with mv; no
+# subshell and, at boot, no process: this runs in front of the login screen.
+w() {
+  printf '%s' "$2" > "$1.tmp" || return 1
+  if [[ ! -e $1 ]] && ln "$1.tmp" "$1" 2>/dev/null; then rm -f "$1.tmp"; else mv -f "$1.tmp" "$1"; fi
+}
+w "$OUT/hwtier.env" "$ENV_TEXT"
+QVULKAN=false; [[ $VULKAN == 1 ]] && QVULKAN=true
+QSOFT=false; [[ $RENDER == software ]] && QSOFT=true
+w "$OUT/HwTier.qml" "import QtQml
+QtObject {
+    readonly property string tier: \"$TIER\"
+    readonly property int ramMb: $RAM_MB
+    readonly property int cpus: $CPUS
+    readonly property int cores: $CORES
+    readonly property string gpuKind: \"$GPU_KIND\"
+    readonly property string gpuVendor: \"$GPU_VENDOR\"
+    readonly property bool vulkan: $QVULKAN
+    readonly property bool software: $QSOFT
+    readonly property string rootDisk: \"$ROOT_DISK\"
+}
+"
+w "$OUT/hwtier" "$TIER"$'\n'
+echo "delay-hwtier: $TIER ($REASON)"
+
+# ---- tier settings ----
+# Runtime values now; files under /etc/... that only count at boot are rewritten when they differ, so
+# a PC that gets more RAM or a GPU is back to the normal settings after the next restart.
+CHANGED=0
+put_file() { # $1 path, $2 content ("" = remove); CHANGED=1 when the file changed
+  if [[ -z $2 ]]; then [[ -e $1 ]] && { rm -f "$1"; CHANGED=1; }; return 0; fi
+  [[ -e $1 && $(<"$1") == "$2" ]] && return 0
+  mkdir -p "${1%/*}"; printf '%s\n' "$2" > "$1"; CHANGED=1
+}
+HEAD="# DelayOS hardware tier $TIER (delay-hwtier, docs/hw-tier.md). Rewritten at every boot; to keep your own values use another file name."
+
+# journald: the system-wide cap is 50 MB on disk (usr/lib/systemd/journald.conf.d/05-delayos-size.conf).
+# potato on a hard disk keeps it in RAM only (no disk writes on a slow disk; lost at restart). Everything
+# else keeps the persistent journal: "low" used to raise the cap to 200 MB (4x the normal size), and a
+# potato PC with an SSD lost the log of a freeze or a failed boot at the next start (journalctl -b -1 empty).
+if [[ $TIER == potato && ( $ROOT_DISK == hdd || $ROOT_DISK == unknown ) ]]; then
+  put_file /etc/systemd/journald.conf.d/90-delay-tier.conf "$HEAD
+[Journal]
+Storage=volatile
+RuntimeMaxUse=24M"
+else
+  put_file /etc/systemd/journald.conf.d/90-delay-tier.conf ""
+fi
+
+# zram: the default (1x RAM, 1.5x under 3 GB, 2x under 1.5 GB, zstd) suits every tier; potato with a
+# slow CPU (2 cores or fewer) uses lz4: about 3x faster to compress, which is what a 2-core PC waits on
+# while it swaps, for ~20 % less room.
+# Lite: at most 8 GB of zram instead of 16 GB (the slot table is allocated for the whole size: ~35 MB less
+# vmalloc on PCs with 16 GB of RAM or more); PCs below 8 GB keep the same size.
+ZR=""
+if [[ $TIER == potato ]] && (( CPUS <= 2 )); then ZR+=$'\ncompression-algorithm = lz4'; fi
+[[ $EDITION == lite ]] && ZR+=$'\nzram-size = min(ram * (1 + 0.5 * (ram < 3072) + 0.5 * (ram < 1536)), 8192)'
+if [[ -n $ZR ]]; then
+  put_file /etc/systemd/zram-generator.conf.d/90-delay-tier.conf "$HEAD
+[zram0]$ZR"
+else
+  put_file /etc/systemd/zram-generator.conf.d/90-delay-tier.conf ""
+fi
+
+# HDD root: a larger read-ahead (sequential app and library loads are seek-bound); SSDs keep the default.
+# Only ever raised: a disk that already reads further ahead keeps its value (VMware's virtual disk: 8192).
+if [[ $ROOT_DISK == hdd && -w $S/block/$blk/queue/read_ahead_kb ]] && (( $(<"$S/block/$blk/queue/read_ahead_kb") < 2048 )); then
+  echo 2048 > "$S/block/$blk/queue/read_ahead_kb" 2>/dev/null
+fi
+
+# Background jobs that wake the disk and CPU while the user works: on potato and low they wait for an
+# idle PC: no catch-up run right after boot (Persistent=false) and up to 6 h of random delay.
+# fstrim.timer keeps its catch-up (round 19): it is due once a week at Monday 00:00, and without the catch-up
+# it only ran on a PC that happened to be switched on in the six hours after that, which a home PC is not: the
+# weekly TRIM (the one that covers ext4, xfs and FAT partitions; btrfs has discard=async) never ran on these
+# tiers. systemd applies the random delay to a catch-up run too (systemd.timer, Persistent=), so it still
+# does not start with the boot but at some moment of the next six hours of use.
+TIMERS=(archlinux-keyring-wkd-sync.timer fstrim.timer delay-snapshot-daily.timer)
+CHANGED=0
+for t in "${TIMERS[@]}"; do
+  f=/etc/systemd/system/$t.d/90-delay-tier.conf
+  if [[ $TIER == potato || $TIER == low ]]; then
+    if [[ $t == fstrim.timer ]]; then
+      put_file "$f" "$HEAD
+[Timer]
+RandomizedDelaySec=6h"
+    else
+      put_file "$f" "$HEAD
+[Timer]
+RandomizedDelaySec=6h
+Persistent=false"
+    fi
+  else
+    put_file "$f" ""
+  fi
+done
+# 주의(성능): 이걸 바꾸면 느려져요 — daemon-reload는 느린 PC에서 수백 ms라서 설정이 실제로 바뀐 때만 해요.
+# only when a drop-in really changed (a tier change): a reload costs a few hundred ms on a slow PC
+(( CHANGED )) && [[ -d /run/systemd/system ]] && { systemctl daemon-reload >/dev/null 2>&1 & }
+
+# MGLRU working-set protection (min_ttl_ms): with it, kswapd calls the OOM killer as soon as it finds
+# nothing older than that to reclaim. At boot every page is young, so on a PC with little RAM it killed
+# render detection, plymouthd, sddm and finally the login screen's kwin_wayland within 5 s: the 512 MB
+# black screen (docs/bughunt/area-d.md). Measured without effect elsewhere (optimize-rounds.md round 4),
+# so: 1000 ms from 1.5 GB up (as before; set here, after boot, instead of by tmpfiles), off below.
+if [[ -w $S/kernel/mm/lru_gen/min_ttl_ms ]]; then
+  if (( RAM_MB >= 1536 )); then echo 1000; else echo 0; fi > "$S/kernel/mm/lru_gen/min_ttl_ms" 2>/dev/null
+fi
+
+# Opt 19, opt-in memory settings (each needs a measurement on the PC itself, so none is on by default).
+# Touch the file and reboot; remove it and reboot to go back.
+#   /etc/delayos/mthp      anonymous 16 KiB and 64 KiB "multi-size" huge pages (kernel 6.8+) next to the 2 MB ones:
+#                          one TLB entry and one page fault per 16/64 KiB instead of 4 KiB (a game that touches
+#                          GBs of heap faults 4-16x less often). Costs a little memory when a mapping uses only part
+#                          of a 64 KiB block; memory pressure splits them again. Ryzen coalesces 4 x 4 KiB in the TLB anyway.
+#   /etc/delayos/min-free  vm.min_free_kbytes raised to 0.4 % of RAM (64 MB..512 MB; never lowered): more free memory is
+#                          kept for sudden allocations (a level load), so fewer of them wait in direct reclaim. Costs that RAM.
+if [[ -e /etc/delayos/mthp ]]; then
+  for sz in 16kB 64kB; do
+    [[ -w $S/kernel/mm/transparent_hugepage/hugepages-$sz/enabled ]] && echo inherit > "$S/kernel/mm/transparent_hugepage/hugepages-$sz/enabled" 2>/dev/null
+  done
+fi
+if [[ -e /etc/delayos/min-free ]] && (( RAM_MB >= 4096 )) && [[ -r /proc/sys/vm/min_free_kbytes ]]; then
+  mf=$(( RAM_MB * 1024 * 4 / 1000 )); (( mf < 65536 )) && mf=65536; (( mf > 524288 )) && mf=524288
+  read -r cur_mf < /proc/sys/vm/min_free_kbytes
+  [[ $cur_mf =~ ^[0-9]+$ ]] && (( cur_mf < mf )) && echo "$mf" > /proc/sys/vm/min_free_kbytes 2>/dev/null
+fi
+
+# Opt 19 CPU audit, opt-in CPU settings (each trades power, heat or throughput for latency, and the result differs per
+# CPU and game, so none is on by default: measure 1 % lows, three runs each way). Touch the file and reboot; remove it
+# and reboot to go back.
+#   /etc/delayos/smt-off          SMT off (one thread per core) on CPUs with 8 or more cores. A game thread no longer
+#                                 shares its core's caches, scheduler slots and power budget with a sibling, and the
+#                                 Zen/Core boost clock holds a little longer; compiles, encodes and every
+#                                 many-thread job lose up to 25 to 35 %. Not applied below 8 cores (the PC would
+#                                 fall to the "low" tier next boot) or where the kernel reports SMT as unsupported/forced.
+#   /etc/delayos/cpuidle-no-deep  CPU idle states with an exit latency over N us (file content, default 10; C1 stays) are
+#                                 switched off for the whole session, not only while gaming
+#                                 (gamemode-no-deep-idle does that). A core woken by an interrupt answers at once
+#                                 instead of after tens to hundreds of us; costs idle power (desktops: 5 to 20 W),
+#                                 heat, and on Ryzen/Core possibly some boost headroom. Not for laptops on battery.
+if [[ -e /etc/delayos/smt-off ]] && (( CORES >= 8 )) && [[ -w $S/devices/system/cpu/smt/control ]]; then
+  read -r smt_now < "$S/devices/system/cpu/smt/control"
+  [[ $smt_now == on ]] && echo off > "$S/devices/system/cpu/smt/control" 2>/dev/null
+fi
+if [[ -e /etc/delayos/cpuidle-no-deep ]]; then
+  nd_max=10; read -r nd_user < /etc/delayos/cpuidle-no-deep 2>/dev/null; [[ ${nd_user:-} =~ ^[0-9]+$ ]] && nd_max=$nd_user
+  for f in "$S"/devices/system/cpu/cpu[0-9]*/cpuidle/state[1-9]*/disable; do
+    nd_lat=''; { read -r nd_lat < "${f%/*}/latency"; } 2>/dev/null
+    [[ $nd_lat =~ ^[0-9]+$ ]] && (( nd_lat > nd_max )) && echo 1 > "$f" 2>/dev/null
+  done
+fi
+
+# sched-ext: off on every tier since round 17 (BORE is the default; scx_loader only starts with
+# /var/lib/delay/scx-on, set in Settings). /run/delay/scx-off is gone; an old one is removed.
+rm -f /run/delay/scx-off
+exit 0

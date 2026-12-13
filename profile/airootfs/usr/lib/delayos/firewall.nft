@@ -1,0 +1,56 @@
+#!/usr/bin/nft -f
+# DelayOS firewall (delay-firewall.service; docs/bughunt/area-d.md, 2nd pass: decision, tests, cost).
+# Inbound only, in the kernel (nftables): no daemon and no memory. Cost: about 0.3 us of CPU per packet
+# (netfilter hook + connection tracking, measured on loopback); a ping on the LAN shows no difference.
+# One table of its own, so Docker, Waydroid, libvirt and Podman keep their tables.
+#
+# What may come in without having been asked for:
+#   - everything from this PC itself and from its own virtual networks (Android, containers, VMs)
+#   - ICMP, DHCP, and what a home network uses to find things: mDNS, SSDP, broadcast game discovery
+#   - TCP/UDP ports 1024 and up when this PC has a private address (it is behind a router): LAN games,
+#     Steam Remote Play / in-home streaming (27031-27037), Steam LAN transfers (27040), KDE Connect
+#     (1714-1764), Sunshine/Moonlight, a game server whose port the owner forwarded on the router
+#   - over IPv6: the same ports from link-local and private (fc00::/7) addresses
+# What is dropped: every port below 1024 (SSH, SMB, CUPS, web servers, ...) from anywhere, and every
+# port when the packet was sent to a public address of this PC (a PC connected straight to the
+# internet, a campus network, IPv6 without a router firewall).
+# Open something: a file /etc/delay/firewall.d/NAME.nft, for example for SSH
+#     add rule inet delay_fw input tcp dport 22 accept
+# then: sudo systemctl reload delay-firewall.   Off: sudo systemctl mask --now delay-firewall.
+# firewalld, ufw or nftables.service enabled by the owner: this one does not start.
+table inet delay_fw
+delete table inet delay_fw
+
+table inet delay_fw {
+    set private4 {
+        type ipv4_addr; flags interval
+        # RFC 1918, link-local, and 100.64/10 (carrier NAT, Tailscale): not reachable from the internet
+        elements = { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 100.64.0.0/10 }
+    }
+    set private6 {
+        type ipv6_addr; flags interval
+        elements = { fe80::/10, fc00::/7 }
+    }
+
+    # (Measured: "notrack" chains for loopback cost as much as tracking it, so there are none.)
+    chain input {
+        type filter hook input priority filter; policy drop;
+        iif lo accept
+        ct state established,related accept
+        ct state invalid drop
+        meta l4proto { icmp, ipv6-icmp } accept
+        # this PC's own virtual networks: Android (Waydroid), Docker, Podman, libvirt, LXC
+        iifname { "waydroid0", "docker0", "virbr0", "lxcbr0", "lxdbr0", "incusbr0" } accept
+        iifname "br-*" accept
+        iifname "podman*" accept
+        iifname "virbr*" accept
+        udp sport 67 udp dport 68 accept
+        ip6 saddr fe80::/10 udp dport 546 accept
+        # discovery: mDNS, SSDP, LAN game announcements (broadcast and multicast never cross a router)
+        meta pkttype { broadcast, multicast } udp dport 1024-65535 accept
+        ip daddr @private4 meta l4proto { tcp, udp } th dport 1024-65535 accept
+        ip6 saddr @private6 meta l4proto { tcp, udp } th dport 1024-65535 accept
+    }
+}
+
+include "/etc/delay/firewall.d/*.nft"

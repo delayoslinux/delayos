@@ -1,0 +1,31 @@
+# DelayOS desktop menu plugin (Plasma containment action org.delayos.desktopmenu), built from plugin/ (not src/: that is makepkg's own work directory).
+#
+# The plugin links libPlasma/libPlasmaQuick, so its version carries the libplasma it was built against
+# (pkgver 1.1.<libplasma version>, set in the build chroot): build.sh builds it again whenever Arch's
+# libplasma moved, and the new build is newer than the old one. Until it is rebuilt after a libPlasma
+# soname change, /etc/xdg/plasma-workspace/env/delay-desktop-menu.sh falls back to KDE's own menu.
+# The menu itself is QML in delayos-shell: /usr/share/delayos/shell/desktopmenu/DesktopMenu.qml.
+# Up to round 18 a hand-built copy of the plugin was committed in profile/airootfs and shipped by
+# delayos-shell; this package replaces it, and delayos-shell depends on it (both update together).
+pkgname=delayos-desktopmenu
+pkgver=1.1.0
+pkgrel=2
+pkgdesc='DelayOS 바탕 화면 우클릭 메뉴: Plasma containment action that opens the DelayOS glass menu'
+arch=('x86_64')
+url='https://github.com/delayoslinux/delayos'
+license=('GPL-2.0-or-later')
+depends=('libplasma' 'qt6-base' 'qt6-declarative' 'kcoreaddons')
+makedepends=('cmake' 'extra-cmake-modules')
+
+pkgver() {
+    printf '1.1.%s' "$(pacman -Q libplasma | awk '{print $2}' | sed 's/^[0-9]*://; s/-[^-]*$//')"
+}
+
+build() {
+    cmake -B build -S "$startdir/plugin" -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+    cmake --build build
+}
+
+package() {
+    DESTDIR="$pkgdir" cmake --install build
+}

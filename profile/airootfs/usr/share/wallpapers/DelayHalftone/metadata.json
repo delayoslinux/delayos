@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "DelayOS"
+            }
+        ],
+        "Id": "DelayHalftone",
+        "License": "CC-BY-SA-4.0",
+        "Name": "DelayOS Halftone",
+        "Name[ko]": "DelayOS 하프톤"
+    }
+}

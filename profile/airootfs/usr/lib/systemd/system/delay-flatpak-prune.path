@@ -1,0 +1,17 @@
+# 하는 일: 설치된 Flatpak 앱 폴더가 바뀌는지 지켜봐요.
+# 부르는 곳: paths.target.d/10-delay-flatpak-prune.conf (부팅 때 자동으로 걸려요).
+# DelayOS: Flatpak runtimes nobody uses any more are removed after an app was uninstalled.
+#
+# The Store (and "flatpak uninstall") removes the app only; its runtime stays (KMines alone left
+# 1.7 GiB of KDE runtime behind, docs/reports/diet.md). systemd watches the folder that holds one
+# entry per installed system-wide app; nothing runs in between. Pulled in by
+# paths.target.d/10-delay-flatpak-prune.conf, so no "systemctl enable" is needed.
+#
+# Off:  sudo systemctl mask delay-flatpak-prune.path
+[Unit]
+Description=DelayOS: watch for removed Flatpak apps
+ConditionPathExists=/usr/bin/flatpak
+
+[Path]
+PathChanged=/var/lib/flatpak/app
+Unit=delay-flatpak-prune.service

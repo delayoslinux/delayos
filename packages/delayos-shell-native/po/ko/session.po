@@ -1,0 +1,29 @@
+# 하는 일: 달력, 독 앱 메뉴, 가상 데스크톱(S3) 한국어 번역.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ko\n"
+
+msgid "Today"
+msgstr "오늘"
+
+msgid "Desktop %u"
+msgstr "데스크톱 %u"
+
+msgid "Pin to taskbar"
+msgstr "작업 표시줄에 고정"
+
+msgid "Unpin from taskbar"
+msgstr "작업 표시줄에서 고정 해제"
+
+msgid "Uninstall"
+msgstr "제거"
+
+msgid "Always on top"
+msgstr "항상 위에 표시"
+
+msgid "Close window"
+msgstr "창 닫기"
+
+msgid "End task"
+msgstr "작업 끝내기"

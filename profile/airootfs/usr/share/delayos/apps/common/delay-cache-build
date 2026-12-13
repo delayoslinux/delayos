@@ -1,0 +1,59 @@
+#!/bin/sh
+# 하는 일: 파이썬(.pyc)과 QML(.qmlc) 캐시를 미리 만들어 소스 옆에 두는 스크립트예요. root로 실행돼요.
+# 부르는 곳: pacman 훅 70-delay-pycache.hook, ISO를 만들 때 build.sh.
+# Rebuilds what DelayOS keeps precompiled next to its sources. Run as root by the pacman hook
+# 70-delay-pycache.hook (after Python, Qt or the DelayOS apps and shell were installed or updated) and once
+# when the image is built:   /bin/sh /usr/share/delayos/apps/common/delay-cache-build
+#
+# 1. Python bytecode of the apps (/usr is not writable for users, so nothing would ever be cached).
+# 2. QML bytecode: a .qmlc / .jsc file next to the .qml / .js files of the apps, the shell modules and the
+#    DelayOS plasmoids (qmlcache.py). Without them Qt compiles every file at its first use and keeps the
+#    result per user and per app in ~/.cache: the first start of each app after an installation, for every
+#    new user and after every update took 40 to 65 ms longer, the first start of plasmashell about 70 ms
+#    (measured). The files have to be made here, on the installed system, by the installed Qt; a file that
+#    does not match its source or the Qt version any more is ignored by Qt (checked), never run.
+PATH=/usr/bin:/bin
+# 주의(성능): 이걸 바꾸면 느려져요 — 이 캐시가 없으면 앱 첫 실행이 40~65ms 늦어져요.
+# -X no_debug_ranges: no per-instruction column table in the code objects (smaller .pyc, less RAM per module, same behaviour; only tracebacks lose the ^^^ marks). -j 0: all cores.
+python3 -X no_debug_ranges -m compileall -q -j 0 --invalidation-mode checked-hash /usr/share/delayos >/dev/null 2>&1
+
+# The DelayOS QML outside the apps and the shell modules too: the desktop right-click menu and the OSD
+# (plasmashell), the login screen theme (sddm-greeter keeps its own cache in /var/lib/sddm, empty at the
+# first boot and stale after every update), the Alt+Tab grid and the window outline (kwin), the login
+# splash. Each was compiled at its first use by every new user and again after every update (expected:
+# a few ms to a few tens of ms, once each). A file whose imports only exist inside its program (kwin's
+# own types) gets no cache file here and is compiled there as before.
+# 로그인 화면, 바탕 화면 메뉴, OSD, Alt+Tab, 시작 화면의 QML도 미리 컴파일해 둬요.
+set -- /usr/share/delayos/apps /usr/lib/qt6/qml/DelayUI /usr/lib/qt6/qml/DelayShell /usr/lib/qt6/qml/org/delayos \
+       /usr/share/plasma/plasmoids/org.delayos.* \
+       /usr/share/delayos/shell /usr/lib/delayos/qml /usr/share/sddm/themes/delayos \
+       /usr/share/kwin/tabbox/delay_grid /usr/local/share/kwin/outline /usr/share/plasma/look-and-feel/org.delayos.*
+for d in "$@"; do
+  [ -d "$d" ] && find "$d" -type f \( -name '*.qmlc' -o -name '*.jsc' -o -name '*.mjsc' -o -name '*.aotstats' \) -delete
+done
+HOME=/root python3 /usr/share/delayos/apps/common/qmlcache.py "$@" >/dev/null 2>&1
+
+# 3. DelayStrap's launch path in C (no bash start before Sober, docs/delaystrap.md); without a compiler the
+#    bash version /usr/bin/delaystrap takes its place
+ds=/usr/share/delayos/apps/delaystrap
+if [ -f $ds/launch.c ]; then
+  rm -f $ds/launch
+  if [ -x /usr/lib/delayos/delaystrap-launch ]; then
+    # the package ships the program, built with it (tools/content-pkgs.sh; no compiler here since round 18).
+    # It lives outside $ds: 12.11 systems have $ds/launch from this script, owned by no package, and a
+    # package bringing that path stops pacman before any hook runs ("exists in filesystem").
+    ln -sf /usr/lib/delayos/delaystrap-launch $ds/launch
+  elif command -v cc >/dev/null 2>&1; then
+    # static: no dynamic loader at every start (about 0.1 ms less, measured)
+    cc -O2 -s -static -o $ds/launch $ds/launch.c >/dev/null 2>&1 || cc -O2 -s -o $ds/launch $ds/launch.c >/dev/null 2>&1 ||
+      ln -sf /usr/bin/delaystrap $ds/launch
+  else
+    ln -sf /usr/bin/delaystrap $ds/launch
+  fi
+elif [ -d $ds ]; then
+  # DelayStrap (package delayos-delaystrap, installed from the Store) is not there or was removed: what
+  # was generated next to it (launch, QML cache) goes too, or a later install would stop on "launch exists".
+  # DelayStrap 패키지가 없으면, 그 옆에 만들어 둔 파일(launch, QML 캐시)도 지워요.
+  rm -rf $ds
+fi
+exit 0

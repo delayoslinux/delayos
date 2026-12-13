@@ -1,0 +1,138 @@
+#!/bin/sh
+# DelayOS: boot entry "DelayOS 복구" (recovery environment on the hidden partition DELAYOS-RE),
+# one-time start of it from Settings, and the automatic start after 3 failed boots. docs/recovery.md
+#
+# State lives in a GRUB environment block ON THE RECOVERY PARTITION (ext4), not in /boot/grub/grubenv:
+# /boot is btrfs and GRUB cannot write there. Variables:
+#   delay_next=recovery     start the recovery environment once (delay-recovery-ctl reboot)
+#   delay_re_action=...     what it should open (reset-keep, reset-wipe, rollback, repair)
+#   delay_boot_ok=1         written by the running system 90 s after a start or at a clean shutdown
+#   delay_boot_tries=N      starts in a row without delay_boot_ok
+set -e
+
+RE_LABEL=DELAYOS-RE
+RE_DIR=delayos-re
+
+# the recovery partition on the disk of this system (a second DelayOS on another disk has its own)
+root_dev="${GRUB_DEVICE:-$(grub-probe --target=device / 2>/dev/null || true)}"
+disk_of() { lsblk -lpnso NAME,TYPE "$1" 2>/dev/null | awk '$2 == "disk" { print $1; exit }'; }
+root_disk=""
+[ -n "$root_dev" ] && root_disk="$(disk_of "$root_dev")"
+re_dev=""
+for d in $(blkid -t "LABEL=$RE_LABEL" -o device 2>/dev/null); do
+  [ -z "$re_dev" ] && re_dev="$d"
+  if [ -n "$root_disk" ] && [ "$(disk_of "$d")" = "$root_disk" ]; then re_dev="$d"; break; fi
+done
+[ -n "$re_dev" ] || exit 0
+re_uuid="$(blkid -s UUID -o value "$re_dev" 2>/dev/null)"
+[ -n "$re_uuid" ] || exit 0
+root_uuid="$(blkid -s UUID -o value "$root_dev" 2>/dev/null || true)"
+# language of the recovery menu when it cannot read the system's own /etc/locale.conf (encrypted root)
+re_lang="$(sed -n 's/^LANG="\{0,1\}\([A-Za-z]*\).*/\1/p' /etc/locale.conf 2>/dev/null | head -n1)"
+
+case ${LANG:-} in ko*) echo "DelayOS 복구 환경: $re_dev" >&2 ;; *) echo "DelayOS Recovery: $re_dev" >&2 ;; esac
+
+cat <<EOF
+insmod part_gpt
+insmod part_msdos
+insmod ext2
+insmod loadenv
+if search --no-floppy --fs-uuid --set=delay_re ${re_uuid} ; then
+  set delay_env="(\${delay_re})/${RE_DIR}/grubenv"
+  set delay_next=
+  set delay_re_action=
+  set delay_boot_ok=
+  set delay_boot_tries=
+  if [ -s "\${delay_env}" ]; then
+    load_env --file "\${delay_env}" delay_next delay_re_action delay_boot_ok delay_boot_tries
+  fi
+  set delay_re_act="\${delay_re_action}"
+
+  # Hangul needs the graphical terminal with the unicode font (\$lang is set only then, 00_header)
+  if [ "x\${lang}" = xko_KR -o "x\${lang}" = xko ]; then
+    set delay_t_re='DelayOS 복구'
+    set delay_m_re='DelayOS 복구 환경을 불러오는 중...'
+  else
+    set delay_t_re='DelayOS Recovery'
+    set delay_m_re='Starting DelayOS Recovery...'
+  fi
+  menuentry "\${delay_t_re}" --class delayos --class recovery --id 'delayos-recovery' {
+    search --no-floppy --fs-uuid --set=root ${re_uuid}
+    load_video
+    set gfxpayload=keep
+    echo "\${delay_m_re}"
+    linux /${RE_DIR}/boot/vmlinuz archisobasedir=${RE_DIR} archisodevice=UUID=${re_uuid} nomodeset quiet loglevel=3 rd.udev.log_level=3 nowatchdog delayos.re=1 delayos.root=${root_uuid} delayos.re.lang=${re_lang:-en} "delayos.re.action=\${delay_re_act}"
+    initrd /${RE_DIR}/boot/initramfs.img
+  }
+
+  if [ "\${delay_next}" = "recovery" ]; then
+    # asked for by the running system: once
+    set delay_next=
+    set delay_re_action=
+    set delay_boot_ok=1
+    set delay_boot_tries=0
+    save_env --file "\${delay_env}" delay_next delay_re_action delay_boot_ok delay_boot_tries
+    set default="delayos-recovery"
+    # the recovery environment cannot start (e.g. its kernel is not signed for Secure Boot):
+    # GRUB shows the error for 10 s, then starts DelayOS instead of waiting in the menu
+    set fallback="0"
+    set timeout=0
+  elif [ "\${delay_boot_ok}" = "0" ]; then
+    if [ "\${delay_boot_tries}" = "3" ]; then
+      # three DelayOS starts in a row never reached the desktop: open the recovery environment
+      set delay_boot_tries=0
+      set delay_boot_ok=1
+      save_env --file "\${delay_env}" delay_boot_ok delay_boot_tries
+      set delay_re_act=auto
+      set default="delayos-recovery"
+      set fallback="0"
+      set timeout=0
+    fi
+  fi
+  # the DelayOS entries (10_delayos) count their start with delay_boot_try below
+  set delay_boot_mark=1
+  export delay_boot_mark
+  # for delay_boot_try: the partition found above is not searched for a second time
+  # (exported like delay_boot_mark: a submenu is a new variable context)
+  export delay_re
+fi
+# Counted only when a DelayOS entry is really started (10_delayos calls this from each entry):
+# counting every start of GRUB opened the recovery environment after three starts of Windows
+# (os-prober entry) from this menu, which never report a good start.
+# delay_boot_tries = DelayOS starts since the last good one. A function is global, so it also
+# works in the "고급 옵션" submenu (a new variable context).
+# The recovery partition is the one the search at the top found (delay_re, exported). Before, every start
+# of DelayOS searched for it a second time here: a search without a hint reads every partition of every
+# disk through the firmware, which costs time on a PC with several drives. Only when delay_re is empty is
+# it searched for again, as before.
+function delay_boot_try {
+  set delay_re_t="\${delay_re}"
+  if [ -z "\${delay_re_t}" ]; then
+    search --no-floppy --fs-uuid --set=delay_re_t ${re_uuid}
+  fi
+  if [ -n "\${delay_re_t}" ]; then
+    set delay_env_t="(\${delay_re_t})/${RE_DIR}/grubenv"
+    set delay_boot_ok=
+    set delay_boot_tries=
+    if [ -s "\${delay_env_t}" ]; then
+      load_env --file "\${delay_env_t}" delay_boot_ok delay_boot_tries
+    fi
+    if [ "\${delay_boot_ok}" = "0" ]; then
+      if [ "\${delay_boot_tries}" = "1" ]; then set delay_boot_tries=2
+      elif [ "\${delay_boot_tries}" = "2" ]; then set delay_boot_tries=3
+      elif [ "\${delay_boot_tries}" = "3" ]; then set delay_boot_tries=3
+      else set delay_boot_tries=1
+      fi
+    else
+      set delay_boot_tries=1
+    fi
+    set delay_boot_ok=0
+    save_env --file "\${delay_env_t}" delay_boot_ok delay_boot_tries
+  fi
+}
+# Shift held down while the PC starts: show this menu (works where the firmware reports key state)
+if keystatus --shift ; then
+  set timeout_style=menu
+  set timeout=-1
+fi
+EOF

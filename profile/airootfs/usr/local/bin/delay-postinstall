@@ -1,0 +1,552 @@
+#!/usr/bin/env bash
+# 하는 일: 디스크에 복사된 라이브 이미지를 보통의 설치된 DelayOS로 바꿔요 (커널, 서비스, 언어, 드라이버 등).
+# 부르는 곳: Calamares shellprocess_postinstall.conf (설치 중, 새 시스템 chroot 안에서 root로).
+# Run by Calamares (shellprocess, chroot) after the live image is copied to disk.
+# Turns the live system into a normal installed DelayOS.
+set -eu
+
+# Kernels/microcode live on the ISO, not in the squashfs: bring them over. The live ISO carries only
+# linux-delayos; linux-lts (the GRUB fallback kernel) comes from the network below (delay-online-setup) and
+# gets its preset from mkinitcpio's pacman hook then. Its preset is only written here when its image is here.
+BOOTMNT=/run/archiso/bootmnt/arch/boot
+for k in linux-delayos linux-lts; do
+  if [[ -f /tmp/delay-boot/x86_64/vmlinuz-$k ]]; then
+    install -m644 /tmp/delay-boot/x86_64/vmlinuz-$k /boot/vmlinuz-$k
+  fi
+  # no image of it (linux-lts is not on the ISO): a preset would make mkinitcpio -P fail
+  [[ -f /boot/vmlinuz-$k ]] || continue
+  # The fallback image (no autodetect: every module and firmware, ~225 MB) costs ~14 s of the ~17 s
+  # mkinitcpio needs on every kernel update (measured, round 17). The main kernel gets only its
+  # default image; linux-lts, the GRUB rescue kernel, keeps its fallback image as the last resort.
+  if [[ $k == linux-lts ]]; then
+    cat > /etc/mkinitcpio.d/$k.preset <<EOF
+ALL_kver='/boot/vmlinuz-$k'
+PRESETS=('default' 'fallback')
+default_image='/boot/initramfs-$k.img'
+fallback_image='/boot/initramfs-$k-fallback.img'
+fallback_options='-S autodetect'
+EOF
+  else
+    cat > /etc/mkinitcpio.d/$k.preset <<EOF
+ALL_kver='/boot/vmlinuz-$k'
+PRESETS=('default')
+default_image='/boot/initramfs-$k.img'
+EOF
+  fi
+done
+cp /tmp/delay-boot/*-ucode.img /boot/ 2>/dev/null || true
+: "$BOOTMNT"
+
+# Language: the image is English (en_US.UTF-8, US keyboard, no Hangul input method active). Calamares' localecfg
+# step wrote /etc/locale.conf with the language picked on its locale page (it suggests the language of the live
+# session, so a "DelayOS (한국어)" boot suggests Korean). A Korean LANG gets the full Korean setup (Plasma locale,
+# Korean keyboard, Hangul input method, 사진 folder: delay-setlang); every other language gets its Plasma UI language
+# (LANGUAGE=<ll_CC>:<ll>:en_US), the keyboard the installer wrote (with "us" in front of a non-Latin layout), the
+# input method of the language (from the medium; languages.conf) and its translation files (pacman rules now,
+# the files themselves from the network after the first start: delay-langpack). No locale.conf: the boot entry decides.
+_inst_lang=$(sed -n 's/.*[ ]delay\.lang=\([A-Za-z_]*\).*/\1/p' /proc/cmdline 2>/dev/null || true)
+_sys_lang=$(sed -n 's/^LANG=\(.*\)/\1/p' /etc/locale.conf 2>/dev/null | head -1 || true)
+_homes=()
+for _d in /home/*; do [[ -d $_d ]] && _homes+=("$_d"); done
+if [[ $_sys_lang == ko* || ( -z $_sys_lang && $_inst_lang == ko* ) ]]; then
+  /usr/lib/delayos/delay-setlang ko "${_homes[@]}" || true
+  # the sample pictures of delayos-branding are /etc/skel/Pictures in the package: updates must not bring
+  # that folder back next to 사진 (NoExtract lines add up; the diet rules are included after this one)
+  if ! grep -q '^NoExtract *= *etc/skel/Pictures/\*' /etc/pacman.conf; then
+    sed -i '0,/^\[options\]/s||[options]\nNoExtract = etc/skel/Pictures/*|' /etc/pacman.conf
+  fi
+else
+  /usr/lib/delayos/delay-setlang --keep-keyboard "${_sys_lang:-en}" "${_homes[@]}" || true
+fi
+# Time zone: the installer suggests Africa/Abidjan (UTC+0 all year; its map has no UTC entry, etc/calamares/modules/
+# locale.conf); left as it was, the system gets UTC. Korean installations were suggested Asia/Seoul.
+if [[ $(readlink /etc/localtime 2>/dev/null) == */Africa/Abidjan ]]; then
+  ln -sf /usr/share/zoneinfo/UTC /etc/localtime
+fi
+
+# Removing packages below (calamares, mkinitcpio-archiso, unused GPU drivers) would rebuild all four
+# initramfs images each time (90-mkinitcpio-install.hook, about 30 to 60 s per run). Calamares builds
+# them once after this script (initcpio module; delay-deploy: "boot" step), so for the whole script the
+# hook only does its other job: it copies a new or upgraded kernel to /boot and writes the preset of a
+# new kernel package. Its image build is skipped (mkinitcpio is a no-op in its PATH). Before, the hook
+# came back on for the package upgrade of delay-cpu-opt, and every installation that found a newer
+# kernel, firmware or systemd built the images twice: 20 s for one linux-lts upgrade, measured
+# (docs/ko/system-optimization.md, chapter 14), the first time without Calamares' HOOKS.
+MKINITCPIO_HOOK_OFF=/etc/pacman.d/hooks/90-mkinitcpio-install.hook
+INITCPIO_LATER=/var/lib/delay/initcpio-later
+initcpio_hook_off() {
+  local pkg=/usr/share/libalpm/hooks/90-mkinitcpio-install.hook
+  mkdir -p /etc/pacman.d/hooks "$INITCPIO_LATER"
+  [[ -e $MKINITCPIO_HOOK_OFF || -L $MKINITCPIO_HOOK_OFF ]] && return 0   # an own override of the PC: left alone
+  printf '#!/bin/sh\n# delay-postinstall: the installer builds every image afterwards\nexit 0\n' > "$INITCPIO_LATER/mkinitcpio"
+  chmod 755 "$INITCPIO_LATER/mkinitcpio"
+  if [[ -f $pkg ]] && grep -q '^Exec = /usr/share/libalpm/scripts/mkinitcpio install' "$pkg"; then
+    sed -e '1i # delay-postinstall (removed at its end): copy kernels to /boot, no image build' \
+        -e "s|^Exec = /usr/share/libalpm/scripts/mkinitcpio install|Exec = /usr/bin/env PATH=$INITCPIO_LATER:/usr/bin /usr/share/libalpm/scripts/mkinitcpio install|" \
+        "$pkg" > "$MKINITCPIO_HOOK_OFF"
+  else
+    ln -s /dev/null "$MKINITCPIO_HOOK_OFF"     # unknown hook layout: off, as before
+  fi
+}
+initcpio_hook_on() {
+  if [[ -L $MKINITCPIO_HOOK_OFF && $(readlink "$MKINITCPIO_HOOK_OFF") == /dev/null ]] \
+     || { [[ -f $MKINITCPIO_HOOK_OFF ]] && grep -q '^# delay-postinstall (removed at its end)' "$MKINITCPIO_HOOK_OFF"; }; then
+    rm -f "$MKINITCPIO_HOOK_OFF"
+  fi
+  rm -rf "$INITCPIO_LATER"
+  return 0
+}
+prefetch_pid=""
+pi_exit() {
+  # a download still running in the background (the script stopped early) must not keep the new
+  # system busy when the installer unmounts it
+  # (its children first: killing delay-cpu-opt alone left "timeout pacman -Syw" downloading for up to 40
+  # minutes, and its database copy /var/lib/delay/cpu-opt-prefetch.* in the new system)
+  if [[ -n $prefetch_pid ]]; then
+    pkill -TERM -P "$prefetch_pid" 2>/dev/null || true      # timeout passes the signal on to pacman
+    kill "$prefetch_pid" 2>/dev/null || true
+    wait "$prefetch_pid" 2>/dev/null || true
+    for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -f -- '--cachedir /var/cache/pacman/delay-prefetch' >/dev/null 2>&1 || break; sleep 0.5; done
+    pkill -KILL -f -- '--cachedir /var/cache/pacman/delay-prefetch' 2>/dev/null || true
+    rm -rf "${PREFETCH_DIR:-/nonexistent}" /var/lib/delay/cpu-opt-prefetch.*
+  fi
+  initcpio_hook_on
+}
+# 순서 중요: 훅을 끄기 전에 trap을 먼저 걸어요. 스크립트가 중간에 멈춰도 훅이 반드시 다시 켜져요.
+trap pi_exit EXIT
+initcpio_hook_off
+
+# Remove live-only bits
+rm -f /etc/mkinitcpio.conf.d/archiso.conf
+rm -f /etc/sddm.conf.d/00-live-autologin.conf
+rm -f /etc/sudoers.d/10-live
+userdel -rf live 2>/dev/null || true
+rm -f /etc/systemd/system/getty@tty1.service.d/autologin.conf
+# the installer's unsquashfs wrapper for live sessions with little memory (delay-firstboot)
+rm -f /usr/lib/delayos/unsquashfs-lowmem
+# Packages that only the live medium needs are collected in rm_pkgs and removed in ONE pacman
+# transaction further down: every transaction runs the package hooks again (systemd reload, desktop
+# and icon caches, depmod ...). rm_try keeps a package that another one still needs, as the
+# removals one by one did before (pacman -Rs --print changes nothing; --print refuses -n).
+rm_pkgs=()
+# (a name with no folder in the local database is not installed: no pacman start for it, about 40 ms each)
+rm_try() { local p; for p; do compgen -G "/var/lib/pacman/local/$p-*" >/dev/null || continue; pacman -Rs --print "$p" >/dev/null 2>&1 && rm_pkgs+=("$p"); done; return 0; }
+rm_try calamares mkinitcpio-archiso
+rm -f /usr/local/share/applications/calamares.desktop
+
+# ---- Diet, part 1 (docs/reports/diet.md): what only the live medium needs ----
+# The same NoExtract rules the image was built with, for every later pacman run on this PC
+# (updates, new packages): no manual pages and package documentation, Korean and English only.
+DIET_RULES=/etc/pacman.d/delayos-noextract.conf
+# then the translation files of the system language (written by delay-setlang above: delay-langpack rules);
+# read after the diet rules, the last pattern that matches decides
+LANG_RULES=/etc/pacman.d/delayos-noextract-lang.conf
+[[ -f $LANG_RULES ]] || : > "$LANG_RULES"
+# and last the development files switch (round 18): empty = headers, static libraries ... stay out like in the
+# image; `delay-devfiles on` (by itself before the first makepkg/yay build) writes its "!" rules here
+DEV_RULES=/etc/pacman.d/delayos-noextract-dev.conf
+[[ -f $DEV_RULES ]] || echo "# delay-devfiles off: development files are left out (delayos-noextract.conf). sudo delay-devfiles on" > "$DEV_RULES"
+if [[ -f $DIET_RULES ]] && ! grep -q "^Include *= *$DIET_RULES" /etc/pacman.conf; then
+  sed -i "0,/^\[options\]/s||[options]\nInclude = $DIET_RULES\nInclude = $LANG_RULES|" /etc/pacman.conf
+elif [[ -f $DIET_RULES ]] && ! grep -q "^Include *= *$LANG_RULES" /etc/pacman.conf; then
+  sed -i "0,\|^Include *= *$DIET_RULES|s||Include = $DIET_RULES\nInclude = $LANG_RULES|" /etc/pacman.conf
+fi
+# the switch is read last (the image's pacman.conf may already name it: delayos-settings-base)
+if [[ -f $DIET_RULES ]]; then
+  sed -i "\|^Include *= *$DEV_RULES|d" /etc/pacman.conf
+  sed -i "0,\|^Include *= *$LANG_RULES|s||Include = $LANG_RULES\nInclude = $DEV_RULES|" /etc/pacman.conf
+fi
+# The login screen lists the DelayOS sessions only: the sway package's own session file ("Sway")
+# goes; "DelayOS Lite" (delay-lite.desktop) starts sway itself. The rules above keep it away on updates.
+rm -f /usr/share/wayland-sessions/sway.desktop
+# One owner of the D-Bus name org.kde.krunner: the DelayOS command bar (delayos-shell,
+# /usr/local/share/dbus-1/services). The image is built without plasma-workspace's file for the same
+# name (same rules); this covers images built before that.
+if [[ -e /usr/local/share/dbus-1/services/org.kde.krunner.service ]]; then
+  rm -f /usr/share/dbus-1/services/org.kde.krunner.service
+fi
+# Boot loader and initramfs parts of the live medium (BIOS boot of the ISO, PXE boot hooks, the memory
+# test of the ISO boot menu) and the installer's keyboard helper (a package another one still needs
+# simply stays: rm_try). memtest86+: mkarchiso empties /boot of the image, so the copied system has the
+# packages without their files; "delay-sysfiles check" then counted them as damaged.
+rm_try syslinux mkinitcpio-nfs-utils nbd ckbcomp memtest86+ memtest86+-efi
+# Microcode of the other CPU vendor (round 18 diet): the image carries both for the live session; intel-ucode
+# alone is 34 MB. The microcode hook of mkinitcpio and GRUB's entries only use the one of this CPU anyway
+# (delay-grub-ko drops the other one from the menu).
+case "$(grep -m1 '^vendor_id' /proc/cpuinfo 2>/dev/null)" in
+  *AuthenticAMD*) rm_try intel-ucode ;;
+  *GenuineIntel*) rm_try amd-ucode ;;
+esac
+# Guest tools of the hypervisors this PC is NOT running under. The image carries all of them so
+# that the live session works in any VM; on real hardware none is needed, and each one adds a
+# program to every login (vmware-user, VBoxClient, spice-vdagent) besides its services.
+virt=$(systemd-detect-virt --vm 2>/dev/null || true)
+guest_rm=()
+[[ $virt == vmware ]] || guest_rm+=(open-vm-tools)
+[[ $virt == oracle ]] || guest_rm+=(virtualbox-guest-utils)
+case "$virt" in kvm|qemu) ;; *) guest_rm+=(qemu-guest-agent spice-vdagent) ;; esac
+for p in "${guest_rm[@]}"; do
+  case "$p" in
+    open-vm-tools) rm -f /etc/systemd/system/multi-user.target.wants/{vmtoolsd,vmware-vmblock-fuse}.service ;;
+    virtualbox-guest-utils) rm -f /etc/systemd/system/multi-user.target.wants/vboxservice.service ;;
+  esac
+done
+rm_try "${guest_rm[@]}"
+# 주의(성능): 이걸 바꾸면 느려져요 — 패키지를 하나씩 지우면 지울 때마다 pacman 훅(캐시 갱신, depmod 등)이 다시 돌아요.
+(( ${#rm_pkgs[@]} )) && { pacman -Rns --noconfirm "${rm_pkgs[@]}" >/dev/null 2>&1 || true; }
+# unit links of the Arch live medium for packages that are not installed (older images)
+rm -rf /etc/systemd/system/cloud-init.target.wants
+rm -f /etc/systemd/system/multi-user.target.wants/hv_{fcopy,kvp,vss}_daemon.service
+# Arch live-medium units and files that came along in the image copy
+S=/etc/systemd/system
+rm -f "$S"/multi-user.target.wants/{pacman-init,choose-mirror,livecd-talk,sshd}.service \
+      "$S"/sound.target.wants/livecd-alsa-unmuter.service \
+      "$S"/{pacman-init,choose-mirror,livecd-talk,livecd-alsa-unmuter}.service \
+      "$S"/etc-pacman.d-gnupg.mount /etc/ssh/sshd_config.d/10-archiso.conf \
+      /root/.automated_script.sh /root/.zlogin
+rm -rf "$S"/pacman-init.service.d
+# archiso settings that must not reach an installed PC: the journal only in RAM (no logs of the
+# previous start), lid switch / suspend key / hibernate key ignored, the "install Arch Linux" login
+# text, live helper scripts, and the configuration of the removed installer
+rm -f /etc/systemd/journald.conf.d/volatile-storage.conf /etc/systemd/logind.conf.d/do-not-suspend.conf \
+      /etc/systemd/resolved.conf.d/archiso.conf /etc/systemd/networkd.conf.d/ipv6-privacy-extensions.conf \
+      /etc/motd /usr/local/bin/Installation_guide /usr/local/bin/choose-mirror /usr/local/bin/livecd-sound
+rm -rf /usr/local/share/livecd-sound /etc/calamares
+rmdir /etc/systemd/logind.conf.d /etc/systemd/resolved.conf.d /etc/systemd/networkd.conf.d 2>/dev/null || true
+# pacman keyring: on the live medium it is a tmpfs rebuilt on every boot. The installer copied it
+# to gnupg.live (shellprocess_copyboot.conf): the same keys a new "--init" + "--populate" gives
+# (its own local key, every keyring of /usr/share/pacman/keyrings), without the 3 to 7 s that
+# takes. A new keyring is made when the copy is missing or incomplete.
+# 주의(성능): 이걸 바꾸면 느려져요 — 라이브에서 만든 키링을 그대로 가져와서, 새로 만드는 3~7초를 아껴요.
+rm -rf /etc/pacman.d/gnupg
+if [[ -d /etc/pacman.d/gnupg.live ]] && mv /etc/pacman.d/gnupg.live /etc/pacman.d/gnupg \
+   && gpg --homedir /etc/pacman.d/gnupg --batch --list-secret-keys --with-colons 2>/dev/null | grep -q '^sec' \
+   && pacman-key --list-keys 2>/dev/null | grep -qi delayos; then
+  :
+else
+  rm -rf /etc/pacman.d/gnupg /etc/pacman.d/gnupg.live
+  pacman-key --init >/dev/null 2>&1 && pacman-key --populate >/dev/null 2>&1 || true
+fi
+# There is no Korean console keymap: Calamares writes KEYMAP=ko/kr, systemd-vconsole-setup fails
+km=$(sed -n 's/^KEYMAP=//p' /etc/vconsole.conf 2>/dev/null | head -n1)
+if [[ -n $km ]] && ! find /usr/share/kbd/keymaps -name "$km.map*" 2>/dev/null | grep -q .; then
+  sed -i 's/^KEYMAP=.*/KEYMAP=us/' /etc/vconsole.conf
+fi
+# Log in to the Plasma session by default: SDDM preselects the first session file
+# (delay-lite.desktop sorts before plasma.desktop) when it has no "last session" yet
+install -d -o sddm -g sddm -m750 /var/lib/sddm 2>/dev/null || mkdir -p /var/lib/sddm
+printf '[Last]\nSession=/usr/share/wayland-sessions/plasma.desktop\n' > /var/lib/sddm/state.conf
+
+# Fast, quiet boot with gaming-friendly kernel options
+# The boot menu is hidden (docs/ko/recovery.md): Esc during the one-second wait (or Shift held down, where
+# the firmware reports it) shows it with "DelayOS 복구" and "이전 상태로 부팅". With another operating
+# system next to DelayOS (os-prober finds it) the menu stays visible for 3 seconds.
+grub_set() { # KEY VALUE: set KEY=VALUE in /etc/default/grub (uncomment or append)
+  if grep -Eq "^#?$1=" /etc/default/grub; then sed -i "s|^#\?$1=.*|$1=$2|" /etc/default/grub
+  else printf '%s=%s\n' "$1" "$2" >> /etc/default/grub; fi
+}
+others=$(os-prober 2>/dev/null || true)
+# 12-10: an operating system on a disk of its own (Windows on another SSD) has its own entry in the firmware's
+# boot menu, where it is picked; the GRUB menu then only showed up for 3 s at every DelayOS start. The menu
+# stays visible only when another system shares DelayOS's disk; Esc still shows the hidden one (Windows is in it).
+disk_of() { lsblk -sprno NAME,TYPE "$1" 2>/dev/null | awk '$2 == "disk" { print $1; exit }'; }   # through LUKS and partitions
+root_disk=$(disk_of "$(findmnt -no SOURCE / | sed 's/\[.*//')")
+same_disk=0
+while IFS=: read -r odev _; do
+  [[ -n $odev ]] || continue
+  odev=${odev%%@*}
+  [[ -n $root_disk && $(disk_of "$odev") != "$root_disk" ]] || same_disk=1
+done <<< "$others"
+if [[ -n $others ]] && (( same_disk )); then
+  grub_set GRUB_TIMEOUT 3; grub_set GRUB_TIMEOUT_STYLE menu
+elif [[ -n $others ]]; then
+  grub_set GRUB_TIMEOUT 1; grub_set GRUB_TIMEOUT_STYLE hidden
+else
+  # DelayOS alone: no wait at all (1 s less per start). The recovery menu still comes up when Shift is
+  # held (keystatus in 45_delayos-recovery) and on its own after a start that did not finish.
+  grub_set GRUB_TIMEOUT 0; grub_set GRUB_TIMEOUT_STYLE hidden
+fi
+# Windows keeps the hardware clock in local time, Linux in UTC: next to Windows (found by os-prober)
+# every start of the other system showed a clock 9 hours
+# off in Korea until it synced again, and DelayOS wrote UTC back for Windows to misread. Here the
+# clock is kept in local time like Windows does (Korea has no daylight saving time). Calamares'
+# hwclock step runs before this script (settings.conf), so this is the last word.
+# The hardware clock itself is rewritten only when the live session's clock is known to be right
+# (synchronised over the network). Without a network the live session read the clock Windows keeps
+# in local time as UTC, so its own clock is 9 hours ahead; writing that back "as local time" moved
+# the hardware clock 9 hours ahead for Windows AND DelayOS (offline installation next to Windows).
+# In that case the clock is left as Windows set it and only marked as local time.
+clock_synced() { # the kernel's NTP state: adjtimex() returns TIME_ERROR (5) while unsynchronised
+  python3 -I -c 'import ctypes, sys
+r = ctypes.CDLL(None).adjtimex(ctypes.create_string_buffer(512))
+sys.exit(1 if r in (-1, 5) else 0)' 2>/dev/null
+}
+if grep -qi 'windows' <<<"$others"; then
+  if clock_synced; then hwclock --systohc --localtime >/dev/null 2>&1 || true; fi
+  grep -qx LOCAL /etc/adjtime 2>/dev/null || printf '0.0 0 0.0\n0\nLOCAL\n' > /etc/adjtime
+fi
+# grub 2.16's 31_efi_bootnext adds one menu entry per firmware boot entry ("EFI Floppy (EFI BootNext)",
+# "DelayOS (EFI BootNext)", ...): seven useless lines between DelayOS and "DelayOS 복구". The firmware
+# setup entry and the firmware's own boot menu already cover that.
+grub_set GRUB_DISABLE_BOOTNEXT true
+sed -i 's/^#\?GRUB_DISABLE_OS_PROBER=.*/GRUB_DISABLE_OS_PROBER=false/' /etc/default/grub
+grep -q '^GRUB_DISABLE_OS_PROBER' /etc/default/grub || echo 'GRUB_DISABLE_OS_PROBER=false' >> /etc/default/grub
+# Latency (docs/ko/latency.md): per-CPU workqueues (the kernel is built with power-efficient = unbound
+# by default), 1 ms USB polling for mice, keyboards and controllers that ask for 4 to 10 ms, and no
+# kernel audit (nothing on DelayOS reads it; it only filled the journal). delayos-settings-base adds
+# the same to systems installed before (_latency_cmdline). cgroup.memory=nokmem,nosocket (kopt 2026-12-12):
+# slab and socket buffers are not charged to memory cgroups (no per-cgroup limits rely on it here):
+# VM latency -6%, hackbench -11%, 10 MB less RAM.
+sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="quiet loglevel=3 rd.udev.log_level=3 systemd.show_status=false rd.systemd.show_status=false vt.global_cursor_default=0 splash nowatchdog nvme_core.default_ps_max_latency_us=0 split_lock_detect=off zswap.enabled=0 mitigations=auto workqueue.power_efficient=false usbhid.mousepoll=1 usbhid.kbpoll=1 usbhid.jspoll=1 audit=0 skew_tick=1 cgroup.memory=nokmem,nosocket"/' /etc/default/grub
+sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="DelayOS"/' /etc/default/grub
+# grub-mkconfig sorts linux-lts before linux-delayos, so the default entry booted the LTS
+# fallback kernel: pin linux-delayos as the top-level entry (GRUB >= 2.12)
+sed -i '/^GRUB_TOP_LEVEL=/d' /etc/default/grub
+echo 'GRUB_TOP_LEVEL="/boot/vmlinuz-linux-delayos"' >> /etc/default/grub
+# Korean boot menu: /etc/grub.d/10_delayos and 30_delayos-firmware replace the stock generators,
+# the snapshot menu of grub-btrfs is translated (delay-grub-ko; repeated by a pacman hook)
+/usr/lib/delayos/delay-grub-ko setup || true
+
+# ---- Boot time (docs/reports/optimize-rounds.md, rounds 2 and 10) ----
+# fstab: the btrfs subvolumes, /tmp and /boot/efi are mounted by the initramfs (x-initrd.mount);
+# mkinitcpio drop-in: the delay-boot hook and the vfat module. The details are in
+# /usr/lib/delayos/delay-boot-tune, which delay-deploy and the package update of older
+# installations use as well. Calamares builds the initramfs after this script (initcpio module),
+# with the systemd hook (initcpiocfg.conf: useSystemdHook).
+# /tmp (docs/reports/diet.md, round 2): Calamares writes no line for it, so systemd's own tmp.mount
+# mounted it, and that job waited out the rate-limited second: local-fs.target and the login
+# screen came 0.6 s later (measured: SDDM starts 2.8 s after the kernel without this line, 2.2 s
+# with it). The line carries the options of tmp.mount; delay-boot-tune adds x-initrd.mount on a
+# btrfs root. Left alone when the fstab already names /tmp.
+if [[ -s /etc/fstab ]] && ! awk '$1 !~ /^#/ && $2 == "/tmp" { f = 1 } END { exit !f }' /etc/fstab; then
+  printf '%s\n' 'tmpfs /tmp tmpfs mode=1777,strictatime,nosuid,nodev,size=50%,nr_inodes=1m,x-systemd.graceful-option=usrquota 0 0' >> /etc/fstab
+fi
+/usr/lib/delayos/delay-boot-tune install / || true
+# xfs root: no fsck in the initramfs. fsck.xfs is a shell script that does nothing (xfs repairs
+# itself when it is mounted), and the systemd initramfs has no /bin/sh to run it, so every start
+# logged "fsck.xfs: execute failed" and "fsck failed with exit status 8". Read after
+# /etc/mkinitcpio.conf, which Calamares writes later (initcpiocfg).
+if awk '$1 !~ /^#/ && $2 == "/" && $3 == "xfs" { f = 1 } END { exit !f }' /etc/fstab 2>/dev/null; then
+  mkdir -p /etc/mkinitcpio.conf.d
+  cat > /etc/mkinitcpio.conf.d/delayos-xfs.conf <<'XFS'
+# DelayOS (delay-postinstall): the root file system is xfs, which needs no fsck at boot
+_delay_hooks=()
+for _h in "${HOOKS[@]}"; do [[ $_h == fsck ]] || _delay_hooks+=("$_h"); done
+HOOKS=("${_delay_hooks[@]}")
+unset _delay_hooks _h
+XFS
+fi
+mkdir -p /var/lib/delay && echo "installed with it" > /var/lib/delay/boot-tune.migrated
+
+# Services
+# (delay-eac-facts: started by its timer a minute after boot, timers.target.d; not at boot any more)
+systemctl enable sddm NetworkManager bluetooth fstrim.timer irqbalance \
+  ananicy-cpp power-profiles-daemon systemd-oomd delay-firstboot scx_loader rtkit-daemon 2>/dev/null || true
+rm -f /etc/systemd/system/multi-user.target.wants/delay-eac-facts.service
+systemctl enable thermald 2>/dev/null || true
+systemctl disable earlyoom 2>/dev/null || true   # systemd-oomd is used instead
+# 이 파일을 지워야 설치 뒤 첫 부팅 때 delay-firstboot의 "한 번만 하는 설정"이 돌아요.
+rm -f /var/lib/delay/firstboot.done
+
+# ---- pacman: Steam and the 32-bit drivers come from multilib (commented out in the stock pacman.conf) ----
+if ! grep -q '^\[multilib\]' /etc/pacman.conf; then
+  sed -i '/^#\[multilib\]/,/^#Include/ s/^#//' /etc/pacman.conf
+fi
+# 10 downloads at a time instead of pacman's 5: an update is mostly many small packages, where
+# each connection spends more time on its start than on the transfer (the image is built with 10)
+if grep -q '^#\?ParallelDownloads' /etc/pacman.conf; then
+  sed -i 's/^#\?ParallelDownloads.*/ParallelDownloads = 10/' /etc/pacman.conf
+else
+  sed -i '0,/^\[options\]/s//[options]\nParallelDownloads = 10/' /etc/pacman.conf
+fi
+
+# ---- DelayOS package repository (docs/ko/packaging.md) ----
+# [delayos] goes above the Arch repositories: linux-delayos, the delayos-* packages (shell, apps,
+# settings, branding) and proton-delayos are updated from it with every pacman -Syu. The key comes
+# from the delayos-keyring package (populated above); without it nothing is written.
+/usr/local/bin/delay-cpu-opt repo-setup || true
+
+# ---- CPU-optimized packages (docs/ko/gaming-performance.md) ----
+# On a CPU with x86-64-v3 / v4 / Zen 4-5 the DelayOS repository built for that level is enabled
+# ([delayos-v3] / -v4 / -znver4) and the system is upgraded to those builds. Without a network (or when
+# anything fails) nothing is changed here and delay-cpu-opt.service does it on the first boot that
+# has a network. Opt out: boot the installer with delayos.cpuopt=off (or DELAYOS_CPUOPT=off).
+# DELAYOS_CPUOPT_KERNEL=1 / delayos.cpuopt=kernel also installs the CPU-matched kernel.
+cpuopt="${DELAYOS_CPUOPT:-auto}"
+# the words of the kernel command line without cat and without file-name expansion of an unquoted $(...)
+_cmdw=(); read -r -a _cmdw < /proc/cmdline 2>/dev/null || true
+for w in "${_cmdw[@]}"; do
+  case "$w" in
+    delayos.cpuopt=*) cpuopt="${w#delayos.cpuopt=}" ;;
+  esac
+done
+
+# Proton DelayOS (the largest download of "delay-cpu-opt enable" below, about 20 s) comes down in the
+# background while the medium's packages are installed: own package database copy and lock, nothing
+# installed (delay-cpu-opt prefetch). The pacman.conf edits above are done before it starts.
+# Not for Lite: Proton is one click in the Store there (delay-edition proton); "enable" below gets
+# --no-proton as well (it installed proton-delayos into Lite after delay-medium had left it out).
+PREFETCH_DIR=/var/cache/pacman/delay-prefetch
+# 주의(성능): 이걸 바꾸면 느려져요 — Proton 내려받기(약 20초)를 뒤에서 돌려 두고, 그동안 다른 패키지를 설치해요.
+case "$cpuopt" in
+  off|0|no) ;;
+  *) [[ ${DELAYOS_EDITION:-full} == lite ]] || { /usr/local/bin/delay-cpu-opt prefetch "$PREFETCH_DIR" & prefetch_pid=$!; } ;;
+esac
+
+# ---- Apps that ride on the install medium as packages (profile/packages-medium.x86_64) ----
+# Wine, Delay Engine's Proton, hardware helpers ... are not in the live image (it has to stay under 4 GiB,
+# docs/ko/secure-boot.md): the installer bound the medium's package folder to /run/delayos-medium/pkgs
+# (delay-medium stage) and they are installed from there, without a network. Whatever cannot be
+# installed now is installed by delay-medium-apps.service on the first start with a network.
+# Korean ISO (build.sh --flavor ko: delay.flavor=ko on the live command line, which this chroot shares):
+# Start opens 모든 앱 as the full-screen grid by default (Settings > Personalisation > Start can switch it).
+# The image itself is the same in both ISOs, so the default is written here (and by delay-livelang live).
+if grep -q 'delay\.flavor=ko' /proc/cmdline 2>/dev/null; then
+  mkdir -p /etc/delayos
+  printf 'import QtQml\nQtObject { property string style: "grid" }\n' > /etc/delayos/StartAllApps.qml
+fi
+# Edition (installer page "Choose your edition", DELAYOS_EDITION = full | lite, docs/en/install-edition.md):
+# delay-edition records it first; Lite removes usr/share/delayos/minimal-remove.list from the copied image
+# (pacman -Rns, offline) and delay-medium then leaves the Lite names out of the medium packages. Full gets all
+# of them (but the "ondemand" input methods). Big apps (Chrome, LibreOffice, GIMP, ...) come from the Store.
+_edition=${DELAYOS_EDITION:-full}
+[[ $_edition == lite ]] || _edition=full
+bash /usr/lib/delayos/delay-edition apply "$_edition" || true
+/usr/lib/delayos/delay-medium install || true
+# Korean text in Wine: font replacements in wine.inf (docs/reports/wine-korean.md). The pacman hook
+# 75-delay-wine-fonts.hook already did this when Wine came from the medium; idempotent.
+[[ -x /usr/lib/delayos/delay-wine-fonts ]] && /usr/lib/delayos/delay-wine-fonts || true
+
+# ---- Diet, part 2: the packages that just came from the medium ----
+# delay-medium installs them with a pacman configuration of its own, so the NoExtract rules did not
+# apply: remove the files those rules name (documentation, other languages, Wine import libraries;
+# about 1.3 GiB with the full software set). pacman sees them as "not extracted" from then on, and
+# updates leave them out through the Include line written above. Idempotent.
+if [[ -f $DIET_RULES ]] && command -v python3 >/dev/null; then
+  python3 -I - "$DIET_RULES" "$LANG_RULES" <<'DIET_PY' || true
+import fnmatch, glob, os, re, sys
+pats = []
+for line in (l for f in sys.argv[1:] if os.path.isfile(f) for l in open(f, encoding="utf-8")):
+    line = line.split("#", 1)[0].strip()
+    if line.startswith("NoExtract") and "=" in line:
+        pats += line.split("=", 1)[1].split()
+if not pats:
+    sys.exit(0)
+rules = [(p.startswith("!"), re.compile(fnmatch.translate(p.lstrip("!")))) for p in pats]
+rules.reverse()                      # pacman: the last pattern that matches decides
+heads = tuple({re.split(r"[*?\[]", p, maxsplit=1)[0] for p in pats if not p.startswith("!")})
+def dropped(path):
+    if not path.startswith(heads):
+        return False
+    for keep, rx in rules:
+        if rx.match(path):
+            return not keep
+    return False
+files = dirs = size = 0
+gone = []
+for db in glob.glob("/var/lib/pacman/local/*/files"):
+    infiles = False
+    for path in open(db, encoding="utf-8", errors="surrogateescape"):
+        path = path.rstrip("\n")
+        if path.startswith("%"):
+            infiles = path == "%FILES%"
+            continue
+        if not infiles or not path or not dropped(path):
+            continue
+        full = "/" + path
+        if path.endswith("/"):
+            gone.append(full)
+        elif os.path.lexists(full) and not os.path.isdir(full):
+            try:
+                size += os.lstat(full).st_size
+                os.unlink(full)
+                files += 1
+            except OSError:
+                pass
+for d in sorted(set(gone), key=len, reverse=True):
+    try:
+        if not os.path.islink(d.rstrip("/")):
+            os.rmdir(d)
+            dirs += 1
+    except OSError:
+        pass
+print("delay-postinstall diet: %d files (%.0f MiB) and %d empty folders removed" % (files, size / 1048576, dirs))
+DIET_PY
+fi
+
+# ---- What the live image leaves out and the network brings (delay-online-setup) ----
+# The fallback kernel linux-lts (+ its headers when a DKMS package is installed): now when the network
+# answers within 5 s, otherwise it is skipped. Kernel headers + compilers are in the full image (DKMS
+# builds offline); only when they are missing (net ISO) they come from here or are queued for
+# delay-online-setup.service.
+/usr/lib/delayos/delay-online-setup install-time || true
+
+# ---- Graphics drivers that match this PC (the image carries every vendor's, NVIDIA included) ----
+# Offline: the NVIDIA driver of the image stays on PCs with a Turing or newer NVIDIA GPU and is removed on
+# all others; only missing parts come from the network (or are queued for delay-online-setup.service).
+/usr/local/bin/delay-gpu-setup --install-time --quiet || true
+
+# the Proton download started above: wait for it and hand the files to pacman's cache
+if [[ -n $prefetch_pid ]]; then
+  wait "$prefetch_pid" || true
+  prefetch_pid=""
+  for p in "$PREFETCH_DIR"/*.pkg.tar.*; do     # complete files only (pacman checks them when installing)
+    [[ -f $p && $p != *.part ]] && { mv -n "$p" /var/cache/pacman/pkg/ 2>/dev/null || true; }
+  done
+  rm -rf "$PREFETCH_DIR"
+fi
+case "$cpuopt" in
+  off|0|no) ;;
+  *)
+    cpuflags=(--install-time)
+    [[ ${DELAYOS_CPUOPT_KERNEL:-0} == 1 || $cpuopt == kernel ]] && cpuflags+=(--kernel)
+    [[ $_edition == lite ]] && cpuflags+=(--no-proton)
+    /usr/local/bin/delay-cpu-opt enable "${cpuflags[@]}" || true
+    ;;
+esac
+
+# ---- Diet, part 3: nothing left over from the installation ----
+# pacman copied every package it installed above into its cache (the medium packages alone are
+# about 700 MiB): a new system starts with an empty cache. /var/cache/delayos (anti-cheat and
+# x86-64-v3 kernel packages that are installed on demand) is not touched.
+find /var/cache/pacman/pkg -mindepth 1 -delete 2>/dev/null || true
+
+# ---- Snapshots and recovery (docs/ko/recovery.md) ----
+# snapper configuration "root" for @ (snap-pac: a snapshot before/after every pacman transaction;
+# one automatic snapshot a day), /.snapshots = @snapshots, GRUB submenu "이전 상태로 부팅" (grub-btrfs).
+# Last step on purpose: the package work above must not fill the new system with snapshots.
+# On ext4/xfs installations this does nothing (exit 3).
+# 순서 중요: 스냅샷 설정은 패키지 작업이 다 끝난 뒤에 해요. 먼저 하면 설치하는 동안 스냅샷이 잔뜩 쌓여요.
+/usr/local/bin/delay-snapshot setup --install-time || true
+# ---- Encrypted installation (Calamares "암호화 시스템"): fast unlock with the key file ----
+# GRUB asks for the passphrase once; the initramfs then opens the disk again with /crypto_keyfile.bin
+# (Calamares luksbootkeyfile). Calamares gave that key slot argon2id with 1 GiB memory like the
+# passphrase slot, and systemd-cryptsetup tried the passphrase slot first: 8.5 s of every start went
+# to stretching a key (initrd 9.1 s -> 1.0 s measured, VMware 4 vCPU). Stretching protects guessable
+# passphrases; the key file is 2048 random bytes inside the encrypted system, so its slot gets plain
+# PBKDF2 with 1000 iterations and is tried first (the Arch wiki's advice for this setup). The
+# passphrase slot is not touched.
+if [[ -s /crypto_keyfile.bin ]] && command -v cryptsetup >/dev/null && [[ -f /etc/crypttab ]]; then
+  while read -r cname cdev _; do
+    [[ -z $cname || $cname == \#* || $cdev != UUID=* ]] && continue
+    cdev=/dev/disk/by-uuid/${cdev#UUID=}
+    [[ -b $cdev ]] && cryptsetup isLuks --type luks2 "$cdev" 2>/dev/null || continue
+    # the key file's slot is the newest one (Calamares adds it after the passphrase): try the slots
+    # from the highest number down, each on its own. Asking cryptsetup to find it stretched the
+    # passphrase slot (argon2id, 1 GiB) first, for nothing: 5.6 s -> 2.5 s here.
+    slot=""
+    for s in $(LC_ALL=C cryptsetup luksDump "$cdev" 2>/dev/null | sed -n 's/^ *\([0-9]\+\): luks2.*/\1/p' | sort -rn); do
+      if cryptsetup open --test-passphrase --key-slot "$s" --key-file /crypto_keyfile.bin "$cdev" >/dev/null 2>&1; then slot=$s; break; fi
+    done
+    [[ -n $slot ]] || slot=$(LC_ALL=C LANGUAGE=C cryptsetup open --test-passphrase -v --key-file /crypto_keyfile.bin "$cdev" 2>&1 | sed -n 's/^Key slot \([0-9]\+\) unlocked.*/\1/p' | head -n1)
+    [[ $slot =~ ^[0-9]+$ ]] || continue
+    cryptsetup luksConvertKey --key-slot "$slot" --pbkdf pbkdf2 --pbkdf-force-iterations 1000 --key-file /crypto_keyfile.bin "$cdev" >/dev/null 2>&1 \
+      && cryptsetup config --priority prefer --key-slot "$slot" "$cdev" >/dev/null 2>&1 || true
+  done < /etc/crypttab
+fi
+# Boot-failure counter for the automatic start of "DelayOS 복구" (etc/grub.d/45_delayos-recovery)
+systemctl enable delay-boot-ok.service delay-boot-ok.timer 2>/dev/null || true
+# pacman-key and pacman's signature checks above started gpg-agent (and keyboxd) inside the new
+# system; left running, they keep its file system busy, so the installer's unmount was only lazy
+# and the disk could not be partitioned again without a restart
+gpgconf --homedir /etc/pacman.d/gnupg --kill all >/dev/null 2>&1 || true

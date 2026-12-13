@@ -1,0 +1,5820 @@
+{
+ "apps": [
+  {
+   "category": "Browsers",
+   "download": 131330199,
+   "icon": "/usr/share/delayos/store/icons/org.mozilla.firefox.png",
+   "id": "org.mozilla.firefox",
+   "name": "Firefox",
+   "pkg": "org.mozilla.firefox",
+   "popular": true,
+   "size": 349167104,
+   "source": "flathub",
+   "summary": {
+    "en": "Fast, private web browser from Mozilla",
+    "ko": "모질라의 빠르고 개인 정보를 지키는 웹 브라우저"
+   }
+  },
+  {
+   "category": "Browsers",
+   "download": 162233780,
+   "icon": "/usr/share/delayos/store/icons/com.google.Chrome.png",
+   "id": "com.google.Chrome",
+   "name": "Google Chrome",
+   "pkg": "com.google.Chrome",
+   "popular": true,
+   "size": 185365428,
+   "source": "flathub",
+   "summary": {
+    "en": "Google's web browser",
+    "ko": "Google의 웹 브라우저"
+   }
+  },
+  {
+   "category": "Browsers",
+   "download": 215954785,
+   "icon": "/usr/share/delayos/store/icons/com.microsoft.Edge.png",
+   "id": "com.microsoft.Edge",
+   "name": "Microsoft Edge",
+   "pkg": "com.microsoft.Edge",
+   "size": 241417057,
+   "source": "flathub",
+   "summary": {
+    "en": "Microsoft's web browser",
+    "ko": "Microsoft의 웹 브라우저"
+   }
+  },
+  {
+   "category": "Browsers",
+   "download": 236342089,
+   "icon": "/usr/share/delayos/store/icons/com.brave.Browser.png",
+   "id": "com.brave.Browser",
+   "name": "Brave",
+   "pkg": "com.brave.Browser",
+   "size": 539274240,
+   "source": "flathub",
+   "summary": {
+    "en": "Browser with built-in ad and tracker blocking",
+    "ko": "광고와 추적을 막아 주는 웹 브라우저"
+   }
+  },
+  {
+   "category": "Browsers",
+   "download": 205204022,
+   "icon": "/usr/share/delayos/store/icons/com.opera.Opera.png",
+   "id": "com.opera.Opera",
+   "name": "Opera",
+   "pkg": "com.opera.Opera",
+   "size": 421790720,
+   "source": "flathub",
+   "summary": {
+    "en": "Browser with a built-in VPN and sidebar apps",
+    "ko": "VPN과 사이드바 앱이 들어 있는 웹 브라우저"
+   }
+  },
+  {
+   "category": "Browsers",
+   "download": 218704209,
+   "icon": "/usr/share/delayos/store/icons/com.vivaldi.Vivaldi.png",
+   "id": "com.vivaldi.Vivaldi",
+   "name": "Vivaldi",
+   "pkg": "com.vivaldi.Vivaldi",
+   "size": 506763264,
+   "source": "flathub",
+   "summary": {
+    "en": "Highly customizable web browser",
+    "ko": "원하는 대로 꾸밀 수 있는 웹 브라우저"
+   }
+  },
+  {
+   "category": "Chat",
+   "download": 253410248,
+   "icon": "/usr/share/delayos/store/icons/com.discordapp.Discord.png",
+   "id": "com.discordapp.Discord",
+   "name": "Discord",
+   "pkg": "com.discordapp.Discord",
+   "popular": true,
+   "size": 599149568,
+   "source": "flathub",
+   "summary": {
+    "en": "Voice, video and text chat for communities",
+    "ko": "커뮤니티를 위한 음성, 영상, 텍스트 채팅"
+   }
+  },
+  {
+   "category": "Chat",
+   "download": 118748410,
+   "icon": "/usr/share/delayos/store/icons/org.telegram.desktop.png",
+   "id": "org.telegram.desktop",
+   "name": "Telegram",
+   "pkg": "org.telegram.desktop",
+   "popular": true,
+   "size": 259287552,
+   "source": "flathub",
+   "summary": {
+    "en": "Fast, cloud-based messaging",
+    "ko": "빠른 클라우드 메신저"
+   }
+  },
+  {
+   "category": "Chat",
+   "download": 145027118,
+   "icon": "/usr/share/delayos/store/icons/com.rtosta.zapzap.png",
+   "id": "com.rtosta.zapzap",
+   "name": "ZapZap (WhatsApp)",
+   "pkg": "com.rtosta.zapzap",
+   "size": 347269632,
+   "source": "flathub",
+   "summary": {
+    "en": "WhatsApp Web in its own window",
+    "ko": "WhatsApp 웹을 별도 창으로"
+   }
+  },
+  {
+   "category": "Chat",
+   "download": 158165319,
+   "icon": "/usr/share/delayos/store/icons/org.signal.Signal.png",
+   "id": "org.signal.Signal",
+   "name": "Signal",
+   "pkg": "org.signal.Signal",
+   "size": 379441152,
+   "source": "flathub",
+   "summary": {
+    "en": "Private, end-to-end encrypted messaging",
+    "ko": "종단 간 암호화로 대화를 지키는 메신저"
+   }
+  },
+  {
+   "category": "Chat",
+   "download": 238842595,
+   "icon": "/usr/share/delayos/store/icons/com.slack.Slack.png",
+   "id": "com.slack.Slack",
+   "name": "Slack",
+   "pkg": "com.slack.Slack",
+   "size": 251742947,
+   "source": "flathub",
+   "summary": {
+    "en": "Team chat and channels for work",
+    "ko": "업무용 팀 채팅과 채널"
+   }
+  },
+  {
+   "category": "Chat",
+   "download": 311340096,
+   "icon": "/usr/share/delayos/store/icons/us.zoom.Zoom.png",
+   "id": "us.zoom.Zoom",
+   "name": "Zoom",
+   "pkg": "us.zoom.Zoom",
+   "popular": true,
+   "size": 326907968,
+   "source": "flathub",
+   "summary": {
+    "en": "Video meetings and calls",
+    "ko": "화상 회의와 통화"
+   }
+  },
+  {
+   "category": "Chat",
+   "icon": "/usr/share/delayos/store/icons/web.teams.jpg",
+   "id": "web.teams",
+   "name": "Microsoft Teams",
+   "source": "web",
+   "summary": {
+    "en": "Teams in your web browser",
+    "ko": "웹 브라우저에서 쓰는 Teams"
+   },
+   "url": "https://teams.microsoft.com"
+  },
+  {
+   "category": "Chat",
+   "download": 202078156,
+   "icon": "/usr/share/delayos/store/icons/im.riot.Riot.png",
+   "id": "im.riot.Riot",
+   "name": "Element",
+   "pkg": "im.riot.Riot",
+   "size": 589372416,
+   "source": "flathub",
+   "summary": {
+    "en": "Secure chat on the Matrix network",
+    "ko": "Matrix 네트워크의 보안 채팅"
+   }
+  },
+  {
+   "category": "Chat",
+   "icon": "/usr/share/delayos/store/icons/engine.line.jpg",
+   "id": "engine.line",
+   "name": "LINE",
+   "source": "engine",
+   "summary": {
+    "en": "Official LINE for Windows, run with Delay Engine",
+    "ko": "딜레이엔진으로 실행하는 공식 Windows용 LINE"
+   },
+   "url": "https://desktop.line-scdn.net/win/new/LineInst.exe"
+  },
+  {
+   "category": "Chat",
+   "icon": "/usr/share/delayos/store/icons/engine.kakaotalk.jpg",
+   "id": "engine.kakaotalk",
+   "name": "KakaoTalk",
+   "source": "engine",
+   "summary": {
+    "en": "Official KakaoTalk for Windows, run with Delay Engine",
+    "ko": "딜레이엔진으로 실행하는 공식 Windows용 카카오톡"
+   },
+   "url": "https://app-pc.kakaocdn.net/talk/win32/KakaoTalk_Setup.exe"
+  },
+  {
+   "category": "Media",
+   "download": 160581520,
+   "icon": "/usr/share/delayos/store/icons/com.spotify.Client.png",
+   "id": "com.spotify.Client",
+   "name": "Spotify",
+   "pkg": "com.spotify.Client",
+   "popular": true,
+   "size": 174717840,
+   "source": "flathub",
+   "summary": {
+    "en": "Music and podcasts",
+    "ko": "음악과 팟캐스트"
+   }
+  },
+  {
+   "category": "Media",
+   "desktop": "vlc",
+   "icon": "/usr/share/delayos/store/icons/org.videolan.VLC.png",
+   "id": "org.videolan.VLC",
+   "name": "VLC",
+   "pkg": "vlc",
+   "popular": true,
+   "size": 44204108,
+   "source": "repo",
+   "summary": {
+    "en": "Plays almost any video or music file",
+    "ko": "거의 모든 동영상과 음악 파일 재생"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 103159638,
+   "icon": "/usr/share/delayos/store/icons/io.mpv.Mpv.png",
+   "id": "io.mpv.Mpv",
+   "name": "mpv",
+   "pkg": "io.mpv.Mpv",
+   "size": 249932800,
+   "source": "flathub",
+   "summary": {
+    "en": "Lightweight, powerful media player",
+    "ko": "가볍고 강력한 미디어 플레이어"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 224814184,
+   "icon": "/usr/share/delayos/store/icons/com.obsproject.Studio.png",
+   "id": "com.obsproject.Studio",
+   "name": "OBS Studio",
+   "pkg": "com.obsproject.Studio",
+   "popular": true,
+   "size": 593335808,
+   "source": "flathub",
+   "summary": {
+    "en": "Record and stream your screen",
+    "ko": "화면 녹화와 방송"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 23723611,
+   "icon": "/usr/share/delayos/store/icons/org.audacityteam.Audacity.png",
+   "id": "org.audacityteam.Audacity",
+   "name": "Audacity",
+   "pkg": "org.audacityteam.Audacity",
+   "size": 60819456,
+   "source": "flathub",
+   "summary": {
+    "en": "Record and edit audio",
+    "ko": "오디오 녹음과 편집"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 109124114,
+   "icon": "/usr/share/delayos/store/icons/org.kde.kdenlive.png",
+   "id": "org.kde.kdenlive",
+   "name": "Kdenlive",
+   "pkg": "org.kde.kdenlive",
+   "size": 265519616,
+   "source": "flathub",
+   "summary": {
+    "en": "Video editor",
+    "ko": "동영상 편집기"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 107827336,
+   "icon": "/usr/share/delayos/store/icons/org.shotcut.Shotcut.png",
+   "id": "org.shotcut.Shotcut",
+   "name": "Shotcut",
+   "pkg": "org.shotcut.Shotcut",
+   "size": 238687232,
+   "source": "flathub",
+   "summary": {
+    "en": "Simple video editor",
+    "ko": "쉬운 동영상 편집기"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 43720259,
+   "icon": "/usr/share/delayos/store/icons/fr.handbrake.ghb.png",
+   "id": "fr.handbrake.ghb",
+   "name": "HandBrake",
+   "pkg": "fr.handbrake.ghb",
+   "size": 125959680,
+   "source": "flathub",
+   "summary": {
+    "en": "Convert video to other formats",
+    "ko": "동영상 형식 변환"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 54190040,
+   "icon": "/usr/share/delayos/store/icons/com.stremio.Stremio.png",
+   "id": "com.stremio.Stremio",
+   "name": "Stremio",
+   "pkg": "com.stremio.Stremio",
+   "size": 134014464,
+   "source": "flathub",
+   "summary": {
+    "en": "Movies and series from your add-ons in one place",
+    "ko": "애드온의 영화와 시리즈를 한곳에서"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 151216517,
+   "icon": "/usr/share/delayos/store/icons/tv.plex.PlexDesktop.png",
+   "id": "tv.plex.PlexDesktop",
+   "name": "Plex",
+   "pkg": "tv.plex.PlexDesktop",
+   "size": 374076928,
+   "source": "flathub",
+   "summary": {
+    "en": "Watch your Plex media library",
+    "ko": "Plex 미디어 라이브러리 감상"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 142000101,
+   "icon": "/usr/share/delayos/store/icons/org.jellyfin.JellyfinDesktop.png",
+   "id": "org.jellyfin.JellyfinDesktop",
+   "name": "Jellyfin Desktop",
+   "pkg": "org.jellyfin.JellyfinDesktop",
+   "size": 324610560,
+   "source": "flathub",
+   "summary": {
+    "en": "Client for your own Jellyfin media server",
+    "ko": "내 Jellyfin 미디어 서버용 앱"
+   }
+  },
+  {
+   "category": "Office",
+   "desktop": "libreoffice-startcenter",
+   "icon": "/usr/share/delayos/store/icons/org.libreoffice.LibreOffice.png",
+   "id": "org.libreoffice.LibreOffice",
+   "name": "LibreOffice",
+   "pkg": "libreoffice-fresh",
+   "popular": true,
+   "size": 445070099,
+   "source": "repo",
+   "summary": {
+    "en": "Documents, spreadsheets and presentations",
+    "ko": "문서, 스프레드시트, 프레젠테이션"
+   }
+  },
+  {
+   "category": "Office",
+   "download": 415982957,
+   "icon": "/usr/share/delayos/store/icons/org.onlyoffice.desktopeditors.png",
+   "id": "org.onlyoffice.desktopeditors",
+   "name": "ONLYOFFICE",
+   "pkg": "org.onlyoffice.desktopeditors",
+   "size": 1108310528,
+   "source": "flathub",
+   "summary": {
+    "en": "Office suite that works well with Microsoft Office files",
+    "ko": "Microsoft Office 파일과 잘 맞는 오피스"
+   }
+  },
+  {
+   "category": "Office",
+   "download": 333652947,
+   "icon": "/usr/share/delayos/store/icons/com.wps.Office.png",
+   "id": "com.wps.Office",
+   "name": "WPS Office",
+   "pkg": "com.wps.Office",
+   "size": 373190099,
+   "source": "flathub",
+   "summary": {
+    "en": "Office suite from WPS",
+    "ko": "WPS의 오피스 제품군"
+   }
+  },
+  {
+   "category": "Office",
+   "desktop": "org.mozilla.Thunderbird",
+   "icon": "/usr/share/delayos/store/icons/org.mozilla.Thunderbird.png",
+   "id": "org.mozilla.Thunderbird",
+   "name": "Thunderbird",
+   "pkg": "thunderbird",
+   "size": 332890001,
+   "source": "repo",
+   "summary": {
+    "en": "Email, calendar and contacts",
+    "ko": "이메일, 일정, 연락처"
+   }
+  },
+  {
+   "category": "Office",
+   "download": 238210707,
+   "icon": "/usr/share/delayos/store/icons/md.obsidian.Obsidian.png",
+   "id": "md.obsidian.Obsidian",
+   "name": "Obsidian",
+   "pkg": "md.obsidian.Obsidian",
+   "size": 673808896,
+   "source": "flathub",
+   "summary": {
+    "en": "Notes linked like your thoughts",
+    "ko": "생각처럼 이어지는 메모"
+   }
+  },
+  {
+   "category": "Office",
+   "icon": "/usr/share/delayos/store/icons/web.notion.jpg",
+   "id": "web.notion",
+   "name": "Notion",
+   "source": "web",
+   "summary": {
+    "en": "Notion in your web browser",
+    "ko": "웹 브라우저에서 쓰는 Notion"
+   },
+   "url": "https://www.notion.so"
+  },
+  {
+   "category": "Office",
+   "download": 238402086,
+   "icon": "/usr/share/delayos/store/icons/net.cozic.joplin_desktop.png",
+   "id": "net.cozic.joplin_desktop",
+   "name": "Joplin",
+   "pkg": "net.cozic.joplin_desktop",
+   "size": 688302080,
+   "source": "flathub",
+   "summary": {
+    "en": "Notes and to-dos that sync",
+    "ko": "동기화되는 메모와 할 일"
+   }
+  },
+  {
+   "category": "Office",
+   "download": 41020617,
+   "icon": "/usr/share/delayos/store/icons/org.kde.okular.png",
+   "id": "org.kde.okular",
+   "name": "Okular",
+   "pkg": "org.kde.okular",
+   "size": 97407488,
+   "source": "flathub",
+   "summary": {
+    "en": "PDF and document viewer",
+    "ko": "PDF와 문서 뷰어"
+   }
+  },
+  {
+   "category": "Creative",
+   "desktop": "gimp",
+   "icon": "/usr/share/delayos/store/icons/org.gimp.GIMP.png",
+   "id": "org.gimp.GIMP",
+   "name": "GIMP",
+   "pkg": "gimp",
+   "popular": true,
+   "size": 158694171,
+   "source": "repo",
+   "summary": {
+    "en": "Photo editing and image creation",
+    "ko": "사진 편집과 이미지 제작"
+   }
+  },
+  {
+   "category": "Creative",
+   "download": 269089897,
+   "icon": "/usr/share/delayos/store/icons/org.kde.krita.png",
+   "id": "org.kde.krita",
+   "name": "Krita",
+   "pkg": "org.kde.krita",
+   "size": 642954752,
+   "source": "flathub",
+   "summary": {
+    "en": "Digital painting",
+    "ko": "디지털 페인팅"
+   }
+  },
+  {
+   "category": "Creative",
+   "download": 98852638,
+   "icon": "/usr/share/delayos/store/icons/org.inkscape.Inkscape.png",
+   "id": "org.inkscape.Inkscape",
+   "name": "Inkscape",
+   "pkg": "org.inkscape.Inkscape",
+   "size": 309652480,
+   "source": "flathub",
+   "summary": {
+    "en": "Vector graphics editor",
+    "ko": "벡터 그래픽 편집기"
+   }
+  },
+  {
+   "category": "Creative",
+   "download": 508837254,
+   "icon": "/usr/share/delayos/store/icons/org.blender.Blender.png",
+   "id": "org.blender.Blender",
+   "name": "Blender",
+   "pkg": "org.blender.Blender",
+   "size": 1188447232,
+   "source": "flathub",
+   "summary": {
+    "en": "3D modelling, animation and rendering",
+    "ko": "3D 모델링, 애니메이션, 렌더링"
+   }
+  },
+  {
+   "category": "Creative",
+   "download": 72754305,
+   "icon": "/usr/share/delayos/store/icons/org.darktable.Darktable.png",
+   "id": "org.darktable.Darktable",
+   "name": "darktable",
+   "pkg": "org.darktable.Darktable",
+   "size": 183570432,
+   "source": "flathub",
+   "summary": {
+    "en": "Photo workflow and RAW developer",
+    "ko": "사진 정리와 RAW 현상"
+   }
+  },
+  {
+   "category": "Creative",
+   "icon": "/usr/share/delayos/store/icons/web.figma.jpg",
+   "id": "web.figma",
+   "name": "Figma",
+   "source": "web",
+   "summary": {
+    "en": "Figma in your web browser",
+    "ko": "웹 브라우저에서 쓰는 Figma"
+   },
+   "url": "https://www.figma.com"
+  },
+  {
+   "category": "Development",
+   "download": 295837029,
+   "icon": "/usr/share/delayos/store/icons/com.visualstudio.code.png",
+   "id": "com.visualstudio.code",
+   "name": "Visual Studio Code",
+   "pkg": "com.visualstudio.code",
+   "popular": true,
+   "size": 314956645,
+   "source": "flathub",
+   "summary": {
+    "en": "Code editor from Microsoft",
+    "ko": "Microsoft의 코드 편집기"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 220815012,
+   "icon": "/usr/share/delayos/store/icons/com.vscodium.codium.png",
+   "id": "com.vscodium.codium",
+   "name": "VSCodium",
+   "pkg": "com.vscodium.codium",
+   "size": 637003776,
+   "source": "flathub",
+   "summary": {
+    "en": "VS Code without Microsoft telemetry",
+    "ko": "Microsoft 원격 분석이 없는 VS Code"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 853255616,
+   "icon": "/usr/share/delayos/store/icons/com.jetbrains.IntelliJ-IDEA-Community.png",
+   "id": "com.jetbrains.IntelliJ-IDEA-Community",
+   "name": "IntelliJ IDEA",
+   "pkg": "com.jetbrains.IntelliJ-IDEA-Community",
+   "size": 2743809024,
+   "source": "flathub",
+   "summary": {
+    "en": "Java and Kotlin IDE from JetBrains",
+    "ko": "JetBrains의 Java·Kotlin 개발 도구"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 182081862,
+   "icon": "/usr/share/delayos/store/icons/io.github.shiftey.Desktop.png",
+   "id": "io.github.shiftey.Desktop",
+   "name": "GitHub Desktop",
+   "pkg": "io.github.shiftey.Desktop",
+   "size": 457713664,
+   "source": "flathub",
+   "summary": {
+    "en": "Git and GitHub without the command line",
+    "ko": "명령어 없이 쓰는 Git과 GitHub"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 170912260,
+   "icon": "/usr/share/delayos/store/icons/com.axosoft.GitKraken.png",
+   "id": "com.axosoft.GitKraken",
+   "name": "GitKraken",
+   "pkg": "com.axosoft.GitKraken",
+   "size": 200824324,
+   "source": "flathub",
+   "summary": {
+    "en": "Visual Git client",
+    "ko": "한눈에 보이는 Git 클라이언트"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 231757711,
+   "icon": "/usr/share/delayos/store/icons/com.getpostman.Postman.png",
+   "id": "com.getpostman.Postman",
+   "name": "Postman",
+   "pkg": "com.getpostman.Postman",
+   "size": 270221711,
+   "source": "flathub",
+   "summary": {
+    "en": "Build and test APIs",
+    "ko": "API 만들기와 테스트"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 177048392,
+   "icon": "/usr/share/delayos/store/icons/io.podman_desktop.PodmanDesktop.png",
+   "id": "io.podman_desktop.PodmanDesktop",
+   "name": "Podman Desktop",
+   "pkg": "io.podman_desktop.PodmanDesktop",
+   "size": 480465920,
+   "source": "flathub",
+   "summary": {
+    "en": "Manage containers in a window",
+    "ko": "창에서 관리하는 컨테이너"
+   }
+  },
+  {
+   "bin": "docker",
+   "category": "Development",
+   "cli": true,
+   "icon": "/usr/share/delayos/store/icons/docker.png",
+   "id": "docker",
+   "name": "Docker",
+   "pkg": "docker docker-compose",
+   "size": 156915844,
+   "source": "repo",
+   "summary": {
+    "en": "Run apps and services in containers",
+    "ko": "컨테이너로 앱과 서비스 실행"
+   }
+  },
+  {
+   "bin": "podman",
+   "category": "Development",
+   "cli": true,
+   "icon": "/usr/share/delayos/store/icons/podman.png",
+   "id": "podman",
+   "name": "Podman",
+   "pkg": "podman",
+   "size": 90095584,
+   "source": "repo",
+   "summary": {
+    "en": "Containers without a background service",
+    "ko": "백그라운드 서비스 없이 쓰는 컨테이너"
+   }
+  },
+  {
+   "bin": "distrobox",
+   "category": "Development",
+   "cli": true,
+   "icon": "/usr/share/delayos/store/icons/distrobox.svg",
+   "id": "distrobox",
+   "name": "Distrobox",
+   "pkg": "distrobox podman",
+   "size": 90709679,
+   "source": "repo",
+   "summary": {
+    "en": "Other Linux distributions inside DelayOS",
+    "ko": "DelayOS 안에서 다른 리눅스 배포판 사용"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 14351916,
+   "icon": "/usr/share/delayos/store/icons/io.github.peazip.PeaZip.png",
+   "id": "io.github.peazip.PeaZip",
+   "name": "PeaZip",
+   "pkg": "io.github.peazip.PeaZip",
+   "size": 38433280,
+   "source": "flathub",
+   "summary": {
+    "en": "Open and make ZIP, 7z, RAR and more",
+    "ko": "ZIP, 7z, RAR 등 압축 파일 열기와 만들기"
+   }
+  },
+  {
+   "bin": "7z",
+   "category": "Utilities",
+   "cli": true,
+   "icon": "/usr/share/delayos/store/icons/7zip.png",
+   "id": "7zip",
+   "name": "7-Zip",
+   "pkg": "7zip",
+   "size": 6758783,
+   "source": "repo",
+   "summary": {
+    "en": "7-Zip archiver for the command line",
+    "ko": "명령줄용 7-Zip 압축 프로그램"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 16074802,
+   "icon": "/usr/share/delayos/store/icons/org.qbittorrent.qBittorrent.png",
+   "id": "org.qbittorrent.qBittorrent",
+   "name": "qBittorrent",
+   "pkg": "org.qbittorrent.qBittorrent",
+   "size": 26332672,
+   "source": "flathub",
+   "summary": {
+    "en": "BitTorrent client without ads",
+    "ko": "광고 없는 BitTorrent 클라이언트"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 206788952,
+   "icon": "/usr/share/delayos/store/icons/com.bitwarden.desktop.png",
+   "id": "com.bitwarden.desktop",
+   "name": "Bitwarden",
+   "pkg": "com.bitwarden.desktop",
+   "size": 558246400,
+   "source": "flathub",
+   "summary": {
+    "en": "Password manager",
+    "ko": "비밀번호 관리자"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 22819129,
+   "icon": "/usr/share/delayos/store/icons/org.keepassxc.KeePassXC.png",
+   "id": "org.keepassxc.KeePassXC",
+   "name": "KeePassXC",
+   "pkg": "org.keepassxc.KeePassXC",
+   "size": 50558976,
+   "source": "flathub",
+   "summary": {
+    "en": "Offline password manager",
+    "ko": "오프라인 비밀번호 관리자"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 33296822,
+   "icon": "/usr/share/delayos/store/icons/com.protonvpn.www.png",
+   "id": "com.protonvpn.www",
+   "name": "Proton VPN",
+   "pkg": "com.protonvpn.www",
+   "size": 92318208,
+   "source": "flathub",
+   "summary": {
+    "en": "VPN from Proton",
+    "ko": "Proton의 VPN"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 18004357,
+   "icon": "/usr/share/delayos/store/icons/com.anydesk.Anydesk.png",
+   "id": "com.anydesk.Anydesk",
+   "name": "AnyDesk",
+   "pkg": "com.anydesk.Anydesk",
+   "size": 20106629,
+   "source": "flathub",
+   "summary": {
+    "en": "Remote desktop",
+    "ko": "원격 데스크톱"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 37629796,
+   "icon": "/usr/share/delayos/store/icons/com.rustdesk.RustDesk.png",
+   "id": "com.rustdesk.RustDesk",
+   "name": "RustDesk",
+   "pkg": "com.rustdesk.RustDesk",
+   "size": 91637248,
+   "source": "flathub",
+   "summary": {
+    "en": "Open-source remote desktop",
+    "ko": "오픈 소스 원격 데스크톱"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 5661834,
+   "icon": "/usr/share/delayos/store/icons/io.gitlab.adhami3310.Impression.png",
+   "id": "io.gitlab.adhami3310.Impression",
+   "name": "Impression",
+   "pkg": "io.gitlab.adhami3310.Impression",
+   "size": 13959168,
+   "source": "flathub",
+   "summary": {
+    "en": "Write ISO images to USB drives",
+    "ko": "ISO 이미지를 USB에 굽기"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 1961487,
+   "icon": "/usr/share/delayos/store/icons/org.fedoraproject.MediaWriter.png",
+   "id": "org.fedoraproject.MediaWriter",
+   "name": "Fedora Media Writer",
+   "pkg": "org.fedoraproject.MediaWriter",
+   "size": 3984896,
+   "source": "flathub",
+   "summary": {
+    "en": "Make bootable USB drives",
+    "ko": "부팅 USB 만들기"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 3456982,
+   "icon": "/usr/share/delayos/store/icons/org.bleachbit.BleachBit.png",
+   "id": "org.bleachbit.BleachBit",
+   "name": "BleachBit",
+   "pkg": "org.bleachbit.BleachBit",
+   "size": 9428992,
+   "source": "flathub",
+   "summary": {
+    "en": "Free disk space and clean traces",
+    "ko": "디스크 공간 확보와 흔적 정리"
+   }
+  },
+  {
+   "category": "Utilities",
+   "desktop": "nvidia-settings",
+   "icon": "/usr/share/delayos/store/icons/nvidia-settings.png",
+   "id": "nvidia-settings",
+   "name": "NVIDIA Settings",
+   "pkg": "nvidia-settings",
+   "requires": "nvidia",
+   "size": 1624248,
+   "source": "repo",
+   "summary": {
+    "en": "Settings for NVIDIA graphics cards",
+    "ko": "NVIDIA 그래픽 카드 설정"
+   }
+  },
+  {
+   "category": "Gaming",
+   "desktop": "steam",
+   "icon": "/usr/share/delayos/store/icons/com.valvesoftware.Steam.png",
+   "id": "com.valvesoftware.Steam",
+   "name": "Steam",
+   "pkg": "steam",
+   "popular": true,
+   "size": 20475439,
+   "source": "repo",
+   "summary": {
+    "en": "Buy and play games",
+    "ko": "게임 구매와 플레이"
+   }
+  },
+  {
+   "category": "Gaming",
+   "desktop": "net.lutris.Lutris",
+   "icon": "/usr/share/delayos/store/icons/net.lutris.Lutris.png",
+   "id": "net.lutris.Lutris",
+   "name": "Lutris",
+   "pkg": "lutris",
+   "size": 14865988,
+   "source": "repo",
+   "summary": {
+    "en": "All your games in one place",
+    "ko": "모든 게임을 한곳에서"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 323651365,
+   "icon": "/usr/share/delayos/store/icons/com.heroicgameslauncher.hgl.png",
+   "id": "com.heroicgameslauncher.hgl",
+   "name": "Heroic",
+   "pkg": "com.heroicgameslauncher.hgl",
+   "size": 621510144,
+   "source": "flathub",
+   "summary": {
+    "en": "Epic, GOG and Amazon games",
+    "ko": "Epic, GOG, Amazon 게임 실행기"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 178752512,
+   "icon": "/usr/share/delayos/store/icons/com.usebottles.bottles.png",
+   "id": "com.usebottles.bottles",
+   "name": "Bottles",
+   "pkg": "com.usebottles.bottles",
+   "size": 536634368,
+   "source": "flathub",
+   "summary": {
+    "en": "Run Windows software in bottles",
+    "ko": "Windows 프로그램을 보틀에서 실행"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 106211593,
+   "icon": "/usr/share/delayos/store/icons/net.davidotek.pupgui2.png",
+   "id": "net.davidotek.pupgui2",
+   "name": "ProtonUp-Qt",
+   "pkg": "net.davidotek.pupgui2",
+   "size": 308699136,
+   "source": "flathub",
+   "summary": {
+    "en": "Install Proton-GE and Wine-GE",
+    "ko": "Proton-GE와 Wine-GE 설치"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 271533323,
+   "icon": "/usr/share/delayos/store/icons/io.itch.itch.png",
+   "id": "io.itch.itch",
+   "name": "itch",
+   "pkg": "io.itch.itch",
+   "size": 745913344,
+   "source": "flathub",
+   "summary": {
+    "en": "Indie games from itch.io",
+    "ko": "itch.io의 인디 게임"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 42150782,
+   "icon": "/usr/share/delayos/store/icons/org.prismlauncher.PrismLauncher.png",
+   "id": "org.prismlauncher.PrismLauncher",
+   "name": "Prism Launcher",
+   "pkg": "org.prismlauncher.PrismLauncher",
+   "size": 88116224,
+   "source": "flathub",
+   "summary": {
+    "en": "Minecraft launcher with many instances",
+    "ko": "여러 인스턴스를 쓰는 Minecraft 런처"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 415781187,
+   "icon": "/usr/share/delayos/store/icons/org.libretro.RetroArch.png",
+   "id": "org.libretro.RetroArch",
+   "name": "RetroArch",
+   "pkg": "org.libretro.RetroArch",
+   "size": 785029120,
+   "source": "flathub",
+   "summary": {
+    "en": "Retro games and emulators in one app",
+    "ko": "고전 게임과 에뮬레이터를 한 앱에서"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 36702830,
+   "icon": "/usr/share/delayos/store/icons/org.ppsspp.PPSSPP.png",
+   "id": "org.ppsspp.PPSSPP",
+   "name": "PPSSPP",
+   "pkg": "org.ppsspp.PPSSPP",
+   "size": 79501312,
+   "source": "flathub",
+   "summary": {
+    "en": "PSP emulator",
+    "ko": "PSP 에뮬레이터"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 22075764,
+   "icon": "/usr/share/delayos/store/icons/org.DolphinEmu.dolphin-emu.png",
+   "id": "org.DolphinEmu.dolphin-emu",
+   "name": "Dolphin",
+   "pkg": "org.DolphinEmu.dolphin-emu",
+   "size": 55079424,
+   "source": "flathub",
+   "summary": {
+    "en": "GameCube and Wii emulator",
+    "ko": "게임큐브·Wii 에뮬레이터"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 43514047,
+   "icon": "/usr/share/delayos/store/icons/net.pcsx2.PCSX2.png",
+   "id": "net.pcsx2.PCSX2",
+   "name": "PCSX2",
+   "pkg": "net.pcsx2.PCSX2",
+   "size": 122052608,
+   "source": "flathub",
+   "summary": {
+    "en": "PlayStation 2 emulator",
+    "ko": "PlayStation 2 에뮬레이터"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 96738453,
+   "icon": "/usr/share/delayos/store/icons/org.duckstation.DuckStation.png",
+   "id": "org.duckstation.DuckStation",
+   "name": "DuckStation",
+   "pkg": "org.duckstation.DuckStation",
+   "size": 229730816,
+   "source": "flathub",
+   "summary": {
+    "en": "PlayStation emulator",
+    "ko": "PlayStation 에뮬레이터"
+   }
+  },
+  {
+   "bin": "mangohud",
+   "category": "Gaming",
+   "cli": true,
+   "icon": "/usr/share/delayos/store/icons/mangohud.svg",
+   "id": "mangohud",
+   "name": "MangoHud",
+   "pkg": "mangohud",
+   "size": 10370130,
+   "source": "repo",
+   "summary": {
+    "en": "FPS and system overlay for games",
+    "ko": "게임 위에 FPS와 시스템 정보 표시"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 480472494,
+   "icon": "/usr/share/delayos/store/icons/io.github.benjamimgois.goverlay.png",
+   "id": "io.github.benjamimgois.goverlay",
+   "name": "GOverlay",
+   "pkg": "io.github.benjamimgois.goverlay",
+   "size": 1009449472,
+   "source": "flathub",
+   "summary": {
+    "en": "Set up MangoHud and other overlays",
+    "ko": "MangoHud 등 오버레이 설정"
+   }
+  },
+  {
+   "category": "Utilities",
+   "desktop": "Waydroid",
+   "icon": "/usr/share/delayos/store/icons/id.waydro.waydroid.png",
+   "id": "id.waydro.waydroid",
+   "name": "Waydroid",
+   "pkg": "waydroid",
+   "size": 969363,
+   "source": "repo",
+   "summary": {
+    "en": "Android apps on DelayOS",
+    "ko": "DelayOS에서 Android 앱 실행"
+   }
+  },
+  {
+   "category": "Utilities",
+   "cli": true,
+   "icon": "preferences-desktop-font",
+   "id": "noto-fonts-extra",
+   "name": "Noto Fonts Extra",
+   "pkg": "noto-fonts-extra",
+   "size": 347352188,
+   "source": "repo",
+   "summary": {
+    "en": "Extra font styles (condensed, semi-bold and more)",
+    "ko": "추가 글꼴 스타일 (좁은 글꼴, 세미볼드 등)"
+   }
+  },
+  {
+   "category": "Hardware",
+   "download": 5935371,
+   "icon": "/usr/share/delayos/store/icons/io.github.thetumultuousunicornofdarkness.cpu-x.png",
+   "id": "io.github.thetumultuousunicornofdarkness.cpu-x",
+   "name": "CPU-X",
+   "pkg": "io.github.thetumultuousunicornofdarkness.cpu-x",
+   "popular": true,
+   "size": 16005120,
+   "source": "flathub",
+   "summary": {
+    "en": "CPU, motherboard and memory details, like CPU-Z",
+    "ko": "CPU-Z처럼 CPU·메인보드·메모리 정보를 자세히 보여 줘요"
+   }
+  },
+  {
+   "category": "Hardware",
+   "download": 15391778,
+   "icon": "/usr/share/delayos/store/icons/io.missioncenter.MissionCenter.png",
+   "id": "io.missioncenter.MissionCenter",
+   "name": "Mission Center",
+   "pkg": "io.missioncenter.MissionCenter",
+   "popular": true,
+   "size": 33888768,
+   "source": "flathub",
+   "summary": {
+    "en": "CPU, memory, disk, network and GPU usage at a glance",
+    "ko": "CPU·메모리·디스크·네트워크·GPU 사용량을 한눈에 보여 주는 작업 관리자"
+   }
+  },
+  {
+   "category": "Hardware",
+   "download": 4998639,
+   "icon": "/usr/share/delayos/store/icons/net.nokyan.Resources.png",
+   "id": "net.nokyan.Resources",
+   "name": "Resources",
+   "pkg": "net.nokyan.Resources",
+   "size": 10516992,
+   "source": "flathub",
+   "summary": {
+    "en": "Watch CPU, GPU, memory, disks and processes",
+    "ko": "CPU·GPU·메모리·디스크와 프로세스를 지켜보는 모니터"
+   }
+  },
+  {
+   "category": "Hardware",
+   "download": 1022729,
+   "icon": "/usr/share/delayos/store/icons/io.github.jonmagon.kdiskmark.png",
+   "id": "io.github.jonmagon.kdiskmark",
+   "name": "KDiskMark",
+   "pkg": "io.github.jonmagon.kdiskmark",
+   "size": 3214336,
+   "source": "flathub",
+   "summary": {
+    "en": "SSD and HDD speed test, like CrystalDiskMark",
+    "ko": "CrystalDiskMark처럼 SSD·HDD 읽기·쓰기 속도를 재요"
+   }
+  },
+  {
+   "category": "Hardware",
+   "download": 10375700,
+   "icon": "/usr/share/delayos/store/icons/io.github.ilya_zlobintsev.LACT.png",
+   "id": "io.github.ilya_zlobintsev.LACT",
+   "name": "LACT",
+   "pkg": "io.github.ilya_zlobintsev.LACT",
+   "size": 27440640,
+   "source": "flathub",
+   "summary": {
+    "en": "GPU clocks, power and fan curves for AMD, NVIDIA and Intel, like MSI Afterburner",
+    "ko": "MSI Afterburner처럼 그래픽카드 클럭·전력·팬을 조절하고 감시해요"
+   }
+  },
+  {
+   "category": "Hardware",
+   "download": 6501482,
+   "icon": "/usr/share/delayos/store/icons/org.openrgb.OpenRGB.png",
+   "id": "org.openrgb.OpenRGB",
+   "name": "OpenRGB",
+   "pkg": "org.openrgb.OpenRGB",
+   "popular": true,
+   "size": 16537600,
+   "source": "flathub",
+   "summary": {
+    "en": "Control RGB lighting of all brands in one app",
+    "ko": "여러 회사의 RGB 조명을 한 앱에서 조절해요"
+   }
+  },
+  {
+   "category": "Hardware",
+   "download": 3055022,
+   "icon": "/usr/share/delayos/store/icons/org.freedesktop.Piper.png",
+   "id": "org.freedesktop.Piper",
+   "name": "Piper",
+   "pkg": "org.freedesktop.Piper",
+   "size": 9290752,
+   "source": "flathub",
+   "summary": {
+    "en": "Set DPI, buttons and lights of gaming mice",
+    "ko": "게이밍 마우스의 DPI·버튼·조명 설정"
+   }
+  },
+  {
+   "category": "Hardware",
+   "download": 11653282,
+   "icon": "/usr/share/delayos/store/icons/io.github.radiolamp.mangojuice.png",
+   "id": "io.github.radiolamp.mangojuice",
+   "name": "Mango Juice",
+   "pkg": "io.github.radiolamp.mangojuice",
+   "size": 38513664,
+   "source": "flathub",
+   "summary": {
+    "en": "Set up the MangoHud in-game FPS and sensor overlay",
+    "ko": "게임 화면에 FPS·온도를 띄우는 MangoHud 설정 도구"
+   }
+  },
+  {
+   "category": "Hardware",
+   "download": 11466759,
+   "icon": "/usr/share/delayos/store/icons/io.github.hakandundar34coding.system-monitoring-center.png",
+   "id": "io.github.hakandundar34coding.system-monitoring-center",
+   "name": "System Monitoring Center",
+   "pkg": "io.github.hakandundar34coding.system-monitoring-center",
+   "size": 30667776,
+   "source": "flathub",
+   "summary": {
+    "en": "System monitor with detailed CPU, GPU, disk and sensor pages",
+    "ko": "CPU·GPU·디스크·센서 정보를 자세히 보여 주는 시스템 모니터"
+   }
+  },
+  {
+   "category": "Hardware",
+   "download": 13037904,
+   "icon": "/usr/share/delayos/store/icons/io.github.arunsivaramanneo.GPUViewer.png",
+   "id": "io.github.arunsivaramanneo.GPUViewer",
+   "name": "GPU-Viewer",
+   "pkg": "io.github.arunsivaramanneo.GPUViewer",
+   "size": 39010816,
+   "source": "flathub",
+   "summary": {
+    "en": "Graphics card, driver and Vulkan/OpenGL details, like GPU-Z",
+    "ko": "GPU-Z처럼 그래픽카드·드라이버·Vulkan·OpenGL 정보를 보여 줘요"
+   }
+  },
+  {
+   "category": "Hardware",
+   "download": 1501242,
+   "icon": "/usr/share/delayos/store/icons/org.gnome.Firmware.png",
+   "id": "org.gnome.Firmware",
+   "name": "GNOME Firmware",
+   "pkg": "org.gnome.Firmware",
+   "size": 2584064,
+   "source": "flathub",
+   "summary": {
+    "en": "Update the firmware of your devices",
+    "ko": "장치 펌웨어를 확인하고 업데이트해요"
+   }
+  },
+  {
+   "category": "Hardware",
+   "download": 1352073,
+   "icon": "/usr/share/delayos/store/icons/io.github.jorchube.monitorets.png",
+   "id": "io.github.jorchube.monitorets",
+   "name": "Monitorets",
+   "pkg": "io.github.jorchube.monitorets",
+   "size": 2349568,
+   "source": "flathub",
+   "summary": {
+    "en": "Small always-visible CPU, memory and temperature graphs",
+    "ko": "CPU·메모리·온도를 작은 창에 늘 띄워 두는 모니터"
+   }
+  },
+  {
+   "category": "Hardware",
+   "download": 3942522,
+   "icon": "/usr/share/delayos/store/icons/io.github.antimicrox.antimicrox.png",
+   "id": "io.github.antimicrox.antimicrox",
+   "name": "AntiMicroX",
+   "pkg": "io.github.antimicrox.antimicrox",
+   "size": 10115072,
+   "source": "flathub",
+   "summary": {
+    "en": "Map gamepad buttons to keyboard and mouse",
+    "ko": "게임패드 버튼을 키보드·마우스 입력으로 바꿔 줘요"
+   }
+  },
+  {
+   "category": "Hardware",
+   "download": 99988384,
+   "icon": "/usr/share/delayos/store/icons/io.github.berarma.Oversteer.png",
+   "id": "io.github.berarma.Oversteer",
+   "name": "Oversteer",
+   "pkg": "io.github.berarma.Oversteer",
+   "size": 308030976,
+   "source": "flathub",
+   "summary": {
+    "en": "Set up Logitech, Thrustmaster and Fanatec steering wheels",
+    "ko": "레이싱 휠(로지텍·트러스트마스터 등) 설정 도구"
+   }
+  },
+  {
+   "category": "Hardware",
+   "download": 15358433,
+   "icon": "/usr/share/delayos/store/icons/org.linux_hardware.hw-probe.png",
+   "id": "org.linux_hardware.hw-probe",
+   "name": "Hardware Probe",
+   "pkg": "org.linux_hardware.hw-probe",
+   "size": 51683328,
+   "source": "flathub",
+   "summary": {
+    "en": "Check that your hardware works and find drivers",
+    "ko": "하드웨어가 잘 동작하는지 확인하고 드라이버를 찾아 줘요"
+   }
+  },
+  {
+   "category": "Hardware",
+   "download": 34275817,
+   "icon": "/usr/share/delayos/store/icons/io.github.wiiznokes.fan-control.png",
+   "id": "io.github.wiiznokes.fan-control",
+   "name": "Fan Control",
+   "pkg": "io.github.wiiznokes.fan-control",
+   "size": 111750656,
+   "source": "flathub",
+   "summary": {
+    "en": "Control fan speeds with your own curves",
+    "ko": "팬 속도를 온도에 맞춰 원하는 대로 조절해요"
+   }
+  },
+  {
+   "category": "Hardware",
+   "download": 3043918,
+   "icon": "/usr/share/delayos/store/icons/com.github.d4nj1.tlpui.png",
+   "id": "com.github.d4nj1.tlpui",
+   "name": "TLP-UI",
+   "pkg": "com.github.d4nj1.tlpui",
+   "size": 6903296,
+   "source": "flathub",
+   "summary": {
+    "en": "Battery and power settings for laptops (TLP)",
+    "ko": "노트북 배터리·전원 절약 설정 (TLP)"
+   }
+  },
+  {
+   "category": "Hardware",
+   "download": 101352625,
+   "icon": "/usr/share/delayos/store/icons/net.displaycal.DisplayCAL.png",
+   "id": "net.displaycal.DisplayCAL",
+   "name": "DisplayCAL",
+   "pkg": "net.displaycal.DisplayCAL",
+   "size": 323974656,
+   "source": "flathub",
+   "summary": {
+    "en": "Calibrate and profile your monitor colours",
+    "ko": "모니터 색을 보정하고 프로필을 만들어요"
+   }
+  },
+  {
+   "category": "Hardware",
+   "download": 410462,
+   "icon": "/usr/share/delayos/store/icons/com.github.joseexposito.touche.png",
+   "id": "com.github.joseexposito.touche",
+   "name": "Touché",
+   "pkg": "com.github.joseexposito.touche",
+   "size": 956416,
+   "source": "flathub",
+   "summary": {
+    "en": "Set up multi-finger touchpad gestures",
+    "ko": "터치패드 여러 손가락 제스처 설정"
+   }
+  },
+  {
+   "category": "Hardware",
+   "download": 909706,
+   "icon": "/usr/share/delayos/store/icons/io.github.nokse22.inspector.png",
+   "id": "io.github.nokse22.inspector",
+   "name": "Inspector",
+   "pkg": "io.github.nokse22.inspector",
+   "size": 1078784,
+   "source": "flathub",
+   "summary": {
+    "en": "View information about your system and hardware",
+    "ko": "시스템과 하드웨어 정보를 간단히 보여 줘요"
+   }
+  },
+  {
+   "category": "Hardware",
+   "download": 8590617,
+   "icon": "/usr/share/delayos/store/icons/com.leinardi.gst.png",
+   "id": "com.leinardi.gst",
+   "name": "GtkStressTesting",
+   "pkg": "com.leinardi.gst",
+   "size": 21920768,
+   "source": "flathub",
+   "summary": {
+    "en": "Stress test and monitor CPU and memory",
+    "ko": "CPU·메모리 부하 테스트와 모니터링"
+   }
+  },
+  {
+   "category": "Hardware",
+   "download": 1302931869,
+   "icon": "/usr/share/delayos/store/icons/com.basemark.BasemarkGPU.png",
+   "id": "com.basemark.BasemarkGPU",
+   "name": "Basemark GPU",
+   "pkg": "com.basemark.BasemarkGPU",
+   "size": 2644732416,
+   "source": "flathub",
+   "summary": {
+    "en": "GPU benchmark with Vulkan and OpenGL tests",
+    "ko": "Vulkan·OpenGL로 그래픽카드 성능을 재는 벤치마크"
+   }
+  },
+  {
+   "category": "Hardware",
+   "download": 779987,
+   "icon": "/usr/share/delayos/store/icons/xyz.z3ntu.razergenie.png",
+   "id": "xyz.z3ntu.razergenie",
+   "name": "RazerGenie",
+   "pkg": "xyz.z3ntu.razergenie",
+   "size": 1687552,
+   "source": "flathub",
+   "summary": {
+    "en": "Configure Razer devices (OpenRazer)",
+    "ko": "레이저(Razer) 장치 설정 (OpenRazer)"
+   }
+  },
+  {
+   "category": "Hardware",
+   "download": 156886906,
+   "icon": "/usr/share/delayos/store/icons/app.polychromatic.controller.png",
+   "id": "app.polychromatic.controller",
+   "name": "Polychromatic",
+   "pkg": "app.polychromatic.controller",
+   "size": 388267520,
+   "source": "flathub",
+   "summary": {
+    "en": "RGB lighting and settings for Razer devices",
+    "ko": "레이저(Razer) 장치의 RGB 조명과 설정"
+   }
+  },
+  {
+   "category": "Hardware",
+   "download": 10019823,
+   "icon": "/usr/share/delayos/store/icons/net.sourceforge.roccat.roccat-tools.png",
+   "id": "net.sourceforge.roccat.roccat-tools",
+   "name": "Roccat-tools",
+   "pkg": "net.sourceforge.roccat.roccat-tools",
+   "size": 20986368,
+   "source": "flathub",
+   "summary": {
+    "en": "Configure Roccat mice and keyboards",
+    "ko": "로캣(Roccat) 마우스·키보드 설정"
+   }
+  },
+  {
+   "category": "Hardware",
+   "download": 152020264,
+   "icon": "/usr/share/delayos/store/icons/com.dygma.bazecor.png",
+   "id": "com.dygma.bazecor",
+   "name": "Bazecor",
+   "pkg": "com.dygma.bazecor",
+   "size": 347933696,
+   "source": "flathub",
+   "summary": {
+    "en": "Configure Dygma keyboards",
+    "ko": "다이그마(Dygma) 키보드 설정"
+   }
+  },
+  {
+   "category": "Hardware",
+   "download": 275767662,
+   "icon": "/usr/share/delayos/store/icons/com.core447.StreamController.png",
+   "id": "com.core447.StreamController",
+   "name": "StreamController",
+   "pkg": "com.core447.StreamController",
+   "size": 747236864,
+   "source": "flathub",
+   "summary": {
+    "en": "Use Elgato Stream Deck with plugins",
+    "ko": "엘가토 스트림 덱을 플러그인과 함께 써요"
+   }
+  },
+  {
+   "category": "Hardware",
+   "download": 1186483,
+   "icon": "/usr/share/delayos/store/icons/io.github.congard.qnvsm.png",
+   "id": "io.github.congard.qnvsm",
+   "name": "Nvidia System Monitor",
+   "pkg": "io.github.congard.qnvsm",
+   "size": 1408512,
+   "source": "flathub",
+   "summary": {
+    "en": "NVIDIA GPU usage, temperature and memory monitor",
+    "ko": "NVIDIA 그래픽카드 사용량·온도·메모리 모니터"
+   }
+  },
+  {
+   "category": "Hardware",
+   "download": 1012131,
+   "icon": "/usr/share/delayos/store/icons/com.sidevesh.Luminance.png",
+   "id": "com.sidevesh.Luminance",
+   "name": "Luminance",
+   "pkg": "com.sidevesh.Luminance",
+   "size": 2454528,
+   "source": "flathub",
+   "summary": {
+    "en": "Change the brightness of external monitors",
+    "ko": "외부 모니터 밝기를 바꿔요"
+   }
+  },
+  {
+   "category": "Hardware",
+   "download": 646328,
+   "icon": "/usr/share/delayos/store/icons/org.gnome.PowerStats.png",
+   "id": "org.gnome.PowerStats",
+   "name": "GNOME Power Statistics",
+   "pkg": "org.gnome.PowerStats",
+   "size": 968192,
+   "source": "flathub",
+   "summary": {
+    "en": "Battery history and power use statistics",
+    "ko": "배터리 기록과 전력 사용 통계"
+   }
+  },
+  {
+   "category": "Hardware",
+   "download": 1589702,
+   "icon": "/usr/share/delayos/store/icons/io.github.maniacx.BudsLink.png",
+   "id": "io.github.maniacx.BudsLink",
+   "name": "BudsLink",
+   "pkg": "io.github.maniacx.BudsLink",
+   "size": 3351552,
+   "source": "flathub",
+   "summary": {
+    "en": "Battery and settings for Bluetooth earbuds",
+    "ko": "블루투스 이어폰의 배터리와 설정"
+   }
+  },
+  {
+   "category": "Hardware",
+   "download": 16370540,
+   "icon": "/usr/share/delayos/store/icons/com.oppzippy.OpenSCQ30.png",
+   "id": "com.oppzippy.OpenSCQ30",
+   "name": "OpenSCQ30",
+   "pkg": "com.oppzippy.OpenSCQ30",
+   "size": 39352320,
+   "source": "flathub",
+   "summary": {
+    "en": "Control Soundcore headphones",
+    "ko": "사운드코어 헤드폰 설정"
+   }
+  },
+  {
+   "category": "Hardware",
+   "download": 150881159,
+   "icon": "/usr/share/delayos/store/icons/pw.mmk.OpenFreebuds.png",
+   "id": "pw.mmk.OpenFreebuds",
+   "name": "OpenFreebuds",
+   "pkg": "pw.mmk.OpenFreebuds",
+   "size": 377537024,
+   "source": "flathub",
+   "summary": {
+    "en": "Companion app for HUAWEI earphones",
+    "ko": "화웨이 이어폰 설정 앱"
+   }
+  },
+  {
+   "category": "Hardware",
+   "download": 267378,
+   "icon": "/usr/share/delayos/store/icons/io.github.ebonjaeger.bluejay.png",
+   "id": "io.github.ebonjaeger.bluejay",
+   "name": "Bluejay",
+   "pkg": "io.github.ebonjaeger.bluejay",
+   "size": 404992,
+   "source": "flathub",
+   "summary": {
+    "en": "Connect and manage Bluetooth devices",
+    "ko": "블루투스 장치를 연결하고 관리해요"
+   }
+  },
+  {
+   "category": "Hardware",
+   "download": 1658091,
+   "icon": "/usr/share/delayos/store/icons/au.stevetech.yafi.png",
+   "id": "au.stevetech.yafi",
+   "name": "Yet Another Framework Interface",
+   "pkg": "au.stevetech.yafi",
+   "size": 2125824,
+   "source": "flathub",
+   "summary": {
+    "en": "Fan, battery and LED settings for Framework laptops",
+    "ko": "프레임워크 노트북의 팬·배터리·LED 설정"
+   }
+  },
+  {
+   "category": "Hardware",
+   "download": 88027825,
+   "icon": "/usr/share/delayos/store/icons/com.kgurgul.cpuinfo.png",
+   "id": "com.kgurgul.cpuinfo",
+   "name": "CPU Info",
+   "pkg": "com.kgurgul.cpuinfo",
+   "size": 211717120,
+   "source": "flathub",
+   "summary": {
+    "en": "CPU, memory, GPU and sensor information",
+    "ko": "CPU·메모리·GPU·센서 정보를 보여 줘요"
+   }
+  },
+  {
+   "category": "Hardware",
+   "download": 12081641,
+   "icon": "/usr/share/delayos/store/icons/io.github.wivrn.wivrn.png",
+   "id": "io.github.wivrn.wivrn",
+   "name": "WiVRn",
+   "pkg": "io.github.wivrn.wivrn",
+   "size": 31630848,
+   "source": "flathub",
+   "summary": {
+    "en": "Stream PC VR to Quest and other standalone headsets",
+    "ko": "PC VR을 퀘스트 같은 VR 헤드셋으로 무선 스트리밍"
+   }
+  },
+  {
+   "category": "Hardware",
+   "desktop": "gparted",
+   "icon": "/usr/share/delayos/store/icons/gparted.svg",
+   "id": "gparted",
+   "name": "GParted",
+   "pkg": "gparted",
+   "size": 7842063,
+   "source": "repo",
+   "summary": {
+    "en": "Partition editor for disks and USB drives",
+    "ko": "디스크와 USB의 파티션을 만들고 나누는 도구"
+   }
+  },
+  {
+   "category": "Hardware",
+   "desktop": "org.corectrl.CoreCtrl",
+   "icon": "/usr/share/delayos/store/icons/org.corectrl.CoreCtrl.svg",
+   "id": "org.corectrl.CoreCtrl",
+   "name": "CoreCtrl",
+   "pkg": "corectrl",
+   "size": 3218810,
+   "source": "repo",
+   "summary": {
+    "en": "CPU and AMD GPU profiles, clocks and fans per app",
+    "ko": "앱마다 CPU·AMD 그래픽카드 클럭과 팬을 자동으로 맞춰요"
+   }
+  },
+  {
+   "category": "Hardware",
+   "desktop": "solaar",
+   "icon": "/usr/share/delayos/store/icons/solaar.svg",
+   "id": "solaar",
+   "name": "Solaar",
+   "pkg": "solaar",
+   "size": 7052305,
+   "source": "repo",
+   "summary": {
+    "en": "Manage Logitech mice, keyboards and Unifying receivers",
+    "ko": "로지텍 마우스·키보드와 유니파잉 수신기 관리"
+   }
+  },
+  {
+   "category": "Hardware",
+   "desktop": "btop",
+   "icon": "/usr/share/delayos/store/icons/btop.svg",
+   "id": "btop",
+   "name": "btop",
+   "pkg": "btop",
+   "size": 1788991,
+   "source": "repo",
+   "summary": {
+    "en": "Good-looking resource monitor in the terminal",
+    "ko": "터미널에서 보는 예쁜 자원 모니터"
+   }
+  },
+  {
+   "category": "Hardware",
+   "desktop": "nvtop",
+   "icon": "/usr/share/delayos/store/icons/nvtop.svg",
+   "id": "nvtop",
+   "name": "nvtop",
+   "pkg": "nvtop",
+   "size": 285856,
+   "source": "repo",
+   "summary": {
+    "en": "GPU usage monitor for AMD, Intel and NVIDIA in the terminal",
+    "ko": "터미널에서 보는 그래픽카드 사용량 모니터"
+   }
+  },
+  {
+   "category": "Hardware",
+   "desktop": "htop",
+   "icon": "/usr/share/delayos/store/icons/htop.svg",
+   "id": "htop",
+   "name": "htop",
+   "pkg": "htop",
+   "size": 431271,
+   "source": "repo",
+   "summary": {
+    "en": "Interactive process viewer in the terminal",
+    "ko": "터미널에서 보는 프로세스 관리자"
+   }
+  },
+  {
+   "category": "Hardware",
+   "desktop": "hardinfo2",
+   "icon": "/usr/share/delayos/store/icons/hardinfo2.svg",
+   "id": "hardinfo2",
+   "name": "HardInfo2",
+   "pkg": "hardinfo2",
+   "size": 11412093,
+   "source": "repo",
+   "summary": {
+    "en": "Full hardware report, sensors and benchmarks, like HWiNFO",
+    "ko": "HWiNFO처럼 하드웨어 정보·센서·벤치마크를 한 곳에서 보여 줘요"
+   }
+  },
+  {
+   "category": "Hardware",
+   "desktop": "psensor",
+   "icon": "/usr/share/delayos/store/icons/psensor.svg",
+   "id": "psensor",
+   "name": "Psensor",
+   "pkg": "psensor",
+   "size": 1604444,
+   "source": "repo",
+   "summary": {
+    "en": "Temperature and fan graphs, like HWMonitor",
+    "ko": "HWMonitor처럼 온도와 팬 속도를 그래프로 보여 줘요"
+   }
+  },
+  {
+   "category": "Hardware",
+   "desktop": "ckb-next",
+   "icon": "/usr/share/delayos/store/icons/ckb-next.png",
+   "id": "ckb-next",
+   "name": "ckb-next",
+   "pkg": "ckb-next",
+   "size": 3213151,
+   "source": "repo",
+   "summary": {
+    "en": "RGB and keys for Corsair keyboards and mice, like iCUE",
+    "ko": "iCUE처럼 커세어 키보드·마우스의 조명과 키를 설정해요"
+   }
+  },
+  {
+   "category": "Hardware",
+   "desktop": "gsmartcontrol",
+   "icon": "/usr/share/delayos/store/icons/gsmartcontrol.png",
+   "id": "gsmartcontrol",
+   "name": "GSmartControl",
+   "pkg": "gsmartcontrol",
+   "size": 3323927,
+   "source": "repo",
+   "summary": {
+    "en": "Disk health (S.M.A.R.T.), like CrystalDiskInfo",
+    "ko": "CrystalDiskInfo처럼 디스크 건강 상태(S.M.A.R.T.)를 확인해요"
+   }
+  },
+  {
+   "category": "Hardware",
+   "desktop": "org.coolercontrol.CoolerControl",
+   "icon": "/usr/share/delayos/store/icons/org.coolercontrol.CoolerControl.svg",
+   "id": "org.coolercontrol.CoolerControl",
+   "name": "CoolerControl",
+   "pkg": "coolercontrol coolercontrold",
+   "size": 38342709,
+   "source": "repo",
+   "summary": {
+    "en": "Control fans, pumps and AIO coolers with curves",
+    "ko": "팬·펌프·수냉 쿨러를 온도 곡선으로 조절해요"
+   }
+  },
+  {
+   "category": "Hardware",
+   "desktop": "usbview",
+   "icon": "/usr/share/delayos/store/icons/usbview.svg",
+   "id": "usbview",
+   "name": "USBView",
+   "pkg": "usbview",
+   "size": 733926,
+   "source": "repo",
+   "summary": {
+    "en": "Show USB devices and how they are connected",
+    "ko": "연결된 USB 장치와 연결 구조를 보여 줘요"
+   }
+  },
+  {
+   "category": "Hardware",
+   "desktop": "org.gnome.DiskUtility",
+   "icon": "/usr/share/delayos/store/icons/org.gnome.DiskUtility.svg",
+   "id": "org.gnome.DiskUtility",
+   "name": "GNOME Disks",
+   "pkg": "gnome-disk-utility",
+   "size": 6871630,
+   "source": "repo",
+   "summary": {
+    "en": "Format disks, check health and benchmark drives",
+    "ko": "디스크 포맷·건강 확인·속도 측정을 한 번에"
+   }
+  },
+  {
+   "category": "Browsers",
+   "download": 163696092,
+   "icon": "/usr/share/delayos/store/icons/io.gitlab.librewolf-community.png",
+   "id": "io.gitlab.librewolf-community",
+   "name": "LibreWolf",
+   "pkg": "io.gitlab.librewolf-community",
+   "size": 504346112,
+   "source": "flathub",
+   "summary": {
+    "en": "Firefox-based browser focused on privacy",
+    "ko": "개인 정보 보호에 집중한 Firefox 기반 브라우저"
+   }
+  },
+  {
+   "category": "Browsers",
+   "download": 157754056,
+   "icon": "/usr/share/delayos/store/icons/one.ablaze.floorp.png",
+   "id": "one.ablaze.floorp",
+   "name": "Floorp",
+   "pkg": "one.ablaze.floorp",
+   "size": 388562432,
+   "source": "flathub",
+   "summary": {
+    "en": "Customizable Firefox-based browser",
+    "ko": "마음대로 꾸밀 수 있는 Firefox 기반 브라우저"
+   }
+  },
+  {
+   "category": "Browsers",
+   "download": 169121082,
+   "icon": "/usr/share/delayos/store/icons/app.zen_browser.zen.png",
+   "id": "app.zen_browser.zen",
+   "name": "Zen Browser",
+   "pkg": "app.zen_browser.zen",
+   "popular": true,
+   "size": 441282048,
+   "source": "flathub",
+   "summary": {
+    "en": "Calm Firefox-based browser with vertical tabs",
+    "ko": "세로 탭이 있는 깔끔한 Firefox 기반 브라우저"
+   }
+  },
+  {
+   "category": "Browsers",
+   "download": 186045498,
+   "icon": "/usr/share/delayos/store/icons/org.chromium.Chromium.png",
+   "id": "org.chromium.Chromium",
+   "name": "Chromium",
+   "pkg": "org.chromium.Chromium",
+   "popular": true,
+   "size": 483043840,
+   "source": "flathub",
+   "summary": {
+    "en": "Open-source browser that Chrome is built on",
+    "ko": "Chrome의 바탕이 되는 오픈 소스 브라우저"
+   }
+  },
+  {
+   "category": "Browsers",
+   "download": 103680934,
+   "icon": "/usr/share/delayos/store/icons/org.torproject.torbrowser-launcher.png",
+   "id": "org.torproject.torbrowser-launcher",
+   "name": "Tor Browser Launcher",
+   "pkg": "org.torproject.torbrowser-launcher",
+   "size": 294468608,
+   "source": "flathub",
+   "summary": {
+    "en": "Download and run Tor Browser for anonymous browsing",
+    "ko": "익명으로 인터넷을 쓰는 Tor 브라우저를 받아 실행해요"
+   }
+  },
+  {
+   "category": "Browsers",
+   "download": 167275701,
+   "icon": "/usr/share/delayos/store/icons/net.mullvad.MullvadBrowser.png",
+   "id": "net.mullvad.MullvadBrowser",
+   "name": "Mullvad Browser",
+   "pkg": "net.mullvad.MullvadBrowser",
+   "size": 306639360,
+   "source": "flathub",
+   "summary": {
+    "en": "Privacy browser from Mullvad and the Tor Project",
+    "ko": "멀바드와 Tor 프로젝트가 만든 개인 정보 보호 브라우저"
+   }
+  },
+  {
+   "category": "Browsers",
+   "download": 164506845,
+   "icon": "/usr/share/delayos/store/icons/net.waterfox.waterfox.png",
+   "id": "net.waterfox.waterfox",
+   "name": "Waterfox",
+   "pkg": "net.waterfox.waterfox",
+   "size": 517117952,
+   "source": "flathub",
+   "summary": {
+    "en": "Fast, private Firefox-based browser",
+    "ko": "빠르고 개인 정보를 지키는 Firefox 기반 브라우저"
+   }
+  },
+  {
+   "category": "Browsers",
+   "download": 14623570,
+   "icon": "/usr/share/delayos/store/icons/org.gnome.Epiphany.png",
+   "id": "org.gnome.Epiphany",
+   "name": "GNOME Web",
+   "pkg": "org.gnome.Epiphany",
+   "size": 64099840,
+   "source": "flathub",
+   "summary": {
+    "en": "Simple, clean web browser from GNOME",
+    "ko": "GNOME의 단순하고 깔끔한 웹 브라우저"
+   }
+  },
+  {
+   "category": "Browsers",
+   "download": 135607065,
+   "icon": "/usr/share/delayos/store/icons/org.kde.falkon.png",
+   "id": "org.kde.falkon",
+   "name": "Falkon",
+   "pkg": "org.kde.falkon",
+   "size": 311803904,
+   "source": "flathub",
+   "summary": {
+    "en": "Lightweight web browser from KDE",
+    "ko": "KDE의 가벼운 웹 브라우저"
+   }
+  },
+  {
+   "category": "Browsers",
+   "download": 180231278,
+   "icon": "/usr/share/delayos/store/icons/io.github.ungoogled_software.ungoogled_chromium.png",
+   "id": "io.github.ungoogled_software.ungoogled_chromium",
+   "name": "Ungoogled Chromium",
+   "pkg": "io.github.ungoogled_software.ungoogled_chromium",
+   "size": 408571904,
+   "source": "flathub",
+   "summary": {
+    "en": "Chromium without Google services",
+    "ko": "Google 서비스를 뺀 Chromium"
+   }
+  },
+  {
+   "category": "Chat",
+   "download": 146780405,
+   "icon": "/usr/share/delayos/store/icons/com.github.IsmaelMartinez.teams_for_linux.png",
+   "id": "com.github.IsmaelMartinez.teams_for_linux",
+   "name": "Portal for Teams",
+   "pkg": "com.github.IsmaelMartinez.teams_for_linux",
+   "size": 329376768,
+   "source": "flathub",
+   "summary": {
+    "en": "Unofficial Microsoft Teams client",
+    "ko": "Microsoft Teams 비공식 앱"
+   }
+  },
+  {
+   "category": "Chat",
+   "download": 131271699,
+   "icon": "/usr/share/delayos/store/icons/dev.vencord.Vesktop.png",
+   "id": "dev.vencord.Vesktop",
+   "name": "Vesktop",
+   "pkg": "dev.vencord.Vesktop",
+   "popular": true,
+   "size": 300937216,
+   "source": "flathub",
+   "summary": {
+    "en": "Discord with Vencord and better screen sharing on Linux",
+    "ko": "Vencord가 들어 있고 화면 공유가 잘 되는 Discord 앱"
+   }
+  },
+  {
+   "category": "Chat",
+   "download": 24477409,
+   "icon": "/usr/share/delayos/store/icons/so.libdb.dissent.png",
+   "id": "so.libdb.dissent",
+   "name": "Dissent",
+   "pkg": "so.libdb.dissent",
+   "size": 86093824,
+   "source": "flathub",
+   "summary": {
+    "en": "Lightweight native Discord client",
+    "ko": "가벼운 Discord 앱"
+   }
+  },
+  {
+   "category": "Chat",
+   "download": 181391968,
+   "icon": "/usr/share/delayos/store/icons/org.ferdium.Ferdium.png",
+   "id": "org.ferdium.Ferdium",
+   "name": "Ferdium",
+   "pkg": "org.ferdium.Ferdium",
+   "size": 539880448,
+   "source": "flathub",
+   "summary": {
+    "en": "All your messaging services in one window",
+    "ko": "여러 메신저를 한 창에서 써요"
+   }
+  },
+  {
+   "category": "Chat",
+   "download": 139591089,
+   "icon": "/usr/share/delayos/store/icons/com.mattermost.Desktop.png",
+   "id": "com.mattermost.Desktop",
+   "name": "Mattermost",
+   "pkg": "com.mattermost.Desktop",
+   "size": 315363328,
+   "source": "flathub",
+   "summary": {
+    "en": "Team chat for work",
+    "ko": "업무용 팀 채팅"
+   }
+  },
+  {
+   "category": "Chat",
+   "download": 134493046,
+   "icon": "/usr/share/delayos/store/icons/org.zulip.Zulip.png",
+   "id": "org.zulip.Zulip",
+   "name": "Zulip",
+   "pkg": "org.zulip.Zulip",
+   "size": 310126080,
+   "source": "flathub",
+   "summary": {
+    "en": "Team chat organized by topics",
+    "ko": "주제별로 정리되는 팀 채팅"
+   }
+  },
+  {
+   "category": "Chat",
+   "download": 110178282,
+   "icon": "/usr/share/delayos/store/icons/chat.revolt.RevoltDesktop.png",
+   "id": "chat.revolt.RevoltDesktop",
+   "name": "Revolt",
+   "pkg": "chat.revolt.RevoltDesktop",
+   "size": 287822848,
+   "source": "flathub",
+   "summary": {
+    "en": "Open-source chat with servers and channels",
+    "ko": "서버와 채널이 있는 오픈 소스 채팅"
+   }
+  },
+  {
+   "category": "Chat",
+   "download": 31229432,
+   "icon": "/usr/share/delayos/store/icons/org.gnome.Fractal.png",
+   "id": "org.gnome.Fractal",
+   "name": "Fractal",
+   "pkg": "org.gnome.Fractal",
+   "size": 79730176,
+   "source": "flathub",
+   "summary": {
+    "en": "Matrix chat for GNOME",
+    "ko": "GNOME용 Matrix 채팅"
+   }
+  },
+  {
+   "category": "Chat",
+   "download": 7639394,
+   "icon": "/usr/share/delayos/store/icons/org.kde.neochat.png",
+   "id": "org.kde.neochat",
+   "name": "NeoChat",
+   "pkg": "org.kde.neochat",
+   "size": 19631616,
+   "source": "flathub",
+   "summary": {
+    "en": "Matrix chat for KDE",
+    "ko": "KDE용 Matrix 채팅"
+   }
+  },
+  {
+   "category": "Chat",
+   "download": 98873728,
+   "icon": "/usr/share/delayos/store/icons/io.github.kukuruzka165.materialgram.png",
+   "id": "io.github.kukuruzka165.materialgram",
+   "name": "materialgram",
+   "pkg": "io.github.kukuruzka165.materialgram",
+   "size": 231603712,
+   "source": "flathub",
+   "summary": {
+    "en": "Telegram Desktop with a Material design",
+    "ko": "머티리얼 디자인의 Telegram 앱"
+   }
+  },
+  {
+   "category": "Chat",
+   "download": 151693792,
+   "icon": "/usr/share/delayos/store/icons/com.viber.Viber.png",
+   "id": "com.viber.Viber",
+   "name": "Viber",
+   "pkg": "com.viber.Viber",
+   "size": 157445088,
+   "source": "flathub",
+   "summary": {
+    "en": "Free calls and messages",
+    "ko": "무료 통화와 메시지"
+   }
+  },
+  {
+   "category": "Chat",
+   "download": 26309794,
+   "icon": "/usr/share/delayos/store/icons/org.squidowl.halloy.png",
+   "id": "org.squidowl.halloy",
+   "name": "Halloy",
+   "pkg": "org.squidowl.halloy",
+   "size": 57104896,
+   "source": "flathub",
+   "summary": {
+    "en": "Modern IRC client",
+    "ko": "요즘 스타일의 IRC 채팅"
+   }
+  },
+  {
+   "category": "Chat",
+   "download": 133377426,
+   "icon": "/usr/share/delayos/store/icons/org.jitsi.jitsi-meet.png",
+   "id": "org.jitsi.jitsi-meet",
+   "name": "Jitsi Meet",
+   "pkg": "org.jitsi.jitsi-meet",
+   "size": 342759936,
+   "source": "flathub",
+   "summary": {
+    "en": "Free, secure video meetings",
+    "ko": "무료로 쓰는 안전한 화상 회의"
+   }
+  },
+  {
+   "category": "Chat",
+   "download": 143122346,
+   "icon": "/usr/share/delayos/store/icons/com.ktechpit.whatsie.png",
+   "id": "com.ktechpit.whatsie",
+   "name": "Whatsie",
+   "pkg": "com.ktechpit.whatsie",
+   "size": 339074560,
+   "source": "flathub",
+   "summary": {
+    "en": "WhatsApp Web desktop client",
+    "ko": "WhatsApp Web 데스크톱 앱"
+   }
+  },
+  {
+   "category": "Chat",
+   "download": 171794355,
+   "icon": "/usr/share/delayos/store/icons/io.github.tobagin.karere.png",
+   "id": "io.github.tobagin.karere",
+   "name": "Karere",
+   "pkg": "io.github.tobagin.karere",
+   "size": 410942976,
+   "source": "flathub",
+   "summary": {
+    "en": "Chat on WhatsApp",
+    "ko": "WhatsApp 채팅 앱"
+   }
+  },
+  {
+   "category": "Chat",
+   "download": 34789430,
+   "icon": "/usr/share/delayos/store/icons/org.gajim.Gajim.png",
+   "id": "org.gajim.Gajim",
+   "name": "Gajim",
+   "pkg": "org.gajim.Gajim",
+   "size": 107004928,
+   "source": "flathub",
+   "summary": {
+    "en": "XMPP chat client",
+    "ko": "XMPP 채팅 앱"
+   }
+  },
+  {
+   "category": "Chat",
+   "download": 181891082,
+   "icon": "/usr/share/delayos/store/icons/chat.delta.desktop.png",
+   "id": "chat.delta.desktop",
+   "name": "Delta Chat",
+   "pkg": "chat.delta.desktop",
+   "size": 402198016,
+   "source": "flathub",
+   "summary": {
+    "en": "Private chat that works over email",
+    "ko": "이메일 위에서 동작하는 개인 메신저"
+   }
+  },
+  {
+   "category": "Chat",
+   "download": 164599992,
+   "icon": "/usr/share/delayos/store/icons/com.teamspeak.TeamSpeak.png",
+   "id": "com.teamspeak.TeamSpeak",
+   "name": "TeamSpeak",
+   "pkg": "com.teamspeak.TeamSpeak",
+   "size": 170596536,
+   "source": "flathub",
+   "summary": {
+    "en": "Voice chat for gamers",
+    "ko": "게이머용 음성 채팅"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 299974544,
+   "icon": "/usr/share/delayos/store/icons/tv.kodi.Kodi.png",
+   "id": "tv.kodi.Kodi",
+   "name": "Kodi",
+   "pkg": "tv.kodi.Kodi",
+   "popular": true,
+   "size": 583649280,
+   "source": "flathub",
+   "summary": {
+    "en": "Media center for movies, TV, music and photos",
+    "ko": "영화·TV·음악·사진을 모아 보는 미디어 센터"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 69945618,
+   "icon": "/usr/share/delayos/store/icons/io.github.celluloid_player.Celluloid.png",
+   "id": "io.github.celluloid_player.Celluloid",
+   "name": "Celluloid",
+   "pkg": "io.github.celluloid_player.Celluloid",
+   "size": 150310400,
+   "source": "flathub",
+   "summary": {
+    "en": "Simple video player based on mpv",
+    "ko": "mpv 기반의 간단한 동영상 플레이어"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 10967751,
+   "icon": "/usr/share/delayos/store/icons/org.kde.haruna.png",
+   "id": "org.kde.haruna",
+   "name": "Haruna",
+   "pkg": "org.kde.haruna",
+   "size": 20868096,
+   "source": "flathub",
+   "summary": {
+    "en": "Video player from KDE based on mpv",
+    "ko": "KDE의 mpv 기반 동영상 플레이어"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 5486750,
+   "icon": "/usr/share/delayos/store/icons/io.bassi.Amberol.png",
+   "id": "io.bassi.Amberol",
+   "name": "Amberol",
+   "pkg": "io.bassi.Amberol",
+   "size": 11759616,
+   "source": "flathub",
+   "summary": {
+    "en": "Small, simple music player",
+    "ko": "작고 단순한 음악 플레이어"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 5981521,
+   "icon": "/usr/share/delayos/store/icons/org.kde.elisa.png",
+   "id": "org.kde.elisa",
+   "name": "Elisa",
+   "pkg": "org.kde.elisa",
+   "size": 9577984,
+   "source": "flathub",
+   "summary": {
+    "en": "Music player from KDE",
+    "ko": "KDE의 음악 플레이어"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 13271281,
+   "icon": "/usr/share/delayos/store/icons/org.strawberrymusicplayer.strawberry.png",
+   "id": "org.strawberrymusicplayer.strawberry",
+   "name": "Strawberry",
+   "pkg": "org.strawberrymusicplayer.strawberry",
+   "size": 22632960,
+   "source": "flathub",
+   "summary": {
+    "en": "Music player for large collections",
+    "ko": "많은 음악을 정리하고 듣는 플레이어"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 202565775,
+   "icon": "/usr/share/delayos/store/icons/com.github.taiko2k.tauonmb.png",
+   "id": "com.github.taiko2k.tauonmb",
+   "name": "Tauon",
+   "pkg": "com.github.taiko2k.tauonmb",
+   "size": 499330560,
+   "source": "flathub",
+   "summary": {
+    "en": "Fast music player for big libraries",
+    "ko": "큰 음악 보관함에 맞는 빠른 플레이어"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 161774781,
+   "icon": "/usr/share/delayos/store/icons/com.mastermindzh.tidal-hifi.png",
+   "id": "com.mastermindzh.tidal-hifi",
+   "name": "TIDAL Hi-Fi",
+   "pkg": "com.mastermindzh.tidal-hifi",
+   "size": 373673472,
+   "source": "flathub",
+   "summary": {
+    "en": "TIDAL music app with Hi-Fi support",
+    "ko": "하이파이를 지원하는 TIDAL 음악 앱"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 136237991,
+   "icon": "/usr/share/delayos/store/icons/app.ytmdesktop.ytmdesktop.png",
+   "id": "app.ytmdesktop.ytmdesktop",
+   "name": "YTMDesktop",
+   "pkg": "app.ytmdesktop.ytmdesktop",
+   "size": 304735744,
+   "source": "flathub",
+   "summary": {
+    "en": "Desktop app for YouTube Music",
+    "ko": "YouTube Music 데스크톱 앱"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 7062160,
+   "icon": "/usr/share/delayos/store/icons/org.atheme.audacious.png",
+   "id": "org.atheme.audacious",
+   "name": "Audacious",
+   "pkg": "org.atheme.audacious",
+   "size": 16572928,
+   "source": "flathub",
+   "summary": {
+    "en": "Lightweight music player, Winamp style",
+    "ko": "윈앰프 느낌의 가벼운 음악 플레이어"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 57111991,
+   "icon": "/usr/share/delayos/store/icons/org.ardour.Ardour.png",
+   "id": "org.ardour.Ardour",
+   "name": "Ardour",
+   "pkg": "org.ardour.Ardour",
+   "size": 169770496,
+   "source": "flathub",
+   "summary": {
+    "en": "Professional audio recording and mixing",
+    "ko": "전문가용 녹음·믹싱 프로그램"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 47755549,
+   "icon": "/usr/share/delayos/store/icons/io.lmms.LMMS.png",
+   "id": "io.lmms.LMMS",
+   "name": "LMMS",
+   "pkg": "io.lmms.LMMS",
+   "size": 119988224,
+   "source": "flathub",
+   "summary": {
+    "en": "Make music with beats, synths and samples",
+    "ko": "비트·신시사이저·샘플로 음악 만들기"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 15646948,
+   "icon": "/usr/share/delayos/store/icons/fm.reaper.Reaper.png",
+   "id": "fm.reaper.Reaper",
+   "name": "REAPER",
+   "pkg": "fm.reaper.Reaper",
+   "size": 18679524,
+   "source": "flathub",
+   "summary": {
+    "en": "Powerful digital audio workstation",
+    "ko": "강력한 음악 작업용 DAW"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 1567739,
+   "icon": "/usr/share/delayos/store/icons/org.gnome.gitlab.YaLTeR.VideoTrimmer.png",
+   "id": "org.gnome.gitlab.YaLTeR.VideoTrimmer",
+   "name": "Video Trimmer",
+   "pkg": "org.gnome.gitlab.YaLTeR.VideoTrimmer",
+   "size": 2528768,
+   "source": "flathub",
+   "summary": {
+    "en": "Cut a part out of a video quickly",
+    "ko": "동영상의 일부분을 빠르게 잘라내요"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 1160398,
+   "icon": "/usr/share/delayos/store/icons/io.github.seadve.Kooha.png",
+   "id": "io.github.seadve.Kooha",
+   "name": "Kooha",
+   "pkg": "io.github.seadve.Kooha",
+   "size": 2544640,
+   "source": "flathub",
+   "summary": {
+    "en": "Simple screen recorder",
+    "ko": "간단한 화면 녹화"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 26845525,
+   "icon": "/usr/share/delayos/store/icons/com.dec05eba.gpu_screen_recorder.png",
+   "id": "com.dec05eba.gpu_screen_recorder",
+   "name": "GPU Screen Recorder",
+   "pkg": "com.dec05eba.gpu_screen_recorder",
+   "size": 65691648,
+   "source": "flathub",
+   "summary": {
+    "en": "Fast GPU screen recorder with instant replay, like ShadowPlay",
+    "ko": "섀도플레이처럼 GPU로 빠르게 녹화하고 리플레이를 저장해요"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 51877942,
+   "icon": "/usr/share/delayos/store/icons/com.github.wwmm.easyeffects.png",
+   "id": "com.github.wwmm.easyeffects",
+   "name": "Easy Effects",
+   "pkg": "com.github.wwmm.easyeffects",
+   "popular": true,
+   "size": 81015296,
+   "source": "flathub",
+   "summary": {
+    "en": "Equalizer and sound effects for all apps",
+    "ko": "모든 앱 소리에 이퀄라이저와 효과를 걸어요"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 636808,
+   "icon": "/usr/share/delayos/store/icons/org.rncbc.qpwgraph.png",
+   "id": "org.rncbc.qpwgraph",
+   "name": "qpwgraph",
+   "pkg": "org.rncbc.qpwgraph",
+   "size": 1309184,
+   "source": "flathub",
+   "summary": {
+    "en": "Connect audio devices and apps (PipeWire)",
+    "ko": "오디오 장치와 앱의 연결을 바꿔요 (PipeWire)"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 4312264,
+   "icon": "/usr/share/delayos/store/icons/org.gnome.Showtime.png",
+   "id": "org.gnome.Showtime",
+   "name": "Showtime",
+   "pkg": "org.gnome.Showtime",
+   "size": 4660224,
+   "source": "flathub",
+   "summary": {
+    "en": "Simple video player from GNOME",
+    "ko": "GNOME의 간단한 동영상 플레이어"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 6590607,
+   "icon": "/usr/share/delayos/store/icons/de.haeckerfelix.Shortwave.png",
+   "id": "de.haeckerfelix.Shortwave",
+   "name": "Shortwave",
+   "pkg": "de.haeckerfelix.Shortwave",
+   "size": 15388672,
+   "source": "flathub",
+   "summary": {
+    "en": "Listen to internet radio",
+    "ko": "인터넷 라디오 듣기"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 22869560,
+   "icon": "/usr/share/delayos/store/icons/com.github.rafostar.Clapper.png",
+   "id": "com.github.rafostar.Clapper",
+   "name": "Clapper",
+   "pkg": "com.github.rafostar.Clapper",
+   "size": 60684288,
+   "source": "flathub",
+   "summary": {
+    "en": "Modern video player",
+    "ko": "요즘 스타일의 동영상 플레이어"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 17761169,
+   "icon": "/usr/share/delayos/store/icons/org.tenacityaudio.Tenacity.png",
+   "id": "org.tenacityaudio.Tenacity",
+   "name": "Tenacity",
+   "pkg": "org.tenacityaudio.Tenacity",
+   "size": 46012416,
+   "source": "flathub",
+   "summary": {
+    "en": "Easy audio recording and editing",
+    "ko": "쉬운 녹음과 오디오 편집"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 108945100,
+   "icon": "/usr/share/delayos/store/icons/org.musescore.MuseScore.png",
+   "id": "org.musescore.MuseScore",
+   "name": "MuseScore",
+   "pkg": "org.musescore.MuseScore",
+   "size": 235580416,
+   "source": "flathub",
+   "summary": {
+    "en": "Write and play sheet music",
+    "ko": "악보를 쓰고 연주해 봐요"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 36032393,
+   "icon": "/usr/share/delayos/store/icons/org.mixxx.Mixxx.png",
+   "id": "org.mixxx.Mixxx",
+   "name": "Mixxx",
+   "pkg": "org.mixxx.Mixxx",
+   "size": 75735040,
+   "source": "flathub",
+   "summary": {
+    "en": "DJ software for live mixing",
+    "ko": "라이브 믹싱용 DJ 프로그램"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 134914462,
+   "icon": "/usr/share/delayos/store/icons/io.freetubeapp.FreeTube.png",
+   "id": "io.freetubeapp.FreeTube",
+   "name": "FreeTube",
+   "pkg": "io.freetubeapp.FreeTube",
+   "size": 313762304,
+   "source": "flathub",
+   "summary": {
+    "en": "Private YouTube client without ads",
+    "ko": "광고 없이 개인 정보를 지키는 YouTube 앱"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 297175789,
+   "icon": "/usr/share/delayos/store/icons/org.nickvision.tubeconverter.png",
+   "id": "org.nickvision.tubeconverter",
+   "name": "Parabolic",
+   "pkg": "org.nickvision.tubeconverter",
+   "size": 806613504,
+   "source": "flathub",
+   "summary": {
+    "en": "Download videos and music from the web",
+    "ko": "웹에서 동영상과 음악을 내려받아요"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 71533445,
+   "icon": "/usr/share/delayos/store/icons/com.makemkv.MakeMKV.png",
+   "id": "com.makemkv.MakeMKV",
+   "name": "MakeMKV",
+   "pkg": "com.makemkv.MakeMKV",
+   "size": 202897920,
+   "source": "flathub",
+   "summary": {
+    "en": "Copy DVDs and Blu-rays to video files",
+    "ko": "DVD·블루레이를 동영상 파일로 옮겨요"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 20616673,
+   "icon": "/usr/share/delayos/store/icons/org.avidemux.Avidemux.png",
+   "id": "org.avidemux.Avidemux",
+   "name": "Avidemux",
+   "pkg": "org.avidemux.Avidemux",
+   "size": 49350656,
+   "source": "flathub",
+   "summary": {
+    "en": "Simple video cutting, filtering and encoding",
+    "ko": "간단한 동영상 자르기·필터·변환"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 3846196,
+   "icon": "/usr/share/delayos/store/icons/org.gnome.Snapshot.png",
+   "id": "org.gnome.Snapshot",
+   "name": "Snapshot",
+   "pkg": "org.gnome.Snapshot",
+   "size": 6261760,
+   "source": "flathub",
+   "summary": {
+    "en": "Take photos and videos with your webcam",
+    "ko": "웹캠으로 사진과 동영상을 찍어요"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 16890009,
+   "icon": "/usr/share/delayos/store/icons/org.bunkus.mkvtoolnix-gui.png",
+   "id": "org.bunkus.mkvtoolnix-gui",
+   "name": "MKVToolNix",
+   "pkg": "org.bunkus.mkvtoolnix-gui",
+   "size": 38850560,
+   "source": "flathub",
+   "summary": {
+    "en": "Create and edit MKV video files",
+    "ko": "MKV 동영상 파일을 만들고 편집해요"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 5550656,
+   "icon": "/usr/share/delayos/store/icons/com.github.neithern.g4music.png",
+   "id": "com.github.neithern.g4music",
+   "name": "Gapless",
+   "pkg": "com.github.neithern.g4music",
+   "size": 6149632,
+   "source": "flathub",
+   "summary": {
+    "en": "Light, fast music player",
+    "ko": "가볍고 빠른 음악 플레이어"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 88930555,
+   "icon": "/usr/share/delayos/store/icons/com.github.KRTirtho.Spotube.png",
+   "id": "com.github.KRTirtho.Spotube",
+   "name": "Spotube",
+   "pkg": "com.github.KRTirtho.Spotube",
+   "size": 208791552,
+   "source": "flathub",
+   "summary": {
+    "en": "Open-source music streaming client",
+    "ko": "오픈 소스 음악 스트리밍 앱"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 130701565,
+   "icon": "/usr/share/delayos/store/icons/com.plexamp.Plexamp.png",
+   "id": "com.plexamp.Plexamp",
+   "name": "Plexamp",
+   "pkg": "com.plexamp.Plexamp",
+   "size": 343402496,
+   "source": "flathub",
+   "summary": {
+    "en": "Music player for your Plex library",
+    "ko": "Plex 음악 보관함을 듣는 플레이어"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 149398948,
+   "icon": "/usr/share/delayos/store/icons/com.github.vkohaupt.vokoscreenNG.png",
+   "id": "com.github.vkohaupt.vokoscreenNG",
+   "name": "vokoscreenNG",
+   "pkg": "com.github.vkohaupt.vokoscreenNG",
+   "size": 344441344,
+   "source": "flathub",
+   "summary": {
+    "en": "Screen recorder with webcam and audio",
+    "ko": "웹캠과 소리까지 담는 화면 녹화"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 49813730,
+   "icon": "/usr/share/delayos/store/icons/info.febvre.Komikku.png",
+   "id": "info.febvre.Komikku",
+   "name": "Komikku",
+   "pkg": "info.febvre.Komikku",
+   "size": 122259968,
+   "source": "flathub",
+   "summary": {
+    "en": "Read manga and comics online and offline",
+    "ko": "만화와 웹툰을 온라인·오프라인으로 읽어요"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 59765634,
+   "icon": "/usr/share/delayos/store/icons/org.kde.audiotube.png",
+   "id": "org.kde.audiotube",
+   "name": "AudioTube",
+   "pkg": "org.kde.audiotube",
+   "size": 131278848,
+   "source": "flathub",
+   "summary": {
+    "en": "YouTube Music player from KDE",
+    "ko": "KDE의 YouTube Music 플레이어"
+   }
+  },
+  {
+   "category": "Media",
+   "download": 223998,
+   "icon": "/usr/share/delayos/store/icons/org.gnome.SoundRecorder.png",
+   "id": "org.gnome.SoundRecorder",
+   "name": "GNOME Sound Recorder",
+   "pkg": "org.gnome.SoundRecorder",
+   "size": 442368,
+   "source": "flathub",
+   "summary": {
+    "en": "Record sounds with your microphone",
+    "ko": "마이크로 소리를 녹음해요"
+   }
+  },
+  {
+   "category": "Office",
+   "download": 11752557,
+   "icon": "/usr/share/delayos/store/icons/com.github.johnfactotum.Foliate.png",
+   "id": "com.github.johnfactotum.Foliate",
+   "name": "Foliate",
+   "pkg": "com.github.johnfactotum.Foliate",
+   "size": 20255232,
+   "source": "flathub",
+   "summary": {
+    "en": "Read e-books in a beautiful way",
+    "ko": "전자책을 보기 좋게 읽어요"
+   }
+  },
+  {
+   "category": "Office",
+   "download": 7202245,
+   "icon": "/usr/share/delayos/store/icons/io.github.alainm23.planify.png",
+   "id": "io.github.alainm23.planify",
+   "name": "Planify",
+   "pkg": "io.github.alainm23.planify",
+   "size": 17864704,
+   "source": "flathub",
+   "summary": {
+    "en": "To-do lists and task planner",
+    "ko": "할 일 목록과 일정 관리"
+   }
+  },
+  {
+   "category": "Office",
+   "download": 151471604,
+   "icon": "/usr/share/delayos/store/icons/com.super_productivity.SuperProductivity.png",
+   "id": "com.super_productivity.SuperProductivity",
+   "name": "Super Productivity",
+   "pkg": "com.super_productivity.SuperProductivity",
+   "size": 370721280,
+   "source": "flathub",
+   "summary": {
+    "en": "To-dos, time tracking and focus timer",
+    "ko": "할 일·시간 기록·집중 타이머"
+   }
+  },
+  {
+   "category": "Office",
+   "download": 26122043,
+   "icon": "/usr/share/delayos/store/icons/org.gnome.Evolution.png",
+   "id": "org.gnome.Evolution",
+   "name": "Evolution",
+   "pkg": "org.gnome.Evolution",
+   "size": 66042880,
+   "source": "flathub",
+   "summary": {
+    "en": "Email, calendar and contacts",
+    "ko": "메일·캘린더·연락처를 한 곳에서"
+   }
+  },
+  {
+   "category": "Office",
+   "download": 352708279,
+   "icon": "/usr/share/delayos/store/icons/com.calibre_ebook.calibre.png",
+   "id": "com.calibre_ebook.calibre",
+   "name": "calibre",
+   "pkg": "com.calibre_ebook.calibre",
+   "popular": true,
+   "size": 947205632,
+   "source": "flathub",
+   "summary": {
+    "en": "Manage, convert and read e-books",
+    "ko": "전자책을 정리하고 변환하고 읽어요"
+   }
+  },
+  {
+   "category": "Office",
+   "download": 146571412,
+   "icon": "/usr/share/delayos/store/icons/org.zotero.Zotero.png",
+   "id": "org.zotero.Zotero",
+   "name": "Zotero",
+   "pkg": "org.zotero.Zotero",
+   "size": 262278144,
+   "source": "flathub",
+   "summary": {
+    "en": "Collect, organize and cite research sources",
+    "ko": "논문·자료를 모으고 정리하고 인용해요"
+   }
+  },
+  {
+   "category": "Office",
+   "download": 116153763,
+   "icon": "/usr/share/delayos/store/icons/com.github.xournalpp.xournalpp.png",
+   "id": "com.github.xournalpp.xournalpp",
+   "name": "Xournal++",
+   "pkg": "com.github.xournalpp.xournalpp",
+   "size": 247782400,
+   "source": "flathub",
+   "summary": {
+    "en": "Handwritten notes and PDF annotation",
+    "ko": "손글씨 필기와 PDF 메모"
+   }
+  },
+  {
+   "category": "Office",
+   "download": 14484937,
+   "icon": "/usr/share/delayos/store/icons/org.gnumeric.Gnumeric.png",
+   "id": "org.gnumeric.Gnumeric",
+   "name": "Gnumeric",
+   "pkg": "org.gnumeric.Gnumeric",
+   "size": 33148928,
+   "source": "flathub",
+   "summary": {
+    "en": "Fast, light spreadsheet",
+    "ko": "빠르고 가벼운 스프레드시트"
+   }
+  },
+  {
+   "category": "Office",
+   "download": 17908126,
+   "icon": "/usr/share/delayos/store/icons/com.abisource.AbiWord.png",
+   "id": "com.abisource.AbiWord",
+   "name": "AbiWord",
+   "pkg": "com.abisource.AbiWord",
+   "size": 56001536,
+   "source": "flathub",
+   "summary": {
+    "en": "Light word processor",
+    "ko": "가벼운 문서 편집기"
+   }
+  },
+  {
+   "category": "Office",
+   "download": 183921865,
+   "icon": "/usr/share/delayos/store/icons/com.logseq.Logseq.png",
+   "id": "com.logseq.Logseq",
+   "name": "Logseq",
+   "pkg": "com.logseq.Logseq",
+   "size": 489228800,
+   "source": "flathub",
+   "summary": {
+    "en": "Outliner for notes and knowledge",
+    "ko": "생각과 지식을 정리하는 아웃라이너 노트"
+   }
+  },
+  {
+   "category": "Office",
+   "download": 197285434,
+   "icon": "/usr/share/delayos/store/icons/io.appflowy.AppFlowy.png",
+   "id": "io.appflowy.AppFlowy",
+   "name": "AppFlowy",
+   "pkg": "io.appflowy.AppFlowy",
+   "size": 459795456,
+   "source": "flathub",
+   "summary": {
+    "en": "Open-source workspace like Notion",
+    "ko": "Notion을 닮은 오픈 소스 작업 공간"
+   }
+  },
+  {
+   "category": "Office",
+   "download": 161678691,
+   "icon": "/usr/share/delayos/store/icons/org.standardnotes.standardnotes.png",
+   "id": "org.standardnotes.standardnotes",
+   "name": "Standard Notes",
+   "pkg": "org.standardnotes.standardnotes",
+   "size": 482436608,
+   "source": "flathub",
+   "summary": {
+    "en": "End-to-end encrypted notes",
+    "ko": "종단간 암호화되는 메모"
+   }
+  },
+  {
+   "category": "Office",
+   "download": 147725106,
+   "icon": "/usr/share/delayos/store/icons/com.simplenote.Simplenote.png",
+   "id": "com.simplenote.Simplenote",
+   "name": "Simplenote",
+   "pkg": "com.simplenote.Simplenote",
+   "size": 480217088,
+   "source": "flathub",
+   "summary": {
+    "en": "Simple notes synced everywhere",
+    "ko": "어디서나 동기화되는 간단한 메모"
+   }
+  },
+  {
+   "category": "Office",
+   "download": 14798927,
+   "icon": "/usr/share/delayos/store/icons/org.gnome.Papers.png",
+   "id": "org.gnome.Papers",
+   "name": "Papers",
+   "pkg": "org.gnome.Papers",
+   "size": 34738688,
+   "source": "flathub",
+   "summary": {
+    "en": "Read PDF and other documents",
+    "ko": "PDF 등 문서를 읽어요"
+   }
+  },
+  {
+   "category": "Office",
+   "download": 47685320,
+   "icon": "/usr/share/delayos/store/icons/com.github.jeromerobert.pdfarranger.png",
+   "id": "com.github.jeromerobert.pdfarranger",
+   "name": "PDF Arranger",
+   "pkg": "com.github.jeromerobert.pdfarranger",
+   "size": 138885120,
+   "source": "flathub",
+   "summary": {
+    "en": "Merge, split and rearrange PDF pages",
+    "ko": "PDF 페이지를 합치고 나누고 정리해요"
+   }
+  },
+  {
+   "category": "Office",
+   "download": 113376224,
+   "icon": "/usr/share/delayos/store/icons/org.gnucash.GnuCash.png",
+   "id": "org.gnucash.GnuCash",
+   "name": "GnuCash",
+   "pkg": "org.gnucash.GnuCash",
+   "size": 292244992,
+   "source": "flathub",
+   "summary": {
+    "en": "Personal and small business accounting",
+    "ko": "가계부와 소규모 회계"
+   }
+  },
+  {
+   "category": "Office",
+   "download": 20014698,
+   "icon": "/usr/share/delayos/store/icons/com.github.flxzt.rnote.png",
+   "id": "com.github.flxzt.rnote",
+   "name": "Rnote",
+   "pkg": "com.github.flxzt.rnote",
+   "size": 41398272,
+   "source": "flathub",
+   "summary": {
+    "en": "Handwritten notes and sketches with a pen",
+    "ko": "펜으로 필기하고 스케치해요"
+   }
+  },
+  {
+   "category": "Office",
+   "download": 126117853,
+   "icon": "/usr/share/delayos/store/icons/com.notesnook.Notesnook.png",
+   "id": "com.notesnook.Notesnook",
+   "name": "Notesnook",
+   "pkg": "com.notesnook.Notesnook",
+   "size": 302558720,
+   "source": "flathub",
+   "summary": {
+    "en": "Private, encrypted note-taking",
+    "ko": "암호화되는 개인 메모 앱"
+   }
+  },
+  {
+   "category": "Office",
+   "download": 264728072,
+   "icon": "/usr/share/delayos/store/icons/io.anytype.anytype.png",
+   "id": "io.anytype.anytype",
+   "name": "Anytype",
+   "pkg": "io.anytype.anytype",
+   "size": 628346880,
+   "source": "flathub",
+   "summary": {
+    "en": "Private, local-first workspace for notes and projects",
+    "ko": "내 기기에 먼저 저장되는 노트·프로젝트 작업 공간"
+   }
+  },
+  {
+   "category": "Office",
+   "download": 215366964,
+   "icon": "/usr/share/delayos/store/icons/org.triliumnotes.Trilium.png",
+   "id": "org.triliumnotes.Trilium",
+   "name": "Trilium Notes",
+   "pkg": "org.triliumnotes.Trilium",
+   "size": 484963328,
+   "source": "flathub",
+   "summary": {
+    "en": "Notes organized in a tree for big knowledge bases",
+    "ko": "나무 구조로 정리하는 지식 노트"
+   }
+  },
+  {
+   "category": "Office",
+   "download": 251213650,
+   "icon": "/usr/share/delayos/store/icons/net.xmind.XMind.png",
+   "id": "net.xmind.XMind",
+   "name": "Xmind",
+   "pkg": "net.xmind.XMind",
+   "size": 540511744,
+   "source": "flathub",
+   "summary": {
+    "en": "Mind maps and brainstorming",
+    "ko": "마인드맵과 브레인스토밍"
+   }
+  },
+  {
+   "category": "Office",
+   "download": 11469123,
+   "icon": "/usr/share/delayos/store/icons/org.gnome.Geary.png",
+   "id": "org.gnome.Geary",
+   "name": "Geary",
+   "pkg": "org.gnome.Geary",
+   "size": 27991040,
+   "source": "flathub",
+   "summary": {
+    "en": "Simple email app",
+    "ko": "간단한 메일 앱"
+   }
+  },
+  {
+   "category": "Office",
+   "download": 136213985,
+   "icon": "/usr/share/delayos/store/icons/eu.betterbird.Betterbird.png",
+   "id": "eu.betterbird.Betterbird",
+   "name": "Betterbird",
+   "pkg": "eu.betterbird.Betterbird",
+   "size": 366333440,
+   "source": "flathub",
+   "summary": {
+    "en": "Thunderbird with extra fixes and features",
+    "ko": "기능과 수정이 더해진 Thunderbird"
+   }
+  },
+  {
+   "category": "Office",
+   "download": 185044072,
+   "icon": "/usr/share/delayos/store/icons/com.getmailspring.Mailspring.png",
+   "id": "com.getmailspring.Mailspring",
+   "name": "Mailspring",
+   "pkg": "com.getmailspring.Mailspring",
+   "size": 463543808,
+   "source": "flathub",
+   "summary": {
+    "en": "Fast, modern email app",
+    "ko": "빠르고 깔끔한 메일 앱"
+   }
+  },
+  {
+   "category": "Office",
+   "download": 4445844,
+   "icon": "/usr/share/delayos/store/icons/io.github.mrvladus.List.png",
+   "id": "io.github.mrvladus.List",
+   "name": "Errands",
+   "pkg": "io.github.mrvladus.List",
+   "size": 11575808,
+   "source": "flathub",
+   "summary": {
+    "en": "Simple to-do list",
+    "ko": "간단한 할 일 목록"
+   }
+  },
+  {
+   "category": "Office",
+   "download": 6167445,
+   "icon": "/usr/share/delayos/store/icons/org.gnome.Calendar.png",
+   "id": "org.gnome.Calendar",
+   "name": "GNOME Calendar",
+   "pkg": "org.gnome.Calendar",
+   "size": 16664064,
+   "source": "flathub",
+   "summary": {
+    "en": "Calendar for your events",
+    "ko": "일정을 관리하는 캘린더"
+   }
+  },
+  {
+   "category": "Office",
+   "download": 152401721,
+   "icon": "/usr/share/delayos/store/icons/com.ticktick.TickTick.png",
+   "id": "com.ticktick.TickTick",
+   "name": "TickTick",
+   "pkg": "com.ticktick.TickTick",
+   "size": 168195385,
+   "source": "flathub",
+   "summary": {
+    "en": "To-do list and calendar",
+    "ko": "할 일 목록과 캘린더"
+   }
+  },
+  {
+   "category": "Office",
+   "download": 41926822,
+   "icon": "/usr/share/delayos/store/icons/rocks.koreader.KOReader.png",
+   "id": "rocks.koreader.KOReader",
+   "name": "KOReader",
+   "pkg": "rocks.koreader.KOReader",
+   "size": 90482176,
+   "source": "flathub",
+   "summary": {
+    "en": "E-book and PDF reader",
+    "ko": "전자책과 PDF 리더"
+   }
+  },
+  {
+   "category": "Office",
+   "download": 1204232892,
+   "icon": "/usr/share/delayos/store/icons/net.mkiol.SpeechNote.png",
+   "id": "net.mkiol.SpeechNote",
+   "name": "Speech Note",
+   "pkg": "net.mkiol.SpeechNote",
+   "size": 3887127552,
+   "source": "flathub",
+   "summary": {
+    "en": "Offline speech-to-text, text-to-speech and translation",
+    "ko": "오프라인 받아쓰기·읽어 주기·번역"
+   }
+  },
+  {
+   "category": "Creative",
+   "download": 57475274,
+   "icon": "/usr/share/delayos/store/icons/com.github.PintaProject.Pinta.png",
+   "id": "com.github.PintaProject.Pinta",
+   "name": "Pinta",
+   "pkg": "com.github.PintaProject.Pinta",
+   "size": 131712000,
+   "source": "flathub",
+   "summary": {
+    "en": "Easy image editor, like Paint.NET",
+    "ko": "Paint.NET처럼 쉬운 그림 편집기"
+   }
+  },
+  {
+   "category": "Creative",
+   "download": 105060880,
+   "icon": "/usr/share/delayos/store/icons/com.rawtherapee.RawTherapee.png",
+   "id": "com.rawtherapee.RawTherapee",
+   "name": "RawTherapee",
+   "pkg": "com.rawtherapee.RawTherapee",
+   "size": 166087168,
+   "source": "flathub",
+   "summary": {
+    "en": "Develop RAW photos",
+    "ko": "RAW 사진 현상"
+   }
+  },
+  {
+   "category": "Creative",
+   "download": 370410532,
+   "icon": "/usr/share/delayos/store/icons/org.kde.digikam.png",
+   "id": "org.kde.digikam",
+   "name": "digiKam",
+   "pkg": "org.kde.digikam",
+   "size": 990212096,
+   "source": "flathub",
+   "summary": {
+    "en": "Organize and edit large photo collections",
+    "ko": "많은 사진을 정리하고 편집해요"
+   }
+  },
+  {
+   "category": "Creative",
+   "download": 238097428,
+   "icon": "/usr/share/delayos/store/icons/org.openshot.OpenShot.png",
+   "id": "org.openshot.OpenShot",
+   "name": "OpenShot",
+   "pkg": "org.openshot.OpenShot",
+   "size": 529532928,
+   "source": "flathub",
+   "summary": {
+    "en": "Easy video editor",
+    "ko": "쉬운 동영상 편집기"
+   }
+  },
+  {
+   "category": "Creative",
+   "download": 196164837,
+   "icon": "/usr/share/delayos/store/icons/org.pitivi.Pitivi.png",
+   "id": "org.pitivi.Pitivi",
+   "name": "Pitivi",
+   "pkg": "org.pitivi.Pitivi",
+   "size": 589895168,
+   "source": "flathub",
+   "summary": {
+    "en": "Simple video editor",
+    "ko": "간단한 동영상 편집기"
+   }
+  },
+  {
+   "category": "Creative",
+   "download": 215303702,
+   "icon": "/usr/share/delayos/store/icons/fr.natron.Natron.png",
+   "id": "fr.natron.Natron",
+   "name": "Natron",
+   "pkg": "fr.natron.Natron",
+   "size": 607410176,
+   "source": "flathub",
+   "summary": {
+    "en": "Node-based compositing for visual effects",
+    "ko": "노드 기반 영상 합성·특수 효과"
+   }
+  },
+  {
+   "category": "Creative",
+   "download": 322655007,
+   "icon": "/usr/share/delayos/store/icons/org.upscayl.Upscayl.png",
+   "id": "org.upscayl.Upscayl",
+   "name": "Upscayl",
+   "pkg": "org.upscayl.Upscayl",
+   "size": 642576384,
+   "source": "flathub",
+   "summary": {
+    "en": "Enlarge images with AI",
+    "ko": "AI로 이미지를 선명하게 키워요"
+   }
+  },
+  {
+   "category": "Creative",
+   "download": 420002284,
+   "icon": "/usr/share/delayos/store/icons/org.freecad.FreeCAD.png",
+   "id": "org.freecad.FreeCAD",
+   "name": "FreeCAD",
+   "pkg": "org.freecad.FreeCAD",
+   "size": 1339232256,
+   "source": "flathub",
+   "summary": {
+    "en": "3D parametric CAD modeler",
+    "ko": "3D 설계(CAD) 프로그램"
+   }
+  },
+  {
+   "category": "Creative",
+   "download": 68063192,
+   "icon": "/usr/share/delayos/store/icons/org.librecad.librecad.png",
+   "id": "org.librecad.librecad",
+   "name": "LibreCAD",
+   "pkg": "org.librecad.librecad",
+   "size": 246667264,
+   "source": "flathub",
+   "summary": {
+    "en": "2D CAD drawing",
+    "ko": "2D 도면 그리기"
+   }
+  },
+  {
+   "category": "Creative",
+   "download": 12841874,
+   "icon": "/usr/share/delayos/store/icons/org.openscad.OpenSCAD.png",
+   "id": "org.openscad.OpenSCAD",
+   "name": "OpenSCAD",
+   "pkg": "org.openscad.OpenSCAD",
+   "size": 30933504,
+   "source": "flathub",
+   "summary": {
+    "en": "3D models made with code",
+    "ko": "코드로 만드는 3D 모델"
+   }
+  },
+  {
+   "category": "Creative",
+   "download": 132880778,
+   "icon": "/usr/share/delayos/store/icons/com.prusa3d.PrusaSlicer.png",
+   "id": "com.prusa3d.PrusaSlicer",
+   "name": "PrusaSlicer",
+   "pkg": "com.prusa3d.PrusaSlicer",
+   "size": 286006784,
+   "source": "flathub",
+   "summary": {
+    "en": "Prepare 3D prints (slicer)",
+    "ko": "3D 프린팅 준비 (슬라이서)"
+   }
+  },
+  {
+   "category": "Creative",
+   "download": 366460025,
+   "icon": "/usr/share/delayos/store/icons/com.ultimaker.cura.png",
+   "id": "com.ultimaker.cura",
+   "name": "UltiMaker Cura",
+   "pkg": "com.ultimaker.cura",
+   "size": 988852736,
+   "source": "flathub",
+   "summary": {
+    "en": "3D printing slicer from UltiMaker",
+    "ko": "UltiMaker의 3D 프린팅 슬라이서"
+   }
+  },
+  {
+   "category": "Creative",
+   "download": 380193752,
+   "icon": "/usr/share/delayos/store/icons/com.bambulab.BambuStudio.png",
+   "id": "com.bambulab.BambuStudio",
+   "name": "Bambu Studio",
+   "pkg": "com.bambulab.BambuStudio",
+   "size": 1013624320,
+   "source": "flathub",
+   "summary": {
+    "en": "Slicer for Bambu Lab 3D printers",
+    "ko": "뱀부랩 3D 프린터용 슬라이서"
+   }
+  },
+  {
+   "category": "Creative",
+   "download": 252091234,
+   "icon": "/usr/share/delayos/store/icons/com.orcaslicer.OrcaSlicer.png",
+   "id": "com.orcaslicer.OrcaSlicer",
+   "name": "OrcaSlicer",
+   "pkg": "com.orcaslicer.OrcaSlicer",
+   "size": 630349824,
+   "source": "flathub",
+   "summary": {
+    "en": "3D printing slicer for many printers",
+    "ko": "여러 3D 프린터를 지원하는 슬라이서"
+   }
+  },
+  {
+   "category": "Creative",
+   "download": 15972851,
+   "icon": "/usr/share/delayos/store/icons/com.github.libresprite.LibreSprite.png",
+   "id": "com.github.libresprite.LibreSprite",
+   "name": "LibreSprite",
+   "pkg": "com.github.libresprite.LibreSprite",
+   "size": 30676992,
+   "source": "flathub",
+   "summary": {
+    "en": "Pixel art and sprite animation",
+    "ko": "픽셀 아트와 스프라이트 애니메이션"
+   }
+  },
+  {
+   "category": "Creative",
+   "download": 45892373,
+   "icon": "/usr/share/delayos/store/icons/com.orama_interactive.Pixelorama.png",
+   "id": "com.orama_interactive.Pixelorama",
+   "name": "Pixelorama",
+   "pkg": "com.orama_interactive.Pixelorama",
+   "size": 108325888,
+   "source": "flathub",
+   "summary": {
+    "en": "Pixel art editor",
+    "ko": "픽셀 아트 편집기"
+   }
+  },
+  {
+   "category": "Creative",
+   "download": 28834371,
+   "icon": "/usr/share/delayos/store/icons/org.mypaint.MyPaint.png",
+   "id": "org.mypaint.MyPaint",
+   "name": "MyPaint",
+   "pkg": "org.mypaint.MyPaint",
+   "size": 85899776,
+   "source": "flathub",
+   "summary": {
+    "en": "Digital painting with a simple canvas",
+    "ko": "단순한 캔버스의 디지털 페인팅"
+   }
+  },
+  {
+   "category": "Creative",
+   "download": 74209248,
+   "icon": "/usr/share/delayos/store/icons/io.github.jliljebl.Flowblade.png",
+   "id": "io.github.jliljebl.Flowblade",
+   "name": "Flowblade",
+   "pkg": "io.github.jliljebl.Flowblade",
+   "size": 215366144,
+   "source": "flathub",
+   "summary": {
+    "en": "Multitrack video editor",
+    "ko": "멀티트랙 동영상 편집기"
+   }
+  },
+  {
+   "category": "Creative",
+   "download": 35182156,
+   "icon": "/usr/share/delayos/store/icons/org.synfig.SynfigStudio.png",
+   "id": "org.synfig.SynfigStudio",
+   "name": "Synfig Studio",
+   "pkg": "org.synfig.SynfigStudio",
+   "size": 95652352,
+   "source": "flathub",
+   "summary": {
+    "en": "2D animation",
+    "ko": "2D 애니메이션 제작"
+   }
+  },
+  {
+   "category": "Creative",
+   "download": 1339988,
+   "icon": "/usr/share/delayos/store/icons/org.kde.kolourpaint.png",
+   "id": "org.kde.kolourpaint",
+   "name": "KolourPaint",
+   "pkg": "org.kde.kolourpaint",
+   "size": 2479616,
+   "source": "flathub",
+   "summary": {
+    "en": "Simple paint program, like MS Paint",
+    "ko": "그림판처럼 간단한 그림 프로그램"
+   }
+  },
+  {
+   "category": "Creative",
+   "download": 6755727,
+   "icon": "/usr/share/delayos/store/icons/org.gnome.Loupe.png",
+   "id": "org.gnome.Loupe",
+   "name": "Loupe",
+   "pkg": "org.gnome.Loupe",
+   "size": 14129664,
+   "source": "flathub",
+   "summary": {
+    "en": "Fast, simple image viewer",
+    "ko": "빠르고 간단한 사진 보기"
+   }
+  },
+  {
+   "category": "Creative",
+   "download": 8107715,
+   "icon": "/usr/share/delayos/store/icons/org.kde.gwenview.png",
+   "id": "org.kde.gwenview",
+   "name": "Gwenview",
+   "pkg": "org.kde.gwenview",
+   "size": 19313152,
+   "source": "flathub",
+   "summary": {
+    "en": "Image viewer from KDE",
+    "ko": "KDE의 사진 보기"
+   }
+  },
+  {
+   "category": "Creative",
+   "download": 13955594,
+   "icon": "/usr/share/delayos/store/icons/org.gnome.Shotwell.png",
+   "id": "org.gnome.Shotwell",
+   "name": "Shotwell",
+   "pkg": "org.gnome.Shotwell",
+   "size": 27757568,
+   "source": "flathub",
+   "summary": {
+    "en": "Organize and touch up photos",
+    "ko": "사진을 정리하고 간단히 보정해요"
+   }
+  },
+  {
+   "category": "Creative",
+   "download": 1569476,
+   "icon": "/usr/share/delayos/store/icons/com.github.huluti.Curtail.png",
+   "id": "com.github.huluti.Curtail",
+   "name": "Curtail",
+   "pkg": "com.github.huluti.Curtail",
+   "size": 3290624,
+   "source": "flathub",
+   "summary": {
+    "en": "Compress images to save space",
+    "ko": "이미지 용량을 줄여요"
+   }
+  },
+  {
+   "category": "Creative",
+   "download": 149259741,
+   "icon": "/usr/share/delayos/store/icons/net.scribus.Scribus.png",
+   "id": "net.scribus.Scribus",
+   "name": "Scribus",
+   "pkg": "net.scribus.Scribus",
+   "size": 288783872,
+   "source": "flathub",
+   "summary": {
+    "en": "Desktop publishing for flyers, books and magazines",
+    "ko": "전단·책·잡지 편집 디자인"
+   }
+  },
+  {
+   "category": "Creative",
+   "download": 9962166,
+   "icon": "/usr/share/delayos/store/icons/org.fontforge.FontForge.png",
+   "id": "org.fontforge.FontForge",
+   "name": "FontForge",
+   "pkg": "org.fontforge.FontForge",
+   "size": 29048832,
+   "source": "flathub",
+   "summary": {
+    "en": "Create and edit fonts",
+    "ko": "글꼴을 만들고 편집해요"
+   }
+  },
+  {
+   "category": "Creative",
+   "download": 603684766,
+   "icon": "/usr/share/delayos/store/icons/org.kicad.KiCad.png",
+   "id": "org.kicad.KiCad",
+   "name": "KiCad",
+   "pkg": "org.kicad.KiCad",
+   "size": 1252953088,
+   "source": "flathub",
+   "summary": {
+    "en": "Electronics and circuit board design",
+    "ko": "전자 회로와 PCB 설계"
+   }
+  },
+  {
+   "category": "Creative",
+   "download": 73426321,
+   "icon": "/usr/share/delayos/store/icons/com.sweethome3d.Sweethome3d.png",
+   "id": "com.sweethome3d.Sweethome3d",
+   "name": "Sweet Home 3D",
+   "pkg": "com.sweethome3d.Sweethome3d",
+   "size": 151567360,
+   "source": "flathub",
+   "summary": {
+    "en": "Plan your home and furniture in 3D",
+    "ko": "집과 가구 배치를 3D로 설계해요"
+   }
+  },
+  {
+   "category": "Creative",
+   "download": 50090084,
+   "icon": "/usr/share/delayos/store/icons/io.gitlab.theevilskeleton.Upscaler.png",
+   "id": "io.gitlab.theevilskeleton.Upscaler",
+   "name": "Upscaler",
+   "pkg": "io.gitlab.theevilskeleton.Upscaler",
+   "size": 68813312,
+   "source": "flathub",
+   "summary": {
+    "en": "Upscale and sharpen images",
+    "ko": "이미지를 크게 하고 선명하게"
+   }
+  },
+  {
+   "category": "Creative",
+   "download": 4316786,
+   "icon": "/usr/share/delayos/store/icons/org.kde.glaxnimate.png",
+   "id": "org.kde.glaxnimate",
+   "name": "Glaxnimate",
+   "pkg": "org.kde.glaxnimate",
+   "size": 11085824,
+   "source": "flathub",
+   "summary": {
+    "en": "Vector animation and motion graphics",
+    "ko": "벡터 애니메이션과 모션 그래픽"
+   }
+  },
+  {
+   "category": "Creative",
+   "download": 139614566,
+   "icon": "/usr/share/delayos/store/icons/net.blockbench.Blockbench.png",
+   "id": "net.blockbench.Blockbench",
+   "name": "Blockbench",
+   "pkg": "net.blockbench.Blockbench",
+   "size": 370635776,
+   "source": "flathub",
+   "summary": {
+    "en": "Low-poly 3D models for Minecraft and games",
+    "ko": "마인크래프트·게임용 로우폴리 3D 모델링"
+   }
+  },
+  {
+   "category": "Creative",
+   "download": 4479352,
+   "icon": "/usr/share/delayos/store/icons/io.github.guillaumechereau.Goxel.png",
+   "id": "io.github.guillaumechereau.Goxel",
+   "name": "Goxel",
+   "pkg": "io.github.guillaumechereau.Goxel",
+   "size": 7243264,
+   "source": "flathub",
+   "summary": {
+    "en": "Voxel 3D editor",
+    "ko": "복셀 3D 편집기"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 99803257,
+   "icon": "/usr/share/delayos/store/icons/dev.zed.Zed.png",
+   "id": "dev.zed.Zed",
+   "name": "Zed",
+   "pkg": "dev.zed.Zed",
+   "popular": true,
+   "size": 254491136,
+   "source": "flathub",
+   "summary": {
+    "en": "Fast code editor with AI and collaboration",
+    "ko": "AI와 협업 기능이 있는 빠른 코드 편집기"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 24656169,
+   "icon": "/usr/share/delayos/store/icons/com.sublimehq.SublimeText.png",
+   "id": "com.sublimehq.SublimeText",
+   "name": "Sublime Text",
+   "pkg": "com.sublimehq.SublimeText",
+   "size": 27079465,
+   "source": "flathub",
+   "summary": {
+    "en": "Sophisticated text editor for code",
+    "ko": "코드용 세련된 텍스트 편집기"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 29557697,
+   "icon": "/usr/share/delayos/store/icons/dev.neovide.neovide.png",
+   "id": "dev.neovide.neovide",
+   "name": "Neovide",
+   "pkg": "dev.neovide.neovide",
+   "size": 86100480,
+   "source": "flathub",
+   "summary": {
+    "en": "Graphical Neovim with smooth animations",
+    "ko": "부드러운 애니메이션의 Neovim 창"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 10156104,
+   "icon": "/usr/share/delayos/store/icons/org.kde.kate.png",
+   "id": "org.kde.kate",
+   "name": "Kate",
+   "pkg": "org.kde.kate",
+   "size": 22681600,
+   "source": "flathub",
+   "summary": {
+    "en": "Advanced text and code editor from KDE",
+    "ko": "KDE의 고급 텍스트·코드 편집기"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 152934233,
+   "icon": "/usr/share/delayos/store/icons/org.gnome.Builder.png",
+   "id": "org.gnome.Builder",
+   "name": "GNOME Builder",
+   "pkg": "org.gnome.Builder",
+   "size": 470880256,
+   "source": "flathub",
+   "summary": {
+    "en": "IDE for GNOME apps",
+    "ko": "GNOME 앱 개발 도구"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 1596591333,
+   "icon": "/usr/share/delayos/store/icons/com.google.AndroidStudio.png",
+   "id": "com.google.AndroidStudio",
+   "name": "Android Studio",
+   "pkg": "com.google.AndroidStudio",
+   "size": 1623941349,
+   "source": "flathub",
+   "summary": {
+    "en": "Official IDE for Android apps",
+    "ko": "안드로이드 앱 공식 개발 도구"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 683102566,
+   "icon": "/usr/share/delayos/store/icons/com.jetbrains.PyCharm-Community.png",
+   "id": "com.jetbrains.PyCharm-Community",
+   "name": "PyCharm OSS",
+   "pkg": "com.jetbrains.PyCharm-Community",
+   "size": 2106188288,
+   "source": "flathub",
+   "summary": {
+    "en": "Python IDE from JetBrains",
+    "ko": "JetBrains의 Python 개발 도구"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 2095514310,
+   "icon": "/usr/share/delayos/store/icons/com.jetbrains.CLion.png",
+   "id": "com.jetbrains.CLion",
+   "name": "CLion",
+   "pkg": "com.jetbrains.CLion",
+   "size": 2096900806,
+   "source": "flathub",
+   "summary": {
+    "en": "C and C++ IDE from JetBrains",
+    "ko": "JetBrains의 C·C++ 개발 도구"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 1220962051,
+   "icon": "/usr/share/delayos/store/icons/com.jetbrains.WebStorm.png",
+   "id": "com.jetbrains.WebStorm",
+   "name": "WebStorm",
+   "pkg": "com.jetbrains.WebStorm",
+   "size": 3566557184,
+   "source": "flathub",
+   "summary": {
+    "en": "JavaScript and TypeScript IDE from JetBrains",
+    "ko": "JetBrains의 JavaScript·TypeScript 개발 도구"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 2754848744,
+   "icon": "/usr/share/delayos/store/icons/com.jetbrains.Rider.png",
+   "id": "com.jetbrains.Rider",
+   "name": "Rider",
+   "pkg": "com.jetbrains.Rider",
+   "size": 7941073408,
+   "source": "flathub",
+   "summary": {
+    "en": ".NET and game development IDE from JetBrains",
+    "ko": "JetBrains의 .NET·게임 개발 도구"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 1369242865,
+   "icon": "/usr/share/delayos/store/icons/com.jetbrains.GoLand.png",
+   "id": "com.jetbrains.GoLand",
+   "name": "GoLand",
+   "pkg": "com.jetbrains.GoLand",
+   "size": 4306619904,
+   "source": "flathub",
+   "summary": {
+    "en": "Go IDE from JetBrains",
+    "ko": "JetBrains의 Go 개발 도구"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 1458404380,
+   "icon": "/usr/share/delayos/store/icons/com.jetbrains.RustRover.png",
+   "id": "com.jetbrains.RustRover",
+   "name": "RustRover",
+   "pkg": "com.jetbrains.RustRover",
+   "size": 4134789632,
+   "source": "flathub",
+   "summary": {
+    "en": "Rust IDE from JetBrains",
+    "ko": "JetBrains의 Rust 개발 도구"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 165804880,
+   "icon": "/usr/share/delayos/store/icons/io.dbeaver.DBeaverCommunity.png",
+   "id": "io.dbeaver.DBeaverCommunity",
+   "name": "DBeaver Community",
+   "pkg": "io.dbeaver.DBeaverCommunity",
+   "size": 314590720,
+   "source": "flathub",
+   "summary": {
+    "en": "Universal database tool",
+    "ko": "여러 데이터베이스를 다루는 도구"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 319696509,
+   "icon": "/usr/share/delayos/store/icons/io.beekeeperstudio.Studio.png",
+   "id": "io.beekeeperstudio.Studio",
+   "name": "Beekeeper Studio",
+   "pkg": "io.beekeeperstudio.Studio",
+   "size": 1188015616,
+   "source": "flathub",
+   "summary": {
+    "en": "Easy SQL editor and database manager",
+    "ko": "쉬운 SQL 편집기와 DB 관리"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 633141356,
+   "icon": "/usr/share/delayos/store/icons/rest.insomnia.Insomnia.png",
+   "id": "rest.insomnia.Insomnia",
+   "name": "Insomnia",
+   "pkg": "rest.insomnia.Insomnia",
+   "size": 1634999296,
+   "source": "flathub",
+   "summary": {
+    "en": "Design and test APIs",
+    "ko": "API를 설계하고 테스트해요"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 193152391,
+   "icon": "/usr/share/delayos/store/icons/com.usebruno.Bruno.png",
+   "id": "com.usebruno.Bruno",
+   "name": "Bruno",
+   "pkg": "com.usebruno.Bruno",
+   "size": 232474503,
+   "source": "flathub",
+   "summary": {
+    "en": "Offline-first API client",
+    "ko": "오프라인 우선 API 클라이언트"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 5699250,
+   "icon": "/usr/share/delayos/store/icons/org.gnome.meld.png",
+   "id": "org.gnome.meld",
+   "name": "Meld",
+   "pkg": "org.gnome.meld",
+   "size": 13089280,
+   "source": "flathub",
+   "summary": {
+    "en": "Compare and merge files and folders",
+    "ko": "파일과 폴더를 비교하고 합쳐요"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 13727996,
+   "icon": "/usr/share/delayos/store/icons/com.sublimemerge.App.png",
+   "id": "com.sublimemerge.App",
+   "name": "Sublime Merge",
+   "pkg": "com.sublimemerge.App",
+   "size": 30498556,
+   "source": "flathub",
+   "summary": {
+    "en": "Fast Git client from the makers of Sublime Text",
+    "ko": "Sublime Text 제작사의 빠른 Git 앱"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 89329037,
+   "icon": "/usr/share/delayos/store/icons/org.godotengine.Godot.png",
+   "id": "org.godotengine.Godot",
+   "name": "Godot Engine",
+   "pkg": "org.godotengine.Godot",
+   "size": 171808768,
+   "source": "flathub",
+   "summary": {
+    "en": "Free, open-source 2D and 3D game engine",
+    "ko": "무료 오픈 소스 2D·3D 게임 엔진"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 212386241,
+   "icon": "/usr/share/delayos/store/icons/cc.arduino.IDE2.png",
+   "id": "cc.arduino.IDE2",
+   "name": "Arduino IDE",
+   "pkg": "cc.arduino.IDE2",
+   "size": 590274048,
+   "source": "flathub",
+   "summary": {
+    "en": "Program Arduino boards",
+    "ko": "아두이노 보드 프로그래밍"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 306531230,
+   "icon": "/usr/share/delayos/store/icons/io.qt.QtCreator.png",
+   "id": "io.qt.QtCreator",
+   "name": "Qt Creator",
+   "pkg": "io.qt.QtCreator",
+   "size": 808660992,
+   "source": "flathub",
+   "summary": {
+    "en": "IDE for Qt and C++",
+    "ko": "Qt·C++ 개발 도구"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 257857050,
+   "icon": "/usr/share/delayos/store/icons/dev.pulsar_edit.Pulsar.png",
+   "id": "dev.pulsar_edit.Pulsar",
+   "name": "Pulsar",
+   "pkg": "dev.pulsar_edit.Pulsar",
+   "size": 748290048,
+   "source": "flathub",
+   "summary": {
+    "en": "Hackable text editor, the Atom successor",
+    "ko": "Atom을 잇는 확장 가능한 편집기"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 41646162,
+   "icon": "/usr/share/delayos/store/icons/org.thonny.Thonny.png",
+   "id": "org.thonny.Thonny",
+   "name": "Thonny",
+   "pkg": "org.thonny.Thonny",
+   "size": 124221952,
+   "source": "flathub",
+   "summary": {
+    "en": "Python IDE for beginners",
+    "ko": "초보자를 위한 Python 개발 도구"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 194423852,
+   "icon": "/usr/share/delayos/store/icons/com.mongodb.Compass.png",
+   "id": "com.mongodb.Compass",
+   "name": "MongoDB Compass",
+   "pkg": "com.mongodb.Compass",
+   "size": 492187648,
+   "source": "flathub",
+   "summary": {
+    "en": "GUI for MongoDB",
+    "ko": "MongoDB 관리 화면"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 58675771,
+   "icon": "/usr/share/delayos/store/icons/org.wireshark.Wireshark.png",
+   "id": "org.wireshark.Wireshark",
+   "name": "Wireshark",
+   "pkg": "org.wireshark.Wireshark",
+   "size": 193298432,
+   "source": "flathub",
+   "summary": {
+    "en": "Network traffic analyzer",
+    "ko": "네트워크 패킷 분석기"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 34875411,
+   "icon": "/usr/share/delayos/store/icons/net.werwolv.ImHex.png",
+   "id": "net.werwolv.ImHex",
+   "name": "ImHex",
+   "pkg": "net.werwolv.ImHex",
+   "size": 117961728,
+   "source": "flathub",
+   "summary": {
+    "en": "Hex editor for reverse engineering",
+    "ko": "리버스 엔지니어링용 헥스 편집기"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 8332990,
+   "icon": "/usr/share/delayos/store/icons/com.github.marhkb.Pods.png",
+   "id": "com.github.marhkb.Pods",
+   "name": "Pods",
+   "pkg": "com.github.marhkb.Pods",
+   "size": 21030400,
+   "source": "flathub",
+   "summary": {
+    "en": "Manage Podman containers",
+    "ko": "Podman 컨테이너 관리"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 80461975,
+   "icon": "/usr/share/delayos/store/icons/org.geany.Geany.png",
+   "id": "org.geany.Geany",
+   "name": "Geany",
+   "pkg": "org.geany.Geany",
+   "size": 203120640,
+   "source": "flathub",
+   "summary": {
+    "en": "Fast, light code editor",
+    "ko": "빠르고 가벼운 코드 편집기"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 115379128,
+   "icon": "/usr/share/delayos/store/icons/me.iepure.devtoolbox.png",
+   "id": "me.iepure.devtoolbox",
+   "name": "Dev Toolbox",
+   "pkg": "me.iepure.devtoolbox",
+   "size": 358449152,
+   "source": "flathub",
+   "summary": {
+    "en": "Many small tools for developers",
+    "ko": "개발자를 위한 작은 도구 모음"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 380972911,
+   "icon": "/usr/share/delayos/store/icons/org.eclipse.Java.png",
+   "id": "org.eclipse.Java",
+   "name": "Eclipse IDE",
+   "pkg": "org.eclipse.Java",
+   "size": 468530176,
+   "source": "flathub",
+   "summary": {
+    "en": "Eclipse IDE for Java",
+    "ko": "Java용 Eclipse 개발 도구"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 177246747,
+   "icon": "/usr/share/delayos/store/icons/com.unity.UnityHub.png",
+   "id": "com.unity.UnityHub",
+   "name": "Unity Hub",
+   "pkg": "com.unity.UnityHub",
+   "size": 199137307,
+   "source": "flathub",
+   "summary": {
+    "en": "Install and manage the Unity game engine",
+    "ko": "Unity 게임 엔진 설치와 관리"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 5696998,
+   "icon": "/usr/share/delayos/store/icons/app.devsuite.Ptyxis.png",
+   "id": "app.devsuite.Ptyxis",
+   "name": "Ptyxis",
+   "pkg": "app.devsuite.Ptyxis",
+   "size": 8709120,
+   "source": "flathub",
+   "summary": {
+    "en": "Terminal with container support",
+    "ko": "컨테이너를 지원하는 터미널"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 46686712,
+   "icon": "/usr/share/delayos/store/icons/org.wezfurlong.wezterm.png",
+   "id": "org.wezfurlong.wezterm",
+   "name": "WezTerm",
+   "pkg": "org.wezfurlong.wezterm",
+   "size": 125798400,
+   "source": "flathub",
+   "summary": {
+    "en": "GPU-accelerated terminal",
+    "ko": "GPU 가속 터미널"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 4019819,
+   "icon": "/usr/share/delayos/store/icons/com.ranfdev.DistroShelf.png",
+   "id": "com.ranfdev.DistroShelf",
+   "name": "DistroShelf",
+   "pkg": "com.ranfdev.DistroShelf",
+   "size": 9063936,
+   "source": "flathub",
+   "summary": {
+    "en": "Manage Distrobox containers",
+    "ko": "Distrobox 컨테이너 관리"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 460182196,
+   "icon": "/usr/share/delayos/store/icons/com.jgraph.drawio.desktop.png",
+   "id": "com.jgraph.drawio.desktop",
+   "name": "draw.io",
+   "pkg": "com.jgraph.drawio.desktop",
+   "size": 889549312,
+   "source": "flathub",
+   "summary": {
+    "en": "Diagrams and flowcharts",
+    "ko": "다이어그램과 순서도 그리기"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 9785924,
+   "icon": "/usr/share/delayos/store/icons/org.sqlitebrowser.sqlitebrowser.png",
+   "id": "org.sqlitebrowser.sqlitebrowser",
+   "name": "DB Browser for SQLite",
+   "pkg": "org.sqlitebrowser.sqlitebrowser",
+   "size": 20859392,
+   "source": "flathub",
+   "summary": {
+    "en": "Open and edit SQLite databases",
+    "ko": "SQLite 데이터베이스를 열고 편집해요"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 748390099,
+   "icon": "/usr/share/delayos/store/icons/com.jeffser.Alpaca.png",
+   "id": "com.jeffser.Alpaca",
+   "name": "Alpaca",
+   "pkg": "com.jeffser.Alpaca",
+   "size": 2259083776,
+   "source": "flathub",
+   "summary": {
+    "en": "Chat with local AI models",
+    "ko": "내 PC에서 AI 모델과 대화해요"
+   }
+  },
+  {
+   "category": "Development",
+   "download": 47968146,
+   "icon": "/usr/share/delayos/store/icons/org.gnome.Boxes.png",
+   "id": "org.gnome.Boxes",
+   "name": "GNOME Boxes",
+   "pkg": "org.gnome.Boxes",
+   "size": 338661888,
+   "source": "flathub",
+   "summary": {
+    "en": "Run virtual machines simply",
+    "ko": "가상 머신을 간단하게 실행해요"
+   }
+  },
+  {
+   "category": "Development",
+   "desktop": "virt-manager",
+   "icon": "/usr/share/delayos/store/icons/virt-manager.png",
+   "id": "virt-manager",
+   "name": "Virtual Machine Manager",
+   "pkg": "virt-manager qemu-desktop dnsmasq",
+   "size": 6446253,
+   "source": "repo",
+   "summary": {
+    "en": "Create and manage QEMU/KVM virtual machines",
+    "ko": "QEMU/KVM 가상 머신을 만들고 관리해요"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 930550,
+   "icon": "/usr/share/delayos/store/icons/com.github.tchx84.Flatseal.png",
+   "id": "com.github.tchx84.Flatseal",
+   "name": "Flatseal",
+   "pkg": "com.github.tchx84.Flatseal",
+   "popular": true,
+   "size": 1436160,
+   "source": "flathub",
+   "summary": {
+    "en": "Change permissions of Flatpak apps",
+    "ko": "Flatpak 앱 권한을 바꿔요"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 858861,
+   "icon": "/usr/share/delayos/store/icons/io.github.flattool.Warehouse.png",
+   "id": "io.github.flattool.Warehouse",
+   "name": "Warehouse",
+   "pkg": "io.github.flattool.Warehouse",
+   "size": 1290240,
+   "source": "flathub",
+   "summary": {
+    "en": "Manage installed Flatpak apps and data",
+    "ko": "설치된 Flatpak 앱과 데이터 관리"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 11597114,
+   "icon": "/usr/share/delayos/store/icons/it.mijorus.gearlever.png",
+   "id": "it.mijorus.gearlever",
+   "name": "Gear Lever",
+   "pkg": "it.mijorus.gearlever",
+   "size": 26331136,
+   "source": "flathub",
+   "summary": {
+    "en": "Install and update AppImage apps",
+    "ko": "AppImage 앱을 설치하고 업데이트해요"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 23385866,
+   "icon": "/usr/share/delayos/store/icons/org.localsend.localsend_app.png",
+   "id": "org.localsend.localsend_app",
+   "name": "LocalSend",
+   "pkg": "org.localsend.localsend_app",
+   "popular": true,
+   "size": 58031104,
+   "source": "flathub",
+   "summary": {
+    "en": "Share files with nearby devices, like AirDrop",
+    "ko": "AirDrop처럼 가까운 기기와 파일을 주고받아요"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 15475812,
+   "icon": "/usr/share/delayos/store/icons/io.github.martchus.syncthingtray.png",
+   "id": "io.github.martchus.syncthingtray",
+   "name": "Syncthing Tray",
+   "pkg": "io.github.martchus.syncthingtray",
+   "size": 35638272,
+   "source": "flathub",
+   "summary": {
+    "en": "Syncthing file sync in the tray",
+    "ko": "트레이에서 쓰는 Syncthing 파일 동기화"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 16074590,
+   "icon": "/usr/share/delayos/store/icons/org.gnome.World.PikaBackup.png",
+   "id": "org.gnome.World.PikaBackup",
+   "name": "Pika Backup",
+   "pkg": "org.gnome.World.PikaBackup",
+   "size": 43036160,
+   "source": "flathub",
+   "summary": {
+    "en": "Simple, safe backups",
+    "ko": "간단하고 안전한 백업"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 55950821,
+   "icon": "/usr/share/delayos/store/icons/org.gnome.DejaDup.png",
+   "id": "org.gnome.DejaDup",
+   "name": "Déjà Dup",
+   "pkg": "org.gnome.DejaDup",
+   "size": 159953408,
+   "source": "flathub",
+   "summary": {
+    "en": "Simple backups to a drive or the cloud",
+    "ko": "드라이브나 클라우드로 간단히 백업"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 1453872,
+   "icon": "/usr/share/delayos/store/icons/com.mattjakeman.ExtensionManager.png",
+   "id": "com.mattjakeman.ExtensionManager",
+   "name": "Extension Manager",
+   "pkg": "com.mattjakeman.ExtensionManager",
+   "size": 2858496,
+   "source": "flathub",
+   "summary": {
+    "en": "Find and install GNOME extensions",
+    "ko": "GNOME 확장 기능을 찾아 설치해요"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 10262663,
+   "icon": "/usr/share/delayos/store/icons/de.haeckerfelix.Fragments.png",
+   "id": "de.haeckerfelix.Fragments",
+   "name": "Fragments",
+   "pkg": "de.haeckerfelix.Fragments",
+   "size": 24359424,
+   "source": "flathub",
+   "summary": {
+    "en": "Simple BitTorrent client",
+    "ko": "간단한 토렌트 앱"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 6550579,
+   "icon": "/usr/share/delayos/store/icons/com.transmissionbt.Transmission.png",
+   "id": "com.transmissionbt.Transmission",
+   "name": "Transmission",
+   "pkg": "com.transmissionbt.Transmission",
+   "size": 19862528,
+   "source": "flathub",
+   "summary": {
+    "en": "Light BitTorrent client",
+    "ko": "가벼운 토렌트 앱"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 146870446,
+   "icon": "/usr/share/delayos/store/icons/net.agalwood.Motrix.png",
+   "id": "net.agalwood.Motrix",
+   "name": "Motrix",
+   "pkg": "net.agalwood.Motrix",
+   "size": 350804992,
+   "source": "flathub",
+   "summary": {
+    "en": "Download manager with speed-up",
+    "ko": "빠른 다운로드 관리자"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 50365872,
+   "icon": "/usr/share/delayos/store/icons/io.github.giantpinkrobots.varia.png",
+   "id": "io.github.giantpinkrobots.varia",
+   "name": "Varia",
+   "pkg": "io.github.giantpinkrobots.varia",
+   "size": 123927552,
+   "source": "flathub",
+   "summary": {
+    "en": "Simple download manager",
+    "ko": "간단한 다운로드 관리자"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 16429436,
+   "icon": "/usr/share/delayos/store/icons/com.github.qarmin.czkawka.png",
+   "id": "com.github.qarmin.czkawka",
+   "name": "Czkawka",
+   "pkg": "com.github.qarmin.czkawka",
+   "size": 40621056,
+   "source": "flathub",
+   "summary": {
+    "en": "Find duplicate files, similar photos and junk",
+    "ko": "중복 파일·비슷한 사진·쓸모없는 파일 찾기"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 521724,
+   "icon": "/usr/share/delayos/store/icons/org.kde.filelight.png",
+   "id": "org.kde.filelight",
+   "name": "Filelight",
+   "pkg": "org.kde.filelight",
+   "size": 862208,
+   "source": "flathub",
+   "summary": {
+    "en": "See what fills your disk, as rings",
+    "ko": "디스크를 차지하는 파일을 원형 그래프로 보여 줘요"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 904099,
+   "icon": "/usr/share/delayos/store/icons/org.gnome.baobab.png",
+   "id": "org.gnome.baobab",
+   "name": "Disk Usage Analyzer",
+   "pkg": "org.gnome.baobab",
+   "size": 1753600,
+   "source": "flathub",
+   "summary": {
+    "en": "See what uses your disk space",
+    "ko": "디스크 공간을 무엇이 쓰는지 보여 줘요"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 8030155,
+   "icon": "/usr/share/delayos/store/icons/org.kde.ark.png",
+   "id": "org.kde.ark",
+   "name": "Ark",
+   "pkg": "org.kde.ark",
+   "size": 21728256,
+   "source": "flathub",
+   "summary": {
+    "en": "Open and create zip, 7z, rar and other archives",
+    "ko": "zip·7z·rar 압축 파일을 열고 만들어요"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 3148815,
+   "icon": "/usr/share/delayos/store/icons/org.flameshot.Flameshot.png",
+   "id": "org.flameshot.Flameshot",
+   "name": "Flameshot",
+   "pkg": "org.flameshot.Flameshot",
+   "size": 7234048,
+   "source": "flathub",
+   "summary": {
+    "en": "Screenshots with drawing and arrows",
+    "ko": "화살표·글자까지 넣는 스크린샷"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 10919186,
+   "icon": "/usr/share/delayos/store/icons/org.ksnip.ksnip.png",
+   "id": "org.ksnip.ksnip",
+   "name": "ksnip",
+   "pkg": "org.ksnip.ksnip",
+   "size": 14336000,
+   "source": "flathub",
+   "summary": {
+    "en": "Screenshots with annotations",
+    "ko": "메모를 더하는 스크린샷 도구"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 164978042,
+   "icon": "/usr/share/delayos/store/icons/me.proton.Pass.png",
+   "id": "me.proton.Pass",
+   "name": "Proton Pass",
+   "pkg": "me.proton.Pass",
+   "size": 392830464,
+   "source": "flathub",
+   "summary": {
+    "en": "Password manager from Proton",
+    "ko": "Proton의 비밀번호 관리자"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 122033063,
+   "icon": "/usr/share/delayos/store/icons/me.proton.Mail.png",
+   "id": "me.proton.Mail",
+   "name": "Proton Mail",
+   "pkg": "me.proton.Mail",
+   "size": 296914432,
+   "source": "flathub",
+   "summary": {
+    "en": "Encrypted email from Proton",
+    "ko": "Proton의 암호화 메일"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 27705718,
+   "icon": "/usr/share/delayos/store/icons/io.ente.auth.png",
+   "id": "io.ente.auth",
+   "name": "Ente Auth",
+   "pkg": "io.ente.auth",
+   "size": 62166016,
+   "source": "flathub",
+   "summary": {
+    "en": "Two-factor codes with encrypted backup",
+    "ko": "암호화 백업되는 2단계 인증 코드"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 6456827,
+   "icon": "/usr/share/delayos/store/icons/com.belmoussaoui.Authenticator.png",
+   "id": "com.belmoussaoui.Authenticator",
+   "name": "Authenticator",
+   "pkg": "com.belmoussaoui.Authenticator",
+   "size": 15975936,
+   "source": "flathub",
+   "summary": {
+    "en": "Two-factor authentication codes",
+    "ko": "2단계 인증 코드 생성"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 130471,
+   "icon": "/usr/share/delayos/store/icons/com.github.ADBeveridge.Raider.png",
+   "id": "com.github.ADBeveridge.Raider",
+   "name": "File Shredder",
+   "pkg": "com.github.ADBeveridge.Raider",
+   "size": 247808,
+   "source": "flathub",
+   "summary": {
+    "en": "Delete files so they can't be recovered",
+    "ko": "파일을 복구할 수 없게 지워요"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 26187361,
+   "icon": "/usr/share/delayos/store/icons/io.gitlab.metadatacleaner.metadatacleaner.png",
+   "id": "io.gitlab.metadatacleaner.metadatacleaner",
+   "name": "Metadata Cleaner",
+   "pkg": "io.gitlab.metadatacleaner.metadatacleaner",
+   "size": 88070656,
+   "source": "flathub",
+   "summary": {
+    "en": "Remove hidden data from photos and files",
+    "ko": "사진·파일에 숨은 정보를 지워요"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 1955737,
+   "icon": "/usr/share/delayos/store/icons/org.gnome.Calculator.png",
+   "id": "org.gnome.Calculator",
+   "name": "GNOME Calculator",
+   "pkg": "org.gnome.Calculator",
+   "size": 5081088,
+   "source": "flathub",
+   "summary": {
+    "en": "Calculator with financial and programmer modes",
+    "ko": "금융·프로그래머 모드가 있는 계산기"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 42888699,
+   "icon": "/usr/share/delayos/store/icons/io.github.Qalculate.png",
+   "id": "io.github.Qalculate",
+   "name": "Qalculate!",
+   "pkg": "io.github.Qalculate",
+   "size": 134298624,
+   "source": "flathub",
+   "summary": {
+    "en": "Powerful calculator with units and currencies",
+    "ko": "단위·환율까지 되는 강력한 계산기"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 1841985,
+   "icon": "/usr/share/delayos/store/icons/xyz.ketok.Speedtest.png",
+   "id": "xyz.ketok.Speedtest",
+   "name": "Speedtest",
+   "pkg": "xyz.ketok.Speedtest",
+   "size": 5003264,
+   "source": "flathub",
+   "summary": {
+    "en": "Measure your internet speed",
+    "ko": "인터넷 속도를 재요"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 2146336,
+   "icon": "/usr/share/delayos/store/icons/app.drey.Dialect.png",
+   "id": "app.drey.Dialect",
+   "name": "Dialect",
+   "pkg": "app.drey.Dialect",
+   "size": 5972992,
+   "source": "flathub",
+   "summary": {
+    "en": "Translate text",
+    "ko": "텍스트 번역"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 13312890,
+   "icon": "/usr/share/delayos/store/icons/org.remmina.Remmina.png",
+   "id": "org.remmina.Remmina",
+   "name": "Remmina",
+   "pkg": "org.remmina.Remmina",
+   "size": 29395456,
+   "source": "flathub",
+   "summary": {
+    "en": "Remote desktop client (RDP, VNC, SSH)",
+    "ko": "원격 데스크톱 연결 (RDP·VNC·SSH)"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 1048196,
+   "icon": "/usr/share/delayos/store/icons/io.github.cboxdoerfer.FSearch.png",
+   "id": "io.github.cboxdoerfer.FSearch",
+   "name": "FSearch",
+   "pkg": "io.github.cboxdoerfer.FSearch",
+   "size": 1619968,
+   "source": "flathub",
+   "summary": {
+    "en": "Instant file search, like Everything",
+    "ko": "Everything처럼 파일을 즉시 찾아요"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 5269760,
+   "icon": "/usr/share/delayos/store/icons/com.github.hluk.copyq.png",
+   "id": "com.github.hluk.copyq",
+   "name": "CopyQ",
+   "pkg": "com.github.hluk.copyq",
+   "size": 13681152,
+   "source": "flathub",
+   "summary": {
+    "en": "Clipboard history manager",
+    "ko": "클립보드 기록 관리"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 10712996,
+   "icon": "/usr/share/delayos/store/icons/com.nextcloud.desktopclient.nextcloud.png",
+   "id": "com.nextcloud.desktopclient.nextcloud",
+   "name": "Nextcloud",
+   "pkg": "com.nextcloud.desktopclient.nextcloud",
+   "size": 29769728,
+   "source": "flathub",
+   "summary": {
+    "en": "Sync files with Nextcloud",
+    "ko": "Nextcloud와 파일 동기화"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 92119083,
+   "icon": "/usr/share/delayos/store/icons/com.dropbox.Client.png",
+   "id": "com.dropbox.Client",
+   "name": "Dropbox",
+   "pkg": "com.dropbox.Client",
+   "size": 93325867,
+   "source": "flathub",
+   "summary": {
+    "en": "Dropbox file sync",
+    "ko": "Dropbox 파일 동기화"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 11217213,
+   "icon": "/usr/share/delayos/store/icons/org.gnome.World.Secrets.png",
+   "id": "org.gnome.World.Secrets",
+   "name": "Secrets",
+   "pkg": "org.gnome.World.Secrets",
+   "size": 30437376,
+   "source": "flathub",
+   "summary": {
+    "en": "Password manager for KeePass files",
+    "ko": "KeePass 파일을 쓰는 비밀번호 관리자"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 61490402,
+   "icon": "/usr/share/delayos/store/icons/org.cryptomator.Cryptomator.png",
+   "id": "org.cryptomator.Cryptomator",
+   "name": "Cryptomator",
+   "pkg": "org.cryptomator.Cryptomator",
+   "size": 147081728,
+   "source": "flathub",
+   "summary": {
+    "en": "Encrypt your cloud files",
+    "ko": "클라우드 파일을 암호화해요"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 19746165,
+   "icon": "/usr/share/delayos/store/icons/io.gitlab.adhami3310.Converter.png",
+   "id": "io.gitlab.adhami3310.Converter",
+   "name": "Switcheroo",
+   "pkg": "io.gitlab.adhami3310.Converter",
+   "size": 44806144,
+   "source": "flathub",
+   "summary": {
+    "en": "Convert images between formats",
+    "ko": "이미지 형식 변환"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 331916063,
+   "icon": "/usr/share/delayos/store/icons/net.sapples.LiveCaptions.png",
+   "id": "net.sapples.LiveCaptions",
+   "name": "Live Captions",
+   "pkg": "net.sapples.LiveCaptions",
+   "size": 387904512,
+   "source": "flathub",
+   "summary": {
+    "en": "Live captions for any audio",
+    "ko": "모든 소리에 실시간 자막"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 176293548,
+   "icon": "/usr/share/delayos/store/icons/com.surfshark.Surfshark.png",
+   "id": "com.surfshark.Surfshark",
+   "name": "Surfshark",
+   "pkg": "com.surfshark.Surfshark",
+   "size": 532106240,
+   "source": "flathub",
+   "summary": {
+    "en": "Surfshark VPN",
+    "ko": "Surfshark VPN"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 155935136,
+   "icon": "/usr/share/delayos/store/icons/com.github.dynobo.normcap.png",
+   "id": "com.github.dynobo.normcap",
+   "name": "NormCap",
+   "pkg": "com.github.dynobo.normcap",
+   "size": 390719488,
+   "source": "flathub",
+   "summary": {
+    "en": "Copy text from anywhere on screen (OCR)",
+    "ko": "화면 어디서든 글자를 복사해요 (OCR)"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 27965618,
+   "icon": "/usr/share/delayos/store/icons/com.github.tenderowl.frog.png",
+   "id": "com.github.tenderowl.frog",
+   "name": "Frog",
+   "pkg": "com.github.tenderowl.frog",
+   "size": 59539456,
+   "source": "flathub",
+   "summary": {
+    "en": "Extract text from images",
+    "ko": "이미지에서 글자를 뽑아내요"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 25684998,
+   "icon": "/usr/share/delayos/store/icons/org.gnome.Maps.png",
+   "id": "org.gnome.Maps",
+   "name": "GNOME Maps",
+   "pkg": "org.gnome.Maps",
+   "size": 32769536,
+   "source": "flathub",
+   "summary": {
+    "en": "Maps and directions",
+    "ko": "지도와 길 찾기"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 62016589,
+   "icon": "/usr/share/delayos/store/icons/com.google.EarthPro.png",
+   "id": "com.google.EarthPro",
+   "name": "Google Earth Pro",
+   "pkg": "com.google.EarthPro",
+   "size": 73866317,
+   "source": "flathub",
+   "summary": {
+    "en": "Explore the world in 3D",
+    "ko": "3D로 세계를 둘러봐요"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 1517703,
+   "icon": "/usr/share/delayos/store/icons/org.gnome.Weather.png",
+   "id": "org.gnome.Weather",
+   "name": "GNOME Weather",
+   "pkg": "org.gnome.Weather",
+   "size": 4782080,
+   "source": "flathub",
+   "summary": {
+    "en": "Weather forecasts",
+    "ko": "날씨 예보"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 3731639,
+   "icon": "/usr/share/delayos/store/icons/org.gnome.clocks.png",
+   "id": "org.gnome.clocks",
+   "name": "GNOME Clocks",
+   "pkg": "org.gnome.clocks",
+   "size": 7654400,
+   "source": "flathub",
+   "summary": {
+    "en": "World clock, alarms, stopwatch and timer",
+    "ko": "세계 시계·알람·스톱워치·타이머"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 4366638,
+   "icon": "/usr/share/delayos/store/icons/io.github.nozwock.Packet.png",
+   "id": "io.github.nozwock.Packet",
+   "name": "Packet",
+   "pkg": "io.github.nozwock.Packet",
+   "size": 10504704,
+   "source": "flathub",
+   "summary": {
+    "en": "Share files with Android Quick Share",
+    "ko": "안드로이드 Quick Share로 파일 주고받기"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 239619,
+   "icon": "/usr/share/delayos/store/icons/org.kde.isoimagewriter.png",
+   "id": "org.kde.isoimagewriter",
+   "name": "ISO Image Writer",
+   "pkg": "org.kde.isoimagewriter",
+   "size": 495104,
+   "source": "flathub",
+   "summary": {
+    "en": "Write ISO images to USB drives",
+    "ko": "ISO 이미지를 USB에 구워요"
+   }
+  },
+  {
+   "category": "Utilities",
+   "download": 849416,
+   "icon": "/usr/share/delayos/store/icons/page.tesk.Refine.png",
+   "id": "page.tesk.Refine",
+   "name": "Refine",
+   "pkg": "page.tesk.Refine",
+   "size": 1270784,
+   "source": "flathub",
+   "summary": {
+    "en": "Tweak advanced GNOME settings",
+    "ko": "GNOME 고급 설정 바꾸기"
+   }
+  },
+  {
+   "category": "Utilities",
+   "desktop": "timeshift-gtk",
+   "icon": "/usr/share/delayos/store/icons/timeshift.png",
+   "id": "timeshift",
+   "name": "Timeshift",
+   "pkg": "timeshift",
+   "size": 4343023,
+   "source": "repo",
+   "summary": {
+    "en": "System restore points, like Windows System Restore",
+    "ko": "Windows 시스템 복원처럼 복원 지점을 만들어요"
+   }
+  },
+  {
+   "category": "Utilities",
+   "desktop": "org.kde.kdeconnect.app",
+   "icon": "/usr/share/delayos/store/icons/org.kde.kdeconnect.svg",
+   "id": "org.kde.kdeconnect",
+   "name": "KDE Connect",
+   "pkg": "kdeconnect",
+   "size": 7552754,
+   "source": "repo",
+   "summary": {
+    "en": "Connect your phone: files, notifications and clipboard",
+    "ko": "휴대폰과 파일·알림·클립보드를 주고받아요"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 8158940,
+   "icon": "/usr/share/delayos/store/icons/com.moonlight_stream.Moonlight.png",
+   "id": "com.moonlight_stream.Moonlight",
+   "name": "Moonlight",
+   "pkg": "com.moonlight_stream.Moonlight",
+   "popular": true,
+   "size": 18774016,
+   "source": "flathub",
+   "summary": {
+    "en": "Stream games from your PC or Sunshine",
+    "ko": "PC나 Sunshine에서 게임을 스트리밍해 즐겨요"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 37208011,
+   "icon": "/usr/share/delayos/store/icons/dev.lizardbyte.app.Sunshine.png",
+   "id": "dev.lizardbyte.app.Sunshine",
+   "name": "Sunshine",
+   "pkg": "dev.lizardbyte.app.Sunshine",
+   "size": 115983872,
+   "source": "flathub",
+   "summary": {
+    "en": "Host your games for Moonlight streaming",
+    "ko": "Moonlight로 게임을 스트리밍하는 호스트"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 243257253,
+   "icon": "/usr/share/delayos/store/icons/io.github.streetpea.Chiaki4deck.png",
+   "id": "io.github.streetpea.Chiaki4deck",
+   "name": "chiaki-ng",
+   "pkg": "io.github.streetpea.Chiaki4deck",
+   "size": 655970816,
+   "source": "flathub",
+   "summary": {
+    "en": "PlayStation Remote Play",
+    "ko": "플레이스테이션 리모트 플레이"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 35193942,
+   "icon": "/usr/share/delayos/store/icons/io.github.ryubing.Ryujinx.png",
+   "id": "io.github.ryubing.Ryujinx",
+   "name": "Ryujinx",
+   "pkg": "io.github.ryubing.Ryujinx",
+   "size": 95917568,
+   "source": "flathub",
+   "summary": {
+    "en": "Nintendo Switch emulator",
+    "ko": "닌텐도 스위치 에뮬레이터"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 53263159,
+   "icon": "/usr/share/delayos/store/icons/net.rpcs3.RPCS3.png",
+   "id": "net.rpcs3.RPCS3",
+   "name": "RPCS3",
+   "pkg": "net.rpcs3.RPCS3",
+   "size": 150853632,
+   "source": "flathub",
+   "summary": {
+    "en": "PlayStation 3 emulator",
+    "ko": "플레이스테이션 3 에뮬레이터"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 22525353,
+   "icon": "/usr/share/delayos/store/icons/app.xemu.xemu.png",
+   "id": "app.xemu.xemu",
+   "name": "xemu",
+   "pkg": "app.xemu.xemu",
+   "size": 34425856,
+   "source": "flathub",
+   "summary": {
+    "en": "Original Xbox emulator",
+    "ko": "초대 Xbox 에뮬레이터"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 28738352,
+   "icon": "/usr/share/delayos/store/icons/info.cemu.Cemu.png",
+   "id": "info.cemu.Cemu",
+   "name": "Cemu",
+   "pkg": "info.cemu.Cemu",
+   "size": 60758528,
+   "source": "flathub",
+   "summary": {
+    "en": "Wii U emulator",
+    "ko": "Wii U 에뮬레이터"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 4142018,
+   "icon": "/usr/share/delayos/store/icons/net.kuribo64.melonDS.png",
+   "id": "net.kuribo64.melonDS",
+   "name": "melonDS",
+   "pkg": "net.kuribo64.melonDS",
+   "size": 7528448,
+   "source": "flathub",
+   "summary": {
+    "en": "Nintendo DS emulator",
+    "ko": "닌텐도 DS 에뮬레이터"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 4372029,
+   "icon": "/usr/share/delayos/store/icons/io.mgba.mGBA.png",
+   "id": "io.mgba.mGBA",
+   "name": "mGBA",
+   "pkg": "io.mgba.mGBA",
+   "size": 10231808,
+   "source": "flathub",
+   "summary": {
+    "en": "Game Boy Advance emulator",
+    "ko": "게임보이 어드밴스 에뮬레이터"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 34378872,
+   "icon": "/usr/share/delayos/store/icons/org.azahar_emu.Azahar.png",
+   "id": "org.azahar_emu.Azahar",
+   "name": "Azahar",
+   "pkg": "org.azahar_emu.Azahar",
+   "size": 61586432,
+   "source": "flathub",
+   "summary": {
+    "en": "Nintendo 3DS emulator",
+    "ko": "닌텐도 3DS 에뮬레이터"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 44223764,
+   "icon": "/usr/share/delayos/store/icons/net.shadps4.shadPS4.png",
+   "id": "net.shadps4.shadPS4",
+   "name": "shadPS4",
+   "pkg": "net.shadps4.shadPS4",
+   "size": 70948864,
+   "source": "flathub",
+   "summary": {
+    "en": "PlayStation 4 emulator",
+    "ko": "플레이스테이션 4 에뮬레이터"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 12249742,
+   "icon": "/usr/share/delayos/store/icons/org.flycast.Flycast.png",
+   "id": "org.flycast.Flycast",
+   "name": "Flycast",
+   "pkg": "org.flycast.Flycast",
+   "size": 34918400,
+   "source": "flathub",
+   "summary": {
+    "en": "Dreamcast and arcade emulator",
+    "ko": "드림캐스트·아케이드 에뮬레이터"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 163899866,
+   "icon": "/usr/share/delayos/store/icons/org.mamedev.MAME.png",
+   "id": "org.mamedev.MAME",
+   "name": "MAME",
+   "pkg": "org.mamedev.MAME",
+   "size": 619583488,
+   "source": "flathub",
+   "summary": {
+    "en": "Arcade machine emulator",
+    "ko": "아케이드 게임기 에뮬레이터"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 70926619,
+   "icon": "/usr/share/delayos/store/icons/dev.ares.ares.png",
+   "id": "dev.ares.ares",
+   "name": "ares",
+   "pkg": "dev.ares.ares",
+   "size": 105309184,
+   "source": "flathub",
+   "summary": {
+    "en": "Multi-system emulator",
+    "ko": "여러 게임기를 돌리는 에뮬레이터"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 270867389,
+   "icon": "/usr/share/delayos/store/icons/org.scummvm.ScummVM.png",
+   "id": "org.scummvm.ScummVM",
+   "name": "ScummVM",
+   "pkg": "org.scummvm.ScummVM",
+   "size": 382508032,
+   "source": "flathub",
+   "summary": {
+    "en": "Play classic adventure games",
+    "ko": "고전 어드벤처 게임 실행"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 145793564,
+   "icon": "/usr/share/delayos/store/icons/io.github.dosbox-staging.png",
+   "id": "io.github.dosbox-staging",
+   "name": "DOSBox Staging",
+   "pkg": "io.github.dosbox-staging",
+   "size": 188012544,
+   "source": "flathub",
+   "summary": {
+    "en": "Play old DOS games",
+    "ko": "옛 DOS 게임 실행"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 139970152,
+   "icon": "/usr/share/delayos/store/icons/io.mrarm.mcpelauncher.png",
+   "id": "io.mrarm.mcpelauncher",
+   "name": "Minecraft Bedrock Launcher",
+   "pkg": "io.mrarm.mcpelauncher",
+   "size": 322057216,
+   "source": "flathub",
+   "summary": {
+    "en": "Play Minecraft Bedrock Edition",
+    "ko": "마인크래프트 베드락 에디션 실행"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 35796714,
+   "icon": "/usr/share/delayos/store/icons/com.mojang.Minecraft.png",
+   "id": "com.mojang.Minecraft",
+   "name": "Minecraft Launcher",
+   "pkg": "com.mojang.Minecraft",
+   "size": 105441514,
+   "source": "flathub",
+   "summary": {
+    "en": "Minecraft launcher (Java Edition)",
+    "ko": "마인크래프트 자바 에디션 런처"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 122934462,
+   "icon": "/usr/share/delayos/store/icons/com.atlauncher.ATLauncher.png",
+   "id": "com.atlauncher.ATLauncher",
+   "name": "ATLauncher",
+   "pkg": "com.atlauncher.ATLauncher",
+   "size": 282632704,
+   "source": "flathub",
+   "summary": {
+    "en": "Minecraft launcher with modpacks",
+    "ko": "모드팩을 쉽게 쓰는 마인크래프트 런처"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 57146419,
+   "icon": "/usr/share/delayos/store/icons/com.modrinth.ModrinthApp.png",
+   "id": "com.modrinth.ModrinthApp",
+   "name": "Modrinth App",
+   "pkg": "com.modrinth.ModrinthApp",
+   "size": 92824576,
+   "source": "flathub",
+   "summary": {
+    "en": "Play modded Minecraft with Modrinth",
+    "ko": "Modrinth 모드로 마인크래프트 즐기기"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 175400109,
+   "icon": "/usr/share/delayos/store/icons/com.steamgriddb.steam-rom-manager.png",
+   "id": "com.steamgriddb.steam-rom-manager",
+   "name": "Steam ROM Manager",
+   "pkg": "com.steamgriddb.steam-rom-manager",
+   "size": 504745472,
+   "source": "flathub",
+   "summary": {
+    "en": "Add emulator games to Steam",
+    "ko": "에뮬레이터 게임을 Steam에 추가해요"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 2206761,
+   "icon": "/usr/share/delayos/store/icons/com.vysp3r.ProtonPlus.png",
+   "id": "com.vysp3r.ProtonPlus",
+   "name": "ProtonPlus",
+   "pkg": "com.vysp3r.ProtonPlus",
+   "size": 4506624,
+   "source": "flathub",
+   "summary": {
+    "en": "Install Proton and Wine versions",
+    "ko": "Proton·Wine 버전 설치 관리"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 13047275,
+   "icon": "/usr/share/delayos/store/icons/com.github.Matoking.protontricks.png",
+   "id": "com.github.Matoking.protontricks",
+   "name": "Protontricks",
+   "pkg": "com.github.Matoking.protontricks",
+   "size": 37371392,
+   "source": "flathub",
+   "summary": {
+    "en": "Winetricks for Steam Proton games",
+    "ko": "Steam Proton 게임용 Winetricks"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 43380819,
+   "icon": "/usr/share/delayos/store/icons/com.github.mtkennerly.ludusavi.png",
+   "id": "com.github.mtkennerly.ludusavi",
+   "name": "Ludusavi",
+   "pkg": "com.github.mtkennerly.ludusavi",
+   "size": 121206272,
+   "source": "flathub",
+   "summary": {
+    "en": "Back up your game saves",
+    "ko": "게임 세이브 파일 백업"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 15074174,
+   "icon": "/usr/share/delayos/store/icons/org.vinegarhq.Sober.png",
+   "id": "org.vinegarhq.Sober",
+   "name": "Sober",
+   "pkg": "org.vinegarhq.Sober",
+   "size": 17754624,
+   "source": "flathub",
+   "summary": {
+    "en": "Play Roblox on Linux",
+    "ko": "리눅스에서 Roblox 플레이"
+   }
+  },
+  {
+   "category": "Gaming",
+   "desktop": "org.delayos.delaystrap",
+   "icon": "/usr/share/icons/hicolor/scalable/apps/delayos-delaystrap.svg",
+   "id": "org.delayos.delaystrap",
+   "name": "DelayStrap",
+   "pkg": "delayos-delaystrap",
+   "size": 253472,
+   "source": "repo",
+   "summary": {
+    "en": "Roblox launcher for DelayOS: starts Sober, FPS and graphics settings, roblox:// links",
+    "ko": "DelayOS용 Roblox 런처: Sober 실행, FPS·그래픽 설정, roblox:// 링크 연결"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 2442260,
+   "icon": "/usr/share/delayos/store/icons/com.parsecgaming.parsec.png",
+   "id": "com.parsecgaming.parsec",
+   "name": "Parsec",
+   "pkg": "com.parsecgaming.parsec",
+   "size": 4008468,
+   "source": "flathub",
+   "summary": {
+    "en": "Low-latency remote desktop for games",
+    "ko": "게임용 저지연 원격 접속"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 44155100,
+   "icon": "/usr/share/delayos/store/icons/com.valvesoftware.SteamLink.png",
+   "id": "com.valvesoftware.SteamLink",
+   "name": "Steam Link",
+   "pkg": "com.valvesoftware.SteamLink",
+   "size": 98596352,
+   "source": "flathub",
+   "summary": {
+    "en": "Stream games from Steam on another PC",
+    "ko": "다른 PC의 Steam 게임을 스트리밍해요"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 6431799,
+   "icon": "/usr/share/delayos/store/icons/io.github.limo_app.limo.png",
+   "id": "io.github.limo_app.limo",
+   "name": "Limo",
+   "pkg": "io.github.limo_app.limo",
+   "size": 14879744,
+   "source": "flathub",
+   "summary": {
+    "en": "Mod manager for games",
+    "ko": "게임 모드 관리자"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 1898849677,
+   "icon": "/usr/share/delayos/store/icons/com.play0ad.zeroad.png",
+   "id": "com.play0ad.zeroad",
+   "name": "0 A.D.",
+   "pkg": "com.play0ad.zeroad",
+   "size": 3689631744,
+   "source": "flathub",
+   "summary": {
+    "en": "Free historical real-time strategy game",
+    "ko": "무료 역사 실시간 전략 게임"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 741255061,
+   "icon": "/usr/share/delayos/store/icons/net.supertuxkart.SuperTuxKart.png",
+   "id": "net.supertuxkart.SuperTuxKart",
+   "name": "SuperTuxKart",
+   "pkg": "net.supertuxkart.SuperTuxKart",
+   "size": 830782464,
+   "source": "flathub",
+   "summary": {
+    "en": "Free kart racing game",
+    "ko": "무료 카트 레이싱 게임"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 1204585397,
+   "icon": "/usr/share/delayos/store/icons/org.xonotic.Xonotic.png",
+   "id": "org.xonotic.Xonotic",
+   "name": "Xonotic",
+   "pkg": "org.xonotic.Xonotic",
+   "size": 1219140096,
+   "source": "flathub",
+   "summary": {
+    "en": "Fast arena shooter",
+    "ko": "빠른 아레나 슈팅 게임"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 22555062,
+   "icon": "/usr/share/delayos/store/icons/net.veloren.airshipper.png",
+   "id": "net.veloren.airshipper",
+   "name": "Airshipper",
+   "pkg": "net.veloren.airshipper",
+   "size": 36582912,
+   "source": "flathub",
+   "summary": {
+    "en": "Launcher for Veloren, a voxel RPG",
+    "ko": "복셀 RPG Veloren 런처"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 170104651,
+   "icon": "/usr/share/delayos/store/icons/com.github.Anuken.Mindustry.png",
+   "id": "com.github.Anuken.Mindustry",
+   "name": "Mindustry",
+   "pkg": "com.github.Anuken.Mindustry",
+   "size": 308004352,
+   "source": "flathub",
+   "summary": {
+    "en": "Factory-building tower defense",
+    "ko": "공장을 지으며 하는 타워 디펜스"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 163225270,
+   "icon": "/usr/share/delayos/store/icons/org.openttd.OpenTTD.png",
+   "id": "org.openttd.OpenTTD",
+   "name": "OpenTTD",
+   "pkg": "org.openttd.OpenTTD",
+   "size": 201481728,
+   "source": "flathub",
+   "summary": {
+    "en": "Build a transport empire",
+    "ko": "교통 제국을 건설하는 경영 게임"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 15752999,
+   "icon": "/usr/share/delayos/store/icons/org.luanti.luanti.png",
+   "id": "org.luanti.luanti",
+   "name": "Luanti",
+   "pkg": "org.luanti.luanti",
+   "size": 28720640,
+   "source": "flathub",
+   "summary": {
+    "en": "Voxel game engine, formerly Minetest",
+    "ko": "블록 게임 엔진 (옛 Minetest)"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 504885068,
+   "icon": "/usr/share/delayos/store/icons/org.wesnoth.Wesnoth.png",
+   "id": "org.wesnoth.Wesnoth",
+   "name": "Battle for Wesnoth",
+   "pkg": "org.wesnoth.Wesnoth",
+   "size": 643335680,
+   "source": "flathub",
+   "summary": {
+    "en": "Turn-based fantasy strategy",
+    "ko": "턴제 판타지 전략 게임"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 84671529,
+   "icon": "/usr/share/delayos/store/icons/io.openrct2.OpenRCT2.png",
+   "id": "io.openrct2.OpenRCT2",
+   "name": "OpenRCT2",
+   "pkg": "io.openrct2.OpenRCT2",
+   "size": 121377792,
+   "source": "flathub",
+   "summary": {
+    "en": "Open-source RollerCoaster Tycoon 2",
+    "ko": "롤러코스터 타이쿤 2 오픈 소스 버전"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 203774024,
+   "icon": "/usr/share/delayos/store/icons/sh.ppy.osu.png",
+   "id": "sh.ppy.osu",
+   "name": "osu!",
+   "pkg": "sh.ppy.osu",
+   "size": 341316096,
+   "source": "flathub",
+   "summary": {
+    "en": "Rhythm game",
+    "ko": "리듬 게임"
+   }
+  },
+  {
+   "category": "Gaming",
+   "download": 5997475,
+   "icon": "/usr/share/delayos/store/icons/io.github.trigg.discover_overlay.png",
+   "id": "io.github.trigg.discover_overlay",
+   "name": "Discover Overlay",
+   "pkg": "io.github.trigg.discover_overlay",
+   "size": 13625344,
+   "source": "flathub",
+   "summary": {
+    "en": "Discord voice overlay for games",
+    "ko": "게임 화면 위 Discord 음성 오버레이"
+   }
+  },
+  {
+   "category": "Education",
+   "download": 162101106,
+   "icon": "/usr/share/delayos/store/icons/net.ankiweb.Anki.png",
+   "id": "net.ankiweb.Anki",
+   "name": "Anki",
+   "pkg": "net.ankiweb.Anki",
+   "popular": true,
+   "size": 405737472,
+   "source": "flathub",
+   "summary": {
+    "en": "Remember anything with flashcards",
+    "ko": "플래시카드로 무엇이든 외워요"
+   }
+  },
+  {
+   "category": "Education",
+   "download": 114181565,
+   "icon": "/usr/share/delayos/store/icons/org.geogebra.GeoGebra.png",
+   "id": "org.geogebra.GeoGebra",
+   "name": "GeoGebra",
+   "pkg": "org.geogebra.GeoGebra",
+   "size": 122862525,
+   "source": "flathub",
+   "summary": {
+    "en": "Math for graphing, geometry and more",
+    "ko": "그래프·기하를 다루는 수학 도구"
+   }
+  },
+  {
+   "category": "Education",
+   "download": 484837660,
+   "icon": "/usr/share/delayos/store/icons/org.stellarium.Stellarium.png",
+   "id": "org.stellarium.Stellarium",
+   "name": "Stellarium",
+   "pkg": "org.stellarium.Stellarium",
+   "size": 723294720,
+   "source": "flathub",
+   "summary": {
+    "en": "Planetarium on your computer",
+    "ko": "컴퓨터 속 천체 투영관"
+   }
+  },
+  {
+   "category": "Education",
+   "download": 488341417,
+   "icon": "/usr/share/delayos/store/icons/org.kde.kstars.png",
+   "id": "org.kde.kstars",
+   "name": "KStars",
+   "pkg": "org.kde.kstars",
+   "size": 972614144,
+   "source": "flathub",
+   "summary": {
+    "en": "Desktop planetarium and astronomy tool",
+    "ko": "천체 관측과 천문 도구"
+   }
+  },
+  {
+   "category": "Education",
+   "download": 60678722,
+   "icon": "/usr/share/delayos/store/icons/org.kde.gcompris.png",
+   "id": "org.kde.gcompris",
+   "name": "GCompris",
+   "pkg": "org.kde.gcompris",
+   "size": 95556096,
+   "source": "flathub",
+   "summary": {
+    "en": "Educational games for children",
+    "ko": "어린이 교육 게임 모음"
+   }
+  },
+  {
+   "category": "Education",
+   "download": 5962410,
+   "icon": "/usr/share/delayos/store/icons/org.kde.kalzium.png",
+   "id": "org.kde.kalzium",
+   "name": "Kalzium",
+   "pkg": "org.kde.kalzium",
+   "size": 17145344,
+   "source": "flathub",
+   "summary": {
+    "en": "Periodic table and chemistry tools",
+    "ko": "주기율표와 화학 도구"
+   }
+  },
+  {
+   "category": "Education",
+   "download": 155063252,
+   "icon": "/usr/share/delayos/store/icons/org.kde.marble.png",
+   "id": "org.kde.marble",
+   "name": "Marble",
+   "pkg": "org.kde.marble",
+   "size": 345771520,
+   "source": "flathub",
+   "summary": {
+    "en": "Virtual globe and world atlas",
+    "ko": "가상 지구본과 세계 지도"
+   }
+  },
+  {
+   "category": "Education",
+   "download": 133917463,
+   "icon": "/usr/share/delayos/store/icons/org.tuxpaint.Tuxpaint.png",
+   "id": "org.tuxpaint.Tuxpaint",
+   "name": "Tux Paint",
+   "pkg": "org.tuxpaint.Tuxpaint",
+   "size": 157056512,
+   "source": "flathub",
+   "summary": {
+    "en": "Drawing program for children",
+    "ko": "어린이 그림 그리기"
+   }
+  },
+  {
+   "category": "Education",
+   "download": 183549032,
+   "icon": "/usr/share/delayos/store/icons/org.octave.Octave.png",
+   "id": "org.octave.Octave",
+   "name": "GNU Octave",
+   "pkg": "org.octave.Octave",
+   "size": 550700544,
+   "source": "flathub",
+   "summary": {
+    "en": "Scientific computing, MATLAB-compatible",
+    "ko": "MATLAB과 호환되는 과학 계산"
+   }
+  },
+  {
+   "category": "Education",
+   "download": 176731432,
+   "icon": "/usr/share/delayos/store/icons/org.kde.labplot.png",
+   "id": "org.kde.labplot",
+   "name": "LabPlot",
+   "pkg": "org.kde.labplot",
+   "size": 394927616,
+   "source": "flathub",
+   "summary": {
+    "en": "Data analysis and plotting",
+    "ko": "데이터 분석과 그래프"
+   }
+  },
+  {
+   "category": "Education",
+   "download": 2627152,
+   "icon": "/usr/share/delayos/store/icons/org.kde.ktouch.png",
+   "id": "org.kde.ktouch",
+   "name": "KTouch",
+   "pkg": "org.kde.ktouch",
+   "size": 5645312,
+   "source": "flathub",
+   "summary": {
+    "en": "Touch typing tutor",
+    "ko": "타자 연습"
+   }
+  },
+  {
+   "category": "Education",
+   "download": 1531964,
+   "icon": "/usr/share/delayos/store/icons/no.bragefuglseth.Keypunch.png",
+   "id": "no.bragefuglseth.Keypunch",
+   "name": "Keypunch",
+   "pkg": "no.bragefuglseth.Keypunch",
+   "size": 5242880,
+   "source": "flathub",
+   "summary": {
+    "en": "Practice your typing skills",
+    "ko": "타자 실력 키우기"
+   }
+  },
+  {
+   "category": "Education",
+   "download": 188027052,
+   "icon": "/usr/share/delayos/store/icons/org.turbowarp.TurboWarp.png",
+   "id": "org.turbowarp.TurboWarp",
+   "name": "TurboWarp",
+   "pkg": "org.turbowarp.TurboWarp",
+   "size": 413600768,
+   "source": "flathub",
+   "summary": {
+    "en": "Make games and animations with Scratch blocks",
+    "ko": "스크래치 블록으로 게임과 애니메이션 만들기"
+   }
+  },
+  {
+   "category": "Education",
+   "download": 297939995,
+   "icon": "/usr/share/delayos/store/icons/ch.openboard.OpenBoard.png",
+   "id": "ch.openboard.OpenBoard",
+   "name": "OpenBoard",
+   "pkg": "ch.openboard.OpenBoard",
+   "size": 729285120,
+   "source": "flathub",
+   "summary": {
+    "en": "Interactive whiteboard for teaching",
+    "ko": "수업용 전자 칠판"
+   }
+  },
+  {
+   "category": "Education",
+   "download": 618972737,
+   "icon": "/usr/share/delayos/store/icons/org.qgis.qgis.png",
+   "id": "org.qgis.qgis",
+   "name": "QGIS",
+   "pkg": "org.qgis.qgis",
+   "size": 1671417344,
+   "source": "flathub",
+   "summary": {
+    "en": "Maps and geographic data",
+    "ko": "지도와 지리 정보 분석"
+   }
+  },
+  {
+   "category": "Education",
+   "download": 457088597,
+   "icon": "/usr/share/delayos/store/icons/org.jamovi.jamovi.png",
+   "id": "org.jamovi.jamovi",
+   "name": "jamovi",
+   "pkg": "org.jamovi.jamovi",
+   "size": 1128953344,
+   "source": "flathub",
+   "summary": {
+    "en": "Easy statistics",
+    "ko": "쉬운 통계 분석"
+   }
+  },
+  {
+   "category": "Education",
+   "download": 8701538,
+   "icon": "/usr/share/delayos/store/icons/com.github.hugolabe.Wike.png",
+   "id": "com.github.hugolabe.Wike",
+   "name": "Wike",
+   "pkg": "com.github.hugolabe.Wike",
+   "size": 9206784,
+   "source": "flathub",
+   "summary": {
+    "en": "Read Wikipedia",
+    "ko": "위키백과 읽기"
+   }
+  },
+  {
+   "category": "Education",
+   "download": 432642627,
+   "icon": "/usr/share/delayos/store/icons/org.texstudio.TeXstudio.png",
+   "id": "org.texstudio.TeXstudio",
+   "name": "TeXstudio",
+   "pkg": "org.texstudio.TeXstudio",
+   "size": 1053269504,
+   "source": "flathub",
+   "summary": {
+    "en": "LaTeX editor",
+    "ko": "LaTeX 문서 편집기"
+   }
+  },
+  {
+   "category": "Education",
+   "download": 88600159,
+   "icon": "/usr/share/delayos/store/icons/org.lyx.LyX.png",
+   "id": "org.lyx.LyX",
+   "name": "LyX",
+   "pkg": "org.lyx.LyX",
+   "size": 200664064,
+   "source": "flathub",
+   "summary": {
+    "en": "Document processor based on LaTeX",
+    "ko": "LaTeX 기반 문서 작성기"
+   }
+  },
+  {
+   "category": "Education",
+   "download": 140300937,
+   "icon": "/usr/share/delayos/store/icons/io.github.xiaoyifang.goldendict_ng.png",
+   "id": "io.github.xiaoyifang.goldendict_ng",
+   "name": "GoldenDict-ng",
+   "pkg": "io.github.xiaoyifang.goldendict_ng",
+   "size": 327534080,
+   "source": "flathub",
+   "summary": {
+    "en": "Dictionary app with many dictionaries",
+    "ko": "여러 사전을 한 번에 찾는 사전 앱"
+   }
+  },
+  {
+   "category": "Education",
+   "download": 109692647,
+   "icon": "/usr/share/delayos/store/icons/se.sjoerd.Graphs.png",
+   "id": "se.sjoerd.Graphs",
+   "name": "Graphs",
+   "pkg": "se.sjoerd.Graphs",
+   "size": 354016256,
+   "source": "flathub",
+   "summary": {
+    "en": "Plot and fit data",
+    "ko": "데이터 그래프와 곡선 맞춤"
+   }
+  },
+  {
+   "category": "Education",
+   "download": 237676090,
+   "icon": "/usr/share/delayos/store/icons/org.kde.kalgebra.png",
+   "id": "org.kde.kalgebra",
+   "name": "KAlgebra",
+   "pkg": "org.kde.kalgebra",
+   "size": 644990976,
+   "source": "flathub",
+   "summary": {
+    "en": "Graphing calculator",
+    "ko": "그래프 계산기"
+   }
+  },
+  {
+   "category": "Education",
+   "download": 7365353,
+   "icon": "/usr/share/delayos/store/icons/org.kde.kgeography.png",
+   "id": "org.kde.kgeography",
+   "name": "KGeography",
+   "pkg": "org.kde.kgeography",
+   "size": 8973824,
+   "source": "flathub",
+   "summary": {
+    "en": "Learn world geography",
+    "ko": "세계 지리 배우기"
+   }
+  },
+  {
+   "category": "Education",
+   "download": 20285353,
+   "icon": "/usr/share/delayos/store/icons/com.tux4kids.tuxmath.png",
+   "id": "com.tux4kids.tuxmath",
+   "name": "Tux, of Math Command",
+   "pkg": "com.tux4kids.tuxmath",
+   "size": 26752512,
+   "source": "flathub",
+   "summary": {
+    "en": "Math game for children",
+    "ko": "어린이 수학 게임"
+   }
+  },
+  {
+   "category": "Education",
+   "download": 29583852,
+   "icon": "/usr/share/delayos/store/icons/org.kde.minuet.png",
+   "id": "org.kde.minuet",
+   "name": "Minuet",
+   "pkg": "org.kde.minuet",
+   "size": 33414656,
+   "source": "flathub",
+   "summary": {
+    "en": "Music ear training",
+    "ko": "음감 훈련"
+   }
+  },
+  {
+   "category": "Education",
+   "download": 134683951,
+   "icon": "/usr/share/delayos/store/icons/org.kde.parley.png",
+   "id": "org.kde.parley",
+   "name": "Parley",
+   "pkg": "org.kde.parley",
+   "size": 307815424,
+   "source": "flathub",
+   "summary": {
+    "en": "Vocabulary trainer",
+    "ko": "단어 외우기"
+   }
+  }
+ ],
+ "categories": [
+  {
+   "id": "Browsers",
+   "label": {
+    "en": "Browsers",
+    "ko": "ë¸ë¼ì°ì "
+   }
+  },
+  {
+   "id": "Chat",
+   "label": {
+    "en": "Chat",
+    "ko": "ì±í"
+   }
+  },
+  {
+   "id": "Media",
+   "label": {
+    "en": "Media",
+    "ko": "ììê³¼ ëìì"
+   }
+  },
+  {
+   "id": "Office",
+   "label": {
+    "en": "Office",
+    "ko": "ì¤í¼ì¤"
+   }
+  },
+  {
+   "id": "Creative",
+   "label": {
+    "en": "Creative",
+    "ko": "ì¬ì§ê³¼ ëìì¸"
+   }
+  },
+  {
+   "id": "Development",
+   "label": {
+    "en": "Development",
+    "ko": "ê°ë°"
+   }
+  },
+  {
+   "id": "Utilities",
+   "label": {
+    "en": "Utilities",
+    "ko": "ëêµ¬"
+   }
+  },
+  {
+   "id": "Gaming",
+   "label": {
+    "en": "Gaming",
+    "ko": "ê²ì ëêµ¬"
+   }
+  },
+  {
+   "id": "Games",
+   "label": {
+    "en": "Games",
+    "ko": "ê²ì"
+   }
+  }
+ ],
+ "checked": "2026-12-04",
+ "comment": "DelayOS Store catalogue (storeback.py). One entry per app. source: flathub (pkg = Flatpak id) | repo (Arch repositories, pkg = package names separated by spaces) | delayos (DelayOS repository, as repo) | engine (Windows-only app: url = the vendor's official installer, downloaded and opened with delay-open in the Delay Engine) | web (url opened in the browser). size: installed bytes, approximate. icon: a local theme name or the Flathub icon URL (the icon from the local AppStream data is preferred when there is one). requires: nvidia = listed only on a PC with an NVIDIA graphics card. cli: a command-line tool or data (no ì´ê¸° button). Checked: Flathub ids against https://flathub.org/api/v2/appstream/<id> (200), sizes from https://flathub.org/api/v2/summary/<id> and archlinux.org package search, vendor installers with curl -sIL (200, binary content type).",
+ "version": 1
+}

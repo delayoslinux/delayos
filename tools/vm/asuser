@@ -1,0 +1,10 @@
+#!/bin/bash
+# 하는 일: 라이브 사용자의 Plasma 세션 안에서 명령을 실행해요 (테스트용).
+# 부르는 곳: tools/vm/autotest.ps1이 VM 안의 /usr/local/bin/asuser로 복사해서 써요 (vm.ps1 설명에도 나와요).
+# Run a command inside the live user's Plasma (Wayland) session.
+U=$(id -nu 1000); R=/run/user/1000
+W=$(ls $R 2>/dev/null | grep -E '^wayland-[0-9]+$' | head -1)
+# (XDG_CURRENT_DESKTOP=KDE: without it Qt apps get no KDE platform theme and no icon theme, unlike from the dock)
+exec runuser -u "$U" -- env XDG_RUNTIME_DIR=$R WAYLAND_DISPLAY=${W:-wayland-0} QT_QPA_PLATFORM=wayland \
+  DBUS_SESSION_BUS_ADDRESS=unix:path=$R/bus DISPLAY=:0 HOME=/home/$U LANG=ko_KR.UTF-8 \
+  XDG_CURRENT_DESKTOP=KDE XDG_SESSION_TYPE=wayland KDE_FULL_SESSION=true KDE_SESSION_VERSION=6 bash -c "$*"

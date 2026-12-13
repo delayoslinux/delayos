@@ -1,0 +1,89 @@
+# proton-delayos: DelayOS's Proton (Steam Play compatibility tool).
+# Source: Valve's Proton (https://github.com/ValveSoftware/Proton, a release tag, see _srctag) with its own Wine,
+# DXVK, vkd3d-proton and media submodules, built by packages/proton-delayos/build-proton.sh in Valve's Proton SDK
+# container (Steam Linux Runtime) with DelayOS's compiler flags. makepkg only packages the result:
+#
+#   tools/repo-build.sh proton                  build from source (hours), then package
+#
+#   DELAYOS_PROTON_TARBALL=/path/proton-delayos-<ver>-<flavor>.tar   result of build-proton.sh
+#   DELAYOS_PROTON_FLAVOR=generic|znver4|znver5  generic (default, package proton-delayos); znver4 = proton-delayos-znver4,
+#                                           znver5 = proton-delayos-znver5
+#
+# delay-steam-compat prefers this tool (internal name "proton-delayos") when it is installed.
+# DELAYOS_PROTON_FLAVOR=znver4 builds proton-delayos-znver4: same tool (same install path and tool name),
+# for [delayos-znver4] only; znver5 likewise proton-delayos-znver5 for [delayos-znver5] (Zen 5 only). Each provides
+# proton-delayos and conflicts with the other builds.
+_tool=proton-delayos
+_flavor=${DELAYOS_PROTON_FLAVOR:-generic}
+pkgname=$_tool
+[[ $_flavor == znver4 || $_flavor == znver5 ]] && pkgname=$_tool-$_flavor
+_srctag=11.0-3   # Valve tag proton-11.0-3
+pkgver=${_srctag//-/.}
+epoch=1    # 1: Valve-source versions (11.0.3) sort below the earlier date-based 11.0.20261015
+pkgrel=1
+pkgdesc='DelayOS Proton: Steam Play compatibility tool (Valve Proton sources, Steam Linux Runtime build)'
+url='https://github.com/delayoslinux/delayos'
+arch=('x86_64')
+options=('!strip' '!debug' 'emptydirs')
+license=('BSD-3-Clause' 'LGPL-2.1-or-later' 'Zlib' 'MIT' 'MPL-2.0' 'LicenseRef-custom')
+depends=('bash' 'coreutils' 'curl' 'dbus' 'desktop-file-utils' 'diffutils' 'freetype2' 'gdk-pixbuf2' 'glibc'
+         'hicolor-icon-theme' 'libxcrypt' 'libxcrypt-compat' 'libxkbcommon-x11' 'lsof' 'nss' 'python'
+         'rtkit' 'ttf-font' 'usbutils' 'vulkan-driver' 'vulkan-icd-loader' 'xdg-user-dirs' 'xz'
+         'lib32-glibc' 'lib32-gcc-libs' 'lib32-fontconfig' 'lib32-libgl' 'lib32-libx11'
+         'lib32-libxcrypt' 'lib32-libxcrypt-compat' 'lib32-nss' 'lib32-pipewire' 'lib32-systemd'
+         'lib32-vulkan-driver' 'lib32-vulkan-icd-loader')
+makedepends=('rsync')
+optdepends=('steam: the Steam client' 'umu-launcher: run Proton outside Steam' 'NTSYNC-MODULE: ntsync (linux-delayos has it)')
+provides=('proton')
+[[ $pkgname != "$_tool" ]] && { provides+=("$_tool=$pkgver"); conflicts=("$_tool"); for _z in znver4 znver5; do [[ $pkgname == "$_tool-$_z" ]] || conflicts+=("$_tool-$_z"); done; }
+backup=("usr/share/steam/compatibilitytools.d/$_tool/user_settings.py")
+
+prepare() {
+    cd "$srcdir"
+    [[ -r ${DELAYOS_PROTON_TARBALL:-} ]] || { error "Set DELAYOS_PROTON_TARBALL (result of build-proton.sh)"; return 1; }
+    rm -rf "$_tool"; bsdtar -xf "$DELAYOS_PROTON_TARBALL"
+    [[ -f $_tool/proton && -f $_tool/version ]] || { error "This is not a Proton redist tree"; return 1; }
+}
+
+build() {
+    cd "$srcdir/$_tool"
+    local how="DelayOS build, $_flavor"
+    # Steam lists the tool by display_name; delay-steam-compat selects it by the internal name
+    cat > compatibilitytool.vdf <<VDF
+"compatibilitytools"
+{
+  "compat_tools"
+  {
+    "$_tool"
+    {
+      "install_path" "."
+      "display_name" "Proton DelayOS ${_srctag} ($how)"
+      "from_oslist"  "windows"
+      "to_oslist"    "linux"
+    }
+  }
+}
+VDF
+}
+
+package() {
+    local d="$pkgdir/usr/share/steam/compatibilitytools.d/$_tool"
+    install -d "$d"
+    rsync -aH --delete "$srcdir/$_tool/" "$d/"
+    # (round 18) wine-mono's lib/mono/*-api folders are reference assemblies: metadata for compilers that target a
+    # .NET version, which the runtime refuses to load ("reference assemblies should not be loaded for execution").
+    # Programs run from gac/ and 4.5/. 98 MB of the 1.6 GB tree (measured on the 2026-10 build).
+    rm -rf "$d"/files/share/wine/mono/wine-mono-*/lib/mono/*-api
+    # lib/mono/4.0/{mscorlib,Mono.Posix}.dll are links into 4.0-api: without that folder they point nowhere
+    # (seen in an installed system, 2026-12-10). Nothing can load them anyway, so the dangling links go too.
+    find "$d"/files/share/wine/mono -xtype l -delete
+    # (round 18) identical files become one file with several names: default_pfx/ holds copies of DLLs from
+    # lib/, gecko repeats files, vrclient.so = vrclient_x64.so: 15 MB more (113 MB with the -api folders). Proton copies
+    # or symlinks from these files into each prefix; pacman owns them read-only, so shared data is never changed
+    # through another name. Same mode and owner required (hardlink's default); time stamps may differ.
+    if command -v hardlink >/dev/null; then hardlink --ignore-time --quiet "$d"; fi
+    local f
+    for f in LICENSE LICENSE.OFL PATENTS.AV1; do
+        [[ -f $d/$f ]] && install -Dm644 "$d/$f" "$pkgdir/usr/share/licenses/$_tool/$f"
+    done
+}

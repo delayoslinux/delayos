@@ -1,0 +1,16 @@
+# Generate the English and Korean locales and the system language's (LANG of /etc/locale.conf, any language)
+# right after glibc is installed into the image. glibc's own 10-glibc-locale-gen.hook already runs locale-gen
+# for the lines that are enabled in /etc/locale.gen, so this one only acts (and runs locale-gen a second
+# time) when it had to enable one of them first: in the image build, or when locale.conf names a locale
+# that /etc/locale.gen does not enable (delay-setlang normally enables it itself). Never on a normal update.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = glibc
+
+[Action]
+Description = Generating locales (en_US, ko_KR, system language)...
+When = PostTransaction
+Depends = glibc
+Exec = /usr/bin/sh /usr/lib/delayos/delay-locale-gen

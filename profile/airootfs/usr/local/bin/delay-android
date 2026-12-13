@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# 하는 일: Android를 처음 쓸 때 준비(내려받기)하고 Android 전체 화면을 띄워요.
+# 부르는 곳: delay-android.desktop (시작 메뉴에서 누를 때), /usr/bin/delay-shell.
+# Command line entry of the Android layer: sets Android up on first use (no Google apps; F-Droid is the store),
+# then shows the full Android screen. Android apps themselves start from their Start-menu entries
+# (delay-android-app launch PKG): one window each, Android stops with the last window.
+set -u
+if [[ ! -s /var/lib/waydroid/images/system.img ]]; then
+  . /usr/lib/delayos/delay-lang.sh
+  if [[ $DELAY_KO == 1 ]]; then
+    notify-send -a "Android 앱" -i delayos-android "Android 준비 중" "Android를 내려받고 있습니다(약 450MB). 처음 한 번만 합니다." 2>/dev/null
+  else
+    notify-send -a "Android apps" -i delayos-android "Preparing Android" "Downloading Android (about 1 GB). This happens only once." 2>/dev/null
+  fi
+  pkexec /usr/lib/delayos/delay-android-helper init || exit 1
+fi
+exec delay-android-app full-ui

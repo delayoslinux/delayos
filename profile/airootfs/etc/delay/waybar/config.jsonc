@@ -1,0 +1,39 @@
+// DelayOS Lite (sway) top bar, every language but Korean (delay-lite-ui bar picks config-ko.jsonc for a
+// Korean session). Plain text, no icon font needed (the default waybar config uses Font Awesome glyphs
+// that DelayOS does not ship: they showed as boxes). On the live medium it carries the "Install DelayOS"
+// button: PCs with too little memory for Plasma start this session, and the installer must be reachable from it.
+{
+  "layer": "top",
+  "position": "top",
+  "height": 28,
+  "modules-left": ["sway/workspaces", "custom/install"],
+  "modules-center": ["clock"],
+  "modules-right": ["network", "pulseaudio", "battery", "custom/power"],
+  "clock": { "format": "{:%b %d  %H:%M}", "tooltip": false },
+  "network": {
+    "format-wifi": "Wi-Fi {essid}",
+    "format-ethernet": "Wired",
+    "format-disconnected": "Offline",
+    "tooltip": false,
+    "on-click": "nm-connection-editor"
+  },
+  "pulseaudio": { "format": "Sound {volume}%", "format-muted": "Sound off", "on-click": "pactl set-sink-mute @DEFAULT_SINK@ toggle", "tooltip": false },
+  "battery": { "format": "Battery {capacity}%", "format-charging": "Charging {capacity}%", "tooltip": false },
+  "custom/install": {
+    "format": "{}",
+    "exec-if": "test -d /run/archiso",
+    "exec": "echo Install DelayOS",
+    "interval": "once",
+    // as root through sudo (the live user may; there is no polkit agent for pkexec in sway), with
+    // software Qt Quick: Calamares' EGL surface failed in sway on some GPUs ("importing the supplied
+    // dmabufs failed") and exited. (No "delay-winsetup probe --write" first any more: its WinFacts.qml was
+    // for the Windows page of the installer, which round 17 removed; nothing reads it.)
+    "on-click": "sudo -n -E env QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 calamares",
+    "tooltip": false
+  },
+  "custom/power": {
+    "format": "Power",
+    "on-click": "/usr/local/bin/delay-lite-ui power",
+    "tooltip": false
+  }
+}

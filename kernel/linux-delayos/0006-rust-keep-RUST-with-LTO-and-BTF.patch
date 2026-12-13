@@ -1,0 +1,35 @@
+From: DelayOS <delayoslinux@gmail.com>
+Subject: [PATCH] rust: keep RUST with Clang LTO and BTF when pahole has the merged-CU fix
+
+DelayOS builds the kernel with Clang full LTO and needs BTF (sched-ext, BPF
+LSM, bpftool). Mainline 5daa0c35a1f0 makes RUST depend on !LTO when BTF is on,
+so olddefconfig turns RUST off and the Rust drivers (binder for Android apps,
+nova-core) and the DRM panic QR code go with it.
+
+The reason for that dependency is a pahole problem, not a kernel one: when pahole
+merges the compile units of an LTO object it gives the merged unit the language
+of the first unit, and --lang_exclude=rust then drops a whole Rust module. The
+pahole fix is the dwarf_loader series posted to the dwarves list
+(https://lore.kernel.org/all/20261010005227.976-1-linux@alanderk.com/), which
+DelayOS builds into its pahole package (packages/pahole). With it, only the
+pahole capability check is needed here. linux-delayos-headers depends on that
+pahole, so DKMS builds use it as well.
+
+Checked on the DelayOS build: vmlinux and module BTF load, Rust modules get
+BTF, scx schedulers attach.
+---
+ init/Kconfig | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/init/Kconfig b/init/Kconfig
+--- a/init/Kconfig
++++ b/init/Kconfig
+@@ -2280,7 +2280,7 @@ config RUST
+ 	depends on !MODVERSIONS || GENDWARFKSYMS
+ 	depends on !GCC_PLUGIN_RANDSTRUCT
+ 	depends on !RANDSTRUCT
+-	depends on !DEBUG_INFO_BTF || (PAHOLE_HAS_LANG_EXCLUDE && !LTO)
++	depends on !DEBUG_INFO_BTF || PAHOLE_HAS_LANG_EXCLUDE
+ 	depends on !CFI || HAVE_CFI_ICALL_NORMALIZE_INTEGERS_RUSTC
+ 	select CFI_ICALL_NORMALIZE_INTEGERS if CFI
+ 	depends on !KASAN || CC_IS_CLANG

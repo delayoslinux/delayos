@@ -1,0 +1,10 @@
+# DelayOS: desktop services that must answer while a game keeps every core busy.
+# Under full load a SCHED_IDLE or nice 10+ task only runs when a core is free, so D-Bus round trips (volume keys,
+# notifications, the gaming-mode switch, GameMode's own registration) would wait behind the game: the brokers stay at
+# nice 0, NetworkManager, power-profiles-daemon and kded6 just below.
+{ "name": "dbus-broker", "nice": 0, "sched": "normal", "ioclass": "best-effort", "ionice": 4 }
+{ "name": "dbus-broker-launch", "nice": 0, "sched": "normal", "ioclass": "best-effort", "ionice": 4 }
+{ "name": "dbus-daemon", "nice": 0, "sched": "normal", "ioclass": "best-effort", "ionice": 4 }
+{ "name": "NetworkManager", "nice": 5, "sched": "normal", "ioclass": "best-effort", "ionice": 6 }
+{ "name": "power-profiles-daemon", "nice": 5, "sched": "normal", "ioclass": "best-effort", "ionice": 6 }
+{ "name": "kded6", "nice": 5, "sched": "normal", "ioclass": "best-effort", "ionice": 6 }

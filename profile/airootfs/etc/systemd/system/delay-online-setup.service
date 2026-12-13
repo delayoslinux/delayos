@@ -1,0 +1,21 @@
+# 하는 일: ISO에 없는 것(커널 헤더, NVIDIA 드라이버, 예비 커널)을 온라인이 되면 설치해요.
+# 부르는 곳: delay-online-setup queue가 켜요 (부팅 때, 예약 파일이 있을 때만).
+[Unit]
+Description=DelayOS: install what the live image leaves out (kernel headers, NVIDIA driver, fallback kernel) once online
+Documentation=file:///usr/lib/delayos/delay-online-setup
+# only while something is waiting (delay-online-setup queue writes the marker and enables the unit)
+ConditionPathExists=/var/lib/delay/online-setup.pending
+Wants=network-online.target
+After=network-online.target NetworkManager.service delay-firstboot.service delay-cpu-opt.service
+
+[Service]
+# exec, not oneshot: the boot must not wait for a download
+Type=exec
+ExecStart=/usr/lib/delayos/delay-online-setup run
+TimeoutStopSec=15min
+Nice=5
+IOSchedulingClass=best-effort
+IOSchedulingPriority=6
+
+[Install]
+WantedBy=multi-user.target

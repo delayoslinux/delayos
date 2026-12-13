@@ -1,0 +1,120 @@
+[Compositing]
+# The only [Compositing] key KWin 6 still reads (kwin.kcfg, round 17). GLCore=true is gone: a code search of
+# KWin master finds no "GLCore" (an X11-era key nothing reads). MaxFramesInFlight does not exist in KWin either.
+# Fullscreen games that ask for it (tearing-control) present without waiting for vblank: less input lag.
+# (A fullscreen window is scanned out directly by KWin on Wayland by itself. Backend=OpenGL,
+# LatencyPolicy and WindowsBlockCompositing are no longer set: Wayland KWin 6 reads none of them,
+# LatencyPolicy was removed in Plasma 6.0, WindowsBlockCompositing is an X11 option.)
+AllowTearing=true
+
+[Plugins]
+# No glass: DelayOS surfaces are solid and carry Delay Light (an accent light edge, a soft glow when lit,
+# drawn by the surfaces themselves). So KWin blurs nothing and adds no contrast behind them: no per-frame
+# blur passes behind the bar, the dock and every popup (the background contrast effect's id is "contrast")
+blurEnabled=false
+contrastEnabled=false
+# Shake-to-find-cursor reads every pointer event to detect a shake; with a 4000-8000 Hz mouse that is that
+# many checks a second inside the compositor while a window is dragged. Off (the low tiers already had it
+# off); back on: kwriteconfig6 --file kwinrc --group Plugins --key shakecursorEnabled true
+shakecursorEnabled=false
+# Genie minimise into the dock
+magiclampEnabled=true
+squashEnabled=false
+# Smooth desktop switching + Task View
+slideEnabled=true
+overviewEnabled=true
+# snapping / maximising / dock<->taskbar switch are instant (ui-spec 0.4)
+maximizeEnabled=false
+# Rounded window corners (from kwin-effect-rounded-corners, optional AUR)
+kwin4_effect_shapecornersEnabled=true
+# apps started from the dock grow out of their icon (usr/share/kwin/effects/delayos_launchzoom)
+delayos_launchzoomEnabled=true
+# Windows 11 window keys: Win+Down, Win+M, Win+Home, Win+Ctrl+D/F4 (usr/share/kwin/scripts/delayos_windowkeys)
+delayos_windowkeysEnabled=true
+# a newly connected display: native resolution at its highest refresh rate, VRR "Automatic"
+# (usr/share/kwin/scripts/delayos_displaydefaults -> delay-display-defaults; a setting changed by hand stays)
+delayos_displaydefaultsEnabled=true
+# Win+Plus / Win+Minus magnifier (zoom effect; keys in kglobalshortcutsrc)
+zoomEnabled=true
+wobblywindowsEnabled=false
+# (nightlightEnabled=false is gone: it unloaded KWin's Night Light plugin, so 설정 › 디스플레이 › 야간 모드
+# (kwinrc [NightColor] Active) did nothing. Night Light is a warm colour filter, not a light/dark switch;
+# the plugin is idle while Night Light is off.)
+
+[Effect-magiclamp]
+# genie minimise into the dock icon. KWin multiplies effect durations by the global animation speed
+# (kdeglobals AnimationDurationFactor, 0.25 on DelayOS; 0 in 게임 모드): 720 -> 180 ms
+AnimationDuration=720
+
+[Effect-scale]
+# window open / close: fade + grow from 92 % (Plasma's default is 200 -> 50 ms here, too short to be
+# seen, from 80 %): 640 -> 160 ms at the DelayOS speed
+Duration=640
+InScale=0.92
+OutScale=0.92
+
+[Effect-slide]
+# desktop switch: horizontal slide, 300 ms; top bar and dock stay put
+Duration=300
+HorizontalGap=0
+VerticalGap=0
+SlideBackground=false
+
+[Effect-overview]
+BorderActivate=9
+TouchBorderActivate=9
+
+[Round-Corners]
+# 22 px window corners (Theme.rWindow = rLg) (kwin-effect-rounded-corners), as a squircle (a softer curve
+# than a circle arc: the DelayOS round look); shadows come from the DelayOS decoration
+Size=22
+InactiveCornerRadius=22
+UseNativeDecorationShadows=true
+ActiveOutlineAlpha=0
+InactiveOutlineAlpha=0
+OutlineThickness=0
+InactiveOutlineThickness=0
+DisableRoundMaximize=true
+DisableRoundFullScreen=true
+DisableRoundTile=false
+UseSquircleShape=true
+
+[Desktops]
+# 4 desktops (Control Center 데스크톱 tiles 1-4, Task View). No names here: KWin calls them "Desktop N";
+# the Korean names come from plasma-workspace/env/delay-windowkeys.sh in a Korean session only
+Number=4
+Rows=1
+
+[Windows]
+# Windows-style behaviour
+FocusPolicy=ClickToFocus
+ElectricBorderMaximize=true
+ElectricBorderTiling=true
+BorderlessMaximizedWindows=false
+Placement=Centered
+
+[org.kde.kdecoration2]
+# DelayOS Aurorae frame: 28 px title bar in the body colour, three separate round buttons
+library=org.kde.kwin.aurorae
+theme=__aurorae__svg__DelayOS
+# Windows-style buttons on the right
+ButtonsOnLeft=M
+ButtonsOnRight=IAX
+BorderSize=None
+BorderSizeAuto=false
+
+[TabBox]
+# delay_grid: the look of thumbnail_grid, built once instead of at every Alt+Tab (key -> on screen 55-57 ms ->
+# 9-12 ms with 3D; docs/en/latency.md). /usr/share/kwin/tabbox/delay_grid; KWin falls back to its default
+# layout when the package is missing.
+LayoutName=delay_grid
+HighlightWindows=false
+# The switcher appears at once, like on Windows. KWin waits 90 ms by default; measured key -> first frame
+# 148-175 ms with the default and 61-85 ms with 0 (2026-12-07, docs/en/latency.md).
+DelayTime=0
+
+[Xwayland]
+Scale=1
+
+[Wayland]
+InputMethod[$e]=/usr/share/applications/delay-fcitx5.desktop

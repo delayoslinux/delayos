@@ -1,0 +1,45 @@
+#!/bin/bash
+# 하는 일: zram 스왑 유닛에서 "Before=swap.target" 줄만 빼고 다시 써요. 부팅이 스왑 준비를 기다리지 않게 돼요.
+# 부르는 곳: systemd가 부팅 때(daemon-reload 때도) system-generators 폴더의 파일을 자동으로 실행해요.
+# DelayOS (docs/system-optimization.md, chapter 14): the zram swap units exactly as zram-generator writes
+# them from zram-generator.conf(.d), minus their "Before=swap.target".
+#
+# sysinit.target waits for swap.target, and with it every service of the boot waited for the swap to be
+# made and switched on (zram-setup + swapon: about 0.1 s in a 6 GB VM, longer with more RAM). Without that
+# line the swap still comes up at the same moment, next to the rest of the boot.
+#
+# zram-generator writes the line itself and a drop-in cannot take a dependency away, so the unit has to be
+# replaced. It was a fixed file in /etc/systemd/system before, which also fixed Priority=100 and
+# Options=discard: swap-priority and options in zram-generator.conf were ignored. Now zram-generator is run
+# once more into a scratch folder and its unit is copied without that line into the early generator folder
+# (which wins over the normal one, where zram-generator's own run puts the same unit and the
+# swap.target.wants link that starts it). The configuration stays the only source; no zram device
+# configured, no unit. Generators run side by side: this does not make the boot wait longer than the slowest.
+early=${2:-}
+gen=/usr/lib/systemd/system-generators/zram-generator
+[[ -n $early && -d $early && -x $gen ]] || exit 0
+t=/run/delay-zram-swap-gen.$$
+# 주의(성능): 이걸 바꾸면 느려져요 — mkdir와 rm을 bash 내장으로 불러와서 부팅 맨 앞(제너레이터 단계)에 프로그램 두 개를 덜 띄워요.
+# bash's loadable mkdir and rm (the bash package, as delay-splash-handoff uses its sleep): PID 1 waits for the
+# generators before it starts the first unit, and /usr/bin/mkdir and /usr/bin/rm were two programs to load from a
+# cold disk there. Without the loadables (enable fails) the programs are used, as before.
+enable -f /usr/lib/bash/mkdir mkdir 2>/dev/null
+enable -f /usr/lib/bash/rm rm 2>/dev/null
+mkdir -m 700 "$t" 2>/dev/null || exit 0
+# 순서 중요: zram-generator를 임시 폴더에 한 번 더 돌린 뒤, 그 결과에서 한 줄만 빼고 복사해요.
+"$gen" "$t" "$t" "$t" >/dev/null 2>&1
+for f in "$t"/dev-zram*.swap; do
+  [[ -f $f && ! -L $f ]] || continue
+  out=() cut=0
+  while IFS= read -r l || [[ -n $l ]]; do
+    # 주의(성능): 이걸 바꾸면 느려져요 — 이 줄이 남으면 부팅 전체가 스왑 준비를 기다려요 (0.1초 이상).
+    if [[ $l == Before=swap.target ]]; then cut=1; continue; fi
+    out+=("$l")
+  done < "$f"
+  (( cut )) || continue                  # another zram-generator: nothing to take out, its unit stays
+  # (as the unit in /etc had it: switched off before the file systems are unmounted)
+  printf '%s\n' "${out[@]}" '' '# DelayOS: delay-zram-swap-generator' '[Unit]' 'DefaultDependencies=no' \
+    'Conflicts=umount.target' 'Before=umount.target' > "$early/${f##*/}"
+done
+rm -rf "$t"
+exit 0

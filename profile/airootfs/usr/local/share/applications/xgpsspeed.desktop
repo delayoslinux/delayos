@@ -1,0 +1,12 @@
+[Desktop Entry]
+# DelayOS: a developer/test tool pulled in as a dependency; hidden from Start and search (still runs from a terminal)
+NoDisplay=true
+Encoding=UTF-8
+Name=xgpsspeed
+GenericName=GPS speedometer
+Comment=Display GPS speed from a gpsd daemon
+Exec=xgpsspeed
+Icon=/usr/share/gpsd/icons/gpsd-logo.png
+Terminal=false
+Type=Application
+Categories=Application;Maps;Utility;

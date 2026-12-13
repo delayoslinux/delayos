@@ -1,0 +1,20 @@
+# 하는 일: 설치 때 매체에서 못 깐 앱을 네트워크로 설치해요.
+# 부르는 곳: delay-medium install이 켜요 (부팅 때, 예약 파일이 있을 때만).
+[Unit]
+Description=DelayOS: install the apps that could not be installed from the install medium
+Documentation=file:///usr/lib/delayos/delay-medium
+# only while something is waiting; delay-postinstall (delay-medium install) enables the unit then
+ConditionPathExists=/var/lib/delay/medium-pending
+After=network.target NetworkManager.service delay-firstboot.service delay-cpu-opt.service
+
+[Service]
+# exec, not oneshot: the boot must not wait for a download
+Type=exec
+ExecStart=/usr/lib/delayos/delay-medium apply-pending
+TimeoutStopSec=15min
+Nice=5
+IOSchedulingClass=best-effort
+IOSchedulingPriority=6
+
+[Install]
+WantedBy=multi-user.target

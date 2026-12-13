@@ -1,0 +1,26 @@
+[Desktop Entry]
+DefaultProfile=DelayOS.profile
+
+[General]
+ConfigVersion=1
+
+[KonsoleWindow]
+RememberWindowSize=false
+ShowWindowTitleOnTitleBar=false
+
+[MainWindow]
+MenuBar=Disabled
+ToolBarsMovable=Disabled
+StatusBar=Disabled
+
+[TabBar]
+# Windows Terminal: tabs always shown, a "+" button (its menu lists the profiles), close buttons on the tabs
+CloseTabButton=OnEachTab
+TabBarVisibility=AlwaysShowTabBar
+TabBarPosition=Top
+ExpandTabWidth=false
+NewTabButton=true
+CloseTabOnMiddleMouseButton=true
+
+[Notification Messages]
+CloseAllTabs=true

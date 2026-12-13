@@ -1,0 +1,4 @@
+# DelayOS "potato" tier (<= 4.5 GB, <= 2 CPUs or software rendering): every animation instant
+# (KWin, Plasma and the DelayOS apps: Theme.motion 0). The user's own speed in ~/.config still wins.
+[KDE]
+AnimationDurationFactor=0

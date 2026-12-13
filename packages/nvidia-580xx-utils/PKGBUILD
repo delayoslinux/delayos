@@ -1,0 +1,189 @@
+# DelayOS: user space of the NVIDIA 580 legacy branch (Maxwell, Pascal, Volta: GTX 750 to GTX 10xx, Titan V).
+# NVIDIA's 590 and newer drivers dropped these GPUs; 580 is the branch NVIDIA keeps maintaining for them.
+# Built from NVIDIA's official .run, the same file the kernel modules come from: every DelayOS kernel ships
+# <kernel>-nvidia-580xx ready-built (kernel/linux-delayos/PKGBUILD, _nv580_ver), so this version and the
+# kernels' _nv580_ver must stay equal. delay-gpu-setup installs it on a PC with such a GPU.
+#
+#   nvidia-580xx-utils          provides nvidia-utils=<version> and conflicts with it (one NVIDIA user space)
+#   opencl-nvidia-580xx         OpenCL
+#   lib32-nvidia-580xx-utils    the 32-bit libraries (Steam, 32-bit games)
+#   lib32-opencl-nvidia-580xx
+#
+# Left out on purpose (nothing a Maxwell/Pascal/Volta GPU uses): the GSP firmware (Turing and newer only),
+# NGX/DLSS (RTX only), nvidia-powerd (Dynamic Boost, Ampere notebooks), Vulkan SC, the HTML manual.
+#
+# The package functions follow Arch Linux's nvidia-utils and lib32-nvidia-utils PKGBUILDs.
+# Maintainer: DelayOS
+# Contributor: Sven-Hendrik Haase <svenstaro@archlinux.org>  (Arch nvidia-utils)
+# Contributor: Peter Jung <ptr1337@archlinux.org>            (Arch nvidia-utils)
+# Contributor: Thomas Baechler <thomas@archlinux.org>        (Arch nvidia-utils)
+# Contributor: James Rayner <iphitus@gmail.com>              (Arch nvidia-utils)
+
+pkgbase=nvidia-580xx-utils
+pkgname=(nvidia-580xx-utils opencl-nvidia-580xx lib32-nvidia-580xx-utils lib32-opencl-nvidia-580xx)
+pkgver=580.196.11
+pkgrel=1
+arch=('x86_64')
+url="https://www.nvidia.com/"
+license=('LicenseRef-NVIDIA-Software-License')
+options=('!strip' '!debug')
+_pkg="NVIDIA-Linux-x86_64-${pkgver}"
+source=("https://download.nvidia.com/XFree86/Linux-x86_64/${pkgver}/${_pkg}.run"
+        nvidia-580xx-utils.conf
+        nvidia-drm-outputclass.conf
+        nvidia.rules
+        nvidia-utils.sysusers
+        systemd-homed-override.conf
+        systemd-suspend-override.conf)
+# the .run: NVIDIA's published NVIDIA-Linux-x86_64-580.196.11.run.sha256sum
+sha256sums=('ffc99e852d31cc0d01d246a35374c8ff18035b4adb328ead4cd06ef878dac57e'
+            '14debf9e1611326890bad8aaa358da2c3bfb9cc7f4c0a40d9df2501f047b0ed3'
+            'be99ff3def641bb900c2486cce96530394c5dc60548fc4642f19d3a4c784134d'
+            'cea5d30b0bcb0dadd9ab2d77967735c65f1c24d0af324d6c40014e905d38b4ca'
+            'f77a5247a3ba63e9fad3a3b2822d0fcfa51e0f79b5a90bd79bf08ea34b64ab07'
+            'c5aa7b8abe69e72bfdc6b9ee8afbfd350bcc557e894558f2e6e4087fa9aa0dd8'
+            '1d053c5078387021338cfc3a732bed61be1a20a549775573788e9134775c8149')
+
+prepare() {
+    rm -rf "${_pkg}"
+    sh "${_pkg}.run" --extract-only >/dev/null
+    cd "${_pkg}"
+    bsdtar -xf nvidia-persistenced-init.tar.bz2
+}
+
+# soname links (libfoo.so.1 -> libfoo.so.<version>, libfoo.so -> libfoo.so.1)
+_create_links() {
+    local lib soname base
+    find "$pkgdir" -type f -name '*.so*' ! -path '*xorg/*' -print0 | while read -rd '' lib; do
+        soname="$(dirname "$lib")/$(readelf -d "$lib" | grep -Po 'SONAME.*: \[\K[^]]*' || true)"
+        base="$(sed -r 's/(.*)\.so.*/\1.so/' <<<"$soname")"
+        [[ -e $soname ]] || ln -s "$(basename "$lib")" "$soname"
+        [[ -e $base ]] || ln -s "$(basename "$soname")" "$base"
+    done
+}
+
+package_nvidia-580xx-utils() {
+    pkgdesc="NVIDIA driver user space, 580 legacy branch (Maxwell, Pascal, Volta)"
+    depends=('libglvnd' 'egl-wayland' 'egl-wayland2' 'egl-gbm' 'egl-x11')
+    optdepends=('xorg-server: Xorg support' 'opencl-nvidia-580xx: OpenCL support')
+    provides=("nvidia-utils=${pkgver}" 'vulkan-driver' 'opengl-driver' 'nvidia-libgl')
+    conflicts=('nvidia-utils' 'nvidia-libgl')
+    replaces=('nvidia-libgl')
+    cd "${_pkg}"
+    local v=$pkgver d="$pkgdir"
+
+    # X driver and GLX module
+    install -Dm755 nvidia_drv.so "$d/usr/lib/xorg/modules/drivers/nvidia_drv.so"
+    install -Dm755 "libglxserver_nvidia.so.$v" "$d/usr/lib/nvidia/xorg/libglxserver_nvidia.so.$v"
+    ln -s "libglxserver_nvidia.so.$v" "$d/usr/lib/nvidia/xorg/libglxserver_nvidia.so.1"
+    ln -s "libglxserver_nvidia.so.$v" "$d/usr/lib/nvidia/xorg/libglxserver_nvidia.so"
+
+    # OpenGL / EGL / GLES (glvnd vendor libraries), Wayland through GBM
+    local l
+    for l in libGLX_nvidia libEGL_nvidia libGLESv1_CM_nvidia libGLESv2_nvidia libnvidia-glcore libnvidia-eglcore \
+             libnvidia-glsi libnvidia-tls libnvidia-glvkspirv libnvidia-allocator libnvidia-gpucomp \
+             libnvidia-fbc libnvidia-encode libnvidia-cfg libnvidia-ml libcuda libnvcuvid libcudadebugger \
+             libnvidia-ptxjitcompiler libnvidia-opticalflow libnvoptix libnvidia-rtcore libnvidia-pkcs11 \
+             libnvidia-pkcs11-openssl3 libnvidia-sandboxutils libnvidia-present; do
+        install -Dm755 "$l.so.$v" "$d/usr/lib/$l.so.$v"
+    done
+    install -Dm644 "libnvidia-nvvm.so.$v" "$d/usr/lib/libnvidia-nvvm.so.$v"
+    install -Dm755 libnvidia-nvvm70.so.4 "$d/usr/lib/libnvidia-nvvm70.so.4"
+    install -Dm755 libnvidia-api.so.1 "$d/usr/lib/libnvidia-api.so.1"
+    install -Dm755 "libvdpau_nvidia.so.$v" "$d/usr/lib/vdpau/libvdpau_nvidia.so.$v"
+    mkdir -p "$d/usr/lib/gbm"
+    ln -sr "$d/usr/lib/libnvidia-allocator.so.$v" "$d/usr/lib/gbm/nvidia-drm_gbm.so"
+    install -Dm644 10_nvidia.json "$d/usr/share/glvnd/egl_vendor.d/10_nvidia.json"
+    install -Dm755 nvoptix.bin "$d/usr/share/nvidia/nvoptix.bin"
+
+    # Vulkan
+    install -Dm644 nvidia_icd.json "$d/usr/share/vulkan/icd.d/nvidia_icd.json"
+    install -Dm644 nvidia_layers.json "$d/usr/share/vulkan/implicit_layer.d/nvidia_layers.json"
+
+    # tools
+    install -Dm755 -t "$d/usr/bin" nvidia-smi nvidia-debugdump nvidia-bug-report.sh nvidia-xconfig \
+        nvidia-cuda-mps-server nvidia-cuda-mps-control nvidia-persistenced
+    install -Dm4755 nvidia-modprobe "$d/usr/bin/nvidia-modprobe"
+    install -Dm644 -t "$d/usr/share/man/man1" nvidia-smi.1.gz nvidia-xconfig.1.gz nvidia-modprobe.1.gz \
+        nvidia-persistenced.1.gz nvidia-cuda-mps-control.1.gz
+    install -Dm644 nvidia-persistenced-init/systemd/nvidia-persistenced.service.template \
+        "$d/usr/lib/systemd/system/nvidia-persistenced.service"
+    sed -i 's/__USER__/nvidia-persistenced/' "$d/usr/lib/systemd/system/nvidia-persistenced.service"
+
+    # application profiles, files list for container runtimes
+    install -Dm644 "nvidia-application-profiles-$v-rc" "$d/usr/share/nvidia/nvidia-application-profiles-$v-rc"
+    install -Dm644 "nvidia-application-profiles-$v-key-documentation" \
+        "$d/usr/share/nvidia/nvidia-application-profiles-$v-key-documentation"
+    install -Dm644 sandboxutils-filelist.json "$d/usr/share/nvidia/files.d/sandboxutils-filelist.json"
+
+    # suspend/resume with the video memory kept (NVreg_PreserveVideoMemoryAllocations, delay.conf)
+    install -Dm644 -t "$d/usr/lib/systemd/system" systemd/system/*.service
+    install -Dm755 systemd/system-sleep/nvidia "$d/usr/lib/systemd/system-sleep/nvidia"
+    install -Dm755 systemd/nvidia-sleep.sh "$d/usr/bin/nvidia-sleep.sh"
+    rm -f "$d/usr/lib/systemd/system/nvidia-powerd.service"
+    install -Dm644 "$srcdir/systemd-homed-override.conf" \
+        "$d/usr/lib/systemd/system/systemd-homed.service.d/10-nvidia-no-freeze-session.conf"
+    local s
+    for s in systemd-suspend systemd-suspend-then-hibernate systemd-hibernate systemd-hybrid-sleep; do
+        install -Dm644 "$srcdir/systemd-suspend-override.conf" \
+            "$d/usr/lib/systemd/system/$s.service.d/10-nvidia-no-freeze-session.conf"
+    done
+
+    install -Dm644 "$srcdir/nvidia-drm-outputclass.conf" "$d/usr/share/X11/xorg.conf.d/10-nvidia-drm-outputclass.conf"
+    install -Dm644 "$srcdir/nvidia-utils.sysusers" "$d/usr/lib/sysusers.d/nvidia-utils.conf"
+    install -Dm644 "$srcdir/nvidia.rules" "$d/usr/lib/udev/rules.d/60-nvidia.rules"
+    install -Dm644 "$srcdir/nvidia-580xx-utils.conf" "$d/usr/lib/modprobe.d/nvidia-utils.conf"
+
+    install -Dm644 LICENSE "$d/usr/share/licenses/nvidia-utils/LICENSE"
+    install -Dm644 README.txt "$d/usr/share/doc/nvidia/README"
+    install -Dm644 NVIDIA_Changelog "$d/usr/share/doc/nvidia/NVIDIA_Changelog"
+    ln -s nvidia "$d/usr/share/doc/nvidia-utils"
+
+    _create_links
+}
+
+package_opencl-nvidia-580xx() {
+    pkgdesc="OpenCL for the NVIDIA 580 legacy driver"
+    depends=('zlib' "nvidia-580xx-utils=${pkgver}")
+    provides=('opencl-driver' "opencl-nvidia=${pkgver}")
+    conflicts=('opencl-nvidia')
+    cd "${_pkg}"
+    install -Dm644 nvidia.icd "$pkgdir/etc/OpenCL/vendors/nvidia.icd"
+    install -Dm755 "libnvidia-opencl.so.$pkgver" "$pkgdir/usr/lib/libnvidia-opencl.so.$pkgver"
+    _create_links
+    mkdir -p "$pkgdir/usr/share/licenses"
+    ln -s nvidia-utils "$pkgdir/usr/share/licenses/$pkgname"
+}
+
+package_lib32-nvidia-580xx-utils() {
+    pkgdesc="NVIDIA driver user space, 580 legacy branch (32-bit)"
+    depends=('lib32-zlib' 'lib32-gcc-libs' 'lib32-libglvnd' "nvidia-580xx-utils=${pkgver}")
+    provides=("lib32-nvidia-utils=${pkgver}" 'lib32-vulkan-driver' 'lib32-opengl-driver' 'lib32-nvidia-libgl')
+    conflicts=('lib32-nvidia-utils' 'lib32-nvidia-libgl')
+    replaces=('lib32-nvidia-libgl')
+    cd "${_pkg}/32"
+    local v=$pkgver d="$pkgdir" l
+    for l in libGLX_nvidia libEGL_nvidia libGLESv1_CM_nvidia libGLESv2_nvidia libnvidia-glcore libnvidia-eglcore \
+             libnvidia-glsi libnvidia-tls libnvidia-glvkspirv libnvidia-allocator libnvidia-gpucomp libnvidia-fbc \
+             libnvidia-encode libnvidia-ml libcuda libnvcuvid libnvidia-ptxjitcompiler libnvidia-opticalflow; do
+        install -Dm755 "$l.so.$v" "$d/usr/lib32/$l.so.$v"
+    done
+    install -Dm755 "libvdpau_nvidia.so.$v" "$d/usr/lib32/vdpau/libvdpau_nvidia.so.$v"
+    mkdir -p "$d/usr/lib32/gbm"
+    ln -sr "$d/usr/lib32/libnvidia-allocator.so.$v" "$d/usr/lib32/gbm/nvidia-drm_gbm.so"
+    _create_links
+    mkdir -p "$d/usr/share/licenses"
+    ln -s nvidia-utils "$d/usr/share/licenses/$pkgname"
+}
+
+package_lib32-opencl-nvidia-580xx() {
+    pkgdesc="OpenCL for the NVIDIA 580 legacy driver (32-bit)"
+    depends=('lib32-zlib' 'lib32-gcc-libs' "lib32-nvidia-580xx-utils=${pkgver}")
+    provides=('lib32-opencl-driver' "lib32-opencl-nvidia=${pkgver}")
+    conflicts=('lib32-opencl-nvidia')
+    cd "${_pkg}/32"
+    install -Dm755 "libnvidia-opencl.so.$pkgver" "$pkgdir/usr/lib32/libnvidia-opencl.so.$pkgver"
+    _create_links
+    mkdir -p "$pkgdir/usr/share/licenses"
+    ln -s nvidia-utils "$pkgdir/usr/share/licenses/$pkgname"
+}

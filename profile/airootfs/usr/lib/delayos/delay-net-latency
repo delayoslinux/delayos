@@ -1,0 +1,97 @@
+#!/bin/sh
+# 하는 일: 유선 랜의 절전(EEE, ASPM L1)을 전원 연결 중엔 꺼서 핑이 튀는 것을 줄여요. 배터리일 땐 되돌려요.
+# 부르는 곳: udev 규칙 62-delay-net-latency.rules (랜 카드가 잡힐 때, 충전기를 꽂거나 뺄 때).
+# Wired network: no Energy Efficient Ethernet and no PCIe ASPM L1 on the NIC while on mains power
+# (desktops always). Both are power savings that put the link or the card to sleep in quiet moments and wake
+# it with the next packet: EEE adds 16 to 30 us (more on some Realtek 2.5G chips, which also drop the first
+# packets after a wake), ASPM L1/L1.1/L1.2 adds 10 to 100+ us and is the known cause of "ping spikes" on
+# r8169/r8125 and Intel I225/I226 cards. In a game that is felt as the connection being slightly behind.
+# Gaming mode (delay-gamemode-root) also took EEE off, but only while it ran; now it is off all the time on
+# mains power. On battery (laptops) both are put back to the kernel's choice.
+# USB Ethernet adapters (r8152 2.5G dongles, docks): the adapter is kept out of USB autosuspend on mains power
+# the same way; a suspended adapter needs a remote wake-up and a port resume (several ms) for the first packet
+# after a quiet moment.
+# EEE is only switched while the link is down (round 15). The EEE advertisement is part of autonegotiation:
+# changing it renegotiates the link, 1 to 3 s without network (phylib/r8169 restarts autonegotiation, igc and
+# e1000e reset the whole card). That was fine at boot, but the same switch ran at every mains plug/unplug
+# event, so a laptop on a cable lost the network for seconds, mid-game, when its charger was plugged in or
+# out. With the link up the change waits for a later event (cable out, next boot). ASPM and USB power changes
+# do not touch the link and still follow the power source at once.
+# Called by usr/lib/udev/rules.d/62-delay-net-latency.rules: with an interface name when a wired interface
+# appears, without one when a mains supply goes online or offline.
+ac=1
+for t in /sys/class/power_supply/*/type; do
+  [ -r "$t" ] || continue
+  read -r type < "$t" || continue
+  [ "$type" = Mains ] || continue
+  online=0; read -r online < "${t%/type}/online" 2>/dev/null
+  if [ "$online" = 1 ]; then ac=1; break; fi
+  ac=0
+done
+# "On battery" needs a battery. A PC without one (a desktop or mini PC whose firmware still lists an AC
+# adapter that reads "offline") is on mains power: it got the battery settings (latency) for nothing.
+# Batteries of mice, keyboards and headsets (scope "Device") do not count. Only looked at when the mains
+# supply reads offline, so a desktop without such an adapter never gets here.
+if [ "$ac" = 0 ]; then
+  ac=1
+  for t in /sys/class/power_supply/*/type; do
+    [ -r "$t" ] || continue
+    read -r type < "$t" || continue
+    [ "$type" = Battery ] || continue
+    scope=; [ -r "${t%/type}/scope" ] && read -r scope < "${t%/type}/scope"
+    [ "$scope" = Device ] || { ac=0; break; }
+  done
+fi
+if [ -n "$1" ]; then set -- "/sys/class/net/$1"; else set -- /sys/class/net/*; fi
+for d in "$@"; do
+  [ -e "$d/device" ] || continue                       # physical cards only
+  { [ -d "$d/wireless" ] || [ -e "$d/phy80211" ]; } && continue
+  typ=; read -r typ < "$d/type" 2>/dev/null; [ "$typ" = 1 ] || continue   # Ethernet
+  n=${d##*/}
+  # what this script switched off is recorded here, so battery puts back only that (never turns on an ASPM
+  # state the BIOS had left off)
+  st=/run/delay-net-latency.$n
+  # carrier can only be read while the interface is up; at "add" it is down, which counts as no link
+  link=0; read -r link < "$d/carrier" 2>/dev/null || link=0
+  # USB adapter: the USB device the network interface belongs to
+  usbpm=
+  case $(readlink -f "$d/device/subsystem" 2>/dev/null) in
+    */bus/usb) usbpm=$(readlink -f "$d/device/..")/power/control ;;
+  esac
+  if [ "$ac" = 1 ]; then
+    # with the link down the advertisement is switched off whenever the card can do EEE at all ("EEE status:
+    # disabled" until a link is negotiated)
+    if [ "$link" != 1 ] && command -v ethtool >/dev/null && eo=$(ethtool --show-eee "$n" 2>/dev/null); then
+      case $eo in
+        *"not supported"*) ;;
+        *) ethtool --set-eee "$n" eee off >/dev/null 2>&1 && { grep -qx eee "$st" 2>/dev/null || echo eee >> "$st"; } ;;
+      esac
+    fi
+    for f in l1_aspm l1_1_aspm l1_2_aspm l1_1_pcipm l1_2_pcipm; do
+      p=$d/device/link/$f
+      [ -w "$p" ] || continue
+      v=; read -r v < "$p" 2>/dev/null
+      [ "$v" = 1 ] && echo 0 > "$p" 2>/dev/null && echo "$f" >> "$st"
+    done
+    if [ -n "$usbpm" ] && [ -w "$usbpm" ]; then
+      v=; read -r v < "$usbpm" 2>/dev/null
+      [ "$v" = auto ] && echo on > "$usbpm" 2>/dev/null && echo usbpm >> "$st"
+    fi
+  elif [ -e "$st" ]; then
+    keep=
+    while read -r f; do
+      case $f in
+        eee)
+          if [ "$link" != 1 ]; then
+            command -v ethtool >/dev/null && ethtool --set-eee "$n" eee on >/dev/null 2>&1
+          else
+            keep=eee
+          fi ;;
+        l1_*) [ -w "$d/device/link/$f" ] && echo 1 > "$d/device/link/$f" 2>/dev/null ;;
+        usbpm) [ -n "$usbpm" ] && [ -w "$usbpm" ] && echo auto > "$usbpm" 2>/dev/null ;;
+      esac
+    done < "$st"
+    if [ -n "$keep" ]; then echo "$keep" > "$st"; else rm -f "$st"; fi
+  fi
+done
+exit 0

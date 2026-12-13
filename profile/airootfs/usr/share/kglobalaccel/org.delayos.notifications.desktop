@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Notifications
+Name[ko]=알림
+Comment=Win+N: open the Control Center with the notification list
+Comment[ko]=Win+N: 알림 목록이 있는 제어 센터 열기
+Icon=notifications
+Exec=delay-shell toggle controlcenter
+StartupNotify=false
+X-KDE-Shortcuts=Meta+N

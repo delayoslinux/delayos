@@ -1,0 +1,24 @@
+# 하는 일: 패키지 설치·업데이트·삭제가 끝나면 "/etc와 /var는 최신"이라고 표시해요. 다음 부팅이 같은 일을 다시 하지 않아요.
+# 부르는 곳: pacman이 /usr 아래 파일을 바꾼 트랜잭션 뒤에 실행해요.
+# DelayOS, boot time. systemd's 30-systemd-update.hook touches /usr after every transaction, and the next start
+# then runs the units with ConditionNeedsUpdate= before sysinit.target, in front of everything else:
+# systemd-journal-catalog-update (journalctl --update-catalog), systemd-sysusers, systemd-hwdb-update and
+# ldconfig (that one is masked on DelayOS for the same reason). pacman has done all of that already in this very
+# transaction, by its own hooks (30-systemd-catalog, 20-systemd-sysusers, 30-systemd-hwdb) and its ldconfig
+# run, each when the files it reads changed. Those units exist for systems whose /usr is replaced from outside
+# (an image update); here they only repeat the work, on the first start after every update.
+# systemd-update-done writes /etc/.updated and /var/.updated with the time of /usr, which is what
+# systemd-update-done.service does at the end of such a boot. This hook sorts after 30-systemd-update.hook.
+# Without it (or when it fails) the next start simply runs those units, as on stock Arch.
+[Trigger]
+Type = Path
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Target = usr/
+Target = usr/*
+
+[Action]
+Description = Marking /etc and /var as up to date...
+When = PostTransaction
+Exec = /usr/bin/sh -c '[ -x /usr/lib/systemd/systemd-update-done ] && /usr/lib/systemd/systemd-update-done 2>/dev/null || true'

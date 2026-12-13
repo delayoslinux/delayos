@@ -1,0 +1,45 @@
+# 하는 일: 검색(명령 막대, 검색 엔진, 결과 줄) 한국어 번역 (S2). 시작 메뉴와 같이 쓰는 글자도 여기에 둬요.
+#          "Search apps, settings and the web", "Search" 는 core.po 에 있어요.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ko\n"
+
+msgid "All apps"
+msgstr "모든 앱"
+
+msgid "Exchange rate of %s"
+msgstr "%s 기준 환율"
+
+msgid "Open in the web browser"
+msgstr "웹 브라우저에서 열기"
+
+msgid "Open"
+msgstr "열기"
+
+msgid "Pinned"
+msgstr "고정됨"
+
+msgid "Press Enter to copy"
+msgstr "Enter 키를 눌러 복사"
+
+msgid "Recommended"
+msgstr "추천"
+
+msgid "Run in the terminal"
+msgstr "터미널에서 실행"
+
+msgid "Search %s for “%s”"
+msgstr "%s에서 “%s” 검색"
+
+msgid "Search for apps, files and the web"
+msgstr "앱, 파일, 웹 검색"
+
+msgid "Search the web for “%s”"
+msgstr "“%s” 웹에서 검색"
+
+msgid "Settings"
+msgstr "설정"
+
+msgid "Web search"
+msgstr "웹 검색"

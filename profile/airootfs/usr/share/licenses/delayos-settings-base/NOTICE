@@ -1,0 +1,14 @@
+delayos-settings-base: licences
+
+The package as a whole is distributed under the GNU General Public License,
+version 3 or (at your option) any later version. The system settings in it
+(sysctl.d, udev rules, modprobe.d, systemd drop-ins and generators, zram,
+journald, NetworkManager, limits.d) are DelayOS's own; each value is measured
+or explained in its file and in the DelayOS documentation
+(docs/en/system-optimization.md, docs/en/latency.md).
+
+Files with their own licence header (unchanged licence):
+
+  /usr/lib/iw-set-regdomain, /usr/lib/udev/rules.d/85-iw-regulatory.rules,
+  /usr/lib/systemd/system/delayos-iw-set-regdomain.service and .path: ISC
+  xpadneo udev rules and modprobe file: GPL-3.0-or-later

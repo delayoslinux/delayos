@@ -1,0 +1,221 @@
+#!/bin/bash
+# 하는 일: GRUB 부팅 메뉴 글자를 시스템 언어(한국어/영어)에 맞춰요.
+# 부르는 곳: /etc/grub.d/10_delayos (grub-mkconfig 때마다), pacman 훅 65-delay-grub-ko.hook, delay-postinstall (설치 때), delay-snapshot.
+# delay-grub-ko: keeps the GRUB boot menu of an installed DelayOS in the system language (Korean texts for a
+# Korean LANG in /etc/locale.conf, English otherwise; the name is historical).
+#
+#   delay-grub-ko setup            (root) idempotent; run by /etc/grub.d/10_delayos on every
+#                                  grub-mkconfig, by the pacman hook 65-delay-grub-ko.hook after
+#                                  grub / grub-btrfs updates and by delay-postinstall:
+#       - grub's 10_linux and 30_uefi-firmware are switched off (chmod -x): /etc/grub.d/10_delayos
+#         and 30_delayos-firmware write the same entries with Korean titles
+#       - /etc/default/grub reads LANG from /etc/locale.conf, so the menu's own texts (key help,
+#         "GNU GRUB 버전") are Korean no matter which environment grub-mkconfig is run from
+#       - os-prober's Windows entry is titled "Windows" ("Windows Boot Manager (on /dev/sda1)" before)
+#       - grub-btrfs' generator gets one line that passes the snapshot menu through "snapshots"
+#   delay-grub-ko snapshots FILE   rewrite grub-btrfs' menu (grub-btrfs.new) in place:
+#       - column titles 날짜 / 설명
+#       - per snapshot one entry per kernel "이 상태로 부팅 (커널 …)" with the normal initramfs
+#         first and the fallback image after it; microcode images of the other CPU vendor dropped
+#       - "Loading ..." lines replaced by one Korean line
+#       - entries of an unsigned kernel image (linux-lts) only when Secure Boot is not verifying
+# Package files are never replaced: they are patched in place and patched again after updates.
+set -u
+export LC_ALL=C.UTF-8
+
+GRUBD=/etc/grub.d
+SELF=/usr/lib/delayos/delay-grub-ko
+
+setup() {
+  local f
+  for f in "$GRUBD/10_linux" "$GRUBD/30_uefi-firmware"; do
+    # only when the DelayOS replacement is there
+    case $f in
+      */10_linux) [[ -x $GRUBD/10_delayos ]] || continue ;;
+      *) [[ -x $GRUBD/30_delayos-firmware ]] || continue ;;
+    esac
+    [[ -x $f ]] && chmod -x "$f" 2>/dev/null
+  done
+
+  # GRUB's own catalogue of the menu language. grub.cfg sets lang=ko_KR (00_header) and GRUB then opens
+  # /boot/grub/locale/ko.mo; grub-install copied only the catalogues of the language the system had at
+  # installation, so after a language change every boot showed
+  # "error: file `/boot/grub/locale/ko.gmo' not found" for a moment.
+  local l d=/boot/grub/locale
+  l=$(sed -n 's/^LANG=//p' /etc/locale.conf 2>/dev/null | head -n1); l=${l#\"}; l=${l%%.*}
+  if [[ -d $d && -w $d && -n $l ]]; then
+    for f in "$l" "${l%%_*}"; do
+      [[ -e $d/$f.mo || ! -r /usr/share/locale/$f/LC_MESSAGES/grub.mo ]] || cp "/usr/share/locale/$f/LC_MESSAGES/grub.mo" "$d/$f.mo" 2>/dev/null
+    done
+  fi
+  # the snapshot submenu's name (set by delay-snapshot setup at installation) follows the language too;
+  # a name the owner wrote themself is left alone
+  f=/etc/default/grub-btrfs/config
+  if [[ -w $f ]]; then
+    case $l in
+      ko*) sed -i 's|^GRUB_BTRFS_SUBMENUNAME="Boot an earlier state"$|GRUB_BTRFS_SUBMENUNAME="이전 상태로 부팅"|' "$f" ;;
+      *) sed -i 's|^GRUB_BTRFS_SUBMENUNAME="이전 상태로 부팅"$|GRUB_BTRFS_SUBMENUNAME="Boot an earlier state"|' "$f" ;;
+    esac
+  fi
+
+  f=/etc/default/grub
+  # 'delay-grub-ko' 글자는 "이미 고쳤다"는 표시로도 써요. 스크립트 이름을 바꾸더라도 이 글자는 그대로 둬야 두 번 고치지 않아요.
+  if [[ -w $f ]] && ! grep -q 'delay-grub-ko' "$f"; then
+    printf '%s\n' '# DelayOS (delay-grub-ko): the boot menu uses the system language' \
+      '[ -r /etc/locale.conf ] && . /etc/locale.conf && export LANG' >> "$f"
+  fi
+  # ...but grub-mkconfig's own messages stay English: GRUB's Korean catalogue writes positional
+  # formats ("%2$s에서 %1$s 발견" for "Found %s on %s") that bash's printf rejects, so with LANG=ko
+  # grub-mkconfig FAILED as soon as os-prober found Windows (Windows 11 test VM, DelayOS 설치 도우미,
+  # docs/ko/windows-setup.md). The menu language comes from LANG (00_header), not from LC_MESSAGES.
+  if [[ -w $f ]] && ! grep -q 'delay-grub-ko: messages' "$f"; then
+    printf '%s\n' '# DelayOS (delay-grub-ko: messages): grub-mkconfig output in English (Korean printf formats break with os-prober)' \
+      'export LC_MESSAGES=C.UTF-8' >> "$f"
+  fi
+
+  # os-prober's Windows entry reads "Windows Boot Manager (on /dev/sda1)": the title becomes plain
+  # "Windows" (the names of BIOS probes, "Windows 10", stay, without the device). Patched in place
+  # like the files above: LONGNAME is renamed where grub prints "Found ... on ...", onstr (the
+  # "(on /dev/..)" part) is emptied for Windows, and the title no longer keeps the blank before it.
+  # The menu entry ids (osprober-efi-<uuid>) do not change, so grub-reboot keeps working.
+  f=$GRUBD/30_os-prober
+  if [[ -w $f ]] && ! grep -q 'delay-grub-ko' "$f" && grep -q '^  gettext_printf "Found %s on %s' "$f"; then
+    sed -i -e '/^  gettext_printf "Found %s on %s/i\
+  case "${LONGNAME}" in "Windows Boot Manager"*) LONGNAME="Windows" ;; esac # DelayOS (delay-grub-ko): Korean menu' \
+      -e '/^[[:space:]]*onstr="\$(gettext_printf "(on %s)" "\${DEVICE}")"$/s/$/; case "${LONGNAME}" in Windows*) onstr="" ;; esac # DelayOS (delay-grub-ko)/' \
+      -e '/^menuentry /s/\${LONGNAME} \$onstr/${LONGNAME}${onstr:+ $onstr}/' "$f"
+  fi
+
+  f=$GRUBD/41_snapshots-btrfs
+  if [[ -w $f ]] && ! grep -q 'delay-grub-ko' "$f"; then
+    # just before grub-btrfs checks and installs the file it generated
+    sed -i '/^if "\${bindir}\/\${GRUB_BTRFS_SCRIPT_CHECK/i [ -x '"$SELF"' ] \&\& '"$SELF"' snapshots "$grub_btrfs_directory/grub-btrfs.new" || true # DelayOS' "$f"
+  fi
+  # --migrate (pacman hook): an installed system whose boot menu was still written by 10_linux gets
+  # the Korean one now. Not in a chroot without a boot menu (ISO build), not on the live medium,
+  # not on a booted snapshot.
+  # The same for a boot menu written before the boot-failure counter moved into the DelayOS entries
+  # (45_delayos-recovery, function delay_boot_try): the old menu counted every start of GRUB, so
+  # choosing Windows three times opened "자동 복구". The new scripts arrive with the package, the menu
+  # only when it is written again. grub-mkconfig replaces grub.cfg only when the new file is valid
+  # (it writes grub.cfg.new and checks it), and a menu that is already current is left alone, so
+  # running this again changes nothing.
+  local cfg=/boot/grub/grub.cfg old=0
+  if [[ ${1:-} == --migrate && -f $cfg && -x $GRUBD/10_delayos && ! -d /run/archiso ]]; then
+    grep -q '^### BEGIN /etc/grub.d/10_linux ###' "$cfg" && old=1
+    if grep -q 'delay_boot_tries' "$cfg" && ! grep -q 'function delay_boot_try' "$cfg" \
+       && grep -q 'function delay_boot_try' "$GRUBD/45_delayos-recovery" 2>/dev/null; then old=1; fi
+    # the system language changed (delay-setlang) and GRUB's catalogue of it came with this
+    # transaction: the menu is written in the new language now
+    if [[ -n $l && ${l%%_*} != en && -e $d/${l%%_*}.mo ]] && ! grep -q "^  set lang=${l%%_*}_" "$cfg"; then old=1; fi
+    # 안전장치: 스냅샷으로 부팅한 상태(systemd.volatile=overlay)에서는 부팅 메뉴를 다시 쓰지 않아요.
+    # --migrate runs from 65-delay-grub-ko.hook, before 90-mkinitcpio-install: in a transaction that also
+    # upgrades the kernel its image is not in /boot yet, and a menu written now put linux-lts first. Only a
+    # flag here; 96-delay-grub-regen.hook writes the menu after the kernel hooks.
+    if (( old )); then
+      mkdir -p /var/lib/delay && : > /var/lib/delay/grub-regen
+    fi
+  fi
+  return 0
+}
+
+snapshots() {
+  local file=${1:-} vendor="" tmp
+  [[ -f $file ]] || return 0
+  case "$(sed -n 's/^vendor_id[[:space:]]*:[[:space:]]*//p' /proc/cpuinfo 2>/dev/null | head -n1)" in
+    AuthenticAMD|HygonGenuine) vendor=amd ;;
+    GenuineIntel) vendor=intel ;;
+  esac
+  # Secure Boot (the same rule as 10_delayos): GRUB started through shim only loads signed kernel
+  # images, so the snapshot entries of a kernel whose image in /boot carries no signature (Arch's
+  # linux-lts) are only shown when GRUB is not verifying (variable shim_lock unset). Without
+  # sbverify nothing is hidden.
+  local signed="" guard=0 k
+  if command -v sbverify >/dev/null 2>&1; then
+    guard=1
+    for k in /boot/vmlinuz-*; do
+      [[ -f $k ]] || continue
+      LC_ALL=C sbverify --list "$k" 2>/dev/null | grep -q '^signature [0-9]' && signed+=" ${k#/boot/vmlinuz-}"
+    done
+  fi
+  tmp=$(mktemp "${file}.XXXXXX") || return 0
+  # menu language: the system language (Korean texts only for a Korean LANG; grub-btrfs writes English)
+  local ko=0 l=
+  l=$(sed -n "s/^LANG=//p" /etc/locale.conf 2>/dev/null | head -n1); case $l in ko*|\"ko*) ko=1 ;; esac
+  if awk -v vendor="$vendor" -v guard="$guard" -v signed="$signed " -v ko="$ko" '
+    function kname(t,   k) {
+      k = t; sub(/^[ ]+/, "", k); sub(/ &.*$/, "", k); sub(/^vmlinuz-/, "", k)
+      return k
+    }
+    function title(t,   k, fb) {
+      # "  vmlinuz-linux-delayos & initramfs-linux-delayos-fallback.img & amd-ucode.img"
+      k = t; sub(/^[ ]+/, "", k); sub(/ &.*$/, "", k); sub(/^vmlinuz-/, "", k)
+      if (ko != 1) { fb = (t ~ /-fallback\.img/) ? ", fallback initramfs" : ""; return "  Boot this state (kernel " k fb ")" }
+      fb = (t ~ /-fallback\.img/) ? ", 대체 initramfs" : ""
+      return "  이 상태로 부팅 (커널 " k fb ")"
+    }
+    function flush_entry() {
+      if (!in_entry) return
+      in_entry = 0
+      if (e_guard) ebuf = "\n    if [ \"x${shim_lock}\" != xy ]; then" ebuf "    fi\n"
+      if (e_other) { n_other++; other[n_other] = ebuf }
+      else if (e_fb) { n_fb++; fb[n_fb] = ebuf }
+      else { n_norm++; norm[n_norm] = ebuf }
+      ebuf = ""
+    }
+    function flush_snap(   i, any) {
+      any = n_norm + n_fb
+      for (i = 1; i <= n_norm; i++) printf "%s", norm[i]
+      for (i = 1; i <= n_fb; i++) printf "%s", fb[i]
+      # entries with the microcode of the other CPU vendor: only when there is nothing else
+      if (!any) for (i = 1; i <= n_other; i++) printf "%s", other[i]
+      n_norm = n_fb = n_other = 0
+    }
+    # header line added by grub-btrfs: same display width (a Hangul syllable is two columns)
+    ko == 1 && /^menuentry \x27\|/ && /Date/ {
+      sub(/Date/, "날짜"); sub(/Description/, "   설명    "); sub(/Snapshot/, " 스냅샷 "); sub(/Type/, "종류")
+      print; next
+    }
+    # grub-btrfs copies the description out of snapper info.xml as it is stored there: XML entities
+    # ("테스트 &lt;a&amp;b&gt;") showed up in the menu. Inside GRUB single quotes the plain characters are fine.
+    function unesc(s) { gsub(/&lt;/, "<", s); gsub(/&gt;/, ">", s); gsub(/&quot;/, "\"", s); gsub(/&amp;/, "\\&", s); return s }
+    /^submenu \x27/ { in_snap = 1; print unesc($0); next }
+    in_snap && !in_entry && /^[ \t]+submenu \x27/ { print unesc($0); next }
+    in_snap && /^    menuentry \x27/ {
+      flush_entry()
+      in_entry = 1
+      e_fb = ($0 ~ /-fallback\.img/)
+      e_other = 0
+      if (vendor == "amd" && $0 ~ /intel-ucode/) e_other = 1
+      if (vendor == "intel" && $0 ~ /amd-ucode/) e_other = 1
+      q1 = index($0, "\x27"); rest = substr($0, q1 + 1); q2 = index(rest, "\x27")
+      e_guard = (guard == 1 && index(signed, " " kname(substr(rest, 1, q2 - 1)) " ") == 0)
+      ebuf = "\n" substr($0, 1, q1) title(substr(rest, 1, q2 - 1)) substr(rest, q2) "\n"
+      next
+    }
+    in_entry {
+      if ($0 ~ /^[ \t]*echo \x27Loading Snapshot:/) {
+        line = $0; if (ko == 1) sub(/Loading Snapshot:/, "이 상태로 시작하는 중:", line); ebuf = ebuf line "\n"; next
+      }
+      if ($0 ~ /^[ \t]*echo \x27Loading (Kernel|Initramfs|Microcode)/) next
+      ebuf = ebuf $0 "\n"
+      if ($0 ~ /^    }[ \t]*$/) flush_entry()
+      next
+    }
+    in_snap && /^}[ \t]*$/ { flush_entry(); flush_snap(); in_snap = 0; print; next }
+    in_snap && /^[ \t]*$/ { next }
+    { print }
+    END { flush_entry(); flush_snap() }
+  ' "$file" > "$tmp" && [[ -s $tmp ]] && { ! command -v grub-script-check >/dev/null || grub-script-check "$tmp"; }; then
+    # 순서 중요: 임시 파일에 먼저 쓰고, 검사(grub-script-check)를 통과했을 때만 원래 파일을 바꿔요.
+    cat "$tmp" > "$file"
+  fi
+  rm -f "$tmp"
+  return 0
+}
+
+case "${1:-}" in
+  setup) setup "${2:-}" ;;
+  snapshots) snapshots "${2:-}" ;;
+  *) echo "usage: delay-grub-ko setup | snapshots FILE" >&2; exit 2 ;;
+esac

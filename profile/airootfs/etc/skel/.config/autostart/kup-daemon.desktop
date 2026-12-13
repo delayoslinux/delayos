@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Kup Backup Daemon
+# DelayOS (round 2 audit): the Kup backup daemon (kup-daemon) starts at login only once a backup plan exists: Kup writes
+# ~/.config/kuprc when a plan is saved. DelayOS has no backup page that reaches it, so by default nothing ran for nothing
+# at every login. Opening the Kup settings page and saving a plan works as before and the daemon runs at every login after it.
+Exec=sh -c '[ -s ~/.config/kuprc ] || exit 0; exec kup-daemon'
+X-DelayOS-Needs=~/.config/kuprc
+Icon=kup
+Terminal=false
+NoDisplay=true
+X-KDE-StartupNotify=false

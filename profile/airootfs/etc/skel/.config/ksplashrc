@@ -1,0 +1,7 @@
+# Login splash = the boot splash continued: same background, logo and dots as the Plymouth theme
+# (look-and-feel org.delayos.dock, contents/splash), so there is no black screen between the boot
+# splash and the desktop; KWin fades from it to the desktop. (In the user's config, not /etc/xdg:
+# the look-and-feel defaults in ~/.config/kdedefaults would override a system-wide file.)
+[KSplash]
+Engine=KSplashQML
+Theme=org.delayos.dock

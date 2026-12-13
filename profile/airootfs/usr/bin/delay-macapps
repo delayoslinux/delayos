@@ -1,0 +1,48 @@
+#!/usr/bin/python3 -IS
+# 하는 일: Mac용 파일(.dmg, .pkg, .app 등)을 열면 어떤 앱인지 알려 주고 Linux/Windows/웹 버전을 권하는 창을 켜요.
+# 부르는 곳: 파일 열기(org.delayos.MacApps.desktop, %f), delay-winengine(--mac), delay-open.
+# Mac 앱 (org.delayos.MacApps): delay-macapps FILE.dmg | FILE.pkg | DIR.app | FILE.zip | mach-o-binary
+# Tells which Mac app the file is and offers the Linux version, a Windows version, a web version or
+# (command-line programs only) Darling. It never runs macOS code itself. Without a file: the Store page "Mac 앱".
+# --json FILE prints the analysis (for tests and scripts).
+import os
+import sys
+sys.path[:0] = ["/usr/share/delayos/apps/syskit", "/usr/share/delayos/apps/macapps", "/usr/share/delayos/apps/store"]
+args = [a for a in sys.argv[1:] if a]
+files = [a for a in args if not a.startswith("--")]
+if not files:
+    os.execv("/usr/bin/delay-store", ["delay-store", "--mac"])
+path = files[0]
+if path.startswith("file://"):
+    from urllib.parse import unquote
+    path = unquote(path[7:])
+path = os.path.abspath(path)
+if "--json" in args:
+    import json
+    if "site" not in sys.modules:     # -S: PySide6 (through syskit) needs site-packages
+        import site
+        site.main()
+    import macback
+    print(json.dumps(macback.analyze(path), ensure_ascii=False, indent=1))
+    sys.exit(0)
+sys.path.append("/usr/share/delayos/apps/common")
+# 주의(성능): 이걸 바꾸면 느려져요 — prefork를 PySide6(syskit)보다 먼저 불러야 포크 시작이 빨라요.
+# the pre-started interpreter (apps/common/prefork.py) forks and runs this script with PySide6 already loaded
+import prefork
+if prefork.handoff("/usr/bin/delay-macapps"):
+    sys.exit(0)
+if "site" not in sys.modules:     # started with -S (the hand-over above needs no site-packages): set the paths up now
+    import site
+    site.main()
+from syskit import run_app
+from i18n import tr
+
+
+def ctx():
+    from installer import Installer
+    return {"installer": Installer()}
+
+
+sys.exit(run_app("org.delayos.MacApps", tr("Mac 앱"), "/usr/share/delayos/apps/macapps/qml/main.qml",
+                 modules={"storeback": "storeback"}, icon="delayos-macapps", extra_ctx=ctx,
+                 argv=[sys.argv[0], path]))

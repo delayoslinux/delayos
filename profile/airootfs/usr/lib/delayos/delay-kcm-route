@@ -1,0 +1,72 @@
+#!/bin/sh
+# 하는 일: KDE 설정 모듈을 여는 요청을 DelayOS 설정 앱의 같은 페이지로 보내요. 맞는 페이지가 없으면 KDE 것을 그대로 실행해요.
+# 부르는 곳: /usr/local/bin/kcmshell6, /usr/local/bin/systemsettings 래퍼 (무언가 KDE 설정을 열려고 할 때).
+# DelayOS: send KDE's "open this settings module" calls to DelayOS Settings.
+#   delay-kcm-route systemsettings|kcmshell6 [args...]      (called by the wrappers in /usr/local/bin)
+#   delay-kcm-route --page <module>                         prints the DelayOS Settings page, exit 1 if none
+#
+# Plasma opens a module with "systemsettings kcm_x" (KCMLauncher.openSystemSettings, the kcm_*.desktop
+# files, tray "configure" buttons, notifications) or "kcmshell6 kcm_x". /usr/local/bin comes first
+# in PATH, so both land here. A module with a DelayOS page opens that page; anything else (no
+# module, several modules, options, a module without a page) runs the real KDE tool unchanged.
+# DELAY_KCM_DIRECT=1 skips the routing: DelayOS Settings sets it, because its "추가 ... 설정" rows
+# open the KDE module on purpose.
+
+page_of() {
+    # 경로와 ".desktop"을 떼고 모듈 이름만 남겨요. "kcm_"이 없으면 아래에서 붙여요.
+    m=${1##*/}; m=${m%.desktop}
+    case "$m" in kcm_*) ;; *) m="kcm_$m" ;; esac
+    case "$m" in
+        kcm_kscreen)                              echo display ;;
+        kcm_nightlight|kcm_nightcolor)            echo 'display#d-night' ;;
+        kcm_wallpaper)                            echo background ;;
+        kcm_colors)                               echo colours ;;
+        kcm_lookandfeel|kcm_desktoptheme|kcm_style) echo personalisation ;;
+        kcm_pulseaudio)                           echo sound ;;
+        kcm_networkmanagement|kcm_mobile_wifi|kcm_mobile_wired) echo network ;;
+        kcm_bluetooth)                            echo bluetooth ;;
+        kcm_powerdevilprofilesconfig)             echo poweradv ;;
+        kcm_mobile_power)                         echo power ;;
+        kcm_fonts)                                echo fonts ;;
+        kcm_printer_manager)                      echo printers ;;
+        kcm_gamecontroller)                       echo gamepads ;;
+        kcm_filetypes)                            echo filetypes ;;
+        kcm_cursortheme)                          echo cursors ;;
+        kcm_mouse)                                echo mouse ;;
+        kcm_touchpad)                             echo 'mouse#t-tap' ;;
+        kcm_keyboard)                             echo 'time#kbd' ;;
+        kcm_clock)                                echo 'time#t-manual' ;;
+        kcm_regionandlang)                        echo 'time#t-formats' ;;
+        kcm_users)                                echo users ;;
+        kcm_keys)                                 echo shortcutedit ;;
+        kcm_access)                               echo accessibility ;;
+        kcm_screenlocker)                         echo loginopts ;;
+        kcm_componentchooser)                     echo defaultapps ;;
+        kcm_notifications)                        echo notifications ;;
+        kcm_about-distro)                         echo about ;;
+        kcm_autostart)                            echo startup ;;
+        kcm_updates)                              echo update ;;
+        *) return 1 ;;
+    esac
+}
+
+if [ "$1" = --page ]; then
+    page_of "$2"
+    exit
+fi
+
+tool=$1
+shift
+case "$tool" in systemsettings|kcmshell6) ;; *) echo "usage: delay-kcm-route systemsettings|kcmshell6 [args]" >&2; exit 2 ;; esac
+
+# exactly one module, optionally followed by "--args ..." (which DelayOS Settings does not need)
+if [ -z "$DELAY_KCM_DIRECT" ] && [ $# -ge 1 ] && { [ $# -eq 1 ] || [ "$2" = --args ]; }; then
+    case "$1" in
+        -*) ;;
+        *) if page=$(page_of "$1") && command -v delay-settings >/dev/null 2>&1; then
+               exec delay-settings "$page"
+           fi ;;
+    esac
+fi
+# 꼭 /usr/bin의 진짜 도구를 불러요. 이름만 쓰면 /usr/local/bin의 래퍼가 다시 이 스크립트를 불러서 끝없이 돌아요.
+exec "/usr/bin/$tool" "$@"

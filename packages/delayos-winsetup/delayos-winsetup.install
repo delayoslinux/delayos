@@ -1,0 +1,4 @@
+# Round 17: "Windows 전환" (delay-winboot) is gone. Its package files are removed by pacman when this
+# package replaces delayos-winboot; this removes what the switch left outside its package.
+post_install() { /usr/lib/delayos/delay-winboot-cleanup || true; }
+post_upgrade() { /usr/lib/delayos/delay-winboot-cleanup || true; }

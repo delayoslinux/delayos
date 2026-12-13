@@ -1,0 +1,15 @@
+# 하는 일: 파일 /etc/delayos/nv-desktop-clock 이 있을 때만 NVIDIA 그래픽 클럭의 아래쪽 한계를 올려요.
+# 부르는 곳: sddm.service drop-in 24-delay-nvclock.conf (부팅 때마다), nvidia-resume.service drop-in. 파일이 없으면 아무것도 안 해요.
+# DelayOS (opt 19): opt-in, see /usr/lib/delayos/delay-nv-clock.
+[Unit]
+Description=DelayOS NVIDIA desktop clock floor (opt-in)
+ConditionPathExists=/etc/delayos/nv-desktop-clock
+ConditionPathExists=/proc/driver/nvidia/version
+After=systemd-modules-load.service nvidia-persistenced.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh /usr/lib/delayos/delay-nv-clock apply
+ExecStop=/bin/sh /usr/lib/delayos/delay-nv-clock reset
+TimeoutStartSec=30

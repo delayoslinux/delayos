@@ -1,0 +1,167 @@
+#!/bin/bash
+# 하는 일: 부팅 때마다 라이브 사용자와 저메모리 점검을 하고, 설치 후 첫 부팅에는 초기 설정을 한 번 해요.
+# 부르는 곳: delay-firstboot.service (부팅 때마다, 로그인 화면 전).
+# Runs as root on every boot (delay-firstboot.service, before the login screen): the live session's
+# user on the ISO, the low-memory checks below, and once the first-boot setup at the end. Idempotent.
+# The part that runs at every boot starts no process (bash builtins only, /bin/bash directly rather
+# than through env): it sits in front of the login screen, and with a cold disk cache each grep/awk/sed
+# was a program to load from disk (docs/ko/system-optimization.md, chapter 14).
+set -u
+STAMP=/var/lib/delay/firstboot.done
+[[ -d /var/lib/delay ]] || mkdir -p /var/lib/delay
+# 주의(성능): 이걸 바꾸면 느려져요 — 로그인 화면 앞에서 도는 부분이라 cat/grep/awk 대신 bash 내장 명령(read)만 써요.
+read -r CMDLINE < /proc/cmdline
+LIVE=0; [[ " $CMDLINE " == *" archisobasedir="* ]] && LIVE=1
+
+# ---- Live session user (only on the ISO) ----
+if (( LIVE )) && ! id live >/dev/null 2>&1; then
+  useradd -m -G wheel,video,audio,input,gamemode -s /bin/bash live
+  passwd -d live
+  echo 'live ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/10-live
+  chmod 440 /etc/sudoers.d/10-live
+  install -d -o live -g live /home/live/Desktop
+  cp /usr/local/share/applications/calamares.desktop /home/live/Desktop/install-delayos.desktop 2>/dev/null &&
+    chown live:live /home/live/Desktop/install-delayos.desktop && chmod +x /home/live/Desktop/install-delayos.desktop
+  # The live user has no password: never lock the screen (it locked after 5 idle minutes)
+  install -d -o live -g live /home/live/.config
+  printf '[Daemon]\nAutolock=false\nLockOnResume=false\n' > /home/live/.config/kscreenlockerrc
+  chown live:live /home/live/.config/kscreenlockerrc
+  # No password also means pam_kwallet cannot open a wallet at login: the first start of Chrome
+  # (or anything else that stores a secret) then shows the "KDE 지갑 서비스" dialog asking the user
+  # to invent a wallet password. The live session keeps nothing, so the wallet is off there.
+  # Installed systems log in with a password and kwallet-pam opens the wallet without asking.
+  printf '[Wallet]\nEnabled=false\nFirst Use=false\n' > /home/live/.config/kwalletrc
+  chown live:live /home/live/.config/kwalletrc
+  # No automounting in the live session: the live user may mount without a password, so Plasma's
+  # device_automounter (on for installed systems, /etc/xdg/kded_device_automounterrc) mounted the
+  # partitions the installer had just made on the target disk, and the installation stopped at
+  # "새 파티션 만들기". A USB stick still opens with a double-click in Files there.
+  printf '[General]\nAutomountEnabled=false\nAutomountOnLogin=false\nAutomountOnPlugin=false\n' > /home/live/.config/kded_device_automounterrc
+  printf '[Module-device_automounter]\nautoload=false\n' > /home/live/.config/kded5rc
+  chown live:live /home/live/.config/kded_device_automounterrc /home/live/.config/kded5rc
+fi
+
+# ---- Low-memory desktop profile (under ~3 GB RAM), checked on every boot ----
+# Plasma stays the session, but KWin drops the effects that cost GPU memory and fill rate on
+# weak machines: blur / background contrast behind the glass, the genie minimise and the
+# rounded-corner shader. The shell itself (DelayShell.ShellBus) builds popups only on demand
+# there. Adding RAM later puts the effects back at the next boot. A user's own choice in
+# ~/.config/kwinrc always wins over these system defaults.
+mem_kb=0
+while read -r k v _; do [[ $k == MemTotal: ]] && { mem_kb=$v; break; }; done < /proc/meminfo
+LOWMARK=/var/lib/delay/lowmem
+low_effects() { # $1 = true|false
+  local e
+  for e in blur contrast backgroundcontrast magiclamp kwin4_effect_shapecorners; do
+    sed -i "s/^${e}Enabled=.*/${e}Enabled=$1/" /etc/xdg/kwinrc
+  done
+}
+if (( mem_kb < 3100000 )); then
+  [[ -e $LOWMARK ]] || { low_effects false; touch "$LOWMARK"; }
+elif [[ -e $LOWMARK ]]; then
+  low_effects true; rm -f "$LOWMARK"
+fi
+
+# ---- Live medium with little memory: the installer's unsquashfs with small caches ----
+# (docs/ko/compatibility.md) At 1 GB the kernel killed unsquashfs during the copy (default caches: a
+# quarter of the RAM) and the installation failed; the wrapper caps them. Live overlay only, so
+# nothing of this reaches an installed system.
+if (( LIVE && mem_kb < 2200000 )) \
+   && [[ -f /usr/lib/delayos/unsquashfs-lowmem && ! -e /usr/bin/unsquashfs.delay-real ]]; then
+  # 순서 중요: 진짜 unsquashfs를 먼저 옆으로 옮겨 두고, 그 자리에 메모리를 덜 쓰는 래퍼를 놓아요.
+  mv /usr/bin/unsquashfs /usr/bin/unsquashfs.delay-real \
+    && install -m755 /usr/lib/delayos/unsquashfs-lowmem /usr/bin/unsquashfs
+fi
+
+# ---- Low-memory machines (< 1.5 GB): the light session (DelayOS Lite) is the preselected one ----
+# Decided at every boot, like the tier (docs/ko/hw-tier.md), not only at the first one: a PC that lost RAM
+# (a module removed, a VM made smaller) kept Plasma, and one that got more RAM kept Lite for good.
+# The person's own choice on the login screen wins: SDDM writes the session of every login to its
+# state file, so a session there that is not the one this script chose last was picked by hand, and
+# nothing is changed until they pick the automatic one again.
+LITE=/usr/share/wayland-sessions/delay-lite.desktop
+PLASMA=/usr/share/wayland-sessions/plasma.desktop
+AUTO=/var/lib/delay/session-auto          # what this script chose last: lite | plasma
+SDDM_STATE=/var/lib/sddm/state.conf
+session_auto() {
+  [[ -f $LITE && -d /var/lib/sddm ]] || return 0
+  local want=plasma last="" cur="" line
+  (( mem_kb < 1500000 )) && want=lite
+  [[ -r $AUTO ]] && read -r last < "$AUTO"
+  # a system from before this file existed: Lite was chosen at its first boot when 20-lite.conf is there
+  case $last in lite|plasma) ;; *) [[ -e /etc/sddm.conf.d/20-lite.conf ]] && last=lite || last=plasma ;; esac
+  if [[ -r $SDDM_STATE ]]; then
+    while IFS= read -r line; do [[ $line == Session=* ]] && cur=${line#Session=}; done < "$SDDM_STATE"
+  fi
+  case $cur in "") cur=$last ;; "$LITE") cur=lite ;; "$PLASMA") cur=plasma ;; *) cur=other ;; esac
+  if [[ $cur != "$last" ]]; then
+    echo "delay-firstboot: session chosen on the login screen ($cur) is kept"
+    return 0
+  fi
+  if [[ $want != "$last" || ! -e $AUTO ]]; then
+    if [[ $want == lite ]]; then
+      mkdir -p /etc/sddm.conf.d
+      printf '[Autologin]\nSession=delay-lite\n' > /etc/sddm.conf.d/20-lite.conf
+      line=$LITE
+    else
+      rm -f /etc/sddm.conf.d/20-lite.conf
+      line=$PLASMA
+    fi
+    # the greeter preselects the session named in SDDM's state file
+    if [[ $want != "$last" || $want == lite ]]; then
+      # (/var/lib/sddm belongs to the login screen's user: root never writes through a link placed there)
+      [[ -L $SDDM_STATE ]] && rm -f "$SDDM_STATE"
+      sed -i '/^Session=/d' "$SDDM_STATE" 2>/dev/null
+      grep -q '^\[Last\]' "$SDDM_STATE" 2>/dev/null || echo '[Last]' >> "$SDDM_STATE"
+      sed -i "s|^\[Last\]|[Last]\nSession=$line|" "$SDDM_STATE"
+      echo "delay-firstboot: preselected session: $want (RAM $((mem_kb / 1024)) MB)"
+    fi
+    echo "$want" > "$AUTO"
+  fi
+}
+session_auto
+# The first boot of older versions wrote "zram-size = ram * 2" into /etc on these PCs, which then
+# stayed after a RAM upgrade (32 GB of zram on a 16 GB PC). The packaged default
+# (/usr/lib/systemd/zram-generator.conf) already gives 2x below 1.5 GB and 1x from 3 GB.
+if [[ -f /usr/lib/systemd/zram-generator.conf && -f /etc/systemd/zram-generator.conf ]] \
+   && [[ $(< /etc/systemd/zram-generator.conf) == $'[zram0]\ncompression-algorithm = zstd\nzram-size = ram * 2\nswap-priority = 100\nfs-type = swap' ]]; then
+  rm -f /etc/systemd/zram-generator.conf
+fi
+
+# 순서 중요: 이 줄 아래는 첫 부팅에만 해요. 위쪽은 부팅 때마다 도니까 무거운 일을 이 줄 위로 올리지 마세요.
+[[ -e $STAMP ]] && exit 0
+
+# ---- Hardware-specific tuning ----
+if lspci | grep -qi 'vga.*nvidia\|3d.*nvidia'; then
+  systemctl enable nvidia-suspend.service nvidia-resume.service nvidia-hibernate.service 2>/dev/null
+fi
+
+# ---- Flathub for the app store (Delay Store) ----
+# The flatpak package brings it as a static remote (remotes.d, docs/bughunt/area-d.md D12). Only without
+# that file is it added from the network: "remote-add" downloads the .flatpakrepo file first, in front of
+# the first login screen (and of every start of the live medium), and offline it only failed.
+# Round 15: the Flatpak part runs next to the login screen instead of in front of it (two "flatpak config"
+# runs, about 0.3 s of the first boot and of every start of the live medium). The service is
+# RemainAfterExit=yes, so systemd leaves this background job alone when the script ends; the stamp is
+# written by the job itself once it is done, and an interrupted first boot repeats it.
+flatpak_setup() {
+  if [[ ! -e /usr/share/flatpak/remotes.d/flathub.flatpakrepo && ! -e /etc/flatpak/remotes.d/flathub.flatpakrepo ]]; then
+    flatpak remote-add --if-not-exists --system flathub https://dl.flathub.org/repo/flathub.flatpakrepo 2>/dev/null
+  fi
+  # Flatpak apps download the locale data (Locale extensions) of the system language and English.
+  # Same as: pkexec /usr/lib/delayos/delay-sys-helper flatpak-lang (delay-setlang does it when the language changes)
+  local loc ll
+  loc=$(sed -n 's/^LANG=//p' /etc/locale.conf 2>/dev/null | tr -d '"' | tail -1); loc=${loc%%[.@]*}
+  ll=${loc%%_*}
+  case $ll in ""|C|POSIX) ll=en; loc=en_US ;; esac
+  if [[ $ll == en ]]; then flatpak config --system --set languages "en" 2>/dev/null
+  else flatpak config --system --set languages "$ll;en" 2>/dev/null; fi
+  flatpak config --system --set extra-languages "$loc" 2>/dev/null
+  touch "$STAMP"
+}
+if command -v flatpak >/dev/null; then
+  # 주의(성능): 이걸 바꾸면 느려져요 — 끝의 & 를 빼면 flatpak 설정(약 0.3초)이 끝날 때까지 로그인 화면이 기다려요.
+  flatpak_setup </dev/null >/dev/null 2>&1 &
+else
+  touch "$STAMP"
+fi

@@ -1,0 +1,26 @@
+# 하는 일: 알림 배너와 제어 센터 알림 목록(S3) 한국어 번역.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ko\n"
+
+msgid "Notification"
+msgstr "알림"
+
+msgid "now"
+msgstr "지금"
+
+msgid "Notifications"
+msgstr "알림"
+
+msgid "Clear all"
+msgstr "모두 지우기"
+
+msgid "Other notifications"
+msgstr "기타 알림"
+
+msgid "Show all %d"
+msgstr "%d개 모두 표시"
+
+msgid "Show less"
+msgstr "간단히 보기"

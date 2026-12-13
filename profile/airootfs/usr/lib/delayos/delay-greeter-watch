@@ -1,0 +1,97 @@
+#!/bin/bash
+# 하는 일: 로그인 화면(SDDM greeter)이 죽어서 검은 화면이 되면 SDDM을 다시 시작해요.
+# 부르는 곳: delay-greeter-watch.service (부팅 때 SDDM과 함께 시작, sddm.service.d/22-delay-greeter-watch.conf).
+# delay-greeter-watch: the login screen must not stay black. SDDM does not start its greeter again when
+# the greeter dies (out of memory, a GPU driver crash, a killed kwin_wayland), nor when a user session is
+# killed as a whole: sddm.service stays "active" and the screen stays black for good
+# (docs/bughunt/area-d.md D-15; the 512 MB black screen, D-1, ended like this).
+# Started with SDDM (sddm.service.d/22-delay-greeter-watch.conf).
+#   nobody logged in on seat0 and no greeter for 2 checks (10 s): restart SDDM, at most twice in a row;
+#   a third time: stop SDDM and show a text login on tty2 with a note (the text console has no Korean
+#   font, so the note is in English and romanised Korean).
+# Cost: while a user session is up (nearly all of the time) nothing wakes up: the script waits for
+# logind's SessionRemoved signal (busctl monitor, filtered by the bus, so only that signal arrives) and
+# looks again only then (docs/ko/system-optimization.md, chapter 14; before: a check every 5 s, 0.2
+# wake-ups per second). On the login screen itself every 5 s a kill -0 on the greeter's PID with bash's
+# loadable sleep, no new process; pgrep/loginctl only run when that PID is gone. Once a minute the
+# session's leader is looked at without the signal too (session_end has the reason). Without the monitor
+# (no busctl, the bus restarted) the 5 s check is used everywhere, as before.
+set -u
+export LC_ALL=C
+# 주의(성능): 이걸 바꾸면 느려져요 — sleep이 bash 내장이라 5초마다 확인해도 새 프로세스가 안 생겨요.
+enable -f /usr/lib/bash/sleep sleep 2>/dev/null
+gpid="" spid="" miss=0 restarts=0
+# For delay-recovery-ctl boot-ok (the counter of failed starts, docs/ko/recovery.md): "watch" = this boot is
+# watched, "seen" = a login screen or a session was up at the last look. A start that never showed one is
+# then not counted as good (it was: 90 s after boot, and at shutdown, whatever was on screen).
+F=/run/delay/login
+[[ -d /run/delay ]] || mkdir -p /run/delay
+rm -f "$F-seen"; : > "$F-watch"
+seen=0
+saw() { (( seen )) || { seen=1; : > "$F-seen"; }; }
+gone() { (( seen )) && { seen=0; rm -f "$F-seen"; }; return 0; }
+greeter() { # sddm-greeter-qt6 (its comm is cut to 15 characters, hence -f)
+  [[ -n $gpid ]] && kill -0 "$gpid" 2>/dev/null && return 0
+  gpid=$(pgrep -u sddm -o -f '^/usr/bin/sddm-greeter')
+  [[ -n $gpid ]]
+}
+session() { # leader PID of a user session on seat0 (SDDM's helper for that session)
+  [[ -n $spid ]] && kill -0 "$spid" 2>/dev/null && return 0
+  spid=$(loginctl list-sessions --no-legend 2>/dev/null | awk '$4 == "seat0" && $6 == "user" { print $5; exit }')
+  [[ -n $spid ]]
+}
+# 순서 중요: 첫 확인보다 먼저 신호 감시를 시작해야 그 사이에 끝난 세션을 놓치지 않아요.
+# logind's "a session ended" signal, started before the first look so that none is missed
+MPID="" MFD=""
+if command -v busctl >/dev/null; then
+  coproc MON { exec busctl --system monitor --match="type='signal',sender='org.freedesktop.login1',path='/org/freedesktop/login1',interface='org.freedesktop.login1.Manager',member='SessionRemoved'" 2>/dev/null; }
+  # own copies of the PID and the pipe: bash unsets MON and MON_PID (and closes MON's pipe) the moment the
+  # monitor has ended (the bus restarted), and with "set -u" the next look at them ended this script
+  MPID=${MON_PID:-}; [[ -n $MPID ]] && exec {MFD}<&"${MON[0]}"
+fi
+# 주의(성능): 이걸 바꾸면 느려져요 — 로그인해 있는 동안은 신호가 올 때까지 잠들어 있어요. 주기적으로 확인하면 쉬는 PC를 계속 깨워요.
+session_end() { # block until a session ended (or the monitor is gone: then the old 5 s check)
+  # -t 60: SessionRemoved only comes when the last process of the session is gone. A program that outlives
+  # the logout (tmux, a game that hangs) keeps the session "closing" for as long as it runs, the signal never
+  # came and a login screen that did not come back was not noticed. So the leader is looked at once a minute
+  # as well (a builtin kill -0, no process).
+  local l rc
+  if [[ -n $MPID && -n $MFD ]] && kill -0 "$MPID" 2>/dev/null; then
+    read -r -t 60 l <&"$MFD"; rc=$?
+    if (( rc == 0 )); then
+      while read -r -t 0.2 l <&"$MFD"; do :; done     # the rest of that message
+      return 0
+    fi
+    (( rc > 128 )) && return 0                             # a minute went by: the caller looks at the leader
+  fi
+  MPID=""; sleep 5
+}
+while :; do
+  if [[ -n $spid ]]; then
+    if kill -0 "$spid" 2>/dev/null; then session_end; continue; fi
+    spid=""; miss=0
+  fi
+  sleep 5
+  if greeter; then miss=0; saw; continue; fi
+  if session; then miss=0 restarts=0; saw; continue; fi
+  # 지우면 안 돼요: 일부러 끈 경우(종료, Lite 전환)에는 SDDM을 다시 켜지 않고 그만둬요.
+  systemctl -q is-active display-manager.service || exit 0     # stopped on purpose (shutdown, a switch to Lite, ...)
+  [[ $(systemctl is-system-running 2>/dev/null) == stopping ]] && exit 0     # shutting down: the session went first
+  miss=$((miss + 1))
+  (( miss < 2 )) && continue
+  miss=0
+  gone
+  if (( restarts < 2 )); then
+    restarts=$((restarts + 1))
+    echo "login screen gone with nobody logged in: restarting the display manager ($restarts/2)"
+    systemctl restart display-manager.service
+    sleep 10
+    continue
+  fi
+  echo "login screen failed three times: text login on tty2"
+  systemctl stop display-manager.service
+  chvt 2
+  sleep 2
+  printf '\n  DelayOS: the graphical login screen could not start (rogeu-in hwamyeon oryu).\n  Log in here, then try: sudo systemctl restart sddm   -- or restart the PC.\n  Little memory? The light session (DelayOS Lite) needs less: choose it on the login screen.\n\n' > /dev/tty2
+  exit 0
+done

@@ -1,0 +1,32 @@
+From: DelayOS
+Subject: [PATCH] lsteamclient: no assert when the native steamclient is missing
+
+load_steamclient() returns 0 when steamclient_init fails, and every caller handles that (CreateInterface
+returns NULL, the Steam_* exports return 0/FALSE). But it went through STEAMCLIENT_CALL, whose assert(!status)
+aborts the process first. Outside Steam (umu-run, Lutris, Heroic: no ~/.steam/sdk64/steamclient.so) every
+program then died in Proton's steam.exe launcher with exit code 3 ("unable to load native steamclient library").
+The init call is made directly, so the existing failure path is taken, and steamclient_init_registry()
+(called by steam.exe at every start) skips the registry setup instead of calling the unloaded library
+(access violation). Under Steam nothing changes.
+---
+diff --git a/lsteamclient/steamclient_main.c b/lsteamclient/steamclient_main.c
+--- a/lsteamclient/steamclient_main.c
++++ b/lsteamclient/steamclient_main.c
+@@ -372,7 +372,8 @@ static int load_steamclient(void)
+     else
+         params.ignore_child_processes = ignore_child_processes;
+ 
+-    if (STEAMCLIENT_CALL( steamclient_init, &params )) return 0;
++    /* DelayOS: no assert, outside Steam the native library is missing and the callers handle 0 */
++    if (steamclient_call( unix_steamclient_init, &params, "steamclient_init" )) return 0;
+     if (!wsa_initialized)
+     {
+         /* Some games depend on winsocks being initialized after initializing Steam API. */
+@@ -630,6 +631,6 @@ void CDECL Steam_NotifyMissingInterface( int32_t hSteamPipe, const char *pchVersion )
+ 
+ void steamclient_init_registry(void)
+ {
+-    load_steamclient();
++    if (!load_steamclient()) return;   /* DelayOS: no native steamclient (outside Steam): no Steam registry data */
+     STEAMCLIENT_CALL( steamclient_init_registry, NULL );
+ }

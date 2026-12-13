@@ -1,0 +1,19 @@
+#!/bin/bash
+# 하는 일: 명령을 터미널 창에서 실행하고, 끝난 뒤에도 창을 열어 둬요.
+# 부르는 곳: 명령 표시줄 (CommandBar.qml에서 ">명령"을 입력할 때).
+# Run a shell command in a terminal window and keep it open afterwards
+# (Command bar ">cmd", docs/ui-spec.md §5).  Usage: delay-run-in-terminal "<command line>"
+cmd="$*"
+[ -n "$cmd" ] || exit 2
+. /usr/lib/delayos/delay-lang.sh
+lt "[종료 코드 \$status] Enter 키를 누르면 창이 닫힙니다." "[Exit code \$status] Press Enter to close this window."
+inner="$cmd; status=\$?; echo; echo \"$LT\"; read -r _"
+if command -v delay-terminal >/dev/null 2>&1; then
+    exec delay-terminal -e bash -lc "$inner"
+elif command -v konsole >/dev/null 2>&1; then
+    exec konsole -e bash -lc "$inner"
+elif command -v alacritty >/dev/null 2>&1; then
+    exec alacritty -e bash -lc "$inner"
+else
+    exec xterm -e bash -lc "$inner"
+fi

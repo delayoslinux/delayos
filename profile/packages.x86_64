@@ -1,0 +1,327 @@
+## ───────── Base / boot ─────────
+base
+# No kernel headers, compilers or DKMS (round 18): the out-of-tree modules come ready-built for linux-delayos
+# (linux-delayos-xpadneo, -v4l2loopback below; -nvidia-open or, on Maxwell/Pascal/Volta, -nvidia-580xx from the
+# network on NVIDIA PCs: delay-gpu-setup). Something that still needs DKMS (broadcom-wl) brings linux-delayos-headers and
+# base-devel from the network with it (delay-online-setup devtools); so does an AUR build (delay-aur).
+linux-delayos
+linux-firmware
+linux-firmware-marvell
+intel-ucode
+amd-ucode
+mkinitcpio
+mkinitcpio-archiso
+syslinux
+memtest86+
+memtest86+-efi
+edk2-shell
+efibootmgr
+grub
+os-prober
+sudo
+nano
+bash-completion
+# zsh stays: it is the login shell of root in the releng /etc/passwd the image is built on
+zsh
+# no vim, no man-db: nano is the editor, and manual pages are not unpacked (pacman.d/delayos-noextract.conf)
+less
+which
+
+## ───────── Filesystems / storage ─────────
+btrfs-progs
+dosfstools
+squashfs-tools
+exfatprogs
+ntfs-3g
+# hidden Windows for anti-cheat games (delay-winsetup): wimlib splits/edits the Windows images
+wimlib
+e2fsprogs
+xfsprogs
+f2fs-tools
+mtools
+gptfdisk
+parted
+cryptsetup
+lvm2
+mdadm
+smartmontools
+udisks2
+snapper
+# snapshots before every pacman transaction + GRUB submenu "이전 상태로 부팅" (docs/ko/recovery.md)
+snap-pac
+grub-btrfs
+inotify-tools
+
+## ───────── Memory / performance ─────────
+zram-generator
+irqbalance
+# delay-gamemode-root: NIC interrupt coalescing and Energy Efficient Ethernet off while gaming
+ethtool
+# delay-latency-test: cyclictest, hackbench
+rt-tests
+ananicy-cpp
+cpupower
+power-profiles-daemon
+thermald
+# (no earlyoom: systemd-oomd is the one in use)
+
+## ───────── Network ─────────
+networkmanager
+# OpenVPN files (.ovpn) in 설정 › 네트워크 › 고급 네트워크 설정 (WireGuard is built into NetworkManager)
+networkmanager-openvpn
+network-manager-applet
+# Wi-Fi backend and DHCP client of NetworkManager: wpa_supplicant and its built-in client
+# (iwd and dhcpcd were installed but never used)
+wpa_supplicant
+# Wi-Fi regulatory database (/usr/lib/firmware/regulatory.db) and the tool that sets the country
+# (usr/lib/iw-set-regdomain, from the time zone): without them cfg80211 stays in the world domain
+# "00" (no 5 GHz DFS channels, no 6 GHz, channels 12/13 listen-only)
+wireless-regdb
+iw
+# USB Wi-Fi/LTE sticks that first show up as a driver CD (udev rules only, nothing runs)
+usb_modeswitch
+modemmanager
+openssh
+wget
+curl
+rsync
+bluez
+bluez-utils
+firewalld
+
+## ───────── Audio ─────────
+pipewire
+pipewire-alsa
+pipewire-pulse
+pipewire-jack
+wireplumber
+lib32-pipewire
+sof-firmware
+alsa-utils
+alsa-firmware
+
+## ───────── Graphics (all vendors, 64+32 bit) ─────────
+mesa
+lib32-mesa
+vulkan-radeon
+lib32-vulkan-radeon
+vulkan-intel
+lib32-vulkan-intel
+vulkan-nouveau
+lib32-vulkan-nouveau
+vulkan-icd-loader
+lib32-vulkan-icd-loader
+vulkan-tools
+intel-media-driver
+libva-intel-driver
+# no xf86-video-amdgpu / -ati / -nouveau (round 19 diet): Xorg drivers, and nothing starts an Xorg server (SDDM
+# and every session are Wayland; Xwayland needs none of them; the net-install image never carried them)
+xf86-input-libinput
+# OBS virtual camera and Xbox wireless controllers: modules built with linux-delayos (kernel/linux-delayos/PKGBUILD)
+linux-delayos-v4l2loopback
+linux-delayos-xpadneo
+# NVIDIA is not in the image (round 18, about 450 MB of the ISO): the live session runs on nouveau, and
+# delay-gpu-setup installs linux-delayos-nvidia-open + nvidia-utils (+ lib32-nvidia-utils, libva-nvidia-driver)
+# from [delayos] while DelayOS installs on a PC with an NVIDIA GPU, or at the first start with a network.
+# nvidia-settings, nvidia-prime: Store.
+# Laptops with two GPUs: "run on the discrete GPU" of KDE launchers (Steam's desktop file asks for
+# it, delay-shell starts apps through kioclient) and of Lutris. delay-gpu-setup enables the
+# service only on PCs with more than one GPU.
+switcheroo-control
+mesa-utils
+
+## ───────── Desktop: KDE Plasma (Wayland) ─────────
+## The members of plasma-meta by name instead of the meta package (docs/reports/diet.md). Left out,
+## because nothing in the DelayOS shell, apps or settings reaches them: drkonqi (crash reports to KDE,
+## runs a daemon in every session), kwrited, oxygen (+ oxygen-icons, -cursors, -sounds: 160 MiB of
+## themes DelayOS does not use), plasma-browser-integration, plasma-login-manager (SDDM is the
+## display manager), plasma-vault, plasma-welcome (DelayOS has its own "시작하기").
+## A new Plasma release may add members to plasma-meta: add what DelayOS needs here.
+aurorae
+bluedevil
+breeze
+flatpak-kcm
+kactivitymanagerd
+kde-cli-tools
+kdecoration
+kdeplasma-addons
+kglobalacceld
+kinfocenter
+knighttime
+kpipewire
+krdp
+kscreen
+kscreenlocker
+ksshaskpass
+ksystemstats
+kup
+kwallet-pam
+kwayland
+kwin
+layer-shell-qt
+libkscreen
+libksysguard
+libplasma
+milou
+ocean-sound-theme
+plasma-activities
+plasma-activities-stats
+plasma-desktop
+plasma-disks
+plasma-firewall
+plasma-integration
+plasma-keyboard
+plasma-nm
+plasma-pa
+plasma-thunderbolt
+plasma-workspace
+polkit-kde-agent
+powerdevil
+print-manager
+# print-manager is the printer page of Settings ("프린터 및 스캐너"); it needs CUPS, and
+# system-config-printer picks the driver. Nothing runs at idle: cupsd is socket-activated and
+# leaves after a minute (usr/lib/systemd/system/sockets.target.d/10-delay-cups.conf, diet round 2).
+cups
+system-config-printer
+systemsettings
+union
+sddm
+sddm-kcm
+plasma-wayland-protocols
+xorg-xwayland
+xdg-desktop-portal-kde
+xdg-user-dirs
+kde-gtk-config
+breeze-gtk
+kvantum
+qt6-wayland
+# no qt5-wayland (round 18 diet): nothing in the image uses Qt 5, and it pulled the whole Qt 5 stack (~108 MB);
+# a Qt 5 program installed later runs through Xwayland
+konsole
+dolphin
+dolphin-plugins
+ark
+kcalc
+spectacle
+# its text recognition (tesseract) needs one language pack: English (~16 MB more than Afrikaans, which pacman
+# picked as the first provider and nobody reads; other languages: pacman -S tesseract-data-XXX)
+tesseract-data-eng
+gwenview
+okular
+kdeconnect
+filelight
+partitionmanager
+plasma-systemmonitor
+kcharselect
+kclock
+kweather
+ffmpegthumbs
+kdegraphics-thumbnailers
+kimageformats
+qt6-imageformats
+flatpak
+# (no KDE Discover or packagekit-qt6 since round 17: the Delay Store is the only store, and Discover
+#  was what still held Qt WebEngine in the image)
+fwupd
+
+## ───────── Fonts ─────────
+inter-font
+noto-fonts
+noto-fonts-cjk
+noto-fonts-emoji
+ttf-liberation
+ttf-dejavu
+ttf-jetbrains-mono
+# (no adobe-source-han-sans-kr-fonts since round 18: the same glyphs as Noto Sans CJK KR, 31 MB; fontconfig
+#  maps its family names to Noto, etc/fonts/conf.d/60-delayos.conf)
+
+## ───────── Korean input ─────────
+fcitx5
+fcitx5-hangul
+fcitx5-configtool
+fcitx5-qt
+fcitx5-gtk
+
+## ───────── Gaming ─────────
+steam
+gamemode
+lib32-gamemode
+gamescope
+mangohud
+lib32-mangohud
+lib32-gnutls
+lib32-libpulse
+lib32-sdl3
+vkd3d
+lib32-vkd3d
+
+## ───────── Windows / Android / Linux-distro apps ─────────
+# Android apps (waydroid and its helpers, ~50 MB) are installed with one click when chosen in the first-start
+# window (delay-welcome) or first used. "Linux app support" (distrobox, podman, fuse-overlayfs, ~106 MB) comes
+# with every installation again, from the medium (packages-medium.x86_64), not in the live image.
+libnotify
+
+## ───────── Everyday apps ─────────
+# No web browser in the image (round 18, again as in round 17): a preinstalled one is already old after the
+# first update, and people want different ones. The first-start wizard installs the chosen one (Chrome, Firefox,
+# Edge, Brave, Opera, Vivaldi) in one click, the Store any time; until then a web link opens delay-nobrowser.
+vlc
+
+## ───────── Low-memory session (≤512 MB RAM) ─────────
+sway
+swaybg
+swayidle
+foot
+waybar
+fuzzel
+swaylock
+grim
+slurp
+wl-clipboard
+
+## Wine and the Delay Engine's Proton are NOT in the live image (Lutris, Bottles, LibreOffice, GIMP: Store):
+## they ride on the medium as packages and the installer installs them (packages-medium.x86_64).
+
+## AUR packages are listed in ../aur-packages.txt — build.sh builds them into
+## the delayos-local repo and appends whatever built successfully below.
+pciutils
+# usr/lib/udev/rules.d/69-delayos-hdd.rules (hard disks: no head parking, no spin-down) calls it
+hdparm
+scx-scheds
+scx-tools
+rtkit
+open-vm-tools
+qemu-guest-agent
+spice-vdagent
+virtualbox-guest-utils
+# no mkinitcpio-nfs-utils, nbd (round 19 diet): only the PXE hooks of the live initramfs used them, and build.sh
+# takes those hooks out (round 15: this ISO does not offer network boot)
+pyside6
+python-psutil
+plymouth
+papirus-icon-theme
+mokutil
+sbsigntools
+tpm2-tools
+## DelayOS apps (Settings, Store, Task Manager, Files): explicit so they never depend on what the Plasma packages pull in
+kirigami
+python-gobject
+pacman-contrib
+# checkupdates (pacman-contrib) runs pacman under fakeroot: without it Settings > Updates cannot check
+fakeroot
+desktop-file-utils
+xdg-utils
+polkit
+fastfetch
+
+## ───────── DelayOS itself, as packages (docs/ko/packaging.md) ─────────
+## Built by build.sh from profile/airootfs (packages/delayos-*/files.list) into the delayos-local
+## repo; installed systems update them from the [delayos] repository. build.sh adds delayos-keyring
+## and delayos-desktop when the repository key exists (tools/make-delayos-repo-key.sh).
+delayos-mirrorlist
+delayos-settings-base
+delayos-branding
+delayos-shell
+delayos-desktopmenu
+delayos-apps
+delayos-winsetup

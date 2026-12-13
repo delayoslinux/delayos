@@ -1,0 +1,183 @@
+// 하는 일: 업데이트 및 드라이버 페이지예요. 업데이트를 확인만 하고, '모두 설치'를 눌렀을 때만 설치해요.
+//   드라이버 추천 목록도 보여 줘요.
+// 부르는 곳: settings/qml/main.qml이 registry.js의 file: "Update"를 보고 pages/Update.qml을 불러와요.
+import QtQuick
+import QtQuick.Layouts
+import DelayUI
+import DelaySys
+import "../controls"
+
+// 업데이트 및 드라이버: pacman -Syu + flatpak update with progress; GPU/Wi-Fi driver detection (lspci).
+SPage {
+    id: pg
+    property var upd: null
+    property bool checking: false
+    property string phase: ""        // "", "pacman", "flatpak"
+    property real progress: 0
+    property string line: ""
+    property var drv: []
+    property bool drvLoading: true
+    property string drvJob: ""
+    property string drvLine: ""
+    // a notification when updates are available (delay-update-notify; it installs nothing): [Updates] Notify
+    // off unless turned on here (round 18: off by default)
+    property bool notifyOn: sys.kread("delayosrc", "Updates", "Notify") === "true"
+
+    property string lastCheck: ""       // time of the last check that got an answer (the page showed "now" at every redraw, also before any check and after a failed one)
+    property real checkedAt: 0
+    // the result of the last check (any earlier session), shown until 업데이트 확인 is pressed
+    property string lastResult: sys.kread("delayosrc", "Updates", "LastResult")
+    function stamp() { var d = new Date(); return qsTr("%1월 %2일 ").arg(d.getMonth() + 1).arg(d.getDate()) + ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2) }
+    function check() {
+        checking = true
+        win.call("pkgs.check_updates", [], function(r) {
+            pg.checking = false
+            if (r && r.error) { win.toast(qsTr("업데이트를 확인하지 못했습니다. 인터넷 연결을 확인하세요"), "g:cross"); return }
+            if (r) {
+                pg.upd = r
+                pg.lastCheck = pg.stamp()
+                pg.checkedAt = Date.now()
+                sys.kwrite("delayosrc", "Updates", "LastResult", r.count ? qsTr("업데이트 %1개 사용 가능").arg(r.count) : qsTr("최신 상태 · ") + pg.stamp())
+            }
+        })
+    }
+    function loadDrivers() { drvLoading = true; win.call("drivers.detect", [], function(r) { pg.drvLoading = false; if (Array.isArray(r)) pg.drv = r }) }
+    // 설치는 '모두 설치' 단추를 눌렀을 때 여기서만 시작해요 (자동 설치 없음). 순서: 시스템(pacman) 다음에 앱(flatpak).
+    function updateAll() {
+        progress = 0; line = qsTr("업데이트를 준비하는 중…")
+        if (upd && upd.pacman.length) { phase = "pacman"; sys.spawn("upd-pacman", ["pkexec", sys.helper(), "upgrade"]) }
+        else startFlatpak()
+    }
+    function startFlatpak() {
+        if (upd && upd.flatpak.length) { phase = "flatpak"; sys.spawn("upd-flatpak", ["flatpak", "update", "-y", "--noninteractive"]) }
+        else finish(0)
+    }
+    function finish(code) {
+        phase = ""
+        if (code === 0) { win.toast(qsTr("업데이트를 설치했습니다")); sys.kwrite("delayosrc", "Updates", "LastResult", qsTr("최신 상태 · ") + stamp()); check() }
+        else if (code !== 126 && code !== 127) win.toast(qsTr("업데이트를 완료하지 못했습니다"), "g:cross")      // 126/127: the password prompt was cancelled
+    }
+    // (not while updates are being installed: the page shows their progress)
+    // nothing is checked by itself (2026-12-09): opening the page shows the last result; 업데이트 확인 looks again
+    function refresh() { if (drvJob === "") loadDrivers() }
+
+    Connections {
+        target: sys
+        function onProcLine(id, l) {
+            if (id === "upd-pacman") {
+                pg.line = l
+                // pacman이 찍는 "( 3/10) upgrading …" 줄에서 진행률을 뽑아요 (내려받기가 45%까지, 설치가 나머지).
+                var m = l.match(/^\(\s*(\d+)\/(\d+)\)\s+(upgrading|installing|checking|loading|reinstalling)/)
+                if (m) pg.progress = 0.45 + 0.5 * (+m[1] / +m[2]) * (m[3] === "upgrading" || m[3] === "installing" || m[3] === "reinstalling" ? 1 : 0.2)
+                else if (l.indexOf("downloading") >= 0) pg.progress = Math.min(0.45, pg.progress + 0.01)
+                else if (l.indexOf(":: Retrieving") === 0) pg.progress = 0.05
+            } else if (id === "upd-flatpak") {
+                pg.line = l
+                var f = l.match(/(\d+)\/(\d+)/)
+                if (f) pg.progress = (+f[1] - 1) / +f[2]
+            } else if (id === "drv") pg.drvLine = l
+        }
+        function onProcDone(id, code) {
+            if (id === "upd-pacman") { if (code === 0) pg.startFlatpak(); else pg.finish(code) }
+            else if (id === "upd-flatpak") pg.finish(code)
+            else if (id === "drv") { pg.drvJob = ""; pg.loadDrivers(); win.toast(code === 0 ? qsTr("드라이버를 설치했습니다. 다시 시작하면 적용됩니다.") : qsTr("드라이버를 설치하지 못했습니다"), code === 0 ? "g:check" : "g:cross") }
+        }
+    }
+
+    // ---- status card --------------------------------------------------------
+    Rectangle {
+        property string key: "check"          // search: "업데이트 확인"
+        Layout.fillWidth: true
+        Layout.preferredHeight: col.implicitHeight + 36
+        radius: Theme.rSm; color: Theme.card; border.width: 1; border.color: Theme.dark ? Qt.rgba(1, 1, 1, 0.035) : "#E9E9EC"
+        ColumnLayout {
+            id: col
+            x: 18; y: 18; width: parent.width - 36
+            spacing: 10
+            RowLayout {
+                spacing: 16
+                Rectangle { width: 48; height: 48; radius: 24; color: Theme.dark ? Qt.tint(Theme.card, Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.14)) : Qt.tint("#FFFFFF", Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.10))
+                    Image { anchors.centerIn: parent; width: 26; height: 26; sourceSize: Qt.size(52, 52); source: win.navIcon("update") } }
+                ColumnLayout { id: updInfo; spacing: 2; Layout.fillWidth: true; transform: Translate { id: updShift }
+                    // checking -> result -> installing: the card's text fades up in place
+                    SSwapIn { target: updInfo; shift: updShift; value: updTitle.text }
+                    SText {
+                        id: updTitle
+                        font.pixelSize: 17; font.weight: Font.DemiBold
+                        text: pg.phase !== "" ? (pg.phase === "pacman" ? qsTr("시스템 업데이트 설치 중") : qsTr("앱 업데이트 설치 중"))
+                            : pg.checking ? qsTr("업데이트 확인 중…")
+                            : !pg.upd ? qsTr("업데이트 확인")
+                            : pg.upd.count ? qsTr("업데이트 %1개를 사용할 수 있습니다").arg(pg.upd.count) : qsTr("최신 상태입니다")
+                    }
+                    SText {
+                        role: "sub"; font.pixelSize: 12; Layout.fillWidth: true
+                        text: pg.phase !== "" ? pg.line
+                            : pg.upd && pg.upd.count ? qsTr("시스템 ") + pg.upd.pacman.length + qsTr("개 · 앱 ") + pg.upd.flatpak.length + qsTr("개") + (pg.upd.kernel ? qsTr(" · 설치 후 다시 시작해야 합니다") : "")
+                            : pg.lastCheck !== "" ? qsTr("마지막 확인: ") + pg.lastCheck : pg.checking ? qsTr("확인하는 중…")
+                            : pg.lastResult !== "" ? pg.lastResult : qsTr("아직 확인하지 않았습니다")
+                    }
+                }
+                SButton {
+                    visible: pg.phase === ""
+                    implicitHeight: 32
+                    text: pg.upd && pg.upd.count ? qsTr("모두 설치") : qsTr("업데이트 확인")
+                    kind: pg.upd && pg.upd.count ? "accent" : "ghost"
+                    busy: pg.checking
+                    onClicked: pg.upd && pg.upd.count ? pg.updateAll() : pg.check()
+                }
+            }
+            SProgress { visible: pg.phase !== ""; Layout.fillWidth: true; value: pg.progress; indeterminate: pg.progress <= 0 }
+        }
+    }
+    SExpander {
+        visible: !!pg.upd && pg.upd.count > 0
+        Layout.topMargin: 4
+        icon: "view-list-details"; title: qsTr("업데이트 목록"); subtitle: qsTr("자세한 버전 정보")
+        expanded: false
+        Repeater {
+            model: pg.upd ? pg.upd.pacman.concat(pg.upd.flatpak) : []
+            RowLayout {
+                Layout.fillWidth: true; Layout.leftMargin: 48
+                SText { text: modelData.name; Layout.fillWidth: true; font.pixelSize: 12 }
+                SText { text: (modelData.from ? modelData.from + " → " : "") + (modelData.to || ""); role: "sub"; font.pixelSize: 12 }
+            }
+        }
+    }
+    SRow {
+        key: "autoupdate"; icon: "g:autoupdate"; title: qsTr("업데이트 알림")
+        subtitle: pg.notifyOn ? qsTr("업데이트가 나오면 알림으로 알려 줍니다. 설치는 직접 할 때만 합니다.")
+                              : qsTr("꺼져 있습니다. 업데이트는 이 화면에서 직접 확인하세요.")
+        SToggle {
+            checked: pg.notifyOn
+            onToggled: (on) => { pg.notifyOn = on; sys.kwrite("delayosrc", "Updates", "Notify", on ? "true" : "false") }
+        }
+    }
+    SRow { icon: "g:bag"; title: qsTr("딜레이스토어"); subtitle: qsTr("앱 업데이트 및 새 앱"); chevron: true; onClicked: sys.detach(["delay-store", "--installed"]) }
+
+    // ---- drivers ------------------------------------------------------------
+    RowLayout {
+        Layout.fillWidth: true; Layout.topMargin: 28; Layout.bottomMargin: 8
+        SText { role: "header"; text: qsTr("드라이버"); Layout.fillWidth: true; property string key: "drivers"; function highlight() {} }
+        SButton { text: qsTr("드라이버 앱 열기"); kind: "link"; onClicked: sys.detach(["delay-drivers"]) }
+    }
+    SSpinner { visible: pg.drvLoading; size: 22; Layout.alignment: Qt.AlignHCenter }
+    SListIn { repeater: drvRep }
+    Repeater {
+        id: drvRep
+        model: pg.drv
+        SRow {
+            icon: modelData.icon
+            title: modelData.kind + " · " + modelData.name
+            subtitle: pg.drvJob === modelData.slot ? pg.drvLine : (qsTr("사용 중: ") + modelData.driver + qsTr("  ·  권장: ") + modelData.recommended)
+            Row { spacing: 8
+                SText { visible: modelData.ok; text: qsTr("최신"); color: Theme.success; font.pixelSize: 12; anchors.verticalCenter: parent.verticalCenter }
+                SButton {
+                    visible: !modelData.ok
+                    text: qsTr("설치"); kind: "accent"; busy: pg.drvJob === modelData.slot; enabled: pg.drvJob === ""
+                    onClicked: { pg.drvJob = modelData.slot; pg.drvLine = qsTr("설치를 준비하는 중…")
+                        sys.spawn("drv", modelData.action === "gpu-setup" ? ["pkexec", sys.helper(), "gpu-setup"] : ["pkexec", sys.helper(), "install"].concat(modelData.missing)) }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,7 @@
+# When the zram swap device is set up:
+# - vm.swappiness 150: a page swapped to zram comes back with a decompression (microseconds), a
+#   dropped file page comes back with a disk read. Above 100 the kernel prefers compressing idle
+#   program memory over shrinking the file cache, which keeps game data in the cache.
+# - zswap off: it would sit in front of zram and compress every page a second time.
+ACTION=="change", KERNEL=="zram0", ATTR{initstate}=="1", SYSCTL{vm.swappiness}="150", \
+    RUN+="/bin/sh -c 'echo N > /sys/module/zswap/parameters/enabled'"

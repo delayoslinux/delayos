@@ -1,0 +1,489 @@
+# DelayOS kernel (linux-delayos)
+#
+# Source: the official Linux stable release from kernel.org, verified with the kernel.org PGP signature
+# (.tar.sign over the uncompressed tar). The configuration is the complete file "config" (the exact .config of
+# the generic build); this PKGBUILD changes only the CPU level and, for tests, the preemption model.
+# Patches, each from its original upstream, pinned by commit and checksum:
+#   0001  graysky2/kernel_compiler_patch   x86-64 ISA levels + CPU families (rebased onto 7.3, local file)
+#   0002  DelayOS                          allow x86-64-v4 for the -v4 package (local file)
+#   BORE  firelzrd/bore-scheduler          Burst-Oriented Response Enhancer 7.0.0 (stable, for 7.3)
+#   0003  google/bbr                       TCP BBRv3 (branch bbr-v3-2026-09-16-01, local export;
+#                                          one context line refreshed for 7.3.7)
+#   0004  DelayOS                          make CONFIG_DEFAULT_BBR3 select "bbr3" (local file)
+#   0005  DelayOS                          drm/gud: one file with -O2 (FORTIFY false positive at -O3)
+#   0006  DelayOS                          keep RUST with Clang LTO + BTF (needs DelayOS's pahole, packages/pahole)
+#   nvidia-000[1-3]                        fixes for the NVIDIA open modules by their authors (From: lines in
+#                                          the files): DSC rate-control tables, the Bigscreen Beyond headset,
+#                                          sysfs config read on 7.3 (local files)
+#   nvidia580-000[1-2]                     fixes for the NVIDIA 580 legacy modules by their authors (From: lines):
+#                                          hardware cursor under KWin Wayland, Maxwell suspend hang (local files)
+# Everything else is mainline 7.3: sched-ext, ntsync, futex2, MGLRU, amd-pstate.
+#
+# Clang-built kernel and DKMS: DKMS detects the Clang kernel by itself (LLVM=1). Out-of-tree module sources
+# written for GCC trip four of kbuild's -Werror flags under Clang; linux-delayos-headers turns exactly those
+# four into warnings for external modules (see _package-headers). The kernel itself builds with stock flags.
+#
+# One PKGBUILD builds every CPU level; tools/repo-build.sh (and build.sh) change only _pkgsuffix and
+# _processor_opt:
+#   linux-delayos         generic_v1   (ISO kernel, runs on every x86-64 CPU)
+#   linux-delayos-v3      generic_v3
+#   linux-delayos-v4      generic_v4
+#   linux-delayos-znver4  zen4
+#   linux-delayos-znver5  zen5
+#
+# Build: makepkg -s   (import the kernel.org keys first: gpg --import ../pgp-keys/*.asc)
+#
+# The package functions follow Arch Linux's linux PKGBUILD.
+# Maintainer: DelayOS
+# Contributor: Jan Alexander Steffens (heftig) <jan.steffens@gmail.com>  (Arch linux)
+# Contributor: Tobias Powalowski <tpowa@archlinux.org>            (Arch linux)
+# Contributor: Thomas Baechler <thomas@archlinux.org>             (Arch linux)
+
+### Build options (environment or makepkg.conf)
+# CPU level: generic_v1..generic_v4 (x86-64 ISA level), zen4, zen5, native (only for a kernel that stays on
+# the build machine)
+: "${_processor_opt:=generic_v1}"
+# Preemption model: full (the shipped kernels) or lazy (test builds)
+: "${_preempt:=full}"
+# -O3: KCFLAGS=-O3 KRUSTFLAGS=-Copt-level=3, appended after kbuild's -O2 (mainline has no -O3 option)
+: "${_O3:=yes}"
+# Out-of-tree modules built with the kernel and packaged next to it (round 18). An installed DelayOS needs no
+# DKMS, kernel headers or compilers for them: they come ready for exactly this kernel, signed with its key.
+#   ${pkgbase}-nvidia-open    NVIDIA open modules (Turing and newer); replaces nvidia-open-dkms. Its version is the
+#                             nvidia-utils version of the sync database (see _nv_ver); tools/repo-build.sh puts
+#                             that nvidia-utils into [delayos] next to it, so an Arch update of the user space
+#                             cannot get ahead of the module
+#   ${pkgbase}-nvidia-580xx   NVIDIA 580 legacy branch, proprietary modules (Maxwell, Pascal, Volta: GTX 750 to
+#                             GTX 10xx, Titan V; the 590 and newer drivers dropped them); replaces nvidia-580xx-dkms.
+#                             Pinned version (_nv580_ver); its user space is packages/nvidia-580xx-utils, built from
+#                             the same NVIDIA .run into [delayos]
+#   ${pkgbase}-xpadneo       Xbox wireless controllers over Bluetooth; replaces xpadneo-dkms (the udev rules and
+#                             modprobe aliases are in delayos-settings-base: one copy for every kernel)
+#   ${pkgbase}-v4l2loopback   virtual camera (OBS); replaces v4l2loopback-dkms
+: "${_build_nvidia_open:=yes}"
+: "${_build_nvidia_580xx:=yes}"
+: "${_build_xpadneo:=yes}"
+: "${_build_v4l2loopback:=yes}"
+# -dbg package: the unstripped vmlinux of this exact build (AutoFDO profiles, tools/profile; archived, never published)
+: "${_build_debug:=no}"
+
+_die() { error "$@"; exit 1; }
+_in_ci() { [[ -n ${CI:-} || -n ${GITHUB_RUN_ID:-} ]]; }
+
+_pkgsuffix=delayos
+pkgbase="linux-$_pkgsuffix"
+_major=7.3
+_minor=7
+pkgver=${_major}.${_minor}
+# History: 7.3.6-3 was the first build from the kernel.org release; 7.3.7-1: round 15 config
+# (docs/reports/round15-kernel.md); 7.3.7-2: full LTO instead of ThinLTO (round 17, docs/reports/round17.md).
+# Opt 19/19b, 7.3.7-6 and 7.3.7-7 (kopt): config only, see docs/reports (debug/statistics options off, unused file
+# systems and LSMs off, PREEMPT_DYNAMIC off: full preemption fixed at build time).
+# 7.3.7-8: this PKGBUILD (12-12): own patch 0006, NVIDIA fixes kept as local files, DKMS -Werror handling in the
+# headers package; same config.
+# 7.3.7-9: the NVIDIA 580 legacy modules (${pkgbase}-nvidia-580xx) for Maxwell/Pascal/Volta; same config.
+pkgrel=9
+_srcname=linux-${pkgver}
+case "$_processor_opt" in
+    generic_v1|"") _cpudesc="" ;;
+    generic_v[2-4]) _cpudesc=" (x86-64-v${_processor_opt#generic_v})" ;;
+    zen4) _cpudesc=" (AMD Zen 4)" ;;
+    zen5) _cpudesc=" (AMD Zen 5)" ;;
+    native) _cpudesc=" (native)" ;;
+    *) _die "unknown _processor_opt '$_processor_opt'" ;;
+esac
+pkgdesc="DelayOS kernel${_cpudesc}"
+_kernver="$pkgver-$pkgrel"
+_kernuname="${pkgver}-${pkgrel}-${_pkgsuffix}"
+arch=('x86_64')
+url="https://www.kernel.org"
+license=('GPL-2.0-only')
+options=('!strip' '!debug' '!lto')
+makedepends=(bc binutils cpio gettext glibc libelf libgcc openssl perl python rust rust-bindgen rust-src tar
+             xxhash xz zlib zstd clang llvm lld
+             # 0006: pahole with the merged-CU language fix (DelayOS build, packages/pahole)
+             'pahole>=1:1.32-3')
+
+_bore_commit=575c13bd2d8a0d96a2d445a87d5a71d20890b631            # firelzrd/bore-scheduler, 2026-11-23
+_bore_patch=0001-linux7.3-rc2-bore-7.0.0.patch
+# NVIDIA open kernel modules. They must be exactly the version of nvidia-utils (user space), otherwise the
+# driver does not load. By default the version is read from the sync database of the build host (pacman -Si
+# nvidia-utils: [delayos] first, so a rebuild keeps the version users have; run "pacman -Sy" first).
+# Override it with DELAYOS_NV_VER=xxx.yy.zz or _nv_ver=xxx.yy.zz. _nv_ver_pinned is the version whose
+# checksum is pinned below; any other version is downloaded with checksum SKIP (HTTPS from
+# download.nvidia.com), and the nvidia-* patches are applied only where they still apply (see prepare()).
+_nv_ver_pinned=620.73.04
+: "${_nv_ver:=${DELAYOS_NV_VER:-}}"
+if [ -z "$_nv_ver" ] && command -v pacman >/dev/null 2>&1; then
+    _nv_ver="$(LC_ALL=C pacman -Si nvidia-utils 2>/dev/null | sed -n 's/^Version *: *//p' | head -n1)"
+    _nv_ver="${_nv_ver#*:}"; _nv_ver="${_nv_ver%-*}"     # without epoch and pkgrel
+fi
+: "${_nv_ver:=$_nv_ver_pinned}"
+_nv_open_pkg="NVIDIA-kernel-module-source-${_nv_ver}"
+# NVIDIA 580 legacy branch: NVIDIA's .run (the proprietary kernel/ tree), the same version as nvidia-580xx-utils
+_nv580_ver=580.196.11
+_nv580_pkg="NVIDIA-Linux-x86_64-${_nv580_ver}"
+_xpadneo_ver=0.10.5
+_v4l2loopback_ver=0.15.4
+
+# source and b2sums grow together, so they stay in the same order whatever is enabled
+source=(
+    "https://cdn.kernel.org/pub/linux/kernel/v${pkgver%%.*}.x/${_srcname}.tar.xz"
+    "https://cdn.kernel.org/pub/linux/kernel/v${pkgver%%.*}.x/${_srcname}.tar.sign"
+    "config"
+    "0001-more-ISA-levels-and-uarches-for-kernel-7.3.patch"
+    "0002-x86-Kconfig.cpu-allow-x86-64-v4.patch"
+    "0003-tcp-bbr3-google-bbr-v3-2026-09-16-01.patch"
+    "0004-tcp-DEFAULT_BBR3-sets-DEFAULT_TCP_CONG.patch"
+    "0005-drm-gud-build-gud_connector-with-O2.patch"
+    "0006-rust-keep-RUST-with-LTO-and-BTF.patch"
+    "${_bore_patch}::https://raw.githubusercontent.com/firelzrd/bore-scheduler/${_bore_commit}/patches/stable/${_bore_patch}"
+)
+b2sums=('3a1e78505f93384354c0e0561b88e46dbbb92e35d0a0187a65c385324a5c3491363dbba9fd7bf4f95a12e8b878fbdd74fbc216f1b461a1f4c1df516edd597efd'
+        'SKIP'
+        '9c70c1d26533bb71d1af2ccd27a9f2c9deb89b62ee64464a03b32aaf5ea71e31799f6bc9ad9ddce9152bd062798e16b2681492cee92525503e112504ccd7256e'
+        '881dd404d7004c96c935785b6e648531515825b490e190a2b1a1ee9a0ba7071d0a1fc1724e95e61e6df3be05c6e4166e615dc1bfb24103b74af8b2692ca353aa'
+        'ea8744b83bd4f711e41730a81a7fadb5b299a88f17d6b64f662c2fb8f7e07c9cd1af55284119783627926e169ebd987befdade79809f3d11b8fb20176461fbd2'
+        '0d8aff8120ad9d3ce784da4a04802326d0a5d8d76893456d2a6fbdc53a10af94bb337fdd4066ff047c4140fe1563d0a47644293a8f25b81e112e3d526810c262'
+        '7f33f036add74b563d1be9557fc5fcdaa4d29f3774911492202aed01470b867f39c42c89300be4b365a423efcc944d42cbac6b369cc2c921203fe076c204f729'
+        'e3d7c148bfae0f903c9ee424b3c639730e75ec6b3fb809378ba8785a716bf10fc987cbb0fc66bec66c039c5c0a39e582641264f785729d80ba7f7e9d7dfeec2c'
+        '3b28eca8f8874dfabbc696b7914e3204e9f24aab1395e6bb22df3791e7d9aaf2bc4317e4f8637f2e612ed4f56c7b56af04e6d1c98711504a7fe79cecdeb2a8fa'
+        'cdff5790d6698313cf3e007257a13fd575b3e5c0d6a9661a69ccb66908b5aada4c1e18afecdea38fdf4ff0d0a0b00d9c42fac44443be43170f41ea332bbcbe8e')
+validpgpkeys=(
+  ABAF11C65A2970B130ABE3C479BE3E4300411886  # Linus Torvalds
+  647F28654894E3BD457199BE38DBBDC86092693E  # Greg Kroah-Hartman
+)
+
+# The kernel is built with Clang and full LTO (in the config); -O3 through KCFLAGS/KRUSTFLAGS
+_make=(CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1)
+if [ "$_O3" = yes ] && ! _in_ci; then
+    _make+=(KCFLAGS=-O3 KRUSTFLAGS=-Copt-level=3)
+fi
+
+_nv_patches=(nvidia-0001-fix-dsc-correct-RC-parameter-tables-to-match-VESA-DS.patch
+             nvidia-0002-fix-dp-add-Bigscreen-Beyond-VR-headset-to-WAR-databa.patch
+             nvidia-0003-Open-sysfs-config-from-the-userspace-root-on-7.3.patch)
+if [ "$_build_nvidia_open" = "yes" ]; then
+    source+=("https://download.nvidia.com/XFree86/${_nv_open_pkg%"-$_nv_ver"}/${_nv_open_pkg}.tar.xz" "${_nv_patches[@]}")
+    if [ "$_nv_ver" = "$_nv_ver_pinned" ]; then
+        b2sums+=('390d1761b0ac3db00db8c8de4fa249aded45f67dcd7ff55d995910862fc968761bedae1f9f0191471c4cbc6bbae76b371c99847c4bbf8789a50fce8e56f49d5a')
+    else
+        b2sums+=('SKIP')
+    fi
+    b2sums+=('43386fb36a975bd5215d477bd2e11d91adbdc20393b9898788ee5734834aaeb6af83e8e493a0d20f6bd7fd6ecbff124f7877ede44c3beafb007b9c7effa44fe6'
+             '8106fe252012ca17f32c56877a98e047befe15c71adc0e6c97927760e08bfe7f78a8b71721470564514328c470f26345ec81796bd9dedd47a6c330d57205fae8'
+             '4731aa2e4bff627c27f61e9ef31a01bf33611b85085a35859b3ed5c903e9e3457ce78b1a7f471f7253b3c4f51ce8914dc299b36c552067ebbc77db091c90c502')
+fi
+_nv580_patches=(nvidia580-0001-register-every-framebuffer-with-NVKMS.patch
+                nvidia580-0002-uvm-Guard-bottom-half-queue-flush-on-suspend.patch)
+if [ "$_build_nvidia_580xx" = "yes" ]; then
+    # the .run's checksum equals NVIDIA's published NVIDIA-Linux-x86_64-580.196.11.run.sha256sum (ffc99e85...)
+    source+=("https://download.nvidia.com/XFree86/Linux-x86_64/${_nv580_ver}/${_nv580_pkg}.run" "${_nv580_patches[@]}")
+    b2sums+=('20cd1b28cb0cd0bc2c1c63e40a9721140a23c4f6adc0a303f9c6c89606c2fed26ac29f4b3023732ca050a54386894bb59a799e76971674ccc018070bd489559f'
+             '22be38f145d4dc477636deb0f8d0eb5f218de8a6e0e2790063f9f20239b7a7a2c94fca2e213f064b2c38748c8da3a7b8c54e9398975f47daabe21ec78426473e'
+             '9f50b8f7487b1dd8def8c4862926c2b5b904820533c8321b1632e0dc254b02904fb1b35d2a6ff458eb3835929f05aa74b5d7344374ecee7fa753eb7a017862a8')
+fi
+if [ "$_build_xpadneo" = "yes" ]; then
+    source+=("xpadneo-${_xpadneo_ver}.tar.gz::https://github.com/atar-axis/xpadneo/archive/v${_xpadneo_ver}.tar.gz")
+    b2sums+=('b980c98a92c64dafd459ac98783d2cc2bf4a4af2fef6e72dc89adac0bf304c1c6a1449a40639b4dc75d0ae4733d4d98f6a28d70d992d07053514a04862ddcb25')
+fi
+if [ "$_build_v4l2loopback" = "yes" ]; then
+    source+=("v4l2loopback-${_v4l2loopback_ver}.tar.gz::https://github.com/umlaeute/v4l2loopback/archive/v${_v4l2loopback_ver}.tar.gz")
+    b2sums+=('ff4880b04af5ee6f45c4819184f1855868e816638c0d1f81a5887aed295700d687180bfbb0b1700173c1ed6af82a6df4dd2be7593bf2fdee27ab2e63e1603a07')
+fi
+
+export KBUILD_BUILD_HOST=delayos
+export KBUILD_BUILD_USER="$pkgbase"
+export KBUILD_BUILD_TIMESTAMP="$(date -Ru${SOURCE_DATE_EPOCH:+d @$SOURCE_DATE_EPOCH})"
+
+prepare() {
+    cd "$_srcname"
+    echo "-$pkgrel" > localversion.10-pkgrel
+
+    local p
+    for p in 0001-more-ISA-levels-and-uarches-for-kernel-7.3.patch 0002-x86-Kconfig.cpu-allow-x86-64-v4.patch \
+             0003-tcp-bbr3-google-bbr-v3-2026-09-16-01.patch 0004-tcp-DEFAULT_BBR3-sets-DEFAULT_TCP_CONG.patch \
+             0005-drm-gud-build-gud_connector-with-O2.patch 0006-rust-keep-RUST-with-LTO-and-BTF.patch "$_bore_patch"; do
+        echo "Applying $p"
+        patch -Np1 < "../$p"
+    done
+
+    if [ "$_build_nvidia_open" = "yes" ]; then
+        echo "NVIDIA open modules ${_nv_ver} (must equal the nvidia-utils version users install)"
+        # The nvidia-* patches are made for ${_nv_ver_pinned}; a newer driver may already contain them
+        for p in "${_nv_patches[@]}"; do
+            if patch -Np1 -f -s --dry-run -d "../${_nv_open_pkg}" < "../$p" >/dev/null 2>&1; then
+                patch -Np1 -s -d "../${_nv_open_pkg}" < "../$p"
+            elif patch -Rp1 -f -s --dry-run -d "../${_nv_open_pkg}" < "../$p" >/dev/null 2>&1; then
+                warning "$p is already part of NVIDIA ${_nv_ver}"
+            elif [ "$_nv_ver" = "$_nv_ver_pinned" ]; then
+                _die "$p does not apply to NVIDIA ${_nv_ver}"
+            else
+                warning "$p (made for NVIDIA ${_nv_ver_pinned}) does not apply to ${_nv_ver}, left out"
+            fi
+        done
+    fi
+    if [ "$_build_nvidia_580xx" = "yes" ]; then
+        echo "NVIDIA 580 legacy modules ${_nv580_ver} (Maxwell, Pascal, Volta)"
+        rm -rf "../${_nv580_pkg}"
+        ( cd .. && sh "${_nv580_pkg}.run" --extract-only >/dev/null ) || _die "cannot unpack ${_nv580_pkg}.run"
+        for p in "${_nv580_patches[@]}"; do
+            echo "Applying $p"
+            patch -Np1 -s -d "../${_nv580_pkg}/kernel" < "../$p"
+        done
+    fi
+
+    cp ../config .config
+    scripts/config --set-str LOCALVERSION "${pkgbase#linux}" -e LOCALVERSION_AUTO --set-str DEFAULT_HOSTNAME delayos
+    case "${_processor_opt^^}" in
+        GENERIC_V[1-4]) scripts/config -e GENERIC_CPU -d MZEN4 -d MZEN5 -d X86_NATIVE_CPU \
+                            --set-val X86_64_VERSION "${_processor_opt#generic_v}" ;;
+        ZEN4)   scripts/config -d GENERIC_CPU -d MZEN5 -e MZEN4 -d X86_NATIVE_CPU ;;
+        ZEN5)   scripts/config -d GENERIC_CPU -d MZEN4 -e MZEN5 -d X86_NATIVE_CPU ;;
+        NATIVE) scripts/config -d GENERIC_CPU -d MZEN4 -d MZEN5 -e X86_NATIVE_CPU ;;
+    esac
+    case "$_preempt" in
+        full) scripts/config -e PREEMPT -d PREEMPT_LAZY ;;
+        lazy) scripts/config -d PREEMPT -e PREEMPT_LAZY ;;
+        *) _die "unknown _preempt '$_preempt'" ;;
+    esac
+    _in_ci && scripts/config -e CC_OPTIMIZE_FOR_SIZE -d DEBUG_KERNEL -e DEBUG_INFO_REDUCED
+
+    make "${_make[@]}" olddefconfig
+    diff -u ../config .config || :
+    make -s kernelrelease > version
+    [ "$(<version)" = "$_kernuname" ] || _die "kernelrelease is '$(<version)', expected '$_kernuname'"
+    _check_config
+    cat .config > "$(dirname "$(readlink -f ../config)")/config-$_kernuname"
+}
+
+# The build fails when an option DelayOS relies on did not survive olddefconfig
+_check_config() {
+    local opt want=(
+        "CONFIG_LOCALVERSION=\"${pkgbase#linux}\"" 'CONFIG_DEFAULT_HOSTNAME="delayos"'
+        CONFIG_SCHED_BORE=y CONFIG_SCHED_CLASS_EXT=y CONFIG_NTSYNC=y CONFIG_FUTEX=y CONFIG_LRU_GEN=y
+        CONFIG_X86_AMD_PSTATE=y CONFIG_MODULE_SIG=y CONFIG_MODULE_SIG_ALL=y CONFIG_MODULE_COMPRESS_ZSTD=y
+        CONFIG_SECURITY_LOCKDOWN_LSM=y CONFIG_BPF_LSM=y CONFIG_DEBUG_INFO_BTF=y CONFIG_RUST=y
+        CONFIG_ANDROID_BINDER_IPC_RUST=y CONFIG_DRM_PANIC_SCREEN_QR_CODE=y CONFIG_LTO_CLANG_FULL=y CONFIG_HZ_1000=y
+        CONFIG_TCP_CONG_BBR3=y 'CONFIG_DEFAULT_TCP_CONG="bbr3"' 'CONFIG_DEFAULT_NET_SCH="fq"'
+        # round 15 (docs/reports/round15-kernel.md): per-CPU workqueues and no zswap by default
+        '# CONFIG_WQ_POWER_EFFICIENT_DEFAULT is not set' '# CONFIG_ZSWAP_DEFAULT_ON is not set'
+        # opt 19b: no always-on sched_info
+        '# CONFIG_SCHEDSTATS is not set' '# CONFIG_TASK_DELAY_ACCT is not set'
+        # round 18: minimum slice 1 ms in the kernel itself (the anti-cheat kernel's lockdown refuses the debugfs
+        # write); struct pages set up in parallel later in boot
+        CONFIG_MIN_BASE_SLICE_NS=1000000 CONFIG_DEFERRED_STRUCT_PAGE_INIT=y
+        # lockdown not forced and unsigned (DKMS) modules allowed
+        CONFIG_LOCK_DOWN_KERNEL_FORCE_NONE=y '# CONFIG_MODULE_SIG_FORCE is not set'
+    )
+    [ "$_preempt" = full ] && want+=(CONFIG_PREEMPT=y) || want+=(CONFIG_PREEMPT_LAZY=y)
+    case "${_processor_opt^^}" in
+        GENERIC_V[1-4]) want+=(CONFIG_GENERIC_CPU=y "CONFIG_X86_64_VERSION=${_processor_opt#generic_v}") ;;
+        ZEN4) want+=(CONFIG_MZEN4=y) ;;
+        ZEN5) want+=(CONFIG_MZEN5=y) ;;
+    esac
+    for opt in "${want[@]}"; do
+        grep -qxF -- "$opt" .config || _die "Kernel config: '$opt' is missing"
+    done
+}
+
+# strip and sign the external modules with the kernel's module key
+_sign_modules() {
+    local k="$srcdir/$_srcname" key hash
+    key="$(grep -Po 'CONFIG_MODULE_SIG_KEY="\K[^"]*' "$k/.config")"
+    [[ $key == /* ]] || key="$k/$key"
+    hash="$(grep -Po 'CONFIG_MODULE_SIG_HASH="\K[^"]*' "$k/.config")"
+    find "$1" -type f -name '*.ko' -print -exec llvm-strip --strip-debug '{}' \; \
+        -exec "$k/scripts/sign-file" "$hash" "$key" "$k/certs/signing_key.x509" '{}' \;
+}
+
+build() {
+    cd "$_srcname"
+    make "${_make[@]}" -j"$(nproc)" all
+    _in_ci || make -C tools/bpf/bpftool vmlinux.h feature-clang-bpf-co-re=1
+
+    if [ "$_build_nvidia_open" = "yes" ]; then
+        CFLAGS= CXXFLAGS= LDFLAGS= make -C "$srcdir/$_nv_open_pkg" "${_make[@]}" KERNEL_UNAME="$_kernuname" \
+            IGNORE_PREEMPT_RT_PRESENCE=1 IGNORE_CC_MISMATCH=yes SYSSRC="$srcdir/$_srcname" SYSOUT="$srcdir/$_srcname" \
+            -j"$(nproc)" modules
+    fi
+    if [ "$_build_nvidia_580xx" = "yes" ]; then
+        CFLAGS= CXXFLAGS= LDFLAGS= make -C "$srcdir/$_nv580_pkg/kernel" "${_make[@]}" KERNEL_UNAME="$_kernuname" \
+            IGNORE_PREEMPT_RT_PRESENCE=1 IGNORE_CC_MISMATCH=yes SYSSRC="$srcdir/$_srcname" SYSOUT="$srcdir/$_srcname" \
+            -j"$(nproc)" modules
+    fi
+    # kbuild external modules (M=): the kernel's own compiler and flags, as DKMS would use them
+    if [ "$_build_xpadneo" = "yes" ]; then
+        make "${_make[@]}" M="$srcdir/xpadneo-${_xpadneo_ver}/hid-xpadneo/src" VERSION="v${_xpadneo_ver}" -j"$(nproc)" modules
+    fi
+    if [ "$_build_v4l2loopback" = "yes" ]; then
+        make "${_make[@]}" M="$srcdir/v4l2loopback-${_v4l2loopback_ver}" -j"$(nproc)" modules
+    fi
+}
+
+_package() {
+    pkgdesc="$pkgdesc"
+    depends=('coreutils' 'kmod' 'initramfs')
+    optdepends=('wireless-regdb: to set the correct wireless channels of your country'
+                'linux-firmware: firmware images needed for some devices'
+                'scx-scheds: to use sched-ext schedulers')
+    provides=(VIRTUALBOX-GUEST-MODULES WIREGUARD-MODULE KSMBD-MODULE NTSYNC-MODULE)
+
+    cd "$_srcname"
+    local modulesdir="$pkgdir/usr/lib/modules/$(<version)"
+    # systemd looks for the kernel here (hibernation); mkinitcpio names the image after pkgbase
+    install -Dm644 "$(make -s image_name)" "$modulesdir/vmlinuz"
+    echo "$pkgbase" | install -Dm644 /dev/stdin "$modulesdir/pkgbase"
+    ZSTD_CLEVEL=19 make "${_make[@]}" INSTALL_MOD_PATH="$pkgdir/usr" INSTALL_MOD_STRIP=1 DEPMOD=/doesnt/exist modules_install
+    rm "$modulesdir"/build
+}
+
+_package-headers() {
+    pkgdesc="Headers and scripts for building modules for the ${pkgdesc}"
+    depends=(binutils glibc libelf libgcc openssl xxhash zlib zstd "${pkgbase}=${_kernver}"
+             # DKMS builds modules for this kernel with LLVM, BTF with the same pahole as the kernel
+             clang llvm lld 'pahole>=1:1.32-3')
+    provides=(LINUX-HEADERS)
+
+    cd "$_srcname"
+    local builddir="$pkgdir/usr/lib/modules/$(<version)/build"
+    install -Dt "$builddir" -m644 .config Makefile Module.symvers System.map localversion.* version vmlinux
+    _in_ci || install -Dt "$builddir" -m644 tools/bpf/bpftool/vmlinux.h
+    install -Dt "$builddir/kernel" -m644 kernel/Makefile
+    install -Dt "$builddir/arch/x86" -m644 arch/x86/Makefile
+    cp -t "$builddir" -a scripts
+    ln -srt "$builddir" "$builddir/scripts/gdb/vmlinux-gdb.py"
+    install -Dt "$builddir/tools/objtool" tools/objtool/objtool
+    [ -f tools/bpf/resolve_btfids/resolve_btfids ] \
+        && install -Dt "$builddir/tools/bpf/resolve_btfids" tools/bpf/resolve_btfids/resolve_btfids
+
+    # Out-of-tree modules (DKMS) for this Clang kernel: sources written for GCC use warning options Clang does
+    # not know, pass flags Clang ignores, and still have old-style prototypes and pointer casts. kbuild makes
+    # these four errors; for external module builds from this tree they are warnings again (a later -Wno-error=
+    # wins over the earlier -Werror=; Makefile.clang has already copied CLANG_FLAGS into KBUILD_CPPFLAGS, so the
+    # override goes there). The kernel itself was built with the stock flags.
+    printf '\n# DelayOS (linux-delayos-headers): external modules, see the PKGBUILD\n%s\n' \
+        'KBUILD_CPPFLAGS += -Wno-error=unknown-warning-option -Wno-error=unused-command-line-argument' \
+        >> "$builddir/scripts/Makefile.clang"
+    printf '\n# DelayOS (linux-delayos-headers): external modules, see the PKGBUILD\n%s\n' \
+        'KBUILD_CFLAGS += -Wno-error=strict-prototypes -Wno-error=incompatible-pointer-types' \
+        >> "$builddir/scripts/Makefile.warn"
+
+    cp -t "$builddir" -a include
+    cp -t "$builddir/arch/x86" -a arch/x86/include
+    install -Dt "$builddir/arch/x86/kernel" -m644 arch/x86/kernel/asm-offsets.s
+    install -Dt "$builddir/drivers/md" -m644 drivers/md/*.h
+    install -Dt "$builddir/net/mac80211" -m644 net/mac80211/*.h
+    install -Dt "$builddir/drivers/media/i2c" -m644 drivers/media/i2c/msp3400-driver.h           # FS#13146
+    install -Dt "$builddir/drivers/media/usb/dvb-usb" -m644 drivers/media/usb/dvb-usb/*.h        # FS#20402
+    install -Dt "$builddir/drivers/media/dvb-frontends" -m644 drivers/media/dvb-frontends/*.h
+    install -Dt "$builddir/drivers/media/tuners" -m644 drivers/media/tuners/*.h
+    install -Dt "$builddir/drivers/iio/common/hid-sensors" -m644 drivers/iio/common/hid-sensors/*.h  # FS#71392
+    find . -name 'Kconfig*' -exec install -Dm644 {} "$builddir/{}" \;
+    compgen -G "rust/*.rmeta" >/dev/null && install -Dt "$builddir/rust" -m644 rust/*.rmeta
+    compgen -G "rust/*.so" >/dev/null && install -Dt "$builddir/rust" rust/*.so
+    if [ -d rust/kernel ]; then
+        local g
+        while IFS= read -r -d "" g; do install -Dm644 "$g" "$builddir/$g"; done \
+            < <(find rust -type f -name 'generated_*.rs' -print0)
+    fi
+    make INSTALL_MOD_PATH="$pkgdir/usr" vdso_install link=
+
+    local a f
+    for a in "$builddir"/arch/*/; do [[ $a = */x86/ ]] || rm -r "$a"; done
+    rm -r "$builddir/Documentation"
+    find -L "$builddir" -type l -delete
+    find "$builddir" -type f -name '*.o' -delete
+    while read -rd '' f; do
+        case "$(file -Sib "$f")" in
+            application/x-sharedlib\;*|application/x-pie-executable\;*) strip $STRIP_SHARED "$f" ;;
+            application/x-archive\;*) strip $STRIP_STATIC "$f" ;;
+            application/x-executable\;*) strip $STRIP_BINARIES "$f" ;;
+        esac
+    done < <(find "$builddir" -type f -perm -u+x ! -name vmlinux -print0)
+    strip $STRIP_STATIC "$builddir/vmlinux"
+    mkdir -p "$pkgdir/usr/src"
+    ln -sr "$builddir" "$pkgdir/usr/src/$pkgbase"
+}
+
+_package-dbg() {
+    pkgdesc="Non-stripped vmlinux file for the ${pkgdesc}"
+    depends=("${pkgbase}-headers")
+    cd "$_srcname"
+    install -Dt "$pkgdir/usr/src/debug/${pkgbase}" -m644 vmlinux
+}
+
+_package-nvidia-open() {
+    pkgdesc="nvidia open modules of ${_nv_ver} driver for the ${pkgdesc}"
+    depends=("$pkgbase=$_kernver" "nvidia-utils=${_nv_ver}" "libglvnd")
+    provides=('NVIDIA-MODULE')
+    conflicts=("$pkgbase-nvidia" "$pkgbase-nvidia-580xx" 'nvidia-open-dkms')
+    # only the generic kernel's module takes over a DKMS install (linux-delayos stays installed as the fallback
+    # of every CPU-level kernel; two replacers of one package would make pacman ask)
+    [ "$pkgbase" = linux-delayos ] && replaces=('nvidia-open-dkms')
+    license=('MIT AND GPL-2.0-only')
+    cd "$_srcname"
+    local m="$pkgdir/usr/lib/modules/$(<version)/extramodules"
+    install -Dm644 -t "$m" "$srcdir/$_nv_open_pkg"/kernel-open/*.ko
+    install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" "$srcdir/$_nv_open_pkg/COPYING"
+    _sign_modules "$m"
+    find "$pkgdir" -name '*.ko' -exec zstd --rm -19 -T0 {} +
+}
+
+_package-nvidia-580xx() {
+    pkgdesc="nvidia 580xx legacy modules of ${_nv580_ver} driver (Maxwell, Pascal, Volta) for the ${pkgdesc}"
+    depends=("$pkgbase=$_kernver" "nvidia-580xx-utils=${_nv580_ver}" "libglvnd")
+    provides=('NVIDIA-MODULE')
+    conflicts=("$pkgbase-nvidia-open" "$pkgbase-nvidia" 'nvidia-580xx-dkms')
+    # as -nvidia-open: only the generic kernel's module takes over a DKMS install
+    [ "$pkgbase" = linux-delayos ] && replaces=('nvidia-580xx-dkms')
+    license=('LicenseRef-NVIDIA-Software-License')
+    cd "$_srcname"
+    local m="$pkgdir/usr/lib/modules/$(<version)/extramodules"
+    install -Dm644 -t "$m" "$srcdir/$_nv580_pkg"/kernel/*.ko
+    install -Dm644 "$srcdir/$_nv580_pkg/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    _sign_modules "$m"
+    find "$pkgdir" -name '*.ko' -exec zstd --rm -19 -T0 {} +
+}
+
+_package-xpadneo() {
+    pkgdesc="xpadneo (Xbox wireless controllers over Bluetooth) module for the ${pkgdesc}"
+    depends=("$pkgbase=$_kernver" 'bluez' 'delayos-settings-base')
+    conflicts=('xpadneo-dkms')
+    [ "$pkgbase" = linux-delayos ] && replaces=('xpadneo-dkms')
+    license=('GPL-2.0-only AND GPL-3.0-or-later')
+    cd "$_srcname"
+    local m="$pkgdir/usr/lib/modules/$(<version)/extramodules" s="$srcdir/xpadneo-${_xpadneo_ver}"
+    install -Dm644 -t "$m" "$s/hid-xpadneo/src/hid-xpadneo.ko"
+    install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" "$s/LICENSE.md" "$s"/LICENSES/*.txt
+    _sign_modules "$m"
+    find "$pkgdir" -name '*.ko' -exec zstd --rm -19 -T0 {} +
+}
+
+_package-v4l2loopback() {
+    pkgdesc="v4l2loopback (virtual camera) module for the ${pkgdesc}"
+    depends=("$pkgbase=$_kernver")
+    provides=('V4L2LOOPBACK-MODULE')
+    conflicts=('v4l2loopback-dkms')
+    [ "$pkgbase" = linux-delayos ] && replaces=('v4l2loopback-dkms')
+    license=('GPL-2.0-or-later')
+    cd "$_srcname"
+    local m="$pkgdir/usr/lib/modules/$(<version)/extramodules" s="$srcdir/v4l2loopback-${_v4l2loopback_ver}"
+    install -Dm644 -t "$m" "$s/v4l2loopback.ko"
+    install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" "$s/COPYING"
+    _sign_modules "$m"
+    find "$pkgdir" -name '*.ko' -exec zstd --rm -19 -T0 {} +
+}
+
+pkgname=("$pkgbase" "$pkgbase-headers")
+[ "$_build_debug" = "yes" ] && pkgname+=("$pkgbase-dbg")
+[ "$_build_nvidia_open" = "yes" ] && pkgname+=("$pkgbase-nvidia-open")
+[ "$_build_nvidia_580xx" = "yes" ] && pkgname+=("$pkgbase-nvidia-580xx")
+[ "$_build_xpadneo" = "yes" ] && pkgname+=("$pkgbase-xpadneo")
+[ "$_build_v4l2loopback" = "yes" ] && pkgname+=("$pkgbase-v4l2loopback")
+for _p in "${pkgname[@]}"; do
+    eval "package_$_p() {
+    $(declare -f "_package${_p#$pkgbase}")
+    _package${_p#$pkgbase}
+    }"
+done

@@ -1,0 +1,758 @@
+#!/bin/bash
+# 하는 일: 게임 모드 중 root 권한이 필요한 부분(CPU, 디스크, 네트워크 설정)을 바꾸고, 끝나면 저장해 둔 값으로 돌려요.
+# 부르는 곳: delay-gamemode가 sudo로 불러요 (/etc/sudoers.d/20-delay-gamemode. 게임 모드를 켜고 끌 때, 게임 시작·끝).
+# Privileged half of Gaming mode (allowed via /etc/sudoers.d/20-delay-gamemode).
+#   on | off              the Gaming toggle in the top bar (delay-gamemode on/off)
+#   game-start | game-end gamemoded's hooks: a game started / the last game ended
+#   status                what is active and what would be restored
+#
+# The hardware boost is applied when the first of the two (toggle, game) becomes active and taken
+# back when the last one ends. Every value is read before it is changed and written to
+# /run/delay-gamemode/saved, so "off" puts back exactly what was there (not a guessed default).
+set -u
+RUN=/run/delay-gamemode
+SAVE=$RUN/saved          # "path<TAB>old value", one line per changed sysfs file
+# Background work that must not start while a game runs: paused when the first of the two (toggle,
+# game) becomes active and started again when the last one ends (docs/system-optimization.md).
+# Timers only: a stopped timer fires nothing, and the Persistent= ones catch up once after the game.
+#   fstrim (weekly TRIM of every SSD: an I/O burst, and some drives stall reads while trimming),
+#   the daily snapshot and snapper (a btrfs commit), updatedb/plocate (walks the whole file system),
+#   man-db, pkgfile, logrotate, shadow, paccache, the weekly keyring refresh (network + gpg).
+# delay-boot-ok.timer and systemd-tmpfiles-clean.timer stay: the first counts good boots for the
+# recovery menu, the second is cheap and a monotonic timer (restarting it would run it at once).
+SERVICES=(packagekit.service fwupd.service snapper-timeline.timer snapper-cleanup.timer
+          man-db.timer updatedb.timer plocate-updatedb.timer fstrim.timer delay-snapshot-daily.timer
+          archlinux-keyring-wkd-sync.timer pkgfile-update.timer logrotate.timer shadow.timer
+          paccache.timer irqbalance.service
+          delay-store-prefetch.timer delay-store-prefetch.service delay-eac-facts.timer)
+# (round 18) the Store's background download of popular packages and the anti-cheat facts refresh: a download
+# or a pacman database read in the middle of a game is disk and network the game wants; both timers come back
+# at the end (a stopped prefetch simply runs at its next time)
+# irqbalance: its rebalancing pass (every 10 s) can move the GPU, USB or NIC interrupt to another core in
+# the middle of a game (cold caches, a few long frames). While gaming the affinities simply stay where they
+# are; it starts again when gaming ends (docs/latency.md).
+[[ -d $RUN ]] || mkdir -p "$RUN"     # a builtin test first: this runs at every game start and end
+# one change at a time: the GameMode hooks run in the background, and the toggle can come at any moment
+[[ ${1:-} == status ]] || { exec 9>"$RUN/lock"; flock 9; }
+trap '' HUP     # the unit jobs (svc_pause, svc_resume) may outlive the command that sudo waits for
+
+# 주의(성능): 이걸 바꾸면 느려져요 — 게임을 켤 때 CPU 코어마다 여러 번 부르는 함수라 cat·sed 대신 read 내장 명령을 써요.
+cur() { # current value of a sysfs file; selector files print "a [b] c"
+  # read builtin, no cat/sed: boost_on reads two files per CPU policy (64 on a 32-thread CPU)
+  local v; { read -r v < "$1"; } 2>/dev/null || [[ -n ${v:-} ]] || return 1
+  [[ $v =~ \[([^]]*)\] ]] && v=${BASH_REMATCH[1]}
+  CUR=$v
+}
+declare -A SAVED=()
+remember() { # $1 = path, $2 = value the boost sets: keep the value from before the boost
+  # Only what the boost really changes is recorded (and so restored). GameMode runs our start hook
+  # after it has set the governor (performance), the AMD GPU level (high) and the platform profile
+  # itself, and runs the end hook after it has put its own saved values back. Recording "performance"
+  # and "high" here as the old values wrote them back after every game: the CPU and GPU stayed boosted.
+  [[ -w $1 ]] || return 1
+  cur "$1" || return 1
+  [[ $CUR == "$2" ]] && return 1
+  [[ -n ${SAVED[$1]:-} ]] || { SAVED[$1]=1; printf '%s\t%s\n' "$1" "$CUR" >> "$SAVE"; }
+}
+put() { echo "$2" > "$1" 2>/dev/null; }
+# A virtual machine: the CPU flags say "hypervisor". Read up to the first flags line only (was a grep over all of
+# /proc/cpuinfo, 50 kB on a 32-thread CPU, at every game start).
+# 주의(성능): 이걸 바꾸면 느려져요 — 첫 flags 줄까지만 읽어요. grep 으로 /proc/cpuinfo 전체(50 kB)를 훑으면 게임 시작이 늦어져요.
+in_vm() {
+  local l
+  while IFS= read -r l; do [[ $l == flags* ]] && { [[ "$l " == *" hypervisor "* ]]; return; }; done < /proc/cpuinfo
+  return 1
+}
+
+# The games GameMode has registered for a user ($1 = uid): GM_PIDS = " pid pid ...", rc 1 when gamemoded cannot
+# be asked (not running, no session bus). --auto-start=no: asking must never start a gamemoded (the CCD split asks
+# every logged-in user, and after gamemoded's own exit this would start it again). ListGames answers
+# a(io) N pid "/com/feralinteractive/GameMode/Games/pid" ...
+gm_games() {
+  local r w; GM_PIDS=''
+  [[ $1 =~ ^[1-9][0-9]*$ && -S /run/user/$1/bus ]] || return 1
+  r=$(busctl --machine="$1@.host" --user --auto-start=no call com.feralinteractive.GameMode \
+        /com/feralinteractive/GameMode com.feralinteractive.GameMode ListGames 2>/dev/null) || return 1
+  [[ $r =~ ^a\(io\)\ [0-9]+(.*)$ ]] || return 1
+  for w in ${BASH_REMATCH[1]}; do [[ $w =~ ^[0-9]+$ ]] && GM_PIDS+=" $w"; done
+  return 0
+}
+
+# A game that starts with a launcher's low priority. Some ananicy rule sets put launchers into background
+# classes (Steam "Launcher": nice 16 + idle I/O; Ubisoft Connect, the EA app, gogdl, EAC's start_protected_game.exe:
+# SCHED_IDLE + nice 16 + idle I/O), and a game started by one inherits that over fork/exec. GameMode renices only a
+# game with nice 0, so such a game kept SCHED_IDLE/nice 16 for its whole run (under BORE it then gets a core only
+# when nothing else wants one). etc/ananicy.d/00-delayos/launchers.rules makes the known launchers neutral; this
+# catches the rest, for GameMode's registered games only: SCHED_IDLE/SCHED_BATCH -> SCHED_OTHER, a positive nice ->
+# -5 (what GameMode and ananicy's "Game" give), idle/low I/O -> best-effort 0 (GameMode's ioprio=0). Plus 1 ns timer
+# slack as delay-game sets it (frame limiters wake on time); threads made later inherit all of it from the main
+# thread, and this runs when the game registers (libgamemodeauto, at its start). A process forks only when needed.
+game_prio_fix() { # $1 = pids
+  local p t s f fix=() idle=() v
+  for p in $1; do
+    [[ -d /proc/$p ]] || continue
+    for t in /proc/"$p"/task/[0-9]*; do
+      { read -r s < "$t/stat"; } 2>/dev/null || continue
+      read -ra f <<<"${s##*) }"          # f[0] = field 3 (state): nice = field 19, policy = field 41
+      if [[ ${f[38]:-0} == 3 || ${f[38]:-0} == 5 ]]; then idle+=("$p"); fix+=("${t##*/}")
+      elif [[ ${f[16]:-0} =~ ^[0-9]+$ ]] && (( f[16] > 0 )); then fix+=("${t##*/}"); fi
+    done
+    v=''; { read -r v < "/proc/$p/timerslack_ns"; } 2>/dev/null
+    [[ -n $v && $v != 1 ]] && { echo 1 > "/proc/$p/timerslack_ns"; } 2>/dev/null
+  done
+  if (( ${#idle[@]} )); then
+    local q seen=' '
+    for q in "${idle[@]}"; do [[ $seen == *" $q "* ]] && continue; seen+="$q "; chrt -a -o -p 0 "$q" >/dev/null 2>&1; done
+  fi
+  (( ${#fix[@]} )) && { renice -n -5 -p "${fix[@]}" >/dev/null 2>&1; ionice -c 2 -n 0 -p "${fix[@]}" >/dev/null 2>&1; }
+  return 0
+}
+
+# ---- the game's share of the CPU (round 18, every CPU) ----
+# Under contention the kernel shares CPU time between cgroups by their weight (cpu.weight, 100 for every unit).
+# The app unit that holds a registered game (a Steam game: Steam's unit; delay-game: its own scope) gets 400
+# for the game's run, so a browser, Discord or a compile in another unit gets a quarter of what it took before
+# when they all want the CPU; with idle cores nothing changes. Runtime only (set-property --runtime), the old
+# value is recorded in $RUN/weight and put back with the boost. ccd_on's AllowedCPUs is a separate property.
+GAME_WEIGHT=400
+weight_on() { # $1 = pids (GameMode's registered games of user $ME)
+  local p cg unit seen=' ' old
+  [[ $ME =~ ^[1-9][0-9]*$ && -S /run/user/$ME/bus ]] || return 0
+  for p in $1; do
+    { read -r cg < "/proc/$p/cgroup"; } 2>/dev/null || continue     # "0::/user.slice/.../app.slice/UNIT[/sub]"
+    [[ $cg == *"/user@$ME.service/app.slice/"* ]] || continue
+    unit=${cg#*/app.slice/}; unit=${unit%%/*}
+    # a folder name in the user's delegated cgroup, read by root: unit-name characters only, no leading "-"
+    [[ $unit =~ ^[A-Za-z0-9:_.@\\][A-Za-z0-9:_.@\\-]*$ && ( $unit == *.scope || $unit == *.service ) ]] || continue
+    [[ $seen == *" $unit "* ]] && continue; seen+="$unit "
+    grep -qF -- "$(printf '%s\t%s\t' "$ME" "$unit")" "$RUN/weight" 2>/dev/null && continue
+    old=$(ucall "$ME" show -P CPUWeight "$unit") || continue
+    if ucall "$ME" set-property --runtime "$unit" CPUWeight="$GAME_WEIGHT"; then
+      printf '%s\t%s\t%s\n' "$ME" "$unit" "$old" >> "$RUN/weight"
+      oom_avoid_on "/sys/fs/cgroup${cg#0::}" "$unit"
+    fi
+  done
+  return 0
+}
+weight_off() {
+  [[ -e $RUN/weight ]] || return 0
+  local u unit old
+  while IFS=$'\t' read -r u unit old; do
+    [[ $u =~ ^[0-9]+$ && -S /run/user/$u/bus ]] || continue
+    [[ $old =~ ^[0-9]+$ || $old == idle ]] || old=""     # "[not set]" -> back to the default (empty assignment)
+    ucall "$u" set-property --runtime "$unit" CPUWeight="$old"
+  done < "$RUN/weight"
+  rm -f "$RUN/weight"
+  oom_avoid_off
+}
+
+# ---- the game is the last one systemd-oomd ends (optimization audit, round 18) ----
+# When memory runs out, systemd-oomd ends one app unit of the session: under memory pressure the one that is
+# being reclaimed hardest, with swap full the one that holds most swap. With a game running that is nearly always
+# the game's unit (for a Steam game: Steam and every game it started), while the browser and the chat app next
+# to it stay. The mark "user.oomd_avoid" on the unit's cgroup makes oomd pick any other unit first and the game
+# only when nothing else is left (the same thing ManagedOOMPreference=avoid sets; oomd honours it for a cgroup
+# the session's own user owns). Only for the game's run: the cgroup directory is recorded in $RUN/oomavoid and
+# the mark removed with the boost. A mark that was there before (set by the person) is neither recorded nor
+# removed. The kernel's own out-of-memory killer is not changed.
+oom_avoid_on() { # $1 = cgroup directory of a process of the game, $2 = its unit
+  local d=${1%%"/app.slice/$2"*}/app.slice/$2
+  [[ $d == /sys/fs/cgroup/user.slice/* && $d != *..* && -d $d ]] || return 0
+  command -v setfattr >/dev/null && command -v getfattr >/dev/null || return 0
+  getfattr -n user.oomd_avoid "$d" >/dev/null 2>&1 && return 0
+  setfattr -n user.oomd_avoid -v 1 "$d" 2>/dev/null && printf '%s\n' "$d" >> "$RUN/oomavoid"
+  return 0
+}
+oom_avoid_off() {
+  [[ -e $RUN/oomavoid ]] || return 0
+  local d
+  while IFS= read -r d; do
+    [[ $d == /sys/fs/cgroup/user.slice/* && -d $d ]] && setfattr -x user.oomd_avoid "$d" 2>/dev/null
+  done < "$RUN/oomavoid"
+  rm -f "$RUN/oomavoid"
+}
+
+# Power profile over D-Bus directly: powerprofilesctl is a Python program (60 ms per call, two calls per
+# switch); busctl does the same property read/write in 2 ms. powerprofilesctl stays as the fallback.
+PPD=(net.hadess.PowerProfiles /net/hadess/PowerProfiles net.hadess.PowerProfiles ActiveProfile)
+ppd_get() {
+  local v; v=$(busctl get-property "${PPD[@]}" 2>/dev/null) && [[ $v == 's "'*'"' ]] && { v=${v#s \"}; printf '%s\n' "${v%\"}"; return 0; }
+  command -v powerprofilesctl >/dev/null && powerprofilesctl get 2>/dev/null
+}
+ppd_set() {
+  busctl set-property "${PPD[@]}" s "$1" 2>/dev/null && return 0
+  # the daemon answers but refuses (this PC has no such profile): powerprofilesctl would get the same answer
+  busctl get-property "${PPD[@]}" >/dev/null 2>&1 && return 1
+  command -v powerprofilesctl >/dev/null && powerprofilesctl set "$1" 2>/dev/null
+}
+
+# AMD GPU workload profile 3D_FULL_SCREEN while gaming (round 17). The SMU tunes its clock ramp-up and activity
+# thresholds per workload; the default ("BOOTUP_DEFAULT", plus whatever the driver bumps for a running job) ramps
+# for desktop work. The file is a table whose numbers differ per GPU generation: the index is looked up by name, the
+# active line has a "*". Left alone: no 3D_FULL_SCREEN row (older GPUs, APUs without it), a CUSTOM profile (set by
+# LACT/CoreCtrl or by hand) or 3D_FULL_SCREEN already. The old index goes to $SAVE like every other value and
+# comes back on "off" (after the power level line above it).
+amd_profile_3d() { # $1 = .../device/pp_power_profile_mode
+  [[ -w $1 ]] || return 0
+  local l want='' now='' nowname='' w i
+  while IFS= read -r l; do
+    # one profile per line: " 1 3D_FULL_SCREEN*:" / " 0BOOTUP_DEFAULT*:" (Polaris/Vega, Navi 1x-2x)
+    if [[ $l =~ ^\ *([0-9]+)\ *([0-9A-Z_]+)\ *(\*?)\ *: ]]; then
+      [[ ${BASH_REMATCH[2]} == 3D_FULL_SCREEN ]] && want=${BASH_REMATCH[1]}
+      [[ -n ${BASH_REMATCH[3]} ]] && { now=${BASH_REMATCH[1]}; nowname=${BASH_REMATCH[2]}; }
+    # all profiles in one row, index = column: "BOOTUP_DEFAULT 3D_FULL_SCREEN* POWER_SAVING ..." (SMU 13/14)
+    elif [[ " $l " == *" BOOTUP_DEFAULT"* && $l == *3D_FULL_SCREEN* && $l != *:* ]]; then
+      i=0
+      for w in $l; do
+        [[ ${w%\*} == 3D_FULL_SCREEN ]] && want=$i
+        [[ $w == *\* ]] && { now=$i; nowname=${w%\*}; }
+        i=$((i + 1))
+      done
+    fi
+  done < "$1" 2>/dev/null
+  [[ -n $want && -n $now && $now != "$want" && $nowname != CUSTOM ]] || return 0
+  [[ -n ${SAVED[$1]:-} ]] && return 0
+  SAVED[$1]=1; printf '%s\t%s\n' "$1" "$now" >> "$SAVE"
+  put "$1" "$want"
+}
+
+boost_on() {
+  [[ -e $RUN/boost ]] && return 0
+  : > "$SAVE"; : > "$RUN/boost"
+  local f
+
+  # ---- CPU: performance governor + EPP "performance" (amd-pstate-epp / intel_pstate) ----
+  # EPP has to be read before the governor changes: with the performance governor the kernel
+  # reports (and forces) EPP=performance.
+  # 순서 중요: EPP 값을 먼저 저장하고 나서 governor 를 바꿔야 해요. 바꾼 뒤에는 원래 값을 읽을 수 없어요.
+  for f in /sys/devices/system/cpu/cpufreq/policy*/energy_performance_preference; do remember "$f" performance; done
+  for f in /sys/devices/system/cpu/cpufreq/policy*/scaling_governor; do remember "$f" performance; done
+  # power-profiles-daemon owns governor and EPP on most machines: let it switch first. Already
+  # "performance" (chosen by the user, or GameMode set the platform profile before our hook): left
+  # alone and not restored, like the sysfs values above.
+  if ppd_get > "$RUN/profile" && [[ -s $RUN/profile && $(<"$RUN/profile") != performance ]]; then
+    ppd_set performance
+  else
+    rm -f "$RUN/profile"
+  fi
+  local g
+  for f in /sys/devices/system/cpu/cpufreq/policy*/scaling_governor; do
+    { read -r g < "${f%/*}/scaling_available_governors"; } 2>/dev/null
+    [[ " ${g:-} " == *" performance "* ]] && put "$f" performance
+  done
+  for f in /sys/devices/system/cpu/cpufreq/policy*/energy_performance_preference; do [[ -w $f ]] && put "$f" performance; done
+  # round 15: boost on (global switch and, on newer kernels, per policy) and no lowered clock ceiling. The
+  # 절전/최소 performance modes, laptop tools or a BIOS "eco" handover can leave boost off or scaling_max_freq
+  # capped; the game then ran at base clock (about 3 GHz on a 9950X3D instead of 5+ GHz). Restored afterwards.
+  for f in /sys/devices/system/cpu/cpufreq/boost /sys/devices/system/cpu/cpufreq/policy*/boost; do
+    remember "$f" 1 && put "$f" 1
+  done
+  # Intel (intel_pstate has no cpufreq "boost" file): Turbo Boost through its own switch, no_turbo=0. With HWP,
+  # hwp_dynamic_boost=1: after a task waited for I/O (a game thread woken by its GPU fence, a loading thread),
+  # intel_pstate raises that CPU's minimum performance at once instead of letting HWP ramp up from idle. Both
+  # restored when the game ends.
+  for f in /sys/devices/system/cpu/intel_pstate/no_turbo; do remember "$f" 0 && put "$f" 0; done
+  for f in /sys/devices/system/cpu/intel_pstate/hwp_dynamic_boost; do remember "$f" 1 && put "$f" 1; done
+  local mx
+  for f in /sys/devices/system/cpu/cpufreq/policy*/scaling_max_freq; do
+    mx=''; { read -r mx < "${f%/*}/cpuinfo_max_freq"; } 2>/dev/null
+    [[ $mx =~ ^[0-9]+$ ]] && remember "$f" "$mx" && put "$f" "$mx"
+  done
+
+  # ---- Deep CPU idle states off while gaming: opt-in only (12-10, to be measured on real hardware) ----
+  # A core that wakes from a deep idle state (exit latency tens of µs) answers later; with the state off it
+  # answers at once. But a core that never sleeps deeply leaves less power and heat budget for the busy
+  # cores: on a Ryzen (X3D above all) the boost clock can drop, so this is not a default. On with the file
+  # /etc/delayos/gamemode-no-deep-idle; only states with an exit latency over 10 µs (C1 stays); restored after.
+  if [[ -e /etc/delayos/gamemode-no-deep-idle ]]; then
+    local lat
+    for f in /sys/devices/system/cpu/cpu[0-9]*/cpuidle/state[1-9]*/disable; do
+      lat=''; { read -r lat < "${f%/*}/latency"; } 2>/dev/null
+      [[ $lat =~ ^[0-9]+$ ]] && (( lat > 10 )) && remember "$f" 1 && put "$f" 1
+    done
+  fi
+
+  # ---- NVIDIA: lower limit for the graphics clock while gaming: opt-in only (12-10, to be measured on real
+  #      hardware). On Wayland GameMode's nv_powermizer_mode does nothing (it needs an X server), and a light game
+  #      lets the clock fall and climb between frames, which can show in the 1 % lows. Costs power and heat, so it
+  #      is not a default. On with the file /etc/delayos/gamemode-nv-minclock: the clock stays between 2/3 of the
+  #      card's maximum and its maximum; boost_off resets it (nvidia-smi -rgc). In the background (nvidia-smi is
+  #      slow to start). ----
+  if [[ -e /etc/delayos/gamemode-nv-minclock && -e /proc/driver/nvidia/version ]] && command -v nvidia-smi >/dev/null; then
+    { local mx; mx=$(nvidia-smi --query-gpu=clocks.max.graphics --format=csv,noheader,nounits 2>/dev/null | head -n1)
+      mx=${mx//[^0-9]/}
+      # the mark first: a game that ends at once still gets its reset (-rgc on an unlocked clock is harmless)
+      [[ $mx =~ ^[0-9]+$ ]] && (( mx > 300 )) && : > "$RUN/nvclock" && nvidia-smi -lgc $(( mx * 2 / 3 )),"$mx" >/dev/null 2>&1
+    } </dev/null >/dev/null 2>&1 &
+  fi
+
+  # ---- AMD X3D (two CCDs, one with V-Cache): rank the V-Cache cores first ----
+  for f in /sys/bus/platform/drivers/amd_x3d_vcache/*/amd_x3d_mode; do remember "$f" cache && put "$f" cache; done
+
+  # ---- AMD GPU: highest power state while gaming (auto -> high). A dGPU that is asleep stays asleep. ----
+  # The driver and the runtime state are checked with test/read builtins (were basename + readlink + cat: three
+  # processes per card at every game start); -ef compares the driver link's target with amdgpu's driver directory.
+  local rs
+  for f in /sys/class/drm/card[0-9]*/device/power_dpm_force_performance_level; do
+    [[ -e $f && ${f%/*}/driver -ef /sys/bus/pci/drivers/amdgpu ]] || continue
+    rs=''; { read -r rs < "${f%/*}/power/runtime_status"; } 2>/dev/null
+    [[ $rs == suspended ]] && continue
+    remember "$f" high && put "$f" high
+    amd_profile_3d "${f%/*}/pp_power_profile_mode"
+  done
+
+  # ---- socket busy polling (docs/latency.md): a game's socket read/poll/epoll spins up to 50 us on the NIC's
+  #      receive queue before it sleeps, so a packet that arrives meanwhile is taken at once instead of after an
+  #      interrupt, a softirq and a wake-up (20 to 60 us, more when the core was in a deep idle state). Costs CPU
+  #      time only while gaming; the old values (0) come back with the rest of $SAVE.
+  #      Not in a virtual machine: measured in the VMware test VM (vmxnet3, 600 pings x 3 rounds, gaming mode
+  #      off), busy polling alone made the round trip worse every round (avg 131-364 -> 141-654 us): a spinning
+  #      vCPU takes time from the host's network thread. Bare-metal effect not measured yet. ----
+  if ! in_vm; then
+    for f in /proc/sys/net/core/busy_poll /proc/sys/net/core/busy_read; do remember "$f" 50 && put "$f" 50; done
+  fi
+
+  # ---- PCIe link power management "performance" (docs/latency.md): no ASPM L0s/L1 on any link while gaming.
+  #      A GPU, NVMe drive or NIC in L1 needs 2 to 70 us to wake for the next transfer; a CPU-bound frame that
+  #      talks to the GPU hundreds of times pays that again and again. Refused when the firmware keeps ASPM to
+  #      itself (FADT): nothing changes then. ----
+  f=/sys/module/pcie_aspm/parameters/policy
+  remember "$f" performance && put "$f" performance
+  # NVMe idle power states (APST) off while gaming, also on battery, where delay-pcie-pm allows them: a drive in
+  # a deep state answers the first read after a quiet moment 5 to 100 ms late (a hitch while a level streams in).
+  # On mains power the value is 0 already and nothing is recorded.
+  for f in /sys/class/nvme/nvme*/power/pm_qos_latency_tolerance_us; do remember "$f" 0 && put "$f" 0; done
+  # SATA links the same way (on battery delay-pcie-pm leaves them to the port's own power saving)
+  for f in /sys/class/scsi_host/host*/link_power_management_policy; do remember "$f" max_performance && put "$f" max_performance; done
+
+  # ---- khugepaged does not collapse huge pages while gaming: a collapse takes the game's mmap lock and copies
+  #      2 MB at a time (a stall of up to a few ms on a thread that faults meanwhile). Huge pages at fault time
+  #      (THP "always") stay; collapsing simply waits until the game ends. ----
+  f=/sys/kernel/mm/transparent_hugepage/khugepaged/defrag
+  remember "$f" 0 && put "$f" 0
+  # defrag=0 only stops khugepaged from compacting; it still collapses whenever a free 2 MB block exists. A long
+  # sleep between scans is what really stops it (round 19). Writing the file wakes the thread, so the old
+  # interval is back at once when the game ends. Bounded: scans 4096 pages per wake-up, nothing else changes.
+  f=/sys/kernel/mm/transparent_hugepage/khugepaged/scan_sleep_millisecs
+  remember "$f" 3600000 && put "$f" 3600000
+
+  # ---- Intel GPU (i915 / xe): lowest clock raised to the efficient one (RP1 / RPe) while gaming, so a frame
+  #      after a light moment does not start at the idle clock (a ramp-up of 5 to 20 ms = one long frame). Not the
+  #      maximum: on a laptop the iGPU shares its power budget with the CPU, and a GPU pinned at RP0 takes boost
+  #      away from the CPU. ----
+  local v
+  for f in /sys/class/drm/card[0-9]*/gt_min_freq_mhz; do
+    [[ -e $f ]] || continue
+    { read -r v < "${f%/*}/gt_RP1_freq_mhz"; } 2>/dev/null || continue
+    # only raised: a minimum the person set higher stays
+    [[ $v =~ ^[0-9]+$ ]] && cur "$f" && [[ $CUR =~ ^[0-9]+$ ]] && (( CUR < v )) && remember "$f" "$v" && put "$f" "$v"
+  done
+  for f in /sys/class/drm/card[0-9]*/device/tile[0-9]*/gt[0-9]*/freq[0-9]*/min_freq; do
+    [[ -e $f ]] || continue
+    { read -r v < "${f%/*}/rpe_freq"; } 2>/dev/null || continue
+    [[ $v =~ ^[0-9]+$ ]] && cur "$f" && [[ $CUR =~ ^[0-9]+$ ]] && (( CUR < v )) && remember "$f" "$v" && put "$f" "$v"
+  done
+
+  # ---- wired network: no interrupt coalescing, no Energy Efficient Ethernet (docs/latency.md) ----
+  # A NIC holds received packets back for up to rx-usecs (typically 20 to 100 us, more with adaptive
+  # coalescing) to save interrupts, and EEE adds its wake-up time (about 16 to 30 us at 1 Gb/s) to the
+  # first packet after a quiet moment. Both are restored exactly ("ethtool -C/--set-eee" with the old
+  # values). Drivers that cannot do it (Wi-Fi, virtual NICs) simply refuse; nothing else changes.
+  local jobs=()
+  command -v ethtool >/dev/null && { net_low & jobs+=($!); }
+
+  # ---- scheduler: the kernel's BORE stays (round 17). Game mode used to switch to scx_lavd's gaming mode
+  #      here; BORE measured 484 us avg / 2.8 ms p99 wake-up latency against lavd gaming 1478 us / 16.7 ms
+  #      (docs/reports/round17.md). A sched-ext scheduler the user turned on in Settings keeps running as it is.
+  #      boost_off still puts back an older $RUN/scx (a game mode that was on during the update). ----
+  # its own jobs only: the units (svc_pause, started by the caller) finish on their own
+  (( ${#jobs[@]} )) && wait "${jobs[@]}"
+}
+
+net_low() { # the network part of boost_on (background job; its own file $RUN/net)
+    local n d c rxu arx eee l
+    # parsed in bash (was two awk processes per NIC)
+    local re_rx=$'(^|\n)rx-usecs:[[:space:]]*([0-9]+)' re_arx='Adaptive RX:[[:space:]]*(on|off)' re_eee='EEE status:[[:space:]]*([a-z]+)'
+    : > "$RUN/net"
+    for d in /sys/class/net/*; do
+      n=${d##*/}
+      # Wi-Fi: power saving off while gaming, also on battery (delay-wifi-pm leaves it on there). With it on
+      # the card sleeps between beacons and holds incoming packets back for 20 to 200 ms.
+      if [[ -e $d/device && ( -e $d/wireless || -e $d/phy80211 ) ]]; then
+        if command -v iw >/dev/null && [[ $(iw dev "$n" get power_save 2>/dev/null) == *": on"* ]] \
+           && iw dev "$n" set power_save off >/dev/null 2>&1; then
+          printf 'W\t%s\n' "$n" >> "$RUN/net"
+        fi
+        continue
+      fi
+      # 주의(성능): 이걸 바꾸면 느려져요 — 게임을 켤 때마다 유선 랜카드마다 도는 곳이라 $(<파일)·readlink 대신 read 와 -ef 검사를 써요.
+      # the interface type with the read builtin and the driver with a -ef test, as for the AMD GPU above (were a
+      # subshell and a readlink process per wired NIC; expected: 1 to 3 ms less of the switch, which waits for this job)
+      [[ -e $d/device ]] || continue
+      local ty=""; { read -r ty < "$d/type"; } 2>/dev/null
+      [[ $ty == 1 ]] || continue
+      # round 15: ixgbe (10 GbE) resets the card on a coalescing change: 1-3 s without network at game start
+      local drv=""; [[ -L $d/device/driver && $d/device/driver -ef /sys/bus/pci/drivers/ixgbe ]] && drv=ixgbe
+      c=""; [[ $drv == ixgbe ]] || c=$(ethtool -c "$n" 2>/dev/null) || c=""
+      if [[ -n $c ]]; then
+        rxu=""; arx=""
+        [[ $c =~ $re_rx ]] && rxu=${BASH_REMATCH[2]}
+        [[ $c =~ $re_arx ]] && arx=${BASH_REMATCH[1]}
+        if [[ $rxu =~ ^[0-9]+$ ]] && { (( rxu > 0 )) || [[ $arx == on ]]; }; then
+          ethtool -C "$n" adaptive-rx off rx-usecs 0 >/dev/null 2>&1 \
+            || ethtool -C "$n" rx-usecs 0 >/dev/null 2>&1 \
+            && printf 'C\t%s\t%s\t%s\n' "$n" "$rxu" "${arx:-n/a}" >> "$RUN/net"
+        fi
+      fi
+      # round 15 (docs/reports/round15-audio-net.md): an EEE change renegotiates the link (1-3 s without
+      # network, r8169/igc/e1000e), exactly at game start and end. Only while the link is down; with the
+      # link up delay-net-latency already keeps EEE off on mains power.
+      local car=""; { read -r car < "$d/carrier"; } 2>/dev/null
+      [[ $car == 1 ]] && continue
+      eee=""; l=$(ethtool --show-eee "$n" 2>/dev/null) && [[ $l =~ $re_eee ]] && eee=${BASH_REMATCH[1]}
+      if [[ $eee == enabled* ]] && ethtool --set-eee "$n" eee off >/dev/null 2>&1; then
+        printf 'E\t%s\n' "$n" >> "$RUN/net"
+      fi
+    done
+}
+
+boost_off() {
+  local f v prof name mode jobs=()
+  # the CCD split and the paused shader compiler have their own files, undone also without the boost flag. In the
+  # background with the lock (fd 9) held: two dozen systemctl calls, the switch does not wait for them.
+  [[ -e $RUN/ccd ]] && { ccd_off </dev/null >/dev/null 2>&1 & }
+  [[ -e $RUN/fossilize ]] && { fossil_resume </dev/null >/dev/null 2>&1 & }
+  [[ -e $RUN/weight ]] && { weight_off </dev/null >/dev/null 2>&1 & }
+  if [[ ! -e $RUN/boost ]]; then return 0; fi
+  # governors first: EPP cannot be changed while the governor is "performance" (EBUSY). That holds
+  # for power-profiles-daemon too: its intel_pstate driver only writes EPP, so switching it back
+  # while the governor was still "performance" failed and left the profile at "performance".
+  # 순서 중요: governor 를 먼저 되돌려야 그다음에 EPP 와 전원 프로필을 되돌릴 수 있어요.
+  while IFS=$'\t' read -r f v; do [[ $f == */scaling_governor ]] && put "$f" "$v"; done < "$SAVE"
+  # 12-10: only while the profile is still the boost's "performance": a mode the user chose during the game
+  # (delay-perfmode) was overwritten with the one from before the game
+  if [[ -s $RUN/profile ]] && [[ $(ppd_get 2>/dev/null) == performance ]]; then
+    prof=$(<"$RUN/profile"); ppd_set "$prof"
+  fi
+  while IFS=$'\t' read -r f v; do [[ $f == */scaling_governor ]] || put "$f" "$v"; done < "$SAVE"
+  # PCIe ASPM and NVMe APST belong to the power source (delay-pcie-pm). A charger plugged in or pulled during
+  # the game changed them under the boost, and the values recorded at game start would undo that: set them
+  # for the power source of this moment.
+  [[ -x /usr/lib/delayos/delay-pcie-pm ]] && /usr/lib/delayos/delay-pcie-pm
+  # the scheduler and the NIC in the background, side by side (independent D-Bus / ioctl round trips)
+  if command -v scxctl >/dev/null && [[ -s $RUN/scx ]]; then
+    # "running Lavd in Auto mode" -> lavd / auto
+    local first scx word; scx=$(<"$RUN/scx"); read -r first name word mode _ <<<"$scx"
+    if [[ $first == running && $word == in && -n ${mode:-} ]]; then
+      { scxctl switch -s "${name,,}" -m "${mode,,}" >/dev/null 2>&1 || scxctl restore >/dev/null 2>&1; } &
+    elif [[ $scx == running\ * ]]; then
+      scxctl restore >/dev/null 2>&1 &    # "running Lavd with arguments ...": back to scx_loader.toml
+    else
+      scxctl stop >/dev/null 2>&1 &       # "none": this switch started it, nothing ran before
+    fi
+    jobs+=($!)
+  fi
+  [[ -s $RUN/net ]] && { net_restore & jobs+=($!); }
+  [[ -e $RUN/nvclock ]] && { { nvidia-smi -rgc >/dev/null 2>&1; rm -f "$RUN/nvclock"; [[ -e /etc/delayos/nv-desktop-clock ]] && systemctl restart delay-nv-clock.service; } </dev/null >/dev/null 2>&1 & jobs+=($!); }
+  (( ${#jobs[@]} )) && wait "${jobs[@]}"
+  rm -f "$RUN/boost" "$SAVE" "$RUN/profile" "$RUN/scx" "$RUN/net"
+}
+
+net_restore() {
+  if [[ -s $RUN/net ]]; then
+    local k n rxu arx
+    while IFS=$'\t' read -r k n rxu arx; do
+      case $k in
+        C) if [[ $arx == on || $arx == off ]]; then ethtool -C "$n" adaptive-rx "$arx" rx-usecs "$rxu" >/dev/null 2>&1
+           else ethtool -C "$n" rx-usecs "$rxu" >/dev/null 2>&1; fi ;;
+        E) ethtool --set-eee "$n" eee on >/dev/null 2>&1 ;;
+        W) iw dev "$n" set power_save on >/dev/null 2>&1 ;;
+      esac
+    done < "$RUN/net"
+  fi
+}
+
+# ---- Ryzen X3D with two CCDs: the V-Cache CCD for the game, everything else on the other one ----
+# The CCD with V-Cache is the L3 domain with the largest L3 (sysfs cache topology, never "CCD0": on the
+# 7950X3D/9950X3D it is CCD0 today, but BIOS core numbering and future parts may differ). A PC whose L3
+# domains are all the same size (one CCD, a 9950X, both CCDs with V-Cache) is left alone. Intel hybrid CPUs
+# (P- and E-cores, round 18): the P-cores take the V-Cache CCD's part, the E-cores the other CCD's (ccd_detect).
+# While gaming: system.slice, the person's background.slice and every app outside the game's unit run on the
+# other CCD (AllowedCPUs=, the cpuset controller; the user manager has it delegated), the game's unit gets the
+# V-Cache CCD, and the GPU and network interrupts go to the other CCD. Everything is recorded in $RUN/ccd and
+# put back exactly by boost_off (also after a crash: boost_off runs for a dead game flag like the rest).
+# Launchers whose unit is the game's own (the game is their child process). comm is cut to 15 characters.
+CCD_LAUNCHERS='steam|reaper|pressure-vessel|pv-adverb|lutris|heroic|gamescope|gamescopereaper|wineserver|sober|bottles|umu-run'
+ccd_detect() { # -> CCD_VC, CCD_OTHER (cpu lists) or rc 1
+  local d lvl sz list max=0 n=0 vc='' other=''
+  declare -A size=()
+  for d in /sys/devices/system/cpu/cpu[0-9]*/cache/index3; do
+    { read -r lvl < "$d/level" && read -r sz < "$d/size" && read -r list < "$d/shared_cpu_list"; } 2>/dev/null || continue
+    [[ $lvl == 3 && $sz =~ ^([0-9]+)K$ ]] || continue
+    [[ -n ${size[$list]:-} ]] || { size[$list]=${BASH_REMATCH[1]}; n=$((n + 1)); }
+  done
+  if (( n >= 2 )); then
+    for list in "${!size[@]}"; do (( size[$list] > max )) && max=${size[$list]}; done
+    for list in "${!size[@]}"; do
+      if (( size[$list] == max )); then vc+=${vc:+,}$list; else other+=${other:+,}$list; fi
+    done
+  fi
+  # every L3 domain the same size (no V-Cache CCD to keep free): an Intel hybrid CPU (12th gen Core and newer,
+  # Core Ultra) splits the same way, P-cores for the game (the cores GameMode's pin_cores picks there) and the
+  # E-cores for everything else. Only with at least 4 E-cores: fewer could not carry the system and the
+  # background apps without making them wait.
+  if [[ -z $other ]]; then
+    local p='' e='' c ne=0 a b
+    { read -r p < /sys/devices/cpu_core/cpus && read -r e < /sys/devices/cpu_atom/cpus; } 2>/dev/null || return 1
+    [[ -n $p && -n $e ]] || return 1
+    for c in ${e//,/ }; do
+      if [[ $c =~ ^([0-9]+)-([0-9]+)$ ]]; then a=${BASH_REMATCH[1]} b=${BASH_REMATCH[2]}; ne=$((ne + b - a + 1)); else ne=$((ne + 1)); fi
+    done
+    (( ne >= 4 )) || return 1
+    vc=$p other=$e
+  fi
+  CCD_VC=$vc CCD_OTHER=$other
+}
+
+# The units of the person's session (user manager over D-Bus as that user; root's systemctl --user -M uid@).
+ucall() { local u=$1; shift; systemctl --user -M "$u@" "$@" 2>/dev/null; }
+# $1 = S (system) or a uid, $2 = unit, $3 = cpus. The value before is recorded once (also for a unit the
+# second pass finds again) and the change made; a unit that refuses is not recorded.
+ccd_set() {
+  local who=$1 unit=$2 cpus=$3 old
+  if ! grep -qF -- "$(printf '%s\t%s\t' "$who" "$unit")" "$RUN/ccd" 2>/dev/null; then
+    if [[ $who == S ]]; then old=$(systemctl show -P AllowedCPUs "$unit" 2>/dev/null) || return 1
+    else old=$(ucall "$who" show -P AllowedCPUs "$unit") || return 1; fi
+    printf '%s\t%s\t%s\n' "$who" "$unit" "$old" >> "$RUN/ccd"
+  fi
+  if [[ $who == S ]]; then systemctl set-property --runtime "$unit" AllowedCPUs="$cpus" 2>/dev/null
+  else ucall "$who" set-property --runtime "$unit" AllowedCPUs="$cpus"; fi
+}
+# The game's unit(s): GameMode's registered games (by pid), or a unit that holds a launcher.
+ccd_game_unit() { # $1 = cgroup dir of a unit, $2 = space-separated game pids
+  local p c
+  [[ -r $1/cgroup.procs ]] || return 1
+  while read -r p; do
+    [[ " $2 " == *" $p "* ]] && return 0
+    { read -r c < "/proc/$p/comm"; } 2>/dev/null || continue
+    [[ $c =~ ^($CCD_LAUNCHERS)$ ]] && return 0
+  done < <(cat "$1/cgroup.procs" "$1"/*/cgroup.procs 2>/dev/null)
+  return 1
+}
+# Apply (again): at the switch and at every game start (new apps, the game's unit itself). Runs in the
+# background with the lock (fd 9) held.
+ccd_on() {
+  ccd_detect || return 0
+  [[ -e $RUN/ccd ]] || { : > "$RUN/ccd"; printf 'V\t%s\t%s\n' "$CCD_VC" "$CCD_OTHER" >> "$RUN/ccd"; }
+  ccd_set S system.slice "$CCD_OTHER" &
+  local u d unit pid
+  for d in /sys/fs/cgroup/user.slice/user-[0-9]*.slice/user@[0-9]*.service; do
+    [[ -d $d ]] || continue
+    u=${d##*/user@}; u=${u%.service}
+    [[ $u =~ ^[0-9]+$ && -S /run/user/$u/bus ]] || continue
+    # GameMode's games of this user (a user without a running gamemoded: none, and none is started for asking)
+    pid=''; gm_games "$u" && pid=$GM_PIDS
+    [[ -d $d/background.slice ]] && { ccd_set "$u" background.slice "$CCD_OTHER" & }
+    for unit in "$d"/app.slice/*/; do
+      unit=${unit%/}; unit=${unit##*/}
+      [[ $unit == *.scope || $unit == *.service || $unit == *.slice ]] || continue
+      # These names are folders in the user's own (delegated) cgroup: any logged-in user can make one with
+      # any name, and this runs as root. Only the characters of a unit name, and never a leading "-": a tab
+      # or line break would write lines of its own into $RUN/ccd (read back by ccd_off), a "-" an option
+      # for root's systemctl.
+      # 꼭 있어야 해요: 사용자가 만든 폴더 이름이 root 로 도는 명령과 기록 파일에 그대로 들어가지 않게 막는 검사예요.
+      [[ $unit =~ ^[A-Za-z0-9:_.@\\][A-Za-z0-9:_.@\\-]*$ ]] || continue
+      if ccd_game_unit "$d/app.slice/$unit" "$pid"; then ccd_set "$u" "$unit" "$CCD_VC" &
+      else ccd_set "$u" "$unit" "$CCD_OTHER" & fi
+    done
+  done
+  ccd_irq_on
+  wait          # the systemctl calls above run side by side (one D-Bus round trip each, 40 ms in the test VM)
+}
+# GPU and network interrupts to the other CCD (irqbalance is paused while gaming). Managed interrupts (NVMe
+# queues, some MSI-X vectors) refuse the write and stay where the kernel put them.
+ccd_irq_on() {
+  local dev i irq old seen=' '
+  # 12-10: svc_pause stops irqbalance at the same time (both run in the background): wait up to 3 s for it, else a
+  # rebalancing pass in between moved an interrupt again
+  for i in 1 2 3 4 5 6; do systemctl -q is-active irqbalance.service 2>/dev/null || break; sleep 0.5; done
+  for dev in /sys/class/drm/card[0-9]*/device /sys/class/net/*/device; do
+    [[ -e $dev ]] || continue
+    for i in "$dev"/msi_irqs/* "$dev/irq"; do
+      if [[ $i == */irq ]]; then { read -r irq < "$i"; } 2>/dev/null || continue; else irq=${i##*/}; fi
+      [[ $irq =~ ^[1-9][0-9]*$ && $seen != *" $irq "* && -w /proc/irq/$irq/smp_affinity_list ]] || continue
+      seen+="$irq "
+      grep -q "^I	$irq	" "$RUN/ccd" 2>/dev/null && continue
+      { read -r old < "/proc/irq/$irq/smp_affinity_list"; } 2>/dev/null || continue
+      { echo "$CCD_OTHER" > "/proc/irq/$irq/smp_affinity_list"; } 2>/dev/null && printf 'I\t%s\t%s\n' "$irq" "$old" >> "$RUN/ccd"
+    done
+  done
+}
+ccd_off() {
+  [[ -e $RUN/ccd ]] || return 0
+  local k a b
+  while IFS=$'\t' read -r k a b; do
+    case $k in
+      S) systemctl set-property --runtime "$a" AllowedCPUs="$b" 2>/dev/null ;;
+      I) { echo "$b" > "/proc/irq/$a/smp_affinity_list"; } 2>/dev/null ;;
+      V) ;;
+      *) [[ $k =~ ^[0-9]+$ && -S /run/user/$k/bus ]] && ucall "$k" set-property --runtime "$a" AllowedCPUs="$b" ;;
+    esac
+  done < "$RUN/ccd"
+  rm -f "$RUN/ccd"
+}
+
+# ---- Steam's shader pre-compile (fossilize_replay) waits while gaming ----
+# It runs with the lowest priority anyway (ananicy BG_CPUIO), but with several threads per game it still
+# takes cores and disk from a game. Stopped (SIGSTOP) at the switch and at every game start, continued at the
+# end. The pid is recorded with its start time, so a recycled pid is never touched. Processes Steam starts
+# after the switch (the "Vulkan 셰이더 처리" Steam shows before it launches a game) are left running until a
+# game has started: stopping that one would hold the game's launch until the person pressed 건너뛰기.
+fossil_start_time() { local s; { read -r s < "/proc/$1/stat"; } 2>/dev/null || return 1; s=${s##*) }; set -- $s; echo "${20}"; }
+fossil_pause() {
+  local p t
+  # the program itself (argv[0]), not a wrapper or shell that names it in its arguments
+  for p in $(pgrep -f '^([^ ]*/)?fossilize_replay( |$)'); do
+    grep -q "^$p " "$RUN/fossilize" 2>/dev/null && continue
+    t=$(fossil_start_time "$p") && kill -STOP "$p" 2>/dev/null && echo "$p $t" >> "$RUN/fossilize"
+  done
+  return 0
+}
+fossil_resume() {
+  [[ -e $RUN/fossilize ]] || return 0
+  local p t
+  while read -r p t; do [[ $(fossil_start_time "$p") == "$t" ]] && kill -CONT "$p" 2>/dev/null; done < "$RUN/fossilize"
+  rm -f "$RUN/fossilize"
+}
+
+svc_pause() { # stop the background units that are running; once, for the toggle and games together
+  [[ -e $RUN/services ]] && return 0
+  local i states active=() r
+  # The states of all units in one D-Bus call (busctl: 3 ms; "systemctl is-active" was 9 ms of the 30 ms a
+  # game start spent here), one systemctl for the stops. The answer is a(ssssssouso): name, description, load
+  # state, active state, ... per unit; a unit's name is followed two strings later by its active state.
+  # 주의(성능): 이걸 바꾸면 느려져요 — 모든 유닛 상태를 busctl 한 번(3 ms)으로 물어요. systemctl is-active 는 9 ms 걸렸어요.
+  if r=$(busctl call org.freedesktop.systemd1 /org/freedesktop/systemd1 org.freedesktop.systemd1.Manager \
+           ListUnitsByNames as "${#SERVICES[@]}" "${SERVICES[@]}" 2>/dev/null) && [[ $r == 'a(ssssssouso) '* ]]; then
+    for i in "${SERVICES[@]}"; do
+      [[ $r =~ \"${i//./[.]}\"\ \"[^\"]*\"\ \"[^\"]*\"\ \"active\" ]] && active+=("$i")
+    done
+  else
+    mapfile -t states < <(systemctl is-active "${SERVICES[@]}" 2>/dev/null)
+    for i in "${!SERVICES[@]}"; do [[ ${states[i]:-} == active ]] && active+=("${SERVICES[i]}"); done
+  fi
+  (( ${#active[@]} )) && printf '%s\n' "${active[@]}" > "$RUN/services" || : > "$RUN/services"
+  (( ${#active[@]} )) && systemctl stop "${active[@]}" 2>/dev/null
+  return 0
+}
+svc_resume() { # timers and irqbalance come back (one systemctl); packagekit and fwupd start on demand
+  [[ -e $RUN/services ]] || return 0
+  local s back=()
+  while read -r s; do [[ $s == *.timer || $s == irqbalance.service ]] && back+=("$s"); done < "$RUN/services"
+  # 12-10: ccd_off runs in the background too: irqbalance comes back only after the interrupts are restored (up to 3 s)
+  for _ in 1 2 3 4 5 6; do [[ -e $RUN/ccd ]] || break; sleep 0.5; done
+  # systemd refuses the sixth start of a unit within 10 s (StartLimitBurst): six quick presses of Meta+G, or a
+  # game that starts and ends six times in a row, left fstrim, the keyring and shadow timers and irqbalance
+  # "failed (start-limit-hit)" until the next boot, and the next pause no longer saw them as running.
+  if (( ${#back[@]} )) && ! systemctl start "${back[@]}" 2>/dev/null; then
+    systemctl reset-failed "${back[@]}" 2>/dev/null
+    systemctl start "${back[@]}" 2>/dev/null
+  fi
+  rm -f "$RUN/services"
+}
+
+# The game flag holds the pid of the gamemoded that ran the start hook. gamemoded sends game-end when
+# the last game leaves, also after a crash of the game (its reaper notices within a few seconds), but
+# not when gamemoded itself dies (killed, crashed, restarted with the session): the flag then stayed
+# until the next boot and kept the CPU boost and the paused timers and irqbalance forever, even after
+# the toggle was switched off. A flag whose gamemoded is gone counts as no game.
+# Two people logged in (user switching): the toggle and the game flag are kept per user ("toggle.UID",
+# "game.UID"). With one flag for all, the second person's login (delay-perfmode asks for the status at login and
+# found a toggle without a state file of its own) or their game ending took the boost and the paused
+# timers away from the first person, whose switch still said on. The boost goes when the last one is gone.
+game_running() {
+  local f p c
+  for f in "$RUN"/game.* "$RUN/game"; do
+    [[ -e $f ]] || continue
+    p='' c=''; { read -r p < "$f"; } 2>/dev/null
+    [[ $p =~ ^[0-9]+$ ]] || return 0            # no pid recorded: trust the flag
+    { read -r c < "/proc/$p/comm"; } 2>/dev/null
+    [[ $c == gamemoded ]] && return 0
+    rm -f "$f"
+  done
+  return 1
+}
+# a toggle counts while its owner's session has gaming mode on (delay-gamemode's state file in the
+# session's runtime directory, which goes away with the session)
+toggle_on() {
+  local f
+  for f in "$RUN"/toggle.*; do
+    [[ -e $f ]] || continue
+    [[ -e /run/user/${f##*.}/delay-gaming ]] && return 0
+    rm -f "$f"
+  done
+  return 1
+}
+ME=${SUDO_UID:-0}
+
+case "${1:-}" in
+  on)
+    : > "$RUN/toggle.$ME"
+    # The units are stopped (and started again below) side by side with the boost, and the helper does not
+    # wait for systemctl: the job keeps the lock (fd 9), so the next on/off/game hook still comes after it.
+    # The switch returns when the CPU, GPU and scheduler are set (was +10 ms of systemctl at each end).
+    # (SIGHUP is ignored from the top of this file on: with sudo's use_pty the job would get one at return.)
+    svc_pause &
+    # the V-Cache CCD split and the shader compiler pause, in the background with the lock (fd 9) held
+    { ccd_on; fossil_pause; } </dev/null >/dev/null 2>&1 &
+    boost_on
+    # write back dirty pages now, so the game never waits on them; the switch itself does not wait for it
+    sync </dev/null >/dev/null 2>&1 9>&- &   # without the lock fd
+    ;;
+  off)
+    rm -f "$RUN/toggle.$ME" "$RUN/toggle"      # ("toggle": written by the version before)
+    toggle_on || game_running || { svc_resume & boost_off; }
+    ;;
+  # A game started with GameMode (delay-game, gamemoderun) pauses the same background work as the
+  # toggle: before, only the top-bar button did, so a game started without it could meet fstrim, a
+  # snapshot or updatedb. gamemoded runs these hooks in the background, so the game does not wait.
+  # the gamemoded of the user who ran sudo (the hook's caller); one pgrep, the hook runs in the background
+  # The two hooks are started in the background by delay-gamemode, so they reach this helper's lock in any order:
+  # a launcher that registers and leaves at once and then the game itself gave start, end, start, and when the
+  # end came last the game ran without the boost (or the boost stayed after a game whose start came last). What
+  # counts is GameMode's own list at the moment the lock is ours, not the order of the hooks: a start with no game
+  # registered any more is an end, an end while a game is still (or again) registered keeps everything. When
+  # gamemoded cannot be asked (gamemoded-exit: it is gone; no session bus), the hook is taken as it is.
+  game-start)
+    if gm_games "$ME" && [[ -z $GM_PIDS ]]; then
+      rm -f "$RUN/game.$ME" "$RUN/game"; game_running || toggle_on || { svc_resume & boost_off; }
+      exit 0
+    fi
+    pgrep -o -u "$ME" -x gamemoded > "$RUN/game.$ME" 2>/dev/null
+    svc_pause & { ccd_on; fossil_pause; game_prio_fix "${GM_PIDS:-}"; weight_on "${GM_PIDS:-}"; } </dev/null >/dev/null 2>&1 & boost_on ;;
+  game-end)
+    if gm_games "$ME" && [[ -n $GM_PIDS ]]; then
+      [[ -s $RUN/game.$ME ]] || pgrep -o -u "$ME" -x gamemoded > "$RUN/game.$ME" 2>/dev/null
+      exit 0
+    fi
+    rm -f "$RUN/game.$ME" "$RUN/game"; game_running || toggle_on || { svc_resume & boost_off; }
+    # 12-10: the toggle keeps the boost, but GameMode has just put back the governor it found at game start
+    # (powersave when the toggle came on during the game): the boost's governor again, not recorded
+    if ! game_running && toggle_on; then
+      for f in /sys/devices/system/cpu/cpufreq/policy*/scaling_governor; do
+        grep -qw performance "${f%/*}/scaling_available_governors" 2>/dev/null && echo performance > "$f" 2>/dev/null
+      done
+    fi ;;
+  status)
+    echo "toggle: $(compgen -G "$RUN/toggle*" >/dev/null && echo on || echo off)   game: $(compgen -G "$RUN/game*" >/dev/null && echo on || echo off)   boost: $([[ -e $RUN/boost ]] && echo on || echo off)"
+    [[ -s $SAVE ]] && { echo "restored on off:"; sed 's/^/  /' "$SAVE"; }
+    [[ -s $RUN/profile ]] && echo "  power profile: $(<"$RUN/profile")"
+    [[ -s $RUN/scx ]] && echo "  scheduler: $(<"$RUN/scx")"
+    [[ -s $RUN/services ]] && { mapfile -t p < "$RUN/services"; echo "  paused: ${p[*]}"; }
+    [[ -s $RUN/ccd ]] && { echo "  CCD split (V: V-Cache / other CPUs; then each change and the value it restores):"; sed 's/^/    /' "$RUN/ccd"; }
+    [[ -s $RUN/fossilize ]] && { mapfile -t p < "$RUN/fossilize"; echo "  shader compiler paused (pid start): ${p[*]}"; }
+    [[ -s $RUN/weight ]] && { echo "  game CPU weight $GAME_WEIGHT (uid, unit, value it restores):"; sed 's/^/    /' "$RUN/weight"; }
+    [[ -s $RUN/oomavoid ]] && { echo "  game unit kept from systemd-oomd (cgroup with user.oomd_avoid):"; sed 's/^/    /' "$RUN/oomavoid"; }
+    exit 0 ;;
+  *) exit 1 ;;
+esac

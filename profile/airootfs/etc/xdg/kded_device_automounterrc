@@ -1,0 +1,9 @@
+# USB sticks, card readers and other removable drives are mounted as soon as they are plugged in (and those
+# already plugged in at login), like Windows: they show up in 파일 탐색기 (sidebar and 이 컴퓨터) and can be
+# written at once. KDE's default mounts nothing by itself. 꺼내기 in 파일 탐색기 unmounts and powers a drive off.
+# Plasma's kded module device_automounter reads this; per user: ~/.config/kded_device_automounterrc.
+[General]
+AutomountEnabled=true
+AutomountOnLogin=true
+AutomountOnPlugin=true
+AutomountUnknownDevices=true

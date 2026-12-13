@@ -1,0 +1,754 @@
+#!/bin/bash
+# 하는 일: 시스템 앱(설정, 스토어, 드라이버, 환영)이 root 권한이 필요한 일을 맡기는 단 하나의 창구예요 (설치, 삭제, 업데이트 등).
+# 부르는 곳: 앱들이 pkexec로 불러요 (사용자가 버튼을 누를 때. polkit 동작 org.delayos.syshelper.*).
+# delay-sys-helper: the only privileged entry point of the DelayOS system apps (Settings, Store, Drivers, Welcome).
+# Run through pkexec (polkit actions org.delayos.syshelper.*, one per command). Arguments are validated; nothing is passed to a shell.
+#   install PKG...      pacman -S --needed (falls back to -Syu --needed when the sync DB is missing/stale);
+#                       also installs the Korean language pack of PKG where it is a separate package, and for a
+#                       DKMS package (*-dkms) the kernel headers and compilers it builds with (not in the image)
+#   flatpak-lang        flatpak config (system): languages = <system language>;en (Locale extensions)
+#   set-lang LOCALE     the system language (delay-setlang LOCALE <home of the calling user>), Settings › 시간 및 언어
+#   remove PKG...       pacman -Rns
+#   upgrade             pacman -Syu (+ the kernel headers and compilers DKMS needs, delay-online-setup devtools-targets)
+#   clean-cache         paccache -rk0: the cache emptied (or pacman -Sc)
+#   android-init        old name of delay-android-helper init (LineageOS without Google apps, container not enabled)
+#   enable-service UNIT systemctl enable --now (whitelisted units only)
+#   cpu-opt enable|disable|kernel-install|kernel-remove   delay-cpu-opt (CPU-optimized packages)
+#   gpu-setup           delay-gpu-setup (drivers that match the GPUs)
+#   edition-full        Store "Install everything (switch to Full)": delay-edition restore (installs what Lite left out)
+#   proton-install      Store / Settings "Install Proton (for games)" on Lite: delay-edition proton
+#   recovery SUB ...    snapshots (delay-snapshot) and restart into the recovery environment (delay-recovery-ctl)
+#   snapshot-create|snapshot-delete|snapshot-rollback|snapshots-enable|recovery-reboot|recovery-reset|
+#   firmware-setup|recovery-install   the same as "recovery SUB", one polkit action (prompt text) each
+#   설정 > 시스템 > 도구 (one polkit action each):
+#   tools-service UNIT on|off   systemctl enable|disable --now; UNIT: systemd-oomd|bpftune|bluetooth|ananicy-cpp
+#                               (bpftune is installed first when it is missing)
+#                               UNIT delay-firewall (설정 > 네트워크 > 방화벽): off = mask --now, on = unmask + start
+#                               (the unit is pulled in by NetworkManager, there is no enable link to remove)
+#   charge-limit 60|70|80|90|100   battery charge limit (charge_control_end_threshold, kept in /etc/tmpfiles.d)
+#   tools-dns auto|cloudflare|google|quad9|adguard   systemd-resolved drop-in 50-delayos-dns.conf
+#   autologin on|off            SDDM autologin of the calling user (/etc/sddm.conf.d/15-delay-autologin.conf), 설정 › 계정 › 로그인 옵션
+#   user-add|user-type|user-name|user-password|user-delete   설정 › 계정 › 다른 사용자: add an account, administrator or
+#                               standard (wheel), full name, another account's password (on stdin), delete an account
+#   tools-unlock                remove a stale /var/lib/pacman/db.lck (refused while pacman runs)
+#   tools-keyring               new pacman keyring from the installed keyrings + latest keyring packages
+#   tools-mirrors               rank the Arch mirrors (rate-mirrors or reflector;
+#                               then each candidate is checked with real downloads, see below;
+#                               rate-mirrors is installed when there is none)
+#   tools-orphans [PKG...]      pacman -Rns of the orphans (pacman -Qdtq); with PKG only those of them
+#   tools-reinstall             pacman -Syu with every native package as target (reinstalls all)
+#   tools-verify                find missing/changed package files (pacman -Qkk), the pacman database and the keyring; changes nothing
+#   tools-repair                reinstall the damaged packages (cache first, then network), keeping /etc changes (delay-sysfiles)
+set -u
+export LC_ALL=C
+cmd="${1:-}"; shift || true
+
+# Flat names for the recovery commands: pkexec chooses the polkit action (and with it the text of
+# the password prompt: "스냅샷을 만들려면…", "이 PC를 초기화하려면…") by the first argument only.
+case "$cmd" in
+  snapshot-create|snapshot-delete|snapshot-rollback) set -- "$cmd" "$@"; cmd=recovery ;;
+  snapshots-enable) set -- enable; cmd=recovery ;;
+  recovery-reboot)  set -- reboot "${1:-menu}"; cmd=recovery ;;
+  recovery-reset)
+    case "${1:-}" in reset-keep|reset-wipe) set -- reboot "$1"; cmd=recovery ;; *) echo "usage: delay-sys-helper recovery-reset reset-keep|reset-wipe" >&2; exit 2 ;; esac ;;
+  firmware-setup)   set -- firmware; cmd=recovery ;;
+  recovery-install) set -- install-re; cmd=recovery ;;
+esac
+
+valid_pkgs() {
+  [[ $# -gt 0 ]] || { echo "no packages" >&2; exit 2; }
+  # Arch package names never start with "-" or ".": without that rule "-dd", "--asdeps", "--dbonly" or
+  # "--noscriptlet" passed the check and reached pacman as options (they change what the root pacman does)
+  # 꼭 있어야 해요: 이 검사가 없으면 "--옵션" 같은 글자가 root 로 도는 pacman 에 그대로 들어가요.
+  for p in "$@"; do [[ "$p" =~ ^[a-z0-9@_+][a-z0-9@._+-]*$ && ${#p} -le 128 ]] || { echo "invalid package: $p" >&2; exit 2; }; done
+}
+
+PACMAN=(pacman --noconfirm --noprogressbar --color never)
+wait_lock() { for _ in $(seq 60); do [[ -e /var/lib/pacman/db.lck ]] || return 0; echo "waiting for another package manager"; sleep 2; done; }
+# upgrade, Secure Boot: a new linux-delayos only together with its DelayOS-signed image. delayos-sb-general carries
+# the signed copy and the SHA-256 of the image it was made from; it is built apart from the kernel, and a kernel
+# that reached the repository first would be unsigned, which Secure Boot refuses to start.
+sb_on() {
+  local v
+  v=$(od -An -tu1 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c 2>/dev/null | awk '{print $NF}')
+  [[ $v == 1 ]]
+}
+cached_pkg() { # name: the downloaded package file of the repository version
+  local ver f
+  ver=$(pacman -Si "$1" 2>/dev/null | sed -n 's/^Version *: //p' | head -1)
+  [[ -n $ver ]] || return 1
+  for f in /var/cache/pacman/pkg/"$1-$ver"-*.pkg.tar.*; do
+    [[ -f $f && $f != *.sig ]] && { echo "$f"; return 0; }
+  done
+  return 1
+}
+kernel_signed_ready() { # 0: the linux-delayos about to be installed has its signed image (or none is needed)
+  local kp have want sp
+  pacman -Qq delayos-sb-general >/dev/null 2>&1 && sb_on || return 0
+  kp=$(cached_pkg linux-delayos) || return 1
+  have=$(bsdtar -xOf "$kp" 'usr/lib/modules/*/vmlinuz' 2>/dev/null | sha256sum | awk '{print $1}')
+  if pacman -Qqu delayos-sb-general >/dev/null 2>&1; then
+    sp=$(cached_pkg delayos-sb-general) || return 1
+    want=$(bsdtar -xOf "$sp" usr/share/delayos/secureboot/general/vmlinuz-linux-delayos.sha256 2>/dev/null | awk '{print $1}')
+  else
+    want=$(awk '{print $1}' /usr/share/delayos/secureboot/general/vmlinuz-linux-delayos.sha256 2>/dev/null)
+  fi
+  [[ -n $want && $have == "$want" ]]
+}
+
+# 12-10: every full upgrade goes through here (Update, a Store install that needs one, Reinstall all): it used to be
+# only "upgrade", so a Store install's -Syu could bring an unsigned linux-delayos with Secure Boot on (no start) or a
+# new kernel without the headers a DKMS driver needs (black screen). $1 = --needed or --reinstall, then targets.
+# With Secure Boot on, a new linux-delayos must come with its DelayOS-signed image (delayos-sb-general), or it would
+# not start: download first, then hold the kernel back while its signed image is missing. Its NVIDIA module pins
+# the exact nvidia-utils, so those wait with it (else the whole -Su failed on "breaks dependency").
+# 순서 중요: 먼저 내려받기만(-w) 하고, 서명된 커널이 준비됐는지 확인한 다음에 설치해요.
+full_upgrade() {
+  local mode=$1; shift
+  local devtools=() hold=() need=(--needed)
+  [[ $mode == --reinstall ]] && need=()
+  # DKMS packages (broadcom-wl, AUR) need the kernel headers and compilers at every kernel update
+  mapfile -t devtools < <(/usr/lib/delayos/delay-online-setup devtools-targets 2>/dev/null)
+  (( ${#devtools[@]} )) && echo ":: DKMS: adding ${devtools[*]}"
+  "${PACMAN[@]}" -Syuw "${need[@]}" "${devtools[@]}" "$@" || return $?
+  if pacman -Qqu linux-delayos >/dev/null 2>&1 && ! kernel_signed_ready; then
+    hold=(--ignore linux-delayos --ignore linux-delayos-headers --ignore linux-delayos-nvidia-open --ignore linux-delayos-nvidia-580xx
+          --ignore linux-delayos-xpadneo --ignore linux-delayos-v4l2loopback
+          --ignore nvidia-utils --ignore lib32-nvidia-utils --ignore nvidia-580xx-utils --ignore lib32-nvidia-580xx-utils)
+    # a held package named as a target would be installed anyway (--noconfirm answers "Install anyway?" with yes)
+    local t keep=(); for t in "$@"; do [[ " ${hold[*]} " == *" $t "* ]] || keep+=("$t"); done
+    set -- "${keep[@]}"
+  fi
+  "${PACMAN[@]}" -Su "${need[@]}" "${hold[@]}" "${devtools[@]}" "$@"
+}
+
+# DelayOS is a Korean system: packages whose translations are split out get their Korean pack too
+# (names checked against the official repositories; apps not listed ship Korean inside the package).
+ko_packs() {
+  local p
+  for p in "$@"; do
+    case "$p" in
+      firefox|firefox-developer-edition|thunderbird) echo "$p-i18n-ko" ;;
+      libreoffice-fresh|libreoffice-still) echo "$p-ko" ;;
+    esac
+  done
+}
+
+case "$cmd" in
+  install)
+    valid_pkgs "$@"; wait_lock
+    mapfile -t ko < <(ko_packs "$@")
+    # a DKMS package builds its module while it installs: the headers of every DelayOS kernel and base-devel
+    # come in the same transaction (the image has none since round 18)
+    for p in "$@"; do
+      [[ $p == *-dkms ]] || continue
+      # 설치할 목록 맨 앞에 커널 헤더와 base-devel 을 끼워 넣어요. 한 번만 하면 되니 바로 break 해요.
+      set -- $(pacman -Qq 2>/dev/null | grep -E '^linux-delayos(-v3|-v4|-znver4|-znver5)?$' | sed 's/$/-headers/') base-devel "$@"
+      break
+    done
+    # the DelayOS packages (DelayStrap, waydroid helpers, ...) are only in [delayos]: the live image has no such
+    # section and an install without a network left it out (delay-postinstall). Add it now (key first, idempotent);
+    # its database is not there yet, so this install syncs.
+    # [delayos] 저장소가 없으면(라이브, 오프라인 설치) 먼저 넣어요. 없으면 DelayStrap 같은 DelayOS 패키지를 못 찾아요.
+    fresh=0
+    if ! grep -q '^\[delayos\]' /etc/pacman.conf && /usr/local/bin/delay-cpu-opt repo-setup >/dev/null 2>&1; then fresh=1; fi
+    if [[ -e /run/archiso ]]; then
+      # live session: never upgrade the whole system into the RAM overlay, only fetch what is asked for
+      "${PACMAN[@]}" -Sy --needed "$@"; rc=$?
+    # 12-10: also when the package lists are newer than the system (an Update that stopped after downloading, the
+    # keyring tool): -S alone would then be a partial upgrade (newer libraries for one app only)
+    elif [[ $fresh == 1 || -z "$(ls -A /var/lib/pacman/sync 2>/dev/null)" ]] || [[ -n $(pacman -Qqu 2>/dev/null | head -n1) ]]; then
+      full_upgrade --needed "$@"; rc=$?
+    else
+      "${PACMAN[@]}" -S --needed "$@"; rc=$?
+      if [[ $rc -ne 0 ]]; then
+        echo ":: retrying with a full sync"
+        full_upgrade --needed "$@"; rc=$?
+      fi
+    fi
+    if [[ $rc -eq 0 && ${#ko[@]} -gt 0 ]]; then
+      "${PACMAN[@]}" -S --needed "${ko[@]}" || echo ":: Korean language pack not installed: ${ko[*]}"
+    fi
+    # Android apps (round 18: on demand in Full too): the helpers Full used to carry, from the [delayos] pool
+    # (waydroid-script: ARM translation and Google apps; waydroid-helper: its settings window). Optional: the
+    # Android apps work without them.
+    if [[ $rc -eq 0 && " $* " == *" waydroid "* ]]; then
+      "${PACMAN[@]}" -S --needed waydroid-helper waydroid-script-git python-pyclip \
+        || echo ":: waydroid helpers not installed (waydroid works without them)"
+    fi
+    exit $rc
+    ;;
+  remove)
+    valid_pkgs "$@"; wait_lock
+    # the Korean pack depends on its app: remove it together or pacman refuses
+    mapfile -t ko < <(ko_packs "$@" | while read -r k; do pacman -Qq "$k" 2>/dev/null; done)
+    exec "${PACMAN[@]}" -Rns "$@" "${ko[@]}"
+    ;;
+  flatpak-lang)
+    # Flatpak apps download only the locales listed here (Locale extensions): the system language + English
+    command -v flatpak >/dev/null || exit 0
+    loc=$(sed -n 's/^LANG=//p' /etc/locale.conf 2>/dev/null | tr -d '"' | tail -1); loc=${loc%%[.@]*}; ll=${loc%%_*}
+    case $ll in ""|C|POSIX) ll=en; loc=en_US ;; esac
+    fl="$ll;en"; [[ $ll == en ]] && fl=en
+    flatpak config --system --set languages "$fl" || exit $?
+    exec flatpak config --system --set extra-languages "$loc"
+    ;;
+  set-lang)
+    # Settings › Time & language: the system language (delay-setlang: locale, Plasma language, keyboard,
+    # input method, translations); the calling user's own files too (pkexec gives PKEXEC_UID)
+    loc="${1:-}"
+    [[ $loc =~ ^[a-z]{2,3}(_[A-Z]{2})?([.](UTF-8|utf8))?(@[a-z]+)?$ ]] || { echo "invalid language: $loc" >&2; exit 2; }
+    home=
+    if [[ ${PKEXEC_UID:-} =~ ^[0-9]+$ ]] && (( PKEXEC_UID >= 1000 )); then
+      home=$(getent passwd "$PKEXEC_UID" | cut -d: -f6)
+      [[ -d $home ]] || home=
+    fi
+    exec /usr/lib/delayos/delay-setlang "$loc" ${home:+"$home"}
+    ;;
+  upgrade)
+    wait_lock
+    # The modules DelayOS ships (NVIDIA, xpadneo, v4l2loopback) come ready-built with each kernel. A DKMS
+    # package installed later (broadcom-wl, AUR) needs the kernel headers and compilers
+    # at every kernel update, so they come in with the same transaction (nothing when no DKMS package is
+    # installed or they are there).
+    full_upgrade --needed; exit $?
+    ;;
+  clean-cache)
+    # the newest copy of each installed package stays (a downgrade needs it); nothing of removed ones
+    if command -v paccache >/dev/null; then exec paccache -rk0; else exec "${PACMAN[@]}" -Sc; fi
+    ;;
+  tools-service)
+    unit="${1:-}"; act="${2:-}"
+    case "$unit" in systemd-oomd|bpftune|bluetooth|ananicy-cpp|delay-firewall) ;; *) echo "service not allowed" >&2; exit 2 ;; esac
+    case "$act" in on|off) ;; *) echo "usage: delay-sys-helper tools-service UNIT on|off" >&2; exit 2 ;; esac
+    if [[ $unit == delay-firewall ]]; then
+      # DelayOS firewall (nftables, inbound only; /usr/lib/delayos/firewall.nft). NetworkManager pulls the unit in
+      # with a Wants= drop-in, so "disable" would change nothing: off masks it (and stops it now: ExecStop
+      # removes the table), on removes the mask and loads the rules.
+      [[ -e /usr/lib/systemd/system/delay-firewall.service ]] || { echo "delay-firewall is not installed" >&2; exit 3; }
+      if [[ $act == off ]]; then
+        # stop first: "mask --now" masks before it stops, and the masked unit has no ExecStop any more (seen:
+        # unit "inactive", the table still loaded and filtering while the switch said off)
+        # 순서 중요: 먼저 멈추고(stop) 나서 mask 해야 방화벽 규칙이 실제로 내려가요.
+        systemctl stop delay-firewall.service
+        systemctl mask delay-firewall.service || exit $?
+        nft list table inet delay_fw >/dev/null 2>&1 && { nft delete table inet delay_fw || exit $?; }
+        echo "firewall: off"; exit 0
+      fi
+      systemctl unmask delay-firewall.service || exit $?
+      systemctl daemon-reload
+      systemctl start delay-firewall.service || exit $?
+      # a start that a Condition skipped (firewalld/ufw/nftables enabled, delay.firewall=off) is no error for systemd
+      systemctl is-active --quiet delay-firewall.service || { echo "delay-firewall did not start: another firewall is enabled, or delay.firewall=off" >&2; exit 5; }
+      echo "firewall: on"; exit 0
+    fi
+    units=("$unit.service")
+    [[ $unit == systemd-oomd ]] && units+=(systemd-oomd.socket)
+    if [[ $act == off ]]; then exec systemctl disable --now "${units[@]}"; fi
+    if [[ $unit == bpftune ]] && ! pacman -Qq bpftune >/dev/null 2>&1; then
+      wait_lock
+      echo ":: installing bpftune"
+      "${PACMAN[@]}" -S --needed bpftune || exit $?
+    fi
+    [[ -e /usr/lib/systemd/system/$unit.service || -e /etc/systemd/system/$unit.service ]] || { echo "$unit is not installed" >&2; exit 3; }
+    exec systemctl enable --now "${units[@]}"
+    ;;
+  tools-dns)
+    # Global DNS servers for every connection: Domains=~. makes them the servers for all names, the
+    # ones from DHCP only answer the local domain. "auto" removes the drop-in (DHCP servers again).
+    D=/etc/systemd/resolved.conf.d; F=$D/50-delayos-dns.conf
+    case "${1:-}" in
+      auto)       servers="" ;;
+      cloudflare) servers="1.1.1.1#cloudflare-dns.com 1.0.0.1#cloudflare-dns.com 2606:4700:4700::1111#cloudflare-dns.com 2606:4700:4700::1001#cloudflare-dns.com" ;;
+      google)     servers="8.8.8.8#dns.google 8.8.4.4#dns.google 2001:4860:4860::8888#dns.google 2001:4860:4860::8844#dns.google" ;;
+      quad9)      servers="9.9.9.9#dns.quad9.net 149.112.112.112#dns.quad9.net 2620:fe::fe#dns.quad9.net 2620:fe::9#dns.quad9.net" ;;
+      adguard)    servers="94.140.14.14#dns.adguard-dns.com 94.140.15.15#dns.adguard-dns.com 2a10:50c0::ad1:ff#dns.adguard-dns.com 2a10:50c0::ad2:ff#dns.adguard-dns.com" ;;
+      *) echo "usage: delay-sys-helper tools-dns auto|cloudflare|google|quad9|adguard" >&2; exit 2 ;;
+    esac
+    if [[ -z $servers ]]; then
+      rm -f "$F"; rmdir "$D" 2>/dev/null
+    else
+      install -d -m 755 "$D"
+      printf '# DelayOS 설정 > 시스템 > 도구: DNS 서버 "%s" (delay-sys-helper tools-dns). Remove for DHCP.\n[Resolve]\nDNS=%s\nDomains=~.\n' \
+        "$1" "$servers" > "$F.new" && chmod 644 "$F.new" && mv -f "$F.new" "$F" || exit 1
+    fi
+    systemctl restart systemd-resolved.service || exit $?
+    resolvectl flush-caches 2>/dev/null
+    echo "DNS: $1"
+    exit 0
+    ;;
+  tools-unlock)
+    L=/var/lib/pacman/db.lck
+    [[ -e $L ]] || { echo "no lock file"; exit 0; }
+    # in use: a pacman process, or any process with the lock file open (libalpm keeps it open for the
+    # whole transaction: PackageKit, pamac, ... An idle packagekitd does not hold it.)
+    if pgrep -x pacman >/dev/null || [[ -n $(find /proc/[0-9]*/fd -lname "$L" 2>/dev/null | head -1) ]]; then
+      echo "a package manager is running: the lock is in use" >&2; exit 4
+    fi
+    rm -f "$L" && echo "removed $L"
+    exit $?
+    ;;
+  tools-keyring)
+    # what "invalid or corrupted package (PGP signature)" needs: a new keyring with the keys of every
+    # installed keyring package, then their latest versions. The old keyring stays until that worked.
+    wait_lock
+    G=/etc/pacman.d/gnupg; B=/etc/pacman.d/gnupg.delay-bak
+    rings=(); for k in archlinux delayos; do [[ -s /usr/share/pacman/keyrings/$k.gpg ]] && rings+=("$k"); done
+    pkgs=(); for k in archlinux-keyring delayos-keyring; do pacman -Qq "$k" >/dev/null 2>&1 && pkgs+=("$k"); done
+    # 순서 중요: 옛 키링을 옆으로 옮겨 두고 나서 새로 만들어요. 실패하면 아래 restore 가 옛 것을 되돌려요.
+    rm -rf "$B"; [[ -d $G ]] && { mv "$G" "$B" || exit 1; }
+    restore() { echo ":: failed, the previous keyring is restored" >&2; rm -rf "$G"; [[ -d $B ]] && mv "$B" "$G"; exit 1; }
+    echo ":: pacman-key --init"; pacman-key --init || restore
+    echo ":: pacman-key --populate ${rings[*]}"; pacman-key --populate "${rings[@]}" || restore
+    rm -rf "$B"
+    if [[ ${#pkgs[@]} -gt 0 ]]; then
+      echo ":: updating ${pkgs[*]}"
+      "${PACMAN[@]}" -Sy --needed "${pkgs[@]}" || { echo ":: keyring packages not updated (offline?); the keyring was rebuilt from the installed ones"; exit 0; }
+    fi
+    exit 0
+    ;;
+  tools-mirrors)
+    # 1. rank (rate-mirrors or reflector), 2. check the fastest ones with real downloads,
+    # 3. write only mirrors that passed, fastest first, with Arch's own CDN mirrors as the last fallbacks.
+    # A speed ranking alone is not enough: it once put first mirror.funami.tech, which is fast for one file
+    # but answers HTTP 429 to the many downloads of an update, and a later pacman run failed. Each candidate
+    # gets a burst of 8 parallel requests (what pacman's ParallelDownloads does), a 2 MB timed read and a
+    # freshness check of core.db; a mirror with any 403/404/429/5xx, timeout, low speed or a core.db older
+    # than the newest one by more than a day is left out. The old list stays as mirrorlist.delay-bak;
+    # nothing is written when no mirror passed.
+    M=/etc/pacman.d/mirrorlist; N=$M.delay-new; W=$(mktemp -d /tmp/delay-mirrors.XXXXXX) || exit 1
+    trap 'rm -rf "$W"; rm -f "$N"' EXIT
+    if ! command -v rate-mirrors >/dev/null && ! command -v reflector >/dev/null; then
+      wait_lock
+      echo ":: installing rate-mirrors"
+      "${PACMAN[@]}" -S --needed rate-mirrors || exit $?
+    fi
+    if command -v rate-mirrors >/dev/null; then
+      cc=(); [[ $(readlink /etc/localtime) == */Asia/Seoul ]] && cc=(--entry-country KR)
+      echo ":: rate-mirrors"
+      rate-mirrors --allow-root --protocol https "${cc[@]}" --save "$W/ranked" arch >/dev/null || exit 1
+    else
+      echo ":: reflector"
+      reflector --protocol https --latest 40 --sort rate --number 24 --save "$W/ranked" || exit 1
+    fi
+    mapfile -t cand < <(sed -nE 's/^[[:space:]]*Server[[:space:]]*=[[:space:]]*(https:\/\/[^[:space:]]+)[[:space:]]*$/\1/p' "$W/ranked" | awk '!s[$0]++' | head -n 24)
+    [[ ${#cand[@]} -gt 0 ]] || { echo "no mirrors found, the list was not changed" >&2; exit 1; }
+    echo ":: checking ${#cand[@]} mirrors with real downloads"
+    probe() {   # $1 index, $2 Server line; writes "speed(B/s) lastmod(epoch) url" or "BAD reason url"
+      local i=$1 s=$2 b c codes code lm sp rc
+      b=${s//\$arch/x86_64}
+      codes=$(for _ in 1 2 3 4 5 6 7 8; do curl -sL -o /dev/null -r 0-65535 --connect-timeout 4 --max-time 8 -w '%{http_code}\n' "${b//\$repo/core}/core.db" & done; wait)
+      for code in $codes; do [[ $code == 200 || $code == 206 ]] || { echo "BAD HTTP-$code $s" > "$W/p$i"; return; }; done
+      c=$(curl -sL -o /dev/null -r 0-2097151 --connect-timeout 4 --max-time 10 -w '%{http_code} %{speed_download} %{size_download}' "${b//\$repo/extra}/extra.db"); rc=$?
+      read -r code sp sz <<< "$c"
+      [[ $rc -eq 0 ]] || { echo "BAD curl-$rc $s" > "$W/p$i"; return; }
+      [[ $code == 200 || $code == 206 ]] || { echo "BAD HTTP-$code $s" > "$W/p$i"; return; }
+      [[ ${sz%.*} -ge 1000000 ]] || { echo "BAD short-read $s" > "$W/p$i"; return; }
+      lm=$(curl -sIL --connect-timeout 4 --max-time 6 "${b//\$repo/core}/core.db" | tr -d '\r' | sed -n 's/^[Ll]ast-[Mm]odified: *//p' | tail -1)
+      lm=$(date -d "$lm" +%s 2>/dev/null || echo 0)
+      echo "${sp%.*} $lm $s" > "$W/p$i"
+    }
+    i=0
+    for s in "${cand[@]}"; do probe $i "$s" & i=$((i + 1)); (( i % 6 == 0 )) && wait; done; wait
+    newest=$(cat "$W"/p* 2>/dev/null | awk '$1 != "BAD" && $2 > m { m = $2 } END { print m + 0 }')
+    best=$(cat "$W"/p* 2>/dev/null | awk '$1 != "BAD" && $1 > m { m = $1 } END { print m + 0 }')
+    min=$(( best / 50 )); (( min < 262144 )) && min=262144      # 256 KB/s, or 1/50 of the best
+    : > "$W/good"
+    for ((j = 0; j < i; j++)); do
+      read -r sp lm s < "$W/p$j" || continue
+      if [[ $sp == BAD ]]; then echo "   - $s  ($lm)"; continue; fi
+      if (( sp < min )); then echo "   - $s  (slow: $((sp / 1024)) KB/s)"; continue; fi
+      if (( newest > 0 && lm > 0 && newest - lm > 86400 )); then echo "   - $s  (out of date: $(( (newest - lm) / 3600 )) h)"; continue; fi
+      if (( lm == 0 )); then echo "   - $s  (no core.db date)"; continue; fi
+      echo "$sp $s" >> "$W/good"
+    done
+    mapfile -t good < <(sort -rn "$W/good" | head -n 10 | cut -d' ' -f2-)
+    [[ ${#good[@]} -gt 0 ]] || { echo "no mirror passed the download check, the list was not changed" >&2; exit 1; }
+    {
+      echo "## DelayOS 설정 > 시스템 > 도구: $(date '+%F %T') (delay-sys-helper tools-mirrors)"
+      echo "## ranked, then checked with real downloads; fastest first. pacman tries the next one on any error."
+      for s in "${good[@]}"; do echo "Server = $s"; done
+      echo "## fallback: Arch Linux's own mirrors"
+      for s in 'https://geo.mirror.pkgbuild.com/$repo/os/$arch' 'https://fastly.mirror.pkgbuild.com/$repo/os/$arch'; do
+        printf '%s\n' "${good[@]}" | grep -qxF -- "$s" || echo "Server = $s"
+      done
+    } > "$N"
+    [[ $(grep -cE '^Server = https://' "$N") -ge 2 ]] || { echo "the new list is incomplete, the list was not changed" >&2; exit 1; }
+    cp -a "$M" "$M.delay-bak" 2>/dev/null; chmod 644 "$N"; mv -f "$N" "$M" || exit 1
+    echo ":: ${#good[@]} checked mirrors (+ fallbacks) written to $M (old list: $M.delay-bak)"
+    grep -m3 -E '^Server' "$M"
+    exit 0
+    ;;
+  tools-orphans)
+    [[ $# -eq 0 ]] || valid_pkgs "$@"
+    mapfile -t orph < <(pacman -Qdtq 2>/dev/null)
+    [[ ${#orph[@]} -gt 0 ]] || { echo "no orphan packages"; exit 0; }
+    sel=("${orph[@]}")
+    if [[ $# -gt 0 ]]; then
+      sel=()     # only names that are orphans now: nothing else can reach pacman -Rns
+      for p in "$@"; do printf '%s\n' "${orph[@]}" | grep -qxF -- "$p" && sel+=("$p"); done
+      [[ ${#sel[@]} -gt 0 ]] || { echo "none of these is an orphan any more"; exit 0; }
+    fi
+    wait_lock
+    exec "${PACMAN[@]}" -Rns "${sel[@]}"
+    ;;
+  tools-reinstall)
+    # Every installed package whose version is the one its repository has now, with a full upgrade in the
+    # same transaction (newer repository versions are upgraded by -u). A package given as a target is
+    # installed at the repository's version even when that is OLDER (pacman downgrades it): seen in a
+    # test, where DelayOS's own packages from a newer local build went back to older published ones.
+    # So only "[installed]" lines of pacman -Sl (same version), from the first repository that has the
+    # name (the one pacman -S takes); AUR/local packages are in no repository and stay as they are.
+    wait_lock
+    "${PACMAN[@]}" -Sy || exit $?
+    mapfile -t all < <(pacman -Sl | awk '!seen[$2]++ && $4 == "[installed]" { print $2 }')
+    [[ ${#all[@]} -gt 0 ]] || { echo "no packages" >&2; exit 1; }
+    echo ":: reinstalling ${#all[@]} packages"
+    full_upgrade --reinstall "${all[@]}"; exit $?   # 12-10: with the Secure Boot hold and the DKMS headers
+    ;;
+  tools-verify|tools-repair)
+    # system file check and repair (docs/recovery.md): one tool, the recovery environment runs it too
+    # (a stale db.lck is removed by the tool; it refuses while a package manager really runs)
+    [[ $cmd == tools-verify ]] && sub=check || sub=repair
+    exec bash /usr/share/delayos/apps/common/delay-sysfiles "$sub" --yes
+    ;;
+  android-init)
+    # Old entry, kept so that an old caller still works: it downloaded the Google image and enabled the
+    # Waydroid container at every boot (a resident LXC container, against "nothing runs until an Android app
+    # is opened"). Now the same as the Android 앱 window's setup: LineageOS without Google apps, container
+    # left disabled (docs/android-linux-apps.md).
+    exec /usr/lib/delayos/delay-android-helper init
+    ;;
+  cpu-scheduler)
+    # Settings › System › Tools › CPU scheduler (round 17). BORE (the kernel's own scheduler) is the default:
+    # it measured 484 us avg / 2.8 ms p99 wake-up latency against scx_lavd's 1574 us / 17.2 ms
+    # (docs/reports/round17.md). sched-ext stays an experimental opt-in: /var/lib/delay/scx-on names the
+    # scheduler, scx_loader.service only starts with that file (scx_loader.service.d/20-delay-hwtier.conf).
+    #   cpu-scheduler bore|lavd|bpfland     cpu-scheduler status
+    case "${1:-}" in
+      status)
+        printf 'chosen=%s\n' "$(cat /var/lib/delay/scx-on 2>/dev/null || echo bore)"
+        printf 'sched_ext=%s\n' "$(cat /sys/kernel/sched_ext/state 2>/dev/null || echo none)"
+        exit 0 ;;
+      bore)
+        rm -f /var/lib/delay/scx-on
+        command -v scxctl >/dev/null && scxctl stop >/dev/null 2>&1
+        systemctl stop scx_loader.service 2>/dev/null
+        echo "scheduler: bore"; exit 0 ;;
+      lavd|bpfland)
+        [[ -d /sys/kernel/sched_ext ]] || { echo "this kernel has no sched-ext" >&2; exit 3; }
+        command -v scx_loader >/dev/null || [[ -x /usr/bin/scx_loader ]] || { echo "scx_loader is not installed" >&2; exit 3; }
+        mkdir -p /var/lib/delay && echo "$1" > /var/lib/delay/scx-on
+        sed -i "s/^default_sched = .*/default_sched = \"scx_$1\"/" /etc/scx_loader.toml
+        systemctl restart scx_loader.service || exit $?
+        command -v scxctl >/dev/null && scxctl switch -s "$1" -m auto >/dev/null 2>&1
+        # 12-10: a restarted scx_loader is not a loaded scheduler: wait up to 5 s for sched_ext to report it, else
+        # the Settings page said "changed" while BORE kept running
+        for _ in 1 2 3 4 5 6 7 8 9 10; do [[ $(</sys/kernel/sched_ext/state) == enabled ]] 2>/dev/null && { echo "scheduler: $1"; exit 0; }; sleep 0.5; done
+        echo "sched_ext did not start scx_$1" >&2; exit 1 ;;
+      *) echo "usage: delay-sys-helper cpu-scheduler bore|lavd|bpfland|status" >&2; exit 2 ;;
+    esac
+    ;;
+  mitigations)
+    # Settings › System › Tools › CPU security protections (round 17): an opt-in only, never a default.
+    # off = mitigations=off on the kernel command line (faster, less secure); on = mitigations=auto.
+    # Takes effect at the next start.   mitigations on|off|status
+    g=/etc/default/grub
+    case "${1:-}" in
+      status)
+        printf 'running=%s\n' "$(grep -o 'mitigations=[a-z,]*' /proc/cmdline | cut -d= -f2 || true)"
+        printf 'next=%s\n' "$(grep '^GRUB_CMDLINE_LINUX_DEFAULT=' "$g" 2>/dev/null | grep -o 'mitigations=[a-z,]*' | cut -d= -f2 || true)"
+        exit 0 ;;
+      on|off)
+        # 12-10: refused in the live session (its /etc/default/grub is the RAM overlay of the ISO); the old file
+        # comes back when grub-mkconfig fails (the toggle showed "off, applies at the next start" although the
+        # boot menu was unchanged); the options are found in any position and with either quote; and the result is
+        # checked before grub-mkconfig runs.
+        [[ -e /run/archiso ]] && { echo "live session: nothing to change" >&2; exit 3; }
+        [[ -w $g ]] || { echo "no $g" >&2; exit 3; }
+        command -v grub-mkconfig >/dev/null || { echo "grub-mkconfig is missing" >&2; exit 3; }
+        v=auto; opts="mitigations=auto"
+        # the same opt-in also drops two hardening defaults that cost a little on every allocation / system call
+        # (Wine makes many): zeroing new memory and the random kernel stack offset; "on" takes them out again.
+        # Opt 19: and the bounds check of every copy between the kernel and a program (hardened usercopy: each
+        # read/write/recv/send of a non-constant size looks up the slab object it copies from or to)
+        [[ $1 == off ]] && { v=off; opts="mitigations=off init_on_alloc=0 randomize_kstack_offset=off hardened_usercopy=off"; }
+        bak=$(mktemp /etc/default/.grub.delay-XXXXXX) && cp -p "$g" "$bak" || { echo "cannot back up $g" >&2; exit 1; }
+        sed -i -E "/^GRUB_CMDLINE_LINUX_DEFAULT=/ {
+          s/([\"' ])(mitigations|init_on_alloc|randomize_kstack_offset|hardened_usercopy)=[^\"' ]*/\1/g
+          s/ {2,}/ /g; s/=([\"']) /=\1/; s/ ([\"'])\$/\1/
+          s/^(GRUB_CMDLINE_LINUX_DEFAULT=[\"'])(.*)([\"'])\$/\1\2 $opts\3/
+          s/=([\"']) /=\1/ }" "$g"
+        if ! grep -qE "^GRUB_CMDLINE_LINUX_DEFAULT=.*[\"' ]mitigations=$v([\"' ]|\$)" "$g" || ! grub-mkconfig -o /boot/grub/grub.cfg; then
+          cp -p "$bak" "$g"; rm -f "$bak"; echo "could not change the boot options; nothing changed" >&2; exit 1
+        fi
+        rm -f "$bak"; exit 0 ;;
+      *) echo "usage: delay-sys-helper mitigations on|off|status" >&2; exit 2 ;;
+    esac
+    ;;
+  cpu-opt)
+    # CPU-optimized ([delayos-v3/v4/znver4/znver5]) repositories and the matching kernel
+    case "${1:-}" in
+      enable)         exec /usr/local/bin/delay-cpu-opt enable ;;
+      disable)        exec /usr/local/bin/delay-cpu-opt disable ;;
+      kernel-install) exec /usr/local/bin/delay-cpu-opt kernel install ;;
+      kernel-remove)  exec /usr/local/bin/delay-cpu-opt kernel remove ;;
+      *) echo "usage: delay-sys-helper cpu-opt enable|disable|kernel-install|kernel-remove" >&2; exit 2 ;;
+    esac
+    ;;
+  edition-full)
+    # Lite (or an older Minimal) installation -> Full (docs/en/install-edition.md): the packages of minimal-remove.list
+    # and of the medium come from the repositories (network)
+    exec bash /usr/lib/delayos/delay-edition restore
+    ;;
+  proton-install)
+    # Lite: Proton for games (proton-delayos; umu-launcher on a CPU without x86-64-v3), medium first, then network
+    exec bash /usr/lib/delayos/delay-edition proton
+    ;;
+  gpu-setup)
+    # make the installed graphics drivers match the GPUs in this PC
+    exec /usr/local/bin/delay-gpu-setup
+    ;;
+  recovery)
+    # 설정 > 시스템 > 복구 (docs/recovery.md): snapshots, restart into the recovery environment
+    sub="${1:-}"; shift || true
+    num() { [[ "${1:-}" =~ ^[0-9]{1,7}$ ]] || { echo "invalid snapshot number" >&2; exit 2; }; }
+    case "$sub" in
+      snapshot-create)
+        desc="${1:-}"
+        # no name given: in the system language (this runs as root without the session's locale: LC_ALL=C is skipped)
+        [[ -n $desc ]] || { . /usr/lib/delayos/delay-lang.sh; lt "수동 스냅샷" "Manual snapshot"; desc=$LT; }
+        # (bytes here, LC_ALL=C: 설정 cuts the name at 60 characters, and a Korean character is 3 bytes; the
+        # limit was 80 bytes, so a Korean name of more than 26 characters failed without a reason)
+        [[ ${#desc} -le 240 && "$desc" != *[[:cntrl:]]* ]] || { echo "invalid description" >&2; exit 2; }
+        exec /usr/local/bin/delay-snapshot create -d "$desc" ;;
+      snapshot-delete)   num "${1:-}"; exec /usr/local/bin/delay-snapshot delete "$1" ;;
+      snapshot-rollback) num "${1:-}"; exec /usr/local/bin/delay-snapshot rollback "$1" ;;
+      enable)
+        # turn snapshots on for an installation that has them off, with the boot menu entries
+        /usr/local/bin/delay-snapshot setup || exit $?
+        mkinitcpio -P || true
+        exec grub-mkconfig -o /boot/grub/grub.cfg ;;
+      reboot)
+        case "${1:-menu}" in
+          menu|repair|rollback|reset-keep|reset-wipe) exec /usr/local/bin/delay-recovery-ctl reboot --action "${1:-menu}" ;;
+          *) echo "invalid action" >&2; exit 2 ;;
+        esac ;;
+      firmware) exec /usr/local/bin/delay-recovery-ctl firmware ;;
+      install-re)
+        # make the recovery partition (when there is none) or refresh the environment on it
+        if /usr/local/bin/delay-deploy recovery status >/dev/null 2>&1; then /usr/local/bin/delay-deploy recovery install || exit $?
+        else /usr/local/bin/delay-deploy recovery create / || exit $?; fi
+        systemctl enable --now delay-boot-ok.service delay-boot-ok.timer >/dev/null 2>&1
+        exec grub-mkconfig -o /boot/grub/grub.cfg ;;
+      *) echo "usage: delay-sys-helper recovery snapshot-create|snapshot-delete|snapshot-rollback|enable|reboot|firmware|install-re" >&2; exit 2 ;;
+    esac
+    ;;
+  charge-limit)
+    # 설정 › 시스템 › 전원 및 배터리 › 충전 한도: stop charging at N % (60|70|80|90; 100 = no limit). Written to every
+    # battery that has the kernel's charge_control_end_threshold, and to /etc/tmpfiles.d so the next boots set it
+    # again (most firmware forgets it at power-off). A start threshold, where there is one, sits 5 % below: some
+    # firmware (ThinkPad) refuses an end below the start, so the start goes first when the limit goes down.
+    case "${1:-}" in 60|70|80|90|100) pct=$1 ;; *) echo "usage: delay-sys-helper charge-limit 60|70|80|90|100" >&2; exit 2 ;; esac
+    T=/etc/tmpfiles.d/delay-charge-limit.conf
+    found=0; fail=0
+    for b in /sys/class/power_supply/*; do
+      [[ $(cat "$b/type" 2>/dev/null) == Battery && -w $b/charge_control_end_threshold ]] || continue
+      found=1
+      if [[ -w $b/charge_control_start_threshold ]]; then
+        if (( pct == 100 )); then start=0; else start=$((pct - 5)); fi   # 0 = charge whenever below the end (no limit)
+        echo "$start" > "$b/charge_control_start_threshold" 2>/dev/null
+        echo "$pct" > "$b/charge_control_end_threshold" 2>/dev/null || fail=1
+        echo "$start" > "$b/charge_control_start_threshold" 2>/dev/null
+      else
+        echo "$pct" > "$b/charge_control_end_threshold" 2>/dev/null || fail=1
+      fi
+    done
+    (( found )) || { echo "no battery with a charge limit" >&2; exit 3; }
+    # 12-10: a value the firmware refused is not kept for every boot (it failed there at each start)
+    if (( fail )); then :              # the boot-time setting stays what it was
+    elif (( pct == 100 )); then rm -f "$T"
+    else
+      printf '# DelayOS Settings › 전원 및 배터리 › 충전 한도 (delay-sys-helper charge-limit)\nw- /sys/class/power_supply/*/charge_control_end_threshold - - - - %s\n' "$pct" > "$T"
+    fi
+    exit $fail
+    ;;
+  enable-service)
+    case "${1:-}" in
+      waydroid-container.service|bluetooth.service|docker.service|libvirtd.service) exec systemctl enable --now "$1" ;;
+      *) echo "service not allowed" >&2; exit 2 ;;
+    esac
+    ;;
+  autologin)
+    # 설정 › 계정 › 로그인 옵션 › 자동 로그인: SDDM logs the calling user (PKEXEC_UID) in without the login screen.
+    # 15-: 20-lite.conf (Lite edition: Session=delay-lite) and 20-delay-nopass.conf (an account without a
+    # password) come later and win for their keys. off removes only this file.
+    case "${1:-}" in on|off) ;; *) echo "usage: delay-sys-helper autologin on|off" >&2; exit 2 ;; esac
+    [[ -d /run/archiso ]] && { echo "live session: autologin is fixed" >&2; exit 3; }
+    A=/etc/sddm.conf.d/15-delay-autologin.conf
+    if [[ $1 == off ]]; then rm -f "$A"; exit 0; fi
+    [[ ${PKEXEC_UID:-} =~ ^[0-9]+$ ]] && (( PKEXEC_UID >= 1000 && PKEXEC_UID < 60000 )) || { echo "no calling user" >&2; exit 2; }
+    user=$(getent passwd "$PKEXEC_UID" | cut -d: -f1)
+    [[ $user =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || { echo "invalid user" >&2; exit 2; }
+    session=plasma
+    [[ -f /usr/share/wayland-sessions/plasma.desktop ]] || session=plasmawayland
+    mkdir -p /etc/sddm.conf.d
+    printf '# DelayOS Settings › 로그인 옵션 › 자동 로그인 (delay-sys-helper autologin)\n[Autologin]\nUser=%s\nSession=%s\nRelogin=false\n' \
+      "$user" "$session" > "$A.new" && mv -f "$A.new" "$A"
+    ;;
+  user-add|user-type|user-name|user-password|user-delete)
+    # 설정 › 계정 › 다른 사용자 (sb/users.py). One polkit action each (auth_admin: a standard user needs an
+    # administrator's password). Every argument is checked again here; nothing reaches a shell.
+    #   user-add NAME admin|standard password|nopass REALNAME   (password: one line on stdin)
+    #   user-type NAME admin|standard       wheel membership; the last administrator stays one
+    #   user-name NAME REALNAME             the full name (first GECOS field)
+    #   user-password NAME                  new password of ANOTHER account, one line on stdin
+    #   user-delete NAME keep|remove        keep or delete /home/NAME; never the caller, the last
+    #                                       administrator or an account that is signed in / has processes
+    # Exit: 2 invalid, 3 not possible here, 4 signed in, 5 name taken, 6 last administrator, 7 own account,
+    #       8 password, 9 /home/NAME exists, 11 account deleted but its home folder is still there
+    # 꼭 있어야 해요: 암호는 stdin 한 줄로만 받아요. 인자로 받으면 ps, pkexec 기록, 저널에 그대로 남아요.
+    [[ -d /run/archiso ]] && { echo "live session: accounts are fixed" >&2; exit 3; }
+    [[ ${PKEXEC_UID:-} =~ ^[1-9][0-9]{3,4}$ ]] && (( PKEXEC_UID >= 1000 && PKEXEC_UID < 60000 )) || { echo "no calling user" >&2; exit 2; }
+    u_die() { echo "$2" >&2; exit "$1"; }
+    u_shell() { case "${1##*/}" in nologin|false|"") return 1 ;; esac; return 0; }   # a login shell
+    # a human account (what the page lists): valid name, uid 1000..59999, a login shell. Sets U_UID U_GID U_GECOS U_HOME.
+    u_human() {
+      local n=$1 e pn px sh
+      [[ $n =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || u_die 2 "invalid user name"
+      e=$(getent passwd "$n") || u_die 2 "no such user"
+      IFS=: read -r pn px U_UID U_GID U_GECOS U_HOME sh <<< "$e"
+      [[ $pn == "$n" && $U_UID =~ ^[1-9][0-9]{3,4}$ ]] && (( U_UID >= 1000 && U_UID < 60000 )) || u_die 2 "not a user account"
+      u_shell "$sh" || u_die 2 "not a user account"
+    }
+    # the human accounts in wheel (supplementary or primary group), one name per line
+    u_admins() {
+      local wg n px uid gid gecos home sh
+      wg=$(getent group wheel | cut -d: -f3)
+      while IFS=: read -r n px uid gid gecos home sh; do
+        [[ $uid =~ ^[1-9][0-9]{3,4}$ ]] && (( uid >= 1000 && uid < 60000 )) || continue
+        u_shell "$sh" || continue
+        if [[ -n $wg && $gid == "$wg" ]] || id -nG -- "$n" 2>/dev/null | tr ' ' '\n' | grep -qx wheel; then echo "$n"; fi
+      done < <(getent passwd)
+    }
+    u_is_admin() { u_admins | grep -qxF -- "$1"; }
+    u_not_last() { (( $(u_admins | wc -l) > 1 )) || u_die 6 "the last administrator has to stay one"; }
+    # full name: 1..120 bytes of valid UTF-8, no control characters, none of : , = (passwd / chfn separators)
+    u_realname() {
+      local r=$1
+      [[ -n $r && ${#r} -le 120 && $r != *[[:cntrl:]]* && $r != *[:,=]* && $r != -* && $r != " "* && $r != *" " ]] || u_die 2 "invalid full name"
+      printf '%s' "$r" | iconv -f UTF-8 -t UTF-8 >/dev/null 2>&1 || u_die 2 "invalid full name"
+    }
+    # the new password: one line on stdin (1..512 bytes, no control characters); kept in $pw only
+    u_readpw() {
+      pw=""
+      IFS= read -r -t 20 pw || [[ -n $pw ]] || u_die 8 "no password on stdin"
+      [[ -n $pw && ${#pw} -le 512 && $pw != *[[:cntrl:]]* ]] || u_die 8 "invalid password"
+    }
+    case "$cmd" in
+      user-add)
+        [[ $# -eq 4 ]] || u_die 2 "usage: delay-sys-helper user-add NAME admin|standard password|nopass REALNAME"
+        name=$1; kind=$2; pwmode=$3; real=$4
+        # (30 + 1: the same rule as the installer; useradd's own limit is 32)
+        [[ $name =~ ^[a-z_][a-z0-9_-]{0,30}$ ]] || u_die 2 "invalid login name"
+        case "$kind" in admin|standard) ;; *) u_die 2 "invalid account type" ;; esac
+        case "$pwmode" in password|nopass) ;; *) u_die 2 "invalid password mode" ;; esac
+        u_realname "$real"
+        # "games", "git", "video" ...: valid by the pattern, but taken by the system
+        getent passwd "$name" >/dev/null && u_die 5 "the name is taken"
+        getent group "$name" >/dev/null && u_die 5 "the name is taken"
+        # a folder left by a deleted account is not handed to a new one (its files belong to another uid)
+        [[ -e /home/$name || -L /home/$name ]] && u_die 9 "/home/$name exists"
+        [[ $pwmode == password ]] && u_readpw
+        # the installer's groups (delay-autoinstall GROUPS), wheel only for an administrator
+        groups=()
+        if [[ $kind == admin ]]; then getent group wheel >/dev/null || u_die 3 "no wheel group"; groups+=(wheel); fi
+        for g in audio video input storage network gamemode kvm; do getent group "$g" >/dev/null && groups+=("$g"); done
+        gopt=(); (( ${#groups[@]} )) && gopt=(-G "$(IFS=,; echo "${groups[*]}")")
+        useradd -m -c "$real" "${gopt[@]}" -s /bin/bash "$name" || u_die 1 "useradd failed"
+        # 순서 중요: 계정을 만든 뒤 암호를 넣어요. 암호가 안 들어가면 방금 만든 계정을 다시 지워요 (잠긴 계정이 남지 않게).
+        if [[ $pwmode == password ]]; then
+          printf '%s:%s\n' "$name" "$pw" | chpasswd; rc=$?
+        else
+          passwd -d "$name" >/dev/null 2>&1; rc=$?
+        fi
+        pw=""
+        if (( rc != 0 )); then
+          userdel -r "$name" >/dev/null 2>&1     # ours: made a few lines above
+          u_die 8 "the password could not be set; the account was not created"
+        fi
+        echo "user: $name added ($kind)"; exit 0 ;;
+      user-type)
+        [[ $# -eq 2 ]] || u_die 2 "usage: delay-sys-helper user-type NAME admin|standard"
+        u_human "$1"
+        getent group wheel >/dev/null || u_die 3 "no wheel group"
+        case "$2" in
+          admin)
+            u_is_admin "$1" && exit 0
+            gpasswd -a "$1" wheel >/dev/null || u_die 1 "gpasswd failed" ;;
+          standard)
+            u_is_admin "$1" || exit 0
+            u_not_last
+            [[ $U_GID == "$(getent group wheel | cut -d: -f3)" ]] && u_die 3 "wheel is the primary group of $1"
+            gpasswd -d "$1" wheel >/dev/null || u_die 1 "gpasswd failed" ;;
+          *) u_die 2 "invalid account type" ;;
+        esac
+        echo "user: $1 is $2"; exit 0 ;;
+      user-name)
+        [[ $# -eq 2 ]] || u_die 2 "usage: delay-sys-helper user-name NAME REALNAME"
+        u_human "$1"; u_realname "$2"
+        rest=""; [[ $U_GECOS == *,* ]] && rest=",${U_GECOS#*,}"     # room, phone ...: kept as they are
+        usermod -c "$2$rest" "$1" || u_die 1 "usermod failed"
+        exit 0 ;;
+      user-password)
+        [[ $# -eq 1 ]] || u_die 2 "usage: delay-sys-helper user-password NAME   (the password on stdin)"
+        u_human "$1"
+        # the own password is changed with passwd, which asks for the current one (설정 › 로그인 옵션)
+        (( U_UID != PKEXEC_UID )) || u_die 7 "this is the calling account"
+        u_readpw
+        printf '%s:%s\n' "$1" "$pw" | chpasswd; rc=$?
+        pw=""
+        (( rc == 0 )) || u_die 8 "the password could not be set"
+        exit 0 ;;
+      user-delete)
+        [[ $# -eq 2 ]] || u_die 2 "usage: delay-sys-helper user-delete NAME keep|remove"
+        u_human "$1"; name=$1; mode=$2
+        case "$mode" in keep|remove) ;; *) u_die 2 "invalid mode" ;; esac
+        (( U_UID != PKEXEC_UID )) || u_die 7 "this is the calling account"
+        if u_is_admin "$name"; then u_not_last; fi
+        # signed in (a session of any kind), or processes left behind: never deleted under a running session
+        if [[ -n $(loginctl list-sessions --no-legend 2>/dev/null | awk -v u="$U_UID" '$2 == u') ]] || pgrep -U "$U_UID" >/dev/null 2>&1; then
+          u_die 4 "$name is signed in or has running programs"
+        fi
+        own=0     # 1: the home folder is /home/NAME, a real folder that belongs to this account
+        [[ $U_HOME == "/home/$name" && -d $U_HOME && ! -L $U_HOME && $(stat -c %u "$U_HOME" 2>/dev/null) == "$U_UID" ]] && own=1
+        if [[ $mode == remove && ( -e $U_HOME || -L $U_HOME ) ]]; then
+          # 꼭 있어야 해요: 홈 폴더를 지우기 전에 확인해요. 그 안에 다른 디스크가 연결돼 있으면 그 디스크 내용까지 지워져요.
+          (( own )) || u_die 3 "the home folder is not /home/$name (or not this account's): delete the account and keep the files"
+          awk -v h="$U_HOME" '$2 == h || index($2, h "/") == 1 { f = 1 } END { exit !f }' /proc/self/mounts \
+            && u_die 3 "a drive is mounted inside $U_HOME: unmount it, or keep the files"
+          [[ -z $(getent passwd | awk -F: -v h="$U_HOME" -v n="$name" '$6 == h && $1 != n') ]] || u_die 3 "another account uses $U_HOME"
+        else
+          mode=keep
+        fi
+        if [[ $mode == remove ]]; then userdel -r "$name" 2>&1; else userdel "$name" 2>&1; fi; rc=$?
+        (( rc == 8 )) && u_die 4 "$name is signed in"
+        if getent passwd "$name" >/dev/null; then u_die 1 "userdel failed ($rc)"; fi
+        # what the account leaves behind: its login picture and settings, and an automatic login as it
+        rm -f "/var/lib/AccountsService/users/$name" "/var/lib/AccountsService/icons/$name"
+        for f in /etc/sddm.conf.d/15-delay-autologin.conf /etc/sddm.conf.d/20-delay-nopass.conf; do
+          [[ -f $f ]] && grep -qxF "User=$name" "$f" && rm -f "$f"
+        done
+        if [[ $mode == keep ]]; then
+          # the kept folder is closed to everyone but root: the next new account gets the same uid number
+          # and would own (and read) these files
+          (( own )) && [[ -d $U_HOME && ! -L $U_HOME ]] && { chown root:root "$U_HOME"; chmod 700 "$U_HOME"; }
+          echo "user: $name deleted, $U_HOME kept"; exit 0
+        fi
+        [[ -e $U_HOME ]] && { echo "user: $name deleted, but $U_HOME could not be removed" >&2; exit 11; }
+        echo "user: $name deleted with $U_HOME"; exit 0 ;;
+    esac
+    ;;
+  *)
+    echo "usage: delay-sys-helper install|remove|upgrade|clean-cache|flatpak-lang|set-lang|enable-service|cpu-opt|gpu-setup|edition-full|proton-install|recovery|charge-limit|autologin|user-*|tools-* ..." >&2; exit 2 ;;
+esac
