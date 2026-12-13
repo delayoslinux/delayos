@@ -34,11 +34,11 @@ DelayStrap은 DelayOS 이미지에 들어 있지 않습니다(2026.12.07부터).
 | `/usr/share/delayos/apps/delaystrap/launch` (← `launch.c`) | 플레이 경로(C). 바탕 화면 항목, roblox:// 링크, 창의 플레이 버튼, Store가 씁니다. `delay-cache-build`가 설치된 시스템에서 정적 바이너리로 컴파일하고, 컴파일러가 없으면 `/usr/bin/delaystrap`으로의 링크가 됩니다 |
 | `/usr/bin/delaystrap` | 같은 동작의 bash 판(명령줄, 대체 경로) |
 | `/usr/bin/delay-strap` | 창(PySide6 + QML, prefork 서버로 빠르게 시작) |
-| `/usr/share/delayos/apps/delaystrap/dsback.py` | Sober 설정 파일, 실행 옵션, 바로 가기, 모드, 게임 목록 |
-| `/usr/share/delayos/apps/delaystrap/qml/` | 화면: 설정 마법사와 홈, 연동 기능, 배포, 외관, FastFlag 설정/편집기, 모드, 확장 기능, 관리자, 설정, 바로 가기, 뉴스, 정보 |
+| `/usr/share/delayos/apps/delaystrap/dsback.py` | Sober 설정 파일, 실행 옵션, 바로 가기, 게임 목록 |
+| `/usr/share/delayos/apps/delaystrap/qml/` | 화면: 설정 마법사와 홈, 연동 기능, 배포, 외관, FastFlag 설정/편집기, 확장 기능, 관리자, 설정, 바로 가기, 뉴스, 정보 |
 | `/usr/share/applications/org.delayos.delaystrap.desktop` | 시작 메뉴(게임), `x-scheme-handler/roblox`, `roblox-player` |
 | `/etc/xdg/mimeapps.list` | 두 스킴의 기본 앱 = DelayStrap. Sober의 desktop 파일도 같은 스킴을 등록하지만(VM에서 확인) 기본 앱 지정이 이깁니다 |
-| `~/.config/delaystrap/` | `launch.conf`(실행 옵션), `ui.json`(창), `games.json`, `mods.json`, `with.list`(함께 실행할 명령), `preset.done` |
+| `~/.config/delaystrap/` | `launch.conf`(실행 옵션), `ui.json`(창), `games.json`, `with.list`(함께 실행할 명령), `preset.done` |
 
 ## 플레이 경로
 
@@ -90,15 +90,21 @@ delay-game에서 Flatpak에 해당하는 것만 가져왔습니다.
 
 2025년 9월부터 Roblox는 허용 목록에 있는 플래그만 읽습니다(https://devforum.roblox.com/t/allowlist-for-local-client-configuration-via-fast-flags/3966569,
 Sober 문서도 같은 목록). FastFlag 설정 화면은 이 목록 중 Sober에서 의미가 있는 것만 보여 주고(Alt+Enter, DPI, D3D11 제외),
-편집기는 목록 밖의 이름도 보존하되 "무시됨"으로 표시합니다. FPS 해제(`DFIntTaskSchedulerTargetFps`), 모션 블러, 프레임 생성,
-원격 분석 차단은 목록에 없어 동작하지 않으므로 넣지 않았습니다. FPS 제한은 Roblox 게임 안의 "최대 프레임 속도"로 정합니다.
+편집기도 이 목록의 플래그만 넣을 수 있고, 저장할 때 목록에 없는 이름은 config.json에서 지웁니다(가져오기도 같음). FPS 해제(`DFIntTaskSchedulerTargetFps`), 모션 블러,
+프레임 생성, 원격 분석 차단은 목록에 없어 넣을 수 없습니다. FPS 제한은 Roblox 게임 안의 "최대 프레임 속도"로 정합니다.
 
-## 모드
+## 없앤 기능 (2026년 12월)
 
-Sober의 `~/.var/app/org.vinegarhq.Sober/data/sober/asset_overlay`에 있는 파일이 Roblox 앱의 같은 경로 파일 대신 쓰입니다
-(Sober Tips and Tricks). 커서: DelayOS가 직접 그린 두 가지 또는 사용자 PNG → `content/textures/Cursors/KeyboardMouse/ArrowCursor.png`,
-`ArrowFarCursor.png`(문서의 예와 같은 경로). 사망 효과음: 사용자의 .ogg → `content/sounds/ouch.ogg`(Roblox 앱의 경로, Sober 문서에는
-없음, 미확인). Roblox의 옛 효과음·배경은 Roblox 저작물이라 넣지 않습니다.
+Roblox가 2026년 12월 11일 서드파티 앱·실행기 규칙을 다시 알렸습니다
+(https://devforum.roblox.com/t/a-reminder-about-third-party-apps-launchers-and-extensions/5027773).
+이 규칙은 앱 파일이나 에셋 바꾸기(커서, 글꼴 등)를 허용하지 않고, 로컬 설정은 허용 목록에 있는 성능 설정만 허용합니다.
+그래서 DelayStrap 1.1에서 다음을 없앴습니다.
+
+- **모드**(Sober `asset_overlay`로 커서·사망 효과음 바꾸기): 업데이트 후 처음 실행할 때, DelayStrap이 넣었던 파일만 한 번 지웁니다
+  (`mods.json`에 기록된 커서 두 파일과 `content/sounds/ouch.ogg`, 그 뒤에 바뀌지 않은 것만). 사용자가 직접 넣은 다른 파일은 그대로 둡니다.
+- **Roblox 설정 · FPS**(GlobalBasicSettings_13.xml 직접 편집): 최대 프레임 속도, 소리, 마우스 감도는 Roblox 게임 안의 설정에서 바꿉니다.
+  예전에 만든 백업(`.delayos-orig`, `.delayos-bak`)은 지우지 않습니다.
+- **FastFlag 편집기의 직접 입력**: 허용 목록의 플래그만 고를 수 있습니다.
 
 ## 하지 않는 것과 이유
 
@@ -113,8 +119,8 @@ Sober의 `~/.var/app/org.vinegarhq.Sober/data/sober/asset_overlay`에 있는 파
 | 서버 고르기(Matchmaker), 계정 전환, 아바타 카탈로그, 최근 게임 | Roblox 웹 API와 로그인 쿠키(.ROBLOSECURITY)가 필요. 쿠키를 다루지 않습니다 |
 | Snap Tap(SOCD) | uinput 입력 재매핑 데몬이 필요하고 안티치트가 문제 삼을 수 있음 |
 | 포커스 없을 때 음소거, 헤드셋 음량, 음악 플레이어, 게임 기록, 활동 추적 | 상주 감시 프로세스가 필요(게임 중 CPU 0% 원칙). Sober 로그 형식이 문서화되어 있지 않음 |
-| Roblox 전역 설정(GlobalBasicSettings_13.xml) | DelayStrap의 "Roblox 설정 · FPS" 페이지에서 편집합니다(프레임 제한 30~240/해제, 소리·마우스 감도 등, 전체 항목 검색 편집, 원본 복원). Roblox가 꺼져 있을 때만 저장하며 원본은 `.delayos-orig`로 백업합니다 |
-| 오버레이(크로스헤어, 시계, 색 필터, 프레임 생성), GameBanana 모드 팩 | 아직 없음. 프레임 생성은 지연 목표에 반하므로 넣지 않습니다 |
+| Roblox 전역 설정(GlobalBasicSettings_13.xml) 편집, 커서·효과음 모드, GameBanana 모드 팩 | Roblox 서드파티 앱 규칙(2026-12-11). 위 "없앤 기능" 참고 |
+| 오버레이(크로스헤어, 시계, 색 필터, 프레임 생성) | 아직 없음. 프레임 생성은 지연 목표에 반하므로 넣지 않습니다 |
 | 창 배경 효과(Mica/Acrylic) | Windows 전용. DelayOS 강조색과 밝게/어둡게를 따릅니다 |
 
 ## 약한 PC

@@ -255,6 +255,12 @@ int main(int argc, char **argv) {
         if (exists(cfg)) { char *v[] = {"/usr/bin/python3", "-I", BACK, "first-run", NULL}; run_wait(v); }
     }
 
+    /* once, after the update that removed the 모드 page (Roblox's rules of 2026-12-11): the cursor / death-sound files
+     * DelayStrap had put into Sober's asset_overlay are removed (dsback.mods_cleanup; the user's own files stay).
+     * One stat() when mods.json is gone, which it is after the cleanup. */
+    snprintf(path, sizeof path, "%s/mods.json", conf);
+    if (exists(path)) { char *v[] = {"/usr/bin/python3", "-I", BACK, "mods-cleanup", NULL}; run_wait(v); }
+
     /* launch.conf: key=value lines written by the window */
     char vsync[8] = "0", gamescope[8] = "0", kill[8] = "0", nvframes[8] = "1", nvthreaded[8] = "", cpus[128] = "", mem[16] = "";
     char mangohud[8] = "0", xwayland[8] = "0", hist[8] = "1", notify_join[8] = "0", notify[8] = "1";

@@ -79,6 +79,11 @@ FFLAGS = {
     "FFlagDebugGraphicsPreferOpenGL": ("bool", 0, 1, tr("OpenGL 우선")),
     "FIntGrassMovementReducedMotionFactor": ("int", 0, 100, tr("풀 흔들림 줄이기")),
 }
+# Every allowlisted name (the three above that do nothing in Sober are allowed, not offered). Roblox ignores any other
+# flag, and its rules for third-party apps (devforum.roblox.com/t/5027773, 2026-12-11) allow only allowlisted local
+# performance settings: DelayStrap writes nothing else into config.json and drops other names whenever it saves.
+FFLAG_ALLOWLIST = frozenset(FFLAGS) | {"FFlagHandleAltEnterFullscreenManually", "DFFlagDisableDPIScale",
+                                       "FFlagDebugGraphicsPreferD3D11"}
 
 # Presets: Sober keys + Fast Flags (None = remove the flag) + DelayOS launch options
 PRESETS = {
@@ -169,6 +174,8 @@ def _version(d):
 
 
 def status():
+    if os.path.exists(MODS_STATE):  # once, on the first start of this version: see mods_cleanup
+        mods_cleanup()
     d = _deploy_dir()
     cfg, err = _read_cfg()
     opts = read_opts()
@@ -223,7 +230,7 @@ def _fflag_view(cfg):
         return []
     man = _manifest(ff)
     return [{"name": k, "value": ff[k] if isinstance(ff[k], (bool, int, float, str)) else json.dumps(ff[k]),
-             "known": k in FFLAGS, "managed": k in man} for k in sorted(ff)]
+             "known": k in FFLAG_ALLOWLIST, "managed": k in man} for k in sorted(ff)]
 
 
 # ---- Fast Flag manifest: which flags in config.json are DelayStrap's --------------------------------------
@@ -265,11 +272,11 @@ def _modify_flags(fn):
             ff = cfg["fflags"] = {}
         man = _manifest(ff)
         fn(ff, man, cfg)
-        box["man"] = man & set(ff)
+        box["man"], box["ff"] = man, ff
     with _LOCK:
         r = _modify_locked(f)
         if r["ok"]:
-            _save_manifest(box["man"])
+            _save_manifest(box["man"] & set(box["ff"]))      # after _modify_locked dropped what is not allowlisted
     return r
 
 
@@ -318,11 +325,15 @@ def _modify_locked(fn):
         cfg = dict(SOBER_DEFAULTS)
         cfg["fflags"] = {}
     fn(cfg)
+    ff = cfg.get("fflags")
+    dropped = [n for n in ff if n not in FFLAG_ALLOWLIST] if isinstance(ff, dict) else []
+    for n in dropped:               # Roblox's rules: only allowlisted flags (see FFLAG_ALLOWLIST)
+        ff.pop(n)
     try:
         _write_cfg(cfg)
     except OSError as e:
         return {"ok": False, "error": tr("저장하지 못했습니다: %s") % e}
-    return {"ok": True}
+    return {"ok": True, "dropped": len(dropped)}
 
 
 def set_key(key, value):
@@ -340,17 +351,9 @@ def set_key(key, value):
 
 
 def _coerce_flag(name, value):
-    spec = FFLAGS.get(name)
-    if spec is None:                # not on the allowlist: keep what the user typed (Roblox ignores it)
-        if isinstance(value, str):
-            s = value.strip()
-            if s.lower() in ("true", "false"):
-                return s.lower() == "true"
-            try:
-                return int(s)
-            except ValueError:
-                return s
-        return value
+    if name not in FFLAG_ALLOWLIST:  # Roblox ignores it and its rules allow only allowlisted flags
+        raise ValueError(name)
+    spec = FFLAGS.get(name, ("bool", 0, 1, ""))     # the three allowlisted ones not offered are all FFlag/DFFlag
     if spec[0] == "bool":
         return value if isinstance(value, bool) else str(value).strip().lower() in ("1", "true", "on")
     n = int(float(value))
@@ -361,6 +364,8 @@ def set_fflag(name, value):
     name = str(name).strip()
     if not _flag_name_ok(name):
         return {"ok": False, "error": tr("이름이 올바르지 않습니다")}
+    if name not in FFLAG_ALLOWLIST:
+        return {"ok": False, "error": tr("Roblox 허용 목록에 없는 플래그입니다")}
     try:
         v = _coerce_flag(name, value)
     except (TypeError, ValueError, OverflowError):
@@ -382,6 +387,8 @@ def set_fflags(changes):
         if v is not None:               # same name rule as set_fflag for new values (removing any name is fine)
             if not _flag_name_ok(n):
                 return {"ok": False, "error": tr("이름이 올바르지 않습니다")}
+            if n not in FFLAG_ALLOWLIST:
+                return {"ok": False, "error": tr("Roblox 허용 목록에 없는 플래그입니다")}
             try:
                 vals[n] = _coerce_flag(n, v)
             except (TypeError, ValueError, OverflowError):
@@ -422,7 +429,7 @@ def export_fflags(path):
     if err:
         return {"ok": False, "error": err}
     ff = cfg.get("fflags")
-    ff = ff if isinstance(ff, dict) else {}
+    ff = {k: v for k, v in ff.items() if k in FFLAG_ALLOWLIST} if isinstance(ff, dict) else {}
     try:
         with open(str(path), "w", encoding="utf-8") as f:
             json.dump(ff, f, ensure_ascii=False, indent=4, sort_keys=True)
@@ -435,7 +442,8 @@ def export_fflags(path):
 def import_fflags(path):
     """Flags from a JSON file: {name: value} or {"fflags": {name: value}}. Each one is checked like a flag typed
     into the editor (name rule, allowlisted flags clamped to their range); what does not pass is left out and
-    counted. Flags that are already set and not in the file stay."""
+    counted. A name that is not on Roblox's allowlist is left out (counted in "ignored"). Flags that are already
+    set and not in the file stay."""
     try:
         if os.path.getsize(str(path)) > 1 << 20:
             return {"ok": False, "error": tr("파일이 너무 큽니다")}
@@ -447,13 +455,16 @@ def import_fflags(path):
         doc = doc["fflags"]
     if not isinstance(doc, dict):
         return {"ok": False, "error": tr("FastFlag JSON 파일이 아닙니다")}
-    vals, skipped = {}, 0
+    vals, skipped, ignored = {}, 0, 0
     for n, v in doc.items():
         if len(vals) >= 500:
             skipped += 1
             continue
         if isinstance(n, str):
             n = n.strip()
+        if n not in FFLAG_ALLOWLIST:    # left out: Roblox ignores it and its rules allow only allowlisted flags
+            ignored += 1
+            continue
         ok = _flag_name_ok(n) and isinstance(v, (bool, int, float, str)) and not (isinstance(v, str) and len(v) > 200)
         if ok and isinstance(v, float) and (v != v or abs(v) == float("inf")):      # NaN, Infinity: not JSON
             ok = False
@@ -465,14 +476,14 @@ def import_fflags(path):
         if not ok:
             skipped += 1
     if not vals:
-        return {"ok": False, "error": tr("가져올 수 있는 플래그가 없습니다")}
+        return {"ok": False, "error": tr("가져올 수 있는 플래그가 없습니다"), "ignored": ignored}
 
     def f(ff, man, _cfg):
         ff.update(vals)
         man.update(vals)
     r = _modify_flags(f)
     if r["ok"]:
-        r.update({"count": len(vals), "skipped": skipped, "ignored": len([n for n in vals if n not in FFLAGS])})
+        r.update({"count": len(vals), "skipped": skipped, "ignored": ignored})
     return r
 
 
@@ -761,121 +772,53 @@ def set_start_menu(on):
         return {"ok": False, "error": str(e)}
 
 
-# ---- mods (Sober's asset_overlay: files there are used over the Roblox APK's own assets) -----------
+# ---- the removed 모드 feature: one-time cleanup of what DelayStrap put into Sober's asset_overlay ---------
+# DelayStrap (up to 2026-12) could replace Roblox's mouse cursor and death sound through Sober's asset_overlay.
+# Roblox's rules for third-party apps (devforum.roblox.com/t/5027773, 2026-12-11) do not allow replacing the
+# app's assets (cursors, fonts and the like), so the feature is gone. This removes only the files DelayStrap
+# wrote there, as mods.json recorded them, and only when they were not changed after DelayStrap wrote them
+# (newer than mods.json = the user put their own file there later): everything else in asset_overlay is the
+# user's and stays. mods.json is removed afterwards, so this runs once; with no mods.json it does nothing.
 OVERLAY = os.path.join(VAR, "data/sober/asset_overlay")
-CURSOR_DIR = "content/textures/Cursors/KeyboardMouse"     # documented in Sober's Tips and Tricks
-CURSORS = ("ArrowCursor.png", "ArrowFarCursor.png")
-DEATH = "content/sounds/ouch.ogg"                         # Roblox's death sound path (not in Sober's docs)
+_MOD_FILES = {"cursor": ("content/textures/Cursors/KeyboardMouse/ArrowCursor.png",
+                         "content/textures/Cursors/KeyboardMouse/ArrowFarCursor.png"),
+              "death": ("content/sounds/ouch.ogg",)}
 MODS_STATE = os.path.join(CONF_DIR, "mods.json")
-# DelayOS's own cursor artwork (original, docs/ko/icon-style.md colours). 64x64, hot spot top-left like Roblox's.
-CURSOR_SVG = {
-    "delayos": ('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">'
-                '<path d="M17 12v34l9-8.5 6.5 14 6-2.8-6.4-13.6H44Z" fill="#0A1030" opacity=".35" transform="translate(1.5 2)"/>'
-                '<path d="M17 12v34l9-8.5 6.5 14 6-2.8-6.4-13.6H44Z" fill="#fff" stroke="#141A2E" stroke-width="2.6" '
-                'stroke-linejoin="round"/><path d="M21 21v15l5.5-5H34Z" fill="#4D6BFE"/></svg>'),
-    "dot": ('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">'
-            '<circle cx="32" cy="32" r="7" fill="#fff" stroke="#141A2E" stroke-width="2.4"/>'
-            '<circle cx="32" cy="32" r="2.6" fill="#4D6BFE"/></svg>'),
-}
 
 
-def _mods_state():
+def mods_cleanup():
     try:
+        st_time = os.path.getmtime(MODS_STATE)
         with open(MODS_STATE, encoding="utf-8") as f:
-            d = json.load(f)
-            return d if isinstance(d, dict) else {}
-    except (OSError, ValueError):
-        return {}
-
-
-def _save_mods_state(d):
-    os.makedirs(CONF_DIR, exist_ok=True)
-    with open(MODS_STATE, "w", encoding="utf-8") as f:
-        json.dump(d, f, ensure_ascii=False)
-
-
-def mods():
-    st = _mods_state()
-    return {"cursor": st.get("cursor", "default"), "cursorFile": st.get("cursorFile", ""),
-            "death": st.get("death", ""), "overlay": OVERLAY, "overlayFiles": _overlay_count()}
-
-
-def _overlay_count():
-    n = 0
-    for _r, _d, fs in os.walk(OVERLAY):
-        n += len(fs)
-    return n
-
-
-def _render_svg(svg, out):
-    from PySide6.QtCore import QByteArray
-    from PySide6.QtGui import QImage, QPainter, QColor
-    from PySide6.QtSvg import QSvgRenderer
-    r = QSvgRenderer(QByteArray(svg.encode()))
-    img = QImage(64, 64, QImage.Format_ARGB32_Premultiplied)
-    img.fill(QColor(0, 0, 0, 0))
-    p = QPainter(img)
-    r.render(p)
-    p.end()
-    if not img.save(out, "PNG"):
-        raise OSError("cannot write " + out)
-
-
-def set_cursor(style, path=""):
-    """style: default (Roblox's own) | delayos | dot | file (the user's own PNG)."""
-    d = os.path.join(OVERLAY, CURSOR_DIR)
+            st = json.load(f)
+    except OSError:
+        return {"ok": True, "removed": 0}          # nothing was ever set (or already cleaned up)
+    except ValueError:
+        st = {}
+    st = st if isinstance(st, dict) else {}
+    ours = []
+    if st.get("cursor") not in (None, "", "default"):
+        ours += _MOD_FILES["cursor"]
+    if st.get("death"):
+        ours += _MOD_FILES["death"]
+    removed = 0
+    for rel in ours:
+        p = os.path.join(OVERLAY, rel)
+        try:
+            if os.path.isfile(p) and not os.path.islink(p) and os.path.getmtime(p) <= st_time + 2:
+                os.remove(p)
+                removed += 1
+                d = os.path.dirname(p)          # the folders DelayStrap made for them, while they are empty
+                while d.startswith(OVERLAY + os.sep):
+                    os.rmdir(d)
+                    d = os.path.dirname(d)
+        except OSError:
+            pass                                # a folder with the user's files in it stays (rmdir fails)
     try:
-        for n in CURSORS:
-            if os.path.exists(os.path.join(d, n)):
-                os.remove(os.path.join(d, n))
-        if style in CURSOR_SVG:
-            os.makedirs(d, exist_ok=True)
-            for n in CURSORS:
-                _render_svg(CURSOR_SVG[style], os.path.join(d, n))
-        elif style == "file":
-            if not path.lower().endswith(".png") or not os.path.isfile(path):
-                return {"ok": False, "error": tr("PNG 파일을 고르세요")}
-            os.makedirs(d, exist_ok=True)
-            for n in CURSORS:
-                shutil.copyfile(path, os.path.join(d, n))
-        elif style != "default":
-            return {"ok": False}
-    except (OSError, ImportError) as e:
-        return {"ok": False, "error": str(e)}
-    st = _mods_state()
-    st["cursor"], st["cursorFile"] = style, path if style == "file" else ""
-    _save_mods_state(st)
-    return {"ok": True}
-
-
-def set_death_sound(path):
-    """The user's own .ogg as the death sound ("" = Roblox's own). DelayOS ships no Roblox sounds."""
-    dst = os.path.join(OVERLAY, DEATH)
-    try:
-        if not path:
-            if os.path.exists(dst):
-                os.remove(dst)
-        else:
-            if not path.lower().endswith(".ogg") or not os.path.isfile(path):
-                return {"ok": False, "error": tr(".ogg 파일을 고르세요")}
-            os.makedirs(os.path.dirname(dst), exist_ok=True)
-            shutil.copyfile(path, dst)
-    except OSError as e:
-        return {"ok": False, "error": str(e)}
-    st = _mods_state()
-    st["death"] = path
-    _save_mods_state(st)
-    return {"ok": True}
-
-
-def clear_mods():
-    try:
-        if os.path.isdir(OVERLAY):
-            shutil.rmtree(OVERLAY)
-        _save_mods_state({})
-        return {"ok": True}
-    except OSError as e:
-        return {"ok": False, "error": str(e)}
+        os.remove(MODS_STATE)
+    except OSError:
+        pass
+    return {"ok": True, "removed": removed}
 
 
 # ---- game shortcuts (roblox:// deep links of the Roblox app, which Sober runs) ----------------------
@@ -1063,7 +1006,7 @@ def import_profile(path):
         if not r["ok"]:
             return r
         ff = doc["sober"].get("fflags")     # a profile the user chose to import: its flags are DelayStrap's
-        _save_manifest(set(ff) if isinstance(ff, dict) else set())
+        _save_manifest(set(ff) & FFLAG_ALLOWLIST if isinstance(ff, dict) else set())
     if isinstance(doc.get("opts"), dict):
         o = read_opts()
         # 12-10: checked like set_opt: a profile from another PC (cpus=8-15 on a 4-core PC) made taskset fail and Play did nothing
@@ -1142,149 +1085,6 @@ def set_handler():
 
 def logs_dir():
     return LOGS if os.path.isdir(LOGS) else (VAR if os.path.isdir(VAR) else HOME)
-
-
-# ---- Roblox's own settings file (GlobalBasicSettings_13.xml) ------------------------------------------
-# Sober keeps the Roblox client's settings here (frame rate cap, graphics level, volume, mouse ...). The file
-# only exists after Roblox ran once, and Sober hangs when it is missing, so it is never created here.
-# The XML is edited as text (one value replaced in place): every other byte stays as Roblox wrote it, and
-# a copy of the first original (.delayos-orig) and of the state before each write (.delayos-bak) is kept.
-# Roblox must not be running: it writes the file back when it exits and would undo the change.
-GBS = os.path.join(VAR, "data/sober/appData/GlobalBasicSettings_13.xml")
-_GLOCK = threading.Lock()
-# friendly name, type, min, max, Korean text (the editor also lists every other simple property in the file)
-GBS_KNOWN = {
-    "FramerateCap": ("int", -1, 100000, tr("최대 프레임 속도 (0 또는 -1 = 제한 없음)")),
-    "GraphicsQualityLevel": ("int", 1, 21, tr("그래픽 품질 단계 1~21")),
-    "MasterVolume": ("float", 0, 1, tr("전체 소리 크기 0~1")),
-    "MouseSensitivity": ("float", 0.01, 10, tr("마우스 감도")),
-}
-_GBS_PROP = None
-
-
-# 주의(성능): 이걸 바꾸면 느려져요 — re 는 처음 쓸 때만 불러오고, 한 번 만든 패턴은 계속 다시 써요
-def _gbs_prop():
-    global _GBS_PROP
-    if _GBS_PROP is None:
-        import re
-        # <int name="FramerateCap">144</int>   (simple one-line properties only; Vector2 and the like are left alone)
-        _GBS_PROP = re.compile(r'<(int|int64|bool|float|double|string|token)\s+name="([A-Za-z0-9_]+)">([^<]*)</\1>')
-    return _GBS_PROP
-
-
-def _gbs_text():
-    with open(GBS, encoding="utf-8", errors="surrogateescape", newline="") as f:
-        return f.read()
-
-
-def gbs_status():
-    """{exists, path, running, items: [{name, type, value, known, hint}]} for the editor page."""
-    res = {"path": GBS, "exists": os.path.exists(GBS), "running": _sober_running(), "items": []}
-    if not res["exists"]:
-        return res
-    try:
-        text = _gbs_text()
-    except OSError as e:
-        res["error"] = str(e)
-        return res
-    import html
-    for m in _gbs_prop().finditer(text):
-        typ, name, val = m.group(1), m.group(2), html.unescape(m.group(3))
-        k = GBS_KNOWN.get(name)
-        res["items"].append({"name": name, "type": typ, "value": val, "known": k is not None, "hint": k[3] if k else ""})
-    return res
-
-
-def _sober_running():
-    import subprocess
-    try:
-        # exact process names (pgrep -f would also match any shell whose command line merely mentions Sober)
-        return subprocess.run(["pgrep", "-x", "sober"], capture_output=True, timeout=5).returncode == 0
-    except (OSError, subprocess.SubprocessError):
-        return False
-
-
-def _gbs_fmt(typ, value):
-    value = str(value).strip()
-    if typ in ("int", "int64"):
-        return str(int(float(value)))
-    if typ in ("float", "double"):
-        if float(value) != float(value) or abs(float(value)) == float("inf"):
-            raise ValueError("finite")
-        return repr(round(float(value), 6))
-    if typ == "bool":
-        if value.lower() in ("1", "true", "on", "yes"):
-            return "true"
-        if value.lower() in ("0", "false", "off", "no"):
-            return "false"
-        raise ValueError("bool")
-    if typ == "token":
-        return str(int(value))
-    import html
-    return html.escape(value, quote=False)
-
-
-def gbs_set(name, value):
-    """Replace one property's value in place. Returns {ok, error?}."""
-    import re
-    if not re.fullmatch(r"[A-Za-z0-9_]+", str(name)):
-        return {"ok": False, "error": tr("이름이 올바르지 않습니다")}
-    with _GLOCK:
-        if not os.path.exists(GBS):
-            return {"ok": False, "error": tr("Roblox 설정 파일이 아직 없습니다. 게임을 한 번 실행한 뒤 닫고 다시 여세요.")}
-        if _sober_running():
-            return {"ok": False, "error": tr("Roblox가 실행 중입니다. 게임을 끝낸 뒤 바꾸세요(실행 중에 바꾸면 Roblox가 종료할 때 덮어씁니다).")}
-        try:
-            text = _gbs_text()
-        except OSError as e:
-            return {"ok": False, "error": str(e)}
-        hit = None
-        for m in _gbs_prop().finditer(text):
-            if m.group(2) == name:
-                hit = m
-                break
-        if hit is None:
-            return {"ok": False, "error": tr("이 설정은 파일에 없습니다")}
-        typ = hit.group(1)
-        try:
-            new = _gbs_fmt(typ, value)
-            k = GBS_KNOWN.get(name)
-            if k and typ in ("int", "float"):
-                x = float(new)
-                if not (k[1] <= x <= k[2]):
-                    return {"ok": False, "error": tr("%s ~ %s 사이여야 합니다") % (k[1], k[2])}
-        except (ValueError, TypeError, OverflowError):
-            return {"ok": False, "error": tr("값이 올바르지 않습니다")}
-        # 값 한 군데만 글자 그대로 바꿔 끼워요. XML 을 통째로 다시 만들면 Roblox 가 쓴 나머지 내용이 달라져요
-        out = text[:hit.start(3)] + new + text[hit.end(3):]
-        try:
-            orig = GBS + ".delayos-orig"
-            if not os.path.exists(orig):
-                shutil.copy2(GBS, orig)
-            shutil.copy2(GBS, GBS + ".delayos-bak")
-            tmp = GBS + ".delayos-tmp"
-            with open(tmp, "w", encoding="utf-8", errors="surrogateescape", newline="") as f:
-                f.write(out)
-                f.flush()
-                os.fsync(f.fileno())
-            os.replace(tmp, GBS)
-        except OSError as e:
-            return {"ok": False, "error": tr("저장하지 못했습니다: %s") % e}
-    return {"ok": True}
-
-
-def gbs_restore():
-    bak = GBS + ".delayos-bak"
-    with _GLOCK:
-        if not os.path.exists(bak):
-            return {"ok": False, "error": tr("백업이 없습니다")}
-        if _sober_running():
-            return {"ok": False, "error": tr("Roblox가 실행 중입니다")}
-        try:
-            shutil.copy2(bak, GBS)
-        except OSError as e:
-            return {"ok": False, "error": str(e)}
-    return {"ok": True}
 
 
 # ---- MangoHud overlay inside the sandbox --------------------------------------------------------------------
@@ -1473,6 +1273,9 @@ if __name__ == "__main__":
     import sys
     if sys.argv[1:] == ["health"]:
         print(json.dumps(health(), ensure_ascii=False, indent=1))
+        sys.exit(0)
+    if sys.argv[1:] == ["mods-cleanup"]:
+        print(json.dumps(mods_cleanup()))
         sys.exit(0)
     if sys.argv[1:] == ["first-run"]:
         r = first_run()

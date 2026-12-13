@@ -7,15 +7,15 @@ import DelayUI
 import DelaySys
 
 // Fast Flags: the "fflags" object of Sober's config.json. Since September 2025 Roblox reads only the flags
-// on its allowlist; the add list offers exactly those (Sober's Tips and Tricks page lists the same set).
-// A flag that is not on the list is kept (it may be the user's) and marked "무시됨".
+// on its allowlist, and its rules for third-party apps (2026-12-11) allow only those: the add list offers exactly
+// those, and dsback drops every other name from config.json when it saves (such a row says so until then).
 // x.managed (dsback's flags-manifest.json): DelayStrap wrote the flag. A flag the user typed into config.json by
 // hand is shown too, but 모두 삭제 leaves it alone and its 삭제 button asks first.
 Page {
     id: pg
     icon: "g:terminal"
     title: qsTr("FastFlag 편집기")
-    subtitle: qsTr("Roblox 엔진 옵션입니다. Roblox가 허용한 플래그만 적용되고, 나머지는 무시됩니다.")
+    subtitle: qsTr("Roblox 엔진 옵션입니다. Roblox가 허용한 플래그만 쓸 수 있습니다.")
     property var known: app.st.known || []
     property var flags: app.st.fflags || []
     property int pick: 0
@@ -30,7 +30,7 @@ Page {
 
     function save(name, value) {
         app.call("dsback.set_fflag", [name, value], function(r) {
-            if (r && r.ok) { app.load(); toast.show(r.known ? qsTr("저장했습니다") : qsTr("저장했습니다(허용 목록에 없어 무시됩니다)"), "g:check") }
+            if (r && r.ok) { app.load(); toast.show(qsTr("저장했습니다"), "g:check") }
             else toast.show((r && r.error) || qsTr("저장하지 못했습니다"), "g:cross")
         })
     }
@@ -52,10 +52,10 @@ Page {
         onAccepted: app.call("dsback.import_fflags", [pg.path(selectedFile)], function(r) {
             if (r && r.ok) {
                 var t = qsTr("플래그 ") + r.count + qsTr("개를 가져왔습니다")
-                if (r.ignored > 0) t += qsTr(" · 허용 목록에 없어 무시되는 것 ") + r.ignored + qsTr("개")
+                if (r.ignored > 0) t += qsTr(" · 허용 목록에 없어 뺀 것 ") + r.ignored + qsTr("개")
                 if (r.skipped > 0) t += qsTr(" · 형식이 맞지 않아 뺀 것 ") + r.skipped + qsTr("개")
                 toast.show(t, "g:check")
-            } else toast.show((r && r.error) || qsTr("가져오지 못했습니다"), "g:cross")
+            } else toast.show(((r && r.error) || qsTr("가져오지 못했습니다")) + (r && r.ignored > 0 ? qsTr(" · 허용 목록에 없어 뺀 것 ") + r.ignored + qsTr("개") : ""), "g:cross")
             app.load() }) }
     // one click used to delete every flag at once, the user's own ones too
     SDialog {
@@ -80,7 +80,7 @@ Page {
             icon: modelData.known ? "g:check" : "g:cross"
             iconColor: modelData.known ? Theme.success : Theme.dangerText
             title: modelData.name
-            subtitle: (modelData.known ? ((pg.known.filter(function(k) { return k.name === modelData.name })[0] || {}).desc || "") : qsTr("Roblox 허용 목록에 없어 무시됩니다"))
+            subtitle: (modelData.known ? ((pg.known.filter(function(k) { return k.name === modelData.name })[0] || {}).desc || qsTr("Roblox 허용 목록 · Sober에서는 효과 없음")) : qsTr("Roblox 허용 목록에 없어 다음 저장 때 지워집니다"))
                       + (modelData.managed === false ? qsTr(" · config.json에 직접 넣은 플래그") : "")
             RowLayout {
                 spacing: 8
@@ -110,14 +110,8 @@ Page {
                           onClicked: pg.save(pg.spec.name, pg.spec.type === "bool" ? boolVal.checked : val.text) }
             }
             SText { role: "sub"; Layout.fillWidth: true; wrapMode: Text.Wrap; text: pg.spec ? pg.spec.desc : "" }
-            RowLayout {
-                spacing: 8; Layout.fillWidth: true
-                SField { id: custom; Layout.fillWidth: true; search: false; placeholder: qsTr("직접 입력: 플래그 이름") }
-                SField { id: customVal; implicitWidth: 110; search: false; placeholder: qsTr("값") }
-                SButton { text: qsTr("추가"); enabled: custom.text !== "" && customVal.text !== ""; onClicked: pg.save(custom.text, customVal.text) }
-            }
             SText { role: "sub"; Layout.fillWidth: true; wrapMode: Text.Wrap
-                text: qsTr("허용 목록: devforum.roblox.com (2025년 9월). FPS 해제(DFIntTaskSchedulerTargetFps)는 목록에 없어 동작하지 않습니다.") }
+                text: qsTr("허용 목록: devforum.roblox.com (2025년 9월). Roblox의 서드파티 앱 규칙(2026년 12월 11일)에 따라 목록에 없는 플래그(FPS 해제 등)는 넣을 수 없고, 저장할 때 config.json에서 지워집니다.") }
         }
     }
 }

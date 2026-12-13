@@ -34,11 +34,11 @@ on first run. Roblox for Windows does not run under Wine because of the Hyperion
 | `/usr/share/delayos/apps/delaystrap/launch` (← `launch.c`) | The play path (C). Used by the desktop entry, roblox:// links, the window's Play button, and the Store. `delay-cache-build` compiles it as a static binary on the installed system, and if there is no compiler it becomes a link to `/usr/bin/delaystrap` |
 | `/usr/bin/delaystrap` | A bash version with the same behavior (command line, fallback path) |
 | `/usr/bin/delay-strap` | The window (PySide6 + QML, starts fast via the prefork server) |
-| `/usr/share/delayos/apps/delaystrap/dsback.py` | Sober config file, launch options, shortcuts, mods, game list |
-| `/usr/share/delayos/apps/delaystrap/qml/` | Screens: setup wizard and Home, integrations, deployment, appearance, FastFlag settings/editor, mods, extensions, administrator, settings, shortcuts, news, about |
+| `/usr/share/delayos/apps/delaystrap/dsback.py` | Sober config file, launch options, shortcuts, game list |
+| `/usr/share/delayos/apps/delaystrap/qml/` | Screens: setup wizard and Home, integrations, deployment, appearance, FastFlag settings/editor, extensions, administrator, settings, shortcuts, news, about |
 | `/usr/share/applications/org.delayos.delaystrap.desktop` | Start menu (Games), `x-scheme-handler/roblox`, `roblox-player` |
 | `/etc/xdg/mimeapps.list` | Default app for both schemes = DelayStrap. Sober's desktop file registers the same schemes too (checked in a VM), but the default-app assignment wins |
-| `~/.config/delaystrap/` | `launch.conf` (launch options), `ui.json` (window), `games.json`, `mods.json`, `with.list` (commands to run alongside), `preset.done` |
+| `~/.config/delaystrap/` | `launch.conf` (launch options), `ui.json` (window), `games.json`, `with.list` (commands to run alongside), `preset.done` |
 
 ## Play path
 
@@ -90,15 +90,21 @@ The settings screen covers all documented keys: `use_opengl` (renderer), `graphi
 
 Since September 2025, Roblox reads only flags on an allowlist (https://devforum.roblox.com/t/allowlist-for-local-client-configuration-via-fast-flags/3966569;
 the Sober docs list the same). The FastFlag settings screen shows only those on this list that are meaningful in Sober (excluding Alt+Enter, DPI, D3D11),
-and the editor preserves names outside the list but marks them "ignored". FPS unlock (`DFIntTaskSchedulerTargetFps`), motion blur, frame generation, and
-telemetry blocking are not on the list and do not work, so they were not included. The FPS cap is set with "Max frame rate" inside a Roblox game.
+and the editor also adds only flags on this list; when it saves, names not on the list are removed from config.json (import does the same). FPS unlock
+(`DFIntTaskSchedulerTargetFps`), motion blur, frame generation and telemetry blocking are not on the list and cannot be added. The FPS cap is set with "Max frame rate" inside a Roblox game.
 
-## Mods
+## Removed features (December 2026)
 
-Files in Sober's `~/.var/app/org.vinegarhq.Sober/data/sober/asset_overlay` are used in place of files at the same path in the Roblox app
-(Sober Tips and Tricks). Cursors: either of two drawn by DelayOS itself or a user PNG → `content/textures/Cursors/KeyboardMouse/ArrowCursor.png`,
-`ArrowFarCursor.png` (the same paths as the example in the docs). Death sound: the user's .ogg → `content/sounds/ouch.ogg` (the path in the Roblox app, not in the
-Sober docs, unverified). Roblox's old sound effects and backgrounds are Roblox's works, so they are not included.
+On 2026-12-11 Roblox restated its rules for third-party apps and launchers
+(https://devforum.roblox.com/t/a-reminder-about-third-party-apps-launchers-and-extensions/5027773).
+The rules do not allow changing the app's files or assets (cursors, fonts and so on), and allow only allowlisted local performance settings.
+DelayStrap 1.1 therefore removed:
+
+- **Mods** (cursor and death sound through Sober's `asset_overlay`): on the first start after the update, only the files DelayStrap had put there
+  are deleted once (the two cursor files and `content/sounds/ouch.ogg` recorded in `mods.json`, and only if unchanged since). Other files the user put there stay.
+- **Roblox Settings · FPS** (editing GlobalBasicSettings_13.xml directly): set the max frame rate, sound and mouse sensitivity in Roblox's in-game settings.
+  Earlier backups (`.delayos-orig`, `.delayos-bak`) are not deleted.
+- **Free-text names in the FastFlag editor**: only allowlisted flags can be chosen.
 
 ## What it does not do, and why
 
@@ -113,8 +119,8 @@ Sober docs, unverified). Roblox's old sound effects and backgrounds are Roblox's
 | Server picker (Matchmaker), account switching, avatar catalog, recent games | Needs the Roblox web API and the login cookie (.ROBLOSECURITY). We do not handle cookies |
 | Snap Tap (SOCD) | Needs a uinput input-remapping daemon and anti-cheat may object |
 | Mute when unfocused, headset volume, music player, game history, activity tracking | Needs a resident watcher process (principle of 0% CPU during games). The Sober log format is not documented |
-| Roblox global settings (GlobalBasicSettings_13.xml) | Edited in DelayStrap's "Roblox Settings · FPS" page (Korean: "Roblox 설정 · FPS") (frame cap 30–240/unlimited, sound, mouse sensitivity, etc., full-item search editing, restoring the original). It saves only while Roblox is closed and backs up the original as `.delayos-orig` |
-| Overlays (crosshair, clock, color filter, frame generation), GameBanana mod packs | Not available yet. Frame generation works against the latency goal, so it is not included |
+| Editing Roblox global settings (GlobalBasicSettings_13.xml), cursor and sound mods, GameBanana mod packs | Roblox's third-party app rules (2026-12-11). See "Removed features" above |
+| Overlays (crosshair, clock, color filter, frame generation) | Not available yet. Frame generation works against the latency goal, so it is not included |
 | Window background effects (Mica/Acrylic) | Windows only. It follows the DelayOS accent color and light/dark |
 
 ## Weak PCs

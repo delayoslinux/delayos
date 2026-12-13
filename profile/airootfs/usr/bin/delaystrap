@@ -106,6 +106,9 @@ C=${XDG_CONFIG_HOME:-$HOME/.config}/delaystrap
 # once per user, after Sober wrote its config: the low-latency preset on the keys nobody set (dsback.py)
 [[ -e $C/preset.done || ! -e $HOME/.var/app/$S/config/sober/config.json ]] ||
   /usr/bin/python3 -I /usr/share/delayos/apps/delaystrap/dsback.py first-run
+# once, after the update that removed the 모드 page (Roblox's rules of 2026-12-11): DelayStrap's own cursor /
+# death-sound files in Sober's asset_overlay are removed (dsback.py mods_cleanup, like launch.c)
+[[ ! -e $C/mods.json ]] || /usr/bin/python3 -I /usr/share/delayos/apps/delaystrap/dsback.py mods-cleanup >/dev/null
 # 아래 설정 읽기는 apps/delaystrap/launch.c와 같은 내용이어야 해요. 한쪽만 고치면 동작이 달라져요.
 # launch.conf (written by the window, dsback.py OPT_DEFAULTS); values are [A-Za-z0-9,_-] only
 vsync=0 gamescope=0 cpus='' mem='' kill=0 nvframes=1 nvthreaded=''
