@@ -51,7 +51,8 @@ public:
     std::vector<std::string> list;
     int cur = -1;
     ChoiceDropdown(std::string title_, std::function<void(int)> changed_) : PickDropdown({}, -1, std::move(changed_)), title(std::move(title_)) {
-        clicked = [this] { open_picker(); };
+        auto menu = clicked;   // the Dropdown's own menu, fine for short lists
+        clicked = [this, menu] { if (list.size() <= 12 && menu) menu(); else open_picker(); };
     }
     void assign(std::vector<std::string> items, int c) {
         list = items;
@@ -131,4 +132,14 @@ public:
     explicit FileIcon(std::string n = {}, float size = 36) : name(std::move(n)) { fixed_w = fixed_h = size; }
     void paint(Canvas &c, const Rect &) override { if (!name.empty()) draw_icon(c, name, rect); }
 };
+} // namespace ds::settings::s6
+
+namespace ds::settings::s6 {
+// byte length of the first UTF-8 character of s (0 for "")
+inline size_t u8first(const std::string &s) {
+    if (s.empty()) return 0;
+    unsigned char c = (unsigned char)s[0];
+    size_t n = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
+    return std::min(n, s.size());
+}
 } // namespace ds::settings::s6
