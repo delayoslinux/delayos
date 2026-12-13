@@ -6,5 +6,5 @@ settings_pages = run_command('sh', '-c', 'cd "$MESON_SOURCE_ROOT/$MESON_SUBDIR" 
   check: false).stdout().split()
 executable('delay-settings-native',
   common_src + common_ui_src + settings_sb_src + files('app.cpp', 'registry.cpp') + files(settings_pages),
-  dependencies: common_deps + [delayui],
+  dependencies: common_deps + settings_sb_deps + [delayui],
   install: true, install_dir: get_option('prefix') / 'lib/delayos')

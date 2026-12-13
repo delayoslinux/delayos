@@ -60,7 +60,7 @@ public:
     // Deep link page#key: the widget with that key (default: the newest one registered with key() that
     // still exists in the page). The app scrolls to it and flashes it (SettingsRow::highlight).
     virtual ui::Widget *find_key(std::string_view k);
-    void flash(ui::Widget *w);
+    virtual void flash(ui::Widget *w);   // override for a key whose "flash" is an action (System: rename opens the dialog)
 
     Ctx *ctx = nullptr;
     std::string id;                           // registry id ("sound")
