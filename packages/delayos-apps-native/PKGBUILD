@@ -1,0 +1,28 @@
+# 하는 일: DelayOS 앱의 C++ 판(설정, 계산기, NoBrowser, Android 앱 …)을 빌드해요. 실행 파일은 /usr/lib/delayos/*-native
+#          에 깔리고, 파이썬 시작 파일(/usr/bin/delay-calc 등)이 그 파일이 있으면 그걸 실행해요 (DELAY_APPS_PY=1 = 파이썬 판).
+# 부르는 곳: tools/repo-build.sh local:delayos-apps-native. 소스는 이 폴더(meson.build, src/)예요.
+pkgname=delayos-apps-native
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='DelayOS apps in C++ on libdelayui (Settings, Calculator, NoBrowser, Android apps)'
+arch=('x86_64')
+url='https://github.com/delayoslinux/delayos'
+license=('GPL-2.0-or-later')
+depends=('libdelayui' 'systemd-libs' 'libxkbcommon' 'libjpeg-turbo' 'libwebp')
+makedepends=('meson' 'ninja')
+optdepends=('delayos-apps: the Python launchers that start these binaries')
+options=('!debug' 'strip' 'lto')
+
+build() {
+    arch-meson "$startdir" build -Db_lto=true
+    meson compile -C build
+}
+
+package() {
+    # libdelayui has no ABI version of its own yet (libdelayui.so.0 for every 0.x): pin the one built against,
+    # so pacman refuses a mismatch instead of the apps crashing in malloc
+    local v
+    v=$(pacman -Q libdelayui | awk '{print $2}')
+    depends=("libdelayui=$v" 'systemd-libs' 'libxkbcommon' 'libjpeg-turbo' 'libwebp')
+    meson install -C build --destdir "$pkgdir"
+}
