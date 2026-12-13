@@ -41,6 +41,14 @@ Window {
             text: qsTr("Proton 설치 (게임용)")
             onClicked: apps.installProton()
         }
+        // proton-install exit 4: updates are pending, nothing was installed (no partial upgrade); update first,
+        // through the normal update flow (the user's choice), then install again
+        Row {
+            visible: !apps.proton && apps.updateNeeded && !apps.busy
+            spacing: 10
+            SText { anchors.verticalCenter: parent.verticalCenter; text: qsTr("먼저 시스템 업데이트가 필요합니다"); font.pixelSize: 12; color: "#E6A817" }
+            SButton { text: qsTr("시스템 업데이트"); onClicked: apps.openUpdates() }
+        }
     }
     SText {
         visible: apps.items.length === 0

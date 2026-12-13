@@ -99,6 +99,7 @@ class RuntimeApps(QObject):
         self._names = {}                # key -> product name (read from the .exe in a thread)
         self._proton = proton_present()
         self._busy = False
+        self._update_needed = False    # proton-install exit 4: system updates pending, nothing was installed
         self._proc = None
         # 이름은 다른 스레드에서 읽어요. 목록을 다시 만드는 일은 신호로 넘겨 화면 스레드에서 해요.
         self._rebuild.connect(self._build, Qt.QueuedConnection)
@@ -126,9 +127,23 @@ class RuntimeApps(QObject):
         self._proc.start("pkexec", ["/usr/lib/delayos/delay-sys-helper", "proton-install"])
 
     def _proton_done(self, *_):
+        # exit 4: updates are pending, so the helper installed nothing (no partial upgrade); the window offers the
+        # normal update flow instead
+        p = getattr(self, "_proc", None)
+        self._update_needed = (p is not None and p.exitStatus() == p.ExitStatus.NormalExit and p.exitCode() == 4)
         self._busy = False
         self._proton = proton_present()
         self.protonChanged.emit()
+
+    def _get_update_needed(self):
+        return self._update_needed
+    updateNeeded = Property(bool, _get_update_needed, notify=protonChanged)
+
+    @Slot()
+    def openUpdates(self):
+        """The normal update flow (Store › 업데이트); updating stays the user's choice."""
+        import subprocess
+        subprocess.Popen(["delay-store", "--updates"], start_new_session=True)
 
     def _get_items(self):
         return self._items

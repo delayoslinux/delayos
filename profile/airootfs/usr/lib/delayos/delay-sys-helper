@@ -17,6 +17,7 @@
 #   gpu-setup           delay-gpu-setup (drivers that match the GPUs)
 #   edition-full        Store "Install everything (switch to Full)": delay-edition restore (installs what Lite left out)
 #   proton-install      Store / Settings "Install Proton (for games)" on Lite: delay-edition proton
+#                       (exit 3: offline; exit 4: system updates pending, nothing installed: offer delay-store --updates)
 #   recovery SUB ...    snapshots (delay-snapshot) and restart into the recovery environment (delay-recovery-ctl)
 #   snapshot-create|snapshot-delete|snapshot-rollback|snapshots-enable|recovery-reboot|recovery-reset|
 #   firmware-setup|recovery-install   the same as "recovery SUB", one polkit action (prompt text) each

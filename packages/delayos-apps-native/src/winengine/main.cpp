@@ -475,6 +475,8 @@ struct Apps {
     Window *w = nullptr;
     Label *subtitle = nullptr, *empty = nullptr;
     Button *install = nullptr;
+    Box *update_row = nullptr;          // proton-install exit 4: updates pending, nothing installed
+    bool update_needed = false;
     Box *list = nullptr;
     bool proton = false, busy = false;
     std::map<std::string, std::string> names;
@@ -487,6 +489,7 @@ struct Apps {
         install->set_visible(!proton);
         install->set_enabled(!busy);
         install->set_text(busy ? sk::tr("Proton 설치 (게임용)") + "…" : sk::tr("Proton 설치 (게임용)"));
+        update_row->set_visible(!proton && update_needed && !busy);
         empty->set_visible(items.empty());
         list->clear();
         std::vector<std::string> values = proton ? std::vector<std::string>{"auto", "proton", "wine"} : std::vector<std::string>{"auto", "wine"};
@@ -553,7 +556,9 @@ struct Apps {
         busy = true;
         build();
         proc::Options o;
-        o.on_exit = [this](int) { busy = false; proton = proton_present(); build(); };
+        // exit 4: system updates are pending, so the helper installed nothing (no partial upgrade): offer the normal
+        // update flow, the user's choice (delay-store --updates)
+        o.on_exit = [this](int code) { busy = false; update_needed = code == 4; proton = proton_present(); build(); };
         proc::spawn({"pkexec", "/usr/lib/delayos/delay-sys-helper", "proton-install"}, std::move(o));
     }
 };
@@ -575,6 +580,14 @@ int run_settings() {
     a.install = head->add<Button>(sk::tr("Proton 설치 (게임용)"), [] { a.install_proton(); });
     a.install->variant = Button::Accent;
     a.install->halign = Align::Start;
+    a.update_row = head->add<Box>(Box::Row, 10);
+    {
+        auto *l = a.update_row->add<Label>(sk::tr("먼저 시스템 업데이트가 필요합니다"), 12);
+        l->color = Color::rgb(0xE6A817);
+        l->valign = Align::Center;
+        auto *b = a.update_row->add<Button>(sk::tr("시스템 업데이트"), [] { sk::detach({"delay-store", "--updates"}); });
+        b->valign = Align::Center;
+    }
     auto *sc = root->add<Scroll>();
     sc->stretch = 1;
     auto *body = column(6);

@@ -215,15 +215,26 @@ cmd_proton() {
   cpu_v3 || pkg=umu-launcher
   installed "$pkg" && { say "$pkg is installed"; return 0; }
   wait_lock
+  # No partial upgrade: one package next to pending updates can break the system (Arch installs only against an
+  # up-to-date system), and DelayOS never updates by itself. So with updates pending nothing is installed: exit 4,
+  # and the caller offers the normal update flow (delay-store --updates), the user's choice.
+  local net=0
+  if online; then
+    net=1
+    "${PACMAN[@]}" -Sy || return $?
+    if [[ -n $(pacman -Qu 2>/dev/null) ]]; then
+      lt "먼저 시스템 업데이트가 필요합니다" "A system update is needed first"; echo "$LT" >&2
+      return 4
+    fi
+  fi
   # the install medium first (no network needed when the USB stick is plugged in)
   if /usr/lib/delayos/delay-medium install-pkgs "$pkg" >/dev/null 2>&1 && installed "$pkg"; then
     say "$pkg installed from the install medium"; return 0
   fi
   lt "인터넷에 연결되어 있지 않습니다. 연결한 뒤 다시 시도하세요." "Not connected to the internet. Connect and try again."
-  online || { echo "$LT" >&2; return 3; }
+  (( net )) || { echo "$LT" >&2; return 3; }
   lt ":: Proton을 설치하는 중 ($pkg)" ":: Installing Proton ($pkg)"; echo "$LT"
-  "${PACMAN[@]}" -Sy || return $?
-  "${PACMAN[@]}" -Su --needed "$pkg" || return $?
+  "${PACMAN[@]}" -S --needed "$pkg" || return $?     # nothing pending: -S is a full-system-consistent install
   return 0
 }
 
