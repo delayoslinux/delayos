@@ -208,7 +208,11 @@ fi
 # from the published repository like the kernel (there the file is called pahole-1.1.32-3: GitHub
 # has no ":" in names), otherwise built here.
 PDIR="/home/$BUILDER/pahole"
-have_pahole() { ls "$PDIR"/pahole-1[:.]*.pkg.tar.zst >/dev/null 2>&1; }
+# the version of packages/pahole/PKGBUILD: an older file left in $PDIR by an earlier build (12-14: 1:1.32-2) was
+# installed and the EAC kernel then stopped on "pahole>=1:1.32-3 not found"
+pwant=$( pkgver=; pkgrel=; eval "$(sed 's/\r$//' "$HERE/packages/pahole/PKGBUILD" | grep -E '^(pkgver|pkgrel)=' | sed 's/ *#.*//')"; echo "$pkgver-$pkgrel" )
+have_pahole() { ls "$PDIR"/pahole-1[:.]"$pwant"-*.pkg.tar.zst >/dev/null 2>&1; }
+have_pahole || rm -f "$PDIR"/pahole-*.pkg.tar.zst
 if ! have_pahole && [[ ${DELAYOS_KERNEL_FROM_REPO:-auto} != 0 ]]; then
   rm -rf "$PDIR.fetch"; mkdir -p "$PDIR.fetch"
   if bash "$HERE/tools/repo-fetch.sh" --dest "$PDIR.fetch" pahole >/dev/null; then
