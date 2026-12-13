@@ -28,6 +28,7 @@ settings_sb_src = files(
   'keys.cpp',
   'users.cpp',
   'system.cpp',
+  'hwinfo.cpp',
 )
 # bt (BlueZ) and power (PowerDevil) talk D-Bus through sd-bus
 settings_sb_deps = [dependency('libsystemd')]

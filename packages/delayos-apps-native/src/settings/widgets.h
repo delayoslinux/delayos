@@ -40,17 +40,30 @@ public:
     void set_open(bool o) { head->expanded = o; body->set_visible(o); head->update(); relayout(); }
 };
 
-// InfoLine (정보): key 140 px secondary, value wrapping, 48 px in from the card's left
-inline ui::Label *info_line(ui::Box *parent, const std::string &k, const std::string &v = {}) {
-    auto *r = parent->add<ui::Box>(ui::Box::Row, 12);
-    r->pad[3] = 48;
-    auto *a = r->add<ui::Label>(k, 13);
-    a->tone = ui::Tone::Secondary;
-    a->fixed_w = 140;
-    auto *b = r->add<ui::Label>(v, 13);
-    b->wrap = true;
-    b->stretch = 1;
-    return b;
+// InfoLine (정보): key 140 px secondary, value wrapping in what is left, `indent` px in from the card's left.
+// Its own measure: a Box row measures a wrapping label at the full width (its height came out one line short).
+class InfoLine : public ui::Widget {
+public:
+    ui::Label *k, *v;
+    float indent;
+    InfoLine(const std::string &key, const std::string &val, float ind) : indent(ind) {
+        k = add<ui::Label>(key, 13);
+        k->tone = ui::Tone::Secondary;
+        v = add<ui::Label>(val, 13);
+        v->wrap = true;
+    }
+    float vw(float w) const { return std::max(1.f, w - indent - 152); }
+    ui::Size measure(float avail_w) override {
+        float w = avail_w > 0 ? avail_w : 600;
+        return {w, std::max(ui::preferred(k, 140).h, ui::preferred(v, vw(w)).h)};
+    }
+    void arrange() override {
+        k->place({rect.x + indent, rect.y, 140, ui::preferred(k, 140).h});
+        v->place({rect.x + indent + 152, rect.y, vw(rect.w), ui::preferred(v, vw(rect.w)).h});
+    }
+};
+inline ui::Label *info_line(ui::Box *parent, const std::string &k, const std::string &v = {}, float indent = 48) {
+    return parent->add<InfoLine>(k, v, indent)->v;
 }
 
 } // namespace ds::settings
