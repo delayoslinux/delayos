@@ -343,7 +343,8 @@ void State::load_home() {
         if ((*r)["categories"].truthy()) { home_data = *r; emit("home"); }
     });
 }
-void State::toast(const std::string &text, const std::string &glyph) { if (win) win->toast(text, glyph); }
+std::string gn(const std::string &n);
+void State::toast(const std::string &text, const std::string &glyph) { if (win) win->toast(text, gn(glyph)); }
 
 // ---- listeners ----
 int State::on_change(std::function<void()> f) { int id = next_++; chg_[id] = std::move(f); return id; }
