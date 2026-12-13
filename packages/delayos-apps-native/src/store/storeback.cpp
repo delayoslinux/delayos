@@ -173,6 +173,7 @@ struct App {
     bool catalog = false, popular = false, cli = false;      // catalogue fields (absent = null in the answers)
     std::string pkgs, url, ccat;
     long long size = 0;
+    size_t off = 0, len = 0;      // where this app sits in index.json: desc, shots, license, home and version are read from there when a page needs them
 };
 Json strs_json(const std::vector<std::string> &v) { return Json::strs(v); }
 Json alt_json(const Alt &a) { return Json::obj({{"source", a.source}, {"pkg", a.pkg}, {"desktop", a.desktop}, {"bin", a.bin}}); }
@@ -188,14 +189,16 @@ Json app_json(const App &a) {
     }
     return j;
 }
-App app_from_json(const Json &j) {
+App app_from_json(const Json &j, bool light = false) {
     App a;
     a.desktop = j["desktop"].str(); a.bin = j["bin"].str(); a.id = j["id"].str(); a.name = j["name"].str();
     a.summary = j["summary"].str(); a.dev = j["dev"].str(); a.icon = j["icon"].str(); a.kw = j["kw"].str();
-    a.source = j["source"].str(); a.pkg = j["pkg"].str(); a.desc = j["desc"].str(); a.license = j["license"].str();
-    a.home = j["home"].str(); a.version = j["version"].str(); a.verified = j["verified"].b();
+    a.source = j["source"].str(); a.pkg = j["pkg"].str(); a.verified = j["verified"].b();
+    if (!light) {
+        a.desc = j["desc"].str(); a.license = j["license"].str(); a.home = j["home"].str(); a.version = j["version"].str();
+        for (auto &x : j["shots"].items()) a.shots.push_back(x.str());
+    }
     for (auto &x : j["cats"].items()) a.cats.push_back(x.str());
-    for (auto &x : j["shots"].items()) a.shots.push_back(x.str());
     const Json &al = j["alt"];
     if (al.is_obj()) { a.alt = {true, al["source"].str(), al["pkg"].str(), al["desktop"].str(), al["bin"].str()}; }
     return a;
@@ -475,9 +478,11 @@ struct State {
     unsigned gen = 0;                                 // bumped when `apps` is replaced (maps below are rebuilt)
     std::unordered_map<std::string, App *> by_pkg, by_alt;
     unsigned maps_gen = ~0u;
-    struct Row { std::string n, id, kw, summ; App *a; };
+    struct Row { std::string n, id, summ; const std::string *kw; App *a; };   // kw: the app's own keyword text, made lower case in place
     std::vector<Row> rows;
     unsigned rows_gen = ~0u;
+    std::string cache_file;                           // index.json as the lazy app fields were taken from it
+    long long cache_size = 0, cache_mtime = 0;
 } S;
 
 std::string flathub_dir() {
@@ -696,6 +701,25 @@ bool is_installed(const App &a, const Installed &inst) {
     const Nat *nat = native_of(ulower(a.id));
     return nat && inst.repo.count(nat->pkg);
 }
+// the fields that are not kept in memory (desc, shots, license, home, version): read this app's slice of index.json again
+void fill_heavy(App &a) {
+    if (!a.len || S.cache_file.empty()) return;
+    struct stat st;
+    if (stat(S.cache_file.c_str(), &st) != 0 || st.st_size != S.cache_size || st.st_mtime != S.cache_mtime) {
+        if (a.desc.empty()) a.desc = a.summary;
+        return;
+    }
+    FILE *f = fopen(S.cache_file.c_str(), "rb");
+    if (!f) return;
+    std::string buf(a.len, '\0');
+    bool ok = fseek(f, (long)a.off, SEEK_SET) == 0 && fread(buf.data(), 1, a.len, f) == a.len;
+    fclose(f);
+    if (!ok) return;
+    Json j = Json::parse(buf);
+    if (!j.is_obj()) return;
+    App b = app_from_json(j);
+    a.desc = std::move(b.desc); a.shots = std::move(b.shots); a.license = std::move(b.license); a.home = std::move(b.home); a.version = std::move(b.version);
+}
 Json lite(const App &a, const Installed &inst) {
     Json r = Json::obj({{"id", a.id}, {"name", a.name}, {"summary", a.summary}, {"dev", a.dev}, {"icon", a.icon}, {"source", a.source},
                         {"pkg", a.pkg}, {"verified", a.verified}});
@@ -788,10 +812,11 @@ Json build_index(bool force) {
         Json c;
         {
             std::string txt = sk::read_file(cache);
-            c = Json::parse_members(txt, "apps", [&](const std::string &k, Json &&v) { apps.put(k, app_from_json(v)); }, &pok);
+            c = Json::parse_members(txt, "apps", [&](const std::string &k, Json &&v, size_t b, size_t e) { App a = app_from_json(v, true); a.off = b; a.len = e - b; apps.put(k, std::move(a)); }, &pok);
         }
         if (pok && c.is_obj() && c["sig"] == sig_json(sig) && c["v"].i() == INDEX_V && (c.has("lang") ? c["lang"].str() : "ko") == LANGC() && c["apps"].is_obj()) {
             c = Json();
+            { struct stat st; if (stat(cache.c_str(), &st) == 0) { S.cache_file = cache; S.cache_size = st.st_size; S.cache_mtime = st.st_mtime; } }
             auto order = apply_catalog(apps);
             index_ready_apps(std::move(apps), std::move(order));
             refresh_later();
@@ -953,7 +978,7 @@ Json search(const std::string &q0, int limit) {
     std::lock_guard<std::mutex> lk(g_lock);
     if (S.rows_gen != S.gen) {
         S.rows.clear();
-        S.apps.each([&](App &a) { S.rows.push_back({ulower(a.name), ulower(a.id), ulower(a.kw), ulower(a.summary), &a}); });
+        S.apps.each([&](App &a) { a.kw = ulower(a.kw); S.rows.push_back({ulower(a.name), ulower(a.id), ulower(a.summary), &a.kw, &a}); });
         S.rows_gen = S.gen;
     }
     struct H { int s; bool nv, nf; size_t len; App *a; };
@@ -963,7 +988,7 @@ Json search(const std::string &q0, int limit) {
         if (r.n == q) s = 0;
         else if (sk::starts(r.n, q)) s = 1;
         else if (sk::contains(r.n, q)) s = 2;
-        else if (sk::contains(r.id, q) || sk::contains(r.kw, q)) s = 3;
+        else if (sk::contains(r.id, q) || sk::contains(*r.kw, q)) s = 3;
         else if (sk::contains(r.summ, q)) s = 4;
         else continue;
         hits.push_back({s, !r.a->verified, r.a->source != "flathub", nchars(r.n), r.a});
@@ -985,7 +1010,9 @@ Json details(const std::string &app_id) {
     std::lock_guard<std::mutex> lk(g_lock);
     App *a = get_app(app_id);
     if (!a) return sk::err("not found");
-    Json d = app_json(*a);
+    App full = *a;
+    fill_heavy(full);
+    Json d = app_json(full);
     d.set("installed", is_installed(*a, inst));
     std::string src = a->source, pkg = a->pkg;
     native_swap(*a, inst, src, pkg);

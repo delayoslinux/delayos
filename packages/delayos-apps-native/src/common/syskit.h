@@ -75,7 +75,7 @@ public:
     std::string dump() const;                    // compact, UTF-8 kept as is
     static Json parse(std::string_view text, bool *ok = nullptr);
     // a big top-level object read member by member: the members of `big` go to `each` one at a time (no whole tree in memory), the rest is returned
-    static Json parse_members(std::string_view text, std::string_view big, const std::function<void(const std::string &, Json &&)> &each, bool *ok = nullptr);
+    static Json parse_members(std::string_view text, std::string_view big, const std::function<void(const std::string &, Json &&, size_t, size_t)> &each, bool *ok = nullptr);
     bool operator==(const Json &o) const;
     static const Json &none();
 

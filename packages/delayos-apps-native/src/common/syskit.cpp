@@ -285,7 +285,7 @@ Json Json::parse(std::string_view text, bool *ok) {
     return good ? r : Json();
 }
 
-Json Json::parse_members(std::string_view text, std::string_view big, const std::function<void(const std::string &, Json &&)> &each, bool *ok) {
+Json Json::parse_members(std::string_view text, std::string_view big, const std::function<void(const std::string &, Json &&, size_t, size_t)> &each, bool *ok) {
     Parser ps{text};
     Json rest = Json::obj();
     bool good = false;
@@ -314,9 +314,11 @@ Json Json::parse_members(std::string_view text, std::string_view big, const std:
                     ps.ws();
                     if (ps.p >= text.size() || text[ps.p] != ':') { good = false; break; }
                     ps.p++;
+                    ps.ws();
+                    size_t vb = ps.p;
                     Json v = ps.val();
                     if (ps.bad) { good = false; break; }
-                    each(mk, std::move(v));
+                    each(mk, std::move(v), vb, ps.p);
                     ps.ws();
                     if (ps.p < text.size() && text[ps.p] == ',') { ps.p++; continue; }
                     if (ps.p < text.size() && text[ps.p] == '}') { ps.p++; break; }
