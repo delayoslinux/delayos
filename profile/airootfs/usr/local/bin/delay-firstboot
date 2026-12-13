@@ -47,19 +47,23 @@ fi
 # rounded-corner shader. The shell itself (DelayShell.ShellBus) builds popups only on demand
 # there. Adding RAM later puts the effects back at the next boot. A user's own choice in
 # ~/.config/kwinrc always wins over these system defaults.
+# The marker switches on a config layer (plasma-workspace/env/delay-lowmem.sh,
+# /usr/share/delayos/lowmem/xdg/kwinrc); /etc/xdg/kwinrc itself is never edited.
 mem_kb=0
 while read -r k v _; do [[ $k == MemTotal: ]] && { mem_kb=$v; break; }; done < /proc/meminfo
 LOWMARK=/var/lib/delay/lowmem
-low_effects() { # $1 = true|false
-  local e
-  for e in blur contrast backgroundcontrast magiclamp kwin4_effect_shapecorners; do
-    sed -i "s/^${e}Enabled=.*/${e}Enabled=$1/" /etc/xdg/kwinrc
-  done
-}
 if (( mem_kb < 3100000 )); then
-  [[ -e $LOWMARK ]] || { low_effects false; touch "$LOWMARK"; }
-elif [[ -e $LOWMARK ]]; then
-  low_effects true; rm -f "$LOWMARK"
+  [[ -e $LOWMARK ]] || touch "$LOWMARK"
+else
+  rm -f "$LOWMARK"
+fi
+# Until 12.14 this block edited /etc/xdg/kwinrc with sed. pacman then kept that copy and wrote every
+# newer delayos-shell kwinrc to kwinrc.pacnew, so later fixes never arrived (the fcitx5 input method:
+# "Wayland Diagnose" notice at every login). Nothing else edits that file: take the packaged one once,
+# keeping the old copy next to it.
+if [[ -f /etc/xdg/kwinrc.pacnew ]]; then
+  cp -p /etc/xdg/kwinrc /etc/xdg/kwinrc.delay-old 2>/dev/null
+  mv -f /etc/xdg/kwinrc.pacnew /etc/xdg/kwinrc
 fi
 
 # ---- Live medium with little memory: the installer's unsquashfs with small caches ----

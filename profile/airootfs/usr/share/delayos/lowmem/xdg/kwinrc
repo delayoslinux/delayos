@@ -1,0 +1,11 @@
+# DelayOS low-memory profile (under ~3 GB RAM), layered above /etc/xdg/kwinrc by
+# /etc/xdg/plasma-workspace/env/delay-lowmem.sh while /var/lib/delay/lowmem exists (delay-firstboot sets it
+# at boot). KWin drops the effects that cost GPU memory and fill rate. The user's own ~/.config/kwinrc wins.
+# (A layer instead of editing /etc/xdg/kwinrc: that file belongs to delayos-shell, and an edited copy made
+# pacman put every later version into kwinrc.pacnew, e.g. the fcitx5 input-method fix.)
+[Plugins]
+blurEnabled=false
+contrastEnabled=false
+backgroundcontrastEnabled=false
+magiclampEnabled=false
+kwin4_effect_shapecornersEnabled=false
