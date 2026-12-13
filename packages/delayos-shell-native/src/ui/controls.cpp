@@ -9,6 +9,9 @@
 #include <algorithm>
 #include <cmath>
 #include <unordered_map>
+#include <malloc.h>
+#include "gfx/picture.h"
+#include "gfx/text.h"
 #include <linux/input-event-codes.h>
 #include <xkbcommon/xkbcommon-keysyms.h>
 
@@ -67,6 +70,8 @@ void draw_glyph(Canvas &c, const std::string &name, float cx, float cy, float si
     if (m) c.mask(m, int(std::lround(cx * c.scale() - px / 2.f)), int(std::lround(cy * c.scale() - px / 2.f)), col);
 }
 
+namespace { struct FileIcon { std::string key; pixman_image_t *img; }; std::vector<FileIcon> g_file_icons; }
+
 void draw_icon(Canvas &c, const std::string &name, const Rect &r) {
     if (name.empty()) return;
     int px = int(std::lround(std::min(r.w, r.h) * c.scale()));
@@ -74,14 +79,13 @@ void draw_icon(Canvas &c, const std::string &name, const Rect &r) {
     if (img) { c.image(img, r.x, r.y); return; }
     if (name[0] == '/') {
         // a file: decoded at the drawn size, kept in a small LRU (path@px; a sidebar of SVGs, search tiles)
-        struct E { std::string key; pixman_image_t *img; };
-        static std::vector<E> lru;                 // most recent last
+        auto &lru = g_file_icons;                 // most recent last
         constexpr size_t kMax = 48;
         std::string key = name + '@' + std::to_string(px);
         pixman_image_t *im = nullptr;
         bool hit = false;
         for (size_t i = 0; i < lru.size(); i++)
-            if (lru[i].key == key) { E e = std::move(lru[i]); lru.erase(lru.begin() + long(i)); im = e.img; lru.push_back(std::move(e)); hit = true; break; }
+            if (lru[i].key == key) { FileIcon e = std::move(lru[i]); lru.erase(lru.begin() + long(i)); im = e.img; lru.push_back(std::move(e)); hit = true; break; }
         if (!hit) {
             im = icon::load_file(name.c_str(), px, px);   // nullptr is kept too: a missing file is not read again
             if (lru.size() >= kMax) { if (lru.front().img) pixman_image_unref(lru.front().img); lru.erase(lru.begin()); }
@@ -1246,4 +1250,16 @@ void draw_row_bg(Canvas &c, const Rect &r, const ListView::RowState &st, float r
     if (st.focused) c.border(r, radius, 1, t.accent);
 }
 
+} // namespace ds::ui
+
+// ---------------------------------------------------------------- 0.3.0-11: idle trim
+namespace ds::ui {
+void trim_caches() {
+    text::trim();                                  // rasterised glyphs (drawn again on the next paint)
+    icon::trim(); icon::trim();                    // theme icons (twice: the first pass only clears "used")
+    picture::trim(); picture::trim();
+    for (auto &e : g_file_icons) if (e.img) pixman_image_unref(e.img);
+    g_file_icons.clear();
+    malloc_trim(0);                                // hand the freed heap back to the kernel
+}
 } // namespace ds::ui

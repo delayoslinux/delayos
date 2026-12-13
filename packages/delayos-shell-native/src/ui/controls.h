@@ -53,6 +53,9 @@ private:
 // draw helpers (also used by apps that paint their own rows)
 void draw_glyph(Canvas &c, const std::string &name, float cx, float cy, float size, Color col, float stroke = 1.5f);
 void draw_icon(Canvas &c, const std::string &name, const Rect &r);   // full-colour theme icon / file
+// 0.3.0-11: drop the glyph, icon, file-icon and picture caches and give freed heap back (call after the app
+// has been idle a while; the next paint rasterises what it needs again)
+void trim_caches();
 
 // TButton
 class Button : public Widget {

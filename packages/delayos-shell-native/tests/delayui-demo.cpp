@@ -351,6 +351,8 @@ void selftest() {
             std::string cmd = std::string("ls ") + (rt ? rt : "/tmp") + "/delayui-kwin-*.js >/dev/null 2>&1";
             check(kwin_ok && system(cmd.c_str()) == 0, "KWin script file kept after run");
         }
+        trim_caches();   // 0.3.0-11: everything is drawn again from scratch on the next paint
+        g_win->root()->update();
         bus::kwin_script_unload("delayui-selftest");
         // canvas paths on a 100x100 image
         pixman_image_t *img = pixman_image_create_bits(PIXMAN_a8r8g8b8, 100, 100, nullptr, 0);
@@ -662,6 +664,7 @@ int main(int argc, char **argv) {
     g_win = w;
     w->set_min_size(560, 400);
     if (const char *z = getenv("DELAYUI_DEMO_ZOOM")) w->set_zoom(float(atof(z)));   // content zoom preview
+    if (const char *tm = getenv("DELAYUI_DEMO_TRIM_MS")) Loop::get().after(atoi(tm), [] { trim_caches(); fprintf(stderr, "trimmed\n"); });
     auto *rootb = row(0);
     // sidebar
     auto *side = column(2);
