@@ -9,6 +9,7 @@
 #include <unistd.h>
 #include <xkbcommon/xkbcommon-keysyms.h>
 #include "core/loop.h"
+#include "wl/wl.h"
 #include "page.h"
 #include "registry.h"
 #include "sb/sbkit.h"
@@ -273,8 +274,13 @@ public:
 
     // ---- build
     void build() {
-        win = new Window(tr("설정"), kAppId, 1091, 731);
-        win->set_min_size(1000, 520);
+        // QML: min(1091, available - 40) x min(731, available - 68), min width min(1000, available - 40); the min
+        // height 520 is also kept inside a small screen (150 % on 1280x800 = 853x533 logical)
+        int aw = 1280, ah = 800 - 48;
+        for (auto *o : Wl::get().outputs)
+            if (o->lw > 0) { aw = o->lw; ah = o->lh - 48; break; }
+        win = new Window(tr("설정"), kAppId, std::min(1091, aw - 40), std::min(731, ah - 68));
+        win->set_min_size(std::min(1000, aw - 40), std::min(520, ah - 68));
         auto *root = row(0);
         auto *side = root->add<Box>(Box::Column, 0);
         side->fixed_w = 302;

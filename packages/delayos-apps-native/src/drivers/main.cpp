@@ -420,13 +420,16 @@ int main(int argc, char **argv) {
     if (sk::instance::forward(kAppId, {})) return 0;
     if (!app::init(argc, argv, nullptr)) return 1;
     // 860 x min(620, available height - 40), min 640 x 420
-    int h = 620;
+    // kept inside a small screen too (150 % on 1280x800 = 853x533 logical)
+    int h = 620, w = 860, avail_h = 800 - 48 - 40, avail_w = 1280 - 40;
     for (auto *o : Wl::get().outputs)
-        if (o->lh > 0) { h = std::min(620, o->lh - 48 - 40); break; }
-    h = std::max(420, h);
-    auto *win = new Window(tr("드라이버"), kAppId, 860, h);
+        if (o->lh > 0) { avail_h = o->lh - 48 - 40; avail_w = o->lw - 40; break; }
+    h = std::min(620, avail_h);
+    w = std::min(w, avail_w);
+    h = std::max(std::min(420, avail_h), h);
+    auto *win = new Window(tr("드라이버"), kAppId, w, h);
     g_win = win;
-    win->set_min_size(640, 420);
+    win->set_min_size(std::min(640, avail_w), std::min(420, avail_h));
     auto *root = new Root();
     auto *sc = new Scroll();
     sc->set_content(root);

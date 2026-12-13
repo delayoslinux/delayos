@@ -1471,7 +1471,7 @@ int main(int argc, char **argv) {
         if (o->lw > 0) { aw = o->lw; ah = o->lh; break; }
     auto *win = new Window(tr("작업 관리자"), APP_ID, std::min(1180, aw - 60), std::min(768, ah - 60 - 48));
     g_win = win;
-    win->set_min_size(820, 460);
+    win->set_min_size(std::min(820, aw - 40), std::min(460, ah - 60 - 48));   // inside a small screen too (150 % on 1280x800)
     win->remember_size(APP_ID);
     g_root = new Root();
     win->set_root(g_root);

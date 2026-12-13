@@ -696,13 +696,16 @@ int main(int argc, char **argv) {
     if (sk::instance::forward(kAppId, args)) return 0;
     if (!app::init(argc, argv, nullptr)) return 1;
     // 900 x min(640, available height - 40), min 640 x 460
-    int h = 640;
+    // kept inside a small screen too (150 % on 1280x800 = 853x533 logical)
+    int h = 640, w = 900, avail_h = 800 - 48 - 40, avail_w = 1280 - 40;
     for (auto *o : Wl::get().outputs)
-        if (o->lh > 0) { h = std::min(640, o->lh - 48 - 40); break; }
-    h = std::max(460, h);
-    auto *win = new Window(tr("Android 앱"), kAppId, 900, h);
+        if (o->lh > 0) { avail_h = o->lh - 48 - 40; avail_w = o->lw - 40; break; }
+    h = std::min(640, avail_h);
+    w = std::min(w, avail_w);
+    h = std::max(std::min(460, avail_h), h);
+    auto *win = new Window(tr("Android 앱"), kAppId, w, h);
     g_win = win;
-    win->set_min_size(640, 460);
+    win->set_min_size(std::min(640, avail_w), std::min(460, avail_h));
     auto *root = new Root();
     g_root = root;
     auto *sc = new Scroll();
