@@ -29,6 +29,7 @@ settings_sb_src = files(
   'users.cpp',
   'system.cpp',
   'display.cpp',
+  'tools.cpp',
   'hwinfo.cpp',
   'installed.cpp',
 )

@@ -106,7 +106,7 @@ public:
             if (!have_o() || size_t(i) >= scale_list.size()) return;
             double s = std::round(scale_list[size_t(i)] * 100) / 100;
             apply("display.set_scale", Json::arr({o()["name"].s(), s}), tr("배율을 바꾸지 못했습니다"));
-        }, 0, &r);
+        }, 200, &r);
         key(r, "d-scale");
         mode_dd = dropdown_row(b, tr("디스플레이 해상도"), tr("연결된 디스플레이에 맞게 해상도 조정"), "g:monitor", {""}, 0, [this](int i) {
             if (!have_o()) return;
