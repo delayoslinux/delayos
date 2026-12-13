@@ -154,7 +154,7 @@ public:
         all_btn_->fixed_h = 32;
         all_btn_->valign = Align::Center;
         re_btn_ = card->add<Button>(tr("다시 확인"), [this] { load(); });
-        // QML: icon view-refresh (a theme icon; libdelayui Button glyphs have no refresh yet)
+        re_btn_->glyph = "refresh";   // QML: theme icon view-refresh
         re_btn_->fixed_h = 32;
         re_btn_->valign = Align::Center;
         add<Spacer>(4, 0);

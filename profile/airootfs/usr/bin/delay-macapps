@@ -7,6 +7,10 @@
 # --json FILE prints the analysis (for tests and scripts).
 import os
 import sys
+# the C++ version (delayos-apps-native) when it is installed; DELAY_APPS_PY=1 keeps this Python one
+_NATIVE = "/usr/lib/delayos/delay-macapps-native"
+if os.environ.get("DELAY_APPS_PY") != "1" and os.access(_NATIVE, os.X_OK):
+    os.execv(_NATIVE, [_NATIVE] + sys.argv[1:])
 sys.path[:0] = ["/usr/share/delayos/apps/syskit", "/usr/share/delayos/apps/macapps", "/usr/share/delayos/apps/store"]
 args = [a for a in sys.argv[1:] if a]
 files = [a for a in args if not a.startswith("--")]
