@@ -266,7 +266,7 @@ public:
     ListHeader *header = nullptr;
     Crumbs *crumbs = nullptr;
     TextField *addr = nullptr, *search = nullptr;
-    Label *status_l = nullptr, *drive_l = nullptr, *empty_l = nullptr, *empty_s = nullptr;
+    Label *status_l = nullptr, *drive_l = nullptr, *empty_l = nullptr, *empty_s = nullptr; Box *ebox = nullptr;
     ProgressBar *drive_bar = nullptr, *busy_bar = nullptr;
     Scroll *side = nullptr;
     Box *content = nullptr, *cmdbar = nullptr, *list_box = nullptr, *trash_btns = nullptr, *normal_btns = nullptr;
@@ -323,7 +323,7 @@ public:
         if (homepage) { homepage->visible = home; if (home) { be.home_drive = core::drives::home_drive(); homepage->refresh(); } }
         header->key = sort_key; header->desc = desc;
         bool empty = !home && shown.empty() && !scanning;
-        empty_l->visible = empty_s->visible = empty;
+        ebox->visible = empty;
         if (empty) {
             if (!filter.empty()) { empty_l->set_text(tr("검색 결과가 없어요")); empty_s->set_text(tr("다른 검색어로 찾아보세요.")); }
             else if (in_trash) { empty_l->set_text(tr("휴지통이 비어 있어요")); empty_s->set_text(tr("삭제한 항목은 휴지통을 비울 때까지 여기에 보관돼요.")); }
@@ -709,7 +709,7 @@ public:
         std::string name = p.substr(p.rfind('/') + 1);
         tf->set_text(name);
         tf->select_all();
-        Dialog::open(win, tr("이름 바꾸기"), "", {tr("취소"), tr("확인")}, [this, p, tf](int i) {
+        auto *dlg = Dialog::open(win, tr("이름 바꾸기"), "", {tr("취소"), tr("확인")}, [this, p, tf](int i) {
             if (i != 1) return;
             std::string nn = tf->text();
             if (nn.empty() || nn == p.substr(p.rfind('/') + 1)) return;
@@ -721,7 +721,7 @@ public:
                               load();
                           });
         }, 1, 0, tf);
-        win->set_focus(tf);
+        win->set_focus(tf); tf->submitted = [dlg] { dlg->finish(1); };
     }
     void do_rename() { auto s = selected_paths(); if (s.size() == 1 && !in_trash) rename_dialog(s[0]); }
 
@@ -1043,12 +1043,15 @@ void FilesApp::build(Window *w) {
     homepage->open_drive = [this](const core::drives::Drive &d) { open_drive(d); };
     homepage->drive_menu = [this](const std::string &p) { drive_menu(p); };
     // empty state
-    empty_l = stack->add<Label>("", 16, Weight::SemiBold);
-    empty_l->halign = Align::Center; empty_l->valign = Align::Center;
-    empty_s = stack->add<Label>("", 13);
+    ebox = stack->add<Box>(Box::Column, 6);
+    ebox->add<Spacer>(0, 0)->stretch = 1;
+    empty_l = ebox->add<Label>("", 16, Weight::SemiBold);
+    empty_l->halign = Align::Center;
+    empty_s = ebox->add<Label>("", 13);
     empty_s->tone = Tone::Secondary;
-    empty_s->halign = Align::Center; empty_s->valign = Align::End;
-    empty_s->visible = empty_l->visible = false;
+    empty_s->halign = Align::Center;
+    ebox->add<Spacer>(0, 0)->stretch = 1;
+    ebox->visible = false;
     card_wrap = stack->add<Box>(Box::Column, 0);
     card_wrap->halign = Align::Center; card_wrap->valign = Align::End; card_wrap->pad[2] = 14;
     card_wrap->visible = false;
