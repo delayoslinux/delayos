@@ -1,0 +1,7 @@
+# Files from outside this folder that the build reads. repo-build.sh copies them into external/ (same paths)
+# before makepkg, so the package also builds in the clean chroot, which only gets this folder.
+profile/airootfs/usr/lib/qt6/qml/org/delayos/shell/glyphs.js
+profile/airootfs/usr/lib/qt6/qml/DelayShell/icons.js
+profile/airootfs/usr/lib/qt6/qml/DelayUI/icons.js
+profile/airootfs/usr/share/delayos/i18n
+profile/airootfs/usr/share/delayos/apps/settings/qml/registry.js

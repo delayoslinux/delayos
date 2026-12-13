@@ -225,11 +225,26 @@ build_content() {
 }
 
 # ------------------------------------------------------------------ pahole, local PKGBUILDs
+# external.list in a package folder: files from outside it that its build reads (repository paths, one per line).
+# They are copied into <package>/external/ at the same paths: the clean chroot only gets the package folder.
+copy_external() { # $1 = package directory
+  local dir=$1 p
+  [[ -f $dir/external.list ]] || return 0
+  rm -rf "$dir/external"
+  while read -r p; do
+    [[ -z $p || $p == \#* ]] && continue
+    [[ -e $SRC/$p ]] || return 1
+    mkdir -p "$dir/external/$(dirname "$p")"
+    cp -a "$SRC/$p" "$dir/external/$p"
+  done < "$dir/external.list"
+}
+
 build_local() { # $1 = directory name below packages/, rest = makepkg arguments
   local name=$1 dir files; shift
   dir="$SRC/packages/$name"
   [[ -f $dir/PKGBUILD ]] || die "packages/$name/PKGBUILD does not exist"
   log "$name -> [delayos]"
+  copy_external "$dir" || { FAILED+=("$name"); warn "$name: a file of its external.list is missing"; return 1; }
   run_makepkg generic "$dir" --skippgpcheck "$@" || { FAILED+=("$name"); warn "$name failed to build"; return 1; }
   mapfile -t files < <(built_files "$dir")
   pool_add generic "${files[@]}"

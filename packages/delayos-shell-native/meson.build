@@ -63,15 +63,17 @@ foreach xml : protocols
 endforeach
 
 # line glyphs: the same table the QML shell draws (org/delayos/shell/glyphs.js), converted at build time
+# outside files: external/ (copied in by repo-build.sh from external.list, for the clean chroot), else the repository
+root_dir = fs.is_dir('external/profile') ? meson.project_source_root() / 'external' : meson.project_source_root() / '../..'
 glyphs_js = get_option('glyphs_js')
 if glyphs_js == ''
-  glyphs_js = meson.project_source_root() / '../../profile/airootfs/usr/lib/qt6/qml/org/delayos/shell/glyphs.js'
+  glyphs_js = root_dir / 'profile/airootfs/usr/lib/qt6/qml/org/delayos/shell/glyphs.js'
 endif
-icons_js = meson.project_source_root() / '../../profile/airootfs/usr/lib/qt6/qml/DelayShell/icons.js'
+icons_js = root_dir / 'profile/airootfs/usr/lib/qt6/qml/DelayShell/icons.js'
 glyph_table = custom_target('glyph-table', input: [glyphs_js, icons_js], output: ['glyph-table.inc', 'icon-table.inc'],
   command: [find_program('python3'), files('tools/glyphs2cpp.py'), '@INPUT0@', '@OUTPUT0@', '@INPUT1@', '@OUTPUT1@'])
 # DelayUI/icons.js: the line icons of the QML apps (TIcon), for libdelayui apps (glyph::Set::UI)
-ui_icons_js = meson.project_source_root() / '../../profile/airootfs/usr/lib/qt6/qml/DelayUI/icons.js'
+ui_icons_js = root_dir / 'profile/airootfs/usr/lib/qt6/qml/DelayUI/icons.js'
 ui_icon_table = custom_target('ui-icon-table', input: ui_icons_js, output: 'ui-icon-table.inc',
   command: [find_program('python3'), files('tools/glyphs2cpp.py'), '@INPUT@', '@OUTPUT@'])
 
@@ -132,7 +134,7 @@ subdir('po/ko')
 # tables as the QML shell (usr/share/delayos/i18n/<lang>.json), built by S4's tr-catalog.py
 i18n_json = get_option('i18n_json')
 if i18n_json == ''
-  i18n_json = meson.project_source_root() / '../../profile/airootfs/usr/share/delayos/i18n'
+  i18n_json = root_dir / 'profile/airootfs/usr/share/delayos/i18n'
 endif
 if fs.exists('src/settings/tr-catalog.py')
   foreach lang : ['ar', 'de', 'es', 'fr', 'hi', 'id', 'it', 'ja', 'nl', 'pl', 'pt_BR', 'ru', 'th', 'tr', 'uk', 'vi', 'zh_CN', 'zh_TW']

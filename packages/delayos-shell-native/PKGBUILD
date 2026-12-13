@@ -10,14 +10,15 @@ url='https://github.com/delayoslinux/delayos'
 license=('GPL-2.0-or-later')
 depends=('wayland' 'libxkbcommon' 'pixman' 'freetype2' 'harfbuzz' 'fontconfig' 'fribidi' 'systemd-libs' 'libpng' 'libjpeg-turbo' 'libpulse' 'kio')
 makedepends=('libwebp' 'giflib' 'meson' 'nanosvg' 'ninja' 'wayland-protocols' 'wlr-protocols' 'plasma-wayland-protocols' 'python' 'gettext')
+# check() (tests/textshot.cpp) shapes Hebrew, CJK and emoji text: the clean chroot has no fonts of its own
+checkdepends=('inter-font' 'noto-fonts' 'noto-fonts-cjk' 'noto-fonts-emoji')
 options=('!debug' 'strip' 'lto')
 
 build() {
     rm -rf "$srcdir/root"
     local march=x86-64-v2
     [[ ${DELAYOS_MARCH:-} == x86-64-v3 ]] && march=x86-64-v3
-    arch-meson "$startdir" build -Dmarch=$march -Db_lto=true \
-        -Dglyphs_js="$(realpath "$startdir/../../profile/airootfs/usr/lib/qt6/qml/org/delayos/shell/glyphs.js")"
+    arch-meson "$startdir" build -Dmarch=$march -Db_lto=true
     meson compile -C build
 }
 
