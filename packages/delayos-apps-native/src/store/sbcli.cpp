@@ -6,6 +6,7 @@
 #include "storegames.h"
 #include "storeback.h"
 #include "installer.h"
+#include "linuxapps.h"
 #include <atomic>
 #include <chrono>
 #include <thread>
@@ -44,6 +45,10 @@ const Fn FNS[] = {
         while (!fin) std::this_thread::sleep_for(std::chrono::milliseconds(100));
         return res;
     }},
+    {"linuxapps.status", [](const Json &) { return ds::store::linuxapps::status(); }},
+    {"linuxapps.catalog", [](const Json &a) { return ds::store::linuxapps::catalog(a[(size_t)0].s()); }},
+    {"linuxapps.usage", [](const Json &) { return ds::store::linuxapps::usage(); }},
+    {"linuxapps.search", [](const Json &a) { return ds::store::linuxapps::search(a[(size_t)0].s(), a[(size_t)1].s()); }},
     {"storegames.stats", [](const Json &) { return ds::store::games::stats(); }},
 };
 }

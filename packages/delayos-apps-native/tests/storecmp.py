@@ -37,7 +37,8 @@ BACK = [("storeback", "home", []), ("storeback", "recommended", []), ("storeback
        [("storeback", "search", [q]) for q in ("firefox", "크롬", "gimp", "video editor", "a", "ㅋ", "zzzzqq")] + \
        [("storeback", "details", [i]) for i in ("org.mozilla.firefox", "com.google.Chrome", "steam", "org.gimp.GIMP", "com.valvesoftware.Steam", "line", "nvidia-settings", "nope.nothing")] + \
        [("storeback", "launch_argv", a) for a in (["org.mozilla.firefox", "repo", "firefox"], ["com.valvesoftware.Steam", "flathub", "com.valvesoftware.Steam"], ["htop", "repo", "htop"])]
-CASES = GAMES + BACK
+LX = [("linuxapps", "status", []), ("linuxapps", "usage", [])] + [("linuxapps", "catalog", [d]) for d in ("debian", "ubuntu", "fedora", "arch")]
+CASES = GAMES + BACK + LX
 
 def norm(x):
     return json.loads(json.dumps(x, ensure_ascii=False, sort_keys=True))
@@ -81,6 +82,14 @@ bad = 0
 for lang in langs:
     for h in H.values():          # a fresh cache per language: the first call builds the index, the rest read it
         shutil.rmtree(h, ignore_errors=True)
+        # a Linux-apps state with two apps and one container, the same in both homes
+        os.makedirs(h + "/.local/share/delayos", exist_ok=True)
+        with open(h + "/.local/share/delayos/linuxapps.json", "w") as f:
+            json.dump({"debian": {"created": 1, "apps": {"gimp": {"name": "GIMP", "files": ["a.desktop"], "when": 5, "x": 1},
+                                                          "geany": {"name": "Geany", "files": [], "when": 6}}}, "fedora": {"apps": {}}}, f)
+        os.makedirs(h + "/.local/share/containers/storage/overlay-containers", exist_ok=True)
+        with open(h + "/.local/share/containers/storage/overlay-containers/containers.json", "w") as f:
+            json.dump([{"names": ["delay-debian"]}], f)
     for mod, fn, args in CASES:
         d = diff(norm(py(lang, mod, fn, args)), norm(cc(lang, mod, fn, args)))
         print("%-12s %-10s %-13s %-30s %s" % (lang, mod + "." + fn, "", json.dumps(args, ensure_ascii=False)[:30], "OK" if not d else "DIFF %d" % len(d)))
