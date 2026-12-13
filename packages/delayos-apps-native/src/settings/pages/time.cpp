@@ -12,7 +12,8 @@ class TimePage : public Page {
 public:
     Json st, fmt;
     std::vector<std::string> zones;
-    Label *now, *tz;
+    FitLabel *now;
+    Label *tz;
     Toggle *ntp;
     ChoiceDropdown *tzdd, *fmtdd;
     PickDropdown *langdd;
@@ -32,7 +33,7 @@ public:
         ic->valign = Align::Center;
         auto *col = card->add<Box>(Box::Column, 2);
         col->valign = Align::Center;
-        now = col->add<Label>("", 20, Weight::SemiBold);
+        now = col->add<FitLabel>(20, Weight::SemiBold);
         tz = col->add<Label>("", 12);
         tz->tone = Tone::Secondary;
 

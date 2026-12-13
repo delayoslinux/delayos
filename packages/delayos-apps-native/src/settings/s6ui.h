@@ -241,3 +241,33 @@ inline Toggle *form_toggle(Box *box, const std::string &title, const std::string
     return t;
 }
 } // namespace ds::settings::s6
+
+namespace ds::settings::s6 {
+// one-line text that takes the largest size from `size` down to 13 that fits its width (headline date in a narrow window)
+class FitLabel : public Widget {
+public:
+    Text t;
+    float max_size;
+    FitLabel(float size, Weight w) : max_size(size) { t.size = size; t.weight = w; }
+    void set_text(const std::string &s) { if (t.str != s) { t.str = s; relayout(); } }
+    float fit(float avail, float scale) {
+        float s = max_size;
+        for (; s > 13; s -= 1) {
+            t.size = s;
+            if (t.at(scale, 1e5f).width() <= avail) break;
+        }
+        t.size = s;
+        return s;
+    }
+    Size measure(float avail) override {
+        fit(avail, 1.0f);
+        const TextLayout &l = t.at(1.0f, 1e5f);
+        return {std::min(avail, l.width()), l.height()};
+    }
+    void paint(Canvas &c, const Rect &) override {
+        fit(rect.w, c.scale());
+        const TextLayout &l = t.at(c.scale(), 1e5f);
+        c.text(l, rect.x, rect.y + l.ascent(), theme::get().text1());
+    }
+};
+} // namespace ds::settings::s6
