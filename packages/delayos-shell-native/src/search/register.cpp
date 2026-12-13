@@ -5,6 +5,7 @@
 #include "core/loop.h"
 #include "gfx/text.h"
 #include "search/clip.h"
+#include "search/kit.h"
 #include "ui/theme.h"
 
 namespace ds {
@@ -18,7 +19,7 @@ struct Init {
             text::prewarm(_("Search for apps, files and the web"), theme::T::fsBody, Weight::Normal, s);
             text::prewarm(_("Pinned"), theme::T::fsBody, Weight::SemiBold, s);
             text::prewarm(_("All apps"), theme::T::fsSmall, Weight::Medium, s);
-            text::prewarm(_("Recommended"), theme::T::fsBody, Weight::SemiBold, s);
+            text::prewarm(kit::tr_ctx("start\004Recommended", "Recommended"), theme::T::fsBody, Weight::SemiBold, s);
         });
     }
 } g_init;

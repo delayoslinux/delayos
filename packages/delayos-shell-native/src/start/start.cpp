@@ -136,7 +136,7 @@ public:
         field_.layout(theme::T::fsBody, s);
         kit::set_text(placeholder_, _("Search for apps, files and the web"), theme::T::fsBody, Weight::Normal, s);
         kit::set_text(h_pinned_, _("Pinned"), theme::T::fsBody, Weight::SemiBold, s);
-        kit::set_text(h_rec_, _("Recommended"), theme::T::fsBody, Weight::SemiBold, s);
+        kit::set_text(h_rec_, kit::tr_ctx("start\004Recommended", "Recommended"), theme::T::fsBody, Weight::SemiBold, s);
         kit::set_text(h_best_, _("Best match"), theme::T::fsBody, Weight::SemiBold, s);
         kit::set_text(h_all_, _("All apps"), theme::T::fsBody, Weight::SemiBold, s);
         kit::set_text(chip_all_, _("All apps"), theme::T::fsSmall, Weight::Medium, s);

@@ -23,6 +23,8 @@ msgstr "고정됨"
 msgid "Press Enter to copy"
 msgstr "Enter 키를 눌러 복사"
 
+# Start's section heading; the control centre's power profile "Recommended" is 권장 (power.po)
+msgctxt "start"
 msgid "Recommended"
 msgstr "추천"
 

@@ -4,6 +4,7 @@
 #pragma once
 #include <cstdint>
 #include <string_view>
+#include "core/i18n.h"
 #include "core/loop.h"
 #include "gfx/canvas.h"
 #include "gfx/text.h"
@@ -12,6 +13,12 @@
 namespace ds { class Surface; }
 
 namespace ds::kit {
+// a translation with a context (msgctxt): "Recommended" is 추천 in Start but 권장 in the control centre, and the
+// modules share one catalogue. key = "ctx\004English" as gettext stores it; English when untranslated.
+inline const char *tr_ctx(const char *key, const char *en) {
+    const char *t = dgettext("delay-shell-native", key);
+    return t == key ? en : t;
+}
 
 // Theme.qml tokens (TH-01..03) that the S1 theme does not carry
 struct Pal {
