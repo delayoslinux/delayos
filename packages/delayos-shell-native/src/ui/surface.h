@@ -112,6 +112,9 @@ public:
     void set_min_size(int w, int h);
     // largest size (0 = no limit). Equal to the min size: a fixed-size dialog, KWin shows no maximise button
     void set_max_size(int w, int h);
+    // content zoom (Window::set_zoom): logical content units are this many surface units; invalidate(Rect) scales
+    void set_content_zoom(float z);
+    float content_zoom() const;
     void set_maximized(bool on);
     void set_fullscreen(bool on);
     void minimize();

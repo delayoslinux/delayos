@@ -64,6 +64,11 @@ public:
     // ---- size memory (~/.local/state/delayos/windows.json, shared with the Python apps' winmem):
     // call before the window is shown; the last windowed size and maximised state come back (clamped to the screen)
     // and are written when the window closes. The default size is always clamped to the screen.
+    // ---- content zoom (DelayStrap "page zoom"): layout and drawing at z times the size (0.5 .. 3); the window keeps its size
+    void set_zoom(float z);
+    float zoom() const { return content_zoom(); }
+    // Ctrl+wheel, Ctrl+= / Ctrl+- / Ctrl+0 change the zoom in [min, max] (steps of 0.1); changed gets the new value
+    void enable_zoom_keys(float min, float max, std::function<void(float)> changed = {});
     void remember_size(const std::string &app_id);
     void save_size();
 
@@ -132,7 +137,11 @@ private:
     Widget *target_at(float x, float y);
     void tooltip_arm(Widget *w);
     void paint_toast(Canvas &c);
-    Rect toast_band() const { Rect A = toast_area.w > 0 ? toast_area : Rect{0, 0, float(w_), float(h_)}; return {A.x, A.y + A.h - 120, A.w, 120}; }
+    float cw_() const { return float(w_) / content_zoom(); }   // the content size (zoom)
+    float ch_() const { return float(h_) / content_zoom(); }
+    void paint_content(Canvas &c, const Rect &dirty);
+    bool zoom_step(int dir);
+    Rect toast_band() const { Rect A = toast_area.w > 0 ? toast_area : Rect{0, 0, cw_(), ch_()}; return {A.x, A.y + A.h - 120, A.w, 120}; }
     void collect_focusable(Widget *w, std::vector<Widget *> &out);
 };
 

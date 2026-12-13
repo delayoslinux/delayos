@@ -19,6 +19,8 @@
 #include <cstdio>
 #include <cstring>
 #include <sys/stat.h>
+#include <unordered_map>
+namespace ds::ui { class Window; void zoom_keys_forget(const Window *w); }
 #include <linux/input-event-codes.h>
 #include <xkbcommon/xkbcommon-keysyms.h>
 
@@ -58,6 +60,9 @@ void ti_send(Editable *e) {
         ? ZWP_TEXT_INPUT_V3_CONTENT_HINT_HIDDEN_TEXT | ZWP_TEXT_INPUT_V3_CONTENT_HINT_SENSITIVE_DATA : ZWP_TEXT_INPUT_V3_CONTENT_HINT_NONE;
     zwp_text_input_v3_set_content_type(g_ti, hint, uint32_t(e->purpose));
     Rect r = e->caret();
+    float zm = 1.f;
+    for (Window *ww : Window::all()) if (ww->wl() == g_ti_on) zm = ww->content_zoom();
+    r = {r.x * zm, r.y * zm, r.w * zm, r.h * zm};
     zwp_text_input_v3_set_cursor_rectangle(g_ti, int32_t(r.x), int32_t(r.y), int32_t(std::max(1.f, r.w)), int32_t(std::max(1.f, r.h)));
 }
 void ti_disable() {
@@ -196,6 +201,7 @@ Window::Window(const std::string &title, const std::string &app_id, int w, int h
 }
 
 Window::~Window() {
+    zoom_keys_forget(this);
     save_size();
     theme::changed.disconnect(theme_conn_);
     if (tip_timer_ >= 0) Loop::get().cancel(tip_timer_);
@@ -320,7 +326,7 @@ void Window::push_overlay(Overlay *o) {
     o->parent_ = nullptr;
     o->win_ = this;
     overlays_.push_back(o);
-    o->layout_in({0, 0, float(w_), float(h_)});
+    o->layout_in({0, 0, cw_(), ch_()});
     o->show_anim.set(0);
     o->show_anim.go(o, 1, theme::T::popMs);
     if (press_) { press_ = nullptr; }
@@ -360,7 +366,7 @@ void Window::widget_gone(Widget *w) {
 
 void Window::layout_now() {
     layout_dirty_ = false;
-    Rect all{0, 0, float(w_), float(h_)};
+    Rect all{0, 0, cw_(), ch_()};
     if (root_) root_->place(all);
     for (auto *o : overlays_) o->layout_in(all);
 }
@@ -380,6 +386,15 @@ bool Window::animating() {
 
 void Window::paint(Canvas &c, const Rect &dirty) {
     if (layout_dirty_) { layout_now(); invalidate(); }
+    float z = content_zoom();
+    if (z == 1.f) { paint_content(c, dirty); return; }
+    // zoomed: the same pixels, drawn at scale * z; the dirty rectangle in content units
+    Canvas zc(c.image(), c.scale() * z);
+    zc.clip(c.clip_region());
+    paint_content(zc, {std::floor(dirty.x / z) - 1, std::floor(dirty.y / z) - 1, std::ceil(dirty.w / z) + 3, std::ceil(dirty.h / z) + 3});
+}
+
+void Window::paint_content(Canvas &c, const Rect &dirty) {
     const auto &t = theme::get();
     c.fill_src(dirty, overlay_ ? bg : t.windowBg());
     paint_opacity = 1.f;
@@ -410,7 +425,7 @@ void Window::paint_toast(Canvas &c) {
     if (!toast_.lay.same(toast_.text, theme::T::fsBody, Weight::Normal, s)) toast_.lay.set(toast_.text, theme::T::fsBody, Weight::Normal, s);
     float iw = toast_.glyph.empty() ? 0 : 16 + 8;
     float w = toast_.lay.width() + iw + 32, h = 39;
-    Rect A = toast_area.w > 0 ? toast_area : Rect{0, 0, float(w_), float(h_)};
+    Rect A = toast_area.w > 0 ? toast_area : Rect{0, 0, cw_(), ch_()};
     float y = A.y + A.h - 24 - h + (1 - a) * 30;
     Rect r{std::round(A.x + (A.w - w) / 2), std::round(y), std::ceil(w), h};
     c.round({r.x, r.y + 4, r.w, r.h + 2}, h / 2, Color::black(.25f * a));
@@ -459,9 +474,9 @@ void Window::tooltip_arm(Widget *w) {
         tip_lay_.set(tip_text_, theme::T::fsSmall, Weight::Normal, scale());
         float w = std::ceil(tip_lay_.width() + 18), h = std::ceil(tip_lay_.height() + 12);
         Rect a = tip_w_->rect;
-        float x = std::clamp(a.x + (a.w - w) / 2, 4.f, std::max(4.f, float(w_) - w - 4));
+        float x = std::clamp(a.x + (a.w - w) / 2, 4.f, std::max(4.f, cw_() - w - 4));
         float y = a.y + a.h + 6;
-        if (y + h > float(h_) - 4) y = a.y - h - 6;
+        if (y + h > ch_() - 4) y = a.y - h - 6;
         tip_rect_ = {std::round(x), std::round(y), w, h};
         invalidate(tip_rect_);
     });
@@ -500,9 +515,10 @@ void Window::hover_at(float x, float y) {
     for (Widget *w = h; w; w = w->parent()) w->on_move(x, y);
 }
 
-void Window::pointer_enter(float x, float y) { mx_ = x; my_ = y; hover_at(x, y); }
+void Window::pointer_enter(float x, float y) { x /= content_zoom(); y /= content_zoom(); mx_ = x; my_ = y; hover_at(x, y); }
 
 void Window::pointer_motion(float x, float y) {
+    x /= content_zoom(); y /= content_zoom();
     mx_ = x; my_ = y;
     if (press_) { press_->on_drag(x, y); return; }
     hover_at(x, y);
@@ -515,6 +531,7 @@ void Window::pointer_leave() {
 }
 
 void Window::pointer_button(uint32_t button, bool down, float x, float y) {
+    x /= content_zoom(); y /= content_zoom();
     mx_ = x; my_ = y;
     int b = int(button);
     if (down) {
@@ -562,6 +579,10 @@ void Window::pointer_button(uint32_t button, bool down, float x, float y) {
 }
 
 void Window::pointer_axis(float dx, float dy) {
+    if (dy != 0 && zoom_step(0)) {   // Ctrl+wheel when zoom keys are on
+        Wl &wl = Wl::get();
+        if (wl.xkb && xkb_state_mod_name_is_active(wl.xkb, XKB_MOD_NAME_CTRL, XKB_STATE_MODS_EFFECTIVE) > 0) { zoom_step(dy < 0 ? 1 : -1); return; }
+    }
     tooltip_hide();
     for (Widget *w = target_at(mx_, my_); w; w = w->parent()) {
         if (!tree_enabled(w)) break;
@@ -571,6 +592,11 @@ void Window::pointer_axis(float dx, float dy) {
 }
 
 void Window::key(const KeyEvent &e) {
+    if (e.pressed && e.ctrl && !e.alt && zoom_step(0)) {
+        if (e.sym == XKB_KEY_equal || e.sym == XKB_KEY_plus || e.sym == XKB_KEY_KP_Add) { zoom_step(1); return; }
+        if (e.sym == XKB_KEY_minus || e.sym == XKB_KEY_KP_Subtract) { zoom_step(-1); return; }
+        if (e.sym == XKB_KEY_0 || e.sym == XKB_KEY_KP_0) { zoom_step(2); return; }
+    }
     if (e.pressed) tooltip_hide();
     Overlay *top = nullptr;
     for (size_t i = overlays_.size(); i-- > 0;) if (!overlays_[i]->closing) { top = overlays_[i]; break; }
@@ -617,6 +643,7 @@ static Widget *drop_target(Widget *h, const std::vector<std::string> &mimes, std
 static std::vector<std::string> g_drop_mimes;
 
 bool Window::drop_enter(float x, float y, const std::vector<std::string> &mimes) {
+    x /= content_zoom(); y /= content_zoom();
     g_drop_mimes = mimes;
     std::string type;
     drop_w_ = drop_target(target_at(x, y), mimes, type);
@@ -627,6 +654,7 @@ bool Window::drop_enter(float x, float y, const std::vector<std::string> &mimes)
 }
 
 bool Window::drop_motion(float x, float y) {
+    x /= content_zoom(); y /= content_zoom();
     std::string type;
     Widget *h = target_at(x, y);
     bool same = false;
@@ -648,6 +676,7 @@ void Window::drop_leave() {
 }
 
 void Window::drop(const std::string &mime, const std::string &data, float x, float y) {
+    x /= content_zoom(); y /= content_zoom();
     if (drop_w_) { Widget *w = drop_w_; drop_w_ = nullptr; w->on_drop(mime, data, x, y); w->on_drop_leave(); return; }
     if (on_files_dropped && mime == "text/uri-list") {
         std::vector<std::string> uris;
@@ -795,5 +824,47 @@ void Window::save_size() {
         fclose(f);
         rename(tmp.c_str(), p.c_str());
     }
+}
+} // namespace ds::ui
+
+// ---------------------------------------------------------------- content zoom
+namespace ds::ui {
+void zoom_keys_forget(const Window *w);
+}
+
+namespace ds::ui {
+namespace {
+struct ZoomKeys { float lo, hi; std::function<void(float)> changed; };
+std::unordered_map<const Window *, ZoomKeys> g_zoom_keys;   // beside the class (0.3 ABI)
+}
+void zoom_keys_forget(const Window *w) { g_zoom_keys.erase(w); }
+
+void Window::set_zoom(float z) {
+    z = std::clamp(z, .5f, 3.f);
+    if (std::fabs(z - content_zoom()) < .001f) return;
+    tooltip_hide();
+    set_content_zoom(z);
+    if (mx_ >= 0) { mx_ = -1; my_ = -1; }   // the next motion gives content coordinates again
+    request_layout();
+    invalidate();
+    ime_update();
+}
+
+void Window::enable_zoom_keys(float min, float max, std::function<void(float)> changed) {
+    if (min <= 0 || max <= 0) { g_zoom_keys.erase(this); return; }
+    g_zoom_keys[this] = {std::min(min, max), std::max(min, max), std::move(changed)};
+}
+
+// dir 0: are the keys on; 1 / -1: a step of 0.1; 2: back to 1
+bool Window::zoom_step(int dir) {
+    auto it = g_zoom_keys.find(this);
+    if (it == g_zoom_keys.end()) return false;
+    if (dir == 0) return true;
+    float z = dir == 2 ? 1.f : std::round((content_zoom() + .1f * float(dir)) * 10.f) / 10.f;
+    z = std::clamp(z, it->second.lo, it->second.hi);
+    if (std::fabs(z - content_zoom()) < .001f) return true;
+    set_zoom(z);
+    if (it->second.changed) it->second.changed(content_zoom());
+    return true;
 }
 } // namespace ds::ui

@@ -16,6 +16,7 @@
 #include "ui/portal.h"
 #include "ui/theme.h"
 #include "ui/window.h"
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -585,6 +586,25 @@ void selftest() {
         rmdir(dir.c_str());
         g_win->remember_size("");   // forget it: nothing is written when the demo closes
     });
+    // content zoom: layout at w / z, input in surface units divided by z, Ctrl+wheel steps
+    static float zw0;
+    S.push_back([] { zw0 = g_win->root()->rect.w; g_win->enable_zoom_keys(.8f, 1.5f); g_win->set_zoom(1.5f); });
+    S.push_back([] {
+        float w1 = g_win->root()->rect.w;
+        check(std::fabs(w1 - float(g_win->width()) / 1.5f) < 1.5f && w1 < zw0, "zoom: content laid out at the zoomed size");
+        Rect r = g_nav[1]->rect;   // click it where it is on screen (surface units)
+        float x = (r.x + r.w / 2) * 1.5f, y = (r.y + r.h / 2) * 1.5f;
+        g_win->pointer_motion(x, y);
+        g_win->pointer_button(BTN_LEFT, true, x, y);
+        g_win->pointer_button(BTN_LEFT, false, x, y);
+        check(g_nav[1]->selected, "zoom: a click hits the zoomed widget");
+        key(XKB_KEY_minus, "-", true);
+        check(std::fabs(g_win->zoom() - 1.4f) < .01f, "zoom: Ctrl+- steps down");
+        key(XKB_KEY_0, "0", true);
+        g_win->enable_zoom_keys(0, 0);
+        show_page(0);
+    });
+    S.push_back([] { check(g_win->zoom() == 1.f && std::fabs(g_win->root()->rect.w - zw0) < 1.5f, "zoom: Ctrl+0 back to 1"); });
     // a fixed-size dialog (min = max): KWin does not maximise it
     static Window *fix;
     S.push_back([] {
@@ -610,6 +630,7 @@ int main(int argc, char **argv) {
     auto *w = new Window("libdelayui 데모", "org.delayos.delayui-demo", 1000, 680);
     g_win = w;
     w->set_min_size(560, 400);
+    if (const char *z = getenv("DELAYUI_DEMO_ZOOM")) w->set_zoom(float(atof(z)));   // content zoom preview
     auto *rootb = row(0);
     // sidebar
     auto *side = column(2);

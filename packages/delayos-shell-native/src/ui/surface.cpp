@@ -20,6 +20,7 @@
 
 // max sizes kept beside the class (0.3 ABI: Surface keeps its layout)
 static std::unordered_map<const ds::Surface *, std::pair<int, int>> g_max;
+static std::unordered_map<const ds::Surface *, float> g_zoom;
 
 namespace ds {
 
@@ -71,6 +72,7 @@ const wl_buffer_listener buf_l = {buf_release};
 
 Surface::~Surface() {
     g_max.erase(this);
+    g_zoom.erase(this);
     if (frame_cb_) wl_callback_destroy(frame_cb_);   // no frame_done into a deleted surface (menus, popups)
     for (auto &b : buf_) free_buf(b);
     if (blur_) org_kde_kwin_blur_release(blur_);
@@ -189,10 +191,18 @@ void Surface::invalidate() {
     queue_render();
 }
 
+void Surface::set_content_zoom(float z) { if (z == 1.f) g_zoom.erase(this); else g_zoom[this] = z; }
+float Surface::content_zoom() const {
+    if (g_zoom.empty()) return 1.f;
+    auto it = g_zoom.find(this);
+    return it == g_zoom.end() ? 1.f : it->second;
+}
+
 void Surface::invalidate(const Rect &r) {
     if (!surf_ || r.empty()) return;
-    int x0 = int(std::floor(r.x * scale_)) - 1, y0 = int(std::floor(r.y * scale_)) - 1;
-    int x1 = int(std::ceil((r.x + r.w) * scale_)) + 1, y1 = int(std::ceil((r.y + r.h) * scale_)) + 1;
+    float s = scale_ * content_zoom();
+    int x0 = int(std::floor(r.x * s)) - 1, y0 = int(std::floor(r.y * s)) - 1;
+    int x1 = int(std::ceil((r.x + r.w) * s)) + 1, y1 = int(std::ceil((r.y + r.h) * s)) + 1;
     pixman_region32_union_rect(&damage_, &damage_, x0, y0, uint32_t(x1 - x0), uint32_t(y1 - y0));
     queue_render();
 }

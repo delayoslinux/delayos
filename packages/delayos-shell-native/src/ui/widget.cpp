@@ -157,7 +157,7 @@ void Widget::update(const Rect &r) {
     for (Widget *p = parent_; p; p = p->parent_) if (p->clips()) a = meet(a, p->rect);
     if (!a.empty()) w->invalidate({a.x - 1, a.y - 1, a.w + 2, a.h + 2});
 }
-float Widget::scale() const { Window *w = window(); return w ? w->scale() : 1.f; }
+float Widget::scale() const { Window *w = window(); return w ? w->scale() * w->content_zoom() : 1.f; }   // content zoom included
 
 void Widget::paint(Canvas &c, const Rect &dirty) { paint_children(c, dirty); }
 

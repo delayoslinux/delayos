@@ -69,6 +69,7 @@ public:
 
     // clip to a device-pixel region (the damaged area of this frame); nullptr = none. Set by Surface.
     void clip(pixman_region32_t *r) { base_ = r; apply_clip(); }
+    pixman_region32_t *clip_region() const { return base_; }
     // narrow the clip to a logical rectangle (scroll lists, cards) until the matching pop_clip();
     // nests (each push intersects with the one before)
     void push_clip(const Rect &r);
