@@ -20,6 +20,10 @@
 # the key is imported into a GnuPG home on tmpfs that is deleted when the script ends.
 # DELAYOS_REPO_KEY is a file path; DELAYOS_REPO_KEY_DATA may hold the armored key itself (CI secret).
 #
+# One publish at a time: a lock on the build VM (/mnt/work/.repo-publish.lock, holder in .who); a publish
+# whose pool was pulled before someone else's publish is refused; after the upload it waits until the
+# download URLs serve the new database and signature (GitHub's redirect cache lags for a while).
+#
 # Order of an upload: packages and signatures first, the database last, then assets the database no
 # longer names are deleted. A client therefore never sees a database that points at a missing file.
 # Limits of GitHub Releases: 2 GiB per asset (checked before anything is uploaded) and 1000 assets
@@ -55,7 +59,9 @@ DOWNLOAD="https://github.com/$GH_OWNER/$GH_REPO/releases/download"
 MAX_ASSET=$(( 2 * 1024 * 1024 * 1024 ))
 TMP=$(mktemp -d)
 GPGDIR=""
+HAVE_LOCK=0
 cleanup() {
+  if (( HAVE_LOCK )); then rm -f "$LOCK.who"; fi
   if [[ -n $GPGDIR && -d $GPGDIR ]]; then
     gpgconf --homedir "$GPGDIR" --kill all >/dev/null 2>&1 || true
     find "$GPGDIR" -type f -exec shred -u {} + 2>/dev/null || true
@@ -71,9 +77,11 @@ pull_level() { # databases (and the content hash list) of a published repository
   d=$(pool_dir "$level"); name=$(repo_name "$level"); mkdir -p "$d"
   if pool_has_packages "$level"; then log "[$name] the local pool already has a database: left alone"; return 0; fi
   for f in "$name.db" "$name.files" content-hashes.txt; do
-    if curl -fsSL --retry 3 -o "$TMP/$f" "$DOWNLOAD/$(release_tag "$level")/$f" 2>/dev/null; then
+    # a query string past the download redirect cache: right after a publish it still points at the old file
+    if curl -fsSL --retry 3 -o "$TMP/$f" "$DOWNLOAD/$(release_tag "$level")/$f?t=$(date +%s%N)" 2>/dev/null; then
       case "$f" in
-        *.db)    cp "$TMP/$f" "$d/$name.db.tar.gz"; ln -sf "$name.db.tar.gz" "$d/$name.db" ;;
+        *.db)    cp "$TMP/$f" "$d/$name.db.tar.gz"; ln -sf "$name.db.tar.gz" "$d/$name.db"
+                 sha256sum < "$TMP/$f" | cut -d" " -f1 > "$d/.pulled-db.sha256" ;;
         *.files) cp "$TMP/$f" "$d/$name.files.tar.gz"; ln -sf "$name.files.tar.gz" "$d/$name.files" ;;
         *)       [[ $level == generic ]] && cp "$TMP/$f" "$d/$f" ;;
       esac
@@ -211,6 +219,36 @@ upload_asset() { # $1 = release id, $2 = file, $3 = asset name ; replaces an ass
   [[ $got == "$name" ]] || die "GitHub stored $name as '$got': pacman would not find it"
 }
 
+# Another publisher uploaded since this pool was pulled: its packages would vanish from the database.
+# The database online is read through the API (the download URL can lag behind an upload).
+check_not_moved() { # $1 = level, $2 = release id
+  local level=$1 rid=$2 d name id now was
+  d=$(pool_dir "$level"); name=$(repo_name "$level")
+  id=$(awk -v n="$name.db" '$3==n{print $1}' "$TMP/assets")
+  [[ -n $id ]] || return 0                      # nothing published yet
+  if [[ ! -s $d/.pulled-db.sha256 ]]; then warn "[$name] this pool was not pulled (--pull): cannot check for a newer publish"; return 0; fi
+  local auth=(); [[ -n ${GITHUB_TOKEN:-} ]] && auth=(-H "Authorization: Bearer $GITHUB_TOKEN")
+  curl -fsSL --retry 3 "${auth[@]}" -H "Accept: application/octet-stream" \
+    -o "$TMP/online.db" "$API/releases/assets/$id" || die "[$name] cannot read the published database"
+  now=$(sha256sum < "$TMP/online.db" | cut -d" " -f1); was=$(cat "$d/.pulled-db.sha256")
+  [[ $now == "$was" ]] || die "[$name] someone published after this pool was pulled: pull again (empty DELAYOS_REPO_STATE, --pull), add your packages, publish"
+}
+
+# The download URLs pacman uses serve the new database and its signature (a client never gets a
+# database with the signature of another one). Waits up to 5 minutes for the redirect cache.
+verify_live() { # $1 = level
+  local level=$1 name db i a b x y
+  name=$(repo_name "$level"); db=$(db_file "$level")
+  a=$(sha256sum < "$db" | cut -d" " -f1); b=$(sha256sum < "$db.sig" | cut -d" " -f1)
+  for i in $(seq 30); do
+    x=$(curl -fsSL "$DOWNLOAD/$(release_tag "$level")/$name.db" 2>/dev/null | sha256sum | cut -d" " -f1 || true)
+    y=$(curl -fsSL "$DOWNLOAD/$(release_tag "$level")/$name.db.sig" 2>/dev/null | sha256sum | cut -d" " -f1 || true)
+    if [[ $x == "$a" && $y == "$b" ]]; then log "[$name] live: the download URLs serve this database and its signature"; return 0; fi
+    sleep 10
+  done
+  warn "[$name] after 5 minutes the download URLs still serve another database or signature: check before announcing"
+}
+
 publish_level() {
   local level=$1 d name rid n v f a up=0 skip=0 keep line id size aname
   d=$(pool_dir "$level"); name=$(repo_name "$level")
@@ -228,6 +266,7 @@ publish_level() {
   rid=$(release_id "$level")
   [[ $rid =~ ^[0-9]+$ ]] || die "cannot read the id of the release $(release_tag "$level")"
   list_assets "$rid"
+  check_not_moved "$level" "$rid"
   keep="$TMP/keep"; printf '%s\n' "$name.db" "$name.db.sig" "$name.files" "$name.files.sig" > "$keep"
   [[ $level == generic ]] && echo content-hashes.txt >> "$keep"
   for line in "${LIST[@]}"; do
@@ -255,6 +294,8 @@ publish_level() {
     done < "$TMP/assets"
   fi
   log "[$name] published: $up files uploaded, $skip packages already online"
+  sha256sum < "$(db_file "$level")" | cut -d" " -f1 > "$d/.pulled-db.sha256"   # this pool is now what is online
+  verify_live "$level"
   (( $(wc -l < "$keep") <= 1000 )) || warn "[$name] more than 1000 assets: GitHub Releases will refuse further uploads"
 }
 
@@ -264,6 +305,17 @@ levels=$(expand_levels "$LEVELSEL")
 if (( DRY )) && [[ -z ${DELAYOS_REPO_KEY:-}${DELAYOS_REPO_KEY_DATA:-} ]]; then
   for l in $levels; do publish_level "$l"; done
   exit 0
+fi
+# one publisher at a time (sessions share the build VM): a second run waits up to 10 minutes, then gives up
+if (( ! DRY && ! SIGN_ONLY )); then
+  LOCK=${DELAYOS_PUBLISH_LOCK:-$( [[ -d /mnt/work ]] && echo /mnt/work/.repo-publish.lock || echo /tmp/.delayos-repo-publish.lock)}
+  exec 9>>"$LOCK"
+  if ! flock -n 9; then
+    log "another publish is running ($(cat "$LOCK.who" 2>/dev/null || echo unknown)): waiting up to 10 minutes"
+    flock -w 600 9 || die "the other publish did not finish: not publishing"
+  fi
+  echo "${DELAYOS_PUBLISHER:-${USER:-?}} pid $$ since $(date -u +%FT%TZ)" > "$LOCK.who"
+  HAVE_LOCK=1
 fi
 check_sb_pair
 if (( UPLOAD_ONLY )); then
