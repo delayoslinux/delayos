@@ -216,6 +216,9 @@ Window {
                 if (kind) win.call("pkgs.support_add", [kind], function() {})
             }
             if (key === "__edition__") { toast.show(ok ? qsTr("모두 설치했습니다. 이제 Full 구성입니다.") : qsTr("모두 설치하지 못했습니다") + why, ok ? "g:check" : "g:cross"); return }
+            // exit 4 of proton-install: system updates are pending and nothing was installed (no partial upgrade):
+            // the Library page, where the user can update (their choice), as delay-store --updates opens it
+            if (key === "__proton__" && !ok && installer.protonUpdateFirst) { toast.show(qsTr("먼저 시스템 업데이트가 필요합니다"), "g:cross"); win.pick("installed"); return }
             if (key === "__proton__") { toast.show(ok ? qsTr("Proton을 설치했습니다. Steam에서 Windows용 게임을 실행할 수 있습니다.") : qsTr("Proton을 설치하지 못했습니다") + why, ok ? "g:check" : "g:cross"); return }
             if (key === "__linuxsupport__") { if (!ok) toast.show(qsTr("Linux 앱 지원을 설치하지 못했습니다") + why, "g:cross"); return }
             if (key === "__update__") { toast.show(ok ? qsTr("앱을 모두 업데이트했습니다") : qsTr("업데이트하지 못했습니다"), ok ? "g:check" : "g:cross"); return }

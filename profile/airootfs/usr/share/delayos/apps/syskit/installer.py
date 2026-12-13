@@ -117,6 +117,7 @@ class Installer(QObject):
         self._cur = None
         self._proc = None
         self._state = {}   # key -> (frac, text)
+        self._update_first = False    # the last proton-install ended with exit 4 (no partial upgrade)
         # 작업 스레드에서 끝났다고 알릴 때 QueuedConnection으로 GUI 스레드에 넘겨요. 직접 부르면 안 돼요.
         self._fin.connect(self._done, Qt.QueuedConnection)     # from worker threads, and never inside the caller's own call
         self._prog.connect(self._emit_running)
@@ -157,6 +158,11 @@ class Installer(QObject):
     def _active(self):
         return bool(self._cur or self._queue)
     active = Property(bool, _active, notify=queueChanged)
+
+    def _get_update_first(self):
+        return self._update_first
+    # True after proton-install refused (system updates pending): the Store shows the update step instead
+    protonUpdateFirst = Property(bool, _get_update_first, notify=queueChanged)
 
     # ---- queue -----------------------------------------------------------------------
     def _enqueue(self, job):
@@ -259,6 +265,7 @@ class Installer(QObject):
             self._proc = None
             # pkexec 126: the password prompt was dismissed (127: not authorized); its own text is English
             cancelled = argv[0] == "pkexec" and code in (126, 127)
+            self._update_first = False
             if code == 0:
                 msg = buf["last"]
             elif cancelled:
@@ -267,6 +274,7 @@ class Installer(QObject):
                 msg = MSG_OFFLINE      # the helper found no internet connection
             elif code == 4 and argv[-1] == "proton-install":
                 msg = tr("먼저 시스템 업데이트가 필요합니다")      # the helper will not install on top of pending system updates
+                self._update_first = True
             else:
                 # pacman's last line is the generic one ("Errors occurred, no packages were upgraded"): the
                 # reason is in an "error:" line before it

@@ -16,14 +16,16 @@ SPage {
     property var eac: ({ items: [], ready: false, playable: false, mock: true, state: "", summary: "", next_step: "", epic: "" })
     property string job: ""
     property string jobLine: ""
+    // proton-install exit 4: system updates are pending, nothing was installed (no partial upgrade): update first
+    property bool updateFirst: false
     function load() {
         win.call("sb.appsupport.status", [], function(r) { if (r && !r.error) pg.st = r })
         win.call("sb.appsupport.eac", [], function(r) { if (r && r.items) pg.eac = r })
     }
     function install(id, pkgs) { job = id; jobLine = qsTr("설치를 준비하는 중…"); sys.spawn("as-" + id, ["pkexec", sys.helper(), "install"].concat(pkgs)) }
     // Proton for games: proton-delayos (umu-launcher on a CPU without x86-64-v3), install medium first, then network
-    function installProton() { job = "win"; jobLine = qsTr("설치를 준비하는 중…"); sys.spawn("as-win", ["pkexec", sys.helper(), "proton-install"]) }
-    function refresh() { load() }
+    function installProton() { updateFirst = false; job = "win"; jobLine = qsTr("설치를 준비하는 중…"); sys.spawn("as-win", ["pkexec", sys.helper(), "proton-install"]) }
+    function refresh() { updateFirst = false; load() }
     // sys.spawn으로 시작한 설치 작업의 진행 글과 끝났다는 신호를 받아요. 이름이 "as-"로 시작하는 작업만 이 페이지 거예요.
     Connections {
         target: sys
@@ -34,6 +36,7 @@ SPage {
             // installed here after 앱 지원 left it out: the Store section and the Start entries come back
             var kind = { "as-win": "Windows", "as-and": "Android", "as-lnx": "Linux" }[id]
             if (code === 0 && kind) win.call("pkgs.support_add", [kind], function() {})
+            if (id === "as-win" && code === 4 && pg.st.windows.wine) { pg.updateFirst = true; win.toast(qsTr("먼저 시스템 업데이트가 필요합니다"), "g:cross"); return }
             if (code === 0) win.toast(qsTr("완료했습니다"), "g:check")
             else if (code !== 126 && code !== 127) win.toast(qsTr("작업을 완료하지 못했습니다"), "g:cross")      // 126/127: the password prompt was cancelled
         }
@@ -48,8 +51,10 @@ SPage {
                                      : qsTr("Windows 프로그램(.exe, .msi)을 실행하려면 설치하세요")
         Row { spacing: 8
             SText { visible: pg.job === "win"; text: pg.jobLine; role: "sub"; width: 220; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; horizontalAlignment: Text.AlignRight }
+            SText { visible: pg.updateFirst && pg.job === ""; text: qsTr("먼저 시스템 업데이트가 필요합니다"); color: "#E6A817"; font.pixelSize: 12; anchors.verticalCenter: parent.verticalCenter }
+            SButton { visible: pg.updateFirst && pg.job === ""; text: qsTr("시스템 업데이트"); onClicked: win.go("update") }
             SButton {
-                visible: !pg.st.windows.wine || !pg.st.windows.proton
+                visible: (!pg.st.windows.wine || !pg.st.windows.proton) && !pg.updateFirst
                 text: pg.st.windows.wine ? qsTr("Proton 설치 (게임용)") : qsTr("설치"); kind: "accent"; busy: pg.job === "win"; enabled: pg.job === ""
                 onClicked: {
                     if (pg.st.windows.wine) pg.installProton()

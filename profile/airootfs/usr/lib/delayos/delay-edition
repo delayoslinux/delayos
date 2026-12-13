@@ -216,16 +216,19 @@ cmd_proton() {
   installed "$pkg" && { say "$pkg is installed"; return 0; }
   wait_lock
   # No partial upgrade: one package next to pending updates can break the system (Arch installs only against an
-  # up-to-date system), and DelayOS never updates by itself. So with updates pending nothing is installed: exit 4,
-  # and the caller offers the normal update flow (delay-store --updates), the user's choice.
-  local net=0
+  # up-to-date system), and DelayOS never updates by itself. checkupdates looks in a temporary copy of the
+  # databases: a plain -Sy without -u would leave this system synced but not upgraded, so the user's next -S
+  # would be partial. With updates pending nothing is installed: exit 4, and the caller offers the normal update
+  # flow (delay-store --updates), the user's choice. checkupdates: 0 updates listed, 2 none, 1 error.
+  local net=0 cu=0
   if online; then
     net=1
-    "${PACMAN[@]}" -Sy || return $?
-    if [[ -n $(pacman -Qu 2>/dev/null) ]]; then
+    checkupdates >/dev/null 2>&1 || cu=$?
+    if (( cu == 0 )); then
       lt "먼저 시스템 업데이트가 필요합니다" "A system update is needed first"; echo "$LT" >&2
       return 4
     fi
+    (( cu == 2 )) || { echo "delay-edition: checkupdates failed ($cu)" >&2; return 1; }
   fi
   # the install medium first (no network needed when the USB stick is plugged in)
   if /usr/lib/delayos/delay-medium install-pkgs "$pkg" >/dev/null 2>&1 && installed "$pkg"; then
@@ -234,7 +237,8 @@ cmd_proton() {
   lt "인터넷에 연결되어 있지 않습니다. 연결한 뒤 다시 시도하세요." "Not connected to the internet. Connect and try again."
   (( net )) || { echo "$LT" >&2; return 3; }
   lt ":: Proton을 설치하는 중 ($pkg)" ":: Installing Proton ($pkg)"; echo "$LT"
-  "${PACMAN[@]}" -S --needed "$pkg" || return $?     # nothing pending: -S is a full-system-consistent install
+  # nothing pending: -Syu is the full upgrade with nothing to upgrade, so it installs only $pkg (and its deps)
+  "${PACMAN[@]}" -Syu --needed "$pkg" || return $?
   return 0
 }
 
