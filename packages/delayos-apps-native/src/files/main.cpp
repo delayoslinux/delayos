@@ -123,6 +123,17 @@ struct Tab {
     std::vector<std::string> back, fwd;
 };
 
+class SideItem : public NavItem {
+public:
+    using NavItem::NavItem;
+    std::function<void(float, float)> ctx;
+    bool on_press(float x, float y, int b) override { if (b == 0x111 && ctx) return true; return NavItem::on_press(x, y, b); }
+    void on_click(float x, float y, int b) override {
+        if (b == 0x111 && ctx) { ctx(0, 0); return; }
+        NavItem::on_click(x, y, b);
+    }
+};
+
 class FilesApp;
 FilesApp *g_app = nullptr;
 
@@ -784,6 +795,7 @@ public:
         save_conf(); rebuild_sidebar();
         win->toast(repl(tr("“%s”을(를) 사이드바에 고정했어요"), "%s", core::display_name(p)), "pin");
     }
+    bool is_pinned(const std::string &p) const { return std::find(pinned.begin(), pinned.end(), p) != pinned.end(); }
     void unpin(const std::string &p) {
         pinned.erase(std::remove(pinned.begin(), pinned.end(), p), pinned.end());
         save_conf(); rebuild_sidebar();
@@ -797,7 +809,7 @@ public:
         col->padding(8, 8);
         side_items.clear();
         auto nav = [&](const std::string &text, const std::string &glyph, const std::string &p, bool folder_icon, std::function<void(float, float)> ctx = {}) {
-            auto *it = col->add<NavItem>(text, glyph, [this, p] { open(p); });
+            auto *it = col->add<SideItem>(text, glyph, [this, p] { open(p); }); it->ctx = [this, p, pin_ = is_pinned(p), ctx](float, float) { if (pin_) { MenuItem u; u.text = tr("고정 해제"); u.glyph = "pin"; u.fn = [this, p] { unpin(p); }; Menu::popup(win, win->mouse_x(), win->mouse_y(), {u}, 180); } else if (ctx) ctx(0, 0); };
             if (folder_icon && !folder_svg().empty()) it->icon = folder_svg();
             it->selected = p == path();
             side_items.push_back({p, it});
@@ -816,7 +828,7 @@ public:
         col->add<SectionHeader>(tr("드라이브"), "", true);
         nav(tr("이 컴퓨터"), "drive", "/", false);
         for (auto &d : drives) {
-            auto *it = col->add<NavItem>(d.name, "drive", [this, d] { open_drive(d); });
+            auto *it = col->add<SideItem>(d.name, "drive", [this, d] { open_drive(d); }); it->ctx = [this, d](float, float) { drive_menu(d.path); };
             if (!d.mounted) it->enabled = true;
             if (d.mounted) { it->selected = d.path == path(); side_items.push_back({d.path, it}); }
         }
