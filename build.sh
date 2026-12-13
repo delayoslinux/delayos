@@ -562,16 +562,8 @@ if in_medium proton-delayos; then
           log "proton-delayos for the medium: the repack is not smaller ($(( $(stat -c %s "$pf.new") / 1048576 )) MB, published $(( psz0 / 1048576 )) MB): kept as published"
           rm -f "$pf.new"
         fi
-        # The medium is not compressed again (the ISO stores it as it is) and this is its largest file: xz -9e
-        # (pacman reads .pkg.tar.xz as well) when that is smaller; unpacking at install time takes a little longer.
-        px_xz=${pf%.zst}.xz
-        if (cd "$px" && LANG=C bsdtar -cf - .MTREE "${meta[@]}" * | xz -9e -T0 -c > "$px_xz") \
-           && (( $(stat -c %s "$px_xz") < $(stat -c %s "$pf") )); then
-          log "proton-delayos: xz $(( $(stat -c %s "$px_xz") / 1048576 )) MB instead of zstd $(( $(stat -c %s "$pf") / 1048576 )) MB"
-          rm -f "$pf"; pf=$px_xz
-        else
-          rm -f "$px_xz"
-        fi
+        # xz for the medium: done for every medium package in the medium step (medium_xz). The xz -9e -T0
+        # that stood here split the stream into blocks and lost to zstd: 2026.12.12 carried Proton as zstd.
       else
         rm -f "$pf.new"; warn "proton-delayos could not be repacked: the package goes on the medium as published"
       fi
@@ -1198,13 +1190,32 @@ if (( ${#MEDIUM_PKGS[@]} )); then
     # ":" (epoch) cannot be stored on FAT32: the same name rule as the GitHub repository
     n=$(basename "$f"); cp "$f" "$MEDIUM/pkgs/${n//[^A-Za-z0-9._+-]/.}"
   done < <("${mpac[@]}" -Sp "${NODEPS[@]}" --print-format '%l' "${want[@]}")
+  # The ISO stores these files as they are (no second compression), so each one is packed again with
+  # xz -9e, plain and with the x86 BCJ filter, single-threaded (-T0 splits into blocks and loses), and
+  # the smallest of zstd / xz / xz+BCJ stays. Same tar inside: pacman reads .pkg.tar.xz like .zst. The
+  # medium repository does not check signatures (SigLevel Never). 2026.12.12 (55 packages): 595.9 MB ->
+  # 548.4 MB, every one smaller (podman 27.0 -> 17.4 MB, Proton 296.6 -> 286.6 MB). Install unpacks xz
+  # a little slower than zstd. DELAYOS_MEDIUM_XZ=0 leaves them as zstd.
+  if [[ ${DELAYOS_MEDIUM_XZ:-1} != 0 ]]; then
+    msz0=$(du -sb "$MEDIUM/pkgs" | cut -f1)
+    medium_xz() {
+      local f=$1 x=${1%.zst}.xz b=${1%.zst}.xz.bcj
+      zstd -dcq "$f" | xz -9e -T1 -c > "$x" && zstd -dcq "$f" | xz --x86 --lzma2=preset=9e -T1 -c > "$b" || { rm -f "$x" "$b"; return 0; }
+      (( $(stat -c %s "$b") < $(stat -c %s "$x") )) && mv -f "$b" "$x" || rm -f "$b"
+      if (( $(stat -c %s "$x") < $(stat -c %s "$f") )) && xz -tq "$x"; then rm -f "$f"; else rm -f "$x"; fi
+    }
+    export -f medium_xz
+    # xz -9e takes about 700 MB per process: two per package, 6 packages at a time
+    { compgen -G "$MEDIUM/pkgs/*.pkg.tar.zst" || true; } | xargs -r -P 6 -I{} bash -c 'medium_xz "$1"' _ {}
+    log "Medium packages packed again with xz: $(( msz0 / 1048576 )) MB -> $(( $(du -sb "$MEDIUM/pkgs" | cut -f1) / 1048576 )) MB"
+  fi
   # a database under the plain name pacman asks for: no symbolic links, FAT32 has none
   repo-add -q "$MEDIUM/pkgs/delayos-medium.db.tar.gz" $(compgen -G "$MEDIUM/pkgs/*.pkg.tar.zst"; compgen -G "$MEDIUM/pkgs/*.pkg.tar.xz")
   rm -f "$MEDIUM/pkgs/delayos-medium.db" "$MEDIUM/pkgs"/delayos-medium.files* "$MEDIUM/pkgs"/*.old
   mv "$MEDIUM/pkgs/delayos-medium.db.tar.gz" "$MEDIUM/pkgs/delayos-medium.db"
   sed '/^$/d' <<<"$MEDIUM_LIST" > "$MEDIUM/pkgs/install.list"
   rm -rf "$WORK/medium-db"
-  log "Medium packages: $(ls "$MEDIUM/pkgs"/*.pkg.tar.zst | wc -l) files, $(du -sh "$MEDIUM/pkgs" | cut -f1)"
+  log "Medium packages: $(compgen -G "$MEDIUM/pkgs/*.pkg.tar.[zx]*" | wc -l) files, $(du -sh "$MEDIUM/pkgs" | cut -f1)"
 fi
 if (( RECOVERY_BUILT )); then
   mkdir -p "$MEDIUM/recovery"
