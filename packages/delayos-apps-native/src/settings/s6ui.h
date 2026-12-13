@@ -143,3 +143,36 @@ inline size_t u8first(const std::string &s) {
     return std::min(n, s.size());
 }
 } // namespace ds::settings::s6
+
+namespace ds::settings::s6 {
+// a text field in a dialog form: password or plain, text kept in *store (the dialog may be reopened with it)
+inline TextField *form_field(Box *box, const std::string &ph, std::string *store, bool password = false) {
+    auto *f = box->add<TextField>(ph);
+    f->password = password;
+    f->fixed_h = 34;
+    f->set_text(*store);
+    f->changed = [store](const std::string &t) { *store = t; };
+    return f;
+}
+inline Label *form_error(Box *box, const std::string &text) {
+    if (text.empty()) return nullptr;
+    auto *e = box->add<Label>(text, 13);
+    e->color = theme::get().dangerText();
+    e->wrap = true;
+    return e;
+}
+// "title / small text ........ toggle"
+inline Toggle *form_toggle(Box *box, const std::string &title, const std::string &sub, bool on, std::function<void(bool)> changed) {
+    auto *r = box->add<Box>(Box::Row, 12);
+    auto *c = r->add<Box>(Box::Column, 1);
+    c->stretch = 1;
+    c->add<Label>(title, 13);
+    auto *s = c->add<Label>(sub, 12);
+    s->tone = Tone::Secondary;
+    s->wrap = true;
+    auto *t = r->add<Toggle>(on, std::move(changed));
+    t->show_state = false;
+    t->valign = Align::Center;
+    return t;
+}
+} // namespace ds::settings::s6
