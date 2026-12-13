@@ -466,7 +466,18 @@ if ! ls "$CPOOL"/delayos-shell-native-"$nv"-*.pkg.tar.zst >/dev/null 2>&1 \
   DELAYOS_REPO_STATE="$REPO_STATE" bash "$HERE/tools/repo-build.sh" --no-chroot local:delayos-shell-native \
     || die "delayos-shell-native (the native shell) failed to build"
 fi
-CONTENT_NAMES=(delayos-settings-base delayos-branding delayos-shell delayos-desktopmenu delayos-apps delayos-winsetup delayos-mirrorlist libdelayui delayos-shell-native)
+# The apps in C++ (packages/delayos-apps-native: Settings, Store, Files, Notepad, Calculator, Task Manager, Drivers,
+# Welcome, Mac/Android apps, NoBrowser ...; the /usr/bin launchers of delayos-apps start them when they are installed):
+# built when the pool lacks the PKGBUILD version (after libdelayui above, which it links against). 2026.12.12 and
+# earlier ISOs did not carry it: the apps ran as their Python/QML versions.
+av=$( pkgver=; pkgrel=; eval "$(sed 's/\r$//' "$HERE/packages/delayos-apps-native/PKGBUILD" | grep -E '^(pkgver|pkgrel)=')"; echo "$pkgver-$pkgrel" )
+if ! ls "$CPOOL"/delayos-apps-native-"$av"-*.pkg.tar.zst >/dev/null 2>&1 \
+   && ! bsdtar -tf "$CPOOL/delayos.db.tar.gz" 2>/dev/null | grep -q "^delayos-apps-native-$av/\$"; then
+  log "delayos-apps-native $av: building the C++ apps from source"
+  DELAYOS_REPO_STATE="$REPO_STATE" bash "$HERE/tools/repo-build.sh" --no-chroot local:delayos-apps-native \
+    || die "delayos-apps-native (the C++ apps) failed to build"
+fi
+CONTENT_NAMES=(delayos-settings-base delayos-branding delayos-shell delayos-desktopmenu delayos-apps delayos-winsetup delayos-mirrorlist libdelayui delayos-shell-native delayos-apps-native)
 HAVE_KEYRING=0
 # (in the pool as a file, or only in its database when the pool was pulled from the published repository)
 if ls "$CPOOL"/delayos-keyring-[0-9]*.pkg.tar.zst >/dev/null 2>&1 \
