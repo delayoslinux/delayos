@@ -57,7 +57,7 @@ void draw_icon(Canvas &c, const std::string &name, const Rect &r);   // full-col
 // TButton
 class Button : public Widget {
 public:
-    enum Variant { Default, Accent, Ghost, Subtle, Danger };
+    enum Variant { Default, Accent, Ghost, Subtle, Danger, Link };   // Link (0.3.0-7): accent text, no fill (SButton kind "link")
     explicit Button(std::string text = {}, std::function<void()> clicked = {});
     Variant variant = Default;
     std::string glyph;                        // TButton iconName
@@ -384,6 +384,13 @@ private:
 class SettingsRow : public Widget {
 public:
     SettingsRow(std::string title, std::string subtitle = {}, std::string glyph = {});
+    ~SettingsRow() override;
+    // 0.3.0-7 (SRow parity; state kept in controls.cpp): the row draws its own card (Theme.card, rMd, hairline
+    // border, cardHover when clickable), and the subtitle wraps to at most `lines` lines (SRow: 2).
+    void set_card(bool on);
+    bool card() const;
+    void set_subtitle_lines(int lines);
+    int subtitle_lines() const;
     void set_control(Widget *w);              // takes ownership
     void set_title(const std::string &t) { title_.str = t; update(); }
     void set_subtitle(const std::string &t) { sub_.str = t; relayout(); }

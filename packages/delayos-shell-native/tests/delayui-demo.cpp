@@ -33,6 +33,7 @@ using namespace ds::ui;
 namespace {
 Window *g_win;
 // for --selftest
+SettingsRow *t_row7; Button *t_link;
 Button *t_basic, *t_accent; Toggle *t_toggle; Slider *t_slider; Dropdown *t_drop; TextField *t_field;
 ListView *t_list; GridView *t_grid; TextArea *t_area; std::string t_last;
 Box *g_pages;
@@ -120,6 +121,13 @@ Widget *controls_page() {
     auto *row5 = card->add<SettingsRow>("고급", "더 많은 설정", "sparkle");
     auto *row6 = card->add<SettingsRow>("소리", "테마 아이콘을 타일에 (tile_icon)");
     row6->tile_icon = "audio-volume-high";
+    // 0.3.0-7: SRow card, two-line subtitle, link button
+    t_row7 = card->add<SettingsRow>("드라이버", "그래픽 카드와 무선 랜, 프린터 드라이버를 찾아서 설치하거나 업데이트해요. 설치한 드라이버는 다시 켤 때부터 쓰여요. 이 줄은 두 줄을 넘으면 말줄임표로 잘려요.", "chip");
+    t_row7->set_card(true);
+    t_row7->set_subtitle_lines(2);
+    t_link = new Button("드라이버 앱 열기");
+    t_link->variant = Button::Link;
+    t_row7->set_control(t_link);
     row5->chevron = true;
     row5->clicked = [row5] { row5->highlight(); };
 
@@ -562,6 +570,8 @@ void selftest() {
     });
     S.push_back([] {
         check(g_win->active(), "window: active() while it has the keyboard");
+        check(t_row7->card() && t_row7->subtitle_lines() == 2 && t_row7->rect.h > 58.5f, ("SettingsRow card + 2-line subtitle: h = " + std::to_string(t_row7->rect.h)).c_str());
+        check(t_link->variant == Button::Link && t_link->rect.w > 60, "Button Link variant laid out");
         if (const char *on = getenv("DELAYUI_TEST_ON"))   // the Toggle label in the session language (English msgid + catalog)
             check(t_toggle->on_text == on, ("i18n: Toggle on = " + t_toggle->on_text).c_str());
         if (const char *ea = getenv("DELAYUI_TEST_ACCENT")) {   // "#RRGGBB" the Qt palette highlight shows

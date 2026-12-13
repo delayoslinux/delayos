@@ -8,6 +8,7 @@
 #include "ui/theme.h"
 #include <algorithm>
 #include <cmath>
+#include <unordered_map>
 #include <linux/input-event-codes.h>
 #include <xkbcommon/xkbcommon-keysyms.h>
 
@@ -171,6 +172,7 @@ void Button::paint(Canvas &c, const Rect &) {
     default:
         if (checked) bg = mix(t.accentSoft(), t.accent.with_alpha(.28f), h);
         else if (variant == Subtle) bg = down ? t.keyHover() : mix(t.field(), t.cardHover(), h);
+        else if (variant == Link) bg = Color{};   // text only
         else if (variant == Default || variant == Danger)
             bg = down ? t.pressedSoft() : mix(t.buttonBg(), t.buttonHover(), h);
         else bg = down ? t.pressedSoft() : t.hoverStrong().with_alpha(h);
@@ -179,7 +181,8 @@ void Button::paint(Canvas &c, const Rect &) {
     if (bg.a) c.round(rect, rad, bg.with_alpha(o));
     if (variant == Subtle || focus_visible())
         c.border(rect, rad, 1, (focus_visible() ? t.accent : t.fieldBorder()).with_alpha(o));
-    Color fg = variant == Accent ? t.textOnAccent() : variant == Danger ? t.dangerText() : checked ? t.accentText() : t.text1();
+    Color fg = variant == Accent ? t.textOnAccent() : variant == Danger ? t.dangerText() : (checked || variant == Link) ? t.accentText() : t.text1();
+    if (variant == Link && (h > 0 || down)) fg = fg.with_alpha(down ? .7f : 1.f - .15f * h);
     fg = fg.with_alpha(o);
     // content row, centred
     float s = c.scale();
@@ -1114,7 +1117,40 @@ void SettingsRow::set_control(Widget *w) {
     if (control_) remove(control_);
     control_ = w ? adopt(w) : nullptr;
 }
-Size SettingsRow::measure(float avail_w) { (void)avail_w; return {600, 58}; }
+// 0.3.0-7: card + wrapped subtitle, kept here so SettingsRow keeps its size (ABI 0.3)
+namespace {
+struct RowX {
+    bool card = false;
+    int lines = 1;
+    TextBlock blk;                  // subtitle at paint scale
+    std::string key; float kw = -1, ks = 0;
+    const TextBlock &sub(const Text &t, float s, float w) {
+        if (key != t.str || kw != w || ks != s) { blk.set(t.str, t.size, t.weight, s, w, lines); key = t.str; kw = w; ks = s; }
+        return blk;
+    }
+};
+std::unordered_map<const SettingsRow *, RowX> g_rowx;
+}
+SettingsRow::~SettingsRow() { g_rowx.erase(this); }
+void SettingsRow::set_card(bool on) { g_rowx[this].card = on; update(); }
+bool SettingsRow::card() const { auto it = g_rowx.find(this); return it != g_rowx.end() && it->second.card; }
+void SettingsRow::set_subtitle_lines(int n) { g_rowx[this].lines = std::max(1, n); relayout(); }
+int SettingsRow::subtitle_lines() const { auto it = g_rowx.find(this); return it == g_rowx.end() ? 1 : it->second.lines; }
+
+Size SettingsRow::measure(float avail_w) {
+    auto it = g_rowx.find(this);
+    if (it == g_rowx.end() || it->second.lines <= 1 || sub_.str.empty()) return {600, 58};
+    float w = avail_w > 0 ? avail_w : 600;
+    bool tile = !glyph_.empty() || !icon.empty() || !tile_icon.empty();
+    float left = tile ? 14 + 30 + 14 : 16;
+    float right = 12;
+    if (control_ && control_->visible) right = preferred(control_, w / 2).w + 16 + 12;
+    else if (chevron || expandable) right = 16 + 15 + 10;
+    TextBlock b;
+    b.set(sub_.str, sub_.size, sub_.weight, 1, std::max(1.f, w - left - right), it->second.lines);
+    float h = title_.at(1).height() + 2 + b.height();
+    return {600, std::max(58.f, std::ceil(h + 18))};
+}
 void SettingsRow::arrange() {
     if (!control_) return;
     Size s = preferred(control_, rect.w / 2);
@@ -1131,7 +1167,12 @@ void SettingsRow::paint(Canvas &c, const Rect &dirty) {
     const T &t = th();
     float o = op();
     float l = light_.v();
-    if (l > 0) c.round(rect, T::rMd, t.hoverSoft().with_alpha(o * l));
+    auto rx = g_rowx.find(this);
+    RowX *X = rx == g_rowx.end() ? nullptr : &rx->second;
+    if (X && X->card) {   // SRow: Theme.card, cardHover when clickable, hairline border
+        c.round(rect, T::rMd, mix(t.card(), t.cardHover(), l).with_alpha(o));
+        c.border(rect, T::rMd, 1, (t.dark ? Color::white(.035f) : Color::rgb(0xE9E9EC)).with_alpha(o));
+    } else if (l > 0) c.round(rect, T::rMd, t.hoverSoft().with_alpha(o * l));
     float x = rect.x;
     bool tile = !glyph_.empty() || !icon.empty() || !tile_icon.empty();
     if (tile) {
@@ -1161,11 +1202,19 @@ void SettingsRow::paint(Canvas &c, const Rect &dirty) {
     const TextLayout &tl = title_.at(s, std::max(1.f, right - x));
     if (sub_.str.empty()) c.text(tl, x, base(tl, rect), t.text1().with_alpha(o));
     else {
+        if (X && X->lines > 1) {
+            const TextBlock &b = X->sub(sub_, s, std::max(1.f, right - x));
+            float h = tl.height() + 2 + b.height();
+            float y = rect.y + std::round((rect.h - h) / 2);
+            c.text(tl, x, y + tl.ascent(), t.text1().with_alpha(o));
+            b.draw(c, x, y + tl.height() + 2, t.text2().with_alpha(o));
+        } else {
         const TextLayout &sl = sub_.at(s, std::max(1.f, right - x));
         float h = tl.height() + 2 + sl.height();
         float y = rect.y + std::round((rect.h - h) / 2);
         c.text(tl, x, y + tl.ascent(), t.text1().with_alpha(o));
         c.text(sl, x, y + tl.height() + 2 + sl.ascent(), t.text2().with_alpha(o));
+        }
     }
     float f = flash_.v();
     if (f > 0) c.border(rect, T::rMd, 1, t.accent.with_alpha(o * f));
