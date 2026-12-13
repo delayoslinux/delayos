@@ -240,6 +240,12 @@ public:
     int thumb_fd = -1;
     sk::Json conf = sk::Json::obj();
 
+    Box *card_wrap = nullptr, *card = nullptr;
+    Label *card_l = nullptr;
+    ProgressBar *card_bar = nullptr;
+    Button *card_btn = nullptr;
+    std::function<void()> card_cancel;
+    int card_timer = -1;
     dsf::Backend be;
     dsf::DetailsPane *dpane = nullptr;
     TabStrip *tabstrip = nullptr;
@@ -543,7 +549,7 @@ public:
     // ---- operations
     void finish(const core::OpResult &r) {
         if (!r.error.empty()) win->toast(r.error, "info");
-        else if (!r.card_title.empty()) win->toast(r.card_title + (r.card_text.empty() ? "" : "  " + r.card_text), "undo");
+        else if (!r.card_title.empty()) show_card(r.card_title + (r.card_text.empty() ? "" : "  " + r.card_text), tr("되돌리기"), [this] { hide_card(); do_undo(); }, false);
         else if (!r.message.empty()) win->toast(r.message, "info");
         if (!r.select.empty()) select_after = r.select;
         load();
@@ -635,14 +641,25 @@ public:
         if (!job) { ops.end(); return; }
         job_ = job;
         auto res = std::make_shared<core::OpResult>();
-        sk::work::run([=, this] { *res = ops.run_job(*job); }, [=, this] { ops.end(); job_.reset(); busy_bar->visible = false; finish(*res); });
+        sk::work::run([=, this] { *res = ops.run_job(*job); }, [=, this] { ops.end(); job_.reset(); hide_card(); finish(*res); });
     }
-    void job_progress(const core::JobCard &card) {
-        if (!card.active) return;
-        busy_bar->visible = true;
-        busy_bar->indeterminate = card.fraction <= 0;
-        if (card.fraction > 0) busy_bar->set_value(float(card.fraction));
-        status_l->set_text(card.title + (card.detail.empty() ? "" : "  ·  " + card.detail));
+    void show_card(const std::string &text, const std::string &btn, std::function<void()> fn, bool progress, float frac = 0) {
+        card_l->set_text(text);
+        card_bar->visible = progress;
+        card_bar->indeterminate = progress && frac <= 0;
+        if (progress && frac > 0) card_bar->set_value(frac);
+        card_btn->set_text(btn); card_btn->visible = !btn.empty();
+        card_cancel = std::move(fn);
+        card_wrap->visible = true;
+        win->request_layout();
+        if (card_timer >= 0) Loop::get().cancel(card_timer);
+        card_timer = -1;
+        if (!progress) card_timer = Loop::get().after(8000, [this] { card_timer = -1; card_wrap->visible = false; win->request_layout(); });
+    }
+    void hide_card() { if (card_timer >= 0) Loop::get().cancel(card_timer); card_timer = -1; card_wrap->visible = false; win->request_layout(); }
+    void job_progress(const core::JobCard &c) {
+        if (!c.active || !job_) return;
+        show_card(c.title + (c.detail.empty() ? "" : "  ·  " + c.detail), tr("취소"), [this] { if (job_) job_->cancel = true; }, true, float(c.fraction));
     }
     void ask_conflict(std::shared_ptr<Answer> ans, const core::Conflict &k, bool copy) {
         core::ConflictText t = core::Ops::conflict_text(k, copy);
@@ -997,6 +1014,15 @@ void FilesApp::build(Window *w) {
     empty_s->tone = Tone::Secondary;
     empty_s->halign = Align::Center; empty_s->valign = Align::End;
     empty_s->visible = empty_l->visible = false;
+    card_wrap = stack->add<Box>(Box::Column, 0);
+    card_wrap->halign = Align::Center; card_wrap->valign = Align::End; card_wrap->pad[2] = 14;
+    card_wrap->visible = false;
+    card = card_wrap->add<Box>(Box::Row, 12);
+    card->padding(10, 16); card->radius = TT::rMd; card->bg = th().popupBg();
+    card_l = card->add<Label>("", 13);
+    card_l->valign = Align::Center;
+    card_bar = card->add<ProgressBar>(0); card_bar->fixed_w = 120; card_bar->valign = Align::Center;
+    card_btn = card->add<Button>("", [this] { if (card_cancel) card_cancel(); });
     dpane = body->add<dsf::DetailsPane>(be);
     dpane->visible = false;
     dpane->open_requested = [this](const std::string &p) {
