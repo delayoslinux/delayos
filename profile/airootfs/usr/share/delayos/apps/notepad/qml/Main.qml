@@ -139,6 +139,7 @@ TWindow {
         const r = backend.writeFile(t.path, edAt(i).text, t.eol, t.encoding)
         if (!r.ok) { win.toast.show(qsTr("저장하지 못했어요: %1").arg(r.error), "x-circle"); return }
         tabs.setProperty(i, "dirty", false)
+        win.toast.show(qsTr("저장했어요."), "check")       // as for a large file
         if (then) then()
     }
     function saveAs(i, then) {

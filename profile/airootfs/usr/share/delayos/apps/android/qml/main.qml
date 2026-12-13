@@ -46,14 +46,19 @@ Window {
         })
     }
     // Android without Google apps (F-Droid is the store); the container is not started here: it starts with the first app
-    function setup() { job = "init"; line = qsTr("Android를 내려받는 중… (약 1 GB)"); frac = -1; sys.spawn("android-init", ["pkexec", "/usr/lib/delayos/delay-android-helper", "init"]) }
-    function fdroid() { job = "fdroid"; line = qsTr("F-Droid를 준비하는 중…"); frac = -1; sys.spawn("android-fdroid", ["delay-android-app", "fdroid"]) }
-    function installApk(p) { job = "apk"; line = qsTr("앱을 설치하는 중…"); frac = -1; sys.spawn("android-apk", ["delay-android-app", "install", p]) }
+    // one job at a time: job/line/frac and the progress card belong to one spawned process (a second install
+    // started meanwhile mixed its progress in, and the first one to end cleared the card)
+    function busy() { if (job === "") return false; toast.show(qsTr("다른 작업이 진행 중이에요"), "g:cross"); return true }
+    function setup() { if (busy()) return; job = "init"; line = qsTr("Android를 내려받는 중… (약 1 GB)"); frac = -1; sys.spawn("android-init", ["pkexec", "/usr/lib/delayos/delay-android-helper", "init"]) }
+    function fdroid() { if (busy()) return; job = "fdroid"; line = qsTr("F-Droid를 준비하는 중…"); frac = -1; sys.spawn("android-fdroid", ["delay-android-app", "fdroid"]) }
+    function installApk(p) { if (busy()) return; job = "apk"; line = qsTr("앱을 설치하는 중…"); frac = -1; sys.spawn("android-apk", ["delay-android-app", "install", p]) }
     function ours(id) { return id === "android-init" || id === "android-pkg" || id === "android-fdroid" || id === "android-apk" }
-    function installWaydroid() { job = "pkg"; line = qsTr("설치를 준비하는 중…"); sys.spawn("android-pkg", ["pkexec", sys.helper(), "install", "waydroid"]) }
+    function installWaydroid() { if (busy()) return; job = "pkg"; line = qsTr("설치를 준비하는 중…"); sys.spawn("android-pkg", ["pkexec", sys.helper(), "install", "waydroid"]) }
     Component.onCompleted: { var _ac = sys.accent(); if (_ac) Theme.accent = _ac; Theme.dark = sys.dark(); load() }
     Connections {
         target: sys
+        // a second launch (start menu, or delay-android-app when Android is not ready): bring this window up
+        function onActivated(args) { win.show(); win.raise(); win.requestActivate(); sys.raiseWindow(); win.load() }
         function onProcLine(id, l) {
             if (!win.ours(id)) return
             // '@@ 퍼센트 글자' 줄은 delay-android-app이 보내는 진행 상황이에요. 그 밖의 줄은 waydroid·pacman이 찍는 글자예요.

@@ -206,7 +206,7 @@ Item {
         readonly property real kh: (height - 5 * spacing) / 6
         Repeater {
             model: [
-                { t: "A", a: "A" }, { t: "«", a: "<<" }, { t: "»", a: ">>" }, { t: "CE", a: "CE" }, { t: "", i: "backspace", a: "bs" },
+                { t: "A", a: "A" }, { t: "«", a: "<<" }, { t: "»", a: ">>" }, { t: "CE", a: "CE", clr: true }, { t: "", i: "backspace", a: "bs" },
                 { t: "B", a: "B" }, { t: "(", a: "(" }, { t: ")", a: ")" }, { t: "%", a: "%" }, { t: "÷", a: "÷", s: 19 },
                 { t: "C", a: "C" }, { t: "7", a: "7", k: "num" }, { t: "8", a: "8", k: "num" }, { t: "9", a: "9", k: "num" }, { t: "×", a: "×", s: 19 },
                 { t: "D", a: "D" }, { t: "4", a: "4", k: "num" }, { t: "5", a: "5", k: "num" }, { t: "6", a: "6", k: "num" }, { t: "−", a: "−", s: 19 },
@@ -216,7 +216,9 @@ Item {
             delegate: Key {
                 required property var modelData
                 width: pad.kw; height: pad.kh
-                text: modelData.t
+                // the hex digit C takes the usual clear key's place: CE shows CLR once the entry is empty, so
+                // a second press visibly clears everything (Esc does the same)
+                text: modelData.clr && page.fresh && page.entry === "0" && !page.error ? "CLR" : modelData.t
                 iconName: modelData.i || ""
                 kind: modelData.k || "op"
                 fontSize: modelData.k === "num" ? 16 : (modelData.s || 14)

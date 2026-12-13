@@ -12,6 +12,7 @@ from i18n import tr  # noqa: E402
 from PySide6.QtWidgets import (QApplication, QDialog, QLabel, QPushButton, QVBoxLayout, QHBoxLayout,
                                QGridLayout)  # noqa: E402
 from PySide6.QtGui import QIcon, QGuiApplication  # noqa: E402
+from PySide6.QtCore import Qt  # noqa: E402
 
 url = next((a for a in sys.argv[1:] if not a.startswith("-")), "")
 BROWSERS = [("Google Chrome", "com.google.Chrome"), ("Firefox", "org.mozilla.firefox"),
@@ -43,12 +44,14 @@ if url:
     QGuiApplication.clipboard().setText(url)
     u = QLabel(tr("링크를 클립보드에 복사했습니다:") + " " + (url if len(url) < 70 else url[:67] + "…"))
     u.setWordWrap(True)
+    u.setTextFormat(Qt.PlainText)      # the link is shown as text, never as rich text
     u.setStyleSheet("color: palette(placeholder-text)")
     lay.addWidget(u)
 grid = QGridLayout()
 grid.setSpacing(8)
 for i, (name, app_id) in enumerate(BROWSERS):
     b = QPushButton(name)
+    b.setAutoDefault(False)          # Enter right after the dialog appears must not install a browser
     b.setMinimumHeight(34)
     b.clicked.connect(lambda _=False, a=app_id: (store(a), dlg.accept()))
     grid.addWidget(b, i // 3, i % 3)
@@ -56,11 +59,14 @@ lay.addLayout(grid)
 row = QHBoxLayout()
 row.addStretch(1)
 more = QPushButton(tr("딜레이스토어 열기"))
+more.setAutoDefault(False)
 more.clicked.connect(lambda: (store("--search", "browser"), dlg.accept()))
 close = QPushButton(tr("닫기"))
+close.setDefault(True)               # Enter / Esc just close
 close.clicked.connect(dlg.reject)
 row.addWidget(more)
 row.addWidget(close)
 lay.addLayout(row)
+close.setFocus()
 dlg.resize(460, 0)
 dlg.exec()

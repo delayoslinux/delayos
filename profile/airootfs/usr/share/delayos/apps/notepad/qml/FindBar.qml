@@ -145,6 +145,9 @@ Rectangle {
         if (big) { editor.doc.replaceAll(replaceField.text); return }
         const re = _re()
         if (!re || !editor) return
+        // the same toast as a large document (Main: onReplacedAll): how many, or "바꿀 내용이 없어요."
+        const n = (editor.text.match(re) || []).length
+        if (n === 0) { root.replacedAll(0); return }
         const pos = editor.area.cursorPosition
         const t = editor.text.replace(re, useRegex ? replaceField.text : () => replaceField.text)
         editor.area.selectAll()
@@ -152,6 +155,7 @@ Rectangle {
         editor.area.insert(0, t)
         editor.area.cursorPosition = Math.min(pos, t.length)
         recompute(false)
+        root.replacedAll(n)
     }
 
     Connections {

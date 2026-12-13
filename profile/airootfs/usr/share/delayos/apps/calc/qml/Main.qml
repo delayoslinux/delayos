@@ -15,6 +15,13 @@ TWindow {
     title: qsTr("계산기")
 
     property string mode: "standard"     // standard | scientific | programmer | date | conv:<category>
+    // kept while another mode is shown (the Loader destroys the page), as Windows does: memory, angle unit,
+    // programmer base and word size
+    property var calcMemory: []
+    property string calcAngle: "DEG"
+    property var progMemory: []
+    property int progBase: 10
+    property string progWord: "QWORD"
     readonly property var modeTitles: ({ standard: qsTr("표준"), scientific: qsTr("공학용"), programmer: qsTr("프로그래머"), date: qsTr("날짜 계산") })
     readonly property string modeTitle: mode.startsWith("conv:") ? E.catName(mode.substring(5)) : modeTitles[mode]
     readonly property bool hasHistory: mode === "standard" || mode === "scientific" || mode === "programmer"
@@ -92,8 +99,15 @@ TWindow {
             NumberAnimation { target: modeShift; property: "y"; from: 10; to: 0; duration: Theme.pageMs; easing.type: Easing.OutCubic }
         }
     }
-    Component { id: calcComp; CalcPage { sci: win.mode === "scientific"; history: historyModel; onSciChanged: clearAll() } }
-    Component { id: progComp; ProgPage { history: historyModel } }
+    Component { id: calcComp; CalcPage { sci: win.mode === "scientific"; history: historyModel; onSciChanged: clearAll()
+                                        memory: win.calcMemory; angle: win.calcAngle
+                                        onMemoryChanged: if (win.calcMemory !== memory) win.calcMemory = memory
+                                        onAngleChanged: win.calcAngle = angle } }
+    Component { id: progComp; ProgPage { history: historyModel
+                                        memory: win.progMemory; base: win.progBase; word: win.progWord
+                                        onMemoryChanged: if (win.progMemory !== memory) win.progMemory = memory
+                                        onBaseChanged: win.progBase = base
+                                        onWordChanged: win.progWord = word } }
     Component { id: dateComp; DatePage {} }
     Component { id: convComp; ConvPage { category: win.mode.startsWith("conv:") ? win.mode.substring(5) : "길이" } }
 
