@@ -6,6 +6,8 @@
 #include "core/launch.h"
 #include "core/proc.h"
 #include "gfx/canvas.h"
+#include "gfx/glyphs.h"
+#include "gfx/image.h"
 #include "gfx/picture.h"
 #include "wl/wl.h"
 #include "ui/app.h"
@@ -17,6 +19,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <unistd.h>
 #include <linux/input-event-codes.h>
 #include "core/loop.h"
 #include <string>
@@ -113,6 +116,8 @@ Widget *controls_page() {
     auto *row4 = card->add<SettingsRow>("보기", "", "list");
     row4->set_control(new Segmented({{"목록", "list"}, {"격자", "grid"}, {"자세히", ""}}, 0));
     auto *row5 = card->add<SettingsRow>("고급", "더 많은 설정", "sparkle");
+    auto *row6 = card->add<SettingsRow>("소리", "테마 아이콘을 타일에 (tile_icon)");
+    row6->tile_icon = "audio-volume-high";
     row5->chevron = true;
     row5->clicked = [row5] { row5->highlight(); };
 
@@ -300,7 +305,7 @@ void selftest() {
         check(code == 3, "process: exit code");
         const char *im = getenv("DELAYUI_TEST_IMAGES");
         if (im) {
-            check(async_done && async_img && async_img->w() == 64, "picture: async decode");
+            check(async_done && async_img && std::max(async_img->w(), async_img->h()) == 64, "picture: async decode");
             std::string all = im;
             size_t s = 0;
             while (s < all.size()) {
@@ -315,6 +320,10 @@ void selftest() {
                 std::string what = "picture: " + p.substr(p.rfind('.') + 1);
                 check(i && (i->w() == 100 || i->h() == 60) && i->w() <= 100 && i->h() <= 60 && c && c->w() == 50 && c->h() == 50 && sz && w > 0,
                       what.c_str());
+                if (pixman_image_t *lf = icon::load_file(p.c_str(), 48, 48)) {
+                    check(pixman_image_get_width(lf) == 48 && pixman_image_get_height(lf) == 48, (what + " icon::load_file").c_str());
+                    pixman_image_unref(lf);
+                } else check(false, (what + " icon::load_file").c_str());
                 if (p.size() > 4 && (p.compare(p.size() - 4, 4, ".gif") == 0 || p.compare(p.size() - 5, 5, ".webp") == 0)) {
                     picture::AnimPtr a = picture::load_animation(p, 40, 40);
                     if (a) printf("  %s: %zu frame(s)\n", p.c_str(), a->frames.size());
@@ -348,6 +357,67 @@ void selftest() {
         auto mp = [m](int x, int y) { return reinterpret_cast<uint8_t *>(pixman_image_get_data(m))[y * pixman_image_get_stride(m) + x]; };
         check(mp(5, 5) == 255 && mp(35, 35) == 0 && mp(19, 20) > 0 && mp(19, 20) < 255, "canvas: polygon mask (anti-aliased edge)");
         pixman_image_unref(m);
+        // 1 px row clips, 52 of them, inside a damage region (a gradient drawn row by row; S2)
+        for (float sc : {1.f, 1.25f, 2.f}) {
+            pixman_image_t *im2 = pixman_image_create_bits(PIXMAN_a8r8g8b8, 200, 200, nullptr, 0);
+            pixman_region32_t dmg;
+            pixman_region32_init_rect(&dmg, 0, 0, 200, 200);
+            {
+                Canvas c(im2, sc);
+                c.clip(&dmg);
+                for (int y = 0; y < 52; y++) {
+                    c.push_clip({10, 10.4f + float(y), 60, 1});
+                    c.round({10, 10.4f, 60, 52}, 12, Color::rgb(0xff0000));
+                    c.pop_clip();
+                }
+            }
+            int bx = int(40 * sc), by = int((10.4f + 50.5f) * sc);
+            uint32_t v = pixman_image_get_data(im2)[by * (pixman_image_get_stride(im2) / 4) + bx];
+            char what[64];
+            snprintf(what, sizeof what, "canvas: 52 row clips reach the bottom (x%.2f)", double(sc));
+            check(v == 0xffff0000, what);
+            pixman_region32_fini(&dmg);
+            pixman_image_unref(im2);
+        }
+        // a round image (avatar): corners stay empty, the middle is drawn
+        {
+            pixman_image_t *src = pixman_image_create_bits(PIXMAN_a8r8g8b8, 56, 56, nullptr, 0);
+            pixman_color_t blue{0, 0, 0xffff, 0xffff};
+            pixman_image_t *solid = pixman_image_create_solid_fill(&blue);
+            pixman_image_composite32(PIXMAN_OP_SRC, solid, nullptr, src, 0, 0, 0, 0, 0, 0, 56, 56);
+            pixman_image_unref(solid);
+            pixman_image_t *im3 = pixman_image_create_bits(PIXMAN_a8r8g8b8, 80, 80, nullptr, 0);
+            { Canvas c(im3, 1); c.image_round(src, 10, 10, 28); }
+            auto p3 = [im3](int x, int y) { return pixman_image_get_data(im3)[y * 80 + x]; };
+            check(p3(38, 38) == 0xff0000ff && p3(11, 11) == 0 && p3(65, 65) == 0 && p3(38, 11) != 0, "canvas: round image (avatar circle)");
+            pixman_image_unref(im3);
+            pixman_image_unref(src);
+        }
+        // a row with a fixed child and a stretch wrapping label: as tall as the label at the width that is left
+        {
+            auto *r = row(10);
+            auto *fx = new Spacer(200, 0);
+            fx->fixed_h = 10;
+            auto *lb = new Label("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen");
+            lb->wrap = true;
+            lb->stretch = 1;
+            r->adopt(fx);
+            r->adopt(lb);
+            float h_row = r->measure(400).h, h_lab = lb->measure(190).h;
+            check(h_row >= h_lab - .5f && h_lab > lb->measure(400).h, "box: a row measures its wrapping stretch label at the width left");
+            delete r;
+        }
+        // DelaySys glyph files and icons by size
+        if (const char *ti = getenv("DELAYUI_TEST_ICONS"))   // "name:px name:px": theme icons that must resolve (symbolic, small-only sizes)
+            for (std::string all = ti, n; !all.empty();) {
+                size_t e = all.find(' ');
+                n = all.substr(0, e);
+                all = e == std::string::npos ? std::string() : all.substr(e + 1);
+                size_t c = n.find(':');
+                if (c == std::string::npos) continue;
+                check(icon::get(n.substr(0, c), atoi(n.c_str() + c + 1)) != nullptr, ("icon: " + n).c_str());
+            }
+        check(glyph::has("font", glyph::Set::UI) == (access("/usr/share/delayos/apps/syskit/qml/DelaySys/glyphs/font.svg", R_OK) == 0), "glyph: DelaySys file glyphs (font)");
         pixman_image_unref(img);
         // clipboard items
         Wl::get().set_clipboard_items({{"image/png", std::string("\x89PNG-test", 9)}, {"text/plain;charset=utf-8", "hi"}});
@@ -481,6 +551,25 @@ void selftest() {
         key(XKB_KEY_Up);
         check(t_area->line() == 1999, "editor arrow up");
     });
+    S.push_back([] {
+        check(g_win->active(), "window: active() while it has the keyboard");
+        // size memory in a private state dir: written as winmem.py writes it, read back
+        std::string dir = "/tmp/delayui-st-" + std::to_string(getpid());
+        setenv("XDG_STATE_HOME", dir.c_str(), 1);
+        g_win->remember_size("org.delayos.SelfTest");
+        g_win->resized();
+        g_win->save_size();
+        std::string got;
+        if (FILE *fp = fopen((dir + "/delayos/windows.json").c_str(), "re")) { char b[256]; size_t n = fread(b, 1, sizeof b - 1, fp); b[n] = 0; got = b; fclose(fp); }
+        char want[96];
+        snprintf(want, sizeof want, "{\"org.delayos.SelfTest\": {\"w\": %d, \"h\": %d, \"max\": false}}", g_win->width(), g_win->height());
+        if (got.rfind(want, 0) != 0) printf("  windows.json: %s\n", got.c_str());
+        check(got.rfind(want, 0) == 0, "window: size saved to windows.json");
+        unlink((dir + "/delayos/windows.json").c_str());
+        rmdir((dir + "/delayos").c_str());
+        rmdir(dir.c_str());
+        g_win->remember_size("");   // forget it: nothing is written when the demo closes
+    });
 }
 } // namespace
 
@@ -501,9 +590,9 @@ int main(int argc, char **argv) {
     g_nav[1]->badge = "100k";
     side->add<Spacer>(0, 1);
     auto *about = side->add<NavItem>("정보", "info", [] {
-        Dialog::open(g_win, "libdelayui 0.1", "DelayOS 네이티브 앱 도구. QML 없이 같은 모양으로 그려요.", {"확인"}, {});
+        Dialog::open(g_win, "libdelayui 0.3", "DelayOS 네이티브 앱 도구. QML 없이 같은 모양으로 그려요.", {"확인"}, {});
     });
-    (void)about;
+    about->icon_tile = true;   // the Settings sidebar look
     rootb->adopt(side);
     // content
     auto *main = column(8);

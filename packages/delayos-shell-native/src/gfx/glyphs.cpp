@@ -2,7 +2,9 @@
 #include "gfx/glyphs.h"
 #include <cmath>
 #include <cstdio>
+#include <algorithm>
 #include <cstring>
+#include <unistd.h>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -36,6 +38,14 @@ const IconEntry *find_icon(std::string_view n) {
 }
 std::unordered_map<std::string, pixman_image_t *> cache;
 NSVGrasterizer *rast;
+// DelaySys glyph files (syskit: font, lang, web, apk ...): 24 px line SVGs, used when no table has the name
+std::string sys_file(std::string_view n) {
+    if (n.empty() || n.find('/') != std::string_view::npos || n[0] == '.') return {};
+    std::string p = "/usr/share/delayos/apps/syskit/qml/DelaySys/glyphs/";
+    p.append(n.data(), n.size());
+    p += ".svg";
+    return access(p.c_str(), R_OK) == 0 ? p : std::string();
+}
 
 void stroked(std::string &svg, const char *d, float stroke, const char *op) {
     char tail[200];
@@ -57,7 +67,7 @@ bool has(std::string_view name, Set set) {
     if (set == Set::UI && find_ui(name)) return true;
     if (set == Set::Glyphs) return find(name);
     if (set == Set::Icons) return find_icon(name) || find(name);
-    return find(name) || find_icon(name);
+    return find(name) || find_icon(name) || !sys_file(name).empty();
 }
 
 pixman_image_t *mask(std::string_view name, int px, float stroke, Set set) {
@@ -70,7 +80,23 @@ pixman_image_t *mask(std::string_view name, int px, float stroke, Set set) {
     if (set == Set::UI && !e) set = Set::Auto;
     if (!e) e = set == Set::Icons && find_icon(name) ? nullptr : find(name);
     const IconEntry *ic = e || set == Set::Glyphs ? nullptr : find_icon(name);
-    if (!e && !ic) return nullptr;
+    if (!e && !ic) {
+        std::string f = set == Set::Glyphs || set == Set::Icons ? std::string() : sys_file(name);
+        NSVGimage *im = f.empty() ? nullptr : nsvgParseFromFile(f.c_str(), "px", 96);
+        if (!im) return nullptr;
+        if (!rast) rast = nsvgCreateRasterizer();
+        float k = px / std::max(1.f, im->width > 0 ? im->width : 24.f);
+        std::vector<uint8_t> rgba(size_t(px) * px * 4);
+        nsvgRasterize(rast, im, 0, 0, k, rgba.data(), px, px, px * 4);
+        nsvgDelete(im);
+        pixman_image_t *m = pixman_image_create_bits(PIXMAN_a8, px, px, nullptr, 0);
+        auto *d = reinterpret_cast<uint8_t *>(pixman_image_get_data(m));
+        int st = pixman_image_get_stride(m);
+        for (int y = 0; y < px; y++)
+            for (int x = 0; x < px; x++) d[y * st + x] = rgba[(size_t(y) * px + x) * 4 + 3];
+        cache.emplace(key, m);
+        return m;
+    }
     std::string svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='24' height='24'>";
     if (e) {
         if (e->filled) filled(svg, e->d, "1");

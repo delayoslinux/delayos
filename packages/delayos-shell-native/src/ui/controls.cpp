@@ -71,17 +71,21 @@ void draw_icon(Canvas &c, const std::string &name, const Rect &r) {
     pixman_image_t *img = name[0] == '/' ? nullptr : icon::get(name, px);
     if (img) { c.image(img, r.x, r.y); return; }
     if (name[0] == '/') {
-        // a file: decoded at the drawn size (the caller keeps paths few; Files thumbnails use their own cache)
-        static std::string last;
-        static pixman_image_t *last_img = nullptr;
-        static int last_px = 0;
-        if (name != last || px != last_px) {
-            if (last_img) pixman_image_unref(last_img);
-            last_img = icon::load_file(name.c_str(), px, px);
-            last = name;
-            last_px = px;
+        // a file: decoded at the drawn size, kept in a small LRU (path@px; a sidebar of SVGs, search tiles)
+        struct E { std::string key; pixman_image_t *img; };
+        static std::vector<E> lru;                 // most recent last
+        constexpr size_t kMax = 48;
+        std::string key = name + '@' + std::to_string(px);
+        pixman_image_t *im = nullptr;
+        bool hit = false;
+        for (size_t i = 0; i < lru.size(); i++)
+            if (lru[i].key == key) { E e = std::move(lru[i]); lru.erase(lru.begin() + long(i)); im = e.img; lru.push_back(std::move(e)); hit = true; break; }
+        if (!hit) {
+            im = icon::load_file(name.c_str(), px, px);   // nullptr is kept too: a missing file is not read again
+            if (lru.size() >= kMax) { if (lru.front().img) pixman_image_unref(lru.front().img); lru.erase(lru.begin()); }
+            lru.push_back({key, im});
         }
-        if (last_img) c.image(last_img, r.x, r.y);
+        if (im) c.image(im, r.x, r.y);
     }
 }
 
@@ -133,7 +137,7 @@ void Label::paint(Canvas &c, const Rect &) {
 Icon::Icon(std::string name, float sz) : size(sz), name_(std::move(name)) {}
 void Icon::paint(Canvas &c, const Rect &) {
     float x = rect.x + (rect.w - size) / 2, y = rect.y + (rect.h - size) / 2;
-    if (full_colour) { draw_icon(c, name_, {std::round(x), std::round(y), size, size}); return; }
+    if (full_colour || (!name_.empty() && name_[0] == '/')) { draw_icon(c, name_, {std::round(x), std::round(y), size, size}); return; }
     draw_glyph(c, name_, rect.x + rect.w / 2, rect.y + rect.h / 2, size, (color.a ? color : tone_color(tone)).with_alpha(op()), stroke);
 }
 
@@ -978,8 +982,14 @@ void NavItem::paint(Canvas &c, const Rect &) {
         c.round({rect.x, rect.y + (rect.h - bh) / 2, 3, bh}, 1.5f, t.accent.with_alpha(o));
     }
     float x = rect.x + 10;
-    if (!icon.empty()) { draw_icon(c, icon, {x, rect.y + (rect.h - icon_size) / 2, icon_size, icon_size}); x += icon_size + 10; }
-    else if (!glyph_.empty()) { draw_glyph(c, glyph_, x + icon_size / 2, rect.y + rect.h / 2, icon_size, t.text2().with_alpha(o)); x += icon_size + 10; }
+    float box = icon_tile ? 28 : icon_size;     // the room the icon takes on the line
+    if (icon_tile && (!icon.empty() || !glyph_.empty())) {
+        Rect tr{x, std::round(rect.y + (rect.h - 28) / 2), 28, 28};
+        c.round(tr, 12, (t.dark ? Color::rgb(0x2C2F37) : Color::rgb(0xFFFFFF)).with_alpha(o));
+        c.border(tr, 12, 1, (t.dark ? Color::white(.06f) : Color::black(.08f)).with_alpha(o));
+    }
+    if (!icon.empty()) { draw_icon(c, icon, {x + (box - icon_size) / 2, rect.y + (rect.h - icon_size) / 2, icon_size, icon_size}); x += box + 10; }
+    else if (!glyph_.empty()) { draw_glyph(c, glyph_, x + box / 2, rect.y + rect.h / 2, icon_size, t.text2().with_alpha(o)); x += box + 10; }
     if (collapsed) return;
     float right = rect.x + rect.w - 10;
     if (!badge.empty()) {
@@ -1123,13 +1133,20 @@ void SettingsRow::paint(Canvas &c, const Rect &dirty) {
     float l = light_.v();
     if (l > 0) c.round(rect, T::rMd, t.hoverSoft().with_alpha(o * l));
     float x = rect.x;
-    bool tile = !glyph_.empty() || !icon.empty();
+    bool tile = !glyph_.empty() || !icon.empty() || !tile_icon.empty();
     if (tile) {
-        Rect tr{rect.x + 14, rect.y + (rect.h - 30) / 2, 30, 30};
+        Rect tr{rect.x + 14, std::round(rect.y + (rect.h - 30) / 2), 30, 30};
         if (!icon.empty()) draw_icon(c, icon, tr);
         else {
+            // STile: the tile with a faint rim in dark, the glyph or the theme icon (SIcon isMask) tinted on it
             c.round(tr, T::rSm, t.iconTile().with_alpha(o));
-            draw_glyph(c, glyph_, tr.x + 15, tr.y + 15, 16, t.text2().with_alpha(o));
+            if (t.dark) c.border(tr, T::rSm, 1, Color::white(.045f).with_alpha(o));
+            Color tint = (t.dark ? Color::rgb(0xC9CCD3) : Color::rgb(0x4A4F59)).with_alpha(o);
+            int px = int(std::lround(16 * c.scale()));
+            pixman_image_t *m = tile_icon.empty() ? nullptr : icon::get(tile_icon, px);
+            if (m) c.mask(m, int(std::lround((tr.x + 7) * c.scale())), int(std::lround((tr.y + 7) * c.scale())), tint);
+            else if (!glyph_.empty()) draw_glyph(c, glyph_, tr.x + 15, tr.y + 15, 16, t.text2().with_alpha(o));
+            else draw_glyph(c, tile_icon, tr.x + 15, tr.y + 15, 16, tint);   // no theme icon: a line glyph of that name
         }
         x = tr.x + 30 + 14;
     } else x += 16;

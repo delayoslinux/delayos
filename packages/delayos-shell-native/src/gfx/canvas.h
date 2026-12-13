@@ -62,6 +62,8 @@ public:
     void polygon(const std::vector<Pt> &pts, Color c, Blend b = Blend::Over);
     void stroke(const std::vector<Pt> &pts, float width, Color c, Cap cap = Cap::Round, Blend b = Blend::Over);
     void image_in_polygon(pixman_image_t *src, float x, float y, const std::vector<Pt> &poly, float alpha = 1.f);
+    // an image with rounded corners (radius >= half the size: a circle, e.g. a user avatar); x, y logical
+    void image_round(pixman_image_t *src, float x, float y, float radius, float alpha = 1.f);
     // an a8 coverage mask of the polygon(s) in device pixels (w x h, origin 0,0): export a lasso crop
     static pixman_image_t *polygon_mask(const std::vector<std::vector<Pt>> &polys, int w, int h);
 

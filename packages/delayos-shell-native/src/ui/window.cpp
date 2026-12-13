@@ -9,13 +9,16 @@
 #include "ui/controls.h"
 #include "ui/edit.h"
 #include "ui/theme.h"
+#include "wl/wl.h"
 #include "cursor-shape-v1-client-protocol.h"
 #include "xdg-activation-v1-client-protocol.h"
 #include "text-input-unstable-v3-client-protocol.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <cstdio>
 #include <cstring>
+#include <sys/stat.h>
 #include <linux/input-event-codes.h>
 #include <xkbcommon/xkbcommon-keysyms.h>
 
@@ -132,6 +135,18 @@ bool tree_enabled(const Widget *w) {
 const std::vector<Window *> &Window::all() { return g_windows; }
 
 // ---------------------------------------------------------------- Window
+// the room a window may take: the largest output, less the panels (logical px). false while no output is known.
+static bool screen_room(int &w, int &h) {
+    w = h = 0;
+    for (auto *o : Wl::get().outputs) {
+        int ow = o->lw > 0 ? o->lw : o->width / std::max(1, o->scale), oh = o->lh > 0 ? o->lh : o->height / std::max(1, o->scale);
+        if (ow * oh > w * h) { w = ow; h = oh; }
+    }
+    if (w <= 0 || h <= 0) return false;
+    w -= 16; h -= 72;                 // the dock or taskbar and the title bar
+    return w > 200 && h > 150;
+}
+
 static LayerSpec window_spec(const std::string &title, const std::string &app_id, int w, int h) {
     LayerSpec s;
     s.toplevel = true;
@@ -169,6 +184,8 @@ Window::Window(const std::string &ns, OverlayKind, bool keyboard) : Surface(over
 
 Window::Window(const std::string &title, const std::string &app_id, int w, int h) : Surface(window_spec(title, app_id, w, h)) {
     g_windows.push_back(this);
+    int aw, ah;
+    if (screen_room(aw, ah) && (w > aw || h > ah)) set_size(std::min(w, aw), std::min(h, ah));   // a small screen
     theme_conn_ = theme::changed.connect([this] {
         if (root_) root_->theme_changed_tree();
         for (auto *o : overlays_) o->theme_changed_tree();
@@ -179,6 +196,7 @@ Window::Window(const std::string &title, const std::string &app_id, int w, int h
 }
 
 Window::~Window() {
+    save_size();
     theme::changed.disconnect(theme_conn_);
     if (tip_timer_ >= 0) Loop::get().cancel(tip_timer_);
     if (toast_.timer >= 0) Loop::get().cancel(toast_.timer);
@@ -199,6 +217,7 @@ void Window::set_root(Widget *w) {
 }
 
 void Window::close() {
+    save_size();
     hide();
     tooltip_hide();
     Loop::get().defer([] { app::window_closed(); });
@@ -209,7 +228,11 @@ void Window::close_requested() {
     close();
 }
 
-void Window::state_changed() { if (root_) root_->update(); }
+void Window::state_changed() {
+    if (root_) root_->update();
+    if (!mem_id_.empty()) mem_max_ = maximized();
+    if (activated() != was_active_) { was_active_ = activated(); if (on_active_changed) on_active_changed(was_active_); }
+}
 
 void Window::activate(const std::string &token) {
     Wl &w = Wl::get();
@@ -342,7 +365,10 @@ void Window::layout_now() {
     for (auto *o : overlays_) o->layout_in(all);
 }
 
-void Window::resized() { layout_dirty_ = true; }
+void Window::resized() {
+    layout_dirty_ = true;
+    if (!mem_id_.empty() && !maximized() && !fullscreen() && width() > 0 && height() > 0) { mem_w_ = width(); mem_h_ = height(); }
+}
 
 bool Window::animating() {
     uint64_t now = Loop::now_us();
@@ -384,8 +410,9 @@ void Window::paint_toast(Canvas &c) {
     if (!toast_.lay.same(toast_.text, theme::T::fsBody, Weight::Normal, s)) toast_.lay.set(toast_.text, theme::T::fsBody, Weight::Normal, s);
     float iw = toast_.glyph.empty() ? 0 : 16 + 8;
     float w = toast_.lay.width() + iw + 32, h = 39;
-    float y = float(h_) - 24 - h + (1 - a) * 30;
-    Rect r{std::round((float(w_) - w) / 2), std::round(y), std::ceil(w), h};
+    Rect A = toast_area.w > 0 ? toast_area : Rect{0, 0, float(w_), float(h_)};
+    float y = A.y + A.h - 24 - h + (1 - a) * 30;
+    Rect r{std::round(A.x + (A.w - w) / 2), std::round(y), std::ceil(w), h};
     c.round({r.x, r.y + 4, r.w, r.h + 2}, h / 2, Color::black(.25f * a));
     c.round(r, h / 2, t.popupBg().with_alpha(a));
     c.border(r, h / 2, 1, t.popupRim().with_alpha(a));
@@ -399,16 +426,16 @@ void Window::paint_toast(Canvas &c) {
 
 void Window::toast(const std::string &text, const std::string &glyph) {
     if (toast_.timer >= 0) Loop::get().cancel(toast_.timer);
-    invalidate({0, float(h_) - 120, float(w_), 120});
+    invalidate(toast_band());
     toast_.text = text;
     toast_.glyph = glyph;
     if (!root_) return;
     toast_.a.go(root_, 1, theme::T::popMs + 10);
-    invalidate({0, float(h_) - 120, float(w_), 120});
+    invalidate(toast_band());
     toast_.timer = Loop::get().after(2200, [this] {
         toast_.timer = -1;
         toast_.a.go(root_, 0, 160);
-        invalidate({0, float(h_) - 120, float(w_), 120});
+        invalidate(toast_band());
     });
 }
 
@@ -670,4 +697,103 @@ bool Overlay::key(const KeyEvent &e) {
     return modal;   // a dialog keeps every other key from the content
 }
 
+} // namespace ds::ui
+
+// ---------------------------------------------------------------- size memory (windows.json, like winmem.py)
+namespace ds::ui {
+namespace {
+std::string mem_path() {
+    const char *s = getenv("XDG_STATE_HOME");
+    const char *home = getenv("HOME");
+    std::string base = s && *s ? s : std::string(home ? home : "/tmp") + "/.local/state";
+    return base + "/delayos/windows.json";
+}
+std::string read_all(const std::string &p) {
+    std::string out;
+    if (FILE *f = fopen(p.c_str(), "re")) {
+        char buf[4096];
+        size_t n;
+        while ((n = fread(buf, 1, sizeof buf, f)) > 0) out.append(buf, n);
+        fclose(f);
+    }
+    return out;
+}
+struct Mem { int w = 0, h = 0; bool max = false; };
+// {"id": {"w": 980, "h": 640, "max": false}, ...}: the flat shape winmem.py writes
+std::vector<std::pair<std::string, Mem>> mem_parse(const std::string &s) {
+    std::vector<std::pair<std::string, Mem>> out;
+    size_t i = s.find('{');
+    if (i == std::string::npos) return out;
+    i++;
+    while (true) {
+        size_t q = s.find('"', i);
+        if (q == std::string::npos) break;
+        size_t q2 = s.find('"', q + 1);
+        size_t ob = s.find('{', q2 == std::string::npos ? q : q2), cb = ob == std::string::npos ? ob : s.find('}', ob);
+        if (q2 == std::string::npos || cb == std::string::npos) break;
+        std::string obj = s.substr(ob, cb - ob);
+        Mem m;
+        auto num = [&](const char *k) {
+            size_t p = obj.find(std::string("\"") + k + "\"");
+            if (p == std::string::npos) return std::string();
+            p = obj.find(':', p);
+            size_t e = obj.find_first_of(",}", p);
+            std::string v = obj.substr(p + 1, (e == std::string::npos ? obj.size() : e) - p - 1);
+            v.erase(0, v.find_first_not_of(" \t\n"));
+            return v;
+        };
+        m.w = atoi(num("w").c_str());
+        m.h = atoi(num("h").c_str());
+        m.max = num("max").rfind("true", 0) == 0;
+        out.emplace_back(s.substr(q + 1, q2 - q - 1), m);
+        i = cb + 1;
+    }
+    return out;
+}
+} // namespace
+
+void Window::remember_size(const std::string &app_id) {
+    mem_id_ = app_id;
+    if (app_id.empty()) return;
+    for (auto &[id, m] : mem_parse(read_all(mem_path()))) {
+        if (id != app_id || m.w <= 0 || m.h <= 0) continue;
+        int aw, ah, w = std::max(m.w, 200), h = std::max(m.h, 150);
+        if (screen_room(aw, ah)) { w = std::min(w, aw + 16); h = std::min(h, ah + 72); }
+        set_size(w, h);
+        mem_w_ = w; mem_h_ = h; mem_max_ = m.max;
+        if (m.max) set_maximized(true);
+        return;
+    }
+}
+
+void Window::save_size() {
+    if (mem_id_.empty() || mem_w_ <= 0 || mem_h_ <= 0) return;
+    std::string p = mem_path();
+    auto all = mem_parse(read_all(p));
+    bool found = false;
+    for (auto &[id, m] : all)
+        if (id == mem_id_) {
+            if (m.w == mem_w_ && m.h == mem_h_ && m.max == mem_max_) return;   // nothing changed: no write
+            m = {mem_w_, mem_h_, mem_max_};
+            found = true;
+        }
+    if (!found) all.emplace_back(mem_id_, Mem{mem_w_, mem_h_, mem_max_});
+    std::string dir = p.substr(0, p.rfind('/'));
+    std::string parent = dir.substr(0, dir.rfind('/'));
+    mkdir(parent.c_str(), 0755);
+    mkdir(dir.c_str(), 0755);
+    std::string out = "{";
+    for (size_t i = 0; i < all.size(); i++) {
+        char b[96];
+        snprintf(b, sizeof b, "\": {\"w\": %d, \"h\": %d, \"max\": %s}", all[i].second.w, all[i].second.h, all[i].second.max ? "true" : "false");
+        out += (i ? ", \"" : "\"") + all[i].first + b;
+    }
+    out += "}\n";
+    std::string tmp = p + ".tmp";
+    if (FILE *f = fopen(tmp.c_str(), "we")) {
+        fwrite(out.data(), 1, out.size(), f);
+        fclose(f);
+        rename(tmp.c_str(), p.c_str());
+    }
+}
 } // namespace ds::ui

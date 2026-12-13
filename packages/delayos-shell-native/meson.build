@@ -96,7 +96,7 @@ localedir_arg = '-DLOCALEDIR="' + get_option('prefix') / get_option('localedir')
 # and the native apps link it, so its code pages are shared between them (notes/libdelayui.md).
 libdelayui = shared_library('delayui', lib_src, proto_c, proto_h, glyph_table, ui_icon_table,
   include_directories: inc, dependencies: deps, install: true,
-  version: '0.2.0', soversion: '0', gnu_symbol_visibility: 'default',
+  version: '0.3.0', soversion: '0.3', gnu_symbol_visibility: 'default',
   cpp_args: [localedir_arg, '-fvisibility=default'], c_args: ['-fvisibility=default'])
 delayui_dep = declare_dependency(link_with: libdelayui, include_directories: inc, dependencies: deps, sources: proto_h)
 

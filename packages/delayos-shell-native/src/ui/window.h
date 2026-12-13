@@ -55,6 +55,17 @@ public:
 
     // DelayUI TToast: a pill at the bottom centre for 2.4 s
     void toast(const std::string &text, const std::string &glyph = "");
+    Rect toast_area{};                        // centre the toast over this part (Settings: the content, not the sidebar); w = 0: the window
+
+    // ---- the window has the keyboard focus (Qt.application.state Active): pause refresh timers when false
+    bool active() const { return activated(); }
+    std::function<void(bool active)> on_active_changed;
+
+    // ---- size memory (~/.local/state/delayos/windows.json, shared with the Python apps' winmem):
+    // call before the window is shown; the last windowed size and maximised state come back (clamped to the screen)
+    // and are written when the window closes. The default size is always clamped to the screen.
+    void remember_size(const std::string &app_id);
+    void save_size();
 
     // ---- files dropped on the window outside any widget that takes them
     std::function<void(const std::vector<std::string> &uris)> on_files_dropped;
@@ -112,11 +123,16 @@ private:
     Rect tip_rect_{};
     TextLayout tip_lay_;
     struct Toast { std::string text, glyph; Anim a; int timer = -1; TextLayout lay; } toast_;
+    bool was_active_ = false;
+    std::string mem_id_;
+    int mem_w_ = 0, mem_h_ = 0;
+    bool mem_max_ = false;
     void layout_now();
     void hover_at(float x, float y);
     Widget *target_at(float x, float y);
     void tooltip_arm(Widget *w);
     void paint_toast(Canvas &c);
+    Rect toast_band() const { Rect A = toast_area.w > 0 ? toast_area : Rect{0, 0, float(w_), float(h_)}; return {A.x, A.y + A.h - 120, A.w, 120}; }
     void collect_focusable(Widget *w, std::vector<Widget *> &out);
 };
 

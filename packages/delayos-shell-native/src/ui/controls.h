@@ -316,6 +316,7 @@ public:
     bool selected = false, settings_style = false, collapsed = false;
     std::string badge, icon;                  // icon: full-colour theme icon instead of the glyph
     float icon_size = 16;
+    bool icon_tile = false;                   // Settings sidebar: the icon on a 28 px tile (#2C2F37 dark / #FFF light, 1 px rim)
     std::function<void()> clicked;
     void set_selected(bool on) { selected = on; update(); }
     bool focusable() const override { return true; }
@@ -388,6 +389,7 @@ public:
     void set_subtitle(const std::string &t) { sub_.str = t; relayout(); }
     bool chevron = false, expandable = false, expanded = false;
     std::string icon;                         // full-colour image instead of the glyph tile
+    std::string tile_icon;                    // a theme icon (audio-volume-high) drawn as a tinted 16 px mask on the tile
     std::function<void()> clicked;
     void highlight();                         // accent ring flash (search result jump)
     bool focusable() const override { return chevron || expandable; }

@@ -214,16 +214,27 @@ void Widget::theme_changed_tree() {
 // ---------------------------------------------------------------- Box
 Size Box::measure(float avail_w) {
     float iw = avail_w > 0 ? avail_w - pad[1] - pad[3] : avail_w;
-    float main = 0, cross = 0;
+    float main = 0, cross = 0, st = 0;
     int n = 0;
     for (auto *k : kids_) {
         if (!k->visible) continue;
+        n++;
+        if (dir == Row && k->stretch > 0 && iw > 0) { st += k->stretch; continue; }   // measured below
         Size p = preferred(k, iw);
         if (dir == Row) { main += p.w; cross = std::max(cross, p.h); }
         else { main += p.h; cross = std::max(cross, p.w); }
-        n++;
     }
     if (n > 1) main += spacing * float(n - 1);
+    if (st > 0) {
+        // a row's stretch children get the width the others leave (a wrapping label is as tall as it will be)
+        float left = std::max(0.f, iw - main);
+        for (auto *k : kids_) {
+            if (!k->visible || k->stretch <= 0) continue;
+            Size p = preferred(k, left * k->stretch / st);
+            main += p.w;
+            cross = std::max(cross, p.h);
+        }
+    }
     if (dir == Row) return {main + pad[1] + pad[3], cross + pad[0] + pad[2]};
     return {cross + pad[1] + pad[3], main + pad[0] + pad[2]};
 }
@@ -262,6 +273,8 @@ void Box::arrange() {
                 sz[i] = std::max(lo, sz[i] - give * (sz[i] - (any_st ? lo : 0)) / sh);
             }
     }
+    if (dir == Row)   // heights at the final widths (wrapping text)
+        for (size_t i = 0; i < v.size(); i++) if (v[i]->stretch > 0) cr[i] = preferred(v[i], sz[i]).h;
     float pos = dir == Row ? in.x : in.y;
     for (size_t i = 0; i < v.size(); i++) {
         Widget *k = v[i];

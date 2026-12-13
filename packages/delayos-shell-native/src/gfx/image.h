@@ -12,6 +12,6 @@ pixman_image_t *get(std::string_view name, int px);
 void reset();
 // free decoded images not drawn since the last trim (called after popups close)
 void trim();
-// decode an image file at exactly w x h (wallpaper, avatars); the caller owns the result
+// decode an image file (SVG, PNG, JPEG, WebP, GIF) at exactly w x h (wallpaper, avatars); the caller owns the result
 pixman_image_t *load_file(const char *path, int w, int h);
 }

@@ -349,3 +349,24 @@ void Canvas::image_in_polygon(pixman_image_t *src, float x, float y, const std::
 
 pixman_image_t *Canvas::polygon_mask(const std::vector<std::vector<Pt>> &polys, int w, int h) { return raster(polys, 0, 0, w, h); }
 } // namespace ds
+
+namespace ds {
+void Canvas::image_round(pixman_image_t *src, float x, float y, float radius, float alpha) {
+    if (!src) return;
+    float w = float(pixman_image_get_width(src)) / s_, h = float(pixman_image_get_height(src)) / s_;
+    float r = std::clamp(radius, 0.f, std::min(w, h) / 2);
+    std::vector<Pt> p;
+    if (r <= 0) p = {{x, y}, {x + w, y}, {x + w, y + h}, {x, y + h}};
+    else {
+        // each corner a quarter circle; segments ~2 device px long
+        int seg = std::max(4, int(std::ceil(r * s_ * 1.5708f / 2)));
+        const float cx[4] = {x + w - r, x + w - r, x + r, x + r}, cy[4] = {y + r, y + h - r, y + h - r, y + r};
+        for (int k = 0; k < 4; k++)
+            for (int i = 0; i <= seg; i++) {
+                float a = (float(k) - 1 + float(i) / float(seg)) * 1.5707963f;   // -90..0, 0..90, 90..180, 180..270 deg
+                p.push_back({cx[k] + r * std::cos(a), cy[k] + r * std::sin(a)});
+            }
+    }
+    image_in_polygon(src, x, y, p, alpha);
+}
+} // namespace ds

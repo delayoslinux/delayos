@@ -1,6 +1,8 @@
 // 하는 일: image.h 구현. 아이콘 테마(kdeglobals [Icons] Theme, 기본 DelayOS) → 상속 → hicolor → pixmaps
 //          순서로 찾고, 찾은 경로는 이름별로 기억해요. 디코드는 요청한 크기로만 해요.
 #include "gfx/image.h"
+#include "gfx/picture.h"
+#include <strings.h>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -98,11 +100,13 @@ std::string resolve(std::string_view name, int px) {
                                    root + c + "/" + ss + "/" + n + ".svg"})
                         if (exists(p)) { found = p; goto done; }
                 }
-                for (auto p : {root + "scalable/" + c + "/" + n + ".svg", root + c + "/scalable/" + n + ".svg"})
+                for (auto p : {root + "scalable/" + c + "/" + n + ".svg", root + c + "/scalable/" + n + ".svg",
+                               root + "symbolic/" + c + "/" + n + ".svg", root + c + "/symbolic/" + n + ".svg"})
                     if (exists(p)) { found = p; goto done; }
-                // the smallest raster/svg size that is >= px, else the largest
-                for (int i = int(sizeof sizes / sizeof *sizes) - 1; i >= 0; i--) {
-                    if (sizes[i] < px && i > 0) continue;
+                // the smallest raster/svg size that is >= px, else the largest one below it (Papirus: 16/22/24 only)
+                for (int j = 0; j < 2 * int(sizeof sizes / sizeof *sizes); j++) {
+                    int ns = int(sizeof sizes / sizeof *sizes), i = j < ns ? ns - 1 - j : j - ns;
+                    if (j < ns ? sizes[i] < px : sizes[i] >= px) continue;
                     std::string s = std::to_string(sizes[i]);
                     for (auto p : {root + s + "x" + s + "/" + c + "/" + n + ".png", root + c + "/" + s + "/" + n + ".svg",
                                    root + s + "x" + s + "/" + c + "/" + n + ".svg"})
@@ -202,6 +206,15 @@ void trim() {
     }
 }
 
-pixman_image_t *load_file(const char *path, int w, int h) { return decode(path, w, h); }
+pixman_image_t *load_file(const char *path, int w, int h) {
+    size_t n = strlen(path);
+    bool svg_png = n > 4 && (!strcasecmp(path + n - 4, ".svg") || !strcasecmp(path + n - 4, ".png"));
+    if (svg_png) return decode(path, w, h);
+    // JPEG / WebP / GIF (wallpapers, avatars): the picture decoder, stretched to w x h like decode()
+    picture::Ptr p = picture::load(path, w, h, picture::Fit::Stretch);
+    if (!p || !p->img) return nullptr;
+    pixman_image_t *img = pixman_image_ref(p->img);
+    return scale_to(img, w, h);
+}
 
 } // namespace ds::icon
