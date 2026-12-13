@@ -265,6 +265,8 @@ class Installer(QObject):
                 msg = MSG_AUTH
             elif code == 3 and argv[-1] == "proton-install":
                 msg = MSG_OFFLINE      # the helper found no internet connection
+            elif code == 4 and argv[-1] == "proton-install":
+                msg = tr("먼저 시스템 업데이트가 필요합니다")      # the helper will not install on top of pending system updates
             else:
                 # pacman's last line is the generic one ("Errors occurred, no packages were upgraded"): the
                 # reason is in an "error:" line before it

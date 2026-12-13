@@ -308,7 +308,12 @@ void State::init_installer() {
                 last_ok = ok;
                 emit("finished", key);
                 if (key == "__edition__") { toast(ok ? T("모두 설치했습니다. 이제 Full 구성입니다.") : T("모두 설치하지 못했습니다") + why, ok ? "g:check" : "g:cross"); quit_if_idle(); return; }
-                if (key == "__proton__") { toast(ok ? T("Proton을 설치했습니다. Steam에서 Windows용 게임을 실행할 수 있습니다.") : T("Proton을 설치하지 못했습니다") + why, ok ? "g:check" : "g:cross"); quit_if_idle(); return; }
+                if (key == "__proton__") {
+                    toast(ok ? T("Proton을 설치했습니다. Steam에서 Windows용 게임을 실행할 수 있습니다.") : T("Proton을 설치하지 못했습니다") + why, ok ? "g:check" : "g:cross");
+                    if (!ok && msg == T("먼저 시스템 업데이트가 필요합니다")) pick(View::Installed);     // the Library page is where the updates are
+                    quit_if_idle();
+                    return;
+                }
                 if (key == "__linuxsupport__") { if (!ok) toast(T("Linux 앱 지원을 설치하지 못했습니다") + why, "g:cross"); quit_if_idle(); return; }
                 if (key == "__update__") { toast(ok ? T("앱을 모두 업데이트했습니다") : T("업데이트하지 못했습니다"), ok ? "g:check" : "g:cross"); quit_if_idle(); return; }
                 if (ok) {

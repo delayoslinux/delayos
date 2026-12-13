@@ -40,6 +40,7 @@ std::string MSG_SPACE() { return sk::tr("저장 공간이 부족합니다. 파�
 std::string MSG_LOCK() { return sk::tr("다른 설치나 업데이트가 진행 중입니다. 끝난 뒤 다시 시도하세요."); }
 std::string MSG_AUTH() { return sk::tr("인증을 취소했어요"); }
 std::string MSG_START() { return sk::tr("설치 프로그램을 시작하지 못했습니다."); }
+std::string MSG_UPDATE_FIRST() { return sk::tr("먼저 시스템 업데이트가 필요합니다"); }
 
 bool has_route() { return ds::store::back::online()["online"].b(); }
 
@@ -303,6 +304,7 @@ void Installer::run_process(const Job &j, const std::vector<std::string> &argv) 
     if (code == 0) msg = last;
     else if (cancelled) msg = MSG_AUTH();
     else if (code == 3 && argv.back() == "proton-install") msg = MSG_OFFLINE();
+    else if (code == 4 && argv.back() == "proton-install") msg = MSG_UPDATE_FIRST();      // the helper will not install on top of pending system updates
     else {
         // pacman's last line is the generic one: the reason is in an "error:" line before it
         std::string errl;
