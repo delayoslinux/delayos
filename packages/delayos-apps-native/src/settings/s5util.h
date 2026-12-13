@@ -60,3 +60,50 @@ inline Dropdown *dropdown_row(Box *parent, const std::string &title, const std::
     return d;
 }
 } // namespace ds::settings::s5
+
+namespace ds::settings::s5 {
+// one line of a form dialog: a text field, or (items not empty) a label with a dropdown whose index comes back as text
+struct FormField { std::string placeholder; bool password = false; std::string text; std::string label; std::vector<std::string> items; };
+
+// a dialog with fields under its text. `accept(values)` returns false when a value is wrong: the dialog opens
+// again with what was typed (the QML dialog stayed open; this one closes on every button)
+inline void form_dialog(Window *w, const std::string &title, const std::string &text, const std::string &ok_label,
+                        std::vector<FormField> fields, std::function<bool(const std::vector<std::string> &)> accept, float width = 0) {
+    auto vals = std::make_shared<std::vector<std::string>>();
+    for (auto &f : fields) vals->push_back(f.text);
+    auto *col = new Box(Box::Column, 8);
+    auto dlg = std::make_shared<Dialog *>(nullptr);
+    for (size_t k = 0; k < fields.size(); k++) {
+        if (!fields[k].items.empty()) {
+            auto *r = col->add<Box>(Box::Row, 8);
+            auto *l = r->add<Label>(fields[k].label, 13);
+            l->stretch = 1; l->valign = Align::Center;
+            int cur = std::atoi(fields[k].text.c_str());
+            r->add<Dropdown>(fields[k].items, cur, [vals, k](int i) { (*vals)[k] = std::to_string(i); });
+            continue;
+        }
+        auto *tf = col->add<TextField>(fields[k].placeholder);
+        tf->password = fields[k].password;
+        tf->set_text(fields[k].text);
+        tf->changed = [vals, k](const std::string &s) { (*vals)[k] = s; };
+        if (k + 1 == fields.size()) tf->submitted = [dlg] { if (*dlg) (*dlg)->finish(0); };
+    }
+    *dlg = Dialog::open(w, title, text, {ok_label, sk::tr("취소")}, [=](int i) {
+        if (i != 0) return;
+        if (!accept(*vals)) {
+            std::vector<FormField> again = fields;
+            for (size_t k = 0; k < again.size(); k++) again[k].text = (*vals)[k];
+            form_dialog(w, title, text, ok_label, again, accept, width);
+        }
+    }, 0, 1, col);
+    if (width > 0 && *dlg) (*dlg)->width = width;
+}
+} // namespace ds::settings::s5
+
+namespace ds::settings::s5 {
+// guard() for the form_dialog answer (bool): a page that is gone says "fine" and does nothing
+template <class P, class F> auto bguard(P *p, F f) {
+    std::weak_ptr<bool> w = p->life();
+    return [w, f](const std::vector<std::string> &v) -> bool { return !w.lock() || f(v); };
+}
+} // namespace ds::settings::s5
