@@ -5,6 +5,10 @@
 #include <cstring>
 #include "storegames.h"
 #include "storeback.h"
+#include "installer.h"
+#include <atomic>
+#include <chrono>
+#include <thread>
 
 using sk::Json;
 namespace {
@@ -24,6 +28,22 @@ const Fn FNS[] = {
     {"storeback.engine_plan", [](const Json &a) { return ds::store::back::engine_plan(a[(size_t)0].s()); }},
     {"storeback.launch_argv", [](const Json &a) { return ds::store::back::launch_argv(a[(size_t)0].s(), a[(size_t)1].s(), a[(size_t)2].s()); }},
     {"storeback.status", [](const Json &) { return ds::store::back::status(); }},
+    {"installer.explain", [](const Json &a) { return Json(ds::store::Installer::explain(a[(size_t)0].s())); }},
+    {"installer.line_fraction", [](const Json &a) { return Json(ds::store::Installer::line_fraction(a[(size_t)0].s(), a[(size_t)1].d())); }},
+    {"installer.run", [](const Json &a) {
+        // installer.run ["install","key","flathub","org.x.App"]: run one job, print every progress line, wait for the end
+        std::atomic<bool> fin{false};
+        Json res = Json::obj();
+        ds::store::Installer in([](const std::string &k, double f, const std::string &t) { printf("progress %s %.3f %s\n", k.c_str(), f, t.c_str()); fflush(stdout); },
+                                 [&](const std::string &k, bool ok, const std::string &m) { res = Json::obj({{"key", k}, {"ok", ok}, {"msg", m}}); fin = true; },
+                                 [] {});
+        const std::string &kind = a[(size_t)0].s(), &key = a[(size_t)1].s();
+        if (kind == "install") in.install(key, a[(size_t)2].s(), a[(size_t)3].s());
+        else if (kind == "remove") in.remove(key, a[(size_t)2].s(), a[(size_t)3].s());
+        else if (kind == "update") in.update_all();
+        while (!fin) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        return res;
+    }},
     {"storegames.stats", [](const Json &) { return ds::store::games::stats(); }},
 };
 }

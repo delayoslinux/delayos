@@ -3,7 +3,8 @@
 store_sb_src = files(
   'storegames.cpp',
   'storeback.cpp',
+  'installer.cpp',
 )
 executable('delay-store-sbcli', common_src + store_sb_src + files('sbcli.cpp'),
-  dependencies: common_deps + [dependency('expat'), dependency('zlib')], include_directories: include_directories('../common'),
+  dependencies: common_deps + [meson.get_compiler('cpp').find_library('dl'), dependency('expat'), dependency('zlib')], include_directories: include_directories('../common'),
   install: false)
