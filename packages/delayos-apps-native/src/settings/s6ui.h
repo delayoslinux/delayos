@@ -41,7 +41,7 @@ public:
 };
 // SRow: icon "g:name" = line glyph tile (DelaySys svg when libdelayui has no such glyph), "/path" or Tint::Full = full-colour picture,
 // other names = tinted theme icon, "" = none
-inline SettingsRow *mkrow(Box *parent, const std::string &title, const std::string &sub = {}, const std::string &icon = {}, Tint tint = Tint::Auto) {
+inline SettingsRow *mkrow_(Box *parent, const std::string &title, const std::string &sub, const std::string &icon, Tint tint) {
     if (sk::starts(icon, "g:")) {
         std::string g = icon.substr(2);
         auto *r = parent->add<SettingsRow>(title, sub, g);
@@ -68,6 +68,12 @@ inline SettingsRow *mkrow(Box *parent, const std::string &title, const std::stri
         return r;
     }
     return parent->add<TintRow>(title, sub, symbolic_path(icon), tint == Tint::Accent, false);
+}
+// long subtitles wrap to three lines (translations and 150-200 % scale) before they are cut off
+inline SettingsRow *mkrow(Box *parent, const std::string &title, const std::string &sub = {}, const std::string &icon = {}, Tint tint = Tint::Auto) {
+    auto *r = mkrow_(parent, title, sub, icon, tint);
+    r->set_subtitle_lines(3);
+    return r;
 }
 // Dropdown that shows `placeholder` while nothing is chosen (QML displayText for index -1)
 class PickDropdown : public Dropdown {

@@ -53,8 +53,7 @@ public:
         ex = key(b->add<Expander>(tr("강조색"), "", "preferences-desktop-color", true), "accent");
         sw = new Swatch;
         ex->head->set_control(sw);
-        auto *row = ex->body->add<Box>(Box::Row, 24);
-        row->pad[3] = 40;
+        auto *row = ex->body->add<Flow>(40, 16);   // the preview drops below the swatches when the window is narrow
         auto *left = row->add<Box>(Box::Column, 12);
         left->add<Label>(tr("DelayOS 색"), 13);
         grid = left->add<AccentGrid>();
@@ -62,7 +61,6 @@ public:
         grid->picked = [this](int i) { hover = -1; apply(i); };
         cap = left->add<Label>("", 12);
         cap->tone = Tone::Secondary;
-        row->add<Spacer>(0, 0)->stretch = 1;
         auto *right = row->add<Box>(Box::Column, 12);
         right->add<Label>(tr("미리 보기"), 13);
         prev = right->add<PreviewThumb>(220, 134);
