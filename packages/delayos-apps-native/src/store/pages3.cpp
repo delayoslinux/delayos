@@ -406,7 +406,8 @@ public:
     void sync() {
         const std::string pkg = app["pkg"].s();
         inst_ = Json();
-        for (auto &x : page->mine().items()) if (x["pkg"].s() == pkg) inst_ = x;
+        const Json mine = page->mine();     // (a named copy: the temporary of a range-for would be gone before the loop body)
+        for (auto &x : mine.items()) if (x["pkg"].s() == pkg) inst_ = x;
         auto j = page->jobs.find(page->key(pkg));
         bool job = j != page->jobs.end(), inst = inst_.is_obj();
         sub_->set_text(inst ? T1("설치됨 · %1용 앱", page->label()) : app["summary"].s());
