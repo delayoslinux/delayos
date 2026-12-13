@@ -12,6 +12,7 @@
 #include <unordered_map>
 #include <ft2build.h>
 #include FT_FREETYPE_H
+#include FT_SIZES_H
 #include <fontconfig/fontconfig.h>
 #include <fribidi.h>
 #include <hb-ft.h>
@@ -21,6 +22,7 @@ namespace ds {
 
 struct Face {
     FT_Face ft = nullptr;
+    FT_Size size = nullptr;   // this face's px on the FT_Face it shares with every other px of the font (0.3.0-12)
     hb_font_t *hb = nullptr;
     float k = 1.f;          // bitmap (colour emoji) faces: strike px -> wanted px
     bool color = false;
@@ -32,6 +34,10 @@ namespace {
 FT_Library g_ft;
 std::string g_family = "Inter";
 uint32_t g_next_face = 1;
+// one FT_Face per font file (+ index): a Noto CJK face costs ~0.95 MB of heap, so every px of it shares one
+// and keeps only its own FT_Size (before 0.3.0-12 each px opened the file again)
+std::unordered_map<std::string, FT_Face> g_files;
+inline FT_Face use(const Face *f) { if (f->size) FT_Activate_Size(f->size); return f->ft; }
 
 struct FontSet {           // fontconfig's sorted fallback list for one weight
     FcFontSet *set = nullptr;
@@ -96,7 +102,12 @@ Face *face(int weight, int idx, int px) {
     auto it = g_faces.find(key);
     if (it != g_faces.end()) return it->second.get();
     auto f = std::make_unique<Face>();
-    if (FT_New_Face(g_ft, reinterpret_cast<char *>(file), index, &f->ft)) return nullptr;
+    std::string fkey = std::string(reinterpret_cast<char *>(file)) + "#" + std::to_string(index);
+    FT_Face &shared = g_files[fkey];
+    if (!shared && FT_New_Face(g_ft, reinterpret_cast<char *>(file), index, &shared)) { shared = nullptr; g_files.erase(fkey); return nullptr; }
+    f->ft = shared;
+    if (FT_New_Size(f->ft, &f->size)) f->size = nullptr;
+    use(f.get());
     f->px = px;
     f->id = g_next_face++;
     f->color = FT_HAS_COLOR(f->ft);
@@ -128,7 +139,7 @@ const Glyph &glyph(Face *f, uint32_t gid) {
     if (g_glyphs.size() > 6000) text::trim();
     Glyph g;
     FT_Int32 flags = FT_LOAD_DEFAULT | FT_LOAD_TARGET_LIGHT | (f->color ? FT_LOAD_COLOR : 0);
-    if (!FT_Load_Glyph(f->ft, gid, flags) &&
+    if (!FT_Load_Glyph(use(f), gid, flags) &&
         (f->ft->glyph->format == FT_GLYPH_FORMAT_BITMAP || !FT_Render_Glyph(f->ft->glyph, FT_RENDER_MODE_LIGHT))) {
         FT_GlyphSlot s = f->ft->glyph;
         FT_Bitmap &b = s->bitmap;
@@ -204,7 +215,7 @@ void TextLayout::set(std::string_view text, float size, Weight w, float scale, f
     }
     size_t n = u32.size();
     Face *primary = face(weight, 0, px);
-    if (primary && primary->ft->size) {
+    if (primary && use(primary)->size) {
         ascent_ = float(primary->ft->size->metrics.ascender) / 64.f;
         descent_ = -float(primary->ft->size->metrics.descender) / 64.f;
     }
@@ -260,6 +271,7 @@ void TextLayout::set(std::string_view text, float size, Weight w, float scale, f
         hb_buffer_add_utf8(g_buf, text_.data(), int(text_.size()), a, int(b - a));
         hb_buffer_set_direction(g_buf, (r.l & 1) ? HB_DIRECTION_RTL : HB_DIRECTION_LTR);
         hb_buffer_guess_segment_properties(g_buf);
+        use(f);
         hb_shape(f->hb, g_buf, nullptr, 0);
         unsigned gn;
         hb_glyph_info_t *gi = hb_buffer_get_glyph_infos(g_buf, &gn);

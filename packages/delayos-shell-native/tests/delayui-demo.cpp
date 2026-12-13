@@ -17,6 +17,7 @@
 #include "ui/theme.h"
 #include "ui/window.h"
 #include <cmath>
+#include <malloc.h>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -659,7 +660,26 @@ void selftest() {
 } // namespace
 
 int main(int argc, char **argv) {
+    // DELAYUI_DEMO_MIN: one plain window (label + button) to measure the fixed cost of a libdelayui window;
+    // the malloc heap in use is printed at each step
+    bool mini = getenv("DELAYUI_DEMO_MIN");
+    auto heap = [](const char *at) { struct mallinfo2 m = mallinfo2(); fprintf(stderr, "heap %-12s in use %.2f MB, arena %.2f MB, mmap %.2f MB\n", at, m.uordblks / 1048576.0, m.arena / 1048576.0, m.hblkhd / 1048576.0); };
+    if (mini) heap("start");
     if (!app::init(argc, argv)) return 1;
+    if (mini) {
+        heap("init");
+        auto *mw = new Window("최소 창", "org.delayos.delayui-min", 640, 420);
+        auto *c = column(12);
+        c->padding(24, 24);
+        c->add<Label>("한글 Hello 0123", 14.f);
+        c->add<Button>("확인");
+        mw->set_root(c);
+        mw->show();
+        heap("show");
+        Loop::get().after(2500, [heap] { heap("painted"); });
+        Loop::get().after(5000, [heap] { trim_caches(); heap("trimmed"); });
+        return app::run();
+    }
     auto *w = new Window("libdelayui 데모", "org.delayos.delayui-demo", 1000, 680);
     g_win = w;
     w->set_min_size(560, 400);
