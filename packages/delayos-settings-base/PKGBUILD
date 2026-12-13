@@ -1,5 +1,9 @@
 # DelayOS content package: the files are listed in files.list and come from profile/airootfs
 # (tools/content-pkgs.sh). Build: tools/repo-build.sh content   (docs/ko/packaging.md)
+# One file under /usr/local on purpose: usr/local/share/dbus-1/services/org.freedesktop.secrets.service
+#   (D-Bus activation of KDE's ksecretd for libsecret apps). Its /usr/share path is owned by gnome-keyring
+#   (extra/gnome-keyring 1:51.1-1, checked 2026-12-13): shipping it there would make pacman refuse gnome-keyring.
+#   /usr/local/share comes first in XDG_DATA_DIRS, so with both installed KDE's ksecretd still answers.
 pkgname=delayos-settings-base
 pkgdesc='DelayOS system tuning (sysctl, udev, zram, systemd limits) and gaming tools (delay-cpu-opt, delay-gamemode, delay-gpu-setup)'
 . "${DELAYOS_REPO_ROOT:-$(realpath "${startdir:-$PWD}/../..")}/packages/delayos-common.sh"
