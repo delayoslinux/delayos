@@ -90,15 +90,13 @@ def load_layout(pkg):
 def save_layout(pkg, layout, name=""):
     os.makedirs(LAYOUT_DIR, exist_ok=True)
     layout["package"] = pkg
-    with open(os.path.join(LAYOUT_DIR, pkg + ".json"), "w", encoding="utf-8") as f:
-        json.dump(layout, f, ensure_ascii=False, indent=1)
+    _write(os.path.join(LAYOUT_DIR, pkg + ".json"), layout)
     s = settings()
     games = [g for g in s.get("games", []) if g.get("package") != pkg]
     games.append({"package": pkg, "name": name or pkg, "layout": "사용자 배치"})
     s["games"] = games
     os.makedirs(os.path.dirname(GC_FILE), exist_ok=True)
-    with open(GC_FILE, "w", encoding="utf-8") as f:
-        json.dump(s, f, ensure_ascii=False, indent=1)
+    _write(GC_FILE, s)
     return {"ok": True}
 
 # ---- does the overlay still have a game under it ------------------------------------------------------------
@@ -120,16 +118,44 @@ def overlay_alive(pkg):
     return {"android": True, "game": int(m.group(1)) if m else -1}
 
 
+def _write(path, data):
+    # whole file or nothing: Settings > 키 매핑 and a game start (androidctl.gamecontrols_auto) read it meanwhile
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, path)
+
+
 # ---- overlay window placement (Wayland: a client cannot position itself) ------------------------
 OVERLAY_JS = r"""
+var prev = null;          // the last window in front that is not the overlay (the game)
+function isOv(w) { return w && ("" + w.caption).indexOf("delay-gamecontrols") === 0; }
+function editing(w) { return ("" + w.caption).indexOf("delay-gamecontrols edit") === 0; }
+// outside edit mode the overlay never keeps the keyboard: KWin gives a new window the focus, the game had it
+function back(w) { if (!editing(w) && prev && workspace.activeWindow === w) workspace.activeWindow = prev; }
 function fit(w) {
-    if (!w || ("" + w.caption).indexOf("delay-gamecontrols") !== 0) return;
+    if (!isOv(w)) return;
     w.noBorder = true; w.keepAbove = true; w.skipTaskbar = true; w.skipSwitcher = true; w.skipPager = true;
     w.onAllDesktops = true;
     w.frameGeometry = workspace.clientArea(KWin.FullScreenArea, w);
+    w.captionChanged.connect(function() { back(w); });
 }
 workspace.windowList().forEach(fit);
 workspace.windowAdded.connect(fit);
+workspace.windowRemoved.connect(function(w) { if (w === prev) prev = null; });
+// the active window, for the input helper: keys become touches only while an Android window is in front
+function rep(w) {
+    if (isOv(w)) { if (!editing(w) && prev) { back(w); return; } }
+    else if (w) prev = w;
+    callDBus("org.delayos.GameControls", "/gc", "org.delayos.GameControls", "active", w ? "" + w.resourceClass : "");
+}
+workspace.windowActivated.connect(rep);
+if (isOv(workspace.activeWindow)) {       // the overlay came up before this script: the game is the window under it
+    var so = workspace.stackingOrder;
+    for (var i = so.length - 1; i >= 0; i--)
+        if (!isOv(so[i]) && so[i].normalWindow && !so[i].minimized) { prev = so[i]; break; }
+}
+rep(workspace.activeWindow);
 """
 
 

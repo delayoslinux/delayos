@@ -76,6 +76,7 @@ DelayOS는 Windows 11과 같은 단축키를 씁니다. **Win**은 키보드의 
 | Win+G | 게임 모드 켜기/끄기 (Android 게임 중에는 게임 컨트롤 켜기/끄기) | `delay-game-key` |
 | Win+Shift+G | Android 게임 컨트롤 편집 | `delay-gamecontrols --edit` |
 | F12 | Android 게임 컨트롤 켜기/끄기 (Android 실행 중에만) | `delay-game-key controls` |
+| Alt | 게임 컨트롤이 켜져 있을 때: 마우스 풀기/다시 잡기 (마우스 조준이 있는 배치) | `delay-gamecontrols-input` |
 
 ## 대응하지 않은 키
 

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- DelayOS game controls: pkexec /usr/lib/delayos/delay-gamecontrols-input (apps/android/gcinput.c). It reads the
+     keyboards and mice of the seat while an Android game window is in front and turns the keys of the layout into
+     touches; it never reports what is typed. Only the person at the desktop, without a password. -->
+<policyconfig>
+  <vendor>DelayOS</vendor>
+  <action id="org.delayos.gamecontrols.input">
+    <description>Use keyboard and mouse in Android games</description>
+    <description xml:lang="ko">Android 게임에서 키보드와 마우스 쓰기</description>
+    <message>Authentication is required to use the game controls</message>
+    <message xml:lang="ko">게임 컨트롤을 쓰려면 인증이 필요합니다</message>
+    <icon_name>input-gaming</icon_name>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/delayos/delay-gamecontrols-input</annotate>
+  </action>
+</policyconfig>

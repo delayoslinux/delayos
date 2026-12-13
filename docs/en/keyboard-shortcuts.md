@@ -76,6 +76,7 @@ settings (`kcmshell6 kcm_keys`, also linked from that page).
 | Win+G | Game mode on/off (while an Android game runs: its game controls on/off) | `delay-game-key` |
 | Win+Shift+G | Edit the Android game controls | `delay-gamecontrols --edit` |
 | F12 | Android game controls on/off (only while Android runs) | `delay-game-key controls` |
+| Alt | While game controls are on: release / capture the mouse again (layouts with mouse aim) | `delay-gamecontrols-input` |
 
 ## Not mapped
 

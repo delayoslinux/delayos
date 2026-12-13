@@ -217,7 +217,7 @@ def start_container():
     return False
 
 
-def start_session(timeout=170):
+def start_session(timeout=170, _retry=2):
     """Start the session when needed and wait until Android has booted. A session we start writes "Android with
     user 0 is ready" into its log when the user is unlocked: that is watched (a file read every 0.25 s) instead
     of asking Android with `waydroid prop get` every 1.5 s after a fixed 2 s wait."""
@@ -246,6 +246,18 @@ def start_session(timeout=170):
         # full, the image is broken): that is the answer. Waiting on took the whole 170 s, with the job lock
         # held and nothing on the screen.
         if proc is not None and proc.poll() is not None:
+            if _retry and mark is not None and _tracking(logpath, mark):
+                # "Already tracking a session": the container still holds a session that is gone (just stopped by
+                # stop_session() for the first-start properties, or killed). Every app start failed with
+                # "Android를 시작하지 못했습니다" until the next reboot. Once more after a moment, then with the
+                # container started again (the polkit rule allows stop and start).
+                if _retry == 1:
+                    run(["systemctl", "stop", SERVICE], 60)
+                    if not start_container():
+                        return False
+                else:
+                    time.sleep(1.5)
+                return start_session(timeout, _retry - 1)
             return False
         if mark is not None:
             try:
@@ -261,6 +273,15 @@ def start_session(timeout=170):
             ask = time.time() + 2
         time.sleep(0.25)
     return False
+
+
+def _tracking(logpath, mark):
+    try:
+        with open(logpath, "rb") as f:
+            f.seek(mark)
+            return b"Already tracking a session" in f.read()
+    except OSError:
+        return False
 
 
 def stop_session():
@@ -557,7 +578,29 @@ def launch(pkg):
         _wd("app", "launch", pkg, timeout=60)
     finally:
         job.close()
+    gamecontrols_auto(pkg)
     return 0
+
+
+# 설정 > 키 매핑의 "게임을 열면 켜기": 배치가 있는 게임을 열면 게임 컨트롤이 같이 켜져요.
+def gamecontrols_auto(pkg):
+    """Start the game controls overlay with a game that has a layout (user or shipped), when 게임 컨트롤 and
+    게임을 열면 켜기 are on (~/.config/delayos/gamecontrols.json, written by Settings > 키 매핑)."""
+    try:
+        with open(os.path.expanduser("~/.config/delayos/gamecontrols.json"), encoding="utf-8") as f:
+            s = json.load(f)
+    except (OSError, ValueError):
+        s = {}
+    if s.get("enabled", True) is False or s.get("autoOn", True) is False or "/" in pkg:
+        return
+    if not any(os.path.isfile(p) for p in (os.path.expanduser("~/.config/delayos/gamecontrols/%s.json" % pkg),
+                                          "/usr/share/delayos/gamecontrols/%s.json" % pkg)):
+        return
+    try:
+        subprocess.Popen(["delay-gamecontrols", pkg], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError:
+        pass
 
 
 def intent(action, uri):

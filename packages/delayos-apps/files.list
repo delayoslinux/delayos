@@ -38,6 +38,7 @@ usr/bin/delay-linuxapp
 usr/lib/delayos/delay-android-helper
 usr/lib/delayos/delay-android-gpu
 usr/share/polkit-1/actions/org.delayos.android.policy
+usr/share/polkit-1/actions/org.delayos.gamecontrols.policy
 etc/polkit-1/rules.d/50-delayos-android.rules
 etc/systemd/system/waydroid-container.service.d/10-delay.conf
 etc/pacman.d/hooks/76-delay-android-ondemand.hook

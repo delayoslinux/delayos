@@ -13,7 +13,8 @@ Window {
     x: 0; y: 0
     width: Screen.width; height: Screen.height
     color: "transparent"
-    title: "delay-gamecontrols"
+    // KWin 스크립트(androidback.OVERLAY_JS)가 이 제목으로 창을 찾아요. "edit"가 붙어 있을 때만 키보드를 받아요.
+    title: editing ? "delay-gamecontrols edit" : "delay-gamecontrols"
     // 편집 중이 아닐 때는 클릭과 키가 이 창을 그대로 지나 게임으로 가요(입력을 받지 않는 창).
     flags: Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool | (editing ? 0 : (Qt.WindowTransparentForInput | Qt.WindowDoesNotAcceptFocus))
 
@@ -25,28 +26,43 @@ Window {
     property string tool: ""            // tap | joystick | aim | repeat | swipe | remove
     property int pending: -1           // index of the chip waiting for a key
     property int sel: -1
-    // game area (normalised layout → pixels); the whole screen minus the top bar for now
-    readonly property rect area: Qt.rect(0, 28, width, height - 28)
+    // game area (normalised layout → pixels); the whole screen minus the top bar for now. The screen, not the window:
+    // the window starts at the work area's height until KWin makes it full screen, and the keys moved with it.
+    readonly property rect area: Qt.rect(0, 28, Screen.width, Screen.height - 28)
 
     function call(name, args, cb) { sys.call(name, args || [], function(s) { var r = null; try { r = JSON.parse(s) } catch (e) {} if (cb) cb(r) }) }
     function px(c) { return Qt.point(area.x + c.x * area.width, area.y + c.y * area.height) }
     function handle(a) {
         var edit = a.indexOf("--edit") >= 0
         var p = a.filter(function(s) { return s.indexOf("-") !== 0 })
-        if (p.length) pkg = p[0]
         // 이미 켜져 있는데 --toggle이 또 오면 끄라는 뜻이에요(두 번째 실행은 인자만 이 창에 넘기고 끝나요).
         if (!edit && a.indexOf("--toggle") >= 0 && ov.started) { Qt.quit(); return }
+        if (p.length) { explicitPkg = true; if (p[0] !== pkg) { pkg = p[0]; if (started) reload() } }
         if (edit) { backup = JSON.parse(JSON.stringify(layout)); editing = true; ov.requestActivate() }
         ov.started = true
     }
     property bool started: false
+    property bool explicitPkg: false    // a package was named; otherwise the Android game in front decides
+    // 설정 > 키 매핑에서 '게임 컨트롤'을 끄면: 켜는 키는 알림만 보여 주고 닫혀요(편집은 돼요).
+    readonly property bool off: cfg.enabled === false && !editing
+    function reload() {
+        call("androidback.load_layout", [ov.pkg], function(r) { if (r && r.controls) { ov.layout = r; if (ov.editing) ov.backup = JSON.parse(JSON.stringify(r)) } })
+    }
+    // the input helper gets the layout in screen px (gcinput.py); empty while editing or switched off
+    function push() {
+        if (started) gcin.apply(JSON.stringify(layout), JSON.stringify(cfg), area.x, area.y, area.width, area.height, Screen.width, Screen.height, Screen.name, editing)
+    }
+    onLayoutChanged: push()
+    onCfgChanged: push()
+    onEditingChanged: push()
+    onAreaChanged: push()
     Component.onCompleted: {
         var _ac = sys.accent(); if (_ac) Theme.accent = _ac; Theme.dark = true
-        call("androidback.settings", [], function(r) { if (r) ov.cfg = r })
-        call("androidback.overlay_setup", [])
+        gcin.start()
         handle(appArgs)
-        call("androidback.load_layout", [ov.pkg], function(r) { if (r && r.controls) { ov.layout = r; if (ov.editing) ov.backup = JSON.parse(JSON.stringify(r)) } })
-        if (!editing) toast.show()
+        call("androidback.settings", [], function(r) { if (r) ov.cfg = r; if (!ov.editing) toast.show() })
+        call("androidback.overlay_setup", [])
+        reload()
     }
     Connections { target: sys; function onActivated(a) { ov.handle(a) } }
     // 게임이나 Android 가 꺼지면 오버레이도 꺼져요(60~90 MB). 편집 중에는 기다렸다가 편집이 끝나면 꺼져요.
@@ -63,6 +79,14 @@ Window {
             ov.noGame++
             if (!ov.editing && (ov.gameSeen ? ov.noGame >= 2 : ov.noGame >= 30)) Qt.quit()
         })
+    }
+    Connections {
+        target: gcin
+        // 앞에 온 창이 바뀔 때마다: 설정을 다시 읽고(키 매핑에서 바꾼 값), 패키지를 안 정했으면 그 게임의 배치로 바꿔요.
+        function onActiveGame(p) {
+            if (p && !ov.explicitPkg && !ov.editing && p !== ov.pkg) { ov.pkg = p; ov.reload() }
+            ov.call("androidback.settings", [], function(r) { if (r && JSON.stringify(r) !== JSON.stringify(ov.cfg)) ov.cfg = r })
+        }
     }
 
     function save() {
@@ -89,7 +113,10 @@ Window {
         if (e.key === Qt.Key_Control) return "Ctrl"
         if (e.key === Qt.Key_Tab) return "Tab"
         if (e.key >= Qt.Key_F1 && e.key <= Qt.Key_F12) return "F" + (e.key - Qt.Key_F1 + 1)
-        return (e.text || "").toUpperCase()
+        var t = (e.text || "").toUpperCase()
+        // 한글 입력 중에 누른 키는 같은 자리의 영문 키로 적어요(게임에 가는 건 키의 자리예요).
+        var j = "ㅂㅈㄷㄱㅅㅛㅕㅑㅐㅔㅁㄴㅇㄹㅎㅗㅓㅏㅣㅋㅌㅊㅍㅠㅜㅡㅃㅉㄸㄲㅆㅒㅖ".indexOf(t)
+        return j >= 0 ? "QWERTYUIOPASDFGHJKLZXCVBNMQWERTOP"[j] : t
     }
 
     // accent outline on the game surface while editing
@@ -117,7 +144,7 @@ Window {
 
     // chips
     Repeater {
-        model: (ov.cfg.showKeys !== false || ov.editing) ? ov.layout.controls : []
+        model: ((ov.cfg.showKeys !== false && !ov.off) || ov.editing) ? ov.layout.controls : []
         Item {
             id: chip
             readonly property var c: modelData
@@ -231,12 +258,13 @@ Window {
         function show() { ta.restart() }
         Row { anchors.centerIn: parent; spacing: 8
             SIcon { name: "g:gamepad"; size: 16; tint: Theme.text1; anchors.verticalCenter: parent.verticalCenter }
-            SText { id: tt; text: qsTr("게임 컨트롤 켜짐. Alt는 마우스를 풀고, F12는 끄고, Win+Shift+G는 편집합니다."); font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter } }
+            SText { id: tt; text: ov.off ? qsTr("게임 컨트롤이 꺼져 있습니다. 설정 > 키 매핑에서 켤 수 있습니다.") : qsTr("게임 컨트롤 켜짐. Alt는 마우스를 풀고, F12는 끄고, Win+Shift+G는 편집합니다."); font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter } }
         SequentialAnimation {
             id: ta
             NumberAnimation { target: toast; property: "opacity"; from: 0; to: 1; duration: Theme.ms(220); easing.type: Easing.OutBack }
             PauseAnimation { duration: 3000 }
             NumberAnimation { target: toast; property: "opacity"; to: 0; duration: Theme.ms(220) }
+            ScriptAction { script: if (ov.off) Qt.quit() }
         }
     }
 }

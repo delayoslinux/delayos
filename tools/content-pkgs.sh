@@ -218,6 +218,18 @@ cmd_install() {
       echo "content-pkgs: launch.c not built for $p (no compiler here; the bash version is used)" >&2
     fi
   fi
+  # game controls input helper (apps/android/gcinput.c, root through pkexec): keys -> touches in Android games.
+  # Built the same way; without it the overlay still shows the keys, they just do nothing in the game.
+  local gc=$dest/usr/share/delayos/apps/android/gcinput.c gb=$dest/usr/lib/delayos/delay-gamecontrols-input
+  if [[ -f $gc ]]; then
+    mkdir -p "${gb%/*}"
+    if command -v cc >/dev/null 2>&1 &&
+       { cc -O2 -s -static -o "$gb" "$gc" -lm || cc -O2 -s -o "$gb" "$gc" -lm; } >/dev/null 2>&1; then
+      chmod 755 "$gb"
+    else
+      echo "content-pkgs: gcinput.c not built for $p (no compiler here; game controls cannot press keys)" >&2
+    fi
+  fi
   echo "$p: $n files"
 }
 
