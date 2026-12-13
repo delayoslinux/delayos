@@ -110,6 +110,8 @@ public:
     virtual void state_changed() {}                          // activated() / maximized() / fullscreen() changed
     void set_title(const std::string &t);
     void set_min_size(int w, int h);
+    // largest size (0 = no limit). Equal to the min size: a fixed-size dialog, KWin shows no maximise button
+    void set_max_size(int w, int h);
     void set_maximized(bool on);
     void set_fullscreen(bool on);
     void minimize();

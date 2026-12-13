@@ -53,6 +53,16 @@ void stroked(std::string &svg, const char *d, float stroke, const char *op) {
     svg += d;
     snprintf(tail, sizeof tail, "' fill='none' stroke='#fff' stroke-opacity='%s' stroke-width='%.2f' stroke-linecap='round' stroke-linejoin='round'/>", op, double(stroke));
     svg += tail;
+    // dots ("M5 12h.01", the ··· of "more"): nanosvg drops a near-zero segment, so each one is a filled circle
+    // of the stroke width (what a round cap draws)
+    for (const char *p = strstr(d, "h.01"); p; p = strstr(p + 4, "h.01")) {
+        const char *m = p;
+        while (m > d && *m != 'M') m--;
+        float x, y;
+        if (*m != 'M' || sscanf(m + 1, "%f%*[ ,]%f", &x, &y) != 2) continue;
+        snprintf(tail, sizeof tail, "<circle cx='%.2f' cy='%.2f' r='%.2f' fill='#fff' fill-opacity='%s'/>", double(x), double(y), double(stroke) / 2, op);
+        svg += tail;
+    }
 }
 void filled(std::string &svg, const char *d, const char *op) {
     svg += "<path d='";

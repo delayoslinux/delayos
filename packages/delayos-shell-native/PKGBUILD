@@ -3,7 +3,7 @@
 pkgbase=delayos-shell-native
 pkgname=(libdelayui delayos-shell-native)
 pkgver=0.3.0
-pkgrel=2
+pkgrel=3
 pkgdesc='DelayOS native desktop shell and its C++ UI toolkit (libdelayui)'
 arch=('x86_64')
 url='https://github.com/delayoslinux/delayos'

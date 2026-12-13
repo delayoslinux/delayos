@@ -16,6 +16,10 @@
 #include "fractional-scale-v1-client-protocol.h"
 #include "blur-client-protocol.h"
 #include <vector>
+#include <unordered_map>
+
+// max sizes kept beside the class (0.3 ABI: Surface keeps its layout)
+static std::unordered_map<const ds::Surface *, std::pair<int, int>> g_max;
 
 namespace ds {
 
@@ -66,6 +70,7 @@ const wl_buffer_listener buf_l = {buf_release};
 } // namespace
 
 Surface::~Surface() {
+    g_max.erase(this);
     if (frame_cb_) wl_callback_destroy(frame_cb_);   // no frame_done into a deleted surface (menus, popups)
     for (auto &b : buf_) free_buf(b);
     if (blur_) org_kde_kwin_blur_release(blur_);
@@ -592,6 +597,7 @@ void Surface::make_toplevel() {
     if (!spec_.title.empty()) xdg_toplevel_set_title(top_, spec_.title.c_str());
     if (!spec_.app_id.empty()) xdg_toplevel_set_app_id(top_, spec_.app_id.c_str());
     if (spec_.min_w > 0 || spec_.min_h > 0) xdg_toplevel_set_min_size(top_, spec_.min_w, spec_.min_h);
+    if (auto it = g_max.find(this); it != g_max.end()) xdg_toplevel_set_max_size(top_, it->second.first, it->second.second);
     if (parent_ && parent_->top_) xdg_toplevel_set_parent(top_, parent_->top_);
     // the DelayOS title bar is the KWin decoration (DelayUI TWindow does the same through Qt)
     if (w.decoration) {
@@ -617,6 +623,10 @@ void Surface::on_xdg_configure(uint32_t serial) {
     int w = pend_w_, h = pend_h_;
     if (w > 0 && spec_.min_w > 0 && w < spec_.min_w) w = spec_.min_w;
     if (h > 0 && spec_.min_h > 0 && h < spec_.min_h) h = spec_.min_h;
+    if (auto it = g_max.find(this); it != g_max.end()) {
+        if (w > 0 && it->second.first > 0 && w > it->second.first) w = it->second.first;
+        if (h > 0 && it->second.second > 0 && h > it->second.second) h = it->second.second;
+    }
     on_configure(serial, uint32_t(std::max(0, w)), uint32_t(std::max(0, h)));
     if (st) state_changed();
 }
@@ -629,6 +639,11 @@ void Surface::set_title(const std::string &t) {
 void Surface::set_min_size(int w, int h) {
     spec_.min_w = w; spec_.min_h = h;
     if (top_) { xdg_toplevel_set_min_size(top_, w, h); if (mapped_) wl_surface_commit(surf_); }
+}
+
+void Surface::set_max_size(int w, int h) {
+    if (w <= 0 && h <= 0) g_max.erase(this); else g_max[this] = {std::max(0, w), std::max(0, h)};
+    if (top_) { xdg_toplevel_set_max_size(top_, std::max(0, w), std::max(0, h)); if (mapped_) wl_surface_commit(surf_); }
 }
 
 void Surface::set_maximized(bool on) {

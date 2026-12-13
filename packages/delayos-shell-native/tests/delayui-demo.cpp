@@ -418,6 +418,12 @@ void selftest() {
                 if (c == std::string::npos) continue;
                 check(icon::get(n.substr(0, c), atoi(n.c_str() + c + 1)) != nullptr, ("icon: " + n).c_str());
             }
+        for (const char *g : {"more", "more-vertical"}) {   // dots: "M5 12h.01" (the ··· button)
+            pixman_image_t *gm = glyph::mask(g, 24, 2.f, glyph::Set::UI);
+            int cx = g[4] ? 12 : 5, cy = g[4] ? 5 : 12;
+            uint8_t a = gm ? reinterpret_cast<uint8_t *>(pixman_image_get_data(gm))[cy * pixman_image_get_stride(gm) + cx] : 0;
+            check(a > 128, (std::string("glyph: ") + g + " dots drawn").c_str());
+        }
         check(glyph::has("font", glyph::Set::UI) == (access("/usr/share/delayos/apps/syskit/qml/DelaySys/glyphs/font.svg", R_OK) == 0), "glyph: DelaySys file glyphs (font)");
         pixman_image_unref(img);
         // clipboard items
@@ -578,6 +584,23 @@ void selftest() {
         rmdir((dir + "/delayos").c_str());
         rmdir(dir.c_str());
         g_win->remember_size("");   // forget it: nothing is written when the demo closes
+    });
+    // a fixed-size dialog (min = max): KWin does not maximise it
+    static Window *fix;
+    S.push_back([] {
+        fix = new Window("fixed", "org.delayos.delayui-fixed", 420, 300);
+        fix->set_min_size(420, 300);
+        fix->set_max_size(420, 300);
+        fix->set_root(new Label("fixed"));
+        fix->show();
+    });
+    S.push_back([] { fix->set_maximized(true); });
+    S.push_back([] {});
+    S.push_back([] {
+        if (fix->width() != 420 || fix->height() != 300) printf("  fixed window %dx%d max=%d\n", fix->width(), fix->height(), int(fix->maximized()));
+        check(fix->width() == 420 && fix->height() == 300, "window: set_max_size keeps a fixed dialog from maximising");
+        delete fix;
+        fix = nullptr;
     });
 }
 } // namespace
