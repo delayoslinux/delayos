@@ -374,6 +374,9 @@ void State::changed() {
     });
 }
 
+void call(const Alive &owner, std::function<Json()> bg, std::function<void(const Json &)> fg) {
+    call(std::move(bg), [fl = owner.flag, fg = std::move(fg)](const Json &r) { if (*fl) fg(r); });
+}
 void call(std::function<Json()> bg, std::function<void(const Json &)> fg) {
     auto r = std::make_shared<Json>();
     sk::work::run([r, bg = std::move(bg)] { *r = bg(); }, [r, fg = std::move(fg)] { fg(*r); });

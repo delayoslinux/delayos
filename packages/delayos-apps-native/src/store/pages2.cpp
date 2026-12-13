@@ -255,7 +255,7 @@ void GameResults::set_query(const std::string &q) {
 void GameResults::load() {
     std::string q = query_;
     if (q.empty()) return;
-    call([q] { return ds::store::games::search(q); }, [this, q](const Json &r) {
+    call(alive_, [q] { return ds::store::games::search(q); }, [this, q](const Json &r) {
         if (q != query_) return;
         Json v = r.is_arr() ? r : Json::arr();
         if (v == res_) return;
@@ -679,7 +679,7 @@ private:
     Flow *games_ = nullptr;
     int e1_ = 0;
     void load() {
-        call([] { return ds::store::back::category("Windows"); }, [this](const Json &r) {
+        call(alive_, [] { return ds::store::back::category("Windows"); }, [this](const Json &r) {
             if (r["apps"].is_arr() && !(r["apps"] == apps_)) { apps_ = r["apps"]; grid_->set_apps(apps_); }
             head_apps_->set_visible(apps_.size() > 0);
             relayout();

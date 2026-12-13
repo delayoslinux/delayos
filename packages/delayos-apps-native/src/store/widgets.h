@@ -136,6 +136,7 @@ public:
     void load();
     void refresh();
 private:
+    Alive alive_;
     Json apps_;
     u::Label *title_ = nullptr, *sub_ = nullptr;
     u::Button *btn_ = nullptr;
@@ -156,6 +157,7 @@ public:
     u::Label *heading(const std::string &t, float size = 28, ds::Weight w = ds::Weight::SemiBold);
     u::Label *sub_label(const std::string &t, float size = 13);
     u::Widget *busy();                       // an indeterminate bar, centred
+    Alive alive_;                            // see call()
 };
 
 } // namespace ds::store::ui

@@ -546,7 +546,7 @@ bool RecommendedRow::wanted(const Json &a) const {
     return !(!ch.android && k.find("waydroid") != std::string::npos) && !(!ch.windows && k.find("bottles") != std::string::npos);
 }
 void RecommendedRow::load() {
-    call([] { return ds::store::back::recommended(); }, [this](const Json &r) {
+    call(alive_, [] { return ds::store::back::recommended(); }, [this](const Json &r) {
         if (!r["apps"].is_arr()) return;
         Json l = Json::arr();
         for (auto &a : r["apps"].items()) if (wanted(a)) l.push(a);

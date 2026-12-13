@@ -53,6 +53,7 @@ public:
     std::function<void(int)> count_changed;
     void set_query(const std::string &q);
 private:
+    Alive alive_;
     u::Label *head_ = nullptr;
     Flow *grid_ = nullptr;
     std::string query_;

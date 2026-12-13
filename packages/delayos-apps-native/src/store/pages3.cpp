@@ -174,7 +174,7 @@ private:
     int e1_ = 0;
 
     void load() {
-        call([] { return ds::store::macback::store_view(); }, [this](const Json &r) {
+        call(alive_, [] { return ds::store::macback::store_view(); }, [this](const Json &r) {
             if (r["cats"].is_arr() && !(r == d_)) { d_ = r; build(); }
             wait_->set_visible(!d_.is_obj());
             relayout();
@@ -470,19 +470,19 @@ std::string LinuxPage::label() const {
     return "";
 }
 void LinuxPage::load(bool keep_usage) {
-    call([] { return ds::store::linuxapps::status(); }, [this, keep_usage](const Json &r) {
+    call(alive_, [] { return ds::store::linuxapps::status(); }, [this, keep_usage](const Json &r) {
         if (r["distros"].is_arr() && !(r == st)) { st = r; fill_tabs(); }
         sync_support();
         if (!keep_usage) {
             bool any = false;
             for (auto &d : r["distros"].items()) if (d["exists"].truthy()) any = true;
-            if (any) call([] { return ds::store::linuxapps::usage(); }, [this](const Json &u) { if (u["distros"].is_arr() && !(u == usage_)) { usage_ = u; rebuild(); } });
+            if (any) call(alive_, [] { return ds::store::linuxapps::usage(); }, [this](const Json &u) { if (u["distros"].is_arr() && !(u == usage_)) { usage_ = u; rebuild(); } });
             else if (usage_.is_obj()) { usage_ = Json(); }
         }
         rebuild();
     });
     std::string dist = distro;
-    call([dist] { return ds::store::linuxapps::catalog(dist); }, [this, dist](const Json &r) {
+    call(alive_, [dist] { return ds::store::linuxapps::catalog(dist); }, [this, dist](const Json &r) {
         if (dist == distro && r.is_arr() && !(r == cat_)) { cat_ = r; rebuild(); }
     });
 }
@@ -562,7 +562,7 @@ void LinuxPage::on_query() {
         searching_ = true;
         rebuild();
         std::string dist = distro;
-        call([dist, t] { return ds::store::linuxapps::search(dist, t); }, [this, t](const Json &r) {
+        call(alive_, [dist, t] { return ds::store::linuxapps::search(dist, t); }, [this, t](const Json &r) {
             if (t != q_) return;
             searching_ = false;
             found_ = r.is_arr() ? r : Json::arr();

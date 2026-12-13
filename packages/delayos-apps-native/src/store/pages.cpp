@@ -114,7 +114,7 @@ public:
         if (loading_) return;
         std::string c = S().category;
         if (c != loaded_) { load(); return; }
-        call([c] { return ds::store::back::category(c); }, [this, c](const Json &r) {
+        call(alive_, [c] { return ds::store::back::category(c); }, [this, c](const Json &r) {
             if (c == S().category && r["apps"].is_arr() && !(r["apps"] == apps_)) { apps_ = r["apps"]; grid_->set_apps(apps_); }
         });
     }
@@ -136,7 +136,7 @@ private:
         loading_ = true;
         busy_->set_visible(true);
         std::string c = S().category;
-        call([c] { return ds::store::back::category(c); }, [this, c](const Json &r) {
+        call(alive_, [c] { return ds::store::back::category(c); }, [this, c](const Json &r) {
             if (c != S().category) return;
             loading_ = false; loaded_ = c;
             busy_->set_visible(false);
@@ -184,7 +184,7 @@ private:
         head_->set_text(T1("“%1” 검색 결과", q));
         gres_->set_query(q);
         sync();
-        call([q] { return ds::store::back::search(q); }, [this, q](const Json &r) {
+        call(alive_, [q] { return ds::store::back::search(q); }, [this, q](const Json &r) {
             if (q != S().query) return;
             loading_ = false;
             Json v = r.is_arr() ? r : Json::arr();
@@ -288,7 +288,7 @@ private:
     int cid_ = 0, e1_ = 0;
     void load(bool quiet) {
         if (!quiet) loading_ = true;
-        call([] { return ds::store::back::installed_apps(); }, [this, quiet](const Json &r) {
+        call(alive_, [] { return ds::store::back::installed_apps(); }, [this, quiet](const Json &r) {
             loading_ = false;
             if (r.is_arr() && !(r == apps_)) { apps_ = r; fill(); }
             sync();
@@ -298,7 +298,7 @@ private:
     void check_updates() {
         upd_state_ = "checking";
         sync();
-        call([] { return ds::store::back::updates(); }, [this](const Json &r) {
+        call(alive_, [] { return ds::store::back::updates(); }, [this](const Json &r) {
             upd_state_ = r.is_arr() ? "ok" : "failed";
             if (r.is_arr() && !(r == upd_)) upd_ = r;
             sync();
@@ -428,7 +428,7 @@ public:
         src_idx_ = 0;
         if (loading_) return;
         std::string id = app_id_;
-        call([id] { return ds::store::back::details(id); }, [this, id](const Json &r) {
+        call(alive_, [id] { return ds::store::back::details(id); }, [this, id](const Json &r) {
             if (id != app_id_) return;
             Json v = (r.is_obj() && !r["error"].truthy()) ? r : Json();
             if (!(v == a_)) { a_ = v; build(); }
@@ -446,7 +446,7 @@ private:
         loading_ = true;
         std::string id = app_id_;
         build();
-        call([id] { return ds::store::back::details(id); }, [this, id](const Json &r) {
+        call(alive_, [id] { return ds::store::back::details(id); }, [this, id](const Json &r) {
             if (id != app_id_) return;
             loading_ = false;
             a_ = (r.is_obj() && !r["error"].truthy()) ? r : Json();

@@ -115,6 +115,12 @@ inline State &S() { return State::get(); }
 
 // run a backend call on a worker, deliver on the UI thread (the answer is dropped when `alive` is gone)
 void call(std::function<Json()> bg, std::function<void(const Json &)> fg);
+// a widget that asks the backend holds one of these: its answer is dropped when the widget is gone (a page is destroyed while its call runs)
+struct Alive {
+    std::shared_ptr<bool> flag = std::make_shared<bool>(true);
+    ~Alive() { *flag = false; }
+};
+void call(const Alive &owner, std::function<Json()> bg, std::function<void(const Json &)> fg);
 
 // ---- drawing helpers shared by the widgets ----
 void draw_app_icon(ds::Canvas &c, u::Widget *w, const std::string &icon, const ds::Rect &r, const std::string &fallback = "application-x-executable");
