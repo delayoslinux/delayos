@@ -9,6 +9,7 @@
 #include <unordered_map>
 #include <vector>
 #include <png.h>
+#include "core/log.h"
 #include <sys/stat.h>
 #include <nanosvg/nanosvg.h>
 #include <nanosvg/nanosvgrast.h>
@@ -76,8 +77,8 @@ void setup() {
 
 std::string resolve(std::string_view name, int px) {
     if (!name.empty() && name[0] == '/') return exists(std::string(name)) ? std::string(name) : std::string();
-    std::string n(name);
-    auto it = g_path.find(n);
+    std::string n(name), key = n + '@' + std::to_string(px);
+    auto it = g_path.find(key);
     if (it != g_path.end()) return it->second;
     setup();
     static const char *cats[] = {"apps", "places", "devices", "status", "actions", "mimetypes", "categories", "emblems", "preferences"};
@@ -89,6 +90,14 @@ std::string resolve(std::string_view name, int px) {
             struct stat st;
             if (stat(root.c_str(), &st)) continue;
             for (auto c : cats) {
+                // a size folder drawn (hinted) for exactly this pixel size wins over the scalable design (as in Qt:
+                // its pixel grid only fits at that size; any other size draws the scalable one)
+                {
+                    std::string ss = std::to_string(px);
+                    for (auto p : {root + ss + "x" + ss + "/" + c + "/" + n + ".svg", root + ss + "x" + ss + "/" + c + "/" + n + ".png",
+                                   root + c + "/" + ss + "/" + n + ".svg"})
+                        if (exists(p)) { found = p; goto done; }
+                }
                 for (auto p : {root + "scalable/" + c + "/" + n + ".svg", root + c + "/scalable/" + n + ".svg"})
                     if (exists(p)) { found = p; goto done; }
                 // the smallest raster/svg size that is >= px, else the largest
@@ -105,7 +114,8 @@ std::string resolve(std::string_view name, int px) {
     for (auto p : {"/usr/share/pixmaps/" + n + ".svg", "/usr/share/pixmaps/" + n + ".png"})
         if (exists(p)) { found = p; break; }
 done:
-    g_path.emplace(n, found);
+    LOGD("icon %s@%d -> %s", n.c_str(), px, found.empty() ? "-" : found.c_str());
+    g_path.emplace(key, found);
     return found;
 }
 

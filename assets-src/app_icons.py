@@ -19,7 +19,7 @@ GLOW = True          # False while building the small variant
 K = 1.0              # stroke-width factor for the pixel size being built (hinting)
 GK = 1.0             # glow strength factor for the pixel size being built
 # squircle tile (continuous curve), 4..60
-def _squircle(cx=32, cy=32, r=28, e=4.6, pts=360):
+def _squircle(cx=32, cy=32, r=28, e=4.6, pts=128):   # 128 points: smooth at 256 px; the size-hinted ones use 64 (<= 48 px)
     out = []
     for i in range(pts):
         t = 2 * math.pi * i / pts
@@ -766,7 +766,7 @@ def build_px(item, px):
     key, label, name, top, bottom, light, fn = item
     m = max(1, round(4 * px / 64))                 # tile margin in whole pixels
     r = 32 - m * 64 / px                           # tile half-size in 64-grid units
-    SQ, GLOW, TINY = _squircle(r=r), True, False
+    SQ, GLOW, TINY = _squircle(r=r, pts=64 if px <= 48 else 128), True, False
     U, GS, TR, PX = 64 / px, round(r / 28, 4), r, px
     K = 1 + max(0, 32 - px) / 16 * .25
     GK = .75 if px < 24 else (.88 if px < 32 else 1)

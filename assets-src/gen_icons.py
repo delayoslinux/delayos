@@ -430,13 +430,15 @@ DialogSizes=16,22,32,48,64,128,256
 
 Directories=%s
 '''
-FIXED = (16, 24, 32, 48)        # app icons drawn per pixel size (crisp at 100 %; 125-200 % use the next size or scalable)
-DIRS = [  # (dir, nominal size, context)
+FIXED = (16, 22, 24, 28, 32, 42, 48, 56)   # app icons drawn per pixel size; 28/42/56 = the dock at 100/150/200 %
+DIRS = [('%dx%d/apps' % (p, p), p, 'Applications') for p in FIXED] + [  # (dir, nominal size, context)
+    # the fixed sizes come first: Qt and KIconLoader take the first folder that matches the size exactly, and
+    # scalable (8-512) matches every size
     ('scalable/apps', 64, 'Applications'), ('scalable/places', 64, 'Places'), ('scalable/mimetypes', 64, 'MimeTypes'),
     ('scalable/devices', 64, 'Devices'), ('scalable/categories', 64, 'Categories'),
     ('symbolic/actions', 24, 'Actions'), ('symbolic/status', 24, 'Status'), ('symbolic/devices', 24, 'Devices'),
     ('symbolic/places', 24, 'Places'), ('symbolic/apps', 24, 'Applications'),
-] + [('%dx%d/apps' % (p, p), p, 'Applications') for p in FIXED]
+]
 
 
 def index_theme():
