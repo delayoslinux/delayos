@@ -149,6 +149,10 @@ public:
     std::function<std::string(int)> folder_at;                                // folder path of a row, "" = not a folder
     std::function<void(const std::vector<std::string> &, const std::string &)> dropped;   // dest "" = the open folder
     std::function<void(int)> over;                                            // row under a drag (-1 none)
+    bool on_key(const KeyEvent &e) override {      // Alt+Enter is "properties" (a window shortcut), not "open"
+        if (e.pressed && e.alt && (e.sym == XKB_KEY_Return || e.sym == XKB_KEY_KP_Enter)) return false;
+        return B::on_key(e);
+    }
     bool on_drop_enter(const std::vector<std::string> &m) override { return offers_uris(m); }
     bool on_drop_motion(float x, float y) override { hint(x, y); return true; }
     void on_drop_leave() override { if (over) over(-1); }
