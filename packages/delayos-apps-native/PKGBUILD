@@ -3,7 +3,7 @@
 # 부르는 곳: tools/repo-build.sh local:delayos-apps-native. 소스는 이 폴더(meson.build, src/)예요.
 pkgname=delayos-apps-native
 pkgver=0.1.0
-pkgrel=3
+pkgrel=4
 pkgdesc='DelayOS apps in C++ on libdelayui (Settings, Task Manager, Drivers, Welcome, Mac apps, Calculator, NoBrowser, Android apps)'
 arch=('x86_64')
 url='https://github.com/delayoslinux/delayos'
