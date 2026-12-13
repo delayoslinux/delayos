@@ -334,4 +334,213 @@ void show_drive_props(Window *w, const std::string &p) {
     w->request_layout();
 }
 
+
+// a painted part that takes clicks (cards, the 이 컴퓨터 row, recent rows)
+class Clickable : public Painter {
+public:
+    using Painter::Painter;
+    std::function<void(float, float)> clicked, right_clicked, double_clicked;
+    uint32_t cursor_shape() const override { return clicked ? CURSOR_POINTER : 0; }
+    void on_hover(bool) override { if (parent()) parent()->update(); update(); }   // the glow reaches outside rect
+    void on_move(float, float) override { if (track_move) update(); }
+    bool on_press(float, float, int b) override { return b == BTN_LEFT || (b == BTN_RIGHT && right_clicked); }
+    void on_click(float x, float y, int b) override {
+        if (b == BTN_LEFT && clicked) clicked(x, y);
+        else if (b == BTN_RIGHT && right_clicked) right_clicked(x, y);
+    }
+    void on_double_click(float x, float y) override { if (double_clicked) double_clicked(x, y); }
+    bool track_move = false;
+};
+
+// Flow: children left to right, wrapping
+class Flow : public Widget {
+public:
+    float spacing = 12;
+    Size measure(float avail_w) override {
+        float x = 0, y = 0, lh = 0;
+        for (Widget *k : kids_) {
+            if (!k->visible) continue;
+            Size s = preferred(k, avail_w);
+            if (x > 0 && x + s.w > avail_w) { x = 0; y += lh + spacing; lh = 0; }
+            x += s.w + spacing;
+            lh = std::max(lh, s.h);
+        }
+        return {avail_w, y + lh};
+    }
+    void arrange() override {
+        float x = 0, y = 0, lh = 0;
+        for (Widget *k : kids_) {
+            if (!k->visible) continue;
+            Size s = preferred(k, rect.w);
+            if (x > 0 && x + s.w > rect.w) { x = 0; y += lh + spacing; lh = 0; }
+            k->place({rect.x + x, rect.y + y, s.w, s.h});
+            x += s.w + spacing;
+            lh = std::max(lh, s.h);
+        }
+    }
+};
+
+
+HomePage::HomePage(Backend &b) : b_(b) {
+    scroll_ = add<Scroll>();
+    refresh();
+}
+void HomePage::arrange() { scroll_->place(rect); }
+
+void HomePage::refresh() {
+    auto *col = col_box(0);
+    col->pad[0] = 18;
+    col->pad[1] = 22;
+    col->pad[2] = 40;
+    col->pad[3] = 22;
+    col->add<Label>(b_.greeting(), 30, Weight::SemiBold);
+    auto *dl = col->add<Label>(b_.date_line(), 13);
+    dl->tone = Tone::Secondary;
+    col->add<Spacer>(2, 0);
+    auto header = [&](const std::string &t, const std::string &g, float gap) {
+        col->add<Spacer>(gap - 22, 0);
+        col->add<SectionHeader>(t, g, false);
+    };
+    auto card_bg = [this](Canvas &c, const Rect &r, const std::string &key, bool hov, bool border) {
+        const auto &T = th();
+        bool sel = sel_ == key;
+        c.round(r, TT::rMd, sel || hov ? T.cardHover() : T.card());
+        if (sel) c.border(r, TT::rMd, 1, T.accentBorder());
+        else if (border) c.border(r, TT::rMd, 1, hov ? T.divider() : Color::white(T.dark ? .04f : 0));
+        // TCard light: the top edge, and the accent glow while hovered / selected (Card::paint)
+        if (!T.lite()) {
+            theme::light_edge(c, r.x, r.y + .5f, r.w, TT::rMd * .8f, 0);
+            float lit = sel ? .7f : hov ? 1.f : 0.f;
+            const float off[3] = {2, 4, 7}, al[3] = {.22f, .10f, .04f};
+            for (int k = 0; lit > 0 && k < 3; k++)
+                c.border({r.x - off[k], r.y - off[k], r.w + 2 * off[k], r.h + 2 * off[k]}, TT::rMd + off[k], 2, T.accent.with_alpha(al[k] * lit));
+        }
+    };
+    // 빠른 액세스: 4 columns of 84 px cards
+    header(core::tr("빠른 액세스"), "star", 24);
+    auto qa = b_.quick_access();
+    Box *rowb = nullptr;
+    for (size_t i = 0; i < qa.size(); i++) {
+        if (i % 4 == 0) {
+            if (i) col->add<Spacer>(10, 0);
+            rowb = col->add<Box>(Box::Row, 10);
+        }
+        auto q = qa[i];
+        auto *cd = rowb->add<Clickable>(nullptr, -1, 84);
+        cd->stretch = 1;
+        Clickable *cp = cd;
+        cd->fn = [this, q, cp, card_bg](Canvas &c, const Rect &r) {
+            const auto &T = th();
+            card_bg(c, r, q.path, cp->hovered(), true);
+            draw_file_icon(c, b_, {"", "", q.glyph, true, false}, r.x + 12, r.y + 10, 36);
+            TextLayout t1, t2;
+            t1.set(q.name, 13, Weight::SemiBold, c.scale(), r.w - 24);
+            t2.set(q.sub, 11, Weight::Normal, c.scale(), r.w - 24);
+            c.text(t1, r.x + 12, r.y + 46 + t1.ascent(), T.text1());
+            c.text(t2, r.x + 12, r.y + 46 + t1.height() + t2.ascent(), T.text2());
+        };
+        cd->stretch = 1;
+        cd->clicked = [this, q](float, float) { sel_ = q.path; scroll_->update(); };
+        cd->double_clicked = [this, q](float, float) { if (navigate) navigate(q.path); };
+    }
+    for (size_t k = qa.size() % 4; k && k < 4; k++) rowb->add<Spacer>(0, 1);
+    // 최근 항목
+    header(core::tr("최근 항목"), "clock", 26);
+    auto rec = std::make_shared<std::vector<RecentItem>>(b_.recent());
+    float h = rec->empty() ? 56.f : float(rec->size()) * 36 + 12;
+    auto *rc = col->add<Clickable>(nullptr, -1, h);
+    Clickable *rp = rc;
+    rc->track_move = true;
+    rc->fn = [this, rec, rp](Canvas &c, const Rect &r) {
+        const auto &T = th();
+        c.border(r, TT::rMd, 1, T.divider());
+        float sc = c.scale();
+        if (rec->empty()) {
+            TextLayout t;
+            t.set(core::tr("열어 본 파일이 여기에 표시돼요."), 13, Weight::Normal, sc);
+            float w = 14 + 8 + t.width(), x = std::round(r.x + (r.w - w) / 2), cy = r.y + r.h / 2;
+            draw_glyph(c, "clock", x + 7, cy, 14, T.text2());
+            c.text(t, x + 22, base_mid(t, cy), T.text2());
+            return;
+        }
+        Window *w = rp->window();
+        float my = w ? w->mouse_y() : -1;
+        for (size_t i = 0; i < rec->size(); i++) {
+            const auto &it = (*rec)[i];
+            Rect rr{r.x, r.y + 6 + float(i) * 36, r.w, 36};
+            bool hov = rp->hovered() && my >= rr.y && my < rr.y + rr.h;
+            if (sel_ == "r:" + it.path) c.round(rr, TT::rSm, T.accentSoft());
+            else if (hov) c.round(rr, TT::rSm, T.hoverSoft());
+            draw_file_icon(c, b_, {it.path, it.icon, "", false, it.isImage}, rr.x + 12, rr.y + 8, 20);
+            TextLayout t1, t2;
+            t1.set(it.name, 13, Weight::Normal, sc, rr.w * .5f);
+            t2.set(it.mtimeText, 12, Weight::Normal, sc);
+            c.text(t1, rr.x + 44, base_mid(t1, rr.y + 18), T.text1());
+            c.text(t2, std::round(rr.x + rr.w * .55f), base_mid(t2, rr.y + 18), T.text2());
+        }
+    };
+    rc->track_move = true;
+    auto row_at = [rec, rp](float y) { int i = int((y - rp->rect.y - 6) / 36); return i >= 0 && i < int(rec->size()) ? i : -1; };
+    rc->clicked = [this, rec, row_at](float, float y) { int i = row_at(y); if (i >= 0) { sel_ = "r:" + (*rec)[size_t(i)].path; scroll_->update(); } };
+    rc->double_clicked = [this, rec, row_at](float, float y) { int i = row_at(y); if (i >= 0 && open_file) open_file((*rec)[size_t(i)].path); };
+    // 드라이브
+    header(core::tr("드라이브"), "drive", 26);
+    auto *flow = col->add<Flow>();
+    auto drive_card = [&](const std::string &key, std::function<void(Canvas &, const Rect &, bool)> body) {
+        auto *cd = flow->add<Clickable>(nullptr, 360, 84);
+        Clickable *cp = cd;
+        cd->fn = [cp, key, body, card_bg](Canvas &c, const Rect &r) {
+            card_bg(c, r, key, cp->hovered(), false);
+            body(c, r, cp->hovered());
+        };
+        return cd;
+    };
+    auto ring = [](Canvas &c, const Rect &r, double used) {
+        const auto &T = th();
+        float cx = r.x + 14 + 28, cy = r.y + r.h / 2;
+        draw_arc(c, cx, cy, 25, 6, 0, 360, T.sliderTrack(), false);
+        draw_arc(c, cx, cy, 25, 6, -90, 360 * float(used), T.accent, true);
+        draw_glyph(c, "drive", cx, cy, 18, T.text1());
+    };
+    auto *pc = drive_card("d:/", [this, ring](Canvas &c, const Rect &r, bool) {
+        const auto &T = th();
+        ring(c, r, b_.home_drive.used);
+        float sc = c.scale(), x = r.x + 14 + 56 + 14;
+        TextLayout a, b, d;
+        a.set(core::tr("이 컴퓨터"), 13, Weight::SemiBold, sc);
+        b.set(b_.home_drive.text, 12, Weight::Normal, sc);
+        d.set(b_.home_drive.pct, 12, Weight::Normal, sc);
+        float h = a.height() + b.height() + d.height() + 4, y = std::round(r.y + (r.h - h) / 2);
+        c.text(a, x, y + a.ascent(), T.text1());
+        y += a.height() + 2;
+        c.text(b, x, y + b.ascent(), T.text2());
+        y += b.height() + 2;
+        c.text(d, x, y + d.ascent(), T.text2());
+    });
+    pc->clicked = [this](float, float) { sel_ = "d:/"; scroll_->update(); };
+    pc->double_clicked = [this](float, float) { if (navigate) navigate("/"); };
+    pc->right_clicked = [this](float, float) { if (drive_menu) drive_menu("/"); };
+    for (const auto &dv : b_.drives) {
+        auto *cd = drive_card("d:" + dv.device, [dv, ring](Canvas &c, const Rect &r, bool) {
+            const auto &T = th();
+            float al = dv.mounted ? 1.f : .7f;
+            ring(c, r, dv.used);
+            float sc = c.scale(), x = r.x + 14 + 56 + 14, w = r.x + r.w - 10 - x;
+            TextLayout a, b;
+            a.set(dv.name, 13, Weight::SemiBold, sc, w);
+            b.set(dv.text, 12, Weight::Normal, sc, w);
+            float h = a.height() + b.height() + 2, y = std::round(r.y + (r.h - h) / 2);
+            c.text(a, x, y + a.ascent(), T.text1().with_alpha(al));
+            c.text(b, x, y + a.height() + 2 + b.ascent(), T.text2().with_alpha(al));
+        });
+        cd->clicked = [this, dv](float, float) { sel_ = "d:" + dv.device; scroll_->update(); };
+        cd->double_clicked = [this, dv](float, float) { if (open_drive) open_drive(dv); };
+        if (dv.mounted) cd->right_clicked = [this, dv](float, float) { if (drive_menu) drive_menu(dv.path); };
+    }
+    float off = scroll_->offset();
+    scroll_->set_content(col);
+    scroll_->scroll_to(off, false);
+    relayout();
+    update();
+}
 } // namespace dsf

@@ -248,6 +248,7 @@ public:
     int card_timer = -1;
     dsf::Backend be;
     dsf::DetailsPane *dpane = nullptr;
+    dsf::HomePage *homepage = nullptr;
     TabStrip *tabstrip = nullptr;
     ListView *list = nullptr;
     GridView *gridv = nullptr, *homev = nullptr;
@@ -307,7 +308,8 @@ public:
         bool home = is_home();
         list_box->visible = !home && !grid;
         gridv->visible = !home && grid;
-        homev->visible = home;
+        homev->visible = false;
+        if (homepage) { homepage->visible = home; if (home) { be.home_drive = core::drives::home_drive(); homepage->refresh(); } }
         header->key = sort_key; header->desc = desc;
         bool empty = !home && shown.empty() && !scanning;
         empty_l->visible = empty_s->visible = empty;
@@ -823,6 +825,21 @@ public:
         side->set_content(col);
         win->request_layout();
     }
+    void drive_menu(const std::string &p) {
+        float x = win->mouse_x(), y = win->mouse_y();
+        std::vector<MenuItem> m;
+        MenuItem o; o.text = tr("열기"); o.glyph = "folder-open"; o.fn = [this, p] { open(p); };
+        MenuItem pr; pr.text = tr("속성"); pr.glyph = "info"; pr.fn = [this, p] { dsf::show_drive_props(win, p); };
+        m = {o, pr};
+        for (auto &d : drives) if (d.path == p && d.mounted && d.removable) {
+            MenuItem ej; ej.text = tr("꺼내기"); ej.glyph = "upload"; ej.fn = [this, p] {
+                auto res = std::make_shared<core::drives::EjectResult>(); auto lst = drives;
+                sk::work::run([=] { *res = core::drives::eject(p, lst); }, [=, this] { win->toast(res->ok ? res->message : res->error, "info"); mon.refresh(); });
+            };
+            m.push_back(ej);
+        }
+        Menu::popup(win, x, y, m, 180);
+    }
     void open_drive(const core::drives::Drive &d) {
         if (d.mounted) { open(d.path); return; }
         auto res = std::make_shared<core::drives::MountResult>();
@@ -855,6 +872,7 @@ public:
     }
     void build(Window *w);
     void wire(ListView *lv);
+    bool begin_drag(int i);
     void edit_address();
     bool on_key(const KeyEvent &e);
     void start();
@@ -1007,6 +1025,11 @@ void FilesApp::build(Window *w) {
         draw_text(c, sp[size_t(i)].path == home_dir() ? tr("내 폴더") : tr("내 파일"), 11, Weight::Normal, t.text2(), r.x + 8, r.y + 106, 18, r.w - 16);
     };
     homev->activated = [this](int i) { const auto &sp = core::specials(); if (i >= 0 && i < (int)sp.size()) open(sp[size_t(i)].path); };
+    homepage = stack->add<dsf::HomePage>(be);
+    homepage->navigate = [this](const std::string &p) { open(p); };
+    homepage->open_file = [](const std::string &p) { sk::work::run([p] { std::string e; core::apps::open_file(p, e); }, [] {}); };
+    homepage->open_drive = [this](const core::drives::Drive &d) { open_drive(d); };
+    homepage->drive_menu = [this](const std::string &p) { drive_menu(p); };
     // empty state
     empty_l = stack->add<Label>("", 16, Weight::SemiBold);
     empty_l->halign = Align::Center; empty_l->valign = Align::Center;
@@ -1056,6 +1079,7 @@ void FilesApp::wire(ListView *lv) {
     lv->activated = [this](int i) { activate(i); };
     lv->context = [this](int i, float x, float y) { context_menu(i, x, y); };
     lv->selection_changed = [this] { update_status(); };
+    lv->drag_start = [this](int i) { return begin_drag(i); };
 }
 
 void FilesApp::edit_address() {
@@ -1065,6 +1089,16 @@ void FilesApp::edit_address() {
     win->request_layout();
     win->set_focus(addr);
     addr->select_all();
+}
+
+bool FilesApp::begin_drag(int i) {
+    if (i < 0 || i >= (int)shown.size() || in_trash || is_home()) return false;
+    auto s = selected_paths();
+    if (std::find(s.begin(), s.end(), shown[size_t(i)].path) == s.end()) s = {shown[size_t(i)].path};
+    std::string uris, text;
+    for (auto &p : s) { uris += uri_encode(p) + "\r\n"; text += (text.empty() ? "" : "\n") + p; }
+    Wl::get().start_drag(win, {{"text/uri-list", uris}, {"text/plain;charset=utf-8", text}});
+    return true;
 }
 
 bool FilesApp::on_key(const KeyEvent &e) {
@@ -1127,7 +1161,7 @@ void FilesApp::start() {
     be.set_clipboard = [this](const std::vector<std::string> &v, bool cut) { clip_paths(v, cut); };
     rebuild_sidebar();
     mon.start([this](const std::vector<core::drives::Drive> &l) {
-        sk::work::run([] {}, [this, l] { drives = l; rebuild_sidebar(); });
+        sk::work::run([] {}, [this, l] { drives = l; be.drives = l; rebuild_sidebar(); if (homepage && is_home()) homepage->refresh(); });
     });
     open(start_path.empty() ? tabs[0].path : start_path, false);
     Loop::get().after(400, [this] { thumbs->started(); });
@@ -1143,6 +1177,11 @@ int main(int argc, char **argv) {
     g_app = a;
     a->build(w);
     w->on_key = [a](const KeyEvent &e) { return a->on_key(e); };
+    w->on_files_dropped = [a](const std::vector<std::string> &uris) {
+        std::vector<std::string> ps;
+        for (auto &u : uris) if (u.compare(0, 7, "file://") == 0) ps.push_back(uri_decode(u));
+        if (!ps.empty() && !a->in_trash && !a->is_home()) a->transfer(ps, a->path(), true);
+    };
     w->on_close = [a] { a->mon.stop(); return false; };
     if (argc > 1 && argv[1][0] != '-') a->start_path = argv[1];
     a->start();

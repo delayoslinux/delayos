@@ -36,6 +36,19 @@ private:
     void build();
 };
 
+class HomePage : public Widget {
+public:
+    explicit HomePage(Backend &b);
+    std::function<void(const std::string &)> navigate, open_file, drive_menu;
+    std::function<void(const core::drives::Drive &)> open_drive;
+    void refresh();
+    void arrange() override;
+private:
+    Backend &b_;
+    Scroll *scroll_ = nullptr;
+    std::string sel_;
+};
+
 // QuickLook: Space on a selection
 class QuickLook;
 QuickLook *quicklook_show(Window *w, Backend &b, const std::string &path, std::function<void(const std::string &)> open_requested);
