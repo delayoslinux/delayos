@@ -83,7 +83,16 @@ public:
         conns_[4] = st::bat_changed.connect(relay);
         conns_[5] = st::desk_changed.connect(relay);
         conns_[6] = notify::dnd_changed.connect([this] { if (visible()) { texts(); invalidate_block(B_TOP); } });
-        conns_[7] = theme::changed.connect([this] { if (visible()) relayout(); else dirty_ = true; });
+        conns_[7] = theme::changed.connect([this] {
+            if (!visible()) { dirty_ = true; return; }
+            // PS-03: a power mode set elsewhere (delay-perfmode, Settings) moves the chip while the CC is open
+            const auto &pm = theme::get().perf_mode;
+            bool moved = !pm.empty() && pm != seen_pm_;
+            seen_pm_ = pm;
+            int i = moved ? mode_index(pm) : mode_;
+            if (i != mode_) { seg_from_ = float(mode_); seg_anim_.start(theme::get().ms(160)); mode_ = i; mode_name_ = kModes[i].id; texts(); }
+            relayout();
+        });
         list_.invalidate = [this](const Rect &r) {
             float oy = block_y(B_NOTES);
             if (oy >= 0) inval(Rect{kPad + r.x, kPad + oy - scroll_ + r.y, r.w, r.h});
@@ -111,6 +120,7 @@ public:
         set_exclusive(-1);
         set_margin(0, edge_.right, edge_.bottom, 0);
         mode_ = mode_index(theme::get().perf_mode.empty() ? mode_name_ : theme::get().perf_mode);
+        seen_pm_ = theme::get().perf_mode;
         seg_from_ = float(mode_);
         const auto &a = st::audio();
         snd_.local = std::min(1.f, a.vol);
@@ -626,6 +636,7 @@ public:
     int hover_ = -1, press_ = -1;
     bool sinks_open_ = false, game_on_ = false;
     int mode_ = 1;
+    std::string seen_pm_;   // PS-03: the theme power mode last acted on (only a change moves the chip)
     std::string mode_name_ = "balanced";
     Slider br_, snd_;
     int drag_slider_ = 0;   // H_BR / H_SND while dragging
