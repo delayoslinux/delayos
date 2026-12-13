@@ -3319,5 +3319,7 @@
  "최대 프레임 속도 (FPS 제한)": "Maximum frame rate (FPS limit)",
  "파일에 FramerateCap이 없습니다": "The file has no FramerateCap",
  "프레임 속도": "Frame rate",
- "프레임 제한 해제와 Roblox 설정 파일(GlobalBasicSettings_13.xml)을 직접 바꿉니다. Roblox를 끈 상태에서 바꾸세요.": "Unlock the frame rate limit and edit the Roblox settings file (GlobalBasicSettings_13.xml) directly. Change it while Roblox is closed."
+ "프레임 제한 해제와 Roblox 설정 파일(GlobalBasicSettings_13.xml)을 직접 바꿉니다. Roblox를 끈 상태에서 바꾸세요.": "Unlock the frame rate limit and edit the Roblox settings file (GlobalBasicSettings_13.xml) directly. Change it while Roblox is closed.",
+ "이 화면": "This screen",
+ "게임 컨트롤이 꺼져 있습니다. 설정 > 키 매핑에서 켤 수 있습니다.": "Game controls are off. You can turn them on in Settings > Key mapping."
 }
