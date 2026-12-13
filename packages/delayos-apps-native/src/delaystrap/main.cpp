@@ -283,7 +283,8 @@ struct App {
 
     // ---- data
     void load() { st = dsb::status(); rebuild(); }
-    void set_ui(const std::string &k, const Json &v) { ui.set(k, v); dsb::ui_set(k, v); rebuild(); }
+    void set_ui(const std::string &k, const Json &v) { ui.set(k, v); dsb::ui_set(k, v); if (k == "zoom") apply_zoom(); rebuild(); }
+    void apply_zoom() { if (win) win->set_zoom(std::clamp((float)ui["zoom"].d(100) / 100.f, .5f, 3.f)); }
     void rebuild() {
         if (rebuild_pending++) return;
         Loop::get().defer([this] { rebuild_pending = 0; build(); });
@@ -1782,6 +1783,7 @@ int main(int argc, char **argv) {
     auto *w = new Window("DelayStrap", APP_ID, 980, 680);
     A.win = w;
     w->set_min_size(760, 520);
+    A.apply_zoom();
     auto *bd = new Backdrop;
     A.bd = bd;
     bd->want_bg = [] {

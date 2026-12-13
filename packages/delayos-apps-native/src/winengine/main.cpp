@@ -214,6 +214,7 @@ struct Engine {
         int h = blk ? 156 : 122;
         w->set_size(400, h);
         w->set_min_size(400, h);
+        w->set_max_size(400, h);   // fixed size (main.qml min = max): no maximise button
         tile->name = err ? "cross" : blk ? "dialog-warning" : "window-duplicate";
         tile->tint = err ? Color::rgb(0xE5484D) : blk ? Color::rgb(0xE6A817) : theme::get().accent;
         tile->update();
@@ -381,6 +382,7 @@ int run_open(const std::string &path, const std::string &anticheat) {
     auto *w = new Window(T_title(), "org.delayos.WinEngine", 400, 122);
     e.w = w;
     w->set_min_size(400, 122);
+    w->set_max_size(400, 122);
     auto *root = column(0);
     root->pad[0] = 16; root->pad[1] = 20; root->pad[2] = 16; root->pad[3] = 20;
     auto *top = root->add<Box>(Box::Row, 16);
@@ -607,6 +609,7 @@ int run_fallback(const std::string &path) {
     name = tidy(p);
     auto *w = new Window(T_title(), "org.delayos.WinEngine", 420, 164);
     w->set_min_size(420, 164);
+    w->set_max_size(420, 164);   // fallback.qml: fixed size
     auto *root = column(0);
     root->pad[0] = 16; root->pad[1] = 20; root->pad[2] = 16; root->pad[3] = 20;
     auto *top = root->add<Box>(Box::Row, 16);
