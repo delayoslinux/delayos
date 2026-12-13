@@ -13,7 +13,7 @@ subdir('src/common')
 common_ui_src = files('src/common/uikit.cpp')
 # every app folder that exists, in this order (no shared list to edit: an app adds its folder with a meson.build)
 fs = import('fs')
-foreach a : ['settings', 'nobrowser', 'calc', 'android', 'notepad', 'files', 'store', 'taskmanager', 'drivers', 'welcome', 'macapps']
+foreach a : ['settings', 'nobrowser', 'calc', 'android', 'notepad', 'files', 'store', 'taskmanager', 'drivers', 'welcome', 'macapps', 'winengine', 'snip', 'gamecontrols', 'delaystrap']
   if fs.exists('src' / a / 'meson.build')
     subdir('src' / a)
   endif

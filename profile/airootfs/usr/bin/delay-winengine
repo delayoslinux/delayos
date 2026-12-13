@@ -5,6 +5,10 @@
 # Default handler for .exe/.msi/.bat/.lnk/.dmg (org.delayos.WinEngine.desktop); the real work is /usr/local/bin/delay-open.
 import os
 import sys
+# the C++ version (delayos-apps-native) when it is installed; DELAY_APPS_PY=1 keeps this Python one
+_NATIVE = "/usr/lib/delayos/delay-winengine-native"
+if os.environ.get("DELAY_APPS_PY") != "1" and os.access(_NATIVE, os.X_OK):
+    os.execv(_NATIVE, [_NATIVE] + sys.argv[1:])
 sys.path[:0] = ["/usr/share/delayos/apps/syskit", "/usr/share/delayos/apps/winengine"]
 #   delay-winengine --settings | (no file)   the runtime per program (Proton / Wine), apps/winengine/runtimes.py
 #   delay-winengine --fallback FILE          "Try again with Wine?" after a failed Proton start (asked by delay-open;
