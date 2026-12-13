@@ -4,8 +4,13 @@
 # delay-nobrowser [URL]: the last handler for web links (etc/xdg/mimeapps.list). DelayOS ships no web browser:
 # until one is installed (first-start wizard or the Store), a link opens this small window instead of nothing.
 # It offers the browsers of the Delay Store (one click each) and copies the link so it can be pasted later.
-import subprocess
+import os
 import sys
+# the C++ version (delayos-apps-native) when it is installed; DELAY_APPS_PY=1 keeps this Python one
+_NATIVE = "/usr/lib/delayos/delay-nobrowser-native"
+if os.environ.get("DELAY_APPS_PY") != "1" and os.access(_NATIVE, os.X_OK):
+    os.execv(_NATIVE, [_NATIVE] + sys.argv[1:])
+import subprocess  # noqa: E402
 # 순서 중요: 이 줄이 먼저 있어야 아래 "from i18n import tr"이 공용 폴더의 i18n.py를 찾아요.
 sys.path.append("/usr/share/delayos/apps/common")
 from i18n import tr  # noqa: E402

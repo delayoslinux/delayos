@@ -1,4 +1,4 @@
-# 하는 일: DelayOS 앱 C++ 판(설정, 작업 관리자, 드라이버, 앱 지원, Mac 앱)을 빌드해요. libdelayui(S1) 위에서 돌아요.
+# 하는 일: DelayOS 앱 C++ 판(설정, 작업 관리자, 드라이버, 앱 지원, Mac 앱, 계산기, NoBrowser)을 빌드해요. libdelayui(S1) 위에서 돌아요.
 # 부르는 곳: packages/delayos-apps-native/PKGBUILD (meson setup / meson compile), 개발자 (빌드 VM).
 project('delayos-apps-native', 'cpp',
   version: '0.1.0',
@@ -12,3 +12,5 @@ delayui = dependency('delayui')
 subdir('src/common')
 common_ui_src = files('src/common/uikit.cpp')
 subdir('src/settings')
+subdir('src/calc')
+subdir('src/nobrowser')
