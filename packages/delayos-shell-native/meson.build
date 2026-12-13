@@ -144,5 +144,10 @@ endif
 install_data('data/delay-shell-native.service', install_dir: get_option('prefix') / 'lib/systemd/user')
 install_data('data/60-delay-shell-native.conf', install_dir: get_option('prefix') / 'lib/systemd/user/plasma-plasmashell.service.d')
 install_data('data/delay-shell-switch', install_dir: get_option('bindir'), install_mode: 'rwxr-xr-x')
+install_data('data/delay-shell-native-offer', install_dir: get_option('libexecdir') / 'delayos', install_mode: 'rwxr-xr-x')
+install_data('data/delay-shell-native-offer.desktop', install_dir: get_option('sysconfdir') / 'xdg/autostart')
+# new users (installer, live user) start with the native shell: the switch file comes from /etc/skel
+install_data('data/shell-native', install_dir: get_option('sysconfdir') / 'skel/.config/delayos')
+install_data('data/skel-delayosrc', install_dir: get_option('sysconfdir') / 'skel/.config', rename: 'delayosrc')
 install_symlink('delay-shell-native.service', install_dir: get_option('prefix') / 'lib/systemd/user/plasma-workspace.target.wants',
   pointing_to: '../delay-shell-native.service')

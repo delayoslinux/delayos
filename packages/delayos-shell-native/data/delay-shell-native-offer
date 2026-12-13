@@ -1,0 +1,18 @@
+#!/bin/sh
+# 하는 일: 예전 셸(QML)을 쓰는 사용자에게 한 번만 "새 쉘 사용 가능" 알림을 띄워요. 버튼을 누르면 새 셸로 바꿔요.
+#   새로 만든 사용자는 /etc/skel 덕분에 처음부터 새 셸이라 알림이 안 떠요. 이미 쓰던 시스템은 저절로 바뀌지 않아요.
+#   한 번 띄우면 ~/.config/delayos/shell-native-offered 를 남겨서 다시 안 띄워요.
+c="${XDG_CONFIG_HOME:-$HOME/.config}/delayos"
+[ -e "$c/shell-native" ] && exit 0
+[ -e "$c/shell-native-offered" ] && exit 0
+[ -x /usr/bin/delay-shell-native ] || exit 0
+command -v notify-send >/dev/null || exit 0
+mkdir -p "$c" && : > "$c/shell-native-offered" || exit 0
+sleep 15   # after the desktop is up
+case "${LANGUAGE:-${LC_ALL:-${LC_MESSAGES:-$LANG}}}" in
+ko*) t="새 쉘 사용 가능"; b="더 가볍고 빠른 새 DelayOS 셸을 쓸 수 있어요. 터미널에서 delay-shell-switch qml 로 언제든 되돌릴 수 있어요."; a="새 쉘로 바꾸기" ;;
+*)   t="New shell available"; b="A lighter, faster DelayOS shell is ready. You can switch back at any time with delay-shell-switch qml in a terminal."; a="Switch to the new shell" ;;
+esac
+r=$(notify-send -a DelayOS -i preferences-desktop -t 0 -w -A switch="$a" "$t" "$b" 2>/dev/null)
+[ "$r" = switch ] && exec /usr/bin/delay-shell-switch native
+exit 0

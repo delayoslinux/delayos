@@ -456,7 +456,17 @@ if ! ls "$CPOOL"/delayos-desktopmenu-"$dmv"-[0-9]*.pkg.tar.zst >/dev/null 2>&1 \
   DELAYOS_REPO_STATE="$REPO_STATE" bash "$HERE/tools/repo-build.sh" local:delayos-desktopmenu \
     || die "delayos-desktopmenu (the desktop menu plugin) failed to build"
 fi
-CONTENT_NAMES=(delayos-settings-base delayos-branding delayos-shell delayos-desktopmenu delayos-apps delayos-winsetup delayos-mirrorlist)
+# The native shell (C++, packages/delayos-shell-native: libdelayui + delayos-shell-native, the default shell of new
+# users through /etc/skel) is built from its source when the pool lacks the PKGBUILD version. Outside the chroot:
+# its meson project reads glyph and icon tables from profile/airootfs (../../profile).
+nv=$( pkgver=; pkgrel=; eval "$(sed 's/\r$//' "$HERE/packages/delayos-shell-native/PKGBUILD" | grep -E '^(pkgver|pkgrel)=')"; echo "$pkgver-$pkgrel" )
+if ! ls "$CPOOL"/delayos-shell-native-"$nv"-*.pkg.tar.zst >/dev/null 2>&1 \
+   && ! bsdtar -tf "$CPOOL/delayos.db.tar.gz" 2>/dev/null | grep -q "^delayos-shell-native-$nv/\$"; then
+  log "delayos-shell-native $nv: building the native shell and libdelayui from source"
+  DELAYOS_REPO_STATE="$REPO_STATE" bash "$HERE/tools/repo-build.sh" --no-chroot local:delayos-shell-native \
+    || die "delayos-shell-native (the native shell) failed to build"
+fi
+CONTENT_NAMES=(delayos-settings-base delayos-branding delayos-shell delayos-desktopmenu delayos-apps delayos-winsetup delayos-mirrorlist libdelayui delayos-shell-native)
 HAVE_KEYRING=0
 # (in the pool as a file, or only in its database when the pool was pulled from the published repository)
 if ls "$CPOOL"/delayos-keyring-[0-9]*.pkg.tar.zst >/dev/null 2>&1 \

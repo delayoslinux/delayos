@@ -1,5 +1,5 @@
 # 하는 일: 네이티브 Delay Shell 을 띄워요. ~/.config/delayos/shell-native 파일이 있을 때만 (delay-shell-switch native).
-#          없으면 아무 일도 안 하고, 예전 QML 셸(plasmashell)이 그대로 기본이에요.
+#          새 사용자는 /etc/skel 에서 이 파일을 받아요(새 셸이 기본). 없으면 예전 QML 셸(plasmashell)이 떠요.
 [Unit]
 Description=Delay Shell (native)
 PartOf=graphical-session.target

@@ -322,6 +322,8 @@ delayos-mirrorlist
 delayos-settings-base
 delayos-branding
 delayos-shell
+libdelayui
+delayos-shell-native
 delayos-desktopmenu
 delayos-apps
 delayos-winsetup

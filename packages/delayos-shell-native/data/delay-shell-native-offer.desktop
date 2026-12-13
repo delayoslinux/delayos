@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=DelayOS new shell notice
+Exec=/usr/lib/delayos/delay-shell-native-offer
+NoDisplay=true
+X-KDE-autostart-phase=2
+OnlyShowIn=KDE;

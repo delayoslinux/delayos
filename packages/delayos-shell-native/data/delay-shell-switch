@@ -1,5 +1,5 @@
 #!/bin/sh
-# 하는 일: 셸 바꾸기. native = 새 네이티브 셸, qml = 예전 셸(기본). 지금 세션에서 바로 바뀌어요.
+# 하는 일: 셸 바꾸기. native = 새 네이티브 셸(새 사용자 기본, /etc/skel), qml = 예전 셸. 지금 세션에서 바로 바뀌어요.
 #   delay-shell-switch native|qml|status
 set -e
 f="${XDG_CONFIG_HOME:-$HOME/.config}/delayos/shell-native"
@@ -10,6 +10,7 @@ native)
     systemctl --user start delay-shell-native.service ;;
 qml)
     rm -f "$f"
+    mkdir -p "$(dirname "$f")"; : > "$(dirname "$f")/shell-native-offered"   # no "새 쉘" notice after choosing the old one
     systemctl --user stop delay-shell-native.service 2>/dev/null || true
     systemctl --user start plasma-plasmashell.service ;;
 status)

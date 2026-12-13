@@ -49,6 +49,21 @@ Window {
         if (!editing) toast.show()
     }
     Connections { target: sys; function onActivated(a) { ov.handle(a) } }
+    // 게임이나 Android 가 꺼지면 오버레이도 꺼져요(60~90 MB). 편집 중에는 기다렸다가 편집이 끝나면 꺼져요.
+    // The game's window gone for 2 checks after it was seen, or never seen within 90 s, or Android stopped: quit.
+    property bool gameSeen: false
+    property int noGame: 0
+    Timer {
+        interval: 3000; repeat: true; running: true
+        onTriggered: ov.call("androidback.overlay_alive", [ov.pkg], function(r) {
+            if (!r || r.error) return
+            if (!r.android) { if (!ov.editing) Qt.quit(); return }
+            if (r.game < 0) return                  // KWin cannot be asked: keep the overlay
+            if (r.game > 0) { ov.gameSeen = true; ov.noGame = 0; return }
+            ov.noGame++
+            if (!ov.editing && (ov.gameSeen ? ov.noGame >= 2 : ov.noGame >= 30)) Qt.quit()
+        })
+    }
 
     function save() {
         editing = false; tool = ""; pending = -1

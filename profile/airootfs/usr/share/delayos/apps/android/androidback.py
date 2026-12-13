@@ -9,6 +9,7 @@ and the session start with the first app and stop when its last window is closed
 import glob
 import json
 import os
+import re
 
 import androidctl
 from syskit import sh
@@ -99,6 +100,25 @@ def save_layout(pkg, layout, name=""):
     with open(GC_FILE, "w", encoding="utf-8") as f:
         json.dump(s, f, ensure_ascii=False, indent=1)
     return {"ok": True}
+
+# ---- does the overlay still have a game under it ------------------------------------------------------------
+_spid = 0
+
+
+# 오버레이가 계속 떠 있어야 하는지: Android 가 켜져 있는지, 게임 창이 몇 개인지. 3초마다 불려요(파일 하나 + busctl 한 번).
+def overlay_alive(pkg):
+    """{"android": Android session runs, "game": windows of pkg (-1: KWin cannot be asked)}. The overlay leaves
+    when Android stops or the game's window is gone; it holds 60-90 MB that nothing else frees."""
+    global _spid
+    if not (_spid and androidctl._is_session(_spid)):   # one file read; the /proc walk only when the pid changed
+        _spid = androidctl.session_pid()
+    if not _spid:
+        return {"android": False, "game": 0}
+    rc, o = androidctl.run(["busctl", "--user", "call", "org.kde.KWin", "/WindowsRunner", "org.kde.krunner1", "Match", "s",
+                            "waydroid." + pkg], 5)
+    m = re.match(r"a\(sssida\{sv\}\)\s+(\d+)", o) if rc == 0 else None
+    return {"android": True, "game": int(m.group(1)) if m else -1}
+
 
 # ---- overlay window placement (Wayland: a client cannot position itself) ------------------------
 OVERLAY_JS = r"""
