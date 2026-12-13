@@ -160,20 +160,6 @@ std::string human(double n) {
     return "";
 }
 
-std::set<std::string> pacman_names() {
-    std::set<std::string> names;
-    for (auto &d : list_dir("/var/lib/pacman/local")) {
-        size_t a = d.rfind('-');
-        if (a == std::string::npos || a == 0) continue;
-        size_t b = d.rfind('-', a - 1);
-        if (b == std::string::npos || b == 0) continue;
-        names.insert(d.substr(0, b));
-    }
-    if (names.empty())
-        for (auto &l : sk::split(sh({"pacman", "-Qq"}, 20, CENV).out, '\n')) if (!strip(l).empty()) names.insert(strip(l));
-    return names;
-}
-
 Json orphans() {
     Json a = Json::arr();
     for (auto &l : sk::split(sh({"pacman", "-Qdt"}, 20, CENV).out, '\n')) {
@@ -187,7 +173,7 @@ Json orphans() {
 bool x_ok(const char *p) { return access(p, X_OK) == 0; }
 
 Json status() {
-    auto names = pacman_names();
+    auto names = sk::pacman_names();
     bool psd_pkg = names.count("profile-sync-daemon") > 0;
     std::map<std::string, Props> sysu, useru;
     std::vector<std::string> us;
@@ -256,7 +242,7 @@ Json reinstall_preview() {
     long long total = 0;
     for (auto &w : split_ws(p.out))
         if (!w.empty() && std::all_of(w.begin(), w.end(), [](char c) { return c >= '0' && c <= '9'; })) total += atoll(w.c_str());
-    long long foreign = (long long)pacman_names().size() - (long long)pk.size();
+    long long foreign = (long long)sk::pacman_names().size() - (long long)pk.size();
     return Json::obj({{"count", (long long)pk.size()}, {"size", p.rc == 0 ? human(double(total)) : std::string()},
                       {"foreign", std::max(0LL, foreign)}});
 }

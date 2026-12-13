@@ -908,3 +908,21 @@ std::string exec_base(const Entry &e) {
 }
 
 } // namespace sk
+
+namespace sk {
+// syskit.pacman_names: "name-version-release" directories in pacman's local database (about 1 ms against a
+// pacman process's 20 to 40); pacman -Qq when the database cannot be read
+std::set<std::string> pacman_names() {
+    std::set<std::string> names;
+    for (auto &d : list_dir("/var/lib/pacman/local")) {
+        size_t a = d.rfind('-');
+        if (a == std::string::npos || a == 0) continue;
+        size_t b = d.rfind('-', a - 1);
+        if (b == std::string::npos || b == 0) continue;
+        names.insert(d.substr(0, b));
+    }
+    if (names.empty())
+        for (auto &l : lines(sh({"pacman", "-Qq"}, 20).out)) if (!strip(l).empty()) names.insert(strip(l));
+    return names;
+}
+} // namespace sk

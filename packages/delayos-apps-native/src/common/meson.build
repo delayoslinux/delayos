@@ -2,5 +2,6 @@
 # 부르는 곳: 최상위 meson.build 가 subdir('src/common') 로 불러요; 앱마다 common_src 를 함께 빌드해요.
 common_src = files(
   'syskit.cpp',
+  'drivers.cpp',
 )
 common_deps = [dependency('threads')]

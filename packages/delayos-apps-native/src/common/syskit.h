@@ -7,6 +7,7 @@
 #include <functional>
 #include <initializer_list>
 #include <map>
+#include <set>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -103,6 +104,7 @@ std::optional<std::string> out(const std::vector<std::string> &argv, int timeout
 int run(const std::vector<std::string> &argv, int timeout_s = 20);                          // rc; 127 = could not start
 std::string pyout(const std::vector<std::string> &argv, int timeout_s = 20);   // Python out(): stdout stripped, any rc
 bool have(std::string_view binary);                                          // on $PATH and executable
+std::set<std::string> pacman_names();                                          // installed package names (pacman local db dirs; pacman -Qq when unreadable)
 // run each callable on its own thread, wait for all (syskit.parallel)
 void parallel(std::initializer_list<std::function<void()>> calls);
 void parallel(const std::vector<std::function<void()>> &calls);
