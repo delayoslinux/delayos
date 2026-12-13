@@ -44,7 +44,8 @@
 namespace ds::desktop {
 namespace {
 constexpr const char *kRc = "delayosrc", *kGroup = "Desktop", *kPos = "delayos/desktop-positions";
-constexpr float kLabel = theme::T::fsSmall, kLine = 16, kPad = 4;
+constexpr float kLabel = 13, kLine = 17, kPad = 4;   // Folder View: 10 pt label (13 px), Qt line height
+constexpr float kIconTop = 4, kLabelGap = 4;          // icon top in its cell, icon → label (matched to the QML desktop, 1 px)
 
 std::string home() { const char *h = getenv("HOME"); return h ? h : ""; }
 
@@ -397,7 +398,7 @@ public:
     Rect edit_box(const Entry &e) const {
         Rect r = cell(e);
         float w = std::min(float(spec_.width) - 2, r.w + 24), x = std::clamp(r.x + (r.w - w) / 2, 1.f, float(spec_.width) - 1 - w);
-        return {x, r.y + 6 + isize_ + 3, w, kLine + 6};
+        return {x, r.y + kIconTop + isize_ + kLabelGap - 3, w, kLine + 6};
     }
     void paint(Canvas &c, const Rect &dirty) override {
         c.clear(dirty);
@@ -415,7 +416,7 @@ public:
             if (im) {
                 int iw = pixman_image_get_width(im), ih = pixman_image_get_height(im);
                 // image() takes logical coordinates; centre in device pixels, then divide back
-                c.image(im, float(c.px(r.x + r.w / 2) - iw / 2) / c.scale(), float(c.px(r.y + 6) + (px - ih) / 2) / c.scale());
+                c.image(im, float(c.px(r.x + r.w / 2) - iw / 2) / c.scale(), float(c.px(r.y + kIconTop) + (px - ih) / 2) / c.scale());
             }
             if (int(i) == edit_) {
                 Rect b = edit_box(e);
@@ -424,7 +425,7 @@ public:
                 field_.paint(c, Rect{b.x + 4, b.y, b.w - 8, b.h}, dirty, Color::rgb(0xF7F7F8), Color::white(.5f), t.accent.with_alpha(.45f), nullptr, true);
                 continue;
             }
-            float y = r.y + 6 + isize_ + 6 + e.l1.ascent();
+            float y = r.y + kIconTop + isize_ + kLabelGap + e.l1.ascent();
             label(c, e.l1, r, y);
             if (!e.l2.str().empty()) label(c, e.l2, r, y + kLine);
         }
@@ -460,7 +461,7 @@ public:
         const Entry &e = *e_[size_t(press_)];
         int bs = std::max(1, int(std::ceil(scale_ - 0.01f)));
         pixman_image_t *im = e.thumb ? e.thumb : icon::get(e.icon, isize_ * bs);
-        float ix = r.x + (r.w - isize_) / 2, iy = r.y + 6;
+        float ix = r.x + (r.w - isize_) / 2, iy = r.y + kIconTop;
         int hx = int(std::lround(press_x_ - ix)), hy = int(std::lround(press_y_ - iy));
         return files::start_drag(this, press_serial_, {e.path}, im, isize_, bs, hx, hy,
             [this, f = e.file](Surface *s, float x, float y) {

@@ -113,6 +113,8 @@ bool launch_key(std::string_view key) {
 }
 
 static constexpr float kPitch = 50, kTile = 40, kBtnH = 36, kTopBtnH = 24;
+static constexpr float kTaskbarRight = 12 - 6 + 8;   // SA-20: the taskbar row ends 14 px from the edge (the peek strip is the last 8)
+static constexpr float kClockPadTB = 6;              // SA-19: the taskbar clock button pads 6, the top bar one 8
 static const Color kPanelDark = Color::rgb(0x1C1C1F), kPanelLight = Color::rgb(0xEEEEF1);
 
 static Color panel_colour() { return theme::get().dark ? kPanelDark : kPanelLight; }
@@ -168,13 +170,13 @@ void StatusRow::update_clock() {
         if (!strcmp(i18n::lang(), "ko")) snprintf(b, sizeof b, "%d월 %d일 (%s)", t.tm_mon + 1, t.tm_mday, kw[t.tm_wday]);
         else snprintf(b, sizeof b, "%s, %s %d", ew[t.tm_wday], em[t.tm_mon], t.tm_mday);
         time_.set(a, theme::T::fsBody, Weight::Medium, scale_);
-        date_.set(b, theme::T::fsBody, Weight::Normal, scale_);
+        date_.set(b, theme::T::fsBody, Weight::Medium, scale_);   // QML BarText: both Medium, one colour
     } else {
         strftime(b, sizeof b, "%Y-%m-%d", &t);
-        time_.set(a, theme::T::fsSmall, Weight::Medium, scale_);
+        time_.set(a, theme::T::fsSmall, Weight::Normal, scale_);   // SA-19: both 12 px regular
         date_.set(b, theme::T::fsSmall, Weight::Normal, scale_);
     }
-    float w = clock_text_w() + 16;
+    float w = clock_text_w() + 2 * (topbar ? 8 : kClockPadTB);
     if (clock_w_ > 0 && std::fabs(w - clock_w_) > .5f) { relayout_(); return; }   // width changed (rare)
     inval_(Rect{clock_x_, 0, clock_w_, h_});
 }
@@ -186,7 +188,7 @@ float StatusRow::measure(float h, float scale) {
     h_ = h;
     if (scale != scale_) { scale_ = scale; time_ = TextLayout(); }
     if (time_.str().empty()) { clock_w_ = 0; update_clock(); }
-    clock_w_ = clock_text_w() + 16;
+    clock_w_ = clock_text_w() + 2 * (topbar ? 8 : kClockPadTB);
     float w = clock_w_;
     tray_w_ = 0;
     for (auto &s : items_) {
@@ -241,7 +243,7 @@ void StatusRow::paint(Canvas &c, const Rect &dirty) {
         e.s->paint(c, Rect{e.x + 1, (h_ - btn_h()) / 2, e.w - 2, btn_h()}, int(i) == hover_, int(i) == press_);
     }
     if (clock_x_ > dirty.x + dirty.w || clock_x_ + clock_w_ < dirty.x) return;
-    // clock: time over date, right aligned; the date one step quieter than the time
+    // clock: time over date, right aligned, one colour (QML BarText)
     bool open = false;
     open = popups::open_on("calendar", out);
     Color bg = press_ == kClock ? t.pressed() : (hover_ == kClock || open) ? t.hover() : Color{};
@@ -249,14 +251,14 @@ void StatusRow::paint(Canvas &c, const Rect &dirty) {
     Color fg = t.dark ? Color::rgb(0xF7F7F8) : Color::rgb(0x1B1B1F);
     if (topbar) {   // SA-15: date, 12 px, time on the same baseline
         float base = h_ / 2 + std::max(time_.ascent(), date_.ascent()) / 2 - 1.5f;
-        c.text(date_, clock_x_ + 8, base, fg.with_alpha(.72f));
+        c.text(date_, clock_x_ + 8, base, fg);
         c.text(time_, clock_x_ + 8 + date_.width() + 12, base, fg);
         return;
     }
     float lh = time_.height();
     float top = (h_ - lh * 2) / 2;
-    c.text(time_, clock_x_ + clock_w_ - 8 - time_.width(), top + time_.ascent(), fg);
-    c.text(date_, clock_x_ + clock_w_ - 8 - date_.width(), top + lh + date_.ascent(), fg.with_alpha(.72f));
+    c.text(time_, clock_x_ + clock_w_ - kClockPadTB - time_.width(), top + time_.ascent(), fg);
+    c.text(date_, clock_x_ + clock_w_ - kClockPadTB - date_.width(), top + lh + date_.ascent(), fg);   // same colour as the time (QML BarText)
 }
 
 void StatusRow::motion(float x, float y) {
@@ -615,8 +617,8 @@ void Bar::layout() {
         publish_room();
         return;
     }
-    // taskbar: the status row and the clock at the right, 8 px from the edge
-    if (w_ > 0) row_->place(w_ - 8 - row_->measure(float(h_), scale()));
+    // taskbar: the status row and the clock at the right, 14 px from the edge (SA-20)
+    if (w_ > 0) row_->place(w_ - kTaskbarRight - row_->measure(float(h_), scale()));
     publish_room();
 }
 
@@ -1170,7 +1172,7 @@ void Bar::publish_room() {
     } else {
         if (w_ <= 0 || !row_) return;
         float tasks_right = taskbar_left() + row_w_;
-        bar::set_room(o, std::max(0.f, (float(w_) - 8 - row_->fixed_width()) - (tasks_right + 16)));
+        bar::set_room(o, std::max(0.f, (float(w_) - kTaskbarRight - row_->fixed_width()) - (tasks_right + 16)));
     }
 }
 
@@ -1351,7 +1353,7 @@ namespace ds {
 float Bar::taskbar_left() const {
     float centred = std::round((float(w_) - row_w_) / 2);
     if (split_ || top_ || !row_ || w_ <= 0) return centred;
-    float limit = float(w_) - 8 - (row_->fixed_width() + 54) - 16 - row_w_;
+    float limit = float(w_) - kTaskbarRight - (row_->fixed_width() + 54) - 16 - row_w_;
     return std::max(0.f, std::min(centred, std::round(limit)));
 }
 }

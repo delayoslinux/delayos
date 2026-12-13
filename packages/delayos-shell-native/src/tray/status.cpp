@@ -208,8 +208,8 @@ public:
     ~Net() override { st::net_changed.disconnect(c1); theme::changed.disconnect(c2); }
     const char *glyph_name() const {
         const auto &n = st::net();
-        if (n.wired) return "ethernet";
-        if (!n.connected) return n.wifi_hw ? "wifi-off" : "ethernet";
+        if (n.wired) return "wired";            // SA-12: the QML shell's glyph (a monitor)
+        if (!n.connected) return n.wifi_hw ? "wifi-off" : "wired";
         return "wifi";
     }
     std::string tooltip() override {
