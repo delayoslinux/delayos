@@ -9,3 +9,10 @@ store_sb_src = files(
 executable('delay-store-sbcli', common_src + store_sb_src + files('sbcli.cpp'),
   dependencies: common_deps + [meson.get_compiler('cpp').find_library('dl'), dependency('expat'), dependency('zlib')], include_directories: include_directories('../common'),
   install: false)
+
+# 화면까지 포함한 앱. /usr/lib/delayos/delay-store-native 로 설치돼요 (런처가 있으면 이걸 써요).
+executable('delay-store-native',
+  common_src + common_ui_src + store_sb_src + files('state.cpp', 'widgets.cpp', 'pages.cpp', 'pages2.cpp', 'pages3.cpp', 'macback.cpp', 'app.cpp'),
+  dependencies: common_deps + [delayui, dependency('xkbcommon'), meson.get_compiler('cpp').find_library('dl'), dependency('expat'), dependency('zlib')],
+  include_directories: include_directories('../common'),
+  install: true, install_dir: get_option('libdir') / 'delayos')

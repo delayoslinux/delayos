@@ -31,4 +31,5 @@ bool refresh_appstream(int timeout = 300);
 // the Python function _lite for the home rows etc. needs no public API; installed state for the installer/UI:
 struct Installed { std::set<std::string> flatpak, repo; };
 Installed installed_set();
+sk::Json brief(const std::string &pkg);   // {name, icon, summary} of a Store entry, null when unknown (builds the index)
 } // namespace ds::store::back

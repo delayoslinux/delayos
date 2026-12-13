@@ -1120,3 +1120,14 @@ Json edition() {
 }
 
 } // namespace ds::store::back
+
+// ---- the Mac page / dialogs: name, icon and summary of one Store entry (macback._index_app) ----
+namespace ds::store::back {
+Json brief(const std::string &pkg) {
+    build_index(false);
+    std::lock_guard<std::mutex> lk(g_lock);
+    App *a = get_app(pkg);
+    if (!a) return Json();
+    return Json::obj({{"name", a->name}, {"icon", a->icon}, {"summary", a->summary}});
+}
+} // namespace ds::store::back
