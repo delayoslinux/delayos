@@ -21,8 +21,9 @@
 # DELAYOS_REPO_KEY is a file path; DELAYOS_REPO_KEY_DATA may hold the armored key itself (CI secret).
 #
 # One publish at a time: a lock on the build VM (/mnt/work/.repo-publish.lock, holder in .who); a publish
-# whose pool was pulled before someone else's publish is refused; after the upload it waits until the
-# download URLs serve the new database and signature (GitHub's redirect cache lags for a while).
+# whose pool was pulled before someone else's publish is refused; the signatures go up only once the
+# download URLs serve the new database, then it waits until database and signatures are all live
+# (GitHub's redirect cache lags for a while); after 10 minutes it fails loudly.
 #
 # Order of an upload: packages and signatures first, the database last, then assets the database no
 # longer names are deleted. A client therefore never sees a database that points at a missing file.
@@ -234,19 +235,22 @@ check_not_moved() { # $1 = level, $2 = release id
   [[ $now == "$was" ]] || die "[$name] someone published after this pool was pulled: pull again (empty DELAYOS_REPO_STATE, --pull), add your packages, publish"
 }
 
-# The download URLs pacman uses serve the new database and its signature (a client never gets a
-# database with the signature of another one). Waits up to 5 minutes for the redirect cache.
-verify_live() { # $1 = level
-  local level=$1 name db i a b x y
-  name=$(repo_name "$level"); db=$(db_file "$level")
-  a=$(sha256sum < "$db" | cut -d" " -f1); b=$(sha256sum < "$db.sig" | cut -d" " -f1)
-  for i in $(seq 30); do
-    x=$(curl -fsSL "$DOWNLOAD/$(release_tag "$level")/$name.db" 2>/dev/null | sha256sum | cut -d" " -f1 || true)
-    y=$(curl -fsSL "$DOWNLOAD/$(release_tag "$level")/$name.db.sig" 2>/dev/null | sha256sum | cut -d" " -f1 || true)
-    if [[ $x == "$a" && $y == "$b" ]]; then log "[$name] live: the download URLs serve this database and its signature"; return 0; fi
+# The plain download URLs pacman uses (GitHub's redirect cache lags behind an upload): wait until
+# each serves exactly the file of this pool. 10 minutes, then the publish fails loudly.
+wait_live() { # $1 = level, then pairs: asset-name local-file
+  local level=$1 i a n ok names=""; shift
+  for ((a = 1; a < $#; a += 2)); do names+="${!a} "; done
+  for i in $(seq 60); do
+    ok=1
+    for ((a = 1; a < $#; a += 2)); do
+      n=$((a + 1))
+      [[ $(curl -fsSL "$DOWNLOAD/$(release_tag "$level")/${!a}" 2>/dev/null | sha256sum | cut -d" " -f1 || true) == \
+         "$(sha256sum < "${!n}" | cut -d" " -f1)" ]] || { ok=0; break; }
+    done
+    (( ok )) && return 0
     sleep 10
   done
-  warn "[$name] after 5 minutes the download URLs still serve another database or signature: check before announcing"
+  die "[$(repo_name "$level")] after 10 minutes the download URLs still do not serve the new ${names}- pacman -Sy may fail: check the release now"
 }
 
 publish_level() {
@@ -280,12 +284,17 @@ publish_level() {
     fi
     for a in "$f" "$f.sig"; do upload_asset "$rid" "$d/$a" "$a"; up=$((up + 1)); done
   done
-  # the database last
+  # the database last; its signatures only once the download URLs serve the new database, so a
+  # client never gets the new signature with the old database (pacman: "signature is invalid")
   upload_asset "$rid" "$(db_file "$level")" "$name.db"
-  upload_asset "$rid" "$(db_file "$level").sig" "$name.db.sig"
   upload_asset "$rid" "$d/$name.files.tar.gz" "$name.files"
-  upload_asset "$rid" "$d/$name.files.tar.gz.sig" "$name.files.sig"
   if [[ $level == generic && -f $d/content-hashes.txt ]]; then upload_asset "$rid" "$d/content-hashes.txt" content-hashes.txt; fi
+  wait_live "$level" "$name.db" "$(db_file "$level")" "$name.files" "$d/$name.files.tar.gz"
+  upload_asset "$rid" "$(db_file "$level").sig" "$name.db.sig"
+  upload_asset "$rid" "$d/$name.files.tar.gz.sig" "$name.files.sig"
+  wait_live "$level" "$name.db" "$(db_file "$level")" "$name.db.sig" "$(db_file "$level").sig" \
+            "$name.files" "$d/$name.files.tar.gz" "$name.files.sig" "$d/$name.files.tar.gz.sig"
+  log "[$name] live: the download URLs serve this database and its signature"
   # what the database no longer names
   if (( ! KEEP_OLD )); then
     while read -r id size aname; do
@@ -295,7 +304,6 @@ publish_level() {
   fi
   log "[$name] published: $up files uploaded, $skip packages already online"
   sha256sum < "$(db_file "$level")" | cut -d" " -f1 > "$d/.pulled-db.sha256"   # this pool is now what is online
-  verify_live "$level"
   (( $(wc -l < "$keep") <= 1000 )) || warn "[$name] more than 1000 assets: GitHub Releases will refuse further uploads"
 }
 
