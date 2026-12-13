@@ -8,7 +8,7 @@ pkgdesc='DelayOS apps in C++ on libdelayui (Settings, Task Manager, Drivers, Wel
 arch=('x86_64')
 url='https://github.com/delayoslinux/delayos'
 license=('GPL-2.0-or-later')
-depends=('libdelayui>=0.3.0-7' 'qt6-base' 'libarchive' 'libpng' 'systemd-libs' 'libxkbcommon' 'libjpeg-turbo' 'libwebp')
+depends=('libdelayui>=0.3.0-12' 'qt6-base' 'libarchive' 'libpng' 'systemd-libs' 'libxkbcommon' 'libjpeg-turbo' 'libwebp')
 makedepends=('meson' 'ninja' 'qt6-base')
 optdepends=('delayos-apps: the Python launchers that start these binaries')
 options=('!debug' 'strip' 'lto')
