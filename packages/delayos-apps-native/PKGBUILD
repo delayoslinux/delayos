@@ -8,7 +8,7 @@ pkgdesc='DelayOS apps in C++ on libdelayui (Settings, Calculator, NoBrowser, And
 arch=('x86_64')
 url='https://github.com/delayoslinux/delayos'
 license=('GPL-2.0-or-later')
-depends=('libdelayui' 'systemd-libs' 'libxkbcommon' 'libjpeg-turbo' 'libwebp')
+depends=('libdelayui>=0.3.0' 'systemd-libs' 'libxkbcommon' 'libjpeg-turbo' 'libwebp')
 makedepends=('meson' 'ninja')
 optdepends=('delayos-apps: the Python launchers that start these binaries')
 options=('!debug' 'strip' 'lto')
@@ -19,10 +19,5 @@ build() {
 }
 
 package() {
-    # libdelayui has no ABI version of its own yet (libdelayui.so.0 for every 0.x): pin the one built against,
-    # so pacman refuses a mismatch instead of the apps crashing in malloc
-    local v
-    v=$(pacman -Q libdelayui | awk '{print $2}')
-    depends=("libdelayui=$v" 'systemd-libs' 'libxkbcommon' 'libjpeg-turbo' 'libwebp')
     meson install -C build --destdir "$pkgdir"
 }
