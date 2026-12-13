@@ -2,7 +2,12 @@
 # 하는 일: 드라이버 앱을 켜는 시작 파일이에요.
 # 부르는 곳: 시작 메뉴의 드라이버(org.delayos.Drivers.desktop), 설정의 업데이트 페이지(settings/qml/pages/Update.qml), delay-launch, prefork.py.
 # DelayOS 드라이버 (org.delayos.Drivers)
+import os
 import sys
+# the C++ version (delayos-apps-native) when it is installed; DELAY_APPS_PY=1 keeps this Python one
+_NATIVE = "/usr/lib/delayos/delay-drivers-native"
+if os.environ.get("DELAY_APPS_PY") != "1" and os.access(_NATIVE, os.X_OK):
+    os.execv(_NATIVE, [_NATIVE] + sys.argv[1:])
 sys.path[:0] = ["/usr/share/delayos/apps/syskit"]
 sys.path.append("/usr/share/delayos/apps/common")
 # 주의(성능): 이걸 바꾸면 느려져요 — instance와 prefork를 PySide6(syskit)보다 먼저 불러야 두 번째 실행과 포크 시작이 빨라요.
