@@ -165,9 +165,9 @@ def connect(mac):
 
 def disconnect(mac):
     sh(["bluetoothctl", "disconnect", mac], 10)
-    return {"ok": True}
+    return {"ok": not _info(mac)["connected"]}      # checked, not assumed (was always ok)
 
 
 def remove(mac):
     sh(["bluetoothctl", "remove", mac], 10)
-    return {"ok": True}
+    return {"ok": not _info(mac)["paired"]}         # gone from the paired list, or a failure toast

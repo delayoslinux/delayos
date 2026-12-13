@@ -200,7 +200,17 @@ def disconnect(dev):
 
 
 def forget(ssid):
-    rc, _ = sh(["nmcli", "connection", "delete", "id", ssid])
+    """Every saved Wi-Fi profile of this network: the one named after the SSID, and any other whose
+    802-11-wireless.ssid is it (a profile renamed or made elsewhere was left behind before)."""
+    uuids = []
+    for l in out(["nmcli", "-t", "-f", "UUID,TYPE,NAME", "connection"]).splitlines():
+        p = _split(l)
+        if len(p) >= 3 and p[1] == "802-11-wireless":
+            if p[2] == ssid or out(["nmcli", "-g", "802-11-wireless.ssid", "connection", "show", p[0]]).strip() == ssid:
+                uuids.append(p[0])
+    if not uuids:
+        return {"ok": False}
+    rc, _ = sh(["nmcli", "connection", "delete", "uuid"] + uuids, 30)
     return {"ok": rc == 0}
 
 

@@ -106,7 +106,7 @@ SPage {
                         else pg.connect(modelData)
                     }
                 }
-                SButton { visible: modelData.known; text: qsTr("삭제"); onClicked: win.call("sb.net.forget", [modelData.ssid], pg.load) }
+                SButton { visible: modelData.known; text: qsTr("삭제"); onClicked: win.call("sb.net.forget", [modelData.ssid], function(r) { if (!r || r.ok !== true) win.toast(qsTr("연결을 삭제하지 못했습니다"), "g:cross"); pg.load() }) }
             }
         }
     }
@@ -115,7 +115,8 @@ SPage {
         id: ethRep
         model: pg.st.devices.filter(function(d) { return d.type === "ethernet" })
         SRow {
-            key: "ethernet"; icon: "network-wired"; title: qsTr("이더넷 (") + modelData.dev + ")"
+            // one key a card: the first stays "ethernet", network#ethernet-<dev> reaches the others
+            key: index === 0 ? "ethernet" : "ethernet-" + modelData.dev; icon: "network-wired"; title: qsTr("이더넷 (") + modelData.dev + ")"
             subtitle: modelData.state.indexOf("connected") === 0 ? qsTr("연결됨 · ") + modelData.conn : modelData.state === "unavailable" ? qsTr("케이블이 연결되지 않음") : qsTr("연결 안 됨")
         }
     }

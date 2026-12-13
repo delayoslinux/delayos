@@ -122,7 +122,8 @@ def installed_apps():
             pkg, ver = owners[a["file"]]
             a.update({"pkg": pkg, "version": ver, "bytes": sizes.get(pkg, 0), "removable": not PROTECTED.match(pkg)})
         else:
-            a.update({"pkg": "", "version": "", "bytes": 0, "removable": a["source"] == "user"})
+            # a launcher in the home folder (AppImage, wine shortcut …): its .desktop file is what 제거 takes away
+            a.update({"pkg": a["file"] if a["source"] == "user" else "", "version": "", "bytes": 0, "removable": a["source"] == "user"})
         a["size"] = _human(a["bytes"]) if a["bytes"] else ""
     apps.sort(key=lambda a: a["name"].lower())
     return apps
@@ -132,6 +133,13 @@ def uninstall_argv(source, pkg, scope="system"):
     """Command line QML spawns (so it can stream progress)."""
     if source == "flatpak":
         return ["flatpak", "uninstall", "-y", "--noninteractive", "--" + ("user" if scope == "user" else "system"), pkg]
+    if source == "user":
+        # own launcher: to the trash (no password; was `pkexec helper remove ""`, which always failed)
+        home = os.path.realpath(os.path.expanduser("~")) + "/"
+        f = os.path.realpath(pkg or "")
+        if not (f.startswith(home) and f.endswith(".desktop") and os.path.isfile(f)):
+            return ["false"]
+        return ["sh", "-c", 'gio trash -- "$1" 2>/dev/null || rm -f -- "$1" || exit 1; update-desktop-database -q "$(dirname "$1")" 2>/dev/null; exit 0', "sh", f]
     return ["pkexec", HELPER, "remove", pkg]
 
 

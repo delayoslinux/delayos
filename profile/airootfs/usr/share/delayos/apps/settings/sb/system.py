@@ -217,12 +217,31 @@ def storage():
 
 def clean(what):
     home = os.path.expanduser("~")
+    ok = True
     if what == "cache":
         for sub in ("thumbnails", "pip", "yay", "paru", "mesa_shader_cache_db_old"):
-            shutil.rmtree(os.path.join(home, ".cache", sub), ignore_errors=True)
+            p = os.path.join(home, ".cache", sub)
+            shutil.rmtree(p, ignore_errors=True)
+            ok = ok and not os.path.exists(p)          # something left (no permission, busy) = not "cleaned"
     elif what == "trash":
-        sh(["gio", "trash", "--empty"]) if shutil.which("gio") else shutil.rmtree(home + "/.local/share/Trash", ignore_errors=True)
-    return storage()
+        # gio needs gvfs for trash:// ("Operation not supported" without it): then the folders are emptied here
+        t = home + "/.local/share/Trash"
+        if not (shutil.which("gio") and sh(["gio", "trash", "--empty"])[0] == 0):
+            for sub in ("files", "info", "expunged"):
+                d = os.path.join(t, sub)
+                for n in (os.listdir(d) if os.path.isdir(d) else []):
+                    p = os.path.join(d, n)
+                    if os.path.isdir(p) and not os.path.islink(p):
+                        shutil.rmtree(p, ignore_errors=True)
+                    else:
+                        try:
+                            os.unlink(p)
+                        except OSError:
+                            pass
+        ok = not (os.path.isdir(t + "/files") and os.listdir(t + "/files"))
+    r = storage()
+    r["ok"] = ok
+    return r
 
 
 # ---- power ------------------------------------------------------------------
@@ -457,8 +476,7 @@ def _kwrite_notify(file, group, key, value):
 
 
 def set_dnd(on):
-    _kwrite_notify("plasmanotifyrc", "DoNotDisturb", "Until", "2100,1,1,0,0,0" if on else "")
-    return {"ok": True}
+    return {"ok": _kwrite_notify("plasmanotifyrc", "DoNotDisturb", "Until", "2100,1,1,0,0,0" if on else "")}
 
 
 def set_notify(key, on):
@@ -466,8 +484,7 @@ def set_notify(key, on):
                 "lowPriority": ("Notifications", "LowPriorityPopups"),
                 "badges": ("Badges", "InTaskManager"),
                 "sounds": ("Notifications", "PlaySound")}[key]
-    _kwrite_notify("plasmanotifyrc", group, k, "true" if on else "false")
-    return {"ok": True}
+    return {"ok": _kwrite_notify("plasmanotifyrc", group, k, "true" if on else "false")}
 
 
 # ---- 앱별 알림 (KDE's notification window had this; 설정 › 시스템 › 알림 › 앱) -------------------------------

@@ -23,24 +23,20 @@ def _run(cmd, timeout=15):
         return 127, "", str(ex)
 
 
-def _helper_has(action):
-    """True when delay-sys-helper knows `action` (root fallback for lpadmin)."""
-    try:
-        with open(HELPER, encoding="utf-8", errors="replace") as f:
-            return ("\n  %s)" % action) in f.read()
-    except OSError:
-        return False
-
-
 def _admin(args, helper_args):
     """lpadmin as the user first (members of CUPS' SystemGroup: sys root wheel on Arch), then the helper."""
     rc, _, err = _run(["lpadmin"] + args, 60)
     if rc == 0:
         return {"ok": True}
-    if helper_args and _helper_has(helper_args[0]):
+    if helper_args:
+        # not allowed as this user (not in CUPS' SystemGroup): the same change as root after the password
+        # prompt (delay-sys-helper printer-add / printer-remove; this fallback never ran before: the check
+        # looked for helper commands that did not exist)
         rc, _, err2 = _run(["pkexec", HELPER] + helper_args, 600)
         if rc == 0:
             return {"ok": True}
+        if rc in (126, 127):
+            return {"ok": False, "cancelled": True}
         err = err2 or err
     return {"ok": False, "msg": err}
 
@@ -182,7 +178,9 @@ def add(uri, name, dev_id=""):
         models = ([d] if d else []) + models
     r = {"ok": False, "msg": ""}
     for m in models:
-        r = _admin(["-p", pname, "-E", "-v", uri, "-m", m, "-D", name[:120]], ["printer-add", pname, uri, m])
+        r = _admin(["-p", pname, "-E", "-v", uri, "-m", m, "-D", name[:120]], ["printer-add", pname, uri, m, name[:120]])
+        if r.get("cancelled"):
+            return r                                  # password prompt closed: no second prompt for the next model
         if r["ok"]:
             if not state()["default"]:
                 set_default(pname)

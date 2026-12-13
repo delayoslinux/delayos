@@ -38,7 +38,7 @@ SPage {
         win.call(fn, args, function(r) {
             pg.busy = ""
             if (r && !r.error && r.ok) { if (okText) win.toast(okText, "g:check") }
-            else win.toast(failText, "g:cross")
+            else if (!(r && r.cancelled)) win.toast(failText, "g:cross")     // password prompt closed: nothing to say
             pg.load()
         })
     }
@@ -49,7 +49,7 @@ SPage {
             if (r && !r.error && r.ok) {
                 win.toast(qsTr("%1을(를) 추가했습니다").arg(d.name), "g:check")
                 pg.found = pg.found.filter(function(x) { return x.uri !== d.uri })
-            } else win.toast(r && r.noDriver && d.kind === "usb" ? qsTr("이 프린터에 맞는 드라이버를 찾지 못했습니다. 고급 프린터 설정에서 추가하세요.")
+            } else if (!(r && r.cancelled)) win.toast(r && r.noDriver && d.kind === "usb" ? qsTr("이 프린터에 맞는 드라이버를 찾지 못했습니다. 고급 프린터 설정에서 추가하세요.")
                                                                  : qsTr("프린터를 추가하지 못했습니다"), "g:cross")
             pg.load()
         })

@@ -21,8 +21,10 @@ SPage {
         win.call("sb.appearance.set_mode", [m])
     }
     function setLayout(l) {
+        var old = ap.st.layout
         ap.st = Object.assign({}, ap.st, { layout: l })
-        win.call("sb.appearance.set_layout", [l], function(r) { if (r && r.ok === false) win.toast(qsTr("레이아웃 도구를 찾지 못했습니다"), "g:cross") })
+        // not applied: the card the shell really has is shown again
+        win.call("sb.appearance.set_layout", [l], function(r) { if (r && r.ok === false) { win.toast(qsTr("레이아웃 도구를 찾지 못했습니다"), "g:cross"); ap.st = Object.assign({}, ap.st, { layout: old }) } })
     }
 
     // live preview 220x134 + "적용할 모드 선택" with three 120x74 thumbnails
@@ -98,7 +100,7 @@ SPage {
         title: qsTr("독 자동 숨기기")
         subtitle: pg.isTaskbar ? qsTr("독 모양에서만 사용할 수 있습니다") : qsTr("화면 아래쪽을 가리키면 다시 나타납니다")
         enabled: !pg.isTaskbar
-        SToggle { checked: ap.st.autohide; onToggled: (on) => { ap.st = Object.assign({}, ap.st, { autohide: on }); win.call("sb.appearance.set_autohide", [on]) } }
+        SToggle { checked: ap.st.autohide; onToggled: (on) => { ap.st = Object.assign({}, ap.st, { autohide: on }); win.call("sb.appearance.set_autohide", [on], function(r) { if (!r || r.ok !== true) { win.toast(qsTr("설정을 바꾸지 못했습니다"), "g:cross"); ap.st = Object.assign({}, ap.st, { autohide: !on }) } }) } }
     }
     SHeader { text: qsTr("시작"); property string key: "start"; function highlight() {} }
     SRow {

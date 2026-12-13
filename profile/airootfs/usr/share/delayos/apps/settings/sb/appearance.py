@@ -298,15 +298,16 @@ def set_wallpaper(path):
 
 # ---- dock / taskbar -------------------------------------------------------------
 def set_layout(layout):
+    # delay-shell-layout writes [Shell] layout, the key state() reads; the page wrote "Layout" too, which
+    # state() then never read (and which stayed behind when the tool failed): dropped
     rc, _ = sh(["delay-shell-layout", layout], 30)
-    kwrite("delayosrc", "Shell", "Layout", layout)
     return {"ok": rc == 0}
 
 
 def set_autohide(on):
-    sh(["delay-shell-layout", "autohide", "on" if on else "off"], 30)
-    kwrite("delayosrc", "Shell", "DockAutoHide", "true" if on else "false")
-    return {"ok": True}
+    # [Shell] autohide (written by delay-shell-layout) is what state() reads; "DockAutoHide" was read by nothing
+    rc, _ = sh(["delay-shell-layout", "autohide", "on" if on else "off"], 30)
+    return {"ok": rc == 0}
 
 
 # ---- Start: how 모든 앱 opens ---------------------------------------------------

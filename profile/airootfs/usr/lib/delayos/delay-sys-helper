@@ -27,6 +27,7 @@
 #                               (the unit is pulled in by NetworkManager, there is no enable link to remove)
 #   charge-limit 60|70|80|90|100   battery charge limit (charge_control_end_threshold, kept in /etc/tmpfiles.d)
 #   tools-dns auto|cloudflare|google|quad9|adguard   systemd-resolved drop-in 50-delayos-dns.conf
+#   printer-add NAME URI MODEL [DESC] / printer-remove NAME   lpadmin as root (설정 › 프린터 및 스캐너, user not in CUPS SystemGroup)
 #   autologin on|off            SDDM autologin of the calling user (/etc/sddm.conf.d/15-delay-autologin.conf), 설정 › 계정 › 로그인 옵션
 #   user-add|user-type|user-name|user-password|user-delete   설정 › 계정 › 다른 사용자: add an account, administrator or
 #                               standard (wheel), full name, another account's password (on stdin), delete an account
@@ -572,6 +573,21 @@ case "$cmd" in
       printf '# DelayOS Settings › 전원 및 배터리 › 충전 한도 (delay-sys-helper charge-limit)\nw- /sys/class/power_supply/*/charge_control_end_threshold - - - - %s\n' "$pct" > "$T"
     fi
     exit $fail
+    ;;
+  printer-add|printer-remove)
+    # 설정 › 프린터 및 스캐너 (sb/printers.py): lpadmin as root when the user is not in CUPS' SystemGroup.
+    #   printer-add NAME URI MODEL [DESCRIPTION]   printer-remove NAME
+    command -v lpadmin >/dev/null || { echo "lpadmin missing" >&2; exit 2; }
+    name=${1:-}
+    [[ $name =~ ^[A-Za-z0-9_-]{1,127}$ ]] || { echo "invalid printer name" >&2; exit 2; }
+    if [[ $cmd == printer-remove ]]; then exec lpadmin -x "$name"; fi
+    uri=${2:-}; model=${3:-}; desc=${4:-$name}
+    # network/USB device URIs only: never file: (writes as lp anywhere) or a pipe-like backend
+    [[ ${#uri} -le 1024 && $uri =~ ^(ipp|ipps|http|https|socket|lpd|usb|dnssd|smb|hp|hpfax|bjnp|implicitclass):[^[:space:][:cntrl:]]+$ ]] \
+      || { echo "invalid device URI" >&2; exit 2; }
+    [[ ${#model} -le 512 && $model =~ ^[A-Za-z0-9_.:/+@,-]+$ && $model != *..* ]] || { echo "invalid model" >&2; exit 2; }
+    desc=${desc:0:127}; [[ $desc == *[[:cntrl:]]* ]] && desc=$name
+    exec lpadmin -p "$name" -E -v "$uri" -m "$model" -D "$desc"
     ;;
   enable-service)
     case "${1:-}" in

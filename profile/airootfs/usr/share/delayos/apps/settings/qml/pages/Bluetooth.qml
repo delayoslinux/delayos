@@ -47,17 +47,18 @@ SPage {
                     onClicked: {
                         pg.busyMac = modelData.mac
                         var name = modelData.name
+                        var wasConn = modelData.connected
                         win.call(modelData.connected ? "sb.bt.disconnect" : "sb.bt.connect", [modelData.mac], function(r) {
                             pg.busyMac = ""
                             // the device wants a PIN / passkey typed or confirmed: the pairing here has no
                             // way to ask for one (it pairs "Just Works" devices); say so instead of a bare failure
                             if (r && r.pin) { pg.pinName = name; pinDlg.open() }
-                            else if (r && r.ok === false) win.toast(qsTr("연결하지 못했습니다"), "g:cross")
+                            else if (r && r.ok === false) win.toast(wasConn ? qsTr("연결을 끊지 못했습니다") : qsTr("연결하지 못했습니다"), "g:cross")
                             pg.load()
                         })
                     }
                 }
-                SButton { visible: modelData.paired; text: qsTr("제거"); onClicked: win.call("sb.bt.remove", [modelData.mac], pg.load) }
+                SButton { visible: modelData.paired; text: qsTr("제거"); onClicked: win.call("sb.bt.remove", [modelData.mac], function(r) { if (!r || r.error || r.ok === false) win.toast(qsTr("항목을 제거하지 못했습니다"), "g:cross"); pg.load() }) }
             }
         }
     }
