@@ -184,7 +184,12 @@ class FileIcon : public Widget {
 public:
     std::string name;
     explicit FileIcon(std::string n = {}, float size = 36) : name(std::move(n)) { fixed_w = fixed_h = size; }
-    void paint(Canvas &c, const Rect &) override { if (!name.empty()) draw_icon(c, name, rect); }
+    bool accent = false;   // draw a one-colour line glyph as a mask in the accent colour
+    void paint(Canvas &c, const Rect &) override {
+        if (name.empty()) return;
+        if (accent) draw_tinted(c, name, rect.x, rect.y, rect.w, theme::get().accentText());
+        else draw_icon(c, name, rect);
+    }
 };
 } // namespace ds::settings::s6
 

@@ -28,7 +28,7 @@ public:
         card->padding(18);
         card->fixed_h = 80;
         card->valign = Align::Fill;
-        auto *ic = card->add<FileIcon>("/usr/share/delayos/apps/syskit/qml/DelaySys/glyphs/nav-time.svg", 36);
+        auto *ic = card->add<FileIcon>("/usr/share/delayos/apps/settings/qml/glyphs/nav-time.svg", 36);
         ic->valign = Align::Center;
         auto *col = card->add<Box>(Box::Column, 2);
         col->valign = Align::Center;
