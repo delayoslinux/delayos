@@ -1,0 +1,70 @@
+// 하는 일: registry.h 의 구현. 표 자체는 registry_data.inc (registry.js 에서 tools/gen-registry.pl 로 만들어요).
+// 부르는 곳: app.cpp.
+#include "registry.h"
+#include "../common/syskit.h"
+
+namespace ds::settings::reg {
+namespace {
+#include "registry_data.inc"
+}
+
+const std::vector<NavDef> &nav() {
+    static const std::vector<NavDef> v(std::begin(kNav), std::end(kNav));
+    return v;
+}
+const PageDef *page(std::string_view id) {
+    for (auto &p : kPages) if (id == p.id) return &p;
+    return nullptr;
+}
+std::string title(std::string_view id) {
+    const PageDef *p = page(id);
+    return p ? sk::tr(p->title) : std::string();
+}
+std::string top_of(std::string_view id) {
+    const PageDef *p = page(id);
+    if (!p) return {};
+    return *p->parent ? p->parent : p->id;
+}
+std::string crumb(std::string_view id) {
+    const PageDef *p = page(id);
+    if (!p) return {};
+    return *p->parent ? title(p->parent) + " › " + title(id) : title(id);
+}
+
+Target resolve(std::string_view arg) {
+    std::string a(arg);
+    if (sk::starts(a, "delay-settings:")) a = a.substr(15);
+    while (!a.empty() && a.front() == '/') a.erase(0, 1);
+    while (!a.empty() && a.back() == '/') a.pop_back();
+    Target t;
+    size_t h = a.find('#');
+    t.page = a.substr(0, h);
+    if (h != std::string::npos) t.key = a.substr(h + 1);
+    if (!page(t.page)) {
+        for (auto &al : kAlias)
+            if (t.page == al.name) {
+                std::string_view tg = al.target;
+                size_t k = tg.find('#');
+                t.page = std::string(tg.substr(0, k));
+                if (k != std::string_view::npos && t.key.empty()) t.key = std::string(tg.substr(k + 1));
+                break;
+            }
+    }
+    if (!page(t.page)) { t.page = "system"; t.key.clear(); }
+    return t;
+}
+
+std::vector<Hit> search(std::string_view query) {
+    std::vector<Hit> r;
+    std::string q = sk::lower(sk::strip(query));
+    if (q.empty()) return r;
+    for (auto &row : kRows) {
+        std::string t = row.translate ? sk::tr(row.title) : std::string(row.title);
+        if (sk::contains(sk::lower(t), q) || sk::contains(sk::lower(row.keywords), q)) {
+            r.push_back({t, row.page, row.key});
+            if (r.size() == 12) break;
+        }
+    }
+    return r;
+}
+} // namespace ds::settings::reg
