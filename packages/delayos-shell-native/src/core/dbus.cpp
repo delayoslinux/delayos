@@ -53,7 +53,12 @@ sd_bus *open(Conn &c, bool user) {
 
 struct ScriptJob { std::string name, path; std::function<void(bool)> done; };
 void finish(ScriptJob *j, bool ok) {
-    if (!j->path.empty()) unlink(j->path.c_str());
+    // KWin 6 reads the file after run() has answered (S3: the task manager tracker came up empty): a loaded
+    // script's file stays 10 s; a failed one goes now. Left behind only if the app exits first (runtime dir).
+    if (!j->path.empty()) {
+        if (ok) Loop::get().after(10000, [p = j->path] { unlink(p.c_str()); });
+        else unlink(j->path.c_str());
+    }
     if (j->done) j->done(ok);
     delete j;
 }
@@ -87,7 +92,7 @@ void kwin_script(const std::string &name, const std::string &source, std::functi
     sd_bus *b = session();
     auto *j = new ScriptJob{name, {}, std::move(done)};
     if (!b) { finish(j, false); return; }
-    // KWin reads the script from a file: a private one in the runtime dir, removed once it is loaded
+    // KWin reads the script from a file: a private one in the runtime dir, removed 10 s after it ran
     const char *rt = getenv("XDG_RUNTIME_DIR");
     std::string tmpl = std::string(rt && *rt ? rt : "/tmp") + "/delayui-kwin-XXXXXX.js";
     int fd = mkstemps(tmpl.data(), 3);

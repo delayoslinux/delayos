@@ -346,6 +346,11 @@ void selftest() {
             }
         }
         check(kwin_done && kwin_ok, "KWin script load + run");
+        {   // 0.3.0-10: the file is still there after run() answered (KWin 6 reads it later)
+            const char *rt = getenv("XDG_RUNTIME_DIR");
+            std::string cmd = std::string("ls ") + (rt ? rt : "/tmp") + "/delayui-kwin-*.js >/dev/null 2>&1";
+            check(kwin_ok && system(cmd.c_str()) == 0, "KWin script file kept after run");
+        }
         bus::kwin_script_unload("delayui-selftest");
         // canvas paths on a 100x100 image
         pixman_image_t *img = pixman_image_create_bits(PIXMAN_a8r8g8b8, 100, 100, nullptr, 0);
