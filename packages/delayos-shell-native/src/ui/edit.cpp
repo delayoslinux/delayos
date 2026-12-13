@@ -66,6 +66,7 @@ void EditCore::insert(const std::string &s) {
     Step st{a, text.substr(a, b - a), s, cur, a + s.size()};
     if (a != b) seal_ = true;
     text.replace(a, b - a, s);
+    note(a, b - a, s.size());
     cur = anchor = a + s.size();
     if (s.find_first_of(" \n\t") != std::string::npos) { push(std::move(st)); seal_ = true; }
     else push(std::move(st));
@@ -74,10 +75,23 @@ void EditCore::erase(size_t a, size_t b) {
     if (b <= a) return;
     Step st{a, text.substr(a, b - a), {}, cur, a};
     text.erase(a, b - a);
+    note(a, b - a, 0);
     cur = anchor = a;
     push(std::move(st));
 }
+// one region [a, b) of the text as it is now that holds every change since the last layout, and the total
+// length difference: the lines outside it are as before, the ones after it moved by delta
+void EditCore::note(size_t at, size_t removed, size_t added) {
+    long d = long(added) - long(removed);
+    if (!dirty.any) { dirty.any = true; dirty.a = at; dirty.b = at + added; dirty.delta = d; return; }
+    size_t b = dirty.b;
+    if (b > at) b = b >= at + removed ? size_t(long(b) + d) : at + added;
+    dirty.a = std::min(dirty.a, at);
+    dirty.b = std::max(b, at + added);
+    dirty.delta += d;
+}
 void EditCore::set(const std::string &s) {
+    dirty.any = dirty.full = true;
     text = s;
     cur = anchor = std::min(cur, text.size());
     while (cur > 0 && cur < text.size() && (uint8_t(text[cur]) & 0xC0) == 0x80) cur--;
@@ -89,6 +103,7 @@ bool EditCore::undo() {
     Step s = std::move(undo_.back());
     undo_.pop_back();
     text.replace(s.at, s.added.size(), s.removed);
+    note(s.at, s.added.size(), s.removed.size());
     cur = anchor = std::min(s.cur_before, text.size());
     redo_.push_back(std::move(s));
     seal_ = true;
@@ -99,6 +114,7 @@ bool EditCore::redo() {
     Step s = std::move(redo_.back());
     redo_.pop_back();
     text.replace(s.at, s.removed.size(), s.added);
+    note(s.at, s.removed.size(), s.added.size());
     cur = anchor = std::min(s.cur_after, text.size());
     undo_.push_back(std::move(s));
     seal_ = true;
@@ -409,12 +425,118 @@ Rect TextArea::inner() const {
 
 Size TextArea::measure(float avail_w) { (void)avail_w; return {240, 120}; }
 
-void TextArea::arrange() { if (lay_w_ != inner().w) lines_dirty_ = true; }
+void TextArea::arrange() { if (lay_w_ != inner().w) { lines_dirty_ = true; e_.dirty.full = true; } }
+
+void TextArea::set_font_size(float px) {
+    if (px == font_size) return;
+    font_size = px;
+    lines_dirty_ = true;
+    e_.dirty.full = true;
+    update();
+    reveal_caret();
+}
+void TextArea::set_wrap(bool on) {
+    if (on == wrap) return;
+    wrap = on;
+    hoff_ = 0;
+    lines_dirty_ = true;
+    e_.dirty.full = true;
+    update();
+    reveal_caret();
+}
+
+// the visual lines of one hard line [a, end): wrapped at word boundaries to the width when `wrap`
+// (shaping only to measure)
+void TextArea::wrap_line(size_t a, size_t end, std::vector<VLine> &out) {
+    const std::string &t = e_.text;
+    float s = lay_scale_, w = lay_w_;
+    if (!wrap || end - a < 8) { out.push_back({a, end}); return; }
+    if (end - a < 4096) {   // fast path: a line that fits is shaped once
+        TextLayout l;
+        l.set(std::string_view(t.data() + a, end - a), font_size, Weight::Normal, s);
+        if (l.width() <= w) { out.push_back({a, end}); return; }
+    }
+    size_t p = a;
+    while (p < end) {
+        // the longest prefix [p, lo) that fits; a visual line never holds 4 KB (one very long line, e.g. a
+        // minified file, was shaped whole at every step of the search)
+        size_t lo = p, hi = std::min(end, p + 4096);
+        while (hi < end && (uint8_t(t[hi]) & 0xC0) == 0x80) hi++;
+        while (lo < hi) {
+            size_t mid = lo + (hi - lo + 1) / 2;
+            while (mid < hi && (uint8_t(t[mid]) & 0xC0) == 0x80) mid++;
+            TextLayout m;
+            m.set(std::string_view(t.data() + p, mid - p), font_size, Weight::Normal, s);
+            if (m.width() <= w) lo = mid;
+            else hi = utf8_prev(t, mid);
+        }
+        size_t cut = lo;
+        if (cut < end) {
+            size_t sp = t.rfind(' ', cut);
+            if (sp != std::string::npos && sp > p) cut = sp + 1;
+        }
+        if (cut <= p) cut = utf8_next(t, p);
+        out.push_back({p, cut});
+        p = cut;
+    }
+}
+
+// 0.3.0-13: after an edit only the hard lines it touched are wrapped again; the lines after them move by the
+// length difference. Before, every key shaped the whole document again (with wrap on, a 1 MB text took
+// hundreds of ms per key).
+bool TextArea::rebuild_part() {
+    EditCore::Dirty d = e_.dirty;
+    if (!d.any || d.full || vl_.empty() || lay_scale_ != scale() || lay_w_ != inner().w) return false;
+    const std::string &t = e_.text;
+    size_t a = std::min(d.a, t.size()), b = std::min(std::max(d.b, a), t.size());
+    size_t ns = 0;
+    if (a > 0) { size_t q = t.rfind('\n', a - 1); ns = q == std::string::npos ? 0 : q + 1; }
+    size_t ne = t.find('\n', b);
+    if (ne == std::string::npos) ne = t.size();
+    long old_ne = long(ne) - d.delta;          // the same line end in the text before the edits
+    if (old_ne < long(ns)) return false;
+    size_t i0 = vline_of(ns);
+    if (vl_[i0].a != ns) return false;         // out of step: lay everything out again
+    size_t i1 = i0;
+    while (i1 < vl_.size() && long(vl_[i1].a) <= old_ne) i1++;
+    std::vector<VLine> mid;
+    for (size_t p = ns;;) {
+        size_t nl = t.find('\n', p);
+        size_t end = (nl == std::string::npos || nl > ne) ? ne : nl;
+        wrap_line(p, end, mid);
+        if (end >= ne) break;
+        p = end + 1;
+    }
+    for (size_t i = i1; i < vl_.size(); i++) {
+        vl_[i].a = size_t(long(vl_[i].a) + d.delta);
+        vl_[i].b = size_t(long(vl_[i].b) + d.delta);
+    }
+    vl_.erase(vl_.begin() + long(i0), vl_.begin() + long(i1));
+    vl_.insert(vl_.begin() + long(i0), mid.begin(), mid.end());
+    cache_.clear();
+    e_.dirty = {};
+    lines_dirty_ = false;
+    return true;
+}
 
 void TextArea::rebuild() {
-    // visual lines: hard lines, wrapped at word boundaries to the width when `wrap` (shaping only to measure)
+    if (rebuild_part()) return;
     float s = scale();
     Rect in = inner();
+    if (wrap && in.w < 20) {
+        // no width yet: one visual line per hard line until arrange() gives it one (then it is built again)
+        vl_.clear();
+        cache_.clear();
+        for (size_t a = 0;;) {
+            size_t nl = e_.text.find('\n', a);
+            vl_.push_back({a, nl == std::string::npos ? e_.text.size() : nl});
+            if (nl == std::string::npos) break;
+            a = nl + 1;
+        }
+        lay_w_ = -1;
+        lay_scale_ = s;
+        return;   // lines_dirty_ stays set
+    }
     vl_.clear();
     cache_.clear();
     lay_w_ = in.w;
@@ -423,47 +545,28 @@ void TextArea::rebuild() {
     probe.set("Ag", font_size, Weight::Normal, s);
     lh_ = std::ceil(probe.height() * 1.35f);
     const std::string &t = e_.text;
-    size_t a = 0;
-    for (;;) {
+    for (size_t a = 0;;) {
         size_t nl = t.find('\n', a);
         size_t end = nl == std::string::npos ? t.size() : nl;
-        if (!wrap || end - a < 8) vl_.push_back({a, end});
-        else {
-            // fast path: a line that fits is shaped once
-            TextLayout l;
-            std::string_view para(t.data() + a, end - a);
-            l.set(para, font_size, Weight::Normal, s);
-            if (l.width() <= in.w) vl_.push_back({a, end});
-            else {
-                size_t p = a;
-                while (p < end) {
-                    // the longest prefix [p, lo) that fits
-                    size_t lo = p, hi = end;
-                    while (lo < hi) {
-                        size_t mid = lo + (hi - lo + 1) / 2;
-                        while (mid < hi && (uint8_t(t[mid]) & 0xC0) == 0x80) mid++;
-                        TextLayout m;
-                        m.set(std::string_view(t.data() + p, mid - p), font_size, Weight::Normal, s);
-                        if (m.width() <= in.w) lo = mid;
-                        else hi = utf8_prev(t, mid);
-                    }
-                    size_t cut = lo;
-                    if (cut < end) {
-                        size_t sp = t.rfind(' ', cut);
-                        if (sp != std::string::npos && sp > p) cut = sp + 1;
-                    }
-                    if (cut <= p) cut = utf8_next(t, p);
-                    vl_.push_back({p, cut});
-                    p = cut;
-                }
-            }
-        }
+        wrap_line(a, end, vl_);
         if (nl == std::string::npos) break;
         a = nl + 1;
     }
     if (vl_.empty()) vl_.push_back({0, 0});
+    e_.dirty = {};
     lines_dirty_ = false;
 }
+
+size_t TextArea::line_start(int line) const {
+    size_t p = 0;
+    for (int i = 1; i < line; i++) {
+        size_t nl = e_.text.find('\n', p);
+        if (nl == std::string::npos) break;
+        p = nl + 1;
+    }
+    return p;
+}
+int TextArea::line_count() const { return int(std::count(e_.text.begin(), e_.text.end(), '\n')) + 1; }
 
 const TextLayout &TextArea::layout_of(size_t i) {
     for (auto &p : cache_) if (p.first == vl_[i].a) return p.second;
@@ -495,7 +598,7 @@ size_t TextArea::index_at(float x, float y) {
     if (i < 0) return 0;
     if (size_t(i) >= vl_.size()) return e_.text.size();
     const TextLayout &l = layout_of(size_t(i));
-    size_t b = vl_[size_t(i)].a + std::min(l.hit(x - in.x), vl_[size_t(i)].b - vl_[size_t(i)].a);
+    size_t b = vl_[size_t(i)].a + std::min(l.hit(x - in.x + hoff_), vl_[size_t(i)].b - vl_[size_t(i)].a);
     return b;
 }
 
@@ -568,18 +671,30 @@ void TextArea::moved(bool keep_x) {
 }
 
 void TextArea::reveal_caret() {
-    if (lines_dirty_) rebuild();
     Rect in = inner();
+    // not laid out yet (a tab restored before the window is shown): wrapping at a width of 0 put every character
+    // on a line of its own, which took minutes for a 5 MB text. Done at the first paint instead.
+    if (rect.w <= 0 || in.w < 20) { reveal_pending_ = true; return; }
+    reveal_pending_ = false;
+    if (lines_dirty_) rebuild();
     float y = float(vline_of(e_.cur)) * lh_;
     if (y < off_) off_ = y;
     else if (y + lh_ > off_ + in.h) off_ = y + lh_ - in.h;
     off_ = std::clamp(off_, 0.f, std::max(0.f, content_h() - in.h));
+    if (wrap) { hoff_ = 0; return; }
+    // no wrap: long lines scroll sideways to keep the caret in view
+    size_t li = vline_of(e_.cur);
+    if (li >= vl_.size()) return;
+    float cx = layout_of(li).caret_x(e_.cur - vl_[li].a);
+    if (cx < hoff_ + 8) hoff_ = std::max(0.f, cx - in.w / 3);
+    else if (cx > hoff_ + in.w - 8) hoff_ = cx - in.w + in.w / 3;
 }
 
 void TextArea::paint(Canvas &c, const Rect &dirty) {
     const theme::T &t = theme::get();
     float o = op();
     if (lines_dirty_ || lay_scale_ != c.scale() || lay_w_ != inner().w) rebuild();
+    if (reveal_pending_) reveal_caret();
     bool foc = has_focus();
     if (framed) {
         c.round(rect, T::rMd, t.field().with_alpha(o));
@@ -595,29 +710,46 @@ void TextArea::paint(Canvas &c, const Rect &dirty) {
     size_t first = size_t(std::max(0.f, std::floor((std::max(dirty.y, in.y) - in.y + off_) / lh_)));
     size_t last = std::min(vl_.size(), size_t(std::ceil((std::min(dirty.y + dirty.h, in.y + in.h) - in.y + off_) / lh_)) + 1);
     size_t sa = e_.sel_a(), sb = e_.sel_b();
+    const float x0 = in.x - hoff_;
+    // find matches (sorted): the first one that can reach the first painted line
+    size_t mk = 0;
+    if (!marks.empty() && first < vl_.size()) {
+        size_t from = vl_[first].a;
+        mk = size_t(std::lower_bound(marks.begin(), marks.end(), std::pair<size_t, size_t>{from, 0},
+                                     [](auto &p, auto &q) { return p.second < q.first; }) - marks.begin());
+    }
     for (size_t i = first; i < last; i++) {
         const VLine &v = vl_[i];
         const TextLayout &l = layout_of(i);
         float y = in.y + float(i) * lh_ - off_;
         float bl = y + std::round((lh_ - l.height()) / 2) + l.ascent();
-        if (sa != sb && sb >= v.a && sa <= v.b + 1 && e_.preedit.empty()) {
+        while (mk < marks.size() && marks[mk].second < v.a) mk++;
+        for (size_t m = mk; m < marks.size() && marks[m].first <= v.b; m++) {
+            if (marks[m].first == sa && marks[m].second == sb) continue;   // the current match is the selection
+            size_t a = std::max(marks[m].first, v.a) - v.a, b = std::min(marks[m].second, v.b) - v.a;
+            float xa = l.caret_x(a), xb = l.caret_x(b);
+            if (xa > xb) std::swap(xa, xb);
+            if (xb > xa) c.round({x0 + xa, y + 1, std::max(2.f, xb - xa), lh_ - 2}, 2, t.accent.with_alpha(o * .30f));
+        }
+        // (sa <= v.b, not v.b + 1: a selection that starts at the next line drew a sliver at this line's end)
+        if (sa != sb && sb >= v.a && sa <= v.b && e_.preedit.empty()) {
             size_t a = std::max(sa, v.a) - v.a, b = std::min(sb, v.b) - v.a;
             float xa = l.caret_x(a), xb = l.caret_x(b);
             if (xa > xb) std::swap(xa, xb);
             if (sb > v.b && v.b < e_.text.size()) xb += 6;   // the selected line break
-            if (xb > xa) c.fill({in.x + xa, y, xb - xa, lh_}, t.accent.with_alpha(o * (foc ? .45f : .25f)));
+            if (xb > xa) c.fill({x0 + xa, y, xb - xa, lh_}, t.accent.with_alpha(o * (foc ? .45f : .25f)));
         }
-        c.text(l, in.x, bl, t.text1().with_alpha(o));
+        c.text(l, x0, bl, t.text1().with_alpha(o));
         bool here = e_.cur >= v.a && (e_.cur < v.b || (e_.cur == v.b && (i + 1 == vl_.size() || vl_[i + 1].a > v.b)));
         if (here) {
             size_t off = e_.cur - v.a;
             if (!e_.preedit.empty()) {
                 float pa = l.caret_x(off), pb = l.caret_x(off + e_.preedit.size());
                 if (pa > pb) std::swap(pa, pb);
-                c.fill({in.x + pa, bl + 2, pb - pa, 1}, t.text1().with_alpha(o));
+                c.fill({x0 + pa, bl + 2, pb - pa, 1}, t.text1().with_alpha(o));
                 off += e_.pre_cur >= 0 ? size_t(e_.pre_cur) : e_.preedit.size();
             }
-            caret_ = {in.x + l.caret_x(off), y + (lh_ - std::min(lh_, 18.f)) / 2, 1, std::min(lh_, 18.f)};
+            caret_ = {x0 + l.caret_x(off), y + (lh_ - std::min(lh_, 18.f)) / 2, 1, std::min(lh_, 18.f)};
             if (foc && !read_only) c.fill(caret_, t.text1().with_alpha(o));
         }
     }
@@ -662,8 +794,19 @@ void TextArea::on_double_click(float x, float y) {
     selecting_ = false;
     moved();
 }
-bool TextArea::on_scroll(float, float dy) {
+bool TextArea::on_scroll(float dx, float dy) {
+    if (zoom_wheel && dy != 0 && mod_active("Control") && zoom_wheel(dy)) return true;
     Rect in = inner();
+    if (!wrap) {   // sideways: a horizontal wheel, or Shift + wheel
+        float h = dx != 0 ? dx : (mod_active("Shift") ? dy : 0);
+        if (h != 0) {
+            float n = std::max(0.f, hoff_ + h * 3);
+            if (n == hoff_) return false;
+            hoff_ = n;
+            update();
+            return true;
+        }
+    }
     float mx = std::max(0.f, content_h() - in.h);
     if (mx <= 0) return false;
     float n = std::clamp(off_ + dy * 3, 0.f, mx);

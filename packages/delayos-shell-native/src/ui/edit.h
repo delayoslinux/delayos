@@ -44,6 +44,11 @@ public:
     bool undo();
     bool redo();
     void seal() { seal_ = true; }            // the next edit starts a new undo step
+    bool can_undo() const { return !undo_.empty(); }
+    bool can_redo() const { return !redo_.empty(); }
+    // 0.3.0-13: what changed since the editor last laid its lines out (TextArea re-wraps only those lines)
+    struct Dirty { bool any = false, full = false; size_t a = 0, b = 0; long delta = 0; } dirty;
+    void note(size_t at, size_t removed, size_t added);
 private:
     struct Step { size_t at; std::string removed, added; size_t cur_before, cur_after; };
     std::vector<Step> undo_, redo_;
@@ -111,8 +116,20 @@ public:
     std::string placeholder;
     bool wrap = true, mono = false, framed = true;   // framed: TField look (radius 16)
     float font_size = 13;
+    void set_font_size(float px);             // 0.3.0-13: zoom (re-wraps)
+    void set_wrap(bool on);                   // 0.3.0-13: off = long lines scroll sideways
+    bool can_undo() const { return e_.can_undo(); }
+    bool can_redo() const { return e_.can_redo(); }
+    bool has_selection() const { return e_.has_sel(); }
+    std::string selected() const { return e_.selected(); }
+    size_t line_start(int line) const;        // byte offset of a 1-based hard line (clamped)
+    int line_count() const;
+    // other find matches, drawn as soft accent boxes (byte ranges; the current one is the selection)
+    std::vector<std::pair<size_t, size_t>> marks;
+    void set_marks(std::vector<std::pair<size_t, size_t>> m) { marks = std::move(m); update(); }
     std::function<void()> changed;
     std::function<void()> cursor_moved;       // status bars (line:column)
+    std::function<bool(float dy)> zoom_wheel; // Ctrl + wheel (Notepad zoom); true = taken
     // caret position as line / column (1-based, columns in characters)
     int line() const;
     int column() const;
@@ -143,7 +160,7 @@ public:
     bool on_scroll(float dx, float dy) override;
     bool on_key(const KeyEvent &e) override;
     void on_focus(bool on) override;
-    void on_theme() override { lines_dirty_ = true; }
+    void on_theme() override { lines_dirty_ = true; e_.dirty.full = true; }
     // Editable
     const std::string &surrounding() const override;
     size_t surrounding_cursor() const override;
@@ -156,12 +173,14 @@ private:
     EditCore e_;
     std::vector<VLine> vl_;                    // visual lines (all of them; shaping happens only for visible ones)
     std::vector<std::pair<size_t, TextLayout>> cache_;   // visual line start -> layout, for the lines on screen
-    float lh_ = 18, off_ = 0, want_x_ = -1, lay_scale_ = 0, lay_w_ = -1;
-    bool lines_dirty_ = true, selecting_ = false;
+    float lh_ = 18, off_ = 0, hoff_ = 0, want_x_ = -1, lay_scale_ = 0, lay_w_ = -1;
+    bool lines_dirty_ = true, selecting_ = false, reveal_pending_ = false;
     Rect caret_{};
     mutable std::string sur_;
     Anim bar_;
     void rebuild();
+    void wrap_line(size_t a, size_t end, std::vector<VLine> &out);
+    bool rebuild_part();
     const TextLayout &layout_of(size_t i);
     size_t vline_of(size_t byte) const;
     size_t index_at(float x, float y);
