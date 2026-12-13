@@ -42,6 +42,26 @@ struct T {
     Color popupRim() const { return dark ? Color::white(.09f) : Color::black(.10f); }
     // TH-03: accent derived colours
     Color accentSoft() const { return accent.with_alpha(.22f); }
+    // DelayUI Theme.qml tokens for app windows (libdelayui)
+    Color sidebar() const { return dark ? Color::rgb(0x1A1A1D) : Color::rgb(0xEEEEF1); }
+    Color cardHover() const { return dark ? Color::rgb(0x323236) : Color::rgb(0xF5F5F7); }
+    Color card2() const { return dark ? Color::rgb(0x37373C) : Color::rgb(0xE9E9EC); }
+    Color field() const { return dark ? Color::rgb(0x2D2D31) : Color::rgb(0xFFFFFF); }
+    Color fieldBorder() const { return dark ? Color::white(.08f) : Color::black(.12f); }
+    Color fieldHoverBorder() const { return dark ? Color::white(.14f) : Color::black(.22f); }
+    Color toggleOffTrack() const { return dark ? Color::rgb(0x3A3A3F) : Color::rgb(0xD6D6DB); }
+    Color toggleOffKnob() const { return Color::rgb(0xA0A0A7); }
+    Color sliderTrack() const { return dark ? Color::rgb(0x5A5A60) : Color::rgb(0xC2C2C8); }
+    Color iconTile() const { return dark ? Color::rgb(0x303034) : Color::rgb(0xEAEAED); }
+    Color pill() const { return dark ? Color::rgb(0x303034) : Color::rgb(0xE9E9EC); }
+    Color key() const { return dark ? Color::rgb(0x2D2D31) : Color::rgb(0xFFFFFF); }
+    Color keyHover() const { return dark ? Color::rgb(0x353539) : Color::rgb(0xF5F5F7); }
+    Color buttonHover() const { return dark ? Color::white(.12f) : Color::black(.10f); }
+    Color success() const { return Color::rgb(0x3FB27F); }
+    Color danger() const { return Color::rgb(0xD93F3F); }
+    Color dangerText() const { return Color::rgb(0xF7706B); }
+    Color scrim() const { return Color::black(.45f); }
+    Color accentBorder() const { return accent.with_alpha(.60f); }
     Color accentText() const {
         if (!dark) return accent;
         auto mix = [](uint8_t c) { return uint8_t(c + (255 - c) * .32f + .5f); };
@@ -71,6 +91,8 @@ void focus_ring(Canvas &c, const Rect &r, float radius, float settle = 1.f);
 // PerfModeSync (S4): sets perf_mode and re-derives motion; does not emit `changed` (the caller does)
 void set_perf_mode(std::string_view m);
 extern Signal<> changed;
+// libdelayui apps: true = do not touch the desktop look when the colour scheme flips (only the shell does that)
+extern bool app_mode;
 // cubic ease-out used everywhere for 0..1 progress
 inline float ease_out(float t) { t = t < 0 ? 0 : t > 1 ? 1 : t; float u = 1 - t; return 1 - u * u * u; }
 // CSS cubic-bezier(x1, y1, x2, y2) at progress t (TH-06: easeOut (0.2, 0.8, 0.2, 1), easeSpring (0.3, 1.3, 0.55, 1))

@@ -1,0 +1,604 @@
+// 하는 일: libdelayui 앱 창. 위젯 나무 배치/그리기, 마우스·키보드·휠·끌어 놓기를 알맞은 위젯에 보내기,
+//          초점(Tab), 풍선 도움말(600 ms), 토스트, 창 안 메뉴/대화상자 층, 입력기(text-input-v3) 연결.
+// 부르는 곳: ui/window.h 를 쓰는 앱, ui/app.cpp (마지막 창이 닫히면 끝).
+#include "ui/window.h"
+#include "core/log.h"
+#include "core/loop.h"
+#include "gfx/glyphs.h"
+#include "ui/app.h"
+#include "ui/controls.h"
+#include "ui/edit.h"
+#include "ui/theme.h"
+#include "cursor-shape-v1-client-protocol.h"
+#include "text-input-unstable-v3-client-protocol.h"
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <linux/input-event-codes.h>
+#include <xkbcommon/xkbcommon-keysyms.h>
+
+namespace ds::ui {
+
+float Window::paint_opacity = 1.f;
+
+// ---------------------------------------------------------------- input method (one text-input per app)
+namespace {
+zwp_text_input_v3 *g_ti = nullptr;
+wl_surface *g_ti_on = nullptr;
+bool g_ti_enabled = false;
+uint32_t g_ti_commits = 0;
+std::string p_pre, p_commit;
+int p_pre_cur = -1;
+uint32_t p_del_b = 0, p_del_a = 0;
+bool p_has_pre = false;
+
+Window *win_of(wl_surface *s) { return s ? static_cast<Window *>(static_cast<Surface *>(wl_surface_get_user_data(s))) : nullptr; }
+Editable *editor_of(Window *w) {
+    if (!w || !w->focused()) return nullptr;
+    Editable *e = w->focused()->as_editable();
+    return e && !e->read_only && e->enabled ? e : nullptr;
+}
+void ti_send(Editable *e) {
+    const std::string &t = e->surrounding();
+    size_t cur = e->surrounding_cursor();
+    // the protocol allows 4000 bytes: a window around the caret
+    size_t a = cur > 1500 ? cur - 1500 : 0;
+    while (a > 0 && (uint8_t(t[a]) & 0xC0) == 0x80) a--;
+    size_t b = std::min(t.size(), a + 3000);
+    while (b < t.size() && (uint8_t(t[b]) & 0xC0) == 0x80) b--;
+    std::string sur = t.substr(a, b - a);
+    int32_t c = int32_t(std::min(cur - a, sur.size()));
+    zwp_text_input_v3_set_surrounding_text(g_ti, sur.c_str(), c, c);
+    uint32_t hint = e->purpose == ZWP_TEXT_INPUT_V3_CONTENT_PURPOSE_PASSWORD
+        ? ZWP_TEXT_INPUT_V3_CONTENT_HINT_HIDDEN_TEXT | ZWP_TEXT_INPUT_V3_CONTENT_HINT_SENSITIVE_DATA : ZWP_TEXT_INPUT_V3_CONTENT_HINT_NONE;
+    zwp_text_input_v3_set_content_type(g_ti, hint, uint32_t(e->purpose));
+    Rect r = e->caret();
+    zwp_text_input_v3_set_cursor_rectangle(g_ti, int32_t(r.x), int32_t(r.y), int32_t(std::max(1.f, r.w)), int32_t(std::max(1.f, r.h)));
+}
+void ti_disable() {
+    if (!g_ti_enabled) return;
+    zwp_text_input_v3_disable(g_ti);
+    zwp_text_input_v3_commit(g_ti);
+    g_ti_commits++;
+    g_ti_enabled = false;
+}
+void ti_sync(Window *w) {
+    if (!g_ti || !g_ti_on || !w || w->wl() != g_ti_on) return;
+    Editable *e = editor_of(w);
+    if (!e) { ti_disable(); return; }
+    if (!g_ti_enabled) zwp_text_input_v3_enable(g_ti);
+    g_ti_enabled = true;
+    ti_send(e);
+    zwp_text_input_v3_commit(g_ti);
+    g_ti_commits++;
+}
+void t_enter(void *, zwp_text_input_v3 *, wl_surface *s) { g_ti_on = s; ti_sync(win_of(s)); }
+void t_leave(void *, zwp_text_input_v3 *, wl_surface *s) {
+    if (g_ti_on == s) g_ti_on = nullptr;
+    ti_disable();
+    if (Editable *e = editor_of(win_of(s))) e->ime_preedit({}, -1);
+}
+void t_preedit(void *, zwp_text_input_v3 *, const char *t, int32_t begin, int32_t) {
+    p_has_pre = t && *t;
+    p_pre = t ? t : "";
+    p_pre_cur = begin;
+}
+void t_commit(void *, zwp_text_input_v3 *, const char *t) { p_commit = t ? t : ""; }
+void t_delete(void *, zwp_text_input_v3 *, uint32_t b, uint32_t a) { p_del_b = b; p_del_a = a; }
+void t_done(void *, zwp_text_input_v3 *, uint32_t serial) {
+    Window *w = win_of(g_ti_on);
+    Editable *e = g_ti_enabled ? editor_of(w) : nullptr;
+    bool had = !p_commit.empty() || p_has_pre || p_del_b || p_del_a;
+    if (e && had) {
+        perf_mark_input();
+        g_input_urgent = true;
+        if (p_del_b || p_del_a) e->ime_delete(p_del_b, p_del_a);
+        if (!p_commit.empty()) { e->ime_preedit({}, -1); e->ime_commit(p_commit); }
+        e->ime_preedit(p_has_pre ? p_pre : std::string(), p_pre_cur);
+        g_input_urgent = false;
+    } else if (e && !p_has_pre) e->ime_preedit({}, -1);
+    p_pre.clear(); p_commit.clear(); p_has_pre = false; p_pre_cur = -1; p_del_b = p_del_a = 0;
+    if (had && e && serial == g_ti_commits) { ti_send(e); zwp_text_input_v3_commit(g_ti); g_ti_commits++; }
+}
+zwp_text_input_v3_listener ti_listener() {
+    zwp_text_input_v3_listener l{};
+    l.enter = t_enter; l.leave = t_leave; l.preedit_string = t_preedit; l.commit_string = t_commit;
+    l.delete_surrounding_text = t_delete; l.done = t_done;
+    return l;
+}
+const zwp_text_input_v3_listener g_ti_l = ti_listener();
+void ti_ensure() {
+    if (g_ti) return;
+    Wl &w = Wl::get();
+    if (!w.text_input_mgr || !w.seat) return;
+    g_ti = zwp_text_input_manager_v3_get_text_input(w.text_input_mgr, w.seat);
+    zwp_text_input_v3_add_listener(g_ti, &g_ti_l, nullptr);
+}
+
+std::vector<Window *> g_windows;
+
+bool in_tree(const Widget *w, const Widget *root) {
+    for (; w; w = w->parent()) if (w == root) return true;
+    return false;
+}
+bool tree_enabled(const Widget *w) {
+    for (; w; w = w->parent()) if (!w->enabled || !w->visible) return false;
+    return true;
+}
+} // namespace
+
+const std::vector<Window *> &Window::all() { return g_windows; }
+
+// ---------------------------------------------------------------- Window
+static LayerSpec window_spec(const std::string &title, const std::string &app_id, int w, int h) {
+    LayerSpec s;
+    s.toplevel = true;
+    s.title = title;
+    s.app_id = app_id;
+    s.width = w;
+    s.height = h;
+    s.keyboard = LayerSpec::KbOnDemand;
+    return s;
+}
+
+Window::Window(const std::string &title, const std::string &app_id, int w, int h) : Surface(window_spec(title, app_id, w, h)) {
+    g_windows.push_back(this);
+    theme_conn_ = theme::changed.connect([this] {
+        if (root_) root_->theme_changed_tree();
+        for (auto *o : overlays_) o->theme_changed_tree();
+        tip_lay_ = TextLayout();
+        toast_.lay = TextLayout();
+        invalidate();
+    });
+}
+
+Window::~Window() {
+    theme::changed.disconnect(theme_conn_);
+    if (tip_timer_ >= 0) Loop::get().cancel(tip_timer_);
+    if (toast_.timer >= 0) Loop::get().cancel(toast_.timer);
+    if (g_ti_on == wl()) { ti_disable(); g_ti_on = nullptr; }
+    auto ov = std::move(overlays_);
+    overlays_.clear();
+    for (auto *o : ov) delete o;
+    delete root_;
+    root_ = nullptr;
+    g_windows.erase(std::remove(g_windows.begin(), g_windows.end(), this), g_windows.end());
+}
+
+void Window::set_root(Widget *w) {
+    if (root_) { Widget *old = root_; root_ = nullptr; delete old; }
+    root_ = w;
+    if (w) { w->parent_ = nullptr; w->win_ = this; }
+    request_layout();
+}
+
+void Window::close() {
+    hide();
+    tooltip_hide();
+    Loop::get().defer([] { app::window_closed(); });
+}
+
+void Window::close_requested() {
+    if (on_close && !on_close()) return;
+    close();
+}
+
+void Window::state_changed() { if (root_) root_->update(); }
+
+void Window::set_focus(Widget *w, bool by_keyboard) {
+    if (w && !w->focusable()) w = nullptr;
+    kb_focus_ = by_keyboard;
+    if (w == focus_) { if (w) w->update(); return; }
+    Widget *old = focus_;
+    focus_ = w;
+    if (old) { old->on_focus(false); old->update(); }
+    if (w) { w->on_focus(true); w->update(); if (by_keyboard) w->ensure_visible(); }
+    ti_ensure();
+    ti_sync(this);
+}
+
+void Window::collect_focusable(Widget *w, std::vector<Widget *> &out) {
+    if (!w->visible || !w->enabled) return;
+    if (w->focusable()) out.push_back(w);
+    for (auto *k : w->children()) collect_focusable(k, out);
+}
+
+void Window::focus_next(bool forward) {
+    std::vector<Widget *> v;
+    // a modal overlay keeps Tab inside itself
+    Widget *scope = root_;
+    for (size_t i = overlays_.size(); i-- > 0;) if (!overlays_[i]->closing) { scope = overlays_[i]; break; }
+    if (!scope) return;
+    collect_focusable(scope, v);
+    if (v.empty()) return;
+    auto it = std::find(v.begin(), v.end(), focus_);
+    size_t i;
+    if (it == v.end()) i = forward ? 0 : v.size() - 1;
+    else {
+        i = size_t(it - v.begin());
+        i = forward ? (i + 1) % v.size() : (i + v.size() - 1) % v.size();
+    }
+    set_focus(v[i], true);
+}
+
+void Window::ime_update() { ti_sync(this); }
+
+void Window::push_overlay(Overlay *o) {
+    tooltip_hide();
+    o->parent_ = nullptr;
+    o->win_ = this;
+    overlays_.push_back(o);
+    o->layout_in({0, 0, float(w_), float(h_)});
+    o->show_anim.set(0);
+    o->show_anim.go(o, 1, theme::T::popMs);
+    if (press_) { press_ = nullptr; }
+    hover_at(mx_, my_);
+    invalidate();
+}
+
+void Window::pop_overlay(Overlay *o) {
+    auto it = std::find(overlays_.begin(), overlays_.end(), o);
+    if (it == overlays_.end()) return;
+    overlays_.erase(it);
+    invalidate(o->rect);
+    if (o->modal) invalidate();
+    // focus inside the overlay goes back to the content
+    if (focus_ && in_tree(focus_, o)) { focus_ = nullptr; }
+    if (hover_ && in_tree(hover_, o)) hover_ = nullptr;
+    if (press_ && in_tree(press_, o)) press_ = nullptr;
+    auto cb = std::move(o->closed);
+    delete o;
+    if (cb) cb();
+    hover_at(mx_, my_);
+}
+
+void Window::add_anim(Anim *a) {
+    if (std::find(anims_.begin(), anims_.end(), a) == anims_.end()) anims_.push_back(a);
+}
+void Window::remove_anim(Anim *a) { anims_.erase(std::remove(anims_.begin(), anims_.end(), a), anims_.end()); }
+
+void Window::widget_gone(Widget *w) {
+    if (focus_ == w) { focus_ = nullptr; ti_sync(this); }
+    if (hover_ == w) hover_ = w->parent_;
+    if (press_ == w) press_ = nullptr;
+    if (drop_w_ == w) drop_w_ = nullptr;
+    if (tip_w_ == w) tooltip_hide();
+    for (auto *a : anims_) if (a->owner == w) a->owner = nullptr;
+}
+
+void Window::layout_now() {
+    layout_dirty_ = false;
+    Rect all{0, 0, float(w_), float(h_)};
+    if (root_) root_->place(all);
+    for (auto *o : overlays_) o->layout_in(all);
+}
+
+void Window::resized() { layout_dirty_ = true; }
+
+bool Window::animating() {
+    uint64_t now = Loop::now_us();
+    auto copy = anims_;
+    for (auto *a : copy)
+        if (std::find(anims_.begin(), anims_.end(), a) != anims_.end() && !a->tick(now)) remove_anim(a);
+    return false;   // partial repaints only: every running Anim invalidated its owner
+}
+
+void Window::paint(Canvas &c, const Rect &dirty) {
+    if (layout_dirty_) { layout_now(); invalidate(); }
+    const auto &t = theme::get();
+    c.fill_src(dirty, t.windowBg());
+    paint_opacity = 1.f;
+    if (root_ && root_->visible) root_->paint(c, dirty);
+    for (auto *o : overlays_) {
+        float a = std::clamp(o->show_anim.v(), 0.f, 1.f);
+        if (o->modal) c.fill(dirty, t.scrim().with_alpha(a));
+        paint_opacity = a;
+        if (o->visible) o->paint(c, dirty);
+        paint_opacity = 1.f;
+    }
+    if (!tip_text_.empty()) {
+        Rect r = tip_rect_;
+        c.round(r, theme::T::rSm, t.popupBg());
+        c.border(r, theme::T::rSm, 1, t.popupRim());
+        const TextLayout &l = tip_lay_;
+        c.text(l, r.x + 9, r.y + 6 + l.ascent(), t.text1());
+    }
+    paint_toast(c);
+}
+
+void Window::paint_toast(Canvas &c) {
+    if (toast_.text.empty()) return;
+    float a = toast_.a.v();
+    if (a <= 0) { if (!toast_.a.running()) toast_.text.clear(); return; }
+    const auto &t = theme::get();
+    float s = scale();
+    if (!toast_.lay.same(toast_.text, theme::T::fsBody, Weight::Normal, s)) toast_.lay.set(toast_.text, theme::T::fsBody, Weight::Normal, s);
+    float iw = toast_.glyph.empty() ? 0 : 16 + 8;
+    float w = toast_.lay.width() + iw + 32, h = 39;
+    float y = float(h_) - 24 - h + (1 - a) * 30;
+    Rect r{std::round((float(w_) - w) / 2), std::round(y), std::ceil(w), h};
+    c.round({r.x, r.y + 4, r.w, r.h + 2}, h / 2, Color::black(.25f * a));
+    c.round(r, h / 2, t.popupBg().with_alpha(a));
+    c.border(r, h / 2, 1, t.popupRim().with_alpha(a));
+    float x = r.x + 16;
+    if (!toast_.glyph.empty()) {
+        draw_glyph(c, toast_.glyph, x + 8, r.y + h / 2, 16, t.success().with_alpha(a));
+        x += iw;
+    }
+    c.text(toast_.lay, x, r.y + (h - toast_.lay.height()) / 2 + toast_.lay.ascent(), t.text1().with_alpha(a));
+}
+
+void Window::toast(const std::string &text, const std::string &glyph) {
+    if (toast_.timer >= 0) Loop::get().cancel(toast_.timer);
+    invalidate({0, float(h_) - 120, float(w_), 120});
+    toast_.text = text;
+    toast_.glyph = glyph;
+    if (!root_) return;
+    toast_.a.go(root_, 1, theme::T::popMs + 10);
+    invalidate({0, float(h_) - 120, float(w_), 120});
+    toast_.timer = Loop::get().after(2200, [this] {
+        toast_.timer = -1;
+        toast_.a.go(root_, 0, 160);
+        invalidate({0, float(h_) - 120, float(w_), 120});
+    });
+}
+
+// ---------------------------------------------------------------- tooltip
+void Window::tooltip_hide() {
+    if (tip_timer_ >= 0) { Loop::get().cancel(tip_timer_); tip_timer_ = -1; }
+    if (!tip_text_.empty()) { invalidate(tip_rect_); tip_text_.clear(); }
+    tip_w_ = nullptr;
+}
+
+void Window::tooltip_arm(Widget *w) {
+    if (w == tip_w_) return;
+    tooltip_hide();
+    while (w && w->tip.empty()) w = w->parent();
+    if (!w) return;
+    tip_w_ = w;
+    tip_timer_ = Loop::get().after(600, [this] {
+        tip_timer_ = -1;
+        if (!tip_w_ || press_) return;
+        tip_text_ = tip_w_->tip;
+        tip_lay_.set(tip_text_, theme::T::fsSmall, Weight::Normal, scale());
+        float w = std::ceil(tip_lay_.width() + 18), h = std::ceil(tip_lay_.height() + 12);
+        Rect a = tip_w_->rect;
+        float x = std::clamp(a.x + (a.w - w) / 2, 4.f, std::max(4.f, float(w_) - w - 4));
+        float y = a.y + a.h + 6;
+        if (y + h > float(h_) - 4) y = a.y - h - 6;
+        tip_rect_ = {std::round(x), std::round(y), w, h};
+        invalidate(tip_rect_);
+    });
+}
+
+// ---------------------------------------------------------------- input
+Widget *Window::target_at(float x, float y) {
+    if (!overlays_.empty()) {
+        for (size_t i = overlays_.size(); i-- > 0;) {
+            Overlay *o = overlays_[i];
+            if (o->closing) continue;
+            if (Widget *h = o->hit(x, y)) return h;
+            if (o->modal) return nullptr;
+        }
+        return nullptr;   // menus open: the content under them gets no hover/press
+    }
+    return root_ ? root_->hit(x, y) : nullptr;
+}
+
+void Window::hover_at(float x, float y) {
+    Widget *h = (x < 0 || y < 0) ? nullptr : target_at(x, y);
+    if (h != hover_) {
+        // leave the widgets no longer under the pointer, then enter the new ones (outermost first)
+        std::vector<Widget *> oldc, newc;
+        for (Widget *w = hover_; w; w = w->parent()) oldc.push_back(w);
+        for (Widget *w = h; w; w = w->parent()) newc.push_back(w);
+        hover_ = h;
+        for (auto *w : oldc) if (std::find(newc.begin(), newc.end(), w) == newc.end()) w->on_hover(false);
+        for (size_t i = newc.size(); i-- > 0;)
+            if (std::find(oldc.begin(), oldc.end(), newc[i]) == oldc.end()) newc[i]->on_hover(true);
+        tooltip_arm(h);
+        uint32_t shape = 0;
+        for (Widget *w = h; w && !shape; w = w->parent()) if (tree_enabled(w)) shape = w->cursor_shape();
+        Wl::get().set_cursor(shape ? shape : uint32_t(WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_DEFAULT));
+    }
+    for (Widget *w = h; w; w = w->parent()) w->on_move(x, y);
+}
+
+void Window::pointer_enter(float x, float y) { mx_ = x; my_ = y; hover_at(x, y); }
+
+void Window::pointer_motion(float x, float y) {
+    mx_ = x; my_ = y;
+    if (press_) { press_->on_drag(x, y); return; }
+    hover_at(x, y);
+}
+
+void Window::pointer_leave() {
+    mx_ = my_ = -1;
+    if (!press_) hover_at(-1, -1);
+    tooltip_hide();
+}
+
+void Window::pointer_button(uint32_t button, bool down, float x, float y) {
+    mx_ = x; my_ = y;
+    int b = int(button);
+    if (down) {
+        tooltip_hide();
+        if (press_) return;   // a second button while one is held
+        Widget *h = target_at(x, y);
+        if (!h && !overlays_.empty()) {
+            // a click outside the open menus closes them (and is used up)
+            for (size_t i = overlays_.size(); i-- > 0;) {
+                Overlay *o = overlays_[i];
+                if (o->modal) break;
+                if (!o->closing) o->dismiss();
+            }
+            return;
+        }
+        // the first focusable widget under the pointer takes the focus
+        for (Widget *w = h; w; w = w->parent())
+            if (w->focusable() && tree_enabled(w)) { if (w != focus_) set_focus(w, false); else kb_focus_ = false; break; }
+        for (Widget *w = h; w; w = w->parent()) {
+            if (!tree_enabled(w)) break;
+            if (w->on_press(x, y, b)) { press_ = w; press_btn_ = b; break; }
+        }
+        if (press_ && b == BTN_LEFT) {
+            uint64_t now = Loop::now_us();
+            if (now - last_click_us_ < 400000 && std::fabs(x - last_click_x_) < 5 && std::fabs(y - last_click_y_) < 5) {
+                press_->on_double_click(x, y);
+                last_click_us_ = 0;
+            } else { last_click_us_ = now; last_click_x_ = x; last_click_y_ = y; }
+        }
+        press_x_ = x; press_y_ = y;
+        if (press_) press_->update();
+        return;
+    }
+    if (!press_ || b != press_btn_) return;
+    Widget *w = press_;
+    press_ = nullptr;
+    w->on_release(x, y, b);
+    // a click: released on the widget that took the press (or one of its children)
+    if (std::find(g_windows.begin(), g_windows.end(), this) == g_windows.end()) return;
+    Widget *h = target_at(x, y);
+    bool on = false;
+    for (Widget *p = h; p; p = p->parent()) if (p == w) { on = true; break; }
+    if (on && tree_enabled(w)) w->on_click(x, y, b);
+    hover_at(mx_, my_);
+}
+
+void Window::pointer_axis(float dx, float dy) {
+    tooltip_hide();
+    for (Widget *w = target_at(mx_, my_); w; w = w->parent()) {
+        if (!tree_enabled(w)) break;
+        if (w->on_scroll(dx, dy)) break;
+    }
+    hover_at(mx_, my_);
+}
+
+void Window::key(const KeyEvent &e) {
+    if (e.pressed) tooltip_hide();
+    Overlay *top = nullptr;
+    for (size_t i = overlays_.size(); i-- > 0;) if (!overlays_[i]->closing) { top = overlays_[i]; break; }
+    // 1. the focused widget and its parents (inside the top overlay when one is open)
+    if (focus_ && (!top || in_tree(focus_, top)))
+        for (Widget *w = focus_; w; w = w->parent()) {
+            if (!tree_enabled(w)) break;
+            if (w->on_key(e)) return;
+        }
+    if (!e.pressed) return;
+    // 2. the overlay (Escape, arrows in menus)
+    if (top && top->key(e)) return;
+    // 3. Tab moves the focus
+    if (e.sym == XKB_KEY_Tab || e.sym == XKB_KEY_ISO_Left_Tab) {
+        if (!e.ctrl && !e.alt) { focus_next(!(e.shift || e.sym == XKB_KEY_ISO_Left_Tab)); return; }
+    }
+    if (top && top->modal) return;
+    // 4. window shortcuts
+    if (on_key) on_key(e);
+}
+
+void Window::keyboard_enter() {
+    kb_in_ = true;
+    ti_ensure();
+    if (focus_) focus_->update();
+    if (!focus_ && root_) {
+        // the first text field gets the focus when nothing has it (like Qt's focus: true on a search field)
+    }
+}
+
+void Window::keyboard_leave() {
+    kb_in_ = false;
+    if (focus_) focus_->update();
+    tooltip_hide();
+}
+
+// ---------------------------------------------------------------- drag and drop onto the window
+static Widget *drop_target(Widget *h, const std::vector<std::string> &mimes, std::string &type) {
+    for (Widget *w = h; w; w = w->parent())
+        if (tree_enabled(w) && w->on_drop_enter(mimes)) { type = w->drop_type(mimes); if (!type.empty()) return w; w->on_drop_leave(); }
+    return nullptr;
+}
+
+static std::vector<std::string> g_drop_mimes;
+
+bool Window::drop_enter(float x, float y, const std::vector<std::string> &mimes) {
+    g_drop_mimes = mimes;
+    std::string type;
+    drop_w_ = drop_target(target_at(x, y), mimes, type);
+    if (drop_w_) { drop_mime = type; return drop_w_->on_drop_motion(x, y); }
+    if (on_files_dropped)
+        for (auto &m : mimes) if (m == "text/uri-list") { drop_mime = m; return true; }
+    return false;
+}
+
+bool Window::drop_motion(float x, float y) {
+    std::string type;
+    Widget *h = target_at(x, y);
+    bool same = false;
+    for (Widget *w = h; w; w = w->parent()) if (w == drop_w_) { same = true; break; }
+    if (!same) {
+        if (drop_w_) drop_w_->on_drop_leave();
+        drop_w_ = drop_target(h, g_drop_mimes, type);
+        if (drop_w_) drop_mime = type;
+        else if (on_files_dropped) drop_mime = "text/uri-list";
+    }
+    if (drop_w_) return drop_w_->on_drop_motion(x, y);
+    if (on_files_dropped) for (auto &m : g_drop_mimes) if (m == "text/uri-list") return true;
+    return false;
+}
+
+void Window::drop_leave() {
+    if (drop_w_) drop_w_->on_drop_leave();
+    drop_w_ = nullptr;
+}
+
+void Window::drop(const std::string &mime, const std::string &data, float x, float y) {
+    if (drop_w_) { Widget *w = drop_w_; drop_w_ = nullptr; w->on_drop(mime, data, x, y); w->on_drop_leave(); return; }
+    if (on_files_dropped && mime == "text/uri-list") {
+        std::vector<std::string> uris;
+        size_t a = 0;
+        while (a < data.size()) {
+            size_t b = data.find('\n', a);
+            if (b == std::string::npos) b = data.size();
+            std::string l = data.substr(a, b - a);
+            if (!l.empty() && l.back() == '\r') l.pop_back();
+            if (!l.empty() && l[0] != '#') uris.push_back(l);
+            a = b + 1;
+        }
+        on_files_dropped(uris);
+    }
+}
+
+// ---------------------------------------------------------------- Overlay
+void Overlay::position(const Rect &win) {
+    Size s = preferred(this, std::min(win.w - 32, 640.f));
+    rect = {std::round(win.x + (win.w - s.w) / 2), std::round(win.y + (win.h - s.h) / 2), s.w, s.h};
+}
+
+void Overlay::layout_in(const Rect &win) {
+    position(win);
+    arrange();
+}
+
+void Overlay::dismiss() {
+    if (closing) return;
+    closing = true;
+    Window *w = window();
+    if (!w) return;
+    w->tooltip_hide();
+    show_anim.go(this, 0, theme::T::closeMs);
+    int ms = theme::get().ms(theme::T::closeMs);
+    Overlay *self = this;
+    auto pop = [w, self] {
+        if (std::find(g_windows.begin(), g_windows.end(), w) == g_windows.end()) return;
+        for (auto *o : w->overlays()) if (o == self) { w->pop_overlay(self); return; }
+    };
+    if (ms <= 0) Loop::get().defer(pop);
+    else Loop::get().after(ms + 8, pop);
+}
+
+bool Overlay::key(const KeyEvent &e) {
+    if (e.sym == XKB_KEY_Escape) { dismiss(); return true; }
+    return modal;   // a dialog keeps every other key from the content
+}
+
+} // namespace ds::ui

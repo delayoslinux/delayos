@@ -23,6 +23,13 @@ const Entry *find(std::string_view n) {
     for (auto &e : table) if (n == e.name) return &e;
     return nullptr;
 }
+const Entry ui_table[] = {
+#include "ui-icon-table.inc"
+};
+const Entry *find_ui(std::string_view n) {
+    for (auto &e : ui_table) if (n == e.name) return &e;
+    return nullptr;
+}
 const IconEntry *find_icon(std::string_view n) {
     for (auto &e : icons) if (n == e.name) return &e;
     return nullptr;
@@ -47,6 +54,7 @@ void filled(std::string &svg, const char *d, const char *op) {
 }
 
 bool has(std::string_view name, Set set) {
+    if (set == Set::UI && find_ui(name)) return true;
     if (set == Set::Glyphs) return find(name);
     if (set == Set::Icons) return find_icon(name) || find(name);
     return find(name) || find_icon(name);
@@ -58,7 +66,9 @@ pixman_image_t *mask(std::string_view name, int px, float stroke, Set set) {
     snprintf(key, sizeof key, "%d:%.*s@%d/%.2f", int(set), int(name.size()), name.data(), px, double(stroke));
     auto it = cache.find(key);
     if (it != cache.end()) return it->second;
-    const Entry *e = set == Set::Icons && find_icon(name) ? nullptr : find(name);
+    const Entry *e = set == Set::UI ? find_ui(name) : nullptr;
+    if (set == Set::UI && !e) set = Set::Auto;
+    if (!e) e = set == Set::Icons && find_icon(name) ? nullptr : find(name);
     const IconEntry *ic = e || set == Set::Glyphs ? nullptr : find_icon(name);
     if (!e && !ic) return nullptr;
     std::string svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='24' height='24'>";

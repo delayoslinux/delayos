@@ -49,13 +49,16 @@ protocols = [
   plasma_dir / 'blur.xml',
   plasma_dir / 'shadow.xml',                         # PW-02: KWin draws the popup shadow
   wp_dir / 'staging/xdg-activation/xdg-activation-v1.xml',   # AL-01: launched apps get the focus
+  wp_dir / 'unstable/xdg-decoration/xdg-decoration-unstable-v1.xml',   # libdelayui: the KWin title bar on app windows
 ]
-proto_src = []
+# the interfaces live in libdelayui (public-code: exported), the shell uses its headers
+proto_c = []
+proto_h = []
 foreach xml : protocols
   name = fs.stem(xml)
-  proto_src += custom_target(name + '-c', input: xml, output: name + '-protocol.c',
-    command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'])
-  proto_src += custom_target(name + '-h', input: xml, output: name + '-client-protocol.h',
+  proto_c += custom_target(name + '-c', input: xml, output: name + '-protocol.c',
+    command: [wayland_scanner, 'public-code', '@INPUT@', '@OUTPUT@'])
+  proto_h += custom_target(name + '-h', input: xml, output: name + '-client-protocol.h',
     command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'])
 endforeach
 
@@ -67,9 +70,14 @@ endif
 icons_js = meson.project_source_root() / '../../profile/airootfs/usr/lib/qt6/qml/DelayShell/icons.js'
 glyph_table = custom_target('glyph-table', input: [glyphs_js, icons_js], output: ['glyph-table.inc', 'icon-table.inc'],
   command: [find_program('python3'), files('tools/glyphs2cpp.py'), '@INPUT0@', '@OUTPUT0@', '@INPUT1@', '@OUTPUT1@'])
+# DelayUI/icons.js: the line icons of the QML apps (TIcon), for libdelayui apps (glyph::Set::UI)
+ui_icons_js = meson.project_source_root() / '../../profile/airootfs/usr/lib/qt6/qml/DelayUI/icons.js'
+ui_icon_table = custom_target('ui-icon-table', input: ui_icons_js, output: 'ui-icon-table.inc',
+  command: [find_program('python3'), files('tools/glyphs2cpp.py'), '@INPUT@', '@OUTPUT@'])
 
 inc = include_directories('src')
 src = []
+lib_src = []   # libdelayui: core/wl/gfx/ui toolkit shared with the native apps
 # Every module of the shell. A session adds files only inside its own folder; a folder without
 # meson.build is skipped, so the list never has to change when a module starts.
 modules = ['core', 'wl', 'gfx', 'ui', 'bus', 'bar',
@@ -82,16 +90,37 @@ foreach m : modules
   endif
 endforeach
 
-executable('delay-shell-native', src, proto_src, glyph_table,
+localedir_arg = '-DLOCALEDIR="' + get_option('prefix') / get_option('localedir') + '"'
+
+# libdelayui: the toolkit (Wayland windows and layer surfaces, renderer, text, icons, theme, widgets). The shell
+# and the native apps link it, so its code pages are shared between them (notes/libdelayui.md).
+libdelayui = shared_library('delayui', lib_src, proto_c, proto_h, glyph_table, ui_icon_table,
   include_directories: inc, dependencies: deps, install: true,
-  cpp_args: ['-DLOCALEDIR="' + get_option('prefix') / get_option('localedir') + '"'])
+  version: '0.1.0', soversion: '0', gnu_symbol_visibility: 'default',
+  cpp_args: [localedir_arg, '-fvisibility=default'], c_args: ['-fvisibility=default'])
+delayui_dep = declare_dependency(link_with: libdelayui, include_directories: inc, dependencies: deps, sources: proto_h)
+
+executable('delay-shell-native', src, proto_h,
+  dependencies: delayui_dep, install: true, cpp_args: [localedir_arg])
 
 # render test: draws mixed-script text and glyphs into a PNG without Wayland (tests/README)
-executable('delay-shell-native-textshot', 'tests/textshot.cpp', 'src/gfx/canvas.cpp', 'src/gfx/text.cpp',
-  'src/gfx/image.cpp', 'src/gfx/glyphs.cpp', 'src/gfx/nanosvg.cpp', 'src/core/i18n.cpp', glyph_table,
-  include_directories: inc, dependencies: deps, install: true,
+executable('delay-shell-native-textshot', 'tests/textshot.cpp',
+  dependencies: delayui_dep, install: true,
   install_dir: get_option('libexecdir') / 'delayos',
   cpp_args: ['-DLOCALEDIR="' + get_option('prefix') / get_option('localedir') + '"'])
+
+# libdelayui for apps: headers (include <delayui/ui/window.h> …), pkg-config "delayui", and the widget demo
+install_headers('src/core/loop.h', 'src/core/log.h', 'src/core/i18n.h', 'src/core/config.h', 'src/core/launch.h',
+  'src/core/signal.h', subdir: 'delayui/core')
+install_headers('src/wl/wl.h', subdir: 'delayui/wl')
+install_headers('src/gfx/canvas.h', 'src/gfx/text.h', 'src/gfx/image.h', 'src/gfx/glyphs.h', subdir: 'delayui/gfx')
+install_headers('src/ui/surface.h', 'src/ui/theme.h', 'src/ui/widget.h', 'src/ui/window.h', 'src/ui/controls.h',
+  'src/ui/edit.h', 'src/ui/app.h', 'src/ui/portal.h', subdir: 'delayui/ui')
+import('pkgconfig').generate(libdelayui, name: 'delayui', filebase: 'delayui',
+  description: 'DelayOS native app toolkit (windows, text, icons, theme, widgets)',
+  subdirs: 'delayui', requires: ['wayland-client', 'xkbcommon', 'pixman-1'])
+executable('delayui-demo', 'tests/delayui-demo.cpp', dependencies: delayui_dep, install: true,
+  install_dir: get_option('libexecdir') / 'delayos')
 
 # translations: one .po per module and language (po/<lang>/<module>.po), merged into one catalog
 msgfmt = find_program('msgfmt')

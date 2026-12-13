@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <vector>
 #include <pixman.h>
 #include "gfx/canvas.h"
 #include "wl/wl.h"
@@ -15,6 +16,10 @@ struct wp_viewport;
 struct wp_fractional_scale_v1;
 struct org_kde_kwin_blur;
 struct org_kde_kwin_shadow;
+struct xdg_surface;
+struct xdg_toplevel;
+struct zxdg_toplevel_decoration_v1;
+struct wl_data_offer;
 
 namespace ds {
 
@@ -35,6 +40,11 @@ struct LayerSpec {
     // shm buffers are freed (it keeps its own copy); the next invalidate allocates again
     bool static_content = false;
     bool shadow = false;               // PW-02: KWin draws a soft shadow around it (popups, menus, tooltips; not in lite)
+    // libdelayui: an xdg-shell toplevel window (KWin draws the DelayOS title bar) instead of a layer surface.
+    // layer/anchor/margin/exclusive/keyboard are ignored; width/height are the first size (the user may resize it)
+    bool toplevel = false;
+    std::string title, app_id;
+    int min_w = 0, min_h = 0;
 };
 
 class Surface {
@@ -94,6 +104,28 @@ public:
     virtual void keyboard_leave() {}
     virtual void closed() {}                                 // the compositor closed the layer surface
     virtual void map_changed() {}                          // after visible() turned true (first frame) or false
+    // toplevel windows (spec.toplevel)
+    virtual void close_requested() { hide(); }               // the title bar close button / Alt+F4
+    virtual void state_changed() {}                          // activated() / maximized() / fullscreen() changed
+    void set_title(const std::string &t);
+    void set_min_size(int w, int h);
+    void set_maximized(bool on);
+    void set_fullscreen(bool on);
+    void minimize();
+    void set_parent(Surface *p);                             // dialogs: stay above `p`
+    bool activated() const { return activated_; }
+    bool maximized() const { return maximized_; }
+    bool fullscreen() const { return fullscreen_; }
+    // drag and drop onto this surface (apps): return true to accept; drop() gets the data of the first mime
+    // type drop_enter accepted (text/uri-list for files)
+    virtual bool drop_enter(float, float, const std::vector<std::string> &/*mimes*/) { return false; }
+    virtual bool drop_motion(float, float) { return true; }
+    virtual void drop_leave() {}
+    virtual void drop(const std::string &/*mime*/, const std::string &/*data*/, float, float) {}
+    std::string drop_mime;                                   // the type drop_enter chose (set it there; default: the first)
+    // internal (xdg-shell listeners)
+    void on_top_configure(int w, int h, bool activated, bool maximized, bool fullscreen);
+    void on_xdg_configure(uint32_t serial);
 
     // internal (called by the Wayland listeners)
     void on_configure(uint32_t serial, uint32_t w, uint32_t h);
@@ -123,6 +155,15 @@ private:
     wp_fractional_scale_v1 *frac_ = nullptr;
     org_kde_kwin_blur *blur_ = nullptr;
     org_kde_kwin_shadow *shadow_ = nullptr;
+    xdg_surface *xsurf_ = nullptr;
+    xdg_toplevel *top_ = nullptr;
+    zxdg_toplevel_decoration_v1 *deco_ = nullptr;
+    Surface *parent_ = nullptr;
+    int pend_w_ = 0, pend_h_ = 0;
+    bool activated_ = false, maximized_ = false, fullscreen_ = false;
+    bool pend_act_ = false, pend_max_ = false, pend_full_ = false;
+    void make_toplevel();
+    void drop_toplevel();
     Buf buf_[2];
     pixman_region32_t damage_;          // device pixels, since the last commit
     bool configured_ = false, mapped_ = false, want_map_ = false;

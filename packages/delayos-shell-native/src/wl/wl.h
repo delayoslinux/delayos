@@ -25,6 +25,7 @@ struct zxdg_output_manager_v1;
 struct zxdg_output_v1;
 struct ext_data_control_manager_v1;
 struct zwlr_data_control_manager_v1;
+struct zxdg_decoration_manager_v1;
 
 namespace ds {
 
@@ -78,6 +79,20 @@ public:
     // clipboard without Klipper (S2): ext-data-control-v1 when the compositor has it, else the wlr one
     ext_data_control_manager_v1 *data_control = nullptr;
     zwlr_data_control_manager_v1 *data_control_wlr = nullptr;
+    // libdelayui apps: xdg-shell windows with the KWin (server-side) decoration, clipboard and drag and drop
+    bool need_layer_shell = true;                          // false in apps: only the shell needs wlr-layer-shell
+    zxdg_decoration_manager_v1 *decoration = nullptr;
+    wl_data_device_manager *data_mgr = nullptr;
+    wl_data_device *data_dev = nullptr;
+    // clipboard (text): set_clipboard owns the selection until another client takes it; paste reads the current
+    // selection asynchronously (cb gets "" when there is none or it is not text)
+    void set_clipboard(const std::string &text);
+    void paste(std::function<void(const std::string &)> cb);
+    bool can_paste() const;
+    // drag and drop from `origin` (call from a pointer press/motion handler): items = (mime type, data) pairs;
+    // done(true) when a client took it
+    void start_drag(Surface *origin, std::vector<std::pair<std::string, std::string>> items, std::function<void(bool)> done = {});
+    void data_init();                                      // internal (wl/data.cpp)
     uint32_t compositor_version = 0;
 
     std::vector<Output *> outputs;

@@ -17,3 +17,4 @@
 #include "wlr-data-control-unstable-v1-client-protocol.h"
 #include "shadow-client-protocol.h"
 #include "xdg-activation-v1-client-protocol.h"
+#include "xdg-decoration-unstable-v1-client-protocol.h"

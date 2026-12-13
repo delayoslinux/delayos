@@ -238,6 +238,10 @@ struct WlListeners {
             w.data_control = static_cast<ext_data_control_manager_v1 *>(bind(&ext_data_control_manager_v1_interface, 1));
         else if (!strcmp(iface, zwlr_data_control_manager_v1_interface.name))
             w.data_control_wlr = static_cast<zwlr_data_control_manager_v1 *>(bind(&zwlr_data_control_manager_v1_interface, 2));
+        else if (!strcmp(iface, zxdg_decoration_manager_v1_interface.name))
+            w.decoration = static_cast<zxdg_decoration_manager_v1 *>(bind(&zxdg_decoration_manager_v1_interface, 1));
+        else if (!strcmp(iface, wl_data_device_manager_interface.name))
+            w.data_mgr = static_cast<wl_data_device_manager *>(bind(&wl_data_device_manager_interface, 3));
     }
     static void global_remove(void *, wl_registry *, uint32_t name) {
         Wl &w = Wl::get();
@@ -260,8 +264,12 @@ bool Wl::connect() {
     if (!display) { LOGE("cannot connect to the Wayland display"); return false; }
     wl_registry_add_listener(wl_display_get_registry(display), &WlListeners::registry_l, nullptr);
     wl_display_roundtrip(display);
-    if (!compositor || !shm || !layer_shell) { LOGE("the compositor lacks wl_compositor, wl_shm or wlr-layer-shell"); return false; }
+    if (!compositor || !shm || (need_layer_shell ? !layer_shell : !wm_base)) {
+        LOGE("the compositor lacks wl_compositor, wl_shm or %s", need_layer_shell ? "wlr-layer-shell" : "xdg-shell");
+        return false;
+    }
     wl_display_roundtrip(display);   // output names/modes, seat capabilities
+    if (!need_layer_shell) data_init();   // apps: clipboard + drag and drop (the shell uses data-control in search/)
     Loop &l = Loop::get();
     l.watch(wl_display_get_fd(display), EPOLLIN, [this](uint32_t ev) {
         if (ev & (EPOLLERR | EPOLLHUP)) { LOGE("Wayland connection lost"); Loop::get().quit(1); return; }

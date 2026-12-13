@@ -26,6 +26,24 @@ void layer_configure(void *d, zwlr_layer_surface_v1 *, uint32_t serial, uint32_t
 void layer_closed(void *d, zwlr_layer_surface_v1 *) { static_cast<Surface *>(d)->closed(); }
 const zwlr_layer_surface_v1_listener layer_l = {layer_configure, layer_closed};
 
+// xdg-shell toplevel (libdelayui windows)
+void xs_configure(void *d, xdg_surface *, uint32_t serial) { static_cast<Surface *>(d)->on_xdg_configure(serial); }
+const xdg_surface_listener xs_l = {xs_configure};
+void top_configure(void *d, xdg_toplevel *, int32_t w, int32_t h, wl_array *states) {
+    bool act = false, max = false, full = false;
+    auto *p = static_cast<uint32_t *>(states->data);
+    for (size_t i = 0; i < states->size / sizeof(uint32_t); i++) {
+        if (p[i] == XDG_TOPLEVEL_STATE_ACTIVATED) act = true;
+        else if (p[i] == XDG_TOPLEVEL_STATE_MAXIMIZED) max = true;
+        else if (p[i] == XDG_TOPLEVEL_STATE_FULLSCREEN) full = true;
+    }
+    static_cast<Surface *>(d)->on_top_configure(w, h, act, max, full);
+}
+void top_close(void *d, xdg_toplevel *) { static_cast<Surface *>(d)->close_requested(); }
+void top_bounds(void *, xdg_toplevel *, int32_t, int32_t) {}
+void top_caps(void *, xdg_toplevel *, wl_array *) {}
+const xdg_toplevel_listener top_l = {top_configure, top_close, top_bounds, top_caps};
+
 void frac_scale(void *d, wp_fractional_scale_v1 *, uint32_t s120) { static_cast<Surface *>(d)->on_scale(float(s120) / 120.f); }
 const wp_fractional_scale_v1_listener frac_l = {frac_scale};
 
@@ -54,6 +72,7 @@ Surface::~Surface() {
     if (shadow_) org_kde_kwin_shadow_destroy(shadow_);
     if (frac_) wp_fractional_scale_v1_destroy(frac_);
     if (viewport_) wp_viewport_destroy(viewport_);
+    drop_toplevel();
     if (layer_) zwlr_layer_surface_v1_destroy(layer_);
     if (surf_) {
         Wl &w = Wl::get();
@@ -80,7 +99,7 @@ void Surface::create() {
     } else if (spec_.output) {
         scale_ = float(spec_.output->scale);
     }
-    make_layer();
+    if (spec_.toplevel) make_toplevel(); else make_layer();
 }
 
 void Surface::make_layer() {
@@ -92,6 +111,13 @@ void Surface::make_layer() {
 void Surface::show() {
     if (mapped_ || want_map_) return;
     if (!surf_) create();
+    if (spec_.toplevel) {
+        if (!top_) make_toplevel();
+        configured_ = false;
+        want_map_ = true;
+        wl_surface_commit(surf_);
+        return;
+    }
     if (!layer_) make_layer();   // a new layer surface each time: KWin stacks it above windows opened meanwhile
     zwlr_layer_surface_v1_set_size(layer_, uint32_t(spec_.width), uint32_t(spec_.height));
     zwlr_layer_surface_v1_set_anchor(layer_, spec_.anchor);
@@ -121,6 +147,7 @@ void Surface::hide() {
     // S3: a re-mapped layer surface kept its old place in KWin's stack, under windows opened while it was hidden
     // (Control Center under "App support", the tray flyout not seen at all). Destroyed here, made again in show().
     if (layer_) { zwlr_layer_surface_v1_destroy(layer_); layer_ = nullptr; }
+    drop_toplevel();   // a window: show() makes a new role object (the compositor forgets it on unmap anyway)
     for (auto &b : buf_) pixman_region32_union_rect(&b.stale, &b.stale, 0, 0, uint32_t(bw_), uint32_t(bh_));
 }
 
@@ -174,14 +201,17 @@ void Surface::queue_render() {
 }
 
 void Surface::on_configure(uint32_t serial, uint32_t w, uint32_t h) {
-    zwlr_layer_surface_v1_ack_configure(layer_, serial);
-    int nw = w ? int(w) : spec_.width, nh = h ? int(h) : spec_.height;
+    if (layer_) zwlr_layer_surface_v1_ack_configure(layer_, serial);
+    else if (xsurf_) xdg_surface_ack_configure(xsurf_, serial);
+    // a window keeps its size when the compositor leaves it to us (0)
+    int nw = w ? int(w) : (spec_.toplevel && w_ ? w_ : spec_.width), nh = h ? int(h) : (spec_.toplevel && h_ ? h_ : spec_.height);
     bool changed = nw != w_ || nh != h_;
     w_ = nw; h_ = nh;
     configured_ = true;
     if (!want_map_) return;
+    bool first = !mapped_;
     mapped_ = true;
-    map_changed();
+    if (first || !spec_.toplevel) map_changed();   // layer surfaces: every configure, as before
     if (changed || bw_ == 0) resized();
     invalidate();
     // draw now, inside this dispatch: the first frame of a popup must not wait a loop turn
@@ -537,5 +567,74 @@ void Surface::make_shadow() {
     org_kde_kwin_shadow_set_right_offset(shadow_, wl_fixed_from_int(kR));
     org_kde_kwin_shadow_set_bottom_offset(shadow_, wl_fixed_from_int(kBot));
     org_kde_kwin_shadow_commit(shadow_);
+}
+} // namespace ds
+
+// ---------------------------------------------------------------- xdg-shell toplevel (libdelayui windows)
+namespace ds {
+void Surface::make_toplevel() {
+    Wl &w = Wl::get();
+    if (!w.wm_base) return;
+    xsurf_ = xdg_wm_base_get_xdg_surface(w.wm_base, surf_);
+    xdg_surface_add_listener(xsurf_, &xs_l, this);
+    top_ = xdg_surface_get_toplevel(xsurf_);
+    xdg_toplevel_add_listener(top_, &top_l, this);
+    if (!spec_.title.empty()) xdg_toplevel_set_title(top_, spec_.title.c_str());
+    if (!spec_.app_id.empty()) xdg_toplevel_set_app_id(top_, spec_.app_id.c_str());
+    if (spec_.min_w > 0 || spec_.min_h > 0) xdg_toplevel_set_min_size(top_, spec_.min_w, spec_.min_h);
+    if (parent_ && parent_->top_) xdg_toplevel_set_parent(top_, parent_->top_);
+    // the DelayOS title bar is the KWin decoration (DelayUI TWindow does the same through Qt)
+    if (w.decoration) {
+        deco_ = zxdg_decoration_manager_v1_get_toplevel_decoration(w.decoration, top_);
+        zxdg_toplevel_decoration_v1_set_mode(deco_, ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE);
+    }
+}
+
+void Surface::drop_toplevel() {
+    if (deco_) { zxdg_toplevel_decoration_v1_destroy(deco_); deco_ = nullptr; }
+    if (top_) { xdg_toplevel_destroy(top_); top_ = nullptr; }
+    if (xsurf_) { xdg_surface_destroy(xsurf_); xsurf_ = nullptr; }
+}
+
+void Surface::on_top_configure(int w, int h, bool act, bool max, bool full) {
+    pend_w_ = w; pend_h_ = h;
+    pend_act_ = act; pend_max_ = max; pend_full_ = full;
+}
+
+void Surface::on_xdg_configure(uint32_t serial) {
+    bool st = pend_act_ != activated_ || pend_max_ != maximized_ || pend_full_ != fullscreen_;
+    activated_ = pend_act_; maximized_ = pend_max_; fullscreen_ = pend_full_;
+    int w = pend_w_, h = pend_h_;
+    if (w > 0 && spec_.min_w > 0 && w < spec_.min_w) w = spec_.min_w;
+    if (h > 0 && spec_.min_h > 0 && h < spec_.min_h) h = spec_.min_h;
+    on_configure(serial, uint32_t(std::max(0, w)), uint32_t(std::max(0, h)));
+    if (st) state_changed();
+}
+
+void Surface::set_title(const std::string &t) {
+    spec_.title = t;
+    if (top_) xdg_toplevel_set_title(top_, t.c_str());
+}
+
+void Surface::set_min_size(int w, int h) {
+    spec_.min_w = w; spec_.min_h = h;
+    if (top_) { xdg_toplevel_set_min_size(top_, w, h); if (mapped_) wl_surface_commit(surf_); }
+}
+
+void Surface::set_maximized(bool on) {
+    if (!top_) return;
+    if (on) xdg_toplevel_set_maximized(top_); else xdg_toplevel_unset_maximized(top_);
+}
+
+void Surface::set_fullscreen(bool on) {
+    if (!top_) return;
+    if (on) xdg_toplevel_set_fullscreen(top_, nullptr); else xdg_toplevel_unset_fullscreen(top_);
+}
+
+void Surface::minimize() { if (top_) xdg_toplevel_set_minimized(top_); }
+
+void Surface::set_parent(Surface *p) {
+    parent_ = p;
+    if (top_) xdg_toplevel_set_parent(top_, p && p->top_ ? p->top_ : nullptr);
 }
 } // namespace ds

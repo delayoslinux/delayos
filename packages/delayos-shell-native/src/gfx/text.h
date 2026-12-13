@@ -36,6 +36,7 @@ public:
     const std::string &str() const { return text_; }
     // logical x offset of the caret before byte index i (search fields)
     float caret_x(size_t byte_index) const;
+    size_t hit(float x) const;                           // byte index of the caret position nearest to logical x
     void draw(Canvas &c, float x, float baseline, const Color &col) const;
     void warm() const;   // rasterize every glyph now (prewarm)
 

@@ -7,7 +7,7 @@
 
 namespace ds::glyph {
 // which table: Auto = glyphs.js first, then icons.js; Icons = icons.js first (popups), then glyphs.js
-enum class Set { Auto, Glyphs, Icons };
+enum class Set { Auto, Glyphs, Icons, UI };   // UI: DelayUI/icons.js (apps; TIcon), then the others
 // a8 mask of glyph `name` at size px (device pixels), stroke in 24-grid units (QML stroke:
 // 1.5 default). Draw with Canvas::mask(m, x, y, colour). nullptr when the name is unknown.
 // icons.js parts: s stroked, f filled, fs/ff the same at 45 % alpha (the "faded" half of an icon).

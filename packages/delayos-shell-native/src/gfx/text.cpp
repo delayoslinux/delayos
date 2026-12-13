@@ -326,6 +326,18 @@ float TextLayout::caret_x(size_t byte_index) const {
     return rtl_ ? 0 : width();
 }
 
+size_t TextLayout::hit(float x) const {
+    // candidates: the start of every cluster (visual x) and the end of the text; the nearest wins
+    float px = x * scale_;
+    size_t best = rtl_ ? 0 : text_.size();
+    float bd = std::fabs(px - (rtl_ ? 0.f : width_));
+    for (auto &g : g_) {
+        float d = std::fabs(px - g.x);
+        if (d < bd) { bd = d; best = g.cluster; }
+    }
+    return best;
+}
+
 void TextLayout::draw(Canvas &c, float x, float baseline, const Color &col) const {
     int ox = c.px(x), oy = c.px(baseline);
     for (auto &g : g_) {

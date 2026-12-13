@@ -69,10 +69,12 @@ void reload() {
         g.accent = Color::rgb(uint32_t((r & 255) << 16 | (gg & 255) << 8 | (b & 255)));
     else g.accent = Color::rgb(0x4D6BFE);
     // TH-19: the colour scheme flipped while running: glass theme + window frame follow (unless another style)
-    if (loaded && was_dark != g.dark) launch::run({"delay-shell-layout", "sync-look"});
+    if (loaded && was_dark != g.dark && !app_mode) launch::run({"delay-shell-layout", "sync-look"});
     derive_motion();
     loaded = true;
 }
+
+bool app_mode = false;
 
 void set_perf_mode(std::string_view m) {
     if (!loaded) reload();
