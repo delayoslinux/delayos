@@ -16,10 +16,10 @@ msgstr "작업 표시줄에 고정"
 msgid "Unpin from taskbar"
 msgstr "작업 표시줄에서 고정 해제"
 
-msgid "Uninstall"
+msgid "Remove"
 msgstr "제거"
 
-msgid "Always on top"
+msgid "Keep on top"
 msgstr "항상 위에 표시"
 
 msgid "Close window"

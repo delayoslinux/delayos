@@ -803,7 +803,7 @@ void Bar::tip_schedule() {
         tip_timer_ = -1;
         if (hover_ != h || press_ >= 0 || drag_ >= 0 || h >= int(items_.size()) || menu::open() || popups::any_open()) return;
         const Item &it = items_[size_t(h)];
-        std::string text = it.kind == Start ? _("Start") : it.kind == Search ? _("Search") : it.kind == TaskView ? _("Task View") : it.name;
+        std::string text = it.kind == Start ? _("Start") : it.kind == Search ? _("Search") : it.kind == TaskView ? _("Task view") : it.name;
         if (text.empty()) return;
         Output *o = shown_on();
         float W = out_w(o, float(w_));
@@ -1223,7 +1223,7 @@ void TopBar::update_name() {
     for (auto *w : tasks::all())
         if (w->ready && w->active()) {
             found = true;
-            if (bar::windows_app(w->app_id)) n = _("Windows app");
+            if (bar::windows_app(w->app_id)) n = _("Windows apps");
             else n = desktop_name(launch::desktop_path(w->app_id), w->title.empty() ? w->app_id : w->title);
             break;
         }

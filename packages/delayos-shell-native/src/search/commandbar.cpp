@@ -191,7 +191,7 @@ private:
                 search::Row r;
                 r.kind = search::Kind::Command;
                 r.title = cmd;
-                r.subtitle = _("Run in the terminal");
+                r.subtitle = _("Run in terminal");
                 r.glyph = "code";
                 r.target = cmd;
                 rows.push_back(std::move(r));

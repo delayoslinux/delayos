@@ -249,13 +249,13 @@ public:
         br_v_.set(v, 12, Weight::Normal, s);
         snd_t_.set(_("Sound"), 13, Weight::SemiBold, s);
         const auto &a = st::audio();
-        if (a.muted) snd_v_.set(_("Muted"), 12, Weight::Normal, s);
+        if (a.muted) snd_v_.set(_("Mute"), 12, Weight::Normal, s);
         else { snprintf(v, sizeof v, "%d%%", int(std::lround(snd_.local * 100))); snd_v_.set(v, 12, Weight::Normal, s); }
         sink_t_.resize(a.sinks.size());
         for (size_t i = 0; i < a.sinks.size(); i++) sink_t_[i].set(a.sinks[i].desc, 12, Weight::Normal, s, kCol - 34 - 10);
-        const char *bl[4] = {N_("Capture"), N_("Settings"), N_("Lock"), N_("Power")};
+        const char *bl[4] = {N_("Snip"), N_("Settings"), N_("Lock"), N_("Power")};
         for (int i = 0; i < 4; i++) btn_[i].set(_(bl[i]), 12, Weight::Normal, s, 70);
-        desk_t_.set(_("Desktops"), 13, Weight::SemiBold, s);
+        desk_t_.set(_("Desktop"), 13, Weight::SemiBold, s);
         const auto &d = st::desktops();
         chips_.resize(d.list.size());
         for (size_t i = 0; i < d.list.size(); i++) { snprintf(v, sizeof v, "%zu", i + 1); chips_[i].set(v, 12, Weight::SemiBold, s); }
@@ -523,7 +523,7 @@ public:
         char b[128];
         snprintf(b, sizeof b, _("Switch to %s mode?"), _(m.name));
         card_title_.set(b, 15, Weight::SemiBold, s, kW - 24 - 32 - 36 - 12);
-        card_sub_.set(_("Applied at once · you can always switch back"), 11, Weight::Normal, s, kW - 24 - 32 - 36 - 12);
+        card_sub_.set(_("Applies right away · you can switch back anytime"), 11, Weight::Normal, s, kW - 24 - 32 - 36 - 12);
         card_lines_.assign(3, {});
         for (int i = 0; i < 3; i++) wrap(card_lines_[size_t(i)], _(m.lines[i]), 12, Weight::Normal, s, kW - 24 - 32 - 13, 3);
         card_cancel_.set(_("Cancel"), 13, Weight::SemiBold, s);

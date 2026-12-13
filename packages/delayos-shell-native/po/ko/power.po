@@ -115,10 +115,10 @@ msgstr "디스플레이"
 msgid "Sound"
 msgstr "소리"
 
-msgid "Muted"
+msgid "Mute"
 msgstr "음소거"
 
-msgid "Capture"
+msgid "Snip"
 msgstr "캡처"
 
 msgid "Settings"
@@ -127,7 +127,7 @@ msgstr "설정"
 msgid "Power"
 msgstr "전원"
 
-msgid "Desktops"
+msgid "Desktop"
 msgstr "데스크톱"
 
 msgid "Battery"
@@ -148,7 +148,7 @@ msgstr "배터리 사용 중"
 msgid "Switch to %s mode?"
 msgstr "%s 모드로 바꿀까요?"
 
-msgid "Applied at once · you can always switch back"
+msgid "Applies right away · you can switch back anytime"
 msgstr "바로 적용돼요 · 언제든 되돌릴 수 있어요"
 
 msgid "Cancel"

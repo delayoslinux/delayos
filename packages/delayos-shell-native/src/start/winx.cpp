@@ -33,7 +33,7 @@ public:
         std::vector<GlassMenu::Item> it{
             {"list", _("Installed apps")}, {"power", _("Power options")}, {"monitor", _("System")}, {"cpu", _("Drivers")},
             {"wifi", _("Network connections")}, {"hard-drive", _("Disk management")}, {"terminal", _("Terminal")},
-            {"terminal", _("Terminal (admin)")}, {nullptr, "", false, true},
+            {"terminal", _("Terminal (Admin)")}, {nullptr, "", false, true},
             {"activity", _("Task Manager")}, {"settings", _("Settings")}, {"folder", _("File Explorer")}, {"search", _("Search")},
             {nullptr, "", false, true}, {"power", _("Shut down or sign out"), true}, {nullptr, "", false, true},
             {"monitor", _("Desktop")}};

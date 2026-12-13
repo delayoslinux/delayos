@@ -28,13 +28,13 @@ msgctxt "start"
 msgid "Recommended"
 msgstr "추천"
 
-msgid "Run in the terminal"
+msgid "Run in terminal"
 msgstr "터미널에서 실행"
 
 msgid "Search %s for “%s”"
 msgstr "%s에서 “%s” 검색"
 
-msgid "Search for apps, files and the web"
+msgid "Search apps, files and the web"
 msgstr "앱, 파일, 웹 검색"
 
 msgid "Search the web for “%s”"

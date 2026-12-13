@@ -15,24 +15,29 @@ def unquote(s):
 
 
 def read_po(path):
-    """(msgid, msgstr, c-format) of every entry; plural forms are not used by the shell."""
-    out, cur, key, fmt = [], {}, None, False
+    """(msgctxt, msgid, msgstr, c-format) of every entry; plural forms are not used by the shell."""
+    out, cur, key, fmt, ctx = [], {}, None, False, None
     for line in open(path, encoding="utf-8"):
         line = line.strip()
         if line.startswith("#,"):
             fmt = "c-format" in line
+        elif line.startswith("msgctxt "):
+            if "msgid" in cur:
+                out.append((cur.get("ctx"), cur["msgid"], cur.get("msgstr", ""), cur.get("fmt", False)))
+                cur = {}
+            ctx, key = unquote(line[8:]), None
         elif line.startswith("msgid "):
             if "msgid" in cur:
-                out.append((cur["msgid"], cur.get("msgstr", ""), cur.get("fmt", False)))
-            cur, key = {"msgid": unquote(line[6:]), "fmt": fmt}, "msgid"
-            fmt = False
+                out.append((cur.get("ctx"), cur["msgid"], cur.get("msgstr", ""), cur.get("fmt", False)))
+            cur, key = {"msgid": unquote(line[6:]), "fmt": fmt, "ctx": ctx}, "msgid"
+            fmt, ctx = False, None
         elif line.startswith("msgstr "):
             cur["msgstr"], key = unquote(line[7:]), "msgstr"
         elif line.startswith('"') and key:
             cur[key] += unquote(line)
     if "msgid" in cur:
-        out.append((cur["msgid"], cur.get("msgstr", ""), cur.get("fmt", False)))
-    return [e for e in out if e[0]]
+        out.append((cur.get("ctx"), cur["msgid"], cur.get("msgstr", ""), cur.get("fmt", False)))
+    return [e for e in out if e[1]]
 
 
 def po_str(s):
@@ -49,8 +54,8 @@ def main():
           % lang.replace("-", "_"))
     seen = set()
     for po in sys.argv[3:]:
-        for mid, ko, fmt in read_po(po):
-            if mid in seen or not ko:
+        for ctx, mid, ko, fmt in read_po(po):
+            if (ctx, mid) in seen or not ko:
                 continue
             toks = PH.findall(ko)
             key = ko
@@ -64,9 +69,11 @@ def main():
                 tr = tr.replace("%%%d" % (i + 1), t)
             if PH.findall(tr) and sorted(PH.findall(tr)) != sorted(toks):
                 continue   # placeholder mismatch: msgfmt --check would fail; keep the English
-            seen.add(mid)
+            seen.add((ctx, mid))
             if fmt:
                 print("#, c-format")
+            if ctx is not None:
+                print("msgctxt %s" % po_str(ctx))
             print("msgid %s\nmsgstr %s\n" % (po_str(mid), po_str(tr)))
 
 

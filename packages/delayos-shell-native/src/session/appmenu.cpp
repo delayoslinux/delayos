@@ -37,12 +37,12 @@ void app_menu(const bar::AppMenuReq &r) {
         add(r.pinned ? _("Unpin from taskbar") : _("Pin to taskbar"), r.pinned ? "pin-off" : "pin", r.toggle_pin);
     if (r.has_launcher && removable(r.app)) {
         std::string id = r.app;
-        add(_("Uninstall"), "trash", [id] { launch::run({"delay-shell-activate", "uninstall", id}); });
+        add(_("Remove"), "trash", [id] { launch::run({"delay-shell-activate", "uninstall", id}); });
     }
     if (!r.wins.empty()) {
         tasks::Window *w0 = r.wins[0];
         bool above = w0->keep_above();
-        MenuItem *m = add(_("Always on top"), "", [w0, above] { if (alive(w0)) tasks::set_keep_above(w0, !above); });
+        MenuItem *m = add(_("Keep on top"), "", [w0, above] { if (alive(w0)) tasks::set_keep_above(w0, !above); });
         m->checkable = true;
         m->checked = above;
         std::vector<tasks::Window *> wins = r.wins;

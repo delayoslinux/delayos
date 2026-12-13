@@ -13,7 +13,7 @@ msgstr "시작"
 msgid "Search"
 msgstr "검색"
 
-msgid "Task View"
+msgid "Task view"
 msgstr "작업 보기"
 
 msgid "Show search box"
@@ -52,7 +52,7 @@ msgstr "작업 표시줄 설정"
 msgid "Settings"
 msgstr "설정"
 
-msgid "Windows app"
+msgid "Windows apps"
 msgstr "Windows 앱"
 
 msgid "Desktop"

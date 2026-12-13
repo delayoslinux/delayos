@@ -52,7 +52,7 @@ public:
         float s = scale();
         field_.layout(theme::T::fsBody, s);
         kit::set_text(ph_, _("Search"), theme::T::fsSmall, Weight::Normal, s);
-        kit::set_text(empty_, _("No search results"), 14, Weight::Normal, s);
+        kit::set_text(empty_, kit::tr_ctx("allapps\004No results", "No results"), 14, Weight::Normal, s);
         for (auto &it : all_) it.laid = false;
         layout();
     }

@@ -27,7 +27,7 @@ void boot() {
     // after the bar's first frame: the Control Center's own strings, so its first open is layout only
     Loop::get().after(1500, [] {
         const char *s[] = {"Wi-Fi", _("Bluetooth"), _("Dark mode"), _("Focus"), _("Power mode"), _("Game mode"), _("Display"),
-                           _("Sound"), _("Capture"), _("Settings"), _("Lock"), _("Power"), _("Desktops"), _("Notifications"),
+                           _("Sound"), _("Snip"), _("Settings"), _("Lock"), _("Power"), _("Desktop"), _("Notifications"),
                            _("Best performance"), _("Balanced"), _("Power saver"), _("Connected"), _("Not connected"), _("On"), _("Off")};
         for (const char *x : s) {
             text::prewarm(x, 13, Weight::SemiBold, 1.f);

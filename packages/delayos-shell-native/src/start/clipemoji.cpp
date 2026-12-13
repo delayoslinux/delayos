@@ -113,7 +113,7 @@ struct Cat { const char *id, *glyph, *title; };
 const Cat kCats[9] = {
     {"recent", "clock", N_("Recently used")},     {"smileys", "smile", N_("Smileys and people")},
     {"animals", "paw", N_("Animals and nature")}, {"food", "utensils", N_("Food and drink")},
-    {"travel", "plane", N_("Travel and places")}, {"activity", "ball", N_("Activities")},
+    {"travel", "plane", N_("Travel and places")}, {"activity", "ball", N_("Activity")},
     {"objects", "lightbulb", N_("Objects")},      {"symbols", "symbols", N_("Symbols")},
     {"flags", "flag", N_("Flags")}};
 

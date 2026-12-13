@@ -5,7 +5,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Language: ko\n"
 
-msgid "Activities"
+msgid "Activity"
 msgstr "활동"
 
 msgid "Android apps"
@@ -56,7 +56,7 @@ msgstr "이모지"
 msgid "File Explorer"
 msgstr "파일 탐색기"
 
-msgid "Files you open will show up here."
+msgid "Files you open will appear here."
 msgstr "파일을 열면 여기에 표시됩니다."
 
 msgid "Flags"
@@ -131,7 +131,7 @@ msgstr "시스템"
 msgid "Task Manager"
 msgstr "작업 관리자"
 
-msgid "Terminal (admin)"
+msgid "Terminal (Admin)"
 msgstr "터미널(관리자)"
 
 msgid "Terminal"
@@ -140,5 +140,6 @@ msgstr "터미널"
 msgid "Travel and places"
 msgstr "여행 및 장소"
 
-msgid "No search results"
+msgctxt "allapps"
+msgid "No results"
 msgstr "검색 결과가 없습니다"

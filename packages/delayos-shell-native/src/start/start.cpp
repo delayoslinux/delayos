@@ -134,14 +134,14 @@ public:
         const float s = scale();
         if (visible()) place();
         field_.layout(theme::T::fsBody, s);
-        kit::set_text(placeholder_, _("Search for apps, files and the web"), theme::T::fsBody, Weight::Normal, s);
+        kit::set_text(placeholder_, _("Search apps, files and the web"), theme::T::fsBody, Weight::Normal, s);
         kit::set_text(h_pinned_, _("Pinned"), theme::T::fsBody, Weight::SemiBold, s);
         kit::set_text(h_rec_, kit::tr_ctx("start\004Recommended", "Recommended"), theme::T::fsBody, Weight::SemiBold, s);
         kit::set_text(h_best_, _("Best match"), theme::T::fsBody, Weight::SemiBold, s);
         kit::set_text(h_all_, _("All apps"), theme::T::fsBody, Weight::SemiBold, s);
         kit::set_text(chip_all_, _("All apps"), theme::T::fsSmall, Weight::Medium, s);
         kit::set_text(chip_back_, _("Back"), theme::T::fsSmall, Weight::Medium, s);
-        kit::set_text(rec_empty_, _("Files you open will show up here."), theme::T::fsSmall, Weight::Normal, s);
+        kit::set_text(rec_empty_, _("Files you open will appear here."), theme::T::fsSmall, Weight::Normal, s);
         kit::set_text(user_name_, user_, theme::T::fsBody, Weight::SemiBold, s, 300);
         kit::set_text(user_letter_, user_initial_, theme::T::fsBody, Weight::SemiBold, s);
         for (int i = 0; i < kPins; i++) pin_lay_ok_[i] = false;
