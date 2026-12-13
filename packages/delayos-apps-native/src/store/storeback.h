@@ -28,6 +28,7 @@ sk::Json launch_argv(const std::string &app_id, const std::string &source, const
 sk::Json edition();
 sk::Json catalog_doc();
 bool refresh_appstream(int timeout = 300);
+bool release_idle(int secs);      // drops the app index when unused for `secs` seconds; true when it did
 // the Python function _lite for the home rows etc. needs no public API; installed state for the installer/UI:
 struct Installed { std::set<std::string> flatpak, repo; };
 Installed installed_set();

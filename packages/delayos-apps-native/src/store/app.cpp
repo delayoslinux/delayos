@@ -378,6 +378,12 @@ int main(int argc, char **argv) {
     win->show();
     st.handle_args(args);
     for (int ms : {4000, 12000}) ds::Loop::get().after(ms, [] { malloc_trim(0); });
+    // an idle Store keeps no app index: it is read back by the next page that needs it
+    {
+        static std::function<void()> tick;
+        tick = [] { sk::work::run([] { if (ds::store::back::release_idle(30)) malloc_trim(0); }, [] { ds::Loop::get().after(10000, [] { tick(); }); }); };
+        ds::Loop::get().after(20000, [] { tick(); });
+    }
     if (!st.lite() && !getenv("DELAY_STORE_NOPRE")) ds::Loop::get().after(1500, [sh] { if (!th().lite()) { sh->ensure(View::Games); sh->ensure(View::Windows); } });
     int rc = ds::ui::app::run();
     sk::instance::release();

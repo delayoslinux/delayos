@@ -1,6 +1,8 @@
 // 하는 일: storeback.h 참고. 파이썬 storeback.py 와 같은 검사·같은 순서·같은 결과(JSON 모양)를 내요.
 // 부르는 곳: store 앱 화면, delay-store-sbcli.
 #include "storeback.h"
+#include <atomic>
+#include <chrono>
 #include <algorithm>
 #include <cstring>
 #include <ctime>
@@ -475,6 +477,7 @@ struct State {
     Index apps;
     std::vector<std::string> order;
     bool ready = false, refreshing = false;
+    std::atomic<bool> refresh_busy{false};            // the background refresh is running (the index is not dropped meanwhile)
     unsigned gen = 0;                                 // bumped when `apps` is replaced (maps below are rebuilt)
     std::unordered_map<std::string, App *> by_pkg, by_alt;
     unsigned maps_gen = ~0u;
@@ -483,6 +486,7 @@ struct State {
     unsigned rows_gen = ~0u;
     std::string cache_file;                           // index.json as the lazy app fields were taken from it
     long long cache_size = 0, cache_mtime = 0;
+    long long last_use = 0;                           // seconds (steady clock) of the last request that needed the index
 } S;
 
 std::string flathub_dir() {
@@ -793,15 +797,18 @@ void refresh_later() {
     if (S.refreshing) return;
     S.refreshing = true;
     std::thread([] {
+        S.refresh_busy = true;
         auto sig = sources_sig();
         refresh_appstream();
         if (sources_sig() != sig) build_index(true);
+        S.refresh_busy = false;
     }).detach();
 }
 } // namespace
 
 Json build_index(bool force) {
     std::lock_guard<std::mutex> lk(g_lock);
+    S.last_use = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
     if (S.ready && !force) return status_nolock();
     sk::mkdirs(cache_dir());
     std::string cache = cache_dir() + "/index.json";
@@ -1160,5 +1167,22 @@ Json brief(const std::string &pkg) {
     App *a = get_app(pkg);
     if (!a) return Json();
     return Json::obj({{"name", a->name}, {"icon", a->icon}, {"summary", a->summary}});
+}
+} // namespace ds::store::back
+
+// ---- memory: the index is the biggest part of an idle Store, so it is dropped when nobody asked for it for a while (the next request reads it back) ----
+namespace ds::store::back {
+bool release_idle(int secs) {
+    std::lock_guard<std::mutex> lk(g_lock);
+    long long now = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    if (!S.ready || S.refresh_busy || now - S.last_use < secs) return false;
+    S.apps = Index();
+    S.order.clear(); S.order.shrink_to_fit();
+    S.by_pkg.clear(); S.by_alt.clear(); S.rows.clear(); S.rows.shrink_to_fit();
+    std::unordered_map<std::string, App *>().swap(S.by_pkg);
+    std::unordered_map<std::string, App *>().swap(S.by_alt);
+    S.maps_gen = ~0u; S.rows_gen = ~0u;
+    S.ready = false;
+    return true;
 }
 } // namespace ds::store::back
