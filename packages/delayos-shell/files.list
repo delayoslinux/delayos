@@ -90,6 +90,7 @@ usr/share/fcitx5/inputmethod/keyboard-kr-kr104.conf
 usr/share/fcitx5/inputmethod/keyboard-us.conf
 usr/share/icons/DelayOS/
 usr/share/icons/Delay-Cursor/
+etc/pacman.d/hooks/67-delay-icon-reload.hook
 etc/pacman.d/hooks/68-delay-cursor.hook
 usr/share/kglobalaccel/
 usr/share/kio/servicemenus/

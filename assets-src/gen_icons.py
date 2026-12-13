@@ -430,18 +430,22 @@ DialogSizes=16,22,32,48,64,128,256
 
 Directories=%s
 '''
+FIXED = (16, 24, 32, 48)        # app icons drawn per pixel size (crisp at 100 %; 125-200 % use the next size or scalable)
 DIRS = [  # (dir, nominal size, context)
     ('scalable/apps', 64, 'Applications'), ('scalable/places', 64, 'Places'), ('scalable/mimetypes', 64, 'MimeTypes'),
     ('scalable/devices', 64, 'Devices'), ('scalable/categories', 64, 'Categories'),
     ('symbolic/actions', 24, 'Actions'), ('symbolic/status', 24, 'Status'), ('symbolic/devices', 24, 'Devices'),
     ('symbolic/places', 24, 'Places'), ('symbolic/apps', 24, 'Applications'),
-]
+] + [('%dx%d/apps' % (p, p), p, 'Applications') for p in FIXED]
 
 
 def index_theme():
     s = INDEX % ','.join(d for d, _, _ in DIRS)
     for d, size, ctx in DIRS:
-        s += '\n[%s]\nSize=%d\nMinSize=8\nMaxSize=512\nContext=%s\nType=Scalable\n' % (d, size, ctx)
+        if d[0].isdigit():
+            s += '\n[%s]\nSize=%d\nContext=%s\nType=Fixed\n' % (d, size, ctx)
+        else:
+            s += '\n[%s]\nSize=%d\nMinSize=8\nMaxSize=512\nContext=%s\nType=Scalable\n' % (d, size, ctx)
     return s
 
 
@@ -466,11 +470,22 @@ def build():
     cat.append(('Logo', 'delayos-logo', logo, ['distributor-logo', 'delayos', 'start-here', 'start-here-kde', 'start-here-kde-plasma'], False))
 
     colour = set()
-    for n, svg in app_glyphs().items():
+    # app and utility icons: the approved 3D tile style (app_icons.py), drawn for each fixed size with its own
+    # pixel hinting, plus the 64 px master as the scalable one; the older flat glyphs only for names it lacks
+    import app_icons
+    sized = {px: app_icons.by_size(px) for px in FIXED + (64,)}
+    old = app_glyphs()
+    for n in list(old) + [k for k in sized[64] if k not in old]:
+        svg = sized[64].get(n) or old[n]
         put(T + 'scalable/apps/%s.svg' % n, svg)
         put(H + '%s.svg' % n, svg)             # hicolor copy: the app keeps its icon under any other icon theme
         for al in ALIASES.get(n, []):
             put(T + 'scalable/apps/%s.svg' % al, svg)
+        if n in sized[64]:
+            for px in FIXED:
+                for nm in [n] + ALIASES.get(n, []):
+                    put(T + '%dx%d/apps/%s.svg' % (px, px, nm), sized[px][n])
+                put('usr/share/icons/hicolor/%dx%d/apps/%s.svg' % (px, px, n), sized[px][n])
         colour.update([n] + ALIASES.get(n, []))
         sec = 'Apps' if n in APP_MAIN else 'Utilities'
         cat.append((sec, n, svg, ALIASES.get(n, []), False))

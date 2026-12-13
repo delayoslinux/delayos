@@ -1,0 +1,15 @@
+# 하는 일: 아이콘 파일이 설치/업데이트되면 네이티브 셸에 SIGUSR1 을 보내 아이콘 캐시를 비우고 다시 그리게 해요 (재시작 없음).
+# The native shell (delay-shell-native) caches resolved icon paths and decoded images; SIGUSR1 empties that cache
+# (icon::reset) and repaints. pacman runs this once after the whole transaction; no shell running = nothing happens.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Path
+Target = usr/share/icons/*
+Target = usr/share/pixmaps/*
+
+[Action]
+Description = Refreshing icons in the DelayOS shell...
+When = PostTransaction
+Exec = /bin/sh -c 'pkill -USR1 -f "^/usr/bin/delay-shell-native( |$)" || true'
