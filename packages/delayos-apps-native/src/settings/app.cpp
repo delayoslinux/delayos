@@ -98,7 +98,7 @@ public:
             c.text(tl, av.x + (56 - tl.width()) / 2, av.y + (56 - tl.height()) / 2 + tl.ascent(),
                    t.dark ? Color::rgb(0xC9CCD3) : t.text2());
         }
-        float x = rect.x + 82, w = 196;
+        float x = rect.x + 82, w = std::min(196.0f, rect.w - 82 - 8);   // narrow sidebar: stay inside the card
         const TextLayout &n = name_.at(c.scale(), w);
         const TextLayout &k = kind_.at(c.scale(), w);
         float h = n.height() + 2 + (kind_.str.empty() ? 0 : k.height());
@@ -198,6 +198,19 @@ public:
 };
 
 // ---------------------------------------------------------------- the category list (SET-NAV-02..04)
+// sidebar: 302 px in a full-size window, about 30 % of the window below that (150-200 % scale on a small screen)
+class SideBox : public ui::Box {
+public:
+    ui::Widget *fit = nullptr;
+    SideBox() : ui::Box(ui::Box::Column, 0) {}
+    ui::Size measure(float avail) override {
+        ui::Size s = ui::Box::measure(avail);
+        s.w = std::clamp(avail * 0.3f, 200.0f, 302.0f);
+        if (fit) fit->fixed_w = std::min(280.0f, s.w - 22);   // the search field keeps 280 px at full size
+        return s;
+    }
+};
+
 class NavBox : public Box {
 public:
     NavBox() : Box(Column, 3) {}
@@ -282,15 +295,14 @@ public:
         win = new Window(tr("설정"), kAppId, std::min(1091, aw - 40), std::min(731, ah - 68));
         win->set_min_size(std::min(1000, aw - 40), std::min(520, ah - 68));
         auto *root = row(0);
-        auto *side = root->add<Box>(Box::Column, 0);
-        side->fixed_w = 302;
+        auto *side = root->add<SideBox>();
         side->pad[0] = 30; side->pad[1] = 3; side->pad[2] = 12; side->pad[3] = 13;
         card = side->add<UserCard>();
         card->clicked = [this] { go({"accounts", ""}); };
         side->add<Spacer>(24, 0);
         search = side->add<SearchField>(tr("설정 찾기"));
-        search->fixed_w = 280;
         search->halign = Align::Start;
+        side->fit = search;
         search->glyph = "search";
         search->changed = [this](const std::string &q) { query(q); };
         search->pick = [this](int i) { pick(i); };
