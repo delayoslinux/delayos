@@ -635,6 +635,16 @@ void selftest() {
     S.push_back([] {
         if (fix->width() != 420 || fix->height() != 300) printf("  fixed window %dx%d max=%d\n", fix->width(), fix->height(), int(fix->maximized()));
         check(fix->width() == 420 && fix->height() == 300, "window: set_max_size keeps a fixed dialog from maximising");
+        // 0.3.0-9: grow it like a QML height binding: min first (min > old max: the library sends both
+        // in one commit, max raised), then max, then set_size on the mapped window
+        fix->set_min_size(420, 380);
+        fix->set_max_size(420, 380);
+        fix->set_size(420, 380);
+    });
+    S.push_back([] {});
+    S.push_back([] {
+        printf("  grown window %dx%d root %.0fx%.0f\n", fix->width(), fix->height(), fix->root()->rect.w, fix->root()->rect.h);
+        check(fix->width() == 420 && fix->height() == 380 && fix->root()->rect.h > 300, "window: set_size on a mapped window (min then max, no invalid_size)");
         delete fix;
         fix = nullptr;
     });

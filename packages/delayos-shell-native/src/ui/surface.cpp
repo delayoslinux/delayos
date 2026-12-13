@@ -25,6 +25,7 @@ static std::unordered_map<const ds::Surface *, float> g_zoom;
 // allocates one again and repaints it whole. DELAYUI_IDLE_FREE_MS (default 3000, 0 = never).
 struct IdleFree { uint64_t last = 0; int timer = 0; bool pending = false; };
 static std::unordered_map<const ds::Surface *, IdleFree> g_idle;
+namespace ds { static void send_limits(xdg_toplevel *top, int mw, int mh, int xw, int xh); }
 static int idle_ms() {
     static int ms = [] { const char *e = getenv("DELAYUI_IDLE_FREE_MS"); return e ? atoi(e) : 3000; }();
     return ms;
@@ -177,6 +178,12 @@ void Surface::set_size(int w, int h) {
     spec_.width = w;
     spec_.height = h;
     if (layer_) { zwlr_layer_surface_v1_set_size(layer_, uint32_t(w), uint32_t(h)); if (mapped_) wl_surface_commit(surf_); }
+    // 0.3.0-9: a mapped window takes the new size itself (as Qt does): KWin sends no configure for it
+    if (top_ && mapped_ && configured_ && !maximized_ && !fullscreen_ && w > 0 && h > 0 && (w != w_ || h != h_)) {
+        w_ = w; h_ = h;
+        resized();
+        invalidate();
+    }
 }
 
 void Surface::set_margin(int t, int r, int b, int l) {
@@ -618,8 +625,8 @@ void Surface::make_toplevel() {
     xdg_toplevel_add_listener(top_, &top_l, this);
     if (!spec_.title.empty()) xdg_toplevel_set_title(top_, spec_.title.c_str());
     if (!spec_.app_id.empty()) xdg_toplevel_set_app_id(top_, spec_.app_id.c_str());
-    if (spec_.min_w > 0 || spec_.min_h > 0) xdg_toplevel_set_min_size(top_, spec_.min_w, spec_.min_h);
-    if (auto it = g_max.find(this); it != g_max.end()) xdg_toplevel_set_max_size(top_, it->second.first, it->second.second);
+    if (auto it = g_max.find(this); it != g_max.end()) send_limits(top_, spec_.min_w, spec_.min_h, it->second.first, it->second.second);
+    else if (spec_.min_w > 0 || spec_.min_h > 0) xdg_toplevel_set_min_size(top_, spec_.min_w, spec_.min_h);
     if (parent_ && parent_->top_) xdg_toplevel_set_parent(top_, parent_->top_);
     // the DelayOS title bar is the KWin decoration (DelayUI TWindow does the same through Qt)
     if (w.decoration) {
@@ -658,14 +665,28 @@ void Surface::set_title(const std::string &t) {
     if (top_) xdg_toplevel_set_title(top_, t.c_str());
 }
 
+// min and max go out together in one commit, a max below the min raised to it: xdg-shell kills the
+// connection (invalid_size) when a commit carries min > max (S3: growing a dialog min-then-max)
+static void send_limits(xdg_toplevel *top, int mw, int mh, int xw, int xh) {
+    mw = std::max(0, mw); mh = std::max(0, mh); xw = std::max(0, xw); xh = std::max(0, xh);
+    if (xw > 0 && xw < mw) xw = mw;
+    if (xh > 0 && xh < mh) xh = mh;
+    xdg_toplevel_set_max_size(top, xw, xh);
+    xdg_toplevel_set_min_size(top, mw, mh);
+}
+
 void Surface::set_min_size(int w, int h) {
     spec_.min_w = w; spec_.min_h = h;
-    if (top_) { xdg_toplevel_set_min_size(top_, w, h); if (mapped_) wl_surface_commit(surf_); }
+    if (top_) {
+        auto it = g_max.find(this);
+        send_limits(top_, w, h, it == g_max.end() ? 0 : it->second.first, it == g_max.end() ? 0 : it->second.second);
+        if (mapped_) wl_surface_commit(surf_);
+    }
 }
 
 void Surface::set_max_size(int w, int h) {
     if (w <= 0 && h <= 0) g_max.erase(this); else g_max[this] = {std::max(0, w), std::max(0, h)};
-    if (top_) { xdg_toplevel_set_max_size(top_, std::max(0, w), std::max(0, h)); if (mapped_) wl_surface_commit(surf_); }
+    if (top_) { send_limits(top_, spec_.min_w, spec_.min_h, w, h); if (mapped_) wl_surface_commit(surf_); }
 }
 
 void Surface::set_maximized(bool on) {
