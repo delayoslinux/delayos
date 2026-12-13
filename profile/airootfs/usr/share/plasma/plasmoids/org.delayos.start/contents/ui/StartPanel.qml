@@ -258,27 +258,30 @@ PopupWindow {
                 y: 124
                 columns: 6
                 property int cur: 0
+                // a short screen (1366x768 at 200 %) has room for one row only: rows that would run under the footer are
+                // left out (모든 앱 still lists them); search, pins and the footer always stay visible
+                readonly property int shown: Math.min(tiles.count, 6 * Math.max(1, Math.floor((panel.panelHeight - 56 - 124) / 97)))
                 activeFocusOnTab: true
                 KeyNavigation.tab: powerMouse
                 KeyNavigation.backtab: chipMouse
                 function tile(i) { const t = tiles.itemAt(i); return t ? t.box : null }
                 function enter(i) {
-                    if (tiles.count === 0) return
-                    cur = Math.max(0, Math.min(tiles.count - 1, i))
+                    if (shown === 0) return
+                    cur = Math.max(0, Math.min(shown - 1, i))
                     forceActiveFocus(Qt.TabFocusReason)
                 }
                 function go(i) {
-                    if (i < 0 || i >= tiles.count || i === cur) return
+                    if (i < 0 || i >= shown || i === cur) return
                     Theme.focusRing(tile(cur), false)
                     cur = i
                     Theme.focusRing(tile(cur), true)
                 }
                 onActiveFocusChanged: {
-                    if (cur >= tiles.count) cur = 0
+                    if (cur >= shown) cur = 0
                     Theme.focusRing(tile(cur), activeFocus)
                 }
                 Keys.onPressed: (e) => {
-                    const n = tiles.count, c = columns, row = Math.floor(cur / c), last = Math.floor((n - 1) / c)
+                    const n = shown, c = columns, row = Math.floor(cur / c), last = Math.floor((n - 1) / c)
                     if (Theme.isActivate(e)) { if (!e.isAutoRepeat) panel.launchPinned(cur) }
                     else if (e.key === Qt.Key_Right) go(Math.min(n - 1, cur + 1))
                     else if (e.key === Qt.Key_Left) go(Math.max(0, cur - 1))
@@ -293,6 +296,7 @@ PopupWindow {
                     id: tiles
                     model: pinned
                     delegate: Item {
+                        visible: index < grid.shown
                         width: 99
                         height: 97
                         property alias box: hl
@@ -345,6 +349,7 @@ PopupWindow {
                 x: panel.side + 5
                 y: 367 - height / 2
                 text: Tr.t("추천")
+                visible: recentGrid.visible   // no room on a short screen: the heading goes with the list
                 font.family: Theme.font
                 font.pixelSize: 13
                 font.weight: Font.DemiBold
@@ -353,7 +358,7 @@ PopupWindow {
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: 414 - height / 2
-                visible: recentGrid.count === 0
+                visible: recentGrid.visible && recentGrid.count === 0
                 text: Tr.t("파일을 열면 여기에 표시됩니다.")
                 font.family: Theme.font
                 font.pixelSize: 12

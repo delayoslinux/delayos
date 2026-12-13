@@ -36,12 +36,18 @@ PlasmoidItem {
 
     function place() {
         const g = ShellBus.screenRect(geo.r), panel = lazy.get()
-        // 628 px as in the spec; shorter on a short screen (1280x800 at 150 % is 533 px): 추천 and the results shrink
-        panel.panelHeight = Math.min(628, Math.round(g.height - Metrics.topBarHeight - 12))
+        // 꼭 있어야 해요: Start는 늘 화면 위쪽과 독 사이에 들어가요 (독을 덮지 않아요). 1366x768 125 % 부터,
+        // 1080p 150 % 부터 628 px가 들어가지 않아서 위에 붙고 독을 덮었어요 (12-13).
+        // bottom edge 22 px above the dock top; 628 px as in the spec, shorter on a short screen: 추천 shrinks first,
+        // then pinned rows are left out (StartPanel grid.shown). Below the top bar + 6 while 검색 + one pinned row +
+        // the footer (278 px) fit there; on the shortest screens (1366x768 at 200 %: 384 px) it may cover the top bar
+        // (6 px from the screen top) rather than the dock.
+        const bottom = g.y + g.height - Metrics.dockTop - 22
+        let h = Math.min(628, bottom - (g.y + Metrics.topBarHeight + 6))
+        if (h < 278) h = Math.min(278, bottom - (g.y + 6))
+        panel.panelHeight = Math.round(h)
         panel.posX = Math.round(g.x + (g.width - panel.panelWidth) / 2)
-        // bottom edge 22 px above the dock top
-        // on short screens (1280x800 at 125 %: 640 px) it would go off the top or over the top bar: keep it below the bar
-        panel.posY = Math.max(g.y + Metrics.topBarHeight + 6, Math.round(g.y + g.height - Metrics.dockTop - 22 - panel.panelHeight))
+        panel.posY = Math.round(bottom - panel.panelHeight)
         return panel
     }
     function toggle() { place().toggle() }

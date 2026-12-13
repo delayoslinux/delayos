@@ -398,12 +398,15 @@ private:
     kit::Placed placed_;
     void place() {
         kit::Size sc = kit::screen_of(*this);
-        // ST-03: 22 px above the dock top (64), never above the top bar + 6; a short screen makes Start shorter
-        // (QML let it cover the dock there; VP-01)
+        // ST-03: 22 px above the dock top (64), never over the dock. A short screen makes Start shorter (추천 first,
+        // then pin rows: pins_shown); below the top bar + 6 while search + one pin row + the footer (278 px) fit,
+        // on the shortest screens (1366x768 at 200 %: 384 px) over the top bar, 6 px from the screen top.
         int bottom = 86;
-        int H = int(std::min(628.f, sc.h - bottom - 34));
-        if (!placed_.changed(int(kW), H, 0, 0, bottom, 0)) return;
-        set_size(int(kW), H);
+        float H = std::min(628.f, sc.h - bottom - 34);
+        if (H < 278) H = std::min(278.f, sc.h - bottom - 6);
+        int Hi = std::max(1, int(H));
+        if (!placed_.changed(int(kW), Hi, 0, 0, bottom, 0)) return;
+        set_size(int(kW), Hi);
         set_margin(0, 0, bottom, 0);
     }
 
