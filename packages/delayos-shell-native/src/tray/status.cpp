@@ -40,6 +40,10 @@ Color btn_bg(bool active, bool hover, bool press) {
 // [date time]; taskbar and split keep [bell] [volume battery] [tray 한/A] [network] [clock]. Each item is registered for
 // one of the two orders and is 0 wide in the other.
 bool dock_layout() { return bar::layout_name() == "dock"; }
+// QML: the status applet starts 12 px further from the tray than our row (applet gap): the first dock item carries it
+constexpr float kLead = 12;
+constexpr float kG = 15;   // QML top bar glyphSize
+int g_win_n = 0;   // Windows apps shown by the dock Engine item (it is first when > 0)
 bool popup_open(const char *n) {
     Popup *p = popups::get(n, false);
     return p && p->visible();
@@ -123,22 +127,24 @@ public:
         if (k == n) return;   // titles change all the time: nothing to do unless the count changed
         bool vis_change = (k > 0) != (n > 0);
         n = k;
+        g_win_n = k;
         rescale();
         if (vis_change && relayout) relayout(); else if (invalidate) invalidate();
     }
     void rescale() override { char b[8]; snprintf(b, sizeof b, "%d", n); num.set(b, theme::T::fsBody, Weight::Medium, scale); }
     float width(float) override {
         if (dock != dock_layout() || n <= 0) return 0;
-        return dock ? 8 + 13 + 4 + num.width() + 8 - 2 : 8 + 13 + 5 + num.width() + 8;
+        return dock ? kLead + 8 + 13 + 4 + num.width() + 8 - 2 : 8 + 13 + 5 + num.width() + 8;
     }
     void paint(Canvas &c, const Rect &r, bool hover, bool press) override {
         if (r.w <= 2) return;   // a hidden (0 wide) item: the row insets 1 px a side, never draw a dot
         note(c, r);
         if (!n) return;
+        float x0 = r.x + (dock ? kLead : 0);
         Color bg = btn_bg(false, hover, press);
-        if (bg.a) c.round(r, theme::T::rSm, bg);
-        glyph_at(c, "windows", r.x + 8, r.y + (r.h - 13) / 2, 13, theme::get().accent);
-        c.text(num, r.x + 8 + 13 + (dock ? 4 : 5), baseline_mid(num, r.y, r.h), fg());
+        if (bg.a) c.round(Rect{x0, r.y, r.w - (x0 - r.x), r.h}, theme::T::rSm, bg);
+        glyph_at(c, "windows", x0 + 8, r.y + (r.h - 13) / 2, 13, theme::get().accent);
+        c.text(num, x0 + 8 + 13 + (dock ? 4 : 5), baseline_mid(num, r.y, r.h), fg());
     }
     void left() override { launch::run({"delay-winengine", "--settings"}); }
     const char *popup() override { return nullptr; }
@@ -269,14 +275,16 @@ public:
     int conn;
     Zap() { boot(); conn = theme::changed.connect([this] { if (invalidate) invalidate(); }); }
     ~Zap() override { theme::changed.disconnect(conn); }
-    float width(float) override { return dock_layout() ? 8 + 13 + 8 - 2 : 0; }
+    float lead() const { return g_win_n > 0 ? 0 : kLead; }
+    float width(float) override { return dock_layout() ? lead() + 8 + 14 + 8 - 2 : 0; }
     void paint(Canvas &c, const Rect &r, bool hover, bool press) override {
         if (r.w <= 2) return;
         note(c, r);
         Color bg = btn_bg(popup_open("controlcenter"), hover, press);
-        if (bg.a) c.round(r, theme::T::rSm, bg);
+        Rect b{r.x + lead(), r.y, 8 + 14 + 8, r.h};   // QML: the 30 px button, 2 px under its right neighbour
+        if (bg.a) c.round(b, theme::T::rSm, bg);
         bool perf = theme::get().perf_mode == "performance";
-        glyph(c, "zap", r, 13, perf ? theme::get().accent : fg(), 1.4f);
+        glyph(c, "zap", b, 14, perf ? theme::get().accent : fg(), 1.4f);
     }
 };
 class BellBt : public Btn {   // shown only while Do Not Disturb is on or Bluetooth is operational
@@ -291,15 +299,15 @@ public:
     }
     ~BellBt() override { notify::dnd_changed.disconnect(c1); st::bt_changed.disconnect(c2); }
     int count() const { return int(notify::dnd()) + int(st::bt().on); }
-    float width(float) override { int k = count(); return dock_layout() && k ? 8 + 14 * k + 14 * (k - 1) + 8 - 2 : 0; }
+    float width(float) override { int k = count(); return dock_layout() && k ? 8 + kG * k + 14 * (k - 1) + 8 - 2 : 0; }
     void paint(Canvas &c, const Rect &r, bool hover, bool press) override {
         if (r.w <= 2) return;
         note(c, r);
         Color bg = btn_bg(popup_open("controlcenter"), hover, press);
         if (bg.a) c.round(r, theme::T::rSm, bg);
-        float x = r.x + 7;
-        if (notify::dnd()) { glyph(c, "bell", Rect{x, r.y, 14, r.h}, 14, fg()); x += 28; }
-        if (st::bt().on) glyph(c, "bluetooth", Rect{x, r.y, 14, r.h}, 14, fg());
+        float x = r.x + 8;
+        if (notify::dnd()) { glyph(c, "bell", Rect{x, r.y, kG, r.h}, kG, fg()); x += kG + 14; }
+        if (st::bt().on) glyph(c, "bluetooth", Rect{x, r.y, kG, r.h}, kG, fg());
     }
 };
 class Cluster : public Btn {   // [network volume battery%] -> Control Center
@@ -326,8 +334,8 @@ public:
     }
     float width(float) override {
         if (!dock_layout()) return 0;
-        float w = 8 + 14 + 14 + 14;
-        if (st::bat().present) w += 14 + 14 + 5 + pct.width();
+        float w = 8 + kG + 14 + kG;
+        if (st::bat().present) w += 14 + kG + 5 + pct.width();
         return w + 8 - 2;
     }
     std::string tooltip() override {
@@ -342,14 +350,14 @@ public:
         if (bg.a) c.round(r, theme::T::rSm, bg);
         Color f = fg();
         const auto &n = st::net();
-        float x = r.x + 7;
-        glyph(c, net_glyph(), Rect{x, r.y, 14, r.h}, 14, !n.connected && !n.wifi_hw ? f.with_alpha(.4f) : f); x += 28;
-        glyph(c, vol_glyph(), Rect{x, r.y, 14, r.h}, 14, f); x += 28;
+        float x = r.x + 8;
+        glyph(c, net_glyph(), Rect{x, r.y, kG, r.h}, kG, !n.connected && !n.wifi_hw ? f.with_alpha(.4f) : f); x += kG + 14;
+        glyph(c, vol_glyph(), Rect{x, r.y, kG, r.h}, kG, f); x += kG + 14;
         const auto &b = st::bat();
         if (b.present) {
-            glyph(c, "battery", Rect{x, r.y, 14, r.h}, 14, f);
-            if (b.ac) glyph(c, "bolt-small", Rect{x, r.y, 14, r.h}, 14, f, 1.3f);
-            x += 14 + 5;
+            glyph(c, "battery", Rect{x, r.y, kG, r.h}, kG, f);
+            if (b.ac) glyph(c, "bolt-small", Rect{x, r.y, kG, r.h}, kG, f, 1.3f);
+            x += kG + 5;
             c.text(pct, x, baseline_mid(pct, r.y, r.h), f);
         }
     }
