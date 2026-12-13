@@ -55,7 +55,7 @@ public:
     Surface &operator=(const Surface &) = delete;
 
     void show();                       // create (first time) or map again; reuses buffers
-    void hide();                       // unmap; keeps buffers and caches for a fast reopen
+    void hide();                       // unmap; keeps caches for a fast reopen (shm buffers go after DELAYUI_IDLE_FREE_MS)
     bool visible() const { return mapped_; }
     void release_buffers();            // free the shm buffers (low-RAM tiers, long hidden; static_content: any time)
     void set_size(int w, int h);       // logical
@@ -196,6 +196,9 @@ private:
     Buf *take_buffer();
     void alloc(Buf &b);
     void free_buf(Buf &b);
+    void idle_arm();                    // 0.3.0-6 (state in surface.cpp, no new members)
+    void idle_fire();
+    bool idle_now() const;
 };
 
 } // namespace ds

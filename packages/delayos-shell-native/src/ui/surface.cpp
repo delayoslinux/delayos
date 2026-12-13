@@ -21,6 +21,14 @@
 // max sizes kept beside the class (0.3 ABI: Surface keeps its layout)
 static std::unordered_map<const ds::Surface *, std::pair<int, int>> g_max;
 static std::unordered_map<const ds::Surface *, float> g_zoom;
+// 0.3.0-6: an idle surface gives its shm buffers back (the compositor keeps its own copy); the next change
+// allocates one again and repaints it whole. DELAYUI_IDLE_FREE_MS (default 3000, 0 = never).
+struct IdleFree { uint64_t last = 0; int timer = 0; bool pending = false; };
+static std::unordered_map<const ds::Surface *, IdleFree> g_idle;
+static int idle_ms() {
+    static int ms = [] { const char *e = getenv("DELAYUI_IDLE_FREE_MS"); return e ? atoi(e) : 3000; }();
+    return ms;
+}
 
 namespace ds {
 
@@ -72,6 +80,7 @@ const wl_buffer_listener buf_l = {buf_release};
 
 Surface::~Surface() {
     g_max.erase(this);
+    if (auto it = g_idle.find(this); it != g_idle.end()) { if (it->second.timer) Loop::get().cancel(it->second.timer); g_idle.erase(it); }
     g_zoom.erase(this);
     if (frame_cb_) wl_callback_destroy(frame_cb_);   // no frame_done into a deleted surface (menus, popups)
     for (auto &b : buf_) free_buf(b);
@@ -156,6 +165,7 @@ void Surface::hide() {
     if (layer_) { zwlr_layer_surface_v1_destroy(layer_); layer_ = nullptr; }
     drop_toplevel();   // a window: show() makes a new role object (the compositor forgets it on unmap anyway)
     for (auto &b : buf_) pixman_region32_union_rect(&b.stale, &b.stale, 0, 0, uint32_t(bw_), uint32_t(bh_));
+    idle_arm();
 }
 
 void Surface::release_buffers() {
@@ -254,6 +264,7 @@ void Surface::on_frame(wl_callback *cb) {
 
 void Surface::on_release(wl_buffer *b) {
     for (auto &x : buf_) if (x.wl == b) x.busy = false;
+    if (auto it = g_idle.find(this); it != g_idle.end() && it->second.pending && idle_now()) { it->second.pending = false; for (auto &x : buf_) if (x.wl == b) free_buf(x); return; }
     if (anim_.kind != Motion::None && frame_pending_ && !frame_cb_) { frame_pending_ = false; render(); return; }   // waited for a free buffer
     // static content: the compositor has its copy; keep no shm until the next change
     if (spec_.static_content && !frame_pending_ && !render_queued_ && !pixman_region32_not_empty(&damage_))
@@ -333,6 +344,7 @@ void Surface::render() {
     wl_surface_commit(surf_);
     wl_display_flush(Wl::get().display);
     perf_report("commit");
+    idle_arm();
 }
 
 } // namespace ds
@@ -671,5 +683,37 @@ void Surface::minimize() { if (top_) xdg_toplevel_set_minimized(top_); }
 void Surface::set_parent(Surface *p) {
     parent_ = p;
     if (top_) xdg_toplevel_set_parent(top_, p && p->top_ ? p->top_ : nullptr);
+}
+} // namespace ds
+
+// ---------------------------------------------------------------- 0.3.0-6: idle surfaces free their shm
+namespace ds {
+bool Surface::idle_now() const {
+    auto it = g_idle.find(this);
+    if (it == g_idle.end() || idle_ms() <= 0) return false;
+    if (anim_.kind != Motion::None || render_queued_ || pixman_region32_not_empty(&damage_)) return false;
+    if (mapped_ && const_cast<Surface *>(this)->animating()) return false;
+    return Loop::now_us() - it->second.last >= uint64_t(idle_ms()) * 1000;
+}
+
+void Surface::idle_arm() {
+    if (idle_ms() <= 0) return;
+    IdleFree &s = g_idle[this];
+    s.last = Loop::now_us();
+    s.pending = false;
+    if (!s.timer) s.timer = Loop::get().after(idle_ms(), [this] { idle_fire(); });
+}
+
+void Surface::idle_fire() {
+    auto it = g_idle.find(this);
+    if (it == g_idle.end()) return;
+    IdleFree &s = it->second;
+    s.timer = 0;
+    uint64_t gone = (Loop::now_us() - s.last) / 1000;
+    if (gone < uint64_t(idle_ms())) { s.timer = Loop::get().after(int(uint64_t(idle_ms()) - gone), [this] { idle_fire(); }); return; }
+    if (!idle_now()) { idle_arm(); return; }   // still moving: look again later
+    bool held = false;
+    for (auto &x : buf_) { if (!x.busy) free_buf(x); else held = true; }
+    s.pending = held;   // the compositor still holds the shown one: on_release frees it
 }
 } // namespace ds
