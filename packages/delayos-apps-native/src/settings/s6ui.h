@@ -13,27 +13,8 @@ using namespace ds::ui;
 
 // How a row draws its icon (SRow.qml): theme-name icons are masks tinted grey, or in the accent colour for the
 // ones the QML gave iconColor: Theme.accentText; Full = the picture as it is (app / file icons, colour icons).
-// libdelayui's icon lookup misses <theme>/symbolic/<category>/ and icons that only exist at 16/22/24 px (it wants a size >= the
-// drawn one): find the file ourselves, so tinted line icons show up
-inline std::string symbolic_path(const std::string &name) {
-    static std::map<std::string, std::string> cache;
-    auto it = cache.find(name);
-    if (it != cache.end()) return it->second;
-    std::string found = name;
-    static const char *cats[] = {"actions", "apps", "places", "status", "devices", "mimetypes", "categories", "emblems", "preferences", "panel"};
-    auto ok = [](const std::string &p) { return access(p.c_str(), R_OK) == 0; };
-    for (auto *c : cats)
-        for (std::string n : {name, name + "-symbolic"})
-            if (ok("/usr/share/icons/DelayOS/symbolic/" + std::string(c) + "/" + n + ".svg")) { found = "/usr/share/icons/DelayOS/symbolic/" + std::string(c) + "/" + n + ".svg"; goto done; }
-    for (auto *sz : {"22x22", "24x24", "16x16"})
-        for (auto *c : cats)
-            if (ok(std::string("/usr/share/icons/Papirus/") + sz + "/" + c + "/" + name + ".svg")) { found = std::string("/usr/share/icons/Papirus/") + sz + "/" + c + "/" + name + ".svg"; goto done; }
-    for (auto *c : cats)
-        if (ok(std::string("/usr/share/icons/Adwaita/symbolic/") + c + "/" + name + "-symbolic.svg")) { found = std::string("/usr/share/icons/Adwaita/symbolic/") + c + "/" + name + "-symbolic.svg"; goto done; }
-done:
-    cache[name] = found;
-    return found;
-}
+// (libdelayui >= 0.3.0 finds symbolic and small-size-only icons itself)
+inline std::string symbolic_path(const std::string &name) { return name; }
 enum class Tint { Auto, Gray, Accent, Full };
 class TintRow : public SettingsRow {
 public:
@@ -61,10 +42,6 @@ public:
 inline SettingsRow *mkrow(Box *parent, const std::string &title, const std::string &sub = {}, const std::string &icon = {}, Tint tint = Tint::Auto) {
     if (sk::starts(icon, "g:")) {
         std::string g = icon.substr(2);
-        if (!glyph::has(g, glyph::Set::UI)) {
-            std::string f = "/usr/share/delayos/apps/syskit/qml/DelaySys/glyphs/" + g + ".svg";
-            if (access(f.c_str(), R_OK) == 0) return parent->add<TintRow>(title, sub, f, false, true);
-        }
         return parent->add<SettingsRow>(title, sub, g);
     }
     if (icon.empty()) return parent->add<SettingsRow>(title, sub, std::string());
