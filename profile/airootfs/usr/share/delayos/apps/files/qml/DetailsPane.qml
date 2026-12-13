@@ -9,6 +9,11 @@ import DelayUI
 Rectangle {
     id: dp
     property string path: ""
+    // picked: path is a selected item (false: the open folder itself is shown). Rename and 휴지통으로 이동 act only on
+    // a picked item, never on the folder you are in, and not inside the trash (items there are renamed/trashed
+    // only through 복원 / 영구 삭제, or their .trashinfo link breaks)
+    property bool picked: false
+    property bool inTrash: false
     // 주의(성능): 이걸 바꾸면 느려져요 — 창이 보일 때만 backend.info() 를 불러요. 바인딩으로 바꾸면 창이 숨어 있어도 고를 때마다 폴더·파일을 읽어요
     // Read only while the pane is shown. It was a binding (backend.info() at every selection change, with a
     // directory listing for a folder and a read of a text file, while the pane is hidden, its default), and
@@ -82,9 +87,9 @@ Rectangle {
                 spacing: 6
                 TIconButton { iconName: "folder-open"; tip: qsTr("열기"); onClicked: dp.openRequested(dp.path) }
                 TIconButton { iconName: "share"; tip: qsTr("경로 복사"); onClicked: { backend.copyText(dp.path); win.toast.show(qsTr("경로를 복사했어요"), "check") } }
-                TIconButton { iconName: "rename"; tip: qsTr("이름 바꾸기"); enabled: !dp.path.startsWith(trashUrl); onClicked: dp.renameRequested(dp.path) }
+                TIconButton { iconName: "rename"; tip: qsTr("이름 바꾸기"); enabled: dp.picked && !dp.inTrash; onClicked: dp.renameRequested(dp.path) }
                 TIconButton { iconName: "copy"; tip: qsTr("복사"); onClicked: backend.setClipboard([dp.path], false) }
-                TIconButton { iconName: "trash"; tip: qsTr("휴지통으로 이동"); onClicked: backend.trash([dp.path]) }
+                TIconButton { iconName: "trash"; tip: qsTr("휴지통으로 이동"); enabled: dp.picked && !dp.inTrash; onClicked: backend.trash([dp.path]) }
                 TIconButton { iconName: "info"; tip: qsTr("속성"); onClicked: dp.moreRequested() }
             }
             Item { width: 1; height: 8 }

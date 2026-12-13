@@ -161,6 +161,7 @@ TWindow {
         }
         function onToast(kind, title, body) { if (kind === "card") undoToast.showCard(title, body); else win.toast.show(body, "check") }
         function onError(msg) { win.toast.show(msg, "alert") }
+        function onDriveMounted(where) { if (where !== "") win.go(where) }
     }
     Component.onCompleted: newTab(startPath ? backend.localPath(startPath) : "home:")
     onViewModeChanged: backend.setConf("view", viewMode)
@@ -486,6 +487,8 @@ TWindow {
             sourceComponent: DetailsPane {
                 id: detailsItem
                 path: win.selPath !== "" ? win.selPath : (win.isFolder ? win.path : "")
+                picked: win.selPath !== ""
+                inTrash: win.inTrash
                 onOpenRequested: (p) => { const i = backend.files.indexOf(p); if (i >= 0) win.activate(i); else win.go(p) }
                 onRenameRequested: (p) => view.startRename(p)
                 onMoreRequested: win.showProps(detailsItem.path)
@@ -763,20 +766,20 @@ TWindow {
     Loader { id: driveMenuL; active: false; sourceComponent: TMenu {
         id: driveMenu
         property string target: "/"
+        property bool removable: false
         TMenuItem { text: qsTr("열기"); iconName: "folder-open"; onTriggered: win.go(driveMenu.target) }
         TMenuItem { text: qsTr("새 탭에서 열기"); onTriggered: win.newTab(driveMenu.target) }
         TMenuItem { text: qsTr("터미널에서 열기"); iconName: "terminal"; onTriggered: backend.openTerminal(driveMenu.target) }
         TMenuSeparator {}
-        // 꺼내기 (Windows: 꺼내기 / 하드웨어 안전하게 제거): every drive but the system's own
-        TMenuItem { text: qsTr("꺼내기"); iconName: "upload"; visible: driveMenu.target !== "/"; onTriggered: win.ejectDrive(driveMenu.target) }
+        // 꺼내기 (Windows: 꺼내기 / 하드웨어 안전하게 제거): USB / removable drives only (backend.canEject)
+        TMenuItem { text: qsTr("꺼내기"); iconName: "upload"; visible: driveMenu.removable; height: visible ? implicitHeight : 0; onTriggered: win.ejectDrive(driveMenu.target) }
         TMenuItem { text: qsTr("속성"); iconName: "info"; onTriggered: win.showProps(driveMenu.target) }
     } }
-    function driveContext(p) { const m = made(driveMenuL); if (m) { m.target = p; m.popup() } }
+    function driveContext(p) { const m = made(driveMenuL); if (m) { m.target = p; m.removable = p !== "/" && backend.canEject(p); m.popup() } }
     // a drive of backend.driveList: open it, mounting it first when it is not mounted yet
     function openDrive(d) {
         if (d.mounted) { go(d.path); return }
-        const where = backend.mountDrive(d.device)
-        if (where !== "") go(where)
+        backend.mountDrive(d.device)        // in a thread: onDriveMounted opens it
     }
     // leave the drive first (a folder open on it keeps it busy), then unmount and power it off
     function ejectDrive(p) {

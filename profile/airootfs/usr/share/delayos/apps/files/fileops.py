@@ -218,8 +218,44 @@ def extract_here(path):
                     continue
                 z.extract(m, target)
         return target
-    shutil.unpack_archive(path, os.path.join(dstdir, unique_name(dstdir, base)))
-    return dstdir
+    import tarfile
+    if tarfile.is_tarfile(path):
+        target = os.path.join(dstdir, unique_name(dstdir, base))
+        os.makedirs(target)
+        # 안전장치: filter="data"는 "..", 절대 경로, 밖을 가리키는 링크, 장치 파일을 거부해요 (고른 폴더 밖에 풀리지 않게)
+        try:
+            with tarfile.open(path) as t:
+                t.extractall(target, filter="data")
+        except BaseException:
+            shutil.rmtree(target, ignore_errors=True)
+            raise
+        return target
+    low = path.lower()
+    for ext, mod in ((".gz", "gzip"), (".bz2", "bz2"), (".xz", "lzma")):
+        if low.endswith(ext):           # one compressed file, not a tar: file.txt.gz -> file.txt
+            import importlib
+            opener = importlib.import_module(mod).open
+            out = os.path.join(dstdir, unique_name(dstdir, os.path.basename(path)[:-len(ext)]))
+            try:
+                with opener(path, "rb") as src, open(out, "xb") as dst:
+                    shutil.copyfileobj(src, dst, 1 << 20)
+            except BaseException:
+                try:
+                    os.remove(out)
+                except OSError:
+                    pass
+                raise
+            return out
+    # .7z and the rest: bsdtar (libarchive, always installed with pacman). Without -P it refuses "..", absolute
+    # paths and extraction through symlinks.
+    import subprocess
+    target = os.path.join(dstdir, unique_name(dstdir, base))
+    os.makedirs(target)
+    r = subprocess.run(["bsdtar", "-xf", path, "-C", target], capture_output=True, text=True)
+    if r.returncode != 0:
+        shutil.rmtree(target, ignore_errors=True)
+        raise OSError(r.returncode, (r.stderr.strip().splitlines() or ["bsdtar"])[-1])
+    return target
 
 
 # 주의(성능): 이걸 바꾸면 느려져요 — 파일 20만 개에서 세기를 멈춰요. 한도를 없애면 아주 큰 폴더의 속성 창이 끝없이 계산해요
