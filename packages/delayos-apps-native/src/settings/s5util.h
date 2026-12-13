@@ -12,7 +12,7 @@ using namespace ds::ui;
 inline SettingsRow *row(Box *parent, const std::string &title, const std::string &sub = {}, const std::string &icon = {}) {
     bool g = sk::starts(icon, "g:");
     auto *r = parent->add<SettingsRow>(title, sub, g ? icon.substr(2) : std::string());
-    if (!g) r->icon = icon;
+    if (!g) r->tile_icon = icon;
     return r;
 }
 
