@@ -31,6 +31,8 @@ settings_sb_src = files(
   'display.cpp',
   'tools.cpp',
   'updates.cpp',
+  'recovery.cpp',
+  'appstatus.cpp',
   'hwinfo.cpp',
   'installed.cpp',
 )
