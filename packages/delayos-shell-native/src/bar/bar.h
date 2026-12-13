@@ -94,14 +94,18 @@ public:
     Surface *host = nullptr;                // the surface it is drawn in (PW-05: popups grow from the clicked item)
     bool topbar = false;                    // SA-03/SA-15: 24 px buttons, one-line date + time
     bool hovered() const { return hover_ >= 0; }
+    bool animating() const;   // SA-23/24: the host keeps drawing while the row moves
 
 private:
-    struct E { StatusItem *s; float x, w; };
+    // SA-23/24: from = slide offset at slide_t0 (old x − new x); in_t0 = a newly shown item settling in
+    struct E { StatusItem *s; float x, w; float from = 0; uint64_t slide_t0 = 0, in_t0 = 0; };
     std::vector<std::pair<int, std::unique_ptr<StatusItem>>> items_;   // (order, item), sorted
     std::vector<E> ent_;
     TextLayout time_, date_;
     float x_ = 0, w_ = 0, h_ = 0, scale_ = 1, clock_x_ = 0, clock_w_ = 0;
     float tray_w_ = 0;
+    float clock_from_ = 0;
+    uint64_t clock_t0_ = 0, born_ = 0;   // SA-25: row motion is off for the first 2.5 s
     int hover_ = -1, press_ = -1, minute_id_ = -1;
     int tip_timer_ = -1;
     int pop_conn_ = -1;
@@ -227,6 +231,7 @@ public:
     void pointer_enter(float x, float y) override { row_.motion(x, y); if (on_hover) on_hover(true); }
     void pointer_leave() override { row_.leave(); if (on_hover) on_hover(false); }
     void pointer_button(uint32_t b, bool p, float x, float y) override { row_.button(b, p, x, y); }
+    bool animating() override { return row_.animating(); }
     void pointer_axis(float, float dy) override { row_.axis(dy); }
 
 private:

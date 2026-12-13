@@ -133,6 +133,13 @@ bool Bar::split_layout() { return bar::layout_name() != "taskbar"; }
 
 // ---------------------------------------------------------------- StatusRow
 
+// 0..1 of a row motion that started at t0 and lasts ms (scaled already); 1 = done or none
+static float row_prog(uint64_t t0, int ms) {
+    if (!t0 || ms <= 0) return 1;
+    uint64_t now = Loop::now_us();
+    return now <= t0 ? 0.f : std::min(1.f, float(now - t0) / (float(ms) * 1000.f));
+}
+
 StatusRow::StatusRow(std::function<void(const Rect &)> inval, std::function<void()> relayout)
     : inval_(std::move(inval)), relayout_(std::move(relayout)) {
     auto regs = bar::status_reg();
@@ -146,6 +153,7 @@ StatusRow::StatusRow(std::function<void(const Rect &)> inval, std::function<void
         items_.emplace_back(r.first, s);
     }
     minute_id_ = Loop::get().on_minute([this] { update_clock(); });
+    born_ = Loop::now_us();
     // a popup opened or closed: the clock and the buttons that show it as open repaint now, not at the next hover
     pop_conn_ = popups::changed.connect([this] { if (w_ > 0) inval_(Rect{x_, 0, w_, h_}); });
 }
@@ -202,20 +210,41 @@ float StatusRow::measure(float h, float scale) {
 
 void StatusRow::arrange() {
     // items below 1000, the clock, then 1000 and up (the bell)
-    ent_.clear();
+    // SA-23..25: what moved slides from its old place (slideMs 140), what appeared settles in (swapMs 150);
+    // not in the first 2.5 s after start, not with motion 0
+    const uint64_t now = Loop::now_us();
+    const bool armed = now - born_ > 2500000 && theme::get().motion > 0;
+    std::vector<E> old;
+    old.swap(ent_);
+    float old_clock = clock_x_;
+    auto carry = [&](E &e) {
+        if (!armed || e.w <= 0) return;
+        for (auto &o : old)
+            if (o.s == e.s) {
+                if (o.w <= 0) { e.in_t0 = now; return; }
+                float cur = o.x + (o.slide_t0 ? o.from * (1 - theme::ease_out(row_prog(o.slide_t0, theme::get().ms(140)))) : 0);
+                if (std::fabs(cur - e.x) > .5f) { e.from = cur - e.x; e.slide_t0 = now; }
+                e.in_t0 = o.in_t0;
+                return;
+            }
+        if (!old.empty()) e.in_t0 = now;
+    };
     float x = x_;
     for (auto &s : items_) {
         if (s.first >= 1000) continue;
         float w = s.second->width(h_);
         ent_.push_back({s.second.get(), x, w});
+        carry(ent_.back());
         x += w;
     }
     clock_x_ = x;
+    if (armed && !old.empty() && std::fabs(old_clock - x) > .5f) { clock_from_ = old_clock - x; clock_t0_ = now; }
     x += clock_w_;
     for (auto &s : items_) {
         if (s.first < 1000) continue;
         float w = s.second->width(h_);
         ent_.push_back({s.second.get(), x, w});
+        carry(ent_.back());
         x += w;
     }
 }
@@ -240,25 +269,53 @@ void StatusRow::paint(Canvas &c, const Rect &dirty) {
         if (e.x > dirty.x + dirty.w || e.x + e.w < dirty.x) continue;
         // 1 px in on both sides: two highlights side by side (hover on one, an open popup on the next) keep a 2 px
         // gap instead of touching, where their rounded corners left a dark notch (S3 "1 px line left of the clock")
-        e.s->paint(c, Rect{e.x + 1, (h_ - btn_h()) / 2, e.w - 2, btn_h()}, int(i) == hover_, int(i) == press_);
+        float dx = e.slide_t0 ? e.from * (1 - theme::ease_out(row_prog(e.slide_t0, t.ms(140)))) : 0;
+        Rect r{e.x + 1 + dx, (h_ - btn_h()) / 2, e.w - 2, btn_h()};
+        float q = e.in_t0 ? row_prog(e.in_t0, t.ms(150)) : 1;
+        if (q >= 1) { e.s->paint(c, r, int(i) == hover_, int(i) == press_); continue; }
+        // SA-24: a newly shown item comes in from 45 % opacity and scale 0.85 (drawn apart, then composited)
+        float s = c.scale();
+        int pw = int(std::ceil(r.w * s)), ph = int(std::ceil(r.h * s));
+        if (pw <= 0 || ph <= 0) continue;
+        pixman_image_t *img = pixman_image_create_bits(PIXMAN_a8r8g8b8, pw, ph, nullptr, 0);
+        if (!img) { e.s->paint(c, r, int(i) == hover_, int(i) == press_); continue; }
+        {
+            Canvas oc(img, s);
+            e.s->paint(oc, Rect{0, 0, r.w, r.h}, int(i) == hover_, int(i) == press_);
+        }
+        float k = theme::ease_out(q), sc = .85f + .15f * k;
+        Rect d{r.x + r.w * (1 - sc) / 2, r.y + r.h * (1 - sc) / 2, r.w * sc, r.h * sc};
+        c.image_scaled(img, d, .45f + .55f * k);
+        pixman_image_unref(img);
     }
     if (clock_x_ > dirty.x + dirty.w || clock_x_ + clock_w_ < dirty.x) return;
+    // SA-23: the clock slides with the row too (drawn at its moving place)
+    float cdx = clock_t0_ ? clock_from_ * (1 - theme::ease_out(row_prog(clock_t0_, t.ms(140)))) : 0;
+    float clock_x = clock_x_ + cdx;
     // clock: time over date, right aligned, one colour (QML BarText)
     bool open = false;
     open = popups::open_on("calendar", out);
     Color bg = press_ == kClock ? t.pressed() : (hover_ == kClock || open) ? t.hover() : Color{};
-    if (bg.a) c.round(Rect{clock_x_ + 1, (h_ - btn_h()) / 2, clock_w_ - 2, btn_h()}, theme::T::rSm, bg);
+    if (bg.a) c.round(Rect{clock_x + 1, (h_ - btn_h()) / 2, clock_w_ - 2, btn_h()}, theme::T::rSm, bg);
     Color fg = t.dark ? Color::rgb(0xF7F7F8) : Color::rgb(0x1B1B1F);
     if (topbar) {   // SA-15: date, 12 px, time on the same baseline
         float base = h_ / 2 + std::max(time_.ascent(), date_.ascent()) / 2 - 1.5f;
-        c.text(date_, clock_x_ + 8, base, fg);
-        c.text(time_, clock_x_ + 8 + date_.width() + 12, base, fg);
+        c.text(date_, clock_x + 8, base, fg);
+        c.text(time_, clock_x + 8 + date_.width() + 12, base, fg);
         return;
     }
     float lh = time_.height();
     float top = (h_ - lh * 2) / 2;
-    c.text(time_, clock_x_ + clock_w_ - kClockPadTB - time_.width(), top + time_.ascent(), fg);
-    c.text(date_, clock_x_ + clock_w_ - kClockPadTB - date_.width(), top + lh + date_.ascent(), fg);   // same colour as the time (QML BarText)
+    c.text(time_, clock_x + clock_w_ - kClockPadTB - time_.width(), top + time_.ascent(), fg);
+    c.text(date_, clock_x + clock_w_ - kClockPadTB - date_.width(), top + lh + date_.ascent(), fg);   // same colour as the time (QML BarText)
+}
+
+bool StatusRow::animating() const {
+    const auto &t = theme::get();
+    if (clock_t0_ && row_prog(clock_t0_, t.ms(140)) < 1) return true;
+    for (auto &e : ent_)
+        if ((e.slide_t0 && row_prog(e.slide_t0, t.ms(140)) < 1) || (e.in_t0 && row_prog(e.in_t0, t.ms(150)) < 1)) return true;
+    return false;
 }
 
 void StatusRow::motion(float x, float y) {
@@ -632,6 +689,7 @@ float Bar::item_scale(const Item &it) const {
 }
 
 bool Bar::animating() {
+    if (row_ && row_->animating()) return true;
     if (!visible()) return false;
     const auto &t = theme::get();
     int fast = t.ms(theme::T::fastMs);
@@ -1257,7 +1315,7 @@ void TopBar::update_name() {
     invalidate(Rect{40, 0, std::max(0.f, row_.x() - 40), float(Bar::kTopH)});
 }
 
-bool TopBar::animating() { return name_t0_ && prog(name_t0_, theme::get().ms(160)) < 1; }
+bool TopBar::animating() { return (name_t0_ && prog(name_t0_, theme::get().ms(160)) < 1) || row_.animating(); }
 
 void TopBar::fit() {
     if (w_ <= 0) return;
