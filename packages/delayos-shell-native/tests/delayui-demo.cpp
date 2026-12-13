@@ -122,12 +122,16 @@ Widget *controls_page() {
     auto *row6 = card->add<SettingsRow>("소리", "테마 아이콘을 타일에 (tile_icon)");
     row6->tile_icon = "audio-volume-high";
     // 0.3.0-7: SRow card, two-line subtitle, link button
-    t_row7 = card->add<SettingsRow>("드라이버", "그래픽 카드와 무선 랜, 프린터 드라이버를 찾아서 설치하거나 업데이트해요. 설치한 드라이버는 다시 켤 때부터 쓰여요. 이 줄은 두 줄을 넘으면 말줄임표로 잘려요.", "chip");
+    t_row7 = card->add<SettingsRow>("드라이버", "그래픽 카드와 무선 랜 드라이버를 찾아서 설치해요.\n두 번째 줄은 줄바꿈(\\n)으로 시작해요. 넘치면 말줄임표로 잘려요.", "settings");
     t_row7->set_card(true);
     t_row7->set_subtitle_lines(2);
     t_link = new Button("드라이버 앱 열기");
     t_link->variant = Button::Link;
     t_row7->set_control(t_link);
+    auto *row8 = card->add<SettingsRow>("한 줄 부제", "줄바꿈이\n있어도 한 줄에 공백으로 보여요", "list");
+    auto *rb = new Button("다시 확인");
+    rb->glyph = "view-refresh";   // a theme icon name: drawn as a tinted mask (0.3.0-8)
+    row8->set_control(rb);
     row5->chevron = true;
     row5->clicked = [row5] { row5->highlight(); };
 

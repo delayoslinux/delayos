@@ -62,8 +62,9 @@ void draw_glyph(Canvas &c, const std::string &name, float cx, float cy, float si
     if (name.empty()) return;
     int px = int(std::lround(size * c.scale()));
     // TIcon: the stroke is `stroke` px at any size (path units: stroke * 24 / size)
-    if (pixman_image_t *m = glyph::mask(name, px, stroke * 24.f / std::max(1.f, size), glyph::Set::UI))
-        c.mask(m, int(std::lround(cx * c.scale() - px / 2.f)), int(std::lround(cy * c.scale() - px / 2.f)), col);
+    pixman_image_t *m = glyph::mask(name, px, stroke * 24.f / std::max(1.f, size), glyph::Set::UI);
+    if (!m) m = icon::get(name, px);   // 0.3.0-8: a theme icon name (view-refresh) as a tinted mask, like SButton icon:
+    if (m) c.mask(m, int(std::lround(cx * c.scale() - px / 2.f)), int(std::lround(cy * c.scale() - px / 2.f)), col);
 }
 
 void draw_icon(Canvas &c, const std::string &name, const Rect &r) {
@@ -1123,6 +1124,7 @@ struct RowX {
     bool card = false;
     int lines = 1;
     TextBlock blk;                  // subtitle at paint scale
+    Text flat; std::string flat_src;   // one-line subtitle with its line breaks as spaces
     std::string key; float kw = -1, ks = 0;
     const TextBlock &sub(const Text &t, float s, float w) {
         if (key != t.str || kw != w || ks != s) { blk.set(t.str, t.size, t.weight, s, w, lines); key = t.str; kw = w; ks = s; }
@@ -1209,7 +1211,13 @@ void SettingsRow::paint(Canvas &c, const Rect &dirty) {
             c.text(tl, x, y + tl.ascent(), t.text1().with_alpha(o));
             b.draw(c, x, y + tl.height() + 2, t.text2().with_alpha(o));
         } else {
-        const TextLayout &sl = sub_.at(s, std::max(1.f, right - x));
+        const Text *st = &sub_;
+        if (sub_.str.find('\n') != std::string::npos) {   // one line: "\n" as a space, not a box
+            RowX &r = g_rowx[this];
+            if (r.flat_src != sub_.str) { r.flat_src = sub_.str; r.flat.size = sub_.size; r.flat.weight = sub_.weight; r.flat.str = sub_.str; std::replace(r.flat.str.begin(), r.flat.str.end(), '\n', ' '); }
+            st = &r.flat;
+        }
+        const TextLayout &sl = st->at(s, std::max(1.f, right - x));
         float h = tl.height() + 2 + sl.height();
         float y = rect.y + std::round((rect.h - h) / 2);
         c.text(tl, x, y + tl.ascent(), t.text1().with_alpha(o));
