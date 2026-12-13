@@ -1,7 +1,9 @@
 // 하는 일: S6 페이지들(개인 설정, 계정, 시간, 단축키 …)이 같이 쓰는 작은 도우미예요: 줄 만들기, 오른쪽 조절 부품 달기.
 // 부르는 곳: pages/*.cpp 중 S6 가 맡은 페이지.
 #pragma once
+#include <algorithm>
 #include "widgets.h"
+#include "ui/edit.h"
 
 namespace ds::settings::s6 {
 using namespace ds::ui;
@@ -42,6 +44,65 @@ inline void dd_set(PickDropdown *d, std::vector<std::string> items, int cur) {
     d->set_items(std::move(items));
     if (cur >= 0) d->set_current(cur);
 }
+// Long lists (fonts, time zones, locales): a Dropdown whose popup is a searchable list in a dialog (a Menu does not scroll)
+class ChoiceDropdown : public PickDropdown {
+public:
+    std::string title;
+    std::vector<std::string> list;
+    int cur = -1;
+    ChoiceDropdown(std::string title_, std::function<void(int)> changed_) : PickDropdown({}, -1, std::move(changed_)), title(std::move(title_)) {
+        clicked = [this] { open_picker(); };
+    }
+    void assign(std::vector<std::string> items, int c) {
+        list = items;
+        cur = c;
+        set_items({});
+        set_items(std::move(items));
+        if (c >= 0) set_current(c);
+    }
+    void open_picker() {
+        Window *w = window();
+        if (!w || list.empty()) return;
+        auto *box = new Box(Box::Column, 8);
+        box->fixed_w = 360;
+        auto *f = box->add<TextField>(tr("검색"));
+        f->glyph = "search";
+        auto shown = std::make_shared<std::vector<int>>();
+        auto *lv = box->add<ListView>();
+        lv->fixed_h = 320;
+        lv->row_h = 32;
+        auto fill = [this, shown, lv](const std::string &q) {
+            shown->clear();
+            std::string ql = sk::lower(q);
+            int at = -1;
+            for (size_t i = 0; i < list.size(); i++)
+                if (ql.empty() || sk::contains(sk::lower(list[i]), ql)) { if (int(i) == cur) at = int(shown->size()); shown->push_back(int(i)); }
+            lv->reset();
+            if (at >= 0) { lv->set_current(at, true); lv->reveal_row(at); }
+        };
+        lv->count = [shown] { return int(shown->size()); };
+        lv->paint_row = [this, shown](Canvas &c, int i, const Rect &r, const ListView::RowState &st) {
+            draw_row_bg(c, r, st, 8);
+            Text t;
+            t.str = list[size_t((*shown)[size_t(i)])];
+            t.size = 13;
+            const TextLayout &l = t.at(c.scale(), std::max(1.f, r.w - 24));
+            bool on = (*shown)[size_t(i)] == cur;
+            c.text(l, r.x + 12, r.y + (r.h - l.height()) / 2 + l.ascent(), on ? theme::get().accent : theme::get().text1());
+        };
+        auto dlg = std::make_shared<Dialog *>(nullptr);
+        auto pick = std::make_shared<int>(-1);
+        lv->activated = [shown, dlg, pick](int i) { if (i >= 0 && i < int(shown->size()) && *dlg) { *pick = (*shown)[size_t(i)]; (*dlg)->finish(1); } };
+        f->changed = [fill](const std::string &q) { fill(q); };
+        f->submitted = [lv] { if (lv->current() >= 0 && lv->activated) lv->activated(lv->current()); };
+        fill("");
+        *dlg = Dialog::open(w, title, "", {tr("취소")}, [this, dlg, pick](int i) {
+            *dlg = nullptr;
+            if (i == 1 && *pick >= 0 && *pick != cur) { cur = *pick; set_current(cur); if (changed) changed(cur); }
+        }, 0, 0, box);
+        w->set_focus(f, true);
+    }
+};
 inline Toggle *tog_row(SettingsRow *r, bool on, std::function<void(bool)> changed) {
     auto *t = new Toggle(on, std::move(changed));
     r->set_control(t);
@@ -51,4 +112,23 @@ inline std::string fmt1(std::string s, const std::string &a) { return sk::replac
 inline std::string fmt2(std::string s, const std::string &a, const std::string &b) {
     return sk::replace_all(sk::replace_all(std::move(s), "%1", a), "%2", b);
 }
+} // namespace ds::settings::s6
+
+namespace ds::settings::s6 {
+inline ChoiceDropdown *choice_row(SettingsRow *r, const std::string &title, float w, std::function<void(int)> changed) {
+    auto *d = new ChoiceDropdown(title, std::move(changed));
+    d->fixed_w = w;
+    r->set_control(d);
+    return d;
+}
+} // namespace ds::settings::s6
+
+namespace ds::settings::s6 {
+// an image file or theme icon drawn full-colour in a fixed square
+class FileIcon : public Widget {
+public:
+    std::string name;
+    explicit FileIcon(std::string n = {}, float size = 36) : name(std::move(n)) { fixed_w = fixed_h = size; }
+    void paint(Canvas &c, const Rect &) override { if (!name.empty()) draw_icon(c, name, rect); }
+};
 } // namespace ds::settings::s6
