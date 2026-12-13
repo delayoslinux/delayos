@@ -280,7 +280,8 @@ float to_out_x(float x, float bar_w) {
     return e.split ? out_lw() - float(e.right) - bar_w + x : x;
 }
 
-void draw_item(Canvas &c, const Item *it, const Rect &r, float alpha = 1.f) {
+// px: 16 in the taskbar pill and the overflow popup; 20 in the dock top bar (the QML Plasma tray in its 28 px panel)
+void draw_item(Canvas &c, const Item *it, const Rect &r, float alpha = 1.f, int px = 16) {
     bool att = it->status == "NeedsAttention";
     const std::string &nm = att && !it->att_name.empty() ? it->att_name : it->icon_name;
     pixman_image_t *pix = att && it->att_pix ? it->att_pix : it->pix;
@@ -291,12 +292,12 @@ void draw_item(Canvas &c, const Item *it, const Rect &r, float alpha = 1.f) {
             for (const char *ext : {".svg", ".png"}) {
                 std::string p = it->theme_path + "/" + nm + ext;
                 struct stat st;
-                if (!ok && stat(p.c_str(), &st) == 0) ok = icon(c, p, r, 16, alpha);
+                if (!ok && stat(p.c_str(), &st) == 0) ok = icon(c, p, r, px, alpha);
             }
         }
-        if (!ok) ok = icon(c, nm, r, 16, alpha);
+        if (!ok) ok = icon(c, nm, r, px, alpha);
     }
-    if (!ok && pix) { c.image_scaled(pix, Rect{r.x + (r.w - 16) / 2, r.y + (r.h - 16) / 2, 16, 16}); ok = true; }
+    if (!ok && pix) { c.image_scaled(pix, Rect{r.x + (r.w - px) / 2, r.y + (r.h - px) / 2, float(px), float(px)}); ok = true; }
     if (!ok) glyph(c, "grid", r, 14, text2().with_alpha(alpha));
 }
 
@@ -577,7 +578,7 @@ public:
         bool d = theme::get().dark;
         Color bg = press ? (d ? Color::white(.10f) : Color::black(.08f)) : hover ? (d ? Color::white(.06f) : Color::black(.05f)) : Color{};
         if (bg.a) c.round(r, theme::T::rSm, bg);
-        draw_item(c, it, r);
+        draw_item(c, it, r, 1.f, bar::layout_name() == "dock" ? 20 : 16);
     }
     void point(int &sx, int &sy) const {
         BarEdge e = bar_edge();
