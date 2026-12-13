@@ -3,5 +3,6 @@
 common_src = files(
   'syskit.cpp',
   'drivers.cpp',
+  'support.cpp',
 )
 common_deps = [dependency('threads')]

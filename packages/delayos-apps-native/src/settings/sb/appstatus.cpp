@@ -5,6 +5,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include "sbkit.h"
+#include "../../common/support.h"
 
 namespace ds::settings::sb::appstatus {
 namespace {
@@ -172,51 +173,10 @@ Json eac() {
                       {"epic", epic.has("detail") ? epic["detail"] : Json("")}, {"mock", is_mock}, {"available", !is_mock}});
 }
 
-// ---- pkgs.support_add: a support installed here after 앱 지원 left it out is chosen again (Store section, Start entries)
-const char *SUPPORT_KEYS[] = {"Windows", "Android", "Linux", "Mac"};
-
-void hide_entries(const std::string &kind, bool on) {
-    if (kind != "Android") return;                                  // SUPPORT_APPS
-    const std::string app = "org.delayos.AndroidApps.desktop", appdir = data_home() + "/applications", mine = appdir + "/" + app;
-    if (on) {
-        std::string s;
-        if (read_file(mine, s) && contains(s, "X-DelayOS-HiddenBy=delay-welcome")) unlink(mine.c_str());
-        return;
-    }
-    std::string src;
-    if (!read_file("/usr/share/applications/" + app, src) || !contains(src, "[Desktop Entry]")) return;
-    // the [Desktop Entry] group with NoDisplay=true and the marker (a key already there is replaced)
-    std::string outs, group;
-    bool done = false;
-    auto flush_extra = [&] { if (group == "[Desktop Entry]" && !done) { outs += "NoDisplay=true\nX-DelayOS-HiddenBy=delay-welcome\n"; done = true; } };
-    for (auto &l : lines(src)) {
-        std::string t = strip(l);
-        if (starts(t, "[")) { flush_extra(); group = t; outs += l + "\n"; continue; }
-        if (group == "[Desktop Entry]" && (starts(t, "NoDisplay=") || starts(t, "X-DelayOS-HiddenBy="))) continue;
-        outs += l + "\n";
-    }
-    flush_extra();
-    mkdirs(appdir);
-    write_file(mine, outs);
-}
-
-Json support_add(const std::string &kind) {
-    bool known = false;
-    for (auto k : SUPPORT_KEYS) known = known || kind == k;
-    if (!known || sk::kread("delayosrc", "AppChoice", kind, "") != "false") return Json::obj({{"ok", true}});
-    for (auto k : SUPPORT_KEYS) {
-        bool on = std::string(k) == kind || sk::kread("delayosrc", "AppChoice", k, "") != "false";
-        sh({"kwriteconfig6", "--file", "delayosrc", "--group", "AppChoice", "--key", k, on ? "true" : "false"});
-        hide_entries(k, on);
-    }
-    sh({"kbuildsycoca6"}, 60);
-    return Json::obj({{"ok", true}});
-}
-
 } // namespace
 
 SB_FN("appsupport.status", [](const Json &) -> Json { return status(); });
 SB_FN("appsupport.eac", [](const Json &) -> Json { return eac(); });
-SB_FN("pkgs.support_add", [](const Json &a) -> Json { return support_add(a[size_t{0}].s()); });
+SB_FN("pkgs.support_add", [](const Json &a) -> Json { return sk::support::add(a[size_t{0}].s()); });
 
 } // namespace ds::settings::sb::appstatus

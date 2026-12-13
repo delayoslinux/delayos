@@ -5,6 +5,10 @@
 #   delay-welcome --live   live medium: "Install DelayOS" / "Try it first" (delay-welcome-session, first login)
 import os
 import sys
+# the C++ version (delayos-apps-native) when it is installed; DELAY_APPS_PY=1 keeps this Python one
+_NATIVE = "/usr/lib/delayos/delay-welcome-native"
+if os.environ.get("DELAY_APPS_PY") != "1" and os.access(_NATIVE, os.X_OK):
+    os.execv(_NATIVE, [_NATIVE] + sys.argv[1:])
 sys.path[:0] = ["/usr/share/delayos/apps/syskit", "/usr/share/delayos/apps/store"]
 if "--autostart" in sys.argv:
     # runs at every login: decide without importing Qt or starting kreadconfig6
