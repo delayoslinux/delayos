@@ -2,6 +2,22 @@
 # 부르는 곳: src/settings/meson.build (S3) 이 subdir('sb') 로 불러요 (common_src 가 먼저 있어야 해요).
 settings_sb_src = files(
   'sbkit.cpp',
+  'access.cpp',
+  'bt.cpp',
+  'gamecontrols.cpp',
+  'gamepad.cpp',
+  'iccprof.cpp',
+  'inputdev.cpp',
+  'net.cpp',
+  'netadv.cpp',
+  'notify.cpp',
+  'notifyevents.cpp',
+  'power.cpp',
+  'printers.cpp',
+  'sound.cpp',
+  'soundadv.cpp',
 )
+# bt (BlueZ) and power (PowerDevil) talk D-Bus through sd-bus
+settings_sb_deps = [dependency('libsystemd')]
 sbcli = executable('delay-settings-sbcli', common_src + settings_sb_src + files('sbcli.cpp'),
-  dependencies: common_deps, install: false)
+  dependencies: common_deps + settings_sb_deps, install: false)
