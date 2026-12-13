@@ -1,6 +1,7 @@
 // 하는 일: tasks.h 구현. 프로토콜 판마다 이벤트가 늘어나서 리스너 구조체 대신 이벤트 이름으로 처리해요
 //          (wl_proxy_add_dispatcher). 모르는 이벤트는 그냥 무시돼요.
 #include "bar/tasks.h"
+#include "core/dbus.h"
 #include "core/loop.h"
 #include "wl/wl.h"
 #include <algorithm>
@@ -71,9 +72,22 @@ static void attach() {
     done = true;
     wl_proxy_add_dispatcher(reinterpret_cast<wl_proxy *>(Wl::get().windows), mgr_dispatch, nullptr, nullptr);
 }
+namespace {
+// Meta+D and other KWin "Show Desktop" triggers: KWin's showing-desktop mode hides our layer surfaces too (black screen
+// under the native shell, seen on sbfin), so leave it at once and do the shell's own toggle instead
+int on_kwin_showing(sd_bus_message *m, void *, sd_bus_error *) {
+    int on = 0;
+    if (sd_bus_message_read(m, "b", &on) < 0 || !on) return 0;
+    sd_bus_call_method_async(bus::session(), nullptr, "org.kde.KWin", "/KWin", "org.kde.KWin", "showDesktop", nullptr, nullptr, "b", 0);
+    Loop::get().defer([] { toggle_show_desktop(); });
+    return 0;
+}
+}
 void init() {
     Wl::get().windows_bound = attach;
     attach();
+    if (sd_bus *b = bus::session())
+        sd_bus_match_signal(b, nullptr, "org.kde.KWin", "/KWin", "org.kde.KWin", "showingDesktopChanged", on_kwin_showing, nullptr);
 }
 const std::vector<Window *> &all() { return g_all; }
 void activate(Window *w) {
@@ -84,6 +98,25 @@ void minimize(Window *w) {
     org_kde_plasma_window_set_state(w->w, ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_MINIMIZED, ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_MINIMIZED);
 }
 void close(Window *w) { org_kde_plasma_window_close(w->w); }
+namespace {
+std::vector<Window *> g_shown_desk;   // windows put away by toggle_show_desktop, the active one last
+}
+void toggle_show_desktop() {
+    const auto &a = all();
+    auto alive = [&a](Window *w) { return std::find(a.begin(), a.end(), w) != a.end(); };
+    std::vector<Window *> open;
+    Window *act = nullptr;
+    for (auto *w : a)
+        if (w->ready && !w->skip_taskbar() && !w->minimized()) { if (w->active()) act = w; else open.push_back(w); }
+    if (act) open.push_back(act);
+    if (!open.empty()) {
+        g_shown_desk = open;
+        for (auto *w : open) minimize(w);
+        return;
+    }
+    for (auto *w : g_shown_desk) if (alive(w)) activate(w);   // in order: the one that was active ends on top
+    g_shown_desk.clear();
+}
 void set_keep_above(Window *w, bool on) {
     org_kde_plasma_window_set_state(w->w, ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_KEEP_ABOVE | ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_KEEP_BELOW,
                                     on ? ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_KEEP_ABOVE : 0);

@@ -2,6 +2,7 @@
 //          전원 메뉴를 같은 표면 안에 열어요 (표면을 그만큼 넓혀요). 처음 쓸 때 만들고 닫힌 뒤 20 초면 내려놔요.
 //          WX-03: 예전 창은 13 줄 높이라 마지막 "바탕 화면" 이 잘렸어요. 여기서는 14 줄 모두 보이게 고쳤어요 (543 px).
 // 부르는 곳: 팝업 등록부 (DS_POPUP "winx"), delay-shell toggle|show|hide winx.
+#include "bar/tasks.h"
 #include "bus/bus.h"
 #include "core/i18n.h"
 #include "core/launch.h"
@@ -156,8 +157,7 @@ private:
         }
         case Desktop:
             close();
-            sd_bus_call_method_async(bus::session(), nullptr, "org.kde.kglobalaccel", "/component/kwin",
-                                     "org.kde.kglobalaccel.Component", "invokeShortcut", nullptr, nullptr, "s", "Show Desktop");
+            tasks::toggle_show_desktop();
             break;
         }
     }

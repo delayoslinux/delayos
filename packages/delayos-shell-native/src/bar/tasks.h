@@ -28,6 +28,9 @@ void activate(Window *w);                   // raise + focus (un-minimize)
 void minimize(Window *w);
 void close(Window *w);
 void set_keep_above(Window *w, bool on);   // dock app menu "always on top" (CM-26/28)
+// SA-21 / "Show desktop": minimise every task window; the next call (with none restored in between) brings them back.
+// KWin's own Show Desktop mode also hides our layer-shell surfaces (background, bar), so the shell does it itself.
+void toggle_show_desktop();
 // B-45: where the window minimises to (the dock tile), relative to the bar surface `panel`, logical px
 void set_minimized_geometry(Window *w, ::wl_surface *panel, int x, int y, int width, int height);
 extern Signal<> changed;

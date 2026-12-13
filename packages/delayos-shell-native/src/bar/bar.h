@@ -182,6 +182,9 @@ private:
     float row_w_ = 0;                     // width of the item row (the dock's width in split mode)
     // B-41..B-43 pin dragging
     bool lbtn_ = false;
+    bool peek_hover_ = false, peek_press_ = false;   // SA-21: the show-desktop strip (taskbar, last 8 px)
+    bool in_peek(float x) const { return row_ && !split_ && x >= float(w_) - 8; }
+    void set_peek_hover(bool on);
     int drag_ = -1;                       // the dragged item while dragging
     float press_x_ = 0, drag_x_ = 0, grab_dx_ = 0;
     uint64_t drag_t0_ = 0;

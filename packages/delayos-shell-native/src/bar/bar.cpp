@@ -342,11 +342,7 @@ std::string desktop_name(const std::string &d, const std::string &fallback) {
     if (n.empty()) n = config::get(d, "Desktop Entry", "Name", fallback);
     return n;
 }
-void show_desktop() {
-    if (sd_bus *s = bus::session())
-        sd_bus_call_method(s, "org.kde.kglobalaccel", "/component/kwin", "org.kde.kglobalaccel.Component", "invokeShortcut",
-                           nullptr, nullptr, "s", "Show Desktop");
-}
+void show_desktop() { tasks::toggle_show_desktop(); }
 float out_w(Output *o, float fallback) { return o && o->lw > 0 ? float(o->lw) : fallback; }
 float out_h(Output *o, float fallback) { return o && o->lh > 0 ? float(o->lh) : fallback; }
 }
@@ -798,6 +794,16 @@ void Bar::paint(Canvas &c, const Rect &dirty) {
     }
     if (drag_ >= 0 && drag_ < int(items_.size())) paint_item(c, items_[size_t(drag_)], drag_);   // above the others
     if (row_) row_->paint(c, dirty);
+    if (peek_hover_) {   // SA-21: a 1 px line, 55 % of the bar height, foreground at 45 %
+        float lh = std::round(float(h_) * .55f);
+        c.fill(Rect{float(w_) - 4, std::round((float(h_) - lh) / 2), 1, lh}, theme::get().text().with_alpha(.45f));
+    }
+}
+
+void Bar::set_peek_hover(bool on) {
+    if (on == peek_hover_) return;
+    peek_hover_ = on;
+    invalidate(Rect{float(w_) - 8, 0, 8, float(h_)});
 }
 
 // B-17/B-21/B-25/B-27: tooltip after the pointer rests 500 ms; never with a menu, a popup or a drag open (B-28)
@@ -828,6 +834,7 @@ void Bar::pointer_enter(float x, float y) {
 
 void Bar::pointer_motion(float x, float y) {
     if (row_) row_->motion(x, y);
+    set_peek_hover(drag_ < 0 && in_peek(x));
     if (drag_ >= 0) {   // B-42: follow the pointer; the pin moves to the slot under it
         drag_x_ = x;
         size_t first = 0, npin = 0;
@@ -888,6 +895,8 @@ void Bar::pointer_motion(float x, float y) {
 
 void Bar::pointer_leave() {
     if (row_) row_->leave();
+    set_peek_hover(false);
+    peek_press_ = false;
     over_ = false;
     int old = hover_;
     hover_ = -1;
@@ -903,6 +912,7 @@ void Bar::pointer_button(uint32_t button, bool pressed, float x, float y) {
     tooltip::hide();
     int h = hit(x, y);
     if (pressed) {
+        peek_press_ = button == BTN_LEFT && in_peek(x);
         if (button == BTN_LEFT) { lbtn_ = true; press_x_ = x; }
         if (button == BTN_RIGHT) menu_was_open_ = menu_mine_ && menu::open();
         press_ = h;
@@ -920,6 +930,10 @@ void Bar::pointer_button(uint32_t button, bool pressed, float x, float y) {
         if (rebuild_pending_) rebuild();
         else { layout(); invalidate(); }
         return;
+    }
+    if (button == BTN_LEFT && peek_press_) {   // SA-21: click puts the windows away / brings them back
+        peek_press_ = false;
+        if (in_peek(x)) show_desktop();
     }
     int p = press_;
     press_ = -1;

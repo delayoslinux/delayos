@@ -60,10 +60,7 @@ void bar_menu(float x, float bar_w) {
         MenuItem m; m.text = t; m.glyph = g; m.act = std::move(f); v.push_back(std::move(m));
     };
     add(_("Task Manager"), "activity", [] { launch::app("org.delayos.TaskManager"); });
-    add(_("Show desktop"), "monitor", [] {
-        call(bus::session(), "org.kde.kglobalaccel", "/component/kwin", "org.kde.kglobalaccel.Component", "invokeShortcut",
-             [](sd_bus_message *m) { sd_bus_message_append(m, "s", "Show Desktop"); }, {});
-    });
+    add(_("Show desktop"), "monitor", [] { tasks::toggle_show_desktop(); });
     MenuItem sep; sep.separator = true; v.push_back(sep);
     bool taskbar = !e.split;
     add(taskbar ? _("Switch to dock") : _("Switch to taskbar"), "arrow-left-right",
