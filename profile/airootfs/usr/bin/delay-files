@@ -3,6 +3,11 @@
 # 부르는 곳: 시작 메뉴와 폴더 열기(org.delayos.Files.desktop, %u), delay-desktop-icons.sh. delay-launch와 prefork.py가 포크한 프로세스도 이 파일을 실행해요.
 # import (not runpy): main.py is then loaded from its precompiled __pycache__ instead of being compiled at every start
 import sys
+import os
+# the C++ version (delayos-apps-native) when it is installed; DELAY_APPS_PY=1 keeps this Python one
+_NATIVE = "/usr/lib/delayos/delay-files-native"
+if os.environ.get("DELAY_APPS_PY") != "1" and os.access(_NATIVE, os.X_OK):
+    os.execv(_NATIVE, [_NATIVE] + sys.argv[1:])
 sys.path[:0] = ["/usr/share/delayos/apps/files", "/usr/share/delayos/apps/common"]
 # 주의(성능): 이걸 바꾸면 느려져요 — -IS 옵션과 "prefork 먼저, site와 Qt는 나중" 순서가 시작 시간을 줄여요.
 # The pre-started interpreter (prefork.py) forks and runs this script with PySide6 already loaded;

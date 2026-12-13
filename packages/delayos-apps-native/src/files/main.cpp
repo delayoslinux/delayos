@@ -123,14 +123,86 @@ struct Tab {
     std::vector<std::string> back, fwd;
 };
 
+// file URIs (text/uri-list) from a drop
+std::vector<std::string> drop_paths(const std::string &data) {
+    std::vector<std::string> out;
+    size_t a = 0;
+    while (a < data.size()) {
+        size_t b = data.find('\n', a);
+        if (b == std::string::npos) b = data.size();
+        std::string l = data.substr(a, b - a);
+        if (!l.empty() && l.back() == '\r') l.pop_back();
+        if (l.compare(0, 7, "file://") == 0) out.push_back(uri_decode(l));
+        a = b + 1;
+    }
+    return out;
+}
+bool offers_uris(const std::vector<std::string> &mimes) {
+    for (auto &m : mimes) if (m == "text/uri-list") return true;
+    return false;
+}
+
+// a list or grid that takes drops: onto a folder row = into that folder, elsewhere = into the open folder
+template <class B>
+class DropView : public B {
+public:
+    std::function<std::string(int)> folder_at;                                // folder path of a row, "" = not a folder
+    std::function<void(const std::vector<std::string> &, const std::string &)> dropped;   // dest "" = the open folder
+    std::function<void(int)> over;                                            // row under a drag (-1 none)
+    bool on_drop_enter(const std::vector<std::string> &m) override { return offers_uris(m); }
+    bool on_drop_motion(float x, float y) override { hint(x, y); return true; }
+    void on_drop_leave() override { if (over) over(-1); }
+    void on_drop(const std::string &, const std::string &data, float x, float y) override {
+        std::string dst = target(x, y);
+        if (over) over(-1);
+        auto ps = drop_paths(data);
+        if (!ps.empty() && dropped) dropped(ps, dst);
+    }
+private:
+    std::string target(float x, float y) { int i = this->index_at(x, y); return (i >= 0 && folder_at) ? folder_at(i) : std::string(); }
+    void hint(float x, float y) {
+        int i = this->index_at(x, y);
+        if (over) over(i >= 0 && folder_at && !folder_at(i).empty() ? i : -1);
+    }
+};
+
 class SideItem : public NavItem {
 public:
     using NavItem::NavItem;
     std::function<void(float, float)> ctx;
+    std::function<void(const std::vector<std::string> &)> drop_to;
+    bool dropping = false;
+    bool on_drop_enter(const std::vector<std::string> &m) override { return drop_to && offers_uris(m); }
+    bool on_drop_motion(float, float) override { if (!dropping) { dropping = true; update(); } return true; }
+    void on_drop_leave() override { if (dropping) { dropping = false; update(); } }
+    void on_drop(const std::string &, const std::string &data, float, float) override { dropping = false; update(); auto ps = drop_paths(data); if (!ps.empty()) drop_to(ps); }
+    void paint(Canvas &c, const Rect &d) override { NavItem::paint(c, d); if (dropping) c.border(rect, 8, 1.5f, th().accentBorder()); }
     bool on_press(float x, float y, int b) override { if (b == 0x111 && ctx) return true; return NavItem::on_press(x, y, b); }
     void on_click(float x, float y, int b) override {
         if (b == 0x111 && ctx) { ctx(0, 0); return; }
         NavItem::on_click(x, y, b);
+    }
+};
+
+// the name field drawn over a row or tile while it is renamed (Enter or a click elsewhere = ok, Esc = cancel)
+class RenameOverlay : public Overlay {
+public:
+    TextField *tf;
+    Rect target;
+    std::function<void(bool, std::string)> done;
+    RenameOverlay() { tf = add<TextField>(std::string{}); tf->radius = 6; }
+    void position(const Rect &) override { rect = target; }
+    void arrange() override { tf->place(rect); }
+    void paint(Canvas &c, const Rect &dirty) override { paint_children(c, dirty); }
+    Widget *hit(float x, float y) override { if (Widget *h = Overlay::hit(x, y)) return h; return this; }
+    bool on_press(float, float, int) override { finish(true); return true; }
+    bool key(const KeyEvent &e) override { if (e.pressed && e.sym == XKB_KEY_Escape) finish(false); return true; }
+    void finish(bool ok) {
+        if (closing) return;
+        auto d = std::move(done);
+        std::string t = tf->text();
+        dismiss();
+        if (d) Loop::get().defer([d, ok, t] { d(ok, t); });
     }
 };
 
@@ -237,7 +309,7 @@ public:
     std::vector<Tab> tabs{Tab{}};
     int cur = 0;
     std::vector<fui::Entry> all, shown;
-    std::string filter, sort_key = "name", select_after;
+    std::string filter, sort_key = "name", select_after, rename_after;
     bool desc = false, hidden = false, grid = false, details = false, scanning = false, in_trash = false;
     std::atomic<uint64_t> gen{0};
     core::Ops ops;
@@ -261,8 +333,8 @@ public:
     dsf::DetailsPane *dpane = nullptr;
     dsf::HomePage *homepage = nullptr;
     TabStrip *tabstrip = nullptr;
-    ListView *list = nullptr;
-    GridView *gridv = nullptr, *homev = nullptr;
+    DropView<ListView> *list = nullptr;
+    DropView<GridView> *gridv = nullptr; GridView *homev = nullptr; int drop_row = -1; std::vector<std::string> dragging;
     ListHeader *header = nullptr;
     Crumbs *crumbs = nullptr;
     TextField *addr = nullptr, *search = nullptr;
@@ -339,6 +411,7 @@ public:
                     break;
                 }
             select_after.clear();
+            if (!rename_after.empty()) { std::string ra = rename_after; rename_after.clear(); Loop::get().defer([this, ra] { rename_inline(ra); }); }
         }
         update_chrome();
         win->request_layout();
@@ -692,6 +765,19 @@ public:
     }
     std::shared_ptr<core::Job> job_;
 
+    // files dropped on a folder row / sidebar item / the open folder: our own drag moves, one from outside copies
+    void drop_into(std::vector<std::string> ps, std::string dst) {
+        if (dst.empty()) { if (in_trash || is_home()) return; dst = path(); }
+        bool internal = ps == dragging;
+        dragging.clear();
+        std::vector<std::string> use;
+        for (auto &p : ps) {
+            if (p == dst || (dst.size() > p.size() && dst.compare(0, p.size(), p) == 0 && dst[p.size()] == '/')) continue;   // onto itself or into itself
+            if (internal && parent_of(p) == dst) continue;                                                                    // already there
+            use.push_back(p);
+        }
+        if (!use.empty()) transfer(use, dst, !internal);
+    }
     void new_item(bool folder) {
         std::string dir = path();
         if (in_trash || is_home()) return;
@@ -701,29 +787,47 @@ public:
                           if (!res->second.empty()) { win->toast(res->second, "info"); return; }
                           select_after = res->first;
                           load();
-                          rename_dialog(res->first);
+                          rename_after = res->first;
                       });
+    }
+    void rename_to(const std::string &p, const std::string &nn) {
+        if (nn.empty() || nn == p.substr(p.rfind('/') + 1)) return;
+        auto res = std::make_shared<std::pair<std::string, std::string>>();
+        sk::work::run([=, this] { std::string err; res->first = ops.rename(p, nn, err); res->second = err; },
+                      [=, this] {
+                          if (!res->second.empty()) { win->toast(res->second, "info"); return; }
+                          select_after = res->first;
+                          load();
+                      });
+    }
+    // rename on the row itself; a dialog when the item is not in the visible list
+    void rename_inline(const std::string &p) {
+        int idx = -1;
+        for (size_t i = 0; i < shown.size(); i++) if (shown[i].path == p) { idx = int(i); break; }
+        if (idx < 0 || is_home() || in_trash) { rename_dialog(p); return; }
+        ListView *v = view();
+        v->reveal_row(idx);
+        Rect r = v->row_rect(idx);
+        auto *ov = new RenameOverlay;
+        if (grid) ov->target = {r.x + 2, r.y + 58, r.w - 4, 30};
+        else ov->target = {r.x + 42, r.y + 1, std::max(120.f, ListHeader::name_w(r.w) - 36), r.h - 2};
+        ov->tf->set_text(p.substr(p.rfind('/') + 1));
+        ov->tf->select_all();
+        ov->done = [this, p](bool ok, std::string nn) { if (ok) rename_to(p, nn); };
+        ov->tf->submitted = [ov] { ov->finish(true); };
+        win->push_overlay(ov);
+        win->set_focus(ov->tf);
     }
     void rename_dialog(const std::string &p) {
         auto *tf = new TextField("", {});
-        std::string name = p.substr(p.rfind('/') + 1);
-        tf->set_text(name);
+        tf->set_text(p.substr(p.rfind('/') + 1));
         tf->select_all();
         auto *dlg = Dialog::open(win, tr("이름 바꾸기"), "", {tr("취소"), tr("확인")}, [this, p, tf](int i) {
-            if (i != 1) return;
-            std::string nn = tf->text();
-            if (nn.empty() || nn == p.substr(p.rfind('/') + 1)) return;
-            auto res = std::make_shared<std::pair<std::string, std::string>>();
-            sk::work::run([=, this] { std::string err; res->first = ops.rename(p, nn, err); res->second = err; },
-                          [=, this] {
-                              if (!res->second.empty()) { win->toast(res->second, "info"); return; }
-                              select_after = res->first;
-                              load();
-                          });
+            if (i == 1) rename_to(p, tf->text());
         }, 1, 0, tf);
         win->set_focus(tf); tf->submitted = [dlg] { dlg->finish(1); };
     }
-    void do_rename() { auto s = selected_paths(); if (s.size() == 1 && !in_trash) rename_dialog(s[0]); }
+    void do_rename() { auto s = selected_paths(); if (s.size() == 1 && !in_trash) rename_inline(s[0]); }
 
     // ---- menus
     void context_menu(int i, float x, float y) {
@@ -809,7 +913,7 @@ public:
         col->padding(8, 8);
         side_items.clear();
         auto nav = [&](const std::string &text, const std::string &glyph, const std::string &p, bool folder_icon, std::function<void(float, float)> ctx = {}) {
-            auto *it = col->add<SideItem>(text, glyph, [this, p] { open(p); }); it->ctx = [this, p, pin_ = is_pinned(p), ctx](float, float) { if (pin_) { MenuItem u; u.text = tr("고정 해제"); u.glyph = "pin"; u.fn = [this, p] { unpin(p); }; Menu::popup(win, win->mouse_x(), win->mouse_y(), {u}, 180); } else if (ctx) ctx(0, 0); };
+            auto *it = col->add<SideItem>(text, glyph, [this, p] { open(p); }); if (p != "home:" && p != core::TRASH_URL) it->drop_to = [this, p](const std::vector<std::string> &ps) { drop_into(ps, p); }; it->ctx = [this, p, pin_ = is_pinned(p), ctx](float, float) { if (pin_) { MenuItem u; u.text = tr("고정 해제"); u.glyph = "pin"; u.fn = [this, p] { unpin(p); }; Menu::popup(win, win->mouse_x(), win->mouse_y(), {u}, 180); } else if (ctx) ctx(0, 0); };
             if (folder_icon && !folder_svg().empty()) it->icon = folder_svg();
             it->selected = p == path();
             side_items.push_back({p, it});
@@ -828,7 +932,7 @@ public:
         col->add<SectionHeader>(tr("드라이브"), "", true);
         nav(tr("이 컴퓨터"), "drive", "/", false);
         for (auto &d : drives) {
-            auto *it = col->add<SideItem>(d.name, "drive", [this, d] { open_drive(d); }); it->ctx = [this, d](float, float) { drive_menu(d.path); };
+            auto *it = col->add<SideItem>(d.name, "drive", [this, d] { open_drive(d); }); if (d.mounted) it->drop_to = [this, d](const std::vector<std::string> &ps) { drop_into(ps, d.path); }; it->ctx = [this, d](float, float) { drive_menu(d.path); };
             if (!d.mounted) it->enabled = true;
             if (d.mounted) { it->selected = d.path == path(); side_items.push_back({d.path, it}); }
         }
@@ -974,7 +1078,7 @@ void FilesApp::build(Window *w) {
     list_box = stack->add<Box>(Box::Column, 0);
     header = list_box->add<ListHeader>();
     header->sort_by = [this](const std::string &k) { set_sort(k); };
-    list = list_box->add<ListView>();
+    list = list_box->add<DropView<ListView>>();
     list->stretch = 1;
     list->multi = true;
     list->row_h = 30;
@@ -989,6 +1093,7 @@ void FilesApp::build(Window *w) {
         if (st.selected) c.round(rr, TT::rSm, t.accentSoft());
         else if (st.hovered) c.round(rr, TT::rSm, t.hoverSoft());
         if (st.focused) c.border(rr, TT::rSm, 1.5f, t.accentBorder());
+        if (drop_row == i) { c.round(rr, TT::rSm, t.accentSoft()); c.border(rr, TT::rSm, 1.5f, t.accentBorder()); }
         float x = r.x + 10, nw = ListHeader::name_w(r.w);
         paint_entry_icon(c, e, {x + 10, r.y + 6, 18, 18}, false);
         draw_text(c, e.name, 13, Weight::Normal, t.text1().with_alpha(o), x + 38, r.y, r.h, nw - 44);
@@ -998,7 +1103,7 @@ void FilesApp::build(Window *w) {
     };
     wire(list);
     // grid view
-    gridv = stack->add<GridView>();
+    gridv = stack->add<DropView<GridView>>();
     gridv->multi = true;
     gridv->cell_w = 96; gridv->cell_gap = 8;
     gridv->row_h = 96; gridv->gap = 8;
@@ -1012,6 +1117,7 @@ void FilesApp::build(Window *w) {
         if (st.selected) { c.round(r, TT::rMd, t.accentSoft()); c.border(r, TT::rMd, 1, t.accent.with_alpha(.30f)); }
         else if (st.hovered) c.round(r, TT::rMd, t.hoverSoft());
         if (st.focused) c.border(r, TT::rMd, 1.5f, t.accentBorder());
+        if (drop_row == i) { c.round(r, TT::rMd, t.accentSoft()); c.border(r, TT::rMd, 1.5f, t.accentBorder()); }
         paint_entry_icon(c, e, {r.x + (r.w - 48) / 2, r.y + 10, 48, 48}, true);
         TextLayout l;
         l.set(e.name, 12, Weight::Normal, c.scale(), r.w - 8);
@@ -1019,6 +1125,13 @@ void FilesApp::build(Window *w) {
         c.text(l, r.x + (r.w - w) / 2, r.y + 64 + l.ascent(), t.text1().with_alpha(o));
     };
     wire(gridv);
+    auto setup_drop = [this](auto *v) {
+        v->folder_at = [this](int i) { return (!in_trash && i >= 0 && i < (int)shown.size() && shown[size_t(i)].dir) ? shown[size_t(i)].path : std::string(); };
+        v->dropped = [this](const std::vector<std::string> &ps, const std::string &dst) { drop_into(ps, dst); };
+        v->over = [this](int i) { if (i != drop_row) { drop_row = i; list->update(); gridv->update(); } };
+    };
+    setup_drop(list);
+    setup_drop(gridv);
     // home
     homev = stack->add<GridView>();
     homev->cell_w = 150; homev->cell_gap = 12;
@@ -1068,7 +1181,7 @@ void FilesApp::build(Window *w) {
         if (stat(p.c_str(), &st) == 0 && S_ISDIR(st.st_mode)) open(p);
         else sk::work::run([p] { std::string err; core::apps::open_file(p, err); }, [] {});
     };
-    dpane->rename_requested = [this](const std::string &p) { rename_dialog(p); };
+    dpane->rename_requested = [this](const std::string &p) { rename_inline(p); };
     dpane->more_requested = [this] { props(); };
     dpane->toast = [this](const std::string &t) { win->toast(t, "info"); };
     // status bar
@@ -1112,6 +1225,7 @@ bool FilesApp::begin_drag(int i) {
     if (std::find(s.begin(), s.end(), shown[size_t(i)].path) == s.end()) s = {shown[size_t(i)].path};
     std::string uris, text;
     for (auto &p : s) { uris += uri_encode(p) + "\r\n"; text += (text.empty() ? "" : "\n") + p; }
+    dragging = s;
     Wl::get().start_drag(win, {{"text/uri-list", uris}, {"text/plain;charset=utf-8", text}});
     return true;
 }
@@ -1186,7 +1300,7 @@ void FilesApp::start() {
 
 int main(int argc, char **argv) {
     if (!app::init(argc, argv, nullptr)) return 1;
-    auto *w = new Window(tr("파일 탐색기"), "org.delayos.files", 1100, 700);
+    auto *w = new Window(tr("파일 탐색기"), "org.delayos.Files", 1100, 700);
     w->set_min_size(640, 420);
     auto *a = new FilesApp;
     g_app = a;
@@ -1198,7 +1312,16 @@ int main(int argc, char **argv) {
         if (!ps.empty() && !a->in_trash && !a->is_home()) a->transfer(ps, a->path(), true);
     };
     w->on_close = [a] { a->mon.stop(); return false; };
-    if (argc > 1 && argv[1][0] != '-') a->start_path = argv[1];
+    for (int i = 1; i < argc; i++) {                  // first non-option argument: a path, a file:// URL or trash:
+        if (argv[i][0] == '-') continue;
+        std::string s = argv[i];
+        if (s.compare(0, 7, "file://") == 0) s = uri_decode(s);
+        else if (s.compare(0, 6, "trash:") == 0) s = core::TRASH_URL;
+        struct stat st;
+        if (s != core::TRASH_URL && stat(s.c_str(), &st) == 0 && !S_ISDIR(st.st_mode)) s = parent_of(s);   // a file: show its folder
+        a->start_path = s;
+        break;
+    }
     a->start();
     w->show();
     return app::run();
