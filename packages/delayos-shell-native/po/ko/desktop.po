@@ -108,3 +108,6 @@ msgstr "여기에 링크"
 
 msgid "Cancel"
 msgstr "취소"
+
+msgid "Select all"
+msgstr "모두 선택"

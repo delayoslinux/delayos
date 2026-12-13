@@ -487,6 +487,7 @@
  "볼륨, 출력 및 입력 장치": "Ses düzeyi, çıkış ve giriş cihazları",
  "부팅 옵션(delay.firewall=off)으로 꺼져 있습니다": "Bir önyükleme seçeneğiyle kapatıldı (delay.firewall=off)",
  "붙여넣기": "Yapıştır",
+ "모두 선택": "Tümünü seç",
  "브라우저": "Tarayıcı",
  "브라우저 프로필 메모리 동기화 (psd)": "Tarayıcı profilini belleğe eşitleme (psd)",
  "브라우저 프로필과 캐시를 RAM에 두고 주기적으로 디스크에 저장합니다. 디스크 쓰기가 줄고 브라우저가 빨라집니다.": "Tarayıcı profillerini ve önbelleklerini RAM'de tutar ve düzenli olarak diske kaydeder. Daha az disk yazma ve daha hızlı tarayıcı.",

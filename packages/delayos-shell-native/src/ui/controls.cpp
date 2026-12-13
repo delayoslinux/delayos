@@ -238,8 +238,8 @@ void IconButton::paint(Canvas &c, const Rect &) {
 
 // ---------------------------------------------------------------- Toggle (TToggle)
 Toggle::Toggle(bool on, std::function<void(bool)> f) : changed(std::move(f)), on_(on), pos_(on ? 1.f : 0.f) {
-    on_text = _("켬");
-    off_text = _("끔");
+    on_text = _("On");
+    off_text = _("Off");
     lab_.size = T::fsSmall;
 }
 void Toggle::set_checked(bool on, bool animate) {

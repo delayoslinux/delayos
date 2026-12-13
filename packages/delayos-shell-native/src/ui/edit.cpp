@@ -114,15 +114,15 @@ template <class E> static void edit_menu(E *ed, EditCore &e, float x, float y, b
         MenuItem i; i.text = t; i.glyph = g; i.shortcut = k; i.enabled = en; i.fn = std::move(f); return i;
     };
     bool sel = e.has_sel();
-    m.push_back(item(_("실행 취소"), "undo", "Ctrl+Z", !ro, [ed, &e, changed] { if (e.undo()) changed(); }));
+    m.push_back(item(_("Undo"), "undo", "Ctrl+Z", !ro, [ed, &e, changed] { if (e.undo()) changed(); }));
     m.push_back(MenuItem::sep());
-    m.push_back(item(_("잘라내기"), "scissors", "Ctrl+X", sel && !ro, [&e, changed] { Wl::get().set_clipboard(e.selected()); e.seal(); e.erase_sel(); changed(); }));
-    m.push_back(item(_("복사"), "copy", "Ctrl+C", sel, [&e] { Wl::get().set_clipboard(e.selected()); }));
-    m.push_back(item(_("붙여넣기"), "clipboard", "Ctrl+V", !ro, [ed, changed] {
+    m.push_back(item(_("Cut"), "scissors", "Ctrl+X", sel && !ro, [&e, changed] { Wl::get().set_clipboard(e.selected()); e.seal(); e.erase_sel(); changed(); }));
+    m.push_back(item(_("Copy"), "copy", "Ctrl+C", sel, [&e] { Wl::get().set_clipboard(e.selected()); }));
+    m.push_back(item(_("Paste"), "clipboard", "Ctrl+V", !ro, [ed, changed] {
         Wl::get().paste([ed, changed](const std::string &s) { if (!s.empty()) { ed->paste_text(s); changed(); } });
     }));
     m.push_back(MenuItem::sep());
-    m.push_back(item(_("모두 선택"), "", "Ctrl+A", !e.text.empty(), [ed] { ed->select_all(); }));
+    m.push_back(item(_("Select all"), "", "Ctrl+A", !e.text.empty(), [ed] { ed->select_all(); }));
     Menu::popup(w, x, y, std::move(m), 200);
 }
 

@@ -487,6 +487,7 @@
  "볼륨, 출력 및 입력 장치": "Âm lượng, thiết bị đầu ra và đầu vào",
  "부팅 옵션(delay.firewall=off)으로 꺼져 있습니다": "Đã tắt bởi tùy chọn khởi động (delay.firewall=off)",
  "붙여넣기": "Dán",
+ "모두 선택": "Chọn tất cả",
  "브라우저": "Trình duyệt",
  "브라우저 프로필 메모리 동기화 (psd)": "Đồng bộ hồ sơ trình duyệt vào bộ nhớ (psd)",
  "브라우저 프로필과 캐시를 RAM에 두고 주기적으로 디스크에 저장합니다. 디스크 쓰기가 줄고 브라우저가 빨라집니다.": "Giữ hồ sơ và bộ đệm trình duyệt trong RAM và định kỳ lưu xuống ổ đĩa. Ít ghi ổ đĩa hơn và trình duyệt nhanh hơn.",

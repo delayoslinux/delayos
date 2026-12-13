@@ -487,6 +487,7 @@
  "볼륨, 출력 및 입력 장치": "Volume, dispositivi di output e di input",
  "부팅 옵션(delay.firewall=off)으로 꺼져 있습니다": "Disattivato da un'opzione di avvio (delay.firewall=off)",
  "붙여넣기": "Incolla",
+ "모두 선택": "Seleziona tutto",
  "브라우저": "Browser",
  "브라우저 프로필 메모리 동기화 (psd)": "Sincronizzazione del profilo del browser in memoria (psd)",
  "브라우저 프로필과 캐시를 RAM에 두고 주기적으로 디스크에 저장합니다. 디스크 쓰기가 줄고 브라우저가 빨라집니다.": "Mantiene profili e cache del browser nella RAM e li salva periodicamente su disco. Meno scritture su disco e un browser più veloce.",

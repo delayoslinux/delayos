@@ -562,6 +562,8 @@ void selftest() {
     });
     S.push_back([] {
         check(g_win->active(), "window: active() while it has the keyboard");
+        if (const char *on = getenv("DELAYUI_TEST_ON"))   // the Toggle label in the session language (English msgid + catalog)
+            check(t_toggle->on_text == on, ("i18n: Toggle on = " + t_toggle->on_text).c_str());
         if (const char *ea = getenv("DELAYUI_TEST_ACCENT")) {   // "#RRGGBB" the Qt palette highlight shows
             const Color &a = theme::get().accent;
             char got[8];
