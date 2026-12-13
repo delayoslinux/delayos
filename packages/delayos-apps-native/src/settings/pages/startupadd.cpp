@@ -75,7 +75,7 @@ public:
                 bool script = a["script"].truthy();
                 auto *row = mkrow(addedBox, a["name"].str(), script ? a["path"].str() : tr("앱"),
                                   script ? "application-x-shellscript"
-                                         : (a["icon"].str().empty() ? "application-x-executable" : a["icon"].str()));
+                                         : (a["icon"].str().empty() ? "application-x-executable" : a["icon"].str()), Tint::Full);
                 std::string file = a["file"].str();
                 row->set_control(new Button(tr("제거"), [this, file] {
                     ctx->call("autostartadd.remove", Json::arr({file}), guard([this](const Json &r) {
@@ -92,7 +92,7 @@ public:
         for (size_t k = 0; k < apps.size(); k++) {
             const Json &a = apps[k];
             auto *row = mkrow(listBox, a["name"].str(), a["comment"].str(),
-                              a["icon"].str().empty() ? "application-x-executable" : a["icon"].str());
+                              a["icon"].str().empty() ? "application-x-executable" : a["icon"].str(), Tint::Full);
             auto *btn = new Button(a["added"].b() ? tr("추가됨") : tr("추가"));
             btn->enabled = !a["added"].b() && busy.empty();
             std::string file = a["file"].str(), name = a["name"].str();

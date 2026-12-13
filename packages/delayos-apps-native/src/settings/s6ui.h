@@ -2,18 +2,83 @@
 // 부르는 곳: pages/*.cpp 중 S6 가 맡은 페이지.
 #pragma once
 #include <algorithm>
+#include <map>
+#include <unistd.h>
 #include "widgets.h"
 #include "ui/edit.h"
+#include "gfx/glyphs.h"
 
 namespace ds::settings::s6 {
 using namespace ds::ui;
 
-// SRow: icon "g:name" = DelaySys glyph, any other name = full-colour theme icon, "" = none
-inline SettingsRow *mkrow(Box *parent, const std::string &title, const std::string &sub = {}, const std::string &icon = {}) {
-    bool g = sk::starts(icon, "g:");
-    auto *r = parent->add<SettingsRow>(title, sub, g ? icon.substr(2) : std::string());
-    if (!g) r->icon = icon;
-    return r;
+// How a row draws its icon (SRow.qml): theme-name icons are masks tinted grey, or in the accent colour for the
+// ones the QML gave iconColor: Theme.accentText; Full = the picture as it is (app / file icons, colour icons).
+// libdelayui's icon lookup misses <theme>/symbolic/<category>/ and icons that only exist at 16/22/24 px (it wants a size >= the
+// drawn one): find the file ourselves, so tinted line icons show up
+inline std::string symbolic_path(const std::string &name) {
+    static std::map<std::string, std::string> cache;
+    auto it = cache.find(name);
+    if (it != cache.end()) return it->second;
+    std::string found = name;
+    static const char *cats[] = {"actions", "apps", "places", "status", "devices", "mimetypes", "categories", "emblems", "preferences", "panel"};
+    auto ok = [](const std::string &p) { return access(p.c_str(), R_OK) == 0; };
+    for (auto *c : cats)
+        for (std::string n : {name, name + "-symbolic"})
+            if (ok("/usr/share/icons/DelayOS/symbolic/" + std::string(c) + "/" + n + ".svg")) { found = "/usr/share/icons/DelayOS/symbolic/" + std::string(c) + "/" + n + ".svg"; goto done; }
+    for (auto *sz : {"22x22", "24x24", "16x16"})
+        for (auto *c : cats)
+            if (ok(std::string("/usr/share/icons/Papirus/") + sz + "/" + c + "/" + name + ".svg")) { found = std::string("/usr/share/icons/Papirus/") + sz + "/" + c + "/" + name + ".svg"; goto done; }
+    for (auto *c : cats)
+        if (ok(std::string("/usr/share/icons/Adwaita/symbolic/") + c + "/" + name + "-symbolic.svg")) { found = std::string("/usr/share/icons/Adwaita/symbolic/") + c + "/" + name + "-symbolic.svg"; goto done; }
+done:
+    cache[name] = found;
+    return found;
+}
+enum class Tint { Auto, Gray, Accent, Full };
+class TintRow : public SettingsRow {
+public:
+    std::string ticon;
+    bool accent, tile;
+    // tile: a DelaySys line glyph on the rounded icon tile (the row's own glyph set lacks it); else a bare tinted icon
+    TintRow(std::string t, std::string s, std::string path, bool acc, bool tl) : SettingsRow(std::move(t), std::move(s)), ticon(std::move(path)), accent(acc), tile(tl) {
+        icon = "s6-blank";   // keeps the 30 px tile place; nothing is drawn for this name
+    }
+    void paint(Canvas &c, const Rect &d) override {
+        SettingsRow::paint(c, d);
+        const auto &t = theme::get();
+        float y = rect.y + (rect.h - 30) / 2;
+        if (tile) {
+            c.round({rect.x + 14, y, 30, 30}, theme::T::rSm, t.iconTile().with_alpha(op()));
+            draw_tinted(c, ticon, rect.x + 14 + 7, y + 7, 16, t.text2().with_alpha(op()));
+            return;
+        }
+        Color col = accent ? t.accentText() : (t.dark ? Color::rgb(0xC9CCD3) : Color::rgb(0x4A4F59));
+        draw_tinted(c, ticon, rect.x + 14, y, 30, col.with_alpha(op()));
+    }
+};
+// SRow: icon "g:name" = line glyph tile (DelaySys svg when libdelayui has no such glyph), "/path" or Tint::Full = full-colour picture,
+// other names = tinted theme icon, "" = none
+inline SettingsRow *mkrow(Box *parent, const std::string &title, const std::string &sub = {}, const std::string &icon = {}, Tint tint = Tint::Auto) {
+    if (sk::starts(icon, "g:")) {
+        std::string g = icon.substr(2);
+        if (!glyph::has(g, glyph::Set::UI)) {
+            std::string f = "/usr/share/delayos/apps/syskit/qml/DelaySys/glyphs/" + g + ".svg";
+            if (access(f.c_str(), R_OK) == 0) return parent->add<TintRow>(title, sub, f, false, true);
+        }
+        return parent->add<SettingsRow>(title, sub, g);
+    }
+    if (icon.empty()) return parent->add<SettingsRow>(title, sub, std::string());
+    if (tint == Tint::Auto) {
+        static const char *accent[] = {"insert-image", "view-fullscreen", "view-list-icons", "preferences-desktop-effects"};
+        tint = icon[0] == '/' || icon == "preferences-desktop-color" ? Tint::Full : Tint::Gray;
+        for (auto *a : accent) if (icon == a) tint = Tint::Accent;
+    }
+    if (tint == Tint::Full) {
+        auto *r = parent->add<SettingsRow>(title, sub, std::string());
+        r->icon = icon;
+        return r;
+    }
+    return parent->add<TintRow>(title, sub, symbolic_path(icon), tint == Tint::Accent, false);
 }
 // Dropdown that shows `placeholder` while nothing is chosen (QML displayText for index -1)
 class PickDropdown : public Dropdown {

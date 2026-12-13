@@ -17,8 +17,15 @@ public:
         prev = b->add<PreviewThumb>(354, 219);
         prev->halign = Align::Start;
         b->add<Spacer>(20, 0);
-        auto *ex = b->add<Expander>(tr("사진 선택"), tr("DelayOS 배경 화면. 다크 모드에서는 밤 버전이 있으면 그것을 사용합니다."), "insert-image", false);
-        grid = ex->body->add<WallGrid>();
+        // 사진 선택: a closed expander whose header icon is tinted like the QML (Expander has no tinted icon)
+        auto *exb = b->add<Box>(Box::Column, 2);
+        auto *head = mkrow(exb, tr("사진 선택"), tr("DelayOS 배경 화면. 다크 모드에서는 밤 버전이 있으면 그것을 사용합니다."), "insert-image");
+        head->expandable = true;
+        auto *body_card = exb->add<CardBox>(Box::Column, 8);
+        body_card->padding(16);
+        body_card->set_visible(false);
+        head->clicked = [head, body_card, exb] { head->expanded = !head->expanded; body_card->set_visible(head->expanded); head->update(); exb->relayout(); };
+        grid = body_card->add<WallGrid>();
         grid->picked = [this](const std::string &id) { choose(id); };
         b->add<Spacer>(6, 0);
         auto *own = mkrow(b, tr("내 사진 사용"), tr("사진 폴더에서 이미지를 골라 배경으로 사용합니다"), "folder-pictures");

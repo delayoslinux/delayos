@@ -26,7 +26,7 @@ public:
             for (size_t k = 0; k < r.size(); k++) {
                 const Json &it = r[k];
                 auto *row = mkrow(list, it["name"].str(), it["comment"].str(),
-                                  it["icon"].str().empty() ? "application-x-executable" : it["icon"].str());
+                                  it["icon"].str().empty() ? "application-x-executable" : it["icon"].str(), Tint::Full);
                 std::string file = it["file"].str();
                 tog_row(row, it["enabled"].b(), [this, file](bool on) {
                     ctx->call("pkgs.set_startup", Json::arr({file, on}));

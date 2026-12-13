@@ -120,7 +120,7 @@ public:
             for (auto &g : groups) if (x["g"].str() == g.first) title = tr(g.second) + " · " + title;
         bool has_apps = x["a"].size() > 0;
         auto *row = mkrow(list, title, ext_text(x) + (has_apps ? "" : tr("  ·  이 형식을 여는 앱이 없습니다")),
-                          x["ic"].truthy() ? x["ic"].str() : "unknown");
+                          x["ic"].truthy() ? x["ic"].str() : "unknown", Tint::Full);
         std::vector<std::string> names, ids;
         for (size_t k = 0; k < x["a"].size(); k++) {
             std::string id = x["a"][k].str(), nm = apps[id]["n"].str();
