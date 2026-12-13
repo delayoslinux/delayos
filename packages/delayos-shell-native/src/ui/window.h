@@ -17,6 +17,17 @@ class Window : public Surface {
 public:
     // app_id = the .desktop file name without ".desktop" (taskbar icon, KWin rules)
     Window(const std::string &title, const std::string &app_id, int w = 900, int h = 600);
+    // a frameless full-screen layer over everything (Snip, Game Controls): no title bar, no taskbar entry, always on
+    // top. keyboard: it takes the keys while shown (editors); false = never focused. bg: what is under the widgets
+    // (default transparent; Snip: Color::black(.99f)). set_input_passthrough(true): clicks go to the window below.
+    enum OverlayKind { FullScreenOverlay };
+    Window(const std::string &name, OverlayKind, bool keyboard);
+    Color bg{0, 0, 0, 0};
+    void set_input_passthrough(bool on);
+    bool overlay() const { return overlay_; }
+    // focus: with a token from another client (xdg-activation), or the app's own (raise after a D-Bus "open")
+    void activate(const std::string &token = {});
+    void raise() { activate(); }
     ~Window() override;
 
     void set_root(Widget *w);                 // takes ownership; the content of the window
@@ -77,6 +88,7 @@ public:
     void keyboard_leave() override;
     void close_requested() override;
     void state_changed() override;
+    void map_changed() override;
     bool drop_enter(float x, float y, const std::vector<std::string> &mimes) override;
     bool drop_motion(float x, float y) override;
     void drop_leave() override;
@@ -84,6 +96,8 @@ public:
 
 private:
     Widget *root_ = nullptr;
+    bool overlay_ = false, passthrough_ = false;
+    void apply_input(bool commit);
     Widget *focus_ = nullptr, *hover_ = nullptr, *press_ = nullptr, *drop_w_ = nullptr;
     std::vector<Overlay *> overlays_;
     std::vector<Anim *> anims_;

@@ -226,10 +226,17 @@ public:
     void on_click(float x, float y, int b) override;
     bool key(const KeyEvent &e) override;
     void dismiss() override;
+    bool on_scroll(float dx, float dy) override;
+    float max_h = 0;                          // 0 = up to the window height; Dropdown: 360 (TDropdown), then it scrolls
+    void reveal(int i, bool centre = false);  // scroll item i into view
     Menu *parent_menu = nullptr, *child = nullptr;
     float at_x = 0, at_y = 0;
 private:
     int hot_ = -1;
+    float scroll_ = 0, content_h_ = 0;
+    bool placed_ = false;
+    std::vector<float> ys_;                   // top of each item inside the content
+    float view_h() const { return rect.h - 10; }
     std::vector<Text> texts_, keys_;
     int at(float y) const;
     void open_sub(int i);

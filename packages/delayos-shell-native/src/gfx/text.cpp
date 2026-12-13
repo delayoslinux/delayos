@@ -53,7 +53,8 @@ FontSet &fontset(int weight) {
     FcPatternAddString(p, FC_FAMILY, reinterpret_cast<const FcChar8 *>(g_family.c_str()));
     FcPatternAddString(p, FC_FAMILY, reinterpret_cast<const FcChar8 *>("sans-serif"));
     FcPatternAddString(p, FC_LANG, reinterpret_cast<const FcChar8 *>(i18n::lang()));
-    FcPatternAddInteger(p, FC_WEIGHT, FcWeightFromOpenType(weight));
+    FcPatternAddInteger(p, FC_WEIGHT, FcWeightFromOpenType(weight & 0xffff));
+    FcPatternAddInteger(p, FC_SLANT, (weight & 0x10000) ? FC_SLANT_ITALIC : FC_SLANT_ROMAN);
     FcConfigSubstitute(nullptr, p, FcMatchPattern);
     FcDefaultSubstitute(p);
     FcResult r;

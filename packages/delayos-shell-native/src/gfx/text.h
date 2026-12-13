@@ -18,6 +18,9 @@ struct Color;
 struct Face;
 
 enum class Weight { Normal = 400, Medium = 500, SemiBold = 600, Bold = 700 };
+// italic(Weight::Normal): the italic face of that weight (fontconfig picks Inter Italic; a font without one stays upright)
+constexpr Weight italic(Weight w) { return Weight(int(w) | 0x10000); }
+constexpr bool is_italic(Weight w) { return int(w) & 0x10000; }
 
 class TextLayout {
 public:

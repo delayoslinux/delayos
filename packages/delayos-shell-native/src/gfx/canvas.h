@@ -31,6 +31,10 @@ struct Rect {
 
 class TextLayout;
 
+struct Pt { float x = 0, y = 0; };
+enum class Blend { Over, Multiply, Src };       // Multiply: a highlighter (Snip ink)
+enum class Cap { Butt, Round, Square };
+
 class Canvas {
 public:
     Canvas(pixman_image_t *target, float scale) : img_(target), s_(scale) {}
@@ -53,6 +57,14 @@ public:
     // a mask (a8) drawn in colour c, device-pixel position
     void mask(pixman_image_t *a8, int dx, int dy, Color c);
 
+    // paths (logical coords, anti-aliased, non-zero fill): a filled polygon; a polyline of width w with caps and
+    // round joins (a pen stroke); an image drawn only inside a polygon (lasso crop). Blend applies to the colour.
+    void polygon(const std::vector<Pt> &pts, Color c, Blend b = Blend::Over);
+    void stroke(const std::vector<Pt> &pts, float width, Color c, Cap cap = Cap::Round, Blend b = Blend::Over);
+    void image_in_polygon(pixman_image_t *src, float x, float y, const std::vector<Pt> &poly, float alpha = 1.f);
+    // an a8 coverage mask of the polygon(s) in device pixels (w x h, origin 0,0): export a lasso crop
+    static pixman_image_t *polygon_mask(const std::vector<std::vector<Pt>> &polys, int w, int h);
+
     // clip to a device-pixel region (the damaged area of this frame); nullptr = none. Set by Surface.
     void clip(pixman_region32_t *r) { base_ = r; apply_clip(); }
     // narrow the clip to a logical rectangle (scroll lists, cards) until the matching pop_clip();
@@ -70,6 +82,7 @@ private:
     bool cur_init_ = false;
     void apply_clip();
     void corners(int x, int y, int w, int h, int r, int bw, Color c);
+    void paint_coverage(const std::vector<std::vector<Pt>> &polys, float x0, float y0, float x1, float y1, Color c, Blend b);
 };
 
 } // namespace ds

@@ -96,7 +96,7 @@ localedir_arg = '-DLOCALEDIR="' + get_option('prefix') / get_option('localedir')
 # and the native apps link it, so its code pages are shared between them (notes/libdelayui.md).
 libdelayui = shared_library('delayui', lib_src, proto_c, proto_h, glyph_table, ui_icon_table,
   include_directories: inc, dependencies: deps, install: true,
-  version: '0.1.0', soversion: '0', gnu_symbol_visibility: 'default',
+  version: '0.2.0', soversion: '0', gnu_symbol_visibility: 'default',
   cpp_args: [localedir_arg, '-fvisibility=default'], c_args: ['-fvisibility=default'])
 delayui_dep = declare_dependency(link_with: libdelayui, include_directories: inc, dependencies: deps, sources: proto_h)
 
@@ -111,14 +111,16 @@ executable('delay-shell-native-textshot', 'tests/textshot.cpp',
 
 # libdelayui for apps: headers (include <delayui/ui/window.h> …), pkg-config "delayui", and the widget demo
 install_headers('src/core/loop.h', 'src/core/log.h', 'src/core/i18n.h', 'src/core/config.h', 'src/core/launch.h',
-  'src/core/signal.h', subdir: 'delayui/core')
+  'src/core/signal.h', 'src/core/dbus.h', 'src/core/proc.h', subdir: 'delayui/core')
 install_headers('src/wl/wl.h', subdir: 'delayui/wl')
-install_headers('src/gfx/canvas.h', 'src/gfx/text.h', 'src/gfx/image.h', 'src/gfx/glyphs.h', subdir: 'delayui/gfx')
+install_headers('src/gfx/canvas.h', 'src/gfx/text.h', 'src/gfx/image.h', 'src/gfx/glyphs.h', 'src/gfx/picture.h', subdir: 'delayui/gfx')
 install_headers('src/ui/surface.h', 'src/ui/theme.h', 'src/ui/widget.h', 'src/ui/window.h', 'src/ui/controls.h',
   'src/ui/edit.h', 'src/ui/app.h', 'src/ui/portal.h', subdir: 'delayui/ui')
 import('pkgconfig').generate(libdelayui, name: 'delayui', filebase: 'delayui',
   description: 'DelayOS native app toolkit (windows, text, icons, theme, widgets)',
-  subdirs: 'delayui', requires: ['wayland-client', 'xkbcommon', 'pixman-1'])
+  subdirs: 'delayui', requires: ['wayland-client', 'xkbcommon', 'pixman-1', 'libsystemd'],
+  # the library has no RTTI: an app class that derives from a library class must not want its typeinfo
+  extra_cflags: ['-fno-rtti'])
 executable('delayui-demo', 'tests/delayui-demo.cpp', dependencies: delayui_dep, install: true,
   install_dir: get_option('libexecdir') / 'delayos')
 

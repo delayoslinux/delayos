@@ -479,6 +479,16 @@ void Surface::render_anim() {
 } // namespace ds
 
 namespace ds {
+void Surface::set_keyboard(LayerSpec::Keyboard k) {
+    spec_.keyboard = k;
+    if (!layer_) return;
+    zwlr_layer_surface_v1_set_keyboard_interactivity(layer_, uint32_t(k));
+    wl_surface_commit(surf_);
+    wl_display_flush(Wl::get().display);
+}
+} // namespace ds
+
+namespace ds {
 void Surface::grab_keyboard() {
     if (!layer_ || !mapped_ || spec_.keyboard == LayerSpec::KbNone) return;
     zwlr_layer_surface_v1_set_keyboard_interactivity(layer_, uint32_t(LayerSpec::KbExclusive));

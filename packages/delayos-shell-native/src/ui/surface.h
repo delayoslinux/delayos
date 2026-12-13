@@ -65,6 +65,7 @@ public:
     // take the keyboard focus back (CM-06: a closed submenu hands it to its parent): exclusive for one commit, then
     // the spec's own mode again
     void grab_keyboard();
+    void set_keyboard(LayerSpec::Keyboard k);   // layer surfaces: change who gets the keys (an overlay that starts editing)
     void invalidate();                 // whole surface
     void invalidate(const Rect &r);    // logical rectangle
     int width() const { return w_; }

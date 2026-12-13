@@ -2,7 +2,12 @@
 //          토스트, 파일 선택 창, 끌어 놓기, 메모장 같은 여러 줄 편집기를 한 창에서 보여줘요.
 // 부르는 곳: 손으로 실행 (/usr/lib/delayos/delayui-demo). 앱 만드는 사람의 본보기.
 #include "core/i18n.h"
+#include "core/dbus.h"
 #include "core/launch.h"
+#include "core/proc.h"
+#include "gfx/canvas.h"
+#include "gfx/picture.h"
+#include "wl/wl.h"
 #include "ui/app.h"
 #include "ui/controls.h"
 #include "ui/edit.h"
@@ -269,6 +274,115 @@ void run_steps(size_t i) {
 }
 void selftest() {
     auto &S = g_steps;
+    // ---- 0.2: processes, pictures, canvas paths, clipboard items, scrolling menus, KWin script, overlay window
+    static std::vector<std::string> lines;
+    static int code = -99;
+    static picture::Ptr async_img;
+    static bool async_done = false, kwin_ok = false, kwin_done = false;
+    static Window *ov = nullptr;
+    S.push_back([] {
+        proc::Options o;
+        o.on_line = [](const std::string &l) { lines.push_back(l); };
+        o.on_exit = [](int c) { code = c; };
+        proc::spawn({"sh", "-c", "echo one; printf '10%%\\r20%%\\r'; echo two >&2; exit 3"}, std::move(o));
+        const char *im = getenv("DELAYUI_TEST_IMAGES");   // "png jpg webp gif svg" paths from the test script
+        if (im) {
+            std::string first = im;
+            first = first.substr(0, first.find(' '));
+            picture::load_async(first, 64, 64, picture::Fit::Fit, [](picture::Ptr p) { async_img = p; async_done = true; });
+        }
+        bus::kwin_script("delayui-selftest", "print('delayui');", [](bool ok) { kwin_ok = ok; kwin_done = true; });
+    });
+    S.push_back([] {
+        bool ok = lines.size() == 4 && lines[0] == "one" && lines[1] == "10%" && lines[2] == "20%" && lines[3] == "two";
+        if (!ok) { printf("  lines:"); for (auto &l : lines) printf(" [%s]", l.c_str()); printf("\n"); }
+        check(ok, "process: lines (\\n, \\r, stderr merged)");
+        check(code == 3, "process: exit code");
+        const char *im = getenv("DELAYUI_TEST_IMAGES");
+        if (im) {
+            check(async_done && async_img && async_img->w() == 64, "picture: async decode");
+            std::string all = im;
+            size_t s = 0;
+            while (s < all.size()) {
+                size_t e = all.find(' ', s);
+                std::string p = all.substr(s, e == std::string::npos ? std::string::npos : e - s);
+                s = e == std::string::npos ? all.size() : e + 1;
+                if (p.empty()) continue;
+                int w = 0, h = 0;
+                picture::Ptr i = picture::load(p, 100, 60, picture::Fit::Fit);
+                picture::Ptr c = picture::load(p, 50, 50, picture::Fit::Cover);
+                bool sz = picture::size_of(p, w, h);
+                std::string what = "picture: " + p.substr(p.rfind('.') + 1);
+                check(i && (i->w() == 100 || i->h() == 60) && i->w() <= 100 && i->h() <= 60 && c && c->w() == 50 && c->h() == 50 && sz && w > 0,
+                      what.c_str());
+                if (p.size() > 4 && (p.compare(p.size() - 4, 4, ".gif") == 0 || p.compare(p.size() - 5, 5, ".webp") == 0)) {
+                    picture::AnimPtr a = picture::load_animation(p, 40, 40);
+                    if (a) printf("  %s: %zu frame(s)\n", p.c_str(), a->frames.size());
+                    check(a && !a->frames.empty(), (what + " animation").c_str());
+                }
+            }
+        }
+        check(kwin_done && kwin_ok, "KWin script load + run");
+        bus::kwin_script_unload("delayui-selftest");
+        // canvas paths on a 100x100 image
+        pixman_image_t *img = pixman_image_create_bits(PIXMAN_a8r8g8b8, 100, 100, nullptr, 0);
+        auto px = [img](int x, int y) { return pixman_image_get_data(img)[y * 100 + x]; };
+        {
+            Canvas c(img, 1);
+            c.stroke({{10, 50}, {90, 50}}, 10, Color::rgb(0xff0000), Cap::Butt);
+        }
+        check(px(50, 50) == 0xffff0000 && px(50, 40) == 0 && px(5, 50) == 0, "canvas: stroke, butt caps");
+        {
+            Canvas c(img, 1);
+            c.stroke({{10, 80}, {90, 80}}, 10, Color::rgb(0x00ff00), Cap::Round);
+        }
+        check(px(7, 80) != 0 && px(50, 80) == 0xff00ff00, "canvas: round caps");
+        {
+            Canvas c(img, 1);
+            c.fill_src({0, 0, 100, 30}, Color::rgb(0xffffff));
+            c.polygon({{0, 0}, {100, 0}, {100, 30}, {0, 30}}, Color::rgb(0x808080), Blend::Multiply);
+        }
+        uint32_t g = px(50, 15);
+        check(((g >> 16) & 0xff) >= 0x7e && ((g >> 16) & 0xff) <= 0x82 && (g >> 24) == 0xff, "canvas: multiply blend");
+        pixman_image_t *m = Canvas::polygon_mask({{{0, 0}, {40, 0}, {0, 40}}}, 40, 40);
+        auto mp = [m](int x, int y) { return reinterpret_cast<uint8_t *>(pixman_image_get_data(m))[y * pixman_image_get_stride(m) + x]; };
+        check(mp(5, 5) == 255 && mp(35, 35) == 0 && mp(19, 20) > 0 && mp(19, 20) < 255, "canvas: polygon mask (anti-aliased edge)");
+        pixman_image_unref(m);
+        pixman_image_unref(img);
+        // clipboard items
+        Wl::get().set_clipboard_items({{"image/png", std::string("\x89PNG-test", 9)}, {"text/plain;charset=utf-8", "hi"}});
+        check(Wl::get().owns_clipboard(), "clipboard: owned");
+        std::string got;
+        Wl::get().paste_mime({"image/png"}, [&got](const std::string &, const std::string &d) { got = d; });
+        check(got.size() == 9, "clipboard: image/png item");
+        // a 1000-item dropdown scrolls and opens on its current item
+        std::vector<std::string> many;
+        for (int i = 0; i < 1000; i++) many.push_back(std::to_string(i));
+        t_drop->set_items(many);
+        t_drop->set_current(500);
+        click(t_drop);
+    });
+    S.push_back([] {
+        check(g_win->overlays().size() == 1 && g_win->overlays().back()->rect.h <= 360.5f, "dropdown list capped at 360");
+        key(XKB_KEY_Down);
+        key(XKB_KEY_Return);
+    });
+    S.push_back([] {
+        check(t_drop->current() == 501, "dropdown opens on its item, arrows from there");
+        t_drop->set_items({"한국어", "English", "日本語", "العربية"});
+        t_drop->set_current(0);
+        ov = new Window("delayui-test-overlay", Window::FullScreenOverlay, false);
+        ov->bg = Color::black(.3f);
+        ov->show();
+        ov->set_input_passthrough(true);
+        g_win->raise();
+    });
+    S.push_back([] {
+        check(ov->visible() && ov->width() > 600, "overlay window: full screen layer");
+        ov->hide();
+        delete ov;
+        ov = nullptr;
+    });
     S.push_back([] { click(t_basic); check(t_last == "basic", "button click"); });
     S.push_back([] { bool was = t_toggle->checked(); click(t_toggle, BTN_LEFT, .9f); check(t_toggle->checked() != was, "toggle click"); });
     S.push_back([] {
@@ -280,7 +394,7 @@ void selftest() {
         check(t_slider->value() > v, "slider arrow key");
     });
     S.push_back([] { click(t_drop); check(g_win->overlays().size() == 1, "dropdown opens a menu"); });
-    S.push_back([] { key(XKB_KEY_Down); key(XKB_KEY_Down); key(XKB_KEY_Return); });
+    S.push_back([] { key(XKB_KEY_Down); key(XKB_KEY_Return); });   // the menu opens on the current item (0)
     S.push_back([] { check(t_drop->current() == 1 && g_win->overlays().empty(), "dropdown keyboard choice"); });
     S.push_back([] { t_field->ensure_visible(); });
     S.push_back([] {

@@ -26,7 +26,9 @@ float g_dx = 0, g_dy = 0;
 bool g_drag_ok = false;
 
 wl_data_source *g_clip_src = nullptr;
-std::string g_clip_text;
+std::string g_clip_text;                                       // the text item (own paste without a round trip)
+std::vector<std::pair<std::string, std::string>> g_clip_items;  // mime -> data
+bool g_clip_pending = false;                                   // set before the first serial: set at the next one
 wl_data_source *g_drag_src = nullptr;
 std::vector<std::pair<std::string, std::string>> g_drag_items;
 std::function<void(bool)> g_drag_done;
@@ -166,14 +168,24 @@ const wl_data_device_listener dev_l = {dd_offer, dd_enter, dd_leave, dd_motion, 
 // ---- our sources
 void src_target(void *, wl_data_source *, const char *) {}
 void src_send(void *, wl_data_source *s, const char *mime, int32_t fd) {
-    if (s == g_clip_src) { write_all(fd, g_clip_text); return; }
+    if (s == g_clip_src) {
+        for (auto &it : g_clip_items) if (it.first == mime) { write_all(fd, it.second); return; }
+        write_all(fd, g_clip_text);   // one of the plain-text names
+        return;
+    }
     if (s == g_drag_src) {
         for (auto &it : g_drag_items) if (it.first == mime) { write_all(fd, it.second); return; }
     }
     close(fd);
 }
 void src_cancelled(void *, wl_data_source *s) {
-    if (s == g_clip_src) { g_clip_src = nullptr; g_clip_text.clear(); }
+    if (s == g_clip_src) {
+        g_clip_src = nullptr;
+        g_clip_text.clear();
+        g_clip_items.clear();
+        g_clip_pending = false;
+        if (Wl::get().on_clipboard_lost) Wl::get().on_clipboard_lost();
+    }
     if (s == g_drag_src) {
         g_drag_src = nullptr;
         g_drag_items.clear();
@@ -199,16 +211,59 @@ void Wl::data_init() {
     wl_data_device_add_listener(data_dev, &dev_l, nullptr);
 }
 
-void Wl::set_clipboard(const std::string &text) {
+void Wl::set_clipboard(const std::string &text) { set_clipboard_items({{"text/plain;charset=utf-8", text}}); }
+
+void Wl::set_clipboard_items(std::vector<std::pair<std::string, std::string>> items) {
     data_init();
     if (!data_dev) return;
-    if (g_clip_src) wl_data_source_destroy(g_clip_src);
+    if (g_clip_src) wl_data_source_destroy(g_clip_src);   // replaced by our own: not "lost"
     g_clip_src = wl_data_device_manager_create_data_source(data_mgr);
     wl_data_source_add_listener(g_clip_src, &src_l, nullptr);
-    for (const char *m : kText) wl_data_source_offer(g_clip_src, m);
-    g_clip_text = text;
-    wl_data_device_set_selection(data_dev, g_clip_src, last_serial);
+    g_clip_text.clear();
+    bool text = false;
+    for (auto &it : items) {
+        if (it.first.rfind("text/plain", 0) == 0) { g_clip_text = it.second; text = true; continue; }
+        wl_data_source_offer(g_clip_src, it.first.c_str());
+    }
+    if (text) for (const char *m : kText) wl_data_source_offer(g_clip_src, m);
+    g_clip_items = std::move(items);
+    g_clip_pending = last_serial == 0;
+    if (!g_clip_pending) wl_data_device_set_selection(data_dev, g_clip_src, last_serial);
     wl_display_flush(display);
+}
+
+void Wl::clipboard_retry() {
+    if (!g_clip_pending || !g_clip_src || !data_dev) return;
+    g_clip_pending = false;
+    wl_data_device_set_selection(data_dev, g_clip_src, last_serial);
+}
+
+bool Wl::owns_clipboard() const { return g_clip_src != nullptr; }
+
+std::vector<std::string> Wl::clipboard_mimes() const {
+    if (!g_clip_src) return g_sel.mimes;
+    std::vector<std::string> r;
+    for (auto &it : g_clip_items) r.push_back(it.first);
+    return r;
+}
+
+void Wl::paste_mime(std::vector<std::string> mimes, std::function<void(const std::string &, const std::string &)> cb) {
+    if (g_clip_src) {
+        for (auto &want : mimes) {
+            for (auto &it : g_clip_items) if (it.first == want) { cb(it.first, it.second); return; }
+            if (want.rfind("text/plain", 0) == 0 && !g_clip_text.empty()) { cb(want, g_clip_text); return; }
+        }
+        cb({}, {});
+        return;
+    }
+    for (auto &want : mimes)
+        for (auto &m : g_sel.mimes)
+            if (m == want && g_sel.o) {
+                std::string mm = m;
+                receive(g_sel.o, mm, [cb, mm](const std::string &d) { cb(mm, d); });
+                return;
+            }
+    cb({}, {});
 }
 
 bool Wl::can_paste() const {

@@ -186,3 +186,166 @@ void Canvas::apply_clip() {
     pixman_image_set_clip_region32(img_, &cur_);
 }
 }
+
+// ---------------------------------------------------------------- paths (libdelayui: Snip pen, highlighter, lasso)
+namespace ds {
+namespace {
+struct Edge { float x0, y0, x1, y1; int dir; };
+
+// non-zero coverage of the polygons (device px) in the box (ox, oy, w, h): 4 sub-scanlines, exact along x
+pixman_image_t *raster(const std::vector<std::vector<Pt>> &polys, int ox, int oy, int w, int h, float alpha = 1.f) {
+    if (w <= 0 || h <= 0) return nullptr;
+    std::vector<Edge> edges;
+    for (auto &p : polys) {
+        size_t n = p.size();
+        if (n < 3) continue;
+        for (size_t i = 0; i < n; i++) {
+            Pt a = p[i], b = p[(i + 1) % n];
+            if (a.y == b.y) continue;
+            if (a.y < b.y) edges.push_back({a.x, a.y, b.x, b.y, 1});
+            else edges.push_back({b.x, b.y, a.x, a.y, -1});
+        }
+    }
+    pixman_image_t *m = pixman_image_create_bits(PIXMAN_a8, w, h, nullptr, 0);
+    if (!m || edges.empty()) return m;
+    std::sort(edges.begin(), edges.end(), [](const Edge &a, const Edge &b) { return a.y0 < b.y0; });
+    std::vector<uint16_t> acc(size_t(w), 0);
+    std::vector<const Edge *> active;
+    std::vector<std::pair<float, int>> xs;
+    size_t next = 0;
+    auto *data = reinterpret_cast<uint8_t *>(pixman_image_get_data(m));
+    int stride = pixman_image_get_stride(m);
+    const int S = 4;
+    const float unit = 256.f / S;
+    for (int row = 0; row < h; row++) {
+        std::fill(acc.begin(), acc.end(), 0);
+        bool any = false;
+        for (int s = 0; s < S; s++) {
+            float yc = float(oy + row) + (float(s) + .5f) / S;
+            while (next < edges.size() && edges[next].y0 <= yc) active.push_back(&edges[next++]);
+            active.erase(std::remove_if(active.begin(), active.end(), [yc](const Edge *e) { return e->y1 <= yc; }), active.end());
+            xs.clear();
+            for (const Edge *e : active)
+                if (yc >= e->y0) xs.push_back({e->x0 + (yc - e->y0) * (e->x1 - e->x0) / (e->y1 - e->y0), e->dir});
+            if (xs.size() < 2) continue;
+            std::sort(xs.begin(), xs.end());
+            int wind = 0;
+            float start = 0;
+            for (auto &x : xs) {
+                int before = wind;
+                wind += x.second;
+                if (before == 0 && wind != 0) start = x.first;
+                else if (before != 0 && wind == 0) {
+                    float a = std::clamp(start - float(ox), 0.f, float(w)), b = std::clamp(x.first - float(ox), 0.f, float(w));
+                    if (b <= a) continue;
+                    any = true;
+                    int ia = int(a), ib = int(b);
+                    if (ia == ib) { acc[size_t(ia)] += uint16_t((b - a) * unit + .5f); continue; }
+                    acc[size_t(ia)] += uint16_t((float(ia + 1) - a) * unit + .5f);
+                    for (int i = ia + 1; i < ib; i++) acc[size_t(i)] += uint16_t(unit);
+                    if (ib < w) acc[size_t(ib)] += uint16_t((b - float(ib)) * unit + .5f);
+                }
+            }
+        }
+        if (!any) continue;
+        uint8_t *line = data + size_t(row) * size_t(stride);
+        for (int i = 0; i < w; i++) line[i] = uint8_t(std::min(255.f, float(acc[size_t(i)]) * alpha));
+    }
+    return m;
+}
+
+float area(const std::vector<Pt> &p) {
+    float a = 0;
+    for (size_t i = 0; i < p.size(); i++) { const Pt &u = p[i], &v = p[(i + 1) % p.size()]; a += u.x * v.y - v.x * u.y; }
+    return a / 2;
+}
+// all pieces of a stroke wound the same way: the non-zero rule then gives their union (no double alpha)
+void push_oriented(std::vector<std::vector<Pt>> &out, std::vector<Pt> p) {
+    if (area(p) < 0) std::reverse(p.begin(), p.end());
+    out.push_back(std::move(p));
+}
+std::vector<Pt> circle(Pt c, float r) {
+    int n = std::clamp(int(r * 1.6f), 8, 64);
+    std::vector<Pt> p(static_cast<size_t>(n), Pt{});
+    for (int i = 0; i < n; i++) {
+        float a = float(i) * 6.2831853f / float(n);
+        p[size_t(i)] = {c.x + r * std::cos(a), c.y + r * std::sin(a)};
+    }
+    return p;
+}
+} // namespace
+
+void Canvas::polygon(const std::vector<Pt> &pts, Color c, Blend b) {
+    if (pts.size() < 3 || !c.a) return;
+    std::vector<Pt> d(pts.size());
+    float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
+    for (size_t i = 0; i < pts.size(); i++) {
+        d[i] = {pts[i].x * s_, pts[i].y * s_};
+        x0 = std::min(x0, d[i].x); y0 = std::min(y0, d[i].y); x1 = std::max(x1, d[i].x); y1 = std::max(y1, d[i].y);
+    }
+    paint_coverage({std::move(d)}, x0, y0, x1, y1, c, b);
+}
+
+void Canvas::stroke(const std::vector<Pt> &pts, float width, Color c, Cap cap, Blend b) {
+    if (pts.empty() || width <= 0 || !c.a) return;
+    float r = width * s_ / 2;
+    std::vector<Pt> d;
+    for (auto &p : pts) {
+        Pt q{p.x * s_, p.y * s_};
+        if (d.empty() || std::hypot(q.x - d.back().x, q.y - d.back().y) > .05f) d.push_back(q);
+    }
+    std::vector<std::vector<Pt>> polys;
+    float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
+    for (auto &p : d) { x0 = std::min(x0, p.x - r); y0 = std::min(y0, p.y - r); x1 = std::max(x1, p.x + r); y1 = std::max(y1, p.y + r); }
+    if (d.size() == 1) {
+        if (cap == Cap::Square) push_oriented(polys, {{d[0].x - r, d[0].y - r}, {d[0].x + r, d[0].y - r}, {d[0].x + r, d[0].y + r}, {d[0].x - r, d[0].y + r}});
+        else push_oriented(polys, circle(d[0], r));
+    } else {
+        for (size_t i = 0; i + 1 < d.size(); i++) {
+            Pt a = d[i], e = d[i + 1];
+            float dx = e.x - a.x, dy = e.y - a.y, len = std::hypot(dx, dy);
+            float ux = dx / len, uy = dy / len, nx = -uy * r, ny = ux * r;
+            if (cap == Cap::Square) {   // the ends of the whole line reach r further
+                if (i == 0) { a.x -= ux * r; a.y -= uy * r; }
+                if (i + 2 == d.size()) { e.x += ux * r; e.y += uy * r; }
+            }
+            push_oriented(polys, {{a.x + nx, a.y + ny}, {e.x + nx, e.y + ny}, {e.x - nx, e.y - ny}, {a.x - nx, a.y - ny}});
+            // round joins between segments; round caps at the ends
+            if (i + 2 < d.size() || cap == Cap::Round) push_oriented(polys, circle(d[i + 1], r));
+        }
+        if (cap == Cap::Round) push_oriented(polys, circle(d[0], r));
+        if (cap == Cap::Square) { x0 -= r; y0 -= r; x1 += r; y1 += r; }
+    }
+    paint_coverage(polys, x0, y0, x1, y1, c, b);
+}
+
+void Canvas::paint_coverage(const std::vector<std::vector<Pt>> &polys, float x0, float y0, float x1, float y1, Color c, Blend b) {
+    int iw = pixman_image_get_width(img_), ih = pixman_image_get_height(img_);
+    int bx = std::max(0, int(std::floor(x0)) - 1), by = std::max(0, int(std::floor(y0)) - 1);
+    int ex = std::min(iw, int(std::ceil(x1)) + 1), ey = std::min(ih, int(std::ceil(y1)) + 1);
+    if (ex <= bx || ey <= by) return;
+    pixman_image_t *m = raster(polys, bx, by, ex - bx, ey - by);
+    if (!m) return;
+    if (b == Blend::Src) {   // replace inside the shape: clear by the coverage, then add the colour through it
+        pixman_image_composite32(PIXMAN_OP_OUT_REVERSE, solid(Color::black(1)), m, img_, 0, 0, 0, 0, bx, by, ex - bx, ey - by);
+        pixman_image_composite32(PIXMAN_OP_ADD, solid(c), m, img_, 0, 0, 0, 0, bx, by, ex - bx, ey - by);
+    } else {
+        pixman_image_composite32(b == Blend::Multiply ? PIXMAN_OP_MULTIPLY : PIXMAN_OP_OVER, solid(c), m, img_, 0, 0, 0, 0,
+                                 bx, by, ex - bx, ey - by);
+    }
+    pixman_image_unref(m);
+}
+
+void Canvas::image_in_polygon(pixman_image_t *src, float x, float y, const std::vector<Pt> &poly, float alpha) {
+    if (!src || poly.size() < 3) return;
+    int w = pixman_image_get_width(src), h = pixman_image_get_height(src), dx = px(x), dy = px(y);
+    std::vector<Pt> d(poly.size());
+    for (size_t i = 0; i < poly.size(); i++) d[i] = {poly[i].x * s_, poly[i].y * s_};
+    pixman_image_t *m = raster({d}, dx, dy, w, h, std::clamp(alpha, 0.f, 1.f));
+    if (!m) return;
+    pixman_image_composite32(PIXMAN_OP_OVER, src, m, img_, 0, 0, 0, 0, dx, dy, w, h);
+    pixman_image_unref(m);
+}
+
+pixman_image_t *Canvas::polygon_mask(const std::vector<std::vector<Pt>> &polys, int w, int h) { return raster(polys, 0, 0, w, h); }
+} // namespace ds

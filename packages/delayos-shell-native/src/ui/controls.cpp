@@ -536,8 +536,10 @@ Size Menu::measure(float) {
     texts_.assign(items.size(), Text{});
     keys_.assign(items.size(), Text{});
     float w = 0, h = 10;
+    ys_.assign(items.size(), 0);
     for (size_t i = 0; i < items.size(); i++) {
         auto &it = items[i];
+        ys_[i] = h - 5;
         if (it.separator) { h += 9; continue; }
         texts_[i].str = it.text; texts_[i].size = T::fsBody;
         keys_[i].str = it.shortcut; keys_[i].size = T::fsSmall;
@@ -546,6 +548,7 @@ Size Menu::measure(float) {
         w = std::max(w, iw);
         h += 32;
     }
+    content_h_ = h - 10;
     return {std::max(min_w, w + 10), h};
 }
 void Menu::position(const Rect &win) {
@@ -553,10 +556,41 @@ void Menu::position(const Rect &win) {
     float x = at_x, y = at_y;
     if (x + s.w > win.w - 4) x = parent_menu ? parent_menu->rect.x - s.w + 4 : win.w - 4 - s.w;
     if (y + s.h > win.h - 4) y = std::max(4.f, win.h - 4 - s.h);
-    rect = {std::round(std::max(4.f, x)), std::round(std::max(4.f, y)), s.w, std::min(s.h, win.h - 8)};
+    float h = std::min(s.h, win.h - 8);
+    if (max_h > 0) h = std::min(h, max_h);
+    if (y + h > win.h - 4) y = std::max(4.f, win.h - 4 - h);
+    rect = {std::round(std::max(4.f, x)), std::round(std::max(4.f, y)), s.w, h};
+    scroll_ = std::clamp(scroll_, 0.f, std::max(0.f, content_h_ - view_h()));
+    if (!placed_) {
+        placed_ = true;
+        for (size_t i = 0; i < items.size(); i++)
+            if (items[i].checkable && items[i].checked) { reveal(int(i), true); hot_ = int(i); break; }
+    }
+}
+void Menu::reveal(int i, bool centre) {
+    if (i < 0 || i >= int(ys_.size())) return;
+    float top = ys_[size_t(i)], vh = view_h(), max = std::max(0.f, content_h_ - vh);
+    if (centre) scroll_ = top - (vh - 32) / 2;
+    else if (top < scroll_) scroll_ = top;
+    else if (top + 32 > scroll_ + vh) scroll_ = top + 32 - vh;
+    scroll_ = std::clamp(scroll_, 0.f, max);
+    update();
+}
+bool Menu::on_scroll(float, float dy) {
+    float max = std::max(0.f, content_h_ - view_h());
+    if (max <= 0) return true;
+    float n = std::clamp(scroll_ + dy * 3, 0.f, max);
+    if (n != scroll_) {
+        scroll_ = n;
+        if (child) { child->dismiss(); child = nullptr; }
+        hot_ = at(window() ? window()->mouse_y() : -1);
+        update();
+    }
+    return true;
 }
 int Menu::at(float y) const {
-    float py = rect.y + 5;
+    if (y < rect.y + 5 || y >= rect.y + rect.h - 5) return -1;
+    float py = rect.y + 5 - scroll_;
     for (size_t i = 0; i < items.size(); i++) {
         float h = items[i].separator ? 9 : 32;
         if (y >= py && y < py + h) return items[i].separator ? -1 : int(i);
@@ -573,11 +607,14 @@ void Menu::paint(Canvas &c, const Rect &) {
     c.round(r, T::rMd, t.popupBg().with_alpha(o));
     c.border(r, T::rMd, 1, t.popupRim().with_alpha(o));
     slight(c, r, T::rMd, 0, o);
-    float y = r.y + 5;
+    float y = r.y + 5 - scroll_;
     float s = c.scale();
     if (texts_.size() != items.size()) measure(rect.w);
+    bool clip = content_h_ > view_h() + .5f;
+    if (clip) c.push_clip({r.x, r.y + 5, r.w, r.h - 10});
     for (size_t i = 0; i < items.size(); i++) {
         auto &it = items[i];
+        if (clip && (y + 32 < r.y || y > r.y + r.h)) { y += it.separator ? 9 : 32; continue; }
         if (it.separator) { c.fill({r.x + 6, y + 4, r.w - 12, 1}, t.divider().with_alpha(o)); y += 9; continue; }
         float io = o * (it.enabled ? 1 : .4f);
         Rect row{r.x + 5, y, r.w - 10, 32};
@@ -600,6 +637,13 @@ void Menu::paint(Canvas &c, const Rect &) {
         c.text(l, x, base(l, row), (it.danger ? t.dangerText() : t.text1()).with_alpha(io));
         y += 32;
     }
+    if (clip) {
+        c.pop_clip();
+        // the thin TScrollBar look (Scroll): 3 px, text colour .3, inside the right edge
+        float vh = r.h - 10, bh = std::max(24.f, vh * vh / content_h_);
+        float by = r.y + 5 + (vh - bh) * (scroll_ / std::max(1.f, content_h_ - vh));
+        c.round({r.x + r.w - 6, by, 3, bh}, 1.5f, t.text1().with_alpha(.3f * o));
+    }
 }
 void Menu::on_move(float, float y) {
     int h = at(y);
@@ -613,7 +657,7 @@ void Menu::open_sub(int i) {
     if (child) { child->dismiss(); child = nullptr; }
     Window *w = window();
     if (!w) return;
-    float y = rect.y + 5;
+    float y = rect.y + 5 - scroll_;
     for (int k = 0; k < i; k++) y += items[size_t(k)].separator ? 9 : 32;
     auto *m = new Menu;
     m->items = items[size_t(i)].sub;
@@ -657,8 +701,16 @@ bool Menu::key(const KeyEvent &e) {
     case XKB_KEY_Left:
         if (parent_menu) { dismiss(); parent_menu->child = nullptr; }
         return true;
-    case XKB_KEY_Down: hot_ = next(hot_ < 0 ? -1 : hot_, 1); update(); return true;
-    case XKB_KEY_Up: hot_ = next(hot_ < 0 ? 0 : hot_, -1); update(); return true;
+    case XKB_KEY_Down: hot_ = next(hot_ < 0 ? -1 : hot_, 1); reveal(hot_); update(); return true;
+    case XKB_KEY_Up: hot_ = next(hot_ < 0 ? 0 : hot_, -1); reveal(hot_); update(); return true;
+    case XKB_KEY_Home: hot_ = next(-1, 1); reveal(hot_); return true;
+    case XKB_KEY_End: hot_ = next(0, -1); reveal(hot_); return true;
+    case XKB_KEY_Page_Down: case XKB_KEY_Page_Up: {
+        int d = e.sym == XKB_KEY_Page_Down ? 1 : -1, steps = std::max(1, int(view_h() / 32) - 1);
+        for (int k = 0; k < steps; k++) { int nx = next(hot_ < 0 ? (d > 0 ? -1 : 0) : hot_, d); if (nx < 0 || (d > 0 ? nx < hot_ : nx > hot_)) break; hot_ = nx; }
+        reveal(hot_);
+        return true;
+    }
     case XKB_KEY_Right:
         if (hot_ >= 0 && !items[size_t(hot_)].sub.empty()) open_sub(hot_);
         return true;
@@ -687,7 +739,13 @@ Dropdown::Dropdown(std::vector<std::string> items, int current, std::function<vo
             m.fn = [this, k] { if (k != cur_) { set_current(k); if (changed) changed(k); } };
             mi.push_back(std::move(m));
         }
-        Menu::popup(w, rect.x, rect.y + rect.h + 4, std::move(mi), std::max(rect.w, 160.f));
+        auto *m = new Menu;   // (not Menu::popup: max_h must be set before it is placed)
+        m->items = std::move(mi);
+        m->min_w = std::max(rect.w, 160.f);
+        m->at_x = rect.x;
+        m->at_y = rect.y + rect.h + 4;
+        m->max_h = 360;
+        w->push_overlay(m);
     };
 }
 void Dropdown::set_items(std::vector<std::string> items) {

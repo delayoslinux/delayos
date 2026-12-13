@@ -62,7 +62,7 @@ struct WlListeners {
     // ---------------------------------------------------------------- pointer
     static void p_enter(void *, wl_pointer *p, uint32_t serial, wl_surface *s, wl_fixed_t x, wl_fixed_t y) {
         Wl &w = Wl::get();
-        w.last_serial = serial;
+        w.last_serial = serial; w.clipboard_retry();
         w.enter_serial_ = serial;
         if (w.cursor_shape) {
             if (!w.cursor_dev_) w.cursor_dev_ = wp_cursor_shape_manager_v1_get_pointer(w.cursor_shape, p);
@@ -87,7 +87,7 @@ struct WlListeners {
     static void p_button(void *, wl_pointer *, uint32_t serial, uint32_t, uint32_t button, uint32_t state) {
         perf_mark_input();
         Wl &w = Wl::get();
-        w.last_serial = serial;
+        w.last_serial = serial; w.clipboard_retry();
         g_input_urgent = true;
         if (w.pointer_focus) w.pointer_focus->pointer_button(button, state == WL_POINTER_BUTTON_STATE_PRESSED, float(w.px_), float(w.py_));
         g_input_urgent = false;
@@ -126,7 +126,7 @@ struct WlListeners {
     }
     static void k_enter(void *, wl_keyboard *, uint32_t serial, wl_surface *s, wl_array *) {
         Wl &w = Wl::get();
-        w.last_serial = serial;
+        w.last_serial = serial; w.clipboard_retry();
         w.keyboard_focus = from(s);
         if (w.keyboard_focus) w.keyboard_focus->keyboard_enter();
     }
@@ -140,7 +140,7 @@ struct WlListeners {
     static void k_key(void *, wl_keyboard *, uint32_t serial, uint32_t, uint32_t key, uint32_t state) {
         perf_mark_input();
         Wl &w = Wl::get();
-        w.last_serial = serial;
+        w.last_serial = serial; w.clipboard_retry();
         if (!w.xkb) return;
         KeyEvent e{};
         e.keycode = key + 8;

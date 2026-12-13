@@ -10,9 +10,11 @@
 #include "ui/edit.h"
 #include "ui/theme.h"
 #include "cursor-shape-v1-client-protocol.h"
+#include "xdg-activation-v1-client-protocol.h"
 #include "text-input-unstable-v3-client-protocol.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <linux/input-event-codes.h>
 #include <xkbcommon/xkbcommon-keysyms.h>
@@ -141,6 +143,30 @@ static LayerSpec window_spec(const std::string &title, const std::string &app_id
     return s;
 }
 
+static LayerSpec overlay_spec(const std::string &ns, bool keyboard) {
+    LayerSpec s;
+    s.layer = LayerSpec::Overlay;
+    s.anchor = LayerSpec::AnchorTop | LayerSpec::AnchorBottom | LayerSpec::AnchorLeft | LayerSpec::AnchorRight;
+    s.exclusive = -1;                 // the whole screen, over panels
+    s.keyboard = keyboard ? LayerSpec::KbExclusive : LayerSpec::KbNone;
+    s.title = ns;
+    s.ns = "delayos-app-overlay";
+    return s;
+}
+
+Window::Window(const std::string &ns, OverlayKind, bool keyboard) : Surface(overlay_spec(ns, keyboard)) {
+    overlay_ = true;
+    bg = Color{0, 0, 0, 0};
+    g_windows.push_back(this);
+    theme_conn_ = theme::changed.connect([this] {
+        if (root_) root_->theme_changed_tree();
+        for (auto *o : overlays_) o->theme_changed_tree();
+        tip_lay_ = TextLayout();
+        toast_.lay = TextLayout();
+        invalidate();
+    });
+}
+
 Window::Window(const std::string &title, const std::string &app_id, int w, int h) : Surface(window_spec(title, app_id, w, h)) {
     g_windows.push_back(this);
     theme_conn_ = theme::changed.connect([this] {
@@ -184,6 +210,49 @@ void Window::close_requested() {
 }
 
 void Window::state_changed() { if (root_) root_->update(); }
+
+void Window::activate(const std::string &token) {
+    Wl &w = Wl::get();
+    if (!w.activation || !wl()) return;
+    if (!token.empty()) { xdg_activation_v1_activate(w.activation, token.c_str(), wl()); wl_display_flush(w.display); return; }
+    // our own token (from the last input of this app): KWin raises the window when the app had the focus lately
+    w.activation_token([this](const std::string &t) {
+        bool alive = std::find(g_windows.begin(), g_windows.end(), this) != g_windows.end();
+        if (alive && !t.empty() && wl()) { xdg_activation_v1_activate(Wl::get().activation, t.c_str(), wl()); wl_display_flush(Wl::get().display); }
+    });
+}
+
+void Window::map_changed() {
+    if (!visible()) return;
+    // started by a launcher (Start, the dock, another app): its token gives this window the focus
+    if (const char *t = getenv("XDG_ACTIVATION_TOKEN"); t && *t && !overlay_) {
+        std::string tok = t;
+        unsetenv("XDG_ACTIVATION_TOKEN");
+        activate(tok);
+    }
+    if (overlay_) apply_input(false);   // the first frame (drawn next, inside this configure) commits it
+}
+
+void Window::set_input_passthrough(bool on) {
+    passthrough_ = on;
+    apply_input(true);
+}
+
+void Window::apply_input(bool commit) {
+    if (!wl()) return;
+    bool on = passthrough_;
+    Wl &w = Wl::get();
+    if (on) {
+        wl_region *r = wl_compositor_create_region(w.compositor);   // empty: every click goes to the window below
+        wl_surface_set_input_region(wl(), r);
+        wl_region_destroy(r);
+    } else {
+        wl_surface_set_input_region(wl(), nullptr);                // the whole surface
+    }
+    if (!commit) return;
+    wl_surface_commit(wl());
+    wl_display_flush(w.display);
+}
 
 void Window::set_focus(Widget *w, bool by_keyboard) {
     if (w && !w->focusable()) w = nullptr;
@@ -286,7 +355,7 @@ bool Window::animating() {
 void Window::paint(Canvas &c, const Rect &dirty) {
     if (layout_dirty_) { layout_now(); invalidate(); }
     const auto &t = theme::get();
-    c.fill_src(dirty, t.windowBg());
+    c.fill_src(dirty, overlay_ ? bg : t.windowBg());
     paint_opacity = 1.f;
     if (root_ && root_->visible) root_->paint(c, dirty);
     for (auto *o : overlays_) {

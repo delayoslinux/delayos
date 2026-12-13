@@ -89,6 +89,15 @@ public:
     void set_clipboard(const std::string &text);
     void paste(std::function<void(const std::string &)> cb);
     bool can_paste() const;
+    // any data (image/png, text/uri-list ...): items = (mime type, data); text items also answer the plain-text mimes.
+    // Called before the first input serial (a fresh window), the selection is set at the first one by itself.
+    void set_clipboard_items(std::vector<std::pair<std::string, std::string>> items);
+    std::vector<std::string> clipboard_mimes() const;      // what the current selection offers
+    // the first of `mimes` the selection offers: cb(mime, data); ("", "") when none
+    void paste_mime(std::vector<std::string> mimes, std::function<void(const std::string &, const std::string &)> cb);
+    bool owns_clipboard() const;                           // this app holds the selection
+    std::function<void()> on_clipboard_lost;               // another client took it (after set_clipboard*)
+    void clipboard_retry();                                // internal: a new input serial arrived
     // drag and drop from `origin` (call from a pointer press/motion handler): items = (mime type, data) pairs;
     // done(true) when a client took it
     void start_drag(Surface *origin, std::vector<std::pair<std::string, std::string>> items, std::function<void(bool)> done = {});
