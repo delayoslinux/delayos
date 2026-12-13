@@ -122,6 +122,8 @@ public:
         for (auto &r : rows) {
             std::string ic = r.icon;
             auto *row = b->add<SettingsRow>(tr(r.title), tr(r.sub), sk::starts(ic, "g:") ? ic.substr(2) : "");
+            row->set_card(true);
+            row->set_subtitle_lines(2);
             if (!sk::starts(ic, "g:")) row->icon = ic;
             row->chevron = true;
             std::string to = r.to;

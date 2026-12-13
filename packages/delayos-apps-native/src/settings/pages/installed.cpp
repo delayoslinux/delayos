@@ -77,6 +77,8 @@ public:
             std::vector<std::string> parts;
             for (std::string x : {from, a["version"].str(), a["size"].str()}) if (!x.empty()) parts.push_back(x);
             auto *r = list->add<SettingsRow>(a["name"].str(), sk::join(parts, "  ·  "));
+            r->set_card(true);
+            r->set_subtitle_lines(2);
             r->icon = a["icon"].str().empty() ? "application-x-executable" : a["icon"].str();
             auto *ctl = new Box(Box::Row, 8);
             auto *lg = ctl->add<Label>("", 12);

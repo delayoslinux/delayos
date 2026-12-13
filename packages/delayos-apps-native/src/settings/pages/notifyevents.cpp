@@ -98,6 +98,7 @@ public:
                 sub = sub.empty() ? s : sub + "  ·  " + s;
             }
             auto *row_ = row(c->evbox, e["name"].str(), sub, "");
+            row_->set_card(false);   // QML: flat inside the expander card
             auto *ctl = new Box(Box::Row, 18);
             std::string app = c->id, ev = e["id"].str();
             auto add = [&](const std::string &label, bool on, bool enabled, const char *kind) {

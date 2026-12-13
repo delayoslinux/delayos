@@ -56,8 +56,12 @@ public:
         v_up = info_line(os->body, tr("가동 시간"));
         b->add<SectionHeader>(tr("관련 설정"));
         auto *u = b->add<SettingsRow>(tr("업데이트 및 드라이버"));
+        u->set_card(true);
+        u->set_subtitle_lines(2);
         u->icon = "view-refresh"; u->chevron = true; u->clicked = [this] { ctx->navigate("update"); };
         auto *h = b->add<SettingsRow>(tr("자세한 하드웨어 정보"), tr("PCI, USB, 메모리 및 센서"));
+        h->set_card(true);
+        h->set_subtitle_lines(2);
         h->icon = "computer"; h->chevron = true; h->clicked = [this] { ctx->navigate("hwinfo"); };
     }
 

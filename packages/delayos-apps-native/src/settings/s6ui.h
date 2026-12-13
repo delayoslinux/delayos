@@ -22,6 +22,8 @@ public:
     bool accent, tile;
     // tile: a DelaySys line glyph on the rounded icon tile (the row's own glyph set lacks it); else a bare tinted icon
     TintRow(std::string t, std::string s, std::string path, bool acc, bool tl) : SettingsRow(std::move(t), std::move(s)), ticon(std::move(path)), accent(acc), tile(tl) {
+        set_card(true);
+        set_subtitle_lines(2);
         icon = "s6-blank";   // keeps the 30 px tile place; nothing is drawn for this name
     }
     void paint(Canvas &c, const Rect &d) override {
@@ -42,9 +44,17 @@ public:
 inline SettingsRow *mkrow(Box *parent, const std::string &title, const std::string &sub = {}, const std::string &icon = {}, Tint tint = Tint::Auto) {
     if (sk::starts(icon, "g:")) {
         std::string g = icon.substr(2);
-        return parent->add<SettingsRow>(title, sub, g);
+        auto *r = parent->add<SettingsRow>(title, sub, g);
+        r->set_card(true);
+        r->set_subtitle_lines(2);
+        return r;
     }
-    if (icon.empty()) return parent->add<SettingsRow>(title, sub, std::string());
+    if (icon.empty()) {
+        auto *r = parent->add<SettingsRow>(title, sub, std::string());
+        r->set_card(true);
+        r->set_subtitle_lines(2);
+        return r;
+    }
     if (tint == Tint::Auto) {
         static const char *accent[] = {"insert-image", "view-fullscreen", "view-list-icons", "preferences-desktop-effects"};
         tint = icon[0] == '/' || icon == "preferences-desktop-color" ? Tint::Full : Tint::Gray;
@@ -52,6 +62,8 @@ inline SettingsRow *mkrow(Box *parent, const std::string &title, const std::stri
     }
     if (tint == Tint::Full) {
         auto *r = parent->add<SettingsRow>(title, sub, std::string());
+        r->set_card(true);
+        r->set_subtitle_lines(2);
         r->icon = icon;
         return r;
     }

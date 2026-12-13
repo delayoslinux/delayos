@@ -233,6 +233,8 @@ public:
             std::string slot = d["slot"].s();
             auto *r = drv_box->add<SettingsRow>(d["kind"].s() + " · " + d["name"].s(),
                                                 drv_job == slot ? drv_line : tr("사용 중: ") + d["driver"].s() + tr("  ·  권장: ") + d["recommended"].s(), std::string());
+            r->set_card(true);
+            r->set_subtitle_lines(2);
             r->tile_icon = d["icon"].s();   // QML SRow: an STile tinted like every row icon
             drv_rows[slot] = r;
             if (d["ok"].truthy()) {

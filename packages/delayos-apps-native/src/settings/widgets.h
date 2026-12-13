@@ -29,6 +29,8 @@ public:
     Expander(std::string title, std::string subtitle = {}, std::string icon = {}, bool open = true) : ui::Box(Column, 2) {
         bool g = sk::starts(icon, "g:");
         head = add<ui::SettingsRow>(std::move(title), std::move(subtitle), g ? icon.substr(2) : std::string());
+        head->set_card(true);
+        head->set_subtitle_lines(2);
         if (!g) head->icon = icon;
         head->expandable = true;
         head->expanded = open;

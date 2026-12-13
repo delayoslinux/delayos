@@ -11,6 +11,8 @@ public:
     void build(Box *b) override {
         auto row = [&](const char *icon, const char *title, const char *sub, std::function<void()> f) {
             auto *r = b->add<SettingsRow>(tr(title), tr(sub));
+            r->set_card(true);
+            r->set_subtitle_lines(2);
             r->icon = icon;
             r->chevron = true;
             r->clicked = std::move(f);

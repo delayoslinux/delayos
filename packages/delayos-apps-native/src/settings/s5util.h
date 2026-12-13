@@ -12,6 +12,8 @@ using namespace ds::ui;
 inline SettingsRow *row(Box *parent, const std::string &title, const std::string &sub = {}, const std::string &icon = {}) {
     bool g = sk::starts(icon, "g:");
     auto *r = parent->add<SettingsRow>(title, sub, g ? icon.substr(2) : std::string());
+    r->set_card(true);
+    r->set_subtitle_lines(2);
     if (!g) r->tile_icon = icon;
     return r;
 }

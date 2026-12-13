@@ -52,6 +52,8 @@ public:
         cats = b->add<Box>(Box::Column, 4);
         b->add<SectionHeader>(tr("관련 설정"));
         auto *d = b->add<SettingsRow>(tr("디스크 및 볼륨"), tr("파티션 및 드라이브 관리"), "hdd");
+        d->set_card(true);
+        d->set_subtitle_lines(2);
         d->chevron = true;
         d->clicked = [] { sk::detach({"partitionmanager"}); };
     }
@@ -86,6 +88,8 @@ public:
             for (auto &p : icons) if (key == p.first) ic = p.second;
             bool g = sk::starts(ic, "g:");
             auto *row = cats->add<SettingsRow>(c["name"].str(), c["size"].str(), g ? ic.substr(2) : "");
+            row->set_card(true);
+            row->set_subtitle_lines(2);
             if (!g) row->icon = ic;
             if (key == "cache" || key == "trash" || key == "pkg") {
                 auto *bt = new Button(key == "trash" ? tr("비우기") : tr("정리"));
