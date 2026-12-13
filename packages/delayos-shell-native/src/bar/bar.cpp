@@ -298,7 +298,12 @@ void StatusRow::button(uint32_t button, bool pressed, float x, float y) {
         Rect pl = host->placed();
         popups::note_click(host->shown_on(), pl.x + cx, pl.y + h_ / 2);
     }
-    if (h == kClock) { if (button == BTN_LEFT) popups::toggle("calendar"); return; }
+    if (h == kClock) {
+        if (button == BTN_LEFT) popups::toggle("calendar");
+        // SA-26: right-click anywhere on the status area opens the bar menu (the clock's neighbour places it)
+        else if (button == BTN_RIGHT && !ent_.empty()) ent_.back().s->click(BTN_RIGHT);
+        return;
+    }
     ent_[size_t(h)].s->click(button);
 }
 
