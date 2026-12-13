@@ -255,7 +255,7 @@ public:
         for (size_t i = 0; i < a.sinks.size(); i++) sink_t_[i].set(a.sinks[i].desc, 12, Weight::Normal, s, kCol - 34 - 10);
         const char *bl[4] = {N_("Snip"), N_("Settings"), N_("Lock"), N_("Power")};
         for (int i = 0; i < 4; i++) btn_[i].set(_(bl[i]), 12, Weight::Normal, s, 70);
-        desk_t_.set(_("Desktop"), 13, Weight::SemiBold, s);
+        desk_t_.set(tr_ctx("cc\004Desktop", "Desktop"), 13, Weight::SemiBold, s);
         const auto &d = st::desktops();
         chips_.resize(d.list.size());
         for (size_t i = 0; i < d.list.size(); i++) { snprintf(v, sizeof v, "%zu", i + 1); chips_[i].set(v, 12, Weight::SemiBold, s); }

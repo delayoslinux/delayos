@@ -127,6 +127,7 @@ msgstr "설정"
 msgid "Power"
 msgstr "전원"
 
+msgctxt "cc"
 msgid "Desktop"
 msgstr "데스크톱"
 

@@ -8,12 +8,19 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#include <libintl.h>
 #include <systemd/sd-bus.h>
 #include "gfx/canvas.h"
 #include "gfx/text.h"
 #include "ui/theme.h"
 
 namespace ds::s3 {
+// a translation with a context (msgctxt): the modules share one catalogue, and "Desktop" is 바탕 화면 (the folder)
+// elsewhere but 데스크톱 (virtual desktops) in the Control Center. key = "ctx\004English"; English when untranslated.
+inline const char *tr_ctx(const char *key, const char *en) {
+    const char *t = dgettext("delay-shell-native", key);
+    return t == key ? en : t;
+}
 
 // ---- Theme.qml tokens that ui/theme.h does not carry yet (same values, dark / light)
 inline Color text1() { return theme::get().dark ? Color::rgb(0xF7F7F8) : Color::rgb(0x1B1B1F); }
