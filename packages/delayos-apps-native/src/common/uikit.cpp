@@ -26,10 +26,12 @@ extern char **environ;
 namespace sk::work {
 namespace {
 struct Job { std::function<void()> bg, fg; };
-std::mutex g_mu;
-std::condition_variable g_cv;
-std::deque<Job> g_jobs;
-std::vector<std::function<void()>> g_done;
+// never destroyed: the detached workers still wait on g_cv when main() returns, and a destroyed condition variable
+// with waiters blocks the exit for ever (the process stayed after its last window closed or after SIGTERM)
+std::mutex &g_mu = *new std::mutex;
+std::condition_variable &g_cv = *new std::condition_variable;
+std::deque<Job> &g_jobs = *new std::deque<Job>;
+std::vector<std::function<void()>> &g_done = *new std::vector<std::function<void()>>;
 int g_threads = 0, g_idle = 0, g_efd = -1;
 
 void worker() {
