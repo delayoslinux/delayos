@@ -15,6 +15,7 @@
 #include "core/loop.h"
 #include "gfx/picture.h"
 #include "listing.h"
+#include "panes.h"
 #include "ui/app.h"
 #include "ui/controls.h"
 #include "ui/edit.h"
@@ -30,6 +31,7 @@
 #include <mutex>
 #include <set>
 #include <sys/eventfd.h>
+#include <sys/stat.h>
 #include <sys/statvfs.h>
 #include <unistd.h>
 #include <xkbcommon/xkbcommon-keysyms.h>
@@ -122,6 +124,17 @@ struct Tab {
 
 class FilesApp;
 FilesApp *g_app = nullptr;
+
+// the DelayUI "more" glyph is three zero-length strokes: drawn as dots (found by S2)
+class MoreButton : public IconButton {
+public:
+    explicit MoreButton(std::string tip_) : IconButton("", nullptr, std::move(tip_)) {}
+    void paint(Canvas &c, const Rect &d) override {
+        IconButton::paint(c, d);
+        float cx = rect.x + rect.w / 2, cy = rect.y + rect.h / 2;
+        for (int i = -1; i <= 1; i++) c.round({cx + i * 5 - 1.25f, cy - 1.25f, 2.5f, 2.5f}, 1.25f, th().text1());
+    }
+};
 
 // ------------------------------------------------------------------------------------------------ list header
 class ListHeader : public Widget {
@@ -226,6 +239,8 @@ public:
     int thumb_fd = -1;
     sk::Json conf = sk::Json::obj();
 
+    dsf::Backend be;
+    dsf::DetailsPane *dpane = nullptr;
     TabStrip *tabstrip = nullptr;
     ListView *list = nullptr;
     GridView *gridv = nullptr, *homev = nullptr;
@@ -362,6 +377,30 @@ public:
         for (IconButton *b : {b_cut, b_copy, b_ren, b_del}) b->enabled = any;
         b_ren->enabled = selected_paths().size() == 1;
         b_paste->enabled = !clip.empty();
+        update_details();
+    }
+    void update_details() {
+        if (!dpane) return;
+        dpane->visible = details && !is_home();
+        if (!dpane->visible) return;
+        auto s = selected_paths();
+        be.conf.showHidden = hidden;
+        dpane->show_for(!s.empty() ? s[0] : (in_trash ? std::string() : path()), !s.empty(), in_trash);
+    }
+    void props() {
+        auto s = selected_paths();
+        if (s.size() == 1) dsf::show_props(win, be, s[0]);
+        else if (s.empty() && !is_home() && !in_trash) dsf::show_props(win, be, path());
+    }
+    void quick_look() {
+        if (dsf::quicklook_shown()) { dsf::quicklook_hide(); return; }
+        auto s = selected_paths();
+        if (s.size() != 1) return;
+        dsf::quicklook_show(win, be, s[0], [this](const std::string &p) {
+            struct stat st;
+            if (stat(p.c_str(), &st) == 0 && S_ISDIR(st.st_mode)) open(p);
+            else sk::work::run([p] { std::string err; core::apps::open_file(p, err); }, [] {});
+        });
     }
 
     void load(bool keep_scroll = false) {
@@ -475,6 +514,9 @@ public:
     void do_copy(bool cut) {
         auto s = selected_paths();
         if (s.empty() || in_trash) return;
+        clip_paths(s, cut);
+    }
+    void clip_paths(const std::vector<std::string> &s, bool cut) {
         clip = s; clip_cut = cut;
         std::string uris, text;
         for (auto &p : s) { uris += uri_encode(p) + "\r\n"; text += (text.empty() ? "" : "\n") + p; }
@@ -612,6 +654,7 @@ public:
                 m.push_back(item(tr("복사"), "copy", [this] { do_copy(false); }, "Ctrl+C"));
                 m.push_back(item(tr("이름 바꾸기"), "rename", [this] { do_rename(); }, "F2"));
                 m.push_back(item(tr("경로 복사"), "link", [this, p = e.path] { Wl::get().set_clipboard(p); win->toast(tr("경로를 복사했어요"), "info"); }));
+                m.push_back(item(tr("속성"), "info", [this] { props(); }, "Alt+Enter"));
                 m.push_back(MenuItem::sep());
                 m.push_back(item(tr("휴지통으로 이동"), "trash", [this] { do_trash(); }, "Delete", true));
             }
@@ -798,8 +841,10 @@ void FilesApp::build(Window *w) {
     auto *sb = cmdbar->add<Button>(tr("정렬"), nullptr);
     sb->glyph = "arrow-up-down"; sb->chevron = true; sb->variant = Button::Subtle;
     sb->clicked = [this, sb] { sort_menu(sb->rect.x, sb->rect.y + sb->rect.h + 4); };
-    auto *mb = cmdbar->add<IconButton>("more", nullptr, tr("더 보기"));
+    auto *mb = cmdbar->add<MoreButton>(tr("더 보기"));
     mb->clicked = [this, mb] { more_menu(mb->rect.x, mb->rect.y + mb->rect.h + 4); };
+    auto *db2 = cmdbar->add<IconButton>("panel-right", [this] { details = !details; save_conf(); update_details(); win->request_layout(); }, tr("세부 정보 창"));
+    (void)db2;
     // body
     auto *body = root->add<Box>(Box::Row, 0);
     body->stretch = 1;
@@ -887,6 +932,16 @@ void FilesApp::build(Window *w) {
     empty_s->tone = Tone::Secondary;
     empty_s->halign = Align::Center; empty_s->valign = Align::End;
     empty_s->visible = empty_l->visible = false;
+    dpane = body->add<dsf::DetailsPane>(be);
+    dpane->visible = false;
+    dpane->open_requested = [this](const std::string &p) {
+        struct stat st;
+        if (stat(p.c_str(), &st) == 0 && S_ISDIR(st.st_mode)) open(p);
+        else sk::work::run([p] { std::string err; core::apps::open_file(p, err); }, [] {});
+    };
+    dpane->rename_requested = [this](const std::string &p) { rename_dialog(p); };
+    dpane->more_requested = [this] { props(); };
+    dpane->toast = [this](const std::string &t) { win->toast(t, "info"); };
     // status bar
     auto *sbar = root->add<Box>(Box::Row, 8);
     sbar->fixed_h = 28;
@@ -930,7 +985,11 @@ bool FilesApp::on_key(const KeyEvent &e) {
         if (e.sym == XKB_KEY_Left) { back(); return true; }
         if (e.sym == XKB_KEY_Right) { forward(); return true; }
         if (e.sym == XKB_KEY_Up) { up(); return true; }
+        if (e.sym == XKB_KEY_p) { details = !details; save_conf(); update_details(); win->request_layout(); return true; }
+        if (e.sym == XKB_KEY_Return || e.sym == XKB_KEY_KP_Enter) { props(); return true; }
     }
+    if (dsf::quicklook_shown() && (e.sym == XKB_KEY_space || e.sym == XKB_KEY_Escape)) { dsf::quicklook_hide(); return true; }
+    if (!e.ctrl && !e.alt && e.sym == XKB_KEY_space && !(win->focused() && win->focused()->as_editable())) { quick_look(); return true; }
     if (e.ctrl) {
         switch (e.sym) {
         case XKB_KEY_t: new_tab("home:"); return true;
@@ -971,6 +1030,10 @@ void FilesApp::start() {
     Loop::get().watch(thumb_fd, EPOLLIN, [this](uint32_t) { uint64_t n; if (read(thumb_fd, &n, 8) < 0) {} view()->update(); });
     thumbs = std::make_unique<core::thumbs::Thumbs>([this] { uint64_t one = 1; if (write(thumb_fd, &one, 8) < 0) {} });
     sk::work::run([] {}, [] {});   // make the worker queue's wake-up fd before any worker thread posts
+    be.thumbs = thumbs.get();
+    be.copy_text = [this](const std::string &t) { Wl::get().set_clipboard(t); };
+    be.trash_one = [this](const std::string &p) { std::string folder = path(); run_op([=, this] { return ops.trash({p}, folder); }); };
+    be.set_clipboard = [this](const std::vector<std::string> &v, bool cut) { clip_paths(v, cut); };
     rebuild_sidebar();
     mon.start([this](const std::vector<core::drives::Drive> &l) {
         sk::work::run([] {}, [this, l] { drives = l; rebuild_sidebar(); });
