@@ -62,12 +62,25 @@ void reload() {
         std::string scheme = config::get("kdeglobals", "General", "ColorScheme", "DelayDark");
         g.dark = scheme.find("Light") == std::string::npos && scheme.find("light") == std::string::npos;
     }
-    // TH-03: accent = [General] AccentColor, else the scheme highlight ([Colors:Selection] BackgroundNormal), else #4D6BFE
-    std::string acc = config::get("kdeglobals", "General", "AccentColor");
-    if (acc.empty()) acc = config::get("kdeglobals", "Colors:Selection", "BackgroundNormal");
-    if (sscanf(acc.c_str(), "%d,%d,%d", &r, &gg, &b) == 3)
-        g.accent = Color::rgb(uint32_t((r & 255) << 16 | (gg & 255) << 8 | (b & 255)));
-    else g.accent = Color::rgb(0x4D6BFE);
+    // TH-03 / SA-27, the order of the Python apps (syskit read_accent) and the Qt palette:
+    // the accent picked in Settings (delayosrc [Appearance] Accent "#RRGGBB"), then the user's own kdeglobals
+    // AccentColor, then the palette highlight every Qt app and the QML shell draw ([Colors:Selection]
+    // BackgroundNormal), then the system AccentColor (/etc/xdg), then #4D6BFE
+    const char *xch = getenv("XDG_CONFIG_HOME"), *home = getenv("HOME");
+    std::string ucfg = xch && *xch ? std::string(xch) : std::string(home ? home : "") + "/.config";
+    config::forget("delayosrc");
+    std::string pick = config::get("delayosrc", "Appearance", "Accent");
+    unsigned hex = 0;
+    if (pick.size() == 7 && pick[0] == '#' && sscanf(pick.c_str() + 1, "%6x", &hex) == 1) g.accent = Color::rgb(hex);
+    else {
+        config::forget(ucfg + "/kdeglobals");
+        std::string acc = config::get(ucfg + "/kdeglobals", "General", "AccentColor");
+        if (acc.empty()) acc = config::get("kdeglobals", "Colors:Selection", "BackgroundNormal");
+        if (acc.empty()) acc = config::get("kdeglobals", "General", "AccentColor");
+        if (sscanf(acc.c_str(), "%d,%d,%d", &r, &gg, &b) == 3)
+            g.accent = Color::rgb(uint32_t((r & 255) << 16 | (gg & 255) << 8 | (b & 255)));
+        else g.accent = Color::rgb(0x4D6BFE);
+    }
     // TH-19: the colour scheme flipped while running: glass theme + window frame follow (unless another style)
     if (loaded && was_dark != g.dark && !app_mode) launch::run({"delay-shell-layout", "sync-look"});
     derive_motion();

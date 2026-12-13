@@ -19,6 +19,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <strings.h>
 #include <unistd.h>
 #include <linux/input-event-codes.h>
 #include "core/loop.h"
@@ -488,6 +489,7 @@ void selftest() {
         key(XKB_KEY_v, "", true);   // the paste is asynchronous (our own selection: at once)
     });
     S.push_back([] { check(t_field->text() == "abc ", "copy + paste through the clipboard"); });
+    S.push_back([] { t_accent->ensure_visible(); });   // the field tests may have scrolled the page
     S.push_back([] { click(t_accent); check(g_win->overlays().size() == 1, "dialog opens"); });
     S.push_back([] { key(XKB_KEY_Escape); });
     S.push_back([] {
@@ -553,6 +555,13 @@ void selftest() {
     });
     S.push_back([] {
         check(g_win->active(), "window: active() while it has the keyboard");
+        if (const char *ea = getenv("DELAYUI_TEST_ACCENT")) {   // "#RRGGBB" the Qt palette highlight shows
+            const Color &a = theme::get().accent;
+            char got[8];
+            snprintf(got, sizeof got, "#%02X%02X%02X", a.r, a.g, a.b);
+            if (strcasecmp(got, ea)) printf("  accent %s, want %s\n", got, ea);
+            check(!strcasecmp(got, ea), "theme: accent = the Qt palette highlight");
+        }
         // size memory in a private state dir: written as winmem.py writes it, read back
         std::string dir = "/tmp/delayui-st-" + std::to_string(getpid());
         setenv("XDG_STATE_HOME", dir.c_str(), 1);
