@@ -1,6 +1,8 @@
 // 하는 일: 바 오른쪽 그룹(트레이 · 상태 · 입력기 · 시계)의 S3 칸들 (SA-01..29, 독/작업 표시줄 모드):
 //            270 Delay Engine 표시 (Windows 앱이 떠 있을 때만), 280 소리 · 배터리, (300.. 트레이, 한/A 맨 끝), 990 네트워크,
 //            100 종 (맨 왼쪽) (방해 금지면 강조색). 누르면 제어 센터, 오른쪽 클릭은 작은 바 메뉴(CM-40).
+//          독 레이아웃(위 막대)은 QML 순서: 940 Delay Engine, 950 ⚡ 전원 프로필, 960 종·블루투스(켜졌을 때만),
+//            970 [네트워크 소리 배터리]. 각 칸은 한쪽 레이아웃에만 보이고 다른 쪽에선 폭 0.
 //          처음 만들어질 때 S3 의 모든 백엔드(알림 서버, OSD, 상태 구독)를 켜요 (s3::boot).
 // 부르는 곳: bar (StatusReg 로 등록, 모니터마다 하나씩 만들어져요).
 #include "bar/bar.h"
@@ -34,6 +36,10 @@ Color btn_bg(bool active, bool hover, bool press) {
     if (hover) return d ? Color::white(.06f) : Color::black(.05f);
     return {};
 }
+// dock layout (top bar, SA-05/09/10): the QML top-bar order [tray 한/A] [Engine] [zap] [bell/BT when on] [network volume battery]
+// [date time]; taskbar and split keep [bell] [volume battery] [tray 한/A] [network] [clock]. Each item is registered for
+// one of the two orders and is 0 wide in the other.
+bool dock_layout() { return bar::layout_name() == "dock"; }
 bool popup_open(const char *n) {
     Popup *p = popups::get(n, false);
     return p && p->visible();
@@ -95,10 +101,11 @@ bool win_app(const std::string &a) {
 }
 class Engine : public Btn {
 public:
+    bool dock;
     int n = 0;
     TextLayout num;
     int conn;
-    Engine() {
+    explicit Engine(bool d) : dock(d) {
         boot();
         conn = tasks::changed.connect([this] { recount(); });
         recount();
@@ -120,7 +127,10 @@ public:
         if (vis_change && relayout) relayout(); else if (invalidate) invalidate();
     }
     void rescale() override { char b[8]; snprintf(b, sizeof b, "%d", n); num.set(b, theme::T::fsBody, Weight::Medium, scale); }
-    float width(float) override { return n > 0 ? 8 + 13 + 5 + num.width() + 8 : 0; }
+    float width(float) override {
+        if (dock != dock_layout() || n <= 0) return 0;
+        return dock ? 8 + 13 + 4 + num.width() + 8 - 2 : 8 + 13 + 5 + num.width() + 8;
+    }
     void paint(Canvas &c, const Rect &r, bool hover, bool press) override {
         if (r.w <= 2) return;   // a hidden (0 wide) item: the row insets 1 px a side, never draw a dot
         note(c, r);
@@ -128,11 +138,23 @@ public:
         Color bg = btn_bg(false, hover, press);
         if (bg.a) c.round(r, theme::T::rSm, bg);
         glyph_at(c, "windows", r.x + 8, r.y + (r.h - 13) / 2, 13, theme::get().accent);
-        c.text(num, r.x + 8 + 13 + 5, baseline_mid(num, r.y, r.h), fg());
+        c.text(num, r.x + 8 + 13 + (dock ? 4 : 5), baseline_mid(num, r.y, r.h), fg());
     }
     void left() override { launch::run({"delay-winengine", "--settings"}); }
     const char *popup() override { return nullptr; }
 };
+
+const char *net_glyph() {
+    const auto &n = st::net();
+    if (n.wired) return "wired";            // SA-12: the QML shell's glyph (a monitor)
+    if (!n.connected) return n.wifi_hw ? "wifi-off" : "wired";
+    return "wifi";
+}
+const char *vol_glyph() {
+    const auto &a = st::audio();
+    if (!a.sink || a.muted || a.vol <= 0.f) return "volume-x";
+    return a.vol < .34f ? "volume-low" : "volume";
+}
 
 // ---- 280: volume and battery, right of the bell (12-13 order: [bell] [volume battery] [tray, 한/A] [network clock])
 class Power : public Btn {
@@ -160,12 +182,8 @@ public:
         if (w != last_w && relayout) { last_w = w; relayout(); }
         else if (invalidate) invalidate();
     }
-    const char *vol_glyph() const {
-        const auto &a = st::audio();
-        if (!a.sink || a.muted || a.vol <= 0.f) return "volume-x";
-        return a.vol < .34f ? "volume-low" : "volume";
-    }
     float width(float) override {
+        if (dock_layout()) return 0;
         float w = 8 + 14;
         if (st::bat().present) w += 14 + 16 + 5 + pct.width();
         return w + 8;
@@ -206,12 +224,7 @@ public:
         c2 = theme::changed.connect([this] { if (invalidate) invalidate(); });
     }
     ~Net() override { st::net_changed.disconnect(c1); theme::changed.disconnect(c2); }
-    const char *glyph_name() const {
-        const auto &n = st::net();
-        if (n.wired) return "wired";            // SA-12: the QML shell's glyph (a monitor)
-        if (!n.connected) return n.wifi_hw ? "wifi-off" : "wired";
-        return "wifi";
-    }
+    const char *glyph_name() const { return net_glyph(); }
     std::string tooltip() override {
         const auto &n = st::net();
         if (!n.connected) return n.wifi_hw ? _("Not connected") : _("Network cable unplugged");
@@ -219,7 +232,7 @@ public:
         if (n.mbps) { char b[32]; snprintf(b, sizeof b, " · %u Mb/s", n.mbps); t += b; }
         return t;
     }
-    float width(float) override { return 6 + 14 + 6; }
+    float width(float) override { return dock_layout() ? 0 : 6 + 14 + 6; }
     void paint(Canvas &c, const Rect &r, bool hover, bool press) override {
         if (r.w <= 2) return;   // a hidden (0 wide) item: the row insets 1 px a side, never draw a dot
         note(c, r);
@@ -237,7 +250,7 @@ public:
     int conn;
     Bell() { boot(); conn = notify::dnd_changed.connect([this] { if (invalidate) invalidate(); }); }
     ~Bell() override { notify::dnd_changed.disconnect(conn); }
-    float width(float) override { return 6 + 14 + 6; }
+    float width(float) override { return dock_layout() ? 0 : 6 + 14 + 6; }
     void paint(Canvas &c, const Rect &r, bool hover, bool press) override {
         if (r.w <= 2) return;   // a hidden (0 wide) item: the row insets 1 px a side, never draw a dot
         note(c, r);
@@ -248,7 +261,110 @@ public:
     }
 };
 
-bar::StatusReg r_engine(270, [] { return (StatusItem *)new Engine; });
+
+// ---- dock layout only (SA-05/09/10): 950 zap, 960 bell/Bluetooth, 970 the Control Center cluster. Widths follow the
+// QML top row: 8 px padding a side and -2 px row spacing (14 between glyphs inside one button).
+class Zap : public Btn {   // power profile: accent while "performance"
+public:
+    int conn;
+    Zap() { boot(); conn = theme::changed.connect([this] { if (invalidate) invalidate(); }); }
+    ~Zap() override { theme::changed.disconnect(conn); }
+    float width(float) override { return dock_layout() ? 8 + 13 + 8 - 2 : 0; }
+    void paint(Canvas &c, const Rect &r, bool hover, bool press) override {
+        if (r.w <= 2) return;
+        note(c, r);
+        Color bg = btn_bg(popup_open("controlcenter"), hover, press);
+        if (bg.a) c.round(r, theme::T::rSm, bg);
+        bool perf = theme::get().perf_mode == "performance";
+        glyph(c, "zap", r, 13, perf ? theme::get().accent : fg(), 1.4f);
+    }
+};
+class BellBt : public Btn {   // shown only while Do Not Disturb is on or Bluetooth is operational
+public:
+    int c1, c2;
+    float last_w = -1;
+    BellBt() {
+        boot();
+        auto upd = [this] { float w = width(0); if (w != last_w && relayout) { last_w = w; relayout(); } else if (invalidate) invalidate(); };
+        c1 = notify::dnd_changed.connect(upd);
+        c2 = st::bt_changed.connect(upd);
+    }
+    ~BellBt() override { notify::dnd_changed.disconnect(c1); st::bt_changed.disconnect(c2); }
+    int count() const { return int(notify::dnd()) + int(st::bt().on); }
+    float width(float) override { int k = count(); return dock_layout() && k ? 8 + 14 * k + 14 * (k - 1) + 8 - 2 : 0; }
+    void paint(Canvas &c, const Rect &r, bool hover, bool press) override {
+        if (r.w <= 2) return;
+        note(c, r);
+        Color bg = btn_bg(popup_open("controlcenter"), hover, press);
+        if (bg.a) c.round(r, theme::T::rSm, bg);
+        float x = r.x + 7;
+        if (notify::dnd()) { glyph(c, "bell", Rect{x, r.y, 14, r.h}, 14, fg()); x += 28; }
+        if (st::bt().on) glyph(c, "bluetooth", Rect{x, r.y, 14, r.h}, 14, fg());
+    }
+};
+class Cluster : public Btn {   // [network volume battery%] -> Control Center
+public:
+    TextLayout pct;
+    int c1, c2, c3, c4;
+    float last_w = -1;
+    Cluster() {
+        boot();
+        auto upd = [this] { rescale(); float w = width(0); if (w != last_w && relayout) { last_w = w; relayout(); } else if (invalidate) invalidate(); };
+        c1 = st::net_changed.connect(upd);
+        c2 = st::audio_changed.connect(upd);
+        c3 = st::bat_changed.connect(upd);
+        c4 = theme::changed.connect(upd);
+        rescale();
+    }
+    ~Cluster() override {
+        st::net_changed.disconnect(c1); st::audio_changed.disconnect(c2); st::bat_changed.disconnect(c3); theme::changed.disconnect(c4);
+    }
+    void rescale() override {
+        char b[8];
+        snprintf(b, sizeof b, "%d%%", st::bat().pct);
+        pct.set(st::bat().present ? b : "", theme::T::fsBody, Weight::Normal, scale);
+    }
+    float width(float) override {
+        if (!dock_layout()) return 0;
+        float w = 8 + 14 + 14 + 14;
+        if (st::bat().present) w += 14 + 14 + 5 + pct.width();
+        return w + 8 - 2;
+    }
+    std::string tooltip() override {
+        const auto &n = st::net();
+        if (!n.connected) return n.wifi_hw ? _("Not connected") : _("Network cable unplugged");
+        return n.name.empty() ? (n.wired ? std::string(_("Ethernet")) : std::string("Wi-Fi")) : n.name;
+    }
+    void paint(Canvas &c, const Rect &r, bool hover, bool press) override {
+        if (r.w <= 2) return;
+        note(c, r);
+        Color bg = btn_bg(popup_open("controlcenter"), hover, press);
+        if (bg.a) c.round(r, theme::T::rSm, bg);
+        Color f = fg();
+        const auto &n = st::net();
+        float x = r.x + 7;
+        glyph(c, net_glyph(), Rect{x, r.y, 14, r.h}, 14, !n.connected && !n.wifi_hw ? f.with_alpha(.4f) : f); x += 28;
+        glyph(c, vol_glyph(), Rect{x, r.y, 14, r.h}, 14, f); x += 28;
+        const auto &b = st::bat();
+        if (b.present) {
+            glyph(c, "battery", Rect{x, r.y, 14, r.h}, 14, f);
+            if (b.ac) glyph(c, "bolt-small", Rect{x, r.y, 14, r.h}, 14, f, 1.3f);
+            x += 14 + 5;
+            c.text(pct, x, baseline_mid(pct, r.y, r.h), f);
+        }
+    }
+    void scroll(float dy) override {
+        const auto &a = st::audio();
+        if (!a.sink || dy == 0) return;
+        st::vol_set(std::clamp(a.vol + (dy < 0 ? .05f : -.05f), 0.f, 1.f));
+    }
+};
+
+bar::StatusReg r_engine(270, [] { return (StatusItem *)new Engine(false); });
+bar::StatusReg r_engine_top(940, [] { return (StatusItem *)new Engine(true); });
+bar::StatusReg r_zap(950, [] { return (StatusItem *)new Zap; });
+bar::StatusReg r_bellbt(960, [] { return (StatusItem *)new BellBt; });
+bar::StatusReg r_cluster(970, [] { return (StatusItem *)new Cluster; });
 bar::StatusReg r_power(280, [] { return (StatusItem *)new Power; });
 bar::StatusReg r_net(990, [] { return (StatusItem *)new Net; });
 bar::StatusReg r_bell(100, [] { return (StatusItem *)new Bell; });
