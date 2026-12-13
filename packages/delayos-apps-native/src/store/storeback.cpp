@@ -783,10 +783,14 @@ Json build_index(bool force) {
     std::string cache = cache_dir() + "/index.json";
     auto sig = sources_sig();
     if (!force && sk::exists(cache)) {
-        Json c = read_json(cache);
-        if (c.is_obj() && c["sig"] == sig_json(sig) && c["v"].i() == INDEX_V && (c.has("lang") ? c["lang"].str() : "ko") == LANGC() && c["apps"].is_obj()) {
-            Index apps;
-            for (auto &kv : c["apps"].fields()) apps.put(kv.first, app_from_json(kv.second));
+        Index apps;
+        bool pok = false;
+        Json c;
+        {
+            std::string txt = sk::read_file(cache);
+            c = Json::parse_members(txt, "apps", [&](const std::string &k, Json &&v) { apps.put(k, app_from_json(v)); }, &pok);
+        }
+        if (pok && c.is_obj() && c["sig"] == sig_json(sig) && c["v"].i() == INDEX_V && (c.has("lang") ? c["lang"].str() : "ko") == LANGC() && c["apps"].is_obj()) {
             c = Json();
             auto order = apply_catalog(apps);
             index_ready_apps(std::move(apps), std::move(order));

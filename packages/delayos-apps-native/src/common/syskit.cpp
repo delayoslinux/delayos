@@ -285,6 +285,64 @@ Json Json::parse(std::string_view text, bool *ok) {
     return good ? r : Json();
 }
 
+Json Json::parse_members(std::string_view text, std::string_view big, const std::function<void(const std::string &, Json &&)> &each, bool *ok) {
+    Parser ps{text};
+    Json rest = Json::obj();
+    bool good = false;
+    ps.ws();
+    if (ps.p < text.size() && text[ps.p] == '{') {
+        ps.p++;
+        good = true;
+        ps.ws();
+        if (ps.p < text.size() && text[ps.p] == '}') ps.p++;
+        else for (;;) {
+            ps.ws();
+            std::string k;
+            if (!ps.str(k)) { good = false; break; }
+            ps.ws();
+            if (ps.p >= text.size() || text[ps.p] != ':') { good = false; break; }
+            ps.p++;
+            ps.ws();
+            if (k == big && ps.p < text.size() && text[ps.p] == '{') {
+                ps.p++;
+                ps.ws();
+                if (ps.p < text.size() && text[ps.p] == '}') ps.p++;
+                else for (;;) {
+                    ps.ws();
+                    std::string mk;
+                    if (!ps.str(mk)) { good = false; break; }
+                    ps.ws();
+                    if (ps.p >= text.size() || text[ps.p] != ':') { good = false; break; }
+                    ps.p++;
+                    Json v = ps.val();
+                    if (ps.bad) { good = false; break; }
+                    each(mk, std::move(v));
+                    ps.ws();
+                    if (ps.p < text.size() && text[ps.p] == ',') { ps.p++; continue; }
+                    if (ps.p < text.size() && text[ps.p] == '}') { ps.p++; break; }
+                    good = false;
+                    break;
+                }
+                if (!good) break;
+                rest.set(k, Json::obj());
+            } else {
+                Json v = ps.val();
+                if (ps.bad) { good = false; break; }
+                rest.set(k, std::move(v));
+            }
+            ps.ws();
+            if (ps.p < text.size() && text[ps.p] == ',') { ps.p++; continue; }
+            if (ps.p < text.size() && text[ps.p] == '}') { ps.p++; break; }
+            good = false;
+            break;
+        }
+    }
+    ps.ws();
+    good = good && ps.p == text.size();
+    if (ok) *ok = good;
+    return good ? rest : Json();
+}
+
 // ============================================================ strings
 std::string strip(std::string_view s) {
     size_t a = 0, b = s.size();
