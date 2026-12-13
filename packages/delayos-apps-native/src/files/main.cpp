@@ -24,6 +24,7 @@
 #include "wl/wl.h"
 
 #include <algorithm>
+#include <atomic>
 #include <condition_variable>
 #include <cstring>
 #include <sys/epoll.h>
@@ -227,7 +228,7 @@ public:
     std::vector<fui::Entry> all, shown;
     std::string filter, sort_key = "name", select_after;
     bool desc = false, hidden = false, grid = false, details = false, scanning = false, in_trash = false;
-    uint64_t gen = 0;
+    std::atomic<uint64_t> gen{0};
     core::Ops ops;
     core::drives::DriveMonitor mon;
     std::vector<core::drives::Drive> drives;
@@ -286,6 +287,7 @@ public:
         for (int i : lv->selection()) if (i >= 0 && i < (int)shown.size()) v.push_back(shown[size_t(i)].path);
         return v;
     }
+    int sel_count() const { return int(selected_paths().size()); }
     ListView *view() const { return is_home() ? (ListView *)homev : grid ? (ListView *)gridv : list; }
 
     // ---- listing
@@ -327,6 +329,7 @@ public:
         in_trash = p == core::TRASH_URL;
         std::vector<core::info::Crumb> cr;
         if (p == "home:") cr = {{tr("홈"), "home:"}};
+        else if (p.compare(0, 7, "search:") == 0) { std::string b = search_base(p); cr = {{core::display_name(b), b}, {tr("검색"), p}}; }
         else if (in_trash) cr = {{tr("휴지통"), core::TRASH_URL}};
         else cr = core::info::crumbs(p);
         crumbs->set(cr);
@@ -349,6 +352,7 @@ public:
     std::string title_of(const std::string &p) const {
         if (p == "home:") return tr("홈");
         if (p == core::TRASH_URL) return tr("휴지통");
+        if (p.compare(0, 7, "search:") == 0) return tr("검색");
         return core::display_name(p);
     }
     void update_status() {
@@ -408,6 +412,7 @@ public:
         std::string p = path();
         uint64_t my = ++gen;
         if (p == "home:") { all.clear(); shown.clear(); scanning = false; refresh_view(); return; }
+        if (p.compare(0, 7, "search:") == 0) { run_search(p, my); return; }
         scanning = true;
         refresh_view();
         auto sc = std::make_shared<fui::Scan>();
@@ -471,6 +476,62 @@ public:
         if (in_trash) return;
         if (e.dir) { open(e.path); return; }
         sk::work::run([p = e.path] { std::string err; core::apps::open_file(p, err); }, [] {});
+    }
+    static std::string search_base(const std::string &p) {
+        std::string r = p.substr(7);
+        return r.substr(0, r.find('\x1f'));
+    }
+    void start_search(std::string text) {
+        while (!text.empty() && isspace((unsigned char)text.back())) text.pop_back();
+        size_t a = 0;
+        while (a < text.size() && isspace((unsigned char)text[a])) a++;
+        text = core::lower_ascii(text.substr(a));
+        if (text.empty()) return;
+        std::string cur_p = path(), base = cur_p;
+        if (cur_p.compare(0, 7, "search:") == 0) base = search_base(cur_p);
+        else if (cur_p == "home:" || cur_p == core::TRASH_URL) base = home_dir();
+        auto &t = tabs[size_t(cur)];
+        if (cur_p.compare(0, 7, "search:") != 0) { t.back.push_back(cur_p); t.fwd.clear(); }
+        t.path = "search:" + base + "\x1f" + text;
+        filter.clear();
+        load();
+    }
+    void run_search(const std::string &p, uint64_t my) {
+        std::string rest = p.substr(7);
+        size_t k = rest.find('\x1f');
+        std::string base = rest.substr(0, k), text = k == std::string::npos ? "" : rest.substr(k + 1);
+        scanning = true;
+        refresh_view();
+        auto res = std::make_shared<std::vector<fui::Entry>>();
+        bool hid = hidden;
+        sk::work::run([=, this] { *res = fui::search_tree(base, text, hid, [&] { return gen != my; }); },
+                      [=, this] {
+                          if (my != gen) return;
+                          scanning = false;
+                          all = std::move(*res);
+                          apply_filter();
+                      });
+    }
+    void open_with_menu(const std::string &path, float x, float y) {
+        auto list = std::make_shared<std::vector<core::apps::App>>();
+        sk::work::run([=] { *list = core::apps::open_with(path); }, [=, this] {
+            std::vector<MenuItem> m;
+            for (auto &a : *list) {
+                MenuItem it; it.text = a.name; it.glyph = "";
+                it.fn = [this, id = a.id, path] {
+                    std::string id2 = id, path2 = path;
+                    sk::work::run([=] { std::string err; core::apps::launch_with(id2, {path2}, err); }, [] {});
+                };
+                m.push_back(it);
+            }
+            if (m.empty()) { MenuItem it; it.text = tr("앱을 열지 못했어요"); it.enabled = false; m.push_back(it); }
+            Menu::popup(win, x, y, m, 220);
+        });
+    }
+    static bool is_archive(const std::string &name) {
+        std::string n = core::lower_ascii(name);
+        for (const char *e : {".zip", ".tar", ".tgz", ".gz", ".bz2", ".xz", ".7z"}) if (core::ends(n, e)) return true;
+        return false;
     }
     void open_selected() {
         auto s = selected_paths();
@@ -653,6 +714,9 @@ public:
                 m.push_back(item(tr("잘라내기"), "scissors", [this] { do_copy(true); }, "Ctrl+X"));
                 m.push_back(item(tr("복사"), "copy", [this] { do_copy(false); }, "Ctrl+C"));
                 m.push_back(item(tr("이름 바꾸기"), "rename", [this] { do_rename(); }, "F2"));
+                if (!e.dir) m.push_back(item(tr("연결 프로그램…"), "folder-open", [this, p = e.path, x, y] { open_with_menu(p, x, y); }));
+                if (sel_count() == 1 && is_archive(e.name)) m.push_back(item(tr("여기에 압축 풀기"), "folder-open", [this, p = e.path] { run_op([=, this] { return ops.extract(p); }); }));
+                m.push_back(item(tr("ZIP 파일로 압축"), "archive", [this] { auto s = selected_paths(); std::string d = parent_of(s[0]); run_op([=, this] { return ops.compress(s, d); }); }));
                 m.push_back(item(tr("경로 복사"), "link", [this, p = e.path] { Wl::get().set_clipboard(p); win->toast(tr("경로를 복사했어요"), "info"); }));
                 m.push_back(item(tr("속성"), "info", [this] { props(); }, "Alt+Enter"));
                 m.push_back(MenuItem::sep());
@@ -816,6 +880,7 @@ void FilesApp::build(Window *w) {
     search->glyph = "search";
     search->clearable = true;
     search->fixed_w = 240;
+    search->submitted = [this] { start_search(search->text()); };
     // command bar
     cmdbar = root->add<Box>(Box::Row, 4);
     cmdbar->padding(0, 10);
@@ -1015,7 +1080,7 @@ bool FilesApp::on_key(const KeyEvent &e) {
     switch (e.sym) {
     case XKB_KEY_F5: load(); return true;
     case XKB_KEY_F2: do_rename(); return true;
-    case XKB_KEY_BackSpace: up(); return true;
+    case XKB_KEY_BackSpace: back(); return true;
     case XKB_KEY_Delete:
         if (e.shift || in_trash) do_delete_forever(selected_paths()); else do_trash();
         return true;

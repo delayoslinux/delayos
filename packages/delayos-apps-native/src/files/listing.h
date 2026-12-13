@@ -3,6 +3,7 @@
 // 부르는 곳: src/files/main.cpp (FilesWindow).
 #pragma once
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -23,6 +24,8 @@ struct Scan {
 };
 
 Scan scan_dir(const std::string &path, bool hidden);
+// recursive name search below base (<= 1500 hits); stops early when cancel() turns true
+std::vector<Entry> search_tree(const std::string &base, const std::string &text_lower, bool hidden, const std::function<bool()> &cancel);
 std::vector<Entry> list_trash(const std::string &filter);
 // folders first, then files; key: name | date | type | size (main.py _sorted: natural order for names)
 void sort_entries(std::vector<Entry> &items, const std::string &key, bool desc);

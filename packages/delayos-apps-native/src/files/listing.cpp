@@ -153,3 +153,36 @@ std::vector<Entry> filtered(const std::vector<Entry> &items, const std::string &
 }
 
 } // namespace fui
+
+namespace fui {
+std::vector<Entry> search_tree(const std::string &base, const std::string &text, bool hidden, const std::function<bool()> &cancel) {
+    std::vector<Entry> out;
+    std::vector<std::string> stack{base};
+    while (!stack.empty() && out.size() < 1500) {
+        if (cancel()) return {};
+        std::string dir = stack.back();
+        stack.pop_back();
+        DIR *d = opendir(dir.c_str());
+        if (!d) continue;
+        std::vector<std::string> subdirs;
+        while (struct dirent *de = readdir(d)) {
+            std::string n = de->d_name;
+            if (n == "." || n == ".." || (!hidden && n[0] == '.')) continue;
+            std::string full = dir == "/" ? "/" + n : dir + "/" + n;
+            struct stat st;
+            if (lstat(full.c_str(), &st) != 0) continue;
+            bool is_dir = S_ISDIR(st.st_mode);
+            if (is_dir) subdirs.push_back(full);
+            if (lower_ascii(n).find(text) != std::string::npos) {
+                struct stat fs;
+                bool real_dir = stat(full.c_str(), &fs) == 0 && S_ISDIR(fs.st_mode);
+                out.push_back(make_entry(full, n, stat(full.c_str(), &fs) == 0 ? fs : st, real_dir));
+                if (out.size() >= 1500) break;
+            }
+        }
+        closedir(d);
+        for (auto it = subdirs.rbegin(); it != subdirs.rend(); ++it) stack.push_back(*it);
+    }
+    return out;
+}
+} // namespace fui
