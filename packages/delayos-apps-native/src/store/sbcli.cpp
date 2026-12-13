@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstring>
 #include "storegames.h"
+#include "storeback.h"
 
 using sk::Json;
 namespace {
@@ -11,6 +12,18 @@ struct Fn { const char *name; Json (*f)(const Json &); };
 const Fn FNS[] = {
     {"storegames.view", [](const Json &) { return ds::store::games::view(); }},
     {"storegames.search", [](const Json &a) { return ds::store::games::search(a[(size_t)0].s()); }},
+    {"storeback.home", [](const Json &) { return ds::store::back::home(); }},
+    {"storeback.category", [](const Json &a) { return ds::store::back::category(a[(size_t)0].s(), a.size() > 1 ? (int)a[(size_t)1].i() : 400); }},
+    {"storeback.recommended", [](const Json &) { return ds::store::back::recommended(); }},
+    {"storeback.search", [](const Json &a) { return ds::store::back::search(a[(size_t)0].s()); }},
+    {"storeback.details", [](const Json &a) { return ds::store::back::details(a[(size_t)0].s()); }},
+    {"storeback.installed_apps", [](const Json &) { return ds::store::back::installed_apps(); }},
+    {"storeback.installed_ids", [](const Json &) { return ds::store::back::installed_ids(); }},
+    {"storeback.online", [](const Json &) { return ds::store::back::online(); }},
+    {"storeback.edition", [](const Json &) { return ds::store::back::edition(); }},
+    {"storeback.engine_plan", [](const Json &a) { return ds::store::back::engine_plan(a[(size_t)0].s()); }},
+    {"storeback.launch_argv", [](const Json &a) { return ds::store::back::launch_argv(a[(size_t)0].s(), a[(size_t)1].s(), a[(size_t)2].s()); }},
+    {"storeback.status", [](const Json &) { return ds::store::back::status(); }},
     {"storegames.stats", [](const Json &) { return ds::store::games::stats(); }},
 };
 }

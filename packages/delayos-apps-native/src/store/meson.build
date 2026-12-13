@@ -2,7 +2,8 @@
 # 부르는 곳: 최상위 meson.build 가 subdir('src/store') 로 불러요 (common_src 가 먼저 있어야 해요).
 store_sb_src = files(
   'storegames.cpp',
+  'storeback.cpp',
 )
 executable('delay-store-sbcli', common_src + store_sb_src + files('sbcli.cpp'),
-  dependencies: common_deps, include_directories: include_directories('../common'),
+  dependencies: common_deps + [dependency('expat'), dependency('zlib')], include_directories: include_directories('../common'),
   install: false)
