@@ -6,6 +6,10 @@ import os, sys
 # rows like "추가 디스플레이 설정" open the KDE module itself: skip the kcm -> DelayOS Settings routing
 # of /usr/local/bin/{kcmshell6,systemsettings} for everything started from here
 os.environ["DELAY_KCM_DIRECT"] = "1"
+# the C++ version (delayos-apps-native) when it is installed; DELAY_APPS_PY=1 keeps this Python one
+_NATIVE = "/usr/lib/delayos/delay-settings-native"
+if os.environ.get("DELAY_APPS_PY") != "1" and os.access(_NATIVE, os.X_OK):
+    os.execv(_NATIVE, [_NATIVE] + sys.argv[1:])
 sys.path[:0] = ["/usr/share/delayos/apps/syskit", "/usr/share/delayos/apps/settings"]
 sys.path.append("/usr/share/delayos/apps/common")
 # 주의(성능): 이걸 바꾸면 느려져요 — instance와 prefork를 PySide6(syskit)보다 먼저 불러야 두 번째 실행과 포크 시작이 빨라요.
