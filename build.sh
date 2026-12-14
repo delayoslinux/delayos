@@ -999,8 +999,6 @@ for f in "$PROFILE"/grub/*.cfg; do
   sed -i 's/^\(\s*\)set timeout=.*/\1set timeout=5/' "$f" 2>/dev/null || true
 done
 
-# Calamares desktop shortcut name
-mkdir -p "$PROFILE/airootfs/etc/skel/Desktop"
 
 # -------------------------------------------------------------------- diet
 # docs/reports/diet.md. The image is installed with the NoExtract rules of

@@ -23,6 +23,10 @@ if [ -r "$_di_cfg/delayosrc" ]; then
     done < "$_di_cfg/delayosrc"
 fi
 if [ "${_di_v:-0}" -lt 5 ]; then
+    # first login: user-dirs.dirs is not there yet (xdg-user-dirs-update is an autostart entry, it runs later).
+    # Making ~/Desktop here made xdg-user-dirs keep the English name on a Korean system (바탕화면 for every
+    # other folder's language, 12-14 test K34), so the folders are made now, in the session language.
+    [ -e "$_di_cfg/user-dirs.dirs" ] || xdg-user-dirs-update >/dev/null 2>&1
     # the desktop folder from user-dirs.dirs (바탕 화면 on Korean folder names), without starting a process
     _di_dir=$(sed -n 's/^XDG_DESKTOP_DIR="\(.*\)"$/\1/p' "$_di_cfg/user-dirs.dirs" 2>/dev/null)
     _di_dir=${_di_dir:-'$HOME/Desktop'}
