@@ -2,13 +2,16 @@
 // 부르는 곳: KWin 스크립트예요 (etc/xdg/kwinrc 에서 켜요. 단축키 값은 etc/skel/.config/kglobalshortcutsrc 와
 //           etc/xdg/plasma-workspace/env/delay-windowkeys.sh 가 맞춰요).
 // DelayOS window keys (KWin script, GPL-3.0-or-later): the Windows 11 window and desktop keys KWin has no
-// action of its own for. Nothing runs except when one of the keys is pressed.
+// action of its own for. Nothing else runs except when one of the keys is pressed, and once when a window opens:
 //   Meta+Down        a full-screen, maximised or snapped (quick-tiled) window is restored first; a restored
 //                    window is minimised. KWin's own "Window Minimize" keeps Meta+PgDown (delay-windowkeys.sh
 //                    moves Meta+Down away from it once per user).
 //   Meta+M           minimise every window of the current desktop      Meta+Shift+M  bring those back
 //   Meta+Home        minimise every window except the active one
 //   Meta+Ctrl+D      add a virtual desktop and switch to it               Meta+Ctrl+F4  close the current one
+//   a new window KWin places partly outside the work area (it reopens where it was last, also where it was
+//   snapped: Files snapped right came back at x=640 at its full width, half off screen; global retest M4) is
+//   moved back in, centred
 "use strict";
 
 function onCurrentDesktop(w) {
@@ -76,4 +79,12 @@ registerShortcut("DelayOS Close Desktop", "현재 데스크톱 닫기", "Meta+Ct
     for (; i < all.length; i++) if (all[i].id === cur.id) break;
     workspace.currentDesktop = all[i > 0 ? i - 1 : 1];
     workspace.removeDesktop(cur);
+});
+
+workspace.windowAdded.connect(function (w) {
+    if (!w.normalWindow || w.fullScreen || w.maximizeMode !== 0 || w.tile) return;
+    const a = workspace.clientArea(KWin.PlacementArea, w), g = w.frameGeometry;
+    if (g.x >= a.x && g.y >= a.y && g.x + g.width <= a.x + a.width && g.y + g.height <= a.y + a.height) return;
+    const W = Math.min(g.width, a.width), H = Math.min(g.height, a.height);
+    w.frameGeometry = { x: a.x + Math.round((a.width - W) / 2), y: a.y + Math.round((a.height - H) / 2), width: W, height: H };
 });
