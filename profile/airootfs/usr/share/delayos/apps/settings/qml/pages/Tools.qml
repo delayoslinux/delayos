@@ -289,7 +289,7 @@ SPage {
     SRow {
         visible: pg.st.gamingCli !== false
         key: "t-gaming"; icon: "g:gamepad"; title: qsTr("게임 모드")
-        subtitle: pg.job === "opt-gaming" ? qsTr("바꾸는 중…") : qsTr("최고 성능 전원 모드, GPU·전력 설정, 효과와 백그라운드 작업 멈춤 (상단 바에서도 켤 수 있음)")
+        subtitle: pg.job === "opt-gaming" ? qsTr("바꾸는 중…") : qsTr("최고 성능 전원 모드, GPU·전력 설정, 효과와 백그라운드 작업 멈춤 (제어 센터에서도 켤 수 있음)")
         SToggle {
             id: gtg
             enabled: !pg.loading && pg.job === ""

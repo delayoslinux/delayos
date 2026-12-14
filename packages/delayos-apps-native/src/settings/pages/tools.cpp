@@ -227,7 +227,7 @@ public:
         // gaming / Steam auto (no available/installed: their own tools)
         auto &g = orows["gaming"];
         g.row->set_visible(!(st.has("gamingCli") && !st["gamingCli"].truthy()));
-        g.row->set_subtitle(job == "opt-gaming" ? tr("바꾸는 중…") : tr("최고 성능 전원 모드, GPU·전력 설정, 효과와 백그라운드 작업 멈춤 (상단 바에서도 켤 수 있음)"));
+        g.row->set_subtitle(job == "opt-gaming" ? tr("바꾸는 중…") : tr("최고 성능 전원 모드, GPU·전력 설정, 효과와 백그라운드 작업 멈춤 (제어 센터에서도 켤 수 있음)"));
         g.tg->set_enabled(!loading && idle);
         g.tg->set_checked(shown_state("gaming"), false);
         auto &s = orows["steamauto"];

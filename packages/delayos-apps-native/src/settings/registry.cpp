@@ -20,15 +20,20 @@ std::string title(std::string_view id) {
     const PageDef *p = page(id);
     return p ? sk::tr(p->title) : std::string();
 }
+// the page ids from the top-level page down to id (a subpage of a subpage has two parents: TM-28)
+std::vector<std::string> chain(std::string_view id) {
+    std::vector<std::string> v;
+    for (const PageDef *p = page(id); p && v.size() < 8; p = *p->parent ? page(p->parent) : nullptr) v.insert(v.begin(), p->id);
+    return v;
+}
 std::string top_of(std::string_view id) {
-    const PageDef *p = page(id);
-    if (!p) return {};
-    return *p->parent ? p->parent : p->id;
+    auto v = chain(id);
+    return v.empty() ? std::string() : v.front();
 }
 std::string crumb(std::string_view id) {
-    const PageDef *p = page(id);
-    if (!p) return {};
-    return *p->parent ? title(p->parent) + " › " + title(id) : title(id);
+    std::string s;
+    for (auto &c : chain(id)) s += (s.empty() ? "" : " › ") + title(c);
+    return s;
 }
 
 Target resolve(std::string_view arg) {

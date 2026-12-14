@@ -160,7 +160,7 @@ public:
         lnx_inst->variant = Button::Accent;
         lnx_store = lc->add<Button>(tr("스토어에서 찾기"), [] { sk::detach({"delay-store", "--linux"}); });
         lnx_row->set_control(lc);
-        adv_row = row(b, tr("고급"), "", "dialog-information");
+        adv_row = row(b, tr("고급"), "", "info");
         sync();
     }
 

@@ -14,6 +14,7 @@ struct RowDef { const char *title; bool translate; const char *page, *key, *keyw
 const std::vector<NavDef> &nav();
 const PageDef *page(std::string_view id);
 std::string title(std::string_view id);                 // translated
+std::vector<std::string> chain(std::string_view id);   // page ids from the top-level page down to id
 std::string top_of(std::string_view id);                // the category of a page (its parent, or itself)
 std::string crumb(std::string_view id);                 // "Parent › Title"
 // "wifi", "time#kbd", "delay-settings:/network/", "kcm_kscreen" -> page + row key. Unknown -> "system".

@@ -151,12 +151,12 @@ public:
         (void)ex;
         b->add<Spacer>(6, 0);
         spin = b->add<Spinner>(22);
-        unsup_row = row(b, tr("이 설치에서는 스냅샷을 쓸 수 없습니다"), tr("시스템이 btrfs 파일 시스템(@ 하위 볼륨)에 설치되어 있어야 합니다"), "dialog-information");
+        unsup_row = row(b, tr("이 설치에서는 스냅샷을 쓸 수 없습니다"), tr("시스템이 btrfs 파일 시스템(@ 하위 볼륨)에 설치되어 있어야 합니다"), "info");
         off_row = row(b, tr("스냅샷이 꺼져 있습니다"), "", "g:shield");
         on_btn = new Button(tr("켜기"), [this] { run("enable", {"enable"}); });
         on_btn->variant = Button::Accent;
         off_row->set_control(on_btn);
-        none_row = row(b, tr("아직 스냅샷이 없습니다"), tr("다음 업데이트 전이나 내일 자동으로 만들어집니다"), "dialog-information");
+        none_row = row(b, tr("아직 스냅샷이 없습니다"), tr("다음 업데이트 전이나 내일 자동으로 만들어집니다"), "info");
         snap_box = b->add<Box>(Box::Column, 4);
         sync();
     }

@@ -429,13 +429,12 @@ public:
         auto *head = s.holder->add<Box>(Box::Column, 0);
         head->pad[0] = 24; head->pad[1] = 32; head->pad[2] = 24; head->pad[3] = 32;   // SPage: crumb at x 32, y 24; list from y 86
         auto *crumbs = head->add<PageTitle>();
-        std::vector<std::string> path;
-        std::string parent = p && *p->parent ? p->parent : "";
-        if (!parent.empty()) path.push_back(reg::title(parent));
-        path.push_back(reg::title(id));
+        std::vector<std::string> path, ids = reg::chain(id);   // every level, from the top-level page (TM-28)
+        for (auto &c : ids) path.push_back(reg::title(c));
+        if (path.empty()) path.push_back(reg::title(id));
         crumbs->set_path(path);
         crumbs->fixed_h = 38;
-        crumbs->crumb_clicked = [this, parent](int i) { if (i == 0 && !parent.empty()) go({parent, ""}); };
+        crumbs->crumb_clicked = [this, ids](int i) { if (i >= 0 && i + 1 < int(ids.size())) go({ids[size_t(i)], ""}); };
         s.scroll = s.holder->add<Scroll>();
         s.scroll->stretch = 1;
         auto *pad = new Box(Box::Column, 0);

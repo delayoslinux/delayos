@@ -26,7 +26,7 @@ public:
     bool loading = false;
 
     void build(Box *b) override {
-        mkrow(b, tr("바꾼 형식은 다시 로그인하면 적용됩니다"), tr("이 PC에 준비된 지역만 고를 수 있습니다"), "dialog-information");
+        mkrow(b, tr("바꾼 형식은 다시 로그인하면 적용됩니다"), tr("이 PC에 준비된 지역만 고를 수 있습니다"), "info");
         b->add<SectionHeader>(tr("지역"));
         rlang = key(mkrow(b, tr("기본 지역"), tr("따로 고르지 않은 형식은 이 지역을 따릅니다"), "globe"), "rf-region");
         ddl = dd_row(rlang, {}, -1, guard([this](int i) {
