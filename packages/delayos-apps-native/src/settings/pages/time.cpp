@@ -160,16 +160,20 @@ public:
                 ltogs.emplace_back(id, t);
             }
         }
-        // Korean typing runs through the input method (kime / fcitx5), not an xkb layout: the switch shows it on (not changeable) instead of "off" while Hangul works
+        // Korean typing runs through the input method (kime / fcitx5), not an xkb layout: the switch follows the input method profile (hangul in the fcitx5 profile; kime is always Korean)
         bool ime = st["ime"].truthy();
         for (auto &[id, t] : ltogs) {
             bool via_ime = ime && id == "kr";
-            t->set_checked(via_ime || has_layout(id), false);
-            t->set_enabled(!via_ime);
+            t->set_checked(via_ime ? st["hangul"].b() : has_layout(id), false);   // "on" only when the profile really has Hangul
+            t->set_enabled(!(via_ime && st["ime"].str() == "kime"));
         }
     }
     void toggle_layout(const std::string &id, bool on) {
         if (loading) return;
+        if (id == "kr" && st["ime"].truthy()) {
+            ctx->call("timelang.set_hangul", Json::arr({on}), guard([this](const Json &) { load(); }));
+            return;
+        }
         std::vector<std::string> l;
         for (size_t k = 0; k < st["layouts"].size(); k++) l.push_back(st["layouts"][k].str());
         if (on && std::find(l.begin(), l.end(), id) == l.end()) l.push_back(id);

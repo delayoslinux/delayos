@@ -14,6 +14,7 @@ Json set_timezone(const std::string &tz);
 Json set_ntp(bool on);
 Json set_lang(const std::string &loc);
 Json set_layouts(const Json &lst);                 // array of layout ids
+Json set_hangul(bool on);                          // Korean typing: the hangul entry of the fcitx5 profile
 Json set_time(const std::string &date, const std::string &hm);
 Json formats();
 Json set_formats(const std::string &loc);

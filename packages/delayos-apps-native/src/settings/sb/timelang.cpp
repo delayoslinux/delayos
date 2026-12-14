@@ -3,6 +3,7 @@
 #include "timelang.h"
 
 #include <algorithm>
+#include <filesystem>
 #include <atomic>
 #include <chrono>
 #include <cstring>
@@ -148,6 +149,58 @@ static std::string ftime(const std::string &f, const struct tm &t) {
     return "";
 }
 
+// ---- Korean typing = the "hangul" entry of the fcitx5 profile (kime: always on)
+static std::string fcitx_profile() { return home() + "/.config/fcitx5/profile"; }
+static bool profile_has_hangul() {
+    std::string t;
+    if (!read_file(fcitx_profile(), t)) return false;
+    for (auto &l : lines(t)) if (strip(l) == "Name=hangul") return true;
+    return false;
+}
+Json set_hangul(bool on) {
+    if (have("kime")) return Json::obj({{"ok", true}});
+    std::string t;
+    read_file(fcitx_profile(), t);
+    std::vector<std::string> out_l, ls = lines(t);
+    if (ls.empty()) ls = {"[Groups/0]", "Name=Default", "Default Layout=us", "DefaultIM=keyboard-us", "", "[Groups/0/Items/0]",
+                          "Name=keyboard-us", "Layout=", "", "[GroupOrder]", "0=Default"};
+    int maxi = -1;
+    for (auto &l : ls)
+        if (l.rfind("[Groups/0/Items/", 0) == 0) maxi = std::max(maxi, atoi(l.c_str() + 16));
+    if (on) {
+        if (profile_has_hangul()) return Json::obj({{"ok", true}});
+        bool done = false;
+        for (auto &l : ls) {
+            if (!done && l == "[GroupOrder]") {
+                out_l.push_back("[Groups/0/Items/" + std::to_string(maxi + 1) + "]");
+                out_l.push_back("Name=hangul");
+                out_l.push_back("Layout=");
+                out_l.push_back("");
+                done = true;
+            }
+            out_l.push_back(l);
+        }
+        if (!done) { out_l.push_back("[Groups/0/Items/" + std::to_string(maxi + 1) + "]"); out_l.push_back("Name=hangul"); out_l.push_back("Layout="); }
+    } else {
+        // drop the section whose Name is hangul (its header line to the blank line after it); keep at least the first item
+        size_t i = 0;
+        while (i < ls.size()) {
+            if (ls[i].rfind("[Groups/0/Items/", 0) == 0) {
+                size_t j = i + 1;
+                bool h = false;
+                while (j < ls.size() && ls[j].rfind("[", 0) != 0) { if (strip(ls[j]) == "Name=hangul") h = true; j++; }
+                if (h) { i = j; continue; }
+            }
+            out_l.push_back(ls[i++]);
+        }
+    }
+    std::error_code ec;
+    std::filesystem::create_directories(home() + "/.config/fcitx5", ec);
+    if (!write_file(fcitx_profile(), join(out_l, "\n") + "\n")) return Json::obj({{"ok", false}});
+    sh({"fcitx5-remote", "-r"}, 5);
+    return Json::obj({{"ok", true}});
+}
+
 Json state() {
     std::vector<std::pair<std::string, std::string>> d;
     auto dget = [&](std::string_view k, std::string def) {
@@ -211,6 +264,7 @@ Json state() {
         {"layoutChoices", lc},
         {"use24h", kread("plasma-localerc", "Formats", "LC_TIME", fmt_) != "en_US.UTF-8"},
         {"ime", ime},
+        {"hangul", !ime.empty() && (ime == "kime" || profile_has_hangul())},
     });
 }
 
@@ -388,6 +442,7 @@ SB_FN("timelang.set_lang", [](const Json &a) -> Json {
     if (a.size() < 1) return missing("set_lang");
     return a[size_t{0}].is_str() ? set_lang(a[size_t{0}].s()) : not_str();
 });
+SB_FN("timelang.set_hangul", [](const Json &a) -> Json { return set_hangul(a.size() >= 1 && a[size_t{0}].truthy()); });
 SB_FN("timelang.set_layouts", [](const Json &a) -> Json {
     if (a.size() < 1) return missing("set_layouts");
     return set_layouts(a[size_t{0}]);
