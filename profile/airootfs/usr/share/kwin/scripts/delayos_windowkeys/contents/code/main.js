@@ -11,7 +11,8 @@
 //   Meta+Ctrl+D      add a virtual desktop and switch to it               Meta+Ctrl+F4  close the current one
 //   a new window KWin places partly outside the work area (it reopens where it was last, also where it was
 //   snapped: Files snapped right came back at x=640 at its full width, half off screen; global retest M4) is
-//   moved back in, centred
+//   moved back in, centred; one KWin opens in the very corner of the work area (remembered after a maximise)
+//   is centred; a second window of the same app on top of the first is moved down and right (cascade)
 "use strict";
 
 function onCurrentDesktop(w) {
@@ -84,7 +85,25 @@ registerShortcut("DelayOS Close Desktop", "현재 데스크톱 닫기", "Meta+Ct
 workspace.windowAdded.connect(function (w) {
     if (!w.normalWindow || w.fullScreen || w.maximizeMode !== 0 || w.tile) return;
     const a = workspace.clientArea(KWin.PlacementArea, w), g = w.frameGeometry;
-    if (g.x >= a.x && g.y >= a.y && g.x + g.width <= a.x + a.width && g.y + g.height <= a.y + a.height) return;
     const W = Math.min(g.width, a.width), H = Math.min(g.height, a.height);
-    w.frameGeometry = { x: a.x + Math.round((a.width - W) / 2), y: a.y + Math.round((a.height - H) / 2), width: W, height: H };
+    const centre = { x: a.x + Math.round((a.width - W) / 2), y: a.y + Math.round((a.height - H) / 2), width: W, height: H };
+    if (g.x < a.x || g.y < a.y || g.x + g.width > a.x + a.width || g.y + g.height > a.y + a.height) { w.frameGeometry = centre; return; }
+    // KWin's "remember position" rule (etc/xdg/kwinrulesrc) stores the top-left corner of the work area for a
+    // window that was maximised and restored before it was closed: it reopened in the corner (K15/G13, final ISO
+    // retest 3). A window smaller than the work area that opens exactly in its corner is centred instead.
+    if (g.x === a.x && g.y === a.y && (g.width < a.width || g.height < a.height)) { w.frameGeometry = centre; return; }
+    // a second window of the same app at the remembered place would cover the first exactly (Win+E twice, G13):
+    // it is moved down and right like Windows' cascade, as long as it stays inside the work area
+    const same = workspace.windowList().filter(function (o) {
+        return o !== w && o.normalWindow && o.resourceClass === w.resourceClass && o.frameGeometry.x === g.x && o.frameGeometry.y === g.y;
+    });
+    if (!same.length) return;
+    let x = g.x, y = g.y;
+    for (let i = 0; i < 8; i++) {
+        x += 32; y += 32;
+        if (x + g.width > a.x + a.width || y + g.height > a.y + a.height) { x = a.x + 16 * (i + 1); y = a.y + 16 * (i + 1); }
+        const taken = workspace.windowList().some(function (o) { return o !== w && o.normalWindow && o.frameGeometry.x === x && o.frameGeometry.y === y; });
+        if (!taken) break;
+    }
+    if (x + g.width <= a.x + a.width && y + g.height <= a.y + a.height) w.frameGeometry = { x: x, y: y, width: g.width, height: g.height };
 });
