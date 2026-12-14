@@ -753,6 +753,14 @@ void Surface::on_xdg_configure(uint32_t serial) {
     // K15: restored with 0 x 0 ("your choice"): the size it had before, not the maximized one
     if (was_big && !pend_max_ && !pend_full_)
         if (auto n = g_normal.find(this); n != g_normal.end()) { if (!w) w = n->second.first; if (!h) h = n->second.second; }
+    // G14 (final ISO retest 3): KWin sends configure_bounds only with the first configure, not after a scale change
+    // (100 % -> 150 %: the work area went from 1280x708 to 853x441 and Settings kept its minimum 1000x520, larger
+    // than the screen). A maximized size is the work area itself: it becomes the bounds, so the minimum is lowered
+    // and the window takes that size.
+    if (pend_max_ && w > 0 && h > 0) {
+        Bounds &b = g_bounds[this];
+        if (b.w != w || b.h != h) { b.w = w; b.h = h; b.fresh = true; }
+    }
     int mw = spec_.min_w, mh = spec_.min_h;
     if (auto bi = g_bounds.find(this); bi != g_bounds.end()) {
         Bounds &b = bi->second;
@@ -767,7 +775,8 @@ void Surface::on_xdg_configure(uint32_t serial) {
         }
         if (b.fresh) {
             b.fresh = false;
-            if (spec_.min_w > b.w || spec_.min_h > b.h) { auto it = g_max.find(this); send_limits(this, top_, spec_.min_w, spec_.min_h, it == g_max.end() ? 0 : it->second.first, it == g_max.end() ? 0 : it->second.second); }
+            // always: a larger area (150 % back to 100 %) gives the window its own minimum again
+            { auto it = g_max.find(this); send_limits(this, top_, spec_.min_w, spec_.min_h, it == g_max.end() ? 0 : it->second.first, it == g_max.end() ? 0 : it->second.second); }
         }
     }
     if (w > 0 && mw > 0 && w < mw) w = mw;

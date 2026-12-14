@@ -22,7 +22,7 @@ if [ -r "$_di_cfg/delayosrc" ]; then
         esac
     done < "$_di_cfg/delayosrc"
 fi
-if [ "${_di_v:-0}" -lt 5 ]; then
+if [ "${_di_v:-0}" -lt 6 ]; then
     # first login: user-dirs.dirs is not there yet (xdg-user-dirs-update is an autostart entry, it runs later).
     # Making ~/Desktop here made xdg-user-dirs keep the English name on a Korean system (바탕화면 for every
     # other folder's language, 12-14 test K34), so the folders are made now, in the session language.
@@ -50,7 +50,7 @@ Name=This PC
 Name[ko]=내 PC
 Comment=Drives and folders on this computer
 Comment[ko]=이 컴퓨터의 드라이브와 폴더
-Exec=delay-files home:
+Exec=delay-files /
 Icon=computer
 Terminal=false
 DESK
@@ -74,8 +74,12 @@ DESK
     if [ -f "$_di_dir/trash.desktop" ] && grep -qx 'Name=Recycle Bin' "$_di_dir/trash.desktop"; then
         sed -i 's/^Name=Recycle Bin$/Name=Trash/' "$_di_dir/trash.desktop"
     fi
+    # =6 (2026-12-14): "This PC" opens This PC (the drives), not the Home page of the Files app (global retest Q2)
+    if [ -f "$_di_dir/this-pc.desktop" ] && grep -qx 'Exec=delay-files home:' "$_di_dir/this-pc.desktop"; then
+        sed -i 's|^Exec=delay-files home:$|Exec=delay-files /|' "$_di_dir/this-pc.desktop"
+    fi
     chmod +x "$_di_dir/this-pc.desktop" 2>/dev/null
-    kwriteconfig6 --file "$_di_cfg/delayosrc" --group Migrations --key desktopicons 5
+    kwriteconfig6 --file "$_di_cfg/delayosrc" --group Migrations --key desktopicons 6
     unset _di_dir _di_bad _di_f
 fi
 unset _di_cfg _di_v _di_l

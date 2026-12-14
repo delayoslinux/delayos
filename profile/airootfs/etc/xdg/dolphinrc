@@ -8,7 +8,6 @@ ShowZoomSlider=false
 ShowSpaceInfo=true
 UseTabForSwitchingSplitView=false
 ConfirmClosingMultipleTabs=false
-HomeUrl=file:///home
 
 [DetailsMode]
 PreviewSize=22

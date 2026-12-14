@@ -303,7 +303,9 @@ void query(std::string_view q0, size_t max_rows, bool web_row, std::vector<Row> 
     struct Hit { int score; const apps::App *a; };
     std::vector<Hit> hits;
     for (auto &app : apps::all()) {
-        if (apps::shadowed(app.id)) continue;   // KCalc next to our Calculator, same icon (G30)
+        // KCalc next to our Calculator, same icon (G30): left out unless its own name is typed ("kcalc" found nothing
+        // but a web search, ko retest 3 P2)
+        if (apps::shadowed(app.id) && (k.size() < 3 || text_score(app.k_name, k, 100, 92, 0, 0) == 0)) continue;
         int s = app_score(app, k, false);
         if (consonants) s = std::max(s, text_score(app.k_initials, kc, 90, 86, 78, 60));
         if (s) hits.push_back({s, &app});

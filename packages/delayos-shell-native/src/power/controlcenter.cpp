@@ -133,7 +133,10 @@ public:
         // the bell opens it at the notification list (G24/G5: on a short screen the list was below the edge)
         if (cc_take_notes_first()) {
             float oy = block_y(B_NOTES);
-            if (oy >= 0) { scroll_ = std::max(0.f, std::min(oy - 40, content_h_ + 2 * kPad - float(h_))); invalidate(); }
+            // only as far as the first notifications need: the tiles at the top stay in view when they fit (global
+            // retest 3 Q1: it opened at the very bottom and Ethernet / Bluetooth / Dark mode were cut off)
+            float need = oy + kPad + std::min(240.f, list_.height() + 40) - float(h_);
+            if (oy >= 0 && need > 0) { scroll_ = std::max(0.f, std::min({need, oy - 40, content_h_ + 2 * kPad - float(h_)})); invalidate(); }
         }
         // CC-06: 60 ms after open, ask for the live state; the last known one shows meanwhile
         Loop::get().after(60, [this] {
@@ -693,6 +696,16 @@ public:
     int drag_slider_ = 0;   // H_BR / H_SND while dragging
     int conns_[8];
 
+    // the scroll bar at the right edge can be dragged or clicked (global retest 3 Q1: only the wheel scrolled)
+    bool drag_bar_ = false;
+    bool on_bar(float x) const { return scrolls() && x >= float(w_) - 14; }
+    void bar_to(float y) {
+        float track = float(h_) - 2 * kPad, total = content_h_ + 2 * kPad;
+        float bh = std::max(24.f, track * float(h_) / total), maxs = total - float(h_);
+        if (maxs <= 0 || track <= bh) return;
+        float ns = std::max(0.f, std::min(maxs, (y - kPad - bh / 2) / (track - bh) * maxs));
+        if (ns != scroll_) { scroll_ = ns; invalidate(); }
+    }
     bool in_list(float x, float y, float &lx, float &ly) const {
         float oy = block_y(B_NOTES);
         if (oy < 0) return false;
@@ -708,6 +721,7 @@ public:
     }
     void pointer_motion(float x, float y) override {
         if (drag_slider_) { slide_to(drag_slider_, x); return; }
+        if (drag_bar_) { bar_to(y); return; }
         float lx, ly;
         if (pending_ < 0 && in_list(x, y, lx, ly)) { set_hover(-1); list_.motion(lx, ly); return; }
         list_.leave();
@@ -736,6 +750,7 @@ public:
     void pointer_button(uint32_t button, bool pressed, float x, float y) override {
         if (button != BTN_LEFT && button != BTN_MIDDLE) return;
         float lx, ly;
+        if (button == BTN_LEFT && pending_ < 0 && (drag_bar_ || (pressed && on_bar(x)))) { drag_bar_ = pressed; if (pressed) bar_to(y); return; }
         if (pending_ < 0 && in_list(x, y, lx, ly) && button == BTN_LEFT) { list_.button(pressed, lx, ly); return; }
         int h = hot_at(x, y);
         if (pressed) {

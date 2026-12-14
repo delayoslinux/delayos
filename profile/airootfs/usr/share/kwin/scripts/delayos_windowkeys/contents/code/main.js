@@ -87,7 +87,10 @@ workspace.windowAdded.connect(function (w) {
     const a = workspace.clientArea(KWin.PlacementArea, w), g = w.frameGeometry;
     const W = Math.min(g.width, a.width), H = Math.min(g.height, a.height);
     const centre = { x: a.x + Math.round((a.width - W) / 2), y: a.y + Math.round((a.height - H) / 2), width: W, height: H };
-    if (g.x < a.x || g.y < a.y || g.x + g.width > a.x + a.width || g.y + g.height > a.y + a.height) { w.frameGeometry = centre; return; }
+    if (g.x < a.x || g.y < a.y || g.x + g.width > a.x + a.width || g.y + g.height > a.y + a.height) {
+        if (g.width > a.width || g.height > a.height) { fitWindow(w); return; }
+        w.frameGeometry = centre; return;
+    }
     // KWin's "remember position" rule (etc/xdg/kwinrulesrc) stores the top-left corner of the work area for a
     // window that was maximised and restored before it was closed: it reopened in the corner (K15/G13, final ISO
     // retest 3). A window smaller than the work area that opens exactly in its corner is centred instead.
@@ -107,3 +110,19 @@ workspace.windowAdded.connect(function (w) {
     }
     if (x + g.width <= a.x + a.width && y + g.height <= a.y + a.height) w.frameGeometry = { x: x, y: y, width: g.width, height: g.height };
 });
+
+// a window that no longer fits the work area after the display scale or resolution changed (100 % -> 150 %: Settings
+// stayed larger than the screen with its title buttons off screen, G14; Calculator at 150 % reached under the
+// dock, K4) is made to fit and centred; one that cannot become that small (its minimum size) is maximised
+function fitWindow(w) {
+    if (!w.normalWindow || w.fullScreen || w.maximizeMode !== 0 || w.tile || w.minimized) return;
+    const a = workspace.clientArea(KWin.PlacementArea, w), g = w.frameGeometry;
+    if (g.x >= a.x && g.y >= a.y && g.x + g.width <= a.x + a.width && g.y + g.height <= a.y + a.height) return;
+    const m = w.minSize, fw = g.width - w.clientGeometry.width, fh = g.height - w.clientGeometry.height;
+    if (m && (m.width + fw > a.width || m.height + fh > a.height)) { w.setMaximize(true, true); return; }
+    const W = Math.min(g.width, a.width), H = Math.min(g.height, a.height);
+    w.frameGeometry = { x: a.x + Math.round((a.width - W) / 2), y: a.y + Math.round((a.height - H) / 2), width: W, height: H };
+}
+function fitAll() { workspace.windowList().forEach(fitWindow); }
+workspace.virtualScreenGeometryChanged.connect(fitAll);
+workspace.screensChanged.connect(fitAll);
