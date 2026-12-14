@@ -353,7 +353,7 @@ int main(int argc, char **argv) {
 
     win->on_close = [win]() -> bool {
         if (!S().busy_now()) return true;
-        u::Dialog::open(win, T("설치 중인 앱이 있습니다"), T("창을 닫아도 설치는 끝까지 진행되고, 모두 끝나면 Store가 저절로 종료됩니다."),
+        u::Dialog::open(win, T("설치 중인 앱이 있습니다"), T("창을 닫아도 설치는 끝까지 진행되고, 모두 끝나면 스토어가 저절로 종료됩니다."),
                         {T("창 닫기"), T("계속 보기")}, [win](int i) { if (i == 0) { S().close_when_idle = true; win->hide(); } }, 0, 1);
         return false;
     };

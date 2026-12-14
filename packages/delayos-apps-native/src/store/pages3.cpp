@@ -153,7 +153,7 @@ public:
         filter_->changed = [this](const std::string &t) { filter_text_ = sk::lower(sk::strip(t)); apply_filter(); };
         wait_ = busy();
         list_ = put<u::Box>(u::Box::Column, 12);
-        none_ = sub_label(T("목록에 없는 앱입니다. 위의 검색창에서 같은 이름으로 Store 전체를 검색해 보세요. Linux 버전이 있는 앱이 많습니다."));
+        none_ = sub_label(T("목록에 없는 앱입니다. 위의 검색창에서 같은 이름으로 스토어 전체를 검색해 보세요. Linux 버전이 있는 앱이 많습니다."));
         none_->set_visible(false);
         foot_ = sub_label("", 12);
         foot_->tone = u::Tone::Muted; foot_->set_visible(false);
@@ -443,7 +443,7 @@ LinuxPage::LinuxPage() {
     sup_text_ = sup_->add<u::Label>(T("이 화면의 앱과 .deb, .rpm 파일을 쓰려면 한 번 설치해야 합니다. 인터넷 연결이 필요합니다."), 12);
     sup_text_->wrap = true; sup_text_->tone = u::Tone::Secondary;
     sup_btn_ = sup_->add<u::Button>(T("설치 (한 번 클릭)"), [this] { install_support(); });
-    sup_btn_->variant = u::Button::Accent; sup_btn_->glyph = gn("download"); sup_btn_->min_h = 34; sup_btn_->halign = u::Align::Start;
+    sup_btn_->variant = u::Button::Accent; sup_btn_->glyph = gn("download"); sup_btn_->min_h = 34; sup_btn_->halign = u::Align::End;
     sup_prog_ = sup_->add<u::Label>("", 12); sup_prog_->tone = u::Tone::Secondary;
     sup_bar_ = sup_->add<u::ProgressBar>(0); sup_bar_->thickness = 3;
     sup_->set_visible(false);

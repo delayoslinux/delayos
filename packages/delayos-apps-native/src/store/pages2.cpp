@@ -656,7 +656,7 @@ public:
         auto *tc = new u::Box(u::Box::Column, 4);
         tc->stretch = 1; eng->adopt(tc);
         tc->add<u::Label>(T("딜레이엔진"), 15, ds::Weight::SemiBold);
-        auto *d = tc->add<u::Label>(T("Windows 전용 앱은 딜레이엔진에서 실행됩니다. Store는 제작사 공식 사이트의 설치 파일만 내려받아 엽니다. 내려받은 .exe 파일을 두 번 클릭해도 딜레이엔진에서 열립니다. 모든 프로그램이 동작하는 것은 아닙니다."), 12);
+        auto *d = tc->add<u::Label>(T("Windows 전용 앱은 딜레이엔진에서 실행됩니다. 스토어는 제작사 공식 사이트의 설치 파일만 내려받아 엽니다. 내려받은 .exe 파일을 두 번 클릭해도 딜레이엔진에서 열립니다. 모든 프로그램이 동작하는 것은 아닙니다."), 12);
         d->wrap = true; d->tone = u::Tone::Secondary;
         auto *b = eng->add<u::Button>(T("딜레이엔진 설정"), [] { sk::detach({"delay-settings", "appsupport#windows"}); });
         b->glyph = gn("configure"); b->valign = u::Align::Center; b->min_h = 34; b->font_size = 12;

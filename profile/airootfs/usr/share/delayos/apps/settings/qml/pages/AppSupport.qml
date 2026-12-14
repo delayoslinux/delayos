@@ -178,7 +178,7 @@ SPage {
         Row { spacing: 8
             SText { visible: pg.job === "lnx"; text: pg.jobLine; role: "sub"; width: 220; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; horizontalAlignment: Text.AlignRight }
             SButton { visible: !pg.st.linux.distrobox; text: qsTr("설치 (한 번 클릭)"); kind: "accent"; busy: pg.job === "lnx"; enabled: pg.job === ""; onClicked: pg.install("lnx", ["distrobox", "podman", "fuse-overlayfs"]) }
-            SButton { visible: !!pg.st.linux.distrobox; text: qsTr("Store에서 찾기"); onClicked: sys.detach(["delay-store", "--linux"]) }
+            SButton { visible: !!pg.st.linux.distrobox; text: qsTr("스토어에서 찾기"); onClicked: sys.detach(["delay-store", "--linux"]) }
         }
     }
     SRow {

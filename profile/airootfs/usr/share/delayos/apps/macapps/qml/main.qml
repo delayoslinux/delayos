@@ -160,7 +160,7 @@ Window {
                 }
                 SText { width: parent.width; role: "sub"; font.pixelSize: 13; wrapMode: Text.Wrap; elide: Text.ElideNone; lineHeight: 1.25
                     text: win.entry && win.entry.note ? win.entry.note
-                        : ({ linux: win.entry && win.entry.guessed ? qsTr("Store에서 같은 이름의 앱을 찾았습니다. Mac용 파일 대신 Linux 버전을 설치하세요. 다른 앱일 수 있으니 이름과 제작자를 확인하세요.")
+                        : ({ linux: win.entry && win.entry.guessed ? qsTr("스토어에서 같은 이름의 앱을 찾았습니다. Mac용 파일 대신 Linux 버전을 설치하세요. 다른 앱일 수 있으니 이름과 제작자를 확인하세요.")
                                                                    : qsTr("Mac용 설치 파일은 DelayOS에서 실행되지 않습니다. 같은 앱의 Linux 버전을 설치하면 됩니다."),
                              builtin: qsTr("따로 설치할 필요가 없습니다."),
                              link: qsTr("Mac용 파일 대신 제작사 페이지에서 Linux용을 내려받으세요."),
@@ -168,7 +168,7 @@ Window {
                              win: qsTr("Mac용 파일은 실행되지 않습니다. Linux용은 없지만 Windows용이 있습니다."),
                              web: qsTr("Mac용 파일은 실행되지 않습니다. 브라우저에서 같은 서비스를 쓸 수 있습니다."),
                              cli: qsTr("화면이 없는 Mac 명령줄 프로그램 일부는 Darling으로 실행할 수 있습니다. Darling은 실험 단계라서 실행되지 않는 프로그램이 많고, 화면이 있는 Mac 앱은 실행되지 않습니다."),
-                             none: qsTr("macOS 앱은 Mac에서만 동작하고, Linux용·Windows용·웹 버전을 찾지 못했습니다. 제작사 사이트에 Linux용이 있는지 확인하거나 Store에서 비슷한 앱을 찾아보세요.") })[win.verdict] || "" }
+                             none: qsTr("macOS 앱은 Mac에서만 동작하고, Linux용·Windows용·웹 버전을 찾지 못했습니다. 제작사 사이트에 Linux용이 있는지 확인하거나 스토어에서 비슷한 앱을 찾아보세요.") })[win.verdict] || "" }
 
                 // Linux version(s)
                 Repeater { model: win.entry && win.verdict === "linux" ? win.entry.linux : []
@@ -199,10 +199,10 @@ Window {
                     kind: win.verdict === "web" ? "accent" : "ghost"; implicitHeight: 32; radius: Theme.rSm; icon: "g:web"; text: qsTr("웹 버전 열기")
                     onClicked: sys.openUrl(win.entry.web) }
                 // unknown app: look-alikes from the Store
-                SText { visible: win.verdict === "none" && win.similar.length > 0; text: qsTr("Store에서 찾은 이름이 비슷한 앱 (같은 앱이 아닐 수 있습니다)"); role: "sub"; font.pixelSize: 12 }
+                SText { visible: win.verdict === "none" && win.similar.length > 0; text: qsTr("스토어에서 찾은 이름이 비슷한 앱 (같은 앱이 아닐 수 있습니다)"); role: "sub"; font.pixelSize: 12 }
                 Repeater { model: win.verdict === "none" ? win.similar : []
                     Cand { c: modelData } }
-                SButton { visible: win.verdict === "none"; implicitHeight: 32; radius: Theme.rSm; icon: "edit-find"; text: qsTr("Store에서 “%1” 검색").arg(win.appName)
+                SButton { visible: win.verdict === "none"; implicitHeight: 32; radius: Theme.rSm; icon: "edit-find"; text: qsTr("스토어에서 “%1” 검색").arg(win.appName)
                     onClicked: { sys.detach(["delay-store", "--search", win.appName]); Qt.quit() } }
                 // Darling: command-line programs only, on demand
                 Row {
