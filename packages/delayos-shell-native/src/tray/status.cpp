@@ -106,6 +106,8 @@ public:
 
 // ---- 270: Delay Engine indicator (SA-07/08)
 bool win_app(const std::string &a) {
+    // the Engine's own windows are not Windows programs (G15: tray "Windows 1" while nothing ran)
+    if (!strncasecmp(a.c_str(), "delay-winengine", 15) || !strncasecmp(a.c_str(), "org.delayos.winengine", 21)) return false;
     static const char *pre[] = {"delay-win", "delaywin", "org.delayos.win", "winapps", "xfreerdp", "wlfreerdp", "sdl-freerdp", "sdl3-freerdp", "freerdp"};
     for (const char *p : pre) if (!strncasecmp(a.c_str(), p, strlen(p))) return true;
     return false;

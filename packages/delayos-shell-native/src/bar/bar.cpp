@@ -86,6 +86,8 @@ bool windows_app(std::string_view id) {
     size_t sl = s.rfind('/');
     if (sl != std::string::npos) s = s.substr(sl + 1);
     for (auto &ch : s) ch = char(tolower(ch));
+    // the Engine's own windows (its settings, "Runtime per app") are not Windows programs (G15: tray "Windows 1")
+    if (!s.compare(0, 15, "delay-winengine") || !s.compare(0, 21, "org.delayos.winengine")) return false;
     static const char *pre[] = {"delaywin", "delay-win", "org.delayos.win", "winapps", "xfreerdp", "wlfreerdp", "sdl-freerdp", "sdl3-freerdp", "freerdp"};
     for (const char *p : pre) if (!s.compare(0, strlen(p), p)) return true;
     return false;
@@ -624,6 +626,15 @@ void Bar::rebuild() {
         if (x.kind != App) continue;
         std::string d = launch::desktop_path(x.app);
         x.icon = d.empty() ? x.app : config::get(d, "Desktop Entry", "Icon", x.app);
+        if (d.empty()) {
+            // no .desktop file (Wine/Proton windows: "notepad.exe", "wine", "steam_app_…"): the icon name the window
+            // gives, else the Windows-program icon; the app id itself was no icon name, so the tile was blank (S4)
+            std::string la = lower(x.app);
+            bool exe = (la.size() > 4 && !la.compare(la.size() - 4, 4, ".exe")) || !la.compare(0, 4, "wine") ||
+                       !la.compare(0, 9, "steam_app") || !la.compare(0, 6, "proton");
+            if (!x.wins.empty() && !x.wins[0]->icon.empty()) x.icon = x.wins[0]->icon;
+            else if (exe) x.icon = "application-x-ms-dos-executable";
+        }
         x.name = desktop_name(d, !x.wins.empty() && !x.wins[0]->title.empty() ? x.wins[0]->title : x.app);
         x.win_app = bar::windows_app(x.app) || (!d.empty() && bar::windows_app(d));
         // keep the motion state of the same entry (B-31/B-33/B-40)
