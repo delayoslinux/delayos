@@ -91,16 +91,16 @@ switch ($Stage) {
     }
     function Field([int]$x, [int]$y, [string]$text) { & $vnc click $Port $x $y $VncPass; Start-Sleep 1; & $vnc type $Port $text $VncPass; Start-Sleep 1 }
     # positions of the DelayOS installer (Welcome > Region > Keyboard > Drive > User > Install; one edition since 2026-12-09), 1280x800; since 12-14 the window no longer covers the whole screen (native shell): x 122-1157, y 43-757
-    $next = @(1082, 720)
-    Step 'region'   640 493                                     # Welcome: the install button (one more text line since 12-13)
+    $next = @(1082, 688)
+    Step 'region'   640 462                                     # Welcome: the install button (window sits above the dock since 12-14: all y -32)
     Step 'keyboard' $next[0] $next[1]
     Step 'drive'    $next[0] $next[1]
-    & $vnc click $Port 140 178 $VncPass; Start-Sleep 3          # Erase disk
+    & $vnc click $Port 140 146 $VncPass; Start-Sleep 3          # Erase disk
     Step 'user'     $next[0] $next[1]
-    Field 230 159 'test'                                        # name; login "test" and the computer name follow
-    Field 230 390 $TestPass; Field 436 390 $TestPass
+    Field 230 127 'test'                                        # name; login "test" and the computer name follow
+    Field 230 358 $TestPass; Field 436 358 $TestPass
     Step 'summary'  $next[0] $next[1]
-    Step 'progress' 1067 720                                    # Install now
+    Step 'progress' 1067 688                                    # Install now
     $last = ''; $same = 0
     for ($t = 0; $t -lt 120; $t++) {
       Start-Sleep 15
