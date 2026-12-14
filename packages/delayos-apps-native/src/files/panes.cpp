@@ -473,10 +473,11 @@ void HomePage::refresh() {
             else if (hov) c.round(rr, TT::rSm, T.hoverSoft());
             draw_file_icon(c, b_, {it.path, it.icon, "", false, it.isImage}, rr.x + 12, rr.y + 8, 20);
             TextLayout t1, t2;
-            t1.set(it.name, 13, Weight::Normal, sc, rr.w * .5f);
             t2.set(it.mtimeText, 12, Weight::Normal, sc);
-            c.text(t1, rr.x + 44, base_mid(t1, rr.y + 18), T.text1());
-            c.text(t2, std::round(rr.x + rr.w * .55f), base_mid(t2, rr.y + 18), T.text2());
+            float dw = t2.width(), nx = rr.x + 44, dx = std::max(nx + 60, rr.x + rr.w - 16 - dw);
+            t1.set(it.name, 13, Weight::Normal, sc, std::max(40.f, dx - nx - 12));      // the name gives way to the date at a narrow width
+            c.text(t1, nx, base_mid(t1, rr.y + 18), T.text1());
+            c.text(t2, dx, base_mid(t2, rr.y + 18), T.text2());
         }
     };
     rc->track_move = true;

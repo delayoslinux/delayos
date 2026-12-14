@@ -274,7 +274,7 @@ public:
     struct ColW { float name, date, type, size; };
     static ColW colw(float w) {
         float d = 150, t = 130, s = 90, pad = 20;
-        if (w - pad - d - t - s >= 200) return {w - pad - d - t - s, d, t, s};
+        if (w - pad - d - t - s >= 200) { t += std::min(110.f, (w - pad - d - t - s - 200) * .6f); return {w - pad - d - t - s, d, t, s}; }   // a wide window gives the type column more room
         if (w - pad - d - s >= 170) return {w - pad - d - s, d, 0, s};
         if (w - pad - s >= 150) return {w - pad - s, 0, 0, s};
         return {std::max(100.f, w - pad), 0, 0, 0};
@@ -286,7 +286,7 @@ public:
         float x = rect.x + 10;
         ColW cw = colw(rect.w);
         struct Col { const char *key; std::string text; float w; } cols[] = {{"name", tr("이름"), cw.name}, {"date", tr("수정한 날짜"), cw.date},
-                                                                              {"type", trash ? tr("원래 위치") : tr("유형"), cw.type}, {"size", tr("크기"), cw.size}};
+                                                                              {"type", trash ? sk::T("원래 위치", "Original location") : tr("유형"), cw.type}, {"size", tr("크기"), cw.size}};
         int i = 0;
         for (auto &col : cols) {
             if (col.w <= 0) continue;

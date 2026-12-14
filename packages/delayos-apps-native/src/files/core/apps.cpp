@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cerrno>
 #include <cstring>
+#include <cctype>
 #include <map>
 #include <mutex>
 #include <set>
@@ -228,6 +229,16 @@ bool set_wallpaper(const std::string &path, std::string &error) {
 }
 
 bool open_file(const std::string &path, std::string &error) {
+    // Windows programs go to the Delay Engine; xdg-open would hand them to KIO ("launching executables is not allowed")
+    {
+        std::string lo = path;
+        for (auto &ch : lo) ch = (char)tolower((unsigned char)ch);
+        auto ends = [&](const char *e) { size_t n = strlen(e); return lo.size() > n && lo.compare(lo.size() - n, n, e) == 0; };
+        if ((ends(".exe") || ends(".msi")) && which("delay-winengine")) {
+            if (!spawn_detached({"delay-winengine", path})) { error = tr("앱을 열지 못했어요"); return false; }
+            return true;
+        }
+    }
     // no default app for the type (an empty file, a plain-text file): the notepad, never a random handler such as a KDE settings page
     auto ft = run({"xdg-mime", "query", "filetype", path}, 5);
     std::string mime = ft.out;
