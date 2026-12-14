@@ -21,11 +21,19 @@
 // max sizes kept beside the class (0.3 ABI: Surface keeps its layout)
 static std::unordered_map<const ds::Surface *, std::pair<int, int>> g_max;
 static std::unordered_map<const ds::Surface *, float> g_zoom;
+// 0.3.0-14: xdg_toplevel.configure_bounds (the work area KWin would maximise to): a window never starts or
+// is held (min size) larger than it. DELAYUI_WIN_RADIUS: the bottom corners cut to the frame's top radius.
+struct Bounds { int w = 0, h = 0; bool fresh = false; };
+static std::unordered_map<const ds::Surface *, Bounds> g_bounds;
+static float win_radius() {
+    static float r = [] { const char *e = getenv("DELAYUI_WIN_RADIUS"); return e ? float(atof(e)) : 22.f; }();
+    return r;
+}
 // 0.3.0-6: an idle surface gives its shm buffers back (the compositor keeps its own copy); the next change
 // allocates one again and repaints it whole. DELAYUI_IDLE_FREE_MS (default 3000, 0 = never).
 struct IdleFree { uint64_t last = 0; int timer = 0; bool pending = false; };
 static std::unordered_map<const ds::Surface *, IdleFree> g_idle;
-namespace ds { static void send_limits(xdg_toplevel *top, int mw, int mh, int xw, int xh); }
+namespace ds { static void send_limits(const Surface *s, xdg_toplevel *top, int mw, int mh, int xw, int xh); }
 static int idle_ms() {
     static int ms = [] { const char *e = getenv("DELAYUI_IDLE_FREE_MS"); return e ? atoi(e) : 3000; }();
     return ms;
@@ -54,7 +62,11 @@ void top_configure(void *d, xdg_toplevel *, int32_t w, int32_t h, wl_array *stat
     static_cast<Surface *>(d)->on_top_configure(w, h, act, max, full);
 }
 void top_close(void *d, xdg_toplevel *) { static_cast<Surface *>(d)->close_requested(); }
-void top_bounds(void *, xdg_toplevel *, int32_t, int32_t) {}
+void top_bounds(void *d, xdg_toplevel *, int32_t w, int32_t h) {
+    if (w <= 0 || h <= 0) return;
+    Bounds &b = g_bounds[static_cast<Surface *>(d)];
+    if (b.w != w || b.h != h) { b.w = w; b.h = h; b.fresh = true; }
+}
 void top_caps(void *, xdg_toplevel *, wl_array *) {}
 const xdg_toplevel_listener top_l = {top_configure, top_close, top_bounds, top_caps};
 
@@ -81,6 +93,7 @@ const wl_buffer_listener buf_l = {buf_release};
 
 Surface::~Surface() {
     g_max.erase(this);
+    g_bounds.erase(this);
     if (auto it = g_idle.find(this); it != g_idle.end()) { if (it->second.timer) Loop::get().cancel(it->second.timer); g_idle.erase(it); }
     g_zoom.erase(this);
     if (frame_cb_) wl_callback_destroy(frame_cb_);   // no frame_done into a deleted surface (menus, popups)
@@ -178,6 +191,7 @@ void Surface::set_size(int w, int h) {
     spec_.width = w;
     spec_.height = h;
     if (layer_) { zwlr_layer_surface_v1_set_size(layer_, uint32_t(w), uint32_t(h)); if (mapped_) wl_surface_commit(surf_); }
+    if (top_ && mapped_) if (auto bi = g_bounds.find(this); bi != g_bounds.end()) { w = std::min(w, bi->second.w); h = std::min(h, bi->second.h); }
     // 0.3.0-9: a mapped window takes the new size itself (as Qt does): KWin sends no configure for it
     if (top_ && mapped_ && configured_ && !maximized_ && !fullscreen_ && w > 0 && h > 0 && (w != w_ || h != h_)) {
         w_ = w; h_ = h;
@@ -335,6 +349,29 @@ void Surface::render() {
     Rect dirty{ext.x1 / scale_, ext.y1 / scale_, (ext.x2 - ext.x1) / scale_, (ext.y2 - ext.y1) / scale_};
     paint(c, dirty);
     c.clip(nullptr);
+    // 0.3.0-14: a framed window's bottom corners are as round as the frame's top ones (the pixels repainted now)
+    if (top_ && deco_ && !maximized_ && !fullscreen_ && win_radius() > 0) {
+        int R = int(std::lround(win_radius() * scale_));
+        if (R > 0 && R * 2 <= bw_ && R <= bh_ && ext.y2 > bh_ - R) {
+            auto *px = static_cast<uint32_t *>(b->data);
+            int stride = bw_;
+            float rf = float(R);
+            for (int y = bh_ - R; y < bh_; y++) {
+                float dy = float(y) + .5f - float(bh_ - R);
+                for (int side = 0; side < 2; side++)
+                    for (int i = 0; i < R; i++) {
+                        int x = side ? bw_ - R + i : i;
+                        float dx = side ? float(i) + .5f : rf - float(i) - .5f;
+                        float cov = std::clamp(rf - std::sqrt(dx * dx + dy * dy) + .5f, 0.f, 1.f);
+                        if (cov >= 1.f || !pixman_region32_contains_point(&b->stale, x, y, nullptr)) continue;
+                        uint32_t &p = px[size_t(y) * size_t(stride) + size_t(x)];
+                        if (cov <= 0.f) { p = 0; continue; }
+                        uint32_t k = uint32_t(cov * 256.f);
+                        p = (((p >> 24) * k >> 8) << 24) | ((((p >> 16) & 255) * k >> 8) << 16) | ((((p >> 8) & 255) * k >> 8) << 8) | ((p & 255) * k >> 8);
+                    }
+            }
+        }
+    }
     pixman_region32_clear(&b->stale);
 
     wl_surface_attach(surf_, b->wl, 0, 0);
@@ -625,7 +662,7 @@ void Surface::make_toplevel() {
     xdg_toplevel_add_listener(top_, &top_l, this);
     if (!spec_.title.empty()) xdg_toplevel_set_title(top_, spec_.title.c_str());
     if (!spec_.app_id.empty()) xdg_toplevel_set_app_id(top_, spec_.app_id.c_str());
-    if (auto it = g_max.find(this); it != g_max.end()) send_limits(top_, spec_.min_w, spec_.min_h, it->second.first, it->second.second);
+    if (auto it = g_max.find(this); it != g_max.end()) send_limits(this, top_, spec_.min_w, spec_.min_h, it->second.first, it->second.second);
     else if (spec_.min_w > 0 || spec_.min_h > 0) xdg_toplevel_set_min_size(top_, spec_.min_w, spec_.min_h);
     if (parent_ && parent_->top_) xdg_toplevel_set_parent(top_, parent_->top_);
     // the DelayOS title bar is the KWin decoration (DelayUI TWindow does the same through Qt)
@@ -650,8 +687,23 @@ void Surface::on_xdg_configure(uint32_t serial) {
     bool st = pend_act_ != activated_ || pend_max_ != maximized_ || pend_full_ != fullscreen_;
     activated_ = pend_act_; maximized_ = pend_max_; fullscreen_ = pend_full_;
     int w = pend_w_, h = pend_h_;
-    if (w > 0 && spec_.min_w > 0 && w < spec_.min_w) w = spec_.min_w;
-    if (h > 0 && spec_.min_h > 0 && h < spec_.min_h) h = spec_.min_h;
+    int mw = spec_.min_w, mh = spec_.min_h;
+    if (auto bi = g_bounds.find(this); bi != g_bounds.end()) {
+        Bounds &b = bi->second;
+        mw = std::min(mw, b.w); mh = std::min(mh, b.h);
+        // our own size (0 from the compositor) is held inside the work area
+        if (!pend_max_ && !pend_full_) {
+            int ow = spec_.toplevel && w_ ? w_ : spec_.width, oh = spec_.toplevel && h_ ? h_ : spec_.height;
+            if (w == 0 && ow > b.w) w = b.w;
+            if (h == 0 && oh > b.h) h = b.h;
+        }
+        if (b.fresh) {
+            b.fresh = false;
+            if (spec_.min_w > b.w || spec_.min_h > b.h) { auto it = g_max.find(this); send_limits(this, top_, spec_.min_w, spec_.min_h, it == g_max.end() ? 0 : it->second.first, it == g_max.end() ? 0 : it->second.second); }
+        }
+    }
+    if (w > 0 && mw > 0 && w < mw) w = mw;
+    if (h > 0 && mh > 0 && h < mh) h = mh;
     if (auto it = g_max.find(this); it != g_max.end()) {
         if (w > 0 && it->second.first > 0 && w > it->second.first) w = it->second.first;
         if (h > 0 && it->second.second > 0 && h > it->second.second) h = it->second.second;
@@ -667,8 +719,10 @@ void Surface::set_title(const std::string &t) {
 
 // min and max go out together in one commit, a max below the min raised to it: xdg-shell kills the
 // connection (invalid_size) when a commit carries min > max (S3: growing a dialog min-then-max)
-static void send_limits(xdg_toplevel *top, int mw, int mh, int xw, int xh) {
-    mw = std::max(0, mw); mh = std::max(0, mh); xw = std::max(0, xw); xh = std::max(0, xh);
+static void send_limits(const Surface *s, xdg_toplevel *top, int mw, int mh, int xw, int xh) {
+    mw = std::max(0, mw); mh = std::max(0, mh);
+    if (auto bi = g_bounds.find(s); bi != g_bounds.end()) { mw = std::min(mw, bi->second.w); mh = std::min(mh, bi->second.h); }
+    xw = std::max(0, xw); xh = std::max(0, xh);
     if (xw > 0 && xw < mw) xw = mw;
     if (xh > 0 && xh < mh) xh = mh;
     xdg_toplevel_set_max_size(top, xw, xh);
@@ -679,14 +733,14 @@ void Surface::set_min_size(int w, int h) {
     spec_.min_w = w; spec_.min_h = h;
     if (top_) {
         auto it = g_max.find(this);
-        send_limits(top_, w, h, it == g_max.end() ? 0 : it->second.first, it == g_max.end() ? 0 : it->second.second);
+        send_limits(this, top_, w, h, it == g_max.end() ? 0 : it->second.first, it == g_max.end() ? 0 : it->second.second);
         if (mapped_) wl_surface_commit(surf_);
     }
 }
 
 void Surface::set_max_size(int w, int h) {
     if (w <= 0 && h <= 0) g_max.erase(this); else g_max[this] = {std::max(0, w), std::max(0, h)};
-    if (top_) { send_limits(top_, spec_.min_w, spec_.min_h, w, h); if (mapped_) wl_surface_commit(surf_); }
+    if (top_) { send_limits(this, top_, spec_.min_w, spec_.min_h, w, h); if (mapped_) wl_surface_commit(surf_); }
 }
 
 void Surface::set_maximized(bool on) {

@@ -70,6 +70,7 @@ void draw_glyph(Canvas &c, const std::string &name, float cx, float cy, float si
     if (m) c.mask(m, int(std::lround(cx * c.scale() - px / 2.f)), int(std::lround(cy * c.scale() - px / 2.f)), col);
 }
 
+namespace { struct DropAt { float at_x, at_y; Rect combo; }; std::unordered_map<const Menu *, DropAt> g_drop_at; }
 namespace { struct FileIcon { std::string key; pixman_image_t *img; }; std::vector<FileIcon> g_file_icons; }
 
 void draw_icon(Canvas &c, const std::string &name, const Rect &r) {
@@ -566,11 +567,23 @@ Size Menu::measure(float) {
 void Menu::position(const Rect &win) {
     Size s = preferred(this, win.w);
     float x = at_x, y = at_y;
-    if (x + s.w > win.w - 4) x = parent_menu ? parent_menu->rect.x - s.w + 4 : win.w - 4 - s.w;
-    if (y + s.h > win.h - 4) y = std::max(4.f, win.h - 4 - s.h);
     float h = std::min(s.h, win.h - 8);
     if (max_h > 0) h = std::min(h, max_h);
-    if (y + h > win.h - 4) y = std::max(4.f, win.h - 4 - h);
+    auto da = g_drop_at.find(this);
+    if (da != g_drop_at.end() && (da->second.at_x != at_x || da->second.at_y != at_y)) { g_drop_at.erase(da); da = g_drop_at.end(); }
+    if (da != g_drop_at.end()) {
+        // a dropdown list stays attached to its combo: below it, else above it, else on the side with more
+        // room (scrolling); a list wider than a combo in the right half ends at the combo's right edge
+        const Rect &a = da->second.combo;
+        float below = win.h - 4 - (a.y + a.h + 4), above = a.y - 4 - 4;
+        if (h <= below || below >= above) { h = std::min(h, std::max(below, 64.f)); y = a.y + a.h + 4; }
+        else { h = std::min(h, above); y = a.y - 4 - h; }
+        if (s.w > a.w && a.x + a.w / 2 > win.w / 2) x = a.x + a.w - s.w;
+        if (x + s.w > win.w - 4) x = win.w - 4 - s.w;
+    } else {
+        if (x + s.w > win.w - 4) x = parent_menu ? parent_menu->rect.x - s.w + 4 : win.w - 4 - s.w;
+        if (y + h > win.h - 4) y = std::max(4.f, win.h - 4 - h);
+    }
     rect = {std::round(std::max(4.f, x)), std::round(std::max(4.f, y)), s.w, h};
     scroll_ = std::clamp(scroll_, 0.f, std::max(0.f, content_h_ - view_h()));
     if (!placed_) {
@@ -731,6 +744,7 @@ bool Menu::key(const KeyEvent &e) {
     }
 }
 void Menu::dismiss() {
+    g_drop_at.erase(this);
     if (child) { child->dismiss(); child = nullptr; }
     Overlay::dismiss();
 }
@@ -757,6 +771,7 @@ Dropdown::Dropdown(std::vector<std::string> items, int current, std::function<vo
         m->at_x = rect.x;
         m->at_y = rect.y + rect.h + 4;
         m->max_h = 360;
+        g_drop_at[m] = {m->at_x, m->at_y, rect};
         w->push_overlay(m);
     };
 }
@@ -810,16 +825,24 @@ Dialog *Dialog::open(Window *w, std::string title, std::string text, std::vector
     if (extra) d->extra_ = d->adopt(extra);
     d->buttons_ = static_cast<Box *>(d->adopt(row(8)));
     d->buttons_->add<Spacer>(0, 1);
-    for (size_t i = 0; i < buttons.size(); i++) {
-        auto *b = d->buttons_->add<Button>(buttons[i]);
+    // one order in every app: Cancel on the left, the accent (the action) on the right; the indices stay
+    std::vector<int> ord;
+    if (d->cancel_ >= 0 && d->cancel_ < int(buttons.size()) && buttons.size() > 1) ord.push_back(d->cancel_);
+    for (int i = 0; i < int(buttons.size()); i++) if (i != d->cancel_ && i != accent) ord.push_back(i);
+    if (accent >= 0 && accent < int(buttons.size()) && accent != d->cancel_) ord.push_back(accent);
+    if (ord.size() != buttons.size()) { ord.clear(); for (int i = 0; i < int(buttons.size()); i++) ord.push_back(i); }
+    Button *focus = nullptr;
+    for (int i : ord) {
+        auto *b = d->buttons_->add<Button>(buttons[size_t(i)]);
         b->min_w = 84;
-        b->variant = int(i) == accent ? Button::Accent : Button::Default;
-        int k = int(i);
+        b->variant = i == accent ? Button::Accent : Button::Default;
+        if (i == accent) focus = b;
+        int k = i;
         b->clicked = [d, k] { d->finish(k); };
     }
     w->push_overlay(d);
     // the accent button has the focus (Enter), like the QML dialog
-    if (accent >= 0 && accent < int(buttons.size())) w->set_focus(d->buttons_->children()[size_t(accent) + 1], false);
+    if (focus) w->set_focus(focus, false);
     return d;
 }
 Size Dialog::measure(float avail_w) {

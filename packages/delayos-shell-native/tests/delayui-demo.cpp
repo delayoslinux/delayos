@@ -16,7 +16,9 @@
 #include "ui/portal.h"
 #include "ui/theme.h"
 #include "ui/window.h"
+#include <algorithm>
 #include <cmath>
+#include <functional>
 #include <malloc.h>
 #include <cstdio>
 #include <cstdlib>
@@ -462,6 +464,10 @@ void selftest() {
     });
     S.push_back([] {
         check(g_win->overlays().size() == 1 && g_win->overlays().back()->rect.h <= 360.5f, "dropdown list capped at 360");
+        if (!g_win->overlays().empty()) {
+            Rect m = g_win->overlays().back()->rect, d = t_drop->rect;
+            check(std::fabs(m.y - (d.y + d.h + 4)) < 1.f || std::fabs(m.y + m.h - (d.y - 4)) < 1.f, "dropdown list attached to its combo (0.3.0-14)");
+        }
         key(XKB_KEY_Down);
         key(XKB_KEY_Return);
     });
@@ -481,6 +487,21 @@ void selftest() {
         delete ov;
         ov = nullptr;
     });
+    S.push_back([] {
+        // 0.3.0-14: Cancel left, the action right, whatever order the app gives
+        Dialog::open(g_win, "order", "", {"지우기", "취소"}, [](int i) { t_last = "order" + std::to_string(i); }, 0, 1);
+    });
+    S.push_back([] {
+        std::vector<Button *> bs;
+        // the button row is the dialog's last child: a spacer, then the buttons
+        if (!g_win->overlays().empty() && !g_win->overlays().back()->children().empty()) {
+            auto &row = g_win->overlays().back()->children().back()->children();
+            for (size_t k = 1; k < row.size(); k++) bs.push_back(static_cast<Button *>(row[k]));
+        }
+        check(bs.size() == 2 && bs[0]->variant == Button::Default && bs[1]->variant == Button::Accent && bs[0]->rect.x < bs[1]->rect.x, "dialog: Cancel left, action right");
+        key(XKB_KEY_Escape);
+    });
+    S.push_back([] { check(t_last == "order1" && g_win->overlays().empty(), "dialog: Escape still answers Cancel's index"); });
     S.push_back([] { click(t_basic); check(t_last == "basic", "button click"); });
     S.push_back([] { bool was = t_toggle->checked(); click(t_toggle, BTN_LEFT, .9f); check(t_toggle->checked() != was, "toggle click"); });
     S.push_back([] {
@@ -653,6 +674,21 @@ void selftest() {
     S.push_back([] {
         printf("  grown window %dx%d root %.0fx%.0f\n", fix->width(), fix->height(), fix->root()->rect.w, fix->root()->rect.h);
         check(fix->width() == 420 && fix->height() == 380 && fix->root()->rect.h > 300, "window: set_size on a mapped window (min then max, no invalid_size)");
+        delete fix;
+        fix = nullptr;
+    });
+    // 0.3.0-14: a min size bigger than the screen is held to the work area (configure_bounds)
+    S.push_back([] {
+        fix = new Window("big", "org.delayos.delayui-big", 800, 600);
+        fix->set_min_size(3000, 2000);
+        fix->set_root(new Label("big"));
+        fix->show();
+    });
+    S.push_back([] {});
+    S.push_back([] {});
+    S.push_back([] {
+        printf("  big window %dx%d\n", fix->width(), fix->height());
+        check(fix->width() > 0 && fix->width() < 3000 && fix->height() < 2000, "window: min size held inside the work area");
         delete fix;
         fix = nullptr;
     });
