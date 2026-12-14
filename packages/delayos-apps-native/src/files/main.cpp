@@ -150,6 +150,43 @@ public:
     std::function<std::string(int)> folder_at;                                // folder path of a row, "" = not a folder
     std::function<void(const std::vector<std::string> &, const std::string &)> dropped;   // dest "" = the open folder
     std::function<void(int)> over;                                            // row under a drag (-1 none)
+    std::function<std::string(int)> tip_at;                                   // name tooltip of a cell ("" = none)
+    ~DropView() override { if (tip_timer_ >= 0) Loop::get().cancel(tip_timer_); }
+    void on_move(float x, float y) override {
+        B::on_move(x, y);
+        if (!tip_at) return;
+        int i = this->index_at(x, y);
+        if (i == tip_i_) return;
+        tip_i_ = i;
+        if (tip_timer_ >= 0) { Loop::get().cancel(tip_timer_); tip_timer_ = -1; }
+        if (tip_on_) { tip_on_ = false; this->update(); }
+        if (i >= 0) tip_timer_ = Loop::get().after(600, [this, i] { tip_timer_ = -1; if (tip_i_ == i) { tip_on_ = true; this->update(); } });
+    }
+    void on_hover(bool on) override {
+        B::on_hover(on);
+        if (on) return;
+        tip_i_ = -1;
+        if (tip_timer_ >= 0) { Loop::get().cancel(tip_timer_); tip_timer_ = -1; }
+        if (tip_on_) { tip_on_ = false; this->update(); }
+    }
+    void paint(Canvas &c, const Rect &dirty) override {
+        B::paint(c, dirty);
+        if (!tip_on_ || tip_i_ < 0 || !tip_at) return;
+        std::string t = tip_at(tip_i_);
+        if (t.empty()) return;
+        const auto &T = th();
+        TextLayout l;
+        l.set(t, TT::fsSmall, Weight::Normal, c.scale());
+        float w = std::ceil(l.width() + 18), h = std::ceil(l.height() + 12);
+        Rect a = this->row_rect(tip_i_), v = this->rect;
+        float x = std::clamp(a.x + (a.w - w) / 2, v.x + 4, std::max(v.x + 4, v.x + v.w - w - 4));
+        float y = a.y + a.h + 2;
+        if (y + h > v.y + v.h - 2) y = a.y - h - 2;
+        Rect r{std::round(x), std::round(y), w, h};
+        c.round(r, TT::rSm, T.popupBg());
+        c.border(r, TT::rSm, 1, T.popupRim());
+        c.text(l, r.x + 9, r.y + 6 + l.ascent(), T.text1());
+    }
     bool on_key(const KeyEvent &e) override {      // Alt+Enter is "properties" (a window shortcut), not "open"
         if (e.pressed && e.alt && (e.sym == XKB_KEY_Return || e.sym == XKB_KEY_KP_Enter)) return false;
         return B::on_key(e);
@@ -164,6 +201,8 @@ public:
         if (!ps.empty() && dropped) dropped(ps, dst);
     }
 private:
+    int tip_i_ = -1, tip_timer_ = -1;
+    bool tip_on_ = false;
     std::string target(float x, float y) { int i = this->index_at(x, y); return (i >= 0 && folder_at) ? folder_at(i) : std::string(); }
     void hint(float x, float y) {
         int i = this->index_at(x, y);
@@ -1155,6 +1194,7 @@ void FilesApp::build(Window *w) {
     gridv->row_h = 96; gridv->gap = 8;
     gridv->pad_top = 4; gridv->pad_bottom = 8;
     gridv->count = [this] { return int(shown.size()); };
+    gridv->tip_at = [this](int i) { return i >= 0 && i < (int)shown.size() ? shown[size_t(i)].name : std::string(); };
     gridv->paint_row = [this](Canvas &c, int i, const Rect &r, const ListView::RowState &st) {
         if (i >= (int)shown.size()) return;
         const auto &e = shown[size_t(i)];
@@ -1227,7 +1267,8 @@ void FilesApp::build(Window *w) {
         if (stat(p.c_str(), &st) == 0 && S_ISDIR(st.st_mode)) open(p);
         else sk::work::run([p] { std::string err; core::apps::open_file(p, err); }, [] {});
     };
-    dpane->rename_requested = [this](const std::string &p) { rename_inline(p); };
+    dpane->toast = [this](const std::string &m) { win->toast(m, "info"); };
+    dpane->rename_requested =[this](const std::string &p) { rename_inline(p); };
     dpane->more_requested = [this] { props(); };
     dpane->toast = [this](const std::string &t) { win->toast(t, "info"); };
     // status bar

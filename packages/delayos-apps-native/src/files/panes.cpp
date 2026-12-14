@@ -101,7 +101,7 @@ void DetailsPane::build() {
     btns->add<IconButton>("link", [this, p] { b_.copy_text(p); if (toast) toast(core::tr("경로를 복사했어요")); }, core::tr("경로 복사"));
     auto *rn = btns->add<IconButton>("rename", [this, p] { if (rename_requested) rename_requested(p); }, core::tr("이름 바꾸기"));
     rn->enabled = picked_ && !in_trash_;
-    btns->add<IconButton>("copy", [this, p] { b_.set_clipboard({p}, false); }, core::tr("복사"));
+    btns->add<IconButton>("copy", [this, p] { b_.set_clipboard({p}, false); if (toast) toast(core::tr("복사했어요")); }, core::tr("복사"));
     auto *tb = btns->add<IconButton>("trash", [this, p] { if (b_.trash_one) b_.trash_one(p); }, core::tr("휴지통으로 이동"));
     tb->enabled = picked_ && !in_trash_;      // never the open folder itself (Findings 5)
     btns->add<IconButton>("info", [this] { if (more_requested) more_requested(); }, core::tr("속성"));
