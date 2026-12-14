@@ -2,7 +2,7 @@
 Type=Application
 Name=Game mode
 Name[ko]=게임 모드
-Comment=Turn Gaming mode on or off
+Comment=Turn Game mode on or off
 Exec=/usr/local/bin/delay-gamemode toggle
 Icon=input-gaming
 Categories=Game;System;

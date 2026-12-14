@@ -202,6 +202,7 @@ public:
         int W = int(std::lround(w_ * scale_)), H = int(std::lround(h_ * scale_));
         if (wallpaper_file(W, H, theme::get().dark) != file_) invalidate();
     }
+    void keyboard_enter() override { keyboard_back(); }   // M13
     void pointer_button(uint32_t b, bool pressed, float x, float y) override {
         if (pressed && b == BTN_RIGHT) desktop_menu(output(), x, y);
         else if (pressed && b == BTN_LEFT) deselect();

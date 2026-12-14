@@ -21,6 +21,9 @@ void icons_start();
 void desktop_menu(Output *o, float x, float y);   // CM-50: right-click on the empty desktop
 void type_to_search(const char *utf8);             // DT-08: typing on the empty desktop
 void deselect();                                   // left click on the empty desktop
+// a desktop surface got the keyboard: right after a window closed that is KWin handing it back instead of to the
+// window used before (Alt+F4 then did nothing, global retest M13): that window is activated
+void keyboard_back();
 void backdrop_drop(Surface *s, bool on);           // DT-09: register / unregister a wallpaper as a drop target
 // G18: a rename started from the wallpaper's New menu: the wallpaper has the keyboard, the icon strip the field
 bool icons_key(const KeyEvent &e);                // true: an open rename took the key

@@ -17,6 +17,7 @@ struct Window {
     uint32_t state = 0;
     uint32_t pid = 0;        // pid_changed (0 until known)
     bool ready = false;      // initial_state arrived
+    uint64_t last_active = 0;   // when it last became active (Loop::now_us), for recent()
     bool active() const;
     bool minimized() const;
     bool skip_taskbar() const;
@@ -27,6 +28,10 @@ const std::vector<Window *> &all();        // in creation order
 void activate(Window *w);                   // raise + focus (un-minimize)
 void minimize(Window *w);
 void close(Window *w);
+// the most recently active shown window (not minimised, on the taskbar), nullptr if none (M13)
+Window *recent();
+// when a window last went away (Loop::now_us): KWin gives the keyboard back to a desktop surface right after
+uint64_t last_unmap();
 void set_keep_above(Window *w, bool on);   // dock app menu "always on top" (CM-26/28)
 // SA-21 / "Show desktop": minimise every task window; the next call (with none restored in between) brings them back.
 // KWin's own Show Desktop mode also hides our layer-shell surfaces (background, bar), so the shell does it itself.

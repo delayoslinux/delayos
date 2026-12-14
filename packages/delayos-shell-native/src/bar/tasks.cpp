@@ -13,6 +13,7 @@ Signal<> changed;
 void defer_changed();
 namespace {
 std::vector<Window *> g_all;
+uint64_t g_last_unmap = 0;
 bool g_queued;
 void notify() {
     // many events arrive together (a new window sends ~10): emit once per loop turn
@@ -29,10 +30,14 @@ int win_dispatch(const void *, void *target, uint32_t opcode, const wl_message *
     if (!strcmp(n, "title_changed")) w->title = a[0].s ? a[0].s : "";
     else if (!strcmp(n, "app_id_changed")) w->app_id = a[0].s ? a[0].s : "";
     else if (!strcmp(n, "themed_icon_name_changed")) w->icon = a[0].s ? a[0].s : "";
-    else if (!strcmp(n, "state_changed")) w->state = a[0].u;
+    else if (!strcmp(n, "state_changed")) {
+        if ((a[0].u & ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_ACTIVE) && !w->active()) w->last_active = Loop::now_us();
+        w->state = a[0].u;
+    }
     else if (!strcmp(n, "pid_changed")) w->pid = a[0].u;
     else if (!strcmp(n, "initial_state")) w->ready = true;
     else if (!strcmp(n, "unmapped")) {
+        g_last_unmap = Loop::now_us();
         for (size_t i = 0; i < g_all.size(); i++) if (g_all[i] == w) { g_all.erase(g_all.begin() + long(i)); break; }
         org_kde_plasma_window_destroy(w->w);
         delete w;
@@ -90,6 +95,13 @@ void init() {
         sd_bus_match_signal(b, nullptr, "org.kde.KWin", "/KWin", "org.kde.KWin", "showingDesktopChanged", on_kwin_showing, nullptr);
 }
 const std::vector<Window *> &all() { return g_all; }
+Window *recent() {
+    Window *best = nullptr;
+    for (auto *w : g_all)
+        if (w->ready && !w->skip_taskbar() && !w->minimized() && w->last_active && (!best || w->last_active > best->last_active)) best = w;
+    return best;
+}
+uint64_t last_unmap() { return g_last_unmap; }
 void activate(Window *w) {
     org_kde_plasma_window_set_state(w->w, ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_ACTIVE | ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_MINIMIZED,
                                     ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_ACTIVE);

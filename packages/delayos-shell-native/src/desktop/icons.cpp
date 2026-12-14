@@ -10,6 +10,7 @@
 #include "core/launch.h"
 #include "core/log.h"
 #include "core/loop.h"
+#include "bar/tasks.h"
 #include "bus/bus.h"
 #include "desktop/desktop.h"
 #include "desktop/files.h"
@@ -511,7 +512,6 @@ public:
     }
     void pointer_leave() override { if (!pressing_) { inval(hover_); hover_ = -1; } }
     void pointer_button(uint32_t b, bool pressed, float x, float y) override {
-        if (pressed && spec_.keyboard == LayerSpec::KbNone) set_keyboard(LayerSpec::KbOnDemand);   // after open() (M13)
         int h = hit(x, y);
         // a click anywhere but the open name field ends the rename, like Folder View (focus out = accept)
         if (pressed && edit_ >= 0 && !edit_box(*e_[size_t(edit_)]).contains(x, y)) end_rename(true);
@@ -534,6 +534,7 @@ public:
         else { last_click_ = h; last_click_us_ = now; }
         press_ = -1;
     }
+    void keyboard_enter() override { keyboard_back(); }
     void keyboard_leave() override { if (edit_ >= 0) end_rename(true); }
     // keys that reach the wallpaper while a rename is open (started from its New menu, G18) end up here too
     bool rename_key(const KeyEvent &k) { if (edit_ < 0) return false; key(k); return true; }
@@ -583,10 +584,6 @@ public:
         // final ISO test G4) instead of its Trash view; Files opens trash: itself
         if (e.desktop && e.file == "trash.desktop") launch::run({"delay-files", "trash:/"});
         else launch::run({"kioclient", "exec", e.path});
-        // the strip lets go of the keyboard: with it still on demand, closing the opened window gave the focus back to
-        // the desktop and the other windows stayed inactive (Alt+F4 did nothing; global retest M13). On demand again
-        // at the next press on the desktop.
-        if (spec_.keyboard != LayerSpec::KbNone) set_keyboard(LayerSpec::KbNone);
         // no highlight left on the icon once its window has opened (G31): the pointer is in that window now
         int h = hover_; hover_ = -1; inval(h);
         int s = sel_; sel_ = -1; inval(s);
@@ -841,5 +838,13 @@ void desktop_menu(Output *o, float x, float y) {
 #else
     (void)o; (void)x; (void)y;
 #endif
+}
+}
+
+namespace ds::desktop {
+void keyboard_back() {
+    uint64_t now = Loop::now_us(), gone = tasks::last_unmap();
+    if (!gone || now - gone > 600000) return;   // a click on the desktop, typing to search: keep it
+    if (tasks::Window *w = tasks::recent()) tasks::activate(w);
 }
 }
