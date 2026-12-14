@@ -131,6 +131,7 @@ Json notifications() {
     for (auto &id : app_groups(read(plasmanotifyrc()))) apps.push(id);
     return Json::obj({
         {"dnd", dnd},
+        {"fullscreen", kread("plasmanotifyrc", "DoNotDisturb", "WhenFullscreen", "true") != "false"},
         {"popups", kread("plasmanotifyrc", "Notifications", "CriticalInDndMode", "true") == "true"},
         {"sounds", kread("plasmanotifyrc", "Notifications", "PlaySound", "true") != "false"},
         {"lowPriority", kread("plasmanotifyrc", "Notifications", "LowPriorityPopups", "true") == "true"},
@@ -145,7 +146,8 @@ Json set_dnd(bool on) {
 
 Json set_notify(const std::string &key, bool on) {
     const char *group, *k;
-    if (key == "popups") group = "Notifications", k = "CriticalInDndMode";
+    if (key == "fullscreen") group = "DoNotDisturb", k = "WhenFullscreen";
+    else if (key == "popups") group = "Notifications", k = "CriticalInDndMode";
     else if (key == "lowPriority") group = "Notifications", k = "LowPriorityPopups";
     else if (key == "badges") group = "Badges", k = "InTaskManager";
     else if (key == "sounds") group = "Notifications", k = "PlaySound";

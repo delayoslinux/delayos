@@ -65,6 +65,7 @@ void defer_changed() {
 }
 
 bool Window::active() const { return state & ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_ACTIVE; }
+bool Window::fullscreen() const { return state & ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_FULLSCREEN; }
 bool Window::minimized() const { return state & ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_MINIMIZED; }
 bool Window::skip_taskbar() const { return state & ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_SKIPTASKBAR; }
 bool Window::keep_above() const { return state & ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_KEEP_ABOVE; }

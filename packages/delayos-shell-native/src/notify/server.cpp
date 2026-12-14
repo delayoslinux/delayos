@@ -1,8 +1,10 @@
 // 하는 일: server.h 구현. sd-bus 객체 하나(/org/freedesktop/Notifications)로 명세의 메서드/신호와
 //          KDE 확장(Inhibit, UnInhibit, Inhibited 속성)을 제공해요.
 #include "notify/server.h"
+#include "bar/tasks.h"
 #include "bus/bus.h"
 #include "core/config.h"
+#include "core/i18n.h"
 #include "core/launch.h"
 #include "core/log.h"
 #include "core/loop.h"
@@ -34,6 +36,10 @@ uint32_t g_next_cookie = 1;
 time_t g_until = 0;            // plasmanotifyrc [DoNotDisturb] Until
 int g_dnd_timer = -1;
 bool g_last_dnd = false;
+// full screen (a game, a video): banners wait in the list, one summary when it ends. plasmanotifyrc [DoNotDisturb]
+// WhenFullscreen, KDE's own key (on unless "false")
+bool g_fs_opt = true, g_fs = false;
+int g_fs_held = 0;
 
 void emit_closed(uint32_t id, uint32_t reason) {
     sd_bus_emit_signal(bus::session(), PATH, IFACE, "NotificationClosed", "uu", id, reason);
@@ -51,6 +57,7 @@ time_t parse_until(const std::string &v) {
     return mktime(&t);
 }
 void dnd_eval();
+void fs_eval();
 void arm_dnd_timer() {
     if (g_dnd_timer >= 0) { Loop::get().cancel(g_dnd_timer); g_dnd_timer = -1; }
     time_t now = time(nullptr);
@@ -70,9 +77,39 @@ void dnd_eval() {
     }
     arm_dnd_timer();
 }
+void post_fs_summary() {
+    auto n = std::make_unique<Note>();
+    n->app = _("Notifications");
+    n->app_icon = "notifications";
+    char b[160];
+    snprintf(b, sizeof b, _("Notifications while in full screen: %d"), g_fs_held);
+    n->summary = b;
+    n->body = _("See them in the Control Center");
+    n->when = time(nullptr);
+    n->during_inhibit = dnd();
+    n->id = g_next++;
+    if (!g_next) g_next = 1;
+    uint32_t id = n->id;
+    g_all.insert(g_all.begin(), n.release());
+    added.emit(id);
+}
+void fs_eval() {
+    bool f = false;
+    if (g_fs_opt)
+        for (auto *w : tasks::all())
+            if (w->ready && w->active() && w->fullscreen() && !w->minimized()) { f = true; break; }
+    if (f == g_fs) return;
+    g_fs = f;
+    int held = g_fs_held;
+    g_fs_held = 0;
+    dnd_eval();
+    if (!f && held > 0) { g_fs_held = held; post_fs_summary(); g_fs_held = 0; }
+}
 void read_rc() {
     config::forget("plasmanotifyrc");
     g_until = parse_until(config::get("plasmanotifyrc", "DoNotDisturb", "Until"));
+    g_fs_opt = config::get("plasmanotifyrc", "DoNotDisturb", "WhenFullscreen", "true") != "false";
+    fs_eval();
     dnd_eval();
 }
 void watch_rc() {
@@ -255,6 +292,7 @@ int m_notify(sd_bus_message *m, void *, sd_bus_error *) {
                 return sd_bus_reply_method_return(m, "u", replaces);
             }
     }
+    if (n->during_inhibit && g_fs && !dnd_user() && g_inh.empty()) g_fs_held++;   // for the summary
     uint32_t id = g_next++;
     if (!g_next) g_next = 1;
     n->id = id;
@@ -338,6 +376,7 @@ void start() {
     sd_bus_add_object_vtable(b, &g_vt, PATH, IFACE, kVtable, nullptr);
     // NT-01: the shell is the notification server. Replace whoever holds it (the QML shell is stopped in native mode).
     sd_bus_request_name_async(b, nullptr, IFACE, SD_BUS_NAME_REPLACE_EXISTING | SD_BUS_NAME_ALLOW_REPLACEMENT, nullptr, nullptr);
+    tasks::changed.connect([] { fs_eval(); });   // a window going full screen or leaving it
     watch_rc();
     read_rc();
 }
@@ -401,7 +440,7 @@ void clear_all() {
 }
 
 bool dnd_user() { return g_until > time(nullptr); }
-bool dnd() { return dnd_user() || !g_inh.empty(); }
+bool dnd() { return dnd_user() || !g_inh.empty() || g_fs; }
 
 void set_dnd(bool on) {
     if (on) {

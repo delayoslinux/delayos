@@ -10,7 +10,7 @@ using namespace s5;
 
 class NotificationsPage : public Page {
 public:
-    Toggle *dnd = nullptr, *popups = nullptr, *low = nullptr, *sounds = nullptr, *badges = nullptr;
+    Toggle *dnd = nullptr, *fullscreen = nullptr, *popups = nullptr, *low = nullptr, *sounds = nullptr, *badges = nullptr;
     Box *list = nullptr;
     Label *none = nullptr;
     bool apps_read = false;
@@ -20,6 +20,7 @@ public:
         dnd = toggle_row(b, tr("방해 금지"), tr("알림이 표시되지 않고 제어 센터에만 쌓입니다"), "notifications-disabled",
                          [this](Toggle *, bool on) { ctx->call("system.set_dnd", Json::arr({on}), guard([this](const Json &r) { saved(r); })); }, &dr);
         key(dr, "n-dnd");
+        fullscreen = setter(b, "fullscreen", tr("전체 화면일 때 알림 숨기기"), tr("게임이나 동영상을 전체 화면으로 볼 때는 알림을 띄우지 않고, 끝나면 한 번에 알려 줍니다"), "input-gaming");
         popups = setter(b, "popups", tr("방해 금지 중에도 중요한 알림 표시"), tr("경고나 배터리 부족 같은 알림"), "g:shield");
         low = setter(b, "lowPriority", tr("중요도가 낮은 알림 표시"), tr("음악 재생이나 다운로드 완료 같은 알림도 화면에 띄웁니다"), "notifications");
         sounds = setter(b, "sounds", tr("알림 소리"), "", "audio-volume-high");
@@ -51,6 +52,7 @@ public:
         ctx->call("system.notifications", Json::arr(), guard([this](const Json &r) {
             if (r.has("error")) return;
             dnd->set_checked(r["dnd"].b(), false);
+            fullscreen->set_checked(r["fullscreen"].b(), false);
             popups->set_checked(r["popups"].b(), false);
             low->set_checked(r["lowPriority"].b(), false);
             sounds->set_checked(r["sounds"].b(), false);

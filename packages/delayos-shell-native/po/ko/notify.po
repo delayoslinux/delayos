@@ -24,3 +24,9 @@ msgstr "%d개 모두 표시"
 
 msgid "Show less"
 msgstr "간단히 보기"
+
+msgid "Notifications while in full screen: %d"
+msgstr "전체 화면 중에 온 알림: %d개"
+
+msgid "See them in the Control Center"
+msgstr "제어 센터에서 볼 수 있습니다"

@@ -22,6 +22,7 @@ struct Window {
     bool minimized() const;
     bool skip_taskbar() const;
     bool keep_above() const;
+    bool fullscreen() const;
 };
 void init();
 const std::vector<Window *> &all();        // in creation order

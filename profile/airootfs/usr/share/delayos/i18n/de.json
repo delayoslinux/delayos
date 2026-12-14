@@ -1207,5 +1207,9 @@
  "키를 누르거나 마우스 버튼을 클릭하거나 휠을 돌리세요. Esc를 누르면 취소됩니다.": "Drücken Sie eine Taste, klicken Sie mit einer Maustaste oder drehen Sie das Mausrad. Esc bricht ab.",
  "탭": "Tippen",
  "게임할 때 켜세요 · 제어 센터 또는 Win+G (Android 게임 중에는 제외)": "Zum Spielen einschalten · Kontrollzentrum oder Win+G (nicht bei laufendem Android-Spiel)",
- "Android 게임이 켜져 있을 때 Win+G 또는 F12": "Win+G oder F12, solange ein Android-Spiel läuft"
+ "Android 게임이 켜져 있을 때 Win+G 또는 F12": "Win+G oder F12, solange ein Android-Spiel läuft",
+ "전체 화면일 때 알림 숨기기": "Benachrichtigungen im Vollbild ausblenden",
+ "게임이나 동영상을 전체 화면으로 볼 때는 알림을 띄우지 않고, 끝나면 한 번에 알려 줍니다": "Bei Spielen oder Videos im Vollbild warten Benachrichtigungen, danach gibt es eine Zusammenfassung",
+ "전체 화면 중에 온 알림: %d개": "Benachrichtigungen im Vollbild: %d",
+ "제어 센터에서 볼 수 있습니다": "Im Kontrollzentrum ansehen"
 }
