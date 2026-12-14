@@ -676,6 +676,7 @@ public:
         for (size_t i = 0; i < cols->size(); i++) {
             const Col &col = (*cols)[i];
             float w = colw(col);
+            if (w <= 0) continue;
             if (int(i) == hot && !col.sort.empty()) c.fill({x, rect.y, w, rect.h}, t.hover());
             if (i > 0) c.fill({x, rect.y + 6, 1, rect.h - 12}, t.divider());
             std::string tot = total && !col.role.empty() ? total(col.role) : "";
@@ -711,8 +712,19 @@ public:
     std::function<std::string(const std::string &)> total;
     ProcHeader *head;
     TList *list;
-    float fixed() const { float f = 0; for (auto &c : cols) f += c.w; return f; }
-    float colw(const Col &c) const { return c.w > 0 ? c.w : std::max(120.f, list->rect.w - fixed() - 8); }
+    // N14: in a narrow window the command line column is hidden first (the name matters more)
+    bool hidden(const Col &c) const { return c.role == "cmd" && list->rect.w < 760; }
+    float fixed() const { float f = 0; for (auto &c : cols) if (!hidden(c)) f += c.w; return f; }
+    // the name column first (N14): in a narrow window (820 px, 150 %) the fixed columns give up to 40 % of their
+    // width so the name column keeps 200 px, instead of the name being cut while 상태 stays wide
+    float shrink() const {
+        float f = fixed(), room = list->rect.w - 8 - 200;
+        return f <= 0 || room >= f ? 1.f : std::max(.6f, room / f);
+    }
+    float colw(const Col &c) const {
+        float k = shrink();
+        return c.w > 0 ? hidden(c) ? 0.f : std::floor(c.w * k) : std::max(120.f, list->rect.w - fixed() * k - 8);
+    }
     explicit ProcTable(std::vector<Col> c) : cols(std::move(c)) {
         head = add<ProcHeader>();
         head->cols = &cols;
@@ -770,6 +782,7 @@ public:
         for (size_t k = 1; k < cols.size(); k++) {
             const Col &col = cols[k];
             float w = colw(col);
+            if (w <= 0) continue;
             if (!col.heat.empty()) { float h = row.heat(col.heat); if (h > 0) c.fill({x, r.y + 1, w, r.h - 2}, with_a(t.accent, .35f * h)); }
             std::string v = row.role(col.role);
             Color fg = col.role == "status" ? t.text2() : t.text1();

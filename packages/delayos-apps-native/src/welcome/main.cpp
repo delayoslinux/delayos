@@ -213,6 +213,7 @@ public:
     bool first_run = true;
     int page = 0;
     bool online = true, have_sup = false;
+    bool compact = false;   // N21: a short window (150 % on 1280x800): less margin and a smaller heading, so the option list gets the room
     Json sup;
     std::map<std::string, bool> want{{"Windows", true}, {"Android", false}, {"Linux", true}, {"Mac", false}};
     struct Step { std::string label, key, kind, pkgs, state; };
@@ -330,7 +331,7 @@ public:
     void rebuild() {
         root->clear();
         ring = nullptr;
-        root->add<Spacer>(56, 0);
+        root->add<Spacer>(compact ? 16 : 56, 0);
         // ---- body: 680 wide, centred
         auto *mid = root->add<Box>(Box::Row, 0);
         mid->stretch = 1;
@@ -344,7 +345,7 @@ public:
             auto *ch = new Box(Box::Column, 10);
             ch->pad[0] = ch->pad[2] = 6;
             sc->set_content(ch);
-            ch->add<Label>(tr("이 PC에서 어떤 앱을 실행할까요?"), 28, Weight::SemiBold)->halign = Align::Center;
+            ch->add<Label>(tr("이 PC에서 어떤 앱을 실행할까요?"), compact ? 22 : 28, Weight::SemiBold)->halign = Align::Center;
             auto *subrow = ch->add<Box>(Box::Row, 0);
             subrow->add<Spacer>(0, 1);
             auto *sub = subrow->add<Label>(online ? tr("여러 개를 고를 수 있습니다. 고르지 않은 것은 시스템에서 지워집니다.")
@@ -425,7 +426,7 @@ public:
             }
             body->add<Spacer>(0, 1);
         }
-        root->add<Spacer>(24, 0);
+        root->add<Spacer>(compact ? 10 : 24, 0);
         // ---- bottom row (32 px from the edges)
         auto *bot = root->add<Box>(Box::Row, 10);
         bot->fixed_h = 40;
@@ -454,7 +455,7 @@ public:
             apply_btn->ready = page != 1 || have_sup;
             bot->adopt(apply_btn);
         }
-        root->add<Spacer>(32, 0);
+        root->add<Spacer>(compact ? 14 : 32, 0);
     }
 };
 
@@ -573,6 +574,7 @@ int main(int argc, char **argv) {
         win = new Window(tr("앱 지원"), app_id, std::min(1035, aw - 40), std::min(714, ah - 128));
         win->set_min_size(std::min(760, aw - 40), std::min(560, ah - 128));
         wel.root = root;
+        wel.compact = ah - 128 < 600;
     }
     g_win = win;
     win->set_root(root);

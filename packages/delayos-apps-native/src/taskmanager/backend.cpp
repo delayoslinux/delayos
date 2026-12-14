@@ -14,6 +14,8 @@
 #include <cstring>
 #include <ctime>
 #include <thread>
+#include <unordered_map>
+#include "core/i18n.h"
 #include "../common/syskit.h"
 #include "../common/uikit.h"
 
@@ -203,10 +205,14 @@ std::vector<Proc> Sampler::sweep(Totals &tot) {
             }
             std::string name = comm;
             if (name.size() >= 15)   // comm is cut at 15: the full name from argv[0], or argv[1] for a script (bash /usr/lib/x/long-name)
-                for (size_t i = 0; i < std::min<size_t>(2, cmdl.size()); i++) {
+                for (size_t i = 0; i < std::min<size_t>(4, cmdl.size()); i++) {   // interpreter flags: python3 -s /usr/lib/x
                     std::string ext = sk::basename(cmdl[i]);
                     if (sk::starts(ext, name)) { name = ext; break; }
                 }
+            if (name.size() >= 15 && name == comm) {   // argv rewritten (setproctitle): the executable file name
+                char lb[512]; ssize_t ln = readlink((base + "/exe").c_str(), lb, sizeof lb - 1);
+                if (ln > 0) { std::string ext = sk::basename(std::string(lb, size_t(ln))); if (sk::starts(ext, name)) name = ext; }
+            }
             s.start = start;
             s.name = name.empty() ? "?" : name;
             if (rd(base + "/status", buf, 2048)) {
@@ -654,6 +660,64 @@ bool set_startup_enabled(const std::string &sid, bool on, std::function<void(boo
 }
 
 // ================================================================ 서비스
+// N20: Korean descriptions for the services a DelayOS PC runs (systemd has no translated Description=)
+static const char *svc_ko(const std::string &u) {
+    static const std::unordered_map<std::string, const char *> m = {
+        {"alsa-restore", "사운드 카드 상태 저장 및 복원"}, {"alsa-state", "사운드 카드 상태 관리"},
+        {"ananicy-cpp", "프로세스 우선순위 자동 조정"}, {"archlinux-keyring-wkd-sync", "패키지 서명 키 새로 고침"},
+        {"audit-rules", "감사 규칙 불러오기"}, {"auditd", "보안 감사 로그"}, {"auto-cpufreq", "CPU 속도 자동 조정"},
+        {"avahi-daemon", "로컬 네트워크 장치 찾기 (mDNS)"}, {"bluetooth", "Bluetooth 서비스"}, {"cups", "프린터 서비스"},
+        {"dbus-broker", "시스템 메시지 버스"}, {"dbus", "시스템 메시지 버스"}, {"fstrim", "SSD 빈 공간 정리 (TRIM)"},
+        {"getty@tty1", "텍스트 로그인 (tty1)"}, {"irqbalance", "CPU 코어 간 인터럽트 분산"}, {"ldconfig", "공유 라이브러리 캐시 다시 만들기"},
+        {"lm_sensors", "하드웨어 센서"}, {"ModemManager", "모바일 모뎀 관리"}, {"NetworkManager", "네트워크 연결 관리"},
+        {"NetworkManager-dispatcher", "네트워크 변경 시 스크립트 실행"}, {"NetworkManager-wait-online", "네트워크 연결 대기"},
+        {"plymouth-quit", "부팅 화면 종료"}, {"plymouth-quit-wait", "부팅 화면 종료 대기"}, {"plymouth-start", "부팅 화면 표시"},
+        {"polkit", "권한 확인 서비스"}, {"power-profiles-daemon", "전원 모드"}, {"rtkit-daemon", "실시간 우선순위 (오디오)"},
+        {"sddm", "로그인 화면"}, {"systemd-journald", "시스템 로그"}, {"systemd-logind", "사용자 로그인 관리"},
+        {"systemd-oomd", "메모리 부족 시 자동 정리"}, {"systemd-resolved", "DNS 이름 확인"}, {"systemd-timesyncd", "시간 동기화"},
+        {"systemd-udevd", "장치 관리자"}, {"systemd-tmpfiles-setup", "임시 파일과 폴더 만들기"},
+        {"systemd-tmpfiles-clean", "임시 파일 정리"}, {"systemd-random-seed", "난수 시드 저장 및 불러오기"},
+        {"systemd-remount-fs", "루트 및 커널 파일 시스템 다시 마운트"}, {"systemd-sysctl", "커널 설정 적용"},
+        {"systemd-modules-load", "커널 모듈 불러오기"}, {"systemd-update-utmp", "시스템 부팅/종료 기록"},
+        {"systemd-user-sessions", "사용자 로그인 허용"}, {"systemd-fsck-root", "루트 파일 시스템 검사"},
+        {"systemd-zram-setup@zram0", "압축 메모리 스왑 (zram)"}, {"udisks2", "디스크 관리"}, {"upower", "배터리 및 전원 정보"},
+        {"user@1000", "사용자 서비스 관리자"}, {"wpa_supplicant", "Wi-Fi 인증"}, {"iwd", "Wi-Fi 연결"},
+        {"vmtoolsd", "VMware 도구"}, {"vmware-vmblock-fuse", "VMware 끌어 놓기 지원"}, {"accounts-daemon", "사용자 계정 정보"},
+        {"colord", "디스플레이 색 관리"}, {"fwupd", "펌웨어 업데이트"}, {"flatpak-system-helper", "Flatpak 시스템 도우미"},
+        {"packagekit", "패키지 관리 도우미"}, {"switcheroo-control", "그래픽 카드 전환"}, {"thermald", "CPU 온도 관리"},
+        {"tlp", "배터리 절약"}, {"snapper-timeline", "스냅샷 타임라인"}, {"snapper-cleanup", "오래된 스냅샷 정리"},
+        {"delayos-iw-set-regdomain", "시간대에 맞춰 Wi-Fi 국가 설정"},
+        {"delay-autoinstall", "DelayOS 자동 설치"}, {"delay-autoinstall-finalize", "DelayOS: 자동 설치에 쓴 설치 파티션 지우기"},
+        {"delay-boot-ok", "DelayOS: 정상 시작을 부트 로더에 알림 (3번 실패하면 복구)"},
+        {"delay-boot-ok-mark", "DelayOS: 정상 시작을 부트 로더에 알림"},
+        {"delay-cpu-opt", "DelayOS: CPU에 맞춘 패키지로 바꾸기 (설치 후 진행)"},
+        {"delay-cpu-performance", "DelayOS: 전원 연결 시 고성능 전원 모드 (선택)"},
+        {"delay-display-defaults", "DelayOS: 디스플레이를 기본 해상도와 최고 주사율로 설정"},
+        {"delay-dmiinfo", "DelayOS: 작업 관리자용 하드웨어 정보 (메모리·CPU)"},
+        {"delay-eac-facts", "DelayOS 안티치트 모드: 부팅 정보 저장"},
+        {"delay-firewall", "DelayOS 방화벽 (들어오는 연결: 홈 네트워크와 게임 포트만)"},
+        {"delay-firstboot", "DelayOS 첫 부팅 설정"}, {"delay-flatpak-prune", "DelayOS: 쓰지 않는 Flatpak 런타임 지우기"},
+        {"delay-greeter-watch", "DelayOS: 로그인 화면 유지"}, {"delay-grub-btrfs", "DelayOS: 스냅샷 부팅 메뉴 다시 만들기"},
+        {"delay-hwtier", "DelayOS: 하드웨어 등급 확인"}, {"delay-langpack", "DelayOS: 시스템 언어의 번역 파일과 입력기"},
+        {"delay-livelang", "DelayOS: 부팅 메뉴에서 고른 라이브 세션 언어"},
+        {"delay-medium-apps", "DelayOS: 설치 미디어에서 설치하지 못한 앱 설치"},
+        {"delay-nv-clock", "DelayOS: NVIDIA 데스크톱 최소 클럭 (선택)"},
+        {"delay-online-setup", "DelayOS: 인터넷 연결 후 나머지 구성 요소 설치"},
+        {"delay-recovery", "DelayOS 복구 메뉴"}, {"delay-render-detect", "DelayOS: 그래픽 렌더링 방식 확인"},
+        {"delay-render-verify", "DelayOS: 그래픽 렌더링 방식 다시 확인"},
+        {"delay-rtc-windows", "DelayOS: Windows와 같이 쓸 때 하드웨어 시계를 현지 시간으로 (한 번)"},
+        {"delay-shell-native", "Delay 셸"}, {"delay-snapshot-boot", "DelayOS: 스냅샷 되돌리기 마무리"},
+        {"delay-snapshot-daily", "DelayOS: 매일 시스템 스냅샷"}, {"delay-splash-handoff", "로그인 화면이 뜰 때까지 부팅 화면 유지"},
+        {"delay-steam-nocompress", "DelayOS: Steam 라이브러리 압축 끄기 (btrfs)"},
+        {"delay-store-prefetch", "DelayOS: 스토어용 Flathub 앱 목록 받기"}, {"delay-update-notify", "DelayOS: 업데이트 알림"},
+        {"delay-utab", "DelayOS: 마운트 정보 파일 미리 만들기"},
+        {"delay-winsetup-bg", "DelayOS 숨긴 Windows: Windows 다운로드 마무리"},
+        {"delay-winsetup-finalize", "DelayOS 숨긴 Windows: 자동 설치 마무리 또는 결과 알림"},
+    };
+    auto it = m.find(u);
+    return it == m.end() ? nullptr : it->second;
+}
+
 bool list_services(std::vector<SvcRow> &rows) {
     auto r = sk::sh({"systemctl", "list-units", "--type=service", "--all", "--no-pager", "--plain", "--no-legend"}, 5);
     if (r.rc == 127 || r.rc == 124) return false;
@@ -670,6 +734,8 @@ bool list_services(std::vector<SvcRow> &rows) {
         std::string state = sub == "running" ? tr("실행 중") : sub == "exited" ? tr("종료됨") : sub == "dead" ? tr("중지됨")
                           : sub == "failed" ? tr("실패") : sub == "auto-restart" ? tr("다시 시작 중") : sub;
         auto k = f[0].rfind('.');
+        if (!strcmp(ds::i18n::lang(), "ko"))
+            if (const char *ko = svc_ko(k == std::string::npos ? f[0] : f[0].substr(0, k))) desc = ko;
         rows.push_back({k == std::string::npos ? f[0] : f[0].substr(0, k), f[0], desc, state, sub == "running"});
     }
     return true;
