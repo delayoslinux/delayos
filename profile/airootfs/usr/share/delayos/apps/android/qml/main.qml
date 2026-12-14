@@ -110,7 +110,7 @@ Window {
                 }
                 ColumnLayout { spacing: 2; Layout.fillWidth: true
                     SText { text: qsTr("Android 앱"); role: "title" }
-                    SText { text: qsTr("DelayOS에서 Android 앱 실행: F-Droid에서 앱을 받거나 .apk 파일을 설치하세요. 앱마다 별도 창으로 열립니다"); role: "sub"; font.pixelSize: 13; Layout.fillWidth: true; wrapMode: Text.Wrap } }
+                    SText { text: qsTr("DelayOS에서 Android 앱 실행: F-Droid에서 앱을 받거나 .apk 파일을 설치하세요. 앱마다 별도 창으로 열립니다."); role: "sub"; font.pixelSize: 13; Layout.fillWidth: true; wrapMode: Text.Wrap } }
             }
 
             // setup card

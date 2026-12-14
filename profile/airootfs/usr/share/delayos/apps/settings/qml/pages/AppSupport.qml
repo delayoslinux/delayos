@@ -150,7 +150,7 @@ SPage {
         icon: "phone"; iconColor: "#3DDC84"
         title: qsTr("Android 앱")
         subtitle: !pg.st.android.installed ? qsTr("Android 앱 지원이 설치되어 있지 않습니다")
-                : !pg.st.android.initialized ? qsTr("DelayOS에서 Android 앱 실행: F-Droid에서 앱을 받거나 .apk 파일을 설치하세요. 앱마다 별도 창으로 열립니다")
+                : !pg.st.android.initialized ? qsTr("DelayOS에서 Android 앱 실행: F-Droid에서 앱을 받거나 .apk 파일을 설치하세요. 앱마다 별도 창으로 열립니다.")
                 : pg.st.android.running ? qsTr("실행 중") : qsTr("설정됨")
         Row { spacing: 8
             SButton { visible: !pg.st.android.installed; text: qsTr("설치"); kind: "accent"; busy: pg.job === "and"; enabled: pg.job === ""; onClicked: pg.install("and", ["waydroid"]) }

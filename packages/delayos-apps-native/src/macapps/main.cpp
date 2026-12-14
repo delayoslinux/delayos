@@ -12,6 +12,7 @@
 #include "../common/uikit.h"
 #include "../store/installer.h"
 #include "../store/storeback.h"
+#include "core/dbus.h"
 #include "core/loop.h"
 #include "gfx/image.h"
 #include "macback.h"
@@ -403,9 +404,27 @@ public:
             // every call commits: min may never pass max (xdg_toplevel invalid_size kills the connection)
             if (h > cur_h_) { g_win->set_max_size(560, h); g_win->set_min_size(560, h); }
             else { g_win->set_min_size(560, h); g_win->set_max_size(560, h); }
+            bool grew = cur_h_ > 0 && h > cur_h_;
             g_win->set_size(560, h);
             cur_h_ = h;
+            if (grew) keep_on_screen();
         }
+    }
+    // the window grows downward from where KWin placed it (a Wayland client cannot move itself): once the new size is
+    // on screen, a one-off KWin script moves it back inside the work area, so the 닫기 row is not under the dock (G8)
+    void keep_on_screen() {
+        Loop::get().after(250, [] {
+            std::string pid = std::to_string(getpid());
+            std::string js =
+                "for (const w of workspace.windowList()) {\n"
+                "    if (w.pid !== " + pid + " || !w.normalWindow) continue;\n"
+                "    const a = workspace.clientArea(KWin.PlacementArea, w), g = w.frameGeometry;\n"
+                "    if (g.y + g.height <= a.y + a.height) continue;\n"
+                "    w.frameGeometry = { x: g.x, y: Math.max(a.y, a.y + (a.height - g.height) / 2), width: g.width, height: g.height };\n"
+                "}\n";
+            bus::kwin_script("delay-macapps-" + pid, js);
+            Loop::get().after(1500, [pid] { bus::kwin_script_unload("delay-macapps-" + pid); });
+        });
     }
     int cur_h_ = 0;
 };

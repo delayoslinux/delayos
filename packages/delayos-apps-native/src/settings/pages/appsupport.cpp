@@ -208,7 +208,7 @@ public:
         // Android
         const Json &a = st["android"];
         and_row->set_subtitle(!a["installed"].truthy() ? tr("Android 앱 지원이 설치되어 있지 않습니다")
-                              : !a["initialized"].truthy() ? tr("DelayOS에서 Android 앱 실행: F-Droid에서 앱을 받거나 .apk 파일을 설치하세요. 앱마다 별도 창으로 열립니다")
+                              : !a["initialized"].truthy() ? tr("DelayOS에서 Android 앱 실행: F-Droid에서 앱을 받거나 .apk 파일을 설치하세요. 앱마다 별도 창으로 열립니다.")
                               : a["running"].truthy() ? tr("실행 중") : tr("설정됨"));
         and_inst->set_visible(!a["installed"].truthy());
         and_inst->set_enabled(idle);

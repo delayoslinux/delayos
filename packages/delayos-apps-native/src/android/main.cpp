@@ -434,7 +434,7 @@ public:
         hc->stretch = 1;
         hc->valign = Align::Center;
         hc->add<Label>(tr("Android 앱"), 28, Weight::SemiBold);
-        auto *sub = hc->add<Label>(tr("DelayOS에서 Android 앱 실행: F-Droid에서 앱을 받거나 .apk 파일을 설치하세요. 앱마다 별도 창으로 열립니다"), 13);
+        auto *sub = hc->add<Label>(tr("DelayOS에서 Android 앱 실행: F-Droid에서 앱을 받거나 .apk 파일을 설치하세요. 앱마다 별도 창으로 열립니다."), 13);
         sub->tone = Tone::Secondary;
         sub->wrap = true;
 
