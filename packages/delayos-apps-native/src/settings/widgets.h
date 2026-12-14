@@ -98,7 +98,12 @@ namespace ds::settings {
 inline void draw_tinted(Canvas &c, const std::string &name, float x, float y, float size, Color col) {
     std::string n = sk::starts(name, "g:") ? "/usr/share/delayos/apps/syskit/qml/DelaySys/glyphs/" + name.substr(2) + ".svg" : name;
     int px = int(std::lround(size * c.scale()));
-    if (pixman_image_t *img = icon::get(n, px))
+    // a theme name: its -symbolic line icon first; the plain name can be a full-colour app icon (accessories-calculator,
+    // drive-harddisk), and its mask is a filled grey square (UI-test 30)
+    pixman_image_t *img = nullptr;
+    if (n[0] != '/' && !sk::ends(n, "-symbolic")) img = icon::get(n + "-symbolic", px);
+    if (!img) img = icon::get(n, px);
+    if (img)
         c.mask(img, int(std::lround(x * c.scale())), int(std::lround(y * c.scale())), col);
 }
 } // namespace ds::settings

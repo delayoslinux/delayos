@@ -9,12 +9,18 @@ namespace ds::settings::s5 {
 using namespace ds::ui;
 
 // QML SRow: icon is a theme icon name, or "g:<glyph>" for a DelaySys line glyph
+// a theme icon name for a tinted row tile: its -symbolic variant when there is one (a full-colour app icon tints to a blob)
+inline std::string tint_name(const std::string &icon) {
+    return !icon.empty() && icon[0] != '/' && !sk::ends(icon, "-symbolic") && icon::get(icon + "-symbolic", 16) ? icon + "-symbolic" : icon;
+}
 inline SettingsRow *row(Box *parent, const std::string &title, const std::string &sub = {}, const std::string &icon = {}) {
     bool g = sk::starts(icon, "g:");
     auto *r = parent->add<SettingsRow>(title, sub, g ? icon.substr(2) : std::string());
     r->set_card(true);
     r->set_subtitle_lines(2);
-    if (!g) r->tile_icon = icon;
+    // a theme name: its -symbolic variant when there is one; the plain name can be a full-colour app icon whose tinted
+    // mask is a grey blob (drive-harddisk, system-software-update: UI-test 30)
+    if (!g) r->tile_icon = tint_name(icon);
     return r;
 }
 
