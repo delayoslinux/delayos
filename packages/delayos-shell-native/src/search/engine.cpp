@@ -10,6 +10,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <sys/stat.h>
+#include <dirent.h>
+#include <strings.h>
+#include <ctime>
 #include <unordered_map>
 
 namespace ds::search {
@@ -25,6 +28,56 @@ constexpr size_t kNSettings = sizeof kSettings / sizeof *kSettings;
 struct SetLoc { std::string title, crumb, k_title, k_crumb, k_kw; };
 std::vector<SetLoc> g_set;
 std::string g_set_lang = "?";
+
+// ---- G10: file names under the user folders. Built on the first query of an open and kept 20 s (a few thousand
+// names take a few ms to list); depth 4, hidden entries and huge trees skipped.
+struct FileHit { std::string name, k, path; bool dir; };
+std::vector<FileHit> g_files;
+uint64_t g_files_at = 0;
+uint64_t mono_ms() { timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return uint64_t(t.tv_sec) * 1000 + uint64_t(t.tv_nsec / 1000000); }
+void scan_dir(const std::string &d, int depth) {
+    if (g_files.size() >= 8000) return;
+    DIR *dp = opendir(d.c_str());
+    if (!dp) return;
+    while (dirent *e = readdir(dp)) {
+        if (e->d_name[0] == '.') continue;
+        std::string p = d + "/" + e->d_name;
+        bool dir = e->d_type == DT_DIR;
+        if (e->d_type == DT_UNKNOWN) { struct stat st; dir = stat(p.c_str(), &st) == 0 && S_ISDIR(st.st_mode); }
+        if (e->d_type == DT_LNK) continue;
+        g_files.push_back({e->d_name, kit::fold(e->d_name), p, dir});
+        if (dir && depth > 0) scan_dir(p, depth - 1);
+        if (g_files.size() >= 8000) break;
+    }
+    closedir(dp);
+}
+void load_files() {
+    uint64_t now = mono_ms();
+    if (g_files_at && now - g_files_at < 20000) return;
+    g_files.clear();
+    g_files_at = now;
+    const char *h = getenv("HOME");
+    if (!h) return;
+    for (const char *sub : {"Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos"})
+        scan_dir(std::string(h) + "/" + sub, 3);
+}
+const char *file_icon(const FileHit &f) {
+    if (f.dir) return "folder";
+    const char *x = strrchr(f.name.c_str(), '.');
+    if (!x) return "text-x-generic";
+    static const struct { const char *ext, *icon; } map[] = {
+        {".png", "image-x-generic"}, {".jpg", "image-x-generic"}, {".jpeg", "image-x-generic"}, {".webp", "image-x-generic"},
+        {".gif", "image-x-generic"}, {".svg", "image-svg+xml"}, {".txt", "text-plain"}, {".md", "text-markdown"},
+        {".pdf", "application-pdf"}, {".mp3", "audio-x-generic"}, {".ogg", "audio-x-generic"}, {".flac", "audio-x-generic"},
+        {".wav", "audio-x-generic"}, {".mp4", "video-x-generic"}, {".mkv", "video-x-generic"}, {".webm", "video-x-generic"},
+        {".zip", "package-x-generic"}, {".7z", "package-x-generic"}, {".gz", "package-x-generic"}, {".xz", "package-x-generic"},
+        {".exe", "application-x-ms-dos-executable"}, {".iso", "media-optical"}, {".sh", "application-x-shellscript"},
+        {".odt", "x-office-document"}, {".docx", "x-office-document"}, {".ods", "x-office-spreadsheet"},
+        {".xlsx", "x-office-spreadsheet"}, {".odp", "x-office-presentation"}, {".pptx", "x-office-presentation"},
+    };
+    for (auto &m : map) if (!strcasecmp(x, m.ext)) return m.icon;
+    return "text-x-generic";
+}
 
 std::string json_unescape(std::string_view s) {
     std::string o;
@@ -250,6 +303,7 @@ void query(std::string_view q0, size_t max_rows, bool web_row, std::vector<Row> 
     struct Hit { int score; const apps::App *a; };
     std::vector<Hit> hits;
     for (auto &app : apps::all()) {
+        if (apps::shadowed(app.id)) continue;   // KCalc next to our Calculator, same icon (G30)
         int s = app_score(app, k, false);
         if (consonants) s = std::max(s, text_score(app.k_initials, kc, 90, 86, 78, 60));
         if (s) hits.push_back({s, &app});
@@ -271,9 +325,40 @@ void query(std::string_view q0, size_t max_rows, bool web_row, std::vector<Row> 
         out.push_back(std::move(r));
     }
 
-    // ---- settings
     bool hangul_q = false;
     for (unsigned char c : q) if (c >= 0x80) { hangul_q = true; break; }
+    // ---- files (G10): name matches under the user folders, up to 3, prefix before word start before inside
+    if (q.size() >= 2 || hangul_q) {
+        load_files();
+        struct FH { int score; const FileHit *f; };
+        std::vector<FH> fh;
+        for (auto &f : g_files) {
+            int s = text_score(f.k, k, 50, 46, 40, 30);
+            if (s) fh.push_back({s, &f});
+        }
+        std::stable_sort(fh.begin(), fh.end(), [](const FH &x, const FH &y) {
+            if (x.score != y.score) return x.score > y.score;
+            return x.f->name.size() < y.f->name.size();
+        });
+        const char *h = getenv("HOME");
+        std::string home = h ? h : "";
+        size_t n = 0;
+        for (auto &x : fh) {
+            if (n >= 3 || out.size() >= max_rows) break;
+            Row r;
+            r.kind = Kind::Recent;
+            r.title = x.f->name;
+            std::string where = x.f->path.substr(0, x.f->path.rfind('/'));
+            if (!home.empty() && !where.compare(0, home.size(), home)) where = "~" + where.substr(home.size());
+            r.subtitle = where;
+            r.icon = file_icon(*x.f);
+            r.target = x.f->path;
+            out.push_back(std::move(r));
+            n++;
+        }
+    }
+
+    // ---- settings
     if (out.size() < max_rows && (hangul_q || q.size() >= 2)) {
         load_settings();
         struct SHit { int score; size_t i; };

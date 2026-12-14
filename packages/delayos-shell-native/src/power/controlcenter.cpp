@@ -128,6 +128,11 @@ public:
         if (b.max > 0) br_.local = float(b.val) / float(b.max);
         reveal_.start(theme::get().ms(220 + 50));
         relayout(false);
+        // the bell opens it at the notification list (G24/G5: on a short screen the list was below the edge)
+        if (cc_take_notes_first()) {
+            float oy = block_y(B_NOTES);
+            if (oy >= 0) { scroll_ = std::max(0.f, std::min(oy - 40, content_h_ + 2 * kPad - float(h_))); invalidate(); }
+        }
         // CC-06: 60 ms after open, ask for the live state; the last known one shows meanwhile
         Loop::get().after(60, [this] {
             if (!visible()) return;
@@ -142,6 +147,7 @@ public:
         });
     }
     void about_to_hide() override {
+        cc_set_opener(nullptr, false);   // opened next time by a shortcut: no stale button lit (G24)
         power_menu_close();
         close_on_focus_loss = true;
         list_.reset_anim();
@@ -168,6 +174,10 @@ public:
     float screen_h() const {
         auto &o = Wl::get().outputs;
         if (o.empty() || !o[0]->height) return 1080;
+        // the output's logical height (xdg-output): before the first map scale() is still 1, so at 150 % the panel
+        // was allowed 1200 px on an 800 px screen, ran off the bottom and never scrolled (final ISO test G5/G6)
+        Output *on = output() ? output() : o[0];
+        if (on->lh > 0) return float(on->lh);
         float s = scale() > 0 ? scale() : 1;
         int dev = (o[0]->transform & 1) ? o[0]->width : o[0]->height;
         return float(dev) / s;
@@ -518,7 +528,14 @@ public:
             }
             }
         }
-        if (sc) { c.clip(nullptr); pixman_region32_fini(&inner); }   // whole surface is damaged while scrolling
+        if (sc) {
+            c.clip(nullptr); pixman_region32_fini(&inner);   // whole surface is damaged while scrolling
+            // a thin bar at the right edge: there is more below (G5: the notification list looked cut off)
+            float track = float(h_) - 2 * kPad, total = content_h_ + 2 * kPad;
+            float bh = std::max(24.f, track * float(h_) / total);
+            float by = kPad + (track - bh) * scroll_ / std::max(1.f, total - float(h_));
+            c.round(Rect{float(w_) - 6, by, 3, bh}, 1.5f, (theme::get().dark ? Color::white(.28f) : Color::black(.25f)));
+        }
         if (pending_ >= 0 || card_out_) paint_card(c);
     }
 

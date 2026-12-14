@@ -122,7 +122,8 @@ private:
         float pm_h = s3::power_menu_height();   // rows follow logind capabilities
         float want = on ? std::max(0.f, row_y(14) - 6 + pm_h - base_h()) : 0.f;
         // a short screen has no room below: the power menu is raised by the rest instead (stays on screen)
-        extra_ = std::min(want, float(base_bottom()));
+        // never into the dock: only room below the dock-top line counts (G32: it hung 77 px over the dock); the rest lifts it
+        extra_ = std::min(want, std::max(0.f, float(base_bottom() - (64 + 17))));
         lift_ = want - extra_;
         menu_.place(0, 0);
         set_size(on ? int(kW + 4 + 200) : int(kW), int(base_h() + extra_));

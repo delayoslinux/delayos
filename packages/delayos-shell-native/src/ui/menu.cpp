@@ -94,10 +94,11 @@ public:
             else if (it.enabled && hot) c.round(row, theme::T::rSm, hover_strong);
             float a = it.enabled ? 1.f : .4f;
             if (!it.glyph.empty()) {
-                bool g = !it.glyph.compare(0, 2, "s:");
-                std::string_view name = g ? std::string_view(it.glyph).substr(2) : std::string_view(it.glyph);
+                // "s:" glyphs.js, "u:" DelayUI/icons.js (the apps' set: scissors, copy, rename, info …), else icons.js
+                bool g = !it.glyph.compare(0, 2, "s:"), u = !it.glyph.compare(0, 2, "u:");
+                std::string_view name = g || u ? std::string_view(it.glyph).substr(2) : std::string_view(it.glyph);
                 int px = int(std::lround(15 * s));
-                if (pixman_image_t *m = glyph::mask(name, px, g ? 1.6f : 1.5f, g ? glyph::Set::Glyphs : glyph::Set::Icons))
+                if (pixman_image_t *m = glyph::mask(name, px, g ? 1.6f : 1.5f, g ? glyph::Set::Glyphs : u ? glyph::Set::UI : glyph::Set::Icons))
                     c.mask(m, c.px(14), c.px(y + (h - 15) / 2), text2.with_alpha(a));
             }
             c.text(labels_[i], 40, y + h / 2 + labels_[i].ascent() / 2 - 1.5f, text1.with_alpha(a));

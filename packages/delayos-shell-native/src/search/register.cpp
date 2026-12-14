@@ -15,7 +15,7 @@ struct Init {
         Loop::get().defer([] {
             clip::init();
             const float s = 1.f;
-            text::prewarm(_("Search apps, settings and the web"), theme::T::fsRow, Weight::Normal, s);
+            text::prewarm(_("Search apps, files and the web"), theme::T::fsRow, Weight::Normal, s);
             text::prewarm(_("Search apps, files and the web"), theme::T::fsBody, Weight::Normal, s);
             text::prewarm(_("Pinned"), theme::T::fsBody, Weight::SemiBold, s);
             text::prewarm(_("All apps"), theme::T::fsSmall, Weight::Medium, s);

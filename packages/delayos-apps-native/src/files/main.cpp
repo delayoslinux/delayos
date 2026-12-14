@@ -1377,7 +1377,13 @@ int main(int argc, char **argv) {
         if (!ps.empty() && !a->in_trash && !a->is_home()) a->transfer(ps, a->path(), true);
     };
     w->on_close = [a] { a->mon.stop(); return true; };
-    for (int i = 1; i < argc; i++) {                  // first non-option argument: a path, a file:// URL or trash:
+    // --properties <path>: the item's folder with its Properties dialog open (the native desktop's "Properties",
+    // which opened Dolphin's dialog before: final ISO test G18)
+    std::string props_of;
+    for (int i = 1; i + 1 < argc; i++)
+        if (!strcmp(argv[i], "--properties")) { props_of = argv[i + 1]; if (props_of.compare(0, 7, "file://") == 0) props_of = uri_decode(props_of); break; }
+    if (!props_of.empty()) a->start_path = parent_of(props_of);
+    for (int i = 1; i < argc && props_of.empty(); i++) {   // first non-option argument: a path, a file:// URL or trash:
         if (argv[i][0] == '-') continue;
         std::string s = argv[i];
         if (s.compare(0, 7, "file://") == 0) s = uri_decode(s);
@@ -1389,5 +1395,6 @@ int main(int argc, char **argv) {
     }
     a->start();
     w->show();
+    if (!props_of.empty()) Loop::get().after(250, [a, w, props_of] { dsf::show_props(w, a->be, props_of); });
     return app::run();
 }

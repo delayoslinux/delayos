@@ -545,7 +545,11 @@ void Bar::read_config() {
     static const std::vector<std::string> kOld = {"org.delayos.Files", "org.delayos.Notepad", "org.delayos.Calculator", "org.delayos.TaskManager", "org.delayos.Settings"};
     static const std::vector<std::string> kBare = {"org.delayos.Files", "org.delayos.TaskManager"};
     auto has = [](const char *id) { return !launch::desktop_path(id).empty(); };
-    if (!ids.empty()) {
+    // once per user ([Dock] pinsMigrated): run every time, a list the user cut down to Files + Task Manager got the
+    // Store back on each read, so "Unpin from taskbar" on the Store did nothing
+    bool migrate = config::get("delayosrc", "Dock", "pinsMigrated", "") != "1";
+    if (migrate && !ids.empty()) config::set("delayosrc", "Dock", "pinsMigrated", "1");
+    if (migrate && !ids.empty()) {
         std::vector<std::string> rest = ids;
         std::string b;
         if (rest[0] == "google-chrome" || rest[0] == "firefox") { b = rest[0]; rest.erase(rest.begin()); }
@@ -598,6 +602,10 @@ void Bar::rebuild() {
     for (auto *w : tasks::all()) {
         if (!w->ready || w->skip_taskbar()) continue;
         std::string a = lower(w->app_id);
+        // G28: KDE's file dialogs (the portal) and the polkit password prompt are dialogs of another app, not apps:
+        // no dock entry of their own with a generic icon (both stay on top of the app that asked)
+        if (a == "org.freedesktop.impl.portal.desktop.kde" || a == "xdg-desktop-portal-kde" ||
+            a.find("polkit-kde-authentication-agent") != std::string::npos) continue;
         long slot = -1;
         for (size_t i = 0; i < keys.size() && slot < 0; i++)
             if (a == keys[i].first || (!keys[i].second.empty() && a == keys[i].second)) slot = long(first_app + i);

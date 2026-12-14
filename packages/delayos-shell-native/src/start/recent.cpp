@@ -9,9 +9,17 @@
 namespace ds::recent {
 namespace {
 std::string attr(const char *line, const char *name) {
-    const char *p = strstr(line, name);
-    if (!p) return {};
-    p += strlen(name);
+    // the attribute itself: name after a space and before "=" (G33: "type" first matched inside "mime:mime-type", so
+    // every file had no MIME type and the document icon)
+    const char *p = line;
+    size_t n = strlen(name);
+    for (;;) {
+        p = strstr(p, name);
+        if (!p) return {};
+        if (p > line && (p[-1] == ' ' || p[-1] == '\t') && p[n] == '=') break;
+        p += n;
+    }
+    p += n;
     if (*p != '=' || (p[1] != '"' && p[1] != '\'')) return {};
     char q = p[1];
     const char *a = p + 2, *b = strchr(a, q);
@@ -57,6 +65,10 @@ std::vector<Doc> load(size_t max) {
         if (!in) continue;
         if (const char *m = strstr(line, "<mime:mime-type")) {
             std::string t = attr(m, "type");
+            // image/png → image-x-generic: the icon theme has the generic media icons, not one per format, and a missing
+            // name fell back to the document icon (G33)
+            for (const char *g : {"image/", "audio/", "video/"})
+                if (!t.compare(0, strlen(g), g) && t != "image/svg+xml") { t = std::string(g, strlen(g) - 1) + "/x-generic"; break; }
             for (auto &c : t) if (c == '/') c = '-';
             cur.d.icon = t;
         }

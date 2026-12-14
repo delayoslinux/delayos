@@ -2,6 +2,7 @@
 //          커서는 깜빡이지 않아요 (깜빡임은 0.5 초마다 깨어나는 타이머라서, 유휴 깨어남 0 규칙에 맞춰 늘 켜 둬요).
 // 부르는 곳: start/start.cpp, start/allapps.cpp, start/clipemoji.cpp, search/commandbar.cpp, search/ime.cpp.
 #pragma once
+#include <algorithm>
 #include <functional>
 #include <string>
 #include "gfx/canvas.h"
@@ -19,6 +20,8 @@ public:
     bool empty() const { return text_.empty() && preedit_.empty(); }
     void set_text(std::string_view s);           // cursor at the end, no selection, preedit dropped
     void clear() { set_text({}); }
+    // selection from byte a to byte b (the caret at b): the desktop's rename selects the name without its extension
+    void select_range(size_t a, size_t b) { anchor_ = std::min(a, text_.size()); cur_ = std::min(b, text_.size()); update(false); }
     void insert(std::string_view s);              // replaces the selection
     bool key(const KeyEvent &e);                  // editing keys; true when used
     bool read_only = false;                       // CB-16: own Hangul composition (IME detached)

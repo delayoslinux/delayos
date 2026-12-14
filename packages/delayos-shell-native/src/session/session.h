@@ -17,3 +17,8 @@ void suspend();
 void reboot();
 void shutdown();
 }
+namespace ds::s3 {
+// G12: Sign out (0) / Restart (1) / Shut down (2) with apps open asks first and runs `run` on yes; false = no apps
+// open, nothing shown (the caller acts at once)
+bool confirm_session_action(int kind, void (*run)());
+}

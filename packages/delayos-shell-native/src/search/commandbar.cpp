@@ -87,7 +87,7 @@ public:
     void resized() override {
         const float s = scale();
         field_.layout(theme::T::fsRow, s);
-        kit::set_text(placeholder_, _("Search apps, settings and the web"), theme::T::fsRow, Weight::Normal, s);
+        kit::set_text(placeholder_, _("Search apps, files and the web"), theme::T::fsRow, Weight::Normal, s);
         kit::set_text(chip_, "Enter", theme::T::fsTiny, Weight::Normal, s);
         list_.scale_changed(s);
         place();

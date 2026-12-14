@@ -148,8 +148,10 @@ public:
         notify::Note *n = notify::find(cur);
         const float a = 1, sx = 1;   // open/close scale and fade come from Surface::animate
         float bw = kW * sx, bx = (kW - bw) / 2;
-        Color tint = t.dark ? Color::rgb(0x0E1224) : glass_dark();
-        Color rimc = t.dark ? Color::white(.14f) : Color::white(.50f);
+        // the same grey surface as the menus and the Control Center (G22: it was navy); in light mode a visible edge,
+        // the white one vanished over a light window (G21)
+        Color tint = glass_dark();
+        Color rimc = t.dark ? Color::white(.14f) : Color::black(.16f);
         c.round(Rect{bx, 0, bw, float(kH)}, theme::T::rXl, tint.with_alpha(a));
         c.border(Rect{bx, 0, bw, float(kH)}, theme::T::rXl, 1, rimc.with_alpha(a));
         // Delay Light edge

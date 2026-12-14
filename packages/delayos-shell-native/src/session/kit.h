@@ -112,3 +112,10 @@ namespace ds::s3 {
 // TH-17: pointing hand over a clickable control, arrow elsewhere (callers call it when the hovered control changes)
 void hand_cursor(bool on);
 }
+namespace ds::s3 {
+// G24: which tray button opened the Control Center (only that one is highlighted), and whether it opens at the
+// notification list (the bell). Set by tray/status.cpp before it opens the panel; read by power/controlcenter.cpp.
+void cc_set_opener(const void *who, bool notes);
+const void *cc_opener();
+bool cc_take_notes_first();     // true once after the bell opened it
+}

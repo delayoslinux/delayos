@@ -623,7 +623,10 @@ public:
         int sx, sy;
         point(sx, sy);
         if (b == BTN_LEFT) {
-            if (it->item_is_menu && !it->menu.empty()) { item_menu(it, to_out_x(x, bar_w), bar_edge().bottom, nullptr, sx, sy); return; }
+            // fcitx's 한/A: its Activate does nothing visible (G24); its menu lists the input methods, as Windows'
+            // language button does
+            bool ime = it->id == "Fcitx" && !it->menu.empty();
+            if ((it->item_is_menu || ime) && !it->menu.empty()) { item_menu(it, to_out_x(x, bar_w), bar_edge().bottom, nullptr, sx, sy); return; }
             activate(it, sx, sy);
         } else if (b == BTN_MIDDLE) {
             activate(it, sx, sy, true);

@@ -34,6 +34,7 @@
 #include <memory>
 #include <string>
 #include <sys/stat.h>
+#include <unistd.h>
 #include <vector>
 #include <xkbcommon/xkbcommon-keysyms.h>
 #if __has_include("ui/menu.h")
@@ -171,7 +172,7 @@ public:
         rescan();
         // rename (F2): the IME (Hangul …) writes into the name field only while it is open
         ime::attach(this, [this] { return edit_ >= 0 ? &field_ : nullptr; });
-        field_.changed = field_.moved = [this] { inval_edit(); ime::update(this); };
+        field_.changed = field_.moved = [this] { inval_edit(); ime::update(this); backdrop_ime_update(); };
         // DT-09: files dropped on the icon strip land in the desktop folder at that place
         files::drop_target(this, dir_, [this](float x, float y, const std::vector<std::string> &n) { reserve(n, x, y); });
         if (shown_) show();
@@ -254,6 +255,18 @@ public:
         relabel();
         invalidate();
         queue_thumbs();
+        // New > Folder / Text document (G18): the item that appeared goes straight into rename
+        if (expect_until_ && Loop::now_us() < expect_until_) {
+            for (size_t i = 0; i < e_.size(); i++)
+                if (std::find(before_.begin(), before_.end(), e_[i]->file) == before_.end()) {
+                    expect_until_ = 0; before_.clear(); select(int(i)); start_rename(int(i)); break;
+                }
+        } else if (expect_until_) { expect_until_ = 0; before_.clear(); }
+    }
+    void expect_new() {
+        before_.clear();
+        for (auto &e : e_) before_.push_back(e->file);
+        expect_until_ = Loop::now_us() + 3000000;
     }
 
     // ---- DT-03 previews: one picture per loop turn, so a folder of photos never stalls input
@@ -349,6 +362,8 @@ public:
         int cols = 1;
         for (auto &e : e_) cols = std::max(cols, e->col + 1);
         int want = int(std::ceil(cols * cell_w() + 2 * kPad));
+        // an open rename box may be wider than its column (G18): the strip makes room for it meanwhile
+        if (edit_ >= 0 && edit_ < int(e_.size())) want = std::max(want, int(std::ceil(cell(*e_[size_t(edit_)]).x + cell_w() / 2 + 96)));
         if (want != spec_.width) set_size(want, 0);
     }
 
@@ -377,7 +392,22 @@ public:
             std::string_view a = std::string_view(e.label).substr(0, cut), b = std::string_view(e.label).substr(cut);
             while (!a.empty() && a.back() == ' ') a.remove_suffix(1);
             e.l1.set(a, kLabel, Weight::Normal, s);
-            e.l2.set(b, kLabel, Weight::Normal, s, maxw);
+            e.l2.set(b, kLabel, Weight::Normal, s);
+            if (e.l2.width() > maxw) {
+                // elided here, not by the layout: "Document.txt" became "Document...." (its own dot + three; G31).
+                // The longest start that fits with "…", without dots or spaces just before it
+                std::vector<size_t> bc;
+                for (size_t i = 1; i < b.size(); i++) if ((uint8_t(b[i]) & 0xC0) != 0x80) bc.push_back(i);
+                size_t l = 0, h = bc.size();
+                while (l < h) {
+                    size_t mid = (l + h + 1) / 2;
+                    t.set(std::string(b.substr(0, bc[mid - 1])) + "…", kLabel, Weight::Normal, s);
+                    if (t.width() <= maxw) l = mid; else h = mid - 1;
+                }
+                std::string_view keep = b.substr(0, l ? bc[l - 1] : 0);
+                while (!keep.empty() && (keep.back() == '.' || keep.back() == ' ')) keep.remove_suffix(1);
+                e.l2.set(std::string(keep) + "…", kLabel, Weight::Normal, s);
+            }
         }
     }
 
@@ -397,7 +427,8 @@ public:
     // the rename field: one line where the label was, a little wider than the cell when the strip allows
     Rect edit_box(const Entry &e) const {
         Rect r = cell(e);
-        float w = std::min(float(spec_.width) - 2, r.w + 24), x = std::clamp(r.x + (r.w - w) / 2, 1.f, float(spec_.width) - 1 - w);
+        // wide enough for "New Text Document.txt" (the cell width cut it, G18); the strip is at least this wide
+        float w = std::min(float(spec_.width) - 2, std::max(r.w + 24, 176.f)), x =std::clamp(r.x + (r.w - w) / 2, 1.f, float(spec_.width) - 1 - w);
         return {x, r.y + kIconTop + isize_ + kLabelGap - 3, w, kLine + 6};
     }
     void paint(Canvas &c, const Rect &dirty) override {
@@ -503,6 +534,10 @@ public:
         press_ = -1;
     }
     void keyboard_leave() override { if (edit_ >= 0) end_rename(true); }
+    // keys that reach the wallpaper while a rename is open (started from its New menu, G18) end up here too
+    bool rename_key(const KeyEvent &k) { if (edit_ < 0) return false; key(k); return true; }
+    TextField *edit_field() { return edit_ >= 0 ? &field_ : nullptr; }
+    void finish_rename() { if (edit_ >= 0) end_rename(true); }
     void key(const KeyEvent &k) override {
         if (!k.pressed) return;
         if (edit_ >= 0) {   // the name field has the keys (the IME writes Hangul into it directly)
@@ -541,7 +576,16 @@ public:
     }
 
     void select(int i) { if (i == sel_) return; inval(sel_); sel_ = i; inval(sel_); }
-    void open(int i) { launch::run({"kioclient", "exec", e_[size_t(i)]->path}); }
+    void open(int i) {
+        const Entry &e = *e_[size_t(i)];
+        // the Recycle Bin link (URL=trash:/): kioclient handed Files a kio-fuse folder (/run/user/…/kio-fuse-…/trash,
+        // final ISO test G4) instead of its Trash view; Files opens trash: itself
+        if (e.desktop && e.file == "trash.desktop") launch::run({"delay-files", "trash:/"});
+        else launch::run({"kioclient", "exec", e.path});
+        // no highlight left on the icon once its window has opened (G31): the pointer is in that window now
+        int h = hover_; hover_ = -1; inval(h);
+        int s = sel_; sel_ = -1; inval(s);
+    }
     // the desktop's own links (내 PC, 휴지통, DelayOS 설치) are .desktop files: they are never cut, renamed or trashed here
     bool special(int i) const { return e_[size_t(i)]->desktop; }
     void trash(int i) {
@@ -565,9 +609,15 @@ public:
         edit_file_ = e_[size_t(i)]->file;
         field_.focused = true;
         field_.set_text(edit_file_);
+        // the name is selected without its extension (typing replaces "New Text Document", keeps ".txt"; G18)
+        size_t dot = edit_file_.rfind('.');
+        field_.select_range(0, e_[size_t(i)]->dir || dot == std::string::npos || dot == 0 ? edit_file_.size() : dot);
         field_.layout(kLabel, scale_);
         inval_edit();
         ime::update(this);
+        backdrop_ime_update();
+        place();          // room for the wider box
+        inval_edit();
     }
     void end_rename(bool accept) {
         if (edit_ < 0) return;
@@ -578,6 +628,9 @@ public:
         edit_ = -1;
         field_.clear();
         ime::update(this);
+        backdrop_ime_update();
+        place();
+        invalidate();
         if (!accept || name.empty() || name == edit_file_ || name == "." || name == ".." || name.find('/') != std::string::npos) return;
         std::string to = dir_ + "/" + name;
         struct stat st;
@@ -615,33 +668,35 @@ public:
         bool sp = e.desktop, trash_link = file == "trash.desktop", dir = e.dir;
         auto idx = [this, file] { for (size_t k = 0; k < e_.size(); k++) if (e_[k]->file == file) return int(k); return -1; };
         std::vector<MenuItem> m;
-        m.push_back({_("Open"), "", false, false, true, false, {}, [path] { launch::run({"kioclient", "exec", path}); }});
+        m.push_back({_("Open"), "u:external", false, false, true, false, {}, [this, idx] { int k = idx(); if (k >= 0) open(k); }});
         if (trash_link)
-            m.push_back({_("Empty Trash"), "", false, false, !trash_empty(), false, {}, [this, x, y] {
+            m.push_back({_("Empty Trash"), "u:trash", false, false, !trash_empty(), false, {}, [this, x, y] {
                 // a second, explicit choice before anything is deleted for good (ktrash6 itself never asks)
                 std::vector<MenuItem> ok = {
-                    {_("Delete All Items Permanently"), "", false, false, true, false, {}, [] { launch::run({"ktrash6", "--empty"}); }},
-                    {_("Cancel"), "", false, false, true, false, {}, nullptr},
+                    {_("Delete All Items Permanently"), "u:trash", false, false, true, false, {}, [] { launch::run({"ktrash6", "--empty"}); }},
+                    {_("Cancel"), "u:x", false, false, true, false, {}, nullptr},
                 };
-                menu::popup(output(), x, y, std::move(ok));
+                menu::popup(output(), x, y, std::move(ok), false, 288);   // wide enough for the whole label (G31)
             }});
         m.push_back({"", "", false, false, true, true, {}, nullptr});
-        m.push_back({_("Cut"), "", false, false, !sp, false, {}, [path] { files::copy({path}, true); }});
-        m.push_back({_("Copy"), "", false, false, true, false, {}, [path] { files::copy({path}, false); }});
+        m.push_back({_("Cut"), "u:scissors", false, false, !sp, false, {}, [path] { files::copy({path}, true); }});
+        m.push_back({_("Copy"), "u:copy", false, false, true, false, {}, [path] { files::copy({path}, false); }});
         if (dir)
-            m.push_back({_("Paste Into Folder"), "", false, false, files::can_paste(), false, {}, [path] { files::paste(path); }});
+            m.push_back({_("Paste Into Folder"), "u:clipboard", false, false, files::can_paste(), false, {}, [path] { files::paste(path); }});
         m.push_back({"", "", false, false, true, true, {}, nullptr});
-        m.push_back({_("Rename"), "", false, false, !sp, false, {}, [this, idx] { int k = idx(); if (k >= 0) start_rename(k); }});
-        m.push_back({_("Move to Trash"), "", false, false, !sp, false, {}, [this, idx] { int k = idx(); if (k >= 0) trash(k); }});
+        m.push_back({_("Rename"), "u:rename", false, false, !sp, false, {}, [this, idx] { int k = idx(); if (k >= 0) start_rename(k); }});
+        m.push_back({_("Move to Trash"), "u:trash", false, false, !sp, false, {}, [this, idx] { int k = idx(); if (k >= 0) trash(k); }});
         m.push_back({"", "", false, false, true, true, {}, nullptr});
-        m.push_back({_("Properties"), "", false, false, true, false, {}, [path] { properties(path); }});
+        m.push_back({_("Properties"), "u:info", false, false, true, false, {}, [path] { properties(path); }});
         menu::popup(output(), x, y, std::move(m));
 #else
         (void)i; (void)x; (void)y;
 #endif
     }
-    // Dolphin's properties dialog through the FileManager1 D-Bus interface (activated on demand)
+    // the Files app's own Properties dialog (delayos-apps-native 0.1.0-6); through the FileManager1 D-Bus interface it
+    // was Dolphin's, titled "… — Dolphin" (G18). Without the native Files: that interface, as before
     static void properties(const std::string &path) {
+        if (access("/usr/lib/delayos/delay-files-native", X_OK) == 0) { launch::run({"/usr/lib/delayos/delay-files-native", "--properties", path}); return; }
         std::string uri = files::uri_of(path);
         sd_bus_call_method_async(bus::session(), nullptr, "org.freedesktop.FileManager1", "/org/freedesktop/FileManager1",
                                  "org.freedesktop.FileManager1", "ShowItemProperties", nullptr, nullptr, "ass", 1, uri.c_str(), "");
@@ -661,6 +716,8 @@ private:
     int edit_ = -1, thumb_job_ = -1;   // entry being renamed; pending preview decode
     std::string edit_file_;
     TextField field_;
+    std::vector<std::string> before_;   // the names before New > …, see expect_new
+    uint64_t expect_until_ = 0;
 };
 
 // the icons live on the primary screen; a hotplug that changes it moves them
@@ -678,7 +735,9 @@ void icons_start() {
     rebuild_surface();
 }
 
-void deselect() { if (g_icons) g_icons->select(-1); }
+void deselect() { if (g_icons) { g_icons->finish_rename(); g_icons->select(-1); } }
+bool icons_key(const KeyEvent &e) { return g_icons && g_icons->rename_key(e); }
+TextField *icons_edit_field() { return g_icons ? g_icons->edit_field() : nullptr; }
 
 // DT-09 on the wallpaper of any screen: the files go into the desktop folder (placed by the icon strip)
 void backdrop_drop(Surface *s, bool on) {
@@ -742,6 +801,7 @@ void desktop_menu(Output *o, float x, float y) {
     auto opt = [](const char *k, std::string v) { return [k, v] { if (g_icons) g_icons->set_option(k, v); }; };
     auto settings_page = [](const char *p) { return [p] { launch::run({"setsid", "-f", "delay-settings", p}); }; };
     auto helper = [](const char *a) { return [a] { launch::run({"sh", "/usr/lib/delayos/delay-desktop-menu", a}); }; };
+    auto make_new = [](const char *a) { return [a] { if (g_icons) g_icons->expect_new(); launch::run({"sh", "/usr/lib/delayos/delay-desktop-menu", a}); }; };
     std::vector<MenuItem> view = {
         {_("Large icons"), "", size == 3, true, true, false, {}, opt("iconSize", "3")},
         {_("Medium icons"), "", size == 2, true, true, false, {}, opt("iconSize", "2")},
@@ -763,8 +823,8 @@ void desktop_menu(Output *o, float x, float y) {
         {_("Undo"), "s:undo", false, false, files::can_undo(), false, {}, [] { files::undo(); }},
         {_("Paste"), "s:clipboard", false, false, files::can_paste() && shown, false, {}, [x, y] { if (g_icons) g_icons->paste_at(x, y); }},
         {_("New"), "s:file-plus", false, false, true, false, {
-            {_("Folder"), "s:folder", false, false, true, false, {}, helper("new-folder")},
-            {_("Text document"), "s:file-text", false, false, true, false, {}, helper("new-text")}}, nullptr},
+            {_("Folder"), "s:folder", false, false, true, false, {}, make_new("new-folder")},
+            {_("Text document"), "s:file-text", false, false, true, false, {}, make_new("new-text")}}, nullptr},
         {"", "", false, false, true, true, {}, nullptr},
         {_("Display settings"), "s:monitor", false, false, true, false, {}, settings_page("display")},
         {_("Personalization"), "s:brush", false, false, true, false, {}, settings_page("personalisation")},

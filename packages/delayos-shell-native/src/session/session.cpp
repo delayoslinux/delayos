@@ -49,9 +49,10 @@ void lock() {
     s3::call(bus::session(), "org.freedesktop.ScreenSaver", "/ScreenSaver", "org.freedesktop.ScreenSaver", "Lock", nullptr,
              [](sd_bus_message *m) { if (!m) launch::run({"loginctl", "lock-session"}); });
 }
-void logout() { ksm("logout"); }
-void reboot() { ksm("logoutAndReboot"); }
-void shutdown() { ksm("logoutAndShutdown"); }
+// G12: with apps open, a confirmation first (session/confirm.cpp); none open: at once, as before
+void logout() { if (!s3::confirm_session_action(0, [] { ksm("logout"); })) ksm("logout"); }
+void reboot() { if (!s3::confirm_session_action(1, [] { ksm("logoutAndReboot"); })) ksm("logoutAndReboot"); }
+void shutdown() { if (!s3::confirm_session_action(2, [] { ksm("logoutAndShutdown"); })) ksm("logoutAndShutdown"); }
 void suspend() {
     s3::call(bus::system(), kLogin, kLoginPath, kLoginIf, "Suspend",
              [](sd_bus_message *m) { sd_bus_message_append(m, "b", 1); }, [](sd_bus_message *) {});

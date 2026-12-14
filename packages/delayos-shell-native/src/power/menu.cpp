@@ -106,13 +106,8 @@ int Menu::hit(float y) const {
 void Menu::paint(Canvas &c, const Rect &dirty) {
     const auto &t = theme::get();
     float w = float(w_), h = float(h_);
-    if (st_.dock) {
-        Color bg = t.dark ? Color{8, 16, 26, uint8_t((t.lite() ? .96f : .78f) * 255)}
-                          : Color{246, 247, 250, uint8_t((t.lite() ? .97f : .78f) * 255)};
-        surface_bg(c, w, h, theme::T::rMd, bg, t.dark ? Color::white(.10f) : Color::black(.08f), false);
-    } else {
-        surface_bg(c, w, h, theme::T::rMd, glass_dark(), rim(), true);
-    }
+    // one surface for every menu: the dock's own navy (8,16,26) stood out next to the grey desktop and Win+X menus (G22)
+    surface_bg(c, w, h, theme::T::rMd, glass_dark(), rim(), true);
     float s = c.scale();
     (void)s;
     if (st_.header_h > 0 && dirty.y < st_.pad_top + st_.header_h) {

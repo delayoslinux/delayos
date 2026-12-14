@@ -17,7 +17,7 @@ struct Output;
 
 struct MenuItem {
     std::string label;
-    std::string glyph;              // icons.js name, or "s:<name>" for a glyphs.js glyph; "" = none
+    std::string glyph;              // icons.js name, "s:<name>" glyphs.js, "u:<name>" DelayUI/icons.js; "" = none
     bool checked = false, checkable = false, enabled = true, separator = false;
     std::vector<MenuItem> sub;      // non-empty = submenu
     std::function<void()> fn;       // runs after the menu has closed

@@ -42,7 +42,7 @@ void app_menu(const bar::AppMenuReq &r) {
     if (!r.wins.empty()) {
         tasks::Window *w0 = r.wins[0];
         bool above = w0->keep_above();
-        MenuItem *m = add(_("Keep on top"), "", [w0, above] { if (alive(w0)) tasks::set_keep_above(w0, !above); });
+        MenuItem *m = add(_("Keep on top"), "window", [w0, above] { if (alive(w0)) tasks::set_keep_above(w0, !above); });
         m->checkable = true;
         m->checked = above;
         std::vector<tasks::Window *> wins = r.wins;

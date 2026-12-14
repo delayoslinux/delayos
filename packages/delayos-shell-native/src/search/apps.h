@@ -29,6 +29,8 @@ const std::vector<App> &all();
 const App *find(std::string_view id);
 // first installed id of a key's candidates (Metrics.apps, AL-03: files, store, …); nullptr when none
 const App *resolve_key(std::string_view key, bool respect_hidden = false);
+// a stock app (KCalc, Dolphin …) whose DelayOS stand-in is installed: search lists only the DelayOS one (G30)
+bool shadowed(std::string_view id);
 // a desktop id has a user copy carrying X-DelayOS-HiddenBy=delay-welcome (ST-14)
 bool hidden_by_welcome(std::string_view id);
 // start the app (kioclient exec, like AppLaunch) and count the launch

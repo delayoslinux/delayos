@@ -7,6 +7,7 @@
 #include <pixman.h>
 #include "wl/wl.h"
 
+namespace ds { class TextField; }
 namespace ds::desktop {
 void start();
 // wallpaper.cpp: the image to show on a screen of this size (DT-01/02), "" when none is installed
@@ -21,4 +22,8 @@ void desktop_menu(Output *o, float x, float y);   // CM-50: right-click on the e
 void type_to_search(const char *utf8);             // DT-08: typing on the empty desktop
 void deselect();                                   // left click on the empty desktop
 void backdrop_drop(Surface *s, bool on);           // DT-09: register / unregister a wallpaper as a drop target
+// G18: a rename started from the wallpaper's New menu: the wallpaper has the keyboard, the icon strip the field
+bool icons_key(const KeyEvent &e);                // true: an open rename took the key
+TextField *icons_edit_field();              // the open rename field, nullptr when none
+void backdrop_ime_update();                       // the field changed: tell the IME of each wallpaper
 }

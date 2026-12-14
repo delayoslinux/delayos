@@ -287,8 +287,10 @@ const App *find(std::string_view id) {
     return nullptr;
 }
 
-const App *resolve_key(std::string_view key, bool respect_hidden) {
-    static const struct { const char *key; const char *ids[3]; } table[] = {
+namespace {
+// the DelayOS app first, then the stock ones it stands in for (pins; search shows only the first one installed, G30)
+struct Alt { const char *key; const char *ids[3]; };
+const Alt kAlternatives[] = {
         {"files", {"org.delayos.Files", "org.kde.dolphin"}},
         {"store", {"org.delayos.Store", "org.kde.discover"}},
         {"notepad", {"org.delayos.Notepad", "org.kde.kwrite", "org.kde.kate"}},
@@ -301,8 +303,22 @@ const App *resolve_key(std::string_view key, bool respect_hidden) {
         {"drivers", {"org.delayos.Drivers"}},
         {"welcome", {"org.delayos.Welcome", "org.kde.plasma-welcome"}},
         {"disks", {"org.delayos.Disks", "org.kde.partitionmanager", "gnome-disk-utility"}},
-    };
-    for (auto &e : table) {
+};
+}
+
+bool shadowed(std::string_view id) {
+    // only KCalc for now: the others (Dolphin, Kate, Konsole …) do things ours do not, and are found on purpose
+    for (auto &e : kAlternatives) if (!strcmp(e.key, "calculator"))
+        for (size_t i = 1; i < 3 && e.ids[i]; i++)
+            if (id == e.ids[i]) {
+                for (size_t j = 0; j < i; j++) if (find(e.ids[j])) return true;
+                return false;
+            }
+    return false;
+}
+
+const App *resolve_key(std::string_view key, bool respect_hidden) {
+    for (auto &e : kAlternatives) {
         if (key != e.key) continue;
         for (const char *id : e.ids) {
             if (!id) break;

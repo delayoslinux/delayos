@@ -9,6 +9,7 @@
 #include "core/log.h"
 #include "core/loop.h"
 #include "monitor/monitor.h"
+#include "search/ime.h"
 #include "settings/fswatch.h"
 #include "settings/settings.h"
 #include "ui/surface.h"
@@ -171,9 +172,10 @@ public:
         return s;
     }()) {
         backdrop_drop(this, true);
+        ime::attach(this, [] { return icons_edit_field(); });   // G18: Hangul into a rename the New menu opened
         show();
     }
-    ~Backdrop() override { backdrop_drop(this, false); }
+    ~Backdrop() override { ime::detach(this); backdrop_drop(this, false); }
     void paint(Canvas &c, const Rect &) override {
         int W = c.px(float(w_)), H = c.px(float(h_));
         uint64_t t0 = Loop::now_us();
@@ -205,6 +207,7 @@ public:
         else if (pressed && b == BTN_LEFT) deselect();
     }
     void key(const KeyEvent &e) override {
+        if (icons_key(e)) return;   // an open rename (started from this wallpaper's menu) gets the keys
         if (e.pressed && e.utf8[0] && uint8_t(e.utf8[0]) >= 0x20 && e.utf8[0] != 0x7f && !e.ctrl && !e.alt && !e.super)
             type_to_search(e.utf8);
     }
@@ -213,6 +216,9 @@ private:
 };
 
 monitor::PerOutput<Backdrop> *g_screens;
+}
+void backdrop_ime_update() { if (g_screens) g_screens->each([](Backdrop &b) { ime::update(&b); }); }
+namespace {
 void on_change() { if (g_screens) g_screens->each([](Backdrop &b) { b.recheck(); }); }
 } // namespace
 

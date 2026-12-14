@@ -21,9 +21,12 @@
 #include "wl/wl.h"
 #include "start/applist.h"
 #include "power/powermenu.h"
+#include "power/menu.h"
+#include "bar/bar.h"
 #include "start/recent.h"
 #include "ui/popup.h"
 #include <algorithm>
+#include <memory>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -123,6 +126,7 @@ public:
     }
     void about_to_hide() override {
         power_.close();
+        if (tile_menu_) tile_menu_->dismiss();
         // ST-08: the recommended list is refreshed when Start closes
         Loop::get().defer([this] { docs_ = recent::load(6); doc_lay_ok_ = false; });
         unload::later("start");   // buffers go back 20 s after closing (reopen repaints in ~1 ms)
@@ -210,6 +214,13 @@ public:
                 return;
             }
             if (e.sym == XKB_KEY_Up) { if (srch) list_.move(-1, false); return; }
+            // PgDn/PgUp with the list open: into the list and a page down/up (G11: they went to the empty field)
+            if (all_open_ && !srch && (e.sym == XKB_KEY_Page_Down || e.sym == XKB_KEY_Page_Up)) {
+                set_focus(Focus::List);
+                all_.focus_first();
+                if (e.sym == XKB_KEY_Page_Down) all_.key(e);
+                return;
+            }
             if (tab) {
                 if (srch) list_.move(1, false);
                 else set_focus(Focus::Chip);
@@ -307,6 +318,11 @@ public:
             if (power_.pointer_button(b, pressed, x, y)) return;
             if (!power_.visible()) return;   // that press closed it
         }
+        if (b == 0x111) {   // BTN_RIGHT on a pinned tile: its menu (G11)
+            if (!pressed && pane() == Pane::Home)
+                for (int i = 0; i < pins_shown(); i++) if (tile_hit(i).contains(x, y)) { tile_menu(i, x, y); return; }
+            return;
+        }
         if (b != 0x110) return;
         Pane pn = pane();
         if (pressed) {
@@ -394,6 +410,56 @@ private:
         return d.find_first_not_of(" \t") != std::string::npos;   // ST-10 (includes the composing syllable)
     }
     Pane pane() const { return searching() ? Pane::Results : all_open_ ? Pane::All : Pane::Home; }
+
+    // G11: right-click on a pinned tile: Open, Pin to / Unpin from taskbar (the dock's own list, delayosrc [Dock]).
+    // The dock's menu kind, owned by Start: Start keeps the keyboard and stays open under it
+    std::unique_ptr<s3::Menu> tile_menu_;
+    void tile_menu(int i, float x, float y) {
+        if (i < 0 || i >= int(pins_.size())) return;
+        std::string id = pins_[size_t(i)]->id;
+        auto raw = config::get_list("delayosrc", "Dock", "launchers");
+        std::string want = "applications:" + id + ".desktop";
+        bool pinned = false;
+        for (auto &e : raw) if (e.find(want) != std::string::npos) pinned = true;
+        std::vector<s3::MenuItem> v;
+        s3::MenuItem open;
+        open.text = _("Open"); open.glyph = "window";
+        open.act = [this, i] { launch_pin(i); };
+        v.push_back(std::move(open));
+        s3::MenuItem pin;
+        pin.text = pinned ? _("Unpin from taskbar") : _("Pin to taskbar");
+        pin.glyph = pinned ? "pin-off" : "pin";
+        pin.act = [id, want, pinned] {
+            auto l = config::get_list("delayosrc", "Dock", "launchers");
+            std::vector<std::string> ids;
+            for (auto &e : l) {
+                size_t a = 0;
+                while (a <= e.size()) {
+                    size_t b = e.find(',', a);
+                    if (b == std::string::npos) b = e.size();
+                    std::string s = e.substr(a, b - a);
+                    while (!s.empty() && s.front() == ' ') s.erase(0, 1);
+                    while (!s.empty() && s.back() == ' ') s.pop_back();
+                    if (!s.empty() && s != want) ids.push_back(s);
+                    a = b + 1;
+                }
+            }
+            if (!pinned) ids.push_back(want);
+            std::string out;
+            for (auto &s : ids) { if (!out.empty()) out += ','; out += s; }
+            config::set("delayosrc", "Dock", "launchers", out);
+            bar::config_changed.emit();
+        };
+        v.push_back(std::move(pin));
+        if (!tile_menu_) tile_menu_ = std::make_unique<s3::Menu>();
+        kit::Size sc = kit::screen_of(*this);
+        s3::MenuStyle st = s3::MenuStyle::tray();
+        // output-logical: Start is centred, its bottom 86 px above the screen bottom
+        float ox = (sc.w - kW) / 2 + x, oy = sc.h - 86 - float(h_) + y;
+        int left = int(std::clamp(ox, 8.f, sc.w - st.width - 8));
+        int top = int(std::clamp(oy, 8.f, sc.h - 86 - 12.f - 80.f));
+        tile_menu_->popup(std::move(v), st, LayerSpec::AnchorTop | LayerSpec::AnchorLeft, left, top, this, output(), true);
+    }
 
     kit::Placed placed_;
     void place() {
@@ -611,7 +677,7 @@ private:
             if (cell.y > dirty.y + dirty.h || cell.y + cell.h < dirty.y) continue;
             Rect tile{cell.x + (kCellW - 72) / 2, cell.y + 12, 72, 72};
             if (i == press_tile_) c.round(tile, theme::T::rMd, (p.dark ? Color::white(.12f) : Color::black(.12f)).with_alpha(alpha));
-            else if (i == hover_tile_) c.round(tile, theme::T::rMd, (p.dark ? Color::white(.08f) : Color::black(.06f)).with_alpha(alpha));
+            else if (i == hover_tile_) c.round(tile, theme::T::rMd, (p.dark ? Color::white(.11f) : Color::black(.08f)).with_alpha(alpha));   // G11: .08 was hard to see
             const apps::App *a = pins_[size_t(i)];
             kit::icon_scaled(c, a->icon, cell.x + kCellW / 2, cell.y + 24 + 20, 40, hover_k_[size_t(i)].value(), alpha);
             if (!pin_lay_ok_[i]) {

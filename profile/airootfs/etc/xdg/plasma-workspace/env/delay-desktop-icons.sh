@@ -1,5 +1,5 @@
 if [ -n "$DELAY_STOCK" ]; then return 0; fi  # recovery session: plain KDE
-# "This PC" and "Recycle Bin" on the desktop, top left, as on Windows (round 17; their order: the desktop layout).
+# "This PC" and "Trash" on the desktop, top left, as on Windows (round 17; their order: the desktop layout).
 # Sourced by startplasma before
 # plasmashell starts; once per user (marker in ~/.config/delayosrc: a normal login reads that small file with
 # shell builtins, no process). Icons the
@@ -7,7 +7,8 @@ if [ -n "$DELAY_STOCK" ]; then return 0; fi  # recovery session: plain KDE
 # 딜레이스토어). desktopicons=1: the first two (round 17); =2 adds the Store icon, also for those who had 1;
 # =3: versions 1 and 2 did not expand $HOME of user-dirs.dirs and wrote the icons to ~/$HOME/Desktop, where
 # Plasma never showed them: they move to the real desktop folder. =4 (2026-12-09): no Store icon on the desktop
-# (it is in the Start menu and on the taskbar); the one DelayOS made is removed, a copy the person made stays.
+# (it is in the Start menu and on the taskbar); the one DelayOS made is removed, a copy the person made stays. =5: the
+# trash icon is named "Trash" like in the Files app (was "Recycle Bin").
 _di_cfg="${XDG_CONFIG_HOME:-$HOME/.config}"
 # 주의(성능): 이걸 바꾸면 느려져요 — sed | head 대신 셸 내장 read로 읽어서 로그인할 때마다 프로세스 두 개를 덜 만들어요.
 # the first "desktopicons=<number>" line (was sed | head: two programs and a subshell at every login)
@@ -21,7 +22,7 @@ if [ -r "$_di_cfg/delayosrc" ]; then
         esac
     done < "$_di_cfg/delayosrc"
 fi
-if [ "${_di_v:-0}" -lt 4 ]; then
+if [ "${_di_v:-0}" -lt 5 ]; then
     # the desktop folder from user-dirs.dirs (바탕 화면 on Korean folder names), without starting a process
     _di_dir=$(sed -n 's/^XDG_DESKTOP_DIR="\(.*\)"$/\1/p' "$_di_cfg/user-dirs.dirs" 2>/dev/null)
     _di_dir=${_di_dir:-'$HOME/Desktop'}
@@ -53,7 +54,7 @@ DESK
     [ -e "$_di_dir/trash.desktop" ] || cat > "$_di_dir/trash.desktop" <<'DESK'
 [Desktop Entry]
 Type=Link
-Name=Recycle Bin
+Name=Trash
 Name[ko]=휴지통
 URL=trash:/
 Icon=user-trash-full
@@ -65,8 +66,12 @@ DESK
     if [ -f "$_di_f" ] && grep -qx 'Exec=delay-store' "$_di_f" && grep -qx 'Comment=Get apps and games' "$_di_f"; then
         rm -f "$_di_f"
     fi
+    # =5 (2026-12-14): "Trash", the name the Files app and the desktop menu use (the icon said "Recycle Bin")
+    if [ -f "$_di_dir/trash.desktop" ] && grep -qx 'Name=Recycle Bin' "$_di_dir/trash.desktop"; then
+        sed -i 's/^Name=Recycle Bin$/Name=Trash/' "$_di_dir/trash.desktop"
+    fi
     chmod +x "$_di_dir/this-pc.desktop" 2>/dev/null
-    kwriteconfig6 --file "$_di_cfg/delayosrc" --group Migrations --key desktopicons 4
+    kwriteconfig6 --file "$_di_cfg/delayosrc" --group Migrations --key desktopicons 5
     unset _di_dir _di_bad _di_f
 fi
 unset _di_cfg _di_v _di_l
