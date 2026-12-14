@@ -1,5 +1,6 @@
 // 하는 일: registry.h 의 구현. 표 자체는 registry_data.inc (registry.js 에서 tools/gen-registry.pl 로 만들어요).
 // 부르는 곳: app.cpp.
+#include <algorithm>
 #include "registry.h"
 #include "../common/syskit.h"
 
@@ -61,15 +62,26 @@ Target resolve(std::string_view arg) {
 
 std::vector<Hit> search(std::string_view query) {
     std::vector<Hit> r;
+    std::vector<int> rank;
     std::string q = sk::lower(sk::strip(query));
     if (q.empty()) return r;
     for (auto &row : kRows) {
         std::string t = row.translate ? sk::tr(row.title) : std::string(row.title);
-        if (sk::contains(sk::lower(t), q) || sk::contains(sk::lower(row.keywords), q)) {
-            r.push_back({t, row.page, row.key});
-            if (r.size() == 12) break;
-        }
+        std::string lt = sk::lower(t);
+        int k;
+        if (lt == q) k = 0;                                   // the exact title first
+        else if (sk::starts(lt, q)) k = 1;
+        else if (sk::contains(lt, q)) k = 2;
+        else if (sk::contains(sk::lower(row.keywords), q)) k = 3;
+        else continue;
+        r.push_back({t, row.page, row.key});
+        rank.push_back(k);
     }
-    return r;
+    std::vector<size_t> idx(r.size());
+    for (size_t i = 0; i < idx.size(); i++) idx[i] = i;
+    std::stable_sort(idx.begin(), idx.end(), [&](size_t a, size_t b) { return rank[a] < rank[b]; });
+    std::vector<Hit> o;
+    for (size_t i : idx) { o.push_back(r[i]); if (o.size() == 12) break; }
+    return o;
 }
 } // namespace ds::settings::reg

@@ -226,6 +226,9 @@ def clean(what):
         before = int(before[0]) if before and before[0].isdigit() else 0
         left = 0
         for n in (os.listdir(c) if os.path.isdir(c) else []):
+            ln = n.lower()
+            if not (ln in ("thumbnails", "pip", "yay", "paru", "fontconfig", "nvidia", "amd") or ("cache" in ln and not ln.startswith("delayos") and "kwallet" not in ln)):
+                continue   # only what rebuilds itself, not another app's state
             p = os.path.join(c, n)
             try:
                 if os.path.isdir(p) and not os.path.islink(p):

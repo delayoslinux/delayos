@@ -325,10 +325,17 @@ Json clean(const std::string &what) {
     std::string h = home();
     bool ok = true;
     if (what == "cache") {
-        // 12-14: the whole cache folder (the five named sub-folders are not there on a fresh account)
+        // only what is rebuilt on its own: thumbnails, shader/QML caches, package-helper caches ("*cache*"), no other app's state
         std::string c = h + "/.cache";
         bool left = false;
+        auto safe = [](const std::string &n) {
+            std::string l = lower(n);
+            static const char *const names[] = {"thumbnails", "pip", "yay", "paru", "fontconfig", "nvidia", "amd", "mesa_shader_cache_db_old"};
+            for (const char *x : names) if (l == x) return true;
+            return l.find("cache") != std::string::npos && l.rfind("delayos", 0) != 0 && l.find("kwallet") == std::string::npos;
+        };
         for (auto &n : list_dir(c)) {
+            if (!safe(n)) continue;
             std::string p = c + "/" + n;
             rmtree(p);
             if (access(p.c_str(), F_OK) == 0) left = true;

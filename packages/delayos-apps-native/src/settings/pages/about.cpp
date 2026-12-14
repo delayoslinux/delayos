@@ -1,6 +1,7 @@
 // 하는 일: 설정 › 시스템 › 정보 페이지예요. PC 이름, 프로세서, 메모리, 그래픽, DelayOS 버전을 보여 주고 복사해요.
 // 부르는 곳: app.cpp 가 registry id "about" 으로 만들어요. 뒷단: sb/system.cpp (system.summary). Port of About.qml.
 #include "../widgets.h"
+#include "../s5util.h"
 #include "../components.h"
 #include "ui/edit.h"
 #include <unistd.h>
@@ -96,11 +97,11 @@ public:
         auto *u = b->add<SettingsRow>(tr("업데이트 및 드라이버"));
         u->set_card(true);
         u->set_subtitle_lines(2);
-        u->icon = "view-refresh"; u->chevron = true; u->clicked = [this] { ctx->navigate("update"); };
+        u->tile_icon = s5::tint_name("view-refresh"); u->chevron = true; u->clicked = [this] { ctx->navigate("update"); };
         auto *h = b->add<SettingsRow>(tr("자세한 하드웨어 정보"), tr("PCI, USB, 메모리 및 센서"));
         h->set_card(true);
         h->set_subtitle_lines(2);
-        h->icon = "computer"; h->chevron = true; h->clicked = [this] { ctx->navigate("hwinfo"); };
+        h->tile_icon = s5::tint_name("computer"); h->chevron = true; h->clicked = [this] { ctx->navigate("hwinfo"); };
     }
 
     std::string gpus(const char *sep) const {
@@ -127,7 +128,7 @@ public:
             v_ed->set_text(i["os"].str().empty() ? "DelayOS" : i["os"].str());
             v_ver->set_text(i["osVersion"].str());
             v_kern->set_text(i["kernel"].str());
-            v_desk->set_text("KDE Plasma " + i["plasma"].str() + " · Wayland");
+            v_desk->set_text(access((std::string(getenv("HOME") ? getenv("HOME") : "") + "/.config/delayos/shell-native").c_str(), F_OK) == 0 ? std::string("DelayOS Shell \u00B7 Wayland") : "KDE Plasma " + i["plasma"].str() + " \u00B7 Wayland");
             v_qt->set_text(i["qt"].str());
             v_up->set_text(i["uptime"].str());
         }));

@@ -181,7 +181,7 @@ Json startup() {
             // session plumbing (tray proxy, backup daemon, clock daemon ...) is not something a person starts: hidden here
             static const char *const internal[] = {"gmenudbusmenuproxy.desktop", "kup-daemon.desktop", "org.kde.kclockd-autostart.desktop", "at-spi-dbus-bus.desktop",
                 "baloo_file.desktop", "org.kde.plasma-fallback-session-restore.desktop", "org.kde.plasmashell.desktop", "pam_kwallet_init.desktop",
-                "polkit-kde-authentication-agent-1.desktop", "powerdevil.desktop", "xembedsniproxy.desktop", "xdg-user-dirs.desktop", "org.delayos.Session.desktop"};
+                "polkit-kde-authentication-agent-1.desktop", "powerdevil.desktop", "xembedsniproxy.desktop", "xdg-user-dirs.desktop", "xdg-user-dirs-update-gtk.desktop", "org.delayos.Session.desktop", "delay-shell-native-offer.desktop"};
             bool hide = false;
             for (const char *n : internal) if (b == n) hide = true;
             if (hide) continue;

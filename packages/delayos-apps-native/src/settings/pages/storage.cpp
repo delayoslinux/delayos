@@ -2,6 +2,7 @@
 // 부르는 곳: app.cpp 가 registry id "storage" 로 만들어요. 뒷단: sb/system.cpp (storage, clean), delay-sys-helper clean-cache.
 // Port of Storage.qml.
 #include "../widgets.h"
+#include "../s5util.h"
 
 namespace ds::settings {
 namespace {
@@ -90,21 +91,21 @@ public:
             auto *row = cats->add<SettingsRow>(c["name"].str(), c["size"].str(), g ? ic.substr(2) : "");
             row->set_card(true);
             row->set_subtitle_lines(2);
-            if (!g) row->icon = ic;
+            if (!g) row->tile_icon = s5::tint_name(ic);
             if (key == "cache" || key == "trash" || key == "pkg") {
                 auto *bt = new Button(key == "trash" ? tr("비우기") : tr("정리"));
                 bt->set_enabled(cleaning.empty() || cleaning != key);
-                bt->clicked = [this, key] { clean(key); };
+                bt->clicked = [this, key, bt] { bt->set_enabled(false); clean(key); };   // (fill() here would destroy this very button and the captured key while the click is still running)
                 row->set_control(bt);
             }
         }
         ctx->window()->request_layout();
     }
 
-    void clean(const std::string &key) {
+    void clean(std::string key) {
         if (!cleaning.empty()) return;
         cleaning = key;
-        fill();
+
         if (key == "pkg") {
             ctx->spawn("clean-pkg", {"pkexec", "/usr/lib/delayos/delay-sys-helper", "clean-cache"}, {},
                        guard([this](int rc) {
@@ -119,6 +120,7 @@ public:
             cleaning.clear();
             if (r.has("drives")) s = r;
             fill();
+            load();
             if (!r.has("error") && !(r.has("ok") && !r["ok"].truthy())) ctx->toast(tr("정리했습니다"));
             else ctx->toast(tr("지우지 못했습니다"), "g:cross");
         }));

@@ -2,6 +2,7 @@
 // 부르는 곳: app.cpp 가 registry id "system" 으로 만들어요 (DS_SETTINGS_PAGE). 뒷단: sb/system.cpp.
 // Port of qml/pages/System.qml.
 #include "../components.h"
+#include "../s5util.h"
 #include "ui/edit.h"
 #include "ui/theme.h"
 
@@ -124,7 +125,7 @@ public:
             auto *row = b->add<SettingsRow>(tr(r.title), tr(r.sub), sk::starts(ic, "g:") ? ic.substr(2) : "");
             row->set_card(true);
             row->set_subtitle_lines(2);
-            if (!sk::starts(ic, "g:")) row->icon = ic;
+            if (!sk::starts(ic, "g:")) row->tile_icon = s5::tint_name(ic);
             row->chevron = true;
             std::string to = r.to;
             row->clicked = [this, to] { ctx->navigate(to); };
