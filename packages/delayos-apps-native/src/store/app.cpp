@@ -46,10 +46,16 @@ bool shown(const NavDef &d) {
 
 class NavPill : public u::Widget {
 public:
-    NavPill(const NavDef &d) : def(d) { t_.size = 13; h_.size = 11; fixed_w = 196; }
+    NavPill(const NavDef &d) : def(d) { t_.size = 13; hb_.size = 11; fixed_w = 196; }
     NavDef def;
     bool sel() const { return !def.run && S().view == def.v; }
-    u::Size measure(float) override { return {196, def.hint ? 50.f : 42.f}; }
+    u::Size measure(float) override {
+        if (!def.hint) return {196, 42.f};
+        // the hint wraps under the name instead of being cut off
+        t_.str = T(def.ko);
+        float h = t_.at(scale(), 150).height() + hb_.at(T(def.hint), 148, scale()).height() + 14;
+        return {196, std::max(50.f, h)};
+    }
     bool focusable() const override { return true; }
     void on_hover(bool) override { update(); }
     bool on_press(float, float, int b) override { update(); return b == 0x110; }
@@ -70,19 +76,19 @@ public:
         Color fg = s ? Color::rgb(0xFFFFFF) : t.text2();
         glyph(c, def.icon, rect.x + 16 + 8, rect.y + rect.h / 2, 16, fg);
         t_.str = T(def.ko); t_.weight = s ? ds::Weight::SemiBold : ds::Weight::Normal;
-        h_.str = def.hint ? T(def.hint) : "";
         const ds::TextLayout &tl = t_.at(c.scale(), 150);
         float x = rect.x + 16 + 16 + 12;
         if (def.hint) {
-            const ds::TextLayout &hl = h_.at(c.scale(), 150);
+            const ds::TextBlock &hl = hb_.at(T(def.hint), 148, c.scale());
             float top = rect.y + (rect.h - tl.height() - hl.height()) / 2;
             c.text(tl, x, top + tl.ascent(), s ? Color::rgb(0xFFFFFF) : t.text1());
-            c.text(hl, x, top + tl.height() + hl.ascent(), s ? Color::white(.8f) : t.text3());
+            hl.draw(c, x, top + tl.height(), s ? Color::white(.8f) : t.text3());
         } else c.text(tl, x, rect.y + (rect.h - tl.height()) / 2 + tl.ascent(), s ? Color::rgb(0xFFFFFF) : t.text1());
         if (focus_visible()) ds::theme::focus_ring(c, rect, r);
     }
 private:
-    u::Text t_, h_;
+    u::Text t_;
+    Block hb_;
     void go() {
         if (def.run) sk::detach({def.run});
         else S().pick(def.v);
