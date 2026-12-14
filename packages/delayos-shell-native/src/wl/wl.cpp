@@ -14,8 +14,11 @@
 #include "text-input-unstable-v3-client-protocol.h"
 #include "plasma-window-management-client-protocol.h"
 #include "blur-client-protocol.h"
+#include "keyboard-shortcuts-inhibit-unstable-v1-client-protocol.h"
 
 namespace ds {
+// M17: zwp_keyboard_shortcuts_inhibit_manager_v1 (kept outside Wl: its layout is public ABI); Surface::set_shortcuts_inhibit
+zwp_keyboard_shortcuts_inhibit_manager_v1 *g_shortcuts_inhibit = nullptr;
 
 Wl &Wl::get() { static Wl *w = new Wl; return *w; }   // never destroyed (exit order, G2)
 
@@ -246,6 +249,8 @@ struct WlListeners {
             w.decoration = static_cast<zxdg_decoration_manager_v1 *>(bind(&zxdg_decoration_manager_v1_interface, 1));
         else if (!strcmp(iface, wl_data_device_manager_interface.name))
             w.data_mgr = static_cast<wl_data_device_manager *>(bind(&wl_data_device_manager_interface, 3));
+        else if (!strcmp(iface, zwp_keyboard_shortcuts_inhibit_manager_v1_interface.name))
+            g_shortcuts_inhibit = static_cast<zwp_keyboard_shortcuts_inhibit_manager_v1 *>(bind(&zwp_keyboard_shortcuts_inhibit_manager_v1_interface, 1));
     }
     static void global_remove(void *, wl_registry *, uint32_t name) {
         Wl &w = Wl::get();

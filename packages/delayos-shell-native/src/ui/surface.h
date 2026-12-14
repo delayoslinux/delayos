@@ -116,6 +116,8 @@ public:
     void set_content_zoom(float z);
     float content_zoom() const;
     void set_maximized(bool on);
+    // M17: ask the compositor to pass its own shortcuts (Alt+F4, Meta, …) to this surface while it has the keyboard
+    void set_shortcuts_inhibit(bool on);
     void set_fullscreen(bool on);
     void minimize();
     void set_parent(Surface *p);                             // dialogs: stay above `p`

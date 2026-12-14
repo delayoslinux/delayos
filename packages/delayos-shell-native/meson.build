@@ -50,6 +50,7 @@ protocols = [
   plasma_dir / 'shadow.xml',                         # PW-02: KWin draws the popup shadow
   wp_dir / 'staging/xdg-activation/xdg-activation-v1.xml',   # AL-01: launched apps get the focus
   wp_dir / 'unstable/xdg-decoration/xdg-decoration-unstable-v1.xml',   # libdelayui: the KWin title bar on app windows
+  wp_dir / 'unstable/keyboard-shortcuts-inhibit/keyboard-shortcuts-inhibit-unstable-v1.xml',   # M17: a full-screen editor gets Alt+F4 itself
 ]
 # the interfaces live in libdelayui (public-code: exported), the shell uses its headers
 proto_c = []

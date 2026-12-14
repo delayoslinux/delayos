@@ -15,6 +15,7 @@
 #include "wl/protocols.h"
 #include "fractional-scale-v1-client-protocol.h"
 #include "blur-client-protocol.h"
+#include "keyboard-shortcuts-inhibit-unstable-v1-client-protocol.h"
 #include <vector>
 #include <unordered_map>
 
@@ -28,6 +29,9 @@ struct Bounds { int w = 0, h = 0; bool fresh = false; };
 // before the window had its role (a remembered maximized window)
 static std::unordered_map<const ds::Surface *, std::pair<int, int>> &g_normal = *new std::unordered_map<const ds::Surface *, std::pair<int, int>>;
 static std::unordered_map<const ds::Surface *, bool> &g_want_max = *new std::unordered_map<const ds::Surface *, bool>;
+// M17: keyboard shortcuts inhibitors (nullptr: asked for before the wl_surface exists)
+static std::unordered_map<const ds::Surface *, zwp_keyboard_shortcuts_inhibitor_v1 *> &g_inhibit = *new std::unordered_map<const ds::Surface *, zwp_keyboard_shortcuts_inhibitor_v1 *>;
+namespace ds { extern zwp_keyboard_shortcuts_inhibit_manager_v1 *g_shortcuts_inhibit; }
 static std::unordered_map<const ds::Surface *, Bounds> &g_bounds = *new std::unordered_map<const ds::Surface *, Bounds>;   // never destroyed: a Surface held by an app global dies after us at exit
 // alpha (0..255) of the shadow put in the cut-off bottom corners: about what the Aurorae shadow has at the window edge
 static int corner_shade() {
@@ -113,6 +117,7 @@ Surface::~Surface() {
     if (shadow_) org_kde_kwin_shadow_destroy(shadow_);
     if (frac_) wp_fractional_scale_v1_destroy(frac_);
     if (viewport_) wp_viewport_destroy(viewport_);
+    if (auto it = g_inhibit.find(this); it != g_inhibit.end()) { if (it->second) zwp_keyboard_shortcuts_inhibitor_v1_destroy(it->second); g_inhibit.erase(it); }
     drop_toplevel();
     if (layer_) zwlr_layer_surface_v1_destroy(layer_);
     if (surf_) {
@@ -133,6 +138,7 @@ void Surface::create() {
     pixman_region32_init(&damage_);
     pixman_region32_init(&snap_dirty_);
     for (auto &b : buf_) pixman_region32_init(&b.stale);
+    if (auto it = g_inhibit.find(this); it != g_inhibit.end() && !it->second) { g_inhibit.erase(it); set_shortcuts_inhibit(true); }
     if (w.fractional && w.viewporter) {
         viewport_ = wp_viewporter_get_viewport(w.viewporter, surf_);
         frac_ = wp_fractional_scale_manager_v1_get_fractional_scale(w.fractional, surf_);
@@ -823,3 +829,17 @@ void Surface::idle_fire() {
     s.pending = held;   // the compositor still holds the shown one: on_release frees it
 }
 } // namespace ds
+
+namespace ds {
+void Surface::set_shortcuts_inhibit(bool on) {
+    auto it = g_inhibit.find(this);
+    if (!on) {
+        if (it != g_inhibit.end()) { if (it->second) zwp_keyboard_shortcuts_inhibitor_v1_destroy(it->second); g_inhibit.erase(it); }
+        return;
+    }
+    if (it != g_inhibit.end()) return;
+    Wl &w = Wl::get();
+    if (!g_shortcuts_inhibit || !w.seat) { LOGD("surface: no keyboard shortcuts inhibit"); return; }
+    g_inhibit[this] = surf_ ? zwp_keyboard_shortcuts_inhibit_manager_v1_inhibit_shortcuts(g_shortcuts_inhibit, surf_, w.seat) : nullptr;
+}
+}

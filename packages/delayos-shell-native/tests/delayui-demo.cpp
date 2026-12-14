@@ -758,6 +758,8 @@ int main(int argc, char **argv) {
             tick = [mw] { fprintf(stderr, "size %dx%d\n", mw->width(), mw->height()); Loop::get().after(1000, tick); };
             Loop::get().after(1000, tick);
         }
+        // DELAYUI_DEMO_INHIBIT=1: the compositor's shortcuts (Alt+F4) come to this window (M17); keys are printed
+        if (getenv("DELAYUI_DEMO_INHIBIT")) mw->set_shortcuts_inhibit(true);
         auto *c = column(12);
         c->padding(24, 24);
         c->add<Label>("한글 Hello 0123", 14.f);
