@@ -1440,8 +1440,11 @@ void Bar::place_dock() {
         set_anchor(LayerSpec::AnchorBottom);
         set_margin(0, 0, kDockGap, 0);
     } else {
-        set_anchor(LayerSpec::AnchorBottom | LayerSpec::AnchorLeft);
-        set_margin(0, 0, kDockGap, int(std::lround(x)));
+        // three edges, placed by the side margins: a corner anchor (bottom + left) makes the compositor ignore
+        // the exclusive zone, so at 150 %/200 % maximized windows went under the dock (final ISO retest K4)
+        int l = int(std::lround(x));
+        set_anchor(LayerSpec::AnchorBottom | LayerSpec::AnchorLeft | LayerSpec::AnchorRight);
+        set_margin(0, std::max(0, int(std::lround(W)) - l - int(std::lround(w))), kDockGap, l);
     }
 }
 }
