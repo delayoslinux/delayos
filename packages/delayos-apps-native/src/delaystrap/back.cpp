@@ -1213,7 +1213,10 @@ Json shortcuts() {
     }
     std::map<std::string, std::string> loc;
     bool have = read_entry(APPS_DIR() + "/org.delayos.delaystrap.desktop", loc);
-    res.set("startMenu", !(have && sk::lower(loc["NoDisplay"]) == "true"));
+    // the package (Store) ships the Start entry: run without it there is no entry to show or hide
+    bool pkg = sk::exists(SYS_DESKTOP);
+    res.set("installed", pkg);
+    res.set("startMenu", pkg && !(have && sk::lower(loc["NoDisplay"]) == "true"));
     return res;
 }
 

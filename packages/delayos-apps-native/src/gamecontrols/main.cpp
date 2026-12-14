@@ -775,6 +775,8 @@ public:
         bg = Color{0, 0, 0, 0};
         on_key = [](const KeyEvent &e) {
             if (!e.pressed || !g.editing) return false;
+            // an overlay layer gets no close request from KWin: Alt+F4 here is the editor's Cancel
+            if (e.alt && e.sym == XKB_KEY_F4) { g.pending = -1; g.cancel(); return true; }
             if (e.sym == XKB_KEY_Escape) {
                 if (g.pending >= 0) g.remove_at(g.pending);
                 else g.cancel();
@@ -828,6 +830,9 @@ int main(int argc, char **argv) {
     g.handle(args);
     g.cfg = settings();
     if (!g.editing && !session_pid()) g.no_android = true;     // say why nothing happens, instead of quitting silently
+    if (g.no_android)          // the on-screen notice lasts seconds: also leave it in the notification history
+        sk::detach({"notify-send", "-a", sk::tr("게임 컨트롤"), "-i", "input-gaming", sk::tr("게임 컨트롤"),
+                    sk::tr("Android가 실행 중이 아닙니다. Android 게임을 먼저 여세요.")});
     if (!g.editing) g.show_toast();
     g.reload();                               // also hands the layout to the helper
     Loop::get().after(3000, [] { g.alive(); });

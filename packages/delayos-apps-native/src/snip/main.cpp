@@ -621,8 +621,10 @@ void build() {
     auto *nb = static_cast<Button *>(vc(bar->add<Button>(sk::tr("새 캡처"), [] { E.new_snip(); })));
     nb->variant = Button::Accent; nb->glyph = "plus"; nb->fixed_h = 30;
     static const char *modes[] = {"rect", "free", "window", "full"};
-    auto *md = static_cast<Dropdown *>(vc(bar->add<Dropdown>(std::vector<std::string>{sk::tr("사각형"), sk::tr("자유형"), sk::tr("창"), sk::tr("전체 화면")}, 0,
-                                                              [](int i) { if (i >= 0 && i < 4) E.snip_mode = modes[i]; })));
+    static const char *mode_glyphs[] = {"rect", "lasso", "window", "fullscreen"};     // the capture bar's icons
+    static Dropdown *md = nullptr;
+    md = static_cast<Dropdown *>(vc(bar->add<Dropdown>(std::vector<std::string>{sk::tr("사각형"), sk::tr("자유형"), sk::tr("창"), sk::tr("전체 화면")}, 0,
+                                                              [](int i) { if (i >= 0 && i < 4) { E.snip_mode = modes[i]; md->glyph = mode_glyphs[i]; md->update(); } })));
     md->flat = true; md->glyph = "rect"; md->font_size = 12; md->fixed_w = 130; md->fixed_h = 30;
     static const int delays[] = {0, 3, 5, 10};
     auto *dd = static_cast<Dropdown *>(vc(bar->add<Dropdown>(std::vector<std::string>{sk::tr("지연 없음"), sk::tr("3초 지연"), sk::tr("5초 지연"), sk::tr("10초 지연")}, 0,

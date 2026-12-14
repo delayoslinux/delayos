@@ -979,7 +979,7 @@ void App::page_deploy(Box *b) {
     header(b, tr("리소스 제어"));
     auto *gm = new Button(tr("GameMode 설정"), [this] { Loop::get().defer([this] { go("sober"); }); });
     gm->valign = Align::Center;
-    srow(b, tr("게임 모드"), tr("Sober의 GameMode가 켜져 있으면 게임 동안 DelayOS 게임 모드(성능 전원, 게임 스케줄러, X3D V-Cache 코어 우선, 우선순위 상승)가 적용됩니다."), "gamepad", gm);
+    srow(b, tr("게임 모드"), tr("Sober의 GameMode가 켜져 있으면 게임 동안 DelayOS 게임 모드(성능 전원, 게임 스케줄러, X3D V-Cache 코어 우선, 우선순위 상승)가 적용됩니다."), "gamepad", gm)->set_subtitle_lines(3);     // the longest description of the app
     long cpus = hw["cpus"].i(1), mem = hw["memGB"].i(0);
     auto *cf = new Field(tr("자동"));
     cf->set_text(opt("cpus"));
@@ -1505,21 +1505,25 @@ void App::page_sober(Box *b) {
     const Json &mh = st["mangohud"];
     if (!st["cfgError"].str().empty()) note(b, st["cfgError"].s(), Color::rgb(0xFF6B6B));
     header(b, tr("프리셋"));
-    auto *pr = b->add<EqualRow>(8.f);
+    // two rows of two: four cards in one row left ~150 px of text each, so titles and descriptions were cut
+    EqualRow *rows[2] = {nullptr, nullptr};
+    int ci = 0;
     for (auto &[id, t, d] : std::vector<std::tuple<std::string, std::string, std::string>>{
              {"latency", tr("저지연 (권장)"), tr("Vulkan, 성능 우선 그래픽, 안티앨리어싱·풀 끔, 수직 동기화 끔, GameMode")},
              {"balanced", tr("균형"), tr("Vulkan, Sober 기본 그래픽, 수직 동기화 끔")},
              {"quality", tr("고화질"), tr("Vulkan, 품질 우선 그래픽, MSAA 4x, 수직 동기화 켬")},
              {"potato", tr("저사양"), tr("약한 PC용: 최저 그래픽 단계, 작은 텍스처, 풀·복셀 조명 끔, 메모리 제한")}}) {
+        EqualRow *&pr = rows[ci / 2]; ci++;
+        if (!pr) pr = b->add<EqualRow>(8.f);
         auto *card = pr->add<Card>();
         card->stretch = 1;
-        card->fixed_h = 92;
+        card->fixed_h = 84;
         card->padding(12, 14);
         card->spacing = 4;
         card->clickable = card->hoverable = true;
         card->selected = preset == id;
         auto *hr = hrow(card, 6);
-        txt(hr, t, 13, Weight::SemiBold, Tone::Primary, false);
+        auto *tl = txt(hr, t, 13, Weight::SemiBold, Tone::Primary, false); tl->stretch = 1;
         if (preset == id) { auto *ic = hr->add<Icon>("check", 14); ic->color = theme::get().accent; ic->valign = Align::Center; }
         auto *s = sub(card, d); s->max_lines = 3;
         std::string pid = id;
@@ -1663,7 +1667,10 @@ void App::page_shortcuts(Box *b) {
     }));
     auto *r2 = g->add<SettingsRow>(tr("시작 메뉴 아이콘"), "", "");
     r2->stretch = 1;
-    r2->set_control(toggle(!sc.is_obj() || sc["startMenu"].b(), [this](bool on) { Loop::get().defer([this, on] { dsb::set_start_menu(on); sc = dsb::shortcuts(); rebuild(); }); }));
+    r2->set_control(toggle(sc.is_obj() ? sc["startMenu"].b() : true, [this](bool on) { Loop::get().defer([this, on] { dsb::set_start_menu(on); sc = dsb::shortcuts(); rebuild(); }); }));
+    if (sc.is_obj() && sc["installed"].type() == Json::Bool && !sc["installed"].b()) {     // binary run without the package
+        for (auto *r : {r1, r2}) { r->set_subtitle_lines(2); r->set_subtitle(tr("Store에서 DelayStrap을 설치하면 쓸 수 있습니다")); r->set_enabled(false); }
+    }
 
     header(b, tr("기능 바로 가기"));
     sub(b, tr("바탕화면에 만들어집니다. Roblox Studio는 Sober가 지원하지 않아 없습니다."));

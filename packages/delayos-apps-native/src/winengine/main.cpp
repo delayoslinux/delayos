@@ -315,10 +315,27 @@ struct Engine {
         // Wine's and Proton's own helper processes (desktop/tray, services, the steam.exe stub) are not the program:
         // taking them as "it started" closed this window before a program that then failed could say so
         static const char *sys_exe[] = {"explorer.exe", "services.exe", "winedevice.exe", "plugplay.exe", "svchost.exe",
-                                        "rpcss.exe", "conhost.exe", "start.exe", "steam.exe", "tabtip.exe", "winemenubuilder.exe"};
+                                        "rpcss.exe", "conhost.exe", "start.exe", "steam.exe", "tabtip.exe", "winemenubuilder.exe",
+                                        "xalia.exe", "umu.exe", "control.exe"};   // Proton: accessibility helper, launcher stub; Wine Mono setup
         for (const char *s : sys_exe) if (rc == s) return;
+        // our own windows (the "Try with Wine?" question is a child of delay-open): not the program
+        if (sk::starts(rc, "org.delayos.")) return;
+        // the Windows process behind the window: Wine names it after the .exe (argv[0] "C:\...\good.exe"); Proton's
+        // windows carry "steam_app_*" / "steam_proton" and the Wayland driver none, so the class alone missed them
+        std::string exe;
+        if (wpid > 0) {
+            std::string cl;
+            if (sk::read_file("/proc/" + std::to_string(wpid) + "/cmdline", cl)) {
+                cl = cl.substr(0, cl.find('\0'));
+                size_t s = cl.find_last_of("\\/");
+                exe = sk::lower(s == std::string::npos ? cl : cl.substr(s + 1));
+            }
+        }
+        for (const char *s : sys_exe) if (exe == s) return;
         bool mine = wpid && (wpid == pid || children(pid).count(wpid));
-        bool wineish = sk::ends(rc, ".exe") || sk::contains(rc, "wine");
+        bool wineish = sk::ends(rc, ".exe") || sk::contains(rc, "wine") || sk::starts(rc, "steam_app") ||
+                       sk::starts(rc, "steam_proton") || sk::ends(exe, ".exe");
+        if (getenv("DELAY_ENGINE_DEBUG")) fprintf(stderr, "  exe=%s mine=%d wineish=%d\n", exe.c_str(), int(mine), int(wineish));
         if (mine || wineish) finish();
     }
     void watch_windows() {

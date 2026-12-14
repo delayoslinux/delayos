@@ -243,6 +243,16 @@ bool open_file(const std::string &path, std::string &error) {
     auto ft = run({"xdg-mime", "query", "filetype", path}, 5);
     std::string mime = ft.out;
     while (!mime.empty() && (mime.back() == '\n' || mime.back() == ' ')) mime.pop_back();
+    // Windows programs: xdg-open goes through KIO, which refuses any executable type ("launching executables
+    // is not allowed in this context"); delay-open hands them to the Delay Engine
+    static const char *win_types[] = {"application/x-ms-dos-executable", "application/x-msdownload", "application/x-msi",
+                                      "application/vnd.microsoft.portable-executable", "application/x-ms-installer",
+                                      "application/x-ms-shortcut", "application/x-bat", "application/x-ms-ne-executable"};
+    for (const char *t : win_types)
+        if (mime == t && which("delay-open")) {
+            if (!spawn_detached({"delay-open", path})) { error = tr("앱을 열지 못했어요"); return false; }
+            return true;
+        }
     if (!mime.empty()) {
         auto df = run({"xdg-mime", "query", "default", mime}, 5);
         bool none = df.out.find_first_not_of(" \n\t") == std::string::npos;
