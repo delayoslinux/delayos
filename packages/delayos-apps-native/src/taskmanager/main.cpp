@@ -214,8 +214,10 @@ struct Backend {
                     if (!sk::parse_desktop(d + "/" + fn, e) || sk::eget(e, "Type", "Application") != "Application") continue;
                     App a{fn.substr(0, fn.size() - 8), sk::name_of(e), sk::eget(e, "Icon")};
                     std::string wm = sk::eget(e, "StartupWMClass");
-                    if (!wm.empty()) bw->emplace(sk::lower(wm), a);
-                    bw->emplace(sk::lower(a.id), a);
+                    // M14: a desktop id wins over another entry's StartupWMClass alias (org.delayos.Settings is Settings,
+                    // not the About entry that opens a Settings page with the same window class)
+                    if (!wm.empty() && sk::lower(wm) != sk::lower(a.id)) bw->emplace(sk::lower(wm), a);
+                    (*bw)[sk::lower(a.id)] = a;
                     std::string b = sk::exec_base(e);
                     if (!b.empty() && sk::eget(e, "NoDisplay", "false") != "true") be->emplace(sk::lower(b), a);
                 }
@@ -419,7 +421,7 @@ struct Backend {
     void build_users(std::vector<Row> &out) {
         std::map<std::string, std::vector<const tmgr::Proc *>> users;
         for (auto &p : procs) users[p.user.empty() ? "?" : p.user].push_back(&p);
-        for (auto &[u, ps] : users) out.push_back(make("u:" + u, "proc", 0, u, "user", ps, false, rep1(tr("%d개 프로세스"), std::to_string(ps.size()))));
+        for (auto &[u, ps] : users) out.push_back(make("u:" + u, "proc", 0, u, "user", ps, false, (ps.size() == 1 ? tr("1개 프로세스") : rep1(tr("%d개 프로세스"), std::to_string(ps.size())))));
     }
     void build_apphistory(std::vector<Row> &out) {
         std::unordered_map<int, const tmgr::Proc *> byp;
@@ -716,9 +718,9 @@ public:
     bool hidden(const Col &c) const { return c.role == "cmd" && list->rect.w < 760; }
     float fixed() const { float f = 0; for (auto &c : cols) if (!hidden(c)) f += c.w; return f; }
     // the name column first (N14): in a narrow window (820 px, 150 %) the fixed columns give up to 40 % of their
-    // width so the name column keeps 200 px, instead of the name being cut while 상태 stays wide
+    // width so the name column keeps 220 px, instead of the name being cut while 상태 stays wide
     float shrink() const {
-        float f = fixed(), room = list->rect.w - 8 - 200;
+        float f = fixed(), room = list->rect.w - 8 - 220;
         return f <= 0 || room >= f ? 1.f : std::max(.6f, room / f);
     }
     float colw(const Col &c) const {

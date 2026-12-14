@@ -283,6 +283,7 @@
  "%Y년 %-m월 %-d일 %H:%M": "%B %-d, %Y %H:%M",
  "%d%% 사용됨": "%d%% used",
  "%d개 프로세스": "%d processes",
+ "1개 프로세스": "1 process",
  "%d바이트": "%d bytes",
  "%d시간 %02d분": "%d h %02d min",
  "%d시간 %d분": "%d h %d min",
