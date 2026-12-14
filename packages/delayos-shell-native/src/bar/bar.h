@@ -145,6 +145,8 @@ public:
     // Win+1..9 (GS-08, delay-shell-activate dock-entry N): the N-th app of the dock, 1-based; false = none
     bool activate_entry(unsigned n);
     const std::string &layout_kind() const { return layout_; }
+    void output_changed() override;   // a scale/resolution change: dock position + tray room again (K4)
+    void closed() override;           // KWin closed the layer surface (invalid geometry): made again
     // B-49 auto-hide: the pointer reached the bottom edge / left the dock
     void reveal();
     void sys_hover(bool in);

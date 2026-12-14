@@ -38,6 +38,10 @@ struct WlListeners {
         if (!o->done) {
             o->done = true;
             for (auto &f : Wl::get().on_output_added) f(o);
+        } else {
+            // a later done: scale or resolution changed (the dock's side margins were left from the old width,
+            // KWin closed it as invalid geometry and nothing was reserved any more: retest K4 at 200 %)
+            for (auto &f : Wl::get().on_output_changed) f(o);
         }
     }
     static void out_scale(void *d, wl_output *, int32_t s) { static_cast<Output *>(d)->scale = s; }

@@ -1460,3 +1460,32 @@ float Bar::taskbar_left() const {
     return std::max(0.f, std::min(centred, std::round(limit)));
 }
 }
+
+namespace ds {
+// scale or resolution of this bar's output changed: the narrow-screen dock position (side margins from the
+// logical width) and the tray room are computed again. With the old margins the dock was wider than the
+// screen, KWin closed it as invalid geometry and the strip was no longer reserved (retest K4 at 200 %).
+void Bar::output_changed() {
+    Surface::output_changed();
+    layout();
+    publish_room();
+    invalidate();
+}
+}
+
+namespace ds {
+// KWin closes a layer surface whose geometry does not fit the output ("invalid geometry", e.g. side margins from
+// the old width right after a scale change). The bar then stayed dead: no dock, no reserved strip. Made again with
+// margins from the current width; a few times only, so a geometry that never fits cannot loop.
+void Bar::closed() {
+    static int tries = 0;
+    if (++tries > 5) return;
+    Loop::get().defer([this] {
+        hide();
+        place_dock();
+        show();
+        layout();
+        publish_room();
+    });
+}
+}

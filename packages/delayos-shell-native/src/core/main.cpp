@@ -75,6 +75,9 @@ int main(int argc, char **argv) {
         for (size_t i = 0; i < bars.size(); i++) if (bars[i]->output() == o) { bars.erase(bars.begin() + long(i)); break; }
     });
     for (auto *o : wl.outputs) if (o->done) add(o);
+    wl.on_output_changed.push_back([&bars](Output *o) {
+        for (auto &b : bars) if (b->output() == o) b->output_changed();
+    });
     // LY-03: another layout (taskbar / split / dock) rebuilds every bar, from the loop (not inside the signal)
     bar::config_changed.connect([&bars, add, &wl] {
         if (bars.empty() || bars[0]->layout_kind() == bar::layout_name()) return;

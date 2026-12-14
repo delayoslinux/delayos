@@ -132,6 +132,11 @@ private:
     void start_repeat(const KeyEvent &e);
     void stop_repeat();
     void repeat_tick();
+
+public:
+    // a known output's mode/scale/logical size changed (its next wl_output.done). Last member: apps built against
+    // an older libdelayui keep the offsets of everything above.
+    std::vector<std::function<void(Output *)>> on_output_changed;
 };
 
 } // namespace ds
