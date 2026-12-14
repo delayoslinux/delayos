@@ -48,8 +48,10 @@ class NavPill : public u::Widget {
 public:
     NavPill(const NavDef &d) : def(d) { t_.size = 13; hb_.size = 11; fixed_w = 196; }
     NavDef def;
+    bool compact = false;      // a short window: one line per section, no hint
     bool sel() const { return !def.run && S().view == def.v; }
     u::Size measure(float) override {
+        if (compact) return {196, 36.f};
         if (!def.hint) return {196, 42.f};
         // the hint wraps under the name instead of being cut off
         t_.str = T(def.ko);
@@ -78,7 +80,7 @@ public:
         t_.str = T(def.ko); t_.weight = s ? ds::Weight::SemiBold : ds::Weight::Normal;
         const ds::TextLayout &tl = t_.at(c.scale(), 150);
         float x = rect.x + 16 + 16 + 12;
-        if (def.hint) {
+        if (def.hint && !compact) {
             const ds::TextBlock &hl = hb_.at(T(def.hint), 148, c.scale());
             float top = rect.y + (rect.h - tl.height() - hl.height()) / 2;
             c.text(tl, x, top + tl.ascent(), s ? Color::rgb(0xFFFFFF) : t.text1());
@@ -106,10 +108,17 @@ public:
         relayout();
     }
     void arrange() override {
-        float y = rect.y + 78, x = rect.x + 10;
-        for (auto *p : mains_) { u::Size s = p->measure(196); p->place({x, y, 196, s.h}); y += s.h + 4; }
-        if (!mores_.empty()) y += 14 + 14 + 6;
-        for (auto *p : mores_) { u::Size s = p->measure(196); p->place({x, y, 196, s.h}); y += s.h + 4; }
+        float x = rect.x + 10, y = 0;
+        // the sections with their hints; when they do not fit under the header, one line each
+        for (int pass = 0; pass < 2; ++pass) {
+            for (auto *p : mains_) p->compact = pass == 1;
+            for (auto *p : mores_) p->compact = pass == 1;
+            y = rect.y + 78;
+            for (auto *p : mains_) { u::Size s = p->measure(196); p->place({x, y, 196, s.h}); y += s.h + 4; }
+            if (!mores_.empty()) y += 14 + 14 + 6;
+            for (auto *p : mores_) { u::Size s = p->measure(196); p->place({x, y, 196, s.h}); y += s.h + 4; }
+            if (y - 4 <= rect.y + rect.h - 8) break;
+        }
         nav_bottom_ = y - 4;
     }
     void paint(Canvas &c, const Rect &d) override {
