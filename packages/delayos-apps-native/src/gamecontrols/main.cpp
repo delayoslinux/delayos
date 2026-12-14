@@ -356,6 +356,7 @@ struct GC {
     void place(float x, float y);
     void set_key(const std::string &name);
     void remove_at(int i);
+    bool no_android = false;     // started with Android not running: the toast says so, then the overlay quits
     void show_toast();
     void toast_tick();
     void alive();
@@ -408,7 +409,7 @@ public:
             c.border(r, 0, 1, accent());
         }
         bool show = g.cfg["showKeys"].type() != Json::Bool || g.cfg["showKeys"].b();
-        if ((show && !g.off()) || g.editing) paint_chips(c);
+        if ((show && !g.off() && !g.no_android) || g.editing) paint_chips(c);   // no game to put them on: the notice only
         if (g.editing) { paint_bar(c); paint_hint(c); }
         if (g.toast_op > 0) paint_toast(c);
     }
@@ -507,12 +508,13 @@ public:
                       : g.tool == "remove" ? sk::tr("지울 버튼을 클릭하세요.") : sk::tr("게임에서 버튼을 둘 곳을 클릭하세요.");
         hint_t.set(c, s, 13, Weight::Normal);
         float w = hint_t.width() + 32;
-        Rect r{std::round((rect.w - w) / 2), rect.h - 90, w, 33};
+        Rect r{std::round((rect.w - w) / 2), rect.h - 112, w, 33};     // clear of the floating dock (it sat 3 px over its top)
         pill(c, r, 16.5f);
         hint_t.draw(c, r.x + 16, r.y, 33, TEXT1);
     }
     void paint_toast(Canvas &c) {
-        std::string s = g.off() ? sk::tr("게임 컨트롤이 꺼져 있습니다. 설정 > 키 매핑에서 켤 수 있습니다.")
+        std::string s = g.no_android ? sk::tr("Android가 실행 중이 아닙니다. Android 게임을 먼저 여세요.")
+                      : g.off() ? sk::tr("게임 컨트롤이 꺼져 있습니다. 설정 > 키 매핑에서 켤 수 있습니다.")
                                 : sk::tr("게임 컨트롤 켜짐. Alt는 마우스를 풀고, F12는 끄고, Win+Shift+G는 편집합니다.");
         toast_t.set(c, s, 13, Weight::Normal);
         float w = std::max(528.f, toast_t.width() + 60);
@@ -697,7 +699,7 @@ void GC::toast_tick() {
     } else {
         toast_op = 0;
         redraw();
-        if (off()) app::quit();
+        if (off() || no_android) app::quit();
         return;
     }
     redraw();
@@ -709,7 +711,7 @@ void GC::toast_tick() {
 void GC::alive() {
     Loop::get().after(3000, [] { g.alive(); });
     if (!(spid && is_session(spid))) spid = session_pid();
-    if (!spid) { if (!editing) app::quit(); return; }
+    if (!spid) { if (!editing && !no_android) app::quit(); return; }     // no_android: the toast quits when it ends
     sd_bus *b = bus::session();
     if (!b || alive_busy) return;
     alive_busy = true;
@@ -825,6 +827,7 @@ int main(int argc, char **argv) {
     g.setup_kwin();
     g.handle(args);
     g.cfg = settings();
+    if (!g.editing && !session_pid()) g.no_android = true;     // say why nothing happens, instead of quitting silently
     if (!g.editing) g.show_toast();
     g.reload();                               // also hands the layout to the helper
     Loop::get().after(3000, [] { g.alive(); });

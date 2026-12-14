@@ -98,6 +98,7 @@ Dropdown *dropdown(std::vector<std::string> items, int cur, std::function<void(i
 }
 SettingsRow *srow(Box *b, const std::string &title, const std::string &subtitle, const std::string &glyph, Widget *ctl = nullptr) {
     auto *r = b->add<SettingsRow>(title, subtitle, glyph);
+    r->set_subtitle_lines(2);     // SRow: a long description wraps once instead of being cut at the default size
     if (ctl) r->set_control(ctl);
     return r;
 }
@@ -216,6 +217,24 @@ struct Backdrop : Stack {
 };
 
 // ---------------------------------------------------------------- the launcher state (main.qml)
+// A row whose children all get the same width (the preset cards: by content they came out unequal)
+class EqualRow : public Box {
+public:
+    explicit EqualRow(float gap) : Box(Box::Row, gap) {}
+    Size measure(float avail_w) override {
+        int n = int(children().size());
+        float h = 0, cw = n ? (avail_w - spacing * (n - 1)) / n : 0;
+        for (auto *c : children()) h = std::max(h, c->fixed_h > 0 ? c->fixed_h : c->measure(cw).h);
+        return {avail_w, h};
+    }
+    void arrange() override {
+        int n = int(children().size());
+        if (!n) return;
+        float cw = (rect.w - spacing * (n - 1)) / n, x = rect.x;
+        for (auto *c : children()) { c->place({std::round(x), rect.y, std::round(x + cw) - std::round(x), rect.h}); x += cw + spacing; }
+    }
+};
+
 struct NavE { const char *id, *t, *glyph; };
 struct NavG { const char *g; std::vector<NavE> items; };
 const std::vector<NavG> NAV = {
@@ -584,7 +603,9 @@ void App::build_sidebar() {
         if (more) {
             auto *hw = sidebar->add<Box>(Box::Row);
             hw->pad[0] = 8;
-            auto *hb = hw->add<Button>(tr(g.g) + (open ? "  ˄" : "  ˅"), [this] { more_open = !more_open; rebuild(); });
+            // a real chevron glyph (the text carets ˄ ˅ were a few px tall)
+            auto *hb = hw->add<Button>(tr(g.g), [this] { more_open = !more_open; rebuild(); });
+            hb->glyph = open ? "chevron-up" : "chevron-down";
             hb->variant = Button::Ghost;
             hb->halign = Align::Start;
             hb->font_size = 12;
@@ -598,7 +619,7 @@ void App::build_sidebar() {
             std::string id = e.id;
             auto *n = sidebar->add<NavItem>(tr(e.t), e.glyph, [this, id] { go(id); });
             n->settings_style = true;
-            n->selected = page == id;
+            n->selected = query.empty() && page == id;     // a search shows no page as the current one
             n->fixed_h = 36;
         }
     }
@@ -688,7 +709,10 @@ void App::page_search(Box *b) {
         if (!sk::contains(sk::lower(w), q)) continue;
         n++;
         std::string pid = id;
-        auto *r = srow(b, title_of(id), w, "");
+        // the page and where it is in the sidebar, as the glyph and group (not the search words themselves)
+        std::string grp, gl;
+        for (auto &g : NAV) for (auto &e : g.items) if (pid == e.id) { grp = tr(g.g); gl = e.glyph; }
+        auto *r = srow(b, title_of(id), grp, gl);
         r->chevron = true;
         r->clicked = [this, pid] { Loop::get().defer([this, pid] { query.clear(); search->set_text(""); go(pid); }); };
     }
@@ -1068,8 +1092,12 @@ void App::page_deploy(Box *b) {
 void App::page_look(Box *b) {
     auto ut = [this](const char *k) { std::string key = k; return toggle(ui[k].b(), [this, key](bool on) { Loop::get().defer([this, key, on] { set_ui(key, on); }); }); };
     header(b, tr("배경 및 UI"));
-    srow(b, tr("배경 눈 효과"), tr("배경에 눈이 은은하게 내립니다"), "sun", ut("snow"));
-    srow(b, tr("그러데이션 움직임"), tr("강조색 빛이 마우스 포인터를 따라 움직입니다"), "contrast", ut("glow"));
+    // a low-end PC (hardware tier low/potato) never draws these: say so, instead of a toggle that seems to do nothing
+    std::string off = tr("이 PC는 저사양 모드라 효과가 꺼져 있습니다");
+    auto *t_snow = ut("snow"), *t_glow = ut("glow");
+    if (low_end()) { t_snow->set_enabled(false); t_glow->set_enabled(false); }
+    srow(b, tr("배경 눈 효과"), low_end() ? off : tr("배경에 눈이 은은하게 내립니다"), "sun", t_snow);
+    srow(b, tr("그러데이션 움직임"), low_end() ? off : tr("강조색 빛이 마우스 포인터를 따라 움직입니다"), "contrast", t_glow);
     srow(b, tr("부드러운 스크롤"), tr("마우스 휠 스크롤에 애니메이션을 적용합니다"), "swap", ut("smooth"));
     std::string bg = ui["bg"].str();
     auto *ctl = row(8);
@@ -1242,7 +1270,7 @@ void App::page_flagset(Box *b) {
         s->changed = [l](float v) { l->set_text(std::to_string((int)std::lround(v))); };
         s->released = [commit_fn](float v) { Loop::get().defer([commit_fn, v] { commit_fn((int)std::lround(v)); }); };
         auto *ab = button(r, tr("자동"), [autofn] { Loop::get().defer(autofn); });
-        ab->set_enabled(h);
+        ab->set_visible(h);    // only while a value is set: at auto the label already says "자동" (it showed twice)
         return r;
     };
     srow(b, tr("그래픽 품질 단계 고정"), tr("0~21. 자동이 아니면 게임 안의 그래픽 슬라이더와 시야 거리를 대신합니다"), "monitor",
@@ -1477,7 +1505,7 @@ void App::page_sober(Box *b) {
     const Json &mh = st["mangohud"];
     if (!st["cfgError"].str().empty()) note(b, st["cfgError"].s(), Color::rgb(0xFF6B6B));
     header(b, tr("프리셋"));
-    auto *pr = hrow(b);
+    auto *pr = b->add<EqualRow>(8.f);
     for (auto &[id, t, d] : std::vector<std::tuple<std::string, std::string, std::string>>{
              {"latency", tr("저지연 (권장)"), tr("Vulkan, 성능 우선 그래픽, 안티앨리어싱·풀 끔, 수직 동기화 끔, GameMode")},
              {"balanced", tr("균형"), tr("Vulkan, Sober 기본 그래픽, 수직 동기화 끔")},
@@ -1719,6 +1747,7 @@ void App::page_shortcuts(Box *b) {
 }
 
 void App::page_news(Box *b) {
+    if (news.items().empty()) { sub(b, tr("아직 소식이 없습니다")); return; }
     for (auto &n : news.items()) {
         if (!n.is_obj()) continue;
         auto *c = b->add<Card>();

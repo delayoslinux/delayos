@@ -63,8 +63,26 @@ struct Editor {
     void set_zoom(float z);
     void copy_out();
     void save_as();
-    void undo() { if (strokes.empty()) return; redo_stack.push_back(strokes.back()); strokes.pop_back(); refresh(); }
-    void redo() { if (redo_stack.empty()) return; strokes.push_back(redo_stack.back()); redo_stack.pop_back(); refresh(); }
+    // A crop is a step of the history like a stroke: a "__crop__" entry (pts[0] = the offset) whose picture before
+    // (undo) or after (redo) waits in crop_undo / crop_redo; the ink moves with the picture
+    std::vector<Img> crop_undo, crop_redo;
+    static bool is_crop(const Stroke &s) { return s.tool == "__crop__"; }
+    void shift_ink(float dx, float dy) { for (auto &s : strokes) if (!is_crop(s)) for (auto &p : s.pts) { p.x += dx; p.y += dy; } }
+    void forget_redo() { redo_stack.clear(); crop_redo.clear(); }
+    std::vector<Stroke> ink() const { std::vector<Stroke> v; for (auto &s : strokes) if (!is_crop(s)) v.push_back(s); return v; }
+    void crop_to(float x, float y, float w, float h);
+    void undo() {
+        if (strokes.empty()) return;
+        Stroke s = strokes.back(); strokes.pop_back();
+        if (is_crop(s) && !crop_undo.empty()) { crop_redo.push_back(image); image = crop_undo.back(); crop_undo.pop_back(); shift_ink(s.pts[0].x, s.pts[0].y); fit(); }
+        redo_stack.push_back(s); refresh();
+    }
+    void redo() {
+        if (redo_stack.empty()) return;
+        Stroke s = redo_stack.back(); redo_stack.pop_back();
+        if (is_crop(s) && !crop_redo.empty()) { crop_undo.push_back(image); image = crop_redo.back(); crop_redo.pop_back(); shift_ink(-s.pts[0].x, -s.pts[0].y); fit(); }
+        strokes.push_back(s); refresh();
+    }
     void set_tool(const std::string &t);
     void more_menu();
     bool key(const KeyEvent &e);
@@ -124,9 +142,9 @@ public:
     }
     void apply_crop() {
         float z = E.zoom;
-        if (cx <= 1 && cy <= 1 && cw >= dw() - 1 && ch >= dh() - 1) E.has_crop = false;
-        else { E.has_crop = true; E.crop[0] = std::round(cx / z); E.crop[1] = std::round(cy / z); E.crop[2] = std::round(cw / z); E.crop[3] = std::round(ch / z); }
+        bool whole = cx <= 1 && cy <= 1 && cw >= dw() - 1 && ch >= dh() - 1;
         E.set_tool("");
+        if (!whole) E.crop_to(std::round(cx / z), std::round(cy / z), std::round(cw / z), std::round(ch / z));
     }
 
     void arrange() override {
@@ -198,8 +216,10 @@ public:
             bool hl = st.tool == "highlighter";
             c.stroke(p, st.width * E.zoom, hl ? st.color.with_alpha(.4f) : st.color, hl ? Cap::Square : Cap::Round);
         };
-        for (auto &st : E.strokes) draw(st);
+        c.push_clip({x, y, dw(), dh()});    // ink beyond a crop stays off the grey around the picture
+        for (auto &st : E.strokes) if (!Editor::is_crop(st)) draw(st);
         if (drawing) draw(live);
+        c.pop_clip();
         float w = dw(), h = dh();
         auto shade = [&](float rx, float ry, float rw, float rh, Color col) {
             c.fill({x, y, w, ry}, col);
@@ -280,10 +300,11 @@ public:
     void erase(Pt p) {
         size_t before = E.strokes.size();
         E.strokes.erase(std::remove_if(E.strokes.begin(), E.strokes.end(), [&](const Stroke &s) {
+            if (Editor::is_crop(s)) return false;
             for (auto &q : s.pts) if (std::hypot(q.x - p.x, q.y - p.y) < s.width / 2 + 8 / E.zoom) return true;
             return false;
         }), E.strokes.end());
-        if (E.strokes.size() != before) { E.redo_stack.clear(); E.refresh(); }
+        if (E.strokes.size() != before) { E.forget_redo(); E.refresh(); }
     }
 
     bool on_press(float x, float y, int b) override {
@@ -325,7 +346,7 @@ public:
     }
     void on_release(float, float, int) override {
         drag_h = -1; panning = false;
-        if (drawing) { drawing = false; E.strokes.push_back(std::move(live)); live = {}; E.redo_stack.clear(); E.refresh(); }
+        if (drawing) { drawing = false; E.strokes.push_back(std::move(live)); live = {}; E.forget_redo(); E.refresh(); }
     }
     void on_move(float, float) override { if (E.tool == "crop") update(); }
     bool on_scroll(float dx, float dy) override {
@@ -390,12 +411,50 @@ void Editor::fit() {
     refresh();
 }
 
+// ---------------------------------------------------------------- delayed snip: the seconds left, in the middle of
+// the screen (a click-through overlay, gone 150 ms before the picture is taken so it is never in it)
+class CountView : public Widget {
+public:
+    int n = 0;
+    TextLayout t;
+    void paint(Canvas &c, const Rect &) override {
+        float s = c.scale();
+        std::string txt = std::to_string(n);
+        if (!t.same(txt, 34, Weight::SemiBold, s)) t.set(txt, 34, Weight::SemiBold, s);
+        Rect r{std::round(rect.x + rect.w / 2 - 44), std::round(rect.y + rect.h / 2 - 44), 88, 88};
+        c.round(r, 44, Color::black(.6f));
+        c.text(t, std::round(r.x + (r.w - t.width()) / 2), std::round(r.y + (r.h - t.ascent()) / 2 + t.ascent() - 2), Color::white(1));
+    }
+};
+struct Countdown {
+    Window *win = nullptr;          // made once, then only shown and hidden
+    CountView *view = nullptr;
+    int run = 0;                    // timers of an earlier countdown do nothing
+    void start(int secs) {
+        if (!win) {
+            win = new Window(sk::tr("캡처 도구 오버레이"), Window::FullScreenOverlay, false);
+            win->set_input_passthrough(true);
+            view = new CountView;
+            win->set_root(view);
+        }
+        int id = ++run;
+        view->n = secs;
+        view->update();
+        win->show();
+        for (int k = 1; k < secs; k++)
+            Loop::get().after(k * 1000, [this, id, secs, k] { if (id == run) { view->n = secs - k; view->update(); } });
+        Loop::get().after(secs * 1000 - 150, [this, id] { if (id == run) win->hide(); });
+    }
+};
+Countdown g_count;
+
 void Editor::new_snip() {
     if (busy) return;
     busy = true;
     bool was = w->visible();
     w->hide();
     // 250 ms more when the window was up: the grab comes after it is gone
+    if (delay > 0) g_count.start(delay);
     snip::grab(delay * 1000 + (was ? 250 : 0), [this](Img img, std::string msg) {
         busy = false;
         if (!img) { w->show(); w->toast(msg, "x-circle"); return; }
@@ -407,7 +466,7 @@ void Editor::new_snip() {
 
 void Editor::load(Img img) {
     image = img;
-    strokes.clear(); redo_stack.clear(); has_crop = false;
+    strokes.clear(); forget_redo(); crop_undo.clear(); has_crop = false;
     zoom = 1;
     if (tool == "crop") tool = "";
     w->show();
@@ -415,6 +474,24 @@ void Editor::load(Img img) {
     fit();
     refresh();
     publish(img);
+}
+
+void Editor::crop_to(float x, float y, float cw, float ch) {
+    if (!image || cw < 1 || ch < 1) return;
+    float cr[4] = {x, y, cw, ch};
+    Img out = snip::compose(image, {}, cr);
+    if (!out) return;
+    crop_undo.push_back(image);
+    image = out;
+    shift_ink(-x, -y);
+    Stroke mark;
+    mark.tool = "__crop__";
+    mark.pts.push_back({x, y});
+    strokes.push_back(mark);
+    forget_redo();
+    has_crop = false;
+    fit();
+    refresh();
 }
 
 void Editor::publish(Img img) {
@@ -436,7 +513,7 @@ void Editor::publish(Img img) {
 void Editor::copy_out() {
     if (!image) return;
     Img img = image;
-    auto st = strokes;
+    auto st = ink();
     float cr[4] = {crop[0], crop[1], has_crop ? crop[2] : 0, has_crop ? crop[3] : 0};
     std::vector<float> crv(cr, cr + 4);
     auto *out = new std::string;
@@ -451,7 +528,10 @@ void Editor::save_as() {
     portal::ChooserOptions o;
     o.title = sk::tr("다른 이름으로 저장");
     o.save = true;
-    o.current_folder = snip::pictures_dir();
+    // the same name and folder as the automatic copy (사진 › 스크린샷, "스크린샷 <date time>"): one Enter saves
+    std::string sug = snip::auto_path();
+    if (!sug.empty()) { o.current_folder = sk::dirname(sug); o.current_name = sk::basename(sug); }
+    else o.current_folder = snip::pictures_dir();
     o.filters = {{sk::tr("PNG 이미지 (*.png)"), {"*.png"}}, {sk::tr("JPEG 이미지 (*.jpg)"), {"*.jpg"}}};
     portal::choose_file(o, [this](std::vector<std::string> uris) {
         if (uris.empty() || !image) return;
@@ -460,7 +540,7 @@ void Editor::save_as() {
         std::string base = sk::basename(p);
         if (base.find('.') == std::string::npos) p += ".png";      // defaultSuffix
         Img img = image;
-        auto st = strokes;
+        auto st = ink();
         std::vector<float> crv = {crop[0], crop[1], has_crop ? crop[2] : 0, has_crop ? crop[3] : 0};
         auto *ok = new bool(false);
         sk::work::run([img, st, crv, p, ok] { *ok = snip::save_file(snip::compose(img, st, crv.data()), p, 6); }, [this, ok] {
@@ -477,7 +557,7 @@ void Editor::more_menu() {
     open.fn = [this] { proc::detach({"xdg-open", sk::dirname(last_saved)}); };
     items.push_back(open);
     MenuItem colours;
-    colours.text = sk::tr("펜 색");
+    colours.text = sk::tr("펜 색"); colours.glyph = "pen";      // a glyph like its neighbours: the text lines up
     struct C { const char *ko; uint32_t rgb; bool accent; };
     for (C c : {C{"강조 색", 0, true}, C{"검정", 0x111111, false}, C{"흰색", 0xFFFFFF, false}, C{"빨강", 0xE5484D, false},
                 C{"파랑", 0x3E7BFA, false}, C{"초록", 0x30A46C, false}}) {
@@ -490,8 +570,12 @@ void Editor::more_menu() {
     }
     items.push_back(colours);
     MenuItem clear;
-    clear.text = sk::tr("잉크 모두 지우기"); clear.glyph = "trash"; clear.enabled = !strokes.empty();
-    clear.fn = [this] { redo_stack.clear(); strokes.clear(); refresh(); };
+    clear.text = sk::tr("잉크 모두 지우기"); clear.glyph = "trash"; clear.enabled = !ink().empty();
+    clear.fn = [this] {    // the ink only: a crop stays (and stays undoable)
+        forget_redo();
+        strokes.erase(std::remove_if(strokes.begin(), strokes.end(), [](const Stroke &s) { return !is_crop(s); }), strokes.end());
+        refresh();
+    };
     items.push_back(clear);
     Menu::popup(w, more->rect.x - 180, more->rect.y + more->rect.h + 2, items);
 }
@@ -532,7 +616,7 @@ void build() {
     bar->pad[1] = 8; bar->pad[3] = 8;
     auto vc = [](Widget *x) { x->valign = Align::Center; return x; };
     E.back = static_cast<IconButton *>(vc(bar->add<IconButton>("arrow-left", [] {
-        E.image = nullptr; E.strokes.clear(); E.has_crop = false; E.refresh();
+        E.image = nullptr; E.strokes.clear(); E.forget_redo(); E.crop_undo.clear(); E.has_crop = false; E.refresh();
     }, sk::tr("뒤로"))));
     auto *nb = static_cast<Button *>(vc(bar->add<Button>(sk::tr("새 캡처"), [] { E.new_snip(); })));
     nb->variant = Button::Accent; nb->glyph = "plus"; nb->fixed_h = 30;
@@ -543,7 +627,7 @@ void build() {
     static const int delays[] = {0, 3, 5, 10};
     auto *dd = static_cast<Dropdown *>(vc(bar->add<Dropdown>(std::vector<std::string>{sk::tr("지연 없음"), sk::tr("3초 지연"), sk::tr("5초 지연"), sk::tr("10초 지연")}, 0,
                                                               [](int i) { if (i >= 0 && i < 4) E.delay = delays[i]; })));
-    dd->flat = true; dd->glyph = "timer"; dd->font_size = 12; dd->fixed_w = 118; dd->fixed_h = 30;
+    dd->flat = true; dd->glyph = "timer"; dd->font_size = 12; dd->fixed_w = 118; dd->fixed_h = 30;   // no room to spare in the toolbar: the en labels are short ("3 s"; the timer glyph says delay)
     auto sep = [&] { auto *s = bar->add<Separator>(); s->fixed_w = 1; s->fixed_h = 22; s->valign = Align::Center; };
     sep();
     auto tile = [&](const char *t, const char *g, const char *tip, std::function<Color()> col) {

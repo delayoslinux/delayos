@@ -294,6 +294,8 @@ void Overlay::release() {
     } else if (mode == "free" && points.size() > 2) {
         float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
         for (auto &p : points) { x0 = std::min(x0, p.x); y0 = std::min(y0, p.y); x1 = std::max(x1, p.x); y1 = std::max(y1, p.y); }
+        // a line or a dot (no area): start again, as a too small rectangle does, never a 1 px tall picture
+        if (x1 - x0 < 3 || y1 - y0 < 3) { points.clear(); repaint(); return; }
         std::vector<Pt> poly = points;
         finish(x0, y0, x1 - x0, y1 - y0, &poly);
     } else if (mode == "free") {

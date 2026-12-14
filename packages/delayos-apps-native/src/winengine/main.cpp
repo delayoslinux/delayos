@@ -312,6 +312,11 @@ struct Engine {
         if (state == "done" || state == "error" || !pid || wpid == getpid()) return;
         std::string rc = sk::lower(rclass);
         if (sk::starts(rc, "wineboot") || sk::starts(rc, "winetricks") || sk::starts(rc, "zenity") || sk::strip(caption) == "Wine") return;
+        // Wine's and Proton's own helper processes (desktop/tray, services, the steam.exe stub) are not the program:
+        // taking them as "it started" closed this window before a program that then failed could say so
+        static const char *sys_exe[] = {"explorer.exe", "services.exe", "winedevice.exe", "plugplay.exe", "svchost.exe",
+                                        "rpcss.exe", "conhost.exe", "start.exe", "steam.exe", "tabtip.exe", "winemenubuilder.exe"};
+        for (const char *s : sys_exe) if (rc == s) return;
         bool mine = wpid && (wpid == pid || children(pid).count(wpid));
         bool wineish = sk::ends(rc, ".exe") || sk::contains(rc, "wine");
         if (mine || wineish) finish();
@@ -562,9 +567,9 @@ struct Apps {
         proc::spawn({"pkexec", "/usr/lib/delayos/delay-sys-helper", "proton-install"}, std::move(o));
     }
 };
+static Apps a;   // the settings window (one per session: main() hands later starts to it)
 
 int run_settings() {
-    static Apps a;
     a.proton = proton_present();
     auto *w = new Window(sk::tr("앱별 실행 방식"), "org.delayos.WinEngine", 600, 460);
     a.w = w;
@@ -716,7 +721,16 @@ int main(int argc, char **argv) {
     }
     std::string ac = (mode == "open" && !has("--force")) ? anticheat_of(path) : "";
     if (!app::init(argc, argv, nullptr)) return 1;
-    if (mode == "settings") return run_settings();
+    if (mode == "settings") {
+        // one settings window: the tray's Windows button and the Start entry bring the open one forward
+        if (sk::instance::forward("org.delayos.WinEngine.settings", args)) return 0;
+        sk::instance::listen("org.delayos.WinEngine.settings", [](std::vector<std::string>, std::string token) {
+            if (a.w) a.w->activate(token);
+        });
+        int rc = run_settings();
+        sk::instance::release();
+        return rc;
+    }
     if (mode == "fallback") return run_fallback(path);
     return run_open(path, ac);
 }

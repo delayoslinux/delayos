@@ -142,7 +142,7 @@ Img compose(const Img &src, const std::vector<Stroke> &strokes, const float cr[4
     if (!strokes.empty()) {
         Canvas c(img, 1.f);
         for (auto &s : strokes) {
-            if (s.pts.empty()) continue;
+            if (s.pts.empty() || s.tool == "__crop__") continue;   // a crop step of the history, not ink
             bool hl = s.tool == "highlighter";
             std::vector<Pt> pts = s.pts;
             if (pts.size() == 1) pts.push_back({pts[0].x + .1f, pts[0].y});
