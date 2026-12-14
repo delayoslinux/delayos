@@ -8,6 +8,7 @@
 #include <cerrno>
 #include <cmath>
 #include <cstdio>
+#include <cctype>
 #include <cstring>
 #include <ctime>
 #include <fcntl.h>
@@ -86,11 +87,39 @@ std::string pyfmt_impl(std::string_view f, Get get) {
     return out;
 }
 } // namespace
+// "을(를)" -> 을 or 를 by the last sound before it (quotes and brackets are skipped); other particles are not used in our texts
+std::string josa(std::string s) {
+    static const std::string key = "을(를)";
+    size_t p;
+    size_t from = 0;
+    while ((p = s.find(key, from)) != std::string::npos) {
+        size_t e = p;
+        // skip closing marks backwards (UTF-8: ” = E2 80 9D, ’ = E2 80 99, ) ] " ')
+        for (;;) {
+            if (e >= 3 && (unsigned char)s[e - 3] == 0xE2 && (unsigned char)s[e - 2] == 0x80 && ((unsigned char)s[e - 1] == 0x9D || (unsigned char)s[e - 1] == 0x99)) { e -= 3; continue; }
+            if (e >= 1 && strchr("\")]'>", s[e - 1])) { e--; continue; }
+            break;
+        }
+        bool batchim = true;   // unknown: "을"
+        if (e >= 3 && (unsigned char)s[e - 3] >= 0xEA && (unsigned char)s[e - 3] <= 0xED) {   // a Hangul syllable (3 bytes)
+            unsigned cp = ((unsigned char)s[e - 3] & 0x0F) << 12 | ((unsigned char)s[e - 2] & 0x3F) << 6 | ((unsigned char)s[e - 1] & 0x3F);
+            if (cp >= 0xAC00 && cp <= 0xD7A3) batchim = (cp - 0xAC00) % 28 != 0;
+        } else if (e >= 1) {
+            char c = (char)tolower((unsigned char)s[e - 1]);
+            if (c >= '0' && c <= '9') batchim = !strchr("2459", c);
+            else if (c >= 'a' && c <= 'z') batchim = !strchr("aeiouwyh", c);
+        }
+        s.replace(p, key.size(), batchim ? "을" : "를");
+        from = p + 3;
+    }
+    return s;
+}
+
 std::string pyfmt(std::string_view f, const std::vector<Arg> &pos) {
-    return pyfmt_impl(f, [&](const std::string &, size_t &idx) -> const Arg * { return idx < pos.size() ? &pos[idx++] : nullptr; });
+    return josa(pyfmt_impl(f, [&](const std::string &, size_t &idx) -> const Arg * { return idx < pos.size() ? &pos[idx++] : nullptr; }));
 }
 std::string pyfmt_named(std::string_view f, const std::map<std::string, Arg, std::less<>> &named) {
-    return pyfmt_impl(f, [&](const std::string &n, size_t &) -> const Arg * { auto it = named.find(n); return it == named.end() ? nullptr : &it->second; });
+    return josa(pyfmt_impl(f, [&](const std::string &n, size_t &) -> const Arg * { auto it = named.find(n); return it == named.end() ? nullptr : &it->second; }));
 }
 
 // ================================================================ paths

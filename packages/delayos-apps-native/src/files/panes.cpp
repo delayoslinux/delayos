@@ -98,7 +98,7 @@ void DetailsPane::build() {
     auto *btns = col->add<Box>(Box::Row, 6);
     std::string p = path;
     btns->add<IconButton>("folder-open", [this, p] { if (open_requested) open_requested(p); }, core::tr("열기"));
-    btns->add<IconButton>("share", [this, p] { b_.copy_text(p); if (toast) toast(core::tr("경로를 복사했어요")); }, core::tr("경로 복사"));
+    btns->add<IconButton>("link", [this, p] { b_.copy_text(p); if (toast) toast(core::tr("경로를 복사했어요")); }, core::tr("경로 복사"));
     auto *rn = btns->add<IconButton>("rename", [this, p] { if (rename_requested) rename_requested(p); }, core::tr("이름 바꾸기"));
     rn->enabled = picked_ && !in_trash_;
     btns->add<IconButton>("copy", [this, p] { b_.set_clipboard({p}, false); }, core::tr("복사"));

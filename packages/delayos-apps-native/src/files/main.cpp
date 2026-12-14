@@ -28,6 +28,7 @@
 #include <condition_variable>
 #include <cstring>
 #include <sys/epoll.h>
+#include <sys/inotify.h>
 #include <memory>
 #include <mutex>
 #include <set>
@@ -50,7 +51,7 @@ const theme::T &th() { return theme::get(); }
 std::string repl(std::string s, const std::string &key, const std::string &val) {
     size_t p = s.find(key);
     if (p != std::string::npos) s.replace(p, key.size(), val);
-    return s;
+    return core::josa(s);
 }
 
 std::string home_dir() {
@@ -229,33 +230,45 @@ class ListHeader : public Widget {
 public:
     std::function<void(const std::string &)> sort_by;
     std::string key = "name";
-    bool desc = false;
-    static float name_w(float w) { return std::max(200.f, w - 460); }
+    bool desc = false, trash = false;
+    // widths of the columns for a list of width w: the type, then the date column give way to the name in a narrow list
+    struct ColW { float name, date, type, size; };
+    static ColW colw(float w) {
+        float d = 150, t = 130, s = 90, pad = 20;
+        if (w - pad - d - t - s >= 200) return {w - pad - d - t - s, d, t, s};
+        if (w - pad - d - s >= 170) return {w - pad - d - s, d, 0, s};
+        if (w - pad - s >= 150) return {w - pad - s, 0, 0, s};
+        return {std::max(100.f, w - pad), 0, 0, 0};
+    }
+    static float name_w(float w) { return colw(w).name; }
     Size measure(float) override { return {200, 32}; }
     void paint(Canvas &c, const Rect &) override {
         const auto &t = th();
-        float x = rect.x + 10, nw = name_w(rect.w);
-        struct Col { const char *key; std::string text; float w; } cols[] = {{"name", tr("이름"), nw}, {"date", tr("수정한 날짜"), 170},
-                                                                              {"type", tr("유형"), 170}, {"size", tr("크기"), 100}};
+        float x = rect.x + 10;
+        ColW cw = colw(rect.w);
+        struct Col { const char *key; std::string text; float w; } cols[] = {{"name", tr("이름"), cw.name}, {"date", tr("수정한 날짜"), cw.date},
+                                                                              {"type", trash ? tr("원래 위치") : tr("유형"), cw.type}, {"size", tr("크기"), cw.size}};
         int i = 0;
         for (auto &col : cols) {
+            if (col.w <= 0) continue;
             if (i++ > 0) c.fill({x, rect.y + 7, 1, 18}, t.divider());
             draw_text(c, col.text, 11, Weight::Normal, t.text2(), x + 10, rect.y, rect.h, col.w - 30);
             if (key == col.key) {
                 TextLayout l;
                 l.set(col.text, 11, Weight::Normal, c.scale(), 0);
-                draw_glyph(c, desc ? "chevron-down" : "chevron-up", x + 10 + l.width() + 12, rect.y + rect.h / 2, 12, t.text2());
+                draw_glyph(c, desc ? "chevron-down" : "chevron-up", x + 10 + std::min(l.width(), col.w - 40) + 12, rect.y + rect.h / 2, 12, t.text2());
             }
             x += col.w;
         }
     }
     void on_click(float x, float, int b) override {
         if (b != 0x110 || !sort_by) return;
-        float cx = rect.x + 10, nw = name_w(rect.w);
+        float cx = rect.x + 10;
+        ColW cw = colw(rect.w);
         const char *keys[] = {"name", "date", "type", "size"};
-        float ws[] = {nw, 170, 170, 100};
+        float ws[] = {cw.name, cw.date, cw.type, cw.size};
         for (int i = 0; i < 4; i++) {
-            if (x >= cx && x < cx + ws[i]) { sort_by(keys[i]); return; }
+            if (ws[i] > 0 && x >= cx && x < cx + ws[i]) { sort_by(keys[i]); return; }
             cx += ws[i];
         }
     }
@@ -324,7 +337,15 @@ public:
     std::vector<std::string> clip;
     bool clip_cut = false;
     std::unique_ptr<core::thumbs::Thumbs> thumbs;
-    int thumb_fd = -1;
+    int thumb_fd = -1, ino_fd = -1, ino_wd = -1, ino_timer = -1, search_timer = -1;
+    std::string ino_path;
+    // the open folder is watched: a file added, removed or renamed by another program shows up (debounced)
+    void watch_dir(const std::string &p, bool on) {
+        if (ino_fd < 0) return;
+        if (on && ino_wd >= 0 && p == ino_path) return;                 // already watching it
+        if (ino_wd >= 0) { inotify_rm_watch(ino_fd, ino_wd); ino_wd = -1; ino_path.clear(); }
+        if (on) { ino_wd = inotify_add_watch(ino_fd, p.c_str(), IN_CREATE | IN_DELETE | IN_MOVED_FROM | IN_MOVED_TO | IN_CLOSE_WRITE | IN_ATTRIB | IN_DELETE_SELF | IN_MOVE_SELF); if (ino_wd >= 0) ino_path = p; }
+    }
     sk::Json conf = sk::Json::obj();
 
     Box *card_wrap = nullptr, *card = nullptr;
@@ -397,7 +418,7 @@ public:
         gridv->visible = !home && grid;
         homev->visible = false;
         if (homepage) { homepage->visible = home; if (home) { be.home_drive = core::drives::home_drive(); homepage->refresh(); } }
-        header->key = sort_key; header->desc = desc;
+        header->key = sort_key; header->desc = desc; header->trash = in_trash;
         bool empty = !home && shown.empty() && !scanning;
         ebox->visible = empty;
         if (empty) {
@@ -406,16 +427,21 @@ public:
             else { empty_l->set_text(tr("이 폴더는 비어 있어요")); empty_s->set_text(tr("파일을 끌어다 놓거나 + 새로 만들기를 눌러 보세요.")); }
         }
         busy_bar->visible = scanning;
-        if (!select_after.empty()) {
+        if (!select_after.empty() && !scanning) {              // only once the scan that holds the item is in
+            bool found = false;
             for (size_t i = 0; i < shown.size(); i++)
                 if (shown[i].path == select_after) {
                     ListView *lv = view();
                     lv->set_current(int(i), true);
                     lv->reveal_row(int(i));
+                    found = true;
                     break;
                 }
-            select_after.clear();
-            if (!rename_after.empty()) { std::string ra = rename_after; rename_after.clear(); Loop::get().defer([this, ra] { rename_inline(ra); }); }
+            {
+                select_after.clear();
+                if (found && !rename_after.empty()) { std::string ra = rename_after; rename_after.clear(); Loop::get().defer([this, ra] { rename_inline(ra); }); }
+                else rename_after.clear();
+            }
         }
         update_chrome();
         win->request_layout();
@@ -449,6 +475,7 @@ public:
         if (p == "home:") return tr("홈");
         if (p == core::TRASH_URL) return tr("휴지통");
         if (p.compare(0, 7, "search:") == 0) return tr("검색");
+        if (p == "/") return tr("이 컴퓨터");
         return core::display_name(p);
     }
     void update_status() {
@@ -507,8 +534,9 @@ public:
         (void)keep_scroll;
         std::string p = path();
         uint64_t my = ++gen;
-        if (p == "home:") { all.clear(); shown.clear(); scanning = false; refresh_view(); return; }
-        if (p.compare(0, 7, "search:") == 0) { run_search(p, my); return; }
+        if (p == "home:") { watch_dir(p, false); all.clear(); shown.clear(); scanning = false; refresh_view(); return; }
+        if (p.compare(0, 7, "search:") == 0) { watch_dir(p, false); run_search(p, my); return; }
+        watch_dir(p, p != core::TRASH_URL);
         scanning = true;
         refresh_view();
         auto sc = std::make_shared<fui::Scan>();
@@ -789,9 +817,8 @@ public:
         sk::work::run([=, this] { std::string err; res->first = ops.new_item(dir, folder, err); res->second = err; },
                       [=, this] {
                           if (!res->second.empty()) { win->toast(res->second, "info"); return; }
-                          select_after = res->first;
+                          select_after = res->first; rename_after = res->first;
                           load();
-                          rename_after = res->first;
                       });
     }
     void rename_to(const std::string &p, const std::string &nn) {
@@ -1031,7 +1058,19 @@ void FilesApp::build(Window *w) {
     addr->radius = TT::rSm;
     crumbs->edit = [this] { edit_address(); };
     addr->submitted = [this] { std::string p = addr->text(); addr->visible = false; crumbs->visible = true; if (!p.empty()) open(p); win->request_layout(); };
-    search = nav->add<TextField>(tr("검색"), [this](const std::string &t) { filter = t; apply_filter(); });
+    search = nav->add<TextField>(tr("검색"), [this](const std::string &t) {
+        filter = t; apply_filter();                       // the shown folder narrows at once; the search of the subfolders follows after a pause
+        if (search_timer >= 0) Loop::get().cancel(search_timer);
+        search_timer = Loop::get().after(450, [this] {
+            search_timer = -1;
+            std::string cur_p = path(), txt = search->text();
+            bool in_search = cur_p.compare(0, 7, "search:") == 0;
+            bool blank = txt.find_first_not_of(" \t") == std::string::npos;
+            if (blank) { if (in_search) { std::string b = search_base(cur_p); auto &tb = tabs[size_t(cur)]; tb.path = b; filter.clear(); load(); } return; }
+            if (cur_p == core::TRASH_URL) return;
+            start_search(txt);
+        });
+    });
     search->glyph = "search";
     search->clearable = true;
     search->fixed_w = 240;
@@ -1098,12 +1137,15 @@ void FilesApp::build(Window *w) {
         else if (st.hovered) c.round(rr, TT::rSm, t.hoverSoft());
         if (st.focused) c.border(rr, TT::rSm, 1.5f, t.accentBorder());
         if (drop_row == i) { c.round(rr, TT::rSm, t.accentSoft()); c.border(rr, TT::rSm, 1.5f, t.accentBorder()); }
-        float x = r.x + 10, nw = ListHeader::name_w(r.w);
+        float x = r.x + 10;
+        auto cw = ListHeader::colw(r.w);
+        float nw = cw.name;
         paint_entry_icon(c, e, {x + 10, r.y + 6, 18, 18}, false);
         draw_text(c, e.name, 13, Weight::Normal, t.text1().with_alpha(o), x + 38, r.y, r.h, nw - 44);
-        draw_text(c, e.mtime_text, 12, Weight::Normal, t.text2().with_alpha(o), x + nw + 10, r.y, r.h, 150);
-        draw_text(c, in_trash ? e.orig : e.kind, 12, Weight::Normal, t.text2().with_alpha(o), x + nw + 180, r.y, r.h, 150);
-        draw_text(c, e.size_text, 12, Weight::Normal, t.text2().with_alpha(o), x + nw + 350, r.y, r.h, 86, true);
+        float cx = x + nw;
+        if (cw.date > 0) { draw_text(c, e.mtime_text, 12, Weight::Normal, t.text2().with_alpha(o), cx + 10, r.y, r.h, cw.date - 20); cx += cw.date; }
+        if (cw.type > 0) { draw_text(c, in_trash ? e.orig : e.kind, 12, Weight::Normal, t.text2().with_alpha(o), cx + 10, r.y, r.h, cw.type - 20); cx += cw.type; }
+        if (cw.size > 0) draw_text(c, e.size_text, 12, Weight::Normal, t.text2().with_alpha(o), cx, r.y, r.h, cw.size - 14, true);
     };
     wire(list);
     // grid view
@@ -1215,7 +1257,7 @@ void FilesApp::wire(ListView *lv) {
 }
 
 void FilesApp::edit_address() {
-    addr->set_text(path() == "home:" || path() == core::TRASH_URL ? "" : path());
+    addr->set_text(path() == core::TRASH_URL ? "" : path() == "home:" ? home_dir() : path().compare(0, 7, "search:") == 0 ? search_base(path()) : path());
     addr->visible = true;
     crumbs->visible = false;
     win->request_layout();
@@ -1284,6 +1326,23 @@ bool FilesApp::on_key(const KeyEvent &e) {
 
 void FilesApp::start() {
     load_conf();
+    ino_fd = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
+    if (ino_fd >= 0)
+        Loop::get().watch(ino_fd, EPOLLIN, [this](uint32_t) {
+            char buf[4096];
+            bool real = false; ssize_t n_;
+            while ((n_ = read(ino_fd, buf, sizeof buf)) > 0)
+                for (char *q = buf; q < buf + n_; ) { auto *ev = (inotify_event *)q; if (!(ev->mask & IN_IGNORED)) real = true; q += sizeof(inotify_event) + ev->len; }
+            if (!real) return;
+            if (ino_timer >= 0) return;
+            ino_timer = Loop::get().after(300, [this] {
+                ino_timer = -1;
+                if (is_home() || in_trash || scanning) return;
+                auto sel = selected_paths();               // the selection stays on its file when the list changes under it
+                if (sel.size() == 1) select_after = sel[0];
+                load();
+            });
+        });
     thumb_fd = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
     Loop::get().watch(thumb_fd, EPOLLIN, [this](uint32_t) { uint64_t n; if (read(thumb_fd, &n, 8) < 0) {} view()->update(); });
     thumbs = std::make_unique<core::thumbs::Thumbs>([this] { uint64_t one = 1; if (write(thumb_fd, &one, 8) < 0) {} });
@@ -1304,8 +1363,10 @@ void FilesApp::start() {
 
 int main(int argc, char **argv) {
     if (!app::init(argc, argv, nullptr)) return 1;
-    auto *w = new Window(tr("파일 탐색기"), "org.delayos.Files", 1100, 700);
-    w->set_min_size(640, 420);
+    int aw = 1280, ah = 800;                           // inside a small screen too (150 % on 1280x800)
+    for (auto *o : Wl::get().outputs) if (o->lw > 0) { aw = o->lw; ah = o->lh; break; }
+    auto *w = new Window(tr("파일 탐색기"), "org.delayos.Files", std::min(1100, aw - 60), std::min(700, ah - 60 - 48));
+    w->set_min_size(std::min(640, aw - 40), std::min(420, ah - 60 - 48));
     auto *a = new FilesApp;
     g_app = a;
     a->build(w);
@@ -1315,7 +1376,7 @@ int main(int argc, char **argv) {
         for (auto &u : uris) if (u.compare(0, 7, "file://") == 0) ps.push_back(uri_decode(u));
         if (!ps.empty() && !a->in_trash && !a->is_home()) a->transfer(ps, a->path(), true);
     };
-    w->on_close = [a] { a->mon.stop(); return false; };
+    w->on_close = [a] { a->mon.stop(); return true; };
     for (int i = 1; i < argc; i++) {                  // first non-option argument: a path, a file:// URL or trash:
         if (argv[i][0] == '-') continue;
         std::string s = argv[i];

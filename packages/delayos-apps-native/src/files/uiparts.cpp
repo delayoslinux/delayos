@@ -139,7 +139,7 @@ void draw_file_icon(Canvas &c, Backend &b, const IconSpec &s, float x, float y, 
         if (!img && name != "application-x-executable") img = icon::get("application-x-executable", px);
         if (img) {
             int iw = pixman_image_get_width(img), ih = pixman_image_get_height(img);
-            c.image(img, std::round(x * sc + (px - iw) / 2.f), std::round(y * sc + (px - ih) / 2.f), alpha);
+            c.image(img, x + (px - iw) / 2.f / sc, y + (px - ih) / 2.f / sc, alpha);   // Canvas::image takes logical x, y
         }
     };
     if (s.isDir) {

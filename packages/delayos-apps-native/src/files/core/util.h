@@ -35,6 +35,7 @@ struct Arg {
     Arg(unsigned long long v) : k(I), i((int64_t)v) {}
     Arg(double v) : k(F), f(v) {}
 };
+std::string josa(std::string s);
 std::string pyfmt(std::string_view f, const std::vector<Arg> &pos);
 std::string pyfmt_named(std::string_view f, const std::map<std::string, Arg, std::less<>> &named);
 
