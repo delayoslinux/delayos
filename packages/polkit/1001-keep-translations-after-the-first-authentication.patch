@@ -1,0 +1,13 @@
+--- a/src/polkitbackend/polkitbackendinteractiveauthority.c	2026-12-14 17:16:07.080891300 +0900
++++ b/src/polkitbackend/polkitbackendinteractiveauthority.c	2026-12-14 17:16:07.095777600 +0900
+@@ -2334,7 +2334,9 @@
+ 
+   /* Back to C! */
+   setlocale (LC_ALL, "C");
+-  g_setenv ("LANGUAGE", "C", TRUE);
++  /* DelayOS: "C" stayed in the environment, and the action pool (which only calls setlocale) then gave
++   * every later description and message in English */
++  g_unsetenv ("LANGUAGE");
+ 
+  out:
+   if (message == NULL)

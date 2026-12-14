@@ -514,10 +514,11 @@ for n in delayos-delaystrap; do
 done
 
 # Arch packages DelayOS rebuilds from Arch's PKGBUILD with a change of its own (packages/<name>, pkgrel <arch>.1,
-# e.g. mangohud without the mangoplot-only python-matplotlib/python-numpy dependencies, round 18 diet): built
+# e.g. mangohud without the mangoplot-only python-matplotlib/python-numpy dependencies, round 18 diet; polkit
+# with the fix for English prompts after the first authentication, 12-14): built
 # into the pool in the clean chroot when the pool lacks that version, then put into the local repository,
 # which is listed before Arch's repositories.
-for n in mangohud lib32-mangohud; do
+for n in mangohud lib32-mangohud polkit; do
   want=$( pkgver=; pkgrel=; eval "$(sed 's/\r$//' "$HERE/packages/$n/PKGBUILD" | grep -E '^(pkgver|pkgrel)=')"; echo "$pkgver-$pkgrel" )
   archv=$(LC_ALL=C pacman -Si "$n" 2>/dev/null | sed -n 's/^Version *: *//p' | head -n1)
   [[ ${archv%-*} == "${want%-*}" ]] || warn "$n: Arch has $archv, packages/$n is $want: update packages/$n/PKGBUILD to Arch's release"
