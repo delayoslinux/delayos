@@ -19,7 +19,7 @@ SPage {
         win.call("sb.system.update_status", [], function(r) { if (r && r.text) pg.updText = r.text })
         ap.load()
     }
-    function openRename() { renameField.text = pg.info.hostname || ""; renameDlg.open(); renameField.input.forceActiveFocus() }
+    function openRename() { renameDlg.open(); renameErr.text = ""; renameField.text = pg.info.hostname || ""; renameField.input.selectAll(); renameField.input.forceActiveFocus() }
 
     // device header: desktop thumbnail, PC name, model, rename link
     RowLayout {
@@ -84,12 +84,13 @@ SPage {
         title: qsTr("PC 이름 바꾸기")
         text: qsTr("문자, 숫자, 하이픈(-)을 사용할 수 있습니다. 네트워크에서 이 이름으로 보입니다.")
         acceptText: qsTr("이름 바꾸기")
-        SField { id: renameField; search: false; Layout.fillWidth: true; implicitHeight: 34; onAccepted: renameDlg.accepted() }
+        SField { id: renameField; search: false; Layout.fillWidth: true; implicitHeight: 34; onAccepted: renameDlg.accepted(); onTextChanged: renameErr.text = "" }
+        SText { id: renameErr; visible: text !== ""; color: Theme.dangerText; wrapMode: Text.Wrap; Layout.fillWidth: true; font.pixelSize: 13 }
         onAccepted: {
             // (a Korean name became "--PC": hostnamectl took that for an option and the page only said it failed)
             // 영문·숫자·하이픈만 남기고, 앞뒤 하이픈은 떼고, 63자로 잘라요 (PC 이름 규칙).
             var n = renameField.text.trim().replace(/[^A-Za-z0-9-]/g, "-").replace(/^-+|-+$/g, "").substr(0, 63)
-            if (!n && renameField.text.trim() !== "") { win.toast(qsTr("영문, 숫자, 하이픈(-)만 쓸 수 있습니다"), "g:cross"); return }
+            if (!n && renameField.text.trim() !== "") { renameErr.text = qsTr("영문, 숫자, 하이픈(-)만 쓸 수 있습니다"); return }
             if (!n || busy) return
             busy = true
             win.call("sb.system.rename", [n], function(r) {

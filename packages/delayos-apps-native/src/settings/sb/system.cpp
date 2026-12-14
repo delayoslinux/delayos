@@ -325,11 +325,15 @@ Json clean(const std::string &what) {
     std::string h = home();
     bool ok = true;
     if (what == "cache") {
-        for (const char *sub : {"thumbnails", "pip", "yay", "paru", "mesa_shader_cache_db_old"}) {
-            std::string p = h + "/.cache/" + sub;
+        // 12-14: the whole cache folder (the five named sub-folders are not there on a fresh account)
+        std::string c = h + "/.cache";
+        bool left = false;
+        for (auto &n : list_dir(c)) {
+            std::string p = c + "/" + n;
             rmtree(p);
-            ok = ok && access(p.c_str(), F_OK) != 0;     // something left (no permission, busy) = not cleaned
+            if (access(p.c_str(), F_OK) == 0) left = true;
         }
+        ok = !left;
     } else if (what == "trash") {
         std::string t = h + "/.local/share/Trash";
         // gio needs gvfs for trash:// : without it the folders are emptied here

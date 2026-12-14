@@ -49,7 +49,7 @@ Window {
     function navIcon(id) { return glyphDir + "nav-" + id + ".svg" }
     function glyph(name) { return glyphDir + name + ".svg" }
     function pageInfo(id) { return Reg.pages[id] || Reg.pages.system }
-    function topOf(id) { var p = pageInfo(id); return p.parent || id }
+    function topOf(id) { var p = pageInfo(id), n = 0; while (p.parent && n++ < 5) { id = p.parent; p = pageInfo(id) } return id }
 
     function go(id, key) {
         if (!id) return
@@ -120,7 +120,8 @@ Window {
     function pageProps(id, dir, hidden) {
         var pi = pageInfo(id)
         var p = { width: pageStack.width, height: pageStack.height, title: pi.title, enterDir: dir,
-                  parentTitle: pi.parent ? Reg.pages[pi.parent].title : "", parentPage: pi.parent || "" }
+                  parentTitle: pi.parent ? Reg.pages[pi.parent].title : "", parentPage: pi.parent || "",
+                  rootTitle: (pi.parent && Reg.pages[pi.parent].parent) ? Reg.pages[Reg.pages[pi.parent].parent].title : "", rootPage: pi.parent ? (Reg.pages[pi.parent].parent || "") : "" }
         if (hidden) { p.visible = false; p.prebuilt = true }
         return p
     }

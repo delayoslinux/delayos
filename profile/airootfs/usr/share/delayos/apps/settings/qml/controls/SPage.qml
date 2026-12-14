@@ -16,6 +16,8 @@ Item {
     id: page
     property string parentTitle: ""
     property string parentPage: ""
+    property string rootTitle: ""
+    property string rootPage: ""
     property string title: ""
     property int maxWidth: 1000
     property int enterDir: 0
@@ -66,6 +68,15 @@ Item {
         x: 32; y: 24
         height: 38
         spacing: 14
+        SText {
+            visible: page.rootTitle !== ""
+            anchors.verticalCenter: parent.verticalCenter
+            text: page.rootTitle
+            font.pixelSize: 28; font.weight: Font.DemiBold
+            color: rootMa.containsMouse ? Theme.text1 : Theme.text2
+            MouseArea { id: rootMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: page.navigate(page.rootPage) }
+        }
+        SIcon { visible: page.rootTitle !== ""; name: Qt.resolvedUrl("../glyphs/chevron-right.svg"); size: 15; tint: Theme.text3; anchors.verticalCenter: parent.verticalCenter; anchors.verticalCenterOffset: 2 }
         SText {
             visible: page.parentTitle !== ""
             anchors.verticalCenter: parent.verticalCenter

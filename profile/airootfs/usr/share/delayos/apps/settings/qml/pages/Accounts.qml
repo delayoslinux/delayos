@@ -34,7 +34,7 @@ SPage {
     SHeader { text: qsTr("사용자 정보"); Layout.topMargin: 0 }
     SRow {
         icon: "user"; title: qsTr("이름"); subtitle: pg.me.name || ""
-        SButton { text: qsTr("바꾸기"); onClicked: { nameField.text = pg.me.name || ""; nameDlg.open(); nameField.input.forceActiveFocus() } }
+        SButton { text: qsTr("바꾸기"); onClicked: { nameDlg.open(); nameField.text = pg.me.name || ""; nameField.input.selectAll(); nameField.input.forceActiveFocus() } }
     }
     SRow {
         icon: "camera-photo"; title: qsTr("사진"); subtitle: qsTr("로그인 화면과 시작 메뉴에 표시됩니다")

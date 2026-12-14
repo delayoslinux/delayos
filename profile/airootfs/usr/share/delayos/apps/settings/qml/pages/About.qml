@@ -26,7 +26,7 @@ SPage {
             SText { text: pg.i.hostname || ""; font.pixelSize: 20; font.weight: Font.DemiBold }
             SText { text: pg.i.model || ""; role: "sub"; font.pixelSize: 13 } }
         Item { Layout.fillWidth: true }
-        SButton { text: qsTr("이름 바꾸기"); onClicked: pg.navigate("system#rename") }
+        SButton { text: qsTr("이름 바꾸기"); onClicked: { renameDlg.open(); renameErr.text = ""; renameField.text = pg.i.hostname || ""; renameField.input.selectAll(); renameField.input.forceActiveFocus() } }
     }
 
     component InfoLine: RowLayout {
@@ -60,4 +60,25 @@ SPage {
     SHeader { text: qsTr("관련 설정") }
     SRow { icon: "view-refresh"; title: qsTr("업데이트 및 드라이버"); chevron: true; onClicked: pg.navigate("update") }
     SRow { icon: "computer"; title: qsTr("자세한 하드웨어 정보"); subtitle: qsTr("PCI, USB, 메모리 및 센서"); chevron: true; onClicked: pg.navigate("hwinfo") }
+
+    SDialog {
+        id: renameDlg
+        parent: pg
+        title: qsTr("PC 이름 바꾸기")
+        text: qsTr("문자, 숫자, 하이픈(-)을 사용할 수 있습니다. 네트워크에서 이 이름으로 보입니다.")
+        acceptText: qsTr("이름 바꾸기")
+        SField { id: renameField; search: false; Layout.fillWidth: true; implicitHeight: 34; onAccepted: renameDlg.accepted(); onTextChanged: renameErr.text = "" }
+        SText { id: renameErr; visible: text !== ""; color: Theme.dangerText; wrapMode: Text.Wrap; Layout.fillWidth: true; font.pixelSize: 13 }
+        onAccepted: {
+            var n = renameField.text.trim().replace(/[^A-Za-z0-9-]/g, "-").replace(/^-+|-+$/g, "").substr(0, 63)
+            if (!n) { renameErr.text = qsTr("영문, 숫자, 하이픈(-)만 쓸 수 있습니다"); return }
+            if (busy) return
+            busy = true
+            win.call("sb.system.rename", [n], function(r) {
+                renameDlg.busy = false; renameDlg.close()
+                if (r && r.ok) { pg.i = Object.assign({}, pg.i, { hostname: n }); win.toast(qsTr("PC 이름을 바꿨습니다")) }
+                else win.toast(qsTr("PC 이름을 바꾸지 못했습니다"), "g:cross")
+            })
+        }
+    }
 }

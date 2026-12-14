@@ -218,11 +218,27 @@ def storage():
 def clean(what):
     home = os.path.expanduser("~")
     ok = True
+    freed = 0
     if what == "cache":
-        for sub in ("thumbnails", "pip", "yay", "paru", "mesa_shader_cache_db_old"):
-            p = os.path.join(home, ".cache", sub)
-            shutil.rmtree(p, ignore_errors=True)
-            ok = ok and not os.path.exists(p)          # something left (no permission, busy) = not "cleaned"
+        # 12-14: the whole cache folder (it only knew five sub-folders that a fresh account does not have, so the size never changed)
+        c = os.path.join(home, ".cache")
+        before = sh(["du", "-sb", c], 20)[1].split()[:1]
+        before = int(before[0]) if before and before[0].isdigit() else 0
+        left = 0
+        for n in (os.listdir(c) if os.path.isdir(c) else []):
+            p = os.path.join(c, n)
+            try:
+                if os.path.isdir(p) and not os.path.islink(p):
+                    shutil.rmtree(p, ignore_errors=True)
+                else:
+                    os.unlink(p)
+            except OSError:
+                pass
+            left += os.path.lexists(p)
+        after = sh(["du", "-sb", c], 20)[1].split()[:1]
+        after = int(after[0]) if after and after[0].isdigit() else 0
+        freed = max(0, before - after)
+        ok = left == 0 or freed > 0
     elif what == "trash":
         # gio needs gvfs for trash:// ("Operation not supported" without it): then the folders are emptied here
         t = home + "/.local/share/Trash"
@@ -241,6 +257,7 @@ def clean(what):
         ok = not (os.path.isdir(t + "/files") and os.listdir(t + "/files"))
     r = storage()
     r["ok"] = ok
+    r["freed"] = _human(freed)
     return r
 
 

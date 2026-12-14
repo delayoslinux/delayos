@@ -149,8 +149,8 @@ SPage {
                 required property string modelData
                 Layout.fillWidth: true
                 spacing: 9
-                Rectangle { Layout.alignment: Qt.AlignTop; Layout.topMargin: 6; width: 5; height: 5; radius: 2.5; color: Theme.accentText }
-                SText { text: modelData; font.pixelSize: 13; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                Rectangle { Layout.alignment: Qt.AlignTop; Layout.topMargin: Math.max(0, Math.round((bt.implicitHeight / Math.max(1, bt.lineCount) - 5) / 2)); width: 5; height: 5; radius: 2.5; color: Theme.accentText }
+                SText { id: bt; text: modelData; font.pixelSize: 13; wrapMode: Text.Wrap; Layout.fillWidth: true }
             }
         }
     }

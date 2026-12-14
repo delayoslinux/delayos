@@ -15,7 +15,7 @@ SPage {
     function load() { loading = true; win.call("sb.system.storage", [], function(r) { pg.loading = false; if (r && r.drives) pg.s = r }) }
     function refresh() { load() }
     // here and not in the row's button: the answer replaces the rows, and a callback made inside a row loses "win" with it
-    function clean(key) { win.call("sb.system.clean", [key], function(r) { pg.cleaning = ""; if (r && r.drives) pg.s = r; if (r && r.ok !== false && !r.error) win.toast(qsTr("정리했습니다")); else win.toast(qsTr("지우지 못했습니다"), "g:cross") }) }
+    function clean(key) { win.call("sb.system.clean", [key], function(r) { pg.cleaning = ""; if (r && r.drives) pg.s = r; if (r && r.ok !== false && !r.error) win.toast(qsTr("정리했습니다") + (r.freed ? " · " + r.freed : "")); else win.toast(qsTr("지우지 못했습니다"), "g:cross") }) }
     Connections {
         target: sys
         function onProcDone(id, code) { if (id === "clean-pkg") { pg.cleaning = ""; pg.load(); if (code === 0) win.toast(qsTr("패키지 캐시를 정리했습니다")); else if (code !== 126 && code !== 127) win.toast(qsTr("지우지 못했습니다"), "g:cross") } }

@@ -13,7 +13,7 @@ struct PerfMode { const char *id, *name; std::vector<const char *> lines; };
 // DelayUI PerfModes.js: names and what each mode really changes (shown before switching)
 const std::vector<PerfMode> &perf_modes() {
     static const std::vector<PerfMode> m = {
-        {"performance", "최고 성능", {"전원 프로필: 성능 (CPU가 더 빨리, 더 높은 클럭으로)", "효과와 애니메이션은 이 PC의 기본 그대로", "배터리를 더 빨리 씁니다"}},
+        {"performance", "최고 성능", {"전원 프로필: 성능 (CPU가 더 빨리, 더 높은 클럭으로)", "효과와 애니메이션은 이 PC의 기본 그대로", "배터리를 더 빨리 써요"}},
         {"balanced", "균형", {"성능과 전력 소비의 균형 (이 PC의 기본)", "모든 효과와 애니메이션 켬", "전원 프로필과 화면 주사율은 원래대로"}},
         {"saver", "절전", {"전원 프로필: 절전, 화면 60Hz (더 높은 주사율로 쓰는 중이면)", "블러 · 창 효과 · 애니메이션 끔, 불투명한 패널", "앱 미리 시작 끔: 대기 메모리 약 70 MB 적게"}},
     };

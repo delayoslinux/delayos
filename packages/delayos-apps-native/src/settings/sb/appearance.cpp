@@ -141,6 +141,13 @@ std::string read_accent() {
 static std::string t(const char *key, const char *d = "") { return kread("delayosrc", "Appearance", key, d); }
 
 // ---------------------------------------------------------------- state
+static std::string default_wp() {
+    std::string c = current_wallpaper();
+    if (!c.empty()) return c;
+    for (const char *n : {"DelayOrbit", "DelaySignal"})
+        for (auto &d : wall_dirs()) if (is_dir(d + "/" + n)) return d + "/" + n;
+    return "";
+}
 Json state() {
     std::string scheme = kread("kdeglobals", "General", "ColorScheme", DARK_SCHEME);
     std::string mode = t("Mode", "");
@@ -153,7 +160,7 @@ Json state() {
     return Json::obj({{"mode", mode}, {"scheme", scheme}, {"accent", acc.empty() ? std::string(DEFAULT_ACCENT) : acc},
                       {"accentName", t("AccentName", "블루")}, {"layout", layout},
                       {"autohide", kread("delayosrc", "Shell", "autohide", "false") == "true"},
-                      {"wallpaper", current_wallpaper()}, {"allapps", allapps_style()}, {"motion", motion_level()}});
+                      {"wallpaper", default_wp()}, {"allapps", allapps_style()}, {"motion", motion_level()}});
 }
 
 // ---------------------------------------------------------------- animation speed

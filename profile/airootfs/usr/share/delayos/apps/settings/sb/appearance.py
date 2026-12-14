@@ -33,7 +33,7 @@ def state():
         "accentName": _t("AccentName", "블루"),
         "layout": layout if layout in ("split", "dock", "taskbar") else "taskbar",
         "autohide": kread("delayosrc", "Shell", "autohide", "false") == "true",
-        "wallpaper": current_wallpaper(),
+        "wallpaper": current_wallpaper() or _default_wallpaper(),
         "allapps": allapps_style(),
         "motion": motion_level(),
     }
@@ -262,6 +262,15 @@ def wallpapers():
 
 
 # 지금 배경은 Plasma 설정 파일을 직접 읽어서 알아내요(프로그램을 따로 띄우지 않아요).
+def _default_wallpaper():
+    # nothing chosen yet (fresh install): the shell draws DelayOrbit, so the page marks that one, not the first in the list
+    for n in ("DelayOrbit", "DelaySignal"):
+        for d in (os.path.expanduser("~/.local/share/wallpapers"), "/usr/share/wallpapers"):
+            if os.path.isdir(os.path.join(d, n)):
+                return os.path.join(d, n)
+    return ""
+
+
 def current_wallpaper():
     # the native shell draws the wallpaper of delayosrc [Appearance] Wallpaper (set_wallpaper); Plasma's file
     # still names the one from before the switch, so the Background page marked the wrong picture

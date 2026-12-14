@@ -9,7 +9,7 @@
 // Older mode names (normal, gaming, minimal) are read as their new mode: canon().
 var modes = [
     { id: "performance", name: Tr.t("최고 성능"), glyph: "activity", short: Tr.t("최고 성능"),
-      lines: [Tr.t("전원 프로필: 성능 (CPU가 더 빨리, 더 높은 클럭으로)"), Tr.t("효과와 애니메이션은 이 PC의 기본 그대로"), Tr.t("배터리를 더 빨리 씁니다")] },
+      lines: [Tr.t("전원 프로필: 성능 (CPU가 더 빨리, 더 높은 클럭으로)"), Tr.t("효과와 애니메이션은 이 PC의 기본 그대로"), Tr.t("배터리를 더 빨리 써요")] },
     { id: "balanced", name: Tr.t("균형"), glyph: "sparkle", short: Tr.t("권장"),
       lines: [Tr.t("성능과 전력 소비의 균형 (이 PC의 기본)"), Tr.t("모든 효과와 애니메이션 켬"), Tr.t("전원 프로필과 화면 주사율은 원래대로")] },
     { id: "saver", name: Tr.t("절전"), glyph: "battery", short: Tr.t("배터리 오래"),
