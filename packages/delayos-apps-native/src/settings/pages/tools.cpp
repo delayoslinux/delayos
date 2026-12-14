@@ -34,7 +34,7 @@ const Opt kOpts[] = {
 struct Rep { const char *id, *icon, *title, *cmd, *btn, *ask; };
 const Rep kReps[] = {
     {"verify", "system-search", "시스템 파일 검사", "tools-verify", "검사", ""},
-    {"sysrepair", "system-software-update", "손상된 시스템 파일 복구", "tools-repair", "복구",
+    {"sysrepair", "configure", "손상된 시스템 파일 복구", "tools-repair", "복구",
      "검사에서 찾은 손상된 패키지를 다시 설치합니다. 먼저 내려받은 패키지 캐시에서 같은 버전을 찾고, 없으면 인터넷에서 내려받습니다. 앱, 설정, 개인 파일은 그대로 두고 /etc의 바꾼 설정은 지우지 않습니다. 시작 전 상태는 스냅샷으로 남습니다."},
     {"unlock", "object-unlocked", "패키지 데이터베이스 잠금 해제", "tools-unlock", "해제",
      "업데이트가 강제로 중단되어 남은 잠금 파일(/var/lib/pacman/db.lck)을 지웁니다. 패키지 관리자가 실행 중이면 지우지 않습니다."},
