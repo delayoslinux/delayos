@@ -27,7 +27,7 @@ struct Child {
     bool exited = false;
     int code = 0;
 };
-std::map<pid_t, Child *> g_children;
+std::map<pid_t, Child *> &g_children = *new std::map<pid_t, Child *>;   // never destroyed (exit order)
 
 void close_w(int &w, int &fd) {
     if (w >= 0) { Loop::get().unwatch(w); w = -1; }

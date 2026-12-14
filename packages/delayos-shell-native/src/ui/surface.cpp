@@ -19,12 +19,12 @@
 #include <unordered_map>
 
 // max sizes kept beside the class (0.3 ABI: Surface keeps its layout)
-static std::unordered_map<const ds::Surface *, std::pair<int, int>> g_max;
-static std::unordered_map<const ds::Surface *, float> g_zoom;
+static std::unordered_map<const ds::Surface *, std::pair<int, int>> &g_max = *new std::unordered_map<const ds::Surface *, std::pair<int, int>>;   // never destroyed: a Surface held by an app global dies after us at exit
+static std::unordered_map<const ds::Surface *, float> &g_zoom = *new std::unordered_map<const ds::Surface *, float>;   // never destroyed: a Surface held by an app global dies after us at exit
 // 0.3.0-14: xdg_toplevel.configure_bounds (the work area KWin would maximise to): a window never starts or
 // is held (min size) larger than it. DELAYUI_WIN_RADIUS: the bottom corners cut to the frame's top radius.
 struct Bounds { int w = 0, h = 0; bool fresh = false; };
-static std::unordered_map<const ds::Surface *, Bounds> g_bounds;
+static std::unordered_map<const ds::Surface *, Bounds> &g_bounds = *new std::unordered_map<const ds::Surface *, Bounds>;   // never destroyed: a Surface held by an app global dies after us at exit
 static float win_radius() {
     static float r = [] { const char *e = getenv("DELAYUI_WIN_RADIUS"); return e ? float(atof(e)) : 22.f; }();
     return r;
@@ -32,7 +32,7 @@ static float win_radius() {
 // 0.3.0-6: an idle surface gives its shm buffers back (the compositor keeps its own copy); the next change
 // allocates one again and repaints it whole. DELAYUI_IDLE_FREE_MS (default 3000, 0 = never).
 struct IdleFree { uint64_t last = 0; int timer = 0; bool pending = false; };
-static std::unordered_map<const ds::Surface *, IdleFree> g_idle;
+static std::unordered_map<const ds::Surface *, IdleFree> &g_idle = *new std::unordered_map<const ds::Surface *, IdleFree>;   // never destroyed: a Surface held by an app global dies after us at exit
 namespace ds { static void send_limits(const Surface *s, xdg_toplevel *top, int mw, int mh, int xw, int xh); }
 static int idle_ms() {
     static int ms = [] { const char *e = getenv("DELAYUI_IDLE_FREE_MS"); return e ? atoi(e) : 3000; }();
@@ -694,8 +694,9 @@ void Surface::on_xdg_configure(uint32_t serial) {
         // our own size (0 from the compositor) is held inside the work area
         if (!pend_max_ && !pend_full_) {
             int ow = spec_.toplevel && w_ ? w_ : spec_.width, oh = spec_.toplevel && h_ ? h_ : spec_.height;
-            if (w == 0 && ow > b.w) w = b.w;
-            if (h == 0 && oh > b.h) h = b.h;
+            // G14: also a size KWin hands back after a scale change (the window kept its old logical size)
+            if ((w ? w : ow) > b.w) w = b.w;
+            if ((h ? h : oh) > b.h) h = b.h;
         }
         if (b.fresh) {
             b.fresh = false;

@@ -125,7 +125,7 @@ void ti_ensure() {
     zwp_text_input_v3_add_listener(g_ti, &g_ti_l, nullptr);
 }
 
-std::vector<Window *> g_windows;
+std::vector<Window *> &g_windows = *new std::vector<Window *>;   // never destroyed (exit order)
 
 bool in_tree(const Widget *w, const Widget *root) {
     for (; w; w = w->parent()) if (w == root) return true;
@@ -839,7 +839,7 @@ void zoom_keys_forget(const Window *w);
 namespace ds::ui {
 namespace {
 struct ZoomKeys { float lo, hi; std::function<void(float)> changed; };
-std::unordered_map<const Window *, ZoomKeys> g_zoom_keys;   // beside the class (0.3 ABI)
+std::unordered_map<const Window *, ZoomKeys> &g_zoom_keys = *new std::unordered_map<const Window *, ZoomKeys>;   // beside the class (0.3 ABI)
 }
 void zoom_keys_forget(const Window *w) { g_zoom_keys.erase(w); }
 

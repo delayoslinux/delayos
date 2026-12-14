@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <memory>
 #include <malloc.h>
 #include <cstdio>
 #include <cstdlib>
@@ -282,12 +283,17 @@ void key(uint32_t sym, const char *text = "", bool ctrl = false, bool shift = fa
 void type(const char *s) {
     for (const char *p = s; *p; p++) { char b[2] = {*p, 0}; key(uint32_t(uint8_t(*p)), b); }
 }
+// G2: a window an app keeps in a global (the shell's notification island) is destroyed after the library's
+// own statics at exit; it must not abort there
+std::unique_ptr<Window> g_exit_win;
 std::vector<std::function<void()>> g_steps;
 void run_steps(size_t i) {
     if (i >= g_steps.size()) {
-        printf("selftest: %d failed\n", t_fail);
-        fflush(stdout);
-        app::quit(t_fail ? 1 : 0);
+        g_exit_win = std::make_unique<Window>("exit", "org.delayos.delayui-exit", 300, 200);
+        g_exit_win->set_root(new Label("exit"));
+        g_exit_win->show();
+        // quit once it has drawn (its idle-free timer is then armed)
+        Loop::get().after(600, [] { printf("selftest: %d failed\n", t_fail); fflush(stdout); app::quit(t_fail ? 1 : 0); });
         return;
     }
     g_steps[i]();
@@ -705,6 +711,13 @@ int main(int argc, char **argv) {
     if (mini) {
         heap("init");
         auto *mw = new Window("최소 창", "org.delayos.delayui-min", 640, 420);
+        // DELAYUI_DEMO_MIN=WxH: that size; the window size printed every second (scale-change test, G14)
+        if (int a, b; sscanf(getenv("DELAYUI_DEMO_MIN"), "%dx%d", &a, &b) == 2) {
+            mw->set_size(a, b);
+            static std::function<void()> tick;
+            tick = [mw] { fprintf(stderr, "size %dx%d\n", mw->width(), mw->height()); Loop::get().after(1000, tick); };
+            Loop::get().after(1000, tick);
+        }
         auto *c = column(12);
         c->padding(24, 24);
         c->add<Label>("한글 Hello 0123", 14.f);

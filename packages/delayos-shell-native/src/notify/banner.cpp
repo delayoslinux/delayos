@@ -71,6 +71,7 @@ public:
         float s = scale();
         // action pills (NT-12): up to 2, bottom-right
         act_.clear(); act_r_.clear();
+        hover_act = press_act = -1;   // G1: the old pill indices may not exist in the new note (assert in pointer_leave)
         float ax = kW - 14;
         size_t na = std::min<size_t>(2, n->actions.size());
         std::vector<float> wv;
@@ -222,14 +223,15 @@ public:
     void pointer_motion(float x, float y) override {
         int h = act_at(x, y);
         if (h != hover_act) {
-            if (hover_act >= 0) invalidate(act_r_[size_t(hover_act)]);
+            if (hover_act >= 0 && hover_act < int(act_r_.size())) invalidate(act_r_[size_t(hover_act)]);
             hover_act = h;
             if (h >= 0) invalidate(act_r_[size_t(h)]);
         }
     }
     void pointer_leave() override {
         hovered = false;
-        if (hover_act >= 0) { invalidate(act_r_[size_t(hover_act)]); hover_act = -1; }
+        if (hover_act >= 0 && hover_act < int(act_r_.size())) invalidate(act_r_[size_t(hover_act)]);
+        hover_act = -1;
         press_act = -1;
         press_body = false;
         arm();   // leaving restarts the timer
@@ -241,7 +243,7 @@ public:
         notify::Note *n = notify::find(cur);
         if (!n) return;
         uint32_t id = cur;
-        if (h >= 0 && h == press_act) {
+        if (h >= 0 && h == press_act && h < int(n->actions.size())) {
             notify::invoke(id, n->actions[size_t(h)].first);   // NT-12: invoke and close
         } else if (h < 0 && press_body) {
             if (n->has_default) notify::invoke(id, "default");   // NT-11

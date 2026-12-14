@@ -70,7 +70,7 @@ void draw_glyph(Canvas &c, const std::string &name, float cx, float cy, float si
     if (m) c.mask(m, int(std::lround(cx * c.scale() - px / 2.f)), int(std::lround(cy * c.scale() - px / 2.f)), col);
 }
 
-namespace { struct DropAt { float at_x, at_y; Rect combo; }; std::unordered_map<const Menu *, DropAt> g_drop_at; }
+namespace { struct DropAt { float at_x, at_y; Rect combo; }; std::unordered_map<const Menu *, DropAt> &g_drop_at = *new std::unordered_map<const Menu *, DropAt>; }
 namespace { struct FileIcon { std::string key; pixman_image_t *img; }; std::vector<FileIcon> g_file_icons; }
 
 void draw_icon(Canvas &c, const std::string &name, const Rect &r) {
@@ -1158,7 +1158,7 @@ struct RowX {
         return blk;
     }
 };
-std::unordered_map<const SettingsRow *, RowX> g_rowx;
+std::unordered_map<const SettingsRow *, RowX> &g_rowx = *new std::unordered_map<const SettingsRow *, RowX>;   // never destroyed (exit order)
 }
 SettingsRow::~SettingsRow() { g_rowx.erase(this); }
 void SettingsRow::set_card(bool on) { g_rowx[this].card = on; update(); }

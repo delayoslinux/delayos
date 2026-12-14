@@ -17,7 +17,7 @@
 
 namespace ds {
 
-Wl &Wl::get() { static Wl w; return w; }
+Wl &Wl::get() { static Wl *w = new Wl; return *w; }   // never destroyed (exit order, G2)
 
 static Surface *from(wl_surface *s) {
     return s ? static_cast<Surface *>(wl_surface_get_user_data(s)) : nullptr;

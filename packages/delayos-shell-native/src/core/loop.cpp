@@ -9,7 +9,8 @@
 
 namespace ds {
 
-Loop &Loop::get() { static Loop l; return l; }
+// never destroyed: objects in app globals (a Surface, a timer) still call it from exit handlers (G2)
+Loop &Loop::get() { static Loop *l = new Loop; return *l; }
 
 uint64_t Loop::now_us() {
     timespec t;
