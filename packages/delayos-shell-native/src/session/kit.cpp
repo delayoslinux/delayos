@@ -398,4 +398,5 @@ namespace { const void *g_cc_who = nullptr; bool g_cc_notes = false; }
 void cc_set_opener(const void *who, bool notes) { g_cc_who = who; g_cc_notes = notes; }
 const void *cc_opener() { return g_cc_who; }
 bool cc_take_notes_first() { bool n = g_cc_notes; g_cc_notes = false; return n; }
+const void *cc_notes_opener() { static const char token = 0; return &token; }
 }

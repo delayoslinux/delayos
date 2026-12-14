@@ -118,4 +118,5 @@ namespace ds::s3 {
 void cc_set_opener(const void *who, bool notes);
 const void *cc_opener();
 bool cc_take_notes_first();     // true once after the bell opened it
+const void *cc_notes_opener();  // opener token of Win+N (delay-shell query controlcenter notifications): only the bell lit
 }

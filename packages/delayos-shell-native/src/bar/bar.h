@@ -186,6 +186,7 @@ private:
     int task_conn_ = -1, theme_conn_ = -1, cfg_conn_ = -1, pop_conn_ = -1;
     int tip_timer_ = -1, geo_timer_ = -1, hide_timer_ = -1, bounce_timer_ = -1;
     float row_w_ = 0;                     // width of the item row (the dock's width in split mode)
+    int dock_want_ = 0;                   // the dock width asked for (spec width is 0 while stretched by margins)
     // B-41..B-43 pin dragging
     bool lbtn_ = false;
     bool peek_hover_ = false, peek_press_ = false;   // SA-21: the show-desktop strip (taskbar, last 8 px)

@@ -49,8 +49,13 @@ bool popup_open(const char *n) {
     Popup *p = popups::get(n, false);
     return p && p->visible();
 }
-// the Control Center lights only the button that opened it (all of them when it came from elsewhere: Win+A, script)
-bool cc_lit(const void *who) { return popup_open("controlcenter") && (!cc_opener() || cc_opener() == who); }
+// opened by Win+A: the whole group lit; by Win+N: the bell only (global retest M19); by a button: that button
+bool cc_lit(const void *who, bool bell = false) {
+    if (!popup_open("controlcenter")) return false;
+    const void *op = cc_opener();
+    if (op == cc_notes_opener()) return bell;
+    return !op || op == who;
+}
 
 // ---- CM-40: the small bar menu of the status area
 std::unique_ptr<Menu> g_bar_menu;
@@ -206,7 +211,7 @@ public:
     void paint(Canvas &c, const Rect &r, bool hover, bool press) override {
         if (r.w <= 2) return;   // a hidden (0 wide) item: the row insets 1 px a side, never draw a dot
         note(c, r);
-        Color bg = btn_bg(cc_lit(this), hover, press);
+        Color bg = btn_bg(cc_lit(this, notes_first()), hover, press);
         if (bg.a) c.round(r, theme::T::rSm, bg);
         Color f = fg();
         float x = r.x + 8;
@@ -251,7 +256,7 @@ public:
     void paint(Canvas &c, const Rect &r, bool hover, bool press) override {
         if (r.w <= 2) return;   // a hidden (0 wide) item: the row insets 1 px a side, never draw a dot
         note(c, r);
-        Color bg = btn_bg(cc_lit(this), hover, press);
+        Color bg = btn_bg(cc_lit(this, notes_first()), hover, press);
         if (bg.a) c.round(r, theme::T::rSm, bg);
         const auto &n = st::net();
         Color f = fg();
@@ -282,7 +287,7 @@ public:
     void paint(Canvas &c, const Rect &r, bool hover, bool press) override {
         if (r.w <= 2) return;   // a hidden (0 wide) item: the row insets 1 px a side, never draw a dot
         note(c, r);
-        Color bg = btn_bg(cc_lit(this), hover, press);
+        Color bg = btn_bg(cc_lit(this, notes_first()), hover, press);
         if (bg.a) c.round(r, theme::T::rSm, bg);
         bool d = notify::dnd();
         glyph(c, d ? "bell-filled" : "bell", r, 14, d ? theme::get().accent : fg());
@@ -307,7 +312,7 @@ public:
     void paint(Canvas &c, const Rect &r, bool hover, bool press) override {
         if (r.w <= 2) return;
         note(c, r);
-        Color bg = btn_bg(cc_lit(this), hover, press);
+        Color bg = btn_bg(cc_lit(this, notes_first()), hover, press);
         Rect b{r.x + lead(), r.y, 8 + 14 + 8, r.h};   // QML: the 30 px button, 2 px under its right neighbour
         if (bg.a) c.round(b, theme::T::rSm, bg);
         bool perf = theme::get().perf_mode == "performance";
@@ -330,7 +335,7 @@ public:
     void paint(Canvas &c, const Rect &r, bool hover, bool press) override {
         if (r.w <= 2) return;
         note(c, r);
-        Color bg = btn_bg(cc_lit(this), hover, press);
+        Color bg = btn_bg(cc_lit(this, notes_first()), hover, press);
         if (bg.a) c.round(r, theme::T::rSm, bg);
         float x = r.x + 8;
         if (notify::dnd()) { glyph(c, "bell", Rect{x, r.y, kG, r.h}, kG, fg()); x += kG + 14; }
@@ -373,7 +378,7 @@ public:
     void paint(Canvas &c, const Rect &r, bool hover, bool press) override {
         if (r.w <= 2) return;
         note(c, r);
-        Color bg = btn_bg(cc_lit(this), hover, press);
+        Color bg = btn_bg(cc_lit(this, notes_first()), hover, press);
         if (bg.a) c.round(r, theme::T::rSm, bg);
         Color f = fg();
         const auto &n = st::net();

@@ -2,7 +2,9 @@
 //          게임 모드, 디스플레이/소리 슬라이더와 출력 장치 목록, 캡처 · 설정 · 잠금 · 전원 단추, 가상 데스크톱,
 //          알림 목록(notify/list), 배터리. 값은 state.h 의 신호로만 바뀌고, 바뀐 칸만 다시 그려요.
 // 부르는 곳: delay-shell toggle controlcenter (Meta+A, Meta+N), 바 상태 칸, 종.
+#include "bus/bus.h"
 #include "core/config.h"
+#include "core/module.h"
 #include "core/i18n.h"
 #include "core/launch.h"
 #include "core/loop.h"
@@ -213,6 +215,7 @@ public:
     // ------------------------------------------------------------------ text
     TextLayout wifi_t_, wifi_s_, bt_t_, bt_s_, dark_t_, dark_s_, foc_t_, foc_s_;
     TextLayout pm_t_, pm_short_, seg_[3], game_t_, game_s_;
+    float seg_x_[4] = {0, 102, 204, 306};   // segment edges in the 306 px track: widths follow the labels (G23)
     TextLayout net_t_, ip_t_;
     bool reveal_ip_ = false;          // IP addresses stay masked until clicked; masked again on every open
     static std::string mask_ip(const std::string &ip) {
@@ -225,6 +228,8 @@ public:
     TextLayout btn_[4], desk_t_, bat_t_, bat_v_;
     std::vector<TextLayout> chips_;
     TextLayout card_title_, card_sub_, card_cancel_, card_ok_;
+    std::vector<TextLayout> card_tl_, card_sl_;   // title / subtitle, up to 2 lines each (the title was cut, global retest M11)
+    float card_head_ = 36;
     std::vector<std::vector<TextLayout>> card_lines_;
 
     void texts() {
@@ -249,19 +254,34 @@ public:
             if (n.mbps) { char sp[32]; snprintf(sp, sizeof sp, " \u00b7 %u Mb/s", n.mbps); nt += sp; }
             const std::string &ip = n.ip4.empty() ? n.ip6 : n.ip4;
             ip_t_.set(ip.empty() ? std::string() : reveal_ip_ ? ip : mask_ip(ip), 12, Weight::Normal, s, 170);
-            net_t_.set(nt, 12, Weight::Normal, s, kCol - 34 - 12 - (ip_t_.width() > 0 ? ip_t_.width() + 24 : 0));
+            float nw = kCol - 34 - 12 - (ip_t_.width() > 0 ? ip_t_.width() + 24 : 0);
+            net_t_.set(nt, 12, Weight::Normal, s);
+            // the name first: the link speed only when both fit ("Wired connection 1 · 10000 …" was cut; G23)
+            if (net_t_.width() > nw) net_t_.set(n.name, 12, Weight::Normal, s, nw);
+            else net_t_.set(nt, 12, Weight::Normal, s, nw);
         }
         row(bt_t_, bt_s_, _("Bluetooth"), !b.available ? _("Unavailable") : b.on ? _("On") : _("Off"), 155 - 55 - 8);
         row(dark_t_, dark_s_, _("Dark mode"), dark ? _("On") : _("Off"), 155 - 55 - 8);
         row(foc_t_, foc_s_, _("Focus"), notify::dnd() ? _("Do not disturb") : _("Off"), 155 - 55 - 8);
         pm_t_.set(_("Power mode"), 13, Weight::SemiBold, s);
         pm_short_.set(_(kModes[mode_].short_), 12, Weight::Normal, s, 160);
-        for (int i = 0; i < 3; i++) {
-            float sz = 12;
-            seg_[i].set(_(kModes[i].name), sz, Weight::SemiBold, s);
-            while (seg_[i].width() > 306 / 3.f - 8 && sz > 9) { sz -= 1; seg_[i].set(_(kModes[i].name), sz, Weight::SemiBold, s); }
-            if (seg_[i].width() > 306 / 3.f - 8) seg_[i].set(_(kModes[i].name), sz, Weight::SemiBold, s, 306 / 3.f - 8);
+        // one size for all three labels, each segment as wide as its label + 16 and the rest shared out: equal
+        // thirds drew "Best performance" smaller than the other two (global retest G23). Smaller only when the
+        // three together do not fit; a label still too wide is cut.
+        float need = 0, seg_sz = 12;
+        for (; seg_sz >= 9; seg_sz -= 1) {
+            need = 0;
+            for (int i = 0; i < 3; i++) { seg_[i].set(_(kModes[i].name), seg_sz, Weight::SemiBold, s); need += seg_[i].width() + 16; }
+            if (need <= 306 || seg_sz <= 9) break;
         }
+        float extra = std::max(0.f, (306 - need) / 3), x = 0;
+        for (int i = 0; i < 3; i++) {
+            float w = need <= 306 ? seg_[i].width() + 16 + extra : 306 / 3.f;
+            if (seg_[i].width() > w - 8) seg_[i].set(_(kModes[i].name), seg_sz, Weight::SemiBold, s, w - 8);
+            seg_x_[i] = x;
+            x += w;
+        }
+        seg_x_[3] = 306;
         row(game_t_, game_s_, _("Game mode"), game_on_ ? _("On · Win+G") : _("Off · Win+G"), 300 - 44 - 8);
         char v[32];
         br_t_.set(_("Display"), 13, Weight::SemiBold, s);
@@ -303,7 +323,7 @@ public:
                 if (ip_t_.width() > 0) add({kCol - 12 - ip_t_.width() - 6, y + 8, ip_t_.width() + 12, 28}, H_IP);
                 break;
             case B_POWER:
-                for (int i = 0; i < 3; i++) add({8 + 306 / 3.f * i, y + 38, 306 / 3.f, 36}, H_SEG0 + i);
+                for (int i = 0; i < 3; i++) add({8 + seg_x_[i], y + 38, seg_x_[i + 1] - seg_x_[i], 36}, H_SEG0 + i);
                 add({11, y + 84, 34, 34}, H_GAME_C); add({55, y + 84, 256, 34}, H_GAME_T);
                 break;
             case B_BRIGHT: add({11, y + 37, 300, 28}, H_BR); break;
@@ -377,9 +397,11 @@ public:
         c.text(title, ox + 12, y + 12 + title.ascent(), text1());
         c.text(val, ox + kCol - 12 - val.width(), y + 13 + val.ascent(), text2());
         Rect tr{ox + 11, y + 37, 300, 28};
-        c.round(tr, 14, t.dark ? Color::white(.10f) : Color::rgb(0xC6C6CC));
+        // the filled part stands out from the track in both modes: lighter on dark, darker on light (the light
+        // track was the darker one and the level read inverted; global retest M20)
+        c.round(tr, 14, t.dark ? Color::white(.10f) : Color::rgb(0xE6E6EA));
         float fw = std::max(28.f, 300 * std::max(0.f, std::min(1.f, v)));
-        c.round({tr.x, tr.y, fw, 28}, 14, Color::rgb(0xE4E4E8));
+        c.round({tr.x, tr.y, fw, 28}, 14, t.dark ? Color::rgb(0xE4E4E8) : Color::rgb(0xB4B4BC));
         glyph(c, g, {tr.x + 7, tr.y, 14, 28}, 14, Color::rgb(0x3C3C41));
         if (pressed) {   // CC-27 value bubble
             char b[8];
@@ -448,17 +470,22 @@ public:
                 c.text(pm_short_, ox + kCol - 12 - pm_short_.width(), y + 12 + pm_short_.ascent(), text2());
                 Rect tr{ox + 8, y + 38, 306, 36};
                 c.round(tr, 18, t.dark ? Color::white(.06f) : Color::black(.05f));
-                float sw = 306 / 3.f;
+                // segment i spans seg_x_[i]..seg_x_[i+1]; the sliding highlight interpolates both edges (G23)
+                auto ex = [this](float f) {
+                    int a = std::clamp(int(std::floor(f)), 0, 3);
+                    int b = std::min(3, a + 1);
+                    return seg_x_[a] + (seg_x_[b] - seg_x_[a]) * (f - float(a));
+                };
                 float p = seg_anim_.ms ? theme::ease_out(seg_anim_.t()) : 1;
                 float sx = seg_from_ + (float(mode_) - seg_from_) * p;
                 for (int i = 0; i < 3; i++)
-                    if (hover_ == H_SEG0 + i && i != mode_) c.round({tr.x + sw * i + 2, tr.y + 2, sw - 4, 32}, 16, hover());
-                c.round({tr.x + sw * sx + 2, tr.y + 2, sw - 4, 32}, 16, t.accent);
+                    if (hover_ == H_SEG0 + i && i != mode_)
+                        c.round({tr.x + seg_x_[i] + 2, tr.y + 2, seg_x_[i + 1] - seg_x_[i] - 4, 32}, 16, hover());
+                c.round({tr.x + ex(sx) + 2, tr.y + 2, ex(sx + 1) - ex(sx) - 4, 32}, 16, t.accent);
                 for (int i = 0; i < 3; i++) {
-                    float k = press_ == H_SEG0 + i ? .93f : 1;
-                    (void)k;
                     Color fc = i == mode_ ? text_on_accent() : text1();
-                    c.text(seg_[i], tr.x + sw * i + (sw - seg_[i].width()) / 2, baseline_mid(seg_[i], tr.y, 36), fc);
+                    float sw = seg_x_[i + 1] - seg_x_[i];
+                    c.text(seg_[i], tr.x + seg_x_[i] + (sw - seg_[i].width()) / 2, baseline_mid(seg_[i], tr.y, 36), fc);
                 }
                 toggle(c, ox + 11, y + 84, "gamepad", game_on_, true, press_ == H_GAME_C);
                 trow(c, ox + 55, y + 84, game_t_, game_s_);
@@ -549,14 +576,18 @@ public:
         const Mode &m = kModes[pending_];
         char b[128];
         snprintf(b, sizeof b, _("Switch to %s mode?"), _(m.name));
-        card_title_.set(b, 15, Weight::SemiBold, s, kW - 24 - 32 - 36 - 12);
-        card_sub_.set(_("Applies right away · you can switch back anytime"), 11, Weight::Normal, s, kW - 24 - 32 - 36 - 12);
+        wrap(card_tl_, b, 15, Weight::SemiBold, s, kW - 24 - 32 - 36 - 12, 2);
+        wrap(card_sl_, _("Applies right away · you can switch back anytime"), 11, Weight::Normal, s, kW - 24 - 32 - 36 - 12, 2);
+        float hh = 0;
+        for (auto &x : card_tl_) hh += x.height();
+        for (auto &x : card_sl_) hh += x.height();
+        card_head_ = std::max(36.f, hh + 2);
         card_lines_.assign(3, {});
         for (int i = 0; i < 3; i++) wrap(card_lines_[size_t(i)], _(m.lines[i]), 12, Weight::Normal, s, kW - 24 - 32 - 13, 3);
         card_cancel_.set(_("Cancel"), 13, Weight::SemiBold, s);
         card_ok_.set(_("Switch"), 13, Weight::SemiBold, s);
         // geometry: bottom of the panel, 12 px margins
-        float ch = 16 + 36 + 12;
+        float ch = 16 + card_head_ + 12;
         for (auto &l : card_lines_) for (auto &x : l) ch += x.height() + 2;
         ch += 6 * 3 + 12 + 32 + 16;
         card_ = {12, h_ - 12 - ch, kW - 24, ch};
@@ -616,11 +647,14 @@ public:
         c.round(circ, 18, t.accent.with_alpha(ca));
         glyph(c, kModes[mi].glyph, circ, 17, text_on_accent().with_alpha(ca));
         float tx = r.x + 16 + 36 + 12;
-        float th = card_title_.height() + 2 + card_sub_.height();
-        float ty = r.y + 16 + (36 - th) / 2;
-        c.text(card_title_, tx, ty + card_title_.ascent(), text1().with_alpha(ca));
-        c.text(card_sub_, tx, ty + card_title_.height() + 2 + card_sub_.ascent(), text2().with_alpha(ca));
-        float y = r.y + 16 + 36 + 12;
+        float th = 2;
+        for (auto &l : card_tl_) th += l.height();
+        for (auto &l : card_sl_) th += l.height();
+        float ty = r.y + 16 + (card_head_ - th) / 2;
+        for (auto &l : card_tl_) { c.text(l, tx, ty + l.ascent(), text1().with_alpha(ca)); ty += l.height(); }
+        ty += 2;
+        for (auto &l : card_sl_) { c.text(l, tx, ty + l.ascent(), text2().with_alpha(ca)); ty += l.height(); }
+        float y = r.y + 16 + card_head_ + 12;
         for (auto &ls : card_lines_) {
             float ly = y;
             c.round({r.x + 16, ly + 6, 5, 5}, 2.5f, accent_text().with_alpha(ca));
@@ -842,4 +876,12 @@ public:
 };
 }
 DS_POPUP("controlcenter", ControlCenter);
+// Win+N: "delay-shell query controlcenter notifications" right before "toggle controlcenter" (the QML shell ignores the
+// query): the next open shows the notifications first and lights only the bell (global retest M19)
+static void cc_queries() {
+    bus::on_query("controlcenter", [](std::string_view v) {
+        if (v == "notifications" && !popups::get("controlcenter")->shown()) cc_set_opener(cc_notes_opener(), true);
+    });
+}
+static init::Reg cc_reg(1, cc_queries);
 }

@@ -377,7 +377,10 @@ void query(std::string_view q0, size_t max_rows, bool web_row, std::vector<Row> 
             r.icon = "delayos-settings";
             r.target = kSettings[h.i].target;
             bool dup = false;
-            for (auto &o : out) if (o.kind == Kind::Settings && o.target == r.target) dup = true;
+            // the same page, or a row titled the same (Power › Game mode and Tools › Game mode, the Game mode app):
+            // shown once (global retest M15)
+            for (auto &o : out)
+                if ((o.kind == Kind::Settings && o.target == r.target) || ((o.kind == Kind::Settings || o.kind == Kind::App) && !strcasecmp(o.title.c_str(), r.title.c_str()))) dup = true;
             if (!dup) out.push_back(std::move(r));
         }
     }

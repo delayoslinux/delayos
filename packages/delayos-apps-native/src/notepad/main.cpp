@@ -973,11 +973,11 @@ void Root::file_menu(float x, float y) {
     m.push_back(item(tr("열기…"), "folder-open", "Ctrl+O", [] { open_dialog(); }));
     m.push_back(MenuItem::sep());
     m.push_back(item(tr("저장"), "save", "Ctrl+S", [this] { save(cur); }));
-    m.push_back(item(tr("다른 이름으로 저장…"), nullptr, "Ctrl+Shift+S", [this] { save_as(cur); }));
-    m.push_back(item(tr("모두 저장"), nullptr, "Ctrl+Alt+S", [this] { save_all(); }));
+    m.push_back(item(tr("다른 이름으로 저장…"), "edit", "Ctrl+Shift+S", [this] { save_as(cur); }));
+    m.push_back(item(tr("모두 저장"), "archive", "Ctrl+Alt+S", [this] { save_all(); }));
     m.push_back(MenuItem::sep());
-    m.push_back(item(tr("탭 닫기"), nullptr, "Ctrl+W", [this] { close_tab(cur, false); }));
-    m.push_back(item(tr("창 닫기"), nullptr, "Ctrl+Shift+W", [] { g_win->close(); }));
+    m.push_back(item(tr("탭 닫기"), "x", "Ctrl+W", [this] { close_tab(cur, false); }));
+    m.push_back(item(tr("창 닫기"), "window", "Ctrl+Shift+W", [] { g_win->close(); }));
     Menu::popup(g_win, x, y, m);
 }
 void Root::edit_menu(float x, float y) {
@@ -993,12 +993,12 @@ void Root::edit_menu(float x, float y) {
     m.push_back(item(tr("붙여넣기"), "clipboard", "Ctrl+V", [this] { if (ed()) ed()->paste(); }, !!e));
     m.push_back(MenuItem::sep());
     m.push_back(item(tr("찾기"), "search", "Ctrl+F", [this] { findbar->open(false); relayout(); }));
-    m.push_back(item(tr("다음 찾기"), nullptr, "F3", [this] { if (findbar->visible) findbar->next(true); else { findbar->open(false); relayout(); } }));
-    m.push_back(item(tr("이전 찾기"), nullptr, "Shift+F3", [this] { if (findbar->visible) findbar->next(false); else { findbar->open(false); relayout(); } }));
-    m.push_back(item(fr.substr(fr.find('|') + 1), nullptr, "Ctrl+H", [this] { findbar->open(true); relayout(); }));
-    m.push_back(item(tr("줄 이동…"), nullptr, "Ctrl+G", [this] { go_to_line(); }));
+    m.push_back(item(tr("다음 찾기"), "arrow-down", "F3", [this] { if (findbar->visible) findbar->next(true); else { findbar->open(false); relayout(); } }));
+    m.push_back(item(tr("이전 찾기"), "arrow-up", "Shift+F3", [this] { if (findbar->visible) findbar->next(false); else { findbar->open(false); relayout(); } }));
+    m.push_back(item(fr.substr(fr.find('|') + 1), "regex", "Ctrl+H", [this] { findbar->open(true); relayout(); }));
+    m.push_back(item(tr("줄 이동…"), "arrow-right", "Ctrl+G", [this] { go_to_line(); }));
     m.push_back(MenuItem::sep());
-    m.push_back(item(tr("모두 선택"), nullptr, "Ctrl+A", [this] { if (ed()) ed()->select_all(); }));
+    m.push_back(item(tr("모두 선택"), "check", "Ctrl+A", [this] { if (ed()) ed()->select_all(); }));
     m.push_back(item(tr("시간/날짜"), "clock", "F5", [this] { insert_time_date(); }));
     Menu::popup(g_win, x, y, m);
 }
@@ -1007,7 +1007,7 @@ void Root::view_menu(float x, float y) {
     z.text = tr("확대/축소");
     z.sub.push_back(item(tr("확대"), "zoom-in", tr("Ctrl+더하기").c_str(), [this] { set_zoom(zoom + 0.1f); }));
     z.sub.push_back(item(tr("축소"), "zoom-out", tr("Ctrl+빼기").c_str(), [this] { set_zoom(zoom - 0.1f); }));
-    z.sub.push_back(item(tr("기본 확대/축소 복원"), nullptr, "Ctrl+0", [this] { set_zoom(1.0f); }));
+    z.sub.push_back(item(tr("기본 확대/축소 복원"), "search", "Ctrl+0", [this] { set_zoom(1.0f); }));
     std::vector<MenuItem> m;
     m.push_back(z);
     m.push_back(check(tr("상태 표시줄"), status_bar, [this] { status_bar = !status_bar; relayout(); update(); session_soon(); }));

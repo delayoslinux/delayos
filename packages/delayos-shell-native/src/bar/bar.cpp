@@ -632,7 +632,10 @@ void Bar::rebuild() {
             std::string la = lower(x.app);
             bool exe = (la.size() > 4 && !la.compare(la.size() - 4, 4, ".exe")) || !la.compare(0, 4, "wine") ||
                        !la.compare(0, 9, "steam_app") || !la.compare(0, 6, "proton");
-            if (!x.wins.empty() && !x.wins[0]->icon.empty()) x.icon = x.wins[0]->icon;
+            // KIO's own message boxes ("Error — KIO Client") took the icon of the program KIO tried to start (a
+            // Wine "W" for an .exe; global retest M16): a message icon instead
+            if (la.find("kioclient") != std::string::npos) x.icon = "dialog-warning";
+            else if (!x.wins.empty() && !x.wins[0]->icon.empty()) x.icon = x.wins[0]->icon;
             else if (exe) x.icon = "application-x-ms-dos-executable";
         }
         x.name = desktop_name(d, !x.wins.empty() && !x.wins[0]->title.empty() ? x.wins[0]->title : x.app);
@@ -689,12 +692,12 @@ void Bar::layout() {
     publish_geometry();
     if (split_) {
         int want = int(std::ceil(row));
-        if (want != spec_.width) {
+        if (want != dock_want_) {
             // the dock re-centres under a still pointer: its old hover tile is stale until the next motion
             if (hover_ >= 0 && drag_ < 0) { int o = hover_; hover_ = -1; retarget(o); tip_schedule(); }
-            set_size(want, kDockH);
+            dock_want_ = want;
         }
-        place_dock();
+        place_dock();   // sets the size too (the width, or 0 when the side margins place it)
         publish_room();
         return;
     }
@@ -1434,17 +1437,24 @@ void Bar::place_dock() {
     if (!split_ || !o) return;
     float W = out_w(o, o->width > 0 ? float(o->width) / scale() : 0.f);
     if (W <= 0) return;
-    float w = row_w_ > 0 ? row_w_ : float(w_);
+    int want = dock_want_ > 0 ? dock_want_ : int(std::ceil(row_w_ > 0 ? row_w_ : float(w_)));
+    float w = float(want);
     float x = dock_left(W);
-    if (x >= (W - w) / 2 - 0.5f) {   // centred: anchored to the bottom only
+    if (x >= (W - w) / 2 - 0.5f) {   // centred: anchored to the bottom only, its own width
         set_anchor(LayerSpec::AnchorBottom);
+        if (spec_.width != want) set_size(want, kDockH);
         set_margin(0, 0, kDockGap, 0);
     } else {
-        // three edges, placed by the side margins: a corner anchor (bottom + left) makes the compositor ignore
-        // the exclusive zone, so at 150 %/200 % maximized windows went under the dock (final ISO retest K4)
+        // three edges, width 0, placed by the side margins (width = screen - left - right). A corner anchor
+        // (bottom + left) makes the compositor ignore the exclusive zone (maximized windows under the dock at
+        // 150/200 %); a fixed width with both side margins is centred first and then shrunk by the margins in
+        // KWin, which went negative at 200 % and KWin closed the dock as invalid geometry (final ISO retest K4).
+        // Order: anchor, size, margins: every commit in between is a valid geometry.
         int l = int(std::lround(x));
+        int r = std::max(0, int(std::lround(W)) - l - want);
         set_anchor(LayerSpec::AnchorBottom | LayerSpec::AnchorLeft | LayerSpec::AnchorRight);
-        set_margin(0, std::max(0, int(std::lround(W)) - l - int(std::lround(w))), kDockGap, l);
+        if (spec_.width != 0) set_size(0, kDockH);
+        set_margin(0, r, kDockGap, l);
     }
 }
 }

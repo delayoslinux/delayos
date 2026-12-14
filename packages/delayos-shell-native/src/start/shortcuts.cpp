@@ -106,6 +106,17 @@ void start() {
     // Qt key codes: Meta (alone), Alt+F1, Ctrl+Esc
     claim(b, kLauncher, {0x01000022, 0x08000000 | 0x01000030, 0x04000000 | 0x01000000});
     for (size_t i = 1; i < g_actions.size(); i++) claim(b, g_actions[i].name, {});
+    // a profile the QML panel never ran in (fresh install with the native shell) has no widgets, so Meta+S/A/V/X
+    // were never claimed and did nothing (global retest M2): our own actions with the Windows keys
+    static const struct { const char *popup; int32_t key; } kOwn[] = {
+        {"commandbar", 0x53}, {"controlcenter", 0x41}, {"clipboard", 0x56}, {"winx", 0x58}};
+    for (auto &o : kOwn) {
+        bool have = false;
+        for (auto &a : g_actions) if (a.popup == o.popup) have = true;
+        if (have) continue;
+        g_actions.push_back({std::string("delayos ") + o.popup, o.popup});
+        claim(b, g_actions.back().name, {0x10000000 | o.key});   // Meta+key
+    }
     LOGD("shortcuts: %zu plasmashell actions claimed", g_actions.size());
 }
 
