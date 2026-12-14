@@ -1,0 +1,8 @@
+[Desktop Entry]
+# 하는 일: 캡처 도구(C++)가 KWin 스크린숏 D-Bus(org.kde.KWin.ScreenShot2)를 직접 쓸 수 있게 허락받는 숨은 항목이에요.
+# KWin은 이 파일의 Exec 경로가 부른 프로그램의 실제 경로와 같을 때만 허락해요. 메뉴에는 안 보여요.
+Type=Application
+Name=Snipping Tool capture
+Exec=/usr/lib/delayos/delay-snip-native
+NoDisplay=true
+X-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2

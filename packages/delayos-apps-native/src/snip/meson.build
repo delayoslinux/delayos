@@ -4,3 +4,5 @@ executable('delay-snip-native', common_src + common_ui_src + files('main.cpp', '
   dependencies: common_deps + [delayui, dependency('libsystemd'), dependency('xkbcommon'), dependency('libpng'),
                                dependency('libjpeg'), dependency('pixman-1')],
   install: true, install_dir: get_option('prefix') / 'lib' / 'delayos')
+# KWin lets delay-snip-native call ScreenShot2 itself (no spectacle process per capture)
+install_data('org.delayos.SnipCapture.desktop', install_dir: get_option('datadir') / 'applications')

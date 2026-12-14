@@ -12,6 +12,7 @@
 #include <cstring>
 #include <sys/mman.h>
 #include <unistd.h>
+#include <ctime>
 #include "wl/protocols.h"
 #include "fractional-scale-v1-client-protocol.h"
 #include "blur-client-protocol.h"
@@ -302,8 +303,33 @@ void Surface::on_scale(float s) {
     if (configured_ && mapped_) { resized(); invalidate(); }
 }
 
+// DELAYUI_FIRST_FRAME_LOG: the wall clock (ns) when the first frame of this process was shown, and the ms since
+// libdelayui was loaded (a launcher subtracts its own exec time: start-up measurement); "exit" ends the process there
+static const timespec g_load_ts = [] { timespec t{}; clock_gettime(CLOCK_REALTIME, &t); return t; }();
+static std::vector<std::function<void()>> &g_after_ff = *new std::vector<std::function<void()>>;
+static bool g_ff_done = false;
+static void run_after_first_frame() {
+    if (g_ff_done) return;
+    g_ff_done = true;
+    auto v = std::move(g_after_ff);
+    g_after_ff.clear();
+    for (auto &f : v) f();
+}
+static void first_frame_log() {
+    if (!g_ff_done) Loop::get().after(0, run_after_first_frame);   // after this frame callback returns
+    static bool done = false;
+    const char *e = getenv("DELAYUI_FIRST_FRAME_LOG");
+    if (done || !e) return;
+    done = true;
+    timespec t{}; clock_gettime(CLOCK_REALTIME, &t);
+    long long ns = (long long)t.tv_sec * 1000000000LL + t.tv_nsec, l = (long long)g_load_ts.tv_sec * 1000000000LL + g_load_ts.tv_nsec;
+    std::fprintf(stderr, "delayui-first-frame %lld load+%.1fms\n", ns, double(ns - l) / 1e6);
+    if (!strcmp(e, "exit")) _exit(0);
+}
+
 void Surface::on_frame(wl_callback *cb) {
     wl_callback_destroy(cb);
+    first_frame_log();
     if (cb != frame_cb_) return;   // superseded by a later commit: only the newest one paces animation
     frame_cb_ = nullptr;
     frame_pending_ = false;
@@ -847,5 +873,13 @@ void Surface::set_shortcuts_inhibit(bool on) {
     Wl &w = Wl::get();
     if (!g_shortcuts_inhibit || !w.seat) { LOGD("surface: no keyboard shortcuts inhibit"); return; }
     g_inhibit[this] = surf_ ? zwp_keyboard_shortcuts_inhibit_manager_v1_inhibit_shortcuts(g_shortcuts_inhibit, surf_, w.seat) : nullptr;
+}
+}
+
+namespace ds {
+void Surface::after_first_frame(std::function<void()> f) {
+    if (g_ff_done) { Loop::get().after(0, std::move(f)); return; }
+    if (g_after_ff.empty()) Loop::get().after(300, run_after_first_frame);
+    g_after_ff.push_back(std::move(f));
 }
 }

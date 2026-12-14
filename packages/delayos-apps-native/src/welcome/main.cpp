@@ -246,19 +246,22 @@ public:
                 });
             },
             [] {});
-        auto on = std::make_shared<bool>(true);
-        sk::work::run([on] { *on = sk::support::online(); }, [this, on] { online = *on; if (page == 1) rebuild(); });
-        auto s = std::make_shared<Json>();
-        sk::work::run([s] { *s = sk::support::status(); }, [this, s] {
-            if (!(*s)["Windows"].is_obj()) return;
-            sup = *s;
-            have_sup = true;
-            // a choice made before is shown as it was; the first time: what this installation already has
-            for (auto &k : K) {
-                const Json &x = sup[k.key];
-                want[k.key] = x["asked"].b() ? x["chosen"].b() : (std::string(k.key) == "Mac" ? false : x["present"].b());
-            }
-            if (page == 1) rebuild();
+        // the network and package checks (pacman, gpg: about 0.1 s more before the first frame on a cold cache) after it
+        Surface::after_first_frame([this] {
+            auto on = std::make_shared<bool>(true);
+            sk::work::run([on] { *on = sk::support::online(); }, [this, on] { online = *on; if (page == 1) rebuild(); });
+            auto s = std::make_shared<Json>();
+            sk::work::run([s] { *s = sk::support::status(); }, [this, s] {
+                if (!(*s)["Windows"].is_obj()) return;
+                sup = *s;
+                have_sup = true;
+                // a choice made before is shown as it was; the first time: what this installation already has
+                for (auto &k : K) {
+                    const Json &x = sup[k.key];
+                    want[k.key] = x["asked"].b() ? x["chosen"].b() : (std::string(k.key) == "Mac" ? false : x["present"].b());
+                }
+                if (page == 1) rebuild();
+            });
         });
         rebuild();
     }

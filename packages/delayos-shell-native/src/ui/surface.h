@@ -118,6 +118,9 @@ public:
     void set_maximized(bool on);
     // M17: ask the compositor to pass its own shortcuts (Alt+F4, Meta, …) to this surface while it has the keyboard
     void set_shortcuts_inhibit(bool on);
+    // start-up work that can wait until the first frame of the process is on screen (a scan, a big file): runs
+    // then, or after 300 ms at the latest (no frame callback while the screen is off); right away once it was shown
+    static void after_first_frame(std::function<void()> f);
     void set_fullscreen(bool on);
     void minimize();
     void set_parent(Surface *p);                             // dialogs: stay above `p`

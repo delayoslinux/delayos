@@ -456,8 +456,8 @@ int main(int argc, char **argv) {
     win->set_root(sc);
     sk::instance::listen(kAppId, [](std::vector<std::string>, std::string) {});
     win->show();
-    root->load();
-    root->load_opt();
+    // the device and package scans read and run a lot (cold cache: 0.15 s before the first frame): after it
+    Surface::after_first_frame([root] { root->load(); root->load_opt(); });
     int rc = app::run();
     sk::instance::release();
     return rc;

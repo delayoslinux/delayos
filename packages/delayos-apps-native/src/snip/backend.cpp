@@ -14,6 +14,10 @@
 #include <jpeglib.h>
 #include <png.h>
 #include <unistd.h>
+#include <cerrno>
+#include <cstring>
+#include <fcntl.h>
+#include <sys/epoll.h>
 
 namespace snip {
 using namespace ds;
@@ -88,10 +92,104 @@ const char *KWIN_SCRIPT =
     "    out.push({x: g.x, y: g.y, w: g.width, h: g.height, caption: String(w.caption)});\n"
     "}\n"
     "callDBus(\"org.delayos.Snip\", \"/snip\", \"org.delayos.Snip\", \"windows\", JSON.stringify(out));\n";
+// The whole workspace straight from KWin (org.kde.KWin.ScreenShot2.CaptureWorkspace into a pipe): no spectacle
+// process (a Qt app, about 0.2 s warm and 0.5 s cold before the picture) and no PNG round trip. KWin answers only
+// a program whose desktop file lists the interface (org.delayos.SnipCapture.desktop); anything else (an older
+// KWin, a refusal, a short read) falls back to spectacle. DELAYSNIP_SPECTACLE=1 forces spectacle.
+struct KwGrab {
+    std::function<void(bool, Img)> done;
+    std::vector<uint8_t> data;
+    uint32_t w = 0, h = 0, stride = 0, fmt = 0;
+    bool reply = false, eof = false, failed = false, fin = false;
+    int rfd = -1, watch = -1;
+    sd_bus_slot *slot = nullptr;
+    void finish() {
+        if (fin || !(failed || (reply && eof))) return;
+        fin = true;
+        if (watch >= 0) { Loop::get().unwatch(watch); watch = -1; }
+        if (rfd >= 0) { close(rfd); rfd = -1; }
+        if (slot) { sd_bus_slot_unref(slot); slot = nullptr; }
+        pixman_format_code_t pf = fmt == 4 ? PIXMAN_x8r8g8b8 : (fmt == 5 || fmt == 6) ? PIXMAN_a8r8g8b8
+                                : fmt == 16 ? PIXMAN_x8b8g8r8 : (fmt == 17 || fmt == 18) ? PIXMAN_a8b8g8r8 : pixman_format_code_t(0);
+        if (failed || !pf || !w || !h || stride < w * 4 || data.size() < size_t(stride) * h) { done(false, nullptr); return; }
+        pixman_image_t *src = pixman_image_create_bits(pf, int(w), int(h), reinterpret_cast<uint32_t *>(data.data()), int(stride));
+        pixman_image_t *out = new_img(int(w), int(h));
+        if (src && out) pixman_image_composite32(PIXMAN_OP_SRC, src, nullptr, out, 0, 0, 0, 0, 0, 0, int(w), int(h));
+        if (src) pixman_image_unref(src);
+        std::vector<uint8_t>().swap(data);
+        done(out != nullptr, wrap(out));
+    }
+};
+
+int kw_reply(sd_bus_message *m, void *ud, sd_bus_error *) {
+    auto *g = static_cast<std::shared_ptr<KwGrab> *>(ud);
+    std::shared_ptr<KwGrab> k = *g;
+    delete g;
+    if (sd_bus_message_is_method_error(m, nullptr)) { k->failed = true; k->finish(); return 0; }
+    if (sd_bus_message_enter_container(m, 'a', "{sv}") >= 0) {
+        while (sd_bus_message_enter_container(m, 'e', "sv") > 0) {
+            const char *key = nullptr;
+            sd_bus_message_read(m, "s", &key);
+            uint32_t *dst = !key ? nullptr : !strcmp(key, "width") ? &k->w : !strcmp(key, "height") ? &k->h
+                          : !strcmp(key, "stride") ? &k->stride : !strcmp(key, "format") ? &k->fmt : nullptr;
+            if (!dst || sd_bus_message_read(m, "v", "u", dst) < 0) sd_bus_message_skip(m, "v");
+            sd_bus_message_exit_container(m);
+        }
+        sd_bus_message_exit_container(m);
+    }
+    k->reply = true;
+    k->finish();
+    return 0;
+}
+
+bool grab_kwin(std::function<void(bool, Img)> done) {
+    if (getenv("DELAYSNIP_SPECTACLE")) return false;
+    int fds[2];
+    if (pipe2(fds, O_CLOEXEC) < 0) return false;
+    auto k = std::make_shared<KwGrab>();
+    k->done = std::move(done);
+    k->rfd = fds[0];
+    fcntl(k->rfd, F_SETFL, O_NONBLOCK);
+    auto *ud = new std::shared_ptr<KwGrab>(k);
+    int r = sd_bus_call_method_async(bus::session(), &k->slot, "org.kde.KWin", "/org/kde/KWin/ScreenShot2", "org.kde.KWin.ScreenShot2",
+                                     "CaptureWorkspace", kw_reply, ud, "a{sv}h", 2, "include-cursor", "b", 0, "native-resolution", "b", 1, fds[1]);
+    close(fds[1]);   // sd-bus sent its own copy: EOF comes when KWin closes its end
+    if (r < 0) { delete ud; close(fds[0]); k->rfd = -1; return false; }
+    std::weak_ptr<KwGrab> wk = k;
+    k->watch = Loop::get().watch(k->rfd, EPOLLIN, [wk](uint32_t) {
+        auto k = wk.lock();
+        if (!k) return;
+        uint8_t buf[65536];
+        for (;;) {
+            ssize_t n = read(k->rfd, buf, sizeof buf);
+            if (n > 0) { k->data.insert(k->data.end(), buf, buf + n); continue; }
+            if (n == 0) k->eof = true;
+            else if (errno != EAGAIN && errno != EINTR) k->failed = true;
+            break;
+        }
+        k->finish();
+    });
+    // the reply's shared_ptr (ud) and the watch keep it alive; a hung KWin: give up after 5 s
+    Loop::get().after(5000, [k] { if (!k->fin) { k->failed = true; k->finish(); } });
+    return true;
+}
 } // namespace
+
+static void grab_spectacle(std::function<void(Img, std::string)> done);
 
 void grab(int delay_ms, std::function<void(Img, std::string)> done) {
     Loop::get().after(std::max(0, delay_ms), [done] {
+        if (grab_kwin([done](bool ok, Img img) {
+                if (!ok) { grab_spectacle(done); return; }
+                g_grabbed = true;
+                done(img, "");
+            })) return;
+        grab_spectacle(done);
+    });
+}
+
+static void grab_spectacle(std::function<void(Img, std::string)> done) {
+    {
         std::string path = run_dir() + "/delay-snip-full-" + std::to_string(++g_n) + ".png";
         auto fin = std::make_shared<bool>(false);
         proc::Options o;
@@ -109,7 +207,7 @@ void grab(int delay_ms, std::function<void(Img, std::string)> done) {
         };
         pid_t pid = proc::spawn({"spectacle", "-b", "-n", "-f", "-o", path}, std::move(o));
         if (pid > 0) Loop::get().after(15000, [pid, fin] { if (!*fin) proc::kill(pid, 9); });
-    });
+    }
 }
 
 Img crop(const Img &src, float x, float y, float w, float h, const std::vector<Pt> &poly) {
