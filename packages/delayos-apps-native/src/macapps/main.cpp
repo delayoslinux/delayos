@@ -300,7 +300,7 @@ public:
             hl->valign = Align::Center;
             std::string note = entry["note"].s();
             if (note.empty()) {
-                if (verdict == "linux") note = entry["guessed"].b() ? tr("스토어에서 같은 이름의 앱을 찾았습니다. Mac용 파일 대신 Linux 버전을 설치하세요. 다른 앱일 수 있으니 이름과 제작자를 확인하세요.")
+                if (verdict == "linux") note = entry["guessed"].b() ? tr("딜레이스토어에서 같은 이름의 앱을 찾았습니다. Mac용 파일 대신 Linux 버전을 설치하세요. 다른 앱일 수 있으니 이름과 제작자를 확인하세요.")
                                                                   : tr("Mac용 설치 파일은 DelayOS에서 실행되지 않습니다. 같은 앱의 Linux 버전을 설치하면 됩니다.");
                 else if (verdict == "builtin") note = tr("따로 설치할 필요가 없습니다.");
                 else if (verdict == "link") note = tr("Mac용 파일 대신 제작사 페이지에서 Linux용을 내려받으세요.");
@@ -308,7 +308,7 @@ public:
                 else if (verdict == "win") note = tr("Mac용 파일은 실행되지 않습니다. Linux용은 없지만 Windows용이 있습니다.");
                 else if (verdict == "web") note = tr("Mac용 파일은 실행되지 않습니다. 브라우저에서 같은 서비스를 쓸 수 있습니다.");
                 else if (verdict == "cli") note = tr("화면이 없는 Mac 명령줄 프로그램 일부는 Darling으로 실행할 수 있습니다. Darling은 실험 단계라서 실행되지 않는 프로그램이 많고, 화면이 있는 Mac 앱은 실행되지 않습니다.");
-                else if (verdict == "none") note = tr("macOS 앱은 Mac에서만 동작하고, Linux용·Windows용·웹 버전을 찾지 못했습니다. 제작사 사이트에 Linux용이 있는지 확인하거나 스토어에서 비슷한 앱을 찾아보세요.");
+                else if (verdict == "none") note = tr("macOS 앱은 Mac에서만 동작하고, Linux용·Windows용·웹 버전을 찾지 못했습니다. 제작사 사이트에 Linux용이 있는지 확인하거나 딜레이스토어에서 비슷한 앱을 찾아보세요.");
             }
             if (!note.empty()) text(card, note, 13, Tone::Secondary, true);
             // Linux version(s)
@@ -343,10 +343,10 @@ public:
             if (!web.empty()) action(card, tr("웹 버전 열기"), "web", verdict == "web", [web] { sk::detach({"xdg-open", web}); });
             // unknown app: look-alikes from the Store
             if (verdict == "none") {
-                if (similar.size()) text(card, tr("스토어에서 찾은 이름이 비슷한 앱 (같은 앱이 아닐 수 있습니다)"), 12, Tone::Secondary, false);
+                if (similar.size()) text(card, tr("딜레이스토어에서 찾은 이름이 비슷한 앱 (같은 앱이 아닐 수 있습니다)"), 12, Tone::Secondary, false);
                 for (size_t i = 0; i < similar.size(); i++) add_cand(card, similar[i], false);
                 std::string nm = app_name;
-                action(card, arg(tr("스토어에서 “%1” 검색"), nm), "search", false, [nm] { sk::detach({"delay-store", "--search", nm}); app::quit(0); });
+                action(card, arg(tr("딜레이스토어에서 “%1” 검색"), nm), "search", false, [nm] { sk::detach({"delay-store", "--search", nm}); app::quit(0); });
             }
             // Darling: command-line programs only, on demand
             bool dar = verdict == "cli" || (verdict == "none" && have_info && kind == "pkg");

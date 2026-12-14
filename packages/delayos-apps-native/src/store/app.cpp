@@ -130,8 +130,8 @@ public:
         Rect tile{rect.x + 16, rect.y + 18, 40, 40};
         hgrad_round(c, tile, 20, {{0, lighter(t.accent, 1.15f)}, {1, darker(t.accent, 1.5f)}});
         glyph(c, "delayos-logo-symbolic", tile.x + 20, tile.y + 20, 24, Color::rgb(0xFFFFFF));
-        name_.str = "DelayOS"; name_.size = 15; name_.weight = ds::Weight::SemiBold;
-        sub_.str = T("스토어"); sub_.size = 12;
+        name_.str = T("딜레이스토어"); name_.size = 15; name_.weight = ds::Weight::SemiBold;
+        sub_.str = "DelayOS"; sub_.size = 12;
         const ds::TextLayout &nl = name_.at(c.scale()), &sl = sub_.at(c.scale());
         float top = tile.y + (40 - nl.height() - sl.height()) / 2;
         c.text(nl, tile.x + 51, top + nl.ascent(), t.text1());
@@ -368,7 +368,7 @@ int main(int argc, char **argv) {
 
     win->on_close = [win]() -> bool {
         if (!S().busy_now()) return true;
-        u::Dialog::open(win, T("설치 중인 앱이 있습니다"), T("창을 닫아도 설치는 끝까지 진행되고, 모두 끝나면 스토어가 저절로 종료됩니다."),
+        u::Dialog::open(win, T("설치 중인 앱이 있습니다"), T("창을 닫아도 설치는 끝까지 진행되고, 모두 끝나면 딜레이스토어가 저절로 종료됩니다."),
                         {T("창 닫기"), T("계속 보기")}, [win](int i) { if (i == 0) { S().close_when_idle = true; win->hide(); } }, 0, 1);
         return false;
     };

@@ -158,7 +158,7 @@ public:
         lnx_line = static_cast<Label *>(lc->adopt(job_label()));
         lnx_inst = lc->add<Button>(tr("설치 (한 번 클릭)"), [this] { install("lnx", {"distrobox", "podman", "fuse-overlayfs"}); });
         lnx_inst->variant = Button::Accent;
-        lnx_store = lc->add<Button>(tr("스토어에서 찾기"), [] { sk::detach({"delay-store", "--linux"}); });
+        lnx_store = lc->add<Button>(tr("딜레이스토어에서 찾기"), [] { sk::detach({"delay-store", "--linux"}); });
         lnx_row->set_control(lc);
         adv_row = row(b, tr("고급"), "", "info");
         sync();

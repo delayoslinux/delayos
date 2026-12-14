@@ -380,7 +380,7 @@ void Hero::paint(Canvas &c, const Rect &) {
     for (int i = 0; i < 12; i++) {
         int k = int(D[i][3]);
         float s = D[i][2];
-        Rect r{rx + D[i][0] * rw, rect.y + D[i][1] * rect.h, s, s};
+        Rect r{rx + D[i][0] * (rw - s - 8), rect.y + 8 + D[i][1] * (rect.h - s - 16), s, s};
         bool lit = k >= 1 && k <= 4;
         c.round(r, s * .34f, lit ? mixc(lighter(a, 1.1f), darker(a, 1.6f), .5f) : mixc(darker(a, 4.2f), darker(a, 6.5f), .5f));
         c.border(r, s * .34f, 1, Color::white(lit ? .25f : .07f));
@@ -404,21 +404,48 @@ void Hero::paint(Canvas &c, const Rect &) {
     const ds::TextBlock &b = sub_.at(T("Flathub, DelayOS 저장소, 제작사가 제공하는 앱을 한곳에서 설치하고 업데이트하세요."), w, c.scale());
     b.draw(c, x, y, Color::rgb(0xB9BFD2));
     y += b.height() + 10;
-    struct It { const char *g; std::string a, b; };
-    std::vector<It> items = {{"g:shield", T("믿을 수 있는 출처"), T("Flathub와 제작사 공식 파일")},
-                             {"view-refresh", T("한곳에서 업데이트"), T("한 번에 모두 업데이트")},
-                             {"g:check", T("클릭 한 번"), T("설치 파일을 찾을 필요 없음")},
-                             windows ? It{"g:gamepad", T("게임과 Windows 앱도"), T("Steam부터 딜레이엔진까지")} : It{"g:gamepad", T("게임"), T("PC 게임과 실행 방식")}};
-    float colw = (w - 36) / 2;
-    for (int i = 0; i < 4; i++) {
-        float ix = x + (i % 2) * (colw + 36), iy = y + (i / 2) * 44;
-        c.round({ix, iy, 28, 28}, 14, Color::white(.08f));
-        glyph(c, items[i].g, ix + 14, iy + 14, 14, lighter(a, 1.35f));
-        lines_[i][0].str = items[i].a; lines_[i][0].size = 13; lines_[i][0].weight = ds::Weight::SemiBold;
-        lines_[i][1].str = items[i].b; lines_[i][1].size = 12;
-        float h1 = draw_text(c, lines_[i][0], ix + 37, iy - 1, colw - 37, Color::rgb(0xFFFFFF));
-        draw_text(c, lines_[i][1], ix + 37, iy - 1 + h1, colw - 37, Color::rgb(0xAEB5C9));
+    std::vector<It> items = feats();
+    float colw = (w - 36) / 2, iy = y;
+    for (int r = 0; r < 2; r++) {
+        for (int k = 0; k < 2; k++) {
+            int i = r * 2 + k;
+            float ix = x + k * (colw + 36);
+            c.round({ix, iy, 28, 28}, 14, Color::white(.08f));
+            glyph(c, items[i].g, ix + 14, iy + 14, 14, lighter(a, 1.35f));
+            const ds::TextBlock &t1 = bl_[i][0].at(items[i].a, colw - 37, c.scale());
+            t1.draw(c, ix + 37, iy - 1, Color::rgb(0xFFFFFF));
+            bl_[i][1].at(items[i].b, colw - 37, c.scale()).draw(c, ix + 37, iy - 1 + t1.height(), Color::rgb(0xAEB5C9));
+        }
+        iy += row_h(r, colw, c.scale());
     }
+}
+
+std::vector<Hero::It> Hero::feats() const {
+    return {{"g:shield", T("믿을 수 있는 출처"), T("Flathub와 제작사 공식 파일")},
+            {"view-refresh", T("한곳에서 업데이트"), T("한 번에 모두 업데이트")},
+            {"g:check", T("클릭 한 번"), T("설치 파일을 찾을 필요 없음")},
+            windows ? It{"g:gamepad", T("게임과 Windows 앱도"), T("Steam부터 딜레이엔진까지")} : It{"g:gamepad", T("게임"), T("PC 게임과 실행 방식")}};
+}
+float Hero::row_h(int row, float colw, float scale) {
+    std::vector<It> items = feats();
+    float h = 28;
+    for (int k = 0; k < 2; k++) {
+        int i = row * 2 + k;
+        bl_[i][0].size = 13; bl_[i][0].weight = ds::Weight::SemiBold; bl_[i][1].size = 12;
+        h = std::max(h, bl_[i][0].at(items[i].a, colw - 37, scale).height() + bl_[i][1].at(items[i].b, colw - 37, scale).height());
+    }
+    return h + 16;
+}
+float Hero::head_h(float w, float scale) {
+    brand_.str = T("딜레이스토어"); brand_.size = 12; brand_.weight = ds::Weight::SemiBold;
+    title_.str = T("필요한 모든 일을 위한 앱"); title_.size = 28; title_.weight = ds::Weight::SemiBold;
+    sub_.size = 13; sub_.max_lines = 2;
+    return 26 + brand_.at(scale, w).height() + 6 + title_.at(scale, w).height() + 6 +
+           sub_.at(T("Flathub, DelayOS 저장소, 제작사가 제공하는 앱을 한곳에서 설치하고 업데이트하세요."), w, scale).height() + 10;
+}
+u::Size Hero::measure(float avail_w) {
+    float sc = scale(), w = avail_w * 0.60f - 28, colw = (w - 36) / 2;
+    return {avail_w, std::max(232.f, head_h(w, sc) + row_h(0, colw, sc) + row_h(1, colw, sc) + 8)};
 }
 
 // ---------------------------------------------------------------- LiteBanner
@@ -679,3 +706,11 @@ std::string gn(const std::string &n) {
     return sk::starts(n, "g:") ? n.substr(2) : n;
 }
 } // namespace ds::store::ui
+
+// ask before an app is removed: the name first, the administrator prompt only after the answer
+namespace ds::store::ui {
+void confirm_remove(const std::string &name, std::function<void()> go) {
+    u::Dialog::open(S().win, T1("‘%1’을(를) 제거할까요?", name), T("이 PC에서 앱을 지웁니다. 다시 쓰려면 다시 설치해야 합니다."),
+                    {T("취소"), T("제거")}, [go = std::move(go)](int i) { if (i == 1) go(); }, 1, 0);
+}
+}

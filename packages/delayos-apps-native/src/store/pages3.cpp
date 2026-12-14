@@ -153,7 +153,7 @@ public:
         filter_->changed = [this](const std::string &t) { filter_text_ = sk::lower(sk::strip(t)); apply_filter(); };
         wait_ = busy();
         list_ = put<u::Box>(u::Box::Column, 12);
-        none_ = sub_label(T("목록에 없는 앱입니다. 위의 검색창에서 같은 이름으로 스토어 전체를 검색해 보세요. Linux 버전이 있는 앱이 많습니다."));
+        none_ = sub_label(T("목록에 없는 앱입니다. 위의 검색창에서 같은 이름으로 딜레이스토어 전체를 검색해 보세요. Linux 버전이 있는 앱이 많습니다."));
         none_->set_visible(false);
         foot_ = sub_label("", 12);
         foot_->tone = u::Tone::Muted; foot_->set_visible(false);
@@ -398,7 +398,7 @@ public:
         install_->variant = u::Button::Accent; install_->glyph = gn("download"); install_->radius = 8; install_->min_h = 32; install_->min_w = 110;
         open_ = act->add<u::Button>(T("열기"), [this] { page->open_app(inst_); });
         open_->variant = u::Button::Accent; open_->glyph = gn("window-new"); open_->radius = 8; open_->min_h = 32; open_->min_w = 84;
-        rm_ = act->add<u::Button>(T("제거"), [this] { page->run("remove", app["pkg"].s()); });
+        rm_ = act->add<u::Button>(T("제거"), [this] { confirm_remove(app["name"].s().empty() ? app["pkg"].s() : app["name"].s(), [pg = page, al = page->alive_.flag, pkg = app["pkg"].s()] { if (*al) pg->run("remove", pkg); }); });
         rm_->glyph = gn("edit-delete"); rm_->radius = 8; rm_->min_h = 32; rm_->min_w = 100;
         sync();
     }

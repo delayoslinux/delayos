@@ -190,7 +190,7 @@ Flickable {
         }
         SText { visible: !!page.d && page.filter.trim() !== "" && page.d.cats.every(function(c) { return c.apps.filter(page.match).length === 0 })
             width: parent.width; role: "sub"; font.pixelSize: 13; wrapMode: Text.Wrap; elide: Text.ElideNone
-            text: qsTr("목록에 없는 앱입니다. 위의 검색창에서 같은 이름으로 스토어 전체를 검색해 보세요. Linux 버전이 있는 앱이 많습니다.") }
+            text: qsTr("목록에 없는 앱입니다. 위의 검색창에서 같은 이름으로 딜레이스토어 전체를 검색해 보세요. Linux 버전이 있는 앱이 많습니다.") }
         SText { visible: !!page.d; width: parent.width; role: "muted"; font.pixelSize: 12; wrapMode: Text.Wrap; elide: Text.ElideNone; topPadding: 8
             text: qsTr("앱 %1개 · macOS 자체를 가상 머신으로 실행하는 기능은 Apple 사용권 계약상 Apple 하드웨어에서만 허용되므로 DelayOS는 제공하지 않습니다. 명령줄 Mac 프로그램은 실험적인 Darling(AUR darling-bin)으로 시도할 수 있습니다.").arg(page.d ? page.d.count : 0) }
     }

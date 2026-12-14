@@ -483,7 +483,7 @@ Window {
             id: quitDlg
             parent: win.contentItem
             title: qsTr("설치 중인 앱이 있습니다")
-            text: qsTr("창을 닫아도 설치는 끝까지 진행되고, 모두 끝나면 스토어가 저절로 종료됩니다.")
+            text: qsTr("창을 닫아도 설치는 끝까지 진행되고, 모두 끝나면 딜레이스토어가 저절로 종료됩니다.")
             acceptText: qsTr("창 닫기")
             rejectText: qsTr("계속 보기")
             cardWidth: 420
@@ -735,7 +735,7 @@ Window {
                         spacing: 4
                         SText { text: qsTr("딜레이엔진"); font.pixelSize: 15; font.weight: Font.DemiBold }
                         SText { Layout.fillWidth: true; role: "sub"; font.pixelSize: 12; wrapMode: Text.Wrap; elide: Text.ElideNone; lineHeight: 1.25
-                            text: qsTr("Windows 전용 앱은 딜레이엔진에서 실행됩니다. 스토어는 제작사 공식 사이트의 설치 파일만 내려받아 엽니다. 내려받은 .exe 파일을 두 번 클릭해도 딜레이엔진에서 열립니다. 모든 프로그램이 동작하는 것은 아닙니다.") }
+                            text: qsTr("Windows 전용 앱은 딜레이엔진에서 실행됩니다. 딜레이스토어는 제작사 공식 사이트의 설치 파일만 내려받아 엽니다. 내려받은 .exe 파일을 두 번 클릭해도 딜레이엔진에서 열립니다. 모든 프로그램이 동작하는 것은 아닙니다.") }
                     }
                     SButton { Layout.alignment: Qt.AlignVCenter; implicitHeight: 34; radius: 17; icon: "configure"; text: qsTr("딜레이엔진 설정")
                               onClicked: sys.detach(["delay-settings", "appsupport#windows"]) }

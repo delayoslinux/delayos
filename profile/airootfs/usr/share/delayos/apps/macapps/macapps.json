@@ -469,7 +469,7 @@
      "name": "Podman Desktop"
     }
    ],
-   "note": "Linux에서는 Docker가 가상 머신 없이 바로 실행됩니다. 설치 후 터미널에서 docker 명령을 쓰세요. 화면이 필요하면 스토어에서 Podman Desktop을 설치하세요."
+   "note": "Linux에서는 Docker가 가상 머신 없이 바로 실행됩니다. 설치 후 터미널에서 docker 명령을 쓰세요. 화면이 필요하면 딜레이스토어에서 Podman Desktop을 설치하세요."
   },
   {
    "name": "Postman",

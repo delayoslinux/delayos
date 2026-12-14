@@ -211,7 +211,7 @@ public:
         job_->tone = u::Tone::Secondary; job_->fixed_w = 150; job_->valign = u::Align::Center;
         open_ = add<u::Button>(T("열기"), [a] { S().launch(a); });
         open_->glyph = gn("window-new"); open_->font_size = 12; open_->valign = u::Align::Center; open_->min_h = 30;
-        rm_ = add<u::Button>(T("제거"), [a] { S().remove(a); });
+        rm_ = add<u::Button>(T("제거"), [a] { confirm_remove(a["name"].s().empty() ? a["id"].s() : a["name"].s(), [a] { S().remove(a); }); });
         rm_->glyph = gn("edit-delete"); rm_->font_size = 12; rm_->valign = u::Align::Center; rm_->min_h = 30;
         rm_->set_visible(a["removable"].s() != "false" && !(a["removable"].type() == Json::Bool && !a["removable"].b()));
         cid_ = S().on_change([this] { sync(); });
@@ -515,7 +515,7 @@ private:
                                             src_idx_, [this](int i) { src_idx_ = i; build(); });
             drop_->min_h = 32;
         }
-        rm_ = right->add<u::Button>(T("제거"), [this] { S().remove_any(a_); });
+        rm_ = right->add<u::Button>(T("제거"), [this] { Json a = a_; confirm_remove(a["name"].s().empty() ? a["id"].s() : a["name"].s(), [a] { S().remove_any(a); }); });
         rm_->variant = u::Button::Ghost; rm_->glyph = gn("edit-delete"); rm_->min_h = 32;
         if (a_["source"].s() == "engine") {
             auto *n = right->add<u::Label>(T("제작사의 공식 설치 파일을 내려받아 딜레이엔진에서 엽니다."), 11);

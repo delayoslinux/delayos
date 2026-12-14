@@ -145,7 +145,7 @@ case "${f,,}" in
       if [[ $runtime == proton && ! -e ${XDG_RUNTIME_DIR:-/tmp}/delay-noproton.told ]]; then
         : > "${XDG_RUNTIME_DIR:-/tmp}/delay-noproton.told"
         nt "$DE" dialog-information "Proton이 설치되어 있지 않아 Wine으로 실행합니다" "Proton is not installed, running with Wine" \
-          "게임용 Proton은 스토어에서 한 번 클릭으로 설치할 수 있습니다." "You can install Proton for games in one click in the Store."
+          "게임용 Proton은 딜레이스토어에서 한 번 클릭으로 설치할 수 있습니다." "You can install Proton for games in one click in the Store."
       fi
       runtime=wine
     fi

@@ -101,17 +101,22 @@ public:
 };
 
 // a clickable text row of the page: title + sub + "모두 보기"
+void confirm_remove(const std::string &name, std::function<void()> go);
 u::Widget *section_head(const std::string &title, const std::string &sub = {}, std::function<void()> more = {});
 
 class Hero : public u::Widget {
 public:
     bool windows = true;
     Json icons = Json::obj();
-    u::Size measure(float avail_w) override { return {avail_w, 232}; }
+    u::Size measure(float avail_w) override;
     void paint(ds::Canvas &c, const ds::Rect &) override;
 private:
-    u::Text brand_, title_, lines_[4][2];
-    Block sub_;
+    struct It { const char *g; std::string a, b; };
+    std::vector<It> feats() const;
+    float head_h(float w, float scale);                      // the height of the words above the feature rows
+    float row_h(int row, float colw, float scale);           // a feature row wraps its two texts under each other
+    u::Text brand_, title_;
+    Block sub_, bl_[4][2];
 };
 
 class LiteBanner : public u::Box {
