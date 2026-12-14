@@ -597,6 +597,14 @@ log "Collecting built packages into $LOCALREPO"
 find "/home/$BUILDER/.cache/yay" "/home/$BUILDER/yay" -name '*.pkg.tar.zst' ! -name '*-debug-*' -exec cp -u -t "$LOCALREPO/" {} + 2>/dev/null || true
 rm -f "$LOCALREPO"/delayos-local.db* "$LOCALREPO"/delayos-local.files*
 repo-add -q "$LOCALREPO/delayos-local.db.tar.gz" $(compgen -G "$LOCALREPO/*.pkg.tar.zst"; compgen -G "$LOCALREPO/*.pkg.tar.xz")
+# The local repo is unsigned (SigLevel Optional TrustAll). A signature left in the host package cache for the
+# same file name (someone installed that package from [delayos] on this machine) makes pacman check it and
+# stop: "key F407A5C43C12D54C could not be looked up remotely" (12-14 rebuild, libdelayui).
+while read -r cdir; do
+  for f in "$LOCALREPO"/*.pkg.tar.*; do
+    [[ $f == *.sig || -e $f.sig ]] || rm -f "$cdir/${f##*/}.sig"
+  done
+done < <(pacman-conf CacheDir 2>/dev/null)
 
 # AUR packages that Lite removes (minimal-remove.list) come back on "switch to Full" (delay-edition restore)
 # only from a repository: the Arch repositories do not have them, so they go into the [delayos] pool
