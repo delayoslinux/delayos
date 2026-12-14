@@ -282,7 +282,7 @@ float to_out_x(float x, float bar_w) {
 
 // fcitx's text icon (한/A, no IconName): fcitx draws it white with a black outline (its TrayTextColor /
 // TrayOutlineColor), which on the light panel showed only the outline (final ISO test 16). Drawn here in the theme's
-// text colour instead: every pixel takes the colour, its alpha stays (outline + fill = one solid letter).
+// text colour instead, from the white fill alone (the outline is dropped).
 pixman_image_t *tinted(pixman_image_t *src, Color col) {
     static pixman_image_t *out = nullptr;
     static uint64_t last_key = 0;
@@ -303,7 +303,10 @@ pixman_image_t *tinted(pixman_image_t *src, Color col) {
     int ss = pixman_image_get_stride(src) / 4, dsd = pixman_image_get_stride(out) / 4;
     for (int y = 0; y < h; y++)
         for (int x = 0; x < w; x++) {
-            uint32_t a = s[y * ss + x] >> 24;
+            uint32_t px = s[y * ss + x], a = px >> 24;
+            // only the white fill counts: the black outline also took the colour and filled the counters of 한 into
+            // one illegible blob (final ISO retest N10). Premultiplied: the brightest channel ~ the fill's coverage.
+            a = std::min(a, std::max({px >> 16 & 255u, px >> 8 & 255u, px & 255u}));
             d[y * dsd + x] = a << 24 | (col.r * a / 255) << 16 | (col.g * a / 255) << 8 | (col.b * a / 255);
         }
     last_key = key;

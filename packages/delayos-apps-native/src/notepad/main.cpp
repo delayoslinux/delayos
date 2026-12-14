@@ -843,6 +843,12 @@ void Root::go_to_line() {
     f->radius = 8;
     f->fixed_w = 300;
     f->purpose = 2;   // digits
+    // digits only: typed or pasted letters are dropped at once ("3abc" was accepted; final ISO retest N8)
+    f->changed = [f](const std::string &t) {
+        std::string d;
+        for (char ch : t) if (ch >= '0' && ch <= '9') d += ch;
+        if (d != t) f->set_text(d);
+    };
     auto go = [this, f, lines] {
         TextArea *e = ed();
         if (!e) return;
