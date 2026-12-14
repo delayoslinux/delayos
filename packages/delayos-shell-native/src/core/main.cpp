@@ -87,7 +87,7 @@ int main(int argc, char **argv) {
     wl_display_roundtrip(wl.display);   // configure → first frame of every bar
     wl_display_flush(wl.display);
     if (g_perf) fprintf(stderr, "perf start->bar %llu us\n", (unsigned long long)(Loop::now_us() - t0));
-    sd_notify(0, "READY=1");
+    sd_notify(1, "READY=1");   // unset NOTIFY_SOCKET: apps the shell launches must not inherit it (UI-test 36)
 
     // after the bar is on screen: rasterize the glyphs the first popup will need, so its first
     // open pays only for layout (one loop turn later, still before any input can arrive)
