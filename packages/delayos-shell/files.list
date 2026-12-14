@@ -28,6 +28,7 @@ etc/xdg/plasma-workspace/env/delay-desktop-icons.sh
 etc/xdg/plasma-workspace/env/delay-desktop-menu.sh
 etc/xdg/plasma-workspace/env/delay-hwtier.sh
 etc/xdg/plasma-workspace/env/delay-lowmem.sh
+etc/xdg/plasma-workspace/env/delay-splash.sh
 etc/xdg/plasma-workspace/env/delay-windowkeys.sh
 etc/xdg/spectaclerc
 # performance modes (Control Center chip, 설정 › 시스템 › 전원): the switcher and its login hook

@@ -12,4 +12,9 @@ ConditionPathExists=/run/delay/render.cached
 Type=oneshot
 ExecStart=/bin/bash /usr/lib/delayos/delay-render-detect --verify
 Nice=10
-TimeoutStartSec=30
+# idle CPU and disk class: it ran next to an automatic login and took CPU from KWin and the shell while they
+# started (VM 12-14: 0.7-1.4 s of Mesa + LLVM loading). At the login screen the CPU is idle, so a manual login
+# still gets the checked answer before anyone logs in. Longer timeout: idle class waits while the session starts.
+CPUSchedulingPolicy=idle
+IOSchedulingClass=idle
+TimeoutStartSec=120
