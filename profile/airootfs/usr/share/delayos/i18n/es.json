@@ -1205,5 +1205,7 @@
  "지울 버튼을 클릭하세요.": "Haz clic en el botón que quieres eliminar.",
  "클릭": "Clic",
  "키를 누르거나 마우스 버튼을 클릭하거나 휠을 돌리세요. Esc를 누르면 취소됩니다.": "Pulsa una tecla, haz clic con un botón del ratón o gira la rueda. Pulsa Esc para cancelar.",
- "탭": "Toque"
+ "탭": "Toque",
+ "게임할 때 켜세요 · 제어 센터 또는 Win+G (Android 게임 중에는 제외)": "Actívalo al jugar · Centro de control o Win+G (excepto con un juego de Android abierto)",
+ "Android 게임이 켜져 있을 때 Win+G 또는 F12": "Win+G o F12 mientras hay un juego de Android abierto"
 }

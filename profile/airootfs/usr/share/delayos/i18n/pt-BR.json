@@ -1205,5 +1205,7 @@
  "지울 버튼을 클릭하세요.": "Clique no botão que deseja excluir.",
  "클릭": "Clique",
  "키를 누르거나 마우스 버튼을 클릭하거나 휠을 돌리세요. Esc를 누르면 취소됩니다.": "Pressione uma tecla, clique com um botão do mouse ou gire a roda. Pressione Esc para cancelar.",
- "탭": "Toque"
+ "탭": "Toque",
+ "게임할 때 켜세요 · 제어 센터 또는 Win+G (Android 게임 중에는 제외)": "Ative ao jogar · Central de controle ou Win+G (exceto durante um jogo Android)",
+ "Android 게임이 켜져 있을 때 Win+G 또는 F12": "Win+G ou F12 enquanto um jogo Android estiver aberto"
 }

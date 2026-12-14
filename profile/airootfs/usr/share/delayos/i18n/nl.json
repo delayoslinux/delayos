@@ -1205,5 +1205,7 @@
  "지울 버튼을 클릭하세요.": "Klik op de knop die je wilt verwijderen.",
  "클릭": "Klik",
  "키를 누르거나 마우스 버튼을 클릭하거나 휠을 돌리세요. Esc를 누르면 취소됩니다.": "Druk op een toets, klik met een muisknop of draai aan het wieltje. Druk op Esc om te annuleren.",
- "탭": "Tikken"
+ "탭": "Tikken",
+ "게임할 때 켜세요 · 제어 센터 또는 Win+G (Android 게임 중에는 제외)": "Zet aan tijdens het gamen · Controlecentrum of Win+G (niet tijdens een Android-game)",
+ "Android 게임이 켜져 있을 때 Win+G 또는 F12": "Win+G of F12 zolang een Android-game draait"
 }

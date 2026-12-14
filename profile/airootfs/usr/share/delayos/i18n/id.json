@@ -1204,5 +1204,7 @@
  "지울 버튼을 클릭하세요.": "Klik tombol yang ingin dihapus.",
  "클릭": "Klik",
  "키를 누르거나 마우스 버튼을 클릭하거나 휠을 돌리세요. Esc를 누르면 취소됩니다.": "Tekan tombol, klik tombol mouse, atau putar roda. Tekan Esc untuk membatalkan.",
- "탭": "Ketuk"
+ "탭": "Ketuk",
+ "게임할 때 켜세요 · 제어 센터 또는 Win+G (Android 게임 중에는 제외)": "Aktifkan saat bermain · Pusat Kontrol atau Win+G (kecuali saat game Android berjalan)",
+ "Android 게임이 켜져 있을 때 Win+G 또는 F12": "Win+G atau F12 saat game Android berjalan"
 }

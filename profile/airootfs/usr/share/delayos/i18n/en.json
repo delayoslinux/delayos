@@ -3325,5 +3325,7 @@
  "먼저 시스템 업데이트가 필요합니다": "A system update is needed first",
  "이 PC는 저사양 모드라 효과가 꺼져 있습니다": "Effects are off on this PC (low-end mode)",
  "아직 소식이 없습니다": "No news yet",
- "Android가 실행 중이 아닙니다. Android 게임을 먼저 여세요.": "Android is not running. Open an Android game first."
+ "Android가 실행 중이 아닙니다. Android 게임을 먼저 여세요.": "Android is not running. Open an Android game first.",
+ "게임할 때 켜세요 · 제어 센터 또는 Win+G (Android 게임 중에는 제외)": "Turn on when gaming · Control Center or Win+G (except while an Android game runs)",
+ "Android 게임이 켜져 있을 때 Win+G 또는 F12": "Win+G or F12 while an Android game is on"
 }
