@@ -160,7 +160,13 @@ public:
                 ltogs.emplace_back(id, t);
             }
         }
-        for (auto &[id, t] : ltogs) t->set_checked(has_layout(id), false);
+        // Korean typing runs through the input method (kime / fcitx5), not an xkb layout: the switch shows it on (not changeable) instead of "off" while Hangul works
+        bool ime = st["ime"].truthy();
+        for (auto &[id, t] : ltogs) {
+            bool via_ime = ime && id == "kr";
+            t->set_checked(via_ime || has_layout(id), false);
+            t->set_enabled(!via_ime);
+        }
     }
     void toggle_layout(const std::string &id, bool on) {
         if (loading) return;

@@ -1,6 +1,8 @@
 // 하는 일: 설정 › 시스템 › 정보 페이지예요. PC 이름, 프로세서, 메모리, 그래픽, DelayOS 버전을 보여 주고 복사해요.
 // 부르는 곳: app.cpp 가 registry id "about" 으로 만들어요. 뒷단: sb/system.cpp (system.summary). Port of About.qml.
 #include "../widgets.h"
+#include "../components.h"
+#include "ui/edit.h"
 #include <unistd.h>
 #include "wl/wl.h"
 
@@ -21,6 +23,42 @@ public:
     Label *v_name, *v_cpu, *v_ram, *v_gpu, *v_disk, *v_arch, *v_sb, *v_ed, *v_ver, *v_kern, *v_desk, *v_qt, *v_up;
     Json i;
 
+    // PC rename, here on the page (it used to jump to the 시스템 page and open the dialog behind it)
+    bool busy_ = false;
+    void open_rename(const std::string *init = nullptr, const std::string &err = "") {
+        if (busy_) return;
+        auto *f = new TextField("", {});
+        f->fixed_h = 34;
+        f->set_text(init ? *init : i["hostname"].str());
+        f->select_all();
+        auto acc = std::make_shared<Dialog *>(nullptr);
+        f->submitted = [acc] { if (*acc) (*acc)->finish(0); };
+        *acc = Dialog::open(ctx->window(), tr("PC 이름 바꾸기"),
+                            err.empty() ? tr("문자, 숫자, 하이픈(-)을 사용할 수 있습니다. 네트워크에서 이 이름으로 보입니다.") : err,
+                            {tr("이름 바꾸기"), tr("취소")},
+                            guard([this, f, acc](int k) { *acc = nullptr; if (k == 0) accept(f->text()); }), 0, 1, f);
+        ctx->window()->set_focus(f, true);
+    }
+    void accept(const std::string &raw) {
+        std::string t = sk::strip(raw), n;
+        for (size_t k = 0; k < t.size();) {
+            unsigned char c = (unsigned char)t[k];
+            size_t len = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
+            n += (len == 1 && (isalnum(c) || c == '-')) ? char(c) : '-';
+            k += len;
+        }
+        size_t a = n.find_first_not_of('-'), z = n.find_last_not_of('-');
+        n = a == std::string::npos ? "" : n.substr(a, z - a + 1);
+        if (n.size() > 63) n.resize(63);
+        if (n.empty()) { open_rename(&raw, tr("영문, 숫자, 하이픈(-)만 쓸 수 있습니다")); return; }
+        busy_ = true;
+        ctx->call("system.rename", Json::arr({n}), guard([this, n](const Json &r) {
+            busy_ = false;
+            if (r["ok"].truthy()) { i.set("hostname", n); host->set_text(n); v_name->set_text(n); ctx->toast(tr("PC 이름을 바꿨습니다"), ""); }
+            else ctx->toast(tr("PC 이름을 바꾸지 못했습니다"), "g:cross");
+        }));
+    }
+
     void build(Box *b) override {
         auto *head = b->add<Box>(Box::Row, 16);
         head->pad[2] = 10;
@@ -34,7 +72,7 @@ public:
         host = col->add<Label>("", 20, Weight::SemiBold);
         model = col->add<Label>("", 13);
         model->tone = Tone::Secondary;
-        auto *rn = head->add<Button>(tr("이름 바꾸기"), [this] { ctx->navigate("system", "rename"); });
+        auto *rn = head->add<Button>(tr("이름 바꾸기"), [this] { open_rename(); });
         rn->valign = Align::Center;
 
         auto *dev = b->add<Expander>(tr("장치 사양"), "", "computer");

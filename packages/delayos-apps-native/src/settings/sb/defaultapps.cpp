@@ -178,6 +178,13 @@ Json startup() {
             std::string b = basename(f);
             if (std::find(seen.begin(), seen.end(), b) != seen.end()) continue;
             seen.push_back(b);
+            // session plumbing (tray proxy, backup daemon, clock daemon ...) is not something a person starts: hidden here
+            static const char *const internal[] = {"gmenudbusmenuproxy.desktop", "kup-daemon.desktop", "org.kde.kclockd-autostart.desktop", "at-spi-dbus-bus.desktop",
+                "baloo_file.desktop", "org.kde.plasma-fallback-session-restore.desktop", "org.kde.plasmashell.desktop", "pam_kwallet_init.desktop",
+                "polkit-kde-authentication-agent-1.desktop", "powerdevil.desktop", "xembedsniproxy.desktop", "xdg-user-dirs.desktop", "org.delayos.Session.desktop"};
+            bool hide = false;
+            for (const char *n : internal) if (b == n) hide = true;
+            if (hide) continue;
             Section e;
             if (!ini_section(f, "Desktop Entry", e)) continue;
             std::string onlyin = sget(e, "OnlyShowIn");

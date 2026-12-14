@@ -120,6 +120,8 @@ Json installed_apps() {
     struct A { Json j; std::string key; };
     std::vector<A> res;
     for (auto &a : apps) {
+        // the KDE System Settings launchers sit next to DelayOS Settings: two "시스템 설정" in the list
+        if (a.file.size() >= 20 && (ends(a.file, "/systemsettings.desktop") || ends(a.file, "/kdesystemsettings.desktop") || ends(a.file, "/org.kde.plasma.settings.open.desktop"))) continue;
         Json j = Json::obj({{"name", a.name}, {"icon", a.icon}, {"exec", a.exec}, {"comment", a.comment}, {"file", a.file},
                             {"id", a.id}, {"categories", a.categories}, {"source", a.source}});
         long long bytes = 0;

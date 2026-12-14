@@ -197,7 +197,7 @@ public:
         }
         bool h = have_o();
         screen_head->clear();
-        screen_head->add<SectionHeader>(h ? tr("화면 ") + std::to_string(sel + 1) + " · " + o()["name"].s() : tr("화면"));
+        screen_head->add<SectionHeader>(h ? tr("화면") + " " + std::to_string(sel + 1) + " \u00B7 " + o()["name"].s() : tr("화면"));
         // scale: the list plus the output's own scale when it is not one of them
         float cur = h ? float(std::round(o()["scale"].d(1) * 100) / 100) : 1;
         scale_list.assign(std::begin(kScales), std::end(kScales));

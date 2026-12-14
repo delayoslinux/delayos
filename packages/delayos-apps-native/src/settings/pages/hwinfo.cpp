@@ -43,6 +43,11 @@ public:
                         (c["count"].i() > 1 ? " (" + num(c["count"].i()) + " × " + c["each"].str() + ")" : ""));
         return sk::join(v, ", ");
     }
+    // DMI names an empty-label slot "RAM slot #0": shown as "메모리 슬롯 0"
+    static std::string slot_name(std::string s) {
+        if (s.rfind("RAM slot #", 0) == 0) return tr("메모리 슬롯") + " " + s.substr(10);
+        return s;
+    }
     static std::string slot_text(const Json &s) {
         if (s["empty"].truthy()) return tr("비어 있음");
         std::vector<std::string> v;
@@ -154,7 +159,7 @@ public:
         line(emem, tr("사용 가능"), m["avail"].str());
         line(emem, tr("스왑"), m["swap"].str());
         line(emem, tr("최대 용량"), m["maxCap"].str());
-        for (auto &s : m["slots"].items()) line(emem, s["slot"].str(), slot_text(s));
+        for (auto &s : m["slots"].items()) line(emem, slot_name(s["slot"].str()), slot_text(s));
         line(emem, tr("메모리 슬롯"), m["slots"].size() == 0 && !m["total"].str().empty() ? tr("이 PC는 슬롯 정보를 알려 주지 않습니다") : "");
         // "%1개" is translated as Notepad's "%1 results": the bare number outside Korean
         line(emem, tr("빈 슬롯"), m["emptySlots"].i() > 0 ? (sk::korean() ? R(tr("%1개"), {num(m["emptySlots"].i())}) : num(m["emptySlots"].i())) : "");
@@ -242,7 +247,7 @@ public:
                     (c["maxMHz"].i() ? " · " + tr("최대 ") + mhz(c["maxMHz"].i()) : ""));
         if (!cache_text().empty()) L.push_back(tr("캐시: ") + cache_text());
         L.insert(L.end(), {"", tr("[메모리]"), tr("설치된 메모리: ") + m["total"].str()});
-        for (auto &s : m["slots"].items()) L.push_back(s["slot"].str() + ": " + slot_text(s));
+        for (auto &s : m["slots"].items()) L.push_back(slot_name(s["slot"].str()) + ": " + slot_text(s));
         L.insert(L.end(), {"", tr("[그래픽]")});
         for (auto &g : h["gpus"].items())
             L.push_back(g["name"].str() + (g["driver"].str().empty() ? "" : " (" + g["driver"].str() + ")") + (g["vram"].str().empty() ? "" : " · " + g["vram"].str()));

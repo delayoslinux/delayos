@@ -150,16 +150,16 @@ public:
         }));
     }
 
-    void open_rename() {
+    void open_rename(const std::string *init = nullptr, const std::string &err = "") {
         if (busy_) return;
         auto *f = new TextField("", {});
         f->fixed_h = 34;
-        f->set_text(hostname);
+        f->set_text(init ? *init : hostname);
         f->select_all();
         auto acc = std::make_shared<Dialog *>(nullptr);
         f->submitted = [acc] { if (*acc) (*acc)->finish(0); };
         *acc = Dialog::open(ctx->window(), tr("PC 이름 바꾸기"),
-                            tr("문자, 숫자, 하이픈(-)을 사용할 수 있습니다. 네트워크에서 이 이름으로 보입니다."),
+                            err.empty() ? tr("문자, 숫자, 하이픈(-)을 사용할 수 있습니다. 네트워크에서 이 이름으로 보입니다.") : err,
                             {tr("이름 바꾸기"), tr("취소")},
                             guard([this, f, acc](int i) { *acc = nullptr; if (i == 0) accept(f->text()); }), 0, 1, f);
         ctx->window()->set_focus(f, true);
@@ -177,8 +177,7 @@ public:
         size_t a = n.find_first_not_of('-'), z = n.find_last_not_of('-');
         n = a == std::string::npos ? "" : n.substr(a, z - a + 1);
         if (n.size() > 63) n.resize(63);
-        if (n.empty() && !t.empty()) { ctx->toast(tr("영문, 숫자, 하이픈(-)만 쓸 수 있습니다"), "g:cross"); return; }
-        if (n.empty()) return;
+        if (n.empty()) { open_rename(&raw, tr("영문, 숫자, 하이픈(-)만 쓸 수 있습니다")); return; }
         busy_ = true;
         ctx->call("system.rename", Json::arr({n}), guard([this, n](const Json &r) {
             busy_ = false;
