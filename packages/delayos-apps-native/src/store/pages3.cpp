@@ -391,6 +391,7 @@ public:
         auto *act = new u::Box(u::Box::Row, 8);
         act->fixed_w = 200; act->valign = u::Align::Center;
         adopt(act);
+        gap_ = act->add<u::Box>(u::Box::Row, 0); gap_->stretch = 1;     // pushes the buttons to the right edge
         prog_ = act->add<u::Label>("", 11); prog_->tone = u::Tone::Secondary; prog_->stretch = 1;
         bar_ = act->add<u::ProgressBar>(0); bar_->thickness = 2; bar_->stretch = 1;
         install_ = act->add<u::Button>(T("설치"), [this] { page->run("install", app["pkg"].s()); });
@@ -411,7 +412,7 @@ public:
         auto j = page->jobs.find(page->key(pkg));
         bool job = j != page->jobs.end(), inst = inst_.is_obj();
         sub_->set_text(inst ? T1("설치됨 · %1용 앱", page->label()) : app["summary"].s());
-        prog_->set_visible(job); bar_->set_visible(job);
+        prog_->set_visible(job); bar_->set_visible(job); gap_->set_visible(!job);
         if (job) {
             prog_->set_text((j->second.frac > 0 ? std::to_string(int(std::lround(j->second.frac * 100))) + "% · " : "") + j->second.text);
             bar_->indeterminate = j->second.frac <= 0; bar_->set_value(float(j->second.frac));
@@ -424,6 +425,7 @@ public:
 private:
     Json inst_;
     u::Label *sub_ = nullptr, *prog_ = nullptr;
+    u::Box *gap_ = nullptr;
     u::ProgressBar *bar_ = nullptr;
     u::Button *install_ = nullptr, *open_ = nullptr, *rm_ = nullptr;
 };

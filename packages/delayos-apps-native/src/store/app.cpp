@@ -325,7 +325,7 @@ int main(int argc, char **argv) {
     auto *sh = g = new Shell();
     auto *win = sh->win = new u::Window(T("딜레이스토어"), kAppId, 1200, 820);
     st.win = win;
-    win->set_min_size(1080, 560);
+    win->set_min_size(780, 440);   // small enough for a 1280x800 screen at 150 % (853x533 logical)
     win->remember_size(kAppId);
 
     auto *root = sh->root = new ShellRoot();
