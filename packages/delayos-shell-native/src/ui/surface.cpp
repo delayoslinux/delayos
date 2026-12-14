@@ -356,6 +356,10 @@ void Surface::render() {
     if (!b) { frame_pending_ = true; return; }
     // every buffer learns about this frame's damage; this one repaints what it missed too
     for (auto &x : buf_) if (x.img) pixman_region32_union(&x.stale, &x.stale, &damage_);
+    // stale parts noted while the buffer was bigger (before a scale change, at hide()) reach past the new size:
+    // pixman_fill wrote outside the buffer and the shell crashed on a scale change (global retest K4 at 200 %)
+    pixman_region32_intersect_rect(&b->stale, &b->stale, 0, 0, uint32_t(std::min(bw_, pixman_image_get_width(b->img))),
+                                   uint32_t(std::min(bh_, pixman_image_get_height(b->img))));
     Canvas c(b->img, scale_);
     c.clip(&b->stale);
     pixman_box32_t ext = *pixman_region32_extents(&b->stale);
