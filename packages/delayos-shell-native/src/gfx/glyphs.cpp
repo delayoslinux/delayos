@@ -60,7 +60,7 @@ void stroked(std::string &svg, const char *d, float stroke, const char *op) {
         while (m > d && *m != 'M') m--;
         float x, y;
         if (*m != 'M' || sscanf(m + 1, "%f%*[ ,]%f", &x, &y) != 2) continue;
-        snprintf(tail, sizeof tail, "<circle cx='%.2f' cy='%.2f' r='%.2f' fill='#fff' fill-opacity='%s'/>", double(x), double(y), double(stroke) / 2, op);
+        snprintf(tail, sizeof tail, "<circle cx='%.2f' cy='%.2f' r='%.2f' fill='#fff' fill-opacity='%s'/>", double(x), double(y), double(stroke) * .8, op);   // G27: stroke / 2 was a faint speck at 16 px ("more" looked disabled)
         svg += tail;
     }
 }

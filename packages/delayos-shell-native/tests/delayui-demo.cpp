@@ -453,6 +453,13 @@ void selftest() {
             uint8_t a = gm ? reinterpret_cast<uint8_t *>(pixman_image_get_data(gm))[cy * pixman_image_get_stride(gm) + cx] : 0;
             check(a > 128, (std::string("glyph: ") + g + " dots drawn").c_str());
         }
+        {   // G27: at 16 px a dot of the ··· button holds about two pixels of ink (r = stroke / 2 was about one: looked disabled)
+            pixman_image_t *gm = glyph::mask("more", 16, 2.f, glyph::Set::UI);
+            int sum = 0;
+            if (gm) for (int y = 5; y <= 10; y++) for (int x = 1; x <= 6; x++) sum += reinterpret_cast<uint8_t *>(pixman_image_get_data(gm))[y * pixman_image_get_stride(gm) + x];
+            std::fprintf(stderr, "G27 dot ink at 16 px: %d\n", sum);
+            check(sum > 600, "glyph: more dots solid at 16 px");
+        }
         check(glyph::has("font", glyph::Set::UI) == (access("/usr/share/delayos/apps/syskit/qml/DelaySys/glyphs/font.svg", R_OK) == 0), "glyph: DelaySys file glyphs (font)");
         pixman_image_unref(img);
         // clipboard items
