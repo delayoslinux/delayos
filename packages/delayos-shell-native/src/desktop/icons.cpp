@@ -47,6 +47,7 @@ namespace ds::desktop {
 namespace {
 constexpr const char *kRc = "delayosrc", *kGroup = "Desktop", *kPos = "delayos/desktop-positions";
 constexpr float kLabel = 13, kLine = 17, kPad = 4;   // Folder View: 10 pt label (13 px), Qt line height
+constexpr float kEditMinW = 204;   // the rename box: "New Text Document.txt" whole at 13 px (G18)
 constexpr float kIconTop = 4, kLabelGap = 4;          // icon top in its cell, icon → label (matched to the QML desktop, 1 px)
 
 std::string home() { const char *h = getenv("HOME"); return h ? h : ""; }
@@ -364,7 +365,13 @@ public:
         for (auto &e : e_) cols = std::max(cols, e->col + 1);
         int want = int(std::ceil(cols * cell_w() + 2 * kPad));
         // an open rename box may be wider than its column (G18): the strip makes room for it meanwhile
-        if (edit_ >= 0 && edit_ < int(e_.size())) want = std::max(want, int(std::ceil(cell(*e_[size_t(edit_)]).x + cell_w() / 2 + 96)));
+        if (edit_ >= 0 && edit_ < int(e_.size())) {
+            // the whole box: centred on its cell, or from the left edge for the first column ("New Text Document.txt"
+            // was still cut at ".t" with the strip only half a box past the cell centre; global retest G18)
+            Rect r = cell(*e_[size_t(edit_)]);
+            float bw = std::max(r.w + 24, kEditMinW);
+            want = std::max(want, int(std::ceil(std::max(bw + 2, r.x + r.w / 2 + bw / 2 + 1))));
+        }
         if (want != spec_.width) set_size(want, 0);
     }
 
@@ -429,7 +436,7 @@ public:
     Rect edit_box(const Entry &e) const {
         Rect r = cell(e);
         // wide enough for "New Text Document.txt" (the cell width cut it, G18); the strip is at least this wide
-        float w = std::min(float(spec_.width) - 2, std::max(r.w + 24, 176.f)), x =std::clamp(r.x + (r.w - w) / 2, 1.f, float(spec_.width) - 1 - w);
+        float w = std::min(float(spec_.width) - 2, std::max(r.w + 24, kEditMinW)), x = std::clamp(r.x + (r.w - w) / 2, 1.f, float(spec_.width) - 1 - w);
         return {x, r.y + kIconTop + isize_ + kLabelGap - 3, w, kLine + 6};
     }
     void paint(Canvas &c, const Rect &dirty) override {
