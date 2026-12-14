@@ -844,7 +844,7 @@ public:
         std::vector<std::string> use;
         for (auto &p : ps) {
             if (p == dst || (dst.size() > p.size() && dst.compare(0, p.size(), p) == 0 && dst[p.size()] == '/')) continue;   // onto itself or into itself
-            if (internal && parent_of(p) == dst) continue;                                                                    // already there
+            if (parent_of(p) == dst) continue;                                                                                // already there: dropping into the same folder does nothing
             use.push_back(p);
         }
         if (!use.empty()) transfer(use, dst, !internal);
@@ -1096,7 +1096,7 @@ void FilesApp::build(Window *w) {
     addr->visible = false;
     addr->radius = TT::rSm;
     crumbs->edit = [this] { edit_address(); };
-    addr->submitted = [this] { std::string p = addr->text(); addr->visible = false; crumbs->visible = true; if (!p.empty()) open(p); win->request_layout(); };
+    addr->submitted = [this] { if (!addr->visible) return; std::string p = addr->text(); addr->visible = false; crumbs->visible = true; if (!p.empty()) open(p); win->request_layout(); };
     search = nav->add<TextField>(tr("검색"), [this](const std::string &t) {
         filter = t; apply_filter();                       // the shown folder narrows at once; the search of the subfolders follows after a pause
         if (search_timer >= 0) Loop::get().cancel(search_timer);
@@ -1321,7 +1321,7 @@ bool FilesApp::on_key(const KeyEvent &e) {
     if (!e.pressed) return false;
     Widget *f = win->focused();
     bool typing = f && f->as_editable();
-    if (e.sym == XKB_KEY_Escape && addr->visible) { addr->visible = false; crumbs->visible = true; win->request_layout(); return true; }
+    if (e.sym == XKB_KEY_Escape && addr->visible) { addr->visible = false; addr->set_text(""); crumbs->visible = true; win->request_layout(); win->set_focus(view()); return true; }
     if (e.alt && !e.ctrl) {
         if (e.sym == XKB_KEY_Left) { back(); return true; }
         if (e.sym == XKB_KEY_Right) { forward(); return true; }

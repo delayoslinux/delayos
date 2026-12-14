@@ -107,7 +107,7 @@ std::string josa(std::string s) {
         } else if (e >= 1) {
             char c = (char)tolower((unsigned char)s[e - 1]);
             if (c >= '0' && c <= '9') batchim = !strchr("2459", c);
-            else if (c >= 'a' && c <= 'z') batchim = !strchr("aeiouwyh", c);
+            else if (c >= 'a' && c <= 'z') batchim = strchr("lmnr", c) != nullptr;   // the letter's Korean name ends in a consonant only for l(엘) m(엠) n(엔) r(알)
         }
         s.replace(p, key.size(), batchim ? "을" : "를");
         from = p + 3;

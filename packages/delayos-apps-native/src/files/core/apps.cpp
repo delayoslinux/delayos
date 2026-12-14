@@ -228,6 +228,18 @@ bool set_wallpaper(const std::string &path, std::string &error) {
 }
 
 bool open_file(const std::string &path, std::string &error) {
+    // no default app for the type (an empty file, a plain-text file): the notepad, never a random handler such as a KDE settings page
+    auto ft = run({"xdg-mime", "query", "filetype", path}, 5);
+    std::string mime = ft.out;
+    while (!mime.empty() && (mime.back() == '\n' || mime.back() == ' ')) mime.pop_back();
+    if (!mime.empty()) {
+        auto df = run({"xdg-mime", "query", "default", mime}, 5);
+        bool none = df.out.find_first_not_of(" \n\t") == std::string::npos;
+        if (none && (mime == "inode/x-empty" || mime.compare(0, 5, "text/") == 0) && which("delay-notepad")) {
+            if (!spawn_detached({"delay-notepad", path})) { error = tr("앱을 열지 못했어요"); return false; }
+            return true;
+        }
+    }
     if (!spawn_detached({"xdg-open", path})) { error = tr("앱을 열지 못했어요"); return false; }
     return true;
 }

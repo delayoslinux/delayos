@@ -935,7 +935,7 @@ void TabStrip::paint(Canvas &c, const Rect &) {
         bool act = int(i) == current;
         Rect r{rect.x + 6 + float(i) * (tw + 2), rect.y + 2, tw, rect.h - 4};
         // the active tab joins the page below (its bottom corners run under the strip edge)
-        if (act) { c.push_clip({r.x, r.y, r.w, r.h}); c.round({r.x, r.y, r.w, r.h + 8}, T::rSm, t.cardHover().with_alpha(o)); c.pop_clip(); }
+        if (act) { c.push_clip({r.x, r.y, r.w, r.h}); c.round({r.x, r.y, r.w, r.h + 8}, T::rSm, t.cardHover().with_alpha(o)); c.pop_clip(); c.round({r.x + 10, r.y, r.w - 20, 2.f}, 1.f, t.accent.with_alpha(o)); }   // accent bar: the active tab also reads in light mode
         else if (int(i) == hov_) { c.push_clip({r.x, r.y, r.w, r.h}); c.round({r.x, r.y, r.w, r.h + 8}, T::rSm, t.hoverSoft().with_alpha(o)); c.pop_clip(); }
         Color fg = (act ? t.text1() : t.text2()).with_alpha(o);
         if (!tabs[i].icon.empty()) draw_icon(c, tabs[i].icon, {r.x + 10, r.y + (r.h - 14) / 2, 14, 14});
