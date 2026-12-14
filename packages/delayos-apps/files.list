@@ -19,9 +19,6 @@ usr/bin/delay-nobrowser
 usr/lib/delayos/delay-welcome-session
 usr/bin/delay-winengine
 usr/lib/delayos/delay-sys-helper
-# Delay Engine Windows VM mode (docs/ko/winvm.md)
-usr/lib/delayos/delay-winvm
-usr/share/delayos/winvm/
 usr/local/bin/delay-android
 usr/share/applications/delay-android.desktop
 usr/share/applications/org.delayos.*.desktop

@@ -13,7 +13,6 @@
 #include "gfx/image.h"
 #include "ui/app.h"
 #include "ui/controls.h"
-#include "ui/portal.h"
 #include "ui/theme.h"
 #include "ui/window.h"
 #include "wl/wl.h"
@@ -37,9 +36,6 @@ using namespace ds;
 using namespace ds::ui;
 
 namespace {
-
-bool winvm_present();
-std::string winvm_dir();
 
 // ---------------------------------------------------------------- names (engine.py product_name / _tidy)
 bool ieq_at(const std::string &s, size_t i, const char *w) {
@@ -212,7 +208,6 @@ struct Engine {
     Label *title = nullptr, *sub = nullptr;
     ProgressBar *bar = nullptr;
     Box *err_row = nullptr, *block_row = nullptr;
-    Button *vm_btn = nullptr;
 
     void refresh() {
         bool err = state == "error", blk = state == "blocked";
@@ -230,9 +225,6 @@ struct Engine {
         sub->max_lines = blk ? 3 : 2;
         bar->set_visible(!err && !blk);
         err_row->set_visible(err);
-        // Wine could not run it either: the Windows VM can (a file of the home folder, which the VM sees). Never for a
-        // game that anti-cheat blocks (blk): the VM is not a way around it.
-        vm_btn->set_visible(err && winvm_present() && sk::starts(path, sk::home() + "/"));
         block_row->set_visible(blk);
         if ((err || blk) && !shown) show();
         w->request_layout();
@@ -435,7 +427,6 @@ int run_open(const std::string &path, const std::string &anticheat) {
     e.err_row = root->add<Box>(Box::Row, 8);
     e.err_row->halign = Align::End;
     e.err_row->add<Button>(sk::tr("설정"), [] { proc::detach({"delay-settings", "appsupport#windows"}); e.quit(); });
-    e.vm_btn = e.err_row->add<Button>(sk::tr("Windows VM에서 열기"), [] { proc::detach({"/usr/lib/delayos/delay-winvm", "open", e.path}); e.quit(); });
     auto *c1 = e.err_row->add<Button>(sk::tr("닫기"), [] { e.quit(); });
     c1->variant = Button::Accent;
     e.block_row = root->add<Box>(Box::Row, 8);
@@ -454,8 +445,8 @@ int run_open(const std::string &path, const std::string &anticheat) {
 
 // ---------------------------------------------------------------- engine-apps.conf (runtimes.py)
 std::string conf_path() { return sk::config_home() + "/delayos/engine-apps.conf"; }
-const char *HEADER = "# Delay Engine: runtime per Windows program (KEY=auto|proton|wine|vm; auto = Proton first). See delay-open.\n";
-bool valid(const std::string &v) { return v == "auto" || v == "proton" || v == "wine" || v == "vm"; }
+const char *HEADER = "# Delay Engine: runtime per Windows program (KEY=auto|proton|wine; auto = Proton first). See delay-open.\n";
+bool valid(const std::string &v) { return v == "auto" || v == "proton" || v == "wine"; }
 
 std::vector<std::pair<std::string, std::string>> conf_read() {
     std::vector<std::pair<std::string, std::string>> res;
@@ -502,179 +493,6 @@ bool proton_present() {
     return sk::is_file("/usr/share/steam/compatibilitytools.d/proton-delayos/proton") || sk::have("umu-run");
 }
 
-// ---------------------------------------------------------------- Windows VM (delay-winvm, docs/ko/winvm.md)
-std::string winvm_dir() { return sk::data_home() + "/delay/winvm"; }
-bool winvm_present() { return sk::is_file(winvm_dir() + "/disk.qcow2") && !sk::exists(winvm_dir() + "/installing"); }
-const char *WINVM = "/usr/lib/delayos/delay-winvm";
-
-// The "Windows VM" card of the settings window: requirements, the setup form (ISO, memory, disk, licence terms),
-// the install progress, then the state with refresh / pause / remove
-struct VmCard {
-    Window *w = nullptr;
-    Box *box = nullptr;
-    std::map<std::string, std::string> st, chk;       // delay-winvm status / check
-    std::string iso, stage, err;
-    int pct = -1, ram_i = 0, disk_i = 0;
-    bool agreed = false, busy = false;
-    pid_t job = -1;                                    // delay-winvm create, while it runs
-    std::function<void()> changed;                     // the app list's runtime choices follow the VM
-
-    static std::map<std::string, std::string> kv(const std::string &out) {
-        std::map<std::string, std::string> m;
-        for (auto &l : sk::split(out, '\n')) { size_t e = l.find('='); if (e != std::string::npos) m[l.substr(0, e)] = l.substr(e + 1); }
-        return m;
-    }
-    void refresh() {
-        auto *out = new std::pair<std::string, std::string>;
-        sk::work::run([out] { out->first = sk::pyout({WINVM, "status"}); out->second = sk::pyout({WINVM, "check"}); },
-                      [this, out] { st = kv(out->first); chk = kv(out->second); delete out; build(); if (changed) changed(); });
-    }
-    std::vector<int> ram_opts() {   // MB: 4, 6, 8 GB, leaving the PC at least 4 GB
-        int total = atoi(chk["ram_mb"].c_str());
-        std::vector<int> v;
-        for (int g : {4, 6, 8}) if (g == 4 || total - g * 1024 >= 4096) v.push_back(g * 1024);
-        return v;
-    }
-    Label *text(Box *b, const std::string &s, int size = 12, bool warn = false) {
-        auto *l = b->add<Label>(s, size);
-        l->wrap = true; l->max_lines = 4;
-        if (warn) l->color = Color::rgb(0xE6A817); else l->tone = Tone::Secondary;
-        return l;
-    }
-    void build() {
-        box->clear();
-        auto *head = box->add<Box>(Box::Row, 12);
-        auto *tile = head->add<Tile>();
-        tile->name = "window-duplicate";
-        tile->tint = theme::get().accent;
-        tile->valign = Align::Start;
-        auto *col = head->add<Box>(Box::Column, 4);
-        col->stretch = 1;
-        col->add<Label>(sk::tr("Windows VM"), 14, Weight::SemiBold);
-        text(col, sk::tr("Wine으로 실행되지 않는 앱(Office, Adobe, AutoCAD 등)을 Windows VM에서 실행해 DelayOS 창으로 띄웁니다. Windows ISO와 라이선스는 직접 준비해야 합니다."));
-        std::string s = st["state"];
-        if (job > 0) build_progress(col);
-        else if (s == "none" || s.empty()) build_setup(col);
-        else if (s == "installing") {
-            text(col, sk::tr("Windows 설치가 끝나지 않았습니다. 삭제한 뒤 다시 만드세요."), 12, true);
-            auto *r = col->add<Box>(Box::Row, 8);
-            r->add<Button>(sk::tr("삭제"), [this] { remove(); });
-        } else build_ready(col, s);
-        w->request_layout();
-    }
-    void build_setup(Box *col) {
-        int total = atoi(chk["ram_mb"].c_str());
-        bool kvm = chk["kvm"] == "1";
-        std::string miss = chk["missing"];
-        if (!kvm) { text(col, sk::tr("이 PC에서 가상화(KVM)를 쓸 수 없습니다. 펌웨어(BIOS) 설정에서 가상화를 켜세요."), 12, true); return; }
-        if (total > 0 && total < 7680)
-            text(col, sk::tr("이 PC의 메모리가 8GB보다 적어 권장하지 않습니다. Windows VM이 켜져 있는 동안 다른 앱이 느려질 수 있습니다."), 12, true);
-        if (!miss.empty()) {
-            auto *b = col->add<Button>(busy ? sk::tr("구성 요소 설치") + "…" : sk::tr("구성 요소 설치"), [this, miss] {
-                busy = true; build();
-                std::vector<std::string> argv = {"pkexec", "/usr/lib/delayos/delay-sys-helper", "install"};
-                for (auto &p : sk::split(miss, ' ')) if (!p.empty()) argv.push_back(p);
-                proc::Options o;
-                o.on_exit = [this](int) { busy = false; refresh(); };
-                proc::spawn(argv, std::move(o));
-            });
-            b->set_enabled(!busy);
-            b->halign = Align::Start;
-            return;
-        }
-        auto *r1 = col->add<Box>(Box::Row, 8);
-        auto *pick = r1->add<Button>(sk::tr("Windows ISO 선택…"), [this] {
-            portal::ChooserOptions o;
-            o.title = sk::tr("Windows ISO 선택");
-            o.filters = {{sk::tr("디스크 이미지 (*.iso)"), {"*.iso", "*.ISO"}}};
-            o.current_folder = sk::home() + "/Downloads";
-            portal::choose_file(o, [this](std::vector<std::string> uris) {
-                if (!uris.empty()) { std::string p = portal::uri_to_path(uris[0]); if (!p.empty()) iso = p; }
-                build();
-            });
-        });
-        pick->valign = Align::Center;
-        auto *name = r1->add<Label>(iso.empty() ? sk::tr("선택한 파일 없음") : sk::basename(iso), 12);
-        name->tone = Tone::Secondary; name->valign = Align::Center; name->stretch = 1;
-        auto *r2 = col->add<Box>(Box::Row, 8);
-        auto rams = ram_opts();
-        std::vector<std::string> rl;
-        for (int m : rams) rl.push_back(std::to_string(m / 1024) + " GB");
-        if (ram_i >= int(rams.size())) ram_i = 0;
-        auto *l1 = r2->add<Label>(sk::tr("메모리"), 12); l1->valign = Align::Center;
-        auto *d1 = r2->add<Dropdown>(rl, ram_i, [this](int i) { ram_i = i; });
-        d1->fixed_w = 90; d1->valign = Align::Center;
-        auto *l2 = r2->add<Label>(sk::tr("디스크"), 12); l2->valign = Align::Center;
-        auto *d2 = r2->add<Dropdown>(std::vector<std::string>{"40 GB", "64 GB", "128 GB"}, disk_i, [this](int i) { disk_i = i; });
-        d2->fixed_w = 90; d2->valign = Align::Center;
-        text(col, sk::tr("Windows를 설치하려면 Microsoft 소프트웨어 사용 조건에 동의해야 합니다."));
-        col->add<CheckBox>(sk::tr("Microsoft 소프트웨어 사용 조건에 동의합니다"), agreed,
-                           [this](bool on) { agreed = on; build(); });
-        if (!err.empty()) text(col, err, 12, true);
-        auto *go = col->add<Button>(sk::tr("Windows VM 만들기"), [this] { create(); });
-        go->variant = Button::Accent;
-        go->halign = Align::Start;
-        go->set_enabled(!iso.empty() && agreed);
-    }
-    void build_progress(Box *col) {
-        static const std::map<std::string, std::string> names = {
-            {"boot", "Windows 설치 프로그램 시작 중"}, {"install", "Windows 설치 중 (20~40분)"},
-            {"apps", "앱 목록 가져오는 중"}, {"ready", "완료"}};
-        auto it = names.find(stage);
-        text(col, it != names.end() ? sk::tr(it->second) : sk::tr("준비 중"));
-        auto *bar = col->add<ProgressBar>(pct < 0 ? 0.f : pct / 100.f);
-        bar->indeterminate = pct < 0;
-        bar->fixed_w = 300; bar->halign = Align::Start;
-        auto *c = col->add<Button>(sk::tr("취소"), [this] { if (job > 0) ::kill(job, SIGTERM); });
-        c->halign = Align::Start;
-    }
-    void build_ready(Box *col, const std::string &s) {
-        std::string state = s == "running" ? sk::tr("실행 중") : s == "saved" ? sk::tr("일시 중지됨") : sk::tr("꺼짐");
-        std::string info = state + " · " + sk::tr("메모리") + " " + std::to_string(atoi(st["ram"].c_str()) / 1024) + " GB · " +
-                           sk::replace_all(sk::tr("앱 %1개"), "%1", st["apps"]);
-        text(col, info);
-        text(col, sk::tr("마지막 Windows 앱을 닫고 10분이 지나면 VM을 일시 중지해 메모리를 돌려줍니다."));
-        auto *r = col->add<Box>(Box::Row, 8);
-        r->add<Button>(sk::tr("앱 목록 새로고침"), [this] { run({WINVM, "sync"}); });
-        if (s == "running") r->add<Button>(sk::tr("지금 일시 중지"), [this] { run({WINVM, "save"}); });
-        r->add<Button>(sk::tr("삭제"), [this] {
-            Dialog::open(w, sk::tr("Windows VM을 삭제할까요?"), sk::tr("VM 안의 Windows, 설치한 앱과 파일이 모두 지워지고 되돌릴 수 없습니다. 홈 폴더의 파일은 그대로 남습니다."),
-                         {sk::tr("취소"), sk::tr("삭제")}, [this](int i) { if (i == 1) remove(); }, 1, 0);
-        });
-    }
-    void run(std::vector<std::string> argv) {
-        proc::Options o;
-        o.on_exit = [this](int) { refresh(); };
-        proc::spawn(argv, std::move(o));
-    }
-    void remove() { run({WINVM, "remove"}); }
-    void create() {
-        auto rams = ram_opts();
-        int ram = rams.empty() ? 4096 : rams[std::min(ram_i, int(rams.size()) - 1)];
-        static const int disks[] = {40, 64, 128};
-        err.clear(); stage = "boot"; pct = -1;
-        proc::Options o;
-        o.on_line = [this](const std::string &l) {
-            if (sk::starts(l, "STAGE ")) stage = l.substr(6);
-            else if (sk::starts(l, "PROGRESS ")) pct = atoi(l.c_str() + 9);
-            else if (sk::starts(l, "delay-winvm: ")) err = l.substr(13);
-            build();
-        };
-        o.merge_stderr = true;
-        o.on_exit = [this](int code) {
-            job = -1;
-            if (code != 0) {
-                if (err.empty()) err = sk::tr("Windows VM을 만들지 못했습니다.");
-                sk::run({WINVM, "remove"}, 60);
-            }
-            refresh();
-        };
-        job = proc::spawn({WINVM, "create", iso, std::to_string(ram), std::to_string(disks[disk_i])}, std::move(o));
-        build();
-    }
-};
-static VmCard vm;
-
 struct Apps {
     Window *w = nullptr;
     Label *subtitle = nullptr, *empty = nullptr;
@@ -699,7 +517,6 @@ struct Apps {
         std::vector<std::string> values = proton ? std::vector<std::string>{"auto", "proton", "wine"} : std::vector<std::string>{"auto", "wine"};
         std::vector<std::string> labels = proton ? std::vector<std::string>{sk::tr("자동 선택"), "Proton", "Wine"}
                                                  : std::vector<std::string>{sk::tr("자동 선택"), "Wine"};
-        if (winvm_present()) { values.push_back("vm"); labels.push_back(sk::tr("Windows VM")); }
         for (auto &[k, v] : items) {
             bool c = k.size() >= 3 && sk::lower(k.substr(0, 3)) == "c:/";
             std::string shown = c ? sk::replace_all(k, "/", "\\") : k;
@@ -771,7 +588,7 @@ static Apps a;   // the settings window (one per session: main() hands later sta
 
 int run_settings() {
     a.proton = proton_present();
-    auto *w = new Window(sk::tr("앱별 실행 방식"), "org.delayos.WinEngine", 640, 640);
+    auto *w = new Window(sk::tr("앱별 실행 방식"), "org.delayos.WinEngine", 600, 460);
     a.w = w;
     w->set_min_size(460, 300);
     auto *root = column(0);
@@ -803,17 +620,11 @@ int run_settings() {
     a.empty->wrap = true;
     a.empty->max_lines = 4;
     a.list = body->add<Box>(Box::Column, 6);
-    body->add<Spacer>(12, 0);
-    vm.w = w;
-    vm.box = body->add<Card>();
-    vm.changed = [] { a.build(); };
     sc->set_content(body);
     w->set_root(root);
     w->remember_size("org.delayos.WinEngine.settings");
-    // the VM card is not refreshed while Windows installs (its progress comes from delay-winvm create)
-    w->on_active_changed = [](bool on) { if (on) { a.reload(); if (vm.job <= 0) vm.refresh(); } };
+    w->on_active_changed = [](bool on) { if (on) a.reload(); };
     a.reload();
-    vm.refresh();
     w->show();
     return app::run();
 }
