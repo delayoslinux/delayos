@@ -627,6 +627,7 @@ void GC::set_editing(bool on) {
     if (win) {
         win->set_input_passthrough(!on);
         win->set_keyboard(on ? LayerSpec::KbExclusive : LayerSpec::KbNone);
+        win->set_shortcuts_inhibit(on);     // KWin's own Alt+F4 / Meta keys reach the editor (M17)
     }
     if (!on) { tool.clear(); pending = -1; }
     push();
