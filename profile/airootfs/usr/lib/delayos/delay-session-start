@@ -23,6 +23,10 @@ L=/usr/lib/delayos
 # hardware hints (XMP/EXPO off, single channel, NTFS game folder, ignored module options): 2 minutes after the
 # login, each one shown once (delay-hwhints)
 [[ -x $L/delay-hwhints ]] && { sleep 120; exec nice -n 10 $L/delay-hwhints login; } </dev/null >/dev/null 2>&1 &
+# crashes and failed services from before this session (boot): told once, 2 minutes after the login (delay-crashwatch).
+# Plain shell tests: Python starts only when there is a newer event than the last one this user saw.
+{ _c=(/var/lib/delayos/crashes/*.json); [[ -e ${_c[-1]} && ${_c[-1]} -nt ${XDG_STATE_HOME:-$HOME/.local/state}/delayos/crashwatch-seen.json ]] &&
+  { sleep 125; exec nice -n 10 $L/delay-crashwatch pending; }; } </dev/null >/dev/null 2>&1 &
 # Proton as Steam's default tool (and Steam's language before its first start): shell tests, Python only on a change
 # 주의(성능): 이걸 바꾸면 느려져요 — 도장 파일이 최신이면 여기서 끝나요. 검사를 빼면 로그인할 때마다 bash 가 하나 더 떠요.
 # The tests below are the ones delay-steam-compat-session makes itself before it ends without doing anything

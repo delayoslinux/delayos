@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 하는 일: 실제 PC의 문제(게임 랙, 소리 지연, 해상도)를 진단해 ~/delay-diag.txt에 적어요. 어디로도 보내지 않아요.
+# 하는 일: 실제 PC의 문제(게임 랙, 소리 지연, 해상도, 앱·서비스 충돌)를 진단해 ~/delay-diag.txt에 적어요. 어디로도 보내지 않아요.
 # 부르는 곳: 부르는 곳을 찾지 못함 (사용자가 터미널에서 sudo delay-diag로 직접 실행하는 도구).
 # DelayOS diagnostics for a REAL PC: network lag in games, audio delay, resolution, Sober graphics errors.
 # Run in a terminal on the installed DelayOS (ideally right after a game lagged):   sudo delay-diag
@@ -65,6 +65,8 @@ RUNU pw-top -b -n 2 2>&1 | tail -10
 S "display"; RUNU kscreen-doctor -o 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | grep -E 'Output|enabled|Modes|Geometry|Scale|Vrr' | cut -c1-300 | head -12
 echo "session: $XDG_SESSION_TYPE $(RUNU printenv XDG_SESSION_TYPE 2>/dev/null)"
 S "hardware hints (delay-hwhints check)"; RUNU /usr/lib/delayos/delay-hwhints check 2>&1 | head -30
+S "crashes and failed services (delay-crashwatch report)"; /usr/lib/delayos/delay-crashwatch report 2>&1 | tail -15
+systemctl --failed --no-legend --plain 2>/dev/null | head -10; coredumpctl list --no-pager --since -7d 2>/dev/null | tail -8
 S "recent kernel messages (errors)"; dmesg --level=err,warn 2>/dev/null | grep -i -E 'nvme|r8169|r8125|igc|e1000|iwlwifi|mt79|rtw|amdgpu|nvidia|xrun|hda|usb.*reset|aspm|thermal|throttl' | tail -25
 S "done"; date
 } > "$OUT" 2>&1

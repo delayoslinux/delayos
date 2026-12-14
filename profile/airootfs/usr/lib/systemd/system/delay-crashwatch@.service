@@ -1,0 +1,17 @@
+# 하는 일: 서비스가 실패하거나 앱이 비정상 종료되면 원인과 해결 힌트를 알림으로 알려요 (delay-crashwatch).
+# 부르는 곳: service.d/10-delay-crashwatch.conf (모든 서비스의 OnFailure=),
+#            systemd-coredump@.service.d/50-delay-crashwatch.conf (코어 덤프마다 OnSuccess=).
+# Instance: the failed service or the systemd-coredump instance, without ".service" (%N of that unit).
+[Unit]
+Description=DelayOS: tell about a crash or a failed service (%i)
+Documentation=file:///usr/lib/delayos/delay-crashwatch
+ConditionKernelCommandLine=!archisobasedir
+# its own failure must not start another one (the top-level OnFailure= is reset in
+# delay-crashwatch@.service.d/90-no-onfailure.conf)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/delayos/delay-crashwatch event %i.service
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=60

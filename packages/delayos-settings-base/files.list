@@ -152,3 +152,8 @@ usr/lib/delayos/delay-wine-fonts
 etc/pacman.d/hooks/75-delay-wine-fonts.hook
 usr/share/delayos/wine/
 usr/lib/delayos/delay-nv-clock
+usr/lib/delayos/delay-crashwatch
+usr/lib/systemd/system/delay-crashwatch@.service
+usr/lib/systemd/system/delay-crashwatch@.service.d/90-no-onfailure.conf
+usr/lib/systemd/system/service.d/10-delay-crashwatch.conf
+usr/lib/systemd/system/systemd-coredump@.service.d/50-delay-crashwatch.conf

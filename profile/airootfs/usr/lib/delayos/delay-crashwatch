@@ -1,0 +1,385 @@
+#!/usr/bin/python3 -IS
+# 하는 일: 앱이 비정상 종료(코어 덤프)되거나 시스템 서비스가 실패하면, 원인을 한 줄로 요약하고 해결 힌트를 알림으로
+#          보여 줘요. "자세히"를 누르면 최근 로그가 담긴 요약 파일이 메모장에 열려요. 아무것도 보내지 않아요.
+# 부르는 곳: delay-crashwatch@.service (모든 서비스의 OnFailure=, systemd-coredump@의 OnSuccess=, root),
+#            delay-session-start (로그인 때 pending: 부팅 중에 생긴 것), delay-diag (report).
+"""DelayOS crash notes: a notification with the cause and a hint when an app crashes or a service fails.
+
+  delay-crashwatch event <unit>   root, from delay-crashwatch@<unit>.service:
+                                  <unit> = systemd-coredump@...service  -> the core dump it just wrote
+                                  <unit> = any other service            -> that service failed
+  delay-crashwatch show <file>    in the user's session: the notification for one event file
+  delay-crashwatch pending        at login: events from before the session (boot), at most 3
+  delay-crashwatch report         print the last events (delay-diag)
+
+Costs nothing while all is well: no resident process. systemd starts it only for a crash or a failure.
+Rate limit: the same app or service is told once per 6 hours; nothing pops up while a game runs (the event is
+kept in the list). Events are JSON files in /var/lib/delayos/crashes (root writes, everyone reads), newest 30.
+"""
+# 주의(성능): 이걸 바꾸면 느려져요 — 문제가 생겼을 때만 실행돼요. 상주 프로세스로 바꾸지 마세요(대기 메모리).
+import glob
+import json
+import os
+import pwd
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+DIR = "/var/lib/delayos/crashes"
+KEEP = 30
+QUIET = 6 * 3600
+MSG_COREDUMP = "fc2e22bc6ee647b6b90729ab34a250b1"
+SELF = "/usr/lib/delayos/delay-crashwatch"
+
+
+# ---------------------------------------------------------------- language (as delay-hwhints)
+def lang():
+    for k in ("DELAYOS_LANG", "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"):
+        v = (os.environ.get(k) or "").split(":")[0]
+        if v and v not in ("C", "POSIX") and not v.startswith("C."):
+            return re.split(r"[.@]", v)[0]
+    return "en_US"
+
+
+LANG = lang()
+_TR = None
+
+
+def lt(ko, en):
+    """the Korean text in a Korean session, else the language's table entry (keys: Korean text), else English"""
+    global _TR
+    if LANG.startswith("ko"):
+        return ko
+    if LANG.startswith("en"):
+        return en
+    if _TR is None:
+        _TR = {}
+        ll = LANG.split("_")[0]
+        for n in (LANG, LANG.replace("_", "-"), ll):
+            try:
+                with open("/usr/share/delayos/i18n/%s.json" % n, encoding="utf-8") as f:
+                    _TR = json.load(f)
+                break
+            except (OSError, ValueError):
+                continue
+    return _TR.get(ko) or en
+
+
+def run(cmd, timeout=10):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+# ---------------------------------------------------------------- root side: collect the facts
+def journal_tail(args, n=8):
+    out = run(["journalctl", "--no-pager", "-o", "short-iso", "-n", str(n)] + args)
+    return [l[:300] for l in out.splitlines() if l and not l.startswith("-- ")][-n:]
+
+
+def coredump_event(unit):
+    """the core dump systemd-coredump@<...>.service has just written"""
+    fields = "COREDUMP_UID,COREDUMP_COMM,COREDUMP_EXE,COREDUMP_SIGNAL_NAME,COREDUMP_UNIT,COREDUMP_USER_UNIT," \
+             "COREDUMP_PACKAGE_NAME,COREDUMP_PACKAGE_VERSION,COREDUMP_CMDLINE,COREDUMP_PID"
+    out = run(["journalctl", "--no-pager", "-o", "json", "-n", "1", "--output-fields=" + fields,
+               "MESSAGE_ID=" + MSG_COREDUMP, "_SYSTEMD_UNIT=" + unit])
+    if not out.strip():     # older journals: the newest core dump of the last minute
+        out = run(["journalctl", "--no-pager", "-o", "json", "-n", "1", "--since", "-2min",
+                   "--output-fields=" + fields, "MESSAGE_ID=" + MSG_COREDUMP])
+    try:
+        j = json.loads(out.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        return None
+    exe = j.get("COREDUMP_EXE") or ""
+    comm = j.get("COREDUMP_COMM") or os.path.basename(exe) or "?"
+    ev = {"kind": "app", "name": os.path.basename(exe) or comm, "comm": comm, "exe": exe,
+          "signal": j.get("COREDUMP_SIGNAL_NAME") or "", "uid": int(j.get("COREDUMP_UID") or -1),
+          "unit": j.get("COREDUMP_USER_UNIT") or j.get("COREDUMP_UNIT") or "",
+          "package": " ".join(x for x in (j.get("COREDUMP_PACKAGE_NAME"), j.get("COREDUMP_PACKAGE_VERSION")) if x),
+          "cmdline": (j.get("COREDUMP_CMDLINE") or "")[:300]}
+    pid = j.get("COREDUMP_PID")
+    ev["log"] = journal_tail(["_PID=" + pid]) if pid else []
+    return ev
+
+
+def unit_event(unit):
+    p = {}
+    for line in run(["systemctl", "show", unit, "-p", "Description,Result,ExecMainStatus,ExecMainCode,NRestarts"]).splitlines():
+        k, _, v = line.partition("=")
+        p[k] = v
+    return {"kind": "service", "name": unit, "desc": p.get("Description", ""), "result": p.get("Result", ""),
+            "status": p.get("ExecMainStatus", ""), "uid": -1, "log": journal_tail(["-u", unit])}
+
+
+def disk_low():
+    try:
+        st = os.statvfs("/")
+        return st.f_bavail * st.f_frsize < 1 << 30      # under 1 GiB free
+    except OSError:
+        return False
+
+
+def save_event(ev):
+    os.makedirs(DIR, mode=0o755, exist_ok=True)
+    ev["time"] = int(time.time())
+    ev["disk_low"] = disk_low()
+    path = os.path.join(DIR, "%d-%d.json" % (ev["time"], os.getpid()))
+    with open(path + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(ev, f, ensure_ascii=False)
+    os.chmod(path + ".tmp", 0o644)
+    os.replace(path + ".tmp", path)
+    for old in sorted(glob.glob(os.path.join(DIR, "*.json")))[:-KEEP]:
+        try:
+            os.unlink(old)
+        except OSError:
+            pass
+    return path
+
+
+def session_users(uid):
+    """the users to tell: the crashed app's owner, else the users with an active graphical session"""
+    users = []
+    for line in run(["loginctl", "list-sessions", "--no-legend"]).splitlines():
+        f = line.split()
+        if len(f) < 3 or not f[1].isdigit():
+            continue
+        s = f[0]
+        props = dict(l.partition("=")[::2] for l in run(["loginctl", "show-session", s, "-p", "Type", "-p", "Active",
+                                                           "-p", "Class"]).splitlines())
+        if props.get("Type") in ("wayland", "x11") and props.get("Class") == "user" and int(f[1]) not in users:
+            users.append(int(f[1]))
+    if uid >= 1000:
+        return [uid] if uid in users else []
+    return users
+
+
+def event(unit):
+    if os.path.exists("/run/archiso"):                       # live session: nothing to keep
+        return
+    if unit.startswith("systemd-coredump@"):
+        ev = coredump_event(unit)
+        if not ev or ev["comm"] in ("delay-crashwatch",):
+            return
+    else:
+        ev = unit_event(unit)
+    path = save_event(ev)
+    for uid in session_users(ev.get("uid", -1)):
+        try:
+            name = pwd.getpwuid(uid).pw_name
+        except KeyError:
+            continue
+        # the user's own manager: their D-Bus session, language and Wayland display
+        run(["systemd-run", "--quiet", "--collect", "--no-block", "--user", "-M", name + "@",
+             "-p", "Slice=background.slice",
+             "-p", "KillMode=process",            # "Details" opens Notepad: it outlives this unit
+             SELF, "show", path], timeout=15)
+
+
+# ---------------------------------------------------------------- user side: the notification
+SIGNALS = {
+    "SIGSEGV": ("메모리 접근 오류 (SIGSEGV)", "invalid memory access (SIGSEGV)"),
+    "SIGABRT": ("프로그램이 스스로 멈춤 (SIGABRT)", "the program stopped itself (SIGABRT)"),
+    "SIGILL": ("이 CPU가 모르는 명령 (SIGILL)", "an instruction this CPU does not have (SIGILL)"),
+    "SIGBUS": ("파일이나 디스크를 읽지 못함 (SIGBUS)", "a file or the disk could not be read (SIGBUS)"),
+    "SIGFPE": ("계산 오류 (SIGFPE)", "an arithmetic error (SIGFPE)"),
+}
+
+
+def ui_path(*names):
+    """a place in the UI, in the words the apps use: Settings › System › Tools"""
+    return " › ".join(lt(ko, en) for ko, en in names)
+
+
+SETTINGS = ("설정", "Settings")
+
+
+def cause_hint(ev):
+    """(cause, hint) in the UI language"""
+    hint_update = lt("다시 열어 보세요. 되풀이되면 {0}에서 업데이트하세요.",
+                     "Open it again. If it keeps happening, update in {0}.") \
+        .replace("{0}", ui_path(SETTINGS, ("업데이트 및 드라이버", "Updates & drivers")))
+    hint_check = lt("{0}에서 '{1}'을(를) 실행하세요.", "Run '{1}' in {0}.") \
+        .replace("{0}", ui_path(SETTINGS, ("시스템", "System"), ("도구", "Tools"))) \
+        .replace("{1}", lt("시스템 파일 검사", "Check system files"))
+    hint_disk = lt("디스크 공간이 부족합니다. {0}에서 공간을 비우세요.", "The disk is almost full. Free space in {0}.") \
+        .replace("{0}", ui_path(SETTINGS, ("시스템", "System"), ("저장소", "Storage")))
+    if ev["kind"] == "app":
+        sig = ev.get("signal", "")
+        cause = lt(*SIGNALS[sig]) if sig in SIGNALS else lt("신호 %s", "signal %s").replace("%s", sig or "?")
+        if ev.get("disk_low"):
+            hint = hint_disk
+        elif sig == "SIGILL":
+            hint = lt("이 CPU에 맞지 않는 프로그램일 수 있습니다.", "The program may not fit this CPU.") + " " + hint_check
+        elif sig == "SIGBUS":
+            hint = hint_check
+        else:
+            hint = hint_update
+        return cause, hint
+    r = ev.get("result", "")
+    if r == "exit-code":
+        cause = lt("종료 코드 %s", "exit code %s").replace("%s", ev.get("status") or "?")
+    elif r == "timeout":
+        cause = lt("시간 초과", "timed out")
+    elif r == "oom-kill":
+        cause = lt("메모리가 부족해 종료됨", "stopped for lack of memory")
+    elif r == "start-limit-hit":
+        cause = lt("너무 자주 다시 시작되어 멈춤", "restarted too often, stopped")
+    elif r in ("signal", "core-dump"):
+        cause = lt("비정상 종료", "crashed")
+    else:
+        cause = r or "?"
+    if ev.get("disk_low"):
+        hint = hint_disk
+    elif r == "oom-kill":
+        hint = lt("메모리를 많이 쓰는 앱을 닫으세요. {0}에서 볼 수 있습니다.",
+                  "Close apps that use a lot of memory. {0} shows them.").replace("{0}", lt("작업 관리자", "Task Manager"))
+    else:
+        hint = lt("{0}에서 다시 시작할 수 있습니다.", "You can restart it in {0}.") \
+            .replace("{0}", ui_path(("작업 관리자", "Task Manager"), ("서비스", "Services"))) \
+            + " " + hint_check
+    return cause, hint
+
+
+def label(ev):
+    if ev["kind"] == "app":
+        return ev.get("name") or "?"
+    n = ev.get("name", "?")
+    return n[:-8] if n.endswith(".service") else n
+
+
+def details_file(ev, cause, hint):
+    st = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "delayos", "crashes")
+    os.makedirs(st, exist_ok=True)
+    for old in sorted(glob.glob(os.path.join(st, "*.txt")))[:-10]:
+        try:
+            os.unlink(old)
+        except OSError:
+            pass
+    path = os.path.join(st, time.strftime("%Y%m%d-%H%M%S", time.localtime(ev.get("time", 0))) + "-" +
+                        re.sub(r"[^A-Za-z0-9._-]", "_", label(ev)) + ".txt")
+    lines = [lt("DelayOS 문제 요약", "DelayOS problem summary"), "",
+             "%s: %s" % (lt("대상", "What"), label(ev) + (" — " + ev["desc"] if ev.get("desc") else "")),
+             "%s: %s" % (lt("시간", "Time"), time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(ev.get("time", 0)))),
+             "%s: %s" % (lt("원인", "Cause"), cause),
+             "%s: %s" % (lt("해결 방법", "What to do"), hint)]
+    for k, en in (("exe", "Program"), ("package", "Package"), ("cmdline", "Command line"), ("unit", "Unit")):
+        if ev.get(k):           # technical facts: English, as in the log
+            lines.append("%s: %s" % (en, ev[k]))
+    if ev.get("log"):
+        lines += ["", lt("최근 로그", "Recent log") + ":"] + ev["log"]
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    return path
+
+
+def show(path, quiet_check=True):
+    try:
+        with open(path, encoding="utf-8") as f:
+            ev = json.load(f)
+    except (OSError, ValueError):
+        return
+    run_dir = os.environ.get("XDG_RUNTIME_DIR") or "/run/user/%d" % os.getuid()
+    st = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "delayos")
+    seen_p = os.path.join(st, "crashwatch-seen.json")
+    try:
+        with open(seen_p) as f:
+            seen = json.load(f)
+    except (OSError, ValueError):
+        seen = {}
+    key = ev["kind"] + ":" + label(ev)
+    now = int(time.time())
+    if quiet_check and now - int(seen.get(key, 0)) < QUIET:
+        return
+    if os.path.exists(os.path.join(run_dir, "delay-gaming")) and os.path.getsize(os.path.join(run_dir, "delay-gaming")):
+        return                                                # a game runs: kept in the list only (report)
+    seen[key] = now
+    seen["_last"] = max(int(seen.get("_last", 0)), int(ev.get("time", 0)))
+    os.makedirs(st, exist_ok=True)
+    with open(seen_p + ".tmp", "w") as f:
+        json.dump(seen, f)
+    os.replace(seen_p + ".tmp", seen_p)
+    cause, hint = cause_hint(ev)
+    title = (lt("%s 앱이 비정상 종료되었습니다", "%s quit unexpectedly") if ev["kind"] == "app"
+             else lt("%s 서비스가 실패했습니다", "The %s service failed")).replace("%s", label(ev))
+    body = "%s: %s — %s" % (lt("원인", "Cause"), cause, hint)   # the shell shows one paragraph (no line breaks)
+    more = lt("자세히", "Details")
+    act = run(["notify-send", "-a", "DelayOS", "-i", "dialog-warning", "-A", "details=" + more, title, body],
+              timeout=6 * 3600).strip()
+    if act == "details":
+        txt = details_file(ev, cause, hint)
+        for opener in (["delay-notepad", txt], ["xdg-open", txt]):
+            if shutil.which(opener[0]):
+                subprocess.Popen(opener, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+                break
+
+
+def pending():
+    """at login: events since the last one this user saw (boot-time failures), newest 3"""
+    st = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "delayos")
+    try:
+        with open(os.path.join(st, "crashwatch-seen.json")) as f:
+            last = int(json.load(f).get("_last", 0))
+    except (OSError, ValueError):
+        last = int(time.time()) - 3600                         # first login: only the last hour
+    uid = os.getuid()
+    evs = []
+    for p in sorted(glob.glob(os.path.join(DIR, "*.json")))[-10:]:
+        try:
+            with open(p, encoding="utf-8") as f:
+                ev = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if int(ev.get("time", 0)) > last and ev.get("uid", -1) in (-1, uid):
+            evs.append(p)
+    for p in evs[-3:]:
+        show(p)
+    # seen up to now, also when nothing was shown (quiet hours, game): the next login starts no Python for them
+    seen_p = os.path.join(st, "crashwatch-seen.json")
+    try:
+        with open(seen_p) as f:
+            seen = json.load(f)
+    except (OSError, ValueError):
+        seen = {}
+    seen["_last"] = max(int(seen.get("_last", 0)), int(time.time()))
+    os.makedirs(st, exist_ok=True)
+    with open(seen_p + ".tmp", "w") as f:
+        json.dump(seen, f)
+    os.replace(seen_p + ".tmp", seen_p)
+
+
+def report():
+    files = sorted(glob.glob(os.path.join(DIR, "*.json")))[-15:]
+    if not files:
+        print("no crashes or failed services recorded")
+    for p in files:
+        try:
+            with open(p, encoding="utf-8") as f:
+                ev = json.load(f)
+        except (OSError, ValueError):
+            continue
+        cause, _ = cause_hint(ev)
+        print("%s  %-7s %-32s %s" % (time.strftime("%m-%d %H:%M", time.localtime(ev.get("time", 0))), ev["kind"],
+                                     label(ev)[:32], cause))
+
+
+def main():
+    a = sys.argv[1:]
+    if a[:1] == ["event"] and len(a) == 2:
+        event(a[1])
+    elif a[:1] == ["show"] and len(a) == 2:
+        show(a[1])
+    elif a[:1] == ["pending"]:
+        pending()
+    elif a[:1] == ["report"]:
+        report()
+    else:
+        print(__doc__.strip())
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
