@@ -1,0 +1,296 @@
+#!/bin/bash
+# 하는 일: Wine으로 안 되는 Windows 앱(Office, Adobe, AutoCAD, Visual Studio ...)을 Windows VM에서 돌리고, 앱 창만
+#          DelayOS 바탕화면에 띄워요(RDP RemoteApp). 바탕화면·독·상단바는 그대로 DelayOS예요.
+# 부르는 곳: Delay Engine 설정(delay-winengine --settings의 "Windows VM"), delay-open(런타임 vm), VM 앱의 .desktop.
+# Delay Engine "Windows VM" mode (docs/ko/winvm.md). One headless QEMU/KVM Windows per user; each Windows app opens as
+# its own window through FreeRDP RemoteApp, so it sits in the dock, Alt+Tab and minimises like any other window.
+# Windows comes from an ISO the user picked (DelayOS ships no Windows image and no licence; the generic setup key
+# below only selects the Pro edition of Microsoft's multi-edition media and does not activate anything).
+#
+#   delay-winvm status                      key=value lines: state, ram, disk, ... (the settings page reads them)
+#   delay-winvm check                       what is missing: kvm, packages, memory (key=value lines)
+#   delay-winvm create ISO [RAM_MB] [DISK_GB]   unattended install; prints "STAGE name" / "PROGRESS pct" lines
+#   delay-winvm start | save | stop         boot or restore / save the memory to disk and quit / shut Windows down
+#   delay-winvm app WINPATH [NAME]          open a Windows program (C:\..., \\tsclient\...) as a window
+#   delay-winvm open FILE                   open a .exe/.msi/document of this PC in the VM (home is shared)
+#   delay-winvm sync                        Start menu entries for the VM's apps (from the list Windows sends)
+#   delay-winvm remove                      delete the VM, its disk and its Start menu entries
+#   delay-winvm idle                        (internal) saves the VM 10 minutes after its last window closed
+#
+# Files: ${XDG_DATA_HOME:-~/.local/share}/delay/winvm: disk.qcow2, vars.fd (UEFI), tpm/ (swtpm), conf, state.zst
+# (saved memory), serial.log (Windows -> us: READY, the app list), qmp.sock, unattend/ (the install USB stick).
+set -u
+D=${XDG_DATA_HOME:-$HOME/.local/share}/delay/winvm
+SHARE=/usr/share/delayos/winvm
+APPS=${XDG_DATA_HOME:-$HOME/.local/share}/applications
+IDLE_S=${DELAY_WINVM_IDLE:-600}
+CODE=/usr/share/edk2/x64/OVMF_CODE.secboot.4m.fd
+VARS=/usr/share/edk2/x64/OVMF_VARS.4m.fd
+PKGS=(qemu-base edk2-ovmf swtpm freerdp)
+
+say() { printf '%s\n' "$*"; }
+die() { printf 'delay-winvm: %s\n' "$*" >&2; exit 1; }
+conf_get() { [[ -r $D/conf ]] && sed -n "s/^$1=//p" "$D/conf" | tail -n1; }
+running() { [[ -r $D/qemu.pid ]] && kill -0 "$(cat "$D/qemu.pid")" 2>/dev/null; }
+ram_total_mb() { awk '/^MemTotal:/ {print int($2/1024)}' /proc/meminfo; }
+
+# QMP (QEMU's control socket): one command, its reply on stdout
+qmp() {
+  python3 -I - "$D/qmp.sock" "$1" <<'PY'
+import json, socket, sys
+s = socket.socket(socket.AF_UNIX); s.settimeout(30); s.connect(sys.argv[1])
+f = s.makefile("rw")
+f.readline()
+f.write(json.dumps({"execute": "qmp_capabilities"}) + "\n"); f.flush(); f.readline()
+f.write(sys.argv[2] + "\n"); f.flush()
+while True:
+    l = f.readline()
+    if not l: break
+    if '"return"' in l or '"error"' in l: print(l.strip()); break
+PY
+}
+
+state() {
+  if [[ ! -e $D/disk.qcow2 ]]; then echo none
+  elif [[ -e $D/installing ]]; then echo installing
+  elif running; then echo running
+  elif [[ -e $D/state.zst ]]; then echo saved
+  else echo off; fi
+}
+
+cmd_check() {
+  local miss=()
+  for p in "${PKGS[@]}"; do pacman -Qq "$p" >/dev/null 2>&1 || miss+=("$p"); done
+  say "kvm=$([[ -w /dev/kvm ]] && echo 1 || echo 0)"
+  say "missing=${miss[*]}"
+  say "ram_mb=$(ram_total_mb)"
+  say "free_gb=$(df -BG --output=avail "$(dirname "$D")" 2>/dev/null | tail -n1 | tr -dc 0-9 || echo 0)"
+}
+
+cmd_status() {
+  say "state=$(state)"
+  say "ram=$(conf_get RAM)"
+  say "disk=$(conf_get DISK)"
+  [[ -e $D/disk.qcow2 ]] && say "disk_used_mb=$(du -m "$D/disk.qcow2" | cut -f1)"
+  say "apps=$(ls "$APPS"/delayos-winvm-*.desktop 2>/dev/null | wc -l)"
+}
+
+# ---- QEMU ------------------------------------------------------------------------------------------------------
+tpm_up() {
+  mkdir -p "$D/tpm"
+  [[ -S $D/tpm/sock ]] && rm -f "$D/tpm/sock"
+  swtpm socket --tpm2 --tpmstate dir="$D/tpm" --ctrl type=unixio,path="$D/tpm/sock" --terminate --daemon \
+    --log file="$D/tpm/log",level=0 || die "swtpm did not start"
+  for _ in $(seq 50); do [[ -S $D/tpm/sock ]] && return 0; sleep 0.1; done
+  die "swtpm socket missing"
+}
+qemu_args() { # $1 = install ISO (or "") ; the device set must stay the same for a saved state to load
+  local ram cpus port
+  ram=$(conf_get RAM); port=$(conf_get PORT)
+  cpus=$(nproc); (( cpus > 4 )) && cpus=4; (( cpus < 2 )) && cpus=2
+  Q=(qemu-system-x86_64 -name delayos-winvm,process=delayos-winvm -machine q35,accel=kvm,smm=on
+     -global driver=cfi.pflash01,property=secure,value=on
+     -cpu host,hv_relaxed,hv_spinlocks=0x1fff,hv_vapic,hv_time -smp "$cpus" -m "$ram"
+     -drive if=pflash,format=raw,readonly=on,file="$CODE" -drive if=pflash,format=raw,file="$D/vars.fd"
+     -chardev socket,id=tpm,path="$D/tpm/sock" -tpmdev emulator,id=tpm0,chardev=tpm -device tpm-tis,tpmdev=tpm0
+     -device ahci,id=ahci -drive file="$D/disk.qcow2",if=none,id=d0,format=qcow2,discard=unmap,cache=writeback
+     -device ide-hd,drive=d0,bus=ahci.0,bootindex=1
+     -drive if=none,id=cd0,media=cdrom,readonly=on${1:+,file=$1} -device ide-cd,drive=cd0,bus=ahci.1,bootindex=2
+     -device qemu-xhci,id=xhci
+     -netdev user,id=n0,hostfwd=tcp:127.0.0.1:"$port"-:3389 -device e1000e,netdev=n0
+     -vga std -display none -rtc base=localtime
+     -chardev file,id=s0,path="$D/serial.log",append=on -serial chardev:s0
+     -qmp unix:"$D/qmp.sock",server=on,wait=off -pidfile "$D/qemu.pid" -daemonize)
+}
+wait_rdp() { # $1 = seconds
+  local port; port=$(conf_get PORT)
+  for _ in $(seq "$1"); do (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null && return 0; sleep 1; done
+  return 1
+}
+
+cmd_start() {
+  [[ -e $D/disk.qcow2 && ! -e $D/installing ]] || die "no Windows VM (set it up in Delay Engine)"
+  running && return 0
+  exec 9>"$D/.lock"; flock 9
+  running && return 0
+  tpm_up
+  qemu_args ""
+  if [[ -e $D/state.zst ]]; then
+    "${Q[@]}" -incoming "exec:zstd -dcq '$D/state.zst'" || die "qemu did not start"
+    # wait for the incoming state, then run on
+    for _ in $(seq 240); do qmp '{"execute":"query-status"}' 2>/dev/null | grep -q inmigrate || break; sleep 0.5; done
+    qmp '{"execute":"cont"}' >/dev/null
+    rm -f "$D/state.zst"
+  else
+    "${Q[@]}" || die "qemu did not start"
+  fi
+  wait_rdp 240 || die "Windows did not answer"
+}
+
+cmd_save() { # memory to disk and quit: nothing of the VM stays in RAM
+  running || return 0
+  exec 9>"$D/.lock"; flock 9
+  qmp '{"execute":"stop"}' >/dev/null
+  qmp "{\"execute\":\"migrate\",\"arguments\":{\"uri\":\"exec:zstd -1 -T0 -q -o '$D/state.zst.part'\"}}" >/dev/null
+  for _ in $(seq 600); do
+    st=$(qmp '{"execute":"query-migrate"}' 2>/dev/null)
+    [[ $st == *'"completed"'* ]] && break
+    [[ $st == *'"failed"'* ]] && { qmp '{"execute":"cont"}' >/dev/null; die "saving the VM failed"; }
+    sleep 0.5
+  done
+  mv -f "$D/state.zst.part" "$D/state.zst"
+  qmp '{"execute":"quit"}' >/dev/null
+  for _ in $(seq 40); do running || break; sleep 0.25; done
+}
+
+cmd_stop() {
+  running || { rm -f "$D/state.zst"; return 0; }
+  qmp '{"execute":"system_powerdown"}' >/dev/null
+  for _ in $(seq 600); do running || return 0; sleep 1; done
+  qmp '{"execute":"quit"}' >/dev/null
+}
+
+# ---- install ---------------------------------------------------------------------------------------------------
+iso_label() { dd if="$1" bs=1 skip=32808 count=32 status=none 2>/dev/null | tr -d '\0' | sed 's/ *$//'; }
+xml_esc() { sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' <<<"$1"; }
+
+cmd_create() {
+  local iso=${1:-} ram=${2:-4096} disk=${3:-40} label lang key pass port
+  [[ -r $iso ]] || die "ISO not readable: $iso"
+  [[ -e $D/disk.qcow2 && ! -e $D/installing ]] && die "a Windows VM already exists (remove it first)"
+  [[ -w /dev/kvm ]] || die "no KVM (virtualisation off in the firmware?)"
+  for p in "${PKGS[@]}"; do pacman -Qq "$p" >/dev/null 2>&1 || die "missing package: $p"; done
+  label=$(iso_label "$iso")
+  # CCCOMA_X64FRE_KO-KR_DV9 -> ko-KR (the media language: Setup stops on any other UI language)
+  lang=en-US
+  [[ $label =~ _([A-Za-z]{2})-([A-Za-z]{2,4})_ ]] && lang="${BASH_REMATCH[1],,}-${BASH_REMATCH[2]^^}"
+  # consumer multi-edition media (CCCOMA/CCSA...): the generic Pro setup key picks Pro (RemoteApp needs Pro or
+  # better; Home has no Remote Desktop). Evaluation/business media install their only edition without a key.
+  key=""; [[ $label == CCCOMA_* || $label == CCSA_* || $label == CPBA_* ]] && key=VK7JG-NPHTM-C97JM-9MPGT-3V66T
+  # emptied, not removed: the folder may be a link to a bigger disk
+  mkdir -p "$D" && find "$D/" -mindepth 1 -delete; mkdir -p "$D/unattend/delayos" && chmod 700 "$D/"
+  pass=$(head -c 18 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 20)Aa1
+  port=$(( 33890 + $(id -u) % 1000 ))
+  printf 'RAM=%s\nDISK=%s\nPORT=%s\nUSER=delay\nPASS=%s\nLANG=%s\nISO=%s\n' "$ram" "$disk" "$port" "$pass" "$lang" "$iso" > "$D/conf"
+  chmod 600 "$D/conf"
+  : > "$D/installing"
+  qemu-img create -q -f qcow2 "$D/disk.qcow2" "${disk}G" || die "disk"
+  cp "$VARS" "$D/vars.fd" && chmod 600 "$D/vars.fd"
+  sed -e "s|@LANG@|$lang|g" -e "s|@PASS@|$(xml_esc "$pass")|g" \
+      -e "s|@KEY@|${key:+<ProductKey><Key>$key</Key><WillShowUI>OnError</WillShowUI></ProductKey>}|" \
+      "$SHARE/autounattend.xml" > "$D/unattend/autounattend.xml"
+  cp "$SHARE"/*.ps1 "$D/unattend/delayos/"
+  : > "$D/serial.log"
+  tpm_up
+  qemu_args "$iso"
+  # the answer file on a USB stick (QEMU's virtual FAT of a folder): Setup reads autounattend.xml from removable media
+  Q+=(-drive if=none,id=u0,format=raw,readonly=on,file="fat:ro:$D/unattend" -device usb-storage,drive=u0,bus=xhci.0,removable=on)
+  say "STAGE boot"
+  "${Q[@]}" || die "qemu did not start"
+  # "Press any key to boot from CD or DVD": Enter for the first seconds (later reboots then start from the disk)
+  for _ in $(seq 40); do qmp '{"execute":"send-key","arguments":{"keys":[{"type":"qcode","data":"ret"}]}}' >/dev/null 2>&1; sleep 0.5; done
+  say "STAGE install"
+  local t0=$SECONDS used pct
+  while running; do
+    grep -q 'DELAYOS-WINVM-READY' "$D/serial.log" 2>/dev/null && break
+    (( SECONDS - t0 > 10800 )) && { cmd_stop; die "the installation did not finish in 3 hours"; }
+    used=$(du -m "$D/disk.qcow2" | cut -f1); pct=$(( used * 90 / 14000 )); (( pct > 95 )) && pct=95
+    say "PROGRESS $pct"
+    sleep 10
+  done
+  grep -q 'DELAYOS-WINVM-READY' "$D/serial.log" || die "Windows stopped during the installation"
+  say "STAGE apps"
+  # the setup USB stick and the ISO are not part of the VM from now on: shut down, boot without them
+  cmd_stop
+  rm -f "$D/installing"; rm -rf "$D/unattend"
+  cmd_sync
+  say "PROGRESS 100"
+  say "STAGE ready"
+}
+
+# ---- apps --------------------------------------------------------------------------------------------------------
+slug() { tr 'A-Z' 'a-z' <<<"$1" | tr -c 'a-z0-9\n' '-' | sed 's/--*/-/g; s/^-//; s/-$//' | cut -c1-40; }
+cmd_sync() { # the last app list Windows wrote to its serial port -> .desktop files
+  local block
+  block=$(awk '/DELAYOS-APPS-BEGIN/ {b=""; on=1; next} /DELAYOS-APPS-END/ {last=b; on=0; next} on {b=b $0 "\n"} END {printf "%s", last}' \
+          "$D/serial.log" 2>/dev/null | tr -d '\r')
+  [[ -n $block ]] || return 0
+  mkdir -p "$APPS" "$D/icons"
+  local keep=() name target icon s f
+  while IFS=$'\t' read -r tag name target icon; do
+    [[ $tag == APP && -n $name && -n $target ]] || continue
+    s=$(slug "$name"); [[ -n $s ]] || continue
+    keep+=("delayos-winvm-$s.desktop")
+    [[ -n $icon ]] && base64 -d <<<"$icon" > "$D/icons/$s.png" 2>/dev/null
+    f=$APPS/delayos-winvm-$s.desktop
+    {
+      echo "[Desktop Entry]"; echo "Type=Application"
+      echo "Name=$name"; echo "Comment=Windows (VM)"
+      printf 'Exec=/usr/lib/delayos/delay-winvm app "%s" "%s"\n' "${target//\\/\\\\\\\\}" "$name"
+      [[ -s $D/icons/$s.png ]] && echo "Icon=$D/icons/$s.png" || echo "Icon=delayos-winengine"
+      echo "StartupWMClass=delayos-winvm-$s"; echo "Categories=Office;"; echo "X-DelayOS-WinVM=true"
+    } > "$f.tmp" && mv -f "$f.tmp" "$f"
+  done <<<"$block"
+  for f in "$APPS"/delayos-winvm-*.desktop; do
+    [[ -e $f ]] || continue
+    printf '%s\n' "${keep[@]}" | grep -qxF "${f##*/}" || rm -f "$f"
+  done
+  update-desktop-database -q "$APPS" 2>/dev/null || true
+}
+
+cmd_app() { # $1 = Windows path of the program, $2 = name (window class)
+  local prog=$1 name=${2:-} s port user pass
+  [[ -n $name ]] || { name=${prog##*\\}; name=${name%.*}; }
+  s=$(slug "$name"); [[ -n $s ]] || s=app
+  cmd_start || exit 1
+  port=$(conf_get PORT); user=$(conf_get USER); pass=$(conf_get PASS)
+  pgrep -u "$(id -u)" -f 'delay-winvm idle' >/dev/null || setsid -f "$0" idle >/dev/null 2>&1
+  # the password from stdin, not the command line (other users' ps could read it)
+  printf '%s\n' "$pass" | exec xfreerdp3 /v:127.0.0.1:"$port" /u:"$user" /from-stdin:force /cert:ignore \
+    /app:program:"$prog",name:"$name" /wm-class:delayos-winvm-"$s" /drive:home,"$HOME" +clipboard /sound:sys:pulse \
+    +auto-reconnect /log-level:ERROR
+}
+
+cmd_open() { # a file of this PC: the home folder is \\tsclient\home in Windows
+  local f=$1 abs rel
+  abs=$(realpath -e -- "$f") || die "no such file: $f"
+  [[ $abs == "$HOME"/* ]] || die "only files in the home folder can be opened in the Windows VM: $abs"
+  rel=${abs#"$HOME"/}
+  local win="\\\\tsclient\\home\\${rel//\//\\}"
+  case ${abs,,} in
+    *.exe|*.msi|*.bat) cmd_app "$win" "$(basename "${abs%.*}")" ;;
+    *) cmd_app "C:\\Windows\\explorer.exe" "Explorer" ;;
+  esac
+}
+
+cmd_idle() { # one per user: saves the VM $IDLE_S seconds after the last RemoteApp window
+  exec 8>"$D/.idle.lock"; flock -n 8 || exit 0
+  local quiet=0
+  while running; do
+    if pgrep -u "$(id -u)" -f "xfreerdp3 /v:127.0.0.1:$(conf_get PORT) " >/dev/null; then quiet=0; else quiet=$((quiet + 30)); fi
+    (( quiet >= IDLE_S )) && { cmd_sync; cmd_save; exit 0; }
+    sleep 30
+  done
+}
+
+cmd_remove() {
+  running && { qmp '{"execute":"quit"}' >/dev/null; sleep 1; }
+  rm -f "$APPS"/delayos-winvm-*.desktop
+  [[ -d $D ]] && find "$D/" -mindepth 1 -delete
+}
+
+c=${1:-status}; shift || true
+case $c in
+  status) cmd_status ;;
+  check)  cmd_check ;;
+  create) cmd_create "$@" ;;
+  start)  cmd_start ;;
+  save)   cmd_save ;;
+  stop)   cmd_stop ;;
+  app)    cmd_app "$@" ;;
+  open)   cmd_open "$@" ;;
+  sync)   cmd_sync ;;
+  idle)   cmd_idle ;;
+  remove) cmd_remove ;;
+  *) echo "usage: delay-winvm status|check|create ISO [RAM_MB] [DISK_GB]|start|save|stop|app WINPATH [NAME]|open FILE|sync|remove" >&2; exit 2 ;;
+esac

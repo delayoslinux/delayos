@@ -108,7 +108,8 @@ case "${f,,}" in
     # when the file is inside a prefix (the same for the Proton and the Wine prefix), else "<folder>/<file>";
     # compared without regard to case, the last line for a key counts. Written here (the "Try again with Wine"
     # question below) and by the Delay Engine's settings window (delay-winengine --settings,
-    # apps/winengine/runtimes.py, the same rules). DELAY_RUNTIME=auto|proton|wine overrides the file.
+    # apps/winengine/runtimes.py, the same rules). DELAY_RUNTIME=auto|proton|wine|vm overrides the file.
+    # vm: the Windows VM of the Delay Engine (delay-winvm, docs/ko/winvm.md), for a file in the home folder.
     rt_conf=${XDG_CONFIG_HOME:-$HOME/.config}/delayos/engine-apps.conf
     if [[ $abs == */drive_c/* ]]; then rt_key="C:/${abs#*/drive_c/}"; else rt_key=${abs%/*}; rt_key="${rt_key##*/}/${abs##*/}"; fi
     rt_get() {
@@ -135,8 +136,13 @@ case "${f,,}" in
       } > "$tmp" && mv -f "$tmp" "$rt_conf"
     }
     runtime=${DELAY_RUNTIME:-}; runtime=${runtime,,}
-    case $runtime in auto|proton|wine) ;; *) runtime=auto; rt_get; runtime=${runtime,,}; runtime=${runtime//[$'\r\t ']} ;; esac
-    case $runtime in proton|wine) ;; *) runtime=auto ;; esac
+    case $runtime in auto|proton|wine|vm) ;; *) runtime=auto; rt_get; runtime=${runtime,,}; runtime=${runtime//[$'\r\t ']} ;; esac
+    case $runtime in proton|wine|vm) ;; *) runtime=auto ;; esac
+    # 이 프로그램은 Windows VM으로 열기로 정해 뒀어요: VM이 있으면 거기서 창으로 열어요(없으면 평소대로).
+    if [[ $runtime == vm ]]; then
+      [[ -e ${XDG_DATA_HOME:-$HOME/.local/share}/delay/winvm/disk.qcow2 && -x /usr/lib/delayos/delay-winvm ]] && exec /usr/lib/delayos/delay-winvm open "$abs"
+      runtime=auto
+    fi
     # a program installed into the Wine prefix stays with Wine (its registry and files are there)
     [[ $runtime == auto && $abs == "$prefix-wine/"* ]] && runtime=wine
     # No Proton at all (Lite before "Install Proton (for games)"): Wine, without asking. A program that was set to
