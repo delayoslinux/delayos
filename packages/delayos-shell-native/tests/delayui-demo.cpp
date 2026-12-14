@@ -509,6 +509,16 @@ void selftest() {
     });
     S.push_back([] { check(t_last == "order1" && g_win->overlays().empty(), "dialog: Escape still answers Cancel's index"); });
     S.push_back([] {
+        // N7: a dialog with a prefilled, selected field closes at the first Escape
+        auto *tf = new TextField();
+        tf->set_text("42");
+        Dialog::open(g_win, "줄 이동", "", {"이동", "취소"}, [](int i) { t_last = "n7-" + std::to_string(i); }, 0, 1, tf);
+        g_win->set_focus(tf);
+        tf->select_all();
+    });
+    S.push_back([] { key(XKB_KEY_Escape); });
+    S.push_back([] { check(t_last == "n7-1" && g_win->overlays().empty(), "dialog: one Escape closes it with the field text selected"); });
+    S.push_back([] {
         // UI-test 30: a KDE symbolic icon (currentColor + ColorScheme-Text style) draws in its colour, not black
         const char *svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\"><style>.ColorScheme-Text { color:#10a020; }</style>"
                           "<rect class=\"ColorScheme-Text\" x=\"0\" y=\"0\" width=\"16\" height=\"16\" fill=\"currentColor\"/></svg>";
@@ -725,6 +735,15 @@ int main(int argc, char **argv) {
     if (mini) {
         heap("init");
         auto *mw = new Window("최소 창", "org.delayos.delayui-min", 640, 420);
+        // DELAYUI_DEMO_MAXCYCLE: remembered size; maximize at 1.5 s, restore at 3 s, quit at 4.5 s (K15)
+        if (getenv("DELAYUI_DEMO_MAXCYCLE")) {
+            mw->remember_size("org.delayos.delayui-min");
+            // 2: only reopen with the remembered size; 3: stay open (KWin maximizes, restores and closes it)
+            int mode = atoi(getenv("DELAYUI_DEMO_MAXCYCLE"));
+            if (mode == 1) Loop::get().after(1500, [mw] { mw->set_maximized(true); });
+            if (mode == 1) Loop::get().after(3000, [mw] { mw->set_maximized(false); });
+            if (mode != 3) Loop::get().after(mode == 1 ? 4500 : 3000, [mw] { delete mw; app::quit(0); });
+        }
         // DELAYUI_DEMO_MIN=WxH: that size; the window size printed every second (scale-change test, G14)
         if (int a, b; sscanf(getenv("DELAYUI_DEMO_MIN"), "%dx%d", &a, &b) == 2) {
             mw->set_size(a, b);

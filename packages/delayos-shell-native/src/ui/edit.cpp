@@ -368,7 +368,8 @@ bool TextField::on_key(const KeyEvent &k) {
         if (submitted) { submitted(); return true; }
         return false;
     case XKB_KEY_Escape:
-        if (e_.has_sel()) { e_.anchor = e_.cur; update(); return true; }
+        // N7: a one-line field passes Escape on (a dialog closes at the first press, as on Windows), even with
+        // its prefilled text selected
         return false;
     case XKB_KEY_Tab: case XKB_KEY_ISO_Left_Tab: case XKB_KEY_Up: case XKB_KEY_Down:
     case XKB_KEY_Page_Up: case XKB_KEY_Page_Down:

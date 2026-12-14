@@ -24,7 +24,16 @@ static std::unordered_map<const ds::Surface *, float> &g_zoom = *new std::unorde
 // 0.3.0-14: xdg_toplevel.configure_bounds (the work area KWin would maximise to): a window never starts or
 // is held (min size) larger than it. DELAYUI_WIN_RADIUS: the bottom corners cut to the frame's top radius.
 struct Bounds { int w = 0, h = 0; bool fresh = false; };
+// K15: the last size of a window while it was neither maximized nor fullscreen, and a maximize asked for
+// before the window had its role (a remembered maximized window)
+static std::unordered_map<const ds::Surface *, std::pair<int, int>> &g_normal = *new std::unordered_map<const ds::Surface *, std::pair<int, int>>;
+static std::unordered_map<const ds::Surface *, bool> &g_want_max = *new std::unordered_map<const ds::Surface *, bool>;
 static std::unordered_map<const ds::Surface *, Bounds> &g_bounds = *new std::unordered_map<const ds::Surface *, Bounds>;   // never destroyed: a Surface held by an app global dies after us at exit
+// alpha (0..255) of the shadow put in the cut-off bottom corners: about what the Aurorae shadow has at the window edge
+static int corner_shade() {
+    static int a = [] { const char *e = getenv("DELAYUI_CORNER_SHADE"); return e ? std::clamp(atoi(e), 0, 255) : 40; }();
+    return a;
+}
 static float win_radius() {
     static float r = [] { const char *e = getenv("DELAYUI_WIN_RADIUS"); return e ? float(atof(e)) : 22.f; }();
     return r;
@@ -94,6 +103,8 @@ const wl_buffer_listener buf_l = {buf_release};
 Surface::~Surface() {
     g_max.erase(this);
     g_bounds.erase(this);
+    g_normal.erase(this);
+    g_want_max.erase(this);
     if (auto it = g_idle.find(this); it != g_idle.end()) { if (it->second.timer) Loop::get().cancel(it->second.timer); g_idle.erase(it); }
     g_zoom.erase(this);
     if (frame_cb_) wl_callback_destroy(frame_cb_);   // no frame_done into a deleted surface (menus, popups)
@@ -177,6 +188,13 @@ void Surface::hide() {
     // S3: a re-mapped layer surface kept its old place in KWin's stack, under windows opened while it was hidden
     // (Control Center under "App support", the tray flyout not seen at all). Destroyed here, made again in show().
     if (layer_) { zwlr_layer_surface_v1_destroy(layer_); layer_ = nullptr; }
+    // K15: a window hidden maximized comes back maximized over its normal size, not as a maximize-sized normal
+    // window KWin can only put at the top left; the old state flags do not carry over to the new role object
+    if (top_ && (maximized_ || fullscreen_)) {
+        if (maximized_) g_want_max[this] = true;
+        if (auto n = g_normal.find(this); n != g_normal.end()) { w_ = n->second.first; h_ = n->second.second; }
+    }
+    if (top_) maximized_ = fullscreen_ = activated_ = false;
     drop_toplevel();   // a window: show() makes a new role object (the compositor forgets it on unmap anyway)
     for (auto &b : buf_) pixman_region32_union_rect(&b.stale, &b.stale, 0, 0, uint32_t(bw_), uint32_t(bh_));
     idle_arm();
@@ -365,9 +383,10 @@ void Surface::render() {
                         float cov = std::clamp(rf - std::sqrt(dx * dx + dy * dy) + .5f, 0.f, 1.f);
                         if (cov >= 1.f || !pixman_region32_contains_point(&b->stale, x, y, nullptr)) continue;
                         uint32_t &p = px[size_t(y) * size_t(stride) + size_t(x)];
-                        if (cov <= 0.f) { p = 0; continue; }
-                        uint32_t k = uint32_t(cov * 256.f);
-                        p = (((p >> 24) * k >> 8) << 24) | ((((p >> 16) & 255) * k >> 8) << 16) | ((((p >> 8) & 255) * k >> 8) << 8) | ((p & 255) * k >> 8);
+                        // K17: outside the curve the frame's shadow would be (the decoration never paints the client
+                        // rectangle, so its shadow has a square hole here): a little black instead of a clear wedge
+                        uint32_t k = uint32_t(cov * 256.f), sh = uint32_t(float(corner_shade()) * (1.f - cov));
+                        p = ((((p >> 24) * k >> 8) + sh) << 24) | ((((p >> 16) & 255) * k >> 8) << 16) | ((((p >> 8) & 255) * k >> 8) << 8) | ((p & 255) * k >> 8);
                     }
             }
         }
@@ -665,6 +684,7 @@ void Surface::make_toplevel() {
     if (auto it = g_max.find(this); it != g_max.end()) send_limits(this, top_, spec_.min_w, spec_.min_h, it->second.first, it->second.second);
     else if (spec_.min_w > 0 || spec_.min_h > 0) xdg_toplevel_set_min_size(top_, spec_.min_w, spec_.min_h);
     if (parent_ && parent_->top_) xdg_toplevel_set_parent(top_, parent_->top_);
+    if (g_want_max.erase(this)) xdg_toplevel_set_maximized(top_);   // before the first commit: opens maximized
     // the DelayOS title bar is the KWin decoration (DelayUI TWindow does the same through Qt)
     if (w.decoration) {
         deco_ = zxdg_decoration_manager_v1_get_toplevel_decoration(w.decoration, top_);
@@ -685,8 +705,12 @@ void Surface::on_top_configure(int w, int h, bool act, bool max, bool full) {
 
 void Surface::on_xdg_configure(uint32_t serial) {
     bool st = pend_act_ != activated_ || pend_max_ != maximized_ || pend_full_ != fullscreen_;
+    bool was_big = maximized_ || fullscreen_;
     activated_ = pend_act_; maximized_ = pend_max_; fullscreen_ = pend_full_;
     int w = pend_w_, h = pend_h_;
+    // K15: restored with 0 x 0 ("your choice"): the size it had before, not the maximized one
+    if (was_big && !pend_max_ && !pend_full_)
+        if (auto n = g_normal.find(this); n != g_normal.end()) { if (!w) w = n->second.first; if (!h) h = n->second.second; }
     int mw = spec_.min_w, mh = spec_.min_h;
     if (auto bi = g_bounds.find(this); bi != g_bounds.end()) {
         Bounds &b = bi->second;
@@ -694,9 +718,10 @@ void Surface::on_xdg_configure(uint32_t serial) {
         // our own size (0 from the compositor) is held inside the work area
         if (!pend_max_ && !pend_full_) {
             int ow = spec_.toplevel && w_ ? w_ : spec_.width, oh = spec_.toplevel && h_ ? h_ : spec_.height;
-            // G14: also a size KWin hands back after a scale change (the window kept its old logical size)
-            if ((w ? w : ow) > b.w) w = b.w;
-            if ((h ? h : oh) > b.h) h = b.h;
+            // G14: also a size KWin hands back after a scale change (the window kept its old logical size); a size
+            // KWin chose that fits its own area (a tile) is left alone
+            if (w ? w > b.w : ow > b.w) w = b.w;
+            if (h ? h > b.h : oh > b.h) h = b.h;
         }
         if (b.fresh) {
             b.fresh = false;
@@ -710,6 +735,7 @@ void Surface::on_xdg_configure(uint32_t serial) {
         if (h > 0 && it->second.second > 0 && h > it->second.second) h = it->second.second;
     }
     on_configure(serial, uint32_t(std::max(0, w)), uint32_t(std::max(0, h)));
+    if (!maximized_ && !fullscreen_ && w_ > 0 && h_ > 0) g_normal[this] = {w_, h_};
     if (st) state_changed();
 }
 
@@ -745,7 +771,7 @@ void Surface::set_max_size(int w, int h) {
 }
 
 void Surface::set_maximized(bool on) {
-    if (!top_) return;
+    if (!top_) { if (on) g_want_max[this] = true; else g_want_max.erase(this); return; }
     if (on) xdg_toplevel_set_maximized(top_); else xdg_toplevel_unset_maximized(top_);
 }
 
