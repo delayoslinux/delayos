@@ -508,6 +508,20 @@ void selftest() {
         key(XKB_KEY_Escape);
     });
     S.push_back([] { check(t_last == "order1" && g_win->overlays().empty(), "dialog: Escape still answers Cancel's index"); });
+    S.push_back([] {
+        // UI-test 30: a KDE symbolic icon (currentColor + ColorScheme-Text style) draws in its colour, not black
+        const char *svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\"><style>.ColorScheme-Text { color:#10a020; }</style>"
+                          "<rect class=\"ColorScheme-Text\" x=\"0\" y=\"0\" width=\"16\" height=\"16\" fill=\"currentColor\"/></svg>";
+        std::string f = "/tmp/delayui-cc-" + std::to_string(getpid()) + ".svg";
+        if (FILE *o = fopen(f.c_str(), "w")) { fputs(svg, o); fclose(o); }
+        uint32_t a = 0, b = 0;
+        if (pixman_image_t *im = icon::load_file(f.c_str(), 16, 16)) { a = pixman_image_get_data(im)[8 * 16 + 8]; pixman_image_unref(im); }
+        if (picture::Ptr p = picture::load(f, 16, 16, picture::Fit::Fit)) b = pixman_image_get_data(p->img)[8 * 16 + 8];
+        unlink(f.c_str());
+        auto green = [](uint32_t px) { return (px >> 24) > 200 && ((px >> 8) & 255) > 140 && ((px >> 16) & 255) < 60; };
+        if (!green(a) || !green(b)) printf("  currentColor px %08x %08x\n", a, b);
+        check(green(a) && green(b), "svg: currentColor takes the ColorScheme-Text colour (icon + picture)");
+    });
     S.push_back([] { click(t_basic); check(t_last == "basic", "button click"); });
     S.push_back([] { bool was = t_toggle->checked(); click(t_toggle, BTN_LEFT, .9f); check(t_toggle->checked() != was, "toggle click"); });
     S.push_back([] {

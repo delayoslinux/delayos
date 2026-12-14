@@ -159,7 +159,15 @@ pixman_image_t *scale_to(pixman_image_t *src, int w, int h) {
 pixman_image_t *decode(const std::string &path, int w, int h) {
     size_t n = path.size();
     if (n > 4 && !strcmp(path.c_str() + n - 4, ".svg")) {
-        NSVGimage *im = nsvgParseFromFile(path.c_str(), "px", 96);
+        std::string svg;
+        if (FILE *f = fopen(path.c_str(), "rb")) {
+            char buf[16384];
+            for (size_t r; (r = fread(buf, 1, sizeof buf, f)) > 0;) svg.append(buf, r);
+            fclose(f);
+        }
+        if (svg.empty()) return nullptr;
+        picture::svg_current_color(svg);   // UI-test 30: symbolic icons were grey blobs
+        NSVGimage *im = nsvgParse(svg.data(), "px", 96);
         if (!im) return nullptr;
         float k = std::fmin(im->width > 0 ? w / im->width : 1.f, im->height > 0 ? h / im->height : 1.f);
         static NSVGrasterizer *r = nsvgCreateRasterizer();

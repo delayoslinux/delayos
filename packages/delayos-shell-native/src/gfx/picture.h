@@ -12,6 +12,23 @@
 #include <pixman.h>
 
 namespace ds::picture {
+
+// nanosvg has no currentColor (KDE symbolic icons: class ColorScheme-Text): put in the colour the file's own
+// .ColorScheme-Text style gives, else the DelayOS text colour (UI-test 30: grey blobs). Header-only (0.3 ABI).
+inline void svg_current_color(std::string &s) {
+    if (s.find("currentColor") == std::string::npos) return;
+    std::string col = "#e8eaee";
+    if (size_t p = s.find("ColorScheme-Text"); p != std::string::npos) {
+        size_t c = s.find("color:", p);
+        if (c != std::string::npos && c < p + 200) {
+            c += 6;
+            while (c < s.size() && s[c] == ' ') c++;
+            size_t e = s.find_first_of(";} \n\"'", c);
+            if (e != std::string::npos && e > c && e - c <= 9 && s[c] == '#') col = s.substr(c, e - c);
+        }
+    }
+    for (size_t p = 0; (p = s.find("currentColor", p)) != std::string::npos; p += col.size()) s.replace(p, 12, col);
+}
 enum class Fit { Fit, Cover, Stretch };
 struct Image {                      // owns the pixman image
     pixman_image_t *img = nullptr;

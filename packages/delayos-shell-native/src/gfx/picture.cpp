@@ -190,6 +190,7 @@ pixman_image_t *dec_webp(const std::string &b, int mw, int mh, Fit fit) {
 
 pixman_image_t *dec_svg(const std::string &b, int mw, int mh, Fit fit) {
     std::string copy = b;   // nsvgParse writes into the text
+    svg_current_color(copy);
     NSVGimage *im = nsvgParse(copy.data(), "px", 96);
     if (!im) return nullptr;
     int sw = std::max(1, int(std::ceil(im->width))), sh = std::max(1, int(std::ceil(im->height))), tw, th;
