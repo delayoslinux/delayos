@@ -20,10 +20,10 @@ public:
         dnd = toggle_row(b, tr("방해 금지"), tr("알림이 표시되지 않고 제어 센터에만 쌓입니다"), "notifications-disabled",
                          [this](Toggle *, bool on) { ctx->call("system.set_dnd", Json::arr({on}), guard([this](const Json &r) { saved(r); })); }, &dr);
         key(dr, "n-dnd");
-        popups = setter(b, "popups", tr("방해 금지 중에도 중요한 알림 표시"), tr("경고나 배터리 부족 같은 알림"), "dialog-warning");
+        popups = setter(b, "popups", tr("방해 금지 중에도 중요한 알림 표시"), tr("경고나 배터리 부족 같은 알림"), "g:shield");
         low = setter(b, "lowPriority", tr("중요도가 낮은 알림 표시"), tr("음악 재생이나 다운로드 완료 같은 알림도 화면에 띄웁니다"), "notifications");
         sounds = setter(b, "sounds", tr("알림 소리"), "", "audio-volume-high");
-        badges = setter(b, "badges", tr("독에 읽지 않은 알림 수 표시"), "", "emblem-important");
+        badges = setter(b, "badges", tr("독에 읽지 않은 알림 수 표시"), "", "g:chat");
         key(b->add<SectionHeader>(tr("앱 및 다른 보낸 사람의 알림")), "n-apps");
         none = sub_text(b, tr("알림을 보내는 앱이 아직 없습니다."));
         none->set_visible(false);
@@ -72,6 +72,7 @@ public:
                 std::string icon = a["icon"].str();
                 auto *row_ = row(list, a["name"].str(), on ? "" : tr("꺼짐 · 이 앱의 알림은 표시되지도, 기록에 남지도 않습니다"),
                                  icon.empty() ? "notifications" : icon);
+                row_->tile_icon.clear(); row_->icon = icon.empty() ? "notifications" : icon;   // an app's own icon stays in colour (tinted it is a blob)
                 auto *t = new Toggle(on);
                 std::string id = a["id"].str();
                 t->changed = [this, id](bool v) {

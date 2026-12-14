@@ -24,6 +24,9 @@ constexpr const char *PARC = "plasmaparc";
 constexpr const char *EVENT_KEY = "restore.stream.Output/Audio.media.role:Notification";
 
 Json or_(const Json &x, Json def) { return x.truthy() ? x : def; }
+// "HD Audio  Controller": a card with a double space in its name shows it in every list (QA 34)
+std::string squeeze(std::string s) { std::string o; for (char c : s) if (!(c == ' ' && !o.empty() && o.back() == ' ')) o += c; return o; }
+Json sq(Json j) { return j.is_str() ? Json(squeeze(j.str())) : j; }
 
 const Json &props(const Json &d) {
     static const Json empty = Json::obj();
@@ -63,7 +66,7 @@ Json ports(const Json &d) {
     if (!pl.is_arr()) return res;
     for (auto &p : pl.items()) {
         if (!p.is_obj() || !p["name"].truthy()) continue;
-        res.push(Json::obj({{"name", p["name"]}, {"desc", or_(p["description"], p["name"])},
+        res.push(Json::obj({{"name", p["name"]}, {"desc", sq(or_(p["description"], p["name"]))},
                             {"off", p["availability"] == Json("not available")}}));
     }
     return res;
@@ -78,7 +81,7 @@ Dev dev(const Json &d, const char *kind) {
     const Json &p = props(d);
     Json name = d.has("name") ? d["name"] : Json("");
     auto s = [](const Json &o, const char *k) { return o.has(k) ? pystr(o[k]) : std::string(); };
-    return {Json::obj({{"kind", kind}, {"name", name}, {"desc", or_(d["description"], name)}, {"volume", sound::vol(d)},
+    return {Json::obj({{"kind", kind}, {"name", name}, {"desc", sq(or_(d["description"], name))}, {"volume", sound::vol(d)},
                        {"mute", d["mute"].truthy()}, {"ports", ports(d)}, {"port", or_(d["active_port"], "")}}),
             {s(d, "card"), s(p, "device.id"), s(p, "device.name")}};
 }

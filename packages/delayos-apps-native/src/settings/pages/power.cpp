@@ -100,7 +100,7 @@ public:
         pr->set_control(seg);
 
         SettingsRow *gr = nullptr;
-        game_sw = toggle_row(b, tr("게임 모드"), tr("게임할 때 켜세요 · Win+G 또는 제어 센터에서도 켤 수 있어요"), "input-gaming",
+        game_sw = toggle_row(b, tr("게임 모드"), tr("게임할 때 켜세요 · 제어 센터 또는 Win+G (Android 게임 중에는 제외)"), "input-gaming",
                              [this](Toggle *, bool on) { set_game(on); }, &gr);
         game_row = gr;
         key(gr, "p-gamemode");
@@ -236,7 +236,7 @@ public:
             game = r["on"].b();
             game_sw->set_checked(game, false);
             game_row->set_subtitle(game ? tr("켜짐 · 최고 성능 전원, 창 효과와 백그라운드 작업 멈춤")
-                                        : tr("게임할 때 켜세요 · Win+G 또는 제어 센터에서도 켤 수 있어요"));
+                                        : tr("게임할 때 켜세요 · 제어 센터 또는 Win+G (Android 게임 중에는 제외)"));
         }));
     }
     void set_game(bool on) {

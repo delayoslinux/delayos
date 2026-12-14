@@ -29,6 +29,9 @@ const Json &props(const Json &d) {
 
 // x.get(k) or def
 Json or_(const Json &x, Json def) { return x.truthy() ? x : def; }
+// "HD Audio  Controller": a card with a double space in its name shows it in every list (QA 34)
+std::string squeeze(std::string s) { std::string o; for (char c : s) if (!(c == ' ' && !o.empty() && o.back() == ' ')) o += c; return o; }
+Json sq(Json j) { return j.is_str() ? Json(squeeze(j.str())) : j; }
 
 } // namespace
 
@@ -140,7 +143,7 @@ Json profiles(const Json &c) {
             const Json &av = pd["available"];
             // profiles the card reports as not available (nothing plugged in) go; the active one stays
             if (pn != act && av.type() == Json::Bool && !av.b()) continue;
-            profs.push_back({pn, or_(pd["description"], pn), num(pd["priority"])});
+            profs.push_back({pn, sq(or_(pd["description"], pn)), num(pd["priority"])});
         }
     }
     // "off" last, the others by the card's own priority (highest first); ties keep pactl's order
@@ -160,7 +163,7 @@ Json devices() {
               [&] { lsinks = list("sinks"); }, [&] { lsrcs = list("sources"); }});
     auto row = [](const Json &s, const std::string &def) {
         const std::string &name = s["name"].s();
-        return Json::obj({{"name", name}, {"desc", s.has("description") ? s["description"] : Json(name)},
+        return Json::obj({{"name", name}, {"desc", sq(s.has("description") ? s["description"] : Json(name))},
                           {"volume", vol(s)}, {"mute", s.has("mute") ? s["mute"] : Json(false)},
                           {"default", name == def}});
     };
@@ -226,7 +229,7 @@ Json cards() {
         Json profs = profiles(c);
         if (profs.size() < 2) continue;      // one profile: nothing to choose
         Json name = c.has("name") ? c["name"] : Json("");
-        res.push(Json::obj({{"name", name}, {"desc", or_(props(c)["device.description"], name)},
+        res.push(Json::obj({{"name", name}, {"desc", sq(or_(props(c)["device.description"], name))},
                             {"active", or_(c["active_profile"], "")}, {"profiles", profs}}));
     }
     return res;

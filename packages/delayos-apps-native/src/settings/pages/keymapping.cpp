@@ -33,7 +33,7 @@ public:
         r_aim->set_control(aim);
 
         b->add<SectionHeader>(tr("플레이 방법"));
-        row(b, tr("컨트롤 켜기 또는 끄기"), tr("Win+G 또는 플레이 중 F12"), "g:gamepad");
+        row(b, tr("컨트롤 켜기 또는 끄기"), tr("Android 게임이 켜져 있을 때 Win+G 또는 F12"), "g:gamepad");
         row(b, tr("메뉴에서 마우스 사용"), tr("Alt를 누르면 마우스가 풀리고, 다시 Alt를 누르면 조준합니다"), "input-mouse");
         row(b, tr("게임 컨트롤 바꾸기"), tr("게임을 연 다음 Win+Shift+G를 누르세요. 버튼을 게임 위로 끌어다 놓고 각각 키를 누르면 됩니다."), "document-edit");
 

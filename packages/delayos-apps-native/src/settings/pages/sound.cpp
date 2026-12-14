@@ -21,7 +21,7 @@ public:
     SettingsRow *out_row = nullptr, *vol_row = nullptr, *mute_row = nullptr, *in_row = nullptr, *inv_row = nullptr;
     Dropdown *out_dd = nullptr, *in_dd = nullptr;
     Slider *vol = nullptr, *inv = nullptr;
-    Label *vol_text = nullptr, *none = nullptr;
+    Label *vol_text = nullptr, *inv_text = nullptr, *none = nullptr;
     Toggle *mute = nullptr;
     Box *app_list = nullptr, *card_box = nullptr;
     SectionHeader *prof_head = nullptr;
@@ -55,10 +55,14 @@ public:
         in_dd = dropdown_row(b, tr("말하거나 녹음할 장치 선택"), "", "audio-input-microphone", {""}, 0, [this](int i) { pick("source", d["sources"][size_t(i)]["name"].str()); }, 240, &in_row);
         key(in_row, "s-in");
         inv_row = row(b, tr("입력 볼륨"), "", "audio-input-microphone");
-        inv = new Slider(0, 1, 0);
-        inv->changed = [this](float v) { set_vol("source", src_name, v); };
+        auto *ib = new Box(Box::Row, 14);
+        inv_text = ib->add<Label>("", 13);
+        inv_text->fixed_w = 26; inv_text->text_align = Align::End; inv_text->valign = Align::Center;
+        inv = ib->add<Slider>(0, 1, 0);
+        inv->valign = Align::Center;
+        inv->changed = [this](float v) { inv_text->set_text(std::to_string(int(std::lround(v * 100)))); set_vol("source", src_name, v); };
         inv->released = [this](float v) { set_vol("source", src_name, v); };
-        inv_row->set_control(inv);
+        inv_row->set_control(ib);
 
         // 앱 볼륨 (pactl sink-inputs): every app that plays now, its own volume and mute
         key(b->add<SectionHeader>(tr("앱 볼륨")), "s-apps");
@@ -125,6 +129,7 @@ public:
         vol_text->set_text(sinks.size() ? std::to_string(int(std::lround(sink["volume"].d() * 100))) : "");
         mute->set_checked(sink["mute"].b(), false);
         inv->set_value(float(src["volume"].d()));
+        inv_text->set_text(srcs.size() ? std::to_string(int(std::lround(src["volume"].d() * 100))) : "");
     }
 
     // volume while dragging: one pactl call at a time, the newest value next (calls in parallel could finish
