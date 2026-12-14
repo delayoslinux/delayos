@@ -17,7 +17,7 @@ for (var scr = 0; scr < Math.max(1, screenCount); scr++) (function (scr) {
     sys.floating = true;
     sys.lengthMode = "fit";
     sys.alignment = "right";
-    sys.hiding = "windowsgobelow";
+    sys.hiding = "none";   // reserves its height like the dock (final ISO test 3)
     try { sys.opacity = "translucent"; } catch (e) {}
 
     // DelayOS popups (shell-popups stream): headless plasmoids that draw their own glass windows; they must

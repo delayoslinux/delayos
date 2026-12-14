@@ -411,7 +411,7 @@ public:
             if (r.x > dirty.x + dirty.w || r.y > dirty.y + dirty.h || r.x + r.w < dirty.x || r.y + r.h < dirty.y) continue;
             Rect bg = r.inset(2);
             if (int(i) == sel_) c.round(bg, theme::T::rXs, t.accent.with_alpha(drag_ && int(i) == press_ ? .25f : .38f));
-            else if (int(i) == hover_) c.round(bg, theme::T::rXs, Color::white(.14f));
+            else if (int(i) == hover_) c.round(bg, theme::T::rXs, t.dark ? Color::white(.14f) : Color::black(.07f));
             pixman_image_t *im = e.thumb && e.thumb_px == px ? e.thumb : icon::get(e.icon, px);
             if (im) {
                 int iw = pixman_image_get_width(im), ih = pixman_image_get_height(im);
@@ -426,14 +426,16 @@ public:
                 continue;
             }
             float y = r.y + kIconTop + isize_ + kLabelGap + e.l1.ascent();
-            label(c, e.l1, r, y);
-            if (!e.l2.str().empty()) label(c, e.l2, r, y + kLine);
+            label(c, e.l1, r, y, t.dark);
+            if (!e.l2.str().empty()) label(c, e.l2, r, y + kLine, t.dark);
         }
     }
-    static void label(Canvas &c, const TextLayout &l, const Rect &r, float base) {
+    static void label(Canvas &c, const TextLayout &l, const Rect &r, float base, bool dark) {
         float x = r.x + (r.w - l.width()) / 2;
-        c.text(l, x + 1, base + 1, Color::black(.62f));   // readable on any wallpaper (Plasma's desktop shadow)
-        c.text(l, x, base, Color::rgb(0xFFFFFF));
+        // readable on any wallpaper (Plasma's desktop shadow). Light mode has a light wallpaper: dark text with a light
+        // shadow (white text was nearly unreadable there, final ISO test 16)
+        c.text(l, x + 1, base + 1, dark ? Color::black(.62f) : Color::white(.70f));
+        c.text(l, x, base, dark ? Color::rgb(0xFFFFFF) : Color::rgb(0x1B1B1F));
     }
 
     void pointer_motion(float x, float y) override {

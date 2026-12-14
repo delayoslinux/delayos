@@ -148,7 +148,9 @@ static bool screen_room(int &w, int &h) {
         if (ow * oh > w * h) { w = ow; h = oh; }
     }
     if (w <= 0 || h <= 0) return false;
-    w -= 16; h -= 72;                 // the dock or taskbar and the title bar
+    // the dock or taskbar reserves 43-64 px at the bottom (final ISO test 3); 40 px more leave room around a new
+    // window, so KWin can centre it (a window taller than the free area was put at the very top, test 15)
+    w -= 40; h -= 64 + 40;
     return w > 200 && h > 150;
 }
 
@@ -787,7 +789,9 @@ void Window::remember_size(const std::string &app_id) {
     for (auto &[id, m] : mem_parse(read_all(mem_path()))) {
         if (id != app_id || m.w <= 0 || m.h <= 0) continue;
         int aw, ah, w = std::max(m.w, 200), h = std::max(m.h, 150);
-        if (screen_room(aw, ah)) { w = std::min(w, aw + 16); h = std::min(h, ah + 72); }
+        // a remembered size gets the same room as a new window: KWin centres it again (a window as tall as the free
+        // area opened at the very top on the second start, test 15). Maximized is remembered on its own (m.max).
+        if (screen_room(aw, ah)) { w = std::min(w, aw); h = std::min(h, ah); }
         set_size(w, h);
         mem_w_ = w; mem_h_ = h; mem_max_ = m.max;
         if (m.max) set_maximized(true);

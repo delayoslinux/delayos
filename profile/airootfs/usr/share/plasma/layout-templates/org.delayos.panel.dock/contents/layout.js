@@ -37,7 +37,7 @@ for (var scr = 0; scr < Math.max(1, screenCount); scr++) (function (scr) {
     dockPanel.floating = true;
     dockPanel.lengthMode = "fit";
     dockPanel.alignment = "center";
-    dockPanel.hiding = "windowsgobelow";
+    dockPanel.hiding = "none";   // reserves its height: maximized windows end above it (final ISO test 3)
     try { dockPanel.opacity = "translucent"; } catch (e) {}
 
     var dock = dockPanel.addWidget("org.delayos.dock");

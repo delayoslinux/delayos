@@ -109,7 +109,7 @@ case "${1:-status}" in
   autohide)
     v=false; [[ ${2:-} == on || ${2:-} == true ]] && v=true
     set_ autohide "$v"
-    mode=$([[ $v == true ]] && echo autohide || echo windowsgobelow)
+    mode=$([[ $v == true ]] && echo autohide || echo none)   # none: the panel reserves its height (final ISO test 3)
     # the dock, and in the split layout also the system group (the other floating bottom panel)
     ps_eval "panels().forEach(function(p){ var w = p.widgets(\"org.delayos.dock\"); var dock = false; if (w.length) { w[0].currentConfigGroup=[\"General\"]; dock = w[0].readConfig(\"mode\") != \"taskbar\"; } if (dock || (p.location == \"bottom\" && p.floating && p.widgets(\"org.delayos.status\").length)) p.hiding = \"$mode\"; });" >/dev/null ;;
   look)

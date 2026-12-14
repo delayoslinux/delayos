@@ -163,7 +163,9 @@ public:
         s.anchor = LayerSpec::AnchorTop | LayerSpec::AnchorBottom | LayerSpec::AnchorLeft | LayerSpec::AnchorRight;
         s.exclusive = -1;                 // the whole screen, under the bar
         s.keyboard = LayerSpec::KbOnDemand;   // typing on the empty desktop (DT-08)
-        s.ns = "delayos-desktop";
+        // "desktop": KWin makes a layer surface of this namespace a desktop window. Its Overview (Task View) draws the
+        // desktop windows behind the window grid; under any other name that area stayed black (final ISO test 37)
+        s.ns = "desktop";
         s.static_content = true;          // shm freed once KWin has the picture (8–33 MB per screen)
         s.output = o;
         return s;

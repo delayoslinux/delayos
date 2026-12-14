@@ -415,11 +415,13 @@ static LayerSpec bar_spec(Output *o, bool split) {
     s.output = o;
     s.ns = "delayos-bar";
     if (split) {
-        // floating dock: bottom centre, as wide as its row (set in layout), reserves nothing (B-02/B-03)
+        // floating dock: bottom centre, as wide as its row (set in layout). It reserves its height (the compositor
+        // adds the bottom margin): maximized windows end above the dock and the tray group instead of under them
+        // (final ISO test 3). With auto-hide on it reserves nothing (set_exclusive(0) in the constructor and on a config change).
         s.anchor = LayerSpec::AnchorBottom;
         s.width = 456;
         s.height = Bar::kDockH;
-        s.exclusive = 0;
+        s.exclusive = Bar::kDockH;
         s.margin[2] = Bar::kDockGap;
     } else {
         s.anchor = LayerSpec::AnchorBottom | LayerSpec::AnchorLeft | LayerSpec::AnchorRight;
@@ -494,6 +496,7 @@ Bar::Bar(Output *o, const std::string &lay) : Surface(bar_spec(o, lay != "taskba
     cfg_conn_ = bar::config_changed.connect([this] {
         bool ah = autohide_;
         read_config();
+        if (ah != autohide_) set_exclusive(autohide_ ? 0 : kDockH);
         if (ah && !autohide_) reveal();
         rebuild();
         if (!ah && autohide_) schedule_hide();
@@ -505,6 +508,7 @@ Bar::Bar(Output *o, const std::string &lay) : Surface(bar_spec(o, lay != "taskba
             else schedule_hide();
         }
     });
+    if (split_ && autohide_) set_exclusive(0);
     rebuild();
     show();
     if (autohide_) schedule_hide();
@@ -1207,7 +1211,7 @@ SysGroup::SysGroup(Output *o) : Surface([o] {
     s.anchor = LayerSpec::AnchorBottom | LayerSpec::AnchorRight;
     s.width = 200;
     s.height = Bar::kDockH;
-    s.exclusive = 0;
+    s.exclusive = -1;   // its margins count from the screen edge, not from the dock's reserved strip (it sat 64 px up)
     s.margin[1] = Bar::kDockGap;
     s.margin[2] = Bar::kDockGap;
     s.ns = "delayos-system";

@@ -280,6 +280,37 @@ float to_out_x(float x, float bar_w) {
     return e.split ? out_lw() - float(e.right) - bar_w + x : x;
 }
 
+// fcitx's text icon (한/A, no IconName): fcitx draws it white with a black outline (its TrayTextColor /
+// TrayOutlineColor), which on the light panel showed only the outline (final ISO test 16). Drawn here in the theme's
+// text colour instead: every pixel takes the colour, its alpha stays (outline + fill = one solid letter).
+pixman_image_t *tinted(pixman_image_t *src, Color col) {
+    static pixman_image_t *out = nullptr;
+    static uint64_t last_key = 0;
+    static Color last_col;
+    int w = pixman_image_get_width(src), h = pixman_image_get_height(src);
+    // keyed by the pixels (fcitx sends a new pixmap for 한 / A, possibly at the same address)
+    uint64_t key = 1469598103934665603ull ^ uint64_t(w) << 32 ^ uint64_t(h);
+    {
+        auto *p = reinterpret_cast<const uint32_t *>(pixman_image_get_data(src));
+        size_t n = size_t(pixman_image_get_stride(src) / 4) * size_t(h);
+        for (size_t i = 0; i < n; i++) key = (key ^ p[i]) * 1099511628211ull;
+    }
+    if (out && key == last_key && col == last_col) return out;
+    if (out) pixman_image_unref(out);
+    out = pixman_image_create_bits(PIXMAN_a8r8g8b8, w, h, nullptr, 0);
+    auto *s = reinterpret_cast<const uint32_t *>(pixman_image_get_data(src));
+    auto *d = reinterpret_cast<uint32_t *>(pixman_image_get_data(out));
+    int ss = pixman_image_get_stride(src) / 4, dsd = pixman_image_get_stride(out) / 4;
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++) {
+            uint32_t a = s[y * ss + x] >> 24;
+            d[y * dsd + x] = a << 24 | (col.r * a / 255) << 16 | (col.g * a / 255) << 8 | (col.b * a / 255);
+        }
+    last_key = key;
+    last_col = col;
+    return out;
+}
+
 // px: 16 in the taskbar pill and the overflow popup; 20 in the dock top bar (the QML Plasma tray in its 28 px panel)
 void draw_item(Canvas &c, const Item *it, const Rect &r, float alpha = 1.f, int px = 16) {
     bool att = it->status == "NeedsAttention";
@@ -297,7 +328,8 @@ void draw_item(Canvas &c, const Item *it, const Rect &r, float alpha = 1.f, int 
         }
         if (!ok) ok = icon(c, nm, r, px, alpha);
     }
-    if (!ok && pix) { c.image_scaled(pix, Rect{r.x + (r.w - px) / 2, r.y + (r.h - px) / 2, float(px), float(px)}); ok = true; }
+    if (!ok && pix) { if (it->id == "Fcitx" && it->icon_name.empty()) pix = tinted(pix, text1());
+        c.image_scaled(pix, Rect{r.x + (r.w - px) / 2, r.y + (r.h - px) / 2, float(px), float(px)}); ok = true; }
     if (!ok) glyph(c, "grid", r, 14, text2().with_alpha(alpha));
 }
 
