@@ -31,6 +31,11 @@ std::string desktop_path(std::string_view id) {
         std::string p = d + "/applications/" + name;
         if (stat(p.c_str(), &st) == 0) return p;
     }
+    // reverse-DNS app id whose .desktop file has the short name: Calamares says "io.calamares.calamares" but ships
+    // calamares.desktop, so the installer's dock tile had no icon (final ISO live test). Try the last part once.
+    std::string base = name.substr(0, name.size() - 8);
+    size_t dot = base.rfind('.');
+    if (dot != std::string::npos && dot + 1 < base.size()) return desktop_path(base.substr(dot + 1));
     return {};
 }
 
