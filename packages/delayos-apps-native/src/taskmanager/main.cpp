@@ -837,13 +837,28 @@ std::string total_text(const std::string &role) {
 void run_dialog() {
     auto *field = new TextField(tr("예: konsole"));
     auto dlg = std::make_shared<Dialog *>(nullptr);
-    *dlg = Dialog::open(g_win, tr("새 작업 만들기"), tr("열 프로그램, 폴더, 문서 또는 인터넷 리소스의 이름을 입력하세요."), {tr("확인"), tr("취소")},
+    *dlg = Dialog::open(g_win, tr("새 작업 실행"), tr("열 프로그램, 폴더, 문서 또는 인터넷 리소스의 이름을 입력하세요."), {tr("확인"), tr("취소")},
                         [field](int i) {
                             std::string cmd = field->text();
                             if (i == 0 && !tmgr::run_task(cmd)) g_win->toast(rep1(tr("“%1”을(를) 찾을 수 없어요."), cmd));
                         }, 0, 1, field);
     field->submitted = [dlg] { if (*dlg) (*dlg)->finish(0); };
     field->focus();
+}
+
+// the row menu of 프로세스 and 세부 정보 (TM-10): end task, efficiency mode, copy the PIDs
+void proc_menu(const std::string &sel, float x, float y, std::function<void()> changed) {
+    bool eff = g.is_efficient(sel);
+    MenuItem e1; e1.text = tr("작업 끝내기"); e1.glyph = "ban"; e1.shortcut = "Delete"; e1.fn = [sel] { g.end_task(sel); };
+    MenuItem e2; e2.text = eff ? tr("효율성 모드 끄기") : tr("효율성 모드"); e2.glyph = "leaf";
+    e2.fn = [sel, changed] { g.toggle_efficiency(sel); if (changed) changed(); };
+    MenuItem e3; e3.text = tr("PID 복사"); e3.glyph = "copy";
+    e3.fn = [sel] {
+        std::vector<std::string> v;
+        for (int p : g.pids_of(sel)) v.push_back(std::to_string(p));
+        Wl::get().set_clipboard(sk::join(v, " "));
+    };
+    Menu::popup(g_win, x, y, {e1, e2, MenuItem::sep(), e3});
 }
 
 class ProcessesPage : public Page {
@@ -879,19 +894,7 @@ public:
         eff_b->checked = efficient;
         eff_b->update();
     }
-    void context_menu(float x, float y) {
-        std::string sel = table->selected;
-        MenuItem e1; e1.text = tr("작업 끝내기"); e1.glyph = "ban"; e1.shortcut = "Delete"; e1.fn = [sel] { g.end_task(sel); };
-        MenuItem e2; e2.text = efficient ? tr("효율성 모드 끄기") : tr("효율성 모드"); e2.glyph = "leaf";
-        e2.fn = [this, sel] { efficient = g.toggle_efficiency(sel); sync(); };
-        MenuItem e3; e3.text = tr("PID 복사"); e3.glyph = "copy";
-        e3.fn = [sel] {
-            std::vector<std::string> v;
-            for (int p : g.pids_of(sel)) v.push_back(std::to_string(p));
-            Wl::get().set_clipboard(sk::join(v, " "));
-        };
-        Menu::popup(g_win, x, y, {e1, e2, MenuItem::sep(), e3});
-    }
+    void context_menu(float x, float y) { proc_menu(table->selected, x, y, [this] { sync(); }); }
     void view_menu() {
         MenuItem r; r.text = tr("지금 새로 고침"); r.glyph = "refresh"; r.shortcut = "F5"; r.fn = [] { g.tick(); };
         std::vector<MenuItem> items{r, MenuItem::sep()};
@@ -919,6 +922,7 @@ public:
         body = table;
         body_top = sub.empty() ? 44 : 56;
         if (end_b) { end_b->set_enabled(false); table->sel_changed = [this] { end_b->set_enabled(!table->selected.empty()); }; }
+        if (end_task) table->context = [](const std::string &key, float x, float y) { proc_menu(key, x, y, nullptr); };
         g_table = table;
         owns_table = true;
     }
@@ -969,23 +973,47 @@ public:
         for (auto &it : g.items) if (it.key == g.perf_cur) return &it;
         return g.items.empty() ? nullptr : &g.items[0];
     }
-    // kv / info grid heights (to size the graph)
-    float kv_h(const tmgr::PerfItem &it, float sc, bool has_info) const {
-        int cols = has_info ? 2 : 3;
-        float h = 0;
-        for (size_t i = 0; i < it.kv.size(); i += size_t(cols)) {
+    // the stats under the graph: the kv grid (2 columns beside the info list, else 3) and the info list. In a narrow
+    // window the kv grid drops to fewer columns and the info list moves under it, so nothing overlaps (TM-6).
+    struct KvL { int cols = 3; std::vector<float> cw; bool stacked = false; float kv_h = 0, info_h = 0, ix = 0; };
+    KvL kv_layout(const tmgr::PerfItem &it, float sc, float w) const {
+        KvL L;
+        bool has_info = !it.info.empty();
+        auto widths = [&](int cols) {
+            std::vector<float> cw(size_t(cols), 0);
+            for (size_t i = 0; i < it.kv.size(); i++) {
+                bool note = it.kv[i].size() > 2 && it.kv[i][2] == "note";
+                float cwid = std::max(txt_w(it.kv[i][0], 11, Weight::Normal, sc), txt_w(it.kv[i][1], note ? 12 : 17, note ? Weight::Normal : Weight::SemiBold, sc));
+                cw[i % size_t(cols)] = std::max(cw[i % size_t(cols)], std::max(cwid, has_info ? 110.f : 0.f));
+            }
+            return cw;
+        };
+        auto total = [](const std::vector<float> &cw) { float s = 0; for (float v : cw) s += v; return s + 28 * float(cw.size() - 1); };
+        const float info_min = 120 + 16 + 150;
+        L.cols = has_info ? 2 : 3;
+        L.cw = widths(L.cols);
+        float room = has_info ? w * .5f : w;
+        if (has_info && total(L.cw) > room - 12) {
+            if (total(L.cw) + 24 + info_min <= w) room = w - info_min - 24;     // the info list narrower, still beside
+            else { L.stacked = true; room = w; }
+        }
+        while (L.cols > 1 && total(L.cw) > room) L.cw = widths(--L.cols);
+        float ih = txt_h(12, Weight::Normal, sc);
+        for (size_t i = 0; i < it.kv.size(); i += size_t(L.cols)) {
             float rh = 0;
-            for (size_t k = i; k < std::min(it.kv.size(), i + size_t(cols)); k++) {
+            for (size_t k = i; k < std::min(it.kv.size(), i + size_t(L.cols)); k++) {
                 bool note = it.kv[k].size() > 2 && it.kv[k][2] == "note";
                 rh = std::max(rh, txt_h(11, Weight::Normal, sc) + (note ? txt_h(12, Weight::Normal, sc) : txt_h(17, Weight::SemiBold, sc)));
             }
-            h += rh + (i ? 10 : 0);
+            L.kv_h += rh + (i ? 10 : 0);
         }
-        return h;
+        L.info_h = has_info ? float(it.info.size()) * ih + float(it.info.size() - 1) * 5 : 0;
+        L.ix = L.stacked || !has_info ? 0 : std::max(w * .5f + 12, total(L.cw) + 24);   // the info list's x
+        return L;
     }
-    float info_h(const tmgr::PerfItem &it, float sc) const {
-        if (it.info.empty()) return 0;
-        return float(it.info.size()) * txt_h(12, Weight::Normal, sc) + float(it.info.size() - 1) * 5;
+    float stats_h(const tmgr::PerfItem &it, float sc, float w) const {
+        KvL L = kv_layout(it, sc, w);
+        return L.stacked ? L.kv_h + 16 + L.info_h : std::max(L.kv_h, L.info_h);
     }
     void arrange() override {
         const tmgr::PerfItem *it = item();
@@ -993,7 +1021,7 @@ public:
         bool sensors = it && it->key == "sensors";
         float y = txt_h(24, Weight::SemiBold, sc) + 10 + txt_h(11, Weight::Normal, sc) + 4;
         frame_y = y;
-        frame_h = sensors ? 110 : std::max(140.f, rect.h - y - std::max(it ? kv_h(*it, sc, !it->info.empty()) : 0, it ? info_h(*it, sc) : 0) - 24);
+        frame_h = sensors ? 110 : std::max(90.f, rect.h - y - (it ? stats_h(*it, sc, rect.w) : 0) - 24);   // a short window: the graph gives way to the stats
         srows->rows = sensors ? &it->rows : nullptr;
         bool show = sensors && !it->rows.empty();
         sens->set_visible(show);
@@ -1043,15 +1071,9 @@ public:
             return;
         }
         bool has_info = !it->info.empty();
-        int cols = has_info ? 2 : 3;
-        float kvw = has_info ? w * .5f : w;
-        // kv grid: each column as wide as its widest cell (at least 110 with info)
-        std::vector<float> cw(size_t(cols), 0);
-        for (size_t i = 0; i < it->kv.size(); i++) {
-            bool note = it->kv[i].size() > 2 && it->kv[i][2] == "note";
-            float cwid = std::max(txt_w(it->kv[i][0], 11, Weight::Normal, sc), txt_w(it->kv[i][1], note ? 12 : 17, note ? Weight::Normal : Weight::SemiBold, sc));
-            cw[i % size_t(cols)] = std::max(cw[i % size_t(cols)], std::max(cwid, has_info ? 110.f : 0.f));
-        }
+        KvL L = kv_layout(*it, sc, w);
+        int cols = L.cols;
+        const std::vector<float> &cw = L.cw;
         float ry = gy;
         for (size_t i = 0; i < it->kv.size(); i += size_t(cols)) {
             float cx = x, rh = 0;
@@ -1067,7 +1089,7 @@ public:
             ry += rh + 10;
         }
         if (has_info) {
-            float ix = x + kvw + 12, iw = x + w - ix, ih = txt_h(12, Weight::Normal, sc), iy = gy;
+            float ix = x + L.ix, iw = x + w - ix, ih = txt_h(12, Weight::Normal, sc), iy = L.stacked ? gy + L.kv_h + 16 : gy;
             for (auto &[k, v] : it->info) {
                 txt(c, k, 12, Weight::Normal, ix, iy + ih / 2, t.text2(), 120);
                 txt(c, v, 12, Weight::Normal, ix + 120 + 16, iy + ih / 2, t.text1(), iw - 120 - 16);
@@ -1121,6 +1143,13 @@ public:
         float sc = c.scale(), tx = r.x + 92, tw = r.w - 98;
         auto subs = sk::split(it.sub, '\n');
         if (subs.size() > 2) subs.resize(2);
+        if (!subs.empty() && txt_w(subs[0], 11, Weight::Normal, sc) > tw) {   // a long first line (a GPU name): wrap at a word (TM-24)
+            std::string s = subs[0];
+            size_t cut = std::string::npos;
+            for (size_t p = s.find(' '); p != std::string::npos; p = s.find(' ', p + 1))
+                if (txt_w(s.substr(0, p), 11, Weight::Normal, sc) <= tw) cut = p; else break;
+            if (cut != std::string::npos) { subs[0] = s.substr(cut + 1); subs.insert(subs.begin(), s.substr(0, cut)); }   // up to 3 lines: 66 px rows hold them
+        }
         float h1 = txt_h(13, Weight::SemiBold, sc), h2 = txt_h(11, Weight::Normal, sc), hh = h1 + h2 * float(subs.size());
         float y = r.y + (r.h - hh) / 2;
         txt(c, it.title, 13, Weight::SemiBold, tx, y + h1 / 2, t.text1(), tw);
@@ -1286,6 +1315,16 @@ public:
             txt(c, row.state, 12, Weight::Normal, r.x + cw(0) + cw(1) + 10, cy, row.running ? t.text1() : t.text3(), cw(2) - 10);
         };
         list->selection_changed = [this] { int i = list->current(); sel = i >= 0 && i < int(rows.size()) ? rows[size_t(i)].unit : ""; sync(); list->update(); };
+        list->context = [this](int i, float x, float y) {   // TM-10: the toolbar actions on the row
+            if (i < 0 || i >= int(rows.size())) return;
+            list->set_current(i);
+            sel = rows[size_t(i)].unit;
+            sync();
+            MenuItem a; a.text = tr("시작"); a.glyph = "play"; a.fn = [this] { act("start"); };
+            MenuItem b; b.text = tr("중지"); b.glyph = "ban"; b.fn = [this] { act("stop"); };
+            MenuItem c; c.text = tr("다시 시작"); c.glyph = "refresh"; c.fn = [this] { act("restart"); };
+            Menu::popup(g_win, x, y, {a, b, c});
+        };
         rows = g_services;
         sync();
         reload();
@@ -1460,6 +1499,9 @@ Root *g_root = nullptr;
 } // namespace
 
 int main(int argc, char **argv) {
+    // the shell (Type=notify) leaves its NOTIFY_SOCKET in the environment of what it starts: nothing here may
+    // notify, or systemd logs "Got notification message … reception is disabled" for our unit (TM-36)
+    unsetenv("NOTIFY_SOCKET");
     std::vector<std::string> args(argv + 1, argv + argc);
     if (sk::instance::forward(APP_ID, args)) return 0;
     g.load_conf();

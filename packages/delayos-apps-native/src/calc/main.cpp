@@ -1340,15 +1340,16 @@ public:
         scroll_ = add<Scroll>();
         auto *col = column(0);
         col->pad[2] = 16;
-        auto *hr = row(0);
-        hr->fixed_h = 48;
-        hr->pad[3] = 6;
-        auto *menu = hr->add<IconBtn>("menu", [this] { dismiss(); });
+        // the hamburger row stays at the top of the panel; only the list below it scrolls
+        hr_ = row(0);
+        hr_->fixed_h = 48;
+        hr_->pad[3] = 6;
+        auto *menu = hr_->add<IconBtn>("menu", [this] { dismiss(); });
         menu->box = 36;
         menu->icon_size = 18;
         menu->primary = true;
         menu->valign = Align::Center;
-        col->adopt(hr);
+        adopt(hr_);
         auto section = [&](const std::string &text) {
             auto *b = column(0);
             b->pad[1] = 12; b->pad[3] = 12;
@@ -1378,7 +1379,9 @@ public:
         return {rect.x - (w + 2) * (1 - k()), rect.y, w, rect.h};
     }
     void layout_panel(const Rect &p) override {
-        if (scroll_->rect.x != p.x || scroll_->rect.h != p.h || scroll_->rect.w != p.w) scroll_->place(p);
+        Rect h{p.x, p.y, p.w, 48}, s{p.x, p.y + 48, p.w, p.h - 48};
+        if (hr_->rect.x != h.x || hr_->rect.w != h.w) hr_->place(h);
+        if (scroll_->rect.x != s.x || scroll_->rect.h != s.h || scroll_->rect.w != s.w) scroll_->place(s);
     }
     void paint_panel(Canvas &c, const Rect &p) override {
         const TT &t = th();
@@ -1387,6 +1390,7 @@ public:
     }
 private:
     Scroll *scroll_;
+    Box *hr_;
 };
 
 // ============================================================ window
@@ -1490,9 +1494,13 @@ private:
 
 int main(int argc, char **argv) {
     if (!app::init(argc, argv, nullptr)) return 1;
-    auto *w = new Window(sk::tr("계산기"), "org.delayos.Calculator", 328, 570);
+    // 328 x 570, kept inside a small screen (150 % on 1280x800 = 853x533 logical; 48 for the panel, 40 for the title bar)
+    int avail_h = 800 - 48 - 40;
+    for (auto *o : Wl::get().outputs)
+        if (o->lh > 0) { avail_h = o->lh - 48 - 40; break; }
+    auto *w = new Window(sk::tr("계산기"), "org.delayos.Calculator", 328, std::max(360, std::min(570, avail_h)));
     g_win = w;
-    w->set_min_size(300, 480);
+    w->set_min_size(300, std::max(360, std::min(480, avail_h)));
     auto *root = new Root;
     w->set_root(root);
     std::string mode = "standard";

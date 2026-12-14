@@ -496,8 +496,8 @@ int main(int argc, char **argv) {
     static App app;
     app.build();
     sk::instance::listen(kAppId, [](std::vector<std::string> a, std::string token) {
-        (void)token;   // TODO(libdelayui): Window::activate(token) to raise a minimised window (SET-APP-05/09)
         app.handle_args(a);
+        if (app.win) app.win->activate(token);   // SET-APP-05/09: come to the front (the caller's xdg-activation token)
     });
     app.handle_args(args);
     app.win->show();

@@ -4,6 +4,7 @@
 # import (not runpy): main.py is then loaded from its precompiled __pycache__ instead of being compiled at every start
 import sys
 import os
+os.environ.pop("NOTIFY_SOCKET", None)   # inherited from the shell (Type=notify): nothing here may notify (TM-36)
 # the C++ version (delayos-apps-native) when it is installed; DELAY_APPS_PY=1 keeps this Python one
 _NATIVE = "/usr/lib/delayos/delay-taskmanager-native"
 if os.environ.get("DELAY_APPS_PY") != "1" and os.access(_NATIVE, os.X_OK):

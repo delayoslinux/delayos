@@ -202,10 +202,11 @@ std::vector<Proc> Sampler::sweep(Totals &tot) {
                 if (sep == '\0' && cmdl.size() == 1 && data.find(' ') != std::string::npos) cmdl = sk::split(data, ' ');
             }
             std::string name = comm;
-            if (name.size() >= 15 && !cmdl.empty()) {
-                std::string ext = sk::basename(cmdl[0]);
-                if (sk::starts(ext, name)) name = ext;
-            }
+            if (name.size() >= 15)   // comm is cut at 15: the full name from argv[0], or argv[1] for a script (bash /usr/lib/x/long-name)
+                for (size_t i = 0; i < std::min<size_t>(2, cmdl.size()); i++) {
+                    std::string ext = sk::basename(cmdl[i]);
+                    if (sk::starts(ext, name)) { name = ext; break; }
+                }
             s.start = start;
             s.name = name.empty() ? "?" : name;
             if (rd(base + "/status", buf, 2048)) {
@@ -605,7 +606,11 @@ std::vector<StartRow> startup_apps(const std::vector<Proc> &procs) {
         if (r.publisher.empty()) if (auto it = g_pubs.find(r.id); it != g_pubs.end()) r.publisher = it->second;
         std::string n = sk::lower(r.name);
         auto it = mem_of.find(cut_chars(n, 15));
-        r.impact = it != mem_of.end() ? fmt_mem(it->second) : "";
+        // Windows shows a level here; ours is measured: the level from the memory it uses now, and that memory (TM-24)
+        if (it != mem_of.end()) {
+            double m = it->second;
+            r.impact = (m < 50.0 * 1048576 ? tr("낮음") : m < 200.0 * 1048576 ? tr("보통") : tr("높음")) + " (" + fmt_mem(m) + ")";
+        } else r.impact = "";
     }
     return out;
 }
@@ -671,10 +676,13 @@ bool list_services(std::vector<SvcRow> &rows) {
 }
 
 void service_action(const std::string &unit, const std::string &action) {
-    // the arguments go to a root systemctl: only these actions, and a unit name (never an option)
+    // only these actions, and a unit name (never an option). Through delay-sys-helper service-ctl: its polkit action
+    // (org.delayos.syshelper.service-ctl) has a Korean message, where "pkexec systemctl" showed polkit's English
+    // "run /usr/bin/systemctl as the super user" (TM-25). Plain systemctl is no way: with no tty it does not allow
+    // interactive authorization, so it is refused without a prompt.
     if ((action != "start" && action != "stop" && action != "restart") || !sk::ends(unit, ".service") || sk::starts(unit, "-") ||
         unit.find('/') != std::string::npos)
         return;
-    sk::detach({"pkexec", "systemctl", action, unit});
+    sk::detach({"pkexec", "/usr/lib/delayos/delay-sys-helper", "service-ctl", action, unit});
 }
 } // namespace tmgr

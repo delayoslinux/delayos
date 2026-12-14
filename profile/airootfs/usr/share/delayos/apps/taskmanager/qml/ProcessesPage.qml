@@ -80,7 +80,7 @@ Item {
 
     Loader { id: runDlgL; active: false; sourceComponent: TDialog {
         id: runDlg
-        title: qsTr("새 작업 만들기")
+        title: qsTr("새 작업 실행")
         text: qsTr("열 프로그램, 폴더, 문서 또는 인터넷 리소스의 이름을 입력하세요.")
         buttons: [qsTr("확인"), qsTr("취소")]
         TField { id: cmd; width: parent.width; placeholderText: qsTr("예: konsole"); Keys.onReturnPressed: { runDlg.buttonClicked(0); runDlg.close() } }

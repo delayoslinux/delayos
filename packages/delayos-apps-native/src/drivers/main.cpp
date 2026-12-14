@@ -29,6 +29,14 @@ namespace {
 constexpr const char *kAppId = "org.delayos.Drivers";
 constexpr const char *kHelper = "/usr/lib/delayos/delay-sys-helper";
 Window *g_win = nullptr;
+// the Settings page `page`, brought to the front: the launch carries an xdg-activation token from this click (DR-14)
+void open_settings(const std::string &page) {
+    Wl::get().activation_token([page](const std::string &tok) {
+        if (!tok.empty()) setenv("XDG_ACTIVATION_TOKEN", tok.c_str(), 1);
+        sk::detach({"delay-settings", page});
+        unsetenv("XDG_ACTIVATION_TOKEN");
+    });
+}
 // QString::arg for the numbered placeholders of the translated texts
 std::string arg(std::string s, const std::string &a) { return sk::replace_all(std::move(s), "%1", a); }
 std::string arg2(std::string s, const std::string &a, const std::string &b) { return sk::replace_all(sk::replace_all(std::move(s), "%1", a), "%2", b); }
@@ -165,8 +173,14 @@ public:
         // ---- 성능 최적화 (shown once cpuopt.status answered)
         opt_head_ = add<SectionHeader>(tr("성능 최적화"));
         opt_pkg_ = add<SettingsRow>(tr("CPU 맞춤 패키지"), "", "package");
+        opt_pkg_->set_card(true);
+        opt_pkg_->set_subtitle_lines(2);
         opt_kernel_ = add<SettingsRow>(tr("CPU 맞춤 커널"), "", "terminal");
+        opt_kernel_->set_card(true);
+        opt_kernel_->set_subtitle_lines(2);
         opt_proton_ = add<SettingsRow>(tr("Proton (Windows 게임 호환 도구)"), "", "gamepad");
+        opt_proton_->set_card(true);
+        opt_proton_->set_subtitle_lines(2);
         {
             auto *b = new Box(Row, 8);
             pkg_on_ = b->add<Button>(tr("켜기"), [this] { ask_enable(); });
@@ -196,12 +210,16 @@ public:
         // ---- 관련 설정
         add<SectionHeader>(tr("관련 설정"));
         auto *r1 = add<SettingsRow>(tr("업데이트 및 드라이버"), tr("시스템 업데이트 확인"));
+        r1->set_card(true);
+        r1->set_subtitle_lines(2);
         r1->tile_icon = "view-refresh";
         r1->chevron = true;
-        r1->clicked = [] { sk::detach({"delay-settings", "update"}); };
+        r1->clicked = [] { open_settings("update"); };
         auto *r2 = add<SettingsRow>(tr("디스플레이"), tr("해상도, 새로 고침 빈도, VRR"), "monitor");
+        r2->set_card(true);
+        r2->set_subtitle_lines(2);
         r2->chevron = true;
-        r2->clicked = [] { sk::detach({"delay-settings", "display"}); };
+        r2->clicked = [] { open_settings("display"); };
         refresh_status();
     }
 
@@ -277,6 +295,8 @@ private:
             std::string sub = tr("현재 드라이버: ") + d["driver"].s() + tr("\n권장: ") + d["recommended"].s();
             if (!ok) sub += "  (" + sk::join(svec(d["missing"]), ", ") + ")";
             auto *r = devs_box_->add<SettingsRow>(d["kind"].s() + " · " + d["name"].s(), sub, ti ? std::string() : g);
+            r->set_card(true);
+            r->set_subtitle_lines(2);
             if (ti) r->tile_icon = g;
             Button *btn = nullptr;
             if (ok) {

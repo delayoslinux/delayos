@@ -582,4 +582,18 @@
     <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/delayos/delay-sys-helper</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">user-delete</annotate>
   </action>
+  <action id="org.delayos.syshelper.service-ctl">
+    <description>Start, stop or restart a system service</description>
+    <description xml:lang="ko">시스템 서비스 시작, 중지, 다시 시작</description>
+    <message>Authentication is required to start, stop or restart a system service</message>
+    <message xml:lang="ko">시스템 서비스를 시작, 중지 또는 다시 시작하려면 인증이 필요합니다</message>
+    <icon_name>system-run</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/delayos/delay-sys-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">service-ctl</annotate>
+  </action>
 </policyconfig>

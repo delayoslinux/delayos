@@ -255,6 +255,14 @@ case "$cmd" in
     [[ -e /usr/lib/systemd/system/$unit.service || -e /etc/systemd/system/$unit.service ]] || { echo "$unit is not installed" >&2; exit 3; }
     exec systemctl enable --now "${units[@]}"
     ;;
+  service-ctl)
+    # 작업 관리자 서비스 페이지의 시작/중지/다시 시작 (pkexec이면 영어 문구 대신 이 동작의 한국어 문구가 나와요)
+    # Task Manager → 서비스: start|stop|restart one .service unit (a name, never an option or a path)
+    act="${1:-}"; unit="${2:-}"
+    case "$act" in start|stop|restart) ;; *) echo "usage: delay-sys-helper service-ctl start|stop|restart UNIT.service" >&2; exit 2 ;; esac
+    [[ $unit =~ ^[A-Za-z0-9@_.:\\-]+\.service$ && $unit != -* ]] || { echo "bad unit" >&2; exit 2; }
+    exec systemctl "$act" -- "$unit"
+    ;;
   tools-dns)
     # Global DNS servers for every connection: Domains=~. makes them the servers for all names, the
     # ones from DHCP only answer the local domain. "auto" removes the drop-in (DHCP servers again).

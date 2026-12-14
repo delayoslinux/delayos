@@ -1754,7 +1754,8 @@ class Backend(QObject):
             if not r["publisher"] and r["id"] in pubs:
                 r["publisher"] = pubs[r["id"]]
             mem = mem_of.get(r["name"].lower()[:15])
-            r["impact"] = fmt_mem(mem) if mem is not None else ""
+            # a level from the memory it uses now, and that memory
+            r["impact"] = ("%s (%s)" % (tr("낮음") if mem < 50 << 20 else tr("보통") if mem < 200 << 20 else tr("높음"), fmt_mem(mem))) if mem is not None else ""
         return out
 
     # 주의(성능): 이걸 바꾸면 느려져요 — 자동 시작 파일은 바뀌었을 때만 다시 읽어요. 이 목록은 페이지를 열 때, 2.5초 뒤, 켜고 끌 때마다 읽혀요
@@ -1906,7 +1907,8 @@ class Backend(QObject):
         # the arguments go to a root systemctl: only these actions, and a unit name (never an option)
         if action not in ("start", "stop", "restart") or not unit.endswith(".service") or unit.startswith("-") or "/" in unit:
             return
-        subprocess.Popen(["pkexec", "systemctl", action, unit], start_new_session=True)
+        # through delay-sys-helper: its polkit action has a Korean message (pkexec systemctl showed an English one)
+        subprocess.Popen(["pkexec", "/usr/lib/delayos/delay-sys-helper", "service-ctl", action, unit], start_new_session=True)
 
 
 def _publisher_from(pkg, url):
