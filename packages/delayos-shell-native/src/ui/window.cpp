@@ -375,7 +375,9 @@ void Window::layout_now() {
 
 void Window::resized() {
     layout_dirty_ = true;
-    if (!mem_id_.empty() && !maximized() && !fullscreen() && width() > 0 && height() > 0) { mem_w_ = width(); mem_h_ = height(); }
+    // a snapped window keeps the size it had before it was snapped (it reopened as wide as the half it was snapped
+    // to, partly off screen; global retest M4)
+    if (!mem_id_.empty() && !maximized() && !fullscreen() && !surface_tiled(this) && width() > 0 && height() > 0) { mem_w_ = width(); mem_h_ = height(); }
 }
 
 bool Window::animating() {

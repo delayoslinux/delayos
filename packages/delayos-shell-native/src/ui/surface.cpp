@@ -33,6 +33,9 @@ static std::unordered_map<const ds::Surface *, bool> &g_want_max = *new std::uno
 static std::unordered_map<const ds::Surface *, zwp_keyboard_shortcuts_inhibitor_v1 *> &g_inhibit = *new std::unordered_map<const ds::Surface *, zwp_keyboard_shortcuts_inhibitor_v1 *>;
 namespace ds { extern zwp_keyboard_shortcuts_inhibit_manager_v1 *g_shortcuts_inhibit; }
 static std::unordered_map<const ds::Surface *, Bounds> &g_bounds = *new std::unordered_map<const ds::Surface *, Bounds>;   // never destroyed: a Surface held by an app global dies after us at exit
+// M4: a window snapped to a side or quarter (any tiled edge): its size is the tile, not one to remember
+static std::unordered_map<const ds::Surface *, bool> &g_tiled = *new std::unordered_map<const ds::Surface *, bool>;
+namespace ds { bool surface_tiled(const Surface *s) { auto i = g_tiled.find(s); return i != g_tiled.end() && i->second; } }
 // alpha (0..255) of the shadow put in the cut-off bottom corners: about what the Aurorae shadow has at the window edge
 static int corner_shade() {
     static int a = [] { const char *e = getenv("DELAYUI_CORNER_SHADE"); return e ? std::clamp(atoi(e), 0, 255) : 40; }();
@@ -65,13 +68,15 @@ const zwlr_layer_surface_v1_listener layer_l = {layer_configure, layer_closed};
 void xs_configure(void *d, xdg_surface *, uint32_t serial) { static_cast<Surface *>(d)->on_xdg_configure(serial); }
 const xdg_surface_listener xs_l = {xs_configure};
 void top_configure(void *d, xdg_toplevel *, int32_t w, int32_t h, wl_array *states) {
-    bool act = false, max = false, full = false;
+    bool act = false, max = false, full = false, tiled = false;
     auto *p = static_cast<uint32_t *>(states->data);
     for (size_t i = 0; i < states->size / sizeof(uint32_t); i++) {
         if (p[i] == XDG_TOPLEVEL_STATE_ACTIVATED) act = true;
         else if (p[i] == XDG_TOPLEVEL_STATE_MAXIMIZED) max = true;
         else if (p[i] == XDG_TOPLEVEL_STATE_FULLSCREEN) full = true;
+        else if (p[i] == XDG_TOPLEVEL_STATE_TILED_LEFT || p[i] == XDG_TOPLEVEL_STATE_TILED_RIGHT || p[i] == XDG_TOPLEVEL_STATE_TILED_TOP || p[i] == XDG_TOPLEVEL_STATE_TILED_BOTTOM) tiled = true;
     }
+    g_tiled[static_cast<Surface *>(d)] = tiled;
     static_cast<Surface *>(d)->on_top_configure(w, h, act, max, full);
 }
 void top_close(void *d, xdg_toplevel *) { static_cast<Surface *>(d)->close_requested(); }
@@ -107,6 +112,7 @@ const wl_buffer_listener buf_l = {buf_release};
 Surface::~Surface() {
     g_max.erase(this);
     g_bounds.erase(this);
+    g_tiled.erase(this);
     g_normal.erase(this);
     g_want_max.erase(this);
     if (auto it = g_idle.find(this); it != g_idle.end()) { if (it->second.timer) Loop::get().cancel(it->second.timer); g_idle.erase(it); }

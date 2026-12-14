@@ -202,5 +202,7 @@ private:
     void idle_fire();
     bool idle_now() const;
 };
+// M4: the compositor last configured the window as tiled (snapped to an edge or a quarter)
+bool surface_tiled(const Surface *s);
 
 } // namespace ds
