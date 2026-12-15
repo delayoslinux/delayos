@@ -146,10 +146,20 @@ const Glyph &glyph(Face *f, uint32_t gid) {
         if (b.width && b.rows) {
             if (b.pixel_mode == FT_PIXEL_MODE_BGRA) {
                 // premultiplied BGRA == pixman a8r8g8b8 on little endian; scale to the wanted size
-                pixman_image_t *src = pixman_image_create_bits(PIXMAN_a8r8g8b8, int(b.width), int(b.rows), nullptr, 0);
-                auto *d = reinterpret_cast<uint8_t *>(pixman_image_get_data(src));
-                int st = pixman_image_get_stride(src);
-                for (unsigned y = 0; y < b.rows; y++) memcpy(d + y * st, b.buffer + y * b.pitch, b.width * 4);
+                // FreeType keeps the slot alive until the next glyph load. The composite is synchronous.
+                pixman_image_t *src = nullptr;
+                if (b.buffer && b.pitch > 0 && b.pitch % 4 == 0 &&
+                    unsigned(b.pitch) / 4 >= b.width && uintptr_t(b.buffer) % alignof(uint32_t) == 0) {
+                    src = pixman_image_create_bits(PIXMAN_a8r8g8b8, int(b.width), int(b.rows),
+                                                   reinterpret_cast<uint32_t *>(b.buffer), b.pitch);
+                }
+                if (!src) {
+                    src = pixman_image_create_bits(PIXMAN_a8r8g8b8, int(b.width), int(b.rows), nullptr, 0);
+                    auto *d = reinterpret_cast<uint8_t *>(pixman_image_get_data(src));
+                    int st = pixman_image_get_stride(src);
+                    for (unsigned y = 0; y < b.rows; y++)
+                        memcpy(d + y * st, b.buffer + static_cast<long>(y) * b.pitch, b.width * 4);
+                }
                 int w = std::max(1, int(std::lround(b.width * f->k))), h = std::max(1, int(std::lround(b.rows * f->k)));
                 g.img = pixman_image_create_bits(PIXMAN_a8r8g8b8, w, h, nullptr, 0);
                 pixman_transform_t t;
