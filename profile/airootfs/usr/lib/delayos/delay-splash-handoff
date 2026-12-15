@@ -1,8 +1,8 @@
 #!/bin/bash
 # 하는 일: 로그인 화면이 실제로 뜰 때까지 부팅 스플래시(Plymouth)를 화면에 남겨 둬요. 길어도 15초예요.
 # 부르는 곳: delay-splash-handoff.service (부팅 때 SDDM과 함께, sddm.service.d/delay-splash.conf).
-# delay-splash-handoff: ends the Plymouth boot splash when the display server is up, and leaves the
-# last splash frame on screen (--retain-splash) until that server draws its first frame.
+# SDDM already deactivated Plymouth, keeping the last frame during compositor startup.
+# A normal quit also stops the frame timer before Plymouth frees the pixel displays.
 # Started together with sddm.service (sddm.service.d/delay-splash.conf). Never waits longer than
 # 15 s: without a display server the splash goes away and the console is visible.
 # The wait runs while the login screen starts: bash's loadable sleep builtin, so the 0.1 s looks start
@@ -28,4 +28,4 @@ done
 # 순서 중요: 소켓이 보여도 화면은 아직 안 넘어갔을 수 있어서 0.5초 더 기다린 뒤 스플래시를 꺼요.
 # the socket exists a moment before the compositor has taken over the screen
 (( i < 150 )) && sleep 0.5
-exec plymouth quit --retain-splash
+exec plymouth quit
