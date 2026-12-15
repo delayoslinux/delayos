@@ -29,6 +29,7 @@ etc/systemd/system/delay-firstboot.service
 etc/systemd/system/delay-medium-apps.service
 etc/systemd/system/delay-online-setup.service
 etc/systemd/system/sddm.service.d/delay-splash.conf
+etc/systemd/system/NetworkManager-dispatcher.service.d/30-delay-stop-order.conf
 etc/systemd/system/sddm.service.d/delay-nopass.conf
 etc/tmpfiles.d/delay-mglru.conf
 etc/tmpfiles.d/delay-performance.conf
