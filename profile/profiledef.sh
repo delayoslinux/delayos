@@ -48,6 +48,7 @@ file_permissions=(
   ["/usr/lib/delayos/delay-kcm-route"]="0:0:755"
   ["/usr/lib/delayos/delay-desktop-menu"]="0:0:755"
   ["/usr/lib/delayos/delay-lite-xwayland"]="0:0:755"
+  ["/usr/lib/delayos/delay-greeter-kwin"]="0:0:755"
   ["/usr/lib/delayos/delay-winmenu"]="0:0:755"
   ["/usr/local/bin/delay-firstboot"]="0:0:755"
   ["/usr/local/bin/delay-lite-ui"]="0:0:755"

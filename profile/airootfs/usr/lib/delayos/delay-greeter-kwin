@@ -1,0 +1,9 @@
+#!/bin/sh
+# Only the greeter is affected. VMware can reject KWin's scanout buffer on every redraw.
+for card in /sys/class/drm/card[0-9]*/device/driver; do
+    if [ "$card" -ef /sys/bus/pci/drivers/vmwgfx ]; then
+        export KWIN_DRM_NO_DIRECT_SCANOUT=1
+        break
+    fi
+done
+exec /usr/bin/kwin_wayland "$@"
