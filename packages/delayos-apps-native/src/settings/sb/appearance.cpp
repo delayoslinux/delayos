@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 
 namespace ds::settings::sb::appearance {
 
@@ -301,10 +302,11 @@ Json set_mode(const std::string &mode) {
         kwrite("kdeglobals", "KDE", "AutomaticLookAndFeel", "true");
         kwrite("kdeglobals", "KDE", "DefaultLightLookAndFeel", LIGHT_LNF);
         kwrite("kdeglobals", "KDE", "DefaultDarkLookAndFeel", DARK_LNF);
-        std::string hs = out({"date", "+%H"});
-        long long h = 12;
-        if (!hs.empty() && !py_int(hs, h))
-            return err("ValueError: invalid literal for int() with base 10: " + py_repr(hs));
+        // Refresh the timezone in case it changed while Settings was open.
+        tzset();
+        const auto now = std::time(nullptr);
+        std::tm local{};
+        const int h = localtime_r(&now, &local) ? local.tm_hour : 12;
         apply_scheme(7 <= h && h < 18 ? LIGHT_SCHEME : DARK_SCHEME, acc, &e);
     } else {
         kwrite("kdeglobals", "KDE", "AutomaticLookAndFeel", "false");
