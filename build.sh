@@ -781,7 +781,7 @@ done
 # the medium: the image itself (unpackfs), the kernels and /delayos (packages, recovery environment).
 # Round 18: the latency options of the installed system (delay-postinstall GRUB_CMDLINE_LINUX_DEFAULT) are on the
 # live system too, so it behaves the same before installing: 1 ms USB polling for mice, keyboards and pads, no
-# NVMe power-state exits, per-CPU workqueues, no kernel audit.
+# NVMe power-state exits, per-CPU workqueues.
 # systemd.condition_needs_update=0 (2026-12-11): the live system has no /etc/.updated, so every live start ran the
 # ConditionNeedsUpdate= units before sysinit.target (systemd-journal-catalog-update, systemd-sysusers; ldconfig is
 # masked below for the same reason), each reading its program and data from the xz image only to redo what
@@ -789,7 +789,7 @@ done
 # cgroup.memory=nokmem,nosocket (kopt 2026-12-12): kernel slab and socket buffers are not charged to memory cgroups;
 # nothing here sets per-cgroup memory limits that need them, and the charging cost every allocation: VM cyclictest avg
 # -6%, hackbench -11%, idle RAM -10 MB. Installed systems: delay-postinstall (asked of its owner).
-LIVE_OPTS='quiet splash plymouth.use-simpledrm systemd.show_status=false rd.systemd.show_status=false loglevel=3 rd.udev.log_level=3 vt.global_cursor_default=0 nowatchdog split_lock_detect=off module_blacklist=pcspkr i915.modeset=1 amdgpu.modeset=1 nvme_load=yes copytoram=n cow_spacesize=10G nvme_core.default_ps_max_latency_us=0 workqueue.power_efficient=false usbhid.mousepoll=1 usbhid.kbpoll=1 usbhid.jspoll=1 audit=0 skew_tick=1 cgroup.memory=nokmem,nosocket systemd.condition_needs_update=0'
+LIVE_OPTS='quiet splash plymouth.use-simpledrm systemd.show_status=false rd.systemd.show_status=false loglevel=3 rd.udev.log_level=3 vt.global_cursor_default=0 nowatchdog split_lock_detect=off module_blacklist=pcspkr i915.modeset=1 amdgpu.modeset=1 nvme_load=yes copytoram=n cow_spacesize=10G nvme_core.default_ps_max_latency_us=0 workqueue.power_efficient=false usbhid.mousepoll=1 usbhid.kbpoll=1 usbhid.jspoll=1 skew_tick=1 cgroup.memory=nokmem,nosocket systemd.condition_needs_update=0'
 # Flavor (the user's decision, 2026-12-05): two ISOs with the same packages and image, only the default
 # language differs. global: English live session (the image as it is), second entry Korean (delay.lang=ko).
 # ko: every live entry carries delay.lang=ko (Korean session, installer, Asia/Seoul, Korean input from the

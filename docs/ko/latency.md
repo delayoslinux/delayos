@@ -28,7 +28,7 @@ NIC 인터럽트 같은 항목은 VM에서 측정 자체가 불가능합니다.
 |---|---|---|
 | `workqueue.power_efficient=false` | 커널 옵션 (`delay-postinstall`, 기존 설치는 `delayos-settings-base`) | per-CPU 워크큐가 제 코어에서 돌게 함: 작업이 다른 코어로 옮겨 가며 생기는 캐시 미스와 깨우기 지연이 없음. linux-delayos는 `CONFIG_WQ_POWER_EFFICIENT_DEFAULT` 없이 빌드되므로(라운드 18 config) 여기서는 기본값을 적어 두는 것이고, 이 설정으로 빌드된 커널에서 효과가 있음(이전 빌드의 VM에서는 `Y`였음) |
 | `usbhid.mousepoll=1 kbpoll=1 jspoll=1` | 커널 옵션 | usbhid가 커널에 내장(`CONFIG_USB_HID=y`)이라 커널 옵션이어야 함. 7.3.6 소스(`drivers/hid/usbhid/hid-core.c` `usbhid_start`, `usb_fill_int_urb`)로 확인: 값은 엔드포인트의 bInterval을 대신하고, **full-speed** 장치에서는 ms(1 = 1 ms = 1000 Hz), **high-speed/SuperSpeed** 장치에서는 지수(1 → 2^0 마이크로프레임 = 125 µs = 8000 Hz)로 해석됨. 그래서 어떤 장치도 느려지지 않음: 8 ms(125 Hz)를 요구하던 full-speed 키보드·패드·일반 마우스는 1 ms(평균 3.5 ms, 최악 7 ms 단축), 1 ms를 요구하던 high-speed 장치는 호스트가 125 µs마다 묻고(보고가 준비되는 즉시 가져감, 평균 최대 0.44 ms 단축), 8 kHz 마우스(bInterval 1)는 그대로 |
-| `audit=0` | 커널 옵션 | auditd가 없어 아무도 읽지 않는 커널 감사. 지연 이득은 잡음 수준이지만 부팅마다 저널에 쌓이던 `audit:` 줄이 사라짐(적용 후 1줄). 보안 기능 손실 없음(규칙도 소비자도 없었음) |
+| 커널 감사 | 커널 기본값 | 새 설치에서 `audit=0`을 강제하지 않는다. NetworkManager가 절전 진입 시 감사 소켓을 열 수 있도록 유지한다. |
 | USB HID 자동 절전 끔 | `usr/lib/udev/rules.d/50-delay-usb-hid-pm.rules` | 절전한 HID 장치는 첫 입력 전에 원격 깨우기 + 포트 재개(수 ms)가 필요. 키보드·마우스·패드만 `power/control=on` (VM에서 확인) |
 | 게임만 즉시 표시(`MESA_VK_WSI_PRESENT_MODE=immediate`, `vblank_mode=0`, `__GL_SYNC_TO_VBLANK=0`) | `delay-game` | vsync 대기열 1–2 프레임 제거. KWin의 "전체 화면 tearing 허용"(`kwinrc AllowTearing=true`, 이미 기본값)과 함께 완성된 프레임이 바로 나감. 데스크톱 앱이 찢어지므로 시스템 전체에는 넣지 않음. `present_mode=fifo`로 끔. gamescope 안에서는 설정하지 않음 |
 | NVIDIA: `__GL_MaxFramesAllowed=1`, Reflex (`PROTON_ENABLE_NVAPI=1`, `DXVK_ENABLE_NVAPI=1`) | `delay-game` (NVIDIA 드라이버가 있을 때만) | GL 대기열 1프레임, D3D11/12 게임은 dxvk-nvapi를 통해 Reflex 사용 |
@@ -43,7 +43,7 @@ NIC 인터럽트 같은 항목은 VM에서 측정 자체가 불가능합니다.
 | NIC 인터럽트 병합 0, EEE 끔 | `delay-gamemode-root` + `ethtool` 패키지 | 수신 패킷을 rx-usecs(보통 20–100 µs, adaptive면 더)만큼 모았다가 인터럽트, EEE는 깨어날 때 16–30 µs. 이전 값을 저장했다가 정확히 복원. 지원하지 않는 드라이버(Wi-Fi, vmxnet3)는 건너뜀 |
 | irqbalance 일시 정지 | `delay-gamemode-root` | 10초마다의 재배치가 게임 중 GPU/USB/NIC 인터럽트를 다른 코어로 옮김(캐시 콜드, 긴 프레임). 게이밍 모드 동안 현재 배치 유지, 끄면 다시 시작 (VM에서 확인) |
 | USB 오디오 자동 절전 끔 (라운드 18) | `usr/lib/udev/rules.d/50-delay-usb-hid-pm.rules` (클래스 01) | USB 헤드셋·동글·DAC·마이크가 마이크가 닫히면 절전에 들어가, 다음 음성 채팅 키나 통화가 USB 깨우기를 먼저 기다렸음(수십 ms, 일부 헤드셋은 깨어날 때 딸깍 소리나 끊김) |
-| 라이브 = 설치본 (라운드 18) | `build.sh` `LIVE_OPTS`, `thermald` 링크 | 라이브 USB도 설치본과 같은 지연 옵션으로 부팅(`usbhid.*poll=1`, `nvme_core.default_ps_max_latency_us=0`, `workqueue.power_efficient=false`, `audit=0`)하고 thermald도 실행. thermald는 이제 Intel CPU에서만 시작(드롭인 `thermald.service.d/10-delay-intel.conf`. AMD에서는 오류로 끝나 실패한 유닛으로 보였음) |
+| 라이브 = 설치본 (라운드 18) | `build.sh` `LIVE_OPTS`, `thermald` 링크 | 라이브 USB도 설치본과 같은 지연 옵션으로 부팅(`usbhid.*poll=1`, `nvme_core.default_ps_max_latency_us=0`, `workqueue.power_efficient=false`)하고 thermald도 실행. thermald는 이제 Intel CPU에서만 시작(드롭인 `thermald.service.d/10-delay-intel.conf`. AMD에서는 오류로 끝나 실패한 유닛으로 보였음) |
 | 전원 연결 시 PCIe ASPM 끔, 라이브·설치본 (라운드 18) | `usr/lib/delayos/delay-pcie-pm`, `62-delay-pcie-pm.rules` | GPU·NVMe·USB·사운드 링크가 전송 사이에 잠들지 않음(L1 해제 2~100+ µs), 망가진 ASPM(AER 오류 폭주, NVMe/NIC 끊김) 원인 제거. 배터리: 펌웨어 기본 |
 | `skew_tick=1`, `kernel.timer_migration=0`, `rq_affinity=2` (라운드 18) | 커널 옵션, `99-delay-performance.conf`, `60-delayos-iosched.rules` | CPU별 틱 엇갈림(jiffies 잠금 경쟁 감소), 타이머가 제 CPU에 남음(게임 코어로 넘어가지 않음), I/O 완료가 요청한 CPU에서 |
 | 유선 Xbox 패드(xpad) 자동 절전 안 함 (라운드 18) | `50-delay-usb-hid-pm.rules` | xpad 장치는 HID가 아니라 벤더 클래스 ff: HID 규칙이 놓쳤음 |
