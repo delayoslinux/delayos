@@ -36,6 +36,7 @@ usr/bin/delay-darkmode
 usr/bin/delay-run-in-terminal
 usr/bin/delay-shell
 usr/lib/delayos/delay-desktop-menu
+usr/lib/delayos/delay-lite-xwayland
 usr/lib/delayos/delay-kcm-route
 # VM display follows the host window size under Wayland (exits at once on real hardware)
 usr/lib/delayos/delay-vm-autofit

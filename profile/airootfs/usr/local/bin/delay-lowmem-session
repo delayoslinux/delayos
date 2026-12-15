@@ -8,6 +8,7 @@ if [[ ${1:-} == --autostart ]]; then
   # clients or D-Bus can start xdg-desktop-portal-gtk with no display.
   vars=(WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_TYPE)
   [[ -n ${DISPLAY:-} ]] && vars+=(DISPLAY)
+  [[ -n ${GSK_RENDERER:-} ]] && vars+=(GSK_RENDERER)
   dbus-update-activation-environment --systemd "${vars[@]}" ||
     systemctl --user import-environment "${vars[@]}"
   /usr/local/bin/delay-lite-ui notice &
@@ -25,6 +26,14 @@ export XCURSOR_THEME="${XCURSOR_THEME:-Delay-Cursor}" XCURSOR_SIZE="${XCURSOR_SI
 # the app exits; seen with vmwgfx, and with the installer on real cards), and this session is for PCs
 # under 1.5 GB, where the CPU scene graph also saves memory (파일 탐색기: 137 MB less, apps/common/delayapp.py).
 export QT_QUICK_BACKEND="${QT_QUICK_BACKEND:-software}"
+# On VMware, Sway can start with GL but rejects GTK4 and Xwayland DMA-BUFs.
+# Keep the compositor renderer and respect explicit client overrides.
+if compgen -G '/sys/bus/pci/drivers/vmwgfx/????:??:??.?' >/dev/null; then
+  export GSK_RENDERER="${GSK_RENDERER:-cairo}"
+  if [[ -x /usr/lib/delayos/delay-lite-xwayland && -x /usr/bin/Xwayland ]]; then
+    export WLR_XWAYLAND="${WLR_XWAYLAND:-/usr/lib/delayos/delay-lite-xwayland}"
+  fi
+fi
 # No usable GPU (delay-render-detect wrote "software": a VM without 3D, no driver for the card, a broken
 # driver): wlroots' GL and Vulkan renderers cannot start there ("EGL_NOT_INITIALIZED ... Failed to create
 # renderer") and sway exited in the same second, back to the login screen. Its CPU renderer (pixman) works

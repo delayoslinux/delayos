@@ -1,0 +1,3 @@
+#!/bin/sh
+# Only selected by delay-lowmem-session on vmwgfx.
+exec /usr/bin/Xwayland "$@" -shm
