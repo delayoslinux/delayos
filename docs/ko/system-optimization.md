@@ -170,7 +170,7 @@ scx_lavd는 nice/SCHED_IDLE을 거의 반영하지 않고(지연 민감도로 �
 | `vm.page-cluster` | 0 | zram은 읽기 묶음이 이득 없음 |
 | `vm.vfs_cache_pressure` | 50 | |
 | dirty | `dirty_ratio=10`, `dirty_background_ratio=3`, 느린 장치는 장치별 256/16 MB 상한 | 게임 에셋 쓰기(설치·패치)가 한 번에 몰리지 않음. 바이트 기준 값은 NVMe의 쓰기 버스트를 막아 넣지 않음 |
-| THP | always + `defer+madvise` + `max_ptes_none=409` | 라운드 6: 할당이 많은 작업 3–25 % 빠름 |
+| THP | always + `defer+madvise` + `max_ptes_none=32` | 백그라운드에서 큰 페이지로 합칠 때 512페이지 중 빈 페이지를 최대 32개까지 채웁니다. 데스크톱 VM의 유휴 메모리가 줄었습니다. 실제 PC 게임 성능은 미측정입니다. |
 | MGLRU | 켜짐, `min_ttl_ms=1000`(RAM 1.5 GB 이상, 부팅 뒤 `delay-hwtier`가 설정; 그 아래는 0) | 라운드 4. 2026-12-01: tmpfiles로 부팅 초부터 1000이던 것이 512 MB PC에서 부팅 중 OOM(검은 화면)을 일으켜 옮김(docs/bughunt/area-d.md D-1) |
 | compaction | `compaction_proactiveness=0`, `watermark_boost_factor=0` | 게임 중 백그라운드 압축 없음 |
 | KSM | 꺼짐(`run=0`) | 게임 메모리를 훑지 않음 |

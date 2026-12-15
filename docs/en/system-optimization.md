@@ -170,7 +170,7 @@ Nothing changed. Everything was measured in earlier rounds and re-verified.
 | `vm.page-cluster` | 0 | Batching reads gives zram no benefit |
 | `vm.vfs_cache_pressure` | 50 | |
 | dirty | `dirty_ratio=10`, `dirty_background_ratio=3`, slow devices get a per-device cap of 256/16 MB | Game asset writes (installs, patches) do not pile up all at once. Byte-based values were not used because they block NVMe write bursts |
-| THP | always + `defer+madvise` + `max_ptes_none=409` | Round 6: allocation-heavy work 3–25 % faster |
+| THP | always + `defer+madvise` + `max_ptes_none=32` | Background collapse may fill up to 32 empty pages per 512-page region. Lower idle memory in desktop VM tests. Game performance on physical hardware remains unmeasured. |
 | MGLRU | On, `min_ttl_ms=1000` (RAM 1.5 GB or more, set by `delay-hwtier` after boot; 0 below that) | Round 4. 2026-12-01: the value of 1000 from early boot via tmpfiles caused an OOM during boot (black screen) on a 512 MB PC, so it was moved (docs/bughunt/area-d.md D-1) |
 | compaction | `compaction_proactiveness=0`, `watermark_boost_factor=0` | No background compaction during games |
 | KSM | Off (`run=0`) | Does not scan game memory |

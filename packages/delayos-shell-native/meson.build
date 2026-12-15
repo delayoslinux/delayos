@@ -106,6 +106,13 @@ delayui_dep = declare_dependency(link_with: libdelayui, include_directories: inc
 executable('delay-shell-native', src, proto_h,
   dependencies: delayui_dep, install: true, cpp_args: [localedir_arg])
 
+executable('delay-shell-popup', 'src/bus/popup-client.c',
+  dependencies: dependency('libsystemd'), install: true,
+  install_dir: get_option('libexecdir') / 'delayos')
+
+executable('delay-vm-display-wait', 'src/core/vm-display-wait.c',
+  install: true, install_dir: get_option('libexecdir') / 'delayos')
+
 # render test: draws mixed-script text and glyphs into a PNG without Wayland (tests/README)
 executable('delay-shell-native-textshot', 'tests/textshot.cpp',
   dependencies: delayui_dep, install: true,

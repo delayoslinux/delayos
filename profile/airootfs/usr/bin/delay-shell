@@ -1,4 +1,15 @@
-#!/usr/bin/python3 -IS
+#!/bin/sh
+""":"
+# Prefer the small sd-bus client for popup commands. Keep app launching and
+# systems without delayos-shell-native on the existing Python implementation.
+case "$1" in
+    show|hide|toggle|query)
+        if [ -x /usr/lib/delayos/delay-shell-popup ]; then
+            exec /usr/lib/delayos/delay-shell-popup "$@"
+        fi ;;
+esac
+exec /usr/bin/python3 -IS "$0" "$@"
+":"""
 # 하는 일: 셸 팝업(시작, 검색, 제어 센터, 달력 …)을 밖에서 열고 닫는 명령이에요. D-Bus 신호를 한 번 보내고 끝나요.
 # 부르는 곳: 전역 단축키(usr/share/kglobalaccel/org.delayos.*.desktop), delay-shell-activate, krunner-shim.py,
 #           delay-perfmode, 설정 앱(apps/settings/sb/appearance.py), DelayShell/AppLaunch.qml(대체 경로).
@@ -62,6 +73,9 @@ def launch(key, extra):
 
 
 def main():
+    if sys.argv[1:] == ["toggle", "notifications"]:
+        emit("Query", ["controlcenter", "notifications"])
+        return emit("Toggle", ["controlcenter"])
     if len(sys.argv) >= 3 and sys.argv[1] == "launch":
         return launch(sys.argv[2], sys.argv[3:])
     query = len(sys.argv) == 4 and sys.argv[1] == "query"

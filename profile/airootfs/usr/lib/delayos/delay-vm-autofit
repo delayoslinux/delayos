@@ -140,7 +140,37 @@ def settle(seen, tries=8):
         time.sleep(0.4)
 
 
+def watch(s, seen, started=None):
+    # No polling. Keep the netlink socket across exec so that even events
+    # arriving while the interpreter starts remain queued.
+    helper = "/usr/lib/delayos/delay-vm-display-wait"
+    while True:
+        if started is None:
+            fd = s.fileno()
+            if fd >= 3 and os.access(helper, os.X_OK):
+                os.set_inheritable(fd, True)
+                try:
+                    os.execv(helper, [helper, str(fd), json.dumps(seen)])
+                except OSError:
+                    os.set_inheritable(fd, False)
+            data = s.recv(8192)
+            if b"SUBSYSTEM=drm\0" not in data or b"HOTPLUG=1\0" not in data:
+                continue
+            started = time.monotonic()
+        # Include interpreter startup in the original debounce window.
+        delay = max(0, started + 0.3 - time.monotonic())
+        while select.select([s], [], [], delay)[0]:
+            s.recv(8192)
+            delay = 0.3
+        settle(seen)
+        started = None
+
+
 def main():
+    if len(sys.argv) == 5 and sys.argv[1] == "--hotplug":
+        s = socket.socket(fileno=int(sys.argv[2]))
+        s.set_inheritable(False)
+        return watch(s, json.loads(sys.argv[3]), float(sys.argv[4]))
     # 실제 PC에서는 여기서 바로 끝나요. 가상 머신에서만 필요한 기능이에요.
     if subprocess.run(["systemd-detect-virt", "-q"]).returncode != 0:
         return 0
@@ -172,14 +202,7 @@ def main():
                 seen[n] = sysfs_pref(n)
     settle(seen, 3)
     save_state(seen)
-    while True:
-        # 주의(성능): 이걸 바꾸면 느려져요 — 타이머 없이 커널 알림이 올 때까지 잠들어 있어요. 주기적으로 확인하게 바꾸면 쉬는 동안에도 CPU를 써요.
-        data = s.recv(8192)   # blocks: zero CPU while idle
-        if b"SUBSYSTEM=drm\0" not in data or b"HOTPLUG=1" not in data:
-            continue
-        while select.select([s], [], [], 0.3)[0]:   # a hotplug comes as a burst
-            s.recv(8192)
-        settle(seen)
+    watch(s, seen)
 
 
 if __name__ == "__main__":
