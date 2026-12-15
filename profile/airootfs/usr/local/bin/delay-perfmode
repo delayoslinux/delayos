@@ -200,7 +200,7 @@ kwin_effects() {
       fi
     done <<< "$layer"
   else
-    before=$(cat "$SAVE_FX" 2>/dev/null)
+    { before=$(<"$SAVE_FX"); } 2>/dev/null
     for k in $keys; do
       e=${FX[$k]-}; [[ -n $e && -n $before ]] || continue
       if [[ $before == *"\"$e\""* && $loaded != *"\"$e\""* ]]; then fx loadEffect "$e" &
@@ -279,7 +279,7 @@ panels_opaque() {
 }
 panels_restore() {
   [[ -e $SAVE_PANELS ]] || return 0
-  local o; o=$(cat "$SAVE_PANELS"); rm -f "$SAVE_PANELS"
+  local o; o=$(<"$SAVE_PANELS"); rm -f "$SAVE_PANELS"
   [[ $o == "["* ]] || return 0
   busctl --user call "${PS[@]}" "var o = $o; panels().forEach(function (p, i) { if (o[i] && p.opacity == \"opaque\") p.opacity = o[i]; });" >/dev/null 2>&1
 }

@@ -57,7 +57,7 @@ if (( ${#_fpi[@]} )); then
 fi
 n=$(( ${#pk[@]} + ${#fp[@]} ))
 
-stamp=$(date '+%-m/%-d %H:%M')
+printf -v stamp '%(%-m/%-d %H:%M)T' -1
 if (( n == 0 )); then
   lt "최신 상태 · %s" "Up to date · %s"
   kwriteconfig6 --file delayosrc --group Updates --key LastResult "$(printf "$LT" "$stamp")" 2>/dev/null
@@ -70,7 +70,7 @@ kwriteconfig6 --file delayosrc --group Updates --key LastResult "$(printf "$LT" 
 sum=$(printf '%s\n' "${pk[@]}" "${fp[@]}" | sort | sha256sum | cut -c1-16)
 if [[ -r $STATE ]]; then
   read -r old when < "$STATE"
-  [[ $old == "$sum" ]] && (( $(date +%s) - ${when:-0} < 3 * 86400 )) && exit 0
+  [[ $old == "$sum" ]] && (( $EPOCHSECONDS - ${when:-0} < 3 * 86400 )) && exit 0
 fi
 
 # a new kernel is worth naming (it needs a restart after installing): its version only, "7.3.8" (the
@@ -97,7 +97,7 @@ lt "나중에" "Later"; later=$LT
 # unanswered, the notification was closed, 6 hours passed): nothing is remembered, the next run asks again.
 act=$(timeout 6h notify-send -a "DelayOS" -i system-software-update -A "default=$open" -A "open=$open" -A "later=$later" "$title" "$body" 2>/dev/null)
 case $act in
-  default|open|later) printf '%s %s\n' "$sum" "$(date +%s)" > "$STATE" ;;
+  default|open|later) printf '%s %s\n' "$sum" "$EPOCHSECONDS" > "$STATE" ;;
 esac
 if [[ $act == default || $act == open ]]; then
   # in its own unit, like an app started from the dock: a child of this service would be killed with the

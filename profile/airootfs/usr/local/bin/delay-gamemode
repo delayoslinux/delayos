@@ -271,7 +271,7 @@ notify() {
 off() {
   [[ -e $STATE ]] || return 0
   # 순서 중요: 저장된 내용을 먼저 읽고 나서 상태 파일을 지워야, 되돌릴 값이 남아 있어요.
-  local saved e; saved=$(cat "$STATE" 2>/dev/null)
+  local saved e; { saved=$(<"$STATE"); } 2>/dev/null
   rm -f "$STATE"
   {
     if ! sudo -n /usr/local/bin/delay-gamemode-root off 2>/dev/null; then
@@ -291,9 +291,20 @@ off() {
   if [[ $DELAY_KO == 1 ]]; then notify "게임 모드 꺼짐" "전원 모드와 화면 효과를 원래대로 되돌렸어요."
   else notify "Game mode off" "Power mode and visual effects are back to how they were."; fi
 }
-opt_get() { sed -n "s/\r$//; s/^$1=//p" "$OPTS" 2>/dev/null | tail -n1; }
+opt_get() {
+    local line= value=
+    [[ -f $OPTS && -r $OPTS ]] || return 0
+    while IFS= read -r line; do
+        line=${line%$'\r'}
+        [[ $line == "$1="* ]] && value=${line#*=}
+    done 2>/dev/null < "$OPTS"
+    # Match sed | tail when the last record has no newline and an empty value.
+    line=${line%$'\r'}
+    [[ $line == "$1="?* ]] && value=${line#*=}
+    printf '%s\n' "$value"
+}
 opt_set() {
-  mkdir -p "$(dirname "$OPTS")"; touch "$OPTS"
+  mkdir -p "${OPTS%/*}"; touch "$OPTS"
   if grep -q "^$1=" "$OPTS"; then sed -i "s|^$1=.*|$1=$2|" "$OPTS"; else echo "$1=$2" >> "$OPTS"; fi
 }
 option() { # $1 = mangohud|gamescope  $2 = on|off|toggle|status
@@ -335,7 +346,7 @@ case "${1:-toggle}" in
       # timers and irqbalance back to normal. It also ran a second anim_restore next to the one of "off".
       exec 9>"$STATE.lock"; flock -n 9 || exit 0
       [[ -e $STATE ]] && exit 0
-      [[ -e $ANIMSAVE ]] && anim_restore "anim=$(cat "$ANIMSAVE")" </dev/null >/dev/null 2>&1 &
+      [[ -e $ANIMSAVE ]] && anim_restore "anim=$(<"$ANIMSAVE")" </dev/null >/dev/null 2>&1 &
       # The session ended while gaming mode was on (log out, crash): $XDG_RUNTIME_DIR went with it, but the
       # root helper still holds the boost and the paused timers. delay-perfmode asks for the status at login.
       # The same for a game flag whose gamemoded is gone (the helper checks it again under its lock).
