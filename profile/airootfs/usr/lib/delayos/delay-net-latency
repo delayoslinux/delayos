@@ -55,9 +55,10 @@ for d in "$@"; do
   link=0; read -r link < "$d/carrier" 2>/dev/null || link=0
   # USB adapter: the USB device the network interface belongs to
   usbpm=
-  case $(readlink -f "$d/device/subsystem" 2>/dev/null) in
-    */bus/usb) usbpm=$(readlink -f "$d/device/..")/power/control ;;
-  esac
+  # The kernel follows the device symlink before resolving "..".
+  if [ "$d/device/subsystem" -ef /sys/bus/usb ]; then
+    usbpm="$d/device/../power/control"
+  fi
   if [ "$ac" = 1 ]; then
     # with the link down the advertisement is switched off whenever the card can do EEE at all ("EEE status:
     # disabled" until a link is negotiated)
