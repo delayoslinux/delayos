@@ -69,6 +69,12 @@ Bring the CSV to DelayOS by USB or a shared folder. On a dual-boot system, you c
 
 ## 4. Comparing
 
+For the Cyberpunk 2077 built-in benchmark, use the `frames.csv` from each run.
+On Windows, look under `CD Projekt Red/Cyberpunk 2077/benchmarkResults` in Documents.
+Disable frame generation on both systems and check the resolution and settings in each `summary.json`.
+`delay-bench compare windows/frames.csv delayos/frames.csv` reads only the `Frame time (ms)` column.
+The minimum FPS on the results screen and the calculated 1% low are different metrics.
+
 ```bash
 # Compare in one go (the first file is the baseline)
 delay-bench compare --process game.exe game_win.csv ~/delay-bench/game_2026-11-26_21-03-10.csv

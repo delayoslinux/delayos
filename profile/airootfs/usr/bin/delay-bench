@@ -48,7 +48,7 @@ parse/compare/table 옵션:
   --duration 초    그 뒤 N초만 사용
   --process 이름   PresentMon/CapFrameX CSV에서 이 프로세스만 (예: game.exe)
 
-CSV는 MangoHud(DelayOS), PresentMon·CapFrameX(Windows) 형식을 모두 읽고 같은 식으로 계산합니다:
+MangoHud, PresentMon, CapFrameX 및 사이버펑크 2077 내장 벤치마크의 frames.csv를 같은 식으로 계산합니다.
   평균 FPS      = 프레임 수 / 전체 시간
   1% low        = 프레임 시간 99번째 백분위수의 FPS (CapFrameX의 P1, MangoHud 요약의 "1% Min FPS")
   0.1% low      = 99.9번째 백분위수의 FPS (P0.1)
@@ -68,7 +68,7 @@ parse/compare/table options:
   --duration SEC   then use only the next N seconds
   --process NAME   only this process from a PresentMon/CapFrameX CSV (e.g. game.exe)
 
-CSVs in MangoHud (DelayOS), PresentMon and CapFrameX (Windows) formats are all read and computed the same way:
+MangoHud, PresentMon, CapFrameX and Cyberpunk 2077 benchmark frames.csv files use the same calculations.
   average FPS   = frame count / total time
   1% low        = FPS at the 99th percentile of frame time (CapFrameX P1, "1% Min FPS" in the MangoHud summary)
   0.1% low      = FPS at the 99.9th percentile (P0.1)
@@ -78,7 +78,7 @@ CSVs in MangoHud (DelayOS), PresentMon and CapFrameX (Windows) formats are all r
 die() { echo "delay-bench: $*" >&2; exit 1; }
 
 # ---------------------------------------------------------------- frame times
-# Prints one frame time (ms) per line for a MangoHud / PresentMon / CapFrameX CSV.
+# Print one frame time in ms per line. Only infer the units of unlabelled columns.
 frametimes() { # $1 file  $2 skip(s)  $3 duration(s, 0 = all)  $4 process filter
   tr -d '\r' < "$1" | awk -F, -v skip="$2" -v dur="$3" -v proc="$4" '
     function lc(s) { return tolower(s) }
@@ -86,7 +86,9 @@ frametimes() { # $1 file  $2 skip(s)  $3 duration(s, 0 = all)  $4 process filter
       # the header is the first line with a frame time column (MangoHud has system-info lines before it)
       for (i = 1; i <= NF; i++) {
         n = lc($i); gsub(/^[ \t"]+|[ \t"]+$/, "", n)
-        if (n == "frametime" || n == "msbetweenpresents") ft = i
+        # Cyberpunk also exports a separate time column for each frame generator.
+        if (n == "frame time (ms)") { ft = i; explicit_ms = 1 }
+        else if (!explicit_ms && (n == "frametime" || n == "msbetweenpresents")) ft = i
         if (n == "fps") fps = i
         if (n == "application" || n == "processname") app = i
       }
@@ -97,11 +99,19 @@ frametimes() { # $1 file  $2 skip(s)  $3 duration(s, 0 = all)  $4 process filter
       if (proc != "" && app && lc($app) != lc(proc)) next
       v = $ft; gsub(/[ \t"]/, "", v)
       if (v !~ /^[0-9]+(\.[0-9]+)?([eE][-+]?[0-9]+)?$/ || v + 0 <= 0) next
+      if (explicit_ms) {
+        el += v
+        if (el < skip * 1000) next
+        if (dur > 0 && el > (skip + dur) * 1000) exit
+        printf "%.6f\n", v
+        next
+      }
       n_++; t[n_] = v + 0
       if (mango && $fps + 0 > 0 && nprobe < 400) { probe[++nprobe] = (v + 0) * ($fps + 0) }
     }
     END {
-      if (!hdr) { print "ERR no frame time column (frametime / MsBetweenPresents / FrameTime)" > "/dev/stderr"; exit 3 }
+      if (!hdr) { print "ERR no frame time column (frametime / MsBetweenPresents / Frame time (ms))" > "/dev/stderr"; exit 3 }
+      if (explicit_ms) exit
       # MangoHud wrote the frame time in microseconds in older versions and in milliseconds later:
       # fps x frametime is ~1000 for ms, ~1e6 for us, ~1e9 for ns.
       scale = 1

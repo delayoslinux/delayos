@@ -69,6 +69,12 @@ CSV를 USB나 공유 폴더로 DelayOS에 가져옵니다. 듀얼 부팅이면 D
 
 ## 4. 비교하기
 
+사이버펑크 2077 내장 벤치마크는 각 실행 폴더의 `frames.csv`를 그대로 쓸 수 있습니다.
+윈도우에서는 문서 폴더 아래 `CD Projekt Red/Cyberpunk 2077/benchmarkResults`에 있습니다.
+양쪽에서 프레임 생성을 끄고 `summary.json`의 해상도와 그래픽 설정이 일치하는지 확인하세요.
+`delay-bench compare windows/frames.csv delayos/frames.csv`는 `Frame time (ms)` 열만 사용합니다.
+게임 결과 화면의 최소 FPS와 여기서 계산한 1% low는 서로 다른 지표입니다.
+
 ```bash
 # 한 번에 비교 (앞이 기준)
 delay-bench compare --process game.exe game_win.csv ~/delay-bench/game_2026-11-26_21-03-10.csv
