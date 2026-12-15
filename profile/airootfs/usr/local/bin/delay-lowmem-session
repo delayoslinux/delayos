@@ -1,8 +1,22 @@
 #!/bin/bash
 # 하는 일: 저메모리용 가벼운 세션(sway + waybar)을 시작해요.
 # 부르는 곳: /usr/share/wayland-sessions/delay-lite.desktop (로그인 화면에서 그 세션을 고를 때).
-# Low-memory session: sway + waybar, same colours/wallpaper, ~120 MB idle.
+# Low-memory session: sway + waybar, same colours/wallpaper.
 export XDG_CURRENT_DESKTOP=sway
+if [[ ${1:-} == --autostart ]]; then
+  # Only the compositor knows the display names. Import them before starting any
+  # clients or D-Bus can start xdg-desktop-portal-gtk with no display.
+  vars=(WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_TYPE)
+  [[ -n ${DISPLAY:-} ]] && vars+=(DISPLAY)
+  dbus-update-activation-environment --systemd "${vars[@]}" ||
+    systemctl --user import-environment "${vars[@]}"
+  /usr/local/bin/delay-lite-ui notice &
+  nm-applet --indicator &
+  fcitx5 --replace &
+  /usr/local/bin/delay-lite-ui bar &
+  # Let the session reap the children. Waybar does not wait for sibling apps.
+  exit 0
+fi
 export MOZ_ENABLE_WAYLAND=1
 # the DelayOS pointers for every app of this session (sway itself: seat xcursor_theme in sway-lite.conf)
 export XCURSOR_THEME="${XCURSOR_THEME:-Delay-Cursor}" XCURSOR_SIZE="${XCURSOR_SIZE:-24}"
