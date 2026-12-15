@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # 하는 일: 저메모리용 가벼운 세션(sway + waybar)을 시작해요.
 # 부르는 곳: /usr/share/wayland-sessions/delay-lite.desktop (로그인 화면에서 그 세션을 고를 때).
 # Low-memory session: sway + waybar, same colours/wallpaper, ~120 MB idle.

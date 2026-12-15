@@ -1,4 +1,11 @@
-#!/usr/bin/python3 -IS
+#!/bin/sh
+""":"
+# Keep this file runnable as Python by the prefork worker.
+if [ "$1" != --linux-file ] && [ "$DELAY_APPS_PY" != 1 ] && [ -x /usr/lib/delayos/delay-store-native ]; then
+    exec /usr/lib/delayos/delay-store-native "$@"
+fi
+exec /usr/bin/python3 -IS "$0" "$@"
+":"""
 # 하는 일: 스토어 앱을 켜는 시작 파일이에요. 인자에 따라 설치됨/업데이트/검색/앱 상세 화면으로 바로 가요.
 # 부르는 곳: 시작 메뉴의 Store(org.delayos.Store.desktop), delay-macapps(--mac), delay-nobrowser, delay-open(--linux-file), delay-desktop-icons.sh, delay-launch, prefork.py.
 # DelayOS Store (org.delayos.Store). Usage: delay-store [--installed | --updates | --windows | --mac | --search TEXT |

@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # DelayOS package repositories and CPU-optimized packages (docs/ko/gaming-performance.md, docs/ko/packaging.md).
 #
 # Two things live here because both edit /etc/pacman.conf:

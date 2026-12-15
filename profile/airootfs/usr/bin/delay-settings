@@ -1,4 +1,12 @@
-#!/usr/bin/python3 -IS
+#!/bin/sh
+""":"
+# Keep this file runnable as Python by the prefork worker.
+export DELAY_KCM_DIRECT=1
+if [ "$DELAY_APPS_PY" != 1 ] && [ -x /usr/lib/delayos/delay-settings-native ]; then
+    exec /usr/lib/delayos/delay-settings-native "$@"
+fi
+exec /usr/bin/python3 -IS "$0" "$@"
+":"""
 # 하는 일: 설정 앱을 켜는 시작 파일이에요. 열 페이지 이름을 인자로 받아요.
 # 부르는 곳: 시작 메뉴의 설정(org.delayos.Settings.desktop), delay-kcm-route, delay-session-start, delay-update-notify, winengine/engine.py, delay-launch, prefork.py.
 # DelayOS 설정 (org.delayos.Settings). Usage: delay-settings [page[#rowkey]]  e.g. delay-settings personalisation

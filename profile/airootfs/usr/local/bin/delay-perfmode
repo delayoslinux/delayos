@@ -182,7 +182,15 @@ undo_layer() {
   done < "$SAVE"
   [[ -n $kw ]] && cfg_edit kwinrc <<< "${kw%$'\n'}"
   [[ -n $kd ]] && cfg_edit kdeglobals <<< "${kd%$'\n'}"
-  keys=$(awk -F'\t' '$1 == "kwinrc" && $2 == "Plugins" { print $3 }' "$SAVE" | sort -u)
+  local file group key rest
+  local -A seen=()
+  keys=
+  while IFS=$'\t' read -r file group key rest || [[ -n $file ]]; do
+    [[ $file == kwinrc && $group == Plugins && -n $key ]] || continue
+    [[ -z ${seen[$key]+x} ]] || continue
+    seen[$key]=1
+    keys+="$key"$'\n'
+  done < "$SAVE"
   kwin_effects "" "$keys"
   rm -f "$SAVE" "$SAVE_FX"
 }
@@ -215,7 +223,14 @@ fx() { busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects "$1" s "$2"
 
 # ---------------------------------------------------------------- power profile, refresh rate, prefork
 PP=(org.freedesktop.UPower.PowerProfiles /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles ActiveProfile)
-pp_get() { busctl get-property "${PP[@]}" 2>/dev/null | sed -n 's/^s "\(.*\)"$/\1/p'; }
+pp_get() {
+  local result
+  result=$(busctl get-property "${PP[@]}" 2>/dev/null) || return 0
+  if [[ $result == 's "'*'"' ]]; then
+    result=${result#s \"}
+    printf '%s\n' "${result%\"}"
+  fi
+}
 pp_set() { busctl set-property "${PP[@]}" s "$1" >/dev/null 2>&1 || powerprofilesctl set "$1" >/dev/null 2>&1; }
 power_to() { # profile: performance (최고 성능) | power-saver (절전); the profile before is kept for 균형
   local cur; cur=$(pp_get); [[ -n $cur ]] || return 0

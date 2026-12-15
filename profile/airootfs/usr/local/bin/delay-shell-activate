@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # Opens DelayOS shell surfaces from scripts, the dock and the top bar.
 #
 #   delay-shell-activate start          Start menu (applet providing org.kde.plasma.launchermenu)

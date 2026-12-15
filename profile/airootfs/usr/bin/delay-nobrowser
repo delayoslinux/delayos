@@ -1,4 +1,11 @@
-#!/usr/bin/python3 -I
+#!/bin/sh
+""":"
+# Keep this file runnable as Python by the prefork worker.
+if [ "$DELAY_APPS_PY" != 1 ] && [ -x /usr/lib/delayos/delay-nobrowser-native ]; then
+    exec /usr/lib/delayos/delay-nobrowser-native "$@"
+fi
+exec /usr/bin/python3 -I "$0" "$@"
+":"""
 # 하는 일: 웹 브라우저가 없을 때 링크를 누르면 뜨는 작은 창이에요. 스토어의 브라우저 설치를 안내해요.
 # 부르는 곳: org.delayos.NoBrowser.desktop (웹 링크의 마지막 처리기, /etc/xdg/mimeapps.list).
 # delay-nobrowser [URL]: the last handler for web links (etc/xdg/mimeapps.list). DelayOS ships no web browser:

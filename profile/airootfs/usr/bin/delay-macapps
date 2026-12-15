@@ -1,4 +1,11 @@
-#!/usr/bin/python3 -IS
+#!/bin/sh
+""":"
+# Keep this file runnable as Python by the prefork worker.
+if [ "$DELAY_APPS_PY" != 1 ] && [ -x /usr/lib/delayos/delay-macapps-native ]; then
+    exec /usr/lib/delayos/delay-macapps-native "$@"
+fi
+exec /usr/bin/python3 -IS "$0" "$@"
+":"""
 # 하는 일: Mac용 파일(.dmg, .pkg, .app 등)을 열면 어떤 앱인지 알려 주고 Linux/Windows/웹 버전을 권하는 창을 켜요.
 # 부르는 곳: 파일 열기(org.delayos.MacApps.desktop, %f), delay-winengine(--mac), delay-open.
 # Mac 앱 (org.delayos.MacApps): delay-macapps FILE.dmg | FILE.pkg | DIR.app | FILE.zip | mach-o-binary

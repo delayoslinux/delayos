@@ -1,4 +1,11 @@
-#!/usr/bin/python3 -IS
+#!/bin/sh
+""":"
+# Keep this file runnable as Python by the prefork worker.
+if [ "$DELAY_APPS_PY" != 1 ] && [ -x /usr/lib/delayos/delay-drivers-native ]; then
+    exec /usr/lib/delayos/delay-drivers-native "$@"
+fi
+exec /usr/bin/python3 -IS "$0" "$@"
+":"""
 # 하는 일: 드라이버 앱을 켜는 시작 파일이에요.
 # 부르는 곳: 시작 메뉴의 드라이버(org.delayos.Drivers.desktop), 설정의 업데이트 페이지(settings/qml/pages/Update.qml), delay-launch, prefork.py.
 # DelayOS 드라이버 (org.delayos.Drivers)

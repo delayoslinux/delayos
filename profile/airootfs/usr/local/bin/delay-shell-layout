@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # DelayOS shell layout switcher (Settings > Personalisation > "Dock and taskbar").
 #
 #   delay-shell-layout split           floating dock in the middle + system group (tray, status, clock) at the right (default)

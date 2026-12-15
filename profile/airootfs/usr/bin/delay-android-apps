@@ -1,4 +1,11 @@
-#!/usr/bin/python3 -IS
+#!/bin/sh
+""":"
+# Keep this file runnable as Python by the prefork worker.
+if [ "$DELAY_APPS_PY" != 1 ] && [ -x /usr/lib/delayos/delay-android-apps-native ]; then
+    exec /usr/lib/delayos/delay-android-apps-native "$@"
+fi
+exec /usr/bin/python3 -IS "$0" "$@"
+":"""
 # 하는 일: "Android 앱" 창을 켜는 시작 파일이에요. Waydroid 준비, apk 설치, 앱 실행 화면이에요.
 # 부르는 곳: 시작 메뉴(org.delayos.AndroidApps.desktop), android/androidctl.py, 설정의 앱 지원 페이지(AppSupport.qml), delay-launch, prefork.py.
 # DelayOS "Android 앱" launcher (org.delayos.AndroidApps): set up Waydroid + Google Play, install .apk, launch apps.

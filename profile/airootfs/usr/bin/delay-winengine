@@ -1,4 +1,11 @@
-#!/usr/bin/python3 -IS
+#!/bin/sh
+""":"
+# Keep this file runnable as Python by the prefork worker.
+if [ "$DELAY_APPS_PY" != 1 ] && [ -x /usr/lib/delayos/delay-winengine-native ]; then
+    exec /usr/lib/delayos/delay-winengine-native "$@"
+fi
+exec /usr/bin/python3 -IS "$0" "$@"
+":"""
 # 하는 일: Windows 프로그램(.exe, .msi 등)을 열 때 뜨는 작은 실행 창이에요. 실제 실행은 /usr/local/bin/delay-open이 해요.
 # 부르는 곳: 파일 열기(org.delayos.WinEngine.desktop, %f), delay-open, 설정의 앱 지원 페이지(AppSupport.qml).
 # Delay Engine launcher UI (§10.1): delay-winengine FILE.exe | delay-winengine --mac FILE.dmg (handed to delay-macapps)

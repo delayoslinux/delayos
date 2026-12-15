@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # 하는 일: Win+X 빠른 도구 메뉴를 띄워요.
 # 부르는 곳: delay-winx.desktop (Win+X 단축키를 누를 때).
 # Win+X quick tools menu

@@ -1,4 +1,11 @@
-#!/usr/bin/python3 -IS
+#!/bin/sh
+""":"
+# Keep this file runnable as Python by the prefork worker.
+if [ "$DELAY_APPS_PY" != 1 ] && [ -x /usr/lib/delayos/delay-calc-native ]; then
+    exec /usr/lib/delayos/delay-calc-native "$@"
+fi
+exec /usr/bin/python3 -IS "$0" "$@"
+":"""
 # 하는 일: 계산기 앱을 켜는 시작 파일이에요. 미리 켜 둔 파이썬(prefork)이 있으면 거기에 맡기고 바로 끝나요.
 # 부르는 곳: 시작 메뉴의 계산기(org.delayos.Calculator.desktop). 빠른 실행기 delay-launch와 prefork.py가 포크한 프로세스도 이 파일을 실행해요.
 # import (not runpy): main.py is then loaded from its precompiled __pycache__ instead of being compiled at every start

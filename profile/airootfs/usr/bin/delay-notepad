@@ -1,4 +1,11 @@
-#!/usr/bin/python3 -IS
+#!/bin/sh
+""":"
+# Keep this file runnable as Python by the prefork worker.
+if [ "$DELAY_APPS_PY" != 1 ] && [ -x /usr/lib/delayos/delay-notepad-native ]; then
+    exec /usr/lib/delayos/delay-notepad-native "$@"
+fi
+exec /usr/bin/python3 -IS "$0" "$@"
+":"""
 # 하는 일: 메모장 앱을 켜는 시작 파일이에요. 이미 켜져 있으면 열 파일만 넘기고, 아니면 prefork에 맡겨요.
 # 부르는 곳: 시작 메뉴와 파일 열기(org.delayos.Notepad.desktop, %F). delay-launch와 prefork.py가 포크한 프로세스도 이 파일을 실행해요.
 # import (not runpy): main.py is then loaded from its precompiled __pycache__ instead of being compiled at every start
