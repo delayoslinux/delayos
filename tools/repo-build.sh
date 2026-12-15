@@ -364,7 +364,8 @@ build_sb_general() { # $1 = directory with the linux-delayos package
     return 0
   fi
   pacman -S --noconfirm --needed sbsigntools grub openssl >/dev/null
-  gk="/home/$BUILDER/.delayos-general-keys"; dir="$SRC/packages/delayos-sb-general"
+  gk=$(mktemp -d /dev/shm/delayos-general.XXXXXXXX); dir="$SRC/packages/delayos-sb-general"
+  trap "rm -rf -- '${gk:?}'" EXIT
   install -d -m700 -o "$BUILDER" -g "$BUILDER" "$gk"
   install -m600 -o "$BUILDER" -g "$BUILDER" "$keys"/delayos-general-signing.{key,crt} "$keys"/delayos-general-ca.crt "$gk/"
   log "delayos-sb-general for $(basename "$kpkg")"
@@ -375,7 +376,8 @@ build_sb_general() { # $1 = directory with the linux-delayos package
   else
     FAILED+=(delayos-sb-general); warn "delayos-sb-general failed to build"
   fi
-  rm -rf "$gk"
+  rm -rf "${gk:?}"
+  trap - EXIT
 }
 
 # ------------------------------------------------------------------ Arch packages rebuilt per level

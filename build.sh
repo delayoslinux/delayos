@@ -295,13 +295,13 @@ NVV=$(f=$(ls "$KDIR"/linux-delayos-nvidia-open-[0-9]*.pkg.tar.zst 2>/dev/null | 
 [[ -n $NVV ]] || { NVV=$(LC_ALL=C pacman -Si nvidia-utils | sed -n 's/^Version *: *//p' | head -n1); NVV=${NVV#*:}; NVV=${NVV%-*}; }
 eac_nv_ok() { local f; f=$(ls "$EDIR"/linux-delayos-eac-nvidia-open-*.pkg.tar.zst 2>/dev/null | head -1); [[ -n $f && $(nv_ver_of "$f") == "$NVV" ]]; }
 if [[ -f $KEYS/delayos-sb-signing.key && -f $KEYS/delayos-sb-signing.crt && -f $KEYS/delayos-sb-ca.crt ]]; then
-  BKEYS="/home/$BUILDER/.delayos-keys"
+  BKEYS=$(mktemp -d /dev/shm/delayos-sb.XXXXXXXX)
   # the builder user cannot read /root: give it a private copy, always removed again
-  cleanup_keys() { rm -rf "$BKEYS"; rm -f "$EDIR/src/delayos-module-signing.pem"; }
+  cleanup_keys() { rm -rf "${BKEYS:?}"; }
   trap cleanup_keys EXIT
   install -d -m700 -o "$BUILDER" -g "$BUILDER" "$BKEYS"
   install -m600 -o "$BUILDER" -g "$BUILDER" "$KEYS"/delayos-sb-signing.{key,crt} "$KEYS"/delayos-sb-ca.crt "$BKEYS/"
-  SBENV="DELAYOS_SB_KEY=$BKEYS/delayos-sb-signing.key DELAYOS_SB_CERT=$BKEYS/delayos-sb-signing.crt DELAYOS_SB_CA=$BKEYS/delayos-sb-ca.crt"
+  SBENV="DELAYOS_SIGN_TMP=$BKEYS DELAYOS_SB_KEY=$BKEYS/delayos-sb-signing.key DELAYOS_SB_CERT=$BKEYS/delayos-sb-signing.crt DELAYOS_SB_CA=$BKEYS/delayos-sb-ca.crt"
   pacman -S --noconfirm --needed sbsigntools grub systemd openssl
 
   log "Building delayos-sb-signed (DelayOS-signed GRUB + systemd-boot)"
@@ -397,7 +397,7 @@ fi
 if (( SBG_BUILT )); then
   :
 elif [[ -f $KEYS/delayos-general-signing.key && -f $KEYS/delayos-general-signing.crt && -f $KEYS/delayos-general-ca.crt ]]; then
-  GKEYS="/home/$BUILDER/.delayos-general-keys"
+  GKEYS=$(mktemp -d /dev/shm/delayos-general.XXXXXXXX)
   GDIR="/home/$BUILDER/delayos-sb-general"
   cleanup_gkeys() { rm -rf "$GKEYS"; }
   trap 'cleanup_gkeys; declare -F cleanup_keys >/dev/null && cleanup_keys' EXIT
@@ -597,7 +597,9 @@ fi
 log "Collecting built packages into $LOCALREPO"
 find "/home/$BUILDER/.cache/yay" "/home/$BUILDER/yay" -name '*.pkg.tar.zst' ! -name '*-debug-*' -exec cp -u -t "$LOCALREPO/" {} + 2>/dev/null || true
 rm -f "$LOCALREPO"/delayos-local.db* "$LOCALREPO"/delayos-local.files*
-repo-add -q "$LOCALREPO/delayos-local.db.tar.gz" $(compgen -G "$LOCALREPO/*.pkg.tar.zst"; compgen -G "$LOCALREPO/*.pkg.tar.xz")
+# The cache can hold several releases. A lexical glob puts r8 after r14.
+# Let pacman's version comparison decide, independent of the file order.
+repo-add -q --prevent-downgrade "$LOCALREPO/delayos-local.db.tar.gz" $(compgen -G "$LOCALREPO/*.pkg.tar.zst"; compgen -G "$LOCALREPO/*.pkg.tar.xz")
 # The local repo is unsigned (SigLevel Optional TrustAll). A signature left in the host package cache for the
 # same file name (someone installed that package from [delayos] on this machine) makes pacman check it and
 # stop: "key F407A5C43C12D54C could not be looked up remotely" (12-14 rebuild, libdelayui).
@@ -1232,7 +1234,7 @@ if (( ${#MEDIUM_PKGS[@]} )); then
     log "Medium packages packed again with xz: $(( msz0 / 1048576 )) MB -> $(( $(du -sb "$MEDIUM/pkgs" | cut -f1) / 1048576 )) MB"
   fi
   # a database under the plain name pacman asks for: no symbolic links, FAT32 has none
-  repo-add -q "$MEDIUM/pkgs/delayos-medium.db.tar.gz" $(compgen -G "$MEDIUM/pkgs/*.pkg.tar.zst"; compgen -G "$MEDIUM/pkgs/*.pkg.tar.xz")
+  repo-add -q --prevent-downgrade "$MEDIUM/pkgs/delayos-medium.db.tar.gz" $(compgen -G "$MEDIUM/pkgs/*.pkg.tar.zst"; compgen -G "$MEDIUM/pkgs/*.pkg.tar.xz")
   rm -f "$MEDIUM/pkgs/delayos-medium.db" "$MEDIUM/pkgs"/delayos-medium.files* "$MEDIUM/pkgs"/*.old
   mv "$MEDIUM/pkgs/delayos-medium.db.tar.gz" "$MEDIUM/pkgs/delayos-medium.db"
   sed '/^$/d' <<<"$MEDIUM_LIST" > "$MEDIUM/pkgs/install.list"

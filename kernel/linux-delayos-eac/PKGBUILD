@@ -58,7 +58,7 @@ _in_ci() { [[ -n ${CI:-} || -n ${GITHUB_RUN_ID:-} ]]; }
 _pkgsuffix=delayos-eac
 pkgbase="linux-$_pkgsuffix"
 _major=7.3
-_minor=7
+_minor=9
 pkgver=${_major}.${_minor}
 # History: 7.3.6-3 was the first build from the kernel.org release; 7.3.7-1: round 15 config
 # (docs/reports/round15-kernel.md); 7.3.7-2: full LTO instead of ThinLTO (round 17, docs/reports/round17.md).
@@ -68,7 +68,8 @@ pkgver=${_major}.${_minor}
 # r8169 drives RTL8125/8126); same config.
 # linux-delayos-eac 7.3.7-7: the NVIDIA 580 legacy modules (${pkgbase}-nvidia-580xx); same config.
 # linux-delayos-eac 7.3.7-8: replaces the old $pkgbase-r8125 (an installed one blocked the upgrade); same config.
-pkgrel=8
+# 7.3.9-1: kernel.org stable, same DelayOS configuration and feature patches.
+pkgrel=1
 _srcname=linux-${pkgver}
 case "$_processor_opt" in
     generic_v1|"") _cpudesc="" ;;
@@ -125,7 +126,7 @@ source=(
     "0006-rust-keep-RUST-with-LTO-and-BTF.patch"
     "${_bore_patch}::https://raw.githubusercontent.com/firelzrd/bore-scheduler/${_bore_commit}/patches/stable/${_bore_patch}"
 )
-b2sums=('3a1e78505f93384354c0e0561b88e46dbbb92e35d0a0187a65c385324a5c3491363dbba9fd7bf4f95a12e8b878fbdd74fbc216f1b461a1f4c1df516edd597efd'
+b2sums=('bbf6ef24a9c9b334dc8d2c8cbc58c804ba03a1dd925de5d8c23e9e7cc40d48496269da3b668b8e2be6d9ea92100d55e14c5feaa5ef81b4da6ff2cf6c9630a324'
         'SKIP'
         '8393d4056585d55c8d310d1897773983169f40daeb1dd80889bcc9fa020dc721511b5f32d28d01bcbbb7059349f6beaf59fbbeb2100d50b5ce74bde67ced7506'
         '881dd404d7004c96c935785b6e648531515825b490e190a2b1a1ee9a0ba7071d0a1fc1724e95e61e6df3be05c6e4166e615dc1bfb24103b74af8b2692ca353aa'
@@ -188,7 +189,7 @@ if [ -n "$_eac_sbsign_key" ] && [ -n "$_eac_sbsign_cert" ]; then
     makedepends+=(sbsigntools)
 fi
 # EAC: the PEM (key + certificate) that CONFIG_MODULE_SIG_KEY points to
-_module_sig_pem() { echo "${srcdir}/delayos-module-signing.pem"; }
+_module_sig_pem() { echo "${DELAYOS_SIGN_TMP:-${srcdir}}/delayos-module-signing.pem"; }
 
 export KBUILD_BUILD_HOST=delayos
 export KBUILD_BUILD_USER="$pkgbase"
