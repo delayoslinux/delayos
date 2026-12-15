@@ -1,6 +1,21 @@
 #!/bin/sh
-# 하는 일: (선택 사항) 이 PC에 없는 GPU의 Vulkan 드라이버(ICD)를 로더가 읽지 않게 환경 변수를 만들어 줘요.
-# 부르는 곳: systemd 사용자 매니저가 로그인 때 자동으로 실행해요. 파일 /etc/delayos/vk-icd-trim 이 있을 때만 일해요.
+# 하는 일: VMware의 KWin 버퍼 호환성을 설정하고 선택한 경우에만 Vulkan 드라이버 목록을 줄여요.
+# 부르는 곳: systemd 사용자 매니저가 로그인 때 실행해요.
+# Keep the normal shared-memory upload on VMware. vmwgfx rejects udmabuf imports
+# from Qt raster windows. Leave mixed GPU and passthrough systems alone.
+vmware_kwin() {
+    [ -d /sys/bus/pci/drivers/vmwgfx ] || return 0
+    [ -z "${KWIN_DISABLE_UDMABUF_IMPORT+x}" ] || return 0
+    vmw=0
+    for card in /sys/class/drm/card[0-9]/device/driver /sys/class/drm/card[0-9][0-9]/device/driver; do
+        [ -e "$card" ] || continue
+        [ "$card" -ef /sys/bus/pci/drivers/vmwgfx ] || return 0
+        vmw=1
+    done
+    if [ "$vmw" = 1 ]; then echo 'KWIN_DISABLE_UDMABUF_IMPORT=1'; fi
+}
+vmware_kwin
+
 # DelayOS (opt 21, opt-in): Vulkan driver trim.
 # The Vulkan loader opens EVERY driver listed in /usr/share/vulkan/icd.d at the start of every Vulkan program (a
 # Proton game, Steam's web helpers, vulkaninfo): radeon, intel (+ hasvk), nouveau, lavapipe, virtio, and the 32-bit
