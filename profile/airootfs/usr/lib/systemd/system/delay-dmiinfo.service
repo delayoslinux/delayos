@@ -30,5 +30,7 @@ ExecStart=/bin/bash -c 'c=/var/cache/delay-dmi t=/sys/firmware/dmi/tables/DMI j=
   umask 077; mkdir -p "$$c" && rm -f "$$c/dmi.json" && cp -f "$$t" "$$c/table" \
     && cp -f /run/delay/dmi.json "$$c/dmi.json.new" && mv -f "$$c/dmi.json.new" "$$c/dmi.json" \
     || rm -f "$$c/dmi.json" "$$c/dmi.json.new"; exit 0'
-TimeoutStartSec=10
+# Reading Python and the DMI table on cold compressed media can exceed 10s.
+# This service runs alongside the display manager and never gates login.
+TimeoutStartSec=60
 Nice=10

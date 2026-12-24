@@ -13,6 +13,14 @@ STAMP=/var/lib/delay/firstboot.done
 read -r CMDLINE < /proc/cmdline
 LIVE=0; [[ " $CMDLINE " == *" archisobasedir="* ]] && LIVE=1
 
+# Cold reads from compact media can hold up KWin and the first Wayland
+# frame. Give the live user time to send READY without restarting the
+# shell every ten seconds. Installed sessions keep the packaged timeout.
+if (( LIVE )) && [[ -d /run/archiso/media-view ]]; then
+  install -d -m 0755 /run/systemd/user/delay-shell-native.service.d
+  printf '[Service]\nTimeoutStartSec=180s\n' > /run/systemd/user/delay-shell-native.service.d/50-live-media.conf
+fi
+
 # ---- Live session user (only on the ISO) ----
 if (( LIVE )) && ! id live >/dev/null 2>&1; then
   useradd -m -G wheel,video,audio,input,gamemode -s /bin/bash live
