@@ -135,13 +135,18 @@ class Media(unittest.TestCase):
         self.assertEqual(list(self.path.glob('*.bcj')), [])
 
     def test_offline_package_closure(self):
-        pkgs = self.path / 'pkgs'
+        for suffix in ('.xz', '.zst', ''):
+            with self.subTest(suffix=suffix), tempfile.TemporaryDirectory() as work:
+                self.check_package_index(Path(work), suffix)
+
+    def check_package_index(self, root, suffix):
+        pkgs = root / 'pkgs'
         pkgs.mkdir()
-        profile = self.path / 'packages-medium.x86_64'
+        profile = root / 'packages-medium.x86_64'
         profile.write_text('# Full edition\neditor ondemand\nin-live\n')
         manifest = pkgs / 'install.list'
         manifest.write_text('editor ondemand\nin-live\n')
-        archive = pkgs / 'editor-1-1-any.pkg.tar.xz'
+        archive = pkgs / f'editor-1-1-any.pkg.tar{suffix}'
         archive.write_bytes(b'fixture')
         digest = hashlib.sha256(archive.read_bytes()).hexdigest()
         metadata = f'%NAME%\neditor\n\n%FILENAME%\n{archive.name}\n\n%SHA256SUM%\n{digest}\n'.encode()
@@ -151,20 +156,25 @@ class Media(unittest.TestCase):
             repo.addfile(item, io.BytesIO(metadata))
         check = verify['offline_packages']
         with self.assertRaisesRegex(ValueError, 'in-live'):
-            check(self.path, profile, self.path)
-        desc = self.path / 'var/lib/pacman/local/in-live-1-1/desc'
+            check(root, profile, root)
+        desc = root / 'var/lib/pacman/local/in-live-1-1/desc'
         desc.parent.mkdir(parents=True)
         desc.write_text('%NAME%\nin-live\n')
-        check(self.path, profile, self.path)
+        check(root, profile, root)
+        extra = pkgs / 'unlisted-1-1-any.pkg.tar'
+        extra.write_bytes(b'stray')
+        with self.assertRaisesRegex(ValueError, 'archives differ'):
+            check(root, profile, root)
+        extra.unlink()
         archive.write_bytes(b'changed')
         with self.assertRaisesRegex(ValueError, 'checksum mismatch'):
-            check(self.path, profile, self.path)
+            check(root, profile, root)
         archive.unlink()
         with self.assertRaisesRegex(ValueError, 'Missing archive'):
-            check(self.path, profile, self.path)
+            check(root, profile, root)
         manifest.write_text('editor\nin-live\n')
         with self.assertRaisesRegex(ValueError, 'install list'):
-            check(self.path, profile, self.path)
+            check(root, profile, root)
 
     @unittest.skipUnless(shutil.which("xz"), "xz required")
     def test_live_compression_fallback(self):

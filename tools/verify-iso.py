@@ -76,7 +76,7 @@ def offline_packages(tree, package_list, live_root):
 
             name, filename = field('NAME'), field('FILENAME')
             require(name and name not in available and filename not in archives, 'Duplicate package entry')
-            require(Path(filename).name == filename and filename.endswith(('.pkg.tar.zst', '.pkg.tar.xz')),
+            require(Path(filename).name == filename and filename.endswith(('.pkg.tar', '.pkg.tar.zst', '.pkg.tar.xz')),
                     f'Invalid offline filename for {name}')
             archive = pkgs / filename
             require(archive.is_file() and not archive.is_symlink() and archive.stat().st_size > 0,
@@ -86,7 +86,7 @@ def offline_packages(tree, package_list, live_root):
             require(digest == field('SHA256SUM'), f'Offline checksum mismatch for {name}')
             available.add(name)
             archives.add(filename)
-    require(archives and archives == {p.name for p in pkgs.glob('*.pkg.tar.*') if not p.name.endswith('.sig')},
+    require(archives and archives == {p.name for p in pkgs.glob('*.pkg.tar*') if not p.name.endswith('.sig')},
             'Offline package index and archives differ')
     if live_root:
         local = live_root / 'var/lib/pacman/local'

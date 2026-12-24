@@ -881,7 +881,7 @@ def local_pkg_file(name):
         return None
     found = None
     for f in files:
-        m = re.match(r"^(.+)-([^-]+)-([^-]+)-(x86_64|any)\.pkg\.tar\.(zst|xz)$", f)
+        m = re.match(r"^(.+)-([^-]+)-([^-]+)-(x86_64|any)\.pkg\.tar(?:\.(zst|xz))?$", f)
         if m and m.group(1) == name:
             found = os.path.join(LOCAL_PKG_DIR, f)
     return found
