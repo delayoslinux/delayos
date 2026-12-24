@@ -18,14 +18,14 @@ DelayOS is a gaming-focused distribution built on Arch Linux and KDE Plasma 6 (W
 
 The general and anti-cheat kernel recipes in this tree target `7.4.0-1`. The downloads below are for the earlier beta.
 
-- The [Windows app launcher](docs/en/winapp-vm.md) starts a dedicated VM on demand. RemoteApp windows are designed to appear in the taskbar and Alt+Tab. You supply Windows and Photoshop.
-- Release builds check the recovery environment, offline packages and VM tools and enforce a maximum of 2,000,000,000 bytes per ISO. See [testing progress](PROGRESS.md) for outstanding checks.
+- The full edition includes Steam, Wine, Proton, GameMode, Gamescope and MangoHud. Wine and Proton run Windows games without a dedicated Windows guest.
+- Release builds check the recovery environment, offline packages and the gaming runtime and enforce a maximum of 2,000,000,000 bytes per ISO. See [testing progress](PROGRESS.md) for outstanding checks.
 
 ## Download (no build needed)
 
 **[2026.12.17 beta release notes](https://github.com/delayoslinux/delayos/releases/tag/v2026.12.17-beta)** · [Website](https://delayos.org/) · [Discord](https://discord.gg/pzfYzCfx6d)
 
-Both images below are 2,703,818,752 bytes and run `7.3.9-1-delayos`. This beta predates the Windows VM launcher and omits the separate recovery image.
+Both images below are 2,703,818,752 bytes and run `7.3.9-1-delayos`. This beta omits the separate recovery image.
 
 | ISO | Starts in | SHA-256 |
 |---|---|---|

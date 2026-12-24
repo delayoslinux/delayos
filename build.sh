@@ -1348,7 +1348,7 @@ if (( RECOVERY_BUILT )); then
     release_check+=(--offline-list "$HERE/profile/packages-medium.x86_64")
   fi
   TMPDIR="$WORK" python3 -I "$HERE/tools/verify-iso.py" "$ISO" --live-root "$WORK/archiso-tmp/x86_64/airootfs" --medium "$MEDIUM" "${release_check[@]}" \
-    || die "Recovery, VM runtime, offline packages or size check failed. Do not publish this ISO."
+    || die "Recovery, gaming runtime, offline packages or size check failed. Do not publish this ISO."
 fi
 # The verifier needs both the live root and the staged offline files.
 clean_archiso_tmp

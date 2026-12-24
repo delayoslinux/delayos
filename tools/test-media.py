@@ -65,34 +65,26 @@ class Media(unittest.TestCase):
                                                  timeout=3, text=True)
                 self.assertEqual(result.strip(), action)
 
-    def test_vm_runtime(self):
+    def test_gaming_runtime(self):
         usr = self.path / 'usr'
-        for name in verify['VM_BINARIES']:
-            path = usr / 'bin' / name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(b'program')
-            path.chmod(0o755)
-        for name in verify['VM_FILES']:
-            path = usr / name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(b'asset')
-        site = usr / 'lib/python3.14/site-packages'
-        for name in verify['VM_PYTHON']:
-            path = site / name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.touch()
-        verify['vm_runtime'](self.path)
-        (usr / 'bin/delay-winapp').chmod(0o644)
-        with self.assertRaisesRegex(ValueError, 'delay-winapp'):
-            verify['vm_runtime'](self.path)
-        (usr / 'bin/delay-winapp').chmod(0o755)
-        (site / 'libvirt.py').unlink()
-        with self.assertRaisesRegex(ValueError, 'Python'):
-            verify['vm_runtime'](self.path)
-        (site / 'libvirt.py').touch()
-        (usr / 'lib/qemu/hw-display-virtio-gpu.so').unlink()
-        with self.assertRaisesRegex(ValueError, 'virtio-gpu.so'):
-            verify['vm_runtime'](self.path)
+        for name in verify['GAME_BINARIES']:
+            f = usr / 'bin' / name
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_bytes(b'program')
+            f.chmod(0o755)
+        for name in verify['GAME_FILES']:
+            f = usr / name
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_bytes(b'library')
+        verify['gaming_runtime'](self.path)
+        tool = usr / 'bin/gamemoderun'
+        tool.chmod(0o644)
+        with self.assertRaisesRegex(ValueError, 'gamemoderun'):
+            verify['gaming_runtime'](self.path)
+        tool.chmod(0o755)
+        (usr / 'lib32/libvulkan.so.1').unlink()
+        with self.assertRaisesRegex(ValueError, 'lib32/libvulkan'):
+            verify['gaming_runtime'](self.path)
 
     def test_mandatory_files(self):
         tree = self.path / 'recovery/delayos-re'

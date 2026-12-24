@@ -15,27 +15,20 @@ def require(value, message):
         raise ValueError(message)
 
 
-VM_BINARIES = ('delay-winapp', 'systemd-run', 'cat', 'setpriv', 'xfreerdp3', 'virtqemud',
-               'qemu-system-x86_64', 'qemu-img', 'swtpm', 'passt')
-VM_FILES = ('lib/qemu/hw-display-virtio-gpu.so', 'lib/qemu/hw-display-virtio-gpu-pci.so',
-            'share/edk2/x64/OVMF_CODE.4m.fd', 'share/edk2/x64/OVMF_VARS.4m.fd',
-            'share/applications/org.delayos.WinApp.Photoshop.desktop',
-            'share/icons/hicolor/scalable/apps/delayos-winapp.svg')
-VM_PYTHON = ('Xlib/__init__.py', 'libvirt.py', 'PySide6/__init__.py')
+GAME_BINARIES = ('delay-winengine', 'delay-bench', 'gamemoderun', 'gamescope', 'mangohud', 'steam')
+GAME_FILES = ('lib/libvulkan.so.1', 'lib32/libvulkan.so.1', 'lib/libgamemode.so.0')
 
 
-def vm_runtime(root):
-    # Inspect the assembled root without starting a daemon or importing its code.
+def gaming_runtime(root):
+    """Check the full offline edition without launching apps or probing the host GPU."""
     usr = root / 'usr'
-    for name in VM_BINARIES:
+    for name in GAME_BINARIES:
         f = usr / 'bin' / name
-        require(f.is_file() and f.stat().st_size and f.stat().st_mode & 0o111, f'Missing VM tool: {name}')
-    for name in VM_FILES:
+        require(f.is_file() and f.stat().st_size and f.stat().st_mode & 0o111, f'Missing gaming tool: {name}')
+    for name in GAME_FILES:
         f = usr / name
-        require(f.is_file() and f.stat().st_size, f'Missing VM file: {name}')
-    require(any(all((base / name).is_file() for name in VM_PYTHON)
-                for base in usr.glob('lib/python3.*/site-packages')), 'Incomplete VM Python packages')
-    print('On-demand VM runtime present')
+        require(f.is_file() and f.stat().st_size, f'Missing gaming library: {name}')
+    print('Gaming runtime present')
 
 
 def recovery(tree, kernel_sha256=None):
@@ -144,8 +137,8 @@ if __name__ == '__main__':
     parser.add_argument('--release', action='store_true')
     a = parser.parse_args()
     try:
-        if a.live_root:
-            vm_runtime(a.live_root)
+        if a.live_root and a.offline_list:
+            gaming_runtime(a.live_root)
         check(a.iso, a.medium, a.release, a.kernel_sha256, a.offline_list, a.live_root)
     except (OSError, ValueError, tarfile.TarError, subprocess.CalledProcessError) as exc:
         parser.exit(1, f'ISO check failed: {exc}\n')

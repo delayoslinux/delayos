@@ -8,15 +8,14 @@
 |---|---|---|
 | Kernel | Built the general and EAC kernels with 7.4 patches, including BORE and BBRv3. Built NVIDIA 580 and open modules, xpadneo and v4l2loopback. | Signed boots on physical machines, GPU drivers and anti-cheat support |
 | Desktop | Tested shell configuration, event handling, low-memory policy and native builds. | Input latency, display scaling and task switching on physical hardware |
-| Windows apps | Tested the launcher with disposable KVM guests, including forced exits and managed saves. | Windows RemoteApp, Photoshop, pen input and GPU acceleration |
 | Recovery | Tested the recovery environment in virtual disks with BIOS and UEFI layouts. | End-to-end install and restore from the final signed image |
-| Media | Checked VM runtime files, offline package contents, recovery kernel reference and the size boundary in tests. | One signed ISO at or below 2,000,000,000 bytes with all components present |
+| Media | Checked the gaming runtime, offline package contents, recovery kernel reference and the size boundary in tests. | One signed ISO at or below 2,000,000,000 bytes with all components present |
 
 ### Media tests
 
 The [package build](https://github.com/delayoslinux/delayos/actions/runs/51499646741) and [Windows build](https://github.com/delayoslinux/delayos/actions/runs/51499646796) passed on the 7.4 integration commit. The Windows tests also read both signed December images locally and passed 136 checks per image, including Rock Ridge names, package lists, file extents and GRUB entries.
 
-With the 7.4 kernel and a read-only virtual disk, the initramfs mounted the live system and found the launcher, QEMU, FreeRDP, libvirt, recovery image and offline database. Tests covered QEMU's PC model with qemu64 and 1 GiB, Q35 with Nehalem and 2 GiB, and Q35 with KVM. Physical boards and a full installation from signed 7.4 media remain untested.
+With the 7.4 kernel and a read-only virtual disk, the initramfs mounted the live system and found the recovery image and offline database. Tests covered QEMU's PC model with qemu64 and 1 GiB, Q35 with Nehalem and 2 GiB, and Q35 with KVM. Physical boards and a full installation from signed 7.4 media remain untested.
 
 | Live initramfs | Bytes | Median guest time | Available memory |
 |---|---:|---:|---:|
@@ -30,17 +29,15 @@ A separate, non-bootable storage experiment packed 54 test files and boot data i
 
 ### Local checks
 
-Run from the repository root on Arch Linux. These tests use fixtures. They do not sign media or launch a Windows guest.
+Run from the repository root on Arch Linux. These tests use fixtures. They do not sign media or write to physical disks.
 
 ```sh
 bash tools/content-pkgs.sh check
 bash tools/test-delay-hwtier.sh
-python3 -IB tools/test-winapp.py
 python3 -IB tools/test-media.py
 dotnet run -c Release --project windows-setup/DelayOS.Setup.Tests
 ```
 
-See the [Windows app guide](docs/en/winapp-vm.md) or [한국어 안내](docs/ko/winapp-vm.md).
 
 ## 2026-12-03 (later): languages, credits, recovery session
 - README.md (English) / README.ko.md with Credits and a Recovery section.

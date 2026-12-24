@@ -16,8 +16,8 @@ DelayOS는 Arch Linux와 KDE Plasma 6(Wayland) 위에 만든 게이밍 중심 �
 
 이 저장소의 일반 커널과 안티치트용 커널은 `7.4.0-1`입니다. 아래 다운로드는 이전 베타입니다.
 
-- [Windows 앱 실행기](docs/ko/winapp-vm.md)는 앱을 열 때 전용 VM을 시작하고 RemoteApp 창을 작업 표시줄과 Alt+Tab에 표시하도록 설계했습니다. Windows와 Photoshop은 별도로 준비해야 합니다.
-- 정식 이미지 빌드 시 복구 환경, 오프라인 패키지, VM 실행 도구를 검사합니다. ISO 한 개의 상한은 2,000,000,000바이트입니다. [검증 현황](PROGRESS.md)에서 남은 테스트를 확인할 수 있습니다.
+- 전체판에는 Steam, Wine, Proton, GameMode, Gamescope, MangoHud가 포함됩니다. Windows 게임은 별도의 Windows 설치 없이 Wine과 Proton으로 실행합니다.
+- 정식 이미지 빌드 시 복구 환경, 오프라인 패키지, 게임 실행 도구를 검사합니다. ISO 한 개의 상한은 2,000,000,000바이트입니다. [검증 현황](PROGRESS.md)에서 남은 테스트를 확인할 수 있습니다.
 
 ## 받기 (빌드 없이 설치)
 
@@ -25,7 +25,7 @@ DelayOS는 Arch Linux와 KDE Plasma 6(Wayland) 위에 만든 게이밍 중심 �
 
 **[2026.12.17 베타 릴리스 안내](https://github.com/delayoslinux/delayos/releases/tag/v2026.12.17-beta)** · [홈페이지](https://delayos.org/ko/) · [Discord](https://discord.gg/pzfYzCfx6d)
 
-아래 ISO 두 개는 각각 2,703,818,752바이트이며 커널은 `7.3.9-1-delayos`입니다. 이 베타에는 별도 복구 이미지와 Windows VM 실행기가 포함되지 않습니다.
+아래 ISO 두 개는 각각 2,703,818,752바이트이며 커널은 `7.3.9-1-delayos`입니다. 이 베타에는 별도 복구 이미지가 포함되지 않습니다.
 
 | ISO | 시작 언어 | SHA-256 |
 |---|---|---|

@@ -80,7 +80,6 @@ file_permissions=(
   ["/usr/bin/delay-welcome"]="0:0:755"
   ["/usr/bin/delay-nobrowser"]="0:0:755"
   ["/usr/bin/delay-drivers"]="0:0:755"
-  ["/usr/bin/delay-winapp"]="0:0:755"
   ["/usr/bin/delay-winengine"]="0:0:755"
   ["/usr/bin/delay-android-apps"]="0:0:755"
   ["/usr/bin/delay-android-app"]="0:0:755"

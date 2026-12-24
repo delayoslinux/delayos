@@ -17,7 +17,6 @@ usr/share/delayos/konsole/
 usr/bin/delay-welcome
 usr/bin/delay-nobrowser
 usr/lib/delayos/delay-welcome-session
-usr/bin/delay-winapp
 usr/bin/delay-winengine
 usr/lib/delayos/delay-sys-helper
 usr/local/bin/delay-android
