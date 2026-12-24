@@ -18,9 +18,24 @@ Each file is 1,995,243,520 bytes, leaving 4,756,480 bytes below 2 GB. The live d
 - The recovery menu uses the existing DRM driver and a small set of pre-rendered characters. It supports the keyboard and mouse, shows the target system, and retains the previous text menu on F8. The recovery tools and default cancellation of destructive prompts are unchanged.
 - The recovery tests used isolated copies of an installed disk. A clean check reported 1,179 packages and zero damaged files. A second copy with one file changed was repaired using an exact package from the local cache. A follow-up check passed, and restoring the pre-repair snapshot brought back the same file difference.
 
+### Final installation tests
+
+| QEMU guest | Korean | Global |
+|---|---|---|
+| Standard UEFI boot, 4,200 MiB | 126 sampled screen changes | 129 sampled screen changes |
+| USB safe graphics, 1024×768 | UEFI and NVMe, 74 screen changes | Legacy BIOS, 68 screen changes |
+| Offline install on empty 80 GiB disks | Booted without ISO | Booted without ISO |
+| Recovery from the installed partition | 1,179 packages checked, 0 damaged | 1,179 packages checked, 0 damaged |
+| Built-in applications | 13 launched, no core dumps | 13 launched, no core dumps |
+
+The boot captures sampled the screen about every 320 ms for 124 seconds in standard mode and 101 seconds after choosing safe graphics. None of the 397 retained frames showed the previous repeated stripe pattern or green service messages. This check can miss brief transitions between samples.
+
+- The Korean ISO also reached the live desktop with Secure Boot enabled in OVMF and the project certificate enrolled in the test firmware. A disposable copy of the Korean installation completed the full reset and booted into a new account. Korean keyboard input round-tripped through the clipboard.
+- The global installation downloaded the Flathub catalog and icons over a virtual network. All network tests ran separately from the offline installations. The Windows VM launcher remains removed.
+
 ### Additional VM tests during development
 
-- An earlier build with the same live filesystem completed an offline BIOS installation at 1,152 MiB and booted without its USB medium. Both UEFI installations reached the desktop and opened 13 built-in apps per language. The Windows VM launcher remains removed.
+- An earlier build with the same live filesystem completed an offline BIOS installation at 1,152 MiB and booted without its USB medium.
 - 32-bit and 64-bit Windows test programs ran under Wine and Proton. Proton logged a missing `amdxcffx64.dll`. No hardware Vulkan device was available. The tests do not establish game, online anti-cheat, physical GPU, motherboard or sub-millisecond latency compatibility.
 
 ### Earlier initramfs measurements
