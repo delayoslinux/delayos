@@ -1,4 +1,8 @@
 {
+ "앱 선택": "Uygulama seç",
+ "다른 앱 선택…": "Başka bir uygulama seç…",
+ "이 형식의 기본 앱으로 설정": "Bu dosya türü için varsayılan yap",
+ "연결 프로그램…": "Birlikte aç…",
  "  (지금 부팅됨)": "  (şu an önyüklenen)",
  "  ·  권장: ": "  ·  Önerilen: ",
  "  ·  지금": "  ·  şimdi",
@@ -1146,7 +1150,7 @@
  "Win+Shift+S를 눌러도 돼요. 캡처하면 클립보드에 복사되고 %1에 저장돼요.": "Win+Shift+S tuşlarına da basabilirsiniz. Ekran alıntıları panoya kopyalanır ve %1 konumuna kaydedilir.",
  "강조 색": "Vurgu rengi",
  "검정": "Siyah",
- "내 파일|바탕 화면|문서|다운로드|사진|음악|동영상": "Dosyalarım|Masaüstü|Belgeler|İndirilenler|Resimler|Müzik|Videolar",
+ "내 파일|바탕화면|문서|다운로드|사진|음악|비디오": "Dosyalarım|Masaüstü|Belgeler|İndirilenler|Resimler|Müzik|Videolar",
  "다른 이름으로 저장": "Farklı kaydet",
  "다시 실행 (Ctrl+Y)": "Yinele (Ctrl+Y)",
  "더 보기": "Daha fazla",

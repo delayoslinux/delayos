@@ -433,15 +433,29 @@ public:
         return -1;
     }
     void inval(int i) { if (i >= 0 && i < int(e_.size())) invalidate(cell(*e_[size_t(i)])); }
-    void inval_edit() { if (edit_ >= 0 && edit_ < int(e_.size())) { inval(edit_); invalidate(edit_box(*e_[size_t(edit_)])); } }
+    // the box grows and shrinks with the name (Q7): the widest box it can have is repainted
+    void inval_edit() {
+        if (edit_ < 0 || edit_ >= int(e_.size())) return;
+        inval(edit_);
+        Rect b = edit_box(*e_[size_t(edit_)]);
+        invalidate(Rect{0, b.y - 1, float(spec_.width), b.h + 2});   // its row of the strip
+    }
 
     // ---- Surface
     void resized() override { place(); relabel(); field_.layout(kLabel, scale_); queue_thumbs(); }
     // the rename field: one line where the label was, a little wider than the cell when the strip allows
     Rect edit_box(const Entry &e) const {
         Rect r = cell(e);
-        // wide enough for "New Text Document.txt" (the cell width cut it, G18); the strip is at least this wide
-        float w = std::min(float(spec_.width) - 2, std::max(r.w + 24, kEditMinW)), x = std::clamp(r.x + (r.w - w) / 2, 1.f, float(spec_.width) - 1 - w);
+        // wide enough for "New Text Document.txt" (the cell width cut it, G18) but only as wide as the name needs
+        // (Q7: a short name had a 204 px box running to the screen edge); the strip is at least kEditMinW wide
+        float need = 20;
+        const std::string &ft = field_.text();
+        for (size_t i = 0; i < ft.size(); i++) {
+            unsigned char ch = static_cast<unsigned char>(ft[i]);
+            if ((ch & 0xC0) == 0x80) continue;
+            need += ch >= 0xE1 ? 13.f : ch >= 0x80 ? 9.f : 7.5f;   // Hangul / CJK, other non-ASCII, ASCII at 13 px
+        }
+        float w = std::min(float(spec_.width) - 2, std::max(r.w + 24, std::min(kEditMinW, need))), x = std::clamp(r.x + (r.w - w) / 2, 1.f, float(spec_.width) - 1 - w);
         return {x, r.y + kIconTop + isize_ + kLabelGap - 3, w, kLine + 6};
     }
     void paint(Canvas &c, const Rect &dirty) override {
@@ -464,9 +478,10 @@ public:
             }
             if (int(i) == edit_) {
                 Rect b = edit_box(e);
-                c.round(b, 4, Color::rgb(0x1C1C1F).with_alpha(.96f));
+                // Q7: a light field in light mode (it was black on the light wallpaper)
+                c.round(b, 4, t.dark ? Color::rgb(0x1C1C1F).with_alpha(.96f) : Color::rgb(0xFFFFFF).with_alpha(.97f));
                 c.border(b, 4, 1, t.accent);
-                field_.paint(c, Rect{b.x + 4, b.y, b.w - 8, b.h}, dirty, Color::rgb(0xF7F7F8), Color::white(.5f), t.accent.with_alpha(.45f), nullptr, true);
+                field_.paint(c, Rect{b.x + 4, b.y, b.w - 8, b.h}, dirty, t.dark ? Color::rgb(0xF7F7F8) : Color::rgb(0x1A1A1C), t.dark ? Color::white(.5f) : Color::black(.45f), t.accent.with_alpha(.45f), nullptr, true);
                 continue;
             }
             float y = r.y + kIconTop + isize_ + kLabelGap + e.l1.ascent();
@@ -595,6 +610,8 @@ public:
         // the Recycle Bin link (URL=trash:/): kioclient handed Files a kio-fuse folder (/run/user/…/kio-fuse-…/trash,
         // final ISO test G4) instead of its Trash view; Files opens trash: itself
         if (e.desktop && e.file == "trash.desktop") launch::run({"delay-files", "trash:/"});
+        else if (!e.desktop && !e.dir && access("/usr/lib/delayos/delay-open-with-native", X_OK) == 0)
+            launch::run({"/usr/lib/delayos/delay-open-with-native", "--auto", e.path});
         else launch::run({"kioclient", "exec", e.path});
         // no highlight left on the icon once its window has opened (G31): the pointer is in that window now
         int h = hover_; hover_ = -1; inval(h);
@@ -688,6 +705,10 @@ public:
         auto idx = [this, file] { for (size_t k = 0; k < e_.size(); k++) if (e_[k]->file == file) return int(k); return -1; };
         std::vector<MenuItem> m;
         m.push_back({_("Open"), "u:external", false, false, true, false, {}, [this, idx] { int k = idx(); if (k >= 0) open(k); }});
+        if (!sp && !dir && access("/usr/lib/delayos/delay-open-with-native", X_OK) == 0)
+            m.push_back({_("Open with…"), "u:folder-open", false, false, true, false, {}, [path] {
+                launch::run({"/usr/lib/delayos/delay-open-with-native", path});
+            }});
         if (trash_link)
             m.push_back({_("Empty Trash"), "u:trash", false, false, !trash_empty(), false, {}, [this, x, y] {
                 // a second, explicit choice before anything is deleted for good (ktrash6 itself never asks)

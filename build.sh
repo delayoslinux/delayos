@@ -80,7 +80,7 @@ fi
 # ---------------------------------------------------------------- host setup
 log "Preparing build host"
 grep -q '^\[multilib\]' /etc/pacman.conf || printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' >> /etc/pacman.conf
-pacman -Syu --noconfirm --needed archiso git base-devel sudo
+pacman -Syu --noconfirm --needed archiso git base-devel sudo python
 mkdir -p "$WORK" "$OUT" "$LOCALREPO"
 # Build AUR packages with the same flags the ISO ships for users
 install -Dm644 "$HERE/profile/airootfs/etc/makepkg.conf.d/delayos.conf" /etc/makepkg.conf.d/delayos.conf
@@ -113,6 +113,25 @@ if [[ $(pacman -Qq yay 2>/dev/null) != yay ]]; then
 fi
 
 BUILT=()
+# AUR versions can stay unchanged across a kpmcore SONAME bump. Use a fresh
+# build directory and a versioned runtime dependency, even on a warm builder.
+installer_pkg=
+build_installer() {
+  local dir packages
+  dir=$(mktemp -d /var/tmp/delayos-calamares.XXXXXXXX)
+  install -m644 "$HERE/tools/installer/PKGBUILD" "$dir/PKGBUILD"
+  chown "$BUILDER" "$dir"
+  sudo -u "$BUILDER" -H bash -ec '
+    cd "$1"
+    PKGDEST="$PWD" PKGEXT=.pkg.tar.zst makepkg --syncdeps --noconfirm --nosign --clean
+  ' -- "$dir"
+  packages=("$dir"/calamares-[0-9]*-x86_64.pkg.tar.zst)
+  [[ ${#packages[@]} == 1 && -f ${packages[0]} && ! -L ${packages[0]} ]] || die "Expected one Calamares package"
+  installer_pkg="$LOCALREPO/${packages[0]##*/}"
+  install -m644 "${packages[0]}" "$installer_pkg"
+  sudo -u "$BUILDER" rm -rf -- "$dir"
+}
+
 # First ELF file of installed package $1 that needs a library no package provides any more. yay reuses the
 # package it built earlier (~/.cache/yay) as long as the AUR version is the same, even after an Arch library it
 # links got a new soname: 2026.12.12, kpmcore 26.12 has libkpmcore.so.14, the calamares 3.4.2-2 built on 12-03
@@ -133,6 +152,12 @@ while read -r line; do
   [[ -z $line ]] && continue
   optional=0; [[ $line == \?* ]] && { optional=1; line="${line#\?}"; }
   [[ $line == *@pool ]] && { line="${line%@pool}"; POOLONLY+=("$line"); }
+  if [[ $line == calamares ]]; then
+    log "Building Calamares against the current kpmcore"
+    build_installer
+    BUILT+=("$line")
+    continue
+  fi
   log "AUR: $line"
   if as_builder "yay -S --noconfirm --needed --answerdiff None --answerclean None --removemake=false $line"; then
     if bad=$(aur_missing_lib "$line"); then
@@ -600,11 +625,18 @@ if in_medium proton-delayos; then
 fi
 
 log "Collecting built packages into $LOCALREPO"
-find "/home/$BUILDER/.cache/yay" "/home/$BUILDER/yay" -name '*.pkg.tar.zst' ! -name '*-debug-*' -exec cp -u -t "$LOCALREPO/" {} + 2>/dev/null || true
+find "/home/$BUILDER/.cache/yay" "/home/$BUILDER/yay" -name '*.pkg.tar.zst' ! -name '*-debug-*' ! -name 'calamares-[0-9]*' -exec cp -u -t "$LOCALREPO/" {} + 2>/dev/null || true
 rm -f "$LOCALREPO"/delayos-local.db* "$LOCALREPO"/delayos-local.files*
 # The cache can hold several releases. A lexical glob puts r8 after r14.
 # Let pacman's version comparison decide, independent of the file order.
-repo-add -q --prevent-downgrade "$LOCALREPO/delayos-local.db.tar.gz" $(compgen -G "$LOCALREPO/*.pkg.tar.zst"; compgen -G "$LOCALREPO/*.pkg.tar.xz")
+# A previously used work directory may still contain an older installer.
+[[ -n $installer_pkg && -s $installer_pkg ]] || die "Calamares was not built"
+local_pkgs=("$installer_pkg")
+for f in "$LOCALREPO"/*.pkg.tar.{zst,xz}; do
+  [[ -f $f && ${f##*/} != calamares-[0-9]* ]] || continue
+  local_pkgs+=("$f")
+done
+repo-add -q --prevent-downgrade "$LOCALREPO/delayos-local.db.tar.gz" "${local_pkgs[@]}"
 # The local repo is unsigned (SigLevel Optional TrustAll). A signature left in the host package cache for the
 # same file name (someone installed that package from [delayos] on this machine) makes pacman check it and
 # stop: "key F407A5C43C12D54C could not be looked up remotely" (12-14 rebuild, libdelayui).
@@ -1174,7 +1206,11 @@ kpin_check() {
 }
 kpin_check
 
-mkarchiso -v -w "$WORK/archiso-tmp" -o "$ISO_OUT" "$PROFILE"
+# The staging tree has no snapper configurations. Skip only the build-time snapshot hooks.
+SNAP_PAC_SKIP=1 mkarchiso -v -w "$WORK/archiso-tmp" -o "$ISO_OUT" "$PROFILE"
+# Inspect the assembled root. A host-side ldd check cannot prove image compatibility.
+python3 -I "$HERE/tools/check-installer-abi.py" "$WORK/archiso-tmp/x86_64/airootfs" ||
+  die "Calamares and the live partitioning tools must use the same kpmcore ABI"
 # The clock epoch of the image must not be later than the build (CLOCK_EPOCH above). A mkarchiso that sets
 # it after the customize step, or has no such step, would bring the future date back without a word.
 ce=$(stat -c %Y "$WORK/archiso-tmp/x86_64/airootfs/usr/lib/clock-epoch" 2>/dev/null || echo 0)

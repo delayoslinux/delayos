@@ -432,12 +432,15 @@ void HomePage::refresh() {
         cd->fn = [this, q, cp, card_bg](Canvas &c, const Rect &r) {
             const auto &T = th();
             card_bg(c, r, q.path, cp->hovered(), true);
-            draw_file_icon(c, b_, {"", "", q.glyph, true, false}, r.x + 12, r.y + 10, 36);
+            // Q10: a narrow card (half-width window) keeps the folder names whole: smaller side margins and type
+            bool nar = r.w < 112;
+            float m = nar ? 7.f : 12.f;
+            draw_file_icon(c, b_, {"", "", q.glyph, true, false}, r.x + m, r.y + 10, 36);
             TextLayout t1, t2;
-            t1.set(q.name, 13, Weight::SemiBold, c.scale(), r.w - 24);
-            t2.set(q.sub, 11, Weight::Normal, c.scale(), r.w - 24);
-            c.text(t1, r.x + 12, r.y + 46 + t1.ascent(), T.text1());
-            c.text(t2, r.x + 12, r.y + 46 + t1.height() + t2.ascent(), T.text2());
+            t1.set(q.name, nar ? 12 : 13, Weight::SemiBold, c.scale(), r.w - 2 * m);
+            t2.set(q.sub, 11, Weight::Normal, c.scale(), r.w - 2 * m);
+            c.text(t1, r.x + m, r.y + 46 + t1.ascent(), T.text1());
+            c.text(t2, r.x + m, r.y + 46 + t1.height() + t2.ascent(), T.text2());
         };
         cd->stretch = 1;
         cd->clicked = [this, q](float, float) { sel_ = q.path; scroll_->update(); };

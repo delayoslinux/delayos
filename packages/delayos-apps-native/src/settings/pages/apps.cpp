@@ -1,6 +1,7 @@
 // 하는 일: 설정 › 앱 페이지예요. 설치된 앱, 기본 앱, 시작 프로그램, 키 매핑, 스토어, 앱 호환성으로 가는 목록.
 // 부르는 곳: app.cpp 가 registry id "apps" 로 만들어요. Port of Apps.qml.
 #include "../widgets.h"
+#include "../s5util.h"
 
 namespace ds::settings {
 namespace {
@@ -10,10 +11,11 @@ class AppsPage : public Page {
 public:
     void build(Box *b) override {
         auto row = [&](const char *icon, const char *title, const char *sub, std::function<void()> f) {
-            auto *r = b->add<SettingsRow>(tr(title), tr(sub));
+            std::string ic = icon;
+            auto *r = b->add<SettingsRow>(tr(title), tr(sub), sk::starts(ic, "g:") ? ic.substr(2) : std::string());
             r->set_card(true);
             r->set_subtitle_lines(2);
-            r->icon = icon;
+            if (!sk::starts(ic, "g:")) r->tile_icon = s5::tint_name(ic);   // N15: the icon chip of the System page rows
             r->chevron = true;
             r->clicked = std::move(f);
         };
@@ -22,7 +24,7 @@ public:
         row("system-run", "시작 프로그램", "로그인할 때 자동으로 시작되는 앱", [this] { ctx->navigate("startup"); });
         row("input-keyboard", "키 매핑", "키보드와 마우스로 Android 게임 플레이", [this] { ctx->navigate("keymapping"); });
         b->add<SectionHeader>(tr("앱 더 받기"));
-        row("delayos-store", "딜레이스토어", "Flathub와 공식 저장소의 앱을 찾아 설치합니다", [] { sk::detach({"delay-store"}); });
+        row("g:bag", "딜레이스토어", "Flathub와 공식 저장소의 앱을 찾아 설치합니다", [] { sk::detach({"delay-store"}); });
         row("window-duplicate", "앱 호환성", "Windows 프로그램, Android 앱 실행", [this] { ctx->navigate("appsupport"); });
     }
 };

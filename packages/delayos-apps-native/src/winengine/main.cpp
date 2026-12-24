@@ -319,7 +319,9 @@ struct Engine {
                                         "xalia.exe", "umu.exe", "control.exe"};   // Proton: accessibility helper, launcher stub; Wine Mono setup
         for (const char *s : sys_exe) if (rc == s) return;
         // our own windows (the "Try with Wine?" question is a child of delay-open): not the program
-        if (sk::starts(rc, "org.delayos.")) return;
+        // Q3 (global retest 3): the question replaces this "starting" window, which stayed behind it; the program
+        // Wine then starts is still watched
+        if (sk::starts(rc, "org.delayos.")) { if (shown && w && wpid && (wpid == pid || children(pid).count(wpid))) { w->hide(); shown = false; } return; }
         // the Windows process behind the window: Wine names it after the .exe (argv[0] "C:\...\good.exe"); Proton's
         // windows carry "steam_app_*" / "steam_proton" and the Wayland driver none, so the class alone missed them
         std::string exe;

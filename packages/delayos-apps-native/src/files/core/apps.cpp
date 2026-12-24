@@ -17,22 +17,23 @@ namespace dsf::core::apps {
 
 namespace {
 using Entry = std::unordered_map<std::string, std::string>;
+struct Program {
+    std::string name, icon, exec, desktop, cwd;
+    bool terminal;
+};
 struct Db {
-    std::unordered_map<std::string, Entry> entries;            // id -> keys
-    std::vector<std::string> order;                            // ids in scan order (Python dict order)
+    std::unordered_map<std::string, Program> entries;
+    std::vector<std::string> file_apps;                        // visible ids, sorted for name ties
     std::unordered_map<std::string, std::vector<std::string>> by_mime;
 };
 
-struct Lang { std::vector<std::string> name_keys; std::set<std::string> keep; };
+struct Lang { std::vector<std::string> name_keys; };
 const Lang &lang() {
     static Lang L = [] {
         Lang l;
         std::string code = locale_code(), ll = split(code, '_')[0];
         if (!starts(code, "en")) l.name_keys = {"Name[" + code + "]", "Name[" + ll + "]", "Name"};
         else l.name_keys = {"Name"};
-        std::string dash = code;
-        std::replace(dash.begin(), dash.end(), '_', '-');
-        l.keep = {"[" + code + "]", "[" + ll + "]", "[" + dash + "]"};
         return l;
     }();
     return L;
@@ -42,14 +43,20 @@ bool parse_desktop(const std::string &path, Entry &e) {
     std::string data;
     if (!read_file(path, data, 1 << 20)) return false;
     bool in = false;
-    for (auto &line : split(data, '\n')) {
+    const auto &names = lang().name_keys;
+    std::string_view rest(data);
+    while (!rest.empty()) {
+        const auto end = rest.find('\n');
+        auto line = rest.substr(0, end);
+        rest.remove_prefix(end == rest.npos ? rest.size() : end + 1);
         if (!line.empty() && line[0] == '[') { in = strip(line) == "[Desktop Entry]"; continue; }
         size_t eq = line.find('=');
         if (!in || eq == std::string::npos || (!line.empty() && line[0] == '#')) continue;
         std::string k = strip(line.substr(0, eq));
-        size_t b = k.find('[');
-        if (b != std::string::npos && b > 0 && !lang().keep.count(k.substr(b)) && !(b + 1 < k.size() && k[b + 1] == '$')) continue;
-        e[k] = strip(line.substr(eq + 1));
+        if (k != "Type" && k != "Exec" && k != "Icon" && k != "Path" && k != "Terminal" &&
+            k != "TryExec" && k != "Hidden" && k != "NoDisplay" && k != "MimeType" &&
+            k != "OnlyShowIn" && k != "NotShowIn" && std::find(names.begin(), names.end(), k) == names.end()) continue;
+        e[std::move(k)] = strip(line.substr(eq + 1));
     }
     return true;
 }
@@ -65,6 +72,25 @@ std::string name_of(const Entry &e) {
 std::mutex g_mu;
 Db *g_db = nullptr;
 
+void index_file_app(Db &d, const std::string &id, const Program &app, const Entry &e) {
+    if (app.name.empty() || app.exec.empty() || !e.count("MimeType")) return;
+    if (lower_ascii(get(e, "NoDisplay")) == "true" || lower_ascii(get(e, "Hidden")) == "true") return;
+    const auto test = get(e, "TryExec");
+    if (!test.empty() && !which(test)) return;
+    const auto only = split(get(e, "OnlyShowIn"), ';'), except = split(get(e, "NotShowIn"), ';');
+    if (!get(e, "OnlyShowIn").empty() && std::find(only.begin(), only.end(), "KDE") == only.end()) return;
+    if (std::find(except.begin(), except.end(), "KDE") != except.end()) return;
+    bool visible = false;
+    for (auto &m : split(get(e, "MimeType"), ';')) {
+        if (m.empty() || m == "inode/directory" || m.compare(0, 17, "x-scheme-handler/") == 0) continue;
+        auto &ids = d.by_mime[m];
+        // An id is processed once. Repeated MIME types therefore have this id at the back.
+        if (ids.empty() || ids.back() != id) ids.push_back(id);
+        visible = true;
+    }
+    if (visible) d.file_apps.push_back(id);
+}
+
 Db *build() {
     auto *d = new Db;
     std::set<std::string> seen;
@@ -73,25 +99,17 @@ Db *build() {
                       std::string("/var/lib/flatpak/exports/share/applications"), h + "/.local/share/flatpak/exports/share/applications"}) {
         if (!is_dir(dir)) continue;
         for (auto &fn : list_dir(dir)) {
-            if (!ends(fn, ".desktop") || seen.count(fn)) continue;
-            seen.insert(fn);
+            if (!ends(fn, ".desktop") || !seen.insert(fn).second) continue;
             Entry e;
             if (!parse_desktop(dir + "/" + fn, e) || e.empty() || get(e, "Type", "Application") != "Application") continue;
             std::string id = fn.substr(0, fn.size() - 8);
-            e["_id"] = id;
-            e["_path"] = dir + "/" + fn;
-            e["_name"] = name_of(e);
-            if (!d->entries.count(id)) d->order.push_back(id);
-            d->entries[id] = std::move(e);
+            Program app{name_of(e), get(e, "Icon"), get(e, "Exec"), dir + "/" + fn,
+                        get(e, "Path"), get(e, "Terminal") == "true"};
+            index_file_app(*d, id, app, e);
+            d->entries.emplace(std::move(id), std::move(app));
         }
     }
-    for (auto &id : d->order) {
-        auto &e = d->entries[id];
-        if (get(e, "NoDisplay", "false") == "true") continue;
-        std::set<std::string> ms;
-        for (auto &m : split(get(e, "MimeType"), ';')) ms.insert(m);
-        for (auto &m : ms) d->by_mime[m].push_back(id);
-    }
+    std::sort(d->file_apps.begin(), d->file_apps.end());
     return d;
 }
 Db &db() {
@@ -131,6 +149,32 @@ bool shsplit(const std::string &s, std::vector<std::string> &out) {
 
 void warm() { (void)db(); }
 
+std::vector<Handler> handlers(const std::string &mime) {
+    const Db &d = db();
+    std::set<std::string> preferred;
+    auto add = [&](const std::string &type) {
+        auto it = d.by_mime.find(type);
+        if (it != d.by_mime.end()) preferred.insert(it->second.begin(), it->second.end());
+    };
+    add(mime);
+    for (const auto &parent : mime::parents(mime)) add(parent);
+    std::vector<Handler> choices;
+    choices.reserve(d.file_apps.size());
+    for (const auto &id : d.file_apps) {
+        const auto &e = d.entries.at(id);
+        const auto &exec = e.exec;
+        // Do not offer a shortcut that just starts an app and ignores the file.
+        if (exec.find("%f") == std::string::npos && exec.find("%F") == std::string::npos &&
+            exec.find("%u") == std::string::npos && exec.find("%U") == std::string::npos) continue;
+        choices.push_back({{id, e.name, e.icon}, preferred.count(id) != 0});
+    }
+    std::stable_sort(choices.begin(), choices.end(), [](const Handler &a, const Handler &b) {
+        if (a.recommended != b.recommended) return a.recommended;
+        return a.app.name < b.app.name;
+    });
+    return choices;
+}
+
 std::vector<App> open_with(const std::string &path) {
     Db &d = db();
     std::string mt = mime::for_file(path);
@@ -146,8 +190,8 @@ std::vector<App> open_with(const std::string &path) {
     std::set<std::string> seen;
     for (auto &id : ids) {
         if (!seen.insert(id).second) continue;
-        auto &e = d.entries[id];
-        out.push_back({id, get(e, "_name"), get(e, "Icon")});
+        const auto &e = d.entries.at(id);
+        out.push_back({id, e.name, e.icon});
         if (out.size() == 12) break;
     }
     return out;
@@ -200,9 +244,13 @@ bool launch_with(const std::string &id, const std::vector<std::string> &paths, s
     auto it = d.entries.find(id);
     if (it == d.entries.end()) { error = tr("앱을 열지 못했어요"); return false; }
     auto &e = it->second;
-    auto runs = expand_exec(get(e, "Exec"), paths, get(e, "Icon"), get(e, "_name"), get(e, "_path"));
-    std::string cwd = get(e, "Path");
-    bool term = get(e, "Terminal", "false") == "true";
+    auto runs = expand_exec(e.exec, paths, e.icon, e.name, e.desktop);
+    if (runs.empty() || runs.front().empty() || runs.front().front().empty()) {
+        error = tr("앱을 열지 못했어요");
+        return false;
+    }
+    const auto &cwd = e.cwd;
+    bool term = e.terminal;
     for (auto argv : runs) {
         if (argv.empty()) continue;
         if (term) argv.insert(argv.begin(), {which("delay-terminal") ? "delay-terminal" : "konsole", "-e"});
@@ -228,7 +276,14 @@ bool set_wallpaper(const std::string &path, std::string &error) {
     return true;
 }
 
-bool open_file(const std::string &path, std::string &error) {
+bool choose_app(const std::string &path, std::string &error) {
+    if (spawn_detached({"/usr/lib/delayos/delay-open-with-native", path})) return true;
+    error = tr("앱을 열지 못했어요");
+    return false;
+}
+
+bool open_file(const std::string &path, std::string &error, std::string *unhandled) {
+    if (unhandled) unhandled->clear();
     // Windows programs go to the Delay Engine; xdg-open would hand them to KIO ("launching executables is not allowed")
     {
         std::string lo = path;
@@ -256,9 +311,16 @@ bool open_file(const std::string &path, std::string &error) {
     if (!mime.empty()) {
         auto df = run({"xdg-mime", "query", "default", mime}, 5);
         bool none = df.out.find_first_not_of(" \n\t") == std::string::npos;
-        if (none && (mime == "inode/x-empty" || mime.compare(0, 5, "text/") == 0) && which("delay-notepad")) {
+        // KDE and file(1) report different types for the same empty document.
+        if (none && df.started && !df.timed_out && (mime == "inode/x-empty" || mime == "application/x-zerosize" ||
+                     mime.compare(0, 5, "text/") == 0) && which("delay-notepad")) {
             if (!spawn_detached({"delay-notepad", path})) { error = tr("앱을 열지 못했어요"); return false; }
             return true;
+        }
+        if (none && !df.timed_out && df.started && mime != "inode/directory" &&
+            mime != "application/x-desktop" && mime != "application/x-executable") {
+            if (unhandled) { *unhandled = mime; return true; }
+            if (which("/usr/lib/delayos/delay-open-with-native")) return choose_app(path, error);
         }
     }
     if (!spawn_detached({"xdg-open", path})) { error = tr("앱을 열지 못했어요"); return false; }

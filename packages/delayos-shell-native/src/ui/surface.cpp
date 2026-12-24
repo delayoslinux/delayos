@@ -39,7 +39,7 @@ static std::unordered_map<const ds::Surface *, bool> &g_tiled = *new std::unorde
 namespace ds { bool surface_tiled(const Surface *s) { auto i = g_tiled.find(s); return i != g_tiled.end() && i->second; } }
 // alpha (0..255) of the shadow put in the cut-off bottom corners: about what the Aurorae shadow has at the window edge
 static int corner_shade() {
-    static int a = [] { const char *e = getenv("DELAYUI_CORNER_SHADE"); return e ? std::clamp(atoi(e), 0, 255) : 40; }();
+    static int a = [] { const char *e = getenv("DELAYUI_CORNER_SHADE"); return e ? std::clamp(atoi(e), 0, 255) : 62; }();   // K17/M7 retest 3: 40 left a light wedge, 90 a dark one; 62 matches the frame shadow beside it
     return a;
 }
 static float win_radius() {
@@ -162,6 +162,17 @@ void Surface::make_layer() {
     zwlr_layer_surface_v1_add_listener(layer_, &layer_l, this);
 }
 
+// A full-output overlay has no preferred size. KWin can suggest the work area
+// after the first buffer even when the client asked to cover the panels.
+static const Output *overlay_output(const LayerSpec &s) {
+    constexpr uint32_t all = LayerSpec::AnchorTop | LayerSpec::AnchorBottom | LayerSpec::AnchorLeft | LayerSpec::AnchorRight;
+    if (s.layer != LayerSpec::Overlay || s.exclusive != -1 || s.anchor != all || s.width || s.height || !s.output)
+        return nullptr;
+    const auto &outputs = Wl::get().outputs;
+    if (std::find(outputs.begin(), outputs.end(), s.output) == outputs.end()) return nullptr;
+    return s.output->lw > 0 && s.output->lh > 0 ? s.output : nullptr;
+}
+
 void Surface::show() {
     if (mapped_ || want_map_) return;
     if (!surf_) create();
@@ -173,8 +184,14 @@ void Surface::show() {
         return;
     }
     if (!layer_) make_layer();   // a new layer surface each time: KWin stacks it above windows opened meanwhile
-    zwlr_layer_surface_v1_set_size(layer_, uint32_t(spec_.width), uint32_t(spec_.height));
-    zwlr_layer_surface_v1_set_anchor(layer_, spec_.anchor);
+    uint32_t sw = uint32_t(spec_.width), sh = uint32_t(spec_.height), an = spec_.anchor;
+    if (const auto *o = overlay_output(spec_)) {
+        sw = uint32_t(o->lw);
+        sh = uint32_t(o->lh);
+        an = LayerSpec::AnchorTop | LayerSpec::AnchorLeft;
+    }
+    zwlr_layer_surface_v1_set_size(layer_, sw, sh);
+    zwlr_layer_surface_v1_set_anchor(layer_, an);
     zwlr_layer_surface_v1_set_exclusive_zone(layer_, spec_.exclusive);
     zwlr_layer_surface_v1_set_margin(layer_, spec_.margin[0], spec_.margin[1], spec_.margin[2], spec_.margin[3]);
     zwlr_layer_surface_v1_set_keyboard_interactivity(layer_, uint32_t(spec_.keyboard));
@@ -286,8 +303,13 @@ void Surface::queue_render() {
 }
 
 void Surface::on_configure(uint32_t serial, uint32_t w, uint32_t h) {
-    if (layer_) zwlr_layer_surface_v1_ack_configure(layer_, serial);
-    else if (xsurf_) xdg_surface_ack_configure(xsurf_, serial);
+    if (layer_) {
+        zwlr_layer_surface_v1_ack_configure(layer_, serial);
+        if (const auto *o = overlay_output(spec_)) {
+            w = uint32_t(o->lw);
+            h = uint32_t(o->lh);
+        }
+    } else if (xsurf_) xdg_surface_ack_configure(xsurf_, serial);
     // a window keeps its size when the compositor leaves it to us (0)
     int nw = w ? int(w) : (spec_.toplevel && w_ ? w_ : spec_.width), nh = h ? int(h) : (spec_.toplevel && h_ ? h_ : spec_.height);
     bool changed = nw != w_ || nh != h_;

@@ -352,7 +352,7 @@ std::string auto_path() {
 
 std::string folder_label() {
     std::string base = sk::basename(pictures_dir());
-    auto names = sk::split(sk::tr("내 파일|바탕 화면|문서|다운로드|사진|음악|동영상"), '|');
+    auto names = sk::split(sk::tr("내 파일|바탕화면|문서|다운로드|사진|음악|비디오"), '|');
     std::string label = (base == "Pictures" || base == "사진" || base == "그림") ? (names.size() == 7 ? names[4] : "사진") : base;
     return label + " › " + ((base == "사진" || base == "그림") ? "스크린샷" : "Screenshots");
 }

@@ -646,6 +646,7 @@ void App::build_wizard() {
         auto *c = r->add<Card>();
         c->clickable = c->hoverable = true;
         c->stretch = 1;
+        c->fixed_w = 0;   // Q11: the row is shared equally, not by the length of each text
         c->fixed_h = 148;
         c->spacing = 6;
         c->selected = main;
@@ -689,7 +690,7 @@ void App::build() {
     else if (page == "ext") { b = page_frame("package", tr("확장 기능"), tr("Roblox와 함께 쓸 수 있는 Linux 도구입니다. 필수는 아닙니다.")); page_ext(b); }
     else if (page == "manager") { b = page_frame("hdd", tr("관리자"), tr("Roblox 클라이언트를 설치하고 업데이트하고 복구합니다.")); page_manager(b); }
     else if (page == "sober") { b = page_frame("monitor", tr("설정"), tr("Sober 설정 파일(config.json)을 바꿉니다. 바꾸기 전 파일은 자동으로 백업됩니다.")); page_sober(b); }
-    else if (page == "shortcuts") { b = page_frame("package", tr("바로 가기"), tr("로블록스를 쉽게 실행할 수 있는 바로 가기를 만듭니다.")); page_shortcuts(b); }
+    else if (page == "shortcuts") { b = page_frame("swap", tr("바로 가기"), tr("로블록스를 쉽게 실행할 수 있는 바로 가기를 만듭니다.")); page_shortcuts(b); }
     else if (page == "news") { b = page_frame("bag", tr("뉴스"), tr("DelayStrap 업데이트 소식")); page_news(b); }
     else { b = page_frame("shield", tr("프로그램 정보"), std::string("DelayStrap ") + VERSION + " · DelayOS"); page_about(b); }
     scroll->set_content(b->parent() ? b->parent() : b);
@@ -1541,7 +1542,7 @@ void App::page_sober(Box *b) {
     std::vector<std::string> gv = {"performance", "balanced", "quality"};
     int gi = int(std::find(gv.begin(), gv.end(), c["graphics_optimization_mode"].str("balanced")) - gv.begin());
     srow(b, tr("그래픽 최적화"), tr("성능 = 프레임 우선, 품질 = 화질 우선"), "sun",
-         dropdown({tr("성능"), tr("균형"), tr("품질")}, gi < 3 ? gi : 1, [gv](int i) { Loop::get().defer([gv, i] { set_key("graphics_optimization_mode", gv[i]); }); }));
+         dropdown({tr("성능"), tr("균형"), tr("품질")}, gi < 3 ? gi : 1, [gv](int i) { Loop::get().defer([gv, i] { set_key("graphics_optimization_mode", gv[i]); }); }, 160));   // Q12: as wide as the Renderer one
     srow(b, "GameMode", tr("게임 중 DelayOS 게임 모드: 성능 전원, 게임용 스케줄러, X3D V-Cache 코어 우선"), "gamepad", key_toggle("enable_gamemode"));
     srow(b, "HiDPI", tr("고해상도 화면에서 선명하게(Wayland 전용)"), "monitor", key_toggle("enable_hidpi"));
     auto *fb = row(8);

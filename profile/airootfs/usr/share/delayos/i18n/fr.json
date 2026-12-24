@@ -1,4 +1,8 @@
 {
+ "앱 선택": "Choisir une application",
+ "다른 앱 선택…": "Choisir une autre application…",
+ "이 형식의 기본 앱으로 설정": "Utiliser par défaut pour ce type de fichier",
+ "연결 프로그램…": "Ouvrir avec…",
  "  (지금 부팅됨)": "  (démarré actuellement)",
  "  ·  권장: ": "  ·  Recommandé : ",
  "  ·  지금": "  ·  maintenant",
@@ -1146,7 +1150,7 @@
  "Win+Shift+S를 눌러도 돼요. 캡처하면 클립보드에 복사되고 %1에 저장돼요.": "Vous pouvez aussi appuyer sur Win+Shift+S. Les captures sont copiées dans le presse-papiers et enregistrées dans %1.",
  "강조 색": "Couleur d’accentuation",
  "검정": "Noir",
- "내 파일|바탕 화면|문서|다운로드|사진|음악|동영상": "Mes fichiers|Bureau|Documents|Téléchargements|Images|Musique|Vidéos",
+ "내 파일|바탕화면|문서|다운로드|사진|음악|비디오": "Mes fichiers|Bureau|Documents|Téléchargements|Images|Musique|Vidéos",
  "다른 이름으로 저장": "Enregistrer sous",
  "다시 실행 (Ctrl+Y)": "Rétablir (Ctrl+Y)",
  "더 보기": "Plus",

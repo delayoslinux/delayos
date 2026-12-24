@@ -402,9 +402,9 @@ public:
     }
 
     void paint(Canvas &c, const Rect &) override {
-        Area a = g.area();
         if (g.editing) {
-            Rect r{a.x, a.y, a.w, a.h};
+            // Cover the whole display. Saved controls still use the game's coordinates.
+            Rect r{0, 0, rect.w, rect.h};
             c.fill(r, Color::black(.12f));
             c.border(r, 0, 1, accent());
         }
@@ -471,8 +471,8 @@ public:
         btn_t[0].set(c, sk::tr("취소"), 13, Weight::Normal);
         btn_t[1].set(c, sk::tr("저장"), 13, Weight::SemiBold);
         w += btn_t[0].width() + 28 + 4 + btn_t[1].width() + 28;
-        float bw = std::max(930.f, w + 24);
-        bar_r = {std::round((rect.w - bw) / 2), g.area().y + 10, bw, 39};
+        float bw = std::min(rect.w, std::max(930.f, w + 24));
+        bar_r = {std::round((rect.w - bw) / 2), 10, bw, 39};
         pill(c, bar_r, 10);
         float x = std::round(bar_r.x + (bw - w) / 2), y = bar_r.y, h = 39;
         title_t.draw(c, x, y, h, TEXT1);

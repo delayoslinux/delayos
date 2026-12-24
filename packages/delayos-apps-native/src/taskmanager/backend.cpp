@@ -13,6 +13,7 @@
 #include <cstdarg>
 #include <cstring>
 #include <ctime>
+#include <cctype>
 #include <thread>
 #include <unordered_map>
 #include "core/i18n.h"
@@ -56,6 +57,20 @@ bool rdall(const std::string &path, std::string &out) {
     close(fd);
     return true;
 }
+// Borrow just the required prefix of a procfs row. The caller owns its backing string.
+template <size_t N>
+bool proc_fields(std::string_view row, std::string_view (&out)[N]) {
+    size_t i = 0;
+    for (auto &field : out) {
+        while (i < row.size() && std::isspace(static_cast<unsigned char>(row[i]))) ++i;
+        if (i == row.size()) return false;
+        size_t first = i;
+        while (i < row.size() && !std::isspace(static_cast<unsigned char>(row[i]))) ++i;
+        field = row.substr(first, i - first);
+    }
+    return true;
+}
+
 long long num(std::string_view s) {
     long long v = 0;
     bool neg = false;
@@ -176,14 +191,14 @@ std::vector<Proc> Sampler::sweep(Totals &tot) {
         // the name may hold ")" or spaces: the fields start after the last ")"
         size_t rp = raw.rfind(')');
         if (rp == std::string::npos || rp + 2 > raw.size()) continue;
-        auto fs = sk::split_ws(std::string_view(raw).substr(rp + 2));
-        if (fs.size() < 20) continue;
+        std::string_view fs[20];
+        if (!proc_fields(std::string_view(raw).substr(rp + 2), fs)) continue;
         int ppid = int(num(fs[1]));
         if (pid == 2 || ppid == 2) { nk[pid] = ino; continue; }
         if (!rd(base + "/statm", sm, 256)) continue;
-        auto smf = sk::split_ws(sm);
-        if (smf.size() < 3) continue;
-        std::string start = fs[19];
+        std::string_view smf[3];
+        if (!proc_fields(sm, smf)) continue;
+        std::string start(fs[19]);
         double cpu_t = double(num(fs[11]) + num(fs[12])) / double(HZ);
         double mem = std::max(0.0, double(num(smf[1]) - num(smf[2])) * double(PAGE));
         int nice = int(num(fs[16])), threads = int(num(fs[17]));
@@ -301,8 +316,8 @@ void Sampler::net_sweep(double dt) {
 void Sampler::totals(double now, double dt, Totals &tot) {
     std::string s;
     if (rd("/proc/stat", s, 512)) {
-        auto f = sk::split_ws(s.substr(0, s.find('\n')));
-        if (f.size() >= 9) {
+        std::string_view f[9];
+        if (proc_fields(std::string_view(s).substr(0, s.find('\n')), f)) {
             long long v[8], total = 0;
             for (int i = 0; i < 8; i++) { v[i] = num(f[size_t(i) + 1]); total += v[i]; }
             long long busy = total - v[3] - v[4];
@@ -325,11 +340,11 @@ void Sampler::totals(double now, double dt, Totals &tot) {
         disks.clear();
         std::set<std::string> names;
         for (auto &l : sk::lines(s)) {
-            auto f = sk::split_ws(l);
-            if (f.size() < 14) continue;
-            disks[f[2]] = Disk{uint64_t(num(f[5])) * 512, uint64_t(num(f[9])) * 512, uint64_t(num(f[12])),
+            std::string_view f[14];
+            if (!proc_fields(l, f)) continue;
+            disks[std::string(f[2])] = Disk{uint64_t(num(f[5])) * 512, uint64_t(num(f[9])) * 512, uint64_t(num(f[12])),
                                uint64_t(num(f[3]) + num(f[7])), uint64_t(num(f[6]) + num(f[10]))};
-            names.insert(f[2]);
+            names.emplace(f[2]);
         }
         if (names != disk_names_) {     // a disk came or went: which are whole disks (no loop / zram / dm / md ...)
             disk_names_ = names;
@@ -359,8 +374,8 @@ void Sampler::totals(double now, double dt, Totals &tot) {
         for (size_t i = 2; i < ls.size(); i++) {
             auto k = ls[i].rfind(':');
             if (k == std::string::npos) continue;
-            auto f = sk::split_ws(ls[i].substr(k + 1));
-            if (f.size() < 9) continue;
+            std::string_view f[9];
+            if (!proc_fields(std::string_view(ls[i]).substr(k + 1), f)) continue;
             nets[sk::strip(ls[i].substr(0, k))] = {uint64_t(num(f[8])), uint64_t(num(f[0]))};
         }
         std::vector<std::string> key;
@@ -397,8 +412,8 @@ std::string starttime(int pid) {
     if (!rd("/proc/" + std::to_string(pid) + "/stat", s, 2048)) return {};
     size_t rp = s.rfind(')');
     if (rp == std::string::npos) return {};
-    auto f = sk::split_ws(std::string_view(s).substr(rp + 1));
-    return f.size() > 19 ? f[19] : std::string();
+    std::string_view f[20];
+    return proc_fields(std::string_view(s).substr(rp + 1), f) ? std::string(f[19]) : std::string();
 }
 
 void ioprio_idle(int pid) {
@@ -566,6 +581,8 @@ std::vector<StartRow> startup_apps(const std::vector<Proc> &procs) {
         bool en = sk::lower(sk::eget(e, "Hidden", "false")) != "true" && sk::eget(e, "X-KDE-autostart-enabled", "true") != "false" &&
                   sk::eget(e, "X-GNOME-Autostart-enabled", "true") != "false";
         std::string name = sk::name_of(e);
+        // K24: entries of Arch packages without a Korean name
+        if (!strcmp(ds::i18n::lang(), "ko") && fn == "xdg-user-dirs.desktop") name = "사용자 폴더 업데이트";
         std::string pub = sk::eget(e, "X-DelayOS-Publisher", sk::eget(e, "X-KDE-Publisher"));
         out.push_back({"xdg:" + fn, name.empty() ? fn.substr(0, fn.size() - 8) : name, sk::eget(e, "Icon"), pub, "", tr("자동 시작"), en});
     }
@@ -734,8 +751,13 @@ bool list_services(std::vector<SvcRow> &rows) {
         std::string state = sub == "running" ? tr("실행 중") : sub == "exited" ? tr("종료됨") : sub == "dead" ? tr("중지됨")
                           : sub == "failed" ? tr("실패") : sub == "auto-restart" ? tr("다시 시작 중") : sub;
         auto k = f[0].rfind('.');
-        if (!strcmp(ds::i18n::lang(), "ko"))
-            if (const char *ko = svc_ko(k == std::string::npos ? f[0] : f[0].substr(0, k))) desc = ko;
+        if (!strcmp(ds::i18n::lang(), "ko")) {
+            std::string base = k == std::string::npos ? f[0] : f[0].substr(0, k);
+            if (const char *ko = svc_ko(base)) desc = ko;
+            // template instances (N20): delay-crashwatch@<unit> -> "...(<unit>)"
+            else if (base.compare(0, 17, "delay-crashwatch@") == 0)
+                desc = "DelayOS: 충돌하거나 실패한 서비스 알림 (" + base.substr(17) + ")";
+        }
         rows.push_back({k == std::string::npos ? f[0] : f[0].substr(0, k), f[0], desc, state, sub == "running"});
     }
     return true;

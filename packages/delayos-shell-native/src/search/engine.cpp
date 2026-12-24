@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <sys/stat.h>
+#include <unistd.h>
 #include <dirent.h>
 #include <strings.h>
 #include <ctime>
@@ -410,7 +411,13 @@ bool activate(const Row &r) {
     case Kind::Web:
     case Kind::Location: return launch::run({"xdg-open", r.target});
     case Kind::Command: return launch::run({"delay-run-in-terminal", r.target});
-    case Kind::Recent: return launch::run({"xdg-open", r.target});
+    case Kind::Recent: {
+        struct stat st {};
+        if (!r.target.empty() && r.target.front() == '/' && access("/usr/lib/delayos/delay-open-with-native", X_OK) == 0 &&
+            !stat(r.target.c_str(), &st) && S_ISREG(st.st_mode))
+            return launch::run({"/usr/lib/delayos/delay-open-with-native", "--auto", r.target});
+        return launch::run({"xdg-open", r.target});
+    }
     }
     return false;
 }

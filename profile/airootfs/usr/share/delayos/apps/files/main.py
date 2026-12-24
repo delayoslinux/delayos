@@ -65,9 +65,9 @@ def xdg_dirs():
 XDG = xdg_dirs()
 # Shown names of the special folders in the UI language, whatever the folders are called on disk (사진 or
 # Pictures): one "|"-joined text, so that 사진 (the folder "Pictures") stays apart from other 사진 texts.
-_SN = tr("내 파일|바탕 화면|문서|다운로드|사진|음악|동영상").split("|")
+_SN = tr("내 파일|바탕화면|문서|다운로드|사진|음악|비디오").split("|")
 if len(_SN) != 7:
-    _SN = "내 파일|바탕 화면|문서|다운로드|사진|음악|동영상".split("|")
+    _SN = "내 파일|바탕화면|문서|다운로드|사진|음악|비디오".split("|")
 SPECIAL = {HOME: (_SN[0], "home")}
 # A folder the user turned off is written by xdg-user-dirs as "$HOME": it renamed 내 파일 after itself (and
 # took its place in the list). The first name of a path stays; the order is the same as before.
@@ -1414,7 +1414,17 @@ class Backend(QObject):
     # ---------- opening ----------
     @Slot(str)
     def openFile(self, path):
+        if os.path.isfile(path) and self._native_opener("--auto", os.path.abspath(path)):
+            return
         QDesktopServices.openUrl(QUrl.fromLocalFile(path))
+
+    @staticmethod
+    def _native_opener(*args):
+        try:
+            subprocess.Popen(["/usr/lib/delayos/delay-open-with-native", *args], start_new_session=True)
+        except OSError:
+            return False
+        return True
 
     # 주의(성능): 이걸 바꾸면 느려져요 — 앱 목록(.desktop) 읽기는 20~80 ms 라서 스레드에서 미리 해 둬요. 창 스레드로 옮기면 첫 오른쪽 클릭이 멈칫해요
     # The .desktop index for 연결 프로그램 (every .desktop file parsed, 20-80 ms cold) was built on the GUI
@@ -1456,10 +1466,16 @@ class Backend(QObject):
                 continue
             seen.add(e["_id"])
             out.append({"id": e["_id"], "name": e["_name"], "icon": e.get("Icon", "")})
-        return out[:12]
+        out = out[:12]
+        if os.access("/usr/lib/delayos/delay-open-with-native", os.X_OK):
+            out.append({"id": "", "name": tr("다른 앱 선택…"), "icon": "folder-open"})
+        return out
 
     @Slot(str, "QVariantList")
     def launchWith(self, desktop_id, paths):
+        if not desktop_id and len(paths) == 1:
+            self._native_opener(os.path.abspath(paths[0]))
+            return
         e = getattr(self, "_db").entries.get(desktop_id) if hasattr(self, "_db") else None
         if not e:
             return

@@ -1,4 +1,8 @@
 {
+ "앱 선택": "Chọn ứng dụng",
+ "다른 앱 선택…": "Chọn ứng dụng khác…",
+ "이 형식의 기본 앱으로 설정": "Dùng mặc định cho loại tệp này",
+ "연결 프로그램…": "Mở bằng…",
  "  (지금 부팅됨)": "  (đang khởi động)",
  "  ·  권장: ": "  ·  Đề xuất: ",
  "  ·  지금": "  ·  bây giờ",
@@ -1145,7 +1149,7 @@
  "Win+Shift+S를 눌러도 돼요. 캡처하면 클립보드에 복사되고 %1에 저장돼요.": "Bạn cũng có thể nhấn Win+Shift+S. Ảnh chụp được sao chép vào bảng tạm và lưu vào %1.",
  "강조 색": "Màu nhấn",
  "검정": "Đen",
- "내 파일|바탕 화면|문서|다운로드|사진|음악|동영상": "Tệp của tôi|Màn hình nền|Tài liệu|Tải xuống|Ảnh|Nhạc|Video",
+ "내 파일|바탕화면|문서|다운로드|사진|음악|비디오": "Tệp của tôi|Màn hình nền|Tài liệu|Tải xuống|Ảnh|Nhạc|Video",
  "다른 이름으로 저장": "Lưu thành",
  "다시 실행 (Ctrl+Y)": "Làm lại (Ctrl+Y)",
  "더 보기": "Thêm",

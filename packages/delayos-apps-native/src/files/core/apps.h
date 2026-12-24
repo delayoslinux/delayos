@@ -10,6 +10,9 @@
 namespace dsf::core::apps {
 
 struct App { std::string id, name, icon; };
+struct Handler { App app; bool recommended; };
+std::vector<Handler> handlers(const std::string &mime);
+bool choose_app(const std::string &path, std::string &error);
 
 void warm();                                                   // build the .desktop index (idempotent, thread-safe)
 // apps for the file's (content-sniffed) MIME type, else its parents'; max 12. Blocking (reads the file): worker.
@@ -18,7 +21,8 @@ std::vector<App> open_with(const std::string &path);
 bool launch_with(const std::string &desktop_id, const std::vector<std::string> &paths, std::string &error);
 bool open_terminal(const std::string &path, std::string &error);   // delay-terminal, else konsole --workdir
 bool set_wallpaper(const std::string &path, std::string &error);   // plasma-apply-wallpaperimage + the shell's OSD
-bool open_file(const std::string &path, std::string &error);       // the default app (xdg-open)
+// An in-process picker can receive the unhandled MIME type instead of spawning another picker.
+bool open_file(const std::string &path, std::string &error, std::string *unhandled = nullptr);
 
 // Exec line -> argv lists (one per instance), freedesktop Desktop Entry spec. exposed for tests.
 std::vector<std::vector<std::string>> expand_exec(const std::string &exec, const std::vector<std::string> &paths,

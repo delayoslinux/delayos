@@ -449,8 +449,8 @@ const std::vector<Special> &specials() {
                 vals[key] = val;
             }
         }
-        std::vector<std::string> sn = split(tr("내 파일|바탕 화면|문서|다운로드|사진|음악|동영상"), '|');
-        if (sn.size() != 7) sn = split("내 파일|바탕 화면|문서|다운로드|사진|음악|동영상", '|');
+        std::vector<std::string> sn = split(tr("내 파일|바탕화면|문서|다운로드|사진|음악|비디오"), '|');
+        if (sn.size() != 7) sn = split("내 파일|바탕화면|문서|다운로드|사진|음악|비디오", '|');
         std::vector<Special> out{{h, sn[0], "home"}};
         const char *keys[] = {"DESKTOP", "DOCUMENTS", "DOWNLOAD", "PICTURES", "MUSIC", "VIDEOS"};
         const char *defs[] = {"Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos"};
