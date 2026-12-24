@@ -99,7 +99,62 @@ def offline_packages(tree, package_list, live_root):
     print(f'Checked {len(archives)} archives and {len(requested)} requested packages')
 
 
-def check(iso, expected, release, kernel_sha256=None, package_list=None, live_root=None):
+def _file_digest(p, algo):
+    with p.open('rb') as handle:
+        return hashlib.file_digest(handle, algo).hexdigest()
+
+
+def compact(iso, work, physical, reader):
+    """Read back every file using the same read path as the initramfs, without mounts."""
+    require(reader and reader.is_file(), 'Specify the locally built --compact-reader for this ISO')
+    require((physical / 'compact-v1').read_bytes() == b'DelayOS read-only compact media 1\n',
+            'Unrecognized media format')
+    arch = work / 'physical-arch'
+    subprocess.run(['xorriso', '-no_rc', '-report_about', 'SORRY', '-abort_on', 'FAILURE',
+                    '-osirrox', 'on', '-indev', str(iso.resolve()), '-extract', '/arch', str(arch)], check=True)
+    sfs = arch / 'x86_64/airootfs.sfs'
+    outer = (arch / 'x86_64/airootfs.sha512').read_text().split()
+    require(outer == [_file_digest(sfs, 'sha512'), 'airootfs.sfs'], 'Outer squashfs SHA-512 mismatch')
+    volume = work / 'volume'
+    subprocess.run(['unsquashfs', '-no-progress', '-processors', '3', '-d', str(volume), str(sfs),
+                    'delayos.media'], check=True, stdout=subprocess.DEVNULL)
+    boot = arch / 'boot/x86_64'
+    cmd = [str(reader.resolve()), str(volume / 'delayos.media'), str(boot / 'vmlinuz-linux-delayos'),
+           str(boot / 'initramfs-linux-delayos.img')]
+    expected = {}
+    for line in (physical / 'media.sha256').read_text().splitlines():
+        digest, name = line.split('  ', 1)
+        require(re.fullmatch(r'[0-9a-f]{64}', digest) and name not in expected, 'Invalid media manifest')
+        expected[name] = digest
+    listing = subprocess.check_output(cmd + ['--list'], text=True).splitlines()
+    decoded = work / 'decoded'
+    total = 0
+    for line in listing:
+        size, name = line.split(' ', 1)
+        total += int(size)
+        require(0 < int(size) <= 16 << 30 and total <= 32 << 30, 'Unexpected compact payload size')
+        require(name in expected and name.startswith(('arch/x86_64/', 'delayos/')) and
+                all(re.fullmatch(r'[a-zA-Z0-9_+@:-][a-zA-Z0-9_+.@:-]*', c) for c in name.split('/')),
+                'Invalid or unlisted compact media path')
+        target = decoded / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with target.open('xb') as out:
+            subprocess.run(cmd + ['--cat', '/' + name], stdout=out, check=True)
+        require(target.stat().st_size == int(size) and _file_digest(target, 'sha256') == expected.pop(name),
+                f'Compact file mismatch: {name}')
+    require(not expected, 'Missing files from compact media')
+    inner = decoded / 'arch/x86_64'
+    require((inner / 'airootfs.sha512').read_text().split() ==
+            [_file_digest(inner / 'airootfs.sfs', 'sha512'), 'airootfs.sfs'], 'Live squashfs SHA-512 mismatch')
+    subprocess.run(['unsquashfs', '-s', str(inner / 'airootfs.sfs')], stdout=subprocess.DEVNULL, check=True)
+    for name in ('pkgs/delayos-medium.db', 'pkgs/install.list'):
+        require(filecmp.cmp(physical / name, decoded / 'delayos' / name, shallow=False),
+                'Windows staging index and offline repository disagree')
+    print(f'Verified {len(listing)} files, {total:,} bytes before compression')
+    return decoded / 'delayos'
+
+
+def check(iso, expected, release, kernel_sha256=None, package_list=None, live_root=None, compact_reader=None):
     size = iso.stat().st_size
     print(f'{iso.name}  {size:,} bytes')
     # Compare each package and recovery file to the prepared medium after the final
@@ -113,6 +168,8 @@ def check(iso, expected, release, kernel_sha256=None, package_list=None, live_ro
         dest = Path(tmp) / 'delayos'
         subprocess.run(['xorriso', '-report_about', 'SORRY', '-abort_on', 'FAILURE', '-osirrox',
                         'on', '-indev', str(iso.resolve()), '-extract', '/delayos', str(dest)], check=True)
+        if (dest / 'compact-v1').is_file():
+            dest = compact(iso, Path(tmp), dest, compact_reader)
         recovery(dest, kernel_sha256)
         if package_list:
             offline_packages(dest, package_list, live_root)
@@ -134,11 +191,12 @@ if __name__ == '__main__':
     parser.add_argument('--live-root', type=Path)
     parser.add_argument('--kernel-sha256')
     parser.add_argument('--offline-list', type=Path, help='required packages for a full offline build')
+    parser.add_argument('--compact-reader', type=Path, help='locally compiled delay-media for compact images')
     parser.add_argument('--release', action='store_true')
     a = parser.parse_args()
     try:
         if a.live_root and a.offline_list:
             gaming_runtime(a.live_root)
-        check(a.iso, a.medium, a.release, a.kernel_sha256, a.offline_list, a.live_root)
+        check(a.iso, a.medium, a.release, a.kernel_sha256, a.offline_list, a.live_root, a.compact_reader)
     except (OSError, ValueError, tarfile.TarError, subprocess.CalledProcessError) as exc:
         parser.exit(1, f'ISO check failed: {exc}\n')
