@@ -3,7 +3,7 @@
 pkgbase=delayos-shell-native
 pkgname=(libdelayui delayos-shell-native)
 pkgver=0.3.0
-pkgrel=38
+pkgrel=44
 pkgdesc='DelayOS native desktop shell and its C++ UI toolkit (libdelayui)'
 arch=('x86_64')
 url='https://github.com/delayoslinux/delayos'
@@ -16,13 +16,20 @@ options=('!debug' 'strip' 'lto')
 
 build() {
     rm -rf "$srcdir/root"
-    local march=x86-64-v2
+    local march=x86-64
+    [[ ${DELAYOS_MARCH:-} == x86-64-v2 ]] && march=x86-64-v2
     [[ ${DELAYOS_MARCH:-} == x86-64-v3 ]] && march=x86-64-v3
     arch-meson "$startdir" build -Dmarch=$march -Db_lto=true
     meson compile -C build
 }
 
 check() {
+    local test
+    for test in loop config; do
+        c++ -std=c++20 -O2 -UNDEBUG -I"$startdir/src" "$startdir/src/core/$test.cpp" \
+            "$startdir/tests/$test.cpp" -o "$srcdir/test-$test"
+        "$srcdir/test-$test"
+    done
     # mixed-script render test (no Wayland needed)
     ./build/delay-shell-native-textshot "$srcdir/textshot.png" 1.25
 }

@@ -6,7 +6,7 @@
 # Patches, each from its original upstream, pinned by commit and checksum:
 #   0001  graysky2/kernel_compiler_patch   x86-64 ISA levels + CPU families (rebased onto 7.3, local file)
 #   0002  DelayOS                          allow x86-64-v4 for the -v4 package (local file)
-#   BORE  firelzrd/bore-scheduler          Burst-Oriented Response Enhancer 7.0.0 (stable, for 7.3)
+#   BORE  firelzrd/bore-scheduler          Burst-Oriented Response Enhancer 7.0.6 (7.4-rc7 patch on final 7.4)
 #   0003  google/bbr                       TCP BBRv3 (branch bbr-v3-2026-09-16-01, local export;
 #                                          one context line refreshed for 7.3.7)
 #   0004  DelayOS                          make CONFIG_DEFAULT_BBR3 select "bbr3" (local file)
@@ -17,7 +17,7 @@
 #                                          sysfs config read on 7.3 (local files)
 #   nvidia580-000[1-2]                     fixes for the NVIDIA 580 legacy modules by their authors (From: lines):
 #                                          hardware cursor under KWin Wayland, Maxwell suspend hang (local files)
-# Everything else is mainline 7.3: sched-ext, ntsync, futex2, MGLRU, amd-pstate.
+# Everything else is mainline 7.4: sched-ext, ntsync, futex2, MGLRU, amd-pstate.
 #
 # Clang-built kernel and DKMS: DKMS detects the Clang kernel by itself (LLVM=1). Out-of-tree module sources
 # written for GCC trip four of kbuild's -Werror flags under Clang; linux-delayos-headers turns exactly those
@@ -72,9 +72,9 @@ _in_ci() { [[ -n ${CI:-} || -n ${GITHUB_RUN_ID:-} ]]; }
 
 _pkgsuffix=delayos
 pkgbase="linux-$_pkgsuffix"
-_major=7.3
-_minor=9
-pkgver=${_major}.${_minor}
+_major=7.4
+_minor=0
+pkgver=$_major.$_minor
 # History: 7.3.6-3 was the first build from the kernel.org release; 7.3.7-1: round 15 config
 # (docs/reports/round15-kernel.md); 7.3.7-2: full LTO instead of ThinLTO (round 17, docs/reports/round17.md).
 # Opt 19/19b, 7.3.7-6 and 7.3.7-7 (kopt): config only, see docs/reports (debug/statistics options off, unused file
@@ -83,8 +83,10 @@ pkgver=${_major}.${_minor}
 # headers package; same config.
 # 7.3.7-9: the NVIDIA 580 legacy modules (${pkgbase}-nvidia-580xx) for Maxwell/Pascal/Volta; same config.
 # 7.3.9-1: kernel.org stable, same DelayOS configuration and feature patches.
+# 7.4-1: BORE 7.0.6 and BBRv3 for the 7.4 TCP interfaces.
 pkgrel=1
-_srcname=linux-${pkgver}
+# kernel.org omits .0 in release tarball names. Kbuild keeps it in uname -r.
+_srcname=linux-${pkgver%.0}
 case "$_processor_opt" in
     generic_v1|"") _cpudesc="" ;;
     generic_v[2-4]) _cpudesc=" (x86-64-v${_processor_opt#generic_v})" ;;
@@ -105,8 +107,8 @@ makedepends=(bc binutils cpio gettext glibc libelf libgcc openssl perl python ru
              # 0006: pahole with the merged-CU language fix (DelayOS build, packages/pahole)
              'pahole>=1:1.32-3')
 
-_bore_commit=575c13bd2d8a0d96a2d445a87d5a71d20890b631            # firelzrd/bore-scheduler, 2026-11-23
-_bore_patch=0001-linux7.3-rc2-bore-7.0.0.patch
+_bore_commit=84da188d86c5a055f6c913b737dec1093d93ae84            # firelzrd/bore-scheduler, 2026-12-22
+_bore_patch=0001-linux7.4-rc7-bore-7.0.6.patch
 # NVIDIA open kernel modules. They must be exactly the version of nvidia-utils (user space), otherwise the
 # driver does not load. By default the version is read from the sync database of the build host (pacman -Si
 # nvidia-utils: [delayos] first, so a rebuild keeps the version users have; run "pacman -Sy" first).
@@ -140,16 +142,16 @@ source=(
     "0006-rust-keep-RUST-with-LTO-and-BTF.patch"
     "${_bore_patch}::https://raw.githubusercontent.com/firelzrd/bore-scheduler/${_bore_commit}/patches/stable/${_bore_patch}"
 )
-b2sums=('bbf6ef24a9c9b334dc8d2c8cbc58c804ba03a1dd925de5d8c23e9e7cc40d48496269da3b668b8e2be6d9ea92100d55e14c5feaa5ef81b4da6ff2cf6c9630a324'
+b2sums=('e88137891cdc4faf823dbc675ce05374a32c1f1704206c891834446a6025ff1e75d963caeb5f9014497633e0b4398f1f059b5dc4e87fbc1b891b093453e2cab8'
         'SKIP'
-        '9c70c1d26533bb71d1af2ccd27a9f2c9deb89b62ee64464a03b32aaf5ea71e31799f6bc9ad9ddce9152bd062798e16b2681492cee92525503e112504ccd7256e'
+        '216b1bed861db4c6dcf097088b930b13878edab573463a2b17275b1160bf990b59ccc81080468cc9442308346f1961f4b73e18567d01514a63cf93772b7f5a07'
         '881dd404d7004c96c935785b6e648531515825b490e190a2b1a1ee9a0ba7071d0a1fc1724e95e61e6df3be05c6e4166e615dc1bfb24103b74af8b2692ca353aa'
         'ea8744b83bd4f711e41730a81a7fadb5b299a88f17d6b64f662c2fb8f7e07c9cd1af55284119783627926e169ebd987befdade79809f3d11b8fb20176461fbd2'
-        '0d8aff8120ad9d3ce784da4a04802326d0a5d8d76893456d2a6fbdc53a10af94bb337fdd4066ff047c4140fe1563d0a47644293a8f25b81e112e3d526810c262'
+        '413cfec849cd52a318f6ffcd5ba9ecaa71c543fb4e8e953f3b1407f52327df09f82d0313bb2e7338fef9efe26230837f45e55d3e66f80b78d8075670580b7ab3'
         '7f33f036add74b563d1be9557fc5fcdaa4d29f3774911492202aed01470b867f39c42c89300be4b365a423efcc944d42cbac6b369cc2c921203fe076c204f729'
         'e3d7c148bfae0f903c9ee424b3c639730e75ec6b3fb809378ba8785a716bf10fc987cbb0fc66bec66c039c5c0a39e582641264f785729d80ba7f7e9d7dfeec2c'
         '3b28eca8f8874dfabbc696b7914e3204e9f24aab1395e6bb22df3791e7d9aaf2bc4317e4f8637f2e612ed4f56c7b56af04e6d1c98711504a7fe79cecdeb2a8fa'
-        'cdff5790d6698313cf3e007257a13fd575b3e5c0d6a9661a69ccb66908b5aada4c1e18afecdea38fdf4ff0d0a0b00d9c42fac44443be43170f41ea332bbcbe8e')
+        'c91aa30043b8e5b8539871f7dca02d8602d6139eed4db8de528e601849672ce31edf1d54e6810598b84b72e1da0441519e6f0cfd7e2b9da0505b2ab81737a666')
 validpgpkeys=(
   ABAF11C65A2970B130ABE3C479BE3E4300411886  # Linus Torvalds
   647F28654894E3BD457199BE38DBBDC86092693E  # Greg Kroah-Hartman
@@ -173,16 +175,18 @@ if [ "$_build_nvidia_open" = "yes" ]; then
     fi
     b2sums+=('43386fb36a975bd5215d477bd2e11d91adbdc20393b9898788ee5734834aaeb6af83e8e493a0d20f6bd7fd6ecbff124f7877ede44c3beafb007b9c7effa44fe6'
              '8106fe252012ca17f32c56877a98e047befe15c71adc0e6c97927760e08bfe7f78a8b71721470564514328c470f26345ec81796bd9dedd47a6c330d57205fae8'
-             '4731aa2e4bff627c27f61e9ef31a01bf33611b85085a35859b3ed5c903e9e3457ce78b1a7f471f7253b3c4f51ce8914dc299b36c552067ebbc77db091c90c502')
+             '5f7bd0eaa64cbd044333e6aa1b7d0bc11fa8700e867a16e548f222958885f6f6af26ff471b9cf6042eb963c558b698df20c88187f11fca59eb9bee61fd6bd9ce')
 fi
 _nv580_patches=(nvidia580-0001-register-every-framebuffer-with-NVKMS.patch
-                nvidia580-0002-uvm-Guard-bottom-half-queue-flush-on-suspend.patch)
+                nvidia580-0002-uvm-Guard-bottom-half-queue-flush-on-suspend.patch
+                nvidia580-0003-linux-7.4-drm-state.patch)
 if [ "$_build_nvidia_580xx" = "yes" ]; then
     # the .run's checksum equals NVIDIA's published NVIDIA-Linux-x86_64-580.196.11.run.sha256sum (ffc99e85...)
     source+=("https://download.nvidia.com/XFree86/Linux-x86_64/${_nv580_ver}/${_nv580_pkg}.run" "${_nv580_patches[@]}")
     b2sums+=('20cd1b28cb0cd0bc2c1c63e40a9721140a23c4f6adc0a303f9c6c89606c2fed26ac29f4b3023732ca050a54386894bb59a799e76971674ccc018070bd489559f'
              '22be38f145d4dc477636deb0f8d0eb5f218de8a6e0e2790063f9f20239b7a7a2c94fca2e213f064b2c38748c8da3a7b8c54e9398975f47daabe21ec78426473e'
-             '9f50b8f7487b1dd8def8c4862926c2b5b904820533c8321b1632e0dc254b02904fb1b35d2a6ff458eb3835929f05aa74b5d7344374ecee7fa753eb7a017862a8')
+             '9f50b8f7487b1dd8def8c4862926c2b5b904820533c8321b1632e0dc254b02904fb1b35d2a6ff458eb3835929f05aa74b5d7344374ecee7fa753eb7a017862a8'
+             'fff86a36dbc1eb77d42eb040b16880aff70aad531f716b359af244cf6c6aa67a6f7c0e54d8b6ffc5a892ec24620b269c1cc3653a4fa5a4b3c00e781eff6c34ce')
 fi
 if [ "$_build_xpadneo" = "yes" ]; then
     source+=("xpadneo-${_xpadneo_ver}.tar.gz::https://github.com/atar-axis/xpadneo/archive/v${_xpadneo_ver}.tar.gz")
@@ -206,16 +210,16 @@ prepare() {
              0003-tcp-bbr3-google-bbr-v3-2026-09-16-01.patch 0004-tcp-DEFAULT_BBR3-sets-DEFAULT_TCP_CONG.patch \
              0005-drm-gud-build-gud_connector-with-O2.patch 0006-rust-keep-RUST-with-LTO-and-BTF.patch "$_bore_patch"; do
         echo "Applying $p"
-        patch -Np1 < "../$p"
+        patch --batch --fuzz=0 -Np1 < "../$p" || _die "Cannot apply $p to $pkgver"
     done
 
     if [ "$_build_nvidia_open" = "yes" ]; then
         echo "NVIDIA open modules ${_nv_ver} (must equal the nvidia-utils version users install)"
         # The nvidia-* patches are made for ${_nv_ver_pinned}; a newer driver may already contain them
         for p in "${_nv_patches[@]}"; do
-            if patch -Np1 -f -s --dry-run -d "../${_nv_open_pkg}" < "../$p" >/dev/null 2>&1; then
-                patch -Np1 -s -d "../${_nv_open_pkg}" < "../$p"
-            elif patch -Rp1 -f -s --dry-run -d "../${_nv_open_pkg}" < "../$p" >/dev/null 2>&1; then
+            if patch --batch --fuzz=0 -Np1 -f -s --dry-run -d "../${_nv_open_pkg}" < "../$p" >/dev/null 2>&1; then
+                patch --batch --fuzz=0 -Np1 -s -d "../${_nv_open_pkg}" < "../$p"
+            elif patch --batch --fuzz=0 -Rp1 -f -s --dry-run -d "../${_nv_open_pkg}" < "../$p" >/dev/null 2>&1; then
                 warning "$p is already part of NVIDIA ${_nv_ver}"
             elif [ "$_nv_ver" = "$_nv_ver_pinned" ]; then
                 _die "$p does not apply to NVIDIA ${_nv_ver}"
@@ -230,7 +234,7 @@ prepare() {
         ( cd .. && sh "${_nv580_pkg}.run" --extract-only >/dev/null ) || _die "cannot unpack ${_nv580_pkg}.run"
         for p in "${_nv580_patches[@]}"; do
             echo "Applying $p"
-            patch -Np1 -s -d "../${_nv580_pkg}/kernel" < "../$p"
+            patch --batch --fuzz=0 -Np1 -s -d "../${_nv580_pkg}/kernel" < "../$p"
         done
     fi
 
@@ -251,8 +255,9 @@ prepare() {
     _in_ci && scripts/config -e CC_OPTIMIZE_FOR_SIZE -d DEBUG_KERNEL -e DEBUG_INFO_REDUCED
 
     make "${_make[@]}" olddefconfig
+    make -s "${_make[@]}" syncconfig
     diff -u ../config .config || :
-    make -s kernelrelease > version
+    make -s "${_make[@]}" kernelrelease > version
     [ "$(<version)" = "$_kernuname" ] || _die "kernelrelease is '$(<version)', expected '$_kernuname'"
     _check_config
     cat .config > "$(dirname "$(readlink -f ../config)")/config-$_kernuname"
@@ -263,6 +268,17 @@ _check_config() {
     local opt want=(
         "CONFIG_LOCALVERSION=\"${pkgbase#linux}\"" 'CONFIG_DEFAULT_HOSTNAME="delayos"'
         CONFIG_SCHED_BORE=y CONFIG_SCHED_CLASS_EXT=y CONFIG_NTSYNC=y CONFIG_FUTEX=y CONFIG_LRU_GEN=y
+        # Guard the generic install path on both legacy BIOS and mixed-mode UEFI boards.
+        CONFIG_EFI_STUB=y CONFIG_EFI_MIXED=y CONFIG_ACPI=y CONFIG_PCI_QUIRKS=y CONFIG_X86_ACPI_CPUFREQ=m
+        CONFIG_SATA_AHCI=y CONFIG_ATA_PIIX=m CONFIG_PATA_ACPI=m CONFIG_ATA_GENERIC=m CONFIG_BLK_DEV_NVME=m
+        CONFIG_VMD=m CONFIG_USB_STORAGE=m CONFIG_USB_UAS=m CONFIG_MMC_SDHCI_PCI=m
+        CONFIG_USB_XHCI_HCD=y CONFIG_USB_EHCI_HCD=y CONFIG_USB_OHCI_HCD=y CONFIG_USB_UHCI_HCD=y
+        CONFIG_SERIO_I8042=y CONFIG_KEYBOARD_ATKBD=y CONFIG_MOUSE_PS2=m CONFIG_USB_HID=y CONFIG_I2C_HID_ACPI=m
+        CONFIG_DRM_SIMPLEDRM=y CONFIG_DRM_I915=m CONFIG_DRM_RADEON=m CONFIG_DRM_AMDGPU=m CONFIG_DRM_NOUVEAU=m
+        CONFIG_R8169=m CONFIG_E1000E=m CONFIG_SND_HDA_INTEL=m CONFIG_KVM_INTEL=m CONFIG_KVM_AMD=m
+        CONFIG_RTW88_8723BS=m CONFIG_BT_HCIBTUSB_QCOM=y CONFIG_HID_PULSAR=m CONFIG_NINTENDO_SWITCH2_USB=m
+        CONFIG_SCHED_HRTICK=y CONFIG_FUTEX_PRIVATE_HASH=y CONFIG_PSI=y CONFIG_LRU_GEN_ENABLED=y CONFIG_ZRAM=m
+        CONFIG_SQUASHFS_XZ=y CONFIG_SQUASHFS_ZSTD=y
         CONFIG_X86_AMD_PSTATE=y CONFIG_MODULE_SIG=y CONFIG_MODULE_SIG_ALL=y CONFIG_MODULE_COMPRESS_ZSTD=y
         CONFIG_SECURITY_LOCKDOWN_LSM=y CONFIG_BPF_LSM=y CONFIG_DEBUG_INFO_BTF=y CONFIG_RUST=y
         CONFIG_ANDROID_BINDER_IPC_RUST=y CONFIG_DRM_PANIC_SCREEN_QR_CODE=y CONFIG_LTO_CLANG_FULL=y CONFIG_HZ_1000=y

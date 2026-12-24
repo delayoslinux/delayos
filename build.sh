@@ -46,6 +46,11 @@ done
 [[ $VARIANT == full || $VARIANT == net ]] || die "--variant must be full or net (got '$VARIANT')"
 [[ $FLAVOR == global || $FLAVOR == ko ]] || die "--flavor must be global or ko (got '$FLAVOR')"
 [[ $UNSIGNED == 0 || $UNSIGNED == 1 ]] || die "DELAYOS_UNSIGNED must be 0 or 1 (got '$UNSIGNED')"
+case ${DELAYOS_RECOVERY:-1} in
+  1) ;;
+  0) (( UNSIGNED )) || die "Release images require the recovery environment" ;;
+  *) die "DELAYOS_RECOVERY must be 0 or 1" ;;
+esac
 # DELAYOS_ISO_VERSION=YYYY.MM.DD.N: a second release of one day (profile/profiledef.sh); default the build date
 if [[ -n ${DELAYOS_ISO_VERSION:-} ]]; then
   [[ $DELAYOS_ISO_VERSION =~ ^20[0-9]{2}\.[01][0-9]\.[0-3][0-9](\.[1-9][0-9]*)?$ ]] \
@@ -671,7 +676,7 @@ fi
 # initramfs + squashfs, about 400 MB) built in netboot mode from recovery/profile with the same
 # linux-delayos package. It rides in the image under /usr/share/delayos/recovery/image; the
 # installer copies it to the hidden recovery partition. Rebuilt only when recovery/, the three
-# tools it carries or the kernel package changed (a few minutes). DELAYOS_RECOVERY=0 skips it.
+# tools it carries or the kernel package changed (a few minutes). Only unsigned test builds may opt out with DELAYOS_RECOVERY=0.
 RECOVERY_BUILT=0
 if [[ ${DELAYOS_RECOVERY:-1} == 1 ]]; then
   log "Building the recovery environment (DelayOS 복구)"
@@ -700,7 +705,7 @@ if [[ ${DELAYOS_RECOVERY:-1} == 1 ]]; then
     ln -sfn /run/archiso/bootmnt/delayos/recovery "$PROFILE/airootfs/usr/share/delayos/recovery/image"
     RECOVERY_BUILT=1
   else
-    warn "The recovery environment failed to build: this ISO installs DelayOS without the recovery partition"
+    die "Recovery build failed. Refusing to silently omit the recovery partition."
   fi
 fi
 
@@ -1015,6 +1020,9 @@ DIET_RULES="$HERE/profile/airootfs/etc/pacman.d/delayos-noextract.conf"
 if [[ ${DELAYOS_DIET:-1} == 1 && -f $DIET_RULES ]]; then
   log "Diet: NoExtract rules for the live image"
   sed -e 's/\r$//' -e '/^NoExtract[[:space:]]*=/!d' "$DIET_RULES" > "$WORK/diet-noextract.conf"
+  # Only add the QLogic SCSI firmware to the existing live set. Keep
+  # these build-time exclusions out of the installed pacman configuration.
+  echo 'NoExtract = usr/lib/firmware/qed/* usr/lib/firmware/ql2*_fw.bin* usr/lib/firmware/cbfw-*.bin* usr/lib/firmware/ctfw-*.bin* usr/lib/firmware/ct2fw-*.bin*' >> "$WORK/diet-noextract.conf"
   [[ -s $WORK/diet-noextract.conf ]] || die "no NoExtract lines in $DIET_RULES"
   sed -i "/^\[options\]/r $WORK/diet-noextract.conf" "$PROFILE/pacman.conf"
   grep -q '^NoExtract' "$PROFILE/pacman.conf" || die "the NoExtract rules did not reach $PROFILE/pacman.conf"
@@ -1191,7 +1199,16 @@ if (( ${#MEDIUM_PKGS[@]} )); then
   # AUR packages that did not build (optional ones) cannot be installed: leave them out
   want=()
   for p in "${MEDIUM_PKGS[@]}"; do
-    if "${mpac[@]}" -Si "$p" >/dev/null 2>&1; then want+=("$p"); else warn "$p (packages-medium.x86_64) is in no repository: left out"; MEDIUM_LIST=$(grep -v "^$p\( \|$\)" <<<"$MEDIUM_LIST" || true)$'\n'; continue; fi
+    if "${mpac[@]}" -Si "$p" >/dev/null 2>&1; then
+      want+=("$p")
+    else
+      if (( ! UNSIGNED )) && [[ $VARIANT == full ]]; then
+        die "Missing offline package $p in the full release"
+      fi
+      warn "$p (packages-medium.x86_64) is in no repository: left out"
+      MEDIUM_LIST=$(grep -v "^$p\( \|$\)" <<<"$MEDIUM_LIST" || true)$'\n'
+      continue
+    fi
     # kernel headers (none on the medium today; once linux-lts-headers rode here) must be those of the
     # kernel in the image; the mirror may have moved on since mkarchiso ran. DKMS would otherwise
     # build for a kernel that is not installed.
@@ -1254,13 +1271,11 @@ if (( RECOVERY_BUILT )); then
     rm -f "$re_k"
   done
 fi
-clean_archiso_tmp
 if [[ -n $(ls -A "$MEDIUM") ]]; then
   bash "$HERE/tools/iso-medium.sh" --iso "$ISO" --out "$ISO.medium" --dir "$MEDIUM" \
     || { rm -f "$ISO.medium"; die "/delayos could not be added to the ISO"; }
   mv -f "$ISO.medium" "$ISO"
 fi
-rm -rf "$MEDIUM"
 
 # ------------------------------------------- Secure Boot for the live/install medium itself
 # docs/ko/secure-boot.md. mkarchiso wrote an ISO that starts through the unsigned systemd-boot (UEFI
@@ -1302,6 +1317,16 @@ if ! bash "$HERE/tools/iso-medium.sh" --check "$ISO"; then
   [[ ${DELAYOS_ALLOW_BIG:-0} == 1 ]] || die "$ISO is left where it is but must not be released (see above; DELAYOS_ALLOW_BIG=1 to accept)"
   warn "DELAYOS_ALLOW_BIG=1: this ISO only works written as an image (dd, Rufus DD mode, balenaEtcher)"
 fi
+
+if (( RECOVERY_BUILT )); then
+  release_check=(--kernel-sha256 "$k_sum")
+  (( UNSIGNED )) || release_check+=(--release)
+  TMPDIR="$WORK" python3 -I "$HERE/tools/verify-iso.py" "$ISO" --live-root "$WORK/archiso-tmp/x86_64/airootfs" --medium "$MEDIUM" "${release_check[@]}" \
+    || die "Recovery, VM runtime, offline packages or size check failed. Do not publish this ISO."
+fi
+# The verifier needs both the live root and the staged offline files.
+clean_archiso_tmp
+rm -rf "$MEDIUM"
 
 if [[ $VARIANT == net ]]; then
   mv -f "$ISO" "$OUT/$(basename "${ISO%.iso}")-net.iso"; ISO="$OUT/$(basename "${ISO%.iso}")-net.iso"

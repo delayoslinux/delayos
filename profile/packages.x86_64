@@ -7,6 +7,8 @@ base
 linux-delayos
 linux-firmware
 linux-firmware-marvell
+# Older QLogic SCSI controllers can host the system disk.
+linux-firmware-qlogic
 intel-ucode
 amd-ucode
 mkinitcpio
@@ -189,6 +191,18 @@ sddm
 sddm-kcm
 plasma-wayland-protocols
 xorg-xwayland
+# Windows RemoteApp host tools, used on demand only. No guest image or autostart unit.
+freerdp
+python-xlib
+libvirt-python
+libvirt
+qemu-base
+# The PCI display module needs the core module, even for libvirt device queries.
+qemu-hw-display-virtio-gpu
+qemu-hw-display-virtio-gpu-pci
+edk2-ovmf
+swtpm
+passt
 xdg-desktop-portal-kde
 xdg-user-dirs
 kde-gtk-config

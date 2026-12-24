@@ -327,9 +327,10 @@ void Wl::set_cursor(uint32_t shape) {
 // AL-01: xdg-activation token for a launch (KWin gives the new window the focus only with one)
 namespace ds {
 namespace {
-struct TokReq { std::function<void(const std::string &)> done; xdg_activation_token_v1 *t; };
+struct TokReq { std::function<void(const std::string &)> done; xdg_activation_token_v1 *t; int timeout = -1; };
 void tok_done(void *d, xdg_activation_token_v1 *t, const char *token) {
     auto *r = static_cast<TokReq *>(d);
+    if (r->timeout > 0) Loop::get().cancel(r->timeout);
     auto f = std::move(r->done);
     xdg_activation_token_v1_destroy(t);
     delete r;
@@ -340,6 +341,10 @@ const xdg_activation_token_v1_listener tok_l = {tok_done};
 void Wl::activation_token(std::function<void(const std::string &)> done) {
     if (!activation) { done(""); return; }
     auto *r = new TokReq{std::move(done), xdg_activation_v1_get_activation_token(activation)};
+    if (!r->t) { auto f = std::move(r->done); delete r; f(""); return; }
+    // A compositor missing the reply must not leave the launch pending indefinitely.
+    r->timeout = Loop::get().after(500, [r] { tok_done(r, r->t, ""); });
+    if (r->timeout < 0) { tok_done(r, r->t, ""); return; }
     xdg_activation_token_v1_add_listener(r->t, &tok_l, r);
     if (seat && last_serial) xdg_activation_token_v1_set_serial(r->t, last_serial, seat);
     Surface *s = keyboard_focus ? keyboard_focus : pointer_focus;

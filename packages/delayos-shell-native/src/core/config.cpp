@@ -1,13 +1,16 @@
 // 하는 일: config.h 구현. [그룹] 키=값, 그룹 이름의 [a][b] 중첩도 그대로 문자열로 다뤄요.
 #include "core/config.h"
+#include <cerrno>
 #include <cstdio>
 #include <cstdlib>
 #include <map>
+#include <fcntl.h>
+#include <unistd.h>
 #include <sys/stat.h>
 
 namespace ds::config {
 namespace {
-struct File { time_t mtime = 0; std::map<std::string, std::map<std::string, std::string>> g; std::vector<std::string> order; bool loaded = false; };
+struct File { timespec mtime{}; ino_t ino = 0; off_t bytes = 0; std::map<std::string, std::map<std::string, std::string>> g; std::vector<std::string> order; bool loaded = false; };
 std::map<std::string, File> g_files;
 
 std::string path_of(const std::string &f) {
@@ -24,17 +27,26 @@ std::string trim(const std::string &s) {
 File &load(const std::string &f) {
     std::string p = path_of(f);
     File &fl = g_files[p];
-    struct stat st;
-    time_t mt = stat(p.c_str(), &st) == 0 ? st.st_mtime : 0;
-    if (fl.loaded && fl.mtime == mt) return fl;
+    struct stat st{};
+    if (stat(p.c_str(), &st) != 0) {
+        // Missing user overrides are normal. Avoid another failed open for every path.
+        if (fl.loaded) fl = File{};
+        return fl;
+    }
+    if (fl.loaded && fl.ino == st.st_ino && fl.bytes == st.st_size &&
+        fl.mtime.tv_sec == st.st_mtim.tv_sec && fl.mtime.tv_nsec == st.st_mtim.tv_nsec) return fl;
     fl = File{};
-    fl.loaded = true;
-    fl.mtime = mt;
+    fl.mtime = st.st_mtim;
+    fl.bytes = st.st_size;
+    fl.ino = st.st_ino;
+    if (!S_ISREG(st.st_mode)) return fl;
     FILE *fp = fopen(p.c_str(), "re");
     if (!fp) return fl;
-    char line[4096];
+    fl.loaded = true;
+    char *line = nullptr;
+    size_t capacity = 0;
     std::string grp;
-    while (fgets(line, sizeof line, fp)) {
+    while (getline(&line, &capacity, fp) >= 0) {
         std::string s = trim(line);
         if (s.empty() || s[0] == '#') continue;
         if (s[0] == '[') { grp = s.substr(1, s.rfind(']') - 1); if (!fl.g.count(grp)) fl.order.push_back(grp); fl.g[grp]; continue; }
@@ -42,6 +54,8 @@ File &load(const std::string &f) {
         if (eq == std::string::npos) continue;
         fl.g[grp][trim(s.substr(0, eq))] = trim(s.substr(eq + 1));
     }
+    free(line);
+    if (ferror(fp) || !feof(fp)) fl = File{};
     fclose(fp);
     return fl;
 }
@@ -81,23 +95,57 @@ std::vector<std::string> get_list(const std::string &file, const std::string &gr
     }
     return out;
 }
+Values get_group(const std::string &file, const std::string &group) {
+    Values result;
+    auto append = [&](File &f) {
+        auto g = f.g.find(group);
+        if (g != f.g.end()) result.insert(g->second.begin(), g->second.end());
+    };
+    append(load(file));
+    if (!file.empty() && file[0] != '/') append(load("/etc/xdg/" + file));
+    return result;
+}
+
 bool set(const std::string &file, const std::string &group, const std::string &key, const std::string &value) {
+    return set_many(file, group, {{key, value}});
+}
+
+bool set_many(const std::string &file, const std::string &group, const Values &changes) {
+    if (changes.empty()) return true;
     File &f = load(file);
+    bool dirty = false;
+    for (const auto &[key, value] : changes) {
+        const auto *old = lookup(f, group, key);
+        if (!old || *old != value) { dirty = true; break; }
+    }
+    if (!dirty) return true;
+
+    std::string p = path_of(file), tmp = p + ".tmp.XXXXXX";
+    // Do not turn an unreadable user file or broken symlink into an empty config.
+    struct stat st{};
+    if (!f.loaded && (lstat(p.c_str(), &st) == 0 || errno != ENOENT)) return false;
+    int fd = mkostemp(tmp.data(), O_CLOEXEC);
+    if (fd < 0) return false;
+    FILE *fp = fdopen(fd, "w");
+    if (!fp) { close(fd); unlink(tmp.c_str()); return false; }
     if (!f.g.count(group)) f.order.push_back(group);
-    f.g[group][key] = value;
-    std::string p = path_of(file), tmp = p + ".tmp";
-    FILE *fp = fopen(tmp.c_str(), "we");
-    if (!fp) return false;
+    auto &values = f.g[group];
+    for (auto &[key, value] : changes) values[key] = value;
     if (f.g.count("")) for (auto &kv : f.g[""]) fprintf(fp, "%s=%s\n", kv.first.c_str(), kv.second.c_str());
     for (auto &gname : f.order) {
         if (gname.empty()) continue;
         fprintf(fp, "\n[%s]\n", gname.c_str());
         for (auto &kv : f.g[gname]) fprintf(fp, "%s=%s\n", kv.first.c_str(), kv.second.c_str());
     }
-    fclose(fp);
-    if (rename(tmp.c_str(), p.c_str())) return false;
-    struct stat st;
-    if (stat(p.c_str(), &st) == 0) f.mtime = st.st_mtime;
+    bool ok = !ferror(fp);
+    if (fclose(fp) || !ok || rename(tmp.c_str(), p.c_str())) {
+        unlink(tmp.c_str());
+        f = File{};  // discard the uncommitted values, not the previous file
+        return false;
+    }
+    if (stat(p.c_str(), &st) == 0) {
+        f.mtime = st.st_mtim; f.ino = st.st_ino; f.bytes = st.st_size; f.loaded = true;
+    } else f = File{};
     return true;
 }
 void forget(const std::string &file) {

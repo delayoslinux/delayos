@@ -48,7 +48,7 @@ static float win_radius() {
 }
 // 0.3.0-6: an idle surface gives its shm buffers back (the compositor keeps its own copy); the next change
 // allocates one again and repaints it whole. DELAYUI_IDLE_FREE_MS (default 3000, 0 = never).
-struct IdleFree { uint64_t last = 0; int timer = 0; bool pending = false; };
+struct IdleFree { uint64_t last = 0, queued = 0; int timer = 0; bool pending = false; };
 static std::unordered_map<const ds::Surface *, IdleFree> &g_idle = *new std::unordered_map<const ds::Surface *, IdleFree>;   // never destroyed: a Surface held by an app global dies after us at exit
 namespace ds { static void send_limits(const Surface *s, xdg_toplevel *top, int mw, int mh, int xw, int xh); }
 static int idle_ms() {
@@ -116,7 +116,7 @@ Surface::~Surface() {
     g_tiled.erase(this);
     g_normal.erase(this);
     g_want_max.erase(this);
-    if (auto it = g_idle.find(this); it != g_idle.end()) { if (it->second.timer) Loop::get().cancel(it->second.timer); g_idle.erase(it); }
+    if (auto it = g_idle.find(this); it != g_idle.end()) { if (it->second.timer > 0) Loop::get().cancel(it->second.timer); g_idle.erase(it); }
     g_zoom.erase(this);
     if (frame_cb_) wl_callback_destroy(frame_cb_);   // no frame_done into a deleted surface (menus, popups)
     for (auto &b : buf_) free_buf(b);
@@ -274,7 +274,15 @@ void Surface::queue_render() {
     // time); animation ticks and pointer motion wait for the frame callback as before
     if (render_queued_ || !configured_ || (frame_pending_ && !g_input_urgent)) return;
     render_queued_ = true;
-    Loop::get().defer([this] { render_queued_ = false; render(); });
+    // A dismissed popup can disappear (and even reuse its address) before this runs.
+    static uint64_t serial = 0;
+    const uint64_t ticket = g_idle[this].queued = ++serial;
+    Loop::get().defer([this, ticket] {
+        auto it = g_idle.find(this);
+        if (it == g_idle.end() || it->second.queued != ticket) return;
+        render_queued_ = false;
+        render();
+    });
 }
 
 void Surface::on_configure(uint32_t serial, uint32_t w, uint32_t h) {
@@ -307,16 +315,21 @@ void Surface::on_scale(float s) {
 // libdelayui was loaded (a launcher subtracts its own exec time: start-up measurement); "exit" ends the process there
 static const timespec g_load_ts = [] { timespec t{}; clock_gettime(CLOCK_REALTIME, &t); return t; }();
 static std::vector<std::function<void()>> &g_after_ff = *new std::vector<std::function<void()>>;
-static bool g_ff_done = false;
+static bool g_ff_done = false, g_ff_queued = false;
+static int g_ff_timer = -1;
 static void run_after_first_frame() {
     if (g_ff_done) return;
     g_ff_done = true;
+    if (g_ff_timer > 0) { Loop::get().cancel(g_ff_timer); g_ff_timer = -1; }
     auto v = std::move(g_after_ff);
     g_after_ff.clear();
     for (auto &f : v) f();
 }
 static void first_frame_log() {
-    if (!g_ff_done) Loop::get().after(0, run_after_first_frame);   // after this frame callback returns
+    if (!g_ff_done && !g_ff_queued) {
+        g_ff_queued = true;
+        Loop::get().defer(run_after_first_frame);
+    }
     static bool done = false;
     const char *e = getenv("DELAYUI_FIRST_FRAME_LOG");
     if (done || !e) return;
@@ -342,7 +355,7 @@ void Surface::on_frame(wl_callback *cb) {
 void Surface::on_release(wl_buffer *b) {
     for (auto &x : buf_) if (x.wl == b) x.busy = false;
     if (auto it = g_idle.find(this); it != g_idle.end() && it->second.pending && idle_now()) { it->second.pending = false; for (auto &x : buf_) if (x.wl == b) free_buf(x); return; }
-    if (anim_.kind != Motion::None && frame_pending_ && !frame_cb_) { frame_pending_ = false; render(); return; }   // waited for a free buffer
+    if (frame_pending_ && !frame_cb_) { frame_pending_ = false; render(); return; }   // waited for a free buffer
     // static content: the compositor has its copy; keep no shm until the next change
     if (spec_.static_content && !frame_pending_ && !render_queued_ && !pixman_region32_not_empty(&damage_))
         for (auto &x : buf_) if (!x.busy) free_buf(x);
@@ -442,7 +455,8 @@ void Surface::render() {
     pixman_region32_clear(&damage_);
     if (viewport_) wp_viewport_set_destination(viewport_, w_, h_);
     else wl_surface_set_buffer_scale(surf_, int(scale_));
-    frame_cb_ = wl_surface_frame(surf_);   // an older pending one stays alive and is ignored when it fires
+    if (frame_cb_) wl_callback_destroy(frame_cb_);   // a new commit supersedes the older callback
+    frame_cb_ = wl_surface_frame(surf_);
     wl_callback_add_listener(frame_cb_, &frame_l, this);
     frame_pending_ = true;
     b->busy = true;
@@ -600,6 +614,7 @@ void Surface::render_anim() {
     wl_surface_damage_buffer(surf_, 0, 0, bw_, bh_);
     if (viewport_) wp_viewport_set_destination(viewport_, w_, h_);
     else wl_surface_set_buffer_scale(surf_, int(scale_));
+    if (frame_cb_) wl_callback_destroy(frame_cb_);   // a new commit supersedes the older callback
     frame_cb_ = wl_surface_frame(surf_);
     wl_callback_add_listener(frame_cb_, &frame_l, this);
     frame_pending_ = true;
@@ -854,7 +869,7 @@ void Surface::idle_arm() {
     IdleFree &s = g_idle[this];
     s.last = Loop::now_us();
     s.pending = false;
-    if (!s.timer) s.timer = Loop::get().after(idle_ms(), [this] { idle_fire(); });
+    if (s.timer <= 0) s.timer = Loop::get().after(idle_ms(), [this] { idle_fire(); });
 }
 
 void Surface::idle_fire() {
@@ -887,8 +902,9 @@ void Surface::set_shortcuts_inhibit(bool on) {
 
 namespace ds {
 void Surface::after_first_frame(std::function<void()> f) {
-    if (g_ff_done) { Loop::get().after(0, std::move(f)); return; }
-    if (g_after_ff.empty()) Loop::get().after(300, run_after_first_frame);
+    if (g_ff_done) { Loop::get().defer(std::move(f)); return; }
+    if (g_after_ff.empty() && !g_ff_queued)
+        g_ff_timer = Loop::get().after(300, [] { g_ff_timer = -1; run_after_first_frame(); });
     g_after_ff.push_back(std::move(f));
 }
 }

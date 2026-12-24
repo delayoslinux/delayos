@@ -1,0 +1,681 @@
+#!/usr/bin/python3 -I
+"""Launch one published RemoteApp on a dedicated, on-demand session VM."""
+import argparse
+from contextlib import contextmanager
+import fcntl
+import json
+import locale
+import os
+from pathlib import Path
+import re
+import select
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import uuid
+
+CLASS = 'org.delayos.WinApp.Photoshop'
+CONFIG = Path(os.getenv('XDG_CONFIG_HOME') or Path.home() / '.config') / 'delayos/winapp.json'
+KO = (os.getenv('LANGUAGE') or locale.getlocale()[0] or '').startswith('ko')
+
+
+def tr(en, ko):
+    return ko if KO else en
+
+
+class Problem(Exception):
+    pass
+
+
+def validate(data):
+    if not isinstance(data, dict) or set(data) != {'uuid', 'alias', 'user', 'port', 'sha256'}:
+        raise Problem(tr('Check the VM settings.', 'VM 설정 항목을 확인하세요.'))
+    if not all(isinstance(v, str) for k, v in data.items() if k != 'port'):
+        raise Problem(tr('Invalid VM settings.', 'VM 설정 형식이 잘못됐어요.'))
+    try:
+        uid = str(uuid.UUID(data['uuid']))
+        port = int(str(data['port']))
+    except (ValueError, TypeError) as e:
+        raise Problem(tr('Check the UUID and port.', 'UUID와 포트를 확인하세요.')) from e
+    fp = re.sub(r'[: ]', '', data['sha256']).lower()
+    if not 1024 <= port <= 65535 or not re.fullmatch('[a-f0-9]{64}', fp):
+        raise Problem(tr('Use a high local port and the Windows RDP certificate SHA-256 fingerprint.',
+                         '1024 이상의 로컬 포트와 Windows RDP 인증서의 SHA-256 지문을 입력하세요.'))
+    if not re.fullmatch(r'[A-Za-z0-9_.-]{1,80}', data['alias']) or not re.fullmatch(
+            r'[^,\x00-\x1f]{1,200}', data['user'].strip()):
+        raise Problem(tr('Check the published alias and account.', '게시된 앱 별칭과 계정을 확인하세요.'))
+    return dict(data, uuid=uid, port=port, sha256=fp, user=data['user'].strip())
+
+
+def configure(q, previous):
+    dlg = q.QDialog()
+    dlg.setWindowTitle('Photoshop · DelayOS')
+    form = q.QFormLayout(dlg)
+    msg = q.QLabel(tr('Use a dedicated Windows VM in qemu:///session with autostart off. '
+                      'Forward the local port on 127.0.0.1 to RemoteApp. Windows and Photoshop are supplied separately.',
+                      'qemu:///session에 등록한 전용 Windows VM의 자동 시작을 끄고 127.0.0.1의 포트를 '
+                      'RemoteApp에 연결하세요. Windows와 Photoshop은 별도로 준비해야 합니다.'))
+    msg.setWordWrap(True)
+    msg.setMinimumWidth(420)
+    form.addRow(msg)
+    fields = {}
+    for key, label, default in [('uuid', 'VM UUID', ''), ('port', tr('Local port', '로컬 포트'), '33891'),
+                                ('alias', tr('Published alias', '앱 별칭'), 'Photoshop'),
+                                ('user', tr('Windows user', 'Windows 계정'), ''),
+                                ('sha256', tr('RDP SHA-256', 'RDP 인증서 SHA-256'), '')]:
+        fields[key] = q.QLineEdit(str(previous.get(key, default)))
+        form.addRow(label, fields[key])
+    buttons = q.QDialogButtonBox(q.QDialogButtonBox.Save | q.QDialogButtonBox.Cancel)
+    buttons.accepted.connect(dlg.accept)
+    buttons.rejected.connect(dlg.reject)
+    form.addRow(buttons)
+    while dlg.exec():
+        try:
+            data = validate({k: v.text().strip() for k, v in fields.items()})
+        except Problem as e:
+            q.QMessageBox.warning(dlg, 'DelayOS', str(e))
+            continue
+        CONFIG.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile('w', dir=CONFIG.parent, delete=False) as out:
+            json.dump(data, out)
+        os.replace(out.name, CONFIG)
+        return data
+    return None
+
+
+def domain(conn, data):
+    vm = conn.lookupByUUIDString(data['uuid'])
+    if not vm.isPersistent() or vm.autostart() or vm.isActive():
+        raise Problem(tr('Only an inactive, persistent VM with autostart disabled can be used.',
+                         '자동 시작이 꺼진 전용 VM이 완전히 정지한 뒤 실행하세요.'))
+    return vm
+
+
+def client_args(data):
+    return ['xfreerdp3', '/v:127.0.0.1:' + str(data['port']), '/u:' + data['user'],
+            '/app:program:||' + data['alias'] + ',name:Photoshop', '/wm-class:' + CLASS,
+            '/from-stdin:force', '/cert:fingerprint:sha256:' + data['sha256'], '/sec:nla',
+            '-auto-reconnect', '-grab-keyboard', '-clipboard', '/network:lan', '-wallpaper',
+            '/bpp:32', '/max-loop-time:2', '/log-level:ERROR']
+
+
+def ready(vm, port):
+    # A passt listener may exist before Windows is ready. Wait for RDP negotiation.
+    start = time.monotonic()
+    check_at = start
+    delay = .012
+    while (now := time.monotonic()) < start + 150:
+        if now >= check_at:
+            if not vm.isActive():
+                break
+            check_at = now + 1
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+                s.settimeout(.65)
+                s.connect(('127.0.0.1', port))
+                s.sendall(bytes.fromhex('030000130ee000000000000100080003000000'))
+                reply = s.recv(19, socket.MSG_WAITALL)
+                if len(reply) == 19 and reply[:4] == b'\x03\x00\x00\x13' and reply[5] == 0xd0 and reply[11] == 2:
+                    return
+        except OSError:
+            pass
+        # Saved guests can be ready almost immediately. Cap long-boot wakeups.
+        time.sleep(delay)
+        age = time.monotonic() - start
+        limit = .032 if age < .25 else .05 if age < 1.5 else .125 if age < 45 else .5
+        delay = min(delay * 1.5, limit)
+    raise Problem(tr('Windows RemoteApp did not become ready. Check the local port and NLA.',
+                     'Windows RemoteApp이 준비되지 않았습니다. 포트와 NLA 설정을 확인하세요.'))
+
+
+def current(vm):
+    # A libvirt handle caches the ID even when the same UUID has been restarted.
+    # Compare a fresh lookup before mutating the running guest.
+    ident = vm.ID()
+    return ident >= 0 and vm.connect().lookupByUUIDString(vm.UUIDString()).ID() == ident
+
+
+class GuestMemory:
+    """Adjust only the live balloon, never the saved VM definition. All sizes in KiB."""
+    GIB = 1024 * 1024
+    STEP = GIB // 2
+    LIVE = 1  # VIR_DOMAIN_AFFECT_LIVE
+
+    def __init__(self, vm, path=None):
+        self.vm = vm
+        self.journal = path / "balloon" if path else None
+        self.resize_recorded = False
+        self.due = None
+        self.base = self.target = 0
+        self.old_period = None
+        self.previous = 0
+        self.swapped = None
+        self.spare = 0
+        self.misses = 0
+        self.hold = 0
+
+    def remember(self, resize):
+        # Publish a complete undo record before changing the live domain. A
+        # process killed during sampling must not leave a new polling period.
+        if self.journal is not None and not self.resize_recorded:
+            state = dict(id=self.vm.ID(), base=self.base, period=self.old_period, resize=resize)
+            with tempfile.NamedTemporaryFile('w', dir=self.journal.parent, delete=False) as f:
+                json.dump(state, f)
+            os.replace(f.name, self.journal)
+            self.resize_recorded = resize
+
+    def start(self, now):
+        try:
+            from xml.etree import ElementTree
+            tree = ElementTree.fromstring(self.vm.XMLDesc(0))
+            if any(tree.find(tag) is not None for tag in
+                   ('./memoryBacking/locked', './memoryBacking/hugepages', './devices/hostdev')):
+                return
+            balloon = tree.find('./devices/memballoon')
+            if balloon is None or balloon.get('model') != 'virtio':
+                return
+            self.base = self.target = int(self.vm.memoryStats().get('actual', 0))
+            # Leave room above the 8 GiB application minimum and keep 75% of
+            # the original assignment on larger machines. Avoid pinned guests.
+            self.floor = max(9 * self.GIB, self.base * 3 // 4)
+            if self.base - self.floor < self.STEP:
+                return
+            old = balloon.find('stats')
+            period = int(old.get('period', '0')) if old is not None else 0
+            if not current(self.vm):
+                return
+            if period == 0 or period > 3:
+                self.old_period = period
+                self.remember(False)
+                self.vm.setMemoryStatsPeriod(3, self.LIVE)
+            self.due = now + 6
+        except Exception:
+            self.close()
+
+    def restore(self):
+        if self.target < self.base:
+            if not current(self.vm):
+                self.target = self.base
+                self.old_period = None
+                self.due = None
+                return
+            self.vm.setMemoryFlags(self.base, self.LIVE)
+            self.target = self.base
+
+    def close(self):
+        self.due = None
+        try:
+            self.restore()
+        except Exception:
+            pass
+        if self.old_period is not None:
+            try:
+                if current(self.vm):
+                    self.vm.setMemoryStatsPeriod(self.old_period, self.LIVE)
+                self.old_period = None
+            except Exception:
+                pass
+
+    def tick(self, now):
+        if self.due is None or now < self.due:
+            return
+        try:
+            self.due = now + 3
+            stats = self.vm.memoryStats()
+            stamp = stats.get('last_update', 0)
+            age = time.time() - stamp
+            if (stamp <= self.previous or not -2 <= age <= 10 or
+                    'actual' not in stats or not ('unused' in stats or 'usable' in stats)):
+                self.misses += 1
+                self.spare = 0
+                if self.misses >= 3:
+                    self.close()
+                return
+            self.misses = 0
+            self.previous = stamp
+            # "available" is total guest RAM, not its spare memory.
+            free = min(stats[k] for k in ('usable', 'unused') if k in stats)
+            swap = stats.get('swap_out', 0)
+            pressure = self.swapped is not None and swap > self.swapped
+            self.swapped = swap
+            if pressure or free < 2 * self.GIB:
+                self.restore()
+                self.spare = 0
+                self.hold = now + 60
+                return
+            # Never chase an unresponsive balloon or override an outside resize.
+            if abs(stats['actual'] - self.target) > self.STEP // 4:
+                self.spare = 0
+                return
+            if (now < self.hold or self.target - self.STEP < self.floor or
+                    free < max(3 * self.GIB, self.base // 4) + self.STEP):
+                self.spare = 0
+                return
+            self.spare += 1
+            if self.spare >= 3:
+                if not current(self.vm):
+                    self.due = None
+                    return
+                self.remember(True)
+                self.vm.setMemoryFlags(self.target - self.STEP, self.LIVE)
+                self.target -= self.STEP
+                self.spare = 0
+        except Exception:
+            # No guest balloon driver or no live-resize support. Keep the app usable.
+            self.close()
+
+
+class Windows:
+    """Watch KWin's managed XWayland windows. A minimized window still counts."""
+    def __init__(self):
+        from Xlib import X, display, error
+        self.x = X
+        self.error = error
+        self.d = display.Display()
+        self.root = self.d.screen().root
+        self.clients = self.d.intern_atom('_NET_CLIENT_LIST')
+        self.root.change_attributes(event_mask=X.PropertyChangeMask)
+        self.d.sync()
+        self.known = {}
+
+    def visible(self):
+        clients = self.root.get_full_property(self.clients, self.x.AnyPropertyType, sizehint=128)
+        if clients is None:
+            self.known.clear()
+            return False
+        # Only query new XIDs. _NET_CLIENT_LIST keeps minimized and obscured apps.
+        ids = set(map(int, clients.value))
+        known = {x: v for x, v in self.known.items() if x in ids}
+        self.known = known
+        if any(known.values()):
+            return True
+        for xid in ids.difference(known):
+            win = self.d.create_resource_object('window', xid)
+            try:
+                hint = win.get_wm_class()
+                if hint:
+                    known[xid] = hint[1] == CLASS
+                    if known[xid]:
+                        return True
+            except self.error.BadWindow:
+                continue
+        return False
+
+    def watch(self, child, memory=None):
+        seen = self.visible()
+        start = time.monotonic()
+        shown_at = start if seen else None
+        deadline = None if seen else start + 90
+        if seen and memory:
+            memory.start(start)
+        fd = os.pidfd_open(child.pid)
+        try:
+            while child.poll() is None:
+                now = time.monotonic()
+                wake = deadline
+                if memory and memory.due is not None and deadline is None:
+                    memory.tick(now)
+                    wake = memory.due
+                delay = None if wake is None else max(0, wake - time.monotonic())
+                if not self.d.pending_events():
+                    read, _, _ = select.select([self.d.fileno(), fd], [], [], delay)
+                    if fd in read:
+                        break
+                changed = False
+                while self.d.pending_events():
+                    event = self.d.next_event()
+                    if event.type == self.x.PropertyNotify and event.atom == self.clients:
+                        changed = True
+                if changed or (deadline is not None and time.monotonic() >= deadline):
+                    if self.visible():
+                        if shown_at is None:
+                            shown_at = time.monotonic()
+                            if memory:
+                                memory.start(shown_at)
+                        seen, deadline = True, None
+                    elif seen and deadline is None:
+                        now = time.monotonic()
+                        # Allow a splash screen to hand off. Once stable, only debounce
+                        # a short destroy/map pair before saving the guest.
+                        deadline = now + (.25 if now - shown_at >= 5 else 2)
+                    elif deadline is not None and time.monotonic() >= deadline:
+                        break
+        finally:
+            os.close(fd)
+        if not seen:
+            raise Problem(tr('No RemoteApp window opened. Check the alias, account and certificate.',
+                             '앱 창이 열리지 않았습니다. 게시된 별칭, 계정과 인증서를 확인하세요.'))
+
+
+def remote(data, password, windows, vm):
+    memory = GuestMemory(vm, guard_path(data['uuid']))
+    command = ['/usr/bin/setpriv', '--pdeathsig', 'TERM', '--', *client_args(data)]
+    child = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, start_new_session=True)
+    try:
+        with child.stdin:
+            child.stdin.write((password + '\n').encode())
+        windows.watch(child, memory)
+    finally:
+        memory.close()
+        if child.poll() is None:
+            child.terminate()
+            try:
+                child.wait(5)
+            except subprocess.TimeoutExpired:
+                child.kill()  # only the local RDP client
+        child.wait()
+        if memory.target < memory.base:
+            memory.close()
+            if memory.target < memory.base:
+                raise Problem(tr('Could not restore the VM memory target. Check the guest before restarting.',
+                                 'VM의 메모리 할당량을 복원하지 못했습니다. 다음 실행 전에 할당량을 확인하세요.'))
+
+
+@contextmanager
+def interrupted():
+    # Closing the control pipe delegates cleanup to the independent unit.
+    signals = (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)
+    class Cancelled(BaseException):
+        # A cancellation must pass through best-effort libvirt probes.
+        pass
+
+    def stop(*_):
+        for sig in signals:
+            signal.signal(sig, signal.SIG_IGN)
+        raise Cancelled()
+    handlers = {sig: signal.signal(sig, stop) for sig in signals}
+    try:
+        yield signals
+    except Cancelled:
+        raise Problem(tr('Launch cancelled.', '실행을 취소했습니다.')) from None
+    finally:
+        for sig, handler in handlers.items():
+            signal.signal(sig, handler)
+
+
+def finish(vm):
+    # Save RAM to disk and release QEMU. Never destroy a guest with unsaved documents.
+    try:
+        if vm.isActive():
+            if not current(vm):
+                return
+            vm.managedSave(0)
+        if not vm.isActive():
+            return
+    except Exception:
+        pass
+    try:
+        if vm.isActive():
+            if not current(vm):
+                return
+            vm.shutdown()
+        for _ in range(45):
+            if not vm.isActive():
+                return
+            time.sleep(1)
+    except Exception:
+        pass
+    try:
+        if vm.isActive():
+            if not current(vm):
+                return
+            vm.suspend()  # even a failed save must not leave a guest using CPU unattended
+        else:
+            return
+    except Exception:
+        pass
+    raise Problem(tr('Windows may still be running. Check the dedicated VM in Virtual Machine Manager.',
+                     'Windows가 실행 중일 수 있습니다. 가상 머신 관리자에서 전용 VM을 확인하세요.'))
+
+
+def guard_path(key):
+    key = str(uuid.UUID(key))
+    return Path(os.environ['XDG_RUNTIME_DIR']) / ('delay-winapp-' + key)
+
+
+def own(vm, path):
+    # This runs in the transient unit, not in the killable GUI. Even if the
+    # launcher dies inside create(), we still learn which instance we own.
+    vm.create()
+    try:
+        ident = vm.ID()
+        if ident < 0:
+            raise Problem('No active domain ID')
+        (path / 'instance').write_text(str(ident))
+    except BaseException:
+        finish(vm)
+        raise
+    return ident
+
+
+def release(conn, key, path):
+    marker = path / 'instance'
+    if not marker.exists():
+        return
+    ident = int(marker.read_text())
+    vm = conn.lookupByUUIDString(key)
+    if ident < 0 or vm.ID() != ident or not vm.isActive():
+        return
+    try:
+        saved = path / 'balloon'
+        if saved.exists() and current(vm):
+            state = json.loads(saved.read_text())
+            if state['id'] == ident:
+                mem = GuestMemory(vm)
+                mem.old_period = state['period']
+                if not state.get('resize', True):
+                    mem.close()  # only the polling period was changed
+                    return
+                mem.base = state['base']
+                # A live resize is asynchronous. Don't snapshot a half-inflated
+                # balloon or lose RAM on every subsequent managed-save cycle.
+                if vm.memoryStats().get('actual') == mem.base:
+                    mem.target = mem.base
+                mem.close()
+                if mem.target < mem.base:
+                    mem.close()
+                from xml.etree import ElementTree
+                deadline = time.monotonic() + 2
+                delay = .025
+                while mem.target == mem.base and time.monotonic() < deadline:
+                    if vm.memoryStats().get('actual') == mem.base:
+                        # libvirt can lag behind QMP until the coalesced balloon
+                        # event arrives. Its XML is persisted with managedSave.
+                        cur = ElementTree.fromstring(vm.XMLDesc(0)).find('currentMemory')
+                        if cur is None or cur.get('unit', 'KiB') != 'KiB' or int(cur.text) == mem.base:
+                            break
+                    time.sleep(delay)
+                    delay = min(delay * 2, .15)
+                else:
+                    raise Problem('Failed to restore VM memory')
+    finally:
+        finish(vm)
+
+
+def service(key, stop):
+    import libvirt
+    key = str(uuid.UUID(key))
+    path = guard_path(key)
+    if (str(path) != os.getenv('RUNTIME_DIRECTORY') or not os.getenv('INVOCATION_ID') or
+            path.stat().st_uid != os.getuid() or path.stat().st_mode & 0o077):
+        raise Problem('Private runtime directory required')
+    if stop and not (path / 'instance').exists():
+        return
+    conn = libvirt.open('qemu:///session')
+    try:
+        if stop:
+            release(conn, key, path)
+            return
+        if select.select([0], [], [], 0)[0]:
+            return  # control pipe closed before service startup
+        ident = own(domain(conn, {'uuid': key}), path)
+    finally:
+        conn.close()
+    try:
+        os.write(1, f'{ident}\n'.encode('ascii'))
+    except BrokenPipeError:
+        return  # The launcher was killed while starting the guest.
+    # No timers, Python runtime, libvirt or Qt in the waiting process. EOF on
+    # this anonymous pipe, including SIGKILL of the launcher, runs ExecStopPost.
+    os.execl('/usr/bin/cat', 'cat')
+
+
+@contextmanager
+def guarded(vm, data):
+    key = str(uuid.UUID(data['uuid']))
+    unit = 'delay-winapp-' + key
+    program = str(Path(__file__).resolve())
+    if not re.fullmatch(r'/[A-Za-z0-9_./+-]+', program):
+        raise Problem('Invalid launcher path')
+    args = ['/usr/bin/systemd-run', '--user', '--quiet', '--collect', '--wait', '--pipe',
+            '--service-type=exec', '--unit=' + unit, '--property=RuntimeDirectory=' + unit,
+            '--property=RuntimeDirectoryMode=0700', '--property=TimeoutStopSec=5min',
+            '--property=ExecStopPost=' + program + ' --release ' + key,
+            '--', program, '--guard', key]
+    failure = tr('VM supervision or state save failed. Check the dedicated VM.',
+                 'VM 감시 또는 상태 저장에 실패했습니다. 전용 VM을 확인하세요.')
+    live = None
+    with subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          start_new_session=True) as guard:
+        try:
+            line = guard.stdout.readline(32)
+            if not line.strip().isdigit():
+                raise Problem(failure)
+            fresh = vm.connect().lookupByUUIDString(key)
+            if fresh.ID() != int(line) or not fresh.isActive():
+                raise Problem(failure)
+            live = fresh
+            yield live
+        finally:
+            guard.stdin.close()
+            if guard.wait() != 0 or (live is not None and live.isActive() and current(live)):
+                raise Problem(failure)
+
+
+def session(vm, data, password, windows):
+    if not password or '\n' in password or '\r' in password:
+        return
+    if windows.visible() or vm.isActive() or vm.autostart():
+        raise Problem(tr('The app or VM is already active.', '이미 실행 중인 앱이나 VM입니다.'))
+    with interrupted(), guarded(vm, data) as live:
+        ready(live, data['port'])
+        if not current(live):
+            raise Problem(tr('The VM session changed.', 'VM 실행 세션이 변경됐습니다.'))
+        remote(data, password, windows, live)
+
+
+def prompt():
+    # A short-lived Qt process returns only the credential through an inherited
+    # anonymous socket. The active session keeps no GUI, timer or clipboard service.
+    parent, child = socket.socketpair()
+    with parent, child:
+        with subprocess.Popen([sys.executable, '-I', __file__, '--prompt-fd', str(child.fileno())],
+                              stdin=subprocess.DEVNULL, pass_fds=(child.fileno(),)) as proc:
+            child.close()
+            with parent.makefile('rb') as stream:
+                result = stream.read(4097)
+            if proc.wait() != 0 or len(result) > 4096:
+                raise Problem(tr('Windows sign-in failed.', 'Windows 로그인을 시작할 수 없습니다.'))
+            return result.decode()
+
+
+def ask(q, fd):
+    if fd < 3:
+        raise ValueError()
+    with socket.socket(fileno=fd) as channel:
+        if channel.family != socket.AF_UNIX or channel.getsockopt(socket.SOL_SOCKET, socket.SO_TYPE) != socket.SOCK_STREAM:
+            raise ValueError()
+        pw, ok = q.QInputDialog.getText(None, 'Photoshop', tr('Windows password', 'Windows 암호'),
+                                        q.QLineEdit.Password)
+        if ok:
+            channel.sendall(pw.encode())
+
+
+def run(data, check):
+    import libvirt
+    if not all(os.access('/usr/bin/' + n, os.X_OK) for n in ('systemd-run', 'setpriv', 'cat')):
+        raise Problem(tr('VM supervision is unavailable.', 'VM 감시 도구가 필요합니다.'))
+    if not shutil.which('xfreerdp3') or not os.access('/dev/kvm', os.R_OK | os.W_OK):
+        raise Problem(tr('FreeRDP 3 and KVM access are required.', 'FreeRDP 3와 KVM 접근 권한이 필요합니다.'))
+    runtime = Path(os.environ['XDG_RUNTIME_DIR'])
+    if runtime.stat().st_uid != os.getuid() or runtime.stat().st_mode & 0o077:
+        raise Problem(tr('Check XDG_RUNTIME_DIR permissions.', 'XDG_RUNTIME_DIR 권한을 확인하세요.'))
+    with (runtime / ('delay-winapp-' + data['uuid'] + '.lock')).open('a') as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise Problem(tr('Photoshop is already opening or running.', 'Photoshop을 이미 실행 중입니다.'))
+        conn = libvirt.open('qemu:///session')
+        try:
+            vm = domain(conn, data)
+            if check:
+                print('OK · VM offline · autostart disabled')
+                return
+            windows = Windows()
+            try:
+                session(vm, data, prompt(), windows)
+            finally:
+                windows.d.close()
+        finally:
+            conn.close()
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument('--check', action='store_true')
+    group.add_argument('--setup', action='store_true')
+    group.add_argument('--prompt-fd', type=int, help=argparse.SUPPRESS)
+    group.add_argument('--guard', help=argparse.SUPPRESS)
+    group.add_argument('--release', help=argparse.SUPPRESS)
+    args = parser.parse_args()
+    if args.guard is not None or args.release is not None:
+        try:
+            service(args.guard or args.release, args.release is not None)
+            return 0
+        except Exception:
+            print('VM lifecycle operation failed', file=sys.stderr)
+            return 1
+    def gui():
+        from PySide6 import QtWidgets as q
+        gui.app = q.QApplication.instance() or q.QApplication([sys.argv[0]])
+        gui.app.setApplicationName('DelayOS')
+        return q
+    try:
+        if args.prompt_fd is not None:
+            ask(gui(), args.prompt_fd)
+            return 0
+        data = {}
+        if CONFIG.exists():
+            try:
+                data = json.loads(CONFIG.read_text())
+            except ValueError:
+                if not args.setup:
+                    raise Problem(tr('Open VM settings again.', 'VM 설정을 다시 여세요.'))
+        if args.setup or (not CONFIG.exists() and not args.check):
+            data = configure(gui(), data if isinstance(data, dict) else {})
+            if not args.setup and data:
+                # Drop the configuration UI before launching the first app, too.
+                os.execl(sys.executable, sys.executable, '-I', __file__)
+            return 0
+        run(validate(data), args.check)
+    except Exception as e:
+        msg = str(e) if isinstance(e, Problem) else tr(
+            'Check the local libvirt session, KVM, XWayland and the dedicated Windows VM.',
+            '로컬 libvirt 세션, KVM, XWayland와 전용 Windows VM을 확인하세요.')
+        if not args.check and args.prompt_fd is None and (os.getenv('WAYLAND_DISPLAY') or os.getenv('DISPLAY')):
+            q = gui()
+            q.QMessageBox.warning(None, 'DelayOS', msg)
+        else:
+            print(msg, file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

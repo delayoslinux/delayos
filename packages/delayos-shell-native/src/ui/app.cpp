@@ -7,6 +7,7 @@
 #include "gfx/image.h"
 #include "gfx/text.h"
 #include "ui/theme.h"
+#include "ui/surface.h"
 #include "ui/window.h"
 #include <clocale>
 #include <csignal>
@@ -92,7 +93,7 @@ bool init(int, char **, const char *domain) {
 
 int run() {
     Loop &loop = Loop::get();
-    loop.defer([] { malloc_trim(0); });
+    Surface::after_first_frame([] { malloc_trim(0); });
     int rc = loop.run();
     // windows the app still owns are its own business; the Wayland objects go with the process
     return rc;

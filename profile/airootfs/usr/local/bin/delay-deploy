@@ -1012,7 +1012,9 @@ cmd_recovery() {
       else
         echo "복구 파티션이 없습니다.$( [[ -n $avail ]] && echo " 만들기: sudo $PROG recovery create /")"
         return 1
-      fi ;;
+      fi
+      # No pending recovery update is a successful status check.
+      return 0 ;;
     create)
       need_root
       re_create "${pos[0]:-/}" "$img" || return

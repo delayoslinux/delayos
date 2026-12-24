@@ -31,8 +31,8 @@ index 48d8b78..54b19d1 100644
 +#include <linux/fs_struct.h>
 +#include <linux/version.h>
  
- #include <linux/clk.h>
- #include <linux/device.h>
+ #if defined(NV_SEQ_READ_ITER_PRESENT)
+ #include <linux/seq_file.h>
 @@ -439,7 +441,18 @@ static void nv_get_pci_sysfs_config
                     NV_PCI_SLOT_NUMBER(pci_dev));
      if (ret > 0 && ret < sizeof(filename))

@@ -249,6 +249,24 @@ if [[ -w $S/kernel/mm/lru_gen/min_ttl_ms ]]; then
   if (( RAM_MB >= 1536 )); then echo 1000; else echo 0; fi > "$S/kernel/mm/lru_gen/min_ttl_ms" 2>/dev/null
 fi
 
+# On small machines avoid synchronous huge-page compaction on application faults.
+# Never turn THP on when the kernel disabled it. Explicit boot options take priority.
+small_memory_thp() {
+  local thp=$S/kernel/mm/transparent_hugepage arg current
+  (( RAM_MB > 0 && RAM_MB <= 4096 )) || return 0
+  for arg in "${cmdline[@]}"; do
+    case $arg in transparent_hugepage=*|thp_anon=*|thp_defrag=*) return 0 ;; esac
+  done
+  [[ -r $thp/enabled && -w $thp/enabled ]] || return 0
+  current=$(<"$thp/enabled")
+  [[ $current == *'[always]'* && $current == *madvise* ]] || return 0
+  if ! echo madvise > "$thp/enabled" 2>/dev/null; then return 0; fi
+  if [[ -w $thp/defrag && -r $thp/defrag && $(<"$thp/defrag") == *'[defer+madvise]'* ]]; then
+    echo defer > "$thp/defrag" 2>/dev/null || :
+  fi
+}
+small_memory_thp
+
 # Opt 19, opt-in memory settings (each needs a measurement on the PC itself, so none is on by default).
 # Touch the file and reboot; remove it and reboot to go back.
 #   /etc/delayos/mthp      anonymous 16 KiB and 64 KiB "multi-size" huge pages (kernel 6.8+) next to the 2 MB ones:

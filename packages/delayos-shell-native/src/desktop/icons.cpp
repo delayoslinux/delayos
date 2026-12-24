@@ -14,6 +14,7 @@
 #include "bus/bus.h"
 #include "desktop/desktop.h"
 #include "desktop/files.h"
+#include "desktop/positions.h"
 #include "gfx/image.h"
 #include "gfx/text.h"
 #include "monitor/monitor.h"
@@ -307,16 +308,14 @@ public:
         int R = rows();
         int c = std::max(0, int((x - kPad) / cell_w())), r = std::clamp(int((y - kPad) / cell_h()), 0, R - 1);
         mkdir((settings::config_dir() + "/delayos").c_str(), 0755);
-        auto taken = [this](int cc, int rr, const std::string &self) {
-            for (auto &o : e_) if (o->file != self && o->col == cc && o->row == rr) return true;
-            return false;
-        };
-        for (auto &n : names) {
-            while (taken(c, r, n)) { if (++r >= R) { r = 0; c++; } }
-            config::set(kPos, "Positions", n, std::to_string(c) + "," + std::to_string(r));
-            for (auto &o : e_) if (o->file == n) { o->col = c; o->row = r; }
-            if (++r >= R) { r = 0; c++; }
+        DropSlots slots(c, r, R, names, e_.size());
+        for (const auto &o : e_) slots.occupy(o->file, o->col, o->row);
+        config::Values positions;
+        for (const auto &n : names) {
+            auto [col, row] = slots.next();
+            positions[position_key(n)] = std::to_string(col) + "," + std::to_string(row);
         }
+        config::set_many(kPos, "Positions", positions);
         place();
         invalidate();
     }
@@ -345,11 +344,17 @@ public:
             return used[i];
         };
         for (auto *e : order) { e->col = e->row = -1; }
-        if (sort_ < 0) {
+        if (sort_ < 0 && !order.empty()) {
+            const auto positions = config::get_group(kPos, "Positions");
+            // A stale position from a wider monitor must not allocate a huge
+            // strip or leave that icon inaccessible after changing displays.
+            const auto *output = monitor::primary();
+            int limit = output && output->lw > 0 ? std::max(1, int((output->lw - 2 * kPad) / cell_w())) : 256;
             for (auto *e : order) {
-                std::string v = config::get(kPos, "Positions", e->file);
+                auto it = positions.find(position_key(e->file));
                 int c, r;
-                if (sscanf(v.c_str(), "%d,%d", &c, &r) == 2 && c >= 0 && r >= 0 && r < R && !slot(c, r)) {
+                if (it != positions.end() && read_cell(it->second, c, r) &&
+                    c >= 0 && c < limit && r >= 0 && r < R && !slot(c, r)) {
                     e->col = c; e->row = r; slot(c, r) = 1;
                 }
             }
@@ -647,8 +652,8 @@ public:
         if (rename(from.c_str(), to.c_str())) return;
         files::did_rename(from, to);
         // the icon keeps its place under the new name
-        std::string pos = config::get(kPos, "Positions", edit_file_);
-        if (!pos.empty()) config::set(kPos, "Positions", name, pos);
+        std::string pos = config::get(kPos, "Positions", position_key(edit_file_));
+        if (!pos.empty()) config::set(kPos, "Positions", position_key(name), pos);
     }
 
 
@@ -661,9 +666,14 @@ public:
         if (!taken) {
             mkdir((settings::config_dir() + "/delayos").c_str(), 0755);   // first save on a fresh (or live) home
             // dragging switches to manual placement (Plasma does the same); every position is kept
-            if (sort_ >= 0) { for (auto &o : e_) config::set(kPos, "Positions", o->file, std::to_string(o->col) + "," + std::to_string(o->row));
-                              config::set(kRc, kGroup, "sortMode", "-1"); sort_ = -1; }
-            config::set(kPos, "Positions", e.file, std::to_string(c) + "," + std::to_string(r));
+            config::Values positions;
+            if (sort_ >= 0) {
+                for (auto &o : e_)
+                    positions[position_key(o->file)] = std::to_string(o->col) + "," + std::to_string(o->row);
+            }
+            positions[position_key(e.file)] = std::to_string(c) + "," + std::to_string(r);
+            if (config::set_many(kPos, "Positions", positions) && sort_ >= 0 &&
+                config::set(kRc, kGroup, "sortMode", "-1")) sort_ = -1;
         }
         place();
         invalidate();
