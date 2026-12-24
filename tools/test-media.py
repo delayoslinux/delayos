@@ -134,6 +134,46 @@ class Media(unittest.TestCase):
         self.assertEqual(list(self.path.glob('*.tmp')), [])
         self.assertEqual(list(self.path.glob('*.bcj')), [])
 
+    def test_installed_targets_excluded_before_sync(self):
+        # Both full installs and on-demand language installs share the same live-only
+        # dependency case. The mock refuses an explicit request for that target.
+        script = (here.parent / 'profile/airootfs/usr/lib/delayos/delay-medium').read_text()
+        body = script[script.index('missing() {'):script.index('\nonline() {')]
+        body = body.replace('/$STAGE_REL', '$STAGE_REL').replace('/var/lib/', '$PWD/var/lib/')
+        code = r"""
+set -eu
+STAGE_REL=$PWD/stage
+LOG=$PWD/log
+PENDING=$PWD/pending
+REPO_NAME=delayos-medium
+mkdir -p stage/pkgs
+printf 'in-live\neditor\n' > stage/pkgs/install.list
+say() { :; }
+systemctl() { return 2; }
+wanted() { cat "$1"; }
+pacman() {
+    if [[ $1 == -T ]]; then
+        if [[ ! -f installed ]]; then echo editor; return 127; fi
+        return 0
+    fi
+    echo "$*" >> sync
+    [[ " $* " != *" in-live "* && " $* " == *" --needed editor "* ]] || return 1
+    touch installed
+}
+""" + body + r"""
+set +e
+cmd_install
+cmd_install
+rm -f installed
+cmd_install_pkgs in-live editor
+cmd_install_pkgs in-live editor
+"""
+        subprocess.run(['bash', '-c', code], cwd=self.path, check=True)
+        self.assertFalse((self.path / 'pending').exists())
+        sync = (self.path / 'sync').read_text().splitlines()
+        self.assertEqual(len(sync), 2)
+        self.assertTrue(all(line.endswith('--needed editor') for line in sync))
+
     def test_offline_package_closure(self):
         for suffix in ('.xz', '.zst', ''):
             with self.subTest(suffix=suffix), tempfile.TemporaryDirectory() as work:
