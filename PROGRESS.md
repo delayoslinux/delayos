@@ -2,24 +2,26 @@
 
 ## 2026-12-24 · Linux 7.4 and offline recovery
 
-[The published beta](https://github.com/delayoslinux/delayos/releases/tag/v2026.12.17-beta) uses Linux 7.3.9. The Korean 7.4 gaming ISO below is a local test build. The [compact media guide](tools/compact/README.md) describes how to prepare and verify this layout.
+[The published beta](https://github.com/delayoslinux/delayos/releases/tag/v2026.12.17-beta) uses Linux 7.3.9. The 7.4 images below are local test builds with a shared payload and different default languages. The [compact media guide](tools/compact/README.md) describes how to prepare and verify this layout.
 
-| Local build | Value |
+| Test image | SHA-256 |
 |---|---|
-| File | `delayos-2026.12.24-ko-7.4-gaming-x86_64.iso` |
-| Size | 1,995,243,520 bytes, 4,756,480 bytes below the 2 GB limit |
-| SHA-256 | `395046d4d3a42e943c17e6653238b8eaf522b50afc89b5a3393312fd0ecf1c07` |
-| Live and installed kernel | `7.4.0-1-delayos` |
-| Offline anti-cheat cache | Signed 7.3.9-1 kernel and matching NVIDIA open module. The separate 7.4 EAC build remains under test. |
+| `delayos-2026.12.24-ko-7.4-gaming-x86_64.iso` | `fd4f7e01741c40e510e56a0213ac3c982deef408473aea91dd674d79b0464778` |
+| `delayos-2026.12.24-global-7.4-gaming-x86_64.iso` | `aab17d63f90baf4f0f20c9aa333f053f264efc36dd6e0bd157e147020f6eb791` |
 
-### Boot and installation
+Each file is 1,995,243,520 bytes, leaving 4,756,480 bytes below 2 GB. The live desktop, installed system and recovery use `7.4.0-1-delayos`. The separate offline anti-cheat cache still has the signed 7.3.9-1 kernel and matching NVIDIA open module. The general and EAC 7.4 recipes build with BORE and BBRv3. The NVIDIA 580 and open modules, xpadneo and v4l2loopback also built locally.
 
-- Booted the ISO in QEMU with UEFI optical media and 7 GiB of RAM, then with legacy BIOS, emulated USB storage and 3.5 GiB. Both reached the Korean installer. The captured live boot frames showed no green systemd status lines. The Windows app VM launcher is removed.
-- Installed offline on an empty 80 GiB virtual disk through the UEFI installer. The installed package database contained Steam, Wine Staging, Wine Mono and Gecko, Proton, GameMode, Gamescope and MangoHud. No deferred package list remained.
-- Detached the ISO and booted the installed system to the login screen and the independent `DELAYOS-RE` partition to its Korean recovery menu on separate disk overlays. Reset and data restoration were outside this test.
-- Reconstructed 59 files and checked the recovery kernel reference, gaming runtime, 50 package archives and 24 requested packages. The Windows setup tests passed 136 checks on this image.
-- Mounted the live filesystem with 1 GiB on PC/qemu64 and Q35/KVM and with 2 GiB on Q35/Nehalem using direct kernel boot. These checks end before the desktop starts.
-- Verified the general kernel and GRUB EFI signatures against the project certificate. Physical Secure Boot, graphics drivers, game compatibility and input latency still require hardware tests. The general and EAC 7.4 builds include BORE and BBRv3. The NVIDIA 580 and open modules, xpadneo and v4l2loopback also built locally.
+### Boot and recovery
+
+- Both images passed signature and EFI partition checks, the Windows setup suite (136 checks each), and direct kernel mount checks at 1 GiB and 2 GiB. QEMU reached both UEFI installer screens. Each 124-second capture had zero frames with green service status lines.
+- Safe graphics asks UEFI for a 1024×768 framebuffer after leaving GRUB. The BIOS menu uses VESA. In both cases VT1 stays graphical and the other consoles remain available. This fixes a scrambled virtual display and exposed status messages seen in testing.
+- The recovery menu uses the existing DRM driver and a small set of pre-rendered characters. It supports the keyboard and mouse, shows the target system, and retains the previous text menu on F8. The recovery tools and default cancellation of destructive prompts are unchanged.
+- The recovery tests used isolated copies of an installed disk. A clean check reported 1,179 packages and zero damaged files. A second copy with one file changed was repaired using an exact package from the local cache. A follow-up check passed, and restoring the pre-repair snapshot brought back the same file difference.
+
+### Additional VM tests during development
+
+- An earlier build with the same live filesystem completed an offline BIOS installation at 1,152 MiB and booted without its USB medium. Both UEFI installations reached the desktop and opened 13 built-in apps per language. The Windows VM launcher remains removed.
+- 32-bit and 64-bit Windows test programs ran under Wine and Proton. Proton logged a missing `amdxcffx64.dll`. No hardware Vulkan device was available. The tests do not establish game, online anti-cheat, physical GPU, motherboard or sub-millisecond latency compatibility.
 
 ### Earlier initramfs measurements
 
@@ -39,6 +41,7 @@ Run from the repository root on Arch Linux. These tests use fixtures. They do no
 bash tools/content-pkgs.sh check
 bash tools/test-delay-hwtier.sh
 python3 -IB tools/test-media.py
+python3 -IB recovery/ui/test-ui.py
 dotnet run -c Release --project windows-setup/DelayOS.Setup.Tests
 ```
 

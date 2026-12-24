@@ -53,3 +53,13 @@ python3 -IB tools/verify-iso.py /build/compact/image/*.iso --compact-reader /bui
 ```
 
 Before release, boot the actual ISO through BIOS and UEFI. Test offline installation on a disposable disk. Remove the medium, boot the installed system, check for deferred packages in `/var/lib/delay/medium-pending` and start the installed recovery environment. Secure Boot, input latency, GPU support and individual games require separate tests.
+
+## Check the Korean and global images together
+
+After checking each image independently, run the pair check with the Korean file first.
+
+```sh
+python3 -IB tools/compact/check-pair.py out/ko/*.iso out/global/*.iso
+```
+
+It reads the boot configurations, checks the default and alternate languages, and requires matching build dates, package lists and payload manifests. It also checks the size and safe graphics settings of each file. The full verifier must still read and validate the actual payload of both files. Test safe graphics from the boot menu as well as the default entry.

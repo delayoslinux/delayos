@@ -50,7 +50,15 @@ class Media(unittest.TestCase):
                    'do_firmware', 'do_continue', 'do_poweroff']
         harness = """set -eu
         t() { printf '%s' "$1"; }
+        graphic() { [[ $mode == graphics ]]; }
+        UI=fixture_ui
+        fixture_ui() {
+            [[ $1 == --home && $2 == test && $3 == "$continue_id" ]] || exit 5
+            printf '%s' "$selnum"
+        }
         D() { printf '%s' "$selnum"; }
+        mode=$2
+        continue_id=$3
         W=74
         SYS_NAME=test
         selnum=$1
@@ -61,9 +69,12 @@ class Media(unittest.TestCase):
             program = harness + 'main_menu() {' + body + '\n}\nmain_menu\n'
             expected = actions if efi else [x for x in actions if x != 'do_firmware']
             for number, action in enumerate(expected, 1):
-                result = subprocess.check_output(['bash', '-c', program, 'fixture', str(number)],
-                                                 timeout=3, text=True)
-                self.assertEqual(result.strip(), action)
+                for mode in ('graphics', 'text'):
+                    with self.subTest(efi=efi, mode=mode, action=action):
+                        result = subprocess.check_output(
+                            ['bash', '-c', program, 'fixture', str(number), mode,
+                             str(expected.index('do_continue') + 1)], timeout=3, text=True)
+                        self.assertEqual(result.strip(), action)
 
     def test_gaming_runtime(self):
         usr = self.path / 'usr'

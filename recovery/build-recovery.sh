@@ -97,6 +97,7 @@ grep -qF '!usr/lib/firmware/ene-ub6250/' "$P/pacman.conf" || die "Cannot apply r
 rm -f "$WORK/re-firmware.conf"
 for t in "${TOOLS[@]}"; do install -Dm755 "$REPO/profile/airootfs/usr/local/bin/$t" "$P/airootfs/usr/local/bin/$t"; done
 install -Dm755 "$REPO/$SYSFILES" "$P/airootfs/usr/local/bin/delay-sysfiles"
+bash "$HERE/ui/build.sh" "$P/airootfs"
 # a checkout on Windows may carry CRLF
 find "$P" -type f ! -name '*.sfs' -exec sed -i 's/\r$//' {} +
 if [[ $RE_KERNEL != linux-delayos ]]; then

@@ -80,7 +80,7 @@ fi
 # ---------------------------------------------------------------- host setup
 log "Preparing build host"
 grep -q '^\[multilib\]' /etc/pacman.conf || printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' >> /etc/pacman.conf
-pacman -Syu --noconfirm --needed archiso git base-devel sudo python
+pacman -Syu --noconfirm --needed archiso git base-devel sudo python freetype2 noto-fonts-cjk libdrm
 mkdir -p "$WORK" "$OUT" "$LOCALREPO"
 # Build AUR packages with the same flags the ISO ships for users
 install -Dm644 "$HERE/profile/airootfs/etc/makepkg.conf.d/delayos.conf" /etc/makepkg.conf.d/delayos.conf
@@ -870,12 +870,12 @@ log "Flavor: $FLAVOR"
 for f in $(grep -rl 'archisobasedir' "$PROFILE/efiboot" "$PROFILE/syslinux" "$PROFILE/grub"); do
   sed -i "s/archisosearchuuid=%ARCHISO_UUID%/& $LIVE_OPTS/" "$f"
 done
-# Safe mode (docs/ko/compatibility.md): firmware framebuffer only (nomodeset), no splash, for GPUs or
+# Safe mode (docs/ko/compatibility.md): firmware framebuffer only (nomodeset), quiet splash, for GPUs or
 # firmware the drivers cannot bring up (black screen, hang at the logo). The desktop then runs in
 # the light software-rendering mode (delay-render-detect). BIOS: an extra syslinux entry (menu:
 # Tab/arrow keys while it starts); UEFI: tools/iso-secureboot.sh adds the same to its GRUB menu.
-SAFE_OPTS=$(echo " $LIVE_OPTS " | sed -e 's/ quiet / /; s/ splash / /; s/ plymouth.use-simpledrm / /' \
-  -e 's/ i915.modeset=1 / /; s/ amdgpu.modeset=1 / /'); SAFE_OPTS="${SAFE_OPTS# }nomodeset"
+SAFE_OPTS=$(echo " $LIVE_OPTS " | sed -e 's/ i915.modeset=1 / /; s/ amdgpu.modeset=1 / /')
+SAFE_OPTS="${SAFE_OPTS# }nomodeset fbcon=vc:2-63"
 f="$PROFILE/syslinux/archiso_sys-linux.cfg"
 if [[ -f $f ]] && ! grep -q '^LABEL delaysafe' "$f"; then
   # archiso 92 named the entry "LABEL arch" (was "arch64") and ends APPEND with %KERNEL_PARAMS%: both forms
@@ -954,7 +954,7 @@ if [[ -f $main_entry ]]; then
   # safe graphics (nomodeset) as in the BIOS menu, for an ISO without the signed GRUB (tools/iso-secureboot.sh
   # has its own safe entry); sorts right after the Korean one
   if grep -qF -- "$LIVE_OPTS" "$main_entry"; then
-    LIVE_OPTS="$LIVE_OPTS" SAFE_OPTS="$SAFE_OPTS" perl -pe 's/^title .*/title    Start DelayOS (safe graphics)/;
+    LIVE_OPTS="$LIVE_OPTS" SAFE_OPTS="$SAFE_OPTS video=efifb:1024x768" perl -pe 's/^title .*/title    Start DelayOS (safe graphics)/;
       s/\Q$ENV{LIVE_OPTS}\E/$ENV{SAFE_OPTS}/ if /^options/' "$main_entry" > "$E/01-archiso-x-safe.conf"
   else
     warn "systemd-boot: live options not found in $(basename "$main_entry") (no safe-graphics entry added)"

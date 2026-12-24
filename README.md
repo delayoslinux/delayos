@@ -20,7 +20,7 @@ The general and anti-cheat kernel recipes in this tree target `7.4.0-1`. The dow
 
 - The full edition includes Steam, Wine, Proton, GameMode, Gamescope and MangoHud. Wine and Proton run Windows games without a dedicated Windows guest.
 - Release builds check the recovery environment, offline packages and the gaming runtime and enforce a maximum of 2,000,000,000 bytes per ISO. See [testing progress](PROGRESS.md) for outstanding checks.
-- The Korean [compact ISO](tools/compact/README.md) is 1,995,243,520 bytes. Virtual PCs reached the desktop with UEFI and BIOS. After an offline UEFI install, both the login screen and the recovery menu booted from disk. This test build uses Linux 7.4 by default and includes a 7.3.9 offline anti-cheat kernel.
+- The [Korean and global 7.4 test images](PROGRESS.md) each fit in 1,995,243,520 bytes. Both include offline gaming packages and a separate graphical recovery environment with a text fallback. The normal kernel is 7.4. The optional offline anti-cheat cache is still 7.3.9. See the [compact media guide](tools/compact/README.md).
 
 ## Download (no build needed)
 

@@ -26,6 +26,28 @@ for path in EFI/DelayOS/grub.cfg boot/grub/grub.cfg boot/grub/loopback.cfg boot/
  chmod u+w "$m/iso/$path"
  sed -i "s/$old/$new/g;s/${old_day//-/[.]}/$version/g" "$m/iso/$path"
 done
+# Older seeds left safe graphics without a video handoff inside the nested
+# menu. Keep the current GOP mode so simpledrm uses the displayed resolution.
+grub="$m/iso/EFI/DelayOS/grub.cfg"
+grep -q -- '--id delayos-safe {' "$grub"
+if ! grep -A1 -- '--id delayos-safe {' "$grub" | grep -q 'set gfxpayload=keep'; then
+    sed -i '/--id delayos-safe {/a\        set gfxpayload=keep' "$grub"
+fi
+# Older safe entries have no quiet splash. Reapply it once on both boot paths.
+# The EFI stub must select the framebuffer mode again after the GRUB menu.
+# Keep text VTs 2 onward available for maintenance.
+for cfg in "$grub" "$m/iso/boot/syslinux/archiso_sys-linux.cfg"; do
+    grep -Eq '^[[:space:]]*(linux|APPEND) .* nomodeset( |$)' "$cfg"
+    if ! grep -Eq ' nomodeset( .*)? fbcon=vc:2-63( |$)' "$cfg"; then
+        sed -i '/ nomodeset/ {
+            / quiet /!s/ systemd.show_status=/ quiet splash plymouth.use-simpledrm systemd.show_status=/
+            s/ nomodeset/ nomodeset fbcon=vc:2-63/
+        }' "$cfg"
+    fi
+done
+if ! grep -q ' nomodeset .*video=efifb:1024x768' "$grub"; then
+    sed -i '/ nomodeset/s/ nomodeset/ nomodeset video=efifb:1024x768/' "$grub"
+fi
 # Esc, safe graphics and the alternate language stay available. The hidden
 # BIOS menu should not display a second logo or change video modes.
 sed -i -e 's/^UI vesamenu\.c32$/UI menu.c32/' -e '/^MENU BACKGROUND /d' \
