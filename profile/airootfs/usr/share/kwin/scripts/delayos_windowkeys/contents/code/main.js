@@ -82,8 +82,18 @@ registerShortcut("DelayOS Close Desktop", "현재 데스크톱 닫기", "Meta+Ct
     workspace.removeDesktop(cur);
 });
 
+// KWin may expose a layer surface as a normal window. Its anchors already
+// place it on the output. Moving it into the work area would centre the
+// dock, the status tray or the desktop icons on a screen change.
+function placeableApp(w) {
+    if (!w || !w.normalWindow || w.skipTaskbar || w.specialWindow || w.dock ||
+        w.desktopWindow || w.moveable === false) return false;
+    const layer = /^(desktop|delayos-(desktop-icons|bar|bar-edge|system|topbar))$/;
+    return !layer.test(w.resourceName) && !layer.test(w.resourceClass);
+}
+
 workspace.windowAdded.connect(function (w) {
-    if (!w.normalWindow || w.fullScreen || w.maximizeMode !== 0 || w.tile) return;
+    if (!placeableApp(w) || w.fullScreen || w.maximizeMode !== 0 || w.tile) return;
     const a = workspace.clientArea(KWin.PlacementArea, w), g = w.frameGeometry;
     const W = Math.min(g.width, a.width), H = Math.min(g.height, a.height);
     const centre = { x: a.x + Math.round((a.width - W) / 2), y: a.y + Math.round((a.height - H) / 2), width: W, height: H };
@@ -98,14 +108,14 @@ workspace.windowAdded.connect(function (w) {
     // a second window of the same app at the remembered place would cover the first exactly (Win+E twice, G13):
     // it is moved down and right like Windows' cascade, as long as it stays inside the work area
     const same = workspace.windowList().filter(function (o) {
-        return o !== w && o.normalWindow && o.resourceClass === w.resourceClass && o.frameGeometry.x === g.x && o.frameGeometry.y === g.y;
+        return o !== w && placeableApp(o) && o.resourceClass === w.resourceClass && o.frameGeometry.x === g.x && o.frameGeometry.y === g.y;
     });
     if (!same.length) return;
     let x = g.x, y = g.y;
     for (let i = 0; i < 8; i++) {
         x += 32; y += 32;
         if (x + g.width > a.x + a.width || y + g.height > a.y + a.height) { x = a.x + 16 * (i + 1); y = a.y + 16 * (i + 1); }
-        const taken = workspace.windowList().some(function (o) { return o !== w && o.normalWindow && o.frameGeometry.x === x && o.frameGeometry.y === y; });
+        const taken = workspace.windowList().some(function (o) { return o !== w && placeableApp(o) && o.frameGeometry.x === x && o.frameGeometry.y === y; });
         if (!taken) break;
     }
     if (x + g.width <= a.x + a.width && y + g.height <= a.y + a.height) w.frameGeometry = { x: x, y: y, width: g.width, height: g.height };
@@ -115,7 +125,7 @@ workspace.windowAdded.connect(function (w) {
 // stayed larger than the screen with its title buttons off screen, G14; Calculator at 150 % reached under the
 // dock, K4) is made to fit and centred; one that cannot become that small (its minimum size) is maximised
 function fitWindow(w) {
-    if (!w.normalWindow || w.fullScreen || w.maximizeMode !== 0 || w.tile || w.minimized) return;
+    if (!placeableApp(w) || w.fullScreen || w.maximizeMode !== 0 || w.tile || w.minimized) return;
     const a = workspace.clientArea(KWin.PlacementArea, w), g = w.frameGeometry;
     if (g.x >= a.x && g.y >= a.y && g.x + g.width <= a.x + a.width && g.y + g.height <= a.y + a.height) return;
     const m = w.minSize, fw = g.width - w.clientGeometry.width, fh = g.height - w.clientGeometry.height;
