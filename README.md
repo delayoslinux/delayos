@@ -10,18 +10,27 @@
 
 # DelayOS: an Arch-based gaming desktop
 
-DelayOS is a gaming-focused distribution built on Arch Linux and KDE Plasma 6 (Wayland). It ships a bottom taskbar (or an optional top bar and dock), English by default with a full Korean setup one boot-menu entry away, its own apps (Notepad, Calculator, Task Manager, Snip, Files, Settings, Store, ...), and the `linux-delayos` kernel (kernel.org Linux 7.3.x with BORE and other patches).
+DelayOS is a gaming-focused distribution built on Arch Linux and KDE Plasma 6 (Wayland). It ships a bottom taskbar (or an optional top bar and dock), English by default with a full Korean setup one boot-menu entry away, its own apps (Notepad, Calculator, Task Manager, Snip, Files, Settings, Store, ...), and the `linux-delayos` kernel (kernel.org Linux 7.4 with BORE and other patches).
 
 > Status: **beta**. Features that could not be verified on real hardware (for example Fortnite through EAC Linux v2) are marked as such in the docs.
 
+## Linux 7.4 development
+
+The general and anti-cheat kernel recipes in this tree target `7.4.0-1`. The downloads below are for the earlier beta.
+
+- The [Windows app launcher](docs/en/winapp-vm.md) starts a dedicated VM on demand. RemoteApp windows are designed to appear in the taskbar and Alt+Tab. You supply Windows and Photoshop.
+- Release builds check the recovery environment, offline packages and VM tools and enforce a maximum of 2,000,000,000 bytes per ISO. See [testing progress](PROGRESS.md) for outstanding checks.
+
 ## Download (no build needed)
 
-**[Download the ISO](https://delayos.org/download/)**. Current release: **2026.12.09** (2.7 GB each). The files are served from dl.delayos.org and [SourceForge](https://sourceforge.net/projects/delayos/files/2026.12.09/) (an ISO is larger than GitHub's 2 GB release file limit). Website: [delayos.org](https://delayos.org/). Release notes: [docs/en/release-notes-2026.12.09.md](docs/en/release-notes-2026.12.09.md). Community: [Discord](https://discord.gg/pzfYzCfx6d).
+**[2026.12.17 beta release notes](https://github.com/delayoslinux/delayos/releases/tag/v2026.12.17-beta)** · [Website](https://delayos.org/) · [Discord](https://discord.gg/pzfYzCfx6d)
+
+Both images below are 2,703,818,752 bytes and run `7.3.9-1-delayos`. This beta predates the Windows VM launcher and omits the separate recovery image.
 
 | ISO | Starts in | SHA-256 |
 |---|---|---|
-| `delayos-2026.12.09-global-x86_64.iso` | English (Korean and 18 partly translated languages follow the system language) | `f677a56f75d0a7240d02789d34a14e52f3c07d1e1c22088290f0e7ab805f9816` |
-| `delayos-2026.12.09-ko-x86_64.iso` | Korean (Hangul input, Korean fonts, Asia/Seoul) | `7c12a5ea112beedbf9bcce85587964b66e168f1c293eb44ede3da7cf360e1ea4` |
+| [delayos-2026.12.17-global-x86_64.iso](https://dl.delayos.org/2026.12.17/delayos-2026.12.17-global-x86_64.iso) | English (Korean and 18 partly translated languages follow the system language) | [`902b5e9d4c909dc9e6dc1f714383d7b32eb2fc08ed5b2c0ebf3ae1e2436d4ab7`](https://dl.delayos.org/2026.12.17/delayos-2026.12.17-global-x86_64.iso.sha256) |
+| [delayos-2026.12.17-ko-x86_64.iso](https://dl.delayos.org/2026.12.17/delayos-2026.12.17-ko-x86_64.iso) | Korean (Hangul input, Korean fonts, Asia/Seoul) | [`d0abdf75584873ccf0b7a8341f2a7c2e17bd76b6235e29fc9b65124134b80f7f`](https://dl.delayos.org/2026.12.17/delayos-2026.12.17-ko-x86_64.iso.sha256) |
 
 1. Download the ISO and verify it: `sha256sum -c delayos-*.iso.sha256` (Windows: `Get-FileHash`).
 2. Write it to a USB stick with Rufus (ISO or DD mode), balenaEtcher, or `dd`.
@@ -43,16 +52,16 @@ Details: [docs/en/install-edition.md](docs/en/install-edition.md).
 - Memory and disk: DelayOS picks a hardware tier at boot ([docs/en/hw-tier.md](docs/en/hw-tier.md)). Tested for this release in VMs: 2 GB RAM + HDD (tier "potato": animations off, 2.9 GB zram, boot 3.9 s), 6 GB + HDD and 8 GB + SSD (tier "low", boot 4.5 s). A fresh Full install uses 4.7 GB.
 - These are VM results. Checks on real hardware (suspend and resume, real GPUs, laptops) are still pending.
 
-## Kernels
+## Kernel recipes in this tree
 
 | Package | For | Version |
 |---|---|---|
-| `linux-delayos` | every x86-64 CPU (installed by default) | 7.3.7-4 |
-| `linux-delayos-v3`, `-v4`, `-znver4`, `-znver5` | the same kernel compiled for that CPU level; `delay-cpu-opt kernel install` picks the one for the PC | 7.3.7-4 |
-| `linux-delayos-eac` | anti-cheat mode (Easy Anti-Cheat Linux v2): signed with the DelayOS key, boots only with Secure Boot, kernel lockdown on | 7.3.7-2 |
+| `linux-delayos` | every x86-64 CPU (installed by default) | 7.4.0-1 |
+| `linux-delayos-v3`, `-v4`, `-znver4`, `-znver5` | the same kernel compiled for that CPU level; `delay-cpu-opt kernel install` picks the one for the PC | 7.4.0-1 |
+| `linux-delayos-eac` | anti-cheat mode (Easy Anti-Cheat Linux v2): signed with the DelayOS key, boots only with Secure Boot, kernel lockdown on | 7.4.0-1 |
 | `linux-lts` | fallback in the boot menu | Arch |
 
-`linux-delayos` is kernel.org Linux 7.3.x with the BORE scheduler, BBRv3, Clang full LTO, -O3, 1000 Hz, full preemption and sched-ext. The NVIDIA, xpadneo and v4l2loopback modules are built with each kernel, so no DKMS and no compiler are needed on the PC. Anti-cheat mode: `delay-eac setup`, then the boot entry "DelayOS (Anti-Cheat Mode)". The DelayOS key is waiting for Epic's approval, so EAC games do not start yet ([docs/en/eac-linux-v2.md](docs/en/eac-linux-v2.md)).
+`linux-delayos` is kernel.org Linux 7.4 with the BORE scheduler, BBRv3, Clang full LTO, -O3, 1000 Hz, full preemption and sched-ext. The NVIDIA, xpadneo and v4l2loopback modules are built with each kernel, so no DKMS and no compiler are needed on the PC. Anti-cheat mode: `delay-eac setup`, then the boot entry "DelayOS (Anti-Cheat Mode)". The DelayOS key is waiting for Epic's approval, so EAC games do not start yet ([docs/en/eac-linux-v2.md](docs/en/eac-linux-v2.md)).
 
 ## Proton
 
@@ -62,13 +71,13 @@ Details: [docs/en/install-edition.md](docs/en/install-edition.md).
 
 **Windows (builds in WSL2; no window opens):**
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\build-windows.ps1
+powershell -ExecutionPolicy Bypass -File .\build-windows.ps1 -Unsigned
 ```
 **Arch Linux:**
 ```bash
-sudo ./build.sh
+sudo ./build.sh --unsigned
 ```
-The result is `out/delayos-YYYY.MM.DD-global-x86_64.iso` (`DELAYOS_FLAVOR=ko` builds the Korean ISO). Release ISOs are signed for Secure Boot; without the keys, `DELAYOS_UNSIGNED=1` builds a test ISO.
+The commands above produce an unsigned test image in `out/`. A signed release build produces `out/delayos-YYYY.MM.DD-global-x86_64.iso` (`DELAYOS_FLAVOR=ko` builds the Korean ISO). Release ISOs are signed for Secure Boot; without the keys, `DELAYOS_UNSIGNED=1` builds a test ISO.
 
 ## Secure Boot
 
@@ -132,6 +141,9 @@ tools/                repository build/publish (repo-build.sh, repo-publish.sh, 
                       iso-secureboot.sh (make the ISO boot under Secure Boot: shim + signed GRUB/kernel),
                       iso-medium.sh (/delayos on the ISO: install packages and recovery, 4 GiB file-size check),
                       vm/ (scripts to build and test headlessly on Windows + VMware)
+profile-net/          optional network installer settings
+recovery/             separate offline recovery environment
+windows-setup/        Windows setup assistant and tests
 profile/              archiso profile
   packages.x86_64     official-repo packages (live image)
   packages-medium.x86_64  packages kept off the image, carried in /delayos/pkgs on the USB and installed at install time
@@ -151,6 +163,7 @@ The documentation is in [docs/en](docs/en/README.md) (English) and [docs/ko](doc
 ## Recovery
 
 If an update ever breaks the DelayOS desktop, pick **Plasma (stock, recovery)** in the session menu on the login screen. It starts plain KDE Plasma with its own empty config (`~/.config/delay-stock`), so you can fix things from a working desktop. A text-mode fallback is also available with `Ctrl+Alt+F3`.
+
 ## License
 
 GPL-3.0

@@ -10,18 +10,27 @@
 
 # DelayOS: Arch 기반 게이밍 데스크톱
 
-DelayOS는 Arch Linux와 KDE Plasma 6(Wayland) 위에 만든 게이밍 중심 배포판입니다. 아래쪽 작업 표시줄(상단 바+독도 선택 가능), 영어 기본 설정(한국어판 ISO 또는 부팅 메뉴의 "Start DelayOS in Korean"으로 완전한 한국어 환경), 자체 앱(메모장, 계산기, 작업 관리자, 캡처 도구, 파일 탐색기, 설정, 스토어 등), DelayOS 커널 `linux-delayos`(kernel.org 리눅스 7.3.x + BORE 등 패치)를 기본으로 제공합니다.
+DelayOS는 Arch Linux와 KDE Plasma 6(Wayland) 위에 만든 게이밍 중심 배포판입니다. 아래쪽 작업 표시줄(상단 바+독도 선택 가능), 영어 기본 설정(한국어판 ISO 또는 부팅 메뉴의 "Start DelayOS in Korean"으로 완전한 한국어 환경), 자체 앱(메모장, 계산기, 작업 관리자, 캡처 도구, 파일 탐색기, 설정, 스토어 등), DelayOS 커널 `linux-delayos`(kernel.org 리눅스 7.4 + BORE 등 패치)를 기본으로 제공합니다.
+
+## 7.4 개발 현황
+
+이 저장소의 일반 커널과 안티치트용 커널은 `7.4.0-1`입니다. 아래 다운로드는 이전 베타입니다.
+
+- [Windows 앱 실행기](docs/ko/winapp-vm.md)는 앱을 열 때 전용 VM을 시작하고 RemoteApp 창을 작업 표시줄과 Alt+Tab에 표시하도록 설계했습니다. Windows와 Photoshop은 별도로 준비해야 합니다.
+- 정식 이미지 빌드 시 복구 환경, 오프라인 패키지, VM 실행 도구를 검사합니다. ISO 한 개의 상한은 2,000,000,000바이트입니다. [검증 현황](PROGRESS.md)에서 남은 테스트를 확인할 수 있습니다.
 
 ## 받기 (빌드 없이 설치)
 
 > 지금은 **베타**입니다. 실제 하드웨어에서 확인하지 못한 기능은 문서에 그렇게 적어 두었습니다.
 
-**[ISO 다운로드](https://delayos.org/download/)**. 현재 릴리스: **2026.12.09** (각 2.7 GB). 파일은 dl.delayos.org와 [SourceForge](https://sourceforge.net/projects/delayos/files/2026.12.09/)에서 받습니다(ISO가 GitHub Releases의 파일당 2 GB 제한보다 큽니다). 사이트: [delayos.org](https://delayos.org/ko/). 릴리스 노트: [docs/ko/release-notes-2026.12.09.md](docs/ko/release-notes-2026.12.09.md). 커뮤니티: [Discord](https://discord.gg/pzfYzCfx6d).
+**[2026.12.17 베타 릴리스 안내](https://github.com/delayoslinux/delayos/releases/tag/v2026.12.17-beta)** · [홈페이지](https://delayos.org/ko/) · [Discord](https://discord.gg/pzfYzCfx6d)
+
+아래 ISO 두 개는 각각 2,703,818,752바이트이며 커널은 `7.3.9-1-delayos`입니다. 이 베타에는 별도 복구 이미지와 Windows VM 실행기가 포함되지 않습니다.
 
 | ISO | 시작 언어 | SHA-256 |
 |---|---|---|
-| `delayos-2026.12.09-ko-x86_64.iso` | 한국어 (한글 입력기, 한글 글꼴, Asia/Seoul) | `7c12a5ea112beedbf9bcce85587964b66e168f1c293eb44ede3da7cf360e1ea4` |
-| `delayos-2026.12.09-global-x86_64.iso` | 영어 (한국어와 일부 번역된 18개 언어는 시스템 언어를 따름) | `f677a56f75d0a7240d02789d34a14e52f3c07d1e1c22088290f0e7ab805f9816` |
+| [delayos-2026.12.17-ko-x86_64.iso](https://dl.delayos.org/2026.12.17/delayos-2026.12.17-ko-x86_64.iso) | 한국어 (한글 입력기, 한글 글꼴, Asia/Seoul) | [`d0abdf75584873ccf0b7a8341f2a7c2e17bd76b6235e29fc9b65124134b80f7f`](https://dl.delayos.org/2026.12.17/delayos-2026.12.17-ko-x86_64.iso.sha256) |
+| [delayos-2026.12.17-global-x86_64.iso](https://dl.delayos.org/2026.12.17/delayos-2026.12.17-global-x86_64.iso) | 영어 (한국어와 일부 번역된 18개 언어는 시스템 언어를 따름) | [`902b5e9d4c909dc9e6dc1f714383d7b32eb2fc08ed5b2c0ebf3ae1e2436d4ab7`](https://dl.delayos.org/2026.12.17/delayos-2026.12.17-global-x86_64.iso.sha256) |
 
 1. ISO를 받고 `.sha256`으로 확인합니다: `sha256sum -c delayos-*.iso.sha256` (Windows: `Get-FileHash`).
 2. Rufus(ISO 모드 또는 DD 모드), balenaEtcher, `dd`로 USB에 굽습니다.
@@ -43,16 +52,16 @@ DelayOS는 Arch Linux와 KDE Plasma 6(Wayland) 위에 만든 게이밍 중심 �
 - 메모리와 디스크: 부팅할 때 하드웨어 등급을 고릅니다([docs/ko/hw-tier.md](docs/ko/hw-tier.md)). 이번 릴리스에서 VM으로 테스트한 구성: 2 GB RAM + HDD("potato" 등급: 애니메이션 끔, zram 2.9 GB, 부팅 3.9초), 6 GB + HDD와 8 GB + SSD("low" 등급, 부팅 4.5초). 전체 에디션을 새로 설치하면 4.7 GB를 씁니다.
 - 모두 VM 결과입니다. 실제 하드웨어 확인(절전·복귀, 실제 GPU, 노트북)은 아직 남아 있습니다.
 
-## 커널
+## 소스 기준 커널
 
 | 패키지 | 대상 | 버전 |
 |---|---|---|
-| `linux-delayos` | 모든 x86-64 CPU (기본 설치) | 7.3.7-4 |
-| `linux-delayos-v3`, `-v4`, `-znver4`, `-znver5` | 같은 커널을 그 CPU 수준으로 컴파일한 것. `delay-cpu-opt kernel install`이 PC에 맞는 것을 고릅니다 | 7.3.7-4 |
-| `linux-delayos-eac` | 안티치트 모드(Easy Anti-Cheat Linux v2): DelayOS 키로 서명, Secure Boot에서만 부팅, 커널 lockdown 켬 | 7.3.7-2 |
+| `linux-delayos` | 모든 x86-64 CPU (기본 설치) | 7.4.0-1 |
+| `linux-delayos-v3`, `-v4`, `-znver4`, `-znver5` | 같은 커널을 그 CPU 수준으로 컴파일한 것. `delay-cpu-opt kernel install`이 PC에 맞는 것을 고릅니다 | 7.4.0-1 |
+| `linux-delayos-eac` | 안티치트 모드(Easy Anti-Cheat Linux v2): DelayOS 키로 서명, Secure Boot에서만 부팅, 커널 lockdown 켬 | 7.4.0-1 |
 | `linux-lts` | 부팅 메뉴의 대체 커널 | Arch |
 
-`linux-delayos`는 kernel.org 리눅스 7.3.x에 BORE 스케줄러, BBRv3, Clang full LTO, -O3, 1000 Hz, 완전 선점, sched-ext를 넣은 커널입니다. NVIDIA, xpadneo, v4l2loopback 모듈을 커널마다 같이 빌드하므로 PC에 DKMS나 컴파일러가 필요 없습니다. 안티치트 모드는 `delay-eac setup` 뒤 부팅 항목 "DelayOS (안티치트 모드)"로 들어갑니다. DelayOS 키는 Epic의 승인을 기다리는 중이라 EAC 게임은 아직 시작되지 않습니다([docs/ko/eac-linux-v2.md](docs/ko/eac-linux-v2.md)).
+`linux-delayos`는 kernel.org 리눅스 7.4에 BORE 스케줄러, BBRv3, Clang full LTO, -O3, 1000 Hz, 완전 선점, sched-ext를 넣은 커널입니다. NVIDIA, xpadneo, v4l2loopback 모듈을 커널마다 같이 빌드하므로 PC에 DKMS나 컴파일러가 필요 없습니다. 안티치트 모드는 `delay-eac setup` 뒤 부팅 항목 "DelayOS (안티치트 모드)"로 들어갑니다. DelayOS 키는 Epic의 승인을 기다리는 중이라 EAC 게임은 아직 시작되지 않습니다([docs/ko/eac-linux-v2.md](docs/ko/eac-linux-v2.md)).
 
 ## Proton
 
@@ -69,13 +78,13 @@ DelayOS is an Arch-based gaming desktop (KDE Plasma 6 on Wayland, custom `linux-
 
 **Windows (WSL2에서 빌드합니다. 창은 뜨지 않습니다):**
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\build-windows.ps1
+powershell -ExecutionPolicy Bypass -File .\build-windows.ps1 -Unsigned
 ```
 **Arch Linux:**
 ```bash
-sudo ./build.sh
+sudo ./build.sh --unsigned
 ```
-결과물은 `out/delayos-YYYY.MM.DD-global-x86_64.iso`입니다(`DELAYOS_FLAVOR=ko`는 한국어 ISO). 릴리스 ISO는 Secure Boot용으로 서명하며, 키가 없으면 `DELAYOS_UNSIGNED=1`로 테스트 ISO를 만듭니다. USB에는 Rufus(ISO 모드와 DD 모드 모두 됩니다), balenaEtcher, `dd`로 굽습니다([docs/ko/secure-boot.md](docs/ko/secure-boot.md)의 "USB 만들기"). 빌드할 때 약 4GB를 받고, 1~2시간 걸립니다.
+위 명령은 서명하지 않은 테스트 전용 이미지를 `out/`에 만듭니다. 서명 키를 갖춘 배포용 빌드의 결과물은 `out/delayos-YYYY.MM.DD-global-x86_64.iso`입니다(`DELAYOS_FLAVOR=ko`는 한국어 ISO). 릴리스 ISO는 Secure Boot용으로 서명하며, 키가 없으면 `DELAYOS_UNSIGNED=1`로 테스트 ISO를 만듭니다. USB에는 Rufus(ISO 모드와 DD 모드 모두 됩니다), balenaEtcher, `dd`로 굽습니다([docs/ko/secure-boot.md](docs/ko/secure-boot.md)의 "USB 만들기"). 빌드할 때 약 4GB를 받고, 1~2시간 걸립니다.
 
 ## Secure Boot
 
@@ -141,6 +150,9 @@ tools/                저장소 빌드·게시(repo-build.sh, repo-publish.sh, r
                       iso-secureboot.sh (ISO를 Secure Boot에서 부팅되게: shim + 서명된 GRUB/커널),
                       iso-medium.sh (ISO의 /delayos: 설치 때 쓰는 패키지와 복구 환경, 4GiB 파일 크기 검사),
                       vm/ (Windows + VMware에서 창 없이 빌드·테스트하는 스크립트)
+profile-net/          선택 사항인 네트워크 설치판 설정
+recovery/             별도 오프라인 복구 환경
+windows-setup/        Windows 설치 도우미와 테스트
 profile/              archiso 프로필
   packages.x86_64     공식 저장소 패키지 (라이브 이미지)
   packages-medium.x86_64  이미지 밖, USB의 /delayos/pkgs에 실려 설치 때 들어가는 패키지
@@ -156,6 +168,7 @@ profile/              archiso 프로필
 ## 복구
 
 업데이트로 DelayOS 데스크톱이 깨지면 로그인 화면의 세션 메뉴에서 **Plasma (stock, recovery)** 를 고르세요. 순정 KDE Plasma가 빈 설정(`~/.config/delay-stock`)으로 시작되므로 멀쩡한 화면에서 고칠 수 있습니다. `Ctrl+Alt+F3`으로 텍스트 모드에도 들어갈 수 있습니다.
+
 ## 라이선스
 
 GPL-3.0

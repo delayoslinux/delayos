@@ -467,6 +467,24 @@ def _delaystrap(ic):
     return o
 
 
+@icon('winapp', 'Windows VM app', 'delayos-winapp', "#7A8DFF", "#302394")
+def _winapp(ic):
+    # Two overlapping windows and a cursor. Keep the silhouette clear in the 16 px taskbar.
+    o = ic.soft(32, 49, 19, 3, .38)
+    o += RR(13, 15, 31, 25, 5, '#17145B', ' opacity=".45" transform="translate(0 1)"')
+    o += RR(13, 15, 31, 25, 5, ic.lin([(0, '#B6FFFF'), (1, '#24C7F1')]))
+    o += RR(16, 21, 25, 16, 2, '#2552A8')
+    o += RR(21, 22, 30, 25, 5, '#151454', ' opacity=".48" transform="translate(0 1.4)"')
+    o += RR(21, 22, 30, 25, 5, paper(ic))
+    o += RR(24, 28, 24, 16, 2, ic.lin([(0, '#3944B8'), (1, '#191454')]))
+    if PX >= 24:
+        for x in (25.5, 29):
+            o += CI(x, 25, 1, '#4860CC')
+    o += P('M30 31L45 37L39 39L43 45L39 47L35 41L31 46Z', '#142258', ' opacity=".65" transform="translate(0 1)"')
+    o += P('M30 31L45 37L39 39L43 45L39 47L35 41L31 46Z', '#FFFFFF')
+    return o
+
+
 @icon('delayengine', 'Delay Engine', 'delayos-winengine', "#63E6FF", "#1590D6")
 def _engine(ic):
     o = ic.glow(32, 32, 25, 20, '#D3D6FF', .5)                                       # backlit window

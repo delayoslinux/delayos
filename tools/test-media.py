@@ -1,5 +1,8 @@
 """Media unit tests use isolated fixtures, never a bootable image or a signing key."""
 import json
+import io
+import hashlib
+import tarfile
 from pathlib import Path
 import runpy
 import shutil
@@ -115,6 +118,61 @@ class Media(unittest.TestCase):
             (tree / files[1]).write_text('bad kernel digest')
             with self.assertRaises(ValueError):
                 verify['recovery'](self.path)
+
+    @unittest.skipUnless(shutil.which("zstd") and shutil.which("xz"), "zstd and xz required")
+    def test_medium_repack(self):
+        source = (here.parent / 'build.sh').read_text()
+        fn = source[source.index('    medium_xz() ('):source.index('    # Each worker runs one xz')]
+        script = fn + 'bash -c \'medium_xz "$1"\' _ "$1"\n'
+        pkg = self.path / 'name with spaces.pkg.tar.zst'
+        data = bytes(range(256)) * 1024 + bytes(range(255, -1, -1)) * 1024
+        packed = subprocess.check_output(['zstd', '-1', '-qc'], input=data)
+        pkg.write_bytes(packed[:-6])
+        result = subprocess.run(['bash', '-c', script, '_', pkg], capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(pkg.read_bytes(), packed[:-6])
+        self.assertEqual(list(self.path.glob('*.xz*')), [])
+        pkg.write_bytes(packed)
+        subprocess.run(['bash', '-c', script, '_', pkg], check=True)
+        candidate = pkg.with_suffix('.xz')
+        self.assertNotEqual(pkg.exists(), candidate.exists())
+        tool, saved = ('xz', candidate) if candidate.exists() else ('zstd', pkg)
+        self.assertEqual(subprocess.check_output([tool, '-dcq', saved]), data)
+        self.assertLessEqual(saved.stat().st_size, len(packed))
+        self.assertEqual(list(self.path.glob('*.tmp')), [])
+        self.assertEqual(list(self.path.glob('*.bcj')), [])
+
+    def test_offline_package_closure(self):
+        pkgs = self.path / 'pkgs'
+        pkgs.mkdir()
+        profile = self.path / 'packages-medium.x86_64'
+        profile.write_text('# Full edition\neditor ondemand\nin-live\n')
+        manifest = pkgs / 'install.list'
+        manifest.write_text('editor ondemand\nin-live\n')
+        archive = pkgs / 'editor-1-1-any.pkg.tar.xz'
+        archive.write_bytes(b'fixture')
+        digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+        metadata = f'%NAME%\neditor\n\n%FILENAME%\n{archive.name}\n\n%SHA256SUM%\n{digest}\n'.encode()
+        with tarfile.open(pkgs / 'delayos-medium.db', 'w:gz') as repo:
+            item = tarfile.TarInfo('editor-1-1/desc')
+            item.size = len(metadata)
+            repo.addfile(item, io.BytesIO(metadata))
+        check = verify['offline_packages']
+        with self.assertRaisesRegex(ValueError, 'in-live'):
+            check(self.path, profile, self.path)
+        desc = self.path / 'var/lib/pacman/local/in-live-1-1/desc'
+        desc.parent.mkdir(parents=True)
+        desc.write_text('%NAME%\nin-live\n')
+        check(self.path, profile, self.path)
+        archive.write_bytes(b'changed')
+        with self.assertRaisesRegex(ValueError, 'checksum mismatch'):
+            check(self.path, profile, self.path)
+        archive.unlink()
+        with self.assertRaisesRegex(ValueError, 'Missing archive'):
+            check(self.path, profile, self.path)
+        manifest.write_text('editor\nin-live\n')
+        with self.assertRaisesRegex(ValueError, 'install list'):
+            check(self.path, profile, self.path)
 
     def test_staging_survives_verification(self):
         script = (here.parent / 'build.sh').read_text()

@@ -3,3 +3,8 @@
 *.jpg binary
 *.ico binary
 docs/assets/windows/autorun.inf -text
+*.xz binary
+*.zst binary
+*.sfs binary
+*.efi binary
+*.iso binary

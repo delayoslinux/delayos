@@ -171,16 +171,14 @@ DelayOS 파티션을 그 끝까지 늘린 뒤 `btrfs filesystem resize max /`, �
 
 ## ISO는 어디서 받나
 
-아직 **공개된 ISO 내려받기 주소가 없습니다**(`[delayos]` 패키지 저장소만 GitHub 릴리스 `repo-delayos`에 게시, [packaging.md](packaging.md)).
-그래서 주소는 설정 값입니다. 기본값은 GitHub "최신 릴리스"의 다음 두 파일입니다.
+설치 도우미는 기본으로 [2026.12.17 베타](https://github.com/delayoslinux/delayos/releases/tag/v2026.12.17-beta)의 글로벌 ISO와 같은 이름의 SHA-256 파일을 받습니다. 이 버전은 커널 7.3.9를 사용하며 별도 복구 이미지가 없습니다.
 
-```
-https://github.com/delayoslinux/delayos/releases/latest/download/delayos-x86_64.iso
-https://github.com/delayoslinux/delayos/releases/latest/download/delayos-x86_64.iso.sha256
+```text
+https://dl.delayos.org/2026.12.17/delayos-2026.12.17-global-x86_64.iso
+https://dl.delayos.org/2026.12.17/delayos-2026.12.17-global-x86_64.iso.sha256
 ```
 
-릴리스를 만들 때 `build.sh`가 만든 `delayos-YYYY.MM.DD-x86_64.iso`와 `.sha256`을 위 이름으로 올리면 됩니다
-(체크섬 파일에 항목이 하나뿐이면 파일 이름이 달라도 그 값을 씁니다). 다른 곳을 쓰려면 실행 파일 옆이나 `%ProgramData%\DelayOS-Setup\`에
+한국어판 등 다른 파일을 받으려면 실행 파일 옆이나 `%ProgramData%\DelayOS-Setup\`에
 `DelayOS-Setup.json`을 둡니다(https만 허용):
 
 ```json

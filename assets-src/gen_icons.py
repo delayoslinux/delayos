@@ -545,7 +545,7 @@ def build():
 
 
 APP_MAIN = ('delayos-files delayos-notepad delayos-calculator delayos-settings delayos-taskmanager delayos-snip delayos-terminal '
-            'delayos-store delayos-welcome delayos-drivers delayos-winengine delayos-android delayos-gamecontrols '
+            'delayos-store delayos-welcome delayos-drivers delayos-winengine delayos-winapp delayos-android delayos-gamecontrols '
             'delayos-installer').split()
 
 PREVIEW = '''<!doctype html>

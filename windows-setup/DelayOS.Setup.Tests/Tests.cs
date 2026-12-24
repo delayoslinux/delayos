@@ -271,6 +271,20 @@ static class Tests
         Eq(null, Checksums.Find("<html>404</html>", "c.iso"), "an error page is no checksum");
     }
 
+    static void T_13_DownloadSource()
+    {
+        var empty = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+        var cfg = SetupConfig.Load(empty, empty, Array.Empty<string>());
+        Eq("delayos-2026.12.17-global-x86_64.iso", cfg.IsoFileName, "published ISO");
+        Eq("https://dl.delayos.org/2026.12.17/" + cfg.IsoFileName, cfg.IsoUrl, "release host");
+        Eq(cfg.IsoUrl + ".sha256", cfg.Sha256Url, "matching sidecar");
+        const string url = "https://example.org/custom.iso";
+        var custom = SetupConfig.Load(empty, empty, new[] { "--iso-url", url, "--sha256-url", url + ".sha256" });
+        Eq(url, custom.IsoUrl, "custom ISO");
+        Eq(url + ".sha256", custom.Sha256Url, "custom hash");
+        Throws<InvalidDataException>(() => SetupConfig.Load(empty, empty, new[] { "--sha256-url", "http://example.org/test" }), "reject HTTP");
+    }
+
     static void T_14_UsbRules()
     {
         var f = MockSystem.Facts();
@@ -303,9 +317,23 @@ static class Tests
         Ok(img.Files.Any(f => System.Text.RegularExpressions.Regex.IsMatch(f.Path, @"^boot\\\d{4}-\d\d-\d\d-\d\d-\d\d-\d\d-\d\d\.uuid$")), "the marker file keeps its dashes (GRUB search --file)");
         Ok(!img.Files.Any(f => f.Path.Contains(';') || f.Path.Contains("rr_moved")), "no ISO 9660 version suffixes or relocation dirs");
         long total = img.Files.Sum(f => f.Size);
-        Ok(total > 4L * GiB && total < new FileInfo(iso).Length, "file sizes add up: " + total);
+        long bytes = new FileInfo(iso).Length;
+        // Test the extents and the actual payload. A fixed minimum fails on smaller releases.
+        Ok(total > 0 && total < bytes && total <= Planner.StagingFor(bytes), "payload fits staging: " + total);
+        Ok(img.Files.All(f => f.Size == f.Extents.Sum(e => e.Length) &&
+           f.Extents.All(e => e.Lba >= 0 && e.Length >= 0 && e.Lba * 2048 + e.Length <= bytes)),
+           "all extents account for file sizes and fit the ISO");
+        Ok(img.Find(@"delayos\pkgs\delayos-medium.db")?.Size > 0 &&
+           img.Find(@"delayos\pkgs\install.list")?.Size > 0, "offline package database and install list");
         string cfg = img.ReadText(img.Find(@"EFI\DelayOS\grub.cfg")!);
-        Eq(1, BootFiles.PatchGrubCfg(cfg, "delay.autoinstall=1").Count, "grub.cfg read from the image is patchable");
+        // The signed release has normal, safe graphics and alternate language entries.
+        const string args = "delay.autoinstall=1";
+        var live = cfg.Split('\n').Where(l => l.Contains("/arch/boot/x86_64/vmlinuz-linux-delayos")).ToArray();
+        Ok(live.Length >= 3, "normal, safe and alternate language boot entries");
+        var patched = BootFiles.PatchGrubCfg(cfg, args);
+        Eq(live.Length, patched.Count, "all live entries are patchable");
+        Eq(live.Length, patched.Text.Split('\n').Count(l => l.TrimEnd().EndsWith(args)), "one argument per live entry");
+        Eq(patched.Text, BootFiles.PatchGrubCfg(patched.Text, args).Text, "second patch is a no-op");
         var sfs = img.Find(@"arch\x86_64\airootfs.sfs")!;
         using var fs = new FileStream(iso, FileMode.Open, FileAccess.Read);
         var head = new byte[4]; fs.Position = sfs.Extents[0].Lba * 2048; fs.ReadExactly(head);

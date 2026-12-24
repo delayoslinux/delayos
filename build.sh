@@ -1239,15 +1239,31 @@ if (( ${#MEDIUM_PKGS[@]} )); then
   # a little slower than zstd. DELAYOS_MEDIUM_XZ=0 leaves them as zstd.
   if [[ ${DELAYOS_MEDIUM_XZ:-1} != 0 ]]; then
     msz0=$(du -sb "$MEDIUM/pkgs" | cut -f1)
-    medium_xz() {
-      local f=$1 x=${1%.zst}.xz b=${1%.zst}.xz.bcj
-      zstd -dcq "$f" | xz -9e -T1 -c > "$x" && zstd -dcq "$f" | xz --x86 --lzma2=preset=9e -T1 -c > "$b" || { rm -f "$x" "$b"; return 0; }
-      (( $(stat -c %s "$b") < $(stat -c %s "$x") )) && mv -f "$b" "$x" || rm -f "$b"
-      if (( $(stat -c %s "$x") < $(stat -c %s "$f") )) && xz -tq "$x"; then rm -f "$f"; else rm -f "$x"; fi
-    }
+    medium_xz() (
+      # xargs starts a fresh shell. Without pipefail a failed decoder can produce
+      # a valid, truncated xz stream. Only discard the source after a tar hash match.
+      set -euo pipefail
+      local f=$1 x=${1%.zst}.xz b=${1%.zst}.xz.bcj expected actual
+      trap 'rm -f -- "$b" "$x.tmp"' EXIT
+      expected=$(zstd -dcq -- "$f" | sha256sum)
+      zstd -dcq -- "$f" | xz -9e -T1 -c > "$x.tmp"
+      zstd -dcq -- "$f" | xz --x86 --lzma2=preset=9e -T1 -c > "$b"
+      if (( $(stat -c %s "$b") < $(stat -c %s "$x.tmp") )); then mv -f -- "$b" "$x.tmp"; fi
+      if (( $(stat -c %s "$x.tmp") < $(stat -c %s "$f") )); then
+        actual=$(xz -dcq -- "$x.tmp" | sha256sum)
+        [[ $actual == "$expected" ]] || { echo "Repacked tar differs: $f" >&2; exit 1; }
+        mv -f -- "$x.tmp" "$x"
+        rm -- "$f"
+      fi
+    )
     export -f medium_xz
-    # xz -9e takes about 700 MB per process: two per package, 6 packages at a time
-    { compgen -G "$MEDIUM/pkgs/*.pkg.tar.zst" || true; } | xargs -r -P 6 -I{} bash -c 'medium_xz "$1"' _ {}
+    # Each worker runs one xz at a time. Keep room for the rest of the build on small machines.
+    available_kib=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)
+    xz_workers=$(( (${available_kib:-0} - 1048576) / 786432 ))
+    (( xz_workers >= 1 )) || xz_workers=1
+    (( xz_workers <= 6 )) || xz_workers=6
+    find "$MEDIUM/pkgs" -maxdepth 1 -type f -name '*.pkg.tar.zst' -print0 |
+      xargs -0 -r -P "$xz_workers" -n 1 bash -c 'medium_xz "$1"' _
     log "Medium packages packed again with xz: $(( msz0 / 1048576 )) MB -> $(( $(du -sb "$MEDIUM/pkgs" | cut -f1) / 1048576 )) MB"
   fi
   # a database under the plain name pacman asks for: no symbolic links, FAT32 has none
@@ -1321,6 +1337,9 @@ fi
 if (( RECOVERY_BUILT )); then
   release_check=(--kernel-sha256 "$k_sum")
   (( UNSIGNED )) || release_check+=(--release)
+  if [[ $VARIANT == full && $UNSIGNED == 0 ]]; then
+    release_check+=(--offline-list "$HERE/profile/packages-medium.x86_64")
+  fi
   TMPDIR="$WORK" python3 -I "$HERE/tools/verify-iso.py" "$ISO" --live-root "$WORK/archiso-tmp/x86_64/airootfs" --medium "$MEDIUM" "${release_check[@]}" \
     || die "Recovery, VM runtime, offline packages or size check failed. Do not publish this ISO."
 fi
