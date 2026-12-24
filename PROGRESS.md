@@ -2,20 +2,26 @@
 
 ## 2026-12-24 · Linux 7.4 and offline recovery
 
-[Download the signed 2026.12.17 beta](https://github.com/delayoslinux/delayos/releases/tag/v2026.12.17-beta) for Linux 7.3.9. The following work is in the source tree. There is no 7.4 release ISO yet.
+[The published beta](https://github.com/delayoslinux/delayos/releases/tag/v2026.12.17-beta) uses Linux 7.3.9. The Korean 7.4 gaming ISO below is a local test build. The [compact media guide](tools/compact/README.md) describes how to prepare and verify this layout.
 
-| Area | Checked locally | Still to verify |
-|---|---|---|
-| Kernel | Built the general and EAC kernels with 7.4 patches, including BORE and BBRv3. Built NVIDIA 580 and open modules, xpadneo and v4l2loopback. | Signed boots on physical machines, GPU drivers and anti-cheat support |
-| Desktop | Tested shell configuration, event handling, low-memory policy and native builds. | Input latency, display scaling and task switching on physical hardware |
-| Recovery | Tested the recovery environment in virtual disks with BIOS and UEFI layouts. | End-to-end install and restore from the final signed image |
-| Media | Checked the gaming runtime, offline package contents, recovery kernel reference and the size boundary in tests. | One signed ISO at or below 2,000,000,000 bytes with all components present |
+| Local build | Value |
+|---|---|
+| File | `delayos-2026.12.24-ko-7.4-gaming-x86_64.iso` |
+| Size | 1,995,243,520 bytes, 4,756,480 bytes below the 2 GB limit |
+| SHA-256 | `395046d4d3a42e943c17e6653238b8eaf522b50afc89b5a3393312fd0ecf1c07` |
+| Live and installed kernel | `7.4.0-1-delayos` |
+| Offline anti-cheat cache | Signed 7.3.9-1 kernel and matching NVIDIA open module. The separate 7.4 EAC build remains under test. |
 
-### Media tests
+### Boot and installation
 
-The [package build](https://github.com/delayoslinux/delayos/actions/runs/51499646741) and [Windows build](https://github.com/delayoslinux/delayos/actions/runs/51499646796) passed on the 7.4 integration commit. The Windows tests also read both signed December images locally and passed 136 checks per image, including Rock Ridge names, package lists, file extents and GRUB entries.
+- Booted the ISO in QEMU with UEFI optical media and 7 GiB of RAM, then with legacy BIOS, emulated USB storage and 3.5 GiB. Both reached the Korean installer. The captured live boot frames showed no green systemd status lines. The Windows app VM launcher is removed.
+- Installed offline on an empty 80 GiB virtual disk through the UEFI installer. The installed package database contained Steam, Wine Staging, Wine Mono and Gecko, Proton, GameMode, Gamescope and MangoHud. No deferred package list remained.
+- Detached the ISO and booted the installed system to the login screen and the independent `DELAYOS-RE` partition to its Korean recovery menu on separate disk overlays. Reset and data restoration were outside this test.
+- Reconstructed 59 files and checked the recovery kernel reference, gaming runtime, 50 package archives and 24 requested packages. The Windows setup tests passed 136 checks on this image.
+- Mounted the live filesystem with 1 GiB on PC/qemu64 and Q35/KVM and with 2 GiB on Q35/Nehalem using direct kernel boot. These checks end before the desktop starts.
+- Verified the general kernel and GRUB EFI signatures against the project certificate. Physical Secure Boot, graphics drivers, game compatibility and input latency still require hardware tests. The general and EAC 7.4 builds include BORE and BBRv3. The NVIDIA 580 and open modules, xpadneo and v4l2loopback also built locally.
 
-With the 7.4 kernel and a read-only virtual disk, the initramfs mounted the live system and found the recovery image and offline database. Tests covered QEMU's PC model with qemu64 and 1 GiB, Q35 with Nehalem and 2 GiB, and Q35 with KVM. Physical boards and a full installation from signed 7.4 media remain untested.
+### Earlier initramfs measurements
 
 | Live initramfs | Bytes | Median guest time | Available memory |
 |---|---:|---:|---:|
@@ -24,8 +30,6 @@ With the 7.4 kernel and a read-only virtual disk, the initramfs mounted the live
 | BCJ with modules and firmware expanded before packing | 48,441,596 | 2.689 s | 634,272 KiB |
 
 Each row covers five runs on the same 1 GiB KVM guest. The timer ended at shutdown after an initramfs mount check, including a fixed 0.5 s console wait. It does not measure time to the desktop. The selected BCJ filter saved 132,888 bytes. The two images had identical early archives and the same files, apart from the compression options recorded in `buildconfig`. The smaller third image cost about 75 MiB of available memory.
-
-A separate, non-bootable storage experiment packed 54 test files and boot data into a 1,982,556,160-byte archive. All 54 files reconstructed with matching SHA-256 values. This experiment used December metadata and a 7.3.9 EAC cache with a 7.4 live kernel. The tested reader needs temporary storage and cannot boot from the compressed archive. The single-ISO requirement remains open.
 
 ### Local checks
 

@@ -18,6 +18,7 @@ DelayOS는 Arch Linux와 KDE Plasma 6(Wayland) 위에 만든 게이밍 중심 �
 
 - 전체판에는 Steam, Wine, Proton, GameMode, Gamescope, MangoHud가 포함됩니다. Windows 게임은 별도의 Windows 설치 없이 Wine과 Proton으로 실행합니다.
 - 정식 이미지 빌드 시 복구 환경, 오프라인 패키지, 게임 실행 도구를 검사합니다. ISO 한 개의 상한은 2,000,000,000바이트입니다. [검증 현황](PROGRESS.md)에서 남은 테스트를 확인할 수 있습니다.
+- 한국어 [압축 ISO](tools/compact/README.md)는 1,995,243,520바이트입니다. 가상 PC에서 UEFI와 BIOS 부팅, UEFI 오프라인 설치, 설치 후 로그인 화면과 복구 메뉴 진입을 확인했습니다. 이 시험판의 기본 커널은 7.4이고 오프라인 안티치트 커널은 7.3.9입니다.
 
 ## 받기 (빌드 없이 설치)
 
