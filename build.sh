@@ -767,6 +767,10 @@ else
   live_xz+=(-9e)
 fi
 live_conf="$PROFILE/airootfs/etc/mkinitcpio.conf.d/archiso.conf"
+# Standard VGA exposes a firmware mode with the wrong pitch on some UEFI
+# virtual machines. Include its small DRM module for early PCI matching.
+# Leave other GPUs to their native drivers and keep nomodeset available.
+printf '\nMODULES+=(bochs)\n' >> "$live_conf"
 sed -i -E '/^[[:space:]]*COMPRESSION(_OPTIONS)?=/d' "$live_conf"
 printf '\nCOMPRESSION="xz"\nCOMPRESSION_OPTIONS=(%s)\n' "${live_xz[*]}" >> "$live_conf"
 

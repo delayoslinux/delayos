@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 src=Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path(__file__).resolve().parents[1]/'profile/airootfs/usr/lib/delayos/delay-splash-handoff'
 assert src.is_file()
-def check(label, cmdline='quiet splash', live=True, auto=True, native=True, display='wayland', daemon=True):
+def check(label, cmdline='quiet splash', live=True, auto=True, native=True, display='wayland', daemon=True, compact=False):
     with tempfile.TemporaryDirectory() as root:
         base=Path(root)
         for item,ok in [('run/archiso',live),('etc/sddm.conf.d/00-live-autologin.conf',auto),('etc/skel/.config/delayos/shell-native',native)]:
@@ -13,6 +13,7 @@ def check(label, cmdline='quiet splash', live=True, auto=True, native=True, disp
             p.parent.mkdir(parents=True,exist_ok=True)
             if item=='run/archiso':p.mkdir()
             else:p.touch()
+        if compact: (base/'run/archiso/media-view').mkdir()
         (base/'cmdline').write_text(cmdline+'\n')
         mock=base/'plymouth'
         mock.write_text('#!/bin/sh\necho "$@" >> "$TRACE"\nif [ "$1" = --ping ]; then exit "$PING";fi\n')
@@ -38,6 +39,8 @@ def check(label, cmdline='quiet splash', live=True, auto=True, native=True, disp
         assert ops==wanted,(label,calls,wanted)
         print(label,'PASS',calls)
 check('live-wayland')
+check('compact-wayland',compact=True)
+check('compact-timeout',compact=True,display=None)
 check('live-x11',display='x')
 check('installed',live=False)
 check('greeter',auto=False)

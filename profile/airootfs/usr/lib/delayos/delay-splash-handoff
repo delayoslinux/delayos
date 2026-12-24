@@ -29,7 +29,11 @@ if live_native; then
     # Release DRM as soon as KWin has created its socket. The old pre-start
     # deactivation exposed the console while SDDM was still logging in.
     # Do not wait indefinitely on a machine that needs DRM before the socket.
-    for ((i=0; i<120; ++i)); do
+    # With the compressed root the first login can still be reading libraries
+    # after six seconds. Keep the last frame only until the socket appears.
+    limit=120
+    [[ -d /run/archiso/media-view ]] && limit=500
+    for ((i=0; i<limit; ++i)); do
         if up; then
             plymouth --ping 2>/dev/null || exit 0
             exec plymouth quit --retain-splash
