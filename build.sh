@@ -722,10 +722,17 @@ sed -i -E -e '/^HOOKS=/ s/ kms\b//' -e '/^HOOKS=/ s/ archiso_pxe_[a-z]+//g' \
   "$PROFILE/airootfs/etc/mkinitcpio.conf.d/archiso.conf"
 grep -E '^HOOKS=.*\barchiso\b.*\bblock\b' "$PROFILE/airootfs/etc/mkinitcpio.conf.d/archiso.conf" >/dev/null \
   || die "live initramfs HOOKS lost archiso/block after the diet edit"
-# Live initramfs: xz -9e (round 18, ISO size first: smaller than zstd -19; it is unpacked once per live
-# boot, a second or two longer on old CPUs). The kernel's own unpacker needs the CRC32 check.
-sed -i -e 's/^COMPRESSION=.*/COMPRESSION="xz"/' -e 's/^COMPRESSION_OPTIONS=.*/COMPRESSION_OPTIONS=(-9e --check=crc32 -T1)/' \
-  "$PROFILE/airootfs/etc/mkinitcpio.conf.d/archiso.conf"
+# The live 7.4 kernel decodes x86 BCJ and CRC32. Keep precompressed modules
+# intact so first boot does not have to expand every driver on low-memory PCs.
+live_xz=(-T1 --check=crc32)
+if grep -qx 'CONFIG_XZ_DEC_X86=y' "$HERE/kernel/linux-delayos/config"; then
+  live_xz+=(--x86 --lzma2=preset=9e)
+else
+  live_xz+=(-9e)
+fi
+live_conf="$PROFILE/airootfs/etc/mkinitcpio.conf.d/archiso.conf"
+sed -i -E '/^[[:space:]]*COMPRESSION(_OPTIONS)?=/d' "$live_conf"
+printf '\nCOMPRESSION="xz"\nCOMPRESSION_OPTIONS=(%s)\n' "${live_xz[*]}" >> "$live_conf"
 
 # DelayOS apps: ship Python bytecode, so no app compiles its sources at start (/usr is not writable
 # for users, they could never cache it themselves). checked-hash stays valid whatever happens to

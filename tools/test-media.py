@@ -174,6 +174,29 @@ class Media(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'install list'):
             check(self.path, profile, self.path)
 
+    @unittest.skipUnless(shutil.which("xz"), "xz required")
+    def test_live_compression_fallback(self):
+        source = (here.parent / 'build.sh').read_text()
+        script = source[source.index('live_xz=('):source.index('# DelayOS apps: ship Python')]
+        config = self.path / 'kernel/linux-delayos/config'
+        live = self.path / 'airootfs/etc/mkinitcpio.conf.d/archiso.conf'
+        for path in (config, live):
+            path.parent.mkdir(parents=True)
+        for enabled in (True, False):
+            config.write_text('CONFIG_XZ_DEC_X86=y\n' if enabled else '# CONFIG_XZ_DEC_X86 is not set\n')
+            previous = 'COMPRESSION="zstd"\nCOMPRESSION_OPTIONS=(-3)\n' if enabled else ''
+            live.write_text('HOOKS=(base archiso block)\n' + previous)
+            command = 'set -eu; HERE=$1; PROFILE=$1; die() { exit 1; }\n' + script + (
+                'source "$live_conf"\nxz "${COMPRESSION_OPTIONS[@]}" -c\n')
+            raw = b'kernel driver fixture' * 500
+            data = subprocess.check_output(['bash', '-c', command, '_', self.path], input=raw)
+            self.assertEqual(subprocess.check_output(['xz', '-dc'], input=data), raw)
+            self.assertEqual(data[7], 1)  # XZ check ID 1 is CRC32.
+            self.assertEqual('--x86' in live.read_text(), enabled)
+            self.assertEqual(live.read_text().count('COMPRESSION_OPTIONS='), 1)
+            self.assertIn('COMPRESSION="xz"', live.read_text())
+            self.assertIn('HOOKS=(base archiso block)', live.read_text())
+
     def test_staging_survives_verification(self):
         script = (here.parent / 'build.sh').read_text()
         start = script.index('\nrm -rf "$MEDIUM"\n')

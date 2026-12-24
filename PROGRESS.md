@@ -12,6 +12,22 @@
 | Recovery | Tested the recovery environment in virtual disks with BIOS and UEFI layouts. | End-to-end install and restore from the final signed image |
 | Media | Checked VM runtime files, offline package contents, recovery kernel reference and the size boundary in tests. | One signed ISO at or below 2,000,000,000 bytes with all components present |
 
+### Media tests
+
+The [package build](https://github.com/delayoslinux/delayos/actions/runs/51499646741) and [Windows build](https://github.com/delayoslinux/delayos/actions/runs/51499646796) passed on the 7.4 integration commit. The Windows tests also read both signed December images locally and passed 136 checks per image, including Rock Ridge names, package lists, file extents and GRUB entries.
+
+With the 7.4 kernel and a read-only virtual disk, the initramfs mounted the live system and found the launcher, QEMU, FreeRDP, libvirt, recovery image and offline database. Tests covered QEMU's PC model with qemu64 and 1 GiB, Q35 with Nehalem and 2 GiB, and Q35 with KVM. Physical boards and a full installation from signed 7.4 media remain untested.
+
+| Live initramfs | Bytes | Median guest time | Available memory |
+|---|---:|---:|---:|
+| XZ | 55,768,212 | 1.885 s | 711,300 KiB |
+| XZ with x86 BCJ | 55,635,324 | 1.888 s | 711,696 KiB |
+| BCJ with modules and firmware expanded before packing | 48,441,596 | 2.689 s | 634,272 KiB |
+
+Each row covers five runs on the same 1 GiB KVM guest. The timer ended at shutdown after an initramfs mount check, including a fixed 0.5 s console wait. It does not measure time to the desktop. The selected BCJ filter saved 132,888 bytes. The two images had identical early archives and the same files, apart from the compression options recorded in `buildconfig`. The smaller third image cost about 75 MiB of available memory.
+
+A separate, non-bootable storage experiment packed 54 test files and boot data into a 1,982,556,160-byte archive. All 54 files reconstructed with matching SHA-256 values. This experiment used December metadata and a 7.3.9 EAC cache with a 7.4 live kernel. The tested reader needs temporary storage and cannot boot from the compressed archive. The single-ISO requirement remains open.
+
 ### Local checks
 
 Run from the repository root on Arch Linux. These tests use fixtures. They do not sign media or launch a Windows guest.
