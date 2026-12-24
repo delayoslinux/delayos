@@ -646,8 +646,12 @@ rm -rf "$PROFILE"
 cp -a /usr/share/archiso/configs/releng "$PROFILE"
 rm -f "$PROFILE/packages.x86_64" "$PROFILE/airootfs/etc/mkinitcpio.d/linux.preset"
 cp -a "$HERE/profile/." "$PROFILE/"
-# BIOS boot menu splash: DelayOS instead of Arch
-[[ -f $HERE/docs/assets/boot/syslinux-splash.png ]] && cp "$HERE/docs/assets/boot/syslinux-splash.png" "$PROFILE/syslinux/splash.png"
+# Keep the recovery menu, but only Plymouth should draw a loading logo.
+# In legacy BIOS mode the graphical menu also forced two extra mode changes.
+sed -i -e 's/^UI vesamenu\.c32$/UI menu.c32/' -e '/^MENU BACKGROUND /d' \
+  -e 's/^MENU VSHIFT .*/MENU VSHIFT 2/' -e 's/^MENU TABMSGROW .*/MENU TABMSGROW 16/' \
+  -e 's/^MENU CMDLINEROW .*/MENU CMDLINEROW 16/' -e 's/^MENU HELPMSGROW .*/MENU HELPMSGROW 18/' \
+  -e 's/^MENU HELPMSGENDROW .*/MENU HELPMSGENDROW 22/' "$PROFILE/syslinux/archiso_head.cfg"
 
 sed -i "s|@LOCALREPO@|$LOCALREPO|" "$PROFILE/pacman.conf"
 

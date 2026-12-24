@@ -1,31 +1,50 @@
 #!/bin/bash
-# 하는 일: 로그인 화면이 실제로 뜰 때까지 부팅 스플래시(Plymouth)를 화면에 남겨 둬요. 길어도 15초예요.
-# 부르는 곳: delay-splash-handoff.service (부팅 때 SDDM과 함께, sddm.service.d/delay-splash.conf).
-# SDDM already deactivated Plymouth, keeping the last frame during compositor startup.
-# A normal quit also stops the frame timer before Plymouth frees the pixel displays.
-# Started together with sddm.service (sddm.service.d/delay-splash.conf). Never waits longer than
-# 15 s: without a display server the splash goes away and the console is visible.
-# The wait runs while the login screen starts: bash's loadable sleep builtin, so the 0.1 s looks start
-# no process (/usr/bin/sleep was one fork + exec per look, 10 to 30 of them per boot; round 15).
-plymouth --ping 2>/dev/null || exit 0
-# 주의(성능): 이걸 바꾸면 느려져요 — sleep을 bash 내장으로 바꿔 둬서 0.1초마다 새 프로세스를 만들지 않아요.
-enable -f /usr/lib/bash/sleep sleep 2>/dev/null
-
-up() { # a Wayland compositor (SDDM greeter, or the session of an autologin user) or an X server
-  local s
-  for s in /run/user/*/wayland-[0-9] /tmp/.X11-unix/X[0-9]; do
-    [[ -S $s ]] && return 0
-  done
-  return 1
+# SDDM starts this helper twice: once before the session and once in parallel
+# from delay-splash-handoff.service. Only a native live autologin defers release.
+live_native() {
+    [[ -d /run/archiso && -f /etc/sddm.conf.d/00-live-autologin.conf &&
+       -f /etc/skel/.config/delayos/shell-native ]] || return 1
+    local cmdline
+    read -r cmdline </proc/cmdline || return 1
+    [[ " $cmdline " == *" splash "* && " $cmdline " != *" nomodeset "* &&
+       " $cmdline " != *" plymouth.enable=0 "* ]]
 }
 
-i=0
-while (( i < 150 )); do
-  up && break
-  sleep 0.1
-  i=$((i + 1))
+if [[ ${1:-} == pre ]]; then
+    live_native && exit 0
+    exec /usr/bin/plymouth deactivate
+fi
+
+plymouth --ping 2>/dev/null || exit 0
+enable -f /usr/lib/bash/sleep sleep 2>/dev/null || :
+up() {
+    local s
+    for s in /run/user/*/wayland-[0-9] /tmp/.X11-unix/X[0-9]; do
+        [[ -S $s ]] && return 0
+    done
+    return 1
+}
+
+if live_native; then
+    # Release DRM as soon as KWin has created its socket. The old pre-start
+    # deactivation exposed the console while SDDM was still logging in.
+    # Do not wait indefinitely on a machine that needs DRM before the socket.
+    for ((i=0; i<120; ++i)); do
+        if up; then
+            plymouth --ping 2>/dev/null || exit 0
+            exec plymouth quit --retain-splash
+        fi
+        sleep 0.05
+    done
+    # Restore the console if the compositor never became ready.
+    plymouth --ping 2>/dev/null || exit 0
+    exec plymouth quit
+fi
+
+# Installed systems, safe mode and recovery keep the normal deactivate/quit path.
+for ((i=0; i<150; ++i)); do
+    up && break
+    sleep 0.1
 done
-# 순서 중요: 소켓이 보여도 화면은 아직 안 넘어갔을 수 있어서 0.5초 더 기다린 뒤 스플래시를 꺼요.
-# the socket exists a moment before the compositor has taken over the screen
 (( i < 150 )) && sleep 0.5
 exec plymouth quit
