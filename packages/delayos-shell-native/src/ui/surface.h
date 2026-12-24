@@ -61,6 +61,7 @@ public:
     void set_size(int w, int h);       // logical
     void set_margin(int top, int right, int bottom, int left);
     void set_exclusive(int zone);
+    void set_layer_geometry(uint32_t anchor, int w, int h, int top, int right, int bottom, int left);
     void set_anchor(uint32_t anchor);  // LayerSpec::Anchor* bits
     // take the keyboard focus back (CM-06: a closed submenu hands it to its parent): exclusive for one commit, then
     // the spec's own mode again

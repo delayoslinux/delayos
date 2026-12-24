@@ -248,6 +248,23 @@ void Surface::set_size(int w, int h) {
     }
 }
 
+// Commit one valid layout. In particular a dock changing between anchored
+// edges and a fixed width must not present its old margins with a new anchor.
+void Surface::set_layer_geometry(uint32_t a, int w, int h, int t, int r, int b, int l) {
+    if (spec_.toplevel || w < 0 || h < 0) return;
+    if (spec_.anchor == a && spec_.width == w && spec_.height == h &&
+        spec_.margin[0] == t && spec_.margin[1] == r && spec_.margin[2] == b && spec_.margin[3] == l) return;
+    spec_.anchor = a;
+    spec_.width = w;
+    spec_.height = h;
+    spec_.margin[0] = t; spec_.margin[1] = r; spec_.margin[2] = b; spec_.margin[3] = l;
+    if (!layer_) return;
+    zwlr_layer_surface_v1_set_anchor(layer_, a);
+    zwlr_layer_surface_v1_set_size(layer_, uint32_t(w), uint32_t(h));
+    zwlr_layer_surface_v1_set_margin(layer_, t, r, b, l);
+    if (mapped_) wl_surface_commit(surf_);
+}
+
 void Surface::set_margin(int t, int r, int b, int l) {
     spec_.margin[0] = t; spec_.margin[1] = r; spec_.margin[2] = b; spec_.margin[3] = l;
     if (layer_) { zwlr_layer_surface_v1_set_margin(layer_, t, r, b, l); if (mapped_) wl_surface_commit(surf_); }

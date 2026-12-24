@@ -1476,20 +1476,16 @@ void Bar::place_dock() {
     float w = float(want);
     float x = dock_left(W);
     if (x >= (W - w) / 2 - 0.5f) {   // centred: anchored to the bottom only, its own width
-        set_anchor(LayerSpec::AnchorBottom);
-        if (spec_.width != want) set_size(want, kDockH);
-        set_margin(0, 0, kDockGap, 0);
+        set_layer_geometry(LayerSpec::AnchorBottom, want, kDockH, 0, 0, kDockGap, 0);
     } else {
         // three edges, width 0, placed by the side margins (width = screen - left - right). A corner anchor
         // (bottom + left) makes the compositor ignore the exclusive zone (maximized windows under the dock at
         // 150/200 %); a fixed width with both side margins is centred first and then shrunk by the margins in
         // KWin, which went negative at 200 % and KWin closed the dock as invalid geometry (final ISO retest K4).
-        // Order: anchor, size, margins: every commit in between is a valid geometry.
         int l = int(std::lround(x));
         int r = std::max(0, int(std::lround(W)) - l - want);
-        set_anchor(LayerSpec::AnchorBottom | LayerSpec::AnchorLeft | LayerSpec::AnchorRight);
-        if (spec_.width != 0) set_size(0, kDockH);
-        set_margin(0, r, kDockGap, l);
+        set_layer_geometry(LayerSpec::AnchorBottom | LayerSpec::AnchorLeft | LayerSpec::AnchorRight,
+                           0, kDockH, 0, r, kDockGap, l);
     }
 }
 }

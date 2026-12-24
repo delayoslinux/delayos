@@ -47,7 +47,7 @@
 namespace ds::desktop {
 namespace {
 constexpr const char *kRc = "delayosrc", *kGroup = "Desktop", *kPos = "delayos/desktop-positions";
-constexpr float kLabel = 13, kLine = 17, kPad = 4;   // Folder View: 10 pt label (13 px), Qt line height
+constexpr float kLabel = 13, kLine = 17, kPad = 16;   // Folder View: 10 pt label (13 px), Qt line height
 constexpr float kEditMinW = 204;   // the rename box: "New Text Document.txt" whole at 13 px (G18)
 constexpr float kIconTop = 4, kLabelGap = 4;          // icon top in its cell, icon → label (matched to the QML desktop, 1 px)
 
@@ -159,7 +159,7 @@ public:
         LayerSpec s;
         s.layer = LayerSpec::Bottom;
         s.anchor = LayerSpec::AnchorTop | LayerSpec::AnchorBottom | LayerSpec::AnchorLeft;
-        s.width = 96;                          // grows with the columns in use
+        s.width = int(96 + 2 * kPad);                          // grows with the columns in use
         s.keyboard = LayerSpec::KbOnDemand;
         s.ns = "delayos-desktop-icons";
         s.output = o;
@@ -209,8 +209,10 @@ public:
     }
     void refresh() { rescan(); }
 
-    float cell_w() const { return std::max(80.f, isize_ * 1.5f + 16); }   // 88 at 48 px (Folder View pitch)
-    float cell_h() const { return isize_ + 59; }                          // 107 at 48 px: icon, gap, two lines
+    // Keep labels clear of the screen edge. Use the same grid for painting,
+    // selecting, renaming, drops and the position file at every output scale.
+    float cell_w() const { return std::max(88.f, isize_ * 1.5f + 24); }
+    float cell_h() const { return kIconTop + isize_ + kLabelGap + 2 * kLine + 10; }
     int rows() const { return std::max(1, int((h_ - 2 * kPad) / cell_h())); }
 
     // ---- folder contents
