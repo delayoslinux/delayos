@@ -275,8 +275,8 @@ static class Tests
     {
         var empty = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
         var cfg = SetupConfig.Load(empty, empty, Array.Empty<string>());
-        Eq("delayos-2026.12.17-global-x86_64.iso", cfg.IsoFileName, "published ISO");
-        Eq("https://dl.delayos.org/2026.12.17/" + cfg.IsoFileName, cfg.IsoUrl, "release host");
+        Eq("delayos-2026.12.24-global-7.4-gaming-x86_64.iso", cfg.IsoFileName, "published ISO");
+        Eq("https://github.com/delayoslinux/delayos/releases/download/v2026.12.24-beta/" + cfg.IsoFileName, cfg.IsoUrl, "release host");
         Eq(cfg.IsoUrl + ".sha256", cfg.Sha256Url, "matching sidecar");
         const string url = "https://example.org/custom.iso";
         var custom = SetupConfig.Load(empty, empty, new[] { "--iso-url", url, "--sha256-url", url + ".sha256" });

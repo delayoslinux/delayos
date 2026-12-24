@@ -14,26 +14,26 @@ DelayOS is a gaming-focused distribution built on Arch Linux and KDE Plasma 6 (W
 
 > Status: **beta**. Features that could not be verified on real hardware (for example Fortnite through EAC Linux v2) are marked as such in the docs.
 
-## Linux 7.4 development
+## Linux 7.4 gaming beta
 
-The general and anti-cheat kernel recipes in this tree target `7.4.0-1`. The downloads below are for the earlier beta.
+The general and anti-cheat kernel recipes in this tree target `7.4.0-1`.
 
 - The full edition includes Steam, Wine, Proton, GameMode, Gamescope and MangoHud. Wine and Proton run Windows games without a dedicated Windows guest.
 - Release builds check the recovery environment, offline packages and the gaming runtime and enforce a maximum of 2,000,000,000 bytes per ISO. See [testing progress](PROGRESS.md) for outstanding checks.
-- The [Korean and global 7.4 test images](PROGRESS.md) each fit in 1,995,243,520 bytes. Both include offline gaming packages and a separate graphical recovery environment with a text fallback. The normal kernel is 7.4. The optional offline anti-cheat cache is still 7.3.9. See the [compact media guide](tools/compact/README.md).
+- The [Korean and global 7.4 images](PROGRESS.md) each fit in 1,995,243,520 bytes. Both include offline gaming packages and a separate graphical recovery environment with a text fallback. The normal kernel is 7.4. The optional offline anti-cheat cache is still 7.3.9. See the [compact media guide](tools/compact/README.md).
 
 ## Download (no build needed)
 
-**[2026.12.17 beta release notes](https://github.com/delayoslinux/delayos/releases/tag/v2026.12.17-beta)** · [Website](https://delayos.org/) · [Discord](https://discord.gg/pzfYzCfx6d)
+**[2026.12.24 beta release notes](https://github.com/delayoslinux/delayos/releases/tag/v2026.12.24-beta)** · [Website](https://delayos.org/) · [Discord](https://discord.gg/pzfYzCfx6d)
 
-Both images below are 2,703,818,752 bytes and run `7.3.9-1-delayos`. This beta omits the separate recovery image.
+Each image is 1,995,243,520 bytes. Both include Linux 7.4 and [offline recovery](docs/en/recovery.md). Back up your data before installing.
 
 | ISO | Starts in | SHA-256 |
 |---|---|---|
-| [delayos-2026.12.17-global-x86_64.iso](https://dl.delayos.org/2026.12.17/delayos-2026.12.17-global-x86_64.iso) | English (Korean and 18 partly translated languages follow the system language) | [`902b5e9d4c909dc9e6dc1f714383d7b32eb2fc08ed5b2c0ebf3ae1e2436d4ab7`](https://dl.delayos.org/2026.12.17/delayos-2026.12.17-global-x86_64.iso.sha256) |
-| [delayos-2026.12.17-ko-x86_64.iso](https://dl.delayos.org/2026.12.17/delayos-2026.12.17-ko-x86_64.iso) | Korean (Hangul input, Korean fonts, Asia/Seoul) | [`d0abdf75584873ccf0b7a8341f2a7c2e17bd76b6235e29fc9b65124134b80f7f`](https://dl.delayos.org/2026.12.17/delayos-2026.12.17-ko-x86_64.iso.sha256) |
+| [delayos-2026.12.24-global-7.4-gaming-x86_64.iso](https://github.com/delayoslinux/delayos/releases/download/v2026.12.24-beta/delayos-2026.12.24-global-7.4-gaming-x86_64.iso) | English (Korean and 18 partly translated languages follow the system language) | [`aab17d63f90baf4f0f20c9aa333f053f264efc36dd6e0bd157e147020f6eb791`](https://github.com/delayoslinux/delayos/releases/download/v2026.12.24-beta/delayos-2026.12.24-global-7.4-gaming-x86_64.iso.sha256) |
+| [delayos-2026.12.24-ko-7.4-gaming-x86_64.iso](https://github.com/delayoslinux/delayos/releases/download/v2026.12.24-beta/delayos-2026.12.24-ko-7.4-gaming-x86_64.iso) | Korean (Hangul input, Korean fonts, Asia/Seoul) | [`fd4f7e01741c40e510e56a0213ac3c982deef408473aea91dd674d79b0464778`](https://github.com/delayoslinux/delayos/releases/download/v2026.12.24-beta/delayos-2026.12.24-ko-7.4-gaming-x86_64.iso.sha256) |
 
-1. Download the ISO and verify it: `sha256sum -c delayos-*.iso.sha256` (Windows: `Get-FileHash`).
+1. Download the ISO and its matching SHA-256 file. Run `sha256sum -c delayos-*.iso.sha256` or compare the output of `Get-FileHash` on Windows with the digest above.
 2. Write it to a USB stick with Rufus (ISO or DD mode), balenaEtcher, or `dd`.
 3. Boot the stick (Secure Boot can stay on, see below) and run "DelayOS Install". You can also just try the live session without installing.
 4. The installation takes about 7.5 minutes in our test VM and works without a network. At the first sign-in, the "App support" window asks which of Windows, Android, Linux and Mac apps this PC runs. The web browser and other apps install from Delay Store.
@@ -49,8 +49,8 @@ Details: [docs/en/install-edition.md](docs/en/install-edition.md).
 ## Requirements
 
 - A 64-bit x86 PC. The default kernel and Proton build run on every x86-64 CPU; faster kernel builds exist for x86-64-v3, x86-64-v4, Zen 4 and Zen 5 (see Kernels).
-- UEFI (tested with Secure Boot on). The ISO also boots on legacy BIOS; that was not retested for this release.
-- Memory and disk: DelayOS picks a hardware tier at boot ([docs/en/hw-tier.md](docs/en/hw-tier.md)). Tested for this release in VMs: 2 GB RAM + HDD (tier "potato": animations off, 2.9 GB zram, boot 3.9 s), 6 GB + HDD and 8 GB + SSD (tier "low", boot 4.5 s). A fresh Full install uses 4.7 GB.
+- Both editions completed offline UEFI installation in QEMU. The global image also reached the live installer in legacy BIOS safe graphics mode. The Korean live image booted under Secure Boot with the project certificate enrolled.
+- [Hardware tiers](docs/en/hw-tier.md) are selected at boot. We tested desktop installation with 4,200 MiB of memory and an empty 80 GiB disk. These are test conditions, not minimum requirements.
 - These are VM results. Checks on real hardware (suspend and resume, real GPUs, laptops) are still pending.
 
 ## Kernel recipes in this tree

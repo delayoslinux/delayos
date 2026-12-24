@@ -171,11 +171,11 @@ DelayOS 파티션을 그 끝까지 늘린 뒤 `btrfs filesystem resize max /`, �
 
 ## ISO는 어디서 받나
 
-설치 도우미는 기본으로 [2026.12.17 베타](https://github.com/delayoslinux/delayos/releases/tag/v2026.12.17-beta)의 글로벌 ISO와 같은 이름의 SHA-256 파일을 받습니다. 이 버전은 커널 7.3.9를 사용하며 별도 복구 이미지가 없습니다.
+설치 도우미는 기본으로 [2026.12.24 베타](https://github.com/delayoslinux/delayos/releases/tag/v2026.12.24-beta)의 글로벌 ISO와 같은 이름의 SHA-256 파일을 받습니다. 이 버전은 커널 7.4와 별도 복구 환경을 포함합니다.
 
 ```text
-https://dl.delayos.org/2026.12.17/delayos-2026.12.17-global-x86_64.iso
-https://dl.delayos.org/2026.12.17/delayos-2026.12.17-global-x86_64.iso.sha256
+https://github.com/delayoslinux/delayos/releases/download/v2026.12.24-beta/delayos-2026.12.24-global-7.4-gaming-x86_64.iso
+https://github.com/delayoslinux/delayos/releases/download/v2026.12.24-beta/delayos-2026.12.24-global-7.4-gaming-x86_64.iso.sha256
 ```
 
 한국어판 등 다른 파일을 받으려면 실행 파일 옆이나 `%ProgramData%\DelayOS-Setup\`에

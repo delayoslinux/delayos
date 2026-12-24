@@ -10,10 +10,10 @@ namespace DelayOS.Setup.Core;
 
 public sealed class SetupConfig
 {
-    const string PublishedIso = "https://dl.delayos.org/2026.12.17/delayos-2026.12.17-global-x86_64.iso";
+    const string PublishedIso = "https://github.com/delayoslinux/delayos/releases/download/v2026.12.24-beta/delayos-2026.12.24-global-7.4-gaming-x86_64.iso";
     public string IsoUrl { get; set; } = PublishedIso;
     public string Sha256Url { get; set; } = PublishedIso + ".sha256";
-    public string ReleasePage { get; set; } = "https://github.com/delayoslinux/delayos/releases/tag/v2026.12.17-beta";
+    public string ReleasePage { get; set; } = "https://github.com/delayoslinux/delayos/releases/tag/v2026.12.24-beta";
     /// <summary>Allow an ISO without a published checksum (local file only, after an explicit confirmation).</summary>
     public bool AllowUnverifiedLocalIso { get; set; } = true;
 

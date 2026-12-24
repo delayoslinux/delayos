@@ -12,28 +12,28 @@
 
 DelayOS는 Arch Linux와 KDE Plasma 6(Wayland) 위에 만든 게이밍 중심 배포판입니다. 아래쪽 작업 표시줄(상단 바+독도 선택 가능), 영어 기본 설정(한국어판 ISO 또는 부팅 메뉴의 "Start DelayOS in Korean"으로 완전한 한국어 환경), 자체 앱(메모장, 계산기, 작업 관리자, 캡처 도구, 파일 탐색기, 설정, 스토어 등), DelayOS 커널 `linux-delayos`(kernel.org 리눅스 7.4 + BORE 등 패치)를 기본으로 제공합니다.
 
-## 7.4 개발 현황
+## Linux 7.4 게이밍 베타
 
-이 저장소의 일반 커널과 안티치트용 커널은 `7.4.0-1`입니다. 아래 다운로드는 이전 베타입니다.
+이 저장소의 일반 커널과 안티치트용 커널은 `7.4.0-1`입니다.
 
 - 전체판에는 Steam, Wine, Proton, GameMode, Gamescope, MangoHud가 포함됩니다. Windows 게임은 별도의 Windows 설치 없이 Wine과 Proton으로 실행합니다.
 - 정식 이미지 빌드 시 복구 환경, 오프라인 패키지, 게임 실행 도구를 검사합니다. ISO 한 개의 상한은 2,000,000,000바이트입니다. [검증 현황](PROGRESS.md)에서 남은 테스트를 확인할 수 있습니다.
-- [한국어판과 글로벌판 7.4 시험 이미지](PROGRESS.md)는 각각 1,995,243,520바이트입니다. 오프라인 게임 패키지와 별도 복구 환경을 포함합니다. 새 복구 화면에서 F8을 누르면 문자 메뉴로 전환됩니다. 기본 커널은 7.4이며 선택 사항인 오프라인 안티치트 커널은 7.3.9입니다. [압축 ISO 제작과 검증](tools/compact/README.md)에서 빌드 방법을 확인할 수 있습니다.
+- [한국어판과 글로벌판 7.4 이미지](PROGRESS.md)는 각각 1,995,243,520바이트입니다. 오프라인 게임 패키지와 별도 복구 환경을 포함합니다. 새 복구 화면에서 F8을 누르면 문자 메뉴로 전환됩니다. 기본 커널은 7.4이며 선택 사항인 오프라인 안티치트 커널은 7.3.9입니다. [압축 ISO 제작과 검증](tools/compact/README.md)에서 빌드 방법을 확인할 수 있습니다.
 
 ## 받기 (빌드 없이 설치)
 
 > 지금은 **베타**입니다. 실제 하드웨어에서 확인하지 못한 기능은 문서에 그렇게 적어 두었습니다.
 
-**[2026.12.17 베타 릴리스 안내](https://github.com/delayoslinux/delayos/releases/tag/v2026.12.17-beta)** · [홈페이지](https://delayos.org/ko/) · [Discord](https://discord.gg/pzfYzCfx6d)
+**[2026.12.24 베타 릴리스 안내](https://github.com/delayoslinux/delayos/releases/tag/v2026.12.24-beta)** · [홈페이지](https://delayos.org/ko/) · [Discord](https://discord.gg/pzfYzCfx6d)
 
-아래 ISO 두 개는 각각 2,703,818,752바이트이며 커널은 `7.3.9-1-delayos`입니다. 이 베타에는 별도 복구 이미지가 포함되지 않습니다.
+두 ISO는 각각 1,995,243,520바이트이며 Linux 7.4와 [오프라인 복구 환경](docs/ko/recovery.md)을 포함합니다. 설치 전 중요한 파일을 백업하세요.
 
 | ISO | 시작 언어 | SHA-256 |
 |---|---|---|
-| [delayos-2026.12.17-ko-x86_64.iso](https://dl.delayos.org/2026.12.17/delayos-2026.12.17-ko-x86_64.iso) | 한국어 (한글 입력기, 한글 글꼴, Asia/Seoul) | [`d0abdf75584873ccf0b7a8341f2a7c2e17bd76b6235e29fc9b65124134b80f7f`](https://dl.delayos.org/2026.12.17/delayos-2026.12.17-ko-x86_64.iso.sha256) |
-| [delayos-2026.12.17-global-x86_64.iso](https://dl.delayos.org/2026.12.17/delayos-2026.12.17-global-x86_64.iso) | 영어 (한국어와 일부 번역된 18개 언어는 시스템 언어를 따름) | [`902b5e9d4c909dc9e6dc1f714383d7b32eb2fc08ed5b2c0ebf3ae1e2436d4ab7`](https://dl.delayos.org/2026.12.17/delayos-2026.12.17-global-x86_64.iso.sha256) |
+| [delayos-2026.12.24-ko-7.4-gaming-x86_64.iso](https://github.com/delayoslinux/delayos/releases/download/v2026.12.24-beta/delayos-2026.12.24-ko-7.4-gaming-x86_64.iso) | 한국어 (한글 입력기, 한글 글꼴, Asia/Seoul) | [`fd4f7e01741c40e510e56a0213ac3c982deef408473aea91dd674d79b0464778`](https://github.com/delayoslinux/delayos/releases/download/v2026.12.24-beta/delayos-2026.12.24-ko-7.4-gaming-x86_64.iso.sha256) |
+| [delayos-2026.12.24-global-7.4-gaming-x86_64.iso](https://github.com/delayoslinux/delayos/releases/download/v2026.12.24-beta/delayos-2026.12.24-global-7.4-gaming-x86_64.iso) | 영어 (한국어와 일부 번역된 18개 언어는 시스템 언어를 따름) | [`aab17d63f90baf4f0f20c9aa333f053f264efc36dd6e0bd157e147020f6eb791`](https://github.com/delayoslinux/delayos/releases/download/v2026.12.24-beta/delayos-2026.12.24-global-7.4-gaming-x86_64.iso.sha256) |
 
-1. ISO를 받고 `.sha256`으로 확인합니다: `sha256sum -c delayos-*.iso.sha256` (Windows: `Get-FileHash`).
+1. ISO와 같은 이름의 SHA-256 파일을 받고 `sha256sum -c delayos-*.iso.sha256`으로 확인합니다. Windows에서는 `Get-FileHash` 결과를 위 표와 비교하세요.
 2. Rufus(ISO 모드 또는 DD 모드), balenaEtcher, `dd`로 USB에 굽습니다.
 3. USB로 부팅해서(Secure Boot는 켠 채로 됩니다, 아래 참고) "DelayOS 설치"를 실행합니다. 설치하지 않고 라이브로 먼저 써 봐도 됩니다.
 4. 설치는 테스트 VM에서 약 7.5분 걸리고 인터넷 없이도 됩니다. 처음 로그인하면 "앱 지원" 창에서 Windows, Android, Linux, Mac 앱 중 쓸 것을 고릅니다. 웹 브라우저와 다른 앱은 딜레이스토어에서 설치합니다.
@@ -49,8 +49,8 @@ DelayOS는 Arch Linux와 KDE Plasma 6(Wayland) 위에 만든 게이밍 중심 �
 ## 요구 사양
 
 - 64비트 x86 PC. 기본 커널과 Proton 빌드는 모든 x86-64 CPU에서 돕니다. x86-64-v3, x86-64-v4, Zen 4, Zen 5용 커널 빌드가 따로 있습니다(커널 참고).
-- UEFI (Secure Boot를 켠 상태로 테스트). ISO는 레거시 BIOS로도 부팅하지만 이번 릴리스에서는 다시 테스트하지 않았습니다.
-- 메모리와 디스크: 부팅할 때 하드웨어 등급을 고릅니다([docs/ko/hw-tier.md](docs/ko/hw-tier.md)). 이번 릴리스에서 VM으로 테스트한 구성: 2 GB RAM + HDD("potato" 등급: 애니메이션 끔, zram 2.9 GB, 부팅 3.9초), 6 GB + HDD와 8 GB + SSD("low" 등급, 부팅 4.5초). 전체 에디션을 새로 설치하면 4.7 GB를 씁니다.
+- 두 판 모두 QEMU에서 UEFI 오프라인 설치를 마쳤습니다. 글로벌판은 구형 BIOS 안전 그래픽으로 설치 화면까지, 한국어판은 프로젝트 인증서 등록 후 Secure Boot로 라이브 화면까지 확인했습니다.
+- 부팅할 때 [하드웨어 등급](docs/ko/hw-tier.md)을 선택합니다. 데스크톱 설치 시험에는 메모리 4,200MiB와 빈 80GiB 디스크를 사용했습니다. 최소 사양은 기기에 따라 달라질 수 있습니다.
 - 모두 VM 결과입니다. 실제 하드웨어 확인(절전·복귀, 실제 GPU, 노트북)은 아직 남아 있습니다.
 
 ## 소스 기준 커널

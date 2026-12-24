@@ -2,7 +2,7 @@
 
 ## 2026-12-24 · Linux 7.4 and offline recovery
 
-[The published beta](https://github.com/delayoslinux/delayos/releases/tag/v2026.12.17-beta) uses Linux 7.3.9. The 7.4 images below are local test builds with a shared payload and different default languages. The [compact media guide](tools/compact/README.md) describes how to prepare and verify this layout.
+The [2026.12.24 beta](https://github.com/delayoslinux/delayos/releases/tag/v2026.12.24-beta) uses Linux 7.4. Both images carry the same packages and offer different default languages. See the [compact media guide](tools/compact/README.md) for build and verification steps.
 
 | Test image | SHA-256 |
 |---|---|
