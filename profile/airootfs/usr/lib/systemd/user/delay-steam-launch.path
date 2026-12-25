@@ -1,0 +1,13 @@
+# 하는 일: Steam이 시작되는지 지켜봐요 (Steam이 시작할 때 ~/.steam/steam.pid 를 새로 써요).
+# 부르는 곳: default.target.d/10-delay-steam-launch.conf (로그인 때, Steam이 설치돼 있을 때만).
+# Wanted by default.target: starts delay-steam-launch.service, which waits for that Steam to exit and then
+# gives the games installed meanwhile their "delay-game %command%" launch option. Idle: one inotify watch.
+# Native Steam only (the Flatpak one cannot run delay-game, see delay-steam-launch).
+[Unit]
+Description=DelayOS: watch for a Steam start
+ConditionPathExists=/usr/bin/steam
+ConditionUser=!sddm
+
+[Path]
+PathChanged=%h/.steam/steam.pid
+Unit=delay-steam-launch.service

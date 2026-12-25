@@ -1,0 +1,12 @@
+# 하는 일: Steam이 꺼지면 delay-steam-launch login 을 돌려요 (새로 설치한 게임에 자동 최적화 적용).
+# 부르는 곳: delay-steam-launch.path (Steam이 시작될 때).
+[Unit]
+Description=DelayOS: apply Steam game optimization when Steam exits
+Documentation=file:///usr/lib/delayos/delay-steam-launch-wait
+ConditionPathExists=%h/.local/state/delayos/steam-launch.on
+
+[Service]
+Type=exec
+ExecStart=/usr/lib/delayos/delay-steam-launch-wait
+Nice=10
+IOSchedulingClass=idle
