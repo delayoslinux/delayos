@@ -18,20 +18,20 @@ DelayOS는 Arch Linux와 KDE Plasma 6(Wayland) 위에 만든 게이밍 중심 �
 
 - 전체판에는 Steam, Wine, Proton, GameMode, Gamescope, MangoHud가 포함됩니다. Windows 게임은 별도의 Windows 설치 없이 Wine과 Proton으로 실행합니다.
 - 정식 이미지 빌드 시 복구 환경, 오프라인 패키지, 게임 실행 도구를 검사합니다. ISO 한 개의 상한은 2,000,000,000바이트입니다. [검증 현황](PROGRESS.md)에서 남은 테스트를 확인할 수 있습니다.
-- [한국어판과 글로벌판 7.4 이미지](PROGRESS.md)는 각각 1,995,243,520바이트입니다. 오프라인 게임 패키지와 별도 복구 환경을 포함합니다. 새 복구 화면에서 F8을 누르면 문자 메뉴로 전환됩니다. 기본 커널은 7.4이며 선택 사항인 오프라인 안티치트 커널은 7.3.9입니다. [압축 ISO 제작과 검증](tools/compact/README.md)에서 빌드 방법을 확인할 수 있습니다.
+- [한국어판과 글로벌판 7.4 이미지](https://github.com/delayoslinux/delayos/releases/tag/v2026.12.25-beta)는 각각 1,970,470,912바이트입니다. 오프라인 게임 패키지와 별도 복구 환경을 포함합니다. 새 복구 화면에서 F8을 누르면 문자 메뉴로 전환됩니다. 기본 커널은 7.4이며 선택 사항인 오프라인 안티치트 커널은 7.3.9입니다. [압축 ISO 제작과 검증](tools/compact/README.md)에서 빌드 방법을 확인할 수 있습니다.
 
 ## 받기 (빌드 없이 설치)
 
 > 지금은 **베타**입니다. 실제 하드웨어에서 확인하지 못한 기능은 문서에 그렇게 적어 두었습니다.
 
-**[2026.12.24 베타 릴리스 안내](https://github.com/delayoslinux/delayos/releases/tag/v2026.12.24-beta)** · [홈페이지](https://delayos.org/ko/) · [Discord](https://discord.gg/pzfYzCfx6d)
+**[2026.12.25 베타 릴리스 안내](https://github.com/delayoslinux/delayos/releases/tag/v2026.12.25-beta)** · [홈페이지](https://delayos.org/ko/) · [Discord](https://discord.gg/pzfYzCfx6d)
 
-두 ISO는 각각 1,995,243,520바이트이며 Linux 7.4와 [오프라인 복구 환경](docs/ko/recovery.md)을 포함합니다. 설치 전 중요한 파일을 백업하세요.
+두 ISO는 각각 1,970,470,912바이트이며 Linux 7.4와 [오프라인 복구 환경](docs/ko/recovery.md)을 포함합니다. 설치 전 중요한 파일을 백업하세요. 12월 25일 이미지는 12월 24일 이미지를 대체하며 관리자 인증 창 문제를 고쳤습니다. 이미 2026.12.24를 설치했다면 `sudo pacman -Syu`로 같은 수정이 적용됩니다.
 
 | ISO | 시작 언어 | SHA-256 |
 |---|---|---|
-| [delayos-2026.12.24-ko-7.4-gaming-x86_64.iso](https://github.com/delayoslinux/delayos/releases/download/v2026.12.24-beta/delayos-2026.12.24-ko-7.4-gaming-x86_64.iso) | 한국어 (한글 입력기, 한글 글꼴, Asia/Seoul) | [`fd4f7e01741c40e510e56a0213ac3c982deef408473aea91dd674d79b0464778`](https://github.com/delayoslinux/delayos/releases/download/v2026.12.24-beta/delayos-2026.12.24-ko-7.4-gaming-x86_64.iso.sha256) |
-| [delayos-2026.12.24-global-7.4-gaming-x86_64.iso](https://github.com/delayoslinux/delayos/releases/download/v2026.12.24-beta/delayos-2026.12.24-global-7.4-gaming-x86_64.iso) | 영어 (한국어와 일부 번역된 18개 언어는 시스템 언어를 따름) | [`aab17d63f90baf4f0f20c9aa333f053f264efc36dd6e0bd157e147020f6eb791`](https://github.com/delayoslinux/delayos/releases/download/v2026.12.24-beta/delayos-2026.12.24-global-7.4-gaming-x86_64.iso.sha256) |
+| [delayos-2026.12.25-ko-7.4-gaming-x86_64.iso](https://github.com/delayoslinux/delayos/releases/download/v2026.12.25-beta/delayos-2026.12.25-ko-7.4-gaming-x86_64.iso) | 한국어 (한글 입력기, 한글 글꼴, Asia/Seoul) | [`38bc5f799b579282ec9b0787afe7f92183399955adf817610b5fa5740426bb00`](https://github.com/delayoslinux/delayos/releases/download/v2026.12.25-beta/delayos-2026.12.25-ko-7.4-gaming-x86_64.iso.sha256) |
+| [delayos-2026.12.25-global-7.4-gaming-x86_64.iso](https://github.com/delayoslinux/delayos/releases/download/v2026.12.25-beta/delayos-2026.12.25-global-7.4-gaming-x86_64.iso) | 영어 (한국어와 일부 번역된 18개 언어는 시스템 언어를 따름) | [`24899b71a05f04218c9d29e632436dcd36bc1a2f1c621481f60166fd2b149dbe`](https://github.com/delayoslinux/delayos/releases/download/v2026.12.25-beta/delayos-2026.12.25-global-7.4-gaming-x86_64.iso.sha256) |
 
 1. ISO와 같은 이름의 SHA-256 파일을 받고 `sha256sum -c delayos-*.iso.sha256`으로 확인합니다. Windows에서는 `Get-FileHash` 결과를 위 표와 비교하세요.
 2. Rufus(ISO 모드 또는 DD 모드), balenaEtcher, `dd`로 USB에 굽습니다.
