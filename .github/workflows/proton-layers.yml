@@ -20,7 +20,8 @@ name: proton-layers
 on:
   schedule:
     - cron: '17 3 * * 1'   # Mondays 03:17 UTC
-  push:   # a change to the scripts is tried at once: build and artifact only, never published from a push
+  push:   # a change to the scripts is tried at once: build and artifact only. It is published too when the
+          # commit message has [publish-layers] (for whoever cannot start a run by hand)
     branches: [main]
     paths:
       - '.github/workflows/proton-layers.yml'
@@ -80,7 +81,7 @@ jobs:
           name: proton-delayos-layers
           path: /work/proton-delayos-layers.tar
       - name: Sign and publish
-        if: steps.build.outputs.built == '1' && (github.event_name == 'schedule' || inputs.publish) && github.ref == 'refs/heads/main'
+        if: steps.build.outputs.built == '1' && (github.event_name == 'schedule' || inputs.publish || contains(github.event.head_commit.message, '[publish-layers]')) && github.ref == 'refs/heads/main'
         env:
           DELAYOS_REPO_KEY_DATA: ${{ secrets.DELAYOS_REPO_SIGNING_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
