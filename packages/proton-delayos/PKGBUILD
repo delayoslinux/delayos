@@ -6,6 +6,8 @@
 #   tools/repo-build.sh proton                  build from source (hours), then package
 #
 #   DELAYOS_PROTON_TARBALL=/path/proton-delayos-<ver>-<flavor>.tar   result of build-proton.sh
+#   DELAYOS_PROTON_VKD3D=/path/vkd3d-proton     result of build-vkd3d.sh; needed when the tarball's own vkd3d-proton
+#                                           is not commit $_vkd3d (the 11.0-3 tag's is older)
 #   DELAYOS_PROTON_FLAVOR=generic|znver4|znver5  generic (default, package proton-delayos); znver4 = proton-delayos-znver4,
 #                                           znver5 = proton-delayos-znver5
 #
@@ -20,7 +22,8 @@ pkgname=$_tool
 _srctag=11.0-3   # Valve tag proton-11.0-3
 pkgver=${_srctag//-/.}
 epoch=1    # 1: Valve-source versions (11.0.3) sort below the earlier date-based 11.0.20261015
-pkgrel=2   # 2: with Wine's Wayland driver (winewayland.drv, both architectures) and PROTON_ENABLE_WAYLAND
+pkgrel=3   # 3: vkd3d-proton $_vkd3d instead of the tag's own (about 4 % more fps in D3D12 games, see build-vkd3d.sh)
+_vkd3d=f5210c14b390d2d8000f5d234a3e4d97b3e6d415   # vkd3d-proton commit this package ships (v3.2-4, 2026-12-16)
 pkgdesc='DelayOS Proton: Steam Play compatibility tool (Valve Proton sources, Steam Linux Runtime build)'
 url='https://github.com/delayoslinux/delayos'
 arch=('x86_64')
@@ -43,6 +46,19 @@ prepare() {
     [[ -r ${DELAYOS_PROTON_TARBALL:-} ]] || { error "Set DELAYOS_PROTON_TARBALL (result of build-proton.sh)"; return 1; }
     rm -rf "$_tool"; bsdtar -xf "$DELAYOS_PROTON_TARBALL"
     [[ -f $_tool/proton && -f $_tool/version ]] || { error "This is not a Proton redist tree"; return 1; }
+    # vkd3d-proton: Proton copies files/lib/wine/vkd3d-proton/*/d3d12{,core}.dll into the prefix at every game
+    # start, so replacing the folder replaces what games load. The package must carry commit $_vkd3d.
+    local v=$_tool/files/lib/wine/vkd3d-proton o=${DELAYOS_PROTON_VKD3D:-} a
+    if [[ $(< $v/version) != *"$_vkd3d"* ]]; then
+        [[ -n $o && $(< "$o/version") == "$_vkd3d"* ]] || { error "Set DELAYOS_PROTON_VKD3D (build-vkd3d.sh, commit $_vkd3d)"; return 1; }
+        for a in x86_64-windows i386-windows; do
+            [[ -d $v/$a ]] || continue
+            chmod u+w "$v/$a" "$v/$a"/d3d12.dll "$v/$a"/d3d12core.dll
+            install -m444 "$o/$a/d3d12.dll" "$o/$a/d3d12core.dll" "$v/$a/"
+        done
+        chmod u+w "$v" "$v/version" 2>/dev/null || true; install -m644 "$o/version" "$v/version"
+        [[ ! -f $_tool/delayos-build.txt ]] || sed -i "s|^vkd3d_proton=.*|vkd3d_proton=$(cut -d' ' -f3- "$o/version")|" $_tool/delayos-build.txt
+    fi
 }
 
 build() {

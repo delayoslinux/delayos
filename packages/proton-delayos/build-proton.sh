@@ -37,8 +37,8 @@
 #                 instead of 4 to 6 hours from zero. Skipped below 75 GB free (the cache is capped at 12 GB). 0 = off.
 #   PROTON_REPO   source repository (default https://github.com/ValveSoftware/Proton); a fork with the same layout
 #                 works too (PROTON_TAG then names its tag or branch, e.g. Valve's experimental_11.0).
-#   PROTON_DXVK, PROTON_VKD3D   tags of DXVK / vkd3d-proton to check out in their submodules after the update
-#                 (e.g. v3.2.1 / v3.2): the D3D11 and D3D12 translation layers, newer than the tag's own.
+#   PROTON_DXVK, PROTON_VKD3D   tag or full commit hash of DXVK / vkd3d-proton to check out in their submodules
+#                 after the update (e.g. v3.2.1 / v3.2): the D3D11 and D3D12 translation layers, newer than the tag's own.
 #   PROTON_LABEL  extra name part of the build directory and the tar (keeps the A/B builds apart)
 #   PROTON_WAYLAND 1 (default) = build Wine's Wayland driver too (static libxml2 + xkbregistry, fetched here; see
 #                 the block before "make redist"). 0 = winex11 only, as the 11.0-3 package of 12-13 was.
@@ -106,7 +106,8 @@ for sub in dxvk:${PROTON_DXVK:-} vkd3d-proton:${PROTON_VKD3D:-}; do
   d=${sub%%:*} t=${sub#*:}
   [[ -n $t ]] || continue
   echo "==> $d -> $t"
-  git -C "$d" fetch --filter=tree:0 origin "refs/tags/$t:refs/tags/$t" && git -C "$d" checkout -f "$t" && git -C "$d" submodule update --init --recursive --filter=tree:0 || die "cannot check out $d $t"
+  r="refs/tags/$t:refs/tags/$t"; [[ $t =~ ^[0-9a-f]{40}$ ]] && r=$t
+  git -C "$d" fetch --filter=tree:0 origin "$r" && git -C "$d" checkout -f "$t" && git -C "$d" submodule update --init --recursive --filter=tree:0 || die "cannot check out $d $t"
 done
 
 FLAVOR="${PROTON_FLAVOR:-generic}"
