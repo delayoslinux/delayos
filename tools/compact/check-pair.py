@@ -28,7 +28,8 @@ def inspect(path, flavor):
     match = re.fullmatch(r'(\d{4}\.\d{2}\.\d{2})-' + flavor, version.strip())
     check(match, f'{path}: expected {flavor} volume')
     check("set delayos_flavor='" + flavor + "'" in efi, f'{path}: EFI flavor mismatch')
-    check('linux-delayos 7.4.0-1' in packages.splitlines(), f'{path}: general kernel absent')
+    check(any(re.fullmatch(r'linux-delayos 7\.4\.\d+-\d+', line) for line in packages.splitlines()),
+          f'{path}: general kernel absent')
     check(any(line.endswith('/recovery/delayos-re/x86_64/airootfs.sfs')
               for line in manifest.splitlines()), f'{path}: no recovery root')
     primary = ['delay.lang=ko', 'delay.flavor=ko'] if flavor == 'ko' else []

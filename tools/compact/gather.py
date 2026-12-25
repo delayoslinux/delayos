@@ -32,7 +32,7 @@ def repack(b, l):
 
 def inflate(name, b):
     d = zstd.decompress(b)
-    for l in [3, 119, 19] if "7.4.0-1" in name else [119, 19, 3]:
+    for l in [3, 119, 19] if re.search(r"7\.4\.\d+-\d+-delayos", name) else [119, 19, 3]:
         if repack(d, l) == b:
             return d, l
     return b, 0

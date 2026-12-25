@@ -72,7 +72,7 @@ for p in (Path(os.environ['STAGE'])/'tree/var/lib/pacman/local').glob('*/desc'):
  f=p.read_text().splitlines();rows.append(f[f.index('%NAME%')+1]+' '+f[f.index('%VERSION%')+1])
 print('\n'.join(sorted(rows)))
 PY
-grep -qx 'linux-delayos 7.4.0-1' "$m/iso/arch/pkglist.x86_64.txt"
+grep -Eqx 'linux-delayos 7\.4\.[0-9]+-[0-9]+' "$m/iso/arch/pkglist.x86_64.txt"
 # Keep the GRUB, shim and MokManager binaries unchanged in EFI and on the USB filesystem.
 cp "$esp" "$m/esp.img"
 chmod u+w "$m/esp.img"

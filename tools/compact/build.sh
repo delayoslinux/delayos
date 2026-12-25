@@ -50,6 +50,12 @@ python3 -IB "$src/../check-installer-abi.py" "$STAGE/tree"
 mkdir -- "$4"
 cd -- "$4"
 ln -s "$src" src
+# Optional: blocks compressed by an earlier build (block.py keys them by content) and the Zstandard levels
+# gather.py found. Unchanged data is then not compressed again.
+if [[ -n ${COMPACT_CACHE:-} ]]; then
+    ln -s "$(realpath -e "$COMPACT_CACHE")" cache
+    [[ ! -f ${COMPACT_LEVELS:-} ]] || cp -- "$COMPACT_LEVELS" levels.json
+fi
 # Isolate all derived files from the input trees and other builds.
 bash src/build-reader.sh ./delay-media
 python3 -IB src/add-view.py
@@ -60,7 +66,10 @@ python3 -IB src/block.py
 python3 -IB src/assemble.py
 bash src/mkiso.sh "$TRIAL" image
 read -r hash _ < "$STAGE/recovery/boot/x86_64/kernel.sha256"
-[[ $(sha256sum "$STAGE/tree/usr/lib/modules/7.4.0-1-delayos/vmlinuz" | cut -d' ' -f1) = "$hash" ]]
+# the kernel release of this stage (general/kernel-release comes from the delayos-sb-general of the tree)
+krel=$(cat "$STAGE/general/kernel-release")
+[[ $krel =~ ^7\.4\.[0-9]+-[0-9]+-delayos$ && -s $STAGE/tree/usr/lib/modules/$krel/vmlinuz ]]
+[[ $(sha256sum "$STAGE/tree/usr/lib/modules/$krel/vmlinuz" | cut -d' ' -f1) = "$hash" ]]
 TMPDIR="$PWD" python3 -IB "$src/../verify-iso.py" image/*.iso --compact-reader ./delay-media \
     --offline-list "$src/../../profile/packages-medium.x86_64" --live-root "$STAGE/tree" \
     --kernel-sha256 "$hash" --release
