@@ -20,6 +20,12 @@ name: proton-layers
 on:
   schedule:
     - cron: '17 3 * * 1'   # Mondays 03:17 UTC
+  push:   # a change to the scripts is tried at once: build and artifact only, never published from a push
+    branches: [main]
+    paths:
+      - '.github/workflows/proton-layers.yml'
+      - 'packages/proton-delayos/update-layers.sh'
+      - 'packages/proton-delayos/build-layer.sh'
   workflow_dispatch:
     inputs:
       ref:
