@@ -47,6 +47,13 @@
 : "${_preempt:=full}"
 # -O3: KCFLAGS=-O3 KRUSTFLAGS=-Copt-level=3, appended after kbuild's -O2 (mainline has no -O3 option)
 : "${_O3:=yes}"
+# AutoFDO (docs/en/packaging.md, "Kernel profiles"): _autofdo=yes builds with CONFIG_AUTOFDO_CLANG and the sample
+# profile _autofdo_profile_name (a file next to this PKGBUILD, or an absolute path), made by llvm-profgen from a
+# delay-kprofile recording of a kernel with the same sources. Off for the shipped kernels: the one build
+# measured (12-25: znver4 + a 10-minute Cyberpunk 2077 profile, 7800X3D / RTX 4060) gave 94.05 against 93.79 fps
+# in that game's GPU-bound benchmark, inside the run-to-run spread; no CPU-bound measurement exists.
+: "${_autofdo:=no}"
+: "${_autofdo_profile_name:=kernel.afdo}"
 # Out-of-tree modules built with the kernel and packaged next to it (round 18). An installed DelayOS needs no
 # DKMS, kernel headers or compilers for them: they come ready for exactly this kernel, signed with its key.
 #   ${pkgbase}-nvidia-open    NVIDIA open modules (Turing and newer); replaces nvidia-open-dkms. Its version is the
@@ -166,6 +173,15 @@ _make=(CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1)
 if [ "$_O3" = yes ] && ! _in_ci; then
     _make+=(KCFLAGS=-O3 KRUSTFLAGS=-Copt-level=3)
 fi
+if [ "$_autofdo" = yes ]; then
+    case "$_autofdo_profile_name" in
+        /*) _autofdo_profile="$_autofdo_profile_name" ;;
+        *)  _autofdo_profile="${startdir:-$PWD}/$_autofdo_profile_name" ;;
+    esac
+    [ -s "$_autofdo_profile" ] || _die "_autofdo=yes: no profile at $_autofdo_profile"
+    # every make call gets it: scripts/Makefile.autofdo adds -fprofile-sample-use only with this variable set
+    _make+=("CLANG_AUTOFDO_PROFILE=$_autofdo_profile")
+fi
 
 _nv_patches=(nvidia-0001-fix-dsc-correct-RC-parameter-tables-to-match-VESA-DS.patch
              nvidia-0002-fix-dp-add-Bigscreen-Beyond-VR-headset-to-WAR-databa.patch
@@ -258,6 +274,14 @@ prepare() {
         *) _die "unknown _preempt '$_preempt'" ;;
     esac
     _in_ci && scripts/config -e CC_OPTIMIZE_FOR_SIZE -d DEBUG_KERNEL -e DEBUG_INFO_REDUCED
+    if [ "$_autofdo" = yes ]; then
+        scripts/config -e AUTOFDO_CLANG
+        # 12-25: with a profile, max96717 (a camera serializer) fails a compile-time range check of field_prep()
+        # ("value too large for the field": the profile changes inlining, the constant no longer folds). That one
+        # object is built without the profile, which kbuild allows per object.
+        grep -q '^AUTOFDO_PROFILE_max96717.o' drivers/media/i2c/maxim-serdes/Makefile \
+            || printf '\n# DelayOS: see the PKGBUILD (_autofdo)\nAUTOFDO_PROFILE_max96717.o := n\n' >> drivers/media/i2c/maxim-serdes/Makefile
+    fi
 
     make "${_make[@]}" olddefconfig
     make -s "${_make[@]}" syncconfig
@@ -299,6 +323,7 @@ _check_config() {
         CONFIG_LOCK_DOWN_KERNEL_FORCE_NONE=y '# CONFIG_MODULE_SIG_FORCE is not set'
     )
     [ "$_preempt" = full ] && want+=(CONFIG_PREEMPT=y) || want+=(CONFIG_PREEMPT_LAZY=y)
+    [ "$_autofdo" = yes ] && want+=(CONFIG_AUTOFDO_CLANG=y)
     case "${_processor_opt^^}" in
         GENERIC_V[1-4]) want+=(CONFIG_GENERIC_CPU=y "CONFIG_X86_64_VERSION=${_processor_opt#generic_v}") ;;
         ZEN4) want+=(CONFIG_MZEN4=y) ;;

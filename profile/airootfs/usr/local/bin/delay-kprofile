@@ -158,6 +158,11 @@ perf record -o "$OUT/perf.data" -a "${EVENT[@]}" -- sleep $((MIN * 60)) 2> "$OUT
 sk "녹화가 끝났습니다. 정리하는 중..." "Recording finished. Tidying up..."
 perf buildid-list -i "$OUT/perf.data" --with-hits 2>/dev/null | grep -E 'kernel\.kallsyms|vmlinux' > "$OUT/kernel-buildid.txt" || true
 perf buildid-list -k > "$OUT/running-kernel-buildid.txt" 2>/dev/null || true
+# 12-25: a system-wide recording of kernel samples lists the build IDs of user-space files only (seen on 7.4 with
+# perf 7.4: 0 kernel lines of 5), so kernel-buildid.txt came out empty. The samples are of the running kernel:
+# its ID stands in, marked as such.
+[[ -s "$OUT/kernel-buildid.txt" || ! -s "$OUT/running-kernel-buildid.txt" ]] \
+  || sed 's/$/ [kernel.kallsyms] (running kernel; the recording lists no kernel image)/' "$OUT/running-kernel-buildid.txt" > "$OUT/kernel-buildid.txt"
 zstd -q -T0 -19 --rm "$OUT/perf.data" -o "$OUT/perf.data.zst"
 # only the files written here (was chown -R of the whole folder: "-o /" would have given every file away)
 [[ -n ${SUDO_USER:-} ]] && (cd "$OUT" && chown "$SUDO_USER" kernel-release.txt proc-version.txt info.txt perf-record.log \
