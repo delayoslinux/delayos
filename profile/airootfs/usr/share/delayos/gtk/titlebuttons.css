@@ -1,0 +1,16 @@
+/* DelayOS: title-bar buttons of GTK apps at the size of the window frame's own buttons.
+ * KDE's GTK settings module (kded gtkconfig) draws them from the DelayOS Aurorae theme, whose buttons are
+ * 46x28 with a 10 px glyph, into square 50x50 pictures; Breeze's GTK theme then shows those at 18x18. The glyph
+ * came out about 4x7 px and stretched (2026-12-25, Lutris: minimise, maximise and close hardly visible).
+ * Shown at 46x28 the pictures are the frame's buttons again, pixel for pixel. */
+headerbar button.titlebutton.close, headerbar button.titlebutton.maximize, headerbar button.titlebutton.minimize,
+.titlebar button.titlebutton.close, .titlebar button.titlebutton.maximize, .titlebar button.titlebutton.minimize,
+windowcontrols > button.close, windowcontrols > button.maximize, windowcontrols > button.minimize {
+  min-width: 46px;
+  min-height: 28px;
+  padding: 0;
+  margin: 0;
+  background-size: 46px 28px;
+  background-position: center;
+  background-repeat: no-repeat;
+}

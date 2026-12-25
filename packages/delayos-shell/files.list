@@ -28,6 +28,7 @@ etc/xdg/plasma-localerc
 etc/xdg/plasma-welcomerc
 etc/xdg/plasmarc
 etc/xdg/plasma-workspace/env/delay-aurorae-gtk.sh
+usr/share/delayos/gtk/
 etc/xdg/plasma-workspace/env/delay-desktop-icons.sh
 etc/xdg/plasma-workspace/env/delay-desktop-menu.sh
 etc/xdg/plasma-workspace/env/delay-hwtier.sh

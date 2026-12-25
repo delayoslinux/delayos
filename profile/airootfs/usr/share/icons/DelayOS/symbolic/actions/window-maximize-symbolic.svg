@@ -1,4 +1,4 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
   <style id="current-color-scheme" type="text/css">.ColorScheme-Text { color:#e8eaee; }</style>
-  <g class="ColorScheme-Text" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="2.5"/></g>
+  <g class="ColorScheme-Text" fill="currentColor"><path d="M7.5,4.25L16.5,4.25Q19.75,4.25 19.75,7.5L19.75,16.5Q19.75,19.75 16.5,19.75L7.5,19.75Q6.154,19.75 5.202,18.798Q4.25,17.846 4.25,16.5L4.25,7.5Q4.25,6.154 5.202,5.202Q6.154,4.25 7.5,4.25ZM7.5,5.75Q6.775,5.75 6.263,6.263Q5.75,6.775 5.75,7.5L5.75,16.5Q5.75,17.225 6.263,17.737Q6.775,18.25 7.5,18.25L16.5,18.25Q18.25,18.25 18.25,16.5L18.25,7.5Q18.25,5.75 16.5,5.75Z"/></g>
 </svg>
