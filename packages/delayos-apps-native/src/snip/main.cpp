@@ -52,7 +52,7 @@ struct Editor {
     std::vector<IconButton *> tiles;
     Box *right = nullptr;
     Label *zoom_l = nullptr;
-    IconButton *more = nullptr;
+    Button *more = nullptr;
 
     Color pen_color() const { return pen_accent ? theme::get().accent : pen; }
     void refresh();
@@ -606,12 +606,27 @@ public:
     }
 };
 
+// the toolbar tells its width: below 940 px (a 1280x800 screen at 150 %) Copy and Save show only their icons and the
+// delay menu hides, so Copy, Save and ... stay on screen (global retest 3 G14: they were cut off)
+class SnipBar : public Box {
+public:
+    using Box::Box;
+    std::function<void(bool)> compact;
+    void arrange() override {
+        bool c = rect.w > 0 && rect.w < 940;
+        if (compact && c != compact_) { compact_ = c; Loop::get().defer([this, c] { compact(c); }); }
+        Box::arrange();
+    }
+private:
+    bool compact_ = false;
+};
+
 void build() {
     auto *w = new Window(sk::tr("캡처 도구"), "org.delayos.Snip", 1000, 640);
     E.w = w;
     w->set_min_size(640, 400);
     auto *root = new Root;
-    auto *bar = root->add<Box>(Box::Row, 6);
+    auto *bar = root->add<SnipBar>(Box::Row, 6);
     bar->fixed_h = 48;
     bar->pad[1] = 8; bar->pad[3] = 8;
     auto vc = [](Widget *x) { x->valign = Align::Center; return x; };
@@ -657,7 +672,15 @@ void build() {
     cb->variant = Button::Ghost; cb->glyph = "copy"; cb->fixed_h = 30; cb->font_size = 12;
     auto *sb = static_cast<Button *>(vc(E.right->add<Button>(sk::tr("저장"), [] { E.save_as(); })));
     sb->variant = Button::Ghost; sb->glyph = "save"; sb->fixed_h = 30; sb->font_size = 12;
-    E.more = static_cast<IconButton *>(vc(E.right->add<IconButton>("more", [] { E.more_menu(); }, sk::tr("더 보기"))));
+    // G27: a Ghost button like Copy and Save: the IconButton grey looked disabled next to them
+    E.more = static_cast<Button *>(vc(E.right->add<Button>("", [] { E.more_menu(); })));
+    E.more->variant = Button::Ghost; E.more->glyph = "more"; E.more->fixed_h = 30; E.more->fixed_w = 32; E.more->tip = sk::tr("더 보기");
+    cb->tip = sk::tr("복사"); sb->tip = sk::tr("저장");
+    bar->compact = [bar, cb, sb, dd](bool c) {
+        cb->set_text(c ? std::string() : std::string(sk::tr("복사"))); sb->set_text(c ? std::string() : std::string(sk::tr("저장")));
+        dd->visible = !c;
+        bar->relayout();
+    };
     E.doc = root->add<DocView>();
     E.doc->stretch = 1;
     w->set_root(root);

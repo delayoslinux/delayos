@@ -40,6 +40,7 @@ int main(int argc, char **argv) {
     signal(SIGPIPE, SIG_IGN);
 
     i18n::init();
+    text::init_async();   // after setlocale(); see gfx/text.cpp
     Loop &loop = Loop::get();
     if (!loop.init()) return 1;
     Wl &wl = Wl::get();

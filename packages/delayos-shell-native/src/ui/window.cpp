@@ -135,6 +135,25 @@ bool tree_enabled(const Widget *w) {
     for (; w; w = w->parent()) if (!w->enabled || !w->visible) return false;
     return true;
 }
+
+// Snapshot both paths before calling on_hover. Most widget trees fit on the stack.
+struct HoverPath {
+    static constexpr size_t capacity = 16;
+    Widget *local[capacity];
+    std::vector<Widget *> overflow;
+    size_t size = 0;
+
+    explicit HoverPath(Widget *w) {
+        for (; w; w = w->parent()) {
+            if (size < capacity) local[size] = w;
+            else overflow.push_back(w);
+            ++size;
+        }
+    }
+    Widget *operator[](size_t i) const {
+        return i < capacity ? local[i] : overflow[i - capacity];
+    }
+};
 } // namespace
 
 const std::vector<Window *> &Window::all() { return g_windows; }
@@ -504,13 +523,15 @@ void Window::hover_at(float x, float y) {
     Widget *h = (x < 0 || y < 0) ? nullptr : target_at(x, y);
     if (h != hover_) {
         // leave the widgets no longer under the pointer, then enter the new ones (outermost first)
-        std::vector<Widget *> oldc, newc;
-        for (Widget *w = hover_; w; w = w->parent()) oldc.push_back(w);
-        for (Widget *w = h; w; w = w->parent()) newc.push_back(w);
+        HoverPath oldc(hover_), newc(h);
+        // Common ancestors form a single suffix, even on a parent/child transition.
+        while (oldc.size && newc.size && oldc[oldc.size - 1] == newc[newc.size - 1]) {
+            --oldc.size;
+            --newc.size;
+        }
         hover_ = h;
-        for (auto *w : oldc) if (std::find(newc.begin(), newc.end(), w) == newc.end()) w->on_hover(false);
-        for (size_t i = newc.size(); i-- > 0;)
-            if (std::find(oldc.begin(), oldc.end(), newc[i]) == oldc.end()) newc[i]->on_hover(true);
+        for (size_t i = 0; i < oldc.size; ++i) oldc[i]->on_hover(false);
+        for (size_t i = newc.size; i-- > 0;) newc[i]->on_hover(true);
         tooltip_arm(h);
         uint32_t shape = 0;
         for (Widget *w = h; w && !shape; w = w->parent()) if (tree_enabled(w)) shape = w->cursor_shape();

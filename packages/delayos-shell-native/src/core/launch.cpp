@@ -1,5 +1,7 @@
 // 하는 일: launch.h 구현 (posix_spawn, 자식은 새 세션; 좀비는 SIGCHLD 무시로 자동 회수).
 #include "core/launch.h"
+#include "core/loop.h"
+#include <unordered_map>
 #include "wl/wl.h"
 #include <csignal>
 #include <cstring>
@@ -11,7 +13,7 @@
 extern char **environ;
 
 namespace ds::launch {
-std::string desktop_path(std::string_view id) {
+static std::string resolve(std::string_view id) {
     std::string name(id);
     if (name.size() < 8 || name.compare(name.size() - 8, 8, ".desktop")) name += ".desktop";
     std::vector<std::string> dirs;
@@ -35,8 +37,19 @@ std::string desktop_path(std::string_view id) {
     // calamares.desktop, so the installer's dock tile had no icon (final ISO live test). Try the last part once.
     std::string base = name.substr(0, name.size() - 8);
     size_t dot = base.rfind('.');
-    if (dot != std::string::npos && dot + 1 < base.size()) return desktop_path(base.substr(dot + 1));
+    if (dot != std::string::npos && dot + 1 < base.size()) return resolve(base.substr(dot + 1));
     return {};
+}
+
+// Icon, grouping and tooltip lookups for the same window repeat within one frame.
+std::string desktop_path(std::string_view id) {
+    static std::unordered_map<std::string, std::string> batch;
+    static uint64_t until = 0;
+    const auto now = Loop::now_us();
+    if (now >= until || batch.size() >= 128) { batch.clear(); until = now + 8000; }
+    auto [it, first] = batch.try_emplace(std::string(id));
+    if (first) it->second = resolve(id);
+    return it->second;
 }
 
 static bool spawn(const std::vector<std::string> &argv, const std::string &token) {
@@ -66,7 +79,7 @@ static bool spawn(const std::vector<std::string> &argv, const std::string &token
 bool run(const std::vector<std::string> &argv) { return spawn(argv, {}); }
 
 bool app(std::string_view id, const std::vector<std::string> &args) {
-    std::string p = desktop_path(id);
+    std::string p = resolve(id);   // always recheck overrides before actually launching
     if (p.empty()) return false;
     // AL-01: KIO starts it in its own systemd app scope with startup feedback; the token lets KWin focus the
     // window. Without kioclient: gio launch, then delay-shell launch (the old shell's fallback).

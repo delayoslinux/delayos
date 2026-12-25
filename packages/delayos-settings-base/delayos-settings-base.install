@@ -138,12 +138,25 @@ _ananicy_own() {
     return 0
 }
 
+# 12-25: the 2026.12.24 ISO has /usr/lib/systemd/system/delay-store-prefetch.service.d/10-delay-online.conf in the
+# image but in no package (the file was in the overlay when the ISO was made, not in the package pacstrap took).
+# pacman refuses a package that brings a file that is already there and owned by nobody, and with it the whole
+# update of that PC (seen on a 2026.12.24 install: "exists in filesystem"). The drop-in is shipped as
+# 10-online.conf now; the old file has the same content and would run the online check a second time.
+_store_prefetch_dropin() {
+    local f=/usr/lib/systemd/system/delay-store-prefetch.service.d/10-delay-online.conf
+    [ -e "$f" ] || return 0
+    pacman -Qqo "$f" >/dev/null 2>&1 && return 0
+    rm -f "$f"
+}
+
 post_install() {
     _diet
     _wine_fonts
 }
 
 post_upgrade() {
+    _store_prefetch_dropin || true
     # units under /etc/systemd/system are not covered by pacman's systemd hooks
     if [ -d /run/systemd/system ]; then
         systemctl daemon-reload >/dev/null 2>&1 || true

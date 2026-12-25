@@ -1,0 +1,57 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+#game {
+  font-family: "Noto Sans CJK KR", sans-serif;
+  color: #f4f6ff;
+  background: #0d142c url("orbit.png") no-repeat center 62%;
+  background-size: cover;
+}
+#game decoration {
+  background-color: #0b1126;
+  border: none;
+  border-radius: 14px;
+  box-shadow: 0 0 0 1px rgba(135,151,208,.33);
+}
+#game.solid-csd decoration {
+  border-radius: 0;
+  box-shadow: none;
+  border: 1px solid #273253;
+}
+#header {
+  min-height: 0;
+  padding: 10px 15px 10px 22px;
+  background: #0b1126;
+  border: none;
+  box-shadow: inset 0 -1px rgba(138,156,220,.13);
+}
+#brand { font-size: 16px; font-weight: 700; color: #e9edff; }
+#header #close {
+  min-height: 29px; min-width: 29px; padding: 0;
+  border-radius: 16px; border: 0;
+  background: rgba(209,219,255,.09); color: #bfcae6;
+  box-shadow: none;
+}
+#header #close:hover { background: #be354c; color: white; }
+#title { margin: 26px 30px 0; }
+#name { color: #ffffff; font-size: 29px; font-weight: 800; }
+#detail { color: #c5ceef; font-size: 14px; }
+#controls { margin: 25px 30px 0; }
+#action {
+  min-width: 146px; min-height: 44px;
+  border: 1px solid #879cff;
+  background: linear-gradient(170deg, #5c79ff, #3e58d6);
+  padding: 0; color: white; border-radius: 11px;
+  box-shadow: 0 4px 12px rgba(0,0,32,.25);
+  text-shadow: none; font-weight: 700; font-size: 15px;
+}
+#action:hover { background: #637eff; }
+#action:active { background: #324fc9; }
+#action:focus { outline: 2px solid #d5dbff; outline-offset: 3px; }
+#action:disabled { background: #263459; color: #c5d2f8; border-color: #43588e; }
+#footer { margin: 15px 30px 25px; }
+#status {
+  color: #d4dcfa; font-size: 13px;
+  text-shadow: 0 1px 3px rgba(0,0,32,.85);
+}
+#waiting, #ok, #warning { border-radius: 8px; background-color: #adbeff; }
+#ok { background-color: #52dfb2; }
+#warning { background-color: #ffbc62; }

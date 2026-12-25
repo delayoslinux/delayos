@@ -1,5 +1,7 @@
 # 복구: 스냅샷, DelayOS 복구 환경, delay-deploy
 
+7.4 베타의 복구 메뉴는 마우스와 방향키를 지원합니다. F8을 누르면 문자 메뉴로 전환됩니다. 초기화 전에는 대상 디스크를 확인하고 개인 파일을 다른 장치에 백업하세요.
+
 DelayOS가 고장 났을 때 쓰는 세 가지를 설명합니다.
 
 | 기능 | Windows에서 비슷한 것 | 도구 |
@@ -87,7 +89,11 @@ sudo delay-snapshot setup && sudo mkinitcpio -P && sudo grub-mkconfig -o /boot/g
 
 ## 2. DelayOS 복구 (복구 환경)
 
-디스크의 숨겨진 파티션 `DELAYOS-RE`에 들어 있는 작은 Linux입니다(커널 + initramfs + squashfs, 약 380 MB). 설치된 DelayOS가 전혀 시작되지 않아도 따로 시작됩니다. 네트워크와 GPU 드라이버 없이, 펌웨어가 준 화면(`nomodeset`)에서 키보드만으로 씁니다. 한글은 kmscon이 내장 글꼴(GNU Unifont)로 그립니다. kmscon이 화면을 열지 못하면 같은 메뉴가 영어로 나옵니다. 메뉴 언어는 설치된 시스템의 언어(`/etc/locale.conf`)가 한국어면 한국어, 아니면 영어입니다. 시스템 파티션이 암호화되어 있으면 부팅 항목을 만들 때의 언어(`delayos.re.lang=`)를 씁니다.
+숨김 파티션 `DELAYOS-RE`에는 별도 커널과 복구 도구가 들어 있습니다. 설치된 시스템이 시작되지 않아도 복구 환경을 열 수 있습니다. 그래픽 화면은 네트워크나 제조사 GPU 드라이버 없이 동작합니다.
+
+마우스로 항목을 누르거나 방향키로 이동한 뒤 Enter를 누릅니다. 화면 오른쪽 위에서 대상 시스템을 확인하세요. 확인 창에서 Esc를 누르면 취소합니다. 진행 기록은 방향키나 Page Up, Page Down으로 읽을 수 있습니다.
+
+첫 화면에서 F8을 누르면 기존 문자 메뉴로 전환됩니다. 그래픽 화면을 사용할 수 없으면 문자 메뉴를 자동으로 엽니다. 처음부터 문자 모드를 쓰려면 복구 커널 옵션에 `delayos.re.ui=text`를 추가합니다. 문자 모드에서 한글 표시가 어려우면 영어 콘솔을 사용합니다.
 
 ### 들어가는 방법
 
@@ -102,11 +108,11 @@ sudo delay-snapshot setup && sudo mkinitcpio -P && sudo grub-mkconfig -o /boot/g
 |---|---|
 | 시동 복구 | 파일 시스템 열기 확인(안 열리면 로그 트리 초기화를 물어봄), 디스크 오류 기록 확인, 선택 시 `btrfs check --readonly`, 이어서 `delay-deploy boot`: fstab 점검, 커널 이미지 복원, GRUB 재설치, initramfs와 grub.cfg 재생성, UEFI 부팅 순서 정리 |
 | 시스템 파일 검사 및 복구 | 없어지거나 바뀐 시스템 파일을 찾아 패키지를 다시 설치합니다. 앱, 설정, 개인 파일은 그대로입니다 ([아래](#시스템-파일-검사-및-복구)) |
-| 이전 상태로 되돌리기 | 스냅샷 목록에서 골라 `delay-snapshot rollback` |
+| 스냅샷 복원 | 스냅샷 목록에서 골라 `delay-snapshot rollback` |
 | 이 PC 초기화 | **내 파일 유지** 또는 **모두 제거** (아래) |
 | 명령 프롬프트 | root 셸. `delay-deploy`, `delay-snapshot`, btrfs-progs, cryptsetup, grub, efibootmgr, parted, nano가 있습니다 |
 | 펌웨어 설정(UEFI)으로 재부팅 | `systemctl reboot --firmware-setup` |
-| 계속 | 다시 시작해서 DelayOS로 |
+| DelayOS 시작 | 복구를 마치고 설치된 시스템으로 재부팅 |
 
 `btrfs check --repair`는 메뉴에 없습니다. 상태를 더 나쁘게 만들 수 있어서, 필요하면 명령 프롬프트에서 직접 판단해 실행해야 합니다.
 
@@ -257,6 +263,8 @@ sudo delay-deploy apply delayos.dimg /dev/nvme0n1p2 --replace-system   # @만 �
 - 파일 시스템이 있는 파티션은 `--format`이 있어야 지웁니다. DelayOS가 이미 있으면 `--format`이나 `--replace-system` 중 하나를 골라야 합니다.
 
 ## 빌드
+
+빌드 환경에는 GCC, libdrm, FreeType과 `noto-fonts-cjk`가 필요합니다. `recovery/ui/build.sh`는 복구 화면에서 사용하는 글자만 미리 그려 사용권 문서와 함께 넣습니다. 그래픽 패키지 전체를 설치할 필요가 없습니다. `python3 -IB recovery/ui/test-ui.py`로 두 언어의 화면과 저해상도 대체 경로를 검사합니다.
 
 `build.sh`가 `recovery/build-recovery.sh`를 불러 복구 환경을 만듭니다. `recovery/profile`은 작은 archiso 프로필이고 mkarchiso의 netboot 모드로 커널, initramfs, `airootfs.sfs`만 만듭니다(ISO 없음). 커널은 본 ISO와 같은 `linux-delayos` 패키지입니다. 결과는 ISO의 `/delayos/recovery/delayos-re/`에 실립니다. 라이브 이미지(`airootfs.sfs`) 안이 아니라 그 옆인 이유는 이미지를 4GiB 미만으로 유지하기 위해서입니다([secure-boot.md](secure-boot.md)의 "파일 하나는 4GiB 미만"). 라이브 시스템에서는 `/usr/share/delayos/recovery/image`가 그 폴더를 가리키는 링크이고, 설치 프로그램이 설치된 시스템의 같은 경로에 파일을 복사해 넣으므로(`/usr/lib/delayos/delay-medium stage`) 복구 파티션을 나중에 다시 만들 수 있습니다.
 

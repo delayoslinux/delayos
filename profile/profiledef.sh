@@ -28,7 +28,8 @@ airootfs_image_type="squashfs"
 if [[ ${DELAYOS_SQUASH:-xz} == zstd ]]; then
   airootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '19' '-b' '1M')
 else
-  airootfs_image_tool_options=('-comp' 'xz' '-Xbcj' 'x86' '-Xdict-size' '1M' '-b' '1M')
+  # Keep xattrs, duplicate detection and NFS export tables while sharing small file tails.
+  airootfs_image_tool_options=('-comp' 'xz' '-Xbcj' 'x86' '-Xdict-size' '1M' '-b' '1M' '-tailends')
 fi
 bootstrap_tarball_compression=('zstd' '-c' '-T0' '--auto-threads=logical' '--long' '-19')
 file_permissions=(

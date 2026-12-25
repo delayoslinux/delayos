@@ -4,10 +4,10 @@ This document describes how to publish DelayOS so people can get it without buil
 
 ## 1. Uploading the ISO
 
-1. Build the ISO with `tools/vm/build-vm.ps1` (Windows) or `sudo ./build.sh` (Arch). The output is `out/delayos-YYYY.MM.DD-<flavor>-x86_64.iso` (`global` or `ko`) and its `.sha256`.
-2. Check booting and installation in a virtual machine (`tools/vm/testvm.ps1`, `tools/vm/autotest.ps1`).
-3. Publish only ISOs signed with the signing key (`tools/iso-secureboot.sh`, [docs/en/secure-boot.md](secure-boot.md)). Do not publish unsigned ISOs made for testing.
-4. The ISOs are larger than the GitHub Releases limit (2 GiB per file): upload them and the `.sha256` files to SourceForge (folder = version) and dl.delayos.org, and put only the links and the hashes into the GitHub Release `v<version>`.
+1. Build the Korean and global images using the [compact media guide](../../tools/compact/README.md). Check the [boot signatures](secure-boot.md) and prepare one matching `.iso.sha256` file per ISO.
+2. Run `tools/compact/check-pair.py` to compare package lists, default languages and boot options. Run `tools/verify-iso.py` on each image to check its contents.
+3. Install each image offline in a disposable VM. Disconnect the ISO, then test login and boot the recovery partition.
+4. Attach both ISOs and both checksums directly to GitHub Releases. The [December 24 beta](https://github.com/delayoslinux/delayos/releases/tag/v2026.12.24-beta) uses 1,995,243,520 bytes per image. Check the public downloads and hashes before updating the website, READMEs and Windows setup assistant.
 
 ## 2. Package repository `[delayos]`
 

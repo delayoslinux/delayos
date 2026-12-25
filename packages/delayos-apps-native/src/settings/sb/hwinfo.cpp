@@ -141,11 +141,22 @@ Json memory() {
     auto get = [](std::map<std::string, std::string> &d, const char *k) { auto it = d.find(k); return it == d.end() ? std::string() : it->second; };
     struct S { Json j; bool empty; };
     std::vector<S> slots;
+    // boards with two channels name the slots of each "DIMM 0", "DIMM 1": the same label twice says
+    // nothing about which slot is empty, so those get the last word of the bank ("P0 CHANNEL A" -> "DIMM 0 (A)":
+    // the label column is narrow, the whole bank name would be cut off before the slot number)
+    std::map<std::string, int> seen;
+    for (auto &[n, d] : dimms) seen[get(d, "LOCATOR")]++;
+    double installed = 0;
     for (auto &[n, d] : dimms) {
         std::string sz = get(d, "SIZE");
         long long size = digits(sz) ? atoll(sz.c_str()) : 0;
-        std::string slot = get(d, "LOCATOR");
-        if (slot.empty()) slot = get(d, "BANK_LOCATOR");
+        installed += double(size);
+        std::string slot = get(d, "LOCATOR"), bank = get(d, "BANK_LOCATOR");
+        if (slot.empty()) slot = bank;
+        else if (seen[slot] > 1 && !bank.empty()) {
+            auto w = split_ws(bank);
+            if (!w.empty()) slot += " (" + w.back() + ")";
+        }
         if (slot.empty()) slot = std::to_string(n);
         std::string speed = get(d, "CONFIGURED_SPEED_MTS");
         if (speed.empty()) speed = get(d, "SPEED_MTS");
@@ -160,7 +171,12 @@ Json memory() {
     for (auto &s : slots) if (empty <= 4 || !s.empty) js.push(s.j);
     if (empty <= 4) empty = 0;
     std::string maxcap = get(props, "MEMORY_ARRAY_MAX_CAPACITY");
-    return Json::obj({{"total", human(mi["MemTotal"])}, {"avail", human(mi["MemAvailable"])},
+    // "installed" is what the modules add up to (32 GB), not MemTotal (30.4 GB: the firmware and the
+    // integrated graphics keep some). Only when the firmware's figure is believable: at least MemTotal
+    // and no more than half as much again; otherwise MemTotal as before.
+    double total = mi["MemTotal"];
+    if (installed >= total && installed <= total * 1.5) total = installed;
+    return Json::obj({{"total", human(total)}, {"avail", human(mi["MemAvailable"])},
                       {"swap", mi["SwapTotal"] ? human(mi["SwapTotal"]) : ""}, {"slots", js}, {"emptySlots", empty},
                       {"maxCap", digits(maxcap) ? human(atof(maxcap.c_str())) : ""}});
 }
@@ -321,6 +337,7 @@ Json sensors() {
 } // namespace
 
 SB_FN("hwinfo.summary", [](const Json &) -> Json { return summary(); });
+SB_FN("hwinfo.memory", [](const Json &) -> Json { return memory(); });   // 정보 페이지의 "설치된 RAM"
 SB_FN("hwinfo.vulkan", [](const Json &) -> Json { return vulkan(); });
 SB_FN("hwinfo.sensors", [](const Json &) -> Json { return sensors(); });
 

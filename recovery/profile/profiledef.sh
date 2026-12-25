@@ -20,7 +20,7 @@ airootfs_image_type="squashfs"
 # BCJ; everything the recovery environment runs (systemd, kmscon, dialog, pacman, the repair tools) is read
 # from this image, and xz unpacks one 1 MiB block at a time at a fraction of zstd's speed. 333 -> 347 MB
 # (+4 %) on a 2 GiB partition; with the unit masks of build-recovery.sh the menu comes at 3.3 s.
-airootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '19' '-b' '1M')
+airootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '19' '-b' '1M' '-tailends')
 file_permissions=(
   ["/etc/shadow"]="0:0:400"
   ["/root"]="0:0:750"

@@ -116,15 +116,27 @@ struct WlListeners {
                                                       p_source, p_stop, p_discrete, p_v120, p_relative};
 
     // ---------------------------------------------------------------- keyboard
+    // The keymap arrives with the first events of the connection, before the window's first frame, and compiling
+    // it takes 1.5 ms (7800X3D, 2026-12-25; a tenth of an app start). Nothing needs it until the first key or
+    // modifier event, and those only come once the window is shown and has the keyboard: the text is kept mapped
+    // and compiled there. (File statics, not members: Wl's layout is part of libdelayui's ABI.)
+    // 자판 배열은 처음 키나 조합 키 소식이 올 때 컴파일해요. 창이 처음 그려지기 전에는 쓸 일이 없어요.
+    static inline void *km_text_ = nullptr;
+    static inline uint32_t km_size_ = 0;
     static void k_keymap(void *, wl_keyboard *, uint32_t format, int32_t fd, uint32_t size) {
-        Wl &w = Wl::get();
+        if (km_text_) { munmap(km_text_, km_size_); km_text_ = nullptr; }
         if (format != WL_KEYBOARD_KEYMAP_FORMAT_XKB_V1) { close(fd); return; }
         void *m = mmap(nullptr, size, PROT_READ, MAP_PRIVATE, fd, 0);
         close(fd);
         if (m == MAP_FAILED) return;
+        km_text_ = m; km_size_ = size;
+    }
+    static void keymap_now(Wl &w) {
+        if (!km_text_) return;
+        void *m = km_text_; km_text_ = nullptr;
         if (!w.xkb_ctx_) w.xkb_ctx_ = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
         xkb_keymap *km = xkb_keymap_new_from_string(w.xkb_ctx_, static_cast<const char *>(m), XKB_KEYMAP_FORMAT_TEXT_V1, XKB_KEYMAP_COMPILE_NO_FLAGS);
-        munmap(m, size);
+        munmap(m, km_size_);
         if (!km) return;
         if (w.xkb) xkb_state_unref(w.xkb);
         if (w.keymap_) xkb_keymap_unref(w.keymap_);
@@ -148,6 +160,7 @@ struct WlListeners {
         perf_mark_input();
         Wl &w = Wl::get();
         w.last_serial = serial; w.clipboard_retry();
+        keymap_now(w);
         if (!w.xkb) return;
         KeyEvent e{};
         e.keycode = key + 8;
@@ -166,6 +179,7 @@ struct WlListeners {
     }
     static void k_mods(void *, wl_keyboard *, uint32_t, uint32_t dep, uint32_t lat, uint32_t lock, uint32_t group) {
         Wl &w = Wl::get();
+        keymap_now(w);
         if (w.xkb) xkb_state_update_mask(w.xkb, dep, lat, lock, 0, 0, group);
     }
     static void k_repeat(void *, wl_keyboard *, int32_t rate, int32_t delay) {
@@ -327,9 +341,10 @@ void Wl::set_cursor(uint32_t shape) {
 // AL-01: xdg-activation token for a launch (KWin gives the new window the focus only with one)
 namespace ds {
 namespace {
-struct TokReq { std::function<void(const std::string &)> done; xdg_activation_token_v1 *t; };
+struct TokReq { std::function<void(const std::string &)> done; xdg_activation_token_v1 *t; int timeout = -1; };
 void tok_done(void *d, xdg_activation_token_v1 *t, const char *token) {
     auto *r = static_cast<TokReq *>(d);
+    if (r->timeout > 0) Loop::get().cancel(r->timeout);
     auto f = std::move(r->done);
     xdg_activation_token_v1_destroy(t);
     delete r;
@@ -340,6 +355,10 @@ const xdg_activation_token_v1_listener tok_l = {tok_done};
 void Wl::activation_token(std::function<void(const std::string &)> done) {
     if (!activation) { done(""); return; }
     auto *r = new TokReq{std::move(done), xdg_activation_v1_get_activation_token(activation)};
+    if (!r->t) { auto f = std::move(r->done); delete r; f(""); return; }
+    // A compositor missing the reply must not leave the launch pending indefinitely.
+    r->timeout = Loop::get().after(500, [r] { tok_done(r, r->t, ""); });
+    if (r->timeout < 0) { tok_done(r, r->t, ""); return; }
     xdg_activation_token_v1_add_listener(r->t, &tok_l, r);
     if (seat && last_serial) xdg_activation_token_v1_set_serial(r->t, last_serial, seat);
     Surface *s = keyboard_focus ? keyboard_focus : pointer_focus;

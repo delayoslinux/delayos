@@ -74,6 +74,15 @@ void glyph(Canvas &c, std::string_view name, float cx, float cy, float size, Col
 }
 
 void icon(Canvas &c, std::string_view name, float cx, float cy, float size, float alpha) {
+    // Q6: DelayOS's own entries with a symbolic icon (Search, Task View) are white line icons: tinted with the text
+    // colour, smaller, so they show in light mode too
+    if (name == "search" || name.substr(0, 12) == "delayos-sym-") {
+        int sp = c.px(size * .6f);
+        if (pixman_image_t *m = icon::get(name, sp)) {
+            c.mask(m, c.px(cx) - sp / 2, c.px(cy) - sp / 2, pal().text1.with_alpha(alpha));
+            return;
+        }
+    }
     int px = c.px(size);
     pixman_image_t *im = name.empty() ? nullptr : icon::get(name, px);
     if (!im) im = icon::get("application-x-executable", px);
@@ -187,7 +196,8 @@ void set_text_mid(TextLayout &t, std::string_view s, float size, Weight w, float
 
 namespace ds::kit {
 void icon_scaled(Canvas &c, std::string_view name, float cx, float cy, float size, float k, float alpha) {
-    if (k > .999f && k < 1.001f) return icon(c, name, cx, cy, size, alpha);
+    // a symbolic one (Q6) is drawn tinted, unscaled: the hover zoom of a line icon is not worth a second path
+    if ((k > .999f && k < 1.001f) || name == "search" || name.substr(0, 12) == "delayos-sym-") return icon(c, name, cx, cy, size, alpha);
     int px = c.px(size);
     pixman_image_t *im = name.empty() ? nullptr : icon::get(name, px);
     if (!im) im = icon::get("application-x-executable", px);

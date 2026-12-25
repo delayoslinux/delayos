@@ -81,7 +81,9 @@ Json detect() {
                     pk = {"mesa", "vulkan-nouveau", "lib32-mesa"};
                 }
             } else if (ven == "1002") {
-                pk = {"mesa", "lib32-mesa", "vulkan-radeon", "lib32-vulkan-radeon", "libva-mesa-driver"};
+                // 주의: libva-mesa-driver 를 넣지 마세요. Arch 가 mesa 에 합쳐서(24.2.7) 그 이름의 패키지는 없어요.
+                // no libva-mesa-driver: it never counts as installed and the row would ask to be installed for ever
+                pk = {"mesa", "lib32-mesa", "vulkan-radeon", "lib32-vulkan-radeon"};
                 rec = tr("AMD 오픈소스 드라이버 (Mesa RADV)");
             } else if (ven == "8086") {
                 pk = {"mesa", "lib32-mesa", "vulkan-intel", "lib32-vulkan-intel", "intel-media-driver"};
@@ -101,10 +103,9 @@ Json detect() {
         } else if (cid == "0200") {
             kind = tr("이더넷");
             icon = "network-wired";
-            if (ven == "10ec" && (dev == 0x8125 || dev == 0x8126)) {
-                if (dev == 0x8125) pk = {"r8125-dkms"};
-                rec = dev == 0x8125 ? tr("Realtek 2.5GbE 드라이버") : tr("커널 내장 드라이버");
-            } else rec = tr("커널 내장 드라이버");
+            // RTL8125/8126 too: the kernel's r8169 drives them, and r8125-dkms is in no repository
+            // (the "Install" button could only fail with "target not found")
+            rec = tr("커널 내장 드라이버");
         } else if (cid == "0403" || cid == "0401") {
             kind = tr("오디오");
             icon = "audio-card";

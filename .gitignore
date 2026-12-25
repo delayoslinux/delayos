@@ -4,15 +4,23 @@
 *.p12
 *.der.key
 delayos-keys/
-# old project name: key folders made before the rename must stay ignored too
-delayos-keys/
+*.pfx
+*.p8
 keys/
 # build outputs
 out/
 work/
 *.iso
 *.iso.sha256
+*.iso.[0-9][0-9][0-9]*
+*.iso.parts.json
+*.qcow2
+*.vhdx
+*.vmdk
+*.sfs
+__pycache__/
 *.pkg.tar.zst
+*.pkg.tar.xz
 *.tar
 *.tar.gz
 src/

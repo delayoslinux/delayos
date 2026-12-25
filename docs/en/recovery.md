@@ -1,5 +1,7 @@
 # Recovery: snapshots, the DelayOS recovery environment, delay-deploy
 
+The 7.4 beta recovery menu supports the mouse and arrow keys. Press F8 for the text menu. Before resetting, check the selected disk and back up your files to another device.
+
 This page describes three things you can use when DelayOS breaks.
 
 | Feature | Closest thing in Windows | Tool |

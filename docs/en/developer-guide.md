@@ -218,7 +218,7 @@ The documents below are the reference for the exact commands; this is the order.
 | 3. Secure Boot signing | `tools/iso-secureboot.sh` signs boot loader and kernel | [secure-boot.md](secure-boot.md) |
 | 4. VM check | Live boot, installation, boot with Secure Boot on | 4.4 above |
 | 5. Publish the repository | `tools/repo-update.sh`, `tools/repo-publish.sh` | [packaging.md](packaging.md), [release.md](release.md) |
-| 6. Upload the ISO | ISO and `.sha256` to SourceForge and dl.delayos.org; link and hash on the GitHub Release | [release.md](release.md) |
+| 6. Upload the ISO | Attach both ISO files and their matching `.sha256` files to GitHub Releases | [release.md](release.md) |
 
 Where the keys are (paths only; their contents are written nowhere)
 

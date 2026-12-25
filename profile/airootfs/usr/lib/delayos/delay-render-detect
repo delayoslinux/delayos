@@ -49,6 +49,7 @@ done
 S=${DELAY_SYSFS:-/sys}          # another root for tests of the logic below
 CACHE=${DELAY_RENDER_CACHE:-/var/lib/delay/render.cache}
 PENDING=/run/delay/render.cached  # "the answer of this boot came from the cache, verify it"
+UDEVQ=${DELAY_UDEV_QUEUE:-/run/udev/queue}   # exists while udev has events queued or in work
 use_cache=1
 
 # A graphics card whose driver has not come up yet. This runs in parallel with udev loading the modules;
@@ -105,11 +106,19 @@ fingerprint() {
 # longer than asked (a VM, or /usr/bin/sleep when the loadable builtin is missing)
 now_us() { REPLY=${EPOCHREALTIME//[.,]/}; }
 detect() {
-  local c d drv hw=0 ask=0 end
+  local c d drv hw=0 ask=0 end idle=0
   if [[ " $cmdline " != *" nomodeset "* ]]; then
     now_us; end=$(( REPLY + 4000000 ))      # 4 s at most
     while pending_gpu; do
       now_us; (( REPLY < end )) || break
+      # 주의(성능): 이걸 지우면 드라이버가 안 붙는 그래픽 카드가 있는 PC는 부팅마다 4초를 기다려요.
+      # udev loads the module of such a card while it works on the card's event, and /run/udev/queue exists
+      # as long as udev has an event queued or in work (this unit starts after systemd-udev-trigger, so the
+      # events of the boot are in). Nothing in udev's queue for 0.2 s and still no driver: the module is not
+      # coming (refused by the kernel, failed to load, or it declined the card), so the 4 s would be spent
+      # for nothing in front of the login screen. Measured on a PC with an AMD iGPU and an NVIDIA card whose
+      # module was refused (module_blacklist=): this service took 4.02 s of every boot.
+      if [[ -e $UDEVQ ]]; then idle=0; elif (( ++idle >= 10 )); then break; fi
       sleep 0.02
     done
   fi

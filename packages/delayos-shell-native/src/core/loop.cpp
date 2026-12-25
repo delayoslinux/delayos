@@ -31,7 +31,10 @@ int Loop::watch(int fd, uint32_t events, std::function<void(uint32_t)> cb) {
     epoll_event e{};
     e.events = events;
     e.data.u64 = uint64_t(id);
-    epoll_ctl(ep_, EPOLL_CTL_ADD, fd, &e);
+    if (epoll_ctl(ep_, EPOLL_CTL_ADD, fd, &e) < 0) {
+        w_[id] = {};
+        return -1;
+    }
     return id;
 }
 
@@ -56,12 +59,15 @@ int Loop::after(int ms, Fn cb) {
     if (fd < 0) return -1;
     itimerspec its{};
     if (ms <= 0) its.it_value.tv_nsec = 1; else { its.it_value.tv_sec = ms / 1000; its.it_value.tv_nsec = long(ms % 1000) * 1000000L; }
-    timerfd_settime(fd, 0, &its, nullptr);
+    if (timerfd_settime(fd, 0, &its, nullptr) < 0) { close(fd); return -1; }
+    // Zero means "no timer" in the shell and in apps.
+    if (t_.empty()) t_.push_back({});
     int tid = -1;
-    for (size_t i = 0; i < t_.size(); i++) if (!t_[i].live) { tid = int(i); break; }
+    for (size_t i = 1; i < t_.size(); i++) if (!t_[i].live) { tid = int(i); break; }
     if (tid < 0) { tid = int(t_.size()); t_.push_back({}); }
     t_[tid] = {fd, -1, std::move(cb), true};
     int wid = watch(fd, EPOLLIN, nullptr);
+    if (wid < 0) { t_[tid] = {}; close(fd); return -1; }
     w_[wid].cb = [this, tid, wid](uint32_t) {
         uint64_t n;
         if (read(t_[tid].fd, &n, sizeof n) < 0 && errno == EAGAIN) return;
@@ -120,19 +126,30 @@ void Loop::off_minute(int id) {
 
 int Loop::run() {
     epoll_event ev[16];
+    std::vector<Fn> batch;
     while (!quit_) {
-        while (!deferred_.empty()) {
-            auto d = std::move(deferred_);
-            deferred_.clear();
-            for (auto &f : d) f();
+        // One snapshot per turn. Requeued work must yield to input and frame events.
+        if (!deferred_.empty()) {
+            batch.swap(deferred_);
+            for (auto &f : batch) f();
+            batch.clear();
+            if (batch.capacity() > 256) std::vector<Fn>().swap(batch);
         }
+        if (quit_) break;
         for (auto &f : idle_) f();
-        if (!deferred_.empty()) continue;
-        int n = epoll_wait(ep_, ev, 16, -1);
+        if (quit_) break;
+        int n = epoll_wait(ep_, ev, 16, deferred_.empty() ? -1 : 0);
         if (n < 0) { if (errno == EINTR) continue; LOGE("epoll_wait failed"); return 1; }
         for (int i = 0; i < n; i++) {
             size_t id = size_t(ev[i].data.u64);
-            if (id < w_.size() && w_[id].live && w_[id].cb) w_[id].cb(ev[i].events);
+            if (id >= w_.size() || !w_[id].live || !w_[id].cb) continue;
+            // A callback may register another fd, reallocating w_. Keep its storage
+            // stable and its slot occupied until the current event batch finishes.
+            std::function<void(uint32_t)> invoke = [](uint32_t) {};
+            invoke.swap(w_[id].cb);
+            invoke(ev[i].events);
+            invoke.swap(w_[id].cb);
+            if (quit_) break;
         }
     }
     return code_;

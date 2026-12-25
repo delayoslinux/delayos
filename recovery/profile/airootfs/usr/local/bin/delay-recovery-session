@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Started by delay-recovery.service on tty1 of the recovery environment.
-# Korean text needs a terminal that can draw Hangul: kmscon with its built-in GNU Unifont (drawn by
+# Text fallback for machines without a usable framebuffer: kmscon with GNU Unifont (drawn by
 # the CPU on the firmware/DRM framebuffer, so it works without a GPU driver). When kmscon cannot
 # start (no usable display device), the menu runs on the plain console in English.
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/bin
@@ -35,6 +35,19 @@ re_lang() {
   case $v in ""|ko*) echo ko ;; *) echo en ;; esac
 }
 RL=$(re_lang)
+
+# Keep the text UI available on F8, on a renderer failure or via the boot menu.
+UI=/usr/local/bin/delay-recovery-ui
+if [[ ! -e /run/delay-recovery-text && " $(cat /proc/cmdline) " != *" delayos.re.ui=text "* ]] &&
+   "$UI" --probe 2>/dev/null; then
+  touch /run/delay-recovery-text
+  DELAY_RE_LANG="$RL" DELAY_RE_GRAPHICS=1 "$UI" --session
+  "$UI" --leave 2>/dev/null || true
+  stty sane
+  # Never re-run an automatic boot action after switching renderers.
+  export DELAY_RE_INTERACTIVE=1
+fi
+[[ ! -e /run/delay-recovery-text ]] || export DELAY_RE_INTERACTIVE=1
 
 n=$(cat "$FAILS" 2>/dev/null || echo 0)
 if command -v kmscon >/dev/null && (( n < 2 )) && [[ -n $(ls /dev/dri/card* /dev/fb0 2>/dev/null) ]]; then

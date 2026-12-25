@@ -22,7 +22,7 @@ Keys in `hwtier.env` (`VERSION=1`):
 | `TIER` | potato, low, mid, high |
 | `RAM_MB` | MemTotal (MB) |
 | `CPUS` / `CORES` | Number of online logical CPUs / number of physical cores |
-| `GPU_KIND` | dgpu, igpu, virtual, none (if there are several, dgpu > igpu > virtual) |
+| `GPU_KIND` | dgpu, igpu, virtual, none (if there are several: one that has a kernel driver before one that has none, then dgpu > igpu > virtual) |
 | `GPU_VENDOR` | amd, intel, nvidia, vmware, virtio, other, none |
 | `GPU_DRIVER` | Kernel driver (amdgpu, i915, xe, nvidia, nouveau, radeon, vmwgfx, ...) |
 | `VULKAN` | 1 / 0 (based on the driver; 0 for software rendering) |

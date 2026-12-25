@@ -8,7 +8,7 @@ Windows에서 실행해 **몇 번만 누르면** DelayOS를 Windows 옆에 설�
 ### 무엇을 하나
 
 1. **시작**: "이 PC에 DelayOS 설치" / "USB 설치 디스크 만들기" / "ISO 파일만 내려받기"
-2. **설치 방식**: 전체(추천) 또는 최소. 설치 USB의 설치 프로그램에서 고르는 것과 같은 결과입니다(`DELAYOS_SOFTWARE=minimal`).
+2. Windows에서 자동 설치할 때는 **추천 (전체)** 또는 **최소**를 선택합니다. 선택에 따라 필요한 디스크 공간이 달라집니다. [USB 설치 프로그램](install-edition.md)에서는 이 단계가 없습니다.
 3. **설치 위치**
    - **Windows 옆에**: 슬라이더로 DelayOS 크기를 정합니다. 최소 20 GB(최소 설치 15 GB), 기본 80 GB(최소 설치 40 GB).
      최대는 Windows가 허락하는 만큼(`Get-PartitionSupportedSize`) − 1 GB, 그리고 C:에 빈 공간이 20 GB 또는 C: 크기의 10 % 이상 남는 만큼입니다.
@@ -171,16 +171,14 @@ DelayOS 파티션을 그 끝까지 늘린 뒤 `btrfs filesystem resize max /`, �
 
 ## ISO는 어디서 받나
 
-아직 **공개된 ISO 내려받기 주소가 없습니다**(`[delayos]` 패키지 저장소만 GitHub 릴리스 `repo-delayos`에 게시, [packaging.md](packaging.md)).
-그래서 주소는 설정 값입니다. 기본값은 GitHub "최신 릴리스"의 다음 두 파일입니다.
+설치 도우미는 기본으로 [2026.12.24 베타](https://github.com/delayoslinux/delayos/releases/tag/v2026.12.24-beta)의 글로벌 ISO와 같은 이름의 SHA-256 파일을 받습니다. 이 버전은 커널 7.4와 별도 복구 환경을 포함합니다.
 
-```
-https://github.com/delayoslinux/delayos/releases/latest/download/delayos-x86_64.iso
-https://github.com/delayoslinux/delayos/releases/latest/download/delayos-x86_64.iso.sha256
+```text
+https://github.com/delayoslinux/delayos/releases/download/v2026.12.24-beta/delayos-2026.12.24-global-7.4-gaming-x86_64.iso
+https://github.com/delayoslinux/delayos/releases/download/v2026.12.24-beta/delayos-2026.12.24-global-7.4-gaming-x86_64.iso.sha256
 ```
 
-릴리스를 만들 때 `build.sh`가 만든 `delayos-YYYY.MM.DD-x86_64.iso`와 `.sha256`을 위 이름으로 올리면 됩니다
-(체크섬 파일에 항목이 하나뿐이면 파일 이름이 달라도 그 값을 씁니다). 다른 곳을 쓰려면 실행 파일 옆이나 `%ProgramData%\DelayOS-Setup\`에
+한국어판 등 다른 파일을 받으려면 실행 파일 옆이나 `%ProgramData%\DelayOS-Setup\`에
 `DelayOS-Setup.json`을 둡니다(https만 허용):
 
 ```json

@@ -1,5 +1,4 @@
-// Where the ISO comes from. There is no fixed public ISO download yet (docs/windows-setup.md), so
-// the URL is configuration: built-in default below, overridden by DelayOS-Setup.json next to the exe
+// Pin the tested beta and its matching checksum. Override both in DelayOS-Setup.json
 // or in %ProgramData%\DelayOS-Setup\, or by --iso-url / --sha256-url on the command line.
 using System;
 using System.Collections.Generic;
@@ -11,11 +10,10 @@ namespace DelayOS.Setup.Core;
 
 public sealed class SetupConfig
 {
-    // GitHub "latest release" asset links of the DelayOS repository (the same place the [delayos]
-    // package repository is published, docs/packaging.md). The release must carry these two files.
-    public string IsoUrl { get; set; } = "https://github.com/delayoslinux/delayos/releases/latest/download/delayos-x86_64.iso";
-    public string Sha256Url { get; set; } = "https://github.com/delayoslinux/delayos/releases/latest/download/delayos-x86_64.iso.sha256";
-    public string ReleasePage { get; set; } = "https://github.com/delayoslinux/delayos/releases";
+    const string PublishedIso = "https://github.com/delayoslinux/delayos/releases/download/v2026.12.24-beta/delayos-2026.12.24-global-7.4-gaming-x86_64.iso";
+    public string IsoUrl { get; set; } = PublishedIso;
+    public string Sha256Url { get; set; } = PublishedIso + ".sha256";
+    public string ReleasePage { get; set; } = "https://github.com/delayoslinux/delayos/releases/tag/v2026.12.24-beta";
     /// <summary>Allow an ISO without a published checksum (local file only, after an explicit confirmation).</summary>
     public bool AllowUnverifiedLocalIso { get; set; } = true;
 

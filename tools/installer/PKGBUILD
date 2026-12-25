@@ -1,0 +1,32 @@
+# Calamares for the live ISO. Module selection follows the Arch AUR calamares 3.4.2-2 recipe.
+pkgname=calamares
+pkgver=3.4.2
+pkgrel=2.2
+pkgdesc='Distribution-independent installer for the DelayOS live image'
+arch=(x86_64)
+url='https://codeberg.org/Calamares/calamares'
+license=(GPL-3.0-or-later)
+depends=(kcoreaddons libpwquality qt6-declarative qt6-svg yaml-cpp)
+makedepends=(cmake extra-cmake-modules kpmcore libglvnd ninja qt6-tools qt6-translations)
+source=("$url/releases/download/v$pkgver/$pkgname-$pkgver.tar.gz")
+sha256sums=('733bbbb00dc9f84874bd5c22960952f317ea2537565431179fa2152b2fbfdccc')
+
+build() {
+    local skip=(
+        dracut dracutlukscfg dummycpp dummyprocess dummypython dummypythonqt
+        initramfs initramfscfg interactiveterminal packagechooser packagechooserq services-openrc
+    )
+    cmake -S "$pkgname-$pkgver" -B build -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib \
+        -DKDE_INSTALL_SYSCONFDIR=/etc -DKDE_INSTALL_LIBEXECDIR=/usr/libexec \
+        -DWITH_QT6=ON -DINSTALL_CONFIG=ON -DBUILD_TESTING=OFF -DSKIP_MODULES="${skip[*]}"
+    cmake --build build --parallel "${CMAKE_BUILD_PARALLEL_LEVEL:-4}"
+}
+
+package() {
+    # Pacman must reject an image whose repositories have moved on since the build.
+    local installed
+    installed=$(pacman -Q kpmcore) || return 1
+    depends+=("kpmcore=${installed#kpmcore }")
+    DESTDIR="$pkgdir" cmake --install build
+}

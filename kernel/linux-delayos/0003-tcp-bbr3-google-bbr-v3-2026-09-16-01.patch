@@ -4,7 +4,8 @@ TCP BBRv3 congestion control, from Google's BBR repository:
   exported unchanged with `git format-patch --stdout c1c3d01e3a90..5dee74110da3`.
 DelayOS change for 7.3.7: one context line in the tcp_disconnect() hunk of
 net/ipv4/tcp.c (7.3.7 added "tp->rcv_collapse_credit = 0;" next to the line BBR adds);
-the code BBR adds is unchanged.
+Linux 7.4 refresh: follow tso_segs, bpf_tcp_ops_flags and TCP_CONG_ROCCET.
+The code BBR adds is unchanged.
 It adds tcp_bbr3 ("bbr3") next to the existing BBRv1 module; DelayOS builds it
 in and makes it the default congestion control (CONFIG_DEFAULT_BBR3).
 Licence: GPL-2.0 OR BSD-3-Clause (see the SPDX line of net/ipv4/tcp_bbr3.c).
@@ -422,8 +423,8 @@ index cf4460c..0451850 100644
 --- a/include/net/tcp.h
 +++ b/include/net/tcp.h
 @@ -1378,6 +1378,9 @@ struct tcp_congestion_ops {
- 	/* override sysctl_tcp_min_tso_segs (optional) */
- 	u32 (*min_tso_segs)(struct sock *sk);
+ 	 */
+ 	u32 (*tso_segs)(struct sock *sk, u32 mss_now);
  
 +	/* react to a specific lost skb (optional) */
 +	void (*skb_marked_lost)(struct sock *sk, const struct sk_buff *skb);
@@ -652,9 +653,9 @@ index 8a68070..5f23475 100644
 -		recvmsg_inq : 1;/* Indicate # of bytes in queue upon recvmsg */
 +		recvmsg_inq : 1,/* Indicate # of bytes in queue upon recvmsg */
 +		fast_ack_mode:1;/* ack ASAP if >1 rcv_mss received? */
- 	__cacheline_group_end(tcp_sock_read_txrx);
- 
- 	/* RX read-mostly hotpath cache lines */
+ #ifdef CONFIG_BPF
+ 	u32	bpf_tcp_ops_flags;
+ #define BPF_TCP_OPS_TEST_FLAG(TP, ARG) \
 diff --git a/net/ipv4/tcp.c b/net/ipv4/tcp.c
 index 890182a..25ca4bb 100644
 --- a/net/ipv4/tcp.c
@@ -737,9 +738,9 @@ index 5f23475..d49e202 100644
 -		fast_ack_mode:1;/* ack ASAP if >1 rcv_mss received? */
 +		fast_ack_mode:1,/* ack ASAP if >1 rcv_mss received? */
 +		tlp_orig_data_app_limited:1; /* app-limited before TLP rtx? */
- 	__cacheline_group_end(tcp_sock_read_txrx);
- 
- 	/* RX read-mostly hotpath cache lines */
+ #ifdef CONFIG_BPF
+ 	u32	bpf_tcp_ops_flags;
+ #define BPF_TCP_OPS_TEST_FLAG(TP, ARG) \
 diff --git a/net/ipv4/tcp_output.c b/net/ipv4/tcp_output.c
 index 5f97202..163c575 100644
 --- a/net/ipv4/tcp_output.c
@@ -1166,9 +1167,9 @@ index 06e21c2..2159821 100644
  obj-$(CONFIG_INET_RAW_DIAG) += raw_diag.o
  obj-$(CONFIG_TCP_CONG_BBR) += tcp_bbr.o
 +obj-$(CONFIG_TCP_CONG_BBR3) += tcp_bbr3.o
+ obj-$(CONFIG_TCP_CONG_ROCCET) += tcp_roccet.o
  obj-$(CONFIG_TCP_CONG_BIC) += tcp_bic.o
  obj-$(CONFIG_TCP_CONG_CDG) += tcp_cdg.o
- obj-$(CONFIG_TCP_CONG_CUBIC) += tcp_cubic.o
 diff --git a/net/ipv4/tcp_bbr3.c b/net/ipv4/tcp_bbr3.c
 new file mode 100644
 index 0000000..d7070bb

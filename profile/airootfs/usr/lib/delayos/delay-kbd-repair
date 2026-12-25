@@ -1,0 +1,56 @@
+#!/bin/bash
+# 하는 일: 2026.12.24 까지의 설치기가 잘못 써 둔 자판 변형(us 에 kr104 가 붙은 것)을 바로잡아요.
+# 부르는 곳: pacman 훅 68-delay-kbd-repair.hook (delayos-settings-base 가 설치·업데이트될 때), 손으로도 돼요.
+# delay-kbd-repair   (root) repairs a keyboard setting the installer wrote wrongly; does nothing when it is right.
+#
+# The installer's keyboard page puts "us" in front of a non-Latin layout but writes only the variant of the layout
+# that was picked: XkbLayout "us,kr" with XkbVariant "kr104". Variants go by position, so kr104 landed on "us".
+# delay-setlang copied that into /etc/xdg/kxkbrc and the fcitx5 profile ("keyboard-us-kr104"), fcitx5 asked KWin
+# for the layout us(kr104), and KWin logged at every login:
+#     XKB: [XKB-661] Couldn't process include statement for 'us(kr104)'  ...  Failed to compile keymap
+# (seen on a real PC installed from 2026.12.24 with English + a Korean keyboard). delay-setlang aligns the
+# variants now; this repairs the systems that were installed before.
+# Fewer variants than layouts means the variants belong to the last layouts: pad in front.
+set -u
+[ "$(id -u)" = 0 ] || { echo "delay-kbd-repair: must run as root" >&2; exit 1; }
+align() { # $1 layouts, $2 variants -> variants, one per layout
+  local l=$1 v=$2 n m
+  [ -n "$v" ] || { printf '%s' "$v"; return; }
+  n=$(awk -F, '{ print NF }' <<< "$l"); m=$(awk -F, '{ print NF }' <<< "$v")
+  while [ "$m" -lt "$n" ]; do v=,$v; m=$((m + 1)); done
+  printf '%s' "$v"
+}
+changed=0
+xk=/etc/X11/xorg.conf.d/00-keyboard.conf
+xk_get() { sed -n "s/.*Option[[:space:]]*\"$1\"[[:space:]]*\"\([^\"]*\)\".*/\1/p" "$xk" 2>/dev/null | head -1; }
+if [ -f "$xk" ]; then
+  l=$(xk_get XkbLayout); v=$(xk_get XkbVariant); nv=$(align "$l" "$v")
+  if [ -n "$l" ] && [ "$nv" != "$v" ]; then
+    sed -i "s/\(Option[[:space:]]*\"XkbVariant\"[[:space:]]*\"\)[^\"]*\"/\1$nv\"/" "$xk" && changed=1
+  fi
+fi
+sys=/etc/xdg/kxkbrc; sl=; sv=
+if [ -f "$sys" ]; then
+  sl=$(sed -n 's/^LayoutList=//p' "$sys" | head -1); sv=$(sed -n 's/^VariantList=//p' "$sys" | head -1)
+  nv=$(align "$sl" "$sv")
+  if [ -n "$sl" ] && [ "$nv" != "$sv" ]; then
+    sed -i "s/^VariantList=.*/VariantList=$nv/" "$sys" && { changed=1; sv=$nv; }
+  fi
+fi
+[ $changed = 1 ] || exit 0
+homes=()
+while IFS=: read -r _ _ uid _ _ home _; do
+  [ "$uid" -ge 1000 ] && [ "$uid" -lt 60000 ] && [ -d "$home/.config" ] && homes+=("$home")
+done < /etc/passwd
+# the users' own copies: only the variants, against the layouts that user has (a layout picked in Settings stays)
+for h in "${homes[@]}"; do
+  f=$h/.config/kxkbrc
+  [ -f "$f" ] || continue
+  ul=$(sed -n 's/^LayoutList=//p' "$f" | head -1); uv=$(sed -n 's/^VariantList=//p' "$f" | head -1)
+  nv=$(align "$ul" "$uv")
+  [ -n "$ul" ] && [ "$nv" != "$uv" ] && sed -i "s/^VariantList=.*/VariantList=$nv/" "$f"
+done
+# the fcitx5 profiles from the repaired lists (a profile that is already right is left alone)
+lang=$(sed -n 's/^LANG=//p' /etc/locale.conf 2>/dev/null | tail -1 | tr -d '"')
+/usr/lib/delayos/delay-setlang --profile-only "${lang:-en_US.UTF-8}" "${homes[@]}" || true
+echo "delay-kbd-repair: keyboard variants aligned ($sl / $sv)"

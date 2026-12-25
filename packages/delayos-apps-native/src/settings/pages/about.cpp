@@ -21,6 +21,7 @@ public:
 class AboutPage : public Page {
 public:
     Label *host = nullptr, *model = nullptr;
+    std::string ram_inst;   // hwinfo.memory total, "" until it answered
     Label *v_name, *v_cpu, *v_ram, *v_gpu, *v_disk, *v_arch, *v_sb, *v_ed, *v_ver, *v_kern, *v_desk, *v_qt, *v_up;
     Json i;
 
@@ -119,6 +120,7 @@ public:
             v_name->set_text(i["hostname"].str());
             long long cores = i["cores"].i();
             v_cpu->set_text(i["cpu"].str() + (cores ? "  ·  " + sk::replace_all(tr("%1스레드"), "%1", std::to_string(cores)) : ""));
+            if (!ram_inst.empty()) i.set("ram", ram_inst);
             v_ram->set_text(i["ram"].str());
             v_gpu->set_text(gpus("\n"));
             v_disk->set_text(i["disk"].str().empty() ? "" : i["disk"].str() + " (" + i["diskUsed"].str() + tr(" 사용 중)"));
@@ -131,6 +133,14 @@ public:
             v_desk->set_text(access((std::string(getenv("HOME") ? getenv("HOME") : "") + "/.config/delayos/shell-native").c_str(), F_OK) == 0 ? std::string("DelayOS Shell \u00B7 Wayland") : "KDE Plasma " + i["plasma"].str() + " \u00B7 Wayland");
             v_qt->set_text(i["qt"].str());
             v_up->set_text(i["uptime"].str());
+        }));
+        // "설치된 RAM" is what the memory modules add up to (32 GB), which the summary's MemTotal (30.4 GB)
+        // is not: the same figure as the hardware page, whichever answer comes first
+        ctx->call("hwinfo.memory", Json::arr(), guard([this](const Json &m) {
+            if (m.has("error") || m["total"].str().empty()) return;
+            ram_inst = m["total"].str();
+            if (i.is_obj()) i.set("ram", ram_inst);
+            v_ram->set_text(ram_inst);
         }));
     }
 

@@ -361,7 +361,7 @@ class Backend(QObject):
         pd = pictures_dir()
         base = os.path.basename(pd)
         # the shown name of the pictures folder, as in 파일 탐색기 (the same "|"-joined text: 5th name)
-        names = tr("내 파일|바탕 화면|문서|다운로드|사진|음악|동영상").split("|")
+        names = tr("내 파일|바탕화면|문서|다운로드|사진|음악|비디오").split("|")
         label = (names[4] if len(names) == 7 else "사진") if base in ("Pictures", "사진", "그림") else base
         sub = "스크린샷" if base in ("사진", "그림") else "Screenshots"     # the folder _auto_path() writes to
         return label + " › " + sub

@@ -17,6 +17,10 @@ etc/xdg/powerdevilrc
 etc/xdg/kscreenlockerrc
 etc/xdg/kwinrc
 etc/systemd/user/app-org.fcitx.Fcitx5@autostart.service.d/10-delayos-kwin.conf
+# the password box of the authentication window takes keys as they are (no Hangul / non-Latin layout in it)
+etc/systemd/user/plasma-polkit-agent.service.d/10-delay-password-latin.conf
+# ... and is drawn by Qt Quick's software renderer (its process stays at about 100 MB instead of 400 MB)
+etc/systemd/user/plasma-polkit-agent.service.d/20-delay-light-window.conf
 etc/xdg/kwinrulesrc
 etc/xdg/kxkbrc
 etc/xdg/mimeapps.list

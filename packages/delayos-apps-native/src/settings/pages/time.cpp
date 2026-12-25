@@ -38,14 +38,14 @@ public:
         tz->tone = Tone::Secondary;
 
         b->add<SectionHeader>(tr("날짜 및 시간"));
-        auto *rn = mkrow(b, tr("자동으로 시간 설정"), tr("인터넷 시간 서버와 동기화"), "chronometer");
+        auto *rn = mkrow(b, tr("자동으로 시간 설정"), tr("인터넷 시간 서버와 동기화"), "g:clock");
         ntp = tog_row(rn, true, guard([this](bool on) {
             if (loading) return;
             st.set("ntp", Json(on));
             upd_manual();
             ctx->call("timelang.set_ntp", Json::arr({on}), guard([this](const Json &) { load(); }));
         }));
-        auto *rz = key(mkrow(b, tr("표준 시간대"), "", "globe"), "tz");
+        auto *rz = key(mkrow(b, tr("표준 시간대"), "", "g:globe"), "tz");
         tzdd = choice_row(rz, tr("표준 시간대"), 240, guard([this](int i) {
             if (loading || i < 0 || i >= int(zones.size())) return;
             ctx->call("timelang.set_timezone", Json::arr({zones[size_t(i)]}), guard([this](const Json &r) {
@@ -53,7 +53,7 @@ public:
                 load();
             }));
         }));
-        r_manual = key(mkrow(b, tr("날짜 및 시간 직접 설정"), "", "view-calendar"), "t-manual");
+        r_manual = key(mkrow(b, tr("날짜 및 시간 직접 설정"), "", "g:calendar"), "t-manual");
         auto *mc = new Box(Box::Row, 8);
         date = mc->add<TextField>("YYYY-MM-DD");
         date->fixed_w = 118;
@@ -81,16 +81,16 @@ public:
                 load_formats();
             }));
         }));
-        auto *ro = mkrow(b, tr("다른 지역 형식"), tr("숫자, 시간, 통화, 측정 단위, 용지 크기를 따로 바꾸기"), "configure");
+        auto *ro = mkrow(b, tr("다른 지역 형식"), tr("숫자, 시간, 통화, 측정 단위, 용지 크기를 따로 바꾸기"), "g:settings");
         ro->chevron = true;
         ro->clicked = [this] { ctx->navigate("regionfmt"); };
 
         key(b->add<SectionHeader>(tr("키보드")), "kbd");
         layouts = b->add<Box>(Box::Column, 4);
-        r_ime = mkrow(b, "", tr("한글 입력 방식과 단축키"), "input-keyboard-virtual");
+        r_ime = mkrow(b, "", tr("한글 입력 방식과 단축키"), "g:keyboard");
         r_ime->chevron = true;
         r_ime->clicked = [this] { sk::detach(st["ime"].str() == "kime" ? std::vector<std::string>{"kime-indicator"} : std::vector<std::string>{"fcitx5-configtool"}); };
-        auto *rk = mkrow(b, tr("키보드 단축키"), tr("Windows와 같은 단축키 · Win+S 검색, Win+V 클립보드, Win+Shift+S 캡처"), "input-keyboard");
+        auto *rk = mkrow(b, tr("키보드 단축키"), tr("Windows와 같은 단축키 · Win+S 검색, Win+V 클립보드, Win+Shift+S 캡처"), "g:keyboard");
         rk->chevron = true;
         rk->clicked = [this] { ctx->navigate("shortcuts"); };
     }
@@ -155,7 +155,7 @@ public:
             ltogs.clear();
             for (size_t k = 0; k < ch.size(); k++) {
                 std::string id = ch[k]["id"].str();
-                auto *row = mkrow(layouts, ch[k]["label"].str(), id == "kr" ? tr("한/영 키나 Win+Space로 한글과 영어를 전환합니다") : "", "input-keyboard");
+                auto *row = mkrow(layouts, ch[k]["label"].str(), id == "kr" ? tr("한/영 키나 Win+Space로 한글과 영어를 전환합니다") : "", "g:keyboard");
                 Toggle *t = tog_row(row, false, guard([this, id](bool on) { toggle_layout(id, on); }));
                 ltogs.emplace_back(id, t);
             }

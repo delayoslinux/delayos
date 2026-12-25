@@ -7,6 +7,8 @@ base
 linux-delayos
 linux-firmware
 linux-firmware-marvell
+# Older QLogic SCSI controllers can host the system disk.
+linux-firmware-qlogic
 intel-ucode
 amd-ucode
 mkinitcpio

@@ -251,7 +251,15 @@ static bool apply_scheme(std::string name, const std::string &hexcol, std::strin
     if (!err->empty()) return false;
     if (scheme_path(name).empty()) name = contains(name, "Light") ? "BreezeLight" : "BreezeDark";
     // plasma-apply-colorscheme ignores the name when --accent-color is given (Plasma 6.5+): two calls
-    if (kread("kdeglobals", "General", "ColorScheme", "") != name) sh({"plasma-apply-colorscheme", name}, 20);
+    if (kread("kdeglobals", "General", "ColorScheme", "") != name) {
+        sh({"plasma-apply-colorscheme", name}, 20);
+        // the glass theme and the window frames now, next to the accent call below. The shell does the same when
+        // it sees the palette flip (theme.cpp TH-19), but only after its re-read delay: the frames were the last
+        // thing on screen to change, 0.18 s after the click. Its own run then finds nothing left to do.
+        // 주의(성능): 창 테두리가 가장 늦게 바뀌던 것을 앞당겨요. 셸이 나중에 다시 불러도 할 일이 없어요.
+        // (redirected: sh() reads the output pipes to their end, and the detached script would hold them open)
+        sh({"sh", "-c", "setsid -f delay-shell-layout sync-look >/dev/null 2>&1 </dev/null"}, 5);
+    }
     sh({"plasma-apply-colorscheme", "--accent-color", hexcol}, 20);
     long long c[3];
     if (!hex_rgb(hexcol, c, err)) return false;

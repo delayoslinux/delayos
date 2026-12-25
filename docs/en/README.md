@@ -2,6 +2,8 @@
 
 Korean originals: [docs/ko](../ko/README.md).
 
+[Download the 2026.12.24 beta](https://github.com/delayoslinux/delayos/releases/tag/v2026.12.24-beta) · [Installation guide](https://delayos.org/install/) · [Test results](../../PROGRESS.md)
+
 - [android-linux-apps-test.md](android-linux-apps-test.md)
 - [android-linux-apps.md](android-linux-apps.md)
 - [benchmark.md](benchmark.md)
@@ -9,6 +11,7 @@ Korean originals: [docs/ko](../ko/README.md).
 - [compatibility.md](compatibility.md)
 - [delaystrap.md](delaystrap.md)
 - [developer-guide.md](developer-guide.md): where things are, common changes step by step, how to test, what must not break
+- [diet.md](diet.md)
 - [eac-linux-v2.md](eac-linux-v2.md)
 - [gaming-performance.md](gaming-performance.md)
 - [hw-tier.md](hw-tier.md)
@@ -21,6 +24,7 @@ Korean originals: [docs/ko](../ko/README.md).
 - [packaging.md](packaging.md)
 - [recovery.md](recovery.md)
 - [release.md](release.md)
+- [release-notes-2026.12.09.md](release-notes-2026.12.09.md)
 - [release-notes-2026.12.07.md](release-notes-2026.12.07.md)
 - [test-2026.12.07.md](test-2026.12.07.md)
 - [release-notes-2026.12.06.1.md](release-notes-2026.12.06.1.md)

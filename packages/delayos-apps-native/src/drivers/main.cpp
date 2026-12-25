@@ -185,24 +185,24 @@ public:
             auto *b = new Box(Row, 8);
             pkg_on_ = b->add<Button>(tr("켜기"), [this] { ask_enable(); });
             pkg_on_->variant = Button::Accent;
-            pkg_on_->fixed_w = 72;
+            pkg_on_->min_w = 72;
             pkg_off_ = b->add<Button>(tr("끄기"), [this] { ask_disable(); });
-            pkg_off_->fixed_w = 72;
+            pkg_off_->min_w = 72;
             opt_pkg_->set_control(b);
         }
         {
             auto *b = new Box(Row, 8);
             k_inst_ = b->add<Button>(tr("설치"), [this] { run_opt("kernel-install"); });
-            k_inst_->fixed_w = 72;
+            k_inst_->min_w = 72;
             k_rm_ = b->add<Button>(tr("제거"), [this] { run_opt("kernel-remove"); });
-            k_rm_->fixed_w = 72;
+            k_rm_->min_w = 72;
             opt_kernel_->set_control(b);
         }
         {
             auto *b = new Box(Row, 8);
             p_inst_ = b->add<Button>(tr("설치"), [this] { run_opt("proton"); });
             p_inst_->variant = Button::Accent;
-            p_inst_->fixed_w = 72;
+            p_inst_->min_w = 72;
             p_up_ = b->add<Button>("ProtonUp-Qt", [] { sk::detach({"protonup-qt"}); });
             opt_proton_->set_control(b);
         }
@@ -296,7 +296,7 @@ private:
             if (!ok) sub += "  (" + sk::join(svec(d["missing"]), ", ") + ")";
             auto *r = devs_box_->add<SettingsRow>(d["kind"].s() + " · " + d["name"].s(), sub, ti ? std::string() : g);
             r->set_card(true);
-            r->set_subtitle_lines(2);
+            r->set_subtitle_lines(ok ? 2 : 3);
             if (ti) r->tile_icon = g;
             Button *btn = nullptr;
             if (ok) {
@@ -305,7 +305,7 @@ private:
                 Json dd = d;
                 btn = new Button(tr("설치"), [this, dd] { install(dd["slot"].s(), svec(dd["missing"]), dd["action"].s()); });
                 btn->variant = Button::Accent;
-                btn->fixed_w = 72;
+                btn->min_w = 72;
                 btn->set_enabled(job_.empty());
                 r->set_control(btn);
             }

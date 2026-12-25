@@ -13,8 +13,8 @@
 
 ## ───────── Kernels and firmware ─────────
 # the firmware meta package: the live image takes the parts it needs (packages-add.x86_64)
+# Keep Marvell networking and QLogic storage available before the first download.
 linux-firmware
-linux-firmware-marvell
 alsa-firmware
 ## ───────── Graphics drivers only the installed system uses ─────────
 # 32-bit and Vulkan: games only. The live desktop runs on Mesa's OpenGL (or simpledrm, see packages-add)

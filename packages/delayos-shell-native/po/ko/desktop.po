@@ -7,6 +7,9 @@ msgstr ""
 msgid "Open"
 msgstr "열기"
 
+msgid "Open with…"
+msgstr "연결 프로그램…"
+
 msgid "Move to Trash"
 msgstr "휴지통으로 이동"
 

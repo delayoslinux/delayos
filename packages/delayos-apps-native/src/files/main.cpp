@@ -7,6 +7,7 @@
 #include "core/apps.h"
 #include "core/drives.h"
 #include "core/fileops.h"
+#include "core/i18n.h"
 #include "core/info.h"
 #include "core/mime.h"
 #include "core/ops.h"
@@ -523,13 +524,17 @@ public:
         else {
             auto sel = selected_paths();
             int n = (int)shown.size();
+            // Q4: "1 item" instead of "1 items" (Korean and English have the singular entry)
+            std::string lg = ds::i18n::lang();
+            bool one = n == 1 && (lg == "ko" || lg == "en");
             if (!sel.empty()) {
                 int64_t b = 0;
                 ListView *lv = view();
                 for (int i : lv->selection()) if (i < n && !shown[size_t(i)].dir) b += shown[size_t(i)].size;
-                left = repl(repl(tr("항목 %d개 중 %d개 선택함"), "%d", std::to_string(n)), "%d", std::to_string(sel.size()));
+                left = one ? repl(tr("항목 1개 중 %d개 선택함"), "%d", std::to_string(sel.size()))
+                           : repl(repl(tr("항목 %d개 중 %d개 선택함"), "%d", std::to_string(n)), "%d", std::to_string(sel.size()));
                 if (b) left += "  ·  " + core::human_size(b);
-            } else left = repl(tr("항목 %d개"), "%d", std::to_string(n));
+            } else left = one ? std::string(tr("항목 1개")) : repl(tr("항목 %d개"), "%d", std::to_string(n));
         }
         status_l->set_text(left);
         struct statvfs st;
@@ -687,7 +692,20 @@ public:
                 };
                 m.push_back(it);
             }
-            if (m.empty()) { MenuItem it; it.text = tr("앱을 열지 못했어요"); it.enabled = false; m.push_back(it); }
+            if (m.empty()) {
+                std::string err;
+                if (!core::apps::choose_app(path, err)) win->toast(err, "info");
+                return;
+            }
+            m.push_back(MenuItem::sep());
+            MenuItem other;
+            other.text = tr("다른 앱 선택…");
+            other.glyph = "folder-open";
+            other.fn = [this, path] {
+                std::string err;
+                if (!core::apps::choose_app(path, err)) win->toast(err, "info");
+            };
+            m.push_back(std::move(other));
             Menu::popup(win, x, y, m, 220);
         });
     }

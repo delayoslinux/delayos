@@ -1,6 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=DelayOS new shell notice
+Name[ko]=DelayOS 새 셸 안내
 Exec=/usr/lib/delayos/delay-shell-native-offer
 NoDisplay=true
 X-KDE-autostart-phase=2

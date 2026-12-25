@@ -1,8 +1,12 @@
 ## DelayOS recovery environment: as small as it can be and still repair a system offline.
-## No linux-firmware (the screen is the firmware framebuffer, storage/USB/keyboard need none),
-## no network. The kernel line is replaced by build.sh (RE_KERNEL, default linux-delayos).
+## Firmware is filtered by build-recovery.sh for early USB and storage detection.
+## The kernel line is replaced by build.sh (RE_KERNEL, default linux-delayos).
 base
 linux-delayos
+linux-firmware-other
+linux-firmware-intel
+linux-firmware-qlogic
+linux-firmware-cirrus
 mkinitcpio
 mkinitcpio-archiso
 

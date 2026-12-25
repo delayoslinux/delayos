@@ -14,6 +14,7 @@
 #include "bus/bus.h"
 #include "desktop/desktop.h"
 #include "desktop/files.h"
+#include "desktop/positions.h"
 #include "gfx/image.h"
 #include "gfx/text.h"
 #include "monitor/monitor.h"
@@ -46,7 +47,7 @@
 namespace ds::desktop {
 namespace {
 constexpr const char *kRc = "delayosrc", *kGroup = "Desktop", *kPos = "delayos/desktop-positions";
-constexpr float kLabel = 13, kLine = 17, kPad = 4;   // Folder View: 10 pt label (13 px), Qt line height
+constexpr float kLabel = 13, kLine = 17, kPad = 16;   // Folder View: 10 pt label (13 px), Qt line height
 constexpr float kEditMinW = 204;   // the rename box: "New Text Document.txt" whole at 13 px (G18)
 constexpr float kIconTop = 4, kLabelGap = 4;          // icon top in its cell, icon → label (matched to the QML desktop, 1 px)
 
@@ -158,7 +159,7 @@ public:
         LayerSpec s;
         s.layer = LayerSpec::Bottom;
         s.anchor = LayerSpec::AnchorTop | LayerSpec::AnchorBottom | LayerSpec::AnchorLeft;
-        s.width = 96;                          // grows with the columns in use
+        s.width = int(96 + 2 * kPad);                          // grows with the columns in use
         s.keyboard = LayerSpec::KbOnDemand;
         s.ns = "delayos-desktop-icons";
         s.output = o;
@@ -208,8 +209,10 @@ public:
     }
     void refresh() { rescan(); }
 
-    float cell_w() const { return std::max(80.f, isize_ * 1.5f + 16); }   // 88 at 48 px (Folder View pitch)
-    float cell_h() const { return isize_ + 59; }                          // 107 at 48 px: icon, gap, two lines
+    // Keep labels clear of the screen edge. Use the same grid for painting,
+    // selecting, renaming, drops and the position file at every output scale.
+    float cell_w() const { return std::max(88.f, isize_ * 1.5f + 24); }
+    float cell_h() const { return kIconTop + isize_ + kLabelGap + 2 * kLine + 10; }
     int rows() const { return std::max(1, int((h_ - 2 * kPad) / cell_h())); }
 
     // ---- folder contents
@@ -307,16 +310,14 @@ public:
         int R = rows();
         int c = std::max(0, int((x - kPad) / cell_w())), r = std::clamp(int((y - kPad) / cell_h()), 0, R - 1);
         mkdir((settings::config_dir() + "/delayos").c_str(), 0755);
-        auto taken = [this](int cc, int rr, const std::string &self) {
-            for (auto &o : e_) if (o->file != self && o->col == cc && o->row == rr) return true;
-            return false;
-        };
-        for (auto &n : names) {
-            while (taken(c, r, n)) { if (++r >= R) { r = 0; c++; } }
-            config::set(kPos, "Positions", n, std::to_string(c) + "," + std::to_string(r));
-            for (auto &o : e_) if (o->file == n) { o->col = c; o->row = r; }
-            if (++r >= R) { r = 0; c++; }
+        DropSlots slots(c, r, R, names, e_.size());
+        for (const auto &o : e_) slots.occupy(o->file, o->col, o->row);
+        config::Values positions;
+        for (const auto &n : names) {
+            auto [col, row] = slots.next();
+            positions[position_key(n)] = std::to_string(col) + "," + std::to_string(row);
         }
+        config::set_many(kPos, "Positions", positions);
         place();
         invalidate();
     }
@@ -345,11 +346,17 @@ public:
             return used[i];
         };
         for (auto *e : order) { e->col = e->row = -1; }
-        if (sort_ < 0) {
+        if (sort_ < 0 && !order.empty()) {
+            const auto positions = config::get_group(kPos, "Positions");
+            // A stale position from a wider monitor must not allocate a huge
+            // strip or leave that icon inaccessible after changing displays.
+            const auto *output = monitor::primary();
+            int limit = output && output->lw > 0 ? std::max(1, int((output->lw - 2 * kPad) / cell_w())) : 256;
             for (auto *e : order) {
-                std::string v = config::get(kPos, "Positions", e->file);
+                auto it = positions.find(position_key(e->file));
                 int c, r;
-                if (sscanf(v.c_str(), "%d,%d", &c, &r) == 2 && c >= 0 && r >= 0 && r < R && !slot(c, r)) {
+                if (it != positions.end() && read_cell(it->second, c, r) &&
+                    c >= 0 && c < limit && r >= 0 && r < R && !slot(c, r)) {
                     e->col = c; e->row = r; slot(c, r) = 1;
                 }
             }
@@ -428,15 +435,29 @@ public:
         return -1;
     }
     void inval(int i) { if (i >= 0 && i < int(e_.size())) invalidate(cell(*e_[size_t(i)])); }
-    void inval_edit() { if (edit_ >= 0 && edit_ < int(e_.size())) { inval(edit_); invalidate(edit_box(*e_[size_t(edit_)])); } }
+    // the box grows and shrinks with the name (Q7): the widest box it can have is repainted
+    void inval_edit() {
+        if (edit_ < 0 || edit_ >= int(e_.size())) return;
+        inval(edit_);
+        Rect b = edit_box(*e_[size_t(edit_)]);
+        invalidate(Rect{0, b.y - 1, float(spec_.width), b.h + 2});   // its row of the strip
+    }
 
     // ---- Surface
     void resized() override { place(); relabel(); field_.layout(kLabel, scale_); queue_thumbs(); }
     // the rename field: one line where the label was, a little wider than the cell when the strip allows
     Rect edit_box(const Entry &e) const {
         Rect r = cell(e);
-        // wide enough for "New Text Document.txt" (the cell width cut it, G18); the strip is at least this wide
-        float w = std::min(float(spec_.width) - 2, std::max(r.w + 24, kEditMinW)), x = std::clamp(r.x + (r.w - w) / 2, 1.f, float(spec_.width) - 1 - w);
+        // wide enough for "New Text Document.txt" (the cell width cut it, G18) but only as wide as the name needs
+        // (Q7: a short name had a 204 px box running to the screen edge); the strip is at least kEditMinW wide
+        float need = 20;
+        const std::string &ft = field_.text();
+        for (size_t i = 0; i < ft.size(); i++) {
+            unsigned char ch = static_cast<unsigned char>(ft[i]);
+            if ((ch & 0xC0) == 0x80) continue;
+            need += ch >= 0xE1 ? 13.f : ch >= 0x80 ? 9.f : 7.5f;   // Hangul / CJK, other non-ASCII, ASCII at 13 px
+        }
+        float w = std::min(float(spec_.width) - 2, std::max(r.w + 24, std::min(kEditMinW, need))), x = std::clamp(r.x + (r.w - w) / 2, 1.f, float(spec_.width) - 1 - w);
         return {x, r.y + kIconTop + isize_ + kLabelGap - 3, w, kLine + 6};
     }
     void paint(Canvas &c, const Rect &dirty) override {
@@ -459,9 +480,10 @@ public:
             }
             if (int(i) == edit_) {
                 Rect b = edit_box(e);
-                c.round(b, 4, Color::rgb(0x1C1C1F).with_alpha(.96f));
+                // Q7: a light field in light mode (it was black on the light wallpaper)
+                c.round(b, 4, t.dark ? Color::rgb(0x1C1C1F).with_alpha(.96f) : Color::rgb(0xFFFFFF).with_alpha(.97f));
                 c.border(b, 4, 1, t.accent);
-                field_.paint(c, Rect{b.x + 4, b.y, b.w - 8, b.h}, dirty, Color::rgb(0xF7F7F8), Color::white(.5f), t.accent.with_alpha(.45f), nullptr, true);
+                field_.paint(c, Rect{b.x + 4, b.y, b.w - 8, b.h}, dirty, t.dark ? Color::rgb(0xF7F7F8) : Color::rgb(0x1A1A1C), t.dark ? Color::white(.5f) : Color::black(.45f), t.accent.with_alpha(.45f), nullptr, true);
                 continue;
             }
             float y = r.y + kIconTop + isize_ + kLabelGap + e.l1.ascent();
@@ -590,6 +612,8 @@ public:
         // the Recycle Bin link (URL=trash:/): kioclient handed Files a kio-fuse folder (/run/user/…/kio-fuse-…/trash,
         // final ISO test G4) instead of its Trash view; Files opens trash: itself
         if (e.desktop && e.file == "trash.desktop") launch::run({"delay-files", "trash:/"});
+        else if (!e.desktop && !e.dir && access("/usr/lib/delayos/delay-open-with-native", X_OK) == 0)
+            launch::run({"/usr/lib/delayos/delay-open-with-native", "--auto", e.path});
         else launch::run({"kioclient", "exec", e.path});
         // no highlight left on the icon once its window has opened (G31): the pointer is in that window now
         int h = hover_; hover_ = -1; inval(h);
@@ -647,8 +671,8 @@ public:
         if (rename(from.c_str(), to.c_str())) return;
         files::did_rename(from, to);
         // the icon keeps its place under the new name
-        std::string pos = config::get(kPos, "Positions", edit_file_);
-        if (!pos.empty()) config::set(kPos, "Positions", name, pos);
+        std::string pos = config::get(kPos, "Positions", position_key(edit_file_));
+        if (!pos.empty()) config::set(kPos, "Positions", position_key(name), pos);
     }
 
 
@@ -661,9 +685,14 @@ public:
         if (!taken) {
             mkdir((settings::config_dir() + "/delayos").c_str(), 0755);   // first save on a fresh (or live) home
             // dragging switches to manual placement (Plasma does the same); every position is kept
-            if (sort_ >= 0) { for (auto &o : e_) config::set(kPos, "Positions", o->file, std::to_string(o->col) + "," + std::to_string(o->row));
-                              config::set(kRc, kGroup, "sortMode", "-1"); sort_ = -1; }
-            config::set(kPos, "Positions", e.file, std::to_string(c) + "," + std::to_string(r));
+            config::Values positions;
+            if (sort_ >= 0) {
+                for (auto &o : e_)
+                    positions[position_key(o->file)] = std::to_string(o->col) + "," + std::to_string(o->row);
+            }
+            positions[position_key(e.file)] = std::to_string(c) + "," + std::to_string(r);
+            if (config::set_many(kPos, "Positions", positions) && sort_ >= 0 &&
+                config::set(kRc, kGroup, "sortMode", "-1")) sort_ = -1;
         }
         place();
         invalidate();
@@ -678,6 +707,10 @@ public:
         auto idx = [this, file] { for (size_t k = 0; k < e_.size(); k++) if (e_[k]->file == file) return int(k); return -1; };
         std::vector<MenuItem> m;
         m.push_back({_("Open"), "u:external", false, false, true, false, {}, [this, idx] { int k = idx(); if (k >= 0) open(k); }});
+        if (!sp && !dir && access("/usr/lib/delayos/delay-open-with-native", X_OK) == 0)
+            m.push_back({_("Open with…"), "u:folder-open", false, false, true, false, {}, [path] {
+                launch::run({"/usr/lib/delayos/delay-open-with-native", path});
+            }});
         if (trash_link)
             m.push_back({_("Empty Trash"), "u:trash", false, false, !trash_empty(), false, {}, [this, x, y] {
                 // a second, explicit choice before anything is deleted for good (ktrash6 itself never asks)

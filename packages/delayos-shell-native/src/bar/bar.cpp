@@ -20,6 +20,8 @@
 #include <cstring>
 #include <ctime>
 #include <linux/input-event-codes.h>
+#include <dirent.h>
+#include <unordered_map>
 
 namespace ds {
 
@@ -112,6 +114,35 @@ bool launch_key(std::string_view key) {
     std::string id = app_for(key);
     return !id.empty() && launch::app(id);
 }
+}
+
+// M16 (global retest 3): a System Settings window shows the icon of its module ("Input Method — System Settings":
+// the fcitx icon of kcm_fcitx5.desktop), not the gear of DelayOS Settings. Name -> Icon of the kcm_*.desktop files,
+// read once.
+static std::string kcm_icon(const std::string &title) {
+    static std::unordered_map<std::string, std::string> &m = *new std::unordered_map<std::string, std::string>;
+    static bool read = false;
+    if (!read) {
+        read = true;
+        std::string lang = i18n::lang();
+        if (DIR *d = opendir("/usr/share/applications")) {
+            while (dirent *e = readdir(d)) {
+                std::string n = e->d_name;
+                if (n.compare(0, 4, "kcm_") || n.size() < 9 || n.compare(n.size() - 8, 8, ".desktop")) continue;
+                std::string f = "/usr/share/applications/" + n, ic = config::get(f, "Desktop Entry", "Icon");
+                if (ic.empty()) continue;
+                for (const std::string &k : {std::string("Name"), "Name[" + lang + "]"}) {
+                    std::string v = config::get(f, "Desktop Entry", k);
+                    if (!v.empty()) m.emplace(v, ic);
+                }
+                config::forget(f);
+            }
+            closedir(d);
+        }
+    }
+    size_t p = title.find(" \xE2\x80\x94 ");   // "<module> — System Settings"
+    auto it = m.find(p == std::string::npos ? title : title.substr(0, p));
+    return it == m.end() ? std::string() : it->second;
 }
 
 static constexpr float kPitch = 50, kTile = 40, kBtnH = 36, kTopBtnH = 24;
@@ -637,6 +668,8 @@ void Bar::rebuild() {
             if (la.find("kioclient") != std::string::npos) x.icon = "dialog-warning";
             else if (!x.wins.empty() && !x.wins[0]->icon.empty()) x.icon = x.wins[0]->icon;
             else if (exe) x.icon = "application-x-ms-dos-executable";
+        } else if (x.app == "systemsettings" && !x.wins.empty()) {
+            if (std::string k = kcm_icon(x.wins[0]->title); !k.empty()) x.icon = k;
         }
         x.name = desktop_name(d, !x.wins.empty() && !x.wins[0]->title.empty() ? x.wins[0]->title : x.app);
         x.win_app = bar::windows_app(x.app) || (!d.empty() && bar::windows_app(d));
@@ -833,7 +866,9 @@ void Bar::paint_item(Canvas &c, const Item &it, int idx) {
         }
         float sz = 28 * sc;
         Rect d{r.x + (r.w - sz) / 2, r.y + (r.h - sz) / 2 - lift, sz, sz};
-        const std::string &iname = !it.wins.empty() && !it.wins[0]->icon.empty() ? it.wins[0]->icon : it.icon;
+        // M16: the icon of the app (its .desktop file, or what the window gave when it has none); a window icon of its
+        // own put the generic gear on Network Connections and System Settings modules
+        const std::string &iname = it.icon.empty() && !it.wins.empty() ? it.wins[0]->icon : it.icon;
         // crisp at rest (28 px, or the 31 px hover size); scaled only while the size moves
         bool rest = !dragged && prog(it.sc_t0, t.ms(theme::T::fastMs)) >= 1;
         bool big = std::fabs(sc - 1.1f) < .001f;
@@ -1441,20 +1476,16 @@ void Bar::place_dock() {
     float w = float(want);
     float x = dock_left(W);
     if (x >= (W - w) / 2 - 0.5f) {   // centred: anchored to the bottom only, its own width
-        set_anchor(LayerSpec::AnchorBottom);
-        if (spec_.width != want) set_size(want, kDockH);
-        set_margin(0, 0, kDockGap, 0);
+        set_layer_geometry(LayerSpec::AnchorBottom, want, kDockH, 0, 0, kDockGap, 0);
     } else {
         // three edges, width 0, placed by the side margins (width = screen - left - right). A corner anchor
         // (bottom + left) makes the compositor ignore the exclusive zone (maximized windows under the dock at
         // 150/200 %); a fixed width with both side margins is centred first and then shrunk by the margins in
         // KWin, which went negative at 200 % and KWin closed the dock as invalid geometry (final ISO retest K4).
-        // Order: anchor, size, margins: every commit in between is a valid geometry.
         int l = int(std::lround(x));
         int r = std::max(0, int(std::lround(W)) - l - want);
-        set_anchor(LayerSpec::AnchorBottom | LayerSpec::AnchorLeft | LayerSpec::AnchorRight);
-        if (spec_.width != 0) set_size(0, kDockH);
-        set_margin(0, r, kDockGap, l);
+        set_layer_geometry(LayerSpec::AnchorBottom | LayerSpec::AnchorLeft | LayerSpec::AnchorRight,
+                           0, kDockH, 0, r, kDockGap, l);
     }
 }
 }

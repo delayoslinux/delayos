@@ -374,7 +374,10 @@ public:
                 tr_->add<Label>(k.title, 15, Weight::SemiBold);
                 bool has = have_sup && sup[k.key].is_obj() && (key == "Mac" || sup[k.key]["present"].b());
                 if (has && key != "Mac") tr_->adopt(new Pill());
-                auto *d = col->add<Label>(k.desc, 13);
+                // P3: "1 GB" stays on one line at 150 % ("(약 1" / "GB)." broke apart)
+                std::string desc = k.desc;
+                for (size_t p; (p = desc.find("1 GB")) != std::string::npos;) desc.replace(p, 4, "1\u00A0GB");
+                auto *d = col->add<Label>(desc, 13);
                 d->tone = Tone::Secondary;
                 d->wrap = true;
             }

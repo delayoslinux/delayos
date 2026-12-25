@@ -255,6 +255,18 @@ latin_first() { # $1 layouts, $2 variants -> "layouts|variants" with us in front
   fi
   printf '%s|%s' "$l" "$v"
 }
+# The installer's keyboard page puts "us" in front of a non-Latin layout itself but writes only the variant of the
+# layout that was picked ("us,kr" + "kr104"). Variants go by position, so that variant landed on "us": fcitx5 then
+# asked KWin for the layout us(kr104), which does not exist (XKB: Couldn't process include statement for
+# 'us(kr104)', 2026.12.24 on a real PC). Fewer variants than layouts: they belong to the last layouts.
+# 꼭 있어야 해요: 배열 개수보다 변형 개수가 적으면 앞을 빈칸으로 채워서 변형이 제 배열에 붙게 해요.
+align_var() { # $1 layouts, $2 variants -> variants, one per layout
+  local l=$1 v=$2 n m
+  [ -n "$v" ] || { printf '%s' "$v"; return; }
+  n=$(awk -F, '{ print NF }' <<< "$l"); m=$(awk -F, '{ print NF }' <<< "$v")
+  while [ "$m" -lt "$n" ]; do v=,$v; m=$((m + 1)); done
+  printf '%s' "$v"
+}
 kx_get() { sed -n "s/^$2=//p" "$1" 2>/dev/null | head -1; }
 xk=/etc/X11/xorg.conf.d/00-keyboard.conf
 xk_get() { sed -n "s/.*Option[[:space:]]*\"$1\"[[:space:]]*\"\([^\"]*\)\".*/\1/p" "$xk" 2>/dev/null | head -1; }
@@ -273,6 +285,7 @@ elif [ $keepkbd = 1 ]; then
   if [ -z "$lay" ] || [ "$lay" = us ]; then
     lay=$(kx_get /etc/xdg/kxkbrc LayoutList); var=$(kx_get /etc/xdg/kxkbrc VariantList)
   fi
+  var=$(align_var "$lay" "$var")
   case $lay in ""|kr|kr,*) lay=$t_lay; var=$t_var ;; esac
   opts=$(kx_get /etc/xdg/kxkbrc Options); case $opts in *korean:*) opts= ;; esac
 else
@@ -291,8 +304,9 @@ done
 if [ -f "$xk" ] && [ "$ll" != ko ]; then
   xl=$(xk_get XkbLayout); xv=$(xk_get XkbVariant)
   if [ -n "$xl" ]; then
-    IFS='|' read -r nl nv <<< "$(latin_first "$xl" "$xv")"
-    if [ "$nl" != "$xl" ]; then
+    av=$(align_var "$xl" "$xv")
+    IFS='|' read -r nl nv <<< "$(latin_first "$xl" "$av")"
+    if [ "$nl" != "$xl" ] || [ "$nv" != "$xv" ]; then
       sed -i "s/\(Option[[:space:]]*\"XkbLayout\"[[:space:]]*\"\)[^\"]*\"/\1$nl\"/" "$xk"
       if grep -q '"XkbVariant"' "$xk"; then sed -i "s/\(Option[[:space:]]*\"XkbVariant\"[[:space:]]*\"\)[^\"]*\"/\1$nv\"/" "$xk"; fi
     fi

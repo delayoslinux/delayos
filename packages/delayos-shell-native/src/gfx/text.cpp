@@ -6,6 +6,8 @@
 #include "gfx/canvas.h"
 #include "core/i18n.h"
 #include <algorithm>
+#include <atomic>
+#include <thread>
 #include <cmath>
 #include <cstring>
 #include <memory>
@@ -42,13 +44,34 @@ inline FT_Face use(const Face *f) { if (f->size) FT_Activate_Size(f->size); retu
 struct FontSet {           // fontconfig's sorted fallback list for one weight
     FcFontSet *set = nullptr;
     std::vector<FcCharSet *> cs;
+    int last_idx = -1, last_px = 0, emoji_idx = -1;
+    Face *last = nullptr;
+    bool covers(int i, uint32_t cp) {
+        if (!set || i < 0 || i >= set->nfont) return false;
+        while (cs.size() <= size_t(i)) {
+            FcCharSet *c = nullptr;
+            FcPatternGetCharSet(set->fonts[cs.size()], FC_CHARSET, 0, &c);
+            cs.push_back(c);
+        }
+        return cs[i] && FcCharSetHasChar(cs[i], cp);
+    }
 };
 std::unordered_map<int, FontSet> g_sets;                   // weight -> list
 std::unordered_map<std::string, std::unique_ptr<Face>> g_faces;  // file#index@px
 std::unordered_map<uint64_t, int> g_cp_font;               // (weight<<32|cp) -> index in set
 
+// FcInit() reads every fontconfig rule file: 4.1 ms of a 21 ms app start (7800X3D, 2026-12-25), and it used to
+// run inside the first paint. text::init_async() starts it on a helper thread at program start, while the main
+// thread connects to the compositor, builds the window and waits for its first configure; the first text call
+// waits for it here. Nothing else touches fontconfig before that.
+// 글꼴 설정 읽기를 시작하자마자 옆 스레드에서 미리 해 둬요. 첫 글자를 그릴 때는 끝났는지만 확인해요.
+std::atomic<int> g_fc_state{0};   // 0 not started, 1 running on the helper thread, 2 done
 void init_ft() {
-    if (!g_ft) { FT_Init_FreeType(&g_ft); FcInit(); }
+    if (g_ft) return;
+    FT_Init_FreeType(&g_ft);
+    int s = g_fc_state.load(std::memory_order_acquire);
+    if (s == 0) { FcInit(); g_fc_state.store(2, std::memory_order_release); return; }
+    while (s != 2) { g_fc_state.wait(s, std::memory_order_acquire); s = g_fc_state.load(std::memory_order_acquire); }
 }
 
 FontSet &fontset(int weight) {
@@ -65,14 +88,10 @@ FontSet &fontset(int weight) {
     FcDefaultSubstitute(p);
     FcResult r;
     FontSet fs;
-    fs.set = FcFontSort(nullptr, p, FcTrue, nullptr, &r);
+    // We select the first covering font for each character. Avoid computing
+    // the union of every installed charset for every weight at application startup.
+    fs.set = FcFontSort(nullptr, p, FcFalse, nullptr, &r);
     FcPatternDestroy(p);
-    if (fs.set)
-        for (int i = 0; i < fs.set->nfont; i++) {
-            FcCharSet *c = nullptr;
-            FcPatternGetCharSet(fs.set->fonts[i], FC_CHARSET, 0, &c);
-            fs.cs.push_back(c);
-        }
     return g_sets.emplace(weight, std::move(fs)).first->second;
 }
 
@@ -83,16 +102,35 @@ int font_for(int weight, uint32_t cp) {
     if (it != g_cp_font.end()) return it->second;
     FontSet &fs = fontset(weight);
     int found = 0;
-    for (size_t i = 0; i < fs.cs.size(); i++)
-        if (fs.cs[i] && FcCharSetHasChar(fs.cs[i], cp)) { found = int(i); break; }
+    for (int i = 0; fs.set && i < fs.set->nfont; i++)
+        if (fs.covers(i, cp)) { found = i; break; }
     if (g_cp_font.size() > 8192) g_cp_font.clear();
     g_cp_font.emplace(key, found);
     return found;
 }
 
+// DejaVu Sans also contains U+1F600 on the live image. It cannot shape a
+// colour ZWJ sequence. Prefer a colour face and remember the choice per weight.
+int emoji_font(int weight) {
+    FontSet &fs = fontset(weight);
+    if (fs.emoji_idx >= 0) return fs.emoji_idx;
+    for (int i = 0; fs.set && i < fs.set->nfont; i++) {
+        FcBool color = FcFalse;
+        if (FcPatternGetBool(fs.set->fonts[i], FC_COLOR, 0, &color) == FcResultMatch &&
+            color && fs.covers(i, 0x1F600))
+            return fs.emoji_idx = i;
+    }
+    return fs.emoji_idx = font_for(weight, 0x1F600);
+}
+
 Face *face(int weight, int idx, int px) {
     FontSet &fs = fontset(weight);
-    if (!fs.set || idx >= fs.set->nfont) return nullptr;
+    if (!fs.set || idx < 0 || idx >= fs.set->nfont) return nullptr;
+    if (fs.last && idx == fs.last_idx && px == fs.last_px) return fs.last;
+    auto remember = [&](Face *f) {
+        fs.last_idx = idx; fs.last_px = px; fs.last = f;
+        return f;
+    };
     FcPattern *pat = fs.set->fonts[idx];
     FcChar8 *file = nullptr;
     int index = 0;
@@ -100,7 +138,7 @@ Face *face(int weight, int idx, int px) {
     FcPatternGetInteger(pat, FC_INDEX, 0, &index);
     std::string key = std::string(reinterpret_cast<char *>(file)) + "#" + std::to_string(index) + "@" + std::to_string(px);
     auto it = g_faces.find(key);
-    if (it != g_faces.end()) return it->second.get();
+    if (it != g_faces.end()) return remember(it->second.get());
     auto f = std::make_unique<Face>();
     std::string fkey = std::string(reinterpret_cast<char *>(file)) + "#" + std::to_string(index);
     FT_Face &shared = g_files[fkey];
@@ -123,7 +161,7 @@ Face *face(int weight, int idx, int px) {
     }
     f->hb = hb_ft_font_create_referenced(f->ft);
     hb_ft_font_set_load_flags(f->hb, FT_LOAD_DEFAULT | FT_LOAD_TARGET_LIGHT | (f->color ? FT_LOAD_COLOR : 0));
-    return g_faces.emplace(key, std::move(f)).first->second.get();
+    return remember(g_faces.emplace(key, std::move(f)).first->second.get());
 }
 
 // ---- glyph cache
@@ -216,9 +254,11 @@ void TextLayout::set(std::string_view text, float size, Weight w, float scale, f
     static thread_local std::vector<FriBidiBracketType> br;
     static thread_local std::vector<int> fi;
     u32.clear(); off.clear();
+    bool plain_ltr = !i18n::rtl();
     for (size_t i = 0; i < text_.size();) {
         uint32_t cp;
         size_t n = utf8_decode(text_.data(), text_.size(), i, cp);
+        plain_ltr &= (cp >= 0x20 && cp < 0x7F) || (cp >= 0xAC00 && cp <= 0xD7A3);
         u32.push_back(cp);
         off.push_back(uint32_t(i));
         i += n;
@@ -230,12 +270,19 @@ void TextLayout::set(std::string_view text, float size, Weight w, float scale, f
         descent_ = -float(primary->ft->size->metrics.descender) / 64.f;
     }
     if (!n) return;
-    lv.resize(n); ty.resize(n); br.resize(n); fi.resize(n);
-    fribidi_get_bidi_types(u32.data(), FriBidiStrIndex(n), ty.data());
-    fribidi_get_bracket_types(u32.data(), FriBidiStrIndex(n), ty.data(), br.data());
-    FriBidiParType dir = i18n::rtl() ? FRIBIDI_PAR_RTL : FRIBIDI_PAR_ON;
-    fribidi_get_par_embedding_levels_ex(ty.data(), br.data(), FriBidiStrIndex(n), &dir, lv.data());
-    rtl_ = FRIBIDI_IS_RTL(dir);
+    lv.resize(n); fi.resize(n);
+    if (plain_ltr) {
+        // Simple Latin and precomposed Hangul labels have no bidi transitions.
+        std::fill(lv.begin(), lv.end(), 0);
+        rtl_ = false;
+    } else {
+        ty.resize(n); br.resize(n);
+        fribidi_get_bidi_types(u32.data(), FriBidiStrIndex(n), ty.data());
+        fribidi_get_bracket_types(u32.data(), FriBidiStrIndex(n), ty.data(), br.data());
+        FriBidiParType dir = i18n::rtl() ? FRIBIDI_PAR_RTL : FRIBIDI_PAR_ON;
+        fribidi_get_par_embedding_levels_ex(ty.data(), br.data(), FriBidiStrIndex(n), &dir, lv.data());
+        rtl_ = FRIBIDI_IS_RTL(dir);
+    }
 
     // font per character; spaces, marks, joiners, variation selectors, skin tones and tag characters stay with
     // the previous run's font. Emoji sequences (S2: ❤️‍🔥, 👩‍❤️‍👨, 🙂‍↔️) must be one run in the emoji font or
@@ -251,14 +298,14 @@ void TextLayout::set(std::string_view text, float size, Weight w, float scale, f
         // a base that starts an emoji sequence (VS16, ZWJ, skin tone or keycap after it) prefers the emoji font
         uint32_t nx = i + 1 < n ? u32[i + 1] : 0;
         if (nx == 0xFE0F || nx == 0x200D || nx == 0x20E3 || (nx >= 0x1F3FB && nx <= 0x1F3FF)) {
-            if (emoji < 0) emoji = font_for(weight, 0x1F600);
+            if (emoji < 0) emoji = emoji_font(weight);
             FontSet &fs = fontset(weight);
-            if (size_t(emoji) < fs.cs.size() && fs.cs[emoji] && FcCharSetHasChar(fs.cs[emoji], cp)) { fi[i] = emoji; continue; }
+            if (fs.covers(emoji, cp)) { fi[i] = emoji; continue; }
         }
         if (i > 0 && u32[i - 1] == 0x200D) {
             FontSet &fs = fontset(weight);
             int p = fi[i - 1];
-            if (size_t(p) < fs.cs.size() && fs.cs[p] && FcCharSetHasChar(fs.cs[p], cp)) { fi[i] = p; continue; }
+            if (fs.covers(p, cp)) { fi[i] = p; continue; }
         }
         fi[i] = font_for(weight, cp);
     }
@@ -286,9 +333,12 @@ void TextLayout::set(std::string_view text, float size, Weight w, float scale, f
         unsigned gn;
         hb_glyph_info_t *gi = hb_buffer_get_glyph_infos(g_buf, &gn);
         hb_glyph_position_t *gp = hb_buffer_get_glyph_positions(g_buf, &gn);
+        // Most labels have one run. Shape directly into reusable layout storage.
+        auto &glyphs = runs.size() == 1 ? g_ : r.g;
+        glyphs.reserve(gn);
         float x = 0;
         for (unsigned k = 0; k < gn; k++) {
-            r.g.push_back({f, gi[k].codepoint, x + gp[k].x_offset * f->k / 64.f, -gp[k].y_offset * f->k / 64.f, gi[k].cluster});
+            glyphs.push_back({f, gi[k].codepoint, x + gp[k].x_offset * f->k / 64.f, -gp[k].y_offset * f->k / 64.f, gi[k].cluster});
             x += gp[k].x_advance * f->k / 64.f;
         }
         r.w = x;
@@ -305,6 +355,11 @@ void TextLayout::set(std::string_view text, float size, Weight w, float scale, f
             std::reverse(runs.begin() + long(i), runs.begin() + long(j));
             i = j;
         }
+    if (runs.size() > 1) {
+        size_t count = 0;
+        for (auto &r : runs) count += r.g.size();
+        g_.reserve(count);
+    }
     float x = 0;
     for (auto &r : runs) {
         for (auto &g : r.g) { g.x += x; g_.push_back(g); }
@@ -462,6 +517,19 @@ void TextBlock::draw(Canvas &c, float x, float top, const Color &col) const {
 }
 
 namespace text {
+void init_async() {
+    int expect = 0;
+    if (g_ft || !g_fc_state.compare_exchange_strong(expect, 1)) return;
+    try {
+        std::thread([] {
+            FcInit();
+            g_fc_state.store(2, std::memory_order_release);
+            g_fc_state.notify_all();
+        }).detach();
+    } catch (...) {   // no thread: the first text call does it, as before
+        g_fc_state.store(0, std::memory_order_release);
+    }
+}
 void set_family(const char *family) {
     g_family = family;
     for (auto &s : g_sets) if (s.second.set) FcFontSetDestroy(s.second.set);

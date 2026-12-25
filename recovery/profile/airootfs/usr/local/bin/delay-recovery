@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # delay-recovery: the menu of the DelayOS recovery environment ("DelayOS 복구"). docs/recovery.md
 #
-# Runs on tty1 of the recovery system (recovery/profile, started by delay-recovery-session inside
-# kmscon so that Korean text can be drawn without a GPU driver). Keyboard only, dialog(1).
+# Runs on tty1 of the recovery system (recovery/profile, started by delay-recovery-session).
+# Native framebuffer interface with a keyboard-only kmscon/dialog fallback.
 #   시동 복구 / 시스템 파일 검사 및 복구 / 이전 상태로 되돌리기 / 이 PC 초기화 / 명령 프롬프트 / 펌웨어 설정 / 계속
 # The work itself is done by delay-deploy and delay-snapshot (the same tools the installed system has).
 #
@@ -62,7 +62,15 @@ init_log() {
 log() { printf '[%s] %s\n' "$(date '+%F %T')" "$*" >> "$LOG" 2>/dev/null; }
 
 # ------------------------------------------------------------------ dialog helpers
-D() { dialog --backtitle "$BT" --ok-label "$(t 확인 OK)" --cancel-label "$(t 취소 Cancel)" --yes-label "$(t 예 Yes)" --no-label "$(t 아니요 No)" "$@"; }
+UI=/usr/local/bin/delay-recovery-ui
+graphic() { [[ ${DELAY_RE_GRAPHICS:-0} == 1 ]]; }
+D() {
+  if graphic; then
+    "$UI" "$@"
+    return $?
+  fi
+  dialog --backtitle "$BT" --ok-label "$(t 확인 OK)" --cancel-label "$(t 취소 Cancel)" --yes-label "$(t 예 Yes)" --no-label "$(t 아니요 No)" "$@"
+}
 msgbox() { D --title "$1" --msgbox "$2" "${3:-12}" $W; }
 yesno()  { D --title "$1" --defaultno --yesno "$2" "${3:-12}" $W; }      # default: No
 yesno_y() { D --title "$1" --yesno "$2" "${3:-12}" $W; }                 # default: Yes
@@ -185,16 +193,30 @@ umount_all() {
   mountpoint -q "$TOP" && { umount "$TOP" 2>>"$LOG" || umount -l "$TOP" 2>>"$LOG"; }
   return 0
 }
+# 하는 일: 복구 환경의 시각을 설치된 시스템의 표준 시간대로 보여 줘요 (스냅샷 목록의 날짜와 기록 파일).
+# The recovery image is built with Asia/Seoul as its /etc/localtime. On a PC set to another zone every time
+# shown here (the snapshot list above all) was off by the difference, 9 hours for UTC (2026.12.24 bug check).
+# The installed system's own zone is used as soon as that system is mounted; a zone this image has no file
+# for leaves things as they were.
+use_sys_tz() { # $1 = root of the installed system
+  local l z
+  l=$(readlink "$1/etc/localtime" 2>/dev/null) || return 0
+  z=${l#*zoneinfo/}
+  [[ -n $z && $z != "$l" && -f /usr/share/zoneinfo/$z ]] && export TZ="$z"
+  return 0
+}
 mount_top() { # read-write top level of the btrfs
   mkdir -p "$TOP"
   mountpoint -q "$TOP" && return 0
-  mount -o subvolid=5,noatime "$SYS_DEV" "$TOP" 2>>"$LOG"
+  mount -o subvolid=5,noatime "$SYS_DEV" "$TOP" 2>>"$LOG" || return 1
+  use_sys_tz "$TOP/@"
 }
 mount_sys() { # the system the way delay-deploy wants it
   mkdir -p "$MNT"
   mountpoint -q "$MNT" && return 0
-  if [[ $SYS_FS == btrfs ]]; then mount -o subvol=/@,noatime "$SYS_DEV" "$MNT" 2>>"$LOG"
-  else mount "$SYS_DEV" "$MNT" 2>>"$LOG"; fi
+  if [[ $SYS_FS == btrfs ]]; then mount -o subvol=/@,noatime "$SYS_DEV" "$MNT" 2>>"$LOG" || return 1
+  else mount "$SYS_DEV" "$MNT" 2>>"$LOG" || return 1; fi
+  use_sys_tz "$MNT"
 }
 env_set() { # boot counter / one-time requests on the recovery partition
   local f=$RE_MNT/$RE_DIR/grubenv
@@ -313,7 +335,7 @@ sysfiles_repair() {
   # the result: the packages and what is wrong with them
   list=$(mktemp /tmp/sysfiles.XXXXXX)
   {
-    t "손상된 패키지 ${dmg}개 (파일 $(sf_state files)개)" "Damaged packages: ${dmg} ($(sf_state files) files)"; echo
+    t "손상된 패키지 ${dmg}개 (파일 $(sf_state files)개)" "Damaged packages: ${dmg}   Affected files: $(sf_state files)"; echo
     echo
     # per package: its name and file count, then up to three of its files (damaged.tsv is sorted by package)
     awk -F'\t' 'NR == FNR { n[$1]++; next }
@@ -326,12 +348,12 @@ sysfiles_repair() {
   D --title "$title" --exit-label "$(t 계속 Continue)" --textbox "$list" 22 $W
   rm -f "$list"
   if ! yesno_y "$title" "$(t "손상된 패키지 ${dmg}개를 다시 설치해 복구할까요?\n\n· 설치한 앱, 설정, 개인 파일은 그대로입니다.\n· /etc에서 바꾼 설정은 지우지 않습니다. 패키지의 새 기본값은 .pacnew 파일로 옆에 남깁니다.\n· 먼저 시스템에 있는 패키지 캐시를 쓰고, 없으면 인터넷(유선 랜)에서 내려받습니다.\n· 시작 전 상태를 스냅샷으로 남깁니다(btrfs)." \
-    "Repair by reinstalling ${dmg} damaged packages?\n\n· Apps, settings and personal files stay.\n· Changed settings in /etc are not erased; the package's new default is left as .pacnew.\n· The package cache of the system is used first, then the internet (wired network).\n· A snapshot of the present state is made first (btrfs).")" 15; then
+    "Reinstall the affected packages to repair the system? (${dmg})\n\n· Apps, settings and personal files stay.\n· Changed settings in /etc are not erased; the package's new default is left as .pacnew.\n· The package cache of the system is used first, then the internet (wired network).\n· A snapshot of the present state is made first (btrfs).")" 15; then
     umount_all; return
   fi
   # snapshot first (btrfs): the way back if the repair makes things worse
   if [[ $SYS_FS == btrfs ]]; then
-    if mount_top && run_wait "$title" "$(t '복구 전 스냅샷을 만드는 중…' 'Making a snapshot…')" delay-snapshot --top "$TOP" create -d "시스템 파일 복구 전 상태" -c number --important; then
+    if mount_top && run_wait "$title" "$(t '복구 전 스냅샷을 만드는 중…' 'Making a snapshot…')" delay-snapshot --top "$TOP" create -d "$(t '시스템 파일 복구 전 상태' 'Before system file repair')" -c number --important; then
       umount "$TOP" 2>>"$LOG"
     else
       umount "$TOP" 2>>"$LOG"
@@ -481,6 +503,11 @@ reset_pc() { # $1 = "" | keep | wipe
 
 # ------------------------------------------------------------------ 4.-7.
 shell_prompt() {
+  if graphic; then
+    "$UI" --leave || return 1
+    # The kernel's plain console cannot draw Hangul.
+    local L=en
+  fi
   umount_all
   clear
   cat <<EOF
@@ -514,29 +541,41 @@ do_firmware() {
 do_poweroff() { umount_all; boot_ok; sync; [[ $TESTMODE == 1 ]] && exit 0; clear; systemctl poweroff; sleep 30; }
 
 main_menu() {
-  local sel items
+  local sel items next
   while :; do
     items=(
-      1 "$(t '시동 복구                 DelayOS가 시작되지 않는 문제 해결' 'Startup Repair             fix a DelayOS that does not start')"
-      2 "$(t '시스템 파일 검사 및 복구  없어지거나 망가진 시스템 파일 고치기' 'Check system files         fix missing or damaged system files')"
-      3 "$(t '이전 상태로 되돌리기      스냅샷으로 시스템 복원' 'Go back to an earlier state  restore the system from a snapshot')"
+      1 "$(t '시동 복구                 DelayOS 시작 문제 해결' 'Startup Repair             fix problems starting DelayOS')"
+      2 "$(t '시스템 파일 검사 및 복구  누락되거나 손상된 파일 복구' 'Check system files         fix missing or damaged system files')"
+      3 "$(t '이전 상태로 되돌리기      스냅샷으로 시스템 복원' 'Restore from snapshot      return to an earlier state')"
       4 "$(t '이 PC 초기화              내 파일 유지 또는 모두 제거' 'Reset this PC              keep my files or remove everything')"
-      5 "$(t '명령 프롬프트             고급 문제 해결용 root 셸' 'Command Prompt             root shell for troubleshooting')"
+      5 "$(t '명령 프롬프트             고급 문제 해결용 root 셸' 'Command Prompt             open a root shell')"
     )
-    [[ -d /sys/firmware/efi ]] && items+=(6 "$(t '펌웨어 설정(UEFI)으로 재부팅' 'Restart into firmware setup (UEFI)')")
-    items+=(7 "$(t '계속                      종료하고 DelayOS 시작' 'Continue                   exit and start DelayOS')"
-            8 "$(t 'PC 끄기' 'Turn off the PC')")
-    sel=$(D --title "$(t '옵션 선택' 'Choose an option')" --no-cancel --stdout --menu \
-      "$(t "↑↓ 키로 고르고 Enter 키를 누르세요.${SYS_NAME:+\n대상: $SYS_NAME}" "Use the arrow keys and press Enter.${SYS_NAME:+\nTarget: $SYS_NAME}")" 19 $W 9 "${items[@]}") || continue
+    next=6
+    if [[ -d /sys/firmware/efi ]]; then
+      items+=(
+        6 "$(t 'UEFI 펌웨어 설정          펌웨어 설정으로 재부팅' 'UEFI Firmware Settings     restart into firmware setup')"
+      )
+      next=7
+    fi
+    items+=(
+      "$next" "$(t '계속                      복구를 종료하고 DelayOS 시작' 'Continue                   exit and start DelayOS')"
+      "$((next + 1))" "$(t 'PC 끄기' 'Turn off the PC')"
+    )
+    if graphic; then
+      sel=$("$UI" --home "$SYS_NAME" "$next") || return 70
+    else
+      sel=$(D --title "$(t '옵션 선택' 'Choose an option')" --no-cancel --stdout --menu \
+        "$(t "↑↓ 키로 고르고 Enter 키를 누르세요.${SYS_NAME:+\n대상: $SYS_NAME}" "Use the arrow keys and press Enter.${SYS_NAME:+\nTarget: $SYS_NAME}")" 19 $W 9 "${items[@]}") || continue
+    fi
     case "$sel" in
       1) startup_repair ;;
       2) sysfiles_repair ;;
       3) rollback ;;
       4) reset_pc "" ;;
       5) shell_prompt ;;
+      "$next") do_continue ;;
+      "$((next + 1))") do_poweroff ;;
       6) do_firmware ;;
-      7) do_continue ;;
-      8) do_poweroff ;;
     esac
   done
 }
@@ -547,7 +586,9 @@ command -v dialog >/dev/null || { echo "dialog is missing; starting a shell" >&2
 trap '' INT TSTP QUIT
 init_log
 find_system || true
-case "$(arg delayos.re.action 2>/dev/null || true)" in
+action=$(arg delayos.re.action 2>/dev/null || true)
+[[ ${DELAY_RE_INTERACTIVE:-0} != 1 ]] || action=""
+case "$action" in
   auto)
     if yesno_y "$(t '자동 복구' 'Automatic Repair')" "$(t "DelayOS가 여러 번 연속으로 정상적으로 시작되지 못했습니다.\n\n시동 복구를 실행할까요? 개인 파일은 그대로 둡니다.\n('아니요'를 고르면 메뉴가 열립니다.)" \
       "DelayOS did not start correctly several times in a row.\n\nRun Startup Repair? Personal files are kept.\n(No opens the menu.)")" 12; then startup_repair; fi ;;

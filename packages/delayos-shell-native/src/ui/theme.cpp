@@ -73,7 +73,7 @@ void reload() {
     unsigned hex = 0;
     if (pick.size() == 7 && pick[0] == '#' && sscanf(pick.c_str() + 1, "%6x", &hex) == 1) g.accent = Color::rgb(hex);
     else {
-        config::forget(ucfg + "/kdeglobals");
+        // reload() invalidated kdeglobals above. The absolute key uses the same cached file.
         std::string acc = config::get(ucfg + "/kdeglobals", "General", "AccentColor");
         if (acc.empty()) acc = config::get("kdeglobals", "Colors:Selection", "BackgroundNormal");
         if (acc.empty()) acc = config::get("kdeglobals", "General", "AccentColor");

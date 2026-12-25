@@ -5,6 +5,7 @@ Operation = Install
 Operation = Upgrade
 Type = Path
 Target = etc/security/faillock.conf
+Target = etc/pam.d/system-auth
 Target = usr/share/delayos/lockscreen/apply-faillock
 
 [Action]

@@ -985,8 +985,8 @@ std::vector<PerfItem> Perf::build(const Sampler &s, const std::vector<Proc> &pro
         if (!ns.driver.empty()) it.info.push_back({tr("드라이버"), ns.driver});
         if (!ns.mac.empty()) it.info.push_back({tr("MAC 주소"), ns.mac});
         it.key = "net:" + name; it.title = kind; it.icon = wifi ? "wifi" : "network"; it.value = fmt("%.0f Kbps", kb);
-        std::string sub = tr("%s\n보냄: %s 받음: %s");
-        for (const std::string &v : {name, fmt_bps(tx), fmt_bps(rx)}) if (auto k = sub.find("%s"); k != std::string::npos) sub.replace(k, 2, v);
+        // K24: "보냄: 0 Kbps 받음: 3 Kbps" was cut off in the sidebar; arrows are short in every language
+        std::string sub = name + "\n\u2191 " + fmt_bps(tx) + "  \u2193 " + fmt_bps(rx);
         it.sub = sub;
         it.hist = I.push("net:" + name, kb);
         it.max = 0;

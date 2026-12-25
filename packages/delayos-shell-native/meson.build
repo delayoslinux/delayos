@@ -10,7 +10,7 @@ project('delay-shell-native', 'cpp', 'c',
 
 fs = import('fs')
 cxx = meson.get_compiler('cpp')
-# baseline x86-64-v2; the [delayos-v3] repo build passes -Dmarch=x86-64-v3
+# baseline x86-64; the [delayos-v3] repo build passes -Dmarch=x86-64-v3
 add_project_arguments('-march=' + get_option('march'), '-fno-plt', '-fvisibility=hidden',
   '-ffunction-sections', '-fdata-sections', language: ['c', 'cpp'])
 add_project_link_arguments('-Wl,--gc-sections', '-Wl,-O1', '-Wl,--as-needed', '-Wl,-z,now', language: ['c', 'cpp'])

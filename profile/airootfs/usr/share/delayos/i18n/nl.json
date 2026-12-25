@@ -1,4 +1,8 @@
 {
+ "앱 선택": "App kiezen",
+ "다른 앱 선택…": "Andere app kiezen…",
+ "이 형식의 기본 앱으로 설정": "Instellen als standaard voor dit bestandstype",
+ "연결 프로그램…": "Openen met…",
  "  (지금 부팅됨)": "  (nu opgestart)",
  "  ·  권장: ": "  ·  Aanbevolen: ",
  "  ·  지금": "  ·  nu",
@@ -1146,7 +1150,7 @@
  "Win+Shift+S를 눌러도 돼요. 캡처하면 클립보드에 복사되고 %1에 저장돼요.": "Je kunt ook op Win+Shift+S drukken. Knipsels worden naar het klembord gekopieerd en opgeslagen in %1.",
  "강조 색": "Accentkleur",
  "검정": "Zwart",
- "내 파일|바탕 화면|문서|다운로드|사진|음악|동영상": "Mijn bestanden|Bureaublad|Documenten|Downloads|Afbeeldingen|Muziek|Video's",
+ "내 파일|바탕화면|문서|다운로드|사진|음악|비디오": "Mijn bestanden|Bureaublad|Documenten|Downloads|Afbeeldingen|Muziek|Video's",
  "다른 이름으로 저장": "Opslaan als",
  "다시 실행 (Ctrl+Y)": "Opnieuw (Ctrl+Y)",
  "더 보기": "Meer",

@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
 #include <dirent.h>
 #include <fcntl.h>
 #include <mutex>
@@ -21,6 +22,7 @@
 #include <thread>
 #include <time.h>
 #include <unistd.h>
+#include <unordered_map>
 
 extern char **environ;
 
@@ -765,8 +767,79 @@ static std::vector<std::string> lang_chain(const std::string &code) {
     return o;
 }
 namespace {
+// A translation table is one flat JSON object, Korean text -> translation (en.json: 3,342 lines, 276 KB). As a Json
+// object it was a vector: Json::set looked through every earlier key while parsing and tr() through half of them
+// for every string, which cost 4.5 ms of a 21 ms start (7800X3D, 2026-12-25). Here: one pass into a hash table.
+// 번역표는 해시 표로 읽어요. 전에는 줄마다 앞의 모든 줄과 비교해서 앱이 뜨는 시간의 1/5 을 썼어요.
+// The strings are views into the file text itself (kept in buf); only a string with an escape (64 of 6,684 in
+// en.json) is copied, into own.
+struct Table {
+    std::vector<char> buf;          // the file; a vector, so that moving the Table keeps the views valid
+    std::deque<std::string> own;    // unescaped copies
+    std::unordered_map<std::string_view, std::string_view> m;
+    // Never copied: a copy's views would still point into the original's text. (std::deque's move is not
+    // noexcept, so without these a growing std::vector<Table> copies; that showed English in a Japanese
+    // Settings window, 2026-12-25.)
+    Table() = default;
+    Table(const Table &) = delete;
+    Table &operator=(const Table &) = delete;
+    Table(Table &&) noexcept = default;
+    Table &operator=(Table &&) noexcept = default;
+    const std::string_view *get(std::string_view k) const {
+        auto it = m.find(k);
+        return it == m.end() ? nullptr : &it->second;
+    }
+    bool tok(Parser &ps, std::string_view &out) {
+        const std::string_view s = ps.s;
+        if (ps.p >= s.size() || s[ps.p] != '"') return false;
+        size_t q = ps.p + 1;
+        while (q < s.size() && s[q] != '"' && s[q] != '\\') q++;
+        if (q >= s.size()) return false;
+        if (s[q] == '"') { out = s.substr(ps.p + 1, q - ps.p - 1); ps.p = q + 1; return true; }
+        std::string &o = own.emplace_back();
+        if (!ps.str(o)) return false;
+        out = o;
+        return true;
+    }
+    // same result as Json::parse + is_obj(): false for anything that is not one valid JSON object
+    bool parse(std::string_view data) {
+        buf.assign(data.begin(), data.end());
+        std::string_view text(buf.data(), buf.size());
+        Parser ps{text};
+        ps.ws();
+        if (ps.p >= text.size() || text[ps.p] != '{') return false;
+        ps.p++;
+        m.reserve(text.size() / 64);
+        ps.ws();
+        if (ps.p < text.size() && text[ps.p] == '}') ps.p++;
+        else
+            for (;;) {
+                ps.ws();
+                std::string_view k, v;
+                if (!tok(ps, k)) return false;
+                ps.ws();
+                if (ps.p >= text.size() || text[ps.p] != ':') return false;
+                ps.p++;
+                ps.ws();
+                if (ps.p < text.size() && text[ps.p] == '"') {
+                    if (!tok(ps, v)) return false;
+                    m.insert_or_assign(k, v);   // a repeated key: the last one counts
+                } else {
+                    ps.val();                   // not a string: never a translation
+                    if (ps.bad) return false;
+                    m.erase(k);
+                }
+                ps.ws();
+                if (ps.p < text.size() && text[ps.p] == ',') { ps.p++; continue; }
+                if (ps.p < text.size() && text[ps.p] == '}') { ps.p++; break; }
+                return false;
+            }
+        ps.ws();
+        return ps.p == text.size();
+    }
+};
 struct Tables {
-    std::vector<std::pair<std::string, Json>> t;
+    std::vector<std::pair<std::string, Table>> t;
     bool korean = false;
 };
 Tables &tables() {
@@ -779,9 +852,8 @@ Tables &tables() {
         for (auto &n : chain) {
             std::string data;
             if (!read_file(dir + "/" + n + ".json", data)) continue;
-            bool ok;
-            Json j = Json::parse(data, &ok);
-            if (ok && j.is_obj()) T.t.emplace_back(n, std::move(j));
+            Table tb;
+            if (tb.parse(data)) T.t.emplace_back(n, std::move(tb));
         }
     });
     return T;
@@ -791,10 +863,8 @@ bool korean() { return tables().korean; }
 std::string tr(std::string_view ko) {
     auto &T = tables();
     if (T.korean || ko.empty()) return std::string(ko);
-    for (auto &[n, t] : T.t) {
-        const Json &v = t[ko];
-        if (v.is_str()) return v.s();
-    }
+    for (auto &[n, t] : T.t)
+        if (auto *v = t.get(ko)) return std::string(*v);
     return std::string(ko);
 }
 std::string T(std::string_view ko, std::string_view en) {
@@ -802,8 +872,7 @@ std::string T(std::string_view ko, std::string_view en) {
     if (Tb.korean) return std::string(ko);
     for (auto &[n, t] : Tb.t) {
         if (n == "en") break;
-        const Json &v = t[ko];
-        if (v.is_str()) return v.s();
+        if (auto *v = t.get(ko)) return std::string(*v);
     }
     return std::string(en);
 }

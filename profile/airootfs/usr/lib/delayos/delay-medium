@@ -3,7 +3,7 @@
 #
 #   /delayos/pkgs/       packages that are installed onto the PC but are not part of the live image
 #                        (profile/packages-medium.x86_64: Wine, Delay Engine's Proton, hardware helpers, ...), as a small
-#                        pacman repository: *.pkg.tar.zst, delayos-medium.db, install.list
+#                        pacman repository: *.pkg.tar, *.pkg.tar.zst or *.pkg.tar.xz, delayos-medium.db, install.list
 #   /delayos/recovery/   the recovery environment "DelayOS 복구" (docs/ko/recovery.md); the live system
 #                        reaches it through the link /usr/share/delayos/recovery/image
 #
@@ -178,7 +178,15 @@ cmd_install() {
     return 0
   fi
   mapfile -t want < <(wanted "$dir/install.list")
-  (( ${#want[@]} )) || return 0
+  # The repository intentionally omits packages already in the live system.
+  # --needed still asks the sync database for each target before skipping it.
+  # An installed-only target would abort the entire offline transaction.
+  missing "${want[@]}"
+  local targets=("${MISS[@]}")
+  if (( ! ${#targets[@]} )); then
+    rm -f "$PENDING"
+    return 0
+  fi
   conf=$(mktemp)
   cat > "$conf" <<EOF
 [options]
@@ -194,8 +202,8 @@ $( [[ -s /etc/pacman.d/delayos-noextract-dev.conf ]] && echo 'Include = /etc/pac
 [$REPO_NAME]
 Server = file://$dir
 EOF
-  say "installing from the medium: ${want[*]}"
-  pacman --config "$conf" --noconfirm --noprogressbar --color never -Sy --needed "${want[@]}" >> "$LOG" 2>&1
+  say "installing from the medium: ${targets[*]}"
+  pacman --config "$conf" --noconfirm --noprogressbar --color never -Sy --needed "${targets[@]}" >> "$LOG" 2>&1
   rc=$?
   rm -f "$conf" /var/lib/pacman/sync/$REPO_NAME.db /var/lib/pacman/sync/$REPO_NAME.db.sig
   # the medium is not a download cache of the installed system
@@ -216,6 +224,9 @@ cmd_install_pkgs() {
   local dir="" d conf n miss=()
   (( $# )) || return 0
   for n in "$@"; do [[ $n =~ ^[a-z0-9@_+][a-z0-9@._+-]*$ ]] || { say "invalid package: $n"; return 2; }; done
+  missing "$@"
+  (( ${#MISS[@]} )) || return 0
+  set -- "${MISS[@]}"
   if [[ -s /$STAGE_REL/pkgs/install.list ]]; then dir=/$STAGE_REL/pkgs
   elif d=$(medium_dir) && [[ -s $d/pkgs/delayos-medium.db ]]; then dir=$d/pkgs
   else say "no install medium: $*"; return 1; fi

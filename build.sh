@@ -46,6 +46,11 @@ done
 [[ $VARIANT == full || $VARIANT == net ]] || die "--variant must be full or net (got '$VARIANT')"
 [[ $FLAVOR == global || $FLAVOR == ko ]] || die "--flavor must be global or ko (got '$FLAVOR')"
 [[ $UNSIGNED == 0 || $UNSIGNED == 1 ]] || die "DELAYOS_UNSIGNED must be 0 or 1 (got '$UNSIGNED')"
+case ${DELAYOS_RECOVERY:-1} in
+  1) ;;
+  0) (( UNSIGNED )) || die "Release images require the recovery environment" ;;
+  *) die "DELAYOS_RECOVERY must be 0 or 1" ;;
+esac
 # DELAYOS_ISO_VERSION=YYYY.MM.DD.N: a second release of one day (profile/profiledef.sh); default the build date
 if [[ -n ${DELAYOS_ISO_VERSION:-} ]]; then
   [[ $DELAYOS_ISO_VERSION =~ ^20[0-9]{2}\.[01][0-9]\.[0-3][0-9](\.[1-9][0-9]*)?$ ]] \
@@ -75,7 +80,7 @@ fi
 # ---------------------------------------------------------------- host setup
 log "Preparing build host"
 grep -q '^\[multilib\]' /etc/pacman.conf || printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' >> /etc/pacman.conf
-pacman -Syu --noconfirm --needed archiso git base-devel sudo
+pacman -Syu --noconfirm --needed archiso git base-devel sudo python freetype2 noto-fonts-cjk libdrm
 mkdir -p "$WORK" "$OUT" "$LOCALREPO"
 # Build AUR packages with the same flags the ISO ships for users
 install -Dm644 "$HERE/profile/airootfs/etc/makepkg.conf.d/delayos.conf" /etc/makepkg.conf.d/delayos.conf
@@ -108,6 +113,25 @@ if [[ $(pacman -Qq yay 2>/dev/null) != yay ]]; then
 fi
 
 BUILT=()
+# AUR versions can stay unchanged across a kpmcore SONAME bump. Use a fresh
+# build directory and a versioned runtime dependency, even on a warm builder.
+installer_pkg=
+build_installer() {
+  local dir packages
+  dir=$(mktemp -d /var/tmp/delayos-calamares.XXXXXXXX)
+  install -m644 "$HERE/tools/installer/PKGBUILD" "$dir/PKGBUILD"
+  chown "$BUILDER" "$dir"
+  sudo -u "$BUILDER" -H bash -ec '
+    cd "$1"
+    PKGDEST="$PWD" PKGEXT=.pkg.tar.zst makepkg --syncdeps --noconfirm --nosign --clean
+  ' -- "$dir"
+  packages=("$dir"/calamares-[0-9]*-x86_64.pkg.tar.zst)
+  [[ ${#packages[@]} == 1 && -f ${packages[0]} && ! -L ${packages[0]} ]] || die "Expected one Calamares package"
+  installer_pkg="$LOCALREPO/${packages[0]##*/}"
+  install -m644 "${packages[0]}" "$installer_pkg"
+  sudo -u "$BUILDER" rm -rf -- "$dir"
+}
+
 # First ELF file of installed package $1 that needs a library no package provides any more. yay reuses the
 # package it built earlier (~/.cache/yay) as long as the AUR version is the same, even after an Arch library it
 # links got a new soname: 2026.12.12, kpmcore 26.12 has libkpmcore.so.14, the calamares 3.4.2-2 built on 12-03
@@ -128,6 +152,12 @@ while read -r line; do
   [[ -z $line ]] && continue
   optional=0; [[ $line == \?* ]] && { optional=1; line="${line#\?}"; }
   [[ $line == *@pool ]] && { line="${line%@pool}"; POOLONLY+=("$line"); }
+  if [[ $line == calamares ]]; then
+    log "Building Calamares against the current kpmcore"
+    build_installer
+    BUILT+=("$line")
+    continue
+  fi
   log "AUR: $line"
   if as_builder "yay -S --noconfirm --needed --answerdiff None --answerclean None --removemake=false $line"; then
     if bad=$(aur_missing_lib "$line"); then
@@ -595,11 +625,18 @@ if in_medium proton-delayos; then
 fi
 
 log "Collecting built packages into $LOCALREPO"
-find "/home/$BUILDER/.cache/yay" "/home/$BUILDER/yay" -name '*.pkg.tar.zst' ! -name '*-debug-*' -exec cp -u -t "$LOCALREPO/" {} + 2>/dev/null || true
+find "/home/$BUILDER/.cache/yay" "/home/$BUILDER/yay" -name '*.pkg.tar.zst' ! -name '*-debug-*' ! -name 'calamares-[0-9]*' -exec cp -u -t "$LOCALREPO/" {} + 2>/dev/null || true
 rm -f "$LOCALREPO"/delayos-local.db* "$LOCALREPO"/delayos-local.files*
 # The cache can hold several releases. A lexical glob puts r8 after r14.
 # Let pacman's version comparison decide, independent of the file order.
-repo-add -q --prevent-downgrade "$LOCALREPO/delayos-local.db.tar.gz" $(compgen -G "$LOCALREPO/*.pkg.tar.zst"; compgen -G "$LOCALREPO/*.pkg.tar.xz")
+# A previously used work directory may still contain an older installer.
+[[ -n $installer_pkg && -s $installer_pkg ]] || die "Calamares was not built"
+local_pkgs=("$installer_pkg")
+for f in "$LOCALREPO"/*.pkg.tar.{zst,xz}; do
+  [[ -f $f && ${f##*/} != calamares-[0-9]* ]] || continue
+  local_pkgs+=("$f")
+done
+repo-add -q --prevent-downgrade "$LOCALREPO/delayos-local.db.tar.gz" "${local_pkgs[@]}"
 # The local repo is unsigned (SigLevel Optional TrustAll). A signature left in the host package cache for the
 # same file name (someone installed that package from [delayos] on this machine) makes pacman check it and
 # stop: "key F407A5C43C12D54C could not be looked up remotely" (12-14 rebuild, libdelayui).
@@ -641,8 +678,12 @@ rm -rf "$PROFILE"
 cp -a /usr/share/archiso/configs/releng "$PROFILE"
 rm -f "$PROFILE/packages.x86_64" "$PROFILE/airootfs/etc/mkinitcpio.d/linux.preset"
 cp -a "$HERE/profile/." "$PROFILE/"
-# BIOS boot menu splash: DelayOS instead of Arch
-[[ -f $HERE/docs/assets/boot/syslinux-splash.png ]] && cp "$HERE/docs/assets/boot/syslinux-splash.png" "$PROFILE/syslinux/splash.png"
+# Keep the recovery menu, but only Plymouth should draw a loading logo.
+# In legacy BIOS mode the graphical menu also forced two extra mode changes.
+sed -i -e 's/^UI vesamenu\.c32$/UI menu.c32/' -e '/^MENU BACKGROUND /d' \
+  -e 's/^MENU VSHIFT .*/MENU VSHIFT 2/' -e 's/^MENU TABMSGROW .*/MENU TABMSGROW 16/' \
+  -e 's/^MENU CMDLINEROW .*/MENU CMDLINEROW 16/' -e 's/^MENU HELPMSGROW .*/MENU HELPMSGROW 18/' \
+  -e 's/^MENU HELPMSGENDROW .*/MENU HELPMSGENDROW 22/' "$PROFILE/syslinux/archiso_head.cfg"
 
 sed -i "s|@LOCALREPO@|$LOCALREPO|" "$PROFILE/pacman.conf"
 
@@ -671,7 +712,7 @@ fi
 # initramfs + squashfs, about 400 MB) built in netboot mode from recovery/profile with the same
 # linux-delayos package. It rides in the image under /usr/share/delayos/recovery/image; the
 # installer copies it to the hidden recovery partition. Rebuilt only when recovery/, the three
-# tools it carries or the kernel package changed (a few minutes). DELAYOS_RECOVERY=0 skips it.
+# tools it carries or the kernel package changed (a few minutes). Only unsigned test builds may opt out with DELAYOS_RECOVERY=0.
 RECOVERY_BUILT=0
 if [[ ${DELAYOS_RECOVERY:-1} == 1 ]]; then
   log "Building the recovery environment (DelayOS 복구)"
@@ -700,7 +741,7 @@ if [[ ${DELAYOS_RECOVERY:-1} == 1 ]]; then
     ln -sfn /run/archiso/bootmnt/delayos/recovery "$PROFILE/airootfs/usr/share/delayos/recovery/image"
     RECOVERY_BUILT=1
   else
-    warn "The recovery environment failed to build: this ISO installs DelayOS without the recovery partition"
+    die "Recovery build failed. Refusing to silently omit the recovery partition."
   fi
 fi
 
@@ -717,10 +758,21 @@ sed -i -E -e '/^HOOKS=/ s/ kms\b//' -e '/^HOOKS=/ s/ archiso_pxe_[a-z]+//g' \
   "$PROFILE/airootfs/etc/mkinitcpio.conf.d/archiso.conf"
 grep -E '^HOOKS=.*\barchiso\b.*\bblock\b' "$PROFILE/airootfs/etc/mkinitcpio.conf.d/archiso.conf" >/dev/null \
   || die "live initramfs HOOKS lost archiso/block after the diet edit"
-# Live initramfs: xz -9e (round 18, ISO size first: smaller than zstd -19; it is unpacked once per live
-# boot, a second or two longer on old CPUs). The kernel's own unpacker needs the CRC32 check.
-sed -i -e 's/^COMPRESSION=.*/COMPRESSION="xz"/' -e 's/^COMPRESSION_OPTIONS=.*/COMPRESSION_OPTIONS=(-9e --check=crc32 -T1)/' \
-  "$PROFILE/airootfs/etc/mkinitcpio.conf.d/archiso.conf"
+# The live 7.4 kernel decodes x86 BCJ and CRC32. Keep precompressed modules
+# intact so first boot does not have to expand every driver on low-memory PCs.
+live_xz=(-T1 --check=crc32)
+if grep -qx 'CONFIG_XZ_DEC_X86=y' "$HERE/kernel/linux-delayos/config"; then
+  live_xz+=(--x86 --lzma2=preset=9e)
+else
+  live_xz+=(-9e)
+fi
+live_conf="$PROFILE/airootfs/etc/mkinitcpio.conf.d/archiso.conf"
+# Standard VGA exposes a firmware mode with the wrong pitch on some UEFI
+# virtual machines. Include its small DRM module for early PCI matching.
+# Leave other GPUs to their native drivers and keep nomodeset available.
+printf '\nMODULES+=(bochs)\n' >> "$live_conf"
+sed -i -E '/^[[:space:]]*COMPRESSION(_OPTIONS)?=/d' "$live_conf"
+printf '\nCOMPRESSION="xz"\nCOMPRESSION_OPTIONS=(%s)\n' "${live_xz[*]}" >> "$live_conf"
 
 # DelayOS apps: ship Python bytecode, so no app compiles its sources at start (/usr is not writable
 # for users, they could never cache it themselves). checked-hash stays valid whatever happens to
@@ -818,12 +870,12 @@ log "Flavor: $FLAVOR"
 for f in $(grep -rl 'archisobasedir' "$PROFILE/efiboot" "$PROFILE/syslinux" "$PROFILE/grub"); do
   sed -i "s/archisosearchuuid=%ARCHISO_UUID%/& $LIVE_OPTS/" "$f"
 done
-# Safe mode (docs/ko/compatibility.md): firmware framebuffer only (nomodeset), no splash, for GPUs or
+# Safe mode (docs/ko/compatibility.md): firmware framebuffer only (nomodeset), quiet splash, for GPUs or
 # firmware the drivers cannot bring up (black screen, hang at the logo). The desktop then runs in
 # the light software-rendering mode (delay-render-detect). BIOS: an extra syslinux entry (menu:
 # Tab/arrow keys while it starts); UEFI: tools/iso-secureboot.sh adds the same to its GRUB menu.
-SAFE_OPTS=$(echo " $LIVE_OPTS " | sed -e 's/ quiet / /; s/ splash / /; s/ plymouth.use-simpledrm / /' \
-  -e 's/ i915.modeset=1 / /; s/ amdgpu.modeset=1 / /'); SAFE_OPTS="${SAFE_OPTS# }nomodeset"
+SAFE_OPTS=$(echo " $LIVE_OPTS " | sed -e 's/ i915.modeset=1 / /; s/ amdgpu.modeset=1 / /')
+SAFE_OPTS="${SAFE_OPTS# }nomodeset fbcon=vc:2-63"
 f="$PROFILE/syslinux/archiso_sys-linux.cfg"
 if [[ -f $f ]] && ! grep -q '^LABEL delaysafe' "$f"; then
   # archiso 92 named the entry "LABEL arch" (was "arch64") and ends APPEND with %KERNEL_PARAMS%: both forms
@@ -902,7 +954,7 @@ if [[ -f $main_entry ]]; then
   # safe graphics (nomodeset) as in the BIOS menu, for an ISO without the signed GRUB (tools/iso-secureboot.sh
   # has its own safe entry); sorts right after the Korean one
   if grep -qF -- "$LIVE_OPTS" "$main_entry"; then
-    LIVE_OPTS="$LIVE_OPTS" SAFE_OPTS="$SAFE_OPTS" perl -pe 's/^title .*/title    Start DelayOS (safe graphics)/;
+    LIVE_OPTS="$LIVE_OPTS" SAFE_OPTS="$SAFE_OPTS video=efifb:1024x768" perl -pe 's/^title .*/title    Start DelayOS (safe graphics)/;
       s/\Q$ENV{LIVE_OPTS}\E/$ENV{SAFE_OPTS}/ if /^options/' "$main_entry" > "$E/01-archiso-x-safe.conf"
   else
     warn "systemd-boot: live options not found in $(basename "$main_entry") (no safe-graphics entry added)"
@@ -1015,6 +1067,9 @@ DIET_RULES="$HERE/profile/airootfs/etc/pacman.d/delayos-noextract.conf"
 if [[ ${DELAYOS_DIET:-1} == 1 && -f $DIET_RULES ]]; then
   log "Diet: NoExtract rules for the live image"
   sed -e 's/\r$//' -e '/^NoExtract[[:space:]]*=/!d' "$DIET_RULES" > "$WORK/diet-noextract.conf"
+  # Only add the QLogic SCSI firmware to the existing live set. Keep
+  # these build-time exclusions out of the installed pacman configuration.
+  echo 'NoExtract = usr/lib/firmware/qed/* usr/lib/firmware/ql2*_fw.bin* usr/lib/firmware/cbfw-*.bin* usr/lib/firmware/ctfw-*.bin* usr/lib/firmware/ct2fw-*.bin*' >> "$WORK/diet-noextract.conf"
   [[ -s $WORK/diet-noextract.conf ]] || die "no NoExtract lines in $DIET_RULES"
   sed -i "/^\[options\]/r $WORK/diet-noextract.conf" "$PROFILE/pacman.conf"
   grep -q '^NoExtract' "$PROFILE/pacman.conf" || die "the NoExtract rules did not reach $PROFILE/pacman.conf"
@@ -1155,7 +1210,11 @@ kpin_check() {
 }
 kpin_check
 
-mkarchiso -v -w "$WORK/archiso-tmp" -o "$ISO_OUT" "$PROFILE"
+# The staging tree has no snapper configurations. Skip only the build-time snapshot hooks.
+SNAP_PAC_SKIP=1 mkarchiso -v -w "$WORK/archiso-tmp" -o "$ISO_OUT" "$PROFILE"
+# Inspect the assembled root. A host-side ldd check cannot prove image compatibility.
+python3 -I "$HERE/tools/check-installer-abi.py" "$WORK/archiso-tmp/x86_64/airootfs" ||
+  die "Calamares and the live partitioning tools must use the same kpmcore ABI"
 # The clock epoch of the image must not be later than the build (CLOCK_EPOCH above). A mkarchiso that sets
 # it after the customize step, or has no such step, would bring the future date back without a word.
 ce=$(stat -c %Y "$WORK/archiso-tmp/x86_64/airootfs/usr/lib/clock-epoch" 2>/dev/null || echo 0)
@@ -1191,7 +1250,16 @@ if (( ${#MEDIUM_PKGS[@]} )); then
   # AUR packages that did not build (optional ones) cannot be installed: leave them out
   want=()
   for p in "${MEDIUM_PKGS[@]}"; do
-    if "${mpac[@]}" -Si "$p" >/dev/null 2>&1; then want+=("$p"); else warn "$p (packages-medium.x86_64) is in no repository: left out"; MEDIUM_LIST=$(grep -v "^$p\( \|$\)" <<<"$MEDIUM_LIST" || true)$'\n'; continue; fi
+    if "${mpac[@]}" -Si "$p" >/dev/null 2>&1; then
+      want+=("$p")
+    else
+      if (( ! UNSIGNED )) && [[ $VARIANT == full ]]; then
+        die "Missing offline package $p in the full release"
+      fi
+      warn "$p (packages-medium.x86_64) is in no repository: left out"
+      MEDIUM_LIST=$(grep -v "^$p\( \|$\)" <<<"$MEDIUM_LIST" || true)$'\n'
+      continue
+    fi
     # kernel headers (none on the medium today; once linux-lts-headers rode here) must be those of the
     # kernel in the image; the mirror may have moved on since mkarchiso ran. DKMS would otherwise
     # build for a kernel that is not installed.
@@ -1222,15 +1290,31 @@ if (( ${#MEDIUM_PKGS[@]} )); then
   # a little slower than zstd. DELAYOS_MEDIUM_XZ=0 leaves them as zstd.
   if [[ ${DELAYOS_MEDIUM_XZ:-1} != 0 ]]; then
     msz0=$(du -sb "$MEDIUM/pkgs" | cut -f1)
-    medium_xz() {
-      local f=$1 x=${1%.zst}.xz b=${1%.zst}.xz.bcj
-      zstd -dcq "$f" | xz -9e -T1 -c > "$x" && zstd -dcq "$f" | xz --x86 --lzma2=preset=9e -T1 -c > "$b" || { rm -f "$x" "$b"; return 0; }
-      (( $(stat -c %s "$b") < $(stat -c %s "$x") )) && mv -f "$b" "$x" || rm -f "$b"
-      if (( $(stat -c %s "$x") < $(stat -c %s "$f") )) && xz -tq "$x"; then rm -f "$f"; else rm -f "$x"; fi
-    }
+    medium_xz() (
+      # xargs starts a fresh shell. Without pipefail a failed decoder can produce
+      # a valid, truncated xz stream. Only discard the source after a tar hash match.
+      set -euo pipefail
+      local f=$1 x=${1%.zst}.xz b=${1%.zst}.xz.bcj expected actual
+      trap 'rm -f -- "$b" "$x.tmp"' EXIT
+      expected=$(zstd -dcq -- "$f" | sha256sum)
+      zstd -dcq -- "$f" | xz -9e -T1 -c > "$x.tmp"
+      zstd -dcq -- "$f" | xz --x86 --lzma2=preset=9e -T1 -c > "$b"
+      if (( $(stat -c %s "$b") < $(stat -c %s "$x.tmp") )); then mv -f -- "$b" "$x.tmp"; fi
+      if (( $(stat -c %s "$x.tmp") < $(stat -c %s "$f") )); then
+        actual=$(xz -dcq -- "$x.tmp" | sha256sum)
+        [[ $actual == "$expected" ]] || { echo "Repacked tar differs: $f" >&2; exit 1; }
+        mv -f -- "$x.tmp" "$x"
+        rm -- "$f"
+      fi
+    )
     export -f medium_xz
-    # xz -9e takes about 700 MB per process: two per package, 6 packages at a time
-    { compgen -G "$MEDIUM/pkgs/*.pkg.tar.zst" || true; } | xargs -r -P 6 -I{} bash -c 'medium_xz "$1"' _ {}
+    # Each worker runs one xz at a time. Keep room for the rest of the build on small machines.
+    available_kib=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)
+    xz_workers=$(( (${available_kib:-0} - 1048576) / 786432 ))
+    (( xz_workers >= 1 )) || xz_workers=1
+    (( xz_workers <= 6 )) || xz_workers=6
+    find "$MEDIUM/pkgs" -maxdepth 1 -type f -name '*.pkg.tar.zst' -print0 |
+      xargs -0 -r -P "$xz_workers" -n 1 bash -c 'medium_xz "$1"' _
     log "Medium packages packed again with xz: $(( msz0 / 1048576 )) MB -> $(( $(du -sb "$MEDIUM/pkgs" | cut -f1) / 1048576 )) MB"
   fi
   # a database under the plain name pacman asks for: no symbolic links, FAT32 has none
@@ -1254,13 +1338,11 @@ if (( RECOVERY_BUILT )); then
     rm -f "$re_k"
   done
 fi
-clean_archiso_tmp
 if [[ -n $(ls -A "$MEDIUM") ]]; then
   bash "$HERE/tools/iso-medium.sh" --iso "$ISO" --out "$ISO.medium" --dir "$MEDIUM" \
     || { rm -f "$ISO.medium"; die "/delayos could not be added to the ISO"; }
   mv -f "$ISO.medium" "$ISO"
 fi
-rm -rf "$MEDIUM"
 
 # ------------------------------------------- Secure Boot for the live/install medium itself
 # docs/ko/secure-boot.md. mkarchiso wrote an ISO that starts through the unsigned systemd-boot (UEFI
@@ -1302,6 +1384,19 @@ if ! bash "$HERE/tools/iso-medium.sh" --check "$ISO"; then
   [[ ${DELAYOS_ALLOW_BIG:-0} == 1 ]] || die "$ISO is left where it is but must not be released (see above; DELAYOS_ALLOW_BIG=1 to accept)"
   warn "DELAYOS_ALLOW_BIG=1: this ISO only works written as an image (dd, Rufus DD mode, balenaEtcher)"
 fi
+
+if (( RECOVERY_BUILT )); then
+  release_check=(--kernel-sha256 "$k_sum")
+  (( UNSIGNED )) || release_check+=(--release)
+  if [[ $VARIANT == full && $UNSIGNED == 0 ]]; then
+    release_check+=(--offline-list "$HERE/profile/packages-medium.x86_64")
+  fi
+  TMPDIR="$WORK" python3 -I "$HERE/tools/verify-iso.py" "$ISO" --live-root "$WORK/archiso-tmp/x86_64/airootfs" --medium "$MEDIUM" "${release_check[@]}" \
+    || die "Recovery, gaming runtime, offline packages or size check failed. Do not publish this ISO."
+fi
+# The verifier needs both the live root and the staged offline files.
+clean_archiso_tmp
+rm -rf "$MEDIUM"
 
 if [[ $VARIANT == net ]]; then
   mv -f "$ISO" "$OUT/$(basename "${ISO%.iso}")-net.iso"; ISO="$OUT/$(basename "${ISO%.iso}")-net.iso"

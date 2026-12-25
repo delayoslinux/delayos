@@ -13,6 +13,9 @@ etc/pacman.d/hooks/zz-delay-locale-gen.hook
 etc/pacman.d/hooks/99-delay-update-done.hook
 etc/pacman.d/hooks/80-delay-devfiles.hook
 etc/pacman.d/hooks/90-delay-paccache.hook
+# a keyboard variant the 2026.12.24 installer put on the wrong layout (us + kr104): repaired at the update
+etc/pacman.d/hooks/68-delay-kbd-repair.hook
+usr/lib/delayos/delay-kbd-repair
 # libsecret apps (browsers, editors) start KDE's ksecretd on demand: the portal no longer starts it at login
 # (packages/xdg-desktop-portal 0001); /usr/local, so gnome-keyring's own file does not conflict
 usr/local/share/dbus-1/services/org.freedesktop.secrets.service
@@ -91,6 +94,7 @@ usr/lib/delayos/delay-grub-bios-reinstall
 # UI language: the shell-script text helper and the Korean/English system setup (docs/ko/i18n.md)
 usr/lib/delayos/delay-lang.sh
 usr/lib/delayos/delay-setlang
+usr/lib/delayos/delay-layout-sync
 usr/lib/delayos/delay-langpack
 usr/lib/delayos/delay-locale-gen
 etc/systemd/system/delay-langpack.service
