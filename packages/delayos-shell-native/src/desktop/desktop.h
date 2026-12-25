@@ -5,6 +5,7 @@
 #pragma once
 #include <string>
 #include <pixman.h>
+#include "gfx/canvas.h"
 #include "wl/wl.h"
 
 namespace ds { class TextField; }
@@ -21,6 +22,16 @@ void icons_start();
 void desktop_menu(Output *o, float x, float y);   // CM-50: right-click on the empty desktop
 void type_to_search(const char *utf8);             // DT-08: typing on the empty desktop
 void deselect();                                   // left click on the empty desktop
+// the left button on the empty wallpaper of `o`: a click clears the selection, a drag draws the selection box
+// (Ctrl/Shift held: the icons in the box are added to the selection). Coordinates: output-logical
+void empty_press(Output *o, float x, float y);
+void empty_motion(float x, float y);
+void empty_release();
+// band.cpp: the selection box itself (a 1x1 buffer stretched to r; no screen-sized buffer)
+namespace band {
+void show(Output *o, const Rect &r);
+void hide();
+}
 // a desktop surface got the keyboard: right after a window closed that is KWin handing it back instead of to the
 // window used before (Alt+F4 then did nothing, global retest M13): that window is activated
 void keyboard_back();

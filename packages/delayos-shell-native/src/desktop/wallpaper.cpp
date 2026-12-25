@@ -205,8 +205,9 @@ public:
     void keyboard_enter() override { keyboard_back(); }   // M13
     void pointer_button(uint32_t b, bool pressed, float x, float y) override {
         if (pressed && b == BTN_RIGHT) desktop_menu(output(), x, y);
-        else if (pressed && b == BTN_LEFT) deselect();
+        else if (b == BTN_LEFT) { if (pressed) empty_press(output(), x, y); else empty_release(); }
     }
+    void pointer_motion(float x, float y) override { empty_motion(x, y); }   // the selection box while the button is held
     void key(const KeyEvent &e) override {
         if (icons_key(e)) return;   // an open rename (started from this wallpaper's menu) gets the keys
         if (e.pressed && e.utf8[0] && uint8_t(e.utf8[0]) >= 0x20 && e.utf8[0] != 0x7f && !e.ctrl && !e.alt && !e.super)

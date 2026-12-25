@@ -72,6 +72,7 @@ struct Entry {
     long size = 0;
     time_t mtime = 0;
     int col = -1, row = -1;
+    bool sel = false, base = false;   // selected; selected before the selection box started (Ctrl/Shift + drag)
     TextLayout l1, l2;
     pixman_image_t *thumb = nullptr;   // DT-03 preview (JPEG/PNG), made after the scan
     int thumb_px = 0;
@@ -249,7 +250,11 @@ public:
         // keep the selection (and an open rename) across a rescan
         std::string sel = sel_ >= 0 && sel_ < int(old.size()) ? old[size_t(sel_)]->file : "";
         sel_ = -1;
-        for (size_t i = 0; i < e_.size(); i++) if (e_[i]->file == sel) sel_ = int(i);
+        for (size_t i = 0; i < e_.size(); i++) {
+            if (e_[i]->file == sel) sel_ = int(i);
+            for (auto &o : old) if (o->sel && o->file == e_[i]->file) { e_[i]->sel = true; e_[i]->base = o->base; break; }
+        }
+        press_ = collapse_ = -1; pressing_ = false;   // indexes of the old list
         if (edit_ >= 0) {
             edit_ = -1;
             for (size_t i = 0; i < e_.size(); i++) if (e_[i]->file == edit_file_) edit_ = int(i);
@@ -467,10 +472,12 @@ public:
         for (size_t i = 0; i < e_.size(); i++) {
             const Entry &e = *e_[i];
             Rect r = cell(e);
-            if (drag_ && !out_ && int(i) == press_) { r.x = drag_x_ - grab_dx_; r.y = drag_y_ - grab_dy_; }
+            // the in-surface drag: every selected icon moves with the pressed one
+            bool moving = drag_ && !out_ && press_ >= 0 && (int(i) == press_ || (e.sel && e_[size_t(press_)]->sel));
+            if (moving) { r.x += drag_x_ - press_x_; r.y += drag_y_ - press_y_; }
             if (r.x > dirty.x + dirty.w || r.y > dirty.y + dirty.h || r.x + r.w < dirty.x || r.y + r.h < dirty.y) continue;
             Rect bg = r.inset(2);
-            if (int(i) == sel_) c.round(bg, theme::T::rXs, t.accent.with_alpha(drag_ && int(i) == press_ ? .25f : .38f));
+            if (e.sel) c.round(bg, theme::T::rXs, t.accent.with_alpha(moving ? .25f : .38f));
             else if (int(i) == hover_) c.round(bg, theme::T::rXs, t.dark ? Color::white(.14f) : Color::black(.07f));
             pixman_image_t *im = e.thumb && e.thumb_px == px ? e.thumb : icon::get(e.icon, px);
             if (im) {
@@ -500,18 +507,22 @@ public:
     }
 
     void pointer_motion(float x, float y) override {
+        if (band_press_) { empty_motion(x, y); return; }
         if (press_ >= 0 && pressing_) {
             if (!drag_ && std::hypot(x - press_x_, y - press_y_) > 5) {
                 drag_ = true;
+                collapse_ = -1;
                 Rect r = cell(*e_[size_t(press_)]);
                 grab_dx_ = press_x_ - r.x; grab_dy_ = press_y_ - r.y;
                 out_ = start_out_drag(r);
-                if (out_) { inval(press_); return; }
+                if (out_) { invalidate(); return; }
             }
             if (drag_ && !out_) {
+                bool many = sel_count() > 1;
                 invalidate(Rect{drag_x_ - grab_dx_, drag_y_ - grab_dy_, cell_w(), cell_h()});
                 drag_x_ = x; drag_y_ = y;
                 invalidate(Rect{x - grab_dx_, y - grab_dy_, cell_w(), cell_h()});
+                if (many) invalidate();   // the fallback drag of a group (no data device): the strip is small
                 return;
             }
         }
@@ -526,17 +537,19 @@ public:
         pixman_image_t *im = e.thumb ? e.thumb : icon::get(e.icon, isize_ * bs);
         float ix = r.x + (r.w - isize_) / 2, iy = r.y + kIconTop;
         int hx = int(std::lround(press_x_ - ix)), hy = int(std::lround(press_y_ - iy));
-        return files::start_drag(this, press_serial_, {e.path}, im, isize_, bs, hx, hy,
+        // a selected icon takes the whole selection with it (the pressed one first)
+        std::vector<std::string> paths = {e.path};
+        if (e.sel) for (auto &o : e_) if (o->sel && o.get() != &e) paths.push_back(o->path);
+        return files::start_drag(this, press_serial_, paths, im, isize_, bs, hx, hy,
             [this, f = e.file](Surface *s, float x, float y) {
                 if (s->output() != output()) return;
                 // the list may have been scanned again meanwhile: find the icon by name
                 for (size_t i = 0; i < e_.size(); i++) if (e_[i]->file == f) { press_ = int(i); drop(x, y); return; }
             },
             [this] {
-                int was = press_;
                 drag_ = out_ = pressing_ = false;
                 press_ = -1;
-                inval(was);
+                invalidate();
             });
     }
     void pointer_leave() override { if (!pressing_) { inval(hover_); hover_ = -1; } }
@@ -545,19 +558,36 @@ public:
         // a click anywhere but the open name field ends the rename, like Folder View (focus out = accept)
         if (pressed && edit_ >= 0 && !edit_box(*e_[size_t(edit_)]).contains(x, y)) end_rename(true);
         if (b == BTN_RIGHT && pressed) {
-            if (h >= 0) { select(h); item_menu(h, x, y); }
+            // on a selected icon the menu is for the whole selection; on another icon that one becomes the selection
+            if (h >= 0) { if (is_sel(h)) sel_ = h; else select(h); item_menu(h, x, y); }
             else { select(-1); desktop_menu(output(), x, y); }
             return;
         }
         if (b != BTN_LEFT || (edit_ >= 0 && h == edit_)) return;
         if (pressed) {
-            pressing_ = true; press_ = h; press_x_ = drag_x_ = x; press_y_ = drag_y_ = y;
+            collapse_ = -1;
+            if (h < 0) { press_ = -1; pressing_ = false; empty_press(x, y); return; }   // click / selection box
+            press_x_ = drag_x_ = x; press_y_ = drag_y_ = y;
             press_serial_ = Wl::get().last_serial;   // the button press: a drag out must name it
-            select(h);
+            if (mod(XKB_MOD_NAME_CTRL)) {            // Ctrl+click: add / take out
+                set_sel(h, !is_sel(h));
+                sel_ = is_sel(h) ? h : -1;
+                if (sel_ < 0) { press_ = -1; pressing_ = false; return; }
+            } else if (mod(XKB_MOD_NAME_SHIFT) && sel_ >= 0 && sel_ < int(e_.size())) {
+                select_range(sel_, h);               // Shift+click: from the last clicked icon to this one
+            } else if (is_sel(h)) {
+                // a group is selected: the press may start dragging it; a plain click picks this one (at release)
+                sel_ = h;
+                if (sel_count() > 1) collapse_ = h;
+            } else select(h);
+            pressing_ = true; press_ = h;
             return;
         }
+        if (band_press_) { empty_release(); return; }
         pressing_ = false;
-        if (drag_) { drop(x, y); drag_ = false; press_ = -1; return; }
+        if (drag_) { if (press_ >= 0) drop(x, y); drag_ = false; press_ = -1; invalidate(); return; }
+        if (collapse_ >= 0 && collapse_ == h) select(h);
+        collapse_ = -1;
         uint64_t now = Loop::now_us();
         if (h >= 0 && h == last_click_ && now - last_click_us_ < 400000) { open(h); last_click_ = -1; }
         else { last_click_ = h; last_click_us_ = now; }
@@ -580,21 +610,22 @@ public:
         int R = rows();
         if (k.ctrl && !k.alt && !k.super) {   // Folder View shortcuts
             switch (xkb_keysym_to_lower(k.sym)) {
-            case XKB_KEY_c: if (sel_ >= 0) files::copy({e_[size_t(sel_)]->path}, false); return;
-            case XKB_KEY_x: if (sel_ >= 0 && !e_[size_t(sel_)]->desktop) files::copy({e_[size_t(sel_)]->path}, true); return;
+            case XKB_KEY_a: for (size_t i = 0; i < e_.size(); i++) set_sel(int(i), true); return;
+            case XKB_KEY_c: if (auto p = sel_paths(false); !p.empty()) files::copy(p, false); return;
+            case XKB_KEY_x: if (auto p = sel_paths(true); !p.empty()) files::copy(p, true); return;
             case XKB_KEY_v: paste_at(-1, -1); return;
             case XKB_KEY_z: files::undo(); return;
             default: return;
             }
         }
         switch (k.sym) {
-        case XKB_KEY_Return: case XKB_KEY_KP_Enter: if (sel_ >= 0) open(sel_); return;
-        case XKB_KEY_Delete: if (sel_ >= 0) trash(sel_); return;
-        case XKB_KEY_F2: if (sel_ >= 0) start_rename(sel_); return;
+        case XKB_KEY_Return: case XKB_KEY_KP_Enter: open_selected(); return;
+        case XKB_KEY_Delete: trash_paths(sel_paths(true)); return;
+        case XKB_KEY_F2: if (is_sel(sel_)) start_rename(sel_); return;
         case XKB_KEY_Escape: select(-1); return;
         case XKB_KEY_Up: case XKB_KEY_Down: case XKB_KEY_Left: case XKB_KEY_Right: {
             if (e_.empty()) return;
-            if (sel_ < 0) { select(0); return; }
+            if (sel_ < 0 || sel_ >= int(e_.size())) { select(0); return; }
             int c = e_[size_t(sel_)]->col, r = e_[size_t(sel_)]->row;
             if (k.sym == XKB_KEY_Up) r--; else if (k.sym == XKB_KEY_Down) r++;
             else if (k.sym == XKB_KEY_Left) c--; else c++;
@@ -606,7 +637,80 @@ public:
         if (k.utf8[0] && uint8_t(k.utf8[0]) >= 0x20 && k.utf8[0] != 0x7f && !k.alt && !k.super) type_to_search(k.utf8);
     }
 
-    void select(int i) { if (i == sel_) return; inval(sel_); sel_ = i; inval(sel_); }
+    // ---- selection: Entry::sel marks every selected icon; sel_ is the one clicked last (keys, Shift+click, F2)
+    static bool mod(const char *name) {
+        xkb_state *x = Wl::get().xkb;
+        return x && xkb_state_mod_name_is_active(x, name, XKB_STATE_MODS_EFFECTIVE) > 0;
+    }
+    bool is_sel(int i) const { return i >= 0 && i < int(e_.size()) && e_[size_t(i)]->sel; }
+    int sel_count() const { int n = 0; for (auto &e : e_) n += e->sel; return n; }
+    void set_sel(int i, bool on) {
+        if (i < 0 || i >= int(e_.size()) || e_[size_t(i)]->sel == on) return;
+        e_[size_t(i)]->sel = on;
+        inval(i);
+    }
+    void select(int i) {   // only this one (-1: none)
+        for (size_t k = 0; k < e_.size(); k++) set_sel(int(k), int(k) == i);
+        sel_ = i;
+    }
+    void select_range(int a, int b) {   // in reading order of the grid (columns top to bottom)
+        auto key = [this](int i) { return e_[size_t(i)]->col * 4096 + e_[size_t(i)]->row; };
+        int lo = std::min(key(a), key(b)), hi = std::max(key(a), key(b));
+        for (size_t k = 0; k < e_.size(); k++) set_sel(int(k), key(int(k)) >= lo && key(int(k)) <= hi);
+    }
+    // the selected files; movable: without the desktop's own links (they are never cut or trashed)
+    std::vector<std::string> sel_paths(bool movable) const {
+        std::vector<std::string> p;
+        for (auto &e : e_) if (e->sel && !(movable && e->desktop)) p.push_back(e->path);
+        return p;
+    }
+    void open_selected() {
+        std::vector<int> v;
+        for (size_t i = 0; i < e_.size(); i++) if (e_[i]->sel) v.push_back(int(i));
+        if (v.size() > 16) v.resize(16);   // a slip of the Enter key must not start a hundred programs
+        for (int i : v) open(i);
+    }
+    void trash_paths(const std::vector<std::string> &paths) {
+        if (paths.empty()) return;
+        std::vector<std::string> cmd = {"kioclient", "move"};   // one KIO job for all of them
+        cmd.insert(cmd.end(), paths.begin(), paths.end());
+        cmd.push_back("trash:/");
+        launch::run(cmd);
+        for (auto &p : paths) files::did_trash(p);
+    }
+
+    // ---- the selection box (the left button dragged from an empty place; also from the wallpaper beside the strip)
+    void empty_press(float x, float y) {
+        if (edit_ >= 0) end_rename(true);
+        bool add = mod(XKB_MOD_NAME_CTRL) || mod(XKB_MOD_NAME_SHIFT);
+        if (!add) select(-1);
+        for (auto &e : e_) e->base = e->sel;
+        band_press_ = true; band_ = false;
+        band_x_ = x; band_y_ = y;
+        last_click_ = -1;
+        int h = hover_; hover_ = -1; inval(h);
+    }
+    void empty_motion(float x, float y) {
+        if (!band_press_) return;
+        if (!band_ && std::hypot(x - band_x_, y - band_y_) < 4) return;
+        band_ = true;
+        Rect b{std::min(x, band_x_), std::min(y, band_y_), std::fabs(x - band_x_), std::fabs(y - band_y_)};
+        band::show(output(), b);
+        for (size_t i = 0; i < e_.size(); i++) {
+            // the icon and its label, not the whole cell: the box has to reach the icon like in Windows
+            Rect r = cell(*e_[i]).inset(8);
+            bool in = r.x < b.x + b.w && r.x + r.w > b.x && r.y < b.y + b.h && r.y + r.h > b.y;
+            set_sel(int(i), e_[i]->base || in);
+            if (in) sel_ = int(i);
+        }
+    }
+    void empty_release() {
+        if (!band_press_) return;
+        band_press_ = band_ = false;
+        band::hide();
+        if (!is_sel(sel_)) { sel_ = -1; for (size_t i = 0; i < e_.size(); i++) if (e_[i]->sel) { sel_ = int(i); break; } }
+    }
+
     void open(int i) {
         const Entry &e = *e_[size_t(i)];
         // the Recycle Bin link (URL=trash:/): kioclient handed Files a kio-fuse folder (/run/user/…/kio-fuse-…/trash,
@@ -617,16 +721,11 @@ public:
         else launch::run({"kioclient", "exec", e.path});
         // no highlight left on the icon once its window has opened (G31): the pointer is in that window now
         int h = hover_; hover_ = -1; inval(h);
-        int s = sel_; sel_ = -1; inval(s);
+        select(-1);
     }
     // the desktop's own links (내 PC, 휴지통, DelayOS 설치) are .desktop files: they are never cut, renamed or trashed here
     bool special(int i) const { return e_[size_t(i)]->desktop; }
-    void trash(int i) {
-        if (special(i)) return;
-        std::string p = e_[size_t(i)]->path;
-        launch::run({"kioclient", "move", p, "trash:/"});
-        files::did_trash(p);
-    }
+    void trash(int i) { if (!special(i)) trash_paths({e_[size_t(i)]->path}); }
     void paste_at(float x, float y) {
         if (!files::can_paste()) return;
         files::paste(dir_, [this, x, y](const std::vector<std::string> &n) {
@@ -680,8 +779,22 @@ public:
         Entry &e = *e_[size_t(press_)];
         int c = std::max(0, int((x - grab_dx_ + cell_w() / 2 - kPad) / cell_w()));
         int r = std::clamp(int((y - grab_dy_ + cell_h() / 2 - kPad) / cell_h()), 0, rows() - 1);
+        // a selected icon moves the whole selection by the same number of cells; the group stays on the grid, and
+        // it moves only when every target cell is free (nothing is pushed away or stacked)
+        std::vector<Entry *> mv = {&e};
+        if (e.sel) for (auto &o : e_) if (o->sel && o.get() != &e) mv.push_back(o.get());
+        int dc = c - e.col, dr = r - e.row;
+        if (mv.size() > 1) {
+            int minc = e.col, minr = e.row, maxr = e.row;
+            for (auto *m : mv) { minc = std::min(minc, m->col); minr = std::min(minr, m->row); maxr = std::max(maxr, m->row); }
+            dc = std::max(dc, -minc);
+            dr = std::clamp(dr, -minr, std::max(-minr, rows() - 1 - maxr));
+        }
         bool taken = false;
-        for (auto &o : e_) taken |= o.get() != &e && o->col == c && o->row == r;
+        for (auto &o : e_) {
+            if (std::find(mv.begin(), mv.end(), o.get()) != mv.end()) continue;
+            for (auto *m : mv) taken |= o->col == m->col + dc && o->row == m->row + dr;
+        }
         if (!taken) {
             mkdir((settings::config_dir() + "/delayos").c_str(), 0755);   // first save on a fresh (or live) home
             // dragging switches to manual placement (Plasma does the same); every position is kept
@@ -690,7 +803,8 @@ public:
                 for (auto &o : e_)
                     positions[position_key(o->file)] = std::to_string(o->col) + "," + std::to_string(o->row);
             }
-            positions[position_key(e.file)] = std::to_string(c) + "," + std::to_string(r);
+            for (auto *m : mv)
+                positions[position_key(m->file)] = std::to_string(m->col + dc) + "," + std::to_string(m->row + dr);
             if (config::set_many(kPos, "Positions", positions) && sort_ >= 0 &&
                 config::set(kRc, kGroup, "sortMode", "-1")) sort_ = -1;
         }
@@ -701,6 +815,18 @@ public:
     // DT-06: the icon menu (Folder View's: open, cut/copy/paste, rename, trash, properties)
     void item_menu(int i, float x, float y) {
 #ifdef DS_HAVE_MENU
+        if (is_sel(i) && sel_count() > 1) {   // several icons: what can be done with all of them
+            std::vector<std::string> all = sel_paths(false), mov = sel_paths(true);
+            std::vector<MenuItem> m;
+            m.push_back({_("Open"), "u:external", false, false, true, false, {}, [this] { open_selected(); }});
+            m.push_back({"", "", false, false, true, true, {}, nullptr});
+            m.push_back({_("Cut"), "u:scissors", false, false, !mov.empty(), false, {}, [mov] { files::copy(mov, true); }});
+            m.push_back({_("Copy"), "u:copy", false, false, true, false, {}, [all] { files::copy(all, false); }});
+            m.push_back({"", "", false, false, true, true, {}, nullptr});
+            m.push_back({_("Move to Trash"), "u:trash", false, false, !mov.empty(), false, {}, [this, mov] { trash_paths(mov); }});
+            menu::popup(output(), x, y, std::move(m));
+            return;
+        }
         const Entry &e = *e_[size_t(i)];
         std::string path = e.path, file = e.file;
         bool sp = e.desktop, trash_link = file == "trash.desktop", dir = e.dir;
@@ -751,6 +877,9 @@ private:
     int isize_ = 48, sort_ = -1;
     bool shown_ = true;
     int hover_ = -1, sel_ = -1, press_ = -1, last_click_ = -1;
+    int collapse_ = -1;                           // a click on one icon of a group: it alone stays selected at release
+    bool band_press_ = false, band_ = false;      // the left button is down on an empty place; the box is showing
+    float band_x_ = 0, band_y_ = 0;               // where it went down
     bool pressing_ = false, drag_ = false, out_ = false;   // out_: the drag is a real (Wayland) drag now
     uint32_t press_serial_ = 0;
     float press_x_ = 0, press_y_ = 0, drag_x_ = 0, drag_y_ = 0, grab_dx_ = 0, grab_dy_ = 0;
@@ -778,7 +907,21 @@ void icons_start() {
 }
 
 void deselect() { if (g_icons) { g_icons->finish_rename(); g_icons->select(-1); } }
-bool icons_key(const KeyEvent &e) { return g_icons && g_icons->rename_key(e); }
+// keys on the wallpaper: an open rename first; else the icon keys (Ctrl+A/C/X/V/Z, Delete, Enter, F2, arrows) work
+// there too: a selection box drawn from the wallpaper leaves the keyboard on the wallpaper, not on the icon strip
+bool icons_key(const KeyEvent &e) {
+    if (!g_icons) return false;
+    if (g_icons->rename_key(e)) return true;
+    if (!g_icons->shown()) return false;
+    g_icons->key(e);
+    return true;
+}
+void empty_press(Output *o, float x, float y) {
+    if (g_icons && g_icons->shown() && g_icons->output() == o) g_icons->empty_press(x, y);
+    else deselect();
+}
+void empty_motion(float x, float y) { if (g_icons) g_icons->empty_motion(x, y); }
+void empty_release() { if (g_icons) g_icons->empty_release(); }
 TextField *icons_edit_field() { return g_icons ? g_icons->edit_field() : nullptr; }
 
 // DT-09 on the wallpaper of any screen: the files go into the desktop folder (placed by the icon strip)
