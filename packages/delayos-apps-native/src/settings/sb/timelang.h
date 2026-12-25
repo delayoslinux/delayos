@@ -23,6 +23,7 @@ Json set_formats(const std::string &loc);
 std::vector<std::vector<std::string>> table();     // languages.conf lines: locale|layouts|variants|im|name
 std::string norm(std::string loc);                 // ja_JP.utf8 -> ja_JP.UTF-8
 std::string sys_lang();                            // LANG of /etc/locale.conf
+std::string sys_cat(const std::string &key);       // an LC_* line of /etc/locale.conf, normalised ("" = none)
 std::vector<std::string> generated();              // UTF-8 locales of `locale -a`, normalised
 
 } // namespace ds::settings::sb::timelang

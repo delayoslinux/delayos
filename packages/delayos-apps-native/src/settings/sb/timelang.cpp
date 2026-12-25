@@ -14,6 +14,8 @@
 namespace ds::settings::sb::timelang {
 
 static const char *LANG_TABLE = "/usr/share/delayos/languages.conf";
+// the categories a format sample shows (regionfmt's CATS)
+static const char *FMT_KEYS[] = {"LC_NUMERIC", "LC_TIME", "LC_MONETARY", "LC_MEASUREMENT", "LC_PAPER"};
 static const char *LC_KEYS[] = {"LC_NUMERIC", "LC_TIME",  "LC_MONETARY", "LC_MEASUREMENT", "LC_COLLATE",
                                 "LC_CTYPE",   "LC_PAPER", "LC_ADDRESS",  "LC_NAME",        "LC_TELEPHONE"};
 
@@ -84,6 +86,22 @@ std::string sys_lang() {
         std::string v = strip(std::string_view(line).substr(5));
         size_t a = v.find_first_not_of('"'), b = v.find_last_not_of('"');
         return a == std::string::npos ? "" : v.substr(a, b - a + 1);
+    }
+    return "";
+}
+
+// LC_* lines of /etc/locale.conf: the installer writes them when the region differs from the language, and they
+// are in every session's environment. Where plasma-localerc says nothing about a category, this is in effect.
+std::string sys_cat(const std::string &key) {
+    std::string data;
+    if (!read_file("/etc/locale.conf", data)) return "";
+    const std::string pre = key + "=";
+    for (auto &line : lines(data)) {
+        std::string l = strip(std::string_view(line));
+        if (l.compare(0, pre.size(), pre) != 0) continue;
+        std::string v = l.substr(pre.size());
+        size_t a = v.find_first_not_of('"'), b = v.find_last_not_of('"');
+        if (a != std::string::npos) return norm(v.substr(a, b - a + 1));
     }
     return "";
 }
@@ -408,12 +426,22 @@ Json formats() {
         for (auto &kv : names) if (kv.first == id) return kv.second;
         return "";
     };
-    std::string cur = norm(kread("plasma-localerc", "Formats", "LANG", ""));
-    bool detailed = false;
-    for (auto *k : LC_KEYS) if (!kread("plasma-localerc", "Formats", k, "").empty()) { detailed = true; break; }
     std::string sl = sys_lang();
     std::string lang = norm(!sl.empty() ? sl : env("LANG", "en_US.UTF-8"));
-    if (cur == lang && !detailed) cur = "";
+    std::string base = norm(kread("plasma-localerc", "Formats", "LANG", ""));
+    if (base.empty()) base = lang;
+    // in effect per category: plasma-localerc, else the LC_* line of /etc/locale.conf, else LANG
+    bool detailed = false;
+    std::string cur;
+    for (auto *k : FMT_KEYS) {
+        std::string e = norm(kread("plasma-localerc", "Formats", k, ""));
+        if (e.empty()) e = sys_cat(k);
+        if (e.empty()) e = base;
+        if (cur.empty()) cur = e;
+        else if (e != cur) detailed = true;
+    }
+    if (detailed) cur = base;
+    else if (cur == lang) cur = "";
     auto locs = generated();
     if (!cur.empty() && std::find(locs.begin(), locs.end(), cur) == locs.end()) locs.insert(locs.begin(), cur);
     std::vector<std::pair<std::string, std::string>> keyed;
@@ -447,7 +475,11 @@ Json set_formats(const std::string &loc0) {
         loc = norm(!sl.empty() ? sl : "en_US.UTF-8");
     }
     bool okw = kwrite("plasma-localerc", "Formats", "LANG", loc);
-    for (auto *k : LC_KEYS) sh({"kwriteconfig6", "--file", "plasma-localerc", "--group", "Formats", "--key", k, "--delete"});
+    for (auto *k : LC_KEYS) {
+        std::string s = sys_cat(k);
+        if (!s.empty() && s != loc) kwrite("plasma-localerc", "Formats", k, loc);   // /etc/locale.conf sets it: said here too
+        else sh({"kwriteconfig6", "--file", "plasma-localerc", "--group", "Formats", "--key", k, "--delete"});
+    }
     return Json::obj({{"ok", okw}});
 }
 
