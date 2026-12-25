@@ -6,6 +6,11 @@
 #   tools/repo-build.sh proton                  build from source (hours), then package
 #
 #   DELAYOS_PROTON_TARBALL=/path/proton-delayos-<ver>-<flavor>.tar   result of build-proton.sh
+#   DELAYOS_PROTON_PACKAGE=/path/proton-delayos-*.pkg.tar.zst   instead of the tarball: an earlier package,
+#                                           repackaged (update-layers.sh)
+#   DELAYOS_PROTON_VKD3D=/path/vkd3d-proton     result of build-layer.sh vkd3d-proton: replaces the tree's D3D12 layer.
+#                                           Needed with a tarball of the 11.0-3 tag (its own is $_vkd3d_tag)
+#   DELAYOS_PROTON_DXVK=/path/dxvk              result of build-layer.sh dxvk: replaces the tree's D3D8-11 layer
 #   DELAYOS_PROTON_FLAVOR=generic|znver4|znver5  generic (default, package proton-delayos); znver4 = proton-delayos-znver4,
 #                                           znver5 = proton-delayos-znver5
 #
@@ -20,7 +25,9 @@ pkgname=$_tool
 _srctag=11.0-3   # Valve tag proton-11.0-3
 pkgver=${_srctag//-/.}
 epoch=1    # 1: Valve-source versions (11.0.3) sort below the earlier date-based 11.0.20261015
-pkgrel=1
+pkgrel=${DELAYOS_PROTON_PKGREL:-3}   # 3: newer vkd3d-proton than the tag's own (about 4 % more fps in D3D12 games, see
+           # build-layer.sh); 3.N: update-layers.sh, the layers Valve's experimental branch pinned that day
+_vkd3d_tag=b5cecb26d2854208bb63d221357095168710c516   # vkd3d-proton as the 11.0-3 tag pins it (2026-10): not to be shipped
 pkgdesc='DelayOS Proton: Steam Play compatibility tool (Valve Proton sources, Steam Linux Runtime build)'
 url='https://github.com/delayoslinux/delayos'
 arch=('x86_64')
@@ -40,9 +47,36 @@ backup=("usr/share/steam/compatibilitytools.d/$_tool/user_settings.py")
 
 prepare() {
     cd "$srcdir"
-    [[ -r ${DELAYOS_PROTON_TARBALL:-} ]] || { error "Set DELAYOS_PROTON_TARBALL (result of build-proton.sh)"; return 1; }
-    rm -rf "$_tool"; bsdtar -xf "$DELAYOS_PROTON_TARBALL"
+    rm -rf "$_tool"
+    if [[ -r ${DELAYOS_PROTON_PACKAGE:-} ]]; then
+        bsdtar -xf "$DELAYOS_PROTON_PACKAGE" --strip-components 4 "usr/share/steam/compatibilitytools.d/$_tool"
+    else
+        [[ -r ${DELAYOS_PROTON_TARBALL:-} ]] || { error "Set DELAYOS_PROTON_TARBALL (result of build-proton.sh)"; return 1; }
+        bsdtar -xf "$DELAYOS_PROTON_TARBALL"
+    fi
     [[ -f $_tool/proton && -f $_tool/version ]] || { error "This is not a Proton redist tree"; return 1; }
+    # The Direct3D layers: Proton copies files/lib/wine/{vkd3d-proton,dxvk}/*/*.dll into the prefix at every game
+    # start, so replacing the files replaces what games load. Other names in these folders (openvr_api_dxvk.dll)
+    # are Proton's own and stay.
+    local l o v a f
+    for l in vkd3d-proton:${DELAYOS_PROTON_VKD3D:-} dxvk:${DELAYOS_PROTON_DXVK:-}; do
+        o=${l#*:} l=${l%%:*} v=$_tool/files/lib/wine/$l
+        [[ -n $o ]] || continue
+        [[ $(< "$o/version") =~ ^[0-9a-f]{40}\ $l\  ]] || { error "$o is not a build-layer.sh result for $l"; return 1; }
+        for a in x86_64-windows i386-windows; do
+            [[ -d $v/$a ]] || continue
+            chmod u+w "$v/$a"
+            for f in "$o/$a"/*.dll; do
+                [[ -f $v/$a/${f##*/} ]] || { error "$l: the tree has no $a/${f##*/} to replace"; return 1; }
+                install -m444 "$f" "$v/$a/"
+            done
+        done
+        chmod u+w "$v"; rm -f "$v/version"; install -m644 "$o/version" "$v/version"
+        f=${l//-/_}
+        [[ ! -f $_tool/delayos-build.txt ]] || sed -i "s|^$f=.*|$f=$(cut -d' ' -f3- "$o/version" | tr -d '()')|" "$_tool/delayos-build.txt"
+    done
+    [[ $(< $_tool/files/lib/wine/vkd3d-proton/version) != *"$_vkd3d_tag"* ]] \
+        || { error "This tree has the tag's vkd3d-proton: set DELAYOS_PROTON_VKD3D (build-layer.sh vkd3d-proton)"; return 1; }
 }
 
 build() {

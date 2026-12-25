@@ -1,0 +1,88 @@
+# Keeps proton-delayos's Direct3D layers current: once a week it reads which vkd3d-proton and DXVK commits
+# Valve's Proton experimental branch pins, and when they are not the published ones it builds them
+# (minutes, packages/proton-delayos/build-layer.sh), puts them into the published proton-delayos package
+# (update-layers.sh: nothing else in the package changes, pkgrel goes 3 -> 3.1 -> 3.2 ...) and publishes
+# that package to [delayos].
+#
+# Why: a Valve release tag pins these layers for months. In December 2026 the tag's vkd3d-proton cost
+# about 4 % fps in D3D12 games against Proton Experimental's (numbers in build-layer.sh).
+#
+# Nothing here starts a game. What is checked: the layers build, the DLLs are PE files of the right
+# machine, and the new package differs from the old one in the layer files only. Following Valve's pins
+# (not upstream master) is what stands in for a game test. To hold a bad update back: run the workflow by
+# hand with publish = false, or disable the schedule, and publish the previous package again.
+#
+# Publishing needs the repository secret DELAYOS_REPO_SIGNING_KEY (see packages.yml). Without it the
+# package is only kept as a run artifact. A full Proton build (new Valve tag) is not done here: hours and
+# 60 GB, see packages/proton-delayos/build-proton.sh.
+name: proton-layers
+
+on:
+  schedule:
+    - cron: '17 3 * * 1'   # Mondays 03:17 UTC
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch of ValveSoftware/Proton whose pins are followed
+        default: experimental_11.0
+      publish:
+        description: Publish to [delayos] (false = build and keep as artifact)
+        type: boolean
+        default: true
+      force:
+        description: Rebuild both layers even when the commits are the published ones
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: delayos-repo
+  cancel-in-progress: false
+
+jobs:
+  layers:
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    timeout-minutes: 120
+    steps:
+      - name: Tools
+        run: |
+          pacman -Syu --noconfirm --needed git python libarchive pacman-contrib gnupg curl sudo rsync \
+            meson ninja glslang mingw-w64-gcc wine
+      - uses: actions/checkout@v4
+      - name: Build what changed
+        id: build
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REF: ${{ inputs.ref || 'experimental_11.0' }}
+          FORCE: ${{ inputs.force && '--force' || '' }}
+        run: |
+          useradd -m builder
+          install -d -o builder /work
+          sudo -u builder --preserve-env=GITHUB_TOKEN bash packages/proton-delayos/update-layers.sh --ref "$REF" --out /work $FORCE
+          cat /work/summary.txt >> "$GITHUB_STEP_SUMMARY"
+          if ls /work/proton-delayos-*.pkg.tar.zst >/dev/null 2>&1; then
+            echo "built=1" >> "$GITHUB_OUTPUT"
+            # the epoch's ':' is not allowed in an artifact's file names: the artifact is a tar
+            tar -C /work -cf /work/proton-delayos-layers.tar --exclude=dl --exclude='work-*' summary.txt build $(cd /work && ls proton-delayos-*.pkg.tar.zst)
+          fi
+      - uses: actions/upload-artifact@v4
+        if: steps.build.outputs.built == '1'
+        with:
+          name: proton-delayos-layers
+          path: /work/proton-delayos-layers.tar
+      - name: Sign and publish
+        if: steps.build.outputs.built == '1' && (github.event_name == 'schedule' || inputs.publish) && github.ref == 'refs/heads/main'
+        env:
+          DELAYOS_REPO_KEY_DATA: ${{ secrets.DELAYOS_REPO_SIGNING_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -z "$DELAYOS_REPO_KEY_DATA" ]; then
+            echo "::notice::No DELAYOS_REPO_SIGNING_KEY secret: built, not published."
+            exit 0
+          fi
+          bash tools/repo-publish.sh --pull --level generic
+          bash tools/repo-build.sh --no-chroot import /work/proton-delayos-*.pkg.tar.zst
+          bash tools/repo-publish.sh --level generic
