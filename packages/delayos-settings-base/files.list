@@ -38,6 +38,7 @@ etc/tmpfiles.d/delay-mglru.conf
 etc/tmpfiles.d/delay-performance.conf
 etc/xdg/MangoHud/MangoHud.conf
 etc/xdg/xdg-desktop-portal/kde-portals.conf
+etc/xdg/Xwayland-session.d/30-delay-x11-helpers
 etc/xdg-desktop-portal/kde-portals.conf
 usr/bin/delay-bench
 usr/bin/delay-game

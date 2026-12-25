@@ -17,16 +17,20 @@ unset _t _d
 # imports it, as its first line (kded gtkconfig puts its own "@import 'colors.css'" there the same way).
 # 주의(성능): 이미 들어 있으면 첫 줄만 읽고 끝나요 (프로세스를 시작하지 않아요).
 _c=/usr/share/delayos/gtk/titlebuttons.css
+# Second line: the buttons' pictures themselves. kded's GTK module loads window_decorations.css on Wayland;
+# a GTK program on X11 (Xwayland) did not get it and showed Breeze's own chevrons, stretched to the size
+# above (12-26, Lutris with GDK_BACKEND=x11). Imported from gtk.css it applies on both.
+_d="@import 'window_decorations.css';"
 if [ -r "$_c" ]; then
     _i="@import url(\"file://$_c\");"
     for _v in gtk-3.0 gtk-4.0; do
-        _f="${XDG_CONFIG_HOME:-$HOME/.config}/$_v/gtk.css"; _l=
-        if [ -r "$_f" ]; then IFS= read -r _l < "$_f"; fi
-        [ "$_l" = "$_i" ] && continue
+        _f="${XDG_CONFIG_HOME:-$HOME/.config}/$_v/gtk.css"; _l=; _m=
+        if [ -r "$_f" ]; then { IFS= read -r _l; IFS= read -r _m; } < "$_f"; fi
+        [ "$_l" = "$_i" ] && [ "$_m" = "$_d" ] && continue
         # (cat into the file: a gtk.css that is a link into someone's dotfiles stays a link)
-        mkdir -p "${_f%/*}" && { printf '%s\n' "$_i"; [ ! -f "$_f" ] || grep -vF "$_c" "$_f"; } > "$_f.delayos" \
+        mkdir -p "${_f%/*}" && { printf '%s\n%s\n' "$_i" "$_d"; [ ! -f "$_f" ] || grep -vF "$_c" "$_f" | grep -vxF "$_d"; } > "$_f.delayos" \
             && cat "$_f.delayos" > "$_f"
         rm -f "$_f.delayos"
     done
 fi
-unset _c _i _v _f _l
+unset _c _d _i _v _f _l _m

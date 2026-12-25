@@ -9,7 +9,7 @@ GenericName=Input Method
 Comment=Start Input Method
 # On slow boots a D-Bus client can start a standalone copy first. Only the
 # instance launched by KWin receives its Wayland input-method socket.
-Exec=env -u GTK_IM_MODULE /usr/bin/fcitx5 --replace
+Exec=env -u GTK_IM_MODULE -u DISPLAY /usr/bin/fcitx5 --replace
 Icon=fcitx
 NoDisplay=true
 Terminal=false

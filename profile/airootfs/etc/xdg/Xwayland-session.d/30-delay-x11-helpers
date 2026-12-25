@@ -1,0 +1,17 @@
+#!/bin/sh
+# KWin runs the scripts of this directory when Xwayland starts, which is when the first X11 program
+# connects. The helpers below serve X11 programs only; started at login (as Plasma does) they were what
+# started Xwayland on a desktop with no X11 program at all: about 80 MB (Xwayland 60, kaccess 13,
+# xembedsniproxy 6, xsettingsd 1). docs/ko/system-optimization.md (4. 메모리) has the measurement.
+#   xsettingsd       GTK settings for X11 programs; kded's gtkconfig module writes its file and sends it
+#                    SIGHUP when a setting changes (kded itself runs without DISPLAY, see
+#                    plasma-kded6.service.d/10-delay-x11-on-demand.conf)
+#   xembedsniproxy   tray icons of X11 programs that still use XEmbed
+#   kaccess          X11 keyboard accessibility notifications
+conf="${XDG_CONFIG_HOME:-$HOME/.config}/xsettingsd/xsettingsd.conf"
+if [ -r "$conf" ] && command -v xsettingsd >/dev/null 2>&1 && ! pgrep -u "$(id -u)" -x xsettingsd >/dev/null 2>&1; then
+    systemd-run --user --quiet --collect --unit=delay-xsettingsd /usr/bin/xsettingsd --config "$conf" 2>/dev/null
+fi
+systemd-run --user --quiet --collect --unit=delay-xembedsniproxy /usr/bin/xembedsniproxy 2>/dev/null
+systemd-run --user --quiet --collect --unit=delay-kaccess /usr/bin/kaccess 2>/dev/null
+exit 0
