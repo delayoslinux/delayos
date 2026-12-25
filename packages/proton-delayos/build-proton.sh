@@ -40,6 +40,8 @@
 #   PROTON_DXVK, PROTON_VKD3D   tags of DXVK / vkd3d-proton to check out in their submodules after the update
 #                 (e.g. v3.2.1 / v3.2): the D3D11 and D3D12 translation layers, newer than the tag's own.
 #   PROTON_LABEL  extra name part of the build directory and the tar (keeps the A/B builds apart)
+#   PROTON_WAYLAND 1 (default) = build Wine's Wayland driver too (static libxml2 + xkbregistry, fetched here; see
+#                 the block before "make redist"). 0 = winex11 only, as the 11.0-3 package of 12-13 was.
 #   PROTON_TTS    1 = build the text-to-speech libraries too (OpenFST, VOSK, Kaldi, Piper). Default 0:
 #                 piper downloads onnxruntime 1.14.1 from github.com/microsoft/onnxruntime, which answers 404 (checked 2026-12-01).
 #
@@ -161,12 +163,80 @@ DXVK_NVAPI_MESON_ARGS += -Db_lto=true
 VKD3D_PROTON_MESON_ARGS += -Db_lto=true
 MK
 fi
+# Wine's Wayland driver (winewayland.drv). Wine's configure leaves it out without the xkbregistry development
+# files, and neither Valve's SDK image nor the Steam Linux Runtime has that library (checked 12-26 in
+# steamrt4 sdk 4.0.20260714 and platform 4.0.20261110; i386 has no libxml2 either): that is why 11.0-3 came out
+# with winex11 only. libxml2 and libxkbcommon's xkbregistry are built here as static libraries for both
+# architectures, with Proton's own package rules, and linked into winewayland.so; nothing new is needed at run
+# time. Sources are fetched into the build directory (the container sees only the source and the build tree).
+WL="${PROTON_WAYLAND:-1}"; [[ $WL == 0 || $WL == 1 ]] || die "PROTON_WAYLAND must be 0 or 1 (got '$WL')"
+XML2_VER=2.9.14; XML2_SHA256=60d74a257d1ccec0475e749cba2f21559e48139efba6ff28224357c7c798dfee   # the SDK's libxml2 version
+XKB_TAG=xkbcommon-1.7.0; XKB_COMMIT=7a31e3585edf78be281559377e26d15f8c4bc655                      # the SDK's libxkbcommon version
+if [[ $WL == 1 ]]; then
+  X="$WORK/$BDIR/delayos-src"; mkdir -p "$X"
+  if [[ ! -f $X/libxml2/configure ]]; then
+    echo "==> libxml2 $XML2_VER (static, for xkbregistry)"
+    curl -fsSL --retry 3 -o "$X/libxml2.tar.xz" "https://download.gnome.org/sources/libxml2/${XML2_VER%.*}/libxml2-$XML2_VER.tar.xz"
+    echo "$XML2_SHA256  $X/libxml2.tar.xz" | sha256sum -c - >/dev/null || die "libxml2-$XML2_VER.tar.xz: wrong checksum"
+    rm -rf "$X/libxml2"; mkdir "$X/libxml2"; tar -xf "$X/libxml2.tar.xz" --strip-components=1 -C "$X/libxml2"; rm -f "$X/libxml2.tar.xz"
+  fi
+  if [[ $(git -C "$X/libxkbcommon" rev-parse HEAD 2>/dev/null || true) != "$XKB_COMMIT" ]]; then
+    echo "==> libxkbcommon $XKB_TAG (xkbregistry)"
+    rm -rf "$X/libxkbcommon"
+    git -c advice.detachedHead=false clone -q --depth 1 --branch "$XKB_TAG" https://github.com/xkbcommon/libxkbcommon "$X/libxkbcommon"
+    [[ $(git -C "$X/libxkbcommon" rev-parse HEAD) == "$XKB_COMMIT" ]] || die "libxkbcommon $XKB_TAG is not commit $XKB_COMMIT"
+  fi
+  if ! grep -q '^# DelayOS Wayland' Makefile; then
+    cat >> Makefile <<'MK'
+# DelayOS Wayland: static libxml2 + xkbregistry for Wine's Wayland driver (see build-proton.sh)
+ifeq ($(CONTAINER),1)
+XML2_CONFIGURE_ARGS := --enable-static --disable-shared --with-pic --without-python --without-zlib --without-lzma \
+  --without-icu --without-http --without-ftp --without-debug --without-legacy --without-modules
+XML2_i386_CONFIGURE_ARGS := --host=i686-linux-gnu
+$(eval $(call rules-source,xml2,$(OBJ)/delayos-src/libxml2))
+$(eval $(call rules-configure,xml2,i386,unix))
+$(eval $(call rules-configure,xml2,x86_64,unix))
+XKBREG_DEPENDS = xml2
+# libxkbcommon's test programs link the static libxml2, which needs libm (wherever the option lands in the line)
+XKBREG_LDFLAGS := -Wl,--push-state,--no-as-needed,-lm,--pop-state
+XKBREG_MESON_ARGS := -Ddefault_library=static -Denable-xkbregistry=true -Denable-x11=false -Denable-wayland=false \
+  -Denable-tools=false -Denable-docs=false -Denable-bash-completion=false
+$(eval $(call rules-source,xkbreg,$(OBJ)/delayos-src/libxkbcommon))
+$(eval $(call rules-meson,xkbreg,i386,unix))
+$(eval $(call rules-meson,xkbreg,x86_64,unix))
+# build-time only: nothing of them goes into the redist tree
+$(OBJ)/.xml2-i386-dist $(OBJ)/.xml2-x86_64-dist $(OBJ)/.xkbreg-i386-dist $(OBJ)/.xkbreg-x86_64-dist:
+	touch $@
+# --exclude-libs: the static libraries' symbols stay inside winewayland.so (a libxml2.so of the runtime that some
+# other library loads into the game cannot take their place, and the other way round)
+# libxkbcommon itself stays the runtime's shared library, as upstream has it: the static one built along with
+# xkbregistry is removed, or the linker would take it from this directory first
+define delayos-wayland
+$(OBJ)/.xkbreg-$(1)-post-build:
+	rm -f $$(XKBREG_$(1)_LIBDIR)/$$($(1)-unix_LIBDIR)/libxkbcommon.a
+	touch $$@
+$(OBJ)/.wine-$(1)-configure: $(OBJ)/.xkbreg-$(1)-post-build
+WINE_$(1)_AUTOCONF_ARGS += XKBREGISTRY_CFLAGS="-I$$(XKBREG_$(1)_INCDIR)" \
+  XKBREGISTRY_LIBS="-L$$(XKBREG_$(1)_LIBDIR)/$$($(1)-unix_LIBDIR) -L$$(XML2_$(1)_LIBDIR)/$$($(1)-unix_LIBDIR) -lxkbregistry -lxml2 -lm -Wl,--exclude-libs,libxkbregistry.a:libxml2.a"
+endef
+$(eval $(call delayos-wayland,i386))
+$(eval $(call delayos-wayland,x86_64))
+endif
+MK
+  fi
+fi
 echo "==> make redist  (-j$jobs)   log: $WORK/$BDIR.log"
 rm -rf "./$NAME" "./$NAME.tar.xz" ./redist
 make -j"$jobs" redist 2>&1 | tee "$WORK/$BDIR.log" | grep -E --line-buffered '^(:: |make.*Error)|\] Error [0-9]' || true
 # Valve's Makefile leaves the tree in ./redist; forks may move it to ./$NAME (BUILD_NAME)
 [[ ! -e $NAME && -f redist/proton ]] && mv redist "$NAME"
 [[ -f $NAME/proton && -f $NAME/version ]] || die "the build did not produce redist/ (see $WORK/$BDIR.log; grep -n '] Error [0-9]')"
+if [[ $WL == 1 ]]; then
+  for a in i386 x86_64; do
+    [[ -f $NAME/files/lib/wine/$a-unix/winewayland.so && -f $NAME/files/lib/wine/$a-windows/winewayland.drv ]] \
+      || die "PROTON_WAYLAND=1, but the $a Wayland driver was not built (grep -n -i wayland obj-wine-$a/config.log)"
+  done
+fi
 
 # the build note goes straight into the redist tree (the next run deletes ./$NAME before make anyway):
 # no copy of the multi-GB tree just to add one file
@@ -180,6 +250,7 @@ flavor=$FLAVOR
 opt=$OPT
 lto=$LTO
 tts=${PROTON_TTS:-0}
+wayland=$WL
 ccache=${CCACHE_ARG:+1}
 CFLAGS=$CF
 RUSTFLAGS=$RF

@@ -1,0 +1,26 @@
+diff --git a/proton b/proton
+index 268d6e0..52d3ee1 100755
+--- a/proton
++++ b/proton
+@@ -1801,6 +1801,21 @@ class Session:
+         self.check_environment("PROTON_FORCE_NVAPI", "forcenvapi")
+         self.check_environment("PROTON_HIDE_APU", "hideapu")
+ 
++        # DelayOS: PROTON_ENABLE_WAYLAND=1 runs the game on Wine's Wayland driver instead of X11 (XWayland).
++        # Wine tries its drivers in the order x11, wayland: without DISPLAY winex11 does not load and
++        # winewayland is used. OpenGL on Wayland goes through EGL, which this Wine only uses with
++        # WINE_USE_EGL=1 (without it a launcher that draws with OpenGL stops with "Failed to create
++        # OpenGL context"). Left alone inside gamescope (it takes X11 clients), without a Wayland
++        # session, and when this build has no Wayland driver.
++        self.check_environment("PROTON_ENABLE_WAYLAND", "wayland")
++        if "wayland" in self.compat_config \
++                and self.env.get("WAYLAND_DISPLAY") \
++                and "GAMESCOPE_WAYLAND_DISPLAY" not in self.env \
++                and os.path.exists(g_proton.lib_dir + "wine/x86_64-unix/winewayland.so") \
++                and os.path.exists(g_proton.lib_dir + "wine/i386-unix/winewayland.so"):
++            self.env.pop("DISPLAY", "")
++            self.env.setdefault("WINE_USE_EGL", "1")
++
+         if "nofsync" in self.compat_config:
+             self.env.pop("WINEFSYNC", "")
+         else:

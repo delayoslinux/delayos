@@ -13,13 +13,13 @@
 #       extra gamescope arguments: DELAY_GAMESCOPE_ARGS="-w 1920 -h 1080 -F fsr"
 #       (or gamescope_args=... in ~/.config/delayos/gaming.conf)
 #   - low latency (docs/ko/latency.md): immediate present mode, NVIDIA Reflex / 1 queued frame, Proton
-#     on Wayland, SDL on Wayland (not CS2), 1 ns timer slack; gaming.conf present_mode=fifo, proton_wayland=0, sdl_wayland=0,
+#     on Wayland, SDL on Wayland (not CS2), 1 ns timer slack; gaming.conf present_mode=fifo, proton_wayland=1 (off by default), sdl_wayland=0,
 #     fps_cap=N|auto (auto: just below the refresh rate on VRR), frame_queue=1 (one queued frame for D3D9-11, opt-in)
 #   - AMD Anti-Lag where RADV offers it (VKD3D-Proton uses it by itself); gaming.conf amd_anti_lag=0 turns it off
 #   - the newest upscaler of the GPU's maker, as their Windows apps do: NVIDIA RTX the latest DLSS (preset and Frame
 #     Generation), AMD RX 9000 FSR 4 in FSR 3.1 games, Intel the latest XeSS; gaming.conf upscaler_latest=0 turns it off
 #   - NVIDIA RTX 40/50 Smooth Motion (driver frame generation, more frames, a little more latency): smooth_motion=1
-# Per-game off switches: DELAY_MANGOHUD=0 DELAY_GAMESCOPE=0 DELAY_GAMEMODE=0 DELAY_PRESENT_MODE=fifo DELAY_PROTON_WAYLAND=0 DELAY_AMD_ANTI_LAG=0
+# Per-game off switches: DELAY_MANGOHUD=0 DELAY_GAMESCOPE=0 DELAY_GAMEMODE=0 DELAY_PRESENT_MODE=fifo DELAY_AMD_ANTI_LAG=0 (DELAY_PROTON_WAYLAND=1 turns Proton's Wayland driver on)
 #   DELAY_UPSCALER_LATEST=0 (DELAY_DLSS_LATEST=0 for DLSS alone), DELAY_SMOOTH_MOTION=1 to switch it on
 # 하는 일: 게임을 감싸서 실행해요 (GameMode, MangoHud, gamescope, 지연을 줄이는 환경 변수).
 # 부르는 곳: 사용자가 Steam 시작 옵션에 "delay-game %command%"로 넣어요. delay-steam-launch가 자동으로 넣기도 해요.
@@ -212,13 +212,15 @@ if [[ ${DELAY_STEAM_FOSSILIZE:-${o_fossil:-1}} == 0 ]]; then
   unset ENABLE_VK_LAYER_VALVE_steam_fossilize_1
   export DISABLE_VK_LAYER_VALVE_steam_fossilize_1=1
 fi
-# Proton's native Wayland driver (no XWayland in the path). proton_wayland=0 / DELAY_PROTON_WAYLAND=0
-# turns it off for a game whose launcher, overlay or Korean text input misbehaves under it.
+# Proton's native Wayland driver (no XWayland in the path): off unless gaming.conf proton_wayland=1 or
+# DELAY_PROTON_WAYLAND=1 asks for it. It was on by default while proton-delayos had no Wayland driver and
+# the variable did nothing; with the driver in 11.0.3-2 (12-26, RTX 4060, Plasma) Cyberpunk 2077's launcher
+# and game window did not appear, so every game keeps the X11 path until someone turns it on for a game.
 # Not inside gamescope: its clients get an Xwayland display only (a Wayland socket needs --expose-wayland),
 # so winewayland and SDL's Wayland driver would either fail or reach the desktop's compositor around
 # gamescope (the game opened on the desktop, not in gamescope).
 gs_wl=0; [[ " $gs_args " == *" --expose-wayland "* ]] && gs_wl=1
-if [[ ${DELAY_PROTON_WAYLAND:-${o_pwayland:-1}} == 1 ]] && { [[ $in_gs == 0 ]] || (( gs_wl )); }; then
+if [[ ${DELAY_PROTON_WAYLAND:-${o_pwayland:-0}} == 1 ]] && { [[ $in_gs == 0 ]] || (( gs_wl )); }; then
   export PROTON_ENABLE_WAYLAND=${PROTON_ENABLE_WAYLAND:-1}
 fi
 # SDL2 games: Wayland first, X11 when the game's SDL cannot (a bare "wayland" breaks some of them)
