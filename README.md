@@ -20,18 +20,18 @@ The general and anti-cheat kernel recipes in this tree target `7.4.0-1`.
 
 - The full edition includes Steam, Wine, Proton, GameMode, Gamescope and MangoHud. Wine and Proton run Windows games without a dedicated Windows guest.
 - Release builds check the recovery environment, offline packages and the gaming runtime and enforce a maximum of 2,000,000,000 bytes per ISO. See [testing progress](PROGRESS.md) for outstanding checks.
-- The [Korean and global 7.4 images](https://github.com/delayoslinux/delayos/releases/tag/v2026.12.25-beta) each fit in 1,970,470,912 bytes. Both include offline gaming packages and a separate graphical recovery environment with a text fallback. The normal kernel is 7.4. The optional offline anti-cheat cache is still 7.3.9. See the [compact media guide](tools/compact/README.md).
+- The [Korean and global 7.4 images](https://github.com/delayoslinux/delayos/releases/tag/v2026.12.26-beta) each fit in 1,972,305,920 bytes. Both include offline gaming packages and a separate graphical recovery environment with a text fallback. The normal kernel is 7.4. The optional offline anti-cheat cache is still 7.3.9. See the [compact media guide](tools/compact/README.md).
 
 ## Download (no build needed)
 
-**[2026.12.25 beta release notes](https://github.com/delayoslinux/delayos/releases/tag/v2026.12.25-beta)** · [Website](https://delayos.org/) · [Discord](https://discord.gg/pzfYzCfx6d)
+**[2026.12.26 beta release notes](https://github.com/delayoslinux/delayos/releases/tag/v2026.12.26-beta)** · [Website](https://delayos.org/) · [Discord](https://discord.gg/pzfYzCfx6d)
 
-Each image is 1,970,470,912 bytes. Both include Linux 7.4 and [offline recovery](docs/en/recovery.md). Back up your data before installing. The December 25 images replace the December 24 ones and fix the administrator password prompt. If 2026.12.24 is already installed, `sudo pacman -Syu` brings the same fixes.
+Each image is 1,972,305,920 bytes. Both include Linux 7.4 and [offline recovery](docs/en/recovery.md). Back up your data before installing. The December 26 images replace the December 25 ones: VLC plays common video files, GTK apps show their header icons, and the desktop uses less memory after sign-in. If DelayOS is already installed, `sudo pacman -Syu` brings the same packages.
 
 | ISO | Starts in | SHA-256 |
 |---|---|---|
-| [delayos-2026.12.25-global-7.4-gaming-x86_64.iso](https://github.com/delayoslinux/delayos/releases/download/v2026.12.25-beta/delayos-2026.12.25-global-7.4-gaming-x86_64.iso) | English (Korean and 18 partly translated languages follow the system language) | [`24899b71a05f04218c9d29e632436dcd36bc1a2f1c621481f60166fd2b149dbe`](https://github.com/delayoslinux/delayos/releases/download/v2026.12.25-beta/delayos-2026.12.25-global-7.4-gaming-x86_64.iso.sha256) |
-| [delayos-2026.12.25-ko-7.4-gaming-x86_64.iso](https://github.com/delayoslinux/delayos/releases/download/v2026.12.25-beta/delayos-2026.12.25-ko-7.4-gaming-x86_64.iso) | Korean (Hangul input, Korean fonts, Asia/Seoul) | [`38bc5f799b579282ec9b0787afe7f92183399955adf817610b5fa5740426bb00`](https://github.com/delayoslinux/delayos/releases/download/v2026.12.25-beta/delayos-2026.12.25-ko-7.4-gaming-x86_64.iso.sha256) |
+| [delayos-2026.12.26-global-7.4-gaming-x86_64.iso](https://github.com/delayoslinux/delayos/releases/download/v2026.12.26-beta/delayos-2026.12.26-global-7.4-gaming-x86_64.iso) | English (Korean and 18 partly translated languages follow the system language) | [`cefa138f7eb0df3ccb8aa8b1891ad610176c280375953c0aa34b0c27099f1169`](https://github.com/delayoslinux/delayos/releases/download/v2026.12.26-beta/delayos-2026.12.26-global-7.4-gaming-x86_64.iso.sha256) |
+| [delayos-2026.12.26-ko-7.4-gaming-x86_64.iso](https://github.com/delayoslinux/delayos/releases/download/v2026.12.26-beta/delayos-2026.12.26-ko-7.4-gaming-x86_64.iso) | Korean (Hangul input, Korean fonts, Asia/Seoul) | [`57e08f096b34e6e512e1f562968c286b978555e67c62768f28b101dbbe57b03b`](https://github.com/delayoslinux/delayos/releases/download/v2026.12.26-beta/delayos-2026.12.26-ko-7.4-gaming-x86_64.iso.sha256) |
 
 1. Download the ISO and its matching SHA-256 file. Run `sha256sum -c delayos-*.iso.sha256` or compare the output of `Get-FileHash` on Windows with the digest above.
 2. Write it to a USB stick with Rufus (ISO or DD mode), balenaEtcher, or `dd`.
