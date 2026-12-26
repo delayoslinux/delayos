@@ -23,6 +23,7 @@ import os
 import pwd
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import time
@@ -80,10 +81,59 @@ def journal_tail(args, n=8):
     return [l[:300] for l in out.splitlines() if l and not l.startswith("-- ")][-n:]
 
 
+def trap_kind(exe, message):
+    """SIGILL: "trap" when the instruction that stopped the program is one a compiler puts there on purpose
+    (ud2, ud1, ud0: Chromium's failed checks, Rust's abort, __builtin_trap), "other" when it is something else
+    (then the CPU really lacks it, or the program jumped into data), "" when it cannot be told.
+
+    The first frame of systemd-coredump's stack trace names the module and the offset in it:
+        #0  0x00005605e93deb60 n/a (chromium + 0x26f4b60)
+    The core file itself does not hold the program's code (pages that equal the file are left out), so the
+    bytes are read from the executable, and only when frame 0 is in the executable (a library's path is not
+    in the journal). A tester's Chromium on a Ryzen 5 4500 (2026-12-26) stopped in its GPU process this way and
+    was told "an instruction this CPU does not have ... the program may not fit this CPU"."""
+    # 하는 일: 프로그램을 멈춘 명령이 '일부러 넣은 멈춤 명령'인지 실행 파일에서 두세 바이트 읽어서 판단해요.
+    m = re.search(r"#0\s+0x[0-9a-f]+ \S+ \((.+?) \+ 0x([0-9a-f]+)\)", message or "")
+    if not m or not exe or m.group(1) != os.path.basename(exe):
+        return ""
+    off = int(m.group(2), 16)
+    try:
+        with open(exe, "rb") as f:
+            h = f.read(64)
+            if h[:6] != b"\x7fELF\x02\x01":            # 64-bit little endian only
+                return ""
+            phoff, = struct.unpack_from("<Q", h, 32)
+            phentsize, phnum = struct.unpack_from("<HH", h, 54)
+            f.seek(phoff)
+            ph = f.read(phentsize * min(phnum, 64))
+            # the offset counts from the module's load address: the lowest p_vaddr of its PT_LOAD segments
+            loads = []
+            for i in range(0, len(ph) - 55, phentsize):
+                ptype, _fl, poff, vaddr, _pa, filesz = struct.unpack_from("<IIQQQQ", ph, i)
+                if ptype == 1:
+                    loads.append((vaddr, poff, filesz))
+            if not loads:
+                return ""
+            base = min(v for v, _o, _s in loads) & ~0xfff
+            addr = base + off
+            for vaddr, poff, filesz in loads:
+                if vaddr <= addr < vaddr + filesz:
+                    f.seek(poff + addr - vaddr)
+                    b = f.read(3)
+                    break
+            else:
+                return ""
+    except (OSError, struct.error):
+        return ""
+    if b[:1] == b"\x67":                                 # address-size prefix in front of ud1 (clang's trap)
+        b = b[1:]
+    return "trap" if b[:2] in (b"\x0f\x0b", b"\x0f\xb9", b"\x0f\xff") else "other"
+
+
 def coredump_event(unit):
     """the core dump systemd-coredump@<...>.service has just written"""
     fields = "COREDUMP_UID,COREDUMP_COMM,COREDUMP_EXE,COREDUMP_SIGNAL_NAME,COREDUMP_UNIT,COREDUMP_USER_UNIT," \
-             "COREDUMP_PACKAGE_NAME,COREDUMP_PACKAGE_VERSION,COREDUMP_CMDLINE,COREDUMP_PID"
+             "COREDUMP_PACKAGE_NAME,COREDUMP_PACKAGE_VERSION,COREDUMP_CMDLINE,COREDUMP_PID,MESSAGE"
     out = run(["journalctl", "--no-pager", "-o", "json", "-n", "1", "--output-fields=" + fields,
                "MESSAGE_ID=" + MSG_COREDUMP, "_SYSTEMD_UNIT=" + unit])
     if not out.strip():     # older journals: the newest core dump of the last minute
@@ -100,6 +150,9 @@ def coredump_event(unit):
           "unit": j.get("COREDUMP_USER_UNIT") or j.get("COREDUMP_UNIT") or "",
           "package": " ".join(x for x in (j.get("COREDUMP_PACKAGE_NAME"), j.get("COREDUMP_PACKAGE_VERSION")) if x),
           "cmdline": (j.get("COREDUMP_CMDLINE") or "")[:300]}
+    if ev["signal"] == "SIGILL":
+        msg = j.get("MESSAGE")
+        ev["trap"] = trap_kind(exe, msg if isinstance(msg, str) else "")
     pid = j.get("COREDUMP_PID")
     ev["log"] = journal_tail(["_PID=" + pid]) if pid else []
     return ev
@@ -209,8 +262,19 @@ def cause_hint(ev):
     if ev["kind"] == "app":
         sig = ev.get("signal", "")
         cause = lt(*SIGNALS[sig]) if sig in SIGNALS else lt("신호 %s", "signal %s").replace("%s", sig or "?")
+        # SIGILL is two different things (see trap_kind): only "other" is about the CPU
+        trap = ev.get("trap", "") if sig == "SIGILL" else ""
+        if trap == "trap":
+            cause = lt("프로그램이 내부 오류로 스스로 멈춤 (SIGILL)", "the program stopped itself on an internal error (SIGILL)")
+        elif sig == "SIGILL" and trap != "other":
+            cause = lt("잘못된 명령 실행 (SIGILL)", "an invalid instruction (SIGILL)")
         if ev.get("disk_low"):
             hint = hint_disk
+        elif trap == "trap":
+            hint = hint_update
+        elif sig == "SIGILL" and trap != "other":
+            hint = lt("프로그램이 스스로 멈췄거나 이 CPU에 맞지 않습니다.",
+                      "The program stopped itself or does not fit this CPU.") + " " + hint_update
         elif sig == "SIGILL":
             hint = lt("이 CPU에 맞지 않는 프로그램일 수 있습니다.", "The program may not fit this CPU.") + " " + hint_check
         elif sig == "SIGBUS":
