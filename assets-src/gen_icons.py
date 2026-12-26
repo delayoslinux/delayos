@@ -390,11 +390,42 @@ DEVICE_ALIASES = {
 LINE = 'fill="none" stroke="%s" stroke-width="%s" stroke-linecap="round" stroke-linejoin="round"'
 
 
+_OUTLINED = {}
+
+
+def _outlined(inner):
+    """The line artwork as filled shapes: every stroke becomes the outline of that stroke.
+    Needs picosvg (pip install picosvg; a venv is enough), only when the icons are generated."""
+    if inner not in _OUTLINED:
+        import re
+        from picosvg.svg import SVG
+        src = ('<svg %s viewBox="0 0 24 24" width="24" height="24"><g %s>%s</g></svg>'
+               % (SVGNS, LINE % ('#000', '1.5'), inner.replace('currentColor', '#000')))
+        out = SVG.fromstring(src).topicosvg().tostring()
+        groups = []                         # [opacity, [d, ...]] in drawing order; neighbours of one opacity share a path
+        for attrs in re.findall(r'<path\b([^>]*?)/?>', out):
+            d = re.search(r'\bd="([^"]*)"', attrs).group(1)
+            op = re.search(r'\bopacity="([^"]*)"', attrs)
+            op = op.group(1) if op else ''
+            if groups and groups[-1][0] == op:
+                groups[-1][1].append(d)
+            else:
+                groups.append([op, [d]])
+        assert groups, 'no shape left in ' + inner
+        # no blank next to a command letter (a third of the file); the blanks between an arc's numbers stay
+        _OUTLINED[inner] = ''.join('<path d="%s"%s/>' % (re.sub(r' ?([MLQCAZ]) ?', r'\1', ' '.join(ds)),
+                                                         ' opacity="%s"' % op if op else '') for op, ds in groups)
+    return _OUTLINED[inner]
+
+
 def sym_svg(inner):
-    """Icon-theme form: Plasma / Kirigami recolour it through the ColorScheme-Text class (currentColor)."""
+    """Icon-theme form: Plasma / Kirigami recolour it through the ColorScheme-Text class (currentColor).
+    Filled shapes only, no strokes (12-25): GTK recolours a symbolic icon with "rect,circle,path { fill: <text
+    colour> !important }" and takes the result's coverage, so stroked artwork came out wrong in every GTK app
+    (Lutris: the + and menu buttons and the window buttons were empty, the search glass a solid disc)."""
     return ('<svg %s viewBox="0 0 24 24" width="24" height="24">\n'
             '  <style id="current-color-scheme" type="text/css">.ColorScheme-Text { color:#e8eaee; }</style>\n'
-            '  <g class="ColorScheme-Text" %s>%s</g>\n</svg>\n' % (SVGNS, LINE % ('currentColor', '1.5'), inner))
+            '  <g class="ColorScheme-Text" fill="currentColor">%s</g>\n</svg>\n' % (SVGNS, _outlined(inner)))
 
 
 def flat_svg(inner, ink):

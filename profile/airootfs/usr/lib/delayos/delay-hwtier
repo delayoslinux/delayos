@@ -35,7 +35,7 @@ done
 CORES=${#cores[@]}; (( CORES )) || CORES=$CPUS
 
 GPU_KIND=none GPU_VENDOR=none GPU_DRIVER=none VULKAN=0
-best=0     # dgpu 3 > igpu 2 > virtual 1
+best=0     # with a driver: dgpu 6 > igpu 5 > virtual 4; without one: dgpu 3 > igpu 2 > virtual 1
 for d in "$S"/bus/pci/devices/*; do
   [[ -r $d/class && $(<"$d/class") == 0x03* ]] || continue
   ven=$(<"$d/vendor"); drv=none
@@ -53,6 +53,10 @@ for d in "$S"/bus/pci/devices/*; do
     *) v=other ;;
   esac
   case $kind in dgpu) r=3 ;; igpu) r=2 ;; *) r=1 ;; esac
+  # 주의: 드라이버가 안 붙은 카드는 아무것도 그리지 않아요. 드라이버가 붙은 GPU가 항상 먼저예요.
+  # a card no driver took (an NVIDIA card on a kernel without its module, a driver that failed) draws
+  # nothing: the GPU that has a driver describes this PC, or VULKAN would be 0 next to a working iGPU
+  [[ $drv != none ]] && r=$((r + 3))
   (( r > best )) || continue
   best=$r; GPU_KIND=$kind GPU_VENDOR=$v GPU_DRIVER=$drv GPU_DEV=0
   [[ -r $d/device ]] && GPU_DEV=$(<"$d/device")

@@ -8,7 +8,7 @@ The source is in [`windows-setup/`](../../windows-setup); the automatic install 
 ### What it does
 
 1. **Start**: "Install DelayOS on this PC" / "Create a USB install disk" / "Only download the ISO file" (Korean UI strings: "이 PC에 DelayOS 설치" / "USB 설치 디스크 만들기" / "ISO 파일만 내려받기")
-2. **Install type**: Full (recommended) or Minimal. The result is the same as choosing it in the installer on the install USB (`DELAYOS_SOFTWARE=minimal`).
+2. For automatic installation from Windows, choose **Full** (recommended) or **Minimal**. This choice affects disk space planning. The [USB installer](install-edition.md) skips this step.
 3. **Install location**
    - **Next to Windows**: A slider sets the size of DelayOS. The minimum is 20 GB (15 GB for a minimal install) and the default is 80 GB (40 GB for a minimal install).
      The maximum is what Windows allows (`Get-PartitionSupportedSize`) − 1 GB, limited so that at least 20 GB or 10 % of the size of C: stays free on C:.
@@ -171,17 +171,14 @@ Integration points (nothing else is changed):
 
 ## Where to get the ISO
 
-There is **no public ISO download URL yet** (only the `[delayos]` package repository is published, as the GitHub release `repo-delayos`; see [packaging.md](packaging.md)).
-So the URL is a configuration value. The default is the following two files of the GitHub "latest release".
+By default, Windows Setup downloads the [December 24 beta](https://github.com/delayoslinux/delayos/releases/tag/v2026.12.24-beta) in English. The ISO includes Linux 7.4 and offline recovery. The installer downloads the matching checksum from the same release.
 
-```
-https://github.com/delayoslinux/delayos/releases/latest/download/delayos-x86_64.iso
-https://github.com/delayoslinux/delayos/releases/latest/download/delayos-x86_64.iso.sha256
+```text
+https://github.com/delayoslinux/delayos/releases/download/v2026.12.24-beta/delayos-2026.12.24-global-7.4-gaming-x86_64.iso
+https://github.com/delayoslinux/delayos/releases/download/v2026.12.24-beta/delayos-2026.12.24-global-7.4-gaming-x86_64.iso.sha256
 ```
 
-When making a release, just upload the `delayos-YYYY.MM.DD-x86_64.iso` and `.sha256` produced by `build.sh` under the names above
-(if the checksum file has only one entry, its value is used even if the file name differs). To use another location, put
-`DelayOS-Setup.json` next to the executable or in `%ProgramData%\DelayOS-Setup\` (https only):
+To use the Korean ISO or another HTTPS source, place `DelayOS-Setup.json` next to the executable or in `%ProgramData%\DelayOS-Setup\`. Use HTTPS for both URLs.
 
 ```json
 { "IsoUrl": "https://example.org/delayos.iso", "Sha256Url": "https://example.org/delayos.iso.sha256", "AllowUnverifiedLocalIso": true }

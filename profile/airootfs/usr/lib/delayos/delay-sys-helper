@@ -136,10 +136,35 @@ ko_packs() {
   done
 }
 
+# 12-25: packages an app needs to do its job but does not depend on. Arch's vlc is split into plugin packages
+# and "vlc" alone has no FFmpeg decoders: H.264, HEVC, MPEG-2, MPEG-4 and WMV files ended in "Codec not supported"
+# (a tester's H.264/AAC .mkv; five of six test files failed, all six play with vlc-plugin-ffmpeg). freetype and
+# ass draw subtitles. One name per line, for every named app.
+companions() {
+  local p
+  for p in "$@"; do
+    case "$p" in
+      vlc) printf '%s\n' vlc-plugin-ffmpeg vlc-plugin-freetype vlc-plugin-ass ;;
+    esac
+  done
+}
+# The companions of installed apps that are missing and that a sync repository has (a name that left the
+# repositories must not break an upgrade): installations made before 12-25 get them with their next Update.
+missing_companions() {
+  local c
+  while read -r c; do
+    [[ -n $c ]] || continue
+    pacman -Qq "$c" >/dev/null 2>&1 && continue
+    pacman -Si "$c" >/dev/null 2>&1 && echo "$c"
+  done < <(companions $(pacman -Qq vlc 2>/dev/null))
+}
+
 case "$cmd" in
   install)
     valid_pkgs "$@"; wait_lock
     mapfile -t ko < <(ko_packs "$@")
+    mapfile -t comp < <(companions "$@")
+    set -- "$@" "${comp[@]}"
     # a DKMS package builds its module while it installs: the headers of every DelayOS kernel and base-devel
     # come in the same transaction (the image has none since round 18)
     for p in "$@"; do
@@ -183,7 +208,8 @@ case "$cmd" in
   remove)
     valid_pkgs "$@"; wait_lock
     # the Korean pack depends on its app: remove it together or pacman refuses
-    mapfile -t ko < <(ko_packs "$@" | while read -r k; do pacman -Qq "$k" 2>/dev/null; done)
+    # (and an app's companion packages: they depend on it as well)
+    mapfile -t ko < <({ ko_packs "$@"; companions "$@"; } | while read -r k; do pacman -Qq "$k" 2>/dev/null; done)
     exec "${PACMAN[@]}" -Rns "$@" "${ko[@]}"
     ;;
   flatpak-lang)
@@ -213,7 +239,9 @@ case "$cmd" in
     # package installed later (broadcom-wl, AUR) needs the kernel headers and compilers
     # at every kernel update, so they come in with the same transaction (nothing when no DKMS package is
     # installed or they are there).
-    full_upgrade --needed; exit $?
+    mapfile -t comp < <(missing_companions)
+    (( ${#comp[@]} )) && echo ":: adding ${comp[*]}"
+    full_upgrade --needed "${comp[@]}"; exit $?
     ;;
   clean-cache)
     # the newest copy of each installed package stays (a downgrade needs it); nothing of removed ones

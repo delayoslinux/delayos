@@ -8,7 +8,7 @@ Windows에서 실행해 **몇 번만 누르면** DelayOS를 Windows 옆에 설�
 ### 무엇을 하나
 
 1. **시작**: "이 PC에 DelayOS 설치" / "USB 설치 디스크 만들기" / "ISO 파일만 내려받기"
-2. **설치 방식**: 전체(추천) 또는 최소. 설치 USB의 설치 프로그램에서 고르는 것과 같은 결과입니다(`DELAYOS_SOFTWARE=minimal`).
+2. Windows에서 자동 설치할 때는 **추천 (전체)** 또는 **최소**를 선택합니다. 선택에 따라 필요한 디스크 공간이 달라집니다. [USB 설치 프로그램](install-edition.md)에서는 이 단계가 없습니다.
 3. **설치 위치**
    - **Windows 옆에**: 슬라이더로 DelayOS 크기를 정합니다. 최소 20 GB(최소 설치 15 GB), 기본 80 GB(최소 설치 40 GB).
      최대는 Windows가 허락하는 만큼(`Get-PartitionSupportedSize`) − 1 GB, 그리고 C:에 빈 공간이 20 GB 또는 C: 크기의 10 % 이상 남는 만큼입니다.

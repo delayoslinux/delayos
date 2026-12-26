@@ -1,0 +1,326 @@
+From: DelayOS <delayoslinux@gmail.com>
+Subject: [PATCH] ftrace: validate the records of a loading module with a symbol index
+
+ftrace_module_enable() checks every mcount record of a module that is being
+loaded with test_for_valid_rec(), which calls kallsyms_lookup(). For a module
+address that ends in find_kallsyms_symbol(), and that function walks the whole
+symbol table of the module for one address. The cost is records * symbols:
+amdgpu has 17,006 records and 66,537 symbols.
+
+Measured with DelayOS 2026.12.24 (Linux 7.4.0, Clang full LTO):
+
+  Ryzen 7 7800X3D + RTX 4060, installed system: the initramfs is ready to
+  switch root 2.1 s after it started and then waits 2.1 s for systemd-udevd to
+  stop, which waits for the amdgpu module to finish loading.
+
+  QEMU/KVM guest, insmod of the module with its dependencies loaded, five runs
+  (ms), before -> after:
+    amdgpu   1555 1526 1551 1551 1550  ->  207 203 201 211 204
+    i915      229  231  220  222  229  ->  110 114 112 103 102
+    xe        200  199  202  198  205  ->   90  89  97  88  97
+    nouveau   104  102  103  101  102  ->   49  50  50  50  49
+    radeon     38   38   38   37   37  ->   26  26  25  25  26
+
+module_sym_index_init() makes a sorted copy of the symbol addresses
+find_kallsyms_symbol() would consider (defined, named, not an ignored mapping
+symbol); module_sym_index_lookup() is a binary search with the same choice of
+symbol: the closest one at or before the address, inside the memory region of
+the module the address belongs to. ftrace_module_enable() builds the index
+before it takes ftrace_lock and frees it after; when there is no memory for it
+the records are tested with test_for_valid_rec() as before.
+
+Checked: available_filter_functions is the same with and without the patch
+for the five modules above (35,019 functions) and for 671 modules loaded in the
+same order on both kernels (35,514 functions); the only new entries of the
+whole list are the four functions this patch adds. Function tracing with a
+module filter works.
+
+---
+--- a/include/linux/module.h
++++ b/include/linux/module.h
+@@ -952,7 +952,22 @@
+ }
+ #endif	/* CONFIG_MODULE_SIG */
+ 
++/*
++ * The symbol addresses of one module, sorted: for a caller that resolves many
++ * addresses of the same module. See module_sym_index_init().
++ */
++struct module_sym_index {
++	unsigned long *vals;
++	unsigned int nr;
++};
++
+ #if defined(CONFIG_MODULES) && defined(CONFIG_KALLSYMS)
++int module_sym_index_init(struct module *mod, struct module_sym_index *idx);
++bool module_sym_index_lookup(struct module *mod,
++			     const struct module_sym_index *idx,
++			     unsigned long addr, unsigned long *offset);
++void module_sym_index_free(struct module_sym_index *idx);
++
+ int module_kallsyms_on_each_symbol(const char *modname,
+ 				   int (*fn)(void *, const char *, unsigned long),
+ 				   void *data);
+@@ -986,6 +1001,26 @@
+ 
+ #else	/* CONFIG_MODULES && CONFIG_KALLSYMS */
+ 
++static inline int module_sym_index_init(struct module *mod,
++					struct module_sym_index *idx)
++{
++	idx->vals = NULL;
++	idx->nr = 0;
++	return -EOPNOTSUPP;
++}
++
++static inline bool module_sym_index_lookup(struct module *mod,
++					   const struct module_sym_index *idx,
++					   unsigned long addr,
++					   unsigned long *offset)
++{
++	return false;
++}
++
++static inline void module_sym_index_free(struct module_sym_index *idx)
++{
++}
++
+ static inline int module_kallsyms_on_each_symbol(const char *modname,
+ 						 int (*fn)(void *, const char *, unsigned long),
+ 						 void *data)
+--- a/kernel/module/kallsyms.c
++++ b/kernel/module/kallsyms.c
+@@ -10,6 +10,8 @@
+ #include <linux/kallsyms.h>
+ #include <linux/buildid.h>
+ #include <linux/bsearch.h>
++#include <linux/slab.h>
++#include <linux/sort.h>
+ #include "internal.h"
+ 
+ /* Lookup exported symbol in given range of kernel_symbols */
+@@ -319,6 +321,133 @@
+ 	return kallsyms_symbol_name(kallsyms, best);
+ }
+ 
++static int cmp_sym_val(const void *a, const void *b)
++{
++	unsigned long x = *(const unsigned long *)a;
++	unsigned long y = *(const unsigned long *)b;
++
++	return x < y ? -1 : x > y;
++}
++
++/**
++ * module_sym_index_init - sorted copy of the symbol addresses of a module
++ * @mod: the module
++ * @idx: the index to fill
++ *
++ * find_kallsyms_symbol() walks the whole symbol table of the module for one
++ * address. A caller that resolves one address per function of the module
++ * (ftrace_module_enable() checks every mcount record of a module that is being
++ * loaded) pays functions * symbols that way: 17,006 * 66,537 for amdgpu, 1.9
++ * seconds of a boot on a Ryzen 7 7800X3D. With this index one lookup is a
++ * binary search.
++ *
++ * The index holds the addresses find_kallsyms_symbol() would consider. It is a
++ * snapshot: only valid while the symbol table of the module does not change,
++ * which holds for a module in MODULE_STATE_COMING. Free it with
++ * module_sym_index_free().
++ *
++ * Return: 0, or a negative error (@idx is then empty and module_sym_index_free()
++ * is still fine to call).
++ */
++int module_sym_index_init(struct module *mod, struct module_sym_index *idx)
++{
++	struct mod_kallsyms *kallsyms;
++	unsigned long *vals;
++	unsigned int i, n, nr = 0;
++
++	idx->vals = NULL;
++	idx->nr = 0;
++
++	scoped_guard(rcu) {
++		kallsyms = rcu_dereference(mod->kallsyms);
++		n = kallsyms ? kallsyms->num_symtab : 0;
++	}
++	if (n < 2)
++		return -ENOENT;
++
++	vals = kvmalloc_array(n, sizeof(*vals), GFP_KERNEL);
++	if (!vals)
++		return -ENOMEM;
++
++	scoped_guard(rcu) {
++		kallsyms = rcu_dereference(mod->kallsyms);
++		for (i = 1; kallsyms && i < kallsyms->num_symtab && nr < n; i++) {
++			const Elf_Sym *sym = &kallsyms->symtab[i];
++
++			if (sym->st_shndx == SHN_UNDEF)
++				continue;
++			/* the symbols find_kallsyms_symbol() ignores */
++			if (*kallsyms_symbol_name(kallsyms, i) == '\0' ||
++			    is_ignored_kernel_symbol(kallsyms_symbol_name(kallsyms, i)))
++				continue;
++			vals[nr++] = kallsyms_symbol_value(sym);
++		}
++	}
++
++	sort(vals, nr, sizeof(*vals), cmp_sym_val, NULL);
++	idx->vals = vals;
++	idx->nr = nr;
++	return 0;
++}
++
++/**
++ * module_sym_index_lookup - offset of an address from the symbol before it
++ * @mod: the module the index was made for
++ * @idx: the index
++ * @addr: an address in @mod
++ * @offset: where to store @addr minus the address of the closest symbol at or
++ *	    before it
++ *
++ * The same symbol choice as find_kallsyms_symbol(): the closest preceding
++ * symbol in the memory region of the module that @addr belongs to.
++ *
++ * Return: false when find_kallsyms_symbol() would not find a symbol.
++ */
++bool module_sym_index_lookup(struct module *mod,
++			     const struct module_sym_index *idx,
++			     unsigned long addr, unsigned long *offset)
++{
++	struct module_memory *mod_mem = NULL;
++	unsigned int lo = 0, hi = idx->nr;
++
++	for_each_mod_mem_type(type) {
++#ifndef CONFIG_KALLSYMS_ALL
++		if (!mod_mem_type_is_text(type))
++			continue;
++#endif
++		if (within_module_mem_type(addr, mod, type)) {
++			mod_mem = &mod->mem[type];
++			break;
++		}
++	}
++
++	if (!mod_mem)
++		return false;
++
++	/* lo: the number of symbols at or before addr */
++	while (lo < hi) {
++		unsigned int mid = lo + (hi - lo) / 2;
++
++		if (idx->vals[mid] <= addr)
++			lo = mid + 1;
++		else
++			hi = mid;
++	}
++
++	if (!lo || idx->vals[lo - 1] < (unsigned long)mod_mem->base)
++		return false;
++
++	*offset = addr - idx->vals[lo - 1];
++	return true;
++}
++
++void module_sym_index_free(struct module_sym_index *idx)
++{
++	kvfree(idx->vals);
++	idx->vals = NULL;
++	idx->nr = 0;
++}
++
+ void * __weak dereference_module_function_descriptor(struct module *mod,
+ 						     void *ptr)
+ {
+--- a/kernel/trace/ftrace.c
++++ b/kernel/trace/ftrace.c
+@@ -4390,6 +4390,37 @@
+ 	return 1;
+ }
+ 
++#ifdef CONFIG_MODULES
++/*
++ * test_for_valid_rec() for the records of a module that is being loaded.
++ * kallsyms_lookup() walks the whole symbol table of the module for every
++ * record; the index makes it a binary search (see module_sym_index_init()).
++ * Without an index (no memory for it) the records are tested as before.
++ */
++static void mod_rec_index_init(struct module *mod, struct module_sym_index *idx)
++{
++	module_sym_index_init(mod, idx);
++}
++
++static int test_for_valid_mod_rec(struct module *mod,
++				  const struct module_sym_index *idx,
++				  struct dyn_ftrace *rec)
++{
++	unsigned long offset;
++
++	if (!idx->vals)
++		return test_for_valid_rec(rec);
++
++	/* Weak functions can cause invalid addresses */
++	if (!module_sym_index_lookup(mod, idx, rec->ip, &offset) ||
++	    offset > FTRACE_MCOUNT_MAX_OFFSET) {
++		rec->flags |= FTRACE_FL_DISABLED;
++		return 0;
++	}
++	return 1;
++}
++#endif
++
+ static struct workqueue_struct *ftrace_check_wq __initdata;
+ static struct work_struct ftrace_check_work __initdata;
+ 
+@@ -4455,6 +4486,20 @@
+ 	return 1;
+ }
+ 
++#ifdef CONFIG_MODULES
++static inline void mod_rec_index_init(struct module *mod,
++				      struct module_sym_index *idx)
++{
++}
++
++static inline int test_for_valid_mod_rec(struct module *mod,
++					 const struct module_sym_index *idx,
++					 struct dyn_ftrace *rec)
++{
++	return 1;
++}
++#endif
++
+ static inline int print_rec(struct seq_file *m, unsigned long ip)
+ {
+ 	seq_printf(m, "%ps", (void *)ip);
+@@ -8044,9 +8089,12 @@
+ 
+ void ftrace_module_enable(struct module *mod)
+ {
++	struct module_sym_index idx = {};
+ 	struct dyn_ftrace *rec;
+ 	struct ftrace_page *pg;
+ 
++	mod_rec_index_init(mod, &idx);
++
+ 	mutex_lock(&ftrace_lock);
+ 
+ 	if (ftrace_disabled)
+@@ -8082,7 +8130,7 @@
+ 		cond_resched();
+ 
+ 		/* Weak functions should still be ignored */
+-		if (!test_for_valid_rec(rec)) {
++		if (!test_for_valid_mod_rec(mod, &idx, rec)) {
+ 			/* Clear all other flags. Should not be enabled anyway */
+ 			rec->flags = FTRACE_FL_DISABLED;
+ 			continue;
+@@ -8118,6 +8166,7 @@
+ 
+  out_unlock:
+ 	mutex_unlock(&ftrace_lock);
++	module_sym_index_free(&idx);
+ 
+ 	process_cached_mods(mod->name);
+ }

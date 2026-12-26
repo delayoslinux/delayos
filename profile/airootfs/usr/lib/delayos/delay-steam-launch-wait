@@ -1,0 +1,22 @@
+#!/bin/sh
+# 하는 일: Steam이 꺼질 때까지 기다렸다가 "Steam 게임 자동 최적화"를 다시 적용해요 (그 사이 설치한 게임에 delay-game 넣기).
+# 부르는 곳: delay-steam-launch.service (사용자 유닛: Steam이 시작될 때 delay-steam-launch.path 가 불러요).
+# DelayOS: delay-steam-launch only writes launch options while Steam is not running (Steam rewrites
+# localconfig.vdf when it exits), and until 12-25 it ran at login only. A game installed after the login was
+# therefore started without delay-game (no GameMode) until the next login with Steam closed: measured on
+# 12-25, two games installed and played in one session, "0 games", gamemoded inactive during both.
+# Now the options are written as soon as that Steam exits, so they hold from its next start.
+# 주의(성능): 이걸 바꾸면 느려져요 — Steam이 켜져 있는 동안 sh와 tail 두 프로세스만 잠들어 있어야 해요 (Python 금지).
+pidfile=${HOME}/.steam/steam.pid
+[ -e "${XDG_STATE_HOME:-$HOME/.local/state}/delayos/steam-launch.on" ] || exit 0
+read -r pid < "$pidfile" 2>/dev/null || exit 0
+case $pid in ''|*[!0-9]*) exit 0 ;; esac
+# 안전 확인: pid 파일이 가리키는 프로세스가 정말 Steam일 때만 기다려요 (오래된 pid 파일, 다른 프로그램이 쓴 번호).
+read -r comm < "/proc/$pid/comm" 2>/dev/null || comm=
+[ "$comm" = steam ] && tail --pid="$pid" -s 2 -f /dev/null
+# its web helpers take a moment longer; delay-steam-launch refuses while one of them is alive
+n=0
+while [ $n -lt 20 ] && pgrep -u "$(id -u)" -x 'steam|steamwebhelper' >/dev/null 2>&1; do
+  sleep 1; n=$((n + 1))
+done
+exec /usr/bin/delay-steam-launch login

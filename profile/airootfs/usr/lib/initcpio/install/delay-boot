@@ -25,6 +25,23 @@ build() {
     add_file /usr/share/delayos/initrd/utab.conf /usr/lib/delayos/utab.conf 644
     add_file /usr/share/delayos/initrd/delay-utab.service /usr/lib/systemd/system/delay-utab.service 644
     add_symlink /usr/lib/systemd/system/sysinit.target.wants/delay-utab.service ../delay-utab.service
+
+    # nouveau on a PC that runs NVIDIA's own driver. The kms hook takes every DRM driver that matches the
+    # hardware, so an NVIDIA card brings nouveau and its GSP firmware: 66 MB of a 124 MB image on an RTX 4060
+    # (7800X3D PC, 2026-12-25). nvidia-utils blacklists nouveau, so nothing ever loads it from the image; the
+    # boot loader still read those 66 MB and the kernel unpacked them at every start. Without the blacklist
+    # (no NVIDIA driver: nouveau drives the screen) everything stays. This hook is the last one (HOOKS+= in
+    # /etc/mkinitcpio.conf.d/delayos-boot.conf), so kms has already run.
+    # NVIDIA 드라이버를 쓰는 PC 에서는 차단 목록에 있는 nouveau 와 그 펌웨어를 부팅 이미지에 넣지 않아요.
+    if modprobe -c 2>/dev/null | grep -qx 'blacklist nouveau' && (( ${_addedmodules[nouveau]:-0} == 1 )); then
+        local p
+        for p in "${!_modpaths[@]}"; do
+            [[ $p == */nouveau.ko* ]] && unset "_modpaths[$p]"
+        done
+        unset '_addedmodules[nouveau]'
+        rm -rf "${BUILDROOT:?}/usr/lib/firmware/nvidia" "${BUILDROOT:?}/usr/lib/firmware/nouveau"
+        quiet "nouveau is blacklisted: left out with its firmware"
+    fi
 }
 
 help() {

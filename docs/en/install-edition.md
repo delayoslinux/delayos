@@ -1,6 +1,16 @@
-# One download, two editions
+# Installation images and app support
 
-There is **one ISO**. The installer has a page "Choose your edition" (Korean: "에디션 선택") with two cards, **Full** and **Lite**. The page is the same on BIOS and UEFI. **Full is the default**: if you just press Next, you get Full.
+The [December 24 beta](https://github.com/delayoslinux/delayos/releases/tag/v2026.12.24-beta) includes the same packages on both images. Global starts in English. Korean defaults to Hangul input and the Seoul time zone. Both installers let you choose a language.
+
+Since December 9, 2026, the USB installer has used a single package selection. The [Windows setup assistant](windows-setup.md) still offers Full and Minimal for automatic installation. On first sign-in, choose the Windows, Android, Linux and Mac app options you want in **App Support**. Reopen **App Support** from Start to change these settings.
+
+- Offline installation includes Steam, Wine, Proton and [recovery](recovery.md).
+- Downloading a browser, Store apps or an Android image for Waydroid requires a network connection.
+- The [low-memory session](hw-tier.md) is independent of the installer edition.
+
+## Older installations with Full and Lite editions
+
+The rest of this page describes installations made with the earlier installer, before December 9. The size and memory figures apply to the builds named in the table.
 
 | | Full (default) | Lite |
 |---|---|---|

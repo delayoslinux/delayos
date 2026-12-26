@@ -2,6 +2,8 @@
 
 영어 문서는 [docs/en](../en/README.md)에 있습니다(번역은 조금씩 늘려 갑니다).
 
+[2026.12.24 베타 다운로드](https://github.com/delayoslinux/delayos/releases/tag/v2026.12.24-beta) · [한국어 설치 안내](https://delayos.org/ko/install/) · [검증 결과](../../PROGRESS.md)
+
 - [android-linux-apps-test.md](android-linux-apps-test.md)
 - [android-linux-apps.md](android-linux-apps.md)
 - [benchmark.md](benchmark.md)
@@ -9,6 +11,7 @@
 - [개발-가이드.md](개발-가이드.md): 처음 고치는 사람용. 폴더 지도, 자주 하는 일, 확인 방법, 망가뜨리면 안 되는 것
 - [compatibility.md](compatibility.md)
 - [delaystrap.md](delaystrap.md)
+- [diet.md](diet.md)
 - [eac-linux-v2.md](eac-linux-v2.md)
 - [gaming-performance.md](gaming-performance.md)
 - [hw-tier.md](hw-tier.md)
@@ -21,6 +24,7 @@
 - [packaging.md](packaging.md)
 - [recovery.md](recovery.md)
 - [release.md](release.md)
+- [release-notes-2026.12.09.md](release-notes-2026.12.09.md)
 - [release-notes-2026.12.07.md](release-notes-2026.12.07.md)
 - [test-2026.12.07.md](test-2026.12.07.md)
 - [release-notes-2026.12.06.1.md](release-notes-2026.12.06.1.md)

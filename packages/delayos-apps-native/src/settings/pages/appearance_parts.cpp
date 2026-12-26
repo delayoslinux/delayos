@@ -70,7 +70,18 @@ bool dark_for(const std::string &m) {
 }
 bool Look::dark_now() const { return dark_for(st["mode"].str()); }
 void apply_mode_now(const std::string &mode) {
-    const_cast<theme::T &>(theme::get()).dark = dark_for(mode);
+    bool dark = dark_for(mode);
+    // Light <-> dark: KWin holds the picture of the screen for a moment and then cross-fades to the new one, so
+    // this window, the other apps, the window frames, the dock and the wallpaper change together. Without this
+    // call plasma-apply-colorscheme starts the same effect later with a 300 ms hold, when this window has already
+    // been repainted: the window flipped at once and everything else about 0.35 s after it (7800X3D PC,
+    // 2026-12-25). The first start() wins, later ones are ignored while the effect runs. 200 ms: the colour
+    // scheme, the frames (delay-shell-layout sync-look) and the other apps were through after about 150 ms.
+    // 주의(성능): 이 호출을 빼면 설정 창만 먼저 바뀌고 나머지는 0.35초 늦게 따라와요. 반드시 다시 그리기 전에 불러요.
+    if (dark != theme::get().dark)
+        sk::run({"busctl", "--user", "--timeout=1", "call", "org.kde.KWin", "/org/kde/KWin/BlendChanges",
+                 "org.kde.KWin.BlendChanges", "start", "i", "200"}, 2);
+    const_cast<theme::T &>(theme::get()).dark = dark;
     theme::changed.emit();
 }
 void apply_accent_now(Color c) {

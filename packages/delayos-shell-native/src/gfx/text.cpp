@@ -6,6 +6,8 @@
 #include "gfx/canvas.h"
 #include "core/i18n.h"
 #include <algorithm>
+#include <atomic>
+#include <thread>
 #include <cmath>
 #include <cstring>
 #include <memory>
@@ -58,8 +60,18 @@ std::unordered_map<int, FontSet> g_sets;                   // weight -> list
 std::unordered_map<std::string, std::unique_ptr<Face>> g_faces;  // file#index@px
 std::unordered_map<uint64_t, int> g_cp_font;               // (weight<<32|cp) -> index in set
 
+// FcInit() reads every fontconfig rule file: 4.1 ms of a 21 ms app start (7800X3D, 2026-12-25), and it used to
+// run inside the first paint. text::init_async() starts it on a helper thread at program start, while the main
+// thread connects to the compositor, builds the window and waits for its first configure; the first text call
+// waits for it here. Nothing else touches fontconfig before that.
+// 글꼴 설정 읽기를 시작하자마자 옆 스레드에서 미리 해 둬요. 첫 글자를 그릴 때는 끝났는지만 확인해요.
+std::atomic<int> g_fc_state{0};   // 0 not started, 1 running on the helper thread, 2 done
 void init_ft() {
-    if (!g_ft) { FT_Init_FreeType(&g_ft); FcInit(); }
+    if (g_ft) return;
+    FT_Init_FreeType(&g_ft);
+    int s = g_fc_state.load(std::memory_order_acquire);
+    if (s == 0) { FcInit(); g_fc_state.store(2, std::memory_order_release); return; }
+    while (s != 2) { g_fc_state.wait(s, std::memory_order_acquire); s = g_fc_state.load(std::memory_order_acquire); }
 }
 
 FontSet &fontset(int weight) {
@@ -505,6 +517,19 @@ void TextBlock::draw(Canvas &c, float x, float top, const Color &col) const {
 }
 
 namespace text {
+void init_async() {
+    int expect = 0;
+    if (g_ft || !g_fc_state.compare_exchange_strong(expect, 1)) return;
+    try {
+        std::thread([] {
+            FcInit();
+            g_fc_state.store(2, std::memory_order_release);
+            g_fc_state.notify_all();
+        }).detach();
+    } catch (...) {   // no thread: the first text call does it, as before
+        g_fc_state.store(0, std::memory_order_release);
+    }
+}
 void set_family(const char *family) {
     g_family = family;
     for (auto &s : g_sets) if (s.second.set) FcFontSetDestroy(s.second.set);

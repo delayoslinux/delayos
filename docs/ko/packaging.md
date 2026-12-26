@@ -151,8 +151,10 @@ Clang 커널의 DKMS(nvidia-open 등)는 커널 헤더 패키지 `linux-delayos-
    llvm-profgen --kernel --binary=vmlinux --perfdata=perf.data -o kernel.afdo
    ```
    `llvm-profgen`(llvm 패키지)은 분기 기록(`-b`)이 있는 perf.data만 받습니다. 분기 기록 없는 샘플(가상 머신)은 "Invalid perf script input"으로 거부됩니다.
-4. **AutoFDO 커널 빌드:** `kernel/linux-delayos/`에 `kernel.afdo`를 두고 `_autofdo=yes _autofdo_profile_name=kernel.afdo makepkg -s` (`CONFIG_AUTOFDO_CLANG`, `CLANG_AUTOFDO_PROFILE`). 다음 프로파일은 이 AutoFDO 커널에서 다시 수집하면 더 정확합니다.
-5. **Propeller (선택, AutoFDO 다음 단계):** AutoFDO 커널에 `_propeller=yes`로 빌드해 부팅·수집한 perf.data를 Google의 `create_llvm_prof`(https://github.com/google/autofdo, Arch 공식 패키지 없음: 소스 빌드)로 변환합니다.
+   `--perfdata`는 빌드 장비에 `perf`가 있어야 합니다(없으면 "Perf not found"). 없을 때는 기록한 PC에서 `perf script --show-mmap-events -F ip,brstack -i perf.data > perf.script`로 풀어 와서 `--perfscript=perf.script`로 변환합니다(12-25에 이 방법으로 변환: 10분 기록에서 함수 1,666개, 1.16 MB).
+4. **AutoFDO 커널 빌드:** `kernel/linux-delayos/`에 `kernel.afdo`를 두고 `_autofdo=yes _autofdo_profile_name=kernel.afdo makepkg -s` (`CONFIG_AUTOFDO_CLANG`, `CLANG_AUTOFDO_PROFILE`). 다음 프로파일은 이 AutoFDO 커널에서 다시 수집하면 더 정확합니다. 이 옵션은 12-25에 PKGBUILD에 들어갔습니다(그 전에는 이 문서에만 있었습니다). 그날의 시험 빌드(znver4 + 프로파일)는 `make`를 직접 불러 만들었고, `_autofdo=yes makepkg` 경로 자체는 아직 끝까지 돌려 보지 않았습니다. 프로파일을 쓰면 `max96717` 드라이버가 컴파일 검사(`field_prep`)에 걸려서 PKGBUILD가 그 파일 하나만 프로파일 없이 빌드합니다.
+   **측정 (12-25, 7800X3D / RTX 4060, 사이버펑크 2077 내장 벤치마크 1080p, 부팅 직후 3회씩):** 일반 커널 94.21 / 93.42 / 93.74 fps, znver4 + AutoFDO 94.35 / 94.60 / 93.19 fps. 평균 차이 0.26 fps로 회차 간 편차(1.4 fps)보다 작습니다: 이득이 확인되지 않았습니다. GPU 사용률 99%인 벤치마크라 CPU가 병목인 경우는 재지 않았습니다.
+5. **Propeller (선택, AutoFDO 다음 단계, PKGBUILD에 아직 없음: 아래 `_propeller` 옵션은 계획입니다):** AutoFDO 커널에 `_propeller=yes`로 빌드해 부팅·수집한 perf.data를 Google의 `create_llvm_prof`(https://github.com/google/autofdo, Arch 공식 패키지 없음: 소스 빌드)로 변환합니다.
    ```
    create_llvm_prof --binary=vmlinux --profile=perf.data --format=propeller \
      --propeller_output_module_name --out=propeller_cc_profile.txt --propeller_symorder=propeller_ld_profile.txt

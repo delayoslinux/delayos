@@ -39,6 +39,7 @@ bool init(int, char **, const char *domain) {
     mallopt(M_TRIM_THRESHOLD, 128 * 1024);
     signal(SIGPIPE, SIG_IGN);
     i18n::init();
+    text::init_async();   // after setlocale(); see gfx/text.cpp
     if (domain && *domain) {
         bindtextdomain(domain, "/usr/share/locale");
         bind_textdomain_codeset(domain, "UTF-8");
@@ -85,7 +86,9 @@ bool init(int, char **, const char *domain) {
                     p += sizeof(inotify_event) + ev->len;
                 }
             if (!hit || pending >= 0) return;
-            pending = Loop::get().after(150, [] { pending = -1; reread(); });
+            // 50 ms (was 150): a light/dark switch writes kdeglobals three or four times within 90 ms; a second
+            // re-read for the last of them costs under a millisecond, 100 ms more of the old colours is visible
+            pending = Loop::get().after(50, [] { pending = -1; reread(); });
         });
     } else if (in >= 0) close(in);
     return true;

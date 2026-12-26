@@ -1,16 +1,24 @@
 # Secure Boot를 켠 채로 DelayOS 쓰기
 
-DelayOS 설치 USB(ISO)와 설치된 DelayOS는 **UEFI Secure Boot를 켠 상태에서 그대로 부팅됩니다.**
-BIOS 설정에 들어가 Secure Boot를 껐다 켰다 할 필요가 없습니다.
+DelayOS 설치 USB는 UEFI Secure Boot를 지원합니다. PC가 아직 DelayOS 인증서를 신뢰하지 않으면 첫 부팅 때 인증서 등록을 요청할 수 있습니다. 기존 등록이 유지되는 동안에는 같은 인증서로 서명된 부팅 파일을 사용할 때 다시 등록할 필요가 없습니다.
 
-대신 PC마다 **처음 한 번만**, 파란 화면에서 "이 PC는 DelayOS의 서명을 믿는다"고 등록해 주어야 합니다(1분 정도).
-한 번 등록하면 그 PC에서는 설치 USB도, 설치된 DelayOS도, 나중에 다시 만든 USB도 묻지 않고 부팅됩니다.
+## 부팅 전에 확인할 사항
 
-> Secure Boot가 꺼져 있는 PC, 옛 BIOS(레거시) 방식 PC에서는 이 문서의 등록 과정이 나오지 않고 예전처럼 바로 부팅됩니다.
+먼저 [한국어판 또는 글로벌판 ISO와 SHA-256 파일](../../README.ko.md)을 받아 해시를 비교하세요. 설치 USB에 포함된 공개 인증서는 두 판 모두 같습니다.
+
+| 2026년 12월 24일 베타 | 확인할 값 |
+|---|---|
+| 파일 | `delayos-general-ca.cer` |
+| 인증서 이름 | `DelayOS General Boot CA 2026` |
+| 인증서 SHA-256 | `18f6776889fa13ca8694c63d93e58d66594b4d221f80e70894b730bde934808b` |
+
+인증서 파일을 읽을 수 있는 환경에서는 파일이 들어 있는 폴더에서 `sha256sum delayos-general-ca.cer` 또는 PowerShell의 `Get-FileHash .\delayos-general-ca.cer -Algorithm SHA256`을 실행합니다. 위 지문은 인증서 파일에만 해당합니다. ISO나 인증서의 해시가 다르거나 출처를 확인할 수 없으면 등록을 중단하세요.
+
+파란 화면은 설치 프로그램보다 먼저 실행되는 `MokManager`의 키 관리 메뉴입니다. `Select Key`에 보이는 `ARCHISO_EFI`는 설치 USB의 파티션 이름입니다. 이 항목을 선택한 다음 인증서 파일을 고릅니다.
 
 ## USB 만들기
 
-DelayOS ISO는 아래 어느 방법으로 만든 USB에서도 부팅됩니다(UEFI Secure Boot 켬/끔, BIOS 모두).
+아래 표는 USB를 만드는 방식에 따라 파일이 배치되는 위치를 설명합니다. 기종과 펌웨어에 따라 부팅 메뉴가 다릅니다.
 
 | 도구 | 설정 | 만들어지는 USB |
 |---|---|---|
@@ -29,8 +37,7 @@ Rufus가 ISO 모드와 DD 모드 중 무엇으로 쓸지 물으면 **어느 쪽�
 
 ## 처음 부팅할 때: DelayOS 키 등록 (PC마다 한 번)
 
-Secure Boot가 켜진 PC에 DelayOS USB를 꽂고 USB로 부팅하면 DelayOS 대신 아래 화면이 나옵니다. 고장이 아니라,
-아직 이 PC가 DelayOS의 키를 모르기 때문입니다. 화면은 영어이고 키보드(방향키, Enter)로만 조작합니다.
+다음 단계는 검증한 DelayOS USB에서 처음 키를 등록할 때만 진행합니다. 방향키로 항목을 고르고 Enter로 선택합니다. 제조사 경고만 보이거나 화면이 다르면 아래 문제 해결 표를 확인하세요.
 
 **1. `Verification failed: (0x1A) Security Violation` 이 나오면 Enter (`OK`)**
 
@@ -64,8 +71,8 @@ PC가 다시 시작되고, 이번에는 DelayOS가 부팅됩니다. 암호는 �
 
 ### 그다음에는
 
-- 이 USB로 DelayOS를 **설치하면, 설치된 DelayOS도 Secure Boot를 켠 채로 부팅됩니다.** 같은 키를 쓰므로 등록 화면이 다시 나오지 않습니다.
-  "Windows 게임 지원"(보이지 않는 Windows)을 함께 설치해도 마찬가지입니다. 설치 뒤에 BIOS에서 할 일이 없습니다.
+- 설치 USB와 설치된 DelayOS는 같은 인증서를 사용합니다. PC의 등록 정보가 유지되면 설치 후 다시 등록할 필요가 없습니다.
+
 - 확인: 터미널에서 `mokutil --sb-state` → `SecureBoot enabled`.
 - 등록을 지우려면: `sudo mokutil --delete /usr/share/delayos/secureboot/general/delayos-general-ca.cer` 후 다시 시작(파란 화면에서 확인).
   지운 뒤에는 Secure Boot를 켠 채로 DelayOS가 부팅되지 않습니다.
@@ -99,7 +106,7 @@ DelayOS는 Microsoft가 직접 서명해 준 부트로더가 없으므로, 대�
 - 설치 USB와 설치된 시스템은 **같은 서명 파일**(`delayos-sb-general` 패키지의 `grubx64.efi`와 서명된 커널)을 씁니다. 그래서 등록은 PC마다 한 번입니다.
 - USB에는 공개 인증서만 들어 있습니다. 서명에 쓰는 개인 키는 빌드 서버에만 있고 저장소·ISO·패키지 어디에도 들어가지 않습니다.
 - Secure Boot가 꺼진 UEFI에서는 같은 경로(shim → GRUB → 커널)가 검증 없이 그대로 부팅됩니다. BIOS(레거시)에서는 예전처럼 syslinux로 부팅합니다.
-- 부팅 메뉴는 보이지 않고 바로 시작합니다(대기 시간 0). `Shift`를 누른 채로 부팅하면 한국어 메뉴(시작, UEFI 펌웨어 설정, 다시 시작, 끄기)가 나옵니다. 단, 키 상태를 알려 주는 펌웨어에서만 동작합니다(가상 머신에서는 확인하지 못했습니다).
+- 12월 24일판 UEFI USB의 GRUB은 1초 동안 메뉴를 숨깁니다. 이때 **F4** 또는 **Esc**를 누르면 안전 그래픽 모드와 다른 언어를 선택할 수 있습니다. 펌웨어가 키 상태를 전달하면 Shift를 누른 채 부팅해도 됩니다.
 - GRUB은 Secure Boot가 켜져 있으면(shim lock) 디스크의 글꼴 파일을 열지 않습니다(`prohibited by secure boot policy`). 그래서 한글 글꼴(GNU Unifont)과 작은 `grub.cfg`가 서명된 GRUB 이미지 안(memdisk)에 들어 있습니다. memdisk가 있는 이미지는 `prefix`가 `(memdisk)/boot/grub`로 시작하므로, 그 안의 `grub.cfg`가 부팅한 파티션의 `EFI/DelayOS/grub.cfg`로 넘겨 줍니다. 글꼴이 없던 2026.11.26 빌드에서는 Secure Boot를 켠 PC의 부팅 메뉴가 영어와 `?` 테두리로 나왔고, 설치 USB를 시작할 때 위 오류가 잠깐 보였습니다.
 
 ### 설치된 시스템
@@ -171,7 +178,7 @@ shim은 GRUB에 들어 있는 SBAT 세대 번호가 PC에 저장된 폐기 수�
 
 ### 알려진 한계
 
-- **Microsoft UEFI CA 2011 → 2023 전환:** shim이 어느 CA로 서명되었는지(`sbverify --list /usr/share/shim-signed/shimx64.efi`)에 따라, 2023 CA만 믿는 최신 PC나 2011 CA만 아는 오래된 PC에서 shim이 거부될 수 있습니다. 해결책은 BIOS 업데이트(새 CA 추가)입니다.
+- 12월 24일 두 ISO의 `BOOTx64.EFI`에는 Microsoft UEFI 2011 및 2023 계열 서명이 모두 있습니다. `mmx64.efi`는 Fedora가 서명한 MokManager입니다. 부팅 가능 여부는 해당 PC의 신뢰 목록과 폐기 목록에도 영향을 받습니다.
 - "Microsoft 3rd Party UEFI CA"를 기본으로 꺼 둔 PC(Secured-core 노트북 등)는 BIOS에서 그 항목을 켜야 합니다. Secure Boot를 끄는 것은 아닙니다.
-- 32비트 UEFI(64비트 CPU인 일부 태블릿)용 `BOOTIA32.EFI`는 서명 없는 GRUB입니다(그런 기기에는 Secure Boot 문제가 없습니다). 실제 기기에서 검증하지 못했습니다.
+- 이 문서에서 확인한 대상은 x86-64 UEFI입니다. 32비트 UEFI의 Secure Boot는 검증하지 않았습니다.
 - initramfs와 커널 명령줄은 검증되지 않습니다(통합 커널 이미지 UKI가 아님). 일반 `linux-delayos`는 커널 잠금(lockdown)을 강제하지 않습니다. 이 구성의 목적은 "Secure Boot를 끄지 않아도 된다"이지 변조 방지 체인이 아닙니다.

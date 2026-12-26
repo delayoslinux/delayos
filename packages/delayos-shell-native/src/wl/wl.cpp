@@ -116,15 +116,27 @@ struct WlListeners {
                                                       p_source, p_stop, p_discrete, p_v120, p_relative};
 
     // ---------------------------------------------------------------- keyboard
+    // The keymap arrives with the first events of the connection, before the window's first frame, and compiling
+    // it takes 1.5 ms (7800X3D, 2026-12-25; a tenth of an app start). Nothing needs it until the first key or
+    // modifier event, and those only come once the window is shown and has the keyboard: the text is kept mapped
+    // and compiled there. (File statics, not members: Wl's layout is part of libdelayui's ABI.)
+    // 자판 배열은 처음 키나 조합 키 소식이 올 때 컴파일해요. 창이 처음 그려지기 전에는 쓸 일이 없어요.
+    static inline void *km_text_ = nullptr;
+    static inline uint32_t km_size_ = 0;
     static void k_keymap(void *, wl_keyboard *, uint32_t format, int32_t fd, uint32_t size) {
-        Wl &w = Wl::get();
+        if (km_text_) { munmap(km_text_, km_size_); km_text_ = nullptr; }
         if (format != WL_KEYBOARD_KEYMAP_FORMAT_XKB_V1) { close(fd); return; }
         void *m = mmap(nullptr, size, PROT_READ, MAP_PRIVATE, fd, 0);
         close(fd);
         if (m == MAP_FAILED) return;
+        km_text_ = m; km_size_ = size;
+    }
+    static void keymap_now(Wl &w) {
+        if (!km_text_) return;
+        void *m = km_text_; km_text_ = nullptr;
         if (!w.xkb_ctx_) w.xkb_ctx_ = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
         xkb_keymap *km = xkb_keymap_new_from_string(w.xkb_ctx_, static_cast<const char *>(m), XKB_KEYMAP_FORMAT_TEXT_V1, XKB_KEYMAP_COMPILE_NO_FLAGS);
-        munmap(m, size);
+        munmap(m, km_size_);
         if (!km) return;
         if (w.xkb) xkb_state_unref(w.xkb);
         if (w.keymap_) xkb_keymap_unref(w.keymap_);
@@ -148,6 +160,7 @@ struct WlListeners {
         perf_mark_input();
         Wl &w = Wl::get();
         w.last_serial = serial; w.clipboard_retry();
+        keymap_now(w);
         if (!w.xkb) return;
         KeyEvent e{};
         e.keycode = key + 8;
@@ -166,6 +179,7 @@ struct WlListeners {
     }
     static void k_mods(void *, wl_keyboard *, uint32_t, uint32_t dep, uint32_t lat, uint32_t lock, uint32_t group) {
         Wl &w = Wl::get();
+        keymap_now(w);
         if (w.xkb) xkb_state_update_mask(w.xkb, dep, lat, lock, 0, 0, group);
     }
     static void k_repeat(void *, wl_keyboard *, int32_t rate, int32_t delay) {

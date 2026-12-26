@@ -178,6 +178,38 @@ scx_lavd는 nice/SCHED_IDLE을 거의 반영하지 않고(지연 민감도로 �
 | 셰이더 캐시 | Mesa 10 GB, NVIDIA 10 GiB + 정리 안 함, Steam 셰이더 사전 처리 스레드 3/4 코어 | 유지. DXVK/VKD3D 상태 캐시는 GPL 이후 쓰이지 않음 |
 | `vm.max_map_count` | 2147483642 | 유지 |
 
+### Xwayland를 X11 프로그램이 처음 뜰 때 시작 (2026-12-26)
+
+실제 PC(7800X3D, RTX 4060, RAM 32 GB)에서 로그인 뒤 220초 유휴 상태를 쟀습니다. X11 프로그램이 하나도 없는데
+Xwayland가 떠 있었고, 원인은 로그인 때 시작하는 X11 전용 보조 프로그램 넷이었습니다: fcitx5(환경에 `DISPLAY`가
+있으면 X에 접속), kded의 gtkconfig 모듈이 띄우는 `xsettingsd`, `kaccess`, `xembedsniproxy`.
+
+| | 바꾸기 전 | 바꾼 뒤 |
+|---|---|---|
+| 프로세스 PSS 합계 | 618.9 MB | 579.2 MB |
+| MemFree | 28,958 MB | 29,098 MB |
+| Xwayland / kaccess / xembedsniproxy / xsettingsd | 59.6 / 12.7 / 6.3 / 약 1 MB | 실행 안 함 |
+| kwin_wayland PSS | 267.7 MB | 299.5 MB |
+
+kwin_wayland의 PSS가 오른 것은 NVIDIA·LLVM 라이브러리 페이지를 Xwayland와 나눠 세지 않게 됐기 때문이고, 실제로
+쓰는 양이 늘어난 것이 아닙니다(PSS는 공유 페이지를 쓰는 프로세스 수로 나눕니다).
+
+- `plasma-kded6.service.d/10-delay-x11-on-demand.conf`: kded를 `DISPLAY` 없이 실행합니다. kded는 xsettingsd의
+  설정 파일을 계속 쓰고, 실행 중인 xsettingsd에 다시 읽으라고 알립니다(테마 전환으로 확인).
+- `plasma-kaccess.service.d`, `plasma-xembedsniproxy.service.d`: 아래 스크립트가 있으면 로그인 때 시작하지 않습니다.
+- `/etc/xdg/Xwayland-session.d/30-delay-x11-helpers`: KWin이 Xwayland를 시작할 때 실행합니다. xsettingsd,
+  xembedsniproxy, kaccess를 그때 시작합니다.
+- `delay-fcitx5.desktop`: fcitx5를 `DISPLAY` 없이 시작합니다. Xwayland가 뜨면 KDE의 `20-fcitx-x11`이 fcitx5를
+  X에 연결합니다(`XIM_SERVERS = @server=fcitx` 확인).
+
+확인한 것: X11 GTK 프로그램을 시작하면 Xwayland가 0.11초 뒤 뜨고 세 보조 프로그램이 모두 active, Steam 트레이
+아이콘 표시, 라이트/다크 전환 때 xsettingsd가 설정을 다시 읽음. 확인하지 않은 것: X11 프로그램 안에서의 실제 한글
+입력, XEmbed 방식 트레이 아이콘을 쓰는 오래된 프로그램. Xwayland는 한 번 뜨면 로그아웃까지 남습니다(KWin 동작).
+
+같이 고친 것: X11로 뜬 GTK 프로그램의 창 버튼이 Breeze 화살표 모양으로 나오던 것. 버튼 그림(`window_decorations.css`)
+을 kded의 GTK 모듈이 Wayland에서만 넣어 주고 있었습니다. 로그인 스크립트 `delay-aurorae-gtk.sh`가 `gtk.css`
+둘째 줄에 직접 가져오게 해서 X11·Wayland 모두 같은 버튼이 나옵니다.
+
 ## 5. 저장 장치와 I/O
 
 | 항목 | 상태 | 판정 |

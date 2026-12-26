@@ -193,16 +193,30 @@ umount_all() {
   mountpoint -q "$TOP" && { umount "$TOP" 2>>"$LOG" || umount -l "$TOP" 2>>"$LOG"; }
   return 0
 }
+# 하는 일: 복구 환경의 시각을 설치된 시스템의 표준 시간대로 보여 줘요 (스냅샷 목록의 날짜와 기록 파일).
+# The recovery image is built with Asia/Seoul as its /etc/localtime. On a PC set to another zone every time
+# shown here (the snapshot list above all) was off by the difference, 9 hours for UTC (2026.12.24 bug check).
+# The installed system's own zone is used as soon as that system is mounted; a zone this image has no file
+# for leaves things as they were.
+use_sys_tz() { # $1 = root of the installed system
+  local l z
+  l=$(readlink "$1/etc/localtime" 2>/dev/null) || return 0
+  z=${l#*zoneinfo/}
+  [[ -n $z && $z != "$l" && -f /usr/share/zoneinfo/$z ]] && export TZ="$z"
+  return 0
+}
 mount_top() { # read-write top level of the btrfs
   mkdir -p "$TOP"
   mountpoint -q "$TOP" && return 0
-  mount -o subvolid=5,noatime "$SYS_DEV" "$TOP" 2>>"$LOG"
+  mount -o subvolid=5,noatime "$SYS_DEV" "$TOP" 2>>"$LOG" || return 1
+  use_sys_tz "$TOP/@"
 }
 mount_sys() { # the system the way delay-deploy wants it
   mkdir -p "$MNT"
   mountpoint -q "$MNT" && return 0
-  if [[ $SYS_FS == btrfs ]]; then mount -o subvol=/@,noatime "$SYS_DEV" "$MNT" 2>>"$LOG"
-  else mount "$SYS_DEV" "$MNT" 2>>"$LOG"; fi
+  if [[ $SYS_FS == btrfs ]]; then mount -o subvol=/@,noatime "$SYS_DEV" "$MNT" 2>>"$LOG" || return 1
+  else mount "$SYS_DEV" "$MNT" 2>>"$LOG" || return 1; fi
+  use_sys_tz "$MNT"
 }
 env_set() { # boot counter / one-time requests on the recovery partition
   local f=$RE_MNT/$RE_DIR/grubenv

@@ -47,6 +47,13 @@
 : "${_preempt:=full}"
 # -O3: KCFLAGS=-O3 KRUSTFLAGS=-Copt-level=3, appended after kbuild's -O2 (mainline has no -O3 option)
 : "${_O3:=yes}"
+# AutoFDO (docs/en/packaging.md, "Kernel profiles"): _autofdo=yes builds with CONFIG_AUTOFDO_CLANG and the sample
+# profile _autofdo_profile_name (a file next to this PKGBUILD, or an absolute path), made by llvm-profgen from a
+# delay-kprofile recording of a kernel with the same sources. Off for the shipped kernels: the one build
+# measured (12-25: znver4 + a 10-minute Cyberpunk 2077 profile, 7800X3D / RTX 4060) gave 94.05 against 93.79 fps
+# in that game's GPU-bound benchmark, inside the run-to-run spread; no CPU-bound measurement exists.
+: "${_autofdo:=no}"
+: "${_autofdo_profile_name:=kernel.afdo}"
 # Out-of-tree modules built with the kernel and packaged next to it (round 18). An installed DelayOS needs no
 # DKMS, kernel headers or compilers for them: they come ready for exactly this kernel, signed with its key.
 #   ${pkgbase}-nvidia-open    NVIDIA open modules (Turing and newer); replaces nvidia-open-dkms. Its version is the
@@ -84,7 +91,9 @@ pkgver=$_major.$_minor
 # 7.3.7-9: the NVIDIA 580 legacy modules (${pkgbase}-nvidia-580xx) for Maxwell/Pascal/Volta; same config.
 # 7.3.9-1: kernel.org stable, same DelayOS configuration and feature patches.
 # 7.4-1: BORE 7.0.6 and BBRv3 for the 7.4 TCP interfaces.
-pkgrel=1
+# 7.4-2: own patch 0007 (ftrace checks the records of a loading module with a sorted symbol index: amdgpu loads in
+# 0.2 s instead of 1.55 s, which was 2 s of every boot with an AMD GPU); same config.
+pkgrel=2
 # kernel.org omits .0 in release tarball names. Kbuild keeps it in uname -r.
 _srcname=linux-${pkgver%.0}
 case "$_processor_opt" in
@@ -140,6 +149,7 @@ source=(
     "0004-tcp-DEFAULT_BBR3-sets-DEFAULT_TCP_CONG.patch"
     "0005-drm-gud-build-gud_connector-with-O2.patch"
     "0006-rust-keep-RUST-with-LTO-and-BTF.patch"
+    "0007-ftrace-validate-module-records-with-a-symbol-index.patch"
     "${_bore_patch}::https://raw.githubusercontent.com/firelzrd/bore-scheduler/${_bore_commit}/patches/stable/${_bore_patch}"
 )
 b2sums=('e88137891cdc4faf823dbc675ce05374a32c1f1704206c891834446a6025ff1e75d963caeb5f9014497633e0b4398f1f059b5dc4e87fbc1b891b093453e2cab8'
@@ -151,6 +161,7 @@ b2sums=('e88137891cdc4faf823dbc675ce05374a32c1f1704206c891834446a6025ff1e75d963c
         '7f33f036add74b563d1be9557fc5fcdaa4d29f3774911492202aed01470b867f39c42c89300be4b365a423efcc944d42cbac6b369cc2c921203fe076c204f729'
         'e3d7c148bfae0f903c9ee424b3c639730e75ec6b3fb809378ba8785a716bf10fc987cbb0fc66bec66c039c5c0a39e582641264f785729d80ba7f7e9d7dfeec2c'
         '3b28eca8f8874dfabbc696b7914e3204e9f24aab1395e6bb22df3791e7d9aaf2bc4317e4f8637f2e612ed4f56c7b56af04e6d1c98711504a7fe79cecdeb2a8fa'
+        '19e46b4a456e3835954b0f884a3ab918cbd3247c76c46286dddb394bcdd78a82665c5707d81b27d6310fe864c602620a3ecf31114639a61e360dc944f467bb92'
         'c91aa30043b8e5b8539871f7dca02d8602d6139eed4db8de528e601849672ce31edf1d54e6810598b84b72e1da0441519e6f0cfd7e2b9da0505b2ab81737a666')
 validpgpkeys=(
   ABAF11C65A2970B130ABE3C479BE3E4300411886  # Linus Torvalds
@@ -161,6 +172,15 @@ validpgpkeys=(
 _make=(CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1)
 if [ "$_O3" = yes ] && ! _in_ci; then
     _make+=(KCFLAGS=-O3 KRUSTFLAGS=-Copt-level=3)
+fi
+if [ "$_autofdo" = yes ]; then
+    case "$_autofdo_profile_name" in
+        /*) _autofdo_profile="$_autofdo_profile_name" ;;
+        *)  _autofdo_profile="${startdir:-$PWD}/$_autofdo_profile_name" ;;
+    esac
+    [ -s "$_autofdo_profile" ] || _die "_autofdo=yes: no profile at $_autofdo_profile"
+    # every make call gets it: scripts/Makefile.autofdo adds -fprofile-sample-use only with this variable set
+    _make+=("CLANG_AUTOFDO_PROFILE=$_autofdo_profile")
 fi
 
 _nv_patches=(nvidia-0001-fix-dsc-correct-RC-parameter-tables-to-match-VESA-DS.patch
@@ -208,7 +228,8 @@ prepare() {
     local p
     for p in 0001-more-ISA-levels-and-uarches-for-kernel-7.3.patch 0002-x86-Kconfig.cpu-allow-x86-64-v4.patch \
              0003-tcp-bbr3-google-bbr-v3-2026-09-16-01.patch 0004-tcp-DEFAULT_BBR3-sets-DEFAULT_TCP_CONG.patch \
-             0005-drm-gud-build-gud_connector-with-O2.patch 0006-rust-keep-RUST-with-LTO-and-BTF.patch "$_bore_patch"; do
+             0005-drm-gud-build-gud_connector-with-O2.patch 0006-rust-keep-RUST-with-LTO-and-BTF.patch \
+             0007-ftrace-validate-module-records-with-a-symbol-index.patch "$_bore_patch"; do
         echo "Applying $p"
         patch --batch --fuzz=0 -Np1 < "../$p" || _die "Cannot apply $p to $pkgver"
     done
@@ -253,6 +274,14 @@ prepare() {
         *) _die "unknown _preempt '$_preempt'" ;;
     esac
     _in_ci && scripts/config -e CC_OPTIMIZE_FOR_SIZE -d DEBUG_KERNEL -e DEBUG_INFO_REDUCED
+    if [ "$_autofdo" = yes ]; then
+        scripts/config -e AUTOFDO_CLANG
+        # 12-25: with a profile, max96717 (a camera serializer) fails a compile-time range check of field_prep()
+        # ("value too large for the field": the profile changes inlining, the constant no longer folds). That one
+        # object is built without the profile, which kbuild allows per object.
+        grep -q '^AUTOFDO_PROFILE_max96717.o' drivers/media/i2c/maxim-serdes/Makefile \
+            || printf '\n# DelayOS: see the PKGBUILD (_autofdo)\nAUTOFDO_PROFILE_max96717.o := n\n' >> drivers/media/i2c/maxim-serdes/Makefile
+    fi
 
     make "${_make[@]}" olddefconfig
     make -s "${_make[@]}" syncconfig
@@ -294,6 +323,7 @@ _check_config() {
         CONFIG_LOCK_DOWN_KERNEL_FORCE_NONE=y '# CONFIG_MODULE_SIG_FORCE is not set'
     )
     [ "$_preempt" = full ] && want+=(CONFIG_PREEMPT=y) || want+=(CONFIG_PREEMPT_LAZY=y)
+    [ "$_autofdo" = yes ] && want+=(CONFIG_AUTOFDO_CLANG=y)
     case "${_processor_opt^^}" in
         GENERIC_V[1-4]) want+=(CONFIG_GENERIC_CPU=y "CONFIG_X86_64_VERSION=${_processor_opt#generic_v}") ;;
         ZEN4) want+=(CONFIG_MZEN4=y) ;;

@@ -85,7 +85,9 @@ def detect():
                     item["recommended"] = tr("오픈소스 nouveau 드라이버 (이 GPU는 최신 NVIDIA 드라이버를 지원하지 않습니다)")
                     item["packages"] = ["mesa", "vulkan-nouveau", "lib32-mesa"]
             elif ven == "1002":
-                item["packages"] = ["mesa", "lib32-mesa", "vulkan-radeon", "lib32-vulkan-radeon", "libva-mesa-driver"]
+                # no libva-mesa-driver: Arch merged it into mesa (24.2.7), a package of that name never
+                # counts as installed and the row would ask to be installed for ever
+                item["packages"] = ["mesa", "lib32-mesa", "vulkan-radeon", "lib32-vulkan-radeon"]
                 item["recommended"] = tr("AMD 오픈소스 드라이버 (Mesa RADV)")
             elif ven == "8086":
                 item["packages"] = ["mesa", "lib32-mesa", "vulkan-intel", "lib32-vulkan-intel", "intel-media-driver"]
@@ -108,11 +110,9 @@ def detect():
         elif cid == "0200":  # ethernet
             item["kind"] = tr("이더넷")
             item["icon"] = "network-wired"
-            if ven == "10ec" and dev in (0x8125, 0x8126):
-                item["packages"] = ["r8125-dkms"] if dev == 0x8125 else []
-                item["recommended"] = tr("Realtek 2.5GbE 드라이버") if dev == 0x8125 else tr("커널 내장 드라이버")
-            else:
-                item["recommended"] = tr("커널 내장 드라이버")
+            # RTL8125/8126 too: the kernel's r8169 drives them, and r8125-dkms is in no repository
+            # (the "Install" button could only fail with "target not found")
+            item["recommended"] = tr("커널 내장 드라이버")
         elif cid in ("0403", "0401"):
             item["kind"] = tr("오디오")
             item["icon"] = "audio-card"

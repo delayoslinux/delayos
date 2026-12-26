@@ -42,6 +42,31 @@ def _sys_lang():
     return ""
 
 
+def _current_layouts():
+    """([layouts], [variants]) that can really be typed: the keyboard-<layout>[-<variant>] items of fcitx5's
+    group. kxkbrc is not that list: fcitx5 writes its default layout alone into it every time it starts, so a
+    list kept there was back to one layout after the next login. Without fcitx5 or its profile: kxkbrc."""
+    lay, var = [], []
+    if have("fcitx5") and not have("kime"):
+        try:
+            items = False
+            with open(os.path.expanduser("~/.config/fcitx5/profile"), encoding="utf-8") as f:
+                for l in f:
+                    l = l.strip()
+                    if l.startswith("["):
+                        items = l.startswith("[Groups/0/Items/")
+                    elif items and l.startswith("Name=keyboard-"):
+                        n = l[14:].split("-", 1)
+                        lay.append(n[0])
+                        var.append(n[1] if len(n) > 1 else "")
+        except OSError:
+            pass
+    if not lay:
+        lay = [x for x in kread("kxkbrc", "Layout", "LayoutList", "us").split(",") if x]
+        var = kread("kxkbrc", "Layout", "VariantList", "").split(",")
+    return lay, var
+
+
 def state():
     d = {}
     for l in out(["timedatectl", "show"]).splitlines():
@@ -50,7 +75,6 @@ def state():
             d[k] = v
     fmt = kread("plasma-localerc", "Formats", "LANG", "") or os.environ.get("LANG", "").strip() or "en_US.UTF-8"
     lang = _norm(_sys_lang() or fmt)          # the display language: the one delay-setlang set up
-    layouts = kread("kxkbrc", "Layout", "LayoutList", "us")
     tz = d.get("Timezone", "UTC")
     # 시간대를 바꾼 직후에도 새 시간대의 시각이 보이도록, 시간대를 직접 넘겨서 지금 시각을 만들어요.
     # the time in the system's zone as timedatectl reports it now: this process read its zone once at start
@@ -64,7 +88,7 @@ def state():
     langs = [{"id": p[0], "label": p[4]} for p in table]
     if lang and lang not in [l["id"] for l in langs]:
         langs.insert(0, {"id": lang, "label": lang})
-    cur = [x for x in layouts.split(",") if x]
+    cur = _current_layouts()[0]
     # the layouts of the current language and the ones in use can be switched on and off as well
     choices = list(LAYOUTS)
     for p in table:
@@ -123,8 +147,7 @@ def set_layouts(lst):
         return {"ok": False}
     # VariantList goes by position (kr + kr104 for Korean): keep each layout's own variant, else a removed first
     # layout leaves "us" with the variant "kr104" and the keyboard breaks
-    old = kread("kxkbrc", "Layout", "LayoutList", "").split(",")
-    oldv = kread("kxkbrc", "Layout", "VariantList", "").split(",")
+    old, oldv = _current_layouts()
     vmap = {}
     for i, x in enumerate(old):
         vmap.setdefault(x, oldv[i] if i < len(oldv) else "")
@@ -132,6 +155,9 @@ def set_layouts(lst):
     kwrite("kxkbrc", "Layout", "VariantList", ",".join(vmap.get(x, "") for x in lst))
     kwrite("kxkbrc", "Layout", "Use", "true")
     sh(["dbus-send", "--session", "--type=signal", "--reply-timeout=100", "/Layouts", "org.kde.keyboard.reloadConfig"])
+    # fcitx5 (KWin's input method) decides the layouts that can be typed: the list goes into its group as well,
+    # or the switch did nothing and was back at the next login (2026.12.24 bug check)
+    sh(["/usr/lib/delayos/delay-layout-sync", ",".join(lst), ",".join(vmap.get(x, "") for x in lst)], 15)
     return {"ok": True}
 
 
@@ -153,6 +179,26 @@ def set_time(date, hm):
 
 
 # ---- 지역 형식 (KDE's region window had this): plasma-localerc [Formats] ------------------------------------
+def _sys_cats():
+    """LC_* lines of /etc/locale.conf. The installer writes them when the region differs from the language
+    (English with Korean dates), and they are in every session's environment: where plasma-localerc says
+    nothing about a category, this is what is in effect. (12-26: the page showed "the same as the display
+    language" on such a PC, and choosing a format changed nothing, because only LANG was written.)"""
+    res = {}
+    try:
+        with open("/etc/locale.conf", encoding="utf-8") as f:
+            for line in f:
+                k, sep, v = line.strip().partition("=")
+                v = v.strip('"')
+                if sep and k.startswith("LC_") and v:
+                    res[k] = _norm(v)
+    except OSError:
+        pass
+    return res
+
+
+# the categories a format sample shows (regionfmt's CATS)
+_FMT_KEYS = ("LC_NUMERIC", "LC_TIME", "LC_MONETARY", "LC_MEASUREMENT", "LC_PAPER")
 _LC_KEYS = ("LC_NUMERIC", "LC_TIME", "LC_MONETARY", "LC_MEASUREMENT", "LC_COLLATE", "LC_CTYPE", "LC_PAPER",
             "LC_ADDRESS", "LC_NAME", "LC_TELEPHONE")
 
@@ -180,11 +226,15 @@ def _sample(loc):
 
 def formats():
     """The format choices: "" (the same as the display language) and every generated UTF-8 locale, each with a
-    sample; cur = plasma-localerc [Formats] LANG ("" when it follows the language)."""
+    sample; cur = the locale in effect for the formats ("" when it is the display language): per category
+    plasma-localerc [Formats], else the LC_* line of /etc/locale.conf, else LANG."""
     names = {p[0]: p[4] for p in _table()}
-    cur = _norm(kread("plasma-localerc", "Formats", "LANG", ""))
-    detailed = any(kread("plasma-localerc", "Formats", k, "") for k in _LC_KEYS)
     lang = _norm(_sys_lang() or os.environ.get("LANG", "") or "en_US.UTF-8")
+    base = _norm(kread("plasma-localerc", "Formats", "LANG", "")) or lang
+    sysc = _sys_cats()
+    eff = {_norm(kread("plasma-localerc", "Formats", k, "")) or sysc.get(k, "") or base for k in _FMT_KEYS}
+    detailed = len(eff) > 1
+    cur = base if detailed else eff.pop()
     if cur == lang and not detailed:
         cur = ""
     locs = _generated()
@@ -208,6 +258,10 @@ def set_formats(loc):
     if not loc:
         loc = _norm(_sys_lang() or "en_US.UTF-8")
     ok = kwrite("plasma-localerc", "Formats", "LANG", loc)
+    sysc = _sys_cats()
     for k in _LC_KEYS:
-        sh(["kwriteconfig6", "--file", "plasma-localerc", "--group", "Formats", "--key", k, "--delete"])
+        if sysc.get(k, loc) != loc:
+            kwrite("plasma-localerc", "Formats", k, loc)     # /etc/locale.conf sets this category: said here too
+        else:
+            sh(["kwriteconfig6", "--file", "plasma-localerc", "--group", "Formats", "--key", k, "--delete"])
     return {"ok": bool(ok)}

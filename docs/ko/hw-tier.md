@@ -22,7 +22,7 @@ DelayOS는 부팅할 때마다 PC를 네 등급 중 하나로 나누고, 그 결
 | `TIER` | potato, low, mid, high |
 | `RAM_MB` | MemTotal (MB) |
 | `CPUS` / `CORES` | 온라인 논리 CPU 수 / 물리 코어 수 |
-| `GPU_KIND` | dgpu, igpu, virtual, none (여럿이면 dgpu > igpu > virtual) |
+| `GPU_KIND` | dgpu, igpu, virtual, none (여럿이면 커널 드라이버가 붙은 것이 먼저, 그다음 dgpu > igpu > virtual) |
 | `GPU_VENDOR` | amd, intel, nvidia, vmware, virtio, other, none |
 | `GPU_DRIVER` | 커널 드라이버 (amdgpu, i915, xe, nvidia, nouveau, radeon, vmwgfx, ...) |
 | `VULKAN` | 1 / 0 (드라이버 기준; 소프트웨어 렌더링이면 0) |

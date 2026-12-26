@@ -1,6 +1,6 @@
 # Compact 7.4 installation media
 
-This is a second pass for a prepared offline image. The normal build stays available. The prototype assumes the layout of the December 2026 DelayOS media, Linux 7.4.0-1, x86-64, a matching signed kernel and an XZ live initramfs. Use a trusted, local build directory with at least 50 GiB free. The reader runs on the live medium. The installed root and the recovery partition are ordinary filesystems.
+This is a second pass for a prepared offline image. The normal build stays available. The prototype assumes the layout of the December 2026 DelayOS media, a linux-delayos 7.4 kernel (7.4.0-1 in the December 24 media, 7.4.0-2 in the December 25 media), x86-64, a matching signed kernel and an XZ live initramfs. Use a trusted, local build directory with at least 50 GiB free. The reader runs on the live medium. The installed root and the recovery partition are ordinary filesystems.
 
 ## How the medium works
 
@@ -30,7 +30,7 @@ mksquashfs tree live-raw.sfs -noappend -noD -noF -no-fragments -no-sparse -b 1M 
 unsquashfs -pf live.pf -no-progress live-raw.sfs
 ```
 
-Use the same options for the recovery tree with root mode 0555. The recovery kernel reference must identify the kernel installed under `tree/usr/lib/modules/7.4.0-1-delayos/vmlinuz`. Keep the normal recovery link from `tree/usr/share/delayos/recovery/image` to `/run/archiso/bootmnt/delayos/recovery`. For archive deduplication, decompress the original package streams into plain `.pkg.tar` files, keeping their contents intact, then generate a fresh database with repo-add. Materialize the database as a regular file. Keep any required package signatures and their original signed archives together. Repacking changes the outer file digest and invalidates a detached signature over it.
+Use the same options for the recovery tree with root mode 0555. The recovery kernel reference must identify the kernel installed under `tree/usr/lib/modules/<release named in general/kernel-release>/vmlinuz`. Keep the normal recovery link from `tree/usr/share/delayos/recovery/image` to `/run/archiso/bootmnt/delayos/recovery`. For archive deduplication, decompress the original package streams into plain `.pkg.tar` files, keeping their contents intact, then generate a fresh database with repo-add. Materialize the database as a regular file. Keep any required package signatures and their original signed archives together. Repacking changes the outer file digest and invalidates a detached signature over it.
 
 Use the matching ISO and FAT image produced by the Secure Boot pass. Do not mix languages, signing chains or bootloader versions. Use a new date on the same monthly volume and a fresh work directory. The builder checks the date marker and replays the original BIOS and EFI boot layout.
 
@@ -63,3 +63,5 @@ python3 -IB tools/compact/check-pair.py out/ko/*.iso out/global/*.iso
 ```
 
 It reads the boot configurations, checks the default and alternate languages, and requires matching build dates, package lists and payload manifests. It also checks the size and safe graphics settings of each file. The full verifier must still read and validate the actual payload of both files. Test safe graphics from the boot menu as well as the default entry.
+
+Set `COMPACT_CACHE` to the `cache` directory of an earlier work directory (and `COMPACT_LEVELS` to its `levels.json`) to reuse compressed blocks. `block.py` keys every block by the SHA-256 of its content, so only changed data is compressed again. The December 25 media were built this way from the December 24 cache in about nine minutes per image.

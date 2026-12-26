@@ -10,7 +10,6 @@
 # the pam package keeps a changed file on its updates (it ships faillock.conf.pacnew instead).
 # Run by 67-delay-faillock.hook (pam installed or updated) and by delayos-branding's install script.
 f=/etc/security/faillock.conf
-[[ -f $f ]] || exit 0
 set_key() {
   grep -Eq "^[[:space:]]*$1[[:space:]]*=" "$f" && return 0
   if grep -Eq "^#[[:space:]]*$1[[:space:]]*=" "$f"; then
@@ -19,6 +18,33 @@ set_key() {
     printf '%s = %s\n' "$1" "$2" >> "$f"
   fi
 }
-set_key deny 5
-set_key unlock_time 300
+if [[ -f $f ]]; then
+  set_key deny 5
+  set_key unlock_time 300
+fi
+
+# 하는 일(2): 암호 창을 그냥 닫은 것(취소)은 틀린 암호로 세지 않아요. 틀린 암호는 그대로 세요.
+# A password prompt that was closed without a password (Cancel in the authentication window, Ctrl+C at sudo)
+# is not a wrong password, but pam_faillock counted it: pam_unix ends with "authentication token" / "conversation"
+# error, the next line of system-auth (pam_faillock authfail) recorded a failure, and five closed windows locked
+# the account for five minutes (2026.12.24 bug check). pam_unix's line gets
+#     authtok_err=die conv_err=die
+# so the stack ends there for those two results only (still a failed authentication, just not recorded).
+# A wrong password is "auth_err" and goes to authfail as before; deny / unlock_time are unchanged.
+# Only pambase's own line is changed (a system-auth an administrator rewrote is left alone). The checksum of
+# the file as pambase shipped it is kept, so that a later pambase with a new system-auth (pacman writes it as
+# system-auth.pacnew next to a changed file) replaces ours and gets the same two words again.
+p=/etc/pam.d/system-auth
+st=/var/lib/delayos/pam-system-auth.sha256
+tok='authtok_err=die conv_err=die'
+stock_line='^(auth[[:space:]]+\[success=1) (default=bad\][[:space:]]+pam_unix\.so)'
+if [[ -f $p.pacnew && -f $st ]] && grep -Eq "$stock_line" "$p.pacnew" &&
+   [[ $(sed -E "s/ $tok//" "$p" | sha256sum | cut -d' ' -f1) == "$(cat "$st")" ]]; then
+  mv -f "$p.pacnew" "$p"
+fi
+if [[ -f $p ]] && ! grep -q "$tok" "$p" && grep -Eq "$stock_line" "$p"; then
+  mkdir -p "${st%/*}"
+  sha256sum < "$p" | cut -d' ' -f1 > "$st"
+  sed -i -E "s/$stock_line/\1 $tok \2/" "$p"
+fi
 exit 0

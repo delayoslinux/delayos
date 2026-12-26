@@ -4,10 +4,10 @@
 
 ## 1. ISO 올리기
 
-1. `tools/vm/build-vm.ps1`(Windows) 또는 `sudo ./build.sh`(Arch)로 ISO를 만듭니다. 결과는 `out/delayos-YYYY.MM.DD-<flavor>-x86_64.iso`(`global` 또는 `ko`)와 `.sha256`입니다.
-2. 가상 머신에서 부팅과 설치를 확인합니다(`tools/vm/testvm.ps1`, `tools/vm/autotest.ps1`).
-3. 서명 키로 서명한 ISO만 공개합니다(`tools/iso-secureboot.sh`, [docs/ko/secure-boot.md](secure-boot.md)). 테스트용으로 만든 서명 없는 ISO는 공개하지 않습니다.
-4. ISO는 GitHub Releases 제한(파일당 2 GiB)보다 큽니다. ISO와 `.sha256`은 SourceForge(폴더 이름 = 버전)와 dl.delayos.org에 올리고, GitHub Release `v<버전>`에는 링크와 해시만 둡니다.
+1. [압축 ISO 제작 방법](../../tools/compact/README.md)에 따라 한국어판과 글로벌판을 만듭니다. [배포용 부팅 파일의 서명](secure-boot.md)을 확인하고 각 ISO와 이름이 일치하는 `.iso.sha256` 파일을 준비합니다.
+2. `tools/compact/check-pair.py`로 두 이미지의 패키지 목록, 기본 언어와 부팅 옵션을 대조합니다. `tools/verify-iso.py`로 각 ISO의 전체 내용을 따로 검사합니다.
+3. 가상 머신에서 오프라인 설치를 마치고 ISO를 분리합니다. 설치 디스크에서 로그인과 복구 환경 진입을 각각 시험합니다.
+4. [2026.12.24 베타](https://github.com/delayoslinux/delayos/releases/tag/v2026.12.24-beta)부터 두 ISO와 체크섬 두 개를 GitHub Releases에 직접 첨부합니다. 이번 ISO는 각각 1,995,243,520바이트입니다. 공개 후 다운로드 주소와 체크섬을 확인하고 홈페이지, README와 Windows 설치 도우미의 주소를 맞춥니다.
 
 ## 2. 패키지 저장소 `[delayos]`
 

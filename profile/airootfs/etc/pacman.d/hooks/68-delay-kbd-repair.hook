@@ -1,0 +1,12 @@
+# A keyboard variant the 2026.12.24 installer put on the wrong layout (us + kr104): /usr/lib/delayos/delay-kbd-repair
+# aligns it once delayos-settings-base brings the repaired delay-setlang. Does nothing on a system that is right.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Path
+Target = usr/lib/delayos/delay-kbd-repair
+
+[Action]
+Description = Checking the keyboard layout settings (DelayOS)...
+When = PostTransaction
+Exec = /bin/bash /usr/lib/delayos/delay-kbd-repair

@@ -1,0 +1,74 @@
+From: DelayOS <packages@delayos.invalid>
+Subject: main: do not run static destructors after the shutdown
+
+On the NVIDIA driver gamescope crashed with SIGSEGV every time it exited (the game closed, or
+it was stopped): after main() returned, static destructors called into the Vulkan driver that had
+already run its exit handlers. Seen with gamescope 3.17.4 and NVIDIA 620.85.02 on an RTX 4060,
+all backends, 100% of the runs; not with RADV on the same machine.
+
+The temp files that a static destructor used to unlink are removed before leaving.
+---
+diff --git a/src/Utils/TempFiles.cpp b/src/Utils/TempFiles.cpp
+index b982b6d..8965dc6 100644
+--- a/src/Utils/TempFiles.cpp
++++ b/src/Utils/TempFiles.cpp
+@@ -19,6 +19,10 @@ namespace gamescope
+         {
+             m_DeferredUnlinks.emplace_front( sPath );
+         }
++        void Clear()
++        {
++            m_DeferredUnlinks.clear();
++        }
+     private:
+         class CDeferUnlink
+         {
+@@ -40,6 +44,11 @@ namespace gamescope
+     };
+     static CDeferUnlinks s_DeferredUnlinks;
+ 
++    void RemoveDeferredTempFiles()
++    {
++        s_DeferredUnlinks.Clear();
++    }
++
+     int MakeTempFile( char ( &pszOutPath )[ PATH_MAX ], const char *pszTemplate, bool bDeferUnlink )
+     {
+         const char *pXDGPath = getenv( "XDG_RUNTIME_DIR" );
+diff --git a/src/Utils/TempFiles.h b/src/Utils/TempFiles.h
+index 3504cd7..7d601c6 100644
+--- a/src/Utils/TempFiles.h
++++ b/src/Utils/TempFiles.h
+@@ -10,6 +10,9 @@ namespace gamescope
+     static constexpr const char k_szGamescopeTempMangoappTemplate[] = "gamescope-mangoapp-XXXXXXXX";
+     static constexpr const char k_szGamescopeTempLimiterTemplate[] = "gamescope-limiter-XXXXXXXX";
+ 
++    // Unlinks the files made with bDeferUnlink now (they are otherwise removed by a static destructor).
++    void RemoveDeferredTempFiles();
++
+     int MakeTempFile( char ( &pszOutPath )[ PATH_MAX ], const char *pszTemplate, bool bDeferUnlink = false );
+     FILE *MakeTempFile( char ( &pszOutPath )[ PATH_MAX ], const char *pszTemplate, const char *pszMode, bool bDeferUnlink = false );
+ }
+\ No newline at end of file
+diff --git a/src/main.cpp b/src/main.cpp
+index 0db40f2..ff89200 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -1125,6 +1125,17 @@ int main(int argc, char **argv)
+ 
+ 	gamescope::Process::KillAllChildren( getpid(), SIGTERM );
+ 	gamescope::Process::WaitForAllChildren();
++
++	// The compositor, the backend and the Wayland server are shut down by now. What is left are
++	// the static destructors (g_output, g_device and others own Vulkan objects), and they run
++	// after the Vulkan driver's own exit handlers. Mesa drivers are never unloaded so that goes
++	// unnoticed there, but the NVIDIA driver is torn down first and gamescope then crashed
++	// (SIGSEGV) on every exit. Remove the temp files and leave without running them, like
++	// handle_io_error() does.
++	gamescope::RemoveDeferredTempFiles();
++	fflush( stdout );
++	fflush( stderr );
++	_exit( 0 );
+ }
+ 
+ static void steamCompMgrThreadRun(int argc, char **argv)

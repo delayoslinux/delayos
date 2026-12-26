@@ -8,7 +8,7 @@ import os
 
 from syskit import sh, kread, kwrite
 from i18n import tr
-from .timelang import _generated, _norm, _sys_lang, _table
+from .timelang import _generated, _norm, _sys_cats, _sys_lang, _table
 
 CATS = ("LC_NUMERIC", "LC_TIME", "LC_MONETARY", "LC_MEASUREMENT", "LC_PAPER")
 FILE = "plasma-localerc"
@@ -117,7 +117,10 @@ def state():
     conf = {p[0]: p[4] for p in _table()}
     locs = _generated()
     lang = _norm(kread(FILE, "Formats", "LANG", "") or _sys_lang() or os.environ.get("LANG", "") or "en_US.UTF-8")
-    cats = {k: _norm(kread(FILE, "Formats", k, "")) for k in CATS}
+    # a category plasma-localerc does not set is what /etc/locale.conf's LC_* line says (the installer's region)
+    sysc = _sys_cats()
+    cats = {k: _norm(kread(FILE, "Formats", k, "")) or sysc.get(k, "") for k in CATS}
+    cats = {k: ("" if v == lang else v) for k, v in cats.items()}
     for l in [lang] + list(cats.values()):
         if l and l not in locs:
             locs.append(l)                     # saved but not generated (any more): still shown as the choice
@@ -140,6 +143,13 @@ def set_cat(cat, loc):
     if cat not in CATS:
         return {"ok": False}
     if not loc:
+        had = kread(FILE, "Formats", "LANG", "")
+        lang = _norm(had or _sys_lang() or os.environ.get("LANG", "") or "en_US.UTF-8")
+        if _sys_cats().get(cat, lang) != lang:
+            # /etc/locale.conf sets this category to another locale: removing the key would leave that one
+            if not had:
+                kwrite(FILE, "Formats", "LANG", lang)
+            return {"ok": kwrite(FILE, "Formats", cat, lang)}
         rc, _ = sh(["kwriteconfig6", "--file", FILE, "--group", "Formats", "--key", cat, "--delete"])
         return {"ok": rc == 0}
     if loc not in _generated():

@@ -180,7 +180,11 @@ Json state() {
     std::string lang = kread(FILE_, "Formats", "LANG", "");
     lang = norm(lang.empty() ? fallback_lang() : lang);
     Dict cats;
-    for (auto *k : CATS) cats.emplace_back(k, norm(kread(FILE_, "Formats", k, "")));
+    for (auto *k : CATS) {   // a category plasma-localerc does not set is what /etc/locale.conf's LC_* line says
+        std::string v = norm(kread(FILE_, "Formats", k, ""));
+        if (v.empty()) v = timelang::sys_cat(k);
+        cats.emplace_back(k, v == lang ? std::string() : v);
+    }
     std::vector<std::string> check{lang};
     for (auto &kv : cats) check.push_back(kv.second);
     for (auto &l : check)   // saved but not generated (any more): still shown as the choice
@@ -215,8 +219,16 @@ Json set_cat(const std::string &cat, const std::string &loc0) {
     bool known = false;
     for (auto *k : CATS) if (cat == k) known = true;
     if (!known) return Json::obj({{"ok", false}});
-    if (loc.empty())
+    if (loc.empty()) {
+        std::string had = kread(FILE_, "Formats", "LANG", "");
+        std::string lang = norm(had.empty() ? fallback_lang() : had);
+        std::string s = timelang::sys_cat(cat);
+        if (!s.empty() && s != lang) {   // /etc/locale.conf sets this category to another locale: removing the key would leave that one
+            if (had.empty()) kwrite(FILE_, "Formats", "LANG", lang);
+            return Json::obj({{"ok", kwrite(FILE_, "Formats", cat, lang)}});
+        }
         return Json::obj({{"ok", sh({"kwriteconfig6", "--file", FILE_, "--group", "Formats", "--key", cat, "--delete"}).rc == 0}});
+    }
     if (!is_generated(loc)) return Json::obj({{"ok", false}});
     if (kread(FILE_, "Formats", "LANG", "").empty())   // LANG is what the categories fall back to: written too
         kwrite(FILE_, "Formats", "LANG", norm(fallback_lang()));

@@ -72,6 +72,9 @@ private:
 };
 
 namespace text {
+// read the fontconfig rules on a helper thread; call once at program start (ui/app.cpp, core/main.cpp).
+// Optional: without it the first text call reads them itself.
+void init_async();
 // UI font family (Theme.font = "Inter"); call again when Settings change the font.
 void set_family(const char *family);
 // drop cached glyphs (memory pressure, low tier after popups close); faces stay

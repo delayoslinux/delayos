@@ -1,16 +1,24 @@
 # Using DelayOS with Secure Boot On
 
-The DelayOS install USB (ISO) and the installed DelayOS **boot as they are with UEFI Secure Boot turned on.**
-You do not need to go into the BIOS settings and turn Secure Boot off and on.
+The installation USB supports UEFI Secure Boot. If the PC does not yet trust the DelayOS certificate, you may see a key enrollment prompt on first boot. The same enrollment applies to later boots while the PC retains the certificate and the signing authority stays the same.
 
-Instead, **only the first time**, on each PC, you have to register on a blue screen that "this PC trusts DelayOS's signature" (it takes about a minute).
-Once registered, that PC boots the install USB, the installed DelayOS, and any USB you make later without asking again.
+## Before booting
 
-> On PCs with Secure Boot off, and on old BIOS (legacy) PCs, the registration process in this document does not appear and they boot straight away as before.
+Verify your [ISO against its SHA-256 file](../../README.md). Both the Korean and global images include the same public certificate.
+
+| December 24, 2026 beta | Expected value |
+|---|---|
+| File | `delayos-general-ca.cer` |
+| Certificate name | `DelayOS General Boot CA 2026` |
+| Certificate SHA-256 | `18f6776889fa13ca8694c63d93e58d66594b4d221f80e70894b730bde934808b` |
+
+If you can read the certificate file, run `sha256sum delayos-general-ca.cer` or `Get-FileHash .\delayos-general-ca.cer -Algorithm SHA256` in its directory. The fingerprint above applies to the certificate file only. Stop if either checksum differs or you cannot verify the source.
+
+The blue screen belongs to `MokManager`, which runs before the installer. On the **Select Key** screen, `ARCHISO_EFI` is the USB partition label. Select that partition to see the certificate file.
 
 ## Making the USB
 
-The DelayOS ISO boots from a USB made by any of the methods below (UEFI Secure Boot on/off, and BIOS, all work).
+The table describes how different USB writing tools lay out the files. Boot options depend on the PC and its firmware.
 
 | Tool | Setting | Resulting USB |
 |---|---|---|
@@ -29,8 +37,7 @@ If Rufus asks whether to write in ISO mode or DD mode, **either choice works.**
 
 ## First boot: enrolling the DelayOS key (once per PC)
 
-If you plug the DelayOS USB into a PC with Secure Boot on and boot from the USB, you get the screens below instead of DelayOS. This is not a malfunction;
-it is because this PC does not know DelayOS's key yet. The screens are in English and are operated with the keyboard only (arrow keys, Enter).
+Use these steps only for the first enrollment from verified DelayOS media. Use the arrow keys and Enter. If you only see a manufacturer warning, consult the troubleshooting table below.
 
 **1. If `Verification failed: (0x1A) Security Violation` appears, press Enter (`OK`)**
 
@@ -64,8 +71,8 @@ In short: **Enter → any key → `Enroll key from disk` → `delayos-general-ca
 
 ### After that
 
-- If you **install DelayOS from this USB, the installed DelayOS also boots with Secure Boot on.** It uses the same key, so the enrollment screen does not appear again.
-  The same is true if you also install "Windows game support" (Windows game support) (the invisible Windows) (Windows 게임 지원). There is nothing to do in the BIOS after installation.
+- The installed system uses the same certificate as the USB. You only need to enroll it again if the PC loses the enrollment or the certificate changes.
+
 - Check: in a terminal, `mokutil --sb-state` → `SecureBoot enabled`.
 - To remove the enrollment: `sudo mokutil --delete /usr/share/delayos/secureboot/general/delayos-general-ca.cer`, then restart (confirm on the blue screen).
   After removal, DelayOS will not boot with Secure Boot on.
@@ -99,7 +106,7 @@ Firmware (trusts the Microsoft UEFI CA)
 - The install USB and the installed system use the **same signed files** (`grubx64.efi` and the signed kernel from the `delayos-sb-general` package). That is why enrollment is once per PC.
 - The USB contains only the public certificate. The private key used for signing exists only on the build server and is not included in the repository, the ISO, or any package.
 - On UEFI with Secure Boot off, the same path (shim → GRUB → kernel) boots as it is without verification. On BIOS (legacy), it boots with syslinux as before.
-- The boot menu is not shown and it starts immediately (wait time 0). If you boot while holding `Shift`, a Korean-language menu (Start, UEFI firmware settings, Restart, Shut down) appears. However, this works only on firmware that reports key state (not verified in a virtual machine).
+- On the December 24 UEFI USB, GRUB waits one second with its menu hidden. Press **F4** or **Esc** during that second to select safe graphics or change languages. Holding Shift also works on firmware that reports key state.
 - When Secure Boot is on (shim lock), GRUB does not open font files on disk (`prohibited by secure boot policy`). So the Korean font (GNU Unifont) and a small `grub.cfg` are inside the signed GRUB image (memdisk). Because the image with a memdisk has a `prefix` starting with `(memdisk)/boot/grub`, the `grub.cfg` inside it hands over to `EFI/DelayOS/grub.cfg` on the partition that was booted. In the 2026.11.26 build, which had no font, the boot menu on PCs with Secure Boot on showed English and `?` boxes, and the error above was briefly visible when the install USB started.
 
 ### The installed system
@@ -171,7 +178,7 @@ shim refuses to run a GRUB whose SBAT generation number is lower than the revoca
 
 ### Known limitations
 
-- **Microsoft UEFI CA 2011 → 2023 transition:** depending on which CA shim is signed with (`sbverify --list /usr/share/shim-signed/shimx64.efi`), shim can be rejected on the newest PCs that trust only the 2023 CA, or on old PCs that know only the 2011 CA. The fix is a BIOS update (which adds the new CA).
+- Both December 24 ISOs include a `BOOTx64.EFI` with Microsoft UEFI signatures from the 2011 and 2023 certificate chains. Fedora signs `mmx64.efi`, the MokManager program. Boot support also depends on the trust and revocation lists on the PC.
 - PCs that turn "Microsoft 3rd Party UEFI CA" off by default (Secured-core laptops, etc.) need that item turned on in the BIOS. This does not mean turning Secure Boot off.
-- `BOOTIA32.EFI` for 32-bit UEFI (some tablets with 64-bit CPUs) is an unsigned GRUB (such devices have no Secure Boot problem). It has not been verified on real devices.
+- These checks cover x86-64 UEFI. Secure Boot on 32-bit UEFI remains untested.
 - The initramfs and the kernel command line are not verified (it is not a unified kernel image, UKI). The regular `linux-delayos` does not enforce kernel lockdown. The purpose of this setup is "you do not have to turn Secure Boot off", not a tamper-proof chain.

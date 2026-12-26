@@ -10,13 +10,17 @@
 #include <fcntl.h>
 #include <fuse3/fuse.h>
 #include <lzma.h>
+#include <malloc.h>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <stdexcept>
 #include <string>
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
+#include <thread>
+#include <time.h>
 #include <unistd.h>
 #include <vector>
 #include <zstd.h>
@@ -191,7 +195,15 @@ class Media {
         kernel.openpath(kern);
         init.openpath(rd);
         unsigned long long ram = (u64)sysconf(_SC_PHYS_PAGES) * sysconf(_SC_PAGE_SIZE);
-        capacity = std::clamp<u64>(ram / 10, 48 * MiB, 640 * MiB);
+        // 주의(메모리): 이 캐시는 커널 페이지 캐시와 겹쳐요 (keep_cache). 크게 잡으면 그만큼 RAM만 더 써요.
+        // The kernel keeps what was read (keep_cache, and the SquashFS on top has its own page cache), so
+        // this cache only serves reads that land in a block decoded a moment ago. Blocks are 4 or 16 MiB.
+        // It was RAM/10 up to 640 MiB: 443 MiB resident on a 4 GiB PC, 1.2 GiB seen on a 32 GiB PC.
+        // Measured (4 GiB VM; A = cold read of 4200 files of the live image, B = 50 packages, 2.5 GiB):
+        //   640 MiB  A 12.1 s  B 15.6 s      256 MiB  A 13.2 s  B 21.8 s      121 MiB  A 14.5 s  B 48.3 s
+        // Packages share blocks with each other, so a small cache decodes the same block again and again:
+        // below 256 MiB installing gets much slower. Up to 2.5 GiB of RAM the limit is what it was (RAM/10).
+        capacity = std::clamp<u64>(ram / 10, 48 * MiB, 256 * MiB);
         if (const char *s = getenv("DELAY_MEDIA_CACHE_MIB"))
             capacity = std::clamp<u64>(strtoull(s, nullptr, 10), 32, 1024) * MiB;
         char magic[8];
@@ -261,6 +273,14 @@ class Media {
         return it == files.end() ? nullptr : &it->second;
     }
     auto &listing() { return files; }
+    // Gives the whole cache back to the system (nobody read for a while: the live desktop is idle).
+    void drop() {
+        if (cache.empty())
+            return;
+        cache.clear();
+        used = 0;
+        malloc_trim(0);
+    }
     int readfile(File &f, void *to, size_t n, u64 off) {
         if (off >= f.size || !n)
             return 0;
@@ -286,6 +306,9 @@ class Media {
     }
 };
 static Media vol;
+// One lock for the cache: the FUSE loop is single-threaded (-s), the only other thread is the idle timer.
+static std::mutex vol_lock;
+static time_t last_read = 0;
 static int getattr_cb(const char *p, struct stat *st, fuse_file_info *) {
     auto f = vol.find(p);
     if (!f)
@@ -314,6 +337,8 @@ static int read_cb(const char *, char *p, size_t n, off_t off, fuse_file_info *f
     if (off < 0)
         return -EINVAL;
     try {
+        std::lock_guard<std::mutex> hold(vol_lock);
+        last_read = time(nullptr);
         return vol.readfile(*(File *)fi->fh, p, n, off);
     } catch (const std::exception &e) {
         fprintf(stderr, "DelayOS read: %s\n", e.what());
@@ -343,6 +368,12 @@ static int list_cb(const char *p, void *b, fuse_fill_dir_t fill, off_t, fuse_fil
 }
 int main(int argc, char **argv) try {
     require(argc == 5 || argc == 6, "usage: delay-media PACK KERNEL INITRD MOUNTPOINT or --cat PATH");
+    // 주의(메모리): 이걸 지우면 해제한 블록이 힙에 남아서 RSS가 캐시 한도보다 훨씬 커져요.
+    // Every buffer of 1 MiB or more gets its own mapping and goes back to the system when freed. With
+    // glibc's default (a threshold that grows to 32 MiB) the 4-16 MiB blocks and the scratch buffers of
+    // the decoders stayed in the heap: the resident size was the high-water mark, not the cache.
+    mallopt(M_MMAP_THRESHOLD, 1 << 20);
+    mallopt(M_TRIM_THRESHOLD, 1 << 20);
     vol.start(argv[1], argv[2], argv[3]);
     if (argc == 5 && string(argv[4]) == "--list") {
         for (const auto &[p, f] : vol.listing())
@@ -371,6 +402,22 @@ int main(int argc, char **argv) try {
     op.readdir = list_cb;
     op.open = open_cb;
     op.read = read_cb;
+    // Idle timer: after DELAY_MEDIA_IDLE_S seconds (20) without a read the cache is given back. The next
+    // read decodes its block again (about 0.1-0.3 s for 16 MiB); what the kernel already holds is not asked for.
+    long idle = 20;
+    if (const char *s = getenv("DELAY_MEDIA_IDLE_S"))
+        idle = std::clamp<long>(strtol(s, nullptr, 10), 0, 3600);
+    if (idle > 0)
+        std::thread([idle] {
+            for (;;) {
+                sleep(5);
+                std::lock_guard<std::mutex> hold(vol_lock);
+                if (last_read && time(nullptr) - last_read >= idle) {
+                    vol.drop();
+                    last_read = 0;
+                }
+            }
+        }).detach();
     char opt[] = "ro,allow_other,default_permissions,noexec,nodev,nosuid";
     char arg0[] = "delay-media", arg1[] = "-f", arg2[] = "-s", arg3[] = "-o";
     char *args[] = {arg0, arg1, arg2, arg3, opt, argv[4], nullptr};

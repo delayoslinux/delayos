@@ -14,6 +14,8 @@
 namespace ds::settings::sb::timelang {
 
 static const char *LANG_TABLE = "/usr/share/delayos/languages.conf";
+// the categories a format sample shows (regionfmt's CATS)
+static const char *FMT_KEYS[] = {"LC_NUMERIC", "LC_TIME", "LC_MONETARY", "LC_MEASUREMENT", "LC_PAPER"};
 static const char *LC_KEYS[] = {"LC_NUMERIC", "LC_TIME",  "LC_MONETARY", "LC_MEASUREMENT", "LC_COLLATE",
                                 "LC_CTYPE",   "LC_PAPER", "LC_ADDRESS",  "LC_NAME",        "LC_TELEPHONE"};
 
@@ -88,6 +90,22 @@ std::string sys_lang() {
     return "";
 }
 
+// LC_* lines of /etc/locale.conf: the installer writes them when the region differs from the language, and they
+// are in every session's environment. Where plasma-localerc says nothing about a category, this is in effect.
+std::string sys_cat(const std::string &key) {
+    std::string data;
+    if (!read_file("/etc/locale.conf", data)) return "";
+    const std::string pre = key + "=";
+    for (auto &line : lines(data)) {
+        std::string l = strip(std::string_view(line));
+        if (l.compare(0, pre.size(), pre) != 0) continue;
+        std::string v = l.substr(pre.size());
+        size_t a = v.find_first_not_of('"'), b = v.find_last_not_of('"');
+        if (a != std::string::npos) return norm(v.substr(a, b - a + 1));
+    }
+    return "";
+}
+
 std::vector<std::string> generated() {
     std::vector<std::string> res;
     for (auto &l0 : lines(out({"locale", "-a"}))) {
@@ -157,6 +175,31 @@ static bool profile_has_hangul() {
     for (auto &l : lines(t)) if (strip(l) == "Name=hangul") return true;
     return false;
 }
+// The keyboard layouts that can really be typed: the keyboard-<layout>[-<variant>] items of fcitx5's group
+// (fcitx5 is KWin's input method). kxkbrc is not that list: fcitx5 writes its default layout alone into it
+// every time it starts, so a list kept there was back to one layout after the next login (2026.12.24 bug
+// check). Without fcitx5 (kime, or no profile yet) kxkbrc is the list.
+static void current_layouts(std::vector<std::string> &lay, std::vector<std::string> &var) {
+    lay.clear();
+    var.clear();
+    std::string t;
+    if (!have("kime") && have("fcitx5") && read_file(fcitx_profile(), t)) {
+        bool items = false;
+        for (auto &l0 : lines(t)) {
+            std::string l = strip(l0);
+            if (!l.empty() && l[0] == '[') { items = l.rfind("[Groups/0/Items/", 0) == 0; continue; }
+            if (!items || l.rfind("Name=keyboard-", 0) != 0) continue;
+            std::string n = l.substr(14);
+            size_t d = n.find('-');
+            lay.push_back(d == std::string::npos ? n : n.substr(0, d));
+            var.push_back(d == std::string::npos ? "" : n.substr(d + 1));
+        }
+    }
+    if (!lay.empty()) return;
+    lay = split(kread("kxkbrc", "Layout", "LayoutList", "us"), ',', true);
+    var = split(kread("kxkbrc", "Layout", "VariantList", ""), ',');
+}
+
 Json set_hangul(bool on) {
     if (have("kime")) return Json::obj({{"ok", true}});
     std::string t;
@@ -220,7 +263,6 @@ Json state() {
     if (fmt_.empty()) fmt_ = "en_US.UTF-8";
     std::string sl = sys_lang();
     std::string lang = norm(!sl.empty() ? sl : fmt_);
-    std::string layouts = kread("kxkbrc", "Layout", "LayoutList", "us");
     std::string tz = dget("Timezone", "UTC");
     // the time in the zone timedatectl reports now (a zone changed since start must show at once)
     struct tm now{};
@@ -237,7 +279,8 @@ Json state() {
         if (p[0] == lang) have_lang = true;
     }
     if (!lang.empty() && !have_lang) langs.items().insert(langs.items().begin(), Json::obj({{"id", lang}, {"label", lang}}));
-    std::vector<std::string> cur = split(layouts, ',', true);
+    std::vector<std::string> cur, cur_v;
+    current_layouts(cur, cur_v);
     auto choices = layouts_fixed();
     std::vector<std::string> cur_l;
     for (auto &p : tbl)
@@ -310,8 +353,8 @@ Json set_layouts(const Json &lst0) {
         for (auto &x : lst0.items()) lst.push_back(py_str(x));
     if (lst.empty() || !std::all_of(lst.begin(), lst.end(), layout_id)) return Json::obj({{"ok", false}});
     // VariantList goes by position (kr + kr104): keep each layout's own variant
-    auto old = split(kread("kxkbrc", "Layout", "LayoutList", ""), ',');
-    auto oldv = split(kread("kxkbrc", "Layout", "VariantList", ""), ',');
+    std::vector<std::string> old, oldv;
+    current_layouts(old, oldv);
     std::vector<std::pair<std::string, std::string>> vmap;
     for (size_t k = 0; k < old.size(); k++) {
         bool in = false;
@@ -328,6 +371,9 @@ Json set_layouts(const Json &lst0) {
     kwrite("kxkbrc", "Layout", "VariantList", join(vars, ","));
     kwrite("kxkbrc", "Layout", "Use", "true");
     reload_layouts();
+    // fcitx5 (KWin's input method) is what decides the layouts that can be typed: the list goes into its group
+    // as well, or the switch did nothing and was back at the next login (2026.12.24 bug check)
+    sh({"/usr/lib/delayos/delay-layout-sync", join(lst, ","), join(vars, ",")}, 15);
     return Json::obj({{"ok", true}});
 }
 
@@ -380,12 +426,22 @@ Json formats() {
         for (auto &kv : names) if (kv.first == id) return kv.second;
         return "";
     };
-    std::string cur = norm(kread("plasma-localerc", "Formats", "LANG", ""));
-    bool detailed = false;
-    for (auto *k : LC_KEYS) if (!kread("plasma-localerc", "Formats", k, "").empty()) { detailed = true; break; }
     std::string sl = sys_lang();
     std::string lang = norm(!sl.empty() ? sl : env("LANG", "en_US.UTF-8"));
-    if (cur == lang && !detailed) cur = "";
+    std::string base = norm(kread("plasma-localerc", "Formats", "LANG", ""));
+    if (base.empty()) base = lang;
+    // in effect per category: plasma-localerc, else the LC_* line of /etc/locale.conf, else LANG
+    bool detailed = false;
+    std::string cur;
+    for (auto *k : FMT_KEYS) {
+        std::string e = norm(kread("plasma-localerc", "Formats", k, ""));
+        if (e.empty()) e = sys_cat(k);
+        if (e.empty()) e = base;
+        if (cur.empty()) cur = e;
+        else if (e != cur) detailed = true;
+    }
+    if (detailed) cur = base;
+    else if (cur == lang) cur = "";
     auto locs = generated();
     if (!cur.empty() && std::find(locs.begin(), locs.end(), cur) == locs.end()) locs.insert(locs.begin(), cur);
     std::vector<std::pair<std::string, std::string>> keyed;
@@ -419,7 +475,11 @@ Json set_formats(const std::string &loc0) {
         loc = norm(!sl.empty() ? sl : "en_US.UTF-8");
     }
     bool okw = kwrite("plasma-localerc", "Formats", "LANG", loc);
-    for (auto *k : LC_KEYS) sh({"kwriteconfig6", "--file", "plasma-localerc", "--group", "Formats", "--key", k, "--delete"});
+    for (auto *k : LC_KEYS) {
+        std::string s = sys_cat(k);
+        if (!s.empty() && s != loc) kwrite("plasma-localerc", "Formats", k, loc);   // /etc/locale.conf sets it: said here too
+        else sh({"kwriteconfig6", "--file", "plasma-localerc", "--group", "Formats", "--key", k, "--delete"});
+    }
     return Json::obj({{"ok", okw}});
 }
 

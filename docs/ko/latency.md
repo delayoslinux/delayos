@@ -33,7 +33,7 @@ NIC 인터럽트 같은 항목은 VM에서 측정 자체가 불가능합니다.
 | 게임만 즉시 표시(`MESA_VK_WSI_PRESENT_MODE=immediate`, `vblank_mode=0`, `__GL_SYNC_TO_VBLANK=0`) | `delay-game` | vsync 대기열 1–2 프레임 제거. KWin의 "전체 화면 tearing 허용"(`kwinrc AllowTearing=true`, 이미 기본값)과 함께 완성된 프레임이 바로 나감. 데스크톱 앱이 찢어지므로 시스템 전체에는 넣지 않음. `present_mode=fifo`로 끔. gamescope 안에서는 설정하지 않음 |
 | NVIDIA: `__GL_MaxFramesAllowed=1`, Reflex (`PROTON_ENABLE_NVAPI=1`, `DXVK_ENABLE_NVAPI=1`) | `delay-game` (NVIDIA 드라이버가 있을 때만) | GL 대기열 1프레임, D3D11/12 게임은 dxvk-nvapi를 통해 Reflex 사용 |
 | 프레임 제한 `fps_cap=N` → `DXVK_FRAME_RATE`, `VKD3D_FRAME_RATE` | `delay-game` | VRR에서 주사율보다 몇 fps 낮게 묶을 때 MangoHud의 sleep 방식 대신 DXVK/VKD3D-Proton 자체 제한(프레임 페이싱이 더 고름) |
-| `PROTON_ENABLE_WAYLAND=1` | `delay-game` (`proton_wayland=0`으로 끔, gamescope 안에서는 `--expose-wayland`가 없으면 설정하지 않음) | XWayland를 거치지 않음. Proton 10+/GE에서 동작. 실행기·오버레이·한글 입력이 안 되는 게임은 끄면 X11 경로로 돌아감 |
+| `PROTON_ENABLE_WAYLAND=1` | 기본은 꺼짐. `delay-game`이 `gaming.conf`의 `proton_wayland=1`(또는 `DELAY_PROTON_WAYLAND=1`)일 때만 설정 (gamescope 안에서는 `--expose-wayland`가 없으면 설정하지 않음) | XWayland를 거치지 않음. **실험 기능.** proton-delayos 11.0.3-2부터 Wayland 드라이버(`winewayland`, 64·32비트)가 들어 있고 `proton` 스크립트가 이 변수를 읽습니다(`DISPLAY`를 빼고 `WINE_USE_EGL=1`을 설정). 12-26 확인(RTX 4060, Plasma): Wine 메모장은 64·32비트 모두 Wayland 창으로 뜸. Cyberpunk 2077은 실행기와 게임 창이 화면에 나오지 않음(프로세스는 돌고 드라이버는 로드됨). 그래서 기본값을 켜지 않습니다. 그 전 패키지(11.0.3-1)에는 드라이버가 없어 이 변수가 아무 효과도 없었습니다 |
 | `SDL_VIDEODRIVER=wayland,x11` | `delay-game` (gamescope 안에서는 위와 같이 설정하지 않음: 게임이 gamescope 밖 데스크톱에 열리지 않도록) | SDL2 게임을 Wayland로, 안 되면 X11로. 단독 `wayland`는 일부 SDL2 게임을 깨뜨림. SDL3는 원래 Wayland 우선 |
 | 타이머 슬랙 1 ns | `delay-game` (`/proc/<pid>/timerslack_ns`, fork/exec로 상속) | 기본 50 µs. 프레임 제한기와 sleep이 요청한 시각에 깨어남(0은 "기본값으로"라서 1) |
 | gamescope 사전 설정 `--immediate-flips --force-grab-cursor` | `delay-game` (gamescope를 켰을 때만) | gamescope는 기본으로 vblank를 기다려 최대 1프레임 추가. 기본으로는 쓰지 않음(주사율에 묶이는 게임에서만 켜는 선택 사항) |
@@ -149,7 +149,7 @@ threadirqs는 그 앞에 IRQ 스레드 깨우기를 하나 더 넣으므로, 다
 
 - 커널 옵션: `/etc/default/grub`의 `GRUB_CMDLINE_LINUX_DEFAULT`에서 지우고 `sudo grub-mkconfig -o /boot/grub/grub.cfg`.
   (`usbhid.mousepoll=1`이 맞지 않는 오래된 장치가 있으면 그 옵션만 지우면 됩니다.)
-- 게임별: `~/.config/delayos/gaming.conf`에 `present_mode=fifo`, `proton_wayland=0`, `fps_cap=141`,
+- 게임별: `~/.config/delayos/gaming.conf`에 `present_mode=fifo`, `proton_wayland=1`, `fps_cap=141`,
   `audio_quantum=0`, `mouse_flat=0` 같은 줄을 넣거나, Steam 시작 옵션에 `DELAY_PRESENT_MODE=fifo delay-game %command%`.
 
 ## 셸 경로: 둥근 모서리·모션·성능 모드 라운드 (8 GB VM, 4 vCPU, 3D, A/B)

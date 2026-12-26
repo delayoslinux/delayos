@@ -1,0 +1,76 @@
+From: DelayOS <packages@delayos.invalid>
+Subject: reaper: kill children that are still there 5 seconds after SIGTERM
+
+When gamescope was stopped while a Wine/Proton program ran in it, winedevice.exe stayed, the
+reaper waited for it without a limit and gamescope waited for the reaper: both never exited
+(6 of 6 runs with Proton 11 on Linux 7.4).
+---
+diff --git a/src/Apps/gamescopereaper.cpp b/src/Apps/gamescopereaper.cpp
+index 2a9fe47..0c8736e 100644
+--- a/src/Apps/gamescopereaper.cpp
++++ b/src/Apps/gamescopereaper.cpp
+@@ -2,6 +2,7 @@
+ #include "../log.hpp"
+ 
+ #include <cassert>
++#include <cerrno>
+ #include <cstdlib>
+ #include <cstring>
+ 
+@@ -16,6 +17,36 @@ namespace gamescope
+ {
+     static LogScope s_ReaperLog( "reaper" );
+ 
++    // Asks every child to stop, and kills what is still there after 5 seconds. Waiting without a
++    // limit never returned when a child did not act on SIGTERM (Wine's winedevice.exe after its
++    // wineserver was gone), and gamescope, which waits for the reaper, then stayed forever.
++    static void KillAndReapChildren()
++    {
++        Process::KillAllChildren( getpid(), SIGTERM );
++
++        for ( int i = 0; i < 50; i++ )
++        {
++            for ( ;; )
++            {
++                pid_t nDeadChild = waitpid( -1, nullptr, WNOHANG );
++                if ( nDeadChild > 0 )
++                    continue;
++                if ( nDeadChild == -1 && errno == ECHILD )
++                    return;
++                break;
++            }
++            usleep( 100'000 );
++        }
++
++        for ( ;; )
++        {
++            Process::KillAllChildren( getpid(), SIGKILL );
++            pid_t nDeadChild = waitpid( -1, nullptr, 0 );
++            if ( nDeadChild == -1 && errno == ECHILD )
++                return;
++        }
++    }
++
+     // Watches over a PID and waits for all the children to die.
+     // It sets itself up as a subreaper so any children get reparented ti oti.
+     // If the primary process dies, it kills all the children.
+@@ -148,8 +179,7 @@ namespace gamescope
+             }
+ 
+             s_bRun = false;
+-            Process::KillAllChildren( getpid(), SIGTERM );
+-            Process::WaitForAllChildren();
++            KillAndReapChildren();
+ 
+             return 0;
+         }
+@@ -158,8 +188,7 @@ namespace gamescope
+             s_ReaperLog.errorf_errno( "Failed to create child process \"%s\" in reaper.", argv[ nSubCommandArgc ] );
+ 
+             s_bRun = false;
+-            Process::KillAllChildren( getpid(), SIGTERM );
+-            Process::WaitForAllChildren();
++            KillAndReapChildren();
+ 
+             return 1;
+         }

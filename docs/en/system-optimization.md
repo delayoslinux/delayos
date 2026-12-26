@@ -178,6 +178,38 @@ Nothing changed. Everything was measured in earlier rounds and re-verified.
 | Shader cache | Mesa 10 GB, NVIDIA 10 GiB + never cleaned, Steam shader pre-processing threads 3/4 of cores | Keep. DXVK/VKD3D state caches are no longer used since GPL |
 | `vm.max_map_count` | 2147483642 | Keep |
 
+### Xwayland starts with the first X11 program (2026-12-26)
+
+Measured on a real PC (7800X3D, RTX 4060, 32 GB RAM), 220 s idle after login. Xwayland was running with no X11
+program open. Four X11-only helpers started at login were the cause: fcitx5 (connects to X when `DISPLAY` is in
+its environment), `xsettingsd` started by kded's gtkconfig module, `kaccess` and `xembedsniproxy`.
+
+| | Before | After |
+|---|---|---|
+| PSS total of all processes | 618.9 MB | 579.2 MB |
+| MemFree | 28,958 MB | 29,098 MB |
+| Xwayland / kaccess / xembedsniproxy / xsettingsd | 59.6 / 12.7 / 6.3 / about 1 MB | not running |
+| kwin_wayland PSS | 267.7 MB | 299.5 MB |
+
+kwin_wayland's PSS is higher because the NVIDIA and LLVM library pages are no longer split with Xwayland; it
+does not use more (PSS divides a shared page by the number of processes that map it).
+
+- `plasma-kded6.service.d/10-delay-x11-on-demand.conf`: kded runs without `DISPLAY`. It still writes
+  xsettingsd's file and tells a running xsettingsd to reload (checked with a theme switch).
+- `plasma-kaccess.service.d`, `plasma-xembedsniproxy.service.d`: not started at login while the script below exists.
+- `/etc/xdg/Xwayland-session.d/30-delay-x11-helpers`: run by KWin when it starts Xwayland; starts xsettingsd,
+  xembedsniproxy and kaccess then.
+- `delay-fcitx5.desktop`: fcitx5 starts without `DISPLAY`. When Xwayland starts, KDE's `20-fcitx-x11` connects
+  fcitx5 to X (`XIM_SERVERS = @server=fcitx` checked).
+
+Checked: an X11 GTK program brings Xwayland up after 0.11 s with all three helpers active, Steam's tray icon
+shows, xsettingsd reloads on a light/dark switch. Not checked: typing Korean inside an X11 program, old programs
+with XEmbed tray icons. Once started, Xwayland stays until logout (KWin's behaviour).
+
+Fixed with it: GTK programs on X11 showed Breeze's chevrons as window buttons. The pictures
+(`window_decorations.css`) came from kded's GTK module, on Wayland only. The login script
+`delay-aurorae-gtk.sh` now imports them from the second line of `gtk.css`, so X11 and Wayland show the same buttons.
+
 ## 5. Storage and I/O
 
 | Item | State | Verdict |

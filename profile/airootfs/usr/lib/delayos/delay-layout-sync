@@ -1,0 +1,73 @@
+#!/bin/bash
+# 하는 일: 설정에서 고른 자판 배열(kxkbrc)을 fcitx5 입력기 목록에 그대로 옮겨요. 실제로 글자를 바꾸는 건 fcitx5 예요.
+# 부르는 곳: 설정 앱의 시간 및 언어 > 키보드 (sb.timelang.set_layouts), 로그인한 사용자 권한으로 실행돼요.
+#
+# delay-layout-sync [LAYOUTS [VARIANTS]]      (the logged-in user, no root)
+#     LAYOUTS / VARIANTS: comma separated, by position ("us,de" ","). Without them: kxkbrc's lists.
+#
+# fcitx5 is KWin's input method on DelayOS, and its profile decides which keyboard layouts exist: KWin's own
+# layout list (kxkbrc) is not what gets typed. Settings only wrote kxkbrc, so a layout switched on there never
+# reached the keyboard, and the list was back to the old one after the next login (2026.12.24 bug check).
+# This writes the layouts of kxkbrc into the fcitx5 group as keyboard-<layout>[-<variant>] items and keeps the
+# input methods that are already there (hangul, mozc, pinyin ...) after them.
+#   - A running fcitx5 takes the new list over D-Bus (SetInputMethodGroupInfo) and saves its profile itself;
+#     writing the file under it does nothing (it reads the profile once and writes its own back at exit).
+#   - Without a running fcitx5 only the profile file is written.
+#   - fcitx5 writes its default layout alone into kxkbrc every time it starts (its KDE integration), which is
+#     why Settings shows and passes the list of fcitx5's group, not kxkbrc's.
+#   - Korean typing is keyboard-us + hangul whatever layout was picked (delay-setlang): a "kr" layout adds
+#     no item of its own while hangul is in the list.
+set -u
+cfg=${XDG_CONFIG_HOME:-$HOME/.config}
+p=$cfg/fcitx5/profile
+if [ $# -ge 1 ]; then
+  lay=$1; var=${2:-}
+else
+  lay=$(kreadconfig6 --file kxkbrc --group Layout --key LayoutList 2>/dev/null)
+  var=$(kreadconfig6 --file kxkbrc --group Layout --key VariantList 2>/dev/null)
+fi
+[ -n "$lay" ] || lay=us
+
+gname=$(awk '/^\[/ { s = ($0 == "[Groups/0]"); next } s && /^Name=/ { sub(/^Name=/, ""); print; exit }' "$p" 2>/dev/null)
+[ -n "$gname" ] || gname=Default
+# the input methods of the group (everything that is not a keyboard layout), in their order
+mapfile -t ims < <(awk '/^\[/ { s = ($0 ~ /^\[Groups\/0\/Items\//); next }
+                        s && /^Name=/ { sub(/^Name=/, ""); if ($0 !~ /^keyboard-/) print }' "$p" 2>/dev/null)
+hangul=0
+for x in "${ims[@]}"; do [ "$x" = hangul ] && hangul=1; done
+
+IFS=',' read -r -a L <<< "$lay"; IFS=',' read -r -a V <<< "$var"
+items=()
+for i in "${!L[@]}"; do
+  l=${L[$i]}; v=${V[$i]:-}
+  [[ $l =~ ^[A-Za-z0-9_]+$ ]] || continue
+  [[ -z $v || $v =~ ^[A-Za-z0-9_-]+$ ]] || v=
+  [ $hangul = 1 ] && [ "$l" = kr ] && continue
+  n=keyboard-$l; [ -n "$v" ] && n=$n-$v
+  dup=0; for x in "${items[@]}"; do [ "$x" = "$n" ] && dup=1; done
+  [ $dup = 0 ] && items+=("$n")
+done
+[ ${#items[@]} -gt 0 ] || items=(keyboard-us)
+deflay=${items[0]#keyboard-}
+items+=("${ims[@]}")
+
+fc=$(printf '[Groups/0]\n# Group Name\nName=%s\n# Layout\nDefault Layout=%s\n# Default Input Method\nDefaultIM=%s\n' \
+  "$gname" "$deflay" "${items[${#items[@]}-1]}")
+for i in "${!items[@]}"; do
+  fc+=$(printf '\n\n[Groups/0/Items/%s]\n# Name\nName=%s\n# Layout\nLayout=' "$i" "${items[$i]}")
+done
+fc+=$(printf '\n\n[GroupOrder]\n0=%s' "$gname")
+
+# the same items already: nothing to do (fcitx5 writes "Layout=" lines its own way, so compare the names only)
+have=$(awk '/^\[/ { s = ($0 ~ /^\[Groups\/0\/Items\//); next } s && /^Name=/ { sub(/^Name=/, ""); printf "%s ", $0 }' "$p" 2>/dev/null)
+[ "$have" = "$(printf '%s ' "${items[@]}")" ] && exit 0
+
+if pgrep -u "$(id -u)" -x fcitx5 >/dev/null 2>&1 && command -v gdbus >/dev/null 2>&1; then
+  arr=
+  for x in "${items[@]}"; do arr+="${arr:+, }('$x', '')"; done
+  if gdbus call --session --timeout 5 --dest org.fcitx.Fcitx5 --object-path /controller \
+       --method org.fcitx.Fcitx.Controller1.SetInputMethodGroupInfo "$gname" "$deflay" "[$arr]" >/dev/null 2>&1; then
+    exit 0
+  fi
+fi
+mkdir -p "$cfg/fcitx5" && printf '%s\n' "$fc" > "$p.delay-new" && mv -f "$p.delay-new" "$p"

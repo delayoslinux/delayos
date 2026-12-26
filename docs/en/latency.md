@@ -33,7 +33,7 @@ polling interval, and NIC interrupts cannot be measured in a VM at all.
 | Immediate presentation for games only (`MESA_VK_WSI_PRESENT_MODE=immediate`, `vblank_mode=0`, `__GL_SYNC_TO_VBLANK=0`) | `delay-game` | Removes a 1–2 frame vsync queue. Together with KWin's "Allow tearing in full screen" (`kwinrc AllowTearing=true`, already the default), finished frames go out immediately. Not applied system-wide because desktop apps would tear. Turn off with `present_mode=fifo`. Not set inside gamescope |
 | NVIDIA: `__GL_MaxFramesAllowed=1`, Reflex (`PROTON_ENABLE_NVAPI=1`, `DXVK_ENABLE_NVAPI=1`) | `delay-game` (only when the NVIDIA driver is present) | GL queue of 1 frame; D3D11/12 games use Reflex through dxvk-nvapi |
 | Frame limit `fps_cap=N` → `DXVK_FRAME_RATE`, `VKD3D_FRAME_RATE` | `delay-game` | When capping a few fps below the refresh rate on VRR, uses DXVK/VKD3D-Proton's own limiter instead of MangoHud's sleep method (more even frame pacing) |
-| `PROTON_ENABLE_WAYLAND=1` | `delay-game` (turn off with `proton_wayland=0`; inside gamescope not set unless `--expose-wayland` is present) | Bypasses XWayland. Works on Proton 10+/GE. If a launcher, overlay, or Korean input does not work in a game, turning it off returns to the X11 path |
+| `PROTON_ENABLE_WAYLAND=1` | Off by default. `delay-game` sets it only with `proton_wayland=1` in `gaming.conf` (or `DELAY_PROTON_WAYLAND=1`); inside gamescope not set unless `--expose-wayland` is present | Bypasses XWayland. **Experimental.** From proton-delayos 11.0.3-2 the Wayland driver (`winewayland`, 64- and 32-bit) is in the package and the `proton` script reads the variable (it drops `DISPLAY` and sets `WINE_USE_EGL=1`). Checked 12-26 (RTX 4060, Plasma): Wine's notepad opens as a Wayland window, 64- and 32-bit. Cyberpunk 2077: the launcher and the game window did not appear on screen (the process ran with the driver loaded). That is why it is not on by default. The package before (11.0.3-1) had no driver and the variable did nothing |
 | `SDL_VIDEODRIVER=wayland,x11` | `delay-game` (not set inside gamescope, as above: so the game does not open on the desktop outside gamescope) | SDL2 games use Wayland, falling back to X11. A bare `wayland` breaks some SDL2 games. SDL3 prefers Wayland natively |
 | Timer slack 1 ns | `delay-game` (`/proc/<pid>/timerslack_ns`, inherited by fork/exec) | Default is 50 µs. Frame limiters and sleeps wake at the requested time (0 means "use the default", hence 1) |
 | gamescope preset `--immediate-flips --force-grab-cursor` | `delay-game` (only when gamescope is on) | gamescope waits for vblank by default, adding up to 1 frame. Not used by default (an optional setting only for games tied to the refresh rate) |
@@ -149,7 +149,7 @@ hardware it can be compared with `delay-latency-test --mouse`.
 
 - Kernel options: remove them from `GRUB_CMDLINE_LINUX_DEFAULT` in `/etc/default/grub` and run `sudo grub-mkconfig -o /boot/grub/grub.cfg`.
   (If an old device does not work with `usbhid.mousepoll=1`, just remove that option.)
-- Per game: put lines such as `present_mode=fifo`, `proton_wayland=0`, `fps_cap=141`,
+- Per game: put lines such as `present_mode=fifo`, `proton_wayland=1`, `fps_cap=141`,
   `audio_quantum=0`, `mouse_flat=0` in `~/.config/delayos/gaming.conf`, or use the Steam launch option `DELAY_PRESENT_MODE=fifo delay-game %command%`.
 
 ## Shell path: rounded corners, motion, performance mode round (8 GB VM, 4 vCPU, 3D, A/B)

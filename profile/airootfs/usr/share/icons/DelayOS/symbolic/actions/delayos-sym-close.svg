@@ -1,1 +1,4 @@
-<svg width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><style id="current-color-scheme" type="text/css">.ColorScheme-Text { color:#e8eaee; }</style><g class="ColorScheme-Text" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"><path d="M6 6l12 12M18 6 6 18"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+  <style id="current-color-scheme" type="text/css">.ColorScheme-Text { color:#e8eaee; }</style>
+  <g class="ColorScheme-Text" fill="currentColor"><path d="M6.53,5.47L12,10.939L17.47,5.47Q17.689,5.25 18,5.25Q18.311,5.25 18.53,5.47Q18.75,5.689 18.75,6Q18.75,6.311 18.53,6.53L13.061,12L18.53,17.47Q18.75,17.689 18.75,18Q18.75,18.311 18.53,18.53Q18.311,18.75 18,18.75Q17.689,18.75 17.47,18.53L12,13.061L6.53,18.53Q6.311,18.75 6,18.75Q5.689,18.75 5.47,18.53Q5.25,18.311 5.25,18Q5.25,17.689 5.47,17.47L10.939,12L5.47,6.53Q5.25,6.311 5.25,6Q5.25,5.689 5.47,5.47Q5.689,5.25 6,5.25Q6.311,5.25 6.53,5.47Z"/></g>
+</svg>
