@@ -8,6 +8,7 @@
 #include <net/if.h>
 #include <signal.h>
 #include <sys/ioctl.h>
+#include <sys/prctl.h>
 #include <sys/socket.h>
 #include <sys/statvfs.h>
 #include <sys/utsname.h>
@@ -441,6 +442,15 @@ public:
         pid_t p = fork();
         if (p < 0) { close(fds[0]); close(fds[1]); failed_ = true; return; }
         if (p == 0) {
+            // 꼭 있어야 해요: 신호 설정을 되돌리지 않으면 작업 관리자를 닫아도 nvidia-smi 가 계속 남아요.
+            // The app blocks SIGTERM/SIGINT (it waits for them itself) and ignores SIGPIPE, and a child keeps both
+            // over exec: stop()'s SIGTERM stayed pending for ever and the closed pipe did not end it either, so
+            // every visit to the performance page left one nvidia-smi polling the GPU every 2 s (8 of them, 30 MB
+            // each, on the 7800X3D + RTX 4060 test PC after a morning). Default signals again, and SIGTERM when
+            // the app dies without running stop() (killed, crashed).
+            sigset_t none; sigemptyset(&none); sigprocmask(SIG_SETMASK, &none, nullptr);
+            signal(SIGPIPE, SIG_DFL);
+            prctl(PR_SET_PDEATHSIG, SIGTERM);
             dup2(fds[1], 1);
             int dn = open("/dev/null", O_WRONLY);
             if (dn >= 0) dup2(dn, 2);
