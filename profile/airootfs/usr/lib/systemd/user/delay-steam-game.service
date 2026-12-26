@@ -1,0 +1,13 @@
+# 하는 일: Steam이 방금 시작한 게임을 GameMode에 등록해요 (delay-game 없이 켜진 게임만).
+# 부르는 곳: delay-steam-game.path (Steam이 게임 기록 파일을 쓸 때).
+[Unit]
+Description=DelayOS: GameMode for a Steam game started without delay-game
+Documentation=file:///usr/lib/delayos/delay-steam-game-watch
+ConditionPathExists=%h/.local/state/delayos/steam-launch.on
+# Steam writes a line for every process of the game. Once the game is registered this service stays until it
+# ends, so the path unit does not start it again; before that a few starts within seconds are normal.
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+ExecStart=/usr/lib/delayos/delay-steam-game-watch
