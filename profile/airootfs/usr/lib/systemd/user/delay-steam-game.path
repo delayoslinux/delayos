@@ -1,0 +1,13 @@
+# 하는 일: Steam이 게임을 시작하는지 지켜봐요 (Steam이 게임 프로세스를 logs/gameprocess_log.txt 에 적어요).
+# 부르는 곳: default.target.d/10-delay-steam-launch.conf (로그인 때, Steam이 설치돼 있을 때만).
+# Wanted by default.target: starts delay-steam-game.service, which registers a game that was started without
+# delay-game with GameMode (see /usr/lib/delayos/delay-steam-game-watch). Idle: one inotify watch.
+# Native Steam only (GameMode's helpers do not exist inside the Flatpak one).
+[Unit]
+Description=DelayOS: watch for a Steam game start
+ConditionPathExists=/usr/bin/steam
+ConditionUser=!sddm
+
+[Path]
+PathModified=%h/.local/share/Steam/logs/gameprocess_log.txt
+Unit=delay-steam-game.service

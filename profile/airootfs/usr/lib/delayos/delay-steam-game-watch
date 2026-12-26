@@ -1,0 +1,61 @@
+#!/bin/bash
+# 하는 일: Steam이 방금 시작한 게임이 delay-game 없이 켜졌으면 GameMode에 등록해요 (게임이 끝나면 GameMode가 알아서 풀어요).
+# 부르는 곳: delay-steam-game.service (사용자 유닛: Steam이 게임 기록 파일을 쓸 때 delay-steam-game.path 가 불러요).
+# DelayOS: "delay-game %command%" can only be written into a game's launch options while Steam is not running
+# (delay-steam-launch), so a game installed and started in the same Steam run, and a game with launch options
+# of its own, ran without GameMode: measured on 12-26, Steam up for 15 hours, "0 games", gamemoded inactive
+# during every benchmark. Steam writes each process it starts for a game into logs/gameprocess_log.txt:
+#   [date] AppID 1091500 adding PID 39891 as a tracked process ".../reaper SteamLaunch AppId=1091500 -- ..."
+#   [date] Remove 1091500 from running list
+# The first process of a start (Steam's launch wrapper) lives exactly as long as the game, launcher included.
+# It is registered with gamemoded, whose start hook switches the game-mode settings on and whose own check
+# of that process switches them off when the game ends. The game's environment (present mode, Reflex ...)
+# still needs delay-game: that part holds from the next Steam start, as before.
+# 주의(성능): 이걸 바꾸면 느려져요 — 게임이 켜지는 동안 수십 번 불려요. 이미 등록했으면 파일 하나만 읽고 끝나야 해요.
+log=$HOME/.local/share/Steam/logs/gameprocess_log.txt
+st=${XDG_RUNTIME_DIR:-/run/user/$UID}/delay-steam-game
+# 빠른 길: 등록해 둔 프로세스가 아직 살아 있으면 할 일이 없어요.
+if [[ -r $st ]] && read -r old < "$st" && [[ $old =~ ^[0-9]+$ && -d /proc/$old ]]; then exit 0; fi
+[[ -r $log ]] || exit 0
+command -v gamemoded >/dev/null || exit 0
+
+# the newest start that has not ended: its first line carries the command, "Remove <app>" ends it
+app='' pid='' cmd=''
+re_add='^\[[^]]*\] AppID ([0-9]+) adding PID ([0-9]+) as a tracked process "(.*)$'
+re_end='^\[[^]]*\] Remove ([0-9]+) from running list'
+while IFS= read -r l; do
+  if [[ $l =~ $re_add ]]; then
+    app=${BASH_REMATCH[1]} pid=${BASH_REMATCH[2]} cmd=${BASH_REMATCH[3]}
+  elif [[ $l =~ $re_end && ${BASH_REMATCH[1]} == "$app" ]]; then
+    app='' pid='' cmd=''
+  fi
+done < <(tail -c 65536 "$log" 2>/dev/null)
+[[ -n $pid && -d /proc/$pid ]] || exit 0
+
+# 안전 확인: 그 번호가 정말 Steam이 띄운 게임 실행기일 때만 등록해요 (번호가 다른 프로그램에 다시 쓰였을 수 있어요).
+# That process is Steam's launch client (steam-runtime-launch-client), not the command of the log line, so it is
+# recognised by the app id Steam puts into its environment. A game the user took out of GameMode (launch
+# options "DELAY_GAMEMODE=0 %command%") stays out.
+env=()
+mapfile -d '' -t env < "/proc/$pid/environ" 2>/dev/null
+steam=0
+for e in "${env[@]}"; do
+  case $e in
+    SteamAppId=$app|SteamGameId=$app) steam=1 ;;
+    DELAY_GAMEMODE=0) exit 0 ;;
+  esac
+done
+(( steam )) || exit 0
+# already through delay-game or GameMode (the launch options are part of the logged command)
+case " $cmd" in *[\ /]delay-game\ *|*[\ /]gamemoderun\ *) exit 0 ;; esac
+
+if gamemoded "-r$pid" >/dev/null 2>&1; then
+  printf '%s\n' "$pid" > "$st"
+  echo "Steam app $app (pid $pid) registered with GameMode"
+  # 주의(성능): 이걸 바꾸면 느려져요 — 게임이 끝날 때까지 여기서 잠들어 있어야 해요. 이 서비스가 살아 있는 동안은
+  # 경로 유닛이 다시 부르지 않아서, 게임 하나에 55번 시작하던 것이 한두 번이 돼요 (12-27 측정).
+  exec tail --pid="$pid" -s 5 -f /dev/null
+else
+  echo "Steam app $app (pid $pid): GameMode did not take the registration" >&2
+fi
+exit 0
